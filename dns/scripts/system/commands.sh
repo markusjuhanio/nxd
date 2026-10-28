@@ -70,6 +70,8 @@ SYSTEM
    rebuild the public page
  public-page on|off
    show or hide the public page
+ deploy [status|dry-run|<commit>]
+   sync the repo to the server (status: differences, dry-run: preview, commit: roll back)
  commands
    this list
 LIST
