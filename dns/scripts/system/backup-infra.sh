@@ -22,7 +22,7 @@ pihole-FTL --teleporter >/dev/null 2>&1 || echo "teleporter failed: export it fr
 LIST=""
 for p in etc/caddy etc/ovh-dynhost.env opt/nxd/dns etc/systemd/system \
   etc/unbound etc/wireguard etc/pivpn etc/pihole etc/dnsmasq.d etc/ufw \
-  etc/log2ram.conf etc/systemd/journald.conf.d etc/systemd/logind.conf etc/systemd/logind.conf.d etc/network/interfaces etc/dnsdist etc/motd etc/resolv.conf etc/apt/apt.conf.d/20auto-upgrades etc/sysctl.d etc/default/cpufrequtils etc/default/ufw etc/default/grub etc/modprobe.d etc/logrotate.d/pihole etc/logrotate.d/admin-audit etc/tmpfiles.d/dnsdist-stats.conf etc/sudoers.d/10-timeout var/spool/cron/crontabs/root \
+  etc/log2ram.conf etc/systemd/journald.conf.d etc/systemd/logind.conf etc/systemd/logind.conf.d etc/network/interfaces etc/dnsdist etc/motd etc/resolv.conf etc/apt/apt.conf.d/20auto-upgrades etc/sysctl.d etc/default/cpufrequtils etc/default/ufw etc/default/grub etc/modprobe.d etc/logrotate.d/pihole etc/logrotate.d/admin-audit etc/tmpfiles.d/dnsdist-stats.conf etc/sudoers.d/10-timeout etc/cron.d var/spool/cron/crontabs/root \
   etc/tlp.conf etc/tlp.d etc/hostname etc/hosts etc/ssh \
   etc/NetworkManager/system-connections \
   usr/local/sbin usr/local/bin srv/profile \
