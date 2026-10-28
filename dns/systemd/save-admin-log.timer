@@ -1,0 +1,11 @@
+[Unit]
+Description=Save SSH, sudo and login entries hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target
+

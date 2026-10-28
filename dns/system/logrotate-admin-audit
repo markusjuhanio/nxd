@@ -1,0 +1,11 @@
+/var/lib/admin-audit/auth.log /var/lib/admin-audit/files.log {
+    daily
+    rotate 22
+    compress
+    delaycompress
+    missingok
+    notifempty
+    dateext
+    create 600 root root
+}
+

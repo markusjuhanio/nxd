@@ -1,0 +1,8 @@
+ovh*.env
+*.key
+*.pem
+*.uuid
+dns/data/
+node_modules/
+dist/
+.DS_Store

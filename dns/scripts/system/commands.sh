@@ -1,0 +1,75 @@
+#!/bin/bash
+cat <<'LIST'
+USERS
+ show-users
+   accounts, users, profiles, limits
+ show-user <user>
+   account, limits, profiles, groups
+ add-account <email> [id]
+   new account, id generated, 80 qps
+ del-account <account>
+   delete account without users
+ show-accounts
+   accounts: use, limits, contact
+ show-account <account>
+   one account: users, profiles, limits
+ set-quota <account> <users> <profiles>
+   change user and profile limits
+ add-user <account> <name> [qps]
+   new user: all + none, 40 qps (or: add-user <id> [qps])
+ del-user <id>
+   delete all profiles of user
+ rate-limit [user|@account|ip] [qps]
+   limit per user, @account or IP (0 = none)
+
+PROFILES
+ show-profile <user> <profile>
+   links, names, group
+ add-profile <user> [profile] [account]
+   profile defaults to "default" (default, ads, security, kids, none)
+ del-profile <user> <profile>
+   delete a profile
+ sync-pihole-clients
+   set Pi-hole client rows
+
+SECRETS (rotate)
+ rotate-doh-path <user> <profile>
+ rotate-dot-name <user> <profile>
+ rotate-download-path <user> <profile>
+
+IOS FILES
+ update-profile <user> <profile>
+ update-all-profiles
+
+CHECKS
+ check
+   status overview
+ details
+   usage and security details
+ usage [hours]
+   usage per account and profile
+ live [seconds]
+   real-time traffic and security events
+ check-ports
+   dropped connections
+ reset-logs
+   reset check counters
+
+SYSTEM
+ sudo backup-infra
+   encrypted backup file
+ backup-disk
+   run the disk backup now
+ file-check [accept]
+   changed files; accept = new baseline
+ update-caddy
+   rebuild Caddy
+ sync-dnsdist-cert
+   copy cert, restart dnsdist
+ build-public-page
+   rebuild the public page
+ public-page on|off
+   show or hide the public page
+ commands
+   this list
+LIST

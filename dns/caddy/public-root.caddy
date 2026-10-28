@@ -1,0 +1,21 @@
+@rootpage {
+    path / /fonts/*
+    file {
+        root /srv/public-root
+        try_files /index.html
+    }
+}
+handle @rootpage {
+    root * /srv/public-root
+    header {
+        X-Robots-Tag "noindex, nofollow"
+        Strict-Transport-Security "max-age=15552000"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        X-Frame-Options "DENY"
+        Permissions-Policy "geolocation=(), microphone=(), camera=()"
+        Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        -Server
+    }
+    file_server
+}

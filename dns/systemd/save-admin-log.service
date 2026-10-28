@@ -1,0 +1,8 @@
+[Unit]
+Description=Save SSH, sudo and login entries from journald
+
+[Service]
+Type=oneshot
+ExecStart=/opt/nxd/dns/scripts/system/save-admin-log.sh
+ExecStartPost=/opt/nxd/dns/scripts/system/file-check.sh
+

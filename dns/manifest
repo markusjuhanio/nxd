@@ -1,0 +1,25 @@
+# repo|server|owner:group|mode|after (none, daemon-reload, ufw-reload, reload:svc, restart:svc)
+dns/scripts/|/opt/nxd/dns/scripts/|root:root|dir|none
+dns/config.env|/opt/nxd/dns/config.env|root:root|644|none
+dns/backup-recipient.txt|/opt/nxd/dns/backup-recipient.txt|root:root|644|none
+dns/caddy/Caddyfile|/etc/caddy/Caddyfile|root:root|644|reload:caddy
+dns/caddy/public-root.caddy|/etc/caddy/public-root.caddy|root:root|644|reload:caddy
+dns/dnsdist/dnsdist.conf|/etc/dnsdist/dnsdist.conf|root:_dnsdist|640|restart:dnsdist
+dns/unbound/hardening.conf|/etc/unbound/unbound.conf.d/hardening.conf|root:root|644|restart:unbound
+dns/unbound/pi-hole.conf|/etc/unbound/unbound.conf.d/pi-hole.conf|root:root|644|restart:unbound
+dns/ufw/before.rules|/etc/ufw/before.rules|root:root|640|ufw-reload
+dns/ufw/before6.rules|/etc/ufw/before6.rules|root:root|640|ufw-reload
+dns/ssh/00-hardening.conf|/etc/ssh/sshd_config.d/00-hardening.conf|root:root|644|reload:ssh
+dns/ssh/10-no-password.conf|/etc/ssh/sshd_config.d/10-no-password.conf|root:root|644|reload:ssh
+dns/system/sudoers-10-timeout|/etc/sudoers.d/10-timeout|root:root|640|none
+dns/system/logrotate-admin-audit|/etc/logrotate.d/admin-audit|root:root|644|none
+dns/system/tmpfiles-dnsdist-stats.conf|/etc/tmpfiles.d/dnsdist-stats.conf|root:root|644|none
+dns/systemd/backup-disk.service|/etc/systemd/system/backup-disk.service|root:root|644|daemon-reload
+dns/systemd/backup-disk.timer|/etc/systemd/system/backup-disk.timer|root:root|644|daemon-reload
+dns/systemd/save-admin-log.service|/etc/systemd/system/save-admin-log.service|root:root|644|daemon-reload
+dns/systemd/save-admin-log.timer|/etc/systemd/system/save-admin-log.timer|root:root|644|daemon-reload
+dns/systemd/caddy.service.d/restart.conf|/etc/systemd/system/caddy.service.d/restart.conf|root:root|644|daemon-reload
+dns/systemd/caddy.service.d/domain.conf|/etc/systemd/system/caddy.service.d/domain.conf|root:root|644|daemon-reload
+dns/systemd/caddy.service.d/override.conf|/etc/systemd/system/caddy.service.d/override.conf|root:root|644|daemon-reload
+dns/systemd/dnsdist.service.d/override.conf|/etc/systemd/system/dnsdist.service.d/override.conf|root:root|644|daemon-reload
+dns/cron/nxd|/etc/cron.d/nxd|root:root|644|none

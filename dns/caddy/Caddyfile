@@ -1,0 +1,65 @@
+{
+    email markus@nxd.fi
+    servers {
+        protocols h1 h2
+        timeouts {
+            read_header 10s
+            read_body 10s
+            write 30s
+            idle 2m
+        }
+    }
+    layer4 {
+        :853 {
+            @dot tls sni *.{$DOMAIN}
+            route @dot {
+                proxy 127.0.0.1:8853 {
+                    proxy_protocol v2
+                }
+            }
+        }
+    }
+}
+
+{$DOMAIN} {
+    log {
+        output file /var/log/caddy/access.log {
+            roll_size 10mb
+            roll_keep 10
+            roll_keep_for 24h
+        }
+    }
+    @doh path_regexp ^/dns-[0-9a-f]+$
+    handle @doh {
+        rewrite * /dns-query
+        reverse_proxy 127.0.0.1:8053 {
+            header_up X-Orig-Path {http.request.orig_uri.path}
+            transport http {
+                versions h2c
+                proxy_protocol v2
+            }
+        }
+    }
+    @prof path_regexp ^/p-[0-9a-f]+/nxd_doh\.mobileconfig$
+    handle @prof {
+        root * /srv/profile
+        header Content-Type application/x-apple-aspen-config
+        file_server
+    }
+    import /etc/caddy/public-root.caddy
+    handle {
+        abort
+    }
+}
+
+*.{$DOMAIN} {
+    tls {
+        dns ovh {
+            endpoint {env.OVH_ENDPOINT}
+            application_key {env.OVH_APPLICATION_KEY}
+            application_secret {env.OVH_APPLICATION_SECRET}
+            consumer_key {env.OVH_CONSUMER_KEY}
+        }
+    }
+    abort
+}
