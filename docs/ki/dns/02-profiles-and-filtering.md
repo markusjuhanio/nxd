@@ -1,0 +1,104 @@
+---
+id: KI-DNS-02
+domain: dns
+category: data-model
+tags: [profiles, users, accounts, ecs, blocklists, safesearch]
+related_files:
+  - dns/scripts/users/add-account.sh
+  - dns/scripts/users/add-user.sh
+  - dns/scripts/users/add-profile.sh
+  - dns/scripts/users/sync-pihole-clients.sh
+  - dns/scripts/system/safesearch-update.sh
+---
+
+# Data Model, Profiles & Filtering Mechanics
+
+Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps at Profile level; rate quotas map across User and Account tiers.
+
+## 1. Entity Model Hierarchy
+
+| Tier | Format & Rules | Default Quotas | Storage Path |
+| --- | --- | --- | --- |
+| **Account** | Alphanumeric string without underscores (e.g. `a3f9c1`). Billing/household container. | 5 users, 20 profiles, 80 qps aggregate pool. | `data/accounts.lua` |
+| **User** | `<account>_<name>` (underscore is strict reserved system delimiter). | 40 qps per individual profile. | `data/users.lua`, `data/limits.lua` |
+| **Profile** | Policy name attached to User (`default`, `ads`, `security`, `kids`, `none`). | Inherits user profile QPS & account pool QPS. | `data/users.lua` |
+
+### Invariants & Validation Constraints
+- `DELIMITER_RULE`: Underscores (`_`) are strictly reserved as system delimiters between account and user identifiers. Account names and user names must NEVER contain underscores.
+- `CLI_RESOLUTION`: CLI commands accept short names (e.g., `liisa`) only if unambiguous across accounts. `del-user` strictly requires `<account>_<user>`.
+- `PROVISION_RULE`: `add-user` automatically generates `default` and `none` profiles. Additional profiles (`ads`, `security`, `kids`) require explicit `add-profile`.
+- `DELETION_GUARDS`: Cannot delete an account containing users. Cannot delete a user's final remaining profile.
+- `DEMO_ACCOUNT`: Special user `nxd_public` under account `nxd` owns public-facing demo endpoints.
+
+## 2. Profile Artifacts & Synthetic ECS Addressing
+
+| Artifact | Syntax / Format | Scope / Function |
+| --- | --- | --- |
+| **DoH Path** | `/dns-<16 hex>` | URL secret for iOS, browsers, desktop DoH. |
+| **DoT Hostname** | `<16 hex>.dns.nxd.fi` | FQDN for Android "Private DNS". |
+| **Mobileconfig URL** | `/p-<16 hex>/nxd_doh.mobileconfig` | Download URL for iOS mobile config profile. |
+| **Virtual ECS Address** | `10.X.Y.Z` | Synthetic loopback client IP injected into EDNS Option 8. |
+| **Pi-hole Client** | Entry in `gravity.db` | Binds synthetic ECS IP to group, telemetry, and rules. |
+| **iOS Profile UUID** | `data/profiles/<user>-<profile>.uuid` | Stable UUID ensuring device profile overwrites. |
+
+### Entropy & Virtual Subnet Allocation (`10.X.Y.Z`)
+- **Token Entropy**: Generated via `openssl rand -hex 8` ($2^{64}$ permutations). Brute-force thwarted by Caddy immediate `abort` and ufw rate limiting.
+- **ECS Octet Scheme**:
+  - `X`: User cluster octet (`200` to `232`).
+  - `Y`: User index octet (`1` to `254`).
+  - `Z`: Profile index octet (`1` to `254`).
+  - **Capacity**: ~8,000 distinct users ($33 \times 254$), each supporting up to 254 profiles.
+  - **Subnet Collision Guard**: WireGuard uses `10.233.34.0/24` (disjoint from user space).
+
+## 3. Filtering Policies & Group Allocation
+
+| Profile Name | Pi-hole Group | Filtering Scope |
+| --- | --- | --- |
+| `default` | `Default` (ID 0) | Ads, telemetry, tracking, aggressive popups, malware, phishing. (LAN baseline). |
+| `ads` | `ads` | Commercial advertisements, behavioural trackers, analytics telemetry. |
+| `security` | `security` | Malware distribution, C2 domains, active phishing, fraudulent shops. |
+| `kids` | `kids` | All `default` protections + adult/NSFW, gambling, drugs, piracy, VPN/proxy bypasses, SafeSearch enforcement. |
+| `none` | `none` | Clean resolver bypass; no blocklists applied (diagnostics/raw access). |
+
+## 4. Blocklist Feed Matrix (SQLite `gravity.db`)
+
+Weekly synchronization via cron (`pihole -g` Sundays at 04:36):
+
+| Feed Name | Target Category | Groups Assigned | License |
+| --- | --- | --- | --- |
+| **Hagezi PRO** | Ads, trackers, metrics | `Default`, `ads`, `kids` | GPLv3 |
+| **OISD Big** | Ad & tracking redundancy | `Default`, `ads`, `kids` | GPLv3 |
+| **Hagezi Pop-Up Ads** | Aggressive popup vectors | `Default`, `ads`, `kids` | GPLv3 |
+| **Perflyst SmartTV** | Smart TV / IoT telemetry | `Default`, `ads`, `kids` | Open |
+| **Hagezi TIF** | Threat Intelligence (Malware/Phishing)| `Default`, `security`, `kids` | GPLv3 |
+| **Hagezi Fake** | Fraudulent ecommerce & scams | `Default`, `security`, `kids` | GPLv3 |
+| **URLhaus** | Active malware payload distribution | `Default`, `security`, `kids` | CC0 |
+| **Hagezi NSFW** | Adult / pornographic content | `kids` | GPLv3 |
+| **Hagezi Gambling** | Online gambling / casinos | `kids` | GPLv3 |
+| **Hagezi nosafesearch**| Engines lacking SafeSearch controls | `kids` | GPLv3 |
+| **Hagezi DoH/VPN Bypass**| Public DoH, VPN, Tor exit nodes | `kids` | GPLv3 |
+| **Blocklist Project Drugs**| Illicit substance / drug portals | `kids` | Unlicense |
+| **Blocklist Project Piracy**| Torrent trackers & piracy streams | `kids` | Unlicense |
+
+### Resolution Hierarchy in Pi-hole
+```
+Incoming ECS Query -> [1. Local Whitelist (Match -> ALLOW)]
+                   -> [2. Local Blacklist (Match -> 0.0.0.0)]
+                   -> [3. Gravity Blocklists (Match -> 0.0.0.0)]
+                   -> [4. CNAME Uncloaking Target (Blocked Target -> 0.0.0.0)]
+                   -> [5. Clean Pass -> unbound :5335]
+```
+- **Syntax Rules**: Adblock syntax `||example.com^` matches apex and all subdomains; hosts-file syntax `0.0.0.0 example.com` matches exact FQDN only.
+
+## 5. Kids SafeSearch Engine Spoofing
+
+Implemented inside **dnsdist** (`safesearch.lua`) via `DNSAction.Spoof` to eliminate forwarding latency and bypass CNAME-blind clients. Pi-hole and unbound are completely bypassed.
+
+| Target Engine / Scope | Canonical Target | Synthesized Spoof Action |
+| --- | --- | --- |
+| Google (`google.*`, `www.google.*`) | `forcesafesearch.google.com` | Resolved A/AAAA destination IPs |
+| Bing (`www.bing.com`) | `strict.bing.com` | Resolved A/AAAA destination IPs |
+| DuckDuckGo (`duckduckgo.com`) | `safe.duckduckgo.com` | Resolved A/AAAA destination IPs |
+| YouTube (`www`, `m`, `youtubei-api`, `nocookie`) | `restrict.youtube.com` | Resolved A/AAAA destination IPs |
+
+- **Updater Daemon**: [`dns/scripts/system/safesearch-update.sh`](file:///Users/markusollonqvist/nxd/dns/scripts/system/safesearch-update.sh) runs hourly at `:17` via cron. Queries local unbound instance for target A/AAAA IPs and writes atomically to `data/safesearch.lua`. Retains existing records if upstream resolution fails.

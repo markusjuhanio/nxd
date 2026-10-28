@@ -1,0 +1,82 @@
+---
+id: KI-DNS-03
+domain: dns
+category: security
+tags: [security, ufw, caddy, ovh, dynhost, tls, rate-limiting, hardening]
+related_files:
+  - dns/ufw/before.rules
+  - dns/ufw/before6.rules
+  - dns/ssh/00-hardening.conf
+  - dns/scripts/system/ovh-dyn.sh
+  - dns/scripts/system/sync-dnsdist-cert.sh
+---
+
+# Security, Hardening & Network Management
+
+Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system sandboxing, and automated DNS-01 ACME certificate sync.
+
+## 1. Attack Surface Reduction & Process Isolation
+
+| Boundary | Mechanism / Rule | Enforcement Point |
+| --- | --- | --- |
+| **WAN Exposure** | Exposed: `TCP 80`, `443`, `853` (Caddy) and `UDP 51820` (WireGuard). | Gateway port forwarding + ufw. |
+| **Silent Dropping** | Invalid Caddy requests hit `abort` (zero headers/banners). WireGuard drops unauthenticated handshakes silently. | Caddy route match / kernel WireGuard module. |
+| **Admin Protection** | SSH (`TCP 22`), Pi-hole Web UI (`TCP 80/lighttpd`), unbound control bind only to LAN (`192.168.0.0/24`) and WireGuard (`10.233.34.0/24`). | `/etc/ufw/user.rules`. |
+| **dnsdist Sandboxing** | Runs as system user `_dnsdist`. Outbound network traffic is blocked via iptables `owner-match`. Leak attempts log `[DNSDIST-OUT]` to kernel. | `/etc/ufw/before.rules`. |
+| **SSH Hardening** | `PasswordAuthentication no`, `PermitRootLogin no`, public-key auth only. | `/etc/ssh/sshd_config.d/00-hardening.conf`. |
+| **Sudo Retention** | Password cached for 15 minutes. | `/etc/sudoers.d/10-timeout`. |
+
+## 2. Multi-Tier Rate Limiting Matrix
+
+Traffic traverses three defensive tiers before reaching recursive backend services:
+
+```
+Packet -> [Tier 1: ufw firewall] -> [Tier 2: Caddy timeouts] -> [Tier 3: dnsdist token buckets]
+```
+
+| Tier | Enforcer | Scope | Quotas & Limits | Violation Action |
+| --- | --- | --- | --- | --- |
+| **Tier 1** | `ufw` / iptables | Per client IP | Max 200 concurrent TCP connections (:80/:443/:853). Max 120 new conns/min (:443/:853). LAN whitelisted. | Connection drop. |
+| **Tier 2** | Caddy Engine | Per HTTP connection | `read_header: 10s`, `read_body: 10s`, `write: 30s`, `idle: 2m`. | Connection drop. |
+| **Tier 3** | dnsdist Lua | Per IP (`_ip`) | 100 qps pooled across all profiles from client IP. Capacity fills at QPS, burst up to $2 \times \text{QPS}$. | `DNSAction.Refused` + log to `/run/dnsdist/ratelimit.stats`. |
+| | dnsdist Lua | Per User Profile | Default 40 qps (burst buffer up to 80 qps). | `DNSAction.Refused`. |
+| | dnsdist Lua | Per Account (`@<acct>`) | Default 80 qps pooled across all member user profiles. | `DNSAction.Refused`. |
+
+## 3. Dynamic DNS (OVH DynHost)
+
+Residential dynamic WAN IPv4 tracking via automated daemon:
+- **DNS Hierarchy**:
+  - `dns.nxd.fi`: Managed `A` record tracking dynamic WAN IPv4.
+  - `*.dns.nxd.fi`: `CNAME` pointing to `dns.nxd.fi` (wildcard target for DoT SNI).
+  - `nxd.fi`: Root domain reserved for static site & MX/SPF.
+- **Daemon Spec**:
+  - Script: [`dns/scripts/system/ovh-dyn.sh`](file:///Users/markusollonqvist/nxd/dns/scripts/system/ovh-dyn.sh).
+  - Schedule: Runs every 5 minutes via cron (`/etc/cron.d/nxd`).
+  - Auth: HTTP Basic Auth against OVH DynHost API via credentials in `/etc/ovh-dynhost.env` (`chmod 600`).
+  - Log: `/var/log/ovh-dyn.log`.
+  - Alert Threshold: `check` flags `CHECK ovh-dyn` if log is older than 15 minutes or contains API errors.
+
+## 4. Wildcard TLS Architecture & dnsdist Sync
+
+All DoT hostnames (`<16-hex>.dns.nxd.fi`) are secured via single wildcard certificate (`*.dns.nxd.fi`).
+
+### ACME DNS-01 Flow in Caddy
+1. Caddy connects to OVH API using token in `/etc/caddy/ovh.env` (scoped strictly to zone `nxd.fi`).
+2. Generates TXT record `_acme-challenge.dns.nxd.fi`.
+3. Let's Encrypt verifies challenge and issues 90-day wildcard certificate into `/var/lib/caddy/`.
+4. Caddy cleans up TXT record. Renewal triggers automatically 30 days prior to expiry.
+
+### Synchronization to dnsdist
+- **Reason**: DoT TLS passes through Caddy raw on port 853 and is terminated directly by dnsdist on port 8853.
+- **Sync Script**: [`dns/scripts/system/sync-dnsdist-cert.sh`](file:///Users/markusollonqvist/nxd/dns/scripts/system/sync-dnsdist-cert.sh).
+- **Schedule**: Every Sunday at 04:00 via cron.
+- **Actions**: Copies certificates from `/var/lib/caddy/` to `/etc/dnsdist/tls/`, sets ownership `_dnsdist:root 640`, and restarts dnsdist.
+- **Alert Threshold**: `check` flags `CHECK dot-cert` if certificate is within 21 days of expiry.
+
+## 5. Public Static Landing Page Hardening
+
+When enabled (`public-page on`), portal served from `/srv/public-root` enforces strict browser isolation:
+- **Zero Third-Party Assets**: All fonts (Roboto Condensed, Open Sans) locally hosted under `/srv/public-root/fonts/`. No external CDN calls.
+- **Content Security Policy (CSP)**: `default-src 'none'; font-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:;`
+- **Security Headers**: HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`.
+- **Search Engine Blocking**: `noindex, nofollow` enforced via meta tags and Caddy HTTP response headers.

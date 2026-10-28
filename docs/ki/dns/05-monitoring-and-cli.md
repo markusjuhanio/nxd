@@ -1,0 +1,118 @@
+---
+id: KI-DNS-05
+domain: dns
+category: cli-and-monitoring
+tags: [monitoring, cli, troubleshooting, check, live, details, usage]
+related_files:
+  - dns/links
+  - dns/scripts/check/check-all.sh
+  - dns/scripts/check/check-details.sh
+  - dns/scripts/check/check-ports.sh
+  - dns/scripts/system/commands.sh
+---
+
+# Monitoring, Diagnostics & CLI Reference
+
+Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry inspection is strictly read-only with zero database mutation.
+
+## 1. Observability View Matrix
+
+| Command | Scope | Operational Details |
+| --- | --- | --- |
+| `check` | System Health | Fast health probe evaluating daemon states, synthetic queries, cert windows, backups, hardware limits. Returns `ALL OK` or `CHECK <flags>`. |
+| `details` | Diagnostic Detail | Deep view: DoH HTTP error rates, DoT handshakes, active WireGuard peers, dropped connection counts. |
+| `usage [hrs]` | Multi-Tenant Metering | Query counts per account and per profile over trailing `hrs` (default 24h). |
+| `live [sec]` | Real-Time Stream | Streaming multiplexer: live DNS queries, firewall packet drops, rate limit triggers, sudo invocations. |
+
+## 2. Alarm Flag Matrix (`check`)
+
+| Alarm Flag | Trigger Condition | Immediate Remediation Action |
+| --- | --- | --- |
+| `services` | Core service down (`caddy`, `dnsdist`, `pihole-FTL`, `unbound`). | `systemctl status <service>` and `journalctl -u <service> -n 50`. |
+| `doh-test` | Synthetic loopback DoH probe via Caddy failed. | Inspect Caddy h2c upstream and PROXY v2 transmission. |
+| `dot-test` | Synthetic loopback DoT probe (:853) failed. | Check dnsdist TLS listener (`127.0.0.1:8853`) and cert read permissions. |
+| `dns-test` | Synthetic query to Pi-hole (`127.0.0.1:53`) failed. | Check Pi-hole service status and port 53 binding. |
+| `adblock` | Test ad domain `doubleclick.net` failed to block. | Rebuild block database: `sudo pihole -g`. |
+| `cert` | Caddy Let's Encrypt certificate < 30 days to expiry. | Check Caddy ACME log and `/etc/caddy/ovh.env` credentials. |
+| `dot-cert` | Synchronized DoT certificate in dnsdist < 21 days to expiry.| Run `sudo sync-dnsdist-cert` to replicate certs. |
+| `ovh-dyn` | DynHost update log > 15 min old or HTTP failure. | Verify WAN network and check `/var/log/ovh-dyn.log`. |
+| `backup` | Most recent USB backup archive > 36 hours old. | Verify USB media connection and run `sudo backup-disk`. |
+| `files` | Monitored system file modified outside `deploy`. | Review `/var/lib/admin-audit/files.log`; accept via `sudo file-check accept`. |
+| `dnsdist-out` | `_dnsdist` triggered ufw outbound network drop. | Inspect Lua scripts for malicious external network requests. |
+| `profile-old` | Rendered `.mobileconfig` files in `/srv/profile` > 9 days old. | Re-render profiles: `sudo update-all-profiles`. |
+| `caddy-requests` | Excessive non-DoH HTTP requests (> 500 in 24h). | Check scanner probing via `details`; tune ufw rate limiting. |
+| `dropped` | Firewall dropped > 50 connections from single IP. | Review attacking IP addresses via `live` or `details`. |
+| `memory` / `disk` | Host RAM < 200 MB or available root disk < 3 GB. | Clear package caches (`sudo apt clean`) or inspect memory leaks. |
+| `temp` / `load` | Netbook CPU > 80 °C or 1-minute load average > 1.0. | Inspect netbook cooling hardware and inspect CPU consumers (`htop`). |
+
+## 3. Triage Decision Matrix
+
+| Observable Symptom | Probable Failure Layer | Verification Command |
+| --- | --- | --- |
+| DoH and DoT fail; `.mobileconfig` downloads fail. | **Caddy** | `systemctl status caddy` |
+| DoH returns 502; DoT TCP connects but drops immediately. | **dnsdist** | `systemctl status dnsdist` |
+| DNS queries time out; LAN clients completely down. | **Pi-hole FTL** | `systemctl status pihole-FTL` |
+| Cached records resolve; all new uncached queries return `SERVFAIL`. | **unbound** | `systemctl status unbound` |
+| External DoH/DoT fails; local LAN DNS works normally. | **DynHost WAN IP** | Inspect `/var/log/ovh-dyn.log` & check `check`. |
+| TLS handshake rejected by client devices. | **Certificates** | Run `check` and `sync-dnsdist-cert`. |
+| Page loads stall intermittently on heavy asset websites. | **Rate Limits** | Inspect `live` and `cat /run/dnsdist/ratelimit.stats`. |
+| Single device fails while all other devices succeed. | **Profile Token** | Verify profile via `show-profile <user> <profile>`. |
+
+### Diagnostic One-Liners
+```bash
+# Validate daemon configuration syntax
+sudo -u _dnsdist dnsdist --check-config -C /etc/dnsdist/dnsdist.conf
+sudo sh -c 'set -a; . /opt/nxd/dns/config.env; caddy validate --config /etc/caddy/Caddyfile'
+
+# Test profile group filtering directly via synthetic ECS
+dig +short +subnet=10.200.1.1/32 @127.0.0.1 doubleclick.net   # Expects 0.0.0.0
+
+# Test recursive DNSSEC validation directly against unbound
+dig sigok.verteiltesysteme.net @127.0.0.1 -p 5335 +dnssec     # Expects NOERROR + 'ad' flag
+dig dnssec-failed.org @127.0.0.1 -p 5335                      # Expects SERVFAIL
+```
+
+## 4. CLI Command Dictionary
+
+All scripts elevate via `sudo` automatically when privileged access is required.
+
+### Account Commands
+- `add-account <email> [id]`: Provision account (generates random alphanumeric ID if omitted).
+- `show-accounts`: Display all accounts, active quotas, profile counts, and limits.
+- `show-account <account>`: Detailed summary of specific account and associated users.
+- `set-quota <account> <users> <profiles>`: Update maximum allowable user and profile quotas.
+- `del-account <account>`: Delete account (strictly blocked if member users still exist).
+
+### User Commands
+- `add-user <account> <name> [qps]`: Provision user under account (auto-creates `default` and `none` profiles).
+- `show-users`: List all users with assigned virtual ECS IP blocks.
+- `show-user <user>`: Inspect specific user, member profiles, and active QPS caps.
+- `del-user <account_user>`: Delete user, purging profiles, limits, and Pi-hole client records.
+
+### Profile Commands
+- `add-profile <user> [profile_name]`: Provision profile (`default`, `ads`, `security`, `kids`, `none`).
+- `del-profile <user> <profile_name>`: Remove profile (blocked if only profile remaining).
+- `show-profile <user> <profile_name>`: Print endpoints (iOS mobileconfig URL, Android DoT FQDN, DoH URL).
+- `rotate-doh-path <user> <profile_name>`: Generate new random DoH token (invalidates existing client setup).
+- `rotate-dot-name <user> <profile_name>`: Generate new random DoT token.
+- `rotate-download-path <user> <profile_name>`: Generate new random iOS mobileconfig download URL.
+- `update-profile <user> <profile_name>`: Re-render Apple `.mobileconfig` file for profile.
+- `update-all-profiles`: Re-render all system iOS `.mobileconfig` files.
+- `sync-pihole-clients`: Reconcile Pi-hole `gravity.db` client records with `data/users.lua`.
+
+### Rate Limiting Commands
+- `rate-limit`: Display active limits table for client IPs, users, and accounts.
+- `rate-limit <user> <qps>`: Set per-profile QPS cap for user (0 = unlimited).
+- `rate-limit @<account> <qps>`: Set pooled QPS cap for account (0 = unlimited).
+- `rate-limit ip <qps>`: Set global per-client-IP QPS cap.
+
+### Operations & Maintenance Commands
+- `deploy [status | dry-run | <commit>]`: Sync Git repository to server with automatic rollback safety.
+- `file-check [accept]`: Inspect file checksum drifts; accept current state as clean baseline.
+- `sync-dnsdist-cert`: Replicate Let's Encrypt wildcard certificate to dnsdist and restart daemon.
+- `update-caddy [--build-only]`: Rebuild Caddy with `ovh` and `layer4` plugins via `xcaddy`.
+- `build-public-page [user]`: Compile static landing page HTML from template.
+- `public-page on | off`: Publish or disable public landing page at `/srv/public-root`.
+- `backup-disk`: Execute asymmetric `age` encrypted backup to USB drive.
+- `backup-infra`: Generate symmetric `gpg` encrypted backup archive to home directory.
+- `commands`: List all available administrative CLI commands.

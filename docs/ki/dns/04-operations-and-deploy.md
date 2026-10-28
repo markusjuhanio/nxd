@@ -1,0 +1,132 @@
+---
+id: KI-DNS-04
+domain: dns
+category: operations
+tags: [deploy, git, backup, restore, cron, systemd, age, gpg]
+related_files:
+  - dns/deploy.sh
+  - dns/manifest
+  - dns/links
+  - dns/scripts/system/backup-disk.sh
+  - dns/scripts/system/backup-infra.sh
+  - dns/cron/nxd
+---
+
+# Operations, Deploy, Schedules & Disaster Recovery
+
+Version-controlled declarative deployment, automated asymmetric encrypted backups, strict data retention, and bare-metal disaster recovery procedures.
+
+## 1. Declarative Deployment Engine (`deploy.sh`)
+
+- **Host Repository**: `/opt/nxd/repo` (read-only clone via GitHub deploy key `/root/.ssh/nxd-deploy`).
+- **Workflow**: Local edit -> `git push` -> SSH to `mini` -> run `deploy` -> interactive diff inspection -> confirm -> `file-check accept` -> `check`.
+- **Manifest File ([`dns/manifest`](file:///Users/markusollonqvist/nxd/dns/manifest))**:
+  - Schema: `repo-path | target-path | owner:group | permissions | post-action`
+  - Valid `post-action` types: `none`, `daemon-reload`, `ufw-reload`, `reload:<service>`, `restart:<service>`.
+- **Symlink Map ([`dns/links`](file:///Users/markusollonqvist/nxd/dns/links))**:
+  - Schema: `/usr/local/bin/<command> | <target-path>`
+  - Exposes scripts as system-wide CLI tools without PATH pollution.
+- **Pre-Flight Validation & Automatic Rollback**:
+  1. Validates script syntax (`bash -n`) and sudoers format (`visudo -cf`).
+  2. Archives overwritten targets to snapshot directory `/var/lib/nxd-deploy/prev`.
+  3. Copies files, fixes permissions, and executes linters:
+     - Caddy: `caddy adapt`
+     - dnsdist: `dnsdist --check-config`
+     - unbound: `unbound-checkconf`
+     - SSH: `sshd -t`
+  4. `FAIL_ACTION`: If any linter fails, `deploy` halts, restores previous files from `/var/lib/nxd-deploy/prev`, and exits with error code before restarting daemons.
+
+## 2. Retention Windows & Automated Schedules
+
+### Retention Windows
+
+| Target Data | Medium / File Location | Retention Window | Purge Mechanism |
+| --- | --- | --- | --- |
+| DNS Query History | `/etc/pihole/pihole-FTL.db` | 1 day | Pi-hole: `database.maxDBdays 1` |
+| Pi-hole Query Log | `/var/log/pihole/` | Until midnight | `/etc/logrotate.d/pihole`: daily, rotate 0 |
+| Caddy Access Log | `/var/log/caddy/` | 24 hours | Hourly cron: `trim-caddy-log` |
+| log2ram Disk Mirror | `/var/hdd.log` | < 24 hours | Cleaned by `trim-caddy-log` |
+| Systemd Journal | `journald` (RAM/Disk) | 1 day | `/etc/systemd/journald.conf.d/size.conf` |
+| Admin Audit Logs | `/var/lib/admin-audit/` | 23 days (+7 on backup)| Logrotate: rotate 22 |
+| System USB Backups | USB drive `/mnt/backup` | 7 days | Cleaned by `backup-disk` |
+| Accounts / Limits | `/opt/nxd/dns/data/` | Persistent | Explicit admin CLI command only |
+| Rate Limit Counters | `/run/dnsdist/` | Process lifetime | In-memory RAM runtime |
+
+### Scheduled Automation Matrix
+
+| Schedule | Job / Script | Execution Context | Action / Invariant |
+| --- | --- | --- | --- |
+| Continuous (~3s) | Lua config poll | dnsdist internal loop | Reloads `users.lua`, `limits.lua`, `safesearch.lua` on change. |
+| Every 5 min | `ovh-dyn.sh` | Cron (`/etc/cron.d/nxd`) | Tracks dynamic WAN IP and updates OVH DynHost `A` record. |
+| Hourly at `:00` | `trim-caddy-log` | Cron | Removes entries older than 24 hours from Caddy logs. |
+| Hourly at `:17` | `safesearch-update.sh` | Cron | Resolves SafeSearch A/AAAA targets via local unbound. |
+| Hourly | `save-admin-log.timer`| Systemd timer | Archives audit events; verifies file integrity hashes. |
+| Midnight (00:00) | `logrotate` | Cron | Flushes Pi-hole plaintext logs. |
+| Nightly (~03:30) | `backup-disk.timer` | Systemd timer | Generates asymmetric `age` encrypted backup to USB disk. |
+| Nightly (06:00-07:00)| `unattended-upgrades`| Systemd timer | Installs Debian security patches automatically. |
+| Nightly (23:55) | `log2ram` | Systemd timer | Flushes RAM log disk to physical storage. |
+| Sunday 04:00 | `sync-dnsdist-cert` | Cron | Copies renewed Let's Encrypt certificates to dnsdist; restarts. |
+| Sunday 04:30 | `update-all-profiles` | Cron | Re-renders all iOS `.mobileconfig` profiles. |
+| Sunday 04:36 | `pihole -g` | Cron | Pulls upstream blocklist feeds and updates gravity database. |
+| ~30d to expiry | ACME DNS-01 | Caddy daemon | Renews wildcard certificate via OVH API. |
+
+## 3. Encrypted Backup Architecture
+
+| Dimension | Automated Nightly (`backup-disk`) | Manual Emergency (`backup-infra`) |
+| --- | --- | --- |
+| **Trigger** | Automated via `backup-disk.timer` (03:30). | Manual invocation: `sudo backup-infra`. |
+| **Encryption** | **Asymmetric `age`** using public key in `/opt/nxd/dns/backup-recipient.txt`. | **Symmetric `gpg`** prompted for passphrase. |
+| **Target Medium** | External USB drive (`/mnt/backup`). | Local user home directory; pulled via SCP. |
+| **Filename** | `infra-backup-YYYY-MM-DD.tgz.age` | `infra-backup-YYYY-MM-DD.tgz.gpg` |
+| **Retention** | Rolling 7-day retention on media. | 30 days manual workstation retention. |
+
+### Storage Isolation Security Model
+- USB storage mount in `/etc/fstab` uses options: `noauto,nofail,noatime`.
+- Filesystem remains unmounted when idle (blocks ransomware / unauthorized file modifications).
+- `backup-disk` mounts `/mnt/backup`, writes archive, and unmounts in a `trap ... EXIT` block guaranteeing unmounting even on execution crashes.
+- **Key Isolation**: Server only stores the public key. Private key is kept offline on administrator workstation. Compromise of root on `mini` cannot decrypt existing backups.
+
+## 4. Disaster Recovery & Node Reconstruction Runbook
+
+To recover from complete hardware failure onto fresh Debian 13 amd64 (`192.168.0.99`):
+
+### 1. Provision Packages
+```bash
+sudo apt update && sudo apt install -y unbound ufw tlp log2ram lm-sensors \
+  dnsdist wireguard pi-hole pivpn git jq tmux age
+```
+
+### 2. Decrypt & Restore Tree
+```bash
+age -d -i age-private-key.txt infra-backup-YYYY-MM-DD.tgz.age | tar xz
+cd files
+sudo cp -a etc opt srv usr var /
+sudo systemctl daemon-reload
+```
+
+### 3. Restore Pi-hole Teleporter
+```bash
+sudo pihole-FTL --teleporter /path/to/teleporter-backup.zip
+sudo pihole -g
+sudo pihole-FTL --config database.maxDBdays 1
+```
+
+### 4. Rebuild Custom Caddy
+```bash
+sudo /opt/nxd/dns/scripts/system/update-caddy.sh
+```
+
+### 5. Enforce Permissions & Reload Services
+```bash
+sudo chown -R root:_dnsdist /opt/nxd/dns/data
+sudo chmod 750 /opt/nxd/dns/data
+sudo chmod 640 /opt/nxd/dns/data/*.lua
+sudo sync-dnsdist-cert
+sudo ufw reload
+```
+
+### 6. Health Verification
+```bash
+check
+# Success output: ALL OK
+```
