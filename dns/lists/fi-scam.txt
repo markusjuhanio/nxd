@@ -1,4 +1,4 @@
 ! Title: nxd.fi – Finnish scams
 ! Description: phishing and scam domains targeting Finnish users (banks, Posti, Kela, Traficom)
-! Format: ||domain^ blocks the domain and all its subdomains
+! Format: ||domain^ blocks the domain and its subdomains, a plain domain blocks only that name
 ! Each entry has a comment line above it: ! YYYY-MM-DD <source>

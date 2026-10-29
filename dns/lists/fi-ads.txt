@@ -1,6 +1,6 @@
 ! Title: nxd.fi – Finnish ads and tracking
 ! Description: ad, analytics and tracking hosts on Finnish sites not covered by other lists
-! Format: ||domain^ blocks the domain and all its subdomains
+! Format: ||domain^ blocks the domain and its subdomains, a plain domain blocks only that name
 ! Block only ad/tracking hosts, never a site's main domain
 
 ! 29.10.2026 sanoma, hs

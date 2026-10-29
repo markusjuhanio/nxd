@@ -17,6 +17,10 @@ if [ "$MODE" != status ]; then
     *) git checkout -q "$MODE" || { echo "unknown commit: $MODE"; exit 1; } ;;
   esac
 fi
+if [ -z "${NXD_DEPLOY_REEXEC:-}" ] && [ "$MODE" != status ]; then
+  export NXD_DEPLOY_REEXEC=1
+  exec "$REPO/dns/deploy.sh" "$@"
+fi
 
 HEAD_ID=$(git rev-parse --short HEAD)
 LAST=$(cat "$STATE/last" 2>/dev/null || true)
