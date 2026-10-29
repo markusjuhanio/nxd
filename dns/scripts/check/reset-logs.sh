@@ -3,5 +3,5 @@
 # Reset the 7-day counters in check/details. Logs are NOT deleted.
 set -euo pipefail
 date +%s > /etc/check-reset
-echo "Counters reset: $(date '+%F %T')"
+echo "counters reset: $(date '+%F %T')"
 
