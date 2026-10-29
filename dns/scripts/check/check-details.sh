@@ -1,6 +1,6 @@
 #!/bin/bash
 pl() { [ "$1" = 1 ] && echo "$2" || echo "$3"; }
-DOH=$(/usr/local/sbin/check-doh-path.sh)
+DOHRE="\"uri\":\"($(grep -oE "/dns-[0-9a-f]+" /opt/nxd/dns/data/users.lua | paste -sd"|"))[?\"]"
 NOW=$(date +%s)
 . /usr/local/sbin/check-since.inc
 . /opt/nxd/dns/config.env
@@ -9,8 +9,8 @@ W=$(( (NOW-SINCE)/3600 )); [ "$W" -lt 1 ] && W=1
 WL="24h"; [ "$SINCE" -gt $((NOW-86400)) ] && WL="since $(date -d @"$SINCE" +%H:%M)"
 
 ALL=$( { zcat -f /var/log/caddy/access-*.log.gz 2>/dev/null; cat /var/log/caddy/access.log; } | awk -v t="$SINCE" 'match($0,/"ts":[0-9]+/){ if ((substr($0,RSTART+5,RLENGTH-5)+0)>=t) print }')
-DOHL=$(printf '%s\n' "$ALL" | grep "$DOH" | grep -v '127\.0\.0\.1')
-OTHER=$(printf '%s\n' "$ALL" | grep -v "$DOH")
+DOHL=$(printf '%s\n' "$ALL" | grep -E "$DOHRE" | grep -v '127\.0\.0\.1')
+OTHER=$(printf '%s\n' "$ALL" | grep -vE "$DOHRE")
 
 fmt() { sed -e :a -e 's/\(.*[0-9]\)\([0-9]\{3\}\)/\1,\2/;ta'; }
 kfmt() { awk -v n="$1" 'BEGIN{ if (n>=1000) printf "%.1fk", n/1000; else printf "%d", n }'; }
