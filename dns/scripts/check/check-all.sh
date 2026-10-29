@@ -133,4 +133,5 @@ printf "  %-10s · %s\n" "Log space" "$(df -BM --output=used,size /var/log | awk
 printf "  %-10s · %s\n" "Temp" "${TEMP:-?}°C · load $L1 $L5 $L15"
 printf "  %-10s · %s\n" "CPU" "idle $IDLE · wait ${PSI}% · top ${TOP:-n/a}"
 echo
-echo "== $(hostname) $(date +%H:%M) == $ST"
+echo "HEALTH"
+printf "  %-10s · %s\n" "Status" "$ST"
