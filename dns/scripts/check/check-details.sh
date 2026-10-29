@@ -8,18 +8,18 @@ HOMEIP=$(dig +short "$DOMAIN" @127.0.0.1 -p 5335 +time=1 +tries=1 2>/dev/null | 
 W=$(( (NOW-SINCE)/3600 )); [ "$W" -lt 1 ] && W=1
 WL="24h"; [ "$SINCE" -gt $((NOW-86400)) ] && WL="since $(date -d @"$SINCE" +%H:%M)"
 
-ALL=$( { zcat -f /var/log/caddy/access-*.log.gz 2>/dev/null; cat /var/log/caddy/access.log; } | awk -v t="$SINCE" 'match($0,/"ts":[0-9]+/){ if ((substr($0,RSTART+5,RLENGTH-5)+0)>=t) print }')
+ALL=$( { zcat -f /var/log/caddy/access-*.log.gz 2>/dev/null; cat /var/log/caddy/access.log; } | awk -v t="$SINCE" 
+'match($0,/"ts":[0-9]+/){ if ((substr($0,RSTART+5,RLENGTH-5)+0)>=t) print }')
 DOHL=$(printf '%s\n' "$ALL" | grep -E "$DOHRE" | grep -v '127\.0\.0\.1')
 OTHER=$(printf '%s\n' "$ALL" | grep -vE "$DOHRE")
 
 fmt() { sed -e :a -e 's/\(.*[0-9]\)\([0-9]\{3\}\)/\1,\2/;ta'; }
 kfmt() { awk -v n="$1" 'BEGIN{ if (n>=1000) printf "%.1fk", n/1000; else printf "%d", n }'; }
-errname() {
-  case "$1" in
-    400) echo "bad request";; 403) echo "forbidden";; 429) echo "rate limited";;
-    499) echo "client closed";; 502) echo "dnsdist no reply";;
-    503) echo "unavailable";; 504) echo "timeout";; *) echo "";;
-  esac
+row() { printf "  %-10s · %s\n" "$1" "$2"; }
+ago() {
+  local s=$1
+  if [ "$s" -lt 120 ]; then echo "${s}s"; elif [ "$s" -lt 7200 ]; then echo "$((s/60))m"; elif [ "$s" -lt 172800 ]; then echo 
+"$((s/3600))h"; else echo "$((s/86400))d"; fi
 }
 tag() {
   local ip="$1" h
@@ -50,10 +50,15 @@ TOTAL=$(printf '%s\n' "$DOHL" | grep -c .)
 STAT=$(printf '%s\n' "$DOHL" | grep -oP '"status":\K[0-9]+' | sort | uniq -c)
 OKN=$(echo "$STAT" | awk '$2==200{print $1}')
 PCT=$(awk -v o="${OKN:-0}" -v t="$TOTAL" 'BEGIN{ if (t) printf "%.1f%%", o/t*100; else print "-" }')
-LVL=$(awk -v o="${OKN:-0}" -v t="$TOTAL" 'BEGIN{ if (!t) print "IDLE"; else { p=o/t*100; print (p>=99)?"OK":((p>=95)?"WARN":"BAD") } }')
-SPEED=$(printf '%s\n' "$DOHL" | grep -oP '"duration":\K[0-9.e+-]+' | sort -g | awk 'NF{a[n++]=$1; s+=$1} END{ if (n) { i=n-1; printf "avg %.0fms · max %.0fms", s/n*1000, a[i]*1000 } else print "-" }')
+LVL=$(awk -v o="${OKN:-0}" -v t="$TOTAL" 'BEGIN{ if (!t) print "IDLE"; else { p=o/t*100; print 
+(p>=99)?"OK":((p>=95)?"WARN":"BAD") } }')
+SPEED=$(printf '%s\n' "$DOHL" | grep -oP '"duration":\K[0-9.e+-]+' | sort -g | awk 'NF{a[n++]=$1; s+=$1} END{ if (n) { i=n-1; 
+printf "avg %.0fms · max %.0fms", s/n*1000, a[i]*1000 } else print "-" }')
 LASTTS=$(printf '%s\n' "$DOHL" | tail -n1 | grep -oP '"ts":\K[0-9]+')
-if [ -n "$LASTTS" ]; then LAST="$(( (NOW-LASTTS)/60 ))m ago"; else LAST="never"; fi
+if [ -n "$LASTTS" ]; then LAST="$(( (NOW-LASTTS)/60 ))m"; else LAST="never"; fi
+ERR=$(echo "$STAT" | awk 'NF && $2!=200{print $1, $2}' | sort -rn | head -n 3 | awk '{printf "%s%s×%s", (NR>1?" · ":""), $1, 
+$2}')
+CL=$(printf '%s\n' "$DOHL" | grep -oP '"remote_ip":"\K[^"]+' | sort | uniq -c | sort -rn | head -n 3)
 
 # DoT
 DOTL=$(journalctl _TRANSPORT=kernel --since "$SINCE_DATE" | grep 'UFW ALLOW' | grep 'DPT=853' | grep -v 'SRC=127.0.0.1 ')
@@ -63,122 +68,106 @@ DOTOPEN=$(ss -tnH state established '( sport = :853 )' | awk '$4 !~ /^127\.0\.0\
 DOTBLK=$(journalctl _TRANSPORT=kernel --since "$SINCE_DATE" | grep 'UFW BLOCK' | grep -c 'DPT=853')
 
 # Pi-hole
-PH=$(pihole-FTL sqlite3 /etc/pihole/pihole-FTL.db "select count(*), coalesce(sum(status in (1,4,5,6,7,8,9,10,11,15,16)),0) from queries where timestamp>$SINCE;" 2>/dev/null)
+PH=$(pihole-FTL sqlite3 /etc/pihole/pihole-FTL.db "select count(*), coalesce(sum(status in (1,4,5,6,7,8,9,10,11,15,16)),0) from 
+queries where timestamp>$SINCE;" 2>/dev/null)
 PHQ=${PH%%|*}; PHB=${PH##*|}
 PHPCT=$(awk -v q="${PHQ:-0}" -v b="${PHB:-0}" 'BEGIN{ if (q>0) printf "%.0f%%", b/q*100; else print "-" }')
+
+# VPN
+WGL=$(wg show wg0 latest-handshakes 2>/dev/null)
+WGN=$(echo "$WGL" | grep -c .)
+WGACT=$(echo "$WGL" | awk -v now="$NOW" '$2>0 && now-$2<300{a++} END{print a+0}')
+WGLAST=$(echo "$WGL" | awk '$2>m{m=$2} END{print m+0}')
+if [ "$WGLAST" -gt 0 ]; then WGAGO="last $(ago $((NOW-WGLAST))) ago"; else WGAGO="never"; fi
 
 # Other
 OREQ=$(printf '%s\n' "$OTHER" | grep -c .)
 OIPS=$(printf '%s\n' "$OTHER" | grep -oP '"remote_ip":"\K[^"]+' | sort | uniq -c | sort -rn)
-DROP=$(/usr/local/sbin/check-ports.sh | awk '{for(i=1;i<=NF;i++) if ($i ~ /^(SRC|PROTO|DPT)=/) {sub(/^[A-Z]+=/,"",$i); printf "%s ", $i}; print ""}' | sort | uniq -c | sort -rn | head -n 5)
+ONIP=$(echo "$OIPS" | grep -c .)
+OST=$(printf '%s\n' "$OTHER" | grep -oP '"status":\K[0-9]+' | sort | uniq -c | sort -rn | awk '{printf "%s%s×%s", (NR>1?" · 
+":""), $2, $1}')
+OPL=$(printf '%s\n' "$OTHER" | grep -oP '"uri":"\K[^"]+' | cut -c1-24 | sort | uniq -c | sort -rn | head -n 3)
+OTL=$(echo "$OIPS" | grep . | head -n 3)
 
+# Security
+. /opt/nxd/dns/scripts/lib/ratelimit.inc
+DROP=$(/usr/local/sbin/check-ports.sh | awk '{for(i=1;i<=NF;i++) if ($i ~ /^(SRC|PROTO|DPT)=/) {sub(/^[A-Z]+=/,"",$i); printf "%s 
+", $i}; print ""}' | sort | uniq -c | sort -rn | head -n 3)
+if [ $((RLIP+RLUSR)) -eq 0 ]; then LIM=none; else LIM="$((RLIP+RLUSR)) refused"; fi
+if [ -n "$DROP" ]; then DRP="$(echo "$DROP" | awk '{s+=$1} END{print s}')"; else DRP=none; fi
+FC=$(/usr/local/bin/file-check 2>&1)
+FH=$(echo "$FC" | head -n 1); FS=${FH#Files · }
+
+# Upkeep
+BKF=/var/lib/admin-audit/backup.status
+if [ -r "$BKF" ]; then
+  BKTS=$(sed -n 's/^TS=//p' "$BKF"); BKN=$(sed -n 's/^COUNT=//p' "$BKF"); BKFREE=$(sed -n 's/^FREE=//p' "$BKF")
+  BK="backup $(( (NOW - ${BKTS:-0}) / 3600 ))h ago · ${BKN:-0} $(pl "${BKN:-0}" copy copies) · ${BKFREE:-?} free"
+else
+  BK="backup none"
+fi
+cert_days() { local e; e=$(openssl x509 -in "$1" -noout -enddate 2>/dev/null | cut -d= -f2); [ -n "$e" ] && echo "$(( ($(date -d 
+"$e" +%s) - NOW) / 86400 ))d" || echo "-"; }
+WCRT=$(ls /var/lib/caddy/.local/share/caddy/certificates/*/wildcard_.*/wildcard_.*.crt 2>/dev/null | head -n1)
+
+# Machine
+MEMUSED=$(awk '/^MemTotal/{t=$2} /^MemFree/{f=$2} /^Buffers/{b=$2} /^Cached/{c=$2} /^SReclaimable/{s=$2} END{printf "%d/%dMB", 
+(t-f-b-c-s)/1024, t/1024}' /proc/meminfo)
+SWAP=$(free -m | awk '/Swap:/{print $3}')
+TOPM=$(ps -eo comm,rss | awk 'NR>1 && $1 !~ /^(check-|ps$|awk$|sort$|sudo$|bash$)/ {m[$1]+=$2} END{for (k in m) print m[k], k}' | 
+sort -rn | head -n 3 | awk '{printf "%s%s %dM", (NR>1?" · ":""), $2, $1/1024}')
+psi() { awk '/^some/{split($4,c,"="); print c[2]}' /proc/pressure/$1 2>/dev/null; }
+SM=$(smartctl -H -A /dev/sda 2>/dev/null)
+SL=$(echo "$SM" | awk '/Remaining_Lifetime_Perc/{print $10}')
+SDT=$(echo "$SM" | awk '/Temperature_Celsius/{print $10}')
+SW=$(echo "$SM" | awk '/Host_Writes_32MiB/{printf "%.0f", $10*32/1024}')
+SE=$(echo "$SM" | awk '/Total_Erase_Count/{print $10}')
+SB=$(echo "$SM" | awk '/Initial_Bad_Block_Count/{print $10}')
+SF=$(echo "$SM" | awk '/Program_Fail_Cnt_Total|Erase_Fail_Count_Total/{s+=$10} END{print s+0}')
+SR=$(echo "$SM" | awk '/Reallocated_Event_Count/{print $10}')
+DU=$(du -xsm /var/log /var/lib /opt /home 2>/dev/null | sort -rn | head -n 2 | awk '{v=$1"M"; if ($1>=1024) v=sprintf("%.1fG", 
+$1/1024); printf "%s%s %s", (NR>1?" · ":""), $2, v}')
+TEMPV=$(sensors 2>/dev/null | grep -oP 'Core 0:\s+\+\K[0-9]+')
+THR=$(cat /sys/devices/system/cpu/cpu0/thermal_throttle/core_throttle_count 2>/dev/null)
+
+# Output
 echo "== $(hostname) $(date +%H:%M) · ${WL} == $LVL"
 echo
-echo "DoH · $(echo "$TOTAL" | fmt) req · $PCT ok"
-echo "  $SPEED · last $LAST"
-echo "$STAT" | awk 'NF && $2!=200' | grep -q . && echo "  Errors:"
-echo "$STAT" | awk 'NF && $2!=200{print $1, $2}' | sort -rn | head -n 3 | while read -r n c; do
-  printf "  %6s · %s %s\n" "$n" "$c" "$(errname "$c")"
-done
-CL=$(printf '%s\n' "$DOHL" | grep -oP '"remote_ip":"\K[^"]+' | sort | uniq -c | sort -rn | head -n 3)
-[ -n "$CL" ] && echo "  IPs:"
+echo "DOH · $(echo "$TOTAL" | fmt) req · $PCT ok"
+row "Speed" "$SPEED · last $LAST"
+[ -n "$ERR" ] && row "Errors" "$ERR"
 if [ -n "$CL" ]; then echo "$CL" | ipl; else echo "  no clients"; fi
 echo
-echo "DoT · $DOTN $(pl "$DOTN" conn conns) · $DOTOPEN active$([ "$DOTBLK" -gt 0 ] && echo " · $DOTBLK blocked")"
+echo "DOT · $DOTN $(pl "$DOTN" conn conns) · $DOTOPEN active$([ "$DOTBLK" -gt 0 ] && echo " · $DOTBLK blocked")"
 [ -n "$DOTIPS" ] && echo "$DOTIPS" | ipl
 echo
 echo "DNS · $(kfmt "${PHQ:-0}") q · blocked $PHPCT"
+echo "VPN · $WGN $(pl "$WGN" peer peers) · $WGACT active · $WGAGO"
 echo
-WGNOW=$(date +%s)
-WGL=$(wg show wg0 latest-handshakes 2>/dev/null)
-WGA=$(wg show wg0 allowed-ips 2>/dev/null)
-WGN=$(echo "$WGL" | grep -c .)
-WGACT=$(echo "$WGL" | awk -v now="$WGNOW" '$2>0 && now-$2<300{a++} END{print a+0}')
-echo "VPN · $WGN $([ "$WGN" = 1 ] && echo peer || echo peers) · $WGACT active"
-echo "$WGL" | grep . | while read -r k t; do
-  ip=$(echo "$WGA" | awk -v k="$k" '$1==k{print $2}' | cut -d/ -f1)
-  if [ "$t" -gt 0 ]; then
-    s=$((WGNOW - t))
-    if [ "$s" -lt 120 ]; then a="${s}s"; elif [ "$s" -lt 7200 ]; then a="$((s/60))m"; elif [ "$s" -lt 172800 ]; then a="$((s/3600))h"; else a="$((s/86400))d"; fi
-    printf "  %6s ago · %s\n" "$a" "$ip"
-  else
-    printf "  %6s · %s\n" "never" "$ip"
-  fi
-done
-
+echo "OTHER · $OREQ req · $ONIP $(pl "$ONIP" IP IPs)"
+[ -n "$OST" ] && row "Status" "$OST"
+[ -n "$OPL" ] && echo "$OPL" | awk '{ printf "  %6s · %s\n", $1, $2 }'
+[ -n "$OTL" ] && echo "$OTL" | ipl
 echo
-echo "OTHER · $OREQ req · $(n=$(echo "$OIPS" | grep -c .); echo "$n $(pl "$n" IP IPs)")"
-ST=$(printf '%s\n' "$OTHER" | grep -oP '"status":\K[0-9]+' | sort | uniq -c | sort -rn | awk '{printf "%s%s×%s", (NR>1?" · ":""), $2, $1}'); [ -n "$ST" ] && echo "  Status: $ST"
-PL=$(printf '%s\n' "$OTHER" | grep -oP '"uri":"\K[^"]+' | cut -c1-24 | sort | uniq -c | sort -rn | head -n 6)
-[ -n "$PL" ] && echo "  Paths:"
-[ -n "$PL" ] && echo "$PL" | awk '{ printf "  %6s · %s\n", $1, $2 }'
-TL=$(echo "$OIPS" | grep . | head -n 5)
-[ -n "$TL" ] && echo "  IPs:"
-[ -n "$TL" ] && echo "$TL" | ipl
-echo
-. /opt/nxd/dns/scripts/lib/ratelimit.inc
-if [ $((RLIP+RLUSR)) -eq 0 ]; then echo "LIMITS  · none"; else echo "LIMITS  · $((RLIP+RLUSR)) refused"; rl_rows; fi
-[ $((RLIP+RLUSR)) -gt 0 ] && echo
-if [ -n "$DROP" ]; then
-  echo "DROPPED"
-  echo "$DROP" | awk '{ printf "  %6s · %s %s %s\n", $1, $2, $3, $4 }'
-else
-  echo "DROPPED · none"
+echo "SECURITY · limits $LIM · dropped $DRP · files $FS"
+[ $((RLIP+RLUSR)) -gt 0 ] && rl_rows
+[ -n "$DROP" ] && echo "$DROP" | awk '{ printf "  %6s · %s %s %s\n", $1, $2, $3, $4 }'
+if [ "$FS" != OK ]; then
+  echo "$FC" | tail -n +2 | head -n 3 | sed 's/^ *//' | awk '{ s=$1; $1=""; sub(/^ /,""); p=$0; if (length(p)>35) p=".." 
+substr(p, length(p)-34); printf "  %-7s · %s\n", s, p }'
+  M=$(echo "$FC" | tail -n +2 | wc -l); [ "$M" -gt 3 ] && echo "  + $((M-3)) more"
 fi
-
-FC=$(/usr/local/bin/file-check 2>&1)
-FH=$(echo "$FC" | head -n 1)
-if [ "$FH" = "Files · OK" ]; then
-  echo "FILES   · OK"
-else
-  echo "FILES   · ${FH#Files · }"
-  echo "$FC" | tail -n +2 | head -n 5 | sed 's/^ *//' | awk '{ s=$1; $1=""; sub(/^ /,""); p=$0; if (length(p)>35) p=".." substr(p, length(p)-34); printf "  %-7s · %s\n", s, p }'
-  M=$(echo "$FC" | tail -n +2 | wc -l)
-  [ "$M" -gt 5 ] && echo "  + $((M-5)) more"
-fi
-
-BKF=/var/lib/admin-audit/backup.status
-if [ -r "$BKF" ]; then
-  BKTS=$(sed -n 's/^TS=//p' "$BKF"); BKS=$(sed -n 's/^SIZE=//p' "$BKF")
-  BKN=$(sed -n 's/^COUNT=//p' "$BKF"); BKFREE=$(sed -n 's/^FREE=//p' "$BKF")
-  BKH=$(( ($(date +%s) - ${BKTS:-0}) / 3600 ))
-  echo "BACKUP  · ${BKH}h ago"
-  echo "  $(numfmt --to=iec --suffix=B "${BKS:-0}") · ${BKN:-0} $([ "${BKN:-0}" = 1 ] && echo copy || echo copies) · ${BKFREE:-?} free"
-else
-  echo "BACKUP  · none"
-fi
-
 echo
-echo "MEMORY  · $(free -m | awk '/Mem:/{printf "%d/%dMB", $3, $2}') · swap $(free -m | awk '/Swap:/{print $3}')MB"
-ps -eo comm,rss --sort=-rss | awk 'NR>1 && NR<=6{ printf "  %6dMB · %s\n", $2/1024, $1 }'
+echo "UPKEEP · $BK"
+row "Cert" "$(cert_days "$WCRT") left · DoT $(cert_days /etc/dnsdist/tls/wildcard.crt)"
 echo
-echo "PRESSURE · stall % (10s · 60s · 5m)"
-for r in cpu memory io; do
-  awk -v r="$r" '/^some/{ split($2,a,"="); split($3,b,"="); split($4,c,"="); printf "  %-6s · %s · %s · %s\n", r, a[2], b[2], c[2] }' /proc/pressure/$r 2>/dev/null
-done
-echo
-SM=$(smartctl -H -A /dev/sda 2>/dev/null)
+echo "MACHINE"
+row "Memory" "$MEMUSED · swap ${SWAP:-0}MB"
+row "Top" "${TOPM:--}"
+row "Pressure" "cpu $(psi cpu)% · mem $(psi memory)% · io $(psi io)% (5m)"
 if [ -n "$SM" ]; then
-  SL=$(echo "$SM" | awk '/Remaining_Lifetime_Perc/{print $10}')
-  SDT=$(echo "$SM" | awk '/Temperature_Celsius/{print $10}')
-  SW=$(echo "$SM" | awk '/Host_Writes_32MiB/{printf "%.0f", $10*32/1024}')
-  SE=$(echo "$SM" | awk '/Total_Erase_Count/{print $10}')
-  SB=$(echo "$SM" | awk '/Initial_Bad_Block_Count/{print $10}')
-  SF=$(echo "$SM" | awk '/Program_Fail_Cnt_Total|Erase_Fail_Count_Total/{s+=$10} END{print s+0}')
-  SR=$(echo "$SM" | awk '/Reallocated_Event_Count/{print $10}')
-  SH=$(echo "$SM" | awk '/Power_On_Hours/{print $10}')
-  echo "SSD     · ${SL:--}% life · ${SDT:--}°C$([ -n "$SH" ] && echo " · $((SH/24))d on")"
-  echo "  ${SW:--} GiB written · ${SE:--} erases"
-  echo "  bad blocks ${SB:-0} · write fails ${SF:-0} · reallocated ${SR:-0}"
+  row "SSD" "${SL:--}% · ${SDT:--}°C · ${SW:--}GiB written · ${SE:--} erases"
+  row "SSD errors" "factory bad ${SB:-0} · fails ${SF:-0} · realloc ${SR:-0}"
 fi
-echo
-echo "DISK    · $(df -BG --output=used,size,pcent / | awk 'NR==2{gsub(/G/,""); printf "%d/%dGB · %s", $1, $2, $3}')"
-du -xsm /var/log /var/lib /opt /home 2>/dev/null | sort -rn | head -n 3 | awk '{ printf "  %6dMB · %s\n", $1, $2 }'
-echo "  log space $(df -BM --output=used,size /var/log | awk 'NR==2{gsub(/M/,""); printf "%d/%dMB", $1, $2}')"
-echo
-TEMPV=$(sensors 2>/dev/null | grep -oP 'Core 0:\s+\+\K[0-9]+')
-THR=$(cat /sys/devices/system/cpu/cpu0/thermal_throttle/core_throttle_count 2>/dev/null)
-echo "TEMP    · ${TEMPV:-?}°C · throttled ${THR:-n/a}"
-cert_days() { local e; e=$(openssl x509 -in "$1" -noout -enddate 2>/dev/null | cut -d= -f2); [ -n "$e" ] && echo "$(( ($(date -d "$e" +%s) - $(date +%s)) / 86400 ))d" || echo "-"; }
-WCRT=$(ls /var/lib/caddy/.local/share/caddy/certificates/*/wildcard_.*/wildcard_.*.crt 2>/dev/null | head -n1)
-echo "CERT    · $(cert_days "$WCRT") left · DoT $(cert_days /etc/dnsdist/tls/wildcard.crt)"
+row "Disk" "$(df -BG --output=used,size / | awk 'NR==2{gsub(/G/,""); printf "%d/%dGB", $1, $2}') · ${DU:--}"
+row "Temp" "${TEMPV:-?}°C · throttled ${THR:-n/a}"
