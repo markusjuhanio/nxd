@@ -54,6 +54,11 @@ for c in "${CH[@]}"; do
   case "$s" in /etc/sudoers.d/*) visudo -cf "$REPO/$r" >/dev/null || { echo "sudoers invalid: $r"; exit 1; } ;; esac
 done
 
+for f in "$REPO"/dns/lists/*.txt; do
+  [ -e "$f" ] || continue
+  bad=$(grep -vnE "^(!.*|\|\|[a-z0-9-]+(\.[a-z0-9-]+)+\^)?$" "$f" | head -n 3)
+  [ -z "$bad" ] || { echo "invalid list line in ${f#$REPO/}:"; echo "$bad"; exit 1; }
+done
 rm -rf "$PREV"; mkdir -p "$PREV"
 ACT=()
 for c in "${CH[@]}"; do
@@ -92,6 +97,7 @@ if has ssh; then sshd -t 2>/dev/null || fail sshd; fi
 for x in $ACTS; do
   case "$x" in
     daemon-reload) systemctl daemon-reload ;;
+    gravity) pihole -g >/dev/null || echo "gravity update failed" ;;
     ufw-reload) ufw reload >/dev/null || { restore; ufw reload >/dev/null; echo "ufw reload failed, previous rules restored"; exit 1; } ;;
     reload:*) systemctl reload "${x#*:}" ;;
     restart:*) systemctl restart "${x#*:}" ;;
