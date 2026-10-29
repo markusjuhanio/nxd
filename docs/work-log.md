@@ -16,16 +16,18 @@
 
 **Execution Rules**: Phase 2 and 4 require Phase 0 results recorded here; skip Phase 3 until requested.
 
-**Current Status / feTODOs**:
+**Current Status / TODOs**:
 - [ ] Phase 0 – pre-checks
   - [ ] dnsdist version and Lua support: can a response action read the A record (0.0.0.0) or only rcode
   - [ ] Pi-hole `dns.blocking.mode` (NULL/0.0.0.0 vs NXDOMAIN)
   - [ ] Does `dns.queryLogging` write domains to `/var/log/pihole/pihole.log` at privacyLevel 3
   - [ ] List own scripts reading Pi-hole query data (`check`, `details`, `usage`, `live`)
+  - [ ] Check whether Caddy access log contains DoH GET query strings (`?dns=`)
 - [ ] Phase 1 – Pi-hole without query logging
   - [ ] Set `misc.privacyLevel = 3` and `dns.queryLogging = false` on the mini (pihole.toml not in git; document the command)
   - [ ] `pihole flush` to remove existing history
   - [ ] Fix reports that depend on Pi-hole query data (keep DoH counts from Caddy log)
+  - [ ] Strip the `dns` query parameter from Caddy access logs (log filter); verify no `?dns=` in `/var/log/caddy/access.log`
   - [ ] Test: ads/kids profiles still block, query log and pihole.log stay empty
 - [ ] Phase 2 – `why <user|profile> <domain>`
   - [ ] Resolve profile, ECS address (users.lua) and Pi-hole groups (gravity.db)
