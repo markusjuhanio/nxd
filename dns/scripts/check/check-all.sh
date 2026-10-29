@@ -55,7 +55,6 @@ SSDOK=$(echo "$SM" | grep -c 'PASSED')
 SSDL=$(echo "$SM" | awk '/Remaining_Lifetime_Perc/{print $10}')
 SSDT=$(echo "$SM" | awk '/Temperature_Celsius/{print $10}')
 SSDBAD=$(echo "$SM" | awk '/Reallocated_Event_Count|Program_Fail_Cnt_Total|Erase_Fail_Count_Total/{s+=$10} END{print s+0}')
-SSDW=$(echo "$SM" | awk '/Host_Writes_32MiB/{printf "%d", $10*32/1024}')
 if [ "$SSDOK" -ne 1 ] || [ "${SSDBAD:-0}" -gt 0 ] || { [ -n "$SSDL" ] && [ "$SSDL" -lt 80 ]; } || { [ -n "$SSDT" ] && [ "$SSDT" -gt 60 ]; }; then SSD="CHECK"; WARN+=(ssd); else SSD="OK"; fi
 
 read L1 L5 L15 _ < /proc/loadavg
@@ -131,7 +130,8 @@ echo "MACHINE"
 printf "  %-10s · %s\n" "Uptime" "$(awk '{d=int($1/86400); h=int($1%86400/3600); m=int($1%3600/60); if (d>0) printf "%dd %dh", d, h; else if (h>0) printf "%dh %dmin", h, m; else printf "%dmin", m}' /proc/uptime)"
 printf "  %-10s · %s\n" "Memory" "$MEMUSED · swap ${SWAP}MB"
 printf "  %-10s · %s\n" "Disk" "$(df -BG --output=used,size / | awk 'NR==2{gsub(/G/,""); printf "%d/%dGB", $1, $2}')"
-printf "  %-10s · %s\n" "SSD" "$SSD · ${SSDL:--}% life · ${SSDT:--}°C · ${SSDW:--}GB written"
+printf "  %-10s · %s\n" "SSD" "$SSD · ${SSDL:--}% life · ${SSDT:--}°C"
 printf "  %-10s · %s\n" "Log space" "$(df -BM --output=used,size /var/log | awk 'NR==2{gsub(/M/,""); printf "%d/%dMB", $1, $2}')"
 printf "  %-10s · %s\n" "Temp" "${TEMP:-?}°C · load $L1 $L5 $L15"
-printf "  %-10s · %s\n" "CPU" "idle $IDLE · wait ${PSI}% · top ${TOP:-n/a}"
+printf "  %-10s · %s\n" "CPU" "idle $IDLE · wait ${PSI}%"
+printf "  %-10s · %s\n" "Top" "${TOP:-n/a}"
