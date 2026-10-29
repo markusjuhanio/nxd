@@ -148,15 +148,37 @@ else
   echo "BACKUP  · none"
 fi
 
+echo
+echo "MEMORY  · $(free -m | awk '/Mem:/{printf "%d/%dMB", $3, $2}') · swap $(free -m | awk '/Swap:/{print $3}')MB"
+ps -eo comm,rss --sort=-rss | awk 'NR>1 && NR<=6{ printf "  %6dMB · %s\n", $2/1024, $1 }'
+echo
+echo "PRESSURE · stall % (10s · 60s · 5m)"
+for r in cpu memory io; do
+  awk -v r="$r" '/^some/{ split($2,a,"="); split($3,b,"="); split($4,c,"="); printf "  %-6s · %s · %s · %s\n", r, a[2], b[2], c[2] }' /proc/pressure/$r 2>/dev/null
+done
+echo
 SM=$(smartctl -H -A /dev/sda 2>/dev/null)
 if [ -n "$SM" ]; then
   SL=$(echo "$SM" | awk '/Remaining_Lifetime_Perc/{print $10}')
-  ST=$(echo "$SM" | awk '/Temperature_Celsius/{print $10}')
+  SDT=$(echo "$SM" | awk '/Temperature_Celsius/{print $10}')
   SW=$(echo "$SM" | awk '/Host_Writes_32MiB/{printf "%.0f", $10*32/1024}')
-  SR=$(echo "$SM" | awk '/Reallocated_Sector_Ct/{print $10}')
-  echo "SSD     · ${SL:--}% life · ${ST:--}°C"
-  echo "  ${SW:--} GiB written · ${SR:-0} reallocated"
+  SE=$(echo "$SM" | awk '/Total_Erase_Count/{print $10}')
+  SB=$(echo "$SM" | awk '/Initial_Bad_Block_Count/{print $10}')
+  SF=$(echo "$SM" | awk '/Program_Fail_Cnt_Total|Erase_Fail_Count_Total/{s+=$10} END{print s+0}')
+  SR=$(echo "$SM" | awk '/Reallocated_Event_Count/{print $10}')
+  SH=$(echo "$SM" | awk '/Power_On_Hours/{print $10}')
+  echo "SSD     · ${SL:--}% life · ${SDT:--}°C$([ -n "$SH" ] && echo " · $((SH/24))d on")"
+  echo "  ${SW:--} GiB written · ${SE:--} erases"
+  echo "  bad blocks ${SB:-0} · write fails ${SF:-0} · reallocated ${SR:-0}"
 fi
+echo
+echo "DISK    · $(df -BG --output=used,size,pcent / | awk 'NR==2{gsub(/G/,""); printf "%d/%dGB · %s", $1, $2, $3}')"
+du -xsm /var/log /var/lib /opt /home 2>/dev/null | sort -rn | head -n 3 | awk '{ printf "  %6dMB · %s\n", $1, $2 }'
+echo "  log space $(df -BM --output=used,size /var/log | awk 'NR==2{gsub(/M/,""); printf "%d/%dMB", $1, $2}')"
+echo
+TEMPV=$(sensors 2>/dev/null | grep -oP 'Core 0:\s+\+\K[0-9]+')
+THR=$(cat /sys/devices/system/cpu/cpu0/thermal_throttle/core_throttle_count 2>/dev/null)
+echo "TEMP    · ${TEMPV:-?}°C · throttled ${THR:-n/a}"
 cert_days() { local e; e=$(openssl x509 -in "$1" -noout -enddate 2>/dev/null | cut -d= -f2); [ -n "$e" ] && echo "$(( ($(date -d "$e" +%s) - $(date +%s)) / 86400 ))d" || echo "-"; }
 WCRT=$(ls /var/lib/caddy/.local/share/caddy/certificates/*/wildcard_.*/wildcard_.*.crt 2>/dev/null | head -n1)
 echo "CERT    · $(cert_days "$WCRT") left · DoT $(cert_days /etc/dnsdist/tls/wildcard.crt)"
