@@ -19,8 +19,8 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 
 | Command | Scope | Operational Details |
 | --- | --- | --- |
-| `check` | System Health | Fast health probe evaluating daemon states, synthetic queries, cert windows, backups, hardware limits. Returns `ALL OK` or `CHECK <flags>`. |
-| `details` | Diagnostic Detail | Deep view: DoH HTTP error rates, DoT handshakes, active WireGuard peers, dropped connection counts. |
+| `check` | System Health | Fast health probe: daemon states, synthetic queries, cert windows, backups, hardware. Header shows two states: `network OK · machine OK`, or `CHECK <flags>` per side (machine flags: `memory`, `swap`, `disk`, `log-space`, `temp`, `load`, `cpu-wait`, `ssd`). |
+| `details` | Diagnostic Detail | Compact deep view: DoH speed/errors/top IPs, DoT, DNS block rate, VPN last handshake, non-DoH traffic (top 3 paths/IPs), security + upkeep on one line each (expanded only on problems), MACHINE (top memory users, CPU/memory/IO pressure, SSD wear and errors, largest dirs, temp and throttling). |
 | `usage [hrs]` | Multi-Tenant Metering | Query counts per account and per profile over trailing `hrs` (default 24h). |
 | `live [sec]` | Real-Time Stream | Streaming multiplexer: live DNS queries, firewall packet drops, rate limit triggers, sudo invocations. |
 
@@ -42,8 +42,12 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 | `profile-old` | Rendered `.mobileconfig` files in `/srv/profile` > 9 days old. | Re-render profiles: `sudo update-all-profiles`. |
 | `caddy-requests` | Excessive non-DoH HTTP requests (> 500 in 24h). | Check scanner probing via `details`; tune ufw rate limiting. |
 | `dropped` | Firewall dropped > 50 connections from single IP. | Review attacking IP addresses via `live` or `details`. |
-| `memory` / `disk` | Host RAM < 200 MB or available root disk < 3 GB. | Clear package caches (`sudo apt clean`) or inspect memory leaks. |
-| `temp` / `load` | Netbook CPU > 80 °C or 1-minute load average > 1.0. | Inspect netbook cooling hardware and inspect CPU consumers (`htop`). |
+| `listening` | Unexpected listening port (not in `EXPECTED` list in `check-extra.inc`). | `sudo ss -tulnp` to identify the process; add to `EXPECTED` only if intended. |
+| `memory` / `swap` | Available RAM < 200 MB, or swap use > 100 MB. | `details` MACHINE → Top shows the largest memory users. |
+| `disk` | Available root disk < 3 GB. | `details` MACHINE → Disk shows largest dirs; `sudo apt clean`. |
+| `temp` / `load` | CPU > 80 °C, or 15-minute load average ≥ 1.0. | Check cooling; `details` MACHINE → Temp (throttle count). |
+| `cpu-wait` | Processes waited for CPU > 10 % (5-minute PSI average, `/proc/pressure/cpu`). | `details` MACHINE → Pressure and Top; `htop`. |
+| `ssd` | SMART not PASSED, life < 80 %, SSD > 60 °C, or any reallocation / program / erase failure. | `details` MACHINE → SSD rows; `sudo smartctl -a /dev/sda`; plan replacement and verify backups. |
 
 ## 3. Triage Decision Matrix
 
