@@ -17,9 +17,10 @@ function tg(ip,   cmd, r) { if (ip in C) return C[ip]; cmd = tag " " ip; r = "";
 {
   ts = f("\"ts\":[0-9]+", $0) + 0
   if ($0 ~ doh) {
-    b = int(ts / iv); n++
+    b = int(ts / iv)
     if (st == "") st = b
-    if (b != st) { printf "%s  \033[2mDoH   %d req/%ds\033[0m\n", strftime("%H:%M:%S", st * iv + iv), n - 1, iv; fflush(); st = b; n = 1 }
+    if (b > st) { printf "%s  \033[2mDoH   %d req/%ds\033[0m\n", strftime("%H:%M:%S", st * iv + iv), n, iv; fflush(); st = b; n = 0 }
+    n++
     next
   }
   ip = f("\"remote_ip\":\"[^\"]+\"", $0); code = f("\"status\":[0-9]+", $0)
