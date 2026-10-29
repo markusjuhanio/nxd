@@ -14,7 +14,9 @@
 - Chose: one Pi-hole at privacyLevel 3 for everyone, own domains stay in Pi-hole groups, troubleshooting via `why` (admin) and a user-started time-limited debug mode logged by dnsdist (RAM only).
 - Documented the full plan in Google Doc "nxd.fi DNS – dokumentaatio", section "Suunnitelma: yksityisyys ja vianetsintä", and the TODOs below.
 
-**Current Status / TODOs**:
+**Execution Rules**: Phase 2 and 4 require Phase 0 results recorded here; skip Phase 3 until requested.
+
+**Current Status / feTODOs**:
 - [ ] Phase 0 – pre-checks
   - [ ] dnsdist version and Lua support: can a response action read the A record (0.0.0.0) or only rcode
   - [ ] Pi-hole `dns.blocking.mode` (NULL/0.0.0.0 vs NXDOMAIN)

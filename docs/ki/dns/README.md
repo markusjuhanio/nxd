@@ -29,6 +29,7 @@ Multi-tenant encrypted DNS service (DoH/DoT) on Debian 13 (`mini`) providing ad/
 | `KI-DNS-03` | [`03-security-and-networking.md`](03-security-and-networking.md) | ufw rate limits, process sandboxing (`_dnsdist`), Let's Encrypt DNS-01, DynHost DDNS, CSP. |
 | `KI-DNS-04` | [`04-operations-and-deploy.md`](04-operations-and-deploy.md) | Git declarative deploy (`deploy.sh`), rollback engine, schedules, retention, asymmetric `age` backup, DR. |
 | `KI-DNS-05` | [`05-monitoring-and-cli.md`](05-monitoring-and-cli.md) | Observability (`check`, `details`, `usage`, `live`), 16 alarm flags, triage matrix, CLI command dictionary. |
+| `KI-DNS-06` | [`06-conventions.md`](06-conventions.md) | Script style, input validation, manifest/links registration, files never in git. |
 
 ## Topology & Traffic Routing
 
@@ -52,7 +53,7 @@ Multi-tenant encrypted DNS service (DoH/DoT) on Debian 13 (`mini`) providing ad/
 
 | Component | Inbound Interface | Protocol / Format | Upstream Forward Target | Security / Isolation Boundary |
 | --- | --- | --- | --- | --- |
-| **Caddy** | `0.0.0.0:443`, `0.0.0.0:853` | HTTPS (DoH), TLS SNI (DoT) | `127.0.0.1:8053` (h2c), `127.0.0.1:8853` (TCP) | Root / drop invalid (`abort`), PROXY v2 |
+| **Caddy** | `0.0.0.0:443`, `0.0.0.0:853` | HTTPS (DoH), TLS SNI (DoT) | `127.0.0.1:8053` (h2c), `127.0.0.1:8853` (TCP) | Root / drop invalid (`abort`), PROXY v2, admin API unix socket only (`/run/caddy/admin.sock`) |
 | **dnsdist** | `127.0.0.1:8053`, `127.0.0.1:8853` | h2c + PROXY v2, TLS + PROXY v2 | `127.0.0.1:53` (DNS over UDP/TCP) | `_dnsdist` user, outbound net blocked |
 | **Pi-hole FTL**| `127.0.0.1:53`, `192.168.0.99:53` | Standard DNS + EDNS0 Client Subnet | `127.0.0.1:5335` | Strips ECS before egress |
 | **unbound** | `127.0.0.1:5335` | Standard DNS | Authoritative DNS hierarchy | Localhost-only, strict DNSSEC, QNAME min |
