@@ -93,7 +93,10 @@ else
   BACKUP="none"; WARN+=(backup)
 fi
 WL="24h"; [ "$SINCE" -gt $((NOW-86400)) ] && WL="since $(date -d @"$SINCE" +%H:%M)"
-if [ ${#WARN[@]} -eq 0 ]; then ST="ALL OK"; else ST="CHECK ${WARN[*]}"; fi
+MW=(); NW=(); for w in "${WARN[@]}"; do case $w in memory|swap|disk|log-space|temp|load|cpu-wait|ssd) MW+=("$w");; *) NW+=("$w");; esac; done
+NS=OK; [ ${#NW[@]} -gt 0 ] && NS="CHECK ${NW[*]}"
+MS=OK; [ ${#MW[@]} -gt 0 ] && MS="CHECK ${MW[*]}"
+ST="network $NS · machine $MS"
 NUSERS=$(grep -oP 'user="\K[^"]+' /opt/nxd/dns/data/users.lua | sort -u | wc -l)
 NPROFS=$(grep -c 'user=' /opt/nxd/dns/data/users.lua)
 NACCTS=$(grep -c "{ id=" /opt/nxd/dns/data/accounts.lua 2>/dev/null || true)
@@ -132,6 +135,3 @@ printf "  %-10s · %s\n" "SSD" "$SSD · ${SSDL:--}% life · ${SSDT:--}°C · ${S
 printf "  %-10s · %s\n" "Log space" "$(df -BM --output=used,size /var/log | awk 'NR==2{gsub(/M/,""); printf "%d/%dMB", $1, $2}')"
 printf "  %-10s · %s\n" "Temp" "${TEMP:-?}°C · load $L1 $L5 $L15"
 printf "  %-10s · %s\n" "CPU" "idle $IDLE · wait ${PSI}% · top ${TOP:-n/a}"
-echo
-echo "HEALTH"
-printf "  %-10s · %s\n" "Status" "$ST"
