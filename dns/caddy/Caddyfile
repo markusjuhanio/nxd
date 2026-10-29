@@ -1,5 +1,6 @@
 {
     email markus@nxd.fi
+    admin unix//run/caddy/admin.sock
     servers {
         protocols h1 h2
         timeouts {
