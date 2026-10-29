@@ -1,7 +1,5 @@
 # nxd Knowledge Base (KI)
 
-Welcome to the project Knowledge Item (KI) repository. This repository organizes architecture, system specifications, domain logic, and operational procedures into modular knowledge items.
-
 ## Governance & Workflow
 
 - System instructions & prompt rules: [`docs/gemini.md`](file:///Users/markusollonqvist/nxd/docs/gemini.md)
