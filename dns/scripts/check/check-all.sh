@@ -132,5 +132,5 @@ printf "  %-10s · %s\n" "SSD" "$SSD · ${SSDL:--}% life · ${SSDT:--}°C · ${S
 printf "  %-10s · %s\n" "Log space" "$(df -BM --output=used,size /var/log | awk 'NR==2{gsub(/M/,""); printf "%d/%dMB", $1, $2}')"
 printf "  %-10s · %s\n" "Temp" "${TEMP:-?}°C · load $L1 $L5 $L15"
 printf "  %-10s · %s\n" "CPU" "idle $IDLE · wait ${PSI}% · top ${TOP:-n/a}"
-HEALTH=""; for w in "${WARN[@]}"; do case $w in memory|disk|temp|ssd|load|cpu-wait|swap) HEALTH="$HEALTH $w";; esac; done
-printf "  %-10s · %s\n" "Health" "$([ -z "$HEALTH" ] && echo OK || echo "CHECK$HEALTH")"
+echo
+echo "== $(hostname) $(date +%H:%M) == $ST"
