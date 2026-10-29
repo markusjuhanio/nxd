@@ -2,13 +2,13 @@
 
 ## Governance & Workflow
 
-- System instructions & prompt rules: [`docs/gemini.md`](file:///Users/markusollonqvist/nxd/docs/gemini.md)
-- Development workflow & protocols: [`docs/workflow.md`](file:///Users/markusollonqvist/nxd/docs/workflow.md)
-- Work state log: [`docs/work-log.md`](file:///Users/markusollonqvist/nxd/docs/work-log.md)
+- System instructions & prompt rules: [`docs/gemini.md`](../gemini.md)
+- Development workflow & protocols: [`docs/workflow.md`](../workflow.md)
+- Work state log: [`docs/work-log.md`](../work-log.md)
 
 ## Knowledge Domains
 
-- **DNS Infrastructure** ([`docs/ki/dns/`](file:///Users/markusollonqvist/nxd/docs/ki/dns/README.md)):
+- **DNS Infrastructure** ([`docs/ki/dns/`](dns/README.md)):
   - Layered encrypted DNS service (DoH & DoT) running on Debian with Caddy, dnsdist, Pi-hole FTL, and unbound.
   - Profile-based ad/tracker/malware filtering, EDNS Client Subnet (ECS) routing, dynamic DNS, automated TLS cert management, and hardening.
 - **Backend API (Planned)**:
@@ -18,10 +18,10 @@
 
 ## DNS Module Structure
 
-Refer to the [DNS Knowledge Index](file:///Users/markusollonqvist/nxd/docs/ki/dns/README.md) for detailed documentation:
-1. [01. Architecture & Query Lifecycle](file:///Users/markusollonqvist/nxd/docs/ki/dns/01-architecture-and-flow.md)
-2. [02. Profiles & Filtering Model](file:///Users/markusollonqvist/nxd/docs/ki/dns/02-profiles-and-filtering.md)
-3. [03. Security, Hardening & Networking](file:///Users/markusollonqvist/nxd/docs/ki/dns/03-security-and-networking.md)
-4. [04. Operations, Deploy & Disaster Recovery](file:///Users/markusollonqvist/nxd/docs/ki/dns/04-operations-and-deploy.md)
-5. [05. Monitoring, Troubleshooting & CLI Reference](file:///Users/markusollonqvist/nxd/docs/ki/dns/05-monitoring-and-cli.md)
+Refer to the [DNS Knowledge Index](dns/README.md) for detailed documentation:
+1. [01. Architecture & Query Lifecycle](dns/01-architecture-and-flow.md)
+2. [02. Profiles & Filtering Model](dns/02-profiles-and-filtering.md)
+3. [03. Security, Hardening & Networking](dns/03-security-and-networking.md)
+4. [04. Operations, Deploy & Disaster Recovery](dns/04-operations-and-deploy.md)
+5. [05. Monitoring, Troubleshooting & CLI Reference](dns/05-monitoring-and-cli.md)
 

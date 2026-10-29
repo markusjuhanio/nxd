@@ -50,7 +50,7 @@ Residential dynamic WAN IPv4 tracking via automated daemon:
   - `*.dns.nxd.fi`: `CNAME` pointing to `dns.nxd.fi` (wildcard target for DoT SNI).
   - `nxd.fi`: Root domain reserved for static site & MX/SPF.
 - **Daemon Spec**:
-  - Script: [`dns/scripts/system/ovh-dyn.sh`](file:///Users/markusollonqvist/nxd/dns/scripts/system/ovh-dyn.sh).
+  - Script: [`dns/scripts/system/ovh-dyn.sh`](../../../dns/scripts/system/ovh-dyn.sh).
   - Schedule: Runs every 5 minutes via cron (`/etc/cron.d/nxd`).
   - Auth: HTTP Basic Auth against OVH DynHost API via credentials in `/etc/ovh-dynhost.env` (`chmod 600`).
   - Log: `/var/log/ovh-dyn.log`.
@@ -68,7 +68,7 @@ All DoT hostnames (`<16-hex>.dns.nxd.fi`) are secured via single wildcard certif
 
 ### Synchronization to dnsdist
 - **Reason**: DoT TLS passes through Caddy raw on port 853 and is terminated directly by dnsdist on port 8853.
-- **Sync Script**: [`dns/scripts/system/sync-dnsdist-cert.sh`](file:///Users/markusollonqvist/nxd/dns/scripts/system/sync-dnsdist-cert.sh).
+- **Sync Script**: [`dns/scripts/system/sync-dnsdist-cert.sh`](../../../dns/scripts/system/sync-dnsdist-cert.sh).
 - **Schedule**: Every Sunday at 04:00 via cron.
 - **Actions**: Copies certificates from `/var/lib/caddy/` to `/etc/dnsdist/tls/`, sets ownership `_dnsdist:root 640`, and restarts dnsdist.
 - **Alert Threshold**: `check` flags `CHECK dot-cert` if certificate is within 21 days of expiry.

@@ -66,8 +66,8 @@ Every domain folder (`docs/ki/<domain>/`) must contain:
 ### 4. Master Index & Work Log Maintenance
 
 1. **Master Index Sync**:
-   - Check [`docs/ki/README.md`](file:///Users/markusollonqvist/nxd/docs/ki/README.md).
+   - Check [`docs/ki/README.md`](../../../docs/ki/README.md).
    - If a new domain is introduced or status changes (e.g., Planned -> Active), update the domain directory link and summary.
 2. **Work Log Update**:
-   - Update [`docs/work-log.md`](file:///Users/markusollonqvist/nxd/docs/work-log.md) overwriting with the current state format per [`docs/workflow.md`](file:///Users/markusollonqvist/nxd/docs/workflow.md).
+   - Update [`docs/work-log.md`](../../../docs/work-log.md) overwriting with the current state format per [`docs/workflow.md`](../../../docs/workflow.md).
 

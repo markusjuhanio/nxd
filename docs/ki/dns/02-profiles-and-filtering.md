@@ -101,4 +101,4 @@ Implemented inside **dnsdist** (`safesearch.lua`) via `DNSAction.Spoof` to elimi
 | DuckDuckGo (`duckduckgo.com`) | `safe.duckduckgo.com` | Resolved A/AAAA destination IPs |
 | YouTube (`www`, `m`, `youtubei-api`, `nocookie`) | `restrict.youtube.com` | Resolved A/AAAA destination IPs |
 
-- **Updater Daemon**: [`dns/scripts/system/safesearch-update.sh`](file:///Users/markusollonqvist/nxd/dns/scripts/system/safesearch-update.sh) runs hourly at `:17` via cron. Queries local unbound instance for target A/AAAA IPs and writes atomically to `data/safesearch.lua`. Retains existing records if upstream resolution fails.
+- **Updater Daemon**: [`dns/scripts/system/safesearch-update.sh`](../../../dns/scripts/system/safesearch-update.sh) runs hourly at `:17` via cron. Queries local unbound instance for target A/AAAA IPs and writes atomically to `data/safesearch.lua`. Retains existing records if upstream resolution fails.

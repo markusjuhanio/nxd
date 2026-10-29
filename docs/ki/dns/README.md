@@ -24,11 +24,11 @@ Multi-tenant encrypted DNS service (DoH/DoT) on Debian 13 (`mini`) providing ad/
 
 | KI ID | File | Core Scope |
 | --- | --- | --- |
-| `KI-DNS-01` | [`01-architecture-and-flow.md`](file:///Users/markusollonqvist/nxd/docs/ki/dns/01-architecture-and-flow.md) | Query pipeline, Caddy edge, dnsdist router, Pi-hole FTL, unbound root resolver, port map. |
-| `KI-DNS-02` | [`02-profiles-and-filtering.md`](file:///Users/markusollonqvist/nxd/docs/ki/dns/02-profiles-and-filtering.md) | Entity model (`Account` -> `User` -> `Profile`), ECS `10.X.Y.Z`, gravity blocklists, SafeSearch spoofing. |
-| `KI-DNS-03` | [`03-security-and-networking.md`](file:///Users/markusollonqvist/nxd/docs/ki/dns/03-security-and-networking.md) | ufw rate limits, process sandboxing (`_dnsdist`), Let's Encrypt DNS-01, DynHost DDNS, CSP. |
-| `KI-DNS-04` | [`04-operations-and-deploy.md`](file:///Users/markusollonqvist/nxd/docs/ki/dns/04-operations-and-deploy.md) | Git declarative deploy (`deploy.sh`), rollback engine, schedules, retention, asymmetric `age` backup, DR. |
-| `KI-DNS-05` | [`05-monitoring-and-cli.md`](file:///Users/markusollonqvist/nxd/docs/ki/dns/05-monitoring-and-cli.md) | Observability (`check`, `details`, `usage`, `live`), 16 alarm flags, triage matrix, CLI command dictionary. |
+| `KI-DNS-01` | [`01-architecture-and-flow.md`](01-architecture-and-flow.md) | Query pipeline, Caddy edge, dnsdist router, Pi-hole FTL, unbound root resolver, port map. |
+| `KI-DNS-02` | [`02-profiles-and-filtering.md`](02-profiles-and-filtering.md) | Entity model (`Account` -> `User` -> `Profile`), ECS `10.X.Y.Z`, gravity blocklists, SafeSearch spoofing. |
+| `KI-DNS-03` | [`03-security-and-networking.md`](03-security-and-networking.md) | ufw rate limits, process sandboxing (`_dnsdist`), Let's Encrypt DNS-01, DynHost DDNS, CSP. |
+| `KI-DNS-04` | [`04-operations-and-deploy.md`](04-operations-and-deploy.md) | Git declarative deploy (`deploy.sh`), rollback engine, schedules, retention, asymmetric `age` backup, DR. |
+| `KI-DNS-05` | [`05-monitoring-and-cli.md`](05-monitoring-and-cli.md) | Observability (`check`, `details`, `usage`, `live`), 16 alarm flags, triage matrix, CLI command dictionary. |
 
 ## Topology & Traffic Routing
 

@@ -20,10 +20,10 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 
 - **Host Repository**: `/opt/nxd/repo` (read-only clone via GitHub deploy key `/root/.ssh/nxd-deploy`).
 - **Workflow**: Local edit -> `git push` -> SSH to `mini` -> run `deploy` -> interactive diff inspection -> confirm -> `file-check accept` -> `check`.
-- **Manifest File ([`dns/manifest`](file:///Users/markusollonqvist/nxd/dns/manifest))**:
+- **Manifest File ([`dns/manifest`](../../../dns/manifest))**:
   - Schema: `repo-path | target-path | owner:group | permissions | post-action`
   - Valid `post-action` types: `none`, `daemon-reload`, `ufw-reload`, `reload:<service>`, `restart:<service>`.
-- **Symlink Map ([`dns/links`](file:///Users/markusollonqvist/nxd/dns/links))**:
+- **Symlink Map ([`dns/links`](../../../dns/links))**:
   - Schema: `/usr/local/bin/<command> | <target-path>`
   - Exposes scripts as system-wide CLI tools without PATH pollution.
 - **Pre-Flight Validation & Automatic Rollback**:
