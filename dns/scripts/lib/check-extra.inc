@@ -29,6 +29,6 @@ LASTTS=$(printf '%s\n' "$WLOG" | grep -E "$DOHRE" | grep -v '127\.0\.0\.1' | tai
 if [ -n "$LASTTS" ]; then DOHAGE="$(( (NOW-LASTTS)/60 ))min ago"; else DOHAGE="never"; fi
 NOTDOH=$(printf '%s\n' "$WLOG" | grep -vE "$DOHRE" | grep -c .)
 OTHERIPS=$(printf '%s\n' "$WLOG" | grep -vE "$DOHRE" | grep -oP '"remote_ip":"\K[^"]+' | sort -u | wc -l)
-EXPECTED=" tcp/22 tcp/53 tcp/80 tcp/443 tcp/853 tcp/2019 tcp/5335 tcp/8053 tcp/8080 tcp/8443 tcp/5399 tcp/8853 udp/53 udp/5399 udp/67 udp/123 udp/443 udp/5335 udp/5353 udp/51820 "
+EXPECTED=" tcp/22 tcp/53 tcp/80 tcp/443 tcp/853 tcp/5335 tcp/8053 tcp/8080 tcp/8443 tcp/5399 tcp/8853 udp/53 udp/5399 udp/67 udp/123 udp/443 udp/5335 udp/5353 udp/51820 "
 UNEXPECTED=$(ss -tulnH | awk '{n=split($5,a,":"); p=a[n]; if (p+0<32768) print $1"/"p}' | sort -u | while read -r k; do case "$EXPECTED" in *" $k "*) ;; *) printf '%s ' "$k";; esac; done)
 [ -n "$UNEXPECTED" ] && WARN+=(listening)
