@@ -5,6 +5,7 @@
 
 ! 29.10.2026 sanoma, hs
 ||pongo.hs.fi^
+! cdn.privacy-mgmt.com blocks ruutu on google tv
 ! cdn.privacy-mgmt.com
 ! 29.10.2026 nelonen-media, ruutu
 ||pongo.ruutu.fi^
