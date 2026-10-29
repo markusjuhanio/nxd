@@ -4,6 +4,8 @@
 # Deletes every profile of the user.
 U=/opt/nxd/dns/data/users.lua
 USR=${1:?usage: del-user.sh <id>}
+. /opt/nxd/dns/scripts/lib/resolve-user.inc
+USR=$(resolve_user "$USR") || exit 1
 PROFS=$(grep -oP "user=\"$USR\", profile=\"\K[^\"]+" $U || true)
 [ -n "$PROFS" ] || { echo "user not found: $USR (use the full id, e.g. nxd_public)"; exit 1; }
 echo "profiles in $USR: $(echo $PROFS)"

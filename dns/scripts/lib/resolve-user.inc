@@ -4,7 +4,7 @@
 # Usage: USR=$(resolve_user "$USR") || exit 1
 resolve_user() {
   local arg=$1 file=/opt/nxd/dns/data/users.lua row u a m n
-  [[ "$arg" =~ ^[a-z0-9_]+$ ]] || { echo "$arg"; return 0; }
+  [[ "$arg" =~ ^[a-z0-9_]+$ ]] || { echo "invalid name: $arg" >&2; return 1; }
   if grep -q "user=\"$arg\"" "$file"; then echo "$arg"; return 0; fi
   m=$(while read -r row; do
     u=$(echo "$row" | grep -oP 'user="\K[^"]+')
@@ -18,3 +18,9 @@ resolve_user() {
   return 1
 }
 
+
+# Rejects anything but lowercase letters and digits (profile and account names).
+# Usage: valid_name "$PROF" || exit 1
+valid_name() {
+  [[ "$1" =~ ^[a-z0-9]+$ ]] || { echo "invalid name: $1" >&2; return 1; }
+}

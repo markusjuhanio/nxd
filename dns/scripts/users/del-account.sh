@@ -4,6 +4,7 @@
 # Deletes an account. Refuses if the account still has users.
 set -e
 ACCT=${1:?usage: del-account.sh <account>}
+[[ "$ACCT" =~ ^[a-z0-9]+$ ]] || { echo "invalid name: $ACCT" >&2; exit 1; }
 A=/opt/nxd/dns/data/accounts.lua
 U=/opt/nxd/dns/data/users.lua
 grep -q "id=\"$ACCT\"" "$A" 2>/dev/null || { echo "unknown account: $ACCT" >&2; exit 1; }

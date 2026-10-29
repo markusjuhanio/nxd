@@ -8,6 +8,7 @@ USR=${1:?usage: rotate-doh-path.sh <user> <profile>}
 . /opt/nxd/dns/scripts/lib/resolve-user.inc
 USR=$(resolve_user "$USR") || exit 1
 PROF=${2:?usage: rotate-doh-path.sh <user> <profile>}
+valid_name "$PROF" || exit 1
 ROWRE="user=\"$USR\", profile=\"$PROF\""
 OLD=$(grep "$ROWRE" $U | grep -oP 'path="/\K[^"]+' || true)
 [ -n "$OLD" ] || { echo "profile not found: $USR/$PROF"; exit 1; }

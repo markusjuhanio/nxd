@@ -10,6 +10,7 @@ USR=${1:?usage: del-profile.sh <user> <profile>}
 . /opt/nxd/dns/scripts/lib/resolve-user.inc
 USR=$(resolve_user "$USR") || exit 1
 PROF=${2:?usage: del-profile.sh <user> <profile>}
+valid_name "$PROF" || exit 1
 ROWRE="user=\"$USR\", profile=\"$PROF\""
 ROW=$(grep "$ROWRE" $U || true)
 [ -n "$ROW" ] || { echo "profile not found: $USR/$PROF"; exit 1; }
