@@ -7,6 +7,4 @@
 - **NO-YAP**: ✗affirm/narrate/offer*alts/intro_fluff/closing_summary/echo_artifact/workflow_status/next_steps/affirm_errors/meta**.
 - **THINK**: Think 2x (may err).
 
-MANDATORY: ALWAYS FOLLOW EXISTING CODE PATTERNS OF THE ACTIVE CODEBASE!
-
 </sys>
