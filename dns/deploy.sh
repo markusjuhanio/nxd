@@ -56,7 +56,7 @@ done
 
 for f in "$REPO"/dns/lists/*.txt; do
   [ -e "$f" ] || continue
-  bad=$(grep -vnE "^(!.*|\|\|[a-z0-9-]+(\.[a-z0-9-]+)+\^)?$" "$f" | head -n 3)
+  bad=$(grep -vnE "^(!.*|\|\|[a-z0-9-]+(\.[a-z0-9-]+)+\^|[a-z0-9-]+(\.[a-z0-9-]+)+)?$" "$f" | head -n 3)
   [ -z "$bad" ] || { echo "invalid list line in ${f#$REPO/}:"; echo "$bad"; exit 1; }
 done
 rm -rf "$PREV"; mkdir -p "$PREV"

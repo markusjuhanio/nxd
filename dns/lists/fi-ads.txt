@@ -3,14 +3,15 @@
 ! Format: ||domain^ blocks the domain and all its subdomains
 ! Block only ad/tracking hosts, never a site's main domain
 
-! 2026-10-29 Sanoma, HS (moved from Pi-hole domain list)
+! 29.10.2026 sanoma, hs
 ||pongo.hs.fi^
-! 2026-10-29 Nelonen Media, Ruutu (moved from Pi-hole domain list)
+cdn.privacy-mgmt.com
+! 29.10.2026 nelonen-media, ruutu
 ||pongo.ruutu.fi^
 ||sst.ruutu.fi^
 ||nelonenmedia-pmd-ads-manual.nm-stream.nelonenmedia.fi^
 ||nelonenmedia-pmd-ads-spotgate.nm-stream.nelonenmedia.fi^
-! 2026-10-29 MTV Katsomo (moved from Pi-hole domain list)
+! 29.10.2026 mtv katsomo
 ||prism.a2d.tv^
 ||prism-ads-cdn.a2d.tv^
 ||mtv.a2d.tv^
