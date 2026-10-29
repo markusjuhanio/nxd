@@ -17,8 +17,13 @@ Audits the codebase and synchronizes domain specifications in `docs/ki/` accordi
 1. Inspect root directories to identify domain scopes:
    - Existing: `dns/` -> `docs/ki/dns/`
    - Future/New: `api/` -> `docs/ki/api/`, `frontend/` -> `docs/ki/frontend/`, etc.
-2. Determine diffs:
-   - Run `git status --short` and `git diff --name-only` to locate modified infrastructure, scripts, configs, or routes.
+2. Read Work Log & History (`docs/work-log.md`):
+   - Parse the complete content of `docs/work-log.md` (all entries, objectives, implementation plans, and TODOs).
+   - Inspect git log history and diffs for `docs/work-log.md` (`git log -p -n 5 docs/work-log.md`) to capture recently completed milestones and changes across commits.
+   - Infer intentional architecture modifications, upcoming components, or operational changes recorded across work-log history.
+3. Determine diffs:
+   - Run `git status --short`, `git diff --name-only`, and recent `git log --stat` to locate modified infrastructure, scripts, configs, or routes.
+   - Cross-reference git changes with work-log rationale to understand the intent behind code edits.
    - For newly introduced domain folders lacking a corresponding `docs/ki/<domain>/`, flag for new domain initialization.
 
 ### 2. Format & Token Optimization Rules
