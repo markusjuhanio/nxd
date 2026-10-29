@@ -1,18 +1,16 @@
-## [2026-10-28 21:13] [nxd] [main] Token Optimization of DNS Knowledge Items
+## [2026-10-29 11:43] [nxd] [main] Add sync-kis skill
 
-**Objective & Rationale**: Optimize `docs/ki/dns/` for AI agent consumption by eliminating ASCII art overhead and narrative prose while preserving 100% of architecture rules, parameters, and CLI interfaces. (<50w)
+**Objective & Rationale**: Provide automated slash command `/sync-kis` to audit codebase changes and synchronize Knowledge Items (`docs/ki/`) with architecture rules, invariants, and token-optimized formatting standards. (<50w)
 
 **Implementation Plan Summary**:
-- Replaced character-heavy ASCII box drawings with compact linear pipelines and structured tables.
-- Standardized machine-parseable YAML frontmatter and explicit constraint directives (`RULE:`, `LIMIT:`, `INVARIANT:`).
-- Preserved all ports, IPs, regexes, cron schedules, rate limits, table schemas, and CLI commands.
+- Created `.agents/skills/sync-kis/SKILL.md` defining discovery, YAML frontmatter standards, token-efficient table/pipeline structures, and domain lifecycle.
 
 **Walkthrough Summary**:
-- Condensed `README.md`, `01-architecture-and-flow.md`, `02-profiles-and-filtering.md`, `03-security-and-networking.md`, `04-operations-and-deploy.md`, and `05-monitoring-and-cli.md`.
-- Reduced line count from 786 to 611 and word count from 6,232 to 5,032 with significantly higher prompt token efficiency by eliminating whitespace-dense ASCII diagrams.
+- Added `.agents/skills/sync-kis/SKILL.md` registering the `/sync-kis` command.
+- Verified file format matches repository standards.
 
 **Current Status / TODOs**:
-- [x] Optimize DNS Knowledge Items for machine token efficiency
+- [x] Add sync-kis skill
 - [ ] Add future domains (`api`, `frontend`) when implemented
 
 **Blockers**: None
