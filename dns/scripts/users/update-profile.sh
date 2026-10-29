@@ -70,8 +70,8 @@ openssl smime -sign -nodetach -outform der \
   -out "$TMP/signed.mobileconfig"
 
 OUTDIR="/srv/profile/$DL"
-install -d -m 755 -o caddy -g caddy "$OUTDIR"
-install -m 644 -o caddy -g caddy "$TMP/signed.mobileconfig" "$OUTDIR/nxd_doh.mobileconfig"
+install -d -m 755 -o root -g root "$OUTDIR"
+install -m 644 -o root -g root "$TMP/signed.mobileconfig" "$OUTDIR/nxd_doh.mobileconfig"
 echo "profile updated for $PROF"
 echo "certificate valid until: $(openssl x509 -in "$CERT/$DOMAIN.crt" -noout -enddate | cut -d= -f2)"
 
