@@ -85,8 +85,8 @@ OTL=$(echo "$OIPS" | grep . | head -n 3)
 # Security
 . /opt/nxd/dns/scripts/lib/ratelimit.inc
 DROP=$(/usr/local/sbin/check-ports.sh | awk '{for(i=1;i<=NF;i++) if ($i ~ /^(SRC|PROTO|DPT)=/) {sub(/^[A-Z]+=/,"",$i); printf "%s ", $i}; print ""}' | sort | uniq -c | sort -rn | head -n 3)
-if [ $((RLIP+RLUSR)) -eq 0 ]; then LIM=none; else LIM="$((RLIP+RLUSR)) refused"; fi
-if [ -n "$DROP" ]; then DRP="$(echo "$DROP" | awk '{s+=$1} END{print s}')"; else DRP=none; fi
+if [ $((RLIP+RLUSR)) -eq 0 ]; then LIM=0; else LIM="$((RLIP+RLUSR)) refused"; fi
+if [ -n "$DROP" ]; then DRP="$(echo "$DROP" | awk '{s+=$1} END{print s}')"; else DRP=0; fi
 FC=$(/usr/local/bin/file-check 2>&1)
 FH=$(echo "$FC" | head -n 1); FS=${FH#Files · }
 
@@ -104,8 +104,8 @@ WCRT=$(ls /var/lib/caddy/.local/share/caddy/certificates/*/wildcard_.*/wildcard_
 # Machine
 MEMUSED=$(awk '/^MemTotal/{t=$2} /^MemFree/{f=$2} /^Buffers/{b=$2} /^Cached/{c=$2} /^SReclaimable/{s=$2} END{printf "%d/%dMB", (t-f-b-c-s)/1024, t/1024}' /proc/meminfo)
 SWAP=$(free -m | awk '/Swap:/{print $3}')
-TOPM=$(ps -eo comm,rss | awk 'NR>1 && $1 !~ /^(check-|ps$|awk$|sort$|sudo$|bash$)/ {m[$1]+=$2} END{for (k in m) print m[k], k}' | sort -rn | head -n 3 | awk '{printf "%s%s %dM", (NR>1?" · ":""), $2, $1/1024}')
-psi() { awk '/^some/{split($4,c,"="); print c[2]}' /proc/pressure/$1 2>/dev/null; }
+TOPM=$(ps -eo comm,rss | awk 'NR>1 && $1 !~ /^(check-|ps$|awk$|sort$|sudo$|bash$)/ {m[$1]+=$2} END{for (k in m) print m[k], k}' | sort -rn | head -n 2 | awk '{printf "%s%s %dM", (NR>1?" · ":""), $2, $1/1024}')
+psi() { awk '/^some/{split($4,c,"="); printf "%.1f", c[2]}' /proc/pressure/$1 2>/dev/null; }
 SM=$(smartctl -H -A /dev/sda 2>/dev/null)
 SL=$(echo "$SM" | awk '/Remaining_Lifetime_Perc/{print $10}')
 SDT=$(echo "$SM" | awk '/Temperature_Celsius/{print $10}')
@@ -151,10 +151,12 @@ echo
 echo "MACHINE"
 row "Memory" "$MEMUSED · swap ${SWAP:-0}MB"
 row "Top" "${TOPM:--}"
-row "Pressure" "cpu $(psi cpu)% · mem $(psi memory)% · io $(psi io)% (5m)"
+row "Pressure" "cpu $(psi cpu) · mem $(psi memory) · io $(psi io)%"
 if [ -n "$SM" ]; then
-  row "SSD" "${SL:--}% · ${SDT:--}°C · ${SW:--}GiB written · ${SE:--} erases"
-  row "SSD errors" "factory bad ${SB:-0} · fails ${SF:-0} · realloc ${SR:-0}"
+  row "SSD" "${SL:--}% life · ${SDT:--}°C"
+  row "SSD wear" "${SW:--}GiB written · ${SE:--} erases"
+  row "SSD errors" "bad ${SB:-0} · fails ${SF:-0} · realloc ${SR:-0}"
 fi
-row "Disk" "$(df -BG --output=used,size / | awk 'NR==2{gsub(/G/,""); printf "%d/%dGB", $1, $2}') · ${DU:--}"
+row "Disk" "$(df -BG --output=used,size / | awk 'NR==2{gsub(/G/,""); printf "%d/%dGB", $1, $2}')"
+row "Largest" "${DU:--}"
 row "Temp" "${TEMPV:-?}°C · throttled ${THR:-n/a}"
