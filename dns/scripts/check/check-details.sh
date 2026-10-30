@@ -14,7 +14,7 @@ OTHER=$(printf '%s\n' "$ALL" | grep -vE "$DOHRE")
 
 fmt() { sed -e :a -e 's/\(.*[0-9]\)\([0-9]\{3\}\)/\1,\2/;ta'; }
 kfmt() { awk -v n="$1" 'BEGIN{ if (n>=1000) printf "%.1fk", n/1000; else printf "%d", n }'; }
-row() { printf "  %-10s · %s\n" "$1" "$2"; }
+row() { printf "  %-${LW:-10}s · %s\n" "$1" "$2"; }
 ago() {
   local s=$1
   if [ "$s" -lt 120 ]; then echo "${s}s"; elif [ "$s" -lt 7200 ]; then echo "$((s/60))m"; elif [ "$s" -lt 172800 ]; then echo "$((s/3600))h"; else echo "$((s/86400))d"; fi
@@ -122,6 +122,7 @@ THR=$(cat /sys/devices/system/cpu/cpu0/thermal_throttle/core_throttle_count 2>/d
 echo "== $(hostname) $(date +%H:%M) · ${WL} == $LVL"
 echo
 echo "DOH · $(echo "$TOTAL" | fmt) req · $PCT ok"
+LW=6
 row "Speed" "$SPEED · last $LAST"
 [ -n "$ERR" ] && row "Errors" "$ERR"
 if [ -n "$CL" ]; then echo "$CL" | ipl; else echo "  no clients"; fi
@@ -133,6 +134,7 @@ echo "DNS · $(kfmt "${PHQ:-0}") q · blocked $PHPCT"
 echo "VPN · $WGN $(pl "$WGN" peer peers) · $WGACT active · $WGAGO"
 echo
 echo "OTHER · $OREQ req · $ONIP $(pl "$ONIP" IP IPs)"
+LW=6
 [ -n "$OST" ] && row "Status" "$OST"
 [ -n "$OPL" ] && echo "$OPL" | awk '{ printf "  %6s · %s\n", $1, $2 }'
 [ -n "$OTL" ] && echo "$OTL" | ipl
@@ -146,9 +148,11 @@ if [ "$FS" != OK ]; then
 fi
 echo
 echo "UPKEEP · $BK"
+LW=4
 row "Cert" "$(cert_days "$WCRT") left · DoT $(cert_days /etc/dnsdist/tls/wildcard.crt)"
 echo
 echo "MACHINE"
+LW=10
 row "Memory" "$MEMUSED · swap ${SWAP:-0}MB"
 row "Top" "${TOPM:--}"
 row "Pressure" "cpu $(psi cpu) · mem $(psi memory) · io $(psi io)%"
