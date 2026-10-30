@@ -1,3 +1,33 @@
+## [2026-10-30 10:55] [nxd] [main] Harden admin surface, add machine health to check and details
+
+**Objective & Rationale**: Fix the three security findings (Caddy admin API, symlink race, name injection) and add machine health (memory, swap, CPU pressure, SSD, disk, temperature) to `check` and `details`, fitted to a ~48 column phone terminal.
+
+**Implementation Plan Summary**:
+- Caddy admin API moved from `tcp/2019` to `unix//run/caddy/admin.sock`; `caddy.service.d/admin.conf` creates `/run/caddy` (mode 0700); `tcp/2019` removed from the expected listeners in `check-extra.inc`; `systemctl reload caddy` still works.
+- `update-profile.sh`: output dir and mobileconfig owned by root (`install -d/-m`), closing the symlink race.
+- Name injection: `resolve_user` and new `valid_name` in `resolve-user.inc` reject anything outside `[a-z0-9_]` / `[a-z0-9]`; used in `del-profile`, `rotate-doh-path`, `del-user`, `del-account`.
+- `check`: header shows `network OK · machine OK` (CHECK <reason> per side); new warnings `swap`, `cpu-wait` (PSI avg300 >= 10), `ssd` (life or SMART errors); rows for Memory + swap, CPU idle + wait, Top, SSD.
+- `details`: rewritten compact layout (DOH, DOT, DNS, VPN, OTHER, SECURITY, UPKEEP, MACHINE) with `row()` helper; MACHINE shows Memory, Top, Pressure, SSD, SSD wear, SSD errors, Disk, Largest, Temp; label width is set per section (`LW`) so short labels do not leave a wide gap.
+
+**Walkthrough Summary**:
+- Each change was deployed with `deploy`, then `file-check accept` and `check`; name validation tested with invalid input (`invalid name: ...`, exit 1).
+- Caddy reload failed on the first deploy because `/run/caddy` did not exist yet; Caddy restarted fine and `reload` worked afterwards.
+- Phone width: values kept to ~33 characters; the "GB written" part was removed from the SSD row in `check` (kept in `details` as SSD wear).
+- The Google Doc was updated for these changes except the new `details` layout (MACHINE, SECURITY, UPKEEP sections).
+
+**Execution Rules**: None changed.
+
+**Current Status / TODOs**:
+- [x] Caddy admin API on a unix socket
+- [x] Symlink race in `update-profile.sh`
+- [x] Name injection in del/rotate scripts
+- [x] Machine health in `check` (header, warnings, rows)
+- [x] Compact `details` with MACHINE section, phone-width fit
+- [x] Update `details` description in the Google Doc (MACHINE, SECURITY, UPKEEP sections)
+- [ ] Privacy plan phases 0–5 unchanged, see the entry "Plan query privacy, own domains and debug mode"
+
+**Blockers**: None
+
 ## [2026-10-29 13:27] [nxd] [main] Plan query privacy, own domains and debug mode
 
 **Objective & Rationale**: No Pi-hole query logging (privacyLevel 3) while keeping troubleshooting possible: `why` diagnostics for the admin, a user-started time-limited debug mode, and per-profile own allow/deny domains via Pi-hole groups.
