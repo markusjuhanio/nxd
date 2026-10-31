@@ -2,12 +2,12 @@
 name: update-docs
 description: >-
   Sync current KIs/codebase to Google Docs "nxd.fi DNS – dokumentaatio".
-  Updates are written in English regardless of the document's language.
+  ALL content written to the document MUST be in Finnish.
 ---
 
 # Google Docs Sync (`update-docs`)
 
-Synchronizes Knowledge Items (docs/ki/) and codebase documentation to the Google Doc "nxd.fi DNS – dokumentaatio". All updates are written in English.
+Synchronizes Knowledge Items (docs/ki/) and codebase documentation to the Google Doc "nxd.fi DNS – dokumentaatio". **All content written to the document MUST be in Finnish — no exceptions.**
 
 Uses the `gdocs` CLI (from the gdocs plugin). Authentication is handled by the plugin — run the setup step from the gdocs skill's SKILL.md if `gdocs` is not yet on PATH.
 
@@ -16,7 +16,8 @@ Uses the `gdocs` CLI (from the gdocs plugin). Authentication is handled by the p
 The document ID is the segment between `/d/` and `/edit` in the Google Doc URL. Ask the user for the URL if the ID is not known; do not attempt to search for it.
 
 Known document: **nxd.fi DNS – dokumentaatio**
-→ ask the user for the URL/ID if not already available in context.
+- URL: https://docs.google.com/document/d/1qa5KFvquLov5Aj55Xr6TbnKMgc_yiUPLbaMvh7hYCXQ/edit
+- ID: `1qa5KFvquLov5Aj55Xr6TbnKMgc_yiUPLbaMvh7hYCXQ`
 
 ## Execution Workflow
 
@@ -58,7 +59,7 @@ If this fails with 403, inform the user and stop.
 1. Use `gdocs` CLI to update the document:
    - Read current content: `gdocs readonly read DOC_ID`
    - Compare with KIs/codebase state
-   - Generate English updates that reflect current KIs and codebase
+   - Generate Finnish-language updates that reflect current KIs and codebase
    - Apply updates with `gdocs mutate sed` (surgical edits) or `gdocs mutate sync` (full section sync)
 
 2. Content structure for Google Doc:
@@ -69,8 +70,8 @@ If this fails with 403, inform the user and stop.
      - Security and networking
      - Operations and deployment
      - Monitoring and CLI
-   - All new content in English
-   - Preserve any existing Finnish content unless it needs updating
+   - All content MUST be written in Finnish — translate KI source material from English to Finnish
+   - Do not write any English text into the document
 
 ### 6. Verification
 
@@ -86,6 +87,4 @@ If this fails with 403, inform the user and stop.
 
 ## Notes
 
-- This skill operates in English mode for all updates
-- The original document is in Finnish, but new/updated content should be in English
-- Consider maintaining a bilingual approach if needed for existing Finnish sections
+- **Language**: ALL content written to the document MUST be in Finnish. KI files are in English — translate everything before writing to the doc. Never write English text into the document.
