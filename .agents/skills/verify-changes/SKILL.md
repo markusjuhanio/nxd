@@ -11,10 +11,15 @@ description: >-
 ## Procedure
 
 1. **Identify Changes**:
-   - Get the list of changed files with `git status --short`
-   - For staged changes: `git diff --staged --name-status`
-   - For unstaged changes: `git diff --name-status`
-   - If no git changes are detected, ask the user which files/directories to verify
+   - Check for staged changes first: `git diff --staged --name-status`
+   - If staged changes exist, verify those (user is about to commit)
+   - If no staged changes, check for recent commits on current branch:
+     - Get current branch: `git branch --show-current`
+     - Check commits not on main/master: `git log main..HEAD --name-status` (or compare to origin)
+     - If unpushed commits exist, verify those
+   - If no staged changes and no recent commits, check unstaged changes: `git diff --name-status`
+   - If still no changes detected, ask the user which files/directories to verify
+   - Report to user what changes are being verified (staged commits, unstaged, etc.)
 
 2. **Analyze Code Quality**:
    - Read the changed files to understand the modifications
@@ -143,3 +148,5 @@ description: >-
 - ALWAYS verify findings before reporting to avoid false positives
 - Check for related code, framework behaviors, and intentional design choices
 - When suggesting fixes, keep them minimal and simple - avoid over-engineering solutions
+- This skill checks ONLY NEWLY introduced bugs from recent git changes
+- Use scan-infra to check for EXISTING bugs and security issues in infrastructure

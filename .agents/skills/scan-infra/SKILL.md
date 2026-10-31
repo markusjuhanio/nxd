@@ -1,12 +1,12 @@
 ---
-name: infra-security-scan
+name: scan-infra
 description: >-
-  Perform comprehensive security scan of server infrastructure including DNS, firewall,
-  SSH, TLS, systemd services, and configuration files. Detect misconfigurations,
-  hardcoded secrets, and security best practice violations.
+  Perform comprehensive scan of server infrastructure including DNS, firewall,
+  SSH, TLS, systemd services, and configuration files. Detect security misconfigurations,
+  hardcoded secrets, existing bugs, and security best practice violations.
 ---
 
-# Infrastructure Security Scan
+# Scan Infrastructure
 
 ## Procedure
 
@@ -19,6 +19,10 @@ description: >-
      - Web/TLS: caddy/Caddyfile, nginx/*.conf, apache/*.conf
      - System: systemd/*.service, systemd/*.timer, system/*
      - Secrets: .env, *.env, config.env, secrets/
+   - Identify code files that may contain bugs:
+     - Shell scripts: *.sh, deploy.sh
+     - Configuration parsers: *.py, *.js, *.go (for infra tooling)
+     - Service implementations: api/, dns/, system/ code
    - Note which components are present for targeted scanning
 
 2. **Scan Firewall Rules (UFW/iptables)**:
@@ -74,7 +78,25 @@ description: >-
    - Search for base64-encoded secrets
    - Verify no secrets in git history (using git log -p if available)
 
-8. **Scan File Permissions**:
+8. **Scan for Existing Bugs in Code**:
+   - Check shell scripts for common issues:
+     - Unquoted variables leading to word splitting
+     - Missing error handling (set -euo pipefail)
+     - Insecure temporary file usage
+     - Command injection risks
+   - Check configuration parsers for:
+     - Null/undefined reference errors
+     - Unhandled exceptions
+     - Incorrect error handling
+     - Resource leaks (file handles, connections)
+   - Check service implementations for:
+     - Race conditions in concurrent code
+     - Memory leaks
+     - Missing input validation
+     - Incorrect error propagation
+   - Focus on existing code, not recent changes (use verify-changes for that)
+
+9. **Scan File Permissions**:
    - Check config files have restrictive permissions (600/640)
    - Verify private keys are not world-readable
    - Check for executable permissions on scripts that shouldn't be
@@ -88,12 +110,13 @@ description: >-
    - Verify shell scripts use safe practices (set -euo pipefail)
 
 10. **Verify Findings**:
-   - For each potential finding, re-read the relevant configuration files
+   - For each potential finding, re-read the relevant configuration files or code
    - Check for mitigating factors that weren't initially considered:
      - System-level configurations not in the repo (e.g., /etc/unbound/unbound.conf.d/*)
      - Overriding configurations in systemd service drops
      - Default behaviors of the software that address the concern
      - Related security measures that compensate for the finding
+     - Error handling or validation elsewhere in the call chain
    - Search for related files that might address the issue (e.g., if checking SSH, search for all ssh_config.d/* files)
    - Consult documentation or search the web if uncertain about a finding's validity
    - Remove or downgrade findings that are false positives or already mitigated
@@ -103,14 +126,14 @@ description: >-
      - Test configuration syntax if tools are available (e.g., `sshd -t`, `unbound-checkconf`, `caddy validate`)
      - Check if the finding is actually exploitable in the operational context
      - Verify that proposed remediation would not break functionality
-     - Only report findings that represent real security concerns, not theoretical ones
+     - Only report findings that represent real security concerns or bugs, not theoretical ones
 
 11. **Generate Security Report**:
     - Create markdown file named `security-scan-findings.md` in project root
     - Structure report as:
 
     ```markdown
-    # Infrastructure Security Scan Report
+    # Infrastructure Scan Report
 
     ## Summary
     - Components scanned: <list of components>
@@ -119,10 +142,10 @@ description: >-
 
     ## Critical Findings
     ### <Finding Title>
-    - **Component**: <firewall/ssh/dns/tls/system/secrets>
+    - **Component**: <firewall/ssh/dns/tls/system/secrets/code>
     - **File**: <file path>
     - **Severity**: Critical
-    - **Type**: <misconfiguration/hardcoded secret/weak crypto/weak access control>
+    - **Type**: <misconfiguration/hardcoded secret/weak crypto/weak access control/bug>
     - **Description**: <detailed explanation>
     - **Risk**: <what could happen>
     - **Remediation**: <minimal, simple fix steps - keep it concise>
@@ -141,19 +164,20 @@ description: >-
     ### <Note Title>
     - **Component**: <component>
     - **File**: <file path>
-    - **Description**: <security best practice recommendation>
+    - **Description**: <security best practice recommendation or code improvement>
     - **Suggestion**: <optional improvement>
 
     ## Positive Security Practices
     - <good security practices observed>
     - <properly hardened components>
+    - <well-written code>
     ```
 
 12. **Severity Guidelines**:
-    - **Critical**: Remote code execution, world-open critical ports, hardcoded secrets, disabled security controls
-    - **High**: Weak authentication, unnecessary exposures, missing critical hardening, weak crypto
-    - **Medium**: Suboptimal configurations, missing logging, overly permissive rules
-    - **Low**: Minor hardening opportunities, documentation gaps
+    - **Critical**: Remote code execution, world-open critical ports, hardcoded secrets, disabled security controls, exploitable bugs
+    - **High**: Weak authentication, unnecessary exposures, missing critical hardening, weak crypto, serious bugs
+    - **Medium**: Suboptimal configurations, missing logging, overly permissive rules, minor bugs
+    - **Low**: Minor hardening opportunities, documentation gaps, code quality issues
     - **Info**: Best practice recommendations, optional improvements
 
 13. **Output Confirmation**:
@@ -174,3 +198,5 @@ description: >-
 - ALWAYS verify findings before reporting to avoid false positives
 - Check for system-level configs, defaults, and compensating controls
 - When suggesting fixes, keep them minimal and simple - avoid over-engineering solutions
+- This skill scans for EXISTING bugs and security issues in infrastructure code and configs
+- Use verify-changes to check only NEWLY introduced bugs from recent git changes
