@@ -9,30 +9,35 @@ description: >-
 
 Synchronizes Knowledge Items (docs/ki/) and codebase documentation to the Google Doc "nxd.fi DNS – dokumentaatio". All updates are written in English.
 
-## Prerequisites
+Uses the `gdocs` CLI (from the gdocs plugin). Authentication is handled by the plugin — run the setup step from the gdocs skill's SKILL.md if `gdocs` is not yet on PATH.
 
-The MCP Google Workspace server must be active and configured. This requires:
-- MCP server `google-workspace` to be loaded
-- Valid Google Application Credentials at `~/.config/gcloud/application_default_credentials.json`
-- Access to the Google Doc "nxd.fi DNS – dokumentaatio"
+## Document ID
+
+The document ID is the segment between `/d/` and `/edit` in the Google Doc URL. Ask the user for the URL if the ID is not known; do not attempt to search for it.
+
+Known document: **nxd.fi DNS – dokumentaatio**
+→ ask the user for the URL/ID if not already available in context.
 
 ## Execution Workflow
 
-### 1. Verify MCP Connection
+### 1. Verify gdocs Access
 
-1. Check if MCP Google Workspace server is available:
-   ```bash
-   # List available MCP servers
-   # Should show "google-workspace" in the list
-   ```
-2. If not available, inform the user that the MCP server needs to be restarted or configured.
+```bash
+gdocs auth status
+```
 
-### 2. Locate Google Doc
+If not authenticated, follow the authentication flow in the gdocs skill's SKILL.md.
 
-1. Use MCP Google Workspace tools to find the document:
-   - Search for document by title: "nxd.fi DNS – dokumentaatio"
-   - Retrieve the document ID
-2. If document not found, inform the user and request verification of the document name and access permissions.
+### 2. Confirm Document ID
+
+Extract the document ID from the user-provided URL (segment between `/d/` and `/edit`).
+Verify access:
+
+```bash
+gdocs readonly read DOC_ID --json
+```
+
+If this fails with 403, inform the user and stop.
 
 ### 3. Read Current KIs
 
@@ -50,11 +55,11 @@ The MCP Google Workspace server must be active and configured. This requires:
 
 ### 5. Sync to Google Docs
 
-1. Use MCP Google Workspace tools to update the document:
-   - Read the current document content
+1. Use `gdocs` CLI to update the document:
+   - Read current content: `gdocs readonly read DOC_ID`
    - Compare with KIs/codebase state
    - Generate English updates that reflect current KIs and codebase
-   - Update the document with new/changed content
+   - Apply updates with `gdocs mutate sed` (surgical edits) or `gdocs mutate sync` (full section sync)
 
 2. Content structure for Google Doc:
    - Maintain existing document structure
@@ -70,15 +75,14 @@ The MCP Google Workspace server must be active and configured. This requires:
 ### 6. Verification
 
 1. Confirm the document was updated successfully
-2. Report what sections were modified
+2. Report what sections were modified and provide the doc URL
 3. Note any discrepancies or manual review needed
 
 ## Error Handling
 
-- If MCP server is not available: Stop and inform user to check MCP configuration
-- If document not found: Verify document name and access permissions
-- If write fails: Check Google API permissions and credentials
-- If content exceeds limits: Split into multiple updates or summarize
+- If `gdocs auth status` fails: run `gdocs auth login` and follow the browser flow
+- If 403 on read/write: check that the Google account has access to the document
+- If content exceeds limits: split into multiple updates or summarize
 
 ## Notes
 
