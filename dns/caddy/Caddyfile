@@ -45,6 +45,7 @@
     handle @prof {
         root * /srv/profile
         header Content-Type application/x-apple-aspen-config
+        header Cache-Control "no-store"
         file_server
     }
     import /etc/caddy/public-root.caddy
