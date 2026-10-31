@@ -93,7 +93,7 @@ description: >-
    - **Type**: <Bug/Security/Memory Leak/Regression>
    - **Description**: <detailed explanation>
    - **How to Reproduce**: <steps to trigger the issue>
-   - **Suggested Fix**: <code snippet or description of fix>
+   - **Suggested Fix**: <minimal, simple fix - keep it concise>
    - **Code Reference**: <ref_snippet for the problematic code>
 
    ## High Severity Issues
@@ -112,7 +112,7 @@ description: >-
    - **Violation**: <description of style issue>
    - **Expected Style**: <what the codebase uses>
    - **Current Code**: <ref_snippet>
-   - **Suggested Change**: <corrected version>
+   - **Suggested Change**: <minimal, simple correction>
 
    ## Positive Findings
    - <any good practices observed>
@@ -142,3 +142,4 @@ description: >-
 - Include both positive and negative findings to give balanced feedback
 - ALWAYS verify findings before reporting to avoid false positives
 - Check for related code, framework behaviors, and intentional design choices
+- When suggesting fixes, keep them minimal and simple - avoid over-engineering solutions

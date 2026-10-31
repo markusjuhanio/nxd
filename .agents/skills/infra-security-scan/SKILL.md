@@ -125,7 +125,7 @@ description: >-
     - **Type**: <misconfiguration/hardcoded secret/weak crypto/weak access control>
     - **Description**: <detailed explanation>
     - **Risk**: <what could happen>
-    - **Remediation**: <specific fix steps>
+    - **Remediation**: <minimal, simple fix steps - keep it concise>
     - **Code Reference**: <ref_snippet>
 
     ## High Severity Findings
@@ -149,14 +149,14 @@ description: >-
     - <properly hardened components>
     ```
 
-11. **Severity Guidelines**:
+12. **Severity Guidelines**:
     - **Critical**: Remote code execution, world-open critical ports, hardcoded secrets, disabled security controls
     - **High**: Weak authentication, unnecessary exposures, missing critical hardening, weak crypto
     - **Medium**: Suboptimal configurations, missing logging, overly permissive rules
     - **Low**: Minor hardening opportunities, documentation gaps
     - **Info**: Best practice recommendations, optional improvements
 
-12. **Output Confirmation**:
+13. **Output Confirmation**:
     - Report number of findings by severity
     - Provide path to findings file
     - Highlight most critical issues
@@ -173,3 +173,4 @@ description: >-
 - Respect the operational context - some "insecure" settings may be intentional
 - ALWAYS verify findings before reporting to avoid false positives
 - Check for system-level configs, defaults, and compensating controls
+- When suggesting fixes, keep them minimal and simple - avoid over-engineering solutions
