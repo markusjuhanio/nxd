@@ -1,12 +1,12 @@
 ---
-name: commit-msg
+name: create-commit-msg
 description: >-
   Inspect staged git changes and generate a concise, conventional commit message.
   Use when the user requests a commit message, e.g. "give commit msg", "suggest commit message",
   or asks what commit message to use for staged changes.
 ---
 
-# Commit Message Generator
+# Create Commit Message
 
 ## Procedure
 
