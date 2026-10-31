@@ -55,7 +55,20 @@ description: >-
      - Code structure and organization
    - Identify any violations of the established style
 
-4. **Generate Findings Report**:
+4. **Verify Findings**:
+   - For each potential issue, re-read the relevant code sections
+   - Check for mitigating factors:
+     - Related code that handles the concern
+     - Library/framework behaviors that address the issue
+     - Context-specific requirements that justify the pattern
+     - Error handling or validation elsewhere in the call chain
+   - Search for similar patterns in the codebase to see if this is intentional
+   - Consider the operational context (e.g., performance vs. security trade-offs)
+   - Remove or downgrade issues that are false positives or intentional design choices
+   - Adjust severity if the actual impact is lower than initially assessed
+   - Ensure findings are real issues, not misunderstandings of the code
+
+5. **Generate Findings Report**:
    - Create a markdown file named `verification-findings.md` in the project root
    - Structure the report as follows:
 
@@ -101,14 +114,14 @@ description: >-
    - <well-implemented features>
    ```
 
-5. **Severity Guidelines**:
+6. **Severity Guidelines**:
    - **Critical**: Security vulnerabilities, data loss risks, crashes
    - **High**: Memory leaks, major bugs, significant regressions
    - **Medium**: Minor bugs, edge cases, potential issues
    - **Low**: Code quality improvements, minor style issues
    - **Style**: Pure formatting/naming inconsistencies
 
-6. **Output Confirmation**:
+7. **Output Confirmation**:
    - Report the number of issues found by severity
    - Provide the path to the findings file
    - Briefly highlight the most critical issues
@@ -122,3 +135,5 @@ description: >-
 - Consider the context and intent of changes when flagging issues
 - If no issues are found, still generate a report stating "No issues found"
 - Include both positive and negative findings to give balanced feedback
+- ALWAYS verify findings before reporting to avoid false positives
+- Check for related code, framework behaviors, and intentional design choices
