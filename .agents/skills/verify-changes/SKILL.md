@@ -67,6 +67,11 @@ description: >-
    - Remove or downgrade issues that are false positives or intentional design choices
    - Adjust severity if the actual impact is lower than initially assessed
    - Ensure findings are real issues, not misunderstandings of the code
+   - **CRITICAL**: For any bug, memory leak, or runtime issue, attempt to reproduce it:
+     - Create a minimal test case if feasible
+     - Run the code or test to verify the issue actually occurs
+     - Only report findings that can be demonstrated to exist
+     - If reproduction is not possible (e.g., requires specific environment), clearly state this limitation
 
 5. **Generate Findings Report**:
    - Create a markdown file named `verification-findings.md` in the project root

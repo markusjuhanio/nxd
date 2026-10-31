@@ -99,6 +99,11 @@ description: >-
    - Remove or downgrade findings that are false positives or already mitigated
    - Adjust severity if the risk is lower than initially assessed
    - Ensure findings are specific and actionable, not speculative
+   - **CRITICAL**: For actionable findings, attempt to verify where possible:
+     - Test configuration syntax if tools are available (e.g., `sshd -t`, `unbound-checkconf`, `caddy validate`)
+     - Check if the finding is actually exploitable in the operational context
+     - Verify that proposed remediation would not break functionality
+     - Only report findings that represent real security concerns, not theoretical ones
 
 11. **Generate Security Report**:
     - Create markdown file named `security-scan-findings.md` in project root
