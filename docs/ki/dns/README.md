@@ -55,7 +55,7 @@ Multi-tenant encrypted DNS service (DoH/DoT) on Debian 13 (`mini`) providing ad/
 
 | Component | Inbound Interface | Protocol / Format | Upstream Forward Target | Security / Isolation Boundary |
 | --- | --- | --- | --- | --- |
-| **Caddy** | `0.0.0.0:443`, `0.0.0.0:853` | HTTPS (DoH), TLS SNI (DoT) | `127.0.0.1:8053` (h2c), `127.0.0.1:8853` (TCP) | Root / drop invalid (`abort`), PROXY v2, admin API unix socket only (`/run/caddy/admin.sock`) |
+| **Caddy** | `0.0.0.0:443`, `0.0.0.0:853` | HTTPS (DoH), TLS SNI (DoT) | `127.0.0.1:8053` (h2c), `127.0.0.1:8853` (TCP) | Root / drop invalid (`abort`), PROXY v2, admin API unix socket only (`/run/caddy/admin.sock`), profile download `Cache-Control: no-store` |
 | **dnsdist** | `127.0.0.1:8053`, `127.0.0.1:8853` | h2c + PROXY v2, TLS + PROXY v2 | `127.0.0.1:53` (DNS over UDP/TCP) | `_dnsdist` user, outbound net blocked |
 | **Pi-hole FTL**| `127.0.0.1:53`, `192.168.0.99:53` | Standard DNS + EDNS0 Client Subnet | `127.0.0.1:5335` | Strips ECS before egress |
 | **unbound** | `127.0.0.1:5335` | Standard DNS | Authoritative DNS hierarchy | Localhost-only, strict DNSSEC, QNAME min |

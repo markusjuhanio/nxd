@@ -25,6 +25,8 @@ Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system s
 | **dnsdist Sandboxing** | Runs as system user `_dnsdist`. Outbound network traffic is blocked via iptables `owner-match`. Leak attempts log `[DNSDIST-OUT]` to kernel. | `/etc/ufw/before.rules`. |
 | **SSH Hardening** | `PasswordAuthentication no`, `PermitRootLogin no`, public-key auth only. | `/etc/ssh/sshd_config.d/00-hardening.conf`. |
 | **Sudo Retention** | Password cached for 15 minutes. | `/etc/sudoers.d/10-timeout`. |
+| **Profile Generation** | Output directory and mobileconfig owned by root via `install -d/-m`; closes symlink race in `update-profile.sh`. | `dns/scripts/users/update-profile.sh`. |
+| **Profile Download** | Caddy serves mobileconfig with `Cache-Control: no-store` header to prevent browser caching. | `dns/caddy/Caddyfile`. |
 
 ## 2. Multi-Tier Rate Limiting Matrix
 

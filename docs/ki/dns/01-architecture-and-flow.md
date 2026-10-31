@@ -44,11 +44,12 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 
 ### 3.1. Caddy (Edge Reverse Proxy & Layer4 Router)
 - **Binary**: Compiled via `xcaddy` with `ovh` (DNS-01 ACME) and `layer4` (TCP routing) plugins. On `apt-mark hold`. Maintenance: [`dns/scripts/system/update-caddy.sh`](../../../dns/scripts/system/update-caddy.sh).
+- **Admin API**: Unix socket only at `/run/caddy/admin.sock` (created by `caddy.service.d/admin.conf` with mode 0700). TCP port 2019 disabled.
 - **Port 443 (DoH)**:
   - Validates URI regex: `^/dns-[0-9a-f]+$`.
   - Rewrites internal URI to `/dns-query`; stores original URI in `X-Orig-Path: {http.request.orig_uri.path}`.
   - Forwards via `h2c` to `127.0.0.1:8053` prepending PROXY Protocol v2 header.
-  - Serves iOS profiles directly matching `^/p-[0-9a-f]+/nxd_doh\.mobileconfig$` from `/srv/profile` (`Content-Type: application/x-apple-aspen-config`).
+  - Serves iOS profiles directly matching `^/p-[0-9a-f]+/nxd_doh\.mobileconfig$` from `/srv/profile` (`Content-Type: application/x-apple-aspen-config`, `Cache-Control: no-store`).
   - `FAIL_ACTION`: Immediate `abort` (connection dropped without headers/status).
 - **Port 853 (DoT)**:
   - Layer4 TCP routing without TLS termination.
