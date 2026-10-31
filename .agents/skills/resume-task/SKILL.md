@@ -1,12 +1,12 @@
 ---
-name: task-resumer
+name: resume-task
 description: >-
   Read docs/work-log.md to find a specific task entry and extract context for resuming work.
   Use when the user asks to continue a previous task, resume work, or needs context from
   the work log.
 ---
 
-# Task Resumer
+# Resume Task
 
 ## Procedure
 

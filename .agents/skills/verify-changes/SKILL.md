@@ -1,0 +1,124 @@
+---
+name: verify-changes
+description: >-
+  Verify code changes for bugs, regressions, memory leaks, security vulnerabilities,
+  and code style compliance. Outputs findings as a markdown file with reproduction steps,
+  suggested fixes, and style violations.
+---
+
+# Verify Code Changes
+
+## Procedure
+
+1. **Identify Changes**:
+   - Get the list of changed files with `git status --short`
+   - For staged changes: `git diff --staged --name-status`
+   - For unstaged changes: `git diff --name-status`
+   - If no git changes are detected, ask the user which files/directories to verify
+
+2. **Analyze Code Quality**:
+   - Read the changed files to understand the modifications
+   - Check for common bug patterns:
+     - Null/undefined reference errors
+     - Off-by-one errors in loops
+     - Unhandled exceptions
+     - Race conditions in concurrent code
+     - Resource leaks (file handles, connections, memory)
+     - Incorrect error handling
+   - Identify potential regressions:
+     - Changes that could break existing functionality
+     - Modified interfaces without updating callers
+     - Changed behavior in dependent systems
+   - Scan for security vulnerabilities:
+     - SQL injection risks
+     - XSS vulnerabilities
+     - Command injection
+     - Hardcoded secrets/credentials
+     - Insecure deserialization
+     - Missing input validation
+     - Insecure direct object references
+   - Check for memory leaks:
+     - Unclosed resources (files, streams, connections)
+     - Event listeners not removed
+     - Circular references
+     - Growing caches without cleanup
+     - Timer/cleanup handlers not cleared
+
+3. **Verify Code Style**:
+   - Examine existing codebase patterns in related files
+   - Check consistency with:
+     - Naming conventions (variables, functions, classes)
+     - Indentation and formatting
+     - Comment style and placement
+     - Import/require organization
+     - Error handling patterns
+     - Code structure and organization
+   - Identify any violations of the established style
+
+4. **Generate Findings Report**:
+   - Create a markdown file named `verification-findings.md` in the project root
+   - Structure the report as follows:
+
+   ```markdown
+   # Code Verification Findings
+
+   ## Summary
+   - Files analyzed: <list of files>
+   - Total issues found: <number>
+   - Critical: <number> | High: <number> | Medium: <number> | Low: <number> | Style: <number>
+
+   ## Critical Issues
+   ### <Issue Title>
+   - **File**: <file path>
+   - **Location**: <line numbers or function name>
+   - **Severity**: Critical
+   - **Type**: <Bug/Security/Memory Leak/Regression>
+   - **Description**: <detailed explanation>
+   - **How to Reproduce**: <steps to trigger the issue>
+   - **Suggested Fix**: <code snippet or description of fix>
+   - **Code Reference**: <ref_snippet for the problematic code>
+
+   ## High Severity Issues
+   <same format as above>
+
+   ## Medium Severity Issues
+   <same format as above>
+
+   ## Low Severity Issues
+   <same format as above>
+
+   ## Code Style Violations
+   ### <Style Issue>
+   - **File**: <file path>
+   - **Location**: <line numbers>
+   - **Violation**: <description of style issue>
+   - **Expected Style**: <what the codebase uses>
+   - **Current Code**: <ref_snippet>
+   - **Suggested Change**: <corrected version>
+
+   ## Positive Findings
+   - <any good practices observed>
+   - <well-implemented features>
+   ```
+
+5. **Severity Guidelines**:
+   - **Critical**: Security vulnerabilities, data loss risks, crashes
+   - **High**: Memory leaks, major bugs, significant regressions
+   - **Medium**: Minor bugs, edge cases, potential issues
+   - **Low**: Code quality improvements, minor style issues
+   - **Style**: Pure formatting/naming inconsistencies
+
+6. **Output Confirmation**:
+   - Report the number of issues found by severity
+   - Provide the path to the findings file
+   - Briefly highlight the most critical issues
+   - Ask if the user wants to proceed with fixes
+
+## Notes
+
+- Always read related files to understand the existing codebase patterns before judging style
+- Use ref_snippet tags to reference specific code locations
+- Provide actionable, specific suggestions for each issue
+- Consider the context and intent of changes when flagging issues
+- If no issues are found, still generate a report stating "No issues found"
+- Include both positive and negative findings to give balanced feedback
