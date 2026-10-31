@@ -48,17 +48,36 @@ description: >-
    - [ ] <pending items>
 
    **Blockers**: <any blockers or dependencies; "None" if none>
+
+   **Files Modified**: <list of files changed in this session, if any>
+   **Git Context**: <relevant commit hashes, branch info, or "None if no commits">
+
+   **Verification Status**: <check verification-findings.md and set to "Not Verified", "Verified - No Issues", "Verified - Issues Found", or "N/A">
+   **Ready for PR**: <"Yes" if all TODOs complete AND verification passed with no critical/high issues, otherwise "No">
    ```
 
-4. **Write to Work Log**:
+4. **Check Verification Status**:
+   - Check if `verification-findings.md` exists in the project root
+   - If it exists, read it to determine verification status:
+     - If file doesn't exist or is older than the work session: set to "Not Verified"
+     - If Critical or High severity issues found: set to "Verified - Issues Found"
+     - If only Medium/Low/Style issues or no issues: set to "Verified - No Issues"
+     - If no verification was relevant (e.g., no code changes): set to "N/A"
+   - Determine "Ready for PR" status:
+     - "Yes" only if: all TODOs are complete (no `[ ]` items) AND verification status is "Verified - No Issues"
+     - "No" otherwise (pending TODOs, verification failed, or not verified)
+
+5. **Write to Work Log**:
    - Read the current `docs/work-log.md` to understand the latest entry
    - Append the new entry at the top of the file (after any existing header)
    - Preserve the exact formatting (spacing, bolding, list style)
    - Ensure markdown syntax is valid
 
-5. **Output Confirmation**:
+6. **Output Confirmation**:
    - Confirm the entry was added
    - Show a brief summary of what was saved
+   - If "Ready for PR" is "Yes", output "Task finalized" prominently
+   - If "Ready for PR" is "No", briefly explain why (pending TODOs or verification issues)
    - Do not output the full entry (user can read the file)
 
 ## Format Guidelines
@@ -69,6 +88,10 @@ description: >-
 - **Execution Rules**: Any constraints or patterns to follow (can be "None changed")
 - **Current Status / TODOs**: Checklist format with `[x]` for completed, `[ ]` for pending
 - **Blockers**: Single line describing blockers or "None"
+- **Files Modified**: List of files changed (for verify-changes context)
+- **Git Context**: Commit hashes or branch info (for verify-changes context)
+- **Verification Status**: Based on verification-findings.md: "Not Verified", "Verified - No Issues", "Verified - Issues Found", or "N/A"
+- **Ready for PR**: "Yes" if all TODOs complete AND verification passed with no critical/high issues, otherwise "No"
 
 ## Notes
 
@@ -76,3 +99,6 @@ description: >-
 - If no previous entries exist, create the file with the standard structure
 - Keep entries concise but complete enough to resume work later
 - Include git branch information to track which branch the work was on
+- Verification Status is automatically determined by reading verification-findings.md
+- Ready for PR is automatically set to "Yes" only when all TODOs are complete AND verification passed with no critical/high issues
+- Use verify-changes skill before save-progress to ensure the verification status is accurate

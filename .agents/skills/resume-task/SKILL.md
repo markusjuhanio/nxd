@@ -28,6 +28,10 @@ description: >-
    - **Execution Rules**: Any constraints or patterns to follow
    - **Current Status / TODOs**: Specifically identify uncompleted items (`[ ]`)
    - **Blockers**: Any blockers that need to be addressed
+   - **Files Modified**: Which files were changed (for verify-changes context)
+   - **Git Context**: Commit hashes or branch info (for verify-changes context)
+   - **Verification Status**: Whether changes were verified and result
+   - **Ready for PR**: Whether the work is ready to be PR'd
 
 4. **Present Resume Context**:
    Output a structured summary that enables immediate resumption:
@@ -52,6 +56,11 @@ description: >-
    **Blockers**: <blockers or "None">
 
    **Execution Rules**: <rules or "None">
+
+   **Files Modified**: <files changed in the session>
+   **Git Context**: <commit hashes or branch info>
+   **Verification Status**: <status>
+   **Ready for PR**: <Yes/No>
    ```
 
 5. **Search Modes**:
@@ -68,6 +77,7 @@ description: >-
 - "what's pending from yesterday"
 - "resume task from 2026-10-29"
 - "show me what's left on the Pi-hole work"
+- "is the DNS update ready for PR?"
 
 ## Notes
 
@@ -76,3 +86,6 @@ description: >-
 - Focus on actionable next steps from the TODOs
 - Include enough context so the user can continue without re-reading the log
 - If the requested task is fully complete (all TODOs checked), note that and suggest the next incomplete entry
+- The Files Modified and Git Context fields are used by verify-changes to understand what was changed
+- Verification Status indicates if verify-changes was run and the result
+- Ready for PR is "Yes" only when all TODOs are complete AND verification passed with no critical/high issues
