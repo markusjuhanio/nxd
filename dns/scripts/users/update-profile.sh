@@ -57,6 +57,7 @@ cat > "$TMP/profile.mobileconfig" <<EOF2
 <key>PayloadDescription</key><string>DNS over HTTPS</string>
 <key>PayloadIdentifier</key><string>$ID</string>
 <key>PayloadType</key><string>Configuration</string>
+<key>PayloadScope</key><string>System</string>
 <key>PayloadUUID</key><string>$U2</string>
 <key>PayloadVersion</key><integer>1</integer>
 </dict></plist>
