@@ -18,3 +18,6 @@
 ||mtv.a2d.tv^
 ||tvm-mtv-freewheel.akamaized.net^
 ||dsct.akamaiedge.net^
+! ilta-sanomat
+||securepubads.g.doubleclick.net^
+||pongo.is.fi
