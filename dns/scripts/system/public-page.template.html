@@ -1,124 +1,347 @@
 <!doctype html>
 <html lang="en">
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0a0a0a">
-<title>nxd.fi</title>
-<script>
-(function(){
-  var k='nxd-lang', l='en', n=(navigator.language||'').slice(0,2);
-  try { var s=localStorage.getItem(k); if(s==='en'||s==='fi') l=s; else if(n==='fi') l='fi'; }
-  catch(e){ if(n==='fi') l='fi'; }
-  function set(x){
-    document.documentElement.setAttribute('data-lang',x);
-    document.documentElement.lang=x;
-    try{ localStorage.setItem(k,x); }catch(e){}
-  }
-  set(l);
-  document.addEventListener('click',function(ev){
-    var b=ev.target.closest && ev.target.closest('[data-set]');
-    if(b) set(b.getAttribute('data-set'));
-  });
-})();
-</script>
-<style>
-@font-face{font-family:"Roboto Condensed";font-weight:600 700;font-display:swap;src:url(/fonts/roboto-condensed-latin-600-normal.woff2) format("woff2")}
-@font-face{font-family:"Roboto Condensed";font-weight:700;font-display:swap;src:url(/fonts/roboto-condensed-latin-700-normal.woff2) format("woff2")}
-@font-face{font-family:"Open Sans";font-weight:400 600;font-display:swap;src:url(/fonts/open-sans-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:"Open Sans";font-weight:600;font-display:swap;src:url(/fonts/open-sans-latin-600-normal.woff2) format("woff2")}
-:root{color-scheme:dark;--bg:#0a0a0a;--card:#111;--text:#e6e6e6;--muted:#8a8a8a;--line:#262626;--code:#050505}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 "Open Sans",system-ui,sans-serif}
-main{max-width:680px;margin:0 auto;padding:20px 16px 56px}
-h1{margin:0 0 6px;font-family:"Roboto Condensed","Arial Narrow",sans-serif;font-size:32px;font-weight:700;letter-spacing:-.3px}
-h1 span{color:var(--text);opacity:.32}
-header p{margin:0 0 28px;color:#bcbcbc}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:0 0 16px}
-.card h2{margin:0;font-size:15px;font-weight:600;text-transform:uppercase;letter-spacing:.08em}
-.card.rec{border-color:#5a5a5a}
-.hint{flex:1 1 100%;margin:2px 0 0;font-size:12px;color:var(--muted)}
-.row code{font-size:12px;word-break:break-all}
-.desc{margin:4px 0 14px;color:#bcbcbc}
-.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
-.label{flex:1 1 100%;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;flex:1 1 0;min-width:0;overflow-wrap:anywhere;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font:inherit;font-size:13px;color:#d0d0d0}
-.btn,button{background:#e6e6e6;color:#0a0a0a;border:0;border-radius:10px;padding:8px 14px;font:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
-.btn:hover,button:hover{background:#fff}
-.btn:focus-visible,button:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.lang{display:flex;gap:8px;margin:0 0 24px}
-.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px}.head .lang{margin:0}
-.lang button{opacity:.4}
-footer{margin-top:28px;font-size:12px;color:var(--muted)}
-footer p{margin:0 0 8px}
-footer a{color:var(--text)}
-footer details{border-top:1px solid var(--line);padding:12px 0}
-footer summary{cursor:pointer;color:var(--text);margin-bottom:8px}
-footer details p{margin:0 0 8px}
-html[data-lang="en"] .fi{display:none}
-html[data-lang="fi"] .en{display:none}
-html[data-lang="en"] [data-set="en"],
-html[data-lang="fi"] [data-set="fi"]{opacity:1}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0a0a0a">
+  <title>nxd.fi</title>
+  <script>
+    (function () {
+      var k = 'nxd-lang', l = 'en', n = (navigator.language || '').slice(0, 2);
+      try { var s = localStorage.getItem(k); if (s === 'en' || s === 'fi') l = s; else if (n === 'fi') l = 'fi'; }
+      catch (e) { if (n === 'fi') l = 'fi'; }
+      function set(x) {
+        document.documentElement.setAttribute('data-lang', x);
+        document.documentElement.lang = x;
+        try { localStorage.setItem(k, x); } catch (e) { }
+      }
+      set(l);
+      document.addEventListener('click', function (ev) {
+        var b = ev.target.closest && ev.target.closest('[data-set]');
+        if (b) set(b.getAttribute('data-set'));
+      });
+    })();
+  </script>
+  <style>
+    @font-face {
+      font-family: "Roboto Condensed";
+      font-weight: 600 700;
+      font-display: swap;
+      src: url(/fonts/roboto-condensed-latin-600-normal.woff2) format("woff2")
+    }
+
+    @font-face {
+      font-family: "Roboto Condensed";
+      font-weight: 700;
+      font-display: swap;
+      src: url(/fonts/roboto-condensed-latin-700-normal.woff2) format("woff2")
+    }
+
+    @font-face {
+      font-family: "Open Sans";
+      font-weight: 400 600;
+      font-display: swap;
+      src: url(/fonts/open-sans-latin-400-normal.woff2) format("woff2")
+    }
+
+    @font-face {
+      font-family: "Open Sans";
+      font-weight: 600;
+      font-display: swap;
+      src: url(/fonts/open-sans-latin-600-normal.woff2) format("woff2")
+    }
+
+    :root {
+      color-scheme: dark;
+      --bg: #0a0a0a;
+      --card: #111;
+      --text: #e6e6e6;
+      --muted: #8a8a8a;
+      --line: #262626;
+      --code: #050505
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.6 "Open Sans", system-ui, sans-serif
+    }
+
+    main {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 20px 16px 56px
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-family: "Roboto Condensed", "Arial Narrow", sans-serif;
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -.3px
+    }
+
+    h1 span {
+      color: var(--text);
+      opacity: .32
+    }
+
+    header p {
+      margin: 0 0 28px;
+      color: #bcbcbc
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px;
+      margin: 0 0 16px
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .08em
+    }
+
+    .card.rec {
+      border-color: #5a5a5a
+    }
+
+    .hint {
+      flex: 1 1 100%;
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted)
+    }
+
+    .row code {
+      font-size: 12px;
+      word-break: break-all
+    }
+
+    .desc {
+      margin: 4px 0 14px;
+      color: #bcbcbc
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 0;
+      border-top: 1px solid var(--line)
+    }
+
+    .label {
+      flex: 1 1 100%;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--muted)
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      flex: 1 1 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      background: var(--code);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 6px 8px;
+      font: inherit;
+      font-size: 13px;
+      color: #d0d0d0
+    }
+
+    .btn,
+    button {
+      background: #e6e6e6;
+      color: #0a0a0a;
+      border: 0;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer
+    }
+
+    .btn:hover,
+    button:hover {
+      background: #fff
+    }
+
+    .btn:focus-visible,
+    button:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px
+    }
+
+    .lang {
+      display: flex;
+      gap: 8px;
+      margin: 0 0 24px
+    }
+
+    .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin: 0 0 12px
+    }
+
+    .head .lang {
+      margin: 0
+    }
+
+    .lang button {
+      opacity: .4
+    }
+
+    footer {
+      margin-top: 28px;
+      font-size: 12px;
+      color: var(--muted)
+    }
+
+    footer p {
+      margin: 0 0 8px
+    }
+
+    footer a {
+      color: var(--text)
+    }
+
+    footer details {
+      border-top: 1px solid var(--line);
+      padding: 12px 0
+    }
+
+    footer summary {
+      cursor: pointer;
+      color: var(--text);
+      margin-bottom: 8px
+    }
+
+    footer details p {
+      margin: 0 0 8px
+    }
+
+    html[data-lang="en"] .fi {
+      display: none
+    }
+
+    html[data-lang="fi"] .en {
+      display: none
+    }
+
+    html[data-lang="en"] [data-set="en"],
+    html[data-lang="fi"] [data-set="fi"] {
+      opacity: 1
+    }
+  </style>
 </head>
+
 <body>
-<main>
-<header>
-<div class="head"><h1>nxd<span>omain</span>.fi</h1>
-<p class="lang">
-<button type="button" data-set="en">EN</button>
-<button type="button" data-set="fi">FI</button>
-</p></div>
-<p>
-<span class="en">Private DNS that blocks ads, trackers and threats, with a profile for kids. Pick a profile and set it up on your device.</span>
-<span class="fi">Yksityinen DNS, joka estää mainokset, seurannan ja uhat. Mukana myös lasten profiili. Valitse profiili ja asenna se laitteeseesi.</span>
-</p>
-</header>
-@@CARDS@@
-<footer>
-<div class="en">
-<p>Free, no guarantee. Rate limits apply, and the service may change, be limited or stop at any time. Contact: <a href="mailto:markus@nxd.fi">markus@nxd.fi</a></p>
-<p>Filtering is best effort: some ads or sites may get through. The kids profile helps, but does not replace parental controls on the device.</p>
-<details>
-<summary>Privacy and terms</summary>
-<p><b>Operator.</b> A private individual in Finland. Contact: markus@nxd.fi</p>
-<p><b>Data processed.</b> Your IP address, the domain names you look up, timestamps and the profile you use.</p>
-<p><b>Where.</b> All processing happens on a home server in Finland. IP addresses and query logs are not moved outside Finland. Domain lookups are answered by public DNS servers worldwide, as with any DNS service.</p>
-<p><b>Purpose and basis.</b> Running the service, troubleshooting and preventing abuse (legitimate interest, GDPR Art. 6(1)(f)).</p>
-<p><b>Retention.</b> At most 24 hours, then deleted automatically. Data is not shared with anyone and not used for advertising or profiling.</p>
-<p><b>Cookies and tracking.</b> None. The page sets no cookies and loads no analytics. Your language choice is remembered in your browser only.</p>
-<p><b>Your rights.</b> You can ask for access, correction, erasure, or object to processing. Logs are deleted within 24 hours, so requests must arrive within that time, and we may not be able to link data to you. You can complain to the Finnish Data Protection Ombudsman (tietosuoja.fi).</p>
-<p><b>Terms.</b> The service is free, provided as is, without any guarantee. Rate limits apply. The service may be changed, limited or stopped at any time. Attacks, flooding and illegal use are not allowed. Abusive addresses may be blocked.</p>
-</details>
-</div>
-<div class="fi">
-<p>Ilmainen, ei takuuta. Nopeusrajoitukset ovat voimassa, ja palvelua voidaan muuttaa, rajoittaa tai lopettaa milloin tahansa. Yhteystieto: <a href="mailto:markus@nxd.fi">markus@nxd.fi</a></p>
-<p>Suodatus ei ole aukoton, ja osa mainoksista tai sivuista voi päästä läpi. Lasten profiili auttaa, mutta ei korvaa laitteen omia lapsilukkoja.</p>
-<details>
-<summary>Tietosuoja ja käyttöehdot</summary>
-<p><b>Ylläpitäjä.</b> Yksityishenkilö Suomessa. Yhteystieto: markus@nxd.fi</p>
-<p><b>Käsiteltävät tiedot.</b> IP-osoitteesi, hakemasi verkkotunnukset, aikaleimat ja käyttämäsi profiili.</p>
-<p><b>Missä.</b> Kaikki käsittely tapahtuu kotipalvelimella Suomessa. IP-osoitteita ja kyselylokeja ei siirretä Suomen ulkopuolelle. Verkkotunnusten selvitykset vastaavat julkiset DNS-palvelimet eri puolilla maailmaa, kuten missä tahansa DNS-palvelussa.</p>
-<p><b>Tarkoitus ja peruste.</b> Palvelun ylläpito, vianetsintä ja väärinkäytön esto (oikeutettu etu, GDPR 6(1)(f)).</p>
-<p><b>Säilytys.</b> Enintään 24 tuntia, minkä jälkeen tiedot poistetaan automaattisesti. Tietoja ei luovuteta eteenpäin eikä käytetä mainontaan tai profilointiin.</p>
-<p><b>Evästeet ja seuranta.</b> Ei lainkaan. Sivu ei aseta evästeitä eikä lataa analytiikkaa. Kielivalinta muistetaan vain selaimessasi.</p>
-<p><b>Oikeutesi.</b> Voit pyytää pääsyä tietoihin, oikaisua tai poistoa, tai vastustaa käsittelyä. Lokit poistuvat 24 tunnissa, joten pyynnön on saavuttava sinä aikana, eikä tietojen yhdistäminen sinuun välttämättä onnistu. Valituksen voit tehdä tietosuojavaltuutetulle (tietosuoja.fi).</p>
-<p><b>Ehdot.</b> Palvelu on ilmainen ja tarjotaan sellaisenaan ilman takuuta. Nopeusrajoitukset ovat voimassa. Palvelua voidaan muuttaa, rajoittaa tai lopettaa milloin tahansa. Hyökkäykset, kuormittaminen ja laiton käyttö ovat kiellettyjä. Väärinkäyttäjien osoitteita voidaan estää.</p>
-</details>
-</div>
-</footer>
-</main>
-<script>
-document.querySelectorAll('[data-copy]').forEach(function(b){
-  b.addEventListener('click',function(){
-    var t=b.getAttribute('data-copy');
-    var done=function(){var o=b.innerHTML;b.textContent=document.documentElement.lang==='fi'?'Kopioitu':'Copied';setTimeout(function(){b.innerHTML=o},1200)};
-    if(navigator.clipboard){navigator.clipboard.writeText(t).then(done)}
-    else{var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');document.body.removeChild(a);done()}
-  });
-});
-</script>
+  <main>
+    <header>
+      <div class="head">
+        <h1>nxd<span>omain</span>.fi</h1>
+        <p class="lang">
+          <button type="button" data-set="en">EN</button>
+          <button type="button" data-set="fi">FI</button>
+        </p>
+      </div>
+      <p>
+        <span class="en">Private DNS that blocks ads, trackers and threats, with a profile for kids. Pick a profile and
+          set it up on your device.</span>
+        <span class="fi">Yksityinen DNS, joka estää mainokset, seurannan ja uhat. Mukana myös lasten profiili. Valitse
+          profiili ja asenna se laitteeseesi.</span>
+      </p>
+    </header>
+    @@CARDS@@
+    <footer>
+      <div class="en">
+        <p>Free, no guarantee. Rate limits apply, and the service may change, be limited or stop at any time. Contact:
+          <a href="mailto:markus@nxd.fi">markus@nxd.fi</a>
+        </p>
+        <p>Filtering is best effort: some ads or sites may get through. The kids profile helps, but does not replace
+          parental controls on the device.</p>
+        <details>
+          <summary>Privacy and terms</summary>
+          <p><b>Operator.</b> A private individual in Finland. Contact: markus@nxd.fi</p>
+          <p><b>Data processed.</b> Your IP address, the domain names you look up, timestamps and the profile you use.
+          </p>
+          <p><b>Where.</b> All processing happens on a home server in Finland. IP addresses and query logs are not moved
+            outside Finland. Domain lookups are answered by public DNS servers worldwide, as with any DNS service.</p>
+          <p><b>Purpose and basis.</b> Running the service, troubleshooting and preventing abuse (legitimate interest,
+            GDPR Art. 6(1)(f)).</p>
+          <p><b>Retention.</b> At most 24 hours, then deleted automatically. Data is not shared with anyone and not used
+            for advertising or profiling.</p>
+          <p><b>Cookies and tracking.</b> None. The page sets no cookies and loads no analytics. Your language choice is
+            remembered in your browser only.</p>
+          <p><b>Your rights.</b> You can ask for access, correction, erasure, or object to processing. Logs are deleted
+            within 24 hours, so requests must arrive within that time, and we may not be able to link data to you. You
+            can complain to the Finnish Data Protection Ombudsman (tietosuoja.fi).</p>
+          <p><b>Terms.</b> The service is free, provided as is, without any guarantee. Rate limits apply. The service
+            may be changed, limited or stopped at any time. Attacks, flooding and illegal use are not allowed. Abusive
+            addresses may be blocked.</p>
+        </details>
+      </div>
+      <div class="fi">
+        <p>Ilmainen, ei takuuta. Nopeusrajoitukset ovat voimassa, ja palvelua voidaan muuttaa, rajoittaa tai lopettaa
+          milloin tahansa. Yhteystieto: <a href="mailto:markus@nxd.fi">markus@nxd.fi</a></p>
+        <p>Suodatus ei ole aukoton, ja osa mainoksista tai sivuista voi päästä läpi. Lasten profiili auttaa, mutta ei
+          korvaa laitteen omia lapsilukkoja.</p>
+        <details>
+          <summary>Tietosuoja ja käyttöehdot</summary>
+          <p><b>Ylläpitäjä.</b> Yksityishenkilö Suomessa. Yhteystieto: markus@nxd.fi</p>
+          <p><b>Käsiteltävät tiedot.</b> IP-osoitteesi, hakemasi verkkotunnukset, aikaleimat ja käyttämäsi profiili.</p>
+          <p><b>Missä.</b> Kaikki käsittely tapahtuu kotipalvelimella Suomessa. IP-osoitteita ja kyselylokeja ei
+            siirretä Suomen ulkopuolelle. Verkkotunnusten selvitykset vastaavat julkiset DNS-palvelimet eri puolilla
+            maailmaa, kuten missä tahansa DNS-palvelussa.</p>
+          <p><b>Tarkoitus ja peruste.</b> Palvelun ylläpito, vianetsintä ja väärinkäytön esto (oikeutettu etu, GDPR
+            6(1)(f)).</p>
+          <p><b>Säilytys.</b> Enintään 24 tuntia, minkä jälkeen tiedot poistetaan automaattisesti. Tietoja ei luovuteta
+            eteenpäin eikä käytetä mainontaan tai profilointiin.</p>
+          <p><b>Evästeet ja seuranta.</b> Ei lainkaan. Sivu ei aseta evästeitä eikä lataa analytiikkaa. Kielivalinta
+            muistetaan vain selaimessasi.</p>
+          <p><b>Oikeutesi.</b> Voit pyytää pääsyä tietoihin, oikaisua tai poistoa, tai vastustaa käsittelyä. Lokit
+            poistuvat 24 tunnissa, joten pyynnön on saavuttava sinä aikana, eikä tietojen yhdistäminen sinuun
+            välttämättä onnistu. Valituksen voit tehdä tietosuojavaltuutetulle (tietosuoja.fi).</p>
+          <p><b>Ehdot.</b> Palvelu on ilmainen ja tarjotaan sellaisenaan ilman takuuta. Nopeusrajoitukset ovat voimassa.
+            Palvelua voidaan muuttaa, rajoittaa tai lopettaa milloin tahansa. Hyökkäykset, kuormittaminen ja laiton
+            käyttö ovat kiellettyjä. Väärinkäyttäjien osoitteita voidaan estää.</p>
+        </details>
+      </div>
+    </footer>
+  </main>
+  <script>
+    document.querySelectorAll('[data-copy]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var t = b.getAttribute('data-copy');
+        var done = function () { var o = b.innerHTML; b.textContent = document.documentElement.lang === 'fi' ? 'Kopioitu' : 'Copied'; setTimeout(function () { b.innerHTML = o }, 1200) };
+        if (navigator.clipboard) { navigator.clipboard.writeText(t).then(done) }
+        else { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); document.body.removeChild(a); done() }
+      });
+    });
+  </script>
 </body>
+
 </html>
