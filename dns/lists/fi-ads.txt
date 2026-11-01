@@ -20,4 +20,4 @@
 ||dsct.akamaiedge.net^
 ! ilta-sanomat
 ||securepubads.g.doubleclick.net^
-||pongo.is.fi
+||pongo.is.fi^
