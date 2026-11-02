@@ -148,6 +148,7 @@ description: >-
     - **Type**: <misconfiguration/hardcoded secret/weak crypto/weak access control/bug>
     - **Description**: <detailed explanation>
     - **Risk**: <what could happen>
+    - **Evidence**: <Confirmed: file:line or command + output | Not confirmed: what is missing (e.g. server-side config not in repo) and how the owner can check>
     - **Remediation**: <minimal, simple fix steps - keep it concise>
     - **Code Reference**: <ref_snippet>
 

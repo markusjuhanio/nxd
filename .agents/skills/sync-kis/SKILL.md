@@ -16,7 +16,8 @@ Audits the codebase and synchronizes domain specifications in `docs/ki/` accordi
 
 1. Inspect root directories to identify domain scopes:
    - Existing: `dns/` -> `docs/ki/dns/`
-   - Future/New: `api/` -> `docs/ki/api/`, `frontend/` -> `docs/ki/frontend/`, etc.
+   - Planned: `api/` -> `docs/ki/api/`, `clients/admin/` -> `docs/ki/clients/admin/`, `clients/user/` -> `docs/ki/clients/user/`
+   - RULE: the KI tree mirrors the code tree; each code domain gets its own KI folder with the same structure as `docs/ki/dns/` (README index + numbered modules)
 2. Read Work Log & History (`docs/work-log.md`):
    - Parse the complete content of `docs/work-log.md` (all entries, objectives, implementation plans, and TODOs).
    - Inspect git log history and diffs for `docs/work-log.md` (`git log -p -n 5 docs/work-log.md`) to capture recently completed milestones and changes across commits.
@@ -25,6 +26,10 @@ Audits the codebase and synchronizes domain specifications in `docs/ki/` accordi
    - Run `git status --short`, `git diff --name-only`, and recent `git log --stat` to locate modified infrastructure, scripts, configs, or routes.
    - Cross-reference git changes with work-log rationale to understand the intent behind code edits.
    - For newly introduced domain folders lacking a corresponding `docs/ki/<domain>/`, flag for new domain initialization.
+4. Per-domain scan:
+   - If changes touch 2+ domains and the tool supports subagents, start one `subagent_explore` per affected domain, in parallel. Give each: the domain's KI folder, the `related_files` from its KI frontmatter, and the changed files in that domain. Ask it to return, per KI module: changed files, what behavior changed (file:line), and KI statements the code now contradicts (quote the KI line + file:line).
+   - Subagent results are leads, not facts: read every cited line yourself before editing a KI.
+   - One domain, or no subagent support: do the scan directly.
 
 ### 2. Format & Token Optimization Rules
 

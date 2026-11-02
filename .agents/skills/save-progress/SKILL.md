@@ -41,6 +41,10 @@ description: >-
    - <issues encountered and how they were resolved>
    - <any unexpected behaviors or edge cases found>
 
+   **Evidence**:
+   - Verified: <claim> — <how: file read, command + result, owner confirmation>
+   - Unverified: <assumption or untested claim> — <how to check it>
+
    **Execution Rules**: <any constraints or rules to follow for future work>
 
    **Current Status / TODOs**:
@@ -69,7 +73,8 @@ description: >-
 
 5. **Write to Work Log**:
    - Read the current `docs/work-log.md` to understand the latest entry
-   - Append the new entry at the top of the file (after any existing header)
+   - Add the new entry at the top of the file (newest first)
+   - Keep current state only (`docs/workflow.md` LOG): older entries whose TODOs are all done may be removed, but only after the owner confirms; ask before removing
    - Preserve the exact formatting (spacing, bolding, list style)
    - Ensure markdown syntax is valid
 
@@ -85,6 +90,7 @@ description: >-
 - **Objective & Rationale**: 1-2 sentences explaining the "why"
 - **Implementation Plan Summary**: Bullet points of the planned approach, technical decisions
 - **Walkthrough Summary**: What actually happened, issues, testing performed
+- **Evidence**: Split claims into Verified (with how) and Unverified (with how to check). Never move a claim to Verified without a file read, command output or owner confirmation from this session
 - **Execution Rules**: Any constraints or patterns to follow (can be "None changed")
 - **Current Status / TODOs**: Checklist format with `[x]` for completed, `[ ]` for pending
 - **Blockers**: Single line describing blockers or "None"

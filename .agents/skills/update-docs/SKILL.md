@@ -1,90 +1,33 @@
 ---
 name: update-docs
 description: >-
-  Sync current KIs/codebase to Google Docs "nxd.fi DNS – dokumentaatio".
-  ALL content written to the document MUST be in Finnish.
+  Sync the Finnish owner manual docs/manual.md with the current KIs (docs/ki/) and codebase.
+  Use after behavior changes, when the owner asks to update the docs/manual, or after sync-kis.
+  ALL content written to the manual MUST be in Finnish.
 ---
 
-# Google Docs Sync (`update-docs`)
+# Owner Manual Sync (`update-docs`)
 
-Synchronizes Knowledge Items (docs/ki/) and codebase documentation to the Google Doc "nxd.fi DNS – dokumentaatio". **All content written to the document MUST be in Finnish — no exceptions.**
+`docs/manual.md` is the owner's manual ("nxd.fi DNS – dokumentaatio"), read on both phone and Mac. Source of truth order: KI Specs (docs/ki/) > Source Code > manual. The manual follows the KIs; never the other way round.
 
-Uses the `gdocs` CLI (from the gdocs plugin). Authentication is handled by the plugin — run the setup step from the gdocs skill's SKILL.md if `gdocs` is not yet on PATH.
+## Rules
 
-## Document ID
+- Language: Finnish only. KIs are in English; translate, do not copy English text into the manual. Commands, paths, config keys and proper names stay as written (DoH, DoT, Pi-hole).
+- Secrets: never write real DoH paths, DoT names, download paths, tokens, keys or personal data. Example values must be invented (e.g. `a3f9c1_liisa`).
+- Style: concise but clear, with worked examples that show how things behave in practice. Commands and paths in backticks; multi-line commands in fenced code blocks so they can be copied whole on a phone.
+- Structure: keep the existing section order and headings. Add a section only for something new (e.g. a new domain like `api/` or `clients/admin/`); place it next to the related section.
+- Edits: minimal and section-scoped. Change only what the code or KIs changed; do not reword sections that are still correct.
+- One file: everything stays in `docs/manual.md`.
 
-The document ID is the segment between `/d/` and `/edit` in the Google Doc URL. Ask the user for the URL if the ID is not known; do not attempt to search for it.
+## Procedure
 
-Known document: **nxd.fi DNS – dokumentaatio**
-- URL: https://docs.google.com/document/d/1qa5KFvquLov5Aj55Xr6TbnKMgc_yiUPLbaMvh7hYCXQ/edit
-- ID: `1qa5KFvquLov5Aj55Xr6TbnKMgc_yiUPLbaMvh7hYCXQ`
-
-## Execution Workflow
-
-### 1. Verify gdocs Access
-
-```bash
-gdocs auth status
-```
-
-If not authenticated, follow the authentication flow in the gdocs skill's SKILL.md.
-
-### 2. Confirm Document ID
-
-Extract the document ID from the user-provided URL (segment between `/d/` and `/edit`).
-Verify access:
-
-```bash
-gdocs readonly read DOC_ID --json
-```
-
-If this fails with 403, inform the user and stop.
-
-### 3. Read Current KIs
-
-1. Read all KI files from `docs/ki/`:
-   - Use `find_file_by_name` to locate all `.md` files in `docs/ki/`
-   - Read each KI file to understand current documentation state
-2. Read the master index: `docs/ki/README.md`
-3. Read the work log: `docs/work-log.md` for recent changes
-
-### 4. Read Codebase Context
-
-1. Inspect relevant source files referenced in KIs
-2. Run `git status` and `git log --stat` to identify recent changes
-3. Build a comprehensive view of the current system state
-
-### 5. Sync to Google Docs
-
-1. Use `gdocs` CLI to update the document:
-   - Read current content: `gdocs readonly read DOC_ID`
-   - Compare with KIs/codebase state
-   - Generate Finnish-language updates that reflect current KIs and codebase
-   - Apply updates with `gdocs mutate sed` (surgical edits) or `gdocs mutate sync` (full section sync)
-
-2. Content structure for Google Doc:
-   - Maintain existing document structure
-   - Update sections based on KI modules:
-     - Architecture and flow
-     - Data models
-     - Security and networking
-     - Operations and deployment
-     - Monitoring and CLI
-   - All content MUST be written in Finnish — translate KI source material from English to Finnish
-   - Do not write any English text into the document
-
-### 6. Verification
-
-1. Confirm the document was updated successfully
-2. Report what sections were modified and provide the doc URL
-3. Note any discrepancies or manual review needed
-
-## Error Handling
-
-- If `gdocs auth status` fails: run `gdocs auth login` and follow the browser flow
-- If 403 on read/write: check that the Google account has access to the document
-- If content exceeds limits: split into multiple updates or summarize
-
-## Notes
-
-- **Language**: ALL content written to the document MUST be in Finnish. KI files are in English — translate everything before writing to the doc. Never write English text into the document.
+1. Find what changed:
+   - `git log --stat` and `git diff` since the last commit that touched `docs/manual.md` (`git log -1 --format=%H -- docs/manual.md`).
+   - Read the affected KI modules in `docs/ki/` and the changed source files.
+2. Map each change to the manual sections it affects (e.g. a new command → `## Komennot` table; new file → `## Tiedostot`; changed limit → `## Rajat`).
+3. For each affected section: read it, compare against the KI/code, and edit only the outdated lines. Every fact you write must come from a KI line or a source file you read this session; if you cannot confirm a fact, leave the old text and list it under Unverified.
+4. Check:
+   - No secrets (grep the diff for long hex strings and real-looking tokens).
+   - Markdown tables: a `|` inside a cell is escaped as `\|`.
+   - `git diff docs/manual.md` contains only the intended changes.
+5. Report: changed sections (one line each), and Unverified items with how the owner can check them. Do not paste the manual.

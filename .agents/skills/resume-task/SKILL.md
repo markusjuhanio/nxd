@@ -25,6 +25,7 @@ description: >-
    - **Objective & Rationale**: The goal and motivation
    - **Implementation Plan Summary**: The planned approach and architecture
    - **Walkthrough Summary**: What was already done
+   - **Evidence**: What was verified last session and what was left unverified
    - **Execution Rules**: Any constraints or patterns to follow
    - **Current Status / TODOs**: Specifically identify uncompleted items (`[ ]`)
    - **Blockers**: Any blockers that need to be addressed
@@ -52,6 +53,8 @@ description: >-
    - [ ] <first unchecked item>
    - [ ] <second unchecked item>
    ...
+
+   **Unverified from last session**: <Evidence → Unverified items or "None">
 
    **Blockers**: <blockers or "None">
 
@@ -82,6 +85,7 @@ description: >-
 ## Notes
 
 - Always read the full work-log.md to ensure context is complete
+- The log is a record of past claims, not proof of current state: before acting on it, check the files and commits it names (`git log`, `git diff`, read the file). If the code disagrees with the log, report the mismatch instead of trusting the log
 - When multiple entries match, present options to the user
 - Focus on actionable next steps from the TODOs
 - Include enough context so the user can continue without re-reading the log

@@ -108,6 +108,7 @@ description: >-
    - **Type**: <Bug/Security/Memory Leak/Regression>
    - **Description**: <detailed explanation>
    - **How to Reproduce**: <steps to trigger the issue>
+   - **Evidence**: <Reproduced: command + output | Not reproduced: why, and how the owner can check>
    - **Suggested Fix**: <minimal, simple fix - keep it concise>
    - **Code Reference**: <ref_snippet for the problematic code>
 

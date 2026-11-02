@@ -2,19 +2,20 @@
 
 ## Governance & Workflow
 
-- System instructions & prompt rules: [`docs/gemini.md`](../gemini.md)
+- System instructions & prompt rules: [`AGENTS.md`](../../AGENTS.md)
 - Development workflow & protocols: [`docs/workflow.md`](../workflow.md)
 - Work state log: [`docs/work-log.md`](../work-log.md)
+- Owner manual (Finnish, synced by `update-docs`): [`docs/manual.md`](../manual.md)
 
 ## Knowledge Domains
 
 - **DNS Infrastructure** ([`docs/ki/dns/`](dns/README.md)):
   - Layered encrypted DNS service (DoH & DoT) running on Debian with Caddy, dnsdist, Pi-hole FTL, and unbound.
   - Profile-based ad/tracker/malware filtering, EDNS Client Subnet (ECS) routing, dynamic DNS, automated TLS cert management, and hardening.
-- **Backend API (Planned)**:
+- **Backend API (Planned)** (`api/` → `docs/ki/api/`):
   - Node.js API service for user/profile management, telemetry, and integration with the DNS engine.
-- **Web Frontend (Planned)**:
-  - Client web application (Angular / React) for profile configuration, stats dashboard, and self-service administration.
+- **Clients (Planned)**:
+  - Admin app (`clients/admin/` → `docs/ki/clients/admin/`) and user app (`clients/user/` → `docs/ki/clients/user/`) for profile configuration, stats dashboard, and self-service administration.
 
 ## DNS Module Structure
 

@@ -10,4 +10,4 @@ category: conventions
 - Secrets & data: never in git (data/, *.env, keys, tokens, pihole.toml, generated pages, WireGuard configs); provide `*.example` instead.
 - Privacy: never output or log DoH paths, DoT names, download paths, tokens or personal data.
 - Deploy: repo is the single source of truth; owner deploys and verifies on the server.
-- Docs: when behavior changes, update the domain KI module and note required owner-side doc updates in HANDOFF.
+- Docs: when behavior changes, update the domain KI module, then sync `docs/manual.md` with the `update-docs` skill.
