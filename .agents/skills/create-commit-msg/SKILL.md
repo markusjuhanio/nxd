@@ -1,28 +1,22 @@
 ---
 name: create-commit-msg
 description: >-
-  Inspect staged git changes and generate a concise, conventional commit message.
-  Use when the user requests a commit message, e.g. "give commit msg", "suggest commit message",
-  or asks what commit message to use for staged changes.
+  Inspect git changes and output only a concise commit message. Never stages or commits.
+  Use when the user requests a commit message, e.g. "give commit msg", "anna commit msg",
+  "suggest commit message", or asks what commit message to use.
 ---
 
 # Create Commit Message
 
+## Rules
+
+- READ-ONLY: use only `git diff --staged`, `git diff`, `git status --short` and `git log --oneline -10`.
+- ✗`git add`, `git commit`, `git reset`, `git stash`, `git restore` or any other command that changes the index, working tree or history. The owner stages and commits.
+
 ## Procedure
 
-1. Inspect staged files and diff:
-   ```bash
-   git diff --staged --name-status
-   git diff --staged
-   ```
-   If no changes are staged, inspect unstaged changes with `git status --short` and notify the user to stage the target files or suggest based on modified working tree.
-
-2. Identify scope and type:
-   - Match repo style: short, imperative, lowercase or conventional (`<type>(<scope>): <summary>` or imperative phrase like `add ...`, `fix ...`, `update ...`).
-   - Limit subject to 50-72 characters.
-   - Omit fluff, explanations, or meta narration.
-
-3. Output strictly the single commit message line.
-   Do not add commentary, code blocks, backticks, headings, or explanation.
-   Output ONLY the raw commit message text.
-
+1. Inspect staged changes: `git diff --staged --name-status` and `git diff --staged`.
+   If nothing is staged, use the unstaged changes instead (`git status --short`, `git diff`).
+2. Match the repo's style from `git log --oneline -10` (short, imperative, lowercase, e.g. `add ...`, `fix ...`, `update ...`).
+   Subject 50–72 characters. No fluff or explanation.
+3. Output ONLY the raw commit message line: no commentary, code blocks, backticks, headings or announcements before or after it.
