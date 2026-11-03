@@ -262,7 +262,7 @@ Uusi lista liitetään Pi-holessa oletuksena ryhmään Default, joten pelkän ki
 
 **Omat listat.** `fi-scam` sisältää suomalaisiin kohdistuvia huijaus- ja kalastelusivuja (pankit, Posti, Kela, Traficom; ryhmät Default, ads, security ja kids). `fi-ads` sisältää suomalaisten sivujen mainos- ja seurantapalvelimia, joita muut listat eivät kata (ryhmät Default, ads ja kids); siihen lisätään vain mainos- ja seurantanimiä, ei koskaan sivuston päädomainia. Listat ovat repossa kansiossa `dns/lists/` adblock-muodossa: `||nimi.fi^` estää nimen ja sen alidomainit (|| = alidomainit mukaan, ^ = nimen loppu), pelkkä nimi ilman merkkejä estää vain täsmälleen sen nimen, ja `!` aloittaa kommentin. Jokaisen merkinnän yläpuolelle kirjataan päivämäärä ja lähde. `deploy` tarkistaa, että jokainen rivi on kommentti, tyhjä, pelkkä nimi tai muotoa `||nimi.tld^` pienillä kirjaimilla (kirjoitusvirhe `||fi^` estäisi koko .fi:n), kopioi listat polkuun `/opt/nxd/dns/lists/` ja ajaa gravityn. Pi-hole lukee ne osoitteista `file:///opt/nxd/dns/lists/fi-scam.txt` ja `file:///opt/nxd/dns/lists/fi-ads.txt`.
 
-**Yksittäiset estot** (Pi-holen domain-lista) ovat vain nimiä, jotka eivät sovi omille listoille: kansainväliset mainosverkot, joita muut listat eivät kata, Twitch-estot ja henkilökohtaiset estot. Ne ovat ryhmissä Default, ads ja kids. Uusi suomalainen mainos- tai huijausnimi lisätään listalle, ei yksittäiseksi estoksi.
+**Yksittäiset estot** (Pi-holen domain-lista) ovat vain nimiä, jotka eivät sovi omille listoille: kansainväliset mainosverkot, joita muut listat eivät kata, Twitch-estot ja henkilökohtaiset estot. Ne ovat ryhmissä Default, ads ja kids. Uusi suomalainen mainos- tai huijausnimi lisätään listalle, ei yksittäiseksi estoksi. Poikkeus: `mask.icloud.com` ja `mask-h2.icloud.com` on estetty vain kids-ryhmässä, jottei lapsi voi ohittaa suodatusta iCloud Private Relaylla (Private Relay kierrättää Safarin DNS-kyselyt Applen kautta). Pi-holen oma Private Relay -esto koskisi kaikkia, joten se on pois päältä (`sudo pihole-FTL --config dns.specialDomains.iCloudPrivateRelay false`); muuten iPhonen Mail valittaa, että verkkoasetukset estävät sisällön lataamisen suojatusti. Asetus on pihole.tomlissa eikä gitissä, joten se tehdään uudella koneella käsin.
 
 ### Miten Pi-hole päättää
 
@@ -343,7 +343,7 @@ Palvelun osoite on asetettu yhteen paikkaan, `/opt/nxd/dns/config.env` (`DOMAIN=
 
 ### DynHost
 
-Kodin julkinen IP voi vaihtua ilman ilmoitusta. `ovh-dyn.sh` tarkistaa sen 5 minuutin välein ja päivittää OVH:n DynHost-tietueen `dns`, jos osoite on muuttunut (vastaus `good` = päivitetty, `nochg` = ennallaan). DynHost-tunnus osaa päivittää vain alinimiä, minkä vuoksi palvelu on alinimessä eikä juuressa. `check` varoittaa (`ovh-dyn`), jos päivitysloki on yli 15 min vanha tai vastaus on virhe.
+Kodin julkinen IP voi vaihtua ilman ilmoitusta. `ovh-dyn.sh` tarkistaa sen 5 minuutin välein ja päivittää OVH:n DynHost-tietueen `dns`, jos osoite on muuttunut (vastaus `good` = päivitetty, `nochg` = ennallaan). DynHost-tunnus osaa päivittää vain alinimiä, minkä vuoksi palvelu on alinimessä eikä juuressa. `check` varoittaa (`ovh-dyn`), jos päivitysloki on yli 15 min vanha tai vastaus on virhe. `/var/log/ovh-dyn.log` sisältää vain viimeisimmän vastauksen; IP:n vaihdot (`good`) ja epäonnistumiset kirjataan lisäksi järjestelmälokiin, josta ne näkee komennolla `journalctl -t ovh-dyn` (`no response` = verkko- tai OVH-katkos, `good` = IP vaihtui).
 
 ### Varmenne
 
