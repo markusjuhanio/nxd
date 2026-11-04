@@ -42,8 +42,10 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 
 | Target Data | Medium / File Location | Retention Window | Purge Mechanism |
 | --- | --- | --- | --- |
-| DNS Query History | `/etc/pihole/pihole-FTL.db` | 1 day | Pi-hole: `database.maxDBdays 1` |
-| Pi-hole Query Log | `/var/log/pihole/` | Until midnight | `/etc/logrotate.d/pihole`: daily, rotate 0 |
+| DNS Query History | not stored | – | Pi-hole: `misc.privacylevel 3` (anonymous mode); `database.maxDBdays 1` kept as a backstop |
+| Pi-hole Query Log | not written | – | `dns.queryLogging false` (logrotate daily, rotate 0 kept as a backstop) |
+| Daily query sums per profile | `/var/lib/nxd-stats/` | 90 days | `trim-stats.sh` (cron 00:20) |
+| Daily service total `_all` | `/var/lib/nxd-stats/` | 400 days | `trim-stats.sh` |
 | Caddy Access Log | `/var/log/caddy/` | 24 hours | Hourly cron: `trim-caddy-log` |
 | log2ram Disk Mirror | `/var/hdd.log` | < 24 hours | Cleaned by `trim-caddy-log` |
 | Systemd Journal | `journald` (RAM/Disk) | 1 day | `/etc/systemd/journald.conf.d/size.conf` |

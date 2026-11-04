@@ -16,6 +16,7 @@
 /usr/local/bin/rotate-dot-name|/opt/nxd/dns/scripts/users/rotate-dot-name.sh
 /usr/local/bin/rotate-download-path|/opt/nxd/dns/scripts/users/rotate-download-path.sh
 /usr/local/bin/set-quota|/opt/nxd/dns/scripts/users/set-quota.sh
+/usr/local/bin/set-stats|/opt/nxd/dns/scripts/users/set-stats.sh
 /usr/local/bin/show-account|/opt/nxd/dns/scripts/users/show-account.sh
 /usr/local/bin/show-accounts|/opt/nxd/dns/scripts/users/show-accounts.sh
 /usr/local/bin/show-profile|/opt/nxd/dns/scripts/users/show-profile.sh

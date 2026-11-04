@@ -21,6 +21,8 @@ USERS
    delete all profiles of user
  rate-limit [user|@account|ip] [qps]
    limit per user, @account or IP (0 = none)
+ set-stats <user> on|off
+   daily usage counts (off deletes them)
 
 PROFILES
  show-profile <user> <profile>
@@ -45,9 +47,9 @@ CHECKS
  check
    status overview
  details
-   usage and security details
- usage [hours]
-   usage per account and profile
+   usage (today) and security details
+ usage [days]
+   queries per account and profile (default today)
  live [seconds]
    real-time traffic and security events
  check-ports
