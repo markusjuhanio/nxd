@@ -19,8 +19,8 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 
 | Command | Scope | Operational Details |
 | --- | --- | --- |
-| `check` | System Health | Fast health probe: daemon states, synthetic queries, cert windows, backups, hardware. Header shows two states: `network OK · machine OK`, or `CHECK <flags>` per side (machine flags: `memory`, `swap`, `disk`, `log-space`, `temp`, `load`, `cpu-wait`, `ssd`). |
-| `details` | Diagnostic Detail | Compact deep view: DoH speed/errors/top IPs, DoT, DNS block rate, VPN last handshake, non-DoH traffic (top 3 paths/IPs), security + upkeep on one line each (expanded only on problems), MACHINE (top memory users, CPU/memory/IO pressure, SSD wear and errors, largest dirs, temp and throttling). |
+| `check` | System Health | Fast health probe: daemon states, synthetic queries, cert windows, backups, hardware. Header shows two states: `network OK · machine OK`, or `CHECK <flags>` per side (machine flags: `memory`, `swap`, `disk`, `log-space`, `temp`, `load`, `cpu-wait`, `ssd`). New warnings: `swap` (>100 MB), `cpu-wait` (PSI avg300 >= 10), `ssd` (life <80%, SMART errors, >60°C, or any reallocation/program/erase failure). Rows: Memory + swap, CPU idle + wait, Top, SSD. |
+| `details` | Diagnostic Detail | Compact deep view: DoH speed/errors/top IPs, DoT, DNS block rate, VPN last handshake, non-DoH traffic (top 3 paths/IPs), security + upkeep on one line each (expanded only on problems), MACHINE (top memory users, CPU/memory/IO pressure, SSD wear and errors, largest dirs, temp and throttling). Rewritten layout with `row()` helper; label width (`LW`) set per section for phone-width fit (~48 columns). |
 | `usage [hrs]` | Multi-Tenant Metering | Query counts per account and per profile over trailing `hrs` (default 24h). |
 | `live [sec]` | Real-Time Stream | Streaming multiplexer: live DNS queries, firewall packet drops, rate limit triggers, sudo invocations. |
 

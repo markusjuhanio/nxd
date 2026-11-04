@@ -59,7 +59,7 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 | `default` | `Default` (ID 0) | Ads, telemetry, tracking, aggressive popups, malware, phishing. (LAN baseline). |
 | `ads` | `ads` | Commercial advertisements, behavioural trackers, analytics telemetry. |
 | `security` | `security` | Malware distribution, C2 domains, active phishing, fraudulent shops. |
-| `kids` | `kids` | All `default` protections + adult/NSFW, gambling, drugs, piracy, VPN/proxy bypasses, SafeSearch enforcement. |
+| `kids` | `kids` | All `default` protections + adult/NSFW, gambling, drugs, piracy, VPN/proxy bypasses, SafeSearch enforcement, iCloud Private Relay (`mask.icloud.com`, `mask-h2.icloud.com`). |
 | `none` | `none` | Clean resolver bypass; no blocklists applied (diagnostics/raw access). |
 
 ## 4. Blocklist Feed Matrix (SQLite `gravity.db`)

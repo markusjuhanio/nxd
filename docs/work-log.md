@@ -1,3 +1,34 @@
+## [2026-11-04 12:25] [nxd] [main] Sync KIs with recent code changes
+
+**Objective & Rationale**: Sync Knowledge Items (docs/ki/) with codebase changes from 2026-11-03 and 2026-11-04 work-log entries to maintain KI > Source Code > Documentation > Work Log hierarchy.
+
+**Implementation Plan Summary**:
+- Review git diff and work-log entries for changed behavior (macOS profile scope, iCloud Private Relay, ovh-dyn journal, admin hardening, machine health monitoring, name validation).
+- Update DNS KI modules to reflect:
+  - Caddy admin API unix socket (tcp/2019 removed from expected listeners)
+  - Profile generation symlink race fix (root ownership)
+  - Name injection prevention (valid_name in resolve-user.inc)
+  - ovh-dyn failure logging to journal (not just /var/log/ovh-dyn.log)
+  - iCloud Private Relay blocking for kids profile
+  - Machine health monitoring enhancements (swap, cpu-wait, ssd warnings, compact details layout)
+
+**Walkthrough Summary**:
+- Updated KI-DNS-01: Caddy admin API note (tcp/2019 not in expected listeners)
+- Updated KI-DNS-02: kids profile scope now includes iCloud Private Relay (mask.icloud.com, mask-h2.icloud.com)
+- Updated KI-DNS-03: added name validation row; updated ovh-dyn log description (journal history)
+- Updated KI-DNS-05: enhanced check/details descriptions with new machine health warnings and compact layout
+
+**Execution Rules**: None changed.
+
+**Current Status / TODOs**:
+- [x] Sync KI-DNS-01 (Caddy admin API)
+- [x] Sync KI-DNS-02 (iCloud Private Relay for kids)
+- [x] Sync KI-DNS-03 (name validation, ovh-dyn journal)
+- [x] Sync KI-DNS-05 (machine health monitoring)
+- [ ] Privacy plan phases remain as documented in the entry "Plan query privacy, own domains and debug mode"
+
+**Blockers**: None
+
 ## [2026-11-04 12:10] [nxd] [main] Revise privacy plan: numeric stats, own domains by level
 
 **Objective & Rationale**: Revised plan after the 2026-11-03 discussion. Keep privacyLevel 3 (no query history at all) and add per-profile daily numeric stats counted by dnsdist instead of Pi-hole. Own allow/deny domains are now in scope (no longer "when requested") and built per profile first, with user and account levels prepared. The full revised plan replaces the TODOs in the entry "Plan query privacy, own domains and debug mode".

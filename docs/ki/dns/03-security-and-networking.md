@@ -27,6 +27,7 @@ Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system s
 | **Sudo Retention** | Password cached for 15 minutes. | `/etc/sudoers.d/10-timeout`. |
 | **Profile Generation** | Output directory and mobileconfig owned by root via `install -d/-m`; closes symlink race in `update-profile.sh`. | `dns/scripts/users/update-profile.sh`. |
 | **Profile Download** | Caddy serves mobileconfig with `Cache-Control: no-store` header to prevent browser caching. | `dns/caddy/Caddyfile`. |
+| **Name Validation** | Account names restricted to `[a-z0-9_]`; user names restricted to `[a-z0-9]`. Enforced via `valid_name` in `resolve-user.inc`; used in `del-profile`, `rotate-doh-path`, `del-user`, `del-account` to prevent injection attacks. | `dns/scripts/lib/resolve-user.inc`. |
 
 ## 2. Multi-Tier Rate Limiting Matrix
 
@@ -55,7 +56,7 @@ Residential dynamic WAN IPv4 tracking via automated daemon:
   - Script: [`dns/scripts/system/ovh-dyn.sh`](../../../dns/scripts/system/ovh-dyn.sh).
   - Schedule: Runs every 5 minutes via cron (`/etc/cron.d/nxd`).
   - Auth: HTTP Basic Auth against OVH DynHost API via credentials in `/etc/ovh-dynhost.env` (`chmod 600`).
-  - Log: `/var/log/ovh-dyn.log`.
+  - Log: `/var/log/ovh-dyn.log` (latest response only); all responses including failures written to systemd journal (`journalctl -t ovh-dyn`).
   - Alert Threshold: `check` flags `CHECK ovh-dyn` if log is older than 15 minutes or contains API errors.
 
 ## 4. Wildcard TLS Architecture & dnsdist Sync
