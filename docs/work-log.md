@@ -1,3 +1,25 @@
+## [2026-11-04 12:45] [nxd] [main] Docs: manual.md as the only documentation, Teknologiat expanded
+
+**Objective & Rationale**: Keep one documentation source in the repo. The Google Doc "nxd.fi DNS – dokumentaatio" is no longer maintained; `docs/manual.md` is updated together with code changes.
+
+**Implementation Plan Summary**:
+- `docs/manual.md` → Teknologiat rewritten in more detail with worked examples: new sections Verkon perusteet (IP, ports, TCP/UDP, layers) and Satunnaiset tunnisteet (64-bit identifiers); expanded DNS (annotated `dig` output, PTR, rcode table), ECS (flow diagram, `dig +subnet` test), DNSSEC (chain, `dig dnssec-failed.org` test), caches, public-key crypto and hashes (file-check), TLS (what an observer sees), ACME DNS-01 step by step, HTTP status codes seen in `details`, DoH GET `?dns=` decoding, token bucket timeline, NAT table and loopback, firewall chains, WireGuard config, systemd drop-in, journalctl commands and file permissions.
+- `docs/manual.md` → Kyselyrajat: Pi-hole `dns.rateLimit` (3000 / 60 s = 50 qps per client) documented as the backstop for LAN and VPN devices that bypass dnsdist; keep it above the dnsdist user limit.
+
+**Walkthrough Summary**:
+- Example public IPs use documentation ranges (203.0.113.x, 198.51.100.x), not the real home IP.
+- Section names "Julkisen avaimen salaus ja tiivisteet" and "Linuxin palvelut, oikeudet ja lokit" changed; the only cross-reference (Teknologiat → Välimuistit) still matches.
+- Unbound rate limits considered and left off: Pi-hole is unbound's only client, and dnsdist already limits per IP, user and account.
+
+**Execution Rules**: Documentation changes go to `docs/manual.md` only.
+
+**Current Status / TODOs**:
+- [x] Teknologiat expanded with examples
+- [x] Pi-hole rate limit documented
+- [ ] Sync KIs if they reference the Google Doc as documentation
+
+**Blockers**: None
+
 ## [2026-11-04 12:25] [nxd] [main] Sync KIs with recent code changes
 
 **Objective & Rationale**: Sync Knowledge Items (docs/ki/) with codebase changes from 2026-11-03 and 2026-11-04 work-log entries to maintain KI > Source Code > Documentation > Work Log hierarchy.
@@ -132,7 +154,7 @@
 - Chose: one Pi-hole at privacyLevel 3 for everyone, own domains stay in Pi-hole groups, troubleshooting via `why` (admin) and a user-started time-limited debug mode logged by dnsdist (RAM only).
 - 2026-11-04: level 1 + nightly aggregation rejected (global setting, rows kept 24 h); stats moved to dnsdist counters; own domains brought into scope with three group levels. See the entry "Revise privacy plan: numeric stats, own domains by level".
 
-**Execution Rules**: Do the phases in order; deploy and test each before the next. Phase 3 and 5 require Phase 0 results recorded here.
+**Execution Rules**: Do the phases in order; deploy and test each before the next. Phase 3 and 5 require Phase 0 results recorded here. Documentation lives in `docs/manual.md` only (the Google Doc is no longer maintained).
 
 **Current Status / TODOs**:
 - [ ] Phase 0 – pre-checks
@@ -181,7 +203,7 @@
   - [ ] Add `debug-user`, `debug-log` to `dns/links`, `dns/manifest` and the `commands` list
   - [ ] Test: mode on, query visible, expiry removes file, pihole.log unchanged
 - [ ] Phase 6 – docs and public page
-  - [ ] Update Google Doc (Suodatus, Tietoturva, Data ja säilytys, Komennot), `manual.md` and `commands` list
+  - [ ] Update `docs/manual.md` (Suodatus, Tietoturva, Data ja säilytys, Komennot) and `commands` list
   - [ ] Privacy text FI/EN on the public page: no query history, numeric daily stats (can be turned off), IPs 24 h for abuse handling; verify Caddy and dnsdist logs match it
   - [ ] Business customers: account totals only by default; DPA template
 - [ ] Phase 7 – DoH over HTTP/3 (after the privacy phases, so Caddy changes are not mixed)
@@ -190,7 +212,7 @@
   - [ ] Router: port forward UDP 443 to the mini
   - [ ] `check-extra.inc`: add `udp/443` to the expected listeners
   - [ ] Test: `curl --http3` DoH query returns an answer; dnsdist IP limits and profile detection unchanged; `Alt-Svc: h3` header present
-  - [ ] Update Google Doc (ports, firewall, Caddy) and `manual.md`
+  - [ ] Update `docs/manual.md` (ports, firewall, Caddy, Teknologiat → HTTP/3)
 - [ ] Add future domains (`api`, `frontend`) when implemented
 
 **Blockers**: None
