@@ -166,10 +166,10 @@
   - [x] Caddy access log retention: `dns/scripts/system/trim-caddy-log.sh` drops lines older than 24 h and rotated logs older than 24 h, run hourly from `dns/cron/nxd:3` (so at most ~25 h)
 - [ ] Phase 1 – Pi-hole without query history
   - [x] Strip the `dns` query parameter from Caddy access logs (log filter); verify no `?dns=` in `/var/log/caddy/access.log` — 2026-11-04: `format filter { wrap json; request>uri query { delete dns } }` in `dns/caddy/Caddyfile` (syntax checked with `caddy adapt` on Caddy v2.11.7); after deploy the last 50 lines had 0 `dns=` and 50 DoH lines; existing lines in `access.log` and rotated `.gz` files were cleaned in place (0 left)
-  - [ ] Set `misc.privacyLevel = 3` and `dns.queryLogging = false` on the mini (pihole.toml not in git; document the command)
-  - [ ] `pihole flush` to remove existing history
-  - [ ] Fix reports that depend on Pi-hole query data (keep DoH counts from Caddy log; DNS line from dnsdist counters after Phase 2)
-  - [ ] Test: ads/kids profiles still block, query log and pihole.log stay empty
+  - [x] Set `misc.privacyLevel = 3` and `dns.queryLogging = false` on the mini (pihole.toml not in git; document the command) — 2026-11-04: key is lowercase `misc.privacylevel`; commands documented in `docs/manual.md` (Pi-hole Asetukset, Siirto uudelle koneelle)
+  - [x] `pihole flush` to remove existing history — flush removes only the last 24 h (`/opt/pihole/piholeLogFlush.sh:79-101`); 88410 older rows (2026-11-03) removed with `delete from query_storage; vacuum;` → `queries` count 0
+  - [ ] Fix reports that depend on Pi-hole query data (keep DoH counts from Caddy log; DNS line from dnsdist counters after Phase 2) — deferred by owner 2026-11-04: `details` DNS line shows 0 (`check-details.sh:66-68`), `usage` shows zeros until Phase 2
+  - [x] Test: ads/kids profiles still block, query log and pihole.log stay empty — kids ECS `mask.icloud.com` → 0.0.0.0, no ECS → Apple IP, `doubleclick.net` → 0.0.0.0, yle.fi resolves; after 65 s `queries` count 0 and `pihole.log` 0 bytes
 - [ ] Phase 2 – numeric stats (dnsdist)
   - [ ] Response rule counts queries and blocked (0.0.0.0 / ::) per profile in memory
   - [ ] Flush counters to `/var/lib/nxd-stats/` (owned by `_dnsdist`) every few minutes and at midnight; daily file: date, user, profile, queries, blocked

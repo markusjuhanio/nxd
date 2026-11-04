@@ -18,7 +18,7 @@ DNS-kyselyn ketju · 6 kerrosta, 2 hylkäyskohtaa
 |---|---|
 | Caddy | TLS ja varmenteet, päästää läpi vain oikeanmuotoiset DoH-polut, DoT-nimet ja latauslinkit, katkaisee muun, välittää asiakkaan IP:n (PROXY v2) |
 | dnsdist | tunnistaa profiilin DoH-polusta tai DoT-nimestä, nopeusrajat, liittää profiilin ECS-osoitteen, SafeSearch kids-profiilille, tuntematon → REFUSED |
-| Pi-hole (FTL) | valitsee estolistat ECS-osoitteen ryhmän mukaan, estää (0.0.0.0), tilastot profiileittain; myös kotiverkon DNS ja DHCP |
+| Pi-hole (FTL) | valitsee estolistat ECS-osoitteen ryhmän mukaan, estää (0.0.0.0), ei tallenna kyselyjä; myös kotiverkon DNS ja DHCP |
 | unbound | hakee vastaukset itse juuripalvelimista alkaen ja tarkistaa DNSSEC-allekirjoitukset |
 | WireGuard (PiVPN) | VPN ylläpitoon (SSH ja Pi-holen hallinta vain sen tai kotiverkon kautta) |
 | ufw | palomuuri: sallitut portit, yhteysrajat per IP, dnsdistin lähtevän liikenteen esto |
@@ -164,7 +164,7 @@ Säännöt käydään ylhäältä alas, ja ensimmäinen päättävä toiminto (R
 
 ### Pi-hole
 
-Pi-holen ydin on **pihole-FTL**: DNS-palvelin (dnsmasqin pohjalta), joka tarkistaa nimet listoja vasten, pitää välimuistia ja kirjaa kyselyt tietokantaan. Web-käyttöliittymä ja API ovat hallintaa varten, ja niihin pääsee vain kotiverkosta tai VPN:stä.
+Pi-holen ydin on **pihole-FTL**: DNS-palvelin (dnsmasqin pohjalta), joka tarkistaa nimet listoja vasten ja pitää välimuistia. Kyselyjä se ei tallenna (anonyymi tila, ks. Asetukset). Web-käyttöliittymä ja API ovat hallintaa varten, ja niihin pääsee vain kotiverkosta tai VPN:stä.
 
 - **Gravity** lataa estolistat ja kokoaa ne tietokantaan `/etc/pihole/gravity.db` (sunnuntaisin klo 04:36 tai `sudo pihole -g`).
 
@@ -172,7 +172,7 @@ Pi-holen ydin on **pihole-FTL**: DNS-palvelin (dnsmasqin pohjalta), joka tarkist
 
 - **API:** skriptit käyttävät Pi-holen API:a sovellussalasanalla (`data/pihole-api.pass`, root 600; apuskripti `lib/pihole-client.sh`). Sovellussalasana ohittaa 2FA:n tarkoituksella. Ryhmien ja listojen massamuutokset tehdään suoraan SQL:llä: `sudo pihole-FTL sqlite3 /etc/pihole/gravity.db "..."`.
 
-- **Asetukset:** kyselyhistoria 1 vrk (`database.maxDBdays 1`), Pi-holen oma DNSSEC pois (unbound validoi), tekstiloki tyhjenee keskiyöllä (`/etc/logrotate.d/pihole`: daily, rotate 0; tarkista Pi-holen päivityksen jälkeen). Pi-hole v6 ei näytä asiakasnimeä kyselylokissa, joten profiilikohtainen kulutus katsotaan komennolla `usage`.
+- **Asetukset:** anonyymi tila (`misc.privacylevel 3`): kyselyjä ei tallenneta tietokantaan eikä näytetä kyselylokissa, vain nimettömät kokonaislaskurit pidetään muistissa. Tekstiloki pois (`dns.queryLogging false`). Varmuuden vuoksi myös `database.maxDBdays 1` ja tekstilokin tyhjennys keskiyöllä (`/etc/logrotate.d/pihole`: daily, rotate 0; tarkista Pi-holen päivityksen jälkeen). Pi-holen oma DNSSEC pois (unbound validoi). Asetukset ovat pihole.tomlissa eivätkä gitissä. Koska historiaa ei ole, `details`-näkymän DNS-rivi näyttää 0 ja `usage` nollia, kunnes profiilikohtaiset laskurit tehdään dnsdistiin.
 
 ### unbound
 
@@ -392,12 +392,12 @@ Lokit ovat kansiossa `/var/lib/admin-audit/` (vain root), kiertyvät päivittäi
 
 ## Data, lokit ja ajastukset
 
-Käyttäjädata säilyy enintään 24 tuntia; ylläpitolokit noin 30 vrk; asetukset ja profiilit pysyvästi.
+DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) säilyvät enintään 24 tuntia; ylläpitolokit noin 30 vrk; asetukset ja profiilit pysyvästi.
 
 | Data | Paikka | Säilyy | Miten |
 |---|---|---|---|
-| DNS-kyselyt ja tilastot | `/etc/pihole/pihole-FTL.db` | 1 vrk | `database.maxDBdays 1` |
-| Pi-holen tekstiloki | `/var/log/pihole/` | keskiyöhön | logrotate daily, rotate 0 |
+| DNS-kyselyt | ei tallenneta | – | `misc.privacylevel 3` (Pi-holen anonyymi tila) |
+| Pi-holen tekstiloki | ei kirjoiteta | – | `dns.queryLogging false` |
 | Caddyn pääsyloki (IP, polku; DoH-kyselyn `dns`-parametri poistetaan ennen kirjausta) | `/var/log/caddy/` | 24 h | `trim-caddy-log` tunneittain |
 | log2ramin levykopio | `/var/hdd.log` | alle 24 h | `trim-caddy-log` poistaa kyselylokit |
 | järjestelmä- ja palomuuriloki | journald | 1 vrk | `journald.conf.d/size.conf` |
@@ -499,7 +499,7 @@ mkdir files && tar xzf files.tgz -C files
 
 1. Pura kopio kansioon `~/restore`, aseta omistajaksi root (`chown -R root:root`) ja kopioi `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib/caddy`, `/var/lib/admin-audit`, `/etc/cron.d` ja kotihakemisto komennolla `cp -a`. Sitten `systemctl daemon-reload`.
 
-1. Pi-hole: `pihole-FTL --teleporter <zip>`, `pihole -g`, `pihole-FTL --config database.maxDBdays 1`. Jos API ei toimi, luo sovellussalasana uudelleen (Settings → Web interface / API, Expert → Configure app password) tiedostoon `data/pihole-api.pass`.
+1. Pi-hole: `pihole-FTL --teleporter <zip>`, `pihole -g`, `pihole-FTL --config database.maxDBdays 1`, `pihole-FTL --config misc.privacylevel 3`, `pihole-FTL --config dns.queryLogging false`. Jos API ei toimi, luo sovellussalasana uudelleen (Settings → Web interface / API, Expert → Configure app password) tiedostoon `data/pihole-api.pass`.
 
 1. Asenna Go ja xcaddy ja aja `update-caddy`.
 
@@ -803,7 +803,7 @@ puhelin ──DoH /dns-a1b2…──> Caddy ──> dnsdist
                           ──> unbound (ilman ECS:ää) ──> internet
 ```
 
-Pi-hole käsittelee ECS-osoitetta asiakkaan osoitteena: valitsee ryhmän ja laskee tilastot sen mukaan. Pi-hole ei lähetä ECS:ää eteenpäin unboundille, joten keksitty osoite ei vuoda internetiin.
+Pi-hole käsittelee ECS-osoitetta asiakkaan osoitteena ja valitsee ryhmän sen mukaan. Pi-hole ei lähetä ECS:ää eteenpäin unboundille, joten keksitty osoite ei vuoda internetiin.
 
 Saman voi tehdä käsin, mikä on kätevä testi: `dig @127.0.0.1 +subnet=10.200.7.3/32 example.com` kysyy Pi-holelta kuin kyseinen profiili. Esimerkiksi kids-profiilin estojen testaus tehtiin näin.
 
