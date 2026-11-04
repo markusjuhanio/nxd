@@ -157,13 +157,13 @@
 **Execution Rules**: Do the phases in order; deploy and test each before the next. Phase 3 and 5 require Phase 0 results recorded here. Documentation lives in `docs/manual.md` only (the Google Doc is no longer maintained).
 
 **Current Status / TODOs**:
-- [ ] Phase 0 – pre-checks
-  - [ ] dnsdist version and Lua support: can a response action read the A/AAAA record (0.0.0.0 / ::) or only rcode
-  - [ ] Pi-hole `dns.blocking.mode` (NULL/0.0.0.0 vs NXDOMAIN)
-  - [ ] Does `dns.queryLogging` write domains to `/var/log/pihole/pihole.log` at privacyLevel 3
-  - [ ] List own scripts reading Pi-hole query data (`check`, `details`, `usage`, `live`)
-  - [ ] Check whether Caddy access log contains DoH GET query strings (`?dns=`)
-  - [ ] Confirm Caddy access log retention is 24 h (`trim-caddy-log`)
+- [x] Phase 0 – pre-checks (2026-11-04)
+  - [x] dnsdist version and Lua support: dnsdist 1.9.16 (LuaJIT). `parseARecord`/`parseAddressRecord` are 2.1.0+ only, but `dr:getContent()` + `newDNSPacketOverlay` work: a test instance (127.0.0.1:5398 → Pi-hole) printed A rdata bytes `0 0 0 0` for a blocked name and real bytes for yle.fi. Counters read rdata via `contentOffset`/`contentLength`.
+  - [x] Pi-hole `dns.blocking.mode` = NULL: blocked A → 0.0.0.0, AAAA → :: (counter checks 4 or 16 zero bytes)
+  - [x] `pihole.log` at privacyLevel 3: not tested; moot because Phase 1 sets `dns.queryLogging = false`; Phase 1 test confirms the file stays empty
+  - [x] Own scripts reading Pi-hole query data: `dns/scripts/check/check-details.sh:66` (DNS line) and `dns/scripts/users/usage.sh:24` (per-profile counts) query `pihole-FTL.db` `queries` → must change; `check` only does a live dig (`dns/scripts/lib/check-extra.inc:17`) and `live` reads the Caddy log and kernel journal (`dns/scripts/system/live.sh:14,36,59`) → unaffected
+  - [x] Caddy access log contains DoH GET query strings: 10331 lines with `dns=` in 24 h, all GET over HTTP/2 with no User-Agent (only 3 curl tests had one); DoH clients are the iOS/macOS profiles → the log filter in Phase 1 is required
+  - [x] Caddy access log retention: `dns/scripts/system/trim-caddy-log.sh` drops lines older than 24 h and rotated logs older than 24 h, run hourly from `dns/cron/nxd:3` (so at most ~25 h)
 - [ ] Phase 1 – Pi-hole without query history
   - [ ] Strip the `dns` query parameter from Caddy access logs (log filter); verify no `?dns=` in `/var/log/caddy/access.log`
   - [ ] Set `misc.privacyLevel = 3` and `dns.queryLogging = false` on the mini (pihole.toml not in git; document the command)

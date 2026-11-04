@@ -1000,8 +1000,10 @@ DoH ja DoT ovat sama DNS-viesti salatun yhteyden sisällä. Ero on siinä, miten
 
 DoH-kysely voidaan lähettää kahdella tavalla:
 
-- **POST:** DNS-viesti kulkee pyynnön rungossa (esimerkki edellä). iPhone ja macOS käyttävät tätä. Runko ei päädy Caddyn lokiin.
-- **GET:** DNS-viesti on koodattu osoitteeseen, esimerkiksi `/dns-a1b2…?dns=AAABAAABAAAAAAAAA3d3dwN5bGUCZmkAAAEAAQ`. Merkkijono on base64url-koodattu DNS-kysely, josta kysytty nimi (`www.yle.fi`) on helppo purkaa. Osa selaimista käyttää GETiä, koska se toimii HTTP-välimuistien kanssa. Siksi Caddyn lokista poistetaan `dns`-parametri, ennen kuin palvelu lupaa, ettei kyselyjä tallenneta.
+- **POST:** DNS-viesti kulkee pyynnön rungossa (esimerkki edellä). Runko ei päädy Caddyn lokiin.
+- **GET:** DNS-viesti on koodattu osoitteeseen, esimerkiksi `/dns-a1b2…?dns=AAABAAABAAAAAAAAA3d3dwN5bGUCZmkAAAEAAQ`. Merkkijono on base64url-koodattu DNS-kysely, josta kysytty nimi (`www.yle.fi`) on helppo purkaa. GET toimii HTTP-välimuistien kanssa.
+
+Mittauksessa 4.11.2026 Caddyn lokin DoH-kyselyt tulivat GETinä (HTTP/2, ilman User-Agent-otsaketta); palvelun DoH-asiakkaat ovat iOS- ja macOS-profiileja. Kysytyt nimet päätyvät siis Caddyn lokiin, kunnes lokiin lisätään suodatin, joka poistaa `dns`-parametrin. Ennen sitä palvelu ei voi luvata, ettei kyselyjä tallenneta.
 
 Androidin Yksityinen DNS hyväksyy vain nimen, ei polkua, joten DoT:ssa profiili tunnistetaan nimestä. Laite yhdistää osoitteeseen `<hex>.dns.nxd.fi:853`, nimi selviää CNAME:n kautta osoitteeksi `dns.nxd.fi`, ja nimi kulkee ClientHellon SNI:ssä. iPhone tukee molempia, mutta iOS-profiili käyttää DoH:ta, koska polku on salattu.
 
