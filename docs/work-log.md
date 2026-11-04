@@ -165,7 +165,7 @@
   - [x] Caddy access log contains DoH GET query strings: 10331 lines with `dns=` in 24 h, all GET over HTTP/2 with no User-Agent (only 3 curl tests had one); DoH clients are the iOS/macOS profiles → the log filter in Phase 1 is required
   - [x] Caddy access log retention: `dns/scripts/system/trim-caddy-log.sh` drops lines older than 24 h and rotated logs older than 24 h, run hourly from `dns/cron/nxd:3` (so at most ~25 h)
 - [ ] Phase 1 – Pi-hole without query history
-  - [ ] Strip the `dns` query parameter from Caddy access logs (log filter); verify no `?dns=` in `/var/log/caddy/access.log`
+  - [x] Strip the `dns` query parameter from Caddy access logs (log filter); verify no `?dns=` in `/var/log/caddy/access.log` — 2026-11-04: `format filter { wrap json; request>uri query { delete dns } }` in `dns/caddy/Caddyfile` (syntax checked with `caddy adapt` on Caddy v2.11.7); after deploy the last 50 lines had 0 `dns=` and 50 DoH lines; existing lines in `access.log` and rotated `.gz` files were cleaned in place (0 left)
   - [ ] Set `misc.privacyLevel = 3` and `dns.queryLogging = false` on the mini (pihole.toml not in git; document the command)
   - [ ] `pihole flush` to remove existing history
   - [ ] Fix reports that depend on Pi-hole query data (keep DoH counts from Caddy log; DNS line from dnsdist counters after Phase 2)
