@@ -321,6 +321,8 @@ Esimerkki: käyttäjän raja on 40 ja accountin 60. Kumpikin käyttäjän kahdes
 
 - Ylitykset näkyvät `check`-, `details`- ja `usage`-näkymissä rivillä `Limits` (esim. `ip 0 · users 58`) ja `live`-näkymässä riveinä `LIMIT`. Laskurit kerääntyvät dnsdistin käynnistyksestä.
 
+- **Pi-holen oma raja** (`dns.rateLimit`, 3000 kyselyä / 60 s eli 50 qps per asiakas) on varmistus kotiverkon ja VPN:n laitteille, jotka kysyvät Pi-holelta suoraan dnsdistin ohi (esim. jumittunut älylaite). DoH- ja DoT-käyttäjillä asiakas on profiilin ECS-osoite, joten raja koskee yhtä profiilia. Se pidetään aina dnsdistin käyttäjärajaa suurempana, jotta varsinainen raja on aina dnsdistissä ja näkyy rivillä `Limits`. Asetus on pihole.tomlissa (`sudo pihole-FTL --config dns.rateLimit.count 3000`).
+
 ### Yhteysrajat (ufw)
 
 Yhdeltä IP:ltä enintään 200 rinnakkaista yhteyttä portteihin 80, 443 ja 853 ja enintään 120 uutta yhteyttä minuutissa portteihin 443 ja 853. Kotiverkko on poikkeus. Säännöt ovat tiedostoissa `/etc/ufw/before.rules` ja `before6.rules`.
