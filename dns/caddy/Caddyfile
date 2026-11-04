@@ -29,6 +29,12 @@
             roll_keep 10
             roll_keep_for 24h
         }
+        format filter {
+            wrap json
+            request>uri query {
+                delete dns
+            }
+        }
     }
     @doh path_regexp ^/dns-[0-9a-f]+$
     handle @doh {

@@ -398,7 +398,7 @@ Käyttäjädata säilyy enintään 24 tuntia; ylläpitolokit noin 30 vrk; asetuk
 |---|---|---|---|
 | DNS-kyselyt ja tilastot | `/etc/pihole/pihole-FTL.db` | 1 vrk | `database.maxDBdays 1` |
 | Pi-holen tekstiloki | `/var/log/pihole/` | keskiyöhön | logrotate daily, rotate 0 |
-| Caddyn pääsyloki (IP, polku) | `/var/log/caddy/` | 24 h | `trim-caddy-log` tunneittain |
+| Caddyn pääsyloki (IP, polku; DoH-kyselyn `dns`-parametri poistetaan ennen kirjausta) | `/var/log/caddy/` | 24 h | `trim-caddy-log` tunneittain |
 | log2ramin levykopio | `/var/hdd.log` | alle 24 h | `trim-caddy-log` poistaa kyselylokit |
 | järjestelmä- ja palomuuriloki | journald | 1 vrk | `journald.conf.d/size.conf` |
 | ylläpitolokit | `/var/lib/admin-audit/` | 23 vrk + 7 vrk kopioissa | logrotate, rotate 22 |
@@ -1003,7 +1003,7 @@ DoH-kysely voidaan lähettää kahdella tavalla:
 - **POST:** DNS-viesti kulkee pyynnön rungossa (esimerkki edellä). Runko ei päädy Caddyn lokiin.
 - **GET:** DNS-viesti on koodattu osoitteeseen, esimerkiksi `/dns-a1b2…?dns=AAABAAABAAAAAAAAA3d3dwN5bGUCZmkAAAEAAQ`. Merkkijono on base64url-koodattu DNS-kysely, josta kysytty nimi (`www.yle.fi`) on helppo purkaa. GET toimii HTTP-välimuistien kanssa.
 
-Mittauksessa 4.11.2026 Caddyn lokin DoH-kyselyt tulivat GETinä (HTTP/2, ilman User-Agent-otsaketta); palvelun DoH-asiakkaat ovat iOS- ja macOS-profiileja. Kysytyt nimet päätyvät siis Caddyn lokiin, kunnes lokiin lisätään suodatin, joka poistaa `dns`-parametrin. Ennen sitä palvelu ei voi luvata, ettei kyselyjä tallenneta.
+Mittauksessa 4.11.2026 Caddyn lokin DoH-kyselyt tulivat GETinä (HTTP/2, ilman User-Agent-otsaketta); palvelun DoH-asiakkaat ovat iOS- ja macOS-profiileja. Siksi Caddyn lokiasetuksessa on suodatin (`format filter`, `request>uri query { delete dns }`), joka poistaa `dns`-parametrin ennen kuin rivi kirjoitetaan. Lokiin jää polku (profiilin tunniste) ja IP, ei kysyttyä nimeä.
 
 Androidin Yksityinen DNS hyväksyy vain nimen, ei polkua, joten DoT:ssa profiili tunnistetaan nimestä. Laite yhdistää osoitteeseen `<hex>.dns.nxd.fi:853`, nimi selviää CNAME:n kautta osoitteeksi `dns.nxd.fi`, ja nimi kulkee ClientHellon SNI:ssä. iPhone tukee molempia, mutta iOS-profiili käyttää DoH:ta, koska polku on salattu.
 
