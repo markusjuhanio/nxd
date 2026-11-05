@@ -473,8 +473,8 @@
       </div>
       <div class="bars" id="s-bars" aria-hidden="true"></div>
       <div class="days" id="s-days" aria-hidden="true"></div>
-      <p class="upd"><span class="en">Whole service, last 7 days (highlighted part = blocked). Updated</span><span
-          class="fi">Koko palvelu, viimeiset 7 päivää (korostettu osa = estetty). Päivitetty</span> <span id="s-t"></span></p>
+      <p class="upd"><span class="en">Whole service, up to 7 days (highlighted part = blocked). Updated</span><span
+          class="fi">Koko palvelu, enintään 7 päivää (korostettu osa = estetty). Päivitetty</span> <span id="s-t"></span></p>
     </section>
     <nav class="tabs" role="tablist">@@TABS@@</nav>
     @@CARDS@@
@@ -604,7 +604,9 @@
       var dn = { en: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'], fi: ['su', 'ma', 'ti', 'ke', 'to', 'pe', 'la'] };
       function fmt(n) { return n.toLocaleString('fi-FI') }
       function draw(j) {
-        var d = j.days, t = d[d.length - 1], max = 1, lang = document.documentElement.lang === 'fi' ? 'fi' : 'en';
+        // leading days with no data are left out (collection started recently); gaps later on stay
+        var d = j.days.slice(), t = d[d.length - 1], max = 1, lang = document.documentElement.lang === 'fi' ? 'fi' : 'en';
+        while (d.length > 1 && !d[0].q) d.shift();
         d.forEach(function (x) { if (x.q > max) max = x.q });
         document.getElementById('s-q').textContent = fmt(t.q);
         document.getElementById('s-b').textContent = fmt(t.b);
