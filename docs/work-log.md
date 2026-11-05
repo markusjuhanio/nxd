@@ -186,18 +186,18 @@
   - [x] Compact one-line-per-layer output (labels ≤ 10 chars, phone width)
   - [x] Add `why` to `dns/links` and the `commands` list (`dns/scripts/` is deployed as a directory, no manifest line needed)
   - [x] Test (server, 2026-11-05): `ib.adnxs.com` → lists `popupads.txt, pro.txt (+1)`, 0.0.0.0, reason blocklist; `doubleclick.net` → own deny `regex (\.|^)doubleclick\.net$`, reason own deny rule; `yle.fi` → 18.165.122.23, allowed; `nxd_public kids www.google.com` → 216.239.38.120, SafeSearch; `yle.fi;id` → invalid domain, exit 1; unknown profile → profile not found, exit 1
-- [ ] Phase 4 – own domains (profile level first) (implemented 2026-11-05, awaiting server verification)
-  - [ ] Group helper `dns/scripts/lib/own-domains.inc`: group `p_<user>_<profile>` created on the first rule, profile's client linked besides its filter group; `u_`/`a_` levels later with the same helper
-  - [ ] `allow-domain`, `deny-domain`, `del-domain`, `show-domains` under `dns/scripts/users/`
-  - [ ] Exact domain or `*.domain` = domain + subdomains (regex `(\.|^)domain\.fi$`)
-  - [ ] Allow only for default and ads profiles; deny for all; names and domains validated; max 200 rules per profile
-  - [ ] Shared rows: `domainlist` is `UNIQUE(domain, type)` and an insert trigger adds group 0 (checked on the server); new rows get comment `own` and lose group 0, existing (admin) rows only get the profile's group linked/unlinked; `own` rows without groups are deleted. Type codes 1 (exact deny) and 3 (regex deny) checked on the server; 0/2 (allow) to confirm in the test
-  - [ ] Deviation from the plan: direct SQL on `gravity.db` in one transaction + `pihole reloadlists` instead of the REST API (several linked changes must be atomic; same method as the kids iCloud rule)
-  - [ ] Document: Pi-hole allow wins over deny across groups — in `docs/manual.md` (Suodatus) and KI-DNS-02
-  - [ ] `del-profile` drops the group, its links and unused `own` rows (`del-user` deletes via `del-profile`; `del-account` requires no users)
-  - [ ] Registered in `dns/links` and the `commands` list (`dns/scripts/` is deployed as a directory)
-  - [ ] Local test (Python sqlite mock of the server schema): shared row between two profiles, admin regex row kept with its groups after add/del, unused `own` row deleted, group dropped
-  - [ ] Test on the server: allow on one profile (`why` shows own allow) without affecting another profile, deny, shared row, admin `doubleclick` rule untouched, allow refused on kids, `del-profile` cleanup with a test profile
+- [x] Phase 4 – own domains (profile level first) (implemented and verified 2026-11-05)
+  - [x] Group helper `dns/scripts/lib/own-domains.inc`: group `p_<user>_<profile>` created on the first rule, profile's client linked besides its filter group; `u_`/`a_` levels later with the same helper
+  - [x] `allow-domain`, `deny-domain`, `del-domain`, `show-domains` under `dns/scripts/users/`
+  - [x] Exact domain or `*.domain` = domain + subdomains (regex `(\.|^)domain\.fi$`)
+  - [x] Allow only for default and ads profiles; deny for all; names and domains validated; max 200 rules per profile
+  - [x] Shared rows: `domainlist` is `UNIQUE(domain, type)` and an insert trigger adds group 0 (checked on the server); new rows get comment `own` and lose group 0, existing (admin) rows only get the profile's group linked/unlinked; `own` rows without groups are deleted. Type codes 1 (exact deny) and 3 (regex deny) checked on the server; 0 (exact allow) confirmed by `why` (API kind exact, type allow)
+  - [x] Deviation from the plan: direct SQL on `gravity.db` in one transaction + `pihole reloadlists` instead of the REST API (several linked changes must be atomic; same method as the kids iCloud rule)
+  - [x] Document: Pi-hole allow wins over deny across groups — in `docs/manual.md` (Suodatus) and KI-DNS-02
+  - [x] `del-profile` drops the group, its links and unused `own` rows (`del-user` deletes via `del-profile`; `del-account` requires no users)
+  - [x] Registered in `dns/links` and the `commands` list (`dns/scripts/` is deployed as a directory)
+  - [x] Local test (Python sqlite mock of the server schema): shared row between two profiles, admin regex row kept with its groups after add/del, unused `own` row deleted, group dropped
+  - [x] Test on the server (2026-11-05): `allow-domain nxd_markus default criteo.com` → `why` own allow `exact criteo.com`, 23.185.0.4, while `nxd_public/default` stayed 0.0.0.0 (blocklist); shared row: allowed on `nxd_public/default`, removed from `nxd_markus/default` → public kept the allow, markus blocked again; `deny-domain nxd_public default '*.yle.fi'` → `areena.yle.fi` own deny regex, 0.0.0.0; allow on kids refused (exit 1); admin `(\.|^)doubleclick\.net$` row: `- · Default, ads, kids` → `+ p_nxd_public_default` → back to `- · Default, ads, kids`; `del-profile nxd_public test` removed group `p_nxd_public_test` and its `example.org` row; test rules removed afterwards (`own` rows 0). Empty groups `p_nxd_markus_default` and `p_nxd_public_default` remain (harmless; reused on the next rule)
 - [ ] Phase 5 – debug mode
   - [ ] `debug-user <user> [minutes|off]` (default 15, max 60) writes user + expiry to `data/debug.lua`
   - [ ] dnsdist re-reads the file every few seconds (`maintenance()`); response rule logs time, domain, type, blocked/allowed to `/run/nxd-debug/<user>.log` (RAM only)
