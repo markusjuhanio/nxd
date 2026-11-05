@@ -179,13 +179,13 @@
   - [x] Remove stats rows on delete; retention decided by owner: per-profile rows 90 days, `_all` 400 days — `del-profile` and `set-stats off` call `stats_drop` (verified via `set-stats off`; `del-profile` uses the same function, not run on the server); `trim-stats.sh` (cron 00:20) tested locally with sample files (100-day file kept only `_all`, 500-day file deleted), first server run pending
   - [x] `check` / `details` / `usage` DNS line from the counters — `details`: `DNS · today · 1.1k q · blocked 53%` (= `_all`); `usage [days]` reads `stats_sum`, OTHER section removed; `check` unchanged (live dig only)
   - [x] Test: counts match a known number of test queries; files contain only `<user>/<profile> <queries> <blocked>` and `_all` (no names, times or IPs)
-- [ ] Phase 3 – `why <user> <profile> <domain>` (implemented 2026-11-05, awaiting server verification)
-  - [ ] Resolve profile, ECS address (users.lua) and Pi-hole groups (gravity.db) — `dns/scripts/check/why.sh` (same group query as `show-profile.sh:21`)
-  - [ ] Check own domains, SafeSearch rules (safesearch.lua, kids), blocklists — Pi-hole API `/api/search/<domain>?partial=false` (verified on the server: returns own rules with `type`/`kind`/`groups` and list hits with `address`/`type`/`groups`; finds `ib.adnxs.com` via `||adnxs.com^`; `pihole -q` needs the web password in v6, so the API with the app password is used), filtered to the profile's group ids; own groups `p_`/`u_`/`a_` are covered automatically once Phase 4 adds them
-  - [ ] Live answer: through the full chain with the profile's DoT name (`dig +tls +tls-hostname`, as in `add-profile.sh:70`) instead of `dig +subnet` to Pi-hole, so SafeSearch and limits are included
-  - [ ] Compact one-line-per-layer output (labels ≤ 10 chars, phone width)
-  - [ ] Add `why` to `dns/links` and the `commands` list (`dns/scripts/` is deployed as a directory, no manifest line needed)
-  - [ ] Test: `ib.adnxs.com` (lists, 0.0.0.0), `doubleclick.net` (own deny), `yle.fi` (allowed), kids `www.google.com` (SafeSearch), invalid input rejected
+- [x] Phase 3 – `why <user> <profile> <domain>` (implemented and verified 2026-11-05)
+  - [x] Resolve profile, ECS address (users.lua) and Pi-hole groups (gravity.db) — `dns/scripts/check/why.sh` (same group query as `show-profile.sh:21`)
+  - [x] Check own domains, SafeSearch rules (safesearch.lua, kids), blocklists — Pi-hole API `/api/search/<domain>?partial=false` (verified on the server: returns own rules with `type`/`kind`/`groups` and list hits with `address`/`type`/`groups`; finds `ib.adnxs.com` via `||adnxs.com^`; `pihole -q` needs the web password in v6, so the API with the app password is used), filtered to the profile's group ids; own groups `p_`/`u_`/`a_` are covered automatically once Phase 4 adds them
+  - [x] Live answer: through the full chain with the profile's DoT name (`dig +tls +tls-hostname`, as in `add-profile.sh:70`) instead of `dig +subnet` to Pi-hole, so SafeSearch and limits are included
+  - [x] Compact one-line-per-layer output (labels ≤ 10 chars, phone width)
+  - [x] Add `why` to `dns/links` and the `commands` list (`dns/scripts/` is deployed as a directory, no manifest line needed)
+  - [x] Test (server, 2026-11-05): `ib.adnxs.com` → lists `popupads.txt, pro.txt (+1)`, 0.0.0.0, reason blocklist; `doubleclick.net` → own deny `regex (\.|^)doubleclick\.net$`, reason own deny rule; `yle.fi` → 18.165.122.23, allowed; `nxd_public kids www.google.com` → 216.239.38.120, SafeSearch; `yle.fi;id` → invalid domain, exit 1; unknown profile → profile not found, exit 1
 - [ ] Phase 4 – own domains (profile level first)
   - [ ] Group helper in `dns/scripts/lib/`: create `p_<id>` / `u_<id>` / `a_<id>` if absent, bind the profile's ECS client to its filter group + own groups
   - [ ] `allow-domain`, `deny-domain`, `del-domain`, `show-domains` under `dns/scripts/users/`; target resolves to profile (later user/account)
