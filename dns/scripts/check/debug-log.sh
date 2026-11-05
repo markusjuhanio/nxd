@@ -11,5 +11,5 @@ EXP=$(grep -oP "^\s*\[\"$USR\"\] = \K[0-9]+" /opt/nxd/dns/data/debug.lua 2>/dev/
 if [ -z "$EXP" ] || [ "$EXP" -le "$NOW" ]; then
   echo "debug is not on for $USR (start: debug-user $USR [minutes])" >&2; exit 1
 fi
-echo "debug log · $USR · until $(date -d @"$EXP" +%H:%M) · Ctrl+C to stop"
+echo "debug log · $USR · until $(date -d @"$EXP" +%H:%M) · ctrl+c to stop"
 exec tail -n 50 -F "/run/nxd-debug/$USR.log" 2>/dev/null
