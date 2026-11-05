@@ -292,11 +292,19 @@ Mukana ovat vain asiakkaan ryhmään liitetyt säännöt ja listat. Ensimmäinen
 
 - **Ylläpitäjän omat sallinnat ja estot** ovat ryhmissä Default ja ads. Sallintaa ei liitetä ryhmiin security ja kids, koska se ohittaisi suojan.
 
-- **Profiilin omat domainit.** Profiilille voi sallia tai estää yksittäisiä nimiä komennoilla `allow-domain`, `deny-domain`, `del-domain` ja `show-domains` (`<user> <profile> <domain>`). `example.com` tarkoittaa tarkkaa nimeä ja `*.example.com` nimeä ja kaikkia alinimiä (regex `(\.|^)example\.com$`). Sallinta on mahdollinen vain default- ja ads-profiileille, koska kids- ja security-profiilissa se ohittaisi suojan; esto käy kaikille. Enintään 200 sääntöä profiilia kohden.
+- **Omat domainit.** Nimiä voi sallia tai estää kolmella tasolla komennoilla `allow-domain`, `deny-domain`, `del-domain` ja `show-domains`:
 
-  Toteutus: ensimmäinen sääntö luo profiilille Pi-hole-ryhmän `p_<user>_<profile>` ja lisää profiilin asiakkaan (ECS-osoite) siihen suodatusryhmän lisäksi. Pi-holessa sama nimi ja tyyppi on vain yhdellä rivillä, joten profiilit jakavat rivin ja eroavat ryhmiltään. Skriptien luomilla riveillä on kommentti `own`; rivi poistetaan vasta, kun mikään ryhmä ei käytä sitä. Käsin tehtyihin riveihin (ylläpitäjän säännöt) skriptit lisäävät tai poistavat vain profiilin ryhmän. Muutokset tehdään suoraan `gravity.db`:hen yhdessä transaktiossa, ja `pihole reloadlists` ottaa ne käyttöön. `del-profile` poistaa profiilin ryhmän ja käyttämättömät rivit.
+  | Kohde | Taso | Pi-hole-ryhmät |
+  |---|---|---|
+  | `<user> <profile>` | yksi profiili | `p_<user>_<profile>` |
+  | `<user> all` | käyttäjän kaikki profiilit | `ud_<user>` (estot), `ua_<user>` (sallinnat) |
+  | `@<account>` | accountin kaikki käyttäjät | `ad_<account>`, `aa_<account>` |
 
-  Huomio: Pi-holessa sallinta voittaa aina eston riippumatta ryhmästä. Profiilin oma sallinta ohittaa siis estolistat, ja jos samaan profiiliin osuu sekä sallinta että esto, sallinta voittaa.
+  `example.com` tarkoittaa tarkkaa nimeä ja `*.example.com` nimeä ja kaikkia alinimiä (regex `(\.|^)example\.com$`). Sallinta koskee vain default- ja ads-profiileja, koska kids- ja security-profiilissa se ohittaisi suojan: profiilitasolla muiden profiilien sallinta hylätään, ja käyttäjä- ja account-tasolla sallintaryhmään (`ua_`, `aa_`) liitetään vain default- ja ads-profiilit. Esto koskee kaikkia profiileja. Enintään 200 sääntöä ryhmää kohden. Profiilin nimi `all` on varattu.
+
+  Toteutus: ensimmäinen sääntö luo ryhmän ja liittää tason profiilien asiakkaat (ECS-osoitteet) siihen suodatusryhmän lisäksi. `add-profile` ja `sync-pihole-clients` liittävät profiilin käyttäjänsä ja accountinsa olemassa oleviin ryhmiin, koska Pi-holen asiakas luodaan niissä uudelleen pelkällä suodatusryhmällä. Pi-holessa sama nimi ja tyyppi on vain yhdellä rivillä, joten tasot ja profiilit jakavat rivin ja eroavat ryhmiltään. Skriptien luomilla riveillä on kommentti `own`; rivi poistetaan vasta, kun mikään ryhmä ei käytä sitä. Käsin tehtyihin riveihin (ylläpitäjän säännöt) skriptit lisäävät tai poistavat vain ryhmän. Muutokset tehdään suoraan `gravity.db`:hen yhdessä transaktiossa, ja `pihole reloadlists` ottaa ne käyttöön. `del-profile`, `del-user` ja `del-account` poistavat tasonsa ryhmät ja käyttämättömät rivit.
+
+  Huomio: Pi-holessa sallinta voittaa aina eston riippumatta ryhmästä ja tasosta. Oma sallinta ohittaa siis estolistat, ja accountin esto ei estä nimeä, jonka käyttäjä tai profiili on sallinut.
 
   Esimerkki: TV-boksin profiili on default, mutta yksi suoratoistopalvelun nimi on estolistalla.
 
@@ -304,6 +312,8 @@ Mukana ovat vain asiakkaan ryhmään liitetyt säännöt ja listat. Ensimmäinen
   allow-domain nxd_tv default '*.esimerkki-tv.fi'
   why nxd_tv default api.esimerkki-tv.fi     → own allow · regex (\.|^)esimerkki-tv\.fi$
   show-domains nxd_tv default
+  deny-domain nxd_markus all uhkapeli.fi    → estetty kaikissa profiileissa
+  deny-domain @nxd '*.huijaus.fi'           → estetty accountin kaikilla käyttäjillä
   ```
 
 - **Mistä esto tulee:** `pihole -q <nimi>` kertoo, millä listalla nimi on.
@@ -745,10 +755,10 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `del-user <id>` | poistaa käyttäjän, profiilit ja rajan |
 | `add-profile <user> [profiili]` | uusi profiili (oletus default) |
 | `del-profile <user> <profiili>` | poistaa profiilin (ei viimeistä) |
-| `allow-domain <user> <profiili> <domain>` | profiilin oma sallinta (`*.nimi` = alinimineen; vain default ja ads) |
-| `deny-domain <user> <profiili> <domain>` | profiilin oma esto |
-| `del-domain <user> <profiili> <domain>` | poistaa profiilin oman sallinnan ja eston |
-| `show-domains <user> <profiili>` | profiilin omat säännöt |
+| `allow-domain <kohde> <domain>` | oma sallinta (`*.nimi` = alinimineen; vain default- ja ads-profiilit); kohde `<user> <profiili>`, `<user> all` tai `@<account>` |
+| `deny-domain <kohde> <domain>` | oma esto (kaikki profiilit) |
+| `del-domain <kohde> <domain>` | poistaa tason oman sallinnan ja eston |
+| `show-domains <kohde>` | tason omat säännöt |
 | `show-profile <user> <profiili>` | asennuslinkit (salaisia) |
 | `rotate-doh-path`, `rotate-dot-name`, `rotate-download-path <user> <profiili>` | uusi salainen arvo, profiili asennetaan uudelleen |
 | `update-profile <user> <profiili>`, `update-all-profiles` | iOS-profiilien uudelleenrakennus |

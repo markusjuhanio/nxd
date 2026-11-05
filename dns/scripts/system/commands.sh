@@ -34,15 +34,16 @@ PROFILES
  sync-pihole-clients
    set Pi-hole client rows
 
-OWN DOMAINS (per profile; *.name = with subdomains)
- allow-domain <user> <profile> <domain>
-   allow (default and ads profiles only)
- deny-domain <user> <profile> <domain>
-   block
- del-domain <user> <profile> <domain>
+OWN DOMAINS (*.name = with subdomains)
+ target: <user> <profile> | <user> all | @<account>
+ allow-domain <target> <domain>
+   allow (only default and ads profiles)
+ deny-domain <target> <domain>
+   block (all profiles)
+ del-domain <target> <domain>
    remove own allow and block
- show-domains <user> <profile>
-   list own rules
+ show-domains <target>
+   list own rules of that level
 
 SECRETS (rotate)
  rotate-doh-path <user> <profile>

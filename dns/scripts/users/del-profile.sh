@@ -29,9 +29,7 @@ rm -rf "/srv/profile/$DL" "$STATEDIR/$USR-$PROF.uuid"
 . /opt/nxd/dns/scripts/lib/stats.inc
 stats_drop "$USR" "$PROF"
 . /opt/nxd/dns/scripts/lib/own-domains.inc
-GROUP="p_${USR}_${PROF}"
-if [ "$(own_db "select count(*) from \"group\" where name = '$GROUP';")" = 1 ]; then
-  own_drop && pihole reloadlists >/dev/null
-fi
+LEVEL=profile
+if own_has_groups; then own_drop && pihole reloadlists >/dev/null; fi
 rm -f $U.bak
 echo "deleted $USR/$PROF."
