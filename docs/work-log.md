@@ -11,6 +11,7 @@
 - DoH profiles: `AllowFailover` (iOS/macOS 26+) true except kids (key and place checked from apple/device-management `com.apple.dnsSettings.managed.yaml`).
 - `show-domains <user>` lists every level affecting the user (user, each profile, account).
 - Home-LAN device with own rules (TV box): Pi-hole MAC client in groups Default + `p_<user>_default` (documented).
+- Default limits 50 qps per profile, 150 per account, `nxd_public` 1000 (`@nxd` no limit); existing users changed to match (commit ab3a165).
 - Admin Pi-hole rules kept in Pi-hole (not moved to lists: backed up in Teleporter, per-rule groups); every rule now has a comment with its reason.
 
 **Walkthrough Summary**:
@@ -18,6 +19,7 @@
 - SafeSearch: first run `wrote`, second run `no change`; `file-check` after the 15:17 cron run → OK.
 - Stats: server `/run/nxd-public/stats.json` → `{"updated":"19:31","days":[… {"d":"2026-11-04","q":3480,"b":2054},{"d":"2026-11-05","q":31535,"b":13445}]}`; owner screenshots show the numbers, FI "Päivitetty klo 20.08." and EN "Updated at 20:09.".
 - AllowFailover: owner reinstalled a non-kids profile → "Salli vaihto varajärjestelmään: Kyllä".
+- Limits: `rate-limit` on the server → `@a879a4e 150`, `a879a4e_ilse 50`, `ip 200`, `nxd_markus 50`, `nxd_minna 50`, `nxd_public 1000`, `nxd_tv 50` (refusal counters were empty before, so old limits were not being hit).
 - `show-domains nxd_tv` on the server: user 0, profile default 1 (`allow cdn.privacy-mgmt.com`), account 0.
 - Admin rule comments: `update … where comment is null` → 14 rows (16 rules, 2 iCloud rows had comments).
 
