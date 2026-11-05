@@ -20,6 +20,7 @@ Audits the codebase and synchronizes domain specifications in `docs/ki/` accordi
    - RULE: the KI tree mirrors the code tree; each code domain gets its own KI folder with the same structure as `docs/ki/dns/` (README index + numbered modules)
 2. Read Work Log & History (`docs/work-log.md`):
    - Parse the complete content of `docs/work-log.md` (all entries, objectives, implementation plans, and TODOs).
+   - Finished entries are in `docs/work-log-archive/`; do not read them whole. If the git history points to an archived task, list headers (`grep -n '^## \[' docs/work-log-archive/*.md`) and read only that entry.
    - Inspect git log history and diffs for `docs/work-log.md` (`git log -p -n 5 docs/work-log.md`) to capture recently completed milestones and changes across commits.
    - Infer intentional architecture modifications, upcoming components, or operational changes recorded across work-log history.
 3. Determine diffs:
@@ -79,5 +80,5 @@ Every domain folder (`docs/ki/<domain>/`) must contain:
    - Check [`docs/ki/README.md`](../../../docs/ki/README.md).
    - If a new domain is introduced or status changes (e.g., Planned -> Active), update the domain directory link and summary.
 2. **Work Log Update**:
-   - Update [`docs/work-log.md`](../../../docs/work-log.md) overwriting with the current state format per [`docs/workflow.md`](../../../docs/workflow.md).
+   - Update [`docs/work-log.md`](../../../docs/work-log.md) overwriting with the current state format per [`docs/workflow.md`](../../../docs/workflow.md); archive finished entries as in the save-progress skill (step 6).
 

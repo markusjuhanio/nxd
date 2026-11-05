@@ -11,8 +11,9 @@ description: >-
 ## Procedure
 
 1. **Read Work Log**:
-   - Read the complete `docs/work-log.md` file
+   - Read the complete `docs/work-log.md` file (active entries only: newest entry + entries with open TODOs)
    - Parse all entries to understand the available tasks
+   - Finished entries live in `docs/work-log-archive/YYYY-MM.md`. Do not read the archive by default
 
 2. **Identify Target Entry**:
    - If the user specifies a task name, date, or description, search for the matching entry
@@ -66,7 +67,13 @@ description: >-
    **Ready for PR**: <Yes/No>
    ```
 
-5. **Search Modes**:
+5. **Archive Lookup** (only when the target is not in `docs/work-log.md`, e.g. an older date or a finished task):
+   - List headers only: `grep -n '^## \[' docs/work-log-archive/*.md`
+   - Or search by keyword: `grep -n -i '<keyword>' docs/work-log-archive/*.md`
+   - Read only the matching entry: from its header line to the line before the next `## [` header (use offset/limit), never whole archive files
+   - Archived entries are finished history; pending work is always in `docs/work-log.md`
+
+6. **Search Modes**:
    - By title: Match partial string in entry header
    - By date: Match YYYY-MM-DD in header
    - By keyword: Search within Objective, Implementation, or TODOs
@@ -84,7 +91,7 @@ description: >-
 
 ## Notes
 
-- Always read the full work-log.md to ensure context is complete
+- Always read the full work-log.md to ensure context is complete; the archive only on demand (step 5)
 - The log is a record of past claims, not proof of current state: before acting on it, check the files and commits it names (`git log`, `git diff`, read the file). If the code disagrees with the log, report the mismatch instead of trusting the log
 - When multiple entries match, present options to the user
 - Focus on actionable next steps from the TODOs

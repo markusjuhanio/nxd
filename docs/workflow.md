@@ -5,6 +5,7 @@ AXIOM: KI Specs (docs/ki/) > Source Code > Documentation > Work Log. Verify > Co
 FLOW: Read docs/work-log.md → identify domain (dns, api, clients/admin, clients/user) → read docs/ki/conventions.md → read docs/ki/<domain>/ index & modules → inspect source → confirm intent.
 
 LOG: docs/work-log.md. Fmt: `## [YYYY-MM-DD HH:mm] [PROJECT] [BRANCH] Title`. Overwrite (✗append); current state only; drop TODOs only after owner confirms. Body: Objective, Rationale (<50w), Implementation Plan Summary, Walkthrough Summary, Current Status/TODOs, Blockers.
+ARCHIVE: Keep work-log.md ≲150 lines: newest entry + entries with open TODOs. Finished entries → `.agents/scripts/archive-work-log.sh [--apply]` → docs/work-log-archive/YYYY-MM.md (unchanged, newest first), after owner OK. ✗read archive whole; grep headers (`^## \[`) → read one entry.
 
 RULES:
 - BOUNDARY: Workspace only. ✗run_on_servers/prod/deploy/irreversible_ops (data deletion, flush, migrations, force-push) → hand to owner.

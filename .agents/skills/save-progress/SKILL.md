@@ -1,157 +1,116 @@
-## [2026-11-04 12:10] [nxd] [main] Revise privacy plan: numeric stats, own domains by level
+---
+name: save-progress
+description: >-
+  Save current work progress to docs/work-log.md following the established format.
+  Use when explicitly requested to save progress, before major context switches,
+  or when completing significant work milestones.
+---
 
-**Objective & Rationale**: Revised plan after the 2026-11-03 discussion. Keep privacyLevel 3 (no query history at all) and add per-profile daily numeric stats counted by dnsdist instead of Pi-hole. Own allow/deny domains are now in scope (no longer "when requested") and built per profile first, with user and account levels prepared. The full revised plan replaces the TODOs in the entry "Plan query privacy, own domains and debug mode".
+# Save Progress to Work Log
 
-**Implementation Plan Summary**:
-- Stay at `misc.privacyLevel = 3` + `dns.queryLogging = false`. Level 1 (domains hidden, rows kept 24 h) was considered and rejected: the privacy level is global, so it cannot be raised for one customer later without changing it for everyone.
-- Stats: dnsdist counts queries and blocked answers (0.0.0.0 / ::) per profile in memory and flushes daily sums to a stats file; numbers only (date, user, profile, queries, blocked), no domains, times or IPs. Per-user `stats = false` flag in `users.lua` skips storing; account rollup for business customers (account totals only by default).
-- ads and security profiles give exact "ads blocked" / "threats blocked"; default and kids show "blocked total" (Pi-hole does not report the matching list at level 3).
-- Caddy access log: strip the `dns` query parameter (DoH GET carries the encoded domain); IP addresses stay 24 h for abuse handling.
-- Own domains: Pi-hole groups per level — `p_<id>` profile, `u_<id>` user, `a_<id>` account; the profile's ECS client is bound to its filter group plus the own groups. Build profile level first; user/account levels use the same helper later.
-- `why` and debug mode unchanged.
+## Procedure
 
-**Walkthrough Summary**:
-- Compared level 1 + nightly aggregation vs level 3 + dnsdist counters; chose level 3 for the simplest true promise ("queries are not stored") and minimal GDPR scope.
-- Pi-hole allow wins over deny regardless of group, so an account-level deny cannot be overridden by a profile-level allow, but an allow anywhere overrides blocks; documented as a rule, allow not permitted for kids/security.
-- Businesses: one account, one user per employee/device (revocation, rate limits), same profile type; company sees account totals only; DPA needed with a business customer.
+1. **Gather Context**:
+   - Collect the current task/objective being worked on
+   - Identify the implementation plan or approach taken
+   - Note any key decisions, blockers, or important observations
+   - List current status and pending TODOs
 
-**Execution Rules**: Do the phases in order; each phase is deployed and tested before the next. Phase 3 and 5 require Phase 0 results recorded here.
+2. **Determine Entry Header**:
+   - Format: `## [YYYY-MM-DD HH:MM] [repo] [branch] <brief title>`
+   - Use current date/time
+   - Detect repo name from current directory (e.g., `nxd`)
+   - Detect current git branch with `git rev-parse --abbrev-ref HEAD`
+   - Create a concise, descriptive title for the work
 
-**Current Status / TODOs**: see the revised TODO list in the entry "Plan query privacy, own domains and debug mode".
+3. **Structure the Entry**:
+   Follow the exact format from existing entries in `docs/work-log.md`:
 
-**Blockers**: None
+   ```markdown
+   ## [YYYY-MM-DD HH:MM] [repo] [branch] <title>
 
-## [2026-11-03 14:00] [nxd] [main] macOS profile scope, iCloud Private Relay for kids, ovh-dyn history
+   **Objective & Rationale**: <why this work is being done, the problem or goal>
 
-**Objective & Rationale**: Fix DoH profile install on macOS 26+, let Mail Privacy Protection work for non-kids profiles, and keep a history of DynHost failures.
+   **Implementation Plan Summary**:
+   - <key bullet points of the approach>
+   - <technical decisions and architecture choices>
+   - <specific implementation details>
 
-**Implementation Plan Summary**:
-- `update-profile.sh`: top-level `PayloadScope = System` (macOS 26+ rejects a user-scope DNS profile with "VPN Service payload could not be installed", -319; iOS ignores the key); all profiles regenerated with `update-all-profiles`.
-- Caddyfile: `header Cache-Control "no-store"` on the profile download route, so browsers do not serve an old profile.
-- Pi-hole: `dns.specialDomains.iCloudPrivateRelay = false` (pihole.toml, not in git); `mask.icloud.com` and `mask-h2.icloud.com` exact deny in group kids only (removed from Default).
-- `ovh-dyn.sh`: responses other than `nochg` are also written to the journal (`journalctl -t ovh-dyn`); `/var/log/ovh-dyn.log` still holds only the latest response.
+   **Walkthrough Summary**:
+   - <what was actually done during the session>
+   - <issues encountered and how they were resolved>
+   - <any unexpected behaviors or edge cases found>
 
-**Walkthrough Summary**:
-- macOS: profile structure, signature, ServerAddresses and NE preferences were ruled out; the log showed a user-scope install (`<User:501>`); a test profile with `PayloadScope = System` installed.
-- Downloaded profile still lacked the key because Safari served it from cache; a private window got the new one, hence `no-store`.
-- Mac: with the DoH profile active, `mini` resolves to 127.0.0.1; `~/.ssh/config` `Host mini` now uses `HostName 192.168.0.99`.
-- iCloud: verified with `dig +subnet` that the kids ECS gets 0.0.0.0 and others get Apple addresses; iPhone Mail no longer shows "network settings prevent loading content privately".
-- Mac sed `a\` joined two lines in `ovh-dyn.sh`; deploy's syntax check caught it, fixed with perl.
-- Google Doc and `manual.md` updated (profile install, Yksittäiset estot, ovh-dyn).
+   **Evidence**:
+   - Verified: <claim> — <how: file read, command + result, owner confirmation>
+   - Unverified: <assumption or untested claim> — <how to check it>
 
-**Execution Rules**: None changed.
+   **Execution Rules**: <any constraints or rules to follow for future work>
 
-**Current Status / TODOs**:
-- [x] PayloadScope System in DoH profiles
-- [x] Cache-Control no-store for profile downloads
-- [x] iCloud Private Relay blocked for kids only
-- [x] ovh-dyn failures and IP changes in journal
-- [ ] ovh-dyn: on failure log router/internet/dns checks (`router ok · internet fail · dns ok`) to tell ISP outages from local DNS faults (deferred; ~5 min outages seen 2026-11-02 and 2026-11-03)
-- [ ] check: warn only when no successful ovh-dyn update for 15 min (script writes the log only on success)
-- [ ] TV (Google TV) user with default profile + one own allow domain, DoT via adb `private_dns_specifier`; after own domains (Phase 4)
+   **Current Status / TODOs**:
+   - [x] <completed items>
+   - [ ] <pending items>
 
-**Blockers**: None
+   **Blockers**: <any blockers or dependencies; "None" if none>
 
-## [2026-10-30 10:55] [nxd] [main] Harden admin surface, add machine health to check and details
+   **Files Modified**: <list of files changed in this session, if any>
+   **Git Context**: <relevant commit hashes, branch info, or "None if no commits">
 
-**Objective & Rationale**: Fix the three security findings (Caddy admin API, symlink race, name injection) and add machine health (memory, swap, CPU pressure, SSD, disk, temperature) to `check` and `details`, fitted to a ~48 column phone terminal.
+   **Verification Status**: <check verification-findings.md and set to "Not Verified", "Verified - No Issues", "Verified - Issues Found", or "N/A">
+   **Ready for PR**: <"Yes" if all TODOs complete AND verification passed with no critical/high issues, otherwise "No">
+   ```
 
-**Implementation Plan Summary**:
-- Caddy admin API moved from `tcp/2019` to `unix//run/caddy/admin.sock`; `caddy.service.d/admin.conf` creates `/run/caddy` (mode 0700); `tcp/2019` removed from the expected listeners in `check-extra.inc`; `systemctl reload caddy` still works.
-- `update-profile.sh`: output dir and mobileconfig owned by root (`install -d/-m`), closing the symlink race.
-- Name injection: `resolve_user` and new `valid_name` in `resolve-user.inc` reject anything outside `[a-z0-9_]` / `[a-z0-9]`; used in `del-profile`, `rotate-doh-path`, `del-user`, `del-account`.
-- `check`: header shows `network OK · machine OK` (CHECK <reason> per side); new warnings `swap`, `cpu-wait` (PSI avg300 >= 10), `ssd` (life or SMART errors); rows for Memory + swap, CPU idle + wait, Top, SSD.
-- `details`: rewritten compact layout (DOH, DOT, DNS, VPN, OTHER, SECURITY, UPKEEP, MACHINE) with `row()` helper; MACHINE shows Memory, Top, Pressure, SSD, SSD wear, SSD errors, Disk, Largest, Temp; label width is set per section (`LW`) so short labels do not leave a wide gap.
+4. **Check Verification Status**:
+   - Check if `verification-findings.md` exists in the project root
+   - If it exists, read it to determine verification status:
+     - If file doesn't exist or is older than the work session: set to "Not Verified"
+     - If Critical or High severity issues found: set to "Verified - Issues Found"
+     - If only Medium/Low/Style issues or no issues: set to "Verified - No Issues"
+     - If no verification was relevant (e.g., no code changes): set to "N/A"
+   - Determine "Ready for PR" status:
+     - "Yes" only if: all TODOs are complete (no `[ ]` items) AND verification status is "Verified - No Issues"
+     - "No" otherwise (pending TODOs, verification failed, or not verified)
 
-**Walkthrough Summary**:
-- Each change was deployed with `deploy`, then `file-check accept` and `check`; name validation tested with invalid input (`invalid name: ...`, exit 1).
-- Caddy reload failed on the first deploy because `/run/caddy` did not exist yet; Caddy restarted fine and `reload` worked afterwards.
-- Phone width: values kept to ~33 characters; the "GB written" part was removed from the SSD row in `check` (kept in `details` as SSD wear).
-- The Google Doc was updated for these changes except the new `details` layout (MACHINE, SECURITY, UPKEEP sections).
+5. **Write to Work Log**:
+   - Read the current `docs/work-log.md` to understand the latest entry
+   - Add the new entry at the top of the file (newest first)
+   - Keep current state only (`docs/workflow.md` LOG): finished entries are archived, not deleted (step 6)
+   - Preserve the exact formatting (spacing, bolding, list style)
+   - Ensure markdown syntax is valid
 
-**Execution Rules**: None changed.
+6. **Archive Finished Entries** (keeps `docs/work-log.md` short, ~150 lines):
+   - Run `.agents/scripts/archive-work-log.sh` (dry run). It lists entries with no open `- [ ]` item, except the newest entry
+   - If `docs/work-log.md` is over ~150 lines or the dry run lists entries, show the list and ask the owner before running it with `--apply`
+   - An open TODO in an old entry is never dropped silently: carry it into the newest entry, or mark it `[x]` with evidence or as dropped by the owner, then re-run
+   - The script moves entries unchanged to `docs/work-log-archive/YYYY-MM.md` (newest first); do not copy entries by hand
 
-**Current Status / TODOs**:
-- [x] Caddy admin API on a unix socket
-- [x] Symlink race in `update-profile.sh`
-- [x] Name injection in del/rotate scripts
-- [x] Machine health in `check` (header, warnings, rows)
-- [x] Compact `details` with MACHINE section, phone-width fit
-- [x] Update `details` description in the Google Doc (MACHINE, SECURITY, UPKEEP sections)
-- [ ] Privacy plan, see the entry "Plan query privacy, own domains and debug mode" (revised 2026-11-04)
+7. **Output Confirmation**:
+   - Confirm the entry was added
+   - Show a brief summary of what was saved
+   - If "Ready for PR" is "Yes", output "Task finalized" prominently
+   - If "Ready for PR" is "No", briefly explain why (pending TODOs or verification issues)
+   - Do not output the full entry (user can read the file)
 
-**Blockers**: None
+## Format Guidelines
 
-## [2026-10-29 13:27] [nxd] [main] Plan query privacy, own domains and debug mode
+- **Objective & Rationale**: 1-2 sentences explaining the "why"
+- **Implementation Plan Summary**: Bullet points of the planned approach, technical decisions
+- **Walkthrough Summary**: What actually happened, issues, testing performed
+- **Evidence**: Split claims into Verified (with how) and Unverified (with how to check). Never move a claim to Verified without a file read, command output or owner confirmation from this session
+- **Execution Rules**: Any constraints or patterns to follow (can be "None changed")
+- **Current Status / TODOs**: Checklist format with `[x]` for completed, `[ ]` for pending
+- **Blockers**: Single line describing blockers or "None"
+- **Files Modified**: List of files changed (for verify-changes context)
+- **Git Context**: Commit hashes or branch info (for verify-changes context)
+- **Verification Status**: Based on verification-findings.md: "Not Verified", "Verified - No Issues", "Verified - Issues Found", or "N/A"
+- **Ready for PR**: "Yes" if all TODOs complete AND verification passed with no critical/high issues, otherwise "No"
 
-**Objective & Rationale**: No Pi-hole query history (privacyLevel 3) while keeping troubleshooting and numeric stats possible: `why` diagnostics for the admin, a user-started time-limited debug mode, per-profile daily numeric stats counted by dnsdist, and own allow/deny domains via Pi-hole groups (profile level first). Revised 2026-11-04.
+## Notes
 
-**Implementation Plan Summary**:
-- Pi-hole: set `misc.privacyLevel = 3` and `dns.queryLogging = false`, flush history; filtering per profile stays unchanged.
-- Caddy: strip the `dns` query parameter from the access log; IPs kept 24 h (existing trim).
-- Stats: dnsdist response rule counts queries and blocked answers per profile in memory; daily sums written to `/var/lib/nxd-stats/` (numbers only); `stats = false` in `users.lua` skips the user; account rollup.
-- `why <user|profile> <domain>`: walk the layers in query order (own domains, SafeSearch, blocklists via `pihole -q` + group mapping) and confirm with a live `dig +subnet` using the profile's ECS address.
-- Own domains: `allow-domain`, `deny-domain`, `del-domain`, `show-domains` via the Pi-hole REST API (`http://127.0.0.1:8080/api`) pattern in `pihole-client.sh`; groups `p_<id>` (profile), `u_<id>` (user), `a_<id>` (account) provisioned if absent and bound to the profile's ECS client; `gravity.db` sqlite3 only for read validation. Allow only for Default/ads, deny for all.
-- Debug mode: `debug-user` writes user + expiry to `data/debug.lua`; dnsdist logs only that user's queries to `/run/nxd-debug/` (RAM) until expiry; `debug-log` shows them live.
-
-**Walkthrough Summary**:
-- Formulated architecture approach matching existing Pi-hole API authentication and ECS routing model.
-- Evaluated per-user no-logging options: Pi-hole has no per-client privacy level; rejected a second Pi-hole instance (Docker, double maintenance), dnsdist-side blocking (own lists and groups would move out of Pi-hole) and shared anonymous ECS addresses (breaks per-profile own domains).
-- Chose: one Pi-hole at privacyLevel 3 for everyone, own domains stay in Pi-hole groups, troubleshooting via `why` (admin) and a user-started time-limited debug mode logged by dnsdist (RAM only).
-- 2026-11-04: level 1 + nightly aggregation rejected (global setting, rows kept 24 h); stats moved to dnsdist counters; own domains brought into scope with three group levels. See the entry "Revise privacy plan: numeric stats, own domains by level".
-
-**Execution Rules**: Do the phases in order; deploy and test each before the next. Phase 3 and 5 require Phase 0 results recorded here.
-
-**Current Status / TODOs**:
-- [ ] Phase 0 – pre-checks
-  - [ ] dnsdist version and Lua support: can a response action read the A/AAAA record (0.0.0.0 / ::) or only rcode
-  - [ ] Pi-hole `dns.blocking.mode` (NULL/0.0.0.0 vs NXDOMAIN)
-  - [ ] Does `dns.queryLogging` write domains to `/var/log/pihole/pihole.log` at privacyLevel 3
-  - [ ] List own scripts reading Pi-hole query data (`check`, `details`, `usage`, `live`)
-  - [ ] Check whether Caddy access log contains DoH GET query strings (`?dns=`)
-  - [ ] Confirm Caddy access log retention is 24 h (`trim-caddy-log`)
-- [ ] Phase 1 – Pi-hole without query history
-  - [ ] Strip the `dns` query parameter from Caddy access logs (log filter); verify no `?dns=` in `/var/log/caddy/access.log`
-  - [ ] Set `misc.privacyLevel = 3` and `dns.queryLogging = false` on the mini (pihole.toml not in git; document the command)
-  - [ ] `pihole flush` to remove existing history
-  - [ ] Fix reports that depend on Pi-hole query data (keep DoH counts from Caddy log; DNS line from dnsdist counters after Phase 2)
-  - [ ] Test: ads/kids profiles still block, query log and pihole.log stay empty
-- [ ] Phase 2 – numeric stats (dnsdist)
-  - [ ] Response rule counts queries and blocked (0.0.0.0 / ::) per profile in memory
-  - [ ] Flush counters to `/var/lib/nxd-stats/` (owned by `_dnsdist`) every few minutes and at midnight; daily file: date, user, profile, queries, blocked
-  - [ ] `stats = false` flag in `users.lua` (default on); flagged users are not written
-  - [ ] Account rollup helper (totals per account)
-  - [ ] `del-user` / `del-account` remove the stats rows; decide retention for daily sums
-  - [ ] `check` / `details` / `usage` DNS line from the counters
-  - [ ] Test: counts match a known number of test queries; no domains or IPs in the files
-- [ ] Phase 3 – `why <user|profile> <domain>`
-  - [ ] Resolve profile, ECS address (users.lua) and Pi-hole groups (gravity.db)
-  - [ ] Check own domains (groups `p_`/`u_`/`a_`), SafeSearch rules (safesearch.lua, kids), blocklists (`pihole -q` + list-to-group mapping)
-  - [ ] Live answer via Pi-hole with the profile's ECS (`dig +subnet`)
-  - [ ] Compact one-line-per-layer output
-  - [ ] Add `why` to `dns/links`, `dns/manifest` and the `commands` list
-- [ ] Phase 4 – own domains (profile level first)
-  - [ ] Group helper in `dns/scripts/lib/`: create `p_<id>` / `u_<id>` / `a_<id>` if absent, bind the profile's ECS client to its filter group + own groups
-  - [ ] `allow-domain`, `deny-domain`, `del-domain`, `show-domains` under `dns/scripts/users/`; target resolves to profile (later user/account)
-  - [ ] Exact domain or domain + subdomains (regex `(\.|^)domain\.fi$`)
-  - [ ] Allow only for Default and ads profiles; deny for all; validate names and domains
-  - [ ] Document: Pi-hole allow wins over deny across groups (an account deny cannot be overridden by a profile allow; an allow anywhere overrides blocks)
-  - [ ] `del-profile` / `del-user` / `del-account` also remove their own groups and domains
-  - [ ] Update `dns/manifest`, `dns/links` and the `commands` list for deployment
-  - [ ] Test: allow on one profile does not affect another profile of the same user
-- [ ] Phase 5 – debug mode
-  - [ ] `debug-user <user> [minutes|off]` (default 15, max 60) writes user + expiry to `data/debug.lua`
-  - [ ] dnsdist re-reads the file every few seconds (`maintenance()`); response rule logs time, domain, type, blocked/allowed to `/run/nxd-debug/<user>.log` (RAM only)
-  - [ ] `debug-log <user>` shows lines live
-  - [ ] Timer removes expired modes and their logs every minute; cap file size, one mode per user
-  - [ ] Create `/run/nxd-debug` at boot, writable by `_dnsdist` (tmpfiles.d or `RuntimeDirectory=` in the dnsdist drop-in)
-  - [ ] Validate dnsdist config before restart (`dnsdist --check-config`); deploy via repo
-  - [ ] Add `debug-user`, `debug-log` to `dns/links`, `dns/manifest` and the `commands` list
-  - [ ] Test: mode on, query visible, expiry removes file, pihole.log unchanged
-- [ ] Phase 6 – docs and public page
-  - [ ] Update Google Doc (Suodatus, Tietoturva, Data ja säilytys, Komennot), `manual.md` and `commands` list
-  - [ ] Privacy text FI/EN on the public page: no query history, numeric daily stats (can be turned off), IPs 24 h for abuse handling; verify Caddy and dnsdist logs match it
-  - [ ] Business customers: account totals only by default; DPA template
-- [ ] Add future domains (`api`, `frontend`) when implemented
-
-**Blockers**: None
+- Always read the existing work-log.md first to match the format exactly
+- If no previous entries exist, create the file with the standard structure
+- Keep entries concise but complete enough to resume work later
+- Include git branch information to track which branch the work was on
+- Verification Status is automatically determined by reading verification-findings.md
+- Ready for PR is automatically set to "Yes" only when all TODOs are complete AND verification passed with no critical/high issues
+- Use verify-changes skill before save-progress to ensure the verification status is accurate
