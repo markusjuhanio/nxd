@@ -474,7 +474,7 @@
       <div class="bars" id="s-bars" aria-hidden="true"></div>
       <div class="days" id="s-days" aria-hidden="true"></div>
       <p class="upd"><span class="en">Whole service, up to 7 days. Updated</span><span
-          class="fi">Koko palvelu, enintään 7 päivää. Päivitetty</span> <span id="s-t"></span></p>
+          class="fi">Koko palvelu, enintään 7 päivää. Päivitetty klo</span> <span id="s-t"></span>.</p>
     </section>
     <nav class="tabs" role="tablist">@@TABS@@</nav>
     @@CARDS@@
@@ -611,7 +611,8 @@
         document.getElementById('s-q').textContent = fmt(t.q);
         document.getElementById('s-b').textContent = fmt(t.b);
         document.getElementById('s-p').textContent = (t.q ? Math.round(t.b * 100 / t.q) : 0) + ' %';
-        document.getElementById('s-t').textContent = j.updated;
+        // Finnish writes times with a period (19.42), English with a colon (19:42)
+        document.getElementById('s-t').textContent = lang === 'fi' ? j.updated.replace(':', '.') : j.updated;
         document.getElementById('s-bars').innerHTML = d.map(function (x) {
           return '<div class="bar"><i style="height:' + ((x.q - x.b) * 100 / max) + '%"></i><i style="height:' + (x.b * 100 / max) + '%"></i></div>';
         }).join('');
