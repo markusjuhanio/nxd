@@ -460,6 +460,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | DNS-kyselyt | ei tallenneta | – | `misc.privacylevel 3` (Pi-holen anonyymi tila) |
 | Pi-holen tekstiloki: kyselyt | ei kirjoiteta | – | `dns.queryLogging false` |
 | Pi-holen tekstiloki: kotiverkon DHCP-tapahtumat (laitenimi, MAC, IP) ja dnsmasqin virheet | `/var/log/pihole/pihole.log` | keskiyöhön | logrotate daily, rotate 0 |
+| julkisen sivun tilastot (koko palvelun päiväsummat, 7 päivää) | `/run/nxd-public/stats.json` (muisti) | korvataan minuutin välein | `public-stats.sh` (cron) |
 | debug-tilan loki (vain pyydettäessä) | `/run/nxd-debug/` (muisti) | enintään 60 min | dnsdist poistaa ajan umpeuduttua; `debug-user <user> off` heti |
 | Caddyn pääsyloki (IP, polku; DoH-kyselyn `dns`-parametri poistetaan ennen kirjausta) | `/var/log/caddy/` | noin 24 h (enintään 25 h) | Caddy kierrättää lokin tunnin välein (`roll_interval 1h`); `trim-caddy-log` poistaa yli 24 h vanhat kierretyt tiedostot tunneittain |
 | log2ramin levykopio | `/var/hdd.log` | alle 24 h | `trim-caddy-log` poistaa kyselylokit |
@@ -1300,7 +1301,7 @@ Palvelut ajetaan omina käyttäjinään (esim. `_dnsdist`, `caddy`, `unbound`), 
 | `config.env` | `DOMAIN` |
 | `scripts/users/` | account-, käyttäjä-, profiili-, rate-limit-, rotate-, update- ja sync-skriptit, usage |
 | `scripts/check/` | check, details, check-ports, reset-logs, why |
-| `scripts/system/` | varmuuskopiot, update-caddy, sync-dnsdist-cert, ovh-dyn.sh, trim-caddy-log, save-admin-log, file-check, live, ip-tag, commands, julkisen sivun skriptit ja pohja, safesearch-update.sh |
+| `scripts/system/` | varmuuskopiot, update-caddy, sync-dnsdist-cert, ovh-dyn.sh, trim-caddy-log, save-admin-log, file-check, live, ip-tag, commands, julkisen sivun skriptit ja pohja (build-public-page, public-page, public-stats), safesearch-update.sh |
 | `scripts/lib/` | yhteiset apuskriptit: check-osat, Pi-hole-asiakas (`pihole-client.sh`), käyttäjänimen tulkinta (`resolve-user.inc`), live-näkymän turvarivit, rajaylitysten laskenta (ratelimit.inc) |
 | `data/users.lua` | profiilit (root:_dnsdist 640) |
 | `data/accounts.lua` | accountit (root 640, dnsdist ei lue) |
@@ -1343,6 +1344,7 @@ Palvelut ajetaan omina käyttäjinään (esim. `_dnsdist`, `caddy`, `unbound`), 
 | `/var/log/caddy/`, `/var/log/ovh-dyn.log` | Caddyn pääsyloki, DynHost-loki |
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |
+| `/run/nxd-public/stats.json` | julkisen sivun tilastot (`public-stats.sh` minuutin välein, muistissa) |
 | `/usr/local/src/pivpn` | PiVPN:n skriptit (git-klooni; `/opt/pivpn` ja `/usr/local/bin/pivpn` ovat linkkejä tänne) |
 | `/mnt/backup` | USB-levyn liitoskohta varmuuskopion ajaksi |
 | `/opt/nxd/repo` | git-repon klooni (vain luku), josta deploy kopioi tiedostot |
