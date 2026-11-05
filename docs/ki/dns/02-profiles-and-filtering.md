@@ -9,6 +9,11 @@ related_files:
   - dns/scripts/users/add-profile.sh
   - dns/scripts/users/sync-pihole-clients.sh
   - dns/scripts/system/safesearch-update.sh
+  - dns/scripts/lib/own-domains.inc
+  - dns/scripts/users/allow-domain.sh
+  - dns/scripts/users/deny-domain.sh
+  - dns/scripts/users/del-domain.sh
+  - dns/scripts/users/show-domains.sh
 ---
 
 # Data Model, Profiles & Filtering Mechanics
@@ -91,6 +96,13 @@ Incoming ECS Query -> [1. Local Whitelist (Match -> ALLOW)]
                    -> [5. Clean Pass -> unbound :5335]
 ```
 - **Syntax Rules**: Adblock syntax `||example.com^` matches apex and all subdomains; hosts-file syntax `0.0.0.0 example.com` matches exact FQDN only.
+
+### Own Domains per Profile
+- Commands: `allow-domain`, `deny-domain`, `del-domain`, `show-domains` (`<user> <profile> <domain>`); `example.com` = exact (types 0/1), `*.example.com` = regex `(\.|^)example\.com$` (types 2/3). Allow only for `default` and `ads` profiles; deny for all; max 200 rules per profile.
+- Group `p_<user>_<profile>` per profile; the profile's client (ECS IP) is linked to it in `client_by_group` besides its filter group.
+- `domainlist` is `UNIQUE(domain, type)` and an insert trigger adds group 0 (Default): new rows get comment `own` and group 0 is removed from them; existing rows (also admin rows) only get the profile's group linked/unlinked. Rows with comment `own` and no groups are deleted.
+- Direct SQL on `gravity.db` in one transaction (`dns/scripts/lib/own-domains.inc`), then `pihole reloadlists`. `del-profile` drops the group, its links and unused `own` rows.
+- Pi-hole allow beats deny regardless of group. User- and account-level groups (`u_`, `a_`) are planned with the same helper.
 
 ## 5. Kids SafeSearch Engine Spoofing
 

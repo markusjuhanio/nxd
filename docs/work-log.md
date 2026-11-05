@@ -186,15 +186,18 @@
   - [x] Compact one-line-per-layer output (labels ≤ 10 chars, phone width)
   - [x] Add `why` to `dns/links` and the `commands` list (`dns/scripts/` is deployed as a directory, no manifest line needed)
   - [x] Test (server, 2026-11-05): `ib.adnxs.com` → lists `popupads.txt, pro.txt (+1)`, 0.0.0.0, reason blocklist; `doubleclick.net` → own deny `regex (\.|^)doubleclick\.net$`, reason own deny rule; `yle.fi` → 18.165.122.23, allowed; `nxd_public kids www.google.com` → 216.239.38.120, SafeSearch; `yle.fi;id` → invalid domain, exit 1; unknown profile → profile not found, exit 1
-- [ ] Phase 4 – own domains (profile level first)
-  - [ ] Group helper in `dns/scripts/lib/`: create `p_<id>` / `u_<id>` / `a_<id>` if absent, bind the profile's ECS client to its filter group + own groups
-  - [ ] `allow-domain`, `deny-domain`, `del-domain`, `show-domains` under `dns/scripts/users/`; target resolves to profile (later user/account)
-  - [ ] Exact domain or domain + subdomains (regex `(\.|^)domain\.fi$`)
-  - [ ] Allow only for Default and ads profiles; deny for all; validate names and domains
-  - [ ] Document: Pi-hole allow wins over deny across groups (an account deny cannot be overridden by a profile allow; an allow anywhere overrides blocks)
-  - [ ] `del-profile` / `del-user` / `del-account` also remove their own groups and domains
-  - [ ] Update `dns/manifest`, `dns/links` and the `commands` list for deployment
-  - [ ] Test: allow on one profile does not affect another profile of the same user
+- [ ] Phase 4 – own domains (profile level first) (implemented 2026-11-05, awaiting server verification)
+  - [ ] Group helper `dns/scripts/lib/own-domains.inc`: group `p_<user>_<profile>` created on the first rule, profile's client linked besides its filter group; `u_`/`a_` levels later with the same helper
+  - [ ] `allow-domain`, `deny-domain`, `del-domain`, `show-domains` under `dns/scripts/users/`
+  - [ ] Exact domain or `*.domain` = domain + subdomains (regex `(\.|^)domain\.fi$`)
+  - [ ] Allow only for default and ads profiles; deny for all; names and domains validated; max 200 rules per profile
+  - [ ] Shared rows: `domainlist` is `UNIQUE(domain, type)` and an insert trigger adds group 0 (checked on the server); new rows get comment `own` and lose group 0, existing (admin) rows only get the profile's group linked/unlinked; `own` rows without groups are deleted. Type codes 1 (exact deny) and 3 (regex deny) checked on the server; 0/2 (allow) to confirm in the test
+  - [ ] Deviation from the plan: direct SQL on `gravity.db` in one transaction + `pihole reloadlists` instead of the REST API (several linked changes must be atomic; same method as the kids iCloud rule)
+  - [ ] Document: Pi-hole allow wins over deny across groups — in `docs/manual.md` (Suodatus) and KI-DNS-02
+  - [ ] `del-profile` drops the group, its links and unused `own` rows (`del-user` deletes via `del-profile`; `del-account` requires no users)
+  - [ ] Registered in `dns/links` and the `commands` list (`dns/scripts/` is deployed as a directory)
+  - [ ] Local test (Python sqlite mock of the server schema): shared row between two profiles, admin regex row kept with its groups after add/del, unused `own` row deleted, group dropped
+  - [ ] Test on the server: allow on one profile (`why` shows own allow) without affecting another profile, deny, shared row, admin `doubleclick` rule untouched, allow refused on kids, `del-profile` cleanup with a test profile
 - [ ] Phase 5 – debug mode
   - [ ] `debug-user <user> [minutes|off]` (default 15, max 60) writes user + expiry to `data/debug.lua`
   - [ ] dnsdist re-reads the file every few seconds (`maintenance()`); response rule logs time, domain, type, blocked/allowed to `/run/nxd-debug/<user>.log` (RAM only)

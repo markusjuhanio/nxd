@@ -1,3 +1,7 @@
+/usr/local/bin/allow-domain|/opt/nxd/dns/scripts/users/allow-domain.sh
+/usr/local/bin/deny-domain|/opt/nxd/dns/scripts/users/deny-domain.sh
+/usr/local/bin/del-domain|/opt/nxd/dns/scripts/users/del-domain.sh
+/usr/local/bin/show-domains|/opt/nxd/dns/scripts/users/show-domains.sh
 /usr/local/bin/add-account|/opt/nxd/dns/scripts/users/add-account.sh
 /usr/local/bin/add-profile|/opt/nxd/dns/scripts/users/add-profile.sh
 /usr/local/bin/add-user|/opt/nxd/dns/scripts/users/add-user.sh

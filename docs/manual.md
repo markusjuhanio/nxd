@@ -290,7 +290,21 @@ Mukana ovat vain asiakkaan ryhmään liitetyt säännöt ja listat. Ensimmäinen
 
 - **CNAME-tarkistus:** jos sallittu nimi osoittaa CNAME:lla estettyyn nimeen, koko vastaus estetään. Näin mainosverkko ei pääse läpi naamioitumalla sivuston alinimeksi.
 
-- **Omat sallitut ja estetyt nimet** ovat nyt ryhmissä Default ja ads. Sallintaa ei liitetä ryhmiin security ja kids, koska se ohittaisi suojan. Suunnitelma käyttäjäkohtaisille nimille: profiilille oma ryhmä, johon asiakas liitetään profiilin ryhmän lisäksi.
+- **Ylläpitäjän omat sallinnat ja estot** ovat ryhmissä Default ja ads. Sallintaa ei liitetä ryhmiin security ja kids, koska se ohittaisi suojan.
+
+- **Profiilin omat domainit.** Profiilille voi sallia tai estää yksittäisiä nimiä komennoilla `allow-domain`, `deny-domain`, `del-domain` ja `show-domains` (`<user> <profile> <domain>`). `example.com` tarkoittaa tarkkaa nimeä ja `*.example.com` nimeä ja kaikkia alinimiä (regex `(\.|^)example\.com$`). Sallinta on mahdollinen vain default- ja ads-profiileille, koska kids- ja security-profiilissa se ohittaisi suojan; esto käy kaikille. Enintään 200 sääntöä profiilia kohden.
+
+  Toteutus: ensimmäinen sääntö luo profiilille Pi-hole-ryhmän `p_<user>_<profile>` ja lisää profiilin asiakkaan (ECS-osoite) siihen suodatusryhmän lisäksi. Pi-holessa sama nimi ja tyyppi on vain yhdellä rivillä, joten profiilit jakavat rivin ja eroavat ryhmiltään. Skriptien luomilla riveillä on kommentti `own`; rivi poistetaan vasta, kun mikään ryhmä ei käytä sitä. Käsin tehtyihin riveihin (ylläpitäjän säännöt) skriptit lisäävät tai poistavat vain profiilin ryhmän. Muutokset tehdään suoraan `gravity.db`:hen yhdessä transaktiossa, ja `pihole reloadlists` ottaa ne käyttöön. `del-profile` poistaa profiilin ryhmän ja käyttämättömät rivit.
+
+  Huomio: Pi-holessa sallinta voittaa aina eston riippumatta ryhmästä. Profiilin oma sallinta ohittaa siis estolistat, ja jos samaan profiiliin osuu sekä sallinta että esto, sallinta voittaa.
+
+  Esimerkki: TV-boksin profiili on default, mutta yksi suoratoistopalvelun nimi on estolistalla.
+
+  ```
+  allow-domain nxd_tv default '*.esimerkki-tv.fi'
+  why nxd_tv default api.esimerkki-tv.fi     → own allow · regex (\.|^)esimerkki-tv\.fi$
+  show-domains nxd_tv default
+  ```
 
 - **Mistä esto tulee:** `pihole -q <nimi>` kertoo, millä listalla nimi on.
 
@@ -706,6 +720,10 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `del-user <id>` | poistaa käyttäjän, profiilit ja rajan |
 | `add-profile <user> [profiili]` | uusi profiili (oletus default) |
 | `del-profile <user> <profiili>` | poistaa profiilin (ei viimeistä) |
+| `allow-domain <user> <profiili> <domain>` | profiilin oma sallinta (`*.nimi` = alinimineen; vain default ja ads) |
+| `deny-domain <user> <profiili> <domain>` | profiilin oma esto |
+| `del-domain <user> <profiili> <domain>` | poistaa profiilin oman sallinnan ja eston |
+| `show-domains <user> <profiili>` | profiilin omat säännöt |
 | `show-profile <user> <profiili>` | asennuslinkit (salaisia) |
 | `rotate-doh-path`, `rotate-dot-name`, `rotate-download-path <user> <profiili>` | uusi salainen arvo, profiili asennetaan uudelleen |
 | `update-profile <user> <profiili>`, `update-all-profiles` | iOS-profiilien uudelleenrakennus |
