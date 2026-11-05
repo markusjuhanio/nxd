@@ -228,5 +228,6 @@
   - [x] Test (server, 2026-11-05): `ss` → caddy on `*:443` UDP; DoH over HTTP/2 → `HTTP/2 200` + `alt-svc: h3=":443"; ma=2592000`; `curl --http3-only` locally → `3 200`; via the public address → `3 200`, logged as `HTTP/3.0` from the public IP (so through the new ufw UDP rules); `ufw status` shows 443/udp (v4, v6); `check` → `network OK · machine OK`
   - [x] Update `docs/manual.md` (ports, firewall, Caddy, Teknologiat) and KI-DNS-01/03
 - [ ] Add future domains (`api`, `frontend`) when implemented
+- [ ] VPS move (owner 2026-11-05): public page to the root `nxd.fi`, DNS stays on `dns.nxd.fi` (DoH, DoT `*.dns.nxd.fi`, profile downloads); download links on the page become absolute `https://dns.nxd.fi/p-...`; drop DynHost (static IP)
 
 **Blockers**: None

@@ -422,7 +422,7 @@ DoT:n TLS:n purkaa dnsdist, joten se tarvitsee wildcard-varmenteesta oman kopion
 
 Molemmat ovat root 600 ja tallessa salasananhallinnassa. OVH-tilillä on kaksivaiheinen tunnistautuminen.
 
-**VPS-siirrossa:** kiinteä IP, joten DynHostia ei tarvita. Juurelle `nxd.fi` tulee oma A-tietue ja kotisivu, julkisen sivun latauslinkit muutetaan absoluuttisiksi (`https://dns.nxd.fi/p-...`).
+**VPS-siirrossa:** kiinteä IP, joten DynHostia ei tarvita. Juurelle `nxd.fi` tulee oma A-tietue, ja julkinen sivu siirtyy sinne (Caddyn `public-root.caddy` omaan `nxd.fi`-lohkoonsa). DNS pysyy omassa alinimessään `dns.nxd.fi`: DoH, DoT-nimet `*.dns.nxd.fi` ja profiilien lataus. Julkisen sivun latauslinkit muutetaan silloin absoluuttisiksi (`https://dns.nxd.fi/p-...`); tavallinen linkki toiseen osoitteeseen ei vaadi CSP-muutosta.
 
 ## Tietoturva
 
