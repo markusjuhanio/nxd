@@ -198,15 +198,16 @@
   - [x] Registered in `dns/links` and the `commands` list (`dns/scripts/` is deployed as a directory)
   - [x] Local test (Python sqlite mock of the server schema): shared row between two profiles, admin regex row kept with its groups after add/del, unused `own` row deleted, group dropped
   - [x] Test on the server (2026-11-05): `allow-domain nxd_markus default criteo.com` → `why` own allow `exact criteo.com`, 23.185.0.4, while `nxd_public/default` stayed 0.0.0.0 (blocklist); shared row: allowed on `nxd_public/default`, removed from `nxd_markus/default` → public kept the allow, markus blocked again; `deny-domain nxd_public default '*.yle.fi'` → `areena.yle.fi` own deny regex, 0.0.0.0; allow on kids refused (exit 1); admin `(\.|^)doubleclick\.net$` row: `- · Default, ads, kids` → `+ p_nxd_public_default` → back to `- · Default, ads, kids`; `del-profile nxd_public test` removed group `p_nxd_public_test` and its `example.org` row; test rules removed afterwards (`own` rows 0). Empty groups `p_nxd_markus_default` and `p_nxd_public_default` remain (harmless; reused on the next rule)
-- [ ] Phase 5 – debug mode (implemented 2026-11-05, awaiting server verification)
-  - [ ] `debug-user <user> [minutes|off]` (default 15, max 60) writes user + expiry to `data/debug.lua` — `dns/scripts/check/debug-user.sh` (keeps other running modes, drops expired ones; `off` deletes the log at once)
-  - [ ] dnsdist re-reads the file every 3 s (`maintenance()`); logs `HH:MM:SS profile TYPE name result` to `/run/nxd-debug/<user>.log` (RAM only): response rule (`ok`/`blocked`), SafeSearch spoof (`safesearch`), limit refusals (`refused (limit)`); tags `nxdu`/`nxdp` carry user and profile to the response rule
-  - [ ] `debug-log <user>` shows lines live (`tail -F`), refuses when debug is not on
-  - [ ] Expiry handled by dnsdist (`debugExpire` in `maintenance()`: closes and deletes logs whose time is over) instead of a separate timer; max 5000 lines per user
-  - [ ] Create `/run/nxd-debug` at boot, writable by `_dnsdist` — `dns/system/tmpfiles-dnsdist-stats.conf`
-  - [ ] Validate dnsdist config before restart (`dnsdist --check-config`, done by `deploy`); Lua syntax checked locally (luaparse)
-  - [ ] Add `debug-user`, `debug-log` to `dns/links` and the `commands` list
-  - [ ] Test: mode on, phone queries visible with `blocked`/`ok`, other users not logged, `off` deletes the file, 1-minute mode expires and its file is deleted, Pi-hole DB and pihole.log stay empty
+- [x] Phase 5 – debug mode (implemented and verified 2026-11-05)
+  - [x] `debug-user <user> [minutes|off]` (default 15, max 60) writes user + expiry to `data/debug.lua` — `dns/scripts/check/debug-user.sh` (keeps other running modes, drops expired ones; `off` deletes the log at once)
+  - [x] dnsdist re-reads the file every 3 s (`maintenance()`); logs `HH:MM:SS profile TYPE name result` to `/run/nxd-debug/<user>.log` (RAM only): response rule (`ok`/`blocked`), SafeSearch spoof (`safesearch`), limit refusals (`refused (limit)`); tags `nxdu`/`nxdp` carry user and profile to the response rule
+  - [x] `debug-log <user>` shows lines live (`tail -F`), refuses when debug is not on
+  - [x] Expiry handled by dnsdist (`debugExpire` in `maintenance()`: closes and deletes logs whose time is over) instead of a separate timer; max 5000 lines per user; fix `accc10a`: the log is deleted whenever dnsdist closes it (a query in the ≤3 s window after `off` could recreate the file)
+  - [x] Create `/run/nxd-debug` at boot, writable by `_dnsdist` — `dns/system/tmpfiles-dnsdist-stats.conf`
+  - [x] Validate dnsdist config before restart (`dnsdist --check-config`, done by `deploy`); Lua syntax checked locally (luaparse)
+  - [x] Add `debug-user`, `debug-log` to `dns/links` and the `commands` list
+  - [x] Test on the server (2026-11-05): `debug-user nxd_markus 5` → only `nxd_markus.log` in `/run/nxd-debug`, 1 min = 570 blocked / 296 ok (owner had an adblock test page open); `off` → 0 files, `debug-log` refuses (exit 1); `debug-user nxd_markus 1` → file during, 0 files after 80 s; `nxd_public` log lines `kids A www.google.com safesearch` and `default A doubleclick.net blocked`; Pi-hole `queries` 0
+  - [x] Finding: `pihole.log` is not empty with `dns.queryLogging false` — it holds home-LAN DHCP events (device name, MAC, IP) and dnsmasq errors, no queries; rotated at midnight. Documented in `docs/manual.md` (Data ja säilytys) and KI-DNS-04. It also showed `10:17:50 dnsmasq: TCP connection failed: Resource temporarily unavailable` inside the 10:15–10:20 ovh-dyn outage
 - [ ] Phase 6 – docs and public page
   - [ ] Update `docs/manual.md` (Suodatus, Tietoturva, Data ja säilytys, Komennot) and `commands` list
   - [ ] Privacy text FI/EN on the public page: no query history, numeric daily stats (can be turned off), IPs 24 h for abuse handling; verify Caddy and dnsdist logs match it

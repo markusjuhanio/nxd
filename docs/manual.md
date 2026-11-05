@@ -436,7 +436,9 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | Data | Paikka | Säilyy | Miten |
 |---|---|---|---|
 | DNS-kyselyt | ei tallenneta | – | `misc.privacylevel 3` (Pi-holen anonyymi tila) |
-| Pi-holen tekstiloki | ei kirjoiteta | – | `dns.queryLogging false` |
+| Pi-holen tekstiloki: kyselyt | ei kirjoiteta | – | `dns.queryLogging false` |
+| Pi-holen tekstiloki: kotiverkon DHCP-tapahtumat (laitenimi, MAC, IP) ja dnsmasqin virheet | `/var/log/pihole/pihole.log` | keskiyöhön | logrotate daily, rotate 0 |
+| debug-tilan loki (vain pyydettäessä) | `/run/nxd-debug/` (muisti) | enintään 60 min | dnsdist poistaa ajan umpeuduttua; `debug-user <user> off` heti |
 | Caddyn pääsyloki (IP, polku; DoH-kyselyn `dns`-parametri poistetaan ennen kirjausta) | `/var/log/caddy/` | 24 h | `trim-caddy-log` tunneittain |
 | log2ramin levykopio | `/var/hdd.log` | alle 24 h | `trim-caddy-log` poistaa kyselylokit |
 | järjestelmä- ja palomuuriloki | journald | 1 vrk | `journald.conf.d/size.conf` |
