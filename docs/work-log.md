@@ -1,3 +1,39 @@
+## [2026-11-05 20:25] [nxd] [main] Caddy hardening, public page redesign and live stats, profile failover
+
+**Objective & Rationale**: Owner review of the front door (Caddy), the public page texts and layout, and smaller fixes found on the way.
+
+**Implementation Plan Summary**:
+- Caddy (`dns/caddy/Caddyfile`): DoH only GET/POST (others `abort`), request body max 64 KB (`request_body max_size`), unknown profile download path `abort` instead of 404 (`@noprof not file`).
+- `safesearch-update.sh`: addresses sorted, file replaced only when they change (file-check alerted several times a day).
+- Public page (`public-page.template.html`, `build-public-page.sh`): kids text fixed (blocks search engines without a safe mode, not all), "Where" text fixed (own resolver asks authoritative servers, no Google/Cloudflare, IP not passed on; checked from unbound config: no forward-zone, no ECS module, qname-minimisation), operator named (Markus Ollonqvist, GDPR Art. 13), mailto links, profile tabs (`#kids` deep link), quieter outline buttons, clearer setup steps, "How it works" section (lists, limits, blocked-site help), light/dark theme (`prefers-color-scheme`, colors as CSS variables), Roboto Condensed headings + Open Sans body, title `nxd<omain>.fi`.
+- Font bug fixed: `@font-face` for Open Sans 400 declared `font-weight: 400 600`, so bold text used the regular file; each weight now has its own face.
+- Live service stats on the page: `public-stats.sh` (cron every minute) writes `_all` totals for 7 days to `/run/nxd-public/stats.json` while the page is on; Caddy serves `/stats.json` only if the file exists (`no-store`); CSP `connect-src 'self'`; leading empty days hidden.
+- DoH profiles: `AllowFailover` (iOS/macOS 26+) true except kids (key and place checked from apple/device-management `com.apple.dnsSettings.managed.yaml`).
+- `show-domains <user>` lists every level affecting the user (user, each profile, account).
+- Home-LAN device with own rules (TV box): Pi-hole MAC client in groups Default + `p_<user>_default` (documented).
+- Admin Pi-hole rules kept in Pi-hole (not moved to lists: backed up in Teleporter, per-rule groups); every rule now has a comment with its reason.
+
+**Walkthrough Summary**:
+- Caddy: local test (Caddy 2.11.2) GET/POST 200, POST 70 KB 413, PUT/DELETE abort, unknown profile abort; server: `curl -X PUT …/dns-0` → `000 92` (HTTP/2 stream reset), `…/p-0/nxd_doh.mobileconfig` → `000 92`, `check` → `network OK · machine OK`, owner downloaded a real profile OK.
+- SafeSearch: first run `wrote`, second run `no change`; `file-check` after the 15:17 cron run → OK.
+- Stats: server `/run/nxd-public/stats.json` → `{"updated":"19:31","days":[… {"d":"2026-11-04","q":3480,"b":2054},{"d":"2026-11-05","q":31535,"b":13445}]}`; owner screenshots show the numbers, FI "Päivitetty klo 20.08." and EN "Updated at 20:09.".
+- AllowFailover: owner reinstalled a non-kids profile → "Salli vaihto varajärjestelmään: Kyllä".
+- `show-domains nxd_tv` on the server: user 0, profile default 1 (`allow cdn.privacy-mgmt.com`), account 0.
+- Admin rule comments: `update … where comment is null` → 14 rows (16 rules, 2 iCloud rows had comments).
+
+**Execution Rules**: Page texts and layout in the template, cards and setup steps in `build-public-page.sh`; rebuild with `build-public-page` after deploy.
+
+**Current Status / TODOs**:
+- [x] Caddy hardening
+- [x] SafeSearch file written only on change
+- [x] Public page texts, layout, theme, fonts and stats
+- [x] AllowFailover in profiles (non-kids verified on a device)
+- [ ] AllowFailover on a kids profile not checked on a device (plist checked locally)
+- [ ] Check `trim-stats` first run (2026-11-06 00:20)
+- [ ] Pro subscription: "coming soon" note on the page only once decided; needs a business (toiminimi), payments, privacy text for accounts; API and frontend (`app.nxd.fi`) as their own project
+
+**Blockers**: None
+
 ## [2026-11-04 12:45] [nxd] [main] Docs: manual.md as the only documentation, Teknologiat expanded
 
 **Objective & Rationale**: Keep one documentation source in the repo. The Google Doc "nxd.fi DNS – dokumentaatio" is no longer maintained; `docs/manual.md` is updated together with code changes.
