@@ -66,7 +66,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 - **Pipeline Logic**:
   1. Unpacks PROXY v2 header to extract real client IP.
   2. Resolves token from `X-Orig-Path` (DoH) or SNI FQDN (DoT).
-  3. Checks token bucket limits: IP limit (default 100 qps), User profile limit (default 40 qps), Account limit (default 80 qps).
+  3. Checks token bucket limits: IP limit (`_ip`, 50 qps if unset), User profile limit (default 50 qps), Account limit (default 150 qps).
   4. Injects synthetic profile IP into EDNS Option 8 (ECS) as `10.X.Y.Z/32`.
   5. For `kids` profile: checks domain against SafeSearch lookup table. If matched, returns spoofed SafeSearch IP directly (`DNSAction.Spoof`).
   6. `FAIL_ACTION`: Unknown token or rate limit exceeded returns `DNSAction.Refused`.
@@ -98,7 +98,7 @@ Client (DoH :443 or DoT :853)
   ▼ [dnsdist :8053 / :8853]
   ├─ Extract client IP from PROXY v2 -> Check IP rate limit (100 qps)
   ├─ Lookup token from X-Orig-Path / SNI in users.lua (Missing -> REFUSED)
-  ├─ Check User (40 qps) & Account (80 qps) token buckets (Exceeded -> REFUSED)
+  ├─ Check User (50 qps) & Account (150 qps) token buckets (Exceeded -> REFUSED)
   ├─ Profile == 'kids' & domain in SafeSearch table -> Return Spoof IP (Done)
   └─ Inject EDNS Option 8 (virtual ECS: 10.X.Y.Z/32) -> Forward to 127.0.0.1:53
   │

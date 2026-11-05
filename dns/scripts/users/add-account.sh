@@ -2,7 +2,7 @@
 [ "$EUID" -eq 0 ] || exec sudo "$0" "$@"
 # Usage: add-account.sh <contact-email> [id]
 # Creates an account. The id is generated (a + 6 hex) unless given.
-# Default limits: 5 users, 20 profiles (stored on the account row), 80 qps shared.
+# Default limits: 5 users, 20 profiles (stored on the account row), 150 qps shared.
 set -e
 CONTACT=${1:?usage: add-account.sh <contact-email> [id]}
 ID=${2:-}
@@ -29,5 +29,5 @@ fi
 sed -i '$d' "$A"
 printf '{ id="%s", contact="%s", max_users=5, max_profiles=20 },\n}\n' "$ID" "$CONTACT" >> "$A"
 echo "account created: $ID"
-/usr/local/sbin/rate-limit.sh "@$ID" 80 >/dev/null
+/usr/local/sbin/rate-limit.sh "@$ID" 150 >/dev/null
 

@@ -43,8 +43,8 @@ Packet -> [Tier 1: ufw firewall] -> [Tier 2: Caddy timeouts] -> [Tier 3: dnsdist
 | **Tier 1** | `ufw` / iptables | Per client IP | Max 200 concurrent TCP connections (:80/:443/:853). Max 120 new conns/min (:443/:853). LAN whitelisted. | Connection drop. |
 | **Tier 2** | Caddy Engine | Per HTTP connection | `read_header: 10s`, `read_body: 10s`, `write: 30s`, `idle: 2m`. | Connection drop. |
 | **Tier 3** | dnsdist Lua | Per IP (`_ip`) | `limits.lua` `_ip` (set with `rate-limit ip <qps>`, dnsdist restart; 50 qps if unset, `dns/dnsdist/dnsdist.conf:93`; current value: `rate-limit`) pooled across all profiles from client IP. Capacity fills at QPS, burst up to $2 \times \text{QPS}$. | `DNSAction.Refused` + log to `/run/dnsdist/ratelimit.stats`. |
-| | dnsdist Lua | Per User Profile | Default 40 qps (burst buffer up to 80 qps). | `DNSAction.Refused`. |
-| | dnsdist Lua | Per Account (`@<acct>`) | Default 80 qps pooled across all member user profiles. | `DNSAction.Refused`. |
+| | dnsdist Lua | Per User Profile | Default 50 qps (burst buffer up to 100 qps). | `DNSAction.Refused`. |
+| | dnsdist Lua | Per Account (`@<acct>`) | Default 150 qps pooled across all member user profiles. RULE: an account holding `nxd_public` needs no cap or one above the public cap. | `DNSAction.Refused`. |
 
 ## 3. Dynamic DNS (OVH DynHost)
 

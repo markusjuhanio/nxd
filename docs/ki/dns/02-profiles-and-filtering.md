@@ -24,8 +24,8 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 
 | Tier | Format & Rules | Default Quotas | Storage Path |
 | --- | --- | --- | --- |
-| **Account** | Alphanumeric string without underscores (e.g. `a3f9c1`). Billing/household container. | 5 users, 20 profiles, 80 qps aggregate pool. | `data/accounts.lua` |
-| **User** | `<account>_<name>` (underscore is strict reserved system delimiter). | 40 qps per individual profile. | `data/users.lua`, `data/limits.lua` |
+| **Account** | Alphanumeric string without underscores (e.g. `a3f9c1`). Billing/household container. | 5 users, 20 profiles, 150 qps aggregate pool. | `data/accounts.lua` |
+| **User** | `<account>_<name>` (underscore is strict reserved system delimiter). | 50 qps per individual profile (`nxd_public` higher: all public users share each profile; the cap isolates public load from private profiles). | `data/users.lua`, `data/limits.lua` |
 | **Profile** | Policy name attached to User (`default`, `ads`, `security`, `kids`, `none`). | Inherits user profile QPS & account pool QPS. | `data/users.lua` |
 
 ### Invariants & Validation Constraints

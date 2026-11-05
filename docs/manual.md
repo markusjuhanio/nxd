@@ -204,8 +204,8 @@ Malli on kolmitasoinen: **account → käyttäjä → profiili**. Suodatus ja tu
 
 | Taso | Mikä | Tunniste | Tiedosto |
 |---|---|---|---|
-| Account | asiakas, esim. perhe; yhteyssähköposti, enimmäismäärät (oletus 5 käyttäjää, 20 profiilia), yhteinen nopeusraja (oletus 80 qps) | lyhyt id, esim. `a3f9c1` | `data/accounts.lua` (vain skriptit) |
-| Käyttäjä | henkilö accountin alla; nopeusraja per profiili (oletus 40 qps) | `<account>_<nimi>`, esim. `a3f9c1_liisa` | `data/users.lua`, `data/limits.lua` |
+| Account | asiakas, esim. perhe; yhteyssähköposti, enimmäismäärät (oletus 5 käyttäjää, 20 profiilia), yhteinen nopeusraja (oletus 150 qps) | lyhyt id, esim. `a3f9c1` | `data/accounts.lua` (vain skriptit) |
+| Käyttäjä | henkilö accountin alla; nopeusraja per profiili (oletus 50 qps) | `<account>_<nimi>`, esim. `a3f9c1_liisa` | `data/users.lua`, `data/limits.lua` |
 | Profiili | yksi suodatusasetus: `default`, `ads`, `security`, `kids` tai `none` (vain erikseen) | käyttäjä + profiilin nimi | `data/users.lua` |
 
 - Alaviiva on varattu erottimeksi, joten se ei ole sallittu account- eikä käyttäjänimissä. Komennot hyväksyvät pelkän nimen (`liisa`), jos se on yksikäsitteinen; `del-user` vaatii aina koko tunnuksen.
@@ -354,8 +354,8 @@ Kuormaa rajoitetaan kolmessa kerroksessa: palomuuri rajoittaa yhteyksiä, Caddy 
 | Taso | Mitä rajoittaa | Oletus | Asetus |
 |---|---|---|---|
 | IP | yhden IP-osoitteen kyselyt sekunnissa, DoH ja DoT yhteensä, kaikki profiilit | 50 qps, jos ei asetettu (nykyinen arvo: `rate-limit`) | `rate-limit ip <qps>` (käynnistää dnsdistin uudelleen) |
-| Käyttäjä | jokainen käyttäjän profiili erikseen | 40 qps (add-user) | `rate-limit <user> <qps>` |
-| Account | accountin kaikki profiilit yhteensä | 80 qps (add-account) | `rate-limit @<account> <qps>` |
+| Käyttäjä | jokainen käyttäjän profiili erikseen; julkisilla profiileilla (`nxd_public`, kaikki käyttäjät yhdessä) korkeampi raja, joka erottaa julkisen kuorman omista profiileista | 50 qps (add-user) | `rate-limit <user> <qps>` |
+| Account | accountin kaikki profiilit yhteensä | 150 qps (add-account) | `rate-limit @<account> <qps>` |
 
 Rajat ovat *token bucket* -rajoja: kiintiö täyttyy qps-määrällä sekunnissa ja siihen mahtuu kaksinkertainen määrä, joten lyhyt ryöppä (2 × qps) pääsee läpi mutta jatkuva ylitys ei. Arvo `0` poistaa rajan. Rajat ovat tiedostossa `data/limits.lua` (avaimet `_ip`, käyttäjän tunnus tai `["@account"]`).
 

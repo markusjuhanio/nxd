@@ -6,7 +6,7 @@ USERS
  show-user <user>
    account, limits, profiles, groups
  add-account <email> [id]
-   new account, id generated, 80 qps
+   new account, id generated, 150 qps
  del-account <account>
    delete account without users
  show-accounts
@@ -16,7 +16,7 @@ USERS
  set-quota <account> <users> <profiles>
    change user and profile limits
  add-user <account> <name> [qps]
-   new user: default profile, 40 qps (or: add-user <id> [qps])
+   new user: default profile, 50 qps (or: add-user <id> [qps])
  del-user <id>
    delete all profiles of user
  rate-limit [user|@account|ip] [qps]

@@ -2,13 +2,13 @@
 [ "$EUID" -eq 0 ] || exec sudo "$0" "$@"
 # Usage: add-user.sh <id> [qps]   or   add-user.sh <account> <name> [qps]
 # Creates user <account>_<name> with default profile (all lists).
-# Optional qps sets the rate limit per profile (default 40, 0 = no limit).
+# Optional qps sets the rate limit per profile (default 50, 0 = no limit).
 set -e
 USAGE="usage: add-user.sh <id> [qps]  or  add-user.sh <account> <name> [qps]"
 if [[ "${1:?$USAGE}" == *_* ]]; then
-  ACCT=${1%%_*}; NAME=${1#*_}; QPS=${2:-40}
+  ACCT=${1%%_*}; NAME=${1#*_}; QPS=${2:-50}
 else
-  ACCT=$1; NAME=${2:?$USAGE}; QPS=${3:-40}
+  ACCT=$1; NAME=${2:?$USAGE}; QPS=${3:-50}
 fi
 [[ "$NAME" =~ ^[a-z][a-z0-9]{0,15}$ ]] || { echo "name: a-z and 0-9, start with a letter, max 16 chars" >&2; exit 1; }
 [ -z "$QPS" ] || [[ "$QPS" =~ ^[0-9]+$ ]] || { echo "limit must be a number" >&2; exit 1; }
