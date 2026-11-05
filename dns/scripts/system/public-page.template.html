@@ -30,7 +30,7 @@
   <style>
     @font-face {
       font-family: "Roboto Condensed";
-      font-weight: 600 700;
+      font-weight: 600;
       font-display: swap;
       src: url(/fonts/roboto-condensed-latin-600-normal.woff2) format("woff2")
     }
@@ -44,7 +44,7 @@
 
     @font-face {
       font-family: "Open Sans";
-      font-weight: 400 600;
+      font-weight: 400;
       font-display: swap;
       src: url(/fonts/open-sans-latin-400-normal.woff2) format("woff2")
     }
@@ -116,18 +116,40 @@
       padding: 20px 16px 56px
     }
 
+    /* headings Roboto Condensed, body text Open Sans */
+    h1,
+    .card h2,
+    footer summary {
+      font-family: "Roboto Condensed", "Arial Narrow", sans-serif
+    }
+
     h1 {
       margin: 0 0 6px;
-      font-family: "Roboto Condensed", "Arial Narrow", sans-serif;
       font-size: 32px;
       font-weight: 700;
+      line-height: 1;
       letter-spacing: -.3px
     }
 
-    h1 span {
-      color: var(--text);
-      font-size: .62em;
-      opacity: .3
+    h1 {
+      display: flex;
+      align-items: center;
+      gap: 10px
+    }
+
+    /* the name comes from the DNS answer NXDOMAIN ("no such domain") */
+    h1 small {
+      font-family: "Open Sans", system-ui, sans-serif;
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1;
+      letter-spacing: .1em;
+      color: var(--muted);
+      border: 1px solid var(--edge);
+      border-radius: 6px;
+      padding: 4px 6px;
+      position: relative;
+      top: 2px
     }
 
     header p {
@@ -146,8 +168,8 @@
 
     .card h2 {
       margin: 0;
-      font-size: 15px;
-      font-weight: 600;
+      font-size: 17px;
+      font-weight: 700;
       text-transform: uppercase;
       letter-spacing: .08em
     }
@@ -340,7 +362,9 @@
     footer summary {
       cursor: pointer;
       color: var(--text);
-      margin-bottom: 8px
+      margin-bottom: 8px;
+      font-size: 15px;
+      font-weight: 600
     }
 
     footer details p {
@@ -362,7 +386,7 @@
   <main>
     <header>
       <div class="head">
-        <h1>nxd<span>omain</span>.fi</h1>
+        <h1>nxd.fi <small title="NXDOMAIN: no such domain">NXDOMAIN</small></h1>
         <p class="lang">
           <button type="button" data-set="en">EN</button>
           <button type="button" data-set="fi">FI</button>
