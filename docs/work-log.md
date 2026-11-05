@@ -212,13 +212,13 @@
   - [x] Update `docs/manual.md` (Suodatus, Tietoturva, Data ja säilytys, Komennot) and `commands` list — done phase by phase (Caddy log filter, Pi-hole anonymous mode, daily stats, `why`, own domains, debug mode, retention table)
   - [x] Privacy text FI/EN on the public page: no query history, numeric daily stats (can be turned off), IPs 24 h for abuse handling; verify Caddy and dnsdist logs match it — updated 2026-11-05 in `dns/scripts/system/public-page.template.html` (data processed, where, retention, rights; public profiles are shared, so daily numbers are not linked to a person); `debug-user` refuses `nxd_public`; page is off, so rebuild with `build-public-page` when it is turned on; verified: `debug-user nxd_public 1` → refused (exit 1), `build-public-page` output contains the new text (2 × "stored", 2 × "tallenneta")
   - [ ] Business customers: account totals only by default; DPA template — deferred by owner 2026-11-05 until the first business customer (base: EU Commission standard contractual clauses 2021/915, Art. 28 GDPR)
-- [ ] Phase 7 – DoH over HTTP/3 (implemented 2026-11-05, awaiting server verification)
-  - [ ] Caddyfile: `protocols h1 h2 h3`
-  - [ ] ufw: allow UDP 443 (`sudo ufw allow 443/udp`, documented in manual: Yhteysrajat, Siirto uudelle koneelle) plus per-IP limits for UDP — owner chose the same limits as TCP: `connlimit` 200 and new flows (`--ctstate NEW`) 120/min burst 200, LAN excluded (`dns/ufw/before.rules`, `before6.rules`)
-  - [ ] Router: port forward UDP 443 to the mini (owner)
-  - [ ] `check-extra.inc`: `udp/443` was already in the expected listeners (`dns/scripts/lib/check-extra.inc:31`), no change
-  - [ ] Test: `ss` shows Caddy on `udp/443`; `alt-svc: h3` header; `curl --http3-only` (mini's curl has HTTP3) locally and via the public address; a DoH query over HTTP/3 logged as `HTTP/3.0`; `check` OK
-  - [ ] Update `docs/manual.md` (ports, firewall, Caddy, Teknologiat) and KI-DNS-01/03
+- [x] Phase 7 – DoH over HTTP/3 (implemented and verified 2026-11-05)
+  - [x] Caddyfile: `protocols h1 h2 h3`
+  - [x] ufw: allow UDP 443 (`sudo ufw allow 443/udp`, documented in manual: Yhteysrajat, Siirto uudelle koneelle) plus per-IP limits for UDP — owner chose the same limits as TCP: `connlimit` 200 and new flows (`--ctstate NEW`) 120/min burst 200, LAN excluded (`dns/ufw/before.rules`, `before6.rules`)
+  - [x] Router: port forward UDP 443 to the mini (owner) — the router rule `443 ~ 443` is type BOTH (TCP + UDP)
+  - [x] `check-extra.inc`: `udp/443` was already in the expected listeners (`dns/scripts/lib/check-extra.inc:31`), no change
+  - [x] Test (server, 2026-11-05): `ss` → caddy on `*:443` UDP; DoH over HTTP/2 → `HTTP/2 200` + `alt-svc: h3=":443"; ma=2592000`; `curl --http3-only` locally → `3 200`; via the public address → `3 200`, logged as `HTTP/3.0` from the public IP (so through the new ufw UDP rules); `ufw status` shows 443/udp (v4, v6); `check` → `network OK · machine OK`
+  - [x] Update `docs/manual.md` (ports, firewall, Caddy, Teknologiat) and KI-DNS-01/03
 - [ ] Add future domains (`api`, `frontend`) when implemented
 
 **Blockers**: None
