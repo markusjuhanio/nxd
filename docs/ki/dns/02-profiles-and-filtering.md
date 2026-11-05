@@ -32,7 +32,7 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 - `DELIMITER_RULE`: Underscores (`_`) are strictly reserved as system delimiters between account and user identifiers. Account names and user names must NEVER contain underscores.
 - `NAME_VALIDATION`: Account names restricted to `[a-z0-9_]`; user names restricted to `[a-z0-9]`. Enforced via `valid_name` in `resolve-user.inc`; used in `del-profile`, `rotate-doh-path`, `del-user`, `del-account` to prevent injection attacks.
 - `CLI_RESOLUTION`: CLI commands accept short names (e.g., `liisa`) only if unambiguous across accounts. `del-user` strictly requires `<account>_<user>`.
-- `PROVISION_RULE`: `add-user` automatically generates `default` and `none` profiles. Additional profiles (`ads`, `security`, `kids`) require explicit `add-profile`.
+- `PROVISION_RULE`: `add-user` automatically generates `default` profile. Additional profiles (`ads`, `security`, `kids`, `none`) require explicit `add-profile`.
 - `DELETION_GUARDS`: Cannot delete an account containing users. Cannot delete a user's final remaining profile.
 - `DEMO_ACCOUNT`: Special user `nxd_public` under account `nxd` owns public-facing demo endpoints.
 

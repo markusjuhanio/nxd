@@ -196,11 +196,11 @@ Malli on kolmitasoinen: **account → käyttäjä → profiili**. Suodatus ja tu
 |---|---|---|---|
 | Account | asiakas, esim. perhe; yhteyssähköposti, enimmäismäärät (oletus 5 käyttäjää, 20 profiilia), yhteinen nopeusraja (oletus 80 qps) | lyhyt id, esim. `a3f9c1` | `data/accounts.lua` (vain skriptit) |
 | Käyttäjä | henkilö accountin alla; nopeusraja per profiili (oletus 40 qps) | `<account>_<nimi>`, esim. `a3f9c1_liisa` | `data/users.lua`, `data/limits.lua` |
-| Profiili | yksi suodatusasetus: `default`, `ads`, `security`, `kids` tai `none` | käyttäjä + profiilin nimi | `data/users.lua` |
+| Profiili | yksi suodatusasetus: `default`, `ads`, `security`, `kids` tai `none` (vain erikseen) | käyttäjä + profiilin nimi | `data/users.lua` |
 
 - Alaviiva on varattu erottimeksi, joten se ei ole sallittu account- eikä käyttäjänimissä. Komennot hyväksyvät pelkän nimen (`liisa`), jos se on yksikäsitteinen; `del-user` vaatii aina koko tunnuksen.
 
-- `add-user` luo automaattisesti profiilit `default` ja `none`. Muut lisätään komennolla `add-profile`. Määrärajan täytyttyä luonti kieltäytyy. Viimeistä profiilia ei voi poistaa, eikä accountia ennen sen käyttäjiä.
+- `add-user` luo automaattisesti profiilin `default`. Muut lisätään komennolla `add-profile`. Määrärajan täytyttyä luonti kieltäytyy. Viimeistä profiilia ei voi poistaa, eikä accountia ennen sen käyttäjiä.
 
 - Julkisen sivun profiilit kuuluvat käyttäjälle `nxd_public` (account `nxd`).
 

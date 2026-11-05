@@ -16,7 +16,7 @@ USERS
  set-quota <account> <users> <profiles>
    change user and profile limits
  add-user <account> <name> [qps]
-   new user: all + none, 40 qps (or: add-user <id> [qps])
+   new user: default profile, 40 qps (or: add-user <id> [qps])
  del-user <id>
    delete all profiles of user
  rate-limit [user|@account|ip] [qps]
@@ -28,7 +28,7 @@ PROFILES
  show-profile <user> <profile>
    links, names, group
  add-profile <user> [profile] [account]
-   profile defaults to "default" (default, ads, security, kids, none)
+   profile defaults to "default" (default, ads, security, kids)
  del-profile <user> <profile>
    delete a profile
  sync-pihole-clients

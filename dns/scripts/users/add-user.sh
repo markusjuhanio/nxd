@@ -1,7 +1,7 @@
 #!/bin/bash
 [ "$EUID" -eq 0 ] || exec sudo "$0" "$@"
 # Usage: add-user.sh <id> [qps]   or   add-user.sh <account> <name> [qps]
-# Creates user <account>_<name> with two profiles: all (all lists) and none (no lists).
+# Creates user <account>_<name> with default profile (all lists).
 # Optional qps sets the rate limit per profile (default 40, 0 = no limit).
 set -e
 USAGE="usage: add-user.sh <id> [qps]  or  add-user.sh <account> <name> [qps]"
@@ -21,14 +21,12 @@ MP=$(echo "$ROW" | grep -oP 'max_profiles=\K[0-9]+')
 NU=$(grep "acct=\"$ACCT\"" "$U" | grep -oP 'user="\K[^"]+' | sort -u | grep -c . || true)
 NP=$(grep -c "acct=\"$ACCT\"" "$U" || true)
 [ "$NU" -lt "$MU" ] || { echo "user limit reached for $ACCT ($NU/$MU)" >&2; exit 1; }
-[ $((NP + 2)) -le "$MP" ] || { echo "profile limit reached for $ACCT ($NP/$MP)" >&2; exit 1; }
+[ $((NP + 1)) -le "$MP" ] || { echo "profile limit reached for $ACCT ($NP/$MP)" >&2; exit 1; }
 USR=${ACCT}_$NAME
 if grep -q "user=\"$USR\"" "$U"; then
   echo "user already exists: $USR" >&2; exit 1
 fi
-for n in default none; do
-  /usr/local/sbin/add-profile.sh "$USR" "$n" "$ACCT" | head -n 4
-done
+/usr/local/sbin/add-profile.sh "$USR" default "$ACCT" | head -n 4
 if [ -n "$QPS" ] && [ "$QPS" -gt 0 ]; then
   /usr/local/sbin/rate-limit.sh "$USR" "$QPS"
 fi
