@@ -96,6 +96,11 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
 
     @doh path_regexp ^/dns-[0-9a-f]+$
     handle @doh {
+        @dohother not method GET POST
+        abort @dohother                  # DoH käyttää vain GET:iä ja POST:ia
+        request_body {
+            max_size 64KB                # DNS-viesti on enintään 64 kt
+        }
         rewrite * /dns-query             # dnsdistin kuuntelema polku
         reverse_proxy 127.0.0.1:8053 {
             header_up X-Orig-Path {http.request.orig_uri.path}
@@ -109,7 +114,10 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
     @prof path_regexp ^/p-[0-9a-f]+/nxd_doh\.mobileconfig$
     handle @prof {
         root * /srv/profile
+        @noprof not file
+        abort @noprof                    # tuntematon latauspolku: ei 404:ää
         header Content-Type application/x-apple-aspen-config
+        header Cache-Control "no-store"
         file_server
     }
 
@@ -127,7 +135,7 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
 }
 ```
 
-Caddy käyttää ensimmäistä `handle`-lohkoa, jonka ehto (matcher) osuu; viimeinen `handle { abort }` ottaa kaiken muun. `abort` sulkee yhteyden vastaamatta mitään, joten skanneri ei näe edes HTTP-virhekoodia. Wildcard-lohko on olemassa vain, jotta Caddy hankkii varmenteen `*.dns.nxd.fi`; sama varmenne kopioidaan dnsdistille DoT:ta varten. Polkujen hex-osan pituutta ei ole rajattu.
+Caddy käyttää ensimmäistä `handle`-lohkoa, jonka ehto (matcher) osuu; viimeinen `handle { abort }` ottaa kaiken muun. `abort` sulkee yhteyden vastaamatta mitään, joten skanneri ei näe edes HTTP-virhekoodia. Wildcard-lohko on olemassa vain, jotta Caddy hankkii varmenteen `*.dns.nxd.fi`; sama varmenne kopioidaan dnsdistille DoT:ta varten. Polkujen hex-osan pituutta ei ole rajattu. DoH-polussa muut metodit kuin GET ja POST katkaistaan, ja yli 64 kt:n runko saa vastauksen 413. Latauspolku, jota vastaavaa tiedostoa ei ole, katkaistaan samoin kuin muutkin tuntemattomat polut, joten 404-vastauksesta ei voi päätellä polkumuodon olemassaoloa.
 
 ### dnsdist
 

@@ -51,7 +51,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
   - Rewrites internal URI to `/dns-query`; stores original URI in `X-Orig-Path: {http.request.orig_uri.path}`.
   - Forwards via `h2c` to `127.0.0.1:8053` prepending PROXY Protocol v2 header.
   - Serves iOS profiles directly matching `^/p-[0-9a-f]+/nxd_doh\.mobileconfig$` from `/srv/profile` (`Content-Type: application/x-apple-aspen-config`, `Cache-Control: no-store`).
-  - `FAIL_ACTION`: Immediate `abort` (connection dropped without headers/status).
+  - `FAIL_ACTION`: Immediate `abort` (connection dropped without headers/status). Also aborted: DoH methods other than GET/POST, profile download paths with no file. DoH request body max 64 KB (`request_body max_size`, 413).
 - **Port 853 (DoT)**:
   - Layer4 TCP routing without TLS termination.
   - Inspects TLS ClientHello SNI; validates match against `*.dns.nxd.fi`.

@@ -39,6 +39,12 @@
     }
     @doh path_regexp ^/dns-[0-9a-f]+$
     handle @doh {
+        # DoH uses only GET and POST; a DNS message is at most 64 KB
+        @dohother not method GET POST
+        abort @dohother
+        request_body {
+            max_size 64KB
+        }
         rewrite * /dns-query
         reverse_proxy 127.0.0.1:8053 {
             header_up X-Orig-Path {http.request.orig_uri.path}
@@ -51,6 +57,9 @@
     @prof path_regexp ^/p-[0-9a-f]+/nxd_doh\.mobileconfig$
     handle @prof {
         root * /srv/profile
+        # unknown download path: close like any other unknown path (no 404)
+        @noprof not file
+        abort @noprof
         header Content-Type application/x-apple-aspen-config
         header Cache-Control "no-store"
         file_server
