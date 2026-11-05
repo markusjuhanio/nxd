@@ -23,6 +23,9 @@ COMMIT
 # Public ports: limit connections per source IP (LAN excluded)
 -A ufw-before-input -p tcp -m multiport --dports 80,443,853 ! -s 192.168.0.0/24 -m connlimit --connlimit-above 200 --connlimit-mask 32 -j DROP
 -A ufw-before-input -p tcp --syn -m multiport --dports 443,853 ! -s 192.168.0.0/24 -m hashlimit --hashlimit-name newconn4 --hashlimit-mode srcip --hashlimit-above 120/minute --hashlimit-burst 200 -j DROP
+# HTTP/3 (QUIC, UDP 443): the same limits, a new connection = new conntrack flow
+-A ufw-before-input -p udp --dport 443 ! -s 192.168.0.0/24 -m connlimit --connlimit-above 200 --connlimit-mask 32 -j DROP
+-A ufw-before-input -p udp --dport 443 -m conntrack --ctstate NEW ! -s 192.168.0.0/24 -m hashlimit --hashlimit-name newquic4 --hashlimit-mode srcip --hashlimit-above 120/minute --hashlimit-burst 200 -j DROP
 
 
 # allow all on loopback

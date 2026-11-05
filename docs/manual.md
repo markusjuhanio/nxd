@@ -24,7 +24,7 @@ DNS-kyselyn ketju · 6 kerrosta, 2 hylkäyskohtaa
 | ufw | palomuuri: sallitut portit, yhteysrajat per IP, dnsdistin lähtevän liikenteen esto |
 | OVH | domain nxd.fi, DNS-vyöhyke ja DynHost (kodin vaihtuva IP) |
 
-**Portit internetiin:** TCP 80 (Caddy ohjaa HTTPS:ään), TCP 443 (DoH, profiilien lataus, julkinen sivu), TCP 853 (DoT) ja UDP 51820 (WireGuard). Reititin ohjaa nämä miniin; muut portit päättyvät reitittimeen. Palomuuri (ufw) päästää kotiverkosta (192.168.0.0/24) ja VPN-liitännästä (wg0) kaikki portit, joten SSH (22) ja Pi-holen hallinta toimivat vain niistä eivätkä näy internetiin. Lisäksi auki ovat UDP 67 ja 68 DHCP:lle kotiverkon liitännässä sekä portti 53 VPN-liitännässä (DNS VPN-laitteille).
+**Portit internetiin:** TCP 80 (Caddy ohjaa HTTPS:ään), TCP 443 (DoH, profiilien lataus, julkinen sivu), UDP 443 (samat HTTP/3:lla), TCP 853 (DoT) ja UDP 51820 (WireGuard). Reititin ohjaa nämä miniin; muut portit päättyvät reitittimeen. Palomuuri (ufw) päästää kotiverkosta (192.168.0.0/24) ja VPN-liitännästä (wg0) kaikki portit, joten SSH (22) ja Pi-holen hallinta toimivat vain niistä eivätkä näy internetiin. Lisäksi auki ovat UDP 67 ja 68 DHCP:lle kotiverkon liitännässä sekä portti 53 VPN-liitännässä (DNS VPN-laitteille).
 
 **Sisäiset portit** (vain 127.0.0.1): dnsdist 8053 (DoH) ja 8853 (DoT), Pi-hole 53, unbound 5335 sekä dnsdistin tyhjä kuuntelija 5399, joka estää dnsdistiä varaamasta Pi-holen porttia 53.
 
@@ -69,7 +69,7 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
     email markus@nxd.fi                  # Let's Encryptin yhteystieto
     admin unix//run/caddy/admin.sock    # hallinta vain soketissa
     servers {
-        protocols h1 h2                  # ei HTTP/3 (UDP 443 kiinni)
+        protocols h1 h2 h3               # HTTP/3 (QUIC) UDP 443:ssa
         timeouts {
             read_header 10s
             read_body 10s
@@ -349,7 +349,7 @@ Esimerkki: käyttäjän raja on 40 ja accountin 60. Kumpikin käyttäjän kahdes
 
 ### Yhteysrajat (ufw)
 
-Yhdeltä IP:ltä enintään 200 rinnakkaista yhteyttä portteihin 80, 443 ja 853 ja enintään 120 uutta yhteyttä minuutissa portteihin 443 ja 853. Kotiverkko on poikkeus. Säännöt ovat tiedostoissa `/etc/ufw/before.rules` ja `before6.rules`.
+Yhdeltä IP:ltä enintään 200 rinnakkaista yhteyttä portteihin 80, 443 ja 853 ja enintään 120 uutta yhteyttä minuutissa portteihin 443 ja 853. HTTP/3:lle (UDP 443) samat rajat: yhteysseuranta käsittelee jokaista QUIC-yhteyttä omana yhteytenään, ja uusi yhteys tunnistetaan tilasta `NEW` (TCP:ssä `--syn`). Kotiverkko on poikkeus. Säännöt ovat tiedostoissa `/etc/ufw/before.rules` ja `before6.rules`; portin sallinta on ufw-sääntö (`sudo ufw allow 443/udp`).
 
 ### Aikarajat (Caddy)
 
@@ -552,7 +552,7 @@ mkdir files && tar xzf files.tgz -C files
 
 1. dnsdist: `override.conf` (`User=_dnsdist`), ryhmä `_dnsdist` ja oikeudet (`data` 750, `users.lua` ja `limits.lua` 640), sitten `sync-dnsdist-cert`.
 
-1. Tarkista palomuurisäännöt (`/etc/ufw/before.rules`), ajastukset (/etc/cron.d/nxd) ja `resolv.conf` (127.0.0.1).
+1. Tarkista palomuurisäännöt (`/etc/ufw/before.rules`), sallitut portit (`sudo ufw status`: 80/tcp, 443/tcp, 443/udp, 853/tcp, 51820/udp; puuttuvat `sudo ufw allow <portti>/<tcp|udp>`), ajastukset (/etc/cron.d/nxd) ja `resolv.conf` (127.0.0.1).
 
 1. USB-levy: luo `/mnt/backup`, lisää fstab-rivi UUID:llä (`lsblk -f`, `noauto,nofail,noatime`) ja testaa `backup-disk`.
 
@@ -819,7 +819,7 @@ Kuljetukseen on kaksi päätapaa:
 | Yhteys | avataan kättelyllä, sitten tavuvirta molempiin suuntiin | ei yhteyttä; yksittäisiä paketteja |
 | Luotettavuus | kadonnut data lähetetään uudelleen, järjestys säilyy | paketti voi kadota; sovellus hoitaa itse |
 | Nopeus | kättely maksaa yhden edestakaisen matkan | nopea yksittäisiin kysymyksiin |
-| Tässä palvelussa | DoH (443), DoT (853), SSH | tavallinen DNS (53), WireGuard (51820), myöhemmin HTTP/3 |
+| Tässä palvelussa | DoH (443), DoT (853), SSH | tavallinen DNS (53), WireGuard (51820), HTTP/3 (443) |
 
 Protokollat ovat kerroksittain kuin kirjekuoret toistensa sisällä. DoH-kysely on DNS-viesti HTTP-pyynnön sisällä, se TLS:n sisällä, se TCP:n sisällä ja se IP-paketin sisällä. Kerroksiin viitataan numeroilla: **layer 4** on kuljetus (TCP, UDP) ja **layer 7** sovellus (HTTP, DNS). Caddy toimii DoH:lle layer 7:ssä ja DoT:lle layer 4:ssä (ks. Reverse proxy).
 
@@ -1084,7 +1084,7 @@ Tilakoodeja, jotka näkyvät `details`-näkymässä:
 
 **HTTP/1.1** käsittelee yhdessä yhteydessä yhden pyynnön kerrallaan. **HTTP/2** kuljettaa monta pyyntöä rinnakkain samassa yhteydessä (*multiplexing*), joten puhelin voi lähettää sivun latautuessa kymmeniä DNS-kyselyjä yhtä aikaa avaamatta uusia yhteyksiä. Caddy puhuu dnsdistille **h2c**:tä eli HTTP/2:ta ilman TLS:ää, koska yhteys kulkee vain koneen sisällä.
 
-**HTTP/3** käyttää UDP:n päällä kulkevaa QUIC-protokollaa: kättely on nopeampi, ja yhteys säilyy, kun puhelin vaihtaa wifistä mobiiliverkkoon. UDP 443 on toistaiseksi kiinni, joten Caddy tarjoaa vain HTTP/1.1:tä ja HTTP/2:ta.
+**HTTP/3** käyttää UDP:n päällä kulkevaa QUIC-protokollaa: kättely on nopeampi, ja yhteys säilyy, kun puhelin vaihtaa wifistä mobiiliverkkoon. Caddy tarjoaa HTTP/3:a UDP 443:ssa ja kertoo siitä jokaisessa HTTPS-vastauksessa otsakkeella `alt-svc: h3=":443"`. Selain kokeilee HTTP/3:a seuraavalla kerralla ja palaa HTTP/2:een, jos UDP ei pääse läpi. iPhonen ja macOSin DoH-profiilit käyttivät mittauksessa 4.11.2026 HTTP/2:ta (Caddyn lokissa `HTTP/2.0`), kun HTTP/3 ei vielä ollut käytössä. Caddy välittää kyselyn dnsdistille samalla tavalla protokollasta riippumatta, joten profiilin tunnistus ja rajat toimivat samoin.
 
 ### DoH ja DoT
 
@@ -1169,7 +1169,7 @@ sisäinen                    reititin muuttaa       internet näkee
 vastaus 61001       ──>     taulukosta: .0.42:50001
 ```
 
-Internetistä alkavaa yhteyttä reititin ei osaa ohjata minnekään, koska taulukossa ei ole riviä. Siksi tarvitaan **porttiohjaus**: TCP 80, 443 ja 853 sekä UDP 51820 → mini (192.168.0.99). Kaikki muut portit päättyvät reitittimeen.
+Internetistä alkavaa yhteyttä reititin ei osaa ohjata minnekään, koska taulukossa ei ole riviä. Siksi tarvitaan **porttiohjaus**: TCP 80, 443 ja 853 sekä UDP 443 ja 51820 → mini (192.168.0.99). Kaikki muut portit päättyvät reitittimeen.
 
 Kun kotiverkon laite käyttää DoH-profiilia, se yhdistää julkiseen osoitteeseen, ja reititin kääntää yhteyden takaisin sisäverkkoon miniin (*NAT loopback* eli hairpin). Siksi profiili toimii samalla tavalla kotona ja muualla.
 

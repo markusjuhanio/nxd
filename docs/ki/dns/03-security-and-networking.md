@@ -19,7 +19,7 @@ Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system s
 
 | Boundary | Mechanism / Rule | Enforcement Point |
 | --- | --- | --- |
-| **WAN Exposure** | Exposed: `TCP 80`, `443`, `853` (Caddy) and `UDP 51820` (WireGuard). | Gateway port forwarding + ufw. |
+| **WAN Exposure** | Exposed: `TCP 80`, `443`, `853` and `UDP 443` (Caddy, HTTP/3) and `UDP 51820` (WireGuard). | Gateway port forwarding + ufw (`ufw allow 443/udp`); UDP 443 has the same per-IP limits as TCP (`connlimit` 200, new flows via `--ctstate NEW` 120/min). |
 | **Silent Dropping** | Invalid Caddy requests hit `abort` (zero headers/banners). WireGuard drops unauthenticated handshakes silently. | Caddy route match / kernel WireGuard module. |
 | **Admin Protection** | SSH (`TCP 22`), Pi-hole Web UI (`TCP 80/lighttpd`), unbound control bind only to LAN (`192.168.0.0/24`) and WireGuard (`10.233.34.0/24`). | `/etc/ufw/user.rules`. |
 | **dnsdist Sandboxing** | Runs as system user `_dnsdist`. Outbound network traffic is blocked via iptables `owner-match`. Leak attempts log `[DNSDIST-OUT]` to kernel. | `/etc/ufw/before.rules`. |
