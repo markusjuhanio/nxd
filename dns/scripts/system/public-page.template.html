@@ -345,6 +345,22 @@
         <p>Filtering is best effort: some ads or sites may get through. The kids profile helps, but does not replace
           parental controls on the device.</p>
         <details>
+          <summary>How it works</summary>
+          <p><b>Blocking.</b> Every app and website first asks DNS for the address of a name. If the name is on a
+            block list for your profile, the answer points nowhere, so the ad, tracker or harmful site never loads.</p>
+          <p><b>Encrypted.</b> iPhone, Mac and browsers use DNS over HTTPS (DoH), Android uses DNS over TLS (DoT).
+            Your lookups cannot be read or changed on the way, for example on public Wi-Fi.</p>
+          <p><b>Own resolver.</b> Names are resolved by our own server directly from each domain's name servers, not
+            through Google, Cloudflare or other DNS services.</p>
+          <p><b>Kids.</b> Google, Bing, DuckDuckGo and YouTube are answered with their safe versions (SafeSearch and
+            restricted mode), so the setting cannot be turned off in the browser.</p>
+          <p><b>Lists.</b> Hagezi (Pro, Threat Intelligence, Fake, Pop-Up Ads, NSFW, Gambling, NoSafeSearch, Bypass), OISD Big,
+            URLhaus, Perflyst SmartTV and The Block List Project, plus our own lists of Finnish ads and scams. Thanks
+            to their authors. Lists are updated weekly.</p>
+          <p><b>Limits.</b> DNS cannot block ads that come from the same address as the content, such as most video
+            ads on YouTube. Apps that use their own DNS and VPNs bypass the setting.</p>
+        </details>
+        <details>
           <summary>Privacy and terms</summary>
           <p><b>Operator.</b> Markus Ollonqvist, a private individual in Finland. Contact: <a href="mailto:markus@nxd.fi">markus@nxd.fi</a></p>
           <p><b>Data processed.</b> Your IP address, the time and the profile you use are logged for preventing abuse.
@@ -374,6 +390,22 @@
           milloin tahansa. Yhteystieto: <a href="mailto:markus@nxd.fi">markus@nxd.fi</a></p>
         <p>Suodatus ei ole aukoton, ja osa mainoksista tai sivuista voi päästä läpi. Lasten profiili auttaa, mutta ei
           korvaa laitteen omia lapsilukkoja.</p>
+        <details>
+          <summary>Miten se toimii</summary>
+          <p><b>Esto.</b> Jokainen sovellus ja sivusto kysyy ensin DNS:ltä nimen osoitteen. Jos nimi on profiilisi
+            estolistalla, vastaus ei johda minnekään, joten mainos, seurantakoodi tai haitallinen sivu ei lataudu.</p>
+          <p><b>Salattu.</b> iPhone, Mac ja selaimet käyttävät DNS over HTTPS -yhteyttä (DoH), Android DNS over TLS
+            -yhteyttä (DoT). Kyselyjä ei voi lukea eikä muuttaa matkalla, esimerkiksi julkisessa Wi-Fissä.</p>
+          <p><b>Oma nimipalvelin.</b> Nimet selvittää oma palvelimemme suoraan kunkin verkkotunnuksen
+            nimipalvelimilta, ei Googlen, Cloudflaren tai muun DNS-palvelun kautta.</p>
+          <p><b>Lapset.</b> Googleen, Bingiin, DuckDuckGo:hon ja YouTubeen vastataan niiden turvallisilla versioilla
+            (SafeSearch ja rajoitettu tila), joten asetusta ei voi kytkeä pois selaimessa.</p>
+          <p><b>Listat.</b> Hagezi (Pro, Threat Intelligence, Fake, Pop-Up Ads, NSFW, Gambling, NoSafeSearch, Bypass), OISD Big,
+            URLhaus, Perflyst SmartTV ja The Block List Project sekä omat listamme suomalaisista mainoksista ja
+            huijauksista. Kiitos niiden tekijöille. Listat päivittyvät viikoittain.</p>
+          <p><b>Rajat.</b> DNS ei voi estää mainoksia, jotka tulevat samasta osoitteesta kuin sisältö, kuten useimpia
+            YouTuben videomainoksia. Sovellukset, joilla on oma DNS, ja VPN-yhteydet ohittavat asetuksen.</p>
+        </details>
         <details>
           <summary>Tietosuoja ja käyttöehdot</summary>
           <p><b>Ylläpitäjä.</b> Markus Ollonqvist, yksityishenkilö Suomessa. Yhteystieto: <a href="mailto:markus@nxd.fi">markus@nxd.fi</a></p>
