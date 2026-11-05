@@ -47,6 +47,7 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 | **Pi-hole Client** | Entry in `gravity.db` | Binds synthetic ECS IP to group, telemetry, and rules. |
 | **iOS Profile UUID** | `data/profiles/<user>-<profile>.uuid` | Stable UUID ensuring device profile overwrites. |
 | **PayloadScope** | `System` (macOS 26+) | Required for macOS 26+ to accept DNS profiles; enforces system-wide DNS settings. |
+| **AllowFailover** | `kids` false, others true (in `DNSSettings`) | iOS/macOS 26+: when the server is unreachable the device may use the network's DNS (no filtering). Off for kids. Older versions ignore it; takes effect on reinstall (`dns/scripts/users/update-profile.sh`). |
 
 ### Entropy & Virtual Subnet Allocation (`10.X.Y.Z`)
 - **Token Entropy**: Generated via `openssl rand -hex 8` ($2^{64}$ permutations). Brute-force thwarted by Caddy immediate `abort` and ufw rate limiting.
@@ -103,6 +104,7 @@ Incoming ECS Query -> [1. Local Whitelist (Match -> ALLOW)]
 - Membership: `own_add` links the level's current clients; `pihole-client.sh add` recreates a client with only its filter group (`dns/scripts/lib/pihole-client.sh:28-32`), so `add-profile` and `sync-pihole-clients` call `own_link_profile` afterwards (`sync-pihole-clients` also skips own groups when picking the filter group).
 - `domainlist` is `UNIQUE(domain, type)` and an insert trigger adds group 0 (Default): new rows get comment `own` and group 0 is removed from them; existing rows (also admin rows) only get a group linked/unlinked. Rows with comment `own` and no groups are deleted.
 - Direct SQL on `gravity.db` in one transaction (`dns/scripts/lib/own-domains.inc`), then `pihole reloadlists`. `del-profile`, `del-user` and `del-account` drop their level's groups and unused `own` rows.
+- Admin rules (made in the Pi-hole UI, comment ≠ `own`) stay in Pi-hole (per-rule groups, backed up via Teleporter); RULE: every admin rule has a comment stating its reason.
 - Pi-hole allow beats deny regardless of group or level (an account deny does not block a name a user or profile allowed).
 
 ## 5. Kids SafeSearch Engine Spoofing

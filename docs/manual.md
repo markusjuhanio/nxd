@@ -353,7 +353,7 @@ Kuormaa rajoitetaan kolmessa kerroksessa: palomuuri rajoittaa yhteyksiä, Caddy 
 
 | Taso | Mitä rajoittaa | Oletus | Asetus |
 |---|---|---|---|
-| IP | yhden IP-osoitteen kyselyt sekunnissa, DoH ja DoT yhteensä, kaikki profiilit | 100 qps | `rate-limit ip <qps>` |
+| IP | yhden IP-osoitteen kyselyt sekunnissa, DoH ja DoT yhteensä, kaikki profiilit | 50 qps, jos ei asetettu (nykyinen arvo: `rate-limit`) | `rate-limit ip <qps>` (käynnistää dnsdistin uudelleen) |
 | Käyttäjä | jokainen käyttäjän profiili erikseen | 40 qps (add-user) | `rate-limit <user> <qps>` |
 | Account | accountin kaikki profiilit yhteensä | 80 qps (add-account) | `rate-limit @<account> <qps>` |
 

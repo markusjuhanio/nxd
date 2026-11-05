@@ -9,6 +9,7 @@ related_files:
   - dns/ssh/00-hardening.conf
   - dns/scripts/system/ovh-dyn.sh
   - dns/scripts/system/sync-dnsdist-cert.sh
+  - dns/caddy/public-root.caddy
 ---
 
 # Security, Hardening & Network Management
@@ -41,7 +42,7 @@ Packet -> [Tier 1: ufw firewall] -> [Tier 2: Caddy timeouts] -> [Tier 3: dnsdist
 | --- | --- | --- | --- | --- |
 | **Tier 1** | `ufw` / iptables | Per client IP | Max 200 concurrent TCP connections (:80/:443/:853). Max 120 new conns/min (:443/:853). LAN whitelisted. | Connection drop. |
 | **Tier 2** | Caddy Engine | Per HTTP connection | `read_header: 10s`, `read_body: 10s`, `write: 30s`, `idle: 2m`. | Connection drop. |
-| **Tier 3** | dnsdist Lua | Per IP (`_ip`) | 100 qps pooled across all profiles from client IP. Capacity fills at QPS, burst up to $2 \times \text{QPS}$. | `DNSAction.Refused` + log to `/run/dnsdist/ratelimit.stats`. |
+| **Tier 3** | dnsdist Lua | Per IP (`_ip`) | `limits.lua` `_ip` (set with `rate-limit ip <qps>`, dnsdist restart; 50 qps if unset, `dns/dnsdist/dnsdist.conf:93`; current value: `rate-limit`) pooled across all profiles from client IP. Capacity fills at QPS, burst up to $2 \times \text{QPS}$. | `DNSAction.Refused` + log to `/run/dnsdist/ratelimit.stats`. |
 | | dnsdist Lua | Per User Profile | Default 40 qps (burst buffer up to 80 qps). | `DNSAction.Refused`. |
 | | dnsdist Lua | Per Account (`@<acct>`) | Default 80 qps pooled across all member user profiles. | `DNSAction.Refused`. |
 
@@ -79,7 +80,8 @@ All DoT hostnames (`<16-hex>.dns.nxd.fi`) are secured via single wildcard certif
 ## 5. Public Static Landing Page Hardening
 
 When enabled (`public-page on`), portal served from `/srv/public-root` enforces strict browser isolation:
-- **Zero Third-Party Assets**: All fonts (Roboto Condensed, Open Sans) locally hosted under `/srv/public-root/fonts/`. No external CDN calls.
-- **Content Security Policy (CSP)**: `default-src 'none'; font-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:;`
-- **Security Headers**: HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`.
+- **Zero Third-Party Assets**: All fonts (Roboto Condensed headings, Open Sans body) locally hosted under `/srv/public-root/fonts/`, one `@font-face` per weight. No external CDN calls.
+- **Content Security Policy (CSP)**: `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` (`connect-src` for `/stats.json`).
+- **Security Headers**: HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `-Server`.
+- **Stats**: page fetches `/stats.json` every 60 s (service totals only, see KI-DNS-05); hidden without JavaScript or data.
 - **Search Engine Blocking**: `noindex, nofollow` enforced via meta tags and Caddy HTTP response headers.

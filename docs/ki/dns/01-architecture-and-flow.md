@@ -8,6 +8,7 @@ related_files:
   - dns/dnsdist/dnsdist.conf
   - dns/unbound/pi-hole.conf
   - dns/unbound/hardening.conf
+  - dns/caddy/public-root.caddy
 ---
 
 # Architecture, Components & Query Lifecycle
@@ -51,6 +52,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
   - Rewrites internal URI to `/dns-query`; stores original URI in `X-Orig-Path: {http.request.orig_uri.path}`.
   - Forwards via `h2c` to `127.0.0.1:8053` prepending PROXY Protocol v2 header.
   - Serves iOS profiles directly matching `^/p-[0-9a-f]+/nxd_doh\.mobileconfig$` from `/srv/profile` (`Content-Type: application/x-apple-aspen-config`, `Cache-Control: no-store`).
+  - Public page (only while `public-page on`, `dns/caddy/public-root.caddy`): `/`, `/fonts/*` from `/srv/public-root`; `/stats.json` from `/run/nxd-public` (`Cache-Control: no-store`) when the file exists.
   - `FAIL_ACTION`: Immediate `abort` (connection dropped without headers/status). Also aborted: DoH methods other than GET/POST, profile download paths with no file. DoH request body max 64 KB (`request_body max_size`, 413).
 - **Port 853 (DoT)**:
   - Layer4 TCP routing without TLS termination.
@@ -115,5 +117,6 @@ Client (DoH :443 or DoT :853)
 ## 5. Alternative Traffic Pathways
 
 - **LAN Clients (`192.168.0.0/24`)**: Configured via Pi-hole DHCP; query `192.168.0.99:53` directly (bypasses Caddy/dnsdist, filtered under `Default` group).
+  - A LAN device needing own rules (e.g. a TV box): own user + `allow-domain`/`deny-domain`, then a Pi-hole MAC client (UI) in groups `Default` + `p_<user>_default`. RULE: the client is the device that sends the queries; ✗`del-profile` of that user (drops the group). Not counted in stats, not visible to `debug-user`; `sync-pihole-clients` touches ECS clients only.
 - **WireGuard Clients (`10.233.34.0/24`)**: Query `10.233.34.1:53` directly over VPN tunnel.
 - **Apple iOS Provisioning**: Request to `https://dns.nxd.fi/p-<hex>/nxd_doh.mobileconfig` served directly from `/srv/profile` by Caddy.

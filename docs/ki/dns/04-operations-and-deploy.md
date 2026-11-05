@@ -45,6 +45,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | DNS Query History | not stored | – | Pi-hole: `misc.privacylevel 3` (anonymous mode); `database.maxDBdays 1` kept as a backstop |
 | Pi-hole Query Log | not written | – | `dns.queryLogging false` |
 | Pi-hole text log: home DHCP events (device name, MAC, IP) and dnsmasq errors | `/var/log/pihole/pihole.log` | Until midnight | logrotate daily, rotate 0 |
+| Public page stats (service totals, 7 days) | `/run/nxd-public/stats.json` (tmpfs) | Overwritten every minute | `public-stats.sh` (cron) |
 | Debug log (user-started only) | `/run/nxd-debug/` (tmpfs) | ≤ 60 min | dnsdist deletes on expiry; `debug-user <user> off` at once |
 | Daily query sums per profile | `/var/lib/nxd-stats/` | 90 days | `trim-stats.sh` (cron 00:20) |
 | Daily service total `_all` | `/var/lib/nxd-stats/` | 400 days | `trim-stats.sh` |
@@ -61,9 +62,10 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Schedule | Job / Script | Execution Context | Action / Invariant |
 | --- | --- | --- | --- |
 | Continuous (~3s) | Lua config poll | dnsdist internal loop | Reloads `users.lua`, `limits.lua`, `safesearch.lua` on change. |
+| Every minute | `public-stats.sh` | Cron (`/etc/cron.d/nxd`) | Writes `_all` totals for 7 days to `/run/nxd-public/stats.json` while the public page is on; removes it when off. |
 | Every 5 min | `ovh-dyn.sh` | Cron (`/etc/cron.d/nxd`) | Tracks dynamic WAN IP and updates OVH DynHost `A` record. |
 | Hourly at `:00` | `trim-caddy-log` | Cron | Deletes rotated Caddy logs older than 24 hours and log2ram disk copies of query logs. |
-| Hourly at `:17` | `safesearch-update.sh` | Cron | Resolves SafeSearch A/AAAA targets via local unbound. |
+| Hourly at `:17` | `safesearch-update.sh` | Cron | Resolves SafeSearch A/AAAA targets via local unbound; replaces the file only when the sorted addresses change (keeps `file-check` quiet). |
 | Hourly | `save-admin-log.timer`| Systemd timer | Archives audit events; verifies file integrity hashes. |
 | Midnight (00:00) | `logrotate` | Cron | Flushes Pi-hole plaintext logs. |
 | Nightly (~03:30) | `backup-disk.timer` | Systemd timer | Generates asymmetric `age` encrypted backup to USB disk. |

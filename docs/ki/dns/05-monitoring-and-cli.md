@@ -16,6 +16,7 @@ related_files:
   - dns/scripts/check/debug-user.sh
   - dns/scripts/check/debug-log.sh
   - dns/scripts/system/trim-stats.sh
+  - dns/scripts/system/public-stats.sh
 ---
 
 # Monitoring, Diagnostics & CLI Reference
@@ -125,7 +126,7 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 - `file-check [accept]`: Inspect file checksum drifts; accept current state as clean baseline.
 - `sync-dnsdist-cert`: Replicate Let's Encrypt wildcard certificate to dnsdist and restart daemon.
 - `update-caddy [--build-only]`: Rebuild Caddy with `ovh` and `layer4` plugins via `xcaddy`.
-- `build-public-page [user]`: Compile static landing page HTML from template.
+- `build-public-page [user]`: Compile static landing page HTML from template (cards and tabs in the script, layout in `public-page.template.html`); updates the live page when it is on.
 - `public-page on | off`: Publish or disable public landing page at `/srv/public-root`.
 - `backup-disk`: Execute asymmetric `age` encrypted backup to USB drive.
 - `backup-infra`: Generate symmetric `gpg` encrypted backup archive to home directory.
@@ -138,4 +139,5 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 - `stats=false` users count only into `_all`; rows of removed or stats-off users are dropped from today's file on the next write and from past files by `stats_drop` (`del-profile`, `set-stats off`).
 - Retention (`trim-stats.sh`, cron 00:20): per-profile rows 90 days, `_all` 400 days.
 - Pi-hole runs at `misc.privacylevel 3` with `dns.queryLogging false`, so these files are the only query counts; `details` DNS line shows today's `_all`.
+- Public page: `public-stats.sh` (cron every minute) writes `{"updated":"HH:MM","days":[{"d","q","b"}×7]}` from `_all` to `/run/nxd-public/stats.json` only while the page is on; the page shows today's queries, blocked and share plus up to 7 daily bars (leading empty days hidden). INVARIANT: service totals only, never per user or profile. LAN queries to Pi-hole :53 are not counted.
 

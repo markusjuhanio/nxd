@@ -28,6 +28,7 @@
 - [x] SafeSearch file written only on change
 - [x] Public page texts, layout, theme, fonts and stats
 - [x] AllowFailover in profiles (non-kids verified on a device)
+- [x] KIs synced (`sync-kis` 2026-11-05 21:00): KI-DNS-01 public page routes + LAN MAC client, -02 AllowFailover + admin rule comments, -03 public page CSP/headers corrected (Referrer-Policy is `no-referrer`, CSP had stale `img-src 'self'`); per-IP limit corrected in KI-DNS-03 and manual (said 100 qps; code default 50 when unset, `dnsdist.conf:93`; server `rate-limit` → `ip 200 qps`), -04 stats file + cron + SafeSearch write-on-change, -05 public stats
 - [ ] AllowFailover on a kids profile not checked on a device (plist checked locally)
 - [ ] Check `trim-stats` first run (2026-11-06 00:20)
 - [ ] Pro subscription: "coming soon" note on the page only once decided; needs a business (toiminimi), payments, privacy text for accounts; API and frontend (`app.nxd.fi`) as their own project
