@@ -523,7 +523,7 @@ handle @rootpage {
 }
 ```
 
-Fontit (Roboto Condensed otsikoissa, Open Sans leipätekstissä ja NXDOMAIN-merkissä, osoitteet laitteen monospace-fontilla; jokaisella painolla oma `@font-face`) ovat palvelimella itsellään (`/srv/public-root/fonts/`, @fontsource-paketeista), joten sivu ei lataa mitään ulkopuolelta eikä kävijöiden IP-osoitteet päädy kolmansille. CSP sallii vain sivun omat inline-tyylit ja -skriptit sekä omat fontit, joten ulkoisen resurssin lisääminen vaatii säännön muutoksen. Sivu on toistaiseksi `noindex` sekä pohjassa (meta) että Caddyn otsakkeessa. Otsikko on `nxd.fi`, ja sen vieressä oleva NXDOMAIN-merkki viittaa nimen alkuperään (DNS-vastaus "nimeä ei ole").
+Fontit (Roboto Condensed otsikoissa, Open Sans leipätekstissä, osoitteet laitteen monospace-fontilla; jokaisella painolla oma `@font-face`) ovat palvelimella itsellään (`/srv/public-root/fonts/`, @fontsource-paketeista), joten sivu ei lataa mitään ulkopuolelta eikä kävijöiden IP-osoitteet päädy kolmansille. CSP sallii vain sivun omat inline-tyylit ja -skriptit sekä omat fontit, joten ulkoisen resurssin lisääminen vaatii säännön muutoksen. Sivu on toistaiseksi `noindex` sekä pohjassa (meta) että Caddyn otsakkeessa. Otsikon `nxd<omain>.fi` pieni ja himmeä osa on sanaleikki DNS-vastauksesta NXDOMAIN ("nimeä ei ole"); palvelun nimi on `nxd.fi`.
 
 **Miten se toimii** -osio on sivun alaosassa ennen tietosuojaa (`<details>`, suomeksi ja englanniksi): esto, salaus (DoH/DoT), oma nimipalvelin, lasten SafeSearch, käytetyt listat kiitoksineen, DNS-eston rajat ja ohje, jos sivu ei aukea (estosivua ei ole, koska HTTPS-varmenne ei kelpaisi estetylle nimelle). Ohjelmistoja ja versioita ei kerrota. Kun estolistoja lisätään tai poistetaan, listaus päivitetään samalla.
 
