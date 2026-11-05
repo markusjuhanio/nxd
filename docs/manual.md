@@ -225,6 +225,7 @@ Malli on kolmitasoinen: **account → käyttäjä → profiili**. Suodatus ja tu
 | Pi-hole-asiakasrivi | ECS-osoite + kommentti käyttäjä/profiili | ryhmän valinta, tilastot |
 | iOS-profiilin UUID | data/profiles/<käyttäjä>-<profiili>.uuid | sama tunniste uusissa versioissa |
 | PayloadScope | System | macOS 26+ vaatii tämän, jotta DoH-profiili asentuu; iOS ohittaa avaimen |
+| AllowFailover | kids: false, muut: true | iOS/macOS 26+ ("Salli vaihto varajärjestelmään"): kun palvelin ei vastaa, laite saa käyttää verkon tavallista DNS:ää (ei suodatusta). Kids ei, jotta suodatus ei putoa pois huomaamatta. Vanhemmat versiot ohittavat avaimen. Muutos tulee laitteelle vasta, kun profiili asennetaan uudelleen |
 
 `users.lua`:n rivillä on account, käyttäjä, profiili, DoH-polku, DoT-nimi ja ECS-osoite. dnsdist rakentaa siitä kaksi hakutaulua: polku → profiili ja nimi → profiili.
 

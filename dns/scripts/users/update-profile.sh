@@ -35,6 +35,10 @@ if [ ! -s "$STATE" ]; then
 fi
 U1=$(sed -n 1p "$STATE"); U2=$(sed -n 2p "$STATE")
 
+# AllowFailover (iOS/macOS 26+): when the server is unreachable, the device may use the network's
+# normal DNS (no filtering). Off for kids so the filter cannot drop out; older versions ignore it.
+if [ "$PROF" = kids ]; then FAILOVER="<false/>"; else FAILOVER="<true/>"; fi
+
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
@@ -46,6 +50,7 @@ cat > "$TMP/profile.mobileconfig" <<EOF2
 <key>DNSSettings</key><dict>
 <key>DNSProtocol</key><string>HTTPS</string>
 <key>ServerURL</key><string>https://$DOMAIN/$DOH_PATH</string>
+<key>AllowFailover</key>$FAILOVER
 </dict>
 <key>PayloadDisplayName</key><string>$TITLE</string>
 <key>PayloadIdentifier</key><string>$ID.doh</string>
