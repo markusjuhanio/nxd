@@ -50,6 +50,8 @@ CHECKS
    usage (today) and security details
  usage [days]
    queries per account and profile (default today)
+ why <user> <profile> <domain>
+   why a domain is blocked or allowed
  live [seconds]
    real-time traffic and security events
  check-ports

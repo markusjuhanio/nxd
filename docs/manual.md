@@ -557,6 +557,32 @@ Tilannekuva saadaan neljällä näkymällä. Ne vain lukevat olemassa olevia lok
 
 IP-osoitteiden perässä on tunniste käänteisestä DNS-hausta (`home`, operaattori tai palvelu; apuskripti `ip-tag`). Koneen omalla näytöllä `live` ajetaan tmuxissa, jotta historiaa voi vierittää (`PageUp`); SSH-yhteydellä tmuxia ei tarvita.
 
+### Miksi nimi estettiin (`why`)
+
+Kun profiilin käyttäjä kertoo, että sivu tai sovellus ei toimi, `why <user> <profile> <domain>` kertoo kerroksittain, mistä profiilin vastaus tulee. Koska Pi-hole ei tallenna kyselyjä, komento ei katso historiaa vaan kysyy asian nyt:
+
+- **group:** profiilin Pi-hole-ryhmät (`gravity.db`, kuten `show-profile`).
+- **own allow / own deny:** omat sallinnat ja estot (tarkka nimi tai regex), jotka osuvat nimeen ja kuuluvat profiilin ryhmiin. Tieto tulee Pi-holen API-hausta (`/api/search/<domain>`), joka tunnistaa myös alinimet ja regex-säännöt.
+- **lists:** estolistat, jotka sisältävät nimen tai sen ylemmän domainin (adblock-muoto `||esimerkki.fi^`) ja kuuluvat profiilin ryhmiin. Näkyy kaksi ensimmäistä ja lukumäärä.
+- **safesearch:** kids-profiilissa, vastasiko dnsdist hakukoneen SafeSearch-osoitteella.
+- **answer:** todellinen vastaus koko ketjun läpi profiilin DoT-nimellä (Caddy → dnsdist → Pi-hole), joten rajat ja SafeSearch ovat mukana. Kysely näkyy profiilin päiväsummissa.
+- **reason:** päätelmä Pi-holen järjestyksessä: oma esto, estolista, sallintasääntö tai ei sääntöä.
+
+Esimerkki:
+
+```
+why nxd_markus/default ib.adnxs.com
+  group      · Default
+  own allow  · -
+  own deny   · -
+  lists      · popupads.txt, big.oisd.nl (+1)
+  safesearch · -
+  answer     · 0.0.0.0 (blocked)
+  reason     · blocklist
+```
+
+Jos sivu ei toimi mutta syyllistä nimeä ei tiedetä, `why` ei auta: silloin tarvitaan debug-tila (tulossa), joka näyttää profiilin kyselyt hetken ajan.
+
 ### check-varoitukset
 
 | Varoitus | Merkitys |
@@ -686,6 +712,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `sync-pihole-clients` | korjaa Pi-holen asiakasrivit `users.lua`:n mukaisiksi |
 | `rate-limit` | näyttää rajat; `rate-limit <user>\|@<account>\|ip <qps>` asettaa, `0` poistaa |
 | `check`, `details`, `usage [päiviä]`, `live [s]` | valvonta |
+| `why <user> <profile> <domain>` | miksi nimi estetään tai sallitaan profiililla |
 | `check-ports`, `reset-logs` | avoimet portit; laskurien nollaus |
 | `file-check [accept]` | muuttuneet tiedostot; hyväksy nykytila |
 | `backup-disk`, `sudo backup-infra` | varmuuskopio levylle; salasanalla salattu kopio |
@@ -1203,7 +1230,7 @@ Palvelut ajetaan omina käyttäjinään (esim. `_dnsdist`, `caddy`, `unbound`), 
 |---|---|
 | `config.env` | `DOMAIN` |
 | `scripts/users/` | account-, käyttäjä-, profiili-, rate-limit-, rotate-, update- ja sync-skriptit, usage |
-| `scripts/check/` | check, details, check-ports, reset-logs |
+| `scripts/check/` | check, details, check-ports, reset-logs, why |
 | `scripts/system/` | varmuuskopiot, update-caddy, sync-dnsdist-cert, ovh-dyn.sh, trim-caddy-log, save-admin-log, file-check, live, ip-tag, commands, julkisen sivun skriptit ja pohja, safesearch-update.sh |
 | `scripts/lib/` | yhteiset apuskriptit: check-osat, Pi-hole-asiakas (`pihole-client.sh`), käyttäjänimen tulkinta (`resolve-user.inc`), live-näkymän turvarivit, rajaylitysten laskenta (ratelimit.inc) |
 | `data/users.lua` | profiilit (root:_dnsdist 640) |
