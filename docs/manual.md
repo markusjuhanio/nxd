@@ -90,7 +90,7 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
 }
 
 {$DOMAIN} {                              # dns.nxd.fi
-    log { ... roll_keep_for 24h }
+    log { ... roll_keep_for 24h, roll_interval 1h }
 
     @doh path_regexp ^/dns-[0-9a-f]+$
     handle @doh {
@@ -439,7 +439,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | Pi-holen tekstiloki: kyselyt | ei kirjoiteta | – | `dns.queryLogging false` |
 | Pi-holen tekstiloki: kotiverkon DHCP-tapahtumat (laitenimi, MAC, IP) ja dnsmasqin virheet | `/var/log/pihole/pihole.log` | keskiyöhön | logrotate daily, rotate 0 |
 | debug-tilan loki (vain pyydettäessä) | `/run/nxd-debug/` (muisti) | enintään 60 min | dnsdist poistaa ajan umpeuduttua; `debug-user <user> off` heti |
-| Caddyn pääsyloki (IP, polku; DoH-kyselyn `dns`-parametri poistetaan ennen kirjausta) | `/var/log/caddy/` | 24 h | `trim-caddy-log` tunneittain |
+| Caddyn pääsyloki (IP, polku; DoH-kyselyn `dns`-parametri poistetaan ennen kirjausta) | `/var/log/caddy/` | noin 24 h (enintään 25 h) | Caddy kierrättää lokin tunnin välein (`roll_interval 1h`); `trim-caddy-log` poistaa yli 24 h vanhat kierretyt tiedostot tunneittain |
 | log2ramin levykopio | `/var/hdd.log` | alle 24 h | `trim-caddy-log` poistaa kyselylokit |
 | järjestelmä- ja palomuuriloki | journald | 1 vrk | `journald.conf.d/size.conf` |
 | ylläpitolokit | `/var/lib/admin-audit/` | 23 vrk + 7 vrk kopioissa | logrotate, rotate 22 |
@@ -455,7 +455,8 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 |---|---|---|
 | ~3 s | profiilit, rajat ja SafeSearch-IP:t luetaan, jos muuttuneet | dnsdist |
 | 5 min | kodin IP päivitetään OVH:lle | cron: `ovh-dyn.sh` |
-| tunneittain :00 | yli 24 h vanhat Caddy-lokirivit pois | cron: `trim-caddy-log` |
+| tunneittain | Caddy kierrättää pääsylokin | Caddy (`roll_interval 1h`) |
+| tunneittain :00 | yli 24 h vanhat kierretyt Caddy-lokit pois | cron: `trim-caddy-log` |
 | tunneittain :17 | SafeSearch-osoitteet | cron: `safesearch-update.sh` |
 | tunneittain | ylläpitolokit talteen, tiedostovalvonta | systemd: `save-admin-log.timer` |
 | ~1 min ja 00:00 | kyselyjen päiväsummat tiedostoon | dnsdist |

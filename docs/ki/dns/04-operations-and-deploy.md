@@ -48,7 +48,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Debug log (user-started only) | `/run/nxd-debug/` (tmpfs) | ≤ 60 min | dnsdist deletes on expiry; `debug-user <user> off` at once |
 | Daily query sums per profile | `/var/lib/nxd-stats/` | 90 days | `trim-stats.sh` (cron 00:20) |
 | Daily service total `_all` | `/var/lib/nxd-stats/` | 400 days | `trim-stats.sh` |
-| Caddy Access Log | `/var/log/caddy/` | 24 hours | Hourly cron: `trim-caddy-log` |
+| Caddy Access Log | `/var/log/caddy/` | ~24 h (max 25 h) | Caddy rolls hourly (`roll_interval 1h`); hourly cron `trim-caddy-log` deletes rotated files older than 24 h (the open file is never shortened in place) |
 | log2ram Disk Mirror | `/var/hdd.log` | < 24 hours | Cleaned by `trim-caddy-log` |
 | Systemd Journal | `journald` (RAM/Disk) | 1 day | `/etc/systemd/journald.conf.d/size.conf` |
 | Admin Audit Logs | `/var/lib/admin-audit/` | 23 days (+7 on backup)| Logrotate: rotate 22 |
@@ -62,7 +62,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | --- | --- | --- | --- |
 | Continuous (~3s) | Lua config poll | dnsdist internal loop | Reloads `users.lua`, `limits.lua`, `safesearch.lua` on change. |
 | Every 5 min | `ovh-dyn.sh` | Cron (`/etc/cron.d/nxd`) | Tracks dynamic WAN IP and updates OVH DynHost `A` record. |
-| Hourly at `:00` | `trim-caddy-log` | Cron | Removes entries older than 24 hours from Caddy logs. |
+| Hourly at `:00` | `trim-caddy-log` | Cron | Deletes rotated Caddy logs older than 24 hours and log2ram disk copies of query logs. |
 | Hourly at `:17` | `safesearch-update.sh` | Cron | Resolves SafeSearch A/AAAA targets via local unbound. |
 | Hourly | `save-admin-log.timer`| Systemd timer | Archives audit events; verifies file integrity hashes. |
 | Midnight (00:00) | `logrotate` | Cron | Flushes Pi-hole plaintext logs. |

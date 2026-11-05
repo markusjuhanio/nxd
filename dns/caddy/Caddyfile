@@ -28,6 +28,7 @@
             roll_size 10mb
             roll_keep 10
             roll_keep_for 24h
+            roll_interval 1h
         }
         format filter {
             wrap json
