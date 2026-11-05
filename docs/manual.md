@@ -595,7 +595,27 @@ why nxd_markus/default ib.adnxs.com
   reason     · blocklist
 ```
 
-Jos sivu ei toimi mutta syyllistä nimeä ei tiedetä, `why` ei auta: silloin tarvitaan debug-tila (tulossa), joka näyttää profiilin kyselyt hetken ajan.
+Jos sivu ei toimi mutta syyllistä nimeä ei tiedetä, `why` ei auta: silloin tarvitaan debug-tila.
+
+### Debug-tila
+
+Debug-tila kirjaa yhden käyttäjän kyselyt (kaikki profiilit) rajatuksi ajaksi, jotta näkee, mikä nimi rikkoo sovelluksen. Tila kytketään päälle vain käyttäjän pyynnöstä.
+
+1. `debug-user nxd_tv 15` (oletus 15 min, enintään 60). Komento kirjoittaa käyttäjän ja päättymisajan tiedostoon `data/debug.lua`; dnsdist lukee sen 3 sekunnissa.
+1. Käyttäjä toistaa ongelman (avaa sovelluksen).
+1. `debug-log nxd_tv` näyttää kyselyt reaaliajassa:
+
+   ```
+   10:21:03 default A api.esimerkki-tv.fi blocked
+   10:21:03 default HTTPS api.esimerkki-tv.fi blocked
+   10:21:04 default A cdn.esimerkki-tv.fi ok
+   ```
+
+   Tulos on `ok`, `blocked` (Pi-hole esti), `safesearch` (kids, dnsdist vastasi) tai `refused (limit)` (nopeusraja).
+1. `why nxd_tv default api.esimerkki-tv.fi` kertoo syyn, ja tarvittaessa `allow-domain`.
+1. `debug-user nxd_tv off` lopettaa tilan ja poistaa lokin heti.
+
+Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuuskopioissa. dnsdist sulkee ja poistaa sen, kun aika umpeutuu; enintään 5 000 riviä. Muiden käyttäjien kyselyjä ei kirjata. Tietosuojan kannalta debug-tila on ainoa poikkeus siihen, ettei kysyttyjä nimiä tallenneta, ja se on aina käyttäjän pyytämä ja määräaikainen.
 
 ### check-varoitukset
 
@@ -731,6 +751,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `rate-limit` | näyttää rajat; `rate-limit <user>\|@<account>\|ip <qps>` asettaa, `0` poistaa |
 | `check`, `details`, `usage [päiviä]`, `live [s]` | valvonta |
 | `why <user> <profile> <domain>` | miksi nimi estetään tai sallitaan profiililla |
+| `debug-user <user> [min\|off]`, `debug-log <user>` | käyttäjän kyselyt muistiin rajatuksi ajaksi (oletus 15, enintään 60 min); näkymä reaaliajassa |
 | `check-ports`, `reset-logs` | avoimet portit; laskurien nollaus |
 | `file-check [accept]` | muuttuneet tiedostot; hyväksy nykytila |
 | `backup-disk`, `sudo backup-infra` | varmuuskopio levylle; salasanalla salattu kopio |

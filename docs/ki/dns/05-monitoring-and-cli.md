@@ -13,6 +13,8 @@ related_files:
   - dns/scripts/users/set-stats.sh
   - dns/scripts/lib/stats.inc
   - dns/scripts/check/why.sh
+  - dns/scripts/check/debug-user.sh
+  - dns/scripts/check/debug-log.sh
   - dns/scripts/system/trim-stats.sh
 ---
 
@@ -28,6 +30,7 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 | `details` | Diagnostic Detail | Compact deep view: DoH speed/errors/top IPs, DoT, DNS block rate, VPN last handshake, non-DoH traffic (top 3 paths/IPs), security + upkeep on one line each (expanded only on problems), MACHINE (top memory users, CPU/memory/IO pressure, SSD wear and errors, largest dirs, temp and throttling). Rewritten layout with `row()` helper; label width (`LW`) set per section for phone-width fit (~48 columns). |
 | `usage [days]` | Multi-Tenant Metering | Query counts and block % per account and profile from dnsdist daily sums (`dns/scripts/lib/stats.inc`); default today, `usage N` = last N days; `TOTAL` = `_all` (incl. stats-off users and deleted profiles). LAN clients querying Pi-hole directly are not counted. |
 | `why <user> <profile> <domain>` | Troubleshooting | Explains a profile's answer without query history (`dns/scripts/check/why.sh`): profile groups from `gravity.db`; own allow/deny and blocklist hits from the Pi-hole API `/api/search/<domain>?partial=false` (handles subdomains of `||domain^` list entries and regex rules), filtered to the profile's group ids; live answer via the profile's DoT name (`dig +tls +tls-hostname`, full chain incl. SafeSearch and limits; counts in the profile's daily stats); SafeSearch = kids profile and answer IP in `data/safesearch.lua`. Never prints DoH paths or DoT names. |
+| `debug-user <user> [min\|off]`, `debug-log <user>` | Troubleshooting | User-started, time-limited query log (default 15, max 60 min): `data/debug.lua` (`["<user>"] = <expiry epoch>`, root:_dnsdist 640, re-read every 3 s); dnsdist `debugLog` writes `HH:MM:SS profile TYPE name result` (`ok`, `blocked`, `safesearch`, `refused (limit)`) to `/run/nxd-debug/<user>.log` (tmpfs, `_dnsdist` 0750), max 5000 lines, closes and deletes it on expiry; `off` deletes it at once. Only exception to "query names are not stored". |
 | `set-stats <user> on\|off` | Privacy | Toggles `stats=false` on the user's `users.lua` rows; `off` also removes the user's rows from past daily files. |
 | `live [sec]` | Real-Time Stream | Streaming multiplexer: live DNS queries, firewall packet drops, rate limit triggers, sudo invocations. |
 

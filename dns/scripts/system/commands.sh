@@ -62,6 +62,10 @@ CHECKS
    queries per account and profile (default today)
  why <user> <profile> <domain>
    why a domain is blocked or allowed
+ debug-user <user> [minutes|off]
+   log the user's queries to RAM (default 15, max 60 min)
+ debug-log <user>
+   show the debug log live
  live [seconds]
    real-time traffic and security events
  check-ports

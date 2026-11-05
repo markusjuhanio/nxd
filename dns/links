@@ -34,6 +34,8 @@
 /usr/local/bin/update-profile|/opt/nxd/dns/scripts/users/update-profile.sh
 /usr/local/bin/usage|/opt/nxd/dns/scripts/users/usage.sh
 /usr/local/bin/why|/opt/nxd/dns/scripts/check/why.sh
+/usr/local/bin/debug-user|/opt/nxd/dns/scripts/check/debug-user.sh
+/usr/local/bin/debug-log|/opt/nxd/dns/scripts/check/debug-log.sh
 /usr/local/sbin/add-account.sh|/opt/nxd/dns/scripts/users/add-account.sh
 /usr/local/sbin/add-profile.sh|/opt/nxd/dns/scripts/users/add-profile.sh
 /usr/local/sbin/add-user.sh|/opt/nxd/dns/scripts/users/add-user.sh
