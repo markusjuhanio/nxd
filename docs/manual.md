@@ -329,7 +329,7 @@ Kids-profiilissa dnsdist vastaa hakukoneiden nimiin suoraan niiden SafeSearch-pa
 | duckduckgo.com | safe.duckduckgo.com |
 | YouTube (www, m, youtubei-API, nocookie) | restrict.youtube.com |
 
-`safesearch-update.sh` hakee osoitteet (A ja AAAA) unboundilta tunnin välein tiedostoon `data/safesearch.lua`. Jos jokin haku epäonnistuu, vanha tiedosto jää voimaan. IP-vastaus valittiin CNAME-vastauksen sijaan, koska osa asiakkaista ei seuraa pelkkää CNAME:a. HTTPS-tietueet (tyyppi 65) menevät läpi muuttamattomina, mutta niissä ei ole IP-vihjeitä, joten ne eivät ohita SafeSearchia.
+`safesearch-update.sh` hakee osoitteet (A ja AAAA) unboundilta tunnin välein tiedostoon `data/safesearch.lua`. Jos jokin haku epäonnistuu, vanha tiedosto jää voimaan. Osoitteet järjestetään, ja tiedosto vaihdetaan vain, kun ne muuttuvat, joten tiedostovalvonta (`file-check`) ei hälytä joka tunti pelkästä järjestyksen vaihtumisesta. IP-vastaus valittiin CNAME-vastauksen sijaan, koska osa asiakkaista ei seuraa pelkkää CNAME:a. HTTPS-tietueet (tyyppi 65) menevät läpi muuttamattomina, mutta niissä ei ole IP-vihjeitä, joten ne eivät ohita SafeSearchia.
 
 **DNS-suodatuksen rajat:** DNS ei pysäytä sovellusta, joka käyttää kiinteitä IP-osoitteita, omaa salattua DNS:ää tai tuntematonta VPN:ää, eikä se suodata sisältöä sovelluksen sisällä. Lapsilla tarvitaan lisäksi laitteen oma lapsilukko (iOS Screen Time, Android Family Link).
 
