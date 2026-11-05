@@ -498,7 +498,7 @@ Omat cron-tehtävät ovat repon tiedostossa dns/cron/nxd, joka asennetaan tiedos
 
 Julkinen sivu esittelee palvelun ja jakaa käyttäjän `nxd_public` profiilit (default suositeltuna, ads, security ja kids) asennusohjeineen iPhonelle, Androidille ja selaimelle. Sivu on staattinen HTML-tiedosto, joka näkyy osoitteen `dns.nxd.fi` juuressa vain, kun se on julkaistu.
 
-1. `build-public-page [käyttäjä]` lukee profiilit `users.lua`:sta, täyttää pohjan `scripts/system/public-page.template.html` ja kirjoittaa tuloksen kansioon `/srv/public-built/` (fontit mukaan). Kortit ja tekstit ovat skriptissä, ulkoasu pohjassa. Ylhäällä on välilehdet (Suositeltu, Mainokset, Tietoturva, Lapset), joista näkyy yksi kortti kerrallaan; valinta näkyy osoitteen lopussa (esimerkiksi `#kids`), joten suoran linkin voi jakaa. Ilman JavaScriptiä kaikki kortit näkyvät allekkain. Jos sivu on päällä, myös julkinen kopio päivittyy.
+1. `build-public-page [käyttäjä]` lukee profiilit `users.lua`:sta, täyttää pohjan `scripts/system/public-page.template.html` ja kirjoittaa tuloksen kansioon `/srv/public-built/` (fontit mukaan). Kortit ja tekstit ovat skriptissä, ulkoasu pohjassa. Ylhäällä on välilehdet (Suositeltu, Mainokset, Tietoturva, Lapset), joista näkyy yksi kortti kerrallaan (kortin otsikossa profiilin koko nimi); valinta näkyy osoitteen lopussa (esimerkiksi `#kids`), joten suoran linkin voi jakaa. Ilman JavaScriptiä kaikki kortit näkyvät allekkain. Jos sivu on päällä, myös julkinen kopio päivittyy.
 
 1. `public-page on` kopioi sivun kansioon `/srv/public-root/`; `public-page off` poistaa sen.
 
