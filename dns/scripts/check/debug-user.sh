@@ -12,6 +12,8 @@ ARG=${2:-15}
 . /opt/nxd/dns/scripts/lib/resolve-user.inc
 USR=$(resolve_user "$USR") || exit 1
 grep -q "user=\"$USR\"" /opt/nxd/dns/data/users.lua || { echo "user not found: $USR" >&2; exit 1; }
+# the public profiles are shared by everyone; the public page promises that looked-up names are not stored
+[ "$USR" != nxd_public ] || { echo "debug mode is not allowed for nxd_public (shared public profiles)" >&2; exit 1; }
 NOW=$(date +%s)
 EXP=
 if [ "$ARG" != off ]; then

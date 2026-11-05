@@ -210,8 +210,8 @@
   - [x] Finding: `pihole.log` is not empty with `dns.queryLogging false` — it holds home-LAN DHCP events (device name, MAC, IP) and dnsmasq errors, no queries; rotated at midnight. Documented in `docs/manual.md` (Data ja säilytys) and KI-DNS-04. It also showed `10:17:50 dnsmasq: TCP connection failed: Resource temporarily unavailable` inside the 10:15–10:20 ovh-dyn outage
 - [ ] Phase 6 – docs and public page
   - [ ] Update `docs/manual.md` (Suodatus, Tietoturva, Data ja säilytys, Komennot) and `commands` list
-  - [ ] Privacy text FI/EN on the public page: no query history, numeric daily stats (can be turned off), IPs 24 h for abuse handling; verify Caddy and dnsdist logs match it
-  - [ ] Business customers: account totals only by default; DPA template
+  - [ ] Privacy text FI/EN on the public page: no query history, numeric daily stats (can be turned off), IPs 24 h for abuse handling; verify Caddy and dnsdist logs match it — updated 2026-11-05 in `dns/scripts/system/public-page.template.html` (data processed, where, retention, rights; public profiles are shared, so daily numbers are not linked to a person); `debug-user` refuses `nxd_public`; page is off, so rebuild with `build-public-page` when it is turned on
+  - [ ] Business customers: account totals only by default; DPA template — deferred by owner 2026-11-05 until the first business customer (base: EU Commission standard contractual clauses 2021/915, Art. 28 GDPR)
 - [ ] Phase 7 – DoH over HTTP/3 (after the privacy phases, so Caddy changes are not mixed)
   - [ ] Caddyfile: `protocols h1 h2 h3` (update the "ei HTTP/3" comment)
   - [ ] ufw: allow UDP 443 plus a per-IP rate limit for UDP (the TCP connection limit does not cover QUIC)
