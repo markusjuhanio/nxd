@@ -26,5 +26,10 @@ if ! dnsdist --check-config -C /etc/dnsdist/dnsdist.conf >/dev/null 2>&1; then
 fi
 rm -rf "/srv/profile/$DL" "$STATEDIR/$USR-$PROF.uuid"
 /opt/nxd/dns/scripts/lib/pihole-client.sh del "${ECS%/32}"
+. /opt/nxd/dns/scripts/lib/stats.inc
+stats_drop "$USR" "$PROF"
+. /opt/nxd/dns/scripts/lib/own-domains.inc
+LEVEL=profile
+if own_has_groups; then own_drop && pihole reloadlists >/dev/null; fi
 rm -f $U.bak
 echo "deleted $USR/$PROF."

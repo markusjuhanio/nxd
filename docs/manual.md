@@ -18,13 +18,13 @@ DNS-kyselyn ketju · 6 kerrosta, 2 hylkäyskohtaa
 |---|---|
 | Caddy | TLS ja varmenteet, päästää läpi vain oikeanmuotoiset DoH-polut, DoT-nimet ja latauslinkit, katkaisee muun, välittää asiakkaan IP:n (PROXY v2) |
 | dnsdist | tunnistaa profiilin DoH-polusta tai DoT-nimestä, nopeusrajat, liittää profiilin ECS-osoitteen, SafeSearch kids-profiilille, tuntematon → REFUSED |
-| Pi-hole (FTL) | valitsee estolistat ECS-osoitteen ryhmän mukaan, estää (0.0.0.0), tilastot profiileittain; myös kotiverkon DNS ja DHCP |
+| Pi-hole (FTL) | valitsee estolistat ECS-osoitteen ryhmän mukaan, estää (0.0.0.0), ei tallenna kyselyjä; myös kotiverkon DNS ja DHCP |
 | unbound | hakee vastaukset itse juuripalvelimista alkaen ja tarkistaa DNSSEC-allekirjoitukset |
 | WireGuard (PiVPN) | VPN ylläpitoon (SSH ja Pi-holen hallinta vain sen tai kotiverkon kautta) |
 | ufw | palomuuri: sallitut portit, yhteysrajat per IP, dnsdistin lähtevän liikenteen esto |
 | OVH | domain nxd.fi, DNS-vyöhyke ja DynHost (kodin vaihtuva IP) |
 
-**Portit internetiin:** TCP 80 (Caddy ohjaa HTTPS:ään), TCP 443 (DoH, profiilien lataus, julkinen sivu), TCP 853 (DoT) ja UDP 51820 (WireGuard). Reititin ohjaa nämä miniin; muut portit päättyvät reitittimeen. Palomuuri (ufw) päästää kotiverkosta (192.168.0.0/24) ja VPN-liitännästä (wg0) kaikki portit, joten SSH (22) ja Pi-holen hallinta toimivat vain niistä eivätkä näy internetiin. Lisäksi auki ovat UDP 67 ja 68 DHCP:lle kotiverkon liitännässä sekä portti 53 VPN-liitännässä (DNS VPN-laitteille).
+**Portit internetiin:** TCP 80 (Caddy ohjaa HTTPS:ään), TCP 443 (DoH, profiilien lataus, julkinen sivu), UDP 443 (samat HTTP/3:lla), TCP 853 (DoT) ja UDP 51820 (WireGuard). Reititin ohjaa nämä miniin; muut portit päättyvät reitittimeen. Palomuuri (ufw) päästää kotiverkosta (192.168.0.0/24) ja VPN-liitännästä (wg0) kaikki portit, joten SSH (22) ja Pi-holen hallinta toimivat vain niistä eivätkä näy internetiin. Lisäksi auki ovat UDP 67 ja 68 DHCP:lle kotiverkon liitännässä sekä portti 53 VPN-liitännässä (DNS VPN-laitteille).
 
 **Sisäiset portit** (vain 127.0.0.1): dnsdist 8053 (DoH) ja 8853 (DoT), Pi-hole 53, unbound 5335 sekä dnsdistin tyhjä kuuntelija 5399, joka estää dnsdistiä varaamasta Pi-holen porttia 53.
 
@@ -69,7 +69,7 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
     email markus@nxd.fi                  # Let's Encryptin yhteystieto
     admin unix//run/caddy/admin.sock    # hallinta vain soketissa
     servers {
-        protocols h1 h2                  # ei HTTP/3 (UDP 443 kiinni)
+        protocols h1 h2 h3               # HTTP/3 (QUIC) UDP 443:ssa
         timeouts {
             read_header 10s
             read_body 10s
@@ -90,7 +90,7 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
 }
 
 {$DOMAIN} {                              # dns.nxd.fi
-    log { ... roll_keep_for 24h }
+    log { ... roll_keep_for 24h, roll_interval 1h }
 
     @doh path_regexp ^/dns-[0-9a-f]+$
     handle @doh {
@@ -162,9 +162,19 @@ Säännöt käydään ylhäältä alas, ja ensimmäinen päättävä toiminto (R
 
 - **Laskurit:** rajaylitykset kirjoitetaan noin 10 s välein tiedostoon `/run/dnsdist/ratelimit.stats` (ei kyselyjen sisältöä); ne nollautuvat uudelleenkäynnistyksessä.
 
+- **Päiväsummat:** dnsdist laskee jokaisesta Pi-holen vastauksesta profiilin kyselyt ja estot. Estetty on A-vastaus `0.0.0.0` tai AAAA-vastaus `::` (Pi-holen `NULL`-estotapa); dnsdist 1.9 lukee vastauksen tavut jäsentimellä (`getContent`, `newDNSPacketOverlay`). Luvut pidetään muistissa ja kirjoitetaan minuutin välein ja keskiyöllä tiedostoon `/var/lib/nxd-stats/VVVV-KK-PP.stats`, rivit muotoa `käyttäjä/profiili kyselyt estetyt`, sekä koko palvelun summa `_all`. Uudelleenkäynnistyksessä päivän luvut luetaan tiedostosta. SafeSearch-vastaukset ja rajan takia hylätyt kyselyt eivät ole mukana. Käyttäjä, jolla on `users.lua`:ssa `stats=false` (`set-stats <user> off`), lasketaan vain summaan `_all`. Tiedostoissa ei ole domaineja, kellonaikoja eikä IP-osoitteita.
+
+  Esimerkki tiedostosta `2026-11-05.stats`:
+
+  ```
+  nxd_markus/default 4210 512
+  nxd_public/ads 380 41
+  _all 4590 553
+  ```
+
 ### Pi-hole
 
-Pi-holen ydin on **pihole-FTL**: DNS-palvelin (dnsmasqin pohjalta), joka tarkistaa nimet listoja vasten, pitää välimuistia ja kirjaa kyselyt tietokantaan. Web-käyttöliittymä ja API ovat hallintaa varten, ja niihin pääsee vain kotiverkosta tai VPN:stä.
+Pi-holen ydin on **pihole-FTL**: DNS-palvelin (dnsmasqin pohjalta), joka tarkistaa nimet listoja vasten ja pitää välimuistia. Kyselyjä se ei tallenna (anonyymi tila, ks. Asetukset). Web-käyttöliittymä ja API ovat hallintaa varten, ja niihin pääsee vain kotiverkosta tai VPN:stä.
 
 - **Gravity** lataa estolistat ja kokoaa ne tietokantaan `/etc/pihole/gravity.db` (sunnuntaisin klo 04:36 tai `sudo pihole -g`).
 
@@ -172,7 +182,7 @@ Pi-holen ydin on **pihole-FTL**: DNS-palvelin (dnsmasqin pohjalta), joka tarkist
 
 - **API:** skriptit käyttävät Pi-holen API:a sovellussalasanalla (`data/pihole-api.pass`, root 600; apuskripti `lib/pihole-client.sh`). Sovellussalasana ohittaa 2FA:n tarkoituksella. Ryhmien ja listojen massamuutokset tehdään suoraan SQL:llä: `sudo pihole-FTL sqlite3 /etc/pihole/gravity.db "..."`.
 
-- **Asetukset:** kyselyhistoria 1 vrk (`database.maxDBdays 1`), Pi-holen oma DNSSEC pois (unbound validoi), tekstiloki tyhjenee keskiyöllä (`/etc/logrotate.d/pihole`: daily, rotate 0; tarkista Pi-holen päivityksen jälkeen). Pi-hole v6 ei näytä asiakasnimeä kyselylokissa, joten profiilikohtainen kulutus katsotaan komennolla `usage`.
+- **Asetukset:** anonyymi tila (`misc.privacylevel 3`): kyselyjä ei tallenneta tietokantaan eikä näytetä kyselylokissa, vain nimettömät kokonaislaskurit pidetään muistissa. Tekstiloki pois (`dns.queryLogging false`). Varmuuden vuoksi myös `database.maxDBdays 1` ja tekstilokin tyhjennys keskiyöllä (`/etc/logrotate.d/pihole`: daily, rotate 0; tarkista Pi-holen päivityksen jälkeen). Pi-holen oma DNSSEC pois (unbound validoi). Asetukset ovat pihole.tomlissa eivätkä gitissä. Koska historiaa ei ole, kyselyjen määrät lasketaan dnsdistissä (ks. dnsdist → Päiväsummat).
 
 ### unbound
 
@@ -280,7 +290,31 @@ Mukana ovat vain asiakkaan ryhmään liitetyt säännöt ja listat. Ensimmäinen
 
 - **CNAME-tarkistus:** jos sallittu nimi osoittaa CNAME:lla estettyyn nimeen, koko vastaus estetään. Näin mainosverkko ei pääse läpi naamioitumalla sivuston alinimeksi.
 
-- **Omat sallitut ja estetyt nimet** ovat nyt ryhmissä Default ja ads. Sallintaa ei liitetä ryhmiin security ja kids, koska se ohittaisi suojan. Suunnitelma käyttäjäkohtaisille nimille: profiilille oma ryhmä, johon asiakas liitetään profiilin ryhmän lisäksi.
+- **Ylläpitäjän omat sallinnat ja estot** ovat ryhmissä Default ja ads. Sallintaa ei liitetä ryhmiin security ja kids, koska se ohittaisi suojan. Yksittäisen kids- tai security-profiilin väärän eston voi korjata profiilikohtaisella `allow-domain`-sallinnalla (kysyy vahvistuksen).
+
+- **Omat domainit.** Nimiä voi sallia tai estää kolmella tasolla komennoilla `allow-domain`, `deny-domain`, `del-domain` ja `show-domains`:
+
+  | Kohde | Taso | Pi-hole-ryhmät |
+  |---|---|---|
+  | `<user> <profile>` | yksi profiili | `p_<user>_<profile>` |
+  | `<user> all` | käyttäjän kaikki profiilit | `ud_<user>` (estot), `ua_<user>` (sallinnat) |
+  | `@<account>` | accountin kaikki käyttäjät | `ad_<account>`, `aa_<account>` |
+
+  `example.com` tarkoittaa tarkkaa nimeä ja `*.example.com` nimeä ja kaikkia alinimiä (regex `(\.|^)example\.com$`). Kids- ja security-profiilissa sallinta ohittaa suojan, joten käyttäjä- ja account-tasolla sallintaryhmään (`ua_`, `aa_`) liitetään vain default- ja ads-profiilit; laaja sallinta ei siis avaa nimeä vahingossa kaikille lapsille. Profiilitasolla kids- ja security-profiilin sallinta onnistuu vahvistuksen jälkeen (`(y/n)`); se on tarkoitettu väärien estojen korjaamiseen. Komentoja ajaa vain ylläpitäjä; tulevassa paneelissa sallinnan saa tehdä accountin omistaja, ei lapsi. SafeSearchia (kids) sallinta ei ohita, koska dnsdist vastaa hakukoneiden nimiin ennen Pi-holea. Esto koskee kaikkia profiileja. Enintään 200 sääntöä ryhmää kohden. Profiilin nimi `all` on varattu.
+
+  Toteutus: ensimmäinen sääntö luo ryhmän ja liittää tason profiilien asiakkaat (ECS-osoitteet) siihen suodatusryhmän lisäksi. `add-profile` ja `sync-pihole-clients` liittävät profiilin käyttäjänsä ja accountinsa olemassa oleviin ryhmiin, koska Pi-holen asiakas luodaan niissä uudelleen pelkällä suodatusryhmällä. Pi-holessa sama nimi ja tyyppi on vain yhdellä rivillä, joten tasot ja profiilit jakavat rivin ja eroavat ryhmiltään. Skriptien luomilla riveillä on kommentti `own`; rivi poistetaan vasta, kun mikään ryhmä ei käytä sitä. Käsin tehtyihin riveihin (ylläpitäjän säännöt) skriptit lisäävät tai poistavat vain ryhmän. Muutokset tehdään suoraan `gravity.db`:hen yhdessä transaktiossa, ja `pihole reloadlists` ottaa ne käyttöön. `del-profile`, `del-user` ja `del-account` poistavat tasonsa ryhmät ja käyttämättömät rivit.
+
+  Huomio: Pi-holessa sallinta voittaa aina eston riippumatta ryhmästä ja tasosta. Oma sallinta ohittaa siis estolistat, ja accountin esto ei estä nimeä, jonka käyttäjä tai profiili on sallinut.
+
+  Esimerkki: TV-boksin profiili on default, mutta yksi suoratoistopalvelun nimi on estolistalla.
+
+  ```
+  allow-domain nxd_tv default '*.esimerkki-tv.fi'
+  why nxd_tv default api.esimerkki-tv.fi     → own allow · regex (\.|^)esimerkki-tv\.fi$
+  show-domains nxd_tv default
+  deny-domain nxd_markus all uhkapeli.fi    → estetty kaikissa profiileissa
+  deny-domain @nxd '*.huijaus.fi'           → estetty accountin kaikilla käyttäjillä
+  ```
 
 - **Mistä esto tulee:** `pihole -q <nimi>` kertoo, millä listalla nimi on.
 
@@ -325,7 +359,7 @@ Esimerkki: käyttäjän raja on 40 ja accountin 60. Kumpikin käyttäjän kahdes
 
 ### Yhteysrajat (ufw)
 
-Yhdeltä IP:ltä enintään 200 rinnakkaista yhteyttä portteihin 80, 443 ja 853 ja enintään 120 uutta yhteyttä minuutissa portteihin 443 ja 853. Kotiverkko on poikkeus. Säännöt ovat tiedostoissa `/etc/ufw/before.rules` ja `before6.rules`.
+Yhdeltä IP:ltä enintään 200 rinnakkaista yhteyttä portteihin 80, 443 ja 853 ja enintään 120 uutta yhteyttä minuutissa portteihin 443 ja 853. HTTP/3:lle (UDP 443) samat rajat: yhteysseuranta käsittelee jokaista QUIC-yhteyttä omana yhteytenään, ja uusi yhteys tunnistetaan tilasta `NEW` (TCP:ssä `--syn`). Kotiverkko on poikkeus. Säännöt ovat tiedostoissa `/etc/ufw/before.rules` ja `before6.rules`; portin sallinta on ufw-sääntö (`sudo ufw allow 443/udp`).
 
 ### Aikarajat (Caddy)
 
@@ -345,7 +379,22 @@ Palvelun osoite on asetettu yhteen paikkaan, `/opt/nxd/dns/config.env` (`DOMAIN=
 
 ### DynHost
 
-Kodin julkinen IP voi vaihtua ilman ilmoitusta. `ovh-dyn.sh` tarkistaa sen 5 minuutin välein ja päivittää OVH:n DynHost-tietueen `dns`, jos osoite on muuttunut (vastaus `good` = päivitetty, `nochg` = ennallaan). DynHost-tunnus osaa päivittää vain alinimiä, minkä vuoksi palvelu on alinimessä eikä juuressa. `check` varoittaa (`ovh-dyn`), jos päivitysloki on yli 15 min vanha tai vastaus on virhe. `/var/log/ovh-dyn.log` sisältää vain viimeisimmän vastauksen; IP:n vaihdot (`good`) ja epäonnistumiset kirjataan lisäksi järjestelmälokiin, josta ne näkee komennolla `journalctl -t ovh-dyn` (`no response` = verkko- tai OVH-katkos, `good` = IP vaihtui).
+Kodin julkinen IP voi vaihtua ilman ilmoitusta. `ovh-dyn.sh` tarkistaa sen 5 minuutin välein ja päivittää OVH:n DynHost-tietueen `dns`, jos osoite on muuttunut (vastaus `good` = päivitetty, `nochg` = ennallaan). DynHost-tunnus osaa päivittää vain alinimiä, minkä vuoksi palvelu on alinimessä eikä juuressa. `check` varoittaa (`ovh-dyn`), jos päivitysloki on yli 15 min vanha tai vastaus on virhe. `/var/log/ovh-dyn.log` sisältää vain viimeisimmän vastauksen; IP:n vaihdot (`good`) ja epäonnistumiset kirjataan lisäksi järjestelmälokiin, josta ne näkee komennolla `journalctl -t ovh-dyn` (`good` = IP vaihtui). Journald säilyttää rivit noin vuorokauden.
+
+Epäonnistuessaan skripti tekee pikatestit ja kirjaa ne samalle riville, jotta operaattorin katkoksen erottaa minin omasta viasta:
+
+```
+no response · curl 28 · router ok · internet fail · dns fail
+```
+
+| Kenttä | Merkitys |
+|---|---|
+| `curl` | curlin virhekoodi: `6` nimeä ei löytynyt, `7` yhteys ei auennut, `28` aikakatkaisu |
+| `router` | vastaako reititin (ping oletusyhdyskäytävään) |
+| `internet` | vastaako internet IP-osoitteella (ping 1.1.1.1), eli ilman nimihakua |
+| `dns` | löytyykö `www.ovh.com` koneen omalla nimihaulla (Pi-hole → unbound) |
+
+Tulkinta: `router fail` = vika minin ja reitittimen välillä; `router ok · internet fail` = operaattorin katkos; `internet ok · dns fail` = vika minin DNS:ssä (Pi-hole tai unbound); kaikki `ok` = vika OVH:n päässä.
 
 ### Varmenne
 
@@ -392,19 +441,23 @@ Lokit ovat kansiossa `/var/lib/admin-audit/` (vain root), kiertyvät päivittäi
 
 ## Data, lokit ja ajastukset
 
-Käyttäjädata säilyy enintään 24 tuntia; ylläpitolokit noin 30 vrk; asetukset ja profiilit pysyvästi.
+DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) säilyvät enintään 24 tuntia; ylläpitolokit noin 30 vrk; asetukset ja profiilit pysyvästi.
 
 | Data | Paikka | Säilyy | Miten |
 |---|---|---|---|
-| DNS-kyselyt ja tilastot | `/etc/pihole/pihole-FTL.db` | 1 vrk | `database.maxDBdays 1` |
-| Pi-holen tekstiloki | `/var/log/pihole/` | keskiyöhön | logrotate daily, rotate 0 |
-| Caddyn pääsyloki (IP, polku) | `/var/log/caddy/` | 24 h | `trim-caddy-log` tunneittain |
+| DNS-kyselyt | ei tallenneta | – | `misc.privacylevel 3` (Pi-holen anonyymi tila) |
+| Pi-holen tekstiloki: kyselyt | ei kirjoiteta | – | `dns.queryLogging false` |
+| Pi-holen tekstiloki: kotiverkon DHCP-tapahtumat (laitenimi, MAC, IP) ja dnsmasqin virheet | `/var/log/pihole/pihole.log` | keskiyöhön | logrotate daily, rotate 0 |
+| debug-tilan loki (vain pyydettäessä) | `/run/nxd-debug/` (muisti) | enintään 60 min | dnsdist poistaa ajan umpeuduttua; `debug-user <user> off` heti |
+| Caddyn pääsyloki (IP, polku; DoH-kyselyn `dns`-parametri poistetaan ennen kirjausta) | `/var/log/caddy/` | noin 24 h (enintään 25 h) | Caddy kierrättää lokin tunnin välein (`roll_interval 1h`); `trim-caddy-log` poistaa yli 24 h vanhat kierretyt tiedostot tunneittain |
 | log2ramin levykopio | `/var/hdd.log` | alle 24 h | `trim-caddy-log` poistaa kyselylokit |
 | järjestelmä- ja palomuuriloki | journald | 1 vrk | `journald.conf.d/size.conf` |
 | ylläpitolokit | `/var/lib/admin-audit/` | 23 vrk + 7 vrk kopioissa | logrotate, rotate 22 |
 | automaattiset varmuuskopiot | USB-levy `/mnt/backup` | 7 vrk | `backup-disk` |
 | accountit, profiilit, rajat | `/opt/nxd/dns/data/` | pysyvä |  |
 | rajaylitysten laskurit | `/run/dnsdist/` | uudelleenkäynnistykseen | muistissa |
+| kyselyjen päiväsummat profiileittain (vain numerot) | `/var/lib/nxd-stats/` | 90 vrk | `trim-stats` päivittäin 00:20 |
+| koko palvelun päiväsumma `_all` (anonyymi) | `/var/lib/nxd-stats/` | 400 vrk | `trim-stats` |
 
 ### Ajastetut tehtävät
 
@@ -412,10 +465,13 @@ Käyttäjädata säilyy enintään 24 tuntia; ylläpitolokit noin 30 vrk; asetuk
 |---|---|---|
 | ~3 s | profiilit, rajat ja SafeSearch-IP:t luetaan, jos muuttuneet | dnsdist |
 | 5 min | kodin IP päivitetään OVH:lle | cron: `ovh-dyn.sh` |
-| tunneittain :00 | yli 24 h vanhat Caddy-lokirivit pois | cron: `trim-caddy-log` |
+| tunneittain | Caddy kierrättää pääsylokin | Caddy (`roll_interval 1h`) |
+| tunneittain :00 | yli 24 h vanhat kierretyt Caddy-lokit pois | cron: `trim-caddy-log` |
 | tunneittain :17 | SafeSearch-osoitteet | cron: `safesearch-update.sh` |
 | tunneittain | ylläpitolokit talteen, tiedostovalvonta | systemd: `save-admin-log.timer` |
+| ~1 min ja 00:00 | kyselyjen päiväsummat tiedostoon | dnsdist |
 | 00:00 | Pi-holen tekstiloki tyhjenee | Pi-hole (logrotate) |
+| 00:20 | päiväsummat: profiilirivit yli 90 vrk ja `_all` yli 400 vrk pois | cron: `trim-stats.sh` |
 | ~00–01 | ylläpitolokit kiertyvät | systemd: `logrotate.timer` |
 | ~03:30 | salattu varmuuskopio USB-levylle | systemd: `backup-disk.timer` |
 | ~06–07 | Debianin tietoturvapäivitykset | unattended-upgrades |
@@ -456,6 +512,8 @@ handle @rootpage {
 ```
 
 Fontit (Roboto Condensed otsikoissa, Open Sans tekstissä, osoitteet monospace) ovat palvelimella itsellään (`/srv/public-root/fonts/`, @fontsource-paketeista), joten sivu ei lataa mitään ulkopuolelta eikä kävijöiden IP-osoitteet päädy kolmansille. CSP sallii vain sivun omat inline-tyylit ja -skriptit sekä omat fontit, joten ulkoisen resurssin lisääminen vaatii säännön muutoksen. Sivu on toistaiseksi `noindex` sekä pohjassa (meta) että Caddyn otsakkeessa. Otsikon `nxd<omain>.fi` himmeä osa on sanaleikki NXDOMAIN-vastauksesta.
+
+**Tietosuojateksti** on sivun alaosassa (suomeksi ja englanniksi, `<details>`). Se lupaa: IP-osoite, aika ja profiili kirjataan väärinkäytön estämiseksi ja poistetaan 24 tunnissa; haettuja verkkotunnuksia ei tallenneta; profiileista säilytetään vain päiväkohtaiset kyselyjen ja estojen määrät 90 päivää, ja julkisia profiileja käyttävät kaikki yhdessä, joten luvut eivät liity yksittäiseen käyttäjään; ei evästeitä eikä analytiikkaa. Lupaus perustuu näihin asetuksiin: Caddyn lokisuodatin (`dns`-parametri pois), Pi-holen anonyymi tila, dnsdistin päiväsummat ja `debug-user`, joka ei salli käyttäjää `nxd_public`. Jos jokin näistä muuttuu, teksti päivitetään samalla. Muutos tulee voimaan komennoilla `build-public-page` ja `public-page on`.
 
 ## Varmuuskopiot ja palautus
 
@@ -499,13 +557,13 @@ mkdir files && tar xzf files.tgz -C files
 
 1. Pura kopio kansioon `~/restore`, aseta omistajaksi root (`chown -R root:root`) ja kopioi `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib/caddy`, `/var/lib/admin-audit`, `/etc/cron.d` ja kotihakemisto komennolla `cp -a`. Sitten `systemctl daemon-reload`.
 
-1. Pi-hole: `pihole-FTL --teleporter <zip>`, `pihole -g`, `pihole-FTL --config database.maxDBdays 1`. Jos API ei toimi, luo sovellussalasana uudelleen (Settings → Web interface / API, Expert → Configure app password) tiedostoon `data/pihole-api.pass`.
+1. Pi-hole: `pihole-FTL --teleporter <zip>`, `pihole -g`, `pihole-FTL --config database.maxDBdays 1`, `pihole-FTL --config misc.privacylevel 3`, `pihole-FTL --config dns.queryLogging false`. Jos API ei toimi, luo sovellussalasana uudelleen (Settings → Web interface / API, Expert → Configure app password) tiedostoon `data/pihole-api.pass`.
 
 1. Asenna Go ja xcaddy ja aja `update-caddy`.
 
 1. dnsdist: `override.conf` (`User=_dnsdist`), ryhmä `_dnsdist` ja oikeudet (`data` 750, `users.lua` ja `limits.lua` 640), sitten `sync-dnsdist-cert`.
 
-1. Tarkista palomuurisäännöt (`/etc/ufw/before.rules`), ajastukset (/etc/cron.d/nxd) ja `resolv.conf` (127.0.0.1).
+1. Tarkista palomuurisäännöt (`/etc/ufw/before.rules`), sallitut portit (`sudo ufw status`: 80/tcp, 443/tcp, 443/udp, 853/tcp, 51820/udp; puuttuvat `sudo ufw allow <portti>/<tcp|udp>`), ajastukset (/etc/cron.d/nxd) ja `resolv.conf` (127.0.0.1).
 
 1. USB-levy: luo `/mnt/backup`, lisää fstab-rivi UUID:llä (`lsblk -f`, `noauto,nofail,noatime`) ja testaa `backup-disk`.
 
@@ -517,16 +575,62 @@ Jos `pivpn`-komento puuttuu palautuksen jälkeen, PiVPN:n skriptit kloonataan uu
 
 ## Valvonta ja vianetsintä
 
-Tilannekuva saadaan neljällä näkymällä. Ne vain lukevat olemassa olevia lokeja ja laskureita eivätkä tallenna mitään uutta. Luvut lasketaan 24 tunnin ajalta tai viimeisestä `reset-logs`-nollauksesta (otsikossa `since HH:MM`).
+Tilannekuva saadaan neljällä näkymällä. Ne vain lukevat olemassa olevia lokeja ja laskureita eivätkä tallenna mitään uutta. DNS-kyselyjen määrät tulevat dnsdistin päiväsummista ja koskevat kuluvaa päivää; muut luvut lasketaan 24 tunnin ajalta tai viimeisestä `reset-logs`-nollauksesta (otsikossa `since HH:MM`).
 
 | Näkymä | Mitä näyttää |
 |---|---|
 | `check` | yhteenveto: palvelut, koneen omat DoH-, DoT- ja DNS-testikyselyt, esto, varmenteet, varmuuskopio, tiedostomuutokset, rajaylitykset, kone (muisti ja swap, levy, lämpö, SSD, CPU). Otsikkorivi näyttää verkon (network) ja koneen (machine) tilan erikseen: kaikki kunnossa = `network OK · machine OK`, muuten `network CHECK <syy> · machine CHECK <syy>` |
 | `details` | samat tarkemmin: DoH-virheet ja aktiivisimmat IP:t, DoT-yhteydet, VPN (viimeisin kättely), muu liikenne (3 yleisintä polkua ja IP:tä, HTTP-koodit; koodi 0 = katkaistu ennen pyyntöä, tyypillistä skannereille), turvallisuus yhdellä rivillä (rajaylitykset, pudotetut paketit, tiedostovalvonta), ylläpito (varmuuskopio, varmenteiden voimassaolo), kone (suurimmat muistinkäyttäjät, CPU-, muisti- ja IO-paine, SSD:n kuluminen ja virheet, suurimmat kansiot, lämpö ja kuristus) |
-| `usage [tuntia]` | kyselyt accounteittain ja niiden profiileittain (`OTHER` = ei profiilia, `deleted profiles` = poistettujen profiilien kyselyt) |
+| `usage [päiviä]` | kyselyt ja estoprosentti accounteittain ja niiden profiileittain päiväsummista (oletus tänään; `usage 7` = 7 viimeistä päivää). `TOTAL` = koko palvelu, myös käyttäjät, joilla tilastot ovat pois, ja poistetut profiilit. Kotiverkon laitteista ei ole lukuja, koska ne kysyvät Pi-holelta suoraan |
 | `live [s]` | reaaliaikainen virta: DoH-määrät jaksoittain, muut web-pyynnöt, DoT-yhteydet, VPN-kättelyt, palomuurin pudotukset (FW), rajaylitykset (LIMIT), SSH, sudo, tiedostomuutokset (FILE) ja dnsdistin estetyt yhteydet ulos (OUT) |
 
 IP-osoitteiden perässä on tunniste käänteisestä DNS-hausta (`home`, operaattori tai palvelu; apuskripti `ip-tag`). Koneen omalla näytöllä `live` ajetaan tmuxissa, jotta historiaa voi vierittää (`PageUp`); SSH-yhteydellä tmuxia ei tarvita.
+
+### Miksi nimi estettiin (`why`)
+
+Kun profiilin käyttäjä kertoo, että sivu tai sovellus ei toimi, `why <user> <profile> <domain>` kertoo kerroksittain, mistä profiilin vastaus tulee. Koska Pi-hole ei tallenna kyselyjä, komento ei katso historiaa vaan kysyy asian nyt:
+
+- **group:** profiilin Pi-hole-ryhmät (`gravity.db`, kuten `show-profile`).
+- **own allow / own deny:** omat sallinnat ja estot (tarkka nimi tai regex), jotka osuvat nimeen ja kuuluvat profiilin ryhmiin. Tieto tulee Pi-holen API-hausta (`/api/search/<domain>`), joka tunnistaa myös alinimet ja regex-säännöt.
+- **lists:** estolistat, jotka sisältävät nimen tai sen ylemmän domainin (adblock-muoto `||esimerkki.fi^`) ja kuuluvat profiilin ryhmiin. Näkyy kaksi ensimmäistä ja lukumäärä.
+- **safesearch:** kids-profiilissa, vastasiko dnsdist hakukoneen SafeSearch-osoitteella.
+- **answer:** todellinen vastaus koko ketjun läpi profiilin DoT-nimellä (Caddy → dnsdist → Pi-hole), joten rajat ja SafeSearch ovat mukana. Kysely näkyy profiilin päiväsummissa.
+- **reason:** päätelmä Pi-holen järjestyksessä: oma esto, estolista, sallintasääntö tai ei sääntöä.
+
+Esimerkki:
+
+```
+why nxd_markus/default ib.adnxs.com
+  group      · Default
+  own allow  · -
+  own deny   · -
+  lists      · popupads.txt, big.oisd.nl (+1)
+  safesearch · -
+  answer     · 0.0.0.0 (blocked)
+  reason     · blocklist
+```
+
+Jos sivu ei toimi mutta syyllistä nimeä ei tiedetä, `why` ei auta: silloin tarvitaan debug-tila.
+
+### Debug-tila
+
+Debug-tila kirjaa yhden käyttäjän kyselyt (kaikki profiilit) rajatuksi ajaksi, jotta näkee, mikä nimi rikkoo sovelluksen. Tila kytketään päälle vain käyttäjän pyynnöstä.
+
+1. `debug-user nxd_tv 15` (oletus 15 min, enintään 60). Komento kirjoittaa käyttäjän ja päättymisajan tiedostoon `data/debug.lua`; dnsdist lukee sen 3 sekunnissa.
+1. Käyttäjä toistaa ongelman (avaa sovelluksen).
+1. `debug-log nxd_tv` näyttää kyselyt reaaliajassa:
+
+   ```
+   10:21:03 default A api.esimerkki-tv.fi blocked
+   10:21:03 default HTTPS api.esimerkki-tv.fi blocked
+   10:21:04 default A cdn.esimerkki-tv.fi ok
+   ```
+
+   Tulos on `ok`, `blocked` (Pi-hole esti), `safesearch` (kids, dnsdist vastasi) tai `refused (limit)` (nopeusraja).
+1. `why nxd_tv default api.esimerkki-tv.fi` kertoo syyn, ja tarvittaessa `allow-domain`.
+1. `debug-user nxd_tv off` lopettaa tilan ja poistaa lokin heti.
+
+Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuuskopioissa. dnsdist sulkee ja poistaa sen, kun aika umpeutuu; enintään 5 000 riviä. Muiden käyttäjien kyselyjä ei kirjata. Tietosuojan kannalta debug-tila on ainoa poikkeus siihen, ettei kysyttyjä nimiä tallenneta, ja se on aina käyttäjän pyytämä ja määräaikainen. Käyttäjälle `nxd_public` sitä ei voi kytkeä: julkisia profiileja käyttävät kaikki yhdessä, ja julkinen sivu lupaa, ettei haettuja nimiä tallenneta.
 
 ### check-varoitukset
 
@@ -644,18 +748,25 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `add-account <email> [id]` | uusi account (id luodaan, jos ei annettu) |
 | `show-accounts`, `show-account <account>` | accountit: käyttö, rajat, käyttäjät |
 | `set-quota <account> <users> <profiles>` | enimmäismäärät (ei alle nykyisen käytön) |
+| `set-stats <user> on\|off` | käyttäjän päiväsummat päälle tai pois; `off` poistaa myös tallennetut summat |
 | `del-account <account>` | poisto, kun käyttäjät on poistettu |
 | `add-user <account> <nimi> [qps]` tai `add-user <id> [qps]` | uusi käyttäjä + profiilit default ja none |
 | `show-users`, `show-user <user>` | käyttäjät, rajat, profiilit ja ECS-osoitteet |
 | `del-user <id>` | poistaa käyttäjän, profiilit ja rajan |
 | `add-profile <user> [profiili]` | uusi profiili (oletus default) |
 | `del-profile <user> <profiili>` | poistaa profiilin (ei viimeistä) |
+| `allow-domain <kohde> <domain>` | oma sallinta (`*.nimi` = alinimineen); kohde `<user> <profiili>`, `<user> all` tai `@<account>`; käyttäjä- ja account-tasolla vain default- ja ads-profiilit, kids- ja security-profiili kysyy vahvistuksen |
+| `deny-domain <kohde> <domain>` | oma esto (kaikki profiilit) |
+| `del-domain <kohde> <domain>` | poistaa tason oman sallinnan ja eston |
+| `show-domains <kohde>` | tason omat säännöt |
 | `show-profile <user> <profiili>` | asennuslinkit (salaisia) |
 | `rotate-doh-path`, `rotate-dot-name`, `rotate-download-path <user> <profiili>` | uusi salainen arvo, profiili asennetaan uudelleen |
 | `update-profile <user> <profiili>`, `update-all-profiles` | iOS-profiilien uudelleenrakennus |
 | `sync-pihole-clients` | korjaa Pi-holen asiakasrivit `users.lua`:n mukaisiksi |
 | `rate-limit` | näyttää rajat; `rate-limit <user>\|@<account>\|ip <qps>` asettaa, `0` poistaa |
-| `check`, `details`, `usage [h]`, `live [s]` | valvonta |
+| `check`, `details`, `usage [päiviä]`, `live [s]` | valvonta |
+| `why <user> <profile> <domain>` | miksi nimi estetään tai sallitaan profiililla |
+| `debug-user <user> [min\|off]`, `debug-log <user>` | käyttäjän kyselyt muistiin rajatuksi ajaksi (oletus 15, enintään 60 min); näkymä reaaliajassa |
 | `check-ports`, `reset-logs` | avoimet portit; laskurien nollaus |
 | `file-check [accept]` | muuttuneet tiedostot; hyväksy nykytila |
 | `backup-disk`, `sudo backup-infra` | varmuuskopio levylle; salasanalla salattu kopio |
@@ -719,7 +830,7 @@ Kuljetukseen on kaksi päätapaa:
 | Yhteys | avataan kättelyllä, sitten tavuvirta molempiin suuntiin | ei yhteyttä; yksittäisiä paketteja |
 | Luotettavuus | kadonnut data lähetetään uudelleen, järjestys säilyy | paketti voi kadota; sovellus hoitaa itse |
 | Nopeus | kättely maksaa yhden edestakaisen matkan | nopea yksittäisiin kysymyksiin |
-| Tässä palvelussa | DoH (443), DoT (853), SSH | tavallinen DNS (53), WireGuard (51820), myöhemmin HTTP/3 |
+| Tässä palvelussa | DoH (443), DoT (853), SSH | tavallinen DNS (53), WireGuard (51820), HTTP/3 (443) |
 
 Protokollat ovat kerroksittain kuin kirjekuoret toistensa sisällä. DoH-kysely on DNS-viesti HTTP-pyynnön sisällä, se TLS:n sisällä, se TCP:n sisällä ja se IP-paketin sisällä. Kerroksiin viitataan numeroilla: **layer 4** on kuljetus (TCP, UDP) ja **layer 7** sovellus (HTTP, DNS). Caddy toimii DoH:lle layer 7:ssä ja DoT:lle layer 4:ssä (ks. Reverse proxy).
 
@@ -803,7 +914,7 @@ puhelin ──DoH /dns-a1b2…──> Caddy ──> dnsdist
                           ──> unbound (ilman ECS:ää) ──> internet
 ```
 
-Pi-hole käsittelee ECS-osoitetta asiakkaan osoitteena: valitsee ryhmän ja laskee tilastot sen mukaan. Pi-hole ei lähetä ECS:ää eteenpäin unboundille, joten keksitty osoite ei vuoda internetiin.
+Pi-hole käsittelee ECS-osoitetta asiakkaan osoitteena ja valitsee ryhmän sen mukaan. Pi-hole ei lähetä ECS:ää eteenpäin unboundille, joten keksitty osoite ei vuoda internetiin.
 
 Saman voi tehdä käsin, mikä on kätevä testi: `dig @127.0.0.1 +subnet=10.200.7.3/32 example.com` kysyy Pi-holelta kuin kyseinen profiili. Esimerkiksi kids-profiilin estojen testaus tehtiin näin.
 
@@ -984,7 +1095,7 @@ Tilakoodeja, jotka näkyvät `details`-näkymässä:
 
 **HTTP/1.1** käsittelee yhdessä yhteydessä yhden pyynnön kerrallaan. **HTTP/2** kuljettaa monta pyyntöä rinnakkain samassa yhteydessä (*multiplexing*), joten puhelin voi lähettää sivun latautuessa kymmeniä DNS-kyselyjä yhtä aikaa avaamatta uusia yhteyksiä. Caddy puhuu dnsdistille **h2c**:tä eli HTTP/2:ta ilman TLS:ää, koska yhteys kulkee vain koneen sisällä.
 
-**HTTP/3** käyttää UDP:n päällä kulkevaa QUIC-protokollaa: kättely on nopeampi, ja yhteys säilyy, kun puhelin vaihtaa wifistä mobiiliverkkoon. UDP 443 on toistaiseksi kiinni, joten Caddy tarjoaa vain HTTP/1.1:tä ja HTTP/2:ta.
+**HTTP/3** käyttää UDP:n päällä kulkevaa QUIC-protokollaa: kättely on nopeampi, ja yhteys säilyy, kun puhelin vaihtaa wifistä mobiiliverkkoon. Caddy tarjoaa HTTP/3:a UDP 443:ssa ja kertoo siitä jokaisessa HTTPS-vastauksessa otsakkeella `alt-svc: h3=":443"`. Selain kokeilee HTTP/3:a seuraavalla kerralla ja palaa HTTP/2:een, jos UDP ei pääse läpi. iPhonen ja macOSin DoH-profiilit käyttivät mittauksessa 4.11.2026 HTTP/2:ta (Caddyn lokissa `HTTP/2.0`), kun HTTP/3 ei vielä ollut käytössä. Caddy välittää kyselyn dnsdistille samalla tavalla protokollasta riippumatta, joten profiilin tunnistus ja rajat toimivat samoin.
 
 ### DoH ja DoT
 
@@ -1003,7 +1114,7 @@ DoH-kysely voidaan lähettää kahdella tavalla:
 - **POST:** DNS-viesti kulkee pyynnön rungossa (esimerkki edellä). Runko ei päädy Caddyn lokiin.
 - **GET:** DNS-viesti on koodattu osoitteeseen, esimerkiksi `/dns-a1b2…?dns=AAABAAABAAAAAAAAA3d3dwN5bGUCZmkAAAEAAQ`. Merkkijono on base64url-koodattu DNS-kysely, josta kysytty nimi (`www.yle.fi`) on helppo purkaa. GET toimii HTTP-välimuistien kanssa.
 
-Mittauksessa 4.11.2026 Caddyn lokin DoH-kyselyt tulivat GETinä (HTTP/2, ilman User-Agent-otsaketta); palvelun DoH-asiakkaat ovat iOS- ja macOS-profiileja. Kysytyt nimet päätyvät siis Caddyn lokiin, kunnes lokiin lisätään suodatin, joka poistaa `dns`-parametrin. Ennen sitä palvelu ei voi luvata, ettei kyselyjä tallenneta.
+Mittauksessa 4.11.2026 Caddyn lokin DoH-kyselyt tulivat GETinä (HTTP/2, ilman User-Agent-otsaketta); palvelun DoH-asiakkaat ovat iOS- ja macOS-profiileja. Siksi Caddyn lokiasetuksessa on suodatin (`format filter`, `request>uri query { delete dns }`), joka poistaa `dns`-parametrin ennen kuin rivi kirjoitetaan. Lokiin jää polku (profiilin tunniste) ja IP, ei kysyttyä nimeä.
 
 Androidin Yksityinen DNS hyväksyy vain nimen, ei polkua, joten DoT:ssa profiili tunnistetaan nimestä. Laite yhdistää osoitteeseen `<hex>.dns.nxd.fi:853`, nimi selviää CNAME:n kautta osoitteeksi `dns.nxd.fi`, ja nimi kulkee ClientHellon SNI:ssä. iPhone tukee molempia, mutta iOS-profiili käyttää DoH:ta, koska polku on salattu.
 
@@ -1069,7 +1180,7 @@ sisäinen                    reititin muuttaa       internet näkee
 vastaus 61001       ──>     taulukosta: .0.42:50001
 ```
 
-Internetistä alkavaa yhteyttä reititin ei osaa ohjata minnekään, koska taulukossa ei ole riviä. Siksi tarvitaan **porttiohjaus**: TCP 80, 443 ja 853 sekä UDP 51820 → mini (192.168.0.99). Kaikki muut portit päättyvät reitittimeen.
+Internetistä alkavaa yhteyttä reititin ei osaa ohjata minnekään, koska taulukossa ei ole riviä. Siksi tarvitaan **porttiohjaus**: TCP 80, 443 ja 853 sekä UDP 443 ja 51820 → mini (192.168.0.99). Kaikki muut portit päättyvät reitittimeen.
 
 Kun kotiverkon laite käyttää DoH-profiilia, se yhdistää julkiseen osoitteeseen, ja reititin kääntää yhteyden takaisin sisäverkkoon miniin (*NAT loopback* eli hairpin). Siksi profiili toimii samalla tavalla kotona ja muualla.
 
@@ -1173,7 +1284,7 @@ Palvelut ajetaan omina käyttäjinään (esim. `_dnsdist`, `caddy`, `unbound`), 
 |---|---|
 | `config.env` | `DOMAIN` |
 | `scripts/users/` | account-, käyttäjä-, profiili-, rate-limit-, rotate-, update- ja sync-skriptit, usage |
-| `scripts/check/` | check, details, check-ports, reset-logs |
+| `scripts/check/` | check, details, check-ports, reset-logs, why |
 | `scripts/system/` | varmuuskopiot, update-caddy, sync-dnsdist-cert, ovh-dyn.sh, trim-caddy-log, save-admin-log, file-check, live, ip-tag, commands, julkisen sivun skriptit ja pohja, safesearch-update.sh |
 | `scripts/lib/` | yhteiset apuskriptit: check-osat, Pi-hole-asiakas (`pihole-client.sh`), käyttäjänimen tulkinta (`resolve-user.inc`), live-näkymän turvarivit, rajaylitysten laskenta (ratelimit.inc) |
 | `data/users.lua` | profiilit (root:_dnsdist 640) |
@@ -1202,7 +1313,7 @@ Palvelut ajetaan omina käyttäjinään (esim. `_dnsdist`, `caddy`, `unbound`), 
 | `/etc/systemd/journald.conf.d/size.conf` | journal 1 vrk |
 | `/etc/logrotate.d/pihole`, `admin-audit` | lokien kierto |
 | `/etc/log2ram.conf` | RAM-lokit 256 MB |
-| `/etc/tmpfiles.d/dnsdist-stats.conf` | luo `/run/dnsdist` käynnistyksessä |
+| `/etc/tmpfiles.d/dnsdist-stats.conf` | luo `/run/dnsdist` ja `/var/lib/nxd-stats` (`_dnsdist`, 0750) |
 
 ### Muut
 
@@ -1216,6 +1327,7 @@ Palvelut ajetaan omina käyttäjinään (esim. `_dnsdist`, `caddy`, `unbound`), 
 | `/var/lib/admin-audit/` | `auth.log`, `files.log`, `backup.status` |
 | `/var/log/caddy/`, `/var/log/ovh-dyn.log` | Caddyn pääsyloki, DynHost-loki |
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
+| `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |
 | `/usr/local/src/pivpn` | PiVPN:n skriptit (git-klooni; `/opt/pivpn` ja `/usr/local/bin/pivpn` ovat linkkejä tänne) |
 | `/mnt/backup` | USB-levyn liitoskohta varmuuskopion ajaksi |
 | `/opt/nxd/repo` | git-repon klooni (vain luku), josta deploy kopioi tiedostot |

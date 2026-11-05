@@ -2,7 +2,7 @@
     email markus@nxd.fi
     admin unix//run/caddy/admin.sock
     servers {
-        protocols h1 h2
+        protocols h1 h2 h3
         timeouts {
             read_header 10s
             read_body 10s
@@ -28,6 +28,13 @@
             roll_size 10mb
             roll_keep 10
             roll_keep_for 24h
+            roll_interval 1h
+        }
+        format filter {
+            wrap json
+            request>uri query {
+                delete dns
+            }
         }
     }
     @doh path_regexp ^/dns-[0-9a-f]+$

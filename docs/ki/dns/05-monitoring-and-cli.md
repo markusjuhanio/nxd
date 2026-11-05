@@ -9,6 +9,13 @@ related_files:
   - dns/scripts/check/check-details.sh
   - dns/scripts/check/check-ports.sh
   - dns/scripts/system/commands.sh
+  - dns/scripts/users/usage.sh
+  - dns/scripts/users/set-stats.sh
+  - dns/scripts/lib/stats.inc
+  - dns/scripts/check/why.sh
+  - dns/scripts/check/debug-user.sh
+  - dns/scripts/check/debug-log.sh
+  - dns/scripts/system/trim-stats.sh
 ---
 
 # Monitoring, Diagnostics & CLI Reference
@@ -21,7 +28,10 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 | --- | --- | --- |
 | `check` | System Health | Fast health probe: daemon states, synthetic queries, cert windows, backups, hardware. Header shows two states: `network OK · machine OK`, or `CHECK <flags>` per side (machine flags: `memory`, `swap`, `disk`, `log-space`, `temp`, `load`, `cpu-wait`, `ssd`). New warnings: `swap` (>100 MB), `cpu-wait` (PSI avg300 >= 10), `ssd` (life <80%, SMART errors, >60°C, or any reallocation/program/erase failure). Rows: Memory + swap, CPU idle + wait, Top, SSD. |
 | `details` | Diagnostic Detail | Compact deep view: DoH speed/errors/top IPs, DoT, DNS block rate, VPN last handshake, non-DoH traffic (top 3 paths/IPs), security + upkeep on one line each (expanded only on problems), MACHINE (top memory users, CPU/memory/IO pressure, SSD wear and errors, largest dirs, temp and throttling). Rewritten layout with `row()` helper; label width (`LW`) set per section for phone-width fit (~48 columns). |
-| `usage [hrs]` | Multi-Tenant Metering | Query counts per account and per profile over trailing `hrs` (default 24h). |
+| `usage [days]` | Multi-Tenant Metering | Query counts and block % per account and profile from dnsdist daily sums (`dns/scripts/lib/stats.inc`); default today, `usage N` = last N days; `TOTAL` = `_all` (incl. stats-off users and deleted profiles). LAN clients querying Pi-hole directly are not counted. |
+| `why <user> <profile> <domain>` | Troubleshooting | Explains a profile's answer without query history (`dns/scripts/check/why.sh`): profile groups from `gravity.db`; own allow/deny and blocklist hits from the Pi-hole API `/api/search/<domain>?partial=false` (handles subdomains of `||domain^` list entries and regex rules), filtered to the profile's group ids; live answer via the profile's DoT name (`dig +tls +tls-hostname`, full chain incl. SafeSearch and limits; counts in the profile's daily stats); SafeSearch = kids profile and answer IP in `data/safesearch.lua`. Never prints DoH paths or DoT names. |
+| `debug-user <user> [min\|off]`, `debug-log <user>` | Troubleshooting | User-started, time-limited query log (default 15, max 60 min): `data/debug.lua` (`["<user>"] = <expiry epoch>`, root:_dnsdist 640, re-read every 3 s); dnsdist `debugLog` writes `HH:MM:SS profile TYPE name result` (`ok`, `blocked`, `safesearch`, `refused (limit)`) to `/run/nxd-debug/<user>.log` (tmpfs, `_dnsdist` 0750), max 5000 lines, closes and deletes it on expiry; `off` deletes it at once. Only exception to "query names are not stored". |
+| `set-stats <user> on\|off` | Privacy | Toggles `stats=false` on the user's `users.lua` rows; `off` also removes the user's rows from past daily files. |
 | `live [sec]` | Real-Time Stream | Streaming multiplexer: live DNS queries, firewall packet drops, rate limit triggers, sudo invocations. |
 
 ## 2. Alarm Flag Matrix (`check`)
@@ -120,3 +130,12 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 - `backup-disk`: Execute asymmetric `age` encrypted backup to USB drive.
 - `backup-infra`: Generate symmetric `gpg` encrypted backup archive to home directory.
 - `commands`: List all available administrative CLI commands.
+
+## Daily query stats
+
+- dnsdist counts every Pi-hole answer per profile (`user/profile`) and for the whole service (`_all`); blocked = A `0.0.0.0` or AAAA `::` (Pi-hole `NULL` mode), read with `dr:getContent()` + `newDNSPacketOverlay` (dnsdist 1.9 has no `parseARecord`).
+- Written every 60 s and at midnight to `/var/lib/nxd-stats/YYYY-MM-DD.stats` (`<key> <queries> <blocked>`); today's file is reloaded on restart. SafeSearch spoofs and refused queries are not counted. No names, times or IPs.
+- `stats=false` users count only into `_all`; rows of removed or stats-off users are dropped from today's file on the next write and from past files by `stats_drop` (`del-profile`, `set-stats off`).
+- Retention (`trim-stats.sh`, cron 00:20): per-profile rows 90 days, `_all` 400 days.
+- Pi-hole runs at `misc.privacylevel 3` with `dns.queryLogging false`, so these files are the only query counts; `details` DNS line shows today's `_all`.
+

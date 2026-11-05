@@ -9,6 +9,11 @@ related_files:
   - dns/scripts/users/add-profile.sh
   - dns/scripts/users/sync-pihole-clients.sh
   - dns/scripts/system/safesearch-update.sh
+  - dns/scripts/lib/own-domains.inc
+  - dns/scripts/users/allow-domain.sh
+  - dns/scripts/users/deny-domain.sh
+  - dns/scripts/users/del-domain.sh
+  - dns/scripts/users/show-domains.sh
 ---
 
 # Data Model, Profiles & Filtering Mechanics
@@ -91,6 +96,14 @@ Incoming ECS Query -> [1. Local Whitelist (Match -> ALLOW)]
                    -> [5. Clean Pass -> unbound :5335]
 ```
 - **Syntax Rules**: Adblock syntax `||example.com^` matches apex and all subdomains; hosts-file syntax `0.0.0.0 example.com` matches exact FQDN only.
+
+### Own Domains (profile, user, account)
+- Commands: `allow-domain`, `deny-domain`, `del-domain`, `show-domains`; target `<user> <profile>` | `<user> all` | `@<account>`; `example.com` = exact (types 0/1), `*.example.com` = regex `(\.|^)example\.com$` (types 2/3). Max 200 rules per group. Profile name `all` is reserved (`add-profile` refuses it).
+- Groups: profile `p_<user>_<profile>`; user `ud_<user>` (deny, all the user's profiles) and `ua_<user>` (allow, only default/ads profiles); account `ad_<account>` / `aa_<account>` (same split). Allow at user/account level never links kids/security profiles; at profile level a kids/security allow asks for `(y/n)` confirmation (false-positive fixes by the admin). SafeSearch is not bypassed by an allow (dnsdist spoofs before Pi-hole).
+- Membership: `own_add` links the level's current clients; `pihole-client.sh add` recreates a client with only its filter group (`dns/scripts/lib/pihole-client.sh:28-32`), so `add-profile` and `sync-pihole-clients` call `own_link_profile` afterwards (`sync-pihole-clients` also skips own groups when picking the filter group).
+- `domainlist` is `UNIQUE(domain, type)` and an insert trigger adds group 0 (Default): new rows get comment `own` and group 0 is removed from them; existing rows (also admin rows) only get a group linked/unlinked. Rows with comment `own` and no groups are deleted.
+- Direct SQL on `gravity.db` in one transaction (`dns/scripts/lib/own-domains.inc`), then `pihole reloadlists`. `del-profile`, `del-user` and `del-account` drop their level's groups and unused `own` rows.
+- Pi-hole allow beats deny regardless of group or level (an account deny does not block a name a user or profile allowed).
 
 ## 5. Kids SafeSearch Engine Spoofing
 

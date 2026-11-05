@@ -15,4 +15,8 @@ for n in $PROFS; do
   echo yes | /usr/local/sbin/del-profile.sh "$USR" "$n" || { echo "stopped: could not delete $n"; exit 1; }
 done
 if grep -q "^ *$USR = " /opt/nxd/dns/data/limits.lua 2>/dev/null; then /usr/local/sbin/rate-limit.sh "$USR" 0 >/dev/null; fi
+# user-level own domains (groups ua_/ud_)
+. /opt/nxd/dns/scripts/lib/own-domains.inc
+LEVEL=user
+if own_has_groups; then own_drop && pihole reloadlists >/dev/null; fi
 echo "user $USR deleted."

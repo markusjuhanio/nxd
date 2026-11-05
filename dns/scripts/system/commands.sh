@@ -21,6 +21,8 @@ USERS
    delete all profiles of user
  rate-limit [user|@account|ip] [qps]
    limit per user, @account or IP (0 = none)
+ set-stats <user> on|off
+   daily usage counts (off deletes them)
 
 PROFILES
  show-profile <user> <profile>
@@ -31,6 +33,17 @@ PROFILES
    delete a profile
  sync-pihole-clients
    set Pi-hole client rows
+
+OWN DOMAINS (*.name = with subdomains)
+ target: <user> <profile> | <user> all | @<account>
+ allow-domain <target> <domain>
+   allow (user/account: default and ads only; kids/security profile asks first)
+ deny-domain <target> <domain>
+   block (all profiles)
+ del-domain <target> <domain>
+   remove own allow and block
+ show-domains <target>
+   list own rules of that level
 
 SECRETS (rotate)
  rotate-doh-path <user> <profile>
@@ -45,9 +58,15 @@ CHECKS
  check
    status overview
  details
-   usage and security details
- usage [hours]
-   usage per account and profile
+   usage (today) and security details
+ usage [days]
+   queries per account and profile (default today)
+ why <user> <profile> <domain>
+   why a domain is blocked or allowed
+ debug-user <user> [minutes|off]
+   log the user's queries to RAM (default 15, max 60 min)
+ debug-log <user>
+   show the debug log live
  live [seconds]
    real-time traffic and security events
  check-ports

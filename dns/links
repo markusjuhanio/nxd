@@ -1,3 +1,7 @@
+/usr/local/bin/allow-domain|/opt/nxd/dns/scripts/users/allow-domain.sh
+/usr/local/bin/deny-domain|/opt/nxd/dns/scripts/users/deny-domain.sh
+/usr/local/bin/del-domain|/opt/nxd/dns/scripts/users/del-domain.sh
+/usr/local/bin/show-domains|/opt/nxd/dns/scripts/users/show-domains.sh
 /usr/local/bin/add-account|/opt/nxd/dns/scripts/users/add-account.sh
 /usr/local/bin/add-profile|/opt/nxd/dns/scripts/users/add-profile.sh
 /usr/local/bin/add-user|/opt/nxd/dns/scripts/users/add-user.sh
@@ -16,6 +20,7 @@
 /usr/local/bin/rotate-dot-name|/opt/nxd/dns/scripts/users/rotate-dot-name.sh
 /usr/local/bin/rotate-download-path|/opt/nxd/dns/scripts/users/rotate-download-path.sh
 /usr/local/bin/set-quota|/opt/nxd/dns/scripts/users/set-quota.sh
+/usr/local/bin/set-stats|/opt/nxd/dns/scripts/users/set-stats.sh
 /usr/local/bin/show-account|/opt/nxd/dns/scripts/users/show-account.sh
 /usr/local/bin/show-accounts|/opt/nxd/dns/scripts/users/show-accounts.sh
 /usr/local/bin/show-profile|/opt/nxd/dns/scripts/users/show-profile.sh
@@ -28,6 +33,9 @@
 /usr/local/bin/update-caddy.sh|/opt/nxd/dns/scripts/system/update-caddy.sh
 /usr/local/bin/update-profile|/opt/nxd/dns/scripts/users/update-profile.sh
 /usr/local/bin/usage|/opt/nxd/dns/scripts/users/usage.sh
+/usr/local/bin/why|/opt/nxd/dns/scripts/check/why.sh
+/usr/local/bin/debug-user|/opt/nxd/dns/scripts/check/debug-user.sh
+/usr/local/bin/debug-log|/opt/nxd/dns/scripts/check/debug-log.sh
 /usr/local/sbin/add-account.sh|/opt/nxd/dns/scripts/users/add-account.sh
 /usr/local/sbin/add-profile.sh|/opt/nxd/dns/scripts/users/add-profile.sh
 /usr/local/sbin/add-user.sh|/opt/nxd/dns/scripts/users/add-user.sh

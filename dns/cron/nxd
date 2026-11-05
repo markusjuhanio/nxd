@@ -3,3 +3,4 @@
 0 * * * * root /usr/local/sbin/trim-caddy-log.sh
 */5 * * * * root /opt/nxd/dns/scripts/system/ovh-dyn.sh >/dev/null 2>&1
 17 * * * * root /opt/nxd/dns/scripts/system/safesearch-update.sh >/dev/null 2>&1
+20 0 * * * root /opt/nxd/dns/scripts/system/trim-stats.sh

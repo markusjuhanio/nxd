@@ -29,6 +29,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 | --- | --- | --- | --- |
 | **Public Inbound** (WAN forwarded) | `TCP 80` | Caddy | HTTP -> HTTPS redirect. |
 | | `TCP 443` | Caddy | DoH termination, iOS mobileconfig downloads, static root. |
+| | `UDP 443` | Caddy | HTTP/3 (QUIC) for DoH and the pages (`protocols h1 h2 h3`, advertised with `alt-svc`). |
 | | `TCP 853` | Caddy | DoT SNI passthrough (layer4). |
 | | `UDP 51820` | WireGuard (PiVPN) | Administrative & mobile secure VPN tunnel. |
 | **LAN / VPN Inbound** | `TCP 22` | OpenSSH | Limited to `192.168.0.0/24` & `10.233.34.0/24`. |

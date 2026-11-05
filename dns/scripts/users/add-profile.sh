@@ -15,6 +15,7 @@ ACCOUNTS=/opt/nxd/dns/data/accounts.lua
 
 [[ "$USR" =~ ^[a-z0-9_]+$ && "$PROF" =~ ^[a-z0-9]+$ ]] \
   || { echo "use only a-z and 0-9 in names" >&2; exit 1; }
+[ "$PROF" != all ] || { echo "\"all\" is reserved (user-level own domains)" >&2; exit 1; }
 if grep -q "user=\"$USR\", profile=\"$PROF\"" "$USERS"; then
   echo "profile $PROF already exists" >&2; exit 1
 fi
@@ -76,6 +77,9 @@ case "$PROF" in
   *) GRP=none ;;
 esac
 /opt/nxd/dns/scripts/lib/pihole-client.sh add "${ECS%/32}" "$GRP" "$USR/$PROF"
+# join the user's and account's own-domain groups, if they exist
+. /opt/nxd/dns/scripts/lib/own-domains.inc
+[ "$(own_link_profile "$USR" "$PROF")" = 0 ] || pihole reloadlists >/dev/null
 
 echo "profile $PROF added to user $USR (ECS $ECS)"
 echo "Pi-hole group: $GRP"

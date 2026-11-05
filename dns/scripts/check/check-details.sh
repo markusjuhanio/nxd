@@ -62,9 +62,9 @@ DOTIPS=$(printf '%s\n' "$DOTL" | grep -oP 'SRC=\K\S+' | sort | uniq -c | sort -r
 DOTOPEN=$(ss -tnH state established '( sport = :853 )' | awk '$4 !~ /^127\.0\.0\.1:/' | wc -l)
 DOTBLK=$(journalctl _TRANSPORT=kernel --since "$SINCE_DATE" | grep 'UFW BLOCK' | grep -c 'DPT=853')
 
-# Pi-hole
-PH=$(pihole-FTL sqlite3 /etc/pihole/pihole-FTL.db "select count(*), coalesce(sum(status in (1,4,5,6,7,8,9,10,11,15,16)),0) from queries where timestamp>$SINCE;" 2>/dev/null)
-PHQ=${PH%%|*}; PHB=${PH##*|}
+# DNS: today's counts from dnsdist (Pi-hole keeps no query history)
+. /opt/nxd/dns/scripts/lib/stats.inc
+read -r PHQ PHB < <(awk '$1 == "_all" { print $2, $3 }' "$STATS_TODAY" 2>/dev/null) || true
 PHPCT=$(awk -v q="${PHQ:-0}" -v b="${PHB:-0}" 'BEGIN{ if (q>0) printf "%.0f%%", b/q*100; else print "-" }')
 
 # VPN
@@ -130,7 +130,7 @@ echo
 echo "DOT · $DOTN $(pl "$DOTN" conn conns) · $DOTOPEN active$([ "$DOTBLK" -gt 0 ] && echo " · $DOTBLK blocked")"
 [ -n "$DOTIPS" ] && echo "$DOTIPS" | ipl
 echo
-echo "DNS · $(kfmt "${PHQ:-0}") q · blocked $PHPCT"
+echo "DNS · today · $(kfmt "${PHQ:-0}") q · blocked $PHPCT"
 echo "VPN · $WGN $(pl "$WGN" peer peers) · $WGACT active · $WGAGO"
 echo
 echo "OTHER · $OREQ req · $ONIP $(pl "$ONIP" IP IPs)"

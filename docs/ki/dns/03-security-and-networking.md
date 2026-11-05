@@ -19,7 +19,7 @@ Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system s
 
 | Boundary | Mechanism / Rule | Enforcement Point |
 | --- | --- | --- |
-| **WAN Exposure** | Exposed: `TCP 80`, `443`, `853` (Caddy) and `UDP 51820` (WireGuard). | Gateway port forwarding + ufw. |
+| **WAN Exposure** | Exposed: `TCP 80`, `443`, `853` and `UDP 443` (Caddy, HTTP/3) and `UDP 51820` (WireGuard). | Gateway port forwarding + ufw (`ufw allow 443/udp`); UDP 443 has the same per-IP limits as TCP (`connlimit` 200, new flows via `--ctstate NEW` 120/min). |
 | **Silent Dropping** | Invalid Caddy requests hit `abort` (zero headers/banners). WireGuard drops unauthenticated handshakes silently. | Caddy route match / kernel WireGuard module. |
 | **Admin Protection** | SSH (`TCP 22`), Pi-hole Web UI (`TCP 80/lighttpd`), unbound control bind only to LAN (`192.168.0.0/24`) and WireGuard (`10.233.34.0/24`). | `/etc/ufw/user.rules`. |
 | **dnsdist Sandboxing** | Runs as system user `_dnsdist`. Outbound network traffic is blocked via iptables `owner-match`. Leak attempts log `[DNSDIST-OUT]` to kernel. | `/etc/ufw/before.rules`. |
@@ -56,7 +56,7 @@ Residential dynamic WAN IPv4 tracking via automated daemon:
   - Script: [`dns/scripts/system/ovh-dyn.sh`](../../../dns/scripts/system/ovh-dyn.sh).
   - Schedule: Runs every 5 minutes via cron (`/etc/cron.d/nxd`).
   - Auth: HTTP Basic Auth against OVH DynHost API via credentials in `/etc/ovh-dynhost.env` (`chmod 600`).
-  - Log: `/var/log/ovh-dyn.log` (latest response only); all responses including failures written to systemd journal (`journalctl -t ovh-dyn`).
+  - Log: `/var/log/ovh-dyn.log` (latest response only); responses other than `nochg` written to systemd journal (`journalctl -t ovh-dyn`); failures add a diagnosis on the same line: `curl <exit code> · router ok|fail · internet ok|fail · dns ok|fail` (ping default gateway, ping 1.1.1.1, `getent hosts www.ovh.com`).
   - Alert Threshold: `check` flags `CHECK ovh-dyn` if log is older than 15 minutes or contains API errors.
 
 ## 4. Wildcard TLS Architecture & dnsdist Sync
