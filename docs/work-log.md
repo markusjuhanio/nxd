@@ -102,7 +102,7 @@
 - [x] ovh-dyn failures and IP changes in journal
 - [ ] ovh-dyn: on failure log router/internet/dns checks (`router ok · internet fail · dns ok`) to tell ISP outages from local DNS faults — implemented 2026-11-05 in `dns/scripts/system/ovh-dyn.sh` (also curl exit code), awaiting first real failure; outages seen 2026-11-02, 2026-11-03, 2026-11-04 17:55 and 2026-11-05 10:15–10:20 (no `enp9s0` link loss in the journal)
 - [x] check: warn only when no successful ovh-dyn update for 15 min — dropped by owner 2026-11-05: DynHost is temporary until the VPS move (static IP)
-- [ ] TV (Google TV) user with default profile + one own allow domain, DoT via adb `private_dns_specifier`; after own domains (Phase 4)
+- [x] TV (Google TV) user with default profile + one own allow domain — done 2026-11-05 by the owner: user `nxd_tv`, `allow-domain nxd_tv default cdn.privacy-mgmt.com`, the box added in Pi-hole as a MAC client in groups Default + `p_nxd_tv_default` (home-LAN devices query Pi-hole directly, so no DoT/adb needed); owner confirmed the app works. Documented in `docs/manual.md` (Muut reitit)
 
 **Blockers**: None
 
