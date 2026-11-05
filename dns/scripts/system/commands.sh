@@ -44,6 +44,8 @@ OWN DOMAINS (*.name = with subdomains)
    remove own allow and block
  show-domains <target>
    list own rules of that level
+ show-domains <user>
+   all levels that affect the user
 
 SECRETS (rotate)
  rotate-doh-path <user> <profile>

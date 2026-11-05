@@ -314,6 +314,7 @@ Mukana ovat vain asiakkaan ryhmään liitetyt säännöt ja listat. Ensimmäinen
   allow-domain nxd_tv default '*.esimerkki-tv.fi'
   why nxd_tv default api.esimerkki-tv.fi     → own allow · regex (\.|^)esimerkki-tv\.fi$
   show-domains nxd_tv default
+  show-domains nxd_tv                       → käyttäjä-, profiili- ja account-tason säännöt kerralla
   deny-domain nxd_markus all uhkapeli.fi    → estetty kaikissa profiileissa
   deny-domain @nxd '*.huijaus.fi'           → estetty accountin kaikilla käyttäjillä
   ```
@@ -760,7 +761,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `allow-domain <kohde> <domain>` | oma sallinta (`*.nimi` = alinimineen); kohde `<user> <profiili>`, `<user> all` tai `@<account>`; käyttäjä- ja account-tasolla vain default- ja ads-profiilit, kids- ja security-profiili kysyy vahvistuksen |
 | `deny-domain <kohde> <domain>` | oma esto (kaikki profiilit) |
 | `del-domain <kohde> <domain>` | poistaa tason oman sallinnan ja eston |
-| `show-domains <kohde>` | tason omat säännöt |
+| `show-domains <kohde>` | tason omat säännöt; pelkkä `<user>` näyttää kaikki käyttäjään vaikuttavat tasot (käyttäjä, jokainen profiili, account) |
 | `show-profile <user> <profiili>` | asennuslinkit (salaisia) |
 | `rotate-doh-path`, `rotate-dot-name`, `rotate-download-path <user> <profiili>` | uusi salainen arvo, profiili asennetaan uudelleen |
 | `update-profile <user> <profiili>`, `update-all-profiles` | iOS-profiilien uudelleenrakennus |
