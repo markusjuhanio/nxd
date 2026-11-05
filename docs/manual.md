@@ -355,7 +355,22 @@ Palvelun osoite on asetettu yhteen paikkaan, `/opt/nxd/dns/config.env` (`DOMAIN=
 
 ### DynHost
 
-Kodin julkinen IP voi vaihtua ilman ilmoitusta. `ovh-dyn.sh` tarkistaa sen 5 minuutin välein ja päivittää OVH:n DynHost-tietueen `dns`, jos osoite on muuttunut (vastaus `good` = päivitetty, `nochg` = ennallaan). DynHost-tunnus osaa päivittää vain alinimiä, minkä vuoksi palvelu on alinimessä eikä juuressa. `check` varoittaa (`ovh-dyn`), jos päivitysloki on yli 15 min vanha tai vastaus on virhe. `/var/log/ovh-dyn.log` sisältää vain viimeisimmän vastauksen; IP:n vaihdot (`good`) ja epäonnistumiset kirjataan lisäksi järjestelmälokiin, josta ne näkee komennolla `journalctl -t ovh-dyn` (`no response` = verkko- tai OVH-katkos, `good` = IP vaihtui).
+Kodin julkinen IP voi vaihtua ilman ilmoitusta. `ovh-dyn.sh` tarkistaa sen 5 minuutin välein ja päivittää OVH:n DynHost-tietueen `dns`, jos osoite on muuttunut (vastaus `good` = päivitetty, `nochg` = ennallaan). DynHost-tunnus osaa päivittää vain alinimiä, minkä vuoksi palvelu on alinimessä eikä juuressa. `check` varoittaa (`ovh-dyn`), jos päivitysloki on yli 15 min vanha tai vastaus on virhe. `/var/log/ovh-dyn.log` sisältää vain viimeisimmän vastauksen; IP:n vaihdot (`good`) ja epäonnistumiset kirjataan lisäksi järjestelmälokiin, josta ne näkee komennolla `journalctl -t ovh-dyn` (`good` = IP vaihtui). Journald säilyttää rivit noin vuorokauden.
+
+Epäonnistuessaan skripti tekee pikatestit ja kirjaa ne samalle riville, jotta operaattorin katkoksen erottaa minin omasta viasta:
+
+```
+no response · curl 28 · router ok · internet fail · dns fail
+```
+
+| Kenttä | Merkitys |
+|---|---|
+| `curl` | curlin virhekoodi: `6` nimeä ei löytynyt, `7` yhteys ei auennut, `28` aikakatkaisu |
+| `router` | vastaako reititin (ping oletusyhdyskäytävään) |
+| `internet` | vastaako internet IP-osoitteella (ping 1.1.1.1), eli ilman nimihakua |
+| `dns` | löytyykö `www.ovh.com` koneen omalla nimihaulla (Pi-hole → unbound) |
+
+Tulkinta: `router fail` = vika minin ja reitittimen välillä; `router ok · internet fail` = operaattorin katkos; `internet ok · dns fail` = vika minin DNS:ssä (Pi-hole tai unbound); kaikki `ok` = vika OVH:n päässä.
 
 ### Varmenne
 

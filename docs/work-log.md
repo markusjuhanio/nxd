@@ -100,7 +100,7 @@
 - [x] Cache-Control no-store for profile downloads
 - [x] iCloud Private Relay blocked for kids only
 - [x] ovh-dyn failures and IP changes in journal
-- [ ] ovh-dyn: on failure log router/internet/dns checks (`router ok · internet fail · dns ok`) to tell ISP outages from local DNS faults (deferred; ~5 min outages seen 2026-11-02 and 2026-11-03)
+- [ ] ovh-dyn: on failure log router/internet/dns checks (`router ok · internet fail · dns ok`) to tell ISP outages from local DNS faults — implemented 2026-11-05 in `dns/scripts/system/ovh-dyn.sh` (also curl exit code), awaiting first real failure; outages seen 2026-11-02, 2026-11-03, 2026-11-04 17:55 and 2026-11-05 10:15–10:20 (no `enp9s0` link loss in the journal)
 - [ ] check: warn only when no successful ovh-dyn update for 15 min (script writes the log only on success)
 - [ ] TV (Google TV) user with default profile + one own allow domain, DoT via adb `private_dns_specifier`; after own domains (Phase 4)
 
