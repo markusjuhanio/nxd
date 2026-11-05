@@ -479,6 +479,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | 5 min | kodin IP päivitetään OVH:lle | cron: `ovh-dyn.sh` |
 | tunneittain | Caddy kierrättää pääsylokin | Caddy (`roll_interval 1h`) |
 | tunneittain :00 | yli 24 h vanhat kierretyt Caddy-lokit pois | cron: `trim-caddy-log` |
+| minuutin välein | julkisen sivun tilastot `/run/nxd-public/stats.json` (vain kun sivu on päällä) | cron: `public-stats.sh` |
 | tunneittain :17 | SafeSearch-osoitteet | cron: `safesearch-update.sh` |
 | tunneittain | ylläpitolokit talteen, tiedostovalvonta | systemd: `save-admin-log.timer` |
 | ~1 min ja 00:00 | kyselyjen päiväsummat tiedostoon | dnsdist |
@@ -499,11 +500,11 @@ Omat cron-tehtävät ovat repon tiedostossa dns/cron/nxd, joka asennetaan tiedos
 
 Julkinen sivu esittelee palvelun ja jakaa käyttäjän `nxd_public` profiilit (default suositeltuna, ads, security ja kids) asennusohjeineen iPhonelle, Androidille ja selaimelle. Sivu on staattinen HTML-tiedosto, joka näkyy osoitteen `dns.nxd.fi` juuressa vain, kun se on julkaistu.
 
-1. `build-public-page [käyttäjä]` lukee profiilit `users.lua`:sta, täyttää pohjan `scripts/system/public-page.template.html` ja kirjoittaa tuloksen kansioon `/srv/public-built/` (fontit mukaan). Kortit ja tekstit ovat skriptissä, ulkoasu pohjassa. Ylhäällä on välilehdet (Suositeltu, Mainokset, Tietoturva, Lapset), joista näkyy yksi kortti kerrallaan (kortin otsikossa profiilin koko nimi); valinta näkyy osoitteen lopussa (esimerkiksi `#kids`), joten suoran linkin voi jakaa. Ilman JavaScriptiä kaikki kortit näkyvät allekkain. Väriteema seuraa laitteen tumma- tai vaaleatilaa (`prefers-color-scheme`); värit ovat CSS-muuttujina pohjan alussa. Jos sivu on päällä, myös julkinen kopio päivittyy.
+1. `build-public-page [käyttäjä]` lukee profiilit `users.lua`:sta, täyttää pohjan `scripts/system/public-page.template.html` ja kirjoittaa tuloksen kansioon `/srv/public-built/` (fontit mukaan). Kortit ja tekstit ovat skriptissä, ulkoasu pohjassa. Ylhäällä on välilehdet (Suositeltu, Mainokset, Tietoturva, Lapset), joista näkyy yksi kortti kerrallaan (kortin otsikossa profiilin koko nimi); valinta näkyy osoitteen lopussa (esimerkiksi `#kids`), joten suoran linkin voi jakaa. Ilman JavaScriptiä kaikki kortit näkyvät allekkain. Sivun yläosassa on koko palvelun tilastot: tämän päivän kyselyt, estetyt ja estojen osuus sekä 7 päivän pylväät. `public-stats.sh` kirjoittaa ne minuutin välein tiedostoon `/run/nxd-public/stats.json` (muistissa) dnsdistin `_all`-riveistä, vain kun sivu on päällä; Caddy tarjoaa sen polussa `/stats.json` (`Cache-Control: no-store`), ja sivu hakee sen minuutin välein (CSP `connect-src 'self'`). Luvut ovat koko palvelun summia, eivät käyttäjä- tai profiilikohtaisia. Ilman JavaScriptiä tai tiedostoa osio on piilossa. Väriteema seuraa laitteen tumma- tai vaaleatilaa (`prefers-color-scheme`); värit ovat CSS-muuttujina pohjan alussa. Jos sivu on päällä, myös julkinen kopio päivittyy.
 
 1. `public-page on` kopioi sivun kansioon `/srv/public-root/`; `public-page off` poistaa sen.
 
-1. Caddyn reitti `/etc/caddy/public-root.caddy` vastaa poluista `/` ja `/fonts/*` vain, jos `/srv/public-root/index.html` on olemassa. Kun sivu on pois, reitti ei osu ja yhteys katkaistaan kuten muukin ylimääräinen liikenne.
+1. Caddyn reitti `/etc/caddy/public-root.caddy` vastaa poluista `/` ja `/fonts/*` vain, jos `/srv/public-root/index.html` on olemassa, ja polusta `/stats.json` vain, jos `/run/nxd-public/stats.json` on olemassa. Kun sivu on pois, reitti ei osu ja yhteys katkaistaan kuten muukin ylimääräinen liikenne.
 
 ```
 @rootpage {
