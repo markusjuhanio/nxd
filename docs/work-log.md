@@ -203,6 +203,7 @@
   - [ ] Groups `ud_`/`ua_<user>`, `ad_`/`aa_<account>`: deny groups hold all profiles, allow groups only default/ads profiles (no bypass of kids/security)
   - [ ] `own_link_profile` keeps memberships after `add-profile` and `sync-pihole-clients` (fix: `pihole-client.sh add` deletes and recreates the client with only its filter group, `dns/scripts/lib/pihole-client.sh:28-32`, so `sync-pihole-clients` would have dropped phase 4 profile groups too; it now also ignores own groups when picking the filter group)
   - [ ] `del-user` / `del-account` drop the user/account groups
+  - [ ] Owner change 2026-11-05: profile-level allow on kids/security asks `(y/n)` instead of refusing (admin fixes false positives); user/account allows still exclude kids/security
   - [ ] Local test (Python sqlite mock): user deny on all 3 profiles, user allow only on default, account deny on all users, new profile linked to 3 existing groups, user-level delete and drop, account drop, extra argument and unknown account refused
   - [ ] Test on the server: user deny (`why` on two profiles), user allow on default but not kids, account deny on two users, `add-profile` inherits, `sync-pihole-clients` keeps groups, cleanup
 - [x] Phase 5 – debug mode (implemented and verified 2026-11-05)

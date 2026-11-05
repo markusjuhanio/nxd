@@ -290,7 +290,7 @@ Mukana ovat vain asiakkaan ryhmään liitetyt säännöt ja listat. Ensimmäinen
 
 - **CNAME-tarkistus:** jos sallittu nimi osoittaa CNAME:lla estettyyn nimeen, koko vastaus estetään. Näin mainosverkko ei pääse läpi naamioitumalla sivuston alinimeksi.
 
-- **Ylläpitäjän omat sallinnat ja estot** ovat ryhmissä Default ja ads. Sallintaa ei liitetä ryhmiin security ja kids, koska se ohittaisi suojan.
+- **Ylläpitäjän omat sallinnat ja estot** ovat ryhmissä Default ja ads. Sallintaa ei liitetä ryhmiin security ja kids, koska se ohittaisi suojan. Yksittäisen kids- tai security-profiilin väärän eston voi korjata profiilikohtaisella `allow-domain`-sallinnalla (kysyy vahvistuksen).
 
 - **Omat domainit.** Nimiä voi sallia tai estää kolmella tasolla komennoilla `allow-domain`, `deny-domain`, `del-domain` ja `show-domains`:
 
@@ -300,7 +300,7 @@ Mukana ovat vain asiakkaan ryhmään liitetyt säännöt ja listat. Ensimmäinen
   | `<user> all` | käyttäjän kaikki profiilit | `ud_<user>` (estot), `ua_<user>` (sallinnat) |
   | `@<account>` | accountin kaikki käyttäjät | `ad_<account>`, `aa_<account>` |
 
-  `example.com` tarkoittaa tarkkaa nimeä ja `*.example.com` nimeä ja kaikkia alinimiä (regex `(\.|^)example\.com$`). Sallinta koskee vain default- ja ads-profiileja, koska kids- ja security-profiilissa se ohittaisi suojan: profiilitasolla muiden profiilien sallinta hylätään, ja käyttäjä- ja account-tasolla sallintaryhmään (`ua_`, `aa_`) liitetään vain default- ja ads-profiilit. Esto koskee kaikkia profiileja. Enintään 200 sääntöä ryhmää kohden. Profiilin nimi `all` on varattu.
+  `example.com` tarkoittaa tarkkaa nimeä ja `*.example.com` nimeä ja kaikkia alinimiä (regex `(\.|^)example\.com$`). Kids- ja security-profiilissa sallinta ohittaa suojan, joten käyttäjä- ja account-tasolla sallintaryhmään (`ua_`, `aa_`) liitetään vain default- ja ads-profiilit; laaja sallinta ei siis avaa nimeä vahingossa kaikille lapsille. Profiilitasolla kids- ja security-profiilin sallinta onnistuu vahvistuksen jälkeen (`(y/n)`); se on tarkoitettu väärien estojen korjaamiseen. Komentoja ajaa vain ylläpitäjä; tulevassa paneelissa sallinnan saa tehdä accountin omistaja, ei lapsi. SafeSearchia (kids) sallinta ei ohita, koska dnsdist vastaa hakukoneiden nimiin ennen Pi-holea. Esto koskee kaikkia profiileja. Enintään 200 sääntöä ryhmää kohden. Profiilin nimi `all` on varattu.
 
   Toteutus: ensimmäinen sääntö luo ryhmän ja liittää tason profiilien asiakkaat (ECS-osoitteet) siihen suodatusryhmän lisäksi. `add-profile` ja `sync-pihole-clients` liittävät profiilin käyttäjänsä ja accountinsa olemassa oleviin ryhmiin, koska Pi-holen asiakas luodaan niissä uudelleen pelkällä suodatusryhmällä. Pi-holessa sama nimi ja tyyppi on vain yhdellä rivillä, joten tasot ja profiilit jakavat rivin ja eroavat ryhmiltään. Skriptien luomilla riveillä on kommentti `own`; rivi poistetaan vasta, kun mikään ryhmä ei käytä sitä. Käsin tehtyihin riveihin (ylläpitäjän säännöt) skriptit lisäävät tai poistavat vain ryhmän. Muutokset tehdään suoraan `gravity.db`:hen yhdessä transaktiossa, ja `pihole reloadlists` ottaa ne käyttöön. `del-profile`, `del-user` ja `del-account` poistavat tasonsa ryhmät ja käyttämättömät rivit.
 
@@ -755,7 +755,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `del-user <id>` | poistaa käyttäjän, profiilit ja rajan |
 | `add-profile <user> [profiili]` | uusi profiili (oletus default) |
 | `del-profile <user> <profiili>` | poistaa profiilin (ei viimeistä) |
-| `allow-domain <kohde> <domain>` | oma sallinta (`*.nimi` = alinimineen; vain default- ja ads-profiilit); kohde `<user> <profiili>`, `<user> all` tai `@<account>` |
+| `allow-domain <kohde> <domain>` | oma sallinta (`*.nimi` = alinimineen); kohde `<user> <profiili>`, `<user> all` tai `@<account>`; käyttäjä- ja account-tasolla vain default- ja ads-profiilit, kids- ja security-profiili kysyy vahvistuksen |
 | `deny-domain <kohde> <domain>` | oma esto (kaikki profiilit) |
 | `del-domain <kohde> <domain>` | poistaa tason oman sallinnan ja eston |
 | `show-domains <kohde>` | tason omat säännöt |

@@ -1,5 +1,5 @@
 # Own allow/deny domains, stored in Pi-hole's gravity.db, at three levels:
-#   profile  <user> <profile>  group p_<user>_<profile> (allow only for default/ads profiles)
+#   profile  <user> <profile>  group p_<user>_<profile> (kids/security allow asks first, in allow-domain)
 #   user     <user> all        groups ud_<user> (deny, all the user's profiles)
 #                              and ua_<user> (allow, only the user's default/ads profiles)
 #   account  @<account>        groups ad_<account> / aa_<account>, same split
