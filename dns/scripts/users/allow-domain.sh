@@ -16,4 +16,8 @@ if [ "$LEVEL" = profile ] && { [ "$PROF" = kids ] || [ "$PROF" = security ]; }; 
 fi
 own_add allow
 pihole reloadlists >/dev/null
-echo "allowed: $OWN_ARG for $LABEL$([ "$LEVEL" = profile ] || echo " (default and ads profiles)")"
+case "$LEVEL" in
+  profile) echo "allowed: $OWN_ARG for $LABEL" ;;
+  user) echo "allowed: $OWN_ARG for $USR (default and ads profiles)" ;;
+  account) echo "allowed: $OWN_ARG for $LABEL (default and ads profiles)" ;;
+esac
