@@ -5,8 +5,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0a0a0a">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)">
   <title>nxd.fi</title>
   <script>
     (function () {
@@ -60,9 +61,42 @@
       --bg: #0a0a0a;
       --card: #111;
       --text: #e6e6e6;
+      --soft: #bcbcbc;
       --muted: #8a8a8a;
       --line: #262626;
-      --code: #050505
+      --code: #050505;
+      --codetext: #d0d0d0;
+      --edge: #3a3a3a;
+      --edge-hi: #6a6a6a;
+      --rec: #5a5a5a;
+      --hover: #1a1a1a;
+      --track: #111;
+      --tab-on: #262626;
+      --shadow: none;
+      --focus: #fff
+    }
+
+    /* light mode follows the device setting */
+    @media (prefers-color-scheme: light) {
+      :root {
+        color-scheme: light;
+        --bg: #f2f2ef;
+        --card: #fff;
+        --text: #161616;
+        --soft: #3d3d3d;
+        --muted: #6b6b68;
+        --line: #e6e6e2;
+        --code: #f5f5f3;
+        --codetext: #222;
+        --edge: #d6d6d2;
+        --edge-hi: #9a9a96;
+        --rec: #e6e6e2;
+        --hover: #f5f5f3;
+        --track: #e6e6e2;
+        --tab-on: #fff;
+        --shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 4px 16px rgba(0, 0, 0, .04);
+        --focus: #161616
+      }
     }
 
     * {
@@ -98,7 +132,7 @@
 
     header p {
       margin: 0 0 28px;
-      color: #bcbcbc
+      color: var(--soft)
     }
 
     .card {
@@ -106,7 +140,8 @@
       border: 1px solid var(--line);
       border-radius: 16px;
       padding: 18px;
-      margin: 0 0 16px
+      margin: 0 0 16px;
+      box-shadow: var(--shadow)
     }
 
     .card h2 {
@@ -118,7 +153,7 @@
     }
 
     .card.rec {
-      border-color: #5a5a5a
+      border-color: var(--rec)
     }
 
     .hint {
@@ -130,7 +165,7 @@
 
     .hint b {
       font-weight: 600;
-      color: #bcbcbc
+      color: var(--soft)
     }
 
     .hint .step {
@@ -144,7 +179,7 @@
 
     .desc {
       margin: 4px 0 14px;
-      color: #bcbcbc
+      color: var(--soft)
     }
 
     .row {
@@ -175,14 +210,14 @@
       padding: 6px 8px;
       font: inherit;
       font-size: 13px;
-      color: #d0d0d0
+      color: var(--codetext)
     }
 
     .btn,
     button {
       background: transparent;
       color: var(--text);
-      border: 1px solid #3a3a3a;
+      border: 1px solid var(--edge);
       border-radius: 10px;
       padding: 7px 14px;
       font: inherit;
@@ -194,13 +229,13 @@
 
     .btn:hover,
     button:hover {
-      border-color: #6a6a6a;
-      background: #1a1a1a
+      border-color: var(--edge-hi);
+      background: var(--hover)
     }
 
     .btn:focus-visible,
     button:focus-visible {
-      outline: 2px solid #fff;
+      outline: 2px solid var(--focus);
       outline-offset: 2px
     }
 
@@ -224,9 +259,10 @@
 
     .lang {
       gap: 0;
-      border: 1px solid #3a3a3a;
+      border: 1px solid var(--line);
       border-radius: 999px;
-      padding: 2px
+      padding: 2px;
+      background: var(--track)
     }
 
     .lang button {
@@ -239,8 +275,9 @@
 
     html[data-lang="en"] .lang [data-set="en"],
     html[data-lang="fi"] .lang [data-set="fi"] {
-      background: #262626;
-      color: var(--text)
+      background: var(--tab-on);
+      color: var(--text);
+      box-shadow: var(--shadow)
     }
 
     .tabs {
@@ -251,7 +288,7 @@
       padding: 3px;
       border: 1px solid var(--line);
       border-radius: 12px;
-      background: var(--card)
+      background: var(--track)
     }
 
     .tabs button {
@@ -264,8 +301,9 @@
     }
 
     .tabs button[aria-selected="true"] {
-      background: #262626;
-      color: var(--text)
+      background: var(--tab-on);
+      color: var(--text);
+      box-shadow: var(--shadow)
     }
 
     html.js .tabs {
