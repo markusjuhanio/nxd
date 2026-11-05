@@ -19,6 +19,7 @@
         try { localStorage.setItem(k, x); } catch (e) { }
       }
       set(l);
+      document.documentElement.classList.add('js');
       document.addEventListener('click', function (ev) {
         var b = ev.target.closest && ev.target.closest('[data-set]');
         if (b) set(b.getAttribute('data-set'));
@@ -91,7 +92,8 @@
 
     h1 span {
       color: var(--text);
-      opacity: .32
+      font-size: .62em;
+      opacity: .3
     }
 
     header p {
@@ -124,6 +126,15 @@
       margin: 2px 0 0;
       font-size: 12px;
       color: var(--muted)
+    }
+
+    .hint b {
+      font-weight: 600;
+      color: #bcbcbc
+    }
+
+    .hint .step {
+      display: block
     }
 
     .row code {
@@ -169,11 +180,11 @@
 
     .btn,
     button {
-      background: #e6e6e6;
-      color: #0a0a0a;
-      border: 0;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid #3a3a3a;
       border-radius: 10px;
-      padding: 8px 14px;
+      padding: 7px 14px;
       font: inherit;
       font-size: 13px;
       font-weight: 600;
@@ -183,7 +194,8 @@
 
     .btn:hover,
     button:hover {
-      background: #fff
+      border-color: #6a6a6a;
+      background: #1a1a1a
     }
 
     .btn:focus-visible,
@@ -210,8 +222,66 @@
       margin: 0
     }
 
+    .lang {
+      gap: 0;
+      border: 1px solid #3a3a3a;
+      border-radius: 999px;
+      padding: 2px
+    }
+
     .lang button {
-      opacity: .4
+      border: 0;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 12px;
+      color: var(--muted)
+    }
+
+    html[data-lang="en"] .lang [data-set="en"],
+    html[data-lang="fi"] .lang [data-set="fi"] {
+      background: #262626;
+      color: var(--text)
+    }
+
+    .tabs {
+      display: none;
+      flex-wrap: wrap;
+      gap: 2px;
+      margin: 0 0 14px;
+      padding: 3px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--card)
+    }
+
+    .tabs button {
+      flex: 1 1 0;
+      border: 0;
+      border-radius: 9px;
+      padding: 7px 4px;
+      color: var(--muted);
+      white-space: nowrap
+    }
+
+    .tabs button[aria-selected="true"] {
+      background: #262626;
+      color: var(--text)
+    }
+
+    html.js .card h2 {
+      display: none
+    }
+
+    html.js .tabs {
+      display: flex
+    }
+
+    html.js .card {
+      display: none
+    }
+
+    html.js .card.on {
+      display: block
     }
 
     footer {
@@ -251,10 +321,6 @@
       display: none
     }
 
-    html[data-lang="en"] [data-set="en"],
-    html[data-lang="fi"] [data-set="fi"] {
-      opacity: 1
-    }
   </style>
 </head>
 
@@ -275,6 +341,7 @@
           profiili ja asenna se laitteeseesi.</span>
       </p>
     </header>
+    <nav class="tabs" role="tablist">@@TABS@@</nav>
     @@CARDS@@
     <footer>
       <div class="en">
@@ -285,7 +352,7 @@
           parental controls on the device.</p>
         <details>
           <summary>Privacy and terms</summary>
-          <p><b>Operator.</b> Markus Ollonqvist, a private individual in Finland. Contact: markus@nxd.fi</p>
+          <p><b>Operator.</b> Markus Ollonqvist, a private individual in Finland. Contact: <a href="mailto:markus@nxd.fi">markus@nxd.fi</a></p>
           <p><b>Data processed.</b> Your IP address, the time and the profile you use are logged for preventing abuse.
             The domain names you look up are filtered and answered, but not stored. For each profile we keep only daily
             numbers: how many queries and how many were blocked. The public profiles are shared by all their users,
@@ -315,7 +382,7 @@
           korvaa laitteen omia lapsilukkoja.</p>
         <details>
           <summary>Tietosuoja ja käyttöehdot</summary>
-          <p><b>Ylläpitäjä.</b> Markus Ollonqvist, yksityishenkilö Suomessa. Yhteystieto: markus@nxd.fi</p>
+          <p><b>Ylläpitäjä.</b> Markus Ollonqvist, yksityishenkilö Suomessa. Yhteystieto: <a href="mailto:markus@nxd.fi">markus@nxd.fi</a></p>
           <p><b>Käsiteltävät tiedot.</b> IP-osoitteesi, aika ja käyttämäsi profiili kirjataan väärinkäytön estämiseksi.
             Hakemasi verkkotunnukset suodatetaan ja niihin vastataan, mutta niitä ei tallenneta. Profiileista säilytetään
             vain päiväkohtaiset luvut: kyselyjen ja estettyjen määrä. Julkisia profiileja käyttävät kaikki niiden
@@ -341,6 +408,23 @@
     </footer>
   </main>
   <script>
+    (function () {
+      var tabs = document.querySelectorAll('.tabs button'), cards = document.querySelectorAll('.card');
+      // the hash is the profile name and card ids are p-<name>, so the browser does not jump to the card
+      function show(id) {
+        if (!document.getElementById('p-' + id)) id = cards[0].id.slice(2);
+        cards.forEach(function (c) { c.classList.toggle('on', c.id === 'p-' + id) });
+        tabs.forEach(function (t) { t.setAttribute('aria-selected', t.getAttribute('data-tab') === id ? 'true' : 'false') });
+      }
+      tabs.forEach(function (t) {
+        t.addEventListener('click', function () {
+          var id = t.getAttribute('data-tab');
+          show(id);
+          try { history.replaceState(null, '', '#' + id) } catch (e) { }
+        });
+      });
+      show(location.hash.slice(1));
+    })();
     document.querySelectorAll('[data-copy]').forEach(function (b) {
       b.addEventListener('click', function () {
         var t = b.getAttribute('data-copy');

@@ -13,6 +13,7 @@ OUT=/srv/public-built
 LIVE=/srv/public-root
 grep -q "user=\"$USR\"" "$U" || { echo "user not found: $USR" >&2; exit 1; }
 CARDS=$(mktemp)
+TABS=$(mktemp)
 for P in default ads security kids; do
   ROW=$(grep "user=\"$USR\", profile=\"$P\"" "$U") || continue
   get() { echo "$ROW" | grep -oP "$1=\"\K[^\"]+"; }
@@ -20,31 +21,34 @@ for P in default ads security kids; do
   [ "$P" = default ] && REC=" rec" || REC=""
   case "$P" in
     default)
-      T_EN="Recommended"; T_FI="Suositeltu"
+      T_EN="Recommended"; T_FI="Suositeltu"; S_EN="Recommended"; S_FI="Suositeltu"
       D_EN="Blocks ads, trackers, pop-ups, malware, phishing, scams and fake sites."; D_FI="Estää mainokset, seurannan, ponnahdusikkunat, haittaohjelmat, kalastelun, huijaukset ja valesivut.";;
     ads)
-      T_EN="Ads and trackers"; T_FI="Mainokset ja seuranta"
+      T_EN="Ads and trackers"; T_FI="Mainokset ja seuranta"; S_EN="Ads"; S_FI="Mainokset"
       D_EN="Blocks ads, trackers and pop-ups only."; D_FI="Estää vain mainokset, seurannan ja ponnahdusikkunat.";;
     security)
-      T_EN="Security"; T_FI="Tietoturva"
+      T_EN="Security"; T_FI="Tietoturva"; S_EN="Security"; S_FI="Tietoturva"
       D_EN="Blocks malware, phishing, scams and fake sites only. Ads are not blocked."; D_FI="Estää vain haittaohjelmat, kalastelun, huijaukset ja valesivut. Mainoksia ei estetä.";;
     kids)
-      T_EN="Kids"; T_FI="Lapset"
+      T_EN="Kids"; T_FI="Lapset"; S_EN="Kids"; S_FI="Lapset"
       D_EN="Everything in Recommended, plus adult content, gambling, drugs and piracy. Forces SafeSearch and YouTube restricted mode, and blocks search engines without a safe mode and VPN/DNS services that could bypass the filter."; D_FI="Kaikki Suositellun estot sekä aikuissisältö, uhkapelit, huumeet ja piraattisivut. Pakottaa SafeSearchin ja YouTuben rajoitetun tilan sekä estää hakukoneet, joissa ei ole turvallista tilaa, ja VPN-/DNS-palvelut, joilla suodatuksen voisi ohittaa.";;
   esac
   cat >> "$CARDS" <<EOF
-<section class="card$REC"><h2><span class="en">$T_EN</span><span class="fi">$T_FI</span></h2><p class="desc"><span class="en">$D_EN</span><span class="fi">$D_FI</span></p>
-<div class="row"><span class="label">iPhone, iPad, Mac</span><a class="btn" href="/$DL/nxd_doh.mobileconfig"><span class="en">Download profile</span><span class="fi">Lataa profiili</span></a><p class="hint"><span class="en">iPhone/iPad: download -> Settings -> Profile Downloaded -> Install. Mac: download -> System Settings -> search for Profiles -> install.</span><span class="fi">iPhone/iPad: lataa -> Asetukset -> Profiili ladattu -> Asenna. Mac: lataa -> Järjestelmäasetukset -> hae Profiilit -> asenna.</span></p></div>
-<div class="row"><span class="label">Android 9+ (Private DNS)</span><code>$SNI</code><button data-copy="$SNI"><span class="en">Copy</span><span class="fi">Kopioi</span></button><p class="hint"><span class="en">Settings -> search for Private DNS -> paste the name.</span><span class="fi">Asetukset -> hae Yksityinen DNS -> liitä nimi.</span></p></div>
-<div class="row"><span class="label"><span class="en">Browsers and others (DoH)</span><span class="fi">Selaimet ja muut (DoH)</span></span><code>https://$DOMAIN$DPATH</code><button data-copy="https://$DOMAIN$DPATH"><span class="en">Copy</span><span class="fi">Kopioi</span></button><p class="hint"><span class="en">Paste into the secure DNS (custom provider) setting of your browser.</span><span class="fi">Liitä selaimen suojatun DNS:n (oma palveluntarjoaja) asetukseen.</span></p></div>
+<section class="card$REC" id="p-$P"><h2><span class="en">$T_EN</span><span class="fi">$T_FI</span></h2><p class="desc"><span class="en">$D_EN</span><span class="fi">$D_FI</span></p>
+<div class="row"><span class="label">iPhone, iPad, Mac</span><a class="btn" href="/$DL/nxd_doh.mobileconfig"><span class="en">Download profile</span><span class="fi">Lataa profiili</span></a><p class="hint"><span class="en"><span class="step"><b>iPhone, iPad:</b> open Settings › Profile Downloaded › Install</span><span class="step"><b>Mac:</b> open System Settings › search for Profiles › Install</span></span><span class="fi"><span class="step"><b>iPhone, iPad:</b> avaa Asetukset › Profiili ladattu › Asenna</span><span class="step"><b>Mac:</b> avaa Järjestelmäasetukset › hae Profiilit › Asenna</span></span></p></div>
+<div class="row"><span class="label">Android 9+ (Private DNS)</span><code>$SNI</code><button data-copy="$SNI"><span class="en">Copy</span><span class="fi">Kopioi</span></button><p class="hint"><span class="en">Copy the name, then open Settings › search for Private DNS › Private DNS provider hostname › paste.</span><span class="fi">Kopioi nimi ja avaa Asetukset › hae Yksityinen DNS › Yksityisen DNS:n palveluntarjoajan isäntänimi › liitä.</span></p></div>
+<div class="row"><span class="label"><span class="en">Browsers and others (DoH)</span><span class="fi">Selaimet ja muut (DoH)</span></span><code>https://$DOMAIN$DPATH</code><button data-copy="https://$DOMAIN$DPATH"><span class="en">Copy</span><span class="fi">Kopioi</span></button><p class="hint"><span class="en">Copy the address, then in the browser settings › search for secure DNS › custom provider › paste.</span><span class="fi">Kopioi osoite ja avaa selaimen asetukset › hae Suojattu DNS › oma palveluntarjoaja › liitä.</span></p></div>
 </section>
 EOF
+  echo "<button type=\"button\" role=\"tab\" data-tab=\"$P\"><span class=\"en\">$S_EN</span><span class=\"fi\">$S_FI</span></button>" >> "$TABS"
 done
-[ -s "$CARDS" ] || { echo "no profiles found for $USR" >&2; rm -f "$CARDS"; exit 1; }
+[ -s "$CARDS" ] || { echo "no profiles found for $USR" >&2; rm -f "$CARDS" "$TABS"; exit 1; }
 mkdir -p "$OUT"
 cp -r /srv/public-root/fonts "$OUT/"
-awk -v f="$CARDS" '/@@CARDS@@/{while((getline l < f)>0) print l; next}1' "$TPL" > "$OUT/index.html"
-rm -f "$CARDS"
+awk -v f="$CARDS" -v t="$TABS" '
+  /@@TABS@@/{tabs=""; while((getline l < t)>0) tabs=tabs l; sub(/@@TABS@@/, tabs); print; next}
+  /@@CARDS@@/{while((getline l < f)>0) print l; next}1' "$TPL" > "$OUT/index.html"
+rm -f "$CARDS" "$TABS"
 chmod 755 "$OUT"
 chmod 644 "$OUT/index.html"
 if [ -f "$LIVE/index.html" ]; then
