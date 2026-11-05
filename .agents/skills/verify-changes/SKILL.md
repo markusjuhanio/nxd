@@ -147,7 +147,7 @@ description: >-
    - Provide the path to the findings file
    - Briefly highlight the most critical issues
    - Ask if the user wants to proceed with fixes
-   - Note that this verification-findings.md file is used by save-progress to determine "Ready for PR" status
+   - Note that this verification-findings.md file is used by save-progress to set the Verification Status (and by its Finalize procedure)
 
 ## Notes
 

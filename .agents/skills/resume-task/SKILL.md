@@ -33,7 +33,7 @@ description: >-
    - **Files Modified**: Which files were changed (for verify-changes context)
    - **Git Context**: Commit hashes or branch info (for verify-changes context)
    - **Verification Status**: Whether changes were verified and result
-   - **Ready for PR**: Whether the work is ready to be PR'd
+   - **Pushed / Deployed / Status**: Whether the commits are pushed, deployed, and the task finalized
 
 4. **Present Resume Context**:
    Output a structured summary that enables immediate resumption:
@@ -64,7 +64,7 @@ description: >-
    **Files Modified**: <files changed in the session>
    **Git Context**: <commit hashes or branch info>
    **Verification Status**: <status>
-   **Ready for PR**: <Yes/No>
+   **Pushed / Deployed / Status**: <values from the entry>
    ```
 
 5. **Archive Lookup** (only when the target is not in `docs/work-log.md`, e.g. an older date or a finished task):
@@ -87,7 +87,7 @@ description: >-
 - "what's pending from yesterday"
 - "resume task from 2026-10-29"
 - "show me what's left on the Pi-hole work"
-- "is the DNS update ready for PR?"
+- "is the DNS update deployed and done?"
 
 ## Notes
 
@@ -99,4 +99,4 @@ description: >-
 - If the requested task is fully complete (all TODOs checked), note that and suggest the next incomplete entry
 - The Files Modified and Git Context fields are used by verify-changes to understand what was changed
 - Verification Status indicates if verify-changes was run and the result
-- Ready for PR is "Yes" only when all TODOs are complete AND verification passed with no critical/high issues
+- Status "Done" means the Finalize procedure in save-progress ran (pushed, deployed if needed, TODOs closed)

@@ -1,9 +1,10 @@
 ---
 name: save-progress
 description: >-
-  Save current work progress to docs/work-log.md following the established format.
-  Use when explicitly requested to save progress, before major context switches,
-  or when completing significant work milestones.
+  Save current work progress to docs/work-log.md following the established format,
+  or finalize a finished task (pushed, deployed, archived). Use when explicitly requested
+  to save progress, before major context switches, when completing significant work
+  milestones, or when the owner says "finalize", "viimeistele" or "task is done".
 ---
 
 # Save Progress to Work Log
@@ -57,7 +58,9 @@ description: >-
    **Git Context**: <relevant commit hashes, branch info, or "None if no commits">
 
    **Verification Status**: <check verification-findings.md and set to "Not Verified", "Verified - No Issues", "Verified - Issues Found", or "N/A">
-   **Ready for PR**: <"Yes" if all TODOs complete AND verification passed with no critical/high issues, otherwise "No">
+   **Pushed**: <"Yes (<short hash>)" if `git status -sb` shows nothing ahead of origin, otherwise "No">
+   **Deployed**: <"Yes (<hash>)" only from owner-provided `deploy` / `deploy status` output, "Not needed" for docs/skills-only changes, otherwise "No">
+   **Status**: <"In progress" or "Done" (Done only via the Finalize procedure)>
    ```
 
 4. **Check Verification Status**:
@@ -67,9 +70,8 @@ description: >-
      - If Critical or High severity issues found: set to "Verified - Issues Found"
      - If only Medium/Low/Style issues or no issues: set to "Verified - No Issues"
      - If no verification was relevant (e.g., no code changes): set to "N/A"
-   - Determine "Ready for PR" status:
-     - "Yes" only if: all TODOs are complete (no `[ ]` items) AND verification status is "Verified - No Issues"
-     - "No" otherwise (pending TODOs, verification failed, or not verified)
+   - Determine "Pushed": run `git status -sb`; "Yes (<hash>)" only when the branch is not ahead of origin and the tree is clean
+   - Determine "Deployed": never assume; use only `deploy` / `deploy status` output the owner pasted this session (repo and deployed hashes equal)
 
 5. **Write to Work Log**:
    - Read the current `docs/work-log.md` to understand the latest entry
@@ -87,9 +89,21 @@ description: >-
 7. **Output Confirmation**:
    - Confirm the entry was added
    - Show a brief summary of what was saved
-   - If "Ready for PR" is "Yes", output "Task finalized" prominently
-   - If "Ready for PR" is "No", briefly explain why (pending TODOs or verification issues)
+   - If Status is "Done", output "Task finalized" prominently
+   - Otherwise briefly say what is missing (open TODOs, not pushed, not deployed, unverified)
    - Do not output the full entry (user can read the file)
+
+## Finalize (owner says "finalize", "viimeistele", "task is done")
+
+Marks the newest work-log entry done after checking it really is. Stop at the first failed check, say what is missing and wait.
+
+1. **Git**: `git status -sb` → clean tree and not ahead of origin. Otherwise list uncommitted or unpushed changes; committing and pushing follow the repo rules (owner approves the commit message first)
+2. **TODOs**: no `[ ]` left in the entry. For each open item ask the owner: done (needs evidence from this session), carry to a new entry, or drop (owner's words recorded)
+3. **Deploy**: if the commits touch files deployed to the server (anything under `dns/` listed in `dns/manifest` or `dns/links`, or scripts under `dns/scripts/`), ask the owner for `deploy status` output and require `repo: X · deployed: X` with the same hash. Docs-only or `.agents/`-only changes: "Not needed"
+4. **Server verification**: every server-side change in the entry has owner-provided output under Evidence → Verified; otherwise ask for it (one step at a time)
+5. **Record**: set Pushed, Deployed, Verification Status and `**Status**: Done` in the entry; Git Context lists the commits (short hash + subject from `git log --oneline`)
+6. **Archive**: run `.agents/scripts/archive-work-log.sh` (dry run) and ask before `--apply`. The newest entry always stays in `docs/work-log.md`; a finished newest entry is archived on the next save, when a newer entry exists
+7. **Commit**: propose a commit message for the work-log change, ask, then push (repo rules)
 
 ## Format Guidelines
 
@@ -103,7 +117,7 @@ description: >-
 - **Files Modified**: List of files changed (for verify-changes context)
 - **Git Context**: Commit hashes or branch info (for verify-changes context)
 - **Verification Status**: Based on verification-findings.md: "Not Verified", "Verified - No Issues", "Verified - Issues Found", or "N/A"
-- **Ready for PR**: "Yes" if all TODOs complete AND verification passed with no critical/high issues, otherwise "No"
+- **Pushed / Deployed / Status**: see step 3; this repo pushes straight to main (no PRs)
 
 ## Notes
 
@@ -112,5 +126,5 @@ description: >-
 - Keep entries concise but complete enough to resume work later
 - Include git branch information to track which branch the work was on
 - Verification Status is automatically determined by reading verification-findings.md
-- Ready for PR is automatically set to "Yes" only when all TODOs are complete AND verification passed with no critical/high issues
+- Status "Done" is set only by the Finalize procedure, never on a plain save
 - Use verify-changes skill before save-progress to ensure the verification status is accurate
