@@ -41,5 +41,6 @@
 - [ ] Add future domains (`api`, `frontend`) when implemented
 - [ ] VPS move: public page to the root `nxd.fi`, DNS stays on `dns.nxd.fi` (DoH, DoT `*.dns.nxd.fi`, profile downloads); download links on the page become absolute `https://dns.nxd.fi/p-...`; drop DynHost (static IP)
 - [x] Caddy 2.11.7 → 2.11.9 with `update-caddy` 2026-11-06 (build about 8 min, `Valid configuration`, `ok: Caddy running, version v2.11.9`); `check` right after: machine CHECK load cpu-wait (build), 30 min later `network OK · machine OK`, wait 0.19%; `/usr/bin/caddy.prev` removed (owner confirmed)
+- [x] `check`: new row `Queries` (today's queries and block % from dnsdist `_all`), duplicate DoH counting removed from `lib/check-extra.inc`; deployed 0896f80, server `check` → `Queries · 6.4k today · 23% blocked`, `network OK · machine OK`
 
 **Blockers**: None
