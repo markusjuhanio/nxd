@@ -31,7 +31,7 @@
 - [x] Public page texts, layout, theme, fonts and stats
 - [x] AllowFailover in profiles (non-kids verified on a device)
 - [x] KIs synced (`sync-kis` 2026-11-05 21:00): KI-DNS-01 public page routes + LAN MAC client, -02 AllowFailover + admin rule comments, -03 public page CSP/headers corrected (Referrer-Policy is `no-referrer`, CSP had stale `img-src 'self'`); per-IP limit corrected in KI-DNS-03 and manual (said 100 qps; code default 50 when unset, `dnsdist.conf:93`; server `rate-limit` → `ip 200 qps`), -04 stats file + cron + SafeSearch write-on-change, -05 public stats
-- [x] AllowFailover on a kids profile checked on a device 2026-11-06: explicit `<false/>` showed "Kyllä", key omitted showed "Ei"; kids now omit the key (`update-profile.sh:41`); server regenerate pending (`update-all-profiles` after deploy)
+- [x] AllowFailover on a kids profile checked on a device 2026-11-06: explicit `<false/>` showed "Kyllä", key omitted showed "Ei"; kids now omit the key (`update-profile.sh:41`); deployed 20f96cc, `update-all-profiles` run, `check` ok, test copy removed
 - [x] `trim-stats` first run 2026-11-06 00:20: cron ran it without errors, stats files intact (2026-11-04..06, no `.tmp`); nothing old enough to trim yet, so the deleting path is untested until 2027-02 (90-day rows)
 - [ ] Pro subscription: "coming soon" note on the page only once decided; needs a business (toiminimi), payments, privacy text for accounts; API and frontend (`app.nxd.fi`) as their own project
 - [ ] ovh-dyn failure diagnostics (`router · internet · dns` in the journal, `dns/scripts/system/ovh-dyn.sh`): implemented 2026-11-05, awaiting the first real failure; outages seen 2026-11-02, -03, -04 17:55 and -05 10:15–10:20
