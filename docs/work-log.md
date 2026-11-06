@@ -35,7 +35,7 @@
 - [x] `trim-stats` first run 2026-11-06 00:20: cron ran it without errors, stats files intact (2026-11-04..06, no `.tmp`); nothing old enough to trim yet, so the deleting path is untested until 2027-02 (90-day rows)
 - [ ] Pro subscription: "coming soon" note on the page only once decided; needs a business (toiminimi), payments, privacy text for accounts; API and frontend (`app.nxd.fi`) as their own project
 - [ ] ovh-dyn failure diagnostics (`router · internet · dns` in the journal, `dns/scripts/system/ovh-dyn.sh`): implemented 2026-11-05, awaiting the first real failure; outages seen 2026-11-02, -03, -04 17:55 and -05 10:15–10:20
-- [ ] `del-user` / `del-account` drop of own-domain groups: local mock test only, not run on the server (no spare user)
+- [x] `del-user` / `del-account` drop of own-domain groups, server test 2026-11-06 with throwaway account `ztest` / user `ztest_u1`: allows at profile, user and account level created `p_ztest_u1_default`, `ua_ztest_u1`, `aa_ztest` + 3 own rows; `del-account` refused while the user existed; `del-user` removed profile and user groups and rows, account level stayed; `del-account` removed the rest; groups and domainlist identical to the baseline (`diff`), no `ztest` in accounts/users/limits, Pi-hole client gone; temp files removed
 - [ ] DPA template for business customers (account totals only by default): deferred by owner until the first business customer (base: EU standard contractual clauses 2021/915, GDPR Art. 28)
 - [ ] Add future domains (`api`, `frontend`) when implemented
 - [ ] VPS move: public page to the root `nxd.fi`, DNS stays on `dns.nxd.fi` (DoH, DoT `*.dns.nxd.fi`, profile downloads); download links on the page become absolute `https://dns.nxd.fi/p-...`; drop DynHost (static IP)
