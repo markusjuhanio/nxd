@@ -40,5 +40,6 @@
 - [ ] DPA template for business customers (account totals only by default): deferred by owner until the first business customer (base: EU standard contractual clauses 2021/915, GDPR Art. 28)
 - [ ] Add future domains (`api`, `frontend`) when implemented
 - [ ] VPS move: public page to the root `nxd.fi`, DNS stays on `dns.nxd.fi` (DoH, DoT `*.dns.nxd.fi`, profile downloads); download links on the page become absolute `https://dns.nxd.fi/p-...`; drop DynHost (static IP)
+- [x] Caddy 2.11.7 → 2.11.9 with `update-caddy` 2026-11-06 (build about 8 min, `Valid configuration`, `ok: Caddy running, version v2.11.9`); `check` right after: machine CHECK load cpu-wait (build), 30 min later `network OK · machine OK`, wait 0.19%; `/usr/bin/caddy.prev` removed (owner confirmed)
 
 **Blockers**: None
