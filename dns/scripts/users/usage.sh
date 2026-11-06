@@ -48,7 +48,7 @@ done | sort -t'|' -k1,1nr | while IFS='|' read -r n a p; do
 done
 echo
 echo "TOTAL"
-row "${TOT[_all]:-0}" "all profiles (incl. stats off, deleted)" "$(pct "${BLK[_all]:-0}" "${TOT[_all]:-0}")"
+row "${TOT[_all]:-0}" "all (incl. stats off, deleted)" "$(pct "${BLK[_all]:-0}" "${TOT[_all]:-0}")"
 
 . /opt/nxd/dns/scripts/lib/ratelimit.inc
 echo
