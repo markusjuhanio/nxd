@@ -7,6 +7,13 @@ U=/opt/nxd/dns/data/users.lua
 DAYS=${1:-1}
 [[ "$DAYS" =~ ^[0-9]+$ ]] && [ "$DAYS" -ge 1 ] || { echo "days must be a number, at least 1" >&2; exit 1; }
 if [ "$DAYS" -eq 1 ]; then WL="today"; else WL="last $DAYS days"; fi
+# say when the stats start later than the asked period (stats exist since the first day dnsdist wrote them)
+FIRST=""
+for ((i = DAYS - 1; i >= 0; i--)); do
+  [ -r "$STATS_DIR/$(date -d "$i days ago" +%F).stats" ] && { FIRST=$(date -d "$i days ago" +%F); break; }
+done
+if [ -z "$FIRST" ]; then WL="$WL (no data)"
+elif [ "$FIRST" != "$(date -d "$((DAYS - 1)) days ago" +%F)" ]; then WL="$WL (data from $FIRST)"; fi
 declare -A ACC OFF TOT BLK AQ AB
 while read -r ROW; do
   k="$(echo "$ROW" | grep -oP 'user="\K[^"]+')/$(echo "$ROW" | grep -oP 'profile="\K[^"]+')"
