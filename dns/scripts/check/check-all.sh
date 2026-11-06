@@ -94,7 +94,7 @@ fi
 # today's DNS queries from dnsdist's daily counts (DoH and DoT)
 . /opt/nxd/dns/scripts/lib/stats.inc
 read -r SQ SB < <(awk '$1 == "_all" { print $2, $3 }' "$STATS_TODAY" 2>/dev/null) || true
-QTODAY=$(awk -v q="${SQ:-0}" -v b="${SB:-0}" 'BEGIN{ printf (q>=1000 ? "%.1fk" : "%d"), (q>=1000 ? q/1000 : q); printf " today · "; if (q>0) printf "%.0f%% blocked", b/q*100; else printf "- blocked" }')
+QTODAY=$(awk -v q="${SQ:-0}" -v b="${SB:-0}" 'BEGIN{ printf "%d today · ", q; if (q>0) printf "%.0f%% blocked", b/q*100; else printf "- blocked" }')
 WL="24h"; [ "$SINCE" -gt $((NOW-86400)) ] && WL="since $(date -d @"$SINCE" +%H:%M)"
 MW=(); NW=(); for w in "${WARN[@]}"; do case $w in memory|swap|disk|log-space|temp|load|cpu-wait|ssd) MW+=("$w");; *) NW+=("$w");; esac; done
 NS=OK; [ ${#NW[@]} -gt 0 ] && NS="CHECK ${NW[*]}"
