@@ -47,7 +47,7 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 | **Pi-hole Client** | Entry in `gravity.db` | Binds synthetic ECS IP to group, telemetry, and rules. |
 | **iOS Profile UUID** | `data/profiles/<user>-<profile>.uuid` | Stable UUID ensuring device profile overwrites. |
 | **PayloadScope** | `System` (macOS 26+) | Required for macOS 26+ to accept DNS profiles; enforces system-wide DNS settings. |
-| **AllowFailover** | `kids` false, others true (in `DNSSettings`) | iOS/macOS 26+: when the server is unreachable the device may use the network's DNS (no filtering). Off for kids. Older versions ignore it; takes effect on reinstall (`dns/scripts/users/update-profile.sh`). |
+| **AllowFailover** | `kids` key left out, others true (in `DNSSettings`) | iOS/macOS 26+: when the server is unreachable the device may use the network's DNS (no filtering). Off for kids: the key is omitted, because an explicit `false` showed "yes" in iOS 26 settings while a missing key showed "no" (checked on a device 2026-11-06). Older versions ignore it; takes effect on reinstall (`dns/scripts/users/update-profile.sh`). |
 
 ### Entropy & Virtual Subnet Allocation (`10.X.Y.Z`)
 - **Token Entropy**: Generated via `openssl rand -hex 8` ($2^{64}$ permutations). Brute-force thwarted by Caddy immediate `abort` and ufw rate limiting.
