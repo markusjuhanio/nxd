@@ -21,8 +21,37 @@ Julkinen rekursiivinen resolveri on NIS2:n "DNS-palveluntarjoaja" koosta riippum
 Tehtävät:
 - [?] Kysy Kyberturvallisuuskeskukselta ennen avaamista, koskeeko velvoite yksityishenkilön pientä ilmaista palvelua, ja mikä tekee resolverista "yleisesti saatavilla olevan" (esim. julkinen sivu ja `nxd_public` vs. vain omat profiilit).
 - [ ] Jos koskee: ilmoittaudu toimijaluetteloon (Traficom, "Ilmoittaudu DNS-palveluntarjoajaksi").
-- [ ] Jos koskee: kirjoita lyhyt riskienhallinnan toimintamalli (varmuuskopiot, päivitykset, pääsynhallinta, valvonta, poikkeamien käsittely) ja poikkeamailmoituksen ohje.
+- [ ] Jos koskee: tee alla olevan taulukon "Puuttuu"-sarake (riskienhallinnan toimintamalli ja poikkeamaohje).
+- [ ] Ennen avaamista: VPS-siirto ja katkohälytys.
 - [ ] Jos ei haluta velvoitteita: pidetään palvelu suljettuna (vain omat ja tutut).
+
+### Mitä velvoitteet vaatisivat käytännössä
+
+Toimien pitää olla oikeassa suhteessa kokoon ja riskeihin (asetus 2024/2690 art. 2). Yhden hengen palvelussa tämä tarkoittaa muutamaa kirjallista dokumenttia ja tapaa toimia katkoissa, ei sertifiointia. Jos jokin vaatimus ei sovellu (esim. henkilöstöturvallisuus), perustelu kirjataan.
+
+Riskienhallinta, NIS2 art. 21(2) a–j (tarkemmin asetuksen liitteessä):
+
+| Osa-alue | Jo tehty (repo) | Puuttuu |
+|---|---|---|
+| Riskiarvio ja tietoturvapolitiikka | – | 1–2 sivua: mitä suojataan, suurimmat riskit, mitä niille tehdään |
+| Poikkeamien käsittely | `check`, ovh-dyn-diagnostiikka journaliin, `debug-user`, `why` | ohje: havaitseminen, toimet, ilmoitusrajat; hälytys katkosta puhelimeen |
+| Jatkuvuus ja varmuuskopiot | `backup-infra` (salattu age), `backup-disk` (7 pv), siirto-ohje manualissa | palautuksen testaus kirjattuna; varayhteys (kotinetti katkeilee) |
+| Toimitusketju | estolistojen, fonttien, ohjelmien ja Let's Encryptin ehdot tarkistettu | riippuvuuslista: ISP, OVH (DynHost, DNS), Let's Encrypt, listojen tekijät |
+| Hankinta, ylläpito, haavoittuvuudet | `deploy` (syntaksi- ja konfiguraatiotarkistus, palautus virheestä), `update-caddy` | kirjattu tapa seurata tietoturvapäivityksiä (Debian, Pi-hole, dnsdist, unbound, Caddy) |
+| Toimien tehokkuuden arviointi | `file-check` (muutokset tiedostoihin), work-log | vuosittainen läpikäynti kirjattuna |
+| Kyberhygienia ja koulutus | – | oma osaaminen ja käytännöt kirjattuna |
+| Salaus | DoH/DoT, DNSSEC-validointi (unbound), salatut varmuuskopiot, allekirjoitetut profiilit | – |
+| Pääsynhallinta ja laitteet | SSH vain avaimilla, ufw, WireGuard, admin-loki (`save-admin-log`), osoitteiden ja nimien vaihto (`rotate-*`), käyttörajat | lista: kenellä pääsy mihin |
+| MFA ja hätäviestintä | SSH-avaimet | tarkista MFA: OVH-tili, GitHub, Pi-holen web-UI; varayhteystapa käyttäjiin |
+
+Poikkeamailmoitus (NIS2 art. 23), vain merkittävistä (yli 30 min täysi katko tai yli 10 s keskivastausaika yli tunnin):
+- 24 h tiedon saamisesta: varoitus Kyberturvallisuuskeskukselle (mitä tapahtui, epäilläänkö tahallista tekoa)
+- 72 h: päivitys, alustava arvio vakavuudesta ja vaikutuksesta
+- 1 kk: loppuraportti (kuvaus, syy, tehdyt ja tulevat toimet)
+- käyttäjille tiedote, jos tarkoituksenmukaista
+- aikaraja alkaa tiedon saamisesta, joten katkosta tarvitaan hälytys
+
+Johtopäätös: kotiliittymän lähes päivittäiset katkot tekisivät julkisesta palvelusta raskaan ilmoittaa. Ennen avaamista kannattaa siirtyä VPS:lle ja lisätä katkohälytys.
 
 ## 2. Lisenssit
 
@@ -64,6 +93,8 @@ Tehtävät:
 - Traficom, DNS-palveluntarjoajat ja NIS2: https://traficom.fi/fi/fi-verkkotunnukset/fi-verkkotunnuksen-hakeminen-ja-kayttaminen/nis-2-tietoturvadirektiivin-soveltaminen-verkkotunnustoiminnassa
 - Traficom, ilmoittautuminen: https://traficom.fi/fi/fi-verkkotunnukset/ilmoittaudu-dns-palveluntarjoajaksi
 - NIS2 art. 6: https://www.springlex.eu/en/packages/nis2/nis2-directive/article-6/
+- NIS2 art. 23: https://www.springlex.eu/en/packages/nis2/nis2-directive/article-23/
+- Asetus 2024/2690 art. 2: https://springlex.netlify.app/packages/nis2/cmsi-regulation/article-2
 - Asetus 2024/2690 art. 5: https://www.springlex.eu/en/packages/nis2/cmsi-regulation/article-5/
 - Vero, ALV-raja 20 000 €: https://www.vero.fi/tietoa-verohallinnosta/uutishuone/lehdistötiedotteet/2024/pienten-yritysten-alv-velvollisuus-muuttuu--vahaisen-toiminnan-raja-nousee-20-000-euroon/
 - Vero, verokannat: https://vero.fi/yritykset-ja-yhteisot/verot-ja-maksut/arvonlisaverotus/arvonlisaveroprosentit/
