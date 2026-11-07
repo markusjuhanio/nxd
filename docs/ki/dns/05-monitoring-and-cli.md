@@ -137,7 +137,7 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 - dnsdist counts every Pi-hole answer per profile (`user/profile`) and for the whole service (`_all`); blocked = A `0.0.0.0` or AAAA `::` (Pi-hole `NULL` mode), read with `dr:getContent()` + `newDNSPacketOverlay` (dnsdist 1.9 has no `parseARecord`).
 - Written every 60 s and at midnight to `/var/lib/nxd-stats/YYYY-MM-DD.stats` (`<key> <queries> <blocked>`); today's file is reloaded on restart. SafeSearch spoofs and refused queries are not counted. No names, times or IPs.
 - `stats=false` users count only into `_all`; rows of removed or stats-off users are dropped from today's file on the next write and from past files by `stats_drop` (`del-profile`, `set-stats off`).
-- Retention (`trim-stats.sh`, cron 00:20): per-profile rows 90 days, `_all` 400 days.
+- Retention (`trim-stats.sh`, cron 00:20): per-profile rows 90 days; `_all` is kept (anonymous, one line per day).
 - Pi-hole runs at `misc.privacylevel 3` with `dns.queryLogging false`, so these files are the only query counts; `details` DNS line shows today's `_all`.
-- Public page: `public-stats.sh` (cron every minute) writes `{"updated":"HH:MM","days":[{"d","q","b"}×7]}` from `_all` to `/run/nxd-public/stats.json` only while the page is on; the page shows today's queries, blocked and share plus up to 7 daily bars (leading empty days hidden). INVARIANT: service totals only, never per user or profile. LAN queries to Pi-hole :53 are not counted.
+- Public page: `public-stats.sh` (cron every minute) writes `{"updated":"HH:MM","from":"YYYY-MM-DD","p":[{"q","b"}×4]}` (today, 7 days, 30 days, all time; `from` = first day with stats) from `_all` to `/run/nxd-public/stats.json` only while the page is on; the page shows the four periods in a 2×2 grid with block % and a bar. INVARIANT: service totals only, never per user or profile. LAN queries to Pi-hole :53 are not counted.
 

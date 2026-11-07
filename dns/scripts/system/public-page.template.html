@@ -293,81 +293,68 @@
       display: block
     }
 
-    .nums {
-      display: flex;
+    /* four periods in a 2x2 grid; the bar shows the blocked share */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 8px
     }
 
-    .num {
-      flex: 1 1 0;
+    .cell {
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: 12px;
-      padding: 10px 12px;
+      padding: 10px 12px 12px;
       box-shadow: var(--shadow)
     }
 
-    .num b {
+    .cell .lbl {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .4px
+    }
+
+    .cell b {
       display: block;
       font-family: "Roboto Condensed", "Arial Narrow", sans-serif;
       font-size: 22px;
       font-weight: 700;
-      line-height: 1.2
+      line-height: 1.25
     }
 
-    .num span {
+    .cell .sub {
       display: block;
-      font-size: 11px;
-      line-height: 1.3;
-      color: var(--muted)
-    }
-
-    .bars {
-      display: flex;
-      align-items: flex-end;
-      gap: 6px;
-      height: 56px;
-      margin: 12px 0 4px
-    }
-
-    .bar {
-      flex: 1 1 0;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      height: 100%
-    }
-
-    .bar i {
-      display: block;
-      background: var(--edge);
-      border-radius: 4px 4px 0 0;
-      min-height: 2px
-    }
-
-    .bar i+i {
-      background: var(--soft);
-      border-radius: 0
-    }
-
-    .days {
-      display: flex;
-      gap: 6px
-    }
-
-    .days,
-    .upd {
       font-size: 11px;
       color: var(--muted)
     }
 
-    .days span {
-      flex: 1 1 0;
-      text-align: center
+    .cell .sub em {
+      font-style: normal;
+      font-weight: 600;
+      color: var(--soft)
+    }
+
+    .meter {
+      display: block;
+      height: 4px;
+      margin: 8px 0 0;
+      background: var(--line);
+      border-radius: 2px;
+      overflow: hidden
+    }
+
+    .meter i {
+      display: block;
+      height: 100%;
+      background: var(--muted)
     }
 
     .upd {
-      margin: 6px 0 0
+      margin: 8px 0 0;
+      font-size: 11px;
+      color: var(--muted)
     }
 
     .tabs {
@@ -466,15 +453,14 @@
       </p>
     </header>
     <section class="stats" aria-live="polite">
-      <div class="nums">
-        <div class="num"><b id="s-q">0</b><span class="en">queries today</span><span class="fi">kyselyä tänään</span></div>
-        <div class="num"><b id="s-b">0</b><span class="en">blocked</span><span class="fi">estetty</span></div>
-        <div class="num"><b id="s-p">0 %</b><span class="en">blocked share</span><span class="fi">estojen osuus</span></div>
+      <div class="grid">
+        <div class="cell"><span class="lbl"><span class="en">Today</span><span class="fi">Tänään</span></span><b id="s-q0">0</b><span class="sub"><span class="en">queries</span><span class="fi">kyselyä</span> · <em id="s-p0">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m0"></i></i></div>
+        <div class="cell"><span class="lbl"><span class="en">7 days</span><span class="fi">7 päivää</span></span><b id="s-q1">0</b><span class="sub"><span class="en">queries</span><span class="fi">kyselyä</span> · <em id="s-p1">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m1"></i></i></div>
+        <div class="cell"><span class="lbl"><span class="en">30 days</span><span class="fi">30 päivää</span></span><b id="s-q2">0</b><span class="sub"><span class="en">queries</span><span class="fi">kyselyä</span> · <em id="s-p2">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m2"></i></i></div>
+        <div class="cell"><span class="lbl"><span class="en">All time</span><span class="fi">Kaikki</span></span><b id="s-q3">0</b><span class="sub"><span class="en">queries</span><span class="fi">kyselyä</span> · <em id="s-p3">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m3"></i></i></div>
       </div>
-      <div class="bars" id="s-bars" aria-hidden="true"></div>
-      <div class="days" id="s-days" aria-hidden="true"></div>
-      <p class="upd"><span class="en">Whole service, up to 7 days. Updated at</span><span
-          class="fi">Koko palvelu, enintään 7 päivää. Päivitetty klo</span> <span id="s-t"></span>.</p>
+      <p class="upd"><span class="en">Whole service, since</span><span class="fi">Koko palvelu,</span> <span id="s-f"></span><span
+          class="fi"> alkaen</span>. <span class="en">Updated at</span><span class="fi">Päivitetty klo</span> <span id="s-t"></span>.</p>
     </section>
     <nav class="tabs" role="tablist">@@TABS@@</nav>
     @@CARDS@@
@@ -601,30 +587,28 @@
     // service totals: /stats.json is rewritten every minute (numbers only)
     (function () {
       var box = document.querySelector('.stats');
-      var dn = { en: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'], fi: ['su', 'ma', 'ti', 'ke', 'to', 'pe', 'la'] };
+      var mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       function fmt(n) { return n.toLocaleString('fi-FI') }
       function draw(j) {
-        // leading days with no data are left out (collection started recently); gaps later on stay
-        var d = j.days.slice(), t = d[d.length - 1], max = 1, lang = document.documentElement.lang === 'fi' ? 'fi' : 'en';
-        while (d.length > 1 && !d[0].q) d.shift();
-        d.forEach(function (x) { if (x.q > max) max = x.q });
-        document.getElementById('s-q').textContent = fmt(t.q);
-        document.getElementById('s-b').textContent = fmt(t.b);
-        document.getElementById('s-p').textContent = (t.q ? Math.round(t.b * 100 / t.q) : 0) + ' %';
+        var lang = document.documentElement.lang === 'fi' ? 'fi' : 'en';
+        // periods: today, 7 days, 30 days, all time
+        j.p.forEach(function (x, i) {
+          var pc = x.q ? Math.round(x.b * 100 / x.q) : 0;
+          document.getElementById('s-q' + i).textContent = fmt(x.q);
+          document.getElementById('s-p' + i).textContent = pc + ' %';
+          document.getElementById('s-m' + i).style.width = pc + '%';
+        });
+        // first day with stats: 4.11.2026 in Finnish, 4 Nov 2026 in English
+        var f = j.from.split('-');
+        document.getElementById('s-f').textContent = lang === 'fi' ? (+f[2]) + '.' + (+f[1]) + '.' + f[0] : (+f[2]) + ' ' + mon[f[1] - 1] + ' ' + f[0];
         // Finnish writes times with a period (19.42), English with a colon (19:42)
         document.getElementById('s-t').textContent = lang === 'fi' ? j.updated.replace(':', '.') : j.updated;
-        document.getElementById('s-bars').innerHTML = d.map(function (x) {
-          return '<div class="bar"><i style="height:' + ((x.q - x.b) * 100 / max) + '%"></i><i style="height:' + (x.b * 100 / max) + '%"></i></div>';
-        }).join('');
-        document.getElementById('s-days').innerHTML = d.map(function (x) {
-          return '<span>' + dn[lang][new Date(x.d + 'T12:00:00').getDay()] + '</span>';
-        }).join('');
         box.classList.add('on');
       }
       var last;
       function load() {
         fetch('/stats.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null })
-          .then(function (j) { if (j && j.days && j.days.length) { last = j; draw(j) } }).catch(function () { });
+          .then(function (j) { if (j && j.p && j.p.length === 4 && j.from) { last = j; draw(j) } }).catch(function () { });
       }
       document.addEventListener('click', function (e) { if (last && e.target.closest && e.target.closest('[data-set]')) draw(last) });
       load();

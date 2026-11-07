@@ -460,7 +460,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | DNS-kyselyt | ei tallenneta | – | `misc.privacylevel 3` (Pi-holen anonyymi tila) |
 | Pi-holen tekstiloki: kyselyt | ei kirjoiteta | – | `dns.queryLogging false` |
 | Pi-holen tekstiloki: kotiverkon DHCP-tapahtumat (laitenimi, MAC, IP) ja dnsmasqin virheet | `/var/log/pihole/pihole.log` | keskiyöhön | logrotate daily, rotate 0 |
-| julkisen sivun tilastot (koko palvelun päiväsummat, 7 päivää) | `/run/nxd-public/stats.json` (muisti) | korvataan minuutin välein | `public-stats.sh` (cron) |
+| julkisen sivun tilastot (koko palvelu: tänään, 7 pv, 30 pv, kaikki) | `/run/nxd-public/stats.json` (muisti) | korvataan minuutin välein | `public-stats.sh` (cron) |
 | debug-tilan loki (vain pyydettäessä) | `/run/nxd-debug/` (muisti) | enintään 60 min | dnsdist poistaa ajan umpeuduttua; `debug-user <user> off` heti |
 | Caddyn pääsyloki (IP, polku; DoH-kyselyn `dns`-parametri poistetaan ennen kirjausta) | `/var/log/caddy/` | noin 24 h (enintään 25 h) | Caddy kierrättää lokin tunnin välein (`roll_interval 1h`); `trim-caddy-log` poistaa yli 24 h vanhat kierretyt tiedostot tunneittain |
 | log2ramin levykopio | `/var/hdd.log` | alle 24 h | `trim-caddy-log` poistaa kyselylokit |
@@ -470,7 +470,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | accountit, profiilit, rajat | `/opt/nxd/dns/data/` | pysyvä |  |
 | rajaylitysten laskurit | `/run/dnsdist/` | uudelleenkäynnistykseen | muistissa |
 | kyselyjen päiväsummat profiileittain (vain numerot) | `/var/lib/nxd-stats/` | 90 vrk | `trim-stats` päivittäin 00:20 |
-| koko palvelun päiväsumma `_all` (anonyymi) | `/var/lib/nxd-stats/` | 400 vrk | `trim-stats` |
+| koko palvelun päiväsumma `_all` (anonyymi) | `/var/lib/nxd-stats/` | pysyvä (julkisen sivun "Kaikki") | – |
 
 ### Ajastetut tehtävät
 
@@ -485,7 +485,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | tunneittain | ylläpitolokit talteen, tiedostovalvonta | systemd: `save-admin-log.timer` |
 | ~1 min ja 00:00 | kyselyjen päiväsummat tiedostoon | dnsdist |
 | 00:00 | Pi-holen tekstiloki tyhjenee | Pi-hole (logrotate) |
-| 00:20 | päiväsummat: profiilirivit yli 90 vrk ja `_all` yli 400 vrk pois | cron: `trim-stats.sh` |
+| 00:20 | päiväsummat: profiilirivit yli 90 vrk pois (`_all` jää) | cron: `trim-stats.sh` |
 | ~00–01 | ylläpitolokit kiertyvät | systemd: `logrotate.timer` |
 | ~03:30 | salattu varmuuskopio USB-levylle | systemd: `backup-disk.timer` |
 | ~06–07 | Debianin tietoturvapäivitykset | unattended-upgrades |
