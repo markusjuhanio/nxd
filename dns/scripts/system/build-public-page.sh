@@ -44,7 +44,11 @@ EOF
 done
 [ -s "$CARDS" ] || { echo "no profiles found for $USR" >&2; rm -f "$CARDS" "$TABS"; exit 1; }
 mkdir -p "$OUT"
-cp -r /srv/public-root/fonts "$OUT/"
+# fonts and their licence texts come from the repo; Caddy serves them from $LIVE/fonts
+rm -rf "$OUT/fonts"; cp -r /opt/nxd/dns/public/fonts "$OUT/"
+mkdir -p "$LIVE"; chmod 755 "$LIVE"
+rm -rf "$LIVE/fonts"; cp -r /opt/nxd/dns/public/fonts "$LIVE/"
+chmod 755 "$OUT/fonts" "$LIVE/fonts"; chmod 644 "$OUT"/fonts/* "$LIVE"/fonts/*
 awk -v f="$CARDS" -v t="$TABS" '
   /@@TABS@@/{tabs=""; while((getline l < t)>0) tabs=tabs l; sub(/@@TABS@@/, tabs); print; next}
   /@@CARDS@@/{while((getline l < f)>0) print l; next}1' "$TPL" > "$OUT/index.html"

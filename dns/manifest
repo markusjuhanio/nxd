@@ -23,5 +23,6 @@ dns/systemd/caddy.service.d/domain.conf|/etc/systemd/system/caddy.service.d/doma
 dns/systemd/caddy.service.d/override.conf|/etc/systemd/system/caddy.service.d/override.conf|root:root|644|daemon-reload
 dns/systemd/dnsdist.service.d/override.conf|/etc/systemd/system/dnsdist.service.d/override.conf|root:root|644|daemon-reload
 dns/cron/nxd|/etc/cron.d/nxd|root:root|644|none
+dns/public/fonts/|/opt/nxd/dns/public/fonts/|root:root|dir|none
 dns/lists/|/opt/nxd/dns/lists/|root:root|dir|gravity
 dns/systemd/caddy.service.d/admin.conf|/etc/systemd/system/caddy.service.d/admin.conf|root:root|644|daemon-reload
