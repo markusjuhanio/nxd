@@ -485,8 +485,8 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | 00:00 | Pi-holen tekstiloki tyhjenee | Pi-hole (logrotate) |
 | 00:20 | päiväsummat: profiilirivit yli 90 vrk pois (`_all` jää) | cron: `trim-stats.sh` |
 | ~00–01 | ylläpitolokit kiertyvät | systemd: `logrotate.timer` |
-| 05:40, 13:40 ja 21:40 | estolistat päivittyvät (gravity) | cron: `pihole -g` |
 | ~03:30 | salattu varmuuskopio USB-levylle | systemd: `backup-disk.timer` |
+| 05:40, 13:40 ja 21:40 | estolistat päivittyvät (gravity) | cron: `pihole -g` |
 | ~06–07 | Debianin tietoturvapäivitykset | unattended-upgrades |
 | 23:55 | RAM-lokit kopioidaan levylle | log2ram |
 | su 04:00 | varmenteen kopio dnsdistille | cron: `sync-dnsdist-cert` |
