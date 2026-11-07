@@ -1,0 +1,9 @@
+! Title: nxd.fi – Finnish adult content
+! Description: Finnish adult, dating and escort sites for the kids profile, not covered by other lists
+! Format: ||domain^ blocks the domain and its subdomains, a plain domain blocks only that name
+! Each entry has a comment line above it: ! YYYY-MM-DD <source>
+
+! 2026-11-07 owner
+||seksitreffit.fi^
+||realescort.fi^
+||alastonsuomi.com^
