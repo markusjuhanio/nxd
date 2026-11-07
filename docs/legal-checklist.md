@@ -4,9 +4,9 @@ Oma koonti lähteistä 2026-11-07, ei lakineuvontaa. Epäselvät kohdat kysytä�
 
 Tila: `[x]` tehty, `[ ]` auki, `[?]` selvitettävä.
 
-## 1. Kyberturvallisuuslaki (NIS2), koskee jo nyt
+## 1. Kyberturvallisuuslaki (NIS2), ennen julkista avaamista
 
-Julkinen rekursiivinen resolveri on NIS2:n "DNS-palveluntarjoaja" koosta riippumatta, eikä maksullisuutta vaadita.
+Julkinen rekursiivinen resolveri on NIS2:n "DNS-palveluntarjoaja" koosta riippumatta, eikä maksullisuutta vaadita. Siksi palvelua ei ole avattu julkiseksi: julkinen sivu on pois päältä ja osoitteet on annettu vain tutuille.
 
 - Määritelmä: "publicly available recursive domain name resolution services for internet end-users" (NIS2 art. 6(20)). Toimija voi olla myös luonnollinen henkilö (art. 6(38)).
 - Suomessa kyberturvallisuuslaki 124/2025, voimassa 8.4.2025, valvoja Traficom (Kyberturvallisuuskeskus). Traficom: "sinua pidetään DNS-palveluntarjoajana koosta riippumatta".
@@ -15,14 +15,14 @@ Julkinen rekursiivinen resolveri on NIS2:n "DNS-palveluntarjoaja" koosta riippum
   - riittävä tietoturva (riskienhallinnan toimintamalli, jonka "johto" eli ylläpitäjä hyväksyy), Kybermittari-itsearvio pyydettäessä
   - merkittävistä poikkeamista ilmoitus: varoitus 24 h, ilmoitus 72 h, loppuraportti 1 kk
 - Merkittävä poikkeama DNS:lle (asetus (EU) 2024/2690 art. 5): resolveri täysin poissa yli 30 min, tai vastausaika keskimäärin yli 10 s yli tunnin ajan.
-  - Huom: 2026-11-06 09:50–10:25 netti oli poikki noin 35 min, eli resolveri ei vastannut ulkoa.
+  - Esimerkki: 2026-11-06 09:50–10:25 netti oli poikki noin 35 min; julkisena palveluna tämä olisi ollut ilmoitettava poikkeama.
 - Seuraamus: hallinnollinen seuraamusmaksu vakavista tai törkeistä laiminlyönneistä.
 
 Tehtävät:
-- [?] Kysy Kyberturvallisuuskeskukselta, koskeeko velvoite yksityishenkilön ilmaista kokeilupalvelua (käyttäjiä vähän, ei maksua). Kerro rehellisesti, että palvelu on ollut julkinen jo nyt.
+- [?] Kysy Kyberturvallisuuskeskukselta ennen avaamista, koskeeko velvoite yksityishenkilön pientä ilmaista palvelua, ja mikä tekee resolverista "yleisesti saatavilla olevan" (esim. julkinen sivu vs. osoitteet vain tutuille).
 - [ ] Jos koskee: ilmoittaudu toimijaluetteloon (Traficom, "Ilmoittaudu DNS-palveluntarjoajaksi").
 - [ ] Jos koskee: kirjoita lyhyt riskienhallinnan toimintamalli (varmuuskopiot, päivitykset, pääsynhallinta, valvonta, poikkeamien käsittely) ja poikkeamailmoituksen ohje.
-- [ ] Jos ei haluta velvoitteita: sulje julkinen pääsy (vain omat ja tutut, ei "julkinen kokeilu").
+- [ ] Jos ei haluta velvoitteita: pidetään palvelu suljettuna (vain omat ja tutut).
 
 ## 2. Lisenssit
 
