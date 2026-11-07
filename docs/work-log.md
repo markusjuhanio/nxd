@@ -45,6 +45,6 @@
 - [x] `check`: new row `Queries` (today's queries and block % from dnsdist `_all`), duplicate DoH counting removed from `lib/check-extra.inc`; deployed 0896f80, server `check` → `Queries · 6.4k today · 23% blocked` (then changed to a whole number like the other rows), `network OK · machine OK`
 - [x] `usage`: header shows `(data from <date>)` / `(no data)` when the stats start later than the asked period; `TOTAL` label shortened to `all (incl. stats off, deleted)`; deployed ca95f10, server `usage 7` → `USAGE · last 7 days (data from 2026-11-04)`
 - [x] Public page stats: 2×2 grid today / 7 d / 30 d / all time with block % bars (graph removed); `_all` kept for good (`trim-stats` only strips profile rows after 90 days); deployed 87fa4cf, `build-public-page` + `public-page on`, server `stats.json` → `{"from":"2026-11-04","p":[4 periods]}`, page checked on a phone 2026-11-07
-- [x] Public page layout: profiles first under a "Profiilit / Profiles" heading with a one-line hint, statistics below the cards under "Tilastot / Statistics"; deployed d564afb, rebuilt and published, checked on a phone 2026-11-07; intro text kept as "Yksityinen DNS" (not "Suomalainen")
+- [x] Public page layout: tried profiles first with "Profiilit" and "Tilastot" headings (d564afb, checked on a phone 2026-11-07), owner chose to go back: statistics at the top, no headings; intro text kept as "Yksityinen DNS" (not "Suomalainen")
 
 **Blockers**: None
