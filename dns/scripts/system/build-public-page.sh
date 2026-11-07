@@ -31,7 +31,7 @@ for P in default ads security kids; do
       D_EN="Blocks malware, phishing, scams and fake sites only. Ads are not blocked."; D_FI="Estää vain haittaohjelmat, kalastelun, huijaukset ja valesivut. Mainoksia ei estetä.";;
     kids)
       T_EN="Kids"; T_FI="Lapset"; S_EN="Kids"; S_FI="Lapset"
-      D_EN="Everything in Recommended, plus adult content, gambling, drugs and piracy. Forces SafeSearch and YouTube restricted mode, and blocks search engines without a safe mode and VPN/DNS services that could bypass the filter."; D_FI="Kaikki Suositellun estot sekä aikuissisältö, uhkapelit, huumeet ja piraattisivut. Pakottaa SafeSearchin ja YouTuben rajoitetun tilan sekä estää hakukoneet, joissa ei ole turvallista tilaa, ja VPN-/DNS-palvelut, joilla suodatuksen voisi ohittaa.";;
+      D_EN="Everything in Recommended, plus adult content, gambling and piracy. Forces SafeSearch and YouTube restricted mode, and blocks search engines without a safe mode and VPN/DNS services that could bypass the filter."; D_FI="Kaikki Suositellun estot sekä aikuissisältö, uhkapelit ja piraattisivut. Pakottaa SafeSearchin ja YouTuben rajoitetun tilan sekä estää hakukoneet, joissa ei ole turvallista tilaa, ja VPN-/DNS-palvelut, joilla suodatuksen voisi ohittaa.";;
   esac
   cat >> "$CARDS" <<EOF
 <section class="card$REC" id="p-$P"><h2><span class="en">$T_EN</span><span class="fi">$T_FI</span></h2><p class="desc"><span class="en">$D_EN</span><span class="fi">$D_FI</span></p>

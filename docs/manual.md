@@ -254,7 +254,7 @@ Profiili määrää Pi-hole-ryhmän, ja ryhmä määrää käytössä olevat lis
 | default | Default | mainokset, seuranta, ponnahdusmainokset, haittaohjelmat, kalastelu, huijaukset |
 | ads | ads | mainokset ja seuranta |
 | security | security | haittaohjelmat, kalastelu, huijaukset |
-| kids | kids | kuten default + aikuissisältö, uhkapelit, huumeet, piraattisivut, DNS/VPN-ohitukset; lisäksi SafeSearch |
+| kids | kids | kuten default + aikuissisältö, uhkapelit, piraattisivut, DNS/VPN-ohitukset; lisäksi SafeSearch |
 | none (ja tuntematon) | none | ei mitään |
 
 Pi-holen sisäänrakennettu ryhmä `Default` (id 0) vastaa profiilia `default`. Kotiverkon laitteet kuuluvat myös siihen.
@@ -274,10 +274,8 @@ Pi-holen sisäänrakennettu ryhmä `Default` (id 0) vastaa profiilia `default`. 
 | Hagezi nosafesearch | hakukoneet ilman SafeSearchia | kids |
 | Hagezi DoH/VPN/Proxy Bypass | DNS-, VPN-, Tor- ja proxypalvelut | kids |
 | Hagezi Anti Piracy | piraattisivut | kids |
-| Blocklist Project drugs | huumeet | kids |
-| Blocklist Project piracy | piraattisivut | kids |
 
-Gravity päivittää listat sunnuntaisin. Yhteensä noin 2,8 miljoonaa riviä (noin 2,5 miljoonaa eri nimeä, 7.11.2026). Lisenssit (tarkistettu 7.11.2026): Hagezi ja OISD GPL-3.0, Blocklist Project Unlicense; kaikki sallivat kaupallisen käytön (GPL:n ehdot koskevat vain listan jakamista eteenpäin). URLhaus poistettiin 7.11.2026, koska abuse.ch:n ehdot (2025) rajoittavat kaupallista käyttöä; siinä oli noin 1 900 nimeä (57 % jo Hagezin TIF- tai Fake-listalla) ja 16 000 IP-osoitetta, joihin DNS-esto ei vaikuta. Uutta listaa lisättäessä tarkistetaan ensin, että sen lisenssi sallii maksullisen käytön.
+Gravity päivittää listat sunnuntaisin. Yhteensä noin 2,8 miljoonaa riviä (noin 2,5 miljoonaa eri nimeä, 7.11.2026). Lisenssit (tarkistettu 7.11.2026): Hagezi ja OISD GPL-3.0; molemmat sallivat kaupallisen käytön (GPL:n ehdot koskevat vain listan jakamista eteenpäin). URLhaus poistettiin 7.11.2026, koska abuse.ch:n ehdot (2025) rajoittavat kaupallista käyttöä; siinä oli noin 1 900 nimeä (57 % jo Hagezin TIF- tai Fake-listalla) ja 16 000 IP-osoitetta, joihin DNS-esto ei vaikuta. Uutta listaa lisättäessä tarkistetaan ensin, että sen lisenssi sallii maksullisen käytön.
 
 Uusi lista liitetään Pi-holessa oletuksena ryhmään Default, joten pelkän kids-listan kohdalla Default poistetaan ja oikea ryhmä lisätään. Lopuksi `sudo pihole -g`.
 
@@ -297,7 +295,7 @@ Mukana ovat vain asiakkaan ryhmään liitetyt säännöt ja listat. Ensimmäinen
 
 1. Muuten kysytään unboundilta.
 
-- **Alinimet** riippuvat listan muodosta: adblock-muoto (`||example.com^`, Hagezi ja OISD) estää myös kaikki alinimet, hosts-muoto (`0.0.0.0 example.com`, Blocklist Project) vain tarkan nimen.
+- **Alinimet** riippuvat listan muodosta: adblock-muoto (`||example.com^`, Hagezi ja OISD) estää myös kaikki alinimet, hosts-muoto (`0.0.0.0 example.com`) vain tarkan nimen.
 
 - **CNAME-tarkistus:** jos sallittu nimi osoittaa CNAME:lla estettyyn nimeen, koko vastaus estetään. Näin mainosverkko ei pääse läpi naamioitumalla sivuston alinimeksi.
 

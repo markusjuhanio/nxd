@@ -65,7 +65,7 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 | `default` | `Default` (ID 0) | Ads, telemetry, tracking, aggressive popups, malware, phishing. (LAN baseline). |
 | `ads` | `ads` | Commercial advertisements, behavioural trackers, analytics telemetry. |
 | `security` | `security` | Malware distribution, C2 domains, active phishing, fraudulent shops. |
-| `kids` | `kids` | All `default` protections + adult/NSFW, gambling, drugs, piracy, VPN/proxy bypasses, SafeSearch enforcement, iCloud Private Relay (`mask.icloud.com`, `mask-h2.icloud.com`). |
+| `kids` | `kids` | All `default` protections + adult/NSFW, gambling, piracy, VPN/proxy bypasses, SafeSearch enforcement, iCloud Private Relay (`mask.icloud.com`, `mask-h2.icloud.com`). |
 | `none` | `none` | Clean resolver bypass; no blocklists applied (diagnostics/raw access). |
 
 ## 4. Blocklist Feed Matrix (SQLite `gravity.db`)
@@ -85,10 +85,8 @@ Weekly synchronization via cron (`pihole -g` Sundays at 04:36):
 | **Hagezi nosafesearch**| Engines lacking SafeSearch controls | `kids` | GPLv3 |
 | **Hagezi DoH/VPN Bypass**| Public DoH, VPN, Tor exit nodes | `kids` | GPLv3 |
 | **Hagezi Anti Piracy** | Piracy sites and services | `kids` | GPLv3 |
-| **Blocklist Project Drugs**| Illicit substance / drug portals | `kids` | Unlicense |
-| **Blocklist Project Piracy**| Torrent trackers & piracy streams | `kids` | Unlicense |
 
-Commercial use (checked 2026-11-07 from each repo's LICENSE, the OISD list header and abuse.ch terms): Hagezi and OISD GPL-3.0, Blocklist Project Unlicense: allowed (GPL duties apply only when redistributing the lists). URLhaus removed 2026-11-07 (abuse.ch terms restrict for-profit use; ~1,900 names, 57% already in Hagezi TIF/Fake, plus 16,000 IPs that DNS cannot block). INVARIANT: a new list needs a license that allows paid use.
+Commercial use (checked 2026-11-07 from each repo's LICENSE, the OISD list header and abuse.ch terms): Hagezi and OISD GPL-3.0: allowed (GPL duties apply only when redistributing the lists). URLhaus removed 2026-11-07 (abuse.ch terms restrict for-profit use; ~1,900 names, 57% already in Hagezi TIF/Fake, plus 16,000 IPs that DNS cannot block). INVARIANT: a new list needs a license that allows paid use.
 
 ### Resolution Hierarchy in Pi-hole
 ```
