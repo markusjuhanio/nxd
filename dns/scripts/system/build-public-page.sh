@@ -45,9 +45,11 @@ done
 [ -s "$CARDS" ] || { echo "no profiles found for $USR" >&2; rm -f "$CARDS" "$TABS"; exit 1; }
 mkdir -p "$OUT"
 # fonts and their licence texts come from the repo; Caddy serves them from $LIVE/fonts
-rm -rf "$OUT/fonts"; cp -r /opt/nxd/dns/public/fonts "$OUT/"
+FONTS=/opt/nxd/dns/public/fonts
+ls "$FONTS"/*.woff2 >/dev/null 2>&1 || { echo "no fonts in $FONTS, run deploy first" >&2; rm -f "$CARDS" "$TABS"; exit 1; }
+rm -rf "$OUT/fonts"; cp -r "$FONTS" "$OUT/"
 mkdir -p "$LIVE"; chmod 755 "$LIVE"
-rm -rf "$LIVE/fonts"; cp -r /opt/nxd/dns/public/fonts "$LIVE/"
+rm -rf "$LIVE/fonts"; cp -r "$FONTS" "$LIVE/"
 chmod 755 "$OUT/fonts" "$LIVE/fonts"; chmod 644 "$OUT"/fonts/* "$LIVE"/fonts/*
 awk -v f="$CARDS" -v t="$TABS" '
   /@@TABS@@/{tabs=""; while((getline l < t)>0) tabs=tabs l; sub(/@@TABS@@/, tabs); print; next}

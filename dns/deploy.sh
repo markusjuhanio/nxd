@@ -68,7 +68,8 @@ ACT=()
 for c in "${CH[@]}"; do
   IFS='|' read -r r s o m a <<< "$c"
   if [ "$m" = dir ]; then
-    rsync -rlpc --backup --backup-dir="$PREV$s" "$REPO/$r" "$s"
+    mkdir -p "$s" && rsync -rlpc --backup --backup-dir="$PREV$s" "$REPO/$r" "$s" \
+      || { echo "copy failed: $r, deploy stopped (not marked as deployed)"; exit 1; }
   else
     if [ -e "$s" ]; then mkdir -p "$PREV$(dirname "$s")"; cp -p "$s" "$PREV$s"; fi
     install -D -o "${o%:*}" -g "${o#*:}" -m "$m" "$REPO/$r" "$s"
