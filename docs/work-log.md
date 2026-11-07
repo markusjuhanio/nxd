@@ -55,5 +55,6 @@
 - [x] Blocklist Project extra lists checked 2026-11-07: not added. Lists last modified 2026-07-06, repo last commit 2026-07-20 (stale despite README). Ransomware: 1,904 names, all missing from gravity, but 96/100 random sample no longer resolve (2016-era Tor2web names). Phishing (190,215) not measured, same age. Drugs and Piracy (same project, same age) removed 2026-11-07: Piracy 2,154 names, 61% already in Hagezi Anti Piracy; Drugs 26,029 names, 80/100 sample dead, no Hagezi equivalent (kids loses drug-site blocking)
 - [ ] Own list `fi-kids` (Finnish adult/dating/escort sites, kids group only) added 2026-11-07; needs adlist `file:///opt/nxd/dns/lists/fi-kids.txt` in Pi-hole with group kids
 - [x] Gravity three times daily 2026-11-07: `/usr/local/bin/pihole -g` at 05:40, 13:40 and 21:40 in `dns/cron/nxd` (was only Pi-hole's own Sunday 04:36 run, which stays); clear of backup-disk ~03:30
+- [ ] Status page (before opening; also helps NIS2 outage reporting): uptime and outage history for users. Must be monitored from outside the home server (a page on the same machine disappears with the outage), e.g. on the VPS or an external monitor. Idea: reuse `check` / `details` to write a small status file by cron (like `public-stats.sh` writes `stats.json`) that the outside monitor reads; only service-level results, no user data
 
 **Blockers**: None
