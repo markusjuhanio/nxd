@@ -77,7 +77,6 @@ Weekly synchronization via cron (`pihole -g` Sundays at 04:36):
 | **Hagezi PRO** | Ads, trackers, metrics | `Default`, `ads`, `kids` | GPLv3 |
 | **OISD Big** | Ad & tracking redundancy | `Default`, `ads`, `kids` | GPLv3 |
 | **Hagezi Pop-Up Ads** | Aggressive popup vectors | `Default`, `ads`, `kids` | GPLv3 |
-| **Perflyst SmartTV** | Smart TV / IoT telemetry | `Default`, `ads`, `kids` | MIT |
 | **Hagezi TIF** | Threat Intelligence (Malware/Phishing)| `Default`, `security`, `kids` | GPLv3 |
 | **Hagezi Fake** | Fraudulent ecommerce & scams | `Default`, `security`, `kids` | GPLv3 |
 | **Hagezi DynDNS** | Dynamic DNS services abused for phishing | `security`, `kids` | GPLv3 |
@@ -89,7 +88,7 @@ Weekly synchronization via cron (`pihole -g` Sundays at 04:36):
 | **Blocklist Project Drugs**| Illicit substance / drug portals | `kids` | Unlicense |
 | **Blocklist Project Piracy**| Torrent trackers & piracy streams | `kids` | Unlicense |
 
-Commercial use (checked 2026-11-07 from each repo's LICENSE, the OISD list header and abuse.ch terms): Hagezi and OISD GPL-3.0, Perflyst MIT, Blocklist Project Unlicense: allowed (GPL duties apply only when redistributing the lists). URLhaus removed 2026-11-07 (abuse.ch terms restrict for-profit use; ~1,900 names, 57% already in Hagezi TIF/Fake, plus 16,000 IPs that DNS cannot block). INVARIANT: a new list needs a license that allows paid use.
+Commercial use (checked 2026-11-07 from each repo's LICENSE, the OISD list header and abuse.ch terms): Hagezi and OISD GPL-3.0, Blocklist Project Unlicense: allowed (GPL duties apply only when redistributing the lists). URLhaus removed 2026-11-07 (abuse.ch terms restrict for-profit use; ~1,900 names, 57% already in Hagezi TIF/Fake, plus 16,000 IPs that DNS cannot block). INVARIANT: a new list needs a license that allows paid use.
 
 ### Resolution Hierarchy in Pi-hole
 ```
