@@ -6,7 +6,7 @@ Tila: `[x]` tehty, `[ ]` auki, `[?]` selvitettävä.
 
 ## 1. Kyberturvallisuuslaki (NIS2), ennen julkista avaamista
 
-Julkinen rekursiivinen resolveri on NIS2:n "DNS-palveluntarjoaja" koosta riippumatta, eikä maksullisuutta vaadita. Siksi palvelua ei ole avattu julkiseksi: julkinen sivu on pois päältä ja osoitteet on annettu vain tutuille.
+Julkinen rekursiivinen resolveri on NIS2:n "DNS-palveluntarjoaja" koosta riippumatta, eikä maksullisuutta vaadita. Siksi palvelua ei ole avattu julkiseksi: julkinen sivu on pois päältä, `nxd_public`-profiilit eivät ole käytössä, ja palvelua käyttää vain omistajan perhe omilla profiileillaan.
 
 - Määritelmä: "publicly available recursive domain name resolution services for internet end-users" (NIS2 art. 6(20)). Toimija voi olla myös luonnollinen henkilö (art. 6(38)).
 - Suomessa kyberturvallisuuslaki 124/2025, voimassa 8.4.2025, valvoja Traficom (Kyberturvallisuuskeskus). Traficom: "sinua pidetään DNS-palveluntarjoajana koosta riippumatta".
@@ -19,7 +19,7 @@ Julkinen rekursiivinen resolveri on NIS2:n "DNS-palveluntarjoaja" koosta riippum
 - Seuraamus: hallinnollinen seuraamusmaksu vakavista tai törkeistä laiminlyönneistä.
 
 Tehtävät:
-- [?] Kysy Kyberturvallisuuskeskukselta ennen avaamista, koskeeko velvoite yksityishenkilön pientä ilmaista palvelua, ja mikä tekee resolverista "yleisesti saatavilla olevan" (esim. julkinen sivu vs. osoitteet vain tutuille).
+- [?] Kysy Kyberturvallisuuskeskukselta ennen avaamista, koskeeko velvoite yksityishenkilön pientä ilmaista palvelua, ja mikä tekee resolverista "yleisesti saatavilla olevan" (esim. julkinen sivu ja `nxd_public` vs. vain omat profiilit).
 - [ ] Jos koskee: ilmoittaudu toimijaluetteloon (Traficom, "Ilmoittaudu DNS-palveluntarjoajaksi").
 - [ ] Jos koskee: kirjoita lyhyt riskienhallinnan toimintamalli (varmuuskopiot, päivitykset, pääsynhallinta, valvonta, poikkeamien käsittely) ja poikkeamailmoituksen ohje.
 - [ ] Jos ei haluta velvoitteita: pidetään palvelu suljettuna (vain omat ja tutut).
