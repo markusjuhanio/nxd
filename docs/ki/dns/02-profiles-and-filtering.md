@@ -70,7 +70,7 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 
 ## 4. Blocklist Feed Matrix (SQLite `gravity.db`)
 
-Weekly synchronization via cron (`pihole -g` Sundays at 04:36):
+Synchronization via cron (`pihole -g` twice daily at 05:40 and 23:40, `/etc/cron.d/nxd`):
 
 | Feed Name | Target Category | Groups Assigned | License |
 | --- | --- | --- | --- |

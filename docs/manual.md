@@ -186,7 +186,7 @@ Säännöt käydään ylhäältä alas, ja ensimmäinen päättävä toiminto (R
 
 Pi-holen ydin on **pihole-FTL**: DNS-palvelin (dnsmasqin pohjalta), joka tarkistaa nimet listoja vasten ja pitää välimuistia. Kyselyjä se ei tallenna (anonyymi tila, ks. Asetukset). Web-käyttöliittymä ja API ovat hallintaa varten, ja niihin pääsee vain kotiverkosta tai VPN:stä.
 
-- **Gravity** lataa estolistat ja kokoaa ne tietokantaan `/etc/pihole/gravity.db` (sunnuntaisin klo 04:36 tai `sudo pihole -g`).
+- **Gravity** lataa estolistat ja kokoaa ne tietokantaan `/etc/pihole/gravity.db` (kahdesti päivässä klo 05:40 ja 23:40 tai `sudo pihole -g`).
 
 - **Ryhmät** määräävät, mitkä listat ja omat säännöt ovat käytössä. **Asiakkaat** (clients) ovat IP-osoitteita, tässä profiilien ECS-osoitteita, ja jokainen kuuluu ryhmään. Skriptit luovat asiakasrivin jokaiselle profiilille (kommenttina käyttäjä/profiili); `sync-pihole-clients` korjaa rivit.
 
@@ -275,7 +275,7 @@ Pi-holen sisäänrakennettu ryhmä `Default` (id 0) vastaa profiilia `default`. 
 | Hagezi DoH/VPN/Proxy Bypass | DNS-, VPN-, Tor- ja proxypalvelut | kids |
 | Hagezi Anti Piracy | piraattisivut | kids |
 
-Gravity päivittää listat sunnuntaisin. Yhteensä noin 2,8 miljoonaa riviä (noin 2,5 miljoonaa eri nimeä, 7.11.2026). Lisenssit (tarkistettu 7.11.2026): Hagezi ja OISD GPL-3.0; molemmat sallivat kaupallisen käytön (GPL:n ehdot koskevat vain listan jakamista eteenpäin). URLhaus poistettiin 7.11.2026, koska abuse.ch:n ehdot (2025) rajoittavat kaupallista käyttöä; siinä oli noin 1 900 nimeä (57 % jo Hagezin TIF- tai Fake-listalla) ja 16 000 IP-osoitetta, joihin DNS-esto ei vaikuta. Uutta listaa lisättäessä tarkistetaan ensin, että sen lisenssi sallii maksullisen käytön.
+Gravity päivittää listat kahdesti päivässä. Yhteensä noin 2,8 miljoonaa riviä (noin 2,5 miljoonaa eri nimeä, 7.11.2026). Lisenssit (tarkistettu 7.11.2026): Hagezi ja OISD GPL-3.0; molemmat sallivat kaupallisen käytön (GPL:n ehdot koskevat vain listan jakamista eteenpäin). URLhaus poistettiin 7.11.2026, koska abuse.ch:n ehdot (2025) rajoittavat kaupallista käyttöä; siinä oli noin 1 900 nimeä (57 % jo Hagezin TIF- tai Fake-listalla) ja 16 000 IP-osoitetta, joihin DNS-esto ei vaikuta. Uutta listaa lisättäessä tarkistetaan ensin, että sen lisenssi sallii maksullisen käytön.
 
 Uusi lista liitetään Pi-holessa oletuksena ryhmään Default, joten pelkän kids-listan kohdalla Default poistetaan ja oikea ryhmä lisätään. Lopuksi `sudo pihole -g`.
 
@@ -485,12 +485,13 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | 00:00 | Pi-holen tekstiloki tyhjenee | Pi-hole (logrotate) |
 | 00:20 | päiväsummat: profiilirivit yli 90 vrk pois (`_all` jää) | cron: `trim-stats.sh` |
 | ~00–01 | ylläpitolokit kiertyvät | systemd: `logrotate.timer` |
+| 05:40 ja 23:40 | estolistat päivittyvät (gravity) | cron: `pihole -g` |
 | ~03:30 | salattu varmuuskopio USB-levylle | systemd: `backup-disk.timer` |
 | ~06–07 | Debianin tietoturvapäivitykset | unattended-upgrades |
 | 23:55 | RAM-lokit kopioidaan levylle | log2ram |
 | su 04:00 | varmenteen kopio dnsdistille | cron: `sync-dnsdist-cert` |
 | su 04:30 | iOS-profiilit rakennetaan uudelleen | cron: `update-all-profiles` |
-| su 04:36 | estolistat päivittyvät (gravity) | Pi-hole (cron) |
+| su 04:36 | estolistat päivittyvät myös Pi-holen omalla ajolla | Pi-hole (cron) |
 | ~30 vrk ennen vanhenemista | varmenne uusiutuu | Caddy |
 
 Omat cron-tehtävät ovat repon tiedostossa dns/cron/nxd, joka asennetaan tiedostoksi /etc/cron.d/nxd (`cat /etc/cron.d/nxd`).

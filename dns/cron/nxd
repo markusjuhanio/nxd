@@ -4,4 +4,5 @@
 */5 * * * * root /opt/nxd/dns/scripts/system/ovh-dyn.sh >/dev/null 2>&1
 17 * * * * root /opt/nxd/dns/scripts/system/safesearch-update.sh >/dev/null 2>&1
 20 0 * * * root /opt/nxd/dns/scripts/system/trim-stats.sh
+40 5,23 * * * root /usr/local/bin/pihole -g >/dev/null 2>&1
 * * * * * root /opt/nxd/dns/scripts/system/public-stats.sh >/dev/null 2>&1
