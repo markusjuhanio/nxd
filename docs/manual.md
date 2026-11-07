@@ -269,15 +269,16 @@ Pi-holen sisäänrakennettu ryhmä `Default` (id 0) vastaa profiilia `default`. 
 | Perflyst SmartTV | älytelevisioiden seuranta | Default, ads, kids |
 | Hagezi TIF | haittaohjelmat, kalastelu (uhkatieto) | Default, security, kids |
 | Hagezi Fake | valekaupat, huijaukset | Default, security, kids |
-| URLhaus | haittaohjelmien jakelu | Default, security, kids |
+| Hagezi DynDNS | kalastelussa käytetyt dynaamisen DNS:n palvelut | security, kids |
 | Hagezi NSFW | aikuissisältö | kids |
 | Hagezi Gambling | uhkapelit | kids |
 | Hagezi nosafesearch | hakukoneet ilman SafeSearchia | kids |
 | Hagezi DoH/VPN/Proxy Bypass | DNS-, VPN-, Tor- ja proxypalvelut | kids |
+| Hagezi Anti Piracy | piraattisivut | kids |
 | Blocklist Project drugs | huumeet | kids |
 | Blocklist Project piracy | piraattisivut | kids |
 
-Gravity päivittää listat sunnuntaisin. Yhteensä noin 3,4 miljoonaa riviä (noin 2,9 miljoonaa eri nimeä). Lisenssit: Hagezi ja OISD GPLv3, Blocklist Project Unlicense; tarkistettava ennen maksullista palvelua.
+Gravity päivittää listat sunnuntaisin. Yhteensä noin 2,8 miljoonaa riviä (noin 2,5 miljoonaa eri nimeä, 7.11.2026). Lisenssit (tarkistettu 7.11.2026): Hagezi ja OISD GPL-3.0, Perflyst MIT, Blocklist Project Unlicense; kaikki sallivat kaupallisen käytön (GPL:n ehdot koskevat vain listan jakamista eteenpäin). URLhaus poistettiin 7.11.2026, koska abuse.ch:n ehdot (2025) rajoittavat kaupallista käyttöä; siinä oli noin 1 900 nimeä (57 % jo Hagezin TIF- tai Fake-listalla) ja 16 000 IP-osoitetta, joihin DNS-esto ei vaikuta. Uutta listaa lisättäessä tarkistetaan ensin, että sen lisenssi sallii maksullisen käytön.
 
 Uusi lista liitetään Pi-holessa oletuksena ryhmään Default, joten pelkän kids-listan kohdalla Default poistetaan ja oikea ryhmä lisätään. Lopuksi `sudo pihole -g`.
 
