@@ -27,3 +27,4 @@ dns/public/fonts/|/opt/nxd/dns/public/fonts/|root:root|dir|none
 dns/lists/|/opt/nxd/dns/lists/|root:root|dir|gravity
 dns/systemd/caddy.service.d/admin.conf|/etc/systemd/system/caddy.service.d/admin.conf|root:root|644|daemon-reload
 dns/unbound/performance.conf|/etc/unbound/unbound.conf.d/performance.conf|root:root|644|restart:unbound
+dns/pihole/pihole-FTL.conf|/etc/pihole/pihole-FTL.conf|root:root|644|restart:pihole-FTL
