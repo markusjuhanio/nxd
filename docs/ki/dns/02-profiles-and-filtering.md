@@ -79,6 +79,7 @@ Weekly synchronization via cron (`pihole -g` Sundays at 04:36):
 | **Hagezi Pop-Up Ads** | Aggressive popup vectors | `Default`, `ads`, `kids` | GPLv3 |
 | **Hagezi TIF** | Threat Intelligence (Malware/Phishing)| `Default`, `security`, `kids` | GPLv3 |
 | **Hagezi Fake** | Fraudulent ecommerce & scams | `Default`, `security`, `kids` | GPLv3 |
+| **xRuffKez CTI** | Threat intel: phishing, malware, scams (DNSBunker CTI, refreshed several times daily) | `Default`, `security`, `kids` | GPLv2 |
 | **Hagezi DynDNS** | Dynamic DNS services abused for phishing | `security`, `kids` | GPLv3 |
 | **Hagezi NSFW** | Adult / pornographic content | `kids` | GPLv3 |
 | **Hagezi Gambling** | Online gambling / casinos | `kids` | GPLv3 |
@@ -86,7 +87,7 @@ Weekly synchronization via cron (`pihole -g` Sundays at 04:36):
 | **Hagezi DoH/VPN Bypass**| Public DoH, VPN, Tor exit nodes | `kids` | GPLv3 |
 | **Hagezi Anti Piracy** | Piracy sites and services | `kids` | GPLv3 |
 
-Commercial use (checked 2026-11-07 from each repo's LICENSE, the OISD list header and abuse.ch terms): Hagezi and OISD GPL-3.0: allowed (GPL duties apply only when redistributing the lists). URLhaus removed 2026-11-07 (abuse.ch terms restrict for-profit use; ~1,900 names, 57% already in Hagezi TIF/Fake, plus 16,000 IPs that DNS cannot block). INVARIANT: a new list needs a license that allows paid use.
+Commercial use (checked 2026-11-07 from each repo's LICENSE, the OISD list header and abuse.ch terms; xRuffKez CTI checked 2026-11-08 from its README, SPDX `GPL-2.0-only`): Hagezi and OISD GPL-3.0, CTI GPL-2.0: allowed (GPL duties apply only when redistributing the lists). URLhaus removed 2026-11-07 (abuse.ch terms restrict for-profit use; ~1,900 names, 57% already in Hagezi TIF/Fake, plus 16,000 IPs that DNS cannot block). INVARIANT: a new list needs a license that allows paid use.
 
 ### Resolution Hierarchy in Pi-hole
 ```
