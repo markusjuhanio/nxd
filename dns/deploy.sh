@@ -28,7 +28,7 @@ echo "repo: $HEAD_ID · deployed: ${LAST:-none}"
 if [ -n "$LAST" ] && [ "$LAST" != "$HEAD_ID" ]; then git log --oneline "$LAST..HEAD" 2>/dev/null | head -10; fi
 
 CH=()
-while IFS='|' read -r r s o m a; do
+while IFS='|' read -r r s o m a || [ -n "$r" ]; do
   case "$r" in ''|\#*) continue ;; esac
   src=$REPO/$r
   if [ "$m" = dir ]; then
@@ -109,7 +109,7 @@ for x in $ACTS; do
   esac
 done
 
-while IFS='|' read -r l t; do
+while IFS='|' read -r l t || [ -n "$l" ]; do
   [ -n "$l" ] || continue
   [ "$(readlink "$l" 2>/dev/null)" = "$t" ] || { ln -sfn "$t" "$l"; echo "link: $l"; }
 done < "$REPO/dns/links"

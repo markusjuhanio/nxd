@@ -116,6 +116,7 @@ sudo systemctl daemon-reload
 sudo pihole-FTL --teleporter /path/to/teleporter-backup.zip
 sudo pihole -g
 sudo pihole-FTL --config database.maxDBdays 1
+sudo pihole-FTL --config dns.cache.size 65536
 ```
 
 ### 4. Rebuild Custom Caddy
