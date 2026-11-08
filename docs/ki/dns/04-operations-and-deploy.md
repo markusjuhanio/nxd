@@ -42,7 +42,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 
 | Target Data | Medium / File Location | Retention Window | Purge Mechanism |
 | --- | --- | --- | --- |
-| DNS Query History | not stored | – | Pi-hole: `misc.privacylevel 3` (anonymous mode); `database.maxDBdays 1` kept as a backstop |
+| DNS Query History | not stored | – | Pi-hole: `misc.privacylevel 3` (anonymous mode); query database disabled (`database.maxDBdays 0`) |
 | Pi-hole Query Log | not written | – | `dns.queryLogging false` |
 | Pi-hole text log: home DHCP events (device name, MAC, IP) and dnsmasq errors | `/var/log/pihole/pihole.log` | Until midnight | logrotate daily, rotate 0 |
 | Public page stats (service totals: today, 7 d, 30 d, all time) | `/run/nxd-public/stats.json` (tmpfs) | Overwritten every minute | `public-stats.sh` (cron) |

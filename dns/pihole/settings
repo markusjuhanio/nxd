@@ -3,5 +3,5 @@
 # pihole.toml itself is not in the repo (it holds password hashes and Pi-hole writes to it).
 misc.privacylevel 3
 dns.queryLogging false
-database.maxDBdays 1
+database.maxDBdays 0
 dns.cache.size 65536
