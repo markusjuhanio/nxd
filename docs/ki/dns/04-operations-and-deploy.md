@@ -68,12 +68,13 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Hourly at `:17` | `safesearch-update.sh` | Cron | Resolves SafeSearch A/AAAA targets via local unbound; replaces the file only when the sorted addresses change (keeps `file-check` quiet). |
 | Hourly | `save-admin-log.timer`| Systemd timer | Archives audit events; verifies file integrity hashes. |
 | Midnight (00:00) | `logrotate` | Cron | Flushes Pi-hole plaintext logs. |
+| Three times daily (05:40, 13:40, 21:40) | `pihole -g` | Cron (`/etc/cron.d/nxd`) | Pulls upstream blocklist feeds every 8 hours (Hagezi updates several times a day). |
 | Nightly (~03:30) | `backup-disk.timer` | Systemd timer | Generates asymmetric `age` encrypted backup to USB disk. |
 | Nightly (06:00-07:00)| `unattended-upgrades`| Systemd timer | Installs Debian security patches automatically. |
 | Nightly (23:55) | `log2ram` | Systemd timer | Flushes RAM log disk to physical storage. |
 | Sunday 04:00 | `sync-dnsdist-cert` | Cron | Copies renewed Let's Encrypt certificates to dnsdist; restarts. |
 | Sunday 04:30 | `update-all-profiles` | Cron | Re-renders all iOS `.mobileconfig` profiles. |
-| Sunday 04:36 | `pihole -g` | Cron | Pulls upstream blocklist feeds and updates gravity database. |
+| Sunday 04:36 | `pihole -g` | Pi-hole's own cron | Pi-hole's built-in weekly run, kept as is. |
 | ~30d to expiry | ACME DNS-01 | Caddy daemon | Renews wildcard certificate via OVH API. |
 
 ## 3. Encrypted Backup Architecture
