@@ -192,7 +192,7 @@ Pi-holen ydin on **pihole-FTL**: DNS-palvelin (dnsmasqin pohjalta), joka tarkist
 
 - **API:** skriptit käyttävät Pi-holen API:a sovellussalasanalla (`data/pihole-api.pass`, root 600; apuskripti `lib/pihole-client.sh`). Sovellussalasana ohittaa 2FA:n tarkoituksella. Ryhmien ja listojen massamuutokset tehdään suoraan SQL:llä: `sudo pihole-FTL sqlite3 /etc/pihole/gravity.db "..."`.
 
-- **Asetukset:** anonyymi tila (`misc.privacylevel 3`): kyselyjä ei tallenneta tietokantaan eikä näytetä kyselylokissa, vain nimettömät kokonaislaskurit pidetään muistissa. Tekstiloki pois (`dns.queryLogging false`). Välimuisti 65 536 nimeä (`dns.cache.size`, oletus 10 000). Pi-hole v6 lukee asetukset vain tiedostosta `pihole.toml`; vanhaa `pihole-FTL.conf`-tiedostoa ei lueta, joten asetukset tehdään komennolla `pihole-FTL --config`. Varmuuden vuoksi myös `database.maxDBdays 1` ja tekstilokin tyhjennys keskiyöllä (`/etc/logrotate.d/pihole`: daily, rotate 0; tarkista Pi-holen päivityksen jälkeen). Pi-holen oma DNSSEC pois (unbound validoi). Asetukset ovat pihole.tomlissa eivätkä gitissä. Koska historiaa ei ole, kyselyjen määrät lasketaan dnsdistissä (ks. dnsdist → Päiväsummat).
+- **Asetukset:** anonyymi tila (`misc.privacylevel 3`): kyselyjä ei tallenneta tietokantaan eikä näytetä kyselylokissa, vain nimettömät kokonaislaskurit pidetään muistissa. Tekstiloki pois (`dns.queryLogging false`). Välimuisti 65 536 nimeä (`dns.cache.size`, oletus 10 000). Pi-hole v6 lukee asetukset vain tiedostosta `pihole.toml`; vanhaa `pihole-FTL.conf`-tiedostoa ei lueta, joten asetukset ovat repossa tiedostossa `dns/pihole/settings` (avain ja arvo riveittäin), ja deploy asettaa ne komennolla `pihole-FTL --config`. `pihole.toml` ei ole repossa, koska siinä on salasanatiivisteet ja Pi-hole kirjoittaa siihen itse. Varmuuden vuoksi myös `database.maxDBdays 1` ja tekstilokin tyhjennys keskiyöllä (`/etc/logrotate.d/pihole`: daily, rotate 0; tarkista Pi-holen päivityksen jälkeen). Pi-holen oma DNSSEC pois (unbound validoi). Asetukset ovat pihole.tomlissa eivätkä gitissä. Koska historiaa ei ole, kyselyjen määrät lasketaan dnsdistissä (ks. dnsdist → Päiväsummat).
 
 ### unbound
 
@@ -573,7 +573,7 @@ mkdir files && tar xzf files.tgz -C files
 
 1. Pura kopio kansioon `~/restore`, aseta omistajaksi root (`chown -R root:root`) ja kopioi `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib/caddy`, `/var/lib/admin-audit`, `/etc/cron.d` ja kotihakemisto komennolla `cp -a`. Sitten `systemctl daemon-reload`.
 
-1. Pi-hole: `pihole-FTL --teleporter <zip>`, `pihole -g`, `pihole-FTL --config database.maxDBdays 1`, `pihole-FTL --config misc.privacylevel 3`, `pihole-FTL --config dns.queryLogging false`, `pihole-FTL --config dns.cache.size 65536`. Jos API ei toimi, luo sovellussalasana uudelleen (Settings → Web interface / API, Expert → Configure app password) tiedostoon `data/pihole-api.pass`.
+1. Pi-hole: `pihole-FTL --teleporter <zip>`, `pihole -g`; asetukset (`dns/pihole/settings`) tulevat deployn mukana. Jos API ei toimi, luo sovellussalasana uudelleen (Settings → Web interface / API, Expert → Configure app password) tiedostoon `data/pihole-api.pass`.
 
 1. Asenna Go ja xcaddy ja aja `update-caddy`.
 
@@ -720,7 +720,7 @@ Palvelimen asetukset ja skriptit versioidaan yksityisessä GitHub-repossa `nxd`.
 
 ### Manifest ja linkit
 
-Jokainen manifestin rivi on muotoa `repo-polku|palvelimen polku|omistaja:ryhmä|oikeudet|jälkitoimi`. Kansion oikeuksina on `dir`. Jälkitoimi on `none`, `daemon-reload`, `ufw-reload`, `reload:<palvelu>` tai `restart:<palvelu>`. Jälkitoimi gravity ajaa pihole -g (omat estolistat). Systemd-tiedostoille `deploy` päättelee itse lataus- ja uudelleenkäynnistystoimet.
+Jokainen manifestin rivi on muotoa `repo-polku|palvelimen polku|omistaja:ryhmä|oikeudet|jälkitoimi`. Kansion oikeuksina on `dir`. Jälkitoimi on `none`, `daemon-reload`, `ufw-reload`, `reload:<palvelu>` tai `restart:<palvelu>`. Jälkitoimi gravity ajaa pihole -g (omat estolistat). Jälkitoimi `pihole-config` ajaa jokaiselle tiedoston `dns/pihole/settings` riville `pihole-FTL --config <avain> <arvo>`; deploy tarkistaa ensin rivien muodon. Systemd-tiedostoille `deploy` päättelee itse lataus- ja uudelleenkäynnistystoimet.
 
 Tiedosto `dns/links` listaa komentolinkit (`/usr/local/bin/<komento>|<kohde>`). `deploy` luo puuttuvat linkit. Uusi komento tarvitsee siis skriptin lisäksi rivin linkkilistaan; uusi hallittu tiedosto tarvitsee rivin manifestiin.
 

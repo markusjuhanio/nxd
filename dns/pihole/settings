@@ -1,0 +1,7 @@
+# Pi-hole v6 settings managed by the repo: "key value" per line.
+# deploy runs "pihole-FTL --config <key> <value>" for each line when this file changes.
+# pihole.toml itself is not in the repo (it holds password hashes and Pi-hole writes to it).
+misc.privacylevel 3
+dns.queryLogging false
+database.maxDBdays 1
+dns.cache.size 65536

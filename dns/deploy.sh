@@ -63,6 +63,11 @@ for f in "$REPO"/dns/lists/*.txt; do
   bad=$(grep -vnE "^(!.*|\|\|[a-z0-9-]+(\.[a-z0-9-]+)+\^|[a-z0-9-]+(\.[a-z0-9-]+)+)?$" "$f" | head -n 3)
   [ -z "$bad" ] || { echo "invalid list line in ${f#$REPO/}:"; echo "$bad"; exit 1; }
 done
+f="$REPO/dns/pihole/settings"
+if [ -e "$f" ]; then
+  bad=$(grep -vnE '^(#.*|[A-Za-z0-9_.]+ [^ ]+)?$' "$f" | head -n 3)
+  [ -z "$bad" ] || { echo "invalid line in dns/pihole/settings:"; echo "$bad"; exit 1; }
+fi
 rm -rf "$PREV"; mkdir -p "$PREV"
 ACT=()
 for c in "${CH[@]}"; do
@@ -103,6 +108,9 @@ for x in $ACTS; do
   case "$x" in
     daemon-reload) systemctl daemon-reload ;;
     gravity) pihole -g >/dev/null || echo "gravity update failed" ;;
+    pihole-config) grep -vE '^(#|$)' /opt/nxd/dns/pihole/settings | while read -r k v; do
+        pihole-FTL --config "$k" "$v" >/dev/null 2>&1 || echo "pihole setting failed: $k"
+      done ;;
     ufw-reload) ufw reload >/dev/null || { restore; ufw reload >/dev/null; echo "ufw reload failed, previous rules restored"; exit 1; } ;;
     reload:*) systemctl reload "${x#*:}" ;;
     restart:*) systemctl restart "${x#*:}" ;;
