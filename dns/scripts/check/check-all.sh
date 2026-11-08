@@ -91,6 +91,8 @@ if [ -r "$BKF" ]; then
 else
   BACKUP="none"; WARN+=(backup)
 fi
+. /opt/nxd/dns/scripts/lib/gravity.inc
+[ "$GRVLATE" = 1 ] && WARN+=(lists)
 # today's DNS queries from dnsdist's daily counts (DoH and DoT)
 . /opt/nxd/dns/scripts/lib/stats.inc
 read -r SQ SB < <(awk '$1 == "_all" { print $2, $3 }' "$STATS_TODAY" 2>/dev/null) || true
@@ -128,6 +130,7 @@ echo "UPKEEP"
 printf "  %-10s · %s\n" "Cert" "$CERT"
 printf "  %-10s · %s\n" "Profiles" "oldest signed ${PROFAGE}d ago"
 printf "  %-10s · %s\n" "Backup" "$BACKUP"
+printf "  %-10s · %s\n" "Lists" "$LISTS"
 . /opt/nxd/dns/scripts/lib/ratelimit.inc
 printf "  %-10s · %s\n" "Limits" "$([ $((RLIP+RLUSR)) -eq 0 ] && echo none || echo "ip $RLIP · users $RLUSR")"
 echo

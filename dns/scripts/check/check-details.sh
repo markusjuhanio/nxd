@@ -150,6 +150,8 @@ echo
 echo "UPKEEP · $BK"
 LW=4
 row "Cert" "$(cert_days "$WCRT") left · DoT $(cert_days /etc/dnsdist/tls/wildcard.crt)"
+. /opt/nxd/dns/scripts/lib/gravity.inc
+row "Lists" "$LISTS"
 echo
 echo "MACHINE"
 LW=10

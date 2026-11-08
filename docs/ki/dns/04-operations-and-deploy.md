@@ -68,7 +68,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Hourly at `:17` | `safesearch-update.sh` | Cron | Resolves SafeSearch A/AAAA targets via local unbound; replaces the file only when the sorted addresses change (keeps `file-check` quiet). |
 | Hourly | `save-admin-log.timer`| Systemd timer | Archives audit events; verifies file integrity hashes. |
 | Midnight (00:00) | `logrotate` | Cron | Flushes Pi-hole plaintext logs. |
-| Three times daily (05:40, 13:40, 21:40) | `pihole -g` | Cron (`/etc/cron.d/nxd`) | Pulls upstream blocklist feeds every 8 hours (Hagezi updates several times a day). |
+| Four times daily (05:40, 11:40, 17:40, 23:40) | `pihole -g` | Cron (`/etc/cron.d/nxd`) | Pulls upstream blocklist feeds every 6 hours (Hagezi updates several times a day). |
 | Nightly (~03:30) | `backup-disk.timer` | Systemd timer | Generates asymmetric `age` encrypted backup to USB disk. |
 | Nightly (06:00-07:00)| `unattended-upgrades`| Systemd timer | Installs Debian security patches automatically. |
 | Nightly (23:55) | `log2ram` | Systemd timer | Flushes RAM log disk to physical storage. |
