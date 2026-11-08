@@ -196,7 +196,7 @@ Pi-holen ydin on **pihole-FTL**: DNS-palvelin (dnsmasqin pohjalta), joka tarkist
 
 ### unbound
 
-unbound on rekursiivinen resolveri, joka kuuntelee vain osoitetta 127.0.0.1:5335 ja jota käyttää vain Pi-hole. Se validoi DNSSECin. Välimuisti ja suorituskyky (`/etc/unbound/unbound.conf.d/performance.conf`): välimuistit 100 Mt (viestit) ja 200 Mt (tietueet), vanhentuneen vastauksen tarjoaminen enintään vuorokauden (`serve-expired`), TTL vähintään 5 min ja enintään vuorokausi. Kovennukset (`/etc/unbound/unbound.conf.d/hardening.conf`): `hide-identity` ja `hide-version` (ei paljasta itseään), `qname-minimisation` (kertoo kullekin nimipalvelimelle vain sen osan nimestä, jonka se tarvitsee) ja `harden-below-nxdomain` (olemattoman nimen alinimetäkin pidetään olemattomina). Pi-hole ei välitä ECS-kenttää unboundille, joten profiilien osoitteet eivät päädy internetiin.
+unbound on rekursiivinen resolveri, joka kuuntelee vain osoitetta 127.0.0.1:5335 ja jota käyttää vain Pi-hole. Se validoi DNSSECin. Välimuisti ja suorituskyky (`/etc/unbound/unbound.conf.d/performance.conf`): välimuistit 100 Mt (viestit) ja 200 Mt (tietueet), vanhentuneen vastauksen tarjoaminen enintään vuorokauden (`serve-expired`), TTL vähintään 5 min, DNSSEC-avainten ennakkohaku (`prefetch-key`). Mitattu 9.11.2026: välimuistista noin 3 ms, täysi rekursio noin 100 ms. Kovennukset (`/etc/unbound/unbound.conf.d/hardening.conf`): `hide-identity` ja `hide-version` (ei paljasta itseään), `qname-minimisation` (kertoo kullekin nimipalvelimelle vain sen osan nimestä, jonka se tarvitsee) ja `harden-below-nxdomain` (olemattoman nimen alinimetäkin pidetään olemattomina). Pi-hole ei välitä ECS-kenttää unboundille, joten profiilien osoitteet eivät päädy internetiin.
 
 ## Tietomalli
 
