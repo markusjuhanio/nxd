@@ -1398,6 +1398,47 @@ Hyödyllisiä lokikomentoja:
 
 Palvelut ajetaan omina käyttäjinään (esim. `_dnsdist`, `caddy`, `unbound`), joten yhden palvelun murto ei anna pääsyä muiden tiedostoihin. Esimerkiksi dnsdist voi lukea `users.lua`:n mutta ei muuttaa sitä, eikä se näe Caddyn OVH-avainta lainkaan.
 
+**Miten oikeudet luetaan.** `ls -l` näyttää oikeudet kirjaimina ja `stat` numeroina:
+
+```
+$ ls -l /opt/nxd/dns/data/users.lua
+-rw-r----- 1 root _dnsdist 2048 Nov  9 12:00 users.lua
+│└┬┘└┬┘└┬┘   └┬─┘ └──┬───┘
+│ │  │  │     │      └─ ryhmä
+│ │  │  │     └─ omistaja
+│ │  │  └─ muut: ---  ei mitään              → 0
+│ │  └─ ryhmä:  r--  luku                    → 4
+│ └─ omistaja:  rw-  luku + kirjoitus        → 6 (4+2)
+└─ tyyppi: - tiedosto, d kansio, l linkki
+
+$ stat -c '%a %U:%G %n' /opt/nxd/dns/data/users.lua
+640 root:_dnsdist /opt/nxd/dns/data/users.lua
+```
+
+Esimerkki `users.lua` (640, root:_dnsdist):
+
+| Kuka | Mitä saa | Miksi |
+|---|---|---|
+| root (skriptit sudolla) | lukea ja muuttaa | omistaja: `rw-` |
+| dnsdist (`_dnsdist`, ryhmän jäsen) | vain lukea | ryhmä: `r--`; dnsdist ei voi lisätä itselleen käyttäjiä |
+| kaikki muut (Caddy, Pi-hole, unbound, oma käyttäjäsi ilman sudoa) | ei mitään, ei edes lukea | muut: `---` |
+
+Jos oikeudet olisivat `644`, jokainen koneen käyttäjä ja palvelu voisi lukea tiedoston. Siinä ovat kaikkien profiilien DoH-polut ja DoT-nimet, eli käytännössä jokaisen käyttäjän "salasana". Murto mihin tahansa palveluun (esim. Pi-holen web-käyttöliittymä) paljastaisi ne kaikki. Siksi salaiset tiedostot ovat aina `600` tai `640`, ei koskaan `644`.
+
+**Kansioissa** kirjaimet tarkoittavat eri asioita: `r` = saa listata sisällön, `w` = saa luoda ja poistaa tiedostoja, `x` = saa mennä kansioon ja avata siellä olevia tiedostoja. `data`-kansio on `750`: ryhmä `_dnsdist` pääsee sisään lukemaan, muut eivät näe edes tiedostojen nimiä. Ilman kansion `x`-oikeutta tiedoston omat oikeudet eivät auta.
+
+**Komennot:**
+
+| Komento | Tekee |
+|---|---|
+| `sudo chmod 640 <tiedosto>` | asettaa oikeudet |
+| `sudo chown root:_dnsdist <tiedosto>` | vaihtaa omistajan ja ryhmän |
+| `sudo -u _dnsdist cat <tiedosto>` | kokeilee, pystyykö palvelun käyttäjä lukemaan |
+| `id _dnsdist` | näyttää käyttäjän ryhmät |
+| `sudo find /opt/nxd -perm -o+r -type f` | listaa tiedostot, joita kaikki voivat lukea |
+
+Repon tiedostoissa oikeudet ja omistajat on kirjattu manifestiin, ja `deploy` asettaa ne; se myös huomaa, jos palvelimella oikeudet ovat muuttuneet (`deploy status`). Data-tiedostot (`users.lua`, `limits.lua`) eivät ole repossa; niiden oikeudet asetetaan asennuksessa (ks. Siirto uudelle koneelle), ja jos dnsdist ei käynnisty virheellä Permission denied, ne tarkistetaan `stat`-komennolla.
+
 ## Tiedostot
 
 ### Skriptit ja data (/opt/nxd/dns/)
