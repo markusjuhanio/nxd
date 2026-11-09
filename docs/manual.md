@@ -411,7 +411,7 @@ Tulkinta: `router fail` = vika minin ja reitittimen välillä; `router ok · int
 
 Caddy hankkii Let's Encryptiltä kaksi varmennetta: `dns.nxd.fi` ja wildcard `*.dns.nxd.fi`. Wildcard kattaa kaikki DoT-nimet, joten uusi profiili ei tarvitse uutta varmennetta. Wildcard myönnetään vain DNS-haasteella: Caddy lisää OVH:n API:lla hetkeksi TXT-tietueen `_acme-challenge.dns.nxd.fi` ja poistaa sen tarkistuksen jälkeen. Varmenteet ovat voimassa 90 vrk, ja Caddy uusii ne noin 30 vrk ennen loppua (tallessa `/var/lib/caddy/`).
 
-DoT:n TLS:n purkaa dnsdist, joten se tarvitsee wildcard-varmenteesta oman kopion. `sync-dnsdist-cert` kopioi sen viikoittain; `check` varoittaa (`dot-cert`), jos kopio on alle 21 vrk:n päässä vanhenemisesta.
+DoT:n TLS:n purkaa dnsdist, joten se tarvitsee wildcard-varmenteesta oman kopion. Miksi näin: DoT-profiili tunnistetaan SNI-nimestä, joka näkyy salaamattomana, joten Caddyn ei tarvitse avata yhteyttä (DoH:ssa profiili on salatun polun sisällä, joten Caddyn on pakko purkaa TLS). DoT on DNS:ää TCP:n yli, ja dnsdist on tehty hoitamaan sen kehystys, useat kyselyt samassa yhteydessä ja yhteyksien uudelleenkäyttö; Caddy-l4 vain välittää tavuja. Vaihtoehto olisi purkaa TLS Caddy-l4:ssä ja välittää salaamaton DNS dnsdistille, jolloin kopiota ei tarvittaisi, mutta väliin tulisi DNS:ää ymmärtämätön kerros. Syytä ei kirjattu rakennusvaiheessa; tämä on jälkikäteen kirjattu perustelu (9.11.2026). `sync-dnsdist-cert` kopioi sen viikoittain; `check` varoittaa (`dot-cert`), jos kopio on alle 21 vrk:n päässä vanhenemisesta.
 
 ### OVH-tunnukset
 
@@ -550,7 +550,9 @@ Varmuuskopioita on kaksi: automaattinen yöllinen kopio USB-levylle ja käsin ot
 
 - **Seuranta:** onnistunut ajo kirjoittaa tiedoston `/var/lib/admin-audit/backup.status`. `check` varoittaa (`backup`), jos onnistuneesta kopiosta on yli 36 h.
 
-- **Kaksi paikkaa:** USB-levy suojaa SSD:n hajoamiselta mutta ei tulipalolta tai varkaudelta, siksi käsin otettu kopio siirretään muualle. Purku testataan muutaman kuukauden välein.
+- **Kaksi paikkaa:** USB-levy suojaa SSD:n hajoamiselta mutta ei tulipalolta tai varkaudelta, siksi käsin otettu kopio siirretään muualle.
+
+- **Palautusta ei ole vielä testattu** (tilanne 9.11.2026). Täysi palautus kokeillaan VPS-siirron yhteydessä, ja silloin kopiot siirtyvät myös pilvitallennukseen (työloki). Sen jälkeen purku testataan muutaman kuukauden välein.
 
 Käsin otettu kopio haetaan Macille (ajetaan Macilla):
 
@@ -1261,7 +1263,7 @@ Tuntemattomaan pakettiin WireGuard ei vastaa lainkaan, joten porttiskanneri ei e
 |---|---|
 | systemd | käynnistää palvelut (caddy, dnsdist, pihole-FTL, unbound) ja käynnistää ne uudelleen, jos ne kaatuvat. Asetuksia täydennetään lisätiedostoilla (*drop-in*) kansioissa `<palvelu>.service.d/`, esim. dnsdistin käyttäjä ja Caddyn ympäristömuuttujat |
 | systemd-ajastimet | ajavat tehtäviä kellonajan mukaan (`backup-disk.timer`, `save-admin-log.timer`); `systemctl list-timers` |
-| cron | vanhempi ajastin; omat tehtävät tiedostossa /etc/cron.d/nxd |
+| cron | vanhempi ajastin; omat tehtävät tiedostossa /etc/cron.d/nxd (ks. alla) |
 | journald | järjestelmän keskitetty loki (palvelut, ydin, palomuuri); säilytys 1 vrk |
 | logrotate | kierrättää lokitiedostot ja poistaa vanhat |
 | log2ram | pitää `/var/log`:n muistissa ja kopioi sen levylle kerran vuorokaudessa, jotta SSD kuluu vähemmän |
@@ -1277,6 +1279,29 @@ RuntimeDirectoryMode=0700
 ```
 
 Muutoksen jälkeen `sudo systemctl daemon-reload` lukee tiedostot uudelleen.
+
+**cron-rivi** on muotoa minuutti, tunti, kuukaudenpäivä, kuukausi, viikonpäivä, käyttäjä ja komento. `*` tarkoittaa "joka", pilkku luetteloa ja `*/5` "joka viides":
+
+```
+40 5,11,17,23 * * * root /usr/local/bin/pihole -g >/dev/null 2>&1
+│  │           │ │ │ │    └─ komento; tuloste heitetään pois
+│  │           │ │ │ └─ käyttäjä (vain /etc/cron.d-tiedostoissa)
+│  │           └─┴─┴─ joka päivä, joka kuukausi, joka viikonpäivä
+│  └─ tunnit 5, 11, 17 ja 23
+└─ minuutti 40
+```
+
+cron ajaa komennot suppealla `PATH`-muuttujalla (`/usr/bin:/bin`), joten esimerkiksi `/usr/local/bin`-kansion ohjelmat (pihole) kirjoitetaan koko polulla; muuten ajo epäonnistuu hiljaa. Kellonajat ovat palvelimen paikallista aikaa. Ajastukset ovat repossa (`dns/cron/nxd`), ja deploy vie ne paikalleen.
+
+**Paketit ja ulkopuoliset repot.** Ohjelmat asennetaan apt:lla Debianin repoista, joihin tietoturvapäivitykset tulevat automaattisesti. Jos Debianin versio on liian vanha, käytetään valmistajan omaa repoa (dnsdist: PowerDNS; tuleva Node: NodeSource). Siihen tarvitaan kolme asiaa:
+
+| Osa | Esimerkki (dnsdist) | Tehtävä |
+|---|---|---|
+| allekirjoitusavain | `/etc/apt/keyrings/dnsdist-21-pub.asc` | apt hyväksyy vain paketit, jotka on allekirjoitettu tällä avaimella; avaimen sormenjälki tarkistetaan haettaessa |
+| lähde | `/etc/apt/sources.list.d/dnsdist-21.list` (`signed-by=` sitoo lähteen avaimeen) | mistä paketit haetaan |
+| pinnaus | `/etc/apt/preferences.d/dnsdist-21` (`Pin-Priority: 600`) | kun sama paketti on kahdessa repossa, korkeampi prioriteetti voittaa (Debianin oletus on 500), joten apt ottaa dnsdistin valmistajalta |
+
+`apt-cache policy dnsdist` näyttää asennetun version, ehdokkaan ja repojen prioriteetit. unattended-upgrades asentaa oletuksena vain Debianin omat päivitykset; valmistajan repo pitää sallia erikseen (`/etc/apt/apt.conf.d/52unattended-dnsdist`), muuten sen tietoturvakorjaukset jäävät asentumatta. Lähde, pinnaus ja unattended-sallinta ovat repossa kansiossa `dns/apt/`.
 
 Hyödyllisiä lokikomentoja:
 
