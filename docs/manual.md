@@ -748,9 +748,11 @@ ssh <käyttäjä>@<palvelimen IP> 'rm /dev/shm/evidence-* /tmp/collect-evidence.
 
 Paketissa on salaisuuksia (`/etc`, `data/`), joten säilytä se salattuna äläkä jaa sitä. Journald säilyttää rivit vain noin vuorokauden, joten tämä tehdään heti.
 
+Kun tarkistussumma täsmää Macilla, palvelimen voi sammuttaa (`sudo poweroff`); se myös pysäyttää murtautujan. Ei ennen: paketti on muistissa (`/dev/shm`) ja katoaa sammutuksessa. Sammutuksen jälkeen kotiverkosta puuttuvat DHCP ja DNS (Pi-hole), joten kytke heti reitittimen DHCP takaisin päälle (ks. Arkkitehtuuri → Laitteisto).
+
 **4. Arvioi laajuus.** Milloin murto alkoi (ensimmäinen outo rivi `auth.log`issa tai `files.log`issa)? Mitä tiedostoja on luettu tai muutettu? Oliko root-oikeus? Ensimmäinen outo aika määrää, mikä varmuuskopio on puhdas: vain sitä ennen otettu kopio kelpaa.
 
-**5. Älä korjaa konetta, vaan asenna se puhtaaksi.** Murrettuun koneeseen ei voi enää luottaa, koska hyökkääjä on voinut jättää takaportin. Asenna Debian uudelleen (tai siirry suoraan VPS:lle) ja seuraa kohtaa Varmuuskopiot ja palautus → Siirto uudelle koneelle:
+**5. Älä korjaa konetta, vaan asenna se puhtaaksi.** Murrettuun koneeseen ei voi enää luottaa, koska hyökkääjä on voinut jättää takaportin. Älä asenna uutta järjestelmää samalle SSD:lle: levy on todiste, josta voi myöhemmin ottaa levykuvan (esim. rikosilmoitusta tai NIS2-loppuraporttia varten). Asenna toiselle levylle tai VPS:lle ja pidä vanha levy sivussa. Asenna Debian uudelleen (tai siirry suoraan VPS:lle) ja seuraa kohtaa Varmuuskopiot ja palautus → Siirto uudelle koneelle:
 
 - Skriptit ja asetukset reposta (GitHub), ei murretulta koneelta.
 - Data (`data/*.lua`, Pi-holen Teleporter-vienti) puhtaasta varmuuskopiosta. Tarkista ennen palautusta, ettei `data/`-tiedostoissa ole tuntemattomia käyttäjiä.
