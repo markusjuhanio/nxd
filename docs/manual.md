@@ -1328,7 +1328,7 @@ Endpoint   = dns.nxd.fi:51820    ← mihin tunneli muodostetaan
 AllowedIPs = …                   ← mitkä osoitteet kulkevat tunnelin kautta
 ```
 
-Tuntemattomaan pakettiin WireGuard ei vastaa lainkaan, joten porttiskanneri ei edes näe palvelua. Aktiivinen yhteys uusii kättelynsä noin 2 minuutin välein (näkyy `details`-näkymässä viimeisimpänä kättelynä). Jos laite katoaa, sen julkinen avain poistetaan (`pivpn -r`), eikä laite pääse enää sisään.
+Tuntemattomaan pakettiin WireGuard ei vastaa lainkaan, joten porttiskanneri ei edes näe palvelua. Syy: kättelyn ensimmäisessä paketissa on tarkistuskenttä, joka lasketaan minin julkisesta avaimesta. Avain on vain asiakkaiden asetuksissa, joten skanneri ei pysty tekemään kelvollista pakettia, ja mini hylkää sen hiljaa. Kelvollisesta paketista mini avaa lähettäjän julkisen avaimen ja vastaa vain, jos avain on sen asetuksissa. Yksityinen avain ei kulje verkossa koskaan; sillä vain todistetaan, että avain on hallussa. Toisin kuin Caddy, joka joutuu näyttämään varmenteensa jokaiselle, WireGuard ei paljasta todentamattomalle liikenteelle mitään. Aktiivinen yhteys uusii kättelynsä noin 2 minuutin välein (näkyy `details`-näkymässä viimeisimpänä kättelynä). Jos laite katoaa, sen julkinen avain poistetaan (`pivpn -r <nimi>`), eikä laite pääse enää sisään. Jos laitteella oli myös SSH-avain, se poistetaan lisäksi tiedostosta `~/.ssh/authorized_keys`; WireGuard ja SSH ovat eri avaimia. Muiden laitteiden avaimia ei tarvitse vaihtaa, koska jokaisella laitteella on oma avainparinsa. Kadonneella laitteella oli vain minin julkinen avain, eikä se riitä yksin mihinkään.
 
 ### Linuxin palvelut, oikeudet ja lokit
 
