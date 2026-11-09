@@ -113,7 +113,7 @@ echo "WORKS"
 printf "  %-10s · %s\n" "Services" "$SVC"
 printf "  %-10s · %s\n" "DoH test" "$([ "$DOHCODE" = 200 ] && echo OK || echo "FAIL (HTTP $DOHCODE)")"
 printf "  %-10s · %s\n" "DoT test" "$DOTTEST"
-printf "  %-10s · %s\n" "DNS" "$([ -n "$DNSOK" ] && echo OK || echo FAIL) · ads $ADBLOCK"
+printf "  %-10s · %s\n" "DNS" "$([ -n "$DNSOK" ] && echo OK || echo FAIL) · ads $ADBLOCK · DNSSEC $DNSSEC"
 echo
 echo "USAGE · $WL"
 printf "  %-10s · %s\n" "Users" "$NACCTS $(pl "$NACCTS" account accounts) · $NUSERS $(pl "$NUSERS" user users) · $NPROFS $(pl "$NPROFS" profile profiles)"
@@ -133,6 +133,7 @@ printf "  %-10s · %s\n" "Cert" "$CERT"
 printf "  %-10s · %s\n" "Profiles" "oldest signed ${PROFAGE}d ago"
 printf "  %-10s · %s\n" "Backup" "$BACKUP"
 printf "  %-10s · %s\n" "Lists" "$LISTS"
+printf "  %-10s · %s\n" "Updates" "$UPDATES"
 . /opt/nxd/dns/scripts/lib/ratelimit.inc
 printf "  %-10s · %s\n" "Limits" "$([ $((RLIP+RLUSR)) -eq 0 ] && echo none || echo "ip $RLIP · users $RLUSR")"
 echo

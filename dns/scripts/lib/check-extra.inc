@@ -11,6 +11,20 @@ DNSOK=$(dig +short +time=3 +tries=1 @127.0.0.1 example.com | head -n1)
 [ -n "$DNSOK" ] || WARN+=(dns-test)
 ADS=$(dig +short +time=3 +tries=1 @127.0.0.1 doubleclick.net | head -n1)
 case "$ADS" in ""|0.0.0.0|::) ADBLOCK=blocked;; *) ADBLOCK="NOT blocked"; WARN+=(adblock);; esac
+# DNSSEC: unbound must reject a deliberately broken name and mark a signed one as authenticated (ad)
+BADSIG=$(dig +time=3 +tries=1 @127.0.0.1 -p 5335 dnssec-failed.org | grep -oP 'status: \K[A-Z]+')
+GOODSIG=$(dig +dnssec +time=3 +tries=1 @127.0.0.1 -p 5335 isc.org | grep -c 'flags:.* ad[ ;]')
+if [ "$BADSIG" = SERVFAIL ] && [ "$GOODSIG" -gt 0 ]; then DNSSEC=OK; else DNSSEC=FAIL; WARN+=(dnssec); fi
+
+# Caddy and Pi-hole updates (update-check.sh, daily)
+UPF=/var/lib/nxd-updates/status
+if [ -r "$UPF" ]; then
+  UPTS=$(sed -n 's/^TS=//p' "$UPF"); UPD=$(sed -n 's/^UPD=//p' "$UPF"); UPERR=$(sed -n 's/^ERR=//p' "$UPF")
+  if [ $(( NOW - ${UPTS:-0} )) -gt 172800 ]; then UPDATES="not checked for 2 days"; WARN+=(update-check)
+  elif [ -n "$UPD" ]; then UPDATES="$UPD"; WARN+=(update)
+  else UPDATES="none"; fi
+  [ -n "$UPERR" ] && { UPDATES="$UPDATES · could not check $UPERR"; WARN+=(update-check); }
+else UPDATES="not checked yet"; WARN+=(update-check); fi
 
 PROFAGE=$(( (NOW - $(stat -c %Y /srv/profile/*/nxd_doh.mobileconfig | sort -n | head -n1)) / 86400 ))
 [ "$PROFAGE" -gt 9 ] && WARN+=(profile-old)
