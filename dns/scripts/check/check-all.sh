@@ -98,7 +98,9 @@ fi
 read -r SQ SB < <(awk '$1 == "_all" { print $2, $3 }' "$STATS_TODAY" 2>/dev/null) || true
 QTODAY=$(awk -v q="${SQ:-0}" -v b="${SB:-0}" 'BEGIN{ printf "%d today · ", q; if (q>0) printf "%.0f%% blocked", b/q*100; else printf "- blocked" }')
 WL="24h"; [ "$SINCE" -gt $((NOW-86400)) ] && WL="since $(date -d @"$SINCE" +%H:%M)"
-MW=(); NW=(); for w in "${WARN[@]}"; do case $w in memory|swap|disk|log-space|temp|load|cpu-wait|ssd) MW+=("$w");; *) NW+=("$w");; esac; done
+# a kernel or library update waits for a reboot (Debian creates this file)
+REBOOT=""; [ -e /var/run/reboot-required ] && { REBOOT=" · REBOOT needed"; WARN+=(reboot); }
+MW=(); NW=(); for w in "${WARN[@]}"; do case $w in memory|swap|disk|log-space|temp|load|cpu-wait|ssd|reboot) MW+=("$w");; *) NW+=("$w");; esac; done
 NS=OK; [ ${#NW[@]} -gt 0 ] && NS="CHECK ${NW[*]}"
 MS=OK; [ ${#MW[@]} -gt 0 ] && MS="CHECK ${MW[*]}"
 ST="network $NS · machine $MS"
@@ -135,7 +137,7 @@ printf "  %-10s · %s\n" "Lists" "$LISTS"
 printf "  %-10s · %s\n" "Limits" "$([ $((RLIP+RLUSR)) -eq 0 ] && echo none || echo "ip $RLIP · users $RLUSR")"
 echo
 echo "MACHINE"
-printf "  %-10s · %s\n" "Uptime" "$(awk '{d=int($1/86400); h=int($1%86400/3600); m=int($1%3600/60); if (d>0) printf "%dd %dh", d, h; else if (h>0) printf "%dh %dmin", h, m; else printf "%dmin", m}' /proc/uptime)"
+printf "  %-10s · %s\n" "Uptime" "$(awk '{d=int($1/86400); h=int($1%86400/3600); m=int($1%3600/60); if (d>0) printf "%dd %dh", d, h; else if (h>0) printf "%dh %dmin", h, m; else printf "%dmin", m}' /proc/uptime)$REBOOT"
 printf "  %-10s · %s\n" "Memory" "$MEMUSED · swap ${SWAP}MB"
 printf "  %-10s · %s\n" "Disk" "$(df -BG --output=used,size / | awk 'NR==2{gsub(/G/,""); printf "%d/%dGB", $1, $2}')"
 printf "  %-10s · %s\n" "SSD" "$SSD · ${SSDL:--}% life · ${SSDT:--}°C"

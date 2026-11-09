@@ -661,6 +661,7 @@ Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuu
 | `ovh-dyn` | DynHost-päivitys vanha tai epäonnistunut |
 | `backup` | onnistuneesta kopiosta yli 36 h |
 | `lists` | estolistat (gravity) päivitetty yli 12 h sitten tai aikaa ei saada; `check` ja `details` näyttävät rivin `Lists` (ikä ja nimien määrä) |
+| `reboot` | päivitys (yleensä ydin) odottaa uudelleenkäynnistystä (`/var/run/reboot-required`); `Uptime`-rivillä `REBOOT needed`. Kone ei käynnisty itse (`Automatic-Reboot` ei käytössä), joten aja `sudo reboot` sopivana hetkenä ja sen jälkeen `check` |
 | `files` | valvottu tiedosto muuttui (`file-check accept` hyväksyy) |
 | `dnsdist-out` | dnsdist yritti yhteyttä ulos: tutkitaan aina |
 | `profile-old` | iOS-profiilit yli 9 vrk vanhoja |
