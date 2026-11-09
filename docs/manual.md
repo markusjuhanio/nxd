@@ -706,6 +706,62 @@ Hyödyllisiä tarkistuksia:
 
 - **Välimuisti:** muutos ei aina näy heti, koska laite, Pi-hole ja unbound muistavat vastaukset TTL:n ajan (ks. Teknologiat → Välimuistit).
 
+### Epäilty murto
+
+Merkkejä: `check` hälyttää `[DNSDIST-OUT]`-yrityksistä, `CHECK files` näyttää muutoksia, joita et tehnyt, `auth.log`issa on sudo-komentoja tai kirjautumisia, joita et tunnista, tai koneella on prosesseja, käyttäjiä tai SSH-avaimia, joita et tunne.
+
+**1. Selvitä ensin, onko selitys viaton.** Älä aja `file-check accept` -komentoa, äläkä poista mitään.
+
+- `file-check` näyttää muuttuneet tiedostot. Vertaa aikoja automaattisiin ajoihin: `/var/log/apt/history.log` (päivitykset), `journalctl -u cron --since <aika>` ja oma deployn aika (`deploy` ja vastaus `n` näyttää ilman muutoksia, mitkä tiedostot eroavat reposta).
+- `[DNSDIST-OUT]`-rivi (`journalctl _TRANSPORT=kernel | grep DNSDIST-OUT`): `DST=` on kohteen IP ja `DPT=` portti. Jos yritykset alkoivat heti dnsdistin päivityksen tai asetusmuutoksen jälkeen, syy on todennäköisesti uusi ominaisuus (esim. päivitystarkistus); se kytketään pois `dnsdist.conf`:ssa, palomuuria ei avata.
+- `sudo grep -E 'sudo|sshd' /var/lib/admin-audit/auth.log` näyttää, kuka teki mitä ja mistä osoitteesta.
+
+Jos selitys löytyy, kirjaa se työlokiin ja hyväksy muutos vasta sitten. Jos ei löydy, toimi kuin murto olisi tapahtunut.
+
+**2. Katkaise pääsy ulkoa, mutta jätä kotiverkko auki.** Poista reitittimestä porttiohjaukset miniin (80, 443, 853, 51820) tai irrota reitittimen WAN-kaapeli. Kone jää kotiverkkoon, jotta todisteet saa talteen SSH:lla. Palvelu on nyt poikki kaikilta ulkoa tulevilta käyttäjiltä.
+
+**3. Ota todisteet talteen ennen kuin muutat mitään** (ajetaan minillä, sitten kopioidaan Macille):
+
+```
+sudo tar czf ~/evidence-$(date +%F).tgz /var/lib/admin-audit /var/log /etc /opt/nxd /root/.ssh /home/*/.ssh
+sudo journalctl --since "-3 days" > ~/journal-$(date +%F).txt
+```
+
+```
+rsync -av <käyttäjä>@<palvelimen IP>:'evidence-*.tgz journal-*.txt' ~/nxd-evidence/
+```
+
+Journald säilyttää rivit vain noin vuorokauden, joten tämä tehdään heti.
+
+**4. Arvioi laajuus.** Milloin murto alkoi (ensimmäinen outo rivi `auth.log`issa tai `files.log`issa)? Mitä tiedostoja on luettu tai muutettu? Oliko root-oikeus? Ensimmäinen outo aika määrää, mikä varmuuskopio on puhdas: vain sitä ennen otettu kopio kelpaa.
+
+**5. Älä korjaa konetta, vaan asenna se puhtaaksi.** Murrettuun koneeseen ei voi enää luottaa, koska hyökkääjä on voinut jättää takaportin. Asenna Debian uudelleen (tai siirry suoraan VPS:lle) ja seuraa kohtaa Varmuuskopiot ja palautus → Siirto uudelle koneelle:
+
+- Skriptit ja asetukset reposta (GitHub), ei murretulta koneelta.
+- Data (`data/*.lua`, Pi-holen Teleporter-vienti) puhtaasta varmuuskopiosta. Tarkista ennen palautusta, ettei `data/`-tiedostoissa ole tuntemattomia käyttäjiä.
+
+**6. Vaihda kaikki salaisuudet,** koska murtautuja on voinut lukea ne:
+
+| Salaisuus | Miten |
+|---|---|
+| OVH API-avain (`/etc/caddy/ovh.env`) | poista vanha avain OVH:n hallinnassa (API-avaimet), luo uusi (eu.api.ovh.com/createToken, samat oikeudet) |
+| DynHost-tunnus (`/etc/ovh-dynhost.env`) | vaihda salasana OVH:n DynHost-asetuksista |
+| OVH-tilin salasana | vaihda, jos se on voinut olla koneella (esim. selaimessa tai skriptissä) |
+| Pi-holen salasana ja sovellussalasana | `sudo pihole setpassword`; uusi sovellussalasana hallinnasta tiedostoon `data/pihole-api.pass` |
+| WireGuard | uudet avaimet palvelimelle ja kaikille asiakkaille, uudet asetukset laitteisiin |
+| SSH | uusi avainpari Macille; uusi kone saa uudet palvelinavaimet asennuksessa; GitHubin deploy-avain uusiksi |
+| Käyttäjien DoH-polut, DoT-nimet ja latauspolut | `rotate-doh-path`, `rotate-dot-name` ja `rotate-download-path` jokaiselle profiilille; profiilit asennetaan laitteille uudelleen |
+| Varmenteet | uusi kone hakee uudet; vanhat voi mitätöidä Let's Encryptillä (tarkista komento ennen käyttöä) |
+
+age-varmuuskopioiden yksityinen avain ei ole palvelimella, joten sitä ei tarvitse vaihtaa. Vanhat kopiot pysyvät turvassa.
+
+**7. Kerro käyttäjille.** Mitä tapahtui, mitä tietoja oli koneella (käyttäjien salaiset osoitteet, Caddyn lokin IP-osoitteet enintään 24 h) ja että profiilit pitää asentaa uudelleen. Kun palvelu on julkinen:
+
+- NIS2: varoitus Kyberturvallisuuskeskukselle 24 tunnin sisällä, ilmoitus 72 tunnin sisällä ja loppuraportti kuukauden sisällä (ks. `docs/legal-checklist.md`).
+- Tietosuoja: jos henkilötietoja (esim. tilien sähköpostit) on voinut vuotaa, ilmoitus tietosuojavaltuutetulle 72 tunnin sisällä, ellei vuoto todennäköisesti aiheuta riskiä.
+
+**8. Kirjaa tapahtuma työlokiin:** aikajana, syy, mitä vaihdettiin ja mitä muutetaan, jottei sama toistu.
+
 ## Repo ja deploy
 
 Palvelimen asetukset ja skriptit versioidaan yksityisessä GitHub-repossa `nxd`. Muokkaukset tehdään Macilla, ja palvelimen tiedostot päivitetään repon sisällöstä komennolla `deploy`. Jokainen muutos jää historiaan, ja vanhan version voi palauttaa.
