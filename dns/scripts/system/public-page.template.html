@@ -286,7 +286,7 @@
     /* service totals from /stats.json; hidden until loaded (and without JavaScript) */
     .stats {
       display: none;
-      margin: 0 0 22px
+      margin: 8px 0 0
     }
 
     .stats.on {
@@ -452,6 +452,8 @@
         <span class="fi">Yksityinen DNS, joka estää mainokset, seurannan ja uhat. Mukana myös lasten profiili.</span>
       </p>
     </header>
+    <nav class="tabs" role="tablist">@@TABS@@</nav>
+    @@CARDS@@
     <section class="stats" aria-live="polite">
       <div class="grid">
         <div class="cell"><span class="lbl"><span class="en">Today</span><span class="fi">Tänään</span></span><b id="s-q0">0</b><span class="sub"><span class="en">queries</span><span class="fi">kyselyä</span> · <em id="s-p0">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m0"></i></i></div>
@@ -462,8 +464,6 @@
       <p class="upd"><span class="en">Whole service, since</span><span class="fi">Koko palvelu,</span> <span id="s-f"></span><span
           class="fi"> alkaen</span>. <span class="en">Updated at</span><span class="fi">Päivitetty klo</span> <span id="s-t"></span>.</p>
     </section>
-    <nav class="tabs" role="tablist">@@TABS@@</nav>
-    @@CARDS@@
     <footer>
       <div class="en">
         <p>Free, no guarantee. Rate limits apply, and the service may change, be limited or stop at any time. Contact:
