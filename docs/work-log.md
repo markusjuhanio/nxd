@@ -69,6 +69,6 @@
 - [ ] API phase: "report a domain" form (scam sites and wrong blocks): spam protection, rate limits, review queue, never auto-block (false reports against legit sites), privacy text for reporter data. Until then reports by email (page has "Report a scam site" since 2026-11-09)
 - [ ] Terms of use (before opening to others or charging; `docs/legal-checklist.md` section 5): own page linked from the public page and the order flow; paid customers accept actively (checkbox "I accept the terms and the privacy notice"), a "by using you accept" line alone is not enough and cannot weaken consumers' mandatory rights. Content: nature of the service (best-effort blocking, no guarantee), usage limits, forbidden use, liability limits, termination, disputes (Kuluttajariitalautakunta)
 - [x] `check`: machine warning `reboot` when `/var/run/reboot-required` exists (Uptime row shows `REBOOT needed`); owner chose a warning over unattended-upgrades `Automatic-Reboot` (not set, so the machine never reboots by itself). Verified 2026-11-09 with a temporary marker file
-- [ ] `check`: DNSSEC test (DNS row, warning `dnssec`) and update check for Caddy and Pi-hole (row `Updates`, warnings `update` / `update-check`; `system/update-check.sh` daily 07:15). Verify after deploy: run `update-check.sh` once, then `check`
+- [x] `check`: DNSSEC test (DNS row, warning `dnssec`) and update check for Caddy and Pi-hole (row `Updates`, warnings `update` / `update-check`; `system/update-check.sh` daily 07:15). Verified 2026-11-09: `DNSSEC OK`, `Updates · none`
 
 **Blockers**: None
