@@ -8,6 +8,7 @@ related_files:
   - dns/manifest
   - dns/links
   - dns/scripts/system/commands.sh
+  - dns/scripts/system/collect-evidence.sh
 ---
 
 # dns conventions
@@ -18,4 +19,5 @@ Extends `docs/ki/conventions.md`.
 - Output: lowercase messages, correct punctuation; proper names/acronyms as written (DoH, DoT, Pi-hole); prompts `(y/n)`.
 - Validation: user names via `resolve_user`, profile/account names via `valid_name` (`dns/scripts/lib/resolve-user.inc`).
 - Registration: new files → `dns/manifest` (`repo|server|owner:group|mode|after`), commands → `dns/links` + `dns/scripts/system/commands.sh`.
+- Exception: `collect-evidence.sh` is Mac-side only — not in `manifest`/`links`, requires root (`sudo bash`, refuses otherwise) since it must run a copy the server's own files can't be trusted for (see KI-DNS-05).
 - Owner flow: `deploy` → `file-check accept` → `check`; server-side work (Pi-hole settings, tests) step by step.

@@ -1,3 +1,20 @@
+## [2026-11-09 21:44] [nxd] [main] KI sync: evidence script, SSH conf split, dnsdist apt source
+
+**Objective & Rationale**: `/sync-kis` audit after `collect-evidence.sh` and the sshd drop-in split; KI specs must match code (`docs/ki/` > code > docs > work log).
+
+**Implementation Plan Summary**: Update dns KI modules for drift found since last sync (`e50ef62`).
+
+**Walkthrough Summary**:
+- KI-DNS-05: documented `collect-evidence.sh` (Mac-side incident tool, not in manifest/links; output `/dev/shm/evidence-*.tgz` + sha256; secrets warning).
+- KI-DNS-06: registration exception for `collect-evidence.sh` (root-only, unregistered by design).
+- KI-DNS-03: SSH hardening row now cites both `00-hardening.conf` (`PermitRootLogin`) and `10-no-password.conf` (`PasswordAuthentication no`).
+- KI-DNS-04: documented dnsdist 2.1 PowerDNS apt source, pin 600, unattended-upgrades allow-list; noted `update-check.sh` does not cover dnsdist.
+
+**Current Status / TODOs**:
+- [ ] Owner: verify KI edits match intent; server-side test of `collect-evidence.sh` still open (see entry below).
+
+**Blockers**: None
+
 ## [2026-11-09 03:30] [nxd] [main] Open items: VPS move, opening the service, API ideas
 
 **Objective & Rationale**: One place for the open work after 2026-11-06…09 (licences and legal checks, lists, gravity 4× a day, cache tuning, Pi-hole settings in the repo, dnsdist 2.1, `check` additions). Finished items are in the archived entry of 2026-11-05.

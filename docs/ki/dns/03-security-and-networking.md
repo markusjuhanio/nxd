@@ -7,6 +7,7 @@ related_files:
   - dns/ufw/before.rules
   - dns/ufw/before6.rules
   - dns/ssh/00-hardening.conf
+  - dns/ssh/10-no-password.conf
   - dns/scripts/system/ovh-dyn.sh
   - dns/scripts/system/sync-dnsdist-cert.sh
   - dns/caddy/public-root.caddy
@@ -24,7 +25,7 @@ Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system s
 | **Silent Dropping** | Invalid Caddy requests hit `abort` (zero headers/banners). WireGuard drops unauthenticated handshakes silently. | Caddy route match / kernel WireGuard module. |
 | **Admin Protection** | SSH (`TCP 22`), Pi-hole Web UI (`TCP 80/lighttpd`), unbound control bind only to LAN (`192.168.0.0/24`) and WireGuard (`10.233.34.0/24`). | `/etc/ufw/user.rules`. |
 | **dnsdist Sandboxing** | Runs as system user `_dnsdist`. Outbound network traffic is blocked via iptables `owner-match`. Leak attempts log `[DNSDIST-OUT]` to kernel. | `/etc/ufw/before.rules`. |
-| **SSH Hardening** | `PasswordAuthentication no`, `PermitRootLogin no`, public-key auth only. | `/etc/ssh/sshd_config.d/00-hardening.conf`. |
+| **SSH Hardening** | `PermitRootLogin no`, `PasswordAuthentication no`, public-key auth only. | `/etc/ssh/sshd_config.d/00-hardening.conf` + `10-no-password.conf`. |
 | **Sudo Retention** | Password cached for 15 minutes. | `/etc/sudoers.d/10-timeout`. |
 | **Profile Generation** | Output directory and mobileconfig owned by root via `install -d/-m`; closes symlink race in `update-profile.sh`. | `dns/scripts/users/update-profile.sh`. |
 | **Profile Download** | Caddy serves mobileconfig with `Cache-Control: no-store` header to prevent browser caching. | `dns/caddy/Caddyfile`. |

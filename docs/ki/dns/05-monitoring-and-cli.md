@@ -17,6 +17,7 @@ related_files:
   - dns/scripts/check/debug-log.sh
   - dns/scripts/system/trim-stats.sh
   - dns/scripts/system/public-stats.sh
+  - dns/scripts/system/collect-evidence.sh
 ---
 
 # Monitoring, Diagnostics & CLI Reference
@@ -72,6 +73,19 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 | TLS handshake rejected by client devices. | **Certificates** | Run `check` and `sync-dnsdist-cert`. |
 | Page loads stall intermittently on heavy asset websites. | **Rate Limits** | Inspect `live` and `cat /run/dnsdist/ratelimit.stats`. |
 | Single device fails while all other devices succeed. | **Profile Token** | Verify profile via `show-profile <user> <profile>`. |
+
+### Suspected Break-In: Evidence Collection
+
+`collect-evidence.sh` is a **Mac-side** tool (not in `manifest`/`links`, never deployed): an intruder may have altered the server's copy, so always run the repo copy from the workstation.
+
+```bash
+scp dns/scripts/system/collect-evidence.sh <user>@<server>:/tmp/
+ssh -t <user>@<server> sudo bash /tmp/collect-evidence.sh   # writes /dev/shm/evidence-<host>-<ts>.tgz + .sha256 (600)
+rsync -av '<user>@<server>:/dev/shm/evidence-*' ~/nxd-evidence/ && shasum -a 256 -c …
+ssh <user>@<server> 'rm /dev/shm/evidence-* /tmp/collect-evidence.sh'
+```
+
+Collects volatile state first (who/last/ps/ss/ufw/iptables/nft), `dpkg --verify`, files changed ≤ 7 days, SUID/SGID files, journal (3 d), and copies of `/var/log`, `/etc`, `/opt/nxd`, ssh dirs into `state/` + `files/` with `MANIFEST.sha256`. INVARIANT: package contains secrets (`/etc`, Pi-hole data) — keep encrypted, never share. Full procedure: owner manual "Epäilty murto".
 
 ### Diagnostic One-Liners
 ```bash

@@ -10,6 +10,9 @@ related_files:
   - dns/scripts/system/backup-disk.sh
   - dns/scripts/system/backup-infra.sh
   - dns/cron/nxd
+  - dns/apt/dnsdist-21.list
+  - dns/apt/dnsdist-21.pref
+  - dns/apt/52unattended-dnsdist
 ---
 
 # Operations, Deploy, Schedules & Disaster Recovery
@@ -35,6 +38,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
      - unbound: `unbound-checkconf`
      - SSH: `sshd -t`
   4. `FAIL_ACTION`: If any linter fails, `deploy` halts, restores previous files from `/var/lib/nxd-deploy/prev`, and exits with error code before restarting daemons.
+- **Package Sources**: dnsdist 2.1 comes from the PowerDNS repo (`deb [signed-by=…] http://repo.powerdns.com/debian trixie-dnsdist-21`, `dns/apt/dnsdist-21.list`), pinned priority 600 over Debian's (`dns/apt/dnsdist-21.pref`); auto-updates via `unattended-upgrades` (`dns/apt/52unattended-dnsdist`).
 
 ## 2. Retention Windows & Automated Schedules
 
@@ -70,7 +74,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Midnight (00:00) | `logrotate` | Cron | Flushes Pi-hole plaintext logs. |
 | Four times daily (05:40, 11:40, 17:40, 23:40) | `pihole -g` | Cron (`/etc/cron.d/nxd`) | Pulls upstream blocklist feeds every 6 hours (Hagezi updates several times a day). |
 | Nightly (~03:30) | `backup-disk.timer` | Systemd timer | Generates asymmetric `age` encrypted backup to USB disk. |
-| Nightly (06:00-07:00)| `unattended-upgrades`| Systemd timer | Installs Debian security patches automatically. |
+| Nightly (06:00-07:00)| `unattended-upgrades`| Systemd timer | Installs Debian security patches automatically; also dnsdist updates from the PowerDNS repo (`origin=PowerDNS,codename=trixie-dnsdist-21`, allowed by `dns/apt/52unattended-dnsdist`). `update-check.sh` covers only Caddy and Pi-hole — dnsdist has no `check` update warning. |
 | Nightly (23:55) | `log2ram` | Systemd timer | Flushes RAM log disk to physical storage. |
 | Sunday 04:00 | `sync-dnsdist-cert` | Cron | Copies renewed Let's Encrypt certificates to dnsdist; restarts. |
 | Sunday 04:30 | `update-all-profiles` | Cron | Re-renders all iOS `.mobileconfig` profiles. |
