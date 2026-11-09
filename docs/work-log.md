@@ -62,6 +62,6 @@
 - [x] Cache tuning 2026-11-09: unbound `performance.conf` (owner; `cache-min-ttl` lowered 3600 → 300 so changed IPs are not served for an hour). Deploy skipped it because the manifest's last line had no newline and `while read` drops such a line; fixed in `deploy.sh` (also `links`). Pi-hole v6 ignores `/etc/pihole/pihole-FTL.conf` (cache stayed 10000), so the file is removed; managed Pi-hole settings now live in `dns/pihole/settings` and deploy applies them (`pihole-config` action, line format checked first); manifest action `pihole-reloaddns` never existed
 - [x] Pi-hole query database disabled 2026-11-09 (`database.maxDBdays 0`, was 1 as a backstop; nothing was stored anyway under privacylevel 3). Verified after deploy: `check` all OK, `why` works
 - [x] unbound `performance.conf` cleaned 2026-11-09: removed lines equal to unbound defaults (`cache-max-ttl` 86400, `infra-cache-numhosts` 10000, `jostle-timeout` 200; verified with `unbound-checkconf -o`), `target-fetch-policy` back to default, added `prefetch-key`. Measured: cached ~3 ms, full recursion ~100 ms
-- [ ] `check` and `details`: new UPKEEP row `Lists · <h> ago · <n>M domains` from gravity.db `info` (`updated`, `gravity_count`), `lib/gravity.inc`; warning `lists` when older than 12 h. Verify after deploy
+- [x] `check` and `details`: new UPKEEP row `Lists · <h> ago · <n>M domains` from gravity.db `info` (`updated`, `gravity_count`), `lib/gravity.inc`; warning `lists` when older than 12 h. Verified 2026-11-09 on the server (cron 4x a day installed)
 
 **Blockers**: None
