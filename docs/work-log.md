@@ -1,3 +1,19 @@
+## [2026-11-09 22:10] [nxd] [main] KI sync re-audit: no drift
+
+**Objective & Rationale**: `/sync-kis` re-run after `8f9b0d3`; verify no code changes landed since the last sync.
+
+**Implementation Plan Summary**: Diff `e50ef62..HEAD` over `dns/`, verify KI `related_files` exist, spot-check KI claims.
+
+**Walkthrough Summary**:
+- Only `dns/` changes since `e50ef62`: `collect-evidence.sh` + sshd drop-ins — both already covered by `8f9b0d3`.
+- All KI `related_files` exist; spot checks match (dnsdist pin 600, evidence output `/dev/shm`, ssh `PasswordAuthentication no`).
+- `api/`/`clients/` still plan-only (`docs/plans/api-v1.md`); master index already lists them Planned. No edits needed.
+
+**Current Status / TODOs**:
+- [ ] Owner: verify KI edits from `8f9b0d3` match intent (carried over).
+
+**Blockers**: None
+
 ## [2026-11-09 21:44] [nxd] [main] KI sync: evidence script, SSH conf split, dnsdist apt source
 
 **Objective & Rationale**: `/sync-kis` audit after `collect-evidence.sh` and the sshd drop-in split; KI specs must match code (`docs/ki/` > code > docs > work log).
