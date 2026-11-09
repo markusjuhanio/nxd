@@ -139,7 +139,7 @@ Caddy käyttää ensimmäistä `handle`-lohkoa, jonka ehto (matcher) osuu; viime
 
 ### dnsdist
 
-dnsdist on DNS-kuormantasaaja ja -suodatin (PowerDNS). Sen asetukset (`/etc/dnsdist/dnsdist.conf`) ovat Lua-ohjelmaa, joten profiilin tunnistus ja rajat ovat tavallista koodia. Se ajetaan käyttäjänä `_dnsdist` (systemd `override.conf`), ja palomuuri estää sitä ottamasta yhteyttä koneen ulkopuolelle.
+dnsdist on DNS-kuormantasaaja ja -suodatin (PowerDNS). Versio 2.1 asennetaan PowerDNS:n omasta reposta (`trixie-dnsdist-21`; lähde ja pinnaus repossa `dns/apt/`, avain `/etc/apt/keyrings/dnsdist-21-pub.asc`), koska Debianin 1.9 on PowerDNS:n tuessa EOL 21.7.2026 alkaen. Asetukset ovat edelleen Luaa, ei YAMLia: logiikka (käyttäjät, rajat, tilastot, debug, SafeSearch) on Lua-funktioita. 2.1 etsii ensin `dnsdist.yml`:ää ja käyttää `dnsdist.conf`:ia, kun sitä ei ole; paketin mallitiedostot `*-dist` jäävät käyttämättä. Tietoturvapäivitykset tulevat unattended-upgradesilla (`/etc/apt/apt.conf.d/52unattended-dnsdist`, origin `PowerDNS`, codename `trixie-dnsdist-21`). Sen asetukset (`/etc/dnsdist/dnsdist.conf`) ovat Lua-ohjelmaa, joten profiilin tunnistus ja rajat ovat tavallista koodia. Se ajetaan käyttäjänä `_dnsdist` (systemd `override.conf`), ja palomuuri estää sitä ottamasta yhteyttä koneen ulkopuolelle.
 
 ```
 newServer({address="127.0.0.1:53"})            -- Pi-hole
@@ -574,6 +574,8 @@ mkdir files && tar xzf files.tgz -C files
 1. Pura kopio kansioon `~/restore`, aseta omistajaksi root (`chown -R root:root`) ja kopioi `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib/caddy`, `/var/lib/admin-audit`, `/etc/cron.d` ja kotihakemisto komennolla `cp -a`. Sitten `systemctl daemon-reload`.
 
 1. Pi-hole: `pihole-FTL --teleporter <zip>`, `pihole -g`; asetukset (`dns/pihole/settings`) tulevat deployn mukana. Jos API ei toimi, luo sovellussalasana uudelleen (Settings → Web interface / API, Expert → Configure app password) tiedostoon `data/pihole-api.pass`.
+
+1. dnsdist 2.1: hae avain `curl -fsS https://repo.powerdns.com/FD380FBB-pub.asc | sudo tee /etc/apt/keyrings/dnsdist-21-pub.asc` (sormenjälki `9FAAA5577E8FCF62093D036C1B0C6205FD380FBB`), aja `deploy` (apt-lähde ja pinnaus), sitten `apt-get update` ja `apt-get install -o Dpkg::Options::=--force-confold dnsdist`.
 
 1. Asenna Go ja xcaddy ja aja `update-caddy`.
 
