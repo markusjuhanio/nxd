@@ -11,7 +11,7 @@
 
 **Current Status / TODOs**:
 - [ ] Owner: verify KI edits from `8f9b0d3` match intent (carried over).
-- [x] Docs split 2026-11-10 (folder `docs/manual/` since the same evening): `manual.md` is now a short quick reference (owner's draft, language and facts corrected against the code); the old content moved unchanged to `reference.md`, `troubleshooting.md`, `incident.md`, `recovery.md` and `technologies.md` (headings promoted, cross-references fixed). Fixed on the way: `add-user` creates only the default profile (not default + none), dnsdist version no longer named. `update-docs` skill, KI README and conventions updated
+- [x] Docs split 2026-11-10 (folder `docs/manual/` since the same evening): `01-manual.md` is now a short quick reference (owner's draft, language and facts corrected against the code); the old content moved unchanged to `02-reference.md`, `03-troubleshooting.md`, `04-incident.md`, `05-recovery.md` and `06-technologies.md` (headings promoted, cross-references fixed). Fixed on the way: `add-user` creates only the default profile (not default + none), dnsdist version no longer named. `update-docs` skill, KI README and conventions updated
 
 **Blockers**: None
 

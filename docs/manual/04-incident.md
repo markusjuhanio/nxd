@@ -2,7 +2,7 @@
 
 Toimi tämän ohjeen mukaan, jos epäilet, että palvelimelle on murtauduttu.
 
-Muut tiedostot: `manual.md` (pikaopas), `reference.md` (tarkempi kuvaus), `troubleshooting.md` (vianetsintä), `incident.md` (epäilty murto), `recovery.md` (varmuuskopiot ja siirto), `technologies.md` (tekniikat).
+Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), `03-troubleshooting.md` (vianetsintä), `04-incident.md` (epäilty murto), `05-recovery.md` (varmuuskopiot ja siirto), `06-technologies.md` (tekniikat).
 
 Merkkejä: `check` hälyttää `[DNSDIST-OUT]`-yrityksistä, `CHECK files` näyttää muutoksia, joita et tehnyt, `auth.log`issa on sudo-komentoja tai kirjautumisia, joita et tunnista, tai koneella on prosesseja, käyttäjiä tai SSH-avaimia, joita et tunne.
 
@@ -44,11 +44,11 @@ ssh <käyttäjä>@<palvelimen IP> 'rm /dev/shm/evidence-* /tmp/collect-evidence.
 
 Paketissa on salaisuuksia (`/etc`, `data/`), joten säilytä se salattuna äläkä jaa sitä. Journald säilyttää rivit vain noin vuorokauden, joten tämä tehdään heti.
 
-Kun tarkistussumma täsmää Macilla, palvelimen voi sammuttaa (`sudo poweroff`); se myös pysäyttää murtautujan. Ei ennen: paketti on muistissa (`/dev/shm`) ja katoaa sammutuksessa. Sammutuksen jälkeen kotiverkosta puuttuvat DHCP ja DNS (Pi-hole), joten kytke heti reitittimen DHCP takaisin päälle (ks. `reference.md` → Arkkitehtuuri → Laitteisto).
+Kun tarkistussumma täsmää Macilla, palvelimen voi sammuttaa (`sudo poweroff`); se myös pysäyttää murtautujan. Ei ennen: paketti on muistissa (`/dev/shm`) ja katoaa sammutuksessa. Sammutuksen jälkeen kotiverkosta puuttuvat DHCP ja DNS (Pi-hole), joten kytke heti reitittimen DHCP takaisin päälle (ks. `02-reference.md` → Arkkitehtuuri → Laitteisto).
 
 **4. Arvioi laajuus.** Milloin murto alkoi (ensimmäinen outo rivi `auth.log`issa tai `files.log`issa)? Mitä tiedostoja on luettu tai muutettu? Oliko root-oikeus? Ensimmäinen outo aika määrää, mikä varmuuskopio on puhdas: vain sitä ennen otettu kopio kelpaa.
 
-**5. Älä korjaa konetta, vaan asenna se puhtaaksi.** Murrettuun koneeseen ei voi enää luottaa, koska hyökkääjä on voinut jättää takaportin. Älä asenna uutta järjestelmää samalle SSD:lle: levy on todiste, josta voi myöhemmin ottaa levykuvan (esim. rikosilmoitusta tai NIS2-loppuraporttia varten). Asenna toiselle levylle tai VPS:lle ja pidä vanha levy sivussa. Asenna Debian uudelleen (tai siirry suoraan VPS:lle) ja seuraa ohjetta `recovery.md` → Siirto uudelle koneelle:
+**5. Älä korjaa konetta, vaan asenna se puhtaaksi.** Murrettuun koneeseen ei voi enää luottaa, koska hyökkääjä on voinut jättää takaportin. Älä asenna uutta järjestelmää samalle SSD:lle: levy on todiste, josta voi myöhemmin ottaa levykuvan (esim. rikosilmoitusta tai NIS2-loppuraporttia varten). Asenna toiselle levylle tai VPS:lle ja pidä vanha levy sivussa. Asenna Debian uudelleen (tai siirry suoraan VPS:lle) ja seuraa ohjetta `05-recovery.md` → Siirto uudelle koneelle:
 
 - Skriptit ja asetukset reposta (GitHub), ei murretulta koneelta.
 - Data (`data/*.lua`, Pi-holen Teleporter-vienti) puhtaasta varmuuskopiosta. Tarkista ennen palautusta, ettei `data/`-tiedostoissa ole tuntemattomia käyttäjiä.

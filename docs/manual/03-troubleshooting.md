@@ -1,8 +1,8 @@
 # nxd.fi DNS – valvonta ja vianetsintä
 
-`check`-varoitukset, `why`, debug-tila ja ohjeet, kun jokin osa kaatuu. Epäilty murto: `incident.md`.
+`check`-varoitukset, `why`, debug-tila ja ohjeet, kun jokin osa kaatuu. Epäilty murto: `04-incident.md`.
 
-Muut tiedostot: `manual.md` (pikaopas), `reference.md` (tarkempi kuvaus), `troubleshooting.md` (vianetsintä), `incident.md` (epäilty murto), `recovery.md` (varmuuskopiot ja siirto), `technologies.md` (tekniikat).
+Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), `03-troubleshooting.md` (vianetsintä), `04-incident.md` (epäilty murto), `05-recovery.md` (varmuuskopiot ja siirto), `06-technologies.md` (tekniikat).
 
 Tilannekuva saadaan neljällä näkymällä. Ne vain lukevat olemassa olevia lokeja ja laskureita eivätkä tallenna mitään uutta. DNS-kyselyjen määrät tulevat dnsdistin päiväsummista ja koskevat kuluvaa päivää; muut luvut lasketaan 24 tunnin ajalta tai viimeisestä `reset-logs`-nollauksesta (otsikossa `since HH:MM`).
 
@@ -112,4 +112,4 @@ Hyödyllisiä tarkistuksia:
 
 - **Lokit:** `journalctl -u dnsdist -n 50`, `/var/log/caddy/access.log`, `/var/log/ovh-dyn.log`.
 
-- **Välimuisti:** muutos ei aina näy heti, koska laite, Pi-hole ja unbound muistavat vastaukset TTL:n ajan (ks. `technologies.md` → Välimuistit).
+- **Välimuisti:** muutos ei aina näy heti, koska laite, Pi-hole ja unbound muistavat vastaukset TTL:n ajan (ks. `06-technologies.md` → Välimuistit).

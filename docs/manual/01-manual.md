@@ -4,12 +4,12 @@ Nopea viite päivittäiseen ylläpitoon. Dokumentissa ei ole salaisia arvoja (Do
 
 | Tiedosto | Milloin |
 |---|---|
-| `manual.md` | tämä pikaopas: arkkitehtuuri, osat, komennot, työnkulut |
-| `reference.md` | tarkempi kuvaus: asetukset, tietomalli, suodatus, rajat, domain ja varmenteet, tietosuoja ja säilytysajat, ajastukset, julkinen sivu, repo ja deploy, tiedostoluettelo |
-| `troubleshooting.md` | jokin ei toimi: `check`-varoitukset, `why`, debug-tila, kun jokin osa kaatuu |
-| `incident.md` | epäilty murto: vaiheet, todisteiden keruu, salaisuuksien vaihto |
-| `recovery.md` | varmuuskopiot, palautus ja siirto uudelle koneelle |
-| `technologies.md` | taustalla olevat tekniikat (DNS, TLS, WireGuard, Linux) esimerkkien kanssa |
+| `01-manual.md` | tämä pikaopas: arkkitehtuuri, osat, komennot, työnkulut |
+| `02-reference.md` | tarkempi kuvaus: asetukset, tietomalli, suodatus, rajat, domain ja varmenteet, tietosuoja ja säilytysajat, ajastukset, julkinen sivu, repo ja deploy, tiedostoluettelo |
+| `03-troubleshooting.md` | jokin ei toimi: `check`-varoitukset, `why`, debug-tila, kun jokin osa kaatuu |
+| `04-incident.md` | epäilty murto: vaiheet, todisteiden keruu, salaisuuksien vaihto |
+| `05-recovery.md` | varmuuskopiot, palautus ja siirto uudelle koneelle |
+| `06-technologies.md` | taustalla olevat tekniikat (DNS, TLS, WireGuard, Linux) esimerkkien kanssa |
 
 ## 1. Arkkitehtuuri
 
@@ -239,7 +239,7 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 
 ### collect-evidence.sh
 
-- Todisteiden keruu epäillyn murron jälkeen (koko ohje: `incident.md`). Skripti on repossa ja kulkee sen mukana myös palvelimelle, mutta hätätilanteessa käytetään Macilla olevaa kopiota, koska murtautuja on voinut muuttaa palvelimen kopiota.
+- Todisteiden keruu epäillyn murron jälkeen (koko ohje: `04-incident.md`). Skripti on repossa ja kulkee sen mukana myös palvelimelle, mutta hätätilanteessa käytetään Macilla olevaa kopiota, koska murtautuja on voinut muuttaa palvelimen kopiota.
 - Käyttö: `scp` palvelimelle → `ssh -t … sudo bash /tmp/collect-evidence.sh` → tulos `/dev/shm/evidence-*.tgz` ja `.sha256` → `rsync` Macille → tarkista tarkistussumma → poista palvelimelta.
 - Tulos menee muistiin (`/dev/shm`), jotta tutkittavaa levyä ei muuteta. Palvelimen saa sammuttaa vasta, kun tarkistussumma täsmää Macilla.
 

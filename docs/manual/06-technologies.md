@@ -2,7 +2,7 @@
 
 Palvelun taustalla olevat tekniikat esimerkkien kanssa.
 
-Muut tiedostot: `manual.md` (pikaopas), `reference.md` (tarkempi kuvaus), `troubleshooting.md` (vianetsintä), `incident.md` (epäilty murto), `recovery.md` (varmuuskopiot ja siirto), `technologies.md` (tekniikat).
+Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), `03-troubleshooting.md` (vianetsintä), `04-incident.md` (epäilty murto), `05-recovery.md` (varmuuskopiot ja siirto), `06-technologies.md` (tekniikat).
 
 Tämä osio selittää tekniikat, joiden varaan palvelu on rakennettu, ja sen, missä kohtaa palvelua kukin näkyy. Osiot etenevät samassa järjestyksessä kuin kysely: ensin verkon perusteet, sitten DNS, salaus, kuljetus (DoH, DoT), välitys minin sisällä ja lopuksi koneen ylläpito. Jokaisessa osiossa on esimerkki ja tarvittaessa komento, jolla asian voi kokeilla itse.
 
@@ -560,4 +560,4 @@ Jos oikeudet olisivat `644`, jokainen koneen käyttäjä ja palvelu voisi lukea 
 | `id _dnsdist` | näyttää käyttäjän ryhmät |
 | `sudo find /opt/nxd -perm -o+r -type f` | listaa tiedostot, joita kaikki voivat lukea |
 
-Repon tiedostoissa oikeudet ja omistajat on kirjattu manifestiin, ja `deploy` asettaa ne; se myös huomaa, jos palvelimella oikeudet ovat muuttuneet (`deploy status`). Data-tiedostot (`users.lua`, `limits.lua`) eivät ole repossa; niiden oikeudet asetetaan asennuksessa (ks. `recovery.md` → Siirto uudelle koneelle), ja jos dnsdist ei käynnisty virheellä Permission denied, ne tarkistetaan `stat`-komennolla.
+Repon tiedostoissa oikeudet ja omistajat on kirjattu manifestiin, ja `deploy` asettaa ne; se myös huomaa, jos palvelimella oikeudet ovat muuttuneet (`deploy status`). Data-tiedostot (`users.lua`, `limits.lua`) eivät ole repossa; niiden oikeudet asetetaan asennuksessa (ks. `05-recovery.md` → Siirto uudelle koneelle), ja jos dnsdist ei käynnisty virheellä Permission denied, ne tarkistetaan `stat`-komennolla.

@@ -1,10 +1,10 @@
 # nxd.fi DNS – tarkempi kuvaus
 
-nxd.fi DNS on salattu DNS-palvelu (DoH ja DoT), joka suodattaa mainoksia, seurantaa ja haitallisia sivustoja profiilikohtaisesti. Se pyörii yhdellä Debian-koneella (`mini`) kotiverkossa osoitteessa `dns.nxd.fi`. Tämä tiedosto kuvaa tarkemmin, mistä osista palvelu koostuu ja miten ne toimivat yhdessä. Lopussa on komentoviite ja tiedostoluettelo. Tekniikat on selitetty tiedostossa `technologies.md`.
+nxd.fi DNS on salattu DNS-palvelu (DoH ja DoT), joka suodattaa mainoksia, seurantaa ja haitallisia sivustoja profiilikohtaisesti. Se pyörii yhdellä Debian-koneella (`mini`) kotiverkossa osoitteessa `dns.nxd.fi`. Tämä tiedosto kuvaa tarkemmin, mistä osista palvelu koostuu ja miten ne toimivat yhdessä. Lopussa on komentoviite ja tiedostoluettelo. Tekniikat on selitetty tiedostossa `06-technologies.md`.
 
 Dokumentissa ei ole salaisia arvoja (DoH-polkuja, DoT-nimiä, latauslinkkejä, avaimia). Esimerkkiarvot kuten `a3f9c1_liisa` ovat keksittyjä.
 
-Muut tiedostot: `manual.md` (pikaopas), `reference.md` (tarkempi kuvaus), `troubleshooting.md` (vianetsintä), `incident.md` (epäilty murto), `recovery.md` (varmuuskopiot ja siirto), `technologies.md` (tekniikat).
+Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), `03-troubleshooting.md` (vianetsintä), `04-incident.md` (epäilty murto), `05-recovery.md` (varmuuskopiot ja siirto), `06-technologies.md` (tekniikat).
 ## Arkkitehtuuri
 
 Palvelu on ketju, jossa jokaisella osalla on yksi tehtävä: Caddy ottaa yhteydet vastaan, dnsdist tunnistaa kysyjän, Pi-hole suodattaa ja unbound hakee vastauksen internetistä. Vain Caddy ja WireGuard näkyvät internetiin.
