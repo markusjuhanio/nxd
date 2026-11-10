@@ -31,6 +31,9 @@ Scoring:
 - Keep a running average of my scores.
 
 Wrap-up:
-- When I say "stop", give me my final score out of 10 (the running average), briefly tell me which topics I handled well and which ones I should review.
-
-Keep answers short and clear.
+- When I say "stop" or "lopetetaan", give me my final score out of 10 (the running average), briefly tell me which topics I handled well and which ones I should review.
+- **Sync manual**: Analyze which topics I answered well vs poorly. Update `docs/manual/manual.md`:
+  - If I answered a topic well (score ≥ 8/10), simplify or remove that section (it's intuitive).
+  - If I answered poorly (score < 7/10), expand that section with clearer explanation and examples.
+  - Goal: manual should be concise but cover exactly what I don't already know.
+- Keep answers short and clear.

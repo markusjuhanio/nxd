@@ -1,14 +1,14 @@
 ---
 name: update-docs
 description: >-
-  Sync the Finnish owner manual docs/manual.md with the current KIs (docs/ki/) and codebase.
+  Sync the Finnish owner manual docs/manual/manual.md with the current KIs (docs/ki/) and codebase.
   Use after behavior changes, when the owner asks to update the docs/manual, or after sync-kis.
   ALL content written to the manual MUST be in Finnish.
 ---
 
 # Owner Manual Sync (`update-docs`)
 
-`docs/manual.md` is the owner's manual ("nxd.fi DNS – dokumentaatio"), read on both phone and Mac. Source of truth order: KI Specs (docs/ki/) > Source Code > manual. The manual follows the KIs; never the other way round.
+`docs/manual/manual.md` is the owner's manual ("nxd.fi DNS – dokumentaatio"), read on both phone and Mac. Source of truth order: KI Specs (docs/ki/) > Source Code > manual. The manual follows the KIs; never the other way round.
 
 ## Rules
 
@@ -17,7 +17,7 @@ description: >-
 - Style: concise but clear, with worked examples that show how things behave in practice. Commands and paths in backticks; multi-line commands in fenced code blocks so they can be copied whole on a phone.
 - Structure: keep the existing section order and headings. Add a section only for something new (e.g. a new domain like `api/` or `clients/admin/`); place it next to the related section.
 - Edits: minimal and section-scoped. Change only what the code or KIs changed; do not reword sections that are still correct.
-- One file: everything stays in `docs/manual.md`.
+- One file: everything stays in `docs/manual/manual.md`.
 
 ## Procedure
 
