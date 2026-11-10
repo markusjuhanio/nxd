@@ -1,0 +1,115 @@
+# nxd.fi DNS – valvonta ja vianetsintä
+
+`check`-varoitukset, `why`, debug-tila ja ohjeet, kun jokin osa kaatuu. Epäilty murto: `incident.md`.
+
+Muut tiedostot: `manual.md` (pikaopas), `reference.md` (tarkempi kuvaus), `troubleshooting.md` (vianetsintä), `incident.md` (epäilty murto), `recovery.md` (varmuuskopiot ja siirto), `technologies.md` (tekniikat).
+
+Tilannekuva saadaan neljällä näkymällä. Ne vain lukevat olemassa olevia lokeja ja laskureita eivätkä tallenna mitään uutta. DNS-kyselyjen määrät tulevat dnsdistin päiväsummista ja koskevat kuluvaa päivää; muut luvut lasketaan 24 tunnin ajalta tai viimeisestä `reset-logs`-nollauksesta (otsikossa `since HH:MM`).
+
+| Näkymä | Mitä näyttää |
+|---|---|
+| `check` | yhteenveto: palvelut, koneen omat DoH-, DoT- ja DNS-testikyselyt, esto, tämän päivän kyselyt ja estoprosentti (dnsdistin päivätilastoista), varmenteet, varmuuskopio, estolistojen ikä (`Lists`), Caddyn ja Pi-holen päivitykset (`Updates`), DNSSEC-testi, tiedostomuutokset, rajaylitykset, kone (muisti ja swap, levy, lämpö, SSD, CPU). Otsikkorivi näyttää verkon (network) ja koneen (machine) tilan erikseen: kaikki kunnossa = `network OK · machine OK`, muuten `network CHECK <syy> · machine CHECK <syy>` |
+| `details` | samat tarkemmin: DoH-virheet ja aktiivisimmat IP:t, DoT-yhteydet, VPN (viimeisin kättely), muu liikenne (3 yleisintä polkua ja IP:tä, HTTP-koodit; koodi 0 = katkaistu ennen pyyntöä, tyypillistä skannereille), turvallisuus yhdellä rivillä (rajaylitykset, pudotetut paketit, tiedostovalvonta), ylläpito (varmuuskopio, varmenteiden voimassaolo), kone (suurimmat muistinkäyttäjät, CPU-, muisti- ja IO-paine, SSD:n kuluminen ja virheet, suurimmat kansiot, lämpö ja kuristus) |
+| `usage [päiviä]` | kyselyt ja estoprosentti accounteittain ja niiden profiileittain päiväsummista (oletus tänään; `usage 7` = 7 viimeistä päivää; jos tilastot alkavat myöhemmin, otsikossa lukee `(data from <päivä>)`, ilman tilastoja `(no data)`). `TOTAL` = koko palvelu, myös käyttäjät, joilla tilastot ovat pois, ja poistetut profiilit. Kotiverkon laitteista ei ole lukuja, koska ne kysyvät Pi-holelta suoraan |
+| `live [s]` | reaaliaikainen virta: DoH-määrät jaksoittain, muut web-pyynnöt, DoT-yhteydet, VPN-kättelyt, palomuurin pudotukset (FW), rajaylitykset (LIMIT), SSH, sudo, tiedostomuutokset (FILE) ja dnsdistin estetyt yhteydet ulos (OUT) |
+
+IP-osoitteiden perässä on tunniste käänteisestä DNS-hausta (`home`, operaattori tai palvelu; apuskripti `ip-tag`). Koneen omalla näytöllä `live` ajetaan tmuxissa, jotta historiaa voi vierittää (`PageUp`); SSH-yhteydellä tmuxia ei tarvita.
+
+## Miksi nimi estettiin (`why`)
+
+Kun profiilin käyttäjä kertoo, että sivu tai sovellus ei toimi, `why <user> <profile> <domain>` kertoo kerroksittain, mistä profiilin vastaus tulee. Koska Pi-hole ei tallenna kyselyjä, komento ei katso historiaa vaan kysyy asian nyt:
+
+- **group:** profiilin Pi-hole-ryhmät (`gravity.db`, kuten `show-profile`).
+- **own allow / own deny:** omat sallinnat ja estot (tarkka nimi tai regex), jotka osuvat nimeen ja kuuluvat profiilin ryhmiin. Tieto tulee Pi-holen API-hausta (`/api/search/<domain>`), joka tunnistaa myös alinimet ja regex-säännöt.
+- **lists:** estolistat, jotka sisältävät nimen tai sen ylemmän domainin (adblock-muoto `||esimerkki.fi^`) ja kuuluvat profiilin ryhmiin. Näkyy kaksi ensimmäistä ja lukumäärä.
+- **safesearch:** kids-profiilissa, vastasiko dnsdist hakukoneen SafeSearch-osoitteella.
+- **answer:** todellinen vastaus koko ketjun läpi profiilin DoT-nimellä (Caddy → dnsdist → Pi-hole), joten rajat ja SafeSearch ovat mukana. Kysely näkyy profiilin päiväsummissa.
+- **reason:** päätelmä Pi-holen järjestyksessä: oma esto, estolista, sallintasääntö tai ei sääntöä.
+
+Esimerkki:
+
+```
+why nxd_markus/default ib.adnxs.com
+  group      · Default
+  own allow  · -
+  own deny   · -
+  lists      · popupads.txt, big.oisd.nl (+1)
+  safesearch · -
+  answer     · 0.0.0.0 (blocked)
+  reason     · blocklist
+```
+
+Jos sivu ei toimi mutta syyllistä nimeä ei tiedetä, `why` ei auta: silloin tarvitaan debug-tila.
+
+## Debug-tila
+
+Debug-tila kirjaa yhden käyttäjän kyselyt (kaikki profiilit) rajatuksi ajaksi, jotta näkee, mikä nimi rikkoo sovelluksen. Tila kytketään päälle vain käyttäjän pyynnöstä.
+
+1. `debug-user nxd_tv 15` (oletus 15 min, enintään 60). Komento kirjoittaa käyttäjän ja päättymisajan tiedostoon `data/debug.lua`; dnsdist lukee sen 3 sekunnissa.
+1. Käyttäjä toistaa ongelman (avaa sovelluksen).
+1. `debug-log nxd_tv` näyttää kyselyt reaaliajassa:
+
+   ```
+   10:21:03 default A api.esimerkki-tv.fi blocked
+   10:21:03 default HTTPS api.esimerkki-tv.fi blocked
+   10:21:04 default A cdn.esimerkki-tv.fi ok
+   ```
+
+   Tulos on `ok`, `blocked` (Pi-hole esti), `safesearch` (kids, dnsdist vastasi) tai `refused (limit)` (nopeusraja).
+1. `why nxd_tv default api.esimerkki-tv.fi` kertoo syyn, ja tarvittaessa `allow-domain`.
+1. `debug-user nxd_tv off` lopettaa tilan ja poistaa lokin heti.
+
+Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuuskopioissa. dnsdist sulkee ja poistaa sen, kun aika umpeutuu; enintään 5 000 riviä. Muiden käyttäjien kyselyjä ei kirjata. Tietosuojan kannalta debug-tila on ainoa poikkeus siihen, ettei kysyttyjä nimiä tallenneta, ja se on aina käyttäjän pyytämä ja määräaikainen. Käyttäjälle `nxd_public` sitä ei voi kytkeä: julkisia profiileja käyttävät kaikki yhdessä, ja julkinen sivu lupaa, ettei haettuja nimiä tallenneta.
+
+## check-varoitukset
+
+| Varoitus | Merkitys |
+|---|---|
+| `services` | jokin palveluista (caddy, dnsdist, pihole-FTL, unbound) ei käy |
+| `doh-test`, `dot-test`, `dns-test` | koneen oma testikysely epäonnistui |
+| `adblock` | testimainosta ei estetty |
+| `dnssec` | unbound ei hylännyt tarkoituksella rikkinäistä nimeä (`dnssec-failed.org` → pitää olla SERVFAIL) tai ei merkinnyt allekirjoitettua nimeä (`isc.org`) varmennetuksi (`ad`); DNSSEC-tarkistus ei toimi |
+| `update` | Caddylle tai Pi-holelle on uudempi versio (`Updates`-rivi); päivitä `update-caddy` / `sudo pihole -up`. Tarkistus kerran päivässä (`update-check.sh`), koska kumpikaan ei päivity aptilla |
+| `update-check` | päivitystarkistusta ei ole ajettu kahteen päivään tai jotain ei voitu tarkistaa |
+| `cert`, `dot-cert` | varmenne alle 30 vrk / dnsdistin kopio alle 21 vrk |
+| `ovh-dyn` | DynHost-päivitys vanha tai epäonnistunut |
+| `backup` | onnistuneesta kopiosta yli 36 h |
+| `lists` | estolistat (gravity) päivitetty yli 12 h sitten tai aikaa ei saada; `check` ja `details` näyttävät rivin `Lists` (ikä ja nimien määrä) |
+| `reboot` | päivitys (yleensä ydin) odottaa uudelleenkäynnistystä (`/var/run/reboot-required`); `Uptime`-rivillä `REBOOT needed`. Kone ei käynnisty itse (`Automatic-Reboot` ei käytössä), joten aja `sudo reboot` sopivana hetkenä ja sen jälkeen `check` |
+| `files` | valvottu tiedosto muuttui (`file-check accept` hyväksyy) |
+| `dnsdist-out` | dnsdist yritti yhteyttä ulos: tutkitaan aina |
+| `profile-old` | iOS-profiilit yli 9 vrk vanhoja |
+| `caddy-requests`, `dropped` | yli 500 muuta kuin DoH-pyyntöä / yli 50 pudotettua yhteyttä |
+| `listening` | odottamaton portti auki |
+| `memory`, `disk`, `log-space`, `temp`, `load`, `ssd, cpu-wait, swap` | alle 200 MB muistia, alle 3 GB levyä, lokitila yli 80 %, yli 80 °C, kuorma ≥ 1, SSD:n kunto (elinikä tai SMART-virheet), CPU odottaa yli 10 % (5 min), swapia yli 100 MB |
+
+## Kun jokin osa kaatuu
+
+Salattua DNS:ää käyttävä laite ei yleensä vaihda toiseen DNS:ään, joten vika näkyy käyttäjälle muodossa "netti ei toimi". Oireesta näkee, mikä osa on rikki:
+
+| Rikki | Oire | Tarkistus |
+|---|---|---|
+| Caddy | kaikki DoH ja DoT katkeaa, profiilin lataus ei toimi | `systemctl status caddy` |
+| dnsdist | DoH palauttaa 502, DoT ei yhdistä | `systemctl status dnsdist` |
+| Pi-hole | ei vastauksia, myös kotiverkon DNS lakkaa | `systemctl status pihole-FTL` |
+| unbound | vain välimuistissa olevat nimet toimivat, muut SERVFAIL | `systemctl status unbound` |
+| julkinen IP vaihtunut | ulkoa ei yhteyttä, kotiverkossa toimii | `check` (ovh-dyn) |
+| varmenne | laite hylkää yhteyden TLS-virheellä | `check` (cert) |
+| raja täynnä | osa sivuista latautuu puutteellisesti | `live` (LIMIT) |
+| profiili poistettu tai salaisuus vaihdettu | yksi laite ei saa vastauksia | `show-profile`, asenna uudelleen |
+
+Hyödyllisiä tarkistuksia:
+
+- **Asetukset ennen uudelleenkäynnistystä:** `sudo -u _dnsdist dnsdist --check-config -C /etc/dnsdist/dnsdist.conf` ja `sudo sh -c 'set -a; . /opt/nxd/dns/config.env; caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile'` (Caddy tarvitsee `DOMAIN`-muuttujan).
+
+- **Profiilin suodatus suoraan Pi-holelta:** `dig +short +subnet=<ECS>/32 @127.0.0.1 doubleclick.net` → default, ads ja kids `0.0.0.0`, security ja none oikea IP. SafeSearch ei näy tässä, koska se tehdään dnsdistissä.
+
+- **DNSSEC:** `dig sigok.verteiltesysteme.net @127.0.0.1 -p 5335 +dnssec` → `NOERROR` ja lippu `ad`; `dig dnssec-failed.org @127.0.0.1 -p 5335` → `SERVFAIL`.
+
+- **PROXY v2** pitää olla päällä sekä Caddyssä että dnsdistissä tai ei kummassakaan; ristiriita katkaisee kaiken DNS-liikenteen.
+
+- **dnsdist ei käynnisty (Permission denied):** `data`-kansion pitää olla ryhmässä `_dnsdist` (750) ja `users.lua` sekä `limits.lua` 640.
+
+- **Lokit:** `journalctl -u dnsdist -n 50`, `/var/log/caddy/access.log`, `/var/log/ovh-dyn.log`.
+
+- **Välimuisti:** muutos ei aina näy heti, koska laite, Pi-hole ja unbound muistavat vastaukset TTL:n ajan (ks. `technologies.md` → Välimuistit).

@@ -1,0 +1,65 @@
+# nxd.fi DNS – varmuuskopiot, palautus ja siirto
+
+Mitä varmuuskopioidaan, miten kopio puretaan ja miten palvelu siirretään uudelle koneelle.
+
+Muut tiedostot: `manual.md` (pikaopas), `reference.md` (tarkempi kuvaus), `troubleshooting.md` (vianetsintä), `incident.md` (epäilty murto), `recovery.md` (varmuuskopiot ja siirto), `technologies.md` (tekniikat).
+
+Varmuuskopioita on kaksi: automaattinen yöllinen kopio USB-levylle ja käsin otettu kopio, joka siirretään Macille. Molempien sisältö on sama: asetukset (`/etc`), `/opt/nxd/dns`, Pi-hole Teleporter -vienti, Caddyn varmenteet ja ylläpitolokit. Mukana ei ole gravityä (rakennetaan uudelleen) eikä kyselyhistoriaa.
+
+|  | Automaattinen | Käsin |
+|---|---|---|
+| Komento | `backup-disk` (ajastin ~03:30) | `sudo backup-infra` |
+| Salaus | age, julkinen avain | gpg, salasana |
+| Tiedosto | `infra-backup-PVM.tgz.age` | `infra-backup-PVM.tgz.gpg` kotihakemistossa |
+| Paikka | USB-levy (ext4, nimi `backup`) | Mac `~/infra-backup/` + toinen paikka |
+| Säilytys | 7 vrk | poistetaan itse 30 vrk jälkeen |
+
+- **Levy on irti, kun sitä ei käytetä.** `/etc/fstab`-rivillä on `noauto,nofail`, joten levy ei liity bootissa eikä puuttuva levy estä käynnistystä. `backup-disk` liittää levyn polkuun `/mnt/backup`, kirjoittaa kopion, peilaa ylläpitolokit kansioon `admin-audit` ja irrottaa levyn myös virhetilanteessa.
+
+- **Palvelin osaa vain salata.** Palvelimella on vain age-julkinen avain (`/opt/nxd/dns/backup-recipient.txt`). Yksityinen avain on vain ylläpitäjällä, joten murtautuja ei saa vanhoja kopioita auki. Jos yksityinen avain katoaa, kopioita ei saa auki kukaan; se säilytetään salasananhallinnassa ja toisessa paikassa.
+
+- **Seuranta:** onnistunut ajo kirjoittaa tiedoston `/var/lib/admin-audit/backup.status`. `check` varoittaa (`backup`), jos onnistuneesta kopiosta on yli 36 h.
+
+- **Kaksi paikkaa:** USB-levy suojaa SSD:n hajoamiselta mutta ei tulipalolta tai varkaudelta, siksi käsin otettu kopio siirretään muualle.
+
+- **Palautusta ei ole vielä testattu** (tilanne 9.11.2026). Täysi palautus kokeillaan VPS-siirron yhteydessä, ja silloin kopiot siirtyvät myös pilvitallennukseen (työloki). Sen jälkeen purku testataan muutaman kuukauden välein.
+
+Käsin otettu kopio haetaan Macille (ajetaan Macilla):
+
+```
+rsync -av <käyttäjä>@<palvelin>:infra-backup-PVM.tgz.gpg ~/infra-backup/
+```
+
+Purku (age-kopio koneella, jolla yksityinen avain on; gpg-kopio `gpg -d`):
+
+```
+age -d -i <avaintiedosto> infra-backup-PVM.tgz.age | tar xz
+```
+
+```
+mkdir files && tar xzf files.tgz -C files
+```
+
+## Siirto uudelle koneelle
+
+1. Asenna Debian 13, SSH ja staattinen IP. Asenna paketit: unbound, ufw, tlp, log2ram, lm-sensors, dnsdist, wireguard, Pi-hole, PiVPN, git, jq, tmux, age.
+
+1. Pura kopio kansioon `~/restore`, aseta omistajaksi root (`chown -R root:root`) ja kopioi `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib/caddy`, `/var/lib/admin-audit`, `/etc/cron.d` ja kotihakemisto komennolla `cp -a`. Sitten `systemctl daemon-reload`.
+
+1. Pi-hole: `pihole-FTL --teleporter <zip>`, `pihole -g`; asetukset (`dns/pihole/settings`) tulevat deployn mukana. Jos API ei toimi, luo sovellussalasana uudelleen (Settings → Web interface / API, Expert → Configure app password) tiedostoon `data/pihole-api.pass`.
+
+1. dnsdist 2.1: hae avain `curl -fsS https://repo.powerdns.com/FD380FBB-pub.asc | sudo tee /etc/apt/keyrings/dnsdist-21-pub.asc` (sormenjälki `9FAAA5577E8FCF62093D036C1B0C6205FD380FBB`), aja `deploy` (apt-lähde ja pinnaus), sitten `apt-get update` ja `apt-get install -o Dpkg::Options::=--force-confold dnsdist`.
+
+1. Asenna Go ja xcaddy ja aja `update-caddy`.
+
+1. dnsdist: `override.conf` (`User=_dnsdist`), ryhmä `_dnsdist` ja oikeudet (`data` 750, `users.lua` ja `limits.lua` 640), sitten `sync-dnsdist-cert`.
+
+1. Tarkista palomuurisäännöt (`/etc/ufw/before.rules`), sallitut portit (`sudo ufw status`: 80/tcp, 443/tcp, 443/udp, 853/tcp, 51820/udp; puuttuvat `sudo ufw allow <portti>/<tcp|udp>`), ajastukset (/etc/cron.d/nxd) ja `resolv.conf` (127.0.0.1).
+
+1. USB-levy: luo `/mnt/backup`, lisää fstab-rivi UUID:llä (`lsblk -f`, `noauto,nofail,noatime`) ja testaa `backup-disk`.
+
+1. Tarvittaessa `build-public-page` ja `public-page on`. Lopuksi `check` (`ALL OK`) ja profiilit laitteille, jos polut muuttuivat.
+
+Repoon kuuluvat tiedostot voi palauttaa myös gitistä: luo uudelle koneelle deploy-avain (julkinen avain GitHubin Deploy keys -kohtaan, ilman kirjoitusoikeutta), kirjoita `/root/.ssh/config`, kloonaa repo kansioon `/opt/nxd/repo`, luo linkki `/usr/local/bin/deploy` ja aja `deploy`. Data, salaisuudet ja Pi-holen tila tulevat edelleen varmuuskopiosta.
+
+Jos `pivpn`-komento puuttuu palautuksen jälkeen, PiVPN:n skriptit kloonataan uudelleen (`git clone --depth 1 https://github.com/pivpn/pivpn.git /usr/local/src/pivpn`) ja linkit `/opt/pivpn`, `/usr/local/bin/pivpn` ja `/etc/bash_completion.d/pivpn` osoittavat sinne. WireGuard itse toimii ilman niitä. Ennen 27.10.2026 otetuissa kopioissa skriptit ovat polussa `/opt/maatus_dns`, joka siirretään polkuun `/opt/nxd/dns`.
