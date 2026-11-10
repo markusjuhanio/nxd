@@ -125,16 +125,10 @@
 
     h1 {
       margin: 0 0 6px;
-      font-size: 32px;
+      font-size: 40px;
       font-weight: 700;
       line-height: 1;
       letter-spacing: -.3px
-    }
-
-    /* "omain" small and faded: nxd.fi stands out, the full word is a nod to the DNS answer NXDOMAIN */
-    h1 span {
-      font-size: .62em;
-      opacity: .3
     }
 
     header p {
@@ -286,7 +280,25 @@
     /* service totals from /stats.json; hidden until loaded (and without JavaScript) */
     .stats {
       display: none;
-      margin: 0 0 22px
+      margin: 28px 0 0
+    }
+
+    /* section headings: profiles first, statistics below the cards */
+    .sec {
+      margin: 0 0 10px;
+      font-family: "Roboto Condensed", "Arial Narrow", sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: .2px
+    }
+
+    .sec small {
+      display: block;
+      font-family: "Open Sans", system-ui, sans-serif;
+      font-size: 13px;
+      font-weight: 400;
+      letter-spacing: 0;
+      color: var(--muted)
     }
 
     .stats.on {
@@ -441,7 +453,7 @@
   <main>
     <header>
       <div class="head">
-        <h1>nxd<span>omain</span>.fi</h1>
+        <h1>nxd.fi</h1>
         <p class="lang">
           <button type="button" data-set="en">EN</button>
           <button type="button" data-set="fi">FI</button>
@@ -452,7 +464,12 @@
         <span class="fi">Yksityinen DNS, joka estää mainokset, seurannan ja uhat. Mukana myös lasten profiili.</span>
       </p>
     </header>
+    <h2 class="sec"><span class="en">Profiles</span><span class="fi">Profiilit</span><small><span class="en">Pick one and install
+          it on your device.</span><span class="fi">Valitse profiili ja asenna se laitteellesi.</span></small></h2>
+    <nav class="tabs" role="tablist">@@TABS@@</nav>
+    @@CARDS@@
     <section class="stats" aria-live="polite">
+      <h2 class="sec"><span class="en">Statistics</span><span class="fi">Tilastot</span></h2>
       <div class="grid">
         <div class="cell"><span class="lbl"><span class="en">Today</span><span class="fi">Tänään</span></span><b id="s-q0">0</b><span class="sub"><span class="en">queries</span><span class="fi">kyselyä</span> · <em id="s-p0">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m0"></i></i></div>
         <div class="cell"><span class="lbl"><span class="en">7 days</span><span class="fi">7 päivää</span></span><b id="s-q1">0</b><span class="sub"><span class="en">queries</span><span class="fi">kyselyä</span> · <em id="s-p1">0 %</em> <span class="en">blocked</span><span class="fi">estetty</span></span><i class="meter" aria-hidden="true"><i id="s-m1"></i></i></div>
@@ -462,8 +479,6 @@
       <p class="upd"><span class="en">Whole service, since</span><span class="fi">Koko palvelu,</span> <span id="s-f"></span><span
           class="fi"> alkaen</span>. <span class="en">Updated at</span><span class="fi">Päivitetty klo</span> <span id="s-t"></span>.</p>
     </section>
-    <nav class="tabs" role="tablist">@@TABS@@</nav>
-    @@CARDS@@
     <footer>
       <div class="en">
         <p>Free, no guarantee. Rate limits apply, and the service may change, be limited or stop at any time. Contact:
@@ -485,6 +500,7 @@
           <p><b>Software.</b> Built on Pi-hole (EUPL-1.2), dnsdist (GPL-2.0), Unbound (BSD) and Caddy
             (Apache-2.0); source code at <a href="https://github.com/pi-hole">github.com/pi-hole</a>, <a href="https://github.com/PowerDNS">github.com/PowerDNS</a>, <a href="https://github.com/NLnetLabs">github.com/NLnetLabs</a> and <a href="https://github.com/caddyserver">github.com/caddyserver</a>.
             Fonts: <a href="/fonts/LICENSE-open-sans.txt">Open Sans</a> (OFL-1.1), <a href="/fonts/LICENSE-roboto-condensed.txt">Roboto Condensed</a> (Apache-2.0).</p>
+          <p><b>The name.</b> nxd comes from NXDOMAIN, the DNS answer for "no such name".</p>
           <p><b>Limits.</b> DNS cannot block ads that come from the same address as the content, such as most video
             ads on YouTube. Apps that use their own DNS and VPNs bypass the setting.</p>
           <p><b>Site not opening?</b> A blocked name simply does not load, and the browser shows a connection error
@@ -537,6 +553,7 @@
           <p><b>Ohjelmat.</b> Palvelu käyttää ohjelmia Pi-hole (EUPL-1.2), dnsdist (GPL-2.0), Unbound (BSD) ja Caddy
             (Apache-2.0); lähdekoodi: <a href="https://github.com/pi-hole">github.com/pi-hole</a>, <a href="https://github.com/PowerDNS">github.com/PowerDNS</a>, <a href="https://github.com/NLnetLabs">github.com/NLnetLabs</a> ja <a href="https://github.com/caddyserver">github.com/caddyserver</a>.
             Fontit: <a href="/fonts/LICENSE-open-sans.txt">Open Sans</a> (OFL-1.1), <a href="/fonts/LICENSE-roboto-condensed.txt">Roboto Condensed</a> (Apache-2.0).</p>
+          <p><b>Nimi.</b> nxd tulee DNS-vastauksesta NXDOMAIN eli "nimeä ei ole".</p>
           <p><b>Rajat.</b> DNS ei voi estää mainoksia, jotka tulevat samasta osoitteesta kuin sisältö, kuten useimpia
             YouTuben videomainoksia. Sovellukset, joilla on oma DNS, ja VPN-yhteydet ohittavat asetuksen.</p>
           <p><b>Eikö sivu aukea?</b> Estetty nimi ei vain lataudu, ja selain näyttää ilmoituksen sijaan yhteysvirheen.

@@ -502,7 +502,7 @@ Omat cron-tehtävät ovat repon tiedostossa dns/cron/nxd, joka asennetaan tiedos
 
 Julkinen sivu esittelee palvelun ja jakaa käyttäjän `nxd_public` profiilit (default suositeltuna, ads, security ja kids) asennusohjeineen iPhonelle, Androidille ja selaimelle. Sivu on staattinen HTML-tiedosto, joka näkyy osoitteen `dns.nxd.fi` juuressa vain, kun se on julkaistu.
 
-1. `build-public-page [käyttäjä]` lukee profiilit `users.lua`:sta, täyttää pohjan `scripts/system/public-page.template.html` ja kirjoittaa tuloksen kansioon `/srv/public-built/` (fontit mukaan). Kortit ja tekstit ovat skriptissä, ulkoasu pohjassa. Tilastojen alla on välilehdet (Suositeltu, Mainokset, Tietoturva, Lapset), joista näkyy yksi kortti kerrallaan (kortin otsikossa profiilin koko nimi); valinta näkyy osoitteen lopussa (esimerkiksi `#kids`), joten suoran linkin voi jakaa. Ilman JavaScriptiä kaikki kortit näkyvät allekkain. Sivun yläosassa, esittelytekstin alla, on koko palvelun luvut 2×2-ruudukossa: tänään, 7 päivää, 30 päivää ja kaikki, kussakin kyselyt, estoprosentti ja palkki; alarivillä ensimmäinen tilastopäivä ("4.11.2026 alkaen") ja päivitysaika. `public-stats.sh` kirjoittaa ne minuutin välein tiedostoon `/run/nxd-public/stats.json` (muistissa) dnsdistin `_all`-riveistä, vain kun sivu on päällä; Caddy tarjoaa sen polussa `/stats.json` (`Cache-Control: no-store`), ja sivu hakee sen minuutin välein (CSP `connect-src 'self'`). Luvut ovat koko palvelun summia, eivät käyttäjä- tai profiilikohtaisia. Ilman JavaScriptiä tai tiedostoa osio on piilossa. Väriteema seuraa laitteen tumma- tai vaaleatilaa (`prefers-color-scheme`); värit ovat CSS-muuttujina pohjan alussa. Jos sivu on päällä, myös julkinen kopio päivittyy.
+1. `build-public-page [käyttäjä]` lukee profiilit `users.lua`:sta, täyttää pohjan `scripts/system/public-page.template.html` ja kirjoittaa tuloksen kansioon `/srv/public-built/` (fontit mukaan). Kortit ja tekstit ovat skriptissä, ulkoasu pohjassa. Esittelytekstin alla on väliotsikko Profiilit (alaotsikko "Valitse profiili ja asenna se laitteellesi.") ja välilehdet (Suositeltu, Mainokset, Tietoturva, Lapset), joista näkyy yksi kortti kerrallaan (kortin otsikossa profiilin koko nimi); valinta näkyy osoitteen lopussa (esimerkiksi `#kids`), joten suoran linkin voi jakaa. Ilman JavaScriptiä kaikki kortit näkyvät allekkain. Profiilikorttien alla on väliotsikon Tilastot alla koko palvelun luvut 2×2-ruudukossa: tänään, 7 päivää, 30 päivää ja kaikki, kussakin kyselyt, estoprosentti ja palkki; alarivillä ensimmäinen tilastopäivä ("4.11.2026 alkaen") ja päivitysaika. `public-stats.sh` kirjoittaa ne minuutin välein tiedostoon `/run/nxd-public/stats.json` (muistissa) dnsdistin `_all`-riveistä, vain kun sivu on päällä; Caddy tarjoaa sen polussa `/stats.json` (`Cache-Control: no-store`), ja sivu hakee sen minuutin välein (CSP `connect-src 'self'`). Luvut ovat koko palvelun summia, eivät käyttäjä- tai profiilikohtaisia. Ilman JavaScriptiä tai tiedostoa osio on piilossa. Väriteema seuraa laitteen tumma- tai vaaleatilaa (`prefers-color-scheme`); värit ovat CSS-muuttujina pohjan alussa. Jos sivu on päällä, myös julkinen kopio päivittyy.
 
 1. `public-page on` kopioi sivun kansioon `/srv/public-root/`; `public-page off` poistaa sen.
 
@@ -528,7 +528,7 @@ handle @rootpage {
 
 Fontit (Roboto Condensed otsikoissa, Open Sans leipätekstissä, osoitteet laitteen monospace-fontilla; jokaisella painolla oma `@font-face`) ovat palvelimella itsellään (repossa `dns/public/fonts/`, @fontsource-paketeista; `build-public-page` kopioi ne kansioon `/srv/public-root/fonts/`), ja niiden lisenssitekstit ovat samassa kansiossa (`/fonts/LICENSE-*.txt`; Open Sans = SIL OFL 1.1, Roboto Condensed = Apache 2.0, molemmat sallivat kaupallisen käytön, kunhan lisenssiteksti seuraa tiedostoja), joten sivu ei lataa mitään ulkopuolelta eikä kävijöiden IP-osoitteet päädy kolmansille. CSP sallii vain sivun omat inline-tyylit ja -skriptit sekä omat fontit, joten ulkoisen resurssin lisääminen vaatii säännön muutoksen. Sivu on toistaiseksi `noindex` sekä pohjassa (meta) että Caddyn otsakkeessa. Otsikon `nxd<omain>.fi` pieni ja himmeä osa on sanaleikki DNS-vastauksesta NXDOMAIN ("nimeä ei ole"); palvelun nimi on `nxd.fi`.
 
-**Miten se toimii** -osio on sivun alaosassa ennen tietosuojaa (`<details>`, suomeksi ja englanniksi): esto, salaus (DoH/DoT), oma nimipalvelin, lasten SafeSearch, käytetyt listat kiitoksineen, ohjelmat lisensseineen ja lähdekoodilinkkeineen (Pi-hole EUPL-1.2, dnsdist GPL-2.0, Unbound BSD, Caddy Apache-2.0) sekä fonttien lisenssit (`/fonts/LICENSE-*.txt`), DNS-eston rajat ja ohje, jos sivu ei aukea (estosivua ei ole, koska HTTPS-varmenne ei kelpaisi estetylle nimelle), ja huijaussivujen ilmoitus sähköpostilla (tarkistetaan käsin ennen estoa). Ohjelmat nimetään, koska Pi-holen EUPL-1.2 pitää myös verkkopalvelua levittämisenä ja vaatii lisenssin ja lähdekoodin sijainnin mainitsemisen; versioita ei kerrota. Kun estolistoja lisätään tai poistetaan, listaus päivitetään samalla.
+**Miten se toimii** -osio on sivun alaosassa ennen tietosuojaa (`<details>`, suomeksi ja englanniksi): esto, salaus (DoH/DoT), oma nimipalvelin, lasten SafeSearch, käytetyt listat kiitoksineen, ohjelmat lisensseineen ja lähdekoodilinkkeineen (Pi-hole EUPL-1.2, dnsdist GPL-2.0, Unbound BSD, Caddy Apache-2.0) sekä fonttien lisenssit (`/fonts/LICENSE-*.txt`), nimen alkuperä (NXDOMAIN; otsikossa pelkkä `nxd.fi`), DNS-eston rajat ja ohje, jos sivu ei aukea (estosivua ei ole, koska HTTPS-varmenne ei kelpaisi estetylle nimelle), ja huijaussivujen ilmoitus sähköpostilla (tarkistetaan käsin ennen estoa). Ohjelmat nimetään, koska Pi-holen EUPL-1.2 pitää myös verkkopalvelua levittämisenä ja vaatii lisenssin ja lähdekoodin sijainnin mainitsemisen; versioita ei kerrota. Kun estolistoja lisätään tai poistetaan, listaus päivitetään samalla.
 
 **Tietosuojateksti** on sivun alaosassa (suomeksi ja englanniksi, `<details>`). Se lupaa: IP-osoite, aika ja profiili kirjataan väärinkäytön estämiseksi ja poistetaan 24 tunnissa; haettuja verkkotunnuksia ei tallenneta; profiileista säilytetään vain päiväkohtaiset kyselyjen ja estojen määrät 90 päivää, ja julkisia profiileja käyttävät kaikki yhdessä, joten luvut eivät liity yksittäiseen käyttäjään; nimet selvittää oma unbound suoraan nimipalvelimilta ilman ulkopuolista DNS-palvelua, eikä käyttäjän IP-osoitetta välitetä; ei evästeitä eikä analytiikkaa. Ylläpitäjäksi on kirjattu nimi (GDPR art. 13). Lupaus perustuu näihin asetuksiin: Caddyn lokisuodatin (`dns`-parametri pois), Pi-holen anonyymi tila, dnsdistin päiväsummat, `debug-user`, joka ei salli käyttäjää `nxd_public`, ja unboundin asetukset (ei `forward-zone`a eikä ECS-moduulia, `qname-minimisation`). Jos jokin näistä muuttuu, teksti päivitetään samalla. Muutos tulee voimaan komennoilla `build-public-page` ja `public-page on`.
 
@@ -1397,6 +1397,47 @@ Hyödyllisiä lokikomentoja:
 | 755 | kaikki | luku + suoritus | luku + suoritus | skriptit |
 
 Palvelut ajetaan omina käyttäjinään (esim. `_dnsdist`, `caddy`, `unbound`), joten yhden palvelun murto ei anna pääsyä muiden tiedostoihin. Esimerkiksi dnsdist voi lukea `users.lua`:n mutta ei muuttaa sitä, eikä se näe Caddyn OVH-avainta lainkaan.
+
+**Miten oikeudet luetaan.** `ls -l` näyttää oikeudet kirjaimina ja `stat` numeroina:
+
+```
+$ ls -l /opt/nxd/dns/data/users.lua
+-rw-r----- 1 root _dnsdist 2048 Nov  9 12:00 users.lua
+│└┬┘└┬┘└┬┘   └┬─┘ └──┬───┘
+│ │  │  │     │      └─ ryhmä
+│ │  │  │     └─ omistaja
+│ │  │  └─ muut: ---  ei mitään              → 0
+│ │  └─ ryhmä:  r--  luku                    → 4
+│ └─ omistaja:  rw-  luku + kirjoitus        → 6 (4+2)
+└─ tyyppi: - tiedosto, d kansio, l linkki
+
+$ stat -c '%a %U:%G %n' /opt/nxd/dns/data/users.lua
+640 root:_dnsdist /opt/nxd/dns/data/users.lua
+```
+
+Esimerkki `users.lua` (640, root:_dnsdist):
+
+| Kuka | Mitä saa | Miksi |
+|---|---|---|
+| root (skriptit sudolla) | lukea ja muuttaa | omistaja: `rw-` |
+| dnsdist (`_dnsdist`, ryhmän jäsen) | vain lukea | ryhmä: `r--`; dnsdist ei voi lisätä itselleen käyttäjiä |
+| kaikki muut (Caddy, Pi-hole, unbound, oma käyttäjäsi ilman sudoa) | ei mitään, ei edes lukea | muut: `---` |
+
+Jos oikeudet olisivat `644`, jokainen koneen käyttäjä ja palvelu voisi lukea tiedoston. Siinä ovat kaikkien profiilien DoH-polut ja DoT-nimet, eli käytännössä jokaisen käyttäjän "salasana". Murto mihin tahansa palveluun (esim. Pi-holen web-käyttöliittymä) paljastaisi ne kaikki. Siksi salaiset tiedostot ovat aina `600` tai `640`, ei koskaan `644`.
+
+**Kansioissa** kirjaimet tarkoittavat eri asioita: `r` = saa listata sisällön, `w` = saa luoda ja poistaa tiedostoja, `x` = saa mennä kansioon ja avata siellä olevia tiedostoja. `data`-kansio on `750`: ryhmä `_dnsdist` pääsee sisään lukemaan, muut eivät näe edes tiedostojen nimiä. Ilman kansion `x`-oikeutta tiedoston omat oikeudet eivät auta.
+
+**Komennot:**
+
+| Komento | Tekee |
+|---|---|
+| `sudo chmod 640 <tiedosto>` | asettaa oikeudet |
+| `sudo chown root:_dnsdist <tiedosto>` | vaihtaa omistajan ja ryhmän |
+| `sudo -u _dnsdist cat <tiedosto>` | kokeilee, pystyykö palvelun käyttäjä lukemaan |
+| `id _dnsdist` | näyttää käyttäjän ryhmät |
+| `sudo find /opt/nxd -perm -o+r -type f` | listaa tiedostot, joita kaikki voivat lukea |
+
+Repon tiedostoissa oikeudet ja omistajat on kirjattu manifestiin, ja `deploy` asettaa ne; se myös huomaa, jos palvelimella oikeudet ovat muuttuneet (`deploy status`). Data-tiedostot (`users.lua`, `limits.lua`) eivät ole repossa; niiden oikeudet asetetaan asennuksessa (ks. Siirto uudelle koneelle), ja jos dnsdist ei käynnisty virheellä Permission denied, ne tarkistetaan `stat`-komennolla.
 
 ## Tiedostot
 
