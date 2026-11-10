@@ -5,7 +5,7 @@
 - System instructions & prompt rules: [`AGENTS.md`](../../AGENTS.md)
 - Development workflow & protocols: [`docs/workflow.md`](../workflow.md)
 - Work state log: [`docs/work-log.md`](../work-log.md)
-- Owner manual (Finnish, synced by `update-docs`): [`docs/manual.md`](../manual.md)
+- Owner docs (Finnish, synced by `update-docs`): quick reference [`docs/manual.md`](../manual.md), details [`reference.md`](../reference.md), [`troubleshooting.md`](../troubleshooting.md), [`incident.md`](../incident.md), [`recovery.md`](../recovery.md), [`technologies.md`](../technologies.md)
 
 ## Knowledge Domains
 

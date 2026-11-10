@@ -1,0 +1,563 @@
+# nxd.fi DNS – tekniikat
+
+Palvelun taustalla olevat tekniikat esimerkkien kanssa.
+
+Muut tiedostot: `manual.md` (pikaopas), `reference.md` (tarkempi kuvaus), `troubleshooting.md` (vianetsintä), `incident.md` (epäilty murto), `recovery.md` (varmuuskopiot ja siirto), `technologies.md` (tekniikat).
+
+Tämä osio selittää tekniikat, joiden varaan palvelu on rakennettu, ja sen, missä kohtaa palvelua kukin näkyy. Osiot etenevät samassa järjestyksessä kuin kysely: ensin verkon perusteet, sitten DNS, salaus, kuljetus (DoH, DoT), välitys minin sisällä ja lopuksi koneen ylläpito. Jokaisessa osiossa on esimerkki ja tarvittaessa komento, jolla asian voi kokeilla itse.
+
+Esimerkeissä julkiset IP-osoitteet ovat dokumentaatioon varattuja (`203.0.113.x`, `198.51.100.x`), eivät oikeita osoitteita.
+
+| Tekniikka | Missä palvelussa |
+|---|---|
+| IP, portit, TCP/UDP | kaikki liikenne; palomuuri ja porttiohjaus |
+| DNS | koko palvelun tarkoitus; Pi-hole ja unbound |
+| EDNS ja ECS | dnsdist → Pi-hole: profiilin tunnistus |
+| DNSSEC | unbound tarkistaa vastausten aitouden |
+| Välimuistit | laite, Pi-hole, unbound |
+| Julkisen avaimen salaus ja tiivisteet | TLS, DNSSEC, WireGuard, SSH, varmuuskopiot, file-check |
+| TLS ja varmenteet | DoH, DoT, profiilien lataus; Caddy ja dnsdist |
+| HTTP/2 | DoH puhelimelta Caddylle ja Caddylta dnsdistille |
+| DoH ja DoT | laitteiden salattu DNS |
+| Reverse proxy, layer 4, PROXY | Caddy ohjaa liikenteen dnsdistille |
+| Token bucket | dnsdistin kyselyrajat |
+| NAT ja DynHost | kodin reititin ja OVH |
+| Palomuuri | ufw |
+| WireGuard | ylläpitoyhteys |
+| systemd, journald, oikeudet | koneen palvelut ja lokit |
+
+## Verkon perusteet: IP, portti, TCP ja UDP
+
+Jokaisella verkon laitteella on **IP-osoite**. IPv4-osoite on neljä lukua (esim. `192.168.0.99`), IPv6-osoite pidempi heksajono (esim. `2001:db8::1`). Osa osoitteista on varattu erityiskäyttöön:
+
+| Osoitteet | Merkitys | Tässä palvelussa |
+|---|---|---|
+| `127.0.0.1` (localhost) | kone itse; ei koskaan lähde verkkoon | dnsdist, Pi-hole ja unbound puhuvat toisilleen tässä |
+| `192.168.0.0/16`, `10.0.0.0/8` | yksityiset osoitteet, eivät näy internetiin | kotiverkko 192.168.0.x; VPN 10.233.34.x; profiilien keksityt ECS-osoitteet 10.200–232.x.x |
+| muut | julkiset osoitteet | kodin julkinen IP, jonka `dns.nxd.fi` kertoo |
+
+Merkintä `/24` tai `/32` kertoo, kuinka monta osoitteen alkubittiä on kiinteä: `192.168.0.0/24` tarkoittaa osoitteita 192.168.0.0–255, ja `/32` täsmälleen yhtä osoitetta.
+
+IP-osoite vie paketin oikealle koneelle, ja **portti** (0–65535) oikealle ohjelmalle koneen sisällä. Sama kone voi kuunnella monessa portissa: Caddy portissa 443, dnsdist portissa 8853 ja niin edelleen. Yhteys tunnistetaan neljällä arvolla: lähde-IP, lähdeportti, kohde-IP ja kohdeportti.
+
+```
+puhelin 203.0.113.25:51234  ──TCP──>  dns.nxd.fi 198.51.100.7:443
+        (asiakas, satunnainen portti)        (Caddy)
+```
+
+Kuljetukseen on kaksi päätapaa:
+
+| | TCP | UDP |
+|---|---|---|
+| Yhteys | avataan kättelyllä, sitten tavuvirta molempiin suuntiin | ei yhteyttä; yksittäisiä paketteja |
+| Luotettavuus | kadonnut data lähetetään uudelleen, järjestys säilyy | paketti voi kadota; sovellus hoitaa itse |
+| Nopeus | kättely maksaa yhden edestakaisen matkan | nopea yksittäisiin kysymyksiin |
+| Tässä palvelussa | DoH (443), DoT (853), SSH | tavallinen DNS (53), WireGuard (51820), HTTP/3 (443) |
+
+Protokollat ovat kerroksittain kuin kirjekuoret toistensa sisällä. DoH-kysely on DNS-viesti HTTP-pyynnön sisällä, se TLS:n sisällä, se TCP:n sisällä ja se IP-paketin sisällä. Kerroksiin viitataan numeroilla: **layer 4** on kuljetus (TCP, UDP) ja **layer 7** sovellus (HTTP, DNS). Caddy toimii DoH:lle layer 7:ssä ja DoT:lle layer 4:ssä (ks. Reverse proxy).
+
+## DNS
+
+DNS (Domain Name System) muuttaa nimen IP-osoitteeksi. Selain ei voi avata osoitetta `yle.fi` ennen kuin joku kertoo, että nimi vastaa esimerkiksi osoitetta 13.32.x.x. DNS on hajautettu tietokanta: kukaan ei tiedä kaikkia nimiä, vaan kukin domain ylläpitää omia tietueitaan omilla nimipalvelimillaan.
+
+DNS:ssä on kolme roolia:
+
+- **Stub resolver** on laitteen oma DNS-asiakas. Se ei selvitä mitään itse, vaan kysyy kaiken yhdeltä resolverilta. Tässä palvelussa se on puhelimen DoH- tai DoT-asiakas.
+
+- **Rekursiivinen resolveri** selvittää vastauksen kysymällä nimipalvelimilta ketjussa ja muistaa tuloksen. Tässä palvelussa se on unbound (ja Pi-hole sen edessä).
+
+- **Autoritatiivinen nimipalvelin** tietää lopullisen vastauksen omalle domainilleen. nxd.fi:n autoritatiiviset palvelimet ovat OVH:lla.
+
+Rekursiivinen haku etenee nimen oikeasta reunasta vasemmalle eli ylhäältä alas. Nimelle `www.yle.fi`:
+
+1. Juuripalvelin (yksi 13 juuriosoitteesta): "en tiedä, mutta .fi:n nimipalvelimet ovat nämä."
+
+1. .fi:n nimipalvelin (Traficom): "yle.fi:n nimipalvelimet ovat nämä."
+
+1. yle.fi:n nimipalvelin: "www.yle.fi on 13.32.x.x."
+
+unbound muistaa jokaisen välivaiheen. Kun seuraavaksi kysytään `areena.yle.fi`, se kysyy suoraan yle.fi:n nimipalvelimelta, koska juuren ja .fi:n vastaukset ovat jo muistissa.
+
+Haun voi katsoa itse minillä: `dig +trace www.yle.fi` näyttää jokaisen portaan, ja `dig @127.0.0.1 www.yle.fi` kysyy Pi-holelta kuten kotiverkon laite.
+
+**DNS-viesti** on pieni binääriviesti, jossa on tunniste (ID, jolla vastaus yhdistetään kysymykseen), liput, kysymysosa ja vastausosa. Lyhennetty `dig`-tuloste näyttää osat:
+
+```
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 4211
+;; flags: qr rd ra ad              ← vastaus, rekursio pyydetty ja tehty, DNSSEC ok
+;; QUESTION SECTION:
+;www.yle.fi.            IN  A     ← kysymys: www.yle.fi:n IPv4-osoite
+;; ANSWER SECTION:
+www.yle.fi.      60     IN  A  13.32.x.x
+                 └ TTL sekunteina
+```
+
+Tietueita on monta tyyppiä:
+
+| Tietue | Kertoo | Esimerkki tässä palvelussa |
+|---|---|---|
+| A / AAAA | IPv4- / IPv6-osoite | dns.nxd.fi → kodin julkinen IP |
+| CNAME | "kysy tämän nimen sijaan tuota" | *.dns.nxd.fi → dns.nxd.fi |
+| NS | domainin nimipalvelimet | nxd.fi → OVH:n palvelimet |
+| MX | sähköpostipalvelin | nxd.fi → OVH:n postipalvelin |
+| TXT | vapaa teksti | SPF; ACME-haasteen `_acme-challenge` |
+| HTTPS (tyyppi 65) | yhteysvihjeet (protokollat, IP-vihjeet) | iPhone kysyy tätä A:n rinnalla |
+| PTR | käänteinen haku: IP → nimi | `ip-tag` päättelee IP:n omistajan (esim. operaattori) |
+
+Jokaisella vastauksella on **TTL** (time to live): kuinka monta sekuntia vastauksen saa muistaa. Jos `dns.nxd.fi`:n TTL on 60 ja IP vaihtuu, laitteet, jotka kysyivät juuri ennen vaihtoa, yrittävät vanhaan osoitteeseen vielä enintään minuutin.
+
+Vastauksella on myös tilakoodi:
+
+| Koodi | Merkitys | Missä näkyy |
+|---|---|---|
+| NOERROR | onnistui (vastaus voi silti olla tyhjä, jos nimellä ei ole kysyttyä tyyppiä) | tavallinen vastaus |
+| NXDOMAIN | nimeä ei ole; palvelun nimi tulee tästä | kirjoitusvirhe nimessä |
+| SERVFAIL | resolveri ei saanut luotettavaa vastausta | DNSSEC-virhe, nimipalvelin ei vastaa |
+| REFUSED | palvelin kieltäytyy | dnsdist: tuntematon profiili tai rajan ylitys |
+
+Estetty nimi saa Pi-holelta vastauksen `0.0.0.0` (tila NOERROR). Laite yrittää yhteyttä olemattomaan osoitteeseen ja epäonnistuu heti, joten mainospaikka jää tyhjäksi eikä sivu jää odottamaan.
+
+Tavallinen DNS kulkee UDP:n portissa 53 salaamattomana. Kuka tahansa verkon varrella (vieras wifi, operaattori) näkee jokaisen kysytyn nimen ja voi jopa vaihtaa vastauksen. Tämän takia palvelu käyttää DoH:ta ja DoT:ta, ja portti 53 on auki vain kotiverkkoon ja VPN:ään.
+
+## EDNS ja ECS
+
+Alkuperäinen DNS-viesti on pieni ja kiinteämuotoinen: UDP-vastaus sai olla enintään 512 tavua, eikä viestiin mahtunut lisätietoja. **EDNS** (Extension Mechanisms for DNS) lisää viestiin laajennusosion, jossa kysyjä kertoo, kuinka suuren vastauksen se ottaa vastaan (nykyään yleensä 1232 tavua), ja jossa voi kulkea numeroituja lisätietoja (optioita). DNSSEC-allekirjoitukset tarvitsevat isomman koon.
+
+Yksi optioista on **ECS** (EDNS Client Subnet, optio 8). Sen alkuperäinen tarkoitus: suuri julkinen resolveri kertoo nimipalvelimelle, mistä verkosta kysyjä tulee, jotta sisällönjakeluverkko voi antaa lähimmän palvelimen osoitteen.
+
+Tässä palvelussa ECS:ää käytetään sisäisenä tunnisteena. Pi-hole näkisi muuten kaikkien kyselyjen tulevan osoitteesta 127.0.0.1 (dnsdist), eikä se osaisi erottaa profiileja. Esimerkki:
+
+```
+puhelin ──DoH /dns-a1b2…──> Caddy ──> dnsdist
+  dnsdist: polku a1b2… = a3f9c1_liisa, profiili kids
+  dnsdist lisää kyselyyn: ECS 10.200.7.3/32
+                          ──> Pi-hole
+  Pi-hole: asiakas 10.200.7.3 kuuluu ryhmään kids → kids-listat
+                          ──> unbound (ilman ECS:ää) ──> internet
+```
+
+Pi-hole käsittelee ECS-osoitetta asiakkaan osoitteena ja valitsee ryhmän sen mukaan. Pi-hole ei lähetä ECS:ää eteenpäin unboundille, joten keksitty osoite ei vuoda internetiin.
+
+Saman voi tehdä käsin, mikä on kätevä testi: `dig @127.0.0.1 +subnet=10.200.7.3/32 example.com` kysyy Pi-holelta kuin kyseinen profiili. Esimerkiksi kids-profiilin estojen testaus tehtiin näin.
+
+## DNSSEC
+
+DNSSEC lisää DNS-vastauksiin digitaaliset allekirjoitukset, joten resolveri voi todeta, ettei vastausta ole väärennetty matkalla. Ilman sitä hyökkääjä voisi syöttää resolverille väärän osoitteen (esim. pankin nimelle oma palvelimensa), ja resolveri muistaisi sen TTL:n ajan.
+
+Allekirjoitukset muodostavat ketjun samaa reittiä kuin haku:
+
+```
+juuri .        avain on unboundissa valmiina (trust anchor)
+   │ allekirjoittaa .fi:n avaimen tiivisteen (DS-tietue)
+.fi            
+   │ allekirjoittaa nxd.fi:n avaimen tiivisteen (DS)
+nxd.fi         
+   │ allekirjoittaa omat tietueensa (RRSIG)
+dns.nxd.fi A   ← vastaus, jonka aitous voidaan todistaa juureen asti
+```
+
+unbound tarkistaa koko ketjun. Jos jokin allekirjoitus ei täsmää, se palauttaa SERVFAIL eikä väärää osoitetta. Onnistuneesti tarkistetussa vastauksessa on lippu `ad` (authenticated data).
+
+Kokeile minillä:
+
+- `dig nxd.fi` → lipuissa `ad`, koska nxd.fi on allekirjoitettu.
+- `dig dnssec-failed.org` → `SERVFAIL`. Domain on tarkoituksella rikki allekirjoitettu testejä varten, joten SERVFAIL todistaa, että tarkistus toimii.
+
+Kaikkia domaineja ei ole allekirjoitettu; niiden vastaukset hyväksytään ilman tarkistusta (ei `ad`-lippua). DNSSEC todistaa vastauksen aitouden, mutta ei salaa sitä: salauksen hoitavat DoH ja DoT. Pi-holen oma DNSSEC on pois, koska unbound tekee tarkistuksen.
+
+## Välimuistit
+
+Vastaus voi olla muistissa kolmessa kerroksessa, ja jokainen pitää sen TTL:n ajan.
+
+| Kerros | Muistaa | Tyhjennys |
+|---|---|---|
+| Laite (puhelin, selain) | viimeisimmät vastaukset, myös 0.0.0.0 | lentokonetila päälle ja pois, selaimen uudelleenkäynnistys |
+| Pi-hole | vastaukset kaikille profiileille | `sudo pihole reloaddns` |
+| unbound | vastaukset internetistä | `sudo systemctl restart unbound` |
+
+Välimuisti tekee toistuvista kyselyistä millisekunnin mittaisia: ensimmäinen haku `www.yle.fi` voi kestää 50 ms (kolme nimipalvelinta), seuraava alle 1 ms.
+
+Esimerkki siitä, miksi muutos ei näy heti:
+
+1. Klo 12.00 puhelin kysyy `tracker.example`, ja Pi-hole estää sen: `0.0.0.0`. Pi-hole antaa estolle lyhyen TTL:n, mutta selain ja käyttöjärjestelmä voivat pitää vastauksen omassa muistissaan pidempään.
+1. Klo 12.01 nimi sallitaan Pi-holessa.
+1. Puhelin käyttää yhä muistamaansa vastausta, kunnes sen muisti vanhenee tai se tyhjennetään (lentokonetila).
+
+Myös "nimeä ei ole" (NXDOMAIN) muistetaan (*negatiivinen välimuisti*), joten juuri luotu uusi nimi voi näkyä olemattomana jonkin aikaa.
+
+## Julkisen avaimen salaus ja tiivisteet
+
+Lähes kaikki palvelun suojaus perustuu **avainpariin**: yksityinen avain pysyy omistajalla, julkisen voi jakaa kenelle tahansa. Avaimet liittyvät toisiinsa matemaattisesti, mutta julkisesta ei voi laskea yksityistä. Vertauskuva: julkinen avain on avoin riippulukko, jota kuka tahansa voi käyttää laatikon lukitsemiseen, mutta vain yksityisen avaimen haltija saa lukon auki.
+
+Salaustapoja on kaksi:
+
+| | Symmetrinen | Epäsymmetrinen (avainpari) |
+|---|---|---|
+| Avaimet | sama avain salaa ja avaa | julkinen ja yksityinen |
+| Nopeus | erittäin nopea | hidas |
+| Ongelma | avain pitää toimittaa toiselle turvallisesti | ei sovi suurelle datamäärälle |
+| Esimerkki | AES, ChaCha20; gpg-salasana | Ed25519, ECDSA, X25519 |
+
+Käytännössä niitä käytetään yhdessä: avainparilla sovitaan yhteinen salaisuus, ja varsinainen data salataan sillä nopeasti symmetrisesti.
+
+Avainparilla tehdään kolmea asiaa:
+
+- **Allekirjoitus:** omistaja allekirjoittaa datan yksityisellä avaimella, ja kuka tahansa voi tarkistaa sen julkisella. Todistaa, kuka datan teki ja ettei sitä ole muutettu.
+
+- **Avainten sopiminen (Diffie–Hellman):** kaksi osapuolta laskee omista avainpareistaan saman yhteisen salaisuuden lähettämättä sitä verkossa. Vertauskuva: kumpikin sekoittaa yhteiseen perusväriin oman salaisen värinsä ja lähettää sekoituksen. Kumpikin lisää saamaansa sekoitukseen vielä oman salaisen värinsä, ja molemmille syntyy sama lopputulos. Salakuuntelija näkee vain sekoitukset eikä pysty erottamaan niistä salaisia värejä.
+
+- **Salaus vastaanottajalle:** data salataan vastaanottajan julkisella avaimella, ja vain yksityisen avaimen haltija saa sen auki.
+
+**Tiiviste** (hash, esim. SHA-256) on datan "sormenjälki": mistä tahansa datasta lasketaan kiinteän mittainen luku (64 heksamerkkiä). Sama data antaa aina saman tiivisteen, mutta pienikin muutos muuttaa sen täysin, eikä tiivisteestä voi palauttaa dataa.
+
+```
+sha256("deploy") = b7bd…54ae
+sha256("Deploy") = 4c23…0039   ← yksi kirjain eri, täysin eri tiiviste
+```
+
+Allekirjoitus tehdään käytännössä datan tiivisteelle. `file-check` tallentaa jokaisen valvotun tiedoston tiivisteen ja huomaa muutoksen vertaamalla.
+
+| Missä | Käyttö |
+|---|---|
+| TLS (DoH, DoT, HTTPS) | palvelimen varmenne on varmentajan allekirjoittama julkinen avain; istuntoavain sovitaan kättelyssä |
+| DNSSEC | jokainen taso allekirjoittaa seuraavan tason avaimen tiivisteen ja omat tietueensa |
+| WireGuard | jokaisella laitteella avainpari; palvelin hyväksyy vain tunnetut julkiset avaimet |
+| SSH | kirjautuminen avaimella: palvelin tarkistaa, että asiakas pystyy allekirjoittamaan yksityisellä avaimella; GitHubin deploy key toimii samoin |
+| iOS-profiili | `nxd_doh.mobileconfig` allekirjoitetaan palvelimen varmenteella |
+| Varmuuskopio (age) | salataan julkisella avaimella palvelimella, avataan yksityisellä muualla; palvelimelle murtautuja ei saa vanhoja kopioita auki |
+| file-check | SHA-256-tiivisteet tiedostoista |
+
+Käsin otettu varmuuskopio (gpg) käyttää sen sijaan salasanaa (symmetrinen salaus), joten avaaminen vaatii saman salasanan.
+
+## Satunnaiset tunnisteet
+
+Profiilin DoH-polku (`/dns-<16 hex>`), DoT-nimi ja latauspolku ovat satunnaisia. 16 heksamerkkiä on 64 bittiä eli noin 18 triljoonaa (1,8 × 10¹⁹) vaihtoehtoa. Vaikka hyökkääjä kokeilisi miljoona polkua sekunnissa, oikean osuminen veisi keskimäärin satoja tuhansia vuosia, ja palomuurin ja dnsdistin rajat hidastavat kokeilua paljon enemmän. Siksi tunniste toimii salasanana: sen tietävä käyttää profiilia, muut saavat REFUSED tai yhteys katkaistaan. Jos tunniste vuotaa, se vaihdetaan (`rotate-doh-path`, `rotate-download-path`).
+
+## TLS
+
+TLS (Transport Layer Security) salaa yhteyden ja todistaa, että palvelin on se, mikä se väittää olevansa. Se on HTTPS:n, DoH:n ja DoT:n alla. Yhteys alkaa kättelyllä (TLS 1.3):
+
+1. **ClientHello:** laite kertoo tukemansa salausmenetelmät, lähettää oman osuutensa avainten sopimisesta ja ilmoittaa nimen, johon se haluaa yhdistää (**SNI**, Server Name Indication). SNI kulkee salaamattomana, koska palvelimen pitää tietää, minkä varmenteen se näyttää.
+
+1. **ServerHello:** palvelin valitsee menetelmän ja lähettää oman osuutensa. Molemmat laskevat nyt yhteisen istuntoavaimen (Diffie–Hellman), ja loppu kättelystä on salattua.
+
+1. **Varmenne:** palvelin lähettää varmenteensa ja allekirjoittaa kättelyn yksityisellä avaimellaan, mikä todistaa, että avain on sen hallussa.
+
+1. **Tarkistus:** laite tarkistaa, että varmenne on luotetun varmentajan allekirjoittama, voimassa ja koskee kysyttyä nimeä. Sen jälkeen data kulkee salattuna.
+
+Kättely vie yhden edestakaisen matkan. Samalle palvelimelle palaava laite voi jatkaa vanhaa istuntoa (*session resumption*), jolloin uusi yhteys aukeaa nopeammin.
+
+Istuntoavain on joka yhteydellä uusi (*forward secrecy*): vaikka palvelimen yksityinen avain vuotaisi myöhemmin, vanhoja tallennettuja yhteyksiä ei saisi sillä auki.
+
+Mitä verkon varrella (esim. vieras wifi) näkee salatusta yhteydestä:
+
+| Näkyy | Ei näy |
+|---|---|
+| palvelimen IP ja portti | HTTP-polku (DoH:n profiilitunniste) |
+| SNI eli nimi (DoT:ssa profiilin nimi) | DNS-kyselyt ja vastaukset |
+| liikenteen määrä ja ajoitus | otsakkeet, sisältö |
+
+Palvelussa TLS puretaan kahdessa paikassa: DoH:n ja profiilien latauksen TLS:n purkaa Caddy, DoT:n TLS:n dnsdist. Caddy katsoo DoT-yhteydestä vain ClientHellon SNI:n ja välittää yhteyden avaamatta sitä (*TLS passthrough*). Siksi dnsdistillä on oma kopio varmenteesta.
+
+Kättelyn voi katsoa itse: `openssl s_client -connect dns.nxd.fi:443 -servername dns.nxd.fi </dev/null` tulostaa varmenneketjun ja sovitun TLS-version.
+
+## Varmenteet ja Let's Encrypt
+
+Varmenne on asiakirja, jossa on nimi (tai nimet), julkinen avain, voimassaoloaika ja varmentajan (CA) allekirjoitus. Vertauskuva: passi, jonka viranomainen on leimannut. Laite luottaa varmenteeseen, jos allekirjoitusketju johtaa juurivarmenteeseen, joka on käyttöjärjestelmän luotettujen listalla:
+
+```
+ISRG Root (juuri-CA, puhelimessa valmiina)
+   └ allekirjoittaa Let's Encryptin välivarmenteen
+        └ allekirjoittaa dns.nxd.fi:n varmenteen (palvelimella)
+```
+
+Palvelin lähettää oman varmenteensa ja välivarmenteen, juuri on laitteessa valmiina. Juuren yksityistä avainta säilytetään offline-tilassa, ja päivittäinen allekirjoitus tehdään välivarmentajalla.
+
+Let's Encrypt on ilmainen varmentaja, joka myöntää varmenteet automaattisesti **ACME**-protokollalla. Ennen myöntämistä hakijan pitää todistaa hallitsevansa domainia ratkaisemalla haaste:
+
+| Haaste | Miten | Wildcard |
+|---|---|---|
+| HTTP-01 | palvelin julkaisee tunnisteen osoitteessa `http://<nimi>/.well-known/acme-challenge/...` | ei |
+| DNS-01 | domainiin lisätään TXT-tietue `_acme-challenge.<nimi>` | kyllä |
+
+Palvelu tarvitsee wildcard-varmenteen `*.dns.nxd.fi`, koska jokaisella profiililla on oma DoT-nimi. Siksi Caddy käyttää DNS-01-haastetta:
+
+1. Caddy pyytää Let's Encryptiltä varmennetta nimelle `*.dns.nxd.fi` ja saa haasteen eli satunnaisen merkkijonon.
+1. Caddy luo OVH:n API:lla tietueen `_acme-challenge.dns.nxd.fi TXT "<merkkijono>"`.
+1. Let's Encrypt kysyy tietueen useasta paikasta maailmalla. Kun arvo täsmää, domainin hallinta on todistettu.
+1. Let's Encrypt allekirjoittaa varmenteen, ja Caddy poistaa TXT-tietueen.
+
+Varmenteet ovat voimassa 90 vrk, ja Caddy uusii ne automaattisesti noin 30 vrk ennen loppua. Lyhyt voimassaolo rajaa vahinkoa, jos avain vuotaa. `check` näyttää jäljellä olevat päivät (`Cert · 84d left`).
+
+Wildcard kattaa vain yhden tason: `abc.dns.nxd.fi` kelpaa, mutta `dns.nxd.fi` itse ja `x.abc.dns.nxd.fi` eivät. Siksi `dns.nxd.fi`:llä on oma varmenteensa.
+
+## HTTP, HTTPS ja HTTP/2
+
+HTTP-pyynnössä on metodi (GET hakee, POST lähettää dataa), polku (`/dns-...`), otsakkeet (`Host`, `Content-Type`, ...) ja mahdollinen runko. Vastauksessa on tilakoodi, otsakkeet ja runko. **HTTPS** on HTTP TLS:n sisällä: kaikki, polku mukaan lukien, on salattua; vain palvelimen IP ja SNI näkyvät verkkoon.
+
+```
+pyyntö                                    vastaus
+POST /dns-a1b2c3d4e5f60718 HTTP/2         HTTP/2 200
+Host: dns.nxd.fi                          Content-Type: application/dns-message
+Content-Type: application/dns-message
+                                          <binäärinen DNS-vastaus>
+<binäärinen DNS-kysely>
+```
+
+Tilakoodeja, jotka näkyvät `details`-näkymässä:
+
+| Koodi | Merkitys | Tyypillinen syy |
+|---|---|---|
+| 200 | onnistui | normaali DoH-kysely |
+| 308 | pysyvä uudelleenohjaus | HTTP (80) → HTTPS |
+| 404 | ei löydy | väärä polku |
+| 499 | asiakas sulki yhteyden ennen vastausta | puhelin vaihtoi verkkoa tai luopui kyselystä |
+| 502 | taustapalvelu ei vastannut | dnsdist alhaalla tai käynnistymässä |
+| 0 | yhteys katkaistiin ennen pyyntöä | Caddy hylkäsi tuntemattoman liikenteen (skannerit) |
+
+**HTTP/1.1** käsittelee yhdessä yhteydessä yhden pyynnön kerrallaan. **HTTP/2** kuljettaa monta pyyntöä rinnakkain samassa yhteydessä (*multiplexing*), joten puhelin voi lähettää sivun latautuessa kymmeniä DNS-kyselyjä yhtä aikaa avaamatta uusia yhteyksiä. Caddy puhuu dnsdistille **h2c**:tä eli HTTP/2:ta ilman TLS:ää, koska yhteys kulkee vain koneen sisällä.
+
+**HTTP/3** käyttää UDP:n päällä kulkevaa QUIC-protokollaa: kättely on nopeampi, ja yhteys säilyy, kun puhelin vaihtaa wifistä mobiiliverkkoon. Caddy tarjoaa HTTP/3:a UDP 443:ssa ja kertoo siitä jokaisessa HTTPS-vastauksessa otsakkeella `alt-svc: h3=":443"`. Selain kokeilee HTTP/3:a seuraavalla kerralla ja palaa HTTP/2:een, jos UDP ei pääse läpi. iPhonen ja macOSin DoH-profiilit käyttivät mittauksessa 4.11.2026 HTTP/2:ta (Caddyn lokissa `HTTP/2.0`), kun HTTP/3 ei vielä ollut käytössä. Caddy välittää kyselyn dnsdistille samalla tavalla protokollasta riippumatta, joten profiilin tunnistus ja rajat toimivat samoin.
+
+## DoH ja DoT
+
+DoH ja DoT ovat sama DNS-viesti salatun yhteyden sisällä. Ero on siinä, miten viesti pakataan.
+
+|  | DoH (DNS over HTTPS) | DoT (DNS over TLS) |
+|---|---|---|
+| Portti | 443, sama kuin verkkosivuilla | 853, oma porttinsa |
+| Kuljetus | HTTP-pyyntö, DNS-viesti rungossa | TLS-yhteys, DNS-viesti suoraan (pituus + viesti) |
+| Profiilin tunniste | polku `/dns-<hex>`, salattu | nimi `<hex>.dns.nxd.fi`, näkyy SNI:ssä |
+| Asiakkaat | iPhone- ja macOS-profiili, selaimet | Androidin Yksityinen DNS |
+| Estettävyys | vaikea, näyttää tavalliselta verkkoliikenteeltä | helppo, portti 853 on tunnistettava |
+
+DoH-kysely voidaan lähettää kahdella tavalla:
+
+- **POST:** DNS-viesti kulkee pyynnön rungossa (esimerkki edellä). Runko ei päädy Caddyn lokiin.
+- **GET:** DNS-viesti on koodattu osoitteeseen, esimerkiksi `/dns-a1b2…?dns=AAABAAABAAAAAAAAA3d3dwN5bGUCZmkAAAEAAQ`. Merkkijono on base64url-koodattu DNS-kysely, josta kysytty nimi (`www.yle.fi`) on helppo purkaa. GET toimii HTTP-välimuistien kanssa.
+
+Mittauksessa 4.11.2026 Caddyn lokin DoH-kyselyt tulivat GETinä (HTTP/2, ilman User-Agent-otsaketta); palvelun DoH-asiakkaat ovat iOS- ja macOS-profiileja. Siksi Caddyn lokiasetuksessa on suodatin (`format filter`, `request>uri query { delete dns }`), joka poistaa `dns`-parametrin ennen kuin rivi kirjoitetaan. Lokiin jää polku (profiilin tunniste) ja IP, ei kysyttyä nimeä.
+
+Androidin Yksityinen DNS hyväksyy vain nimen, ei polkua, joten DoT:ssa profiili tunnistetaan nimestä. Laite yhdistää osoitteeseen `<hex>.dns.nxd.fi:853`, nimi selviää CNAME:n kautta osoitteeksi `dns.nxd.fi`, ja nimi kulkee ClientHellon SNI:ssä. iPhone tukee molempia, mutta iOS-profiili käyttää DoH:ta, koska polku on salattu.
+
+Laite pitää yhteyden auki ja lähettää sen kautta peräkkäiset kyselyt. Siksi `details` näyttää DoT:lle yhteyksiä (`97 conns`) eikä kyselyjä: yhdessä yhteydessä voi kulkea satoja kyselyjä.
+
+## Reverse proxy ja TCP-proxy
+
+**Reverse proxy** ottaa yhteyden vastaan asiakkaan puolesta ja välittää pyynnön taustapalvelulle, joka ei itse näy internetiin. Asiakas näkee vain proxyn. Vertauskuva: vastaanottovirkailija, joka ottaa kaikki vieraat vastaan ja ohjaa heidät oikeaan huoneeseen, mutta käännyttää tuntemattomat ovelta. Näin yksi ovi voi hoitaa varmenteet, suodattaa roskaliikenteen ja jakaa pyynnöt eri taustapalveluille.
+
+Proxy voi toimia kahdella tasolla:
+
+- **Sovellustaso (layer 7):** proxy ymmärtää protokollan (HTTP), purkaa TLS:n ja voi päättää polun tai otsakkeiden perusteella. Caddy tekee näin DoH:lle:
+
+  ```
+  sisään:  POST /dns-a1b2c3d4e5f60718      (puhelimelta, TLS)
+  ulos:    POST /dns-query                  (dnsdistille, h2c)
+           X-Orig-Path: /dns-a1b2c3d4e5f60718
+  ```
+
+  Väärän muotoinen polku (esim. `/wp-login.php`) ei pääse dnsdistille asti, vaan Caddy katkaisee sen.
+
+- **Kuljetustaso (layer 4):** proxy siirtää TCP-yhteyden tavu tavulta ymmärtämättä sisältöä. Caddyn layer4-lisäosa tekee näin DoT:lle: se kurkistaa vain TLS:n ClientHellon SNI-nimen, ja jos nimi on muotoa `<hex>.dns.nxd.fi`, se ohjaa salatun yhteyden dnsdistille. Muut nimet katkaistaan.
+
+## PROXY-protokolla
+
+Kun Caddy välittää yhteyden dnsdistille, dnsdist näkee yhteyden tulevan osoitteesta 127.0.0.1. Asiakkaan oikea IP katoaisi, eikä IP-raja tai lokit toimisi. **PROXY-protokolla** (versio 2) ratkaisee tämän: Caddy kirjoittaa jokaisen välitettävän yhteyden alkuun pienen otsakkeen, jossa on asiakkaan alkuperäinen IP ja portti, ja dnsdist lukee sen ennen varsinaista dataa.
+
+Versio 2 on binäärinen, mutta sisältö vastaa version 1 tekstiriviä:
+
+```
+PROXY TCP4 203.0.113.25 127.0.0.1 51234 8853
+           └ asiakas     └ kohde   └ portit
+<sen jälkeen varsinainen TLS-yhteys>
+```
+
+Molempien päiden pitää olla samaa mieltä otsakkeesta: jos vain toinen käyttää sitä, toinen tulkitsee datan väärin ja yhteys katkeaa. dnsdist kuuntelee vain osoitteessa 127.0.0.1, joten ulkopuolinen ei voi lähettää sille väärennettyä otsaketta.
+
+## Token bucket
+
+Token bucket (polettiämpäri) on tavallinen tapa rajoittaa nopeutta. Jokaisella rajoitettavalla (IP, profiili, account) on ämpäri, johon tulee tasaisesti `qps` polettia sekunnissa ja johon mahtuu enintään `2 × qps`. Jokainen kysely vie yhden poletin; tyhjästä ämpäristä kysely hylätään (REFUSED).
+
+Esimerkki, profiilin raja 40 qps (ämpäriin mahtuu 80):
+
+| Hetki | Tapahtuma | Ämpärissä |
+|---|---|---|
+| 0,0 s | levossa, ämpäri täynnä | 80 |
+| 0,1 s | sivu latautuu: 120 kyselyä | 80 menee läpi, 40 saa REFUSED → 0 |
+| 1,1 s | sekunnissa on tullut 40 uutta | 40 |
+| 1,2 s | selain yrittää hylätyt uudelleen: 40 kyselyä | kaikki läpi → 0 |
+| 3,1 s | kaksi sekuntia levossa | 80 (täynnä) |
+
+Täysi ämpäri sallii siis lyhyen ryöpön, mutta pitkällä aikavälillä nopeus ei ylitä `qps`-arvoa. Tavallinen käyttö ei koskaan tyhjennä ämpäriä; jatkuva ylitys tarkoittaa yleensä jumittunutta sovellusta tai väärinkäyttöä.
+
+dnsdistissä profiilien ja accountien ämpärit ovat Lua-koodissa muistissa, avaimena profiilin tai accountin tunnus; IP-raja on oma sääntönsä ennen niitä. Kyselyn pitää saada poletti jokaisesta ämpäristä, jota se koskee (IP, profiili, account).
+
+## NAT, porttiohjaus ja DynHost
+
+Kodilla on operaattorilta yksi julkinen IPv4-osoite. Kotiverkon laitteilla on sisäiset osoitteet (192.168.x.x), joita internet ei näe. Reititin hoitaa välin **NAT**:lla (Network Address Translation): lähtevä liikenne näyttää tulevan julkisesta osoitteesta, ja reititin muistaa taulukossa, mille sisäiselle laitteelle vastaukset kuuluvat.
+
+```
+sisäinen                    reititin muuttaa       internet näkee
+192.168.0.42:50001  ──>     198.51.100.7:61001  ──>  yle.fi
+vastaus 61001       ──>     taulukosta: .0.42:50001
+```
+
+Internetistä alkavaa yhteyttä reititin ei osaa ohjata minnekään, koska taulukossa ei ole riviä. Siksi tarvitaan **porttiohjaus**: TCP 80, 443 ja 853 sekä UDP 443 ja 51820 → mini (192.168.0.99). Kaikki muut portit päättyvät reitittimeen.
+
+Kun kotiverkon laite käyttää DoH-profiilia, se yhdistää julkiseen osoitteeseen, ja reititin kääntää yhteyden takaisin sisäverkkoon miniin (*NAT loopback* eli hairpin). Siksi profiili toimii samalla tavalla kotona ja muualla.
+
+Operaattori voi vaihtaa julkisen IP:n (huolto, reitittimen uudelleenkäynnistys). **Dynaaminen DNS** (OVH:n DynHost) päivittää nimen osoittamaan uuteen IP:hen:
+
+1. Klo 03.12 operaattori vaihtaa IP:n 198.51.100.7 → 198.51.100.81. Laitteet yrittävät yhä vanhaan osoitteeseen, ja DNS lakkaa toimimasta.
+1. Klo 03.15 `ovh-dyn.sh` lähettää OVH:lle päivityksen, ja vastaus on `good 198.51.100.81` (kirjataan myös `journalctl -t ovh-dyn`).
+1. Kun laitteiden muistama vanha vastaus vanhenee (TTL), ne löytävät uuden osoitteen.
+
+Katko kestää siis enintään 5 minuuttia plus TTL. VPS:llä IP on kiinteä, joten tätä ei tarvita.
+
+## Palomuuri
+
+Linuxin palomuuri on ytimen pakettisuodatin (netfilter, käyttöliittymänä iptables/nftables). Jokainen paketti kulkee sääntöketjun läpi: **INPUT** (koneelle tuleva), **OUTPUT** (koneelta lähtevä) ja **FORWARD** (koneen läpi kulkeva, esim. VPN). Ensimmäinen osuva sääntö ratkaisee, ja lopuksi sovelletaan oletusta (sisääntulevalle: pudota).
+
+**ufw** on sen yksinkertaistettu hallinta: perussäännöt (sallitut portit) asetetaan ufw-komennoilla, tarkemmat säännöt tiedostoihin `/etc/ufw/before.rules` ja `before6.rules`. `sudo ufw status numbered` listaa säännöt.
+
+Palomuuri on **tilallinen** (conntrack): se seuraa avattuja yhteyksiä. Esimerkki:
+
+- unbound kysyy .fi:n nimipalvelimelta (lähtevä, sallittu). Vastaus tulee takaisin ja pääsee sisään, koska se kuuluu jo avattuun yhteyteen. Erillistä sääntöä ei tarvita.
+- Tuntematon kone yrittää yhdistää porttiin 22 (SSH) internetistä. Yhteys on uusi, eikä sääntö salli sitä, joten paketti pudotetaan hiljaa. Kotiverkosta sama yhteys sallitaan.
+
+Palvelussa käytetään kolmea tarkempaa sääntötyyppiä:
+
+- **Rinnakkaisraja:** yhdeltä lähde-IP:ltä enintään 200 samanaikaista yhteyttä porttiin 80, 443 ja 853.
+
+- **Tahtiraja:** yhdeltä lähde-IP:ltä enintään 120 uutta yhteyttä minuutissa. Tavallinen laite pitää muutaman yhteyden auki, joten raja koskee lähinnä skannereita.
+
+- **Omistajasääntö (owner-match):** lähtevä liikenne rajataan prosessin käyttäjän mukaan. `_dnsdist` saa puhua vain koneen sisällä; jos dnsdist yrittäisi yhteyttä ulos (esim. murron jälkeen), yritys pudotetaan ja kirjataan merkinnällä `[DNSDIST-OUT]`.
+
+Pudotetut paketit kirjataan journaldiin, ja `details` sekä `live` näyttävät ne. Rivit `[UFW AUDIT]` ja `[UFW ALLOW]` ovat tavallisia lokimerkintöjä sallitusta liikenteestä, eivät virheitä.
+
+## WireGuard
+
+WireGuard on VPN, joka tekee laitteen ja minin välille salatun tunnelin (UDP 51820). Tunnelin sisällä laitteella on osoite 10.233.34.x, ja se on kuin kotiverkossa: SSH ja Pi-holen hallinta toimivat, vaikka ne eivät näy internetiin. PiVPN on apuohjelma, joka luo asiakkaat ja niiden asetukset (`pivpn -l` listaa laitteet).
+
+WireGuardissa ei ole käyttäjätunnuksia eikä salasanoja. Jokaisella laitteella on oma avainpari, ja palvelin hyväksyy vain asetuksiinsa lisätyt julkiset avaimet. Asiakkaan asetuksissa on kolme olennaista kohtaa:
+
+```
+[Interface]
+PrivateKey = <laitteen yksityinen avain>
+Address    = 10.233.34.2/24      ← laitteen osoite tunnelissa
+[Peer]
+PublicKey  = <minin julkinen avain>
+Endpoint   = dns.nxd.fi:51820    ← mihin tunneli muodostetaan
+AllowedIPs = …                   ← mitkä osoitteet kulkevat tunnelin kautta
+```
+
+Tuntemattomaan pakettiin WireGuard ei vastaa lainkaan, joten porttiskanneri ei edes näe palvelua. Syy: kättelyn ensimmäisessä paketissa on tarkistuskenttä, joka lasketaan minin julkisesta avaimesta. Avain on vain asiakkaiden asetuksissa, joten skanneri ei pysty tekemään kelvollista pakettia, ja mini hylkää sen hiljaa. Kelvollisesta paketista mini avaa lähettäjän julkisen avaimen ja vastaa vain, jos avain on sen asetuksissa. Yksityinen avain ei kulje verkossa koskaan; sillä vain todistetaan, että avain on hallussa. Toisin kuin Caddy, joka joutuu näyttämään varmenteensa jokaiselle, WireGuard ei paljasta todentamattomalle liikenteelle mitään. Aktiivinen yhteys uusii kättelynsä noin 2 minuutin välein (näkyy `details`-näkymässä viimeisimpänä kättelynä). Jos laite katoaa, sen julkinen avain poistetaan (`pivpn -r <nimi>`), eikä laite pääse enää sisään. Jos laitteella oli myös SSH-avain, se poistetaan lisäksi tiedostosta `~/.ssh/authorized_keys`; WireGuard ja SSH ovat eri avaimia. Muiden laitteiden avaimia ei tarvitse vaihtaa, koska jokaisella laitteella on oma avainparinsa. Kadonneella laitteella oli vain minin julkinen avain, eikä se riitä yksin mihinkään.
+
+## Linuxin palvelut, oikeudet ja lokit
+
+| Osa | Tehtävä |
+|---|---|
+| systemd | käynnistää palvelut (caddy, dnsdist, pihole-FTL, unbound) ja käynnistää ne uudelleen, jos ne kaatuvat. Asetuksia täydennetään lisätiedostoilla (*drop-in*) kansioissa `<palvelu>.service.d/`, esim. dnsdistin käyttäjä ja Caddyn ympäristömuuttujat |
+| systemd-ajastimet | ajavat tehtäviä kellonajan mukaan (`backup-disk.timer`, `save-admin-log.timer`); `systemctl list-timers` |
+| cron | vanhempi ajastin; omat tehtävät tiedostossa /etc/cron.d/nxd (ks. alla) |
+| journald | järjestelmän keskitetty loki (palvelut, ydin, palomuuri); säilytys 1 vrk |
+| logrotate | kierrättää lokitiedostot ja poistaa vanhat |
+| log2ram | pitää `/var/log`:n muistissa ja kopioi sen levylle kerran vuorokaudessa, jotta SSD kuluu vähemmän |
+| unattended-upgrades | asentaa Debianin tietoturvapäivitykset automaattisesti |
+
+Drop-in-esimerkki: Caddyn alkuperäistä palvelutiedostoa ei muokata (paketin päivitys korvaisi sen), vaan lisäasetus tulee omaan tiedostoonsa, joka luetaan perään:
+
+```
+/etc/systemd/system/caddy.service.d/admin.conf
+[Service]
+RuntimeDirectory=caddy        ← systemd luo /run/caddy käynnistyksessä
+RuntimeDirectoryMode=0700
+```
+
+Muutoksen jälkeen `sudo systemctl daemon-reload` lukee tiedostot uudelleen.
+
+**cron-rivi** on muotoa minuutti, tunti, kuukaudenpäivä, kuukausi, viikonpäivä, käyttäjä ja komento. `*` tarkoittaa "joka", pilkku luetteloa ja `*/5` "joka viides":
+
+```
+40 5,11,17,23 * * * root /usr/local/bin/pihole -g >/dev/null 2>&1
+│  │           │ │ │ │    └─ komento; tuloste heitetään pois
+│  │           │ │ │ └─ käyttäjä (vain /etc/cron.d-tiedostoissa)
+│  │           └─┴─┴─ joka päivä, joka kuukausi, joka viikonpäivä
+│  └─ tunnit 5, 11, 17 ja 23
+└─ minuutti 40
+```
+
+cron ajaa komennot suppealla `PATH`-muuttujalla (`/usr/bin:/bin`), joten esimerkiksi `/usr/local/bin`-kansion ohjelmat (pihole) kirjoitetaan koko polulla; muuten ajo epäonnistuu hiljaa. Kellonajat ovat palvelimen paikallista aikaa. Ajastukset ovat repossa (`dns/cron/nxd`), ja deploy vie ne paikalleen.
+
+**Paketit ja ulkopuoliset repot.** Ohjelmat asennetaan apt:lla Debianin repoista, joihin tietoturvapäivitykset tulevat automaattisesti. Jos Debianin versio on liian vanha, käytetään valmistajan omaa repoa (dnsdist: PowerDNS; tuleva Node: NodeSource). Siihen tarvitaan kolme asiaa:
+
+| Osa | Esimerkki (dnsdist) | Tehtävä |
+|---|---|---|
+| allekirjoitusavain | `/etc/apt/keyrings/dnsdist-21-pub.asc` | apt hyväksyy vain paketit, jotka on allekirjoitettu tällä avaimella; avaimen sormenjälki tarkistetaan haettaessa |
+| lähde | `/etc/apt/sources.list.d/dnsdist-21.list` (`signed-by=` sitoo lähteen avaimeen) | mistä paketit haetaan |
+| pinnaus | `/etc/apt/preferences.d/dnsdist-21` (`Pin-Priority: 600`) | kun sama paketti on kahdessa repossa, korkeampi prioriteetti voittaa (Debianin oletus on 500), joten apt ottaa dnsdistin valmistajalta |
+
+`apt-cache policy dnsdist` näyttää asennetun version, ehdokkaan ja repojen prioriteetit. unattended-upgrades asentaa oletuksena vain Debianin omat päivitykset; valmistajan repo pitää sallia erikseen (`/etc/apt/apt.conf.d/52unattended-dnsdist`), muuten sen tietoturvakorjaukset jäävät asentumatta. Lähde, pinnaus ja unattended-sallinta ovat repossa kansiossa `dns/apt/`.
+
+Hyödyllisiä lokikomentoja:
+
+| Komento | Näyttää |
+|---|---|
+| `journalctl -u dnsdist -n 50` | palvelun 50 viimeistä riviä |
+| `journalctl -u caddy --since "10 min ago"` | aikarajattu loki |
+| `journalctl -t ovh-dyn` | rivit tietyllä tunnisteella |
+| `journalctl -p warning` | vain varoitukset ja virheet |
+| `journalctl -f` | uudet rivit reaaliajassa |
+
+**Oikeudet.** Jokaisella tiedostolla on omistaja, ryhmä ja oikeudet kolmelle taholle: omistaja, ryhmä ja muut. Oikeudet merkitään numeroilla (4 = luku, 2 = kirjoitus, 1 = suoritus, laskettuna yhteen):
+
+| Merkintä | Omistaja | Ryhmä | Muut | Esimerkki |
+|---|---|---|---|---|
+| 600 | luku + kirjoitus | – | – | salaiset tiedostot, esim. `/etc/caddy/ovh.env` |
+| 640 | luku + kirjoitus | luku | – | `users.lua`: root kirjoittaa, ryhmä `_dnsdist` lukee |
+| 644 | luku + kirjoitus | luku | luku | tavallinen asetustiedosto |
+| 750 | kaikki | luku + pääsy | – | `data`-kansio |
+| 755 | kaikki | luku + suoritus | luku + suoritus | skriptit |
+
+Palvelut ajetaan omina käyttäjinään (esim. `_dnsdist`, `caddy`, `unbound`), joten yhden palvelun murto ei anna pääsyä muiden tiedostoihin. Esimerkiksi dnsdist voi lukea `users.lua`:n mutta ei muuttaa sitä, eikä se näe Caddyn OVH-avainta lainkaan.
+
+**Miten oikeudet luetaan.** `ls -l` näyttää oikeudet kirjaimina ja `stat` numeroina:
+
+```
+$ ls -l /opt/nxd/dns/data/users.lua
+-rw-r----- 1 root _dnsdist 2048 Nov  9 12:00 users.lua
+│└┬┘└┬┘└┬┘   └┬─┘ └──┬───┘
+│ │  │  │     │      └─ ryhmä
+│ │  │  │     └─ omistaja
+│ │  │  └─ muut: ---  ei mitään              → 0
+│ │  └─ ryhmä:  r--  luku                    → 4
+│ └─ omistaja:  rw-  luku + kirjoitus        → 6 (4+2)
+└─ tyyppi: - tiedosto, d kansio, l linkki
+
+$ stat -c '%a %U:%G %n' /opt/nxd/dns/data/users.lua
+640 root:_dnsdist /opt/nxd/dns/data/users.lua
+```
+
+Esimerkki `users.lua` (640, root:_dnsdist):
+
+| Kuka | Mitä saa | Miksi |
+|---|---|---|
+| root (skriptit sudolla) | lukea ja muuttaa | omistaja: `rw-` |
+| dnsdist (`_dnsdist`, ryhmän jäsen) | vain lukea | ryhmä: `r--`; dnsdist ei voi lisätä itselleen käyttäjiä |
+| kaikki muut (Caddy, Pi-hole, unbound, oma käyttäjäsi ilman sudoa) | ei mitään, ei edes lukea | muut: `---` |
+
+Jos oikeudet olisivat `644`, jokainen koneen käyttäjä ja palvelu voisi lukea tiedoston. Siinä ovat kaikkien profiilien DoH-polut ja DoT-nimet, eli käytännössä jokaisen käyttäjän "salasana". Murto mihin tahansa palveluun (esim. Pi-holen web-käyttöliittymä) paljastaisi ne kaikki. Siksi salaiset tiedostot ovat aina `600` tai `640`, ei koskaan `644`.
+
+**Kansioissa** kirjaimet tarkoittavat eri asioita: `r` = saa listata sisällön, `w` = saa luoda ja poistaa tiedostoja, `x` = saa mennä kansioon ja avata siellä olevia tiedostoja. `data`-kansio on `750`: ryhmä `_dnsdist` pääsee sisään lukemaan, muut eivät näe edes tiedostojen nimiä. Ilman kansion `x`-oikeutta tiedoston omat oikeudet eivät auta.
+
+**Komennot:**
+
+| Komento | Tekee |
+|---|---|
+| `sudo chmod 640 <tiedosto>` | asettaa oikeudet |
+| `sudo chown root:_dnsdist <tiedosto>` | vaihtaa omistajan ja ryhmän |
+| `sudo -u _dnsdist cat <tiedosto>` | kokeilee, pystyykö palvelun käyttäjä lukemaan |
+| `id _dnsdist` | näyttää käyttäjän ryhmät |
+| `sudo find /opt/nxd -perm -o+r -type f` | listaa tiedostot, joita kaikki voivat lukea |
+
+Repon tiedostoissa oikeudet ja omistajat on kirjattu manifestiin, ja `deploy` asettaa ne; se myös huomaa, jos palvelimella oikeudet ovat muuttuneet (`deploy status`). Data-tiedostot (`users.lua`, `limits.lua`) eivät ole repossa; niiden oikeudet asetetaan asennuksessa (ks. `recovery.md` → Siirto uudelle koneelle), ja jos dnsdist ei käynnisty virheellä Permission denied, ne tarkistetaan `stat`-komennolla.
