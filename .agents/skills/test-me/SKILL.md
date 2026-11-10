@@ -25,7 +25,12 @@ Rules:
 - If you are unsure of the correct answer, say so — do not guess.
 - Progress from easy to hard: first what each part does, then why it was built that way, then what happens when something breaks.
 
+Scoring:
+- Track every question and follow-up answered. Score each answer 1-10 out of 10 based on correctness, completeness, and evidence from the code.
+- After each question, give me a short score line like "Score: 7/10" and one line on what was missing or wrong. Never show the correct answer unless I miss the same point twice (per rules above).
+- Keep a running average of my scores.
+
 Wrap-up:
-- When I say "stop", briefly tell me which topics I handled well and which ones I should review.
+- When I say "stop", give me my final score out of 10 (the running average), briefly tell me which topics I handled well and which ones I should review.
 
 Keep answers short and clear.
