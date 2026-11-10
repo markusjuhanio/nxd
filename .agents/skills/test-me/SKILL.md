@@ -32,7 +32,7 @@ Scoring:
 
 Wrap-up:
 - When I say "stop" or "lopetetaan", give me my final score out of 10 (the running average), briefly tell me which topics I handled well and which ones I should review.
-- **Sync manual**: Analyze which topics I answered well vs poorly. Update `docs/manual/manual.md`:
+- **Sync manual**: Analyze which topics I answered well vs poorly. Update the owner docs in `docs/manual/` (explanations of how things work are mostly in `technologies.md` and `reference.md`; `manual.md` is the short quick reference, keep it short):
   - If I answered a topic well (score ≥ 8/10), simplify or remove that section (it's intuitive).
   - If I answered poorly (score < 7/10), expand that section with clearer explanation and examples.
   - Goal: manual should be concise but cover exactly what I don't already know.

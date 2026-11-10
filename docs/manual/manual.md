@@ -225,7 +225,7 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 | **Salaus** | age, julkinen avain palvelimella, yksityinen avain vain koneen ulkopuolella | gpg, salasana |
 | **Kohde** | USB-levy `/mnt/backup/infra` | kotikansio, josta kopio siirretään Macille |
 | **Ajastus** | joka yö noin klo 03.30 (systemd-ajastin) | käsin |
-| **Säilytys** | 7 päivää | niin kauan kuin itse säilytät |
+| **Säilytys** | 7 päivää | 30 päivää Macilla (käsin) |
 
 ### manifest ja links
 
