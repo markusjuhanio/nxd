@@ -21,5 +21,5 @@ CODE: Strictly follow codebase patterns (docs/ki/conventions.md + domain convent
 TESTS: Local only (commands in docs/ki/conventions.md → Local checks); anything on a server or against production → owner via HANDOFF. A test that writes files runs only in a temp copy of the repo (`mktemp -d` + `cp -R`); `git status --short` before and after must show only the task's own edits.
 
 MODES (all obey RULES). Say the mode in the first reply ("Mode: Direct" or "Mode: Planned").
-- Direct: a question, or a change to one existing file that adds no file, command or behavior the owner would notice (anything else is Planned) → answer/patch → local checks → if files changed: `reviewer` skill → HANDOFF.
-- Planned: complex → plan + success criteria in a plan file (the tool's own plan mode if it has one; otherwise `.agents/plans/YYYY-MM-DD-<slug>.md`, git-ignored) → in chat: a link to the plan file + 2–3 line summary + "Proceed?" → implement → local checks → `reviewer` skill → HANDOFF.
+- Direct: a question, or a change only to comments, typos or docs (no code or config line changes), or the owner wrote "Direct" → answer/patch → local checks → if files changed: `reviewer` skill → HANDOFF.
+- Planned: every code or config change, however small (unless the owner wrote "Direct") → plan + success criteria in a plan file (the tool's own plan mode if it has one; otherwise `.agents/plans/YYYY-MM-DD-<slug>.md`, git-ignored) → in chat: a link to the plan file + 2–3 line summary + "Proceed?" → implement → local checks → `reviewer` skill → HANDOFF.
