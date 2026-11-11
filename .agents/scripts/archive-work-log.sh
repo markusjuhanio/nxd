@@ -44,13 +44,13 @@ for e in "$TMP"/log/e*.md; do
   if [ $first = 1 ] || grep -qE '^[[:space:]]*- \[ \]' "$e"; then echo "$e" >> "$TMP/keep"; else echo "$e" >> "$TMP/move"; fi
   first=0
 done
-if [ ! -s "$TMP/move" ]; then echo "nothing to archive"; exit 0; fi
+if [ ! -s "$TMP/move" ]; then echo "nothing to archive"; echo "work-log.md: $(wc -l < "$TMP/keep" | tr -d ' ') entries kept, 0 would be archived"; exit 0; fi
 
 while read -r e; do
   s=$(stamp "$e")
   echo "$([ $APPLY = 1 ] && echo moved || echo 'would move'): $(head -n 1 "$e" | cut -c4-) -> $ARCH/${s:0:7}.md"
 done < "$TMP/move"
-if [ $APPLY = 0 ]; then echo "dry run; add --apply to move"; exit 0; fi
+if [ $APPLY = 0 ]; then echo "dry run; add --apply to move"; echo "work-log.md: $(wc -l < "$TMP/keep" | tr -d ' ') entries kept, $(wc -l < "$TMP/move" | tr -d ' ') would be archived"; exit 0; fi
 
 mkdir -p "$ARCH"
 for month in $(while read -r e; do s=$(stamp "$e"); echo "${s:0:7}"; done < "$TMP/move" | sort -u); do
