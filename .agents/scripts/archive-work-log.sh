@@ -3,6 +3,7 @@
 # An entry is finished when it has no open TODO ("- [ ]" at any indent); the newest
 # entry always stays. Archive files keep entries unchanged, newest first.
 # Usage: .agents/scripts/archive-work-log.sh [--apply] [-h|--help]   (without --apply: dry run)
+#        Without --apply: dry run, ends with a count line.
 # Portable: bash 3.2 and BSD awk (macOS) as well as GNU tools.
 set -euo pipefail
 cd "$(dirname "$0")/../.."

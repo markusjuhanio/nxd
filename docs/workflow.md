@@ -13,7 +13,7 @@ RULES:
 - SECRETS: ✗secrets/tokens/keys/private_ids in code, logs, commits, output.
 - GATE: One task/phase per session; start only if prerequisites marked done in work-log.
 - REVIEW: files changed → run the `reviewer` skill after local checks, before HANDOFF, every time, without being asked. Its output goes into HANDOFF unedited. A Stop hook (`.devin/hooks.v1.json` → `.agents/scripts/review-gate.sh`) blocks finishing while changes are unreviewed.
-- HANDOFF: End each implementation session with only: changed files → Review (reviewer output unedited, or "review not independent (no subagent)") → exact owner-side verification steps → proposed work-log update. ✗HANDOFF without the Review line.
+- HANDOFF: End each implementation session with only: changed files → Review (reviewer output unedited, or "review not independent (no subagent)") → Owner checks: commands the owner runs + expected output (✗checks you already ran: those go in one line, "Checked: …") → proposed work-log update. ✗HANDOFF without the Review line.
 
 CODE: Strictly follow codebase patterns (docs/ki/conventions.md + domain conventions module). Idiomatic error handling, defensive guards, self-documenting names. ✗blind_cat/magic_strings/unrequested_deps.
 
