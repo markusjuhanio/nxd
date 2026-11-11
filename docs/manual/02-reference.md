@@ -612,7 +612,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `del-account <account>` | poisto, kun käyttäjät on poistettu |
 | `add-user <account> <nimi> [qps]` tai `add-user <id> [qps]` | uusi käyttäjä + profiili default (muut profiilit `add-profile`-komennolla) |
 | `show-users`, `show-user <user>` | käyttäjät, rajat, profiilit ja ECS-osoitteet |
-| `who-ecs <ip>` | ECS-osoitteen omistaja: tili, käyttäjä, profiili ja Pi-holen ryhmät |
+| `who-ecs <ip>[/32]` | ECS-osoitteen omistaja: tili, käyttäjä, profiili ja Pi-holen ryhmät |
 | `del-user <id>` | poistaa käyttäjän, profiilit ja rajan |
 | `add-profile <user> [profiili]` | uusi profiili (oletus default) |
 | `del-profile <user> <profiili>` | poistaa profiilin (ei viimeistä) |

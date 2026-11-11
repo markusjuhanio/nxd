@@ -1,37 +1,36 @@
-## [2026-11-11 15:16] [nxd] [main] add who-ecs command
+## [2026-11-11 16:00] [nxd] [main] who-ecs: accept /32 suffix
 
-**Objective & Rationale**: When Pi-hole shows a client ECS address (e.g. 10.200.2.4), identify which account, user and profile own it, read-only.
+**Objective & Rationale**: `who-ecs` now accepts the ECS address as `show-users` prints it (`10.x.y.z/32`), not only the bare IP.
 
 **Implementation Plan Summary**:
-- New `dns/scripts/users/who-ecs.sh`: validates `10.x.y.z`, greps `data/users.lua` for `ecs="<ip>/"`, prints `acct user profile groups` per match; groups via the same `gravity.db` join as `show-user.sh` (all groups, `Default` fallback).
-- Register in `dns/links` (`/usr/local/bin/who-ecs`) and `commands.sh`; update KI-DNS-05 and owner docs (01/02 manual).
+- `dns/scripts/users/who-ecs.sh`: strip a trailing `/32` (`IP=${IP%/32}`) before the existing `^10\.\d+\.\d+\.\d+$` validation; grep `ecs="$IP/"` already matches the stored `ecs="ip/32"` row. Other suffixes (`/24`, `/32/32`, …) still rejected by the regex.
+- Usage text `<ip>[/32]` in `commands.sh`, KI-DNS-05 and both owner manuals.
 
 **Walkthrough Summary**:
-- Owner chose "all groups" (incl. own-domain p_/u_/a_) over filter-group-only.
-- Local checks: `bash -n` clean; match/extract logic verified on a temp `users.lua` (exact-IP match, no `10.200.2.40` false positive); mode 755. macOS grep lacks `-P` — expected, scripts target GNU grep on the server.
-- Independent `reviewer` run three times (after doc fix and work-log TODO fix): "no issues found"; one Low found and fixed (stale collect-evidence TODO in KI-sync entry).
-- Independent `verify-changes` (verification-findings.md): 0 issues; stub-tested match/exit paths, injection check, registration, docs.
+- Stub test in temp copy (sudo line + `users.lua` path + stubbed `pihole-FTL`): bare IP and `/32` form produce identical output; `/24`, `/32/32`, bare `/32` rejected exit 1; `10.200.2.40` does not match `10.200.2.4` (exact-IP match).
+- Independent `reviewer`: "no issues found".
+- Independent `verify-changes` (verification-findings.md): 0 issues; confirmed `show-users.sh:20` prints the `/32` form stored by `add-profile.sh:49`; post-strip IP is digits/dots only, safe in `grep -F` and SQL.
 
 **Evidence**:
-- Verified: script content, registration, docs — file reads this session.
-- Verified: matching logic — temp-file test this session.
-- Verified: runtime on server — owner ran `who-ecs 10.200.7.1` → `nxd nxd_public default Default,p_nxd_public_default,ad_nxd`; `who-ecs 10.200.7.1/32` correctly rejected; `deploy status` → `repo: 788ef08 · deployed: 788ef08`.
+- Verified: script + docs content — file reads/edits this session.
+- Verified: arg handling and match logic — stub test this session (macOS grep lacks `-P`; field extraction runs on the server's GNU grep, unchanged from before).
+- Unverified: runtime on server — owner runs `who-ecs <ip>/32` after deploy.
 
 **Execution Rules**: None changed
 
 **Current Status / TODOs**:
-- [x] Implement `who-ecs` + registration + docs
-- [x] Owner: commit, push, deploy + `file-check accept`, `who-ecs` checks on server
+- [x] Implement `/32` acceptance + docs
+- [ ] Owner: commit, push, deploy + `who-ecs <ip>/32` check on server
 
 **Blockers**: None
 
-**Files Modified**: dns/scripts/users/who-ecs.sh, dns/links, dns/scripts/system/commands.sh, docs/ki/dns/05-monitoring-and-cli.md, docs/manual/01-manual.md, docs/manual/02-reference.md, docs/work-log.md, docs/work-log-archive/2026-11.md (archive move; `.agents/skills/verify-changes/SKILL.md` and `docs/workflow.md` also modified outside this task)
-**Git Context**: dee160b add who-ecs command to look up ECS address owner; 788ef08 run verify-changes in a subagent and define direct mode
+**Files Modified**: dns/scripts/users/who-ecs.sh, dns/scripts/system/commands.sh, docs/ki/dns/05-monitoring-and-cli.md, docs/manual/01-manual.md, docs/manual/02-reference.md, docs/work-log.md
+**Git Context**: None yet (uncommitted)
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (788ef08)
-**Deployed**: Yes (788ef08, owner `deploy status` output)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-11-09 21:44] [nxd] [main] KI sync: evidence script, SSH conf split, dnsdist apt source
 

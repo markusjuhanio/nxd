@@ -148,7 +148,7 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 | `add-user <tili> <nimi> [qps]` tai `add-user <id> [qps]` | luo käyttäjän ja sille default-profiilin |
 | `show-users` | listaa käyttäjät |
 | `show-user <käyttäjä>` | käyttäjän tiedot |
-| `who-ecs <ip>` | ECS-osoitteen omistaja: tili, käyttäjä, profiili ja ryhmät |
+| `who-ecs <ip>[/32]` | ECS-osoitteen omistaja: tili, käyttäjä, profiili ja ryhmät |
 | `del-user <käyttäjä>` | poistaa käyttäjän |
 | `add-profile <käyttäjä> [profiili]` | lisää profiilin: `default`, `ads`, `security`, `kids` tai `none` (ei suodatusta, vain erikseen) |
 | `del-profile <käyttäjä> <profiili>` | poistaa profiilin (kysyy vahvistuksen) |

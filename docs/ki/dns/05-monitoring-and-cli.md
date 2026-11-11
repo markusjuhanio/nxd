@@ -118,7 +118,7 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 - `show-users`: List all users with assigned virtual ECS IP blocks.
 - `show-user <user>`: Inspect specific user, member profiles, and active QPS caps.
 - `del-user <account_user>`: Delete user, purging profiles, limits, and Pi-hole client records.
-- `who-ecs <ip>`: Look up the account, user, profile and Pi-hole groups owning a virtual ECS address (e.g. one seen in Pi-hole). Read-only.
+- `who-ecs <ip>[/32]`: Look up the account, user, profile and Pi-hole groups owning a virtual ECS address (e.g. one seen in Pi-hole). Accepts the `/32` form printed by `show-users`. Read-only.
 
 ### Profile Commands
 - `add-profile <user> [profile_name]`: Provision profile (`default`, `ads`, `security`, `kids`, `none`).

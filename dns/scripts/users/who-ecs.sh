@@ -1,9 +1,10 @@
 #!/bin/bash
 [ "$EUID" -eq 0 ] || exec sudo "$0" "$@"
-# Usage: who-ecs.sh <ip>
+# Usage: who-ecs.sh <ip>[/32]
 # Shows the account, user, profile and Pi-hole groups owning a virtual ECS address (10.x.y.z).
 set -e
-IP=${1:?usage: who-ecs.sh <ip>}
+IP=${1:?usage: who-ecs.sh <ip>[/32]}
+IP=${IP%/32}
 [[ "$IP" =~ ^10\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not an ECS address: $IP" >&2; exit 1; }
 U=/opt/nxd/dns/data/users.lua
 ROWS=$(grep 'user=' "$U" | grep -F "ecs=\"$IP/" || true)
