@@ -21,4 +21,4 @@ TESTS: Local only (commands in docs/ki/conventions.md → Local checks); anythin
 
 MODES (all obey RULES). Say the mode in the first reply ("Mode: Direct" or "Mode: Planned").
 - Direct: a question, or a change only to comments, typos or docs (no code or config line changes), or the owner wrote "Direct" → answer/patch → local checks → if files changed: review step (REVIEW) → HANDOFF.
-- Planned: every code or config change, however small (unless the owner wrote "Direct") → plan + success criteria in a plan file (the tool's own plan mode if it has one; otherwise `.agents/plans/YYYY-MM-DD-<slug>.md`, git-ignored) → in chat: a link to the plan file + 2–3 line summary + "Proceed?" → implement → local checks → review step (REVIEW) → HANDOFF.
+- Planned: every code or config change, however small (unless the owner wrote "Direct") → plan + success criteria in a plan file (the tool's own plan mode if it has one; otherwise `.agents/plans/YYYY-MM-DD-<slug>.md`, git-ignored) → in chat: a link to the plan file + 2–3 line summary + "Proceed? (y/n)" → implement → local checks → review step (REVIEW) → HANDOFF.
