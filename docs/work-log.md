@@ -15,23 +15,23 @@
 **Evidence**:
 - Verified: script content, registration, docs — file reads this session.
 - Verified: matching logic — temp-file test this session.
-- Unverified: runtime on server (output, exit codes, exec bit after deploy) — owner checks listed in HANDOFF.
+- Verified: runtime on server — owner ran `who-ecs 10.200.7.1` → `nxd nxd_public default Default,p_nxd_public_default,ad_nxd`; `who-ecs 10.200.7.1/32` correctly rejected; `deploy status` → `repo: 788ef08 · deployed: 788ef08`.
 
 **Execution Rules**: None changed
 
 **Current Status / TODOs**:
 - [x] Implement `who-ecs` + registration + docs
-- [ ] Owner: commit (`add who-ecs command to look up ECS address owner` proposed), push, `deploy` + `file-check accept`, run `who-ecs <ip>` checks from HANDOFF
+- [x] Owner: commit, push, deploy + `file-check accept`, `who-ecs` checks on server
 
 **Blockers**: None
 
 **Files Modified**: dns/scripts/users/who-ecs.sh, dns/links, dns/scripts/system/commands.sh, docs/ki/dns/05-monitoring-and-cli.md, docs/manual/01-manual.md, docs/manual/02-reference.md, docs/work-log.md, docs/work-log-archive/2026-11.md (archive move; `.agents/skills/verify-changes/SKILL.md` and `docs/workflow.md` also modified outside this task)
-**Git Context**: uncommitted on main
+**Git Context**: dee160b add who-ecs command to look up ECS address owner; 788ef08 run verify-changes in a subagent and define direct mode
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No (needs deploy: new file under dns/scripts/)
-**Status**: In progress
+**Pushed**: Yes (788ef08)
+**Deployed**: Yes (788ef08, owner `deploy status` output)
+**Status**: Done
 
 ## [2026-11-09 21:44] [nxd] [main] KI sync: evidence script, SSH conf split, dnsdist apt source
 
