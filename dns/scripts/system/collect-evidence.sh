@@ -69,7 +69,7 @@ log "packing..."
 (cd "$E" && find . -type f -exec sha256sum {} + > MANIFEST.sha256)
 OUT="/dev/shm/$NAME.tgz"
 tar czf "$OUT" -C "$W" "$NAME"
-sha256sum "$OUT" > "$OUT.sha256"
+sha256sum "$OUT" | sed 's|  /dev/shm/|  |' > "$OUT.sha256"
 U=${SUDO_USER:-root}
 chown "$U": "$OUT" "$OUT.sha256"; chmod 600 "$OUT" "$OUT.sha256"
 log "done: $OUT ($(du -h "$OUT" | cut -f1)). copy it to the Mac, compare the .sha256, then delete it from /dev/shm."
