@@ -90,7 +90,7 @@ Salattua DNS:ää käyttävä laite ei yleensä vaihda toiseen DNS:ään, joten 
 | Rikki | Oire | Tarkistus |
 |---|---|---|
 | Caddy | kaikki DoH ja DoT katkeaa, profiilin lataus ei toimi. Kotiverkon DNS toimii (Pi-hole suoraan). | `systemctl status caddy` |
-| dnsdist | DoH palauttaa 502, DoT ei yhdistä. Kotiverkon DNS toimii, Caddy jakaa yhä julkisen sivun. | `systemctl status dnsdist` |
+| dnsdist | DoH palauttaa 502, DoT ei yhdistä. Kotiverkon DNS ja julkinen sivu (jos päällä) toimivat. | `systemctl status dnsdist` |
 | Pi-hole | ei vastauksia, myös kotiverkon DNS lakkaa (kaikki DNS). | `systemctl status pihole-FTL` |
 | unbound | vain välimuistissa olevat nimet toimivat, uudet kyselyt saavat SERVFAIL. Estot toimivat edelleen. | `systemctl status unbound` |
 | julkinen IP vaihtunut | ulkoa ei yhteyttä, kotiverkossa toimii | `check` (ovh-dyn) |
