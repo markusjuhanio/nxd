@@ -5,3 +5,8 @@ misc.privacylevel 3
 dns.queryLogging false
 database.maxDBdays 0
 dns.cache.size 65536
+# answer for the host's own name (mini, pi.hole, *.lan) with the LAN address; by default
+# Pi-hole uses the address of the interface the query arrived on, so DoH/DoT queries
+# (via dnsdist over loopback) got 127.0.0.1
+dns.reply.host.IPv4 192.168.0.99
+dns.reply.host.force4 true

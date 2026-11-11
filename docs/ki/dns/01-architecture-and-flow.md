@@ -74,7 +74,8 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 ### 3.3. Pi-hole FTL (Filtering Engine)
 - **Interface**: `127.0.0.1:53` (loopback) and `192.168.0.99:53` (LAN).
 - **Group Policy Mapping**: Maps incoming virtual ECS IP (`10.X.Y.Z`) to configured Gravity Group (`Default`, `ads`, `security`, `kids`, `none`).
-- **Filtering Logic**: Checks exact whitelist -> exact blacklist -> gravity blocklists -> CNAME uncloaking target.
+- **Filtering Logic**: allow list (exact + regex) -> deny list (exact + regex) -> gravity -> else forward to unbound. RULE: allow always wins. CNAME deep inspection runs on the upstream answer: a CNAME target that is blocked blocks the whole reply.
+- **Own Host Name**: `mini`, `pi.hole` and their `.lan` forms answer `192.168.0.99` (`dns.reply.host.force4 true`, `dns.reply.host.IPv4`; `dns/pihole/settings`). Default would be the address of the arrival interface, i.e. `127.0.0.1` for DoH/DoT (dnsdist over loopback).
 - **Block Response**: Returns `0.0.0.0` (A) or `::` (AAAA).
 - **ECS Strip**: Strips ECS option before upstream dispatch (`127.0.0.1:5335`), preventing token leakage to root/authoritative nameservers.
 
