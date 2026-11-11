@@ -6,8 +6,84 @@ category: conventions
 
 # Global conventions
 
+Project facts the rules and skills rely on. Skills read these sections by name: keep the headings; write `none` where a section does not apply.
+
+## Project
+
+- Name: nxd
+- What it is (one line): private encrypted DNS service (DoH/DoT) with per-profile filtering, on a Debian home server (`mini`); API and web apps planned.
+- Domains (code folder → KI folder):
+  - `dns/` → `docs/ki/dns/` (Active): bash, Lua (dnsdist), config files, one HTML template
+  - `api/` → `docs/ki/api/` (Planned: Node.js, Fastify, TypeScript, SQLite; plan in `docs/plans/api-v1.md`)
+  - `clients/admin/` → `docs/ki/clients/admin/`, `clients/user/` → `docs/ki/clients/user/` (Planned: web frontend)
+
+## Rules
+
 - Input: validate all external input (CLI args, API params, files) against a strict allowlist pattern before use; ✗pass unvalidated input to shell, sed/grep, SQL or file paths.
-- Secrets & data: never in git (data/, *.env, keys, tokens, pihole.toml, generated pages, WireGuard configs); provide `*.example` instead.
-- Privacy: never output or log DoH paths, DoT names, download paths, tokens or personal data.
-- Deploy: repo is the single source of truth; owner deploys and verifies on the server.
-- Docs: when behavior changes, update the domain KI module, then sync the owner docs (`docs/manual/`: `01-manual.md` and its companion files) with the `update-docs` skill.
+- Docs: when behavior changes, update the domain KI module, then sync the owner docs with the `update-docs` skill.
+- `api/` and `clients/`: rules come from their KI modules once those exist; until then from `docs/plans/api-v1.md`. Do not invent conventions the KIs or the plan do not state.
+- External software terms: use the installed versions' names (Pi-hole v6: allow/deny list, not whitelist/blacklist).
+
+## Secrets
+
+- Never in git: `dns/data/`, `*.env`, keys, tokens, `pihole.toml`, generated pages, WireGuard configs; provide `*.example` instead.
+- Never in output, logs, work-log, docs or commits: DoH paths, DoT names, download paths, tokens, passwords, keys, emails, personal data, customer domain names. Describe them ("rotated the DoH path of profile X") or use invented examples (e.g. `a3f9c1_liisa`).
+
+## Git
+
+- Branch and push policy: commit straight to `main`, no PRs.
+- Commit style: short lowercase imperative subject (`add ...`, `fix ...`, `update ...`), one line, no body, no trailers.
+- Who commits and pushes: the agent proposes the commit message; commit and push only after the owner approves it.
+
+## Deploy
+
+- How changes reach production: `deploy` on the server (`mini`) syncs files listed in `dns/manifest` from the repo clone at `/opt/nxd/repo`; then `file-check accept` → `check`.
+- Who runs it: owner. The repo is the single source of truth; nothing is edited directly on the server.
+- Paths that need a deploy: files under `dns/` listed in `dns/manifest` or `dns/links`, and scripts under `dns/scripts/`. Docs-only and `.agents/`-only changes: "Not needed".
+- How to confirm what is deployed: `deploy status` output from the owner, showing `repo: X · deployed: X` with the same hash.
+
+## Local checks
+
+- Commands the agent may run in the workspace: `bash -n <script>`, `shellcheck` if installed, config syntax checks against the repo file (e.g. `unbound-checkconf <file>`), stub tests in a temp directory with stubbed commands.
+- Never run: `dns/deploy.sh`, user/profile scripts, anything with `sudo`, `systemctl`, `ufw` or `pihole`. The local machine's own config (`sshd -t` without `-f`) says nothing about the server.
+
+## Owner docs
+
+- Location: `docs/manual/`.
+- Language: Finnish. Commands, paths, config keys and proper names stay as written (DoH, DoT, Pi-hole).
+- Files and what each holds:
+
+| File | Content |
+|---|---|
+| `docs/manual/01-manual.md` | short quick reference ("pikaopas"): architecture, components, command tables, workflows |
+| `docs/manual/02-reference.md` | details: component settings, data model, filtering, limits, domain and certificates, security, data/logs/schedules, public page, repo and deploy, full command list, file list |
+| `docs/manual/03-troubleshooting.md` | check warnings, `why`, debug mode, when a part fails |
+| `docs/manual/04-incident.md` | suspected break-in steps |
+| `docs/manual/05-recovery.md` | backups, restore, moving to a new machine |
+| `docs/manual/06-technologies.md` | background technologies with examples |
+
+- Style: read on both phone and Mac; concise but clear, with worked examples; multi-line commands in fenced code blocks so they can be copied whole on a phone.
+- Extra rules (on top of `update-docs`):
+  - Details go to `02-reference.md`; `01-manual.md` stays short and changes only when a command, workflow or component summary changes.
+  - Every file starts with the file list line; keep it in sync if a file is added.
+  - Where changes land: new command → `02-reference.md` `## Komennot` and the `01-manual.md` command tables; new file → `02-reference.md` `## Tiedostot`; changed limit → `02-reference.md` `## Rajat` and `01-manual.md` section 2.2; new check warning → `03-troubleshooting.md`.
+  - Finnish grammar check example: "jos jokin … epäonnistuu", not "mikään".
+  - External software order from source only, e.g. Pi-hole's CNAME check runs on the upstream answer, not before unbound.
+- Protected files (`test-me` never improves them): `04-incident.md`, `05-recovery.md`.
+
+## Threat model
+
+- A private, closed DNS service (owner's family only, see `docs/legal-checklist.md`), reachable from the internet over DoH/DoT; secret paths/names act as the credentials.
+- Pi-hole listens on loopback and the LAN address, unbound on loopback only (`docs/ki/dns/01-architecture-and-flow.md`); neither is reachable from the internet, so "open recursion" checks apply to dnsdist's front only.
+- DNS query logging is off on purpose (privacy: `dns.queryLogging false`, `misc.privacylevel 3`, no query database). Logging turned on is a finding; missing query logs are not.
+- Shell scripts choose `set -e`, `set -u` or explicit `|| exit` on purpose; missing `set -e` alone is not a finding.
+
+## Repo checklist
+
+Mistakes that have happened in this repo. `verify-changes` checks each line. Add a line when a new kind of mistake is found.
+
+- New or moved file that must reach the server → a line in `dns/manifest` (`repo|server|owner:group|mode|after`), and the manifest ends with a newline.
+- New command → `dns/links` and the `commands` list (`dns/scripts/system/commands.sh`); behavior change → `commands` text updated.
+- dns script messages lowercase with correct punctuation, prompts `(y/n)` (`docs/ki/dns/06-conventions.md`).
+- `api/`: an account reaches only its own users and profiles; arguments passed to root scripts are validated (command injection).
+- `api/` or `clients/` change: lock file updated in the same change; no `node_modules/` or `dist/` in the diff.

@@ -1,9 +1,9 @@
 ---
 name: scan-infra
 description: >-
-  Perform comprehensive scan of server infrastructure including DNS, firewall,
-  SSH, TLS, systemd services, and configuration files. Detect security misconfigurations,
-  hardcoded secrets, existing bugs, and security best practice violations.
+  Perform comprehensive scan of the infrastructure and configuration files in the repo
+  (firewall, SSH, DNS, web/TLS, systemd services, deploy scripts) and its code. Detect security
+  misconfigurations, hardcoded secrets, existing bugs, and security best practice violations.
 ---
 
 # Scan Infrastructure
@@ -11,16 +11,17 @@ description: >-
 ## Ground rules (read first)
 
 - Read-only: never change files, never run commands on the server. If a finding needs server output, write the exact command for the owner under Evidence ("Not confirmed").
-- Read `docs/ki/dns/README.md` and `docs/ki/dns/03-security-and-networking.md` before flagging anything; a setting the KIs describe as intentional is not a finding unless you show a concrete way to abuse it.
-- Threat model: a private, closed DNS service (owner's family only, see `docs/legal-checklist.md`), reachable from the internet over DoH/DoT; secret paths/names act as the credentials. Pi-hole listens on loopback and the LAN address, unbound on loopback only (`docs/ki/dns/01-architecture-and-flow.md`); neither is reachable from the internet, so "open recursion" checks apply to dnsdist's front only.
-- When `api/` or `clients/` exist (planned in `docs/plans/api-v1.md`: Node.js + Fastify API, web frontend), read their KI index too and scan them as a web application: login and sessions, the sudo boundary between the API user and root scripts, dependencies (`npm audit` output from the owner or the lock file), HTTP headers and CORS. Until their code is in the repo, do not report findings about them.
-- Never quote a secret value in the report or chat (tokens, passwords, keys, DoH paths, DoT names): give file:line and the variable name, value masked.
+- Read the KI index and the security module of each domain you scan (`docs/ki/<domain>/README.md`, `docs/ki/<domain>/03-security*.md`) before flagging anything; a setting the KIs describe as intentional is not a finding unless you show a concrete way to abuse it.
+- Threat model: `docs/ki/conventions.md` → Threat model (who can reach the system and from where, what protects it, what is open on purpose). If it is still `TODO`, ask the owner for it before scanning; without a threat model, severities are guesses. A service that is not reachable from outside is not judged as if it were.
+- Web application domains (API, frontend): scan them as a web application: login and sessions, privilege boundaries between the app user and anything it runs with higher rights, dependencies (audit output from the owner or the lock file), HTTP headers and CORS. A domain marked Planned, or with no code in the repo, gets no findings.
+- Skip every step below that has no matching files in the repo, and do not mention skipped steps in the report.
+- Never quote a secret value in the report or chat (tokens, passwords, keys, anything under `docs/ki/conventions.md` → Secrets): give file:line and the variable name, value masked.
 - The checklists below are prompts, not requirements. Do not report a generic item as a finding just because it is missing; report it only with a concrete risk in this setup. Do not recommend obsolete options (e.g. `Protocol 2` in sshd, `MemoryLimit=`; use `MemoryMax=`).
 
 ## Procedure
 
 1. **Discover Infrastructure Components**:
-   - Scan project root for infrastructure directories (dns/, api/, clients/, etc.)
+   - Scan project root for infrastructure and code directories (the domains in `docs/ki/README.md`)
    - Identify configuration files by type:
      - Firewall: ufw/*.rules, iptables*, nftables*
      - SSH: ssh/sshd_config, ssh/ssh_config
@@ -31,7 +32,7 @@ description: >-
    - Identify code files that may contain bugs:
      - Shell scripts: *.sh, deploy.sh
      - Configuration parsers: *.py, *.js, *.go (for infra tooling)
-     - Service implementations: api/, dns/, system/ code
+     - Service implementations: the code of each domain
    - Note which components are present for targeted scanning
 
 2. **Scan Firewall Rules (UFW/iptables)**:
@@ -51,11 +52,11 @@ description: >-
    - Verify X11 forwarding is disabled
    - Check for unused SSH features disabled (AgentForwarding, etc.)
 
-4. **Scan DNS Configuration (dnsdist/unbound)**:
+4. **Scan DNS Configuration (if the repo configures a DNS server)**:
    - Check for rate limiting on queries
    - Verify recursion is restricted to trusted clients
    - Check for DNSSEC validation enabled
-   - DNS query logging must stay off (privacy: `dns.queryLogging false`, `misc.privacylevel 3`, no query database). Logging turned on is the finding; missing query logs are not
+   - Query logging matches what the KIs and the Threat model say about privacy and retention (logging they say must be off is the finding; logs that are off on purpose are not)
    - Verify cache limits are reasonable
    - Check for response rate limiting (RRL)
    - Verify access control lists (ACLs) are defined
@@ -89,7 +90,7 @@ description: >-
 8. **Scan for Existing Bugs in Code**:
    - Check shell scripts for common issues:
      - Unquoted variables leading to word splitting
-     - A command whose failure goes unnoticed and causes harm (missing `set -e` alone is not a finding: scripts here choose `set -e`, `set -u` or explicit `|| exit` on purpose)
+     - A command whose failure goes unnoticed and causes harm (missing `set -e` alone is not a finding when the script handles failures another way, e.g. explicit `|| exit`)
      - Insecure temporary file usage
      - Command injection risks
    - Check configuration parsers for:
@@ -119,7 +120,7 @@ description: >-
 11. **Verify Findings**:
    - For each potential finding, re-read the relevant configuration files or code
    - Check for mitigating factors that weren't initially considered:
-     - System-level configurations not in the repo (e.g., /etc/unbound/unbound.conf.d/*)
+     - System-level configurations not in the repo (e.g., files under /etc the repo does not manage)
      - Overriding configurations in systemd service drops
      - Default behaviors of the software that address the concern
      - Related security measures that compensate for the finding
@@ -130,7 +131,7 @@ description: >-
    - Adjust severity if the risk is lower than initially assessed
    - Ensure findings are specific and actionable, not speculative
    - **CRITICAL**: For actionable findings, attempt to verify where possible:
-     - Test configuration syntax only against the repo file (e.g. `bash -n <script>`, `unbound-checkconf <file>`). The local machine's own config (`sshd -t` without `-f`) says nothing about the server
+     - Test configuration syntax only against the repo file (e.g. `bash -n <script>`, `nginx -t -c <file>`). The local machine's own config (`sshd -t` without `-f`) says nothing about the server
      - Check if the finding is actually exploitable in the operational context
      - Verify that proposed remediation would not break functionality
      - Only report findings that represent real security concerns or bugs, not theoretical ones
@@ -182,7 +183,7 @@ description: >-
 13. **Severity Guidelines**:
     - **Critical**: Remote code execution, world-open critical ports, hardcoded secrets, disabled security controls, exploitable bugs
     - **High**: Weak authentication, unnecessary exposures, missing critical hardening, weak crypto, serious bugs
-    - **Medium**: Suboptimal configurations, missing security logging (not DNS query logging, which is off on purpose), overly permissive rules, minor bugs
+    - **Medium**: Suboptimal configurations, missing security logging (not logging the KIs or the Threat model say is off on purpose), overly permissive rules, minor bugs
     - **Low**: Minor hardening opportunities, documentation gaps, code quality issues
     - **Info**: Best practice recommendations, optional improvements
 

@@ -20,7 +20,7 @@ description: >-
 2. **Determine Entry Header**:
    - Format: `## [YYYY-MM-DD HH:MM] [repo] [branch] <brief title>`
    - Date and time from `date '+%F %H:%M'` (never guess)
-   - Detect repo name from current directory (e.g., `nxd`)
+   - Detect repo name with `basename "$(git rev-parse --show-toplevel)"`
    - Detect current git branch with `git rev-parse --abbrev-ref HEAD`
    - Create a concise, descriptive title for the work
 
@@ -58,8 +58,8 @@ description: >-
    **Git Context**: <relevant commit hashes, branch info, or "None if no commits">
 
    **Verification Status**: <check verification-findings.md and set to "Not Verified", "Verified - No Issues", "Verified - Issues Found", or "N/A">
-   **Pushed**: <"Yes (<short hash>)" if `git status -sb` shows nothing ahead of origin, otherwise "No">
-   **Deployed**: <"Yes (<hash>)" only from owner-provided `deploy` / `deploy status` output, "Not needed" for docs/skills-only changes, otherwise "No">
+   **Pushed**: <"Yes (<short hash>)" if `git status -sb` shows nothing ahead of origin, "N/A" if the repo has no remote, otherwise "No">
+   **Deployed**: <"Yes (<version or hash>)" only from owner-provided output of the confirm command (`docs/ki/conventions.md` → Deploy), "Not needed" for changes outside the paths that need a deploy or when Deploy is `none`, otherwise "No">
    **Status**: <"In progress" or "Done" (Done only via the Finalize procedure)>
    ```
 
@@ -71,7 +71,7 @@ description: >-
      - If only Medium/Low/Style issues or no issues: set to "Verified - No Issues"
      - If no verification was relevant (e.g., no code changes): set to "N/A"
    - Determine "Pushed": run `git status -sb`; "Yes (<hash>)" only when the branch is not ahead of origin and the tree is clean
-   - Determine "Deployed": never assume; use only `deploy` / `deploy status` output the owner pasted this session (repo and deployed hashes equal)
+   - Determine "Deployed": never assume; use only output the owner pasted this session from the confirm command in `docs/ki/conventions.md` → Deploy, and only when it shows the pushed commit or version is the deployed one
 
 5. **Write to Work Log**:
    - Read the current `docs/work-log.md` to understand the latest entry
@@ -80,7 +80,7 @@ description: >-
    - Keep current state only (`docs/workflow.md` LOG): finished entries are archived, not deleted (step 6)
    - Preserve the exact formatting (spacing, bolding, list style)
    - Ensure markdown syntax is valid
-   - No secrets: never write real DoH paths, DoT names, download links, tokens, passwords, keys or emails; describe them ("rotated the DoH path of profile X")
+   - No secrets or private data (`docs/ki/conventions.md` → Secrets): never write real tokens, passwords, keys or emails; describe them ("rotated the API token of service X")
 
 6. **Archive Finished Entries** (keeps `docs/work-log.md` short, ~150 lines):
    - Run `.agents/scripts/archive-work-log.sh` (dry run). It lists entries with no open `- [ ]` item, except the newest entry
@@ -99,13 +99,13 @@ description: >-
 
 Marks the newest work-log entry done after checking it really is. Stop at the first failed check, say what is missing and wait.
 
-1. **Git**: `git status -sb` → clean tree and not ahead of origin. Otherwise list uncommitted or unpushed changes; committing and pushing follow the repo rules (owner approves the commit message first)
+1. **Git**: `git status -sb` → clean tree and not ahead of origin. Otherwise list uncommitted or unpushed changes; committing and pushing follow `docs/ki/conventions.md` → Git
 2. **TODOs**: no `[ ]` left in the entry. For each open item ask the owner: done (needs evidence from this session), carry to a new entry, or drop (owner's words recorded)
-3. **Deploy**: if the commits touch files deployed to the server (anything under `dns/` listed in `dns/manifest` or `dns/links`, or scripts under `dns/scripts/`), ask the owner for `deploy status` output and require `repo: X · deployed: X` with the same hash. Docs-only or `.agents/`-only changes: "Not needed"
-4. **Server verification**: every server-side change in the entry has owner-provided output under Evidence → Verified; otherwise ask for it (one step at a time)
+3. **Deploy**: if the commits touch paths that need a deploy (`docs/ki/conventions.md` → Deploy), ask the owner for the output of the confirm command listed there and require that it shows the pushed commit or version as deployed. Changes outside those paths, or Deploy `none`: "Not needed"
+4. **Outside verification**: every change that can only be checked outside the workspace (server, production, external service) has owner-provided output under Evidence → Verified; otherwise ask for it (one step at a time)
 5. **Record**: set Pushed, Deployed, Verification Status and `**Status**: Done` in the entry; Git Context lists the commits (short hash + subject from `git log --oneline`)
 6. **Archive**: run `.agents/scripts/archive-work-log.sh` (dry run) and ask before `--apply`. The newest entry always stays in `docs/work-log.md`; a finished newest entry is archived on the next save, when a newer entry exists
-7. **Commit**: propose a commit message for the work-log change, ask, then push (repo rules)
+7. **Commit**: propose a commit message for the work-log change and wait for the owner; commit and push per `docs/ki/conventions.md` → Git
 
 ## Format Guidelines
 
@@ -119,7 +119,7 @@ Marks the newest work-log entry done after checking it really is. Stop at the fi
 - **Files Modified**: List of files changed (for verify-changes context)
 - **Git Context**: Commit hashes or branch info (for verify-changes context)
 - **Verification Status**: Based on verification-findings.md: "Not Verified", "Verified - No Issues", "Verified - Issues Found", or "N/A"
-- **Pushed / Deployed / Status**: see step 3; this repo pushes straight to main (no PRs)
+- **Pushed / Deployed / Status**: see step 3; branch and push policy in `docs/ki/conventions.md` → Git
 
 ## Notes
 

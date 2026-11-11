@@ -10,12 +10,12 @@ description: >-
 
 ## Ground rules (read first)
 
-- The lists in steps 3 and 5 are prompts, not requirements. Pick the items by the domain of the changed files, skip the ones that cannot apply to that code, and do not mention skipped items in the report:
-  - `dns/`: bash, Lua (dnsdist), config files, one HTML template. Shell and config bugs, command injection, secrets, file permissions. Not SQL injection, event listeners or circular references.
-  - `api/` (planned: Node.js, Fastify, TypeScript, SQLite): input validation (a schema on every route), authentication and ownership checks (an account reaches only its own users and profiles), SQL and command injection (arguments passed to root scripts), session cookies, CSRF and CORS, secrets or customer domain names in logs, unhandled promise rejections, new dependencies and the lock file.
-  - `clients/` (planned: web frontend): XSS (raw HTML binding, bypassed sanitizing), secrets or tokens in browser storage or the bundle, subscriptions, listeners and timers that are never cleaned up, API errors that are not handled.
+- The lists in steps 3 and 5 are prompts, not requirements. Pick the items by the kind of code in the changed files, skip the ones that cannot apply to that code, and do not mention skipped items in the report:
+  - Shell scripts and config files: shell and config bugs, command injection, secrets, file permissions. Not SQL injection, event listeners or circular references.
+  - Backend or API code: input validation on every entry point, authentication and ownership checks (a user reaches only their own data), SQL and command injection, sessions, CSRF and CORS, secrets or personal data in logs, unhandled errors and promise rejections, new dependencies and the lock file.
+  - Frontend code: XSS (raw HTML binding, bypassed sanitizing), secrets or tokens in browser storage or the bundle, subscriptions, listeners and timers that are never cleaned up, API errors that are not handled.
   - `docs/`, `.agents/`: facts, duplicates and language (Repo Checklist), no code checks.
-- Rules for `api/` and `clients/` come from their KI modules (`docs/ki/api/`, `docs/ki/clients/`) once those exist; until then from `docs/plans/api-v1.md`. Do not invent conventions the KIs or the plan do not state.
+- Domain rules come from that domain's KI modules (`docs/ki/<domain>/`) and `docs/ki/conventions.md`. Do not invent conventions the KIs do not state.
 - A finding needs a changed line you read this session (file:line) and a concrete way it goes wrong. No finding without both.
 - "No issues found" is a valid result. Never pad the report with generic advice, style opinions or praise to look thorough.
 - Read-only apart from the findings file: do not fix anything while verifying.
@@ -26,7 +26,7 @@ description: >-
    - Check for staged changes first: `git diff --staged --name-status`
    - If staged changes exist, verify those (user is about to commit)
    - If the owner names a commit or range, verify exactly that (`git show <hash>`, `git diff <a>..<b>`)
-   - If no staged changes, check unpushed commits: `git fetch -q && git log origin/main..HEAD --name-status` (this repo commits straight to main, so `main..HEAD` is always empty)
+   - If no staged changes, check unpushed commits: `git fetch -q && git log @{upstream}..HEAD --name-status` (no upstream branch: ask the owner which base to compare against)
    - If no staged changes and no recent commits, check unstaged changes: `git diff --name-status`
    - If still no changes detected, ask the user which files/directories to verify
    - Report to user what changes are being verified (staged commits, unstaged, etc.)
@@ -69,14 +69,12 @@ description: >-
      - Growing caches without cleanup
      - Timer/cleanup handlers not cleared
 
-4. **Repo Checklist** (bugs that have happened here):
-   - New or moved file that must reach the server → a line in `dns/manifest` (owner, mode, action), and the manifest ends with a newline
-   - New command → `dns/links` and the `commands` list; behavior change → `commands` text updated
-   - Script messages lowercase, prompts `(y/n)` (`docs/ki/conventions.md`)
-   - No secrets in the diff: real DoH paths, DoT names, tokens, keys, emails (grep long hex strings)
-   - Docs changes (`docs/manual/`, `docs/ki/`): each changed fact checked against code (file:line); no section that duplicates an existing one; Finnish grammar in the manual (rules in the `update-docs` skill)
-   - Behavior change without matching KI/manual update → finding (Low)
-   - `api/` or `clients/` change: new dependency only if the task asked for it (`docs/workflow.md` CODE: ✗unrequested_deps), lock file updated in the same change, no `node_modules/` or `dist/` in the diff
+4. **Repo Checklist**:
+   - Every line under `docs/ki/conventions.md` → Repo checklist (mistakes that have happened in this repo) that applies to the changed files
+   - No secrets or private data in the diff (`docs/ki/conventions.md` → Secrets; grep long hex and base64 strings)
+   - Docs changes (owner docs, `docs/ki/`): each changed fact checked against code (file:line); no section that duplicates an existing one; grammar in the owner docs' language (rules in the `update-docs` skill)
+   - Behavior change without matching KI/owner-docs update → finding (Low)
+   - New dependency only if the task asked for it (`docs/workflow.md` CODE: ✗unrequested_deps), lock file updated in the same change, no dependency or build folders (`node_modules/`, `dist/`) in the diff
 
 5. **Verify Code Style**:
    - Examine existing codebase patterns in related files
@@ -103,7 +101,7 @@ description: >-
    - Ensure findings are real issues, not misunderstandings of the code
    - **CRITICAL**: For any bug, memory leak, or runtime issue, attempt to reproduce it:
      - Create a minimal test case if feasible, in a temp directory with stubbed commands
-     - Never run scripts that change a system (`deploy.sh`, user/profile scripts, anything with `sudo`, `systemctl`, `ufw`, `pihole`); use `bash -n`, `shellcheck` if installed, or the stub test
+     - Never run anything that changes a system (`docs/ki/conventions.md` → Local checks "Never run"; deploy scripts, migrations, anything with `sudo` or a service restart); use the local checks listed there, or the stub test
      - Run the code or test to verify the issue actually occurs
      - Only report findings that can be demonstrated to exist
      - If reproduction is not possible (e.g., requires specific environment), clearly state this limitation

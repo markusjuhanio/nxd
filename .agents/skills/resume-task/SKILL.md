@@ -83,11 +83,11 @@ description: >-
 ## Usage Examples
 
 - "resume the latest task"
-- "continue work on privacy plan"
+- "continue work on the login refactor"
 - "what's pending from yesterday"
 - "resume task from 2026-10-29"
-- "show me what's left on the Pi-hole work"
-- "is the DNS update deployed and done?"
+- "show me what's left on the API work"
+- "is the last task deployed and done?"
 
 ## Notes
 

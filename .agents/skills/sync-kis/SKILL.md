@@ -3,7 +3,7 @@ name: sync-kis
 description: >-
   Audit codebase and synchronize Knowledge Items (docs/ki/) specs, domain indexes,
   and architecture references. Use when syncing documentation with codebase changes,
-  generating new domain KIs (e.g. api, frontend), or running `/sync-kis`.
+  generating KIs for a new domain, or running `/sync-kis`.
 ---
 
 # Knowledge Items Sync (`/sync-kis`)
@@ -15,9 +15,8 @@ Audits the codebase and synchronizes domain specifications in `docs/ki/` accordi
 ### 1. Discovery & Scope Detection
 
 1. Inspect root directories to identify domain scopes:
-   - Existing: `dns/` -> `docs/ki/dns/`
-   - Planned: `api/` -> `docs/ki/api/`, `clients/admin/` -> `docs/ki/clients/admin/`, `clients/user/` -> `docs/ki/clients/user/`
-   - RULE: the KI tree mirrors the code tree; each code domain gets its own KI folder with the same structure as `docs/ki/dns/` (README index + numbered modules)
+   - Domains and their status (Active, Planned) are listed in `docs/ki/README.md` and `docs/ki/conventions.md` → Project (code folder -> KI folder)
+   - RULE: the KI tree mirrors the code tree; each code domain gets its own KI folder `docs/ki/<domain>/` with the same structure (README index + numbered modules)
 2. Read Work Log & History (`docs/work-log.md`):
    - Parse the complete content of `docs/work-log.md` (all entries, objectives, implementation plans, and TODOs).
    - Finished entries are in `docs/work-log-archive/`; do not read them whole. If the git history points to an archived task, list headers (`grep -n '^## \[' docs/work-log-archive/*.md`) and read only that entry.
@@ -29,7 +28,7 @@ Audits the codebase and synchronizes domain specifications in `docs/ki/` accordi
    - Cross-reference git changes with work-log rationale to understand the intent behind code edits.
    - For newly introduced domain folders lacking a corresponding `docs/ki/<domain>/`, flag for new domain initialization.
 4. Per-domain scan:
-   - If changes touch 2+ domains and the tool supports subagents, start one `subagent_explore` per affected domain, in parallel. Give each: the domain's KI folder, the `related_files` from its KI frontmatter, and the changed files in that domain. Ask it to return, per KI module: changed files, what behavior changed (file:line), and KI statements the code now contradicts (quote the KI line + file:line).
+   - If changes touch 2+ domains and the tool supports subagents, start one read-only exploration subagent (in Devin: `subagent_explore`) per affected domain, in parallel. Give each: the domain's KI folder, the `related_files` from its KI frontmatter, and the changed files in that domain. Ask it to return, per KI module: changed files, what behavior changed (file:line), and KI statements the code now contradicts (quote the KI line + file:line).
    - Subagent results are leads, not facts: read every cited line yourself before editing a KI.
    - One domain, or no subagent support: do the scan directly.
 
@@ -42,7 +41,7 @@ All KI markdown documents must strictly obey the following formatting standards:
    ---
    id: KI-<DOMAIN>-<NUMBER or INDEX>
    domain: <domain>
-   category: <architecture|data-model|security|operations|monitoring|overview>
+   category: <architecture|data-model|security|operations|monitoring|conventions|overview>
    tags: [<tag1>, <tag2>]
    related_files:
      - <relative/path/to/source>
@@ -59,9 +58,9 @@ All KI markdown documents must strictly obey the following formatting standards:
      - `INVARIANT:`
    - Omit narrative filler, conversational prose, and redundant explanatory text.
 3. **Edits**: change only lines the code contradicts; do not rewrite modules that are still correct. Before adding a statement, grep `docs/ki/` for it and extend the existing line instead of adding a duplicate.
-4. **Secrets**: never write real DoH paths, DoT names, tokens, keys or emails; use invented examples.
+4. **Secrets**: never write secrets or private data (`docs/ki/conventions.md` → Secrets); use invented examples.
 5. **Mismatch is not always drift**: when the code contradicts a KI line, find the commit that changed the code (`git log -p -- <file>`). Intentional change (commit subject or work log says so) → update the KI. No sign of intent, or the code breaks a `RULE:` / `INVARIANT:` / `LIMIT:` → do not edit the KI; report it as a possible bug (KI line + file:line) and wait for the owner. KIs outrank code, so a wrong KI edit turns a bug into the spec.
-6. **External software** (Pi-hole, dnsdist, unbound, Caddy, ufw): write its behavior, order of operations or defaults only from the repo's config/source or its official docs read this session, never from memory. Use the names of the installed versions (Pi-hole v6: allow/deny list).
+6. **External software** (servers, frameworks and libraries the project runs on): write its behavior, order of operations or defaults only from the repo's config/source or its official docs read this session, never from memory. Use the names and terms of the installed versions.
 
 ### 3. Module Breakdown per Domain
 
@@ -72,12 +71,13 @@ Every domain folder (`docs/ki/<domain>/`) must contain:
   - High-level overview and topology.
   - Component interconnect matrix.
   - Knowledge Module Registry table linking each module file.
-- Domain Modules (as applicable):
-  - `01-architecture-and-flow.md`: Runtime environment, network ports, service topology, query/request lifecycles.
-  - `02-profiles-and-filtering.md` (or Data Model): Entity schemas, invariants, validation rules, state persistence.
-  - `03-security-and-networking.md`: Firewall/isolation boundaries, sandboxing, certificates, TLS/network hardening.
-  - `04-operations-and-deploy.md`: Deployment pipelines, declarative symlinks, rollbacks, backups, disaster recovery.
-  - `05-monitoring-and-cli.md`: Observability, diagnostics, alarm conditions, triage runbooks, CLI reference.
+- Domain Modules (only the ones that apply; keep the numbering, fit the file name to the domain):
+  - `01-architecture-and-flow.md`: Runtime environment, components and services, request or data lifecycles.
+  - `02-data-model.md`: Entity schemas, invariants, validation rules, state persistence.
+  - `03-security.md`: Trust boundaries, authentication and authorization, secrets handling, network exposure and hardening.
+  - `04-operations-and-deploy.md`: Build and deployment pipeline, configuration, rollbacks, backups, recovery.
+  - `05-monitoring-and-troubleshooting.md`: Observability, diagnostics, known failure modes, CLI and tool reference.
+  - `06-conventions.md`: Code conventions of this domain (extends `docs/ki/conventions.md`).
 
 ### 4. Master Index & Work Log Maintenance
 
@@ -91,4 +91,4 @@ Every domain folder (`docs/ki/<domain>/`) must contain:
 
 1. Re-read every changed KI line next to the code line it describes; `git diff docs/ki/` contains only intended changes; no secrets (grep the diff for long hex strings).
 2. Report, without pasting the KIs: one line per changed KI statement with its source (`file:line`), possible bugs from rule 5, and Unverified items with how the owner can check them. "No drift" is a valid result.
-3. Propose a commit message and wait for the owner (repo rules).
+3. Propose a commit message and wait for the owner (`docs/ki/conventions.md` → Git).

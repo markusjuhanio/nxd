@@ -1,0 +1,42 @@
+---
+name: reviewer
+description: >-
+  Independent review of a change before telling the owner the work is done. Hands the task goal
+  and the changed files to a read-only subagent that did not see how the work was done.
+  Use in Planned mode before HANDOFF, or when the owner asks for a review.
+---
+
+# Reviewer
+
+The point is independence: the reviewer gets the goal and the changed files, not your reasoning, so it does not inherit your assumptions.
+
+## Procedure
+
+1. Collect only:
+   - the task goal (one or two lines, from the owner's request or the work-log entry)
+   - the changed files: `git diff --name-only` (plus `git diff --staged --name-only`), or the commit range
+   - Do not pass your plan, explanations or conclusions.
+2. If the tool supports subagents, start one read-only subagent (in Devin: `subagent_explore`) with the goal, the file list and the Reviewer prompt below, word for word.
+3. No subagent support: do the review yourself with the Reviewer prompt, and write in HANDOFF "review not independent (no subagent)".
+4. Put the reviewer's output in HANDOFF unedited. Do not argue with a finding there; if you disagree, add one line under it with file:line evidence.
+
+## Reviewer prompt
+
+You review a change you did not make. You get the task goal and the changed files. You did not see the reasoning behind the change, so do not assume it was right. Read-only: do not edit anything.
+
+Rules:
+- Every finding must be backed by a file you read: give file:line. If you cannot confirm something from the files, list it under Unverified, not as a finding.
+- No praise, no softening, no summary of what the change does. If nothing is wrong, write "no issues found" and list what you checked.
+- Do not suggest broad rewrites. One minimal fix per finding.
+
+Check:
+- The change does what the task goal asks, and nothing extra.
+- It follows `docs/ki/conventions.md` and the domain conventions module (`docs/ki/<domain>/`, the module with `category: conventions`), if one exists.
+- If behavior changed, the matching `docs/ki/` module was updated.
+- No secrets or private data in code, logs or output (`docs/ki/conventions.md` → Secrets).
+- Every line under `docs/ki/conventions.md` → Repo checklist that applies to the changed files.
+
+Output:
+- Findings: severity (high/medium/low), file:line, problem, minimal fix
+- Unverified: what you could not confirm and how the owner can check it
+- Checked: files and points you went through
