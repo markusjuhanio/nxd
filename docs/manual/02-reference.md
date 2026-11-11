@@ -142,6 +142,13 @@ Caddy käyttää ensimmäistä `handle`-lohkoa, jonka ehto (matcher) osuu; viime
 
 dnsdist on DNS-kuormantasaaja ja -suodatin (PowerDNS). Versio 2.1 asennetaan PowerDNS:n omasta reposta (`trixie-dnsdist-21`; lähde ja pinnaus repossa `dns/apt/`, avain `/etc/apt/keyrings/dnsdist-21-pub.asc`), koska Debianin 1.9 on PowerDNS:n tuessa EOL 21.7.2026 alkaen. Asetukset ovat edelleen Luaa, ei YAMLia: logiikka (käyttäjät, rajat, tilastot, debug, SafeSearch) on Lua-funktioita. 2.1 etsii ensin `dnsdist.yml`:ää ja käyttää `dnsdist.conf`:ia, kun sitä ei ole; paketin mallitiedostot `*-dist` jäävät käyttämättä. Tietoturvapäivitykset tulevat unattended-upgradesilla (`/etc/apt/apt.conf.d/52unattended-dnsdist`, origin `PowerDNS`, codename `trixie-dnsdist-21`). Sen asetukset (`/etc/dnsdist/dnsdist.conf`) ovat Lua-ohjelmaa, joten profiilin tunnistus ja rajat ovat tavallista koodia. Se ajetaan käyttäjänä `_dnsdist` (systemd `override.conf`), ja palomuuri estää sitä ottamasta yhteyttä koneen ulkopuolelle.
 
+**Tärkeimmät tehtävät:**
+- **PROXY v2 -purkaminen:** Caddy lisää DoH- ja DoT-yhteyksiin PROXY v2 -otsakkeen, joka sisältää asiakkaan oikean IP-osoitteen. dnsdist purkaa tämän otsakkeen ensimmäisenä vaiheena.
+- **Profiilin tunnistus:** DoH-kyselystä `X-Orig-Path`-otsakkeesta, DoT-kyselystä SNI-nimestä. Jos profiilia ei löydy, vastaus `REFUSED`.
+- **Rajoitukset:** token bucket -mekanismi IP-osoitteen, käyttäjä-profiilin ja tilin kyselymäärille (purske 2× arvo).
+- **ECS-injektio:** Liittää kyselyyn profiilin keksityn ECS-osoitteen (`10.X.Y.Z/32`) EDNS Option 8 -kenttään, jotta Pi-hole osaa valita oikean ryhmän.
+- **SafeSearch:** Kids-profiilissa vastaa hakukoneiden kyselyihin suoraan SafeSearch-palvelimen IP-osoitteella (dnsdistin `DNSAction.Spoof`).
+
 ```
 newServer({address="127.0.0.1:53"})            -- Pi-hole
 addAction(ipcap, ... Refused)                   -- IP-raja (_ip)
@@ -191,9 +198,16 @@ Pi-holen ydin on **pihole-FTL**: DNS-palvelin (dnsmasqin pohjalta), joka tarkist
 
 - **Ryhmät** määräävät, mitkä listat ja omat säännöt ovat käytössä. **Asiakkaat** (clients) ovat IP-osoitteita, tässä profiilien ECS-osoitteita, ja jokainen kuuluu ryhmään. Skriptit luovat asiakasrivin jokaiselle profiilille (kommenttina käyttäjä/profiili); `sync-pihole-clients` korjaa rivit.
 
+- **Suodatushierarkia:** Pi-hole tarkistaa kyselyn tässä järjestyksessä:
+  1. Oma sallinta (whitelist) → jos osuu, nimi sallitaan (voittaa aina eston)
+  2. Oma esto (blacklist) → jos osuu, vastaus `0.0.0.0`
+  3. Estolistat (gravity) → jos osuu, vastaus `0.0.0.0`
+  4. CNAME-uncloaking → jos kohdenimi on estetty, vastaus `0.0.0.0`
+  5. Ei estoa → kysely etenee unboundille
+
 - **API:** skriptit käyttävät Pi-holen API:a sovellussalasanalla (`data/pihole-api.pass`, root 600; apuskripti `lib/pihole-client.sh`). Sovellussalasana ohittaa 2FA:n tarkoituksella. Ryhmien ja listojen massamuutokset tehdään suoraan SQL:llä: `sudo pihole-FTL sqlite3 /etc/pihole/gravity.db "..."`.
 
-- **Asetukset:** anonyymi tila (`misc.privacylevel 3`): kyselyjä ei tallenneta tietokantaan eikä näytetä kyselylokissa, vain nimettömät kokonaislaskurit pidetään muistissa. Tekstiloki pois (`dns.queryLogging false`). Välimuisti 65 536 nimeä (`dns.cache.size`, oletus 10 000). Pi-hole v6 lukee asetukset vain tiedostosta `pihole.toml`; vanhaa `pihole-FTL.conf`-tiedostoa ei lueta, joten asetukset ovat repossa tiedostossa `dns/pihole/settings` (avain ja arvo riveittäin), ja deploy asettaa ne komennolla `pihole-FTL --config`. `pihole.toml` ei ole repossa, koska siinä on salasanatiivisteet ja Pi-hole kirjoittaa siihen itse. Kyselytietokanta on kokonaan pois käytöstä (`database.maxDBdays 0`). Varmuuden vuoksi myös tekstilokin tyhjennys keskiyöllä (`/etc/logrotate.d/pihole`: daily, rotate 0; tarkista Pi-holen päivityksen jälkeen). Pi-holen oma DNSSEC pois (unbound validoi). Asetukset ovat pihole.tomlissa eivätkä gitissä. Koska historiaa ei ole, kyselyjen määrät lasketaan dnsdistissä (ks. dnsdist → Päiväsummat).
+- **Asetukset:** anonyymi tila (`misc.privacylevel 3`): kyselyjä ei tallenneta tietokantaan eikä näytetä kyselylokissa, vain nimettömät kokonaislaskurit pidetään muistissa. Tekstiloki pois (`dns.queryLogging false`). Kyselytietokanta kokonaan pois käytöstä (`database.maxDBdays 0`). Välimuisti 65 536 nimeä (`dns.cache.size`, oletus 10 000). Pi-hole v6 lukee asetukset vain tiedostosta `pihole.toml`; vanhaa `pihole-FTL.conf`-tiedostoa ei lueta, joten asetukset ovat repossa tiedostossa `dns/pihole/settings` (avain ja arvo riveittäin), ja deploy asettaa ne komennolla `pihole-FTL --config`. `pihole.toml` ei ole repossa, koska siinä on salasanatiivisteet ja Pi-hole kirjoittaa siihen itse. Varmuuden vuoksi myös tekstilokin tyhjennys keskiyöllä (`/etc/logrotate.d/pihole`: daily, rotate 0; tarkista Pi-holen päivityksen jälkeen). Pi-holen oma DNSSEC pois (unbound validoi). Asetukset ovat pihole.tomlissa eivätkä gitissä. Koska historiaa ei ole, kyselyjen määrät lasketaan dnsdistissä (ks. dnsdist → Päiväsummat).
 
 ### unbound
 
@@ -278,6 +292,15 @@ Pi-holen sisäänrakennettu ryhmä `Default` (id 0) vastaa profiilia `default`. 
 | Hagezi Anti Piracy | piraattisivut | kids |
 
 Gravity päivittää listat neljästi päivässä. Yhteensä noin 2,8 miljoonaa riviä (noin 2,5 miljoonaa eri nimeä, 7.11.2026). Lisenssit (tarkistettu 7.11.2026): Hagezi ja OISD GPL-3.0; molemmat sallivat kaupallisen käytön (GPL:n ehdot koskevat vain listan jakamista eteenpäin). URLhaus poistettiin 7.11.2026, koska abuse.ch:n ehdot (2025) rajoittavat kaupallista käyttöä; siinä oli noin 1 900 nimeä (57 % jo Hagezin TIF- tai Fake-listalla) ja 16 000 IP-osoitetta, joihin DNS-esto ei vaikuta. Uutta listaa lisättäessä tarkistetaan ensin, että sen lisenssi sallii maksullisen käytön.
+
+### Omat säännöt (allow-domain, deny-domain)
+
+Komennot `allow-domain`, `deny-domain`, `del-domain` ja `show-domains` lisäävät profiilikohtaisia sääntöjä:
+- Kohdeta: `<käyttäjä> <profiili>` (profiilitasolla), `<käyttäjä> all` (käyttäjätasolla, koskee vain default- ja ads-profiileja), `@<tili>` (tilitasolla, koskee vain default- ja ads-profiileja)
+- Taso: profiili `p_<käyttäjä>_<profiili>`, käyttäjä `ud_<käyttäjä>` (esto) ja `ua_<käyttäjä>` (sallinta), tili `ad_<tili>` / `aa_<tili>`
+- Muoto: `esimerkki.fi` = vain tämä nimi, `*.esimerkki.fi` = nimi ja kaikki alinimet
+- Rajoitus: enintään **200 sääntöä per ryhmä**
+- Sallinta voittaa aina eston, millä tasolla tai listalla esto tahansa on
 
 Uusi lista liitetään Pi-holessa oletuksena ryhmään Default, joten pelkän kids-listan kohdalla Default poistetaan ja oikea ryhmä lisätään. Lopuksi `sudo pihole -g`.
 
@@ -584,7 +607,7 @@ Palvelimella ei muokata hallittuja tiedostoja suoraan. Jos niin käy, `deploy st
 | `deploy dry-run` | hakee uusimman version ja näyttää muutokset, mutta ei muuta palvelinta |
 | `deploy <commit>` | ottaa käyttöön vanhan version (palautus); seuraava `deploy` palaa takaisin `main`-haaraan |
 
-Käyttöönotossa `deploy` toimii näin: se vertaa jokaista manifestin tiedostoa palvelimen vastaavaan (sisältö, oikeudet ja omistaja), tarkistaa kaikkien skriptien syntaksin (`bash -n`) ja sudoers-tiedostot (`visudo -cf`), ennen kuin mitään kopioidaan, ja tallentaa ylikirjoitettavat tiedostot kansioon `/var/lib/nxd-deploy/prev`. Kopioinnin jälkeen se tarkistaa asetukset (Caddy `caddy adapt`, dnsdist `--check-config`, unbound `unbound-checkconf`, sshd `sshd -t`). Jos tarkistus epäonnistuu, edelliset tiedostot palautetaan eikä mitään käynnistetä uudelleen. Muuten se lataa systemd:n uudelleen ja käynnistää tai lataa uudelleen vain ne palvelut, joita muutos koski. Lopuksi se luo puuttuvat komentolinkit, kirjaa ajon tiedostoon `/var/log/nxd-deploy.log` ja tallentaa käyttöönotetun commitin (`/var/lib/nxd-deploy/last`).
+Käyttöönotossa `deploy` toimii näin: se vertaa jokaista manifestin tiedostoa palvelimen vastaavaan (sisältö, oikeudet ja omistaja), tarkistaa kaikkien skriptien syntaksin (`bash -n`) ja sudoers-tiedostot (`visudo -cf`), ennen kuin mitään kopioidaan, ja tallentaa ylikirjoitettavat tiedostot kansioon `/var/lib/nxd-deploy/prev`. Kopioinnin jälkeen se tarkistaa asetukset: Caddy `caddy adapt`, dnsdist `--check-config`, unbound `unbound-checkconf`, sshd `sshd -t`. Jos mikään tarkistus epäonnistuu, deploy pysähtyy, palauttaa tiedostot automaattisesti `/var/lib/nxd-deploy/prev` -kansiosta eikä käynnistä mitään uudelleen. Muuten se lataa systemd:n uudelleen ja käynnistää tai lataa uudelleen vain ne palvelut, joita muutos koski. Lopuksi se luo puuttuvat komentolinkit, kirjaa ajon tiedostoon `/var/log/nxd-deploy.log` ja tallentaa käyttöönotetun commitin (`/var/lib/nxd-deploy/last`).
 
 Palomuurisääntöjen (`ufw`) muutokset ladataan komennolla `ufw reload`. Jos lataus epäonnistuu, edelliset säännöt palautetaan.
 
