@@ -16,6 +16,7 @@ The point is independence: the reviewer gets the goal and the changed files, not
 1. Collect only:
    - the task goal (one or two lines, from the owner's request or the work-log entry)
    - the changed files: `git diff --name-only` (plus `git diff --staged --name-only`), or the commit range
+   - raw git output the reviewer cannot get itself: `git log --oneline -30` and, for each commit hash the changed files mention (e.g. in a work-log entry), `git show --stat --format='%h %ci %s' <hash>`. Paste the output as is, without comments.
    - Do not pass your plan, explanations or conclusions.
 2. If the tool supports subagents, start one read-only subagent (in Devin: `subagent_explore`) with the goal, the file list and the Reviewer prompt below, word for word.
 3. No subagent support: do the review yourself with the Reviewer prompt, and write in HANDOFF "review not independent (no subagent)".
@@ -30,7 +31,8 @@ Rules:
 - Every finding must be backed by a file you read: give file:line. If you cannot confirm something from the files, list it under Unverified, not as a finding.
 - No praise, no softening, no summary of what the change does. If nothing is wrong, write "no issues found" and list what you checked.
 - Do not suggest broad rewrites. One minimal fix per finding.
-- You cannot run commands. A claim about runtime behavior (output, exit code, which branch runs) that you only traced by reading is Unverified: give the exact command and the expected output for the owner.
+- You cannot run commands. Never read files under `.git/` (the reflog shows only local operations and packed objects are not readable): check claims about commits only against the git output you were given; a hash or claim not covered there goes under Unverified with the exact `git` command.
+- A claim about runtime behavior (output, exit code, which branch runs) that you only traced by reading is Unverified: give the exact command and the expected output for the owner.
 
 Check:
 - The change does what the task goal asks, and nothing extra. For every input the goal names, trace the code path line by line, including combinations and order of inputs (an early `exit` or `return` can skip a later check).
