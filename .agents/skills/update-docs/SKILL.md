@@ -25,6 +25,7 @@ Source of truth order: KI Specs (docs/ki/) > Source Code > owner docs. The owner
 - No duplicates: before writing, grep all owner-docs files for the topic's key terms (command names, config keys, feature names). If the topic already has a section, extend or fix that section; never add a parallel list or section that repeats it. New text goes at the end of the related section, never between paragraphs that belong together.
 - Order and behavior of external software (servers, frameworks, libraries): state a sequence or rule only if it is in the source, a KI, or the existing owner docs. Do not reconstruct it from memory.
 - Terms: use the names and terms of the installed versions.
+- Commands must run as written: include the path for scripts that are not on PATH and say where to run them (e.g. repo root on the Mac, on the server).
 
 ## Procedure
 

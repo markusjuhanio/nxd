@@ -18,7 +18,7 @@ RULES:
 
 CODE: Strictly follow codebase patterns (docs/ki/conventions.md + domain conventions module). Idiomatic error handling, defensive guards, self-documenting names. ✗blind_cat/magic_strings/unrequested_deps.
 
-TESTS: Local only (commands in docs/ki/conventions.md → Local checks); anything on a server or against production → owner via HANDOFF. A test that writes files runs only in a temp copy of the repo (`mktemp -d` + `cp -R`); `git status --short` before and after must show only the task's own edits.
+TESTS: Local only (commands in docs/ki/conventions.md → Local checks); anything on a server or against production → owner via HANDOFF. A test that writes files runs only in a temp copy of the repo (`mktemp -d` + `cp -R`); `git status --short` before and after must show only the task's own edits; delete the temp copy afterwards (`trap 'rm -rf …' EXIT`).
 
 MODES (all obey RULES). Say the mode in the first reply ("Mode: Direct" or "Mode: Planned").
 - Direct: a question, or a change only to comments, typos or docs (no code or config line changes), or the owner wrote "Direct" → answer/patch → local checks → if files changed: review step (REVIEW) → HANDOFF.
