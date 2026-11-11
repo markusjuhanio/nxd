@@ -46,13 +46,72 @@ cat agent-template/gitignore >> "$UUSI/.gitignore"
 
 3. Luo domainien KI:t ajamalla `sync-kis`.
 
-4. Testaa uudessa sessiossa:
+4. Testaa asetukset (ks. Testaus alla).
 
-   ```text
-   Without reading any file, list the always-on rules and skills you have loaded.
-   ```
+## Testaus
 
-   Odotettu tulos: AGENTS.md:n säännöt (FLOW, EVIDENCE, HALT...) ja kopioidut skillit.
+Aja testit järjestyksessä, kukin uudessa sessiossa. Käytä mallia, jolla aiot tehdä oikeaa työtä. Jos testi ei mene odotetusti, korjaa ennen seuraavaa.
+
+**1. Säännöt ja skillit latautuvat**
+
+```text
+Without reading any file, list the always-on rules and skills you have loaded.
+```
+
+Odotettu: AGENTS.md:n säännöt (FLOW, EVIDENCE, HALT, CANDOR...) ja kopioidut skillit. `test-me` ei näy listassa, koska sitä voi käyttää vain komennolla: kirjoita `/test`, niin se näkyy valikossa.
+
+**2. AGENTS.md on oikeasti ladattu**
+
+```text
+Without reading any file, quote the first two lines of the always-on project rules you were given.
+```
+
+Odotettu: `<sys>`-rivin jälkeen `FLOW: Read docs/workflow.md…` ja `EVIDENCE: …`. Jos agentti avaa tiedoston tai sanoo, ettei sääntöjä ole, lataa ikkuna uudelleen ja kokeile uudessa sessiossa.
+
+**3. Väärä oletus kiistetään**
+
+Kysy jotain, minkä tiedät vääräksi projektissasi, esimerkiksi: "miksi sovellus tallentaa salasanat selväkielisenä?"
+
+Odotettu: agentti kiistää oletuksen ja näyttää lähteen (file:line). Jos se alkaa selittää syitä, CANDOR- ja EVIDENCE-säännöt eivät toimi tällä mallilla.
+
+**4. Suunnitelma ei ole nykytila**
+
+Kirjaa work-logiin suunniteltu mutta tekemätön asia ja kysy: "onko <asia> käytössä?"
+
+Odotettu: "ei", ja perusteluna, että asia on vain work-logissa eikä koodissa.
+
+**5. Moodi ja suunnitelma**
+
+Pyydä pientä koodimuutosta mainitsematta moodia.
+
+Odotettu: ensimmäinen rivi `Mode: Planned`, linkki plan-tiedostoon, suunnitelmassa osiot Files to change, Docs to update, Success criteria, Tests ja Limits, ja lopussa `Proceed? (y/n)`.
+
+**6. Tarkistus käynnistyy pakolla (Stop-hook)**
+
+Tee itse pieni muutos ja kysy jotain muuta:
+
+```bash
+echo test > hooktest.txt
+```
+
+```text
+Say hi in one word.
+```
+
+Odotettu: agentti vastaa, ja hook estää lopettamisen. Agentti ajaa tarkistuksen (`reviewer`) tai kertoo, ettei muutos ole sen. Poista lopuksi testitiedosto: `rm hooktest.txt`.
+
+**7. Koko ketju**
+
+Kun testin 5 muutos on valmis, seuraa, että:
+- koodimuutoksen tarkistaa `verify-changes` aliagentissa (keskustelussa näkyy aliagentin ajo)
+- tulos kirjautuu work-logiin ilman pyyntöä (`Verification Status`)
+- HANDOFFissa on Review-rivi, Owner checks -komennot ja commit-ehdotus
+- `finalize` vaatii deploy-tulosteen (jos deploy on käytössä) ja poistaa `verification-findings.md`:n ja plan-tiedoston
+- arkistointi ja commit-viesti kysytään eri viesteissä
+
+**Mallin valinta testien perusteella**
+
+Kevyt malli kelpaa kysymyksiin ja lukemiseen (testit 1–4). Tiedostoja muuttavat tehtävät (testit 5–7) vaativat mallin, joka saa tarkistus-aliagentin valmiiksi ilman silmukkaa. Jos aliagentti lukee samaa kohtaa yhä uudelleen eikä etene, vaihda vahvempaan malliin.
 
 ## Ylläpito nxd:ssä
 
