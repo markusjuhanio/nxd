@@ -1,50 +1,37 @@
-## [2026-11-11 10:36] [nxd] [main] fix evidence script sha256 path
+## [2026-11-11 15:16] [nxd] [main] add who-ecs command
 
-**Objective & Rationale**: test collect-evidence.sh on server per manual, fix .sha256 path issue for local verification
+**Objective & Rationale**: When Pi-hole shows a client ECS address (e.g. 10.200.2.4), identify which account, user and profile own it, read-only.
 
-**Implementation Plan Summary**: run script from Mac copy, verify output, fix sed command to remove only the path prefix
+**Implementation Plan Summary**:
+- New `dns/scripts/users/who-ecs.sh`: validates `10.x.y.z`, greps `data/users.lua` for `ecs="<ip>/"`, prints `acct user profile groups` per match; groups via the same `gravity.db` join as `show-user.sh` (all groups, `Default` fallback).
+- Register in `dns/links` (`/usr/local/bin/who-ecs`) and `commands.sh`; update KI-DNS-05 and owner docs (01/02 manual).
 
-**Walkthrough Summary**: tested script successfully, found .sha256 had absolute path, fixed sed command to preserve checksum, retested and verified
+**Walkthrough Summary**:
+- Owner chose "all groups" (incl. own-domain p_/u_/a_) over filter-group-only.
+- Local checks: `bash -n` clean; match/extract logic verified on a temp `users.lua` (exact-IP match, no `10.200.2.40` false positive); mode 755. macOS grep lacks `-P` — expected, scripts target GNU grep on the server.
+- Independent `reviewer` run three times (after doc fix and work-log TODO fix): "no issues found"; one Low found and fixed (stale collect-evidence TODO in KI-sync entry).
+- Independent `verify-changes` (verification-findings.md): 0 issues; stub-tested match/exit paths, injection check, registration, docs.
 
 **Evidence**:
-- Verified: script runs on server, creates 178M package with state/, files/, MANIFEST.sha256 — owner provided output
-- Verified: sha256 verification fails with absolute path, succeeds after fix — owner provided output
-- Verified: fixed sed command `sed 's|  /dev/shm/|  |'` preserves checksum — owner retested successfully
+- Verified: script content, registration, docs — file reads this session.
+- Verified: matching logic — temp-file test this session.
+- Unverified: runtime on server (output, exit codes, exec bit after deploy) — owner checks listed in HANDOFF.
 
 **Execution Rules**: None changed
 
 **Current Status / TODOs**:
-- [x] Test collect-evidence.sh on server from Mac copy
-- [x] Fix .sha256 path for local verification
-- [x] Verify fix works
-- [x] Update work-log
+- [x] Implement `who-ecs` + registration + docs
+- [ ] Owner: commit (`add who-ecs command to look up ECS address owner` proposed), push, `deploy` + `file-check accept`, run `who-ecs <ip>` checks from HANDOFF
 
 **Blockers**: None
 
-**Files Modified**: dns/scripts/system/collect-evidence.sh, docs/work-log.md
-**Git Context**: aa51f75 fix evidence script sha256 path for local verification
+**Files Modified**: dns/scripts/users/who-ecs.sh, dns/links, dns/scripts/system/commands.sh, docs/ki/dns/05-monitoring-and-cli.md, docs/manual/01-manual.md, docs/manual/02-reference.md, docs/work-log.md, docs/work-log-archive/2026-11.md (archive move; `.agents/skills/verify-changes/SKILL.md` and `docs/workflow.md` also modified outside this task)
+**Git Context**: uncommitted on main
 
-**Verification Status**: N/A (no verification-findings.md)
-**Pushed**: Yes (aa51f75)
-**Deployed**: Not needed (docs-only change)
-**Status**: Done
-
-## [2026-11-09 22:10] [nxd] [main] KI sync re-audit: no drift
-
-**Objective & Rationale**: `/sync-kis` re-run after `8f9b0d3`; verify no code changes landed since the last sync.
-
-**Implementation Plan Summary**: Diff `e50ef62..HEAD` over `dns/`, verify KI `related_files` exist, spot-check KI claims.
-
-**Walkthrough Summary**:
-- Only `dns/` changes since `e50ef62`: `collect-evidence.sh` + sshd drop-ins — both already covered by `8f9b0d3`.
-- All KI `related_files` exist; spot checks match (dnsdist pin 600, evidence output `/dev/shm`, ssh `PasswordAuthentication no`).
-- `api/`/`clients/` still plan-only (`docs/plans/api-v1.md`); master index already lists them Planned. No edits needed.
-
-**Current Status / TODOs**:
-- [x] Owner: verify KI edits from `8f9b0d3` match intent (carried over).
-- [x] Docs split 2026-11-10 (folder `docs/manual/` since the same evening): `01-manual.md` is now a short quick reference (owner's draft, language and facts corrected against the code); the old content moved unchanged to `02-reference.md`, `03-troubleshooting.md`, `04-incident.md`, `05-recovery.md` and `06-technologies.md` (headings promoted, cross-references fixed). Fixed on the way: `add-user` creates only the default profile (not default + none), dnsdist version no longer named. `update-docs` skill, KI README and conventions updated
-
-**Blockers**: None
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No (needs deploy: new file under dns/scripts/)
+**Status**: In progress
 
 ## [2026-11-09 21:44] [nxd] [main] KI sync: evidence script, SSH conf split, dnsdist apt source
 
@@ -59,7 +46,7 @@
 - KI-DNS-04: documented dnsdist 2.1 PowerDNS apt source, pin 600, unattended-upgrades allow-list; noted `update-check.sh` does not cover dnsdist.
 
 **Current Status / TODOs**:
-- [ ] Owner: verify KI edits match intent; server-side test of `collect-evidence.sh` still open (see entry below).
+- [ ] Owner: verify KI edits match intent (collect-evidence.sh server test done 2026-11-11, see archive).
 
 **Blockers**: None
 

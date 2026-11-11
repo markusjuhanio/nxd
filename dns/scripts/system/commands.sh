@@ -5,6 +5,8 @@ USERS
    accounts, users, profiles, limits
  show-user <user>
    account, limits, profiles, groups
+ who-ecs <ip>
+   owner of an ECS address: account, user, profile, groups
  add-account <email> [id]
    new account, id generated, 150 qps
  del-account <account>

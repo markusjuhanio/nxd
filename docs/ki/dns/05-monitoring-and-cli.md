@@ -18,6 +18,7 @@ related_files:
   - dns/scripts/system/trim-stats.sh
   - dns/scripts/system/public-stats.sh
   - dns/scripts/system/collect-evidence.sh
+  - dns/scripts/users/who-ecs.sh
 ---
 
 # Monitoring, Diagnostics & CLI Reference
@@ -117,6 +118,7 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 - `show-users`: List all users with assigned virtual ECS IP blocks.
 - `show-user <user>`: Inspect specific user, member profiles, and active QPS caps.
 - `del-user <account_user>`: Delete user, purging profiles, limits, and Pi-hole client records.
+- `who-ecs <ip>`: Look up the account, user, profile and Pi-hole groups owning a virtual ECS address (e.g. one seen in Pi-hole). Read-only.
 
 ### Profile Commands
 - `add-profile <user> [profile_name]`: Provision profile (`default`, `ads`, `security`, `kids`, `none`).
