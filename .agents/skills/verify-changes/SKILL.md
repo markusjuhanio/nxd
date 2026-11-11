@@ -8,6 +8,14 @@ description: >-
 
 # Verify Code Changes
 
+## Run it independently (read first)
+
+The agent that made the change should not verify it: it shares the assumptions it made while working.
+
+- **You made the change in this session:** do not verify it yourself. If the tool has a subagent that can run commands (in Devin: `subagent_general`), start it in the foreground with only: the task goal (one or two lines), the changed files (`git status --short`), and this instruction, word for word: "You are the verifier. Read `.agents/skills/verify-changes/SKILL.md` and follow its Ground rules and Procedure exactly; skip the section 'Run it independently'. Do not edit any file except `verification-findings.md`; tests run only in a temp copy (`docs/workflow.md` TESTS)." Then give the owner its report unedited.
+- **No such subagent:** tell the owner to run this skill in a new session (ideally with a different model), and stop.
+- **You are the verifier subagent, or this session did not make the change:** skip this section and continue below.
+
 ## Ground rules (read first)
 
 - The lists in steps 3 and 5 are prompts, not requirements. Pick the items by the kind of code in the changed files, skip the ones that cannot apply to that code, and do not mention skipped items in the report:

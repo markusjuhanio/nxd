@@ -13,12 +13,13 @@ RULES:
 - SECRETS: ✗secrets/tokens/keys/private_ids in code, logs, commits, output.
 - GATE: One task/phase per session; start only if prerequisites marked done in work-log.
 - REVIEW: files changed → run the `reviewer` skill after local checks, before HANDOFF, every time, without being asked. Its output goes into HANDOFF unedited. A Stop hook (`.devin/hooks.v1.json` → `.agents/scripts/review-gate.sh`) blocks finishing while changes are unreviewed.
+- VERIFY-CHANGES: before proposing a commit of code changes, run the `verify-changes` skill (it runs in an independent subagent) and record its result with `save-progress`. Docs-only or `.agents/`-only changes: reviewer is enough.
 - HANDOFF: End each implementation session with only: changed files → Review (reviewer output unedited, or "review not independent (no subagent)") → Owner checks: commands the owner runs + expected output (✗checks you already ran: those go in one line, "Checked: …") → proposed work-log update. ✗HANDOFF without the Review line.
 
 CODE: Strictly follow codebase patterns (docs/ki/conventions.md + domain conventions module). Idiomatic error handling, defensive guards, self-documenting names. ✗blind_cat/magic_strings/unrequested_deps.
 
 TESTS: Local only (commands in docs/ki/conventions.md → Local checks); anything on a server or against production → owner via HANDOFF. A test that writes files runs only in a temp copy of the repo (`mktemp -d` + `cp -R`); `git status --short` before and after must show only the task's own edits.
 
-MODES (all obey RULES):
-- Direct: simple query/fix → answer/patch → local checks → if files changed: `reviewer` skill → HANDOFF.
+MODES (all obey RULES). Say the mode in the first reply ("Mode: Direct" or "Mode: Planned").
+- Direct: a question, or a change to one existing file that adds no file, command or behavior the owner would notice (anything else is Planned) → answer/patch → local checks → if files changed: `reviewer` skill → HANDOFF.
 - Planned: complex → plan + success criteria in a plan file (the tool's own plan mode if it has one; otherwise `.agents/plans/YYYY-MM-DD-<slug>.md`, git-ignored) → in chat: a link to the plan file + 2–3 line summary + "Proceed?" → implement → local checks → `reviewer` skill → HANDOFF.
