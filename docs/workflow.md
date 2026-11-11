@@ -9,7 +9,7 @@ ARCHIVE: Keep work-log.md ≲150 lines: newest entry + entries with open TODOs. 
 
 RULES:
 - BOUNDARY: Workspace only. ✗run_on_servers/prod/deploy/irreversible_ops (data deletion, flush, migrations, force-push) → hand to owner.
-- FILES: ✗`git checkout`/`restore`/`reset`/`stash`/`clean` or reverting/deleting files without owner OK. Unintended change to any file → stop, report what changed + the commands that did it, wait; ✗fix_silently/report_as_planned.
+- FILES: ✗`git checkout`/`restore`/`reset`/`stash`/`clean` or reverting/deleting files without owner OK (exception: scratch files a skill tells you to delete, e.g. `verification-findings.md` at Finalize). Unintended change to any file → stop, report what changed + the commands that did it, wait; ✗fix_silently/report_as_planned.
 - SECRETS: ✗secrets/tokens/keys/private_ids in code, logs, commits, output.
 - GATE: One task/phase per session; start only if prerequisites marked done in work-log.
 - REVIEW: files changed → run the `reviewer` skill after local checks, before HANDOFF, every time, without being asked. Its output goes into HANDOFF unedited. A Stop hook (`.devin/hooks.v1.json` → `.agents/scripts/review-gate.sh`) blocks finishing while changes are unreviewed.

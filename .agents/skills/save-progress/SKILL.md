@@ -103,7 +103,7 @@ Marks the newest work-log entry done after checking it really is. Stop at the fi
 2. **TODOs**: no `[ ]` left in the entry. For each open item ask the owner: done (needs evidence from this session), carry to a new entry, or drop (owner's words recorded)
 3. **Deploy**: if the commits touch paths that need a deploy (`docs/ki/conventions.md` → Deploy), ask the owner for the output of the confirm command listed there and require that it shows the pushed commit or version as deployed. Changes outside those paths, or Deploy `none`: "Not needed"
 4. **Outside verification**: every change that can only be checked outside the workspace (server, production, external service) has owner-provided output under Evidence → Verified; otherwise ask for it (one step at a time)
-5. **Record**: set Pushed, Deployed, Verification Status and `**Status**: Done` in the entry; Git Context lists the commits (short hash + subject from `git log --oneline`)
+5. **Record**: set Pushed, Deployed, Verification Status and `**Status**: Done` in the entry; Git Context lists the commits (short hash + subject from `git log --oneline`). Then delete `verification-findings.md` (git-ignored scratch file; its result now lives in the entry, and a stale copy would be misread as the next task's result)
 6. **Archive**: run `.agents/scripts/archive-work-log.sh` (dry run) and ask before `--apply`. The newest entry always stays in `docs/work-log.md`; a finished newest entry is archived on the next save, when a newer entry exists
 7. **Commit**: propose a commit message for the work-log change and wait for the owner; commit and push per `docs/ki/conventions.md` → Git
 
