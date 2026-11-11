@@ -86,6 +86,8 @@ Every domain folder (`docs/ki/<domain>/`) must contain:
    - If a new domain is introduced or status changes (e.g., Planned -> Active), update the domain directory link and summary.
 2. **Work Log Update**:
    - Update [`docs/work-log.md`](../../../docs/work-log.md) to the current state format per [`docs/workflow.md`](../../../docs/workflow.md) by following the save-progress skill (new entry at the top, archive step 6). Never delete entries or open `[ ]` items.
+   - Always log the sync, also when the result is "no drift": the next sync takes its base commit from the newest sync entry. Write the base and the audited head commit in the entry (e.g. "audited `8f9b0d3`..`bf1b200`").
+   - With no KI changes, use the save-progress one-commit finish.
 
 ### 5. Check & Report
 
