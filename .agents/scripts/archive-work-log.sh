@@ -2,13 +2,24 @@
 # Moves finished entries from docs/work-log.md to docs/work-log-archive/YYYY-MM.md.
 # An entry is finished when it has no open TODO ("- [ ]" at any indent); the newest
 # entry always stays. Archive files keep entries unchanged, newest first.
-# Usage: .agents/scripts/archive-work-log.sh [--apply]   (without --apply: dry run)
+# Usage: .agents/scripts/archive-work-log.sh [--apply] [-h|--help]   (without --apply: dry run)
 # Portable: bash 3.2 and BSD awk (macOS) as well as GNU tools.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 LOG=docs/work-log.md
 ARCH=docs/work-log-archive
 APPLY=0
+if [ $# -gt 1 ]; then
+  echo "Error: too many arguments" >&2
+  echo "Usage: .agents/scripts/archive-work-log.sh [--apply] [-h|--help]" >&2
+  exit 1
+fi
+case "${1:-}" in
+  "") ;;                              # no argument
+  --apply) ;;                         # apply mode
+  -h|--help) echo "Usage: .agents/scripts/archive-work-log.sh [--apply] [-h|--help]"; exit 0 ;;
+  *) echo "Error: invalid argument '$1'" >&2; echo "Usage: .agents/scripts/archive-work-log.sh [--apply] [-h|--help]" >&2; exit 1 ;;
+esac
 [ "${1:-}" = --apply ] && APPLY=1
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

@@ -8,3 +8,4 @@ dist/
 .DS_Store
 verification-findings.md
 security-scan-findings.md
+.agents/plans/

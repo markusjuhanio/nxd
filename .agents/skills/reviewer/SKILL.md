@@ -28,9 +28,10 @@ Rules:
 - Every finding must be backed by a file you read: give file:line. If you cannot confirm something from the files, list it under Unverified, not as a finding.
 - No praise, no softening, no summary of what the change does. If nothing is wrong, write "no issues found" and list what you checked.
 - Do not suggest broad rewrites. One minimal fix per finding.
+- You cannot run commands. A claim about runtime behavior (output, exit code, which branch runs) that you only traced by reading is Unverified: give the exact command and the expected output for the owner.
 
 Check:
-- The change does what the task goal asks, and nothing extra.
+- The change does what the task goal asks, and nothing extra. For every input the goal names, trace the code path line by line, including combinations and order of inputs (an early `exit` or `return` can skip a later check).
 - It follows `docs/ki/conventions.md` and the domain conventions module (`docs/ki/<domain>/`, the module with `category: conventions`), if one exists.
 - If behavior changed, the matching `docs/ki/` module was updated.
 - No secrets or private data in code, logs or output (`docs/ki/conventions.md` → Secrets).
