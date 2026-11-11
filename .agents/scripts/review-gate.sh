@@ -3,7 +3,8 @@
 # Blocks the agent from finishing its turn while the working tree has changes that the
 # review step (docs/workflow.md REVIEW: `verify-changes` for code/config, `reviewer` for
 # docs, .agents/ and *.md) has not covered. The review step runs `--mark` after a review,
-# which stores a fingerprint of the reviewed changes in .agents/.review-ok (git-ignored).
+# which stores a fingerprint of the reviewed changes in .agents/.review-ok (git-ignored);
+# the marker is removed again once the tree is clean.
 # Work-log files are left out, so save-progress alone never triggers a review.
 # Usage: review-gate.sh          (Stop hook: reads the hook JSON on stdin)
 #        review-gate.sh --mark   (after a review: record the current changes as reviewed)
@@ -31,7 +32,7 @@ changed() { [ -n "$(git status --porcelain -- . "${EXCLUDE[@]}")" ]; }
 
 case "${1:-}" in
   --mark)
-    if changed; then fingerprint > "$MARK"; echo "review recorded"; else echo "no changes to record"; fi
+    if changed; then fingerprint > "$MARK"; echo "review recorded"; else rm -f "$MARK"; echo "no changes to record"; fi
     exit 0 ;;
   "") ;;
   *) echo "usage: $0 [--mark]" >&2; exit 1 ;;
@@ -40,7 +41,8 @@ esac
 input=$(cat || true)
 # the hook already blocked once this turn: let the agent stop (prevents a loop)
 if printf '%s' "$input" | grep -Eq '"stop_hook_active"[[:space:]]*:[[:space:]]*true'; then exit 0; fi
-changed || exit 0
+# clean tree (e.g. after the commit): drop the old marker, nothing to review
+changed || { rm -f "$MARK"; exit 0; }
 [ -f "$MARK" ] && [ "$(cat "$MARK")" = "$(fingerprint)" ] && exit 0
 
 # code/config changes need verify-changes; docs, .agents/ and *.md changes need the reviewer
