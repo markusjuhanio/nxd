@@ -9,7 +9,7 @@ ARCHIVE: Keep work-log.md ≲150 lines: newest entry + entries with open TODOs. 
 
 RULES:
 - BOUNDARY: Workspace only. ✗run_on_servers/prod/deploy/irreversible_ops (data deletion, flush, migrations, force-push) → hand to owner.
-- FILES: ✗`git checkout`/`restore`/`reset`/`stash`/`clean` or reverting/deleting files without owner OK (exception: scratch files a skill tells you to delete, e.g. `verification-findings.md` at Finalize). Unintended change to any file → stop, report what changed + the commands that did it, wait; ✗fix_silently/report_as_planned.
+- FILES: ✗`git checkout`/`restore`/`reset`/`stash`/`clean` or reverting/deleting files without owner OK (exception: scratch files a skill tells you to delete, e.g. `verification-findings.md` and the task's `.agents/plans/` file at Finalize). Unintended change to any file → stop, report what changed + the commands that did it, wait; ✗fix_silently/report_as_planned.
 - SECRETS: ✗secrets/tokens/keys/private_ids in code, logs, commits, output.
 - GATE: One task/phase per session; start only if prerequisites marked done in work-log.
 - REVIEW: files changed → after local checks, before HANDOFF, every time, without being asked, run one review step: any change outside `docs/`, `.agents/` and `*.md` → `verify-changes` skill (independent subagent that reads and runs tests; records the result with `save-progress`); only docs, `.agents/` or `*.md` → `reviewer` skill. Its output goes into HANDOFF unedited. Both end with `.agents/scripts/review-gate.sh --mark`; a Stop hook (`.devin/hooks.v1.json` → `review-gate.sh`) blocks finishing while changes are unreviewed.
