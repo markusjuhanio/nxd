@@ -14,23 +14,23 @@
 **Evidence**:
 - Verified: script + docs content — file reads/edits this session.
 - Verified: arg handling and match logic — stub test this session (macOS grep lacks `-P`; field extraction runs on the server's GNU grep, unchanged from before).
-- Unverified: runtime on server — owner runs `who-ecs <ip>/32` after deploy.
+- Verified: runtime on server — owner ran `deploy` → `repo: 39cdd68 · deployed: 39cdd68`, `file-check accept`, `who-ecs 10.200.7.1/32` → `nxd nxd_public default Default,p_nxd_public_default,ad_nxd`.
 
 **Execution Rules**: None changed
 
 **Current Status / TODOs**:
 - [x] Implement `/32` acceptance + docs
-- [ ] Owner: commit, push, deploy + `who-ecs <ip>/32` check on server
+- [x] Owner: commit, push, deploy + `who-ecs <ip>/32` check on server
 
 **Blockers**: None
 
-**Files Modified**: dns/scripts/users/who-ecs.sh, dns/scripts/system/commands.sh, docs/ki/dns/05-monitoring-and-cli.md, docs/manual/01-manual.md, docs/manual/02-reference.md, docs/work-log.md
-**Git Context**: None yet (uncommitted)
+**Files Modified**: dns/scripts/users/who-ecs.sh, dns/scripts/system/commands.sh, docs/ki/dns/05-monitoring-and-cli.md, docs/manual/01-manual.md, docs/manual/02-reference.md, docs/work-log.md, docs/work-log-archive/2026-11.md
+**Git Context**: 39cdd68 accept /32 suffix in who-ecs lookup
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (39cdd68)
+**Deployed**: Yes (39cdd68, owner `deploy` output)
+**Status**: Done
 
 ## [2026-11-09 21:44] [nxd] [main] KI sync: evidence script, SSH conf split, dnsdist apt source
 
