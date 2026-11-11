@@ -55,7 +55,7 @@ description: >-
    **Blockers**: <any blockers or dependencies; "None" if none>
 
    **Files Modified**: <list of files changed in this session, if any>
-   **Plan**: <path of this task's plan file (e.g. `.agents/plans/2026-11-11-who-ecs-cidr.md`), or "None">
+   **Plan**: <path of this task's plan file (e.g. `.agents/plans/2026-11-11-login-refactor.md`), or "None">
    **Git Context**: <relevant commit hashes, branch info, or "None if no commits">
 
    **Verification Status**: <check verification-findings.md and set to "Not Verified", "Verified - No Issues", "Verified - Issues Found", or "N/A">
