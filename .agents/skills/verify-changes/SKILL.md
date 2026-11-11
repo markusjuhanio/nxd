@@ -8,15 +8,25 @@ description: >-
 
 # Verify Code Changes
 
+## Ground rules (read first)
+
+- The lists in steps 3 and 5 are prompts, not requirements. Pick the items by the domain of the changed files, skip the ones that cannot apply to that code, and do not mention skipped items in the report:
+  - `dns/`: bash, Lua (dnsdist), config files, one HTML template. Shell and config bugs, command injection, secrets, file permissions. Not SQL injection, event listeners or circular references.
+  - `api/` (planned: Node.js, Fastify, TypeScript, SQLite): input validation (a schema on every route), authentication and ownership checks (an account reaches only its own users and profiles), SQL and command injection (arguments passed to root scripts), session cookies, CSRF and CORS, secrets or customer domain names in logs, unhandled promise rejections, new dependencies and the lock file.
+  - `clients/` (planned: web frontend): XSS (raw HTML binding, bypassed sanitizing), secrets or tokens in browser storage or the bundle, subscriptions, listeners and timers that are never cleaned up, API errors that are not handled.
+  - `docs/`, `.agents/`: facts, duplicates and language (Repo Checklist), no code checks.
+- Rules for `api/` and `clients/` come from their KI modules (`docs/ki/api/`, `docs/ki/clients/`) once those exist; until then from `docs/plans/api-v1.md`. Do not invent conventions the KIs or the plan do not state.
+- A finding needs a changed line you read this session (file:line) and a concrete way it goes wrong. No finding without both.
+- "No issues found" is a valid result. Never pad the report with generic advice, style opinions or praise to look thorough.
+- Read-only apart from the findings file: do not fix anything while verifying.
+
 ## Procedure
 
 1. **Identify Changes**:
    - Check for staged changes first: `git diff --staged --name-status`
    - If staged changes exist, verify those (user is about to commit)
-   - If no staged changes, check for recent commits on current branch:
-     - Get current branch: `git branch --show-current`
-     - Check commits not on main/master: `git log main..HEAD --name-status` (or compare to origin)
-     - If unpushed commits exist, verify those
+   - If the owner names a commit or range, verify exactly that (`git show <hash>`, `git diff <a>..<b>`)
+   - If no staged changes, check unpushed commits: `git fetch -q && git log origin/main..HEAD --name-status` (this repo commits straight to main, so `main..HEAD` is always empty)
    - If no staged changes and no recent commits, check unstaged changes: `git diff --name-status`
    - If still no changes detected, ask the user which files/directories to verify
    - Report to user what changes are being verified (staged commits, unstaged, etc.)
@@ -59,7 +69,16 @@ description: >-
      - Growing caches without cleanup
      - Timer/cleanup handlers not cleared
 
-4. **Verify Code Style**:
+4. **Repo Checklist** (bugs that have happened here):
+   - New or moved file that must reach the server → a line in `dns/manifest` (owner, mode, action), and the manifest ends with a newline
+   - New command → `dns/links` and the `commands` list; behavior change → `commands` text updated
+   - Script messages lowercase, prompts `(y/n)` (`docs/ki/conventions.md`)
+   - No secrets in the diff: real DoH paths, DoT names, tokens, keys, emails (grep long hex strings)
+   - Docs changes (`docs/manual/`, `docs/ki/`): each changed fact checked against code (file:line); no section that duplicates an existing one; Finnish grammar in the manual (rules in the `update-docs` skill)
+   - Behavior change without matching KI/manual update → finding (Low)
+   - `api/` or `clients/` change: new dependency only if the task asked for it (`docs/workflow.md` CODE: ✗unrequested_deps), lock file updated in the same change, no `node_modules/` or `dist/` in the diff
+
+5. **Verify Code Style**:
    - Examine existing codebase patterns in related files
    - Check consistency with:
      - Naming conventions (variables, functions, classes)
@@ -70,7 +89,7 @@ description: >-
      - Code structure and organization
    - Identify any violations of the established style
 
-5. **Verify Findings**:
+6. **Verify Findings**:
    - For each potential issue, re-read the relevant code sections
    - Check for mitigating factors:
      - Related code that handles the concern
@@ -83,13 +102,14 @@ description: >-
    - Adjust severity if the actual impact is lower than initially assessed
    - Ensure findings are real issues, not misunderstandings of the code
    - **CRITICAL**: For any bug, memory leak, or runtime issue, attempt to reproduce it:
-     - Create a minimal test case if feasible
+     - Create a minimal test case if feasible, in a temp directory with stubbed commands
+     - Never run scripts that change a system (`deploy.sh`, user/profile scripts, anything with `sudo`, `systemctl`, `ufw`, `pihole`); use `bash -n`, `shellcheck` if installed, or the stub test
      - Run the code or test to verify the issue actually occurs
      - Only report findings that can be demonstrated to exist
      - If reproduction is not possible (e.g., requires specific environment), clearly state this limitation
 
-6. **Generate Findings Report**:
-   - Create a markdown file named `verification-findings.md` in the project root
+7. **Generate Findings Report**:
+   - Create a markdown file named `verification-findings.md` in the project root (git-ignored; never commit it)
    - Structure the report as follows:
 
    ```markdown
@@ -130,19 +150,18 @@ description: >-
    - **Current Code**: <ref_snippet>
    - **Suggested Change**: <minimal, simple correction>
 
-   ## Positive Findings
-   - <any good practices observed>
-   - <well-implemented features>
+   ## Checked Without Findings
+   - <file or checklist point you went through> (facts only, no praise; this shows coverage)
    ```
 
-7. **Severity Guidelines**:
+8. **Severity Guidelines**:
    - **Critical**: Security vulnerabilities, data loss risks, crashes
    - **High**: Memory leaks, major bugs, significant regressions
    - **Medium**: Minor bugs, edge cases, potential issues
    - **Low**: Code quality improvements, minor style issues
    - **Style**: Pure formatting/naming inconsistencies
 
-8. **Output Confirmation**:
+9. **Output Confirmation**:
    - Report the number of issues found by severity
    - Provide the path to the findings file
    - Briefly highlight the most critical issues
@@ -156,7 +175,7 @@ description: >-
 - Provide actionable, specific suggestions for each issue
 - Consider the context and intent of changes when flagging issues
 - If no issues are found, still generate a report stating "No issues found"
-- Include both positive and negative findings to give balanced feedback
+- List what you checked without findings, so the owner sees the coverage; do not add praise
 - ALWAYS verify findings before reporting to avoid false positives
 - Check for related code, framework behaviors, and intentional design choices
 - When suggesting fixes, keep them minimal and simple - avoid over-engineering solutions

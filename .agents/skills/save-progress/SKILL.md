@@ -19,7 +19,7 @@ description: >-
 
 2. **Determine Entry Header**:
    - Format: `## [YYYY-MM-DD HH:MM] [repo] [branch] <brief title>`
-   - Use current date/time
+   - Date and time from `date '+%F %H:%M'` (never guess)
    - Detect repo name from current directory (e.g., `nxd`)
    - Detect current git branch with `git rev-parse --abbrev-ref HEAD`
    - Create a concise, descriptive title for the work
@@ -75,10 +75,12 @@ description: >-
 
 5. **Write to Work Log**:
    - Read the current `docs/work-log.md` to understand the latest entry
-   - Add the new entry at the top of the file (newest first)
+   - Same task as the newest entry (same objective, work continues): update that entry in place (new time in the header, merged Walkthrough, Evidence and TODOs) instead of adding a second entry for it. New task: add the new entry at the top of the file (newest first)
+   - Never copy an open `[ ]` item into two entries
    - Keep current state only (`docs/workflow.md` LOG): finished entries are archived, not deleted (step 6)
    - Preserve the exact formatting (spacing, bolding, list style)
    - Ensure markdown syntax is valid
+   - No secrets: never write real DoH paths, DoT names, download links, tokens, passwords, keys or emails; describe them ("rotated the DoH path of profile X")
 
 6. **Archive Finished Entries** (keeps `docs/work-log.md` short, ~150 lines):
    - Run `.agents/scripts/archive-work-log.sh` (dry run). It lists entries with no open `- [ ]` item, except the newest entry

@@ -18,5 +18,5 @@ description: >-
 1. Inspect staged changes: `git diff --staged --name-status` and `git diff --staged`.
    If nothing is staged, use the unstaged changes instead (`git status --short`, `git diff`).
 2. Match the repo's style from `git log --oneline -10` (short, imperative, lowercase, e.g. `add ...`, `fix ...`, `update ...`).
-   Subject 50–72 characters. No fluff or explanation.
+   Subject 50–72 characters at most, one line: no body, no trailers (`Co-Authored-By` etc.). No fluff or explanation.
 3. Output ONLY the raw commit message line: no commentary, code blocks, backticks, headings or announcements before or after it.

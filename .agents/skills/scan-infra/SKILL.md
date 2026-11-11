@@ -8,10 +8,19 @@ description: >-
 
 # Scan Infrastructure
 
+## Ground rules (read first)
+
+- Read-only: never change files, never run commands on the server. If a finding needs server output, write the exact command for the owner under Evidence ("Not confirmed").
+- Read `docs/ki/dns/README.md` and `docs/ki/dns/03-security-and-networking.md` before flagging anything; a setting the KIs describe as intentional is not a finding unless you show a concrete way to abuse it.
+- Threat model: a private, closed DNS service (owner's family only, see `docs/legal-checklist.md`), reachable from the internet over DoH/DoT; secret paths/names act as the credentials. Pi-hole listens on loopback and the LAN address, unbound on loopback only (`docs/ki/dns/01-architecture-and-flow.md`); neither is reachable from the internet, so "open recursion" checks apply to dnsdist's front only.
+- When `api/` or `clients/` exist (planned in `docs/plans/api-v1.md`: Node.js + Fastify API, web frontend), read their KI index too and scan them as a web application: login and sessions, the sudo boundary between the API user and root scripts, dependencies (`npm audit` output from the owner or the lock file), HTTP headers and CORS. Until their code is in the repo, do not report findings about them.
+- Never quote a secret value in the report or chat (tokens, passwords, keys, DoH paths, DoT names): give file:line and the variable name, value masked.
+- The checklists below are prompts, not requirements. Do not report a generic item as a finding just because it is missing; report it only with a concrete risk in this setup. Do not recommend obsolete options (e.g. `Protocol 2` in sshd, `MemoryLimit=`; use `MemoryMax=`).
+
 ## Procedure
 
 1. **Discover Infrastructure Components**:
-   - Scan project root for infrastructure directories (dns/, api/, frontend/, etc.)
+   - Scan project root for infrastructure directories (dns/, api/, clients/, etc.)
    - Identify configuration files by type:
      - Firewall: ufw/*.rules, iptables*, nftables*
      - SSH: ssh/sshd_config, ssh/ssh_config
@@ -39,7 +48,6 @@ description: >-
    - Verify key-based authentication is enabled (PubkeyAuthentication yes)
    - Check for non-standard SSH port (not 22, or firewall-restricted)
    - Verify allowed users/groups are restricted
-   - Check for protocol 2 only (no legacy SSH-1)
    - Verify X11 forwarding is disabled
    - Check for unused SSH features disabled (AgentForwarding, etc.)
 
@@ -47,7 +55,7 @@ description: >-
    - Check for rate limiting on queries
    - Verify recursion is restricted to trusted clients
    - Check for DNSSEC validation enabled
-   - Look for query logging enabled
+   - DNS query logging must stay off (privacy: `dns.queryLogging false`, `misc.privacylevel 3`, no query database). Logging turned on is the finding; missing query logs are not
    - Verify cache limits are reasonable
    - Check for response rate limiting (RRL)
    - Verify access control lists (ACLs) are defined
@@ -65,7 +73,7 @@ description: >-
 6. **Scan Systemd Services**:
    - Check for service isolation (PrivateTmp, NoNewPrivileges, etc.)
    - Verify services run as non-root users
-   - Check for resource limits (MemoryLimit, CPUQuota)
+   - Check for resource limits (MemoryMax, CPUQuota)
    - Look for exposed service sockets (should be restricted)
    - Verify services don't have unnecessary capabilities
    - Check for file system read-only mounts where appropriate
@@ -81,7 +89,7 @@ description: >-
 8. **Scan for Existing Bugs in Code**:
    - Check shell scripts for common issues:
      - Unquoted variables leading to word splitting
-     - Missing error handling (set -euo pipefail)
+     - A command whose failure goes unnoticed and causes harm (missing `set -e` alone is not a finding: scripts here choose `set -e`, `set -u` or explicit `|| exit` on purpose)
      - Insecure temporary file usage
      - Command injection risks
    - Check configuration parsers for:
@@ -102,14 +110,13 @@ description: >-
    - Check for executable permissions on scripts that shouldn't be
    - Verify sensitive directories have restricted access
 
-9. **Scan Deployment Scripts**:
+10. **Scan Deployment Scripts**:
    - Check deploy.sh for security issues
    - Verify validation steps exist before applying changes
    - Check for rollback mechanisms
    - Look for hardcoded credentials in scripts
-   - Verify shell scripts use safe practices (set -euo pipefail)
 
-10. **Verify Findings**:
+11. **Verify Findings**:
    - For each potential finding, re-read the relevant configuration files or code
    - Check for mitigating factors that weren't initially considered:
      - System-level configurations not in the repo (e.g., /etc/unbound/unbound.conf.d/*)
@@ -123,13 +130,13 @@ description: >-
    - Adjust severity if the risk is lower than initially assessed
    - Ensure findings are specific and actionable, not speculative
    - **CRITICAL**: For actionable findings, attempt to verify where possible:
-     - Test configuration syntax if tools are available (e.g., `sshd -t`, `unbound-checkconf`, `caddy validate`)
+     - Test configuration syntax only against the repo file (e.g. `bash -n <script>`, `unbound-checkconf <file>`). The local machine's own config (`sshd -t` without `-f`) says nothing about the server
      - Check if the finding is actually exploitable in the operational context
      - Verify that proposed remediation would not break functionality
      - Only report findings that represent real security concerns or bugs, not theoretical ones
 
-11. **Generate Security Report**:
-    - Create markdown file named `security-scan-findings.md` in project root
+12. **Generate Security Report**:
+    - Create markdown file named `security-scan-findings.md` in project root (git-ignored; never commit it)
     - Structure report as:
 
     ```markdown
@@ -168,20 +175,18 @@ description: >-
     - **Description**: <security best practice recommendation or code improvement>
     - **Suggestion**: <optional improvement>
 
-    ## Positive Security Practices
-    - <good security practices observed>
-    - <properly hardened components>
-    - <well-written code>
+    ## Controls Confirmed
+    - <control read this session> — <file:line> (facts only, one line each, no praise; omit the section if empty)
     ```
 
-12. **Severity Guidelines**:
+13. **Severity Guidelines**:
     - **Critical**: Remote code execution, world-open critical ports, hardcoded secrets, disabled security controls, exploitable bugs
     - **High**: Weak authentication, unnecessary exposures, missing critical hardening, weak crypto, serious bugs
-    - **Medium**: Suboptimal configurations, missing logging, overly permissive rules, minor bugs
+    - **Medium**: Suboptimal configurations, missing security logging (not DNS query logging, which is off on purpose), overly permissive rules, minor bugs
     - **Low**: Minor hardening opportunities, documentation gaps, code quality issues
     - **Info**: Best practice recommendations, optional improvements
 
-13. **Output Confirmation**:
+14. **Output Confirmation**:
     - Report number of findings by severity
     - Provide path to findings file
     - Highlight most critical issues
@@ -191,9 +196,9 @@ description: >-
 
 - Always read the actual configuration files to understand context before flagging issues
 - Use ref_snippet tags to reference specific problematic lines
-- Consider the threat model (this appears to be a public DNS server)
+- Consider the threat model in Ground rules
 - Distinguish between requirements and recommendations
-- If no security issues found, still generate a report stating "No critical or high severity issues found"
+- If no security issues found, still generate a report stating "No critical or high severity issues found". A short report is a valid result: never pad it with generic checklist items to look thorough
 - Focus on actionable findings with clear remediation steps
 - Respect the operational context - some "insecure" settings may be intentional
 - ALWAYS verify findings before reporting to avoid false positives
