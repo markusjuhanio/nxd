@@ -37,5 +37,5 @@ Wrap-up:
   1. improve the docs for the weak topics
   2. retest the weak topics now
   3. nothing
-- If I choose 1: switch to the `update-docs` skill and follow its rules. Improve the existing section for each weak topic (clearer wording, a worked example); only facts confirmed from code, KIs or the owner docs during the quiz, never from memory. Do not shorten or remove anything unless I ask for it, and never touch instructions, commands, paths, steps, limits or warnings, or the protected files listed in `docs/ki/conventions.md` → Owner docs. Show the changed sections and propose a commit message (`docs/ki/conventions.md` → Git).
+- If I choose 1: switch to the `update-docs` skill and follow its rules. Improve the existing section for each weak topic (clearer wording, a worked example); only facts confirmed from code, KIs or the owner docs during the quiz, never from memory. Do not shorten or remove anything unless I ask for it, and never touch instructions, commands, paths, steps, limits or warnings, or the files listed under "No style rewrites by `test-me`" in `docs/ki/conventions.md` → Owner docs. Show the changed sections and propose a commit message (`docs/ki/conventions.md` → Git).
 - Keep answers short and clear.

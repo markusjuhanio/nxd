@@ -69,7 +69,7 @@ Project facts the rules and skills rely on. Skills read these sections by name: 
   - Where changes land: new command → `02-reference.md` `## Komennot` and the `01-manual.md` command tables; new file → `02-reference.md` `## Tiedostot`; changed limit → `02-reference.md` `## Rajat` and `01-manual.md` section 2.2; new check warning → `03-troubleshooting.md`.
   - Finnish grammar check example: "jos jokin … epäonnistuu", not "mikään".
   - External software order from source only, e.g. Pi-hole's CNAME check runs on the upstream answer, not before unbound.
-- Protected files (`test-me` never improves them): `04-incident.md`, `05-recovery.md`.
+- No style rewrites by `test-me` (only `test-me`'s wording and example improvements skip these; every factual update from code or KI changes goes in as usual): `04-incident.md`, `05-recovery.md`.
 
 ## Threat model
 

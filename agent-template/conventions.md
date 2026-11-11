@@ -50,7 +50,7 @@ Project facts the rules and skills rely on. Skills read these sections by name: 
 - Files and what each holds: TODO.
 - Style: TODO (e.g. concise, worked examples, commands in copyable code blocks).
 - Extra rules (on top of `update-docs`): TODO or `none` (e.g. which file gets details, where each kind of change lands).
-- Protected files (`test-me` never improves them): TODO or `none`.
+- No style rewrites by `test-me` (only `test-me`'s wording and example improvements skip these; every factual update from code or KI changes goes in as usual): TODO or `none`.
 
 ## Threat model
 
