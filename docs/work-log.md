@@ -41,7 +41,7 @@
 - `api/`/`clients/` still plan-only (`docs/plans/api-v1.md`); master index already lists them Planned. No edits needed.
 
 **Current Status / TODOs**:
-- [ ] Owner: verify KI edits from `8f9b0d3` match intent (carried over).
+- [x] Owner: verify KI edits from `8f9b0d3` match intent (carried over).
 - [x] Docs split 2026-11-10 (folder `docs/manual/` since the same evening): `01-manual.md` is now a short quick reference (owner's draft, language and facts corrected against the code); the old content moved unchanged to `02-reference.md`, `03-troubleshooting.md`, `04-incident.md`, `05-recovery.md` and `06-technologies.md` (headings promoted, cross-references fixed). Fixed on the way: `add-user` creates only the default profile (not default + none), dnsdist version no longer named. `update-docs` skill, KI README and conventions updated
 
 **Blockers**: None
@@ -76,7 +76,6 @@
 - [x] Test `collect-evidence.sh` on the server from the Mac copy (scp → `ssh -t … sudo bash /tmp/collect-evidence.sh` → rsync → `shasum -a 256 -c` → delete from /dev/shm and /tmp), following manual "Epäilty murto" step 3; check that the package opens and has state/, files/ and MANIFEST.sha256
 - [ ] Pro subscription: "coming soon" note on the page only once decided; needs a business (toiminimi), payments, privacy text for accounts; API and frontend (`app.nxd.fi`) as their own project Lists checked 2026-11-07: all allow paid use (GPL-3.0, MIT, Unlicense); URLhaus removed.
 - [ ] Idea, with app.nxd.fi / Pro: per-profile stats longer than 90 days as monthly totals (e.g. 13 months; daily rows still 90 days), privacy text updated at the same time
-- [ ] Internet outages almost daily (2026-11-02, -03, -04 17:55, -05 10:15–10:20, -06 09:50–10:25 and 12:25): WAN drops first, about 85 s later the mini's LAN link drops for 6 s (09:51:49, 12:26:48; modem's own reaction, kernel `enp9s0: Link is down`); longer LAN drops 10:22:59–10:25:06 and 11:07:29–11:11:12 were the owner restarting the modem, which brings the internet back; the 09:50 outage did not recover by itself in 35 min. Next: modem log / ISP with these times. Side note: `ata1: hard resetting link` 11:22:21 (one SATA reset on the mini; watch for more, then SMART)
 - [ ] DPA template for business customers (account totals only by default): deferred by owner until the first business customer (base: EU standard contractual clauses 2021/915, GDPR Art. 28)
 - [ ] Add future domains (`api`, `frontend`) when implemented
 - [ ] VPS move: public page to the root `nxd.fi`, DNS stays on `dns.nxd.fi` (DoH, DoT `*.dns.nxd.fi`, profile downloads); download links on the page become absolute `https://dns.nxd.fi/p-...`; drop DynHost (static IP)
