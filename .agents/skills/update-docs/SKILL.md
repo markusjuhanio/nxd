@@ -28,6 +28,9 @@ The owner docs are read on both phone and Mac. Files (2026-11-10 split):
 - Structure: keep the existing files, section order and headings. Details go to `02-reference.md`; `01-manual.md` stays short and is updated only when a command, workflow or component summary changes. Add a section only for something new (e.g. a new domain like `api/` or `clients/admin/`); place it next to the related section.
 - Edits: minimal and section-scoped. Change only what the code or KIs changed; do not reword sections that are still correct.
 - Every file starts with the file list line; keep it in sync if a file is added.
+- No duplicates: before writing, grep all six files for the topic's key terms (command names, group prefixes, config keys). If the topic already has a section, extend or fix that section; never add a parallel list or section that repeats it. New text goes at the end of the related section, never between paragraphs that belong together.
+- Order and behavior of external software (Pi-hole, dnsdist, unbound, Caddy): state a sequence or rule only if it is in the source, a KI, or the existing manual. Do not reconstruct it from memory (e.g. Pi-hole's CNAME check runs on the upstream answer, not before unbound).
+- Terms: use the names of the installed versions (Pi-hole v6: allow/deny list, not whitelist/blacklist).
 
 ## Procedure
 
@@ -40,4 +43,5 @@ The owner docs are read on both phone and Mac. Files (2026-11-10 split):
    - No secrets (grep the diff for long hex strings and real-looking tokens).
    - Markdown tables: a `|` inside a cell is escaped as `\|`.
    - `git diff docs/manual/` contains only the intended changes.
+   - Re-read every changed paragraph in full: Finnish grammar and typos (e.g. "jos jokin … epäonnistuu", not "mikään"), labels that match their content, and no sentence elsewhere in the same section that now contradicts the new text.
 5. Report: changed sections (one line each), and Unverified items with how the owner can check them. Do not paste the manual.

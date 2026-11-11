@@ -35,6 +35,8 @@ Wrap-up:
 - **Sync manual**: Analyze which topics I answered well vs poorly and update the owner docs in `docs/manual/`, following the rules of the `update-docs` skill (Finnish only, every fact checked from a KI or source file read this session, no secrets):
   - Answered well (score ≥ 8/10): you may shorten the *explanation* of that topic in `06-technologies.md` (it is intuitive to me). Never remove instructions, commands, paths, steps, limits or warnings, and never edit `04-incident.md` or `05-recovery.md` on this basis: they are needed exactly when the topic is not in my head.
   - Answered poorly (score < 7/10): expand the explanation with clearer wording and a worked example, in `06-technologies.md` for how things work and in `02-reference.md` or `03-troubleshooting.md` for this setup's details. Keep `01-manual.md` short.
+  - Expanding means improving the existing section for that topic (find it first with grep across `docs/manual/`); do not add a new section or list that repeats one that already exists.
+  - Only write facts confirmed during the quiz from code, KIs or the manual. A point I got wrong is a sign the docs may be unclear, not a licence to write from memory.
   - Goal: the docs stay complete for operations, and the explanations focus on what I don't already know.
   - Show the changed sections and propose a commit message before pushing (repo rules).
 - Keep answers short and clear.
