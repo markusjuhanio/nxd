@@ -1,3 +1,34 @@
+## [2026-11-11 10:36] [nxd] [main] fix evidence script sha256 path
+
+**Objective & Rationale**: test collect-evidence.sh on server per manual, fix .sha256 path issue for local verification
+
+**Implementation Plan Summary**: run script from Mac copy, verify output, fix sed command to remove only the path prefix
+
+**Walkthrough Summary**: tested script successfully, found .sha256 had absolute path, fixed sed command to preserve checksum, retested and verified
+
+**Evidence**:
+- Verified: script runs on server, creates 178M package with state/, files/, MANIFEST.sha256 — owner provided output
+- Verified: sha256 verification fails with absolute path, succeeds after fix — owner provided output
+- Verified: fixed sed command `sed 's|  /dev/shm/|  |'` preserves checksum — owner retested successfully
+
+**Execution Rules**: None changed
+
+**Current Status / TODOs**:
+- [x] Test collect-evidence.sh on server from Mac copy
+- [x] Fix .sha256 path for local verification
+- [x] Verify fix works
+- [x] Update work-log
+
+**Blockers**: None
+
+**Files Modified**: dns/scripts/system/collect-evidence.sh, docs/work-log.md
+**Git Context**: aa51f75 fix evidence script sha256 path for local verification
+
+**Verification Status**: N/A (no verification-findings.md)
+**Pushed**: Yes (aa51f75)
+**Deployed**: Not needed (docs-only change)
+**Status**: Done
+
 ## [2026-11-09 22:10] [nxd] [main] KI sync re-audit: no drift
 
 **Objective & Rationale**: `/sync-kis` re-run after `8f9b0d3`; verify no code changes landed since the last sync.
