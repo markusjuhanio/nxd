@@ -1,0 +1,14 @@
+{
+  "Stop": [
+    {
+      "matcher": "",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "\"$DEVIN_PROJECT_DIR/.agents/scripts/review-gate.sh\"",
+          "timeout": 15
+        }
+      ]
+    }
+  ]
+}

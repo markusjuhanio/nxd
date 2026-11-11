@@ -12,6 +12,7 @@ Yksi lähde: kun parannat skilliä nxd:ssä, parannus kulkee mukana seuraavaan p
 | `docs/workflow.md` | `docs/workflow.md` |
 | `.agents/skills/` | `.agents/skills/` |
 | `.agents/scripts/` | `.agents/scripts/` |
+| `.devin/hooks.v1.json` | `.devin/hooks.v1.json` (Devin: Stop-hook, joka pakottaa reviewerin) |
 | `agent-template/conventions.md` | `docs/ki/conventions.md` |
 | `agent-template/ki-README.md` | `docs/ki/README.md` |
 | `agent-template/work-log.md` | `docs/work-log.md` |
@@ -24,6 +25,7 @@ UUSI=~/projects/uusi
 mkdir -p "$UUSI/docs/ki" "$UUSI/.agents"
 cp -n AGENTS.md "$UUSI/" && cp -n docs/workflow.md "$UUSI/docs/"
 cp -Rn .agents/skills .agents/scripts "$UUSI/.agents/"
+mkdir -p "$UUSI/.devin" && cp -n .devin/hooks.v1.json "$UUSI/.devin/"
 cp -n agent-template/conventions.md "$UUSI/docs/ki/conventions.md"
 cp -n agent-template/ki-README.md "$UUSI/docs/ki/README.md"
 cp -n agent-template/work-log.md "$UUSI/docs/work-log.md"

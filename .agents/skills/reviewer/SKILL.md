@@ -3,7 +3,7 @@ name: reviewer
 description: >-
   Independent review of a change before telling the owner the work is done. Hands the task goal
   and the changed files to a read-only subagent that did not see how the work was done.
-  Use in Planned mode before HANDOFF, or when the owner asks for a review.
+  Use whenever files changed, before HANDOFF (docs/workflow.md REVIEW), or when the owner asks for a review.
 ---
 
 # Reviewer
@@ -18,7 +18,8 @@ The point is independence: the reviewer gets the goal and the changed files, not
    - Do not pass your plan, explanations or conclusions.
 2. If the tool supports subagents, start one read-only subagent (in Devin: `subagent_explore`) with the goal, the file list and the Reviewer prompt below, word for word.
 3. No subagent support: do the review yourself with the Reviewer prompt, and write in HANDOFF "review not independent (no subagent)".
-4. Put the reviewer's output in HANDOFF unedited. Do not argue with a finding there; if you disagree, add one line under it with file:line evidence.
+4. Record the review: `.agents/scripts/review-gate.sh --mark` (the Stop hook then lets you finish). Edit any file after this → review again.
+5. Put the reviewer's output in HANDOFF unedited. Do not argue with a finding there; if you disagree, add one line under it with file:line evidence.
 
 ## Reviewer prompt
 

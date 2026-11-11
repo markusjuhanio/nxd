@@ -9,3 +9,4 @@ dist/
 verification-findings.md
 security-scan-findings.md
 .agents/plans/
+.agents/.review-ok
