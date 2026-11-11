@@ -1,7 +1,8 @@
 #!/bin/bash
 # Review gate for the agent's Stop hook (.devin/hooks.v1.json).
 # Blocks the agent from finishing its turn while the working tree has changes that the
-# `reviewer` skill has not reviewed. The reviewer skill runs `--mark` after a review,
+# review step (docs/workflow.md REVIEW: `verify-changes` for code/config, `reviewer` for
+# docs, .agents/ and *.md) has not covered. The review step runs `--mark` after a review,
 # which stores a fingerprint of the reviewed changes in .agents/.review-ok (git-ignored).
 # Work-log files are left out, so save-progress alone never triggers a review.
 # Usage: review-gate.sh          (Stop hook: reads the hook JSON on stdin)
@@ -42,5 +43,12 @@ if printf '%s' "$input" | grep -Eq '"stop_hook_active"[[:space:]]*:[[:space:]]*t
 changed || exit 0
 [ -f "$MARK" ] && [ "$(cat "$MARK")" = "$(fingerprint)" ] && exit 0
 
-printf '%s\n' '{"decision": "block", "reason": "The working tree has changes that the reviewer skill has not reviewed. Run the `reviewer` skill now (it records the review with .agents/scripts/review-gate.sh --mark), then end with the HANDOFF per docs/workflow.md, including the Review line. If you are only asking the owner a question mid-task (HALT), say so in one line and stop."}'
+# code/config changes need verify-changes; docs, .agents/ and *.md changes need the reviewer
+step=reviewer
+while IFS= read -r line; do
+  p=${line:3}; p=${p##* -> }; p=${p#\"}; p=${p%\"}
+  case "$p" in docs/*|.agents/*|*.md) ;; *) step=verify-changes ;; esac
+done < <(git status --porcelain -- . "${EXCLUDE[@]}")
+
+printf '{"decision": "block", "reason": "The working tree has changes that have not been reviewed. Run the `%s` skill now (docs/workflow.md REVIEW; it ends with .agents/scripts/review-gate.sh --mark), then end with the HANDOFF, including the Review line. If you are only asking the owner a question mid-task (HALT), say so in one line and stop."}\n' "$step"
 exit 0

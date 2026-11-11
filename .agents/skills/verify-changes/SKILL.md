@@ -1,8 +1,9 @@
 ---
 name: verify-changes
 description: >-
-  Verify code changes for bugs, regressions, memory leaks, security vulnerabilities,
-  and code style compliance. Outputs findings as a markdown file with reproduction steps,
+  Review and verify code or config changes (goal match, bugs, regressions, security, style) in an
+  independent subagent that can run tests. The review step for any change outside docs/, .agents/ and *.md
+  (docs/workflow.md REVIEW). Outputs findings as a markdown file with reproduction steps,
   suggested fixes, and style violations.
 ---
 
@@ -12,7 +13,7 @@ description: >-
 
 The agent that made the change should not verify it: it shares the assumptions it made while working.
 
-- **You made the change in this session:** do not verify it yourself. If the tool has a subagent that can run commands (in Devin: `subagent_general`), start it in the foreground with only: the task goal (one or two lines), the changed files (`git status --short`), and this instruction, word for word: "You are the verifier. Read `.agents/skills/verify-changes/SKILL.md` and follow its Ground rules and Procedure exactly; skip the section 'Run it independently'. Do not edit any file except `verification-findings.md`; tests run only in a temp copy (`docs/workflow.md` TESTS)." Then give the owner its report unedited and run the `save-progress` skill to record the Verification Status.
+- **You made the change in this session:** do not verify it yourself. If the tool has a subagent that can run commands (in Devin: `subagent_general`), start it in the foreground with only: the task goal (one or two lines), the changed files (`git status --short`), and this instruction, word for word: "You are the verifier. Read `.agents/skills/verify-changes/SKILL.md` and follow its Ground rules and Procedure exactly; skip the section 'Run it independently'. Do not edit any file except `verification-findings.md`; tests run only in a temp copy (`docs/workflow.md` TESTS)." Then give the owner its report unedited, run the `save-progress` skill to record the Verification Status, and record the review: `.agents/scripts/review-gate.sh --mark` (the Stop hook then lets you finish; edit any file after this → verify again).
 - **No such subagent:** tell the owner to run this skill in a new session (ideally with a different model), and stop.
 - **You are the verifier subagent, or this session did not make the change:** skip this section and continue below.
 
@@ -23,6 +24,7 @@ The agent that made the change should not verify it: it shares the assumptions i
   - Backend or API code: input validation on every entry point, authentication and ownership checks (a user reaches only their own data), SQL and command injection, sessions, CSRF and CORS, secrets or personal data in logs, unhandled errors and promise rejections, new dependencies and the lock file.
   - Frontend code: XSS (raw HTML binding, bypassed sanitizing), secrets or tokens in browser storage or the bundle, subscriptions, listeners and timers that are never cleaned up, API errors that are not handled.
   - `docs/`, `.agents/`: facts, duplicates and language (Repo Checklist), no code checks.
+- Goal check first: the change does what the task goal asks, and nothing extra. For every input the goal names, trace the code path and test it where you can, including combinations and order of inputs (an early `exit` or `return` can skip a later check). A behavior you could only trace, not run, goes under Evidence as not reproduced, with the exact command for the owner.
 - Domain rules come from that domain's KI modules (`docs/ki/<domain>/`) and `docs/ki/conventions.md`. Do not invent conventions the KIs do not state.
 - A finding needs a changed line you read this session (file:line) and a concrete way it goes wrong. No finding without both.
 - "No issues found" is a valid result. Never pad the report with generic advice, style opinions or praise to look thorough.
@@ -173,7 +175,7 @@ The agent that made the change should not verify it: it shares the assumptions i
    - Briefly highlight the most critical issues
    - Ask if the user wants to proceed with fixes
    - Note that this verification-findings.md file is used by save-progress to set the Verification Status (and by its Finalize procedure, which deletes it)
-   - Verifier subagent: stop here; the parent records the result. Otherwise run the `save-progress` skill now to record the Verification Status
+   - Verifier subagent: stop here; the parent records the result. Otherwise run the `save-progress` skill now to record the Verification Status, then `.agents/scripts/review-gate.sh --mark`
 
 ## Notes
 

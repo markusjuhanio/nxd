@@ -3,7 +3,8 @@ name: reviewer
 description: >-
   Independent review of a change before telling the owner the work is done. Hands the task goal
   and the changed files to a read-only subagent that did not see how the work was done.
-  Use whenever files changed, before HANDOFF (docs/workflow.md REVIEW), or when the owner asks for a review.
+  Use when only docs, .agents/ or *.md files changed, before HANDOFF (docs/workflow.md REVIEW), or when the owner asks.
+  Code and config changes use verify-changes instead, which also covers this review.
 ---
 
 # Reviewer
