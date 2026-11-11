@@ -12,56 +12,23 @@
 
 **Evidence**:
 - Verified: regex behavior and end-to-end lookup — stub test this session (macOS grep lacks `-P`; production Debian/GNU grep unchanged).
-- Verified: runtime on server — pending owner deploy + `who-ecs` check.
+- Verified: runtime on server — owner `deploy` applied `72d036f` (`deployed 72d036f`), `file-check accept`, `who-ecs 10.200.7.999` → `not an ECS address: 10.200.7.999`, `who-ecs 10.200.7.1/32` → `nxd nxd_public default Default,p_nxd_public_default,ad_nxd`.
 
 **Execution Rules**: None changed
 
 **Current Status / TODOs**:
 - [x] Implement octet ≤ 255 validation
-- [ ] Owner: commit, push, deploy + `file-check accept`, `who-ecs 10.200.7.999` → `not an ECS address` check on server
+- [x] Owner: commit, push, deploy + `file-check accept`, `who-ecs` checks on server
 
 **Blockers**: None
 
 **Files Modified**: dns/scripts/users/who-ecs.sh, docs/work-log.md
 **Plan**: .agents/plans/2026-11-11-who-ecs-octet-range.md
+**Git Context**: 72d036f fix who-ecs to reject octets above 255
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-11-11 16:00] [nxd] [main] who-ecs: accept /32 suffix
-
-**Objective & Rationale**: `who-ecs` now accepts the ECS address as `show-users` prints it (`10.x.y.z/32`), not only the bare IP.
-
-**Implementation Plan Summary**:
-- `dns/scripts/users/who-ecs.sh`: strip a trailing `/32` (`IP=${IP%/32}`) before the existing `^10\.\d+\.\d+\.\d+$` validation; grep `ecs="$IP/"` already matches the stored `ecs="ip/32"` row. Other suffixes (`/24`, `/32/32`, …) still rejected by the regex.
-- Usage text `<ip>[/32]` in `commands.sh`, KI-DNS-05 and both owner manuals.
-
-**Walkthrough Summary**:
-- Stub test in temp copy (sudo line + `users.lua` path + stubbed `pihole-FTL`): bare IP and `/32` form produce identical output; `/24`, `/32/32`, bare `/32` rejected exit 1; `10.200.2.40` does not match `10.200.2.4` (exact-IP match).
-- Independent `reviewer`: "no issues found".
-- Independent `verify-changes` (verification-findings.md): 0 issues; confirmed `show-users.sh:20` prints the `/32` form stored by `add-profile.sh:49`; post-strip IP is digits/dots only, safe in `grep -F` and SQL.
-
-**Evidence**:
-- Verified: script + docs content — file reads/edits this session.
-- Verified: arg handling and match logic — stub test this session (macOS grep lacks `-P`; field extraction runs on the server's GNU grep, unchanged from before).
-- Verified: runtime on server — owner ran `deploy` → `repo: 39cdd68 · deployed: 39cdd68`, `file-check accept`, `who-ecs 10.200.7.1/32` → `nxd nxd_public default Default,p_nxd_public_default,ad_nxd`.
-
-**Execution Rules**: None changed
-
-**Current Status / TODOs**:
-- [x] Implement `/32` acceptance + docs
-- [x] Owner: commit, push, deploy + `who-ecs <ip>/32` check on server
-
-**Blockers**: None
-
-**Files Modified**: dns/scripts/users/who-ecs.sh, dns/scripts/system/commands.sh, docs/ki/dns/05-monitoring-and-cli.md, docs/manual/01-manual.md, docs/manual/02-reference.md, docs/work-log.md, docs/work-log-archive/2026-11.md
-**Git Context**: 39cdd68 accept /32 suffix in who-ecs lookup
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (39cdd68)
-**Deployed**: Yes (39cdd68, owner `deploy` output)
+**Pushed**: Yes (72d036f)
+**Deployed**: Yes (72d036f, owner `deploy status` → `repo: 72d036f · deployed: 72d036f`)
 **Status**: Done
 
 ## [2026-11-09 21:44] [nxd] [main] KI sync: evidence script, SSH conf split, dnsdist apt source
