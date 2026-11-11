@@ -1,3 +1,35 @@
+## [2026-11-11 16:33] [nxd] [main] who-ecs: reject octets above 255
+
+**Objective & Rationale**: `who-ecs` accepted `10.200.7.999`-style input (any digits per octet) and fell through to "no profile owns"; octets > 255 should get the same `not an ECS address` error as other malformed input.
+
+**Implementation Plan Summary**:
+- `dns/scripts/users/who-ecs.sh`: per-octet regex `OCTET='0*(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'` in the `^10\.…$` match; leading zeros still accepted (value ≤ 255), `/32` strip and error path unchanged.
+- No doc changes: input syntax `<ip>[/32]` unchanged, only invalid-input handling tightened.
+
+**Walkthrough Summary**:
+- Stub test in temp copy (sudo line removed, `users.lua` fixture, `pihole-FTL` stubbed, `grep -oP` shimmed via perl for macOS): all >255 forms rejected exit 1 (`999`, `256`, `300`, `1000`, `/32` variants, `0256`); boundaries `10.0.0.0`, `10.255.255.255` pass validation; bare vs `/32` output identical; leading-zero `010`/`007` keep old "no profile owns" behavior.
+- Independent `verify-changes` (verification-findings.md): 0 issues; reproduced reject/accept matrix in its own temp copy.
+
+**Evidence**:
+- Verified: regex behavior and end-to-end lookup — stub test this session (macOS grep lacks `-P`; production Debian/GNU grep unchanged).
+- Verified: runtime on server — pending owner deploy + `who-ecs` check.
+
+**Execution Rules**: None changed
+
+**Current Status / TODOs**:
+- [x] Implement octet ≤ 255 validation
+- [ ] Owner: commit, push, deploy + `file-check accept`, `who-ecs 10.200.7.999` → `not an ECS address` check on server
+
+**Blockers**: None
+
+**Files Modified**: dns/scripts/users/who-ecs.sh, docs/work-log.md
+**Plan**: .agents/plans/2026-11-11-who-ecs-octet-range.md
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-11 16:00] [nxd] [main] who-ecs: accept /32 suffix
 
 **Objective & Rationale**: `who-ecs` now accepts the ECS address as `show-users` prints it (`10.x.y.z/32`), not only the bare IP.

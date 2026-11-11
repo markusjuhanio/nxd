@@ -5,7 +5,8 @@
 set -e
 IP=${1:?usage: who-ecs.sh <ip>[/32]}
 IP=${IP%/32}
-[[ "$IP" =~ ^10\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not an ECS address: $IP" >&2; exit 1; }
+OCTET='0*(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+[[ "$IP" =~ ^10\.$OCTET\.$OCTET\.$OCTET$ ]] || { echo "not an ECS address: $IP" >&2; exit 1; }
 U=/opt/nxd/dns/data/users.lua
 ROWS=$(grep 'user=' "$U" | grep -F "ecs=\"$IP/" || true)
 [ -n "$ROWS" ] || { echo "no profile owns $IP" >&2; exit 1; }
