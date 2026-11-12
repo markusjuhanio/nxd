@@ -19,7 +19,7 @@ The agent that made the change should not verify it: it shares the assumptions i
 
 ## Ground rules (read first)
 
-- The lists in steps 3 and 5 are prompts, not requirements. Pick the items by the kind of code in the changed files, skip the ones that cannot apply to that code, and do not mention skipped items in the report:
+- What to look for depends on the kind of code in the changed files. Pick from the matching list, skip what cannot apply, and do not mention skipped items in the report:
   - Shell scripts and config files: shell and config bugs, command injection, secrets, file permissions. Not SQL injection, event listeners or circular references.
   - Backend or API code: input validation on every entry point, authentication and ownership checks (a user reaches only their own data), SQL and command injection, sessions, CSRF and CORS, secrets or personal data in logs, unhandled errors and promise rejections, new dependencies and the lock file.
   - Frontend code: XSS (raw HTML binding, bypassed sanitizing), secrets or tokens in browser storage or the bundle, subscriptions, listeners and timers that are never cleaned up, API errors that are not handled.
@@ -35,54 +35,15 @@ The agent that made the change should not verify it: it shares the assumptions i
 
 ## Procedure
 
-1. **Identify Changes**:
-   - Check for staged changes first: `git diff --staged --name-status`
-   - If staged changes exist, verify those (user is about to commit)
-   - If the owner names a commit or range, verify exactly that (`git show <hash>`, `git diff <a>..<b>`)
-   - If no staged changes, check unpushed commits: `git fetch -q && git log @{upstream}..HEAD --name-status` (no upstream branch: ask the owner which base to compare against)
-   - If no staged changes and no recent commits, check unstaged changes: `git diff --name-status`
-   - If still no changes detected, ask the user which files/directories to verify
-   - Report to user what changes are being verified (staged commits, unstaged, etc.)
+1. **Identify changes** (report which set you verify):
+   - The owner named a commit or range → exactly that (`git show <hash>`, `git diff <a>..<b>`)
+   - Else staged changes (`git diff --staged --name-status`), else unpushed commits (`git fetch -q && git log @{upstream}..HEAD --name-status`; no upstream → ask for the base), else unstaged changes (`git diff --name-status`), else ask which files to verify
 
-2. **Load Context from Work Log** (if available):
-   - Check if `docs/work-log.md` exists
-   - If it exists, read the most recent entry to understand:
-     - What task/objective was being worked on
-     - Which files were modified in the last session
-     - Any specific constraints or execution rules to follow
-     - Git context (commits, branch info) from the last session
-   - Use this context to better understand the intent behind changes
-   - Consider the objective when evaluating if a change is intentional or a bug
+2. **Context**: the newest `docs/work-log.md` entry (objective, files, git context) and the plan file it names. Judge whether a change is intended against the goal, not against the log's claims.
 
-3. **Analyze Code Quality**:
-   - Read the changed files to understand the modifications
-   - Check for common bug patterns:
-     - Null/undefined reference errors
-     - Off-by-one errors in loops
-     - Unhandled exceptions
-     - Race conditions in concurrent code
-     - Resource leaks (file handles, connections, memory)
-     - Incorrect error handling
-   - Identify potential regressions:
-     - Changes that could break existing functionality
-     - Modified interfaces without updating callers
-     - Changed behavior in dependent systems
-   - Scan for security vulnerabilities:
-     - SQL injection risks
-     - XSS vulnerabilities
-     - Command injection
-     - Hardcoded secrets/credentials
-     - Insecure deserialization
-     - Missing input validation
-     - Insecure direct object references
-   - Check for memory leaks:
-     - Unclosed resources (files, streams, connections)
-     - Event listeners not removed
-     - Circular references
-     - Growing caches without cleanup
-     - Timer/cleanup handlers not cleared
+3. **Analyze**: read each changed file and its callers or neighbours. Look for bugs, regressions (changed interfaces with callers not updated, changed behavior that something depends on) and security problems, using the Ground rules list for this kind of code.
 
-4. **Repo Checklist**:
+4. **Repo checklist**:
    - Every line under `docs/ki/conventions.md` → Repo checklist (mistakes that have happened in this repo) that applies to the changed files
    - No secrets or private data in the diff (`docs/ki/conventions.md` → Secrets; grep long hex and base64 strings)
    - Docs changes (owner docs, `docs/ki/`): each changed fact checked against code (file:line); no section that duplicates an existing one
@@ -90,110 +51,36 @@ The agent that made the change should not verify it: it shares the assumptions i
    - Behavior change without matching KI/owner-docs update → finding (Low)
    - New dependency only if the task asked for it (`docs/workflow.md` CODE: ✗unrequested_deps), lock file updated in the same change, no dependency or build folders (`node_modules/`, `dist/`) in the diff
 
-5. **Verify Code Style**:
-   - Examine existing codebase patterns in related files
-   - Check consistency with:
-     - Naming conventions (variables, functions, classes)
-     - Indentation and formatting
-     - Comment style and placement
-     - Import/require organization
-     - Error handling patterns
-     - Code structure and organization
-   - Identify any violations of the established style
+5. **Style**: compare with neighbouring files: naming, error handling, comments, output format (`docs/workflow.md` CODE: FIT). Only deviations from what the codebase does, not your preferences.
 
-6. **Verify Findings**:
-   - For each potential issue, re-read the relevant code sections
-   - Check for mitigating factors:
-     - Related code that handles the concern
-     - Library/framework behaviors that address the issue
-     - Context-specific requirements that justify the pattern
-     - Error handling or validation elsewhere in the call chain
-   - Search for similar patterns in the codebase to see if this is intentional
-   - Consider the operational context (e.g., performance vs. security trade-offs)
-   - Remove or downgrade issues that are false positives or intentional design choices
-   - Adjust severity if the actual impact is lower than initially assessed
-   - Ensure findings are real issues, not misunderstandings of the code
-   - **CRITICAL**: For any bug, memory leak, or runtime issue, attempt to reproduce it:
-     - Create a minimal test case if feasible, in a temp directory with stubbed commands
-     - Never run anything that changes a system (`docs/ki/conventions.md` → Local checks "Never run"; deploy scripts, migrations, anything with `sudo` or a service restart); use the local checks listed there, or the stub test
-     - Run the code or test to verify the issue actually occurs
-     - Only report findings that can be demonstrated to exist
-     - If reproduction is not possible (e.g., requires specific environment), clearly state this limitation
+6. **Confirm each finding**:
+   - Re-read the code; look for handling elsewhere in the call chain and for the same pattern used on purpose elsewhere; drop or downgrade false positives
+   - Reproduce bugs where feasible: a minimal test in a temp dir with stubbed commands (`docs/workflow.md` TESTS). Never run anything that changes a system (`docs/ki/conventions.md` → Local checks "Never run")
+   - Not reproducible here → say so under Evidence, with the command the owner can run
 
-7. **Generate Findings Report**:
-   - Create a markdown file named `verification-findings.md` in the project root (git-ignored; never commit it)
-   - Structure the report as follows:
+7. **Write `verification-findings.md`** in the project root (git-ignored; never commit it):
 
    ```markdown
    # Code Verification Findings
 
    ## Summary
-   - Files analyzed: <list of files>
-   - Total issues found: <number>
-   - Critical: <number> | High: <number> | Medium: <number> | Low: <number> | Style: <number>
+   - Files analyzed: <files>
+   - Critical: <n> | High: <n> | Medium: <n> | Low: <n> | Style: <n>
 
-   ## Critical Issues
-   ### <Issue Title>
-   - **File**: <file path>
-   - **Location**: <line numbers or function name>
-   - **Severity**: Critical
-   - **Type**: <Bug/Security/Memory Leak/Regression>
-   - **Description**: <detailed explanation>
-   - **How to Reproduce**: <steps to trigger the issue>
+   ## Findings
+   ### <severity>: <title>
+   - **Location**: <file:line>
+   - **Problem**: <what goes wrong, concretely>
    - **Evidence**: <Reproduced: command + output | Not reproduced: why, and how the owner can check>
-   - **Suggested Fix**: <minimal, simple fix - keep it concise>
-   - **Code Reference**: <ref_snippet for the problematic code>
-
-   ## High Severity Issues
-   <same format as above>
-
-   ## Medium Severity Issues
-   <same format as above>
-
-   ## Low Severity Issues
-   <same format as above>
-
-   ## Code Style Violations
-   ### <Style Issue>
-   - **File**: <file path>
-   - **Location**: <line numbers>
-   - **Violation**: <description of style issue>
-   - **Expected Style**: <what the codebase uses>
-   - **Current Code**: <ref_snippet>
-   - **Suggested Change**: <minimal, simple correction>
+   - **Fix**: <minimal fix>
 
    ## Checked Without Findings
    - <file or checklist point you went through> (facts only, no praise; this shows coverage)
    - Language: <owner-docs file>:<lines> (one line per changed owner-docs file; omit if none changed)
    ```
 
-8. **Severity Guidelines**:
-   - **Critical**: Security vulnerabilities, data loss risks, crashes
-   - **High**: Memory leaks, major bugs, significant regressions
-   - **Medium**: Minor bugs, edge cases, potential issues
-   - **Low**: Code quality improvements, minor style issues
-   - **Style**: Pure formatting/naming inconsistencies
+   Severity: Critical = security hole, data loss, crash; High = major bug or regression; Medium = edge case, minor bug; Low = docs, small quality issue; Style = naming or formatting only. No findings → write "No issues found" and the Checked list.
 
-9. **Output Confirmation**:
-   - Report the number of issues found by severity
-   - Provide the path to the findings file
-   - Briefly highlight the most critical issues
-   - Ask if the user wants to proceed with fixes
-   - Note that this verification-findings.md file is used by save-progress to set the Verification Status (and by its Finalize procedure, which deletes it)
-   - Verifier subagent: stop here; the parent records the result. Otherwise run the `save-progress` skill now to record the Verification Status, then `.agents/scripts/review-gate.sh --mark`
+8. **Finish**: report the counts by severity, the most serious findings and the file path. Verifier subagent: stop here; the parent records the result. Otherwise run the `save-progress` skill to record the Verification Status (its Finalize deletes the findings file), then `.agents/scripts/review-gate.sh --mark`.
 
-## Notes
-
-- Always read related files to understand the existing codebase patterns before judging style
-- Use ref_snippet tags to reference specific code locations
-- Provide actionable, specific suggestions for each issue
-- Consider the context and intent of changes when flagging issues
-- If no issues are found, still generate a report stating "No issues found"
-- List what you checked without findings, so the owner sees the coverage; do not add praise
-- ALWAYS verify findings before reporting to avoid false positives
-- Check for related code, framework behaviors, and intentional design choices
-- When suggesting fixes, keep them minimal and simple - avoid over-engineering solutions
-- This skill checks ONLY NEWLY introduced bugs from recent git changes
-- Use scan-infra to check for EXISTING bugs and security issues in infrastructure
-- Loads context from docs/work-log.md (if available) to understand the objective and intent behind changes
-- Use save-progress skill to document work context for future verification sessions
+This skill checks only what the change introduced; existing problems in infrastructure are for `scan-infra`.

@@ -11,11 +11,7 @@ description: >-
 
 ## Procedure
 
-1. **Gather Context**:
-   - Collect the current task/objective being worked on
-   - Identify the implementation plan or approach taken
-   - Note any key decisions, blockers, or important observations
-   - List current status and pending TODOs
+1. **Gather Context**: objective, approach, key decisions, blockers, status and pending TODOs.
 
 2. **Determine Entry Header**:
    - Format: `## [YYYY-MM-DD HH:MM] [repo] [branch] <brief title>`
@@ -24,27 +20,23 @@ description: >-
    - Detect current git branch with `git rev-parse --abbrev-ref HEAD`
    - Create a concise, descriptive title for the work
 
-3. **Structure the Entry**:
-   Follow the exact format from existing entries in `docs/work-log.md`:
+3. **Structure the Entry**: this format (no previous entries → create the file with it). Keep it short: the log is read at the start of every task; details belong in commits, code and the plan. One line per bullet.
 
    ```markdown
    ## [YYYY-MM-DD HH:MM] [repo] [branch] <title>
 
-   **Objective & Rationale**: <why this work is being done, the problem or goal>
+   **Objective & Rationale**: <1–2 sentences: the problem or goal and why>
 
    **Implementation Plan Summary**:
-   - <key bullet points of the approach>
-   - <technical decisions and architecture choices>
-   - <specific implementation details>
+   - <approach and key decisions, at most 4 bullets>
 
    **Walkthrough Summary**:
-   - <what was actually done during the session>
-   - <issues encountered and how they were resolved>
-   - <any unexpected behaviors or edge cases found>
+   - <what was done, problems hit and how they were solved, at most 5 bullets>
 
    **Evidence**:
    - Verified: <claim> — <how: file read, command + result, owner confirmation>
    - Unverified: <assumption or untested claim> — <how to check it>
+   (Verified only with a file read, command output or owner confirmation from this session.)
 
    **Execution Rules**: <any constraints or rules to follow for future work>
 
@@ -52,7 +44,7 @@ description: >-
    - [x] <completed items>
    - [ ] <pending items>
 
-   **Blockers**: <any blockers or dependencies; "None" if none>
+   **Blockers**: <one line, or "None">
 
    **Files Modified**: <list of files changed in this session, if any>
    **Plan**: <path of this task's plan file (e.g. `.agents/plans/2026-11-11-login-refactor.md`), or "None">
@@ -111,28 +103,3 @@ Marks the newest work-log entry done after checking it really is. Stop at the fi
 Ask one question per message: the archive question (step 6) and the commit message (step 7) are separate turns.
 
 **One-commit finish**: when Deploy is "Not needed", no `[ ]` is left and no outside verification is pending, record the entry as finished before the task's own commit, so no second commit is needed: Pushed "With this commit", Deployed "Not needed", Status "Done", then scratch-file cleanup (step 5), archive (step 6) and the commit (step 7) as usual. After the push, confirm it in chat from `git status -sb`; the entry is not edited again.
-
-## Format Guidelines
-
-- **Objective & Rationale**: 1-2 sentences explaining the "why"
-- **Implementation Plan Summary**: Bullet points of the planned approach, technical decisions
-- **Walkthrough Summary**: What actually happened, issues, testing performed
-- **Evidence**: Split claims into Verified (with how) and Unverified (with how to check). Never move a claim to Verified without a file read, command output or owner confirmation from this session
-- **Execution Rules**: Any constraints or patterns to follow (can be "None changed")
-- **Current Status / TODOs**: Checklist format with `[x]` for completed, `[ ]` for pending
-- **Blockers**: Single line describing blockers or "None"
-- **Files Modified**: List of files changed (for verify-changes context)
-- **Plan**: The plan file of a Planned task, so Finalize can delete it
-- **Git Context**: Commit hashes or branch info (for verify-changes context)
-- **Verification Status**: Based on verification-findings.md: "Not Verified", "Verified - No Issues", "Verified - Issues Found", or "N/A"
-- **Pushed / Deployed / Status**: see step 3; branch and push policy in `docs/ki/conventions.md` → Git
-
-## Notes
-
-- Always read the existing work-log.md first to match the format exactly
-- If no previous entries exist, create the file with the standard structure
-- Keep entries concise but complete enough to resume work later
-- Include git branch information to track which branch the work was on
-- Verification Status is automatically determined by reading verification-findings.md
-- Status "Done" is set only by the Finalize procedure, never on a plain save
-- Use verify-changes skill before save-progress to ensure the verification status is accurate

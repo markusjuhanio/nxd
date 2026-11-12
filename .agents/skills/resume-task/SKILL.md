@@ -21,19 +21,7 @@ description: >-
    - If the user asks for "pending" or "incomplete", search for entries with uncompleted TODOs
    - If no specific criteria given, present the most recent entry with pending work
 
-3. **Extract Context**:
-   From the target entry, extract:
-   - **Objective & Rationale**: The goal and motivation
-   - **Implementation Plan Summary**: The planned approach and architecture
-   - **Walkthrough Summary**: What was already done
-   - **Evidence**: What was verified last session and what was left unverified
-   - **Execution Rules**: Any constraints or patterns to follow
-   - **Current Status / TODOs**: Specifically identify uncompleted items (`[ ]`)
-   - **Blockers**: Any blockers that need to be addressed
-   - **Files Modified**: Which files were changed (for verify-changes context)
-   - **Git Context**: Commit hashes or branch info (for verify-changes context)
-   - **Verification Status**: Whether changes were verified and result
-   - **Pushed / Deployed / Status**: Whether the commits are pushed, deployed, and the task finalized
+3. **Extract Context**: every field of the entry; pending TODOs (`[ ]`) and Evidence → Unverified matter most.
 
 4. **Present Resume Context**:
    Output a structured summary that enables immediate resumption:
@@ -73,13 +61,6 @@ description: >-
    - Read only the matching entry: from its header line to the line before the next `## [` header (use offset/limit), never whole archive files
    - Archived entries are finished history; pending work is always in `docs/work-log.md`
 
-6. **Search Modes**:
-   - By title: Match partial string in entry header
-   - By date: Match YYYY-MM-DD in header
-   - By keyword: Search within Objective, Implementation, or TODOs
-   - Latest: Most recent entry by date
-   - Pending: Entries with any unchecked `[ ]` items
-
 ## Usage Examples
 
 - "resume the latest task"
@@ -91,12 +72,5 @@ description: >-
 
 ## Notes
 
-- Always read the full work-log.md to ensure context is complete; the archive only on demand (step 5)
 - The log is a record of past claims, not proof of current state: before acting on it, check the files and commits it names (`git log`, `git diff`, read the file). If the code disagrees with the log, report the mismatch instead of trusting the log
-- When multiple entries match, present options to the user
-- Focus on actionable next steps from the TODOs
-- Include enough context so the user can continue without re-reading the log
-- If the requested task is fully complete (all TODOs checked), note that and suggest the next incomplete entry
-- The Files Modified and Git Context fields are used by verify-changes to understand what was changed
-- Verification Status indicates if verify-changes was run and the result
-- Status "Done" means the Finalize procedure in save-progress ran (pushed, deployed if needed, TODOs closed)
+- Several entries match → present the options. All TODOs checked → say so and point to the next entry with open work

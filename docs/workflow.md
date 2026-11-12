@@ -2,9 +2,9 @@
 
 AXIOM: KI Specs (docs/ki/) > Source Code > Documentation > Work Log. Verify > Comply.
 
-FLOW: Read docs/work-log.md → identify domain (list in docs/ki/README.md) → read docs/ki/conventions.md → read docs/ki/<domain>/ index & modules → inspect source → confirm intent.
+FLOW: Read docs/work-log.md → identify domain (list in docs/ki/README.md) → read docs/ki/conventions.md → read docs/ki/<domain>/ index, then only the modules the task touches → inspect source → confirm intent.
 
-LOG: docs/work-log.md. Fmt: `## [YYYY-MM-DD HH:mm] [PROJECT] [BRANCH] Title`. Overwrite (✗append); current state only; drop TODOs only after owner confirms. Body: Objective, Rationale (<50w), Implementation Plan Summary, Walkthrough Summary, Current Status/TODOs, Blockers.
+LOG: docs/work-log.md. Fmt: `## [YYYY-MM-DD HH:mm] [PROJECT] [BRANCH] Title`. Overwrite (✗append); current state only; drop TODOs only after owner confirms. Fields and length limits: `save-progress` skill.
 ARCHIVE: Keep work-log.md ≲150 lines: newest entry + entries with open TODOs. Finished entries → `.agents/scripts/archive-work-log.sh [--apply]` → docs/work-log-archive/YYYY-MM.md (unchanged, newest first), after owner OK. ✗read archive whole; grep headers (`^## \[`) → read one entry.
 
 RULES:
