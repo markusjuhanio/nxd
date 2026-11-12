@@ -12,63 +12,22 @@
 
 **Evidence**:
 - Verified: script logic and warning thresholds — stub runs + `bash -n` clean on all three scripts (shellcheck not installed on this Mac); verify-changes reproduction, `verification-findings.md` (0 issues).
-- Unverified: real `check`/`details` output on `mini` — needs deploy + owner run.
+- Unverified: `details` UPKEEP line on the server (shows same status file; code path identical to `check`).
 
 **Execution Rules**: None changed
 
 **Current Status / TODOs**:
-- [ ] Owner: `deploy` → `file-check accept` → `check` on `mini`; expect `manual-backup` warning until the first post-deploy `sudo backup-infra` (earlier manual backups were never recorded), then `Manual` row shows real age; `details` UPKEEP shows `manual Nd ago`.
-- [ ] Commit + push after owner approves message.
+- [x] Owner: on `mini` ran `deploy` (cd70b04) → `file-check accept` → `check`: `manual-backup` warning + `Manual · none` before backup, `Manual · 0d ago` and `network OK` after `sudo backup-infra`.
 
 **Blockers**: None
 
 **Files Modified**: dns/scripts/system/backup-infra.sh, dns/scripts/check/check-all.sh, dns/scripts/check/check-details.sh, docs/ki/conventions.md, docs/ki/dns/04-operations-and-deploy.md, docs/ki/dns/05-monitoring-and-cli.md, docs/manual/02-reference.md, docs/manual/03-troubleshooting.md, docs/manual/05-recovery.md, docs/work-log.md
 **Plan**: .agents/plans/2026-11-12-manual-backup-check.md
-**Git Context**: 2820a3c fix finnish in restore test docs (owner), on main
+**Git Context**: cd70b04 add manual backup staleness check
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-11-12 12:18] [nxd] [main] Mac-side backup restore test script
-
-**Objective & Rationale**: Backups have never been restored (work-log open items, NIS2 list). Owner runs `restore-test.sh` on the Mac: decrypts a backup into a temp dir, PASS/FAIL-checks everything the restore runbook needs, deletes the temp copy; no server access, no secrets printed. Closes the content-check half of the "test a full restore" TODO (full restore still happens at the VPS move).
-
-**Implementation Plan Summary**:
-- Plan: `.agents/plans/2026-11-12-backup-restore-test.md` — SOURCE-BOUND FAIL only where a restore-step file:line consumes the item; everything else INFO.
-- `.gpg` → `gpg -d` (passphrase only at gpg's own pinentry prompt); `.age` → `--key <identity-file>`; no key searching.
-- Checks: `files.tgz`, teleporter `*.zip`, wholesale `cp -a` tops and named items (`opt/nxd/dns`+`data`+`users.lua`/`limits.lua`, `backup-recipient.txt`, `etc/caddy/Caddyfile`, `etc/pihole`, `etc/dnsdist/dnsdist.conf`, `etc/unbound`, `etc/systemd/system`, `etc/ufw`, `etc/cron.d/nxd`, `etc/resolv.conf`, caddy wildcard certs count-only).
-
-**Walkthrough Summary**:
-- Stub test in `mktemp -d` with a throwaway age key (deleted after): full tree → 23 PASS/0 FAIL exit 0; broken tree → named FAILs exit 1; missing `--key`/bad extension → FAIL exit 1; temp dir always removed.
-- Owner reported a hang after the last check; traced run showed no block — hardened anyway: `< /dev/null` on every external command so nothing can wait on stdin.
-- Owner's real run then failed at decrypt: `< /dev/null` on the gpg line left gpg no terminal ("Inappropriate ioctl", "Bad session key"). Redirect removed from the gpg line only — pinentry needs the tty; all other commands keep `< /dev/null`. Also added the missing `etc/ufw/before.rules` check (consumer `05-recovery.md:71`).
-- verify-changes: stale file:line citations after the doc edits → all 19 updated and re-verified; two more passes for the gpg fix and `before.rules` — 0 issues.
-- Owner runs on the Mac: `.gpg` backup decrypts via gpg prompt and `.age` backup (`infra-backup-2026-11-12.tgz.age`, key from password manager) via `--key` — owner confirms both passed, 0 FAIL (age: 24 passed). Both backup types restore-tested at content level.
-
-**Evidence**:
-- Verified: script logic, FAIL/INFO split, citations — verify-changes stub runs + file:line re-check, `verification-findings.md` (0 issues).
-- Verified: `bash -n` clean; shellcheck not installed on this Mac.
-- Verified: real decrypt both types — owner ran `.gpg` (gpg prompt) and `.age` (`--key`, password-manager key) on the Mac, all PASS/0 FAIL; teleporter `*.zip` assumption confirmed by the real run.
-- Unverified: a full restore onto a live system — by design left for the VPS move.
-
-**Execution Rules**: None changed
-
-**Current Status / TODOs**:
-- [x] Owner: ran `restore-test.sh` on both backup types on the Mac — `.gpg` and `.age` (`infra-backup-2026-11-12.tgz.age`, `--key` from password manager), all PASS, 0 FAIL.
-- [x] Commit `add backup restore test script`, pushed to `main`.
-- [x] Deploy: owner ran `deploy` + `file-check accept` + `check` on `mini` — deployed `2820a3c` (includes `71c9413`), all checks green; `restore-test.sh` now lives at `/opt/nxd/dns/scripts/system/` inert.
-
-**Blockers**: None
-
-**Files Modified**: dns/scripts/system/restore-test.sh (new), docs/ki/dns/04-operations-and-deploy.md, docs/ki/dns/06-conventions.md, docs/ki/conventions.md, docs/manual/05-recovery.md, docs/work-log.md
-**Plan**: .agents/plans/2026-11-12-backup-restore-test.md
-**Git Context**: 71c9413 add backup restore test script; 2820a3c fix finnish in restore test docs (owner)
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (71c9413, 2820a3c)
-**Deployed**: Yes (2820a3c on mini)
+**Pushed**: Yes (cd70b04)
+**Deployed**: Yes (cd70b04 on mini)
 **Status**: Done
 
 ## [2026-11-09 03:30] [nxd] [main] Open items: VPS move, opening the service, API ideas
