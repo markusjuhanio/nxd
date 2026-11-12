@@ -46,13 +46,13 @@ Kopioinnin voi tarkistaa ilman palautusta skriptillä `restore-test.sh` (ajetaan
 bash ~/nxd/dns/scripts/system/restore-test.sh ~/infra-backup/infra-backup-PVM.tgz.gpg
 ```
 
-Gpg-kopiossa salasana kysytään gpg:n omassa kehotteessa. Age-kopiossa (`.tgz.age`, esim. USB-levyn kopio) avaimentiedoston polku annetaan itse:
+Gpg-kopiossa salasana kysytään gpg:n omassa kehotteessa. Age-kopiossa (`.tgz.age`, esim. USB-levyn kopio) annetaan avaintiedoston polku:
 
 ```
-bash ~/nxd/dns/scripts/system/restore-test.sh --key <avaintiedosto> infra-backup-PVM.tgz.age
+bash ~/nxd/dns/scripts/system/restore-test.sh --key <avaintiedosto> ~/infra-backup/infra-backup-PVM.tgz.age
 ```
 
-Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautusohjeen necesitämä on mukana (purettava tiedosto, teleporter-vienti, asetukset, varmenteet, ajastimet). Jokaisesta kohdasta tulostuu PASS-, FAIL- tai INFO-rivi; FAIL tarkoittaa, että palautusohjeessa nimetty asia puuttuu. Se ei tulosta salasanoja, avaimia eikä salaisuuksia, eikä poista mitään palvelimelta; väliaikaishakemisto tuhotaan lopuksi. Tarkistus katsoo vain sisältöä paikoiltaan – se ei koe varsinaista palautusta palvelimelle.
+Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautusohjeen tarvitsema on mukana (purettava tiedosto, teleporter-vienti, asetukset, varmenteet, ajastimet). Jokaisesta kohdasta tulostuu PASS-, FAIL- tai INFO-rivi; FAIL tarkoittaa, että palautusohjeessa nimetty asia puuttuu. Se ei tulosta salasanoja, avaimia eikä salaisuuksia, eikä poista mitään palvelimelta; väliaikaishakemisto tuhotaan lopuksi. Se tarkistaa vain, että tiedostot ovat kopiossa; varsinaista palautusta palvelimelle se ei kokeile.
 
 ## Siirto uudelle koneelle
 
