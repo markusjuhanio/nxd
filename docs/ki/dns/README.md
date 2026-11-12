@@ -33,6 +33,17 @@ Multi-tenant encrypted DNS service (DoH/DoT) on Debian 13 (`mini`) providing ad/
 | `KI-DNS-05` | [`05-monitoring-and-cli.md`](05-monitoring-and-cli.md) | Observability (`check`, `details`, `usage`, `live`), network/machine alarm flags, triage matrix, CLI command dictionary. |
 | `KI-DNS-06` | [`06-conventions.md`](06-conventions.md) | Bash script style, dns validation helpers, manifest/links registration, owner deploy flow. |
 
+## Action Guards
+
+Rules that forbid or limit an action, gathered here because the index is read on every task and the modules only when the task touches them. Details in the module named.
+
+- `del-profile` / profile cleanup: a user whose profile serves a LAN device through a Pi-hole MAC client (e.g. a TV box) → ✗`del-profile` (drops the Pi-hole group). Such profiles never get stats rows, so `usage` always shows them unused (KI-DNS-01 §5, KI-DNS-05 Daily query stats).
+- `stats=false` profiles have no per-profile counts: never judge them unused from stats (KI-DNS-05 Daily query stats).
+- Query data: ✗turning on Pi-hole query logging or per-query logs; the daily counts are the only query data on purpose (KI-DNS-05, `docs/ki/conventions.md` → Threat model).
+- Public page stats: service totals only, ✗per user or profile data (KI-DNS-05).
+- Pi-hole admin rules (UI): every rule has a comment stating its reason (KI-DNS-02).
+- Account rate cap: an account holding `nxd_public` needs no cap or one above the public cap (KI-DNS-03).
+
 ## Topology & Traffic Routing
 
 ```

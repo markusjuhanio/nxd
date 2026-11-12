@@ -71,6 +71,7 @@ Every domain folder (`docs/ki/<domain>/`) must contain:
   - High-level overview and topology.
   - Component interconnect matrix.
   - Knowledge Module Registry table linking each module file.
+  - Action Guards: every `RULE:` / `✗` in the modules that forbids or limits a command or action, one line each naming the module. Agents read the index on every task but only the modules a task touches, so a guard missing here is missed.
 - Domain Modules (only the ones that apply; keep the numbering, fit the file name to the domain):
   - `01-architecture-and-flow.md`: Runtime environment, components and services, request or data lifecycles.
   - `02-data-model.md`: Entity schemas, invariants, validation rules, state persistence.
