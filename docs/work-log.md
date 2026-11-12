@@ -25,50 +25,17 @@
 **Current Status / TODOs**:
 - [x] Owner: ran `restore-test.sh` on both backup types on the Mac — `.gpg` and `.age` (`infra-backup-2026-11-12.tgz.age`, `--key` from password manager), all PASS, 0 FAIL.
 - [x] Commit `add backup restore test script`, pushed to `main`.
-- [ ] Deploy to `mini` happens with the next normal `deploy` (script rides along via `dns/scripts/` dir entry; inert there).
+- [x] Deploy: owner ran `deploy` + `file-check accept` + `check` on `mini` — deployed `2820a3c` (includes `71c9413`), all checks green; `restore-test.sh` now lives at `/opt/nxd/dns/scripts/system/` inert.
 
 **Blockers**: None
 
 **Files Modified**: dns/scripts/system/restore-test.sh (new), docs/ki/dns/04-operations-and-deploy.md, docs/ki/dns/06-conventions.md, docs/ki/conventions.md, docs/manual/05-recovery.md, docs/work-log.md
 **Plan**: .agents/plans/2026-11-12-backup-restore-test.md
-**Git Context**: None if no commits
+**Git Context**: 71c9413 add backup restore test script; 2820a3c fix finnish in restore test docs (owner)
 
 **Verification Status**: Verified - No Issues
-**Pushed**: With this commit
-**Deployed**: Not needed (rides along with next deploy; inert on server)
-**Status**: In progress
-
-## [2026-11-11 18:16] [nxd] [main] KI sync: no drift since 8f9b0d3
-
-**Objective & Rationale**: `/sync-kis` audit; KI specs must match code (`docs/ki/` > code > docs > work log). Logged as the base for the next sync.
-
-**Implementation Plan Summary**:
-- Scope: all commits since last KI sync `8f9b0d3` (2026-11-09 21:44) touching `dns/`; `api/` and `clients/` still absent (Planned in `docs/ki/README.md`).
-
-**Walkthrough Summary**:
-- who-ecs commits (`dee160b`, `39cdd68`, `72d036f`): KI-DNS-05 line 121 already documents `who-ecs <ip>[/32]`; octet ≤255 tightening contradicts no KI line.
-- Own host name answer (`94c901c`): KI-DNS-01 §3.3 updated in the same commit.
-- Public page template changes (`3c2cad7`, `8dbe3a5`, `1eaf5c5`): KI-DNS-05 stats grid description still accurate; headings/title not specified in any KI.
-- `collect-evidence.sh` sha256 filename-only fix (`aa51f75`): KI-DNS-05 lines 85–89 already consistent.
-- Remaining commits are `.agents/`/`docs/workflow.md`/`AGENTS.md` — outside KI scope. Result: no drift, no KI edits.
-
-**Evidence**:
-- Verified: no drift — `git log 8f9b0d3..HEAD` file lists + KI module reads this session.
-
-**Execution Rules**: None changed
-
-**Current Status / TODOs**:
-- [x] Owner: commit work-log entry (docs-only; no deploy needed) — `5b121b9`, pushed.
-
-**Blockers**: None
-
-**Files Modified**: docs/work-log.md
-**Plan**: None
-**Git Context**: 5b121b9 log ki sync audit with no drift
-
-**Verification Status**: N/A
-**Pushed**: Yes (5b121b9)
-**Deployed**: Not needed
+**Pushed**: Yes (71c9413, 2820a3c)
+**Deployed**: Yes (2820a3c on mini)
 **Status**: Done
 
 ## [2026-11-09 03:30] [nxd] [main] Open items: VPS move, opening the service, API ideas
