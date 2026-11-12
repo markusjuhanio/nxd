@@ -9,6 +9,7 @@ related_files:
   - dns/links
   - dns/scripts/system/backup-disk.sh
   - dns/scripts/system/backup-infra.sh
+  - dns/scripts/system/restore-test.sh
   - dns/cron/nxd
   - dns/apt/dnsdist-21.list
   - dns/apt/dnsdist-21.pref
@@ -96,6 +97,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 - Filesystem remains unmounted when idle (blocks ransomware / unauthorized file modifications).
 - `backup-disk` mounts `/mnt/backup`, writes archive, and unmounts in a `trap ... EXIT` block guaranteeing unmounting even on execution crashes.
 - **Key Isolation**: Server only stores the public key. Private key is kept offline on administrator workstation. Compromise of root on `mini` cannot decrypt existing backups.
+- **Restore test**: `restore-test.sh` runs on the Mac against a local backup copy (`.gpg` via gpg prompt, `.age` via `--key`): decrypts into a temp dir, PASS/FAIL-checks every item the §4 runbook and `manual/05-recovery.md` consume, prints no secrets, deletes the temp copy. Checks contents only — a full restore is still untested until the VPS move.
 
 ## 4. Disaster Recovery & Node Reconstruction Runbook
 

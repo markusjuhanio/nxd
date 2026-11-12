@@ -40,6 +40,20 @@ age -d -i <avaintiedosto> infra-backup-PVM.tgz.age | tar xz
 mkdir files && tar xzf files.tgz -C files
 ```
 
+Kopioinnin voi tarkistaa ilman palautusta skriptillä `restore-test.sh` (ajetaan Macilla, ei koske palvelinta):
+
+```
+bash ~/nxd/dns/scripts/system/restore-test.sh ~/infra-backup/infra-backup-PVM.tgz.gpg
+```
+
+Gpg-kopiossa salasana kysytään gpg:n omassa kehotteessa. Age-kopiossa (`.tgz.age`, esim. USB-levyn kopio) avaimentiedoston polku annetaan itse:
+
+```
+bash ~/nxd/dns/scripts/system/restore-test.sh --key <avaintiedosto> infra-backup-PVM.tgz.age
+```
+
+Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautusohjeen necesitämä on mukana (purettava tiedosto, teleporter-vienti, asetukset, varmenteet, ajastimet). Jokaisesta kohdasta tulostuu PASS-, FAIL- tai INFO-rivi; FAIL tarkoittaa, että palautusohjeessa nimetty asia puuttuu. Se ei tulosta salasanoja, avaimia eikä salaisuuksia, eikä poista mitään palvelimelta; väliaikaishakemisto tuhotaan lopuksi. Tarkistus katsoo vain sisältöä paikoiltaan – se ei koe varsinaista palautusta palvelimelle.
+
 ## Siirto uudelle koneelle
 
 1. Asenna Debian 13, SSH ja staattinen IP. Asenna paketit: unbound, ufw, tlp, log2ram, lm-sensors, dnsdist, wireguard, Pi-hole, PiVPN, git, jq, tmux, age.

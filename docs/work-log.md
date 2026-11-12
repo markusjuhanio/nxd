@@ -1,3 +1,43 @@
+## [2026-11-12 12:18] [nxd] [main] Mac-side backup restore test script
+
+**Objective & Rationale**: Backups have never been restored (work-log open items, NIS2 list). Owner runs `restore-test.sh` on the Mac: decrypts a backup into a temp dir, PASS/FAIL-checks everything the restore runbook needs, deletes the temp copy; no server access, no secrets printed. Closes the content-check half of the "test a full restore" TODO (full restore still happens at the VPS move).
+
+**Implementation Plan Summary**:
+- Plan: `.agents/plans/2026-11-12-backup-restore-test.md` — SOURCE-BOUND FAIL only where a restore-step file:line consumes the item; everything else INFO.
+- `.gpg` → `gpg -d` (passphrase only at gpg's own pinentry prompt); `.age` → `--key <identity-file>`; no key searching.
+- Checks: `files.tgz`, teleporter `*.zip`, wholesale `cp -a` tops and named items (`opt/nxd/dns`+`data`+`users.lua`/`limits.lua`, `backup-recipient.txt`, `etc/caddy/Caddyfile`, `etc/pihole`, `etc/dnsdist/dnsdist.conf`, `etc/unbound`, `etc/systemd/system`, `etc/ufw`, `etc/cron.d/nxd`, `etc/resolv.conf`, caddy wildcard certs count-only).
+
+**Walkthrough Summary**:
+- Stub test in `mktemp -d` with a throwaway age key (deleted after): full tree → 23 PASS/0 FAIL exit 0; broken tree → named FAILs exit 1; missing `--key`/bad extension → FAIL exit 1; temp dir always removed.
+- Owner reported a hang after the last check; traced run showed no block — hardened anyway: `< /dev/null` on every external command so nothing can wait on stdin.
+- Owner's real run then failed at decrypt: `< /dev/null` on the gpg line left gpg no terminal ("Inappropriate ioctl", "Bad session key"). Redirect removed from the gpg line only — pinentry needs the tty; all other commands keep `< /dev/null`. Also added the missing `etc/ufw/before.rules` check (consumer `05-recovery.md:71`).
+- verify-changes: stale file:line citations after the doc edits → all 19 updated and re-verified; two more passes for the gpg fix and `before.rules` — 0 issues.
+- Owner runs on the Mac: `.gpg` backup decrypts via gpg prompt and `.age` backup (`infra-backup-2026-11-12.tgz.age`, key from password manager) via `--key` — owner confirms both passed, 0 FAIL (age: 24 passed). Both backup types restore-tested at content level.
+
+**Evidence**:
+- Verified: script logic, FAIL/INFO split, citations — verify-changes stub runs + file:line re-check, `verification-findings.md` (0 issues).
+- Verified: `bash -n` clean; shellcheck not installed on this Mac.
+- Verified: real decrypt both types — owner ran `.gpg` (gpg prompt) and `.age` (`--key`, password-manager key) on the Mac, all PASS/0 FAIL; teleporter `*.zip` assumption confirmed by the real run.
+- Unverified: a full restore onto a live system — by design left for the VPS move.
+
+**Execution Rules**: None changed
+
+**Current Status / TODOs**:
+- [x] Owner: ran `restore-test.sh` on both backup types on the Mac — `.gpg` and `.age` (`infra-backup-2026-11-12.tgz.age`, `--key` from password manager), all PASS, 0 FAIL.
+- [x] Commit `add backup restore test script`, pushed to `main`.
+- [ ] Deploy to `mini` happens with the next normal `deploy` (script rides along via `dns/scripts/` dir entry; inert there).
+
+**Blockers**: None
+
+**Files Modified**: dns/scripts/system/restore-test.sh (new), docs/ki/dns/04-operations-and-deploy.md, docs/ki/dns/06-conventions.md, docs/ki/conventions.md, docs/manual/05-recovery.md, docs/work-log.md
+**Plan**: .agents/plans/2026-11-12-backup-restore-test.md
+**Git Context**: None if no commits
+
+**Verification Status**: Verified - No Issues
+**Pushed**: With this commit
+**Deployed**: Not needed (rides along with next deploy; inert on server)
+**Status**: In progress
+
 ## [2026-11-11 18:16] [nxd] [main] KI sync: no drift since 8f9b0d3
 
 **Objective & Rationale**: `/sync-kis` audit; KI specs must match code (`docs/ki/` > code > docs > work log). Logged as the base for the next sync.
@@ -50,7 +90,7 @@
 - [ ] VPS move, test setup: home mini stays as a test server, VPS becomes production. Flow: commit → `deploy` + `check` + tests on home → same commit `deploy` + `check` on VPS. Needs: per-host settings file outside the repo (domain e.g. a test subdomain vs `dns.nxd.fi`, DynHost only at home, IPs), hard-coded `dns.nxd.fi` in scripts moved to that file, own subdomain and cert for test, same Debian version on both. Test server has only test users and stays closed (not public, outside NIS2); family moves to the VPS
 - [ ] VPS move, versioning: `main` = what the test server runs; a tested version is tagged (e.g. `v1.4`) and only tags go to the VPS; feature branches only for big changes (account app, payments); no release/hotfix branches (fix on `main`, test, tag); rollback = deploy the previous tag. `deploy <commit|tag>` already exists (`deploy.sh:17`); add: on production `deploy` accepts only a tag
 - [ ] VPS move, home network: owner chose the whole home network to keep using the home (test) server via the modem's DHCP DNS (modem has no DoT; short test outages at home are acceptable). Devices with their own profile use whatever the profile points to
-- [ ] VPS move, backups: test a full restore from backup as part of the move (backups have never been restored; also on the NIS2 list). Backups then go to cloud storage instead of (or besides) the USB disk at home, encrypted with age before upload (USB disk is in the same house as the server today)
+- [ ] VPS move, backups: test a full restore from backup as part of the move (also on the NIS2 list). Backup contents are restore-tested since 2026-11-12 (`restore-test.sh` on the Mac, both `.gpg` and `.age` pass); a live full restore is still untested. Backups then go to cloud storage instead of (or besides) the USB disk at home, encrypted with age before upload (USB disk is in the same house as the server today)
 - [ ] NIS2 / kyberturvallisuuslaki 124/2025: a public recursive resolver is a "DNS service provider" regardless of size (Traficom), natural persons included (NIS2 art. 6(38)); duties: Traficom operator register within 1 month, risk management, incident reports 24 h / 72 h / 1 month (significant = resolver fully down > 30 min, Reg. 2024/2690 art. 5). Service kept closed on purpose for this reason (page off, `nxd_public` profiles unused, only the owner's family on their own profiles). Before opening: owner asks Kyberturvallisuuskeskus whether a small private free service is in scope. Full list in `docs/legal-checklist.md`
 - [ ] Status page (before opening; also helps NIS2 outage reporting): uptime and outage history for users. Must be monitored from outside the home server (a page on the same machine disappears with the outage), e.g. on the VPS or an external monitor. Idea: reuse `check` / `details` to write a small status file by cron (like `public-stats.sh` writes `stats.json`) that the outside monitor reads; only service-level results, no user data
 - [ ] API phase: "test a domain" on the public page. Answer blocked/allowed per public profile + list name (like `why`), never the IP (would make the page an open resolver over HTTP). Needs strict input validation (no shell), rate limits, no logging, caching. Pi-hole v6 API search could be the base (not checked)
