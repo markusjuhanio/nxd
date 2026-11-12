@@ -29,6 +29,8 @@ Project facts the rules and skills rely on. Skills read these sections by name: 
 - Never in git: `dns/data/`, `*.env`, keys, tokens, `pihole.toml`, generated pages, WireGuard configs; provide `*.example` instead.
 - Never in output, logs, work-log, docs or commits: DoH paths, DoT names, download paths, tokens, passwords, keys, emails, personal data, customer domain names. Describe them ("rotated the DoH path of profile X") or use invented examples (e.g. `a3f9c1_liisa`).
 
+- Passphrases and private keys: a passphrase is typed only at the tool's own prompt (gpg); a private key is given as a file path at run time (age `--key` or `AGE_KEY_FILE`). ✗passphrase files, passphrases in arguments or environment variables, ✗searching the disk for key files.
+
 ## Git
 
 - Branch and push policy: commit straight to `main`, no PRs.

@@ -24,6 +24,7 @@ Project facts the rules and skills rely on. Skills read these sections by name: 
 
 - Never in git: TODO (e.g. `*.env`, keys, tokens, generated data); provide `*.example` instead.
 - Never in output, logs, work-log, docs or commits: TODO (e.g. tokens, passwords, keys, emails, customer data). Describe them or use invented example values.
+- Passphrases and private keys: TODO (how they are entered, e.g. only at the tool's own prompt, key file path at run time; never in files, arguments or env).
 
 ## Git
 
