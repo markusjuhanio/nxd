@@ -40,6 +40,7 @@ Check:
 - If behavior changed, the matching `docs/ki/` module was updated.
 - No secrets or private data in code, logs or output (`docs/ki/conventions.md` → Secrets).
 - Every line under `docs/ki/conventions.md` → Repo checklist that applies to the changed files.
+- Language of the owner docs (`docs/ki/conventions.md` → Owner docs) in changed owner-docs files: read every added or changed sentence as a native speaker would. Every word must exist in that language (no words from another language, no invented forms), endings and verb forms must agree, no untranslated English, and the sentence must read naturally. Each problem → finding (low) with the corrected sentence. Under Checked, name each owner-docs file and the line range you language-checked; "facts checked" does not cover language.
 
 Output:
 - Findings: severity (high/medium/low), file:line, problem, minimal fix

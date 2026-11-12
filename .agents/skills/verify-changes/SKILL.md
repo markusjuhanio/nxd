@@ -84,7 +84,8 @@ The agent that made the change should not verify it: it shares the assumptions i
 4. **Repo Checklist**:
    - Every line under `docs/ki/conventions.md` → Repo checklist (mistakes that have happened in this repo) that applies to the changed files
    - No secrets or private data in the diff (`docs/ki/conventions.md` → Secrets; grep long hex and base64 strings)
-   - Docs changes (owner docs, `docs/ki/`): each changed fact checked against code (file:line); no section that duplicates an existing one; grammar in the owner docs' language (rules in the `update-docs` skill)
+   - Docs changes (owner docs, `docs/ki/`): each changed fact checked against code (file:line); no section that duplicates an existing one
+   - Language of the owner docs (`docs/ki/conventions.md` → Owner docs) in changed owner-docs files: read every added or changed sentence as a native speaker would. Every word must exist in that language (no words from another language, no invented forms), endings and verb forms must agree, no untranslated English, and the sentence must read naturally. Each problem → finding (low) with the corrected sentence. Under Checked, name each owner-docs file and the line range you language-checked; "facts checked" does not cover language.
    - Behavior change without matching KI/owner-docs update → finding (Low)
    - New dependency only if the task asked for it (`docs/workflow.md` CODE: ✗unrequested_deps), lock file updated in the same change, no dependency or build folders (`node_modules/`, `dist/`) in the diff
 
@@ -162,6 +163,7 @@ The agent that made the change should not verify it: it shares the assumptions i
 
    ## Checked Without Findings
    - <file or checklist point you went through> (facts only, no praise; this shows coverage)
+   - Language: <owner-docs file>:<lines> (one line per changed owner-docs file; omit if none changed)
    ```
 
 8. **Severity Guidelines**:
