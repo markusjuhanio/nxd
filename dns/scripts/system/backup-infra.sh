@@ -44,5 +44,6 @@ if [ "${1:-}" = auto ]; then
 else
   tar czf - . | gpg --pinentry-mode loopback --symmetric --cipher-algo AES256 -o "$OUT"
   chown markus: "$OUT"
+  echo "TS=$(date +%s)" > /var/lib/admin-audit/manual-backup.status
 fi
 echo "backup: $OUT"

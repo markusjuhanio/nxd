@@ -689,7 +689,7 @@ Suoraan ajettavat skriptit: `sudo /opt/nxd/dns/scripts/system/ovh-dyn.sh` (DynHo
 | `/srv/profile/<p-...>/` | ladattavat iOS-profiilit |
 | `/srv/public-built/`, `/srv/public-root/` | julkinen sivu: rakennettu ja julkaistu |
 | `/var/lib/caddy/` | varmenteet |
-| `/var/lib/admin-audit/` | `auth.log`, `files.log`, `backup.status` |
+| `/var/lib/admin-audit/` | `auth.log`, `files.log`, `backup.status`, `manual-backup.status` |
 | `/var/log/caddy/`, `/var/log/ovh-dyn.log` | Caddyn pääsyloki, DynHost-loki |
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |

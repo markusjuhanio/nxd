@@ -90,3 +90,4 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - `api/`: an account reaches only its own users and profiles; arguments passed to root scripts are validated (command injection).
 - `api/` or `clients/` change: lock file updated in the same change; no `node_modules/` or `dist/` in the diff.
 - Backup contents (`backup-infra.sh` LIST/`state/`) or restore steps (`04-operations-and-deploy.md` §4, `manual/05-recovery.md`) change → update `restore-test.sh` expectations together.
+- Status files in `/var/lib/admin-audit/` shared between a writer and `check`/`details` readers (`backup.status`, `manual-backup.status`) → writer and readers change together.

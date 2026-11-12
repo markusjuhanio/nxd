@@ -91,6 +91,16 @@ if [ -r "$BKF" ]; then
 else
   BACKUP="none"; WARN+=(backup)
 fi
+MBKF=/var/lib/admin-audit/manual-backup.status
+if [ -r "$MBKF" ]; then
+  MBTS=$(sed -n 's/^TS=//p' "$MBKF")
+  MBSECS=$(( NOW - ${MBTS:-0} ))
+  MBAGE=$(( MBSECS / 86400 ))
+  MANBK="${MBAGE}d ago"
+  [ "$MBSECS" -gt $((14*86400)) ] && { MANBK="$MANBK · LATE"; WARN+=(manual-backup); }
+else
+  MANBK="none"; WARN+=(manual-backup)
+fi
 . /opt/nxd/dns/scripts/lib/gravity.inc
 [ "$GRVLATE" = 1 ] && WARN+=(lists)
 # today's DNS queries from dnsdist's daily counts (DoH and DoT)
@@ -132,6 +142,7 @@ echo "UPKEEP"
 printf "  %-10s · %s\n" "Cert" "$CERT"
 printf "  %-10s · %s\n" "Profiles" "oldest signed ${PROFAGE}d ago"
 printf "  %-10s · %s\n" "Backup" "$BACKUP"
+printf "  %-10s · %s\n" "Manual" "$MANBK"
 printf "  %-10s · %s\n" "Lists" "$LISTS"
 printf "  %-10s · %s\n" "Updates" "$UPDATES"
 . /opt/nxd/dns/scripts/lib/ratelimit.inc

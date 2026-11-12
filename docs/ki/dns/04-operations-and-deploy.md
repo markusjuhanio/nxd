@@ -92,6 +92,8 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | **Filename** | `infra-backup-YYYY-MM-DD.tgz.age` | `infra-backup-YYYY-MM-DD.tgz.gpg` |
 | **Retention** | Rolling 7-day retention on media. | 30 days manual workstation retention. |
 
+A successful manual run also writes `TS=<epoch>` to `/var/lib/admin-audit/manual-backup.status`; the `auto` path does not. `check` warns `manual-backup` when the recorded run is over 14 days old or the file is missing (see KI-DNS-05).
+
 ### Storage Isolation Security Model
 - USB storage mount in `/etc/fstab` uses options: `noauto,nofail,noatime`.
 - Filesystem remains unmounted when idle (blocks ransomware / unauthorized file modifications).

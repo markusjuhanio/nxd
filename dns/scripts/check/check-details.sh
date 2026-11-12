@@ -98,6 +98,13 @@ if [ -r "$BKF" ]; then
 else
   BK="backup none"
 fi
+MBKF=/var/lib/admin-audit/manual-backup.status
+if [ -r "$MBKF" ]; then
+  MBTS=$(sed -n 's/^TS=//p' "$MBKF"); MBD=$(( (NOW - ${MBTS:-0}) / 86400 ))
+  MBK="manual ${MBD}d ago"
+else
+  MBK="manual none"
+fi
 cert_days() { local e; e=$(openssl x509 -in "$1" -noout -enddate 2>/dev/null | cut -d= -f2); [ -n "$e" ] && echo "$(( ($(date -d "$e" +%s) - NOW) / 86400 ))d" || echo "-"; }
 WCRT=$(ls /var/lib/caddy/.local/share/caddy/certificates/*/wildcard_.*/wildcard_.*.crt 2>/dev/null | head -n1)
 
@@ -147,7 +154,7 @@ if [ "$FS" != OK ]; then
   M=$(echo "$FC" | tail -n +2 | wc -l); [ "$M" -gt 3 ] && echo "  + $((M-3)) more"
 fi
 echo
-echo "UPKEEP · $BK"
+echo "UPKEEP · $BK · $MBK"
 LW=4
 row "Cert" "$(cert_days "$WCRT") left · DoT $(cert_days /etc/dnsdist/tls/wildcard.crt)"
 . /opt/nxd/dns/scripts/lib/gravity.inc

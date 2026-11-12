@@ -1,3 +1,36 @@
+## [2026-11-12 13:34] [nxd] [main] check warns when manual backup is stale
+
+**Objective & Rationale**: `check` warned `backup` only for the nightly USB backup; the manual `sudo backup-infra` copy left no trace. Owner wants a warning when the manual backup is over 14 days old or was never recorded.
+
+**Implementation Plan Summary**:
+- Plan: `.agents/plans/2026-11-12-manual-backup-check.md` — status-file pattern copied from `backup.status`: `backup-infra.sh` writes `TS=` to `/var/lib/admin-audit/manual-backup.status` in the manual gpg branch only (the `auto` path used by `backup-disk` does not, so nightly runs can't mask a stale manual backup).
+- `check-all.sh`: `manual-backup` warning (>14 d or missing) + `Manual` UPKEEP row; `check-details.sh`: `manual <age>d ago` in UPKEEP. Docs: KI 04/05, conventions checklist coupling line, owner manual 02/03/05 (Finnish).
+
+**Walkthrough Summary**:
+- Stub test of the extracted status-parsing block (temp dir): missing → `none` + warn; 3 d/10 d → no warn; 20 d/40 d → `LATE` + warn. `details` block: missing → `manual none`, 5 d/30 d → `manual Nd ago`.
+- verify-changes: 0 findings; reviewer pass then found a day-flooring edge (warning fired only at 15 d) → threshold now compares seconds (`>14*86400`, boundary re-tested: 14 d exactly no warn, 14 d+1 h warn) and a singular/plural doc slip → fixed; third finding was owner-dictated wording, kept. Re-verify: 0 findings.
+
+**Evidence**:
+- Verified: script logic and warning thresholds — stub runs + `bash -n` clean on all three scripts (shellcheck not installed on this Mac); verify-changes reproduction, `verification-findings.md` (0 issues).
+- Unverified: real `check`/`details` output on `mini` — needs deploy + owner run.
+
+**Execution Rules**: None changed
+
+**Current Status / TODOs**:
+- [ ] Owner: `deploy` → `file-check accept` → `check` on `mini`; expect `manual-backup` warning until the first post-deploy `sudo backup-infra` (earlier manual backups were never recorded), then `Manual` row shows real age; `details` UPKEEP shows `manual Nd ago`.
+- [ ] Commit + push after owner approves message.
+
+**Blockers**: None
+
+**Files Modified**: dns/scripts/system/backup-infra.sh, dns/scripts/check/check-all.sh, dns/scripts/check/check-details.sh, docs/ki/conventions.md, docs/ki/dns/04-operations-and-deploy.md, docs/ki/dns/05-monitoring-and-cli.md, docs/manual/02-reference.md, docs/manual/03-troubleshooting.md, docs/manual/05-recovery.md, docs/work-log.md
+**Plan**: .agents/plans/2026-11-12-manual-backup-check.md
+**Git Context**: 2820a3c fix finnish in restore test docs (owner), on main
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-12 12:18] [nxd] [main] Mac-side backup restore test script
 
 **Objective & Rationale**: Backups have never been restored (work-log open items, NIS2 list). Owner runs `restore-test.sh` on the Mac: decrypts a backup into a temp dir, PASS/FAIL-checks everything the restore runbook needs, deletes the temp copy; no server access, no secrets printed. Closes the content-check half of the "test a full restore" TODO (full restore still happens at the VPS move).
