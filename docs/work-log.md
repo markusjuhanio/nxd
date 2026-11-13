@@ -1,3 +1,28 @@
+## [2026-11-13 21:16] [nxd] [main] Owner-chat rule; legal-checklist declared owner doc
+
+**Objective & Rationale**: Owner follow-up 2026-11-13: revert the "Owner docs:" summary line (Location/Language bullets suffice), declare `docs/legal-checklist.md` an owner doc (Finnish), add an OWNER-CHAT rule to workflow.md (short plain chat, HANDOFF ≤ ~15 lines, review output to `$SCRATCH/reports/` + link), and replace every rule that pasted review output unedited in chat.
+
+**Implementation Plan Summary**: Direct mode (docs only). nxd: conventions.md Owner docs Location + files-table row + test-me exclusion + file-list rule scoped to `docs/manual/`; ki/README.md owner-docs list. agent-setup: workflow.md OWNER-CHAT + HANDOFF rewrite + REVIEW output routing; reviewer/verify-changes skills link the report file; six spots that hardcoded `owner docs = docs/manual/` now point at `conventions.md → Owner docs`.
+
+**Walkthrough Summary**:
+- OWNER-CHAT bans file:line lists/checked-file lists/raw output in chat beyond what HANDOFF and always-on rules require; HANDOFF = changed files → Review one-liner → open decisions → Owner checks → commit messages → work-log update.
+- Review (reviewer, 4 rounds): r1 4 findings (medium: six hardcoded owner-docs paths — fixed by pointing all at conventions.md), r2 1 low (disagreement route — fixed via HANDOFF open decisions), r3/r4 no issues.
+- `docs/legal-checklist.md` is now covered by the Finnish owner-docs language rules and the test-me no-style-rewrite list.
+
+**Current Status / TODOs**:
+- [x] Commits after owner approval: nxd `8cfc93a` `declare legal-checklist an owner doc`, agent-setup `d08ad5c` `add owner-chat rule; owner docs location via conventions`
+- [ ] Push (not pushed; owner's call)
+- [ ] Work-log commit message approval
+
+**Blockers**: None
+
+**Files Modified**: nxd — `docs/ki/conventions.md`, `docs/ki/README.md`, `docs/work-log.md`; agent-setup — `workflow.md`, `agent-template/conventions.md`, `skills/{reviewer,verify-changes,update-docs,test-me,save-progress}/SKILL.md`
+**Git Context**: nxd `8cfc93a` declare legal-checklist an owner doc (main, not pushed); agent-setup `d08ad5c` add owner-chat rule; owner docs location via conventions (main, not pushed)
+**Verification Status**: Verified - reviewer skill, 4 rounds, round 4 no issues
+**Pushed**: No
+**Deployed**: Not needed
+**Status**: Done
+
 ## [2026-11-13 20:48] [nxd] [main] Language rule + owner-docs line; SETUP.md in English
 
 **Objective & Rationale**: Owner request 2026-11-13: LANGUAGE rule (everything English; owner docs named in conventions.md keep their language, changed sentences quoted in HANDOFF), an "Owner docs: <folder>, <language>" line in the conventions template and nxd, `agent-template/SETUP.md` rewritten in plain English, and a report of files outside `docs/manual/` still containing Finnish (report only).
