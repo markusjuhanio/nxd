@@ -31,40 +31,6 @@
 **Deployed**: Yes (18e915f on mini)
 **Status**: Done
 
-## [2026-11-13 10:31] [nxd] [main] backup: add apt repo dirs to infra backup
-
-**Objective & Rationale**: Q19 of the TS migration plan — backups must carry the apt repo config (`etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings`) so a restore can reinstall dnsdist (and later Node) without fetching keys by hand. Separate bash step before S0; the TS backup migration (S9) keeps the paths.
-
-**Implementation Plan Summary**:
-- Plan: `.agents/plans/2026-11-13-backup-apt-dirs.md` (`check-plan.sh` → plan ok, owner approved).
-- `backup-infra.sh`: three dirs appended to the existing `for p in` list on the same physical line — no line shifts, `[ -e "/$p" ]` guard skips missing dirs; both `auto` (age) and manual (gpg) tar the same `files.tgz`, so one edit covers both.
-- `restore-test.sh`: three `info_path` lines after the existing apt entry — INFO not FAIL, because pre-change backups legitimately lack the dirs and `manual/05-recovery.md` keeps the curl fallback.
-- Docs: KI-04 §3 one line; `manual/05-recovery.md:65` dnsdist step now says the backup brings `etc/apt`, curl remains the fallback for old backups.
-
-**Walkthrough Summary**: verify-changes: 1 Low — KI-04 insert shifted lines, stale `04-operations-and-deploy.md` citations in `restore-test.sh` (:122→:124 ×3, :135-136→:137-138 ×3, :117→:119); fixed, targets re-read.
-
-**Evidence**:
-- Verified: `bash -n` clean on both scripts; all cited line numbers read this session (`backup-infra.sh:25`, `restore-test.sh:114`, `manifest:31-32`, `dnsdist-21.list:1`, `05-recovery.md:65`).
-- Verified (owner, 2026-11-13): three dirs exist on mini (`ls -ld` → `drwxr-xr-x`); `deploy` → `2c256ef`; `sudo backup-infra`; `restore-test` on the Mac: 24 passed / 0 failed, three `INFO … present` for the apt dirs.
-
-**Execution Rules**: None changed
-
-**Current Status / TODOs**:
-- [x] Plan approved, edits applied, `bash -n` clean
-- [x] Owner verified on mini: dirs exist, `deploy` → `2c256ef`, `backup-infra`, `restore-test` PASS (24/0, apt dirs `present`)
-- [x] Committed and pushed (`2c256ef`)
-
-**Blockers**: None
-
-**Files Modified**: dns/scripts/system/backup-infra.sh, dns/scripts/system/restore-test.sh, docs/ki/dns/04-operations-and-deploy.md, docs/manual/05-recovery.md, docs/work-log.md
-**Plan**: .agents/plans/2026-11-13-backup-apt-dirs.md
-**Git Context**: main @ 2c256ef add apt repo dirs to infra backup, pushed
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (2c256ef)
-**Deployed**: Yes (2c256ef on mini)
-**Status**: Done
-
 ## [2026-11-13 10:05] [nxd] [main] Plan: dns/ in TypeScript with shared core
 
 **Objective & Rationale**: Owner wants all dns/ code in TypeScript run by Node (no bash left), with a shared core ready before the API and web clients; Node required on server and Mac.
@@ -103,38 +69,6 @@
 **Pushed**: Yes (18e915f)
 **Deployed**: Not needed
 **Status**: In progress
-
-## [2026-11-12 13:34] [nxd] [main] check warns when manual backup is stale
-
-**Objective & Rationale**: `check` warned `backup` only for the nightly USB backup; the manual `sudo backup-infra` copy left no trace. Owner wants a warning when the manual backup is over 14 days old or was never recorded.
-
-**Implementation Plan Summary**:
-- Plan: `.agents/plans/2026-11-12-manual-backup-check.md` — status-file pattern copied from `backup.status`: `backup-infra.sh` writes `TS=` to `/var/lib/admin-audit/manual-backup.status` in the manual gpg branch only (the `auto` path used by `backup-disk` does not, so nightly runs can't mask a stale manual backup).
-- `check-all.sh`: `manual-backup` warning (>14 d or missing) + `Manual` UPKEEP row; `check-details.sh`: `manual <age>d ago` in UPKEEP. Docs: KI 04/05, conventions checklist coupling line, owner manual 02/03/05 (Finnish).
-
-**Walkthrough Summary**:
-- Stub test of the extracted status-parsing block (temp dir): missing → `none` + warn; 3 d/10 d → no warn; 20 d/40 d → `LATE` + warn. `details` block: missing → `manual none`, 5 d/30 d → `manual Nd ago`.
-- verify-changes: 0 findings; reviewer pass then found a day-flooring edge (warning fired only at 15 d) → threshold now compares seconds (`>14*86400`, boundary re-tested: 14 d exactly no warn, 14 d+1 h warn) and a singular/plural doc slip → fixed; third finding was owner-dictated wording, kept. Re-verify: 0 findings.
-
-**Evidence**:
-- Verified: script logic and warning thresholds — stub runs + `bash -n` clean on all three scripts (shellcheck not installed on this Mac); verify-changes reproduction, `verification-findings.md` (0 issues).
-- Unverified: `details` UPKEEP line on the server (shows same status file; code path identical to `check`).
-
-**Execution Rules**: None changed
-
-**Current Status / TODOs**:
-- [x] Owner: on `mini` ran `deploy` (cd70b04) → `file-check accept` → `check`: `manual-backup` warning + `Manual · none` before backup, `Manual · 0d ago` and `network OK` after `sudo backup-infra`.
-
-**Blockers**: None
-
-**Files Modified**: dns/scripts/system/backup-infra.sh, dns/scripts/check/check-all.sh, dns/scripts/check/check-details.sh, docs/ki/conventions.md, docs/ki/dns/04-operations-and-deploy.md, docs/ki/dns/05-monitoring-and-cli.md, docs/manual/02-reference.md, docs/manual/03-troubleshooting.md, docs/manual/05-recovery.md, docs/work-log.md
-**Plan**: .agents/plans/2026-11-12-manual-backup-check.md
-**Git Context**: cd70b04 add manual backup staleness check
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (cd70b04)
-**Deployed**: Yes (cd70b04 on mini)
-**Status**: Done
 
 ## [2026-11-09 03:30] [nxd] [main] Open items: VPS move, opening the service, API ideas
 
