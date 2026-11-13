@@ -59,6 +59,8 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 
 ## Owner docs
 
+Owner docs: `docs/manual/`, Finnish.
+
 - Location: `docs/manual/`.
 - Language: Finnish. Commands, paths, config keys and proper names stay as written (DoH, DoT, Pi-hole).
 - Files and what each holds:
