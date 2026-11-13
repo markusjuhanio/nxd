@@ -1,3 +1,37 @@
+## [2026-11-13 10:56] [nxd] [main] pihole api password out of argv
+
+**Objective & Rationale**: second pre-S0 bash task — the Pi-hole app password reached `jq` and `curl` argv in `why.sh` and `pihole-client.sh` (visible in `ps` to all users). Pass it to `jq` via env and the JSON body to `curl` via stdin instead.
+
+**Implementation Plan Summary**:
+- Plan: `.agents/plans/2026-11-13-pihole-password-argv.md` (`check-plan.sh` → plan ok, owner approved).
+- Identical login block replaced in `dns/scripts/check/why.sh` and `dns/scripts/lib/pihole-client.sh`: `PW="$PW" jq -nc '{password: $ENV.PW}' | curl -d @-` — env for jq, stdin for curl; `jq` still does the JSON encoding.
+- `docs/ki/dns/02-profiles-and-filtering.md:105` citation updated `:28-32`→`:29-33` (the `add` block shifted +1 line).
+
+**Walkthrough Summary**: verify-changes: 0 high/med, 1 Low — `ts-core.md` still claimed the password-in-argv bug and had off-by-one line counts; fixed (:21 past tense, 2,571→2,573, `pihole-client.sh` 40→41, `why.sh` 73→74). Stub test reproduced: password absent from jq/curl argv, JSON on stdin, sid extraction works.
+
+**Evidence**:
+- Verified: `bash -n` clean on both scripts; local pipeline test — `{"password":"s3cret\"x"}` arrives on stdin while jq reads `$ENV.PW`; grep confirms no other `password:`/`PASSFILE`/`/auth` login blocks in `dns/scripts/`.
+- Unverified: real Pi-hole login on mini — owner runs `why` after `deploy`.
+
+**Execution Rules**: None changed
+
+**Current Status / TODOs**:
+- [x] Plan approved, edits applied, `bash -n` clean, local pipeline test
+- [ ] Owner: `deploy`, then `why <user> <profile> <domain>` — EXPECT identical output (login still succeeds)
+- [ ] Commit (message to be approved)
+- [ ] Next: S0 (Mac only) — both pre-S0 bash tasks done after this
+
+**Blockers**: Owner verification on mini; commit approval
+
+**Files Modified**: dns/scripts/check/why.sh, dns/scripts/lib/pihole-client.sh, docs/ki/dns/02-profiles-and-filtering.md, docs/work-log.md
+**Plan**: .agents/plans/2026-11-13-pihole-password-argv.md
+**Git Context**: main @ dfaad8d log backup apt dirs as done (unpushed), uncommitted changes
+
+**Verification Status**: Reviewed (verify-changes) — 1 Low finding, fixed
+**Pushed**: No
+**Deployed**: Not yet — needs owner `deploy`
+**Status**: In progress
+
 ## [2026-11-13 10:31] [nxd] [main] backup: add apt repo dirs to infra backup
 
 **Objective & Rationale**: Q19 of the TS migration plan — backups must carry the apt repo config (`etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings`) so a restore can reinstall dnsdist (and later Node) without fetching keys by hand. Separate bash step before S0; the TS backup migration (S9) keeps the paths.

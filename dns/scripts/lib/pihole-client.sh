@@ -11,8 +11,9 @@ IP=${2:?missing ip}
 [[ "$IP" =~ ^[0-9.]+$ ]] || { echo "bad ip" >&2; exit 1; }
 
 PW=$(cat "$PASSFILE")
-SID=$(curl -s -X POST "$API/auth" -H 'Content-Type: application/json' \
-  -d "$(jq -n --arg p "$PW" '{password:$p}')" | jq -r '.session.sid // empty')
+SID=$(PW="$PW" jq -nc '{password: $ENV.PW}' \
+  | curl -s -X POST "$API/auth" -H 'Content-Type: application/json' -d @- \
+  | jq -r '.session.sid // empty')
 unset PW
 [ -n "$SID" ] || { echo "Pi-hole API login failed" >&2; exit 1; }
 trap 'curl -s -o /dev/null -X DELETE -H "sid: $SID" "$API/auth"' EXIT

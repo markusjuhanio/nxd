@@ -12,13 +12,13 @@ Out of scope: dnsdist's Lua config (`dns/dnsdist/dnsdist.conf`) and the Lua data
 
 Verified this session (file read or command output):
 
-- `dns/` has 64 shell files: 52 scripts under `dns/scripts/{check,system,users}` (7, 19, 26), 11 files under `dns/scripts/lib` (9 sourced `.inc`, 2 `.sh`), `dns/deploy.sh`; 2,571 lines of bash (`wc -l`).
+- `dns/` has 64 shell files: 52 scripts under `dns/scripts/{check,system,users}` (7, 19, 26), 11 files under `dns/scripts/lib` (9 sourced `.inc`, 2 `.sh`), `dns/deploy.sh`; 2,573 lines of bash (`wc -l`).
 - Callers outside the scripts: `dns/links` (39 `/usr/local/bin` commands, lines 1–39; 33 `/usr/local/sbin/*.sh|*.inc` links, lines 40–72; `deploy` → `/opt/nxd/repo/dns/deploy.sh`, line 73), `dns/cron/nxd:1-7,9` (line 8 is `pihole -g`), `dns/systemd/backup-disk.service:6`, `dns/systemd/save-admin-log.service:6-7`, internal calls through `/usr/local/sbin/*.sh` (e.g. `add-account.sh:32`, `add-user.sh:29-31`, `del-user.sh:15`).
 - Deploy copies `dns/scripts/` as a dir entry (`dns/manifest:2`) with `rsync -rlpc --backup` and no `--delete` (`deploy.sh:76`), and only creates or repoints links, never removes them (`deploy.sh:120-123`). Files removed from the repo therefore stay on the server.
 - Deploy re-executes itself from the repo after `git fetch` (`deploy.sh:20-23`) and checks every `*.sh` with `bash -n` (`deploy.sh:53-55`).
 - `check`, `details`, `live` and `public-page` are documented commands (`docs/ki/dns/05-monitoring-and-cli.md:32-38`, `:147`) but the short names have no `/usr/local/bin` line in `dns/links`; only the files are linked under sbin (`links:45`, `links:46`, `links:55`; `live.sh` not at all). How the short names are bound is not in the repo.
 - The backup list (`backup-infra.sh:23-31`) lacked `etc/apt/sources.list.d`, `etc/apt/preferences.d` and `etc/apt/keyrings`; step S-1 adds them (Q19, decided before S0). Backups older than S-1 still need the dnsdist key fetched by hand (`docs/manual/05-recovery.md:65`).
-- The Pi-hole API password is passed to `jq` as an argument (`why.sh:33`, `pihole-client.sh:15`), so it is briefly visible in the process list.
+- The Pi-hole API password was passed to `jq`/`curl` argv (`why.sh`, `pihole-client.sh`) — fixed pre-S0 (env + stdin); the TS core keeps secrets out of argv.
 - Node is not installed on the Mac (`node: command not found`); Homebrew is (`/opt/homebrew/bin/brew`).
 - nodejs.org (fetched 2026-11-13): v26 "Lithium" and v24 "Krypton" are LTS, v22 LTS, v20 EOL (2026-03-24), v27 Alpha. Type stripping is stable since v24.12.0 / v25.2.0 and on by default; it runs only erasable syntax (no `enum`, runtime `namespace`, parameter properties, import aliases), ignores `tsconfig.json`, refuses `.ts` under `node_modules`, and decides ESM/CJS like `.js` (`"type": "module"` in the nearest `package.json`). Recommended `tsconfig`: TypeScript ≥ 5.8, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `module: nodenext`, `noEmit`.
 - `node:sqlite` is stability 1.2 "Release candidate" in the v26 docs.
@@ -48,7 +48,7 @@ TS target keeps the path with `.ts` (so `dns/links` changes only the extension);
 |---|---|---|---|
 | `resolve-user.inc` | 26 | most user scripts | `core/validate.ts` (`validName`, user id rule), `core/data/users.ts` (`resolveUser`) |
 | `own-domains.inc` | 176 | allow/deny/del/show-domains, add/del-profile, del-user, del-account, sync-pihole-clients | `core/pihole/own-domains.ts` |
-| `pihole-client.sh` | 40 | add-profile, del-profile, sync-pihole-clients | `core/pihole/api.ts` (fetch; password never in argv) |
+| `pihole-client.sh` | 41 | add-profile, del-profile, sync-pihole-clients | `core/pihole/api.ts` (fetch; password never in argv) |
 | `stats.inc` | 28 | usage, trim-stats, public-stats, check, details, del-profile, set-stats | `core/stats.ts` |
 | `ratelimit.inc` | 12 | check, details, usage | `core/checks/ratelimit.ts` |
 | `gravity.inc` | 11 | check, details | `core/checks/gravity.ts` |
@@ -99,7 +99,7 @@ TS target keeps the path with `.ts` (so `dns/links` changes only the extension);
 | `debug-log.sh` | 15 | `debug-log` | `tail -F` stays an external program (stdio inherit) |
 | `debug-user.sh` | 44 | `debug-user` | data/debug |
 | `reset-logs.sh` | 7 | `reset-logs` | – |
-| `why.sh` | 73 | `why` | pihole/api (fetch), `dig +tls` via execFile (Q9) |
+| `why.sh` | 74 | `why` | pihole/api (fetch), `dig +tls` via execFile (Q9) |
 
 ### dns/scripts/system
 
