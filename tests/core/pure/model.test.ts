@@ -1,18 +1,19 @@
 // Tests for core/pure/model.ts — ECS numbering cases cite
 // ee5edbc:dns/scripts/users/add-profile.sh:37-49.
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
 import {
+  ECS_MAX_PROFILES,
+  ECS_MAX_USERS,
   ecsParts,
   ecsUserNumber,
   ecsXYOfUserNumber,
-  nextUserEcsXY,
   nextProfileOctet,
-  ECS_MAX_USERS,
-  ECS_MAX_PROFILES,
+  nextUserEcsXY,
 } from '../../../core/pure/model.ts';
 
-test('ecsParts', () => {
+void test('ecsParts', () => {
   assert.deepEqual(ecsParts('10.200.1.5/32'), { x: 200, y: 1, z: 5 });
   assert.deepEqual(ecsParts('10.200.1.5'), { x: 200, y: 1, z: 5 });
   assert.deepEqual(ecsParts('10.232.254.254/32'), { x: 232, y: 254, z: 254 });
@@ -22,7 +23,7 @@ test('ecsParts', () => {
 });
 
 // ee5edbc:dns/scripts/users/add-profile.sh:41 — n = (X-200)*254 + Y.
-test('ecsUserNumber / ecsXYOfUserNumber', () => {
+void test('ecsUserNumber / ecsXYOfUserNumber', () => {
   assert.equal(ecsUserNumber(200, 1), 1);
   assert.equal(ecsUserNumber(200, 254), 254);
   assert.equal(ecsUserNumber(201, 1), 255);
@@ -37,7 +38,7 @@ test('ecsUserNumber / ecsXYOfUserNumber', () => {
 });
 
 // ee5edbc:dns/scripts/users/add-profile.sh:40-44 — next free user over existing ecs values.
-test('nextUserEcsXY', () => {
+void test('nextUserEcsXY', () => {
   assert.deepEqual(nextUserEcsXY([]), { x: 200, y: 1 });
   assert.deepEqual(nextUserEcsXY(['10.200.1.5/32']), { x: 200, y: 2 });
   assert.deepEqual(nextUserEcsXY(['10.200.1.5/32', '10.200.254.9/32']), {
@@ -50,12 +51,18 @@ test('nextUserEcsXY', () => {
 });
 
 // ee5edbc:dns/scripts/users/add-profile.sh:46-48 — next free profile octet Z for one user's X.Y prefix.
-test('nextProfileOctet', () => {
+void test('nextProfileOctet', () => {
   assert.equal(nextProfileOctet([], 200, 1), 1);
-  assert.equal(nextProfileOctet(['10.200.1.5/32', '10.200.1.9/32'], 200, 1), 10);
+  assert.equal(
+    nextProfileOctet(['10.200.1.5/32', '10.200.1.9/32'], 200, 1),
+    10,
+  );
   // other users' rows do not count
   assert.equal(nextProfileOctet(['10.200.2.5/32'], 200, 1), 1);
   assert.equal(nextProfileOctet(['10.200.1.5/32'], 200, 2), 1);
-  const full = Array.from({ length: ECS_MAX_PROFILES }, (_, i) => `10.200.1.${i + 1}/32`);
+  const full = Array.from(
+    { length: ECS_MAX_PROFILES },
+    (_, i) => `10.200.1.${i + 1}/32`,
+  );
   assert.equal(nextProfileOctet(full, 200, 1), null); // "out of addresses"
 });

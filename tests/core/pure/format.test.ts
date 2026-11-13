@@ -5,11 +5,19 @@
 // ago cd70b04:dns/scripts/check/check-details.sh:18-21,
 // printf widths cd70b04:dns/scripts/check/check-all.sh:123 ff.,
 // cd70b04:dns/scripts/check/check-details.sh:42, ca95f10:dns/scripts/users/usage.sh:28.
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fmt, kfmt, pl, ago, padLeft, padRight } from '../../../core/pure/format.ts';
+import { test } from 'node:test';
 
-test('fmt', () => {
+import {
+  ago,
+  fmt,
+  kfmt,
+  padLeft,
+  padRight,
+  pl,
+} from '../../../core/pure/format.ts';
+
+void test('fmt', () => {
   assert.equal(fmt(0), '0');
   assert.equal(fmt(999), '999');
   assert.equal(fmt(1000), '1,000');
@@ -26,7 +34,7 @@ test('fmt', () => {
   assert.equal(fmt('1.2345'), '1.2,345');
 });
 
-test('kfmt', () => {
+void test('kfmt', () => {
   assert.equal(kfmt(0), '0');
   assert.equal(kfmt(999), '999');
   assert.equal(kfmt(1000), '1.0k');
@@ -37,13 +45,13 @@ test('kfmt', () => {
   assert.equal(kfmt(NaN), '0'); // awk prints 0 for non-numeric input
 });
 
-test('pl', () => {
+void test('pl', () => {
   assert.equal(pl(1, 'user', 'users'), 'user');
   assert.equal(pl(2, 'user', 'users'), 'users');
   assert.equal(pl(0, 'account', 'accounts'), 'accounts');
 });
 
-test('ago', () => {
+void test('ago', () => {
   assert.equal(ago(0), '0s');
   assert.equal(ago(119), '119s');
   assert.equal(ago(120), '2m');
@@ -58,7 +66,7 @@ test('ago', () => {
   assert.equal(ago(604800), '7d');
 });
 
-test('padLeft / padRight', () => {
+void test('padLeft / padRight', () => {
   assert.equal(padLeft('ab', 5), '   ab'); // printf "%5s"
   assert.equal(padLeft('abcde', 3), 'abcde'); // minimum width, no truncation
   assert.equal(padRight('ab', 5), 'ab   '); // printf "%-5s"

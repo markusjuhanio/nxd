@@ -6,29 +6,29 @@
 
 // accounts.lua row — ab3a165:dns/scripts/users/add-account.sh:30.
 export interface Account {
-  id: string;
   contact: string;
-  maxUsers: number;
+  id: string;
   maxProfiles: number;
+  maxUsers: number;
 }
 
 // users.lua row — ee5edbc:dns/scripts/users/add-profile.sh:61; "stats=false" is an optional trailing flag
 // (09681ee:dns/scripts/users/set-stats.sh:15), absent means stats are on.
 export interface Profile {
-  user: string; // full user id, e.g. a3f9c1_liisa
-  profile: string; // default | ads | security | kids | none | ...
-  dl: string;
-  path: string;
-  sni: string;
-  ecs: string; // "10.X.Y.Z/32"
   acct: string;
+  dl: string;
+  ecs: string; // "10.X.Y.Z/32"
+  path: string;
+  profile: string; // default | ads | security | kids | none | ...
+  sni: string;
   statsOff: boolean;
+  user: string; // full user id, e.g. a3f9c1_liisa
 }
 
 // A user is every Profile row sharing one user id (resolve-user.inc subject).
 export interface User {
-  id: string; // full user id
   acct: string;
+  id: string; // full user id
   name: string; // id without the "<acct>_" prefix (ab3a165:dns/scripts/users/add-user.sh:25)
   profiles: Profile[];
 }
@@ -59,7 +59,9 @@ export interface EcsParts {
 // ee5edbc:dns/scripts/users/add-profile.sh:37-44
 export function ecsParts(ecs: string): EcsParts | null {
   const m = /^10\.(\d+)\.(\d+)\.(\d+)(?:\/\d+)?$/.exec(ecs);
-  if (!m) return null;
+  if (!m) {
+    return null;
+  }
   return { x: Number(m[1]), y: Number(m[2]), z: Number(m[3]) };
 }
 
@@ -70,7 +72,9 @@ export function ecsUserNumber(x: number, y: number): number {
 
 // Inverse of ecsUserNumber; null outside 1..ECS_MAX_USERS.
 export function ecsXYOfUserNumber(n: number): { x: number; y: number } | null {
-  if (n < 1 || n > ECS_MAX_USERS) return null;
+  if (n < 1 || n > ECS_MAX_USERS) {
+    return null;
+  }
   return {
     x: ECS_USER_BASE + Math.floor((n - 1) / 254),
     y: 1 + ((n - 1) % 254),
@@ -79,22 +83,32 @@ export function ecsXYOfUserNumber(n: number): { x: number; y: number } | null {
 
 // ee5edbc:dns/scripts/users/add-profile.sh:40-44 — next free user number over the existing ecs values;
 // null when the user space is exhausted ("out of users").
-export function nextUserEcsXY(existing: readonly string[]): { x: number; y: number } | null {
+export function nextUserEcsXY(
+  existing: readonly string[],
+): { x: number; y: number } | null {
   let max = 0;
   for (const ecs of existing) {
     const p = ecsParts(ecs);
-    if (p) max = Math.max(max, ecsUserNumber(p.x, p.y));
+    if (p) {
+      max = Math.max(max, ecsUserNumber(p.x, p.y));
+    }
   }
   return ecsXYOfUserNumber(max + 1);
 }
 
 // ee5edbc:dns/scripts/users/add-profile.sh:46-48 — next free profile octet Z for one user's X.Y prefix;
 // null when the user's 254 addresses are used up ("out of addresses").
-export function nextProfileOctet(existing: readonly string[], x: number, y: number): number | null {
+export function nextProfileOctet(
+  existing: readonly string[],
+  x: number,
+  y: number,
+): number | null {
   let max = 0;
   for (const ecs of existing) {
     const p = ecsParts(ecs);
-    if (p && p.x === x && p.y === y) max = Math.max(max, p.z);
+    if (p && p.x === x && p.y === y) {
+      max = Math.max(max, p.z);
+    }
   }
   const z = max + 1;
   return z <= ECS_MAX_PROFILES ? z : null;

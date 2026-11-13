@@ -4,21 +4,22 @@
 // (stdin, then EOF) or a fetch body — never argv or env. Config values are
 // never written into process.env: each call merges opts.env ephemerally.
 
-import { spawn } from 'node:child_process';
 import type { SpawnOptions } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
-import { StringDecoder } from 'node:string_decoder';
-import { createInterface } from 'node:readline';
+
+import { spawn } from 'node:child_process';
 import { basename } from 'node:path';
+import { createInterface } from 'node:readline';
+import { StringDecoder } from 'node:string_decoder';
 
 export type StdioOpt = 'capture' | 'inherit' | 'ignore';
 export type StderrOpt = StdioOpt | 'merge'; // 'merge' = bash 2>&1 (stderr joins stdout)
 
 export interface RunResult {
-  stdout: string; // '' unless stdout: 'capture'
-  stderr: string; // '' unless stderr: 'capture'
   code: number | null; // exit code; null on signal/timeout/spawn failure
   signal: NodeJS.Signals | null;
+  stderr: string; // '' unless stderr: 'capture'
+  stdout: string; // '' unless stdout: 'capture'
 }
 
 export interface PipeStageResult {
@@ -33,25 +34,16 @@ export interface PipeResult {
 }
 
 export class ExecError extends Error {
-  readonly argv: string[];
-  readonly code: number | null;
-  readonly signal: NodeJS.Signals | null;
-  readonly timedOut: boolean;
-  readonly outputLimit: boolean;
-  readonly stdout: string;
-  readonly stderr: string;
-  readonly stage?: number; // pipe() only: index of the failing stage
-
   constructor(init: {
     argv: string[];
     code: number | null;
-    signal: NodeJS.Signals | null;
-    timedOut?: boolean;
     outputLimit?: boolean;
+    signal: NodeJS.Signals | null;
     spawnMessage?: string;
-    stdout?: string;
-    stderr?: string;
     stage?: number;
+    stderr?: string;
+    stdout?: string;
+    timedOut?: boolean;
   }) {
     super(execMessage(init));
     this.name = 'ExecError';
@@ -64,34 +56,53 @@ export class ExecError extends Error {
     this.stderr = init.stderr ?? '';
     this.stage = init.stage;
   }
+  readonly argv: string[];
+  readonly code: number | null;
+  readonly outputLimit: boolean;
+  readonly signal: NodeJS.Signals | null;
+  readonly stage?: number; // pipe() only: index of the failing stage
+  readonly stderr: string;
+  readonly stdout: string;
+  readonly timedOut: boolean;
 }
 
 function execMessage(i: {
   argv: string[];
   code: number | null;
-  signal: NodeJS.Signals | null;
-  timedOut?: boolean;
   outputLimit?: boolean;
+  signal: NodeJS.Signals | null;
   spawnMessage?: string;
+  timedOut?: boolean;
 }): string {
   const cmd = i.argv.join(' ');
-  if (i.spawnMessage !== undefined) return `${cmd}: ${i.spawnMessage}`;
-  if (i.timedOut) return `${cmd} timed out`;
-  if (i.outputLimit) return `${cmd} output exceeded the buffer limit`;
-  if (i.signal !== null) return `${cmd} killed by ${i.signal}`;
+  if (i.spawnMessage !== undefined) {
+    return `${cmd}: ${i.spawnMessage}`;
+  }
+  if (i.timedOut) {
+    return `${cmd} timed out`;
+  }
+  if (i.outputLimit) {
+    return `${cmd} output exceeded the buffer limit`;
+  }
+  if (i.signal !== null) {
+    return `${cmd} killed by ${i.signal}`;
+  }
   return `${cmd} exited with code ${i.code}`;
 }
 
 // Minimal spawn-shaped surface so tests can inject fakes; the default wraps
 // node:child_process. argv[0] is the program, the rest are its arguments.
 export interface SpawnedChild {
-  readonly pid?: number | undefined;
-  readonly stdin: Writable | null;
-  readonly stdout: Readable | null;
-  readonly stderr: Readable | null;
   kill(signal?: NodeJS.Signals | number): boolean;
   on(event: 'error', listener: (err: Error) => void): this;
-  on(event: 'close', listener: (code: number | null, signal: NodeJS.Signals | null) => void): this;
+  on(
+    event: 'close',
+    listener: (code: number | null, signal: NodeJS.Signals | null) => void,
+  ): this;
+  readonly pid?: number | undefined;
+  readonly stderr: Readable | null;
+  readonly stdin: Writable | null;
+  readonly stdout: Readable | null;
 }
 
 export interface Runner {
@@ -105,7 +116,17 @@ const nodeRunner: Runner = {
   },
 };
 
-const SHELLS = new Set(['sh', 'bash', 'dash', 'zsh', 'ksh', 'fish', 'ash', 'csh', 'tcsh']);
+const SHELLS = new Set([
+  'sh',
+  'bash',
+  'dash',
+  'zsh',
+  'ksh',
+  'fish',
+  'ash',
+  'csh',
+  'tcsh',
+]);
 
 // Any shell as argv[0] is refused, whatever the args: a script operand, -c,
 // stdin-fed commands (`bash`, `bash -s`, `bash -`) and option tricks all run
@@ -123,58 +144,64 @@ function assertArgv(argv: readonly string[], allowShell: boolean): void {
     throw new Error('argv must be a non-empty string array');
   }
   if (!allowShell && isShellArgv0(argv)) {
-    throw new Error(`shell argv[0] is not allowed without allowShell: ${argv.join(' ')}`);
+    throw new Error(
+      `shell argv[0] is not allowed without allowShell: ${argv.join(' ')}`,
+    );
   }
 }
 
 function noop(): void {}
 
 interface CollectBuf {
-  chunks: Buffer[];
   bytes: number;
-  limit: number; // 0 = no cap
+  chunks: Buffer[];
   exceeded: boolean;
+  limit: number; // 0 = no cap
 }
 
 function newBuf(limit: number | undefined): CollectBuf {
-  return { chunks: [], bytes: 0, limit: limit ?? 0, exceeded: false };
+  return { bytes: 0, chunks: [], exceeded: false, limit: limit ?? 0 };
 }
 
 function push(buf: CollectBuf, chunk: Buffer): void {
   buf.chunks.push(chunk);
   buf.bytes += chunk.length;
-  if (buf.limit > 0 && buf.bytes > buf.limit) buf.exceeded = true;
+  if (buf.limit > 0 && buf.bytes > buf.limit) {
+    buf.exceeded = true;
+  }
 }
 
 function text(buf: CollectBuf): string {
-  return buf.chunks.length === 0 ? '' : Buffer.concat(buf.chunks).toString('utf8');
+  return buf.chunks.length === 0
+    ? ''
+    : Buffer.concat(buf.chunks).toString('utf8');
 }
 
 interface LaunchConfig {
   argv: string[];
-  env: NodeJS.ProcessEnv;
-  cwd?: string;
-  stdin: 'ignore' | 'inherit' | 'pipe';
-  input?: string | Uint8Array;
-  stdout: 'pipe' | 'inherit' | 'ignore';
-  stderr: 'pipe' | 'inherit' | 'ignore';
-  collectStdout: boolean;
   collectStderr: boolean;
-  timeoutMs: number;
+  collectStdout: boolean;
+  cwd?: string;
+  env: NodeJS.ProcessEnv;
+  input?: string | Uint8Array;
   killAfterMs: number;
   maxBufferBytes?: number;
   runner: Runner;
+  stderr: 'pipe' | 'inherit' | 'ignore';
+  stdin: 'ignore' | 'inherit' | 'pipe';
+  stdout: 'pipe' | 'inherit' | 'ignore';
+  timeoutMs: number;
 }
 
 interface Launched {
   child: SpawnedChild;
   done: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
-  timedOut: boolean;
+  kill(): void;
   outputLimit: boolean;
   spawnError: Error | null;
-  stdoutBuf: CollectBuf;
   stderrBuf: CollectBuf;
-  kill(): void;
+  stdoutBuf: CollectBuf;
+  timedOut: boolean;
 }
 
 function launch(cfg: LaunchConfig): Launched {
@@ -186,8 +213,8 @@ function launch(cfg: LaunchConfig): Launched {
   l.stderrBuf = newBuf(cfg.collectStderr ? cfg.maxBufferBytes : undefined);
 
   const child = cfg.runner.spawn(cfg.argv, {
-    env: cfg.env,
     cwd: cfg.cwd,
+    env: cfg.env,
     stdio: [cfg.stdin, cfg.stdout, cfg.stderr],
   });
   l.child = child;
@@ -202,7 +229,9 @@ function launch(cfg: LaunchConfig): Launched {
   let killTimer: NodeJS.Timeout | undefined;
   l.kill = () => {
     signal('SIGTERM');
-    killTimer = setTimeout(() => signal('SIGKILL'), cfg.killAfterMs);
+    killTimer = setTimeout(() => {
+      signal('SIGKILL');
+    }, cfg.killAfterMs);
     killTimer.unref();
   };
 
@@ -225,14 +254,18 @@ function launch(cfg: LaunchConfig): Launched {
   if (cfg.collectStdout && child.stdout) {
     child.stdout.on('data', (chunk: Buffer) => {
       push(l.stdoutBuf, chunk);
-      if (l.stdoutBuf.exceeded) overflow();
+      if (l.stdoutBuf.exceeded) {
+        overflow();
+      }
     });
     child.stdout.on('error', noop);
   }
   if (cfg.collectStderr && child.stderr) {
     child.stderr.on('data', (chunk: Buffer) => {
       push(l.stderrBuf, chunk);
-      if (l.stderrBuf.exceeded) overflow();
+      if (l.stderrBuf.exceeded) {
+        overflow();
+      }
     });
     child.stderr.on('error', noop);
   }
@@ -249,11 +282,19 @@ function launch(cfg: LaunchConfig): Launched {
   l.done = new Promise((resolve) => {
     let settled = false;
     const finish = (code: number | null, sig: NodeJS.Signals | null) => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
-      if (timeoutTimer) clearTimeout(timeoutTimer);
-      if (killTimer) clearTimeout(killTimer);
-      if (l.stdoutBuf.exceeded || l.stderrBuf.exceeded) l.outputLimit = true;
+      if (timeoutTimer) {
+        clearTimeout(timeoutTimer);
+      }
+      if (killTimer) {
+        clearTimeout(killTimer);
+      }
+      if (l.stdoutBuf.exceeded || l.stderrBuf.exceeded) {
+        l.outputLimit = true;
+      }
       resolve({ code, signal: sig });
     };
     child.on('close', finish);
@@ -267,49 +308,60 @@ function launch(cfg: LaunchConfig): Launched {
 }
 
 export interface RunOptions {
-  input?: string | Uint8Array; // child stdin data, then EOF — THE secrets channel
-  env?: Record<string, string>; // merged over process.env, ephemeral per call
-  cwd?: string;
-  timeoutMs?: number; // per child; default 0 = no timeout (bash parity)
-  killAfterMs?: number; // TERM→KILL grace after a timeout, default 5000
   allowFail?: boolean; // non-zero/signal → resolve instead of throwing (bash || true)
+  allowShell?: boolean; // permit a shell argv[0]; default false = reject (see isShellArgv0)
+  cwd?: string;
+  env?: Record<string, string>; // merged over process.env, ephemeral per call
+  input?: string | Uint8Array; // child stdin data, then EOF — THE secrets channel
+  killAfterMs?: number; // TERM→KILL grace after a timeout, default 5000
+  maxBufferBytes?: number; // per captured stream; unset = no cap
+  runner?: Runner; // test injection; entry points never pass it
+  stderr?: StderrOpt; // default 'inherit' (bash parity)
   stdin?: 'ignore' | 'inherit'; // default 'ignore'
   stdout?: StdioOpt; // default 'capture'
-  stderr?: StderrOpt; // default 'inherit' (bash parity)
-  maxBufferBytes?: number; // per captured stream; unset = no cap
-  allowShell?: boolean; // permit a shell argv[0]; default false = reject (see isShellArgv0)
-  runner?: Runner; // test injection; entry points never pass it
+  timeoutMs?: number; // per child; default 0 = no timeout (bash parity)
 }
 
 // 'capture' and 'merge' both need the stream piped so exec.ts can route it
-function stderrStdio(mode: StderrOpt | undefined): 'pipe' | 'inherit' | 'ignore' {
-  if (mode === 'capture' || mode === 'merge') return 'pipe';
+function stderrStdio(
+  mode: StderrOpt | undefined,
+): 'pipe' | 'inherit' | 'ignore' {
+  if (mode === 'capture' || mode === 'merge') {
+    return 'pipe';
+  }
   return mode ?? 'inherit';
 }
 
-function mergedEnv(extra: Record<string, string> | undefined): NodeJS.ProcessEnv {
-  return extra === undefined ? { ...process.env } : { ...process.env, ...extra };
+function mergedEnv(
+  extra: Record<string, string> | undefined,
+): NodeJS.ProcessEnv {
+  return extra === undefined
+    ? { ...process.env }
+    : { ...process.env, ...extra };
 }
 
-export async function run(argv: string[], opts: RunOptions = {}): Promise<RunResult> {
+export async function run(
+  argv: string[],
+  opts: RunOptions = {},
+): Promise<RunResult> {
   assertArgv(argv, opts.allowShell === true);
   const stdoutMode = opts.stdout ?? 'capture';
   const stderrMode = opts.stderr ?? 'inherit';
   const collectStdout = stdoutMode === 'capture';
   const l = launch({
     argv,
-    env: mergedEnv(opts.env),
-    cwd: opts.cwd,
-    stdin: opts.input !== undefined ? 'pipe' : (opts.stdin ?? 'ignore'),
-    input: opts.input,
-    stdout: collectStdout ? 'pipe' : stdoutMode,
-    stderr: stderrStdio(stderrMode),
-    collectStdout,
     collectStderr: stderrMode === 'capture',
-    timeoutMs: opts.timeoutMs ?? 0,
+    collectStdout,
+    cwd: opts.cwd,
+    env: mergedEnv(opts.env),
+    input: opts.input,
     killAfterMs: opts.killAfterMs ?? 5000,
     maxBufferBytes: opts.maxBufferBytes,
     runner: opts.runner ?? nodeRunner,
+    stderr: stderrStdio(stderrMode),
+    stdin: opts.input !== undefined ? 'pipe' : (opts.stdin ?? 'ignore'),
+    stdout: collectStdout ? 'pipe' : stdoutMode,
+    timeoutMs: opts.timeoutMs ?? 0,
   });
 
   if (stderrMode === 'merge' && l.child.stderr) {
@@ -319,7 +371,9 @@ export async function run(argv: string[], opts: RunOptions = {}): Promise<RunRes
     l.child.stderr.on('data', (chunk: Buffer) => {
       if (collectStdout) {
         push(l.stdoutBuf, chunk);
-        if (l.stdoutBuf.exceeded) overflow(l);
+        if (l.stdoutBuf.exceeded) {
+          overflow(l);
+        }
       } else if (stdoutMode === 'inherit') {
         process.stdout.write(chunk);
       }
@@ -329,10 +383,10 @@ export async function run(argv: string[], opts: RunOptions = {}): Promise<RunRes
 
   const { code, signal } = await l.done;
   const result: RunResult = {
-    stdout: collectStdout ? text(l.stdoutBuf) : '',
-    stderr: stderrMode === 'capture' ? text(l.stderrBuf) : '',
     code,
     signal,
+    stderr: stderrMode === 'capture' ? text(l.stderrBuf) : '',
+    stdout: collectStdout ? text(l.stdoutBuf) : '',
   };
   // allowFail mirrors `|| true`: it covers non-zero exit and signals only.
   // Spawn errors, timeouts and output-limit kills always reject.
@@ -342,12 +396,12 @@ export async function run(argv: string[], opts: RunOptions = {}): Promise<RunRes
     throw new ExecError({
       argv,
       code,
-      signal,
-      timedOut: l.timedOut,
       outputLimit: l.outputLimit,
+      signal,
       spawnMessage: l.spawnError?.message,
-      stdout: result.stdout,
       stderr: result.stderr,
+      stdout: result.stdout,
+      timedOut: l.timedOut,
     });
   }
   return result;
@@ -361,19 +415,19 @@ function overflow(l: Launched): void {
 }
 
 export interface PipeOptions {
-  input?: string | Uint8Array; // → FIRST stage's stdin
-  first?: { stdin?: 'ignore' | 'inherit' };
-  last?: { stdout?: StdioOpt }; // default 'capture'
-  stderr?: StderrOpt; // applies to EVERY stage; default 'inherit'
-  env?: Record<string, string>; // all stages
-  cwd?: string; // all stages
-  timeoutMs?: number; // per stage; default 0
-  killAfterMs?: number;
-  pipefail?: boolean; // default false = bash default: last stage's status only
   allowFail?: boolean;
-  maxBufferBytes?: number; // per captured stream (last stdout, captured stderrs)
   allowShell?: boolean; // applies to EVERY stage; default false = reject
+  cwd?: string; // all stages
+  env?: Record<string, string>; // all stages
+  first?: { stdin?: 'ignore' | 'inherit' };
+  input?: string | Uint8Array; // → FIRST stage's stdin
+  killAfterMs?: number;
+  last?: { stdout?: StdioOpt }; // default 'capture'
+  maxBufferBytes?: number; // per captured stream (last stdout, captured stderrs)
+  pipefail?: boolean; // default false = bash default: last stage's status only
   runner?: Runner;
+  stderr?: StderrOpt; // applies to EVERY stage; default 'inherit'
+  timeoutMs?: number; // per stage; default 0
 }
 
 // stage[i].stdout feeds stage[i+1].stdin; middle stages are pipe-in/pipe-out only.
@@ -385,7 +439,9 @@ export async function pipe(
     throw new Error('pipe needs at least 2 stages (use run for one)');
   }
   const allowShell = opts.allowShell === true;
-  for (const s of stages) assertArgv(s, allowShell);
+  for (const s of stages) {
+    assertArgv(s, allowShell);
+  }
 
   const env = mergedEnv(opts.env);
   const timeoutMs = opts.timeoutMs ?? 0;
@@ -413,18 +469,18 @@ export async function pipe(
       argv: stages[i],
       l: launch({
         argv: stages[i],
-        env,
-        cwd: opts.cwd,
-        stdin: stdinKind,
-        input: isFirst ? opts.input : undefined,
-        stdout: isLast ? (collectLastStdout ? 'pipe' : lastStdoutMode) : 'pipe',
-        stderr: stderrStdio(stderrMode),
-        collectStdout: isLast && collectLastStdout,
         collectStderr: stderrMode === 'capture',
-        timeoutMs,
+        collectStdout: isLast && collectLastStdout,
+        cwd: opts.cwd,
+        env,
+        input: isFirst ? opts.input : undefined,
         killAfterMs,
         maxBufferBytes: opts.maxBufferBytes,
         runner: opts.runner ?? nodeRunner,
+        stderr: stderrStdio(stderrMode),
+        stdin: stdinKind,
+        stdout: isLast ? (collectLastStdout ? 'pipe' : lastStdoutMode) : 'pipe',
+        timeoutMs,
       }),
     });
   }
@@ -469,7 +525,9 @@ export async function pipe(
     last.child.stderr.on('data', (chunk: Buffer) => {
       if (collectLastStdout) {
         push(last.stdoutBuf, chunk);
-        if (last.stdoutBuf.exceeded) overflow(last);
+        if (last.stdoutBuf.exceeded) {
+          overflow(last);
+        }
       } else if (lastStdoutMode === 'inherit') {
         process.stdout.write(chunk);
       }
@@ -484,10 +542,10 @@ export async function pipe(
     stderr: stderrMode === 'capture' ? text(e.l.stderrBuf) : '',
   }));
   const lastResult: RunResult = {
-    stdout: collectLastStdout ? text(last.stdoutBuf) : '',
-    stderr: stderrMode === 'capture' ? text(last.stderrBuf) : '',
     code: settled[lastIdx].code,
     signal: settled[lastIdx].signal,
+    stderr: stderrMode === 'capture' ? text(last.stderrBuf) : '',
+    stdout: collectLastStdout ? text(last.stdoutBuf) : '',
   };
 
   // Bash parity for exit statuses: without pipefail only the LAST stage
@@ -519,13 +577,14 @@ export async function pipe(
     throw new ExecError({
       argv: e.argv,
       code: settled[failIdx].code,
-      signal: settled[failIdx].signal,
-      timedOut: e.l.timedOut,
       outputLimit: e.l.outputLimit,
+      signal: settled[failIdx].signal,
       spawnMessage: e.l.spawnError?.message,
-      stdout: failIdx === lastIdx ? lastResult.stdout : '',
-      stderr: failIdx === lastIdx ? lastResult.stderr : stageResults[failIdx].stderr,
       stage: failIdx,
+      stderr:
+        failIdx === lastIdx ? lastResult.stderr : stageResults[failIdx].stderr,
+      stdout: failIdx === lastIdx ? lastResult.stdout : '',
+      timedOut: e.l.timedOut,
     });
   }
 
@@ -539,7 +598,9 @@ function pipeTwoTo(a: Readable, b: Readable, dest: Writable): void {
   const markEnded = (s: Readable) => {
     let done = false;
     const fin = () => {
-      if (done) return;
+      if (done) {
+        return;
+      }
       done = true;
       if (--pending === 0) {
         try {
@@ -562,20 +623,23 @@ function pipeTwoTo(a: Readable, b: Readable, dest: Writable): void {
 }
 
 export interface StreamOptions {
+  allowShell?: boolean; // default false = reject a shell argv[0]
+  cwd?: string;
+  env?: Record<string, string>;
+  killOnExit?: boolean; // default true: SIGTERM children on process exit/signals
   onLine: (line: string) => void; // child stdout split into lines
   onStderr?: (chunk: string) => void; // if set, stderr is piped to this callback
-  stderr?: 'inherit' | 'ignore'; // default 'inherit'; ignored when onStderr set
-  env?: Record<string, string>;
-  cwd?: string;
-  killOnExit?: boolean; // default true: SIGTERM children on process exit/signals
-  allowShell?: boolean; // default false = reject a shell argv[0]
   runner?: Runner;
+  stderr?: 'inherit' | 'ignore'; // default 'inherit'; ignored when onStderr set
 }
 
 export interface StreamHandle {
-  readonly pid: number | undefined;
+  readonly closed: Promise<{
+    code: number | null;
+    signal: NodeJS.Signals | null;
+  }>;
   kill(signal?: NodeJS.Signals): void;
-  readonly closed: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
+  readonly pid: number | undefined;
 }
 
 // Registry so many stream() children share one set of process hooks; installed
@@ -584,11 +648,15 @@ const streamKillers = new Set<() => void>();
 let streamHooksInstalled = false;
 
 function killAllStreams(): void {
-  for (const kill of [...streamKillers]) kill();
+  for (const kill of [...streamKillers]) {
+    kill();
+  }
 }
 
 function installStreamHooks(): void {
-  if (streamHooksInstalled) return;
+  if (streamHooksInstalled) {
+    return;
+  }
   streamHooksInstalled = true;
   process.on('exit', killAllStreams);
   const onSignal = (sig: NodeJS.Signals) => {
@@ -605,8 +673,8 @@ export function stream(argv: string[], opts: StreamOptions): StreamHandle {
   const runner = opts.runner ?? nodeRunner;
   const stderrMode = opts.onStderr ? 'pipe' : (opts.stderr ?? 'inherit');
   const child = runner.spawn(argv, {
-    env: mergedEnv(opts.env),
     cwd: opts.cwd,
+    env: mergedEnv(opts.env),
     stdio: ['ignore', 'pipe', stderrMode],
   });
 
@@ -627,32 +695,39 @@ export function stream(argv: string[], opts: StreamOptions): StreamHandle {
     streamKillers.delete(kill);
   };
 
-  const closed = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
-    (resolve) => {
-      let settled = false;
-      const finish = (code: number | null, signal: NodeJS.Signals | null) => {
-        if (settled) return;
-        settled = true;
-        unregister();
-        resolve({ code, signal });
-      };
-      child.on('close', finish);
-      child.on('error', () => finish(null, null));
-    },
-  );
+  const closed = new Promise<{
+    code: number | null;
+    signal: NodeJS.Signals | null;
+  }>((resolve) => {
+    let settled = false;
+    const finish = (code: number | null, signal: NodeJS.Signals | null) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      unregister();
+      resolve({ code, signal });
+    };
+    child.on('close', finish);
+    child.on('error', () => {
+      finish(null, null);
+    });
+  });
 
   if (child.stdout) {
-    const rl = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    const rl = createInterface({ crlfDelay: Infinity, input: child.stdout });
     rl.on('line', opts.onLine);
     child.stdout.on('error', noop);
   }
   if (opts.onStderr && child.stderr) {
     const dec = new StringDecoder('utf8');
-    child.stderr.on('data', (chunk: Buffer) => opts.onStderr?.(dec.write(chunk)));
+    child.stderr.on('data', (chunk: Buffer) =>
+      opts.onStderr?.(dec.write(chunk)),
+    );
     child.stderr.on('end', () => opts.onStderr?.(dec.end()));
     child.stderr.on('error', noop);
   }
   child.on('error', noop);
 
-  return { pid: child.pid, kill, closed };
+  return { closed, kill, pid: child.pid };
 }

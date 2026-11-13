@@ -48,12 +48,20 @@ export function validQps(s: string): boolean {
 // decimal ([ -ge/-le ]), but $(( ARG * 60 )) reads a leading-0 value as octal:
 // '010' stores 8 minutes, '08'/'09' break the bash arithmetic (rejected here).
 export function parseDebugMinutes(s: string): number | 'off' | null {
-  if (s === 'off') return 'off';
-  if (!QPS_RE.test(s)) return null;
+  if (s === 'off') {
+    return 'off';
+  }
+  if (!QPS_RE.test(s)) {
+    return null;
+  }
   const dec = Number(s);
-  if (dec < 1 || dec > 60) return null;
+  if (dec < 1 || dec > 60) {
+    return null;
+  }
   if (/^0[0-9]+$/.test(s)) {
-    if (/[89]/.test(s)) return null;
+    if (/[89]/.test(s)) {
+      return null;
+    }
     return parseInt(s, 8);
   }
   return dec;
@@ -71,13 +79,17 @@ export interface OwnDomain {
 
 export function parseOwnDomain(input: string): OwnDomain | null {
   let d = input.toLowerCase();
-  if (d.endsWith('.')) d = d.slice(0, -1);
+  if (d.endsWith('.')) {
+    d = d.slice(0, -1);
+  }
   let kind: OwnDomain['kind'] = 'exact';
   if (d.startsWith('*.')) {
     kind = 'regex';
     d = d.slice(2);
   }
-  if (!DOMAIN_RE.test(d)) return null;
+  if (!DOMAIN_RE.test(d)) {
+    return null;
+  }
   return {
     kind,
     name: d,
