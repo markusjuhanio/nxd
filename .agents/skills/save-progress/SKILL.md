@@ -50,14 +50,14 @@ description: >-
    **Plan**: <path of this task's plan file (e.g. `.agents/plans/2026-11-11-login-refactor.md`), or "None">
    **Git Context**: <relevant commit hashes, branch info, or "None if no commits">
 
-   **Verification Status**: <check verification-findings.md and set to "Not Verified", "Verified - No Issues", "Verified - Issues Found", or "N/A">
+   **Verification Status**: <check .agents/reports/verification-findings.md and set to "Not Verified", "Verified - No Issues", "Verified - Issues Found", or "N/A">
    **Pushed**: <"Yes (<short hash>)" if `git status -sb` shows nothing ahead of origin, "With this commit" for a one-commit finish (see Finalize), "N/A" if the repo has no remote, otherwise "No">
    **Deployed**: <"Yes (<version or hash>)" only from owner-provided output of the confirm command (`docs/ki/conventions.md` → Deploy), "Not needed" for changes outside the paths that need a deploy or when Deploy is `none`, otherwise "No">
    **Status**: <"In progress" or "Done" (Done only via the Finalize procedure)>
    ```
 
 4. **Check Verification Status**:
-   - Check if `verification-findings.md` exists in the project root
+   - Check if `.agents/reports/verification-findings.md` exists
    - If it exists, read it to determine verification status:
      - If file doesn't exist or is older than the work session: set to "Not Verified"
      - If Critical or High severity issues found: set to "Verified - Issues Found"
@@ -96,7 +96,7 @@ Marks the newest work-log entry done after checking it really is. Stop at the fi
 2. **TODOs**: no `[ ]` left in the entry. For each open item ask the owner: done (needs evidence from this session), carry to a new entry, or drop (owner's words recorded)
 3. **Deploy**: if the commits touch paths that need a deploy (`docs/ki/conventions.md` → Deploy), ask the owner for the output of the confirm command listed there and require that it shows the pushed commit or version as deployed. Changes outside those paths, or Deploy `none`: "Not needed"
 4. **Outside verification**: every change that can only be checked outside the workspace (server, production, external service) has owner-provided output under Evidence → Verified; otherwise ask for it (one step at a time)
-5. **Record**: set Pushed, Deployed, Verification Status and `**Status**: Done` in the entry; Git Context lists the commits (short hash + subject from `git log --oneline`). Then delete the scratch files: `verification-findings.md` (its result now lives in the entry, and a stale copy would be misread as the next task's result) and the plan file named under **Plan** if it is inside `.agents/plans/` (a plan file kept by the tool outside the repo is left alone)
+5. **Record**: set Pushed, Deployed, Verification Status and `**Status**: Done` in the entry; Git Context lists the commits (short hash + subject from `git log --oneline`). Then delete the scratch files: `.agents/reports/verification-findings.md` (its result now lives in the entry, and a stale copy would be misread as the next task's result) and the plan file named under **Plan** if it is inside `.agents/plans/` (a plan file kept by the tool outside the repo is left alone)
 6. **Archive**: run `.agents/scripts/archive-work-log.sh` (dry run) and ask before `--apply`. The newest entry always stays in `docs/work-log.md`; a finished newest entry is archived on the next save, when a newer entry exists
 7. **Commit**: propose a commit message for the work-log change and wait for the owner; commit and push per `docs/ki/conventions.md` → Git
 

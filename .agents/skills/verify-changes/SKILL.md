@@ -13,7 +13,7 @@ description: >-
 
 The agent that made the change should not verify it: it shares the assumptions it made while working.
 
-- **You made the change in this session:** do not verify it yourself. If the tool has a subagent that can run commands (in Devin: `subagent_general`), start it in the foreground with only: the task goal (one or two lines), the changed files (`git status --short`), and this instruction, word for word: "You are the verifier. Read `.agents/skills/verify-changes/SKILL.md` and follow its Ground rules and Procedure exactly; skip the section 'Run it independently'. Do not edit any file except `verification-findings.md`; tests run only in a temp copy (`docs/workflow.md` TESTS)." Then give the owner its report unedited, run the `save-progress` skill to record the Verification Status, and record the review: `.agents/scripts/review-gate.sh --mark` (the Stop hook then lets you finish; edit any file after this → verify again).
+- **You made the change in this session:** do not verify it yourself. If the tool has a subagent that can run commands (in Devin: `subagent_general`), start it in the foreground with only: the task goal (one or two lines), the changed files (`git status --short`), and this instruction, word for word: "You are the verifier. Read `.agents/skills/verify-changes/SKILL.md` and follow its Ground rules and Procedure exactly; skip the section 'Run it independently'. Do not edit any file except `.agents/reports/verification-findings.md`; tests run only in a temp copy (`docs/workflow.md` TESTS)." Then give the owner its report unedited, run the `save-progress` skill to record the Verification Status, and record the review: `.agents/scripts/review-gate.sh --mark` (the Stop hook then lets you finish; edit any file after this → verify again).
 - **No such subagent:** tell the owner to run this skill in a new session (ideally with a different model), and stop.
 - **You are the verifier subagent, or this session did not make the change:** skip this section and continue below.
 
@@ -58,7 +58,7 @@ The agent that made the change should not verify it: it shares the assumptions i
    - Reproduce bugs where feasible: a minimal test in a temp dir with stubbed commands (`docs/workflow.md` TESTS). Never run anything that changes a system (`docs/ki/conventions.md` → Local checks "Never run")
    - Not reproducible here → say so under Evidence, with the command the owner can run
 
-7. **Write `verification-findings.md`** in the project root (git-ignored; never commit it):
+7. **Write `.agents/reports/verification-findings.md`** (create the folder if missing; git-ignored; never commit it):
 
    ```markdown
    # Code Verification Findings

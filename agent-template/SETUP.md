@@ -106,7 +106,7 @@ Kun testin 5 muutos on valmis, seuraa, että:
 - koodimuutoksen tarkistaa `verify-changes` aliagentissa (keskustelussa näkyy aliagentin ajo)
 - tulos kirjautuu work-logiin ilman pyyntöä (`Verification Status`)
 - HANDOFFissa on Review-rivi, Owner checks -komennot ja commit-ehdotus
-- `finalize` vaatii deploy-tulosteen (jos deploy on käytössä) ja poistaa `verification-findings.md`:n ja plan-tiedoston
+- `finalize` vaatii deploy-tulosteen (jos deploy on käytössä) ja poistaa `.agents/reports/verification-findings.md`:n ja plan-tiedoston
 - arkistointi ja commit-viesti kysytään eri viesteissä
 
 **Mallin valinta testien perusteella**

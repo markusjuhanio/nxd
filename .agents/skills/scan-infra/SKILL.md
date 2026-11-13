@@ -137,7 +137,7 @@ description: >-
      - Only report findings that represent real security concerns or bugs, not theoretical ones
 
 12. **Generate Security Report**:
-    - Create markdown file named `security-scan-findings.md` in project root (git-ignored; never commit it)
+    - Create markdown file `.agents/reports/security-scan-findings.md` (create the folder if missing; git-ignored; never commit it)
     - Structure report as:
 
     ```markdown

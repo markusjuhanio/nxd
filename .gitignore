@@ -6,7 +6,6 @@ dns/data/
 node_modules/
 dist/
 .DS_Store
-verification-findings.md
-security-scan-findings.md
+.agents/reports/
 .agents/plans/
 .agents/.review-ok
