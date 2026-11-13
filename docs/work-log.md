@@ -1,35 +1,41 @@
-## [2026-11-13 10:56] [nxd] [main] pihole api password out of argv
+## [2026-11-13 13:20] [nxd] [main] S0: TS core skeleton (Mac)
 
-**Objective & Rationale**: second pre-S0 bash task — the Pi-hole app password reached `jq` and `curl` argv in `why.sh` and `pihole-client.sh` (visible in `ps` to all users). Pass it to `jq` via env and the JSON body to `curl` via stdin instead.
+**Objective & Rationale**: S0 of the dns/ TypeScript migration (docs/plans/ts-core.md): Mac-only repo setup + shared core skeleton — Node 26 type stripping, core/pure ports, core/exec.ts, tests. No dns/ or server changes, no deploy.
 
 **Implementation Plan Summary**:
-- Plan: `.agents/plans/2026-11-13-pihole-password-argv.md` (`check-plan.sh` → plan ok, owner approved).
-- Identical login block replaced in `dns/scripts/check/why.sh` and `dns/scripts/lib/pihole-client.sh`: `PW="$PW" jq -nc '{password: $ENV.PW}' | curl -d @-` — env for jq, stdin for curl; `jq` still does the JSON encoding.
-- `docs/ki/dns/02-profiles-and-filtering.md:105` citation updated `:28-32`→`:29-33` (the `add` block shifted +1 line).
+- Plan: `.agents/plans/2026-11-13-s0-ts-core.md` (check-plan.sh → plan ok; owner approved with 3 exec.ts additions: no hidden output cap, clean process.env, basename+-c guard — later hardened per owner to any-shell argv[0] + `allowShell`).
+- exec.ts API contract committed to `docs/plans/ts-core.md` → exec.ts API (durable spec every later step copies).
 
-**Walkthrough Summary**: verify-changes: 0 high/med, 1 Low — `ts-core.md` still claimed the password-in-argv bug and had off-by-one line counts; fixed (:21 past tense, 2,571→2,573, `pihole-client.sh` 40→41, `why.sh` 73→74). Stub test reproduced: password absent from jq/curl argv, JSON on stdin, sid extraction works.
+**Walkthrough Summary**:
+- Repo setup: `.node-version` (26), `package.json` (type module, engines 26.x, devDeps typescript+@types/node only), `package-lock.json`, `tsconfig.json` (strict, nodenext, noEmit).
+- `core/pure`: validate.ts, model.ts, format.ts — bash ports with `<commit>:path:line` citations; `core/exec.ts` (run/pipe/stream + ExecError), `core/node.ts` (NODE_MAJOR=26).
+- `tests/`: 41 node:test cases, fake Runner injection, no real programs.
+- Docs: new `docs/ki/core/` domain, conventions.md, ki/README.md, api-v1.md (api-ctl.ts), ts-core.md facts + exec.ts API section, `docs/manual/06-technologies.md` Finnish `core/` section.
+- Owner mid-task additions: shell guard hardened (any shell argv[0] of 9 lowercased basenames rejected unless `allowShell: true` — pre-S11 `deploy.sh` rollback only); Finnish wording fixes in owner docs.
 
 **Evidence**:
-- Verified: `bash -n` clean on both scripts; local pipeline test — `{"password":"s3cret\"x"}` arrives on stdin while jq reads `$ENV.PW`; grep confirms no other `password:`/`PASSFILE`/`/auth` login blocks in `dns/scripts/`.
-- Verified (owner, 2026-11-13): `deploy` → `18e915f`, `check` all OK, `why nxd_markus default doubleclick.net` — login works, `own deny rule` → `0.0.0.0`.
+- Verified: `npx tsc --noEmit` clean; `node --test` 41/41 (owner re-ran and pasted output); `node --check` all core `.ts`; `.ts`/`.mts`/symlink+shebang execution; `npm ci` devDeps only, 0 vulns; fnm node v26.13.1.
+- Verified (verifiers, temp copies): same checks + live real-spawn guard tests (9 shells, `allowShell`, `env` wrap); 60 commit-pinned citations spot-checked via `git show`.
+- Found: `/usr/bin/node` absent on the Mac (fnm) → entry shebang is `#!/usr/bin/env node` (ts-core.md).
+- Unverified: the 3 mini checks (bindings, `apt-cache policy nodejs`, `sudo -V`) — owner items feeding S1a+.
 
-**Execution Rules**: None changed
+**Execution Rules**: unchanged — each migration step is its own Planned task.
 
 **Current Status / TODOs**:
-- [x] Plan approved, edits applied, `bash -n` clean, local pipeline test
-- [x] Owner: `deploy` → `18e915f`, `file-check accept`, `check` all OK; `why nxd_markus default doubleclick.net` — identical correct output (own deny rule → `0.0.0.0`)
-- [x] Committed and pushed (`18e915f`)
+- [x] S0 implemented; local checks green; 4 verify-changes rounds (last: no issues)
+- [x] Owner: reviewed diff, approved commit `57dbce9`, pushed; re-ran `node --test` → 41/41
+- [ ] Next: S1a (Node on server via NodeSource apt) as its own Planned task — needs the 3 mini checks
 
-**Blockers**: None
+**Blockers**: None for S0 (done); S1a needs the mini checks
 
-**Files Modified**: dns/scripts/check/why.sh, dns/scripts/lib/pihole-client.sh, docs/ki/dns/02-profiles-and-filtering.md, docs/plans/ts-core.md, docs/work-log.md
-**Plan**: .agents/plans/2026-11-13-pihole-password-argv.md
-**Git Context**: main @ 18e915f keep pihole api password out of argv, pushed
+**Files Modified**: .node-version, package.json, package-lock.json, tsconfig.json, core/{exec,node}.ts, core/pure/{validate,model,format}.ts, tests/core/**, docs/ki/core/{README,01-shared-core}.md, docs/ki/{README,conventions}.md, docs/plans/{api-v1,ts-core}.md, docs/manual/06-technologies.md
+**Plan**: .agents/plans/2026-11-13-s0-ts-core.md
+**Git Context**: main @ 57dbce9 add ts core skeleton, pushed
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (18e915f)
-**Deployed**: Yes (18e915f on mini)
-**Status**: Done
+**Pushed**: Yes (57dbce9)
+**Deployed**: Not needed
+**Status**: In progress
 
 ## [2026-11-13 10:05] [nxd] [main] Plan: dns/ in TypeScript with shared core
 
@@ -57,7 +63,8 @@
 - [x] Commit the plan (`2279094`, pushed)
 - [x] Pre-S0 bash task: apt dirs into the backup list (Q19) — `2c256ef`, owner-verified (restore-test 24/0, dirs `present`)
 - [x] Pre-S0 bash task: Pi-hole API password out of argv — `18e915f`, owner-verified (deploy + `why` OK)
-- [ ] Next: S0 (Mac only) as its own Planned task — both pre-S0 bash tasks done
+- [x] S0 (Mac only): TS core skeleton — `57dbce9`, pushed, owner-verified (`node --test` 41/41)
+- [ ] Next: S1a (Node on server via NodeSource apt) as its own Planned task — needs the 3 mini checks above
 
 **Blockers**: Owner checks on mini
 
