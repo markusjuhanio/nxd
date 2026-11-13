@@ -1,3 +1,37 @@
+## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
+
+**Objective & Rationale**: Owner-approved fix: the main agent still pasted the reviewer's/verifier's report output into chat before HANDOFF. Added the rule to `skills/reviewer/SKILL.md` step 5 and `skills/verify-changes/SKILL.md` (the "link the owner to its report" bullet): chat gets only HANDOFF's one-line Review and the link.
+
+**Implementation Plan Summary**:
+- Direct mode (docs/*.md only). The sentence inserted verbatim at the two named spots; in verify-changes the run-on sentence was split around it.
+
+**Walkthrough Summary**:
+- reviewer step 5: rule sits between the LINKS clause and "Do not argue with a finding".
+- verify-changes "Run it independently" bullet: rule sits right after the report-link sentence; "run the `save-progress` skill" continues as the next sentence.
+- Review (reviewer skill, 1 round, independent subagent): no issues found.
+
+**Evidence**:
+- Verified: sentence added character-for-character at both spots — file read + `git diff` this session; commit `2c26514` — `git log`/`git status` output; review report `.agents/reports/review-2026-11-13-no-chat-review-output.md`.
+- Unverified: the rule's effect on future sessions — applies from the next session that reads the skills.
+
+**Execution Rules**: unchanged.
+
+**Current Status / TODOs**:
+- [x] Edits + review + commit `2c26514` (agent-setup, owner-approved message)
+- [ ] Push agent-setup `2c26514` on owner OK
+- [ ] Work-log commit (nxd) on owner OK
+
+**Blockers**: None
+
+**Files Modified**: agent-setup — `skills/reviewer/SKILL.md`, `skills/verify-changes/SKILL.md`; nxd — `docs/work-log.md`
+**Plan**: None
+**Git Context**: agent-setup `2c26514` keep review output out of chat; handoff gets review line + link (main, ahead 1, not pushed); nxd work-log pending commit
+
+**Verification Status**: Verified - reviewer skill, 1 round, no issues
+**Pushed**: No (agent-setup `2c26514` ahead of origin; nxd clean)
+**Deployed**: Not needed
+**Status**: In progress
+
 ## [2026-11-13 21:16] [nxd] [main] Owner-chat rule; legal-checklist declared owner doc
 
 **Objective & Rationale**: Owner follow-up 2026-11-13: revert the "Owner docs:" summary line (Location/Language bullets suffice), declare `docs/legal-checklist.md` an owner doc (Finnish), add an OWNER-CHAT rule to workflow.md (short plain chat, HANDOFF ≤ ~15 lines, review output to `$SCRATCH/reports/` + link), and replace every rule that pasted review output unedited in chat.
