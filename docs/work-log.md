@@ -1,4 +1,4 @@
-## [2026-11-13 22:46] [nxd] [main] agent-setup: commit messages come from create-commit-msg skill
+## [2026-11-13 22:51] [nxd] [main] agent-setup: commit messages come from create-commit-msg skill
 
 **Objective & Rationale**: Owner-approved fix: proposed commit messages must always come from the `create-commit-msg` skill (workflow.md COMMIT/HANDOFF), and the skill must enforce a single-idea subject — one short lowercase imperative line, no semicolons, `+` or comma-joined clauses; two ideas → name the main one or propose two commits.
 
@@ -18,18 +18,18 @@
 
 **Current Status / TODOs**:
 - [x] Edits + review (2 rounds) done
-- [ ] Commit agent-setup changes on owner OK (message via create-commit-msg skill)
-- [ ] Push agent-setup on owner OK
-- [ ] Work-log commit (nxd) on owner OK
+- [x] Commit agent-setup `b9d84fa` require create-commit-msg skill for commit messages (owner-approved)
+- [x] Push agent-setup `b9d84fa` (main, in sync with origin)
+- [x] Work-log commits nxd `dd15f53` log commit message skill rule + `b18a539` archive finished work-log entries (owner-approved, pushed); 3 done entries archived to `docs/work-log-archive/2026-11.md`
 
 **Blockers**: None
 
-**Files Modified**: agent-setup — `workflow.md`, `skills/create-commit-msg/SKILL.md`; nxd — `docs/work-log.md`
+**Files Modified**: agent-setup — `workflow.md`, `skills/create-commit-msg/SKILL.md`; nxd — `docs/work-log.md`, `docs/work-log-archive/2026-11.md`
 **Plan**: None
-**Git Context**: agent-setup `09dc281` review subagent return: counts only, no report path (main, in sync with origin) + uncommitted commit-msg rule change; nxd work-log pending commit
+**Git Context**: agent-setup `b9d84fa` require create-commit-msg skill for commit messages (main, pushed); nxd `dd15f53` + `b18a539` (main, pushed)
 
 **Verification Status**: Verified - reviewer skill, 2 rounds, round 2 no issues
-**Pushed**: No (agent-setup change uncommitted; nxd work-log uncommitted)
+**Pushed**: Yes (agent-setup `b9d84fa`; nxd `dd15f53`+`b18a539`)
 **Deployed**: Not needed
 **Status**: In progress
 
