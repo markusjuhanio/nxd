@@ -1,5 +1,5 @@
 // Tests for core/exec.ts — all children are fakes injected via Runner, so no
-// real program is spawned. Contract: docs/plans/ts-core.md → exec.ts API.
+// real program is spawned. Contract: "exec.ts API" in the ts-core plan.
 // Pipe stages exit only on stdin 'end' (real pipeline semantics) so data-flow
 // assertions are deterministic.
 import { test } from 'node:test';

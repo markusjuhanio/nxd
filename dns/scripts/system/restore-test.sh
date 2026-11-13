@@ -45,7 +45,7 @@ if ! tar xf "$W/outer.tar" -C "$ROOT" 2>"$W/tar.err" < /dev/null; then
   exit 1
 fi
 
-# outer archive checks (consumers: docs/manual/05-recovery.md:40, docs/ki/dns/04-operations-and-deploy.md:124)
+# outer archive checks (consumers: docs/manual/05-recovery.md:40)
 if [ -f "$ROOT/files.tgz" ] && tar tzf "$ROOT/files.tgz" >/dev/null 2>&1 < /dev/null; then
   ok "files.tgz"
 else

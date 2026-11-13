@@ -1,5 +1,5 @@
 // Output formatting helpers ported from the duplicated bash definitions
-// (docs/plans/ts-core.md → core/pure). Pure: no node: imports.
+// (ts-core plan → core/pure). Pure: no node: imports.
 // Every function cites the bash line it ports; expected outputs are pinned
 // by tests/core/pure/format.test.ts.
 

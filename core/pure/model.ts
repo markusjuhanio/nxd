@@ -1,5 +1,5 @@
 // Data model types and ECS address numbering, ported from the lua file formats
-// and ee5edbc:dns/scripts/users/add-profile.sh:37-49 (docs/plans/ts-core.md → core/pure).
+// and ee5edbc:dns/scripts/users/add-profile.sh:37-49 (ts-core plan → core/pure).
 // Pure: no node: imports — safe for the browser clients and the API.
 // The lua files themselves are parsed by core/data/* (lands with the first
 // command that needs it); these types describe what those parsers return.

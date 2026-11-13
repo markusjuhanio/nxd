@@ -1,6 +1,6 @@
 // core/node.ts — Node major guard. Every entry point calls assertNodeMajor()
 // first. The major is pinned in the repo (package.json engines, .node-version,
-// this file, docs) — see docs/ki/conventions.md → Repo checklist.
+// this file, docs) — pinned together per the project conventions → Repo checklist.
 
 export const NODE_MAJOR = 26;
 
