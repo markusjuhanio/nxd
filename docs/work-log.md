@@ -11,15 +11,15 @@
 
 **Current Status / TODOs**:
 - [x] Commits after owner approval: nxd `8cfc93a` `declare legal-checklist an owner doc`, agent-setup `d08ad5c` `add owner-chat rule; owner docs location via conventions`
-- [ ] Push (not pushed; owner's call)
-- [ ] Work-log commit message approval
+- [x] Push: nxd `acb8383..cff78ce`, agent-setup `0230e84..d08ad5c` (main)
+- [x] Work-log committed (`cff78ce`)
 
 **Blockers**: None
 
 **Files Modified**: nxd — `docs/ki/conventions.md`, `docs/ki/README.md`, `docs/work-log.md`; agent-setup — `workflow.md`, `agent-template/conventions.md`, `skills/{reviewer,verify-changes,update-docs,test-me,save-progress}/SKILL.md`
-**Git Context**: nxd `8cfc93a` declare legal-checklist an owner doc (main, not pushed); agent-setup `d08ad5c` add owner-chat rule; owner docs location via conventions (main, not pushed)
+**Git Context**: nxd `8cfc93a` declare legal-checklist an owner doc + `cff78ce` log owner-chat rule and legal-checklist owner doc (main, pushed `acb8383..cff78ce`); agent-setup `d08ad5c` add owner-chat rule; owner docs location via conventions (main, pushed `0230e84..d08ad5c`)
 **Verification Status**: Verified - reviewer skill, 4 rounds, round 4 no issues
-**Pushed**: No
+**Pushed**: Yes
 **Deployed**: Not needed
 **Status**: Done
 
@@ -36,15 +36,15 @@
 
 **Current Status / TODOs**:
 - [x] Commits after owner approval: nxd `c82084e` `add owner docs line to conventions`, agent-setup `caf6cea` `add language rule, owner-docs line, english setup guide`
-- [ ] Push (not pushed; owner's call)
-- [ ] Work-log commit message approval
+- [x] Push: nxd `acb8383..cff78ce`, agent-setup `0230e84..d08ad5c` (main)
+- [x] Work-log committed (`33f771d`)
 
 **Blockers**: None
 
 **Files Modified**: agent-setup — `AGENTS.md`, `agent-template/conventions.md`, `agent-template/SETUP.md`; nxd — `docs/ki/conventions.md`, `docs/work-log.md`
-**Git Context**: nxd `c82084e` add owner docs line to conventions (main, not pushed); agent-setup `caf6cea` add language rule, owner-docs line, english setup guide (main, not pushed)
+**Git Context**: nxd `c82084e` add owner docs line to conventions + `33f771d` log language rule and owner-docs line (main, pushed `acb8383..cff78ce`); agent-setup `caf6cea` add language rule, owner-docs line, english setup guide (main, pushed `0230e84..d08ad5c`)
 **Verification Status**: Verified - reviewer skill, 2 rounds, round 2 no issues
-**Pushed**: No
+**Pushed**: Yes
 **Deployed**: Not needed
 **Status**: Done
 
