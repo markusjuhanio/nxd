@@ -1,3 +1,42 @@
+## [2026-11-13 10:05] [nxd] [main] Plan: dns/ in TypeScript with shared core
+
+**Objective & Rationale**: Owner wants all dns/ code in TypeScript run by Node (no bash left), with a shared core ready before the API and web clients; Node required on server and Mac.
+
+**Implementation Plan Summary**:
+- Plan: `docs/plans/ts-core.md` (roadmap like `api-v1.md`): inventory of all 64 shell files with TS targets, core layout, Node install/pin (server, Mac, fresh machine, restore), deploy/backup/restore without bash, execFile-only rule, tests (`node --test`, `tsc --noEmit`), 21 owner questions.
+- Migration S0–S12: one commit + one `deploy` per step on `main`; bash originals stay on the server until S12 for rollback; each step is its own Planned task.
+
+**Walkthrough Summary**:
+- Read every script, `deploy.sh`, manifest, links, cron, systemd units; Node facts from nodejs.org (2026-11-13).
+- Found, not fixed: deploy never deletes removed files or stale links (`deploy.sh:76,120-123`); backup lacks apt sources/prefs/keyrings (`backup-infra.sh:23-31`); Pi-hole API password in `jq` argv (`why.sh:33`, `pihole-client.sh:15`); `check`/`details`/`live`/`public-page` not in `dns/links`; KI 05:81 says collect-evidence is never deployed, but `dns/manifest:2` deploys it.
+- reviewer: 6 rounds, all findings applied (update-caddy step, S1 split into apt-only S1a + checks S1b, S4 split per job, core modules land with their first command).
+
+**Evidence**:
+- Verified: script inventory and line citations — files read this session; 64 files / 2,571 lines — `ls`, `wc -l`; Node 26/24/22 LTS, type stripping stable since v24.12.0 — nodejs.org fetch; `node:sqlite` 1.2 release candidate — `sqlite.json`.
+- Unverified: server bindings of check/details/live/public-page — `ssh mini 'type check details live public-page'`; Debian nodejs version — `apt-cache policy nodejs`; NODE_OPTIONS dropped by sudo — `sudo sudo -V`; NodeSource repo details, Node EOL dates, `node --check`/`--test` on `.ts` — plan "Unsure" list.
+
+**Execution Rules**: Each migration step is a separate Planned task (own `.agents/plans/` file, `check-plan.sh`, `verify-changes`, owner-approved commit, one `deploy`); no step starts before its questions are answered.
+
+**Current Status / TODOs**:
+- [x] Plan written and reviewed (`docs/plans/ts-core.md`)
+- [ ] Owner: run the 3 read-only checks on mini (bindings, `apt-cache policy nodejs`, `sudo -V`)
+- [ ] Owner: answer Q1–Q21 in `docs/plans/ts-core.md`
+- [ ] Commit the plan (message to be approved)
+- [ ] Pre-S0 bash task: apt dirs into the backup list (Q19)
+- [ ] Pre-S0 bash task: Pi-hole API password out of argv (`why.sh:33`, `pihole-client.sh:15`)
+- [ ] Next: S0 (Mac only) as its own Planned task once the questions are answered
+
+**Blockers**: Owner answers to Q1–Q21
+
+**Files Modified**: docs/plans/ts-core.md, docs/work-log.md
+**Plan**: docs/plans/ts-core.md
+**Git Context**: None (uncommitted)
+
+**Verification Status**: N/A
+**Pushed**: No
+**Deployed**: Not needed
+**Status**: In progress
+
 ## [2026-11-12 13:34] [nxd] [main] check warns when manual backup is stale
 
 **Objective & Rationale**: `check` warned `backup` only for the nightly USB backup; the manual `sudo backup-infra` copy left no trace. Owner wants a warning when the manual backup is over 14 days old or was never recorded.
