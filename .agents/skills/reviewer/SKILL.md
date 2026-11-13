@@ -16,6 +16,8 @@ The point is independence: the reviewer gets the goal and the changed files, not
 1. Collect only:
    - the task goal (one or two lines, from the owner's request or the work-log entry)
    - the changed files: `git diff --name-only` (plus `git diff --staged --name-only`), or the commit range
+   - the diff itself: `git diff -U5` (plus `git diff --staged -U5`; a new file is its whole content). Save it as `.agents/reports/review-prev.diff`.
+   - Later rounds: pass the previous round's findings and only what changed since: `git diff -U5 | diff .agents/reports/review-prev.diff -` output, not the whole diff again; then save the current diff as `.agents/reports/review-prev.diff`.
    - raw git output the reviewer cannot get itself: `git log --oneline -30` and, for each commit hash the changed files mention (e.g. in a work-log entry), `git show --stat --format='%h %ci %s' <hash>`. Paste the output as is, without comments.
    - Do not pass your plan, explanations or conclusions.
 2. If the tool supports subagents, start one read-only subagent (in Devin: `subagent_explore`) with the goal, the file list and the Reviewer prompt below, word for word.
@@ -25,7 +27,7 @@ The point is independence: the reviewer gets the goal and the changed files, not
 
 ## Reviewer prompt
 
-You review a change you did not make. You get the task goal and the changed files. You did not see the reasoning behind the change, so do not assume it was right. Read-only: do not edit anything.
+You review a change you did not make. You get the task goal, the changed files and the diff. Review the diff, not the whole files: read unchanged parts only where the change depends on them or must stay consistent with them (a renamed term, a cited line, a section the change refers to). In a later round you get the previous findings and only the edits made since: check that each finding is fixed and that the edits added no new problem. You did not see the reasoning behind the change, so do not assume it was right. Read-only: do not edit anything.
 
 Rules:
 - Every finding must be backed by a file you read: give file:line. If you cannot confirm something from the files, list it under Unverified, not as a finding.
