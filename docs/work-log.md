@@ -20,17 +20,18 @@
 **Current Status / TODOs**:
 - [x] agent-setup + nxd changes implemented; both modes tested locally
 - [x] verify-changes (1 Medium fixed, 1 Low fixed, 1 Low rejected)
-- [ ] Owner: rules-load checks in new sessions (nxd + `~/tmp/hello`), approve commit messages (agent-setup, nxd), decide `~/agent-setup/projects/nxd/` deletion
-- [ ] Commits + push after owner approval
+- [x] Commits + push after owner approval: nxd `4290a2a`, agent-setup `0b74de1`
+- [x] `~/agent-setup/projects/nxd/` deleted on owner OK
+- [ ] Owner: rules-load checks in new sessions (nxd + `~/tmp/hello`); delete `~/tmp/hello` + `~/agent-setup/projects/hello` after
 
 **Blockers**: None
 
 **Files Modified**: agent-setup — `workflow.md`, `AGENTS.md`, `agent-template/{SETUP.md,conventions.md}`, `scripts/{review-gate,archive-work-log}.sh`, `skills/*/SKILL.md` (9); nxd — `.gitignore`, `docs/{ki,plans,work-log.md,work-log-archive}` (moved in), `.agents/` (moved scratch)
 **Plan**: .agents/plans/2026-11-13-agent-files-in-repo.md
-**Git Context**: uncommitted in both repos
+**Git Context**: nxd `4290a2a` move agent files into the repo (main, pushed); agent-setup `0b74de1` two-mode agent files: docs in repo, scratch in .agents (main, pushed)
 
 **Verification Status**: Verified - No Issues (1 Medium fixed post-review, 1 Low fixed, 1 Low rejected)
-**Pushed**: No
+**Pushed**: Yes (nxd `4290a2a`; agent-setup `0b74de1`)
 **Deployed**: Not needed
 **Status**: In progress
 
