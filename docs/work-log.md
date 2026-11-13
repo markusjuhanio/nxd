@@ -1,3 +1,38 @@
+## [2026-11-13 22:46] [nxd] [main] agent-setup: commit messages come from create-commit-msg skill
+
+**Objective & Rationale**: Owner-approved fix: proposed commit messages must always come from the `create-commit-msg` skill (workflow.md COMMIT/HANDOFF), and the skill must enforce a single-idea subject — one short lowercase imperative line, no semicolons, `+` or comma-joined clauses; two ideas → name the main one or propose two commits.
+
+**Implementation Plan Summary**:
+- Direct mode (docs/*.md only). workflow.md: COMMIT rule names the skill as the message source; HANDOFF's "proposed commit messages" item points at it.
+- create-commit-msg SKILL.md step 2: subject line rewritten with the new constraints; step 3 allows one output line per proposed commit (review fix).
+
+**Walkthrough Summary**:
+- Review (reviewer skill, 2 rounds, independent subagents): r1 1 low — step 3's singular "line" conflicted with the new two-commit case → fixed ("one per proposed commit"); r2 no issues.
+- Path-removal change (`09dc281`) was already committed and pushed → this fix is its own commit.
+
+**Evidence**:
+- Verified: edits read back via `git -C ~/agent-setup diff` this session; review report `.agents/reports/review-2026-11-13-commit-msg-rule.md`; `09dc281` committed and pushed — `git status -sb`, `git show --stat`.
+- Unverified: the rule's effect on future sessions — applies from the next session that reads the files.
+
+**Execution Rules**: unchanged.
+
+**Current Status / TODOs**:
+- [x] Edits + review (2 rounds) done
+- [ ] Commit agent-setup changes on owner OK (message via create-commit-msg skill)
+- [ ] Push agent-setup on owner OK
+- [ ] Work-log commit (nxd) on owner OK
+
+**Blockers**: None
+
+**Files Modified**: agent-setup — `workflow.md`, `skills/create-commit-msg/SKILL.md`; nxd — `docs/work-log.md`
+**Plan**: None
+**Git Context**: agent-setup `09dc281` review subagent return: counts only, no report path (main, in sync with origin) + uncommitted commit-msg rule change; nxd work-log pending commit
+
+**Verification Status**: Verified - reviewer skill, 2 rounds, round 2 no issues
+**Pushed**: No (agent-setup change uncommitted; nxd work-log uncommitted)
+**Deployed**: Not needed
+**Status**: In progress
+
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
 
 **Objective & Rationale**: Owner-approved fix: the main agent still pasted the reviewer's/verifier's report output into chat before HANDOFF. Added the rule to `skills/reviewer/SKILL.md` step 5 and `skills/verify-changes/SKILL.md` (the "link the owner to its report" bullet): chat gets only HANDOFF's one-line Review and the link.
