@@ -1,3 +1,38 @@
+## [2026-11-13 10:31] [nxd] [main] backup: add apt repo dirs to infra backup
+
+**Objective & Rationale**: Q19 of the TS migration plan — backups must carry the apt repo config (`etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings`) so a restore can reinstall dnsdist (and later Node) without fetching keys by hand. Separate bash step before S0; the TS backup migration (S9) keeps the paths.
+
+**Implementation Plan Summary**:
+- Plan: `.agents/plans/2026-11-13-backup-apt-dirs.md` (`check-plan.sh` → plan ok, owner approved).
+- `backup-infra.sh`: three dirs appended to the existing `for p in` list on the same physical line — no line shifts, `[ -e "/$p" ]` guard skips missing dirs; both `auto` (age) and manual (gpg) tar the same `files.tgz`, so one edit covers both.
+- `restore-test.sh`: three `info_path` lines after the existing apt entry — INFO not FAIL, because pre-change backups legitimately lack the dirs and `manual/05-recovery.md` keeps the curl fallback.
+- Docs: KI-04 §3 one line; `manual/05-recovery.md:65` dnsdist step now says the backup brings `etc/apt`, curl remains the fallback for old backups.
+
+**Walkthrough Summary**: verify-changes: 1 Low — KI-04 insert shifted lines, stale `04-operations-and-deploy.md` citations in `restore-test.sh` (:122→:124 ×3, :135-136→:137-138 ×3, :117→:119); fixed, targets re-read.
+
+**Evidence**:
+- Verified: `bash -n` clean on both scripts; all cited line numbers read this session (`backup-infra.sh:25`, `restore-test.sh:114`, `manifest:31-32`, `dnsdist-21.list:1`, `05-recovery.md:65`).
+- Unverified: the three dirs exist on mini — owner CHECK below; the new archive actually contains them — owner runs `sudo backup-infra` + `restore-test` after deploy.
+
+**Execution Rules**: None changed
+
+**Current Status / TODOs**:
+- [x] Plan approved, edits applied, `bash -n` clean
+- [ ] Owner: `ssh mini 'ls -ld /etc/apt/sources.list.d /etc/apt/preferences.d /etc/apt/keyrings'` (EXPECT three `drwxr-xr-x` lines), then `deploy`, `sudo backup-infra`, `restore-test` on the new `.gpg` (EXPECT three `INFO … present` + PASS)
+- [ ] Commit (message to be approved)
+- [ ] Next pre-S0 task: Pi-hole API password out of argv (`why.sh:33`, `pihole-client.sh:15`), then S0
+
+**Blockers**: Owner verification on mini; commit approval
+
+**Files Modified**: dns/scripts/system/backup-infra.sh, dns/scripts/system/restore-test.sh, docs/ki/dns/04-operations-and-deploy.md, docs/manual/05-recovery.md, docs/work-log.md
+**Plan**: .agents/plans/2026-11-13-backup-apt-dirs.md
+**Git Context**: main @ 2279094, uncommitted
+
+**Verification Status**: Reviewed (verify-changes) — 1 Low finding, fixed
+**Pushed**: No
+**Deployed**: Not yet — needs owner `deploy`
+**Status**: In progress
+
 ## [2026-11-13 10:05] [nxd] [main] Plan: dns/ in TypeScript with shared core
 
 **Objective & Rationale**: Owner wants all dns/ code in TypeScript run by Node (no bash left), with a shared core ready before the API and web clients; Node required on server and Mac.
