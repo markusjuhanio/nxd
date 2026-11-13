@@ -1,3 +1,28 @@
+## [2026-11-13 20:48] [nxd] [main] Language rule + owner-docs line; SETUP.md in English
+
+**Objective & Rationale**: Owner request 2026-11-13: LANGUAGE rule (everything English; owner docs named in conventions.md keep their language, changed sentences quoted in HANDOFF), an "Owner docs: <folder>, <language>" line in the conventions template and nxd, `agent-template/SETUP.md` rewritten in plain English, and a report of files outside `docs/manual/` still containing Finnish (report only).
+
+**Implementation Plan Summary**: Direct mode (docs only). agent-setup: `AGENTS.md` LANGUAGE rule, `agent-template/conventions.md` Owner docs line, `SETUP.md` full English rewrite with the owner's listed fixes. nxd: `docs/ki/conventions.md` Owner docs line.
+
+**Walkthrough Summary**:
+- SETUP.md: 3-line quick start, 2–3-sentence intro, both-mode paths in step 2, per-mode commit rule, scan-infra wording, test 2 without `<sys>`, "templates to copy".
+- Review fixes (reviewer, 2 rounds): test 6 names `verify-changes` (hook maps `hooktest.txt` there), `test-me` stop-on-`none` claim removed (skill has no such rule), intro split to 3 sentences; round 2 no issues.
+- Finnish scan outside `docs/manual/`: only `docs/legal-checklist.md` is substantial Finnish; public-page template + `build-public-page.sh` FI strings are product content; `fi-kids.txt` has 3 Finnish comments; the rest are quoted owner-manual section names; agent-setup has only intentional trigger words.
+
+**Current Status / TODOs**:
+- [x] Commits after owner approval: nxd `c82084e` `add owner docs line to conventions`, agent-setup `caf6cea` `add language rule, owner-docs line, english setup guide`
+- [ ] Push (not pushed; owner's call)
+- [ ] Work-log commit message approval
+
+**Blockers**: None
+
+**Files Modified**: agent-setup — `AGENTS.md`, `agent-template/conventions.md`, `agent-template/SETUP.md`; nxd — `docs/ki/conventions.md`, `docs/work-log.md`
+**Git Context**: nxd `c82084e` add owner docs line to conventions (main, not pushed); agent-setup `caf6cea` add language rule, owner-docs line, english setup guide (main, not pushed)
+**Verification Status**: Verified - reviewer skill, 2 rounds, round 2 no issues
+**Pushed**: No
+**Deployed**: Not needed
+**Status**: Done
+
 ## [2026-11-13 19:35] [nxd] [main] Agent files in-repo: two modes + nxd migration
 
 **Objective & Rationale**: Owner request 2026-11-13: a project keeps agent files in its own repo when it allows it. Mode test = repo has `docs/ki/conventions.md`: in-repo → durable docs tracked (`docs/ki/`, `docs/plans/`, `docs/work-log*.md`), scratch git-ignored (`.agents/plans|reports|.review-ok`); off-repo → everything in `~/agent-setup/projects/<name>/` as before. nxd migrates to in-repo.
