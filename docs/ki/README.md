@@ -6,7 +6,7 @@
 - Development workflow & protocols: `~/agent-setup/workflow.md`
 - Global conventions and project facts: [`conventions.md`](conventions.md) — this folder and the rest of `docs/` are tracked in this repo; `.agents/` scratch is git-ignored
 - Work state log: [`../work-log.md`](../work-log.md)
-- Owner docs (Finnish, synced by `update-docs`): `docs/manual/` in the code repo — quick reference `01-manual.md`, details `02-reference.md`, `03-troubleshooting.md`, `04-incident.md`, `05-recovery.md`, `06-technologies.md`
+- Owner docs (Finnish, synced by `update-docs`): `docs/manual/` in the code repo — quick reference `01-manual.md`, details `02-reference.md`, `03-troubleshooting.md`, `04-incident.md`, `05-recovery.md`, `06-technologies.md` — and `docs/legal-checklist.md`
 
 ## Knowledge Domains
 
