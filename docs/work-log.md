@@ -11,26 +11,25 @@
 
 **Evidence**:
 - Verified: `bash -n` clean on both scripts; local pipeline test — `{"password":"s3cret\"x"}` arrives on stdin while jq reads `$ENV.PW`; grep confirms no other `password:`/`PASSFILE`/`/auth` login blocks in `dns/scripts/`.
-- Unverified: real Pi-hole login on mini — owner runs `why` after `deploy`.
+- Verified (owner, 2026-11-13): `deploy` → `18e915f`, `check` all OK, `why nxd_markus default doubleclick.net` — login works, `own deny rule` → `0.0.0.0`.
 
 **Execution Rules**: None changed
 
 **Current Status / TODOs**:
 - [x] Plan approved, edits applied, `bash -n` clean, local pipeline test
-- [ ] Owner: `deploy`, then `why <user> <profile> <domain>` — EXPECT identical output (login still succeeds)
-- [ ] Commit (message to be approved)
-- [ ] Next: S0 (Mac only) — both pre-S0 bash tasks done after this
+- [x] Owner: `deploy` → `18e915f`, `file-check accept`, `check` all OK; `why nxd_markus default doubleclick.net` — identical correct output (own deny rule → `0.0.0.0`)
+- [x] Committed and pushed (`18e915f`)
 
-**Blockers**: Owner verification on mini; commit approval
+**Blockers**: None
 
-**Files Modified**: dns/scripts/check/why.sh, dns/scripts/lib/pihole-client.sh, docs/ki/dns/02-profiles-and-filtering.md, docs/work-log.md
+**Files Modified**: dns/scripts/check/why.sh, dns/scripts/lib/pihole-client.sh, docs/ki/dns/02-profiles-and-filtering.md, docs/plans/ts-core.md, docs/work-log.md
 **Plan**: .agents/plans/2026-11-13-pihole-password-argv.md
-**Git Context**: main @ dfaad8d log backup apt dirs as done (unpushed), uncommitted changes
+**Git Context**: main @ 18e915f keep pihole api password out of argv, pushed
 
-**Verification Status**: Reviewed (verify-changes) — 1 Low finding, fixed
-**Pushed**: No
-**Deployed**: Not yet — needs owner `deploy`
-**Status**: In progress
+**Verification Status**: Verified - No Issues
+**Pushed**: Yes (18e915f)
+**Deployed**: Yes (18e915f on mini)
+**Status**: Done
 
 ## [2026-11-13 10:31] [nxd] [main] backup: add apt repo dirs to infra backup
 
@@ -80,7 +79,7 @@
 - reviewer: 6 rounds, all findings applied (update-caddy step, S1 split into apt-only S1a + checks S1b, S4 split per job, core modules land with their first command).
 
 **Evidence**:
-- Verified: script inventory and line citations — files read this session; 64 files / 2,571 lines — `ls`, `wc -l`; Node 26/24/22 LTS, type stripping stable since v24.12.0 — nodejs.org fetch; `node:sqlite` 1.2 release candidate — `sqlite.json`.
+- Verified: script inventory and line citations — files read this session; 64 files / 2,573 lines — `ls`, `wc -l`; Node 26/24/22 LTS, type stripping stable since v24.12.0 — nodejs.org fetch; `node:sqlite` 1.2 release candidate — `sqlite.json`.
 - Unverified: server bindings of check/details/live/public-page — `ssh mini 'type check details live public-page'`; Debian nodejs version — `apt-cache policy nodejs`; NODE_OPTIONS dropped by sudo — `sudo sudo -V`; NodeSource repo details, Node EOL dates, `node --check`/`--test` on `.ts` — plan "Unsure" list.
 
 **Execution Rules**: Each migration step is a separate Planned task (own `.agents/plans/` file, `check-plan.sh`, `verify-changes`, owner-approved commit, one `deploy`); no step starts before its questions are answered.
@@ -88,20 +87,20 @@
 **Current Status / TODOs**:
 - [x] Plan written and reviewed (`docs/plans/ts-core.md`)
 - [ ] Owner: run the 3 read-only checks on mini (bindings, `apt-cache policy nodejs`, `sudo -V`)
-- [ ] Owner: answer Q1–Q21 in `docs/plans/ts-core.md`
-- [ ] Commit the plan (message to be approved)
-- [ ] Pre-S0 bash task: apt dirs into the backup list (Q19)
-- [ ] Pre-S0 bash task: Pi-hole API password out of argv (`why.sh:33`, `pihole-client.sh:15`)
-- [ ] Next: S0 (Mac only) as its own Planned task once the questions are answered
+- [x] Owner answered Q1–Q21: all recommendations; Q6 → fnm + `.node-version` on the Mac, Q19 → apt dirs into backup before S0
+- [x] Commit the plan (`2279094`, pushed)
+- [x] Pre-S0 bash task: apt dirs into the backup list (Q19) — `2c256ef`, owner-verified (restore-test 24/0, dirs `present`)
+- [x] Pre-S0 bash task: Pi-hole API password out of argv — `18e915f`, owner-verified (deploy + `why` OK)
+- [ ] Next: S0 (Mac only) as its own Planned task — both pre-S0 bash tasks done
 
-**Blockers**: Owner answers to Q1–Q21
+**Blockers**: Owner checks on mini
 
 **Files Modified**: docs/plans/ts-core.md, docs/work-log.md
 **Plan**: docs/plans/ts-core.md
-**Git Context**: None (uncommitted)
+**Git Context**: main @ 18e915f keep pihole api password out of argv, pushed
 
 **Verification Status**: N/A
-**Pushed**: No
+**Pushed**: Yes (18e915f)
 **Deployed**: Not needed
 **Status**: In progress
 
