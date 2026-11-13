@@ -12,26 +12,25 @@
 
 **Evidence**:
 - Verified: `bash -n` clean on both scripts; all cited line numbers read this session (`backup-infra.sh:25`, `restore-test.sh:114`, `manifest:31-32`, `dnsdist-21.list:1`, `05-recovery.md:65`).
-- Unverified: the three dirs exist on mini — owner CHECK below; the new archive actually contains them — owner runs `sudo backup-infra` + `restore-test` after deploy.
+- Verified (owner, 2026-11-13): three dirs exist on mini (`ls -ld` → `drwxr-xr-x`); `deploy` → `2c256ef`; `sudo backup-infra`; `restore-test` on the Mac: 24 passed / 0 failed, three `INFO … present` for the apt dirs.
 
 **Execution Rules**: None changed
 
 **Current Status / TODOs**:
 - [x] Plan approved, edits applied, `bash -n` clean
-- [ ] Owner: `ssh mini 'ls -ld /etc/apt/sources.list.d /etc/apt/preferences.d /etc/apt/keyrings'` (EXPECT three `drwxr-xr-x` lines), then `deploy`, `sudo backup-infra`, `restore-test` on the new `.gpg` (EXPECT three `INFO … present` + PASS)
-- [ ] Commit (message to be approved)
-- [ ] Next pre-S0 task: Pi-hole API password out of argv (`why.sh:33`, `pihole-client.sh:15`), then S0
+- [x] Owner verified on mini: dirs exist, `deploy` → `2c256ef`, `backup-infra`, `restore-test` PASS (24/0, apt dirs `present`)
+- [x] Committed and pushed (`2c256ef`)
 
-**Blockers**: Owner verification on mini; commit approval
+**Blockers**: None
 
 **Files Modified**: dns/scripts/system/backup-infra.sh, dns/scripts/system/restore-test.sh, docs/ki/dns/04-operations-and-deploy.md, docs/manual/05-recovery.md, docs/work-log.md
 **Plan**: .agents/plans/2026-11-13-backup-apt-dirs.md
-**Git Context**: main @ 2279094, uncommitted
+**Git Context**: main @ 2c256ef add apt repo dirs to infra backup, pushed
 
-**Verification Status**: Reviewed (verify-changes) — 1 Low finding, fixed
-**Pushed**: No
-**Deployed**: Not yet — needs owner `deploy`
-**Status**: In progress
+**Verification Status**: Verified - No Issues
+**Pushed**: Yes (2c256ef)
+**Deployed**: Yes (2c256ef on mini)
+**Status**: Done
 
 ## [2026-11-13 10:05] [nxd] [main] Plan: dns/ in TypeScript with shared core
 
