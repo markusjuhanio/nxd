@@ -12,62 +12,25 @@
 - verify-changes: Medium — review-gate blocked forever if `.agents/` lacked gitignore lines → fixed (`:(exclude).agents` when in-repo), reproduced fix in temp repo; Low — ts-core.md stale `plans/` refs fixed; Low — SETUP.md `$PROJ` in in-repo block rejected ($PROJ is a workflow variable the agent resolves, not a bash var).
 
 **Evidence**:
-- Verified: `check-plan.sh` → plan ok (this plan, moved location); `bash -n` clean on all 3 scripts; review-gate block/`--mark`/pass cycle in nxd (in-repo) and `~/tmp/hello` (off-repo, incl. gating a `$PROJ`-repo change); archive-work-log dry run finds repo work-log in nxd (4 kept) and `$PROJ` work-log in hello (would-move line); `git check-ignore` confirms `.agents/` paths ignored; verifier reproduced the `.agents`-exclude fix in a temp repo; moved docs diffed vs old `$PROJ` HEAD — only planned path rewrites — all this session.
-- Unverified: rules load + mode resolution in fresh sessions — owner test (plan "Test it yourself").
+- Verified: `check-plan.sh` → plan ok (this plan, moved location); `bash -n` clean on all 3 scripts; review-gate block/`--mark`/pass cycle in nxd (in-repo) and `~/tmp/hello` (off-repo, incl. gating a `$PROJ`-repo change); archive-work-log dry run finds repo work-log in nxd (4 kept) and `$PROJ` work-log in hello (would-move line); `git check-ignore` confirms `.agents/` paths ignored; verifier reproduced the `.agents`-exclude fix in a temp repo; moved docs diffed vs old `$PROJ` HEAD — only planned path rewrites; owner: both rules-load checks passed in new sessions (nxd in-repo, hello off-repo) — all this session.
 
 **Execution Rules**: unchanged.
 
 **Current Status / TODOs**:
 - [x] agent-setup + nxd changes implemented; both modes tested locally
 - [x] verify-changes (1 Medium fixed, 1 Low fixed, 1 Low rejected)
-- [x] Commits + push after owner approval: nxd `4290a2a`, agent-setup `0b74de1`
+- [x] Commits + push after owner approval: nxd `4290a2a`+`5df1b37`, agent-setup `0b74de1`
 - [x] `~/agent-setup/projects/nxd/` deleted on owner OK
-- [ ] Owner: rules-load checks in new sessions (nxd + `~/tmp/hello`); delete `~/tmp/hello` + `~/agent-setup/projects/hello` after
+- [x] Owner: both rules-load checks passed; `~/tmp/hello` + `~/agent-setup/projects/hello` deleted
 
 **Blockers**: None
 
 **Files Modified**: agent-setup — `workflow.md`, `AGENTS.md`, `agent-template/{SETUP.md,conventions.md}`, `scripts/{review-gate,archive-work-log}.sh`, `skills/*/SKILL.md` (9); nxd — `.gitignore`, `docs/{ki,plans,work-log.md,work-log-archive}` (moved in), `.agents/` (moved scratch)
 **Plan**: .agents/plans/2026-11-13-agent-files-in-repo.md
-**Git Context**: nxd `4290a2a` move agent files into the repo (main, pushed); agent-setup `0b74de1` two-mode agent files: docs in repo, scratch in .agents (main, pushed)
+**Git Context**: nxd `4290a2a` move agent files into the repo, `5df1b37` log in-repo agent files migration (main, pushed); agent-setup `0b74de1` two-mode agent files: docs in repo, scratch in .agents (main, pushed)
 
 **Verification Status**: Verified - No Issues (1 Medium fixed post-review, 1 Low fixed, 1 Low rejected)
-**Pushed**: Yes (nxd `4290a2a`; agent-setup `0b74de1`)
-**Deployed**: Not needed
-**Status**: In progress
-
-## [2026-11-13 18:46] [nxd] [main] Plan files: two owner sections on top
-
-**Objective & Rationale**: Every Planned-mode plan file gets two plain-language owner sections — "For the owner" (≤8 lines) and "Test it yourself" (owner-run tests) — before the agent sections; `check-plan.sh` requires them. Owner request 2026-11-13.
-
-**Implementation Plan Summary**:
-- Plan: `plans/2026-11-13-plan-owner-sections.md` (check-plan.sh → plan ok; owner approved).
-- The section-name set is copied in `workflow.md` Planned, `check-plan.sh` SECTIONS and `SETUP.md` test 5 → all three changed together, plus a Repo checklist coupling line in `conventions.md`.
-
-**Walkthrough Summary**:
-- `workflow.md`: Planned bullet gained the two-section spec (plain language, bold labels, limits, `Nothing to test: <reason>`); HANDOFF "Owner checks" now follows the plan's "Test it yourself" (a changed step says what and why; server tests one step at a time).
-- `check-plan.sh` SECTIONS += `for the owner|test it yourself`; `SETUP.md` test 5 expectation updated in Finnish.
-- verify-changes: 1 Low — the checker cannot enforce section position (accepted: structure-only scope, owner reads every plan).
-
-**Evidence**:
-- Verified: `bash -n` clean; `check-plan.sh` on temp plans — all sections `plan ok`, missing the two new → `plan not ok` naming both, `Nothing to test: <reason>` → `plan ok`; this plan `plan ok`; old plans s0/s1a → `plan not ok` naming both — all run this session.
-- Verified: verifier reproduced edge cases — bare `none` flagged, `none — reason` ok, no prefix collision between `test it yourself` and `tests` in either direction.
-
-**Execution Rules**: unchanged.
-
-**Current Status / TODOs**:
-- [x] `workflow.md`, `check-plan.sh`, `SETUP.md` edited; `conventions.md` Repo checklist line added
-- [x] verify-changes (1 Low accepted)
-- [x] Owner approved diff; agent-setup commit `dac1aad` pushed
-- [x] Commit + push `projects/nxd` `conventions.md` (`bba8f79`, owner-approved message); this log commits at finalize
-
-**Blockers**: None
-
-**Files Modified**: agent-setup — `workflow.md`, `scripts/check-plan.sh`, `agent-template/SETUP.md`; projects/nxd — `docs/ki/conventions.md`, `docs/work-log.md`
-**Plan**: $PROJ/plans/2026-11-13-plan-owner-sections.md
-**Git Context**: agent-setup `dac1aad` add owner sections to plan files (main, pushed); projects/nxd `bba8f79` add plan-section coupling to repo checklist (main, pushed); this log commits at finalize
-
-**Verification Status**: Verified - No Issues (1 Low: section position not enforced — accepted)
-**Pushed**: Yes (agent-setup `dac1aad`; projects/nxd `bba8f79`)
+**Pushed**: Yes (nxd `4290a2a`+`5df1b37`; agent-setup `0b74de1`)
 **Deployed**: Not needed
 **Status**: Done
 
