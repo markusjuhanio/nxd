@@ -13,7 +13,7 @@ A customer manages their own account in a web app instead of the owner running C
 | API | Node.js LTS + Fastify + TypeScript, TypeBox schemas | `api/`; schema validation on every route (strict allowlists, as `docs/ki/conventions.md` requires) |
 | User app | Angular (standalone, signals), FI/EN | `clients/user/`; static build served by Caddy |
 | Login data | SQLite file owned by the API user | accounts' emails, password/passkey data, sessions; DNS data stays in `data/*.lua` |
-| Node | NodeSource or nodejs.org packages | Debian 13 ships Node 20 (check its support status before choosing); pin like dnsdist (`dns/apt/`) |
+| Node | NodeSource apt repo, Node 26 LTS | decided in `docs/plans/ts-core.md` Q3–Q6; pin like dnsdist (`dns/apt/`) |
 
 ## Architecture
 
@@ -22,13 +22,13 @@ browser ─https─> Caddy ─┬─ app.nxd.fi  → static Angular build (/srv/
                         └─ api.nxd.fi  → 127.0.0.1:8080 Fastify (user nxd-api, no root)
                                               │ sudo, fixed command list only
                                               ▼
-                                       api-ctl.sh <action> <args>  (root, JSON out)
-                                              │ calls existing scripts / lib functions
+                                       api-ctl.ts <action> <args>  (root, JSON out)
+                                              │ calls shared core (core/) directly
                                               ▼
                                        data/*.lua, gravity.db, dnsdist, profiles
 ```
 
-- **Privilege boundary**: the API never runs as root. A single root entry point `api-ctl.sh` (sudoers: `nxd-api ALL=(root) NOPASSWD: /opt/nxd/dns/scripts/api/api-ctl.sh`) accepts a whitelisted action and validated arguments, refuses anything else, runs non-interactively and prints JSON. Arguments are validated twice: Fastify schema and again in bash (`valid_name` etc.).
+- **Privilege boundary**: the API never runs as root. A single root entry point `api-ctl.ts` (sudoers: `nxd-api ALL=(root) NOPASSWD: /usr/bin/node /opt/nxd/dns/scripts/api/api-ctl.ts *` — the `*` is required: sudoers matches listed args exactly, and api-ctl validates them itself) accepts a whitelisted action and validated arguments, refuses anything else, runs non-interactively and prints JSON. Arguments are validated twice: Fastify schema and again in the shared core (`core/pure/validate.ts`).
 - **Ownership check in the API and in api-ctl**: every action takes the signed-in account id; api-ctl refuses users/profiles that do not belong to that account.
 - **Existing scripts**: reused through api-ctl. Interactive prompts `(y/n)` get a non-interactive path; human output stays for the CLI.
 - **Secrets**: DoH paths, DoT names and download paths are shown to the owner of the profile only on request (install view), never logged.
@@ -55,7 +55,7 @@ Owner (CLI only in v1): create account and its login, quotas (`set-quota`). Admi
 
 ## Repo and deploy
 
-- New folders: `api/`, `clients/user/`, `dns/scripts/api/` (api-ctl), KI modules `docs/ki/api/` and `docs/ki/clients/user/`.
+- New folders: `api/`, `clients/user/`, `dns/scripts/api/` (`api-ctl.ts`), KI modules `docs/ki/api/` and `docs/ki/clients/user/`.
 - Build: `npm ci && npm run build` for both; deploy copies the API build to `/opt/nxd/api`, the app build to `/srv/app`, installs `nxd-api.service` (hardened: `NoNewPrivileges` cannot be used with sudo, so ProtectSystem/PrivateTmp etc. instead) and restarts it. Where the build runs (owner's Mac vs server) is an open question.
 - `check`: new rows for the API service and its health endpoint.
 
@@ -64,7 +64,7 @@ Owner (CLI only in v1): create account and its login, quotas (`set-quota`). Admi
 | Phase | Content | Done when |
 |---|---|---|
 | 0 | Node install, `nxd-api` user, systemd service, Caddy routes (closed), `/health`, deploy integration | `curl` over WireGuard returns `{"ok":true}`; `check` shows API OK |
-| 1 | `api-ctl.sh` with read actions (account, users, profiles, usage) + ownership checks | CLI test: api-ctl prints JSON, refuses other accounts' ids |
+| 1 | `api-ctl.ts` with read actions (account, users, profiles, usage) + ownership checks | CLI test: api-ctl prints JSON, refuses other accounts' ids |
 | 2 | Login and sessions | sign in/out works, wrong password limited, session cookie flags verified |
 | 3 | Read views in the app (overview, install view, usage) | owner sees own account in the app over WireGuard |
 | 4 | Write actions (users, profiles, domains, rotate, stats on/off) through api-ctl | each action verified against the CLI result (`show-*`, `why`) |
@@ -75,4 +75,4 @@ Owner (CLI only in v1): create account and its login, quotas (`set-quota`). Admi
 1. Sign-in method: email + password (+ TOTP), email magic link (needs outgoing email), or passkeys?
 2. Outgoing email (magic links, password reset, later order confirmations): which provider?
 3. Where to build: on the owner's Mac (artifacts deployed) or on the server (Node on the server needed anyway for the API)?
-4. Node version source: NodeSource repo or nodejs.org binaries?
+4. Node version source: DECIDED — NodeSource apt for Node 26 LTS on the server (`dns/apt/` pin like dnsdist); fnm + repo `.node-version` on the Mac (`docs/plans/ts-core.md` Q3–Q6).

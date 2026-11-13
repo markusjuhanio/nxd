@@ -24,6 +24,7 @@ Esimerkeissä julkiset IP-osoitteet ovat dokumentaatioon varattuja (`203.0.113.x
 | NAT ja DynHost | kodin reititin ja OVH |
 | Palomuuri | ufw |
 | WireGuard | ylläpitoyhteys |
+| TypeScript, Node.js | jaettu `core/`-ydin — pohja uudelle dns/-toteutukselle |
 | systemd, journald, oikeudet | koneen palvelut ja lokit |
 
 ## Verkon perusteet: IP, portti, TCP ja UDP
@@ -561,3 +562,29 @@ Jos oikeudet olisivat `644`, jokainen koneen käyttäjä ja palvelu voisi lukea 
 | `sudo find /opt/nxd -perm -o+r -type f` | listaa tiedostot, joita kaikki voivat lukea |
 
 Repon tiedostoissa oikeudet ja omistajat on kirjattu manifestiin, ja `deploy` asettaa ne; se myös huomaa, jos palvelimella oikeudet ovat muuttuneet (`deploy status`). Data-tiedostot (`users.lua`, `limits.lua`) eivät ole repossa; niiden oikeudet asetetaan asennuksessa (ks. `05-recovery.md` → Siirto uudelle koneelle), ja jos dnsdist ei käynnisty virheellä Permission denied, ne tarkistetaan `stat`-komennolla.
+
+## TypeScript-ydin (core/)
+
+Uudessa toteutuksessa dns/-skriptit kirjoitetaan TypeScriptiksi ja ajetaan Node.js:llä; kansiossa `core/` on niiden yhteinen koodi, jota API ja web-asiakkaat voivat myöhemmin käyttää. Kaksi sen tärkeintä osaa:
+
+| Tiedosto | Tehtävä |
+|---|---|
+| `core/exec.ts` | ainoa tapa käynnistää ulkoisia komentoja: argv-taulukko ilman shelliä; salaisuudet menevät lapsiprosessin stdin:iin, eivät argv:iin eivätkä ympäristömuuttujiin |
+| `core/pure/validate.ts` | ainoa paikka syötteen tarkistukselle; samat säännöt kuin bash-versioissa, jotta skriptit, API ja asiakkaat eivät pääse eriytymään |
+
+**exec.ts.** Salaisuus ei koskaan näy komentorivillä — `ps` näyttäisi sen kaikille koneen käyttäjille:
+
+```ts
+await run(['curl', '-sS', '-K', '-'], {
+  input: `user = "${user}:${pass}"\n`, // stdin, ei argv
+});
+```
+
+Jos argv[0] on shell (sh, bash, dash, zsh, ksh, fish, ash, csh tai tcsh — kirjainkoolla ei ole väliä), kutsu hylätään; ainoa vapautus on `allowShell: true`, jota tarvitaan vain vanhan `deploy.sh`:n ajamiseen, kun palataan versioon ennen vaihetta S11.
+
+**validate.ts.** Sama tarkistus kuin bash-versiossa, yhdestä paikasta:
+
+```ts
+validUserName('liisa')   // true
+validUserName('1liisa')  // false — nimen pitää alkaa pienellä kirjaimella
+```

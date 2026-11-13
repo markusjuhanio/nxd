@@ -19,9 +19,10 @@ Verified this session (file read or command output):
 - `check`, `details`, `live` and `public-page` are documented commands (`docs/ki/dns/05-monitoring-and-cli.md:32-38`, `:147`) but the short names have no `/usr/local/bin` line in `dns/links`; only the files are linked under sbin (`links:45`, `links:46`, `links:55`; `live.sh` not at all). How the short names are bound is not in the repo.
 - The backup list (`backup-infra.sh:23-31`) lacked `etc/apt/sources.list.d`, `etc/apt/preferences.d` and `etc/apt/keyrings`; step S-1 adds them (Q19, decided before S0). Backups older than S-1 still need the dnsdist key fetched by hand (`docs/manual/05-recovery.md:65`).
 - The Pi-hole API password was passed to `jq`/`curl` argv (`why.sh`, `pihole-client.sh`) — fixed pre-S0 (env + stdin); the TS core keeps secrets out of argv.
-- Node is not installed on the Mac (`node: command not found`); Homebrew is (`/opt/homebrew/bin/brew`).
+- Node on the Mac: fnm 1.39.0 + Node v26.13.1 already installed (verified 2026-11-13); `.node-version`, `package.json`, `tsconfig.json`, `core/`, `tests/` landed at S0.
 - nodejs.org (fetched 2026-11-13): v26 "Lithium" and v24 "Krypton" are LTS, v22 LTS, v20 EOL (2026-03-24), v27 Alpha. Type stripping is stable since v24.12.0 / v25.2.0 and on by default; it runs only erasable syntax (no `enum`, runtime `namespace`, parameter properties, import aliases), ignores `tsconfig.json`, refuses `.ts` under `node_modules`, and decides ESM/CJS like `.js` (`"type": "module"` in the nearest `package.json`). Recommended `tsconfig`: TypeScript ≥ 5.8, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `module: nodenext`, `noEmit`.
 - `node:sqlite` is stability 1.2 "Release candidate" in the v26 docs.
+- S0 CHECK results on the Mac (Node v26.13.1, 2026-11-13): `node --check file.ts` accepts `.ts`; `node --test` discovers `tests/**/*.test.ts` with no flags; a `.ts` entry reached through a symlink runs with type stripping; a standalone `.mts` in `/tmp` without `package.json` runs. Shebang: `/usr/bin/node` does NOT exist on the Mac (fnm install) → entry points use `#!/usr/bin/env node`, which works on both Mac fnm and the server's `/usr/bin/node`.
 
 Unsure (to check in the step that needs it):
 
@@ -29,7 +30,6 @@ Unsure (to check in the step that needs it):
 - Debian 13's own `nodejs` version. CHECK on `mini`: `apt-cache policy nodejs` EXPECT: a 20.x candidate (would rule it out: upstream EOL, no default type stripping).
 - NodeSource: repo line for Node 26 on trixie, key URL and fingerprint, origin name for unattended-upgrades. CHECK: NodeSource's current install docs before step S1a; never from memory.
 - Node 26 and 24 end-of-life dates. CHECK: the "Details" link per version on nodejs.org/en/about/previous-releases.
-- `node --check file.ts`, `node --test` picking up `*.test.ts`, a `.ts` entry reached through a symlink with `#!/usr/bin/node`, and a standalone `.mts` in `/tmp` without `package.json`. CHECK on the Mac after S0: run each on a two-line sample EXPECT: runs without flags or warnings.
 - `sudo` drops `NODE_OPTIONS` (env_reset). CHECK on `mini`: `sudo sudo -V | sed -n '/preserve/,/^$/p'` EXPECT: `NODE_OPTIONS` not listed.
 
 ## Inventory
@@ -166,7 +166,7 @@ core/
     db.ts             gravity.db reads/writes (Q10)
     own-domains.ts    levels, groups, add/del/list/drop/link (own-domains.inc)
   checks/             since, gravity, ratelimit, ports, probes, machine, files (file-check), backup status
-dns/scripts/**/X.ts   thin entry points: #!/usr/bin/node, guard, elevate, parse args, call core, print
+dns/scripts/**/X.ts   thin entry points: #!/usr/bin/env node, guard, elevate, parse args, call core, print
 dns/deploy.ts
 ```
 
@@ -177,6 +177,37 @@ Rules for root code (everything under `core/` and `dns/`):
 - Secrets never in argv or env of a child: passwords and credentials go through stdin or fetch bodies.
 - Every failure exits non-zero with a lowercase message on stderr; a bash `|| true` becomes an explicit `allowFail` in the call, so the choice stays visible.
 - Output byte-identical to the bash version unless the step's plan lists the change (Q12).
+
+### exec.ts API
+
+Contract every step copies (owner-approved at S0; `core/exec.ts` implements it).
+
+```ts
+type StdioOpt = 'capture' | 'inherit' | 'ignore';   // stderr also takes 'merge' (= 2>&1)
+
+run(argv: string[], opts?: RunOptions): Promise<RunResult>
+// RunResult { stdout, stderr, code: number|null, signal }
+// RunOptions { input?: string|Uint8Array (child stdin then EOF — THE secrets
+//   channel), env? (merged over process.env, ephemeral), cwd?, timeoutMs?=0
+//   (no wrapper timeout; tools keep argv limits), killAfterMs?=5000,
+//   allowFail?, stdin?='ignore', stdout?='capture', stderr?='inherit',
+//   maxBufferBytes? (per captured stream; unset = no cap, over-limit kills
+//   loudly — never silent truncation), allowShell?=false, runner? (test injection) }
+
+pipe(stages: readonly string[][], opts?: PipeOptions): Promise<PipeResult>
+// stage[i].stdout → stage[i+1].stdin; stages.length >= 2
+// PipeResult { last: RunResult, stages: {code, signal, stderr}[] }
+// PipeOptions adds first?.stdin, last?.stdout, pipefail?=false (bash default:
+// last stage only; true = rightmost failing stage, bash parity), allowShell?=false
+
+stream(argv: string[], opts: StreamOptions): StreamHandle
+// synchronous; StreamOptions { onLine, onStderr?, stderr?='inherit', env?,
+//   cwd?, killOnExit?=true, allowShell?=false }; StreamHandle { pid, kill(signal?), closed }
+```
+
+- argv arrays only; `argv[0]` whose lowercased basename ∈ {sh, bash, dash, zsh, ksh, fish, ash, csh, tcsh} is rejected outright, whatever the args — this also covers stdin-fed shells (`bash`, `bash -s`), case variants (`BASH`) and every `-c`/operand/option form. `allowShell: true` (on run/pipe/stream opts) is the explicit escape hatch for known cases — the only known need is running a pre-TS `deploy.sh` on rollback before S11. Launcher-wrapped forms (`env bash`, `sudo bash`) are not unwrapped — convention + review covers them.
+- Secrets reach a child only via `input` (stdin, then EOF) or a fetch body — never argv or env. Config values are never written into `process.env`.
+- Failure: non-zero exit or signal rejects `ExecError` (lowercase message, `timedOut`, `stage` for pipe). `allowFail` mirrors `|| true` — exit codes/signals only; spawn errors, timeouts and output-limit kills always reject. In `pipe`, operational failures (spawn/timeout/limit) on ANY stage reject; exit-status failures follow bash pipefail rules.
 
 ## Node: install and pin
 
@@ -225,7 +256,7 @@ Each step: one commit on `main`, one `deploy` (then `file-check accept` → `che
 | Step | Content | Owner command after deploy | Service risk |
 |---|---|---|---|
 | S-1 | backup apt dirs (pre-S0, plan `.agents/plans/2026-11-13-backup-apt-dirs.md`): `etc/apt/{sources.list.d,preferences.d,keyrings}` in `backup-infra.sh`, `restore-test.sh` info lines, KI-04 + `manual/05-recovery.md` | `deploy`; `sudo backup-infra`; `restore-test` on the new .gpg | backups |
-| S0 | Mac only: fnm + Node from `.node-version`, `package.json`, lock file, `tsconfig.json`, `.node-version`, `core/pure`, `core/exec.ts`, test setup; conventions Local checks | none (deploy: not needed) | none |
+| S0 | Mac only: fnm + Node from `.node-version`, `package.json`, lock file, `tsconfig.json`, `.node-version`, `core/pure`, `core/exec.ts`, `core/node.ts`, test setup; conventions Local checks | none (deploy: not needed) | none |
 | S1a | Node on the server, apt only: `dns/apt/` Node files in the manifest and the `apt-install:nodejs` action in `deploy.sh`. No `node` call anywhere yet: bash deploy's checks run before copying (`deploy.sh:53-70`) and actions after it (`deploy.sh:107-118`), so Node exists only at the end of this run | `deploy`; `node --version` | none (apt) |
 | S1b | `node --check` and the Node major check in `deploy.sh` pre-flight; manifest lines for `core/` and `package.json` | `deploy` | none |
 | S2 | read-only commands: `commands`, `show-users`, `show-user`, `show-account(s)`, `show-profile`, `who-ecs`, `show-domains`, `usage`, `check-ports`, `reset-logs`, `debug-log` | each command once, compare with `.sh` | none |

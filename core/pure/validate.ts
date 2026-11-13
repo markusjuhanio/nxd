@@ -1,0 +1,93 @@
+// Name and value validation shared by dns/ commands, the API and the clients.
+// Every pattern cites the bash line it ports (docs/plans/ts-core.md → core/pure).
+// Pure: no node: imports — safe for the browser clients and the API.
+
+// cbe1e2b:dns/scripts/lib/resolve-user.inc:25 (valid_name) — profile and account-name style.
+const NAME_RE = /^[a-z0-9]+$/;
+// cbe1e2b:dns/scripts/lib/resolve-user.inc:7, ee5edbc:dns/scripts/users/add-profile.sh:16 — full user id argument (acct_name).
+const USER_ID_RE = /^[a-z0-9_]+$/;
+// 94dd585:dns/scripts/users/rate-limit.sh:14 — rate-limit target: user id, "@account" or "ip"-style bare word.
+const RATE_LIMIT_TARGET_RE = /^@?[a-z0-9_]+$/;
+// ab3a165:dns/scripts/users/add-account.sh:22 — account id: starts with a letter, 2–16 chars.
+const ACCOUNT_ID_RE = /^[a-z][a-z0-9]{1,15}$/;
+// ab3a165:dns/scripts/users/add-user.sh:13 — user name part (before the "_"): starts with a letter, max 16 chars.
+const USER_NAME_RE = /^[a-z][a-z0-9]{0,15}$/;
+// 94dd585:dns/scripts/users/rate-limit.sh:15, ab3a165:dns/scripts/users/add-user.sh:14 — qps limit.
+const QPS_RE = /^[0-9]+$/;
+// fccfb37:dns/scripts/lib/own-domains.inc:59 — domain labels; TLD 2–63 chars.
+const DOMAIN_RE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/;
+// 72d036f:dns/scripts/users/who-ecs.sh:8 — one 10.x.y.z octet, leading zeros allowed.
+const ECS_OCTET = '0*(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])';
+const ECS_RE = new RegExp(`^10\\.${ECS_OCTET}\\.${ECS_OCTET}\\.${ECS_OCTET}$`);
+
+export function validName(s: string): boolean {
+  return NAME_RE.test(s);
+}
+
+export function validUserId(s: string): boolean {
+  return USER_ID_RE.test(s);
+}
+
+export function validRateLimitTarget(s: string): boolean {
+  return RATE_LIMIT_TARGET_RE.test(s);
+}
+
+export function validAccountId(s: string): boolean {
+  return ACCOUNT_ID_RE.test(s);
+}
+
+export function validUserName(s: string): boolean {
+  return USER_NAME_RE.test(s);
+}
+
+export function validQps(s: string): boolean {
+  return QPS_RE.test(s);
+}
+
+// 723c29b:dns/scripts/check/debug-user.sh:19-21 — "off" or a minute count 1–60. The range check is
+// decimal ([ -ge/-le ]), but $(( ARG * 60 )) reads a leading-0 value as octal:
+// '010' stores 8 minutes, '08'/'09' break the bash arithmetic (rejected here).
+export function parseDebugMinutes(s: string): number | 'off' | null {
+  if (s === 'off') return 'off';
+  if (!QPS_RE.test(s)) return null;
+  const dec = Number(s);
+  if (dec < 1 || dec > 60) return null;
+  if (/^0[0-9]+$/.test(s)) {
+    if (/[89]/.test(s)) return null;
+    return parseInt(s, 8);
+  }
+  return dec;
+}
+
+// fccfb37:dns/scripts/lib/own-domains.inc:53-61 (own_parse) — lowercases, strips one trailing dot,
+// "*." prefix means the regex kind stored in gravity.db.
+export interface OwnDomain {
+  kind: 'exact' | 'regex';
+  // the domain as validated: lowercased, no trailing dot, no "*." prefix
+  name: string;
+  // what goes into the domainlist.domain column
+  pattern: string;
+}
+
+export function parseOwnDomain(input: string): OwnDomain | null {
+  let d = input.toLowerCase();
+  if (d.endsWith('.')) d = d.slice(0, -1);
+  let kind: OwnDomain['kind'] = 'exact';
+  if (d.startsWith('*.')) {
+    kind = 'regex';
+    d = d.slice(2);
+  }
+  if (!DOMAIN_RE.test(d)) return null;
+  return {
+    kind,
+    name: d,
+    pattern: kind === 'regex' ? `(\\.|^)${d.replace(/\./g, '\\.')}$` : d,
+  };
+}
+
+// 72d036f:dns/scripts/users/who-ecs.sh:6-9 — strips a trailing "/32" (only that suffix), then requires 10.x.y.z.
+// Returns the normalized address ("10.x.y.z"), or null when it is not an ECS address.
+export function parseEcsAddress(input: string): string | null {
+  const ip = input.endsWith('/32') ? input.slice(0, -3) : input;
+  return ECS_RE.test(ip) ? ip : null;
+}

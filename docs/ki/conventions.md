@@ -14,6 +14,7 @@ Project facts the rules and skills rely on. Skills read these sections by name: 
 - What it is (one line): private encrypted DNS service (DoH/DoT) with per-profile filtering, on a Debian home server (`mini`); API and web apps planned.
 - Domains (code folder → KI folder):
   - `dns/` → `docs/ki/dns/` (Active): bash, Lua (dnsdist), config files, one HTML template
+  - `core/` → `docs/ki/core/` (Active): shared TypeScript core for `dns/`, `api/`, `clients/`; Node 26 type stripping, `node:` built-ins only
   - `api/` → `docs/ki/api/` (Planned: Node.js, Fastify, TypeScript, SQLite; plan in `docs/plans/api-v1.md`)
   - `clients/admin/` → `docs/ki/clients/admin/`, `clients/user/` → `docs/ki/clients/user/` (Planned: web frontend)
 
@@ -22,6 +23,7 @@ Project facts the rules and skills rely on. Skills read these sections by name: 
 - Input: validate all external input (CLI args, API params, files) against a strict allowlist pattern before use; ✗pass unvalidated input to shell, sed/grep, SQL or file paths.
 - Docs: when behavior changes, update the domain KI module, then sync the owner docs with the `update-docs` skill.
 - `api/` and `clients/`: rules come from their KI modules once those exist; until then from `docs/plans/api-v1.md`. Do not invent conventions the KIs or the plan do not state.
+- TypeScript (`core/`, later `dns/` and `api/`): erasable syntax only; only `node:` built-ins at run time, no runtime deps/`node_modules` on the server; external programs only via `core/exec.ts` (argv array, `shell: false`; ✗`exec`/`execSync`/`shell: true`/string commands/shell argv[0] unless `allowShell`); secrets never in a child's argv or env (stdin or fetch body); config values never written into `process.env` (passed per call via `env`/`input`); failure = non-zero exit + lowercase stderr.
 - External software terms: use the installed versions' names (Pi-hole v6: allow/deny list, not whitelist/blacklist).
 
 ## Secrets
@@ -47,6 +49,7 @@ Project facts the rules and skills rely on. Skills read these sections by name: 
 ## Local checks
 
 - Commands the agent may run in the workspace: `bash -n <script>`, `shellcheck` if installed, config syntax checks against the repo file (e.g. `unbound-checkconf <file>`), stub tests in a temp directory with stubbed commands.
+- TypeScript checks (repo root, via fnm): `fnm exec --using=.node-version -- npm ci`, `fnm exec --using=.node-version -- npx tsc --noEmit`, `fnm exec --using=.node-version -- node --test`, `fnm exec --using=.node-version -- node --check <file.ts>`.
 - Never run: `dns/deploy.sh`, user/profile scripts, anything with `sudo`, `systemctl`, `ufw` or `pihole`. The local machine's own config (`sshd -t` without `-f`) says nothing about the server.
 
 ## Owner docs
@@ -91,3 +94,5 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - `api/` or `clients/` change: lock file updated in the same change; no `node_modules/` or `dist/` in the diff.
 - Backup contents (`backup-infra.sh` LIST/`state/`) or restore steps (`04-operations-and-deploy.md` §4, `manual/05-recovery.md`) change → update `restore-test.sh` expectations together.
 - Status files in `/var/lib/admin-audit/` shared between a writer and `check`/`details` readers (`backup.status`, `manual-backup.status`) → writer and readers change together.
+- Node major pin → `package.json` engines, `.node-version`, `core/node.ts` (later `dns/apt/*`) change together.
+- A name/domain/qps/minutes rule or a fmt/kfmt/pl/ago helper in `dns/scripts/**` changes → port the change to `core/pure/` (until S12 deletes the bash).
