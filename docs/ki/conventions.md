@@ -1,0 +1,107 @@
+---
+id: KI-CONVENTIONS
+domain: global
+category: conventions
+---
+
+# Global conventions
+
+Project facts the rules and skills rely on. Skills read these sections by name: keep the headings; write `none` where a section does not apply.
+
+This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked in this repo — agent docs are committed and pushed with the code. Scratch files (task plans, reports, the review marker) live in `.agents/` and are git-ignored.
+
+## Project
+
+- Name: nxd
+- What it is (one line): private encrypted DNS service (DoH/DoT) with per-profile filtering, on a Debian home server (`mini`); API and web apps planned.
+- Domains (code folder → KI folder):
+  - `dns/` → `docs/ki/dns/` (Active): bash, Lua (dnsdist), config files, one HTML template
+  - `core/` → `docs/ki/core/` (Active): shared TypeScript core for `dns/`, `api/`, `clients/`; Node 26 type stripping, `node:` built-ins only
+  - `api/` → `docs/ki/api/` (Planned: Node.js, Fastify, TypeScript, SQLite; plan in `docs/plans/api-v1.md`)
+  - `clients/admin/` → `docs/ki/clients/admin/`, `clients/user/` → `docs/ki/clients/user/` (Planned: web frontend)
+
+## Rules
+
+- Input: validate all external input (CLI args, API params, files) against a strict allowlist pattern before use; ✗pass unvalidated input to shell, sed/grep, SQL or file paths.
+- Docs: when behavior changes, update the domain KI module, then sync the owner docs with the `update-docs` skill.
+- `api/` and `clients/`: rules come from their KI modules once those exist; until then from `docs/plans/api-v1.md`. Do not invent conventions the KIs or the plan do not state.
+- TypeScript (`core/`, later `dns/` and `api/`): erasable syntax only; only `node:` built-ins at run time, no runtime deps/`node_modules` on the server; external programs only via `core/exec.ts` (argv array, `shell: false`; ✗`exec`/`execSync`/`shell: true`/string commands/shell argv[0] unless `allowShell`); secrets never in a child's argv or env (stdin or fetch body); config values never written into `process.env` (passed per call via `env`/`input`); failure = non-zero exit + lowercase stderr.
+- TypeScript style, enforced on the Mac by Prettier + ESLint (`eslint.config.js`; devDependencies only, never shipped): semicolons on, single quotes, braces on every `if`/`else`/`for`/`while` block even one-liners, object keys + interface/type fields + imports/exports sorted alphabetically, class members grouped public → protected → private (constructor first) sorted alphabetically inside each group. Local variables keep dependency order — no tool enforces it; reviewers check.
+- Lint/format tooling choice: Biome was compared first — it covers braces (`useBlockStatements`), semicolons/quotes (formatter), object keys, interface members and import sorting, but has no stable class-member-ordering rule and its interface-member sort skips `type X = {...}` literals → chose Prettier + ESLint (`typescript-eslint` strictTypeChecked + `eslint-plugin-perfectionist` + `eslint-config-prettier`).
+- External software terms: use the installed versions' names (Pi-hole v6: allow/deny list, not whitelist/blacklist).
+
+## Secrets
+
+- Never in git: `dns/data/`, `*.env`, keys, tokens, `pihole.toml`, generated pages, WireGuard configs; provide `*.example` instead.
+- Never in output, logs, work-log, docs or commits: DoH paths, DoT names, download paths, tokens, passwords, keys, emails, personal data, customer domain names. Describe them ("rotated the DoH path of profile X") or use invented examples (e.g. `a3f9c1_liisa`).
+
+- Passphrases and private keys: a passphrase is typed only at the tool's own prompt (gpg); a private key is given as a file path at run time (age `--key` or `AGE_KEY_FILE`). ✗passphrase files, passphrases in arguments or environment variables, ✗searching the disk for key files.
+
+## Git
+
+- Branch and push policy: commit straight to `main`, no PRs.
+- Commit style: short lowercase imperative subject (`add ...`, `fix ...`, `update ...`), one line, no body, no trailers.
+- Who commits and pushes: the agent proposes the commit message; commit and push only after the owner approves it.
+
+## Deploy
+
+- How changes reach production: `deploy` on the server (`mini`) syncs files listed in `dns/manifest` from the repo clone at `/opt/nxd/repo`; then `file-check accept` → `check`.
+- Who runs it: owner. The repo is the single source of truth; nothing is edited directly on the server.
+- Paths that need a deploy: files under `dns/` listed in `dns/manifest` or `dns/links`, and scripts under `dns/scripts/`. Docs-only and other changes outside `dns/`: "Not needed".
+- How to confirm what is deployed: `deploy status` output from the owner, showing `repo: X · deployed: X` with the same hash.
+
+## Local checks
+
+- Commands the agent may run in the workspace: `bash -n <script>`, `shellcheck` if installed, config syntax checks against the repo file (e.g. `unbound-checkconf <file>`), stub tests in a temp directory with stubbed commands.
+- TypeScript checks (repo root, via fnm): `fnm exec --using=.node-version -- npm ci`, `fnm exec --using=.node-version -- npx tsc --noEmit`, `fnm exec --using=.node-version -- node --test`, `fnm exec --using=.node-version -- node --check <file.ts>`.
+- Format/lint (Mac only, repo root, via fnm): `fnm exec --using=.node-version -- npx prettier --check .` / `npx prettier --write .`, `fnm exec --using=.node-version -- npx eslint .` (`npx eslint --fix .` for autofixable). `.prettierignore` excludes `node_modules/`, `dist/`, `package-lock.json`, `docs/`, `dns/data/`, `dns/**/*.html` and `**/*.inc` (bash libs) — prettier must never see those.
+- Never run: `dns/deploy.sh`, user/profile scripts, anything with `sudo`, `systemctl`, `ufw` or `pihole`. The local machine's own config (`sshd -t` without `-f`) says nothing about the server.
+
+## Owner docs
+
+- Location: `docs/manual/`.
+- Language: Finnish. Commands, paths, config keys and proper names stay as written (DoH, DoT, Pi-hole).
+- Files and what each holds:
+
+| File | Content |
+|---|---|
+| `docs/manual/01-manual.md` | short quick reference ("pikaopas"): architecture, components, command tables, workflows |
+| `docs/manual/02-reference.md` | details: component settings, data model, filtering, limits, domain and certificates, security, data/logs/schedules, public page, repo and deploy, full command list, file list |
+| `docs/manual/03-troubleshooting.md` | check warnings, `why`, debug mode, when a part fails |
+| `docs/manual/04-incident.md` | suspected break-in steps |
+| `docs/manual/05-recovery.md` | backups, restore, moving to a new machine |
+| `docs/manual/06-technologies.md` | background technologies with examples |
+
+- Style: read on both phone and Mac; concise but clear, with worked examples; multi-line commands in fenced code blocks so they can be copied whole on a phone.
+- Extra rules (on top of `update-docs`):
+  - Details go to `02-reference.md`; `01-manual.md` stays short and changes only when a command, workflow or component summary changes.
+  - Every file starts with the file list line; keep it in sync if a file is added.
+  - Where changes land: new command → `02-reference.md` `## Komennot` and the `01-manual.md` command tables; new file → `02-reference.md` `## Tiedostot`; changed limit → `02-reference.md` `## Rajat` and `01-manual.md` section 2.2; new check warning → `03-troubleshooting.md`.
+  - Finnish grammar check example: "jos jokin … epäonnistuu", not "mikään".
+  - External software order from source only, e.g. Pi-hole's CNAME check runs on the upstream answer, not before unbound.
+- No style rewrites by `test-me` (only `test-me`'s wording and example improvements skip these; every factual update from code or KI changes goes in as usual): `04-incident.md`, `05-recovery.md`.
+
+## Threat model
+
+- A private, closed DNS service (owner's family only, see `docs/legal-checklist.md`), reachable from the internet over DoH/DoT; secret paths/names act as the credentials.
+- Pi-hole listens on loopback and the LAN address, unbound on loopback only (`docs/ki/dns/01-architecture-and-flow.md`); neither is reachable from the internet, so "open recursion" checks apply to dnsdist's front only.
+- DNS query logging is off on purpose (privacy: `dns.queryLogging false`, `misc.privacylevel 3`, no query database). Logging turned on is a finding; missing query logs are not.
+- Shell scripts choose `set -e`, `set -u` or explicit `|| exit` on purpose; missing `set -e` alone is not a finding.
+
+## Repo checklist
+
+Mistakes that have happened in this repo. `verify-changes` checks each line. Add a line when a new kind of mistake is found.
+
+- New or moved file that must reach the server → a line in `dns/manifest` (`repo|server|owner:group|mode|after`), and the manifest ends with a newline.
+- New command → `dns/links` and the `commands` list (`dns/scripts/system/commands.sh`); behavior change → `commands` text updated.
+- dns script messages lowercase with correct punctuation, prompts `(y/n)` (`docs/ki/dns/06-conventions.md`).
+- `api/`: an account reaches only its own users and profiles; arguments passed to root scripts are validated (command injection).
+- `api/` or `clients/` change: lock file updated in the same change; no `node_modules/` or `dist/` in the diff.
+- Backup contents (`backup-infra.sh` LIST/`state/`) or restore steps (`docs/ki/dns/04-operations-and-deploy.md` §4, `docs/manual/05-recovery.md`) change → update `restore-test.sh` expectations together.
+- Status files in `/var/lib/admin-audit/` shared between a writer and `check`/`details` readers (`backup.status`, `manual-backup.status`) → writer and readers change together.
+- Node major pin → `package.json` engines, `.node-version`, `core/node.ts` (later `dns/apt/*`) change together.
+- A name/domain/qps/minutes rule or a fmt/kfmt/pl/ago helper in `dns/scripts/**` changes → port the change to `core/pure/` (until S12 deletes the bash).
+- `~/agent-setup/scripts/*.sh` paths are copied into skills, `~/agent-setup/workflow.md`, `~/agent-setup/AGENTS.md`, `~/.config/devin/config.json` (Exec allows + Stop hook) and `.devin/hooks.v1.json` → script path or name changes go to all of them.
+- TypeScript style/format rules change → `eslint.config.js` + `.prettierrc.json` + the conventions.md → Rules style bullets change together.
+- Plan-file section names → `~/agent-setup/workflow.md` (Planned), `~/agent-setup/scripts/check-plan.sh` (`SECTIONS`), `~/agent-setup/agent-template/SETUP.md` (test 5) change together.
+- Agent-file layout (mode test `docs/ki/conventions.md` in the repo, `$PROJ`/`$SCRATCH` paths) is copied into `~/agent-setup/workflow.md` ROOTS, `~/agent-setup/AGENTS.md` FLOW, every skill preamble, `~/agent-setup/scripts/review-gate.sh`, `~/agent-setup/scripts/archive-work-log.sh` and `~/agent-setup/agent-template/SETUP.md` → change together.
