@@ -78,6 +78,7 @@ Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuu
 | `lists` | estolistat (gravity) päivitetty yli 12 h sitten tai aikaa ei saada; `check` ja `details` näyttävät rivin `Lists` (ikä ja nimien määrä) |
 | `reboot` | päivitys (yleensä ydin) odottaa uudelleenkäynnistystä (`/var/run/reboot-required`); `Uptime`-rivillä `REBOOT needed`. Kone ei käynnisty itse (`Automatic-Reboot` ei käytössä), joten aja `sudo reboot` sopivana hetkenä ja sen jälkeen `check` |
 | `files` | valvottu tiedosto muuttui (`file-check accept` hyväksyy) |
+| `admin-log` | `save-admin-log` ei ole ajanut yli 2 h (tai koskaan); `Admin log`-rivi näyttää iän. Korjaus: `sudo systemctl start save-admin-log.service`; toistuessa `journalctl -u save-admin-log.service` |
 | `dnsdist-out` | dnsdist yritti yhteyttä ulos: tutkitaan aina |
 | `profile-old` | iOS-profiilit yli 9 vrk vanhoja |
 | `caddy-requests`, `dropped` | yli 500 muuta kuin DoH-pyyntöä / yli 50 pudotettua yhteyttä |

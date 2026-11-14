@@ -63,7 +63,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Daily service total `_all` | `/var/lib/nxd-stats/` | Kept (anonymous; "All time" on the public page) | – |
 | Caddy Access Log | `/var/log/caddy/` | ~24 h (max 25 h) | Caddy rolls hourly (`roll_interval 1h`); hourly cron `trim-caddy-log` deletes rotated files older than 24 h (the open file is never shortened in place) |
 | log2ram Disk Mirror | `/var/hdd.log` | < 24 hours | Cleaned by `trim-caddy-log` |
-| Systemd Journal | `journald` (RAM/Disk) | 1 day | `/etc/systemd/journald.conf.d/size.conf` |
+| Systemd Journal | `journald` (RAM only, `/run/log/journal`) | Current boot, max 1 day / 30M | `/etc/systemd/journald.conf.d/size.conf` (`Storage=volatile`) |
 | Admin Audit Logs | `/var/lib/admin-audit/` | 23 days (+7 on backup)| Logrotate: rotate 22 |
 | System USB Backups | USB drive `/mnt/backup` | 7 days | Cleaned by `backup-disk` |
 | Accounts / Limits | `/opt/nxd/dns/data/` | Persistent | Explicit admin CLI command only |
@@ -78,7 +78,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Every 5 min | `ovh-dyn.sh` | Cron (`/etc/cron.d/nxd`) | Tracks dynamic WAN IP and updates OVH DynHost `A` record. |
 | Hourly at `:00` | `trim-caddy-log` | Cron | Deletes rotated Caddy logs older than 24 hours and log2ram disk copies of query logs. |
 | Hourly at `:17` | `safesearch-update.sh` | Cron | Resolves SafeSearch A/AAAA targets via local unbound; replaces the file only when the sorted addresses change (keeps `file-check` quiet). |
-| Hourly | `save-admin-log.timer`| Systemd timer | Archives audit events; verifies file integrity hashes. |
+| Hourly | `save-admin-log.timer`| Systemd timer | Appends new ssh/sudo/login journald entries to `auth.log` (`--since` window from `admin-log.status`, timestamp-sorted, deduped); `file-check` runs after via `ExecStartPost`. |
 | Midnight (00:00) | `logrotate` | Cron | Flushes Pi-hole plaintext logs. |
 | Four times daily (05:40, 11:40, 17:40, 23:40) | `pihole -g` | Cron (`/etc/cron.d/nxd`) | Pulls upstream blocklist feeds every 6 hours (Hagezi updates several times a day). |
 | Nightly (~03:30) | `backup-disk.timer` | Systemd timer | Generates asymmetric `age` encrypted backup to USB disk. |

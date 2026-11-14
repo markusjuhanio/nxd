@@ -101,6 +101,15 @@ if [ -r "$MBKF" ]; then
 else
   MANBK="none"; WARN+=(manual-backup)
 fi
+ALF=/var/lib/admin-audit/admin-log.status
+if [ -r "$ALF" ]; then
+  ALTS=$(sed -n 's/^TS=//p' "$ALF")
+  ALSECS=$(( NOW - ${ALTS:-0} ))
+  ADMINLOG="$(( ALSECS / 3600 ))h ago"
+  [ "$ALSECS" -gt 7200 ] && { ADMINLOG="$ADMINLOG · LATE"; WARN+=(admin-log); }
+else
+  ADMINLOG="none"; WARN+=(admin-log)
+fi
 . /opt/nxd/dns/scripts/lib/gravity.inc
 [ "$GRVLATE" = 1 ] && WARN+=(lists)
 # today's DNS queries from dnsdist's daily counts (DoH and DoT)
@@ -137,6 +146,7 @@ printf "  %-10s · %s\n" "Other" "$NOTDOH req · $OTHERIPS $(pl "$OTHERIPS" IP I
 printf "  %-10s · %s\n" "Dropped" "$LOW"
 printf "  %-10s · %s\n" "Listening" "$([ -z "$UNEXPECTED" ] && echo OK || echo "NEW $UNEXPECTED")"
 printf "  %-10s · %s\n" "Files" "$FILES"
+printf "  %-10s · %s\n" "Admin log" "$ADMINLOG"
 echo
 echo "UPKEEP"
 printf "  %-10s · %s\n" "Cert" "$CERT"
