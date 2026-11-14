@@ -270,7 +270,7 @@ Each step: one commit on `main`, one `deploy` (then `file-check accept` → `che
 | S5 | simple writers: `rate-limit`, `set-quota`, `set-stats`, `debug-user`, `add-account`, `public-page`, `build-public-page` | test account round trip | dnsdist reload of limits |
 | S6 | Pi-hole writers: `core/pihole/api.ts`, write part of `core/pihole/own-domains.ts`, `del-account` (uses `own_drop`, `del-account.sh:22-24`), `allow-domain`, `deny-domain`, `del-domain`, `sync-pihole-clients` | rule round trip on the test account, `why` | filtering of that account |
 | S7 | profile lifecycle: `add-profile`, `add-user`, `del-profile`, `del-user`, `rotate-*` | full round trip on a test user, then delete it (Action Guard: never on a profile serving a LAN device) | new profiles only |
-| S8 | `why`, `check`, `details`, `live` (+ `check`/`details`/`live`/`public-page` into `dns/links`) | each once, compare with `.sh` | none |
+| S8 | `why`, `check`, `details`, `live` (+ `check`/`details`/`live`/`public-page` into `dns/links`). Updates row: refresh the update snapshot when /etc/pihole/versions or the caddy binary is newer than its TS= (option 2 from the 2026-11-14 investigation; check runs as root via the sudo alias, so no prompt guard needed). | each once, compare with `.sh` | none |
 | S9 | `backup-infra`, `backup-disk` (+ service unit), `restore-test` (Mac) | `sudo backup-infra`, restore-test on the Mac; next night `check` | backups |
 | S10 | `collect-evidence.mts` (no link; the Mac copy is the one run) | manual "Epäilty murto" step 3 test | none |
 | S11 | `deploy.ts`, link switch | `deploy`, then `deploy status` | deploy itself |
