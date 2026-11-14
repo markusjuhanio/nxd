@@ -1,3 +1,33 @@
+## [2026-11-14 21:45] [nxd] [main] Pre-VPS backlog work order updated
+
+**Objective & Rationale**: Owner-set work order gained a scan-workarounds step after ts-core (its findings join class A); the API step now includes frontend; the VPS move is labeled class B.
+
+**Implementation Plan Summary**:
+- Rewrote the order line in `docs/plans/pre-vps-backlog.md:3` to the owner's sequence verbatim.
+
+**Walkthrough Summary**:
+- Single-line docs edit, no plan needed. Reviewer subagent round 1: 1 low finding (the `(2026-11-14)` order date vs the earlier same-day order in work-log) — declined: the revision is also dated 2026-11-14.
+
+**Evidence**:
+- Verified: edit — file read after change; review — reviewer skill round 1, report `.agents/reports/review-pre-vps-order.md`
+- Unverified: none
+
+**Execution Rules**: commit only after owner approval
+
+**Current Status / TODOs**:
+- [x] Order line updated, reviewed, committed `7d87999`, pushed
+
+**Blockers**: None
+
+**Files Modified**: docs/plans/pre-vps-backlog.md
+**Plan**: None
+**Git Context**: `7d87999` update pre-vps backlog work order (main, pushed)
+
+**Verification Status**: Verified - No Issues (1 low finding declined — order revised same day)
+**Pushed**: Yes (`7d87999`)
+**Deployed**: Not needed
+**Status**: Done
+
 ## [2026-11-14] [nxd] [main] journald volatile journal + admin-audit archiver fix
 
 **Objective & Rationale**: Fix the journald ordering break on mini (all files share seqnum_id `7d7c24…` while entry seqnums restart per boot → old-boot entries sort last) which wedged `save-admin-log`'s cursor at the Nov-5 tail — `auth.log` recorded nothing since ~Nov 5 and `MaxRetentionSec=1day` was unenforced. Owner decision: option A, volatile journal (RAM-only `/run/log/journal`, current boot). Plan: `.agents/plans/2026-11-14-journald-ordering-fix.md` (owner-approved, 3 revision rounds).
@@ -39,81 +69,6 @@
 **Verification Status**: Verified - verify-changes 3 rounds (4 low findings fixed; last fix applied verifier's suggested text verbatim); server verification passed incl. reboot test (owner on mini)
 **Pushed**: Yes (`ef5a4a6`)
 **Deployed**: Yes (`ef5a4a6` — owner `deploy` output)
-**Status**: Done
-
-## [2026-11-14 15:48] [nxd] [main] ts-core S3: six scheduled jobs to TypeScript
-
-**Objective & Rationale**: Step S3 of `docs/plans/ts-core.md` — the six cron/systemd jobs `trim-stats`, `trim-caddy-log`, `public-stats`, `update-check`, `save-admin-log`, `file-check` move from bash to TypeScript run by Node 26, same names/output/files. No DNS-traffic path; cron/systemd/links retarget in the same commit; bash originals stay deployed until S12 (`deploy <prev>` rollback). `file-check` output is parsed by bash `check`/`details` until S8 → byte-identical required.
-
-**Implementation Plan Summary**:
-- Plan: `.agents/plans/2026-11-14-s3-jobs-no-service-impact.md` (owner-approved).
-- Core: `context.ts` +8 server paths, `bin.ts` +5 (`find`/`xargs`/`sha256sum`/`awk`/`caddy`/`journalctl`), `stats.ts` +matchers/`statsAllTime`/`trimStats`, `format.ts` +`awkG6`/`isoLocal`, `fsx.ts` +`atomicWrite`/`rmForce`, new `checks/files.ts` (snapshot/diff/fileCheck), `cli.ts` runEntry stdout-EPIPE guard (bash SIGPIPE parity for `file-check | head -n1`).
-- 6 `.ts` entries in `dns/scripts/system/` (exec bit, `runEntry`; save-admin-log `needsRoot: false`); `dns/cron/nxd` 3 path changes, `save-admin-log.service` 2 Exec lines, `dns/links` 2 targets, `public-root.caddy`/`check-extra.inc` comments.
-- Tests: helpers +find/xargs/awk/journalctl/caddy fakes; units for stats/fsx/format/files; entry tests for all six incl. side-by-side JSON/UPD-ERR/status expectations (114 tests).
-- Docs: KI core/dns/conventions + Finnish manuals `.sh`→`.ts` (7 lines, 02-reference + 03-troubleshooting).
-
-**Walkthrough Summary**:
-- Ports traced line-by-line vs the `.sh` specs + `stats.inc`; deviations in plan → Limits (`FC_DIR`/`FC_PATHS` env dropped per ts-core.md:114, `curl`→`fetch`+`redirect:'manual'`, awk `%.6g`/`cat`-concat approximations).
-- verify-changes r1: 2 low — public-stats page-off ignored `rm -f` failure exit (set -e parity → `return 1`); file-check EPIPE under `| head` → runEntry stdout error guard. Both fixed; r2 on the delta: 0 findings.
-
-**Evidence**:
-- Verified: `tsc --noEmit`, `eslint`, `prettier --check` clean; `node --test` 114/114; `node --check` ×6 entries; exec bits on disk.
-- Verified (owner on mini, this session): `deploy` → `deployed 24868a8`; `file-check accept` → baseline 337; `check` all OK (`Files · OK`); `command -v` all `/usr/bin`; `file-check` `.sh`/`.ts` diff empty; `update-check` UPD/ERR identical (`TS=` epoch differs per run, expected); `public-stats` page-off: both runs removed `stats.json`, exit 0; `trim-stats` fixture → only `_all` row kept; `save-admin-log` via systemctl → `auth.log` +1 line, exit 0; `trim-caddy-log` direct run exit 0 + fixtures (old `.gz`, `access*`/`pihole.log*` copies) deleted, controls kept.
-- Note: journald on mini has no entries since 2026-11-05 (pre-existing, bash identical) — auth.log appends `-- No entries --` until journald records again.
-
-**Execution Rules**: commit only after owner approval; server checks one at a time via HANDOFF.
-
-**Current Status / TODOs**:
-- [x] Core modules + 6 entries + deployed-file retargets + tests + KI/manual docs
-- [x] Local checks + verify-changes (2 rounds, clean)
-- [x] Owner: commit `24868a8` + push; `deploy` on mini → `file-check accept` (337) → `check` → all 7 plan test steps passed
-
-**Blockers**: None
-
-**Files Modified**: core/{bin,cli,context,fsx,stats}.ts, core/checks/files.ts, core/pure/format.ts, dns/{cron/nxd,links,caddy/public-root.caddy,systemd/save-admin-log.service,scripts/lib/check-extra.inc}, dns/scripts/system/{file-check,public-stats,save-admin-log,trim-caddy-log,trim-stats,update-check}.ts, tests/**, docs/ki/{conventions.md,core/{README,01-shared-core}.md,dns/{04-operations-and-deploy,05-monitoring-and-cli,06-conventions}.md}, docs/manual/{02-reference,03-troubleshooting}.md
-**Plan**: `.agents/plans/2026-11-14-s3-jobs-no-service-impact.md`
-**Git Context**: `24868a8` migrate scheduled jobs to typescript (main, pushed)
-
-**Verification Status**: Verified - verify-changes (2 low findings, fixed; delta re-verified clean) + owner server checks
-**Pushed**: Yes (`24868a8`)
-**Deployed**: Yes (`24868a8` — owner `deploy` output)
-**Status**: Done
-
-## [2026-11-14] [nxd] [main] ts-core S2: 12 read-only commands to TypeScript
-
-**Objective & Rationale**: Step S2 of `docs/plans/ts-core.md` — the 12 read-only commands (`commands`, `show-users`, `show-user`, `show-account(s)`, `show-profile`, `who-ecs`, `show-domains`, `usage`, `check-ports`, `reset-logs`, `debug-log`) move from bash to TypeScript run by Node 26, byte-identical output (Q12). Bash originals stay deployed until S12; `deploy <prev>` is the rollback. `debug-user` is S5, not S2.
-
-**Implementation Plan Summary**:
-- Plan: `.agents/plans/2026-11-14-s2-read-only-commands.md` (owner-approved after the `command -v` check → `/usr/bin/{pihole-FTL,journalctl,grep,tail,sudo}`).
-- 15 new `core/` modules: `cli`/`context`/`elevate`/`bin`/`config`/`fsx`/`stats`, `checks/{since,ratelimit}`, `data/{users,accounts,limits,debug}`, `pihole/{db,own-domains}` (read side); `format.ts` +`localYmd/Hm/YmdHms`, `daysAgoYmd`, `compareVersion`, `cmpStr`, `readFields`.
-- 12 `.ts` entries (`chmod +x`, `#!/usr/bin/env node`, `isMainModule` + `runEntry({needsRoot})`; `commands` is `needsRoot: false`); `dns/links` 12 bin targets `.sh`→`.ts`, all sbin links untouched.
-- Tests: `tests/helpers.ts` fake Runner + temp-dir `ServerContext`; `tests/core/**` units; `tests/dns/scripts/entry.test.ts` all 12 entries (92 tests).
-- Docs: KI-core-01 module table + entry-point pattern, core README status, KI-DNS-06 rewrite (TS shape + bash-until-S12), KI-DNS-05/02 related_files + usage row, conventions.md checklist +2 + threat-model TS bullet, Finnish manuals (01 §2.6, 02 file table note).
-
-**Walkthrough Summary**:
-- Ports traced line-by-line vs the `.sh` specs incl. `own-domains.inc`, `resolve-user.inc`, `stats.inc`, `ratelimit.inc`, `check-since.inc`, `rate-limit.sh` read path; deviations documented in plan → Limits (usage-error text drops `file: line N:`, exact-match user/profile resolution, `sort -V` approximation).
-- verify-changes r1: 2 findings — medium: `ownList` wrongly `strict` (bash `own_db|sed|own_show_name` has no pipefail → degraded `· 0`/`  none` + exit 0 on pihole-FTL failure; fixed + regression test); low: manuals said "luettavat komennot" → "vain luku -komennot" (established term). Both fixed.
-
-**Evidence**:
-- Verified: `tsc --noEmit`, `eslint`, `prettier --check` clean; `node --test` 92/92; `node --check` ×12 entries; `git ls-files -s`-equivalent exec bits `-rwxr-xr-x` on disk; links diff = exactly 12 bin targets.
-- Verified (owner on mini, this session): `deploy` → `deployed 2b34c2f`, 12 links repointed; `file-check accept` → baseline 330; `check` → all OK; all three side-by-side compare blocks empty diffs (`commands`, `show-users`, `show-accounts`, `usage`, `usage 7`, `check-ports`, `show-user`, `show-account`, `show-profile`, `who-ecs`, `show-domains`, `debug-log` old-vs-new, `reset-logs` → `counters reset: 2026-11-14 14:40:04` + epoch file).
-
-**Execution Rules**: commit only after owner approval; server checks one at a time via HANDOFF.
-
-**Current Status / TODOs**:
-- [x] Core modules + 12 entries + links + tests + docs
-- [x] Local checks + verify-changes (findings fixed)
-- [x] Owner: commit `2b34c2f` + push; `deploy` on mini → `file-check accept` → `check` → side-by-side diffs all identical
-
-**Blockers**: None
-
-**Files Modified**: core/{bin,cli,config,context,elevate,fsx,stats}.ts, core/checks/{since,ratelimit}.ts, core/data/{users,accounts,limits,debug}.ts, core/pihole/{db,own-domains}.ts, core/pure/format.ts, dns/links, dns/scripts/{check/{check-ports,debug-log,reset-logs},system/commands,users/{show-account,show-accounts,show-domains,show-profile,show-user,show-users,usage,who-ecs}}.ts, tests/**, docs/ki/{conventions.md,core/{README,01-shared-core}.md,dns/{02-profiles-and-filtering,05-monitoring-and-cli,06-conventions}.md}, docs/manual/{01-manual,02-reference}.md
-**Plan**: `.agents/plans/2026-11-14-s2-read-only-commands.md`
-**Git Context**: `2b34c2f` migrate read-only commands to typescript (main, pushed)
-
-**Verification Status**: Verified - verify-changes (2 findings, both fixed)
-**Pushed**: Yes (`2b34c2f`)
-**Deployed**: Yes (`2b34c2f` — owner `deploy` output)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
