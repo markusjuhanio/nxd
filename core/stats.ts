@@ -1,10 +1,14 @@
 // core/stats.ts — port of stats.inc: the daily query counts dnsdist writes
 // to /var/lib/nxd-stats/YYYY-MM-DD.stats (lines "<user>/<profile> <q> <b>",
-// plus "_all"). stats_drop (the writer side) lands with the jobs step.
+// plus "_all"). stats_drop (the writer side) lands with its first caller
+// (del-profile/set-stats). S3 adds the file-name matchers, the all-time
+// _all sum (public-stats.sh:21) and the 90-day trim (trim-stats.sh).
+import { readdirSync, writeFileSync } from 'node:fs';
+
 import type { ServerContext } from './context.ts';
 
 import { isReadableFile, readIfExists } from './fsx.ts';
-import { daysAgoYmd } from './pure/format.ts';
+import { cmpStr, daysAgoYmd } from './pure/format.ts';
 
 export interface StatDayFile {
   day: number; // days before today (0 = today)
@@ -63,4 +67,94 @@ function awkNum(s: string): number {
   const m =
     /^[ \t]*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)/.exec(s);
   return m ? Number(m[1]) : 0;
+}
+
+// public-stats.sh:12 — grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.stats$':
+// strict digit shape (FIRST-day detection; ls output is name-only, dirs
+// count too).
+export function isStatsDayName(name: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}\.stats$/.test(name);
+}
+
+// The bash glob ????-??-??.stats (trim-stats.sh:8, public-stats.sh:21):
+// exactly 16 chars, '-' at index 4 and 7, '.stats' tail; '?' matches any
+// char — a dirent name cannot contain '/'.
+export function isStatsGlobName(name: string): boolean {
+  return (
+    name.length === 16 &&
+    name[4] === '-' &&
+    name[7] === '-' &&
+    name.endsWith('.stats')
+  );
+}
+
+export interface StatTotals {
+  blocked: number;
+  queries: number;
+}
+
+// public-stats.sh:21 — cat <glob> | awk '$1 == "_all" { q += $2; b += $3 }
+// END { print q + 0, b + 0 }'. Differences from statsSum: no NF==3 check
+// (any line whose first field is _all counts $2/$3), all glob-matched
+// files concatenated as ONE awk stream (a missing trailing newline merges
+// the last record of one file with the first of the next), glob order is
+// the shell's sorted order.
+export function statsAllTime(ctx: ServerContext): StatTotals {
+  const out: StatTotals = { blocked: 0, queries: 0 };
+  let names: string[];
+  try {
+    names = readdirSync(ctx.statsDir);
+  } catch {
+    return out; // cat on a missing dir: error suppressed, awk prints 0 0
+  }
+  let text = '';
+  for (const name of names.filter(isStatsGlobName).sort(cmpStr)) {
+    text += readIfExists(`${ctx.statsDir}/${name}`) ?? '';
+  }
+  const lines = text.split('\n');
+  if (lines.at(-1) === '') {
+    lines.pop();
+  }
+  for (const line of lines) {
+    const f = line.split(/\s+/).filter((s) => s !== '');
+    if (f[0] === '_all') {
+      out.queries += awkNum(f[1] ?? '');
+      out.blocked += awkNum(f[2] ?? '');
+    }
+  }
+  return out;
+}
+
+// trim-stats.sh:7-14 — daily retention: per-profile rows 90 days; the
+// service total (_all) is kept (one anonymous line per day).
+export function trimStats(ctx: ServerContext, nowMs: number): void {
+  const keepRows = daysAgoYmd(90, nowMs);
+  let names: string[];
+  try {
+    names = readdirSync(ctx.statsDir);
+  } catch {
+    return; // empty glob → the [ -e "$f" ] guard skips everything
+  }
+  for (const name of names.filter(isStatsGlobName).sort(cmpStr)) {
+    if (cmpStr(name.slice(0, 10), keepRows) >= 0) {
+      continue;
+    }
+    const path = `${ctx.statsDir}/${name}`;
+    const text = readIfExists(path);
+    if (text === null) {
+      continue; // grep exit 2 on unreadable/dir → the if guard skips it
+    }
+    const lines = text.split('\n');
+    if (lines.at(-1) === '') {
+      lines.pop();
+    }
+    // grep -qv '^_all ' — any record not starting "_all " rewrites the file
+    if (!lines.some((l) => !l.startsWith('_all '))) {
+      continue;
+    }
+    const kept = lines.filter((l) => l.startsWith('_all '));
+    // grep '^_all ' > tmp; cat tmp > f — kept lines each with a newline,
+    // empty result leaves an empty file (grep's || true).
+    writeFileSync(path, kept.length === 0 ? '' : `${kept.join('\n')}\n`);
+  }
 }

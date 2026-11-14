@@ -20,7 +20,7 @@ handle @rootpage {
     file_server
 }
 
-# service totals for the public page (public-stats.sh writes the file every minute
+# service totals for the public page (public-stats.ts writes the file every minute
 # while the page is on; without it the request falls through to abort)
 @stats {
     path /stats.json

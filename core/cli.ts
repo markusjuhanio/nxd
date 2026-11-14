@@ -49,6 +49,15 @@ export async function runEntry(opts: {
   needsRoot: boolean;
 }): Promise<void> {
   assertNodeMajor();
+  // bash parity: a closed pipe (`file-check | head -n1` in check-all.sh)
+  // kills the writer with SIGPIPE silently; Node reports it as an async
+  // 'error' on stdout → exit quietly instead of an uncaught stack trace
+  process.stdout.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EPIPE') {
+      process.exit(0);
+    }
+    throw err;
+  });
   try {
     if (
       opts.needsRoot &&

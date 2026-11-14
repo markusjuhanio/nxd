@@ -16,7 +16,7 @@ BADSIG=$(dig +time=3 +tries=1 @127.0.0.1 -p 5335 dnssec-failed.org | grep -oP 's
 GOODSIG=$(dig +dnssec +time=3 +tries=1 @127.0.0.1 -p 5335 isc.org | grep -c 'flags:.* ad[ ;]')
 if [ "$BADSIG" = SERVFAIL ] && [ "$GOODSIG" -gt 0 ]; then DNSSEC=OK; else DNSSEC=FAIL; WARN+=(dnssec); fi
 
-# Caddy and Pi-hole updates (update-check.sh, daily)
+# Caddy and Pi-hole updates (update-check.ts, daily)
 UPF=/var/lib/nxd-updates/status
 if [ -r "$UPF" ]; then
   UPTS=$(sed -n 's/^TS=//p' "$UPF"); UPD=$(sed -n 's/^UPD=//p' "$UPF"); UPERR=$(sed -n 's/^ERR=//p' "$UPF")

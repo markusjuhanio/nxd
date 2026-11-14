@@ -103,7 +103,9 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - Node major pin → `package.json` engines, `.node-version`, `core/node.ts`, `dns/apt/nodejs.list` (`node_26.x`) change together.
 - Lua data formats (`users.lua`, `accounts.lua`, `limits.lua`, `debug.lua`) are parsed by both bash (`grep`/`sed`) and `core/data/*` → change together until S12 deletes the bash.
 - The `commands` list text lives in `commands.sh` and `commands.ts` → update both until S12.
-- file-check watched paths (`FC_PATHS` in `file-check.sh`) covering deploy-managed trees (`/opt/nxd/dns`, `/opt/nxd/core`, `/opt/nxd/package.json`) → change together with `dns/manifest` targets.
+- file-check watched paths (`fileCheckPaths` default in `core/context.ts`, ported from `FC_PATHS` in `file-check.sh`) covering deploy-managed trees (`/opt/nxd/dns`, `/opt/nxd/core`, `/opt/nxd/package.json`) → change together with `dns/manifest` targets.
+- A script's deployed path changes (`.sh`→`.ts`) → every reference in the same commit: `dns/cron/nxd`, `dns/systemd/*.service` `ExecStart`/`ExecStartPost`, `dns/links` targets, comments naming the script.
+- `file-check` output (`Files · …` first line, `  added|changed|removed` rows) is parsed by `check-all.sh:84` and `check-details.sh` (bash until S8) → format changes land in `core/checks/files.ts` and the bash readers together.
 - A name/domain/qps/minutes rule or a fmt/kfmt/pl/ago helper in `dns/scripts/**` changes → port the change to `core/pure/` (until S12 deletes the bash).
 - `~/agent-setup/scripts/*.sh` paths are copied into skills, `~/agent-setup/workflow.md`, `~/agent-setup/AGENTS.md`, `~/.config/devin/config.json` (Exec allows + Stop hook) and `.devin/hooks.v1.json` → script path or name changes go to all of them.
 - TypeScript style/format rules change → `eslint.config.js` + `.prettierrc.json` + the conventions.md → Rules style bullets change together.

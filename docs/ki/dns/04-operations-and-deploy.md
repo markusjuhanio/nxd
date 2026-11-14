@@ -57,9 +57,9 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | DNS Query History | not stored | – | Pi-hole: `misc.privacylevel 3` (anonymous mode); query database disabled (`database.maxDBdays 0`) |
 | Pi-hole Query Log | not written | – | `dns.queryLogging false` |
 | Pi-hole text log: home DHCP events (device name, MAC, IP) and dnsmasq errors | `/var/log/pihole/pihole.log` | Until midnight | logrotate daily, rotate 0 |
-| Public page stats (service totals: today, 7 d, 30 d, all time) | `/run/nxd-public/stats.json` (tmpfs) | Overwritten every minute | `public-stats.sh` (cron) |
+| Public page stats (service totals: today, 7 d, 30 d, all time) | `/run/nxd-public/stats.json` (tmpfs) | Overwritten every minute | `public-stats.ts` (cron) |
 | Debug log (user-started only) | `/run/nxd-debug/` (tmpfs) | ≤ 60 min | dnsdist deletes on expiry; `debug-user <user> off` at once |
-| Daily query sums per profile | `/var/lib/nxd-stats/` | 90 days | `trim-stats.sh` (cron 00:20) |
+| Daily query sums per profile | `/var/lib/nxd-stats/` | 90 days | `trim-stats.ts` (cron 00:20) |
 | Daily service total `_all` | `/var/lib/nxd-stats/` | Kept (anonymous; "All time" on the public page) | – |
 | Caddy Access Log | `/var/log/caddy/` | ~24 h (max 25 h) | Caddy rolls hourly (`roll_interval 1h`); hourly cron `trim-caddy-log` deletes rotated files older than 24 h (the open file is never shortened in place) |
 | log2ram Disk Mirror | `/var/hdd.log` | < 24 hours | Cleaned by `trim-caddy-log` |
@@ -74,7 +74,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Schedule | Job / Script | Execution Context | Action / Invariant |
 | --- | --- | --- | --- |
 | Continuous (~3s) | Lua config poll | dnsdist internal loop | Reloads `users.lua`, `limits.lua`, `safesearch.lua` on change. |
-| Every minute | `public-stats.sh` | Cron (`/etc/cron.d/nxd`) | Writes `_all` totals (today, 7 d, 30 d, all time) to `/run/nxd-public/stats.json` while the public page is on; removes it when off. |
+| Every minute | `public-stats.ts` | Cron (`/etc/cron.d/nxd`) | Writes `_all` totals (today, 7 d, 30 d, all time) to `/run/nxd-public/stats.json` while the public page is on; removes it when off. |
 | Every 5 min | `ovh-dyn.sh` | Cron (`/etc/cron.d/nxd`) | Tracks dynamic WAN IP and updates OVH DynHost `A` record. |
 | Hourly at `:00` | `trim-caddy-log` | Cron | Deletes rotated Caddy logs older than 24 hours and log2ram disk copies of query logs. |
 | Hourly at `:17` | `safesearch-update.sh` | Cron | Resolves SafeSearch A/AAAA targets via local unbound; replaces the file only when the sorted addresses change (keeps `file-check` quiet). |
@@ -82,7 +82,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Midnight (00:00) | `logrotate` | Cron | Flushes Pi-hole plaintext logs. |
 | Four times daily (05:40, 11:40, 17:40, 23:40) | `pihole -g` | Cron (`/etc/cron.d/nxd`) | Pulls upstream blocklist feeds every 6 hours (Hagezi updates several times a day). |
 | Nightly (~03:30) | `backup-disk.timer` | Systemd timer | Generates asymmetric `age` encrypted backup to USB disk. |
-| Nightly (06:00-07:00)| `unattended-upgrades`| Systemd timer | Installs Debian security patches automatically; also dnsdist updates from the PowerDNS repo (`origin=PowerDNS,codename=trixie-dnsdist-21`, allowed by `dns/apt/52unattended-dnsdist`) and nodejs updates from NodeSource (`site=deb.nodesource.com,component=main`, allowed by `dns/apt/53unattended-nodejs`). `update-check.sh` covers only Caddy and Pi-hole — dnsdist and nodejs have no `check` update warning. |
+| Nightly (06:00-07:00)| `unattended-upgrades`| Systemd timer | Installs Debian security patches automatically; also dnsdist updates from the PowerDNS repo (`origin=PowerDNS,codename=trixie-dnsdist-21`, allowed by `dns/apt/52unattended-dnsdist`) and nodejs updates from NodeSource (`site=deb.nodesource.com,component=main`, allowed by `dns/apt/53unattended-nodejs`). `update-check.ts` covers only Caddy and Pi-hole — dnsdist and nodejs have no `check` update warning. |
 | Nightly (23:55) | `log2ram` | Systemd timer | Flushes RAM log disk to physical storage. |
 | Sunday 04:00 | `sync-dnsdist-cert` | Cron | Copies renewed Let's Encrypt certificates to dnsdist; restarts. |
 | Sunday 04:30 | `update-all-profiles` | Cron | Re-renders all iOS `.mobileconfig` profiles. |

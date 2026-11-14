@@ -1,3 +1,40 @@
+## [2026-11-14 15:48] [nxd] [main] ts-core S3: six scheduled jobs to TypeScript
+
+**Objective & Rationale**: Step S3 of `docs/plans/ts-core.md` — the six cron/systemd jobs `trim-stats`, `trim-caddy-log`, `public-stats`, `update-check`, `save-admin-log`, `file-check` move from bash to TypeScript run by Node 26, same names/output/files. No DNS-traffic path; cron/systemd/links retarget in the same commit; bash originals stay deployed until S12 (`deploy <prev>` rollback). `file-check` output is parsed by bash `check`/`details` until S8 → byte-identical required.
+
+**Implementation Plan Summary**:
+- Plan: `.agents/plans/2026-11-14-s3-jobs-no-service-impact.md` (owner-approved).
+- Core: `context.ts` +8 server paths, `bin.ts` +5 (`find`/`xargs`/`sha256sum`/`awk`/`caddy`/`journalctl`), `stats.ts` +matchers/`statsAllTime`/`trimStats`, `format.ts` +`awkG6`/`isoLocal`, `fsx.ts` +`atomicWrite`/`rmForce`, new `checks/files.ts` (snapshot/diff/fileCheck), `cli.ts` runEntry stdout-EPIPE guard (bash SIGPIPE parity for `file-check | head -n1`).
+- 6 `.ts` entries in `dns/scripts/system/` (exec bit, `runEntry`; save-admin-log `needsRoot: false`); `dns/cron/nxd` 3 path changes, `save-admin-log.service` 2 Exec lines, `dns/links` 2 targets, `public-root.caddy`/`check-extra.inc` comments.
+- Tests: helpers +find/xargs/awk/journalctl/caddy fakes; units for stats/fsx/format/files; entry tests for all six incl. side-by-side JSON/UPD-ERR/status expectations (114 tests).
+- Docs: KI core/dns/conventions + Finnish manuals `.sh`→`.ts` (7 lines, 02-reference + 03-troubleshooting).
+
+**Walkthrough Summary**:
+- Ports traced line-by-line vs the `.sh` specs + `stats.inc`; deviations in plan → Limits (`FC_DIR`/`FC_PATHS` env dropped per ts-core.md:114, `curl`→`fetch`+`redirect:'manual'`, awk `%.6g`/`cat`-concat approximations).
+- verify-changes r1: 2 low — public-stats page-off ignored `rm -f` failure exit (set -e parity → `return 1`); file-check EPIPE under `| head` → runEntry stdout error guard. Both fixed; r2 on the delta: 0 findings.
+
+**Evidence**:
+- Verified: `tsc --noEmit`, `eslint`, `prettier --check` clean; `node --test` 114/114; `node --check` ×6 entries; exec bits on disk.
+- Unverified: server-side behavior — needs owner `deploy` + the plan's "Test it yourself" steps on mini (side-by-side `.sh`/`.ts` diffs for file-check/update-check/public-stats, trim fixtures, auth.log append, next-hour trim-caddy-log cron).
+
+**Execution Rules**: commit only after owner approval; server checks one at a time via HANDOFF.
+
+**Current Status / TODOs**:
+- [x] Core modules + 6 entries + deployed-file retargets + tests + KI/manual docs
+- [x] Local checks + verify-changes (2 rounds, clean)
+- [ ] Owner: commit + push; `deploy` on mini → `file-check accept` → `check` → plan's "Test it yourself" steps 1–7
+
+**Blockers**: None
+
+**Files Modified**: core/{bin,cli,context,fsx,stats}.ts, core/checks/files.ts, core/pure/format.ts, dns/{cron/nxd,links,caddy/public-root.caddy,systemd/save-admin-log.service,scripts/lib/check-extra.inc}, dns/scripts/system/{file-check,public-stats,save-admin-log,trim-caddy-log,trim-stats,update-check}.ts, tests/**, docs/ki/{conventions.md,core/{README,01-shared-core}.md,dns/{04-operations-and-deploy,05-monitoring-and-cli,06-conventions}.md}, docs/manual/{02-reference,03-troubleshooting}.md
+**Plan**: `.agents/plans/2026-11-14-s3-jobs-no-service-impact.md`
+**Git Context**: uncommitted on `main` (S2 `2b34c2f` is HEAD~)
+
+**Verification Status**: Verified - verify-changes (2 low findings, fixed; delta re-verified clean)
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-14] [nxd] [main] ts-core S2: 12 read-only commands to TypeScript
 
 **Objective & Rationale**: Step S2 of `docs/plans/ts-core.md` — the 12 read-only commands (`commands`, `show-users`, `show-user`, `show-account(s)`, `show-profile`, `who-ecs`, `show-domains`, `usage`, `check-ports`, `reset-logs`, `debug-log`) move from bash to TypeScript run by Node 26, byte-identical output (Q12). Bash originals stay deployed until S12; `deploy <prev>` is the rollback. `debug-user` is S5, not S2.

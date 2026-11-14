@@ -467,7 +467,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | DNS-kyselyt | ei tallenneta | – | `misc.privacylevel 3` (Pi-holen anonyymi tila) |
 | Pi-holen tekstiloki: kyselyt | ei kirjoiteta | – | `dns.queryLogging false` |
 | Pi-holen tekstiloki: kotiverkon DHCP-tapahtumat (laitenimi, MAC, IP) ja dnsmasqin virheet | `/var/log/pihole/pihole.log` | keskiyöhön | logrotate daily, rotate 0 |
-| julkisen sivun tilastot (koko palvelu: tänään, 7 pv, 30 pv, kaikki) | `/run/nxd-public/stats.json` (muisti) | korvataan minuutin välein | `public-stats.sh` (cron) |
+| julkisen sivun tilastot (koko palvelu: tänään, 7 pv, 30 pv, kaikki) | `/run/nxd-public/stats.json` (muisti) | korvataan minuutin välein | `public-stats.ts` (cron) |
 | debug-tilan loki (vain pyydettäessä) | `/run/nxd-debug/` (muisti) | enintään 60 min | dnsdist poistaa ajan umpeuduttua; `debug-user <user> off` heti |
 | Caddyn pääsyloki (IP, polku; DoH-kyselyn `dns`-parametri poistetaan ennen kirjausta) | `/var/log/caddy/` | noin 24 h (enintään 25 h) | Caddy kierrättää lokin tunnin välein (`roll_interval 1h`); `trim-caddy-log` poistaa yli 24 h vanhat kierretyt tiedostot tunneittain |
 | log2ramin levykopio | `/var/hdd.log` | alle 24 h | `trim-caddy-log` poistaa kyselylokit |
@@ -487,17 +487,17 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | 5 min | kodin IP päivitetään OVH:lle | cron: `ovh-dyn.sh` |
 | tunneittain | Caddy kierrättää pääsylokin | Caddy (`roll_interval 1h`) |
 | tunneittain :00 | yli 24 h vanhat kierretyt Caddy-lokit pois | cron: `trim-caddy-log` |
-| minuutin välein | julkisen sivun tilastot `/run/nxd-public/stats.json` (vain kun sivu on päällä) | cron: `public-stats.sh` |
+| minuutin välein | julkisen sivun tilastot `/run/nxd-public/stats.json` (vain kun sivu on päällä) | cron: `public-stats.ts` |
 | tunneittain :17 | SafeSearch-osoitteet | cron: `safesearch-update.sh` |
 | tunneittain | ylläpitolokit talteen, tiedostovalvonta | systemd: `save-admin-log.timer` |
 | ~1 min ja 00:00 | kyselyjen päiväsummat tiedostoon | dnsdist |
 | 00:00 | Pi-holen tekstiloki tyhjenee | Pi-hole (logrotate) |
-| 00:20 | päiväsummat: profiilirivit yli 90 vrk pois (`_all` jää) | cron: `trim-stats.sh` |
+| 00:20 | päiväsummat: profiilirivit yli 90 vrk pois (`_all` jää) | cron: `trim-stats.ts` |
 | ~00–01 | ylläpitolokit kiertyvät | systemd: `logrotate.timer` |
 | ~03:30 | salattu varmuuskopio USB-levylle | systemd: `backup-disk.timer` |
 | 05:40, 11:40, 17:40 ja 23:40 | estolistat päivittyvät (gravity) | cron: `pihole -g` |
 | ~06–07 | tietoturvapäivitykset (Debianin omat sekä dnsdistin ja nodejsin omat repot) | unattended-upgrades |
-| 07:15 | Caddyn ja Pi-holen uusimmat versiot (`/var/lib/nxd-updates/status`, `check` näyttää) | cron: `update-check.sh` |
+| 07:15 | Caddyn ja Pi-holen uusimmat versiot (`/var/lib/nxd-updates/status`, `check` näyttää) | cron: `update-check.ts` |
 | 23:55 | RAM-lokit kopioidaan levylle | log2ram |
 | su 04:00 | varmenteen kopio dnsdistille | cron: `sync-dnsdist-cert` |
 | su 04:30 | iOS-profiilit rakennetaan uudelleen | cron: `update-all-profiles` |
@@ -510,7 +510,7 @@ Omat cron-tehtävät ovat repon tiedostossa dns/cron/nxd, joka asennetaan tiedos
 
 Julkinen sivu esittelee palvelun ja jakaa käyttäjän `nxd_public` profiilit (default suositeltuna, ads, security ja kids) asennusohjeineen iPhonelle, Androidille ja selaimelle. Sivu on staattinen HTML-tiedosto, joka näkyy osoitteen `dns.nxd.fi` juuressa vain, kun se on julkaistu.
 
-1. `build-public-page [käyttäjä]` lukee profiilit `users.lua`:sta, täyttää pohjan `scripts/system/public-page.template.html` ja kirjoittaa tuloksen kansioon `/srv/public-built/` (fontit mukaan). Kortit ja tekstit ovat skriptissä, ulkoasu pohjassa. Esittelytekstin alla on väliotsikko Profiilit (alaotsikko "Valitse profiili ja asenna se laitteellesi.") ja välilehdet (Suositeltu, Mainokset, Tietoturva, Lapset), joista näkyy yksi kortti kerrallaan (kortin otsikossa profiilin koko nimi); valinta näkyy osoitteen lopussa (esimerkiksi `#kids`), joten suoran linkin voi jakaa. Ilman JavaScriptiä kaikki kortit näkyvät allekkain. Profiilikorttien alla on väliotsikon Tilastot alla koko palvelun luvut 2×2-ruudukossa: tänään, 7 päivää, 30 päivää ja kaikki, kussakin kyselyt, estoprosentti ja palkki; alarivillä ensimmäinen tilastopäivä ("4.11.2026 alkaen") ja päivitysaika. `public-stats.sh` kirjoittaa ne minuutin välein tiedostoon `/run/nxd-public/stats.json` (muistissa) dnsdistin `_all`-riveistä, vain kun sivu on päällä; Caddy tarjoaa sen polussa `/stats.json` (`Cache-Control: no-store`), ja sivu hakee sen minuutin välein (CSP `connect-src 'self'`). Luvut ovat koko palvelun summia, eivät käyttäjä- tai profiilikohtaisia. Ilman JavaScriptiä tai tiedostoa osio on piilossa. Väriteema seuraa laitteen tumma- tai vaaleatilaa (`prefers-color-scheme`); värit ovat CSS-muuttujina pohjan alussa. Jos sivu on päällä, myös julkinen kopio päivittyy.
+1. `build-public-page [käyttäjä]` lukee profiilit `users.lua`:sta, täyttää pohjan `scripts/system/public-page.template.html` ja kirjoittaa tuloksen kansioon `/srv/public-built/` (fontit mukaan). Kortit ja tekstit ovat skriptissä, ulkoasu pohjassa. Esittelytekstin alla on väliotsikko Profiilit (alaotsikko "Valitse profiili ja asenna se laitteellesi.") ja välilehdet (Suositeltu, Mainokset, Tietoturva, Lapset), joista näkyy yksi kortti kerrallaan (kortin otsikossa profiilin koko nimi); valinta näkyy osoitteen lopussa (esimerkiksi `#kids`), joten suoran linkin voi jakaa. Ilman JavaScriptiä kaikki kortit näkyvät allekkain. Profiilikorttien alla on väliotsikon Tilastot alla koko palvelun luvut 2×2-ruudukossa: tänään, 7 päivää, 30 päivää ja kaikki, kussakin kyselyt, estoprosentti ja palkki; alarivillä ensimmäinen tilastopäivä ("4.11.2026 alkaen") ja päivitysaika. `public-stats.ts` kirjoittaa ne minuutin välein tiedostoon `/run/nxd-public/stats.json` (muistissa) dnsdistin `_all`-riveistä, vain kun sivu on päällä; Caddy tarjoaa sen polussa `/stats.json` (`Cache-Control: no-store`), ja sivu hakee sen minuutin välein (CSP `connect-src 'self'`). Luvut ovat koko palvelun summia, eivät käyttäjä- tai profiilikohtaisia. Ilman JavaScriptiä tai tiedostoa osio on piilossa. Väriteema seuraa laitteen tumma- tai vaaleatilaa (`prefers-color-scheme`); värit ovat CSS-muuttujina pohjan alussa. Jos sivu on päällä, myös julkinen kopio päivittyy.
 
 1. `public-page on` kopioi sivun kansioon `/srv/public-root/`; `public-page off` poistaa sen.
 
@@ -700,7 +700,7 @@ Skriptit-siirron aikana vain luku -komennot ovat TypeScriptinä: kussakin on `.s
 | `/var/log/caddy/`, `/var/log/ovh-dyn.log` | Caddyn pääsyloki, DynHost-loki |
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |
-| `/run/nxd-public/stats.json` | julkisen sivun tilastot (`public-stats.sh` minuutin välein, muistissa) |
+| `/run/nxd-public/stats.json` | julkisen sivun tilastot (`public-stats.ts` minuutin välein, muistissa) |
 | `/usr/local/src/pivpn` | PiVPN:n skriptit (git-klooni; `/opt/pivpn` ja `/usr/local/bin/pivpn` ovat linkkejä tänne) |
 | `/mnt/backup` | USB-levyn liitoskohta varmuuskopion ajaksi |
 | `/opt/nxd/core/`, `/opt/nxd/package.json` | TypeScript-ydin ja sen `package.json` (deploy kopioi reposta) |

@@ -69,7 +69,7 @@ Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuu
 | `doh-test`, `dot-test`, `dns-test` | koneen oma testikysely epäonnistui |
 | `adblock` | testimainosta ei estetty |
 | `dnssec` | unbound ei hylännyt tarkoituksella rikkinäistä nimeä (`dnssec-failed.org` → pitää olla SERVFAIL) tai ei merkinnyt allekirjoitettua nimeä (`isc.org`) varmennetuksi (`ad`); DNSSEC-tarkistus ei toimi |
-| `update` | Caddylle tai Pi-holelle on uudempi versio (`Updates`-rivi); päivitä `update-caddy` / `sudo pihole -up`. Tarkistus kerran päivässä (`update-check.sh`), koska kumpikaan ei päivity aptilla |
+| `update` | Caddylle tai Pi-holelle on uudempi versio (`Updates`-rivi); päivitä `update-caddy` / `sudo pihole -up`. Tarkistus kerran päivässä (`update-check.ts`), koska kumpikaan ei päivity aptilla |
 | `update-check` | päivitystarkistusta ei ole ajettu kahteen päivään tai jotain ei voitu tarkistaa |
 | `cert`, `dot-cert` | varmenne alle 30 vrk / dnsdistin kopio alle 21 vrk |
 | `ovh-dyn` | DynHost-päivitys vanha tai epäonnistunut |

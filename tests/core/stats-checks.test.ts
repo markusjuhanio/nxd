@@ -1,11 +1,20 @@
 // Tests for core/stats.ts (stats.inc:8-16 port) and core/checks/*
 // (check-since.inc, ratelimit.inc read sides).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { readRatelimit } from '../../core/checks/ratelimit.ts';
 import { checkSince } from '../../core/checks/since.ts';
-import { statsDayFiles, statsSum } from '../../core/stats.ts';
+import {
+  isStatsDayName,
+  isStatsGlobName,
+  statsAllTime,
+  statsDayFiles,
+  statsSum,
+  trimStats,
+} from '../../core/stats.ts';
 import { makeCtx } from '../helpers.ts';
 
 // Local noon 2026-11-14 — safely inside every realistic timezone's day.
@@ -110,4 +119,59 @@ void test('readRatelimit key=value edge (awk -F= $1/$2)', () => {
   assert.equal(r.user, 7);
   assert.deepEqual(r.entries[0], { key: 'k', value: '7' });
   assert.deepEqual(r.entries[1], { key: 'ip', value: '4' });
+});
+
+void test('stats name matchers', () => {
+  // public-stats.sh:12 grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.stats$'
+  assert.equal(isStatsDayName('2026-11-14.stats'), true);
+  assert.equal(isStatsDayName('wxyz-ab-cd.stats'), false);
+  assert.equal(isStatsDayName('2026-11-14.stats.bak'), false);
+  // the ????-??-??.stats glob: 16 chars, '-' at 4 and 7, .stats tail
+  assert.equal(isStatsGlobName('2026-11-14.stats'), true);
+  assert.equal(isStatsGlobName('wxyz-ab-cd.stats'), true); // '?' = any char
+  assert.equal(isStatsGlobName('backup.stats'), false);
+  assert.equal(isStatsGlobName('2026-11-14.stats.bak'), false);
+});
+
+void test('statsAllTime (public-stats.sh:21)', () => {
+  const { ctx } = makeCtx(
+    {
+      stats: {
+        '0000-00-00': '_all 1 0\n', // glob match (old day name)
+        // no trailing newline → cat merges it with the next file's first
+        // record, exactly like the bash pipeline's single awk stream
+        '2026-11-13': '_all 100 5',
+        '2026-11-14': 'x 1 2\n_all 7 2\n_all onlywords\n',
+        backup: '_all 999 999\n', // 12 chars → glob does not match
+        'wxyz-ab-cd': '_all 2 0\n', // glob match, not a strict day name
+      },
+    },
+    NOW,
+  );
+  // merged first record '_all 100 5x 1 2' → q+=100, b+=awkNum('5x')=5;
+  // '_all 7 2' → +7/+2; '_all onlywords' → +0/+0 (awk coercion)
+  assert.deepEqual(statsAllTime(ctx), { blocked: 7, queries: 110 });
+});
+
+void test('trimStats (trim-stats.sh:7-14)', () => {
+  const { ctx } = makeCtx(
+    {
+      stats: {
+        '0000-00-00': '_all 5 1\na/b 10 2\nc/d 3 0\n',
+        '2020-01-01': '_all 1 1\n', // only _all rows → untouched
+        '2026-08-15': 'x/y 1 1\n', // older than keepRows, no _all → emptied
+        '2026-08-16': 'x/y 1 1\n', // == keepRows (90d before NOW) → kept
+        '2026-11-14': 'x/y 1 1\n_all 9 9\n', // recent → untouched
+      },
+    },
+    NOW,
+  );
+  trimStats(ctx, NOW);
+  const read = (ymd: string) =>
+    readFileSync(join(ctx.statsDir, `${ymd}.stats`), 'utf8');
+  assert.equal(read('0000-00-00'), '_all 5 1\n');
+  assert.equal(read('2020-01-01'), '_all 1 1\n');
+  assert.equal(read('2026-08-15'), '');
+  assert.equal(read('2026-08-16'), 'x/y 1 1\n');
+  assert.equal(read('2026-11-14'), 'x/y 1 1\n_all 9 9\n');
 });

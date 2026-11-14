@@ -5,13 +5,21 @@ import type { Runner } from './exec.ts';
 
 export interface ServerContext {
   accountsLua: string;
+  adminAuditDir: string;
+  caddyLogDir: string;
   checkReset: string;
   configEnv: string;
   debugDir: string;
   debugLua: string;
+  fileCheckPaths: string[];
   gravityDb: string;
   limitsLua: string;
+  log2ramDir: string;
   nowMs?: number; // test hook: fixes "now" for date-dependent commands
+  nxdPublicDir: string;
+  nxdUpdatesDir: string;
+  piholeVersions: string;
+  publicIndex: string;
   ratelimitStats: string;
   runner?: Runner; // test hook: fake child_process for exec.run/pipe/stream
   statsDir: string;
@@ -20,12 +28,41 @@ export interface ServerContext {
 
 export const serverContext: ServerContext = {
   accountsLua: '/opt/nxd/dns/data/accounts.lua',
+  adminAuditDir: '/var/lib/admin-audit',
+  caddyLogDir: '/var/log/caddy',
   checkReset: '/etc/check-reset',
   configEnv: '/opt/nxd/dns/config.env',
   debugDir: '/run/nxd-debug',
   debugLua: '/opt/nxd/dns/data/debug.lua',
+  // file-check.sh:4 FC_PATHS default — env overrides are not ported (the
+  // root tool must not be steered by env); tests set ctx.fileCheckPaths.
+  fileCheckPaths: [
+    '/etc/ssh',
+    '/etc/caddy',
+    '/opt/nxd/dns',
+    '/opt/nxd/core',
+    '/opt/nxd/package.json',
+    '/usr/local/sbin',
+    '/usr/local/bin',
+    '/etc/systemd/system',
+    '/etc/sudoers',
+    '/etc/sudoers.d',
+    '/etc/ufw',
+    '/etc/dnsdist',
+    '/etc/unbound',
+    '/etc/wireguard',
+    '/var/spool/cron/crontabs',
+    '/etc/logrotate.d/pihole',
+    '/etc/logrotate.d/admin-audit',
+    '/etc/ovh-dynhost.env',
+  ],
   gravityDb: '/etc/pihole/gravity.db',
   limitsLua: '/opt/nxd/dns/data/limits.lua',
+  log2ramDir: '/var/hdd.log',
+  nxdPublicDir: '/run/nxd-public',
+  nxdUpdatesDir: '/var/lib/nxd-updates',
+  piholeVersions: '/etc/pihole/versions',
+  publicIndex: '/srv/public-root/index.html',
   ratelimitStats: '/run/dnsdist/ratelimit.stats',
   statsDir: '/var/lib/nxd-stats',
   usersLua: '/opt/nxd/dns/data/users.lua',

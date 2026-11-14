@@ -94,6 +94,48 @@ export function daysAgoYmd(days: number, nowMs: number): string {
   return localYmd(nowMs - days * 86400000);
 }
 
+// date -Is — ISO 8601 local time, seconds precision, numeric zone offset:
+// 2026-11-14T15:04:05+03:00 (file-check.sh:40).
+export function isoLocal(ms: number): string {
+  const d = new Date(ms);
+  const offMin = -d.getTimezoneOffset(); // minutes east of UTC
+  const sign = offMin < 0 ? '-' : '+';
+  const abs = Math.abs(offMin);
+  const oh = String(Math.floor(abs / 60)).padStart(2, '0');
+  const om = String(abs % 60).padStart(2, '0');
+  return `${localYmd(ms)}T${localHm(ms)}:${pad2(d.getSeconds())}${sign}${oh}:${om}`;
+}
+
+// awk's OFMT/CONVFMT '%.6g' — 6 significant digits, %e style when the
+// decimal exponent is < -4 or >= 6, else %f, trailing zeros stripped.
+// Used where script output embeds awk-printed numbers verbatim
+// (public-stats.sh:17,21,24 JSON values).
+export function awkG6(n: number): string {
+  if (!Number.isFinite(n)) {
+    return 'nan';
+  }
+  if (n === 0) {
+    return '0';
+  }
+  // round to 6 significant digits first — rounding can bump the exponent
+  // (999999.9 → 1e+06)
+  const rounded = Number(n.toPrecision(6));
+  const rexp = Math.floor(Math.log10(Math.abs(rounded)));
+  if (rexp >= 6 || rexp < -4) {
+    const [mant, ex] = rounded.toExponential(5).split('e');
+    const m = mant.replace(/0+$/, '').replace(/\.$/, '');
+    const sign = ex.startsWith('-') ? '-' : '+';
+    const digits = ex.replace(/^[+-]/, '').padStart(2, '0');
+    return `${m}e${sign}${digits}`;
+  }
+  const decimals = Math.max(0, 5 - rexp);
+  let s = rounded.toFixed(decimals);
+  if (s.includes('.')) {
+    s = s.replace(/0+$/, '').replace(/\.$/, '');
+  }
+  return s;
+}
+
 // sort -V approximation for the "10.X.Y.Z/32" ecs keys: maximal digit runs
 // compare numerically, everything else byte-wise. Identical to -V for the
 // canonical values add-profile.sh writes; only hand-corrupted rows could

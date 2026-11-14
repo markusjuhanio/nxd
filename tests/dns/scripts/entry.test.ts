@@ -2,14 +2,31 @@
 // derived line-by-line from the bash sources cited in each test; the
 // fixture is tests/helpers.ts FIXTURE.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  unlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
-import { localHm, localYmdHms } from '../../../core/pure/format.ts';
+import { isoLocal, localHm, localYmdHms } from '../../../core/pure/format.ts';
 import { main as checkPortsMain } from '../../../dns/scripts/check/check-ports.ts';
 import { main as debugLogMain } from '../../../dns/scripts/check/debug-log.ts';
 import { main as resetLogsMain } from '../../../dns/scripts/check/reset-logs.ts';
 import { main as commandsMain } from '../../../dns/scripts/system/commands.ts';
+import { main as fileCheckMain } from '../../../dns/scripts/system/file-check.ts';
+import { main as publicStatsMain } from '../../../dns/scripts/system/public-stats.ts';
+import { main as saveAdminLogMain } from '../../../dns/scripts/system/save-admin-log.ts';
+import { main as trimCaddyLogMain } from '../../../dns/scripts/system/trim-caddy-log.ts';
+import { main as trimStatsMain } from '../../../dns/scripts/system/trim-stats.ts';
+import { checkUpdates } from '../../../dns/scripts/system/update-check.ts';
 import { main as showAccountMain } from '../../../dns/scripts/users/show-account.ts';
 import { main as showAccountsMain } from '../../../dns/scripts/users/show-accounts.ts';
 import { main as showDomainsMain } from '../../../dns/scripts/users/show-domains.ts';
@@ -19,8 +36,10 @@ import { main as showUsersMain } from '../../../dns/scripts/users/show-users.ts'
 import { main as usageMain } from '../../../dns/scripts/users/usage.ts';
 import { main as whoEcsMain } from '../../../dns/scripts/users/who-ecs.ts';
 import {
+  awkHandler,
   bin,
   errText,
+  findHandler,
   FIXTURE,
   grepHandler,
   makeCtx,
@@ -28,6 +47,7 @@ import {
   makeRunner,
   outText,
   piholeHandler,
+  xargsHandler,
 } from '../../helpers.ts';
 
 const NOW = new Date(2026, 10, 14, 12, 0, 0).getTime();
@@ -507,4 +527,283 @@ void test('commands output equals the bash heredoc', async () => {
   const { io, out } = makeIo();
   assert.equal(commandsMain(ctx, [], io), 0);
   assert.equal(outText(out), expected);
+});
+
+// ---------- S3 system jobs ----------
+
+void test('trim-stats', () => {
+  const { ctx } = makeCtx(
+    {
+      stats: {
+        '2026-08-15': 'x/y 1 1\n_all 2 0\n', // older than 90d → trimmed
+        '2026-11-14': 'x/y 1 1\n', // recent → untouched
+      },
+    },
+    NOW,
+  );
+  assert.equal(trimStatsMain(ctx), 0);
+  assert.equal(
+    readFileSync(join(ctx.statsDir, '2026-08-15.stats'), 'utf8'),
+    '_all 2 0\n',
+  );
+  assert.equal(
+    readFileSync(join(ctx.statsDir, '2026-11-14.stats'), 'utf8'),
+    'x/y 1 1\n',
+  );
+});
+
+void test('trim-caddy-log', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  mkdirSync(ctx.caddyLogDir, { recursive: true });
+  const mk = (path: string, ageMs: number) => {
+    writeFileSync(path, 'x');
+    const t = new Date(Date.now() - ageMs);
+    utimesSync(path, t, t);
+  };
+  const oldGz = join(ctx.caddyLogDir, 'access-2026-11-14T10.log.gz');
+  const newGz = join(ctx.caddyLogDir, 'access-2026-11-14T11.log.gz');
+  const otherGz = join(ctx.caddyLogDir, 'other-2026-11-14.log.gz');
+  mk(oldGz, 2 * 86400000); // older than 1440 min → deleted
+  mk(newGz, 60000); // fresh → kept
+  mk(otherGz, 2 * 86400000); // name mismatch → kept
+  const caddyDir = join(ctx.log2ramDir, 'caddy');
+  const piholeDir = join(ctx.log2ramDir, 'pihole');
+  mkdirSync(caddyDir, { recursive: true });
+  mkdirSync(piholeDir, { recursive: true });
+  writeFileSync(join(caddyDir, 'access-2026-11-14.log'), 'x');
+  writeFileSync(join(caddyDir, 'notes.txt'), 'x');
+  writeFileSync(join(piholeDir, 'pihole.log.1'), 'x');
+  writeFileSync(join(piholeDir, 'other.log'), 'x');
+  const { calls, runner } = makeRunner({ [bin.find]: findHandler });
+  ctx.runner = runner;
+  const { io } = makeIo();
+  assert.equal(await trimCaddyLogMain(ctx, [], io), 0);
+  // the find argv matches trim-caddy-log.sh:8
+  assert.deepEqual(calls[0]?.argv, [
+    bin.find,
+    ctx.caddyLogDir,
+    '-name',
+    'access-*.log.gz',
+    '-mmin',
+    '+1440',
+    '-delete',
+  ]);
+  assert.equal(existsSync(oldGz), false);
+  assert.equal(existsSync(newGz), true);
+  assert.equal(existsSync(otherGz), true);
+  // the log2ram rm -f globs (trim-caddy-log.sh:11)
+  assert.equal(existsSync(join(caddyDir, 'access-2026-11-14.log')), false);
+  assert.equal(existsSync(join(caddyDir, 'notes.txt')), true);
+  assert.equal(existsSync(join(piholeDir, 'pihole.log.1')), false);
+  assert.equal(existsSync(join(piholeDir, 'other.log')), true);
+});
+
+void test('public-stats page off', () => {
+  const { ctx } = makeCtx({ stats: { '2026-11-14': '_all 1 1\n' } }, NOW);
+  mkdirSync(ctx.nxdPublicDir, { recursive: true });
+  writeFileSync(join(ctx.nxdPublicDir, 'stats.json'), 'old');
+  const { io, out } = makeIo();
+  assert.equal(publicStatsMain(ctx, [], io), 0);
+  assert.equal(existsSync(join(ctx.nxdPublicDir, 'stats.json')), false);
+  assert.equal(outText(out), '');
+});
+
+void test('public-stats page on', () => {
+  const { ctx } = makeCtx(
+    {
+      stats: {
+        '2026-11-13': '_all 100 5\n',
+        '2026-11-14': 'a/b 7 1\n_all 50 10\n',
+      },
+    },
+    NOW,
+  );
+  mkdirSync(dirname(ctx.publicIndex), { recursive: true });
+  writeFileSync(ctx.publicIndex, 'x');
+  const { io } = makeIo();
+  assert.equal(publicStatsMain(ctx, [], io), 0);
+  const target = join(ctx.nxdPublicDir, 'stats.json');
+  // public-stats.sh:24 — {"updated":"HH:MM","from":"FIRST","p":[…]}\n
+  assert.equal(
+    readFileSync(target, 'utf8'),
+    '{"updated":"12:00","from":"2026-11-13","p":[' +
+      '{"q":50,"b":10},{"q":150,"b":15},{"q":150,"b":15},' +
+      '{"q":150,"b":15}]}\n',
+  );
+  assert.equal(statSync(target).mode & 0o777, 0o644);
+  assert.equal(statSync(ctx.nxdPublicDir).mode & 0o777, 0o755);
+});
+
+void test('update-check', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  writeFileSync(
+    ctx.piholeVersions,
+    'CORE_VERSION=5.15.1\nGITHUB_CORE_VERSION=5.15.2\n' +
+      'WEB_VERSION=6.1\nGITHUB_WEB_VERSION=6.1\n' +
+      'FTL_VERSION=6.4\n',
+  );
+  const { calls, runner } = makeRunner({
+    [bin.caddy]: () => ({ stdout: 'v2.11.9 h1:abc123\n' }),
+  });
+  ctx.runner = runner;
+  const fakeFetch = () =>
+    Promise.resolve({
+      json: () => Promise.resolve({ tag_name: 'v2.11.10' }),
+      ok: true,
+    });
+  const { io } = makeIo();
+  assert.equal(await checkUpdates(ctx, io, fakeFetch), 0);
+  assert.deepEqual(calls[0]?.argv, [bin.caddy, 'version']);
+  // update-check.sh:20 — TS/UPD/ERR lines, space-joined lists
+  assert.equal(
+    readFileSync(join(ctx.nxdUpdatesDir, 'status'), 'utf8'),
+    `TS=${Math.floor(NOW / 1000)}\n` +
+      'UPD=caddy v2.11.9->v2.11.10 pihole-core 5.15.1->5.15.2\n' +
+      'ERR=pihole-ftl\n',
+  );
+});
+
+void test('update-check failures → ERR', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  const { runner } = makeRunner({
+    [bin.caddy]: () => ({ code: 1, stderr: 'boom\n' }),
+  });
+  ctx.runner = runner;
+  // no piholeVersions file; GitHub returns HTTP error (curl -f parity)
+  const badFetch = () =>
+    Promise.resolve({
+      json: () => Promise.resolve({}),
+      ok: false,
+    });
+  const { io } = makeIo();
+  assert.equal(await checkUpdates(ctx, io, badFetch), 0);
+  assert.equal(
+    readFileSync(join(ctx.nxdUpdatesDir, 'status'), 'utf8'),
+    `TS=${Math.floor(NOW / 1000)}\nUPD=\nERR=caddy pihole-core pihole-web pihole-ftl\n`,
+  );
+});
+
+void test('save-admin-log', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  const line = '2026-11-14T12:00:01+03:00 mini sudo[1]: x\n';
+  const { calls, runner } = makeRunner({
+    [bin.journalctl]: () => ({ stdout: line }),
+  });
+  ctx.runner = runner;
+  assert.equal(await saveAdminLogMain(ctx), 0);
+  // save-admin-log.sh:5-7 argv, cursor-file under adminAuditDir
+  assert.deepEqual(calls[0]?.argv, [
+    bin.journalctl,
+    `--cursor-file=${join(ctx.adminAuditDir, 'cursor')}`,
+    '-o',
+    'short-iso',
+    '_SYSTEMD_UNIT=ssh.service',
+    '+',
+    '_COMM=sudo',
+    '+',
+    '_COMM=su',
+    '+',
+    '_COMM=login',
+  ]);
+  assert.equal(readFileSync(join(ctx.adminAuditDir, 'auth.log'), 'utf8'), line);
+});
+
+void test('save-admin-log journalctl failure', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  const { runner } = makeRunner({
+    [bin.journalctl]: () => ({ code: 1, stdout: 'partial\n' }),
+  });
+  ctx.runner = runner;
+  // the bash exits with journalctl's status; partial stdout is still appended
+  assert.equal(await saveAdminLogMain(ctx), 1);
+  assert.equal(
+    readFileSync(join(ctx.adminAuditDir, 'auth.log'), 'utf8'),
+    'partial\n',
+  );
+});
+
+void test('file-check no baseline', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  const { runner } = makeRunner({
+    [bin.awk]: awkHandler,
+    [bin.find]: findHandler,
+    [bin.xargs]: xargsHandler,
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(await fileCheckMain(ctx, [], io), 1);
+  assert.equal(outText(out), 'no baseline yet. run: file-check accept\n');
+});
+
+void test('file-check accept/check/diff cycle', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  const fc = ctx.fileCheckPaths[0];
+  mkdirSync(join(fc, 'sub'), { recursive: true });
+  writeFileSync(join(fc, 'a.txt'), 'hello\n');
+  writeFileSync(join(fc, 'sub', 'b.txt'), 'world\n');
+  symlinkSync('a.txt', join(fc, 'link'));
+  const { runner } = makeRunner({
+    [bin.awk]: awkHandler,
+    [bin.find]: findHandler,
+    [bin.xargs]: xargsHandler,
+  });
+  ctx.runner = runner;
+
+  // accept → files.base with sorted "path\thash" + "path\tlink:target"
+  const io1 = makeIo();
+  assert.equal(await fileCheckMain(ctx, ['accept'], io1.io), 0);
+  assert.equal(outText(io1.out), 'baseline saved: 3 entries\n');
+  const h = (s: string) => createHash('sha256').update(s).digest('hex');
+  const expected = [
+    `${join(fc, 'a.txt')}\t${h('hello\n')}`,
+    `${join(fc, 'link')}\tlink:a.txt`,
+    `${join(fc, 'sub', 'b.txt')}\t${h('world\n')}`,
+  ]
+    .sort()
+    .map((l) => `${l}\n`)
+    .join('');
+  assert.equal(
+    readFileSync(join(ctx.adminAuditDir, 'files.base'), 'utf8'),
+    expected,
+  );
+
+  // unchanged → Files · OK
+  const io2 = makeIo();
+  assert.equal(await fileCheckMain(ctx, [], io2.io), 0);
+  assert.equal(outText(io2.out), 'Files · OK\n');
+
+  // one change → report + files.log + files.reported
+  writeFileSync(join(fc, 'a.txt'), 'hello!\n');
+  const io3 = makeIo();
+  assert.equal(await fileCheckMain(ctx, [], io3.io), 0);
+  const changedLine = `changed ${join(fc, 'a.txt')}`;
+  assert.equal(outText(io3.out), `Files · 1 changed\n  ${changedLine}\n`);
+  const log = readFileSync(join(ctx.adminAuditDir, 'files.log'), 'utf8');
+  assert.equal(log, `${isoLocal(NOW)} ${changedLine}\n`);
+  const sum = createHash('sha256').update(`${changedLine}\n`).digest('hex');
+  assert.equal(
+    readFileSync(join(ctx.adminAuditDir, 'files.reported'), 'utf8'),
+    `${sum}  -\n`,
+  );
+
+  // identical change-set → reported hash matches → log NOT appended again
+  const io4 = makeIo();
+  assert.equal(await fileCheckMain(ctx, [], io4.io), 0);
+  assert.equal(outText(io4.out), `Files · 1 changed\n  ${changedLine}\n`);
+  assert.equal(readFileSync(join(ctx.adminAuditDir, 'files.log'), 'utf8'), log);
+
+  // added + changed + removed in one run, rows sorted
+  writeFileSync(join(fc, 'sub', 'b.txt'), 'WORLD\n');
+  writeFileSync(join(fc, 'c.txt'), 'new\n');
+  unlinkSync(join(fc, 'link'));
+  const io5 = makeIo();
+  assert.equal(await fileCheckMain(ctx, [], io5.io), 0);
+  assert.equal(
+    outText(io5.out),
+    'Files · 4 changed\n' +
+      `  added ${join(fc, 'c.txt')}\n` +
+      `  changed ${join(fc, 'a.txt')}\n` +
+      `  changed ${join(fc, 'sub', 'b.txt')}\n` +
+      `  removed ${join(fc, 'link')}\n`,
+  );
 });

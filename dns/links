@@ -13,7 +13,7 @@
 /usr/local/bin/del-account|/opt/nxd/dns/scripts/users/del-account.sh
 /usr/local/bin/del-profile|/opt/nxd/dns/scripts/users/del-profile.sh
 /usr/local/bin/del-user|/opt/nxd/dns/scripts/users/del-user.sh
-/usr/local/bin/file-check|/opt/nxd/dns/scripts/system/file-check.sh
+/usr/local/bin/file-check|/opt/nxd/dns/scripts/system/file-check.ts
 /usr/local/bin/rate-limit|/opt/nxd/dns/scripts/users/rate-limit.sh
 /usr/local/bin/reset-logs|/opt/nxd/dns/scripts/check/reset-logs.ts
 /usr/local/bin/rotate-doh-path|/opt/nxd/dns/scripts/users/rotate-doh-path.sh
@@ -66,7 +66,7 @@
 /usr/local/sbin/show-users.sh|/opt/nxd/dns/scripts/users/show-users.sh
 /usr/local/sbin/sync-dnsdist-cert.sh|/opt/nxd/dns/scripts/system/sync-dnsdist-cert.sh
 /usr/local/sbin/sync-pihole-clients.sh|/opt/nxd/dns/scripts/users/sync-pihole-clients.sh
-/usr/local/sbin/trim-caddy-log.sh|/opt/nxd/dns/scripts/system/trim-caddy-log.sh
+/usr/local/sbin/trim-caddy-log.sh|/opt/nxd/dns/scripts/system/trim-caddy-log.ts
 /usr/local/sbin/update-all-profiles.sh|/opt/nxd/dns/scripts/users/update-all-profiles.sh
 /usr/local/sbin/update-profile.sh|/opt/nxd/dns/scripts/users/update-profile.sh
 /usr/local/sbin/usage.sh|/opt/nxd/dns/scripts/users/usage.sh

@@ -1,13 +1,27 @@
+import type { SpawnOptions } from 'node:child_process';
 // tests/helpers.ts — fixtures shared by the core and entry-point tests:
 // a temp-dir ServerContext, captured Io, and a Runner whose FakeChildren
-// answer the external programs the S2 commands spawn (pihole-FTL, the
-// check-ports grep pipeline, tail). No real program is executed.
-import type { SpawnOptions } from 'node:child_process';
+// answer the external programs the commands spawn (pihole-FTL, the
+// check-ports grep pipeline, tail, and the S3 jobs' find/xargs/awk/
+// journalctl/caddy). No real program is executed.
+import type { Stats } from 'node:fs';
 
+import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmdirSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 
 import type { Io } from '../core/cli.ts';
@@ -122,6 +136,202 @@ export function grepHandler(argv: string[], stdinText: string) {
   };
 }
 
+// ---------- S3 job handlers ----------
+
+// find(1) good enough for the file-check snapshot and trim-caddy-log:
+// roots are the args before the first flag; -xdev/-type/-name/-mmin/
+// -delete/-print0/-printf are honoured. Predicates apply per entry — a
+// dir that fails -name/-type/-mmin still has its children visited (each
+// child gets its own test), like find's implicit -a. -delete removes
+// matches (fixtures only produce file matches, so rmdir is enough for
+// the dir case). Missing roots are skipped like find's diagnostic.
+export function findHandler(argv: string[]): {
+  code?: number;
+  stderr?: string;
+  stdout?: string;
+} {
+  const args = argv.slice(1);
+  const firstFlag = args.findIndex((a) => a.startsWith('-'));
+  const roots = firstFlag < 0 ? args : args.slice(0, firstFlag);
+  const flags = firstFlag < 0 ? [] : args.slice(firstFlag);
+  const opt = (name: string): string | undefined => {
+    const i = flags.indexOf(name);
+    return i >= 0 ? flags[i + 1] : undefined;
+  };
+  const type = opt('-type');
+  const name = opt('-name');
+  const mmin = opt('-mmin');
+  const printfFmt = opt('-printf');
+  const print0 = flags.includes('-print0');
+  const del = flags.includes('-delete');
+  const nameRe =
+    name === undefined
+      ? null
+      : new RegExp(
+          `^${name
+            .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+            .replace(/\*/g, '.*')
+            .replace(/\?/g, '.')}$`,
+        );
+  const mminCut =
+    mmin !== undefined && mmin.startsWith('+')
+      ? Date.now() - Number(mmin.slice(1)) * 60000
+      : null;
+  const out: string[] = [];
+  let failed = false;
+  const match = (path: string, st: Stats): boolean => {
+    if (type === 'f' && !st.isFile()) {
+      return false;
+    }
+    if (type === 'l' && !st.isSymbolicLink()) {
+      return false;
+    }
+    if (type === 'd' && !st.isDirectory()) {
+      return false;
+    }
+    if (nameRe !== null && !nameRe.test(basename(path))) {
+      return false;
+    }
+    if (mminCut !== null && st.mtimeMs >= mminCut) {
+      return false;
+    }
+    return true;
+  };
+  const emit = (path: string, st: Stats) => {
+    if (del) {
+      try {
+        if (st.isDirectory()) {
+          rmdirSync(path); // find -delete is depth-first; empty dirs only
+        } else {
+          unlinkSync(path);
+        }
+      } catch {
+        failed = true;
+      }
+      return;
+    }
+    if (printfFmt !== undefined) {
+      out.push(
+        printfFmt
+          .replaceAll('%p', path)
+          .replaceAll('%l', readlinkSync(path))
+          .replaceAll('\\t', '\t')
+          .replaceAll('\\n', '\n'),
+      );
+      return;
+    }
+    out.push(print0 ? `${path}\0` : `${path}\n`);
+  };
+  const walk = (path: string, rootDev: number) => {
+    let st;
+    try {
+      st = lstatSync(path);
+    } catch {
+      failed = true;
+      return;
+    }
+    if (st.isDirectory()) {
+      if (match(path, st)) {
+        emit(path, st);
+      }
+      let ents: string[];
+      try {
+        ents = readdirSync(path);
+      } catch {
+        failed = true;
+        return;
+      }
+      for (const e of ents) {
+        const child = join(path, e);
+        let cst;
+        try {
+          cst = lstatSync(child);
+        } catch {
+          continue;
+        }
+        // -xdev: do not descend into other filesystems
+        if (cst.isDirectory() && cst.dev !== rootDev) {
+          continue;
+        }
+        walk(child, rootDev);
+      }
+      return;
+    }
+    if (match(path, st)) {
+      emit(path, st);
+    }
+  };
+  for (const root of roots) {
+    let st;
+    try {
+      st = statSync(root);
+    } catch {
+      failed = true;
+      continue;
+    }
+    walk(root, st.dev);
+  }
+  return {
+    code: failed ? 1 : 0,
+    stdout: out.join(''),
+  };
+}
+
+// xargs -0 -r sha256sum emulation: NUL-separated paths on stdin become
+// "<sha256>  <path>\n" lines (two spaces = coreutils text mode). Missing
+// files produce the GNU diagnostic on stderr and a nonzero exit.
+export function xargsHandler(
+  _argv: string[],
+  stdinText: string,
+): { code?: number; stderr?: string; stdout?: string } {
+  const paths = stdinText.split('\0').filter((p) => p !== '');
+  if (paths.length === 0) {
+    return { stdout: '' }; // -r: do not run on empty input
+  }
+  const out: string[] = [];
+  const errs: string[] = [];
+  for (const p of paths) {
+    try {
+      const hex = createHash('sha256').update(readFileSync(p)).digest('hex');
+      out.push(`${hex}  ${p}\n`);
+    } catch (err) {
+      errs.push(
+        `sha256sum: ${p}: ${(err as NodeJS.ErrnoException).code ?? 'error'}\n`,
+      );
+    }
+  }
+  return {
+    code: errs.length === 0 ? 0 : 1,
+    stderr: errs.join(''),
+    stdout: out.join(''),
+  };
+}
+
+// awk '{h=$1; $1=""; sub(/^ /,""); print $0 "\t" h}' — the file-check
+// snapshot hash program: first whitespace field is the hash, the rest is
+// the path with whitespace runs collapsed to single spaces (awk OFS).
+// An empty record prints a lone tab like awk does.
+export function awkHandler(
+  _argv: string[],
+  stdinText: string,
+): { stdout?: string } {
+  const records = stdinText.split('\n');
+  if (records.at(-1) === '') {
+    records.pop();
+  }
+  const out: string[] = [];
+  for (const line of records) {
+    const t = line.trim();
+    if (t === '') {
+      out.push('\t\n');
+      continue;
+    }
+    const f = t.split(/\s+/);
+    out.push(`${f.slice(1).join(' ')}\t${f[0]}\n`);
+  }
+  return { stdout: out.join('') };
+}
+
 export interface CtxFiles {
   accountsLua?: string;
   checkReset?: string;
@@ -149,17 +359,26 @@ export function makeCtx(files: CtxFiles = {}, nowMs?: number): TestCtx {
   }
   const paths = {
     accountsLua: join(dir, 'accounts.lua'),
+    adminAuditDir: join(dir, 'admin-audit'),
+    caddyLogDir: join(dir, 'caddy-log'),
     checkReset: join(dir, 'check-reset'),
     configEnv: join(dir, 'config.env'),
     debugDir: join(dir, 'debug'),
     debugLua: join(dir, 'debug.lua'),
+    fileCheckPaths: [join(dir, 'fc')],
     gravityDb: join(dir, 'gravity.db'),
     limitsLua: join(dir, 'limits.lua'),
+    log2ramDir: join(dir, 'hdd.log'),
+    nxdPublicDir: join(dir, 'nxd-public'),
+    nxdUpdatesDir: join(dir, 'nxd-updates'),
+    piholeVersions: join(dir, 'pihole-versions'),
+    publicIndex: join(dir, 'public-root/index.html'),
     ratelimitStats: join(dir, 'ratelimit.stats'),
     statsDir,
     usersLua: join(dir, 'users.lua'),
   };
   mkdirSync(paths.debugDir, { recursive: true });
+  mkdirSync(paths.fileCheckPaths[0], { recursive: true });
   const write = (path: string, content: string | undefined) => {
     if (content !== undefined) {
       writeFileSync(path, content);
