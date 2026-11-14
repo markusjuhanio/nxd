@@ -1,7 +1,7 @@
 #!/bin/bash
 [ "$EUID" -eq 0 ] || exec sudo "$0" "$@"
 DIR=${FC_DIR:-/var/lib/admin-audit}
-PATHS=${FC_PATHS:-/etc/ssh /etc/caddy /opt/nxd/dns /usr/local/sbin /usr/local/bin /etc/systemd/system /etc/sudoers /etc/sudoers.d /etc/ufw /etc/dnsdist /etc/unbound /etc/wireguard /var/spool/cron/crontabs /etc/logrotate.d/pihole /etc/logrotate.d/admin-audit /etc/ovh-dynhost.env}
+PATHS=${FC_PATHS:-/etc/ssh /etc/caddy /opt/nxd/dns /opt/nxd/core /opt/nxd/package.json /usr/local/sbin /usr/local/bin /etc/systemd/system /etc/sudoers /etc/sudoers.d /etc/ufw /etc/dnsdist /etc/unbound /etc/wireguard /var/spool/cron/crontabs /etc/logrotate.d/pihole /etc/logrotate.d/admin-audit /etc/ovh-dynhost.env}
 BASE=$DIR/files.base
 NOW=$DIR/files.now
 mkdir -p "$DIR"

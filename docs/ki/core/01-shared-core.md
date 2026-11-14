@@ -28,6 +28,7 @@ Extends `docs/ki/conventions.md` → Rules (the TS rule) and → Repo checklist 
 - Run time uses `node:` built-ins only; no runtime dependencies, no `node_modules` on the server. `typescript` + `@types/node` + the lint/format tooling (Prettier, ESLint — conventions.md → Rules) are Mac-only devDependencies.
 - Node major pin (26) lives in `package.json` engines, `.node-version`, `core/node.ts` (`NODE_MAJOR`), `dns/apt/nodejs.list` (`node_26.x`) and docs — change together (Repo checklist).
 - Entry points are thin `.ts` files under `dns/scripts/**` (`core/` later serves `api/`): shebang `#!/usr/bin/env node` (works on Mac fnm and server `/usr/bin/node`), `assertNodeMajor()` first, self-elevate, parse args, call core, print.
+- Deployment (S1b): `dns/manifest` copies `core/` → `/opt/nxd/core/` and `package.json` → `/opt/nxd/package.json`; the `"type": "module"` marker must sit at `/opt/nxd/` so deployed `.ts` files resolve as ESM. `deploy` pre-flight runs `node --check` on `.ts` under `dns/`+`core/` and checks the Node major against `engines`.
 - `core/pure/` has no `node:` imports — safe for the browser clients and the API.
 
 ## Modules (as of S0)

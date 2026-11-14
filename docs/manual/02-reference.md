@@ -548,6 +548,8 @@ Palvelimen asetukset ja skriptit versioidaan yksityisessä GitHub-repossa `nxd`.
 
 - `dns/scripts/` → `/opt/nxd/dns/scripts` (omat skriptit)
 
+- `core/` → `/opt/nxd/core` ja `package.json` → `/opt/nxd/package.json` (TypeScript-ydin; `package.json` kertoo moduulityypin ja Node-pääversion)
+
 - `dns/caddy/`, `dns/dnsdist/`, `dns/unbound/`, `dns/ufw/`, `dns/ssh/` → vastaavat asetukset kansiossa `/etc`
 
 - `dns/systemd/` → `/etc/systemd/system` (palvelujen ja ajastimien omat tiedostot)
@@ -593,7 +595,7 @@ Palvelimella ei muokata hallittuja tiedostoja suoraan. Jos niin käy, `deploy st
 | `deploy dry-run` | hakee uusimman version ja näyttää muutokset, mutta ei muuta palvelinta |
 | `deploy <commit>` | ottaa käyttöön vanhan version (palautus); seuraava `deploy` palaa takaisin `main`-haaraan |
 
-Käyttöönotossa `deploy` toimii näin: se vertaa jokaista manifestin tiedostoa palvelimen vastaavaan (sisältö, oikeudet ja omistaja), tarkistaa kaikkien skriptien syntaksin (`bash -n`) ja sudoers-tiedostot (`visudo -cf`), ennen kuin mitään kopioidaan, ja tallentaa ylikirjoitettavat tiedostot kansioon `/var/lib/nxd-deploy/prev`. Kopioinnin jälkeen se tarkistaa asetukset: Caddy `caddy adapt`, dnsdist `--check-config`, unbound `unbound-checkconf`, sshd `sshd -t`. Jos jokin tarkistus epäonnistuu, deploy pysähtyy, palauttaa tiedostot automaattisesti `/var/lib/nxd-deploy/prev` -kansiosta eikä käynnistä mitään uudelleen. Muuten se ajaa jälkitoimet: `apt-install:<paketti>` suorittaa `apt-get update` ja `apt-get install -y <paketti>` (käytössä nodejsin NodeSource-asennuksessa), minkä lisäksi systemd ladataan uudelleen ja vain muuttuneet palvelut käynnistetään tai ladataan uudelleen. Lopuksi se luo puuttuvat komentolinkit, kirjaa ajon tiedostoon `/var/log/nxd-deploy.log` ja tallentaa käyttöönotetun commitin (`/var/lib/nxd-deploy/last`).
+Käyttöönotossa `deploy` toimii näin: se vertaa jokaista manifestin tiedostoa palvelimen vastaavaan (sisältö, oikeudet ja omistaja), tarkistaa Node-version (`package.json`:n `engines`-kentän mukaan), TypeScript-tiedostojen syntaksin (`node --check`), kaikkien skriptien syntaksin (`bash -n`) ja sudoers-tiedostot (`visudo -cf`), ennen kuin mitään kopioidaan, ja tallentaa ylikirjoitettavat tiedostot kansioon `/var/lib/nxd-deploy/prev`. Kopioinnin jälkeen se tarkistaa asetukset: Caddy `caddy adapt`, dnsdist `--check-config`, unbound `unbound-checkconf`, sshd `sshd -t`. Jos jokin tarkistus epäonnistuu, deploy pysähtyy, palauttaa tiedostot automaattisesti `/var/lib/nxd-deploy/prev` -kansiosta eikä käynnistä mitään uudelleen. Muuten se ajaa jälkitoimet: `apt-install:<paketti>` suorittaa `apt-get update` ja `apt-get install -y <paketti>` (käytössä nodejsin NodeSource-asennuksessa), minkä lisäksi systemd ladataan uudelleen ja vain muuttuneet palvelut käynnistetään tai ladataan uudelleen. Lopuksi se luo puuttuvat komentolinkit, kirjaa ajon tiedostoon `/var/log/nxd-deploy.log` ja tallentaa käyttöönotetun commitin (`/var/lib/nxd-deploy/last`).
 
 Palomuurisääntöjen (`ufw`) muutokset ladataan komennolla `ufw reload`. Jos lataus epäonnistuu, edelliset säännöt palautetaan.
 
@@ -699,6 +701,7 @@ Suoraan ajettavat skriptit: `sudo /opt/nxd/dns/scripts/system/ovh-dyn.sh` (DynHo
 | `/run/nxd-public/stats.json` | julkisen sivun tilastot (`public-stats.sh` minuutin välein, muistissa) |
 | `/usr/local/src/pivpn` | PiVPN:n skriptit (git-klooni; `/opt/pivpn` ja `/usr/local/bin/pivpn` ovat linkkejä tänne) |
 | `/mnt/backup` | USB-levyn liitoskohta varmuuskopion ajaksi |
+| `/opt/nxd/core/`, `/opt/nxd/package.json` | TypeScript-ydin ja sen `package.json` (deploy kopioi reposta) |
 | `/opt/nxd/repo` | git-repon klooni (vain luku), josta deploy kopioi tiedostot |
 | `/etc/cron.d/nxd` | omat ajastukset (repossa dns/cron/nxd) |
 | `/var/lib/nxd-deploy/, /var/log/nxd-deploy.log` | deployn tila (viimeisin commit, edelliset tiedostot) ja loki |

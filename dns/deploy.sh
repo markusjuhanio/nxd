@@ -50,6 +50,15 @@ case "$MODE" in status|dry-run) exit 0 ;; esac
 read -r -p "apply these changes? (y/n) " ans
 [ "$ans" = y ] || { echo "cancelled"; exit 0; }
 
+command -v node >/dev/null 2>&1 || { echo "node is not installed"; exit 1; }
+node_v=$(node --version)
+node_have=$(echo "$node_v" | sed 's/^v//; s/\..*//')
+node_want=$(sed -n 's/.*"node"[[:space:]]*:[[:space:]]*"\([0-9][0-9]*\).*/\1/p' "$REPO/package.json" | head -n 1)
+[ -n "$node_want" ] || { echo "cannot read node major from package.json"; exit 1; }
+[ "$node_have" = "$node_want" ] || { echo "node $node_want.x required, found ${node_v#v}"; exit 1; }
+for f in $(find "$REPO/dns" "$REPO/core" -name '*.ts'); do
+  node --check "$f" || { echo "syntax error: $f"; exit 1; }
+done
 for f in $(find "$REPO/dns/scripts" -name '*.sh'); do
   bash -n "$f" || { echo "syntax error: $f"; exit 1; }
 done

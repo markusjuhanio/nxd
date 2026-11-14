@@ -76,6 +76,6 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 
 1. Tarvittaessa `build-public-page` ja `public-page on`. Lopuksi `check` (`ALL OK`) ja profiilit laitteille, jos polut muuttuivat.
 
-Repoon kuuluvat tiedostot voi palauttaa myös gitistä: luo uudelle koneelle deploy-avain (julkinen avain GitHubin Deploy keys -kohtaan, ilman kirjoitusoikeutta), kirjoita `/root/.ssh/config`, kloonaa repo kansioon `/opt/nxd/repo`, luo linkki `/usr/local/bin/deploy` ja aja `deploy`. Data, salaisuudet ja Pi-holen tila tulevat edelleen varmuuskopiosta.
+Repoon kuuluvat tiedostot voi palauttaa myös gitistä: luo uudelle koneelle deploy-avain (julkinen avain GitHubin Deploy keys -kohtaan, ilman kirjoitusoikeutta), kirjoita `/root/.ssh/config`, kloonaa repo kansioon `/opt/nxd/repo`, luo linkki `/usr/local/bin/deploy` ja aja `deploy` (se vaatii Node 26:ta, katso kohta Node.js 26). Data, salaisuudet ja Pi-holen tila tulevat edelleen varmuuskopiosta.
 
 Jos `pivpn`-komento puuttuu palautuksen jälkeen, PiVPN:n skriptit kloonataan uudelleen (`git clone --depth 1 https://github.com/pivpn/pivpn.git /usr/local/src/pivpn`) ja linkit `/opt/pivpn`, `/usr/local/bin/pivpn` ja `/etc/bash_completion.d/pivpn` osoittavat sinne. WireGuard itse toimii ilman niitä. Ennen 27.10.2026 otetuissa kopioissa skriptit ovat polussa `/opt/maatus_dns`, joka siirretään polkuun `/opt/nxd/dns`.

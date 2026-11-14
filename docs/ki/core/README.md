@@ -28,4 +28,4 @@ Shared TypeScript core (`core/`, repo root) used by `dns/` scripts, the planned 
 
 ## Status
 
-S0 landed the skeleton (2026-11-13): `core/pure/*`, `core/exec.ts`, `core/node.ts`, `tests/`, repo Node/TS setup. `core/data`, `context`, `config`, `bin`, `elevate`, `cli`, `fsx`, `stats`, `dnsdist`, `profile`, `iptag`, `pihole/*`, `checks/*` arrive with the migration steps that need them (ts-core.md → Migration order).
+S0 landed the skeleton (2026-11-13): `core/pure/*`, `core/exec.ts`, `core/node.ts`, `tests/`, repo Node/TS setup. S1b (2026-11-14): `core/` + `package.json` deploy to `/opt/nxd/` via `dns/manifest`, and `deploy` pre-flight checks the Node major and `node --check`s `.ts` files. `core/data`, `context`, `config`, `bin`, `elevate`, `cli`, `fsx`, `stats`, `dnsdist`, `profile`, `iptag`, `pihole/*`, `checks/*` arrive with the migration steps that need them (ts-core.md → Migration order).

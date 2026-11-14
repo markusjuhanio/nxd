@@ -1,5 +1,7 @@
 # repo|server|owner:group|mode|after (none, daemon-reload, ufw-reload, reload:svc, restart:svc, gravity, pihole-config, apt-install:pkg)
 dns/scripts/|/opt/nxd/dns/scripts/|root:root|dir|none
+core/|/opt/nxd/core/|root:root|dir|none
+package.json|/opt/nxd/package.json|root:root|644|none
 dns/config.env|/opt/nxd/dns/config.env|root:root|644|none
 dns/backup-recipient.txt|/opt/nxd/dns/backup-recipient.txt|root:root|644|none
 dns/caddy/Caddyfile|/etc/caddy/Caddyfile|root:root|644|reload:caddy

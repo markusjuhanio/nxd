@@ -47,7 +47,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 
 - How changes reach production: `deploy` on the server (`mini`) syncs files listed in `dns/manifest` from the repo clone at `/opt/nxd/repo`; then `file-check accept` → `check`.
 - Who runs it: owner. The repo is the single source of truth; nothing is edited directly on the server.
-- Paths that need a deploy: files under `dns/` listed in `dns/manifest` or `dns/links`, and scripts under `dns/scripts/`. Docs-only and other changes outside `dns/`: "Not needed".
+- Paths that need a deploy: files listed in `dns/manifest` or `dns/links` — `dns/` paths plus repo-root `core/` and `package.json` (S1b). Docs-only and other changes outside those: "Not needed".
 - How to confirm what is deployed: `deploy status` output from the owner, showing `repo: X · deployed: X` with the same hash.
 
 ## Local checks
@@ -101,6 +101,7 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - Backup contents (`backup-infra.sh` LIST/`state/`) or restore steps (`docs/ki/dns/04-operations-and-deploy.md` §4, `docs/manual/05-recovery.md`) change → update `restore-test.sh` expectations together.
 - Status files in `/var/lib/admin-audit/` shared between a writer and `check`/`details` readers (`backup.status`, `manual-backup.status`) → writer and readers change together.
 - Node major pin → `package.json` engines, `.node-version`, `core/node.ts`, `dns/apt/nodejs.list` (`node_26.x`) change together.
+- file-check watched paths (`FC_PATHS` in `file-check.sh`) covering deploy-managed trees (`/opt/nxd/dns`, `/opt/nxd/core`, `/opt/nxd/package.json`) → change together with `dns/manifest` targets.
 - A name/domain/qps/minutes rule or a fmt/kfmt/pl/ago helper in `dns/scripts/**` changes → port the change to `core/pure/` (until S12 deletes the bash).
 - `~/agent-setup/scripts/*.sh` paths are copied into skills, `~/agent-setup/workflow.md`, `~/agent-setup/AGENTS.md`, `~/.config/devin/config.json` (Exec allows + Stop hook) and `.devin/hooks.v1.json` → script path or name changes go to all of them.
 - TypeScript style/format rules change → `eslint.config.js` + `.prettierrc.json` + the conventions.md → Rules style bullets change together.

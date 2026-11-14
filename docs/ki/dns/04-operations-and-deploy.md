@@ -18,6 +18,7 @@ related_files:
   - dns/apt/nodejs.pref
   - dns/apt/nodesource-pub.asc
   - dns/apt/53unattended-nodejs
+  - package.json
 ---
 
 # Operations, Deploy, Schedules & Disaster Recovery
@@ -30,12 +31,13 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 - **Workflow**: Local edit -> `git push` -> SSH to `mini` -> run `deploy` -> interactive diff inspection -> confirm -> `file-check accept` -> `check`.
 - **Manifest File ([`dns/manifest`](../../../dns/manifest))**:
   - Schema: `repo-path | target-path | owner:group | permissions | post-action`
+  - `repo-path` is relative to the repo root and may point outside `dns/` — `core/` → `/opt/nxd/core/` and `package.json` → `/opt/nxd/package.json` (S1b; `package.json` carries `"type": "module"`, the ESM marker deployed `.ts` files resolve).
   - Valid `post-action` types: `none`, `daemon-reload`, `ufw-reload`, `reload:<service>`, `restart:<service>`, `gravity`, `pihole-config`, `apt-install:<package>`.
 - **Symlink Map ([`dns/links`](../../../dns/links))**:
   - Schema: `/usr/local/bin/<command> | <target-path>`
   - Exposes scripts as system-wide CLI tools without PATH pollution.
 - **Pre-Flight Validation & Automatic Rollback**:
-  1. Validates script syntax (`bash -n`) and sudoers format (`visudo -cf`).
+  1. Validates runtime and syntax: Node major matches the `package.json` engines major (`node --version` vs `engines.node`), `node --check` on every `.ts` under `dns/` and `core/`, `bash -n` on every `*.sh` under `dns/scripts/`, and sudoers format (`visudo -cf`).
   2. Archives overwritten targets to snapshot directory `/var/lib/nxd-deploy/prev`.
   3. Copies files, fixes permissions, and executes linters:
      - Caddy: `caddy adapt`
@@ -44,7 +46,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
      - SSH: `sshd -t`
   4. `FAIL_ACTION`: If any linter fails, `deploy` halts, restores previous files from `/var/lib/nxd-deploy/prev`, and exits with error code before restarting daemons.
 - **Package Sources**: dnsdist 2.1 comes from the PowerDNS repo (`deb [signed-by=…] http://repo.powerdns.com/debian trixie-dnsdist-21`, `dns/apt/dnsdist-21.list`), pinned priority 600 over Debian's (`dns/apt/dnsdist-21.pref`); auto-updates via `unattended-upgrades` (`dns/apt/52unattended-dnsdist`). Node.js 26 comes from the NodeSource repo (`deb [signed-by=/etc/apt/keyrings/nodesource-pub.asc] https://deb.nodesource.com/node_26.x nodistro main`, `dns/apt/nodejs.list`), pinned priority 600 over Debian's by repo host (`dns/apt/nodejs.pref`, `Pin: origin deb.nodesource.com` — `Pin: origin` matches the site hostname, not the Release `Origin:` field, which is `. nodistro`); auto-updates via `unattended-upgrades` (`dns/apt/53unattended-nodejs`, `site=deb.nodesource.com,component=main`). The NodeSource public key is `dns/apt/nodesource-pub.asc` → `/etc/apt/keyrings/nodesource-pub.asc` (fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`, verified against the repo's `InRelease` at S1a).
-- **Apt install action**: manifest post-action `apt-install:<package>` runs `apt-get update && apt-get install -y <package>` in the actions loop (`deploy.sh`); the four nodejs apt files carry it so Node exists at the end of the deploy that introduces it. A failed install is not retried by the next deploy (the apt files are already copied, so the manifest diff is empty and `deploy` reports "in sync"); finish it by hand with `apt-get update && apt-get install -y <package>` — sources, pin and key are already in place. No `node` call exists yet — the `node --check`/major checks are S1b of the TS migration (`docs/plans/ts-core.md`).
+- **Apt install action**: manifest post-action `apt-install:<package>` runs `apt-get update && apt-get install -y <package>` in the actions loop (`deploy.sh`); the four nodejs apt files carry it so Node exists at the end of the deploy that introduces it. A failed install is not retried by the next deploy (the apt files are already copied, so the manifest diff is empty and `deploy` reports "in sync"); finish it by hand with `apt-get update && apt-get install -y <package>` — sources, pin and key are already in place. Node is first exercised by the pre-flight checks (S1b): `node --check` on `.ts` files and the major check against `package.json` engines.
 
 ## 2. Retention Windows & Automated Schedules
 
