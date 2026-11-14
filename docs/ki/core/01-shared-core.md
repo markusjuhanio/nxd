@@ -6,6 +6,16 @@ tags: [typescript, node, exec, validate, format]
 related_files:
   - core/exec.ts
   - core/node.ts
+  - core/cli.ts
+  - core/context.ts
+  - core/elevate.ts
+  - core/bin.ts
+  - core/config.ts
+  - core/fsx.ts
+  - core/stats.ts
+  - core/checks/
+  - core/data/
+  - core/pihole/
   - core/pure/validate.ts
   - core/pure/model.ts
   - core/pure/format.ts
@@ -27,19 +37,42 @@ Extends `docs/ki/conventions.md` → Rules (the TS rule) and → Repo checklist 
 - TypeScript run directly by Node 26 type stripping — no build, no `dist/`; erasable syntax only (no `enum`, runtime `namespace`, parameter properties, import aliases). `tsconfig.json`: `strict`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `module`/`moduleResolution: nodenext`, `noEmit`, `allowImportingTsExtensions`.
 - Run time uses `node:` built-ins only; no runtime dependencies, no `node_modules` on the server. `typescript` + `@types/node` + the lint/format tooling (Prettier, ESLint — conventions.md → Rules) are Mac-only devDependencies.
 - Node major pin (26) lives in `package.json` engines, `.node-version`, `core/node.ts` (`NODE_MAJOR`), `dns/apt/nodejs.list` (`node_26.x`) and docs — change together (Repo checklist).
-- Entry points are thin `.ts` files under `dns/scripts/**` (`core/` later serves `api/`): shebang `#!/usr/bin/env node` (works on Mac fnm and server `/usr/bin/node`), `assertNodeMajor()` first, self-elevate, parse args, call core, print.
+- Entry points are thin `.ts` files under `dns/scripts/**` (`core/` later serves `api/`): shebang `#!/usr/bin/env node` (works on Mac fnm and server `/usr/bin/node`), executable, then the main-module guard + `runEntry` preamble:
+
+  ```ts
+  if (isMainModule(import.meta.url)) {
+    await runEntry({ main, needsRoot: true });
+  }
+  ```
+
+  `runEntry` (`core/cli.ts`) runs `assertNodeMajor()`, sudo re-exec via `core/elevate.ts` when `needsRoot` and euid ≠ 0, then `main(serverContext, argv.slice(2), stdio)` → `process.exit(code)`; a thrown error prints `err.message` to stderr and exits 1 (messages stay lowercase). `isMainModule` compares realpaths so the `/usr/local/bin` symlink form counts; the guard keeps `main` importable by tests without running the command. `commands` is the one `needsRoot: false` command (no EUID check in `commands.sh`).
 - Deployment (S1b): `dns/manifest` copies `core/` → `/opt/nxd/core/` and `package.json` → `/opt/nxd/package.json`; the `"type": "module"` marker must sit at `/opt/nxd/` so deployed `.ts` files resolve as ESM. `deploy` pre-flight runs `node --check` on `.ts` under `dns/`+`core/` and checks the Node major against `engines`.
 - `core/pure/` has no `node:` imports — safe for the browser clients and the API.
 
-## Modules (as of S0)
+## Modules
 
 | File | Contents | Ported from |
 |---|---|---|
 | `core/pure/validate.ts` | `validName`, `validUserId`, `validRateLimitTarget`, `validAccountId`, `validUserName`, `validQps`, `parseDebugMinutes`, `parseOwnDomain`, `parseEcsAddress` | `resolve-user.inc`, `add-profile.sh`, `add-account.sh`, `add-user.sh`, `rate-limit.sh`, `debug-user.sh`, `own-domains.inc`, `who-ecs.sh` (each function cites its line) |
 | `core/pure/model.ts` | types `Account`, `User`, `Profile`, `Limit`; ECS numbering: `ecsParts`, `ecsUserNumber`, `ecsXYOfUserNumber`, `nextUserEcsXY`, `nextProfileOctet` (cap `ECS_MAX_USERS` = 33·254 = 8382, `ECS_MAX_PROFILES` = 254) | `add-account.sh`, `add-profile.sh`, `add-user.sh`, `rate-limit.sh`, `set-stats.sh` |
-| `core/pure/format.ts` | `fmt` (thousands), `kfmt`, `pl`, `ago`, `padLeft`, `padRight` | `check-details.sh`, `usage.sh`, `check-all.sh` (each function cites its line) |
-| `core/exec.ts` | the only way root code starts external programs: `run`, `pipe`, `stream`, `ExecError` | contract: `docs/plans/ts-core.md` → exec.ts API |
+| `core/pure/format.ts` | `fmt` (thousands), `kfmt`, `pl`, `ago`, `padLeft`, `padRight`; S2 additions: `localYmd`/`localHm`/`localYmdHms`, `daysAgoYmd` (GNU `date -d "N days ago"` = now − N·86400 s), `compareVersion` (`sort -V` approximation), `cmpStr` (C-locale `sort`), `readFields` (bash `read` splitting) | `check-details.sh`, `usage.sh`, `check-all.sh`, `check-since.inc`, `stats.inc`, `reset-logs.sh` (each function cites its line) |
+| `core/exec.ts` | the only way root code starts external programs: `run`, `pipe`, `stream`, `ExecError`, injectable `Runner` (tests fake children) | contract: `docs/plans/ts-core.md` → exec.ts API |
 | `core/node.ts` | `NODE_MAJOR`, `nodeMajorOk`, `assertNodeMajor` | ts-core.md → Node: install and pin |
+| `core/cli.ts` | `Io`, `stdio`, `Main`, `isMainModule`, `runEntry` — the entry-point preamble every command copies | ts-core.md entry-point pattern |
+| `core/context.ts` | `ServerContext` (all server paths + `nowMs`/`runner` test hooks) and the production `serverContext` | S2 commands' hardcoded paths |
+| `core/elevate.ts` | `elevate()` — re-exec `process.execPath <resolved entry> <args>` under `sudo` | bash `[ "$EUID" -eq 0 ] \|\| exec sudo "$0" "$@"` |
+| `core/bin.ts` | `bin` — absolute paths of external programs (`/usr/bin/grep`, `journalctl`, `pihole-FTL`, `sudo`, `tail`), verified on `mini` | PATH lookups in the bash originals |
+| `core/config.ts` | `parseEnvFile` — `KEY=VALUE` subset of `dns/config.env` | `config.env` readers (`DOMAIN=` etc.) |
+| `core/fsx.ts` | `isFile`/`isReadableFile`/`readIfExists` — bash `[ -f ]`, `[ -r ]`, tolerant reads | `show-accounts.sh` `-f` check etc. |
+| `core/stats.ts` | `statsDayFiles`, `statsSum` — daily `/var/lib/nxd-stats/*.stats` aggregation | `stats.inc` read side (`usage.sh`) |
+| `core/checks/since.ts` | `checkSince` — check-window start from `/etc/check-reset` | `check-since.inc` |
+| `core/checks/ratelimit.ts` | `readRatelimit` — `/run/dnsdist/ratelimit.stats` key=value parsing + totals | `ratelimit.inc` read side (`usage.sh`) |
+| `core/data/users.ts` | `luaField`, `parseUsersLua`, `acctLines`, `accountRowStats`, `resolveUser` | `users.lua` grep/sed readers, `resolve-user.inc` |
+| `core/data/accounts.ts` | `AccountFields`, `accountIds`, `findAccount` | `accounts.lua` readers |
+| `core/data/limits.ts` | `parseLimitsLua`, `limitValue` (absent/empty = "no limit") | `rate-limit.sh:19-21` sed readers |
+| `core/data/debug.ts` | `parseDebugLua` → `Map<user, expiryEpoch>` | `debug-user.sh`/`debug-log.sh` debug.lua format |
+| `core/pihole/db.ts` | `piholeQuery` (`pihole-FTL sqlite3 …` argv per caller), `clientGroups` | `own-domains.inc:18`, `show-user.sh:19`, `show-profile.sh:19`, `who-ecs.sh:15` |
+| `core/pihole/own-domains.ts` | `resolveOwnTarget` (`own_args`), `ownList` (`own_list` + `own_show_name` display transform) — read side only; write functions land with S6 | `own-domains.inc:24-51,64,141-144` |
 
 ## `core/exec.ts` contract (summary — the plan file is authoritative)
 

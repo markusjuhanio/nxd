@@ -1,3 +1,40 @@
+## [2026-11-14] [nxd] [main] ts-core S2: 12 read-only commands to TypeScript
+
+**Objective & Rationale**: Step S2 of `docs/plans/ts-core.md` — the 12 read-only commands (`commands`, `show-users`, `show-user`, `show-account(s)`, `show-profile`, `who-ecs`, `show-domains`, `usage`, `check-ports`, `reset-logs`, `debug-log`) move from bash to TypeScript run by Node 26, byte-identical output (Q12). Bash originals stay deployed until S12; `deploy <prev>` is the rollback. `debug-user` is S5, not S2.
+
+**Implementation Plan Summary**:
+- Plan: `.agents/plans/2026-11-14-s2-read-only-commands.md` (owner-approved after the `command -v` check → `/usr/bin/{pihole-FTL,journalctl,grep,tail,sudo}`).
+- 15 new `core/` modules: `cli`/`context`/`elevate`/`bin`/`config`/`fsx`/`stats`, `checks/{since,ratelimit}`, `data/{users,accounts,limits,debug}`, `pihole/{db,own-domains}` (read side); `format.ts` +`localYmd/Hm/YmdHms`, `daysAgoYmd`, `compareVersion`, `cmpStr`, `readFields`.
+- 12 `.ts` entries (`chmod +x`, `#!/usr/bin/env node`, `isMainModule` + `runEntry({needsRoot})`; `commands` is `needsRoot: false`); `dns/links` 12 bin targets `.sh`→`.ts`, all sbin links untouched.
+- Tests: `tests/helpers.ts` fake Runner + temp-dir `ServerContext`; `tests/core/**` units; `tests/dns/scripts/entry.test.ts` all 12 entries (92 tests).
+- Docs: KI-core-01 module table + entry-point pattern, core README status, KI-DNS-06 rewrite (TS shape + bash-until-S12), KI-DNS-05/02 related_files + usage row, conventions.md checklist +2 + threat-model TS bullet, Finnish manuals (01 §2.6, 02 file table note).
+
+**Walkthrough Summary**:
+- Ports traced line-by-line vs the `.sh` specs incl. `own-domains.inc`, `resolve-user.inc`, `stats.inc`, `ratelimit.inc`, `check-since.inc`, `rate-limit.sh` read path; deviations documented in plan → Limits (usage-error text drops `file: line N:`, exact-match user/profile resolution, `sort -V` approximation).
+- verify-changes r1: 2 findings — medium: `ownList` wrongly `strict` (bash `own_db|sed|own_show_name` has no pipefail → degraded `· 0`/`  none` + exit 0 on pihole-FTL failure; fixed + regression test); low: manuals said "luettavat komennot" → "vain luku -komennot" (established term). Both fixed.
+
+**Evidence**:
+- Verified: `tsc --noEmit`, `eslint`, `prettier --check` clean; `node --test` 92/92; `node --check` ×12 entries; `git ls-files -s`-equivalent exec bits `-rwxr-xr-x` on disk; links diff = exactly 12 bin targets.
+- Unverified: real `pihole-FTL`/`journalctl`/`tail` runs and byte-parity vs bash — owner `deploy` + side-by-side diffs on `mini` (plan "Test it yourself").
+
+**Execution Rules**: commit only after owner approval; server checks one at a time via HANDOFF.
+
+**Current Status / TODOs**:
+- [x] Core modules + 12 entries + links + tests + docs
+- [x] Local checks + verify-changes (findings fixed)
+- [ ] Owner: commit + push; `deploy` on mini → `file-check accept` → `check` → side-by-side diffs (plan "Test it yourself")
+
+**Blockers**: None
+
+**Files Modified**: core/{bin,cli,config,context,elevate,fsx,stats}.ts, core/checks/{since,ratelimit}.ts, core/data/{users,accounts,limits,debug}.ts, core/pihole/{db,own-domains}.ts, core/pure/format.ts, dns/links, dns/scripts/{check/{check-ports,debug-log,reset-logs},system/commands,users/{show-account,show-accounts,show-domains,show-profile,show-user,show-users,usage,who-ecs}}.ts, tests/**, docs/ki/{conventions.md,core/{README,01-shared-core}.md,dns/{02-profiles-and-filtering,05-monitoring-and-cli,06-conventions}.md}, docs/manual/{01-manual,02-reference}.md
+**Plan**: `.agents/plans/2026-11-14-s2-read-only-commands.md`
+**Git Context**: uncommitted on `main` (39 files: 11 modified + 28 new paths)
+
+**Verification Status**: Verified - verify-changes, 2 findings fixed (1 medium, 1 low)
+**Pushed**: No
+**Deployed**: Not yet — pending owner `deploy` + compares
+**Status**: In progress
+
 ## [2026-11-14 13:13] [nxd] [main] ts-core S1b: node checks in deploy pre-flight
 
 **Objective & Rationale**: Step S1b of `docs/plans/ts-core.md` — `deploy` validates Node 26 and `.ts` syntax before copying anything, and `core/` + `package.json` reach the server for the first time.

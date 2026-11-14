@@ -10,11 +10,18 @@ import { test } from 'node:test';
 
 import {
   ago,
+  cmpStr,
+  compareVersion,
+  daysAgoYmd,
   fmt,
   kfmt,
+  localHm,
+  localYmd,
+  localYmdHms,
   padLeft,
   padRight,
   pl,
+  readFields,
 } from '../../../core/pure/format.ts';
 
 void test('fmt', () => {
@@ -71,4 +78,56 @@ void test('padLeft / padRight', () => {
   assert.equal(padLeft('abcde', 3), 'abcde'); // minimum width, no truncation
   assert.equal(padRight('ab', 5), 'ab   '); // printf "%-5s"
   assert.equal(padRight(12, 4), '12  ');
+});
+
+void test('local date helpers', () => {
+  // local noon 2026-11-14 — same calendar day in every realistic TZ
+  const ms = new Date(2026, 10, 14, 12, 34, 56).getTime();
+  assert.equal(localYmd(ms), '2026-11-14');
+  assert.equal(localHm(ms), '12:34');
+  assert.equal(localYmdHms(ms), '2026-11-14 12:34:56');
+  // date -d "N days ago" is relative seconds (stats.inc:11), not calendar
+  // days: noon minus 86400 s is always the previous local date here
+  assert.equal(daysAgoYmd(0, ms), '2026-11-14');
+  assert.equal(daysAgoYmd(1, ms), '2026-11-13');
+  assert.equal(daysAgoYmd(30, ms), '2026-10-15');
+});
+
+void test('compareVersion (sort -V for ecs keys)', () => {
+  const ecs = [
+    '10.200.1.1/32',
+    '10.200.1.10/32',
+    '10.200.1.2/32',
+    '10.201.0.1/32',
+    '10.200.10.1/32',
+  ];
+  assert.deepEqual([...ecs].sort(compareVersion), [
+    '10.200.1.1/32',
+    '10.200.1.2/32',
+    '10.200.1.10/32',
+    '10.200.10.1/32',
+    '10.201.0.1/32',
+  ]);
+  assert.equal(compareVersion('a', 'a'), 0);
+  assert.ok(compareVersion('a', 'b') < 0);
+  // prefix: shorter first
+  assert.ok(compareVersion('10.1', '10.1.1') < 0);
+});
+
+void test('cmpStr', () => {
+  assert.equal(cmpStr('a', 'a'), 0);
+  assert.ok(cmpStr('a', 'b') < 0);
+  assert.ok(cmpStr('b', 'a') > 0);
+  assert.ok(cmpStr('a2', 'a10') > 0); // byte order, not numeric
+});
+
+void test('readFields (bash read -r splitting)', () => {
+  assert.deepEqual(readFields('a b c d', 4), ['a', 'b', 'c', 'd']);
+  // last variable keeps the rest of the line
+  assert.deepEqual(readFields('a b c d e', 4), ['a', 'b', 'c', 'd e']);
+  // IFS runs collapse, edges ignored
+  assert.deepEqual(readFields('  a   b\tc  ', 3), ['a', 'b', 'c']);
+  // fewer fields → empty strings
+  assert.deepEqual(readFields('a b', 4), ['a', 'b', '', '']);
+  assert.deepEqual(readFields('', 2), ['', '']);
 });

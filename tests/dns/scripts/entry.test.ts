@@ -1,0 +1,510 @@
+// Entry-point tests for the S2 users/ commands. Expected outputs are
+// derived line-by-line from the bash sources cited in each test; the
+// fixture is tests/helpers.ts FIXTURE.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import { localHm, localYmdHms } from '../../../core/pure/format.ts';
+import { main as checkPortsMain } from '../../../dns/scripts/check/check-ports.ts';
+import { main as debugLogMain } from '../../../dns/scripts/check/debug-log.ts';
+import { main as resetLogsMain } from '../../../dns/scripts/check/reset-logs.ts';
+import { main as commandsMain } from '../../../dns/scripts/system/commands.ts';
+import { main as showAccountMain } from '../../../dns/scripts/users/show-account.ts';
+import { main as showAccountsMain } from '../../../dns/scripts/users/show-accounts.ts';
+import { main as showDomainsMain } from '../../../dns/scripts/users/show-domains.ts';
+import { main as showProfileMain } from '../../../dns/scripts/users/show-profile.ts';
+import { main as showUserMain } from '../../../dns/scripts/users/show-user.ts';
+import { main as showUsersMain } from '../../../dns/scripts/users/show-users.ts';
+import { main as usageMain } from '../../../dns/scripts/users/usage.ts';
+import { main as whoEcsMain } from '../../../dns/scripts/users/who-ecs.ts';
+import {
+  bin,
+  errText,
+  FIXTURE,
+  grepHandler,
+  makeCtx,
+  makeIo,
+  makeRunner,
+  outText,
+  piholeHandler,
+} from '../../helpers.ts';
+
+const NOW = new Date(2026, 10, 14, 12, 0, 0).getTime();
+const PIHOL = bin.piholeFtl;
+
+function fixtureCtx(extra: Parameters<typeof makeCtx>[0] = {}) {
+  return makeCtx(
+    {
+      accountsLua: FIXTURE.accountsLua,
+      configEnv: FIXTURE.configEnv,
+      debugLua: FIXTURE.debugLua,
+      limitsLua: FIXTURE.limitsLua,
+      usersLua: FIXTURE.usersLua,
+      ...extra,
+    },
+    NOW,
+  );
+}
+
+// ---------- show-users.sh ----------
+
+void test('show-users', () => {
+  const { ctx } = fixtureCtx();
+  const { err, io, out } = makeIo();
+  assert.equal(showUsersMain(ctx, [], io), 0);
+  assert.equal(errText(err), '');
+  // sort -k1,1 -k2,2 -k4,4V; shared/per-profile lim() = "N qps"|"none"
+  assert.equal(
+    outText(out),
+    [
+      'a1x · shared limit: 500 qps',
+      '  a1x_liisa · per-profile limit: 100 qps',
+      '    default   10.200.1.1/32',
+      '    kids      10.200.1.2/32',
+      '  a1x_matti · per-profile limit: none',
+      '    default   10.200.2.1/32',
+      '',
+      'b2y · shared limit: none',
+      '  b2y_anna · per-profile limit: 0 qps',
+      '    default   10.201.1.1/32',
+      '',
+    ].join('\n'),
+  );
+});
+
+// ---------- show-user.sh ----------
+
+void test('show-user', async () => {
+  const { ctx } = fixtureCtx();
+  const { calls, runner } = makeRunner({
+    [PIHOL]: piholeHandler({ groups: { '10.200.1.1': 'Kids' } }),
+  });
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(await showUserMain(ctx, ['liisa'], io), 0);
+  assert.equal(errText(err), '');
+  assert.equal(
+    outText(out),
+    [
+      'account: a1x (shared limit: 500 qps)',
+      'user limit (per profile): 100 qps',
+      '',
+      'PROFILE      ECS              PIHOLE-GROUP',
+      'default      10.200.1.1/32    Kids',
+      'kids         10.200.1.2/32    Default',
+    ].join('\n') + '\n',
+  );
+  // one group query per profile row, ip = ecs minus /32
+  assert.equal(calls.length, 2);
+  assert.ok((calls[0]?.argv.at(-1) ?? '').includes("c.ip='10.200.1.1'"));
+  assert.ok((calls[1]?.argv.at(-1) ?? '').includes("c.ip='10.200.1.2'"));
+});
+
+void test('show-user errors', async () => {
+  const { ctx } = fixtureCtx();
+  const { err, io } = makeIo();
+  assert.equal(await showUserMain(ctx, [], io), 1);
+  assert.equal(errText(err), 'usage: show-user.sh <user>\n');
+  const { err: err2, io: io2 } = makeIo();
+  assert.equal(await showUserMain(ctx, ['ghost'], io2), 1);
+  assert.equal(errText(err2), 'user not found: ghost\n');
+});
+
+// ---------- show-account.sh ----------
+
+void test('show-account', () => {
+  const { ctx } = fixtureCtx();
+  const { err, io, out } = makeIo();
+  assert.equal(showAccountMain(ctx, ['a1x'], io), 0);
+  assert.equal(errText(err), '');
+  assert.equal(
+    outText(out),
+    [
+      'account: a1x',
+      '  a1x@example.com',
+      'users 2/5 · profiles 3/20 · shared limit: 500 qps',
+      '',
+      'a1x_liisa · per-profile limit: 100 qps',
+      '  default   10.200.1.1/32',
+      '  kids      10.200.1.2/32',
+      '',
+      'a1x_matti · per-profile limit: none',
+      '  default   10.200.2.1/32',
+    ].join('\n') + '\n',
+  );
+});
+
+void test('show-account errors and empty account', () => {
+  const { ctx } = fixtureCtx();
+  const { err, io } = makeIo();
+  assert.equal(showAccountMain(ctx, [], io), 1);
+  assert.equal(errText(err), 'usage: show-account.sh <account>\n');
+  const { err: err2, io: io2 } = makeIo();
+  assert.equal(showAccountMain(ctx, ['Bad'], io2), 1);
+  assert.equal(errText(err2), 'account must be a-z0-9\n');
+  const { err: err3, io: io3 } = makeIo();
+  assert.equal(showAccountMain(ctx, ['none'], io3), 1);
+  assert.equal(errText(err3), 'unknown account: none\n');
+});
+
+// ---------- show-accounts.sh ----------
+
+void test('show-accounts', () => {
+  const { ctx } = fixtureCtx();
+  const { io, out } = makeIo();
+  assert.equal(showAccountsMain(ctx, [], io), 0);
+  assert.equal(
+    outText(out),
+    [
+      'ACCOUNT   USERS  PROFILES  QPS',
+      'a1x       2/5    3/20      500',
+      '  a1x@example.com',
+      'b2y       1/3    1/10      -',
+      '  b2y@example.com',
+    ].join('\n') + '\n',
+  );
+});
+
+void test('show-accounts missing file', () => {
+  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua }, NOW);
+  const { io, out } = makeIo();
+  assert.equal(showAccountsMain(ctx, [], io), 0);
+  assert.equal(outText(out), 'no accounts\n');
+});
+
+// ---------- show-profile.sh ----------
+
+void test('show-profile', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    [PIHOL]: piholeHandler({ groups: { '10.200.1.2': 'Kids,Samsung' } }),
+  });
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(await showProfileMain(ctx, ['liisa', 'kids'], io), 0);
+  assert.equal(errText(err), '');
+  assert.equal(
+    outText(out),
+    [
+      'name:      a1x_liisa/kids',
+      'DoH URL:   https://example.com/p2',
+      'DoT name:  s2.example.com',
+      'profile:   https://example.com/d2/nxd_doh.mobileconfig',
+      'ECS:       10.200.1.2/32',
+      'group:     Kids,Samsung',
+    ].join('\n') + '\n',
+  );
+});
+
+void test('show-profile errors', async () => {
+  const { ctx } = fixtureCtx();
+  const { err, io } = makeIo();
+  // missing profile arg is checked AFTER resolve_user (show-profile.sh:9)
+  assert.equal(await showProfileMain(ctx, ['liisa'], io), 1);
+  assert.equal(errText(err), 'usage: show-profile.sh <user> <profile>\n');
+  const { err: err2, io: io2, out: out2 } = makeIo();
+  assert.equal(await showProfileMain(ctx, ['liisa', 'nope'], io2), 1);
+  // "profile not found" goes to STDOUT in the bash (show-profile.sh:11)
+  assert.equal(outText(out2), 'profile not found: a1x_liisa/nope\n');
+  assert.equal(errText(err2), '');
+});
+
+// ---------- who-ecs.sh ----------
+
+void test('who-ecs', async () => {
+  const { ctx } = fixtureCtx();
+  const { calls, runner } = makeRunner({
+    [PIHOL]: piholeHandler({ groups: { '10.200.1.1': 'Kids' } }),
+  });
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(await whoEcsMain(ctx, ['10.200.1.1/32'], io), 0);
+  assert.equal(errText(err), '');
+  assert.equal(outText(out), 'a1x a1x_liisa default Kids\n');
+  assert.equal(calls.length, 1); // one row → one query (strict, set -e)
+});
+
+void test('who-ecs multi-row and errors', async () => {
+  const usersLua = `return {
+  { user="a1x_liisa", profile="default", dl="d1", path="/p1", sni="s", ecs="10.200.1.1/32", acct="a1x" },
+  { user="a1x_liisa", profile="alt", dl="d2", path="/p2", sni="s", ecs="10.200.1.1/32", acct="a1x" },
+}
+`;
+  const { ctx } = fixtureCtx({ usersLua });
+  const { runner } = makeRunner({ [PIHOL]: () => ({ stdout: '' }) });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(await whoEcsMain(ctx, ['10.200.1.1'], io), 0);
+  // file order preserved, empty group → Default
+  assert.equal(
+    outText(out),
+    'a1x a1x_liisa default Default\na1x a1x_liisa alt Default\n',
+  );
+  const { err: err2, io: io2 } = makeIo();
+  assert.equal(await whoEcsMain(ctx, [], io2), 1);
+  assert.equal(errText(err2), 'usage: who-ecs.sh <ip>[/32]\n');
+  const { err: err3, io: io3 } = makeIo();
+  assert.equal(await whoEcsMain(ctx, ['10.300.1.1'], io3), 1);
+  assert.equal(errText(err3), 'not an ECS address: 10.300.1.1\n');
+  const { err: err4, io: io4 } = makeIo();
+  assert.equal(await whoEcsMain(ctx, ['10.200.9.9'], io4), 1);
+  assert.equal(errText(err4), 'no profile owns 10.200.9.9\n');
+});
+
+// ---------- show-domains.sh ----------
+
+// own_list answers per level: the SQL carries the level's group names.
+function domainsHandler(): ReturnType<typeof makeRunner> {
+  return makeRunner({
+    [PIHOL]: (argv) => {
+      const sql = argv.at(-1) ?? '';
+      if (sql.includes('ua_a1x_liisa')) {
+        return { stdout: 'allow|user.example.com\n' };
+      }
+      if (sql.includes('p_a1x_liisa_kids')) {
+        return { stdout: 'deny|(\\.|^)bad\\.com$\n' };
+      }
+      if (sql.includes('p_a1x_liisa_default')) {
+        return { stdout: '' };
+      }
+      if (sql.includes('aa_a1x')) {
+        return { stdout: 'allow|acct.example.com\ndeny|blocked.example.com\n' };
+      }
+      return { stdout: '' };
+    },
+  });
+}
+
+void test('show-domains all levels', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = domainsHandler();
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(await showDomainsMain(ctx, ['liisa'], io), 0);
+  assert.equal(errText(err), '');
+  assert.equal(
+    outText(out),
+    [
+      'own domains · a1x_liisa',
+      'user (all profiles) · 1',
+      '  allow user.example.com',
+      'profile default · 0',
+      '  none',
+      'profile kids · 1',
+      '  deny *.bad.com',
+      'account @a1x · 2',
+      '  allow acct.example.com',
+      '  deny blocked.example.com',
+    ].join('\n') + '\n',
+  );
+});
+
+void test('show-domains single level and errors', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = domainsHandler();
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(await showDomainsMain(ctx, ['liisa', 'kids'], io), 0);
+  // single-level form titles "own domains · <label>" (show-domains.sh:34)
+  assert.equal(
+    outText(out),
+    'own domains · a1x_liisa/kids · 1\n  deny *.bad.com\n',
+  );
+  const { io: io2, out: out2 } = makeIo();
+  assert.equal(await showDomainsMain(ctx, ['@a1x'], io2), 0);
+  assert.equal(
+    outText(out2),
+    'own domains · @a1x · 2\n  allow acct.example.com\n  deny blocked.example.com\n',
+  );
+  // a domain argument is refused with the usage line (show-domains.sh:34)
+  const { err: err3, io: io3 } = makeIo();
+  assert.equal(await showDomainsMain(ctx, ['liisa', 'kids', 'a.com'], io3), 1);
+  assert.equal(
+    errText(err3),
+    'usage: show-domains <user> [profile|all]  or  @<account>\n',
+  );
+  const { err: err4, io: io4 } = makeIo();
+  assert.equal(await showDomainsMain(ctx, [], io4), 1);
+  assert.equal(
+    errText(err4),
+    'usage: show-domains <user> [profile|all]  or  @<account>\n',
+  );
+});
+
+void test('show-domains pihole failure → degraded sections', async () => {
+  const { ctx } = fixtureCtx();
+  // own_list's pipeline ends in sed (no pipefail): a failing own_db still
+  // prints "· 0" / "  none" and the command exits 0 (own-domains.inc:141-144)
+  const { runner } = makeRunner({
+    [PIHOL]: () => ({ code: 1, stderr: 'sqlite error\n' }),
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(await showDomainsMain(ctx, ['liisa', 'kids'], io), 0);
+  assert.equal(outText(out), 'own domains · a1x_liisa/kids · 0\n  none\n');
+});
+
+// ---------- usage.sh ----------
+
+void test('usage', () => {
+  const stats = {
+    '2026-11-14':
+      'a1x_liisa/default 1000 100\n' +
+      'a1x_liisa/kids 500 50\n' +
+      'a1x_matti/default 999 99\n' +
+      'b2y_anna/default 250 25\n' +
+      '_all 2000 300\n',
+  };
+  const { ctx } = fixtureCtx({ ratelimitStats: 'ip=10\nu1=5\n', stats });
+  const { err, io, out } = makeIo();
+  assert.equal(usageMain(ctx, [], io), 0);
+  assert.equal(errText(err), '');
+  const text = outText(out);
+  assert.ok(text.startsWith('USAGE · today\n\nUSERS\n'));
+  assert.ok(text.includes('TOTAL\n'));
+  assert.ok(text.includes('LIMITS · 15 refused\n'));
+  // stats-off profile keeps its account totals but prints dashes
+  assert.ok(text.includes('a1x_matti/default (stats off)'));
+  // account order: a1x (2499) before b2y (250)
+  assert.ok(text.indexOf('· a1x\n') < text.indexOf('· b2y\n'));
+});
+
+void test('usage args and windows', () => {
+  const { ctx } = fixtureCtx({ stats: { '2026-11-14': '_all 1 0\n' } });
+  const { err, io } = makeIo();
+  assert.equal(usageMain(ctx, ['abc'], io), 1);
+  assert.equal(errText(err), 'days must be a number, at least 1\n');
+  const { err: err2, io: io2 } = makeIo();
+  assert.equal(usageMain(ctx, ['0'], io2), 1);
+  assert.equal(errText(err2), 'days must be a number, at least 1\n');
+  // no stats files at all → "(no data)"
+  const { ctx: ctx2 } = fixtureCtx();
+  const { io: io3, out: out3 } = makeIo();
+  assert.equal(usageMain(ctx2, [], io3), 0);
+  assert.ok(outText(out3).startsWith('USAGE · today (no data)\n'));
+  // LIMITS · none when the stats file is absent/zero
+  assert.ok(outText(out3).includes('LIMITS · none\n'));
+});
+
+// ---------- check-ports.sh ----------
+
+void test('check-ports', async () => {
+  const checkReset = String(Math.floor(NOW / 1000) - 3600);
+  const { ctx } = fixtureCtx({ checkReset });
+  // real UFW lines carry fields after DPT (LEN=, TOS=, …) — the port
+  // patterns require a trailing space, so DPT at EOL would not match
+  const journal = [
+    'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1111 DPT=53 LEN=60',
+    'kernel: [UFW BLOCK] IN=eth0 SRC=192.168.1.5 DST=1.2.3.4 PROTO=TCP SPT=1 DPT=22 LEN=60',
+    'kernel: [UFW BLOCK] IN=eth0 SRC=10.0.0.5 DST=1.2.3.4 PROTO=TCP SPT=1 DPT=22 LEN=60',
+    'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=443 DPT=22 LEN=60',
+    'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1111 DPT=443 LEN=60',
+    'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=ICMP SPT=1 DPT=8 LEN=84',
+    'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1111 DPT=4430 LEN=60',
+    'kernel: [UFW ALLOW] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1 DPT=22 LEN=60',
+  ].join('\n');
+  const { calls, runner } = makeRunner({
+    [bin.grep]: grepHandler,
+    [bin.journalctl]: () => ({ stdout: `${journal}\n` }),
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(await checkPortsMain(ctx, [], io), 0);
+  // only the first line and the DPT=4430 line survive every filter
+  // (the port patterns need a trailing space: '4430' does not match)
+  assert.equal(
+    outText(out),
+    'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1111 DPT=53 LEN=60\n' +
+      'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1111 DPT=4430 LEN=60\n',
+  );
+  // journalctl got the kernel match + the reset-derived --since
+  const jargv = calls[0]?.argv ?? [];
+  assert.deepEqual(jargv.slice(0, 2), [bin.journalctl, '_TRANSPORT=kernel']);
+  assert.equal(jargv[2], '--since');
+  assert.equal(jargv[3], localYmdHms((Math.floor(NOW / 1000) - 3600) * 1000));
+});
+
+void test('check-ports empty → exit 1', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    [bin.grep]: grepHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  // the pipeline's exit is the last grep's: no output → 1
+  assert.equal(await checkPortsMain(ctx, [], io), 1);
+  assert.equal(outText(out), '');
+});
+
+// ---------- reset-logs.sh ----------
+
+void test('reset-logs', () => {
+  const { ctx } = fixtureCtx();
+  const { io, out } = makeIo();
+  assert.equal(resetLogsMain(ctx, [], io), 0);
+  assert.equal(outText(out), `counters reset: ${localYmdHms(NOW)}\n`);
+  assert.equal(
+    readFileSync(ctx.checkReset, 'utf8'),
+    `${Math.floor(NOW / 1000)}\n`,
+  );
+});
+
+// ---------- debug-log.sh ----------
+
+void test('debug-log', async () => {
+  const exp = Math.floor(NOW / 1000) + 3600;
+  const { ctx } = fixtureCtx({
+    debugLua: `return {\n  ["a1x_liisa"] = ${exp},\n}\n`,
+  });
+  const { runner } = makeRunner({
+    [bin.tail]: () => ({
+      stdout: '12:00:01 q example.com OK\n12:00:02 q bad.com BLOCKED\n',
+    }),
+  });
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(await debugLogMain(ctx, ['liisa'], io), 0);
+  assert.equal(errText(err), '');
+  assert.equal(
+    outText(out),
+    `debug log · a1x_liisa · until ${localHm(exp * 1000)} · ctrl+c to stop\n` +
+      '12:00:01 q example.com OK\n' +
+      '12:00:02 q bad.com BLOCKED\n',
+  );
+});
+
+void test('debug-log errors', async () => {
+  const { ctx } = fixtureCtx();
+  const { err, io } = makeIo();
+  assert.equal(await debugLogMain(ctx, [], io), 1);
+  assert.equal(errText(err), 'usage: debug-log <user>\n');
+  const { err: err2, io: io2 } = makeIo();
+  // no debug.lua entry → not on (even though the user exists)
+  assert.equal(await debugLogMain(ctx, ['matti'], io2), 1);
+  assert.equal(
+    errText(err2),
+    'debug is not on for a1x_matti (start: debug-user a1x_matti [minutes])\n',
+  );
+});
+
+// ---------- commands.sh ----------
+
+void test('commands output equals the bash heredoc', async () => {
+  const { fileURLToPath } = await import('node:url');
+  const { dirname, join } = await import('node:path');
+  const here = dirname(fileURLToPath(import.meta.url));
+  const sh = readFileSync(
+    join(here, '../../../dns/scripts/system/commands.sh'),
+    'utf8',
+  );
+  // extract the <<'LIST' heredoc body (everything up to the LIST line)
+  const start = sh.indexOf("<<'LIST'\n") + "<<'LIST'\n".length;
+  const end = sh.lastIndexOf('\nLIST');
+  const expected = sh.slice(start, end + 1); // keep the final newline
+  const { ctx } = fixtureCtx();
+  const { io, out } = makeIo();
+  assert.equal(commandsMain(ctx, [], io), 0);
+  assert.equal(outText(out), expected);
+});

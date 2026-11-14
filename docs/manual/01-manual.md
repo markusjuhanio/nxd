@@ -136,7 +136,7 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 
 ### 2.6 Node.js (TypeScript-ydin)
 
-**Mitä:** Node.js 26 -ajoympäristö dns/-skriptien TypeScript-uudistusta varten. Sitä käyttää jo `deploy`: se tarkistaa TypeScript-tiedostojen syntaksin ja Node-version ennen kopiointia.
+**Mitä:** Node.js 26 -ajoympäristö dns-kommennien TypeScript-uudistusta varten. Ensimmäiset vain luku -komennot (`show-users`, `show-accounts`, `usage`, `check-ports`, `commands` ym.) ajetaan nyt TypeScript-tiedostoina Nodella; bash-versiot ovat yhä kansioissa rinnalla. `deploy` tarkistaa TypeScript-tiedostojen syntaksin ja Node-version ennen kopiointia.
 
 **Miten toimii:**
 
@@ -144,7 +144,7 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 - Debianin oma nodejs ohitetaan: NodeSourcen paketille on asetettu prioriteetti 600.
 - Päivitykset tulevat automaattisesti unattended-upgradesilla.
 
-**Jos kaatuu:** `deploy` ei toimi, koska se vaatii Node 26:ta; nykyiset bash-skriptit itsessään eivät sitä tarvitse.
+**Jos kaatuu:** `deploy` ei toimi, koska se vaatii Node 26:ta; TypeScript-komennot eivät myöskään toimi, mutta bash-versiot samassa kansiossa toimivat edelleen.
 
 ## 3. Komennot
 

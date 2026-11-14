@@ -664,6 +664,8 @@ Suoraan ajettavat skriptit: `sudo /opt/nxd/dns/scripts/system/ovh-dyn.sh` (DynHo
 | `data/profiles/` | iOS-profiilien UUIDt |
 | `backup-recipient.txt` | age-julkinen avain |
 
+Skriptit-siirron aikana vain luku -komennot ovat TypeScriptinä: kussakin on `.sh`- ja `.ts`-versio samassa kansiossa, `/usr/local/bin/<komento>` -linkki osoittaa `.ts`-tiedostoon ja bash-versio on käytettävissä `bash`-kutsulla, kunnes siirto valmistuu.
+
 ### Asetukset
 
 | Polku | Mitä |

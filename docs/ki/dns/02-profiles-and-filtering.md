@@ -10,10 +10,11 @@ related_files:
   - dns/scripts/users/sync-pihole-clients.sh
   - dns/scripts/system/safesearch-update.sh
   - dns/scripts/lib/own-domains.inc
+  - core/pihole/own-domains.ts
   - dns/scripts/users/allow-domain.sh
   - dns/scripts/users/deny-domain.sh
   - dns/scripts/users/del-domain.sh
-  - dns/scripts/users/show-domains.sh
+  - dns/scripts/users/show-domains.ts
 ---
 
 # Data Model, Profiles & Filtering Mechanics

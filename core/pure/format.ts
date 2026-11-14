@@ -63,3 +63,108 @@ export function padLeft(value: string | number, width: number): string {
 export function padRight(value: string | number, width: number): string {
   return String(value).padEnd(width, ' ');
 }
+
+// Local-time date formats ported from the date(1) invocations in the
+// scripts. JS Date uses the same system TZ as date(1); %Y is padded to 4.
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+// date '+%F' / strftime %Y-%m-%d
+export function localYmd(ms: number): string {
+  const d = new Date(ms);
+  return `${String(d.getFullYear()).padStart(4, '0')}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+// date '+%H:%M'
+export function localHm(ms: number): string {
+  const d = new Date(ms);
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+// date '+%F %T' / '+%Y-%m-%d %H:%M:%S' (check-since.inc:8, reset-logs.sh:6)
+export function localYmdHms(ms: number): string {
+  const d = new Date(ms);
+  return `${localYmd(ms)} ${localHm(ms)}:${pad2(d.getSeconds())}`;
+}
+
+// date -d "N days ago" +%F — GNU date computes now minus N*86400 s and
+// formats the local date of that instant (stats.inc:11, usage.sh:13,16).
+export function daysAgoYmd(days: number, nowMs: number): string {
+  return localYmd(nowMs - days * 86400000);
+}
+
+// sort -V approximation for the "10.X.Y.Z/32" ecs keys: maximal digit runs
+// compare numerically, everything else byte-wise. Identical to -V for the
+// canonical values add-profile.sh writes; only hand-corrupted rows could
+// order differently (ts-core plan → S2 Limits).
+export function compareVersion(a: string, b: string): number {
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    const ca = a.charCodeAt(i);
+    const cb = b.charCodeAt(j);
+    const da = ca >= 48 && ca <= 57;
+    const db = cb >= 48 && cb <= 57;
+    if (da && db) {
+      let ei = i;
+      let ej = j;
+      while (ei < a.length && isDigit(a.charCodeAt(ei))) {
+        ei++;
+      }
+      while (ej < b.length && isDigit(b.charCodeAt(ej))) {
+        ej++;
+      }
+      const na = a.slice(i, ei).replace(/^0+(?=\d)/, '');
+      const nb = b.slice(j, ej).replace(/^0+(?=\d)/, '');
+      if (na.length !== nb.length) {
+        return na.length < nb.length ? -1 : 1;
+      }
+      if (na !== nb) {
+        return na < nb ? -1 : 1;
+      }
+      i = ei;
+      j = ej;
+      continue;
+    }
+    if (ca !== cb) {
+      return ca < cb ? -1 : 1;
+    }
+    i++;
+    j++;
+  }
+  const ra = a.length - i;
+  const rb = b.length - j;
+  if (ra !== rb) {
+    return ra < rb ? -1 : 1;
+  }
+  return 0;
+}
+
+function isDigit(code: number): boolean {
+  return code >= 48 && code <= 57;
+}
+
+// Byte-order string compare — what the scripts' sort(1) calls do under the
+// server's C locale for the [a-z0-9_/] id charset (S2 plan → Limits).
+export function cmpStr(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+// bash `read -r a b c …` field splitting: IFS whitespace runs collapse,
+// leading/trailing blanks are ignored, and the LAST variable receives the
+// rest of the line (internal blanks kept). Used wherever a script pipes
+// emitted "f1 f2 f3 f4" lines through read(1).
+export function readFields(line: string, vars: number): string[] {
+  const trimmed = line.trim();
+  const parts = trimmed === '' ? [] : trimmed.split(/\s+/);
+  const out: string[] = [];
+  for (let i = 0; i < vars; i++) {
+    if (i === vars - 1) {
+      out.push(parts.slice(i).join(' '));
+    } else {
+      out.push(i < parts.length ? parts[i] : '');
+    }
+  }
+  return out;
+}

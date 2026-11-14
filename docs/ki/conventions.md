@@ -87,7 +87,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 - A private, closed DNS service (owner's family only, see `docs/legal-checklist.md`), reachable from the internet over DoH/DoT; secret paths/names act as the credentials.
 - Pi-hole listens on loopback and the LAN address, unbound on loopback only (`docs/ki/dns/01-architecture-and-flow.md`); neither is reachable from the internet, so "open recursion" checks apply to dnsdist's front only.
 - DNS query logging is off on purpose (privacy: `dns.queryLogging false`, `misc.privacylevel 3`, no query database). Logging turned on is a finding; missing query logs are not.
-- Shell scripts choose `set -e`, `set -u` or explicit `|| exit` on purpose; missing `set -e` alone is not a finding.
+- Shell scripts choose `set -e`, `set -u` or explicit `|| exit` on purpose; missing `set -e` alone is not a finding. TypeScript commands return the exit code from `main` (or throw → `runEntry` prints the message and exits 1); an unhandled rejection or a missing `return`/exit path is the TS equivalent of a missing `set -e`.
 
 ## Repo checklist
 
@@ -101,6 +101,8 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - Backup contents (`backup-infra.sh` LIST/`state/`) or restore steps (`docs/ki/dns/04-operations-and-deploy.md` §4, `docs/manual/05-recovery.md`) change → update `restore-test.sh` expectations together.
 - Status files in `/var/lib/admin-audit/` shared between a writer and `check`/`details` readers (`backup.status`, `manual-backup.status`) → writer and readers change together.
 - Node major pin → `package.json` engines, `.node-version`, `core/node.ts`, `dns/apt/nodejs.list` (`node_26.x`) change together.
+- Lua data formats (`users.lua`, `accounts.lua`, `limits.lua`, `debug.lua`) are parsed by both bash (`grep`/`sed`) and `core/data/*` → change together until S12 deletes the bash.
+- The `commands` list text lives in `commands.sh` and `commands.ts` → update both until S12.
 - file-check watched paths (`FC_PATHS` in `file-check.sh`) covering deploy-managed trees (`/opt/nxd/dns`, `/opt/nxd/core`, `/opt/nxd/package.json`) → change together with `dns/manifest` targets.
 - A name/domain/qps/minutes rule or a fmt/kfmt/pl/ago helper in `dns/scripts/**` changes → port the change to `core/pure/` (until S12 deletes the bash).
 - `~/agent-setup/scripts/*.sh` paths are copied into skills, `~/agent-setup/workflow.md`, `~/agent-setup/AGENTS.md`, `~/.config/devin/config.json` (Exec allows + Stop hook) and `.devin/hooks.v1.json` → script path or name changes go to all of them.
