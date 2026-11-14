@@ -17,25 +17,28 @@
 
 **Evidence**:
 - Verified: `tsc --noEmit`, `eslint`, `prettier --check`, `bash -n` clean; `node --test` 116/116; `node --check` OK.
-- Pending owner server steps (plan "Test it yourself" 1–13): cat-config, deploy, file-check accept, archiver recovery run, journal cleanup ×3, ordering check, second archiver run, `check`, reboot test, gated `/var/lib/journal-old` deletion.
+- Verified (owner on mini, commit `ef5a4a6` deployed): before-commit `cat-config` (size.conf sole custom drop-in) + journalctl count 908; `deploy` → `deployed ef5a4a6`, journald restarted 17:16:01, `/run/log/journal/<id>/system.journal` live; `file-check accept` → baseline 337; archiver recovery run `auth.log` 19→1030 (+1011, sorted, deduped, `TS=` written); journal files moved → `/var/lib/journal-old/` (22); `/var/hdd.log/journal/` emptied (0); cursor removed; `journalctl -n 5` shows current entries; second archiver run appended only new lines; `check` all OK with `Admin log · 0h ago`.
+- Verified post-reboot (owner on mini): `journalctl -n 5` current-boot entries only; `find /var/log/journal /var/hdd.log/journal -type f | wc -l` → `0` (no restore by log2ram); `check` all OK (`network OK · machine OK`, `Admin log · 0h ago`); `save-admin-log.service` ran, `admin-log.status` `TS=1794669734`.
+- `/var/lib/journal-old`: 22 files listed for owner, confirmed, deleted by owner.
 
 **Execution Rules**: commit only after owner approval; server steps one at a time via HANDOFF.
 
 **Current Status / TODOs**:
 - [x] Config + archiver + check + tests + KI/manual docs
 - [x] Local checks + verify-changes (3 rounds)
-- [ ] Owner: review → commit → push → server steps 1–13 incl. reboot test
+- [x] Owner: commit `ef5a4a6` + push + deploy; server steps 1–11 passed
+- [x] Reboot test + `/var/lib/journal-old` confirmation/deletion
 
 **Blockers**: None
 
 **Files Modified**: dns/{manifest,system/journald-size.conf,scripts/system/save-admin-log.ts,scripts/check/check-all.sh}, tests/dns/scripts/entry.test.ts, docs/ki/{conventions.md,dns/{04-operations-and-deploy,05-monitoring-and-cli}.md}, docs/manual/{02-reference,03-troubleshooting,06-technologies}.md
 **Plan**: `.agents/plans/2026-11-14-journald-ordering-fix.md`
-**Git Context**: main, uncommitted (prior `019e781` pushed)
+**Git Context**: `ef5a4a6` fix journald ordering and admin audit stall (main, pushed)
 
-**Verification Status**: Verified locally — verify-changes 3 rounds (4 low findings fixed; last fix applied verifier's suggested text verbatim); server verification pending owner steps
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress — awaiting owner review/commit
+**Verification Status**: Verified - verify-changes 3 rounds (4 low findings fixed; last fix applied verifier's suggested text verbatim); server verification passed incl. reboot test (owner on mini)
+**Pushed**: Yes (`ef5a4a6`)
+**Deployed**: Yes (`ef5a4a6` — owner `deploy` output)
+**Status**: Done
 
 ## [2026-11-14 15:48] [nxd] [main] ts-core S3: six scheduled jobs to TypeScript
 
