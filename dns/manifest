@@ -1,4 +1,4 @@
-# repo|server|owner:group|mode|after (none, daemon-reload, ufw-reload, reload:svc, restart:svc)
+# repo|server|owner:group|mode|after (none, daemon-reload, ufw-reload, reload:svc, restart:svc, gravity, pihole-config, apt-install:pkg)
 dns/scripts/|/opt/nxd/dns/scripts/|root:root|dir|none
 dns/config.env|/opt/nxd/dns/config.env|root:root|644|none
 dns/backup-recipient.txt|/opt/nxd/dns/backup-recipient.txt|root:root|644|none
@@ -31,3 +31,7 @@ dns/pihole/settings|/opt/nxd/dns/pihole/settings|root:root|644|pihole-config
 dns/apt/dnsdist-21.list|/etc/apt/sources.list.d/dnsdist-21.list|root:root|644|none
 dns/apt/dnsdist-21.pref|/etc/apt/preferences.d/dnsdist-21|root:root|644|none
 dns/apt/52unattended-dnsdist|/etc/apt/apt.conf.d/52unattended-dnsdist|root:root|644|none
+dns/apt/nodejs.list|/etc/apt/sources.list.d/nodejs.list|root:root|644|apt-install:nodejs
+dns/apt/nodejs.pref|/etc/apt/preferences.d/nodejs|root:root|644|apt-install:nodejs
+dns/apt/nodesource-pub.asc|/etc/apt/keyrings/nodesource-pub.asc|root:root|644|apt-install:nodejs
+dns/apt/53unattended-nodejs|/etc/apt/apt.conf.d/53unattended-nodejs|root:root|644|apt-install:nodejs

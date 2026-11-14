@@ -26,7 +26,7 @@ Extends `docs/ki/conventions.md` → Rules (the TS rule) and → Repo checklist 
 
 - TypeScript run directly by Node 26 type stripping — no build, no `dist/`; erasable syntax only (no `enum`, runtime `namespace`, parameter properties, import aliases). `tsconfig.json`: `strict`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `module`/`moduleResolution: nodenext`, `noEmit`, `allowImportingTsExtensions`.
 - Run time uses `node:` built-ins only; no runtime dependencies, no `node_modules` on the server. `typescript` + `@types/node` + the lint/format tooling (Prettier, ESLint — conventions.md → Rules) are Mac-only devDependencies.
-- Node major pin (26) lives in `package.json` engines, `.node-version`, `core/node.ts` (`NODE_MAJOR`) and docs — change together (Repo checklist).
+- Node major pin (26) lives in `package.json` engines, `.node-version`, `core/node.ts` (`NODE_MAJOR`), `dns/apt/nodejs.list` (`node_26.x`) and docs — change together (Repo checklist).
 - Entry points are thin `.ts` files under `dns/scripts/**` (`core/` later serves `api/`): shebang `#!/usr/bin/env node` (works on Mac fnm and server `/usr/bin/node`), `assertNodeMajor()` first, self-elevate, parse args, call core, print.
 - `core/pure/` has no `node:` imports — safe for the browser clients and the API.
 

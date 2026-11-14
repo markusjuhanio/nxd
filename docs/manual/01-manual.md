@@ -134,6 +134,18 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 
 **Jos rikkoutuu:** jos säännöt eivät lataudu, deploy palauttaa edelliset säännöt. `check-ports` näyttää pudotetut yhteydet.
 
+### 2.6 Node.js (TypeScript-ydin)
+
+**Mitä:** Node.js 26 -ajoympäristö, joka asennettiin etukäteen dns/-skriptien TypeScript-uudistusta varten. Toistaiseksi mikään palvelu ei käytä sitä.
+
+**Miten toimii:**
+
+- Asennus NodeSourcen omasta apt-reposta; lähde, avain, pinnaus ja automaattinen päivityslupa ovat repossa kansiossa dns/apt/.
+- Debianin oma nodejs ohitetaan: NodeSourcen paketille on asetettu prioriteetti 600.
+- Päivitykset tulevat automaattisesti unattended-upgradesilla.
+
+**Jos kaatuu:** TypeScript-vaiheet (deployin `node --check` ym.) eivät toimi; nykyiset bash-skriptit eivät tarvitse sitä.
+
 ## 3. Komennot
 
 ### Tilit, käyttäjät ja profiilit
@@ -230,7 +242,7 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 
 ### manifest ja links
 
-- **`dns/manifest`:** kertoo, minne repon tiedostot menevät palvelimella. Rivi: `repo-polku|palvelimen polku|omistaja:ryhmä|oikeudet|jälkitoimi`. Jälkitoimet: `none`, `reload:<palvelu>`, `restart:<palvelu>`, `ufw-reload`, `daemon-reload`, `gravity`, `pihole-config`.
+- **`dns/manifest`:** kertoo, minne repon tiedostot menevät palvelimella. Rivi: `repo-polku|palvelimen polku|omistaja:ryhmä|oikeudet|jälkitoimi`. Jälkitoimet: `none`, `reload:<palvelu>`, `restart:<palvelu>`, `ufw-reload`, `daemon-reload`, `gravity`, `pihole-config`, `apt-install:<paketti>` (esim. nodejs NodeSource-reposta).
 - **`dns/links`:** komentolinkit. Rivi: `/usr/local/bin/<komento>|<skriptin polku>`. Deploy luo puuttuvat linkit.
 
 ### file-check
@@ -251,7 +263,7 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 3. Kopioi muuttuneet tiedostot, asettaa oikeudet ja tallentaa korvatut tiedostot kansioon `/var/lib/nxd-deploy/prev`.
 4. Tarkistaa asetukset: `caddy adapt`, `dnsdist --check-config`, `unbound-checkconf`, `sshd -t`.
 5. Jos tarkistus epäonnistuu: palauttaa vanhat tiedostot, eikä mitään käynnistetä uudelleen.
-6. Muuten: lataa tai käynnistää muuttuneet palvelut uudelleen, luo linkit ja kirjaa ajon.
+6. Muuten: ajaa jälkitoimet (apt-install ajaa apt-get updaten ja apt-get installin), lataa tai käynnistää muuttuneet palvelut uudelleen, luo linkit ja kirjaa ajon.
 
 Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komennolla `git revert` (historiaa ei saa muuttaa, koska deploy päivittää `main`-haaran vain eteenpäin).
 

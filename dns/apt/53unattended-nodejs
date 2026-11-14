@@ -1,0 +1,5 @@
+// nodejs comes from the NodeSource repo (dns/apt/nodejs.list); let unattended-upgrades
+// install its updates too (that repo carries only nodejs and nsolid; nsolid is not installed)
+Unattended-Upgrade::Origins-Pattern {
+        "site=deb.nodesource.com,component=main";
+};

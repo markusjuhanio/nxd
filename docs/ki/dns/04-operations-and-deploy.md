@@ -14,6 +14,10 @@ related_files:
   - dns/apt/dnsdist-21.list
   - dns/apt/dnsdist-21.pref
   - dns/apt/52unattended-dnsdist
+  - dns/apt/nodejs.list
+  - dns/apt/nodejs.pref
+  - dns/apt/nodesource-pub.asc
+  - dns/apt/53unattended-nodejs
 ---
 
 # Operations, Deploy, Schedules & Disaster Recovery
@@ -26,7 +30,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 - **Workflow**: Local edit -> `git push` -> SSH to `mini` -> run `deploy` -> interactive diff inspection -> confirm -> `file-check accept` -> `check`.
 - **Manifest File ([`dns/manifest`](../../../dns/manifest))**:
   - Schema: `repo-path | target-path | owner:group | permissions | post-action`
-  - Valid `post-action` types: `none`, `daemon-reload`, `ufw-reload`, `reload:<service>`, `restart:<service>`.
+  - Valid `post-action` types: `none`, `daemon-reload`, `ufw-reload`, `reload:<service>`, `restart:<service>`, `gravity`, `pihole-config`, `apt-install:<package>`.
 - **Symlink Map ([`dns/links`](../../../dns/links))**:
   - Schema: `/usr/local/bin/<command> | <target-path>`
   - Exposes scripts as system-wide CLI tools without PATH pollution.
@@ -39,7 +43,8 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
      - unbound: `unbound-checkconf`
      - SSH: `sshd -t`
   4. `FAIL_ACTION`: If any linter fails, `deploy` halts, restores previous files from `/var/lib/nxd-deploy/prev`, and exits with error code before restarting daemons.
-- **Package Sources**: dnsdist 2.1 comes from the PowerDNS repo (`deb [signed-by=…] http://repo.powerdns.com/debian trixie-dnsdist-21`, `dns/apt/dnsdist-21.list`), pinned priority 600 over Debian's (`dns/apt/dnsdist-21.pref`); auto-updates via `unattended-upgrades` (`dns/apt/52unattended-dnsdist`).
+- **Package Sources**: dnsdist 2.1 comes from the PowerDNS repo (`deb [signed-by=…] http://repo.powerdns.com/debian trixie-dnsdist-21`, `dns/apt/dnsdist-21.list`), pinned priority 600 over Debian's (`dns/apt/dnsdist-21.pref`); auto-updates via `unattended-upgrades` (`dns/apt/52unattended-dnsdist`). Node.js 26 comes from the NodeSource repo (`deb [signed-by=/etc/apt/keyrings/nodesource-pub.asc] https://deb.nodesource.com/node_26.x nodistro main`, `dns/apt/nodejs.list`), pinned priority 600 over Debian's by repo host (`dns/apt/nodejs.pref`, `Pin: origin deb.nodesource.com` — `Pin: origin` matches the site hostname, not the Release `Origin:` field, which is `. nodistro`); auto-updates via `unattended-upgrades` (`dns/apt/53unattended-nodejs`, `site=deb.nodesource.com,component=main`). The NodeSource public key is `dns/apt/nodesource-pub.asc` → `/etc/apt/keyrings/nodesource-pub.asc` (fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`, verified against the repo's `InRelease` at S1a).
+- **Apt install action**: manifest post-action `apt-install:<package>` runs `apt-get update && apt-get install -y <package>` in the actions loop (`deploy.sh`); the four nodejs apt files carry it so Node exists at the end of the deploy that introduces it. A failed install is not retried by the next deploy (the apt files are already copied, so the manifest diff is empty and `deploy` reports "in sync"); finish it by hand with `apt-get update && apt-get install -y <package>` — sources, pin and key are already in place. No `node` call exists yet — the `node --check`/major checks are S1b of the TS migration (`docs/plans/ts-core.md`).
 
 ## 2. Retention Windows & Automated Schedules
 
@@ -75,7 +80,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Midnight (00:00) | `logrotate` | Cron | Flushes Pi-hole plaintext logs. |
 | Four times daily (05:40, 11:40, 17:40, 23:40) | `pihole -g` | Cron (`/etc/cron.d/nxd`) | Pulls upstream blocklist feeds every 6 hours (Hagezi updates several times a day). |
 | Nightly (~03:30) | `backup-disk.timer` | Systemd timer | Generates asymmetric `age` encrypted backup to USB disk. |
-| Nightly (06:00-07:00)| `unattended-upgrades`| Systemd timer | Installs Debian security patches automatically; also dnsdist updates from the PowerDNS repo (`origin=PowerDNS,codename=trixie-dnsdist-21`, allowed by `dns/apt/52unattended-dnsdist`). `update-check.sh` covers only Caddy and Pi-hole — dnsdist has no `check` update warning. |
+| Nightly (06:00-07:00)| `unattended-upgrades`| Systemd timer | Installs Debian security patches automatically; also dnsdist updates from the PowerDNS repo (`origin=PowerDNS,codename=trixie-dnsdist-21`, allowed by `dns/apt/52unattended-dnsdist`) and nodejs updates from NodeSource (`site=deb.nodesource.com,component=main`, allowed by `dns/apt/53unattended-nodejs`). `update-check.sh` covers only Caddy and Pi-hole — dnsdist and nodejs have no `check` update warning. |
 | Nightly (23:55) | `log2ram` | Systemd timer | Flushes RAM log disk to physical storage. |
 | Sunday 04:00 | `sync-dnsdist-cert` | Cron | Copies renewed Let's Encrypt certificates to dnsdist; restarts. |
 | Sunday 04:30 | `update-all-profiles` | Cron | Re-renders all iOS `.mobileconfig` profiles. |
@@ -121,19 +126,22 @@ sudo cp -a etc opt srv usr var /
 sudo systemctl daemon-reload
 ```
 
-### 3. Restore Pi-hole Teleporter
+### 3. Install Node.js
+Backups taken after Node was added carry the NodeSource repo in `etc/apt` (list, pin, key), so `sudo apt-get update && sudo apt-get install -y nodejs` installs Node 26 (`node --version` → v26.x). Older backups lack it: copy `dns/apt/nodejs.list`, `nodejs.pref` and `nodesource-pub.asc` from the repo clone to `/etc/apt/sources.list.d/`, `/etc/apt/preferences.d/` and `/etc/apt/keyrings/` first and check the key fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`. Node is needed before `deploy` can run the TS checks (S1b on).
+
+### 4. Restore Pi-hole Teleporter
 ```bash
 sudo pihole-FTL --teleporter /path/to/teleporter-backup.zip
 sudo pihole -g
 # settings from dns/pihole/settings are applied by deploy (action pihole-config)
 ```
 
-### 4. Rebuild Custom Caddy
+### 5. Rebuild Custom Caddy
 ```bash
 sudo /opt/nxd/dns/scripts/system/update-caddy.sh
 ```
 
-### 5. Enforce Permissions & Reload Services
+### 6. Enforce Permissions & Reload Services
 ```bash
 sudo chown -R root:_dnsdist /opt/nxd/dns/data
 sudo chmod 750 /opt/nxd/dns/data
@@ -142,7 +150,7 @@ sudo sync-dnsdist-cert
 sudo ufw reload
 ```
 
-### 6. Health Verification
+### 7. Health Verification
 ```bash
 check
 # Success output: ALL OK

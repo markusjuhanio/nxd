@@ -14,12 +14,13 @@ Verified this session (file read or command output):
 
 - `dns/` has 64 shell files: 52 scripts under `dns/scripts/{check,system,users}` (7, 19, 26), 11 files under `dns/scripts/lib` (9 sourced `.inc`, 2 `.sh`), `dns/deploy.sh`; 2,573 lines of bash (`wc -l`).
 - Callers outside the scripts: `dns/links` (39 `/usr/local/bin` commands, lines 1–39; 33 `/usr/local/sbin/*.sh|*.inc` links, lines 40–72; `deploy` → `/opt/nxd/repo/dns/deploy.sh`, line 73), `dns/cron/nxd:1-7,9` (line 8 is `pihole -g`), `dns/systemd/backup-disk.service:6`, `dns/systemd/save-admin-log.service:6-7`, internal calls through `/usr/local/sbin/*.sh` (e.g. `add-account.sh:32`, `add-user.sh:29-31`, `del-user.sh:15`).
-- Deploy copies `dns/scripts/` as a dir entry (`dns/manifest:2`) with `rsync -rlpc --backup` and no `--delete` (`deploy.sh:76`), and only creates or repoints links, never removes them (`deploy.sh:120-123`). Files removed from the repo therefore stay on the server.
+- Deploy copies `dns/scripts/` as a dir entry (`dns/manifest:2`) with `rsync -rlpc --backup` and no `--delete` (`deploy.sh:76`), and only creates or repoints links, never removes them (`deploy.sh:121-124`). Files removed from the repo therefore stay on the server.
 - Deploy re-executes itself from the repo after `git fetch` (`deploy.sh:20-23`) and checks every `*.sh` with `bash -n` (`deploy.sh:53-55`).
 - `check`, `details`, `live` and `public-page` are documented commands (`docs/ki/dns/05-monitoring-and-cli.md:32-38`, `:147`) but the short names have no `/usr/local/bin` line in `dns/links`; only the files are linked under sbin (`links:45`, `links:46`, `links:55`; `live.sh` not at all). How the short names are bound is not in the repo.
 - The backup list (`backup-infra.sh:23-31`) lacked `etc/apt/sources.list.d`, `etc/apt/preferences.d` and `etc/apt/keyrings`; step S-1 adds them (Q19, decided before S0). Backups older than S-1 still need the dnsdist key fetched by hand (`docs/manual/05-recovery.md:65`).
 - The Pi-hole API password was passed to `jq`/`curl` argv (`why.sh`, `pihole-client.sh`) — fixed pre-S0 (env + stdin); the TS core keeps secrets out of argv.
 - Node on the Mac: fnm 1.39.0 + Node v26.13.1 already installed (verified 2026-11-13); `.node-version`, `package.json`, `tsconfig.json`, `core/`, `tests/` landed at S0.
+- NodeSource apt (verified 2026-11-14 for S1a, fetched live): repo `https://deb.nodesource.com/node_26.x`, suite `nodistro`, component `main` (current manual-install doc uses deb822 `.sources`; the repo keeps the equivalent one-line `.list`); `InRelease` fields `Origin: . nodistro`, `Label: . nodistro`, `Suite/Codename: nodistro` — no usable `origin=`/`codename=` for unattended-upgrades, so the UU rule matches `site=deb.nodesource.com,component=main`; repo carries only `nodejs` (`26.13.1-1nodesource1` latest) and `nsolid`; `nodejs` Depends = `libatomic1 libc6 libgcc1 libstdc++6 python3 ca-certificates`, ships `/usr/bin/node`, bundles npm/npx (unused), `Provides`/`Conflicts: npm`; key `https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key` → fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`, `gpg --verify` of the repo `InRelease` = good signature.
 - nodejs.org (fetched 2026-11-13): v26 "Lithium" and v24 "Krypton" are LTS, v22 LTS, v20 EOL (2026-03-24), v27 Alpha. Type stripping is stable since v24.12.0 / v25.2.0 and on by default; it runs only erasable syntax (no `enum`, runtime `namespace`, parameter properties, import aliases), ignores `tsconfig.json`, refuses `.ts` under `node_modules`, and decides ESM/CJS like `.js` (`"type": "module"` in the nearest `package.json`). Recommended `tsconfig`: TypeScript ≥ 5.8, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `module: nodenext`, `noEmit`.
 - `node:sqlite` is stability 1.2 "Release candidate" in the v26 docs.
 - S0 CHECK results on the Mac (Node v26.13.1, 2026-11-13): `node --check file.ts` accepts `.ts`; `node --test` discovers `tests/**/*.test.ts` with no flags; a `.ts` entry reached through a symlink runs with type stripping; a standalone `.mts` in `/tmp` without `package.json` runs. Shebang: `/usr/bin/node` does NOT exist on the Mac (fnm install) → entry points use `#!/usr/bin/env node`, which works on both Mac fnm and the server's `/usr/bin/node`.
@@ -28,7 +29,7 @@ Unsure (to check in the step that needs it):
 
 - How `check`, `details`, `live`, `public-page` are bound on `mini`. CHECK: `ssh mini 'type check details live public-page'` EXPECT: alias, function or file path for each.
 - Debian 13's own `nodejs` version. CHECK on `mini`: `apt-cache policy nodejs` EXPECT: a 20.x candidate (would rule it out: upstream EOL, no default type stripping).
-- NodeSource: repo line for Node 26 on trixie, key URL and fingerprint, origin name for unattended-upgrades. CHECK: NodeSource's current install docs before step S1a; never from memory.
+- NodeSource repo details: resolved at S1a (2026-11-14) — see the NodeSource apt fact above.
 - Node 26 and 24 end-of-life dates. CHECK: the "Details" link per version on nodejs.org/en/about/previous-releases.
 - `sudo` drops `NODE_OPTIONS` (env_reset). CHECK on `mini`: `sudo sudo -V | sed -n '/preserve/,/^$/p'` EXPECT: `NODE_OPTIONS` not listed.
 
@@ -40,7 +41,7 @@ TS target keeps the path with `.ts` (so `dns/links` changes only the extension);
 
 | Script | Lines | Called by | TS target | Notes |
 |---|---|---|---|---|
-| `deploy.sh` | 127 | `links:73`, owner | `dns/deploy.ts` | migrated last (S11). Keeps status/dry-run/commit modes, manifest/links formats, `prev` restore, linters. New: `node --check` instead of `bash -n`, Node major check, `apt-install:<pkg>` action, delete-with-backup for dir entries, removal of stale links (Q13, Q14). Re-exec of the fetched version becomes a child `node` run of the repo's `deploy.ts`; a checked-out pre-TS commit has only `deploy.sh` (see Limits). |
+| `deploy.sh` | 128 | `links:73`, owner | `dns/deploy.ts` | migrated last (S11). Keeps status/dry-run/commit modes, manifest/links formats, `prev` restore, linters. New: `node --check` instead of `bash -n`, Node major check, `apt-install:<pkg>` action, delete-with-backup for dir entries, removal of stale links (Q13, Q14). Re-exec of the fetched version becomes a child `node` run of the repo's `deploy.ts`; a checked-out pre-TS commit has only `deploy.sh` (see Limits). |
 
 ### dns/scripts/lib (all become core except `live-sec.inc`; none keeps a CLI)
 
@@ -213,13 +214,13 @@ stream(argv: string[], opts: StreamOptions): StreamHandle
 
 | Where | How (recommended, Q3–Q6) | Pin |
 |---|---|---|
-| Server, normal | NodeSource apt repo for one major, files in the repo like dnsdist: `dns/apt/nodejs.list`, `dns/apt/nodejs.pref` (`Pin: version 26.*`, priority over Debian), `dns/apt/5Xunattended-nodejs`, the public key `dns/apt/nodesource-pub.asc` (fingerprint written in the plan and checked by the owner) | major by repo + pref; patch updates by unattended-upgrades |
+| Server, normal | NodeSource apt repo for one major, files in the repo like dnsdist: `dns/apt/nodejs.list` (`node_26.x nodistro`), `dns/apt/nodejs.pref` (`Pin: origin deb.nodesource.com`, priority 600 — origin pin, not `version 26.*`, so a future Debian 26.x cannot tie/win; decided at S1a), `dns/apt/53unattended-nodejs` (`site=deb.nodesource.com,component=main`), the public key `dns/apt/nodesource-pub.asc` (fingerprint `6F71…E0B4`, verified against the repo's `InRelease` at S1a) | major by repo + pref; patch updates by unattended-upgrades |
 | Server, deploy check | `deploy.ts` (and `node --version` in the bash deploy from S1b on) refuses when the major differs from `package.json` engines | |
 | Every script | `core/node.ts` guard at start | |
 | Mac | fnm (installed with `brew install fnm`), version from the repo `.node-version`; interactive shells via `fnm env`, non-interactive runs via `fnm exec --using=.node-version -- node <file>` | `.node-version` |
 | Repo | `.node-version`, `package.json` `engines` | |
 
-The major appears in 6 places (apt pref, apt list, engines, `.node-version`, `core/node.ts`, docs) → one Repo checklist line.
+The major appears in 5 places (apt list, engines, `.node-version`, `core/node.ts`, docs) → one Repo checklist line.
 
 Fresh server (before any TS tool can run, so typed by the owner as in `05-recovery.md:65` today):
 
@@ -234,7 +235,7 @@ Mac fresh (Mac lost): `brew install fnm`, clone the repo, `fnm install` in the r
 ## Deploy, backup and restore without bash
 
 - **Deploy**: `deploy.ts` runs as root through `elevate.ts`, keeps the manifest and links formats, the `prev` snapshot and the automatic restore on a failed linter. Checks before copying: `node --check` on every `.ts` under `dns/` and `core/` (pending the CHECK above), `visudo -cf`, list and Pi-hole settings patterns (`deploy.sh:61-70`), Node major. New (Q13, Q14): a dir entry deletes files that left the repo, after copying them to `prev`; symlinks in `/usr/local/{bin,sbin}` that point into `/opt/nxd/` and are not in `dns/links` are removed and each one printed; `apt-install:<pkg>` action. Every removal is printed before the `(y/n)` prompt (ACTION-SAFE).
-- **Switch-over (S11)**: commit adds `deploy.ts` and points `links:73` at it while `deploy.sh` still exists. The owner runs `deploy` once: bash deploy copies, then repoints the link at its end (`deploy.sh:122`). `deploy status` afterwards runs the TS version. `deploy.sh` is removed in S12 by the TS deploy.
+- **Switch-over (S11)**: commit adds `deploy.ts` and points `links:73` at it while `deploy.sh` still exists. The owner runs `deploy` once: bash deploy copies, then repoints the link at its end (`deploy.sh:123`). `deploy status` afterwards runs the TS version. `deploy.sh` is removed in S12 by the TS deploy.
 - **Backup**: `backup-infra.ts` (manual gpg, automatic age) and `backup-disk.ts` (mount, run, prune > 7 days, `backup.status`) keep paths, file names, status file formats (`backup.status`, `manual-backup.status`) and the "passphrase only at gpg's prompt" rule. Pipes are child-to-child streams (`tar` stdout → `age`/`gpg` stdin), no shell.
 - **Restore test**: `restore-test.ts` on the Mac, same PASS/FAIL/INFO lines and consumer citations, migrated in the same step as backup-infra (Repo checklist coupling).
 - **Restore runbook**: still owner-typed commands (`age -d … | tar xz`, `cp -a`), which are typed shell commands, not scripts. Changes: Node install step first; `restore-test` command line; deploy without link on a fresh clone.
@@ -258,7 +259,7 @@ Each step: one commit on `main`, one `deploy` (then `file-check accept` → `che
 | S-1 | backup apt dirs (pre-S0, plan `.agents/plans/2026-11-13-backup-apt-dirs.md`): `etc/apt/{sources.list.d,preferences.d,keyrings}` in `backup-infra.sh`, `restore-test.sh` info lines, KI-04 + `docs/manual/05-recovery.md` | `deploy`; `sudo backup-infra`; `restore-test` on the new .gpg | backups |
 | S0 | Mac only: fnm + Node from `.node-version`, `package.json`, lock file, `tsconfig.json`, `.node-version`, `core/pure`, `core/exec.ts`, `core/node.ts`, test setup; conventions Local checks | none (deploy: not needed) | none |
 | S0b | Mac only: Prettier + ESLint devDeps (`typescript-eslint` type-checked + `eslint-plugin-perfectionist` + `eslint-config-prettier`), `eslint.config.js`, `.prettierrc.json`, `.prettierignore`, `.vscode/`; conventions Rules style bullets + Local checks format/lint commands (plan `.agents/plans/2026-11-13-s0b-format-lint.md`) | none (deploy: not needed) | none |
-| S1a | Node on the server, apt only: `dns/apt/` Node files in the manifest and the `apt-install:nodejs` action in `deploy.sh`. No `node` call anywhere yet: bash deploy's checks run before copying (`deploy.sh:53-70`) and actions after it (`deploy.sh:107-118`), so Node exists only at the end of this run | `deploy`; `node --version` | none (apt) |
+| S1a | Node on the server, apt only: `dns/apt/` Node files in the manifest and the `apt-install:nodejs` action in `deploy.sh`. No `node` call anywhere yet: bash deploy's checks run before copying (`deploy.sh:53-70`) and actions after it (`deploy.sh:107-119`), so Node exists only at the end of this run | `deploy`; `node --version` | none (apt) |
 | S1b | `node --check` and the Node major check in `deploy.sh` pre-flight; manifest lines for `core/` and `package.json` | `deploy` | none |
 | S2 | read-only commands: `commands`, `show-users`, `show-user`, `show-account(s)`, `show-profile`, `who-ecs`, `show-domains`, `usage`, `check-ports`, `reset-logs`, `debug-log` | each command once, compare with `.sh` | none |
 | S3 | jobs without service impact: `trim-stats`, `trim-caddy-log`, `public-stats`, `update-check`, `save-admin-log`, `file-check` (cron and systemd paths in the same commit) | run each once by path; `check` | log retention: verify next hour |
@@ -282,15 +283,15 @@ Docs for each step go into that step's commit (KI module first, then owner docs 
 
 | File | Change | Step |
 |---|---|---|
-| `docs/ki/conventions.md` | Project: `dns/` = TypeScript (Node 26) + Lua + config; core as shared code. Rules: execFile-only rule, no runtime deps, secrets not in argv/env. Local checks: `npm ci`, `npx tsc --noEmit`, `node --test`, `node --check`; drop `bash -n`/`shellcheck` at S12; Never run: `deploy.ts` and entry points as before. Threat model: replace the `set -e` line with the TS error convention. Repo checklist: rename `commands.sh`/`backup-infra.sh`/`restore-test.sh` lines; add Node major (6 places), `users.lua` line format shared by core writer, dnsdist parser and remaining bash readers, file-check first line read by check, sbin link kept while a bash caller exists, tests outside deployed dirs, standalone `collect-evidence.mts` imports nothing | S0, then each step |
+| `docs/ki/conventions.md` | Project: `dns/` = TypeScript (Node 26) + Lua + config; core as shared code. Rules: execFile-only rule, no runtime deps, secrets not in argv/env. Local checks: `npm ci`, `npx tsc --noEmit`, `node --test`, `node --check`; drop `bash -n`/`shellcheck` at S12; Never run: `deploy.ts` and entry points as before. Threat model: replace the `set -e` line with the TS error convention. Repo checklist: rename `commands.sh`/`backup-infra.sh`/`restore-test.sh` lines; add Node major (5 places), `users.lua` line format shared by core writer, dnsdist parser and remaining bash readers, file-check first line read by check, sbin link kept while a bash caller exists, tests outside deployed dirs, standalone `collect-evidence.mts` imports nothing | S0, then each step |
 | `docs/ki/dns/06-conventions.md` | rewrite: TS entry point shape, elevation, validation in `core/pure/validate.ts`, registration (manifest/links, exec bit, shebang), Mac-side exceptions | S2, S10, S12 |
 | `docs/ki/dns/04-operations-and-deploy.md` | deploy engine, package sources (NodeSource), schedules table paths, backup, runbook §4 (Node first) | S1a, S1b, S3, S4a–S4e, S9, S11 |
 | `docs/ki/dns/05-monitoring-and-cli.md`, `01`, `02`, `03`, `README.md` | `related_files` and script paths (lines with `.sh`, `.inc` or `bash`: 26, 1, 15, 6, 1); `05` line 81 also says collect-evidence is never deployed, which is wrong today (`dns/manifest:2` copies all of `dns/scripts/`) → corrected in S10 | per step |
 | new `docs/ki/core/` (or in dns, Q20) + `docs/ki/README.md` | core modules, rules for root code | S0 |
 | `docs/plans/api-v1.md` | `api-ctl` becomes TS calling core directly; "validated again in bash" → core; open question 4 answered here | S0 |
 | `~/agent-setup/skills/scan-infra/SKILL.md` | `*.sh`/`deploy.sh`/`bash -n` → TS files, execFile rule | S12 |
-| `docs/manual/01-manual.md` | component summary: Node (S1a); sections `collect-evidence.sh` (`sudo bash`, lines 241-245, S10), `deploy: tarkistus ja palautus` (`bash -n`, line 250, S1b/S11), `ovh-dyn.sh` (line 263, S4b), `SafeSearch-päivitys` (line 271, S4a) | per step |
-| `docs/manual/02-reference.md` | Komennot (paths), Tiedostot, Repo ja deploy (`bash -n` text at line 594), schedules | per step |
+| `docs/manual/01-manual.md` | component summary: Node (S1a); sections `collect-evidence.sh` (`sudo bash`, lines 253-257, S10), `deploy: tarkistus ja palautus` (`bash -n`, line 262, S1b/S11), `ovh-dyn.sh` (line 275, S4b), `SafeSearch-päivitys` (line 283, S4a) | per step |
+| `docs/manual/02-reference.md` | Komennot (paths), Tiedostot, Repo ja deploy (`bash -n` text at line 596), schedules | per step |
 | `docs/manual/03-troubleshooting.md` | 1 hit | when touched |
 | `docs/manual/04-incident.md` | collect-evidence command (`sudo node /tmp/collect-evidence.mts`) | S10 |
 | `docs/manual/05-recovery.md` | Node before restore, `restore-test` command, fresh-clone deploy | S1a, S9, S11 |

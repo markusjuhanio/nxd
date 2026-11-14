@@ -1,3 +1,38 @@
+## [2026-11-14 11:21] [nxd] [main] ts-core S1a: Node 26 via NodeSource apt
+
+**Objective & Rationale**: Step S1a of `docs/plans/ts-core.md` — put Node.js 26 on `mini` through a repo-managed NodeSource APT setup so later steps can run TypeScript; `deploy` gains a generic `apt-install:<pkg>` post-action.
+
+**Implementation Plan Summary**:
+- 4 new `dns/apt/` files (nodejs.list `node_26.x`/`nodistro`, nodesource-pub.asc, nodejs.pref origin-pin 600, 53unattended-nodejs `site=`/`component=`), 4 manifest rows, one `deploy.sh` case arm; docs: KI-04, conventions, core KI, ts-core plan, Finnish manual.
+
+**Walkthrough Summary**:
+- Live-checked NodeSource repo before writing: `dists/nodistro/InRelease` exists (`Origin/Label . nodistro`, `Components: main`), Packages = nodejs+nsolid only (latest 26.13.1-1nodesource1); key fingerprint `6F71…E0B4` and InRelease signature verified in a temp GNUPGHOME.
+- verify-changes, 4 rounds: r1 6 low (stale restore-test.sh citations, core-KI pin list, ts-core facts, 3 Finnish) — all fixed; r2 1 medium + 1 low (failed apt-install never retried → documented manual recovery + rerun hint; "6 places"→5) — fixed; r3 1 low (message named only install, not update) — fixed; r4 0 findings.
+- shellcheck not installed on the Mac (earlier "exit 1" was command-not-found); `bash -n`, prettier, `tsc` pass.
+
+**Evidence**:
+- Verified: `bash -n` deploy.sh + restore-test.sh; prettier check; `tsc --noEmit`; gpg fingerprint/signature; live NodeSource Release/Packages fetches; review report `.agents/reports/verification-findings.md` (0 findings, round 4).
+- Unverified: `apt-cache policy nodejs` on mini (Debian candidate), actual install, `node --version`, unattended-upgrades run — owner steps pending.
+
+**Execution Rules**: commit only after owner approval; server checks one at a time via HANDOFF; Node major pin lives in package.json engines, .node-version, core/node.ts, dns/apt/nodejs.list — change together.
+
+**Current Status / TODOs**:
+- [x] dns/apt files + manifest + deploy.sh action + all docs
+- [x] Local checks + verify-changes (4 rounds, clean)
+- [ ] Owner on mini: `apt-cache policy nodejs` (check Debian candidate), then `deploy` + `node --version`
+- [ ] Commit after owner approval
+
+**Blockers**: None (server verification pending owner)
+
+**Files Modified**: dns/deploy.sh, dns/manifest, dns/scripts/system/restore-test.sh, dns/apt/{nodejs.list,nodejs.pref,nodesource-pub.asc,53unattended-nodejs}, docs/ki/{conventions.md,core/01-shared-core.md,dns/04-operations-and-deploy.md}, docs/manual/{01-manual,02-reference,05-recovery,06-technologies}.md, docs/plans/ts-core.md
+**Plan**: `.agents/plans/2026-11-14-s1a-node-apt.md`
+**Git Context**: main — uncommitted changes, no commits this session
+
+**Verification Status**: Verified - No Issues (verify-changes, 4 rounds, final 0 findings)
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-14 08:38] [nxd] [main] agent-setup: HANDOFF and PLAN-CHAT paragraph format
 
 **Objective & Rationale**: Owner-approved fix: chat template formatting — Status is its own paragraph, all labels between Status and the question form one paragraph with markdown hard breaks (two trailing spaces), the question its own paragraph.

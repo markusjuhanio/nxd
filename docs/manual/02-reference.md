@@ -496,7 +496,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | ~00–01 | ylläpitolokit kiertyvät | systemd: `logrotate.timer` |
 | ~03:30 | salattu varmuuskopio USB-levylle | systemd: `backup-disk.timer` |
 | 05:40, 11:40, 17:40 ja 23:40 | estolistat päivittyvät (gravity) | cron: `pihole -g` |
-| ~06–07 | Debianin tietoturvapäivitykset | unattended-upgrades |
+| ~06–07 | tietoturvapäivitykset (Debianin omat sekä dnsdistin ja nodejsin omat repot) | unattended-upgrades |
 | 07:15 | Caddyn ja Pi-holen uusimmat versiot (`/var/lib/nxd-updates/status`, `check` näyttää) | cron: `update-check.sh` |
 | 23:55 | RAM-lokit kopioidaan levylle | log2ram |
 | su 04:00 | varmenteen kopio dnsdistille | cron: `sync-dnsdist-cert` |
@@ -554,6 +554,8 @@ Palvelimen asetukset ja skriptit versioidaan yksityisessä GitHub-repossa `nxd`.
 
 - `dns/system/` → sudoers-, logrotate- ja tmpfiles-tiedostot
 
+- `dns/apt/` → `/etc/apt` (ulkoiset repot: dnsdistin PowerDNS- ja nodejsin NodeSource-lähde, avain, pinnaus ja unattended-sallinta)
+
 - `dns/cron/nxd` → `/etc/cron.d/nxd` (ajastukset; ne eivät ole enää rootin crontabissa)
 
 - `dns/config.env`, `dns/backup-recipient.txt` → `/opt/nxd/dns/` (domain ja varmuuskopion julkinen avain)
@@ -564,7 +566,7 @@ Palvelimen asetukset ja skriptit versioidaan yksityisessä GitHub-repossa `nxd`.
 
 ### Manifest ja linkit
 
-Jokainen manifestin rivi on muotoa `repo-polku|palvelimen polku|omistaja:ryhmä|oikeudet|jälkitoimi`. Kansion oikeuksina on `dir`. Jälkitoimi on `none`, `daemon-reload`, `ufw-reload`, `reload:<palvelu>` tai `restart:<palvelu>`. Jälkitoimi gravity ajaa pihole -g (omat estolistat). Jälkitoimi `pihole-config` ajaa jokaiselle tiedoston `dns/pihole/settings` riville `pihole-FTL --config <avain> <arvo>`; deploy tarkistaa ensin rivien muodon. Systemd-tiedostoille `deploy` päättelee itse lataus- ja uudelleenkäynnistystoimet.
+Jokainen manifestin rivi on muotoa `repo-polku|palvelimen polku|omistaja:ryhmä|oikeudet|jälkitoimi`. Kansion oikeuksina on `dir`. Jälkitoimi on `none`, `daemon-reload`, `ufw-reload`, `reload:<palvelu>` tai `restart:<palvelu>`; muita ovat `gravity`, `pihole-config` ja `apt-install:<paketti>` (`apt-get update` ja `apt-get install -y <paketti>`). Jälkitoimi gravity ajaa pihole -g (omat estolistat). Jälkitoimi `pihole-config` ajaa jokaiselle tiedoston `dns/pihole/settings` riville `pihole-FTL --config <avain> <arvo>`; deploy tarkistaa ensin rivien muodon. Systemd-tiedostoille `deploy` päättelee itse lataus- ja uudelleenkäynnistystoimet.
 
 Tiedosto `dns/links` listaa komentolinkit (`/usr/local/bin/<komento>|<kohde>`). `deploy` luo puuttuvat linkit. Uusi komento tarvitsee siis skriptin lisäksi rivin linkkilistaan; uusi hallittu tiedosto tarvitsee rivin manifestiin.
 
@@ -591,7 +593,7 @@ Palvelimella ei muokata hallittuja tiedostoja suoraan. Jos niin käy, `deploy st
 | `deploy dry-run` | hakee uusimman version ja näyttää muutokset, mutta ei muuta palvelinta |
 | `deploy <commit>` | ottaa käyttöön vanhan version (palautus); seuraava `deploy` palaa takaisin `main`-haaraan |
 
-Käyttöönotossa `deploy` toimii näin: se vertaa jokaista manifestin tiedostoa palvelimen vastaavaan (sisältö, oikeudet ja omistaja), tarkistaa kaikkien skriptien syntaksin (`bash -n`) ja sudoers-tiedostot (`visudo -cf`), ennen kuin mitään kopioidaan, ja tallentaa ylikirjoitettavat tiedostot kansioon `/var/lib/nxd-deploy/prev`. Kopioinnin jälkeen se tarkistaa asetukset: Caddy `caddy adapt`, dnsdist `--check-config`, unbound `unbound-checkconf`, sshd `sshd -t`. Jos jokin tarkistus epäonnistuu, deploy pysähtyy, palauttaa tiedostot automaattisesti `/var/lib/nxd-deploy/prev` -kansiosta eikä käynnistä mitään uudelleen. Muuten se lataa systemd:n uudelleen ja käynnistää tai lataa uudelleen vain ne palvelut, joita muutos koski. Lopuksi se luo puuttuvat komentolinkit, kirjaa ajon tiedostoon `/var/log/nxd-deploy.log` ja tallentaa käyttöönotetun commitin (`/var/lib/nxd-deploy/last`).
+Käyttöönotossa `deploy` toimii näin: se vertaa jokaista manifestin tiedostoa palvelimen vastaavaan (sisältö, oikeudet ja omistaja), tarkistaa kaikkien skriptien syntaksin (`bash -n`) ja sudoers-tiedostot (`visudo -cf`), ennen kuin mitään kopioidaan, ja tallentaa ylikirjoitettavat tiedostot kansioon `/var/lib/nxd-deploy/prev`. Kopioinnin jälkeen se tarkistaa asetukset: Caddy `caddy adapt`, dnsdist `--check-config`, unbound `unbound-checkconf`, sshd `sshd -t`. Jos jokin tarkistus epäonnistuu, deploy pysähtyy, palauttaa tiedostot automaattisesti `/var/lib/nxd-deploy/prev` -kansiosta eikä käynnistä mitään uudelleen. Muuten se ajaa jälkitoimet: `apt-install:<paketti>` suorittaa `apt-get update` ja `apt-get install -y <paketti>` (käytössä nodejsin NodeSource-asennuksessa), minkä lisäksi systemd ladataan uudelleen ja vain muuttuneet palvelut käynnistetään tai ladataan uudelleen. Lopuksi se luo puuttuvat komentolinkit, kirjaa ajon tiedostoon `/var/log/nxd-deploy.log` ja tallentaa käyttöönotetun commitin (`/var/lib/nxd-deploy/last`).
 
 Palomuurisääntöjen (`ufw`) muutokset ladataan komennolla `ufw reload`. Jos lataus epäonnistuu, edelliset säännöt palautetaan.
 
@@ -679,6 +681,7 @@ Suoraan ajettavat skriptit: `sudo /opt/nxd/dns/scripts/system/ovh-dyn.sh` (DynHo
 | `/etc/logrotate.d/pihole`, `admin-audit` | lokien kierto |
 | `/etc/log2ram.conf` | RAM-lokit 256 MB |
 | `/etc/tmpfiles.d/dnsdist-stats.conf` | luo `/run/dnsdist` ja `/var/lib/nxd-stats` (`_dnsdist`, 0750) |
+| `/etc/apt/` (sources.list.d, preferences.d, keyrings, apt.conf.d) | ulkoiset repot: dnsdist (PowerDNS) ja nodejs (NodeSource); lähteet, avaimet, pinnaus ja automaattiset päivitykset |
 
 ### Muut
 

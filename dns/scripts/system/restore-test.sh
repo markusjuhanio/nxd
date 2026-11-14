@@ -55,9 +55,9 @@ fi
 shopt -s nullglob
 zips=("$ROOT"/*.zip)
 if [ ${#zips[@]} -ge 1 ]; then
-  if unzip -t "${zips[0]}" >/dev/null 2>&1 < /dev/null; then ok "teleporter zip (${#zips[@]} found)"; else bad "teleporter zip" "04-operations-and-deploy.md:124"; fi
+  if unzip -t "${zips[0]}" >/dev/null 2>&1 < /dev/null; then ok "teleporter zip (${#zips[@]} found)"; else bad "teleporter zip" "04-operations-and-deploy.md:132"; fi
 else
-  bad "teleporter zip" "04-operations-and-deploy.md:124"
+  bad "teleporter zip" "04-operations-and-deploy.md:132"
 fi
 
 # extract files.tgz for the path checks
@@ -81,20 +81,20 @@ for p in etc opt srv usr/local var/lib/caddy var/lib/admin-audit home/markus; do
 done
 
 # items named by restore steps
-need_dir "opt/nxd/dns/" "opt/nxd/dns" "manual/05-recovery.md:69"
-need_dir "opt/nxd/dns/data/" "opt/nxd/dns/data" "04-operations-and-deploy.md:137-138"
-need_file "opt/nxd/dns/data/users.lua" "opt/nxd/dns/data/users.lua" "04-operations-and-deploy.md:137-138"
-need_file "opt/nxd/dns/data/limits.lua" "opt/nxd/dns/data/limits.lua" "04-operations-and-deploy.md:137-138"
+need_dir "opt/nxd/dns/" "opt/nxd/dns" "manual/05-recovery.md:71"
+need_dir "opt/nxd/dns/data/" "opt/nxd/dns/data" "04-operations-and-deploy.md:144-148"
+need_file "opt/nxd/dns/data/users.lua" "opt/nxd/dns/data/users.lua" "04-operations-and-deploy.md:144-148"
+need_file "opt/nxd/dns/data/limits.lua" "opt/nxd/dns/data/limits.lua" "04-operations-and-deploy.md:144-148"
 need_file "opt/nxd/dns/backup-recipient.txt" "opt/nxd/dns/backup-recipient.txt" "backup-infra.sh:43"
 need_file "etc/caddy/Caddyfile" "etc/caddy/Caddyfile" "deploy.sh:101"
 need_dir "etc/pihole/" "etc/pihole" "manual/05-recovery.md:63"
 need_file "etc/dnsdist/dnsdist.conf" "etc/dnsdist/dnsdist.conf" "deploy.sh:103"
 need_dir "etc/unbound/" "etc/unbound" "deploy.sh:104"
-need_dir "etc/systemd/system/" "etc/systemd/system" "04-operations-and-deploy.md:119"
-need_dir "etc/ufw/" "etc/ufw" "manual/05-recovery.md:71"
-need_file "etc/ufw/before.rules" "etc/ufw/before.rules" "manual/05-recovery.md:71"
-need_file "etc/cron.d/nxd" "etc/cron.d/nxd" "manual/05-recovery.md:71"
-need_file "etc/resolv.conf" "etc/resolv.conf" "manual/05-recovery.md:71"
+need_dir "etc/systemd/system/" "etc/systemd/system" "04-operations-and-deploy.md:125-126"
+need_dir "etc/ufw/" "etc/ufw" "manual/05-recovery.md:73"
+need_file "etc/ufw/before.rules" "etc/ufw/before.rules" "manual/05-recovery.md:73"
+need_file "etc/cron.d/nxd" "etc/cron.d/nxd" "manual/05-recovery.md:73"
+need_file "etc/resolv.conf" "etc/resolv.conf" "manual/05-recovery.md:73"
 
 # caddy-side wildcard certs consumed by sync-dnsdist-cert.sh:6 — count only, never print names
 certdirs=("$ROOTFS/var/lib/caddy/.local/share/caddy/certificates/"*/*/)
@@ -114,10 +114,10 @@ info_path "var/spool/cron/crontabs/root" "var/spool/cron/crontabs/root" "not in 
 info_path "etc/apt/apt.conf.d/20auto-upgrades" "etc/apt/apt.conf.d/20auto-upgrades" "not in restore docs"
 info_path "etc/apt/sources.list.d/" "etc/apt/sources.list.d" "apt repo lists, dns/manifest:31; older backups lack it"
 info_path "etc/apt/preferences.d/" "etc/apt/preferences.d" "apt repo pinning, dns/manifest:32; older backups lack it"
-info_path "etc/apt/keyrings/" "etc/apt/keyrings" "apt repo keys, dns/apt/dnsdist-21.list:1; older backups lack it, fetch per manual/05-recovery.md:65"
+info_path "etc/apt/keyrings/" "etc/apt/keyrings" "apt repo keys, dns/apt/dnsdist-21.list:1 + dns/apt/nodejs.list:1; older backups lack them, fetch per manual/05-recovery.md:65,67"
 info_path "etc/dnsdist/tls/" "etc/dnsdist/tls" "recreated by sync-dnsdist-cert.sh:8"
-info_path "usr/local/bin/" "usr/local/bin" "links recreated by deploy.sh:120-123"
-info_path "usr/local/sbin/" "usr/local/sbin" "links recreated by deploy.sh:120-123"
+info_path "usr/local/bin/" "usr/local/bin" "links recreated by deploy.sh:121-124"
+info_path "usr/local/sbin/" "usr/local/sbin" "links recreated by deploy.sh:121-124"
 info_path "srv/profile/" "srv/profile" "covered by srv/ check"
 
 echo "---"

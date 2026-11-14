@@ -106,6 +106,7 @@ if has ssh; then sshd -t 2>/dev/null || fail sshd; fi
 
 for x in $ACTS; do
   case "$x" in
+    apt-install:*) apt-get update && apt-get install -y "${x#apt-install:}" || { echo "apt update/install failed: ${x#apt-install:}; rerun: apt-get update && apt-get install -y ${x#apt-install:}"; exit 1; } ;;
     daemon-reload) systemctl daemon-reload ;;
     gravity) pihole -g >/dev/null || echo "gravity update failed" ;;
     pihole-config) grep -vE '^(#|$)' /opt/nxd/dns/pihole/settings | while read -r k v; do

@@ -100,7 +100,7 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - `api/` or `clients/` change: lock file updated in the same change; no `node_modules/` or `dist/` in the diff.
 - Backup contents (`backup-infra.sh` LIST/`state/`) or restore steps (`docs/ki/dns/04-operations-and-deploy.md` §4, `docs/manual/05-recovery.md`) change → update `restore-test.sh` expectations together.
 - Status files in `/var/lib/admin-audit/` shared between a writer and `check`/`details` readers (`backup.status`, `manual-backup.status`) → writer and readers change together.
-- Node major pin → `package.json` engines, `.node-version`, `core/node.ts` (later `dns/apt/*`) change together.
+- Node major pin → `package.json` engines, `.node-version`, `core/node.ts`, `dns/apt/nodejs.list` (`node_26.x`) change together.
 - A name/domain/qps/minutes rule or a fmt/kfmt/pl/ago helper in `dns/scripts/**` changes → port the change to `core/pure/` (until S12 deletes the bash).
 - `~/agent-setup/scripts/*.sh` paths are copied into skills, `~/agent-setup/workflow.md`, `~/agent-setup/AGENTS.md`, `~/.config/devin/config.json` (Exec allows + Stop hook) and `.devin/hooks.v1.json` → script path or name changes go to all of them.
 - TypeScript style/format rules change → `eslint.config.js` + `.prettierrc.json` + the conventions.md → Rules style bullets change together.

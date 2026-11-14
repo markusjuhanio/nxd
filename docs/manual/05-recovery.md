@@ -64,6 +64,8 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 
 1. dnsdist 2.1: varmuuskopio tuo `etc/apt`:n (lähteen, pinnaustiedoston ja julkisen avaimen) mukanaan; jos `/etc/apt/keyrings/dnsdist-21-pub.asc` puuttuu (vanha kopio), hae se `curl -fsS https://repo.powerdns.com/FD380FBB-pub.asc | sudo tee /etc/apt/keyrings/dnsdist-21-pub.asc` (sormenjälki `9FAAA5577E8FCF62093D036C1B0C6205FD380FBB`), aja `deploy` (apt-lähde ja pinnaus), sitten `apt-get update` ja `apt-get install -o Dpkg::Options::=--force-confold dnsdist`.
 
+1. Node.js 26: varmuuskopio tuo `etc/apt`:n (NodeSourcen lähteen, pinnaustiedoston ja julkisen avaimen) mukanaan; jos `/etc/apt/keyrings/nodesource-pub.asc` puuttuu (vanha kopio), kopioi reposta `dns/apt/nodejs.list` → `/etc/apt/sources.list.d/nodejs.list`, `dns/apt/nodejs.pref` → `/etc/apt/preferences.d/nodejs`, `dns/apt/nodesource-pub.asc` → `/etc/apt/keyrings/nodesource-pub.asc` ja `dns/apt/53unattended-nodejs` → `/etc/apt/apt.conf.d/53unattended-nodejs` (avaimen sormenjälki `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`). Sitten `sudo apt-get update && sudo apt-get install -y nodejs` ja tarkista `node --version` (v26.x).
+
 1. Asenna Go ja xcaddy ja aja `update-caddy`.
 
 1. dnsdist: `override.conf` (`User=_dnsdist`), ryhmä `_dnsdist` ja oikeudet (`data` 750, `users.lua` ja `limits.lua` 640), sitten `sync-dnsdist-cert`.
