@@ -22,6 +22,7 @@ export interface ServerContext {
   publicIndex: string;
   ratelimitStats: string;
   runner?: Runner; // test hook: fake child_process for exec.run/pipe/stream
+  safesearchLua: string;
   statsDir: string;
   usersLua: string;
 }
@@ -64,6 +65,7 @@ export const serverContext: ServerContext = {
   piholeVersions: '/etc/pihole/versions',
   publicIndex: '/srv/public-root/index.html',
   ratelimitStats: '/run/dnsdist/ratelimit.stats',
+  safesearchLua: '/opt/nxd/dns/data/safesearch.lua',
   statsDir: '/var/lib/nxd-stats',
   usersLua: '/opt/nxd/dns/data/users.lua',
 };

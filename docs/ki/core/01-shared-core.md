@@ -59,9 +59,9 @@ Extends `docs/ki/conventions.md` → Rules (the TS rule) and → Repo checklist 
 | `core/exec.ts` | the only way root code starts external programs: `run`, `pipe`, `stream`, `ExecError`, injectable `Runner` (tests fake children) | contract: `docs/plans/ts-core.md` → exec.ts API |
 | `core/node.ts` | `NODE_MAJOR`, `nodeMajorOk`, `assertNodeMajor` | ts-core.md → Node: install and pin |
 | `core/cli.ts` | `Io`, `stdio`, `Main`, `isMainModule`, `runEntry` — the entry-point preamble every command copies | ts-core.md entry-point pattern |
-| `core/context.ts` | `ServerContext` (all server paths + `nowMs`/`runner` test hooks) and the production `serverContext` | S2 commands' hardcoded paths |
+| `core/context.ts` | `ServerContext` (all server paths + `nowMs`/`runner` test hooks) and the production `serverContext` | S2 commands' hardcoded paths; S4a `safesearch-update.sh:6` |
 | `core/elevate.ts` | `elevate()` — re-exec `process.execPath <resolved entry> <args>` under `sudo` | bash `[ "$EUID" -eq 0 ] \|\| exec sudo "$0" "$@"` |
-| `core/bin.ts` | `bin` — absolute paths of external programs (`/usr/bin/{grep,journalctl,pihole-FTL,sudo,tail}` S2-verified; S3 adds `awk`, `caddy`, `find`, `sha256sum`, `xargs` — same merged-`/usr` class), verified on `mini` | PATH lookups in the bash originals |
+| `core/bin.ts` | `bin` — absolute paths of external programs (`/usr/bin/{grep,journalctl,pihole-FTL,sudo,tail}` S2-verified; S3 adds `awk`, `caddy`, `find`, `sha256sum`, `xargs`; S4a adds `dig` — same merged-`/usr` class), verified on `mini` | PATH lookups in the bash originals |
 | `core/config.ts` | `parseEnvFile` — `KEY=VALUE` subset of `dns/config.env` | `config.env` readers (`DOMAIN=` etc.) |
 | `core/fsx.ts` | `isFile`/`isReadableFile`/`readIfExists` — bash `[ -f ]`, `[ -r ]`, tolerant reads; S3: `atomicWrite` (mktemp+chmod+mv), `rmForce` (`rm -f`, reports the failure reason) | `show-accounts.sh` `-f` check etc.; `public-stats.sh:23-26`, `update-check.sh:19-21`, `trim-caddy-log.sh:11` |
 | `core/stats.ts` | `statsDayFiles`, `statsSum` — daily `/var/lib/nxd-stats/*.stats` aggregation; S3: `isStatsDayName`/`isStatsGlobName` (name matchers), `statsAllTime` (`cat` glob + single awk stream), `trimStats` (90-day retention) | `stats.inc` read side (`usage.sh`); `public-stats.sh:12,21`, `trim-stats.sh:7-14` |
@@ -72,6 +72,7 @@ Extends `docs/ki/conventions.md` → Rules (the TS rule) and → Repo checklist 
 | `core/data/accounts.ts` | `AccountFields`, `accountIds`, `findAccount` | `accounts.lua` readers |
 | `core/data/limits.ts` | `parseLimitsLua`, `limitValue` (absent/empty = "no limit") | `rate-limit.sh:19-21` sed readers |
 | `core/data/debug.ts` | `parseDebugLua` → `Map<user, expiryEpoch>` | `debug-user.sh`/`debug-log.sh` debug.lua format |
+| `core/data/safesearch.ts` | `SAFE_TARGETS`, `resolveSafeSearchIps` (dig A/AAAA via local unbound, IP filter + `sort -u`), `renderSafeSearchLua` | `safesearch-update.sh:7-22` |
 | `core/pihole/db.ts` | `piholeQuery` (`pihole-FTL sqlite3 …` argv per caller), `clientGroups` | `own-domains.inc:18`, `show-user.sh:19`, `show-profile.sh:19`, `who-ecs.sh:15` |
 | `core/pihole/own-domains.ts` | `resolveOwnTarget` (`own_args`), `ownList` (`own_list` + `own_show_name` display transform) — read side only; write functions land with S6 | `own-domains.inc:24-51,64,141-144` |
 

@@ -280,7 +280,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 
 ### SafeSearch-päivitys
 
-- `safesearch-update.sh` hakee unboundilta SafeSearch-palvelimien osoitteet (Google, Bing, DuckDuckGo, YouTube).
+- `safesearch-update.ts` hakee unboundilta SafeSearch-palvelimien osoitteet (Google, Bing, DuckDuckGo, YouTube).
 - Ajetaan tunnin välein (minuutilla 17) ja kirjoittaa tiedoston `data/safesearch.lua`.
 - dnsdist lukee tiedoston noin 3 sekunnin välein.
 

@@ -2,8 +2,8 @@ import type { SpawnOptions } from 'node:child_process';
 // tests/helpers.ts — fixtures shared by the core and entry-point tests:
 // a temp-dir ServerContext, captured Io, and a Runner whose FakeChildren
 // answer the external programs the commands spawn (pihole-FTL, the
-// check-ports grep pipeline, tail, and the S3 jobs' find/xargs/awk/
-// journalctl/caddy). No real program is executed.
+// check-ports grep pipeline, tail, the S3 jobs' find/xargs/awk/
+// journalctl/caddy, and S4a's dig). No real program is executed.
 import type { Stats } from 'node:fs';
 
 import { createHash } from 'node:crypto';
@@ -339,6 +339,7 @@ export interface CtxFiles {
   debugLua?: string;
   limitsLua?: string;
   ratelimitStats?: string;
+  safesearchLua?: string;
   stats?: Record<string, string>; // yyyymmdd → file content
   usersLua?: string;
 }
@@ -374,6 +375,7 @@ export function makeCtx(files: CtxFiles = {}, nowMs?: number): TestCtx {
     piholeVersions: join(dir, 'pihole-versions'),
     publicIndex: join(dir, 'public-root/index.html'),
     ratelimitStats: join(dir, 'ratelimit.stats'),
+    safesearchLua: join(dir, 'safesearch.lua'),
     statsDir,
     usersLua: join(dir, 'users.lua'),
   };
@@ -390,6 +392,7 @@ export function makeCtx(files: CtxFiles = {}, nowMs?: number): TestCtx {
   write(paths.debugLua, files.debugLua);
   write(paths.limitsLua, files.limitsLua);
   write(paths.ratelimitStats, files.ratelimitStats);
+  write(paths.safesearchLua, files.safesearchLua);
   write(paths.usersLua, files.usersLua);
   const ctx: ServerContext = { ...paths };
   if (nowMs !== undefined) {
@@ -458,6 +461,13 @@ export function piholeHandler(opts: {
     }
     return { stdout: '' };
   };
+}
+
+// dig +short handler (safesearch-update): answers are keyed
+// "<target> <type>" (the last two argv words) → canned stdout lines;
+// a missing key answers '' like an empty lookup.
+export function digHandler(answers: Record<string, string>): SpawnHandler {
+  return (argv) => ({ stdout: answers[`${argv.at(-2)} ${argv.at(-1)}`] ?? '' });
 }
 
 export { bin };

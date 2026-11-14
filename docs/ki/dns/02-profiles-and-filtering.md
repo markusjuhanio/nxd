@@ -8,7 +8,7 @@ related_files:
   - dns/scripts/users/add-user.sh
   - dns/scripts/users/add-profile.sh
   - dns/scripts/users/sync-pihole-clients.sh
-  - dns/scripts/system/safesearch-update.sh
+  - dns/scripts/system/safesearch-update.ts
   - dns/scripts/lib/own-domains.inc
   - core/pihole/own-domains.ts
   - dns/scripts/users/allow-domain.sh
@@ -120,4 +120,4 @@ Implemented inside **dnsdist** (`safesearch.lua`) via `DNSAction.Spoof` to elimi
 | DuckDuckGo (`duckduckgo.com`) | `safe.duckduckgo.com` | Resolved A/AAAA destination IPs |
 | YouTube (`www`, `m`, `youtubei-api`, `nocookie`) | `restrict.youtube.com` | Resolved A/AAAA destination IPs |
 
-- **Updater Daemon**: [`dns/scripts/system/safesearch-update.sh`](../../../dns/scripts/system/safesearch-update.sh) runs hourly at `:17` via cron. Queries local unbound instance for target A/AAAA IPs and writes atomically to `data/safesearch.lua` (addresses sorted; the file is replaced only when they change, so `file-check` stays quiet). Retains existing records if upstream resolution fails.
+- **Updater Daemon**: [`dns/scripts/system/safesearch-update.ts`](../../../dns/scripts/system/safesearch-update.ts) runs hourly at `:17` via cron. Queries local unbound instance for target A/AAAA IPs and writes atomically to `data/safesearch.lua` (addresses sorted; the file is replaced only when they change, so `file-check` stays quiet). Retains existing records if upstream resolution fails.
