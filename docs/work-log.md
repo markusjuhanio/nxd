@@ -11,60 +11,24 @@
 
 **Evidence**:
 - Verified: `bash -n` deploy.sh/file-check.sh/restore-test.sh; engines sed → `26`, `node --version` → `v26.13.1`; `node --check` on all 5 `core/*.ts`; temp-dir failure paths (engines `99.x` → `node 99.x required, found 26.13.1`; missing engines → `cannot read node major from package.json`); `tsc`/`eslint`/`prettier` clean; review report `.agents/reports/verification-findings.md` (0 findings, round 2).
-- Unverified: real `deploy` on mini — owner step (server pre-flight, `core/`+`package.json` copy, file-check baseline +6 entries).
+- Verified (owner on mini, this session): `deploy` → diff `dns/scripts/`, `core/`, `package.json`, node pre-flight passed, `deployed 4ab37d6`; `file-check accept` → baseline 303 entries (+6: 5 `core/*.ts` + `package.json`); `check` → all OK (`Files · OK` on rerun; one transient `Files · 1 changed` in between).
 
 **Execution Rules**: commit only after owner approval; server checks one at a time via HANDOFF.
 
 **Current Status / TODOs**:
 - [x] deploy.sh + manifest + file-check.sh + restore-test.sh citations + all docs
 - [x] Local checks + verify-changes (2 rounds, clean)
-- [ ] Owner: commit approval → push → `deploy` on mini → `file-check accept` → `check`
+- [x] Owner: commit `4ab37d6` + push; `deploy` on mini → `file-check accept` (303) → `check` (all OK)
 
 **Blockers**: None
 
 **Files Modified**: dns/deploy.sh, dns/manifest, dns/scripts/system/file-check.sh, dns/scripts/system/restore-test.sh, docs/ki/{conventions.md,core/01-shared-core.md,core/README.md,dns/04-operations-and-deploy.md}, docs/manual/{01-manual,02-reference,05-recovery}.md, docs/plans/ts-core.md
 **Plan**: `.agents/plans/2026-11-14-s1b-deploy-node-checks.md`
-**Git Context**: uncommitted on main
+**Git Context**: `4ab37d6` add node checks to deploy pre-flight and deploy core (main, pushed)
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-11-14 11:21] [nxd] [main] ts-core S1a: Node 26 via NodeSource apt
-
-**Objective & Rationale**: Step S1a of `docs/plans/ts-core.md` — put Node.js 26 on `mini` through a repo-managed NodeSource APT setup so later steps can run TypeScript; `deploy` gains a generic `apt-install:<pkg>` post-action.
-
-**Implementation Plan Summary**:
-- 4 new `dns/apt/` files (nodejs.list `node_26.x`/`nodistro`, nodesource-pub.asc, nodejs.pref origin-pin 600, 53unattended-nodejs `site=`/`component=`), 4 manifest rows, one `deploy.sh` case arm; docs: KI-04, conventions, core KI, ts-core plan, Finnish manual.
-
-**Walkthrough Summary**:
-- Live-checked NodeSource repo before writing: `dists/nodistro/InRelease` exists (`Origin/Label . nodistro`, `Components: main`), Packages = nodejs+nsolid only (latest 26.13.1-1nodesource1); key fingerprint `6F71…E0B4` and InRelease signature verified in a temp GNUPGHOME.
-- verify-changes, 4 rounds: r1 6 low (stale restore-test.sh citations, core-KI pin list, ts-core facts, 3 Finnish) — all fixed; r2 1 medium + 1 low (failed apt-install never retried → documented manual recovery + rerun hint; "6 places"→5) — fixed; r3 1 low (message named only install, not update) — fixed; r4 0 findings.
-- shellcheck not installed on the Mac (earlier "exit 1" was command-not-found); `bash -n`, prettier, `tsc` pass.
-
-**Evidence**:
-- Verified: `bash -n` deploy.sh + restore-test.sh; prettier check; `tsc --noEmit`; gpg fingerprint/signature; live NodeSource Release/Packages fetches; review report `.agents/reports/verification-findings.md` (0 findings, round 4) + reviewer round (owner wording fixes).
-- Verified (owner on mini, this session): `deploy` → copied 4 apt files + dns/scripts dir, `apt-get update` hit NodeSource repo, installed `nodejs 26.13.1-1nodesource1`, `deployed 105bbc4`; `file-check accept` baseline 297 entries; `node --version` → `v26.13.1`; `apt-cache policy nodejs` → installed/candidate `26.13.1-1nodesource1` at priority 600, Debian `20.19.2+dfsg-1+deb13u3` at 500 (Debian candidate now known); `gpg --show-keys` fingerprint `6F71…E0B4` matches; `check` → all OK.
-- Unverified: first real unattended-upgrades run for the NodeSource site pattern — observable only at the next UU cycle (`/var/log/unattended-upgrades/`).
-
-**Execution Rules**: commit only after owner approval; server checks one at a time via HANDOFF; Node major pin lives in package.json engines, .node-version, core/node.ts, dns/apt/nodejs.list — change together.
-
-**Current Status / TODOs**:
-- [x] dns/apt files + manifest + deploy.sh action + all docs
-- [x] Local checks + verify-changes (4 rounds, clean) + reviewer (owner wording fixes, 1 round clean)
-- [x] Commit + push `105bbc4` add nodesource apt for node 26 and deploy apt-install (owner-approved)
-- [x] Owner on mini: `deploy` → `node --version` (v26.13.1) → `apt-cache policy` (NodeSource 600 vs Debian 500) → key fingerprint → `file-check accept` + `check` (all OK)
-
-**Blockers**: None
-
-**Files Modified**: dns/deploy.sh, dns/manifest, dns/scripts/system/restore-test.sh, dns/apt/{nodejs.list,nodejs.pref,nodesource-pub.asc,53unattended-nodejs}, docs/ki/{conventions.md,core/01-shared-core.md,dns/04-operations-and-deploy.md}, docs/manual/{01-manual,02-reference,05-recovery,06-technologies}.md, docs/plans/ts-core.md
-**Plan**: `.agents/plans/2026-11-14-s1a-node-apt.md`
-**Git Context**: `105bbc4` add nodesource apt for node 26 and deploy apt-install; `5447c5c` log s1a node apt work-log update (main, pushed)
-
-**Verification Status**: Verified - No Issues (verify-changes 4 rounds + reviewer 1 round, all clean; server checks owner-verified)
-**Pushed**: Yes (`5447c5c`)
-**Deployed**: Yes (`105bbc4` — owner `deploy` output)
+**Pushed**: Yes (`4ab37d6`)
+**Deployed**: Yes (`4ab37d6` — owner `deploy` output)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
