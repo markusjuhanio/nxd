@@ -1,3 +1,35 @@
+## [2026-11-14 08:38] [nxd] [main] agent-setup: HANDOFF and PLAN-CHAT paragraph format
+
+**Objective & Rationale**: Owner-approved fix: chat template formatting — Status is its own paragraph, all labels between Status and the question form one paragraph with markdown hard breaks (two trailing spaces), the question its own paragraph.
+
+**Implementation Plan Summary**:
+- Direct mode (docs only, `workflow.md`). Both templates: blank line after Status (added to PLAN-CHAT), two trailing spaces on every label line, formatting sentence added to both rules' prose.
+
+**Walkthrough Summary**:
+- reviewer skill, 1 round, independent subagent: 0 findings.
+
+**Evidence**:
+- Verified: diff read back this session; trailing spaces confirmed via `grep -n ' $' workflow.md` (11 label lines); review report `~/agent-setup/projects/agent-setup/reports/review-chat-paragraph-format.md`.
+- Unverified: rendering in chat — applies from the next session that reads the file.
+
+**Execution Rules**: commit messages via `create-commit-msg` skill; commit only after owner approval
+
+**Current Status / TODOs**:
+- [x] Edit + review (0 findings)
+- [x] Commit + push agent-setup `b7cb30a` format handoff and plan-chat labels as one paragraph (owner-approved)
+- [x] Work-log commit (nxd) — this commit
+
+**Blockers**: None
+
+**Files Modified**: agent-setup — `workflow.md`; nxd — `docs/work-log.md`
+**Plan**: None
+**Git Context**: agent-setup `b7cb30a` format handoff and plan-chat labels as one paragraph (main, pushed); nxd `main` — work-log entry in this commit
+
+**Verification Status**: Verified - No Issues (reviewer skill, 1 round)
+**Pushed**: Yes (agent-setup `b7cb30a`; nxd with this commit)
+**Deployed**: Not needed
+**Status**: In progress
+
 ## [2026-11-14 08:30] [nxd] [main] agent-setup: PLAN-CHAT template for planned mode
 
 **Objective & Rationale**: Owner-approved fix: planned-mode chat output was too long (resume state and verification notes printed in chat). Added a fixed PLAN-CHAT template in workflow.md, moved resume state into the plan file, and replaced the resume-task skill's chat-dump step.
