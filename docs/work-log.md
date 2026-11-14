@@ -18,18 +18,18 @@
 
 **Current Status / TODOs**:
 - [x] dns/apt files + manifest + deploy.sh action + all docs
-- [x] Local checks + verify-changes (4 rounds, clean)
-- [ ] Owner on mini: `apt-cache policy nodejs` (check Debian candidate), then `deploy` + `node --version`
-- [ ] Commit after owner approval
+- [x] Local checks + verify-changes (4 rounds, clean) + reviewer (owner wording fixes, 1 round clean)
+- [x] Commit + push `105bbc4` add nodesource apt for node 26 and deploy apt-install (owner-approved)
+- [ ] Owner on mini: `deploy` → `node --version` → `apt-cache policy nodejs` → key fingerprint → `file-check accept` + `check`
 
 **Blockers**: None (server verification pending owner)
 
 **Files Modified**: dns/deploy.sh, dns/manifest, dns/scripts/system/restore-test.sh, dns/apt/{nodejs.list,nodejs.pref,nodesource-pub.asc,53unattended-nodejs}, docs/ki/{conventions.md,core/01-shared-core.md,dns/04-operations-and-deploy.md}, docs/manual/{01-manual,02-reference,05-recovery,06-technologies}.md, docs/plans/ts-core.md
 **Plan**: `.agents/plans/2026-11-14-s1a-node-apt.md`
-**Git Context**: main — uncommitted changes, no commits this session
+**Git Context**: `105bbc4` add nodesource apt for node 26 and deploy apt-install (main, pushed)
 
-**Verification Status**: Verified - No Issues (verify-changes, 4 rounds, final 0 findings)
-**Pushed**: No
+**Verification Status**: Verified - No Issues (verify-changes 4 rounds + reviewer 1 round, all clean)
+**Pushed**: Yes (`105bbc4`)
 **Deployed**: No
 **Status**: In progress
 
