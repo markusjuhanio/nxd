@@ -15,25 +15,26 @@
 
 **Evidence**:
 - Verified: `tsc --noEmit`, `eslint`, `prettier --check` clean; `node --test` 114/114; `node --check` ×6 entries; exec bits on disk.
-- Unverified: server-side behavior — needs owner `deploy` + the plan's "Test it yourself" steps on mini (side-by-side `.sh`/`.ts` diffs for file-check/update-check/public-stats, trim fixtures, auth.log append, next-hour trim-caddy-log cron).
+- Verified (owner on mini, this session): `deploy` → `deployed 24868a8`; `file-check accept` → baseline 337; `check` all OK (`Files · OK`); `command -v` all `/usr/bin`; `file-check` `.sh`/`.ts` diff empty; `update-check` UPD/ERR identical (`TS=` epoch differs per run, expected); `public-stats` page-off: both runs removed `stats.json`, exit 0; `trim-stats` fixture → only `_all` row kept; `save-admin-log` via systemctl → `auth.log` +1 line, exit 0; `trim-caddy-log` direct run exit 0 + fixtures (old `.gz`, `access*`/`pihole.log*` copies) deleted, controls kept.
+- Note: journald on mini has no entries since 2026-11-05 (pre-existing, bash identical) — auth.log appends `-- No entries --` until journald records again.
 
 **Execution Rules**: commit only after owner approval; server checks one at a time via HANDOFF.
 
 **Current Status / TODOs**:
 - [x] Core modules + 6 entries + deployed-file retargets + tests + KI/manual docs
 - [x] Local checks + verify-changes (2 rounds, clean)
-- [ ] Owner: commit + push; `deploy` on mini → `file-check accept` → `check` → plan's "Test it yourself" steps 1–7
+- [x] Owner: commit `24868a8` + push; `deploy` on mini → `file-check accept` (337) → `check` → all 7 plan test steps passed
 
 **Blockers**: None
 
 **Files Modified**: core/{bin,cli,context,fsx,stats}.ts, core/checks/files.ts, core/pure/format.ts, dns/{cron/nxd,links,caddy/public-root.caddy,systemd/save-admin-log.service,scripts/lib/check-extra.inc}, dns/scripts/system/{file-check,public-stats,save-admin-log,trim-caddy-log,trim-stats,update-check}.ts, tests/**, docs/ki/{conventions.md,core/{README,01-shared-core}.md,dns/{04-operations-and-deploy,05-monitoring-and-cli,06-conventions}.md}, docs/manual/{02-reference,03-troubleshooting}.md
 **Plan**: `.agents/plans/2026-11-14-s3-jobs-no-service-impact.md`
-**Git Context**: uncommitted on `main` (S2 `2b34c2f` is HEAD~)
+**Git Context**: `24868a8` migrate scheduled jobs to typescript (main, pushed)
 
-**Verification Status**: Verified - verify-changes (2 low findings, fixed; delta re-verified clean)
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Verification Status**: Verified - verify-changes (2 low findings, fixed; delta re-verified clean) + owner server checks
+**Pushed**: Yes (`24868a8`)
+**Deployed**: Yes (`24868a8` — owner `deploy` output)
+**Status**: Done
 
 ## [2026-11-14] [nxd] [main] ts-core S2: 12 read-only commands to TypeScript
 
