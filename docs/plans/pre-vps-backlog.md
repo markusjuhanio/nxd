@@ -1,6 +1,6 @@
 # Pre-VPS backlog
 
-Collected 2026-11-14 from `docs/work-log.md`, `docs/work-log-archive/`, `docs/plans/`, `docs/ki/` and the owner docs (`docs/manual/`, `docs/legal-checklist.md`): every item deferred to the VPS move or marked revisit/later/deferred. Owner-set order (2026-11-14): ts-core migration → this backlog (class A) → API v1 → VPS move.
+Collected 2026-11-14 from `docs/work-log.md`, `docs/work-log-archive/`, `docs/plans/`, `docs/ki/` and the owner docs (`docs/manual/`, `docs/legal-checklist.md`): every item deferred to the VPS move or marked revisit/later/deferred. Owner-set order (2026-11-14): ts-core → scan-workarounds on the finished TypeScript base (findings join class A) → class A → API v1 and frontend → VPS move (class B).
 
 ## Class A — can be done on mini now (after ts-core, before API v1 and the VPS move)
 
