@@ -17,98 +17,25 @@
 **Evidence**:
 - Verified: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test` 124/124; `node --check` both new `.ts` OK; exec bit 0755 on disk.
 - Verified: review — verify-changes rounds 1–2, report `.agents/reports/verification-findings.md`.
-- Unverified: `/usr/bin/dig` on mini (owner `command -v dig` before commit); server parity run + `file-check` after deploy (plan "Test it yourself" steps 1–3).
+- Verified (owner on mini): `command -v dig` → `/usr/bin/dig`; `deploy` → `deployed a1ac40e`, cron `:17` → `safesearch-update.ts`; parity run `.sh` + `.ts` both `no change`; `file-check accept` baseline 339, `check` all OK (`Files · OK`).
 
 **Execution Rules**: commit only after owner approval; server steps one at a time via HANDOFF; `.sh` stays deployed until S12.
 
 **Current Status / TODOs**:
 - [x] Implementation + tests + KI/manual docs
 - [x] Local checks + verify-changes (2 rounds, clean)
-- [ ] Owner: `command -v dig` → `/usr/bin/dig`; approve commit/push
-- [ ] Owner after push: `deploy` → cron `.ts` check → `.sh`/`.ts` parity run → `file-check accept` + `check` (plan steps 1–3)
+- [x] Owner: commit `9db0c88` + `a1ac40e`, push, deploy `a1ac40e`
+- [x] Owner tests: dig path, cron `.ts`, `.sh`/`.ts` parity (`no change`), file-check + `check` all OK
 
 **Blockers**: None
 
 **Files Modified**: core/bin.ts, core/context.ts, core/data/safesearch.ts (new), dns/cron/nxd, dns/scripts/system/safesearch-update.ts (new), tests/helpers.ts, tests/core/data/safesearch.test.ts (new), tests/dns/scripts/entry.test.ts, docs/ki/conventions.md, docs/ki/core/01-shared-core.md, docs/ki/core/README.md, docs/ki/dns/02-profiles-and-filtering.md, docs/ki/dns/04-operations-and-deploy.md, docs/manual/01-manual.md, docs/manual/02-reference.md
 **Plan**: .agents/plans/2026-11-14-s4a-safesearch-update.md
-**Git Context**: none yet — changes uncommitted on `main`
+**Git Context**: `9db0c88` migrate safesearch-update to typescript; `a1ac40e` log s4a safesearch work-log update (main, pushed)
 
 **Verification Status**: Verified - No Issues (round 2 clean; 2 low docs findings fixed in round 1)
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-11-14 21:45] [nxd] [main] Pre-VPS backlog work order updated
-
-**Objective & Rationale**: Owner-set work order gained a scan-workarounds step after ts-core (its findings join class A); the API step now includes frontend; the VPS move is labeled class B.
-
-**Implementation Plan Summary**:
-- Rewrote the order line in `docs/plans/pre-vps-backlog.md:3` to the owner's sequence verbatim.
-
-**Walkthrough Summary**:
-- Single-line docs edit, no plan needed. Reviewer subagent round 1: 1 low finding (the `(2026-11-14)` order date vs the earlier same-day order in work-log) — declined: the revision is also dated 2026-11-14.
-
-**Evidence**:
-- Verified: edit — file read after change; review — reviewer skill round 1, report `.agents/reports/review-pre-vps-order.md`
-- Unverified: none
-
-**Execution Rules**: commit only after owner approval
-
-**Current Status / TODOs**:
-- [x] Order line updated, reviewed, committed `7d87999`, pushed
-
-**Blockers**: None
-
-**Files Modified**: docs/plans/pre-vps-backlog.md
-**Plan**: None
-**Git Context**: `7d87999` update pre-vps backlog work order (main, pushed)
-
-**Verification Status**: Verified - No Issues (1 low finding declined — order revised same day)
-**Pushed**: Yes (`7d87999`)
-**Deployed**: Not needed
-**Status**: Done
-
-## [2026-11-14] [nxd] [main] journald volatile journal + admin-audit archiver fix
-
-**Objective & Rationale**: Fix the journald ordering break on mini (all files share seqnum_id `7d7c24…` while entry seqnums restart per boot → old-boot entries sort last) which wedged `save-admin-log`'s cursor at the Nov-5 tail — `auth.log` recorded nothing since ~Nov 5 and `MaxRetentionSec=1day` was unenforced. Owner decision: option A, volatile journal (RAM-only `/run/log/journal`, current boot). Plan: `.agents/plans/2026-11-14-journald-ordering-fix.md` (owner-approved, 3 revision rounds).
-
-**Implementation Plan Summary**:
-- New tracked drop-in `dns/system/journald-size.conf` → `/etc/systemd/journald.conf.d/size.conf` via manifest (`restart:systemd-journald`): `Storage=volatile`, `RuntimeMaxUse=30M`, `SystemMaxUse=30M` (fallback), `MaxRetentionSec=1day`, `ForwardToSyslog=yes`. The file existed server-side only before; it is tracked now.
-- `save-admin-log.ts`: cursor removed → `--since <admin-log.status TS − 1 h>` window (first run = full journal scan), each batch stable-sorted by short-iso timestamp, exact-line dedup vs `auth.log`, `-- No entries --` never appended, `admin-log.status` written only on journalctl exit 0.
-- `check-all.sh`: `Admin log` row in SECURITY + `admin-log` warning when status missing or >2 h (second-precision, `manual-backup` pattern).
-- Tests: 4 save-admin-log cases (full scan, sort+dedup, --since window + status advance, failure keeps status).
-- Docs: KI 04/05/conventions; Finnish manuals 02-reference (4 lines), 03-troubleshooting (new warning row), 06-technologies.
-
-**Walkthrough Summary**:
-- Recovery is the archiver's first post-deploy run (no status → full scan) — no manual backfill; it must run before journal files are moved.
-- Cleanup (server steps in plan): move `/var/log/journal/<id>/*.journal*` → `/var/lib/journal-old/`, empty `/var/hdd.log/journal/` mirror (log2ram `JOURNALD_AWARE=true`, `PATH_DISK=/var/log`), `rm` obsolete cursor; `/var/lib/journal-old` deleted only after owner confirms.
-- verify-changes r1: 2 low (hour-truncated threshold → second-precision `ALSECS -gt 7200`; missing `admin-log` row in 03-troubleshooting warnings table) — fixed; r2: 2 findings on the new row itself (3 cells in 2-col table, `-rivi` spacing) — fixed verbatim per verifier suggestion.
-- Permanently lost audit period: **2026-11-05 13:20 → ~2026-11-13 15:40** (journal holds nothing from that window; verified from file list).
-- Root cause still unverified — two leads: (1) systemd ≥254 logs "Journal file uses a different sequence number ID, rotating" at every boot on stock systems (systemd issue #30092, not read in full); (2) log2ram's `JOURNALD_AWARE` rotation at shutdown. log2ram removal is not planned; revisit at the VPS move.
-
-**Evidence**:
-- Verified: `tsc --noEmit`, `eslint`, `prettier --check`, `bash -n` clean; `node --test` 116/116; `node --check` OK.
-- Verified (owner on mini, commit `ef5a4a6` deployed): before-commit `cat-config` (size.conf sole custom drop-in) + journalctl count 908; `deploy` → `deployed ef5a4a6`, journald restarted 17:16:01, `/run/log/journal/<id>/system.journal` live; `file-check accept` → baseline 337; archiver recovery run `auth.log` 19→1030 (+1011, sorted, deduped, `TS=` written); journal files moved → `/var/lib/journal-old/` (22); `/var/hdd.log/journal/` emptied (0); cursor removed; `journalctl -n 5` shows current entries; second archiver run appended only new lines; `check` all OK with `Admin log · 0h ago`.
-- Verified post-reboot (owner on mini): `journalctl -n 5` current-boot entries only; `find /var/log/journal /var/hdd.log/journal -type f | wc -l` → `0` (no restore by log2ram); `check` all OK (`network OK · machine OK`, `Admin log · 0h ago`); `save-admin-log.service` ran, `admin-log.status` `TS=1794669734`.
-- `/var/lib/journal-old`: 22 files listed for owner, confirmed, deleted by owner.
-
-**Execution Rules**: commit only after owner approval; server steps one at a time via HANDOFF.
-
-**Current Status / TODOs**:
-- [x] Config + archiver + check + tests + KI/manual docs
-- [x] Local checks + verify-changes (3 rounds)
-- [x] Owner: commit `ef5a4a6` + push + deploy; server steps 1–11 passed
-- [x] Reboot test + `/var/lib/journal-old` confirmation/deletion
-
-**Blockers**: None
-
-**Files Modified**: dns/{manifest,system/journald-size.conf,scripts/system/save-admin-log.ts,scripts/check/check-all.sh}, tests/dns/scripts/entry.test.ts, docs/ki/{conventions.md,dns/{04-operations-and-deploy,05-monitoring-and-cli}.md}, docs/manual/{02-reference,03-troubleshooting,06-technologies}.md
-**Plan**: `.agents/plans/2026-11-14-journald-ordering-fix.md`
-**Git Context**: `ef5a4a6` fix journald ordering and admin audit stall (main, pushed)
-
-**Verification Status**: Verified - verify-changes 3 rounds (4 low findings fixed; last fix applied verifier's suggested text verbatim); server verification passed incl. reboot test (owner on mini)
-**Pushed**: Yes (`ef5a4a6`)
-**Deployed**: Yes (`ef5a4a6` — owner `deploy` output)
+**Pushed**: Yes (`a1ac40e`)
+**Deployed**: Yes (`a1ac40e`)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
