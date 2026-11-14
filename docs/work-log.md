@@ -11,8 +11,9 @@
 - shellcheck not installed on the Mac (earlier "exit 1" was command-not-found); `bash -n`, prettier, `tsc` pass.
 
 **Evidence**:
-- Verified: `bash -n` deploy.sh + restore-test.sh; prettier check; `tsc --noEmit`; gpg fingerprint/signature; live NodeSource Release/Packages fetches; review report `.agents/reports/verification-findings.md` (0 findings, round 4).
-- Unverified: `apt-cache policy nodejs` on mini (Debian candidate), actual install, `node --version`, unattended-upgrades run — owner steps pending.
+- Verified: `bash -n` deploy.sh + restore-test.sh; prettier check; `tsc --noEmit`; gpg fingerprint/signature; live NodeSource Release/Packages fetches; review report `.agents/reports/verification-findings.md` (0 findings, round 4) + reviewer round (owner wording fixes).
+- Verified (owner on mini, this session): `deploy` → copied 4 apt files + dns/scripts dir, `apt-get update` hit NodeSource repo, installed `nodejs 26.13.1-1nodesource1`, `deployed 105bbc4`; `file-check accept` baseline 297 entries; `node --version` → `v26.13.1`; `apt-cache policy nodejs` → installed/candidate `26.13.1-1nodesource1` at priority 600, Debian `20.19.2+dfsg-1+deb13u3` at 500 (Debian candidate now known); `gpg --show-keys` fingerprint `6F71…E0B4` matches; `check` → all OK.
+- Unverified: first real unattended-upgrades run for the NodeSource site pattern — observable only at the next UU cycle (`/var/log/unattended-upgrades/`).
 
 **Execution Rules**: commit only after owner approval; server checks one at a time via HANDOFF; Node major pin lives in package.json engines, .node-version, core/node.ts, dns/apt/nodejs.list — change together.
 
@@ -20,120 +21,18 @@
 - [x] dns/apt files + manifest + deploy.sh action + all docs
 - [x] Local checks + verify-changes (4 rounds, clean) + reviewer (owner wording fixes, 1 round clean)
 - [x] Commit + push `105bbc4` add nodesource apt for node 26 and deploy apt-install (owner-approved)
-- [ ] Owner on mini: `deploy` → `node --version` → `apt-cache policy nodejs` → key fingerprint → `file-check accept` + `check`
+- [x] Owner on mini: `deploy` → `node --version` (v26.13.1) → `apt-cache policy` (NodeSource 600 vs Debian 500) → key fingerprint → `file-check accept` + `check` (all OK)
 
-**Blockers**: None (server verification pending owner)
+**Blockers**: None
 
 **Files Modified**: dns/deploy.sh, dns/manifest, dns/scripts/system/restore-test.sh, dns/apt/{nodejs.list,nodejs.pref,nodesource-pub.asc,53unattended-nodejs}, docs/ki/{conventions.md,core/01-shared-core.md,dns/04-operations-and-deploy.md}, docs/manual/{01-manual,02-reference,05-recovery,06-technologies}.md, docs/plans/ts-core.md
 **Plan**: `.agents/plans/2026-11-14-s1a-node-apt.md`
-**Git Context**: `105bbc4` add nodesource apt for node 26 and deploy apt-install (main, pushed)
+**Git Context**: `105bbc4` add nodesource apt for node 26 and deploy apt-install; `5447c5c` log s1a node apt work-log update (main, pushed)
 
-**Verification Status**: Verified - No Issues (verify-changes 4 rounds + reviewer 1 round, all clean)
-**Pushed**: Yes (`105bbc4`)
-**Deployed**: No
-**Status**: In progress
-
-## [2026-11-14 08:38] [nxd] [main] agent-setup: HANDOFF and PLAN-CHAT paragraph format
-
-**Objective & Rationale**: Owner-approved fix: chat template formatting — Status is its own paragraph, all labels between Status and the question form one paragraph with markdown hard breaks (two trailing spaces), the question its own paragraph.
-
-**Implementation Plan Summary**:
-- Direct mode (docs only, `workflow.md`). Both templates: blank line after Status (added to PLAN-CHAT), two trailing spaces on every label line, formatting sentence added to both rules' prose.
-
-**Walkthrough Summary**:
-- reviewer skill, 1 round, independent subagent: 0 findings.
-
-**Evidence**:
-- Verified: diff read back this session; trailing spaces confirmed via `grep -n ' $' workflow.md` (11 label lines); review report `~/agent-setup/projects/agent-setup/reports/review-chat-paragraph-format.md`.
-- Unverified: rendering in chat — applies from the next session that reads the file.
-
-**Execution Rules**: commit messages via `create-commit-msg` skill; commit only after owner approval
-
-**Current Status / TODOs**:
-- [x] Edit + review (0 findings)
-- [x] Commit + push agent-setup `b7cb30a` format handoff and plan-chat labels as one paragraph (owner-approved)
-- [x] Work-log commit (nxd) — this commit
-
-**Blockers**: None
-
-**Files Modified**: agent-setup — `workflow.md`; nxd — `docs/work-log.md`
-**Plan**: None
-**Git Context**: agent-setup `b7cb30a` format handoff and plan-chat labels as one paragraph (main, pushed); nxd `main` — work-log entry in this commit
-
-**Verification Status**: Verified - No Issues (reviewer skill, 1 round)
-**Pushed**: Yes (agent-setup `b7cb30a`; nxd with this commit)
-**Deployed**: Not needed
-**Status**: In progress
-
-## [2026-11-14 08:30] [nxd] [main] agent-setup: PLAN-CHAT template for planned mode
-
-**Objective & Rationale**: Owner-approved fix: planned-mode chat output was too long (resume state and verification notes printed in chat). Added a fixed PLAN-CHAT template in workflow.md, moved resume state into the plan file, and replaced the resume-task skill's chat-dump step.
-
-**Implementation Plan Summary**:
-- Direct mode (docs + one shell comment). workflow.md: new PLAN-CHAT rule after HANDOFF; Planned mode → "in chat: PLAN-CHAT only"; plan file gains a conditional "resume state" section (objective, done before, pending, unverified, blockers, verification notes).
-- resume-task SKILL.md step 4 "Present Resume Context" chat block → resume state goes into the plan file; Direct-mode and question paths get no structured block.
-- SETUP.md test 5 + check-plan.sh comment updated to "Approve the plan? y/n".
-
-**Walkthrough Summary**:
-- verify-changes round 1: 3 low — fixed Mode-line scope in the PLAN-CHAT spec and the Direct-mode path in resume-task; check-plan.sh not validating the conditional section accepted as a known limit.
-- verify-changes round 2: 0 findings.
-
-**Evidence**:
-- Verified: diffs read back via `git -C ~/agent-setup diff` this session; round-2 report `~/agent-setup/projects/agent-setup/reports/verification-findings.md` (0 findings); repo-wide grep — no `Proceed? y/n` left in plan-approval context (AGENTS.md HALT options unrelated).
-- Unverified: the template's effect on future sessions — applies from the next session that reads the files.
-
-**Execution Rules**: commit messages via `create-commit-msg` skill; commit only after owner approval
-
-**Current Status / TODOs**:
-- [x] Edits + verify-changes (2 rounds, round 2 clean)
-- [x] Commit + push agent-setup `92393e4` add plan-chat template for planned mode (owner-approved)
-- [x] Work-log commit (nxd) — this commit
-
-**Blockers**: None
-
-**Files Modified**: agent-setup — `workflow.md`, `skills/resume-task/SKILL.md`, `agent-template/SETUP.md`, `scripts/check-plan.sh`; nxd — `docs/work-log.md`
-**Plan**: None
-**Git Context**: agent-setup `92393e4` add plan-chat template for planned mode (main, pushed); nxd `main` — work-log entry in this commit
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (agent-setup `92393e4`; nxd with this commit)
-**Deployed**: Not needed
-**Status**: In progress
-
-## [2026-11-13 22:51] [nxd] [main] agent-setup: commit messages come from create-commit-msg skill
-
-**Objective & Rationale**: Owner-approved fix: proposed commit messages must always come from the `create-commit-msg` skill (workflow.md COMMIT/HANDOFF), and the skill must enforce a single-idea subject — one short lowercase imperative line, no semicolons, `+` or comma-joined clauses; two ideas → name the main one or propose two commits.
-
-**Implementation Plan Summary**:
-- Direct mode (docs/*.md only). workflow.md: COMMIT rule names the skill as the message source; HANDOFF's "proposed commit messages" item points at it.
-- create-commit-msg SKILL.md step 2: subject line rewritten with the new constraints; step 3 allows one output line per proposed commit (review fix).
-
-**Walkthrough Summary**:
-- Review (reviewer skill, 2 rounds, independent subagents): r1 1 low — step 3's singular "line" conflicted with the new two-commit case → fixed ("one per proposed commit"); r2 no issues.
-- Path-removal change (`09dc281`) was already committed and pushed → this fix is its own commit.
-
-**Evidence**:
-- Verified: edits read back via `git -C ~/agent-setup diff` this session; review report `.agents/reports/review-2026-11-13-commit-msg-rule.md`; `09dc281` committed and pushed — `git status -sb`, `git show --stat`.
-- Unverified: the rule's effect on future sessions — applies from the next session that reads the files.
-
-**Execution Rules**: unchanged.
-
-**Current Status / TODOs**:
-- [x] Edits + review (2 rounds) done
-- [x] Commit agent-setup `b9d84fa` require create-commit-msg skill for commit messages (owner-approved)
-- [x] Push agent-setup `b9d84fa` (main, in sync with origin)
-- [x] Work-log commits nxd `dd15f53` log commit message skill rule + `b18a539` archive finished work-log entries (owner-approved, pushed); 3 done entries archived to `docs/work-log-archive/2026-11.md`
-
-**Blockers**: None
-
-**Files Modified**: agent-setup — `workflow.md`, `skills/create-commit-msg/SKILL.md`; nxd — `docs/work-log.md`, `docs/work-log-archive/2026-11.md`
-**Plan**: None
-**Git Context**: agent-setup `b9d84fa` require create-commit-msg skill for commit messages (main, pushed); nxd `dd15f53` + `b18a539` (main, pushed)
-
-**Verification Status**: Verified - reviewer skill, 2 rounds, round 2 no issues
-**Pushed**: Yes (agent-setup `b9d84fa`; nxd `dd15f53`+`b18a539`)
-**Deployed**: Not needed
-**Status**: In progress
+**Verification Status**: Verified - No Issues (verify-changes 4 rounds + reviewer 1 round, all clean; server checks owner-verified)
+**Pushed**: Yes (`5447c5c`)
+**Deployed**: Yes (`105bbc4` — owner `deploy` output)
+**Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
 
