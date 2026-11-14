@@ -14,6 +14,7 @@
 - Cleanup (server steps in plan): move `/var/log/journal/<id>/*.journal*` → `/var/lib/journal-old/`, empty `/var/hdd.log/journal/` mirror (log2ram `JOURNALD_AWARE=true`, `PATH_DISK=/var/log`), `rm` obsolete cursor; `/var/lib/journal-old` deleted only after owner confirms.
 - verify-changes r1: 2 low (hour-truncated threshold → second-precision `ALSECS -gt 7200`; missing `admin-log` row in 03-troubleshooting warnings table) — fixed; r2: 2 findings on the new row itself (3 cells in 2-col table, `-rivi` spacing) — fixed verbatim per verifier suggestion.
 - Permanently lost audit period: **2026-11-05 13:20 → ~2026-11-13 15:40** (journal holds nothing from that window; verified from file list).
+- Root cause still unverified — two leads: (1) systemd ≥254 logs "Journal file uses a different sequence number ID, rotating" at every boot on stock systems (systemd issue #30092, not read in full); (2) log2ram's `JOURNALD_AWARE` rotation at shutdown. log2ram removal is not planned; revisit at the VPS move.
 
 **Evidence**:
 - Verified: `tsc --noEmit`, `eslint`, `prettier --check`, `bash -n` clean; `node --test` 116/116; `node --check` OK.
