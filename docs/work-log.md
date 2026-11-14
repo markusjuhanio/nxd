@@ -15,25 +15,25 @@
 
 **Evidence**:
 - Verified: `tsc --noEmit`, `eslint`, `prettier --check` clean; `node --test` 92/92; `node --check` ×12 entries; `git ls-files -s`-equivalent exec bits `-rwxr-xr-x` on disk; links diff = exactly 12 bin targets.
-- Unverified: real `pihole-FTL`/`journalctl`/`tail` runs and byte-parity vs bash — owner `deploy` + side-by-side diffs on `mini` (plan "Test it yourself").
+- Verified (owner on mini, this session): `deploy` → `deployed 2b34c2f`, 12 links repointed; `file-check accept` → baseline 330; `check` → all OK; all three side-by-side compare blocks empty diffs (`commands`, `show-users`, `show-accounts`, `usage`, `usage 7`, `check-ports`, `show-user`, `show-account`, `show-profile`, `who-ecs`, `show-domains`, `debug-log` old-vs-new, `reset-logs` → `counters reset: 2026-11-14 14:40:04` + epoch file).
 
 **Execution Rules**: commit only after owner approval; server checks one at a time via HANDOFF.
 
 **Current Status / TODOs**:
 - [x] Core modules + 12 entries + links + tests + docs
 - [x] Local checks + verify-changes (findings fixed)
-- [ ] Owner: commit + push; `deploy` on mini → `file-check accept` → `check` → side-by-side diffs (plan "Test it yourself")
+- [x] Owner: commit `2b34c2f` + push; `deploy` on mini → `file-check accept` → `check` → side-by-side diffs all identical
 
 **Blockers**: None
 
 **Files Modified**: core/{bin,cli,config,context,elevate,fsx,stats}.ts, core/checks/{since,ratelimit}.ts, core/data/{users,accounts,limits,debug}.ts, core/pihole/{db,own-domains}.ts, core/pure/format.ts, dns/links, dns/scripts/{check/{check-ports,debug-log,reset-logs},system/commands,users/{show-account,show-accounts,show-domains,show-profile,show-user,show-users,usage,who-ecs}}.ts, tests/**, docs/ki/{conventions.md,core/{README,01-shared-core}.md,dns/{02-profiles-and-filtering,05-monitoring-and-cli,06-conventions}.md}, docs/manual/{01-manual,02-reference}.md
 **Plan**: `.agents/plans/2026-11-14-s2-read-only-commands.md`
-**Git Context**: uncommitted on `main` (39 files: 11 modified + 28 new paths)
+**Git Context**: `2b34c2f` migrate read-only commands to typescript (main, pushed)
 
-**Verification Status**: Verified - verify-changes, 2 findings fixed (1 medium, 1 low)
-**Pushed**: No
-**Deployed**: Not yet — pending owner `deploy` + compares
-**Status**: In progress
+**Verification Status**: Verified - verify-changes (2 findings, both fixed)
+**Pushed**: Yes (`2b34c2f`)
+**Deployed**: Yes (`2b34c2f` — owner `deploy` output)
+**Status**: Done
 
 ## [2026-11-14 13:13] [nxd] [main] ts-core S1b: node checks in deploy pre-flight
 
