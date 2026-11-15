@@ -5,15 +5,19 @@
 // file-check.sh:10-12,27 pipeline tools (findutils/coreutils, merged /usr);
 // dig is the safesearch-update.sh:13 lookup (path owner-verified);
 // getent/ip/logger/ping are the ovh-dyn.sh:16-17 failure probes
-// (owner `command -v` 2026-11-15, all /usr/bin/*).
+// (owner `command -v` 2026-11-15, all /usr/bin/*);
+// chown/install/systemctl are the sync-dnsdist-cert.sh:8-12 file ops and
+// restart (owner `command -v` 2026-11-15, all /usr/bin/*).
 
 export const bin = {
   awk: '/usr/bin/awk',
   caddy: '/usr/bin/caddy',
+  chown: '/usr/bin/chown',
   dig: '/usr/bin/dig',
   find: '/usr/bin/find',
   getent: '/usr/bin/getent',
   grep: '/usr/bin/grep',
+  install: '/usr/bin/install',
   ip: '/usr/bin/ip',
   journalctl: '/usr/bin/journalctl',
   logger: '/usr/bin/logger',
@@ -21,6 +25,7 @@ export const bin = {
   ping: '/usr/bin/ping',
   sha256sum: '/usr/bin/sha256sum',
   sudo: '/usr/bin/sudo',
+  systemctl: '/usr/bin/systemctl',
   tail: '/usr/bin/tail',
   xargs: '/usr/bin/xargs',
 } as const;

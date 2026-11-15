@@ -9,7 +9,7 @@ related_files:
   - dns/ssh/00-hardening.conf
   - dns/ssh/10-no-password.conf
   - dns/scripts/system/ovh-dyn.ts
-  - dns/scripts/system/sync-dnsdist-cert.sh
+  - dns/scripts/system/sync-dnsdist-cert.ts
   - dns/caddy/public-root.caddy
 ---
 
@@ -73,9 +73,9 @@ All DoT hostnames (`<16-hex>.dns.nxd.fi`) are secured via single wildcard certif
 
 ### Synchronization to dnsdist
 - **Reason**: DoT TLS passes through Caddy raw on port 853 and is terminated directly by dnsdist on port 8853.
-- **Sync Script**: [`dns/scripts/system/sync-dnsdist-cert.sh`](../../../dns/scripts/system/sync-dnsdist-cert.sh).
+- **Sync Script**: [`dns/scripts/system/sync-dnsdist-cert.ts`](../../../dns/scripts/system/sync-dnsdist-cert.ts).
 - **Schedule**: Every Sunday at 04:00 via cron.
-- **Actions**: Copies certificates from `/var/lib/caddy/` to `/etc/dnsdist/tls/`, sets ownership `_dnsdist:root 640`, and restarts dnsdist.
+- **Actions**: Copies certificates from `/var/lib/caddy/` to `/etc/dnsdist/tls/`, sets ownership `root:_dnsdist 640`, and restarts dnsdist.
 - **Alert Threshold**: `check` flags `CHECK dot-cert` if certificate is within 21 days of expiry.
 
 ## 5. Public Static Landing Page Hardening

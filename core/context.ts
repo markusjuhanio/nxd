@@ -6,11 +6,13 @@ import type { Runner } from './exec.ts';
 export interface ServerContext {
   accountsLua: string;
   adminAuditDir: string;
+  caddyAcmeDir: string;
   caddyLogDir: string;
   checkReset: string;
   configEnv: string;
   debugDir: string;
   debugLua: string;
+  dnsdistTlsDir: string;
   fileCheckPaths: string[];
   gravityDb: string;
   limitsLua: string;
@@ -32,11 +34,14 @@ export interface ServerContext {
 export const serverContext: ServerContext = {
   accountsLua: '/opt/nxd/dns/data/accounts.lua',
   adminAuditDir: '/var/lib/admin-audit',
+  caddyAcmeDir:
+    '/var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory',
   caddyLogDir: '/var/log/caddy',
   checkReset: '/etc/check-reset',
   configEnv: '/opt/nxd/dns/config.env',
   debugDir: '/run/nxd-debug',
   debugLua: '/opt/nxd/dns/data/debug.lua',
+  dnsdistTlsDir: '/etc/dnsdist/tls',
   // file-check.sh:4 FC_PATHS default — env overrides are not ported (the
   // root tool must not be steered by env); tests set ctx.fileCheckPaths.
   fileCheckPaths: [

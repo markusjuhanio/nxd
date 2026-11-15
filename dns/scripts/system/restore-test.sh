@@ -96,9 +96,9 @@ need_file "etc/ufw/before.rules" "etc/ufw/before.rules" "manual/05-recovery.md:7
 need_file "etc/cron.d/nxd" "etc/cron.d/nxd" "manual/05-recovery.md:73"
 need_file "etc/resolv.conf" "etc/resolv.conf" "manual/05-recovery.md:73"
 
-# caddy-side wildcard certs consumed by sync-dnsdist-cert.sh:6 — count only, never print names
+# caddy-side wildcard certs consumed by sync-dnsdist-cert.ts:32 — count only, never print names
 certdirs=("$ROOTFS/var/lib/caddy/.local/share/caddy/certificates/"*/*/)
-if [ ${#certdirs[@]} -ge 1 ]; then ok "caddy wildcard certs (${#certdirs[@]})"; else bad "caddy wildcard certs" "sync-dnsdist-cert.sh:6"; fi
+if [ ${#certdirs[@]} -ge 1 ]; then ok "caddy wildcard certs (${#certdirs[@]})"; else bad "caddy wildcard certs" "sync-dnsdist-cert.ts:32"; fi
 
 # produced but no restore-step consumer: reported, not failed (state/ is in the outer archive)
 info_outer() { if [ -e "$ROOT/$2" ]; then inf "$1" "present"; else inf "$1" "absent ($3)"; fi; }
@@ -115,7 +115,7 @@ info_path "etc/apt/apt.conf.d/20auto-upgrades" "etc/apt/apt.conf.d/20auto-upgrad
 info_path "etc/apt/sources.list.d/" "etc/apt/sources.list.d" "apt repo lists, dns/manifest:33; older backups lack it"
 info_path "etc/apt/preferences.d/" "etc/apt/preferences.d" "apt repo pinning, dns/manifest:34; older backups lack it"
 info_path "etc/apt/keyrings/" "etc/apt/keyrings" "apt repo keys, dns/apt/dnsdist-21.list:1 + dns/apt/nodejs.list:1; older backups lack them, fetch per manual/05-recovery.md:65,67"
-info_path "etc/dnsdist/tls/" "etc/dnsdist/tls" "recreated by sync-dnsdist-cert.sh:8"
+info_path "etc/dnsdist/tls/" "etc/dnsdist/tls" "recreated by sync-dnsdist-cert.ts:39"
 info_path "usr/local/bin/" "usr/local/bin" "links recreated by deploy.sh:130-133"
 info_path "usr/local/sbin/" "usr/local/sbin" "links recreated by deploy.sh:130-133"
 info_path "srv/profile/" "srv/profile" "covered by srv/ check"

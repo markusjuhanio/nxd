@@ -362,11 +362,13 @@ export function makeCtx(files: CtxFiles = {}, nowMs?: number): TestCtx {
   const paths = {
     accountsLua: join(dir, 'accounts.lua'),
     adminAuditDir: join(dir, 'admin-audit'),
+    caddyAcmeDir: join(dir, 'caddy-acme'),
     caddyLogDir: join(dir, 'caddy-log'),
     checkReset: join(dir, 'check-reset'),
     configEnv: join(dir, 'config.env'),
     debugDir: join(dir, 'debug'),
     debugLua: join(dir, 'debug.lua'),
+    dnsdistTlsDir: join(dir, 'dnsdist-tls'),
     fileCheckPaths: [join(dir, 'fc')],
     gravityDb: join(dir, 'gravity.db'),
     limitsLua: join(dir, 'limits.lua'),
