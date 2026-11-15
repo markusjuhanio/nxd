@@ -1,4 +1,4 @@
-## [2026-11-15 13:23] [nxd] [main] TS style: function declarations → const arrow functions
+## [2026-11-15 13:25] [nxd] [main] TS style: function declarations → const arrow functions
 
 **Objective & Rationale**: Owner-requested style switch between migration steps: all TypeScript functions become `const` arrow functions (`export const name = (…) => { … };`), enforced by ESLint so new code follows. Plan: `.agents/plans/2026-11-15-arrow-function-style.md` (plan-review 2 rounds, 1 finding fixed; owner-approved).
 
@@ -16,62 +16,24 @@
 - Verified: `tsc --noEmit`, `node --test` 157/157, `eslint .`, `prettier --check .`, `node --check` on all `dns/scripts/**/*.ts` entries — all clean this session; AST re-scan: 0 `FunctionDeclaration` nodes remain.
 - Verified: `git diff` — only declaration→arrow syntax + Prettier signature reflows, no logic edits.
 - Verified: change review #1 (independent subagent, temp copy) — no findings; report `.agents/reports/verification-findings.md`.
+- Verified (owner on mini): `deploy` → `deployed 425a40d`; `file-check accept` baseline 345; `check` all OK (`Files · OK`, Services 4/4, DoH/DoT/DNS OK).
 
-**Execution Rules**: unchanged — each migration step is its own Planned task; deploy of the changed files rides with the next step (owner's call, behavior identical).
+**Execution Rules**: unchanged — each migration step is its own Planned task.
 
 **Current Status / TODOs**:
 - [x] Implementation + local checks + change review
-- [ ] Owner: approve commit message → commit + push
-- [ ] Deploy on mini can ride with the next migration step
+- [x] Owner: approve commit message → commit `425a40d` + push
+- [x] Deploy on mini — `425a40d` deployed, `check` all OK (owner)
 
 **Blockers**: None
 
 **Files Modified**: eslint.config.js, docs/ki/conventions.md, docs/work-log.md, 48 `.ts` files under core/, dns/, tests/
 **Plan**: `.agents/plans/2026-11-15-arrow-function-style.md`
-**Git Context**: main, uncommitted (51 files)
+**Git Context**: `425a40d` switch typescript functions to const arrow style (pushed)
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-11-15 12:51] [nxd] [main] S4d: update-profile + update-all-profiles to TypeScript
-
-**Objective & Rationale**: ts-core migration step S4d (`docs/plans/ts-core.md`) — the iOS `.mobileconfig` render + `openssl smime` sign + install moves from bash to TypeScript run by Node 26; same cron (nxd:2 via the sbin link), users.lua fields, uuid state files, plist bytes, install paths/modes and stdout lines; `.sh` stays until S12. Plan: `.agents/plans/2026-11-15-s4d-update-profiles.md` (plan-review 3 rounds, 9 findings fixed, round 3 clean; owner-approved after `command -v openssl` gate on mini).
-
-**Implementation Plan Summary**:
-- New `core/profile.ts`: `profileId`/`profileTitle`/`renderMobileconfig` (byte-parity heredoc), `profileUuids` (uuid state), `updateProfile` (row lookup → field greps → uuids → mktemp render → smime sign → install → echoes).
-- New entries `update-profile.ts`/`update-all-profiles.ts` (0755, `runEntry({ needsRoot: true })`); core: `context.{profileRoot,profileStateDir}`, `bin.openssl`, `data/users.userProfilePairs`.
-- Wiring: `dns/links` :31,:34,:70 → `.ts` (:71 sbin `update-profile.sh` stays → `.sh` for the bash callers); cron `nxd:2`, manifest, commands lists unchanged.
-- Tests: `tests/core/profile.test.ts`, `userProfilePairs` cases, 10 entry tests; `tests/helpers.ts` + profile paths.
-- Docs: KI core 01/README, dns 02/03/04, owner manual `02-reference.md:254`.
-
-**Walkthrough Summary**:
-- Plan review caught a real bug pre-implementation: bash `path="/\K` consumes the stored leading slash → single-slash ServerURL (the plan had wrongly pinned a double slash); the `:21` "path or dl missing" diagnostic is dead code under `set -e` → silent exit 1 parity; `userProfilePairs` regex pinned incl. the profile-side unterminated-quote case.
-- eslint `--fix`/prettier reflows applied; one test assertion corrected (ServerURL is followed by `</string>`, not `\n`).
-- verify-changes round 1: no findings — the verifier reproduced plist byte-parity by expanding the bash heredoc and diffing against `renderMobileconfig` output.
-
-**Evidence**:
-- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test` 157/157; `node --check` both entries OK; exec bit 0755 on entries, 0644 on `core/profile.ts`.
-- Verified: owner on mini `command -v openssl` → `/usr/bin/openssl`.
-- Verified (owner on mini): `deploy` → `deployed 718c699`, three links retargeted; `sudo update-profile nxd_public default` → `profile updated for default` + `certificate valid until: Jan 25 15:18:53 2027 GMT`; `sudo /usr/local/sbin/update-all-profiles.sh` → 8 profile pairs, exit 0; `file-check accept` baseline 345, `check` all OK (`Files · OK`, `Profiles · oldest signed 0d ago`).
-
-**Execution Rules**: `.sh` stays deployed until S12; bash callers keep using `/usr/local/sbin/update-profile.sh`.
-
-**Current Status / TODOs**:
-- [x] Implementation + tests + KI/owner docs
-- [x] Local checks + verify-changes (round 1 clean)
-- [x] Owner: commit `718c699` + push, deploy + all 4 "Test it yourself" steps on mini — passed
-
-**Blockers**: None
-
-**Files Modified**: core/profile.ts (new), core/bin.ts, core/context.ts, core/data/users.ts, dns/links, dns/scripts/users/update-profile.ts (new), dns/scripts/users/update-all-profiles.ts (new), tests/helpers.ts, tests/core/profile.test.ts (new), tests/core/data/users.test.ts, tests/dns/scripts/entry.test.ts, docs/ki/core/01-shared-core.md, docs/ki/core/README.md, docs/ki/dns/02-profiles-and-filtering.md, docs/ki/dns/03-security-and-networking.md, docs/ki/dns/04-operations-and-deploy.md, docs/manual/02-reference.md
-**Plan**: `.agents/plans/2026-11-15-s4d-update-profiles.md`
-**Git Context**: `718c699` migrate update-profile and update-all-profiles to typescript (pushed)
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (718c699)
-**Deployed**: Yes (718c699)
+**Pushed**: Yes (425a40d)
+**Deployed**: Yes (425a40d)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
