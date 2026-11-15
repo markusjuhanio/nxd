@@ -1,41 +1,40 @@
-## [2026-11-14 22:37] [nxd] [main] S4a: safesearch-update to TypeScript
+## [2026-11-15 08:58] [nxd] [main] S4b: ovh-dyn to TypeScript
 
-**Objective & Rationale**: ts-core migration step S4a (`docs/plans/ts-core.md`) — the hourly SafeSearch address cron job moves from bash to TypeScript run by Node 26; same stdout lines, byte-identical `data/safesearch.lua`, keep-old-file-on-failure. Plan: `.agents/plans/2026-11-14-s4a-safesearch-update.md` (owner-approved after 2 review rounds).
+**Objective & Rationale**: ts-core migration step S4b (`docs/plans/ts-core.md`) — the 5-minute OVH DynHost updater moves from bash to TypeScript run by Node 26; same schedule, credentials file, log format and stdout/stderr lines; only journal change is `curl <exit code>` → `fetch <tag>` (Q9/Q12). Plan: `.agents/plans/2026-11-14-s4b-ovh-dyn.md` (rebuilt from round-1 `.prev.md` + review delta, owner-approved after `command -v` gate on mini).
 
 **Implementation Plan Summary**:
-- New `core/data/safesearch.ts`: `SAFE_TARGETS` (4 canonical names, bash order), `resolveSafeSearchIps` (per-target A+AAAA `dig` via local unbound, IP filter, `cmpStr` sort + dedup), `renderSafeSearchLua` (byte-identical Lua table).
-- New `dns/scripts/system/safesearch-update.ts` (0755, `runEntry({ needsRoot: true })`): empty resolve → `failed to resolve <t>, keeping the old file` + exit 1; `readIfExists` compare → `no change`; else `atomicWrite` 0644 → `wrote <path>`.
-- Wiring: `core/bin.ts` + `dig` (`/usr/bin/dig`, owner `command -v dig` gate before commit), `core/context.ts` + `safesearchLua`, `dns/cron/nxd:5` → `.ts` (only deployed-path reference).
-- Tests: `tests/core/data/safesearch.test.ts` unit tests + 3 entry tests in `tests/dns/scripts/entry.test.ts`; `tests/helpers.ts` + `safesearchLua` path and `digHandler` fake runner.
-- Docs: KI core/README/conventions + dns 02/04 updated; Finnish manuals 01/02 filename swaps only.
+- New `dns/scripts/system/ovh-dyn.ts` (0755, `runEntry({ needsRoot: true })`, `isMainModule` guard): env file → `parseEnvFile(readIfExists)` → Basic auth fetch (`redirect:'manual'`, `AbortSignal.timeout(20000)`, no status check = `curl -s` parity) → trailing-newline strip → `/var/log/ovh-dyn.log`; `good*` → `logger -t ovh-dyn`, `nochg*` silent, else router/internet/dns probes + `fetch <tag>` journal line; `[ -t 1 ]` ok line via new `Io.tty`.
+- Core: `bin.ts` + `getent`/`ip`/`logger`/`ping` (`/usr/bin/*`, owner-verified); `context.ts` + `ovhDynhostEnv`/`ovhDynLog`; `cli.ts` `Io.tty` from `process.stdout.isTTY`.
+- Wiring: `dns/cron/nxd:4` → `.ts` (only deployed-path reference); `.sh` stays until S12.
+- Tests: 9 entry tests in `tests/dns/scripts/entry.test.ts` (fake fetch + fake runner); `tests/helpers.ts` + DynHost paths, `makeIo(tty)`, probe/logger fakes.
+- Docs: KI core README/01, dns 03/04, `pre-vps-backlog.md`; Finnish manuals 01/02/06 (`.sh`→`.ts`, `curl` row → `fetch` tag row).
 
 **Walkthrough Summary**:
-- Bash parity traced line-by-line (`safesearch-update.sh:7-30`); `allowFail` keeps partial dig stdout like bash's masked pipeline; spawn error → empty per type.
-- In-memory compare + `atomicWrite` replaces bash's whole-run mktemp — same atomicity, smaller file-check exposure.
-- verify-changes r1: 2 low docs findings (`SAFE_IP_RE` listed but not exported; conventions line said "parsed by both" for a write-side file) — fixed verbatim; r2: no findings.
+- Bash parity traced line-by-line (`ovh-dyn.sh:1-25`); `fetchTag` maps TimeoutError→`timeout`, `cause.code`→system code, else `error`, response→`ok`.
+- Missing/malformed env file → empty creds → OVH rejects → failure path, same as bash's failed `.`.
+- verify-changes round 1: no findings (independent subagent, report `.agents/reports/verification-findings.md`).
 
 **Evidence**:
-- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test` 124/124; `node --check` both new `.ts` OK; exec bit 0755 on disk.
-- Verified: review — verify-changes rounds 1–2, report `.agents/reports/verification-findings.md`.
-- Verified (owner on mini): `command -v dig` → `/usr/bin/dig`; `deploy` → `deployed a1ac40e`, cron `:17` → `safesearch-update.ts`; parity run `.sh` + `.ts` both `no change`; `file-check accept` baseline 339, `check` all OK (`Files · OK`).
+- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test` 133/133; `node --check` OK; exec bit 0755.
+- Verified: owner on mini `command -v getent ip logger ping` → all `/usr/bin/*`.
+- Verified (owner on mini): `deploy` → `deployed 8e3012b`, cron `nxd:4` → `ovh-dyn.ts`; parity `.sh`/`.ts` both `ovh dynhost ok: nochg 84.250.35.253`; `file-check accept` baseline 340, `check` all OK (`Files · OK`).
 
 **Execution Rules**: commit only after owner approval; server steps one at a time via HANDOFF; `.sh` stays deployed until S12.
 
 **Current Status / TODOs**:
 - [x] Implementation + tests + KI/manual docs
-- [x] Local checks + verify-changes (2 rounds, clean)
-- [x] Owner: commit `9db0c88` + `a1ac40e`, push, deploy `a1ac40e`
-- [x] Owner tests: dig path, cron `.ts`, `.sh`/`.ts` parity (`no change`), file-check + `check` all OK
+- [x] Local checks + verify-changes (round 1 clean)
+- [x] Owner: commit `8e3012b` + push, deploy + parity/file-check tests on mini
 
 **Blockers**: None
 
-**Files Modified**: core/bin.ts, core/context.ts, core/data/safesearch.ts (new), dns/cron/nxd, dns/scripts/system/safesearch-update.ts (new), tests/helpers.ts, tests/core/data/safesearch.test.ts (new), tests/dns/scripts/entry.test.ts, docs/ki/conventions.md, docs/ki/core/01-shared-core.md, docs/ki/core/README.md, docs/ki/dns/02-profiles-and-filtering.md, docs/ki/dns/04-operations-and-deploy.md, docs/manual/01-manual.md, docs/manual/02-reference.md
-**Plan**: .agents/plans/2026-11-14-s4a-safesearch-update.md
-**Git Context**: `9db0c88` migrate safesearch-update to typescript; `a1ac40e` log s4a safesearch work-log update (main, pushed)
+**Files Modified**: core/bin.ts, core/cli.ts, core/context.ts, dns/cron/nxd, dns/scripts/system/ovh-dyn.ts (new), tests/helpers.ts, tests/dns/scripts/entry.test.ts, docs/ki/core/README.md, docs/ki/core/01-shared-core.md, docs/ki/dns/03-security-and-networking.md, docs/ki/dns/04-operations-and-deploy.md, docs/plans/pre-vps-backlog.md, docs/manual/01-manual.md, docs/manual/02-reference.md, docs/manual/06-technologies.md
+**Plan**: .agents/plans/2026-11-14-s4b-ovh-dyn.md
+**Git Context**: `8e3012b` migrate ovh-dyn to typescript (main, pushed)
 
-**Verification Status**: Verified - No Issues (round 2 clean; 2 low docs findings fixed in round 1)
-**Pushed**: Yes (`a1ac40e`)
-**Deployed**: Yes (`a1ac40e`)
+**Verification Status**: Verified - No Issues (round 1, no findings)
+**Pushed**: Yes (`8e3012b`)
+**Deployed**: Yes (`8e3012b`)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
