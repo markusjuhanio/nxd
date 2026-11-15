@@ -140,7 +140,7 @@ sudo pihole -g
 
 ### 5. Rebuild Custom Caddy
 ```bash
-sudo /opt/nxd/dns/scripts/system/update-caddy.sh
+sudo /opt/nxd/dns/scripts/system/update-caddy.ts
 ```
 
 ### 6. Enforce Permissions & Reload Services

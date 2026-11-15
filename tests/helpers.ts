@@ -75,7 +75,9 @@ export const makeRunner = (
         const child = new FakeChild();
         calls.push({ argv, child, options });
         const respond = (stdinText: string) => {
-          const handler = handlers[argv[0]];
+          // '*' is the catch-all for argv[0] paths a test cannot predict
+          // (e.g. update-caddy's mkdtemp-built binary); exact keys win
+          const handler = handlers[argv[0]] ?? handlers['*'];
           const res = handler?.(argv, stdinText) ?? {};
           if (res.stdout !== undefined && res.stdout !== '') {
             child.stdout.write(res.stdout);
@@ -338,6 +340,7 @@ export const awkHandler = (
 
 export interface CtxFiles {
   accountsLua?: string;
+  caddyOvhEnv?: string;
   checkReset?: string;
   configEnv?: string;
   debugLua?: string;
@@ -367,7 +370,9 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     accountsLua: join(dir, 'accounts.lua'),
     adminAuditDir: join(dir, 'admin-audit'),
     caddyAcmeDir: join(dir, 'caddy-acme'),
+    caddyfile: join(dir, 'Caddyfile'),
     caddyLogDir: join(dir, 'caddy-log'),
+    caddyOvhEnv: join(dir, 'caddy-ovh.env'),
     checkReset: join(dir, 'check-reset'),
     configEnv: join(dir, 'config.env'),
     debugDir: join(dir, 'debug'),
@@ -400,6 +405,7 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     }
   };
   write(paths.accountsLua, files.accountsLua);
+  write(paths.caddyOvhEnv, files.caddyOvhEnv);
   write(paths.checkReset, files.checkReset);
   write(paths.configEnv, files.configEnv);
   write(paths.debugLua, files.debugLua);

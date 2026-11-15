@@ -1,6 +1,6 @@
-// core/config.ts — parse KEY=VALUE env files. Only consumer today is
-// dns/config.env (DOMAIN=...), sourced by bash scripts; the subset below
-// covers what that file uses (dns/config.env:1).
+// core/config.ts — parse KEY=VALUE env files. Consumers: dns/config.env
+// (DOMAIN=...), /etc/ovh-dynhost.env and /etc/caddy/ovh.env; the subset
+// below covers what those files use.
 
 export const parseEnvFile = (
   text: string,

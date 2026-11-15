@@ -9,12 +9,15 @@
 // chown/install/systemctl are the sync-dnsdist-cert.sh:8-12 file ops and
 // restart (owner `command -v` 2026-11-15, all /usr/bin/*);
 // openssl is the update-profile.sh:72,83 sign + cert-date probe
-// (owner `command -v` 2026-11-15, /usr/bin/openssl).
+// (owner `command -v` 2026-11-15, /usr/bin/openssl);
+// cp/xcaddy are the update-caddy.sh:28 backup copy and :10 build tool
+// (owner `command -v` 2026-11-15: /usr/bin/cp, /home/markus/go/bin/xcaddy).
 
 export const bin = {
   awk: '/usr/bin/awk',
   caddy: '/usr/bin/caddy',
   chown: '/usr/bin/chown',
+  cp: '/usr/bin/cp',
   dig: '/usr/bin/dig',
   find: '/usr/bin/find',
   getent: '/usr/bin/getent',
@@ -31,4 +34,5 @@ export const bin = {
   systemctl: '/usr/bin/systemctl',
   tail: '/usr/bin/tail',
   xargs: '/usr/bin/xargs',
+  xcaddy: '/home/markus/go/bin/xcaddy',
 } as const;

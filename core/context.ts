@@ -7,7 +7,9 @@ export interface ServerContext {
   accountsLua: string;
   adminAuditDir: string;
   caddyAcmeDir: string;
+  caddyfile: string;
   caddyLogDir: string;
+  caddyOvhEnv: string;
   checkReset: string;
   configEnv: string;
   debugDir: string;
@@ -38,7 +40,9 @@ export const serverContext: ServerContext = {
   adminAuditDir: '/var/lib/admin-audit',
   caddyAcmeDir:
     '/var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory',
+  caddyfile: '/etc/caddy/Caddyfile',
   caddyLogDir: '/var/log/caddy',
+  caddyOvhEnv: '/etc/caddy/ovh.env',
   checkReset: '/etc/check-reset',
   configEnv: '/opt/nxd/dns/config.env',
   debugDir: '/run/nxd-debug',

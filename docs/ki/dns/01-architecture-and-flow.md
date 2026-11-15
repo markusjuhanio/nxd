@@ -45,7 +45,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 ## 3. Component Specifications
 
 ### 3.1. Caddy (Edge Reverse Proxy & Layer4 Router)
-- **Binary**: Compiled via `xcaddy` with `ovh` (DNS-01 ACME) and `layer4` (TCP routing) plugins. On `apt-mark hold`. Maintenance: [`dns/scripts/system/update-caddy.sh`](../../../dns/scripts/system/update-caddy.sh).
+- **Binary**: Compiled via `xcaddy` with `ovh` (DNS-01 ACME) and `layer4` (TCP routing) plugins. On `apt-mark hold`. Maintenance: [`dns/scripts/system/update-caddy.ts`](../../../dns/scripts/system/update-caddy.ts).
 - **Admin API**: Unix socket only at `/run/caddy/admin.sock` (created by `caddy.service.d/admin.conf` with mode 0700). TCP port 2019 disabled; not in expected listeners.
 - **Port 443 (DoH)**:
   - Validates URI regex: `^/dns-[0-9a-f]+$`.
