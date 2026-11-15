@@ -14,62 +14,25 @@
 **Evidence**:
 - Verified: `tsc --noEmit`, `eslint .`, `prettier --check .`, `node --test` 194/194, `node --check` on all 7 entries — all clean this session; entry modes 100755.
 - Verified: change review #2 (independent subagent, delta) — no findings; round 1 had 3 low (all fixed).
-- Unverified: runtime behavior on mini — pending deploy + owner test sequence (rate-limit round trip, add/set-quota account, del-account via still-bash sbin link, set-stats/debug-user, public-page build/publish/unpublish).
+- Verified (owner on mini): `deploy` → `repo: a23dfa9 · deployed: a23dfa9`, links retargeted; `file-check accept` baseline 353; `check` all OK; rate-limit read/write/`ip`/`@account`/remove round trip; `add-account s5t01` + `set-quota` + `rate-limit @s5t01` (150) + still-bash `del-account s5t01`; `set-stats`/`debug-user` on/off; `build-public-page` + `public-page on`/`off` (state restored); final `check` all OK (`Files · OK`).
 
 **Execution Rules**: unchanged — `.sh` files remain until S12; remaining bash callers keep using `/usr/local/sbin/*.sh` links.
 
 **Current Status / TODOs**:
 - [x] Implementation + core additions + links + tests + KI docs
 - [x] Local checks + change review #2 clean
-- [ ] Owner: approve commit → push
-- [ ] Deploy on mini + owner runtime verification (plan's test sequence)
+- [x] Owner: approve commit → `a23dfa9` + push
+- [x] Deploy on mini — `a23dfa9` deployed, full exercise sequence passed (owner)
 
 **Blockers**: None
 
 **Files Modified**: core/{bin,context,dnsdist,fsx,stats}.ts, core/data/{accounts,debug,limits,users}.ts, core/pure/validate.ts, dns/links, dns/scripts/{check/debug-user,system/build-public-page,system/public-page,users/add-account,users/rate-limit,users/set-quota,users/set-stats}.ts (new), tests/{helpers.ts,core/data/misc.test.ts,core/pure/validate.test.ts,core/stats-checks.test.ts,dns/scripts/entry.test.ts}, docs/ki/{core/01-shared-core.md,core/README.md,dns/02-profiles-and-filtering.md,dns/05-monitoring-and-cli.md}
 **Plan**: `.agents/plans/2026-11-15-s5-simple-writers.md`
-**Git Context**: uncommitted on `main`
+**Git Context**: `a23dfa9` migrate simple writers to typescript (s5) (pushed)
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-11-15 15:56] [nxd] [main] TS migration S4e: update-caddy
-
-**Objective & Rationale**: Port `dns/scripts/system/update-caddy.sh` to TypeScript per `docs/plans/ts-core.md` S4e — rebuild Caddy via xcaddy (ovh + layer4 plugins) and swap the binary safely, preserving outputs, flags, module checks, `--build-only`, env-file merge for `caddy validate`, the `caddy.prev` restore path and exit-code parity. Plan: `.agents/plans/2026-11-15-s4e-update-caddy.md` (plan-review 2 rounds, 2 findings fixed; owner-approved).
-
-**Implementation Plan Summary**:
-- New `update-caddy.ts` entry (`runEntry({main, needsRoot: true})`); `mkdtemp` workdir + `rmSync` finally replaces `mktemp -d` + trap; masked `version`/`is-active` probes use try/catch → `''`/false (the update-check.ts pattern — `allowFail` alone doesn't cover spawn errors).
-- `core/bin.ts` +`cp` (`/usr/bin/cp`), +`xcaddy` (`/home/markus/go/bin/xcaddy`); `core/context.ts` +`caddyOvhEnv`, +`caddyfile`; `dns/links` both entries → `.ts` (`.sh` stays deployed until S12).
-- Env merge: `parseEnvFile(readIfExists(...))` over `config.env` + `/etc/caddy/ovh.env`, passed per-invocation via `env` — no `bash -c`, no `process.env` mutation; `GOMAXPROCS=2` + PATH augmentation scoped to the xcaddy child only.
-
-**Walkthrough Summary**:
-- Plan review #1 caught `allowFail`-only masking (spawn failures would escape) and an incomplete `parseEnvFile` consumer list → both fixed; round 2 clean.
-- Owner `command -v` gates on mini confirmed `xcaddy`/`go` under the script's PATH dirs and `/etc/caddy/ovh.env` key names (values never exposed).
-- Test-side: helpers gained a `'*'` argv[0] fallback (the mkdtemp-built binary path is unpredictable) + `caddyOvhEnv` fixture; 9 entry tests cover build-only, full swap order/env, module guards, build/validate failures, inactive→restore, masked probes, missing env files. ESLint `no-unnecessary-condition` quirk on `options.env?.` chains resolved via the exec.test.ts `as Record<string,string>` cast precedent.
-
-**Evidence**:
-- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .`, `node --test` 166/166, `node --check` — all clean this session; entry mode 100755.
-- Verified: change review #1 (independent subagent) — no findings; report `.agents/reports/verification-findings.md`.
-- Verified (owner on mini): `deploy` → `deployed 8aa111a`, links retargeted; `sudo /usr/local/bin/update-caddy --build-only` → xcaddy build ok, `new version: v2.11.9 h1:…`, `build ok, not installed`; `file-check accept` baseline 346; `check` all OK.
-
-**Execution Rules**: unchanged — each migration step is its own Planned task; the real binary swap runs only when a Caddy update is due.
-
-**Current Status / TODOs**:
-- [x] Implementation + local checks + change review
-- [x] Owner: approve commit → `8aa111a` + push
-- [x] Deploy on mini — `8aa111a` deployed, `--build-only` clean, `check` all OK (owner)
-
-**Blockers**: None
-
-**Files Modified**: dns/scripts/system/update-caddy.ts (new), core/bin.ts, core/context.ts, core/config.ts, dns/links, tests/helpers.ts, tests/dns/scripts/entry.test.ts, docs/ki/{core/01-shared-core.md,core/README.md,dns/01-architecture-and-flow.md,dns/04-operations-and-deploy.md}
-**Plan**: `.agents/plans/2026-11-15-s4e-update-caddy.md`
-**Git Context**: `8aa111a` migrate update-caddy to typescript (pushed)
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (8aa111a)
-**Deployed**: Yes (8aa111a)
+**Pushed**: Yes (a23dfa9)
+**Deployed**: Yes (a23dfa9)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
