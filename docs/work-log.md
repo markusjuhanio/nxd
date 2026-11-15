@@ -1,39 +1,40 @@
-## [2026-11-15 09:47] [nxd] [main] S4c: sync-dnsdist-cert to TypeScript
+## [2026-11-15 12:51] [nxd] [main] S4d: update-profile + update-all-profiles to TypeScript
 
-**Objective & Rationale**: ts-core migration step S4c (`docs/plans/ts-core.md`) — the weekly wildcard-cert copy into dnsdist's TLS dir plus dnsdist restart moves from bash to TypeScript run by Node 26; same cron (nxd:1), paths, ownership, modes and stdout line; `.sh` stays until S12. Plan: `.agents/plans/2026-11-15-s4c-sync-dnsdist-cert.md` (plan-review 2 rounds clean, owner-approved after `command -v` gate on mini).
+**Objective & Rationale**: ts-core migration step S4d (`docs/plans/ts-core.md`) — the iOS `.mobileconfig` render + `openssl smime` sign + install moves from bash to TypeScript run by Node 26; same cron (nxd:2 via the sbin link), users.lua fields, uuid state files, plist bytes, install paths/modes and stdout lines; `.sh` stays until S12. Plan: `.agents/plans/2026-11-15-s4d-update-profiles.md` (plan-review 3 rounds, 9 findings fixed, round 3 clean; owner-approved after `command -v openssl` gate on mini).
 
 **Implementation Plan Summary**:
-- New `dns/scripts/system/sync-dnsdist-cert.ts` (0755, `runEntry({ needsRoot: true })`, `isMainModule` guard): config.env → `wildcard_.${DOMAIN}` base path → mkdir+chown root:_dnsdist+chmod 750 → sequential `install -o root -g _dnsdist -m 640` crt/key → `core/dnsdist.ts` `restartDnsdist` → byte-identical stdout.
-- Core: `bin.ts` + `chown`/`install`/`systemctl` (`/usr/bin/*`, owner-verified); `context.ts` + `caddyAcmeDir`/`dnsdistTlsDir`; new `core/dnsdist.ts` (restart shared with rate-limit).
-- Wiring: `dns/links` both targets → `.ts` (bin + sbin compat); `dns/cron/nxd` unchanged (still hits sbin link); `restore-test.sh` citations → `.ts:32`/`:39`.
-- Tests: 5 entry tests (happy path argv/mode/stdout, .key failure, chown failure, restart failure, missing config.env → `wildcard_.`); `tests/helpers.ts` + cert paths.
-- Docs: KI dns 03/04, core 01/README; owner manuals untouched (bare command name unchanged).
+- New `core/profile.ts`: `profileId`/`profileTitle`/`renderMobileconfig` (byte-parity heredoc), `profileUuids` (uuid state), `updateProfile` (row lookup → field greps → uuids → mktemp render → smime sign → install → echoes).
+- New entries `update-profile.ts`/`update-all-profiles.ts` (0755, `runEntry({ needsRoot: true })`); core: `context.{profileRoot,profileStateDir}`, `bin.openssl`, `data/users.userProfilePairs`.
+- Wiring: `dns/links` :31,:34,:70 → `.ts` (:71 sbin `update-profile.sh` stays → `.sh` for the bash callers); cron `nxd:2`, manifest, commands lists unchanged.
+- Tests: `tests/core/profile.test.ts`, `userProfilePairs` cases, 10 entry tests; `tests/helpers.ts` + profile paths.
+- Docs: KI core 01/README, dns 02/03/04, owner manual `02-reference.md:254`.
 
 **Walkthrough Summary**:
-- Bash parity traced line-by-line (`sync-dnsdist-cert.sh:1-13`); prettier reflow shifted line numbers → restore-test citations corrected to `:32`/`:39` after `--write`.
-- verify-changes round 1: no findings (independent subagent, report `.agents/reports/verification-findings.md`).
+- Plan review caught a real bug pre-implementation: bash `path="/\K` consumes the stored leading slash → single-slash ServerURL (the plan had wrongly pinned a double slash); the `:21` "path or dl missing" diagnostic is dead code under `set -e` → silent exit 1 parity; `userProfilePairs` regex pinned incl. the profile-side unterminated-quote case.
+- eslint `--fix`/prettier reflows applied; one test assertion corrected (ServerURL is followed by `</string>`, not `\n`).
+- verify-changes round 1: no findings — the verifier reproduced plist byte-parity by expanding the bash heredoc and diffing against `renderMobileconfig` output.
 
 **Evidence**:
-- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test` 138/138; `node --check` OK; exec bit 0755 on entry, 0644 on `core/dnsdist.ts`.
-- Verified: owner on mini `command -v install chown systemctl` → all `/usr/bin/*`.
-- Verified (owner on mini): `deploy` → `deployed 4f577e2`, both links retargeted; `sudo /usr/local/sbin/sync-dnsdist-cert.sh` → `dnsdist certificate synced and dnsdist restarted`; `file-check accept` baseline 342, `check` all OK (`Files · OK`, `DoT test · OK`).
+- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test` 157/157; `node --check` both entries OK; exec bit 0755 on entries, 0644 on `core/profile.ts`.
+- Verified: owner on mini `command -v openssl` → `/usr/bin/openssl`.
+- Verified (owner on mini): `deploy` → `deployed 718c699`, three links retargeted; `sudo update-profile nxd_public default` → `profile updated for default` + `certificate valid until: Jan 25 15:18:53 2027 GMT`; `sudo /usr/local/sbin/update-all-profiles.sh` → 8 profile pairs, exit 0; `file-check accept` baseline 345, `check` all OK (`Files · OK`, `Profiles · oldest signed 0d ago`).
 
-**Execution Rules**: `.sh` stays deployed until S12.
+**Execution Rules**: `.sh` stays deployed until S12; bash callers keep using `/usr/local/sbin/update-profile.sh`.
 
 **Current Status / TODOs**:
-- [x] Implementation + tests + KI docs
+- [x] Implementation + tests + KI/owner docs
 - [x] Local checks + verify-changes (round 1 clean)
-- [x] Owner: commit `4f577e2` + push, deploy + run/check/file-check tests on mini
+- [x] Owner: commit `718c699` + push, deploy + all 4 "Test it yourself" steps on mini — passed
 
 **Blockers**: None
 
-**Files Modified**: core/bin.ts, core/context.ts, core/dnsdist.ts (new), dns/links, dns/scripts/system/restore-test.sh, dns/scripts/system/sync-dnsdist-cert.ts (new), tests/helpers.ts, tests/dns/scripts/entry.test.ts, docs/ki/core/01-shared-core.md, docs/ki/core/README.md, docs/ki/dns/03-security-and-networking.md, docs/ki/dns/04-operations-and-deploy.md
-**Plan**: .agents/plans/2026-11-15-s4c-sync-dnsdist-cert.md
-**Git Context**: `4f577e2` migrate sync-dnsdist-cert to typescript (main, pushed)
+**Files Modified**: core/profile.ts (new), core/bin.ts, core/context.ts, core/data/users.ts, dns/links, dns/scripts/users/update-profile.ts (new), dns/scripts/users/update-all-profiles.ts (new), tests/helpers.ts, tests/core/profile.test.ts (new), tests/core/data/users.test.ts, tests/dns/scripts/entry.test.ts, docs/ki/core/01-shared-core.md, docs/ki/core/README.md, docs/ki/dns/02-profiles-and-filtering.md, docs/ki/dns/03-security-and-networking.md, docs/ki/dns/04-operations-and-deploy.md, docs/manual/02-reference.md
+**Plan**: `.agents/plans/2026-11-15-s4d-update-profiles.md`
+**Git Context**: `718c699` migrate update-profile and update-all-profiles to typescript (pushed)
 
-**Verification Status**: Verified - No Issues (round 1, no findings)
-**Pushed**: Yes (`4f577e2`)
-**Deployed**: Yes (`4f577e2`)
+**Verification Status**: Verified - No Issues
+**Pushed**: Yes (718c699)
+**Deployed**: Yes (718c699)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
