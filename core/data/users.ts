@@ -53,6 +53,22 @@ export function accountRowStats(
   return { profiles: lines.filter((l) => l !== '').length, users: users.size };
 }
 
+// update-all-profiles.sh:4-5 — grep -oP 'user="\K[^"]+", profile="[^"]+'
+// per line, pairs in file order: the user-side closing quote is required
+// (it sits inside the literal `", profile="`), the profile-side one is NOT
+// (the profile value runs to the next quote or end of line). NOT
+// parseUsersLua, whose per-field parse would also accept non-adjacent
+// field order the bash grep misses.
+export function userProfilePairs(text: string): [string, string][] {
+  const pairs: [string, string][] = [];
+  for (const line of text.split('\n')) {
+    for (const m of line.matchAll(/user="([^"]+)", profile="([^"]+)/g)) {
+      pairs.push([m[1], m[2]]);
+    }
+  }
+  return pairs;
+}
+
 export type ResolveUserResult =
   { message: string; ok: false } | { ok: true; user: string };
 

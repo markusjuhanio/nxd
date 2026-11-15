@@ -23,6 +23,8 @@ export interface ServerContext {
   ovhDynhostEnv: string;
   ovhDynLog: string;
   piholeVersions: string;
+  profileRoot: string;
+  profileStateDir: string;
   publicIndex: string;
   ratelimitStats: string;
   runner?: Runner; // test hook: fake child_process for exec.run/pipe/stream
@@ -72,6 +74,8 @@ export const serverContext: ServerContext = {
   ovhDynhostEnv: '/etc/ovh-dynhost.env',
   ovhDynLog: '/var/log/ovh-dyn.log',
   piholeVersions: '/etc/pihole/versions',
+  profileRoot: '/srv/profile',
+  profileStateDir: '/opt/nxd/dns/data/profiles',
   publicIndex: '/srv/public-root/index.html',
   ratelimitStats: '/run/dnsdist/ratelimit.stats',
   safesearchLua: '/opt/nxd/dns/data/safesearch.lua',

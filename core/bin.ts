@@ -7,7 +7,9 @@
 // getent/ip/logger/ping are the ovh-dyn.sh:16-17 failure probes
 // (owner `command -v` 2026-11-15, all /usr/bin/*);
 // chown/install/systemctl are the sync-dnsdist-cert.sh:8-12 file ops and
-// restart (owner `command -v` 2026-11-15, all /usr/bin/*).
+// restart (owner `command -v` 2026-11-15, all /usr/bin/*);
+// openssl is the update-profile.sh:72,83 sign + cert-date probe
+// (owner `command -v` 2026-11-15, /usr/bin/openssl).
 
 export const bin = {
   awk: '/usr/bin/awk',
@@ -21,6 +23,7 @@ export const bin = {
   ip: '/usr/bin/ip',
   journalctl: '/usr/bin/journalctl',
   logger: '/usr/bin/logger',
+  openssl: '/usr/bin/openssl',
   piholeFtl: '/usr/bin/pihole-FTL',
   ping: '/usr/bin/ping',
   sha256sum: '/usr/bin/sha256sum',

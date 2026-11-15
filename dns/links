@@ -28,10 +28,10 @@
 /usr/local/bin/show-users|/opt/nxd/dns/scripts/users/show-users.ts
 /usr/local/bin/sync-dnsdist-cert|/opt/nxd/dns/scripts/system/sync-dnsdist-cert.ts
 /usr/local/bin/sync-pihole-clients|/opt/nxd/dns/scripts/users/sync-pihole-clients.sh
-/usr/local/bin/update-all-profiles|/opt/nxd/dns/scripts/users/update-all-profiles.sh
+/usr/local/bin/update-all-profiles|/opt/nxd/dns/scripts/users/update-all-profiles.ts
 /usr/local/bin/update-caddy|/opt/nxd/dns/scripts/system/update-caddy.sh
 /usr/local/bin/update-caddy.sh|/opt/nxd/dns/scripts/system/update-caddy.sh
-/usr/local/bin/update-profile|/opt/nxd/dns/scripts/users/update-profile.sh
+/usr/local/bin/update-profile|/opt/nxd/dns/scripts/users/update-profile.ts
 /usr/local/bin/usage|/opt/nxd/dns/scripts/users/usage.ts
 /usr/local/bin/who-ecs|/opt/nxd/dns/scripts/users/who-ecs.ts
 /usr/local/bin/why|/opt/nxd/dns/scripts/check/why.sh
@@ -67,7 +67,7 @@
 /usr/local/sbin/sync-dnsdist-cert.sh|/opt/nxd/dns/scripts/system/sync-dnsdist-cert.ts
 /usr/local/sbin/sync-pihole-clients.sh|/opt/nxd/dns/scripts/users/sync-pihole-clients.sh
 /usr/local/sbin/trim-caddy-log.sh|/opt/nxd/dns/scripts/system/trim-caddy-log.ts
-/usr/local/sbin/update-all-profiles.sh|/opt/nxd/dns/scripts/users/update-all-profiles.sh
+/usr/local/sbin/update-all-profiles.sh|/opt/nxd/dns/scripts/users/update-all-profiles.ts
 /usr/local/sbin/update-profile.sh|/opt/nxd/dns/scripts/users/update-profile.sh
 /usr/local/sbin/usage.sh|/opt/nxd/dns/scripts/users/usage.sh
 /usr/local/bin/deploy|/opt/nxd/repo/dns/deploy.sh

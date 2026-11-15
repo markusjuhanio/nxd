@@ -18,6 +18,7 @@ import { test } from 'node:test';
 
 import type { Runner } from '../../../core/exec.ts';
 import type { DynFetch } from '../../../dns/scripts/system/ovh-dyn.ts';
+import type { SpawnHandler } from '../../helpers.ts';
 
 import { isoLocal, localHm, localYmdHms } from '../../../core/pure/format.ts';
 import { main as checkPortsMain } from '../../../dns/scripts/check/check-ports.ts';
@@ -39,6 +40,8 @@ import { main as showDomainsMain } from '../../../dns/scripts/users/show-domains
 import { main as showProfileMain } from '../../../dns/scripts/users/show-profile.ts';
 import { main as showUserMain } from '../../../dns/scripts/users/show-user.ts';
 import { main as showUsersMain } from '../../../dns/scripts/users/show-users.ts';
+import { main as updateAllProfilesMain } from '../../../dns/scripts/users/update-all-profiles.ts';
+import { main as updateProfileMain } from '../../../dns/scripts/users/update-profile.ts';
 import { main as usageMain } from '../../../dns/scripts/users/usage.ts';
 import { main as whoEcsMain } from '../../../dns/scripts/users/who-ecs.ts';
 import {
@@ -1266,4 +1269,272 @@ void test('sync-dnsdist-cert missing config.env → wildcard_. paths', async () 
   const src = join(ctx.caddyAcmeDir, 'wildcard_.', 'wildcard_.');
   assert.equal(calls[1]?.argv[7], `${src}.crt`);
   assert.equal(calls[2]?.argv[7], `${src}.key`);
+});
+
+// ---------- S4d update-profile / update-all-profiles ----------
+
+const X509_STDOUT = 'notAfter=Nov  3 12:00:00 2026 GMT\n';
+const X509_DATE = 'Nov  3 12:00:00 2026 GMT';
+
+// openssl smime signs silently, x509 answers the canned enddate; install
+// succeeds unless the caller overrides the handler
+function profileRunner(installHandler?: SpawnHandler) {
+  return makeRunner({
+    [bin.install]: installHandler ?? (() => ({})),
+    [bin.openssl]: (argv) =>
+      argv[1] === 'x509' ? { stdout: X509_STDOUT } : {},
+  });
+}
+
+const argValue = (argv: string[], name: string): string | undefined =>
+  argv[argv.indexOf(name) + 1];
+
+void test('update-profile kids happy path', async () => {
+  const { ctx } = fixtureCtx();
+  const { calls, runner } = profileRunner();
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  // update-profile.sh:9-12 arg order, :17-23 row+fields, :30-36 uuids,
+  // :41 kids failover, :72-81 sign+install, :82-83 echoes
+  assert.equal(await updateProfileMain(ctx, ['liisa', 'kids'], io), 0);
+  assert.equal(
+    outText(out),
+    `profile updated for kids\ncertificate valid until: ${X509_DATE}\n`,
+  );
+  assert.equal(errText(err), '');
+  // :30-36 — two uuid lines persisted for the next run
+  const state = readFileSync(
+    join(ctx.profileStateDir, 'a1x_liisa-kids.uuid'),
+    'utf8',
+  );
+  assert.equal(state.split('\n').length, 3);
+  assert.equal(calls.length, 4);
+  const cert = join(ctx.caddyAcmeDir, 'example.com');
+  const crt = join(cert, 'example.com.crt');
+  const smime = calls[0].argv;
+  assert.deepEqual(smime.slice(0, 6), [
+    bin.openssl,
+    'smime',
+    '-sign',
+    '-nodetach',
+    '-outform',
+    'der',
+  ]);
+  assert.equal(argValue(smime, '-signer'), crt);
+  assert.equal(argValue(smime, '-inkey'), join(cert, 'example.com.key'));
+  assert.equal(argValue(smime, '-certfile'), crt);
+  assert.ok(argValue(smime, '-in')?.endsWith('/profile.mobileconfig'));
+  assert.ok(argValue(smime, '-out')?.endsWith('/signed.mobileconfig'));
+  // :80-81 — install -d 755 then install -m 644 root:root
+  assert.deepEqual(calls[1].argv, [
+    bin.install,
+    '-d',
+    '-m',
+    '755',
+    '-o',
+    'root',
+    '-g',
+    'root',
+    join(ctx.profileRoot, 'd2'),
+  ]);
+  assert.deepEqual(calls[2].argv.slice(0, 7), [
+    bin.install,
+    '-m',
+    '644',
+    '-o',
+    'root',
+    '-g',
+    'root',
+  ]);
+  assert.ok(calls[2].argv[7]?.endsWith('/signed.mobileconfig'));
+  assert.equal(
+    calls[2].argv[8],
+    join(ctx.profileRoot, 'd2', 'nxd_doh.mobileconfig'),
+  );
+  // :83 — the cert-date probe
+  assert.deepEqual(calls[3].argv, [
+    bin.openssl,
+    'x509',
+    '-in',
+    crt,
+    '-noout',
+    '-enddate',
+  ]);
+});
+
+void test('update-profile usage and name errors', async () => {
+  const { ctx } = fixtureCtx();
+  ctx.runner = profileRunner().runner;
+  const { err, io, out } = makeIo();
+  // :9 — missing user → usage before anything else
+  assert.equal(await updateProfileMain(ctx, [], io), 1);
+  assert.equal(errText(err), 'usage: update-profile.sh <user> <profile>\n');
+  // :10-11 'liisa' resolves to a1x_liisa, then :12 missing profile →
+  // usage AFTER resolve (bash order)
+  err.length = 0;
+  assert.equal(await updateProfileMain(ctx, ['liisa'], io), 1);
+  assert.equal(errText(err), 'usage: update-profile.sh <user> <profile>\n');
+  // NEW validName check (plan Deviations)
+  err.length = 0;
+  assert.equal(await updateProfileMain(ctx, ['liisa', 'NOPE'], io), 1);
+  assert.equal(errText(err), 'invalid name: NOPE\n');
+  // :18 — row lookup misses → "user <profile> not found" (bash quirk)
+  err.length = 0;
+  assert.equal(await updateProfileMain(ctx, ['liisa', 'nope'], io), 1);
+  assert.equal(errText(err), `user nope not found in ${ctx.usersLua}\n`);
+  assert.equal(outText(out), '');
+});
+
+void test('update-profile missing path/dl exits silently', async () => {
+  const { ctx } = fixtureCtx({
+    usersLua: `return {
+  { user="a1x_liisa", profile="default", dl="d9", sni="s", ecs="10.200.1.1/32", acct="a1x" },
+  { user="a1x_liisa", profile="kids", path="/p9", sni="s", ecs="10.200.1.2/32", acct="a1x" },
+}
+`,
+  });
+  const { calls, runner } = profileRunner();
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  // :19-20 — the $(grep) assignment fails under set -e before :21 can
+  // print; TS reproduces the silent exit 1, not the dead diagnostic
+  assert.equal(await updateProfileMain(ctx, ['liisa', 'default'], io), 1);
+  assert.equal(await updateProfileMain(ctx, ['liisa', 'kids'], io), 1);
+  assert.equal(errText(err), '');
+  assert.equal(outText(out), '');
+  assert.equal(calls.length, 0);
+});
+
+void test('update-profile openssl sign failure returns its code', async () => {
+  const { ctx } = fixtureCtx();
+  const { calls, runner } = makeRunner({
+    [bin.install]: () => ({}),
+    [bin.openssl]: () => ({ code: 1 }), // smime fails; x509 never reached
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(await updateProfileMain(ctx, ['liisa', 'kids'], io), 1);
+  assert.equal(outText(out), '');
+  assert.equal(calls.length, 1); // smime only — no install
+  assert.equal(calls[0].argv[1], 'smime');
+});
+
+void test('update-profile install -d failure stops before file install', async () => {
+  const { ctx } = fixtureCtx();
+  const { calls, runner } = makeRunner({
+    [bin.install]: (argv) => (argv.includes('-d') ? { code: 1 } : {}),
+    [bin.openssl]: (argv) =>
+      argv[1] === 'x509' ? { stdout: X509_STDOUT } : {},
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  // :80 — install -d fails → set -e exit before :81 and the echoes
+  assert.equal(await updateProfileMain(ctx, ['liisa', 'kids'], io), 1);
+  assert.equal(outText(out), '');
+  assert.equal(calls.length, 2); // smime + install -d
+});
+
+void test('update-profile cert probe failure still prints empty date', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    [bin.install]: () => ({}),
+    [bin.openssl]: (argv) => (argv[1] === 'x509' ? { code: 1 } : {}),
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  // :83 — the $(openssl x509 …) failure is masked by echo; allowFail parity
+  assert.equal(await updateProfileMain(ctx, ['liisa', 'kids'], io), 0);
+  assert.equal(
+    outText(out),
+    'profile updated for kids\ncertificate valid until: \n',
+  );
+});
+
+void test('update-all-profiles re-signs every row in order', async () => {
+  const { ctx } = fixtureCtx();
+  const { calls, runner } = profileRunner();
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(await updateAllProfilesMain(ctx, [], io), 0);
+  assert.equal(errText(err), '');
+  // one "profile updated" + "certificate" pair per users.lua row, in
+  // file order (update-all-profiles.sh:4-5)
+  assert.equal(
+    outText(out),
+    [
+      'profile updated for default',
+      `certificate valid until: ${X509_DATE}`,
+      'profile updated for kids',
+      `certificate valid until: ${X509_DATE}`,
+      'profile updated for default',
+      `certificate valid until: ${X509_DATE}`,
+      'profile updated for default',
+      `certificate valid until: ${X509_DATE}`,
+      '',
+    ].join('\n'),
+  );
+  // 4 profiles × (smime + install -d + install file + x509)
+  assert.equal(calls.length, 16);
+  assert.equal(calls.filter((c) => c.argv[0] === bin.install).length, 8);
+  assert.deepEqual(
+    calls
+      .filter((c) => c.argv[0] === bin.install && c.argv[1] === '-d')
+      .map((c) => c.argv.at(-1)),
+    ['d1', 'd2', 'd3', 'd4'].map((d) => join(ctx.profileRoot, d)),
+  );
+  for (const f of [
+    'a1x_liisa-default.uuid',
+    'a1x_liisa-kids.uuid',
+    'a1x_matti-default.uuid',
+    'b2y_anna-default.uuid',
+  ]) {
+    assert.ok(existsSync(join(ctx.profileStateDir, f)), f);
+  }
+});
+
+void test('update-all-profiles continues past a middle failure', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    // matti's dl=d3 outdir fails; the loop must continue to anna
+    [bin.install]: (argv) =>
+      argv.at(-1) === join(ctx.profileRoot, 'd3') ? { code: 1 } : {},
+    [bin.openssl]: (argv) =>
+      argv[1] === 'x509' ? { stdout: X509_STDOUT } : {},
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  // :4-5 — no set -e: exit status is the LAST profile's (anna succeeds)
+  assert.equal(await updateAllProfilesMain(ctx, [], io), 0);
+  const text = outText(out);
+  assert.equal(text.split('profile updated for ').length - 1, 3);
+  assert.ok(text.includes('profile updated for kids'));
+  assert.ok(text.trimEnd().endsWith(`certificate valid until: ${X509_DATE}`));
+  // :30-36 runs before the failing install — matti's uuids persist anyway
+  assert.ok(existsSync(join(ctx.profileStateDir, 'a1x_matti-default.uuid')));
+});
+
+void test('update-all-profiles returns the last profile status', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    // anna is the LAST row → her failure is the exit status
+    [bin.install]: (argv) =>
+      argv.at(-1) === join(ctx.profileRoot, 'd4') ? { code: 1 } : {},
+    [bin.openssl]: (argv) =>
+      argv[1] === 'x509' ? { stdout: X509_STDOUT } : {},
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(await updateAllProfilesMain(ctx, [], io), 1);
+  assert.equal(outText(out).split('profile updated for ').length - 1, 3);
+});
+
+void test('update-all-profiles missing users.lua → 0, no spawns', async () => {
+  const { ctx } = makeCtx();
+  const { calls, runner } = profileRunner();
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(await updateAllProfilesMain(ctx, [], io), 0);
+  assert.equal(outText(out), '');
+  assert.equal(errText(err), '');
+  assert.equal(calls.length, 0);
 });

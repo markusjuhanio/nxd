@@ -378,6 +378,8 @@ export function makeCtx(files: CtxFiles = {}, nowMs?: number): TestCtx {
     ovhDynhostEnv: join(dir, 'ovh-dynhost.env'),
     ovhDynLog: join(dir, 'ovh-dyn.log'),
     piholeVersions: join(dir, 'pihole-versions'),
+    profileRoot: join(dir, 'profile-root'),
+    profileStateDir: join(dir, 'profile-state'),
     publicIndex: join(dir, 'public-root/index.html'),
     ratelimitStats: join(dir, 'ratelimit.stats'),
     safesearchLua: join(dir, 'safesearch.lua'),
@@ -386,6 +388,8 @@ export function makeCtx(files: CtxFiles = {}, nowMs?: number): TestCtx {
   };
   mkdirSync(paths.debugDir, { recursive: true });
   mkdirSync(paths.fileCheckPaths[0], { recursive: true });
+  mkdirSync(paths.profileRoot, { recursive: true });
+  mkdirSync(paths.profileStateDir, { recursive: true });
   const write = (path: string, content: string | undefined) => {
     if (content !== undefined) {
       writeFileSync(path, content);

@@ -85,7 +85,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Nightly (06:00-07:00)| `unattended-upgrades`| Systemd timer | Installs Debian security patches automatically; also dnsdist updates from the PowerDNS repo (`origin=PowerDNS,codename=trixie-dnsdist-21`, allowed by `dns/apt/52unattended-dnsdist`) and nodejs updates from NodeSource (`site=deb.nodesource.com,component=main`, allowed by `dns/apt/53unattended-nodejs`). `update-check.ts` covers only Caddy and Pi-hole — dnsdist and nodejs have no `check` update warning. |
 | Nightly (23:55) | `log2ram` | Systemd timer | Flushes RAM log disk to physical storage. |
 | Sunday 04:00 | `sync-dnsdist-cert.ts` | Cron | Copies renewed Let's Encrypt certificates to dnsdist; restarts. |
-| Sunday 04:30 | `update-all-profiles` | Cron | Re-renders all iOS `.mobileconfig` profiles. |
+| Sunday 04:30 | `update-all-profiles.ts` | Cron | Re-renders all iOS `.mobileconfig` profiles. |
 | Sunday 04:36 | `pihole -g` | Pi-hole's own cron | Pi-hole's built-in weekly run, kept as is. |
 | ~30d to expiry | ACME DNS-01 | Caddy daemon | Renews wildcard certificate via OVH API. |
 

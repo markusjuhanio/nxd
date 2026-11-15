@@ -251,7 +251,7 @@ Osoite on pelkkä sisäinen tunniste, jota ei reititetä minnekään. Raja on va
 
 ### Profiilin jakelu laitteille
 
-`show-profile <käyttäjä> <profiili>` tulostaa kolme asennustapaa: iPhonen latauslinkin, Androidin DoT-nimen ja selaimen DoH-osoitteen. iOS-profiili (`nxd_doh.mobileconfig`) sisältää DoH-osoitteen valmiina. Sen nimi iPhonessa on `nxd.fi – <Nimi> (<Profiili>)` (esimerkiksi nxd.fi – Liisa (Kids); nimet isolla alkukirjaimella, default näkyy nimellä Recommended, account-tunnus ei näy; muodostetaan update-profile.sh:ssa), ja tunniste `fi.nxd.dns.<account>.<käyttäjä>.<profiili>` pysyy samana, joten uuden version asennus päivittää vanhan eikä tee kaksoiskappaletta. `update-all-profiles` rakentaa kaikki profiilit uudelleen sunnuntaisin.
+`show-profile <käyttäjä> <profiili>` tulostaa kolme asennustapaa: iPhonen latauslinkin, Androidin DoT-nimen ja selaimen DoH-osoitteen. iOS-profiili (`nxd_doh.mobileconfig`) sisältää DoH-osoitteen valmiina. Sen nimi iPhonessa on `nxd.fi – <Nimi> (<Profiili>)` (esimerkiksi nxd.fi – Liisa (Kids); nimet isolla alkukirjaimella, default näkyy nimellä Recommended, account-tunnus ei näy; muodostetaan update-profile.ts:ssa), ja tunniste `fi.nxd.dns.<account>.<käyttäjä>.<profiili>` pysyy samana, joten uuden version asennus päivittää vanhan eikä tee kaksoiskappaletta. `update-all-profiles` rakentaa kaikki profiilit uudelleen sunnuntaisin.
 
 ## Suodatus
 

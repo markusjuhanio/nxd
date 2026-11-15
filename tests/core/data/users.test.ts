@@ -10,6 +10,7 @@ import {
   luaField,
   parseUsersLua,
   resolveUser,
+  userProfilePairs,
 } from '../../../core/data/users.ts';
 import { FIXTURE } from '../../helpers.ts';
 
@@ -86,6 +87,38 @@ void test('resolveUser', () => {
     message: 'invalid name: a-b',
     ok: false,
   });
+});
+
+void test('userProfilePairs', () => {
+  // update-all-profiles.sh:4-5 — every user="…", profile="…" adjacent
+  // pair in file order
+  assert.deepEqual(userProfilePairs(FIXTURE.usersLua), [
+    ['a1x_liisa', 'default'],
+    ['a1x_liisa', 'kids'],
+    ['a1x_matti', 'default'],
+    ['b2y_anna', 'default'],
+  ]);
+});
+
+void test('userProfilePairs crafted rows', () => {
+  const text = [
+    'return {',
+    // non-adjacent user=/profile= fields → the bash grep misses them too
+    '  { user="u1", dl="d", profile="p1" },',
+    // two adjacent pairs on one line → two pairs, in order
+    '  { user="u2", profile="p2" } { user="u3", profile="p3" },',
+    // user-side closing quote missing → skipped (", profile=" literal fails)
+    '  { user="u4, profile="p4" },',
+    // profile-side closing quote missing at EOL → pair still extracted
+    '  { user="u5", profile="kids',
+    '}',
+    '',
+  ].join('\n');
+  assert.deepEqual(userProfilePairs(text), [
+    ['u2', 'p2'],
+    ['u3', 'p3'],
+    ['u5', 'kids'],
+  ]);
 });
 
 void test('resolveUser ambiguity', () => {
