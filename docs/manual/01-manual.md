@@ -272,7 +272,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 - `users.lua`, `limits.lua` ja `safesearch.lua` luetaan uudelleen noin 3 sekunnin välein ilman uudelleenkäynnistystä.
 - `dnsdist.conf` vaatii uudelleenkäynnistyksen, siksi manifestissa on `restart:dnsdist`. Caddy osaa ladata asetukset lennossa (`reload:caddy`).
 
-### ovh-dyn.sh (DynHost)
+### ovh-dyn.ts (DynHost)
 
 - Seuraa kodin vaihtuvaa julkista IPv4-osoitetta ja päivittää OVH:lle `dns.nxd.fi`:n A-tietueen.
 - Ajetaan 5 minuutin välein (`/etc/cron.d/nxd`).

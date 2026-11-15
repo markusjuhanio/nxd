@@ -3,16 +3,22 @@
 // tail,sudo} verified on mini 2026-11-14 via `command -v`; caddy is the
 // update-caddy.sh:30 install target; find/xargs/sha256sum/awk are the
 // file-check.sh:10-12,27 pipeline tools (findutils/coreutils, merged /usr);
-// dig is the safesearch-update.sh:13 lookup (path owner-verified).
+// dig is the safesearch-update.sh:13 lookup (path owner-verified);
+// getent/ip/logger/ping are the ovh-dyn.sh:16-17 failure probes
+// (owner `command -v` 2026-11-15, all /usr/bin/*).
 
 export const bin = {
   awk: '/usr/bin/awk',
   caddy: '/usr/bin/caddy',
   dig: '/usr/bin/dig',
   find: '/usr/bin/find',
+  getent: '/usr/bin/getent',
   grep: '/usr/bin/grep',
+  ip: '/usr/bin/ip',
   journalctl: '/usr/bin/journalctl',
+  logger: '/usr/bin/logger',
   piholeFtl: '/usr/bin/pihole-FTL',
+  ping: '/usr/bin/ping',
   sha256sum: '/usr/bin/sha256sum',
   sudo: '/usr/bin/sudo',
   tail: '/usr/bin/tail',

@@ -8,7 +8,7 @@ related_files:
   - dns/ufw/before6.rules
   - dns/ssh/00-hardening.conf
   - dns/ssh/10-no-password.conf
-  - dns/scripts/system/ovh-dyn.sh
+  - dns/scripts/system/ovh-dyn.ts
   - dns/scripts/system/sync-dnsdist-cert.sh
   - dns/caddy/public-root.caddy
 ---
@@ -55,10 +55,10 @@ Residential dynamic WAN IPv4 tracking via automated daemon:
   - `*.dns.nxd.fi`: `CNAME` pointing to `dns.nxd.fi` (wildcard target for DoT SNI).
   - `nxd.fi`: Root domain reserved for static site & MX/SPF.
 - **Daemon Spec**:
-  - Script: [`dns/scripts/system/ovh-dyn.sh`](../../../dns/scripts/system/ovh-dyn.sh).
+  - Script: [`dns/scripts/system/ovh-dyn.ts`](../../../dns/scripts/system/ovh-dyn.ts).
   - Schedule: Runs every 5 minutes via cron (`/etc/cron.d/nxd`).
   - Auth: HTTP Basic Auth against OVH DynHost API via credentials in `/etc/ovh-dynhost.env` (`chmod 600`).
-  - Log: `/var/log/ovh-dyn.log` (latest response only); responses other than `nochg` written to systemd journal (`journalctl -t ovh-dyn`); failures add a diagnosis on the same line: `curl <exit code> · router ok|fail · internet ok|fail · dns ok|fail` (ping default gateway, ping 1.1.1.1, `getent hosts www.ovh.com`).
+  - Log: `/var/log/ovh-dyn.log` (latest response only); responses other than `nochg` written to systemd journal (`journalctl -t ovh-dyn`); failures add a diagnosis on the same line: `fetch <tag> · router ok|fail · internet ok|fail · dns ok|fail` — `<tag>` is `ok` (answer received), `timeout` or a system error code like `ENOTFOUND` (probes: ping default gateway, ping 1.1.1.1, `getent hosts www.ovh.com`).
   - Alert Threshold: `check` flags `CHECK ovh-dyn` if log is older than 15 minutes or contains API errors.
 
 ## 4. Wildcard TLS Architecture & dnsdist Sync

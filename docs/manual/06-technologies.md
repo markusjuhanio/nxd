@@ -410,7 +410,7 @@ Kun kotiverkon laite käyttää DoH-profiilia, se yhdistää julkiseen osoittees
 Operaattori voi vaihtaa julkisen IP:n (huolto, reitittimen uudelleenkäynnistys). **Dynaaminen DNS** (OVH:n DynHost) päivittää nimen osoittamaan uuteen IP:hen:
 
 1. Klo 03.12 operaattori vaihtaa IP:n 198.51.100.7 → 198.51.100.81. Laitteet yrittävät yhä vanhaan osoitteeseen, ja DNS lakkaa toimimasta.
-1. Klo 03.15 `ovh-dyn.sh` lähettää OVH:lle päivityksen, ja vastaus on `good 198.51.100.81` (kirjataan myös `journalctl -t ovh-dyn`).
+1. Klo 03.15 `ovh-dyn.ts` lähettää OVH:lle päivityksen, ja vastaus on `good 198.51.100.81` (kirjataan myös `journalctl -t ovh-dyn`).
 1. Kun laitteiden muistama vanha vastaus vanhenee (TTL), ne löytävät uuden osoitteen.
 
 Katko kestää siis enintään 5 minuuttia plus TTL. VPS:llä IP on kiinteä, joten tätä ei tarvita.

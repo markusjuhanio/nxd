@@ -338,6 +338,7 @@ export interface CtxFiles {
   configEnv?: string;
   debugLua?: string;
   limitsLua?: string;
+  ovhDynhostEnv?: string;
   ratelimitStats?: string;
   safesearchLua?: string;
   stats?: Record<string, string>; // yyyymmdd → file content
@@ -372,6 +373,8 @@ export function makeCtx(files: CtxFiles = {}, nowMs?: number): TestCtx {
     log2ramDir: join(dir, 'hdd.log'),
     nxdPublicDir: join(dir, 'nxd-public'),
     nxdUpdatesDir: join(dir, 'nxd-updates'),
+    ovhDynhostEnv: join(dir, 'ovh-dynhost.env'),
+    ovhDynLog: join(dir, 'ovh-dyn.log'),
     piholeVersions: join(dir, 'pihole-versions'),
     publicIndex: join(dir, 'public-root/index.html'),
     ratelimitStats: join(dir, 'ratelimit.stats'),
@@ -391,6 +394,7 @@ export function makeCtx(files: CtxFiles = {}, nowMs?: number): TestCtx {
   write(paths.configEnv, files.configEnv);
   write(paths.debugLua, files.debugLua);
   write(paths.limitsLua, files.limitsLua);
+  write(paths.ovhDynhostEnv, files.ovhDynhostEnv);
   write(paths.ratelimitStats, files.ratelimitStats);
   write(paths.safesearchLua, files.safesearchLua);
   write(paths.usersLua, files.usersLua);
@@ -401,7 +405,11 @@ export function makeCtx(files: CtxFiles = {}, nowMs?: number): TestCtx {
   return { ctx, dir };
 }
 
-export function makeIo(): { err: string[]; io: Io; out: string[] } {
+export function makeIo(tty = false): {
+  err: string[];
+  io: Io;
+  out: string[];
+} {
   const out: string[] = [];
   const err: string[] = [];
   return {
@@ -409,6 +417,7 @@ export function makeIo(): { err: string[]; io: Io; out: string[] } {
     io: {
       err: { write: (c: string) => void err.push(c) },
       out: { write: (c: string) => void out.push(c) },
+      tty,
     },
     out,
   };

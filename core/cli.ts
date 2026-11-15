@@ -20,9 +20,14 @@ import { assertNodeMajor } from './node.ts';
 export interface Io {
   err: { write(chunk: string): unknown };
   out: { write(chunk: string): unknown };
+  tty?: boolean; // bash [ -t 1 ] — true when stdout is a terminal
 }
 
-export const stdio: Io = { err: process.stderr, out: process.stdout };
+export const stdio: Io = {
+  err: process.stderr,
+  out: process.stdout,
+  tty: process.stdout.isTTY,
+};
 
 export type Main = (
   ctx: ServerContext,

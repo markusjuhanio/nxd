@@ -1,7 +1,7 @@
 0 4 * * 0 root /usr/local/sbin/sync-dnsdist-cert.sh >> /var/log/dnsdist-cert.log 2>&1
 30 4 * * 0 root /usr/local/sbin/update-all-profiles.sh >> /var/log/update-profile.log 2>&1
 0 * * * * root /usr/local/sbin/trim-caddy-log.sh
-*/5 * * * * root /opt/nxd/dns/scripts/system/ovh-dyn.sh >/dev/null 2>&1
+*/5 * * * * root /opt/nxd/dns/scripts/system/ovh-dyn.ts >/dev/null 2>&1
 17 * * * * root /opt/nxd/dns/scripts/system/safesearch-update.ts >/dev/null 2>&1
 20 0 * * * root /opt/nxd/dns/scripts/system/trim-stats.ts
 15 7 * * * root /opt/nxd/dns/scripts/system/update-check.ts >/dev/null 2>&1

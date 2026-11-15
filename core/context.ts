@@ -18,6 +18,8 @@ export interface ServerContext {
   nowMs?: number; // test hook: fixes "now" for date-dependent commands
   nxdPublicDir: string;
   nxdUpdatesDir: string;
+  ovhDynhostEnv: string;
+  ovhDynLog: string;
   piholeVersions: string;
   publicIndex: string;
   ratelimitStats: string;
@@ -62,6 +64,8 @@ export const serverContext: ServerContext = {
   log2ramDir: '/var/hdd.log',
   nxdPublicDir: '/run/nxd-public',
   nxdUpdatesDir: '/var/lib/nxd-updates',
+  ovhDynhostEnv: '/etc/ovh-dynhost.env',
+  ovhDynLog: '/var/log/ovh-dyn.log',
   piholeVersions: '/etc/pihole/versions',
   publicIndex: '/srv/public-root/index.html',
   ratelimitStats: '/run/dnsdist/ratelimit.stats',

@@ -394,21 +394,21 @@ Palvelu on alinimessä `dns.nxd.fi`; juuri `nxd.fi` on varattu kotisivulle ja s�
 | *.dns.nxd.fi | CNAME | dns.nxd.fi | DoT-nimet |
 | nxd.fi | MX, SPF | OVH:n postipalvelin | sähköpostin edelleenlähetys |
 
-Palvelun osoite on asetettu yhteen paikkaan, `/opt/nxd/dns/config.env` (`DOMAIN=dns.nxd.fi`), josta skriptit ja Caddy lukevat sen. Domainin vaihto koskee lisäksi DNS-tietueita, `users.lua`:n DoT-nimiä, WireGuardin Endpointia (`/etc/pivpn/wireguard/setupVars.conf` ja asiakkaat) ja `ovh-dyn.sh`:n nimeä; sen jälkeen Caddy käynnistetään uudelleen, ajetaan `sync-dnsdist-cert` ja `update-all-profiles` ja profiilit asennetaan laitteille.
+Palvelun osoite on asetettu yhteen paikkaan, `/opt/nxd/dns/config.env` (`DOMAIN=dns.nxd.fi`), josta skriptit ja Caddy lukevat sen. Domainin vaihto koskee lisäksi DNS-tietueita, `users.lua`:n DoT-nimiä, WireGuardin Endpointia (`/etc/pivpn/wireguard/setupVars.conf` ja asiakkaat) ja `ovh-dyn.ts`:n nimeä; sen jälkeen Caddy käynnistetään uudelleen, ajetaan `sync-dnsdist-cert` ja `update-all-profiles` ja profiilit asennetaan laitteille.
 
 ### DynHost
 
-Kodin julkinen IP voi vaihtua ilman ilmoitusta. `ovh-dyn.sh` tarkistaa sen 5 minuutin välein ja päivittää OVH:n DynHost-tietueen `dns`, jos osoite on muuttunut (vastaus `good` = päivitetty, `nochg` = ennallaan). DynHost-tunnus osaa päivittää vain alinimiä, minkä vuoksi palvelu on alinimessä eikä juuressa. `check` varoittaa (`ovh-dyn`), jos päivitysloki on yli 15 min vanha tai vastaus on virhe. `/var/log/ovh-dyn.log` sisältää vain viimeisimmän vastauksen; IP:n vaihdot (`good`) ja epäonnistumiset kirjataan lisäksi järjestelmälokiin, josta ne näkee komennolla `journalctl -t ovh-dyn` (`good` = IP vaihtui). Journald säilyttää rivit vain nykyisen käynnistyksen ajan (enintään vuorokauden), joten vanhemmat rivit puuttuvat.
+Kodin julkinen IP voi vaihtua ilman ilmoitusta. `ovh-dyn.ts` tarkistaa sen 5 minuutin välein ja päivittää OVH:n DynHost-tietueen `dns`, jos osoite on muuttunut (vastaus `good` = päivitetty, `nochg` = ennallaan). DynHost-tunnus osaa päivittää vain alinimiä, minkä vuoksi palvelu on alinimessä eikä juuressa. `check` varoittaa (`ovh-dyn`), jos päivitysloki on yli 15 min vanha tai vastaus on virhe. `/var/log/ovh-dyn.log` sisältää vain viimeisimmän vastauksen; IP:n vaihdot (`good`) ja epäonnistumiset kirjataan lisäksi järjestelmälokiin, josta ne näkee komennolla `journalctl -t ovh-dyn` (`good` = IP vaihtui). Journald säilyttää rivit vain nykyisen käynnistyksen ajan (enintään vuorokauden), joten vanhemmat rivit puuttuvat.
 
 Epäonnistuessaan skripti tekee pikatestit ja kirjaa ne samalle riville, jotta operaattorin katkoksen erottaa minin omasta viasta:
 
 ```
-no response · curl 28 · router ok · internet fail · dns fail
+no response · fetch timeout · router ok · internet fail · dns fail
 ```
 
 | Kenttä | Merkitys |
 |---|---|
-| `curl` | curlin virhekoodi: `6` nimeä ei löytynyt, `7` yhteys ei auennut, `28` aikakatkaisu |
+| `fetch` | pyynnön tulos: `ok` vastaus vastaanotettu, `timeout` aikakatkaisu, muu arvo järjestelmän virhekoodi (esim. `ENOTFOUND`) tai `error` |
 | `router` | vastaako reititin (ping oletusyhdyskäytävään) |
 | `internet` | vastaako internet IP-osoitteella (ping 1.1.1.1), eli ilman nimihakua |
 | `dns` | löytyykö `www.ovh.com` koneen omalla nimihaulla (Pi-hole → unbound) |
@@ -484,7 +484,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | Milloin | Mitä | Mekanismi |
 |---|---|---|
 | ~3 s | profiilit, rajat ja SafeSearch-IP:t luetaan, jos muuttuneet | dnsdist |
-| 5 min | kodin IP päivitetään OVH:lle | cron: `ovh-dyn.sh` |
+| 5 min | kodin IP päivitetään OVH:lle | cron: `ovh-dyn.ts` |
 | tunneittain | Caddy kierrättää pääsylokin | Caddy (`roll_interval 1h`) |
 | tunneittain :00 | yli 24 h vanhat kierretyt Caddy-lokit pois | cron: `trim-caddy-log` |
 | minuutin välein | julkisen sivun tilastot `/run/nxd-public/stats.json` (vain kun sivu on päällä) | cron: `public-stats.ts` |
@@ -641,7 +641,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `commands` | komentolista |
 | `deploy [status\|dry-run\|<commit>]` | repon muutosten käyttöönotto palvelimelle (ks. Repo ja deploy) |
 
-Suoraan ajettavat skriptit: `sudo /opt/nxd/dns/scripts/system/ovh-dyn.sh` (DynHost heti) ja `sudo /opt/nxd/dns/scripts/system/safesearch-update.ts` (SafeSearch-IP:t heti).
+Suoraan ajettavat skriptit: `sudo /opt/nxd/dns/scripts/system/ovh-dyn.ts` (DynHost heti) ja `sudo /opt/nxd/dns/scripts/system/safesearch-update.ts` (SafeSearch-IP:t heti).
 
 **Kuukausihuolto:** `sudo apt update && sudo apt upgrade`, `update-caddy` (Caddy on pidossa), `sudo pihole -up`, lopuksi `check`. SSD:n kunto: `sudo smartctl -A /dev/sda` (Remaining laskee hitaasti, Reallocated pysyy 0:ssa).
 
@@ -654,7 +654,7 @@ Suoraan ajettavat skriptit: `sudo /opt/nxd/dns/scripts/system/ovh-dyn.sh` (DynHo
 | `config.env` | `DOMAIN` |
 | `scripts/users/` | account-, käyttäjä-, profiili-, rate-limit-, rotate-, update- ja sync-skriptit, who-ecs, usage |
 | `scripts/check/` | check, details, check-ports, reset-logs, why |
-| `scripts/system/` | varmuuskopiot, update-caddy, sync-dnsdist-cert, ovh-dyn.sh, trim-caddy-log, save-admin-log, file-check, live, ip-tag, commands, julkisen sivun skriptit ja pohja (build-public-page, public-page, public-stats), safesearch-update |
+| `scripts/system/` | varmuuskopiot, update-caddy, sync-dnsdist-cert, ovh-dyn.ts, trim-caddy-log, save-admin-log, file-check, live, ip-tag, commands, julkisen sivun skriptit ja pohja (build-public-page, public-page, public-stats), safesearch-update |
 | `scripts/lib/` | yhteiset apuskriptit: check-osat, Pi-hole-asiakas (`pihole-client.sh`), käyttäjänimen tulkinta (`resolve-user.inc`), live-näkymän turvarivit, rajaylitysten laskenta (ratelimit.inc) |
 | `data/users.lua` | profiilit (root:_dnsdist 640) |
 | `data/accounts.lua` | accountit (root 640, dnsdist ei lue) |
