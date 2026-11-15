@@ -1,40 +1,39 @@
-## [2026-11-15 08:58] [nxd] [main] S4b: ovh-dyn to TypeScript
+## [2026-11-15 09:47] [nxd] [main] S4c: sync-dnsdist-cert to TypeScript
 
-**Objective & Rationale**: ts-core migration step S4b (`docs/plans/ts-core.md`) — the 5-minute OVH DynHost updater moves from bash to TypeScript run by Node 26; same schedule, credentials file, log format and stdout/stderr lines; only journal change is `curl <exit code>` → `fetch <tag>` (Q9/Q12). Plan: `.agents/plans/2026-11-14-s4b-ovh-dyn.md` (rebuilt from round-1 `.prev.md` + review delta, owner-approved after `command -v` gate on mini).
+**Objective & Rationale**: ts-core migration step S4c (`docs/plans/ts-core.md`) — the weekly wildcard-cert copy into dnsdist's TLS dir plus dnsdist restart moves from bash to TypeScript run by Node 26; same cron (nxd:1), paths, ownership, modes and stdout line; `.sh` stays until S12. Plan: `.agents/plans/2026-11-15-s4c-sync-dnsdist-cert.md` (plan-review 2 rounds clean, owner-approved after `command -v` gate on mini).
 
 **Implementation Plan Summary**:
-- New `dns/scripts/system/ovh-dyn.ts` (0755, `runEntry({ needsRoot: true })`, `isMainModule` guard): env file → `parseEnvFile(readIfExists)` → Basic auth fetch (`redirect:'manual'`, `AbortSignal.timeout(20000)`, no status check = `curl -s` parity) → trailing-newline strip → `/var/log/ovh-dyn.log`; `good*` → `logger -t ovh-dyn`, `nochg*` silent, else router/internet/dns probes + `fetch <tag>` journal line; `[ -t 1 ]` ok line via new `Io.tty`.
-- Core: `bin.ts` + `getent`/`ip`/`logger`/`ping` (`/usr/bin/*`, owner-verified); `context.ts` + `ovhDynhostEnv`/`ovhDynLog`; `cli.ts` `Io.tty` from `process.stdout.isTTY`.
-- Wiring: `dns/cron/nxd:4` → `.ts` (only deployed-path reference); `.sh` stays until S12.
-- Tests: 9 entry tests in `tests/dns/scripts/entry.test.ts` (fake fetch + fake runner); `tests/helpers.ts` + DynHost paths, `makeIo(tty)`, probe/logger fakes.
-- Docs: KI core README/01, dns 03/04, `pre-vps-backlog.md`; Finnish manuals 01/02/06 (`.sh`→`.ts`, `curl` row → `fetch` tag row).
+- New `dns/scripts/system/sync-dnsdist-cert.ts` (0755, `runEntry({ needsRoot: true })`, `isMainModule` guard): config.env → `wildcard_.${DOMAIN}` base path → mkdir+chown root:_dnsdist+chmod 750 → sequential `install -o root -g _dnsdist -m 640` crt/key → `core/dnsdist.ts` `restartDnsdist` → byte-identical stdout.
+- Core: `bin.ts` + `chown`/`install`/`systemctl` (`/usr/bin/*`, owner-verified); `context.ts` + `caddyAcmeDir`/`dnsdistTlsDir`; new `core/dnsdist.ts` (restart shared with rate-limit).
+- Wiring: `dns/links` both targets → `.ts` (bin + sbin compat); `dns/cron/nxd` unchanged (still hits sbin link); `restore-test.sh` citations → `.ts:32`/`:39`.
+- Tests: 5 entry tests (happy path argv/mode/stdout, .key failure, chown failure, restart failure, missing config.env → `wildcard_.`); `tests/helpers.ts` + cert paths.
+- Docs: KI dns 03/04, core 01/README; owner manuals untouched (bare command name unchanged).
 
 **Walkthrough Summary**:
-- Bash parity traced line-by-line (`ovh-dyn.sh:1-25`); `fetchTag` maps TimeoutError→`timeout`, `cause.code`→system code, else `error`, response→`ok`.
-- Missing/malformed env file → empty creds → OVH rejects → failure path, same as bash's failed `.`.
+- Bash parity traced line-by-line (`sync-dnsdist-cert.sh:1-13`); prettier reflow shifted line numbers → restore-test citations corrected to `:32`/`:39` after `--write`.
 - verify-changes round 1: no findings (independent subagent, report `.agents/reports/verification-findings.md`).
 
 **Evidence**:
-- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test` 133/133; `node --check` OK; exec bit 0755.
-- Verified: owner on mini `command -v getent ip logger ping` → all `/usr/bin/*`.
-- Verified (owner on mini): `deploy` → `deployed 8e3012b`, cron `nxd:4` → `ovh-dyn.ts`; parity `.sh`/`.ts` both `ovh dynhost ok: nochg 84.250.35.253`; `file-check accept` baseline 340, `check` all OK (`Files · OK`).
+- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test` 138/138; `node --check` OK; exec bit 0755 on entry, 0644 on `core/dnsdist.ts`.
+- Verified: owner on mini `command -v install chown systemctl` → all `/usr/bin/*`.
+- Verified (owner on mini): `deploy` → `deployed 4f577e2`, both links retargeted; `sudo /usr/local/sbin/sync-dnsdist-cert.sh` → `dnsdist certificate synced and dnsdist restarted`; `file-check accept` baseline 342, `check` all OK (`Files · OK`, `DoT test · OK`).
 
-**Execution Rules**: commit only after owner approval; server steps one at a time via HANDOFF; `.sh` stays deployed until S12.
+**Execution Rules**: `.sh` stays deployed until S12.
 
 **Current Status / TODOs**:
-- [x] Implementation + tests + KI/manual docs
+- [x] Implementation + tests + KI docs
 - [x] Local checks + verify-changes (round 1 clean)
-- [x] Owner: commit `8e3012b` + push, deploy + parity/file-check tests on mini
+- [x] Owner: commit `4f577e2` + push, deploy + run/check/file-check tests on mini
 
 **Blockers**: None
 
-**Files Modified**: core/bin.ts, core/cli.ts, core/context.ts, dns/cron/nxd, dns/scripts/system/ovh-dyn.ts (new), tests/helpers.ts, tests/dns/scripts/entry.test.ts, docs/ki/core/README.md, docs/ki/core/01-shared-core.md, docs/ki/dns/03-security-and-networking.md, docs/ki/dns/04-operations-and-deploy.md, docs/plans/pre-vps-backlog.md, docs/manual/01-manual.md, docs/manual/02-reference.md, docs/manual/06-technologies.md
-**Plan**: .agents/plans/2026-11-14-s4b-ovh-dyn.md
-**Git Context**: `8e3012b` migrate ovh-dyn to typescript (main, pushed)
+**Files Modified**: core/bin.ts, core/context.ts, core/dnsdist.ts (new), dns/links, dns/scripts/system/restore-test.sh, dns/scripts/system/sync-dnsdist-cert.ts (new), tests/helpers.ts, tests/dns/scripts/entry.test.ts, docs/ki/core/01-shared-core.md, docs/ki/core/README.md, docs/ki/dns/03-security-and-networking.md, docs/ki/dns/04-operations-and-deploy.md
+**Plan**: .agents/plans/2026-11-15-s4c-sync-dnsdist-cert.md
+**Git Context**: `4f577e2` migrate sync-dnsdist-cert to typescript (main, pushed)
 
 **Verification Status**: Verified - No Issues (round 1, no findings)
-**Pushed**: Yes (`8e3012b`)
-**Deployed**: Yes (`8e3012b`)
+**Pushed**: Yes (`4f577e2`)
+**Deployed**: Yes (`4f577e2`)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
