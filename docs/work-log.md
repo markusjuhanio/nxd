@@ -1,3 +1,40 @@
+## [2026-11-15 13:23] [nxd] [main] TS style: function declarations → const arrow functions
+
+**Objective & Rationale**: Owner-requested style switch between migration steps: all TypeScript functions become `const` arrow functions (`export const name = (…) => { … };`), enforced by ESLint so new code follows. Plan: `.agents/plans/2026-11-15-arrow-function-style.md` (plan-review 2 rounds, 1 finding fixed; owner-approved).
+
+**Implementation Plan Summary**:
+- `eslint.config.js`: `'func-style': ['error', 'expression']` in the `**/*.ts` block (ESLint 10.14 — overload impls + `export default function` auto-exempt).
+- One-off codemod (`.agents/tmp`, deleted after use): TS-AST text splice of 151 declarations in 48 `.ts` files → `const`/`export const` arrows; bodies/comments byte-preserved, prettier normalized.
+- `docs/ki/conventions.md` style bullet: one sentence — functions are const arrow functions, enforced by `func-style`.
+
+**Walkthrough Summary**:
+- Pre-change AST scans verified safety: all 151 declarations top-level and named; no overloads/generators/assertion signatures/`this`/`arguments`/`new`; no eager top-level refs to later declarations; no import cycles.
+- Plan review #1 caught `.agents/tmp/` not being git-ignored (scratch broke `eslint .`/`prettier --check .` scope) → explicit delete-before-checks step added; round 2 clean.
+- Exceptions documented in the plan: overloads stay declarations (rule-exempt), generators → `const f = function* () {}`, `this`/`arguments` users → `eslint-disable` if ever needed; none exist today.
+
+**Evidence**:
+- Verified: `tsc --noEmit`, `node --test` 157/157, `eslint .`, `prettier --check .`, `node --check` on all `dns/scripts/**/*.ts` entries — all clean this session; AST re-scan: 0 `FunctionDeclaration` nodes remain.
+- Verified: `git diff` — only declaration→arrow syntax + Prettier signature reflows, no logic edits.
+- Verified: change review #1 (independent subagent, temp copy) — no findings; report `.agents/reports/verification-findings.md`.
+
+**Execution Rules**: unchanged — each migration step is its own Planned task; deploy of the changed files rides with the next step (owner's call, behavior identical).
+
+**Current Status / TODOs**:
+- [x] Implementation + local checks + change review
+- [ ] Owner: approve commit message → commit + push
+- [ ] Deploy on mini can ride with the next migration step
+
+**Blockers**: None
+
+**Files Modified**: eslint.config.js, docs/ki/conventions.md, docs/work-log.md, 48 `.ts` files under core/, dns/, tests/
+**Plan**: `.agents/plans/2026-11-15-arrow-function-style.md`
+**Git Context**: main, uncommitted (51 files)
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-15 12:51] [nxd] [main] S4d: update-profile + update-all-profiles to TypeScript
 
 **Objective & Rationale**: ts-core migration step S4d (`docs/plans/ts-core.md`) — the iOS `.mobileconfig` render + `openssl smime` sign + install moves from bash to TypeScript run by Node 26; same cron (nxd:2 via the sbin link), users.lua fields, uuid state files, plist bytes, install paths/modes and stdout lines; `.sh` stays until S12. Plan: `.agents/plans/2026-11-15-s4d-update-profiles.md` (plan-review 3 rounds, 9 findings fixed, round 3 clean; owner-approved after `command -v openssl` gate on mini).

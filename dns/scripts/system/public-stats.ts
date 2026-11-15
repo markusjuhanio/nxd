@@ -14,7 +14,7 @@ import { atomicWrite, isFile, rmForce } from '../../../core/fsx.ts';
 import { awkG6, cmpStr, localHm, localYmd } from '../../../core/pure/format.ts';
 import { isStatsDayName, statsAllTime, statsSum } from '../../../core/stats.ts';
 
-export function main(ctx: ServerContext, _args: string[], io: Io): number {
+export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
   const nowMs = ctx.nowMs ?? Date.now();
   const outDir = ctx.nxdPublicDir;
   const target = join(outDir, 'stats.json');
@@ -61,7 +61,7 @@ export function main(ctx: ServerContext, _args: string[], io: Io): number {
   // public-stats.sh:23-26 — mktemp + chmod 644 + mv
   atomicWrite(target, body, 0o644);
   return 0;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

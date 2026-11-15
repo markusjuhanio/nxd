@@ -18,7 +18,7 @@ export interface RatelimitStats {
 
 // ratelimit.inc:4-12. Unreadable file → all zeros and no rows, like the
 // bash [ -r "$RLF" ] guard.
-export function readRatelimit(ctx: ServerContext): RatelimitStats {
+export const readRatelimit = (ctx: ServerContext): RatelimitStats => {
   const out: RatelimitStats = { entries: [], ip: 0, user: 0 };
   if (!isReadableFile(ctx.ratelimitStats)) {
     return out;
@@ -65,11 +65,11 @@ export function readRatelimit(ctx: ServerContext): RatelimitStats {
     return { key: f[1] ?? '', value: f[0] ?? '' };
   });
   return out;
-}
+};
 
 // awk numeric coercion: leading numeric prefix of the field, else 0.
-function awkNum(s: string): number {
+const awkNum = (s: string): number => {
   const m =
     /^[ \t]*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)/.exec(s);
   return m ? Number(m[1]) : 0;
-}
+};

@@ -17,11 +17,11 @@ import { restartDnsdist } from '../../../core/dnsdist.ts';
 import { ExecError, run } from '../../../core/exec.ts';
 import { readIfExists } from '../../../core/fsx.ts';
 
-export async function main(
+export const main = async (
   ctx: ServerContext,
   _args: string[],
   io: Io,
-): Promise<number> {
+): Promise<number> => {
   try {
     // sync-dnsdist-cert.sh:2 — . config.env; export DOMAIN. The file is
     // root:root 644, so reading it after elevation changes nothing; a
@@ -73,7 +73,7 @@ export async function main(
   // sync-dnsdist-cert.sh:13
   io.out.write('dnsdist certificate synced and dnsdist restarted\n');
   return 0;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

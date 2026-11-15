@@ -15,11 +15,11 @@ import { parseEcsAddress } from '../../../core/pure/validate.ts';
 
 const USAGE = 'usage: who-ecs.sh <ip>[/32]';
 
-export async function main(
+export const main = async (
   ctx: ServerContext,
   args: string[],
   io: Io,
-): Promise<number> {
+): Promise<number> => {
   const arg = args[0];
   if (!arg) {
     io.err.write(`${USAGE}\n`);
@@ -64,7 +64,7 @@ export async function main(
     );
   }
   return 0;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

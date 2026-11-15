@@ -9,11 +9,11 @@ import { checkSince } from '../../../core/checks/since.ts';
 import { isMainModule, runEntry } from '../../../core/cli.ts';
 import { pipe } from '../../../core/exec.ts';
 
-export async function main(
+export const main = async (
   ctx: ServerContext,
   _args: string[],
   io: Io,
-): Promise<number> {
+): Promise<number> => {
   const nowSec = Math.floor((ctx.nowMs ?? Date.now()) / 1000);
   const since = checkSince(ctx, nowSec);
   // check-ports.sh:4-7 — journalctl | 4× grep -v | grep; middle greps may
@@ -35,7 +35,7 @@ export async function main(
   );
   io.out.write(res.last.stdout);
   return res.last.code ?? 1;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

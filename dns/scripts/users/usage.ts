@@ -14,7 +14,7 @@ import { statsDayFiles, statsSum } from '../../../core/stats.ts';
 // usage.sh:8 — [[ "$DAYS" =~ ^[0-9]+$ ]] && [ "$DAYS" -ge 1 ]: digits only,
 // then bash arithmetic — a leading zero makes it octal ('010' = 8 days,
 // '08'/'09' are invalid octal and take the error branch).
-function bashDays(s: string): number | null {
+const bashDays = (s: string): number | null => {
   if (!/^[0-9]+$/.test(s)) {
     return null;
   }
@@ -25,17 +25,17 @@ function bashDays(s: string): number | null {
     return parseInt(s, 8);
   }
   return Number(s);
-}
+};
 
 // usage.sh:26 — pct(): blocked*100/total % when total > 0, else "-"
-function pct(blocked: number, total: number): string {
+const pct = (blocked: number, total: number): string => {
   return total > 0 ? `${Math.trunc((blocked * 100) / total)}%` : '-';
-}
+};
 
 // usage.sh:28 — row(): "  %7s · %5s · %s" of fmt(n), pct, name
-function row(n: number | string, name: string, p: string): string {
+const row = (n: number | string, name: string, p: string): string => {
   return `  ${padLeft(fmt(n), 7)} · ${padLeft(p, 5)} · ${name}\n`;
-}
+};
 
 interface SortRow {
   line: string; // the exact "n|name|pct" text sort's last resort compares
@@ -46,11 +46,11 @@ interface SortRow {
 
 // sort -t'|' -k1,1nr (usage.sh:40,45): numeric desc on field 1; ties fall to
 // the last-resort whole-line compare, which honors no global -r → ascending.
-function sortRows(rows: SortRow[]): SortRow[] {
+const sortRows = (rows: SortRow[]): SortRow[] => {
   return rows.sort((a, b) => b.n - a.n || cmpStr(a.line, b.line));
-}
+};
 
-export function main(ctx: ServerContext, args: string[], io: Io): number {
+export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   const raw = args[0] || '1'; // ${1:-1}: unset or empty → 1
   const days = bashDays(raw);
   if (days === null || days < 1) {
@@ -146,7 +146,7 @@ export function main(ctx: ServerContext, args: string[], io: Io): number {
   }
   io.out.write(out);
   return 0;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

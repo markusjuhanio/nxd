@@ -7,7 +7,7 @@
 //   sed -e :a -e 's/\(.*[0-9]\)\([0-9]\{3\}\)/\1,\2/;ta'
 // Greedy leftmost match, repeated until no digit-ending prefix has 3 digits
 // after it — ported literally so multi-run strings behave identically.
-export function fmt(value: number | string): string {
+export const fmt = (value: number | string): string => {
   let out = String(value);
   for (;;) {
     const m = /^(.*[0-9])([0-9]{3})/.exec(out);
@@ -16,11 +16,11 @@ export function fmt(value: number | string): string {
     }
     out = m[1] + ',' + m[2] + out.slice(m[0].length);
   }
-}
+};
 
 // cd70b04:dns/scripts/check/check-details.sh:16 — awk: n>=1000 → "%.1fk" of n/1000, else "%d".
 // awk prints 0 for non-numeric input; mirrored for safety.
-export function kfmt(n: number): string {
+export const kfmt = (n: number): string => {
   if (!Number.isFinite(n)) {
     return '0';
   }
@@ -28,16 +28,16 @@ export function kfmt(n: number): string {
     return (n / 1000).toFixed(1) + 'k';
   }
   return String(Math.trunc(n));
-}
+};
 
 // cd70b04:dns/scripts/check/check-all.sh:2 / cd70b04:dns/scripts/check/check-details.sh:2 — [ "$1" = 1 ] && "$2" || "$3".
-export function pl(count: number, one: string, many: string): string {
+export const pl = (count: number, one: string, many: string): string => {
   return count === 1 ? one : many;
-}
+};
 
 // cd70b04:dns/scripts/check/check-details.sh:18-21 — compact age: <120 s, <2 h minutes, <2 d hours, else days.
 // Bash $((s/N)) truncates toward zero; Math.trunc matches.
-export function ago(seconds: number): string {
+export const ago = (seconds: number): string => {
   const s = Math.trunc(seconds);
   if (s < 120) {
     return `${s}s`;
@@ -49,54 +49,54 @@ export function ago(seconds: number): string {
     return `${Math.trunc(s / 3600)}h`;
   }
   return `${Math.trunc(s / 86400)}d`;
-}
+};
 
 // printf "%Ns" / "%-Ns" field widths used by the row helpers
 // (cd70b04:dns/scripts/check/check-all.sh:123 ff. "%-10s",
 //  cd70b04:dns/scripts/check/check-details.sh:42 "%6s",
 //  ca95f10:dns/scripts/users/usage.sh:28 "%7s %5s").
 // printf pads to a minimum width and never truncates — padStart/padEnd match.
-export function padLeft(value: string | number, width: number): string {
+export const padLeft = (value: string | number, width: number): string => {
   return String(value).padStart(width, ' ');
-}
+};
 
-export function padRight(value: string | number, width: number): string {
+export const padRight = (value: string | number, width: number): string => {
   return String(value).padEnd(width, ' ');
-}
+};
 
 // Local-time date formats ported from the date(1) invocations in the
 // scripts. JS Date uses the same system TZ as date(1); %Y is padded to 4.
-function pad2(n: number): string {
+const pad2 = (n: number): string => {
   return String(n).padStart(2, '0');
-}
+};
 
 // date '+%F' / strftime %Y-%m-%d
-export function localYmd(ms: number): string {
+export const localYmd = (ms: number): string => {
   const d = new Date(ms);
   return `${String(d.getFullYear()).padStart(4, '0')}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-}
+};
 
 // date '+%H:%M'
-export function localHm(ms: number): string {
+export const localHm = (ms: number): string => {
   const d = new Date(ms);
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-}
+};
 
 // date '+%F %T' / '+%Y-%m-%d %H:%M:%S' (check-since.inc:8, reset-logs.sh:6)
-export function localYmdHms(ms: number): string {
+export const localYmdHms = (ms: number): string => {
   const d = new Date(ms);
   return `${localYmd(ms)} ${localHm(ms)}:${pad2(d.getSeconds())}`;
-}
+};
 
 // date -d "N days ago" +%F — GNU date computes now minus N*86400 s and
 // formats the local date of that instant (stats.inc:11, usage.sh:13,16).
-export function daysAgoYmd(days: number, nowMs: number): string {
+export const daysAgoYmd = (days: number, nowMs: number): string => {
   return localYmd(nowMs - days * 86400000);
-}
+};
 
 // date -Is — ISO 8601 local time, seconds precision, numeric zone offset:
 // 2026-11-14T15:04:05+03:00 (file-check.sh:40).
-export function isoLocal(ms: number): string {
+export const isoLocal = (ms: number): string => {
   const d = new Date(ms);
   const offMin = -d.getTimezoneOffset(); // minutes east of UTC
   const sign = offMin < 0 ? '-' : '+';
@@ -104,13 +104,13 @@ export function isoLocal(ms: number): string {
   const oh = String(Math.floor(abs / 60)).padStart(2, '0');
   const om = String(abs % 60).padStart(2, '0');
   return `${localYmd(ms)}T${localHm(ms)}:${pad2(d.getSeconds())}${sign}${oh}:${om}`;
-}
+};
 
 // awk's OFMT/CONVFMT '%.6g' — 6 significant digits, %e style when the
 // decimal exponent is < -4 or >= 6, else %f, trailing zeros stripped.
 // Used where script output embeds awk-printed numbers verbatim
 // (public-stats.sh:17,21,24 JSON values).
-export function awkG6(n: number): string {
+export const awkG6 = (n: number): string => {
   if (!Number.isFinite(n)) {
     return 'nan';
   }
@@ -134,13 +134,13 @@ export function awkG6(n: number): string {
     s = s.replace(/0+$/, '').replace(/\.$/, '');
   }
   return s;
-}
+};
 
 // sort -V approximation for the "10.X.Y.Z/32" ecs keys: maximal digit runs
 // compare numerically, everything else byte-wise. Identical to -V for the
 // canonical values add-profile.sh writes; only hand-corrupted rows could
 // order differently (ts-core plan → S2 Limits).
-export function compareVersion(a: string, b: string): number {
+export const compareVersion = (a: string, b: string): number => {
   let i = 0;
   let j = 0;
   while (i < a.length && j < b.length) {
@@ -181,23 +181,23 @@ export function compareVersion(a: string, b: string): number {
     return ra < rb ? -1 : 1;
   }
   return 0;
-}
+};
 
-function isDigit(code: number): boolean {
+const isDigit = (code: number): boolean => {
   return code >= 48 && code <= 57;
-}
+};
 
 // Byte-order string compare — what the scripts' sort(1) calls do under the
 // server's C locale for the [a-z0-9_/] id charset (S2 plan → Limits).
-export function cmpStr(a: string, b: string): number {
+export const cmpStr = (a: string, b: string): number => {
   return a < b ? -1 : a > b ? 1 : 0;
-}
+};
 
 // bash `read -r a b c …` field splitting: IFS whitespace runs collapse,
 // leading/trailing blanks are ignored, and the LAST variable receives the
 // rest of the line (internal blanks kept). Used wherever a script pipes
 // emitted "f1 f2 f3 f4" lines through read(1).
-export function readFields(line: string, vars: number): string[] {
+export const readFields = (line: string, vars: number): string[] => {
   const trimmed = line.trim();
   const parts = trimmed === '' ? [] : trimmed.split(/\s+/);
   const out: string[] = [];
@@ -209,4 +209,4 @@ export function readFields(line: string, vars: number): string[] {
     }
   }
   return out;
-}
+};

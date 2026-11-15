@@ -41,10 +41,12 @@ interface SpawnCall {
   options: SpawnOptions;
 }
 
-function makeRunner(handler: (call: SpawnCall) => void): {
+const makeRunner = (
+  handler: (call: SpawnCall) => void,
+): {
   calls: SpawnCall[];
   runner: Runner;
-} {
+} => {
   const calls: SpawnCall[] = [];
   return {
     calls,
@@ -58,12 +60,17 @@ function makeRunner(handler: (call: SpawnCall) => void): {
       },
     },
   };
-}
+};
 
 // A pipe stage that consumes stdin to EOF, then writes `out` and exits `code`.
 // Stage index 0 has stdin 'ignore' (no data/end ever) → falls back to a
 // setImmediate trigger, like a real producer that doesn't read stdin.
-function catStage(call: SpawnCall, index: number, out: string, code = 0): void {
+const catStage = (
+  call: SpawnCall,
+  index: number,
+  out: string,
+  code = 0,
+): void => {
   const c = call.child;
   const finish = () => {
     if (out) {
@@ -77,7 +84,7 @@ function catStage(call: SpawnCall, index: number, out: string, code = 0): void {
     c.stdin.on('end', finish);
     c.stdin.resume(); // drain so 'end' can fire
   }
-}
+};
 
 // --- run() -----------------------------------------------------------------
 

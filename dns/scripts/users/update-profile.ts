@@ -14,11 +14,11 @@ import { validName } from '../../../core/pure/validate.ts';
 
 const USAGE = 'usage: update-profile.sh <user> <profile>';
 
-export async function main(
+export const main = async (
   ctx: ServerContext,
   args: string[],
   io: Io,
-): Promise<number> {
+): Promise<number> => {
   // update-profile.sh:9 — ${1:?…} usage check comes first
   const usrArg = args[0];
   if (!usrArg) {
@@ -48,7 +48,7 @@ export async function main(
     return 1;
   }
   return updateProfile(ctx, r.user, prof, io);
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

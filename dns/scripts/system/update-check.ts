@@ -27,7 +27,7 @@ export interface UpdateFetch {
 
 // curl -fsS -m 20 … | grep -oP '"tag_name":\s*"\K[^"]+' — any failure
 // (network, HTTP error, timeout, missing tag_name) yields '' → ERR.
-async function caddyLatest(fetchFn: UpdateFetch): Promise<string> {
+const caddyLatest = async (fetchFn: UpdateFetch): Promise<string> => {
   try {
     const res = await fetchFn(GITHUB_LATEST, {
       // curl has no -L: a redirect body carries no tag_name → ERR,
@@ -43,21 +43,21 @@ async function caddyLatest(fetchFn: UpdateFetch): Promise<string> {
   } catch {
     return '';
   }
-}
+};
 
 // sed -n "s/^KEY=//p" file — every matching line's remainder, newline-joined
 // like $( ) output (no trailing newline).
-function sedValues(text: string, key: string): string {
+const sedValues = (text: string, key: string): string => {
   const re = new RegExp(`^${key}=(.*)$`, 'gm');
   return [...text.matchAll(re)]
     .map((m) => m[1])
     .join('\n')
     .replace(/\n+$/, '');
-}
+};
 
 // update-check.sh:10 — caddy version | awk '{print $1}' per line;
 // a spawn failure yields '' like the bash's 2>/dev/null
-async function caddyCur(ctx: ServerContext): Promise<string> {
+const caddyCur = async (ctx: ServerContext): Promise<string> => {
   try {
     const r = await run([bin.caddy, 'version'], {
       allowFail: true,
@@ -72,13 +72,13 @@ async function caddyCur(ctx: ServerContext): Promise<string> {
   } catch {
     return '';
   }
-}
+};
 
-export async function checkUpdates(
+export const checkUpdates = async (
   ctx: ServerContext,
   io: Io,
   fetchFn: UpdateFetch = fetch,
-): Promise<number> {
+): Promise<number> => {
   const outDir = ctx.nxdUpdatesDir;
   // update-check.sh:8-9
   mkdirSync(outDir, { recursive: true });
@@ -122,11 +122,11 @@ export async function checkUpdates(
     0o644,
   );
   return 0;
-}
+};
 
-export function main(ctx: ServerContext, _args: string[], io: Io) {
+export const main = (ctx: ServerContext, _args: string[], io: Io) => {
   return checkUpdates(ctx, io);
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

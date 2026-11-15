@@ -6,10 +6,10 @@ import type { ServerContext } from '../../../core/context.ts';
 import { isMainModule, runEntry } from '../../../core/cli.ts';
 import { trimStats } from '../../../core/stats.ts';
 
-export function main(ctx: ServerContext): number {
+export const main = (ctx: ServerContext): number => {
   trimStats(ctx, ctx.nowMs ?? Date.now());
   return 0;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

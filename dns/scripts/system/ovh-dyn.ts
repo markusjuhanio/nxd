@@ -30,7 +30,7 @@ export interface DynFetch {
 // response (any HTTP status, curl -s parity), 'timeout' the 20 s abort
 // fired, else the system error code (ENOTFOUND, ECONNREFUSED, …) or
 // 'error'.
-function fetchTag(err: unknown): string {
+const fetchTag = (err: unknown): string => {
   if (typeof err === 'object' && err !== null) {
     const e = err as { cause?: { code?: unknown }; name?: unknown };
     if (e.name === 'TimeoutError') {
@@ -41,10 +41,10 @@ function fetchTag(err: unknown): string {
     }
   }
   return 'error';
-}
+};
 
 // ovh-dyn.sh:16 — ip route | awk '/^default/ { print $3; exit }'
-async function defaultGateway(ctx: ServerContext): Promise<string> {
+const defaultGateway = async (ctx: ServerContext): Promise<string> => {
   try {
     const r = await run([bin.ip, 'route'], {
       allowFail: true,
@@ -59,11 +59,11 @@ async function defaultGateway(ctx: ServerContext): Promise<string> {
     /* spawn failure → '' like bash's empty GW */
   }
   return '';
-}
+};
 
 // ovh-dyn.sh:11 — ok(): run the probe with output discarded; exit 0 →
 // 'ok', anything else (incl. a spawn failure) → 'fail'.
-async function probe(ctx: ServerContext, argv: string[]): Promise<string> {
+const probe = async (ctx: ServerContext, argv: string[]): Promise<string> => {
   try {
     const r = await run(argv, {
       allowFail: true,
@@ -75,11 +75,11 @@ async function probe(ctx: ServerContext, argv: string[]): Promise<string> {
   } catch {
     return 'fail';
   }
-}
+};
 
 // ovh-dyn.sh:14,17 — logger -t ovh-dyn <msg>: unchecked in bash, any
 // failure is ignored.
-async function journal(ctx: ServerContext, msg: string): Promise<void> {
+const journal = async (ctx: ServerContext, msg: string): Promise<void> => {
   try {
     await run([bin.logger, '-t', 'ovh-dyn', msg], {
       allowFail: true,
@@ -88,13 +88,13 @@ async function journal(ctx: ServerContext, msg: string): Promise<void> {
   } catch {
     /* bash parity: unchecked command */
   }
-}
+};
 
-export async function updateDynHost(
+export const updateDynHost = async (
   ctx: ServerContext,
   io: Io,
   fetchFn: DynFetch = fetch,
-): Promise<number> {
+): Promise<number> => {
   // ovh-dyn.sh:4 — . /etc/ovh-dynhost.env; a missing file leaves the
   // credentials empty like bash's unset vars (the OVH call then fails).
   const env = parseEnvFile(readIfExists(ctx.ovhDynhostEnv) ?? '');
@@ -159,11 +159,11 @@ export async function updateDynHost(
     `ovh dynhost failed: ${resText === '' ? 'no response' : resText}\n`,
   );
   return 1;
-}
+};
 
-export function main(ctx: ServerContext, _args: string[], io: Io) {
+export const main = (ctx: ServerContext, _args: string[], io: Io) => {
   return updateDynHost(ctx, io);
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

@@ -29,7 +29,7 @@ export interface Snapshot {
 // everything sorted together. find's own stderr goes to /dev/null in the
 // bash; the xargs/awk stages' stderr is returned for the caller to
 // forward (live in bash, buffered here).
-export async function snapshot(ctx: ServerContext): Promise<Snapshot> {
+export const snapshot = async (ctx: ServerContext): Promise<Snapshot> => {
   const paths = ctx.fileCheckPaths;
   const files = await pipe(
     [
@@ -57,13 +57,13 @@ export async function snapshot(ctx: ServerContext): Promise<Snapshot> {
       .join(''),
     text: lines.map((l) => `${l}\n`).join(''),
   };
-}
+};
 
 // file-check.sh:25-27 — awk -F'\t' compare of base vs now: $1 is the key
 // (path up to the first tab), $2 the value (up to the second tab or EOL);
 // a later duplicate overwrites; the printed "added|changed|removed <key>"
 // lines then go through `| sort`.
-export function diffSnapshots(base: string, now: string): string[] {
+export const diffSnapshots = (base: string, now: string): string[] => {
   const parse = (text: string): Map<string, string> => {
     const map = new Map<string, string>();
     const lines = text.split('\n');
@@ -99,16 +99,16 @@ export function diffSnapshots(base: string, now: string): string[] {
     }
   }
   return out.sort(cmpStr);
-}
+};
 
 // file-check.sh:16-42 — accept writes the baseline; check diffs against
 // it and reports/logs. Output lines are parsed by check-all.sh:84 and
 // check-details.sh:91-94,149-154 (bash until S8) — keep them identical.
-export async function fileCheck(
+export const fileCheck = async (
   ctx: ServerContext,
   opts: { accept: boolean },
   io: Io,
-): Promise<number> {
+): Promise<number> => {
   const dir = ctx.adminAuditDir;
   mkdirSync(dir, { recursive: true });
   const base = join(dir, 'files.base');
@@ -154,4 +154,4 @@ export async function fileCheck(
     writeFileSync(reported, `${sum}\n`);
   }
   return 0;
-}
+};

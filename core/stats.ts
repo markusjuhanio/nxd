@@ -18,11 +18,11 @@ export interface StatDayFile {
 
 // stats.inc:8-16 — the per-day -r file list for today and the days before,
 // in ascending age order (today first).
-export function statsDayFiles(
+export const statsDayFiles = (
   ctx: ServerContext,
   days: number,
   nowMs: number,
-): StatDayFile[] {
+): StatDayFile[] => {
   const out: StatDayFile[] = [];
   for (let i = 0; i < days; i++) {
     const ymd = daysAgoYmd(i, nowMs);
@@ -32,16 +32,16 @@ export function statsDayFiles(
     }
   }
   return out;
-}
+};
 
 // stats.inc:15 — awk 'NF == 3 { q[$1] += $2; b[$1] += $3 }'. awk splits
 // fields on whitespace runs and coerces numbers from the leading numeric
 // prefix; both are mirrored (awkNum).
-export function statsSum(
+export const statsSum = (
   ctx: ServerContext,
   days: number,
   nowMs: number,
-): Map<string, { blocked: number; queries: number }> {
+): Map<string, { blocked: number; queries: number }> => {
   const sums = new Map<string, { blocked: number; queries: number }>();
   for (const { path } of statsDayFiles(ctx, days, nowMs)) {
     const text = readIfExists(path);
@@ -60,33 +60,33 @@ export function statsSum(
     }
   }
   return sums;
-}
+};
 
 // awk numeric coercion of a field: leading numeric prefix, else 0.
-function awkNum(s: string): number {
+const awkNum = (s: string): number => {
   const m =
     /^[ \t]*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)/.exec(s);
   return m ? Number(m[1]) : 0;
-}
+};
 
 // public-stats.sh:12 — grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.stats$':
 // strict digit shape (FIRST-day detection; ls output is name-only, dirs
 // count too).
-export function isStatsDayName(name: string): boolean {
+export const isStatsDayName = (name: string): boolean => {
   return /^\d{4}-\d{2}-\d{2}\.stats$/.test(name);
-}
+};
 
 // The bash glob ????-??-??.stats (trim-stats.sh:8, public-stats.sh:21):
 // exactly 16 chars, '-' at index 4 and 7, '.stats' tail; '?' matches any
 // char — a dirent name cannot contain '/'.
-export function isStatsGlobName(name: string): boolean {
+export const isStatsGlobName = (name: string): boolean => {
   return (
     name.length === 16 &&
     name[4] === '-' &&
     name[7] === '-' &&
     name.endsWith('.stats')
   );
-}
+};
 
 export interface StatTotals {
   blocked: number;
@@ -99,7 +99,7 @@ export interface StatTotals {
 // files concatenated as ONE awk stream (a missing trailing newline merges
 // the last record of one file with the first of the next), glob order is
 // the shell's sorted order.
-export function statsAllTime(ctx: ServerContext): StatTotals {
+export const statsAllTime = (ctx: ServerContext): StatTotals => {
   const out: StatTotals = { blocked: 0, queries: 0 };
   let names: string[];
   try {
@@ -123,11 +123,11 @@ export function statsAllTime(ctx: ServerContext): StatTotals {
     }
   }
   return out;
-}
+};
 
 // trim-stats.sh:7-14 — daily retention: per-profile rows 90 days; the
 // service total (_all) is kept (one anonymous line per day).
-export function trimStats(ctx: ServerContext, nowMs: number): void {
+export const trimStats = (ctx: ServerContext, nowMs: number): void => {
   const keepRows = daysAgoYmd(90, nowMs);
   let names: string[];
   try {
@@ -157,4 +157,4 @@ export function trimStats(ctx: ServerContext, nowMs: number): void {
     // empty result leaves an empty file (grep's || true).
     writeFileSync(path, kept.length === 0 ? '' : `${kept.join('\n')}\n`);
   }
-}
+};

@@ -26,6 +26,7 @@ export default defineConfig(
     },
     rules: {
       curly: ['error', 'all'],
+      'func-style': ['error', 'expression'],
       'no-unexpected-multiline': 'error',
       'perfectionist/sort-classes': [
         'error',

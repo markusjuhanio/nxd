@@ -20,34 +20,34 @@ const DOMAIN_RE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/;
 const ECS_OCTET = '0*(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])';
 const ECS_RE = new RegExp(`^10\\.${ECS_OCTET}\\.${ECS_OCTET}\\.${ECS_OCTET}$`);
 
-export function validName(s: string): boolean {
+export const validName = (s: string): boolean => {
   return NAME_RE.test(s);
-}
+};
 
-export function validUserId(s: string): boolean {
+export const validUserId = (s: string): boolean => {
   return USER_ID_RE.test(s);
-}
+};
 
-export function validRateLimitTarget(s: string): boolean {
+export const validRateLimitTarget = (s: string): boolean => {
   return RATE_LIMIT_TARGET_RE.test(s);
-}
+};
 
-export function validAccountId(s: string): boolean {
+export const validAccountId = (s: string): boolean => {
   return ACCOUNT_ID_RE.test(s);
-}
+};
 
-export function validUserName(s: string): boolean {
+export const validUserName = (s: string): boolean => {
   return USER_NAME_RE.test(s);
-}
+};
 
-export function validQps(s: string): boolean {
+export const validQps = (s: string): boolean => {
   return QPS_RE.test(s);
-}
+};
 
 // 723c29b:dns/scripts/check/debug-user.sh:19-21 — "off" or a minute count 1–60. The range check is
 // decimal ([ -ge/-le ]), but $(( ARG * 60 )) reads a leading-0 value as octal:
 // '010' stores 8 minutes, '08'/'09' break the bash arithmetic (rejected here).
-export function parseDebugMinutes(s: string): number | 'off' | null {
+export const parseDebugMinutes = (s: string): number | 'off' | null => {
   if (s === 'off') {
     return 'off';
   }
@@ -65,7 +65,7 @@ export function parseDebugMinutes(s: string): number | 'off' | null {
     return parseInt(s, 8);
   }
   return dec;
-}
+};
 
 // fccfb37:dns/scripts/lib/own-domains.inc:53-61 (own_parse) — lowercases, strips one trailing dot,
 // "*." prefix means the regex kind stored in gravity.db.
@@ -77,7 +77,7 @@ export interface OwnDomain {
   pattern: string;
 }
 
-export function parseOwnDomain(input: string): OwnDomain | null {
+export const parseOwnDomain = (input: string): OwnDomain | null => {
   let d = input.toLowerCase();
   if (d.endsWith('.')) {
     d = d.slice(0, -1);
@@ -95,11 +95,11 @@ export function parseOwnDomain(input: string): OwnDomain | null {
     name: d,
     pattern: kind === 'regex' ? `(\\.|^)${d.replace(/\./g, '\\.')}$` : d,
   };
-}
+};
 
 // 72d036f:dns/scripts/users/who-ecs.sh:6-9 — strips a trailing "/32" (only that suffix), then requires 10.x.y.z.
 // Returns the normalized address ("10.x.y.z"), or null when it is not an ECS address.
-export function parseEcsAddress(input: string): string | null {
+export const parseEcsAddress = (input: string): string | null => {
   const ip = input.endsWith('/32') ? input.slice(0, -3) : input;
   return ECS_RE.test(ip) ? ip : null;
-}
+};

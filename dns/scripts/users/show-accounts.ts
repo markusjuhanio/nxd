@@ -11,7 +11,7 @@ import { accountRowStats } from '../../../core/data/users.ts';
 import { isFile, readIfExists } from '../../../core/fsx.ts';
 import { padRight } from '../../../core/pure/format.ts';
 
-export function main(ctx: ServerContext, _args: string[], io: Io): number {
+export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
   // show-accounts.sh:8 — [ -f "$A" ] || "no accounts"
   if (!isFile(ctx.accountsLua)) {
     io.out.write('no accounts\n');
@@ -35,7 +35,7 @@ export function main(ctx: ServerContext, _args: string[], io: Io): number {
   }
   io.out.write(out);
   return 0;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

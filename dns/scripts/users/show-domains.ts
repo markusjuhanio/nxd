@@ -19,12 +19,12 @@ const USAGE = 'usage: show-domains <user> [profile|all]  or  @<account>';
 // indented lines. own_list's pipeline ends in sed, so a pihole-FTL failure
 // still prints degraded "· 0"/"  none" sections; only a spawn-level error
 // rejects here.
-async function show(
+const show = async (
   ctx: ServerContext,
   io: Io,
   title: string,
   target: OwnTarget,
-): Promise<number> {
+): Promise<number> => {
   let lines: string[];
   try {
     lines = await ownList(ctx, target);
@@ -45,13 +45,13 @@ async function show(
     io.out.write('  none\n');
   }
   return 0;
-}
+};
 
-export async function main(
+export const main = async (
   ctx: ServerContext,
   args: string[],
   io: Io,
-): Promise<number> {
+): Promise<number> => {
   // show-domains.sh:19-31 — a single non-@ argument shows every level
   if (args.length === 1 && !args[0].startsWith('@')) {
     const usersText = readIfExists(ctx.usersLua) ?? '';
@@ -113,7 +113,7 @@ export async function main(
     return 1;
   }
   return show(ctx, io, `own domains · ${res.target.label}`, res.target);
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

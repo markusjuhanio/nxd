@@ -13,11 +13,11 @@ import { localHm } from '../../../core/pure/format.ts';
 
 const USAGE = 'usage: debug-log <user>';
 
-export async function main(
+export const main = async (
   ctx: ServerContext,
   args: string[],
   io: Io,
-): Promise<number> {
+): Promise<number> => {
   const arg = args[0];
   if (!arg) {
     io.err.write(`${USAGE}\n`);
@@ -50,7 +50,7 @@ export async function main(
   });
   const { code } = await h.closed;
   return code ?? 1;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

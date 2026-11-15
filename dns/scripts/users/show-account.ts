@@ -29,7 +29,7 @@ interface ProfRow {
   user: string;
 }
 
-export function main(ctx: ServerContext, args: string[], io: Io): number {
+export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   const acct = args[0];
   if (!acct) {
     io.err.write(`${USAGE}\n`);
@@ -87,7 +87,7 @@ export function main(ctx: ServerContext, args: string[], io: Io): number {
   }
   io.out.write(out);
   return 0;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

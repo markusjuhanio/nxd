@@ -106,10 +106,10 @@ SYSTEM
    this list
 `;
 
-export function main(_ctx: ServerContext, _args: string[], io: Io): number {
+export const main = (_ctx: ServerContext, _args: string[], io: Io): number => {
   io.out.write(LIST);
   return 0;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: false });

@@ -6,14 +6,14 @@
 import type { Profile } from '../pure/model.ts';
 
 // The get() helper of the bash scripts: first key="value" on one line.
-export function luaField(line: string, key: string): string {
+export const luaField = (line: string, key: string): string => {
   const m = new RegExp(`${key}="([^"]*)"`).exec(line);
   return m?.[1] ?? '';
-}
+};
 
 // users.lua rows in file order (cbe1e2b:dns/scripts/lib/resolve-user.inc:9
 // greps 'user=' lines; add-profile.sh:61 writes one row per line).
-export function parseUsersLua(text: string): Profile[] {
+export const parseUsersLua = (text: string): Profile[] => {
   const rows: Profile[] = [];
   for (const line of text.split('\n')) {
     if (!line.includes('user=')) {
@@ -31,27 +31,27 @@ export function parseUsersLua(text: string): Profile[] {
     });
   }
   return rows;
-}
+};
 
 // The `grep "acct=\"$ID\""` row set shared by show-account.sh:15 and
 // show-accounts.sh:15 — raw lines containing the substring, in file order.
-export function acctLines(text: string, acct: string): string[] {
+export const acctLines = (text: string, acct: string): string[] => {
   return text.split('\n').filter((l) => l.includes(`acct="${acct}"`));
-}
+};
 
 // show-account.sh:16-17 / show-accounts.sh:16-17 — nu = unique user ids
 // (grep -oP 'user="\K[^"]+' | sort -u | grep -c .), np = non-empty matching
 // lines (grep -c .).
-export function accountRowStats(
+export const accountRowStats = (
   text: string,
   acct: string,
-): { profiles: number; users: number } {
+): { profiles: number; users: number } => {
   const lines = acctLines(text, acct);
   const users = new Set(
     lines.flatMap((l) => [...l.matchAll(/user="([^"]+)"/g)].map((m) => m[1])),
   );
   return { profiles: lines.filter((l) => l !== '').length, users: users.size };
-}
+};
 
 // update-all-profiles.sh:4-5 — grep -oP 'user="\K[^"]+", profile="[^"]+'
 // per line, pairs in file order: the user-side closing quote is required
@@ -59,7 +59,7 @@ export function accountRowStats(
 // (the profile value runs to the next quote or end of line). NOT
 // parseUsersLua, whose per-field parse would also accept non-adjacent
 // field order the bash grep misses.
-export function userProfilePairs(text: string): [string, string][] {
+export const userProfilePairs = (text: string): [string, string][] => {
   const pairs: [string, string][] = [];
   for (const line of text.split('\n')) {
     for (const m of line.matchAll(/user="([^"]+)", profile="([^"]+)/g)) {
@@ -67,7 +67,7 @@ export function userProfilePairs(text: string): [string, string][] {
     }
   }
   return pairs;
-}
+};
 
 export type ResolveUserResult =
   { message: string; ok: false } | { ok: true; user: string };
@@ -75,10 +75,10 @@ export type ResolveUserResult =
 // cbe1e2b:dns/scripts/lib/resolve-user.inc:5-19 — accepts the full id or a
 // unique "<acct>_<name>" suffix match; unknown names pass through unchanged
 // so the caller reports "not found" itself.
-export function resolveUser(
+export const resolveUser = (
   rows: readonly Profile[],
   arg: string,
-): ResolveUserResult {
+): ResolveUserResult => {
   if (!/^[a-z0-9_]+$/.test(arg)) {
     return { message: `invalid name: ${arg}`, ok: false };
   }
@@ -100,4 +100,4 @@ export function resolveUser(
     message: `Several users named ${arg}: ${matches.join(' ')}. Use the full id.`,
     ok: false,
   };
-}
+};

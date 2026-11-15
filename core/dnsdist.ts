@@ -9,6 +9,6 @@ import { run } from './exec.ts';
 
 // `systemctl restart dnsdist` — under the callers' set -e a non-zero exit
 // throws ExecError like any other command.
-export async function restartDnsdist(ctx: ServerContext): Promise<void> {
+export const restartDnsdist = async (ctx: ServerContext): Promise<void> => {
   await run([bin.systemctl, 'restart', 'dnsdist'], { runner: ctx.runner });
-}
+};

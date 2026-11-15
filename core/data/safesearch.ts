@@ -28,10 +28,10 @@ const SAFE_IP_RE = /^([0-9]{1,3}\.){3}[0-9]{1,3}$|^[0-9a-f]*:[0-9a-f:]+$/;
 // failure into "whatever stdout came back"); a rejected run (spawn
 // error) yields no lines for that type, like bash's masked
 // "command not found".
-export async function resolveSafeSearchIps(
+export const resolveSafeSearchIps = async (
   ctx: ServerContext,
   target: string,
-): Promise<string[]> {
+): Promise<string[]> => {
   const lines: string[] = [];
   for (const type of ['A', 'AAAA'] as const) {
     try {
@@ -55,15 +55,15 @@ export async function resolveSafeSearchIps(
     }
   }
   return [...new Set(lines.filter((l) => SAFE_IP_RE.test(l)))].sort(cmpStr);
-}
+};
 
 // safesearch-update.sh:10,20,22 — `return {` + one `  ["t"] = "ips",` row
 // per entry + `}`, every line \n-terminated like the echo lines.
-export function renderSafeSearchLua(
+export const renderSafeSearchLua = (
   entries: readonly (readonly [string, readonly string[]])[],
-): string {
+): string => {
   const rows = entries.map(
     ([target, ips]) => `  ["${target}"] = "${ips.join(',')}",`,
   );
   return `return {\n${rows.join('\n')}\n}\n`;
-}
+};

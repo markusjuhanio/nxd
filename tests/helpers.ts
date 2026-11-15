@@ -61,10 +61,12 @@ export type SpawnHandler = (
   stdinText: string,
 ) => { code?: number; stderr?: string; stdout?: string } | undefined;
 
-export function makeRunner(handlers: Partial<Record<string, SpawnHandler>>): {
+export const makeRunner = (
+  handlers: Partial<Record<string, SpawnHandler>>,
+): {
   calls: SpawnCall[];
   runner: Runner;
-} {
+} => {
   const calls: SpawnCall[] = [];
   return {
     calls,
@@ -107,13 +109,13 @@ export function makeRunner(handlers: Partial<Record<string, SpawnHandler>>): {
       },
     },
   };
-}
+};
 
 // A grep(1) good enough for the check-ports pipeline: -v inverts, -E uses
 // the pattern as a JS RegExp (the ported EREs are JS-compatible), anything
 // else is a fixed-string match. The pattern is the first non-flag arg.
 // Exit code follows grep: 0 when at least one line is printed, else 1.
-export function grepHandler(argv: string[], stdinText: string) {
+export const grepHandler = (argv: string[], stdinText: string) => {
   const args = argv.slice(1); // argv[0] is the program path
   const flags = args.filter((a) => a.startsWith('-')).join('');
   const pat = args.find((a) => !a.startsWith('-')) ?? '';
@@ -134,7 +136,7 @@ export function grepHandler(argv: string[], stdinText: string) {
     code: lines.length === 0 ? 1 : 0,
     stdout: lines.length === 0 ? '' : `${lines.join('\n')}\n`,
   };
-}
+};
 
 // ---------- S3 job handlers ----------
 
@@ -145,11 +147,13 @@ export function grepHandler(argv: string[], stdinText: string) {
 // child gets its own test), like find's implicit -a. -delete removes
 // matches (fixtures only produce file matches, so rmdir is enough for
 // the dir case). Missing roots are skipped like find's diagnostic.
-export function findHandler(argv: string[]): {
+export const findHandler = (
+  argv: string[],
+): {
   code?: number;
   stderr?: string;
   stdout?: string;
-} {
+} => {
   const args = argv.slice(1);
   const firstFlag = args.findIndex((a) => a.startsWith('-'));
   const roots = firstFlag < 0 ? args : args.slice(0, firstFlag);
@@ -275,15 +279,15 @@ export function findHandler(argv: string[]): {
     code: failed ? 1 : 0,
     stdout: out.join(''),
   };
-}
+};
 
 // xargs -0 -r sha256sum emulation: NUL-separated paths on stdin become
 // "<sha256>  <path>\n" lines (two spaces = coreutils text mode). Missing
 // files produce the GNU diagnostic on stderr and a nonzero exit.
-export function xargsHandler(
+export const xargsHandler = (
   _argv: string[],
   stdinText: string,
-): { code?: number; stderr?: string; stdout?: string } {
+): { code?: number; stderr?: string; stdout?: string } => {
   const paths = stdinText.split('\0').filter((p) => p !== '');
   if (paths.length === 0) {
     return { stdout: '' }; // -r: do not run on empty input
@@ -305,16 +309,16 @@ export function xargsHandler(
     stderr: errs.join(''),
     stdout: out.join(''),
   };
-}
+};
 
 // awk '{h=$1; $1=""; sub(/^ /,""); print $0 "\t" h}' — the file-check
 // snapshot hash program: first whitespace field is the hash, the rest is
 // the path with whitespace runs collapsed to single spaces (awk OFS).
 // An empty record prints a lone tab like awk does.
-export function awkHandler(
+export const awkHandler = (
   _argv: string[],
   stdinText: string,
-): { stdout?: string } {
+): { stdout?: string } => {
   const records = stdinText.split('\n');
   if (records.at(-1) === '') {
     records.pop();
@@ -330,7 +334,7 @@ export function awkHandler(
     out.push(`${f.slice(1).join(' ')}\t${f[0]}\n`);
   }
   return { stdout: out.join('') };
-}
+};
 
 export interface CtxFiles {
   accountsLua?: string;
@@ -352,7 +356,7 @@ export interface TestCtx {
 
 // ServerContext rooted at a fresh temp dir; stats files land in
 // <dir>/stats as <ymd>.stats like /var/lib/nxd-stats.
-export function makeCtx(files: CtxFiles = {}, nowMs?: number): TestCtx {
+export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
   const dir = mkdtempSync(join(tmpdir(), 'nxd-test-'));
   const statsDir = join(dir, 'stats');
   mkdirSync(statsDir, { recursive: true });
@@ -409,13 +413,15 @@ export function makeCtx(files: CtxFiles = {}, nowMs?: number): TestCtx {
     ctx.nowMs = nowMs;
   }
   return { ctx, dir };
-}
+};
 
-export function makeIo(tty = false): {
+export const makeIo = (
+  tty = false,
+): {
   err: string[];
   io: Io;
   out: string[];
-} {
+} => {
   const out: string[] = [];
   const err: string[] = [];
   return {
@@ -427,7 +433,7 @@ export function makeIo(tty = false): {
     },
     out,
   };
-}
+};
 
 export const outText = (chunks: string[]): string => chunks.join('');
 export const errText = (chunks: string[]): string => chunks.join('');
@@ -460,10 +466,10 @@ export const FIXTURE = {
 
 // pihole-FTL handler: group_concat queries get the IP out of the SQL and
 // answer from `groups`; own_list domainlist queries answer `domains`.
-export function piholeHandler(opts: {
+export const piholeHandler = (opts: {
   domains?: string;
   groups?: Record<string, string>;
-}): SpawnHandler {
+}): SpawnHandler => {
   return (argv) => {
     const sql = argv.at(-1) ?? '';
     if (sql.includes('group_concat')) {
@@ -476,13 +482,13 @@ export function piholeHandler(opts: {
     }
     return { stdout: '' };
   };
-}
+};
 
 // dig +short handler (safesearch-update): answers are keyed
 // "<target> <type>" (the last two argv words) → canned stdout lines;
 // a missing key answers '' like an empty lookup.
-export function digHandler(answers: Record<string, string>): SpawnHandler {
+export const digHandler = (answers: Record<string, string>): SpawnHandler => {
   return (argv) => ({ stdout: answers[`${argv.at(-2)} ${argv.at(-1)}`] ?? '' });
-}
+};
 
 export { bin };

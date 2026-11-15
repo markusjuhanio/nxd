@@ -15,11 +15,11 @@ import {
 } from '../../../core/data/safesearch.ts';
 import { atomicWrite, readIfExists } from '../../../core/fsx.ts';
 
-export async function main(
+export const main = async (
   ctx: ServerContext,
   _args: string[],
   io: Io,
-): Promise<number> {
+): Promise<number> => {
   const entries: [string, string[]][] = [];
   for (const target of SAFE_TARGETS) {
     const ips = await resolveSafeSearchIps(ctx, target);
@@ -39,7 +39,7 @@ export async function main(
   atomicWrite(ctx.safesearchLua, content, 0o644);
   io.out.write(`wrote ${ctx.safesearchLua}\n`);
   return 0;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

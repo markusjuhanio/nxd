@@ -16,11 +16,11 @@ import { clientGroups } from '../../../core/pihole/db.ts';
 
 const USAGE = 'usage: show-profile.sh <user> <profile>';
 
-export async function main(
+export const main = async (
   ctx: ServerContext,
   args: string[],
   io: Io,
-): Promise<number> {
+): Promise<number> => {
   // show-profile.sh:2 — . config.env; export DOMAIN (only DOMAIN is used)
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
   const usrArg = args[0];
@@ -64,7 +64,7 @@ export async function main(
   io.out.write(`ECS:       ${ecs}\n`);
   io.out.write(`group:     ${grp === '' ? 'Default' : grp}\n`);
   return 0;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

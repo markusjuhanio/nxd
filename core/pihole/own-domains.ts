@@ -30,11 +30,11 @@ export type OwnTargetResult =
 // own_args (own-domains.inc:24-51): same checks in the same order, same
 // messages. `usage` is the caller's USAGE string printed on argument-count
 // errors.
-export function resolveOwnTarget(
+export const resolveOwnTarget = (
   ctx: ServerContext,
   args: string[],
   usage: string,
-): OwnTargetResult {
+): OwnTargetResult => {
   if (args.length < 1) {
     return { message: usage, ok: false };
   }
@@ -111,10 +111,10 @@ export function resolveOwnTarget(
     target.domainArg = rest[0];
   }
   return { ok: true, target };
-}
+};
 
 // own_groups (own-domains.inc:82-88) — the SQL IN list for the level.
-function ownGroups(t: OwnTarget): string {
+const ownGroups = (t: OwnTarget): string => {
   switch (t.level) {
     case 'account':
       return `'aa_${t.acct}', 'ad_${t.acct}'`;
@@ -123,17 +123,17 @@ function ownGroups(t: OwnTarget): string {
     case 'user':
       return `'ua_${t.usr}', 'ud_${t.usr}'`;
   }
-}
+};
 
 // own_list (own-domains.inc:141-144): the level's allow/deny rows, "action
 // domain" lines after the |→space and own_show_name transforms. NOT strict:
 // the bash pipeline `own_db … | sed … | own_show_name` has no pipefail, so
 // its exit status is the last stage's — a failing own_db still yields ""
 // and the callers print `· 0` / `  none` sections and exit 0.
-export async function ownList(
+export const ownList = async (
   ctx: ServerContext,
   t: OwnTarget,
-): Promise<string[]> {
+): Promise<string[]> => {
   const sql =
     "select case when d.type in (0, 2) then 'allow' else 'deny' end, d.domain " +
     'from domainlist d join domainlist_by_group dg on dg.domainlist_id = d.id ' +
@@ -148,7 +148,7 @@ export async function ownList(
       // own_show_name
       .map((l) => ownShowName(l.replace('|', ' ')))
   );
-}
+};
 
 // own_show_name (own-domains.inc:64): sed -E
 // 's/ \(\\\.\|\^\)(.*)\$$/ *.\1/; s/\\\././g' — regex-kind rows stored as
@@ -156,7 +156,7 @@ export async function ownList(
 // The marker is matched literally (indexOf) to keep the escaping obvious.
 const OWN_RE_MARK = ' (\\.|^)';
 
-function ownShowName(line: string): string {
+const ownShowName = (line: string): string => {
   const i = line.indexOf(OWN_RE_MARK);
   let shown = line;
   if (i >= 0) {
@@ -167,4 +167,4 @@ function ownShowName(line: string): string {
     }
   }
   return shown.replace(/\\\./g, '.');
-}
+};

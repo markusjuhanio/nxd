@@ -17,11 +17,11 @@ import { padRight } from '../../../core/pure/format.ts';
 
 const USAGE = 'usage: show-user.sh <user>';
 
-export async function main(
+export const main = async (
   ctx: ServerContext,
   args: string[],
   io: Io,
-): Promise<number> {
+): Promise<number> => {
   const arg = args[0];
   if (!arg) {
     io.err.write(`${USAGE}\n`);
@@ -64,7 +64,7 @@ export async function main(
   }
   io.out.write(out);
   return 0;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

@@ -37,7 +37,7 @@ export type Main = (
 
 // argv[1] may be a symlink (/usr/local/bin/x → /opt/nxd/dns/scripts/…/x.ts);
 // compare realpaths so both invocation forms count as "the main module".
-export function isMainModule(moduleUrl: string): boolean {
+export const isMainModule = (moduleUrl: string): boolean => {
   const entry = process.argv.at(1);
   if (entry === undefined) {
     return false;
@@ -47,12 +47,12 @@ export function isMainModule(moduleUrl: string): boolean {
   } catch {
     return false;
   }
-}
+};
 
-export async function runEntry(opts: {
+export const runEntry = async (opts: {
   main: Main;
   needsRoot: boolean;
-}): Promise<void> {
+}): Promise<void> => {
   assertNodeMajor();
   // bash parity: a closed pipe (`file-check | head -n1` in check-all.sh)
   // kills the writer with SIGPIPE silently; Node reports it as an async
@@ -78,4 +78,4 @@ export async function runEntry(opts: {
     process.stderr.write(`${msg}\n`);
     process.exit(1);
   }
-}
+};

@@ -12,15 +12,15 @@ export interface AccountFields {
 
 // Every `{ id="..."` occurrence in file order — show-accounts.sh:10's
 // `grep -oP '\{ id="\K[^"]+'` (duplicates preserved, like the bash loop).
-export function accountIds(text: string): string[] {
+export const accountIds = (text: string): string[] => {
   return [...text.matchAll(/\{ id="([^"]+)"/g)].map((m) => m[1]);
-}
+};
 
 // The `row=$(grep "id=\"$ID\"" "$A")` + field greps of show-account.sh:9-14
 // and show-accounts.sh:11-14: every line containing id="<id>", fields
 // extracted as all matches joined by newline (empty string fields stay ''
 // because grep -oP '[^"]+' requires at least one char — mirrored by +).
-export function findAccount(text: string, id: string): AccountFields | null {
+export const findAccount = (text: string, id: string): AccountFields | null => {
   const lines = text.split('\n').filter((l) => l.includes(`id="${id}"`));
   if (lines.length === 0) {
     return null;
@@ -32,4 +32,4 @@ export function findAccount(text: string, id: string): AccountFields | null {
     maxProfiles: grab(/max_profiles=([0-9]+)/g).join('\n'),
     maxUsers: grab(/max_users=([0-9]+)/g).join('\n'),
   };
-}
+};

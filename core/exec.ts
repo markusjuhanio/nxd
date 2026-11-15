@@ -66,14 +66,14 @@ export class ExecError extends Error {
   readonly timedOut: boolean;
 }
 
-function execMessage(i: {
+const execMessage = (i: {
   argv: string[];
   code: number | null;
   outputLimit?: boolean;
   signal: NodeJS.Signals | null;
   spawnMessage?: string;
   timedOut?: boolean;
-}): string {
+}): string => {
   const cmd = i.argv.join(' ');
   if (i.spawnMessage !== undefined) {
     return `${cmd}: ${i.spawnMessage}`;
@@ -88,7 +88,7 @@ function execMessage(i: {
     return `${cmd} killed by ${i.signal}`;
   }
   return `${cmd} exited with code ${i.code}`;
-}
+};
 
 // Minimal spawn-shaped surface so tests can inject fakes; the default wraps
 // node:child_process. argv[0] is the program, the rest are its arguments.
@@ -135,11 +135,11 @@ const SHELLS = new Set([
 // cases (running a pre-TS deploy.sh on rollback before S11). Launcher-wrapped
 // forms (`env bash`, `sudo bash`) are not unwrapped — convention + review
 // covers them.
-function isShellArgv0(argv: readonly string[]): boolean {
+const isShellArgv0 = (argv: readonly string[]): boolean => {
   return argv.length > 0 && SHELLS.has(basename(argv[0]).toLowerCase());
-}
+};
 
-function assertArgv(argv: readonly string[], allowShell: boolean): void {
+const assertArgv = (argv: readonly string[], allowShell: boolean): void => {
   if (argv.length === 0 || argv.some((a) => typeof a !== 'string')) {
     throw new Error('argv must be a non-empty string array');
   }
@@ -148,9 +148,9 @@ function assertArgv(argv: readonly string[], allowShell: boolean): void {
       `shell argv[0] is not allowed without allowShell: ${argv.join(' ')}`,
     );
   }
-}
+};
 
-function noop(): void {}
+const noop = (): void => {};
 
 interface CollectBuf {
   bytes: number;
@@ -159,23 +159,23 @@ interface CollectBuf {
   limit: number; // 0 = no cap
 }
 
-function newBuf(limit: number | undefined): CollectBuf {
+const newBuf = (limit: number | undefined): CollectBuf => {
   return { bytes: 0, chunks: [], exceeded: false, limit: limit ?? 0 };
-}
+};
 
-function push(buf: CollectBuf, chunk: Buffer): void {
+const push = (buf: CollectBuf, chunk: Buffer): void => {
   buf.chunks.push(chunk);
   buf.bytes += chunk.length;
   if (buf.limit > 0 && buf.bytes > buf.limit) {
     buf.exceeded = true;
   }
-}
+};
 
-function text(buf: CollectBuf): string {
+const text = (buf: CollectBuf): string => {
   return buf.chunks.length === 0
     ? ''
     : Buffer.concat(buf.chunks).toString('utf8');
-}
+};
 
 interface LaunchConfig {
   argv: string[];
@@ -204,7 +204,7 @@ interface Launched {
   timedOut: boolean;
 }
 
-function launch(cfg: LaunchConfig): Launched {
+const launch = (cfg: LaunchConfig): Launched => {
   const l = {} as Launched;
   l.timedOut = false;
   l.outputLimit = false;
@@ -305,7 +305,7 @@ function launch(cfg: LaunchConfig): Launched {
   });
 
   return l;
-}
+};
 
 export interface RunOptions {
   allowFail?: boolean; // non-zero/signal → resolve instead of throwing (bash || true)
@@ -323,27 +323,27 @@ export interface RunOptions {
 }
 
 // 'capture' and 'merge' both need the stream piped so exec.ts can route it
-function stderrStdio(
+const stderrStdio = (
   mode: StderrOpt | undefined,
-): 'pipe' | 'inherit' | 'ignore' {
+): 'pipe' | 'inherit' | 'ignore' => {
   if (mode === 'capture' || mode === 'merge') {
     return 'pipe';
   }
   return mode ?? 'inherit';
-}
+};
 
-function mergedEnv(
+const mergedEnv = (
   extra: Record<string, string> | undefined,
-): NodeJS.ProcessEnv {
+): NodeJS.ProcessEnv => {
   return extra === undefined
     ? { ...process.env }
     : { ...process.env, ...extra };
-}
+};
 
-export async function run(
+export const run = async (
   argv: string[],
   opts: RunOptions = {},
-): Promise<RunResult> {
+): Promise<RunResult> => {
   assertArgv(argv, opts.allowShell === true);
   const stdoutMode = opts.stdout ?? 'capture';
   const stderrMode = opts.stderr ?? 'inherit';
@@ -405,14 +405,14 @@ export async function run(
     });
   }
   return result;
-}
+};
 
-function overflow(l: Launched): void {
+const overflow = (l: Launched): void => {
   if (!l.outputLimit) {
     l.outputLimit = true;
     l.kill();
   }
-}
+};
 
 export interface PipeOptions {
   allowFail?: boolean;
@@ -431,10 +431,10 @@ export interface PipeOptions {
 }
 
 // stage[i].stdout feeds stage[i+1].stdin; middle stages are pipe-in/pipe-out only.
-export async function pipe(
+export const pipe = async (
   stages: readonly string[][],
   opts: PipeOptions = {},
-): Promise<PipeResult> {
+): Promise<PipeResult> => {
   if (stages.length < 2) {
     throw new Error('pipe needs at least 2 stages (use run for one)');
   }
@@ -589,11 +589,11 @@ export async function pipe(
   }
 
   return { last: lastResult, stages: stageResults };
-}
+};
 
 // Two readable streams into one writable; the destination ends only when BOTH
 // sources ended (used for stderr:'merge' feeding the next pipe stage).
-function pipeTwoTo(a: Readable, b: Readable, dest: Writable): void {
+const pipeTwoTo = (a: Readable, b: Readable, dest: Writable): void => {
   let pending = 2;
   const markEnded = (s: Readable) => {
     let done = false;
@@ -620,7 +620,7 @@ function pipeTwoTo(a: Readable, b: Readable, dest: Writable): void {
   b.on('error', noop);
   a.pipe(dest, { end: false });
   b.pipe(dest, { end: false });
-}
+};
 
 export interface StreamOptions {
   allowShell?: boolean; // default false = reject a shell argv[0]
@@ -647,13 +647,13 @@ export interface StreamHandle {
 const streamKillers = new Set<() => void>();
 let streamHooksInstalled = false;
 
-function killAllStreams(): void {
+const killAllStreams = (): void => {
   for (const kill of [...streamKillers]) {
     kill();
   }
-}
+};
 
-function installStreamHooks(): void {
+const installStreamHooks = (): void => {
   if (streamHooksInstalled) {
     return;
   }
@@ -666,9 +666,9 @@ function installStreamHooks(): void {
   };
   process.on('SIGINT', onSignal);
   process.on('SIGTERM', onSignal);
-}
+};
 
-export function stream(argv: string[], opts: StreamOptions): StreamHandle {
+export const stream = (argv: string[], opts: StreamOptions): StreamHandle => {
   assertArgv(argv, opts.allowShell === true);
   const runner = opts.runner ?? nodeRunner;
   const stderrMode = opts.onStderr ? 'pipe' : (opts.stderr ?? 'inherit');
@@ -730,4 +730,4 @@ export function stream(argv: string[], opts: StreamOptions): StreamHandle {
   child.on('error', noop);
 
   return { closed, kill, pid: child.pid };
-}
+};

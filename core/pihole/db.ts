@@ -14,11 +14,11 @@ export interface PiholeQueryOpts {
   // even on failure (partial output included), stderr passes through.
 }
 
-export async function piholeQuery(
+export const piholeQuery = async (
   ctx: ServerContext,
   sql: string,
   opts: PiholeQueryOpts = {},
-): Promise<string> {
+): Promise<string> => {
   const argv = [bin.piholeFtl, 'sqlite3', '-noheader', '-list'];
   if (opts.bail === true) {
     argv.push('-bail');
@@ -30,20 +30,20 @@ export async function piholeQuery(
   });
   // bash $(...) strips trailing newlines
   return r.stdout.replace(/\n+$/, '');
-}
+};
 
 // The Pi-hole client group lookup shared by show-user.sh:19-20,
 // show-profile.sh:19 and who-ecs.sh:15 — group_concat of the client row's
 // groups, "" when the client or its groups are absent (${GRP:-Default}).
-export async function clientGroups(
+export const clientGroups = async (
   ctx: ServerContext,
   ip: string,
   opts: PiholeQueryOpts = {},
-): Promise<string> {
+): Promise<string> => {
   return piholeQuery(
     ctx,
     'select group_concat(g.name) from client c join client_by_group cg on cg.client_id=c.id join "group" g on g.id=cg.group_id ' +
       `where c.ip='${ip}';`,
     opts,
   );
-}
+};

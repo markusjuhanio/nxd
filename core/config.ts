@@ -2,7 +2,9 @@
 // dns/config.env (DOMAIN=...), sourced by bash scripts; the subset below
 // covers what that file uses (dns/config.env:1).
 
-export function parseEnvFile(text: string): Record<string, string | undefined> {
+export const parseEnvFile = (
+  text: string,
+): Record<string, string | undefined> => {
   const out: Record<string, string | undefined> = {};
   for (const line of text.split('\n')) {
     const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(
@@ -25,4 +27,4 @@ export function parseEnvFile(text: string): Record<string, string | undefined> {
     out[m[1]] = value;
   }
   return out;
-}
+};

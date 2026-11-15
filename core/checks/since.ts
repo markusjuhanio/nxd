@@ -14,7 +14,7 @@ export interface CheckSince {
 // check-since.inc:2-8. nowSec replaces `date +%s` (callers pass
 // Math.floor(nowMs/1000)); the bash NOW env override is not ported — no S2
 // caller sets it and sudo env_reset strips it anyway.
-export function checkSince(ctx: ServerContext, nowSec: number): CheckSince {
+export const checkSince = (ctx: ServerContext, nowSec: number): CheckSince => {
   let since = nowSec - 86400;
   if (isReadableFile(ctx.checkReset)) {
     const raw = readIfExists(ctx.checkReset)?.trim();
@@ -29,4 +29,4 @@ export function checkSince(ctx: ServerContext, nowSec: number): CheckSince {
     }
   }
   return { sinceDate: localYmdHms(since * 1000), sinceSec: since };
-}
+};

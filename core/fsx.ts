@@ -17,38 +17,38 @@ import {
 import { basename, dirname, join } from 'node:path';
 
 // bash [ -f path ] — exists and is a regular file (symlinks followed).
-export function isFile(path: string): boolean {
+export const isFile = (path: string): boolean => {
   try {
     return statSync(path).isFile();
   } catch {
     return false;
   }
-}
+};
 
 // bash [ -r path ] — access(R_OK); as root this is true for any existing
 // file, matching the bash test under the same euid.
-export function isReadableFile(path: string): boolean {
+export const isReadableFile = (path: string): boolean => {
   try {
     accessSync(path, constants.R_OK);
     return true;
   } catch {
     return false;
   }
-}
+};
 
 // read a file as utf8; missing/unreadable → null (empty grep result).
-export function readIfExists(path: string): string | null {
+export const readIfExists = (path: string): string | null => {
   try {
     return readFileSync(path, 'utf8');
   } catch {
     return null;
   }
-}
+};
 
 // mktemp + chmod + mv parity (public-stats.sh:23-26, update-check.sh:19-21):
 // a hidden temp file in the same directory, mode applied, then rename —
 // readers never see a partial file.
-export function atomicWrite(path: string, data: string, mode: number): void {
+export const atomicWrite = (path: string, data: string, mode: number): void => {
   const tmp = join(
     dirname(path),
     `.${basename(path)}.${randomBytes(6).toString('hex')}`,
@@ -65,13 +65,13 @@ export function atomicWrite(path: string, data: string, mode: number): void {
     }
     throw err;
   }
-}
+};
 
 // rm -f parity (trim-caddy-log.sh:11, public-stats.sh:10): a missing path
 // is silent; a directory fails like rm without -r; anything else —
 // including a symlink to a dir — is unlinked. Returns the failure reason
 // for the caller's `rm: cannot remove` line, null on success.
-export function rmForce(path: string): string | null {
+export const rmForce = (path: string): string | null => {
   let st;
   try {
     st = lstatSync(path);
@@ -87,13 +87,13 @@ export function rmForce(path: string): string | null {
   } catch (err) {
     return isEnoent(err) ? null : rmReason(err);
   }
-}
+};
 
-function isEnoent(err: unknown): boolean {
+const isEnoent = (err: unknown): boolean => {
   return (err as NodeJS.ErrnoException).code === 'ENOENT';
-}
+};
 
-function rmReason(err: unknown): string {
+const rmReason = (err: unknown): string => {
   switch ((err as NodeJS.ErrnoException).code) {
     case 'EACCES':
     case 'EPERM':
@@ -103,4 +103,4 @@ function rmReason(err: unknown): string {
     default:
       return err instanceof Error ? err.message : String(err);
   }
-}
+};

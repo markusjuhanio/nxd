@@ -10,9 +10,9 @@ import type { ServerContext } from '../../../core/context.ts';
 import { fileCheck } from '../../../core/checks/files.ts';
 import { isMainModule, runEntry } from '../../../core/cli.ts';
 
-export function main(ctx: ServerContext, args: string[], io: Io) {
+export const main = (ctx: ServerContext, args: string[], io: Io) => {
   return fileCheck(ctx, { accept: args[0] === 'accept' }, io);
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

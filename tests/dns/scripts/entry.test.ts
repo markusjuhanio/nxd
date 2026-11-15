@@ -63,7 +63,7 @@ import {
 const NOW = new Date(2026, 10, 14, 12, 0, 0).getTime();
 const PIHOL = bin.piholeFtl;
 
-function fixtureCtx(extra: Parameters<typeof makeCtx>[0] = {}) {
+const fixtureCtx = (extra: Parameters<typeof makeCtx>[0] = {}) => {
   return makeCtx(
     {
       accountsLua: FIXTURE.accountsLua,
@@ -75,7 +75,7 @@ function fixtureCtx(extra: Parameters<typeof makeCtx>[0] = {}) {
     },
     NOW,
   );
-}
+};
 
 // ---------- show-users.sh ----------
 
@@ -285,7 +285,7 @@ void test('who-ecs multi-row and errors', async () => {
 // ---------- show-domains.sh ----------
 
 // own_list answers per level: the SQL carries the level's group names.
-function domainsHandler(): ReturnType<typeof makeRunner> {
+const domainsHandler = (): ReturnType<typeof makeRunner> => {
   return makeRunner({
     [PIHOL]: (argv) => {
       const sql = argv.at(-1) ?? '';
@@ -304,7 +304,7 @@ function domainsHandler(): ReturnType<typeof makeRunner> {
       return { stdout: '' };
     },
   });
-}
+};
 
 void test('show-domains all levels', async () => {
   const { ctx } = fixtureCtx();
@@ -962,10 +962,12 @@ interface OvhnCall {
 
 // fake DynFetch: records (url, init) calls, returns `body` as the response
 // text or throws `err` when it is an Error
-function ovhFetch(result: string | Error): {
+const ovhFetch = (
+  result: string | Error,
+): {
   calls: OvhnCall[];
   fetchFn: DynFetch;
-} {
+} => {
   const calls: OvhnCall[] = [];
   const fetchFn: DynFetch = (url, init) => {
     calls.push({ init: init ?? {}, url });
@@ -975,7 +977,7 @@ function ovhFetch(result: string | Error): {
     return Promise.resolve({ text: () => Promise.resolve(result) });
   };
   return { calls, fetchFn };
-}
+};
 
 void test('ovh-dyn good: journal + tty ok line', async () => {
   const { ctx } = makeCtx({ ovhDynhostEnv: OVH_ENV });
@@ -1278,13 +1280,13 @@ const X509_DATE = 'Nov  3 12:00:00 2026 GMT';
 
 // openssl smime signs silently, x509 answers the canned enddate; install
 // succeeds unless the caller overrides the handler
-function profileRunner(installHandler?: SpawnHandler) {
+const profileRunner = (installHandler?: SpawnHandler) => {
   return makeRunner({
     [bin.install]: installHandler ?? (() => ({})),
     [bin.openssl]: (argv) =>
       argv[1] === 'x509' ? { stdout: X509_STDOUT } : {},
   });
-}
+};
 
 const argValue = (argv: string[], name: string): string | undefined =>
   argv[argv.indexOf(name) + 1];

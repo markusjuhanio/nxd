@@ -23,7 +23,7 @@ interface Row {
   user: string;
 }
 
-export function main(ctx: ServerContext, _args: string[], io: Io): number {
+export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
   const users = parseUsersLua(readIfExists(ctx.usersLua) ?? '');
   const limits = parseLimitsLua(readIfExists(ctx.limitsLua) ?? '');
   // show-users.sh:5 — lim(): rate-limit.sh lookup, "none" or "N qps"
@@ -64,7 +64,7 @@ export function main(ctx: ServerContext, _args: string[], io: Io): number {
   }
   io.out.write(out);
   return 0;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

@@ -57,21 +57,23 @@ export interface EcsParts {
 // the same digits with grep -oP 'ecs="10\.\K[0-9]+\.[0-9]+' etc. and does not
 // range-check them). Returns null when the shape does not match.
 // ee5edbc:dns/scripts/users/add-profile.sh:37-44
-export function ecsParts(ecs: string): EcsParts | null {
+export const ecsParts = (ecs: string): EcsParts | null => {
   const m = /^10\.(\d+)\.(\d+)\.(\d+)(?:\/\d+)?$/.exec(ecs);
   if (!m) {
     return null;
   }
   return { x: Number(m[1]), y: Number(m[2]), z: Number(m[3]) };
-}
+};
 
 // ee5edbc:dns/scripts/users/add-profile.sh:41 — n = (X-200)*254 + Y.
-export function ecsUserNumber(x: number, y: number): number {
+export const ecsUserNumber = (x: number, y: number): number => {
   return (x - ECS_USER_BASE) * 254 + y;
-}
+};
 
 // Inverse of ecsUserNumber; null outside 1..ECS_MAX_USERS.
-export function ecsXYOfUserNumber(n: number): { x: number; y: number } | null {
+export const ecsXYOfUserNumber = (
+  n: number,
+): { x: number; y: number } | null => {
   if (n < 1 || n > ECS_MAX_USERS) {
     return null;
   }
@@ -79,13 +81,13 @@ export function ecsXYOfUserNumber(n: number): { x: number; y: number } | null {
     x: ECS_USER_BASE + Math.floor((n - 1) / 254),
     y: 1 + ((n - 1) % 254),
   };
-}
+};
 
 // ee5edbc:dns/scripts/users/add-profile.sh:40-44 — next free user number over the existing ecs values;
 // null when the user space is exhausted ("out of users").
-export function nextUserEcsXY(
+export const nextUserEcsXY = (
   existing: readonly string[],
-): { x: number; y: number } | null {
+): { x: number; y: number } | null => {
   let max = 0;
   for (const ecs of existing) {
     const p = ecsParts(ecs);
@@ -94,15 +96,15 @@ export function nextUserEcsXY(
     }
   }
   return ecsXYOfUserNumber(max + 1);
-}
+};
 
 // ee5edbc:dns/scripts/users/add-profile.sh:46-48 — next free profile octet Z for one user's X.Y prefix;
 // null when the user's 254 addresses are used up ("out of addresses").
-export function nextProfileOctet(
+export const nextProfileOctet = (
   existing: readonly string[],
   x: number,
   y: number,
-): number | null {
+): number | null => {
   let max = 0;
   for (const ecs of existing) {
     const p = ecsParts(ecs);
@@ -112,4 +114,4 @@ export function nextProfileOctet(
   }
   const z = max + 1;
   return z <= ECS_MAX_PROFILES ? z : null;
-}
+};

@@ -8,7 +8,7 @@
 //   s/^ *\["\(@[a-z0-9]*\)"\] *= *\([0-9]*\),.*/\1 \2/p
 // Spaces only (sed ` *`), value must be digits immediately followed by a
 // comma; anything else on the line is ignored.
-export function parseLimitsLua(text: string): Map<string, string> {
+export const parseLimitsLua = (text: string): Map<string, string> => {
   const map = new Map<string, string>();
   for (const line of text.split('\n')) {
     let m = /^ *([a-z0-9_]*) *= *([0-9]*),/.exec(line);
@@ -22,13 +22,13 @@ export function parseLimitsLua(text: string): Map<string, string> {
     }
   }
   return map;
-}
+};
 
 // `${L[$k]:-no limit}` (rate-limit.sh:28): absent or empty value = no limit.
-export function limitValue(
+export const limitValue = (
   limits: ReadonlyMap<string, string>,
   key: string,
-): string | undefined {
+): string | undefined => {
   const v = limits.get(key);
   return v === undefined || v === '' ? undefined : v;
-}
+};

@@ -15,11 +15,11 @@ import { run } from '../../../core/exec.ts';
 import { rmForce } from '../../../core/fsx.ts';
 import { cmpStr } from '../../../core/pure/format.ts';
 
-export async function main(
+export const main = async (
   ctx: ServerContext,
   _args: string[],
   io: Io,
-): Promise<number> {
+): Promise<number> => {
   // trim-caddy-log.sh:8 — rotated Caddy logs older than 1440 min
   await run(
     [
@@ -60,7 +60,7 @@ export async function main(
     }
   }
   return failed ? 1 : 0;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

@@ -4,13 +4,13 @@
 
 export const NODE_MAJOR = 26;
 
-export function nodeMajorOk(version = process.versions.node): boolean {
+export const nodeMajorOk = (version = process.versions.node): boolean => {
   return Number(version.split('.')[0]) === NODE_MAJOR;
-}
+};
 
-export function assertNodeMajor(version = process.versions.node): void {
+export const assertNodeMajor = (version = process.versions.node): void => {
   if (!nodeMajorOk(version)) {
     console.error(`node ${NODE_MAJOR}.x required, found ${version}`);
     process.exit(1);
   }
-}
+};

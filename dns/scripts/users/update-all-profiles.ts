@@ -13,11 +13,11 @@ import { userProfilePairs } from '../../../core/data/users.ts';
 import { readIfExists } from '../../../core/fsx.ts';
 import { main as updateProfileMain } from './update-profile.ts';
 
-export async function main(
+export const main = async (
   ctx: ServerContext,
   _args: string[],
   io: Io,
-): Promise<number> {
+): Promise<number> => {
   const text = readIfExists(ctx.usersLua) ?? '';
   let code = 0;
   for (const [usr, prof] of userProfilePairs(text)) {
@@ -32,7 +32,7 @@ export async function main(
     }
   }
   return code;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

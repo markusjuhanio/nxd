@@ -23,25 +23,29 @@ import { ExecError, run } from './exec.ts';
 import { readIfExists } from './fsx.ts';
 
 // update-profile.sh:26 — fi.nxd.dns.<acct>.<usr>.<prof>
-export function profileId(acct: string, usr: string, prof: string): string {
+export const profileId = (acct: string, usr: string, prof: string): string => {
   return `fi.nxd.dns.${acct}.${usr}.${prof}`;
-}
+};
 
 // update-profile.sh:27 — "nxd.fi – <Name> (<Recommended|Prof>)":
 // ${USR#${ACCT}_} strips the "<acct>_" prefix, ${var^} uppercases the
 // first char, 'default' displays as Recommended.
-export function profileTitle(usr: string, acct: string, prof: string): string {
+export const profileTitle = (
+  usr: string,
+  acct: string,
+  prof: string,
+): string => {
   const name = usr.startsWith(`${acct}_`) ? usr.slice(acct.length + 1) : usr;
   const cap = (s: string) => (s === '' ? s : s[0].toUpperCase() + s.slice(1));
   const kind = prof === 'default' ? 'Recommended' : cap(prof);
   return `nxd.fi – ${cap(name)} (${kind})`;
-}
+};
 
 // update-profile.sh:46-70 — the heredoc, byte-identical. ServerURL keeps
 // a single slash: bash's path="/\K… grep (:19) consumed the stored
 // leading slash, so dohPath arrives slash-less and :53 adds one back.
 // kids leaves the $FAILOVER line blank (:41,54).
-export function renderMobileconfig(o: {
+export const renderMobileconfig = (o: {
   dohPath: string;
   domain: string;
   id: string;
@@ -49,7 +53,7 @@ export function renderMobileconfig(o: {
   title: string;
   uuid1: string;
   uuid2: string;
-}): string {
+}): string => {
   const failover = o.prof === 'kids' ? '' : '<key>AllowFailover</key><true/>';
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -75,16 +79,16 @@ ${failover}
 <key>PayloadVersion</key><integer>1</integer>
 </dict></plist>
 `;
-}
+};
 
 // update-profile.sh:30-36 — data/profiles/<usr>-<prof>.uuid holds two
 // uuid lines; missing or empty ([ ! -s ]) → (re)generate, else reuse
 // lines 1-2 (sed -n 1p/2p parity).
-export function profileUuids(
+export const profileUuids = (
   ctx: ServerContext,
   usr: string,
   prof: string,
-): [string, string] {
+): [string, string] => {
   mkdirSync(ctx.profileStateDir, { mode: 0o700, recursive: true });
   const state = join(ctx.profileStateDir, `${usr}-${prof}.uuid`);
   let size = 0;
@@ -100,16 +104,16 @@ export function profileUuids(
   }
   const lines = readFileSync(state, 'utf8').split('\n');
   return [lines[0] ?? '', lines[1] ?? ''];
-}
+};
 
 // update-profile.sh:13-83 — everything after arg resolution: row lookup,
 // field extraction, uuid state, render, openssl smime sign, install.
-export async function updateProfile(
+export const updateProfile = async (
   ctx: ServerContext,
   usr: string,
   prof: string,
   io: Io,
-): Promise<number> {
+): Promise<number> => {
   try {
     // update-profile.sh:2 — . config.env; export DOMAIN
     const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
@@ -230,4 +234,4 @@ export async function updateProfile(
     }
     throw err;
   }
-}
+};

@@ -28,7 +28,7 @@ const tsKey = (line: string): string => {
   return i < 0 ? line : line.slice(0, i);
 };
 
-export async function main(ctx: ServerContext): Promise<number> {
+export const main = async (ctx: ServerContext): Promise<number> => {
   const dir = ctx.adminAuditDir;
   mkdirSync(dir, { recursive: true });
   const statusPath = join(dir, 'admin-log.status');
@@ -65,7 +65,7 @@ export async function main(ctx: ServerContext): Promise<number> {
   const nowMs = ctx.nowMs ?? Date.now();
   atomicWrite(statusPath, `TS=${Math.floor(nowMs / 1000)}\n`, 0o644);
   return 0;
-}
+};
 
 if (isMainModule(import.meta.url)) {
   // save-admin-log.sh has no EUID line — the unit runs as root anyway
