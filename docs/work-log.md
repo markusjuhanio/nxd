@@ -1,3 +1,40 @@
+## [2026-11-15 18:50] [nxd] [main] TS migration S5: simple writers
+
+**Objective & Rationale**: Port the seven simple writer commands — `rate-limit`, `set-quota`, `set-stats`, `debug-user`, `add-account`, `public-page`, `build-public-page` — to TypeScript per `docs/plans/ts-core.md` S5, preserving outputs, file formats, owners, modes and operational behavior; `.sh` files stay deployed until S12. Plan: `.agents/plans/2026-11-15-s5-simple-writers.md` (plan-review 4 rounds; owner-approved).
+
+**Implementation Plan Summary**:
+- New core: `pure/validate.bashTestInt` (decimal `[ ]` semantics, int64 bound), `data/limits.{renderLimitsLua,applyLimit}` + `dnsdist.checkDnsdistConfig` (shared limits.lua write path), `data/debug.{debugEntries,renderDebugLua}`, `data/users.setStatsFlag`, `data/accounts.{setQuotaLimits,appendAccountRow}`, `stats.statsDrop`, `fsx.atomicRewrite` (sed `-i` parity), `context.{dnsdistConf,publicBuiltDir,publicFontsDir,publicPageTemplate}`, `bin.dnsdist`.
+- `dns/links`: 6 `/usr/local/bin` + 4 `/usr/local/sbin` repoints to `.ts`; `/usr/local/sbin/rate-limit.sh` stays `.sh` (still called by add-user/del-user/del-account and show-* helpers until S6/S7/S12).
+
+**Walkthrough Summary**:
+- Plan review caught octal-vs-decimal `[ ]` semantics (`08`→8, `010`→10 via `bashTestInt`; `$(( ))` stays octal in debug-user minutes) and a wrong sbin link list.
+- Entry review found and fixed: `parseLimitsLua` empty-key read-resplit parity, `getAll` closing-quote relaxation, missing `related_files` entries.
+- One test expectation corrected: single-target `rate-limit` read has no ` qps` suffix (rate-limit.sh:28).
+
+**Evidence**:
+- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .`, `node --test` 194/194, `node --check` on all 7 entries — all clean this session; entry modes 100755.
+- Verified: change review #2 (independent subagent, delta) — no findings; round 1 had 3 low (all fixed).
+- Unverified: runtime behavior on mini — pending deploy + owner test sequence (rate-limit round trip, add/set-quota account, del-account via still-bash sbin link, set-stats/debug-user, public-page build/publish/unpublish).
+
+**Execution Rules**: unchanged — `.sh` files remain until S12; remaining bash callers keep using `/usr/local/sbin/*.sh` links.
+
+**Current Status / TODOs**:
+- [x] Implementation + core additions + links + tests + KI docs
+- [x] Local checks + change review #2 clean
+- [ ] Owner: approve commit → push
+- [ ] Deploy on mini + owner runtime verification (plan's test sequence)
+
+**Blockers**: None
+
+**Files Modified**: core/{bin,context,dnsdist,fsx,stats}.ts, core/data/{accounts,debug,limits,users}.ts, core/pure/validate.ts, dns/links, dns/scripts/{check/debug-user,system/build-public-page,system/public-page,users/add-account,users/rate-limit,users/set-quota,users/set-stats}.ts (new), tests/{helpers.ts,core/data/misc.test.ts,core/pure/validate.test.ts,core/stats-checks.test.ts,dns/scripts/entry.test.ts}, docs/ki/{core/01-shared-core.md,core/README.md,dns/02-profiles-and-filtering.md,dns/05-monitoring-and-cli.md}
+**Plan**: `.agents/plans/2026-11-15-s5-simple-writers.md`
+**Git Context**: uncommitted on `main`
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-15 15:56] [nxd] [main] TS migration S4e: update-caddy
 
 **Objective & Rationale**: Port `dns/scripts/system/update-caddy.sh` to TypeScript per `docs/plans/ts-core.md` S4e — rebuild Caddy via xcaddy (ovh + layer4 plugins) and swap the binary safely, preserving outputs, flags, module checks, `--build-only`, env-file merge for `caddy validate`, the `caddy.prev` restore path and exit-code parity. Plan: `.agents/plans/2026-11-15-s4e-update-caddy.md` (plan-review 2 rounds, 2 findings fixed; owner-approved).

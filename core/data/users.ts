@@ -101,3 +101,25 @@ export const resolveUser = (
     ok: false,
   };
 };
+
+// set-stats.sh:13,15 — the two sed -i passes over user="…" lines: first
+// strip every ', stats=false' (the s///g flag), then — only when turning
+// stats off — replace the FIRST ' }' on each matching line with
+// ', stats=false }' (sed s/// without /g is first-per-line).
+export const setStatsFlag = (
+  text: string,
+  user: string,
+  off: boolean,
+): string => {
+  const needle = `user="${user}"`;
+  return text
+    .split('\n')
+    .map((line) => {
+      if (!line.includes(needle)) {
+        return line;
+      }
+      const stripped = line.replaceAll(', stats=false', '');
+      return off ? stripped.replace(' }', ', stats=false }') : stripped;
+    })
+    .join('\n');
+};

@@ -5,6 +5,7 @@ category: data-model
 tags: [profiles, users, accounts, ecs, blocklists, safesearch]
 related_files:
   - dns/scripts/users/add-account.sh
+  - dns/scripts/users/add-account.ts
   - dns/scripts/users/add-user.sh
   - dns/scripts/users/add-profile.sh
   - dns/scripts/users/sync-pihole-clients.sh

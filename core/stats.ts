@@ -8,7 +8,7 @@ import { readdirSync, writeFileSync } from 'node:fs';
 import type { ServerContext } from './context.ts';
 
 import { isReadableFile, readIfExists } from './fsx.ts';
-import { cmpStr, daysAgoYmd } from './pure/format.ts';
+import { cmpStr, daysAgoYmd, localYmd } from './pure/format.ts';
 
 export interface StatDayFile {
   day: number; // days before today (0 = today)
@@ -155,6 +155,49 @@ export const trimStats = (ctx: ServerContext, nowMs: number): void => {
     const kept = lines.filter((l) => l.startsWith('_all '));
     // grep '^_all ' > tmp; cat tmp > f — kept lines each with a newline,
     // empty result leaves an empty file (grep's || true).
+    writeFileSync(path, kept.length === 0 ? '' : `${kept.join('\n')}\n`);
+  }
+};
+
+// stats.inc:20-27 — stats_drop <user> [profile]: remove the user's rows
+// from PAST days' files (today's is left for dnsdist to update itself).
+// The glob is "$STATS_DIR"/*.stats — ends .stats, never a leading dot,
+// shell-sorted; [ -e ] + today guards, grep -qE decides, grep -vE > tmp;
+// cat tmp > f rewrites (kept lines newline-terminated, empty → empty file).
+export const statsDrop = (
+  ctx: ServerContext,
+  user: string,
+  nowMs: number,
+  profileRe = '[a-z0-9]+',
+): void => {
+  let names: string[];
+  try {
+    names = readdirSync(ctx.statsDir);
+  } catch {
+    return; // empty glob → the [ -e "$f" ] guard never fires
+  }
+  const todayName = `${localYmd(nowMs)}.stats`;
+  const re = new RegExp(`^${user}/${profileRe} `);
+  const files = names
+    .filter((n) => n.endsWith('.stats') && !n.startsWith('.'))
+    .sort(cmpStr);
+  for (const name of files) {
+    if (name === todayName) {
+      continue; // [ "$f" != "$STATS_TODAY" ]
+    }
+    const path = `${ctx.statsDir}/${name}`;
+    const text = readIfExists(path);
+    if (text === null) {
+      continue; // grep exit 2 (missing/unreadable/dir) → -q fails → skip
+    }
+    const lines = text.split('\n');
+    if (lines.at(-1) === '') {
+      lines.pop(); // a trailing newline is not an empty record
+    }
+    if (!lines.some((l) => re.test(l))) {
+      continue; // grep -qE: no matching row → file untouched
+    }
+    const kept = lines.filter((l) => !re.test(l));
     writeFileSync(path, kept.length === 0 ? '' : `${kept.join('\n')}\n`);
   }
 };

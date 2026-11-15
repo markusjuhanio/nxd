@@ -1,24 +1,51 @@
-// core/data/limits.ts — limits.lua parsing, the read side of rate-limit.sh.
+// core/data/limits.ts — limits.lua parsing and writing: the read side of
+// rate-limit.sh plus the apply path shared by rate-limit.ts and
+// add-account.ts (rate-limit.sh:32-57).
 // The file is written by rate-limit.sh:42-48 as `key = N,` for user ids and
 // `_ip`, and `["@account"] = N,` for account limits; the read patterns are
 // rate-limit.sh:19-21.
+import { randomBytes } from 'node:crypto';
+import { copyFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+
+import type { ServerContext } from '../context.ts';
+
+import { bin } from '../bin.ts';
+import { checkDnsdistConfig, restartDnsdist } from '../dnsdist.ts';
+import { run } from '../exec.ts';
+import { isFile, readIfExists, rmForce } from '../fsx.ts';
+import { cmpStr } from '../pure/format.ts';
+import { bashTestInt } from '../pure/validate.ts';
 
 // 94dd585:dns/scripts/users/rate-limit.sh:19-21 — two sed -n expressions:
 //   s/^ *\([a-z0-9_]*\) *= *\([0-9]*\),.*/\1 \2/p
 //   s/^ *\["\(@[a-z0-9]*\)"\] *= *\([0-9]*\),.*/\1 \2/p
 // Spaces only (sed ` *`), value must be digits immediately followed by a
-// comma; anything else on the line is ignored.
+// comma; anything else on the line is ignored. The sed output "\1 \2" is
+// re-split by `while read -r k v` on IFS: an empty \1 slides \2 into the
+// key slot with an empty value (` = 5,` → key '5' → ''), and a fully
+// empty key is a bash bad-subscript no-op — nothing is stored.
+const putLimit = (map: Map<string, string>, key: string, value: string) => {
+  if (key === '') {
+    if (value !== '') {
+      map.set(value, '');
+    }
+    return;
+  }
+  map.set(key, value);
+};
+
 export const parseLimitsLua = (text: string): Map<string, string> => {
   const map = new Map<string, string>();
   for (const line of text.split('\n')) {
     let m = /^ *([a-z0-9_]*) *= *([0-9]*),/.exec(line);
     if (m) {
-      map.set(m[1], m[2]);
+      putLimit(map, m[1], m[2]);
       continue;
     }
     m = /^ *\["(@[a-z0-9]*)"\] *= *([0-9]*),/.exec(line);
     if (m) {
-      map.set(m[1], m[2]);
+      putLimit(map, m[1], m[2]);
     }
   }
   return map;
@@ -31,4 +58,127 @@ export const limitValue = (
 ): string | undefined => {
   const v = limits.get(key);
   return v === undefined || v === '' ? undefined : v;
+};
+
+// rate-limit.sh:42-48 — the writer: `return {` + sorted keys (`sort`,
+// C locale) as `  key = v,` or `  ["@key"] = v,` + `}`. Empty keys are
+// skipped by `[ -n "$k" ]`; values print verbatim (qps '007' stays '007').
+export const renderLimitsLua = (
+  limits: ReadonlyMap<string, string>,
+): string => {
+  const lines = ['return {'];
+  for (const k of [...limits.keys()].filter((k) => k !== '').sort(cmpStr)) {
+    const v = limits.get(k) ?? '';
+    lines.push(k.startsWith('@') ? `  ["${k}"] = ${v},` : `  ${k} = ${v},`);
+  }
+  lines.push('}');
+  return `${lines.join('\n')}\n`;
+};
+
+// rate-limit.sh:32-57 — the whole write path: existence check, .bak copy,
+// map update, mktemp+install 640 root:_dnsdist, dnsdist --check-config with
+// .bak restore, _ip restart. rate-limit.sh has no set -e: every external
+// failure is tolerated exactly like bash (install/check failures still
+// reach the check-config on the old file). Returns the failure message for
+// the caller's stderr, or ok.
+export const applyLimit = async (
+  ctx: ServerContext,
+  usr: string,
+  qps: string,
+): Promise<{ message: string; ok: false } | { ok: true }> => {
+  const qn = bashTestInt(qps);
+  // rate-limit.sh:32-37 — existence check only for positive limits on
+  // real targets (never _ip): @[account] greps accounts.lua id=, else
+  // users.lua user=; a failed grep exits before any file is touched.
+  if (qn !== null && qn > 0n && usr !== '_ip') {
+    if (usr.startsWith('@')) {
+      const acct = usr.slice(1);
+      if (!(readIfExists(ctx.accountsLua) ?? '').includes(`id="${acct}"`)) {
+        return { message: `no such account: ${acct}`, ok: false };
+      }
+    } else if (!(readIfExists(ctx.usersLua) ?? '').includes(`user="${usr}"`)) {
+      return { message: `no such user: ${usr}`, ok: false };
+    }
+  }
+  // rate-limit.sh:39 — cp "$F" "$F.bak" 2>/dev/null: only when the file
+  // exists; a cp failure (or a stale .bak) is left for the restore check.
+  const bak = `${ctx.limitsLua}.bak`;
+  if (isFile(ctx.limitsLua)) {
+    try {
+      copyFileSync(ctx.limitsLua, bak);
+    } catch {
+      /* cp failure tolerated like 2>/dev/null */
+    }
+  }
+  // rate-limit.sh:40 — `[ "$Q" -eq 0 ] && [ "$USR" != _ip ]` deletes the
+  // key; _ip keeps an explicit 0 (it disables the per-IP limit).
+  const limits = parseLimitsLua(readIfExists(ctx.limitsLua) ?? '');
+  if (qn === 0n && usr !== '_ip') {
+    limits.delete(usr);
+  } else {
+    limits.set(usr, qps);
+  }
+  // rate-limit.sh:41-51 — mktemp in the same dir + render + install
+  // -m 640 -o root -g _dnsdist, then rm -f; no set -e so a failed install
+  // still reaches check-config on the OLD file (bash bug-compatible).
+  const tmp = join(
+    dirname(ctx.limitsLua),
+    `.${basename(ctx.limitsLua)}.${randomBytes(6).toString('hex')}`,
+  );
+  try {
+    writeFileSync(tmp, renderLimitsLua(limits));
+    await run(
+      [
+        bin.install,
+        '-m',
+        '640',
+        '-o',
+        'root',
+        '-g',
+        '_dnsdist',
+        tmp,
+        ctx.limitsLua,
+      ],
+      { runner: ctx.runner },
+    );
+  } catch {
+    /* install failure tolerated like bash's missing set -e */
+  }
+  rmForce(tmp);
+  // rate-limit.sh:52-55 — dnsdist --check-config as _dnsdist; on failure
+  // restore the .bak via install (kept, like bash) and report.
+  if (!(await checkDnsdistConfig(ctx))) {
+    if (isFile(bak)) {
+      try {
+        await run(
+          [
+            bin.install,
+            '-m',
+            '640',
+            '-o',
+            'root',
+            '-g',
+            '_dnsdist',
+            bak,
+            ctx.limitsLua,
+          ],
+          { runner: ctx.runner },
+        );
+      } catch {
+        /* restore failure tolerated like bash's missing set -e */
+      }
+    }
+    return { message: 'config check failed, old limits restored', ok: false };
+  }
+  rmForce(bak); // rate-limit.sh:56 — rm -f "$F.bak" also clears a stale one
+  // rate-limit.sh:57 — only _ip restarts dnsdist; a restart failure is
+  // silent under the missing set -e.
+  if (usr === '_ip') {
+    try {
+      await restartDnsdist(ctx);
+    } catch {
+      /* tolerated */
+    }
+  }
+  return { ok: true };
 };

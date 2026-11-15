@@ -23,10 +23,13 @@ import type { SpawnHandler } from '../../helpers.ts';
 import { isoLocal, localHm, localYmdHms } from '../../../core/pure/format.ts';
 import { main as checkPortsMain } from '../../../dns/scripts/check/check-ports.ts';
 import { main as debugLogMain } from '../../../dns/scripts/check/debug-log.ts';
+import { main as debugUserMain } from '../../../dns/scripts/check/debug-user.ts';
 import { main as resetLogsMain } from '../../../dns/scripts/check/reset-logs.ts';
+import { main as buildPublicPageMain } from '../../../dns/scripts/system/build-public-page.ts';
 import { main as commandsMain } from '../../../dns/scripts/system/commands.ts';
 import { main as fileCheckMain } from '../../../dns/scripts/system/file-check.ts';
 import { updateDynHost } from '../../../dns/scripts/system/ovh-dyn.ts';
+import { main as publicPageMain } from '../../../dns/scripts/system/public-page.ts';
 import { main as publicStatsMain } from '../../../dns/scripts/system/public-stats.ts';
 import { main as safesearchUpdateMain } from '../../../dns/scripts/system/safesearch-update.ts';
 import { main as saveAdminLogMain } from '../../../dns/scripts/system/save-admin-log.ts';
@@ -35,6 +38,10 @@ import { main as trimCaddyLogMain } from '../../../dns/scripts/system/trim-caddy
 import { main as trimStatsMain } from '../../../dns/scripts/system/trim-stats.ts';
 import { main as updateCaddyMain } from '../../../dns/scripts/system/update-caddy.ts';
 import { checkUpdates } from '../../../dns/scripts/system/update-check.ts';
+import { main as addAccountMain } from '../../../dns/scripts/users/add-account.ts';
+import { main as rateLimitMain } from '../../../dns/scripts/users/rate-limit.ts';
+import { main as setQuotaMain } from '../../../dns/scripts/users/set-quota.ts';
+import { main as setStatsMain } from '../../../dns/scripts/users/set-stats.ts';
 import { main as showAccountMain } from '../../../dns/scripts/users/show-account.ts';
 import { main as showAccountsMain } from '../../../dns/scripts/users/show-accounts.ts';
 import { main as showDomainsMain } from '../../../dns/scripts/users/show-domains.ts';
@@ -53,6 +60,7 @@ import {
   findHandler,
   FIXTURE,
   grepHandler,
+  installHandler,
   makeCtx,
   makeIo,
   makeRunner,
@@ -1793,4 +1801,503 @@ void test('update-caddy missing env files → validate env lacks the keys', asyn
   const validateEnv = validate.options.env as Record<string, string>;
   assert.equal(validateEnv.DOMAIN, undefined);
   assert.equal(validateEnv.OVH_ENDPOINT, undefined);
+});
+
+// ---------- S5 rate-limit.sh ----------
+
+// rate-limit.sh:19-21,26,28 — read mode: sorted keys, _ip displayed as ip.
+void test('rate-limit read modes', async () => {
+  const { ctx } = fixtureCtx();
+  const { err, io, out } = makeIo();
+  assert.equal(await rateLimitMain(ctx, [], io), 0);
+  assert.equal(
+    outText(out),
+    '@a1x 500 qps\nip 50 qps\na1x_liisa 100 qps\nb2y_anna 0 qps\n',
+  );
+  assert.equal(errText(err), '');
+  const { io: io2, out: out2 } = makeIo();
+  assert.equal(await rateLimitMain(ctx, ['liisa'], io2), 0);
+  // rate-limit.sh:28 — single-target read has NO ' qps' suffix
+  assert.equal(outText(out2), 'a1x_liisa 100\n');
+  const { io: io3, out: out3 } = makeIo();
+  assert.equal(await rateLimitMain(ctx, ['ip'], io3), 0);
+  assert.equal(outText(out3), 'ip 50\n');
+  const { io: io4, out: out4 } = makeIo();
+  assert.equal(await rateLimitMain(ctx, ['@a1x'], io4), 0);
+  assert.equal(outText(out4), '@a1x 500\n');
+  // unknown names read as 'no limit' (read mode never checks existence)
+  const { io: io5, out: out5 } = makeIo();
+  assert.equal(await rateLimitMain(ctx, ['ghost'], io5), 0);
+  assert.equal(outText(out5), 'ghost no limit\n');
+  // empty limits.lua → 'no limits set'
+  const { ctx: ctx2 } = makeCtx({ usersLua: FIXTURE.usersLua }, NOW);
+  const { io: io6, out: out6 } = makeIo();
+  assert.equal(await rateLimitMain(ctx2, [], io6), 0);
+  assert.equal(outText(out6), 'no limits set\n');
+});
+
+// rate-limit.sh:12-16,32-61 — write mode through applyLimit.
+void test('rate-limit write modes', async () => {
+  const { ctx } = fixtureCtx();
+  const { calls, runner } = makeRunner({
+    [bin.install]: installHandler,
+    [bin.sudo]: () => ({ code: 0 }),
+    [bin.systemctl]: () => ({}),
+  });
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(await rateLimitMain(ctx, ['liisa', '75'], io), 0);
+  assert.equal(outText(out), 'limit for a1x_liisa: 75 qps per profile\n');
+  assert.equal(errText(err), '');
+  // install ran with -m 640 -o root -g _dnsdist; limits.lua rewritten
+  const install = calls.find((c) => c.argv[0] === bin.install);
+  assert.deepEqual(install?.argv.slice(1, 7), [
+    '-m',
+    '640',
+    '-o',
+    'root',
+    '-g',
+    '_dnsdist',
+  ]);
+  assert.ok(readFileSync(ctx.limitsLua, 'utf8').includes('a1x_liisa = 75,'));
+  // _ip writes 'per-IP limit' and restarts dnsdist
+  const { io: io2, out: out2 } = makeIo();
+  assert.equal(await rateLimitMain(ctx, ['ip', '25'], io2), 0);
+  assert.equal(outText(out2), 'per-IP limit: 25 qps (0 = off)\n');
+  assert.ok(calls.some((c) => c.argv[0] === bin.systemctl));
+  // account limit
+  const { io: io3, out: out3 } = makeIo();
+  assert.equal(await rateLimitMain(ctx, ['@a1x', '200'], io3), 0);
+  assert.equal(
+    outText(out3),
+    'limit for account a1x: 200 qps shared by all its profiles\n',
+  );
+  // qps '0' removes a user key
+  const { io: io4, out: out4 } = makeIo();
+  assert.equal(await rateLimitMain(ctx, ['liisa', '0'], io4), 0);
+  assert.equal(outText(out4), 'limit removed from a1x_liisa\n');
+  assert.ok(!readFileSync(ctx.limitsLua, 'utf8').includes('a1x_liisa ='));
+});
+
+void test('rate-limit bashTestInt decimal semantics', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    [bin.install]: installHandler,
+    [bin.sudo]: () => ({ code: 0 }),
+    [bin.systemctl]: () => ({}),
+  });
+  ctx.runner = runner;
+  // '08'/'010' are DECIMAL in [ ] compares: 8 and 10, stored verbatim
+  const { io, out } = makeIo();
+  assert.equal(await rateLimitMain(ctx, ['liisa', '08'], io), 0);
+  assert.equal(outText(out), 'limit for a1x_liisa: 08 qps per profile\n');
+  assert.ok(readFileSync(ctx.limitsLua, 'utf8').includes('a1x_liisa = 08,'));
+  const { io: io2, out: out2 } = makeIo();
+  assert.equal(await rateLimitMain(ctx, ['liisa', '010'], io2), 0);
+  assert.equal(outText(out2), 'limit for a1x_liisa: 010 qps per profile\n');
+});
+
+void test('rate-limit errors and check-config restore', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    [bin.install]: installHandler,
+    [bin.sudo]: () => ({ code: 0 }),
+    [bin.systemctl]: () => ({}),
+  });
+  ctx.runner = runner;
+  const { err, io } = makeIo();
+  assert.equal(await rateLimitMain(ctx, ['liisa', 'abc'], io), 1);
+  assert.equal(errText(err), 'limit must be a number\n');
+  const { err: err2, io: io2 } = makeIo();
+  assert.equal(await rateLimitMain(ctx, ['@ghost', '5'], io2), 1);
+  assert.equal(errText(err2), 'no such account: ghost\n');
+  const { err: err3, io: io3 } = makeIo();
+  assert.equal(await rateLimitMain(ctx, ['ghost', '5'], io3), 1);
+  assert.equal(errText(err3), 'no such user: ghost\n');
+  // dnsdist --check-config failure → .bak restored, old limits kept
+  const before = readFileSync(ctx.limitsLua, 'utf8');
+  const { runner: runner2 } = makeRunner({
+    [bin.install]: installHandler,
+    [bin.sudo]: () => ({ code: 1 }),
+    [bin.systemctl]: () => ({}),
+  });
+  ctx.runner = runner2;
+  const { err: err4, io: io4, out: out4 } = makeIo();
+  assert.equal(await rateLimitMain(ctx, ['liisa', '9'], io4), 1);
+  assert.equal(outText(out4), '');
+  assert.equal(errText(err4), 'config check failed, old limits restored\n');
+  assert.equal(readFileSync(ctx.limitsLua, 'utf8'), before);
+});
+
+// ---------- S5 set-quota.sh ----------
+
+void test('set-quota happy path and limits', () => {
+  const { ctx } = fixtureCtx();
+  const { err, io, out } = makeIo();
+  // a1x uses 2 users / 3 profile rows → 9/30 accepted, 1 user / 2 profiles rejected
+  assert.equal(setQuotaMain(ctx, ['a1x', '9', '30'], io), 0);
+  assert.equal(outText(out), 'quota for a1x: 9 users, 30 profiles\n');
+  assert.equal(errText(err), '');
+  assert.ok(
+    readFileSync(ctx.accountsLua, 'utf8').includes(
+      'id="a1x", contact="a1x@example.com", max_users=9, max_profiles=30',
+    ),
+  );
+  const { err: err2, io: io2 } = makeIo();
+  assert.equal(setQuotaMain(ctx, ['a1x', '1', '30'], io2), 1);
+  assert.equal(errText(err2), 'account uses 2 users, limit too low\n');
+  const { err: err3, io: io3 } = makeIo();
+  assert.equal(setQuotaMain(ctx, ['a1x', '9', '2'], io3), 1);
+  assert.equal(errText(err3), 'account uses 3 profiles, limit too low\n');
+});
+
+void test('set-quota validation and decimal [ ]', () => {
+  const { ctx } = fixtureCtx();
+  const { err, io } = makeIo();
+  assert.equal(setQuotaMain(ctx, [], io), 1);
+  assert.equal(
+    errText(err),
+    'usage: set-quota.sh <account> <max-users> <max-profiles>\n',
+  );
+  const { err: err2, io: io2 } = makeIo();
+  assert.equal(setQuotaMain(ctx, ['A1x', '5', '5'], io2), 1);
+  assert.equal(errText(err2), 'account must be a-z0-9\n');
+  const { err: err3, io: io3 } = makeIo();
+  assert.equal(setQuotaMain(ctx, ['a1x', 'x', '5'], io3), 1);
+  assert.equal(errText(err3), 'limits must be numbers\n');
+  const { err: err4, io: io4 } = makeIo();
+  assert.equal(setQuotaMain(ctx, ['a1x', '0', '5'], io4), 1);
+  assert.equal(errText(err4), 'limits must be at least 1\n');
+  const { err: err5, io: io5 } = makeIo();
+  assert.equal(setQuotaMain(ctx, ['ghost', '5', '5'], io5), 1);
+  assert.equal(errText(err5), 'unknown account: ghost\n');
+  // '08' is decimal 8 ≥ 1 → accepted, echoed verbatim
+  const { io: io6, out: out6 } = makeIo();
+  assert.equal(setQuotaMain(ctx, ['b2y', '08', '09'], io6), 0);
+  assert.equal(outText(out6), 'quota for b2y: 08 users, 09 profiles\n');
+});
+
+// ---------- S5 set-stats.sh ----------
+
+void test('set-stats on/off with statsDrop', () => {
+  const { ctx } = fixtureCtx({
+    stats: {
+      '2026-11-13': 'a1x_liisa/default 20 2\na1x_matti/default 7 1\n_all 9 3\n',
+      '2026-11-14': 'a1x_liisa/default 30 3\n', // today → kept
+    },
+  });
+  const { err, io, out } = makeIo();
+  // matti already has stats=false; 'off' re-adds it and drops history
+  assert.equal(setStatsMain(ctx, ['matti', 'off'], io), 0);
+  assert.equal(outText(out), 'stats for a1x_matti: off\n');
+  assert.equal(errText(err), '');
+  const users = readFileSync(ctx.usersLua, 'utf8');
+  assert.ok(users.includes('user="a1x_matti"'));
+  assert.ok(users.includes('stats=false'));
+  // past-day rows for a1x_matti gone; _all and other users kept; today kept
+  assert.equal(
+    readFileSync(join(ctx.statsDir, '2026-11-13.stats'), 'utf8'),
+    'a1x_liisa/default 20 2\n_all 9 3\n',
+  );
+  assert.equal(
+    readFileSync(join(ctx.statsDir, '2026-11-14.stats'), 'utf8'),
+    'a1x_liisa/default 30 3\n',
+  );
+  // 'on' strips stats=false again
+  const { io: io2, out: out2 } = makeIo();
+  assert.equal(setStatsMain(ctx, ['matti', 'on'], io2), 0);
+  assert.equal(outText(out2), 'stats for a1x_matti: on\n');
+  assert.ok(!readFileSync(ctx.usersLua, 'utf8').includes('stats=false'));
+});
+
+void test('set-stats errors', () => {
+  const { ctx } = fixtureCtx();
+  const { err, io } = makeIo();
+  assert.equal(setStatsMain(ctx, [], io), 1);
+  assert.equal(errText(err), 'usage: set-stats.sh <user> on|off\n');
+  const { err: err2, io: io2 } = makeIo();
+  assert.equal(setStatsMain(ctx, ['liisa', 'yes'], io2), 1);
+  assert.equal(errText(err2), 'use on or off\n');
+  const { err: err3, io: io3 } = makeIo();
+  assert.equal(setStatsMain(ctx, ['ghost', 'on'], io3), 1);
+  assert.equal(errText(err3), 'user not found: ghost\n');
+});
+
+// ---------- S5 debug-user.sh ----------
+
+void test('debug-user on/off lifecycle', async () => {
+  const { ctx, dir } = fixtureCtx({
+    debugLua:
+      'return {\n  ["a1x_liisa"] = 1893456000,\n  ["b2y_anna"] = 1,\n}\n',
+  });
+  const { runner } = makeRunner({
+    [bin.install]: installHandler,
+    [bin.systemctl]: () => ({}),
+  });
+  ctx.runner = runner;
+  // 'b2y_anna' = 1 is long expired → dropped; liisa's own entry replaced
+  const { err, io, out } = makeIo();
+  assert.equal(await debugUserMain(ctx, ['liisa', '5'], io), 0);
+  assert.equal(errText(err), '');
+  const exp = Math.floor(NOW / 1000) + 5 * 60;
+  assert.equal(
+    outText(out),
+    `debug on: a1x_liisa until ${localHm(exp * 1000)} (view: debug-log a1x_liisa)\n`,
+  );
+  assert.equal(
+    readFileSync(ctx.debugLua, 'utf8'),
+    `return {\n  ["a1x_liisa"] = ${exp},\n}\n`,
+  );
+  // 'off' removes the entry and deletes the RAM log
+  const log = join(dir, 'debug', 'a1x_liisa.log');
+  writeFileSync(log, 'query log\n');
+  const { io: io2, out: out2 } = makeIo();
+  assert.equal(await debugUserMain(ctx, ['liisa', 'off'], io2), 0);
+  assert.equal(outText(out2), 'debug off: a1x_liisa, log deleted\n');
+  assert.equal(readFileSync(ctx.debugLua, 'utf8'), 'return {\n}\n');
+  assert.equal(existsSync(log), false);
+});
+
+void test('debug-user keeps other running entries + octal minutes', async () => {
+  const future = Math.floor(NOW / 1000) + 3600;
+  const { ctx } = fixtureCtx({
+    debugLua: `return {\n  ["b2y_anna"] = ${future},\n}\n`,
+  });
+  const { runner } = makeRunner({ [bin.install]: installHandler });
+  ctx.runner = runner;
+  // '010' is OCTAL in $(( )): 8 minutes → exp = now + 480
+  const { io, out } = makeIo();
+  assert.equal(await debugUserMain(ctx, ['liisa', '010'], io), 0);
+  const exp = Math.floor(NOW / 1000) + 8 * 60;
+  assert.equal(
+    outText(out),
+    `debug on: a1x_liisa until ${localHm(exp * 1000)} (view: debug-log a1x_liisa)\n`,
+  );
+  // anna's still-running entry kept, liisa appended after it
+  assert.equal(
+    readFileSync(ctx.debugLua, 'utf8'),
+    `return {\n  ["b2y_anna"] = ${future},\n  ["a1x_liisa"] = ${exp},\n}\n`,
+  );
+});
+
+void test('debug-user errors', async () => {
+  const { ctx } = fixtureCtx({
+    usersLua: FIXTURE.usersLua.replace(
+      '}\n',
+      '  { user="nxd_public", profile="default", dl="d9", path="/p9", sni="pub.example.com", ecs="", acct="pub" },\n}\n',
+    ),
+  });
+  const { runner } = makeRunner({ [bin.install]: installHandler });
+  ctx.runner = runner;
+  const { err, io } = makeIo();
+  assert.equal(await debugUserMain(ctx, [], io), 1);
+  assert.equal(errText(err), 'usage: debug-user <user> [minutes|off]\n');
+  const { err: err2, io: io2 } = makeIo();
+  assert.equal(await debugUserMain(ctx, ['liisa', '61'], io2), 1);
+  assert.equal(errText(err2), 'minutes must be 1-60, or off\n');
+  const { err: err3, io: io3 } = makeIo();
+  assert.equal(await debugUserMain(ctx, ['nxd_public', '5'], io3), 1);
+  assert.equal(
+    errText(err3),
+    'debug mode is not allowed for nxd_public (shared public profiles)\n',
+  );
+  const { err: err4, io: io4 } = makeIo();
+  assert.equal(await debugUserMain(ctx, ['ghost', '5'], io4), 1);
+  assert.equal(errText(err4), 'user not found: ghost\n');
+});
+
+// ---------- S5 add-account.sh ----------
+
+void test('add-account explicit id and generated id', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    [bin.install]: installHandler,
+    [bin.sudo]: () => ({ code: 0 }),
+    [bin.systemctl]: () => ({}),
+  });
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(await addAccountMain(ctx, ['new@example.com', 's5t01'], io), 0);
+  assert.equal(outText(out), 'account created: s5t01\n');
+  assert.equal(errText(err), '');
+  const accounts = readFileSync(ctx.accountsLua, 'utf8');
+  assert.ok(
+    accounts.includes(
+      '{ id="s5t01", contact="new@example.com", max_users=5, max_profiles=20 },',
+    ),
+  );
+  // applyLimit wrote the shared 150 qps account limit
+  assert.ok(readFileSync(ctx.limitsLua, 'utf8').includes('["@s5t01"] = 150,'));
+  // generated id: a + 6 hex
+  const { io: io2, out: out2 } = makeIo();
+  assert.equal(await addAccountMain(ctx, ['gen@example.com'], io2), 0);
+  const m = /^account created: (a[0-9a-f]{6})\n$/.exec(outText(out2));
+  assert.ok(m);
+  assert.ok(readFileSync(ctx.accountsLua, 'utf8').includes(`id="${m[1]}"`));
+});
+
+void test('add-account creates missing accounts.lua', async () => {
+  const { ctx } = makeCtx(
+    {
+      configEnv: FIXTURE.configEnv,
+      limitsLua: FIXTURE.limitsLua,
+      usersLua: FIXTURE.usersLua,
+    },
+    NOW,
+  );
+  const { runner } = makeRunner({
+    [bin.install]: installHandler,
+    [bin.sudo]: () => ({ code: 0 }),
+    [bin.systemctl]: () => ({}),
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(
+    await addAccountMain(ctx, ['first@example.com', 'f5t01'], io),
+    0,
+  );
+  assert.equal(outText(out), 'account created: f5t01\n');
+  const st = statSync(ctx.accountsLua);
+  assert.equal(st.mode & 0o777, 0o640);
+  assert.equal(
+    readFileSync(ctx.accountsLua, 'utf8'),
+    'return {\n{ id="f5t01", contact="first@example.com", max_users=5, max_profiles=20 },\n}\n',
+  );
+});
+
+void test('add-account validation errors', async () => {
+  const { ctx } = fixtureCtx();
+  const { err, io } = makeIo();
+  assert.equal(await addAccountMain(ctx, [], io), 1);
+  assert.equal(errText(err), 'usage: add-account.sh <contact-email> [id]\n');
+  const { err: err2, io: io2 } = makeIo();
+  assert.equal(await addAccountMain(ctx, ['notanemail'], io2), 1);
+  assert.equal(errText(err2), 'contact must be an email address\n');
+  const { err: err3, io: io3 } = makeIo();
+  assert.equal(await addAccountMain(ctx, ['c@e.com', 'A_B'], io3), 1);
+  assert.equal(errText(err3), 'invalid id: use a-z and 0-9, 2-16 chars\n');
+  const { err: err4, io: io4 } = makeIo();
+  assert.equal(await addAccountMain(ctx, ['c@e.com', 'a1x'], io4), 1);
+  assert.equal(errText(err4), 'account already exists: a1x\n');
+  const { err: err5, io: io5 } = makeIo();
+  assert.equal(await addAccountMain(ctx, ['a1x@example.com', 'zz9'], io5), 1);
+  assert.equal(errText(err5), 'contact already has an account\n');
+});
+
+// ---------- S5 public-page.sh / build-public-page.sh ----------
+
+void test('public-page on/off', async () => {
+  const { ctx, dir } = fixtureCtx();
+  const builtDir = join(dir, 'public-built');
+  mkdirSync(builtDir, { recursive: true });
+  writeFileSync(join(builtDir, 'index.html'), '<html>built</html>\n');
+  const { err, io } = makeIo();
+  assert.equal(await publicPageMain(ctx, ['bogus'], io), 1);
+  assert.equal(errText(err), 'usage: public-page.sh on|off\n');
+  // 'on' without a built page fails first
+  const { ctx: ctx2 } = fixtureCtx();
+  const { err: err2, io: io2 } = makeIo();
+  assert.equal(await publicPageMain(ctx2, ['on'], io2), 1);
+  assert.equal(errText(err2), 'build the page first: build-public-page\n');
+  // 'on' installs the built page 644 and chmods the dir 755
+  const { io: io3, out: out3 } = makeIo();
+  assert.equal(await publicPageMain(ctx, ['on'], io3), 0);
+  assert.equal(outText(out3), 'public page on: https://example.com/\n');
+  const live = ctx.publicIndex;
+  assert.equal(readFileSync(live, 'utf8'), '<html>built</html>\n');
+  assert.equal(statSync(live).mode & 0o777, 0o644);
+  assert.equal(statSync(dirname(live)).mode & 0o777, 0o755);
+  // 'off' removes it
+  const { io: io4, out: out4 } = makeIo();
+  assert.equal(await publicPageMain(ctx, ['off'], io4), 0);
+  assert.equal(
+    outText(out4),
+    'public page off: https://example.com/ now aborts\n',
+  );
+  assert.equal(existsSync(live), false);
+});
+
+// build-public-page.sh needs a fonts dir + template; users fixture gains
+// nxd_public rows covering default+kids only.
+const PUB_USERS = `return {
+  { user="nxd_public", profile="default", dl="d1", path="/d1", sni="s1.example.com", ecs="", acct="pub" },
+  { user="nxd_public", profile="kids", dl="d2", path="/d2", sni="s2.example.com", ecs="", acct="pub" },
+}
+`;
+const PUB_CTX = () => {
+  const t = fixtureCtx({ usersLua: PUB_USERS });
+  mkdirSync(t.ctx.publicFontsDir, { recursive: true });
+  writeFileSync(join(t.ctx.publicFontsDir, 'f.woff2'), 'font');
+  writeFileSync(
+    t.ctx.publicPageTemplate,
+    'HEAD\n<nav>@@TABS@@</nav>\n<main>@@CARDS@@</main>\nTAIL\n',
+  );
+  return t;
+};
+
+void test('build-public-page builds cards and tabs', async () => {
+  const { ctx, dir } = PUB_CTX();
+  const { err, io, out } = makeIo();
+  assert.equal(await buildPublicPageMain(ctx, [], io), 0);
+  assert.equal(errText(err), '');
+  assert.equal(outText(out), 'built. publish with: public-page on\n');
+  const html = readFileSync(join(ctx.publicBuiltDir, 'index.html'), 'utf8');
+  // tabs concatenated with NO separator inside the @@TABS@@ line
+  assert.ok(
+    html.includes('<nav><button type="button" role="tab" data-tab="default">'),
+  );
+  assert.ok(html.includes('data-tab="kids"'));
+  assert.ok(!html.includes('@@TABS@@') && !html.includes('@@CARDS@@'));
+  // cards for default+kids only, values substituted
+  assert.ok(html.includes('<section class="card rec" id="p-default">'));
+  assert.ok(html.includes('id="p-kids"'));
+  assert.ok(!html.includes('id="p-ads"'));
+  assert.ok(html.includes('/d1/nxd_doh.mobileconfig'));
+  assert.ok(html.includes('https://example.com/d1'));
+  assert.ok(html.includes('s1.example.com'));
+  // fonts copied to both build and live dirs
+  assert.equal(
+    readFileSync(join(ctx.publicBuiltDir, 'fonts', 'f.woff2'), 'utf8'),
+    'font',
+  );
+  assert.equal(
+    readFileSync(join(dir, 'public-root', 'fonts', 'f.woff2'), 'utf8'),
+    'font',
+  );
+  // live page not published → still the manual hint; a second run after
+  // public-page on updates it live
+  const { io: io2 } = makeIo();
+  assert.equal(await publicPageMain(ctx, ['on'], io2), 0);
+  const { io: io3, out: out3 } = makeIo();
+  assert.equal(await buildPublicPageMain(ctx, [], io3), 0);
+  assert.equal(
+    outText(out3),
+    'built and updated the live page: https://example.com/\n',
+  );
+  assert.equal(readFileSync(ctx.publicIndex, 'utf8'), html);
+});
+
+void test('build-public-page errors', async () => {
+  const { ctx } = PUB_CTX();
+  const { err, io } = makeIo();
+  assert.equal(await buildPublicPageMain(ctx, ['ghost'], io), 1);
+  assert.equal(errText(err), 'user not found: ghost\n');
+  // user with rows but none of the 4 card profiles
+  const { ctx: ctx2 } = PUB_CTX();
+  writeFileSync(
+    ctx2.usersLua,
+    'return {\n  { user="nxd_public", profile="work", dl="d1", path="/d1", sni="s.example.com", ecs="", acct="pub" },\n}\n',
+  );
+  const { err: err2, io: io2 } = makeIo();
+  assert.equal(await buildPublicPageMain(ctx2, [], io2), 1);
+  assert.equal(errText(err2), 'no profiles found for nxd_public\n');
+  // no .woff2 fonts → deploy hint
+  const { ctx: ctx3 } = PUB_CTX();
+  unlinkSync(join(ctx3.publicFontsDir, 'f.woff2'));
+  const { err: err3, io: io3 } = makeIo();
+  assert.equal(await buildPublicPageMain(ctx3, [], io3), 1);
+  assert.equal(
+    errText(err3),
+    `no fonts in ${ctx3.publicFontsDir}, run deploy first\n`,
+  );
 });

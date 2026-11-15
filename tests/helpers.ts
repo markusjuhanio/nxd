@@ -9,6 +9,8 @@ import type { Stats } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import {
+  chmodSync,
+  copyFileSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -313,6 +315,29 @@ export const xargsHandler = (
   };
 };
 
+// install -m MODE [-o O -g G] SRC DST — performs a REAL copy so tests can
+// assert the installed content (the mktemp+install writers of S5). Mode
+// comes from the -m argument; src/dst are the last two argv words. A
+// missing source answers code 1 like GNU install.
+export const installHandler = (
+  argv: string[],
+): { code?: number; stderr?: string; stdout?: string } => {
+  const mi = argv.indexOf('-m');
+  const mode = mi >= 0 ? Number.parseInt(argv[mi + 1] ?? '', 8) : 0o644;
+  const src = argv.at(-2) ?? '';
+  const dst = argv.at(-1) ?? '';
+  try {
+    copyFileSync(src, dst);
+    chmodSync(dst, mode);
+    return {};
+  } catch (err) {
+    return {
+      code: 1,
+      stderr: `install: cannot stat '${src}': ${(err as NodeJS.ErrnoException).code ?? 'error'}\n`,
+    };
+  }
+};
+
 // awk '{h=$1; $1=""; sub(/^ /,""); print $0 "\t" h}' — the file-check
 // snapshot hash program: first whitespace field is the hash, the rest is
 // the path with whitespace runs collapsed to single spaces (awk OFS).
@@ -377,6 +402,7 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     configEnv: join(dir, 'config.env'),
     debugDir: join(dir, 'debug'),
     debugLua: join(dir, 'debug.lua'),
+    dnsdistConf: join(dir, 'dnsdist.conf'),
     dnsdistTlsDir: join(dir, 'dnsdist-tls'),
     fileCheckPaths: [join(dir, 'fc')],
     gravityDb: join(dir, 'gravity.db'),
@@ -389,7 +415,10 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     piholeVersions: join(dir, 'pihole-versions'),
     profileRoot: join(dir, 'profile-root'),
     profileStateDir: join(dir, 'profile-state'),
+    publicBuiltDir: join(dir, 'public-built'),
+    publicFontsDir: join(dir, 'public-fonts'),
     publicIndex: join(dir, 'public-root/index.html'),
+    publicPageTemplate: join(dir, 'public-page.template.html'),
     ratelimitStats: join(dir, 'ratelimit.stats'),
     safesearchLua: join(dir, 'safesearch.lua'),
     statsDir,

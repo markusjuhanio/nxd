@@ -44,6 +44,21 @@ export const validQps = (s: string): boolean => {
   return QPS_RE.test(s);
 };
 
+// 94dd585:dns/scripts/users/rate-limit.sh:32,40,59 and
+// ab3a165:dns/scripts/users/set-quota.sh:14,18-19 — bash `[ ]` integer
+// compares (-eq -gt -ge …) are DECIMAL strtoimax(…,10), not $(( ))
+// arithmetic: '010' is 10 and '08' is 8 (verified on bash 3.2). A value
+// past int64 makes the test error (exit 2 → false in &&/||/if), mirrored
+// by null. Returns the value as bigint so compares stay exact.
+const INT64_MAX = 9223372036854775807n;
+export const bashTestInt = (s: string): bigint | null => {
+  if (!/^[0-9]+$/.test(s)) {
+    return null;
+  }
+  const v = BigInt(s);
+  return v > INT64_MAX ? null : v;
+};
+
 // 723c29b:dns/scripts/check/debug-user.sh:19-21 — "off" or a minute count 1–60. The range check is
 // decimal ([ -ge/-le ]), but $(( ARG * 60 )) reads a leading-0 value as octal:
 // '010' stores 8 minutes, '08'/'09' break the bash arithmetic (rejected here).

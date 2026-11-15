@@ -11,7 +11,9 @@
 // openssl is the update-profile.sh:72,83 sign + cert-date probe
 // (owner `command -v` 2026-11-15, /usr/bin/openssl);
 // cp/xcaddy are the update-caddy.sh:28 backup copy and :10 build tool
-// (owner `command -v` 2026-11-15: /usr/bin/cp, /home/markus/go/bin/xcaddy).
+// (owner `command -v` 2026-11-15: /usr/bin/cp, /home/markus/go/bin/xcaddy);
+// dnsdist is the rate-limit.sh:52 --check-config binary (owner
+// `command -v` 2026-11-15: /usr/bin/dnsdist).
 
 export const bin = {
   awk: '/usr/bin/awk',
@@ -19,6 +21,7 @@ export const bin = {
   chown: '/usr/bin/chown',
   cp: '/usr/bin/cp',
   dig: '/usr/bin/dig',
+  dnsdist: '/usr/bin/dnsdist',
   find: '/usr/bin/find',
   getent: '/usr/bin/getent',
   grep: '/usr/bin/grep',

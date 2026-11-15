@@ -14,6 +14,7 @@ export interface ServerContext {
   configEnv: string;
   debugDir: string;
   debugLua: string;
+  dnsdistConf: string;
   dnsdistTlsDir: string;
   fileCheckPaths: string[];
   gravityDb: string;
@@ -27,7 +28,10 @@ export interface ServerContext {
   piholeVersions: string;
   profileRoot: string;
   profileStateDir: string;
+  publicBuiltDir: string;
+  publicFontsDir: string;
   publicIndex: string;
+  publicPageTemplate: string;
   ratelimitStats: string;
   runner?: Runner; // test hook: fake child_process for exec.run/pipe/stream
   safesearchLua: string;
@@ -47,6 +51,7 @@ export const serverContext: ServerContext = {
   configEnv: '/opt/nxd/dns/config.env',
   debugDir: '/run/nxd-debug',
   debugLua: '/opt/nxd/dns/data/debug.lua',
+  dnsdistConf: '/etc/dnsdist/dnsdist.conf',
   dnsdistTlsDir: '/etc/dnsdist/tls',
   // file-check.sh:4 FC_PATHS default — env overrides are not ported (the
   // root tool must not be steered by env); tests set ctx.fileCheckPaths.
@@ -80,7 +85,10 @@ export const serverContext: ServerContext = {
   piholeVersions: '/etc/pihole/versions',
   profileRoot: '/srv/profile',
   profileStateDir: '/opt/nxd/dns/data/profiles',
+  publicBuiltDir: '/srv/public-built',
+  publicFontsDir: '/opt/nxd/dns/public/fonts',
   publicIndex: '/srv/public-root/index.html',
+  publicPageTemplate: '/opt/nxd/dns/scripts/system/public-page.template.html',
   ratelimitStats: '/run/dnsdist/ratelimit.stats',
   safesearchLua: '/opt/nxd/dns/data/safesearch.lua',
   statsDir: '/var/lib/nxd-stats',
