@@ -1,39 +1,38 @@
-## [2026-11-15 13:25] [nxd] [main] TS style: function declarations → const arrow functions
+## [2026-11-15 15:56] [nxd] [main] TS migration S4e: update-caddy
 
-**Objective & Rationale**: Owner-requested style switch between migration steps: all TypeScript functions become `const` arrow functions (`export const name = (…) => { … };`), enforced by ESLint so new code follows. Plan: `.agents/plans/2026-11-15-arrow-function-style.md` (plan-review 2 rounds, 1 finding fixed; owner-approved).
+**Objective & Rationale**: Port `dns/scripts/system/update-caddy.sh` to TypeScript per `docs/plans/ts-core.md` S4e — rebuild Caddy via xcaddy (ovh + layer4 plugins) and swap the binary safely, preserving outputs, flags, module checks, `--build-only`, env-file merge for `caddy validate`, the `caddy.prev` restore path and exit-code parity. Plan: `.agents/plans/2026-11-15-s4e-update-caddy.md` (plan-review 2 rounds, 2 findings fixed; owner-approved).
 
 **Implementation Plan Summary**:
-- `eslint.config.js`: `'func-style': ['error', 'expression']` in the `**/*.ts` block (ESLint 10.14 — overload impls + `export default function` auto-exempt).
-- One-off codemod (`.agents/tmp`, deleted after use): TS-AST text splice of 151 declarations in 48 `.ts` files → `const`/`export const` arrows; bodies/comments byte-preserved, prettier normalized.
-- `docs/ki/conventions.md` style bullet: one sentence — functions are const arrow functions, enforced by `func-style`.
+- New `update-caddy.ts` entry (`runEntry({main, needsRoot: true})`); `mkdtemp` workdir + `rmSync` finally replaces `mktemp -d` + trap; masked `version`/`is-active` probes use try/catch → `''`/false (the update-check.ts pattern — `allowFail` alone doesn't cover spawn errors).
+- `core/bin.ts` +`cp` (`/usr/bin/cp`), +`xcaddy` (`/home/markus/go/bin/xcaddy`); `core/context.ts` +`caddyOvhEnv`, +`caddyfile`; `dns/links` both entries → `.ts` (`.sh` stays deployed until S12).
+- Env merge: `parseEnvFile(readIfExists(...))` over `config.env` + `/etc/caddy/ovh.env`, passed per-invocation via `env` — no `bash -c`, no `process.env` mutation; `GOMAXPROCS=2` + PATH augmentation scoped to the xcaddy child only.
 
 **Walkthrough Summary**:
-- Pre-change AST scans verified safety: all 151 declarations top-level and named; no overloads/generators/assertion signatures/`this`/`arguments`/`new`; no eager top-level refs to later declarations; no import cycles.
-- Plan review #1 caught `.agents/tmp/` not being git-ignored (scratch broke `eslint .`/`prettier --check .` scope) → explicit delete-before-checks step added; round 2 clean.
-- Exceptions documented in the plan: overloads stay declarations (rule-exempt), generators → `const f = function* () {}`, `this`/`arguments` users → `eslint-disable` if ever needed; none exist today.
+- Plan review #1 caught `allowFail`-only masking (spawn failures would escape) and an incomplete `parseEnvFile` consumer list → both fixed; round 2 clean.
+- Owner `command -v` gates on mini confirmed `xcaddy`/`go` under the script's PATH dirs and `/etc/caddy/ovh.env` key names (values never exposed).
+- Test-side: helpers gained a `'*'` argv[0] fallback (the mkdtemp-built binary path is unpredictable) + `caddyOvhEnv` fixture; 9 entry tests cover build-only, full swap order/env, module guards, build/validate failures, inactive→restore, masked probes, missing env files. ESLint `no-unnecessary-condition` quirk on `options.env?.` chains resolved via the exec.test.ts `as Record<string,string>` cast precedent.
 
 **Evidence**:
-- Verified: `tsc --noEmit`, `node --test` 157/157, `eslint .`, `prettier --check .`, `node --check` on all `dns/scripts/**/*.ts` entries — all clean this session; AST re-scan: 0 `FunctionDeclaration` nodes remain.
-- Verified: `git diff` — only declaration→arrow syntax + Prettier signature reflows, no logic edits.
-- Verified: change review #1 (independent subagent, temp copy) — no findings; report `.agents/reports/verification-findings.md`.
-- Verified (owner on mini): `deploy` → `deployed 425a40d`; `file-check accept` baseline 345; `check` all OK (`Files · OK`, Services 4/4, DoH/DoT/DNS OK).
+- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .`, `node --test` 166/166, `node --check` — all clean this session; entry mode 100755.
+- Verified: change review #1 (independent subagent) — no findings; report `.agents/reports/verification-findings.md`.
+- Verified (owner on mini): `deploy` → `deployed 8aa111a`, links retargeted; `sudo /usr/local/bin/update-caddy --build-only` → xcaddy build ok, `new version: v2.11.9 h1:…`, `build ok, not installed`; `file-check accept` baseline 346; `check` all OK.
 
-**Execution Rules**: unchanged — each migration step is its own Planned task.
+**Execution Rules**: unchanged — each migration step is its own Planned task; the real binary swap runs only when a Caddy update is due.
 
 **Current Status / TODOs**:
 - [x] Implementation + local checks + change review
-- [x] Owner: approve commit message → commit `425a40d` + push
-- [x] Deploy on mini — `425a40d` deployed, `check` all OK (owner)
+- [x] Owner: approve commit → `8aa111a` + push
+- [x] Deploy on mini — `8aa111a` deployed, `--build-only` clean, `check` all OK (owner)
 
 **Blockers**: None
 
-**Files Modified**: eslint.config.js, docs/ki/conventions.md, docs/work-log.md, 48 `.ts` files under core/, dns/, tests/
-**Plan**: `.agents/plans/2026-11-15-arrow-function-style.md`
-**Git Context**: `425a40d` switch typescript functions to const arrow style (pushed)
+**Files Modified**: dns/scripts/system/update-caddy.ts (new), core/bin.ts, core/context.ts, core/config.ts, dns/links, tests/helpers.ts, tests/dns/scripts/entry.test.ts, docs/ki/{core/01-shared-core.md,core/README.md,dns/01-architecture-and-flow.md,dns/04-operations-and-deploy.md}
+**Plan**: `.agents/plans/2026-11-15-s4e-update-caddy.md`
+**Git Context**: `8aa111a` migrate update-caddy to typescript (pushed)
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (425a40d)
-**Deployed**: Yes (425a40d)
+**Pushed**: Yes (8aa111a)
+**Deployed**: Yes (8aa111a)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
