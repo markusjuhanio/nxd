@@ -14,26 +14,26 @@
 **Evidence**:
 - Verified: `tsc --noEmit`, `eslint .`, `prettier --check .`, `node --test tests/` 245/245 — clean this session; all touched files `node --check` clean; seven entries mode 755.
 - Verified: change review #2 — no findings (`.agents/reports/verification-findings.md`).
-- Unverified: real-server behavior — pending owner-guided lifecycle round trip on mini after deploy approval (new throwaway user, full add→rotate→del cycle, no LAN device on the test profile).
+- Verified (owner on mini): `deploy` → `deployed cf48413`, 16 links retargeted; `file-check accept` 367; `check` all OK. Round trip on `s7t01`: `add-account`/`add-user liisa 75` (4-line head + `limit … 75 qps` + `show links:`), `add-profile ads` 7 lines, duplicate `default` rejected, all three `rotate-*` with correct asymmetric behavior (DoH+update-profile, DoT name only, download-path+update-profile no check-config), `show-profile` confirms new URLs, `del-profile` n→cancelled/y→deleted, `del-user`+`del-account` full cleanup; final `check` all OK, `Files · OK`.
 
 **Execution Rules**: unchanged — `.sh` files remain until S12; still-bash callers keep working through the `.sh`-named sbin links; lifecycle ops must never target a profile serving a LAN device (KI-DNS-05 §172).
 
 **Current Status / TODOs**:
 - [x] Implementation + core additions + links + tests + KI/manual docs
 - [x] Local checks + change review #2 clean
-- [ ] Owner: approve commit → push → deploy
-- [ ] Owner-guided server lifecycle round trip on mini (add-user → add-profile → rotate-* → del-profile → del-user, throwaway account)
+- [x] Owner: approve commit → `cf48413` + push + deploy
+- [x] Owner-guided server lifecycle round trip on mini (add-user → add-profile → rotate-* → del-profile → del-user → del-account, throwaway `s7t01`) — all passed
 
 **Blockers**: None
 
 **Files Modified**: core/{cli,dnsdist}.ts, core/data/users.ts, dns/links, dns/scripts/users/{add-profile,add-user,del-profile,del-user,rotate-doh-path,rotate-dot-name,rotate-download-path}.ts (new), tests/{helpers.ts,core/data/users.test.ts,dns/scripts/entry.test.ts}, docs/ki/{core/01-shared-core.md,core/README.md,dns/02-profiles-and-filtering.md,dns/05-monitoring-and-cli.md}, docs/manual/02-reference.md
 **Plan**: `.agents/plans/2026-11-16-s7-profile-lifecycle.md`
-**Git Context**: uncommitted on `main`
+**Git Context**: `cf48413` migrate profile lifecycle to typescript (s7) (pushed)
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (cf48413)
+**Deployed**: Yes (cf48413)
+**Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
 
