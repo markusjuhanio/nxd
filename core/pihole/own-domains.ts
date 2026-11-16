@@ -5,13 +5,13 @@
 // own_add/own_del/own_drop/own_has_groups/own_link_profile/own_ips
 // (:66-100,:103-176) used by the domain commands, del-account and
 // sync-pihole-clients (S6).
-import type { ServerContext } from '../context.ts';
 import type { OwnDomain } from '../pure/validate.ts';
+import type { ServerContext } from '../runtime/context.ts';
 
-import { parseUsersLua, resolveUser } from '../data/users.ts';
-import { ExecError } from '../exec.ts';
-import { readIfExists } from '../fsx.ts';
 import { parseOwnDomain, validName } from '../pure/validate.ts';
+import { ExecError } from '../runtime/exec.ts';
+import { readIfExists } from '../runtime/fsx.ts';
+import { parseUsersLua, resolveUser } from '../users/users.ts';
 import { piholeExec, piholeQuery } from './db.ts';
 
 export type OwnLevel = 'account' | 'profile' | 'user';

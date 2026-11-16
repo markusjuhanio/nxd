@@ -8,14 +8,14 @@ import { constants, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { bin } from '../../../core/bin.ts';
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { parseEnvFile } from '../../../core/config.ts';
-import { ExecError, run } from '../../../core/exec.ts';
-import { readIfExists } from '../../../core/fsx.ts';
+import { bin } from '../../../core/runtime/bin.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { parseEnvFile } from '../../../core/runtime/config.ts';
+import { ExecError, run } from '../../../core/runtime/exec.ts';
+import { readIfExists } from '../../../core/runtime/fsx.ts';
 
 // update-caddy.sh:9,18,35 — echo "...$(cmd)..." masks the substitution's
 // failure entirely (non-zero AND spawn error): try/catch → '' plus

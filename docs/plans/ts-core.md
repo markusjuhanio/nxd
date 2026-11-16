@@ -47,58 +47,58 @@ TS target keeps the path with `.ts` (so `dns/links` changes only the extension);
 
 | File | Lines | Used by | Core target |
 |---|---|---|---|
-| `resolve-user.inc` | 26 | most user scripts | `core/validate.ts` (`validName`, user id rule), `core/data/users.ts` (`resolveUser`) |
+| `resolve-user.inc` | 26 | most user scripts | `core/pure/validate.ts` (`validName`, user id rule), `core/users/users.ts` (`resolveUser`) |
 | `own-domains.inc` | 176 | allow/deny/del/show-domains, add/del-profile, del-user, del-account, sync-pihole-clients | `core/pihole/own-domains.ts` |
 | `pihole-client.sh` | 41 | add-profile, del-profile, sync-pihole-clients | `core/pihole/api.ts` (fetch; password never in argv) |
-| `stats.inc` | 28 | usage, trim-stats, public-stats, check, details, del-profile, set-stats | `core/stats.ts` |
-| `ratelimit.inc` | 12 | check, details, usage | `core/checks/ratelimit.ts` |
+| `stats.inc` | 28 | usage, trim-stats, public-stats, check, details, del-profile, set-stats | `core/dnsdist/stats.ts` |
+| `ratelimit.inc` | 12 | check, details, usage | `core/dnsdist/ratelimit.ts` |
 | `gravity.inc` | 11 | check, details | `core/checks/gravity.ts` |
 | `check-since.inc` | 9 | check, details, check-ports | `core/checks/since.ts` |
 | `check-extra.inc` | 41 | check | `core/checks/probes.ts` (DoH/DoT/DNS/DNSSEC probes, updates, listening ports, Caddy log window) |
 | `check-extra2.inc` | 2 | check | `core/checks/machine.ts` |
-| `check-doh-path.sh` | 3 | check (`links:47`) | `core/data/users.ts` |
+| `check-doh-path.sh` | 3 | check (`links:47`) | `core/users/users.ts` |
 | `live-sec.inc` | 35 | live | `dns/scripts/system/live.ts` (stream part) |
 
 ### dns/scripts/users
 
 | Script | Lines | Command / caller | Writes | Core used |
 |---|---|---|---|---|
-| `add-account.sh` | 33 | `add-account` | accounts.lua, limits.lua (via rate-limit) | data/accounts, data/limits |
-| `add-profile.sh` | 91 | `add-profile`, add-user | users.lua, Pi-hole client, profile file | data/users, dnsdist, profile, pihole/api, pihole/own-domains |
+| `add-account.sh` | 33 | `add-account` | accounts.lua, limits.lua (via rate-limit) | accounts, dnsdist/limits |
+| `add-profile.sh` | 91 | `add-profile`, add-user | users.lua, Pi-hole client, profile file | users, dnsdist/dnsdist, profiles/mobileconfig, pihole/api, pihole/own-domains |
 | `add-user.sh` | 34 | `add-user` | via add-profile, rate-limit | as add-profile |
 | `allow-domain.sh` | 23 | `allow-domain` | gravity.db | pihole/own-domains, cli (confirm) |
 | `deny-domain.sh` | 13 | `deny-domain` | gravity.db | pihole/own-domains |
 | `del-domain.sh` | 12 | `del-domain` | gravity.db | pihole/own-domains |
 | `show-domains.sh` | 35 | `show-domains` | – | pihole/own-domains |
-| `del-account.sh` | 26 | `del-account` | accounts.lua, limits.lua, gravity.db | data/*, pihole/own-domains |
-| `del-profile.sh` | 35 | `del-profile`, del-user | users.lua, /srv/profile, uuid, Pi-hole client, stats, gravity.db | data/users, stats, pihole/* |
+| `del-account.sh` | 26 | `del-account` | accounts.lua, limits.lua, gravity.db | users, dnsdist/limits, pihole/own-domains |
+| `del-profile.sh` | 35 | `del-profile`, del-user | users.lua, /srv/profile, uuid, Pi-hole client, stats, gravity.db | users, dnsdist/stats, pihole/* |
 | `del-user.sh` | 22 | `del-user` | via del-profile, rate-limit | as del-profile |
-| `rate-limit.sh` | 61 | `rate-limit`, add-account, add-user, del-*, show-* | limits.lua; restarts dnsdist for `ip` | data/limits, dnsdist |
-| `rotate-doh-path.sh` | 23 | `rotate-doh-path` | users.lua, profile file | data/users, dnsdist, profile |
-| `rotate-dot-name.sh` | 24 | `rotate-dot-name` | users.lua | data/users, dnsdist |
-| `rotate-download-path.sh` | 20 | `rotate-download-path` | users.lua, /srv/profile | data/users, profile |
-| `set-quota.sh` | 22 | `set-quota` | accounts.lua | data/accounts |
-| `set-stats.sh` | 20 | `set-stats` | users.lua, stats | data/users, stats |
-| `show-account.sh` | 34 | `show-account` | – | data/*, format |
-| `show-accounts.sh` | 23 | `show-accounts` | – | data/*, format |
-| `show-profile.sh` | 20 | `show-profile` | – | data/users, pihole/db |
-| `show-user.sh` | 23 | `show-user` | – | data/*, pihole/db |
-| `show-users.sh` | 22 | `show-users` | – | data/*, format |
+| `rate-limit.sh` | 61 | `rate-limit`, add-account, add-user, del-*, show-* | limits.lua; restarts dnsdist for `ip` | dnsdist/limits, dnsdist/dnsdist |
+| `rotate-doh-path.sh` | 23 | `rotate-doh-path` | users.lua, profile file | users, dnsdist/dnsdist, profiles/mobileconfig |
+| `rotate-dot-name.sh` | 24 | `rotate-dot-name` | users.lua | users, dnsdist/dnsdist |
+| `rotate-download-path.sh` | 20 | `rotate-download-path` | users.lua, /srv/profile | users, profiles/mobileconfig |
+| `set-quota.sh` | 22 | `set-quota` | accounts.lua | accounts |
+| `set-stats.sh` | 20 | `set-stats` | users.lua, stats | users, dnsdist/stats |
+| `show-account.sh` | 34 | `show-account` | – | accounts, users, dnsdist/limits, format |
+| `show-accounts.sh` | 23 | `show-accounts` | – | accounts, users, dnsdist/limits, format |
+| `show-profile.sh` | 20 | `show-profile` | – | users, pihole/db |
+| `show-user.sh` | 23 | `show-user` | – | users, dnsdist/limits, pihole/db |
+| `show-users.sh` | 22 | `show-users` | – | users, dnsdist/limits, format |
 | `sync-pihole-clients.sh` | 18 | `sync-pihole-clients` | Pi-hole clients, gravity.db | pihole/* |
-| `update-all-profiles.sh` | 6 | `update-all-profiles`, cron `nxd:2` | profile files | profile |
-| `update-profile.sh` | 84 | `update-profile`, add/rotate scripts | /srv/profile, data/profiles/*.uuid | profile (plist render, `openssl smime` via execFile) |
-| `usage.sh` | 55 | `usage` | – | stats, checks/ratelimit, format |
-| `who-ecs.sh` | 18 | `who-ecs` | – | validate, data/users, pihole/db |
+| `update-all-profiles.sh` | 6 | `update-all-profiles`, cron `nxd:2` | profile files | users, profiles/mobileconfig (via update-profile) |
+| `update-profile.sh` | 84 | `update-profile`, add/rotate scripts | /srv/profile, data/profiles/*.uuid | profiles/mobileconfig (plist render, `openssl smime` via execFile) |
+| `usage.sh` | 55 | `usage` | – | dnsdist/stats, dnsdist/ratelimit, format |
+| `who-ecs.sh` | 18 | `who-ecs` | – | validate, users, pihole/db |
 
 ### dns/scripts/check
 
 | Script | Lines | Command / caller | TS notes |
 |---|---|---|---|
 | `check-all.sh` | 159 | `check` (binding unsure), `links:45` | reads file-check's first line (`check-all.sh:84`) → direct call into the file-check module |
-| `check-details.sh` | 175 | `details` (binding unsure), `links:46` | own copy of the IP tagger (`check-details.sh:22-38`) → shared `core/iptag.ts` |
+| `check-details.sh` | 175 | `details` (binding unsure), `links:46` | own copy of the IP tagger (`check-details.sh:22-38`) → shared `core/checks/iptag.ts` |
 | `check-ports.sh` | 7 | `check-ports`, check, details | `core/checks/ports.ts` + thin CLI |
 | `debug-log.sh` | 15 | `debug-log` | `tail -F` stays an external program (stdio inherit) |
-| `debug-user.sh` | 44 | `debug-user` | data/debug |
+| `debug-user.sh` | 44 | `debug-user` | dnsdist/debug |
 | `reset-logs.sh` | 7 | `reset-logs` | – |
 | `why.sh` | 74 | `why` | pihole/api (fetch), `dig +tls` via execFile (Q9) |
 
@@ -112,18 +112,18 @@ TS target keeps the path with `.ts` (so `dns/links` changes only the extension);
 | `collect-evidence.sh` | 75 | Mac copy → `sudo bash /tmp/...` | `dns/scripts/system/collect-evidence.mts`, standalone: no imports from core (the server's copy is untrusted). Reaches the server with the `dns/scripts/` dir entry like today, but has no link and the Mac copy is the one run (Q18) |
 | `commands.sh` | 100 | `commands` | text unchanged |
 | `file-check.sh` | 42 | `file-check`, check, details, `save-admin-log.service:7` | `FC_DIR`/`FC_PATHS` env overrides (`file-check.sh:3-4`) become test-only parameters, not env (env must not steer a root tool) |
-| `ip-tag.sh` | 19 | live (awk `getline`) | `core/iptag.ts` (cached, in process) |
+| `ip-tag.sh` | 19 | live (awk `getline`) | `core/checks/iptag.ts` (cached, in process) |
 | `live.sh` | 81 | `live` (binding unsure) | children (`tail -F`, `journalctl -f`) read line by line with `readline`; all killed on exit |
 | `ovh-dyn.sh` | 25 | cron `nxd:4` | credentials sent on stdin (`curl -K -`, as now) or by fetch (Q9); `HOST` stays hard-coded until the VPS per-host settings |
 | `public-page.sh` | 21 | `public-page` (binding unsure) | – |
 | `public-page.template.html` | 649 | build-public-page | unchanged (not a script) |
-| `public-stats.sh` | 26 | cron `nxd:9` | stats |
+| `public-stats.sh` | 26 | cron `nxd:9` | dnsdist/stats |
 | `restore-test.sh` | 122 | Mac, owner | `restore-test.ts`, run as `fnm exec --using=.node-version -- node ~/nxd/dns/scripts/system/restore-test.ts …`; consumer citations updated to the TS lines |
-| `safesearch-update.sh` | 30 | cron `nxd:5` | data/safesearch; same sorted output so file-check stays quiet |
+| `safesearch-update.sh` | 30 | cron `nxd:5` | dnsdist/safesearch; same sorted output so file-check stays quiet |
 | `save-admin-log.sh` | 8 | `save-admin-log.service:6` | journalctl via execFile, append to auth.log |
 | `sync-dnsdist-cert.sh` | 13 | `sync-dnsdist-cert`, cron `nxd:1` | dnsdist restart (existing behavior) |
 | `trim-caddy-log.sh` | 12 | cron `nxd:3` | fs only: rotated Caddy logs with mtime > 1440 min, and the log2ram copies under `/var/hdd.log` (`trim-caddy-log.sh:8,11`) |
-| `trim-stats.sh` | 15 | cron `nxd:6` | stats |
+| `trim-stats.sh` | 15 | cron `nxd:6` | dnsdist/stats |
 | `update-caddy.sh` | 42 | `update-caddy` | `sudo bash -c '. env files; caddy validate'` (`update-caddy.sh:25`) → parse both env files in TS, pass `env` to execFile |
 | `update-check.sh` | 21 | cron `nxd:7` | GitHub release via fetch |
 
@@ -140,33 +140,37 @@ package.json          "type": "module", "engines": {"node": "26.x"}, devDependen
 tsconfig.json         strict, erasableSyntaxOnly, verbatimModuleSyntax, module nodenext, noEmit, allowImportingTsExtensions
 .node-version         26
 core/
+  runtime/            how a command runs — no business knowledge
+    node.ts           Node major guard: refuses to run on another major
+    context.ts        all server paths in one object; tests pass a temp-dir context (no env override)
+    config.ts         config.env and /etc/*.env parser (KEY=VALUE only)
+    exec.ts           run / pipe / stream wrappers over execFile and spawn; shell: false always; argv arrays; timeouts; injectable runner for tests
+    bin.ts            absolute paths of every external program used (Q11)
+    elevate.ts        `sudo <node> <real script path> args`, exit with the child's code (replaces `exec sudo "$0"`)
+    cli.ts            usage errors, exit codes, (y/n) prompt, non-interactive confirm for internal callers and api-ctl
+    fsx.ts            atomic write (temp in same dir, chown/chmod, rename), read-if-exists
   pure/               no node: imports, safe for the browser clients and the API
     validate.ts       validName, user id, account id, domain (own-domains.inc:59), ECS address (who-ecs.sh:8-9), qps, minutes
     model.ts          Account, User, Profile, Limit types; ECS numbering (add-profile.sh:37-49)
     format.ts         pad/printf widths, thousands (fmt), kfmt, pl, ago
-  node.ts             Node major guard: refuses to run on another major
-  context.ts          all server paths in one object; tests pass a temp-dir context (no env override)
-  config.ts           config.env and /etc/*.env parser (KEY=VALUE only)
-  exec.ts             run / pipe / stream wrappers over execFile and spawn; shell: false always; argv arrays; timeouts; injectable runner for tests
-  bin.ts              absolute paths of every external program used (Q11)
-  elevate.ts          `sudo <node> <real script path> args`, exit with the child's code (replaces `exec sudo "$0"`)
-  cli.ts              usage errors, exit codes, (y/n) prompt, non-interactive confirm for internal callers and api-ctl
-  fsx.ts              atomic write (temp in same dir, chown/chmod, rename), read-if-exists
-  data/
-    users.ts          users.lua: parse rows, write rows in the exact current line format (add-profile.sh:61), resolveUser
-    accounts.ts       accounts.lua (add-account.sh:29-30, set-quota.sh:20)
+  dnsdist/            dnsdist control + the files it reads or writes
+    dnsdist.ts        check-config, restart
     limits.ts         limits.lua (rate-limit.sh:41-49), mode 640 root:_dnsdist
     debug.ts          debug.lua (debug-user.sh:24-37)
     safesearch.ts     safesearch.lua (safesearch-update.sh:10-22)
-  stats.ts            /var/lib/nxd-stats sum/drop/trim, today
-  dnsdist.ts          check-config, restart
-  profile.ts          mobileconfig render + openssl smime sign, uuid state
-  iptag.ts            home/operator tag with cache
+    ratelimit.ts      /run/dnsdist/ratelimit.stats reader
+    stats.ts          /var/lib/nxd-stats sum/drop/trim, today
   pihole/
     api.ts            REST via fetch: login, clients, groups, search; logout in finally
     db.ts             gravity.db reads/writes (Q10)
     own-domains.ts    levels, groups, add/del/list/drop/link (own-domains.inc)
-  checks/             since, gravity, ratelimit, ports, probes, machine, files (file-check), backup status
+  accounts/
+    accounts.ts       accounts.lua (add-account.sh:29-30, set-quota.sh:20)
+  users/
+    users.ts          users.lua: parse rows, write rows in the exact current line format (add-profile.sh:61), resolveUser
+  profiles/
+    mobileconfig.ts   mobileconfig render + openssl smime sign, uuid state
+  checks/             since, gravity, ports, probes, machine, files (file-check), iptag, backup status
 dns/scripts/**/X.ts   thin entry points: #!/usr/bin/env node, guard, elevate, parse args, call core, print
 dns/deploy.ts
 ```
@@ -174,14 +178,14 @@ dns/deploy.ts
 Rules for root code (everything under `core/` and `dns/`):
 
 - Only `node:` built-ins at run time; no `node_modules` on the server; no `npm` on the server.
-- External programs only through `core/exec.ts`: `execFile`/`spawn` with an argv array and `shell: false`; ✗`exec`, `execSync`, `shell: true`, string commands, `bash -c`, `sh -c`. Input validated in `core/pure/validate.ts` before it reaches argv, SQL or a path.
+- External programs only through `core/runtime/exec.ts`: `execFile`/`spawn` with an argv array and `shell: false`; ✗`exec`, `execSync`, `shell: true`, string commands, `bash -c`, `sh -c`. Input validated in `core/pure/validate.ts` before it reaches argv, SQL or a path.
 - Secrets never in argv or env of a child: passwords and credentials go through stdin or fetch bodies.
 - Every failure exits non-zero with a lowercase message on stderr; a bash `|| true` becomes an explicit `allowFail` in the call, so the choice stays visible.
 - Output byte-identical to the bash version unless the step's plan lists the change (Q12).
 
 ### exec.ts API
 
-Contract every step copies (owner-approved at S0; `core/exec.ts` implements it).
+Contract every step copies (owner-approved at S0; `core/runtime/exec.ts` implements it).
 
 ```ts
 type StdioOpt = 'capture' | 'inherit' | 'ignore';   // stderr also takes 'merge' (= 2>&1)
@@ -216,11 +220,11 @@ stream(argv: string[], opts: StreamOptions): StreamHandle
 |---|---|---|
 | Server, normal | NodeSource apt repo for one major, files in the repo like dnsdist: `dns/apt/nodejs.list` (`node_26.x nodistro`), `dns/apt/nodejs.pref` (`Pin: origin deb.nodesource.com`, priority 600 — origin pin, not `version 26.*`, so a future Debian 26.x cannot tie/win; decided at S1a), `dns/apt/53unattended-nodejs` (`site=deb.nodesource.com,component=main`), the public key `dns/apt/nodesource-pub.asc` (fingerprint `6F71…E0B4`, verified against the repo's `InRelease` at S1a) | major by repo + pref; patch updates by unattended-upgrades |
 | Server, deploy check | `deploy.ts` (and `node --version` in the bash deploy from S1b on) refuses when the major differs from `package.json` engines | |
-| Every script | `core/node.ts` guard at start | |
+| Every script | `core/runtime/node.ts` guard at start | |
 | Mac | fnm (installed with `brew install fnm`), version from the repo `.node-version`; interactive shells via `fnm env`, non-interactive runs via `fnm exec --using=.node-version -- node <file>` | `.node-version` |
 | Repo | `.node-version`, `package.json` `engines` | |
 
-The major appears in 5 places (apt list, engines, `.node-version`, `core/node.ts`, docs) → one Repo checklist line.
+The major appears in 5 places (apt list, engines, `.node-version`, `core/runtime/node.ts`, docs) → one Repo checklist line.
 
 Fresh server (before any TS tool can run, so typed by the owner as in `05-recovery.md:65` today):
 
@@ -234,7 +238,7 @@ Mac fresh (Mac lost): `brew install fnm`, clone the repo, `fnm install` in the r
 
 ## Deploy, backup and restore without bash
 
-- **Deploy**: `deploy.ts` runs as root through `elevate.ts`, keeps the manifest and links formats, the `prev` snapshot and the automatic restore on a failed linter. Checks before copying: `node --check` on every `.ts` under `dns/` and `core/` (pending the CHECK above), `visudo -cf`, list and Pi-hole settings patterns (`deploy.sh:70-79`), Node major. New (Q13, Q14): a dir entry deletes files that left the repo, after copying them to `prev`; symlinks in `/usr/local/{bin,sbin}` that point into `/opt/nxd/` and are not in `dns/links` are removed and each one printed; `apt-install:<pkg>` action. Every removal is printed before the `(y/n)` prompt (ACTION-SAFE).
+- **Deploy**: `deploy.ts` runs as root through `core/runtime/elevate.ts`, keeps the manifest and links formats, the `prev` snapshot and the automatic restore on a failed linter. Checks before copying: `node --check` on every `.ts` under `dns/` and `core/` (pending the CHECK above), `visudo -cf`, list and Pi-hole settings patterns (`deploy.sh:70-79`), Node major. New (Q13, Q14): a dir entry deletes files that left the repo, after copying them to `prev`; symlinks in `/usr/local/{bin,sbin}` that point into `/opt/nxd/` and are not in `dns/links` are removed and each one printed; `apt-install:<pkg>` action. Every removal is printed before the `(y/n)` prompt (ACTION-SAFE).
 - **Switch-over (S11)**: commit adds `deploy.ts` and points `links:73` at it while `deploy.sh` still exists. The owner runs `deploy` once: bash deploy copies, then repoints the link at its end (`deploy.sh:132`). `deploy status` afterwards runs the TS version. `deploy.sh` is removed in S12 by the TS deploy.
 - **Backup**: `backup-infra.ts` (manual gpg, automatic age) and `backup-disk.ts` (mount, run, prune > 7 days, `backup.status`) keep paths, file names, status file formats (`backup.status`, `manual-backup.status`) and the "passphrase only at gpg's prompt" rule. Pipes are child-to-child streams (`tar` stdout → `age`/`gpg` stdin), no shell.
 - **Restore test**: `restore-test.ts` on the Mac, same PASS/FAIL/INFO lines and consumer citations, migrated in the same step as backup-infra (Repo checklist coupling).
@@ -244,8 +248,8 @@ Mac fresh (Mac lost): `brew install fnm`, clone the repo, `fnm install` in the r
 
 - Runner: `node --test` (built in). Type check: `npx tsc --noEmit` with `typescript` and `@types/node` as devDependencies on the Mac only (Q8). Both are new lines in `docs/ki/conventions.md` → Local checks.
 - Placement: tests must not be deployed (the `dns/scripts/` dir entry copies everything), so not next to the entry points (Q21).
-- Unit tests for `core/pure` and `core/data` against invented fixtures (`a3f9c1_liisa` style); writers are tested for exact line format and file mode.
-- Command tests: each entry point runs against a temp-dir context with the injectable runner from `core/exec.ts`, which records every argv and returns canned output; expected output strings cite the bash line that produced them (SOURCE-BOUND), so the TS version matches today's output. Citations name the commit as well (`<hash>:dns/scripts/…:<line>`, the last commit before the script's step), so they stay checkable with `git show` after S12 deletes the bash files.
+- Unit tests for `core/pure` and the lua data modules (`core/{accounts,users,dnsdist}`) against invented fixtures (`a3f9c1_liisa` style); writers are tested for exact line format and file mode.
+- Command tests: each entry point runs against a temp-dir context with the injectable runner from `core/runtime/exec.ts`, which records every argv and returns canned output; expected output strings cite the bash line that produced them (SOURCE-BOUND), so the TS version matches today's output. Citations name the commit as well (`<hash>:dns/scripts/…:<line>`, the last commit before the script's step), so they stay checkable with `git show` after S12 deletes the bash files.
 - Workflow TESTS rule unchanged: writes only in a temp copy, `git status --short` before and after, `TZ` pinned in tests (`date -d "N days ago"` math in stats/usage).
 - Server comparison (owner, per step, before the bash version is deleted): for read-only commands, run old and new side by side on `mini` and compare with `diff` locally (output can hold secrets, e.g. `show-profile`; never pasted).
 - Not possible on the Mac: running the bash originals for a differential test (they need GNU grep `-P`, `sed -i`, `date -d`, `stat -c`), unless Q17 = Debian container.

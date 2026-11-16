@@ -3,11 +3,11 @@
 // deleted (ports reset-logs.sh — the one S2 command that writes state).
 import { writeFileSync } from 'node:fs';
 
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { isMainModule, runEntry } from '../../../core/cli.ts';
 import { localYmdHms } from '../../../core/pure/format.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
 
 export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
   const nowMs = ctx.nowMs ?? Date.now();

@@ -6,13 +6,17 @@
 import { chmodSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { atomicWrite, isFile, rmForce } from '../../../core/fsx.ts';
+import {
+  isStatsDayName,
+  statsAllTime,
+  statsSum,
+} from '../../../core/dnsdist/stats.ts';
 import { awkG6, cmpStr, localHm, localYmd } from '../../../core/pure/format.ts';
-import { isStatsDayName, statsAllTime, statsSum } from '../../../core/stats.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { atomicWrite, isFile, rmForce } from '../../../core/runtime/fsx.ts';
 
 export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
   const nowMs = ctx.nowMs ?? Date.now();

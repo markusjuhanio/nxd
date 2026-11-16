@@ -6,18 +6,18 @@
 // exit status.
 import { constants } from 'node:os';
 
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
 import type { PiFetch } from '../../../core/pihole/api.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { parseUsersLua } from '../../../core/data/users.ts';
-import { ExecError } from '../../../core/exec.ts';
-import { readIfExists } from '../../../core/fsx.ts';
 import { piApi } from '../../../core/pihole/api.ts';
 import { piholeQuery } from '../../../core/pihole/db.ts';
 import { ownLinkProfile } from '../../../core/pihole/own-domains.ts';
 import { reloadLists } from '../../../core/pihole/reload.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { ExecError } from '../../../core/runtime/exec.ts';
+import { readIfExists } from '../../../core/runtime/fsx.ts';
+import { parseUsersLua } from '../../../core/users/users.ts';
 
 // sync-pihole-clients.sh:13-14 — the filter group is the client's only
 // non-own group; plain sqlite3 (no -bail), non-strict $( ) semantics

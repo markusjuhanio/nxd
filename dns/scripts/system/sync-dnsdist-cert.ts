@@ -7,15 +7,15 @@ import { chmodSync, mkdirSync } from 'node:fs';
 import { constants } from 'node:os';
 import { join } from 'node:path';
 
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { bin } from '../../../core/bin.ts';
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { parseEnvFile } from '../../../core/config.ts';
-import { restartDnsdist } from '../../../core/dnsdist.ts';
-import { ExecError, run } from '../../../core/exec.ts';
-import { readIfExists } from '../../../core/fsx.ts';
+import { restartDnsdist } from '../../../core/dnsdist/dnsdist.ts';
+import { bin } from '../../../core/runtime/bin.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { parseEnvFile } from '../../../core/runtime/config.ts';
+import { ExecError, run } from '../../../core/runtime/exec.ts';
+import { readIfExists } from '../../../core/runtime/fsx.ts';
 
 export const main = async (
   ctx: ServerContext,

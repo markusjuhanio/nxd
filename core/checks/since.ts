@@ -1,10 +1,10 @@
 // core/checks/since.ts — port of check-since.inc: the start of the
 // reporting window is the later of "24 hours ago" and the last reset
 // (/etc/check-reset, written by reset-logs).
-import type { ServerContext } from '../context.ts';
+import type { ServerContext } from '../runtime/context.ts';
 
-import { isReadableFile, readIfExists } from '../fsx.ts';
 import { localYmdHms } from '../pure/format.ts';
+import { isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
 export interface CheckSince {
   sinceDate: string; // '+%Y-%m-%d %H:%M:%S' — the journalctl --since argument

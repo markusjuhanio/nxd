@@ -4,23 +4,27 @@
 // dnsdist --check-config with .bak restore, then update-profile.
 import { constants } from 'node:os';
 
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { bin } from '../../../core/bin.ts';
-import { isMainModule, runEntry } from '../../../core/cli.ts';
+import { checkDnsdistConfigRoot } from '../../../core/dnsdist/dnsdist.ts';
+import { updateProfile } from '../../../core/profiles/mobileconfig.ts';
+import { validName } from '../../../core/pure/validate.ts';
+import { bin } from '../../../core/runtime/bin.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { ExecError, run } from '../../../core/runtime/exec.ts';
+import {
+  atomicRewrite,
+  readIfExists,
+  rmForce,
+} from '../../../core/runtime/fsx.ts';
 import {
   firstProfileRowLine,
   luaField,
   parseUsersLua,
   replaceProfileField,
   resolveUser,
-} from '../../../core/data/users.ts';
-import { checkDnsdistConfigRoot } from '../../../core/dnsdist.ts';
-import { ExecError, run } from '../../../core/exec.ts';
-import { atomicRewrite, readIfExists, rmForce } from '../../../core/fsx.ts';
-import { updateProfile } from '../../../core/profile.ts';
-import { validName } from '../../../core/pure/validate.ts';
+} from '../../../core/users/users.ts';
 
 const USAGE = 'usage: rotate-doh-path.sh <user> <profile>';
 

@@ -3,15 +3,15 @@
 // levels) or an account (ports show-domains.sh).
 import { constants } from 'node:os';
 
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
 import type { OwnTarget } from '../../../core/pihole/own-domains.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { parseUsersLua, resolveUser } from '../../../core/data/users.ts';
-import { ExecError } from '../../../core/exec.ts';
-import { readIfExists } from '../../../core/fsx.ts';
 import { ownList, resolveOwnTarget } from '../../../core/pihole/own-domains.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { ExecError } from '../../../core/runtime/exec.ts';
+import { readIfExists } from '../../../core/runtime/fsx.ts';
+import { parseUsersLua, resolveUser } from '../../../core/users/users.ts';
 
 const USAGE = 'usage: show-domains <user> [profile|all]  or  @<account>';
 

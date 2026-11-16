@@ -4,18 +4,18 @@
 // limit and its own-domain groups (aa_/ad_).
 import { constants } from 'node:os';
 
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { confirm, isMainModule, runEntry } from '../../../core/cli.ts';
-import { applyLimit } from '../../../core/data/limits.ts';
-import { acctLines } from '../../../core/data/users.ts';
-import { ExecError } from '../../../core/exec.ts';
-import { atomicRewrite, readIfExists } from '../../../core/fsx.ts';
+import { applyLimit } from '../../../core/dnsdist/limits.ts';
 import { ownDrop, ownHasGroups } from '../../../core/pihole/own-domains.ts';
 import { reloadLists } from '../../../core/pihole/reload.ts';
 import { cmpStr } from '../../../core/pure/format.ts';
 import { validName } from '../../../core/pure/validate.ts';
+import { confirm, isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { ExecError } from '../../../core/runtime/exec.ts';
+import { atomicRewrite, readIfExists } from '../../../core/runtime/fsx.ts';
+import { acctLines } from '../../../core/users/users.ts';
 
 export const main = async (
   ctx: ServerContext,

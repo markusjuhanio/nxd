@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { readRatelimit } from '../../../core/checks/ratelimit.ts';
+import { readRatelimit } from '../../../core/dnsdist/ratelimit.ts';
+import { statsDayFiles, statsSum } from '../../../core/dnsdist/stats.ts';
+import { cmpStr, daysAgoYmd, fmt, padLeft } from '../../../core/pure/format.ts';
 // usage.ts — queries and block percentage per account and profile
 // (ports usage.sh; [days] defaults to 1 = today).
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { parseUsersLua } from '../../../core/data/users.ts';
-import { readIfExists } from '../../../core/fsx.ts';
-import { cmpStr, daysAgoYmd, fmt, padLeft } from '../../../core/pure/format.ts';
-import { statsDayFiles, statsSum } from '../../../core/stats.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { readIfExists } from '../../../core/runtime/fsx.ts';
+import { parseUsersLua } from '../../../core/users/users.ts';
 
 // usage.sh:8 — [[ "$DAYS" =~ ^[0-9]+$ ]] && [ "$DAYS" -ge 1 ]: digits only,
 // then bash arithmetic — a leading zero makes it octal ('010' = 8 days,

@@ -11,7 +11,7 @@
 ## Knowledge Domains
 
 - **Shared Core (TypeScript)** ([`docs/ki/core/`](core/README.md)):
-  - Reusable TypeScript core (`core/`) for `dns/`, the API and the web clients: validation, ECS model, output formatting, the single external-program wrapper (`core/exec.ts`), Node version guard. Roadmap: `docs/plans/ts-core.md`.
+  - Reusable TypeScript core (`core/`) for `dns/`, the API and the web clients: validation, ECS model, output formatting, the single external-program wrapper (`core/runtime/exec.ts`), Node version guard. Roadmap: `docs/plans/ts-core.md`.
 - **DNS Infrastructure** ([`docs/ki/dns/`](dns/README.md)):
   - Layered encrypted DNS service (DoH & DoT) running on Debian with Caddy, dnsdist, Pi-hole FTL, and unbound.
   - Profile-based ad/tracker/malware filtering, EDNS Client Subnet (ECS) routing, dynamic DNS, automated TLS cert management, and hardening.
@@ -32,5 +32,5 @@ Refer to the [DNS Knowledge Index](dns/README.md) for detailed documentation:
 ## Core Module Structure
 
 Refer to the [Core Knowledge Index](core/README.md):
-1. [01. Shared core](core/01-shared-core.md) — runtime model, module map, `core/exec.ts` contract, tests.
+1. [01. Shared core](core/01-shared-core.md) — runtime model, module map, `core/runtime/exec.ts` contract, tests.
 

@@ -1,18 +1,18 @@
 #!/usr/bin/env node
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
+import { clientGroups } from '../../../core/pihole/db.ts';
 // show-profile.ts — one profile's links, names and Pi-hole group
 // (ports show-profile.sh; prints secrets — keep output local).
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { parseEnvFile } from '../../../core/config.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { parseEnvFile } from '../../../core/runtime/config.ts';
+import { readIfExists } from '../../../core/runtime/fsx.ts';
 import {
   luaField,
   parseUsersLua,
   resolveUser,
-} from '../../../core/data/users.ts';
-import { readIfExists } from '../../../core/fsx.ts';
-import { clientGroups } from '../../../core/pihole/db.ts';
+} from '../../../core/users/users.ts';
 
 const USAGE = 'usage: show-profile.sh <user> <profile>';
 

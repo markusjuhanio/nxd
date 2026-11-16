@@ -4,19 +4,19 @@
 // quotas, then add-profile in-process (stdout captured — only the first
 // 4 lines reach our stdout like `| head -n 4`, its exit code masked by
 // the pipeline) and the optional rate limit.
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 import type { AddProfileDeps } from './add-profile.ts';
 
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { findAccount } from '../../../core/data/accounts.ts';
-import { accountRowStats } from '../../../core/data/users.ts';
-import { readIfExists } from '../../../core/fsx.ts';
+import { findAccount } from '../../../core/accounts/accounts.ts';
 import {
   bashTestInt,
   validQps,
   validUserName,
 } from '../../../core/pure/validate.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { readIfExists } from '../../../core/runtime/fsx.ts';
+import { accountRowStats } from '../../../core/users/users.ts';
 import { addProfile } from './add-profile.ts';
 import { main as rateLimitMain } from './rate-limit.ts';
 

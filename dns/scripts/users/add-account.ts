@@ -5,14 +5,18 @@
 import { randomBytes } from 'node:crypto';
 import { chmodSync, writeFileSync } from 'node:fs';
 
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { appendAccountRow } from '../../../core/data/accounts.ts';
-import { applyLimit } from '../../../core/data/limits.ts';
-import { atomicRewrite, isFile, readIfExists } from '../../../core/fsx.ts';
+import { appendAccountRow } from '../../../core/accounts/accounts.ts';
+import { applyLimit } from '../../../core/dnsdist/limits.ts';
 import { validAccountId } from '../../../core/pure/validate.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import {
+  atomicRewrite,
+  isFile,
+  readIfExists,
+} from '../../../core/runtime/fsx.ts';
 
 const USAGE = 'usage: add-account.sh <contact-email> [id]';
 // add-account.sh:10 — ERE ^[^[:space:]"\\]+@[^[^:space:]"\\]+$; POSIX

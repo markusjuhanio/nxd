@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
+import { statsDrop } from '../../../core/dnsdist/stats.ts';
 // set-stats.ts — turn a user's daily usage counts on/off (ports
 // set-stats.sh; set -e). off also deletes the stored historical rows.
-import { isMainModule, runEntry } from '../../../core/cli.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { atomicRewrite, readIfExists } from '../../../core/runtime/fsx.ts';
 import {
   parseUsersLua,
   resolveUser,
   setStatsFlag,
-} from '../../../core/data/users.ts';
-import { atomicRewrite, readIfExists } from '../../../core/fsx.ts';
-import { statsDrop } from '../../../core/stats.ts';
+} from '../../../core/users/users.ts';
 
 const USAGE = 'usage: set-stats.sh <user> on|off';
 

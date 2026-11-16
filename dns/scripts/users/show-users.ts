@@ -1,19 +1,19 @@
 #!/usr/bin/env node
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-// show-users.ts — accounts, users, profiles, ECS addresses and rate limits
-// (ports show-users.sh; no secrets shown).
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { limitValue, parseLimitsLua } from '../../../core/data/limits.ts';
-import { parseUsersLua } from '../../../core/data/users.ts';
-import { readIfExists } from '../../../core/fsx.ts';
+import { limitValue, parseLimitsLua } from '../../../core/dnsdist/limits.ts';
 import {
   cmpStr,
   compareVersion,
   padRight,
   readFields,
 } from '../../../core/pure/format.ts';
+// show-users.ts — accounts, users, profiles, ECS addresses and rate limits
+// (ports show-users.sh; no secrets shown).
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { readIfExists } from '../../../core/runtime/fsx.ts';
+import { parseUsersLua } from '../../../core/users/users.ts';
 
 interface Row {
   acct: string;

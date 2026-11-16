@@ -7,13 +7,13 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Io } from '../cli.ts';
-import type { ServerContext } from '../context.ts';
+import type { Io } from '../runtime/cli.ts';
+import type { ServerContext } from '../runtime/context.ts';
 
-import { bin } from '../bin.ts';
-import { pipe, run } from '../exec.ts';
-import { isFile, readIfExists, rmForce } from '../fsx.ts';
 import { cmpStr, isoLocal } from '../pure/format.ts';
+import { bin } from '../runtime/bin.ts';
+import { pipe, run } from '../runtime/exec.ts';
+import { isFile, readIfExists, rmForce } from '../runtime/fsx.ts';
 
 // file-check.sh:11 — awk '{h=$1; $1=""; sub(/^ /,""); print $0 "\t" h}'
 // (the \t inside the awk string literal is what awk turns into a tab).

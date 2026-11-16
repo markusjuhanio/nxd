@@ -1,4 +1,4 @@
-## [2026-11-16 10:12] [nxd] [main] TS core regroup S7b: plan approved
+## [2026-11-16 11:58] [nxd] [main] TS core regroup S7b: implemented
 
 **Objective & Rationale**: Owner asked whether `core/` is logically structured before the remaining ts-core migration steps; review found logic grouped by file kind, not topic (dnsdist's Lua readers in `data/`, restart in `dnsdist.ts`, stats in `checks/`+top level; profile code split across `data/users.ts`, `profile.ts`, and entry-point bodies). Decided to regroup `core/` into Angular-style feature folders as a new step S7b before S8. Plan: `.agents/plans/2026-11-16-s7b-core-regroup.md` (plan-review 2 rounds; owner-approved).
 
@@ -11,29 +11,33 @@
 - Plan review #1: 4 findings fixed (isMainModule test relative-path body edit, missed doc citations, test-path grep, test-title uniqueness check); review #2: 3 low fixed.
 - Owner decision recorded: old copies of moved files stay in `/opt/nxd/core/` (deploy never deletes, `deploy.sh:85`) and are removed at the S11 TS deploy; roadmap S7b row added to `docs/plans/ts-core.md` (`9f43948`, pushed).
 - Change review on the roadmap row: 1 low citation fixed, round 2 clean.
+- Implemented: 16 `git mv` source moves + 8 test moves/5 splits; import codemod over 43 entry points (283 specifiers); eslint import-sort reordered + moved file-header comments inside a few import blocks; `isMainModule` relative path fixed for deeper dir.
+- Change review #1: 1 low (`ts-core.md` script tables kept `data/*` shorthand → renamed to new folders, verified against each entry's real imports) + 1 style (`own-domains.ts` header comment below an import → moved back); review #2: no findings.
 
 **Evidence**:
-- Verified: `check-plan.sh` → `plan ok`; plan reviews and change review reports in `.agents/reports/`; `9f43948` pushed — `git status -sb` clean this session.
+- Verified: `check-plan.sh` → `plan ok`; plan reviews and change review reports in `.agents/reports/`; `9f43948` pushed.
 - Verified (owner): import check `imports ok: 43` on the current tree at HEAD before the move (session command output).
-- Unverified: post-move `tsc`/`eslint`/`prettier`/`node --test` and server import check — run during implementation.
+- Verified post-move: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test` 245/245 (baseline 245, titles unique); `node --check` all `.ts`; local import smoke `imports ok: 43`; `git status` 97 files, only this task's; staged diff = renames + import/comment lines only; old-path grep hits only history/plan Q&A.
+- Unverified: server — owner runs deploy + 5 guided steps after push (incl. deployed import check, may exceed 43 while stale copies remain).
 
 **Execution Rules**: move files with `git mv`; only import lines and path comments change; test titles must stay identical and unique; stale server copies are removed at S11, not by hand.
 
 **Current Status / TODOs**:
 - [x] Structure review, plan written, plan-review 2 rounds, owner approval
 - [x] S7b row + S11 stale-copy decision in `docs/plans/ts-core.md` — committed `9f43948`, pushed
-- [ ] Implement S7b per `.agents/plans/2026-11-16-s7b-core-regroup.md` (moves, imports, docs, local checks)
+- [x] Implement S7b per `.agents/plans/2026-11-16-s7b-core-regroup.md` (moves, imports, docs, local checks, change review clean)
+- [ ] Commit + push
 - [ ] Owner: deploy + 5 guided server steps after push
 
 **Blockers**: None
 
-**Files Modified**: docs/plans/ts-core.md, docs/work-log.md
+**Files Modified**: 97 files — 16 core moves into `runtime/ dnsdist/ accounts/ users/ profiles/`; import/comment edits in all core files + 43 `dns/scripts/**.ts` + `tests/`; test layout mirrors source (`tests/core/<topic>/`); docs: `ts-core.md`, `pre-vps-backlog.md`, `ki/{conventions,README,core/README,core/01-shared-core,dns/05,dns/06}.md`, `manual/06-technologies.md`, `work-log.md`
 **Plan**: `.agents/plans/2026-11-16-s7b-core-regroup.md`
-**Git Context**: `9f43948` add s7b core regroup row to migration plan (pushed)
+**Git Context**: `9f43948` add s7b core regroup row to migration plan (pushed); S7b implementation staged, uncommitted
 
-**Verification Status**: N/A
-**Pushed**: With this commit
-**Deployed**: Not needed
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
 **Status**: In progress
 
 ## [2026-11-16 09:13] [nxd] [main] TS migration S7: profile lifecycle

@@ -1,19 +1,19 @@
 #!/usr/bin/env node
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
+import { limitValue, parseLimitsLua } from '../../../core/dnsdist/limits.ts';
+import { clientGroups } from '../../../core/pihole/db.ts';
+import { padRight } from '../../../core/pure/format.ts';
 // show-user.ts — one user's account, limits, profiles and Pi-hole groups
 // (ports show-user.sh).
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { limitValue, parseLimitsLua } from '../../../core/data/limits.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { readIfExists } from '../../../core/runtime/fsx.ts';
 import {
   luaField,
   parseUsersLua,
   resolveUser,
-} from '../../../core/data/users.ts';
-import { readIfExists } from '../../../core/fsx.ts';
-import { clientGroups } from '../../../core/pihole/db.ts';
-import { padRight } from '../../../core/pure/format.ts';
+} from '../../../core/users/users.ts';
 
 const USAGE = 'usage: show-user.sh <user>';
 

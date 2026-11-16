@@ -4,19 +4,19 @@ domain: core
 category: architecture
 tags: [typescript, node, exec, validate, format]
 related_files:
-  - core/exec.ts
-  - core/node.ts
-  - core/cli.ts
-  - core/context.ts
-  - core/dnsdist.ts
-  - core/profile.ts
-  - core/elevate.ts
-  - core/bin.ts
-  - core/config.ts
-  - core/fsx.ts
-  - core/stats.ts
+  - core/runtime/exec.ts
+  - core/runtime/node.ts
+  - core/runtime/cli.ts
+  - core/runtime/context.ts
+  - core/profiles/mobileconfig.ts
+  - core/runtime/elevate.ts
+  - core/runtime/bin.ts
+  - core/runtime/config.ts
+  - core/runtime/fsx.ts
+  - core/dnsdist/
+  - core/accounts/
+  - core/users/
   - core/checks/
-  - core/data/
   - core/pihole/
   - core/pure/validate.ts
   - core/pure/model.ts
@@ -38,7 +38,7 @@ Extends `docs/ki/conventions.md` → Rules (the TS rule) and → Repo checklist 
 
 - TypeScript run directly by Node 26 type stripping — no build, no `dist/`; erasable syntax only (no `enum`, runtime `namespace`, parameter properties, import aliases). `tsconfig.json`: `strict`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `module`/`moduleResolution: nodenext`, `noEmit`, `allowImportingTsExtensions`.
 - Run time uses `node:` built-ins only; no runtime dependencies, no `node_modules` on the server. `typescript` + `@types/node` + the lint/format tooling (Prettier, ESLint — conventions.md → Rules) are Mac-only devDependencies.
-- Node major pin (26) lives in `package.json` engines, `.node-version`, `core/node.ts` (`NODE_MAJOR`), `dns/apt/nodejs.list` (`node_26.x`) and docs — change together (Repo checklist).
+- Node major pin (26) lives in `package.json` engines, `.node-version`, `core/runtime/node.ts` (`NODE_MAJOR`), `dns/apt/nodejs.list` (`node_26.x`) and docs — change together (Repo checklist).
 - Entry points are thin `.ts` files under `dns/scripts/**` (`core/` later serves `api/`): shebang `#!/usr/bin/env node` (works on Mac fnm and server `/usr/bin/node`), executable, then the main-module guard + `runEntry` preamble:
 
   ```ts
@@ -47,42 +47,51 @@ Extends `docs/ki/conventions.md` → Rules (the TS rule) and → Repo checklist 
   }
   ```
 
-  `runEntry` (`core/cli.ts`) runs `assertNodeMajor()`, sudo re-exec via `core/elevate.ts` when `needsRoot` and euid ≠ 0, then `main(serverContext, argv.slice(2), stdio)` → `process.exit(code)`; a thrown error prints `err.message` to stderr and exits 1 (messages stay lowercase). `isMainModule` compares realpaths so the `/usr/local/bin` symlink form counts; the guard keeps `main` importable by tests without running the command. `commands` is the one `needsRoot: false` command (no EUID check in `commands.sh`).
+  `runEntry` (`core/runtime/cli.ts`) runs `assertNodeMajor()`, sudo re-exec via `core/runtime/elevate.ts` when `needsRoot` and euid ≠ 0, then `main(serverContext, argv.slice(2), stdio)` → `process.exit(code)`; a thrown error prints `err.message` to stderr and exits 1 (messages stay lowercase). `isMainModule` compares realpaths so the `/usr/local/bin` symlink form counts; the guard keeps `main` importable by tests without running the command. `commands` is the one `needsRoot: false` command (no EUID check in `commands.sh`).
 - Deployment (S1b): `dns/manifest` copies `core/` → `/opt/nxd/core/` and `package.json` → `/opt/nxd/package.json`; the `"type": "module"` marker must sit at `/opt/nxd/` so deployed `.ts` files resolve as ESM. `deploy` pre-flight runs `node --check` on `.ts` under `dns/`+`core/` and checks the Node major against `engines`.
 - `core/pure/` has no `node:` imports — safe for the browser clients and the API.
+
+## Layout
+
+- `runtime/` — how a command runs (entry-point preamble, context, exec, bin, elevation, fs helpers, Node guard, env-file parsing); no business knowledge.
+- `pure/` — no `node:` imports; safe for the browser clients and the API.
+- One folder per server program it controls and the files that program reads or writes: `dnsdist/` (dnsdist service + `limits.lua`, `debug.lua`, `safesearch.lua`, `ratelimit.stats`, `/var/lib/nxd-stats`), `pihole/` (REST API, gravity.db, own-domain rules).
+- One folder per business record: `accounts/` (accounts.lua), `users/` (users.lua), `profiles/` (mobileconfig render + uuid state). `users.lua` is a business record even though dnsdist reads it.
+- `checks/` — helpers for `check`, `details` and `live` (check window, file-check snapshot/diff; later gravity, ports, probes, machine, iptag, backup status).
+- Tests mirror the core path under `tests/core/` (`core/dnsdist/limits.ts` → `tests/core/dnsdist/limits.test.ts`); they are not deployed, so they cannot sit next to the sources.
 
 ## Modules
 
 | File | Contents | Ported from |
 |---|---|---|
+| `core/runtime/node.ts` | `NODE_MAJOR`, `nodeMajorOk`, `assertNodeMajor` | ts-core.md → Node: install and pin |
+| `core/runtime/context.ts` | `ServerContext` (all server paths + `nowMs`/`runner` test hooks) and the production `serverContext` | S2 commands' hardcoded paths; S4a `safesearch-update.sh:6`; S4b `ovh-dyn.sh:4,8`; S4c `sync-dnsdist-cert.sh:6-7`; S4d `update-profile.sh:14-15,79`; S4e `update-caddy.sh:25`; S5 `rate-limit.sh`/`debug-user.sh`/`public-page.sh`/`build-public-page.sh` paths (`dnsdistConf`, `publicBuiltDir`, `publicFontsDir`, `publicPageTemplate`); S6 `pihole-client.sh:8` (`piholeApiPass`) |
+| `core/runtime/config.ts` | `parseEnvFile` — `KEY=VALUE` subset of `KEY=value` env files | `dns/config.env`, `/etc/ovh-dynhost.env`, `/etc/caddy/ovh.env` readers |
+| `core/runtime/exec.ts` | the only way root code starts external programs: `run`, `pipe`, `stream`, `ExecError`, injectable `Runner` (tests fake children) | contract: `docs/plans/ts-core.md` → exec.ts API |
+| `core/runtime/bin.ts` | `bin` — absolute paths of external programs (`/usr/bin/{grep,journalctl,pihole-FTL,sudo,tail}` S2-verified; S3 adds `awk`, `caddy`, `find`, `sha256sum`, `xargs`; S4a adds `dig`; S4b adds `getent`, `ip`, `logger`, `ping`; S4c adds `chown`, `install`, `systemctl`; S4d adds `openssl` — same merged-`/usr` class; S4e adds `cp`, `xcaddy` — `/usr/bin/cp` and `/home/markus/go/bin/xcaddy`, owner `command -v` 2026-11-15; S5 adds `dnsdist` — `/usr/bin/dnsdist`, owner `command -v` 2026-11-15; S6 adds `pihole` — `/usr/local/bin/pihole`, the reloadlists/gravity CLI already used by `dns/cron/nxd:8`), verified on `mini` | PATH lookups in the bash originals |
+| `core/runtime/elevate.ts` | `elevate()` — re-exec `process.execPath <resolved entry> <args>` under `sudo` | bash `[ "$EUID" -eq 0 ] \|\| exec sudo "$0" "$@"` |
+| `core/runtime/cli.ts` | `Io` (incl. `tty` = bash `[ -t 1 ]`, `in` = bash stdin for `read`), `stdio`, `Main`, `ConfirmResult`, `confirm` (`read -r -p` + `^[yY]([eE][sS])?$`; three outcomes — `yes`/`no`/`eof`, the last reproducing the bash read failure under `set -e`), `confirmPartial` (same read+regex for scripts WITHOUT `set -e` — `del-user.sh:12-13`: EOF keeps partial input, empty prints `cancelled`, bare `y` proceeds), `isMainModule`, `runEntry` — the entry-point preamble every command copies | ts-core.md entry-point pattern; `allow-domain.sh:14-15`, `del-account.sh:17-18`, `del-user.sh:12-13` |
+| `core/runtime/fsx.ts` | `isFile`/`isReadableFile`/`readIfExists` — bash `[ -f ]`, `[ -r ]`, tolerant reads; S3: `atomicWrite` (mktemp+chmod+mv), `rmForce` (`rm -f`, reports the failure reason); S5: `atomicRewrite` (sed `-i` parity — temp file + chown/chmod of the original + rename, keeps owner/mode) | `show-accounts.sh` `-f` check etc.; `public-stats.sh:23-26`, `update-check.sh:19-21`, `trim-caddy-log.sh:11`; `set-stats.sh:13,15`, `set-quota.sh:20`, `add-account.sh:29-30` |
 | `core/pure/validate.ts` | `validName`, `validUserId`, `validRateLimitTarget`, `validAccountId`, `validUserName`, `validQps`, `bashTestInt`, `parseDebugMinutes`, `parseOwnDomain`, `parseEcsAddress` | `resolve-user.inc`, `add-profile.sh`, `add-account.sh`, `add-user.sh`, `rate-limit.sh`, `set-quota.sh`, `debug-user.sh`, `own-domains.inc`, `who-ecs.sh` (each function cites its line) |
 | `core/pure/model.ts` | types `Account`, `User`, `Profile`, `Limit`; ECS numbering: `ecsParts`, `ecsUserNumber`, `ecsXYOfUserNumber`, `nextUserEcsXY`, `nextProfileOctet` (cap `ECS_MAX_USERS` = 33·254 = 8382, `ECS_MAX_PROFILES` = 254) | `add-account.sh`, `add-profile.sh`, `add-user.sh`, `rate-limit.sh`, `set-stats.sh` |
 | `core/pure/format.ts` | `fmt` (thousands), `kfmt`, `pl`, `ago`, `padLeft`, `padRight`; S2 additions: `localYmd`/`localHm`/`localYmdHms`, `daysAgoYmd` (GNU `date -d "N days ago"` = now − N·86400 s), `compareVersion` (`sort -V` approximation), `cmpStr` (C-locale `sort`), `readFields` (bash `read` splitting); S3 additions: `isoLocal` (`date -Is`), `awkG6` (awk `%.6g`) | `check-details.sh`, `usage.sh`, `check-all.sh`, `check-since.inc`, `stats.inc`, `reset-logs.sh`, `file-check.sh`, `public-stats.sh` (each function cites its line) |
-| `core/exec.ts` | the only way root code starts external programs: `run`, `pipe`, `stream`, `ExecError`, injectable `Runner` (tests fake children) | contract: `docs/plans/ts-core.md` → exec.ts API |
-| `core/node.ts` | `NODE_MAJOR`, `nodeMajorOk`, `assertNodeMajor` | ts-core.md → Node: install and pin |
-| `core/cli.ts` | `Io` (incl. `tty` = bash `[ -t 1 ]`, `in` = bash stdin for `read`), `stdio`, `Main`, `ConfirmResult`, `confirm` (`read -r -p` + `^[yY]([eE][sS])?$`; three outcomes — `yes`/`no`/`eof`, the last reproducing the bash read failure under `set -e`), `confirmPartial` (same read+regex for scripts WITHOUT `set -e` — `del-user.sh:12-13`: EOF keeps partial input, empty prints `cancelled`, bare `y` proceeds), `isMainModule`, `runEntry` — the entry-point preamble every command copies | ts-core.md entry-point pattern; `allow-domain.sh:14-15`, `del-account.sh:17-18`, `del-user.sh:12-13` |
-| `core/context.ts` | `ServerContext` (all server paths + `nowMs`/`runner` test hooks) and the production `serverContext` | S2 commands' hardcoded paths; S4a `safesearch-update.sh:6`; S4b `ovh-dyn.sh:4,8`; S4c `sync-dnsdist-cert.sh:6-7`; S4d `update-profile.sh:14-15,79`; S4e `update-caddy.sh:25`; S5 `rate-limit.sh`/`debug-user.sh`/`public-page.sh`/`build-public-page.sh` paths (`dnsdistConf`, `publicBuiltDir`, `publicFontsDir`, `publicPageTemplate`); S6 `pihole-client.sh:8` (`piholeApiPass`) |
-| `core/dnsdist.ts` | `restartDnsdist` — `systemctl restart dnsdist`; `checkDnsdistConfig` — `sudo -u _dnsdist dnsdist --check-config -C dnsdistConf`; `checkDnsdistConfigRoot` — the same check BARE as root for the lifecycle commands (`add-profile.sh:63`, `del-profile.sh:23`, `rotate-doh-path.sh:18`, `rotate-dot-name.sh:19`) | `sync-dnsdist-cert.sh:12`, `rate-limit.sh:52,57`, S7 lifecycle `.sh` files |
-| `core/profile.ts` | `profileId`, `profileTitle`, `renderMobileconfig`, `profileUuids`, `updateProfile` — iOS `.mobileconfig` render + `openssl smime` sign + `install` + uuid state | `update-profile.sh:26-83` |
-| `core/elevate.ts` | `elevate()` — re-exec `process.execPath <resolved entry> <args>` under `sudo` | bash `[ "$EUID" -eq 0 ] \|\| exec sudo "$0" "$@"` |
-| `core/bin.ts` | `bin` — absolute paths of external programs (`/usr/bin/{grep,journalctl,pihole-FTL,sudo,tail}` S2-verified; S3 adds `awk`, `caddy`, `find`, `sha256sum`, `xargs`; S4a adds `dig`; S4b adds `getent`, `ip`, `logger`, `ping`; S4c adds `chown`, `install`, `systemctl`; S4d adds `openssl` — same merged-`/usr` class; S4e adds `cp`, `xcaddy` — `/usr/bin/cp` and `/home/markus/go/bin/xcaddy`, owner `command -v` 2026-11-15; S5 adds `dnsdist` — `/usr/bin/dnsdist`, owner `command -v` 2026-11-15; S6 adds `pihole` — `/usr/local/bin/pihole`, the reloadlists/gravity CLI already used by `dns/cron/nxd:8`), verified on `mini` | PATH lookups in the bash originals |
-| `core/config.ts` | `parseEnvFile` — `KEY=VALUE` subset of `KEY=value` env files | `dns/config.env`, `/etc/ovh-dynhost.env`, `/etc/caddy/ovh.env` readers |
-| `core/fsx.ts` | `isFile`/`isReadableFile`/`readIfExists` — bash `[ -f ]`, `[ -r ]`, tolerant reads; S3: `atomicWrite` (mktemp+chmod+mv), `rmForce` (`rm -f`, reports the failure reason); S5: `atomicRewrite` (sed `-i` parity — temp file + chown/chmod of the original + rename, keeps owner/mode) | `show-accounts.sh` `-f` check etc.; `public-stats.sh:23-26`, `update-check.sh:19-21`, `trim-caddy-log.sh:11`; `set-stats.sh:13,15`, `set-quota.sh:20`, `add-account.sh:29-30` |
-| `core/stats.ts` | `statsDayFiles`, `statsSum` — daily `/var/lib/nxd-stats/*.stats` aggregation; S3: `isStatsDayName`/`isStatsGlobName` (name matchers), `statsAllTime` (`cat` glob + single awk stream), `trimStats` (90-day retention); S5: `statsDrop` (drop a user's rows from past days' files, today untouched) | `stats.inc` read side (`usage.sh`); `public-stats.sh:12,21`, `trim-stats.sh:7-14`; `stats.inc:20-27` (`set-stats.sh:17`) |
-| `core/checks/since.ts` | `checkSince` — check-window start from `/etc/check-reset` | `check-since.inc` |
-| `core/checks/ratelimit.ts` | `readRatelimit` — `/run/dnsdist/ratelimit.stats` key=value parsing + totals | `ratelimit.inc` read side (`usage.sh`) |
-| `core/checks/files.ts` | `snapshot` (find\|xargs\|sha256sum\|awk + find `-printf` pipelines), `diffSnapshots` (awk `-F'\t'` compare), `fileCheck` (accept/check/report cycle) | `file-check.sh:9-42` |
-| `core/data/users.ts` | `luaField`, `parseUsersLua`, `acctLines`, `accountRowStats`, `userProfilePairs`, `resolveUser`; S5: `setStatsFlag` (strip/re-add `stats=false` on a user's rows); S7: `profileRowNeedle`, `firstProfileRowLine`, `deleteProfileRows`, `replaceProfileField`, `insertProfileRow` (the `ROWRE` grep/sed row surgery of the lifecycle commands) | `users.lua` grep/sed readers, `resolve-user.inc`, `update-all-profiles.sh:4-5`, `set-stats.sh:13,15`, `set-quota.sh:16-17`, `del-profile.sh:14-22`, `rotate-*.sh`, `add-profile.sh:19,61` |
-| `core/data/accounts.ts` | `AccountFields`, `accountIds`, `findAccount`; S5: `setQuotaLimits` (rewrite one account row's quotas), `appendAccountRow` (`$d` + printf row) | `accounts.lua` readers; `set-quota.sh:20`, `add-account.sh:29-30` |
-| `core/data/limits.ts` | `parseLimitsLua`, `limitValue` (absent/empty = "no limit"); S5: `renderLimitsLua` (sorted `key = v,` / `["@k"] = v,` writer), `applyLimit` (existence check → .bak → mktemp+install 640 root:_dnsdist → check-config/restore → `_ip` restart; shared by rate-limit and add-account) | `rate-limit.sh:19-21` sed readers; `rate-limit.sh:32-57`, `add-account.sh:32` |
-| `core/data/debug.ts` | `parseDebugLua` → `Map<user, expiryEpoch>`; S5: `debugEntries` (ordered `[user, epochText]` pairs, duplicates kept), `renderDebugLua` | `debug-user.sh`/`debug-log.sh` debug.lua format; `debug-user.sh:28-35` |
-| `core/data/safesearch.ts` | `SAFE_TARGETS`, `resolveSafeSearchIps` (dig A/AAAA via local unbound, IP filter + `sort -u`), `renderSafeSearchLua` | `safesearch-update.sh:7-22` |
+| `core/dnsdist/dnsdist.ts` | `restartDnsdist` — `systemctl restart dnsdist`; `checkDnsdistConfig` — `sudo -u _dnsdist dnsdist --check-config -C dnsdistConf`; `checkDnsdistConfigRoot` — the same check BARE as root for the lifecycle commands (`add-profile.sh:63`, `del-profile.sh:23`, `rotate-doh-path.sh:18`, `rotate-dot-name.sh:19`) | `sync-dnsdist-cert.sh:12`, `rate-limit.sh:52,57`, S7 lifecycle `.sh` files |
+| `core/dnsdist/limits.ts` | `parseLimitsLua`, `limitValue` (absent/empty = "no limit"); S5: `renderLimitsLua` (sorted `key = v,` / `["@k"] = v,` writer), `applyLimit` (existence check → .bak → mktemp+install 640 root:_dnsdist → check-config/restore → `_ip` restart; shared by rate-limit and add-account) | `rate-limit.sh:19-21` sed readers; `rate-limit.sh:32-57`, `add-account.sh:32` |
+| `core/dnsdist/debug.ts` | `parseDebugLua` → `Map<user, expiryEpoch>`; S5: `debugEntries` (ordered `[user, epochText]` pairs, duplicates kept), `renderDebugLua` | `debug-user.sh`/`debug-log.sh` debug.lua format; `debug-user.sh:28-35` |
+| `core/dnsdist/safesearch.ts` | `SAFE_TARGETS`, `resolveSafeSearchIps` (dig A/AAAA via local unbound, IP filter + `sort -u`), `renderSafeSearchLua` | `safesearch-update.sh:7-22` |
+| `core/dnsdist/ratelimit.ts` | `readRatelimit` — `/run/dnsdist/ratelimit.stats` key=value parsing + totals | `ratelimit.inc` read side (`usage.sh`) |
+| `core/dnsdist/stats.ts` | `statsDayFiles`, `statsSum` — daily `/var/lib/nxd-stats/*.stats` aggregation; S3: `isStatsDayName`/`isStatsGlobName` (name matchers), `statsAllTime` (`cat` glob + single awk stream), `trimStats` (90-day retention); S5: `statsDrop` (drop a user's rows from past days' files, today untouched) | `stats.inc` read side (`usage.sh`); `public-stats.sh:12,21`, `trim-stats.sh:7-14`; `stats.inc:20-27` (`set-stats.sh:17`) |
 | `core/pihole/db.ts` | `piholeQuery` (`pihole-FTL sqlite3 …` argv per caller), `piholeExec` (same argv minus the sql argument — the statement goes to stdin, the `own_db <<SQL` heredoc form), `clientGroups` | `own-domains.inc:18`, `own-domains.inc:103-176` (S6 write side), `show-user.sh:19`, `show-profile.sh:19`, `who-ecs.sh:15` |
 | `core/pihole/own-domains.ts` | `resolveOwnTarget` (`own_args`), `ownList` (`own_list` + `own_show_name` display transform); write side: `ownIps`, `ownAdd`, `ownDel`, `ownHasGroups`, `ownDrop`, `ownLinkProfile` | `own-domains.inc:24-51,64,66-176,141-144` |
 | `core/pihole/api.ts` | `piApi` — Pi-hole REST client on `fetch` (v6 API `127.0.0.1:8080`): lazy `/auth` session from `context.piholeApiPass` (password only in the request body), `/groups` lookup, DELETE+POST `/clients`, `/auth` logout on `close`; `PiFetch` injectable for tests | `pihole-client.sh` (S6) |
 | `core/pihole/reload.ts` | `reloadLists` — `pihole reloadlists` with stdout discarded | `own-domains.inc` callers, `sync-pihole-clients.sh:18` |
+| `core/accounts/accounts.ts` | `AccountFields`, `accountIds`, `findAccount`; S5: `setQuotaLimits` (rewrite one account row's quotas), `appendAccountRow` (`$d` + printf row) | `accounts.lua` readers; `set-quota.sh:20`, `add-account.sh:29-30` |
+| `core/users/users.ts` | `luaField`, `parseUsersLua`, `acctLines`, `accountRowStats`, `userProfilePairs`, `resolveUser`; S5: `setStatsFlag` (strip/re-add `stats=false` on a user's rows); S7: `profileRowNeedle`, `firstProfileRowLine`, `deleteProfileRows`, `replaceProfileField`, `insertProfileRow` (the `ROWRE` grep/sed row surgery of the lifecycle commands) | `users.lua` grep/sed readers, `resolve-user.inc`, `update-all-profiles.sh:4-5`, `set-stats.sh:13,15`, `set-quota.sh:16-17`, `del-profile.sh:14-22`, `rotate-*.sh`, `add-profile.sh:19,61` |
+| `core/profiles/mobileconfig.ts` | `profileId`, `profileTitle`, `renderMobileconfig`, `profileUuids`, `updateProfile` — iOS `.mobileconfig` render + `openssl smime` sign + `install` + uuid state | `update-profile.sh:26-83` |
+| `core/checks/since.ts` | `checkSince` — check-window start from `/etc/check-reset` | `check-since.inc` |
+| `core/checks/files.ts` | `snapshot` (find\|xargs\|sha256sum\|awk + find `-printf` pipelines), `diffSnapshots` (awk `-F'\t'` compare), `fileCheck` (accept/check/report cycle) | `file-check.sh:9-42` |
 
-## `core/exec.ts` contract (summary — the plan file is authoritative)
+## `core/runtime/exec.ts` contract (summary — the plan file is authoritative)
 
 - `run(argv, opts) → Promise<RunResult>`; `pipe(stages, opts) → Promise<PipeResult>` (N stages, `stage[i].stdout → stage[i+1].stdin`); `stream(argv, opts) → StreamHandle` (sync, `onLine`, `killOnExit` default true).
 - argv arrays only; `argv[0]` whose lowercased basename ∈ {sh, bash, dash, zsh, ksh, fish, ash, csh, tcsh} is rejected outright, whatever the args — covers `-c`, script operands, stdin-fed shells (`bash`, `bash -s`), case variants (`BASH`) and option tricks. `allowShell: true` on run/pipe/stream opts is the explicit escape hatch — the only known need is running a pre-TS `deploy.sh` on rollback before S11. Launcher-wrapped forms (`env bash`, `sudo bash`) are not unwrapped — the convention ban plus review covers them.
@@ -92,4 +101,4 @@ Extends `docs/ki/conventions.md` → Rules (the TS rule) and → Repo checklist 
 
 ## Tests
 
-`tests/` at repo root (not deployed): `node --test` discovers `tests/**/*.test.ts`; `tests/core/pure/*` cite the bash line behind each expectation; `tests/core/exec.test.ts` injects a fake `Runner` (no real programs spawned). Local check commands: `docs/ki/conventions.md` → Local checks.
+`tests/` at repo root (not deployed): `node --test` discovers `tests/**/*.test.ts`; `tests/core/pure/*` cite the bash line behind each expectation; `tests/core/runtime/exec.test.ts` injects a fake `Runner` (no real programs spawned). Local check commands: `docs/ki/conventions.md` → Local checks.

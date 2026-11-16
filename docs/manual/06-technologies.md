@@ -571,7 +571,7 @@ Uudessa toteutuksessa dns/-skriptit kirjoitetaan TypeScriptiksi ja ajetaan Node.
 
 | Tiedosto | Tehtävä |
 |---|---|
-| `core/exec.ts` | ainoa tapa käynnistää ulkoisia komentoja: argv-taulukko ilman shelliä; salaisuudet menevät lapsiprosessin stdin:iin, eivät argv:iin eivätkä ympäristömuuttujiin |
+| `core/runtime/exec.ts` | ainoa tapa käynnistää ulkoisia komentoja: argv-taulukko ilman shelliä; salaisuudet menevät lapsiprosessin stdin:iin, eivät argv:iin eivätkä ympäristömuuttujiin |
 | `core/pure/validate.ts` | ainoa paikka syötteen tarkistukselle; samat säännöt kuin bash-versioissa, jotta skriptit, API ja asiakkaat eivät pääse eriytymään |
 
 **exec.ts.** Salaisuus ei koskaan näy komentorivillä — `ps` näyttäisi sen kaikille koneen käyttäjille:

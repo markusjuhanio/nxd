@@ -1,23 +1,23 @@
 #!/usr/bin/env node
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-// rate-limit.ts — per-user / per-account / per-IP query rate limits in
-// limits.lua (ports rate-limit.sh; no set -e — failures are tolerated).
-import { isMainModule, runEntry } from '../../../core/cli.ts';
 import {
   applyLimit,
   limitValue,
   parseLimitsLua,
-} from '../../../core/data/limits.ts';
-import { parseUsersLua, resolveUser } from '../../../core/data/users.ts';
-import { readIfExists } from '../../../core/fsx.ts';
+} from '../../../core/dnsdist/limits.ts';
 import { cmpStr } from '../../../core/pure/format.ts';
 import {
   bashTestInt,
   validQps,
   validRateLimitTarget,
 } from '../../../core/pure/validate.ts';
+// rate-limit.ts — per-user / per-account / per-IP query rate limits in
+// limits.lua (ports rate-limit.sh; no set -e — failures are tolerated).
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { readIfExists } from '../../../core/runtime/fsx.ts';
+import { parseUsersLua, resolveUser } from '../../../core/users/users.ts';
 
 // rate-limit.sh:26,28 — ${k/#_ip/ip}: prefix substitution, so _ip → ip
 // and _ipx → ipx alike.

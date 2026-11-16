@@ -7,17 +7,17 @@ import { writeFileSync } from 'node:fs';
 import { constants } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { bin } from '../../../core/bin.ts';
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { debugEntries, renderDebugLua } from '../../../core/data/debug.ts';
-import { parseUsersLua, resolveUser } from '../../../core/data/users.ts';
-import { ExecError, run } from '../../../core/exec.ts';
-import { readIfExists, rmForce } from '../../../core/fsx.ts';
+import { debugEntries, renderDebugLua } from '../../../core/dnsdist/debug.ts';
 import { localHm } from '../../../core/pure/format.ts';
 import { bashTestInt, parseDebugMinutes } from '../../../core/pure/validate.ts';
+import { bin } from '../../../core/runtime/bin.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { ExecError, run } from '../../../core/runtime/exec.ts';
+import { readIfExists, rmForce } from '../../../core/runtime/fsx.ts';
+import { parseUsersLua, resolveUser } from '../../../core/users/users.ts';
 
 const USAGE = 'usage: debug-user <user> [minutes|off]';
 

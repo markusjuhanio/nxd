@@ -1,0 +1,98 @@
+// core/runtime/context.ts — every server path in one object. Commands take a
+// ServerContext so tests run against a temp-dir copy; entry points never
+// construct one, they get serverContext from runEntry (core/runtime/cli.ts).
+import type { Runner } from './exec.ts';
+
+export interface ServerContext {
+  accountsLua: string;
+  adminAuditDir: string;
+  caddyAcmeDir: string;
+  caddyfile: string;
+  caddyLogDir: string;
+  caddyOvhEnv: string;
+  checkReset: string;
+  configEnv: string;
+  debugDir: string;
+  debugLua: string;
+  dnsdistConf: string;
+  dnsdistTlsDir: string;
+  fileCheckPaths: string[];
+  gravityDb: string;
+  limitsLua: string;
+  log2ramDir: string;
+  nowMs?: number; // test hook: fixes "now" for date-dependent commands
+  nxdPublicDir: string;
+  nxdUpdatesDir: string;
+  ovhDynhostEnv: string;
+  ovhDynLog: string;
+  piholeApiPass: string;
+  piholeVersions: string;
+  profileRoot: string;
+  profileStateDir: string;
+  publicBuiltDir: string;
+  publicFontsDir: string;
+  publicIndex: string;
+  publicPageTemplate: string;
+  ratelimitStats: string;
+  runner?: Runner; // test hook: fake child_process for exec.run/pipe/stream
+  safesearchLua: string;
+  statsDir: string;
+  usersLua: string;
+}
+
+export const serverContext: ServerContext = {
+  accountsLua: '/opt/nxd/dns/data/accounts.lua',
+  adminAuditDir: '/var/lib/admin-audit',
+  caddyAcmeDir:
+    '/var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory',
+  caddyfile: '/etc/caddy/Caddyfile',
+  caddyLogDir: '/var/log/caddy',
+  caddyOvhEnv: '/etc/caddy/ovh.env',
+  checkReset: '/etc/check-reset',
+  configEnv: '/opt/nxd/dns/config.env',
+  debugDir: '/run/nxd-debug',
+  debugLua: '/opt/nxd/dns/data/debug.lua',
+  dnsdistConf: '/etc/dnsdist/dnsdist.conf',
+  dnsdistTlsDir: '/etc/dnsdist/tls',
+  // file-check.sh:4 FC_PATHS default — env overrides are not ported (the
+  // root tool must not be steered by env); tests set ctx.fileCheckPaths.
+  fileCheckPaths: [
+    '/etc/ssh',
+    '/etc/caddy',
+    '/opt/nxd/dns',
+    '/opt/nxd/core',
+    '/opt/nxd/package.json',
+    '/usr/local/sbin',
+    '/usr/local/bin',
+    '/etc/systemd/system',
+    '/etc/sudoers',
+    '/etc/sudoers.d',
+    '/etc/ufw',
+    '/etc/dnsdist',
+    '/etc/unbound',
+    '/etc/wireguard',
+    '/var/spool/cron/crontabs',
+    '/etc/logrotate.d/pihole',
+    '/etc/logrotate.d/admin-audit',
+    '/etc/ovh-dynhost.env',
+  ],
+  gravityDb: '/etc/pihole/gravity.db',
+  limitsLua: '/opt/nxd/dns/data/limits.lua',
+  log2ramDir: '/var/hdd.log',
+  nxdPublicDir: '/run/nxd-public',
+  nxdUpdatesDir: '/var/lib/nxd-updates',
+  ovhDynhostEnv: '/etc/ovh-dynhost.env',
+  ovhDynLog: '/var/log/ovh-dyn.log',
+  piholeApiPass: '/opt/nxd/dns/data/pihole-api.pass',
+  piholeVersions: '/etc/pihole/versions',
+  profileRoot: '/srv/profile',
+  profileStateDir: '/opt/nxd/dns/data/profiles',
+  publicBuiltDir: '/srv/public-built',
+  publicFontsDir: '/opt/nxd/dns/public/fonts',
+  publicIndex: '/srv/public-root/index.html',
+  publicPageTemplate: '/opt/nxd/dns/scripts/system/public-page.template.html',
+  ratelimitStats: '/run/dnsdist/ratelimit.stats',
+  safesearchLua: '/opt/nxd/dns/data/safesearch.lua',
+  statsDir: '/var/lib/nxd-stats',
+  usersLua: '/opt/nxd/dns/data/users.lua',
+};

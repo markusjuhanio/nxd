@@ -6,14 +6,14 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { bin } from '../../../core/bin.ts';
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { run } from '../../../core/exec.ts';
-import { rmForce } from '../../../core/fsx.ts';
 import { cmpStr } from '../../../core/pure/format.ts';
+import { bin } from '../../../core/runtime/bin.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { run } from '../../../core/runtime/exec.ts';
+import { rmForce } from '../../../core/runtime/fsx.ts';
 
 export const main = async (
   ctx: ServerContext,

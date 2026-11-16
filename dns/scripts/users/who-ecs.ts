@@ -3,15 +3,15 @@
 // Pi-hole groups (ports who-ecs.sh).
 import { constants } from 'node:os';
 
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { luaField } from '../../../core/data/users.ts';
-import { ExecError } from '../../../core/exec.ts';
-import { readIfExists } from '../../../core/fsx.ts';
 import { clientGroups } from '../../../core/pihole/db.ts';
 import { parseEcsAddress } from '../../../core/pure/validate.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { ExecError } from '../../../core/runtime/exec.ts';
+import { readIfExists } from '../../../core/runtime/fsx.ts';
+import { luaField } from '../../../core/users/users.ts';
 
 const USAGE = 'usage: who-ecs.sh <ip>[/32]';
 

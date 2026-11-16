@@ -26,11 +26,11 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 
-import type { Io } from '../core/cli.ts';
-import type { ServerContext } from '../core/context.ts';
-import type { Runner, SpawnedChild } from '../core/exec.ts';
+import type { Io } from '../core/runtime/cli.ts';
+import type { ServerContext } from '../core/runtime/context.ts';
+import type { Runner, SpawnedChild } from '../core/runtime/exec.ts';
 
-import { bin } from '../core/bin.ts';
+import { bin } from '../core/runtime/bin.ts';
 
 export class FakeChild extends EventEmitter {
   exit(code: number | null, signal: NodeJS.Signals | null = null): void {

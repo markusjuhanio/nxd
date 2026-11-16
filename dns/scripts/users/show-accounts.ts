@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
+import { accountIds, findAccount } from '../../../core/accounts/accounts.ts';
+import { limitValue, parseLimitsLua } from '../../../core/dnsdist/limits.ts';
+import { padRight } from '../../../core/pure/format.ts';
 // show-accounts.ts — all accounts: usage, limits, contact
 // (ports show-accounts.sh; contact on its own line for phone terminals).
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { accountIds, findAccount } from '../../../core/data/accounts.ts';
-import { limitValue, parseLimitsLua } from '../../../core/data/limits.ts';
-import { accountRowStats } from '../../../core/data/users.ts';
-import { isFile, readIfExists } from '../../../core/fsx.ts';
-import { padRight } from '../../../core/pure/format.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { isFile, readIfExists } from '../../../core/runtime/fsx.ts';
+import { accountRowStats } from '../../../core/users/users.ts';
 
 export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
   // show-accounts.sh:8 — [ -f "$A" ] || "no accounts"

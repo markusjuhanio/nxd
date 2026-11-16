@@ -4,16 +4,16 @@
 // local unbound and atomically replaces data/safesearch.lua only when the
 // sorted addresses change, so file-check stays quiet; a failed lookup
 // keeps the old file.
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { isMainModule, runEntry } from '../../../core/cli.ts';
 import {
   renderSafeSearchLua,
   resolveSafeSearchIps,
   SAFE_TARGETS,
-} from '../../../core/data/safesearch.ts';
-import { atomicWrite, readIfExists } from '../../../core/fsx.ts';
+} from '../../../core/dnsdist/safesearch.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { atomicWrite, readIfExists } from '../../../core/runtime/fsx.ts';
 
 export const main = async (
   ctx: ServerContext,

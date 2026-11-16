@@ -1,18 +1,18 @@
 #!/usr/bin/env node
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-// set-quota.ts — user/profile limits of an account (ports set-quota.sh;
-// set -e). Refuses limits below current usage.
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { setQuotaLimits } from '../../../core/data/accounts.ts';
-import { accountRowStats } from '../../../core/data/users.ts';
-import { atomicRewrite, readIfExists } from '../../../core/fsx.ts';
+import { setQuotaLimits } from '../../../core/accounts/accounts.ts';
 import {
   bashTestInt,
   validName,
   validQps,
 } from '../../../core/pure/validate.ts';
+// set-quota.ts — user/profile limits of an account (ports set-quota.sh;
+// set -e). Refuses limits below current usage.
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { atomicRewrite, readIfExists } from '../../../core/runtime/fsx.ts';
+import { accountRowStats } from '../../../core/users/users.ts';
 
 const USAGE = 'usage: set-quota.sh <account> <max-users> <max-profiles>';
 

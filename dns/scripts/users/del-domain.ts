@@ -3,13 +3,13 @@
 // (ports del-domain.sh; set -e).
 import { constants } from 'node:os';
 
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { ExecError } from '../../../core/exec.ts';
 import { ownDel, resolveOwnTarget } from '../../../core/pihole/own-domains.ts';
 import { reloadLists } from '../../../core/pihole/reload.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { ExecError } from '../../../core/runtime/exec.ts';
 
 const USAGE =
   'usage: del-domain <user> <profile|all> <domain>  or  @<account> <domain>';

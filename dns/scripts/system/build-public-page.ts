@@ -13,15 +13,15 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { bin } from '../../../core/bin.ts';
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { parseEnvFile } from '../../../core/config.ts';
-import { parseUsersLua, resolveUser } from '../../../core/data/users.ts';
-import { run } from '../../../core/exec.ts';
-import { isFile, readIfExists } from '../../../core/fsx.ts';
+import { bin } from '../../../core/runtime/bin.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { parseEnvFile } from '../../../core/runtime/config.ts';
+import { run } from '../../../core/runtime/exec.ts';
+import { isFile, readIfExists } from '../../../core/runtime/fsx.ts';
+import { parseUsersLua, resolveUser } from '../../../core/users/users.ts';
 
 // build-public-page.sh:22-35 — the per-profile text table, verbatim.
 interface ProfileText {

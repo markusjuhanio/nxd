@@ -4,21 +4,25 @@
 // failure is tolerated exactly like bash).
 import { Readable } from 'node:stream';
 
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
 import type { PiFetch } from '../../../core/pihole/api.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { confirmPartial, isMainModule, runEntry } from '../../../core/cli.ts';
-import { applyLimit } from '../../../core/data/limits.ts';
+import { applyLimit } from '../../../core/dnsdist/limits.ts';
+import { ownDrop, ownHasGroups } from '../../../core/pihole/own-domains.ts';
+import { reloadLists } from '../../../core/pihole/reload.ts';
+import {
+  confirmPartial,
+  isMainModule,
+  runEntry,
+} from '../../../core/runtime/cli.ts';
+import { ExecError } from '../../../core/runtime/exec.ts';
+import { readIfExists } from '../../../core/runtime/fsx.ts';
 import {
   parseUsersLua,
   resolveUser,
   userProfilePairs,
-} from '../../../core/data/users.ts';
-import { ExecError } from '../../../core/exec.ts';
-import { readIfExists } from '../../../core/fsx.ts';
-import { ownDrop, ownHasGroups } from '../../../core/pihole/own-domains.ts';
-import { reloadLists } from '../../../core/pihole/reload.ts';
+} from '../../../core/users/users.ts';
 import { delProfile } from './del-profile.ts';
 
 const USAGE = 'usage: del-user.sh <id>';

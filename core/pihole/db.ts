@@ -2,11 +2,11 @@
 // Every caller's argv mirrors its bash line exactly (flags differ per call
 // site: the own-domains.inc:18 own_db adds -bail, the group lookups in
 // show-user.sh:19 / show-profile.sh:19 / who-ecs.sh:15 do not).
-import type { ServerContext } from '../context.ts';
-import type { RunResult } from '../exec.ts';
+import type { ServerContext } from '../runtime/context.ts';
+import type { RunResult } from '../runtime/exec.ts';
 
-import { bin } from '../bin.ts';
-import { run } from '../exec.ts';
+import { bin } from '../runtime/bin.ts';
+import { run } from '../runtime/exec.ts';
 
 export interface PiholeQueryOpts {
   bail?: boolean; // own_db variant: -bail (own-domains.inc:18)

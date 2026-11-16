@@ -3,10 +3,10 @@
 // password from data/pihole-api.pass, the sid header on every call,
 // /groups lookup, DELETE-then-POST /clients, /auth logout. fetch
 // replaces curl+jq (ts-core plan Q9): the password travels only in the
-// request body — never argv or env (core/exec.ts contract).
-import type { ServerContext } from '../context.ts';
+// request body — never argv or env (core/runtime/exec.ts contract).
+import type { ServerContext } from '../runtime/context.ts';
 
-import { readIfExists } from '../fsx.ts';
+import { readIfExists } from '../runtime/fsx.ts';
 
 const API = 'http://127.0.0.1:8080/api'; // pihole-client.sh:7
 

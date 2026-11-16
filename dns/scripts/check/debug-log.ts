@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { bin } from '../../../core/bin.ts';
-// debug-log.ts — a user's debug log live (ports debug-log.sh; ctrl+c stops).
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { parseDebugLua } from '../../../core/data/debug.ts';
-import { parseUsersLua, resolveUser } from '../../../core/data/users.ts';
-import { stream } from '../../../core/exec.ts';
-import { readIfExists } from '../../../core/fsx.ts';
+import { parseDebugLua } from '../../../core/dnsdist/debug.ts';
 import { localHm } from '../../../core/pure/format.ts';
+import { bin } from '../../../core/runtime/bin.ts';
+// debug-log.ts — a user's debug log live (ports debug-log.sh; ctrl+c stops).
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { stream } from '../../../core/runtime/exec.ts';
+import { readIfExists } from '../../../core/runtime/fsx.ts';
+import { parseUsersLua, resolveUser } from '../../../core/users/users.ts';
 
 const USAGE = 'usage: debug-log <user>';
 

@@ -16,12 +16,12 @@ import {
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
-import type { Runner } from '../../../core/exec.ts';
 import type {
   PiFetch,
   PiFetchInit,
   PiResponse,
 } from '../../../core/pihole/api.ts';
+import type { Runner } from '../../../core/runtime/exec.ts';
 import type { DynFetch } from '../../../dns/scripts/system/ovh-dyn.ts';
 import type { SpawnHandler } from '../../helpers.ts';
 
@@ -2707,7 +2707,7 @@ void test('del-account confirm outcomes', async () => {
 // ---------- S6 sync-pihole-clients.sh ----------
 
 // The Pi-hole REST fake: records calls, answers /auth + /groups +
-// DELETE/POST like tests/core/pihole-api.test.ts.
+// DELETE/POST like tests/core/pihole/api.test.ts.
 const piFake = (
   opts: { postStatus?: number } = {},
 ): {
@@ -3093,7 +3093,7 @@ void test('add-profile ERR trap restores users.lua', async () => {
   // dohProbe transport failure → restore + curl-mapped code (7)
   const { ctx: ctx3 } = fixtureCtx({ usersLua: LIFE_USERS });
   ctx3.runner = lifeRunner().runner;
-  const { ExecError } = await import('../../../core/exec.ts');
+  const { ExecError } = await import('../../../core/runtime/exec.ts');
   const { err: e3, io: i3 } = makeIo();
   assert.equal(
     await addProfile(ctx3, ['a1x_new', 'vpn', 'a1x'], i3, {
@@ -3265,7 +3265,7 @@ void test('add-user masks add-profile failure like head -n 4', async () => {
   // dohProbe throws → addProfile restores + exits 7; the pipeline masks
   // the code (head exits 0) → rate-limit still runs and fails 'no such
   // user' because the row was restored → add-user exits 1 like bash
-  const { ExecError } = await import('../../../core/exec.ts');
+  const { ExecError } = await import('../../../core/runtime/exec.ts');
   assert.equal(
     await addUser(ctx, ['a1x', 'boom', '10'], io, {
       dohProbe: () =>

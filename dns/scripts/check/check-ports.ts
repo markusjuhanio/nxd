@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { bin } from '../../../core/bin.ts';
 import { checkSince } from '../../../core/checks/since.ts';
+import { bin } from '../../../core/runtime/bin.ts';
 // check-ports.ts — UFW-blocked connections in the reporting window
 // (ports check-ports.sh; exit code is the last grep's, like the pipeline).
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { pipe } from '../../../core/exec.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { pipe } from '../../../core/runtime/exec.ts';
 
 export const main = async (
   ctx: ServerContext,

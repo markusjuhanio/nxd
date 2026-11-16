@@ -2,15 +2,15 @@
 // update-profile.ts — builds, signs and installs the iOS DoH profile for
 // one dnsdist profile (ports update-profile.sh): arg order, resolve_user
 // and the users.lua row lookup stay bash-identical; the render/sign/
-// install flow lives in core/profile.ts.
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+// install flow lives in core/profiles/mobileconfig.ts.
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { parseUsersLua, resolveUser } from '../../../core/data/users.ts';
-import { readIfExists } from '../../../core/fsx.ts';
-import { updateProfile } from '../../../core/profile.ts';
+import { updateProfile } from '../../../core/profiles/mobileconfig.ts';
 import { validName } from '../../../core/pure/validate.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { readIfExists } from '../../../core/runtime/fsx.ts';
+import { parseUsersLua, resolveUser } from '../../../core/users/users.ts';
 
 const USAGE = 'usage: update-profile.sh <user> <profile>';
 

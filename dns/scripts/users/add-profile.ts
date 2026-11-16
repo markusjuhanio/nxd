@@ -8,34 +8,34 @@ import { request } from 'node:https';
 import { constants } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
 import type { PiFetch } from '../../../core/pihole/api.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { bin } from '../../../core/bin.ts';
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { parseEnvFile } from '../../../core/config.ts';
-import { findAccount } from '../../../core/data/accounts.ts';
-import {
-  accountRowStats,
-  insertProfileRow,
-  parseUsersLua,
-  profileRowNeedle,
-  resolveUser,
-} from '../../../core/data/users.ts';
-import { checkDnsdistConfigRoot } from '../../../core/dnsdist.ts';
-import { ExecError, run } from '../../../core/exec.ts';
-import { atomicRewrite, readIfExists } from '../../../core/fsx.ts';
+import { findAccount } from '../../../core/accounts/accounts.ts';
+import { checkDnsdistConfigRoot } from '../../../core/dnsdist/dnsdist.ts';
 import { piApi } from '../../../core/pihole/api.ts';
 import { ownLinkProfile } from '../../../core/pihole/own-domains.ts';
 import { reloadLists } from '../../../core/pihole/reload.ts';
-import { updateProfile } from '../../../core/profile.ts';
+import { updateProfile } from '../../../core/profiles/mobileconfig.ts';
 import { nextProfileOctet, nextUserEcsXY } from '../../../core/pure/model.ts';
 import {
   bashTestInt,
   validName,
   validUserId,
 } from '../../../core/pure/validate.ts';
+import { bin } from '../../../core/runtime/bin.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { parseEnvFile } from '../../../core/runtime/config.ts';
+import { ExecError, run } from '../../../core/runtime/exec.ts';
+import { atomicRewrite, readIfExists } from '../../../core/runtime/fsx.ts';
+import {
+  accountRowStats,
+  insertProfileRow,
+  parseUsersLua,
+  profileRowNeedle,
+  resolveUser,
+} from '../../../core/users/users.ts';
 
 const USAGE = 'usage: add-profile.sh <user> [profile] [account]';
 

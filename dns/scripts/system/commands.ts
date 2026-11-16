@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
 // commands.ts — the command list (ports commands.sh). The text is the
 // commands.sh heredoc verbatim; both stay in sync until S12 removes bash
 // (docs/ki/conventions.md → Repo checklist).
-import { isMainModule, runEntry } from '../../../core/cli.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
 
 const LIST = `USERS
  show-users

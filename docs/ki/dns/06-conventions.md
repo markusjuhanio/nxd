@@ -11,9 +11,9 @@ related_files:
   - dns/scripts/system/commands.ts
   - dns/scripts/system/collect-evidence.sh
   - dns/scripts/system/restore-test.sh
-  - core/cli.ts
-  - core/context.ts
-  - core/elevate.ts
+  - core/runtime/cli.ts
+  - core/runtime/context.ts
+  - core/runtime/elevate.ts
 ---
 
 # dns conventions
@@ -22,11 +22,11 @@ Extends `docs/ki/conventions.md`.
 
 ## TypeScript entry points (from S2; bash rules below stay until S12)
 
-- Shape: `#!/usr/bin/env node` shebang + exec bit; `isMainModule(import.meta.url)` guard; `runEntry({ main, needsRoot })` — `needsRoot: true` everywhere except unprivileged commands (`commands`); `main(ctx, args, io)` returns the exit code, `io` captures stdout/stderr (`core/cli.ts`).
-- Elevation: `runEntry` re-executes the resolved `.ts` under `sudo` via `core/elevate.ts` (`process.execPath` + script path + original args) — never `sudo $0`.
-- Paths and clock: all server paths come from `core/context.ts` `ServerContext` (`serverContext` in production; temp-dir fixtures + `nowMs`/`runner` hooks in tests).
-- External programs: absolute paths from `core/bin.ts`, spawned only via `core/exec.ts` (`run`/`pipe`/`stream`); tests inject `ctx.runner`.
-- Validation: names/accounts/qps/minutes/ECS/domains via `core/pure/validate.ts`; Lua data files parsed by `core/data/*` — a format change must land in the bash `grep`/`sed` readers and the TS parser together until S12 (conventions.md → Repo checklist).
+- Shape: `#!/usr/bin/env node` shebang + exec bit; `isMainModule(import.meta.url)` guard; `runEntry({ main, needsRoot })` — `needsRoot: true` everywhere except unprivileged commands (`commands`); `main(ctx, args, io)` returns the exit code, `io` captures stdout/stderr (`core/runtime/cli.ts`).
+- Elevation: `runEntry` re-executes the resolved `.ts` under `sudo` via `core/runtime/elevate.ts` (`process.execPath` + script path + original args) — never `sudo $0`.
+- Paths and clock: all server paths come from `core/runtime/context.ts` `ServerContext` (`serverContext` in production; temp-dir fixtures + `nowMs`/`runner` hooks in tests).
+- External programs: absolute paths from `core/runtime/bin.ts`, spawned only via `core/runtime/exec.ts` (`run`/`pipe`/`stream`); tests inject `ctx.runner`.
+- Validation: names/accounts/qps/minutes/ECS/domains via `core/pure/validate.ts`; Lua data files parsed by `core/{accounts,users,dnsdist}/*` — a format change must land in the bash `grep`/`sed` readers and the TS parser together until S12 (conventions.md → Repo checklist).
 - Output and errors: same rules as bash — lowercase messages, correct punctuation, proper names/acronyms as written (DoH, DoT, Pi-hole), prompts `(y/n)`; a thrown error prints its message to stderr and exits 1.
 - Registration: command → `dns/links` `/usr/local/bin/<cmd>` target `.ts` (exec bit) + the `commands` list in `dns/scripts/system/commands.ts` (the `commands.sh` heredoc stays frozen for rollback — update both until S12). `/usr/local/sbin/*.sh` links keep pointing at bash while bash callers exist (e.g. `check-all.sh` → `check-ports.sh`). A scheduled job's deployed path change (`.sh`→`.ts`) lands in the same commit: `dns/cron/nxd` lines, `dns/systemd/*.service` `ExecStart`/`ExecStartPost`, `dns/links` targets, and comments naming the script (link names keep `.sh` until S12 where callers use them, e.g. `/usr/local/sbin/trim-caddy-log.sh`).
 

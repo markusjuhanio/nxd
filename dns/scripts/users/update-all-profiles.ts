@@ -5,12 +5,12 @@
 // update-profile entry in-process (bash spawned the .sh per row; no
 // set -e, so a failure only shows in output and the exit status is the
 // LAST profile's).
-import type { Io } from '../../../core/cli.ts';
-import type { ServerContext } from '../../../core/context.ts';
+import type { Io } from '../../../core/runtime/cli.ts';
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { isMainModule, runEntry } from '../../../core/cli.ts';
-import { userProfilePairs } from '../../../core/data/users.ts';
-import { readIfExists } from '../../../core/fsx.ts';
+import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
+import { readIfExists } from '../../../core/runtime/fsx.ts';
+import { userProfilePairs } from '../../../core/users/users.ts';
 import { main as updateProfileMain } from './update-profile.ts';
 
 export const main = async (
