@@ -1,83 +1,42 @@
-## [2026-11-16 15:04] [nxd] [main] TS core S8 monitoring commands: implemented and verified on mini
+## [2026-11-16 15:46] [nxd] [main] TS core S9 backup migration: plan ready, awaiting approval
 
-**Objective & Rationale**: S8 of the ts-core migration (`docs/plans/ts-core.md`): port the monitoring/diagnostic commands `why`, `check` (`check-all.sh`), `details` (`check-details.sh`) and `live` (`live.sh` + `live-sec.inc`) to TypeScript, shared logic into `core/checks/`, and add the four `/usr/local/bin` links. Plan: `.agents/plans/2026-11-16-s8-monitoring-commands.md` (plan-review 3 rounds; owner-approved).
-
-**Implementation Plan Summary**:
-- Four entries (`why.ts`, `check-all.ts`, `check-details.ts`, `live.ts`) + six `core/checks/` modules (probes, machine, gravity, iptag, ports, status); `check-ports.ts` reuses `droppedPorts`; byte-identical output except two documented deviations: `check` refreshes `/var/lib/nxd-updates/status` on read when inputs are newer, and the DoT probe uses `node:tls` instead of `openssl s_client`.
-- Self-elevation via `runEntry` where bash used the `sudo check-all.sh` alias; `PiFetch`/`UpdateFetch` injectable; secrets stay out of argv/env (Pi-hole password in the POST body only).
-
-**Walkthrough Summary**:
-- Parity work against the bash sources line-by-line: awk `NF`/numeric coercion, `head -n1` literal-first-line, `jq` truthiness, `stat %Y` flooring, `printf` truncation/half-to-even (`fmtF`), Node `comm` → script basename, field-anchored `SRC=` scanning, `index($0," ")` FILE text, DoT `!~` counting incl. interior empties.
-- New tests: `tests/core/checks/{gravity,iptag,machine,ports,probes,status}.test.ts` + S8 sections in `entry.test.ts` — 282 tests total (was 245).
-- Docs: `conventions.md` couplings (iptag, updates writer↔reader, files.log writer↔reader, fileCheck paths↔manifest), KI-05 rows (`check`→`check-all.ts`, `why`→`why.ts`, updates refresh), KI-06 stale example fixed, `core/01-shared-core.md` six new module rows + api/users additions, `ts-core.md` binding facts, owner docs (3 Finnish edits: update-check schedule row, scripts/lib dormant note, ip-tag→iptag.ts).
-- Change review: 6 rounds. Fixed: fileCheck throw aborting check/details (→ degrade like no-`set -e` bash: mkdir/snapshot/now-write failures continue, `/dev/null`'d finds stay silent, awk can't-open → `Files · OK`), corrupt multi-line `TS=` (`arithWord` emulates bash `$(( ))` operand parsing → `ts: null` → elif path), comment misstatement. Round 6: no findings. Report: `.agents/reports/verification-findings.md`.
-
-**Evidence**:
-- Verified: `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .` clean; `node --test` 282/282; `node --check` on the new entries; external program paths confirmed on mini by owner (`/usr/bin/{clear,df,du,free,ps,sensors,ss,top,wg}`, `/usr/sbin/smartctl`).
-- Verified (reviewer): two full diff passes vs `why.sh`/`check-all.sh`/`check-details.sh`/`live.sh`/`live-sec.inc`/`check-extra*.inc`/`file-check.sh` incl. temp-copy reproductions of the degraded paths.
-- Unverified: none remaining for S8 — mini's awk dialect on a directory operand (`files.now` as dir; BWK-empty vs gawk-fatal) only matters under manual sabotage; code follows the BWK branch.
-
-**Execution Rules**: bash files stay deployed until S12; secrets only via stdin/fetch bodies; run tests only in a temp copy (reviewer rule).
-
-**Current Status / TODOs**:
-- [x] Implement S8 per plan (entries, core/checks, links, comments)
-- [x] Tests + local checks + docs (KIs, conventions, ts-core, owner docs)
-- [x] Change review 6 rounds → clean; review gate marked
-- [x] Owner on mini: `deploy` da2bb76 → 1332e99 → 557a19a; `file-check accept` (396 entries); `check`/`details` vs bash — diffs only in dynamic rows (counts, memory, temp, load, scanner paths); `why` identical output allow+deny states; `live 5` streams; `type` → `check`/`details` sudo aliases (still shadow, resolve via sbin links), `live`/`public-page` real bin files; `TS=1` stale → refresh → `Updates · none`
-- [x] Deploy bug found + fixed: `dns/scripts/` dir sync misses mode-only diffs (rsync dry-run) → S8 entries deployed 644 → `chmod +x` on mini + exec-bit test + backlog item 7
-
-**Blockers**: None
-
-**Files Modified**: `core/checks/{files,gravity,iptag,machine,ports,probes,status}.ts`, `core/{pihole/api,pure/format,pure/validate,runtime/bin,runtime/context,users/users}.ts`, `dns/{links,scripts/check/{check-all,check-details,check-ports,why}.ts,scripts/system/{file-check,live}.ts}`, `tests/{helpers,dns/scripts/{entry,exec-bit}.test,core/checks/*}.ts`, `docs/ki/{conventions,core/01-shared-core,dns/05-monitoring-and-cli,dns/06-conventions}.md`, `docs/manual/{02-reference,03-troubleshooting}.md`, `docs/plans/{ts-core,pre-vps-backlog}.md`, `docs/work-log.md` — 37 paths
-**Plan**: `.agents/plans/2026-11-16-s8-monitoring-commands.md`
-**Git Context**: `da2bb76` migrate monitoring commands to typescript (s8); `1332e99` executable bit on s8 entry points; `c1fcce4` test exec bit on dns/scripts entry points; `557a19a` log deploy mode-detection gap in pre-vps backlog (all pushed, deployed 557a19a)
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (557a19a)
-**Deployed**: Yes (557a19a)
-**Status**: Done
-
-## [2026-11-16 11:58] [nxd] [main] TS core regroup S7b: implemented
-
-**Objective & Rationale**: Owner asked whether `core/` is logically structured before the remaining ts-core migration steps; review found logic grouped by file kind, not topic (dnsdist's Lua readers in `data/`, restart in `dnsdist.ts`, stats in `checks/`+top level; profile code split across `data/users.ts`, `profile.ts`, and entry-point bodies). Decided to regroup `core/` into Angular-style feature folders as a new step S7b before S8. Plan: `.agents/plans/2026-11-16-s7b-core-regroup.md` (plan-review 2 rounds; owner-approved).
+**Objective & Rationale**: S9 of the ts-core migration (`docs/plans/ts-core.md`): port `backup-infra.sh` (manual gpg / `auto` age), `backup-disk.sh` (mount, run, prune, `backup.status`) and Mac-side `restore-test.sh` to TypeScript; `backup-disk.service` ExecStart and `dns/links` repoint in the same commit. Plan: `.agents/plans/2026-11-16-s9-backup-restore.md` (plan-review 3 rounds; approval question pending).
 
 **Implementation Plan Summary**:
-- Whole-file `git mv` moves only: runtime (bin/cli/config/context/elevate/exec/fsx/node), dnsdist (dnsdist+limits+debug+safesearch+ratelimit+stats), pihole unchanged, accounts, users, profiles (`profile.ts` → `profiles/mobileconfig.ts`), pure/checks unchanged; `core/data/` disappears.
-- Imports and path comments only in code; tests mirror the new layout under `tests/core/` (tests are not deployed, so no test files next to source); a few bundled test files split per module.
-- Not in scope: logic inside command entry points, `dns/scripts/` folders, `tests/dns/scripts/entry.test.ts` split — later steps.
+- Three entries (`backup-infra.ts`, `backup-disk.ts`, `restore-test.ts`) + new `core/runtime/signals.ts` (bash `trap … EXIT` parity: SIGINT/SIGTERM/SIGHUP → cleanup + exit 128+n); `bin.ts` +14 programs, `context.ts` +4 backup paths; archive layout, file names, status-file formats and PASS/FAIL/INFO output unchanged; `.sh` stay deployed until S12.
+- `backup-disk.ts` spawns `backup-infra.ts auto` as a child process like the bash did; `restore-test.ts` resolves gpg/age/tar/unzip via PATH (Mac Homebrew prefixes — deliberate exception to the `bin.ts` absolute-path rule, documented in plan Limits).
 
 **Walkthrough Summary**:
-- Plan review #1: 4 findings fixed (isMainModule test relative-path body edit, missed doc citations, test-path grep, test-title uniqueness check); review #2: 3 low fixed.
-- Owner decision recorded: old copies of moved files stay in `/opt/nxd/core/` (deploy never deletes, `deploy.sh:85`) and are removed at the S11 TS deploy; roadmap S7b row added to `docs/plans/ts-core.md` (`9f43948`, pushed).
-- Change review on the roadmap row: 1 low citation fixed, round 2 clean.
-- Implemented: 16 `git mv` source moves + 8 test moves/5 splits; import codemod over 43 entry points (283 specifiers); eslint import-sort reordered + moved file-header comments inside a few import blocks; `isMainModule` relative path fixed for deeper dir.
-- Change review #1: 1 low (`ts-core.md` script tables kept `data/*` shorthand → renamed to new folders, verified against each entry's real imports) + 1 style (`own-domains.ts` header comment below an import → moved back); review #2: no findings.
+- Read all S9 bash sources, runtime modules (`exec/cli/elevate/context/fsx/bin`), `status.ts`, `links`, `manifest`, `backup-disk.{service,timer}`, KI-04/05/06, conventions, core/01, owner `05-recovery.md`; verified bash `trap EXIT` runs on SIGTERM (exit 143) locally → signal-handler design.
+- Verified external-program paths against Debian trixie package file lists (`mount`/`umount` in the `mount` package at `/usr/bin/*`, `mountpoint` `/usr/bin`, `ufw`/`unbound` `/usr/sbin`).
+- Plan review #1: 2 medium (wrong machine labels + missing `~/nxd` cwd for `fnm exec` in "Test it yourself") → section rewritten to 7 steps; #2: 1 low (stale "steps 1–6" in success criteria) → fixed; #3: no findings.
 
 **Evidence**:
-- Verified: `check-plan.sh` → `plan ok`; plan reviews and change review reports in `.agents/reports/`; `9f43948` pushed.
-- Verified (owner): import check `imports ok: 43` on the current tree at HEAD before the move (session command output).
-- Verified post-move: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test` 245/245 (baseline 245, titles unique); `node --check` all `.ts`; local import smoke `imports ok: 43`; `git status` 97 files, only this task's; staged diff = renames + import/comment lines only; old-path grep hits only history/plan Q&A.
-- Verified (owner on mini): `deploy` → `deployed 0b59498`; `deploy status` → `repo: 0b59498 · deployed: 0b59498` in sync; import check → `imports ok: 43`; `sudo file-check accept` → `baseline saved: 384 entries` (was 367); `check` → all OK, `Files · OK`.
+- Verified: `check-plan.sh` → `plan ok`; plan-review reports `.agents/reports/plan-review-s9-backup-restore{,-r2,-r3}.md` (round-1 reviewer checked every bash line cite and exec.ts API claim against the repo).
+- Verified (owner on mini): `command -v` → `/usr/bin/{age,apt-mark,crontab,dpkg,gpg,mount,mountpoint,nmcli,rsync,tar,umount,uname}`; `ls -l` → `/usr/sbin/{ufw,unbound}` exist — all 14 new `bin.ts` paths confirmed.
+- Unverified: gpg loopback pinentry prompting on `/dev/tty` under a piped stdin (bash proves the topology daily; owner's `sudo backup-infra` will confirm); `pihole-FTL --teleporter` zip landing in cwd (inherited behavior, kept via `cwd`); deployed `.ts` behavior itself — pending implementation + owner runs.
 
-**Execution Rules**: move files with `git mv`; only import lines and path comments change; test titles must stay identical and unique; stale server copies are removed at S11, not by hand.
+**Execution Rules**: bash files stay deployed until S12; secrets only via stdin/fetch bodies; server/Mac steps are owner-run, one action per message; restore-test consumer citations must be updated to real `.ts` line numbers in the same commit.
 
 **Current Status / TODOs**:
-- [x] Structure review, plan written, plan-review 2 rounds, owner approval
-- [x] S7b row + S11 stale-copy decision in `docs/plans/ts-core.md` — committed `9f43948`, pushed
-- [x] Implement S7b per `.agents/plans/2026-11-16-s7b-core-regroup.md` (moves, imports, docs, local checks, change review clean)
-- [x] Commit + push (`0b59498`)
-- [x] Owner: deploy + 5 guided server steps — deploy, status in sync, `imports ok: 43`, baseline 384, `check` OK
+- [x] Read S9 sources + runtime/docs context; write plan; `check-plan.sh` ok
+- [x] Plan review 3 rounds → clean (r3 no findings)
+- [x] Owner verified 14 program paths on mini
+- [ ] Owner approves plan ("Approve the plan?" asked; owner replied "save progress" — still pending)
+- [ ] Implement S9 per plan (3 entries, signals.ts, bin/context, links, service unit, tests, KI/owner docs)
+- [ ] Local checks + verify-changes review; commit/push
+- [ ] Owner after push: `deploy`, `sudo backup-infra`, restore-test `.gpg`+`.age` on Mac, `sudo backup-disk`, next-night `check`
 
-**Blockers**: None
+**Blockers**: plan approval pending (owner action)
 
-**Files Modified**: 97 files — 16 core moves into `runtime/ dnsdist/ accounts/ users/ profiles/`; import/comment edits in all core files + 43 `dns/scripts/**.ts` + `tests/`; test layout mirrors source (`tests/core/<topic>/`); docs: `ts-core.md`, `pre-vps-backlog.md`, `ki/{conventions,README,core/README,core/01-shared-core,dns/05,dns/06}.md`, `manual/06-technologies.md`, `work-log.md`
-**Plan**: `.agents/plans/2026-11-16-s7b-core-regroup.md`
-**Git Context**: `9f43948` add s7b core regroup row to migration plan (pushed); `0b59498` regroup core into topic folders (s7b) (pushed)
+**Files Modified**: `.agents/plans/2026-11-16-s9-backup-restore.md`, `.agents/reports/plan-review-s9-backup-restore{,-r2,-r3}.md` (git-ignored scratch; no tracked files changed)
+**Plan**: `.agents/plans/2026-11-16-s9-backup-restore.md`
+**Git Context**: `9a825a1` finalize s8 work-log entry (HEAD, clean, in sync with origin)
 
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (0b59498)
-**Deployed**: Yes (0b59498)
-**Status**: Done
+**Verification Status**: N/A
+**Pushed**: Yes (9a825a1)
+**Deployed**: Not needed
+**Status**: In progress
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
 
