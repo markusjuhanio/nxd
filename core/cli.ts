@@ -41,20 +41,17 @@ export type Main = (
 
 export type ConfirmResult = 'eof' | 'no' | 'yes';
 
-// bash `read -r -p "<prompt>" ANS` + [[ "$ANS" =~ ^[yY]([eE][sS])?$ ]]
-// (allow-domain.sh:14-15, del-account.sh:17-18). Three outcomes because
-// `read` returns non-zero when the stream ends before a newline — even
-// after partial data — and the callers' set -e then exits silently with
-// no 'cancelled' line. IFS strips leading/trailing blanks before the
-// regex, so the line is trimmed of [ \t] only (\r is not IFS and still
-// fails the regex). Reads raw bytes to the first '\n' or stream end —
-// NOT node:readline, which emits a 'line' event for unterminated
-// trailing data and would diverge on `printf y | …`. The prompt prints
-// only when input is a terminal, like bash -p.
-export const confirm = async (
+// Raw-byte read shared by confirm/confirmPartial: collects chunks to the
+// first '\n' or stream end, then returns the first line IFS-trimmed of
+// [ \t] only (\r is not IFS and still fails the regex) plus whether a
+// newline was seen. Reads raw bytes — NOT node:readline, which emits a
+// 'line' event for unterminated trailing data and would diverge on
+// `printf y | …`. The prompt prints only when input is a terminal, like
+// bash -p.
+const readAnswer = async (
   io: Io,
   prompt: string,
-): Promise<ConfirmResult> => {
+): Promise<{ line: string; sawNl: boolean }> => {
   const input = io.in ?? process.stdin;
   if ((input as { isTTY?: boolean }).isTTY === true) {
     io.err.write(prompt);
@@ -75,14 +72,42 @@ export const confirm = async (
   } catch {
     /* a broken stdin reads as EOF */
   }
-  if (!sawNl) {
-    return 'eof';
-  }
   const line = Buffer.concat(chunks)
     .toString('utf8')
     .split('\n', 1)[0]
     .replace(/^[ \t]+|[ \t]+$/g, '');
-  return /^[yY]([eE][sS])?$/.test(line) ? 'yes' : 'no';
+  return { line, sawNl };
+};
+
+const YES_RE = /^[yY]([eE][sS])?$/;
+
+// bash `read -r -p "<prompt>" ANS` + [[ "$ANS" =~ ^[yY]([eE][sS])?$ ]]
+// (allow-domain.sh:14-15, del-account.sh:17-18). Three outcomes because
+// `read` returns non-zero when the stream ends before a newline — even
+// after partial data — and the callers' set -e then exits silently with
+// no 'cancelled' line.
+export const confirm = async (
+  io: Io,
+  prompt: string,
+): Promise<ConfirmResult> => {
+  const { line, sawNl } = await readAnswer(io, prompt);
+  if (!sawNl) {
+    return 'eof';
+  }
+  return YES_RE.test(line) ? 'yes' : 'no';
+};
+
+// Same read+regex as confirm but for bash `read` in a script WITHOUT
+// set -e (del-user.sh:12-13 — the only ported command like that): EOF
+// keeps the partial line and the [[ =~ ]] check still runs, so empty
+// input reaches 'cancelled' and a trailing 'y' without newline confirms.
+// There is no 'eof' outcome.
+export const confirmPartial = async (
+  io: Io,
+  prompt: string,
+): Promise<'no' | 'yes'> => {
+  const { line } = await readAnswer(io, prompt);
+  return YES_RE.test(line) ? 'yes' : 'no';
 };
 
 // argv[1] may be a symlink (/usr/local/bin/x → /opt/nxd/dns/scripts/…/x.ts);

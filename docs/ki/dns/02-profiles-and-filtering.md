@@ -7,7 +7,19 @@ related_files:
   - dns/scripts/users/add-account.sh
   - dns/scripts/users/add-account.ts
   - dns/scripts/users/add-user.sh
+  - dns/scripts/users/add-user.ts
   - dns/scripts/users/add-profile.sh
+  - dns/scripts/users/add-profile.ts
+  - dns/scripts/users/del-profile.sh
+  - dns/scripts/users/del-profile.ts
+  - dns/scripts/users/del-user.sh
+  - dns/scripts/users/del-user.ts
+  - dns/scripts/users/rotate-doh-path.sh
+  - dns/scripts/users/rotate-doh-path.ts
+  - dns/scripts/users/rotate-dot-name.sh
+  - dns/scripts/users/rotate-dot-name.ts
+  - dns/scripts/users/rotate-download-path.sh
+  - dns/scripts/users/rotate-download-path.ts
   - dns/scripts/users/sync-pihole-clients.sh
   - dns/scripts/users/sync-pihole-clients.ts
   - dns/scripts/system/safesearch-update.ts
@@ -43,7 +55,7 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 - `NAME_VALIDATION`: Account names restricted to `[a-z0-9_]`; user names restricted to `[a-z0-9]`. Enforced via `valid_name` in `resolve-user.inc`; used in `del-profile`, `rotate-doh-path`, `del-user`, `del-account` to prevent injection attacks.
 - `CLI_RESOLUTION`: CLI commands accept short names (e.g., `liisa`) only if unambiguous across accounts. `del-user` strictly requires `<account>_<user>`.
 - `PROVISION_RULE`: `add-user` automatically generates `default` profile. Additional profiles (`ads`, `security`, `kids`, `none`) require explicit `add-profile`.
-- `DELETION_GUARDS`: Cannot delete an account containing users. Cannot delete a user's final remaining profile.
+- `DELETION_GUARDS`: Cannot delete an account containing users. A user's final remaining profile CAN be deleted (`del-profile` has no last-profile check — verified `del-profile.sh:15-16`); `del-user` then reports `user not found`. Profiles serving LAN devices through a Pi-hole MAC client must not be deleted or rotated (KI-DNS-05 §172).
 - `DEMO_ACCOUNT`: Special user `nxd_public` under account `nxd` owns public-facing demo endpoints.
 
 ## 2. Profile Artifacts & Synthetic ECS Addressing

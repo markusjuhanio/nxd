@@ -102,6 +102,95 @@ export const resolveUser = (
   };
 };
 
+// ---------- S7 lifecycle row surgery ----------
+// The `ROWRE="user=\"$USR\", profile=\"$PROF\""` adjacency the lifecycle
+// scripts grep/sed on (del-profile.sh:14, rotate-*.sh, add-profile.sh:19).
+
+export const profileRowNeedle = (usr: string, prof: string): string =>
+  `user="${usr}", profile="${prof}"`;
+
+// grep "$ROWRE" | head -n1 — the first line containing the needle.
+export const firstProfileRowLine = (
+  text: string,
+  usr: string,
+  prof: string,
+): string | null => {
+  const needle = profileRowNeedle(usr, prof);
+  return text.split('\n').find((l) => l.includes(needle)) ?? null;
+};
+
+// sed -i "/$ROWRE/d" (del-profile.sh:22) — drop EVERY line containing
+// the needle, nothing else touched.
+export const deleteProfileRows = (
+  text: string,
+  usr: string,
+  prof: string,
+): string => {
+  const needle = profileRowNeedle(usr, prof);
+  return text
+    .split('\n')
+    .filter((l) => !l.includes(needle))
+    .join('\n');
+};
+
+// sed "/$ROWRE/s#key=\"OLD\"#key=\"NEW\"#" (rotate-*.sh) — first
+// occurrence per needle line (no /g), applied to every matching line;
+// a needle line without the field is unchanged.
+export const replaceProfileField = (
+  text: string,
+  usr: string,
+  prof: string,
+  key: string,
+  oldValue: string,
+  newValue: string,
+): string => {
+  const needle = profileRowNeedle(usr, prof);
+  const from = `${key}="${oldValue}"`;
+  const to = `${key}="${newValue}"`;
+  return text
+    .split('\n')
+    .map((line) => {
+      if (!line.includes(needle)) {
+        return line;
+      }
+      const i = line.indexOf(from);
+      return i < 0
+        ? line
+        : `${line.slice(0, i)}${to}${line.slice(i + from.length)}`;
+    })
+    .join('\n');
+};
+
+// add-profile.sh:61 — sed -i '$i' inserts the new row before the last
+// record (the closing '}'); field order is the bash row verbatim.
+// dohPath is stored WITHOUT its leading slash handled by the caller —
+// the row always writes path="/<dohPath>".
+export const insertProfileRow = (
+  text: string,
+  f: {
+    acct: string;
+    dl: string;
+    dohPath: string;
+    ecs: string;
+    profile: string;
+    sniHost: string;
+    user: string;
+  },
+): string => {
+  const row =
+    `  { user="${f.user}", profile="${f.profile}", dl="${f.dl}", ` +
+    `path="/${f.dohPath}", sni="${f.sniHost}", ecs="${f.ecs}", ` +
+    `acct="${f.acct}" },`;
+  if (text === '') {
+    return text; // sed '$i' on a zero-byte file inserts nothing
+  }
+  const trailing = text.endsWith('\n');
+  const body = trailing ? text.slice(0, -1) : text;
+  const lines = body.split('\n');
+  lines.splice(lines.length - 1, 0, row);
+  return `${lines.join('\n')}${trailing ? '\n' : ''}`;
+};
+
 // set-stats.sh:13,15 — the two sed -i passes over user="…" lines: first
 // strip every ', stats=false' (the s///g flag), then — only when turning
 // stats off — replace the FIRST ' }' on each matching line with

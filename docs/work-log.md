@@ -1,39 +1,39 @@
-## [2026-11-15 21:09] [nxd] [main] TS migration S6: Pi-hole writers
+## [2026-11-16 09:13] [nxd] [main] TS migration S7: profile lifecycle
 
-**Objective & Rationale**: Port the five Pi-hole writer commands — `allow-domain`, `deny-domain`, `del-domain`, `del-account`, `sync-pihole-clients` — to TypeScript per `docs/plans/ts-core.md` S6, preserving outputs, prompts, `gravity.db` mutations, exit codes and the `pihole reloadlists` apply step; `.sh` files stay deployed until S12. Plan: `.agents/plans/2026-11-15-s6-pihole-writers.md` (plan-review 2 rounds; owner-approved).
+**Objective & Rationale**: Port the seven profile-lifecycle commands — `add-profile`, `add-user`, `del-profile`, `del-user`, `rotate-doh-path`, `rotate-dot-name`, `rotate-download-path` — to TypeScript per `docs/plans/ts-core.md` S7, preserving outputs, prompts, users.lua row formats, `.bak` restore semantics, exit codes and Pi-hole/own-domain side effects; `.sh` files stay deployed until S12. Plan: `.agents/plans/2026-11-16-s7-profile-lifecycle.md` (plan-review 2 rounds; owner-approved).
 
 **Implementation Plan Summary**:
-- New core: `pihole/db.piholeExec` (own_db heredoc → SQL on stdin), `pihole/own-domains` write side (`ownIps`/`ownAdd`/`ownDel`/`ownHasGroups`/`ownDrop`/`ownLinkProfile`), `pihole/api.piApi` (Pi-hole REST via `fetch`, password in body only), `pihole/reload.reloadLists`, `cli.{Io.in,confirm}` (bash `read -r` + `set -e` parity incl. EOF), `context.piholeApiPass`, `bin.pihole`.
-- Five `.ts` entries + `dns/links` repoints (5 `/usr/local/bin` + 2 `/usr/local/sbin/*.sh` link names kept); `rate-limit.sh` sbin link stays `.sh`.
+- New core: `cli.confirmPartial` (bash `read` without `set -e` — del-user's partial-`y` semantics), `data/users` row surgery (`profileRowNeedle`/`firstProfileRowLine`/`deleteProfileRows`/`replaceProfileField`/`insertProfileRow`), `dnsdist.checkDnsdistConfigRoot` (bare-root check-config).
+- Seven `.ts` entries + `dns/links` repoints (7 `/usr/local/bin` + 9 `/usr/local/sbin/*.sh` link names kept, targets → `.ts`); `rate-limit.sh` sbin keeps one live bash caller (show-* `lim()` read-mode).
 
 **Walkthrough Summary**:
-- Plan review fixed an invalid owner-test command (`deny-domain` needs `<user> <profile> <domain>`) and specified `confirm`'s `[ \t]` trim + EOF outcome.
-- Review #1 found 2 medium (sync aborted on pihole-FTL spawn failure — now `ExecError`→`''` like bash `$( )`; del-account wrote a pre-prompt `accounts.lua` snapshot — now re-reads before `atomicRewrite`) + 2 low (missing Repo checklist coupling lines, wrong `pihole-client.sh` line cite); all fixed.
-- Review #2 (delta): no findings.
+- Plan review #1 fixed del-user confirm semantics (prints profile list before prompt; `confirmPartial` reproduces read-without-set-e: empty→`cancelled`, bare `y` proceeds, `ye`/`n` cancel) + 6 minor; review #2 clean.
+- Implementation kept bash asymmetries: DoH rotation validates dnsdist + update-profile, DoT rotation validates but does NOT update-profile, download-path rotation updates profile but skips check-config; del-profile has NO last-profile guard (documented, flagged as future issue).
+- Change review #1: 1 high (new .ts files lacked exec bit — chmod +x, now 100755) + 1 low (missing users.lua created empty file via restore — now plain `return 1`); review #2: no findings.
 
 **Evidence**:
-- Verified: `tsc --noEmit`, `eslint`, `prettier --check`, `node --test` 221/221, `node --check` on all touched files — clean this session; entry modes 100755.
+- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .`, `node --test tests/` 245/245 — clean this session; all touched files `node --check` clean; seven entries mode 755.
 - Verified: change review #2 — no findings (`.agents/reports/verification-findings.md`).
-- Verified (owner on mini): `deploy` → `deployed 8ceb3e6`, 7 links retargeted; `file-check accept` 360; `check` all OK. Round trip on `s6t01`: `allow-domain @s6t01`/`deny-domain`/`del-domain` outputs exact; kids `(y/n)` prompt `n`→`cancelled`, `y`→allowed; `why` shows `own deny · exact` → `reason · own deny rule`; `del-user`+`del-account` → `account s6t01 deleted.`; `sync-pihole-clients` output identical to the still-deployed `.sh` (first run showed 5 transient `group not found` right after del-account's reload — API settled, rerun clean); final `check` all OK, `Files · OK`.
+- Unverified: real-server behavior — pending owner-guided lifecycle round trip on mini after deploy approval (new throwaway user, full add→rotate→del cycle, no LAN device on the test profile).
 
-**Execution Rules**: unchanged — `.sh` files remain until S12; still-bash `add-profile`/`del-profile`/`del-user` keep using `own-domains.inc`/`pihole-client.sh` (new Repo checklist lines pin the couplings).
+**Execution Rules**: unchanged — `.sh` files remain until S12; still-bash callers keep working through the `.sh`-named sbin links; lifecycle ops must never target a profile serving a LAN device (KI-DNS-05 §172).
 
 **Current Status / TODOs**:
-- [x] Implementation + core additions + links + tests + KI docs
+- [x] Implementation + core additions + links + tests + KI/manual docs
 - [x] Local checks + change review #2 clean
-- [x] Owner: approve commit → `8ceb3e6` + push
-- [x] Owner tests on mini (plan "Test it yourself": domain round trip, kids confirm n/y, del-account, sync-pihole-clients) — all passed, sync output ≡ bash
+- [ ] Owner: approve commit → push → deploy
+- [ ] Owner-guided server lifecycle round trip on mini (add-user → add-profile → rotate-* → del-profile → del-user, throwaway account)
 
 **Blockers**: None
 
-**Files Modified**: core/{bin,cli,context}.ts, core/pihole/{api,db,own-domains,reload}.ts, dns/links, dns/scripts/users/{allow-domain,deny-domain,del-domain,del-account,sync-pihole-clients}.ts (new), tests/{helpers.ts,core/pihole.test.ts,core/pihole-api.test.ts (new),dns/scripts/entry.test.ts}, docs/ki/{conventions.md,core/01-shared-core.md,core/README.md,dns/02-profiles-and-filtering.md}
-**Plan**: `.agents/plans/2026-11-15-s6-pihole-writers.md`
-**Git Context**: `8ceb3e6` migrate pihole writers to typescript (s6) (pushed)
+**Files Modified**: core/{cli,dnsdist}.ts, core/data/users.ts, dns/links, dns/scripts/users/{add-profile,add-user,del-profile,del-user,rotate-doh-path,rotate-dot-name,rotate-download-path}.ts (new), tests/{helpers.ts,core/data/users.test.ts,dns/scripts/entry.test.ts}, docs/ki/{core/01-shared-core.md,core/README.md,dns/02-profiles-and-filtering.md,dns/05-monitoring-and-cli.md}, docs/manual/02-reference.md
+**Plan**: `.agents/plans/2026-11-16-s7-profile-lifecycle.md`
+**Git Context**: uncommitted on `main`
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (8ceb3e6)
-**Deployed**: Yes (8ceb3e6)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
 

@@ -218,7 +218,7 @@ Malli on kolmitasoinen: **account → käyttäjä → profiili**. Suodatus ja tu
 
 - Alaviiva on varattu erottimeksi, joten se ei ole sallittu account- eikä käyttäjänimissä. Komennot hyväksyvät pelkän nimen (`liisa`), jos se on yksikäsitteinen; `del-user` vaatii aina koko tunnuksen.
 
-- `add-user` luo automaattisesti profiilin `default`. Muut lisätään komennolla `add-profile`. Määrärajan täytyttyä luonti kieltäytyy. Viimeistä profiilia ei voi poistaa, eikä accountia ennen sen käyttäjiä.
+- `add-user` luo automaattisesti profiilin `default`. Muut lisätään komennolla `add-profile`. Määrärajan täytyttyä luonti kieltäytyy. Accountia ei voi poistaa ennen sen käyttäjiä.
 
 - Julkisen sivun profiilit kuuluvat käyttäjälle `nxd_public` (account `nxd`).
 

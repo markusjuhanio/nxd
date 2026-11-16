@@ -16,6 +16,13 @@ related_files:
   - dns/scripts/users/rate-limit.ts
   - dns/scripts/users/set-quota.ts
   - dns/scripts/users/add-account.ts
+  - dns/scripts/users/add-profile.ts
+  - dns/scripts/users/add-user.ts
+  - dns/scripts/users/del-profile.ts
+  - dns/scripts/users/del-user.ts
+  - dns/scripts/users/rotate-doh-path.ts
+  - dns/scripts/users/rotate-dot-name.ts
+  - dns/scripts/users/rotate-download-path.ts
   - dns/scripts/lib/stats.inc
   - core/stats.ts
   - dns/scripts/check/why.sh
@@ -45,7 +52,7 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 | --- | --- | --- |
 | `check` | System Health | Fast health probe: daemon states, synthetic queries, cert windows, backups, hardware. Header shows two states: `network OK · machine OK`, or `CHECK <flags>` per side (machine flags: `memory`, `swap`, `disk`, `log-space`, `temp`, `load`, `cpu-wait`, `ssd`, `reboot` = `/var/run/reboot-required` exists, shown as `REBOOT needed` on the Uptime row; unattended-upgrades does not reboot by itself). New warnings: `swap` (>100 MB), `cpu-wait` (PSI avg300 >= 10), `ssd` (life <80%, SMART errors, >60°C, or any reallocation/program/erase failure). Rows: Memory + swap, CPU idle + wait, Top, SSD; `Queries` = today's queries and block % from the dnsdist daily stats (`_all`); `Lists` = age of the last gravity run and domain count from gravity.db `info` (`lib/gravity.inc`), warning `lists` when older than 12 h; `Updates` = newer Caddy / Pi-hole versions from `/var/lib/nxd-updates/status` (written daily 07:15 by `system/update-check.ts`: Caddy via GitHub releases API, Pi-hole via `/etc/pihole/versions`), warnings `update` and `update-check` (not run for 2 days or a part failed); DNS row adds `DNSSEC OK|FAIL` (unbound must SERVFAIL `dnssec-failed.org` and set `ad` for `isc.org`), warning `dnssec`; UPKEEP adds a `Manual` row (age of last manual `backup-infra` from `manual-backup.status`, warning `manual-backup` when >14 d or unrecorded); SECURITY adds an `Admin log` row (age of last `save-admin-log` run from `admin-log.status`, warning `admin-log` when >2 h or missing). The `check` alias runs `sudo check-all.sh`, so `/var/lib/admin-audit/` status files are readable. |
 | `details` | Diagnostic Detail | Compact deep view: DoH speed/errors/top IPs, DoT, DNS block rate, VPN last handshake, non-DoH traffic (top 3 paths/IPs), security + upkeep on one line each (expanded only on problems), MACHINE (top memory users, CPU/memory/IO pressure, SSD wear and errors, largest dirs, temp and throttling). Rewritten layout with `row()` helper; label width (`LW`) set per section for phone-width fit (~48 columns). |
-| `usage [days]` | Multi-Tenant Metering | Query counts and block % per account and profile from dnsdist daily sums (`core/stats.ts`; the bash `stats.inc` remains for the still-bash readers `check-all.sh`/`check-details.sh`/`del-profile.sh` — the migrated commands' `.sh` files stay until S12 but are unlinked); default today, `usage N` = last N days (header adds `(data from <date>)` when the stats start later, `(no data)` when none); `TOTAL` = `_all` (incl. stats-off users and deleted profiles). LAN clients querying Pi-hole directly are not counted. |
+| `usage [days]` | Multi-Tenant Metering | Query counts and block % per account and profile from dnsdist daily sums (`core/stats.ts`; the bash `stats.inc` remains for the still-bash readers `check-all.sh`/`check-details.sh` — the migrated commands' `.sh` files stay until S12 but are unlinked); default today, `usage N` = last N days (header adds `(data from <date>)` when the stats start later, `(no data)` when none); `TOTAL` = `_all` (incl. stats-off users and deleted profiles). LAN clients querying Pi-hole directly are not counted. |
 | `why <user> <profile> <domain>` | Troubleshooting | Explains a profile's answer without query history (`dns/scripts/check/why.sh`): profile groups from `gravity.db`; own allow/deny and blocklist hits from the Pi-hole API `/api/search/<domain>?partial=false` (handles subdomains of `||domain^` list entries and regex rules), filtered to the profile's group ids; live answer via the profile's DoT name (`dig +tls +tls-hostname`, full chain incl. SafeSearch and limits; counts in the profile's daily stats); SafeSearch = kids profile and answer IP in `data/safesearch.lua`. Never prints DoH paths or DoT names. |
 | `debug-user <user> [min\|off]`, `debug-log <user>` | Troubleshooting | User-started, time-limited query log (default 15, max 60 min): `data/debug.lua` (`["<user>"] = <expiry epoch>`, root:_dnsdist 640, re-read every 3 s); dnsdist `debugLog` writes `HH:MM:SS profile TYPE name result` (`ok`, `blocked`, `safesearch`, `refused (limit)`) to `/run/nxd-debug/<user>.log` (tmpfs, `_dnsdist` 0750), max 5000 lines, closes and deletes it on expiry; `off` deletes it at once. Only exception to "query names are not stored". |
 | `set-stats <user> on\|off` | Privacy | Toggles `stats=false` on the user's `users.lua` rows; `off` also removes the user's rows from past daily files. |
@@ -130,7 +137,7 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 - `del-account <account>`: Delete account (strictly blocked if member users still exist).
 
 ### User Commands
-- `add-user <account> <name> [qps]`: Provision user under account (auto-creates `default` and `none` profiles).
+- `add-user <account> <name> [qps]`: Provision user under account (auto-creates the `default` profile only; `add-profile` adds the rest).
 - `show-users`: List all users with assigned virtual ECS IP blocks.
 - `show-user <user>`: Inspect specific user, member profiles, and active QPS caps.
 - `del-user <account_user>`: Delete user, purging profiles, limits, and Pi-hole client records.
@@ -138,7 +145,7 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 
 ### Profile Commands
 - `add-profile <user> [profile_name]`: Provision profile (`default`, `ads`, `security`, `kids`, `none`).
-- `del-profile <user> <profile_name>`: Remove profile (blocked if only profile remaining).
+- `del-profile <user> <profile_name>`: Remove profile (no last-profile guard — a user can end with zero profiles).
 - `show-profile <user> <profile_name>`: Print endpoints (iOS mobileconfig URL, Android DoT FQDN, DoH URL).
 - `rotate-doh-path <user> <profile_name>`: Generate new random DoH token (invalidates existing client setup).
 - `rotate-dot-name <user> <profile_name>`: Generate new random DoT token.

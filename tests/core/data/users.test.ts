@@ -7,8 +7,13 @@ import { test } from 'node:test';
 import {
   accountRowStats,
   acctLines,
+  deleteProfileRows,
+  firstProfileRowLine,
+  insertProfileRow,
   luaField,
   parseUsersLua,
+  profileRowNeedle,
+  replaceProfileField,
   resolveUser,
   userProfilePairs,
 } from '../../../core/data/users.ts';
@@ -134,4 +139,95 @@ void test('resolveUser ambiguity', () => {
     r.message,
     'Several users named sam: a1x_sam b2y_sam. Use the full id.',
   );
+});
+
+// ---------- S7 lifecycle row surgery ----------
+
+void test('profileRowNeedle / firstProfileRowLine', () => {
+  assert.equal(
+    profileRowNeedle('a1x_liisa', 'kids'),
+    'user="a1x_liisa", profile="kids"',
+  );
+  const row = firstProfileRowLine(FIXTURE.usersLua, 'a1x_liisa', 'kids');
+  assert.ok(row !== null);
+  assert.ok(row.includes('dl="d2"'));
+  // first match wins when duplicates exist (grep | head -n1)
+  const dup = `return {\n  { user="u", profile="p", dl="a" },\n  { user="u", profile="p", dl="b" },\n}\n`;
+  assert.ok(firstProfileRowLine(dup, 'u', 'p')?.includes('dl="a"'));
+  // non-adjacent fields are not a match — same as the bash grep
+  const nonAdj = `return {\n  { user="u", dl="d", profile="p" },\n}\n`;
+  assert.equal(firstProfileRowLine(nonAdj, 'u', 'p'), null);
+});
+
+void test('deleteProfileRows removes every needle line', () => {
+  const out = deleteProfileRows(FIXTURE.usersLua, 'a1x_liisa', 'kids');
+  assert.ok(!out.includes('profile="kids"'));
+  assert.ok(out.includes('profile="default"'));
+  assert.ok(out.includes('b2y_anna'));
+  // sed /d parity: the closing brace and other rows stay byte-identical
+  assert.ok(out.endsWith('}\n'));
+  assert.equal(out.split('\n').length, FIXTURE.usersLua.split('\n').length - 1);
+  // deleting the last row leaves a valid empty table
+  const one = `return {\n  { user="u", profile="p" },\n}\n`;
+  assert.equal(deleteProfileRows(one, 'u', 'p'), 'return {\n}\n');
+});
+
+void test('replaceProfileField swaps first key="old" per needle line', () => {
+  const out = replaceProfileField(
+    FIXTURE.usersLua,
+    'a1x_liisa',
+    'kids',
+    'path',
+    '/p2',
+    '/dns-new',
+  );
+  assert.ok(out.includes('path="/dns-new"'));
+  assert.ok(!out.includes('path="/p2"'));
+  // other rows untouched
+  assert.ok(out.includes('path="/p1"'));
+  assert.ok(out.includes('path="/p3"'));
+  // a needle line without the field is unchanged (sed s### no-match)
+  const noField = `return {\n  { user="u", profile="p", dl="d" },\n}\n`;
+  assert.equal(
+    replaceProfileField(noField, 'u', 'p', 'path', '/x', '/y'),
+    noField,
+  );
+  // replacement text is literal — no $-pattern expansion
+  const dollar = `return {\n  { user="u", profile="p", path="/a$&b" },\n}\n`;
+  assert.ok(
+    replaceProfileField(dollar, 'u', 'p', 'path', '/a$&b', '/c').includes(
+      'path="/c"',
+    ),
+  );
+});
+
+void test('insertProfileRow inserts before the last record', () => {
+  const f = {
+    acct: 'a1x',
+    dl: 'p-deadbeef',
+    dohPath: 'dns-cafe',
+    ecs: '10.200.9.3/32',
+    profile: 'vpn',
+    sniHost: 'f00d.example.com',
+    user: 'a1x_new',
+  };
+  const out = insertProfileRow(FIXTURE.usersLua, f);
+  const expected =
+    '  { user="a1x_new", profile="vpn", dl="p-deadbeef", ' +
+    'path="/dns-cafe", sni="f00d.example.com", ecs="10.200.9.3/32", ' +
+    'acct="a1x" },';
+  assert.ok(out.includes(expected));
+  // inserted BEFORE the closing brace, after the last row
+  const lines = out.split('\n');
+  assert.equal(lines.at(-2), '}');
+  assert.equal(lines.at(-3), expected);
+  assert.ok(lines.at(-4)?.includes('b2y_anna'));
+  assert.ok(out.endsWith('}\n'));
+  // empty file → sed '$i' inserts nothing
+  assert.equal(insertProfileRow('', f), '');
+  // no trailing newline is preserved
+  const noNl = 'return {\n}';
+  const out2 = insertProfileRow(noNl, f);
+  assert.ok(out2.includes(expected));
+  assert.ok(!out2.endsWith('\n'));
 });

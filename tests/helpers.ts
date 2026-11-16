@@ -338,6 +338,27 @@ export const installHandler = (
   }
 };
 
+// cp(1) good enough for the .bak snapshot/restore pairs (S7 lifecycle):
+// SRC DST are the last two argv words (-p and any flags skipped); a REAL
+// copyFileSync like installHandler so tests can assert restores, with
+// the source's mode preserved like cp -p. Missing source → code 1.
+export const cpHandler = (
+  argv: string[],
+): { code?: number; stderr?: string; stdout?: string } => {
+  const src = argv.at(-2) ?? '';
+  const dst = argv.at(-1) ?? '';
+  try {
+    copyFileSync(src, dst);
+    chmodSync(dst, statSync(src).mode & 0o7777);
+    return {};
+  } catch (err) {
+    return {
+      code: 1,
+      stderr: `cp: cannot stat '${src}': ${(err as NodeJS.ErrnoException).code ?? 'error'}\n`,
+    };
+  }
+};
+
 // awk '{h=$1; $1=""; sub(/^ /,""); print $0 "\t" h}' — the file-check
 // snapshot hash program: first whitespace field is the hash, the rest is
 // the path with whitespace runs collapsed to single spaces (awk OFS).

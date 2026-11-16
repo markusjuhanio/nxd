@@ -13,32 +13,48 @@ export const restartDnsdist = async (ctx: ServerContext): Promise<void> => {
   await run([bin.systemctl, 'restart', 'dnsdist'], { runner: ctx.runner });
 };
 
-// rate-limit.sh:52 — `sudo -u _dnsdist dnsdist --check-config -C
-// /etc/dnsdist/dnsdist.conf >/dev/null 2>&1`: output discarded; any
-// failure (non-zero, signal, spawn error) is bash's `if !` false branch.
-export const checkDnsdistConfig = async (
+const dnsdistCheck = async (
   ctx: ServerContext,
+  argv: string[],
 ): Promise<boolean> => {
   try {
-    const r = await run(
-      [
-        bin.sudo,
-        '-u',
-        '_dnsdist',
-        bin.dnsdist,
-        '--check-config',
-        '-C',
-        ctx.dnsdistConf,
-      ],
-      {
-        allowFail: true,
-        runner: ctx.runner,
-        stderr: 'ignore',
-        stdout: 'ignore',
-      },
-    );
+    const r = await run(argv, {
+      allowFail: true,
+      runner: ctx.runner,
+      stderr: 'ignore',
+      stdout: 'ignore',
+    });
     return r.code === 0;
   } catch {
     return false;
   }
+};
+
+// rate-limit.sh:52 — `sudo -u _dnsdist dnsdist --check-config -C
+// /etc/dnsdist/dnsdist.conf >/dev/null 2>&1`: output discarded; any
+// failure (non-zero, signal, spawn error) is bash's `if !` false branch.
+export const checkDnsdistConfig = (ctx: ServerContext): Promise<boolean> => {
+  return dnsdistCheck(ctx, [
+    bin.sudo,
+    '-u',
+    '_dnsdist',
+    bin.dnsdist,
+    '--check-config',
+    '-C',
+    ctx.dnsdistConf,
+  ]);
+};
+
+// add-profile.sh:63, del-profile.sh:23, rotate-doh-path.sh:18,
+// rotate-dot-name.sh:19 — the lifecycle commands run the same check
+// BARE as root (they are already root), not via `sudo -u _dnsdist`.
+export const checkDnsdistConfigRoot = (
+  ctx: ServerContext,
+): Promise<boolean> => {
+  return dnsdistCheck(ctx, [
+    bin.dnsdist,
+    '--check-config',
+    '-C',
+    ctx.dnsdistConf,
+  ]);
 };
