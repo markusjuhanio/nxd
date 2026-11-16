@@ -281,6 +281,8 @@ Each step: one commit on `main`, one `deploy` (then `file-check accept` → `che
 | S10 | `collect-evidence.mts` (no link; the Mac copy is the one run) | manual "Epäilty murto" step 3 test | none |
 | S11 | `deploy.ts`, link switch | `deploy`, then `deploy status` | deploy itself |
 | S12 | delete every `.sh`/`.inc`, the `*.sh`/`*.inc` link names (`links:33`, `links:40-72`) and `bash -n` references; TS deploy removes them on the server | `deploy` (review removal list), `file-check accept`, `check` | none |
+| S13 | command logic into `core/<topic>/` (decision `docs/plans/decisions/2026-11-16-dns-folder-layout.md`): entry-point bodies move to core functions, starting with the commands that import each other (`add-user`, `del-user`, `update-all-profiles`); command files become thin wrappers; tests move to `tests/core/<topic>/`. Before API v1 so `api-ctl` calls `core/` | each command once, compare output with before | none |
+| S14 | layout + rename (same decision): commands → top-level `commands/` (server `/opt/nxd/commands/` — relative imports into `core/` keep working, ts-core.md:136); `dns/` → `server/` in the repo only, `/opt/nxd/dns/` stays for configs. Every command path changes: `links` targets, cron, systemd units, manifest (`commands/` line added, `dns/scripts/` line removed), `context.ts` file-check paths, `deploy.ts`/`deploy` link self-path, `.gitignore`, `.prettierignore`, `tsconfig.json`, docs/KI; leftover `/opt/nxd/dns/scripts/` cleanup (decision report open question) | `deploy`, run a few commands by name and by path, `file-check accept`, `check` | none |
 
 Docs for each step go into that step's commit (KI module first, then owner docs via `update-docs`), so the docs always match what is deployed.
 
