@@ -3,6 +3,7 @@
 // site: the own-domains.inc:18 own_db adds -bail, the group lookups in
 // show-user.sh:19 / show-profile.sh:19 / who-ecs.sh:15 do not).
 import type { ServerContext } from '../context.ts';
+import type { RunResult } from '../exec.ts';
 
 import { bin } from '../bin.ts';
 import { run } from '../exec.ts';
@@ -30,6 +31,27 @@ export const piholeQuery = async (
   });
   // bash $(...) strips trailing newlines
   return r.stdout.replace(/\n+$/, '');
+};
+
+// The own_db <<SQL heredoc form (own-domains.inc:18 + the transaction
+// call sites like :108,:130,:150): same argv as piholeQuery minus the
+// sql argument — the statement text goes to the child's stdin, then EOF.
+// Returns the full RunResult: own_del inspects the exit code itself.
+export const piholeExec = async (
+  ctx: ServerContext,
+  sql: string,
+  opts: PiholeQueryOpts = {},
+): Promise<RunResult> => {
+  const argv = [bin.piholeFtl, 'sqlite3', '-noheader', '-list'];
+  if (opts.bail === true) {
+    argv.push('-bail');
+  }
+  argv.push('-cmd', '.timeout 10000', ctx.gravityDb);
+  return run(argv, {
+    allowFail: opts.strict !== true,
+    input: sql,
+    runner: ctx.runner,
+  });
 };
 
 // The Pi-hole client group lookup shared by show-user.sh:19-20,

@@ -24,7 +24,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { PassThrough } from 'node:stream';
+import { PassThrough, Readable } from 'node:stream';
 
 import type { Io } from '../core/cli.ts';
 import type { ServerContext } from '../core/context.ts';
@@ -371,6 +371,7 @@ export interface CtxFiles {
   debugLua?: string;
   limitsLua?: string;
   ovhDynhostEnv?: string;
+  piholeApiPass?: string;
   ratelimitStats?: string;
   safesearchLua?: string;
   stats?: Record<string, string>; // yyyymmdd → file content
@@ -412,6 +413,7 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     nxdUpdatesDir: join(dir, 'nxd-updates'),
     ovhDynhostEnv: join(dir, 'ovh-dynhost.env'),
     ovhDynLog: join(dir, 'ovh-dyn.log'),
+    piholeApiPass: join(dir, 'pihole-api.pass'),
     piholeVersions: join(dir, 'pihole-versions'),
     profileRoot: join(dir, 'profile-root'),
     profileStateDir: join(dir, 'profile-state'),
@@ -440,6 +442,7 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
   write(paths.debugLua, files.debugLua);
   write(paths.limitsLua, files.limitsLua);
   write(paths.ovhDynhostEnv, files.ovhDynhostEnv);
+  write(paths.piholeApiPass, files.piholeApiPass);
   write(paths.ratelimitStats, files.ratelimitStats);
   write(paths.safesearchLua, files.safesearchLua);
   write(paths.usersLua, files.usersLua);
@@ -472,6 +475,15 @@ export const makeIo = (
 
 export const outText = (chunks: string[]): string => chunks.join('');
 export const errText = (chunks: string[]): string => chunks.join('');
+
+// A stdin stream for Io.in: the text arrives like piped input and the
+// stream ends after it ('' = immediate EOF). isTTY marks it as a
+// terminal so confirm() prints its prompt like bash read -p.
+export const inText = (text: string, isTTY = false): Readable => {
+  const s = Readable.from([text]);
+  (s as { isTTY?: boolean }).isTTY = isTTY;
+  return s;
+};
 
 // Fixture data shared by the entry tests — two accounts, four profiles,
 // one stats-off row, limits on user/account/ip.

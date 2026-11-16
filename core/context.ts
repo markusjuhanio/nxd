@@ -25,6 +25,7 @@ export interface ServerContext {
   nxdUpdatesDir: string;
   ovhDynhostEnv: string;
   ovhDynLog: string;
+  piholeApiPass: string;
   piholeVersions: string;
   profileRoot: string;
   profileStateDir: string;
@@ -82,6 +83,7 @@ export const serverContext: ServerContext = {
   nxdUpdatesDir: '/var/lib/nxd-updates',
   ovhDynhostEnv: '/etc/ovh-dynhost.env',
   ovhDynLog: '/var/log/ovh-dyn.log',
+  piholeApiPass: '/opt/nxd/dns/data/pihole-api.pass',
   piholeVersions: '/etc/pihole/versions',
   profileRoot: '/srv/profile',
   profileStateDir: '/opt/nxd/dns/data/profiles',

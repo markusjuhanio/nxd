@@ -1,3 +1,5 @@
+import type { Readable } from 'node:stream';
+
 // core/cli.ts — the entry-point convention every dns/scripts/*.ts command
 // copies (docs/plans/ts-core.md → core layout):
 //
@@ -19,12 +21,14 @@ import { assertNodeMajor } from './node.ts';
 
 export interface Io {
   err: { write(chunk: string): unknown };
+  in?: Readable; // bash stdin for `read` prompts (confirm)
   out: { write(chunk: string): unknown };
   tty?: boolean; // bash [ -t 1 ] — true when stdout is a terminal
 }
 
 export const stdio: Io = {
   err: process.stderr,
+  in: process.stdin,
   out: process.stdout,
   tty: process.stdout.isTTY,
 };
@@ -34,6 +38,52 @@ export type Main = (
   args: string[],
   io: Io,
 ) => number | Promise<number>;
+
+export type ConfirmResult = 'eof' | 'no' | 'yes';
+
+// bash `read -r -p "<prompt>" ANS` + [[ "$ANS" =~ ^[yY]([eE][sS])?$ ]]
+// (allow-domain.sh:14-15, del-account.sh:17-18). Three outcomes because
+// `read` returns non-zero when the stream ends before a newline — even
+// after partial data — and the callers' set -e then exits silently with
+// no 'cancelled' line. IFS strips leading/trailing blanks before the
+// regex, so the line is trimmed of [ \t] only (\r is not IFS and still
+// fails the regex). Reads raw bytes to the first '\n' or stream end —
+// NOT node:readline, which emits a 'line' event for unterminated
+// trailing data and would diverge on `printf y | …`. The prompt prints
+// only when input is a terminal, like bash -p.
+export const confirm = async (
+  io: Io,
+  prompt: string,
+): Promise<ConfirmResult> => {
+  const input = io.in ?? process.stdin;
+  if ((input as { isTTY?: boolean }).isTTY === true) {
+    io.err.write(prompt);
+  }
+  const chunks: Buffer[] = [];
+  let sawNl = false;
+  try {
+    for await (const chunk of input) {
+      const buf: Buffer = Buffer.isBuffer(chunk)
+        ? chunk
+        : Buffer.from(chunk as string);
+      chunks.push(buf);
+      if (buf.includes(0x0a)) {
+        sawNl = true;
+        break;
+      }
+    }
+  } catch {
+    /* a broken stdin reads as EOF */
+  }
+  if (!sawNl) {
+    return 'eof';
+  }
+  const line = Buffer.concat(chunks)
+    .toString('utf8')
+    .split('\n', 1)[0]
+    .replace(/^[ \t]+|[ \t]+$/g, '');
+  return /^[yY]([eE][sS])?$/.test(line) ? 'yes' : 'no';
+};
 
 // argv[1] may be a symlink (/usr/local/bin/x → /opt/nxd/dns/scripts/…/x.ts);
 // compare realpaths so both invocation forms count as "the main module".

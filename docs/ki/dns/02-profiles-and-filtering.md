@@ -9,12 +9,20 @@ related_files:
   - dns/scripts/users/add-user.sh
   - dns/scripts/users/add-profile.sh
   - dns/scripts/users/sync-pihole-clients.sh
+  - dns/scripts/users/sync-pihole-clients.ts
   - dns/scripts/system/safesearch-update.ts
   - dns/scripts/lib/own-domains.inc
+  - dns/scripts/lib/pihole-client.sh
+  - core/pihole/api.ts
+  - core/pihole/reload.ts
   - core/pihole/own-domains.ts
   - dns/scripts/users/allow-domain.sh
+  - dns/scripts/users/allow-domain.ts
   - dns/scripts/users/deny-domain.sh
+  - dns/scripts/users/deny-domain.ts
   - dns/scripts/users/del-domain.sh
+  - dns/scripts/users/del-domain.ts
+  - dns/scripts/users/del-account.ts
   - dns/scripts/users/show-domains.ts
 ---
 

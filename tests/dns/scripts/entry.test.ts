@@ -17,6 +17,11 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
 import type { Runner } from '../../../core/exec.ts';
+import type {
+  PiFetch,
+  PiFetchInit,
+  PiResponse,
+} from '../../../core/pihole/api.ts';
 import type { DynFetch } from '../../../dns/scripts/system/ovh-dyn.ts';
 import type { SpawnHandler } from '../../helpers.ts';
 
@@ -39,6 +44,10 @@ import { main as trimStatsMain } from '../../../dns/scripts/system/trim-stats.ts
 import { main as updateCaddyMain } from '../../../dns/scripts/system/update-caddy.ts';
 import { checkUpdates } from '../../../dns/scripts/system/update-check.ts';
 import { main as addAccountMain } from '../../../dns/scripts/users/add-account.ts';
+import { main as allowDomainMain } from '../../../dns/scripts/users/allow-domain.ts';
+import { main as delAccountMain } from '../../../dns/scripts/users/del-account.ts';
+import { main as delDomainMain } from '../../../dns/scripts/users/del-domain.ts';
+import { main as denyDomainMain } from '../../../dns/scripts/users/deny-domain.ts';
 import { main as rateLimitMain } from '../../../dns/scripts/users/rate-limit.ts';
 import { main as setQuotaMain } from '../../../dns/scripts/users/set-quota.ts';
 import { main as setStatsMain } from '../../../dns/scripts/users/set-stats.ts';
@@ -48,6 +57,7 @@ import { main as showDomainsMain } from '../../../dns/scripts/users/show-domains
 import { main as showProfileMain } from '../../../dns/scripts/users/show-profile.ts';
 import { main as showUserMain } from '../../../dns/scripts/users/show-user.ts';
 import { main as showUsersMain } from '../../../dns/scripts/users/show-users.ts';
+import { syncClients } from '../../../dns/scripts/users/sync-pihole-clients.ts';
 import { main as updateAllProfilesMain } from '../../../dns/scripts/users/update-all-profiles.ts';
 import { main as updateProfileMain } from '../../../dns/scripts/users/update-profile.ts';
 import { main as usageMain } from '../../../dns/scripts/users/usage.ts';
@@ -61,6 +71,7 @@ import {
   FIXTURE,
   grepHandler,
   installHandler,
+  inText,
   makeCtx,
   makeIo,
   makeRunner,
@@ -2300,4 +2311,518 @@ void test('build-public-page errors', async () => {
     errText(err3),
     `no fonts in ${ctx3.publicFontsDir}, run deploy first\n`,
   );
+});
+
+// ---------- S6 allow-domain.sh / deny-domain.sh / del-domain.sh ----------
+
+// own_db answers for the domain writers: count queries → opts.count,
+// transactions arrive on stdin (captured in txns); the reload goes
+// through bin.pihole.
+const ownWriter = (opts: { count?: string; reloadCode?: number } = {}) => {
+  const txns: string[] = [];
+  const { calls, runner } = makeRunner({
+    [bin.pihole]: () => ({ code: opts.reloadCode ?? 0 }),
+    [PIHOL]: (argv, stdin) => {
+      const last = argv.at(-1) ?? '';
+      if (last.includes('select count')) {
+        return { stdout: opts.count ?? '5\n' };
+      }
+      txns.push(stdin);
+      return {};
+    },
+  });
+  return { calls, runner, txns };
+};
+
+void test('allow-domain profile level', async () => {
+  const { ctx } = fixtureCtx();
+  const { calls, runner, txns } = ownWriter();
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(
+    await allowDomainMain(ctx, ['liisa', 'default', 'example.com'], io),
+    0,
+  );
+  assert.equal(outText(out), 'allowed: example.com for a1x_liisa/default\n');
+  assert.equal(errText(err), '');
+  // one count query + one stdin transaction + one reloadlists
+  const piholCalls = calls.filter((c) => c.argv[0] === PIHOL);
+  assert.equal(piholCalls.length, 2);
+  const txn = txns[0] ?? '';
+  assert.ok(
+    txn.includes(
+      "VALUES ('p_a1x_liisa_default', 1, 'own domains: a1x_liisa/default')",
+    ),
+  );
+  assert.ok(txn.includes("SELECT 0, 'example.com', 1, 'own'"));
+  assert.ok(txn.includes("c.ip IN ('10.200.1.1')"));
+  assert.ok(
+    calls.some(
+      (c) => c.argv[0] === bin.pihole && c.argv.includes('reloadlists'),
+    ),
+  );
+});
+
+void test('allow-domain user and account levels', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner, txns } = ownWriter();
+  ctx.runner = runner;
+  // user level: allow keeps only default/ads rows → kids ip excluded
+  const { io, out } = makeIo();
+  assert.equal(
+    await allowDomainMain(ctx, ['liisa', 'all', 'example.com'], io),
+    0,
+  );
+  assert.equal(
+    outText(out),
+    'allowed: example.com for a1x_liisa (default and ads profiles)\n',
+  );
+  assert.ok(txns[0]?.includes("'ua_a1x_liisa'"));
+  assert.ok(txns[0]?.includes("c.ip IN ('10.200.1.1')"));
+  // account level: aa_ group, default/ads rows of every account user
+  const { io: io2, out: out2 } = makeIo();
+  assert.equal(await allowDomainMain(ctx, ['@a1x', 'example.com'], io2), 0);
+  assert.equal(
+    outText(out2),
+    'allowed: example.com for @a1x (default and ads profiles)\n',
+  );
+  assert.ok(txns[1]?.includes("'aa_a1x'"));
+  assert.ok(txns[1]?.includes("c.ip IN ('10.200.1.1','10.200.2.1')"));
+});
+
+void test('allow-domain kids/security confirm', async () => {
+  const { ctx } = fixtureCtx();
+  const { calls, runner } = ownWriter();
+  ctx.runner = runner;
+  // 'n' → cancelled, no pihole traffic at all
+  const { err, io, out } = makeIo();
+  io.in = inText('n\n', true);
+  assert.equal(
+    await allowDomainMain(ctx, ['liisa', 'kids', 'example.com'], io),
+    1,
+  );
+  assert.equal(outText(out), 'cancelled\n');
+  assert.ok(errText(err).includes('bypasses kids protection'));
+  assert.equal(calls.length, 0);
+  // 'y' → proceeds
+  const { io: io2, out: out2 } = makeIo();
+  io2.in = inText('y\n', true);
+  assert.equal(
+    await allowDomainMain(ctx, ['liisa', 'kids', 'example.com'], io2),
+    0,
+  );
+  assert.equal(outText(out2), 'allowed: example.com for a1x_liisa/kids\n');
+  // IFS trim: '  yes  ' still matches ^[yY]([eE][sS])?$
+  const { io: io3 } = makeIo();
+  io3.in = inText('  yes  \n');
+  assert.equal(
+    await allowDomainMain(ctx, ['liisa', 'kids', 'example.com'], io3),
+    0,
+  );
+  // EOF → silent exit 1 like the bash read failure under set -e
+  const { err: err4, io: io4, out: out4 } = makeIo();
+  io4.in = inText('');
+  assert.equal(
+    await allowDomainMain(ctx, ['liisa', 'kids', 'example.com'], io4),
+    1,
+  );
+  assert.equal(outText(out4), '');
+  assert.equal(errText(err4), '');
+});
+
+void test('allow-domain errors and rule limit', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = ownWriter({ count: '200\n' });
+  ctx.runner = runner;
+  const { err, io } = makeIo();
+  assert.equal(
+    await allowDomainMain(ctx, ['liisa', 'default', 'example.com'], io),
+    1,
+  );
+  assert.equal(
+    errText(err),
+    'rule limit reached (200) for a1x_liisa/default\n',
+  );
+  // usage / resolution errors
+  const { runner: r2 } = ownWriter();
+  ctx.runner = r2;
+  const { err: e2, io: i2 } = makeIo();
+  assert.equal(await allowDomainMain(ctx, [], i2), 1);
+  assert.equal(
+    errText(e2),
+    'usage: allow-domain <user> <profile|all> <domain>  or  @<account> <domain>\n',
+  );
+  const { err: e3, io: i3 } = makeIo();
+  assert.equal(await allowDomainMain(ctx, ['liisa', 'default'], i3), 1);
+  assert.equal(
+    errText(e3),
+    'usage: allow-domain <user> <profile|all> <domain>  or  @<account> <domain>\n',
+  );
+  const { err: e4, io: i4 } = makeIo();
+  assert.equal(
+    await allowDomainMain(ctx, ['ghost', 'default', 'x.com'], i4),
+    1,
+  );
+  assert.equal(errText(e4), 'user not found: ghost\n');
+  const { err: e5, io: i5 } = makeIo();
+  assert.equal(await allowDomainMain(ctx, ['@ghost', 'x.com'], i5), 1);
+  assert.equal(errText(e5), 'unknown account: ghost\n');
+  const { err: e6, io: i6 } = makeIo();
+  assert.equal(
+    await allowDomainMain(ctx, ['liisa', 'default', 'bad_domain!'], i6),
+    1,
+  );
+  assert.equal(errText(e6), 'invalid domain: bad_domain!\n');
+  // own_db failure → set -e exit with the child's code
+  const { runner: r3 } = makeRunner({
+    [bin.pihole]: () => ({}),
+    [PIHOL]: () => ({ code: 1 }),
+  });
+  ctx.runner = r3;
+  const { io: i7 } = makeIo();
+  assert.equal(
+    await allowDomainMain(ctx, ['liisa', 'default', 'example.com'], i7),
+    1,
+  );
+  // reloadlists failure → its exit code survives
+  const { ctx: ctx2 } = fixtureCtx();
+  const { runner: r4 } = ownWriter({ reloadCode: 3 });
+  ctx2.runner = r4;
+  const { io: i8 } = makeIo();
+  assert.equal(
+    await allowDomainMain(ctx2, ['liisa', 'default', 'example.com'], i8),
+    3,
+  );
+});
+
+void test('deny-domain all levels, no confirm', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner, txns } = ownWriter();
+  ctx.runner = runner;
+  // profile level — kids included, NO prompt for deny
+  const { err, io, out } = makeIo();
+  io.in = inText('n\n', true); // even a 'n' is never read
+  assert.equal(
+    await denyDomainMain(ctx, ['liisa', 'kids', 'blocked.example'], io),
+    0,
+  );
+  assert.equal(outText(out), 'denied: blocked.example for a1x_liisa/kids\n');
+  assert.equal(errText(err), '');
+  assert.ok(txns[0]?.includes("'p_a1x_liisa_kids'"));
+  assert.ok(txns[0]?.includes("SELECT 1, 'blocked.example', 1, 'own'"));
+  assert.ok(txns[0]?.includes("c.ip IN ('10.200.1.2')"));
+  // user level wildcard → regex type 3, ud_ group, all user ips
+  const { io: io2, out: out2 } = makeIo();
+  assert.equal(
+    await denyDomainMain(ctx, ['liisa', 'all', '*.bad.com'], io2),
+    0,
+  );
+  assert.equal(
+    outText(out2),
+    'denied: *.bad.com for a1x_liisa (all profiles)\n',
+  );
+  assert.ok(txns[1]?.includes("'ud_a1x_liisa'"));
+  assert.ok(txns[1]?.includes("SELECT 3, '(\\.|^)bad\\.com$', 1, 'own'"));
+  assert.ok(txns[1]?.includes("c.ip IN ('10.200.1.1','10.200.1.2')"));
+  // account level → ad_ group, all account ips
+  const { io: io3, out: out3 } = makeIo();
+  assert.equal(await denyDomainMain(ctx, ['@a1x', 'acct.example'], io3), 0);
+  assert.equal(outText(out3), 'denied: acct.example for @a1x\n');
+  assert.ok(txns[2]?.includes("'ad_a1x'"));
+  assert.ok(
+    txns[2]?.includes("c.ip IN ('10.200.1.1','10.200.1.2','10.200.2.1')"),
+  );
+});
+
+void test('del-domain', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner, txns } = ownWriter({ count: '3\n' });
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(
+    await delDomainMain(ctx, ['liisa', 'default', 'example.com'], io),
+    0,
+  );
+  assert.equal(outText(out), 'removed: example.com from a1x_liisa/default\n');
+  assert.equal(errText(err), '');
+  assert.ok(txns[0]?.includes('BEGIN;'));
+  assert.ok(txns[0]?.includes('COMMIT;'));
+  // no matching rule → 'no own rule' (own_del's || context)
+  const { runner: r2 } = ownWriter({ count: '0\n' });
+  ctx.runner = r2;
+  const { err: e2, io: i2 } = makeIo();
+  assert.equal(
+    await delDomainMain(ctx, ['liisa', 'default', 'example.com'], i2),
+    1,
+  );
+  assert.equal(
+    errText(e2),
+    'no own rule for example.com at a1x_liisa/default (see show-domains)\n',
+  );
+  // usage / resolution errors
+  const { runner: r3 } = ownWriter();
+  ctx.runner = r3;
+  const { err: e3, io: i3 } = makeIo();
+  assert.equal(await delDomainMain(ctx, [], i3), 1);
+  assert.equal(
+    errText(e3),
+    'usage: del-domain <user> <profile|all> <domain>  or  @<account> <domain>\n',
+  );
+  const { err: e4, io: i4 } = makeIo();
+  assert.equal(await delDomainMain(ctx, ['liisa', 'default'], i4), 1);
+  assert.equal(
+    errText(e4),
+    'usage: del-domain <user> <profile|all> <domain>  or  @<account> <domain>\n',
+  );
+  const { err: e5, io: i5 } = makeIo();
+  assert.equal(await delDomainMain(ctx, ['@ghost', 'x.com'], i5), 1);
+  assert.equal(errText(e5), 'unknown account: ghost\n');
+  // a failing own_db inside own_del reads as "no rule" (non-strict)
+  const { runner: r4 } = makeRunner({
+    [bin.pihole]: () => ({}),
+    [PIHOL]: () => ({ code: 1 }),
+  });
+  ctx.runner = r4;
+  const { err: e6, io: i6 } = makeIo();
+  assert.equal(
+    await delDomainMain(ctx, ['liisa', 'default', 'example.com'], i6),
+    1,
+  );
+  assert.equal(
+    errText(e6),
+    'no own rule for example.com at a1x_liisa/default (see show-domains)\n',
+  );
+});
+
+// ---------- S6 del-account.sh ----------
+
+// accounts.lua + a third account with no users.
+const ACCTS_C3Z = FIXTURE.accountsLua.replace(
+  '}\n',
+  '  { id="c3z", contact="c3z@example.com", max_users=1, max_profiles=5 },\n}\n',
+);
+
+// del-account's runner: own_db counts (group existence), stdin
+// transactions, install/sudo for applyLimit, reloadlists via bin.pihole.
+const delAcctRunner = (opts: { groups?: string } = {}) => {
+  const txns: string[] = [];
+  const { calls, runner } = makeRunner({
+    [bin.install]: installHandler,
+    [bin.pihole]: () => ({}),
+    [bin.sudo]: () => ({ code: 0 }),
+    [bin.systemctl]: () => ({}),
+    [PIHOL]: (argv, stdin) => {
+      const last = argv.at(-1) ?? '';
+      if (last.includes('select count')) {
+        return { stdout: opts.groups ?? '0\n' };
+      }
+      txns.push(stdin);
+      return {};
+    },
+  });
+  return { calls, runner, txns };
+};
+
+void test('del-account refuses accounts with users', async () => {
+  const { ctx } = fixtureCtx();
+  const { err, io } = makeIo();
+  // a1x has a1x_liisa + a1x_matti (sort -u, tr '\n' ' ' → trailing space)
+  assert.equal(await delAccountMain(ctx, ['a1x'], io), 1);
+  assert.equal(
+    errText(err),
+    'account a1x still has users: a1x_liisa a1x_matti \n' +
+      'delete them first with del-user.\n',
+  );
+  // errors before any prompt
+  const { err: e2, io: i2 } = makeIo();
+  assert.equal(await delAccountMain(ctx, [], i2), 1);
+  assert.equal(errText(e2), 'usage: del-account.sh <account>\n');
+  const { err: e3, io: i3 } = makeIo();
+  assert.equal(await delAccountMain(ctx, ['Bad'], i3), 1);
+  assert.equal(errText(e3), 'invalid name: Bad\n');
+  const { err: e4, io: i4 } = makeIo();
+  assert.equal(await delAccountMain(ctx, ['ghost'], i4), 1);
+  assert.equal(errText(e4), 'unknown account: ghost\n');
+});
+
+void test('del-account happy path without own groups', async () => {
+  const { ctx } = fixtureCtx({ accountsLua: ACCTS_C3Z });
+  const { calls, runner, txns } = delAcctRunner();
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  io.in = inText('y\n', true);
+  assert.equal(await delAccountMain(ctx, ['c3z'], io), 0);
+  assert.ok(errText(err).includes('delete account c3z? (y/n) '));
+  assert.equal(outText(out), 'account c3z deleted.\n');
+  // the account row is gone from accounts.lua
+  assert.ok(!readFileSync(ctx.accountsLua, 'utf8').includes('id="c3z"'));
+  assert.ok(readFileSync(ctx.accountsLua, 'utf8').includes('id="a1x"'));
+  // rate limit cleared + no own groups → no drop transaction, no reload
+  assert.equal(txns.length, 0);
+  assert.ok(!readFileSync(ctx.limitsLua, 'utf8').includes('@c3z'));
+  assert.ok(calls.some((c) => c.argv[0] === bin.install));
+});
+
+void test('del-account drops own groups when present', async () => {
+  const { ctx } = fixtureCtx({ accountsLua: ACCTS_C3Z });
+  const { runner, txns } = delAcctRunner({ groups: '2\n' });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  io.in = inText('yes\n');
+  assert.equal(await delAccountMain(ctx, ['c3z'], io), 0);
+  assert.equal(outText(out), 'account c3z deleted.\n');
+  // own_drop transaction over aa_/ad_ groups, then reloadlists
+  assert.equal(txns.length, 1);
+  assert.ok(txns[0]?.includes("'aa_c3z', 'ad_c3z'"));
+  assert.ok(txns[0]?.includes('DELETE FROM "group"'));
+});
+
+void test('del-account confirm outcomes', async () => {
+  const { ctx } = fixtureCtx({ accountsLua: ACCTS_C3Z });
+  const { runner } = delAcctRunner();
+  ctx.runner = runner;
+  // 'n' → cancelled, account kept
+  const { io: i1, out: o1 } = makeIo();
+  i1.in = inText('n\n', true);
+  assert.equal(await delAccountMain(ctx, ['c3z'], i1), 1);
+  assert.equal(outText(o1), 'cancelled\n');
+  assert.ok(readFileSync(ctx.accountsLua, 'utf8').includes('id="c3z"'));
+  // EOF → silent exit 1 (bash read failure under set -e)
+  const { err: e2, io: i2, out: o2 } = makeIo();
+  i2.in = inText('y'); // partial line, no newline → EOF
+  assert.equal(await delAccountMain(ctx, ['c3z'], i2), 1);
+  assert.equal(outText(o2), '');
+  assert.equal(errText(e2), '');
+  assert.ok(readFileSync(ctx.accountsLua, 'utf8').includes('id="c3z"'));
+});
+
+// ---------- S6 sync-pihole-clients.sh ----------
+
+// The Pi-hole REST fake: records calls, answers /auth + /groups +
+// DELETE/POST like tests/core/pihole-api.test.ts.
+const piFake = (
+  opts: { postStatus?: number } = {},
+): {
+  calls: { init?: PiFetchInit; url: string }[];
+  fetchFn: PiFetch;
+} => {
+  const calls: { init?: PiFetchInit; url: string }[] = [];
+  const piRes = (status: number, data: unknown = {}): PiResponse => ({
+    json: () => Promise.resolve(data),
+    ok: status >= 200 && status < 300,
+    status,
+  });
+  const fetchFn: PiFetch = (url, init) => {
+    calls.push({ init, url });
+    if (url.endsWith('/auth') && init?.method === 'POST') {
+      return Promise.resolve(piRes(200, { session: { sid: 's1' } }));
+    }
+    if (url.endsWith('/groups')) {
+      return Promise.resolve(
+        piRes(200, {
+          groups: [
+            { id: 5, name: 'Default' },
+            { id: 7, name: 'Kids' },
+          ],
+        }),
+      );
+    }
+    if (url.endsWith('/clients') && init?.method === 'POST') {
+      return Promise.resolve(piRes(opts.postStatus ?? 201));
+    }
+    return Promise.resolve(piRes(200));
+  };
+  return { calls, fetchFn };
+};
+
+// sync's own_db answers: the group lookup carries "not glob", the
+// own_link_profile statement carries "changes()".
+const syncRunner = (opts: { reloadCode?: number } = {}) => {
+  const { calls, runner } = makeRunner({
+    [bin.pihole]: () => ({ code: opts.reloadCode ?? 0 }),
+    [PIHOL]: (argv) => {
+      const sql = argv.at(-1) ?? '';
+      if (sql.includes('not glob')) {
+        const m = /c\.ip='([^']+)'/.exec(sql);
+        return { stdout: m?.[1] === '10.200.1.2' ? 'Kids\n' : '\n' };
+      }
+      if (sql.includes('changes()')) {
+        return { stdout: '2\n' };
+      }
+      return { stdout: '' };
+    },
+  });
+  return { calls, runner };
+};
+
+void test('sync-pihole-clients recreates rows per user', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = syncRunner();
+  ctx.runner = runner;
+  const { calls: piCalls, fetchFn } = piFake();
+  const { err, io, out } = makeIo();
+  assert.equal(await syncClients(ctx, io, fetchFn), 0);
+  assert.equal(errText(err), '');
+  assert.equal(
+    outText(out),
+    [
+      'named a1x_liisa/default (10.200.1.1)',
+      'named a1x_liisa/kids (10.200.1.2)',
+      'named a1x_matti/default (10.200.2.1)',
+      'named b2y_anna/default (10.201.1.1)',
+    ].join('\n') + '\n',
+  );
+  // POST /clients bodies: comment = user/profile, group resolved per ip
+  const posts = piCalls.filter(
+    (c) => c.url.endsWith('/clients') && c.init?.method === 'POST',
+  );
+  assert.equal(posts.length, 4);
+  const bodies = posts.map(
+    (c) =>
+      JSON.parse(c.init?.body ?? '') as {
+        comment: string;
+        groups: number[];
+      },
+  );
+  assert.deepEqual(
+    bodies.map((b) => b.comment),
+    [
+      'a1x_liisa/default',
+      'a1x_liisa/kids',
+      'a1x_matti/default',
+      'b2y_anna/default',
+    ],
+  );
+  // kids ip keeps its filter group (id 7), the rest get Default (id 5)
+  assert.deepEqual(
+    bodies.map((b) => b.groups),
+    [[5], [7], [5], [5]],
+  );
+  // one login + one logout for the whole run
+  const auths = piCalls.filter((c) => c.url.endsWith('/auth'));
+  assert.equal(auths.length, 2);
+  assert.equal(auths[0]?.init?.method, 'POST');
+  assert.equal(auths[1]?.init?.method, 'DELETE');
+});
+
+void test('sync-pihole-clients skips failed rows and continues', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = syncRunner();
+  ctx.runner = runner;
+  // POST /clients 500 → 'Pi-hole API error (HTTP 500)' on stderr, the
+  // 'named' line skipped, the loop continues (no set -e)
+  const { calls: piCalls, fetchFn } = piFake({ postStatus: 500 });
+  const { err, io, out } = makeIo();
+  assert.equal(await syncClients(ctx, io, fetchFn), 0);
+  assert.equal(outText(out), '');
+  assert.equal(errText(err), 'Pi-hole API error (HTTP 500)\n'.repeat(4));
+  // own_link_profile still ran for every row (changes() queries)
+  assert.ok(piCalls.length > 0);
+  // reloadlists failure → its exit code is the script's status
+  const { ctx: ctx2 } = fixtureCtx();
+  const { runner: r2 } = syncRunner({ reloadCode: 3 });
+  ctx2.runner = r2;
+  const { io: i2 } = makeIo();
+  const { fetchFn: f2 } = piFake();
+  assert.equal(await syncClients(ctx2, i2, f2), 3);
 });

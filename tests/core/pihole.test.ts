@@ -1,11 +1,21 @@
 // Tests for core/pihole/* — own_args resolution (own-domains.inc:24-51),
-// own_list SQL + own_show_name (own-domains.inc:64,141-144) and the
-// clientGroups argv (show-user.sh:19-21).
+// own_list SQL + own_show_name (own-domains.inc:64,141-144), the
+// clientGroups argv (show-user.sh:19-21) and the S6 write side
+// (own-domains.inc:66-176).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { clientGroups } from '../../core/pihole/db.ts';
-import { ownList, resolveOwnTarget } from '../../core/pihole/own-domains.ts';
+import { clientGroups, piholeExec } from '../../core/pihole/db.ts';
+import {
+  ownAdd,
+  ownDel,
+  ownDrop,
+  ownHasGroups,
+  ownIps,
+  ownLinkProfile,
+  ownList,
+  resolveOwnTarget,
+} from '../../core/pihole/own-domains.ts';
 import { FIXTURE, makeCtx, makeRunner } from '../helpers.ts';
 
 const NOW_MS = new Date(2026, 10, 14, 12, 0, 0).getTime();
@@ -131,4 +141,256 @@ void test('clientGroups failure is soft by default', async () => {
   ctx.runner = runner;
   // $(...) semantics: failure → '' (caller prints Default), no throw
   assert.equal(await clientGroups(ctx, '10.1.1.1'), '');
+});
+
+// ---------- S6 write side (own-domains.inc:66-176) ----------
+
+const target = (
+  level: 'account' | 'profile' | 'user',
+  extra: Record<string, string> = {},
+  domain = 'example.com',
+) => {
+  const t = {
+    acct: '',
+    domain: { kind: 'exact' as const, name: domain, pattern: domain },
+    domainArg: domain,
+    hasDomain: true,
+    label: '',
+    level,
+    prof: '',
+    usr: '',
+    ...extra,
+  };
+  return t;
+};
+
+void test('ownIps level filters and allow default/ads split', () => {
+  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  // user level: all of the user's rows; allow keeps default/ads only
+  // (a1x_liisa has default 10.200.1.1 + kids 10.200.1.2)
+  const u = target('user', {
+    label: 'a1x_liisa (all profiles)',
+    usr: 'a1x_liisa',
+  });
+  assert.equal(ownIps(ctx, u, 'deny'), "'10.200.1.1','10.200.1.2'");
+  assert.equal(ownIps(ctx, u, 'allow'), "'10.200.1.1'");
+  // profile level: that one row only
+  const p = target('profile', {
+    label: 'a1x_liisa/kids',
+    prof: 'kids',
+    usr: 'a1x_liisa',
+  });
+  assert.equal(ownIps(ctx, p, 'allow'), "'10.200.1.2'");
+  assert.equal(ownIps(ctx, p, 'deny'), "'10.200.1.2'");
+  // account level: acct rows; allow keeps default/ads (matti's row is
+  // stats=false but still counts — the filter is on profile only)
+  const a = target('account', { acct: 'a1x', label: '@a1x' });
+  assert.equal(
+    ownIps(ctx, a, 'deny'),
+    "'10.200.1.1','10.200.1.2','10.200.2.1'",
+  );
+  assert.equal(ownIps(ctx, a, 'allow'), "'10.200.1.1','10.200.2.1'");
+  // no rows → '' (callers emit IN (''))
+  const none = target('account', { acct: 'b2y', label: '@b2y' });
+  assert.equal(ownIps(ctx, none, 'deny'), "'10.201.1.1'");
+  const ghost = target('user', { label: 'ghost', usr: 'ghost' });
+  assert.equal(ownIps(ctx, ghost, 'deny'), '');
+});
+
+void test('ownAdd transaction SQL via stdin', async () => {
+  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  let txn = '';
+  const { calls, runner } = makeRunner({
+    [PIHOL]: (argv, stdin) => {
+      const last = argv.at(-1) ?? '';
+      if (last.includes('select count')) {
+        return { stdout: '5\n' };
+      }
+      txn = stdin;
+      return {};
+    },
+  });
+  ctx.runner = runner;
+  const t = target('profile', {
+    label: 'a1x_liisa/kids',
+    prof: 'kids',
+    usr: 'a1x_liisa',
+  });
+  const r = await ownAdd(ctx, t, 'deny');
+  assert.deepEqual(r, { ok: true });
+  // count query: argv carries the SQL, -bail present
+  const countArgv = calls[0]?.argv ?? [];
+  assert.ok((countArgv.at(-1) ?? '').includes("g.name = 'p_a1x_liisa_kids'"));
+  assert.ok(countArgv.includes('-bail'));
+  // transaction went to stdin, argv ends at the db path
+  const txnArgv = calls[1]?.argv ?? [];
+  assert.equal(txnArgv.at(-1), ctx.gravityDb);
+  assert.ok(txn.includes('BEGIN;'));
+  assert.ok(txn.includes('COMMIT;'));
+  // deny exact → type 1; group p_<u>_<p>; comment 'own'; profile row ip
+  assert.ok(
+    txn.includes(
+      "INSERT OR IGNORE INTO \"group\" (name, enabled, description) VALUES ('p_a1x_liisa_kids', 1, 'own domains: a1x_liisa/kids');",
+    ),
+  );
+  assert.ok(txn.includes("SELECT 1, 'example.com', 1, 'own'"));
+  assert.ok(txn.includes("c.ip IN ('10.200.1.2')"));
+  assert.ok(txn.includes('group_id = 0'));
+});
+
+void test('ownAdd rule limit and strict count', async () => {
+  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  const { runner } = makeRunner({
+    [PIHOL]: (argv) => {
+      const last = argv.at(-1) ?? '';
+      if (last.includes('select count')) {
+        return { stdout: '200\n' };
+      }
+      return {};
+    },
+  });
+  ctx.runner = runner;
+  const t = target('user', {
+    label: 'a1x_liisa (all profiles)',
+    usr: 'a1x_liisa',
+  });
+  const r = await ownAdd(ctx, t, 'allow');
+  assert.deepEqual(r, {
+    message: 'rule limit reached (200) for a1x_liisa (all profiles)',
+    ok: false,
+  });
+  // a failing count query throws (strict, own_add runs under set -e)
+  const { runner: r2 } = makeRunner({
+    [PIHOL]: () => ({ code: 1, stderr: 'sqlite error\n' }),
+  });
+  ctx.runner = r2;
+  await assert.rejects(ownAdd(ctx, t, 'allow'), /exited with code 1/);
+});
+
+void test('ownDel count gate and transaction status', async () => {
+  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  const t = target('account', { acct: 'a1x', label: '@a1x' });
+  // count 0 → false, no transaction issued
+  let txns = 0;
+  const { runner } = makeRunner({
+    [PIHOL]: (argv) => {
+      const last = argv.at(-1) ?? '';
+      if (last.includes('select count')) {
+        return { stdout: '0\n' };
+      }
+      txns++;
+      return {};
+    },
+  });
+  ctx.runner = runner;
+  assert.equal(await ownDel(ctx, t), false);
+  assert.equal(txns, 0);
+  // count > 0 → transaction; non-zero txn → false (bash own_del || …)
+  const { runner: r2 } = makeRunner({
+    [PIHOL]: (argv) => {
+      const last = argv.at(-1) ?? '';
+      if (last.includes('select count')) {
+        return { stdout: '3\n' };
+      }
+      return { code: 1, stderr: 'locked\n' };
+    },
+  });
+  ctx.runner = r2;
+  assert.equal(await ownDel(ctx, t), false);
+  const { runner: r3 } = makeRunner({
+    [PIHOL]: (argv) => {
+      const last = argv.at(-1) ?? '';
+      if (last.includes('select count')) {
+        return { stdout: '3\n' };
+      }
+      return {};
+    },
+  });
+  ctx.runner = r3;
+  assert.equal(await ownDel(ctx, t), true);
+});
+
+void test('ownHasGroups and ownDrop', async () => {
+  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  const t = target('account', { acct: 'a1x', label: '@a1x' });
+  let dropSql = '';
+  const { runner } = makeRunner({
+    [PIHOL]: (argv, stdin) => {
+      const last = argv.at(-1) ?? '';
+      if (last.includes('select count')) {
+        return { stdout: '2\n' };
+      }
+      dropSql = stdin;
+      return {};
+    },
+  });
+  ctx.runner = runner;
+  assert.equal(await ownHasGroups(ctx, t), true);
+  // ownDrop transaction: 4 deletes over aa_/ad_ groups via stdin
+  await ownDrop(ctx, t);
+  assert.ok(dropSql.includes('BEGIN;'));
+  assert.ok(dropSql.includes("'aa_a1x', 'ad_a1x'"));
+  assert.ok(dropSql.includes('DELETE FROM "group"'));
+  assert.ok(dropSql.includes('COMMIT;'));
+  // count 0 → false; spawn failure → false (if-condition parity)
+  const { runner: r2 } = makeRunner({
+    [PIHOL]: () => ({ stdout: '0\n' }),
+  });
+  ctx.runner = r2;
+  assert.equal(await ownHasGroups(ctx, t), false);
+  const { runner: r3 } = makeRunner({
+    [PIHOL]: () => ({ code: 1 }),
+  });
+  ctx.runner = r3;
+  assert.equal(await ownHasGroups(ctx, t), false);
+});
+
+void test('ownLinkProfile groups per profile kind', async () => {
+  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  let sql = '';
+  const { runner } = makeRunner({
+    [PIHOL]: (argv) => {
+      sql = argv.at(-1) ?? '';
+      return { stdout: '3\n' };
+    },
+  });
+  ctx.runner = runner;
+  // kids → no ua_/aa_ allow groups
+  assert.equal(await ownLinkProfile(ctx, 'a1x_liisa', 'kids'), 3);
+  assert.ok(sql.includes("c.ip = '10.200.1.2'"));
+  assert.ok(sql.includes("'p_a1x_liisa_kids', 'ud_a1x_liisa', 'ad_a1x'"));
+  assert.ok(!sql.includes("'ua_a1x_liisa'"));
+  // default → allow groups added
+  assert.equal(await ownLinkProfile(ctx, 'a1x_liisa', 'default'), 3);
+  assert.ok(
+    sql.includes(
+      "'p_a1x_liisa_default', 'ud_a1x_liisa', 'ad_a1x', 'ua_a1x_liisa', 'aa_a1x'",
+    ),
+  );
+  // no matching row / no ecs → 0 without a query
+  const { calls, runner: r2 } = makeRunner({});
+  ctx.runner = r2;
+  assert.equal(await ownLinkProfile(ctx, 'ghost', 'x'), 0);
+  assert.equal(calls.length, 0);
+});
+
+void test('piholeExec delivers SQL on stdin', async () => {
+  const { ctx } = makeCtx({}, NOW_MS);
+  let stdinText = '';
+  const { calls, runner } = makeRunner({
+    [PIHOL]: (_argv, stdin) => {
+      stdinText = stdin;
+      return { stdout: 'ok\n' };
+    },
+  });
+  ctx.runner = runner;
+  const r = await piholeExec(ctx, 'BEGIN;\nCOMMIT;\n', { bail: true });
+  assert.equal(r.code, 0);
+  assert.equal(r.stdout, 'ok\n');
+  assert.equal(stdinText, 'BEGIN;\nCOMMIT;\n');
+  // argv ends at the db path — no sql argument (heredoc parity)
+  const argv = calls[0]?.argv ?? [];
+  assert.deepEqual(argv.slice(0, 4), [PIHOL, 'sqlite3', '-noheader', '-list']);
+  assert.ok(argv.includes('-bail'));
+  assert.equal(argv.at(-1), ctx.gravityDb);
 });

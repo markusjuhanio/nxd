@@ -102,6 +102,8 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - Status files in `/var/lib/admin-audit/` shared between a writer and `check`/`details` readers (`backup.status`, `manual-backup.status`, `admin-log.status`) → writer and readers change together.
 - Node major pin → `package.json` engines, `.node-version`, `core/node.ts`, `dns/apt/nodejs.list` (`node_26.x`) change together.
 - Lua data formats (`users.lua`, `accounts.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`) are read or written by both bash and `core/data/*` → change together until S12 deletes the bash.
+- Own-domain group names, rule types and `gravity.db` SQL in `core/pihole/own-domains.ts` and `dns/scripts/lib/own-domains.inc` → change together until S12.
+- Pi-hole API calls in `core/pihole/api.ts` and `dns/scripts/lib/pihole-client.sh` → change together until S12.
 - The `commands` list text lives in `commands.sh` and `commands.ts` → update both until S12.
 - file-check watched paths (`fileCheckPaths` default in `core/context.ts`, ported from `FC_PATHS` in `file-check.sh`) covering deploy-managed trees (`/opt/nxd/dns`, `/opt/nxd/core`, `/opt/nxd/package.json`) → change together with `dns/manifest` targets.
 - A script's deployed path changes (`.sh`→`.ts`) → every reference in the same commit: `dns/cron/nxd`, `dns/systemd/*.service` `ExecStart`/`ExecStartPost`, `dns/links` targets, comments naming the script.
