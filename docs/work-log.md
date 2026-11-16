@@ -1,4 +1,4 @@
-## [2026-11-16 15:04] [nxd] [main] TS core S8 monitoring commands: implemented, owner tests pending
+## [2026-11-16 15:04] [nxd] [main] TS core S8 monitoring commands: implemented and verified on mini
 
 **Objective & Rationale**: S8 of the ts-core migration (`docs/plans/ts-core.md`): port the monitoring/diagnostic commands `why`, `check` (`check-all.sh`), `details` (`check-details.sh`) and `live` (`live.sh` + `live-sec.inc`) to TypeScript, shared logic into `core/checks/`, and add the four `/usr/local/bin` links. Plan: `.agents/plans/2026-11-16-s8-monitoring-commands.md` (plan-review 3 rounds; owner-approved).
 
@@ -15,7 +15,7 @@
 **Evidence**:
 - Verified: `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .` clean; `node --test` 282/282; `node --check` on the new entries; external program paths confirmed on mini by owner (`/usr/bin/{clear,df,du,free,ps,sensors,ss,top,wg}`, `/usr/sbin/smartctl`).
 - Verified (reviewer): two full diff passes vs `why.sh`/`check-all.sh`/`check-details.sh`/`live.sh`/`live-sec.inc`/`check-extra*.inc`/`file-check.sh` incl. temp-copy reproductions of the degraded paths.
-- Unverified: mini's awk dialect on a directory operand (BWK-empty vs gawk-fatal — only reachable if `files.now` is a directory, which file-check never creates; code follows the BWK branch); owner `type check details live public-page` pre-S8 bindings (`check` was the `sudo check-all.sh` alias).
+- Unverified: none remaining for S8 — mini's awk dialect on a directory operand (`files.now` as dir; BWK-empty vs gawk-fatal) only matters under manual sabotage; code follows the BWK branch.
 
 **Execution Rules**: bash files stay deployed until S12; secrets only via stdin/fetch bodies; run tests only in a temp copy (reviewer rule).
 
@@ -23,18 +23,19 @@
 - [x] Implement S8 per plan (entries, core/checks, links, comments)
 - [x] Tests + local checks + docs (KIs, conventions, ts-core, owner docs)
 - [x] Change review 6 rounds → clean; review gate marked
-- [ ] Owner on mini: `deploy` → confirm hash; `sudo file-check accept`; `check` vs bash `check-all.sh`; `details` vs `check-details.sh`; `why` blocked+allowed; `live 5`; `type check details live public-page`; stale `TS=1` refresh test — then commit
+- [x] Owner on mini: `deploy` da2bb76 → 1332e99 → 557a19a; `file-check accept` (396 entries); `check`/`details` vs bash — diffs only in dynamic rows (counts, memory, temp, load, scanner paths); `why` identical output allow+deny states; `live 5` streams; `type` → `check`/`details` sudo aliases (still shadow, resolve via sbin links), `live`/`public-page` real bin files; `TS=1` stale → refresh → `Updates · none`
+- [x] Deploy bug found + fixed: `dns/scripts/` dir sync misses mode-only diffs (rsync dry-run) → S8 entries deployed 644 → `chmod +x` on mini + exec-bit test + backlog item 7
 
-**Blockers**: Owner checks on mini
+**Blockers**: None
 
-**Files Modified**: `core/checks/{files,gravity,iptag,machine,ports,probes,status}.ts`, `core/{pihole/api,pure/format,pure/validate,runtime/bin,runtime/context,users/users}.ts`, `dns/{links,scripts/check/{check-all,check-details,check-ports,why}.ts,scripts/system/{file-check,live}.ts}`, `tests/{helpers,dns/scripts/entry.test,core/checks/*}.ts`, `docs/ki/{conventions,core/01-shared-core,dns/05-monitoring-and-cli,dns/06-conventions}.md`, `docs/manual/{02-reference,03-troubleshooting}.md`, `docs/plans/ts-core.md` — 35 paths
+**Files Modified**: `core/checks/{files,gravity,iptag,machine,ports,probes,status}.ts`, `core/{pihole/api,pure/format,pure/validate,runtime/bin,runtime/context,users/users}.ts`, `dns/{links,scripts/check/{check-all,check-details,check-ports,why}.ts,scripts/system/{file-check,live}.ts}`, `tests/{helpers,dns/scripts/{entry,exec-bit}.test,core/checks/*}.ts`, `docs/ki/{conventions,core/01-shared-core,dns/05-monitoring-and-cli,dns/06-conventions}.md`, `docs/manual/{02-reference,03-troubleshooting}.md`, `docs/plans/{ts-core,pre-vps-backlog}.md`, `docs/work-log.md` — 37 paths
 **Plan**: `.agents/plans/2026-11-16-s8-monitoring-commands.md`
-**Git Context**: main @ 0b59498 (S7b, pushed); S8 uncommitted
+**Git Context**: `da2bb76` migrate monitoring commands to typescript (s8); `1332e99` executable bit on s8 entry points; `c1fcce4` test exec bit on dns/scripts entry points; `557a19a` log deploy mode-detection gap in pre-vps backlog (all pushed, deployed 557a19a)
 
-**Verification Status**: Verified - No Issues (review rounds 1-6; owner server tests pending)
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Verification Status**: Verified - No Issues
+**Pushed**: Yes (557a19a)
+**Deployed**: Yes (557a19a)
+**Status**: Done
 
 ## [2026-11-16 11:58] [nxd] [main] TS core regroup S7b: implemented
 
