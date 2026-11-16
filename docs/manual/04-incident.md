@@ -16,14 +16,14 @@ Jos selitys löytyy, kirjaa se työlokiin ja hyväksy muutos vasta sitten. Jos e
 
 **2. Katkaise pääsy ulkoa, mutta jätä kotiverkko auki.** Poista reitittimestä porttiohjaukset miniin (80, 443, 853, 51820) tai irrota reitittimen WAN-kaapeli. Kone jää kotiverkkoon, jotta todisteet saa talteen SSH:lla. Palvelu on nyt poikki kaikilta ulkoa tulevilta käyttäjiltä.
 
-**3. Ota todisteet talteen ennen kuin muutat mitään.** Käytä Macilla olevaa kopiota skriptistä `dns/scripts/system/collect-evidence.sh`, ei palvelimen omaa kopiota, koska murtautuja on voinut muuttaa sitä (ajetaan Macilla, repon kansiossa):
+**3. Ota todisteet talteen ennen kuin muutat mitään.** Käytä Macilla olevaa kopiota skriptistä `dns/scripts/system/collect-evidence.mts`, ei palvelimen omaa kopiota, koska murtautuja on voinut muuttaa sitä (ajetaan Macilla, repon kansiossa):
 
 ```
-scp dns/scripts/system/collect-evidence.sh <käyttäjä>@<palvelimen IP>:/tmp/
+scp dns/scripts/system/collect-evidence.mts <käyttäjä>@<palvelimen IP>:/tmp/
 ```
 
 ```
-ssh -t <käyttäjä>@<palvelimen IP> sudo bash /tmp/collect-evidence.sh
+ssh -t <käyttäjä>@<palvelimen IP> sudo node /tmp/collect-evidence.mts
 ```
 
 Skripti ei muuta tutkittavia tiedostoja. Se tallentaa ensin koneen hetkellisen tilan, joka katoaa sammutuksessa: käynnissä olevat prosessit ja niiden ohjelmatiedostot (`(deleted)` = poistettu mutta yhä käynnissä oleva ohjelma), avoimet yhteydet, kirjautuneet ja viimeksi kirjautuneet käyttäjät, palomuurin säännöt, palvelut ja ajastimet, crontabit, SSH-avaimet sekä `/tmp`-, `/var/tmp`- ja `/dev/shm`-kansioiden sisällön. Sen jälkeen se vertaa asennettuja paketteja niiden tarkistussummiin (`dpkg --verify` näyttää muutetut järjestelmätiedostot), listaa viikon aikana muuttuneet tiedostot ja SUID-tiedostot sekä kopioi 3 vuorokauden journalin, `/var/log`:n, `/var/lib/admin-audit`:n, `/etc`:n, `/opt/nxd`:n, `/srv`:n ja komentohistoriat. Kaikesta lasketaan tarkistussummat (`MANIFEST.sha256`).
@@ -39,7 +39,7 @@ cd ~/nxd-evidence && shasum -a 256 -c evidence-*.tgz.sha256
 ```
 
 ```
-ssh <käyttäjä>@<palvelimen IP> 'rm /dev/shm/evidence-* /tmp/collect-evidence.sh'
+ssh <käyttäjä>@<palvelimen IP> 'rm /dev/shm/evidence-* /tmp/collect-evidence.mts'
 ```
 
 Paketissa on salaisuuksia (`/etc`, `data/`), joten säilytä se salattuna äläkä jaa sitä. Journald säilyttää rivit vain noin vuorokauden, joten tämä tehdään heti.

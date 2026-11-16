@@ -24,6 +24,7 @@ Verified this session (file read or command output):
 - nodejs.org (fetched 2026-11-13): v26 "Lithium" and v24 "Krypton" are LTS, v22 LTS, v20 EOL (2026-03-24), v27 Alpha. Type stripping is stable since v24.12.0 / v25.2.0 and on by default; it runs only erasable syntax (no `enum`, runtime `namespace`, parameter properties, import aliases), ignores `tsconfig.json`, refuses `.ts` under `node_modules`, and decides ESM/CJS like `.js` (`"type": "module"` in the nearest `package.json`). Recommended `tsconfig`: TypeScript ≥ 5.8, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `module: nodenext`, `noEmit`.
 - `node:sqlite` is stability 1.2 "Release candidate" in the v26 docs.
 - S0 CHECK results on the Mac (Node v26.13.1, 2026-11-13): `node --check file.ts` accepts `.ts`; `node --test` discovers `tests/**/*.test.ts` with no flags; a `.ts` entry reached through a symlink runs with type stripping; a standalone `.mts` in `/tmp` without `package.json` runs. Shebang: `/usr/bin/node` does NOT exist on the Mac (fnm install) → entry points use `#!/usr/bin/env node`, which works on both Mac fnm and the server's `/usr/bin/node`.
+- `node --check` on `.mts` uses module-syntax detection (verified S10, 2026-11-16, Node 26.13.1): a `.mts` with `import`/`export` passes with types stripped; an import-less `.mts` is routed to the CJS syntax check and fails on type annotations. `deploy.sh:59` globs `*.ts` only, so `.mts` is already skipped — relevant only if S11 extends that glob. `tsconfig`/`eslint` `*.ts` globs do not match `.mts` either (`dns/**/*.mts` added to `include`, `files: ['**/*.ts', '**/*.mts']` in `eslint.config.js`).
 
 Unsure (to check in the step that needs it):
 
@@ -297,7 +298,7 @@ Docs for each step go into that step's commit (KI module first, then owner docs 
 | new `docs/ki/core/` (or in dns, Q20) + `docs/ki/README.md` | core modules, rules for root code | S0 |
 | `docs/plans/api-v1.md` | `api-ctl` becomes TS calling core directly; "validated again in bash" → core; open question 4 answered here | S0 |
 | `~/agent-setup/skills/scan-infra/SKILL.md` | `*.sh`/`deploy.sh`/`bash -n` → TS files, execFile rule | S12 |
-| `docs/manual/01-manual.md` | component summary: Node (S1a); sections `collect-evidence.sh` (`sudo bash`, lines 253-257, S10), `deploy: tarkistus ja palautus` (`bash -n`, line 262, S1b/S11), `ovh-dyn.sh` (line 275, S4b), `SafeSearch-päivitys` (line 283, S4a) | per step |
+| `docs/manual/01-manual.md` | component summary: Node (S1a); sections `collect-evidence.mts` (`sudo node`, S10 — done), `deploy: tarkistus ja palautus` (`bash -n`, line 262, S1b/S11), `ovh-dyn.sh` (line 275, S4b), `SafeSearch-päivitys` (line 283, S4a) | per step |
 | `docs/manual/02-reference.md` | Komennot (paths), Tiedostot, Repo ja deploy (`bash -n` text at line 596), schedules | per step |
 | `docs/manual/03-troubleshooting.md` | 1 hit | when touched |
 | `docs/manual/04-incident.md` | collect-evidence command (`sudo node /tmp/collect-evidence.mts`) | S10 |

@@ -250,10 +250,10 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 - `file-check` vertaa valvottujen tiedostojen tarkistussummia (sha256) hyväksyttyyn tilaan (`/var/lib/admin-audit/files.base`) ja näyttää lisätyt, muuttuneet ja poistetut tiedostot. Muutokset kirjataan tiedostoon `files.log`.
 - `file-check accept` hyväksyy nykytilan. Aja se vasta, kun olet katsonut muutokset. Työnkulku: `deploy` → `file-check` → `file-check accept` → `check`.
 
-### collect-evidence.sh
+### collect-evidence.mts
 
 - Todisteiden keruu epäillyn murron jälkeen (koko ohje: `04-incident.md`). Skripti on repossa ja kulkee sen mukana myös palvelimelle, mutta hätätilanteessa käytetään Macilla olevaa kopiota, koska murtautuja on voinut muuttaa palvelimen kopiota.
-- Käyttö: `scp` palvelimelle → `ssh -t … sudo bash /tmp/collect-evidence.sh` → tulos `/dev/shm/evidence-*.tgz` ja `.sha256` → `rsync` Macille → tarkista tarkistussumma → poista palvelimelta.
+- Käyttö: `scp` palvelimelle → `ssh -t … sudo node /tmp/collect-evidence.mts` → tulos `/dev/shm/evidence-*.tgz` ja `.sha256` → `rsync` Macille → tarkista tarkistussumma → poista palvelimelta.
 - Tulos menee muistiin (`/dev/shm`), jotta tutkittavaa levyä ei muuteta. Palvelimen saa sammuttaa vasta, kun tarkistussumma täsmää Macilla.
 
 ### deploy: tarkistus ja palautus

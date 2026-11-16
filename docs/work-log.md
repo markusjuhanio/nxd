@@ -1,3 +1,43 @@
+## [2026-11-16 20:09] [nxd] [main] TS core S10 collect-evidence migration: implemented + verified, awaiting commit
+
+**Objective & Rationale**: S10 of the ts-core migration (`docs/plans/ts-core.md`): port `collect-evidence.sh` to standalone `collect-evidence.mts` — the Mac-side incident tool whose `/tmp` copy must run without the untrusted server repo, so `node:` builtins only, no `core/` imports. Plan: `.agents/plans/2026-11-16-s10-collect-evidence.md` (plan-review 2 rounds; owner approved with "approved").
+
+**Implementation Plan Summary**:
+- One new standalone `.mts` (no project imports): root guard, `umask 077`, `/dev/shm` workspace, 33 state files in bash order, the three `bash -c` loops as builtins (`/proc` exe readlinks, per-user crontabs, authorized_keys), tar copy loops, `MANIFEST.sha256`, `.tgz`+`.sha256`, `chown ${SUDO_USER:-root}`/`chmod 600`, signal cleanup (129/130/143) + `finally`.
+- `.mts` coverage added: `tsconfig.json` include `dns/**/*.mts`, `eslint.config.js` files glob `**/*.mts` (`*.ts` globs do not match `.mts`).
+
+**Walkthrough Summary**:
+- Wrote the port, fixed lint (dead optional checks on the non-null stdio tuple types, object key order); local checks green; non-root guard verified.
+- Change review #1: 3 findings — EPIPE crash in `pipeTar` (missing stream `'error'` handlers → `uncaughtException` skipped `finally`), `mkdirSync` outside `try` (temp-dir leak), `ts-core.md` `node --check` `.mts` wording overstated; #2: EPIPE fix incomplete (`tar cf` blocked on a readerless pipe → hang); #3: no findings after `unpack.on('close') → pack.stdout.destroy()`.
+
+**Evidence**:
+- Verified: `check-plan.sh` → `plan ok`; plan-review reports `.agents/reports/plan-review-s10-collect-evidence{,-r2}.md`.
+- Verified: `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .` clean; `node --test tests/` 305/305; `.mts` confirmed in the tsc program; exec bit 0755; verifier reproduced the `pipeTar` EPIPE/hang fixes in `/tmp` replicas (rounds 2–3).
+- Verified: non-root run → stderr `run as root: sudo node /Users/markus/nxd/dns/scripts/system/collect-evidence.mts`, exit 1.
+- Unverified: full evidence-package run (needs root on the server) — owner test per plan "Test it yourself" after push/deploy.
+
+**Execution Rules**: `.mts` stays standalone — `node:` builtins only, never `core/`/`dns/`; `.sh` stays deployed until S12; the Mac copy is the one run (no `links`/`commands` entry); server steps are owner-run, one action per message.
+
+**Current Status / TODOs**:
+- [x] Read S10 sources + runtime/docs context; write plan; `check-plan.sh` ok
+- [x] Plan review 2 rounds → clean (r2 no findings)
+- [x] Owner approved ("approved")
+- [x] Implement S10 (`collect-evidence.mts`, tsconfig/eslint `.mts`, KI-05/06 + conventions + ts-core Facts, owner manuals 01/04)
+- [x] Local checks + verify-changes (3 rounds → no findings)
+- [ ] Commit + push (awaiting owner)
+- [ ] Owner post-push tests per plan "Test it yourself" (deploy/file-check/check-style validation + incident evidence run from the Mac copy)
+
+**Blockers**: None — awaiting commit decision
+
+**Files Modified**: `dns/scripts/system/collect-evidence.mts` (new), `tsconfig.json`, `eslint.config.js`, `docs/ki/{conventions.md,dns/05-monitoring-and-cli.md,dns/06-conventions.md}`, `docs/manual/{01-manual.md,04-incident.md}`, `docs/plans/ts-core.md`
+**Plan**: `.agents/plans/2026-11-16-s10-collect-evidence.md`
+**Git Context**: uncommitted on `main` (in sync with origin before this change)
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-16 17:52] [nxd] [main] TS core S9 backup migration: implemented + verified, awaiting commit
 
 **Objective & Rationale**: S9 of the ts-core migration (`docs/plans/ts-core.md`): port `backup-infra.sh` (manual gpg / `auto` age), `backup-disk.sh` (mount, run, prune, `backup.status`) and Mac-side `restore-test.sh` to TypeScript; `backup-disk.service` ExecStart and `dns/links` repoint in the same commit. Plan: `.agents/plans/2026-11-16-s9-backup-restore.md` (plan-review 3 rounds; owner approved with "execute the plan").

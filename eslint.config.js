@@ -20,7 +20,7 @@ export default defineConfig(
   ...tseslint.configs.strictTypeChecked,
   eslintConfigPrettier,
   {
-    files: ['**/*.ts'],
+    files: ['**/*.ts', '**/*.mts'],
     plugins: {
       perfectionist,
     },

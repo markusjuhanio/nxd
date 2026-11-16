@@ -10,6 +10,7 @@ related_files:
   - dns/scripts/system/commands.sh
   - dns/scripts/system/commands.ts
   - dns/scripts/system/collect-evidence.sh
+  - dns/scripts/system/collect-evidence.mts
   - dns/scripts/system/restore-test.sh
   - dns/scripts/system/restore-test.ts
   - core/runtime/cli.ts
@@ -37,5 +38,5 @@ Extends `docs/ki/conventions.md`.
 - Output: lowercase messages, correct punctuation; proper names/acronyms as written (DoH, DoT, Pi-hole); prompts `(y/n)`.
 - Validation: user names via `resolve_user`, profile/account names via `valid_name` (`dns/scripts/lib/resolve-user.inc`).
 - Registration: new files → `dns/manifest` (`repo|server|owner:group|mode|after`), commands → `dns/links` + `dns/scripts/system/commands.sh`.
-- Exceptions (Mac-side, no `links`/`commands` entry): `collect-evidence.sh` — not in `manifest`/`links`, requires root (`sudo bash`, refuses otherwise) since it must run a copy the server's own files can't be trusted for (see KI-DNS-05); `restore-test.ts` — decrypts a local backup copy and checks restore contents, no sudo (`needsRoot: false`), run on the Mac via `fnm exec --using=.node-version -- node <path>` (bare `gpg`/`age`/`tar`/`unzip` via PATH for Homebrew prefixes — the one exception to the `bin.ts` absolute-path rule), deployed copy on `mini` is inert.
+- Exceptions (Mac-side, no `links`/`commands` entry): `collect-evidence.mts` — deployed via the `dns/scripts/` dir entry but never run from the server, requires root (`sudo node`, refuses otherwise) since it must run a copy the server's own files can't be trusted for (see KI-DNS-05); standalone — imports only `node:` builtins, never `core/` (the `.sh` stays deployed until S12); `restore-test.ts` — decrypts a local backup copy and checks restore contents, no sudo (`needsRoot: false`), run on the Mac via `fnm exec --using=.node-version -- node <path>` (bare `gpg`/`age`/`tar`/`unzip` via PATH for Homebrew prefixes — the one exception to the `bin.ts` absolute-path rule), deployed copy on `mini` is inert.
 - Owner flow: `deploy` → `file-check accept` → `check`; server-side work (Pi-hole settings, tests) step by step.

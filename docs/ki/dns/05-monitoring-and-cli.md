@@ -57,6 +57,7 @@ related_files:
   - dns/scripts/system/update-check.ts
   - core/checks/files.ts
   - dns/scripts/system/collect-evidence.sh
+  - dns/scripts/system/collect-evidence.mts
   - dns/scripts/users/who-ecs.ts
 ---
 
@@ -118,13 +119,13 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 
 ### Suspected Break-In: Evidence Collection
 
-`collect-evidence.sh` is a **Mac-side** tool (not in `manifest`/`links`, never deployed): an intruder may have altered the server's copy, so always run the repo copy from the workstation.
+`collect-evidence.mts` is a **Mac-side** tool (deployed via the `dns/scripts/` dir entry but never run from the server — the repo copy on the Mac is the one run): an intruder may have altered the server's copy, so always run the repo copy from the workstation.
 
 ```bash
-scp dns/scripts/system/collect-evidence.sh <user>@<server>:/tmp/
-ssh -t <user>@<server> sudo bash /tmp/collect-evidence.sh   # writes /dev/shm/evidence-<host>-<ts>.tgz + .sha256 (600)
+scp dns/scripts/system/collect-evidence.mts <user>@<server>:/tmp/
+ssh -t <user>@<server> sudo node /tmp/collect-evidence.mts   # writes /dev/shm/evidence-<host>-<ts>.tgz + .sha256 (600)
 rsync -av '<user>@<server>:/dev/shm/evidence-*' ~/nxd-evidence/ && shasum -a 256 -c …
-ssh <user>@<server> 'rm /dev/shm/evidence-* /tmp/collect-evidence.sh'
+ssh <user>@<server> 'rm /dev/shm/evidence-* /tmp/collect-evidence.mts'
 ```
 
 Collects volatile state first (who/last/ps/ss/ufw/iptables/nft), `dpkg --verify`, files changed ≤ 7 days, SUID/SGID files, journal (3 d), and copies of `/var/log`, `/etc`, `/opt/nxd`, ssh dirs into `state/` + `files/` with `MANIFEST.sha256`. INVARIANT: package contains secrets (`/etc`, Pi-hole data) — keep encrypted, never share. Full procedure: owner manual "Epäilty murto".

@@ -116,3 +116,5 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - TypeScript style/format rules change → `eslint.config.js` + `.prettierrc.json` + the conventions.md → Rules style bullets change together.
 - Plan-file section names → `~/agent-setup/workflow.md` (Planned), `~/agent-setup/scripts/check-plan.sh` (`SECTIONS`), `~/agent-setup/agent-template/SETUP.md` (test 5) change together.
 - Agent-file layout (mode test `docs/ki/conventions.md` in the repo, `$PROJ`/`$SCRATCH` paths) is copied into `~/agent-setup/workflow.md` ROOTS, `~/agent-setup/AGENTS.md` FLOW, every skill preamble, `~/agent-setup/scripts/review-gate.sh`, `~/agent-setup/scripts/archive-work-log.sh` and `~/agent-setup/agent-template/SETUP.md` → change together.
+- `collect-evidence.mts` is standalone — only `node:` imports, never `core/` or `dns/` (the `/tmp` run copy cannot use the untrusted server repo) → keep it that way.
+- The evidence runbook (scp → `sudo node /tmp/collect-evidence.mts` → rsync → `shasum -c` → `rm`) is copied in the `.mts` header comment, KI-05 §Suspected Break-In, `01-manual.md` §collect-evidence and `04-incident.md` step 3 → change together.

@@ -11,5 +11,5 @@
     "types": ["node"],
     "skipLibCheck": true
   },
-  "include": ["core/**/*.ts", "dns/**/*.ts", "tests/**/*.ts"]
+  "include": ["core/**/*.ts", "dns/**/*.ts", "dns/**/*.mts", "tests/**/*.ts"]
 }
