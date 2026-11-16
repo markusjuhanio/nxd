@@ -23,16 +23,21 @@ import type {
 } from '../../../core/pihole/api.ts';
 import type { Runner } from '../../../core/runtime/exec.ts';
 import type { DynFetch } from '../../../dns/scripts/system/ovh-dyn.ts';
+import type { UpdateFetch } from '../../../dns/scripts/system/update-check.ts';
 import type { SpawnHandler } from '../../helpers.ts';
 
 import { isoLocal, localHm, localYmdHms } from '../../../core/pure/format.ts';
+import { main as checkAllMain } from '../../../dns/scripts/check/check-all.ts';
+import { main as checkDetailsMain } from '../../../dns/scripts/check/check-details.ts';
 import { main as checkPortsMain } from '../../../dns/scripts/check/check-ports.ts';
 import { main as debugLogMain } from '../../../dns/scripts/check/debug-log.ts';
 import { main as debugUserMain } from '../../../dns/scripts/check/debug-user.ts';
 import { main as resetLogsMain } from '../../../dns/scripts/check/reset-logs.ts';
+import { main as whyMain } from '../../../dns/scripts/check/why.ts';
 import { main as buildPublicPageMain } from '../../../dns/scripts/system/build-public-page.ts';
 import { main as commandsMain } from '../../../dns/scripts/system/commands.ts';
 import { main as fileCheckMain } from '../../../dns/scripts/system/file-check.ts';
+import { main as liveMain } from '../../../dns/scripts/system/live.ts';
 import { updateDynHost } from '../../../dns/scripts/system/ovh-dyn.ts';
 import { main as publicPageMain } from '../../../dns/scripts/system/public-page.ts';
 import { main as publicStatsMain } from '../../../dns/scripts/system/public-stats.ts';
@@ -3555,5 +3560,347 @@ void test('rotate-download-path swaps dl and removes old dir', async () => {
     'profile updated for kids\n' +
       'certificate valid until: Nov  3 12:00:00 2026 GMT\n' +
       'download path rotated for a1x_liisa/kids. old link is dead.\n',
+  );
+});
+
+// ---------- S8: why.sh / check-all.sh / check-details.sh / live.sh ----------
+
+// why.sh:26-28 — the two group queries share the pihole-FTL argv; the SQL
+// tail tells them apart (cg.group_id rows vs the group_concat name).
+const whyPihole =
+  (gids: string, gnames: string): SpawnHandler =>
+  (argv) => {
+    const sql = argv.at(-1) ?? '';
+    // group_concat first: the gid query's join also contains cg.group_id
+    if (sql.includes('group_concat')) {
+      return { stdout: `${gnames}\n` };
+    }
+    if (sql.includes('cg.group_id')) {
+      return { stdout: `${gids}\n` };
+    }
+    return { stdout: '' };
+  };
+
+// why.sh:31-45 — /auth login, /search/<dom> payload, /auth DELETE.
+const whyPi = (search: unknown): PiFetch => {
+  const piRes = (data: unknown): PiResponse => ({
+    json: () => Promise.resolve(data),
+    ok: true,
+    status: 200,
+  });
+  return (url, init) => {
+    if (url.endsWith('/auth') && init?.method === 'POST') {
+      return Promise.resolve(piRes({ session: { sid: 's1' } }));
+    }
+    if (url.includes('/search/')) {
+      return Promise.resolve(piRes(search));
+    }
+    return Promise.resolve(piRes({}));
+  };
+};
+
+const WHY_SEARCH = {
+  search: {
+    domains: [
+      {
+        domain: 'doubleclick.net',
+        enabled: true,
+        groups: [1],
+        kind: 'exact',
+        type: 'deny',
+      },
+      {
+        domain: 'allow.example',
+        enabled: true,
+        groups: [9],
+        kind: 'exact',
+        type: 'allow',
+      },
+      {
+        domain: 'off.example',
+        enabled: false,
+        groups: [1],
+        kind: 'exact',
+        type: 'deny',
+      },
+    ],
+    gravity: [
+      {
+        address: 'https://bl.example/list.txt',
+        enabled: true,
+        groups: [1],
+        type: 'block',
+      },
+      {
+        address: 'https://al.example/x',
+        enabled: true,
+        groups: [1],
+        type: 'allow',
+      },
+    ],
+  },
+};
+
+// %-10s label rows like why.sh:65-74
+const wrow = (label: string, value: string): string =>
+  `  ${label.padEnd(10)} · ${value}\n`;
+
+void test('why usage and validation errors', async () => {
+  const { ctx } = fixtureCtx();
+  const { err, io } = makeIo();
+  assert.equal(await whyMain(ctx, [], io), 1);
+  assert.equal(errText(err), 'usage: why <user> <profile> <domain>\n');
+  assert.equal(await whyMain(ctx, ['a1x_liisa', '', 'x.com'], io), 1);
+  assert.equal(
+    errText(err),
+    'usage: why <user> <profile> <domain>\nusage: why <user> <profile> <domain>\n',
+  );
+  // invalid profile name
+  const r2 = makeIo();
+  assert.equal(await whyMain(ctx, ['a1x_liisa', 'BAD!', 'x.com'], r2.io), 1);
+  assert.equal(errText(r2.err), 'invalid name: BAD!\n');
+  // invalid domain
+  const r3 = makeIo();
+  assert.equal(
+    await whyMain(ctx, ['a1x_liisa', 'default', 'not a domain'], r3.io),
+    1,
+  );
+  assert.equal(errText(r3.err), 'invalid domain: not a domain\n');
+  // no users.lua row for the pair
+  const r4 = makeIo();
+  assert.equal(
+    await whyMain(ctx, ['a1x_liisa', 'nosuch', 'example.com'], r4.io),
+    1,
+  );
+  assert.equal(errText(r4.err), 'profile not found: a1x_liisa/nosuch\n');
+  assert.equal(outText(r4.out), '');
+});
+
+void test('why bad ECS address', async () => {
+  const { ctx } = fixtureCtx({
+    usersLua:
+      'return {\n  { user="a1x_liisa", profile="default", ecs="not-an-ip", sni="s", acct="a1x" },\n}\n',
+  });
+  const { err, io } = makeIo();
+  assert.equal(
+    await whyMain(ctx, ['a1x_liisa', 'default', 'example.com'], io),
+    1,
+  );
+  assert.equal(errText(err), 'bad ECS address for a1x_liisa/default\n');
+});
+
+void test('why blocked answer with own deny + lists', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    [bin.dig]: digHandler({ 'example.com A': '0.0.0.0\n' }),
+    [bin.piholeFtl]: whyPihole('1', 'Family'),
+  });
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(
+    await whyMain(ctx, ['a1x_liisa', 'default', 'example.com'], io, {
+      piFetch: whyPi(WHY_SEARCH),
+    }),
+    0,
+  );
+  assert.equal(errText(err), '');
+  assert.equal(
+    outText(out),
+    'why a1x_liisa/default example.com\n' +
+      wrow('group', 'Family') +
+      wrow('own allow', '-') +
+      wrow('own deny', 'exact doubleclick.net') +
+      wrow('lists', 'list.txt') +
+      wrow('list allow', 'x') +
+      wrow('safesearch', '-') +
+      wrow('answer', '0.0.0.0 (blocked)') +
+      wrow('reason', 'own deny rule'),
+  );
+});
+
+void test('why kids SafeSearch answer', async () => {
+  const { ctx } = fixtureCtx({
+    safesearchLua: 'return { ips = { "146.75.32.157", "216.58.214.174" } }\n',
+  });
+  const { runner } = makeRunner({
+    [bin.dig]: digHandler({ 'example.com A': '146.75.32.157\n' }),
+    [bin.piholeFtl]: whyPihole('1', 'Family'),
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(
+    await whyMain(ctx, ['a1x_liisa', 'kids', 'example.com'], io, {
+      piFetch: whyPi(WHY_SEARCH),
+    }),
+    0,
+  );
+  const text = outText(out);
+  assert.ok(text.includes(wrow('safesearch', 'yes (answered by dnsdist)')));
+  assert.ok(text.includes(wrow('answer', '146.75.32.157')));
+  assert.ok(text.includes(wrow('reason', 'SafeSearch')));
+});
+
+void test('why no answer and API login failure', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    [bin.dig]: digHandler({ 'example.com A': '' }),
+    [bin.piholeFtl]: whyPihole('', ''), // no client row → Default group
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(
+    await whyMain(ctx, ['a1x_liisa', 'default', 'example.com'], io, {
+      piFetch: whyPi(WHY_SEARCH),
+    }),
+    0,
+  );
+  const text = outText(out);
+  assert.ok(text.includes(wrow('group', 'Default')));
+  assert.ok(text.includes(wrow('answer', 'no answer')));
+  assert.ok(
+    text.includes('no address (name does not exist, or the query failed)'),
+  );
+
+  // /auth returns no sid → 'Pi-hole API login failed' propagates like set -e
+  const badAuth: PiFetch = () =>
+    Promise.resolve({ json: () => Promise.resolve({}), ok: true, status: 200 });
+  const r2 = makeIo();
+  await assert.rejects(
+    whyMain(ctx, ['a1x_liisa', 'default', 'example.com'], r2.io, {
+      piFetch: badAuth,
+    }),
+    /Pi-hole API login failed/,
+  );
+});
+
+// check-all.sh — every probe degraded by the '*' catch-all still yields the
+// bash layout; the Updates row must refresh a missing snapshot (S8 change).
+void test('check-all degraded run + updates refresh', async () => {
+  const { ctx } = fixtureCtx();
+  const dig = (argv: string[]) => {
+    const a = argv.join(' ');
+    if (a.includes('doubleclick.net')) {
+      return { stdout: '0.0.0.0\n' };
+    }
+    if (a.includes('dnssec-failed.org')) {
+      return { stdout: 'status: SERVFAIL\n' };
+    }
+    if (a.includes('isc.org')) {
+      return { stdout: 'flags: qr rd ra ad;\n' };
+    }
+    if (a.includes('example.com')) {
+      return { stdout: '192.0.2.1\n' };
+    }
+    return { stdout: '' };
+  };
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: dig,
+    [bin.grep]: grepHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.piholeFtl]: (argv) =>
+      argv.includes('sqlite3')
+        ? { stdout: `${Math.floor(NOW / 1000) - 3600}|1500000\n` }
+        : { stdout: '' },
+  });
+  ctx.runner = runner;
+  const updateFetch = (): ReturnType<UpdateFetch> =>
+    Promise.resolve({
+      json: () => Promise.resolve({ tag_name: 'v9.9.9' }),
+      ok: true,
+    });
+  const { err, io, out } = makeIo();
+  const code = await checkAllMain(ctx, [], io, { updateFetch });
+  assert.equal(code, 0);
+  const text = outText(out);
+  // services all down under the empty catch-all → DOWN list + CHECK flags
+  assert.ok(text.includes('DOWN:'));
+  assert.ok(/network (OK|CHECK)/.test(text));
+  assert.ok(/machine (OK|CHECK)/.test(text));
+  // the missing snapshot was refreshed: status file exists with a fresh TS
+  const statusFile = join(ctx.nxdUpdatesDir, 'status');
+  assert.ok(existsSync(statusFile));
+  assert.match(readFileSync(statusFile, 'utf8'), /^TS=\d+/m);
+  assert.ok(text.includes('Updates'));
+  assert.equal(errText(err), '');
+});
+
+void test('check-all updates ERR snapshot display', async () => {
+  const { ctx } = fixtureCtx();
+  mkdirSync(ctx.nxdUpdatesDir, { recursive: true });
+  const old = Math.floor(NOW / 1000) - 3600;
+  writeFileSync(
+    join(ctx.nxdUpdatesDir, 'status'),
+    `TS=${old}\nUPD=pihole-FTL\nERR=\n`,
+  );
+  // piholeVersions newer than TS= triggers the S8 refresh; matching
+  // version pairs keep UPD empty while caddy's missing cur/latest → ERR
+  writeFileSync(
+    ctx.piholeVersions,
+    'CORE_VERSION=1.0\nGITHUB_CORE_VERSION=1.0\n' +
+      'WEB_VERSION=1.0\nGITHUB_WEB_VERSION=1.0\n' +
+      'FTL_VERSION=1.0\nGITHUB_FTL_VERSION=1.0\n',
+  );
+  utimesSync(ctx.piholeVersions, new Date(NOW), new Date(NOW));
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: () => ({ stdout: '' }),
+    [bin.grep]: grepHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.piholeFtl]: (argv) =>
+      argv.includes('sqlite3')
+        ? { stdout: `${old - 3600}|1500000\n` }
+        : { stdout: '' },
+  });
+  ctx.runner = runner;
+  // caddyLatest catches the rejection → latest '' → the snapshot is
+  // rewritten with ERR set; the row shows 'could not check'
+  const failingFetch: UpdateFetch = () => Promise.reject(new Error('net down'));
+  const { io, out } = makeIo();
+  await checkAllMain(ctx, [], io, { updateFetch: failingFetch });
+  const text = outText(out);
+  assert.ok(text.includes('Updates'));
+  assert.ok(text.includes('could not check'));
+});
+
+void test('check-details section layout on degraded input', async () => {
+  const { ctx } = fixtureCtx({
+    usersLua:
+      'return {\n  { user="a1x_liisa", profile="default", dl="d1", path="/dns-0123456789abcdef", sni="s1.example.com", ecs="10.200.1.1/32", acct="a1x" },\n}\n',
+  });
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: () => ({ stdout: '' }),
+    [bin.grep]: grepHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.piholeFtl]: () => ({ stdout: '' }),
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(await checkDetailsMain(ctx, [], io), 0);
+  const text = outText(out);
+  assert.match(text, /^== \S+ \d{2}:\d{2} · /);
+  for (const section of [
+    'DOH ·',
+    'DOT ·',
+    'DNS · today',
+    'VPN ·',
+    'OTHER ·',
+    'SECURITY ·',
+    'UPKEEP ·',
+    'MACHINE',
+  ]) {
+    assert.ok(text.includes(section), `missing ${section}`);
+  }
+});
+
+void test('live arg validation', async () => {
+  const { ctx } = fixtureCtx();
+  const { io, out } = makeIo();
+  assert.equal(await liveMain(ctx, ['3'], io), 1);
+  assert.equal(await liveMain(ctx, ['abc'], io), 1);
+  assert.equal(
+    outText(out),
+    'usage: live [seconds, min 5]\nusage: live [seconds, min 5]\n',
   );
 });

@@ -1,3 +1,41 @@
+## [2026-11-16 15:04] [nxd] [main] TS core S8 monitoring commands: implemented, owner tests pending
+
+**Objective & Rationale**: S8 of the ts-core migration (`docs/plans/ts-core.md`): port the monitoring/diagnostic commands `why`, `check` (`check-all.sh`), `details` (`check-details.sh`) and `live` (`live.sh` + `live-sec.inc`) to TypeScript, shared logic into `core/checks/`, and add the four `/usr/local/bin` links. Plan: `.agents/plans/2026-11-16-s8-monitoring-commands.md` (plan-review 3 rounds; owner-approved).
+
+**Implementation Plan Summary**:
+- Four entries (`why.ts`, `check-all.ts`, `check-details.ts`, `live.ts`) + six `core/checks/` modules (probes, machine, gravity, iptag, ports, status); `check-ports.ts` reuses `droppedPorts`; byte-identical output except two documented deviations: `check` refreshes `/var/lib/nxd-updates/status` on read when inputs are newer, and the DoT probe uses `node:tls` instead of `openssl s_client`.
+- Self-elevation via `runEntry` where bash used the `sudo check-all.sh` alias; `PiFetch`/`UpdateFetch` injectable; secrets stay out of argv/env (Pi-hole password in the POST body only).
+
+**Walkthrough Summary**:
+- Parity work against the bash sources line-by-line: awk `NF`/numeric coercion, `head -n1` literal-first-line, `jq` truthiness, `stat %Y` flooring, `printf` truncation/half-to-even (`fmtF`), Node `comm` → script basename, field-anchored `SRC=` scanning, `index($0," ")` FILE text, DoT `!~` counting incl. interior empties.
+- New tests: `tests/core/checks/{gravity,iptag,machine,ports,probes,status}.test.ts` + S8 sections in `entry.test.ts` — 282 tests total (was 245).
+- Docs: `conventions.md` couplings (iptag, updates writer↔reader, files.log writer↔reader, fileCheck paths↔manifest), KI-05 rows (`check`→`check-all.ts`, `why`→`why.ts`, updates refresh), KI-06 stale example fixed, `core/01-shared-core.md` six new module rows + api/users additions, `ts-core.md` binding facts, owner docs (3 Finnish edits: update-check schedule row, scripts/lib dormant note, ip-tag→iptag.ts).
+- Change review: 6 rounds. Fixed: fileCheck throw aborting check/details (→ degrade like no-`set -e` bash: mkdir/snapshot/now-write failures continue, `/dev/null`'d finds stay silent, awk can't-open → `Files · OK`), corrupt multi-line `TS=` (`arithWord` emulates bash `$(( ))` operand parsing → `ts: null` → elif path), comment misstatement. Round 6: no findings. Report: `.agents/reports/verification-findings.md`.
+
+**Evidence**:
+- Verified: `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .` clean; `node --test` 282/282; `node --check` on the new entries; external program paths confirmed on mini by owner (`/usr/bin/{clear,df,du,free,ps,sensors,ss,top,wg}`, `/usr/sbin/smartctl`).
+- Verified (reviewer): two full diff passes vs `why.sh`/`check-all.sh`/`check-details.sh`/`live.sh`/`live-sec.inc`/`check-extra*.inc`/`file-check.sh` incl. temp-copy reproductions of the degraded paths.
+- Unverified: mini's awk dialect on a directory operand (BWK-empty vs gawk-fatal — only reachable if `files.now` is a directory, which file-check never creates; code follows the BWK branch); owner `type check details live public-page` pre-S8 bindings (`check` was the `sudo check-all.sh` alias).
+
+**Execution Rules**: bash files stay deployed until S12; secrets only via stdin/fetch bodies; run tests only in a temp copy (reviewer rule).
+
+**Current Status / TODOs**:
+- [x] Implement S8 per plan (entries, core/checks, links, comments)
+- [x] Tests + local checks + docs (KIs, conventions, ts-core, owner docs)
+- [x] Change review 6 rounds → clean; review gate marked
+- [ ] Owner on mini: `deploy` → confirm hash; `sudo file-check accept`; `check` vs bash `check-all.sh`; `details` vs `check-details.sh`; `why` blocked+allowed; `live 5`; `type check details live public-page`; stale `TS=1` refresh test — then commit
+
+**Blockers**: Owner checks on mini
+
+**Files Modified**: `core/checks/{files,gravity,iptag,machine,ports,probes,status}.ts`, `core/{pihole/api,pure/format,pure/validate,runtime/bin,runtime/context,users/users}.ts`, `dns/{links,scripts/check/{check-all,check-details,check-ports,why}.ts,scripts/system/{file-check,live}.ts}`, `tests/{helpers,dns/scripts/entry.test,core/checks/*}.ts`, `docs/ki/{conventions,core/01-shared-core,dns/05-monitoring-and-cli,dns/06-conventions}.md`, `docs/manual/{02-reference,03-troubleshooting}.md`, `docs/plans/ts-core.md` — 35 paths
+**Plan**: `.agents/plans/2026-11-16-s8-monitoring-commands.md`
+**Git Context**: main @ 0b59498 (S7b, pushed); S8 uncommitted
+
+**Verification Status**: Verified - No Issues (review rounds 1-6; owner server tests pending)
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-16 11:58] [nxd] [main] TS core regroup S7b: implemented
 
 **Objective & Rationale**: Owner asked whether `core/` is logically structured before the remaining ts-core migration steps; review found logic grouped by file kind, not topic (dnsdist's Lua readers in `data/`, restart in `dnsdist.ts`, stats in `checks/`+top level; profile code split across `data/users.ts`, `profile.ts`, and entry-point bodies). Decided to regroup `core/` into Angular-style feature folders as a new step S7b before S8. Plan: `.agents/plans/2026-11-16-s7b-core-regroup.md` (plan-review 2 rounds; owner-approved).

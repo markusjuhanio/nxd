@@ -497,7 +497,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | ~03:30 | salattu varmuuskopio USB-levylle | systemd: `backup-disk.timer` |
 | 05:40, 11:40, 17:40 ja 23:40 | estolistat päivittyvät (gravity) | cron: `pihole -g` |
 | ~06–07 | tietoturvapäivitykset (Debianin omat sekä dnsdistin ja nodejsin omat repot) | unattended-upgrades |
-| 07:15 | Caddyn ja Pi-holen uusimmat versiot (`/var/lib/nxd-updates/status`, `check` näyttää) | cron: `update-check.ts` |
+| 07:15 | Caddyn ja Pi-holen uusimmat versiot (`/var/lib/nxd-updates/status`, `check` näyttää ja päivittää tilanteen myös itse, jos se puuttuu tai on vanhempi kuin `/etc/pihole/versions` tai caddy-binääri) | cron: `update-check.ts` |
 | 23:55 | RAM-lokit kopioidaan levylle | log2ram |
 | su 04:00 | varmenteen kopio dnsdistille | cron: `sync-dnsdist-cert` |
 | su 04:30 | iOS-profiilit rakennetaan uudelleen | cron: `update-all-profiles` |
@@ -655,7 +655,7 @@ Suoraan ajettavat skriptit: `sudo /opt/nxd/dns/scripts/system/ovh-dyn.ts` (DynHo
 | `scripts/users/` | account-, käyttäjä-, profiili-, rate-limit-, rotate-, update- ja sync-skriptit, who-ecs, usage |
 | `scripts/check/` | check, details, check-ports, reset-logs, why |
 | `scripts/system/` | varmuuskopiot, update-caddy, sync-dnsdist-cert, ovh-dyn.ts, trim-caddy-log, save-admin-log, file-check, live, ip-tag, commands, julkisen sivun skriptit ja pohja (build-public-page, public-page, public-stats), safesearch-update |
-| `scripts/lib/` | yhteiset apuskriptit: check-osat, Pi-hole-asiakas (`pihole-client.sh`), käyttäjänimen tulkinta (`resolve-user.inc`), live-näkymän turvarivit, rajaylitysten laskenta (ratelimit.inc) |
+| `scripts/lib/` | yhteiset apuskriptit: check-osat (`check-extra*.inc`, `check-since.inc` — nukkuvat S12:een asti, logiikka `core/checks/`-moduuleissa), Pi-hole-asiakas (`pihole-client.sh`), käyttäjänimen tulkinta (`resolve-user.inc`), live-näkymän turvarivit (`live-sec.inc` — logiikka `live.ts`:ssä), rajaylitysten laskenta (`ratelimit.inc`) |
 | `data/users.lua` | profiilit (root:_dnsdist 640) |
 | `data/accounts.lua` | accountit (root 640, dnsdist ei lue) |
 | `data/limits.lua` | rajat (root:_dnsdist 640) |

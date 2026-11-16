@@ -102,6 +102,21 @@ export const resolveUser = (
   };
 };
 
+// check-extra.inc:1 / check-details.sh:3 / live.sh:6 — grep -oE
+// '/dns-[0-9a-f]+' over users.lua: every DoH path token (with its leading
+// slash) in file order, duplicates kept (grep prints every match).
+export const dohTokens = (text: string): string[] => {
+  return [...text.matchAll(/\/dns-[0-9a-f]+/g)].map((m) => m[0]);
+};
+
+// check-doh-path.sh:3 — grep -oP 'path="/\Kdns-[0-9a-f]+' | head -n1:
+// the FIRST profile's DoH path without the leading slash (the shared
+// path every profile serves, used by the DoH self-check).
+export const firstDohPath = (text: string): string | null => {
+  const m = /path="\/(dns-[0-9a-f]+)/.exec(text);
+  return m?.[1] ?? null;
+};
+
 // ---------- S7 lifecycle row surgery ----------
 // The `ROWRE="user=\"$USR\", profile=\"$PROF\""` adjacency the lifecycle
 // scripts grep/sed on (del-profile.sh:14, rotate-*.sh, add-profile.sh:19).

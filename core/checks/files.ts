@@ -2,9 +2,10 @@
 // over the watched paths (FC_PATHS → ctx.fileCheckPaths). snapshot()
 // runs the same find|xargs|sha256sum|awk and find -printf pipelines as
 // the bash; diff() ports the awk -F'\t' compare; fileCheck() drives
-// accept/check/report. S8's check/details will call into this module.
+// accept/check/report. check-all.ts and check-details.ts (S8) call
+// fileCheck() here for their Files/security rows.
 import { createHash } from 'node:crypto';
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Io } from '../runtime/cli.ts';
@@ -12,7 +13,7 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { cmpStr, isoLocal } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
-import { pipe, run } from '../runtime/exec.ts';
+import { ExecError, pipe, run } from '../runtime/exec.ts';
 import { isFile, readIfExists, rmForce } from '../runtime/fsx.ts';
 
 // file-check.sh:11 — awk '{h=$1; $1=""; sub(/^ /,""); print $0 "\t" h}'
@@ -110,7 +111,18 @@ export const fileCheck = async (
   io: Io,
 ): Promise<number> => {
   const dir = ctx.adminAuditDir;
-  mkdirSync(dir, { recursive: true });
+  // file-check.sh has no set -e: failures print stderr noise and the script
+  // continues — a mkdir failure falls into the baseline check, a dead
+  // snapshot leaves files.now truncated so every baseline entry diffs as
+  // "removed". Keep the same degraded output for the check/details callers.
+  const noise = (e: unknown): void => {
+    io.err.write(`${e instanceof Error ? e.message : String(e)}\n`);
+  };
+  try {
+    mkdirSync(dir, { recursive: true });
+  } catch (e) {
+    noise(e);
+  }
   const base = join(dir, 'files.base');
   const now = join(dir, 'files.now');
   const reported = join(dir, 'files.reported');
@@ -132,10 +144,34 @@ export const fileCheck = async (
     io.out.write('no baseline yet. run: file-check accept\n');
     return 1;
   }
-  const snap = await snapshot(ctx);
-  io.err.write(snap.diagnostics);
-  writeFileSync(now, snap.text);
-  const ch = diffSnapshots(readIfExists(base) ?? '', readIfExists(now) ?? '');
+  let snapText = '';
+  try {
+    const snap = await snapshot(ctx);
+    io.err.write(snap.diagnostics);
+    snapText = snap.text;
+  } catch (e) {
+    // file-check.sh:9,12 — both finds are 2>/dev/null'd: a dead find is
+    // silent in bash; other stage failures keep their stderr noise
+    if (!(e instanceof ExecError) || e.argv[0] !== bin.find) {
+      noise(e);
+    }
+  }
+  let nowWriteFailed = false;
+  try {
+    writeFileSync(now, snapText);
+  } catch (e) {
+    nowWriteFailed = true;
+    noise(e);
+  }
+  // bash `snapshot > "$NOW"` redirect failure leaves no files.now → the awk
+  // diff dies "can't open file" → CH empty → Files · OK. Mirror that only
+  // when the file is truly absent (a non-regular files.now reads as empty →
+  // all-removed, the BWK-awk result; a stale regular file diffs with its
+  // old content).
+  const ch =
+    nowWriteFailed && !existsSync(now)
+      ? []
+      : diffSnapshots(readIfExists(base) ?? '', readIfExists(now) ?? '');
   if (ch.length === 0) {
     rmForce(reported);
     io.out.write('Files · OK\n');

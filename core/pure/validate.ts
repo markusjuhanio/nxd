@@ -24,6 +24,12 @@ export const validName = (s: string): boolean => {
   return NAME_RE.test(s);
 };
 
+// fccfb37:dns/scripts/lib/own-domains.inc:59 and the why.sh:17 domain
+// argument — same pattern as DOMAIN_RE above.
+export const validDomain = (s: string): boolean => {
+  return DOMAIN_RE.test(s);
+};
+
 export const validUserId = (s: string): boolean => {
   return USER_ID_RE.test(s);
 };

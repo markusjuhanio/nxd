@@ -15,16 +15,23 @@
 // cp/xcaddy are the update-caddy.sh:28 backup copy and :10 build tool
 // (owner `command -v` 2026-11-15: /usr/bin/cp, /home/markus/go/bin/xcaddy);
 // dnsdist is the rate-limit.sh:52 --check-config binary (owner
-// `command -v` 2026-11-15: /usr/bin/dnsdist).
+// `command -v` 2026-11-15: /usr/bin/dnsdist);
+// clear/df/du/free/ps/sensors/ss/top/wg are the S8 monitoring tools and
+// smartctl the SSD probe (owner `command -v` on mini 2026-11-16:
+// /usr/sbin/smartctl, the rest /usr/bin/*).
 
 export const bin = {
   awk: '/usr/bin/awk',
   caddy: '/usr/bin/caddy',
   chown: '/usr/bin/chown',
+  clear: '/usr/bin/clear',
   cp: '/usr/bin/cp',
+  df: '/usr/bin/df',
   dig: '/usr/bin/dig',
   dnsdist: '/usr/bin/dnsdist',
+  du: '/usr/bin/du',
   find: '/usr/bin/find',
+  free: '/usr/bin/free',
   getent: '/usr/bin/getent',
   grep: '/usr/bin/grep',
   install: '/usr/bin/install',
@@ -35,10 +42,16 @@ export const bin = {
   pihole: '/usr/local/bin/pihole',
   piholeFtl: '/usr/bin/pihole-FTL',
   ping: '/usr/bin/ping',
+  ps: '/usr/bin/ps',
+  sensors: '/usr/bin/sensors',
   sha256sum: '/usr/bin/sha256sum',
+  smartctl: '/usr/sbin/smartctl',
+  ss: '/usr/bin/ss',
   sudo: '/usr/bin/sudo',
   systemctl: '/usr/bin/systemctl',
   tail: '/usr/bin/tail',
+  top: '/usr/bin/top',
+  wg: '/usr/bin/wg',
   xargs: '/usr/bin/xargs',
   xcaddy: '/home/markus/go/bin/xcaddy',
 } as const;

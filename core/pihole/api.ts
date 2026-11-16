@@ -33,6 +33,7 @@ export interface PiApi {
   addClient(ip: string, group: string, comment: string): Promise<void>;
   close(): Promise<void>;
   delClient(ip: string): Promise<void>;
+  search(domain: string): Promise<unknown>;
 }
 
 export const piApi = (ctx: ServerContext, fetchFn: PiFetch = fetch): PiApi => {
@@ -161,6 +162,25 @@ export const piApi = (ctx: ServerContext, fetchFn: PiFetch = fetch): PiApi => {
     }
   };
 
+  // why.sh:38 — GET /search/<domain>?partial=false with the sid; the
+  // login failure is the script's exit-1 error, a failed or unparseable
+  // response reads like curl's empty body (every pick prints '-').
+  const search = async (domain: string): Promise<unknown> => {
+    const session = await ensureSid();
+    if (session === '') {
+      throw new Error('Pi-hole API login failed');
+    }
+    try {
+      const res = await fetchFn(`${API}/search/${domain}?partial=false`, {
+        headers: { sid: session },
+        redirect: 'manual',
+      });
+      return await res.json();
+    } catch {
+      return null;
+    }
+  };
+
   // pihole-client.sh:19 — the EXIT trap: DELETE /auth, every failure
   // ignored; never throws
   const close = async (): Promise<void> => {
@@ -180,5 +200,5 @@ export const piApi = (ctx: ServerContext, fetchFn: PiFetch = fetch): PiApi => {
     }
   };
 
-  return { addClient, close, delClient };
+  return { addClient, close, delClient, search };
 };

@@ -34,6 +34,7 @@ export interface ServerContext {
   publicIndex: string;
   publicPageTemplate: string;
   ratelimitStats: string;
+  rebootRequired: string;
   runner?: Runner; // test hook: fake child_process for exec.run/pipe/stream
   safesearchLua: string;
   statsDir: string;
@@ -92,6 +93,7 @@ export const serverContext: ServerContext = {
   publicIndex: '/srv/public-root/index.html',
   publicPageTemplate: '/opt/nxd/dns/scripts/system/public-page.template.html',
   ratelimitStats: '/run/dnsdist/ratelimit.stats',
+  rebootRequired: '/var/run/reboot-required',
   safesearchLua: '/opt/nxd/dns/data/safesearch.lua',
   statsDir: '/var/lib/nxd-stats',
   usersLua: '/opt/nxd/dns/data/users.lua',

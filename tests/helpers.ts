@@ -443,6 +443,7 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     publicIndex: join(dir, 'public-root/index.html'),
     publicPageTemplate: join(dir, 'public-page.template.html'),
     ratelimitStats: join(dir, 'ratelimit.stats'),
+    rebootRequired: join(dir, 'reboot-required'),
     safesearchLua: join(dir, 'safesearch.lua'),
     statsDir,
     usersLua: join(dir, 'users.lua'),

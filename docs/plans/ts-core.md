@@ -16,7 +16,7 @@ Verified this session (file read or command output):
 - Callers outside the scripts: `dns/links` (39 `/usr/local/bin` commands, lines 1–39; 33 `/usr/local/sbin/*.sh|*.inc` links, lines 40–72; `deploy` → `/opt/nxd/repo/dns/deploy.sh`, line 73), `dns/cron/nxd:1-7,9` (line 8 is `pihole -g`), `dns/systemd/backup-disk.service:6`, `dns/systemd/save-admin-log.service:6-7`, internal calls through `/usr/local/sbin/*.sh` (e.g. `add-account.sh:32`, `add-user.sh:29-31`, `del-user.sh:15`).
 - Deploy copies `dns/scripts/` as a dir entry (`dns/manifest:2`) with `rsync -rlpc --backup` and no `--delete` (`deploy.sh:85`), and only creates or repoints links, never removes them (`deploy.sh:130-133`). Files removed from the repo therefore stay on the server.
 - Deploy re-executes itself from the repo after `git fetch` (`deploy.sh:20-23`) and checks every `*.sh` with `bash -n` (`deploy.sh:62-64`).
-- `check`, `details`, `live` and `public-page` are documented commands (`docs/ki/dns/05-monitoring-and-cli.md:32-38`, `:147`) but the short names have no `/usr/local/bin` line in `dns/links`; only the files are linked under sbin (`links:45`, `links:46`, `links:55`; `live.sh` not at all). How the short names are bound is not in the repo.
+- `check`, `details`, `live` and `public-page` are now `/usr/local/bin` entries in `dns/links` (S8): `check`→`check-all.ts`, `details`→`check-details.ts`, `live`→`live.ts`, `public-page`→`public-page.ts`. `check`'s old binding was a `sudo check-all.sh` alias (`docs/ki/dns/05-monitoring-and-cli.md` §1); the rest are recorded from the owner `type` step in the S8 plan.
 - The backup list (`backup-infra.sh:23-31`) lacked `etc/apt/sources.list.d`, `etc/apt/preferences.d` and `etc/apt/keyrings`; step S-1 adds them (Q19, decided before S0). Backups older than S-1 still need the dnsdist key fetched by hand (`docs/manual/05-recovery.md:65`).
 - The Pi-hole API password was passed to `jq`/`curl` argv (`why.sh`, `pihole-client.sh`) — fixed pre-S0 (env + stdin); the TS core keeps secrets out of argv.
 - Node on the Mac: fnm 1.39.0 + Node v26.13.1 already installed (verified 2026-11-13); `.node-version`, `package.json`, `tsconfig.json`, `core/`, `tests/` landed at S0.
@@ -27,7 +27,7 @@ Verified this session (file read or command output):
 
 Unsure (to check in the step that needs it):
 
-- How `check`, `details`, `live`, `public-page` are bound on `mini`. CHECK: `ssh mini 'type check details live public-page'` EXPECT: alias, function or file path for each.
+- How `details`, `live`, `public-page` were bound on `mini` before S8 (informational — `check` was a `sudo check-all.sh` alias). CHECK: `ssh mini 'type check details live public-page'` EXPECT: alias, function or file path for each.
 - Debian 13's own `nodejs` version. CHECK on `mini`: `apt-cache policy nodejs` EXPECT: a 20.x candidate (would rule it out: upstream EOL, no default type stripping).
 - NodeSource repo details: resolved at S1a (2026-11-14) — see the NodeSource apt fact above.
 - Node 26 and 24 end-of-life dates. CHECK: the "Details" link per version on nodejs.org/en/about/previous-releases.

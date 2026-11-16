@@ -1,0 +1,464 @@
+// core/checks/probes.ts — port of check-extra.inc (1fc8c82:dns/scripts/
+// lib/check-extra.inc:1-41): the network probes and small file probes the
+// health report runs, shared by check-all.ts (all of them) and
+// check-details.ts (the caddy log window). The `curl --resolve` DoH probe
+// becomes node:https and the `openssl s_client | od` DoT wire probe
+// node:tls — the wrappers have no "hold stdin open, read later" form;
+// both are injectable for tests. Everything else stays spawn/file reads.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { request as httpsRequest } from 'node:https';
+import { join } from 'node:path';
+import { connect as tlsConnect } from 'node:tls';
+import { gunzipSync } from 'node:zlib';
+
+import type { ServerContext } from '../runtime/context.ts';
+
+import { cmpStr } from '../pure/format.ts';
+import { bin } from '../runtime/bin.ts';
+import { run } from '../runtime/exec.ts';
+import { readIfExists } from '../runtime/fsx.ts';
+
+// ---------- DoH probe (check-extra.inc:2-4) ----------
+
+// check-extra.inc:2 — the fixed 'example.com A' wire query, base64url'd
+// like the bash variable (it is appended to ?dns= verbatim).
+const DOH_QUERY = 'AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE';
+
+// Minimal https surface — tests inject a fake; the real one wraps
+// node:https like curl --resolve $DOMAIN:443:127.0.0.1 (TCP to loopback,
+// SNI and Host header for the real name).
+export interface DohRequest {
+  (opts: {
+    domain: string;
+    path: string;
+    timeoutMs: number;
+  }): Promise<{ statusCode: number }>;
+}
+
+const nodeDohRequest: DohRequest = (opts) => {
+  return new Promise((resolve, reject) => {
+    const req = httpsRequest(
+      {
+        headers: { Host: opts.domain },
+        host: '127.0.0.1',
+        path: opts.path,
+        port: 443,
+        servername: opts.domain,
+      },
+      (res) => {
+        res.resume(); // drain so the socket frees
+        resolve({ statusCode: res.statusCode ?? 0 });
+      },
+    );
+    req.setTimeout(opts.timeoutMs, () => {
+      req.destroy(new Error('timeout'));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+};
+
+// check-extra.inc:3-4 — curl -m 5 -w %{http_code}; any failure is '000'.
+export const dohProbe = async (opts: {
+  dohPath: string; // without the leading slash (check-doh-path.sh:3)
+  domain: string;
+  get?: DohRequest;
+}): Promise<string> => {
+  const get = opts.get ?? nodeDohRequest;
+  try {
+    const res = await get({
+      domain: opts.domain,
+      path: `/${opts.dohPath}?dns=${DOH_QUERY}`,
+      timeoutMs: 5000,
+    });
+    return String(res.statusCode);
+  } catch {
+    return '000';
+  }
+};
+
+// ---------- DoT wire probe (check-extra.inc:6-8) ----------
+
+// check-extra.inc:7 — the 29-byte query printf writes verbatim:
+// 2-byte length 0x001d, id 0x1234, standard query example.com A.
+const DOT_QUERY = Buffer.from(
+  '001d12340100000100000000000000076578616d706c6503636f6d0000010001',
+  'hex',
+);
+
+// Returns the first reply bytes (openssl's stdout, od reads 6 of them)
+// or null when nothing arrives inside the bash's 2 s window.
+export type DotWire = (servername: string) => Promise<Buffer | null>;
+
+const nodeDotWire: DotWire = (servername) => {
+  return new Promise((resolve) => {
+    let done = false;
+    const sock = tlsConnect({
+      host: '127.0.0.1',
+      port: 853,
+      rejectUnauthorized: false, // openssl s_client does not abort on verify
+      servername,
+    });
+    const finish = (reply: Buffer | null) => {
+      if (done) {
+        return;
+      }
+      done = true;
+      clearTimeout(timer);
+      sock.destroy();
+      resolve(reply);
+    };
+    const timer = setTimeout(() => {
+      finish(null);
+    }, 2000); // check-extra.inc:7 — (printf …; sleep 2) keeps the socket 2 s
+    sock.once('secureConnect', () => {
+      sock.write(DOT_QUERY);
+    });
+    sock.once('data', (chunk: Buffer) => {
+      finish(chunk.subarray(0, 6));
+    });
+    sock.once('error', () => {
+      finish(null);
+    });
+    sock.once('close', () => {
+      finish(null);
+    });
+  });
+};
+
+// check-extra.inc:8 — OK when the first 6 reply bytes match
+// ^[0-9a-f]{4}123481 (length, id 0x1234, flags 0x81..).
+export const dotProbe = async (opts: {
+  sni: string;
+  wire?: DotWire;
+}): Promise<boolean> => {
+  const wire = opts.wire ?? nodeDotWire;
+  let reply: Buffer | null;
+  try {
+    reply = await wire(opts.sni);
+  } catch {
+    reply = null;
+  }
+  const hex = (reply ?? Buffer.alloc(0)).subarray(0, 6).toString('hex');
+  return /^[0-9a-f]{4}123481/.test(hex);
+};
+
+// awk numeric coercion of a field: leading numeric prefix, else 0.
+const awkNum = (s: string): number => {
+  const m =
+    /^[ \t]*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)/.exec(s);
+  return m ? Number(m[1]) : 0;
+};
+
+// ---------- DNS probes (check-extra.inc:10-17) ----------
+
+export interface DnsProbes {
+  adblock: string; // 'blocked' | 'NOT blocked'
+  dnsok: string; // first answer of the example.com lookup
+  dnssec: string; // 'OK' | 'FAIL'
+}
+
+// bash $(...) parity: stdout is used whatever the exit code; a spawn
+// failure reads as empty output (stderr passes through like the scripts).
+const digOut = async (ctx: ServerContext, args: string[]): Promise<string> => {
+  try {
+    const r = await run([bin.dig, ...args], {
+      allowFail: true,
+      runner: ctx.runner,
+    });
+    return r.stdout;
+  } catch {
+    return '';
+  }
+};
+
+export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
+  // check-extra.inc:10 — dig +short | head -n1 (the literal first line,
+  // empty first line included)
+  const dnsok =
+    (
+      await digOut(ctx, [
+        '+short',
+        '+time=3',
+        '+tries=1',
+        '@127.0.0.1',
+        'example.com',
+      ])
+    ).split('\n')[0] ?? '';
+  // check-extra.inc:12-13
+  const ads =
+    (
+      await digOut(ctx, [
+        '+short',
+        '+time=3',
+        '+tries=1',
+        '@127.0.0.1',
+        'doubleclick.net',
+      ])
+    ).split('\n')[0] ?? '';
+  const adblock =
+    ads === '' || ads === '0.0.0.0' || ads === '::' ? 'blocked' : 'NOT blocked';
+  // check-extra.inc:15-16 — status: word of the broken name, ' ad' flag on
+  // the signed one (grep -oP first match / grep -c count)
+  const badsigOut = await digOut(ctx, [
+    '+time=3',
+    '+tries=1',
+    '@127.0.0.1',
+    '-p',
+    '5335',
+    'dnssec-failed.org',
+  ]);
+  const badsig = /status: ([A-Z]+)/.exec(badsigOut)?.[1] ?? '';
+  const goodsigOut = await digOut(ctx, [
+    '+dnssec',
+    '+time=3',
+    '+tries=1',
+    '@127.0.0.1',
+    '-p',
+    '5335',
+    'isc.org',
+  ]);
+  const goodsig = goodsigOut
+    .split('\n')
+    .filter((l) => /flags:.* ad[ ;]/.test(l)).length;
+  const dnssec = badsig === 'SERVFAIL' && goodsig > 0 ? 'OK' : 'FAIL';
+  return { adblock, dnsok, dnssec };
+};
+
+// ---------- cert enddate (check-all.sh:15,19 / check-details.sh:108) ----------
+
+// openssl x509 -in <crt> -noout -enddate | cut -d= -f2 — '' on failure.
+// quiet mirrors the 2>/dev/null of the dnsdist-cert call sites (the main
+// cert call lets openssl's error through like bash).
+export const certEnddate = async (
+  ctx: ServerContext,
+  crt: string,
+  quiet: boolean,
+): Promise<string> => {
+  try {
+    const r = await run(
+      [bin.openssl, 'x509', '-in', crt, '-noout', '-enddate'],
+      {
+        allowFail: true,
+        runner: ctx.runner,
+        stderr: quiet ? 'ignore' : 'inherit',
+      },
+    );
+    const line = r.stdout.split('\n')[0] ?? '';
+    const i = line.indexOf('=');
+    return i < 0 ? '' : line.slice(i + 1);
+  } catch {
+    return '';
+  }
+};
+
+// date -d "<enddate>" +%s — openssl's date text through GNU date; a parse
+// failure behaves like the empty $( ) in the bash arithmetic → 0.
+export const enddateSec = (end: string): number => {
+  const ms = Date.parse(end);
+  return Number.isNaN(ms) ? 0 : Math.floor(ms / 1000);
+};
+
+// ---------- update snapshot (check-extra.inc:19-27 parsing) ----------
+
+export interface UpdatesStatus {
+  err: string;
+  ts: number | null; // null = bash arithmetic error → the [ -gt ] test fails
+  upd: string;
+}
+
+// sed -n 's/^KEY=//p' — every matching line's remainder, newline-joined
+// like $( ) output (same helper shape as update-check.ts sedValues).
+const sedValues = (text: string, key: string): string => {
+  const re = new RegExp(`^${key}=(.*)$`, 'gm');
+  return [...text.matchAll(re)]
+    .map((m) => m[1])
+    .join('\n')
+    .replace(/\n+$/, '');
+};
+
+// check-extra.inc:22 — $(( NOW - ${UPTS:-0} )): the UPTS text is interpolated
+// into the arithmetic expression, so it must parse as one operand: a decimal,
+// octal (0…) or hex (0x…) integer, or a bare identifier (unset variable → 0).
+// Anything else ('1\n2', '08', '1.5') is a bash syntax error → the whole
+// [ -gt 172800 ] test fails → elif shows the stored UPD — model that as null.
+const arithWord = (w: string): number | null => {
+  const s = (w === '' ? '0' : w).trim();
+  const m = /^([+-]?)(.*)$/.exec(s);
+  const body = m?.[2] ?? '';
+  let v: number;
+  if (/^0[xX][0-9a-fA-F]+$/.test(body)) {
+    v = parseInt(body, 16);
+  } else if (/^0[0-7]+$/.test(body)) {
+    v = parseInt(body, 8);
+  } else if (/^0$/.test(body) || /^[1-9][0-9]*$/.test(body)) {
+    v = parseInt(body, 10);
+  } else if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(body)) {
+    v = 0;
+  } else {
+    return null;
+  }
+  return m?.[1] === '-' ? -v : v;
+};
+
+export const updatesStatus = (ctx: ServerContext): UpdatesStatus | null => {
+  // check-extra.inc:20-22 — [ -r "$UPF" ] guard
+  const text = readIfExists(join(ctx.nxdUpdatesDir, 'status'));
+  if (text === null) {
+    return null;
+  }
+  return {
+    err: sedValues(text, 'ERR'),
+    ts: arithWord(sedValues(text, 'TS')),
+    upd: sedValues(text, 'UPD'),
+  };
+};
+
+// stat -c %Y as integer seconds; a missing/unreadable file is 0 like
+// `stat … 2>/dev/null || echo 0` (check-all.sh:38).
+export const mtimeSec = (path: string): number => {
+  try {
+    return Math.floor(statSync(path).mtimeMs / 1000);
+  } catch {
+    return 0;
+  }
+};
+
+// ---------- profile signing age (check-extra.inc:29-30) ----------
+
+// Oldest /srv/profile/*/nxd_doh.mobileconfig mtime in days, or null when
+// the glob is empty — bash then leaves PROFAGE unset: stat/arithmetic
+// errors on stderr (not reproduced, plan Limits), no profile-old warn,
+// and the row prints `oldest signed d ago`.
+export const profileAgeDays = (
+  ctx: ServerContext,
+  nowSec: number,
+): number | null => {
+  let names: string[];
+  try {
+    names = readdirSync(ctx.profileRoot);
+  } catch {
+    return null;
+  }
+  let oldest = Number.POSITIVE_INFINITY;
+  for (const name of names.sort(cmpStr)) {
+    // stat prints an error for a missing target but still outputs the rest
+    const mt = mtimeSec(join(ctx.profileRoot, name, 'nxd_doh.mobileconfig'));
+    if (mt > 0) {
+      oldest = Math.min(oldest, mt);
+    }
+  }
+  if (oldest === Number.POSITIVE_INFINITY) {
+    return null; // empty glob / all stat failures → PROFAGE unset
+  }
+  return Math.trunc((nowSec - oldest) / 86400);
+};
+
+// ---------- DoT open sockets (check-extra.inc:31) ----------
+
+// ss -tnH state established '( sport = :853 )' | awk '$4 !~ /^127\.0\.0\.1:/' | wc -l
+// $4 is the local address column.
+export const dotOpen = async (ctx: ServerContext): Promise<number> => {
+  try {
+    const r = await run(
+      [bin.ss, '-tnH', 'state', 'established', '( sport = :853 )'],
+      { allowFail: true, runner: ctx.runner },
+    );
+    // awk records: drop only the phantom element after a trailing newline;
+    // a genuinely empty line still counts ($4='' !~ /^127/ is true).
+    const lines = r.stdout.split('\n');
+    if (lines.at(-1) === '') {
+      lines.pop();
+    }
+    return lines.filter((l) => !/^\s*\S+\s+\S+\s+\S+\s+127\.0\.0\.1:/.test(l))
+      .length;
+  } catch {
+    return 0;
+  }
+};
+
+// ---------- caddy log window (check-extra.inc:32-33, check-details.sh:11) ----------
+
+// { zcat -f access-*.log.gz 2>/dev/null; cat access.log; } | awk ts>=SINCE
+// Rotated files gunzip'd in glob order first, then the live log; only
+// lines with "ts":N >= sinceSec survive. The lines stay raw — consumers
+// apply their own greps/field extraction.
+export const caddyLogSince = (
+  ctx: ServerContext,
+  sinceSec: number,
+): string[] => {
+  const lines: string[] = [];
+  const pushText = (text: string) => {
+    for (const line of text.split('\n')) {
+      const m = /"ts":([0-9]+)/.exec(line);
+      if (m !== null && Number(m[1]) >= sinceSec) {
+        lines.push(line);
+      }
+    }
+  };
+  let names: string[];
+  try {
+    names = readdirSync(ctx.caddyLogDir);
+  } catch {
+    names = [];
+  }
+  for (const name of names
+    .filter((n) => /^access-.*\.log\.gz$/.test(n))
+    .sort(cmpStr)) {
+    let buf: Buffer;
+    try {
+      buf = readFileSync(join(ctx.caddyLogDir, name));
+    } catch {
+      continue; // zcat -f on a vanishing file: stderr dropped, nothing out
+    }
+    try {
+      buf = gunzipSync(buf);
+    } catch {
+      // zcat -f passes non-gzip content through unchanged
+    }
+    pushText(buf.toString('utf8'));
+  }
+  const cur = readIfExists(join(ctx.caddyLogDir, 'access.log'));
+  if (cur !== null) {
+    pushText(cur);
+  }
+  return lines;
+};
+
+// ---------- listening ports (check-extra.inc:39-41) ----------
+
+// check-extra.inc:39 — the allowlist verbatim.
+const EXPECTED =
+  ' tcp/22 tcp/53 tcp/80 tcp/443 tcp/853 tcp/5335 tcp/8053 tcp/8080 tcp/8443 tcp/5399 tcp/8853 udp/53 udp/5399 udp/67 udp/123 udp/443 udp/5335 udp/5353 udp/51820 ';
+
+// ss -tulnH | awk '{n=split($5,a,":"); p=a[n]; if (p+0<32768) print $1"/"p}'
+// | sort -u | filter EXPECTED → the UNEXPECTED value verbatim ("k " per
+// hit, trailing space included) — check-all prints "NEW $UNEXPECTED".
+export const listeningPorts = async (ctx: ServerContext): Promise<string> => {
+  let out: string;
+  try {
+    out = (
+      await run([bin.ss, '-tulnH'], { allowFail: true, runner: ctx.runner })
+    ).stdout;
+  } catch {
+    out = '';
+  }
+  const seen = new Set<string>();
+  for (const line of out.split('\n')) {
+    if (line === '') {
+      continue;
+    }
+    const f = line.trim().split(/\s+/);
+    const local = f[4] ?? '';
+    // awk: p = last :-field, kept raw for output; the check is p+0<32768
+    const p = local.split(':').at(-1) ?? '';
+    if (awkNum(p) >= 32768) {
+      continue;
+    }
+    const k = `${f[0] ?? ''}/${p}`;
+    if (!EXPECTED.includes(` ${k} `)) {
+      seen.add(k);
+    }
+  }
+  return [...seen].sort(cmpStr).reduce((s, k) => `${s}${k} `, '');
+};

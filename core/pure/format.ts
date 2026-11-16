@@ -25,9 +25,22 @@ export const kfmt = (n: number): string => {
     return '0';
   }
   if (n >= 1000) {
-    return (n / 1000).toFixed(1) + 'k';
+    return fmtF(n / 1000, 1) + 'k';
   }
   return String(Math.trunc(n));
+};
+
+// printf %.*f rounding (awk printf, C printf): round half to EVEN on exact
+// .5 ties — glibc uses the IEEE roundTiesToEven mode, so %.0f of 12.5 is
+// "12" but of 13.5 is "14". Math.round and toFixed break ties away from
+// zero, which disagrees on exact-tie inputs (12.5, 1.25 …).
+export const fmtF = (x: number, digits: number): string => {
+  const scale = 10 ** digits;
+  const scaled = Math.abs(x) * scale;
+  const fl = Math.floor(scaled);
+  const diff = scaled - fl;
+  const r = diff > 0.5 ? fl + 1 : diff < 0.5 ? fl : fl % 2 === 0 ? fl : fl + 1;
+  return `${x < 0 ? '-' : ''}${(r / scale).toFixed(digits)}`;
 };
 
 // cd70b04:dns/scripts/check/check-all.sh:2 / cd70b04:dns/scripts/check/check-details.sh:2 — [ "$1" = 1 ] && "$2" || "$3".

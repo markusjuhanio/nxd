@@ -107,7 +107,10 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - The `commands` list text lives in `commands.sh` and `commands.ts` → update both until S12.
 - file-check watched paths (`fileCheckPaths` default in `core/runtime/context.ts`, ported from `FC_PATHS` in `file-check.sh`) covering deploy-managed trees (`/opt/nxd/dns`, `/opt/nxd/core`, `/opt/nxd/package.json`) → change together with `dns/manifest` targets.
 - A script's deployed path changes (`.sh`→`.ts`) → every reference in the same commit: `dns/cron/nxd`, `dns/systemd/*.service` `ExecStart`/`ExecStartPost`, `dns/links` targets, comments naming the script.
-- `file-check` output (`Files · …` first line, `  added|changed|removed` rows) is parsed by `check-all.sh:84` and `check-details.sh` (bash until S8) → format changes land in `core/checks/files.ts` and the bash readers together.
+- `file-check` output (`Files · …` first line, `  added|changed|removed` rows) is parsed by `check-all.ts` and `check-details.ts` through the `core/checks/files.ts` import → format changes land in `core/checks/files.ts` and both readers together.
+- `core/checks/iptag.ts` suffix table copies `ip-tag.sh:8-18` and `check-details.sh:22-38` → change together until S12 deletes the bash.
+- `/var/lib/nxd-updates/status` (`TS=`/`UPD=`/`ERR=`) is written by `dns/scripts/system/update-check.ts` and read by `core/checks/probes.ts` `updatesStatus` → writer and reader change together.
+- `/var/lib/admin-audit/files.log` line format (`<isoLocal stamp> <change line>`) is written by `core/checks/files.ts` and parsed at fixed offsets by `live.ts`'s FILE source → writer and reader change together.
 - A name/domain/qps/minutes rule or a fmt/kfmt/pl/ago helper in `dns/scripts/**` changes → port the change to `core/pure/` (until S12 deletes the bash).
 - `~/agent-setup/scripts/*.sh` paths are copied into skills, `~/agent-setup/workflow.md`, `~/agent-setup/AGENTS.md`, `~/.config/devin/config.json` (Exec allows + Stop hook) and `.devin/hooks.v1.json` → script path or name changes go to all of them.
 - TypeScript style/format rules change → `eslint.config.js` + `.prettierrc.json` + the conventions.md → Rules style bullets change together.
