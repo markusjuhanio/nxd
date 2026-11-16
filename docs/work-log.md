@@ -1,38 +1,38 @@
-## [2026-11-15 18:50] [nxd] [main] TS migration S5: simple writers
+## [2026-11-15 21:09] [nxd] [main] TS migration S6: Pi-hole writers
 
-**Objective & Rationale**: Port the seven simple writer commands — `rate-limit`, `set-quota`, `set-stats`, `debug-user`, `add-account`, `public-page`, `build-public-page` — to TypeScript per `docs/plans/ts-core.md` S5, preserving outputs, file formats, owners, modes and operational behavior; `.sh` files stay deployed until S12. Plan: `.agents/plans/2026-11-15-s5-simple-writers.md` (plan-review 4 rounds; owner-approved).
+**Objective & Rationale**: Port the five Pi-hole writer commands — `allow-domain`, `deny-domain`, `del-domain`, `del-account`, `sync-pihole-clients` — to TypeScript per `docs/plans/ts-core.md` S6, preserving outputs, prompts, `gravity.db` mutations, exit codes and the `pihole reloadlists` apply step; `.sh` files stay deployed until S12. Plan: `.agents/plans/2026-11-15-s6-pihole-writers.md` (plan-review 2 rounds; owner-approved).
 
 **Implementation Plan Summary**:
-- New core: `pure/validate.bashTestInt` (decimal `[ ]` semantics, int64 bound), `data/limits.{renderLimitsLua,applyLimit}` + `dnsdist.checkDnsdistConfig` (shared limits.lua write path), `data/debug.{debugEntries,renderDebugLua}`, `data/users.setStatsFlag`, `data/accounts.{setQuotaLimits,appendAccountRow}`, `stats.statsDrop`, `fsx.atomicRewrite` (sed `-i` parity), `context.{dnsdistConf,publicBuiltDir,publicFontsDir,publicPageTemplate}`, `bin.dnsdist`.
-- `dns/links`: 6 `/usr/local/bin` + 4 `/usr/local/sbin` repoints to `.ts`; `/usr/local/sbin/rate-limit.sh` stays `.sh` (still called by add-user/del-user/del-account and show-* helpers until S6/S7/S12).
+- New core: `pihole/db.piholeExec` (own_db heredoc → SQL on stdin), `pihole/own-domains` write side (`ownIps`/`ownAdd`/`ownDel`/`ownHasGroups`/`ownDrop`/`ownLinkProfile`), `pihole/api.piApi` (Pi-hole REST via `fetch`, password in body only), `pihole/reload.reloadLists`, `cli.{Io.in,confirm}` (bash `read -r` + `set -e` parity incl. EOF), `context.piholeApiPass`, `bin.pihole`.
+- Five `.ts` entries + `dns/links` repoints (5 `/usr/local/bin` + 2 `/usr/local/sbin/*.sh` link names kept); `rate-limit.sh` sbin link stays `.sh`.
 
 **Walkthrough Summary**:
-- Plan review caught octal-vs-decimal `[ ]` semantics (`08`→8, `010`→10 via `bashTestInt`; `$(( ))` stays octal in debug-user minutes) and a wrong sbin link list.
-- Entry review found and fixed: `parseLimitsLua` empty-key read-resplit parity, `getAll` closing-quote relaxation, missing `related_files` entries.
-- One test expectation corrected: single-target `rate-limit` read has no ` qps` suffix (rate-limit.sh:28).
+- Plan review fixed an invalid owner-test command (`deny-domain` needs `<user> <profile> <domain>`) and specified `confirm`'s `[ \t]` trim + EOF outcome.
+- Review #1 found 2 medium (sync aborted on pihole-FTL spawn failure — now `ExecError`→`''` like bash `$( )`; del-account wrote a pre-prompt `accounts.lua` snapshot — now re-reads before `atomicRewrite`) + 2 low (missing Repo checklist coupling lines, wrong `pihole-client.sh` line cite); all fixed.
+- Review #2 (delta): no findings.
 
 **Evidence**:
-- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .`, `node --test` 194/194, `node --check` on all 7 entries — all clean this session; entry modes 100755.
-- Verified: change review #2 (independent subagent, delta) — no findings; round 1 had 3 low (all fixed).
-- Verified (owner on mini): `deploy` → `repo: a23dfa9 · deployed: a23dfa9`, links retargeted; `file-check accept` baseline 353; `check` all OK; rate-limit read/write/`ip`/`@account`/remove round trip; `add-account s5t01` + `set-quota` + `rate-limit @s5t01` (150) + still-bash `del-account s5t01`; `set-stats`/`debug-user` on/off; `build-public-page` + `public-page on`/`off` (state restored); final `check` all OK (`Files · OK`).
+- Verified: `tsc --noEmit`, `eslint`, `prettier --check`, `node --test` 221/221, `node --check` on all touched files — clean this session; entry modes 100755.
+- Verified: change review #2 — no findings (`.agents/reports/verification-findings.md`).
+- Verified (owner on mini): `deploy` → `deployed 8ceb3e6`, 7 links retargeted; `file-check accept` 360; `check` all OK. Round trip on `s6t01`: `allow-domain @s6t01`/`deny-domain`/`del-domain` outputs exact; kids `(y/n)` prompt `n`→`cancelled`, `y`→allowed; `why` shows `own deny · exact` → `reason · own deny rule`; `del-user`+`del-account` → `account s6t01 deleted.`; `sync-pihole-clients` output identical to the still-deployed `.sh` (first run showed 5 transient `group not found` right after del-account's reload — API settled, rerun clean); final `check` all OK, `Files · OK`.
 
-**Execution Rules**: unchanged — `.sh` files remain until S12; remaining bash callers keep using `/usr/local/sbin/*.sh` links.
+**Execution Rules**: unchanged — `.sh` files remain until S12; still-bash `add-profile`/`del-profile`/`del-user` keep using `own-domains.inc`/`pihole-client.sh` (new Repo checklist lines pin the couplings).
 
 **Current Status / TODOs**:
 - [x] Implementation + core additions + links + tests + KI docs
 - [x] Local checks + change review #2 clean
-- [x] Owner: approve commit → `a23dfa9` + push
-- [x] Deploy on mini — `a23dfa9` deployed, full exercise sequence passed (owner)
+- [x] Owner: approve commit → `8ceb3e6` + push
+- [x] Owner tests on mini (plan "Test it yourself": domain round trip, kids confirm n/y, del-account, sync-pihole-clients) — all passed, sync output ≡ bash
 
 **Blockers**: None
 
-**Files Modified**: core/{bin,context,dnsdist,fsx,stats}.ts, core/data/{accounts,debug,limits,users}.ts, core/pure/validate.ts, dns/links, dns/scripts/{check/debug-user,system/build-public-page,system/public-page,users/add-account,users/rate-limit,users/set-quota,users/set-stats}.ts (new), tests/{helpers.ts,core/data/misc.test.ts,core/pure/validate.test.ts,core/stats-checks.test.ts,dns/scripts/entry.test.ts}, docs/ki/{core/01-shared-core.md,core/README.md,dns/02-profiles-and-filtering.md,dns/05-monitoring-and-cli.md}
-**Plan**: `.agents/plans/2026-11-15-s5-simple-writers.md`
-**Git Context**: `a23dfa9` migrate simple writers to typescript (s5) (pushed)
+**Files Modified**: core/{bin,cli,context}.ts, core/pihole/{api,db,own-domains,reload}.ts, dns/links, dns/scripts/users/{allow-domain,deny-domain,del-domain,del-account,sync-pihole-clients}.ts (new), tests/{helpers.ts,core/pihole.test.ts,core/pihole-api.test.ts (new),dns/scripts/entry.test.ts}, docs/ki/{conventions.md,core/01-shared-core.md,core/README.md,dns/02-profiles-and-filtering.md}
+**Plan**: `.agents/plans/2026-11-15-s6-pihole-writers.md`
+**Git Context**: `8ceb3e6` migrate pihole writers to typescript (s6) (pushed)
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (a23dfa9)
-**Deployed**: Yes (a23dfa9)
+**Pushed**: Yes (8ceb3e6)
+**Deployed**: Yes (8ceb3e6)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
