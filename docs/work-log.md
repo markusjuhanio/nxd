@@ -1,6 +1,6 @@
-## [2026-11-16 15:46] [nxd] [main] TS core S9 backup migration: plan ready, awaiting approval
+## [2026-11-16 17:52] [nxd] [main] TS core S9 backup migration: implemented + verified, awaiting commit
 
-**Objective & Rationale**: S9 of the ts-core migration (`docs/plans/ts-core.md`): port `backup-infra.sh` (manual gpg / `auto` age), `backup-disk.sh` (mount, run, prune, `backup.status`) and Mac-side `restore-test.sh` to TypeScript; `backup-disk.service` ExecStart and `dns/links` repoint in the same commit. Plan: `.agents/plans/2026-11-16-s9-backup-restore.md` (plan-review 3 rounds; approval question pending).
+**Objective & Rationale**: S9 of the ts-core migration (`docs/plans/ts-core.md`): port `backup-infra.sh` (manual gpg / `auto` age), `backup-disk.sh` (mount, run, prune, `backup.status`) and Mac-side `restore-test.sh` to TypeScript; `backup-disk.service` ExecStart and `dns/links` repoint in the same commit. Plan: `.agents/plans/2026-11-16-s9-backup-restore.md` (plan-review 3 rounds; owner approved with "execute the plan").
 
 **Implementation Plan Summary**:
 - Three entries (`backup-infra.ts`, `backup-disk.ts`, `restore-test.ts`) + new `core/runtime/signals.ts` (bash `trap … EXIT` parity: SIGINT/SIGTERM/SIGHUP → cleanup + exit 128+n); `bin.ts` +14 programs, `context.ts` +4 backup paths; archive layout, file names, status-file formats and PASS/FAIL/INFO output unchanged; `.sh` stay deployed until S12.
@@ -10,11 +10,15 @@
 - Read all S9 bash sources, runtime modules (`exec/cli/elevate/context/fsx/bin`), `status.ts`, `links`, `manifest`, `backup-disk.{service,timer}`, KI-04/05/06, conventions, core/01, owner `05-recovery.md`; verified bash `trap EXIT` runs on SIGTERM (exit 143) locally → signal-handler design.
 - Verified external-program paths against Debian trixie package file lists (`mount`/`umount` in the `mount` package at `/usr/bin/*`, `mountpoint` `/usr/bin`, `ufw`/`unbound` `/usr/sbin`).
 - Plan review #1: 2 medium (wrong machine labels + missing `~/nxd` cwd for `fnm exec` in "Test it yourself") → section rewritten to 7 steps; #2: 1 low (stale "steps 1–6" in success criteria) → fixed; #3: no findings.
+- Implemented all three entries + `signals.ts`; hit and fixed: bare `node --test` discovers `restore-test.ts` via its `*-test.ts` glob → documented `node --test tests/` (conventions.md:56, KI-CORE-01); unbound `-V` needed stderr unfiltered past `head` (group `2>&1` parity); consumer citations re-resolved twice as line numbers shifted.
+- Change review #1: 3 findings (umount `allowFail` swallowed the bash EXIT-trap status replacement; stale `dns/manifest:33/34` cites; missing `4f2724a:` pins in S9 test cites); #2: 2 low (`fnm exec` needs `~/nxd` cwd — owner doc now says `hakemistossa ~/nxd`; context.ts provenance cite extended to `:42-43`); #3: 1 low (stale `context.ts:` cites in decisions doc → `:50-110`,`:70`); #4: no findings.
 
 **Evidence**:
 - Verified: `check-plan.sh` → `plan ok`; plan-review reports `.agents/reports/plan-review-s9-backup-restore{,-r2,-r3}.md` (round-1 reviewer checked every bash line cite and exec.ts API claim against the repo).
 - Verified (owner on mini): `command -v` → `/usr/bin/{age,apt-mark,crontab,dpkg,gpg,mount,mountpoint,nmcli,rsync,tar,umount,uname}`; `ls -l` → `/usr/sbin/{ufw,unbound}` exist — all 14 new `bin.ts` paths confirmed.
-- Unverified: gpg loopback pinentry prompting on `/dev/tty` under a piped stdin (bash proves the topology daily; owner's `sudo backup-infra` will confirm); `pihole-FTL --teleporter` zip landing in cwd (inherited behavior, kept via `cwd`); deployed `.ts` behavior itself — pending implementation + owner runs.
+- Verified: `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .` clean; `node --test tests/` 305/305; `node --check` all new `.ts`; exec bits 0755 on the three entries; verifier re-ran the same checks in a temp copy (round #4 no findings).
+- Unverified: gpg loopback pinentry prompting on `/dev/tty` under a piped stdin (bash proves the topology daily; owner's `sudo backup-infra` will confirm); `pihole-FTL --teleporter` zip landing in cwd (inherited behavior, kept via `cwd`); real mount/umount on mini — all covered by plan "Test it yourself" steps.
+- Unverified: `|| true` state commands whose binary is missing reject on spawn error where bash continued (allowFail covers exit codes only; all binaries owner-verified present on mini).
 
 **Execution Rules**: bash files stay deployed until S12; secrets only via stdin/fetch bodies; server/Mac steps are owner-run, one action per message; restore-test consumer citations must be updated to real `.ts` line numbers in the same commit.
 
@@ -22,20 +26,21 @@
 - [x] Read S9 sources + runtime/docs context; write plan; `check-plan.sh` ok
 - [x] Plan review 3 rounds → clean (r3 no findings)
 - [x] Owner verified 14 program paths on mini
-- [ ] Owner approves plan ("Approve the plan?" asked; owner replied "save progress" — still pending)
-- [ ] Implement S9 per plan (3 entries, signals.ts, bin/context, links, service unit, tests, KI/owner docs)
-- [ ] Local checks + verify-changes review; commit/push
+- [x] Owner approved ("execute the plan")
+- [x] Implement S9 per plan (3 entries, signals.ts, bin/context, links, service unit, tests, KI/owner docs)
+- [x] Local checks + verify-changes review (4 rounds → no findings)
+- [ ] Commit + push
 - [ ] Owner after push: `deploy`, `sudo backup-infra`, restore-test `.gpg`+`.age` on Mac, `sudo backup-disk`, next-night `check`
 
-**Blockers**: plan approval pending (owner action)
+**Blockers**: None — awaiting commit decision
 
-**Files Modified**: `.agents/plans/2026-11-16-s9-backup-restore.md`, `.agents/reports/plan-review-s9-backup-restore{,-r2,-r3}.md` (git-ignored scratch; no tracked files changed)
+**Files Modified**: `core/runtime/{bin,context,signals}.ts`, `dns/scripts/system/{backup-infra,backup-disk,restore-test}.ts`, `dns/links`, `dns/systemd/backup-disk.service`, `tests/{helpers.ts,core/runtime/signals.test.ts,dns/scripts/entry.test.ts}`, `docs/ki/{conventions.md,core/01-shared-core.md,dns/04-operations-and-deploy.md,dns/06-conventions.md}`, `docs/manual/05-recovery.md`, `docs/plans/decisions/2026-11-16-dns-folder-layout.md`
 **Plan**: `.agents/plans/2026-11-16-s9-backup-restore.md`
-**Git Context**: `9a825a1` finalize s8 work-log entry (HEAD, clean, in sync with origin)
+**Git Context**: HEAD `4f2724a` (last pre-S9 commit; all S9 work uncommitted in the working tree)
 
-**Verification Status**: N/A
-**Pushed**: Yes (9a825a1)
-**Deployed**: Not needed
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
 **Status**: In progress
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat

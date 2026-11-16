@@ -18,31 +18,43 @@
 // `command -v` 2026-11-15: /usr/bin/dnsdist);
 // clear/df/du/free/ps/sensors/ss/top/wg are the S8 monitoring tools and
 // smartctl the SSD probe (owner `command -v` on mini 2026-11-16:
-// /usr/sbin/smartctl, the rest /usr/bin/*).
+// /usr/sbin/smartctl, the rest /usr/bin/*);
+// age/apt-mark/crontab/dpkg/gpg/mount/mountpoint/nmcli/rsync/tar/ufw/
+// umount/uname/unbound are the S9 backup tools (owner `command -v` on
+// mini 2026-11-16: /usr/sbin/{ufw,unbound}, the rest /usr/bin/*).
 
 export const bin = {
+  age: '/usr/bin/age',
+  aptMark: '/usr/bin/apt-mark',
   awk: '/usr/bin/awk',
   caddy: '/usr/bin/caddy',
   chown: '/usr/bin/chown',
   clear: '/usr/bin/clear',
   cp: '/usr/bin/cp',
+  crontab: '/usr/bin/crontab',
   df: '/usr/bin/df',
   dig: '/usr/bin/dig',
   dnsdist: '/usr/bin/dnsdist',
+  dpkg: '/usr/bin/dpkg',
   du: '/usr/bin/du',
   find: '/usr/bin/find',
   free: '/usr/bin/free',
   getent: '/usr/bin/getent',
+  gpg: '/usr/bin/gpg',
   grep: '/usr/bin/grep',
   install: '/usr/bin/install',
   ip: '/usr/bin/ip',
   journalctl: '/usr/bin/journalctl',
   logger: '/usr/bin/logger',
+  mount: '/usr/bin/mount',
+  mountpoint: '/usr/bin/mountpoint',
+  nmcli: '/usr/bin/nmcli',
   openssl: '/usr/bin/openssl',
   pihole: '/usr/local/bin/pihole',
   piholeFtl: '/usr/bin/pihole-FTL',
   ping: '/usr/bin/ping',
   ps: '/usr/bin/ps',
+  rsync: '/usr/bin/rsync',
   sensors: '/usr/bin/sensors',
   sha256sum: '/usr/bin/sha256sum',
   smartctl: '/usr/sbin/smartctl',
@@ -50,7 +62,12 @@ export const bin = {
   sudo: '/usr/bin/sudo',
   systemctl: '/usr/bin/systemctl',
   tail: '/usr/bin/tail',
+  tar: '/usr/bin/tar',
   top: '/usr/bin/top',
+  ufw: '/usr/sbin/ufw',
+  umount: '/usr/bin/umount',
+  uname: '/usr/bin/uname',
+  unbound: '/usr/sbin/unbound',
   wg: '/usr/bin/wg',
   xargs: '/usr/bin/xargs',
   xcaddy: '/home/markus/go/bin/xcaddy',

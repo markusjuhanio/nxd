@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   statSync,
   symlinkSync,
@@ -13,6 +14,7 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
+import { hostname, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
@@ -34,6 +36,12 @@ import { main as debugLogMain } from '../../../dns/scripts/check/debug-log.ts';
 import { main as debugUserMain } from '../../../dns/scripts/check/debug-user.ts';
 import { main as resetLogsMain } from '../../../dns/scripts/check/reset-logs.ts';
 import { main as whyMain } from '../../../dns/scripts/check/why.ts';
+import { main as backupDiskMain } from '../../../dns/scripts/system/backup-disk.ts';
+import {
+  main as backupInfraMain,
+  collectState,
+  infraList,
+} from '../../../dns/scripts/system/backup-infra.ts';
 import { main as buildPublicPageMain } from '../../../dns/scripts/system/build-public-page.ts';
 import { main as commandsMain } from '../../../dns/scripts/system/commands.ts';
 import { main as fileCheckMain } from '../../../dns/scripts/system/file-check.ts';
@@ -41,6 +49,10 @@ import { main as liveMain } from '../../../dns/scripts/system/live.ts';
 import { updateDynHost } from '../../../dns/scripts/system/ovh-dyn.ts';
 import { main as publicPageMain } from '../../../dns/scripts/system/public-page.ts';
 import { main as publicStatsMain } from '../../../dns/scripts/system/public-stats.ts';
+import {
+  checkTree,
+  main as restoreTestMain,
+} from '../../../dns/scripts/system/restore-test.ts';
 import { main as safesearchUpdateMain } from '../../../dns/scripts/system/safesearch-update.ts';
 import { main as saveAdminLogMain } from '../../../dns/scripts/system/save-admin-log.ts';
 import { main as syncDnsdistCertMain } from '../../../dns/scripts/system/sync-dnsdist-cert.ts';
@@ -3903,4 +3915,630 @@ void test('live arg validation', async () => {
     outText(out),
     'usage: live [seconds, min 5]\nusage: live [seconds, min 5]\n',
   );
+});
+
+// ---------- S9 backup-infra.sh / backup-disk.sh / restore-test.sh ----------
+
+void test('backup-infra manual', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  mkdirSync(join(ctx.backupRoot, 'etc', 'caddy'), { recursive: true });
+  mkdirSync(join(ctx.backupRoot, 'opt', 'nxd', 'dns'), { recursive: true });
+  mkdirSync(join(ctx.backupRoot, 'etc', 'pihole'), { recursive: true });
+  mkdirSync(ctx.backupOutDir, { recursive: true });
+  mkdirSync(ctx.adminAuditDir, { recursive: true });
+  const { calls, runner } = makeRunner({});
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(await backupInfraMain(ctx, [], io), 0);
+  // the state commands in 4f2724a:dns/scripts/system/backup-infra.sh:9-16 order
+  assert.deepEqual(calls[0]?.argv, [bin.ufw, 'status', 'numbered']);
+  assert.deepEqual(calls[1]?.argv, [bin.crontab, '-l', '-u', 'root']);
+  assert.deepEqual(calls[2]?.argv, [bin.crontab, '-l', '-u', 'markus']);
+  assert.deepEqual(calls[3]?.argv, [bin.dpkg, '--get-selections']);
+  assert.deepEqual(calls[4]?.argv, [bin.aptMark, 'showhold']);
+  assert.deepEqual(calls[5]?.argv, [bin.ip, '-br', 'addr']);
+  assert.deepEqual(calls[6]?.argv, [
+    bin.nmcli,
+    '-f',
+    'NAME,TYPE,DEVICE',
+    'connection',
+    'show',
+  ]);
+  assert.deepEqual(calls[7]?.argv, [
+    bin.systemctl,
+    'list-unit-files',
+    '--state=enabled,masked',
+    '--no-legend',
+  ]);
+  // the versions group (4f2724a:dns/scripts/system/backup-infra.sh:18-19)
+  assert.deepEqual(calls[8]?.argv, [bin.uname, '-a']);
+  assert.deepEqual(calls[9]?.argv, [bin.caddy, 'version']);
+  assert.deepEqual(calls[10]?.argv, [bin.dnsdist, '--version']);
+  assert.deepEqual(calls[11]?.argv, [bin.unbound, '-V']);
+  assert.deepEqual(calls[12]?.argv, [bin.pihole, '-v']);
+  assert.deepEqual(calls[13]?.argv, [bin.piholeFtl, '--teleporter']);
+  // 4f2724a:dns/scripts/system/backup-infra.sh:34-37 — tar czf files.tgz -C <root> with the four
+  // excludes and only the existing LIST paths, in table order
+  const tarArgv = calls[14]?.argv ?? [];
+  assert.equal(tarArgv[0], bin.tar);
+  assert.equal(tarArgv[1], 'czf');
+  assert.match(tarArgv[2] ?? '', /files\.tgz$/);
+  assert.deepEqual(tarArgv.slice(3), [
+    '-C',
+    ctx.backupRoot,
+    '--exclude=etc/pihole/pihole-FTL.db*',
+    '--exclude=etc/pihole/gravity*.db',
+    '--exclude=etc/pihole/listsCache',
+    '--exclude=usr/local/bin/dnsproxy',
+    'etc/caddy',
+    'opt/nxd/dns',
+    'etc/pihole',
+  ]);
+  // 4f2724a:dns/scripts/system/backup-infra.sh:45 — tar | gpg pipe in the workdir, last stdout off
+  assert.deepEqual(calls[15]?.argv, [bin.tar, 'czf', '-', '.']);
+  assert.equal(typeof calls[15]?.options.cwd, 'string');
+  assert.deepEqual(calls[15]?.options.stdio, ['ignore', 'pipe', 'inherit']);
+  const gpgOut = join(ctx.backupOutDir, 'infra-backup-2026-11-14.tgz.gpg');
+  assert.deepEqual(calls[16]?.argv, [
+    bin.gpg,
+    '--pinentry-mode',
+    'loopback',
+    '--symmetric',
+    '--cipher-algo',
+    'AES256',
+    '-o',
+    gpgOut,
+  ]);
+  assert.deepEqual(calls[16]?.options.stdio, ['pipe', 'ignore', 'inherit']);
+  // 4f2724a:dns/scripts/system/backup-infra.sh:46-47
+  assert.deepEqual(calls[17]?.argv, [bin.chown, 'markus:', gpgOut]);
+  assert.equal(
+    readFileSync(join(ctx.adminAuditDir, 'manual-backup.status'), 'utf8'),
+    `TS=${Math.floor(NOW / 1000)}\n`,
+  );
+  assert.equal(
+    statSync(join(ctx.adminAuditDir, 'manual-backup.status')).mode & 0o777,
+    0o644,
+  );
+  assert.equal(outText(out), `backup: ${gpgOut}\n`);
+  // the mktemp workdir is removed on the normal exit path too
+  assert.equal(existsSync(dirname(tarArgv[2] ?? '')), false);
+});
+
+void test('backup-infra auto', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  mkdirSync(join(ctx.backupRoot, 'etc', 'caddy'), { recursive: true });
+  mkdirSync(ctx.adminAuditDir, { recursive: true });
+  const { calls, runner } = makeRunner({
+    [bin.mountpoint]: () => ({ code: 0 }),
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(await backupInfraMain(ctx, ['auto'], io), 0);
+  const ageOut = join(
+    ctx.backupMountDir,
+    'infra',
+    'infra-backup-2026-11-14.tgz.age',
+  );
+  // 4f2724a:dns/scripts/system/backup-infra.sh:41-43 — mountpoint ok → mkdir -p + tar | age pipe
+  assert.equal(statSync(join(ctx.backupMountDir, 'infra')).isDirectory(), true);
+  assert.deepEqual(calls.at(-2)?.argv, [bin.tar, 'czf', '-', '.']);
+  assert.deepEqual(calls.at(-1)?.argv, [
+    bin.age,
+    '-R',
+    ctx.backupRecipient,
+    '-o',
+    ageOut,
+  ]);
+  assert.equal(outText(out), `backup: ${ageOut}\n`);
+  // the auto path does not write manual-backup.status (:44 vs :47)
+  assert.equal(
+    existsSync(join(ctx.adminAuditDir, 'manual-backup.status')),
+    false,
+  );
+});
+
+void test('backup-infra auto unmounted disk', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  mkdirSync(join(ctx.backupRoot, 'etc', 'caddy'), { recursive: true });
+  const { calls, runner } = makeRunner({
+    [bin.mountpoint]: () => ({ code: 1 }),
+  });
+  ctx.runner = runner;
+  const { err, io } = makeIo();
+  assert.equal(await backupInfraMain(ctx, ['auto'], io), 1);
+  assert.equal(errText(err), 'backup disk not mounted\n');
+  // state collection and files.tgz already ran (bash order), but the
+  // last call is the mountpoint guard and there is no encrypt pipe
+  assert.deepEqual(calls.at(-1)?.argv, [
+    bin.mountpoint,
+    '-q',
+    ctx.backupMountDir,
+  ]);
+  assert.equal(calls.at(-2)?.argv[0], bin.tar);
+  assert.equal(
+    calls.some((c) => c.argv[0] === bin.age),
+    false,
+  );
+});
+
+void test('backup-infra teleporter failure', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  mkdirSync(join(ctx.backupRoot, 'etc', 'caddy'), { recursive: true });
+  mkdirSync(ctx.backupOutDir, { recursive: true });
+  mkdirSync(ctx.adminAuditDir, { recursive: true });
+  const { calls, runner } = makeRunner({
+    [bin.piholeFtl]: () => ({ code: 1 }),
+  });
+  ctx.runner = runner;
+  const { err, io } = makeIo();
+  // 4f2724a:dns/scripts/system/backup-infra.sh:20 — the `|| echo` keeps the run going
+  assert.equal(await backupInfraMain(ctx, [], io), 0);
+  assert.equal(errText(err), 'teleporter failed: export it from the web UI\n');
+  assert.equal(
+    calls.some((c) => c.argv[0] === bin.gpg),
+    true,
+  );
+});
+
+void test('backup-infra collectState writes the state files', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  const work = mkdtempSync(join(tmpdir(), 'collect-state-'));
+  const { runner } = makeRunner({
+    [bin.crontab]: () => ({ code: 1, stdout: 'partial\n' }),
+    [bin.dnsdist]: () => ({ stdout: 'dnsdist 1.9\nsecond line\n' }),
+    [bin.piholeFtl]: () => ({ code: 1 }),
+    [bin.ufw]: () => ({ stdout: 'Status: active\n' }),
+    [bin.unbound]: () => ({ stdout: 'Version 1.2\nmore\n' }),
+  });
+  ctx.runner = runner;
+  const { err, io } = makeIo();
+  await collectState(ctx, work, io);
+  const s = join(work, 'state');
+  assert.equal(readFileSync(join(s, 'ufw.txt'), 'utf8'), 'Status: active\n');
+  // a `|| true` command still writes the stdout that arrived
+  assert.equal(readFileSync(join(s, 'root-crontab.txt'), 'utf8'), 'partial\n');
+  assert.equal(
+    readFileSync(join(s, 'hostname.txt'), 'utf8'),
+    `${hostname()}\n`,
+  );
+  // versions.txt: dnsdist/unbound keep their first line like | head -n1
+  const v = readFileSync(join(s, 'versions.txt'), 'utf8');
+  assert.ok(v.includes('dnsdist 1.9\n'));
+  assert.ok(!v.includes('second line'));
+  assert.ok(v.includes('Version 1.2\n'));
+  assert.ok(!v.includes('more'));
+  assert.equal(errText(err), 'teleporter failed: export it from the web UI\n');
+});
+
+void test('backup-infra infraList filters to existing paths', () => {
+  const { ctx } = makeCtx({}, NOW);
+  mkdirSync(join(ctx.backupRoot, 'etc', 'caddy'), { recursive: true });
+  mkdirSync(join(ctx.backupRoot, 'usr', 'local', 'bin'), {
+    recursive: true,
+  });
+  writeFileSync(join(ctx.backupRoot, 'etc', 'motd'), 'x');
+  // 4f2724a:dns/scripts/system/backup-infra.sh:23-32 — table order, missing entries dropped
+  assert.deepEqual(infraList(ctx.backupRoot), [
+    'etc/caddy',
+    'etc/motd',
+    'usr/local/bin',
+  ]);
+});
+
+void test('backup-disk', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  const infra = join(ctx.backupMountDir, 'infra');
+  mkdirSync(infra, { recursive: true });
+  mkdirSync(ctx.adminAuditDir, { recursive: true });
+  const oldAge = join(infra, 'infra-backup-2026-11-05.tgz.age');
+  const newAge = join(infra, 'infra-backup-2026-11-13.tgz.age');
+  writeFileSync(oldAge, 'OLD');
+  writeFileSync(newAge, 'NEWDATA');
+  const t9 = new Date(Date.now() - 9 * 86400000);
+  utimesSync(oldAge, t9, t9);
+  const { calls, runner } = makeRunner({
+    [bin.df]: (argv) =>
+      argv.includes('--output=avail')
+        ? { stdout: ' Avail\n 9G\n' }
+        : {
+            stdout:
+              'Filesystem  Size  Used Avail Use% Mounted on\n' +
+              '/dev/sdb1   10G  1.0G  9.0G  10% /mnt/backup\n',
+          },
+    [bin.find]: findHandler,
+    [bin.mountpoint]: () => ({ code: 1 }),
+    [process.execPath]: () => ({ stdout: `backup: ${newAge}\n` }),
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(await backupDiskMain(ctx, [], io), 0);
+  // 4f2724a:dns/scripts/system/backup-disk.sh:5 — mountpoint said not-mounted → mount ran
+  assert.deepEqual(calls[0]?.argv, [bin.mountpoint, '-q', ctx.backupMountDir]);
+  assert.deepEqual(calls[1]?.argv, [bin.mount, ctx.backupMountDir]);
+  // 4f2724a:dns/scripts/system/backup-disk.sh:7 — the child spawn: node <…/backup-infra.ts> auto
+  const childArgv = calls[2]?.argv ?? [];
+  assert.equal(childArgv[0], process.execPath);
+  assert.match(childArgv[1] ?? '', /backup-infra\.ts$/);
+  assert.equal(childArgv[2], 'auto');
+  // 4f2724a:dns/scripts/system/backup-disk.sh:9-11
+  assert.deepEqual(calls[3]?.argv, [
+    bin.rsync,
+    '-a',
+    '--delete',
+    `${ctx.adminAuditDir}/`,
+    `${join(ctx.backupMountDir, 'admin-audit')}/`,
+  ]);
+  assert.deepEqual(calls[4]?.argv, [
+    bin.find,
+    join(ctx.backupMountDir, 'infra'),
+    '-name',
+    'infra-backup-*.tgz.age',
+    '-mtime',
+    '+7',
+    '-delete',
+  ]);
+  assert.deepEqual(calls[5]?.argv, [bin.df, '-h', ctx.backupMountDir]);
+  // the >7d archive is pruned, the fresh one kept
+  assert.equal(existsSync(oldAge), false);
+  assert.equal(existsSync(newAge), true);
+  // the child's backup: line then the df last line
+  assert.equal(
+    outText(out),
+    `backup: ${newAge}\n/dev/sdb1   10G  1.0G  9.0G  10% /mnt/backup\n`,
+  );
+  // 4f2724a:dns/scripts/system/backup-disk.sh:13-18 — TS/SIZE/COUNT/FREE after the prune
+  assert.equal(
+    readFileSync(join(ctx.adminAuditDir, 'backup.status'), 'utf8'),
+    `TS=${Math.floor(NOW / 1000)}\nSIZE=7\nCOUNT=1\nFREE=9G\n`,
+  );
+  // the disk is unmounted again on the success path too
+  assert.deepEqual(calls.at(-1)?.argv, [bin.umount, ctx.backupMountDir]);
+});
+
+void test('backup-disk already mounted', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  const infra = join(ctx.backupMountDir, 'infra');
+  mkdirSync(infra, { recursive: true });
+  mkdirSync(ctx.adminAuditDir, { recursive: true });
+  writeFileSync(join(infra, 'infra-backup-2026-11-13.tgz.age'), 'x');
+  const { calls, runner } = makeRunner({
+    [bin.find]: findHandler,
+    [bin.mountpoint]: () => ({ code: 0 }),
+    [process.execPath]: () => ({}),
+  });
+  ctx.runner = runner;
+  const { io } = makeIo();
+  assert.equal(await backupDiskMain(ctx, [], io), 0);
+  assert.equal(
+    calls.some((c) => c.argv[0] === bin.mount),
+    false,
+  );
+});
+
+void test('backup-disk child failure still umounts', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  const { calls, runner } = makeRunner({
+    [bin.mountpoint]: () => ({ code: 0 }),
+    [process.execPath]: () => ({ code: 1, stdout: 'partial\n' }),
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(await backupDiskMain(ctx, [], io), 1);
+  // the child's stdout is still forwarded, then the run stops
+  assert.equal(outText(out), 'partial\n');
+  assert.equal(
+    calls.some((c) => c.argv[0] === bin.rsync),
+    false,
+  );
+  assert.deepEqual(calls.at(-1)?.argv, [bin.umount, ctx.backupMountDir]);
+});
+
+void test('backup-disk empty infra dir', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  mkdirSync(join(ctx.backupMountDir, 'infra'), { recursive: true });
+  mkdirSync(ctx.adminAuditDir, { recursive: true });
+  const { calls, runner } = makeRunner({
+    [bin.find]: findHandler,
+    [bin.mountpoint]: () => ({ code: 0 }),
+    [process.execPath]: () => ({}),
+  });
+  ctx.runner = runner;
+  const { err, io } = makeIo();
+  // 4f2724a:dns/scripts/system/backup-disk.sh:12 — the ls glob finds nothing → diagnostic + pipefail
+  assert.equal(await backupDiskMain(ctx, [], io), 2);
+  assert.equal(
+    errText(err),
+    `ls: cannot access '${join(ctx.backupMountDir, 'infra')}/infra-backup-*.tgz.age': No such file or directory\n`,
+  );
+  assert.deepEqual(calls.at(-1)?.argv, [bin.umount, ctx.backupMountDir]);
+  assert.equal(existsSync(join(ctx.adminAuditDir, 'backup.status')), false);
+});
+
+void test('restore-test usage errors', async () => {
+  const { ctx, dir } = makeCtx({}, NOW);
+  const bak = join(dir, 'a.tgz.gpg');
+  writeFileSync(bak, 'x');
+  const cases: string[][] = [
+    [],
+    ['--key'],
+    [bak, 'second'],
+    [join(dir, 'missing.tgz.gpg')],
+    ['-h'],
+  ];
+  for (const args of cases) {
+    const { err, io } = makeIo();
+    // 4f2724a:dns/scripts/system/restore-test.sh:8 — usage() exits 2, even for -h
+    assert.equal(await restoreTestMain(ctx, args, io), 2, JSON.stringify(args));
+    assert.equal(
+      errText(err),
+      'usage: restore-test.ts [--key <age-identity-file>] <backup-file>\n',
+      JSON.stringify(args),
+    );
+  }
+});
+
+void test('restore-test decrypt failures', async () => {
+  const { ctx, dir } = makeCtx({}, NOW);
+  const zip = join(dir, 'b.zip');
+  writeFileSync(zip, 'x');
+  let io = makeIo();
+  assert.equal(await restoreTestMain(ctx, [zip], io.io), 1);
+  assert.equal(
+    outText(io.out),
+    'FAIL decrypt: unknown backup type (expected .gpg or .age)\n',
+  );
+  const age = join(dir, 'b.tgz.age');
+  writeFileSync(age, 'x');
+  io = makeIo();
+  assert.equal(await restoreTestMain(ctx, [age], io.io), 1);
+  assert.equal(
+    outText(io.out),
+    'FAIL decrypt: .age backup needs --key <identity-file>\n',
+  );
+  // --key given but the key file does not exist → same FAIL
+  io = makeIo();
+  assert.equal(
+    await restoreTestMain(ctx, ['--key', join(dir, 'nokey'), age], io.io),
+    1,
+  );
+  assert.equal(
+    outText(io.out),
+    'FAIL decrypt: .age backup needs --key <identity-file>\n',
+  );
+});
+
+void test('restore-test gpg failure filters stderr', async () => {
+  const { ctx, dir } = makeCtx({}, NOW);
+  const bak = join(dir, 'b.tgz.gpg');
+  writeFileSync(bak, 'x');
+  const { calls, runner } = makeRunner({
+    gpg: () => ({
+      code: 1,
+      stderr:
+        'gpg: decryption failed: passphrase needed\n' +
+        'gpg: Pinentry error\n' +
+        'real error 1\nreal error 2\nreal error 3\n' +
+        'real error 4\nreal error 5\nreal error 6\n',
+    }),
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(await restoreTestMain(ctx, [bak], io), 1);
+  // 4f2724a:dns/scripts/system/restore-test.sh:34 — `gpg -d -o <outer> <bak>`; the err filter is
+  // sed 's/^/  /' | grep -v 'passphrase\|Pinentry' | head -5
+  assert.deepEqual(calls[0]?.argv.slice(0, 2), ['gpg', '-d']);
+  assert.equal(calls[0]?.argv.at(-1), bak);
+  assert.equal(
+    outText(out),
+    `FAIL decrypt: gpg could not decrypt ${bak}\n` +
+      '  real error 1\n  real error 2\n  real error 3\n' +
+      '  real error 4\n  real error 5\n',
+  );
+});
+
+void test('restore-test age failure shows raw head -3 stderr', async () => {
+  const { ctx, dir } = makeCtx({}, NOW);
+  const bak = join(dir, 'b.tgz.age');
+  const key = join(dir, 'key.txt');
+  writeFileSync(bak, 'x');
+  writeFileSync(key, 'AGE-SECRET-KEY-x');
+  const { calls, runner } = makeRunner({
+    age: () => ({ code: 1, stderr: 'err1\nerr2\nerr3\nerr4\n' }),
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(await restoreTestMain(ctx, ['--key', key, bak], io), 1);
+  // 4f2724a:dns/scripts/system/restore-test.sh:38 — `age -d -i <key> -o <outer> <bak>`, head -3 raw
+  assert.deepEqual(calls[0]?.argv.slice(0, 3), ['age', '-d', '-i']);
+  assert.equal(calls[0]?.argv.at(-1), bak);
+  assert.equal(
+    outText(out),
+    `FAIL decrypt: age could not decrypt ${bak}\nerr1\nerr2\nerr3\n`,
+  );
+});
+
+void test('restore-test outer extract failure', async () => {
+  const { ctx, dir } = makeCtx({}, NOW);
+  const bak = join(dir, 'b.tgz.age');
+  const key = join(dir, 'key.txt');
+  writeFileSync(bak, 'x');
+  writeFileSync(key, 'k');
+  const { runner } = makeRunner({
+    tar: () => ({ code: 1 }),
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(await restoreTestMain(ctx, ['--key', key, bak], io), 1);
+  assert.equal(
+    outText(out),
+    'FAIL extract: outer archive is not a readable tar\n',
+  );
+});
+
+// a full-pass fixture: files.tgz + a zip in the outer root, every
+// need_dir/need_file path and one cert leaf inside rootfs
+const makeBackupFixture = (root: string, rootfs: string): void => {
+  mkdirSync(root, { recursive: true });
+  mkdirSync(rootfs, { recursive: true });
+  writeFileSync(join(root, 'files.tgz'), 'tgz');
+  writeFileSync(join(root, 'teleporter-2026.zip'), 'zip');
+  mkdirSync(join(root, 'state'), { recursive: true });
+  for (const f of ['packages.txt', 'versions.txt', 'hostname.txt', 'ufw.txt']) {
+    writeFileSync(join(root, 'state', f), 'x');
+  }
+  for (const d of [
+    'etc',
+    'opt',
+    'srv',
+    'usr/local',
+    'var/lib/caddy',
+    'var/lib/admin-audit',
+    'home/markus',
+    'opt/nxd/dns/data',
+    'etc/caddy',
+    'etc/pihole',
+    'etc/dnsdist',
+    'etc/unbound',
+    'etc/systemd/system',
+    'etc/ufw',
+    'etc/cron.d',
+    'etc/ssh',
+    'etc/NetworkManager/system-connections',
+    'home/markus/configs',
+    'home/markus/.ssh',
+    'var/spool/cron/crontabs',
+    'etc/apt/apt.conf.d/20auto-upgrades',
+    'etc/apt/sources.list.d',
+    'etc/apt/preferences.d',
+    'etc/apt/keyrings',
+    'etc/dnsdist/tls',
+    'usr/local/bin',
+    'usr/local/sbin',
+    'srv/profile',
+  ]) {
+    mkdirSync(join(rootfs, d), { recursive: true });
+  }
+  for (const f of [
+    'opt/nxd/dns/data/users.lua',
+    'opt/nxd/dns/data/limits.lua',
+    'opt/nxd/dns/backup-recipient.txt',
+    'etc/caddy/Caddyfile',
+    'etc/dnsdist/dnsdist.conf',
+    'etc/ufw/before.rules',
+    'etc/cron.d/nxd',
+    'etc/resolv.conf',
+    'var/spool/cron/crontabs/root',
+  ]) {
+    writeFileSync(join(rootfs, f), 'x');
+  }
+  mkdirSync(
+    join(rootfs, 'var/lib/caddy/.local/share/caddy/certificates/ca1/leaf1'),
+    { recursive: true },
+  );
+};
+
+void test('restore-test checkTree full pass', async () => {
+  const { dir } = makeCtx({}, NOW);
+  const root = join(dir, 'rt-root');
+  const rootfs = join(dir, 'rt-rootfs');
+  makeBackupFixture(root, rootfs);
+  const { runner } = makeRunner({});
+  const { io, out } = makeIo();
+  assert.equal(await checkTree(root, rootfs, io, runner), 0);
+  assert.equal(
+    outText(out),
+    'PASS files.tgz\n' +
+      'PASS teleporter zip (1 found)\n' +
+      'PASS etc/\n' +
+      'PASS opt/\n' +
+      'PASS srv/\n' +
+      'PASS usr/local/\n' +
+      'PASS var/lib/caddy/\n' +
+      'PASS var/lib/admin-audit/\n' +
+      'PASS home/markus/\n' +
+      'PASS opt/nxd/dns/\n' +
+      'PASS opt/nxd/dns/data/\n' +
+      'PASS opt/nxd/dns/data/users.lua\n' +
+      'PASS opt/nxd/dns/data/limits.lua\n' +
+      'PASS opt/nxd/dns/backup-recipient.txt\n' +
+      'PASS etc/caddy/Caddyfile\n' +
+      'PASS etc/pihole/\n' +
+      'PASS etc/dnsdist/dnsdist.conf\n' +
+      'PASS etc/unbound/\n' +
+      'PASS etc/systemd/system/\n' +
+      'PASS etc/ufw/\n' +
+      'PASS etc/ufw/before.rules\n' +
+      'PASS etc/cron.d/nxd\n' +
+      'PASS etc/resolv.conf\n' +
+      'PASS caddy wildcard certs (1)\n' +
+      'INFO state/packages.txt: present\n' +
+      'INFO state/versions.txt: present\n' +
+      'INFO state/hostname.txt: present\n' +
+      'INFO state/ufw.txt: present\n' +
+      'INFO etc/ssh/: present\n' +
+      'INFO etc/NetworkManager/system-connections/: present\n' +
+      'INFO home/markus/configs/: present\n' +
+      'INFO home/markus/.ssh/: present\n' +
+      'INFO var/spool/cron/crontabs/root: present\n' +
+      'INFO etc/apt/apt.conf.d/20auto-upgrades: present\n' +
+      'INFO etc/apt/sources.list.d/: present\n' +
+      'INFO etc/apt/preferences.d/: present\n' +
+      'INFO etc/apt/keyrings/: present\n' +
+      'INFO etc/dnsdist/tls/: present\n' +
+      'INFO usr/local/bin/: present\n' +
+      'INFO usr/local/sbin/: present\n' +
+      'INFO srv/profile/: present\n' +
+      '---\n' +
+      'result: 24 passed, 0 failed\n',
+  );
+});
+
+void test('restore-test checkTree missing consumer item', async () => {
+  const { dir } = makeCtx({}, NOW);
+  const root = join(dir, 'rt-root2');
+  const rootfs = join(dir, 'rt-rootfs2');
+  makeBackupFixture(root, rootfs);
+  unlinkSync(join(rootfs, 'etc/resolv.conf'));
+  const { runner } = makeRunner({});
+  const { io, out } = makeIo();
+  assert.equal(await checkTree(root, rootfs, io, runner), 1);
+  const text = outText(out);
+  assert.ok(
+    text.includes(
+      'FAIL etc/resolv.conf (needed by manual/05-recovery.md:73)\n',
+    ),
+  );
+  assert.ok(text.endsWith('result: 23 passed, 1 failed\n'));
+});
+
+void test('restore-test checkTree empty dirs', async () => {
+  const { dir } = makeCtx({}, NOW);
+  const root = join(dir, 'rt-root3');
+  const rootfs = join(dir, 'rt-rootfs3');
+  mkdirSync(root, { recursive: true });
+  mkdirSync(rootfs, { recursive: true });
+  const { runner } = makeRunner({});
+  const { io, out } = makeIo();
+  assert.equal(await checkTree(root, rootfs, io, runner), 1);
+  const text = outText(out);
+  // 4f2724a:dns/scripts/system/restore-test.sh:49-61 — both outer checks FAIL on an empty root
+  assert.ok(
+    text.includes('FAIL files.tgz (needed by manual/05-recovery.md:40)\n'),
+  );
+  assert.ok(
+    text.includes(
+      'FAIL teleporter zip (needed by 04-operations-and-deploy.md:137)\n',
+    ),
+  );
+  // absent INFO items carry their note
+  assert.ok(
+    text.includes(
+      'INFO etc/dnsdist/tls/: absent (recreated by sync-dnsdist-cert.ts:39)\n',
+    ),
+  );
+  assert.ok(
+    text.includes('INFO srv/profile/: absent (covered by srv/ check)\n'),
+  );
+  assert.ok(text.endsWith('result: 0 passed, 24 failed\n'));
 });

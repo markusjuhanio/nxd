@@ -169,6 +169,7 @@ export const findHandler = (
   const type = opt('-type');
   const name = opt('-name');
   const mmin = opt('-mmin');
+  const mtime = opt('-mtime');
   const printfFmt = opt('-printf');
   const print0 = flags.includes('-print0');
   const del = flags.includes('-delete');
@@ -184,6 +185,10 @@ export const findHandler = (
   const mminCut =
     mmin !== undefined && mmin.startsWith('+')
       ? Date.now() - Number(mmin.slice(1)) * 60000
+      : null;
+  const mtimeCut =
+    mtime !== undefined && mtime.startsWith('+')
+      ? Date.now() - Number(mtime.slice(1)) * 86400000
       : null;
   const out: string[] = [];
   let failed = false;
@@ -201,6 +206,9 @@ export const findHandler = (
       return false;
     }
     if (mminCut !== null && st.mtimeMs >= mminCut) {
+      return false;
+    }
+    if (mtimeCut !== null && st.mtimeMs >= mtimeCut) {
       return false;
     }
     return true;
@@ -416,6 +424,10 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
   const paths = {
     accountsLua: join(dir, 'accounts.lua'),
     adminAuditDir: join(dir, 'admin-audit'),
+    backupMountDir: join(dir, 'mnt-backup'),
+    backupOutDir: join(dir, 'backup-out'),
+    backupRecipient: join(dir, 'backup-recipient.txt'),
+    backupRoot: join(dir, 'root'),
     caddyAcmeDir: join(dir, 'caddy-acme'),
     caddyfile: join(dir, 'Caddyfile'),
     caddyLogDir: join(dir, 'caddy-log'),
@@ -448,6 +460,7 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     statsDir,
     usersLua: join(dir, 'users.lua'),
   };
+  mkdirSync(paths.backupRoot, { recursive: true });
   mkdirSync(paths.debugDir, { recursive: true });
   mkdirSync(paths.fileCheckPaths[0], { recursive: true });
   mkdirSync(paths.profileRoot, { recursive: true });

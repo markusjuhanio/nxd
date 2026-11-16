@@ -11,7 +11,7 @@ Should the command files in `dns/scripts/**` (e.g. `add-user.ts`) move into the 
 Two kinds of code exist today:
 
 - **`core/`** is a shared library. The plan says the API and the web apps will use it later (`docs/plans/ts-core.md:7`, `docs/ki/conventions.md:19`). `core/pure/` must stay free of Node imports so a browser can load it (`ts-core.md:152`).
-- **`dns/scripts/{users,system,check}/*.ts`** are the commands you type on the server. The plan says each one should be a thin wrapper: start, check root, read arguments, call core, print (`ts-core.md:174`; shape in `docs/ki/dns/06-conventions.md:25`).
+- **`dns/scripts/{users,system,check}/*.ts`** are the commands you type on the server. The plan says each one should be a thin wrapper: start, check root, read arguments, call core, print (`ts-core.md:174`; shape in `docs/ki/dns/06-conventions.md:26`).
 
 What the code really looks like:
 
@@ -24,7 +24,7 @@ How the server finds the commands (all of these name the current paths):
 
 - Command names point to the files: 72 lines in `dns/links` (e.g. `dns/links:7` `add-user` → `/opt/nxd/dns/scripts/users/add-user.ts`).
 - Timed jobs: `dns/cron/nxd:4-7,9`; `dns/systemd/save-admin-log.service:6-7`; `dns/systemd/backup-disk.service:6`.
-- Bash files still call the commands through `/usr/local/sbin/*.sh` links until S12 (`docs/ki/dns/06-conventions.md:31`). The bash copies stay next to the TS copies so `deploy <old commit>` can roll back (`ts-core.md:259`).
+- Bash files still call the commands through `/usr/local/sbin/*.sh` links until S12 (`docs/ki/dns/06-conventions.md:32`). The bash copies stay next to the TS copies so `deploy <old commit>` can roll back (`ts-core.md:259`).
 - The planned API runs one root command at a fixed path: `/opt/nxd/dns/scripts/api/api-ctl.ts` in sudoers (`docs/plans/api-v1.md:31`, `:58`).
 
 What `dns/` holds besides commands: deploy (`dns/deploy.sh`, `dns/manifest`, `dns/links`), configs for Caddy, dnsdist, unbound, Pi-hole, firewall, SSH, apt, systemd, cron, logging (`dns/manifest:7-40`), block lists, fonts and `config.env`. Most of it is server setup, not DNS. Note: `dns/system/` and `dns/scripts/system/` already exist, so the name `system` is taken twice.
@@ -32,7 +32,7 @@ What `dns/` holds besides commands: deploy (`dns/deploy.sh`, `dns/manifest`, `dn
 Two things make a rename of `dns/` risky right now:
 
 - The deploy command lives inside the repo copy on the server: `/usr/local/bin/deploy` → `/opt/nxd/repo/dns/deploy.sh` (`dns/links:73`). Deploy first updates the repo, then restarts itself from the fixed path `$REPO/dns/deploy.sh` (`dns/deploy.sh:22`). If the new commit has no `dns/` folder, that restart fails. It also reads `$REPO/dns/manifest` and `$REPO/dns/links` (`deploy.sh:39`, `:133`). Rolling back to an older commit would hit the same break the other way.
-- The repo path and the server path are separate. The manifest maps them (`dns/manifest:2`: `dns/scripts/` → `/opt/nxd/dns/scripts/`). So the repo folder can be renamed without changing `/opt/nxd/dns/` on the server. Changing the server path as well touches much more: dnsdist reads `/opt/nxd/dns/data/*.lua` (`dns/dnsdist/dnsdist.conf:14-16,54`), Caddy reads `/opt/nxd/dns/config.env` (`dns/systemd/caddy.service.d/domain.conf:2`), all server paths in `core/runtime/context.ts:44-97`, the backup list (`dns/scripts/system/backup-infra.sh:23`) and the file-check paths (`context.ts:62`).
+- The repo path and the server path are separate. The manifest maps them (`dns/manifest:2`: `dns/scripts/` → `/opt/nxd/dns/scripts/`). So the repo folder can be renamed without changing `/opt/nxd/dns/` on the server. Changing the server path as well touches much more: dnsdist reads `/opt/nxd/dns/data/*.lua` (`dns/dnsdist/dnsdist.conf:14-16,54`), Caddy reads `/opt/nxd/dns/config.env` (`dns/systemd/caddy.service.d/domain.conf:2`), all server paths in `core/runtime/context.ts:50-110`, the backup list (`dns/scripts/system/backup-infra.sh:23`) and the file-check paths (`context.ts:70`).
 
 ## Options
 
@@ -54,7 +54,7 @@ Command files stay in `dns/scripts/**`. Their logic moves into `core/<topic>/` (
 
 Same as option 1, plus one step after the TS deploy (S11) and the bash removal (S12): the command files move out of `dns/scripts/` into a top-level `commands/` folder, and `dns/` is renamed `server/` in the repo.
 
-- Cost: medium-high. `commands/` must sit at `/opt/nxd/commands/` on the server, not under `/opt/nxd/dns/`: commands reach `core/` with relative paths and those must look the same in the repo and under `/opt/nxd/` (`ts-core.md:136`). So all command paths change: the 72 link targets, cron, the two systemd units, the API plan's sudoers path, and the file-check list needs `/opt/nxd/commands` (`context.ts:62`). One new manifest line (`commands/` → `/opt/nxd/commands/`); the `dns/scripts/` entry is removed. `git mv dns server` then updates every repo path that names `dns/` (manifest source column, `deploy.ts` paths, the `deploy` link, docs, KI, tests), plus three tool files: `.gitignore:5` (`dns/data/`, the rule that keeps secrets out of git), `.prettierignore:6-7` and `tsconfig.json:14` (which files the type check reads). The deploy self-restart must handle both the old and the new path for one release, so a rollback still works.
+- Cost: medium-high. `commands/` must sit at `/opt/nxd/commands/` on the server, not under `/opt/nxd/dns/`: commands reach `core/` with relative paths and those must look the same in the repo and under `/opt/nxd/` (`ts-core.md:136`). So all command paths change: the 72 link targets, cron, the two systemd units, the API plan's sudoers path, and the file-check list needs `/opt/nxd/commands` (`context.ts:70`). One new manifest line (`commands/` → `/opt/nxd/commands/`); the `dns/scripts/` entry is removed. `git mv dns server` then updates every repo path that names `dns/` (manifest source column, `deploy.ts` paths, the `deploy` link, docs, KI, tests), plus three tool files: `.gitignore:5` (`dns/data/`, the rule that keeps secrets out of git), `.prettierignore:6-7` and `tsconfig.json:14` (which files the type check reads). The deploy self-restart must handle both the old and the new path for one release, so a rollback still works.
 - Risk: medium. It is low only if done after S11 and S12, when the TS deploy is ready and the bash is gone; before that, `deploy.sh:22` breaks and the commands live in two places. A missed `.gitignore` line lets secret files into git; a missed `tsconfig.json` line silently stops type-checking the commands. One gap: the S11 deploy plan deletes files that left the repo inside a kept dir entry (`ts-core.md:241`); whether it removes a whole dir entry that left the manifest (`dns/scripts/` → `/opt/nxd/dns/scripts/`) is not stated — see open question 2.
 - Makes easier: the repo reads by role — `core/` the shared library, `commands/` what you type on the server, `server/` configs and deploy — next to the later `api/` and `clients/`. `server/` fits the planned VPS move and test server.
 

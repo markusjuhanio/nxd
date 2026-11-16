@@ -5,8 +5,8 @@
 /usr/local/bin/add-account|/opt/nxd/dns/scripts/users/add-account.ts
 /usr/local/bin/add-profile|/opt/nxd/dns/scripts/users/add-profile.ts
 /usr/local/bin/add-user|/opt/nxd/dns/scripts/users/add-user.ts
-/usr/local/bin/backup-disk|/opt/nxd/dns/scripts/system/backup-disk.sh
-/usr/local/bin/backup-infra|/opt/nxd/dns/scripts/system/backup-infra.sh
+/usr/local/bin/backup-disk|/opt/nxd/dns/scripts/system/backup-disk.ts
+/usr/local/bin/backup-infra|/opt/nxd/dns/scripts/system/backup-infra.ts
 /usr/local/bin/build-public-page|/opt/nxd/dns/scripts/system/build-public-page.ts
 /usr/local/bin/check|/opt/nxd/dns/scripts/check/check-all.ts
 /usr/local/bin/check-ports|/opt/nxd/dns/scripts/check/check-ports.ts
@@ -44,7 +44,7 @@
 /usr/local/sbin/add-account.sh|/opt/nxd/dns/scripts/users/add-account.ts
 /usr/local/sbin/add-profile.sh|/opt/nxd/dns/scripts/users/add-profile.ts
 /usr/local/sbin/add-user.sh|/opt/nxd/dns/scripts/users/add-user.ts
-/usr/local/sbin/backup-infra.sh|/opt/nxd/dns/scripts/system/backup-infra.sh
+/usr/local/sbin/backup-infra.sh|/opt/nxd/dns/scripts/system/backup-infra.ts
 /usr/local/sbin/build-public-page.sh|/opt/nxd/dns/scripts/system/build-public-page.ts
 /usr/local/sbin/check-all.sh|/opt/nxd/dns/scripts/check/check-all.ts
 /usr/local/sbin/check-details.sh|/opt/nxd/dns/scripts/check/check-details.ts

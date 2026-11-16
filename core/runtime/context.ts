@@ -6,6 +6,12 @@ import type { Runner } from './exec.ts';
 export interface ServerContext {
   accountsLua: string;
   adminAuditDir: string;
+  backupMountDir: string;
+  backupOutDir: string;
+  backupRecipient: string;
+  // backup-infra.sh:32,34 — the `[ -e "/$p" ]` filter and `tar -C /` share
+  // one root; tests point it at a temp-dir fixture tree
+  backupRoot: string;
   caddyAcmeDir: string;
   caddyfile: string;
   caddyLogDir: string;
@@ -44,6 +50,10 @@ export interface ServerContext {
 export const serverContext: ServerContext = {
   accountsLua: '/opt/nxd/dns/data/accounts.lua',
   adminAuditDir: '/var/lib/admin-audit',
+  backupMountDir: '/mnt/backup',
+  backupOutDir: '/home/markus',
+  backupRecipient: '/opt/nxd/dns/backup-recipient.txt',
+  backupRoot: '/',
   caddyAcmeDir:
     '/var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory',
   caddyfile: '/etc/caddy/Caddyfile',

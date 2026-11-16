@@ -8,8 +8,11 @@ related_files:
   - dns/manifest
   - dns/links
   - dns/scripts/system/backup-disk.sh
+  - dns/scripts/system/backup-disk.ts
   - dns/scripts/system/backup-infra.sh
+  - dns/scripts/system/backup-infra.ts
   - dns/scripts/system/restore-test.sh
+  - dns/scripts/system/restore-test.ts
   - dns/cron/nxd
   - dns/apt/dnsdist-21.list
   - dns/apt/dnsdist-21.pref
@@ -101,14 +104,14 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 
 A successful manual run also writes `TS=<epoch>` to `/var/lib/admin-audit/manual-backup.status`; the `auto` path does not. `check` warns `manual-backup` when the recorded run is over 14 days old or the file is missing (see KI-DNS-05).
 
-The file list in `backup-infra.sh` includes the apt repo config — `etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings` — so a restore can reinstall dnsdist (and Node) without fetching keys by hand; older backups lack these dirs.
+The file list in `backup-infra.ts` (`LIST_PATHS`) includes the apt repo config — `etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings` — so a restore can reinstall dnsdist (and Node) without fetching keys by hand; older backups lack these dirs.
 
 ### Storage Isolation Security Model
 - USB storage mount in `/etc/fstab` uses options: `noauto,nofail,noatime`.
 - Filesystem remains unmounted when idle (blocks ransomware / unauthorized file modifications).
-- `backup-disk` mounts `/mnt/backup`, writes archive, and unmounts in a `trap ... EXIT` block guaranteeing unmounting even on execution crashes.
+- `backup-disk` mounts `/mnt/backup`, writes archive, and unmounts in a `finally` plus SIGINT/SIGTERM/SIGHUP handlers (`core/runtime/signals.ts`) — the bash `trap ... EXIT` parity — guaranteeing unmounting even on execution crashes and signals.
 - **Key Isolation**: Server only stores the public key. Private key is kept offline on administrator workstation. Compromise of root on `mini` cannot decrypt existing backups.
-- **Restore test**: `restore-test.sh` runs on the Mac against a local backup copy (`.gpg` via gpg prompt, `.age` via `--key`): decrypts into a temp dir, PASS/FAIL-checks every item the §4 runbook and `manual/05-recovery.md` consume, prints no secrets, deletes the temp copy. Checks contents only — a full restore is still untested until the VPS move.
+- **Restore test**: `restore-test.ts` runs on the Mac (`fnm exec --using=.node-version -- node ~/nxd/dns/scripts/system/restore-test.ts …`) against a local backup copy (`.gpg` via gpg prompt, `.age` via `--key`): decrypts into a temp dir, PASS/FAIL-checks every item the §4 runbook and `manual/05-recovery.md` consume, prints no secrets, deletes the temp copy. Checks contents only — a full restore is still untested until the VPS move.
 
 ## 4. Disaster Recovery & Node Reconstruction Runbook
 

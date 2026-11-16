@@ -53,7 +53,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 ## Local checks
 
 - Commands the agent may run in the workspace: `bash -n <script>`, `shellcheck` if installed, config syntax checks against the repo file (e.g. `unbound-checkconf <file>`), stub tests in a temp directory with stubbed commands.
-- TypeScript checks (repo root, via fnm): `fnm exec --using=.node-version -- npm ci`, `fnm exec --using=.node-version -- npx tsc --noEmit`, `fnm exec --using=.node-version -- node --test`, `fnm exec --using=.node-version -- node --check <file.ts>`.
+- TypeScript checks (repo root, via fnm): `fnm exec --using=.node-version -- npm ci`, `fnm exec --using=.node-version -- npx tsc --noEmit`, `fnm exec --using=.node-version -- node --test tests/`, `fnm exec --using=.node-version -- node --check <file.ts>`. (`node --test` bare also discovers `dns/scripts/system/restore-test.ts` via its `*-test.ts` glob — keep the `tests/` argument.)
 - Format/lint (Mac only, repo root, via fnm): `fnm exec --using=.node-version -- npx prettier --check .` / `npx prettier --write .`, `fnm exec --using=.node-version -- npx eslint .` (`npx eslint --fix .` for autofixable). `.prettierignore` excludes `node_modules/`, `dist/`, `package-lock.json`, `docs/`, `dns/data/`, `dns/**/*.html` and `**/*.inc` (bash libs) — prettier must never see those.
 - Never run: `dns/deploy.sh`, user/profile scripts, anything with `sudo`, `systemctl`, `ufw` or `pihole`. The local machine's own config (`sshd -t` without `-f`) says nothing about the server.
 
@@ -98,7 +98,7 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - dns script messages lowercase with correct punctuation, prompts `(y/n)` (`docs/ki/dns/06-conventions.md`).
 - `api/`: an account reaches only its own users and profiles; arguments passed to root scripts are validated (command injection).
 - `api/` or `clients/` change: lock file updated in the same change; no `node_modules/` or `dist/` in the diff.
-- Backup contents (`backup-infra.sh` LIST/`state/`) or restore steps (`docs/ki/dns/04-operations-and-deploy.md` §4, `docs/manual/05-recovery.md`) change → update `restore-test.sh` expectations together.
+- Backup contents (`backup-infra.ts` `LIST_PATHS`/`state/`) or restore steps (`docs/ki/dns/04-operations-and-deploy.md` §4, `docs/manual/05-recovery.md`) change → update `restore-test.ts` expectations together; the `infra-backup-*.tgz.{age,gpg}` name pattern is shared by `backup-infra.ts` (writes) and `backup-disk.ts` (find/glob/sort).
 - Status files in `/var/lib/admin-audit/` shared between a writer and `check`/`details` readers (`backup.status`, `manual-backup.status`, `admin-log.status`) → writer and readers change together.
 - Node major pin → `package.json` engines, `.node-version`, `core/runtime/node.ts`, `dns/apt/nodejs.list` (`node_26.x`) change together.
 - Lua data formats (`users.lua`, `accounts.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`) are read or written by both bash and `core/{accounts,users,dnsdist}/*` → change together until S12 deletes the bash.
