@@ -14,7 +14,8 @@
 - Verified: `check-plan.sh` → `plan ok`; plan-review reports `.agents/reports/plan-review-s10-collect-evidence{,-r2}.md`.
 - Verified: `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .` clean; `node --test tests/` 305/305; `.mts` confirmed in the tsc program; exec bit 0755; verifier reproduced the `pipeTar` EPIPE/hang fixes in `/tmp` replicas (rounds 2–3).
 - Verified: non-root run → stderr `run as root: sudo node /Users/markus/nxd/dns/scripts/system/collect-evidence.mts`, exit 1.
-- Unverified: full evidence-package run (needs root on the server) — owner test per plan "Test it yourself" after push/deploy.
+- Verified (owner on mini 2026-11-16 20:18–20:25): `deploy` → `deployed 4758f10`, `file-check accept` 401 entries, `check` all OK; Mac `scp` → `ssh -t mini 'sudo node /tmp/collect-evidence.mts'` → six log lines + `done: /dev/shm/evidence-mini-20261116-201922.tgz (184M)`, exit 0; `shasum -a 256 -c` on Mac → `OK`; `tar tzf` structure → exactly `state/`, `files/`, `MANIFEST.sha256`; `state/date.txt` headers `# date -Is` + ISO timestamp; server cleanup exit 0. Owner note: rsync must use the `evidence-*` glob — naming only the `.tgz` skips the `.sha256`.
+- Unverified: none — full package run completed on mini.
 
 **Execution Rules**: `.mts` stays standalone — `node:` builtins only, never `core/`/`dns/`; `.sh` stays deployed until S12; the Mac copy is the one run (no `links`/`commands` entry); server steps are owner-run, one action per message.
 
@@ -24,19 +25,19 @@
 - [x] Owner approved ("approved")
 - [x] Implement S10 (`collect-evidence.mts`, tsconfig/eslint `.mts`, KI-05/06 + conventions + ts-core Facts, owner manuals 01/04)
 - [x] Local checks + verify-changes (3 rounds → no findings)
-- [ ] Commit + push (awaiting owner)
-- [ ] Owner post-push tests per plan "Test it yourself" (deploy/file-check/check-style validation + incident evidence run from the Mac copy)
+- [x] Commit + push `4758f10`
+- [x] Owner post-push tests per plan "Test it yourself" — all 7 steps passed (deploy/file-check/check, scp, evidence run 184M, sha256 OK, package structure, date.txt headers, cleanup)
 
 **Blockers**: None — awaiting commit decision
 
 **Files Modified**: `dns/scripts/system/collect-evidence.mts` (new), `tsconfig.json`, `eslint.config.js`, `docs/ki/{conventions.md,dns/05-monitoring-and-cli.md,dns/06-conventions.md}`, `docs/manual/{01-manual.md,04-incident.md}`, `docs/plans/ts-core.md`
 **Plan**: `.agents/plans/2026-11-16-s10-collect-evidence.md`
-**Git Context**: uncommitted on `main` (in sync with origin before this change)
+**Git Context**: `4758f10` migrate collect-evidence to typescript (s10) — pushed, deployed on mini
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (4758f10)
+**Deployed**: Yes (4758f10)
+**Status**: Done
 
 ## [2026-11-16 17:52] [nxd] [main] TS core S9 backup migration: implemented + verified, awaiting commit
 
