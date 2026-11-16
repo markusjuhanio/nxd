@@ -1,3 +1,41 @@
+## [2026-11-16 10:12] [nxd] [main] TS core regroup S7b: plan approved
+
+**Objective & Rationale**: Owner asked whether `core/` is logically structured before the remaining ts-core migration steps; review found logic grouped by file kind, not topic (dnsdist's Lua readers in `data/`, restart in `dnsdist.ts`, stats in `checks/`+top level; profile code split across `data/users.ts`, `profile.ts`, and entry-point bodies). Decided to regroup `core/` into Angular-style feature folders as a new step S7b before S8. Plan: `.agents/plans/2026-11-16-s7b-core-regroup.md` (plan-review 2 rounds; owner-approved).
+
+**Implementation Plan Summary**:
+- Whole-file `git mv` moves only: runtime (bin/cli/config/context/elevate/exec/fsx/node), dnsdist (dnsdist+limits+debug+safesearch+ratelimit+stats), pihole unchanged, accounts, users, profiles (`profile.ts` → `profiles/mobileconfig.ts`), pure/checks unchanged; `core/data/` disappears.
+- Imports and path comments only in code; tests mirror the new layout under `tests/core/` (tests are not deployed, so no test files next to source); a few bundled test files split per module.
+- Not in scope: logic inside command entry points, `dns/scripts/` folders, `tests/dns/scripts/entry.test.ts` split — later steps.
+
+**Walkthrough Summary**:
+- Plan review #1: 4 findings fixed (isMainModule test relative-path body edit, missed doc citations, test-path grep, test-title uniqueness check); review #2: 3 low fixed.
+- Owner decision recorded: old copies of moved files stay in `/opt/nxd/core/` (deploy never deletes, `deploy.sh:85`) and are removed at the S11 TS deploy; roadmap S7b row added to `docs/plans/ts-core.md` (`9f43948`, pushed).
+- Change review on the roadmap row: 1 low citation fixed, round 2 clean.
+
+**Evidence**:
+- Verified: `check-plan.sh` → `plan ok`; plan reviews and change review reports in `.agents/reports/`; `9f43948` pushed — `git status -sb` clean this session.
+- Verified (owner): import check `imports ok: 43` on the current tree at HEAD before the move (session command output).
+- Unverified: post-move `tsc`/`eslint`/`prettier`/`node --test` and server import check — run during implementation.
+
+**Execution Rules**: move files with `git mv`; only import lines and path comments change; test titles must stay identical and unique; stale server copies are removed at S11, not by hand.
+
+**Current Status / TODOs**:
+- [x] Structure review, plan written, plan-review 2 rounds, owner approval
+- [x] S7b row + S11 stale-copy decision in `docs/plans/ts-core.md` — committed `9f43948`, pushed
+- [ ] Implement S7b per `.agents/plans/2026-11-16-s7b-core-regroup.md` (moves, imports, docs, local checks)
+- [ ] Owner: deploy + 5 guided server steps after push
+
+**Blockers**: None
+
+**Files Modified**: docs/plans/ts-core.md, docs/work-log.md
+**Plan**: `.agents/plans/2026-11-16-s7b-core-regroup.md`
+**Git Context**: `9f43948` add s7b core regroup row to migration plan (pushed)
+
+**Verification Status**: N/A
+**Pushed**: With this commit
+**Deployed**: Not needed
+**Status**: In progress
+
 ## [2026-11-16 09:13] [nxd] [main] TS migration S7: profile lifecycle
 
 **Objective & Rationale**: Port the seven profile-lifecycle commands — `add-profile`, `add-user`, `del-profile`, `del-user`, `rotate-doh-path`, `rotate-dot-name`, `rotate-download-path` — to TypeScript per `docs/plans/ts-core.md` S7, preserving outputs, prompts, users.lua row formats, `.bak` restore semantics, exit codes and Pi-hole/own-domain side effects; `.sh` files stay deployed until S12. Plan: `.agents/plans/2026-11-16-s7-profile-lifecycle.md` (plan-review 2 rounds; owner-approved).
