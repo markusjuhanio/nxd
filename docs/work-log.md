@@ -18,7 +18,7 @@
 - Verified: `check-plan.sh` → `plan ok`; plan reviews and change review reports in `.agents/reports/`; `9f43948` pushed.
 - Verified (owner): import check `imports ok: 43` on the current tree at HEAD before the move (session command output).
 - Verified post-move: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test` 245/245 (baseline 245, titles unique); `node --check` all `.ts`; local import smoke `imports ok: 43`; `git status` 97 files, only this task's; staged diff = renames + import/comment lines only; old-path grep hits only history/plan Q&A.
-- Unverified: server — owner runs deploy + 5 guided steps after push (incl. deployed import check, may exceed 43 while stale copies remain).
+- Verified (owner on mini): `deploy` → `deployed 0b59498`; `deploy status` → `repo: 0b59498 · deployed: 0b59498` in sync; import check → `imports ok: 43`; `sudo file-check accept` → `baseline saved: 384 entries` (was 367); `check` → all OK, `Files · OK`.
 
 **Execution Rules**: move files with `git mv`; only import lines and path comments change; test titles must stay identical and unique; stale server copies are removed at S11, not by hand.
 
@@ -26,55 +26,18 @@
 - [x] Structure review, plan written, plan-review 2 rounds, owner approval
 - [x] S7b row + S11 stale-copy decision in `docs/plans/ts-core.md` — committed `9f43948`, pushed
 - [x] Implement S7b per `.agents/plans/2026-11-16-s7b-core-regroup.md` (moves, imports, docs, local checks, change review clean)
-- [ ] Commit + push
-- [ ] Owner: deploy + 5 guided server steps after push
+- [x] Commit + push (`0b59498`)
+- [x] Owner: deploy + 5 guided server steps — deploy, status in sync, `imports ok: 43`, baseline 384, `check` OK
 
 **Blockers**: None
 
 **Files Modified**: 97 files — 16 core moves into `runtime/ dnsdist/ accounts/ users/ profiles/`; import/comment edits in all core files + 43 `dns/scripts/**.ts` + `tests/`; test layout mirrors source (`tests/core/<topic>/`); docs: `ts-core.md`, `pre-vps-backlog.md`, `ki/{conventions,README,core/README,core/01-shared-core,dns/05,dns/06}.md`, `manual/06-technologies.md`, `work-log.md`
 **Plan**: `.agents/plans/2026-11-16-s7b-core-regroup.md`
-**Git Context**: `9f43948` add s7b core regroup row to migration plan (pushed); S7b implementation staged, uncommitted
+**Git Context**: `9f43948` add s7b core regroup row to migration plan (pushed); `0b59498` regroup core into topic folders (s7b) (pushed)
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-11-16 09:13] [nxd] [main] TS migration S7: profile lifecycle
-
-**Objective & Rationale**: Port the seven profile-lifecycle commands — `add-profile`, `add-user`, `del-profile`, `del-user`, `rotate-doh-path`, `rotate-dot-name`, `rotate-download-path` — to TypeScript per `docs/plans/ts-core.md` S7, preserving outputs, prompts, users.lua row formats, `.bak` restore semantics, exit codes and Pi-hole/own-domain side effects; `.sh` files stay deployed until S12. Plan: `.agents/plans/2026-11-16-s7-profile-lifecycle.md` (plan-review 2 rounds; owner-approved).
-
-**Implementation Plan Summary**:
-- New core: `cli.confirmPartial` (bash `read` without `set -e` — del-user's partial-`y` semantics), `data/users` row surgery (`profileRowNeedle`/`firstProfileRowLine`/`deleteProfileRows`/`replaceProfileField`/`insertProfileRow`), `dnsdist.checkDnsdistConfigRoot` (bare-root check-config).
-- Seven `.ts` entries + `dns/links` repoints (7 `/usr/local/bin` + 9 `/usr/local/sbin/*.sh` link names kept, targets → `.ts`); `rate-limit.sh` sbin keeps one live bash caller (show-* `lim()` read-mode).
-
-**Walkthrough Summary**:
-- Plan review #1 fixed del-user confirm semantics (prints profile list before prompt; `confirmPartial` reproduces read-without-set-e: empty→`cancelled`, bare `y` proceeds, `ye`/`n` cancel) + 6 minor; review #2 clean.
-- Implementation kept bash asymmetries: DoH rotation validates dnsdist + update-profile, DoT rotation validates but does NOT update-profile, download-path rotation updates profile but skips check-config; del-profile has NO last-profile guard (documented, flagged as future issue).
-- Change review #1: 1 high (new .ts files lacked exec bit — chmod +x, now 100755) + 1 low (missing users.lua created empty file via restore — now plain `return 1`); review #2: no findings.
-
-**Evidence**:
-- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .`, `node --test tests/` 245/245 — clean this session; all touched files `node --check` clean; seven entries mode 755.
-- Verified: change review #2 — no findings (`.agents/reports/verification-findings.md`).
-- Verified (owner on mini): `deploy` → `deployed cf48413`, 16 links retargeted; `file-check accept` 367; `check` all OK. Round trip on `s7t01`: `add-account`/`add-user liisa 75` (4-line head + `limit … 75 qps` + `show links:`), `add-profile ads` 7 lines, duplicate `default` rejected, all three `rotate-*` with correct asymmetric behavior (DoH+update-profile, DoT name only, download-path+update-profile no check-config), `show-profile` confirms new URLs, `del-profile` n→cancelled/y→deleted, `del-user`+`del-account` full cleanup; final `check` all OK, `Files · OK`.
-
-**Execution Rules**: unchanged — `.sh` files remain until S12; still-bash callers keep working through the `.sh`-named sbin links; lifecycle ops must never target a profile serving a LAN device (KI-DNS-05 §172).
-
-**Current Status / TODOs**:
-- [x] Implementation + core additions + links + tests + KI/manual docs
-- [x] Local checks + change review #2 clean
-- [x] Owner: approve commit → `cf48413` + push + deploy
-- [x] Owner-guided server lifecycle round trip on mini (add-user → add-profile → rotate-* → del-profile → del-user → del-account, throwaway `s7t01`) — all passed
-
-**Blockers**: None
-
-**Files Modified**: core/{cli,dnsdist}.ts, core/data/users.ts, dns/links, dns/scripts/users/{add-profile,add-user,del-profile,del-user,rotate-doh-path,rotate-dot-name,rotate-download-path}.ts (new), tests/{helpers.ts,core/data/users.test.ts,dns/scripts/entry.test.ts}, docs/ki/{core/01-shared-core.md,core/README.md,dns/02-profiles-and-filtering.md,dns/05-monitoring-and-cli.md}, docs/manual/02-reference.md
-**Plan**: `.agents/plans/2026-11-16-s7-profile-lifecycle.md`
-**Git Context**: `cf48413` migrate profile lifecycle to typescript (s7) (pushed)
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (cf48413)
-**Deployed**: Yes (cf48413)
+**Pushed**: Yes (0b59498)
+**Deployed**: Yes (0b59498)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
