@@ -241,7 +241,7 @@ Keep byte-identical:
 
 The small duplicate fixes from both reports are folded in only where the step already edits that file. "First report" = `~/scan-reports/workarounds-2026-11-17-first.md`; "second report" = `.agents/reports/workarounds-core-commands-server.md`.
 
-0. **Foundation.**
+0. **Foundation.** — **done** 2026-11-17, commit `implement core/commands split step 0`.
    - `core/runtime/errors.ts`, plus `runMain` in `cli.ts` with `runEntry` using it, plus the mapping test.
    - Fold: the inline error-text expression at `cli.ts:152` becomes one shared `errText` helper (first report #13, 4th bullet).
    - The `who-ecs` conversion from above, as the template.
