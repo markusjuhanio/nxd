@@ -1,72 +1,37 @@
-## [2026-11-17 12:05] [nxd] [main] TS core S13b system commands to core: done
+## [2026-11-17 12:39] [nxd] [main] TS core S13c check commands to core: done
 
-**Objective & Rationale**: S13b of the ts-core migration (`docs/plans/ts-core.md`), second of three folder commits: move the `dns/scripts/system/` command bodies into `core/system/` so API v1/`api-ctl` can call them directly. Plan: `.agents/plans/2026-11-17-s13b-system-to-core.md` (owner-approved; plan review 2 rounds, r2 no findings — `.agents/reports/plan-review-s13b-system-to-core-r2.md`).
+**Objective & Rationale**: S13c of the ts-core migration (`docs/plans/ts-core.md`), last of the three folder commits: move the `dns/scripts/check/` command bodies into `core/checks/` so API v1/`api-ctl` can call them directly. Plan: `.agents/plans/2026-11-17-s13c-check-to-core.md` (owner-approved; plan review 2 rounds, r2 no findings — `.agents/reports/plan-review-s13c-check-to-core-r2.md`).
 
 **Implementation Plan Summary**:
-- 15 `dns/scripts/system/*.ts` bodies moved verbatim into `core/system/`; each command file becomes a thin `main = <fn>` wrapper (deployed paths, links, cron, systemd, manifest, `commands` list unchanged). `collect-evidence.mts` stays standalone; `file-check`/`trim-stats` stay arg-mapping wrappers (bodies already in `core/checks/files.ts`/`core/dnsdist/stats.ts`); `public-page.template.html` untouched.
-- Allowed deltas: `backup-disk` spawns `backup-infra` via `join(ctx.binDir, 'backup-infra')` (the `/usr/local/bin` link, not a sibling path); `check-all.ts` imports `updateCheck`/`UpdateFetch` from `core/system/update-check.ts`; `restore-test` source citations recomputed for moved line numbers.
-- Tests: 17 new `tests/core/system/*.test.ts` (incl. `file-check`/`trim-stats`, extracted from `entry.test.ts`); `entry.test.ts` 2444→557 lines (check/ sections remain for S13c); `delegation.test.ts` gained the 15 system pairs.
+- 7 `dns/scripts/check/*.ts` bodies moved verbatim into `core/checks/` (`checkAll`, `checkDetails`, `checkPorts`, `debugLog`, `debugUser`, `resetLogs`, `why`); each command file becomes a thin `main = <fn>` wrapper (deployed paths, links, cron, systemd, `commands` list unchanged).
+- Tests: 7 new `tests/core/checks/*.test.ts` extracted from `entry.test.ts` (which is then deleted — fully consumed); `delegation.test.ts` gained the 7 check pairs (48 total).
 
 **Walkthrough Summary**:
-- Mechanical transform script (S13a pattern): verbatim bodies, only import rewrites; `save-admin-log` kept its original `(ctx)` signature — the `_args`/`_io` experiment was reverted (no unused-trailing-param precedent, eslint `after-used` flags `_`-prefixed params too).
-- Test extraction by section boundaries; fixed generated imports (`publicPage` import added after tsc flagged it; unused `hostname`/`bin` imports removed).
+- Mechanical transform script (S13a/S13b pattern): verbatim bodies, only import rewrites + renames; three stranded header comments hoisted to file tops (`check-ports`, `debug-log`, `why`); `reset-logs` signature rewrapped by prettier.
+- Test extraction by section boundaries; extracted bodies still called the `*Main` aliases — renamed all call sites to the core function names (eslint caught the unused imports).
 
 **Evidence**:
-- Verified: all 15 core modules diffed vs `git show HEAD:` originals — bodies verbatim except the three planned deltas; wrappers uniform thin shape (shebang, pointer comment, core import, `isMainModule`/`runEntry`, `main = <fn>`, `needsRoot` preserved); no `dns/scripts/**`→`dns/scripts/**` imports remain; `file-check`/`trim-stats`/`collect-evidence.mts`/template byte-identical to HEAD.
-- Verified: `tsc --noEmit`, `eslint .`, `prettier` clean; `node --test tests/` 348/348 (incl. 15-pair system delegation test).
-- Verified (owner output, mini @ `38f55c6`): deploy → `deployed 38f55c6`, `deploy status` in sync, `file-check accept` baseline 329, `check` all OK; `commands` full list; `sudo file-check` → `Files · OK`; `sudo public-page bogus` → usage + exit 1; all 8 routine jobs by deployed path `→ 0`; `sudo live 5` header + events; `sudo backup-infra auto` → `backup disk not mounted` (expected not-mounted path); `sudo backup-disk` → `backup: …tgz.age` + df exit 0 (the `ctx.binDir` child spawn works); `file-check accept` + `check` all OK after smokes; Mac `restore-test.ts` bare → usage + exit 2.
+- Verified: all 7 core modules diffed vs `git show HEAD:` originals — import-stripped bodies byte-identical except the three hoisted comments and the prettier signature rewrap; wrappers uniform thin shape; zero `dns/scripts/**`→`dns/scripts/**` and zero `core/`→`dns/scripts/` imports (grep hits were comments + the `context.ts` deployed-path string).
+- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test tests/` 349/349 (incl. 7-pair check delegation test + exec-bit test).
+- Verified (owner output, mini @ `f162768`): deploy → diffs only under `core/`+`dns/scripts/`, `deployed f162768`; `deploy status` in sync; `file-check accept` baseline 336 (329+7 new core files); `check` all OK (the moved `check-all` body end to end, Updates row self-refresh works); `details` full report all sections; `check-ports` → `→ 1` (no drops); `why` ×3 → own-deny regex, blocklist, no-answer cases all correct; `debug-user nxd_markus 5` → `until 12:51`; `debug-log` header + live lines + timeout kill; `debug-user off` → `log deleted`; `reset-logs` → `counters reset: 2026-11-17 12:47:17`, next `check` shows `since 12:47`; final `file-check accept` 336 + `check` all OK.
 
-**Execution Rules**: output byte-identical — only file locations, the `ctx.binDir` child path, `save-admin-log` export shape and `restore-test` citations may differ.
+**Execution Rules**: output byte-identical — only file locations and export names may differ.
 
 **Current Status / TODOs**:
 - [x] Implementation + tests + docs complete; local checks green
-- [x] Change reviews: #1 → 4 findings (2 medium — wrong `restore-test` citation lines for moved files and the `04` doc +3 shift, 2 low — stale `update-caddy` comment cite, work-log line count); all fixed; #2 → no findings; review gate marked
-- [x] Commit + push `38f55c6`; deploy on mini + all 10 owner smoke steps per plan passed (owner output)
+- [x] Change review #1 → no findings; review gate marked
+- [x] Commit + push `f162768`
+- [x] Deploy on mini + all owner smoke steps per plan passed (owner output)
 
 **Blockers**: None
 
-**Files Modified**: 15 new `core/system/*.ts`; 15 `dns/scripts/system/*.ts` → wrappers; `dns/scripts/check/check-all.ts` (import repoint); `tests/dns/scripts/{entry.test.ts,delegation.test.ts}`; 17 new `tests/core/system/*.test.ts`; `docs/plans/ts-core.md`, `docs/ki/{conventions.md,core/01-shared-core.md,core/README.md,dns/02,03,04,05,06}*.md`, `docs/manual/06-technologies.md`
-**Plan**: `.agents/plans/2026-11-17-s13b-system-to-core.md`
-**Git Context**: `38f55c6` move system commands to core (s13b) — pushed; base `9f69593`
+**Files Modified**: 7 new `core/checks/*.ts`; 7 `dns/scripts/check/*.ts` → wrappers; `tests/dns/scripts/entry.test.ts` deleted; `tests/dns/scripts/delegation.test.ts`; 7 new `tests/core/checks/*.test.ts`; `docs/plans/ts-core.md`, `docs/ki/{conventions.md,core/README.md,core/01-shared-core.md,dns/05-monitoring-and-cli.md,dns/06-conventions.md}`, `docs/manual/06-technologies.md`
+**Plan**: `.agents/plans/2026-11-17-s13c-check-to-core.md`
+**Git Context**: `f162768` move check commands to core (s13c) — pushed; base `38f55c6`
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (38f55c6)
-**Deployed**: Yes (38f55c6)
-**Status**: Done
-
-## [2026-11-17 10:33] [nxd] [main] TS core S13a users commands to core: done
-
-**Objective & Rationale**: S13a of the ts-core migration (`docs/plans/ts-core.md`), first of three folder commits (S13a `users/` 26 files, S13b `system/` 17, S13c `check/` 7 — owner split 2026-11-17): move command bodies into `core/<topic>/` so API v1/`api-ctl` can call core functions directly. Plan: `.agents/plans/2026-11-17-s13a-users-to-core.md`.
-
-**Implementation Plan Summary**:
-- 26 `dns/scripts/users/*.ts` bodies moved verbatim into `core/{accounts,dnsdist,pihole,profiles,users}/`; each command file is a ~15-line `main = <fn>` wrapper (deployed paths unchanged); three command→command edges rewired core-internal (`add-user`→`add-profile`+`rate-limit`, `del-user`→`del-profile`, `update-all-profiles`→`updateProfileCmd`); `execCode` dedup'd into `core/runtime/exec.ts` (+`mobileconfig.ts`); tests split to `tests/core/<topic>/` + `delegation.test.ts` + `execCode` cases.
-
-**Walkthrough Summary**:
-- Mechanical transform via script, then eslint/prettier normalization; fixed two stranded header comments and wrapper comment placement; `syncClients` signature `(ctx,_args,io,fetchFn)`; `updateProfileCmd` name avoids `mobileconfig.ts`'s `updateProfile`.
-- Test split: 70 users tests extracted by section/test-block boundaries; shared fixtures (`fixtureCtx`/`FIXTURE_NOW`, `piFake`, `ownWriter`, `X509_*`/`profileRunner`, `LIFE_USERS`/`HEXES`/`opensslSeq`/`lifeRunner`/`noSleep`/`doh200`) added to `tests/helpers.ts` — plan listed it unchanged; per-file duplication of ~150 lines judged worse (deviation flagged in handoff).
-- Change reviews: #1 → 1 low (three planned KI doc updates missed: conventions checklist line, KI-03:30 cite → `mobileconfig.ts`, core README S13a sentence); all applied + KI-02/05 `related_files` core rows; #2 → no findings.
-
-**Evidence**:
-- Verified: all 26 core modules diffed vs `git show HEAD:` originals — bodies verbatim, only import rewrites/renames/`execCode`/the three edges differ; wrappers uniform thin shape, exec bit + `needsRoot` preserved; no `core/`→`dns/scripts/` imports; no users wrapper imports another wrapper.
-- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test tests/` 347/347 (incl. exec-bit + delegation 26 pairs + execCode); verifier re-ran all in a temp copy — clean.
-- Unverified: deploy + live behavior on mini — owner steps pending (deploy, deploy status, file-check accept, check, smoke matrix, add/del-user chain).
-
-**Execution Rules**: output byte-identical — only file locations, `syncClients` param order, `execCode` dedup, `updateProfileCmd` naming may differ; `dns/deploy.ts` keeps its `execCode` copies (deploy engine, outside S13); system/check `execCode` copies remain until S13b/c.
-
-**Current Status / TODOs**:
-- [x] Implementation + tests + docs complete; local checks green; change reviews #1–#2 (r2 no findings); review gate marked
-- [x] Commit + push `344e0d2`
-- [x] Deploy on mini + owner smoke tests per plan — all passed (deploy/status/file-check/check, 20 usage lines, 4 readers, sync-pihole-clients, update-all-profiles, add/del-user chain on test account `ae68270` incl. cleanup del-account)
-
-**Blockers**: None
-
-**Files Modified**: 26 new `core/<topic>/<cmd>.ts`; 26 `dns/scripts/users/*.ts` → wrappers; `core/runtime/exec.ts`, `core/profiles/mobileconfig.ts`; `tests/helpers.ts`, `tests/dns/scripts/{entry.test.ts,delegation.test.ts}`, `tests/core/runtime/exec.test.ts`, 26 new `tests/core/<topic>/<cmd>.test.ts`; `docs/plans/ts-core.md`, `docs/ki/{conventions.md,core/01-shared-core.md,core/README.md,dns/02,03,05,06}*.md`, `docs/manual/06-technologies.md`
-**Plan**: `.agents/plans/2026-11-17-s13a-users-to-core.md`
-**Git Context**: `344e0d2` move users commands to core (s13a) — pushed; base `9f28449`
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (344e0d2)
-**Deployed**: Yes (344e0d2)
+**Pushed**: Yes (f162768)
+**Deployed**: Yes (f162768)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
