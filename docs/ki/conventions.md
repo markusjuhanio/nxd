@@ -106,7 +106,7 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - file-check watched paths (`fileCheckPaths` default in `core/runtime/context.ts`, ported from `FC_PATHS` in `file-check.sh`) covering deploy-managed trees (`/opt/nxd/dns`, `/opt/nxd/core`, `/opt/nxd/package.json`) → change together with `dns/manifest` targets.
 - A script's deployed path or name changes → every reference in the same commit: `dns/cron/nxd`, `dns/systemd/*.service` `ExecStart`/`ExecStartPost`, `dns/links` targets, comments naming the script.
 - Deploy-engine changes → `dns/deploy.ts` + `dns/manifest` + `dns/links` + `tests/dns/deploy.test.ts` together.
-- `file-check` output (`Files · …` first line, `  added|changed|removed` rows) is parsed by `check-all.ts` and `check-details.ts` through the `core/checks/files.ts` import → format changes land in `core/checks/files.ts` and both readers together.
+- `file-check` output (`Files · …` first line, `  added|changed|removed` rows) is parsed by `core/checks/check-all.ts` and `core/checks/check-details.ts` through the `core/checks/files.ts` import → format changes land in `core/checks/files.ts` and both readers together.
 - `/var/lib/nxd-updates/status` (`TS=`/`UPD=`/`ERR=`) is written by `core/system/update-check.ts` and read by `core/checks/probes.ts` `updatesStatus` → writer and reader change together.
 - `/var/lib/admin-audit/files.log` line format (`<isoLocal stamp> <change line>`) is written by `core/checks/files.ts` and parsed at fixed offsets by `live.ts`'s FILE source → writer and reader change together.
 - A name/domain/qps/minutes rule or a fmt/kfmt/pl/ago helper changes → it belongs in `core/pure/`, shared by every command — not copied into a command file.

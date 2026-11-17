@@ -1,8 +1,8 @@
-// tests/dns/scripts/delegation.test.ts — the users/ (S13a) and system/
-// (S13b) command files are thin wrappers: each `main` IS the core
-// function, so a wrapper can never drift from the logic it delegates to.
-// file-check.ts and trim-stats.ts are not here — their mains are
-// arg-mapping wrappers, not core aliases.
+// tests/dns/scripts/delegation.test.ts — the users/ (S13a), system/
+// (S13b) and check/ (S13c) command files are thin wrappers: each `main`
+// IS the core function, so a wrapper can never drift from the logic it
+// delegates to. file-check.ts and trim-stats.ts are not here — their
+// mains are arg-mapping wrappers, not core aliases.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -11,6 +11,13 @@ import { delAccount } from '../../../core/accounts/del-account.ts';
 import { setQuota } from '../../../core/accounts/set-quota.ts';
 import { showAccount } from '../../../core/accounts/show-account.ts';
 import { showAccounts } from '../../../core/accounts/show-accounts.ts';
+import { checkAll } from '../../../core/checks/check-all.ts';
+import { checkDetails } from '../../../core/checks/check-details.ts';
+import { checkPorts } from '../../../core/checks/check-ports.ts';
+import { debugLog } from '../../../core/checks/debug-log.ts';
+import { debugUser } from '../../../core/checks/debug-user.ts';
+import { resetLogs } from '../../../core/checks/reset-logs.ts';
+import { why } from '../../../core/checks/why.ts';
 import { rateLimit } from '../../../core/dnsdist/rate-limit.ts';
 import { usageReport } from '../../../core/dnsdist/usage.ts';
 import { allowDomain } from '../../../core/pihole/allow-domain.ts';
@@ -47,6 +54,13 @@ import { showProfile } from '../../../core/users/show-profile.ts';
 import { showUser } from '../../../core/users/show-user.ts';
 import { showUsers } from '../../../core/users/show-users.ts';
 import { whoEcs } from '../../../core/users/who-ecs.ts';
+import { main as checkAllMain } from '../../../dns/scripts/check/check-all.ts';
+import { main as checkDetailsMain } from '../../../dns/scripts/check/check-details.ts';
+import { main as checkPortsMain } from '../../../dns/scripts/check/check-ports.ts';
+import { main as debugLogMain } from '../../../dns/scripts/check/debug-log.ts';
+import { main as debugUserMain } from '../../../dns/scripts/check/debug-user.ts';
+import { main as resetLogsMain } from '../../../dns/scripts/check/reset-logs.ts';
+import { main as whyMain } from '../../../dns/scripts/check/why.ts';
 import { main as backupDiskMain } from '../../../dns/scripts/system/backup-disk.ts';
 import { main as backupInfraMain } from '../../../dns/scripts/system/backup-infra.ts';
 import { main as buildPublicPageMain } from '../../../dns/scripts/system/build-public-page.ts';
@@ -143,6 +157,22 @@ void test('system/ wrappers delegate main to the core function', () => {
     [updateCheckMain, updateCheck],
   ];
   assert.equal(pairs.length, 15);
+  for (const [wrapper, core] of pairs) {
+    assert.equal(wrapper, core);
+  }
+});
+
+void test('check/ wrappers delegate main to the core function', () => {
+  const pairs: [unknown, unknown][] = [
+    [checkAllMain, checkAll],
+    [checkDetailsMain, checkDetails],
+    [checkPortsMain, checkPorts],
+    [debugLogMain, debugLog],
+    [debugUserMain, debugUser],
+    [resetLogsMain, resetLogs],
+    [whyMain, why],
+  ];
+  assert.equal(pairs.length, 7);
   for (const [wrapper, core] of pairs) {
     assert.equal(wrapper, core);
   }

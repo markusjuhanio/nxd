@@ -574,7 +574,7 @@ Uudessa toteutuksessa dns/-skriptit kirjoitetaan TypeScriptiksi ja ajetaan Node.
 | `core/runtime/exec.ts` | ainoa tapa käynnistää ulkoisia komentoja: argv-taulukko ilman shelliä; salaisuudet menevät lapsiprosessin stdin:iin, eivät argv:iin eivätkä ympäristömuuttujiin |
 | `core/pure/validate.ts` | ainoa paikka syötteen tarkistukselle; samat säännöt kuin alkuperäisissä bash-versioissa, jotta skriptit, API ja asiakkaat eivät pääse eriytymään |
 
-`dns/scripts/users/`- ja `system/`-kansioiden komentojen varsinainen logiikka on `core/`-kansioissa (`accounts/`, `users/`, `profiles/`, `dnsdist/`, `pihole/` ja `system/`); itse skriptitiedostot ovat niihin delegoivia kuoria.
+`dns/scripts/users/`-, `system/`- ja `check/`-kansioiden komentojen varsinainen logiikka on `core/`-kansioissa (`accounts/`, `users/`, `profiles/`, `dnsdist/`, `pihole/`, `system/` ja `checks/`); itse skriptitiedostot ovat niihin delegoivia kuoria.
 
 **exec.ts.** Salaisuus ei koskaan näy komentorivillä — `ps` näyttäisi sen kaikille koneen käyttäjille:
 
