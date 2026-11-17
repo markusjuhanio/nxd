@@ -140,7 +140,7 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 
 **Miten toimii:**
 
-- Asennus NodeSourcen omasta apt-reposta; lähde, avain, pinnaus ja automaattinen päivityslupa ovat repossa kansiossa dns/apt/.
+- Asennus NodeSourcen omasta apt-reposta; lähde, avain, pinnaus ja automaattinen päivityslupa ovat repossa kansiossa server/apt/.
 - Debianin oma nodejs ohitetaan: NodeSourcen paketille on asetettu prioriteetti 600.
 - Päivitykset tulevat automaattisesti unattended-upgradesilla.
 
@@ -242,8 +242,8 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 
 ### manifest ja links
 
-- **`dns/manifest`:** kertoo, minne repon tiedostot menevät palvelimella. Rivi: `repo-polku|palvelimen polku|omistaja:ryhmä|oikeudet|jälkitoimi`. Jälkitoimet: `none`, `reload:<palvelu>`, `restart:<palvelu>`, `ufw-reload`, `daemon-reload`, `gravity`, `pihole-config`, `apt-install:<paketti>` (esim. nodejs NodeSource-reposta).
-- **`dns/links`:** komentolinkit. Rivi: `/usr/local/bin/<komento>|<skriptin polku>`. Deploy luo puuttuvat linkit.
+- **`server/manifest`:** kertoo, minne repon tiedostot menevät palvelimella. Rivi: `repo-polku|palvelimen polku|omistaja:ryhmä|oikeudet|jälkitoimi`. Jälkitoimet: `none`, `reload:<palvelu>`, `restart:<palvelu>`, `ufw-reload`, `daemon-reload`, `gravity`, `pihole-config`, `apt-install:<paketti>` (esim. nodejs NodeSource-reposta).
+- **`server/links`:** komentolinkit. Rivi: `/usr/local/bin/<komento>|<skriptin polku>`. Deploy luo puuttuvat linkit.
 
 ### file-check
 

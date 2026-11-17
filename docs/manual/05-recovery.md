@@ -43,13 +43,13 @@ mkdir files && tar xzf files.tgz -C files
 Kopioinnin voi tarkistaa ilman palautusta skriptillä `restore-test.ts` (ajetaan Macilla hakemistossa `~/nxd`, ei koske palvelinta):
 
 ```
-fnm exec --using=.node-version -- node ~/nxd/dns/scripts/system/restore-test.ts ~/infra-backup/infra-backup-PVM.tgz.gpg
+fnm exec --using=.node-version -- node ~/nxd/commands/system/restore-test.ts ~/infra-backup/infra-backup-PVM.tgz.gpg
 ```
 
 Gpg-kopiossa salasana kysytään gpg:n omassa kehotteessa. Age-kopiossa (`.tgz.age`, esim. USB-levyn kopio) annetaan avaintiedoston polku:
 
 ```
-fnm exec --using=.node-version -- node ~/nxd/dns/scripts/system/restore-test.ts --key <avaintiedosto> ~/infra-backup/infra-backup-PVM.tgz.age
+fnm exec --using=.node-version -- node ~/nxd/commands/system/restore-test.ts --key <avaintiedosto> ~/infra-backup/infra-backup-PVM.tgz.age
 ```
 
 Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautusohjeen tarvitsema on mukana (purettava tiedosto, teleporter-vienti, asetukset, varmenteet, ajastimet). Jokaisesta kohdasta tulostuu PASS-, FAIL- tai INFO-rivi; FAIL tarkoittaa, että palautusohjeessa nimetty asia puuttuu. Se ei tulosta salasanoja, avaimia eikä salaisuuksia, eikä poista mitään palvelimelta; väliaikaishakemisto tuhotaan lopuksi. Se tarkistaa vain, että tiedostot ovat kopiossa; varsinaista palautusta palvelimelle se ei kokeile.
@@ -60,11 +60,11 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 
 1. Pura kopio kansioon `~/restore`, aseta omistajaksi root (`chown -R root:root`) ja kopioi `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib/caddy`, `/var/lib/admin-audit`, `/etc/cron.d` ja kotihakemisto komennolla `cp -a`. Sitten `systemctl daemon-reload`.
 
-1. Pi-hole: `pihole-FTL --teleporter <zip>`, `pihole -g`; asetukset (`dns/pihole/settings`) tulevat deployn mukana. Jos API ei toimi, luo sovellussalasana uudelleen (Settings → Web interface / API, Expert → Configure app password) tiedostoon `data/pihole-api.pass`.
+1. Pi-hole: `pihole-FTL --teleporter <zip>`, `pihole -g`; asetukset (`server/pihole/settings`) tulevat deployn mukana. Jos API ei toimi, luo sovellussalasana uudelleen (Settings → Web interface / API, Expert → Configure app password) tiedostoon `data/pihole-api.pass`.
 
 1. dnsdist 2.1: varmuuskopio tuo `etc/apt`:n (lähteen, pinnaustiedoston ja julkisen avaimen) mukanaan; jos `/etc/apt/keyrings/dnsdist-21-pub.asc` puuttuu (vanha kopio), hae se `curl -fsS https://repo.powerdns.com/FD380FBB-pub.asc | sudo tee /etc/apt/keyrings/dnsdist-21-pub.asc` (sormenjälki `9FAAA5577E8FCF62093D036C1B0C6205FD380FBB`), aja `deploy` (apt-lähde ja pinnaus), sitten `apt-get update` ja `apt-get install -o Dpkg::Options::=--force-confold dnsdist`.
 
-1. Node.js 26: varmuuskopio tuo `etc/apt`:n (NodeSourcen lähteen, pinnaustiedoston ja julkisen avaimen) mukanaan; jos `/etc/apt/keyrings/nodesource-pub.asc` puuttuu (vanha kopio), kopioi reposta `dns/apt/nodejs.list` → `/etc/apt/sources.list.d/nodejs.list`, `dns/apt/nodejs.pref` → `/etc/apt/preferences.d/nodejs`, `dns/apt/nodesource-pub.asc` → `/etc/apt/keyrings/nodesource-pub.asc` ja `dns/apt/53unattended-nodejs` → `/etc/apt/apt.conf.d/53unattended-nodejs` (avaimen sormenjälki `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`). Sitten `sudo apt-get update && sudo apt-get install -y nodejs` ja tarkista `node --version` (v26.x).
+1. Node.js 26: varmuuskopio tuo `etc/apt`:n (NodeSourcen lähteen, pinnaustiedoston ja julkisen avaimen) mukanaan; jos `/etc/apt/keyrings/nodesource-pub.asc` puuttuu (vanha kopio), kopioi reposta `server/apt/nodejs.list` → `/etc/apt/sources.list.d/nodejs.list`, `server/apt/nodejs.pref` → `/etc/apt/preferences.d/nodejs`, `server/apt/nodesource-pub.asc` → `/etc/apt/keyrings/nodesource-pub.asc` ja `server/apt/53unattended-nodejs` → `/etc/apt/apt.conf.d/53unattended-nodejs` (avaimen sormenjälki `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`). Sitten `sudo apt-get update && sudo apt-get install -y nodejs` ja tarkista `node --version` (v26.x).
 
 1. Asenna Go ja xcaddy ja aja `update-caddy`.
 
@@ -76,6 +76,6 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 
 1. Tarvittaessa `build-public-page` ja `public-page on`. Lopuksi `check` (`ALL OK`) ja profiilit laitteille, jos polut muuttuivat.
 
-Repoon kuuluvat tiedostot voi palauttaa myös gitistä: luo uudelle koneelle deploy-avain (julkinen avain GitHubin Deploy keys -kohtaan, ilman kirjoitusoikeutta), kirjoita `/root/.ssh/config`, kloonaa repo kansioon `/opt/nxd/repo`, luo linkki `/usr/local/bin/deploy` → `/opt/nxd/repo/dns/deploy.ts` ja aja `deploy` (se vaatii Node 26:ta, katso kohta Node.js 26). Data, salaisuudet ja Pi-holen tila tulevat edelleen varmuuskopiosta.
+Repoon kuuluvat tiedostot voi palauttaa myös gitistä: luo uudelle koneelle deploy-avain (julkinen avain GitHubin Deploy keys -kohtaan, ilman kirjoitusoikeutta), kirjoita `/root/.ssh/config`, kloonaa repo kansioon `/opt/nxd/repo`, luo linkki `/usr/local/bin/deploy` → `/opt/nxd/repo/server/deploy.ts` ja aja `deploy` (se vaatii Node 26:ta, katso kohta Node.js 26). Data, salaisuudet ja Pi-holen tila tulevat edelleen varmuuskopiosta.
 
 Jos `pivpn`-komento puuttuu palautuksen jälkeen, PiVPN:n skriptit kloonataan uudelleen (`git clone --depth 1 https://github.com/pivpn/pivpn.git /usr/local/src/pivpn`) ja linkit `/opt/pivpn`, `/usr/local/bin/pivpn` ja `/etc/bash_completion.d/pivpn` osoittavat sinne. WireGuard itse toimii ilman niitä. Ennen 27.10.2026 otetuissa kopioissa skriptit ovat polussa `/opt/maatus_dns`, joka siirretään polkuun `/opt/nxd/dns`.

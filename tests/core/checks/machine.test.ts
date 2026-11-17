@@ -147,8 +147,8 @@ void test('parseSensorsCore0 / parseDu / psTop / topProcess', () => {
   // self pids are excluded on top of the bash name list
   const ps = [
     '    PID COMMAND         RSS COMMAND',
-    '   10 check-details.t 9000 node /opt/nxd/dns/scripts/check/check-details.ts',
-    '   11 node           8000 node /opt/nxd/dns/scripts/system/live.ts',
+    '   10 check-details.t 9000 node /opt/nxd/commands/checks/check-details.ts',
+    '   11 node           8000 node /opt/nxd/commands/system/live.ts',
     '   12 pihole-FTL    70000 /usr/bin/pihole-FTL',
     '   13 bash           5000 bash',
     '   14 awk             100 awk {print}',

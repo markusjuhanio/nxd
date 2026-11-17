@@ -8,17 +8,16 @@ import { isMainModule } from '../../../core/runtime/cli.ts';
 void test('isMainModule', () => {
   const argv1 = process.argv[1];
   try {
-    process.argv[1] = join(process.cwd(), 'dns/scripts/users/usage.ts');
+    process.argv[1] = join(process.cwd(), 'commands/users/usage.ts');
     assert.equal(
       isMainModule(
-        new URL('../../../dns/scripts/users/usage.ts', import.meta.url).href,
+        new URL('../../../commands/users/usage.ts', import.meta.url).href,
       ),
       true,
     );
     assert.equal(
       isMainModule(
-        new URL('../../../dns/scripts/users/show-users.ts', import.meta.url)
-          .href,
+        new URL('../../../commands/users/show-users.ts', import.meta.url).href,
       ),
       false,
     );

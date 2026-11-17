@@ -270,17 +270,17 @@ export const checkTree = async (
   infoPath(
     'etc/apt/sources.list.d/',
     'etc/apt/sources.list.d',
-    'apt repo lists, dns/manifest:34,37; older backups lack it',
+    'apt repo lists, server/manifest:37,40; older backups lack it',
   );
   infoPath(
     'etc/apt/preferences.d/',
     'etc/apt/preferences.d',
-    'apt repo pinning, dns/manifest:35,38; older backups lack it',
+    'apt repo pinning, server/manifest:38,41; older backups lack it',
   );
   infoPath(
     'etc/apt/keyrings/',
     'etc/apt/keyrings',
-    'apt repo keys, dns/apt/dnsdist-21.list:1 + dns/apt/nodejs.list:1; older backups lack them, fetch per manual/05-recovery.md:65,67',
+    'apt repo keys, server/apt/dnsdist-21.list:1 + server/apt/nodejs.list:1; older backups lack them, fetch per manual/05-recovery.md:65,67',
   );
   infoPath(
     'etc/dnsdist/tls/',

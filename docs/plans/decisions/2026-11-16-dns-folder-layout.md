@@ -71,8 +71,8 @@ Reason: the work belongs in the topic folders, but the work is the logic, not th
 ## Open questions for the owner
 
 1. DECIDED (2026-11-16): added to `docs/plans/ts-core.md` as S13 (logic to `core/`) and S14 (layout + rename); also decided: the server path stays `/opt/nxd/dns/` — the machine is the DNS server.
-2. What removes the leftover `/opt/nxd/dns/scripts/` folder on the server? The S11 deploy plan only deletes files inside a dir entry that still exists in the manifest (`ts-core.md:241`). Options: a new manifest action, or a one-time cleanup step in the layout step's plan.
-3. Should `collect-evidence.mts` and `restore-test.ts` (Mac-side tools, `docs/ki/dns/06-conventions.md` "Exceptions") also move under `commands/`, or keep a separate place? Recommendation: keep them under `commands/` — they are still commands you type, just not server commands.
+2. DECIDED (2026-11-17): the owner removes `/opt/nxd/dns/scripts/` with one `rm -rf` in the S14 owner steps — no new manifest action for a one-time need.
+3. DECIDED (2026-11-17): `collect-evidence.mts` and `restore-test.ts` move under `commands/system/` — they are still commands, just not server commands.
 
 ## Not verified
 

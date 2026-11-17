@@ -16,10 +16,10 @@ Jos selitys löytyy, kirjaa se työlokiin ja hyväksy muutos vasta sitten. Jos e
 
 **2. Katkaise pääsy ulkoa, mutta jätä kotiverkko auki.** Poista reitittimestä porttiohjaukset miniin (80, 443, 853, 51820) tai irrota reitittimen WAN-kaapeli. Kone jää kotiverkkoon, jotta todisteet saa talteen SSH:lla. Palvelu on nyt poikki kaikilta ulkoa tulevilta käyttäjiltä.
 
-**3. Ota todisteet talteen ennen kuin muutat mitään.** Käytä Macilla olevaa kopiota skriptistä `dns/scripts/system/collect-evidence.mts`, ei palvelimen omaa kopiota, koska murtautuja on voinut muuttaa sitä (ajetaan Macilla, repon kansiossa):
+**3. Ota todisteet talteen ennen kuin muutat mitään.** Käytä Macilla olevaa kopiota skriptistä `commands/system/collect-evidence.mts`, ei palvelimen omaa kopiota, koska murtautuja on voinut muuttaa sitä (ajetaan Macilla, repon kansiossa):
 
 ```
-scp dns/scripts/system/collect-evidence.mts <käyttäjä>@<palvelimen IP>:/tmp/
+scp commands/system/collect-evidence.mts <käyttäjä>@<palvelimen IP>:/tmp/
 ```
 
 ```

@@ -1,9 +1,0 @@
-0 4 * * 0 root /opt/nxd/dns/scripts/system/sync-dnsdist-cert.ts >> /var/log/dnsdist-cert.log 2>&1
-30 4 * * 0 root /opt/nxd/dns/scripts/users/update-all-profiles.ts >> /var/log/update-profile.log 2>&1
-0 * * * * root /opt/nxd/dns/scripts/system/trim-caddy-log.ts
-*/5 * * * * root /opt/nxd/dns/scripts/system/ovh-dyn.ts >/dev/null 2>&1
-17 * * * * root /opt/nxd/dns/scripts/system/safesearch-update.ts >/dev/null 2>&1
-20 0 * * * root /opt/nxd/dns/scripts/system/trim-stats.ts
-15 7 * * * root /opt/nxd/dns/scripts/system/update-check.ts >/dev/null 2>&1
-40 5,11,17,23 * * * root /usr/local/bin/pihole -g >/dev/null 2>&1
-* * * * * root /opt/nxd/dns/scripts/system/public-stats.ts >/dev/null 2>&1

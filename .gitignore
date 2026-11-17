@@ -2,7 +2,7 @@ ovh*.env
 *.key
 *.pem
 *.uuid
-dns/data/
+server/data/
 node_modules/
 dist/
 .DS_Store

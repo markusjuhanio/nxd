@@ -1,4 +1,4 @@
-// Tests for dns/scripts/system/file-check.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
+// Tests for commands/system/file-check.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -12,8 +12,8 @@ import {
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { main as fileCheckMain } from '../../../commands/system/file-check.ts';
 import { isoLocal } from '../../../core/pure/format.ts';
-import { main as fileCheckMain } from '../../../dns/scripts/system/file-check.ts';
 import {
   awkHandler,
   bin,

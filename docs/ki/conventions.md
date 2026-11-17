@@ -15,8 +15,8 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 - Name: nxd
 - What it is (one line): private encrypted DNS service (DoH/DoT) with per-profile filtering, on a Debian home server (`mini`); API and web apps planned.
 - Domains (code folder → KI folder):
-  - `dns/` → `docs/ki/dns/` (Active): TypeScript, Lua (dnsdist), config files, one HTML template
-  - `core/` → `docs/ki/core/` (Active): shared TypeScript core for `dns/`, `api/`, `clients/` — also holds the moved command logic (`core/<topic>/<cmd>.ts`, S13a); Node 26 type stripping, `node:` built-ins only
+  - `server/` + `commands/` → `docs/ki/dns/` (Active): TypeScript, Lua (dnsdist), config files, one HTML template
+  - `core/` → `docs/ki/core/` (Active): shared TypeScript core for `commands/`, `api/`, `clients/` — also holds the moved command logic (`core/<topic>/<cmd>.ts`, S13a); Node 26 type stripping, `node:` built-ins only
   - `api/` → `docs/ki/api/` (Planned: Node.js, Fastify, TypeScript, SQLite; plan in `docs/plans/api-v1.md`)
   - `clients/admin/` → `docs/ki/clients/admin/`, `clients/user/` → `docs/ki/clients/user/` (Planned: web frontend)
 
@@ -25,14 +25,14 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 - Input: validate all external input (CLI args, API params, files) against a strict allowlist pattern before use; ✗pass unvalidated input to shell, sed/grep, SQL or file paths.
 - Docs: when behavior changes, update the domain KI module, then sync the owner docs with the `update-docs` skill.
 - `api/` and `clients/`: rules come from their KI modules once those exist; until then from `docs/plans/api-v1.md`. Do not invent conventions the KIs or the plan do not state.
-- TypeScript (`core/`, later `dns/` and `api/`): erasable syntax only; only `node:` built-ins at run time, no runtime deps/`node_modules` on the server; external programs only via `core/runtime/exec.ts` (argv array, `shell: false`; ✗`exec`/`execSync`/`shell: true`/string commands/shell argv[0] unless `allowShell`); secrets never in a child's argv or env (stdin or fetch body); config values never written into `process.env` (passed per call via `env`/`input`); failure = non-zero exit + lowercase stderr.
+- TypeScript (`core/`, later `server/` and `api/`): erasable syntax only; only `node:` built-ins at run time, no runtime deps/`node_modules` on the server; external programs only via `core/runtime/exec.ts` (argv array, `shell: false`; ✗`exec`/`execSync`/`shell: true`/string commands/shell argv[0] unless `allowShell`); secrets never in a child's argv or env (stdin or fetch body); config values never written into `process.env` (passed per call via `env`/`input`); failure = non-zero exit + lowercase stderr.
 - TypeScript style, enforced on the Mac by Prettier + ESLint (`eslint.config.js`; devDependencies only, never shipped): semicolons on, single quotes, braces on every `if`/`else`/`for`/`while` block even one-liners, object keys + interface/type fields + imports/exports sorted alphabetically, class members grouped public → protected → private (constructor first) sorted alphabetically inside each group. Functions are `const` arrow functions (`export const name = (…) => { … };`), enforced by `func-style`. Local variables keep dependency order — no tool enforces it; reviewers check.
 - Lint/format tooling choice: Biome was compared first — it covers braces (`useBlockStatements`), semicolons/quotes (formatter), object keys, interface members and import sorting, but has no stable class-member-ordering rule and its interface-member sort skips `type X = {...}` literals → chose Prettier + ESLint (`typescript-eslint` strictTypeChecked + `eslint-plugin-perfectionist` + `eslint-config-prettier`).
 - External software terms: use the installed versions' names (Pi-hole v6: allow/deny list, not whitelist/blacklist).
 
 ## Secrets
 
-- Never in git: `dns/data/`, `*.env`, keys, tokens, `pihole.toml`, generated pages, WireGuard configs; provide `*.example` instead.
+- Never in git: `server/data/`, `*.env`, keys, tokens, `pihole.toml`, generated pages, WireGuard configs; provide `*.example` instead.
 - Never in output, logs, work-log, docs or commits: DoH paths, DoT names, download paths, tokens, passwords, keys, emails, personal data, customer domain names. Describe them ("rotated the DoH path of profile X") or use invented examples (e.g. `a3f9c1_liisa`).
 
 - Passphrases and private keys: a passphrase is typed only at the tool's own prompt (gpg); a private key is given as a file path at run time (age `--key` or `AGE_KEY_FILE`). ✗passphrase files, passphrases in arguments or environment variables, ✗searching the disk for key files.
@@ -45,17 +45,17 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 
 ## Deploy
 
-- How changes reach production: `deploy` on the server (`mini`) syncs files listed in `dns/manifest` from the repo clone at `/opt/nxd/repo`; then `file-check accept` → `check`.
+- How changes reach production: `deploy` on the server (`mini`) syncs files listed in `server/manifest` from the repo clone at `/opt/nxd/repo`; then `file-check accept` → `check`.
 - Who runs it: owner. The repo is the single source of truth; nothing is edited directly on the server.
-- Paths that need a deploy: files listed in `dns/manifest` or `dns/links` — `dns/` paths plus repo-root `core/` and `package.json` (S1b). Docs-only and other changes outside those: "Not needed".
+- Paths that need a deploy: files listed in `server/manifest` or `server/links` — `server/` paths plus repo-root `core/` and `package.json` (S1b). Docs-only and other changes outside those: "Not needed".
 - How to confirm what is deployed: `deploy status` output from the owner, showing `repo: X · deployed: X` with the same hash.
 
 ## Local checks
 
 - Commands the agent may run in the workspace: `node --check <file.ts>`, config syntax checks against the repo file (e.g. `unbound-checkconf <file>`), stub tests in a temp directory with stubbed commands.
-- TypeScript checks (repo root, via fnm): `fnm exec --using=.node-version -- npm ci`, `fnm exec --using=.node-version -- npx tsc --noEmit`, `fnm exec --using=.node-version -- node --test tests/`, `fnm exec --using=.node-version -- node --check <file.ts>`. (`node --test` bare also discovers `dns/scripts/system/restore-test.ts` via its `*-test.ts` glob — keep the `tests/` argument.)
-- Format/lint (Mac only, repo root, via fnm): `fnm exec --using=.node-version -- npx prettier --check .` / `npx prettier --write .`, `fnm exec --using=.node-version -- npx eslint .` (`npx eslint --fix .` for autofixable). `.prettierignore` excludes `node_modules/`, `dist/`, `package-lock.json`, `docs/`, `dns/data/` and `dns/**/*.html` — prettier must never see those.
-- Never run: `dns/deploy.ts`, user/profile scripts, anything with `sudo`, `systemctl`, `ufw` or `pihole`. The local machine's own config (`sshd -t` without `-f`) says nothing about the server.
+- TypeScript checks (repo root, via fnm): `fnm exec --using=.node-version -- npm ci`, `fnm exec --using=.node-version -- npx tsc --noEmit`, `fnm exec --using=.node-version -- node --test tests/`, `fnm exec --using=.node-version -- node --check <file.ts>`. (`node --test` bare also discovers `commands/system/restore-test.ts` via its `*-test.ts` glob — keep the `tests/` argument.)
+- Format/lint (Mac only, repo root, via fnm): `fnm exec --using=.node-version -- npx prettier --check .` / `npx prettier --write .`, `fnm exec --using=.node-version -- npx eslint .` (`npx eslint --fix .` for autofixable). `.prettierignore` excludes `node_modules/`, `dist/`, `package-lock.json`, `docs/`, `server/data/` and `server/**/*.html` — prettier must never see those.
+- Never run: `server/deploy.ts`, user/profile scripts, anything with `sudo`, `systemctl`, `ufw` or `pihole`. The local machine's own config (`sshd -t` without `-f`) says nothing about the server.
 
 ## Owner docs
 
@@ -93,27 +93,29 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 
 Mistakes that have happened in this repo. `verify-changes` checks each line. Add a line when a new kind of mistake is found.
 
-- New or moved file that must reach the server → a line in `dns/manifest` (`repo|server|owner:group|mode|after`), and the manifest ends with a newline.
-- New command → `dns/links` and the `commands` list (`core/system/commands.ts`); behavior change → `commands` text updated.
+- New or moved file that must reach the server → a line in `server/manifest` (`repo|server|owner:group|mode|after`), and the manifest ends with a newline.
+- New command → `server/links` and the `commands` list (`core/system/commands.ts`); behavior change → `commands` text updated.
 - dns script messages lowercase with correct punctuation, prompts `(y/n)` (`docs/ki/dns/06-conventions.md`).
 - `api/`: an account reaches only its own users and profiles; arguments passed to root scripts are validated (command injection).
 - `api/` or `clients/` change: lock file updated in the same change; no `node_modules/` or `dist/` in the diff.
 - Backup contents (`backup-infra.ts` `LIST_PATHS`/`state/`) or restore steps (`docs/ki/dns/04-operations-and-deploy.md` §4, `docs/manual/05-recovery.md`) change → update `restore-test.ts` expectations together; the `infra-backup-*.tgz.{age,gpg}` name pattern is shared by `backup-infra.ts` (writes) and `backup-disk.ts` (find/glob/sort).
 - Status files in `/var/lib/admin-audit/` shared between a writer and `check`/`details` readers (`backup.status`, `manual-backup.status`, `admin-log.status`) → writer and readers change together.
-- Node major pin → `package.json` engines, `.node-version`, `core/runtime/node.ts`, `dns/apt/nodejs.list` (`node_26.x`) change together.
+- Node major pin → `package.json` engines, `.node-version`, `core/runtime/node.ts`, `server/apt/nodejs.list` (`node_26.x`) change together.
 - Lua data formats (`users.lua`, `accounts.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`) are read or written by `core/{accounts,users,dnsdist}/*` → a format change lands in every reader/writer together (dnsdist's own Lua readers of `users.lua`/`limits.lua`/`safesearch.lua` are external to the repo).
 - The `commands` list text lives in `core/system/commands.ts` and its golden literal in `tests/core/system/commands.test.ts` → update both.
-- file-check watched paths (`fileCheckPaths` default in `core/runtime/context.ts`, ported from `FC_PATHS` in `file-check.sh`) covering deploy-managed trees (`/opt/nxd/dns`, `/opt/nxd/core`, `/opt/nxd/package.json`) → change together with `dns/manifest` targets.
-- A script's deployed path or name changes → every reference in the same commit: `dns/cron/nxd`, `dns/systemd/*.service` `ExecStart`/`ExecStartPost`, `dns/links` targets, comments naming the script.
-- Deploy-engine changes → `dns/deploy.ts` + `dns/manifest` + `dns/links` + `tests/dns/deploy.test.ts` together.
+- file-check watched paths (`fileCheckPaths` default in `core/runtime/context.ts`, ported from `FC_PATHS` in `file-check.sh`) covering deploy-managed trees (`/opt/nxd/commands`, `/opt/nxd/dns`, `/opt/nxd/core`, `/opt/nxd/package.json`) → change together with `server/manifest` targets.
+- A script's deployed path or name changes → every reference in the same commit: `server/cron/nxd`, `server/systemd/*.service` `ExecStart`/`ExecStartPost`, `server/links` targets, comments naming the script.
+- Deploy-engine changes → `server/deploy.ts` + `server/manifest` + `server/links` + `tests/server/deploy.test.ts` together.
 - `file-check` output (`Files · …` first line, `  added|changed|removed` rows) is parsed by `core/checks/check-all.ts` and `core/checks/check-details.ts` through the `core/checks/files.ts` import → format changes land in `core/checks/files.ts` and both readers together.
 - `/var/lib/nxd-updates/status` (`TS=`/`UPD=`/`ERR=`) is written by `core/system/update-check.ts` and read by `core/checks/probes.ts` `updatesStatus` → writer and reader change together.
 - `/var/lib/admin-audit/files.log` line format (`<isoLocal stamp> <change line>`) is written by `core/checks/files.ts` and parsed at fixed offsets by `live.ts`'s FILE source → writer and reader change together.
 - A name/domain/qps/minutes rule or a fmt/kfmt/pl/ago helper changes → it belongs in `core/pure/`, shared by every command — not copied into a command file.
-- Command wrapper `main` ↔ `core/<topic>/<command>.ts` export — rename/move lands in both (`tests/dns/scripts/delegation.test.ts` pins the pairs).
+- Command wrapper `main` ↔ `core/<topic>/<command>.ts` export — rename/move lands in both (`tests/commands/delegation.test.ts` pins the pairs).
 - `~/agent-setup/scripts/*.sh` paths are copied into skills, `~/agent-setup/workflow.md`, `~/agent-setup/AGENTS.md`, `~/.config/devin/config.json` (Exec allows + Stop hook) and `.devin/hooks.v1.json` → script path or name changes go to all of them.
 - TypeScript style/format rules change → `eslint.config.js` + `.prettierrc.json` + the conventions.md → Rules style bullets change together.
 - Plan-file section names → `~/agent-setup/workflow.md` (Planned), `~/agent-setup/scripts/check-plan.sh` (`SECTIONS`), `~/agent-setup/agent-template/SETUP.md` (test 5) change together.
 - Agent-file layout (mode test `docs/ki/conventions.md` in the repo, `$PROJ`/`$SCRATCH` paths) is copied into `~/agent-setup/workflow.md` ROOTS, `~/agent-setup/AGENTS.md` FLOW, every skill preamble, `~/agent-setup/scripts/review-gate.sh`, `~/agent-setup/scripts/archive-work-log.sh` and `~/agent-setup/agent-template/SETUP.md` → change together.
-- `collect-evidence.mts` is standalone — only `node:` imports, never `core/` or `dns/` (the `/tmp` run copy cannot use the untrusted server repo) → keep it that way.
+- `collect-evidence.mts` is standalone — only `node:` imports, never `core/` or `server/` (the `/tmp` run copy cannot use the untrusted server repo) → keep it that way.
 - The evidence runbook (scp → `sudo node /tmp/collect-evidence.mts` → rsync → `shasum -c` → `rm`) is copied in the `.mts` header comment, KI-05 §Suspected Break-In, `01-manual.md` §collect-evidence and `04-incident.md` step 3 → change together.
+- Top-level code dirs (`core/`, `commands/`, `server/`) ↔ `tsconfig.json` include, `.gitignore`/`.prettierignore` data+html rules, `tests/` mirror → add/rename one, change the rest.
+- The deploy re-exec trio `server/deploy.ts` → `dns/deploy.ts` → `dns/deploy.sh` ↔ `server/links` `deploy` target + the `server/manifest` `deploy.ts` row → change together (the `deploy` link target `/opt/nxd/dns/deploy.ts` itself is unchanged across layouts).

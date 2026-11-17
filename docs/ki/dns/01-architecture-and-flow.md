@@ -4,11 +4,11 @@ domain: dns
 category: architecture
 tags: [caddy, dnsdist, pihole, unbound, doh, dot, proxy-protocol, ecs]
 related_files:
-  - dns/caddy/Caddyfile
-  - dns/dnsdist/dnsdist.conf
-  - dns/unbound/pi-hole.conf
-  - dns/unbound/hardening.conf
-  - dns/caddy/public-root.caddy
+  - server/caddy/Caddyfile
+  - server/dnsdist/dnsdist.conf
+  - server/unbound/pi-hole.conf
+  - server/unbound/hardening.conf
+  - server/caddy/public-root.caddy
 ---
 
 # Architecture, Components & Query Lifecycle
@@ -45,14 +45,14 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 ## 3. Component Specifications
 
 ### 3.1. Caddy (Edge Reverse Proxy & Layer4 Router)
-- **Binary**: Compiled via `xcaddy` with `ovh` (DNS-01 ACME) and `layer4` (TCP routing) plugins. On `apt-mark hold`. Maintenance: [`dns/scripts/system/update-caddy.ts`](../../../dns/scripts/system/update-caddy.ts).
+- **Binary**: Compiled via `xcaddy` with `ovh` (DNS-01 ACME) and `layer4` (TCP routing) plugins. On `apt-mark hold`. Maintenance: [`commands/system/update-caddy.ts`](../../../commands/system/update-caddy.ts).
 - **Admin API**: Unix socket only at `/run/caddy/admin.sock` (created by `caddy.service.d/admin.conf` with mode 0700). TCP port 2019 disabled; not in expected listeners.
 - **Port 443 (DoH)**:
   - Validates URI regex: `^/dns-[0-9a-f]+$`.
   - Rewrites internal URI to `/dns-query`; stores original URI in `X-Orig-Path: {http.request.orig_uri.path}`.
   - Forwards via `h2c` to `127.0.0.1:8053` prepending PROXY Protocol v2 header.
   - Serves iOS profiles directly matching `^/p-[0-9a-f]+/nxd_doh\.mobileconfig$` from `/srv/profile` (`Content-Type: application/x-apple-aspen-config`, `Cache-Control: no-store`).
-  - Public page (only while `public-page on`, `dns/caddy/public-root.caddy`): `/`, `/fonts/*` from `/srv/public-root`; `/stats.json` from `/run/nxd-public` (`Cache-Control: no-store`) when the file exists.
+  - Public page (only while `public-page on`, `server/caddy/public-root.caddy`): `/`, `/fonts/*` from `/srv/public-root`; `/stats.json` from `/run/nxd-public` (`Cache-Control: no-store`) when the file exists.
   - `FAIL_ACTION`: Immediate `abort` (connection dropped without headers/status). Also aborted: DoH methods other than GET/POST, profile download paths with no file. DoH request body max 64 KB (`request_body max_size`, 413).
 - **Port 853 (DoT)**:
   - Layer4 TCP routing without TLS termination.
@@ -75,7 +75,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 - **Interface**: `127.0.0.1:53` (loopback) and `192.168.0.99:53` (LAN).
 - **Group Policy Mapping**: Maps incoming virtual ECS IP (`10.X.Y.Z`) to configured Gravity Group (`Default`, `ads`, `security`, `kids`, `none`).
 - **Filtering Logic**: allow list (exact + regex) -> deny list (exact + regex) -> gravity -> else forward to unbound. RULE: allow always wins. CNAME deep inspection runs on the upstream answer: a CNAME target that is blocked blocks the whole reply.
-- **Own Host Name**: `mini`, `pi.hole` and their `.lan` forms answer `192.168.0.99` (`dns.reply.host.force4 true`, `dns.reply.host.IPv4`; `dns/pihole/settings`). Default would be the address of the arrival interface, i.e. `127.0.0.1` for DoH/DoT (dnsdist over loopback).
+- **Own Host Name**: `mini`, `pi.hole` and their `.lan` forms answer `192.168.0.99` (`dns.reply.host.force4 true`, `dns.reply.host.IPv4`; `server/pihole/settings`). Default would be the address of the arrival interface, i.e. `127.0.0.1` for DoH/DoT (dnsdist over loopback).
 - **Block Response**: Returns `0.0.0.0` (A) or `::` (AAAA).
 - **ECS Strip**: Strips ECS option before upstream dispatch (`127.0.0.1:5335`), preventing token leakage to root/authoritative nameservers.
 

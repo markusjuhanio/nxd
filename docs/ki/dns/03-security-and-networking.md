@@ -4,15 +4,15 @@ domain: dns
 category: security
 tags: [security, ufw, caddy, ovh, dynhost, tls, rate-limiting, hardening]
 related_files:
-  - dns/ufw/before.rules
-  - dns/ufw/before6.rules
-  - dns/ssh/00-hardening.conf
-  - dns/ssh/10-no-password.conf
-  - dns/scripts/system/ovh-dyn.ts
+  - server/ufw/before.rules
+  - server/ufw/before6.rules
+  - server/ssh/00-hardening.conf
+  - server/ssh/10-no-password.conf
+  - commands/system/ovh-dyn.ts
   - core/system/ovh-dyn.ts
-  - dns/scripts/system/sync-dnsdist-cert.ts
+  - commands/system/sync-dnsdist-cert.ts
   - core/system/sync-dnsdist-cert.ts
-  - dns/caddy/public-root.caddy
+  - server/caddy/public-root.caddy
 ---
 
 # Security, Hardening & Network Management
@@ -30,7 +30,7 @@ Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system s
 | **SSH Hardening** | `PermitRootLogin no`, `PasswordAuthentication no`, public-key auth only. | `/etc/ssh/sshd_config.d/00-hardening.conf` + `10-no-password.conf`. |
 | **Sudo Retention** | Password cached for 15 minutes. | `/etc/sudoers.d/10-timeout`. |
 | **Profile Generation** | Output directory and mobileconfig owned by root via `install -d/-m`; closes symlink race in `updateProfile` (`core/profiles/mobileconfig.ts`). | `core/profiles/mobileconfig.ts`. |
-| **Profile Download** | Caddy serves mobileconfig with `Cache-Control: no-store` header to prevent browser caching. | `dns/caddy/Caddyfile`. |
+| **Profile Download** | Caddy serves mobileconfig with `Cache-Control: no-store` header to prevent browser caching. | `server/caddy/Caddyfile`. |
 | **Name Validation** | Account names restricted to `[a-z0-9_]`; user names restricted to `[a-z0-9]`. Enforced via `validName`/`validAccountId`/`validUserId` in `core/pure/validate.ts`; used in `del-profile`, `rotate-doh-path`, `del-user`, `del-account` to prevent injection attacks. | `core/pure/validate.ts`. |
 
 ## 2. Multi-Tier Rate Limiting Matrix
@@ -45,7 +45,7 @@ Packet -> [Tier 1: ufw firewall] -> [Tier 2: Caddy timeouts] -> [Tier 3: dnsdist
 | --- | --- | --- | --- | --- |
 | **Tier 1** | `ufw` / iptables | Per client IP | Max 200 concurrent TCP connections (:80/:443/:853). Max 120 new conns/min (:443/:853). LAN whitelisted. | Connection drop. |
 | **Tier 2** | Caddy Engine | Per HTTP connection | `read_header: 10s`, `read_body: 10s`, `write: 30s`, `idle: 2m`. | Connection drop. |
-| **Tier 3** | dnsdist Lua | Per IP (`_ip`) | `limits.lua` `_ip` (set with `rate-limit ip <qps>`, dnsdist restart; 50 qps if unset, `dns/dnsdist/dnsdist.conf:93`; current value: `rate-limit`) pooled across all profiles from client IP. Capacity fills at QPS, burst up to $2 \times \text{QPS}$. | `DNSAction.Refused` + log to `/run/dnsdist/ratelimit.stats`. |
+| **Tier 3** | dnsdist Lua | Per IP (`_ip`) | `limits.lua` `_ip` (set with `rate-limit ip <qps>`, dnsdist restart; 50 qps if unset, `server/dnsdist/dnsdist.conf:93`; current value: `rate-limit`) pooled across all profiles from client IP. Capacity fills at QPS, burst up to $2 \times \text{QPS}$. | `DNSAction.Refused` + log to `/run/dnsdist/ratelimit.stats`. |
 | | dnsdist Lua | Per User Profile | Default 50 qps (burst buffer up to 100 qps). | `DNSAction.Refused`. |
 | | dnsdist Lua | Per Account (`@<acct>`) | Default 150 qps pooled across all member user profiles. RULE: an account holding `nxd_public` needs no cap or one above the public cap. | `DNSAction.Refused`. |
 
@@ -57,7 +57,7 @@ Residential dynamic WAN IPv4 tracking via automated daemon:
   - `*.dns.nxd.fi`: `CNAME` pointing to `dns.nxd.fi` (wildcard target for DoT SNI).
   - `nxd.fi`: Root domain reserved for static site & MX/SPF.
 - **Daemon Spec**:
-  - Script: [`dns/scripts/system/ovh-dyn.ts`](../../../dns/scripts/system/ovh-dyn.ts).
+  - Script: [`commands/system/ovh-dyn.ts`](../../../commands/system/ovh-dyn.ts).
   - Schedule: Runs every 5 minutes via cron (`/etc/cron.d/nxd`).
   - Auth: HTTP Basic Auth against OVH DynHost API via credentials in `/etc/ovh-dynhost.env` (`chmod 600`).
   - Log: `/var/log/ovh-dyn.log` (latest response only); responses other than `nochg` written to systemd journal (`journalctl -t ovh-dyn`); failures add a diagnosis on the same line: `fetch <tag> · router ok|fail · internet ok|fail · dns ok|fail` — `<tag>` is `ok` (answer received), `timeout` or a system error code like `ENOTFOUND` (probes: ping default gateway, ping 1.1.1.1, `getent hosts www.ovh.com`).
@@ -75,7 +75,7 @@ All DoT hostnames (`<16-hex>.dns.nxd.fi`) are secured via single wildcard certif
 
 ### Synchronization to dnsdist
 - **Reason**: DoT TLS passes through Caddy raw on port 853 and is terminated directly by dnsdist on port 8853.
-- **Sync Script**: [`dns/scripts/system/sync-dnsdist-cert.ts`](../../../dns/scripts/system/sync-dnsdist-cert.ts).
+- **Sync Script**: [`commands/system/sync-dnsdist-cert.ts`](../../../commands/system/sync-dnsdist-cert.ts).
 - **Schedule**: Every Sunday at 04:00 via cron.
 - **Actions**: Copies certificates from `/var/lib/caddy/` to `/etc/dnsdist/tls/`, sets ownership `root:_dnsdist 640`, and restarts dnsdist.
 - **Alert Threshold**: `check` flags `CHECK dot-cert` if certificate is within 21 days of expiry.
@@ -83,7 +83,7 @@ All DoT hostnames (`<16-hex>.dns.nxd.fi`) are secured via single wildcard certif
 ## 5. Public Static Landing Page Hardening
 
 When enabled (`public-page on`), portal served from `/srv/public-root` enforces strict browser isolation:
-- **Zero Third-Party Assets**: All fonts (Roboto Condensed headings, Open Sans body) locally hosted (source `dns/public/fonts/`, copied by `build-public-page` to `/srv/public-root/fonts/`), one `@font-face` per weight. Licence texts ship next to the fonts (Open Sans = OFL-1.1, Roboto Condensed = Apache-2.0); INVARIANT: a new font needs a licence text there too. No external CDN calls.
+- **Zero Third-Party Assets**: All fonts (Roboto Condensed headings, Open Sans body) locally hosted (source `server/public/fonts/`, copied by `build-public-page` to `/srv/public-root/fonts/`), one `@font-face` per weight. Licence texts ship next to the fonts (Open Sans = OFL-1.1, Roboto Condensed = Apache-2.0); INVARIANT: a new font needs a licence text there too. No external CDN calls.
 - **Content Security Policy (CSP)**: `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` (`connect-src` for `/stats.json`).
 - **Security Headers**: HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `-Server`.
 - **Stats**: page fetches `/stats.json` every 60 s (service totals only, see KI-DNS-05); hidden without JavaScript or data.

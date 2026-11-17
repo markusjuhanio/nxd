@@ -4,23 +4,23 @@ domain: dns
 category: operations
 tags: [deploy, git, backup, restore, cron, systemd, age, gpg]
 related_files:
-  - dns/deploy.ts
-  - dns/manifest
-  - dns/links
-  - dns/scripts/system/backup-disk.ts
+  - server/deploy.ts
+  - server/manifest
+  - server/links
+  - commands/system/backup-disk.ts
   - core/system/backup-disk.ts
-  - dns/scripts/system/backup-infra.ts
+  - commands/system/backup-infra.ts
   - core/system/backup-infra.ts
-  - dns/scripts/system/restore-test.ts
+  - commands/system/restore-test.ts
   - core/system/restore-test.ts
-  - dns/cron/nxd
-  - dns/apt/dnsdist-21.list
-  - dns/apt/dnsdist-21.pref
-  - dns/apt/52unattended-dnsdist
-  - dns/apt/nodejs.list
-  - dns/apt/nodejs.pref
-  - dns/apt/nodesource-pub.asc
-  - dns/apt/53unattended-nodejs
+  - server/cron/nxd
+  - server/apt/dnsdist-21.list
+  - server/apt/dnsdist-21.pref
+  - server/apt/52unattended-dnsdist
+  - server/apt/nodejs.list
+  - server/apt/nodejs.pref
+  - server/apt/nodesource-pub.asc
+  - server/apt/53unattended-nodejs
   - package.json
 ---
 
@@ -30,19 +30,19 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 
 ## 1. Declarative Deployment Engine (`deploy.ts`)
 
-- **Host Repository**: `/opt/nxd/repo` (read-only clone via GitHub deploy key `/root/.ssh/nxd-deploy`). The `deploy` link points at the deployed copy `/opt/nxd/dns/deploy.ts` (its own manifest file row — a link into the clone would dangle while an old commit is checked out); after `git fetch` + checkout it re-execs the checked-out `deploy.ts` once (`NXD_DEPLOY_REEXEC` guard), so the fetched version controls the deploy. A checked-out commit without `dns/deploy.ts` re-execs its `dns/deploy.sh` instead — the pre-S11 rollback engine (the bash files exist only inside pre-S11 commits since S12).
+- **Host Repository**: `/opt/nxd/repo` (read-only clone via GitHub deploy key `/root/.ssh/nxd-deploy`). The `deploy` link points at the deployed copy `/opt/nxd/dns/deploy.ts` (its own manifest file row — a link into the clone would dangle while an old commit is checked out); after `git fetch` + checkout it re-execs the checked-out `deploy.ts` once (`NXD_DEPLOY_REEXEC` guard), so the fetched version controls the deploy. A checked-out commit without `server/deploy.ts` re-execs its `dns/deploy.ts` (S11–S13 checkouts) or `dns/deploy.sh` (pre-S11) instead — the rollback engines exist only inside old commits. The deployed engine picks the checked-out script by path, so a pre-S14 deployed engine doesn't know `server/deploy.ts` and fails with `no deploy script in checkout` on an S14+ checkout (the S14 upgrade itself, and coming forward again after a pre-S14 rollback parked the old engine) — cross the rename with `sudo node /opt/nxd/repo/server/deploy.ts` run directly.
 - **Workflow**: Local edit -> `git push` -> SSH to `mini` -> run `deploy` -> interactive diff inspection -> confirm -> `file-check accept` -> `check`.
-- **Manifest File ([`dns/manifest`](../../../dns/manifest))**:
+- **Manifest File ([`server/manifest`](../../../server/manifest))**:
   - Schema: `repo-path | target-path | owner:group | permissions | post-action`
-  - `repo-path` is relative to the repo root and may point outside `dns/` — `core/` → `/opt/nxd/core/` and `package.json` → `/opt/nxd/package.json` (S1b; `package.json` carries `"type": "module"`, the ESM marker deployed `.ts` files resolve).
+  - `repo-path` is relative to the repo root and may point outside `server/` — `commands/` → `/opt/nxd/commands/` (S14), `core/` → `/opt/nxd/core/` and `package.json` → `/opt/nxd/package.json` (S1b; `package.json` carries `"type": "module"`, the ESM marker deployed `.ts` files resolve).
   - `dir` rows mirror the repo tree via `rsync -rlpc --delete --backup --backup-dir`: files that left the repo are deleted on the server, each first moved under `/var/lib/nxd-deploy/prev/<abs server path>`; change detection uses `--itemize-changes`, so attribute-only diffs (e.g. mode-only) mark the row changed.
   - Valid `post-action` types: `none`, `daemon-reload`, `ufw-reload`, `reload:<service>`, `restart:<service>`, `gravity`, `pihole-config`, `apt-install:<package>`.
-- **Symlink Map ([`dns/links`](../../../dns/links))**:
+- **Symlink Map ([`server/links`](../../../server/links))**:
   - Schema: `/usr/local/bin/<command> | <target-path>`
   - Exposes scripts as system-wide CLI tools without PATH pollution.
-  - Stale-link cleanup (S11): symlinks in `/usr/local/{bin,sbin}` whose target starts with `/opt/nxd/` but whose link path is absent from `dns/links` are removed — regular files and foreign-target links are never touched. Every pending removal (dir deletions + stale links) prints before the `(y/n)` prompt.
+  - Stale-link cleanup (S11): symlinks in `/usr/local/{bin,sbin}` whose target starts with `/opt/nxd/` but whose link path is absent from `server/links` are removed — regular files and foreign-target links are never touched. Every pending removal (dir deletions + stale links) prints before the `(y/n)` prompt.
 - **Pre-Flight Validation & Automatic Rollback**:
-  1. Validates runtime and syntax: Node major matches the `package.json` engines major (`runEntry`/`assertNodeMajor`), `node --check` on every `.ts` under `dns/` and `core/`, sudoers format (`visudo -cf`), and the blocklist/settings line patterns.
+  1. Validates runtime and syntax: Node major matches the `package.json` engines major (`runEntry`/`assertNodeMajor`), `node --check` on every `.ts` under `server/`, `commands/` and `core/`, sudoers format (`visudo -cf`), and the blocklist/settings line patterns.
   2. Snapshots overwritten and `--delete`-removed targets to `/var/lib/nxd-deploy/prev` (`--backup-dir` for dir rows, `cp -p` for file rows).
   3. Copies files, fixes permissions, and executes linters:
      - Caddy: `caddy adapt`
@@ -50,7 +50,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
      - unbound: `unbound-checkconf`
      - SSH: `sshd -t`
   4. `FAIL_ACTION`: If any linter fails, `deploy` halts, restores previous files from `/var/lib/nxd-deploy/prev` (recreating parents `--delete` removed), and exits with error code before restarting daemons.
-- **Package Sources**: dnsdist 2.1 comes from the PowerDNS repo (`deb [signed-by=…] http://repo.powerdns.com/debian trixie-dnsdist-21`, `dns/apt/dnsdist-21.list`), pinned priority 600 over Debian's (`dns/apt/dnsdist-21.pref`); auto-updates via `unattended-upgrades` (`dns/apt/52unattended-dnsdist`). Node.js 26 comes from the NodeSource repo (`deb [signed-by=/etc/apt/keyrings/nodesource-pub.asc] https://deb.nodesource.com/node_26.x nodistro main`, `dns/apt/nodejs.list`), pinned priority 600 over Debian's by repo host (`dns/apt/nodejs.pref`, `Pin: origin deb.nodesource.com` — `Pin: origin` matches the site hostname, not the Release `Origin:` field, which is `. nodistro`); auto-updates via `unattended-upgrades` (`dns/apt/53unattended-nodejs`, `site=deb.nodesource.com,component=main`). The NodeSource public key is `dns/apt/nodesource-pub.asc` → `/etc/apt/keyrings/nodesource-pub.asc` (fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`, verified against the repo's `InRelease` at S1a).
+- **Package Sources**: dnsdist 2.1 comes from the PowerDNS repo (`deb [signed-by=…] http://repo.powerdns.com/debian trixie-dnsdist-21`, `server/apt/dnsdist-21.list`), pinned priority 600 over Debian's (`server/apt/dnsdist-21.pref`); auto-updates via `unattended-upgrades` (`server/apt/52unattended-dnsdist`). Node.js 26 comes from the NodeSource repo (`deb [signed-by=/etc/apt/keyrings/nodesource-pub.asc] https://deb.nodesource.com/node_26.x nodistro main`, `server/apt/nodejs.list`), pinned priority 600 over Debian's by repo host (`server/apt/nodejs.pref`, `Pin: origin deb.nodesource.com` — `Pin: origin` matches the site hostname, not the Release `Origin:` field, which is `. nodistro`); auto-updates via `unattended-upgrades` (`server/apt/53unattended-nodejs`, `site=deb.nodesource.com,component=main`). The NodeSource public key is `server/apt/nodesource-pub.asc` → `/etc/apt/keyrings/nodesource-pub.asc` (fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`, verified against the repo's `InRelease` at S1a).
 - **Apt install action**: manifest post-action `apt-install:<package>` runs `apt-get update && apt-get install -y <package>` in the actions loop (`deploy.ts`); the four nodejs apt files carry it so Node exists at the end of the deploy that introduces it. A failed install is not retried by the next deploy (the apt files are already copied, so the manifest diff is empty and `deploy` reports "in sync"); finish it by hand with `apt-get update && apt-get install -y <package>` — sources, pin and key are already in place. Node is first exercised by the pre-flight checks (S1b): `node --check` on `.ts` files and the major check against `package.json` engines (`deploy.ts`).
 
 ## 2. Retention Windows & Automated Schedules
@@ -87,7 +87,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Midnight (00:00) | `logrotate` | Cron | Flushes Pi-hole plaintext logs. |
 | Four times daily (05:40, 11:40, 17:40, 23:40) | `pihole -g` | Cron (`/etc/cron.d/nxd`) | Pulls upstream blocklist feeds every 6 hours (Hagezi updates several times a day). |
 | Nightly (~03:30) | `backup-disk.timer` | Systemd timer | Generates asymmetric `age` encrypted backup to USB disk. |
-| Nightly (06:00-07:00)| `unattended-upgrades`| Systemd timer | Installs Debian security patches automatically; also dnsdist updates from the PowerDNS repo (`origin=PowerDNS,codename=trixie-dnsdist-21`, allowed by `dns/apt/52unattended-dnsdist`) and nodejs updates from NodeSource (`site=deb.nodesource.com,component=main`, allowed by `dns/apt/53unattended-nodejs`). `update-check.ts` covers only Caddy and Pi-hole — dnsdist and nodejs have no `check` update warning. |
+| Nightly (06:00-07:00)| `unattended-upgrades`| Systemd timer | Installs Debian security patches automatically; also dnsdist updates from the PowerDNS repo (`origin=PowerDNS,codename=trixie-dnsdist-21`, allowed by `server/apt/52unattended-dnsdist`) and nodejs updates from NodeSource (`site=deb.nodesource.com,component=main`, allowed by `server/apt/53unattended-nodejs`). `update-check.ts` covers only Caddy and Pi-hole — dnsdist and nodejs have no `check` update warning. |
 | Nightly (23:55) | `log2ram` | Systemd timer | Flushes RAM log disk to physical storage. |
 | Sunday 04:00 | `sync-dnsdist-cert.ts` | Cron | Copies renewed Let's Encrypt certificates to dnsdist; restarts. |
 | Sunday 04:30 | `update-all-profiles.ts` | Cron | Re-renders all iOS `.mobileconfig` profiles. |
@@ -113,7 +113,7 @@ The file list in `backup-infra.ts` (`LIST_PATHS`) includes the apt repo config �
 - Filesystem remains unmounted when idle (blocks ransomware / unauthorized file modifications).
 - `backup-disk` mounts `/mnt/backup`, writes archive, and unmounts in a `finally` plus SIGINT/SIGTERM/SIGHUP handlers (`core/runtime/signals.ts`) — the bash `trap ... EXIT` parity — guaranteeing unmounting even on execution crashes and signals.
 - **Key Isolation**: Server only stores the public key. Private key is kept offline on administrator workstation. Compromise of root on `mini` cannot decrypt existing backups.
-- **Restore test**: `restore-test.ts` runs on the Mac (`fnm exec --using=.node-version -- node ~/nxd/dns/scripts/system/restore-test.ts …`) against a local backup copy (`.gpg` via gpg prompt, `.age` via `--key`): decrypts into a temp dir, PASS/FAIL-checks every item the §4 runbook and `manual/05-recovery.md` consume, prints no secrets, deletes the temp copy. Checks contents only — a full restore is still untested until the VPS move.
+- **Restore test**: `restore-test.ts` runs on the Mac (`fnm exec --using=.node-version -- node ~/nxd/commands/system/restore-test.ts …`) against a local backup copy (`.gpg` via gpg prompt, `.age` via `--key`): decrypts into a temp dir, PASS/FAIL-checks every item the §4 runbook and `manual/05-recovery.md` consume, prints no secrets, deletes the temp copy. Checks contents only — a full restore is still untested until the VPS move.
 
 ## 4. Disaster Recovery & Node Reconstruction Runbook
 
@@ -134,18 +134,18 @@ sudo systemctl daemon-reload
 ```
 
 ### 3. Install Node.js
-Backups taken after Node was added carry the NodeSource repo in `etc/apt` (list, pin, key), so `sudo apt-get update && sudo apt-get install -y nodejs` installs Node 26 (`node --version` → v26.x). Older backups lack it: copy `dns/apt/nodejs.list`, `nodejs.pref` and `nodesource-pub.asc` from the repo clone to `/etc/apt/sources.list.d/`, `/etc/apt/preferences.d/` and `/etc/apt/keyrings/` first and check the key fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`. Node is needed before `deploy` can run the TS checks (S1b on).
+Backups taken after Node was added carry the NodeSource repo in `etc/apt` (list, pin, key), so `sudo apt-get update && sudo apt-get install -y nodejs` installs Node 26 (`node --version` → v26.x). Older backups lack it: copy `server/apt/nodejs.list`, `nodejs.pref` and `nodesource-pub.asc` from the repo clone to `/etc/apt/sources.list.d/`, `/etc/apt/preferences.d/` and `/etc/apt/keyrings/` first and check the key fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`. Node is needed before `deploy` can run the TS checks (S1b on).
 
 ### 4. Restore Pi-hole Teleporter
 ```bash
 sudo pihole-FTL --teleporter /path/to/teleporter-backup.zip
 sudo pihole -g
-# settings from dns/pihole/settings are applied by deploy (action pihole-config)
+# settings from server/pihole/settings are applied by deploy (action pihole-config)
 ```
 
 ### 5. Rebuild Custom Caddy
 ```bash
-sudo /opt/nxd/dns/scripts/system/update-caddy.ts
+sudo /opt/nxd/commands/system/update-caddy.ts
 ```
 
 ### 6. Enforce Permissions & Reload Services

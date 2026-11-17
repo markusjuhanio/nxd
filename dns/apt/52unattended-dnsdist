@@ -1,5 +1,0 @@
-// dnsdist comes from the PowerDNS repo (dns/apt/dnsdist-21.list); let unattended-upgrades
-// install its updates too (that repo only carries dnsdist packages)
-Unattended-Upgrade::Origins-Pattern {
-        "origin=PowerDNS,codename=trixie-dnsdist-21";
-};

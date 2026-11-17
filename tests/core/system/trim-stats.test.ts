@@ -1,11 +1,11 @@
-// Tests for dns/scripts/system/trim-stats.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
+// Tests for commands/system/trim-stats.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { main as trimStatsMain } from '../../../dns/scripts/system/trim-stats.ts';
+import { main as trimStatsMain } from '../../../commands/system/trim-stats.ts';
 import { FIXTURE_NOW, makeCtx } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;

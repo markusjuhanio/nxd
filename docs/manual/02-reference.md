@@ -140,7 +140,7 @@ Caddy käyttää ensimmäistä `handle`-lohkoa, jonka ehto (matcher) osuu; viime
 
 ### dnsdist
 
-dnsdist on DNS-kuormantasaaja ja -suodatin (PowerDNS). Versio 2.1 asennetaan PowerDNS:n omasta reposta (`trixie-dnsdist-21`; lähde ja pinnaus repossa `dns/apt/`, avain `/etc/apt/keyrings/dnsdist-21-pub.asc`), koska Debianin 1.9 on PowerDNS:n tuessa EOL 21.7.2026 alkaen. Asetukset ovat edelleen Luaa, ei YAMLia: logiikka (käyttäjät, rajat, tilastot, debug, SafeSearch) on Lua-funktioita. 2.1 etsii ensin `dnsdist.yml`:ää ja käyttää `dnsdist.conf`:ia, kun sitä ei ole; paketin mallitiedostot `*-dist` jäävät käyttämättä. Tietoturvapäivitykset tulevat unattended-upgradesilla (`/etc/apt/apt.conf.d/52unattended-dnsdist`, origin `PowerDNS`, codename `trixie-dnsdist-21`). Sen asetukset (`/etc/dnsdist/dnsdist.conf`) ovat Lua-ohjelmaa, joten profiilin tunnistus ja rajat ovat tavallista koodia. Se ajetaan käyttäjänä `_dnsdist` (systemd `override.conf`), ja palomuuri estää sitä ottamasta yhteyttä koneen ulkopuolelle.
+dnsdist on DNS-kuormantasaaja ja -suodatin (PowerDNS). Versio 2.1 asennetaan PowerDNS:n omasta reposta (`trixie-dnsdist-21`; lähde ja pinnaus repossa `server/apt/`, avain `/etc/apt/keyrings/dnsdist-21-pub.asc`), koska Debianin 1.9 on PowerDNS:n tuessa EOL 21.7.2026 alkaen. Asetukset ovat edelleen Luaa, ei YAMLia: logiikka (käyttäjät, rajat, tilastot, debug, SafeSearch) on Lua-funktioita. 2.1 etsii ensin `dnsdist.yml`:ää ja käyttää `dnsdist.conf`:ia, kun sitä ei ole; paketin mallitiedostot `*-dist` jäävät käyttämättä. Tietoturvapäivitykset tulevat unattended-upgradesilla (`/etc/apt/apt.conf.d/52unattended-dnsdist`, origin `PowerDNS`, codename `trixie-dnsdist-21`). Sen asetukset (`/etc/dnsdist/dnsdist.conf`) ovat Lua-ohjelmaa, joten profiilin tunnistus ja rajat ovat tavallista koodia. Se ajetaan käyttäjänä `_dnsdist` (systemd `override.conf`), ja palomuuri estää sitä ottamasta yhteyttä koneen ulkopuolelle.
 
 **Tärkeimmät tehtävät:**
 - **PROXY v2 -purkaminen:** Caddy lisää DoH- ja DoT-yhteyksiin PROXY v2 -otsakkeen, joka sisältää asiakkaan oikean IP-osoitteen. dnsdist purkaa tämän otsakkeen ensimmäisenä vaiheena.
@@ -200,7 +200,7 @@ Pi-holen ydin on **pihole-FTL**: DNS-palvelin (dnsmasqin pohjalta), joka tarkist
 
 - **API:** skriptit käyttävät Pi-holen API:a sovellussalasanalla (`data/pihole-api.pass`, root 600; apuskripti `core/pihole/api.ts`). Sovellussalasana ohittaa 2FA:n tarkoituksella. Ryhmien ja listojen massamuutokset tehdään suoraan SQL:llä: `sudo pihole-FTL sqlite3 /etc/pihole/gravity.db "..."`.
 
-- **Asetukset:** anonyymi tila (`misc.privacylevel 3`): kyselyjä ei tallenneta tietokantaan eikä näytetä kyselylokissa, vain nimettömät kokonaislaskurit pidetään muistissa. Tekstiloki pois (`dns.queryLogging false`). Kyselytietokanta kokonaan pois käytöstä (`database.maxDBdays 0`). Välimuisti 65 536 nimeä (`dns.cache.size`, oletus 10 000). Palvelimen oma nimi (`mini`, `pi.hole` ja `.lan`-muodot) vastataan aina LAN-osoitteella (`dns.reply.host.force4 true`, `dns.reply.host.IPv4 192.168.0.99`). Oletuksena Pi-hole vastaa sen liitännän osoitteella, josta kysely tuli, ja DoH- ja DoT-kyselyt tulevat dnsdistiltä loopbackin kautta, joten Mac sai osoitteen 127.0.0.1 eikä `ssh mini` toiminut. Pi-hole v6 lukee asetukset vain tiedostosta `pihole.toml`; vanhaa `pihole-FTL.conf`-tiedostoa ei lueta, joten asetukset ovat repossa tiedostossa `dns/pihole/settings` (avain ja arvo riveittäin), ja deploy asettaa ne komennolla `pihole-FTL --config`. `pihole.toml` ei ole repossa, koska siinä on salasanatiivisteet ja Pi-hole kirjoittaa siihen itse. Varmuuden vuoksi myös tekstilokin tyhjennys keskiyöllä (`/etc/logrotate.d/pihole`: daily, rotate 0; tarkista Pi-holen päivityksen jälkeen). Pi-holen oma DNSSEC pois (unbound validoi). Koska historiaa ei ole, kyselyjen määrät lasketaan dnsdistissä (ks. dnsdist → Päiväsummat).
+- **Asetukset:** anonyymi tila (`misc.privacylevel 3`): kyselyjä ei tallenneta tietokantaan eikä näytetä kyselylokissa, vain nimettömät kokonaislaskurit pidetään muistissa. Tekstiloki pois (`dns.queryLogging false`). Kyselytietokanta kokonaan pois käytöstä (`database.maxDBdays 0`). Välimuisti 65 536 nimeä (`dns.cache.size`, oletus 10 000). Palvelimen oma nimi (`mini`, `pi.hole` ja `.lan`-muodot) vastataan aina LAN-osoitteella (`dns.reply.host.force4 true`, `dns.reply.host.IPv4 192.168.0.99`). Oletuksena Pi-hole vastaa sen liitännän osoitteella, josta kysely tuli, ja DoH- ja DoT-kyselyt tulevat dnsdistiltä loopbackin kautta, joten Mac sai osoitteen 127.0.0.1 eikä `ssh mini` toiminut. Pi-hole v6 lukee asetukset vain tiedostosta `pihole.toml`; vanhaa `pihole-FTL.conf`-tiedostoa ei lueta, joten asetukset ovat repossa tiedostossa `server/pihole/settings` (avain ja arvo riveittäin), ja deploy asettaa ne komennolla `pihole-FTL --config`. `pihole.toml` ei ole repossa, koska siinä on salasanatiivisteet ja Pi-hole kirjoittaa siihen itse. Varmuuden vuoksi myös tekstilokin tyhjennys keskiyöllä (`/etc/logrotate.d/pihole`: daily, rotate 0; tarkista Pi-holen päivityksen jälkeen). Pi-holen oma DNSSEC pois (unbound validoi). Koska historiaa ei ole, kyselyjen määrät lasketaan dnsdistissä (ks. dnsdist → Päiväsummat).
 
 ### unbound
 
@@ -288,7 +288,7 @@ Gravity päivittää listat neljästi päivässä. Yhteensä noin 2,8 miljoonaa 
 
 Uusi lista liitetään Pi-holessa oletuksena ryhmään Default, joten pelkän kids-listan kohdalla Default poistetaan ja oikea ryhmä lisätään. Lopuksi `sudo pihole -g`.
 
-**Omat listat.** `fi-scam` sisältää suomalaisiin kohdistuvia huijaus- ja kalastelusivuja (pankit, Posti, Kela, Traficom; ryhmät Default, ads, security ja kids). `fi-ads` sisältää suomalaisten sivujen mainos- ja seurantapalvelimia, joita muut listat eivät kata (ryhmät Default, ads ja kids); siihen lisätään vain mainos- ja seurantanimiä, ei koskaan sivuston päädomainia. `fi-kids` sisältää suomalaisia aikuis-, treffi- ja seuralaissivuja, joita muut listat eivät kata (vain ryhmä kids). Listat ovat repossa kansiossa `dns/lists/` adblock-muodossa: `||nimi.fi^` estää nimen ja sen alidomainit (|| = alidomainit mukaan, ^ = nimen loppu), pelkkä nimi ilman merkkejä estää vain täsmälleen sen nimen, ja `!` aloittaa kommentin. Jokaisen merkinnän yläpuolelle kirjataan päivämäärä ja lähde. `deploy` tarkistaa, että jokainen rivi on kommentti, tyhjä, pelkkä nimi tai muotoa `||nimi.tld^` pienillä kirjaimilla (kirjoitusvirhe `||fi^` estäisi koko .fi:n), kopioi listat polkuun `/opt/nxd/dns/lists/` ja ajaa gravityn. Pi-hole lukee ne osoitteista `file:///opt/nxd/dns/lists/fi-scam.txt`, `file:///opt/nxd/dns/lists/fi-ads.txt` ja `file:///opt/nxd/dns/lists/fi-kids.txt`.
+**Omat listat.** `fi-scam` sisältää suomalaisiin kohdistuvia huijaus- ja kalastelusivuja (pankit, Posti, Kela, Traficom; ryhmät Default, ads, security ja kids). `fi-ads` sisältää suomalaisten sivujen mainos- ja seurantapalvelimia, joita muut listat eivät kata (ryhmät Default, ads ja kids); siihen lisätään vain mainos- ja seurantanimiä, ei koskaan sivuston päädomainia. `fi-kids` sisältää suomalaisia aikuis-, treffi- ja seuralaissivuja, joita muut listat eivät kata (vain ryhmä kids). Listat ovat repossa kansiossa `server/lists/` adblock-muodossa: `||nimi.fi^` estää nimen ja sen alidomainit (|| = alidomainit mukaan, ^ = nimen loppu), pelkkä nimi ilman merkkejä estää vain täsmälleen sen nimen, ja `!` aloittaa kommentin. Jokaisen merkinnän yläpuolelle kirjataan päivämäärä ja lähde. `deploy` tarkistaa, että jokainen rivi on kommentti, tyhjä, pelkkä nimi tai muotoa `||nimi.tld^` pienillä kirjaimilla (kirjoitusvirhe `||fi^` estäisi koko .fi:n), kopioi listat polkuun `/opt/nxd/dns/lists/` ja ajaa gravityn. Pi-hole lukee ne osoitteista `file:///opt/nxd/dns/lists/fi-scam.txt`, `file:///opt/nxd/dns/lists/fi-ads.txt` ja `file:///opt/nxd/dns/lists/fi-kids.txt`.
 
 **Yksittäiset estot** (Pi-holen domain-lista) ovat vain nimiä, jotka eivät sovi omille listoille: kansainväliset mainosverkot, joita muut listat eivät kata, Twitch-estot ja henkilökohtaiset estot. Ne ovat ryhmissä Default, ads ja kids. Uusi suomalainen mainos- tai huijausnimi lisätään listalle, ei yksittäiseksi estoksi. Poikkeus: `mask.icloud.com` ja `mask-h2.icloud.com` on estetty vain kids-ryhmässä, jottei lapsi voi ohittaa suodatusta iCloud Private Relaylla (Private Relay kierrättää Safarin DNS-kyselyt Applen kautta). Pi-holen oma Private Relay -esto koskisi kaikkia, joten se on pois päältä (`sudo pihole-FTL --config dns.specialDomains.iCloudPrivateRelay false`); muuten iPhonen Mail valittaa, että verkkoasetukset estävät sisällön lataamisen suojatusti. Asetus on pihole.tomlissa eikä gitissä, joten se tehdään uudella koneella käsin.
 
@@ -504,13 +504,13 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | su 04:36 | estolistat päivittyvät myös Pi-holen omalla ajolla | Pi-hole (cron) |
 | ~30 vrk ennen vanhenemista | varmenne uusiutuu | Caddy |
 
-Omat cron-tehtävät ovat repon tiedostossa dns/cron/nxd, joka asennetaan tiedostoksi /etc/cron.d/nxd (`cat /etc/cron.d/nxd`).
+Omat cron-tehtävät ovat repon tiedostossa server/cron/nxd, joka asennetaan tiedostoksi /etc/cron.d/nxd (`cat /etc/cron.d/nxd`).
 
 ## Julkinen sivu
 
 Julkinen sivu esittelee palvelun ja jakaa käyttäjän `nxd_public` profiilit (default suositeltuna, ads, security ja kids) asennusohjeineen iPhonelle, Androidille ja selaimelle. Sivu on staattinen HTML-tiedosto, joka näkyy osoitteen `dns.nxd.fi` juuressa vain, kun se on julkaistu.
 
-1. `build-public-page [käyttäjä]` lukee profiilit `users.lua`:sta, täyttää pohjan `scripts/system/public-page.template.html` ja kirjoittaa tuloksen kansioon `/srv/public-built/` (fontit mukaan). Kortit ja tekstit ovat skriptissä, ulkoasu pohjassa. Esittelytekstin alla on väliotsikko Profiilit (alaotsikko "Valitse profiili ja asenna se laitteellesi.") ja välilehdet (Suositeltu, Mainokset, Tietoturva, Lapset), joista näkyy yksi kortti kerrallaan (kortin otsikossa profiilin koko nimi); valinta näkyy osoitteen lopussa (esimerkiksi `#kids`), joten suoran linkin voi jakaa. Ilman JavaScriptiä kaikki kortit näkyvät allekkain. Profiilikorttien alla on väliotsikon Tilastot alla koko palvelun luvut 2×2-ruudukossa: tänään, 7 päivää, 30 päivää ja kaikki, kussakin kyselyt, estoprosentti ja palkki; alarivillä ensimmäinen tilastopäivä ("4.11.2026 alkaen") ja päivitysaika. `public-stats.ts` kirjoittaa ne minuutin välein tiedostoon `/run/nxd-public/stats.json` (muistissa) dnsdistin `_all`-riveistä, vain kun sivu on päällä; Caddy tarjoaa sen polussa `/stats.json` (`Cache-Control: no-store`), ja sivu hakee sen minuutin välein (CSP `connect-src 'self'`). Luvut ovat koko palvelun summia, eivät käyttäjä- tai profiilikohtaisia. Ilman JavaScriptiä tai tiedostoa osio on piilossa. Väriteema seuraa laitteen tumma- tai vaaleatilaa (`prefers-color-scheme`); värit ovat CSS-muuttujina pohjan alussa. Jos sivu on päällä, myös julkinen kopio päivittyy.
+1. `build-public-page [käyttäjä]` lukee profiilit `users.lua`:sta, täyttää pohjan `/opt/nxd/dns/public/public-page.template.html` ja kirjoittaa tuloksen kansioon `/srv/public-built/` (fontit mukaan). Kortit ja tekstit ovat skriptissä, ulkoasu pohjassa. Esittelytekstin alla on väliotsikko Profiilit (alaotsikko "Valitse profiili ja asenna se laitteellesi.") ja välilehdet (Suositeltu, Mainokset, Tietoturva, Lapset), joista näkyy yksi kortti kerrallaan (kortin otsikossa profiilin koko nimi); valinta näkyy osoitteen lopussa (esimerkiksi `#kids`), joten suoran linkin voi jakaa. Ilman JavaScriptiä kaikki kortit näkyvät allekkain. Profiilikorttien alla on väliotsikon Tilastot alla koko palvelun luvut 2×2-ruudukossa: tänään, 7 päivää, 30 päivää ja kaikki, kussakin kyselyt, estoprosentti ja palkki; alarivillä ensimmäinen tilastopäivä ("4.11.2026 alkaen") ja päivitysaika. `public-stats.ts` kirjoittaa ne minuutin välein tiedostoon `/run/nxd-public/stats.json` (muistissa) dnsdistin `_all`-riveistä, vain kun sivu on päällä; Caddy tarjoaa sen polussa `/stats.json` (`Cache-Control: no-store`), ja sivu hakee sen minuutin välein (CSP `connect-src 'self'`). Luvut ovat koko palvelun summia, eivät käyttäjä- tai profiilikohtaisia. Ilman JavaScriptiä tai tiedostoa osio on piilossa. Väriteema seuraa laitteen tumma- tai vaaleatilaa (`prefers-color-scheme`); värit ovat CSS-muuttujina pohjan alussa. Jos sivu on päällä, myös julkinen kopio päivittyy.
 
 1. `public-page on` kopioi sivun kansioon `/srv/public-root/`; `public-page off` poistaa sen.
 
@@ -534,7 +534,7 @@ handle @rootpage {
 }
 ```
 
-Fontit (Roboto Condensed otsikoissa, Open Sans leipätekstissä, osoitteet laitteen monospace-fontilla; jokaisella painolla oma `@font-face`) ovat palvelimella itsellään (repossa `dns/public/fonts/`, @fontsource-paketeista; `build-public-page` kopioi ne kansioon `/srv/public-root/fonts/`), ja niiden lisenssitekstit ovat samassa kansiossa (`/fonts/LICENSE-*.txt`; Open Sans = SIL OFL 1.1, Roboto Condensed = Apache 2.0, molemmat sallivat kaupallisen käytön, kunhan lisenssiteksti seuraa tiedostoja), joten sivu ei lataa mitään ulkopuolelta eikä kävijöiden IP-osoitteet päädy kolmansille. CSP sallii vain sivun omat inline-tyylit ja -skriptit sekä omat fontit, joten ulkoisen resurssin lisääminen vaatii säännön muutoksen. Sivu on toistaiseksi `noindex` sekä pohjassa (meta) että Caddyn otsakkeessa. Otsikon `nxd<omain>.fi` pieni ja himmeä osa on sanaleikki DNS-vastauksesta NXDOMAIN ("nimeä ei ole"); palvelun nimi on `nxd.fi`.
+Fontit (Roboto Condensed otsikoissa, Open Sans leipätekstissä, osoitteet laitteen monospace-fontilla; jokaisella painolla oma `@font-face`) ovat palvelimella itsellään (repossa `server/public/fonts/`, @fontsource-paketeista; `build-public-page` kopioi ne kansioon `/srv/public-root/fonts/`), ja niiden lisenssitekstit ovat samassa kansiossa (`/fonts/LICENSE-*.txt`; Open Sans = SIL OFL 1.1, Roboto Condensed = Apache 2.0, molemmat sallivat kaupallisen käytön, kunhan lisenssiteksti seuraa tiedostoja), joten sivu ei lataa mitään ulkopuolelta eikä kävijöiden IP-osoitteet päädy kolmansille. CSP sallii vain sivun omat inline-tyylit ja -skriptit sekä omat fontit, joten ulkoisen resurssin lisääminen vaatii säännön muutoksen. Sivu on toistaiseksi `noindex` sekä pohjassa (meta) että Caddyn otsakkeessa. Otsikon `nxd<omain>.fi` pieni ja himmeä osa on sanaleikki DNS-vastauksesta NXDOMAIN ("nimeä ei ole"); palvelun nimi on `nxd.fi`.
 
 **Miten se toimii** -osio on sivun alaosassa ennen tietosuojaa (`<details>`, suomeksi ja englanniksi): esto, salaus (DoH/DoT), oma nimipalvelin, lasten SafeSearch, käytetyt listat kiitoksineen, ohjelmat lisensseineen ja lähdekoodilinkkeineen (Pi-hole EUPL-1.2, dnsdist GPL-2.0, Unbound BSD, Caddy Apache-2.0) sekä fonttien lisenssit (`/fonts/LICENSE-*.txt`), nimen alkuperä (NXDOMAIN; otsikossa pelkkä `nxd.fi`), DNS-eston rajat ja ohje, jos sivu ei aukea (estosivua ei ole, koska HTTPS-varmenne ei kelpaisi estetylle nimelle), ja huijaussivujen ilmoitus sähköpostilla (tarkistetaan käsin ennen estoa). Ohjelmat nimetään, koska Pi-holen EUPL-1.2 pitää myös verkkopalvelua levittämisenä ja vaatii lisenssin ja lähdekoodin sijainnin mainitsemisen; versioita ei kerrota. Kun estolistoja lisätään tai poistetaan, listaus päivitetään samalla.
 
@@ -546,31 +546,31 @@ Palvelimen asetukset ja skriptit versioidaan yksityisessä GitHub-repossa `nxd`.
 
 ### Rakenne
 
-- `dns/scripts/` → `/opt/nxd/dns/scripts` (omat skriptit)
+- `commands/` → `/opt/nxd/commands` (komentoskriptit)
 
 - `core/` → `/opt/nxd/core` ja `package.json` → `/opt/nxd/package.json` (TypeScript-ydin; `package.json` kertoo moduulityypin ja Node-pääversion)
 
-- `dns/caddy/`, `dns/dnsdist/`, `dns/unbound/`, `dns/ufw/`, `dns/ssh/` → vastaavat asetukset kansiossa `/etc`
+- `server/caddy/`, `server/dnsdist/`, `server/unbound/`, `server/ufw/`, `server/ssh/` → vastaavat asetukset kansiossa `/etc`
 
-- `dns/systemd/` → `/etc/systemd/system` (palvelujen ja ajastimien omat tiedostot)
+- `server/systemd/` → `/etc/systemd/system` (palvelujen ja ajastimien omat tiedostot)
 
-- `dns/system/` → sudoers-, logrotate- ja tmpfiles-tiedostot
+- `server/system/` → sudoers-, logrotate- ja tmpfiles-tiedostot
 
-- `dns/apt/` → `/etc/apt` (ulkoiset repot: dnsdistin PowerDNS- ja nodejsin NodeSource-lähde, avain, pinnaus ja unattended-sallinta)
+- `server/apt/` → `/etc/apt` (ulkoiset repot: dnsdistin PowerDNS- ja nodejsin NodeSource-lähde, avain, pinnaus ja unattended-sallinta)
 
-- `dns/cron/nxd` → `/etc/cron.d/nxd` (ajastukset; ne eivät ole enää rootin crontabissa)
+- `server/cron/nxd` → `/etc/cron.d/nxd` (ajastukset; ne eivät ole enää rootin crontabissa)
 
-- `dns/config.env`, `dns/backup-recipient.txt`, `dns/deploy.ts` → `/opt/nxd/dns/` (domain, varmuuskopion julkinen avain ja deploy-komennon lähde)
+- `server/config.env`, `server/backup-recipient.txt`, `server/deploy.ts` → `/opt/nxd/dns/` (domain, varmuuskopion julkinen avain ja deploy-komennon lähde)
 
-- `dns/manifest` ja `dns/links` kertovat, minne tiedostot menevät ja mitkä komentolinkit luodaan
+- `server/manifest` ja `server/links` kertovat, minne tiedostot menevät ja mitkä komentolinkit luodaan
 
-- `dns/deploy.ts` on `deploy`-komennon lähde (bash-versio `dns/deploy.sh` on poistettu; se on vain vanhojen commitien checkouteissa palautusta varten)
+- `server/deploy.ts` on `deploy`-komennon lähde (bash-versio `dns/deploy.sh` on poistettu; se on vain vanhojen commitien checkouteissa palautusta varten)
 
 ### Manifest ja linkit
 
-Jokainen manifestin rivi on muotoa `repo-polku|palvelimen polku|omistaja:ryhmä|oikeudet|jälkitoimi`. Kansion oikeuksina on `dir`. Jälkitoimi on `none`, `daemon-reload`, `ufw-reload`, `reload:<palvelu>` tai `restart:<palvelu>`; muita ovat `gravity`, `pihole-config` ja `apt-install:<paketti>` (`apt-get update` ja `apt-get install -y <paketti>`). Jälkitoimi gravity ajaa pihole -g (omat estolistat). Jälkitoimi `pihole-config` ajaa jokaiselle tiedoston `dns/pihole/settings` riville `pihole-FTL --config <avain> <arvo>`; deploy tarkistaa ensin rivien muodon. Systemd-tiedostoille `deploy` päättelee itse lataus- ja uudelleenkäynnistystoimet.
+Jokainen manifestin rivi on muotoa `repo-polku|palvelimen polku|omistaja:ryhmä|oikeudet|jälkitoimi`. Kansion oikeuksina on `dir`. Jälkitoimi on `none`, `daemon-reload`, `ufw-reload`, `reload:<palvelu>` tai `restart:<palvelu>`; muita ovat `gravity`, `pihole-config` ja `apt-install:<paketti>` (`apt-get update` ja `apt-get install -y <paketti>`). Jälkitoimi gravity ajaa pihole -g (omat estolistat). Jälkitoimi `pihole-config` ajaa jokaiselle tiedoston `server/pihole/settings` riville `pihole-FTL --config <avain> <arvo>`; deploy tarkistaa ensin rivien muodon. Systemd-tiedostoille `deploy` päättelee itse lataus- ja uudelleenkäynnistystoimet.
 
-Tiedosto `dns/links` listaa komentolinkit (`/usr/local/bin/<komento>|<kohde>`). `deploy` luo puuttuvat linkit ja poistaa linkit, joita ei ole listassa mutta jotka osoittavat kansioon `/opt/nxd/` (muut linkit säilyvät). Uusi komento tarvitsee siis skriptin lisäksi rivin linkkilistaan; uusi hallittu tiedosto tarvitsee rivin manifestiin.
+Tiedosto `server/links` listaa komentolinkit (`/usr/local/bin/<komento>|<kohde>`). `deploy` luo puuttuvat linkit ja poistaa linkit, joita ei ole listassa mutta jotka osoittavat kansioon `/opt/nxd/` (muut linkit säilyvät). Uusi komento tarvitsee siis skriptin lisäksi rivin linkkilistaan; uusi hallittu tiedosto tarvitsee rivin manifestiin.
 
 ### Mitä repossa ei ole
 
@@ -641,20 +641,28 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `commands` | komentolista |
 | `deploy [status\|dry-run\|<commit>]` | repon muutosten käyttöönotto palvelimelle (ks. Repo ja deploy) |
 
-Suoraan ajettavat skriptit: `sudo /opt/nxd/dns/scripts/system/ovh-dyn.ts` (DynHost heti) ja `sudo /opt/nxd/dns/scripts/system/safesearch-update.ts` (SafeSearch-IP:t heti).
+Suoraan ajettavat skriptit: `sudo /opt/nxd/commands/system/ovh-dyn.ts` (DynHost heti) ja `sudo /opt/nxd/commands/system/safesearch-update.ts` (SafeSearch-IP:t heti).
 
 **Kuukausihuolto:** `sudo apt update && sudo apt upgrade`, `update-caddy` (Caddy on pidossa), `sudo pihole -up`, lopuksi `check`. SSD:n kunto: `sudo smartctl -A /dev/sda` (Remaining laskee hitaasti, Reallocated pysyy 0:ssa).
 
 ## Tiedostot
 
-### Skriptit ja data (/opt/nxd/dns/)
+### Skriptit ja data (/opt/nxd/)
+
+Komennot (`/opt/nxd/commands/`):
+
+| Polku | Sisältö |
+|---|---|
+| `users/` | account-, käyttäjä-, profiili-, rate-limit-, rotate-, update- ja sync-skriptit, who-ecs, usage |
+| `checks/` | check, details, check-ports, reset-logs, why |
+| `system/` | varmuuskopiot, update-caddy, sync-dnsdist-cert, ovh-dyn.ts, trim-caddy-log, save-admin-log, file-check, live, ip-tag, commands, julkisen sivun skriptit (build-public-page, public-page, public-stats), safesearch-update |
+
+Asetukset ja data (`/opt/nxd/dns/`):
 
 | Polku | Sisältö |
 |---|---|
 | `config.env` | `DOMAIN` |
-| `scripts/users/` | account-, käyttäjä-, profiili-, rate-limit-, rotate-, update- ja sync-skriptit, who-ecs, usage |
-| `scripts/check/` | check, details, check-ports, reset-logs, why |
-| `scripts/system/` | varmuuskopiot, update-caddy, sync-dnsdist-cert, ovh-dyn.ts, trim-caddy-log, save-admin-log, file-check, live, ip-tag, commands, julkisen sivun skriptit ja pohja (build-public-page, public-page, public-stats), safesearch-update |
+| `public/public-page.template.html` | julkisen sivun pohja |
 | `data/users.lua` | profiilit (root:_dnsdist 640) |
 | `data/accounts.lua` | accountit (root 640, dnsdist ei lue) |
 | `data/limits.lua` | rajat (root:_dnsdist 640) |
@@ -705,6 +713,6 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/mnt/backup` | USB-levyn liitoskohta varmuuskopion ajaksi |
 | `/opt/nxd/core/`, `/opt/nxd/package.json` | TypeScript-ydin ja sen `package.json` (deploy kopioi reposta) |
 | `/opt/nxd/repo` | git-repon klooni (vain luku), josta deploy kopioi tiedostot |
-| `/etc/cron.d/nxd` | omat ajastukset (repossa dns/cron/nxd) |
+| `/etc/cron.d/nxd` | omat ajastukset (repossa server/cron/nxd) |
 | `/var/lib/nxd-deploy/, /var/log/nxd-deploy.log` | deployn tila (viimeisin commit, edelliset tiedostot) ja loki |
 | `/root/.ssh/nxd-deploy, /root/.ssh/config` | GitHubin deploy-avain (vain luku) ja sen käyttö |

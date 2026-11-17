@@ -1,12 +1,12 @@
-# Plan: dns/ in TypeScript, shared core
+# Plan: server/ in TypeScript, shared core
 
 Status: draft for owner review (2026-11-13). No code changed. This is a roadmap like `api-v1.md`, not a Planned-mode plan file: every step below is one later Planned task with its own plan file (`.agents/plans/`, sections checked by `check-plan.sh`), `verify-changes`, owner-approved commit and one `deploy`.
 
 ## Goal
 
-All code under `dns/` is TypeScript run by Node; no bash script remains in `dns/`. The reusable parts (validation, data files, Pi-hole access, running programs, output formatting) live in one shared core that the planned API (`docs/plans/api-v1.md`) and the web clients use later. Node becomes a required dependency on the server (`mini`, later the VPS) and on the owner's Mac.
+All code under `server/` and `commands/` is TypeScript run by Node; no bash script remains. The reusable parts (validation, data files, Pi-hole access, running programs, output formatting) live in one shared core that the planned API (`docs/plans/api-v1.md`) and the web clients use later. Node becomes a required dependency on the server (`mini`, later the VPS) and on the owner's Mac.
 
-Out of scope: dnsdist's Lua config (`dns/dnsdist/dnsdist.conf`) and the Lua data files it reads (`data/users.lua`, `accounts.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`) stay Lua; config files, the HTML template and the fonts stay as they are. Commands keep their names and their output.
+Out of scope: dnsdist's Lua config (`server/dnsdist/dnsdist.conf`) and the Lua data files it reads (`data/users.lua`, `accounts.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`) stay Lua; config files, the HTML template and the fonts stay as they are. Commands keep their names and their output.
 
 ## Facts this plan relies on
 
@@ -24,7 +24,7 @@ Verified this session (file read or command output):
 - nodejs.org (fetched 2026-11-13): v26 "Lithium" and v24 "Krypton" are LTS, v22 LTS, v20 EOL (2026-03-24), v27 Alpha. Type stripping is stable since v24.12.0 / v25.2.0 and on by default; it runs only erasable syntax (no `enum`, runtime `namespace`, parameter properties, import aliases), ignores `tsconfig.json`, refuses `.ts` under `node_modules`, and decides ESM/CJS like `.js` (`"type": "module"` in the nearest `package.json`). Recommended `tsconfig`: TypeScript ≥ 5.8, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `module: nodenext`, `noEmit`.
 - `node:sqlite` is stability 1.2 "Release candidate" in the v26 docs.
 - S0 CHECK results on the Mac (Node v26.13.1, 2026-11-13): `node --check file.ts` accepts `.ts`; `node --test` discovers `tests/**/*.test.ts` with no flags; a `.ts` entry reached through a symlink runs with type stripping; a standalone `.mts` in `/tmp` without `package.json` runs. Shebang: `/usr/bin/node` does NOT exist on the Mac (fnm install) → entry points use `#!/usr/bin/env node`, which works on both Mac fnm and the server's `/usr/bin/node`.
-- `node --check` on `.mts` uses module-syntax detection (verified S10, 2026-11-16, Node 26.13.1): a `.mts` with `import`/`export` passes with types stripped; an import-less `.mts` is routed to the CJS syntax check and fails on type annotations. `deploy.sh:59` globs `*.ts` only, so `.mts` is already skipped — S11 kept that glob (`deploy.ts` checks `*.ts` only; `collect-evidence.mts` stays covered by its own standalone checks). `tsconfig`/`eslint` `*.ts` globs do not match `.mts` either (`dns/**/*.mts` added to `include`, `files: ['**/*.ts', '**/*.mts']` in `eslint.config.js`).
+- `node --check` on `.mts` uses module-syntax detection (verified S10, 2026-11-16, Node 26.13.1): a `.mts` with `import`/`export` passes with types stripped; an import-less `.mts` is routed to the CJS syntax check and fails on type annotations. `deploy.sh:59` globs `*.ts` only, so `.mts` is already skipped — S11 kept that glob (`deploy.ts` checks `*.ts` only; `collect-evidence.mts` stays covered by its own standalone checks). `tsconfig`/`eslint` `*.ts` globs do not match `.mts` either (`commands/**/*.mts` added to `include`, `files: ['**/*.ts', '**/*.mts']` in `eslint.config.js`).
 
 Unsure (to check in the step that needs it):
 
@@ -42,7 +42,7 @@ TS target keeps the path with `.ts` (so `dns/links` changes only the extension);
 
 | Script | Lines | Called by | TS target | Notes |
 |---|---|---|---|---|
-| `deploy.sh` | 137 | `links:77`, owner | `dns/deploy.ts` | migrated in S11 — `deploy.ts` is live; `deploy.sh` was deleted at S12 and exists only inside pre-S11 commits' checkouts (the `deploy <commit>` rollback path runs it from there). Keeps status/dry-run/commit modes, manifest/links formats, `prev` restore, linters. New: `node --check` instead of `bash -n`, Node major check, `apt-install:<pkg>` action, delete-with-backup for dir entries, removal of stale links (Q13, Q14). Re-exec of the fetched version becomes a child `node` run of the repo's `deploy.ts`; a checked-out pre-TS commit has only `deploy.sh` (see Limits). |
+| `deploy.sh` | 137 | `links:77`, owner | `server/deploy.ts` | migrated in S11 — `deploy.ts` is live; `deploy.sh` was deleted at S12 and exists only inside pre-S11 commits' checkouts (the `deploy <commit>` rollback path runs it from there). Keeps status/dry-run/commit modes, manifest/links formats, `prev` restore, linters. New: `node --check` instead of `bash -n`, Node major check, `apt-install:<pkg>` action, delete-with-backup for dir entries, removal of stale links (Q13, Q14). Re-exec of the fetched version becomes a child `node` run of the repo's `deploy.ts`; a checked-out pre-TS commit has only `deploy.sh` (see Limits). |
 
 ### dns/scripts/lib (all become core except `live-sec.inc`; none keeps a CLI)
 
@@ -58,7 +58,7 @@ TS target keeps the path with `.ts` (so `dns/links` changes only the extension);
 | `check-extra.inc` | 41 | check | `core/checks/probes.ts` (DoH/DoT/DNS/DNSSEC probes, updates, listening ports, Caddy log window) |
 | `check-extra2.inc` | 2 | check | `core/checks/machine.ts` |
 | `check-doh-path.sh` | 3 | check (`links:47`) | `core/users/users.ts` |
-| `live-sec.inc` | 35 | live | `dns/scripts/system/live.ts` (stream part) |
+| `live-sec.inc` | 35 | live | `commands/system/live.ts` (stream part) |
 
 ### dns/scripts/users
 
@@ -110,7 +110,7 @@ TS target keeps the path with `.ts` (so `dns/links` changes only the extension);
 | `backup-disk.sh` | 18 | `backup-disk`, `backup-disk.service:6` | mount/umount in `finally` plus SIGTERM/SIGINT handlers (Node does not run `finally` on a signal by default) |
 | `backup-infra.sh` | 49 | `backup-infra` | same path list; `tar` → `age`/`gpg` piped child to child; gpg prompts on the tty as now |
 | `build-public-page.sh` | 65 | `build-public-page` | template string replace instead of awk; template stays |
-| `collect-evidence.sh` | 75 | Mac copy → `sudo bash /tmp/...` | `dns/scripts/system/collect-evidence.mts`, standalone: no imports from core (the server's copy is untrusted). Reaches the server with the `dns/scripts/` dir entry like today, but has no link and the Mac copy is the one run (Q18) |
+| `collect-evidence.sh` | 75 | Mac copy → `sudo bash /tmp/...` | `commands/system/collect-evidence.mts`, standalone: no imports from core (the server's copy is untrusted). Reaches the server with the `commands/` dir entry like today, but has no link and the Mac copy is the one run (Q18) |
 | `commands.sh` | 100 | `commands` | text unchanged |
 | `file-check.sh` | 42 | `file-check`, check, details, `save-admin-log.service:7` | `FC_DIR`/`FC_PATHS` env overrides (`file-check.sh:3-4`) become test-only parameters, not env (env must not steer a root tool) |
 | `ip-tag.sh` | 19 | live (awk `getline`) | `core/checks/iptag.ts` (cached, in process) |
@@ -119,7 +119,7 @@ TS target keeps the path with `.ts` (so `dns/links` changes only the extension);
 | `public-page.sh` | 21 | `public-page` (binding unsure) | – |
 | `public-page.template.html` | 649 | build-public-page | unchanged (not a script) |
 | `public-stats.sh` | 26 | cron `nxd:9` | dnsdist/stats |
-| `restore-test.sh` | 122 | Mac, owner | `restore-test.ts`, run as `fnm exec --using=.node-version -- node ~/nxd/dns/scripts/system/restore-test.ts …`; consumer citations updated to the TS lines |
+| `restore-test.sh` | 122 | Mac, owner | `restore-test.ts`, run as `fnm exec --using=.node-version -- node ~/nxd/commands/system/restore-test.ts …`; consumer citations updated to the TS lines |
 | `safesearch-update.sh` | 30 | cron `nxd:5` | dnsdist/safesearch; same sorted output so file-check stays quiet |
 | `save-admin-log.sh` | 8 | `save-admin-log.service:6` | journalctl via execFile, append to auth.log |
 | `sync-dnsdist-cert.sh` | 13 | `sync-dnsdist-cert`, cron `nxd:1` | dnsdist restart (existing behavior) |
@@ -130,11 +130,11 @@ TS target keeps the path with `.ts` (so `dns/links` changes only the extension);
 
 ### Non-script files that change with the scripts
 
-`dns/links` (targets `.ts`; every `*.sh`/`*.inc` link name, `links:33` and `links:40-72`, dropped at the end), `dns/cron/nxd` (paths), `dns/systemd/backup-disk.service`, `dns/systemd/save-admin-log.service`, `dns/manifest` (core, `package.json`, Node apt files), `dns/caddy/public-root.caddy:23` (comment names `public-stats.sh`).
+`server/links` (targets `.ts`; every `*.sh`/`*.inc` link name, `links:33` and `links:40-72`, dropped at the end), `server/cron/nxd` (paths), `server/systemd/backup-disk.service`, `server/systemd/save-admin-log.service`, `server/manifest` (core, `package.json`, Node apt files), `server/caddy/public-root.caddy:23` (comment names `public-stats.sh`).
 
 ## Core layout
 
-Location is Q2. Shown as repo-root `core/`, deployed to `/opt/nxd/core/` so relative imports from `/opt/nxd/dns/scripts/**` resolve the same way as in the repo.
+Location is Q2. Shown as repo-root `core/`, deployed to `/opt/nxd/core/` so relative imports from `/opt/nxd/commands/**` resolve the same way as in the repo.
 
 ```
 package.json          "type": "module", "engines": {"node": "26.x"}, devDependencies only (Q8); deployed to /opt/nxd/package.json
@@ -172,11 +172,11 @@ core/
   profiles/
     mobileconfig.ts   mobileconfig render + openssl smime sign, uuid state
   checks/             since, gravity, ports, probes, machine, files (file-check), iptag, backup status
-dns/scripts/**/X.ts   thin entry points: #!/usr/bin/env node, guard, elevate, parse args, call core, print
-dns/deploy.ts
+commands/**/X.ts   thin entry points: #!/usr/bin/env node, guard, elevate, parse args, call core, print
+server/deploy.ts
 ```
 
-Rules for root code (everything under `core/` and `dns/`):
+Rules for root code (everything under `core/`, `commands/` and `server/`):
 
 - Only `node:` built-ins at run time; no `node_modules` on the server; no `npm` on the server.
 - External programs only through `core/runtime/exec.ts`: `execFile`/`spawn` with an argv array and `shell: false`; ✗`exec`, `execSync`, `shell: true`, string commands, `bash -c`, `sh -c`. Input validated in `core/pure/validate.ts` before it reaches argv, SQL or a path.
@@ -219,7 +219,7 @@ stream(argv: string[], opts: StreamOptions): StreamHandle
 
 | Where | How (recommended, Q3–Q6) | Pin |
 |---|---|---|
-| Server, normal | NodeSource apt repo for one major, files in the repo like dnsdist: `dns/apt/nodejs.list` (`node_26.x nodistro`), `dns/apt/nodejs.pref` (`Pin: origin deb.nodesource.com`, priority 600 — origin pin, not `version 26.*`, so a future Debian 26.x cannot tie/win; decided at S1a), `dns/apt/53unattended-nodejs` (`site=deb.nodesource.com,component=main`), the public key `dns/apt/nodesource-pub.asc` (fingerprint `6F71…E0B4`, verified against the repo's `InRelease` at S1a) | major by repo + pref; patch updates by unattended-upgrades |
+| Server, normal | NodeSource apt repo for one major, files in the repo like dnsdist: `server/apt/nodejs.list` (`node_26.x nodistro`), `server/apt/nodejs.pref` (`Pin: origin deb.nodesource.com`, priority 600 — origin pin, not `version 26.*`, so a future Debian 26.x cannot tie/win; decided at S1a), `server/apt/53unattended-nodejs` (`site=deb.nodesource.com,component=main`), the public key `server/apt/nodesource-pub.asc` (fingerprint `6F71…E0B4`, verified against the repo's `InRelease` at S1a) | major by repo + pref; patch updates by unattended-upgrades |
 | Server, deploy check | `deploy.ts` (and `node --version` in the bash deploy from S1b on) refuses when the major differs from `package.json` engines | |
 | Every script | `core/runtime/node.ts` guard at start | |
 | Mac | fnm (installed with `brew install fnm`), version from the repo `.node-version`; interactive shells via `fnm env`, non-interactive runs via `fnm exec --using=.node-version -- node <file>` | `.node-version` |
@@ -230,8 +230,8 @@ The major appears in 5 places (apt list, engines, `.node-version`, `core/runtime
 Fresh server (before any TS tool can run, so typed by the owner as in `05-recovery.md:65` today):
 
 1. `apt install git` (+ the existing package list), clone the repo to `/opt/nxd/repo`.
-2. Install the key, list and pref from the clone by hand (`install -m 644 /opt/nxd/repo/dns/apt/<file> <target>`), check the key fingerprint, `apt-get update`, `apt-get install nodejs`.
-3. `sudo node /opt/nxd/repo/dns/deploy.ts` (no `deploy` link yet); from then on `deploy`.
+2. Install the key, list and pref from the clone by hand (`install -m 644 /opt/nxd/repo/server/apt/<file> <target>`), check the key fingerprint, `apt-get update`, `apt-get install nodejs`.
+3. `sudo node /opt/nxd/repo/server/deploy.ts` (no `deploy` link yet); from then on `deploy`.
 
 Restore from backup: Node is installed (steps 1–2 above) before `cp -a etc … /`, because the restored `/etc/cron.d/nxd` runs TS every minute. The apt repo dirs are already in the backup list (S-1), so backups from then on carry them.
 
@@ -239,7 +239,7 @@ Mac fresh (Mac lost): `brew install fnm`, clone the repo, `fnm install` in the r
 
 ## Deploy, backup and restore without bash
 
-- **Deploy**: `deploy.ts` runs as root through `core/runtime/elevate.ts`, keeps the manifest and links formats, the `prev` snapshot and the automatic restore on a failed linter. Checks before copying: `node --check` on every `.ts` under `dns/` and `core/` (pending the CHECK above), `visudo -cf`, list and Pi-hole settings patterns (`deploy.sh:70-79`), Node major. New (Q13, Q14): a dir entry deletes files that left the repo, after copying them to `prev`; symlinks in `/usr/local/{bin,sbin}` that point into `/opt/nxd/` and are not in `dns/links` are removed and each one printed; `apt-install:<pkg>` action. Every removal is printed before the `(y/n)` prompt (ACTION-SAFE).
+- **Deploy**: `deploy.ts` runs as root through `core/runtime/elevate.ts`, keeps the manifest and links formats, the `prev` snapshot and the automatic restore on a failed linter. Checks before copying: `node --check` on every `.ts` under `server/`, `commands/` and `core/` (pending the CHECK above), `visudo -cf`, list and Pi-hole settings patterns (`deploy.sh:70-79`), Node major. New (Q13, Q14): a dir entry deletes files that left the repo, after copying them to `prev`; symlinks in `/usr/local/{bin,sbin}` that point into `/opt/nxd/` and are not in `server/links` are removed and each one printed; `apt-install:<pkg>` action. Every removal is printed before the `(y/n)` prompt (ACTION-SAFE).
 - **Switch-over (S11)**: commit adds `deploy.ts`, a manifest file row installing it to `/opt/nxd/dns/deploy.ts`, and points `links:77` at the deployed copy while `deploy.sh` still exists — the clone path would dangle whenever a pre-S11 commit is checked out. The owner runs `deploy` once: bash deploy copies, then repoints the link at its end (`deploy.sh:132`). `deploy status` afterwards runs the TS version. `deploy.sh` was removed in S12 by the TS deploy — it now exists only inside pre-S11 commits.
 - **Backup**: `backup-infra.ts` (manual gpg, automatic age) and `backup-disk.ts` (mount, run, prune > 7 days, `backup.status`) keep paths, file names, status file formats (`backup.status`, `manual-backup.status`) and the "passphrase only at gpg's prompt" rule. Pipes are child-to-child streams (`tar` stdout → `age`/`gpg` stdin), no shell.
 - **Restore test**: `restore-test.ts` on the Mac, same PASS/FAIL/INFO lines and consumer citations, migrated in the same step as backup-infra (Repo checklist coupling).
@@ -248,7 +248,7 @@ Mac fresh (Mac lost): `brew install fnm`, clone the repo, `fnm install` in the r
 ## Tests
 
 - Runner: `node --test` (built in). Type check: `npx tsc --noEmit` with `typescript` and `@types/node` as devDependencies on the Mac only (Q8). Both are new lines in `docs/ki/conventions.md` → Local checks.
-- Placement: tests must not be deployed (the `dns/scripts/` dir entry copies everything), so not next to the entry points (Q21).
+- Placement: tests must not be deployed (the `commands/` dir entry copies everything), so not next to the entry points (Q21).
 - Unit tests for `core/pure` and the lua data modules (`core/{accounts,users,dnsdist}`) against invented fixtures (`a3f9c1_liisa` style); writers are tested for exact line format and file mode.
 - Command tests: each entry point runs against a temp-dir context with the injectable runner from `core/runtime/exec.ts`, which records every argv and returns canned output; expected output strings cite the bash line that produced them (SOURCE-BOUND), so the TS version matches today's output. Citations name the commit as well (`<hash>:dns/scripts/…:<line>`, the last commit before the script's step), so they stay checkable with `git show` after S12 deletes the bash files.
 - Workflow TESTS rule unchanged: writes only in a temp copy, `git status --short` before and after, `TZ` pinned in tests (`date -d "N days ago"` math in stats/usage).
@@ -291,10 +291,10 @@ Docs for each step go into that step's commit (KI module first, then owner docs 
 
 | File | Change | Step |
 |---|---|---|
-| `docs/ki/conventions.md` | Project: `dns/` = TypeScript (Node 26) + Lua + config; core as shared code. Rules: execFile-only rule, no runtime deps, secrets not in argv/env. Local checks: `npm ci`, `npx tsc --noEmit`, `node --test`, `node --check`; drop `bash -n`/`shellcheck` at S12; Never run: `deploy.ts` and entry points as before. Threat model: replace the `set -e` line with the TS error convention. Repo checklist: rename `commands.sh`/`backup-infra.sh`/`restore-test.sh` lines; add Node major (5 places), `users.lua` line format shared by core writer, dnsdist parser and remaining bash readers, file-check first line read by check, sbin link kept while a bash caller exists, tests outside deployed dirs, standalone `collect-evidence.mts` imports nothing | S0, then each step |
+| `docs/ki/conventions.md` | Project: `server/` + `commands/` = TypeScript (Node 26) + Lua + config; core as shared code. Rules: execFile-only rule, no runtime deps, secrets not in argv/env. Local checks: `npm ci`, `npx tsc --noEmit`, `node --test`, `node --check`; drop `bash -n`/`shellcheck` at S12; Never run: `deploy.ts` and entry points as before. Threat model: replace the `set -e` line with the TS error convention. Repo checklist: rename `commands.sh`/`backup-infra.sh`/`restore-test.sh` lines; add Node major (5 places), `users.lua` line format shared by core writer, dnsdist parser and remaining bash readers, file-check first line read by check, sbin link kept while a bash caller exists, tests outside deployed dirs, standalone `collect-evidence.mts` imports nothing | S0, then each step |
 | `docs/ki/dns/06-conventions.md` | rewrite: TS entry point shape, elevation, validation in `core/pure/validate.ts`, registration (manifest/links, exec bit, shebang), Mac-side exceptions | S2, S10, S12 |
 | `docs/ki/dns/04-operations-and-deploy.md` | deploy engine, package sources (NodeSource), schedules table paths, backup, runbook §4 (Node first) | S1a, S1b, S3, S4a–S4e, S9, S11 |
-| `docs/ki/dns/05-monitoring-and-cli.md`, `01`, `02`, `03`, `README.md` | `related_files` and script paths (lines with `.sh`, `.inc` or `bash`: 26, 1, 15, 6, 1); `05` line 81 also says collect-evidence is never deployed, which is wrong today (`dns/manifest:2` copies all of `dns/scripts/`) → corrected in S10 | per step |
+| `docs/ki/dns/05-monitoring-and-cli.md`, `01`, `02`, `03`, `README.md` | `related_files` and script paths (lines with `.sh`, `.inc` or `bash`: 26, 1, 15, 6, 1); `05` line 81 also says collect-evidence is never deployed, which is wrong today (`server/manifest:3` copies all of `commands/`) → corrected in S10 | per step |
 | new `docs/ki/core/` (or in dns, Q20) + `docs/ki/README.md` | core modules, rules for root code | S0 |
 | `docs/plans/api-v1.md` | `api-ctl` becomes TS calling core directly; "validated again in bash" → core; open question 4 answered here | S0 |
 | `~/agent-setup/skills/scan-infra/SKILL.md` | `*.sh`/`deploy.sh`/`bash -n` → TS files, execFile rule | S12 |
@@ -311,7 +311,7 @@ Owner docs stay Finnish (`docs/ki/conventions.md` → Owner docs).
 
 - Rollback to a commit from before S11 runs that commit's `deploy.sh` with bash; bash stays installed on Debian anyway, but "no bash" holds only for the current tree, not for old commits.
 - `collect-evidence` trusts the server's `node` binary, as it trusts the server's `bash` today; `dpkg --verify` inside it covers the `nodejs` package files.
-- `~/agent-setup/scripts/*.sh` (agent tooling, Stop hook) and owner-side shell config (e.g. `~/.bashrc`, `home/markus/test-dot.sh` in the backup list) are outside `dns/`; this plan does not touch them (Q1).
+- `~/agent-setup/scripts/*.sh` (agent tooling, Stop hook) and owner-side shell config (e.g. `~/.bashrc`, `home/markus/test-dot.sh` in the backup list) are outside `server/`; this plan does not touch them (Q1).
 - Lua data files stay Lua; moving them to JSON (for the API) needs dnsdist.conf changes and is not part of this plan.
 - Byte-identical output is checked by tests against the bash source and by the owner on the server; a difference the tests do not cover shows only in use.
 - NodeSource is a third party in the server's apt trust chain (as PowerDNS is for dnsdist).

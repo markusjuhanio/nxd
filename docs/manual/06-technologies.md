@@ -24,7 +24,7 @@ Esimerkeissä julkiset IP-osoitteet ovat dokumentaatioon varattuja (`203.0.113.x
 | NAT ja DynHost | kodin reititin ja OVH |
 | Palomuuri | ufw |
 | WireGuard | ylläpitoyhteys |
-| TypeScript, Node.js | jaettu `core/`-ydin — pohja uudelle dns/-toteutukselle |
+| TypeScript, Node.js | jaettu `core/`-ydin — pohja uudelle server/-toteutukselle |
 | systemd, journald, oikeudet | koneen palvelut ja lokit |
 
 ## Verkon perusteet: IP, portti, TCP ja UDP
@@ -488,7 +488,7 @@ Muutoksen jälkeen `sudo systemctl daemon-reload` lukee tiedostot uudelleen.
 └─ minuutti 40
 ```
 
-cron ajaa komennot suppealla `PATH`-muuttujalla (`/usr/bin:/bin`), joten esimerkiksi `/usr/local/bin`-kansion ohjelmat (pihole) kirjoitetaan koko polulla; muuten ajo epäonnistuu hiljaa. Kellonajat ovat palvelimen paikallista aikaa. Ajastukset ovat repossa (`dns/cron/nxd`), ja deploy vie ne paikalleen.
+cron ajaa komennot suppealla `PATH`-muuttujalla (`/usr/bin:/bin`), joten esimerkiksi `/usr/local/bin`-kansion ohjelmat (pihole) kirjoitetaan koko polulla; muuten ajo epäonnistuu hiljaa. Kellonajat ovat palvelimen paikallista aikaa. Ajastukset ovat repossa (`server/cron/nxd`), ja deploy vie ne paikalleen.
 
 **Paketit ja ulkopuoliset repot.** Ohjelmat asennetaan apt:lla Debianin repoista, joihin tietoturvapäivitykset tulevat automaattisesti. Jos Debianin versio on liian vanha, käytetään valmistajan omaa repoa (dnsdist: PowerDNS; Node.js: NodeSource). Siihen tarvitaan kolme asiaa:
 
@@ -498,9 +498,9 @@ cron ajaa komennot suppealla `PATH`-muuttujalla (`/usr/bin:/bin`), joten esimerk
 | lähde | `/etc/apt/sources.list.d/dnsdist-21.list` (`signed-by=` sitoo lähteen avaimeen) | mistä paketit haetaan |
 | pinnaus | `/etc/apt/preferences.d/dnsdist-21` (`Pin-Priority: 600`) | kun sama paketti on kahdessa repossa, korkeampi prioriteetti voittaa (Debianin oletus on 500), joten apt ottaa dnsdistin valmistajalta |
 
-`apt-cache policy dnsdist` näyttää asennetun version, ehdokkaan ja repojen prioriteetit. unattended-upgrades asentaa oletuksena vain Debianin omat päivitykset; valmistajan repo pitää sallia erikseen (`/etc/apt/apt.conf.d/52unattended-dnsdist`), muuten sen tietoturvakorjaukset jäävät asentumatta. Lähde, pinnaus ja unattended-sallinta ovat repossa kansiossa `dns/apt/`.
+`apt-cache policy dnsdist` näyttää asennetun version, ehdokkaan ja repojen prioriteetit. unattended-upgrades asentaa oletuksena vain Debianin omat päivitykset; valmistajan repo pitää sallia erikseen (`/etc/apt/apt.conf.d/52unattended-dnsdist`), muuten sen tietoturvakorjaukset jäävät asentumatta. Lähde, pinnaus ja unattended-sallinta ovat repossa kansiossa `server/apt/`.
 
-Node.js 26 (TypeScript-ydin) asentuu NodeSourcen omasta reposta (`node_26.x`, suite `nodistro`): lähde `dns/apt/nodejs.list`, pinnaus `nodejs.pref` (isäntänimi `deb.nodesource.com`, prioriteetti 600) ja julkinen avain `nodesource-pub.asc` ovat repossa, samoin automaattisten päivitysten sallinta `53unattended-nodejs` (`site=deb.nodesource.com`). Debianin oma nodejs ohitetaan juuri tällä pinnauksella.
+Node.js 26 (TypeScript-ydin) asentuu NodeSourcen omasta reposta (`node_26.x`, suite `nodistro`): lähde `server/apt/nodejs.list`, pinnaus `nodejs.pref` (isäntänimi `deb.nodesource.com`, prioriteetti 600) ja julkinen avain `nodesource-pub.asc` ovat repossa, samoin automaattisten päivitysten sallinta `53unattended-nodejs` (`site=deb.nodesource.com`). Debianin oma nodejs ohitetaan juuri tällä pinnauksella.
 
 Hyödyllisiä lokikomentoja:
 
@@ -567,14 +567,14 @@ Repon tiedostoissa oikeudet ja omistajat on kirjattu manifestiin, ja `deploy` as
 
 ## TypeScript-ydin (core/)
 
-Uudessa toteutuksessa dns/-skriptit kirjoitetaan TypeScriptiksi ja ajetaan Node.js:llä; kansiossa `core/` on niiden yhteinen koodi, jota API ja web-asiakkaat voivat myöhemmin käyttää. Palvelimelle on asennettu Node.js 26 NodeSource-reposta (ks. Paketit ja ulkopuoliset repot). Kaksi sen tärkeintä osaa:
+Uudessa toteutuksessa server/-skriptit kirjoitetaan TypeScriptiksi ja ajetaan Node.js:llä; kansiossa `core/` on niiden yhteinen koodi, jota API ja web-asiakkaat voivat myöhemmin käyttää. Palvelimelle on asennettu Node.js 26 NodeSource-reposta (ks. Paketit ja ulkopuoliset repot). Kaksi sen tärkeintä osaa:
 
 | Tiedosto | Tehtävä |
 |---|---|
 | `core/runtime/exec.ts` | ainoa tapa käynnistää ulkoisia komentoja: argv-taulukko ilman shelliä; salaisuudet menevät lapsiprosessin stdin:iin, eivät argv:iin eivätkä ympäristömuuttujiin |
 | `core/pure/validate.ts` | ainoa paikka syötteen tarkistukselle; samat säännöt kuin alkuperäisissä bash-versioissa, jotta skriptit, API ja asiakkaat eivät pääse eriytymään |
 
-`dns/scripts/users/`-, `system/`- ja `check/`-kansioiden komentojen varsinainen logiikka on `core/`-kansioissa (`accounts/`, `users/`, `profiles/`, `dnsdist/`, `pihole/`, `system/` ja `checks/`); itse skriptitiedostot ovat niihin delegoivia kuoria.
+`commands/users/`-, `system/`- ja `checks/`-kansioiden komentojen varsinainen logiikka on `core/`-kansioissa (`accounts/`, `users/`, `profiles/`, `dnsdist/`, `pihole/`, `system/` ja `checks/`); itse skriptitiedostot ovat niihin delegoivia kuoria.
 
 **exec.ts.** Salaisuus ei koskaan näy komentorivillä — `ps` näyttäisi sen kaikille koneen käyttäjille:
 

@@ -1,4 +1,4 @@
-// core/runtime/config.ts — parse KEY=VALUE env files. Consumers: dns/config.env
+// core/runtime/config.ts — parse KEY=VALUE env files. Consumers: server/config.env
 // (DOMAIN=...), /etc/ovh-dynhost.env and /etc/caddy/ovh.env; the subset
 // below covers what those files use.
 

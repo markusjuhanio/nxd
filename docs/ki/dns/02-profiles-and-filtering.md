@@ -4,38 +4,38 @@ domain: dns
 category: data-model
 tags: [profiles, users, accounts, ecs, blocklists, safesearch]
 related_files:
-  - dns/scripts/users/add-account.ts
+  - commands/users/add-account.ts
   - core/accounts/add-account.ts
-  - dns/scripts/users/add-user.ts
+  - commands/users/add-user.ts
   - core/users/add-user.ts
-  - dns/scripts/users/add-profile.ts
+  - commands/users/add-profile.ts
   - core/users/add-profile.ts
-  - dns/scripts/users/del-profile.ts
+  - commands/users/del-profile.ts
   - core/users/del-profile.ts
-  - dns/scripts/users/del-user.ts
+  - commands/users/del-user.ts
   - core/users/del-user.ts
-  - dns/scripts/users/rotate-doh-path.ts
+  - commands/users/rotate-doh-path.ts
   - core/users/rotate-doh-path.ts
-  - dns/scripts/users/rotate-dot-name.ts
+  - commands/users/rotate-dot-name.ts
   - core/users/rotate-dot-name.ts
-  - dns/scripts/users/rotate-download-path.ts
+  - commands/users/rotate-download-path.ts
   - core/users/rotate-download-path.ts
-  - dns/scripts/users/sync-pihole-clients.ts
+  - commands/users/sync-pihole-clients.ts
   - core/pihole/sync-pihole-clients.ts
-  - dns/scripts/system/safesearch-update.ts
+  - commands/system/safesearch-update.ts
   - core/system/safesearch-update.ts
   - core/pihole/api.ts
   - core/pihole/reload.ts
   - core/pihole/own-domains.ts
-  - dns/scripts/users/allow-domain.ts
+  - commands/users/allow-domain.ts
   - core/pihole/allow-domain.ts
-  - dns/scripts/users/deny-domain.ts
+  - commands/users/deny-domain.ts
   - core/pihole/deny-domain.ts
-  - dns/scripts/users/del-domain.ts
+  - commands/users/del-domain.ts
   - core/pihole/del-domain.ts
-  - dns/scripts/users/del-account.ts
+  - commands/users/del-account.ts
   - core/accounts/del-account.ts
-  - dns/scripts/users/show-domains.ts
+  - commands/users/show-domains.ts
   - core/pihole/show-domains.ts
 ---
 
@@ -70,7 +70,7 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 | **Pi-hole Client** | Entry in `gravity.db` | Binds synthetic ECS IP to group, telemetry, and rules. |
 | **iOS Profile UUID** | `data/profiles/<user>-<profile>.uuid` | Stable UUID ensuring device profile overwrites. |
 | **PayloadScope** | `System` (macOS 26+) | Required for macOS 26+ to accept DNS profiles; enforces system-wide DNS settings. |
-| **AllowFailover** | `kids` key left out, others true (in `DNSSettings`) | iOS/macOS 26+: when the server is unreachable the device may use the network's DNS (no filtering). Off for kids: the key is omitted, because an explicit `false` showed "yes" in iOS 26 settings while a missing key showed "no" (checked on a device 2026-11-06). Older versions ignore it; takes effect on reinstall (`dns/scripts/users/update-profile.ts`). |
+| **AllowFailover** | `kids` key left out, others true (in `DNSSettings`) | iOS/macOS 26+: when the server is unreachable the device may use the network's DNS (no filtering). Off for kids: the key is omitted, because an explicit `false` showed "yes" in iOS 26 settings while a missing key showed "no" (checked on a device 2026-11-06). Older versions ignore it; takes effect on reinstall (`commands/users/update-profile.ts`). |
 
 ### Entropy & Virtual Subnet Allocation (`10.X.Y.Z`)
 - **Token Entropy**: Generated via `openssl rand -hex 8` ($2^{64}$ permutations). Brute-force thwarted by Caddy immediate `abort` and ufw rate limiting.
@@ -142,4 +142,4 @@ Implemented inside **dnsdist** (`safesearch.lua`) via `DNSAction.Spoof` to elimi
 | DuckDuckGo (`duckduckgo.com`) | `safe.duckduckgo.com` | Resolved A/AAAA destination IPs |
 | YouTube (`www`, `m`, `youtubei-api`, `nocookie`) | `restrict.youtube.com` | Resolved A/AAAA destination IPs |
 
-- **Updater Daemon**: [`dns/scripts/system/safesearch-update.ts`](../../../dns/scripts/system/safesearch-update.ts) runs hourly at `:17` via cron. Queries local unbound instance for target A/AAAA IPs and writes atomically to `data/safesearch.lua` (addresses sorted; the file is replaced only when they change, so `file-check` stays quiet). Retains existing records if upstream resolution fails.
+- **Updater Daemon**: [`commands/system/safesearch-update.ts`](../../../commands/system/safesearch-update.ts) runs hourly at `:17` via cron. Queries local unbound instance for target A/AAAA IPs and writes atomically to `data/safesearch.lua` (addresses sorted; the file is replaced only when they change, so `file-check` stays quiet). Retains existing records if upstream resolution fails.

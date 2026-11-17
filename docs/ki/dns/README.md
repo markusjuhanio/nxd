@@ -4,9 +4,9 @@ domain: dns
 category: overview
 tags: [dns, doh, dot, pihole, dnsdist, caddy, unbound]
 related_files:
-  - dns/config.env
-  - dns/manifest
-  - dns/links
+  - server/config.env
+  - server/manifest
+  - server/links
 invariants:
   host: mini (192.168.0.99)
   wan_fqdn: dns.nxd.fi

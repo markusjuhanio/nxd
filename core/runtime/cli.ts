@@ -1,7 +1,7 @@
 import type { Readable } from 'node:stream';
 
-// core/runtime/cli.ts — the entry-point convention every dns/scripts/*.ts command
-// copies (docs/plans/ts-core.md → core layout):
+// core/runtime/cli.ts — the entry-point convention every commands/**/*.ts
+// file copies (docs/plans/ts-core.md → core layout):
 //
 //   if (isMainModule(import.meta.url)) {
 //     await runEntry({ needsRoot: true, main });
@@ -110,7 +110,7 @@ export const confirmPartial = async (
   return YES_RE.test(line) ? 'yes' : 'no';
 };
 
-// argv[1] may be a symlink (/usr/local/bin/x → /opt/nxd/dns/scripts/…/x.ts);
+// argv[1] may be a symlink (/usr/local/bin/x → /opt/nxd/commands/…/x.ts);
 // compare realpaths so both invocation forms count as "the main module".
 export const isMainModule = (moduleUrl: string): boolean => {
   const entry = process.argv.at(1);

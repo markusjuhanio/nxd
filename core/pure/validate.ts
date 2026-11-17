@@ -1,4 +1,4 @@
-// Name and value validation shared by dns/ commands, the API and the clients.
+// Name and value validation shared by commands/, the API and the clients.
 // Every pattern cites the bash line it ports (ts-core plan → core/pure).
 // Pure: no node: imports — safe for the browser clients and the API.
 

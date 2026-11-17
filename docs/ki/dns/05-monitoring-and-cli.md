@@ -4,16 +4,16 @@ domain: dns
 category: cli-and-monitoring
 tags: [monitoring, cli, troubleshooting, check, live, details, usage]
 related_files:
-  - dns/links
-  - dns/scripts/check/check-all.ts
+  - server/links
+  - commands/checks/check-all.ts
   - core/checks/check-all.ts
-  - dns/scripts/check/check-details.ts
+  - commands/checks/check-details.ts
   - core/checks/check-details.ts
-  - dns/scripts/check/check-ports.ts
+  - commands/checks/check-ports.ts
   - core/checks/check-ports.ts
-  - dns/scripts/check/why.ts
+  - commands/checks/why.ts
   - core/checks/why.ts
-  - dns/scripts/system/live.ts
+  - commands/system/live.ts
   - core/system/live.ts
   - core/checks/probes.ts
   - core/checks/machine.ts
@@ -22,54 +22,54 @@ related_files:
   - core/checks/ports.ts
   - core/checks/status.ts
   - core/checks/since.ts
-  - dns/scripts/system/commands.ts
+  - commands/system/commands.ts
   - core/system/commands.ts
-  - dns/scripts/users/usage.ts
+  - commands/users/usage.ts
   - core/dnsdist/usage.ts
-  - dns/scripts/users/set-stats.ts
+  - commands/users/set-stats.ts
   - core/users/set-stats.ts
-  - dns/scripts/users/rate-limit.ts
+  - commands/users/rate-limit.ts
   - core/dnsdist/rate-limit.ts
-  - dns/scripts/users/set-quota.ts
+  - commands/users/set-quota.ts
   - core/accounts/set-quota.ts
-  - dns/scripts/users/add-account.ts
+  - commands/users/add-account.ts
   - core/accounts/add-account.ts
-  - dns/scripts/users/add-profile.ts
+  - commands/users/add-profile.ts
   - core/users/add-profile.ts
-  - dns/scripts/users/add-user.ts
+  - commands/users/add-user.ts
   - core/users/add-user.ts
-  - dns/scripts/users/del-profile.ts
+  - commands/users/del-profile.ts
   - core/users/del-profile.ts
-  - dns/scripts/users/del-user.ts
+  - commands/users/del-user.ts
   - core/users/del-user.ts
-  - dns/scripts/users/rotate-doh-path.ts
+  - commands/users/rotate-doh-path.ts
   - core/users/rotate-doh-path.ts
-  - dns/scripts/users/rotate-dot-name.ts
+  - commands/users/rotate-dot-name.ts
   - core/users/rotate-dot-name.ts
-  - dns/scripts/users/rotate-download-path.ts
+  - commands/users/rotate-download-path.ts
   - core/users/rotate-download-path.ts
   - core/dnsdist/stats.ts
-  - dns/scripts/check/debug-user.ts
+  - commands/checks/debug-user.ts
   - core/checks/debug-user.ts
-  - dns/scripts/check/debug-log.ts
+  - commands/checks/debug-log.ts
   - core/checks/debug-log.ts
-  - dns/scripts/system/file-check.ts
-  - dns/scripts/system/public-page.ts
+  - commands/system/file-check.ts
+  - commands/system/public-page.ts
   - core/system/public-page.ts
-  - dns/scripts/system/build-public-page.ts
+  - commands/system/build-public-page.ts
   - core/system/build-public-page.ts
-  - dns/scripts/system/public-stats.ts
+  - commands/system/public-stats.ts
   - core/system/public-stats.ts
-  - dns/scripts/system/save-admin-log.ts
+  - commands/system/save-admin-log.ts
   - core/system/save-admin-log.ts
-  - dns/scripts/system/trim-caddy-log.ts
+  - commands/system/trim-caddy-log.ts
   - core/system/trim-caddy-log.ts
-  - dns/scripts/system/trim-stats.ts
-  - dns/scripts/system/update-check.ts
+  - commands/system/trim-stats.ts
+  - commands/system/update-check.ts
   - core/system/update-check.ts
   - core/checks/files.ts
-  - dns/scripts/system/collect-evidence.mts
-  - dns/scripts/users/who-ecs.ts
+  - commands/system/collect-evidence.mts
+  - commands/users/who-ecs.ts
   - core/users/who-ecs.ts
 ---
 
@@ -131,10 +131,10 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 
 ### Suspected Break-In: Evidence Collection
 
-`collect-evidence.mts` is a **Mac-side** tool (deployed via the `dns/scripts/` dir entry but never run from the server — the repo copy on the Mac is the one run): an intruder may have altered the server's copy, so always run the repo copy from the workstation.
+`collect-evidence.mts` is a **Mac-side** tool (deployed via the `commands/` dir entry but never run from the server — the repo copy on the Mac is the one run): an intruder may have altered the server's copy, so always run the repo copy from the workstation.
 
 ```bash
-scp dns/scripts/system/collect-evidence.mts <user>@<server>:/tmp/
+scp commands/system/collect-evidence.mts <user>@<server>:/tmp/
 ssh -t <user>@<server> sudo node /tmp/collect-evidence.mts   # writes /dev/shm/evidence-<host>-<ts>.tgz + .sha256 (600)
 rsync -av '<user>@<server>:/dev/shm/evidence-*' ~/nxd-evidence/ && shasum -a 256 -c …
 ssh <user>@<server> 'rm /dev/shm/evidence-* /tmp/collect-evidence.mts'
@@ -192,7 +192,7 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 - `rate-limit ip <qps>`: Set global per-client-IP QPS cap.
 
 ### Operations & Maintenance Commands
-- `deploy [status | dry-run | <commit>]`: Sync Git repository to server with automatic rollback safety. Dir manifest entries mirror the repo tree — files that left the repo are deleted on the server (each backed up under `/var/lib/nxd-deploy/prev` first) — and stale `/usr/local/{bin,sbin}` symlinks pointing into `/opt/nxd/` but missing from `dns/links` are removed; every pending removal prints before the `(y/n)` prompt.
+- `deploy [status | dry-run | <commit>]`: Sync Git repository to server with automatic rollback safety. Dir manifest entries mirror the repo tree — files that left the repo are deleted on the server (each backed up under `/var/lib/nxd-deploy/prev` first) — and stale `/usr/local/{bin,sbin}` symlinks pointing into `/opt/nxd/` but missing from `server/links` are removed; every pending removal prints before the `(y/n)` prompt.
 - `file-check [accept]`: Inspect file checksum drifts; accept current state as clean baseline.
 - `sync-dnsdist-cert`: Replicate Let's Encrypt wildcard certificate to dnsdist and restart daemon.
 - `update-caddy [--build-only]`: Rebuild Caddy with `ovh` and `layer4` plugins via `xcaddy`.
