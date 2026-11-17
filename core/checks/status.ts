@@ -53,12 +53,3 @@ export const manualBackupStatus = (
   const ts = sedValues(text, 'TS');
   return { ts: /^[0-9]+$/.test(ts) ? Number(ts) : 0 };
 };
-
-export const adminLogStatus = (ctx: ServerContext): { ts: number } | null => {
-  const text = readStatus(ctx, 'admin-log.status');
-  if (text === null) {
-    return null;
-  }
-  const ts = sedValues(text, 'TS');
-  return { ts: /^[0-9]+$/.test(ts) ? Number(ts) : 0 };
-};

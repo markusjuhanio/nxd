@@ -66,8 +66,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Debug log (user-started only) | `/run/nxd-debug/` (tmpfs) | ≤ 60 min | dnsdist deletes on expiry; `debug-user <user> off` at once |
 | Daily query sums per profile | `/var/lib/nxd-stats/` | 90 days | `trim-stats.ts` (cron 00:20) |
 | Daily service total `_all` | `/var/lib/nxd-stats/` | Kept (anonymous; "All time" on the public page) | – |
-| Caddy Access Log | `/var/log/caddy/` | ~24 h (max 25 h) | Caddy rolls hourly (`roll_interval 1h`); hourly cron `trim-caddy-log` deletes rotated files older than 24 h (the open file is never shortened in place) |
-| log2ram Disk Mirror | `/var/hdd.log` | < 24 hours | Cleaned by `trim-caddy-log` |
+| Caddy Access Log | `/var/log/caddy/` | ~24 h (max 25 h) | Caddy rolls hourly (`roll_interval 1h`) and deletes rotated files older than `roll_keep_for 24h` itself |
 | Systemd Journal | `journald` (RAM only, `/run/log/journal`) | Current boot, max 1 day / 30M | `/etc/systemd/journald.conf.d/size.conf` (`Storage=volatile`) |
 | Admin Audit Logs | `/var/lib/admin-audit/` | 23 days (+7 on backup)| Logrotate: rotate 22 |
 | System USB Backups | USB drive `/mnt/backup` | 7 days | Cleaned by `backup-disk` |
@@ -79,16 +78,15 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Schedule | Job / Script | Execution Context | Action / Invariant |
 | --- | --- | --- | --- |
 | Continuous (~3s) | Lua config poll | dnsdist internal loop | Reloads `users.lua`, `limits.lua`, `safesearch.lua` on change. |
+| Continuous | `rsyslog` | Daemon | Writes `auth,authpriv.*` events (ssh, sudo, login) to `/var/lib/admin-audit/auth.log` as they happen; fed by journald `ForwardToSyslog` |
 | Every minute | `public-stats.ts` | Cron (`/etc/cron.d/nxd`) | Writes `_all` totals (today, 7 d, 30 d, all time) to `/run/nxd-public/stats.json` while the public page is on; removes it when off. |
 | Every 5 min | `ovh-dyn.ts` | Cron (`/etc/cron.d/nxd`) | Tracks dynamic WAN IP and updates OVH DynHost `A` record. |
-| Hourly at `:00` | `trim-caddy-log` | Cron | Deletes rotated Caddy logs older than 24 hours and log2ram disk copies of query logs. |
+| Hourly at `:00` | `file-check` | Cron (`/etc/cron.d/nxd`) | Snapshots watched config paths and diffs them against the baseline (`files.log`). |
 | Hourly at `:17` | `safesearch-update.ts` | Cron | Resolves SafeSearch A/AAAA targets via local unbound; replaces the file only when the sorted addresses change (keeps `file-check` quiet). |
-| Hourly | `save-admin-log.timer`| Systemd timer | Appends new ssh/sudo/login journald entries to `auth.log` (`--since` window from `admin-log.status`, timestamp-sorted, deduped); `file-check` runs after via `ExecStartPost`. |
 | Midnight (00:00) | `logrotate` | Cron | Flushes Pi-hole plaintext logs. |
 | Four times daily (05:40, 11:40, 17:40, 23:40) | `pihole -g` | Cron (`/etc/cron.d/nxd`) | Pulls upstream blocklist feeds every 6 hours (Hagezi updates several times a day). |
 | Nightly (~03:30) | `backup-disk.timer` | Systemd timer | Generates asymmetric `age` encrypted backup to USB disk. |
 | Nightly (06:00-07:00)| `unattended-upgrades`| Systemd timer | Installs Debian security patches automatically; also dnsdist updates from the PowerDNS repo (`origin=PowerDNS,codename=trixie-dnsdist-21`, allowed by `server/apt/52unattended-dnsdist`) and nodejs updates from NodeSource (`site=deb.nodesource.com,component=main`, allowed by `server/apt/53unattended-nodejs`). `update-check.ts` covers only Caddy and Pi-hole — dnsdist and nodejs have no `check` update warning. |
-| Nightly (23:55) | `log2ram` | Systemd timer | Flushes RAM log disk to physical storage. |
 | Sunday 04:00 | `sync-dnsdist-cert.ts` | Cron | Copies renewed Let's Encrypt certificates to dnsdist; restarts. |
 | Sunday 04:30 | `update-all-profiles.ts` | Cron | Re-renders all iOS `.mobileconfig` profiles. |
 | Sunday 04:36 | `pihole -g` | Pi-hole's own cron | Pi-hole's built-in weekly run, kept as is. |
@@ -121,7 +119,7 @@ To recover from complete hardware failure onto fresh Debian 13 amd64 (`192.168.0
 
 ### 1. Provision Packages
 ```bash
-sudo apt update && sudo apt install -y unbound ufw tlp log2ram lm-sensors \
+sudo apt update && sudo apt install -y unbound ufw tlp rsyslog lm-sensors \
   dnsdist wireguard pi-hole pivpn git jq tmux age
 ```
 

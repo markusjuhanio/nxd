@@ -7,5 +7,9 @@
     notifempty
     dateext
     create 600 root root
+    sharedscripts
+    postrotate
+        /usr/lib/rsyslog/rsyslog-rotate
+    endscript
 }
 

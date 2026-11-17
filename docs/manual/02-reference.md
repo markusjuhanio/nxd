@@ -29,7 +29,7 @@ DNS-kyselyn ketju · 6 kerrosta, 2 hylkäyskohtaa
 
 **Sisäiset portit** (vain 127.0.0.1): dnsdist 8053 (DoH) ja 8853 (DoT), Pi-hole 53, unbound 5335 sekä dnsdistin tyhjä kuuntelija 5399, joka estää dnsdistiä varaamasta Pi-holen porttia 53.
 
-**Laitteisto:** Samsung NF210 -kannettava, Debian 13 amd64 (BIOS legacy), Transcend SSD220S 120 GB, noin 2 GB muistia, kotiverkon osoite 192.168.0.99 (NetworkManager-profiili `wired`, staattinen IP, DNS 127.0.0.1). Pi-hole on kotiverkon DHCP-palvelin; reitittimen DHCP on pois. Jos DNS kaatuu kokonaan, reitittimen DHCP:n voi kytkeä takaisin ja Pi-holen pois. Lokit pidetään muistissa (log2ram 256 MB), jotta SSD kuluu vähemmän, ja tlp hoitaa virranhallinnan.
+**Laitteisto:** Samsung NF210 -kannettava, Debian 13 amd64 (BIOS legacy), Transcend SSD220S 120 GB, noin 2 GB muistia, kotiverkon osoite 192.168.0.99 (NetworkManager-profiili `wired`, staattinen IP, DNS 127.0.0.1). Pi-hole on kotiverkon DHCP-palvelin; reitittimen DHCP on pois. Jos DNS kaatuu kokonaan, reitittimen DHCP:n voi kytkeä takaisin ja Pi-holen pois. Journald on muistissa (enintään 1 vrk) ja tlp hoitaa virranhallinnan.
 
 ## Kyselyn kulku
 
@@ -454,7 +454,7 @@ Palvelu on rakennettu niin, ettei yksi pettävä kohta avaa kaikkea.
 
 ### Tiedostovalvonta ja ylläpitolokit
 
-`file-check` (tunneittain) vertaa valvottujen kansioiden tiedostojen tarkistussummia tallennettuun vertailukohtaan. Muutos kirjataan tiedostoon `files.log`, ja `check` näyttää `CHECK files`, kunnes muutos hyväksytään komennolla `file-check accept`. Samaan aikaan `save-admin-log` poimii journaldista SSH-, sudo- ja kirjautumistapahtumat tiedostoon `auth.log`. Yhdessä ne kertovat, mikä muuttui (`files.log`) ja kuka sen teki (sudo-rivit `auth.log`issa).
+`file-check` (tunneittain) vertaa valvottujen kansioiden tiedostojen tarkistussummia tallennettuun vertailukohtaan. Muutos kirjataan tiedostoon `files.log`, ja `check` näyttää `CHECK files`, kunnes muutos hyväksytään komennolla `file-check accept`. Samaan aikaan `rsyslog` kirjoittaa SSH-, sudo- ja kirjautumistapahtumat suoraan tiedostoon `auth.log`. Yhdessä ne kertovat, mikä muuttui (`files.log`) ja kuka sen teki (sudo-rivit `auth.log`issa).
 
 Lokit ovat kansiossa `/var/lib/admin-audit/` (vain root), kiertyvät päivittäin ja säilyvät palvelimella 23 vrk ja varmuuskopioissa 7 vrk lisää (yhteensä noin 30 vrk). Koska ne kulkevat varmuuskopioiden mukana pois koneelta, murtautuja ei voi poistaa kaikkia jälkiä. Sudo kirjaa koko komentorivin, joten salasanoja tai tokeneita ei anneta komentojen argumentteina.
 
@@ -469,8 +469,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | Pi-holen tekstiloki: kotiverkon DHCP-tapahtumat (laitenimi, MAC, IP) ja dnsmasqin virheet | `/var/log/pihole/pihole.log` | keskiyöhön | logrotate daily, rotate 0 |
 | julkisen sivun tilastot (koko palvelu: tänään, 7 pv, 30 pv, kaikki) | `/run/nxd-public/stats.json` (muisti) | korvataan minuutin välein | `public-stats.ts` (cron) |
 | debug-tilan loki (vain pyydettäessä) | `/run/nxd-debug/` (muisti) | enintään 60 min | dnsdist poistaa ajan umpeuduttua; `debug-user <user> off` heti |
-| Caddyn pääsyloki (IP, polku; DoH-kyselyn `dns`-parametri poistetaan ennen kirjausta) | `/var/log/caddy/` | noin 24 h (enintään 25 h) | Caddy kierrättää lokin tunnin välein (`roll_interval 1h`); `trim-caddy-log` poistaa yli 24 h vanhat kierretyt tiedostot tunneittain |
-| log2ramin levykopio | `/var/hdd.log` | alle 24 h | `trim-caddy-log` poistaa kyselylokit |
+| Caddyn pääsyloki (IP, polku; DoH-kyselyn `dns`-parametri poistetaan ennen kirjausta) | `/var/log/caddy/` | noin 24 h (enintään 25 h) | Caddy kierrättää lokin tunnin välein (`roll_interval 1h`) ja poistaa yli 24 h vanhat kierretyt tiedostot itse (`roll_keep_for 24h`) |
 | järjestelmä- ja palomuuriloki | journald (muistissa) | nykyinen käynnistys, enintään 1 vrk | `journald.conf.d/size.conf` |
 | ylläpitolokit | `/var/lib/admin-audit/` | 23 vrk + 7 vrk kopioissa | logrotate, rotate 22 |
 | automaattiset varmuuskopiot | USB-levy `/mnt/backup` | 7 vrk | `backup-disk` |
@@ -486,10 +485,10 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | ~3 s | profiilit, rajat ja SafeSearch-IP:t luetaan, jos muuttuneet | dnsdist |
 | 5 min | kodin IP päivitetään OVH:lle | cron: `ovh-dyn.ts` |
 | tunneittain | Caddy kierrättää pääsylokin | Caddy (`roll_interval 1h`) |
-| tunneittain :00 | yli 24 h vanhat kierretyt Caddy-lokit pois | cron: `trim-caddy-log` |
+| tunneittain :00 | tiedostovalvonta | cron: `file-check` |
 | minuutin välein | julkisen sivun tilastot `/run/nxd-public/stats.json` (vain kun sivu on päällä) | cron: `public-stats.ts` |
 | tunneittain :17 | SafeSearch-osoitteet | cron: `safesearch-update.ts` |
-| tunneittain | ylläpitolokit talteen, tiedostovalvonta | systemd: `save-admin-log.timer` |
+| jatkuvasti | ylläpitolokit (SSH, sudo, kirjautuminen) tiedostoon | rsyslog |
 | ~1 min ja 00:00 | kyselyjen päiväsummat tiedostoon | dnsdist |
 | 00:00 | Pi-holen tekstiloki tyhjenee | Pi-hole (logrotate) |
 | 00:20 | päiväsummat: profiilirivit yli 90 vrk pois (`_all` jää) | cron: `trim-stats.ts` |
@@ -498,7 +497,6 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | 05:40, 11:40, 17:40 ja 23:40 | estolistat päivittyvät (gravity) | cron: `pihole -g` |
 | ~06–07 | tietoturvapäivitykset (Debianin omat sekä dnsdistin ja nodejsin omat repot) | unattended-upgrades |
 | 07:15 | Caddyn ja Pi-holen uusimmat versiot (`/var/lib/nxd-updates/status`, `check` näyttää ja päivittää tilanteen myös itse, jos se puuttuu tai on vanhempi kuin `/etc/pihole/versions` tai caddy-binääri) | cron: `update-check.ts` |
-| 23:55 | RAM-lokit kopioidaan levylle | log2ram |
 | su 04:00 | varmenteen kopio dnsdistille | cron: `sync-dnsdist-cert` |
 | su 04:30 | iOS-profiilit rakennetaan uudelleen | cron: `update-all-profiles` |
 | su 04:36 | estolistat päivittyvät myös Pi-holen omalla ajolla | Pi-hole (cron) |
@@ -655,7 +653,7 @@ Komennot (`/opt/nxd/commands/`):
 |---|---|
 | `users/` | account-, käyttäjä-, profiili-, rate-limit-, rotate-, update- ja sync-skriptit, who-ecs, usage |
 | `checks/` | check, details, check-ports, reset-logs, why |
-| `system/` | varmuuskopiot, update-caddy, sync-dnsdist-cert, ovh-dyn.ts, trim-caddy-log, save-admin-log, file-check, live, ip-tag, commands, julkisen sivun skriptit (build-public-page, public-page, public-stats), safesearch-update |
+| `system/` | varmuuskopiot, update-caddy, sync-dnsdist-cert, ovh-dyn.ts, file-check, live, ip-tag, commands, julkisen sivun skriptit (build-public-page, public-page, public-stats), safesearch-update |
 
 Asetukset ja data (`/opt/nxd/dns/`):
 
@@ -691,7 +689,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/etc/sudoers.d/10-timeout` | sudo muistaa salasanan 15 min (muokkaus `visudo -f`) |
 | `/etc/systemd/journald.conf.d/size.conf` | journal vain muistissa, enintään 1 vrk |
 | `/etc/logrotate.d/pihole`, `admin-audit` | lokien kierto |
-| `/etc/log2ram.conf` | RAM-lokit 256 MB |
+| `/etc/rsyslog.d/00-nxd.conf` | ylläpitoloki suoraan levylle (auth,authpriv) |
 | `/etc/tmpfiles.d/dnsdist-stats.conf` | luo `/run/dnsdist` ja `/var/lib/nxd-stats` (`_dnsdist`, 0750) |
 | `/etc/apt/` (sources.list.d, preferences.d, keyrings, apt.conf.d) | ulkoiset repot: dnsdist (PowerDNS) ja nodejs (NodeSource); lähteet, avaimet, pinnaus ja automaattiset päivitykset |
 
@@ -704,7 +702,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/srv/profile/<p-...>/` | ladattavat iOS-profiilit |
 | `/srv/public-built/`, `/srv/public-root/` | julkinen sivu: rakennettu ja julkaistu |
 | `/var/lib/caddy/` | varmenteet |
-| `/var/lib/admin-audit/` | `auth.log`, `files.log`, `admin-log.status`, `backup.status`, `manual-backup.status` |
+| `/var/lib/admin-audit/` | `auth.log`, `files.log`, `backup.status`, `manual-backup.status` |
 | `/var/log/caddy/`, `/var/log/ovh-dyn.log` | Caddyn pääsyloki, DynHost-loki |
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |

@@ -28,7 +28,6 @@ export interface ServerContext {
   fileCheckPaths: string[];
   gravityDb: string;
   limitsLua: string;
-  log2ramDir: string;
   nowMs?: number; // test hook: fixes "now" for date-dependent commands
   nxdPublicDir: string;
   nxdUpdatesDir: string;
@@ -94,11 +93,11 @@ export const serverContext: ServerContext = {
     '/var/spool/cron/crontabs',
     '/etc/logrotate.d/pihole',
     '/etc/logrotate.d/admin-audit',
+    '/etc/rsyslog.d/00-nxd.conf',
     '/etc/ovh-dynhost.env',
   ],
   gravityDb: '/etc/pihole/gravity.db',
   limitsLua: '/opt/nxd/dns/data/limits.lua',
-  log2ramDir: '/var/hdd.log',
   nxdPublicDir: '/run/nxd-public',
   nxdUpdatesDir: '/var/lib/nxd-updates',
   ovhDynhostEnv: '/etc/ovh-dynhost.env',

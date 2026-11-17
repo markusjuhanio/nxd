@@ -301,7 +301,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 
 ### Ylläpitäjän loki (admin audit)
 
-- `save-admin-log.timer` kerää tunnin välein journaldista SSH-, sudo- ja kirjautumistapahtumat tiedostoon `/var/lib/admin-audit/auth.log`.
+- `rsyslog` kirjoittaa SSH-, sudo- ja kirjautumistapahtumat suoraan tiedostoon `/var/lib/admin-audit/auth.log` heti niiden tapahtuessa.
 - Toimii parina `file-check`in kanssa: `auth.log` kertoo, kuka teki, ja `files.log` kertoo, mitä muuttui.
 
 ## 7. Tärkeimmät polut

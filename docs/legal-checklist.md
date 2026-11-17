@@ -41,7 +41,7 @@ Riskienhallinta, NIS2 art. 21(2) a–j (tarkemmin asetuksen liitteessä):
 | Toimien tehokkuuden arviointi | `file-check` (muutokset tiedostoihin), work-log | vuosittainen läpikäynti kirjattuna |
 | Kyberhygienia ja koulutus | – | oma osaaminen ja käytännöt kirjattuna |
 | Salaus | DoH/DoT, DNSSEC-validointi (unbound), salatut varmuuskopiot, allekirjoitetut profiilit | – |
-| Pääsynhallinta ja laitteet | SSH vain avaimilla, ufw, WireGuard, admin-loki (`save-admin-log`), osoitteiden ja nimien vaihto (`rotate-*`), käyttörajat | lista: kenellä pääsy mihin |
+| Pääsynhallinta ja laitteet | SSH vain avaimilla, ufw, WireGuard, admin-loki (rsyslog → `/var/lib/admin-audit/auth.log`), osoitteiden ja nimien vaihto (`rotate-*`), käyttörajat | lista: kenellä pääsy mihin |
 | MFA ja hätäviestintä | SSH-avaimet | tarkista MFA: OVH-tili, GitHub, Pi-holen web-UI; varayhteystapa käyttäjiin |
 
 Poikkeamailmoitus (NIS2 art. 23), vain merkittävistä (yli 30 min täysi katko tai yli 10 s keskivastausaika yli tunnin):

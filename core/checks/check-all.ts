@@ -30,7 +30,6 @@ import {
   dfUsedSize,
   freeText,
   loadAvg,
-  logSpacePct,
   memInfo,
   ownPidChain,
   parseFree,
@@ -59,7 +58,7 @@ import {
   updatesStatus,
 } from './probes.ts';
 import { checkSince } from './since.ts';
-import { adminLogStatus, backupStatus, manualBackupStatus } from './status.ts';
+import { backupStatus, manualBackupStatus } from './status.ts';
 
 const row = (io: Io, label: string, value: string): void => {
   // check-all.sh:132 ff — printf "  %-10s · %s\n"
@@ -371,11 +370,6 @@ export const checkAll = async (
     warn.push('listening');
   }
 
-  // check-extra2.inc:1-2 — /var/log use
-  if ((await logSpacePct(ctx)) > 80) {
-    warn.push('log-space');
-  }
-
   // check-all.sh:83-84 — request count cap + file drift
   if (notDoh > 500) {
     warn.push('caddy-requests');
@@ -433,18 +427,17 @@ export const checkAll = async (
       warn.push('manual-backup');
     }
   }
-  const alf = adminLogStatus(ctx);
-  let adminLog: string;
-  if (alf === null) {
-    adminLog = 'none';
+  // the Admin log row probes the rsyslog daemon — same is-active probe
+  // as the four services above
+  const alState = (
+    await run([bin.systemctl, 'is-active', 'rsyslog'], {
+      allowFail: true,
+      runner: ctx.runner,
+    })
+  ).stdout.trim();
+  const adminLog = alState === 'active' ? 'OK' : `rsyslog ${alState}`;
+  if (alState !== 'active') {
     warn.push('admin-log');
-  } else {
-    const alSecs = nowSec - alf.ts;
-    adminLog = `${Math.trunc(alSecs / 3600)}h ago`;
-    if (alSecs > 7200) {
-      adminLog += ' · LATE';
-      warn.push('admin-log');
-    }
   }
 
   // check-all.sh:113-114 — gravity age
@@ -483,7 +476,6 @@ export const checkAll = async (
     'memory',
     'swap',
     'disk',
-    'log-space',
     'temp',
     'load',
     'cpu-wait',
@@ -563,10 +555,6 @@ export const checkAll = async (
   const dfs = dfUsedSize(await dfText(ctx, ['-BG', '--output=used,size', '/']));
   row(io, 'Disk', `${dfs.used}/${dfs.size}GB`);
   row(io, 'SSD', `${ssd} · ${ssdl ?? '-'}% life · ${ssdt ?? '-'}°C`);
-  const dfl = dfUsedSize(
-    await dfText(ctx, ['-BM', '--output=used,size', '/var/log']),
-  );
-  row(io, 'Log space', `${dfl.used}/${dfl.size}MB`);
   row(io, 'Temp', `${temp ?? '?'}°C · load ${l1} ${l5} ${l15}`);
   row(io, 'CPU', `idle ${idle} · wait ${psiRaw}%`);
   row(io, 'Top', top);

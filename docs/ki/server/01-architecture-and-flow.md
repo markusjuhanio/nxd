@@ -20,7 +20,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 - **Host**: Samsung NF210 netbook | Debian 13 (Trixie) amd64 | Legacy BIOS | ~2 GB RAM | Transcend SSD220S 120 GB SSD.
 - **Networking**: Fixed IP `192.168.0.99/24` (`wired` NM profile) | Gateway `192.168.0.1` | Local DNS `127.0.0.1`.
 - **System daemons**:
-  - `log2ram`: 256 MB RAM disk mounted at `/var/log` (daily flush to disk to reduce SSD wear).
+  - `rsyslog`: writes `auth,authpriv.*` events (SSH, sudo, login) straight to `/var/lib/admin-audit/auth.log`; journald stays volatile.
   - `tlp`: Battery/power profile optimization.
   - Pi-hole DHCP: Authoritative DHCP server for LAN `192.168.0.0/24` (router DHCP disabled).
 

@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
-  adminLogStatus,
   backupStatus,
   manualBackupStatus,
 } from '../../../core/checks/status.ts';
@@ -36,16 +35,13 @@ void test('missing/unreadable status files → null', () => {
   auditDir(ctx);
   assert.equal(backupStatus(ctx), null);
   assert.equal(manualBackupStatus(ctx), null);
-  assert.equal(adminLogStatus(ctx), null);
 });
 
 void test('non-numeric TS → 0 like ${TS:-0} arithmetic', () => {
   const { ctx } = makeCtx();
   const dir = auditDir(ctx);
   writeFileSync(join(dir, 'manual-backup.status'), 'TS=never\n');
-  writeFileSync(join(dir, 'admin-log.status'), 'TS=1\nTS=2\n'); // multi-line → not ^[0-9]+$
   assert.deepEqual(manualBackupStatus(ctx), { ts: 0 });
-  assert.deepEqual(adminLogStatus(ctx), { ts: 0 });
 });
 
 void test('keys outside ^KEY= are ignored', () => {

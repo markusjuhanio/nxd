@@ -100,7 +100,7 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - `api/`: an account reaches only its own users and profiles; arguments passed to root scripts are validated (command injection).
 - `api/` or `clients/` change: lock file updated in the same change; no `node_modules/` or `dist/` in the diff.
 - Backup contents (`backup-infra.ts` `LIST_PATHS`/`state/`) or restore steps (`docs/ki/server/04-operations-and-deploy.md` §4, `docs/manual/05-recovery.md`) change → update `restore-test.ts` expectations together; the `infra-backup-*.tgz.{age,gpg}` name pattern is shared by `backup-infra.ts` (writes) and `backup-disk.ts` (find/glob/sort).
-- Status files in `/var/lib/admin-audit/` shared between a writer and `check`/`details` readers (`backup.status`, `manual-backup.status`, `admin-log.status`) → writer and readers change together.
+- Status files in `/var/lib/admin-audit/` shared between a writer and `check`/`details` readers (`backup.status`, `manual-backup.status`) → writer and readers change together.
 - Node major pin → `package.json` engines, `.node-version`, `core/runtime/node.ts`, `server/apt/nodejs.list` (`node_26.x`) change together.
 - Lua data formats (`users.lua`, `accounts.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`) are read or written by `core/{accounts,users,dnsdist}/*` → a format change lands in every reader/writer together (dnsdist's own Lua readers of `users.lua`/`limits.lua`/`safesearch.lua` are external to the repo).
 - The `commands` list text lives in `core/system/commands.ts` and its golden literal in `tests/core/system/commands.test.ts` → update both.

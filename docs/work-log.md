@@ -1,40 +1,41 @@
-## [2026-11-17 18:33] [nxd] [main] core/commands split step 0: errors.ts, runMain, who-ecs template
+## [2026-11-17 22:21] [nxd] [main] server logging: rsyslog writes auth.log, save-admin-log + log2ram removed
 
-**Objective & Rationale**: Step 0 (foundation) of the approved decision `docs/plans/decisions/2026-11-17-core-commands.md`: shared `NxdError` type + one error→exit-code mapping + `who-ecs` converted as the template for the typed-core shape the API needs.
+**Objective & Rationale**: Implement option 1 of `docs/plans/decisions/2026-11-17-server-logging.md`: rsyslog writes auth events straight to `/var/lib/admin-audit/auth.log` (closes the ~1 h admin-log loss at every reboot); the hourly `save-admin-log` archiver, `trim-caddy-log` and log2ram go away.
 
 **Implementation Plan Summary**:
-- Plan `.agents/plans/2026-11-17-core-commands-step0.md` (check-plan.sh → plan ok; plan review 2 rounds, 6 findings fixed: doc staleness catches, node --check arity, header comment, frontmatter + Modules rows).
-- New `core/runtime/errors.ts` (`NxdError`+`NxdErrorKind`, shared `errText`); `runMain(main, ctx, args, io)` in `cli.ts` — `NxdError`/other → stderr+1, `ExecError` → child code; `runEntry` delegates, elevate keeps its own catch.
-- `who-ecs`: `core/users/ecs.ts` `findEcsOwners`/`EcsOwner` (data, typed errors) + real `commands/users/who-ecs.ts` main (parse+print); `core/users/who-ecs.ts` deleted.
-- KI docs synced (01-shared-core, conventions :91/:114, server 05 file list, 06 :26/:31); owner docs unchanged (output identical).
+- Plan `.agents/plans/2026-11-17-server-logging.md`; the decision's answers used as-is (`auth,authpriv.*` selector, `is-active rsyslog` probe, `file-check` → cron, `log-space` dropped).
+- New `server/system/rsyslog-00-nxd.conf` → `/etc/rsyslog.d/00-nxd.conf` (stock `rsyslog.conf` untouched — it is a dpkg conffile and an edit would make unattended-upgrades hold rsyslog back): one `auth,authpriv.*` → admin-audit action (sync writes, root:root 0600) + `stop` so no stock rule runs; manifest `restart:rsyslog` row; logrotate block gains `sharedscripts` + `postrotate rsyslog-rotate`.
+- Deleted `save-admin-log`/`trim-caddy-log` (core, wrappers, units, tests); `adminLogStatus`/`logSpacePct`/`log2ramDir` removed; `Admin log` row = `systemctl is-active rsyslog` → `OK`/`rsyslog <state>` + `admin-log` warn; `file-check` hourly via `server/cron/nxd`.
+- Docs synced: KI server 01/04/05/06, core 01, conventions status list, backlog items 1–3 marked done, Finnish owner docs.
 
 **Walkthrough Summary**:
-- Secrets audit per decision step 0: no error message in API-scope code embeds DoH paths, DoT names, download paths or tokens (grep over `io.err.write`/`throw` in core/{users,profiles,accounts,pihole,dnsdist}); ExecError-embeds-argv caveat noted in plan Limits.
-- Lint fixes after first `npm run check`: import sort (2), class member order, `require-await`, `prefer-promise-reject-errors` (non-Error case dropped — branch pinned by errors.test.ts).
-- Command tests moved unchanged to `tests/commands/users/who-ecs.test.ts` via `runMain`; `ecs.test.ts`/`errors.test.ts`/cli mapping tests added; delegation pairs 26→25.
+- Continued a partly-done working tree: diffed every changed file against the plan — all planned edits present, no extras; only allowed `.sh` provenance citations keep old names.
+- `check-all.ts`: status-file block replaced by the is-active probe; `Log space` row, `log-space` warn and `logSpacePct` dropped; new tests pin `Admin log · OK` on `active` and `rsyslog failed` + warn on `failed`.
+- `npm run check` green; `node --check` clean on every changed `.ts` and `server/deploy.ts`.
+- verify-changes round 1 → no findings; owner review then changed the design: drop-in `/etc/rsyslog.d/00-nxd.conf` instead of replacing the conffile (verified: u-u 2.12 holds packages needing a conffile prompt; Debian's `50unattended-upgrades` sets no `--force-confold`; stock `debian/rsyslog.conf` has `$IncludeConfig` before its rules; rsyslog `stop` halts per-message processing) and added plan test steps 25–31 (reboot test + day-later caps).
 
 **Evidence**:
-- Verified: `npm run check` green — 359/359 tests, tsc/eslint/prettier clean (command output); `node --check` on the 3 new/changed files ok; exec bit kept on `commands/users/who-ecs.ts` (`ls -l`); verify-changes round 1 → no findings (`.agents/reports/verification-findings.md`).
-- Verified (owner-pasted output): `deploy` → `deployed c90560a`, `file-check accept` → `baseline saved: 337 entries`, `check` → all OK, `who-ecs` happy path → owner row, `who-ecs 10.9.9.9` → `no profile owns 10.9.9.9` exit 1.
+- Verified: `npm run check` green — 355/355 tests, tsc/eslint/prettier clean (command output); `node --check` clean on the 10 changed/new `.ts` + `server/deploy.ts` (command output); stale-reference grep over code and current docs finds only allowed historical/provenance hits (grep output); change review report read this session.
+- Unverified: server-side steps 1–31 of the plan (rsyslog install, deploy, unit cleanup, tmpfs unmount, log2ram removal, reboot test, day-later caps, final `check`) — owner runs them guided on `mini`.
 
-**Execution Rules**: unchanged — migration steps one task each per the decision doc.
+**Execution Rules**: unchanged.
 
 **Current Status / TODOs**:
-- [x] Step 0 implemented; plan review + change review passed; work-log entry added
-- [x] Commit `c90560a` (owner-approved message), pushed
-- [x] Owner: plan "Test it yourself" steps 1-5 on mini — all passed (deploy, file-check accept, check, who-ecs happy path + error path)
-- [x] Finalize (work-log commit)
+- [x] Implementation per plan; local checks green; change reviews #1–#2 no findings; work-log entry added
+- [ ] Commit (owner-approved message) + push
+- [ ] Owner: plan "Test it yourself" steps 1–31 on mini
+- [ ] Finalize
 
 **Blockers**: None
 
-**Files Modified**: `core/runtime/errors.ts` (new), `core/runtime/cli.ts`, `core/users/ecs.ts` (new), `core/users/who-ecs.ts` (deleted), `commands/users/who-ecs.ts`, `tests/commands/users/who-ecs.test.ts` (new), `tests/core/runtime/{cli,errors}.test.ts`, `tests/core/users/ecs.test.ts` (new), `tests/core/users/who-ecs.test.ts` (deleted), `tests/commands/delegation.test.ts`, `docs/ki/{conventions.md,core/01-shared-core.md,server/05-monitoring-and-cli.md,server/06-conventions.md}`, `docs/work-log.md`
-**Plan**: `.agents/plans/2026-11-17-core-commands-step0.md`
-**Git Context**: main @ c90560a implement core/commands split step 0, pushed
+**Files Modified**: `server/system/rsyslog-00-nxd.conf` (new), `server/{manifest,cron/nxd,system/logrotate-admin-audit}`, `server/systemd/save-admin-log.{service,timer}` (deleted), `core/{runtime/context.ts,checks/{check-all,machine,status}.ts,system/backup-infra.ts}`, `core/system/{save-admin-log,trim-caddy-log}.ts` (deleted), `commands/system/{save-admin-log,trim-caddy-log}.ts` (deleted), `tests/{helpers.ts,commands/delegation.test.ts,core/checks/{check-all,status}.test.ts}`, `tests/core/system/{save-admin-log,trim-caddy-log}.test.ts` (deleted), `docs/ki/{conventions.md,core/01-shared-core.md,server/{01,04,05,06}*}`, `docs/{legal-checklist.md,manual/{01,02,03,05,06}*,plans/{b2b-readiness,pre-vps-backlog}.md}`, `docs/work-log.md`
+**Plan**: `.agents/plans/2026-11-17-server-logging.md`
+**Git Context**: uncommitted working tree on main @ 40f8edf
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (c90560a)
-**Deployed**: Yes (c90560a — owner `deploy` output)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
 

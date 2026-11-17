@@ -56,6 +56,8 @@ void test('check-all degraded run + updates refresh', async () => {
       argv.includes('sqlite3')
         ? { stdout: `${Math.floor(NOW / 1000) - 3600}|1500000\n` }
         : { stdout: '' },
+    [bin.systemctl]: (argv) =>
+      argv.includes('rsyslog') ? { stdout: 'active\n' } : { stdout: '' },
   });
   ctx.runner = runner;
   const updateFetch = (): ReturnType<UpdateFetch> =>
@@ -105,6 +107,8 @@ void test('check-all updates ERR snapshot display', async () => {
       argv.includes('sqlite3')
         ? { stdout: `${old - 3600}|1500000\n` }
         : { stdout: '' },
+    [bin.systemctl]: (argv) =>
+      argv.includes('rsyslog') ? { stdout: 'active\n' } : { stdout: '' },
   });
   ctx.runner = runner;
   // caddyLatest catches the rejection → latest '' → the snapshot is
@@ -115,4 +119,42 @@ void test('check-all updates ERR snapshot display', async () => {
   const text = outText(out);
   assert.ok(text.includes('Updates'));
   assert.ok(text.includes('could not check'));
+});
+
+// The Admin log row is a `systemctl is-active rsyslog` probe — 'OK' on
+// active, the state text + 'admin-log' warn otherwise.
+void test('check-all admin-log row follows rsyslog is-active', async () => {
+  const { ctx } = fixtureCtx();
+  const runnerFor = (state: string) => {
+    const { runner } = makeRunner({
+      '*': () => ({ stdout: '' }),
+      [bin.dig]: () => ({ stdout: '' }),
+      [bin.grep]: grepHandler,
+      [bin.journalctl]: () => ({ stdout: '' }),
+      [bin.piholeFtl]: (argv) =>
+        argv.includes('sqlite3')
+          ? { stdout: `${Math.floor(NOW / 1000) - 3600}|1500000\n` }
+          : { stdout: '' },
+      [bin.systemctl]: (argv) =>
+        argv.includes('rsyslog') ? { stdout: `${state}\n` } : { stdout: '' },
+    });
+    return runner;
+  };
+  const updateFetch = (): ReturnType<UpdateFetch> =>
+    Promise.resolve({
+      json: () => Promise.resolve({ tag_name: 'v9.9.9' }),
+      ok: true,
+    });
+  ctx.runner = runnerFor('active');
+  const first = makeIo();
+  await checkAll(ctx, [], first.io, { updateFetch });
+  const text = outText(first.out);
+  assert.match(text, /Admin log +· OK/);
+  assert.ok(!text.includes('admin-log'));
+  ctx.runner = runnerFor('failed');
+  const second = makeIo();
+  await checkAll(ctx, [], second.io, { updateFetch });
+  const text2 = outText(second.out);
+  assert.match(text2, /Admin log +· rsyslog failed/);
+  assert.match(text2.split('\n')[0], /admin-log/);
 });

@@ -24,9 +24,7 @@ import { main as publicPageMain } from '../../commands/system/public-page.ts';
 import { main as publicStatsMain } from '../../commands/system/public-stats.ts';
 import { main as restoreTestMain } from '../../commands/system/restore-test.ts';
 import { main as safesearchUpdateMain } from '../../commands/system/safesearch-update.ts';
-import { main as saveAdminLogMain } from '../../commands/system/save-admin-log.ts';
 import { main as syncDnsdistCertMain } from '../../commands/system/sync-dnsdist-cert.ts';
-import { main as trimCaddyLogMain } from '../../commands/system/trim-caddy-log.ts';
 import { main as updateCaddyMain } from '../../commands/system/update-caddy.ts';
 import { main as updateCheckMain } from '../../commands/system/update-check.ts';
 import { main as addAccountMain } from '../../commands/users/add-account.ts';
@@ -85,9 +83,7 @@ import { publicPage } from '../../core/system/public-page.ts';
 import { publicStats } from '../../core/system/public-stats.ts';
 import { restoreTest } from '../../core/system/restore-test.ts';
 import { safesearchUpdate } from '../../core/system/safesearch-update.ts';
-import { saveAdminLog } from '../../core/system/save-admin-log.ts';
 import { syncDnsdistCert } from '../../core/system/sync-dnsdist-cert.ts';
-import { trimCaddyLog } from '../../core/system/trim-caddy-log.ts';
 import { updateCaddy } from '../../core/system/update-caddy.ts';
 import { updateCheck } from '../../core/system/update-check.ts';
 import { addProfile } from '../../core/users/add-profile.ts';
@@ -148,13 +144,11 @@ void test('system/ wrappers delegate main to the core function', () => {
     [publicStatsMain, publicStats],
     [restoreTestMain, restoreTest],
     [safesearchUpdateMain, safesearchUpdate],
-    [saveAdminLogMain, saveAdminLog],
     [syncDnsdistCertMain, syncDnsdistCert],
-    [trimCaddyLogMain, trimCaddyLog],
     [updateCaddyMain, updateCaddy],
     [updateCheckMain, updateCheck],
   ];
-  assert.equal(pairs.length, 15);
+  assert.equal(pairs.length, 13);
   for (const [wrapper, core] of pairs) {
     assert.equal(wrapper, core);
   }

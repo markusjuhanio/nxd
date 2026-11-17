@@ -37,7 +37,7 @@ const LIST_PATHS = [
   'etc/pihole',
   'etc/dnsmasq.d',
   'etc/ufw',
-  'etc/log2ram.conf',
+  'etc/rsyslog.d/00-nxd.conf',
   'etc/systemd/journald.conf.d',
   'etc/systemd/logind.conf',
   'etc/systemd/logind.conf.d',

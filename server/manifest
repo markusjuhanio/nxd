@@ -19,10 +19,9 @@ server/system/sudoers-10-timeout|/etc/sudoers.d/10-timeout|root:root|640|none
 server/system/logrotate-admin-audit|/etc/logrotate.d/admin-audit|root:root|644|none
 server/system/tmpfiles-dnsdist-stats.conf|/etc/tmpfiles.d/dnsdist-stats.conf|root:root|644|none
 server/system/journald-size.conf|/etc/systemd/journald.conf.d/size.conf|root:root|644|restart:systemd-journald
+server/system/rsyslog-00-nxd.conf|/etc/rsyslog.d/00-nxd.conf|root:root|644|restart:rsyslog
 server/systemd/backup-disk.service|/etc/systemd/system/backup-disk.service|root:root|644|daemon-reload
 server/systemd/backup-disk.timer|/etc/systemd/system/backup-disk.timer|root:root|644|daemon-reload
-server/systemd/save-admin-log.service|/etc/systemd/system/save-admin-log.service|root:root|644|daemon-reload
-server/systemd/save-admin-log.timer|/etc/systemd/system/save-admin-log.timer|root:root|644|daemon-reload
 server/systemd/caddy.service.d/restart.conf|/etc/systemd/system/caddy.service.d/restart.conf|root:root|644|daemon-reload
 server/systemd/caddy.service.d/domain.conf|/etc/systemd/system/caddy.service.d/domain.conf|root:root|644|daemon-reload
 server/systemd/caddy.service.d/override.conf|/etc/systemd/system/caddy.service.d/override.conf|root:root|644|daemon-reload

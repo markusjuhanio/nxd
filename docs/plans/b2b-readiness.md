@@ -19,7 +19,7 @@ Turn the private DNS filtering service into a product Finnish IT support compani
 | Single VPS move, test server, tag-only deploys, per-host settings | `pre-vps-backlog.md` class B #1–5; work-log 2026-11-09 |
 | "Report a domain" idea (form, spam protection, review queue, never auto-block) | work-log 2026-11-09 API-phase items; the public page has a "Report a scam site" mailto since 2026-11-09 |
 | Account → User → Profile model and quotas | exists: `docs/ki/server/02-profiles-and-filtering.md`; `add-account`, `set-quota`, `rate-limit` in `docs/ki/server/05-monitoring-and-cli.md` |
-| Admin-command audit trail | exists: `save-admin-log` journald archiver, `/var/lib/admin-audit/` status files, `files.log` (conventions.md → Repo checklist) |
+| Admin-command audit trail | exists: rsyslog → `/var/lib/admin-audit/auth.log`, `files.log` (conventions.md → Repo checklist) |
 | iOS install package | exists: `core/profiles/mobileconfig.ts` — signed `.mobileconfig` (ts-core S4d) |
 | Per-user debug log, 15 min default, RAM-only | exists: `debug-user`/`debug-log` → `/run/nxd-debug/<user>.log` tmpfs, max 5000 lines, auto-expire (`docs/ki/server/05-monitoring-and-cli.md`) |
 

@@ -56,7 +56,7 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 
 ## Siirto uudelle koneelle
 
-1. Asenna Debian 13, SSH ja staattinen IP. Asenna paketit: unbound, ufw, tlp, log2ram, lm-sensors, dnsdist, wireguard, Pi-hole, PiVPN, git, jq, tmux, age.
+1. Asenna Debian 13, SSH ja staattinen IP. Asenna paketit: unbound, ufw, tlp, rsyslog, lm-sensors, dnsdist, wireguard, Pi-hole, PiVPN, git, jq, tmux, age.
 
 1. Pura kopio kansioon `~/restore`, aseta omistajaksi root (`chown -R root:root`) ja kopioi `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib/caddy`, `/var/lib/admin-audit`, `/etc/cron.d` ja kotihakemisto komennolla `cp -a`. Sitten `systemctl daemon-reload`.
 

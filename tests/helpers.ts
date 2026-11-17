@@ -145,7 +145,7 @@ export const grepHandler = (argv: string[], stdinText: string) => {
 
 // ---------- S3 job handlers ----------
 
-// find(1) good enough for the file-check snapshot and trim-caddy-log:
+// find(1) good enough for the file-check snapshot:
 // roots are the args before the first flag; -xdev/-type/-name/-mmin/
 // -delete/-print0/-printf are honoured. Predicates apply per entry — a
 // dir that fails -name/-type/-mmin still has its children visited (each
@@ -445,7 +445,6 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     fileCheckPaths: [join(dir, 'fc')],
     gravityDb: join(dir, 'gravity.db'),
     limitsLua: join(dir, 'limits.lua'),
-    log2ramDir: join(dir, 'hdd.log'),
     nxdPublicDir: join(dir, 'nxd-public'),
     nxdUpdatesDir: join(dir, 'nxd-updates'),
     ovhDynhostEnv: join(dir, 'ovh-dynhost.env'),

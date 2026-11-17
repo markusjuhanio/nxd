@@ -428,9 +428,3 @@ export const duText = async (ctx: ServerContext): Promise<string> => {
     return '';
   }
 };
-
-// ---------- log space (check-extra2.inc:1) ----------
-
-export const logSpacePct = async (ctx: ServerContext): Promise<number> => {
-  return dfTailNumber(await dfText(ctx, ['--output=pcent', '/var/log']));
-};
