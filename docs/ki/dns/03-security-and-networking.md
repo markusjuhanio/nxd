@@ -9,7 +9,9 @@ related_files:
   - dns/ssh/00-hardening.conf
   - dns/ssh/10-no-password.conf
   - dns/scripts/system/ovh-dyn.ts
+  - core/system/ovh-dyn.ts
   - dns/scripts/system/sync-dnsdist-cert.ts
+  - core/system/sync-dnsdist-cert.ts
   - dns/caddy/public-root.caddy
 ---
 

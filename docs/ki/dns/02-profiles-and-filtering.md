@@ -23,6 +23,7 @@ related_files:
   - dns/scripts/users/sync-pihole-clients.ts
   - core/pihole/sync-pihole-clients.ts
   - dns/scripts/system/safesearch-update.ts
+  - core/system/safesearch-update.ts
   - core/pihole/api.ts
   - core/pihole/reload.ts
   - core/pihole/own-domains.ts

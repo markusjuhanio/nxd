@@ -10,6 +10,7 @@ related_files:
   - dns/scripts/check/check-ports.ts
   - dns/scripts/check/why.ts
   - dns/scripts/system/live.ts
+  - core/system/live.ts
   - core/checks/probes.ts
   - core/checks/machine.ts
   - core/checks/gravity.ts
@@ -18,6 +19,7 @@ related_files:
   - core/checks/status.ts
   - core/checks/since.ts
   - dns/scripts/system/commands.ts
+  - core/system/commands.ts
   - dns/scripts/users/usage.ts
   - core/dnsdist/usage.ts
   - dns/scripts/users/set-stats.ts
@@ -47,12 +49,18 @@ related_files:
   - dns/scripts/check/debug-log.ts
   - dns/scripts/system/file-check.ts
   - dns/scripts/system/public-page.ts
+  - core/system/public-page.ts
   - dns/scripts/system/build-public-page.ts
+  - core/system/build-public-page.ts
   - dns/scripts/system/public-stats.ts
+  - core/system/public-stats.ts
   - dns/scripts/system/save-admin-log.ts
+  - core/system/save-admin-log.ts
   - dns/scripts/system/trim-caddy-log.ts
+  - core/system/trim-caddy-log.ts
   - dns/scripts/system/trim-stats.ts
   - dns/scripts/system/update-check.ts
+  - core/system/update-check.ts
   - core/checks/files.ts
   - dns/scripts/system/collect-evidence.mts
   - dns/scripts/users/who-ecs.ts

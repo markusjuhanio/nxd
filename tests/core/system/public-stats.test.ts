@@ -1,0 +1,53 @@
+// Tests for core/system/public-stats.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
+
+import assert from 'node:assert/strict';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+
+import { publicStats } from '../../../core/system/public-stats.ts';
+import { FIXTURE_NOW, makeCtx, makeIo, outText } from '../../helpers.ts';
+
+const NOW = FIXTURE_NOW;
+
+void test('public-stats page off', () => {
+  const { ctx } = makeCtx({ stats: { '2026-11-14': '_all 1 1\n' } }, NOW);
+  mkdirSync(ctx.nxdPublicDir, { recursive: true });
+  writeFileSync(join(ctx.nxdPublicDir, 'stats.json'), 'old');
+  const { io, out } = makeIo();
+  assert.equal(publicStats(ctx, [], io), 0);
+  assert.equal(existsSync(join(ctx.nxdPublicDir, 'stats.json')), false);
+  assert.equal(outText(out), '');
+});
+
+void test('public-stats page on', () => {
+  const { ctx } = makeCtx(
+    {
+      stats: {
+        '2026-11-13': '_all 100 5\n',
+        '2026-11-14': 'a/b 7 1\n_all 50 10\n',
+      },
+    },
+    NOW,
+  );
+  mkdirSync(dirname(ctx.publicIndex), { recursive: true });
+  writeFileSync(ctx.publicIndex, 'x');
+  const { io } = makeIo();
+  assert.equal(publicStats(ctx, [], io), 0);
+  const target = join(ctx.nxdPublicDir, 'stats.json');
+  // public-stats.sh:24 — {"updated":"HH:MM","from":"FIRST","p":[…]}\n
+  assert.equal(
+    readFileSync(target, 'utf8'),
+    '{"updated":"12:00","from":"2026-11-13","p":[' +
+      '{"q":50,"b":10},{"q":150,"b":15},{"q":150,"b":15},' +
+      '{"q":150,"b":15}]}\n',
+  );
+  assert.equal(statSync(target).mode & 0o777, 0o644);
+  assert.equal(statSync(ctx.nxdPublicDir).mode & 0o777, 0o755);
+});

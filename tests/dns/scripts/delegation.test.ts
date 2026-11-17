@@ -1,6 +1,8 @@
-// tests/dns/scripts/delegation.test.ts — the users/ command files are thin
-// wrappers since S13a: each `main` IS the core function, so a wrapper can
-// never drift from the logic it delegates to.
+// tests/dns/scripts/delegation.test.ts — the users/ (S13a) and system/
+// (S13b) command files are thin wrappers: each `main` IS the core
+// function, so a wrapper can never drift from the logic it delegates to.
+// file-check.ts and trim-stats.ts are not here — their mains are
+// arg-mapping wrappers, not core aliases.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -18,6 +20,21 @@ import { showDomains } from '../../../core/pihole/show-domains.ts';
 import { syncClients } from '../../../core/pihole/sync-pihole-clients.ts';
 import { updateAllProfiles } from '../../../core/profiles/update-all-profiles.ts';
 import { updateProfileCmd } from '../../../core/profiles/update-profile.ts';
+import { backupDisk } from '../../../core/system/backup-disk.ts';
+import { backupInfra } from '../../../core/system/backup-infra.ts';
+import { buildPublicPage } from '../../../core/system/build-public-page.ts';
+import { commands } from '../../../core/system/commands.ts';
+import { live } from '../../../core/system/live.ts';
+import { ovhDyn } from '../../../core/system/ovh-dyn.ts';
+import { publicPage } from '../../../core/system/public-page.ts';
+import { publicStats } from '../../../core/system/public-stats.ts';
+import { restoreTest } from '../../../core/system/restore-test.ts';
+import { safesearchUpdate } from '../../../core/system/safesearch-update.ts';
+import { saveAdminLog } from '../../../core/system/save-admin-log.ts';
+import { syncDnsdistCert } from '../../../core/system/sync-dnsdist-cert.ts';
+import { trimCaddyLog } from '../../../core/system/trim-caddy-log.ts';
+import { updateCaddy } from '../../../core/system/update-caddy.ts';
+import { updateCheck } from '../../../core/system/update-check.ts';
 import { addProfile } from '../../../core/users/add-profile.ts';
 import { addUser } from '../../../core/users/add-user.ts';
 import { delProfile } from '../../../core/users/del-profile.ts';
@@ -30,6 +47,21 @@ import { showProfile } from '../../../core/users/show-profile.ts';
 import { showUser } from '../../../core/users/show-user.ts';
 import { showUsers } from '../../../core/users/show-users.ts';
 import { whoEcs } from '../../../core/users/who-ecs.ts';
+import { main as backupDiskMain } from '../../../dns/scripts/system/backup-disk.ts';
+import { main as backupInfraMain } from '../../../dns/scripts/system/backup-infra.ts';
+import { main as buildPublicPageMain } from '../../../dns/scripts/system/build-public-page.ts';
+import { main as commandsMain } from '../../../dns/scripts/system/commands.ts';
+import { main as liveMain } from '../../../dns/scripts/system/live.ts';
+import { main as ovhDynMain } from '../../../dns/scripts/system/ovh-dyn.ts';
+import { main as publicPageMain } from '../../../dns/scripts/system/public-page.ts';
+import { main as publicStatsMain } from '../../../dns/scripts/system/public-stats.ts';
+import { main as restoreTestMain } from '../../../dns/scripts/system/restore-test.ts';
+import { main as safesearchUpdateMain } from '../../../dns/scripts/system/safesearch-update.ts';
+import { main as saveAdminLogMain } from '../../../dns/scripts/system/save-admin-log.ts';
+import { main as syncDnsdistCertMain } from '../../../dns/scripts/system/sync-dnsdist-cert.ts';
+import { main as trimCaddyLogMain } from '../../../dns/scripts/system/trim-caddy-log.ts';
+import { main as updateCaddyMain } from '../../../dns/scripts/system/update-caddy.ts';
+import { main as updateCheckMain } from '../../../dns/scripts/system/update-check.ts';
 import { main as addAccountMain } from '../../../dns/scripts/users/add-account.ts';
 import { main as addProfileMain } from '../../../dns/scripts/users/add-profile.ts';
 import { main as addUserMain } from '../../../dns/scripts/users/add-user.ts';
@@ -87,6 +119,30 @@ void test('users/ wrappers delegate main to the core function', () => {
     [whoEcsMain, whoEcs],
   ];
   assert.equal(pairs.length, 26);
+  for (const [wrapper, core] of pairs) {
+    assert.equal(wrapper, core);
+  }
+});
+
+void test('system/ wrappers delegate main to the core function', () => {
+  const pairs: [unknown, unknown][] = [
+    [backupDiskMain, backupDisk],
+    [backupInfraMain, backupInfra],
+    [buildPublicPageMain, buildPublicPage],
+    [commandsMain, commands],
+    [liveMain, live],
+    [ovhDynMain, ovhDyn],
+    [publicPageMain, publicPage],
+    [publicStatsMain, publicStats],
+    [restoreTestMain, restoreTest],
+    [safesearchUpdateMain, safesearchUpdate],
+    [saveAdminLogMain, saveAdminLog],
+    [syncDnsdistCertMain, syncDnsdistCert],
+    [trimCaddyLogMain, trimCaddyLog],
+    [updateCaddyMain, updateCaddy],
+    [updateCheckMain, updateCheck],
+  ];
+  assert.equal(pairs.length, 15);
   for (const [wrapper, core] of pairs) {
     assert.equal(wrapper, core);
   }

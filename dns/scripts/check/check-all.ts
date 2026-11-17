@@ -11,7 +11,7 @@ import { join } from 'node:path';
 
 import type { Io } from '../../../core/runtime/cli.ts';
 import type { ServerContext } from '../../../core/runtime/context.ts';
-import type { UpdateFetch } from '../system/update-check.ts';
+import type { UpdateFetch } from '../../../core/system/update-check.ts';
 
 import { fileCheck } from '../../../core/checks/files.ts';
 import { gravityStatus } from '../../../core/checks/gravity.ts';
@@ -64,8 +64,8 @@ import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
 import { parseEnvFile } from '../../../core/runtime/config.ts';
 import { pipe, run } from '../../../core/runtime/exec.ts';
 import { readIfExists } from '../../../core/runtime/fsx.ts';
+import { checkUpdates } from '../../../core/system/update-check.ts';
 import { dohTokens, firstDohPath } from '../../../core/users/users.ts';
-import { checkUpdates } from '../system/update-check.ts';
 
 const row = (io: Io, label: string, value: string): void => {
   // check-all.sh:132 ff — printf "  %-10s · %s\n"

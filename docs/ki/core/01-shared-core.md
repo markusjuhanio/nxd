@@ -19,6 +19,7 @@ related_files:
   - core/users/
   - core/checks/
   - core/pihole/
+  - core/system/
   - core/pure/validate.ts
   - core/pure/model.ts
   - core/pure/format.ts
@@ -40,7 +41,7 @@ Extends `docs/ki/conventions.md` → Rules (the TS rule) and → Repo checklist 
 - TypeScript run directly by Node 26 type stripping — no build, no `dist/`; erasable syntax only (no `enum`, runtime `namespace`, parameter properties, import aliases). `tsconfig.json`: `strict`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `module`/`moduleResolution: nodenext`, `noEmit`, `allowImportingTsExtensions`.
 - Run time uses `node:` built-ins only; no runtime dependencies, no `node_modules` on the server. `typescript` + `@types/node` + the lint/format tooling (Prettier, ESLint — conventions.md → Rules) are Mac-only devDependencies.
 - Node major pin (26) lives in `package.json` engines, `.node-version`, `core/runtime/node.ts` (`NODE_MAJOR`), `dns/apt/nodejs.list` (`node_26.x`) and docs — change together (Repo checklist).
-- Entry points are `.ts` files under `dns/scripts/**` (`core/` later serves `api/`): shebang `#!/usr/bin/env node` (works on Mac fnm and server `/usr/bin/node`), executable, then the main-module guard + `runEntry` preamble. Since S13a the 26 `users/` commands are additionally thin wrappers — `export const main = <core fn>` delegating to `core/<topic>/<cmd>.ts`; `system/` and `check/` commands keep their full bodies until S13b/S13c, and `dns/deploy.ts` keeps its full body indefinitely (deploy engine, outside the command migration):
+- Entry points are `.ts` files under `dns/scripts/**` (`core/` later serves `api/`): shebang `#!/usr/bin/env node` (works on Mac fnm and server `/usr/bin/node`), executable, then the main-module guard + `runEntry` preamble. Since S13a/S13b the 26 `users/` and 15 `system/` commands are additionally thin wrappers — `export const main = <core fn>` delegating to `core/<topic>/<cmd>.ts` (`system/` also keeps `file-check`/`trim-stats` as arg-mapping wrappers and `collect-evidence.mts` standalone); `check/` commands keep their full bodies until S13c, and `dns/deploy.ts` keeps its full body indefinitely (deploy engine, outside the command migration):
 
   ```ts
   if (isMainModule(import.meta.url)) {
@@ -59,6 +60,7 @@ Extends `docs/ki/conventions.md` → Rules (the TS rule) and → Repo checklist 
 - One folder per server program it controls and the files that program reads or writes: `dnsdist/` (dnsdist service + `limits.lua`, `debug.lua`, `safesearch.lua`, `ratelimit.stats`, `/var/lib/nxd-stats`), `pihole/` (REST API, gravity.db, own-domain rules).
 - One folder per business record: `accounts/` (accounts.lua), `users/` (users.lua), `profiles/` (mobileconfig render + uuid state). `users.lua` is a business record even though dnsdist reads it.
 - `checks/` — helpers for `check`, `details` and `live` (check window, file-check snapshot/diff; later gravity, ports, probes, machine, iptag, backup status).
+- `system/` — the moved `dns/scripts/system/` command bodies (S13b): backups, update/publish jobs, cert/log maintenance, `commands`, `live`, `restore-test`. `collect-evidence.mts` stays out — it must import nothing but `node:` builtins.
 - Tests mirror the core path under `tests/core/` (`core/dnsdist/limits.ts` → `tests/core/dnsdist/limits.test.ts`); they are not deployed, so they cannot sit next to the sources.
 
 ## Modules
@@ -95,6 +97,7 @@ Extends `docs/ki/conventions.md` → Rules (the TS rule) and → Repo checklist 
 | `core/profiles/` command modules | `update-profile.ts`→`updateProfileCmd` (named `Cmd` to avoid `mobileconfig.ts`'s `updateProfile`), `update-all-profiles.ts`→`updateAllProfiles` | `dns/scripts/users/update-*.ts` command bodies (S13a) |
 | `core/dnsdist/` command modules | `rate-limit.ts`→`rateLimit`, `usage.ts`→`usageReport` | `dns/scripts/users/{rate-limit,usage}.ts` command bodies (S13a) |
 | `core/pihole/` command modules | `allow-domain.ts`→`allowDomain`, `deny-domain.ts`→`denyDomain`, `del-domain.ts`→`delDomain`, `show-domains.ts`→`showDomains`, `sync-pihole-clients.ts`→`syncClients` (`(ctx, _args, io, fetchFn)` signature) | `dns/scripts/users/*.ts` command bodies (S13a) |
+| `core/system/` command modules | `backup-disk.ts`→`backupDisk` (spawns `backup-infra` via `ctx.binDir`), `backup-infra.ts`→`backupInfra`, `build-public-page.ts`→`buildPublicPage`, `commands.ts`→`commands`, `live.ts`→`live`, `ovh-dyn.ts`→`ovhDyn`, `public-page.ts`→`publicPage`, `public-stats.ts`→`publicStats`, `restore-test.ts`→`restoreTest` (+`checkTree`), `safesearch-update.ts`→`safesearchUpdate`, `save-admin-log.ts`→`saveAdminLog`, `sync-dnsdist-cert.ts`→`syncDnsdistCert`, `trim-caddy-log.ts`→`trimCaddyLog`, `update-caddy.ts`→`updateCaddy`, `update-check.ts`→`updateCheck` (+`UpdateFetch`) | `dns/scripts/system/*.ts` command bodies (S13b) |
 | `core/checks/since.ts` | `checkSince` — check-window start from `/etc/check-reset` | `check-since.inc` |
 | `core/checks/files.ts` | `snapshot` (find\|xargs\|sha256sum\|awk + find `-printf` pipelines), `diffSnapshots` (awk `-F'\t'` compare), `fileCheck` (accept/check/report cycle) | `file-check.sh:9-42` |
 | `core/checks/probes.ts` | S8: `dohProbe`/`dotProbe` (node:https/node:tls, injectable), `dnsProbes`, `certEnddate`/`enddateSec`, `updatesStatus`, `mtimeSec`, `profileAgeDays`, `dotOpen`, `caddyLogSince`, `listeningPorts` | `check-extra.inc` (S8), `check-details.sh:11` |
@@ -115,4 +118,4 @@ Extends `docs/ki/conventions.md` → Rules (the TS rule) and → Repo checklist 
 
 ## Tests
 
-`tests/` at repo root (not deployed): `node --test tests/` discovers `tests/**/*.test.ts` (the `tests/` arg is needed — `restore-test.ts` in `dns/scripts/system/` matches node's default `*-test.ts` glob); `tests/core/pure/*` cite the bash line behind each expectation; `tests/core/runtime/exec.test.ts` injects a fake `Runner` (no real programs spawned); `tests/dns/scripts/delegation.test.ts` asserts each `users/` wrapper's `main` IS the core function. Local check commands: `docs/ki/conventions.md` → Local checks.
+`tests/` at repo root (not deployed): `node --test tests/` discovers `tests/**/*.test.ts` (the `tests/` arg is needed — `restore-test.ts` in `dns/scripts/system/` matches node's default `*-test.ts` glob); `tests/core/pure/*` cite the bash line behind each expectation; `tests/core/runtime/exec.test.ts` injects a fake `Runner` (no real programs spawned); `tests/dns/scripts/delegation.test.ts` asserts each `users/` and `system/` wrapper's `main` IS the core function. Local check commands: `docs/ki/conventions.md` → Local checks.

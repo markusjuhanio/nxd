@@ -94,7 +94,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 Mistakes that have happened in this repo. `verify-changes` checks each line. Add a line when a new kind of mistake is found.
 
 - New or moved file that must reach the server → a line in `dns/manifest` (`repo|server|owner:group|mode|after`), and the manifest ends with a newline.
-- New command → `dns/links` and the `commands` list (`dns/scripts/system/commands.ts`); behavior change → `commands` text updated.
+- New command → `dns/links` and the `commands` list (`core/system/commands.ts`); behavior change → `commands` text updated.
 - dns script messages lowercase with correct punctuation, prompts `(y/n)` (`docs/ki/dns/06-conventions.md`).
 - `api/`: an account reaches only its own users and profiles; arguments passed to root scripts are validated (command injection).
 - `api/` or `clients/` change: lock file updated in the same change; no `node_modules/` or `dist/` in the diff.
@@ -102,12 +102,12 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - Status files in `/var/lib/admin-audit/` shared between a writer and `check`/`details` readers (`backup.status`, `manual-backup.status`, `admin-log.status`) → writer and readers change together.
 - Node major pin → `package.json` engines, `.node-version`, `core/runtime/node.ts`, `dns/apt/nodejs.list` (`node_26.x`) change together.
 - Lua data formats (`users.lua`, `accounts.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`) are read or written by `core/{accounts,users,dnsdist}/*` → a format change lands in every reader/writer together (dnsdist's own Lua readers of `users.lua`/`limits.lua`/`safesearch.lua` are external to the repo).
-- The `commands` list text lives in `commands.ts` and its golden literal in `tests/dns/scripts/entry.test.ts` → update both.
+- The `commands` list text lives in `core/system/commands.ts` and its golden literal in `tests/core/system/commands.test.ts` → update both.
 - file-check watched paths (`fileCheckPaths` default in `core/runtime/context.ts`, ported from `FC_PATHS` in `file-check.sh`) covering deploy-managed trees (`/opt/nxd/dns`, `/opt/nxd/core`, `/opt/nxd/package.json`) → change together with `dns/manifest` targets.
 - A script's deployed path or name changes → every reference in the same commit: `dns/cron/nxd`, `dns/systemd/*.service` `ExecStart`/`ExecStartPost`, `dns/links` targets, comments naming the script.
 - Deploy-engine changes → `dns/deploy.ts` + `dns/manifest` + `dns/links` + `tests/dns/deploy.test.ts` together.
 - `file-check` output (`Files · …` first line, `  added|changed|removed` rows) is parsed by `check-all.ts` and `check-details.ts` through the `core/checks/files.ts` import → format changes land in `core/checks/files.ts` and both readers together.
-- `/var/lib/nxd-updates/status` (`TS=`/`UPD=`/`ERR=`) is written by `dns/scripts/system/update-check.ts` and read by `core/checks/probes.ts` `updatesStatus` → writer and reader change together.
+- `/var/lib/nxd-updates/status` (`TS=`/`UPD=`/`ERR=`) is written by `core/system/update-check.ts` and read by `core/checks/probes.ts` `updatesStatus` → writer and reader change together.
 - `/var/lib/admin-audit/files.log` line format (`<isoLocal stamp> <change line>`) is written by `core/checks/files.ts` and parsed at fixed offsets by `live.ts`'s FILE source → writer and reader change together.
 - A name/domain/qps/minutes rule or a fmt/kfmt/pl/ago helper changes → it belongs in `core/pure/`, shared by every command — not copied into a command file.
 - Command wrapper `main` ↔ `core/<topic>/<command>.ts` export — rename/move lands in both (`tests/dns/scripts/delegation.test.ts` pins the pairs).

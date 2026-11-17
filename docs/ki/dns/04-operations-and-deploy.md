@@ -8,8 +8,11 @@ related_files:
   - dns/manifest
   - dns/links
   - dns/scripts/system/backup-disk.ts
+  - core/system/backup-disk.ts
   - dns/scripts/system/backup-infra.ts
+  - core/system/backup-infra.ts
   - dns/scripts/system/restore-test.ts
+  - core/system/restore-test.ts
   - dns/cron/nxd
   - dns/apt/dnsdist-21.list
   - dns/apt/dnsdist-21.pref

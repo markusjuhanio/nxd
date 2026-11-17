@@ -1,3 +1,39 @@
+## [2026-11-17] [nxd] [main] TS core S13b system commands to core: in progress
+
+**Objective & Rationale**: S13b of the ts-core migration (`docs/plans/ts-core.md`), second of three folder commits: move the `dns/scripts/system/` command bodies into `core/system/` so API v1/`api-ctl` can call them directly. Plan: `.agents/plans/2026-11-17-s13b-system-to-core.md` (owner-approved; plan review 2 rounds, r2 no findings — `.agents/reports/plan-review-s13b-system-to-core-r2.md`).
+
+**Implementation Plan Summary**:
+- 15 `dns/scripts/system/*.ts` bodies moved verbatim into `core/system/`; each command file becomes a thin `main = <fn>` wrapper (deployed paths, links, cron, systemd, manifest, `commands` list unchanged). `collect-evidence.mts` stays standalone; `file-check`/`trim-stats` stay arg-mapping wrappers (bodies already in `core/checks/files.ts`/`core/dnsdist/stats.ts`); `public-page.template.html` untouched.
+- Allowed deltas: `backup-disk` spawns `backup-infra` via `join(ctx.binDir, 'backup-infra')` (the `/usr/local/bin` link, not a sibling path); `check-all.ts` imports `updateCheck`/`UpdateFetch` from `core/system/update-check.ts`; `restore-test` source citations recomputed for moved line numbers.
+- Tests: 17 new `tests/core/system/*.test.ts` (incl. `file-check`/`trim-stats`, extracted from `entry.test.ts`); `entry.test.ts` 2444→557 lines (check/ sections remain for S13c); `delegation.test.ts` gained the 15 system pairs.
+
+**Walkthrough Summary**:
+- Mechanical transform script (S13a pattern): verbatim bodies, only import rewrites; `save-admin-log` kept its original `(ctx)` signature — the `_args`/`_io` experiment was reverted (no unused-trailing-param precedent, eslint `after-used` flags `_`-prefixed params too).
+- Test extraction by section boundaries; fixed generated imports (`publicPage` import added after tsc flagged it; unused `hostname`/`bin` imports removed).
+
+**Evidence**:
+- Verified: all 15 core modules diffed vs `git show HEAD:` originals — bodies verbatim except the three planned deltas; wrappers uniform thin shape (shebang, pointer comment, core import, `isMainModule`/`runEntry`, `main = <fn>`, `needsRoot` preserved); no `dns/scripts/**`→`dns/scripts/**` imports remain; `file-check`/`trim-stats`/`collect-evidence.mts`/template byte-identical to HEAD.
+- Verified: `tsc --noEmit`, `eslint .`, `prettier` clean; `node --test tests/` 348/348 (incl. 15-pair system delegation test).
+- Unverified: deploy + live behavior on mini — owner steps pending (deploy/status/file-check accept/check/commands, routine system jobs by deployed path, live, backup-infra auto + backup-disk, Mac-side restore-test).
+
+**Execution Rules**: output byte-identical — only file locations, the `ctx.binDir` child path, `save-admin-log` export shape and `restore-test` citations may differ.
+
+**Current Status / TODOs**:
+- [x] Implementation + tests + docs complete; local checks green
+- [x] Change reviews: #1 → 4 findings (2 medium — wrong `restore-test` citation lines for moved files and the `04` doc +3 shift, 2 low — stale `update-caddy` comment cite, work-log line count); all fixed; #2 → no findings; review gate marked
+- [ ] Commit + push; deploy on mini + owner smoke tests per plan
+
+**Blockers**: None
+
+**Files Modified**: 15 new `core/system/*.ts`; 15 `dns/scripts/system/*.ts` → wrappers; `dns/scripts/check/check-all.ts` (import repoint); `tests/dns/scripts/{entry.test.ts,delegation.test.ts}`; 17 new `tests/core/system/*.test.ts`; `docs/plans/ts-core.md`, `docs/ki/{conventions.md,core/01-shared-core.md,core/README.md,dns/02,03,04,05,06}*.md`, `docs/manual/06-technologies.md`
+**Plan**: `.agents/plans/2026-11-17-s13b-system-to-core.md`
+**Git Context**: base `344e0d2`
+
+**Verification Status**: Verified locally; mini deploy + owner tests pending
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-17 10:33] [nxd] [main] TS core S13a users commands to core: done
 
 **Objective & Rationale**: S13a of the ts-core migration (`docs/plans/ts-core.md`), first of three folder commits (S13a `users/` 26 files, S13b `system/` 17, S13c `check/` 7 — owner split 2026-11-17): move command bodies into `core/<topic>/` so API v1/`api-ctl` can call core functions directly. Plan: `.agents/plans/2026-11-17-s13a-users-to-core.md`.
