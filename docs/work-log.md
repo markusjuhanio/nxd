@@ -15,57 +15,25 @@
 
 **Evidence**:
 - Verified: `npm run check` green — 359/359 tests, tsc/eslint/prettier clean (command output); `node --check` on the 3 new/changed files ok; exec bit kept on `commands/users/who-ecs.ts` (`ls -l`); verify-changes round 1 → no findings (`.agents/reports/verification-findings.md`).
-- Unverified: real-server behavior of the new who-ecs path — owner "Test it yourself" steps 4-5 pending.
+- Verified (owner-pasted output): `deploy` → `deployed c90560a`, `file-check accept` → `baseline saved: 337 entries`, `check` → all OK, `who-ecs` happy path → owner row, `who-ecs 10.9.9.9` → `no profile owns 10.9.9.9` exit 1.
 
 **Execution Rules**: unchanged — migration steps one task each per the decision doc.
 
 **Current Status / TODOs**:
 - [x] Step 0 implemented; plan review + change review passed; work-log entry added
-- [ ] Owner approves commit message → commit
-- [ ] Push
-- [ ] Owner: plan "Test it yourself" steps 1-5 on mini (deploy, file-check accept, check, who-ecs happy path + error path)
-- [ ] Finalize (work-log commit)
+- [x] Commit `c90560a` (owner-approved message), pushed
+- [x] Owner: plan "Test it yourself" steps 1-5 on mini — all passed (deploy, file-check accept, check, who-ecs happy path + error path)
+- [x] Finalize (work-log commit)
 
 **Blockers**: None
 
 **Files Modified**: `core/runtime/errors.ts` (new), `core/runtime/cli.ts`, `core/users/ecs.ts` (new), `core/users/who-ecs.ts` (deleted), `commands/users/who-ecs.ts`, `tests/commands/users/who-ecs.test.ts` (new), `tests/core/runtime/{cli,errors}.test.ts`, `tests/core/users/ecs.test.ts` (new), `tests/core/users/who-ecs.test.ts` (deleted), `tests/commands/delegation.test.ts`, `docs/ki/{conventions.md,core/01-shared-core.md,server/05-monitoring-and-cli.md,server/06-conventions.md}`, `docs/work-log.md`
 **Plan**: `.agents/plans/2026-11-17-core-commands-step0.md`
-**Git Context**: main @ a74c224, working tree has the step-0 diff uncommitted
+**Git Context**: main @ c90560a implement core/commands split step 0, pushed
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-11-17 15:53] [nxd] [main] KI sync: no drift, docs-only range
-
-**Objective & Rationale**: `/sync-kis` audit since the last sync (audited head `c5c61dd`): confirm `docs/ki/` still matches the code.
-
-**Implementation Plan Summary**:
-- Diff-driven audit of `c5c61dd`..`dd4d241`; the range holds only docs commits — the previous KI sync `c726e10`, manuals sync `7de19f6`, work-log finalizes `9cac239`/`dd4d241`.
-
-**Walkthrough Summary**:
-- `git diff --name-only c5c61dd..HEAD -- ':!docs'` empty → no code/config changed since the last full audit; KI tree still mirrors the code tree (`server/`+`commands/` → `docs/ki/server/`, `core/` → `docs/ki/core/`); `git status` clean, no untracked files.
-
-**Evidence**:
-- Verified: zero non-docs changes in the audited range — `git log --stat`/`git diff` output this session; no untracked files — `git status --short` empty.
-- Unverified: none.
-
-**Execution Rules**: unchanged.
-
-**Current Status / TODOs**:
-- [x] Audited `c5c61dd`..`dd4d241`; result: no drift, no KI changes
-- [x] Work-log entry added (one-commit finish)
-
-**Blockers**: None
-
-**Files Modified**: `docs/work-log.md`
-**Plan**: None
-**Git Context**: base `c5c61dd`, audited head `dd4d241` (main)
-
-**Verification Status**: N/A (work-log only — no review step)
-**Pushed**: With this commit
-**Deployed**: Not needed
+**Pushed**: Yes (c90560a)
+**Deployed**: Yes (c90560a — owner `deploy` output)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
