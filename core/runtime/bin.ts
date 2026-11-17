@@ -22,8 +22,8 @@
 // age/apt-mark/crontab/dpkg/gpg/mount/mountpoint/nmcli/rsync/tar/ufw/
 // umount/uname/unbound are the S9 backup tools (owner `command -v` on
 // mini 2026-11-16: /usr/sbin/{ufw,unbound}, the rest /usr/bin/*);
-// apt-get/bash/git/sshd/stat/unbound-checkconf/visudo are the S11
-// deploy.ts tools (deploy.sh fetch/checkout, node --check/bash -n,
+// apt-get/git/sshd/stat/unbound-checkconf/visudo are the S11
+// deploy.ts tools (deploy.sh fetch/checkout, node --check,
 // visudo/stat, linter + action binaries — Debian standard locations,
 // same merged-/usr class as the rest).
 
@@ -32,7 +32,6 @@ export const bin = {
   aptGet: '/usr/bin/apt-get',
   aptMark: '/usr/bin/apt-mark',
   awk: '/usr/bin/awk',
-  bash: '/bin/bash',
   caddy: '/usr/bin/caddy',
   chown: '/usr/bin/chown',
   clear: '/usr/bin/clear',

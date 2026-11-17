@@ -27,7 +27,7 @@ import {
   resolveUser,
 } from '../../../core/users/users.ts';
 
-const USAGE = 'usage: rotate-download-path.sh <user> <profile>';
+const USAGE = 'usage: rotate-download-path <user> <profile>';
 
 const execCode = (err: ExecError): number =>
   err.code ?? (err.signal === null ? 1 : 128 + constants.signals[err.signal]);

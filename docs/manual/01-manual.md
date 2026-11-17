@@ -136,7 +136,7 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 
 ### 2.6 Node.js (TypeScript-ydin)
 
-**Mitä:** Node.js 26 -ajoympäristö dns-kommennien TypeScript-uudistusta varten. Ensimmäiset vain luku -komennot (`show-users`, `show-accounts`, `usage`, `check-ports`, `commands` ym.) ajetaan nyt TypeScript-tiedostoina Nodella; bash-versiot ovat yhä kansioissa rinnalla. `deploy` itsessään on TypeScript-tiedosto ja tarkistaa TypeScript-tiedostojen syntaksin ja Node-version ennen kopiointia.
+**Mitä:** Node.js 26 -ajoympäristö dns-kommennien TypeScript-uudistusta varten. Kaikki dns-komennot ajetaan TypeScript-tiedostoina Nodella; bash-versiot on poistettu (S12). `deploy` itsessään on TypeScript-tiedosto ja tarkistaa TypeScript-tiedostojen syntaksin ja Node-version ennen kopiointia.
 
 **Miten toimii:**
 
@@ -144,7 +144,7 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 - Debianin oma nodejs ohitetaan: NodeSourcen paketille on asetettu prioriteetti 600.
 - Päivitykset tulevat automaattisesti unattended-upgradesilla.
 
-**Jos kaatuu:** `deploy` ei toimi, koska se vaatii Node 26:ta; TypeScript-komennot eivät myöskään toimi, mutta bash-versiot samassa kansiossa toimivat edelleen.
+**Jos kaatuu:** `deploy` ei toimi, koska se vaatii Node 26:ta; TypeScript-komennot eivät myöskään toimi.
 
 ## 3. Komennot
 
@@ -259,7 +259,7 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 ### deploy: tarkistus ja palautus
 
 1. Hakee uusimman `main`-haaran (tai annetun commitin).
-2. Tarkistaa ennen kopiointia Node-version (sen on oltava 26), bash-skriptit (`bash -n`) ja TypeScript-tiedostot (`node --check`), sudoers-tiedostot (`visudo -cf`), estolistojen rivit ja Pi-holen asetustiedoston.
+2. Tarkistaa ennen kopiointia Node-version (sen on oltava 26) ja TypeScript-tiedostot (`node --check`), sudoers-tiedostot (`visudo -cf`), estolistojen rivit ja Pi-holen asetustiedoston.
 3. Kopioi muuttuneet tiedostot, poistaa repossa poistettuja tiedostoja ja vanhoja linkkejiä (poistot listataan ennen vahvistusta), asettaa oikeudet ja tallentaa korvatut ja poistetut tiedostot kansioon `/var/lib/nxd-deploy/prev`.
 4. Tarkistaa asetukset: `caddy adapt`, `dnsdist --check-config`, `unbound-checkconf`, `sshd -t`.
 5. Jos tarkistus epäonnistuu: palauttaa vanhat tiedostot, eikä mitään käynnistetä uudelleen.

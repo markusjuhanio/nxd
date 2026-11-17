@@ -25,7 +25,7 @@ import {
 } from '../../../core/users/users.ts';
 import { delProfile } from './del-profile.ts';
 
-const USAGE = 'usage: del-user.sh <id>';
+const USAGE = 'usage: del-user <id>';
 
 const errText = (err: unknown): string =>
   err instanceof Error ? err.message : String(err);

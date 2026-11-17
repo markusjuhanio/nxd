@@ -5,22 +5,11 @@ category: cli-and-monitoring
 tags: [monitoring, cli, troubleshooting, check, live, details, usage]
 related_files:
   - dns/links
-  - dns/scripts/check/check-all.sh
   - dns/scripts/check/check-all.ts
-  - dns/scripts/check/check-details.sh
   - dns/scripts/check/check-details.ts
-  - dns/scripts/check/check-ports.sh
   - dns/scripts/check/check-ports.ts
-  - dns/scripts/check/why.sh
   - dns/scripts/check/why.ts
   - dns/scripts/system/live.ts
-  - dns/scripts/lib/live-sec.inc
-  - dns/scripts/lib/check-extra.inc
-  - dns/scripts/lib/check-extra2.inc
-  - dns/scripts/lib/check-since.inc
-  - dns/scripts/lib/gravity.inc
-  - dns/scripts/lib/ratelimit.inc
-  - dns/scripts/system/ip-tag.sh
   - core/checks/probes.ts
   - core/checks/machine.ts
   - core/checks/gravity.ts
@@ -30,7 +19,6 @@ related_files:
   - core/checks/since.ts
   - dns/scripts/system/commands.ts
   - dns/scripts/users/usage.ts
-  - dns/scripts/users/set-stats.sh
   - dns/scripts/users/set-stats.ts
   - dns/scripts/users/rate-limit.ts
   - dns/scripts/users/set-quota.ts
@@ -42,9 +30,7 @@ related_files:
   - dns/scripts/users/rotate-doh-path.ts
   - dns/scripts/users/rotate-dot-name.ts
   - dns/scripts/users/rotate-download-path.ts
-  - dns/scripts/lib/stats.inc
   - core/dnsdist/stats.ts
-  - dns/scripts/check/debug-user.sh
   - dns/scripts/check/debug-user.ts
   - dns/scripts/check/debug-log.ts
   - dns/scripts/system/file-check.ts
@@ -56,7 +42,6 @@ related_files:
   - dns/scripts/system/trim-stats.ts
   - dns/scripts/system/update-check.ts
   - core/checks/files.ts
-  - dns/scripts/system/collect-evidence.sh
   - dns/scripts/system/collect-evidence.mts
   - dns/scripts/users/who-ecs.ts
 ---
@@ -69,10 +54,10 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 
 | Command | Scope | Operational Details |
 | --- | --- | --- |
-| `check` | System Health | Fast health probe: daemon states, synthetic queries, cert windows, backups, hardware. Header shows two states: `network OK · machine OK`, or `CHECK <flags>` per side (machine flags: `memory`, `swap`, `disk`, `log-space`, `temp`, `load`, `cpu-wait`, `ssd`, `reboot` = `/var/run/reboot-required` exists, shown as `REBOOT needed` on the Uptime row; unattended-upgrades does not reboot by itself). New warnings: `swap` (>100 MB), `cpu-wait` (PSI avg300 >= 10), `ssd` (life <80%, SMART errors, >60°C, or any reallocation/program/erase failure). Rows: Memory + swap, CPU idle + wait, Top, SSD; `Queries` = today's queries and block % from the dnsdist daily stats (`_all`); `Lists` = age of the last gravity run and domain count from gravity.db `info` (`lib/gravity.inc`), warning `lists` when older than 12 h; `Updates` = newer Caddy / Pi-hole versions from `/var/lib/nxd-updates/status` (written daily 07:15 by `system/update-check.ts`: Caddy via GitHub releases API, Pi-hole via `/etc/pihole/versions`; `check` itself refreshes the snapshot on read when it is missing or older than `/etc/pihole/versions`/the Caddy binary), warnings `update` and `update-check` (not run for 2 days or a part failed); DNS row adds `DNSSEC OK|FAIL` (unbound must SERVFAIL `dnssec-failed.org` and set `ad` for `isc.org`), warning `dnssec`; UPKEEP adds a `Manual` row (age of last manual `backup-infra` from `manual-backup.status`, warning `manual-backup` when >14 d or unrecorded); SECURITY adds an `Admin log` row (age of last `save-admin-log` run from `admin-log.status`, warning `admin-log` when >2 h or missing). `/usr/local/bin/check` runs `check-all.ts`, which self-elevates to root (the old `sudo check-all.sh` alias still resolves through the repointed sbin link), so `/var/lib/admin-audit/` status files are readable. |
+| `check` | System Health | Fast health probe: daemon states, synthetic queries, cert windows, backups, hardware. Header shows two states: `network OK · machine OK`, or `CHECK <flags>` per side (machine flags: `memory`, `swap`, `disk`, `log-space`, `temp`, `load`, `cpu-wait`, `ssd`, `reboot` = `/var/run/reboot-required` exists, shown as `REBOOT needed` on the Uptime row; unattended-upgrades does not reboot by itself). New warnings: `swap` (>100 MB), `cpu-wait` (PSI avg300 >= 10), `ssd` (life <80%, SMART errors, >60°C, or any reallocation/program/erase failure). Rows: Memory + swap, CPU idle + wait, Top, SSD; `Queries` = today's queries and block % from the dnsdist daily stats (`_all`); `Lists` = age of the last gravity run and domain count from gravity.db `info` (`core/checks/gravity.ts`), warning `lists` when older than 12 h; `Updates` = newer Caddy / Pi-hole versions from `/var/lib/nxd-updates/status` (written daily 07:15 by `system/update-check.ts`: Caddy via GitHub releases API, Pi-hole via `/etc/pihole/versions`; `check` itself refreshes the snapshot on read when it is missing or older than `/etc/pihole/versions`/the Caddy binary), warnings `update` and `update-check` (not run for 2 days or a part failed); DNS row adds `DNSSEC OK|FAIL` (unbound must SERVFAIL `dnssec-failed.org` and set `ad` for `isc.org`), warning `dnssec`; UPKEEP adds a `Manual` row (age of last manual `backup-infra` from `manual-backup.status`, warning `manual-backup` when >14 d or unrecorded); SECURITY adds an `Admin log` row (age of last `save-admin-log` run from `admin-log.status`, warning `admin-log` when >2 h or missing). `/usr/local/bin/check` runs `check-all.ts`, which self-elevates to root, so `/var/lib/admin-audit/` status files are readable. |
 | `details` | Diagnostic Detail | Compact deep view: DoH speed/errors/top IPs, DoT, DNS block rate, VPN last handshake, non-DoH traffic (top 3 paths/IPs), security + upkeep on one line each (expanded only on problems), MACHINE (top memory users, CPU/memory/IO pressure, SSD wear and errors, largest dirs, temp and throttling). Rewritten layout with `row()` helper; label width (`LW`) set per section for phone-width fit (~48 columns). |
-| `usage [days]` | Multi-Tenant Metering | Query counts and block % per account and profile from dnsdist daily sums (`core/dnsdist/stats.ts`, now the only reader — the bash `stats.inc` is dormant until S12 deletes it); default today, `usage N` = last N days (header adds `(data from <date>)` when the stats start later, `(no data)` when none); `TOTAL` = `_all` (incl. stats-off users and deleted profiles). LAN clients querying Pi-hole directly are not counted. |
-| `why <user> <profile> <domain>` | Troubleshooting | Explains a profile's answer without query history (`dns/scripts/check/why.ts`; the `.sh` stays deployed until S12): profile groups from `gravity.db`; own allow/deny and blocklist hits from the Pi-hole API `/api/search/<domain>?partial=false` (handles subdomains of `||domain^` list entries and regex rules), filtered to the profile's group ids; live answer via the profile's DoT name (`dig +tls +tls-hostname`, full chain incl. SafeSearch and limits; counts in the profile's daily stats); SafeSearch = kids profile and answer IP in `data/safesearch.lua`. Never prints DoH paths or DoT names. |
+| `usage [days]` | Multi-Tenant Metering | Query counts and block % per account and profile from dnsdist daily sums (`core/dnsdist/stats.ts`); default today, `usage N` = last N days (header adds `(data from <date>)` when the stats start later, `(no data)` when none); `TOTAL` = `_all` (incl. stats-off users and deleted profiles). LAN clients querying Pi-hole directly are not counted. |
+| `why <user> <profile> <domain>` | Troubleshooting | Explains a profile's answer without query history (`dns/scripts/check/why.ts`): profile groups from `gravity.db`; own allow/deny and blocklist hits from the Pi-hole API `/api/search/<domain>?partial=false` (handles subdomains of `||domain^` list entries and regex rules), filtered to the profile's group ids; live answer via the profile's DoT name (`dig +tls +tls-hostname`, full chain incl. SafeSearch and limits; counts in the profile's daily stats); SafeSearch = kids profile and answer IP in `data/safesearch.lua`. Never prints DoH paths or DoT names. |
 | `debug-user <user> [min\|off]`, `debug-log <user>` | Troubleshooting | User-started, time-limited query log (default 15, max 60 min): `data/debug.lua` (`["<user>"] = <expiry epoch>`, root:_dnsdist 640, re-read every 3 s); dnsdist `debugLog` writes `HH:MM:SS profile TYPE name result` (`ok`, `blocked`, `safesearch`, `refused (limit)`) to `/run/nxd-debug/<user>.log` (tmpfs, `_dnsdist` 0750), max 5000 lines, closes and deletes it on expiry; `off` deletes it at once. Only exception to "query names are not stored". |
 | `set-stats <user> on\|off` | Privacy | Toggles `stats=false` on the user's `users.lua` rows; `off` also removes the user's rows from past daily files. |
 | `live [sec]` | Real-Time Stream | Streaming multiplexer: live DNS queries, firewall packet drops, rate limit triggers, sudo invocations. |

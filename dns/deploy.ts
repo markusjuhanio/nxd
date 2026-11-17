@@ -18,11 +18,11 @@ import { basename, dirname, join, relative } from 'node:path';
 // first — stale /opt/nxd/ symlinks not in dns/links are removed, every
 // pending removal prints before the (y/n) prompt, and --itemize-changes
 // catches mode-only diffs the old %n check missed. A checked-out commit
-// without dns/deploy.ts re-execs dns/deploy.sh — the pre-S11 rollback that
-// stays deployed until S12. The deploy link points at the deployed copy
-// /opt/nxd/dns/deploy.ts (its own manifest file row), not this clone path:
-// the entry point must exist in every checkout state, including a parked
-// pre-S11 rollback.
+// without dns/deploy.ts re-execs its dns/deploy.sh — the pre-S11 rollback
+// path; deploy.sh exists only inside pre-S11 commits since S12. The deploy
+// link points at the deployed copy /opt/nxd/dns/deploy.ts (its own manifest
+// file row), not this clone path: the entry point must exist in every
+// checkout state, including a parked pre-S11 rollback.
 import type { Io } from '../core/runtime/cli.ts';
 import type { ServerContext } from '../core/runtime/context.ts';
 
@@ -479,18 +479,6 @@ export const main = async (
     ]) {
       try {
         await run([process.execPath, '--check', f], {
-          runner: ctx.runner,
-          stdout: 'inherit',
-        });
-      } catch {
-        io.out.write(`syntax error: ${f}\n`);
-        return 1;
-      }
-    }
-    for (const f of walkSuffix(`${ctx.repoDir}/dns/scripts`, '.sh')) {
-      try {
-        await run([bin.bash, '-n', f], {
-          allowShell: true,
           runner: ctx.runner,
           stdout: 'inherit',
         });

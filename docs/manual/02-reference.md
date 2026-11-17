@@ -198,7 +198,7 @@ Pi-holen ydin on **pihole-FTL**: DNS-palvelin (dnsmasqin pohjalta), joka tarkist
 
 - **Ryhmät** määräävät, mitkä listat ja omat säännöt ovat käytössä. **Asiakkaat** (clients) ovat IP-osoitteita, tässä profiilien ECS-osoitteita, ja jokainen kuuluu ryhmään. Skriptit luovat asiakasrivin jokaiselle profiilille (kommenttina käyttäjä/profiili); `sync-pihole-clients` korjaa rivit.
 
-- **API:** skriptit käyttävät Pi-holen API:a sovellussalasanalla (`data/pihole-api.pass`, root 600; apuskripti `lib/pihole-client.sh`). Sovellussalasana ohittaa 2FA:n tarkoituksella. Ryhmien ja listojen massamuutokset tehdään suoraan SQL:llä: `sudo pihole-FTL sqlite3 /etc/pihole/gravity.db "..."`.
+- **API:** skriptit käyttävät Pi-holen API:a sovellussalasanalla (`data/pihole-api.pass`, root 600; apuskripti `core/pihole/api.ts`). Sovellussalasana ohittaa 2FA:n tarkoituksella. Ryhmien ja listojen massamuutokset tehdään suoraan SQL:llä: `sudo pihole-FTL sqlite3 /etc/pihole/gravity.db "..."`.
 
 - **Asetukset:** anonyymi tila (`misc.privacylevel 3`): kyselyjä ei tallenneta tietokantaan eikä näytetä kyselylokissa, vain nimettömät kokonaislaskurit pidetään muistissa. Tekstiloki pois (`dns.queryLogging false`). Kyselytietokanta kokonaan pois käytöstä (`database.maxDBdays 0`). Välimuisti 65 536 nimeä (`dns.cache.size`, oletus 10 000). Palvelimen oma nimi (`mini`, `pi.hole` ja `.lan`-muodot) vastataan aina LAN-osoitteella (`dns.reply.host.force4 true`, `dns.reply.host.IPv4 192.168.0.99`). Oletuksena Pi-hole vastaa sen liitännän osoitteella, josta kysely tuli, ja DoH- ja DoT-kyselyt tulevat dnsdistiltä loopbackin kautta, joten Mac sai osoitteen 127.0.0.1 eikä `ssh mini` toiminut. Pi-hole v6 lukee asetukset vain tiedostosta `pihole.toml`; vanhaa `pihole-FTL.conf`-tiedostoa ei lueta, joten asetukset ovat repossa tiedostossa `dns/pihole/settings` (avain ja arvo riveittäin), ja deploy asettaa ne komennolla `pihole-FTL --config`. `pihole.toml` ei ole repossa, koska siinä on salasanatiivisteet ja Pi-hole kirjoittaa siihen itse. Varmuuden vuoksi myös tekstilokin tyhjennys keskiyöllä (`/etc/logrotate.d/pihole`: daily, rotate 0; tarkista Pi-holen päivityksen jälkeen). Pi-holen oma DNSSEC pois (unbound validoi). Koska historiaa ei ole, kyselyjen määrät lasketaan dnsdistissä (ks. dnsdist → Päiväsummat).
 
@@ -564,7 +564,7 @@ Palvelimen asetukset ja skriptit versioidaan yksityisessä GitHub-repossa `nxd`.
 
 - `dns/manifest` ja `dns/links` kertovat, minne tiedostot menevät ja mitkä komentolinkit luodaan
 
-- `dns/deploy.ts` on `deploy`-komennon lähde (bash-versio `dns/deploy.sh` jää repoon vanhojen versioiden palautusta varten)
+- `dns/deploy.ts` on `deploy`-komennon lähde (bash-versio `dns/deploy.sh` on poistettu; se on vain vanhojen commitien checkouteissa palautusta varten)
 
 ### Manifest ja linkit
 
@@ -595,7 +595,7 @@ Palvelimella ei muokata hallittuja tiedostoja suoraan. Jos niin käy, `deploy st
 | `deploy dry-run` | hakee uusimman version ja näyttää muutokset, mutta ei muuta palvelinta |
 | `deploy <commit>` | ottaa käyttöön vanhan version (palautus); seuraava `deploy` palaa takaisin `main`-haaraan |
 
-Käyttöönotossa `deploy` toimii näin: se vertaa jokaista manifestin tiedostoa palvelimen vastaavaan (sisältö, oikeudet ja omistaja; kansioiden sisällä myös pelkät oikeusmuutokset), tarkistaa Node-version (`package.json`:n `engines`-kentän mukaan), TypeScript-tiedostojen syntaksin (`node --check`), kaikkien skriptien syntaksin (`bash -n`) ja sudoers-tiedostot (`visudo -cf`), ennen kuin mitään kopioidaan, ja tallentaa ylikirjoitettavat ja poistetut tiedostot kansioon `/var/lib/nxd-deploy/prev`. Jos repo on poistanut tiedoston tai linkin, `deploy` poistaa sen palvelimelta (tiedostot varmuuskopioidaan `prev`-kansioon) ja listaa kaikki poistot ennen vahvistuskysymystä. Kopioinnin jälkeen se tarkistaa asetukset: Caddy `caddy adapt`, dnsdist `--check-config`, unbound `unbound-checkconf`, sshd `sshd -t`. Jos jokin tarkistus epäonnistuu, deploy pysähtyy, palauttaa tiedostot automaattisesti `/var/lib/nxd-deploy/prev` -kansiosta eikä käynnistä mitään uudelleen. Muuten se ajaa jälkitoimet: `apt-install:<paketti>` suorittaa `apt-get update` ja `apt-get install -y <paketti>` (käytössä nodejsin NodeSource-asennuksessa), minkä lisäksi systemd ladataan uudelleen ja vain muuttuneet palvelut käynnistetään tai ladataan uudelleen. Lopuksi se luo puuttuvat komentolinkit, kirjaa ajon tiedostoon `/var/log/nxd-deploy.log` ja tallentaa käyttöönotetun commitin (`/var/lib/nxd-deploy/last`).
+Käyttöönotossa `deploy` toimii näin: se vertaa jokaista manifestin tiedostoa palvelimen vastaavaan (sisältö, oikeudet ja omistaja; kansioiden sisällä myös pelkät oikeusmuutokset), tarkistaa Node-version (`package.json`:n `engines`-kentän mukaan), TypeScript-tiedostojen syntaksin (`node --check`) ja sudoers-tiedostot (`visudo -cf`), ennen kuin mitään kopioidaan, ja tallentaa ylikirjoitettavat ja poistetut tiedostot kansioon `/var/lib/nxd-deploy/prev`. Jos repo on poistanut tiedoston tai linkin, `deploy` poistaa sen palvelimelta (tiedostot varmuuskopioidaan `prev`-kansioon) ja listaa kaikki poistot ennen vahvistuskysymystä. Kopioinnin jälkeen se tarkistaa asetukset: Caddy `caddy adapt`, dnsdist `--check-config`, unbound `unbound-checkconf`, sshd `sshd -t`. Jos jokin tarkistus epäonnistuu, deploy pysähtyy, palauttaa tiedostot automaattisesti `/var/lib/nxd-deploy/prev` -kansiosta eikä käynnistä mitään uudelleen. Muuten se ajaa jälkitoimet: `apt-install:<paketti>` suorittaa `apt-get update` ja `apt-get install -y <paketti>` (käytössä nodejsin NodeSource-asennuksessa), minkä lisäksi systemd ladataan uudelleen ja vain muuttuneet palvelut käynnistetään tai ladataan uudelleen. Lopuksi se luo puuttuvat komentolinkit, kirjaa ajon tiedostoon `/var/log/nxd-deploy.log` ja tallentaa käyttöönotetun commitin (`/var/lib/nxd-deploy/last`).
 
 Palomuurisääntöjen (`ufw`) muutokset ladataan komennolla `ufw reload`. Jos lataus epäonnistuu, edelliset säännöt palautetaan.
 
@@ -655,7 +655,6 @@ Suoraan ajettavat skriptit: `sudo /opt/nxd/dns/scripts/system/ovh-dyn.ts` (DynHo
 | `scripts/users/` | account-, käyttäjä-, profiili-, rate-limit-, rotate-, update- ja sync-skriptit, who-ecs, usage |
 | `scripts/check/` | check, details, check-ports, reset-logs, why |
 | `scripts/system/` | varmuuskopiot, update-caddy, sync-dnsdist-cert, ovh-dyn.ts, trim-caddy-log, save-admin-log, file-check, live, ip-tag, commands, julkisen sivun skriptit ja pohja (build-public-page, public-page, public-stats), safesearch-update |
-| `scripts/lib/` | yhteiset apuskriptit: check-osat (`check-extra*.inc`, `check-since.inc` — nukkuvat S12:een asti, logiikka `core/checks/`-moduuleissa), Pi-hole-asiakas (`pihole-client.sh`), käyttäjänimen tulkinta (`resolve-user.inc`), live-näkymän turvarivit (`live-sec.inc` — logiikka `live.ts`:ssä), rajaylitysten laskenta (`ratelimit.inc`) |
 | `data/users.lua` | profiilit (root:_dnsdist 640) |
 | `data/accounts.lua` | accountit (root 640, dnsdist ei lue) |
 | `data/limits.lua` | rajat (root:_dnsdist 640) |
@@ -665,7 +664,7 @@ Suoraan ajettavat skriptit: `sudo /opt/nxd/dns/scripts/system/ovh-dyn.ts` (DynHo
 | `backup-recipient.txt` | age-julkinen avain |
 | `deploy.ts` | deploy-komennon lähde (`/usr/local/bin/deploy` osoittaa tähän) |
 
-Skriptit-siirron aikana vain luku -komennot ovat TypeScriptinä: kussakin on `.sh`- ja `.ts`-versio samassa kansiossa, `/usr/local/bin/<komento>` -linkki osoittaa `.ts`-tiedostoon ja bash-versio on käytettävissä `bash`-kutsulla, kunnes siirto valmistuu.
+Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `/usr/local/bin/<komento>` -linkit osoittavat `.ts`-tiedostoihin.
 
 ### Asetukset
 
@@ -693,7 +692,7 @@ Skriptit-siirron aikana vain luku -komennot ovat TypeScriptinä: kussakin on `.s
 | Polku | Mitä |
 |---|---|
 | `/usr/local/bin` | komennot (linkit skripteihin) |
-| `/usr/local/sbin` | `*.sh`-linkit cronille ja skripteille |
+| `/usr/local/sbin` | ei enää käytössä — `*.sh`-linkit poistettiin S12:ssa; kansio voi säilyä vieraille linkeille |
 | `/srv/profile/<p-...>/` | ladattavat iOS-profiilit |
 | `/srv/public-built/`, `/srv/public-root/` | julkinen sivu: rakennettu ja julkaistu |
 | `/var/lib/caddy/` | varmenteet |

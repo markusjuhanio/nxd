@@ -13,7 +13,7 @@ import {
   setStatsFlag,
 } from '../../../core/users/users.ts';
 
-const USAGE = 'usage: set-stats.sh <user> on|off';
+const USAGE = 'usage: set-stats <user> on|off';
 
 export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   // set-stats.sh:7-8 — ${N:?usage}: unset or empty arg → usage error

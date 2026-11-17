@@ -4,35 +4,21 @@ domain: dns
 category: data-model
 tags: [profiles, users, accounts, ecs, blocklists, safesearch]
 related_files:
-  - dns/scripts/users/add-account.sh
   - dns/scripts/users/add-account.ts
-  - dns/scripts/users/add-user.sh
   - dns/scripts/users/add-user.ts
-  - dns/scripts/users/add-profile.sh
   - dns/scripts/users/add-profile.ts
-  - dns/scripts/users/del-profile.sh
   - dns/scripts/users/del-profile.ts
-  - dns/scripts/users/del-user.sh
   - dns/scripts/users/del-user.ts
-  - dns/scripts/users/rotate-doh-path.sh
   - dns/scripts/users/rotate-doh-path.ts
-  - dns/scripts/users/rotate-dot-name.sh
   - dns/scripts/users/rotate-dot-name.ts
-  - dns/scripts/users/rotate-download-path.sh
   - dns/scripts/users/rotate-download-path.ts
-  - dns/scripts/users/sync-pihole-clients.sh
   - dns/scripts/users/sync-pihole-clients.ts
   - dns/scripts/system/safesearch-update.ts
-  - dns/scripts/lib/own-domains.inc
-  - dns/scripts/lib/pihole-client.sh
   - core/pihole/api.ts
   - core/pihole/reload.ts
   - core/pihole/own-domains.ts
-  - dns/scripts/users/allow-domain.sh
   - dns/scripts/users/allow-domain.ts
-  - dns/scripts/users/deny-domain.sh
   - dns/scripts/users/deny-domain.ts
-  - dns/scripts/users/del-domain.sh
   - dns/scripts/users/del-domain.ts
   - dns/scripts/users/del-account.ts
   - dns/scripts/users/show-domains.ts
@@ -52,7 +38,7 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 
 ### Invariants & Validation Constraints
 - `DELIMITER_RULE`: Underscores (`_`) are strictly reserved as system delimiters between account and user identifiers. Account names and user names must NEVER contain underscores.
-- `NAME_VALIDATION`: Account names restricted to `[a-z0-9_]`; user names restricted to `[a-z0-9]`. Enforced via `valid_name` in `resolve-user.inc`; used in `del-profile`, `rotate-doh-path`, `del-user`, `del-account` to prevent injection attacks.
+- `NAME_VALIDATION`: Account names restricted to `[a-z0-9_]`; user names restricted to `[a-z0-9]`. Enforced via `validName`/`validAccountId`/`validUserId` in `core/pure/validate.ts`; used in `del-profile`, `rotate-doh-path`, `del-user`, `del-account` to prevent injection attacks.
 - `CLI_RESOLUTION`: CLI commands accept short names (e.g., `liisa`) only if unambiguous across accounts. `del-user` strictly requires `<account>_<user>`.
 - `PROVISION_RULE`: `add-user` automatically generates `default` profile. Additional profiles (`ads`, `security`, `kids`, `none`) require explicit `add-profile`.
 - `DELETION_GUARDS`: Cannot delete an account containing users. A user's final remaining profile CAN be deleted (`del-profile` has no last-profile check — verified `del-profile.sh:15-16`); `del-user` then reports `user not found`. Profiles serving LAN devices through a Pi-hole MAC client must not be deleted or rotated (KI-DNS-05 §172).
@@ -124,9 +110,9 @@ Incoming ECS Query -> [1. Local Whitelist (Match -> ALLOW)]
 ### Own Domains (profile, user, account)
 - Commands: `allow-domain`, `deny-domain`, `del-domain`, `show-domains`; target `<user> <profile>` | `<user> all` | `@<account>`; `example.com` = exact (types 0/1), `*.example.com` = regex `(\.|^)example\.com$` (types 2/3). Max 200 rules per group. Profile name `all` is reserved (`add-profile` refuses it). `show-domains <user>` (no profile) lists every level affecting the user: user, each profile, account.
 - Groups: profile `p_<user>_<profile>`; user `ud_<user>` (deny, all the user's profiles) and `ua_<user>` (allow, only default/ads profiles); account `ad_<account>` / `aa_<account>` (same split). Allow at user/account level never links kids/security profiles; at profile level a kids/security allow asks for `(y/n)` confirmation (false-positive fixes by the admin). SafeSearch is not bypassed by an allow (dnsdist spoofs before Pi-hole).
-- Membership: `own_add` links the level's current clients; `pihole-client.sh add` recreates a client with only its filter group (`dns/scripts/lib/pihole-client.sh:29-33`), so `add-profile` and `sync-pihole-clients` call `own_link_profile` afterwards (`sync-pihole-clients` also skips own groups when picking the filter group).
+- Membership: `own_add` links the level's current clients; `core/pihole/api.ts` recreates a client with only its filter group, so `add-profile` and `sync-pihole-clients` call `own_link_profile` afterwards (`sync-pihole-clients` also skips own groups when picking the filter group).
 - `domainlist` is `UNIQUE(domain, type)` and an insert trigger adds group 0 (Default): new rows get comment `own` and group 0 is removed from them; existing rows (also admin rows) only get a group linked/unlinked. Rows with comment `own` and no groups are deleted.
-- Direct SQL on `gravity.db` in one transaction (`dns/scripts/lib/own-domains.inc`), then `pihole reloadlists`. `del-profile`, `del-user` and `del-account` drop their level's groups and unused `own` rows.
+- Direct SQL on `gravity.db` in one transaction (`core/pihole/db.ts` + `own-domains.ts`), then `pihole reloadlists`. `del-profile`, `del-user` and `del-account` drop their level's groups and unused `own` rows.
 - Admin rules (made in the Pi-hole UI, comment ≠ `own`) stay in Pi-hole (per-rule groups, backed up via Teleporter); RULE: every admin rule has a comment stating its reason.
 - Pi-hole allow beats deny regardless of group or level (an account deny does not block a name a user or profile allowed).
 

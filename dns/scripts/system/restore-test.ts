@@ -128,7 +128,7 @@ export const checkTree = async (
     }
   }
   if (!zipOk) {
-    bad('teleporter zip', '04-operations-and-deploy.md:140');
+    bad('teleporter zip', '04-operations-and-deploy.md:136');
   }
 
   // restore-test.sh:64-66 — extract files.tgz for the path checks
@@ -154,35 +154,35 @@ export const checkTree = async (
   needDir(
     'opt/nxd/dns/data/',
     'opt/nxd/dns/data',
-    '04-operations-and-deploy.md:152-156',
+    '04-operations-and-deploy.md:148-152',
   );
   needFile(
     'opt/nxd/dns/data/users.lua',
     'opt/nxd/dns/data/users.lua',
-    '04-operations-and-deploy.md:152-156',
+    '04-operations-and-deploy.md:148-152',
   );
   needFile(
     'opt/nxd/dns/data/limits.lua',
     'opt/nxd/dns/data/limits.lua',
-    '04-operations-and-deploy.md:152-156',
+    '04-operations-and-deploy.md:148-152',
   );
   needFile(
     'opt/nxd/dns/backup-recipient.txt',
     'opt/nxd/dns/backup-recipient.txt',
     'backup-infra.ts:233',
   );
-  needFile('etc/caddy/Caddyfile', 'etc/caddy/Caddyfile', 'deploy.sh:110');
+  needFile('etc/caddy/Caddyfile', 'etc/caddy/Caddyfile', 'deploy.ts:625');
   needDir('etc/pihole/', 'etc/pihole', 'manual/05-recovery.md:63');
   needFile(
     'etc/dnsdist/dnsdist.conf',
     'etc/dnsdist/dnsdist.conf',
-    'deploy.sh:112',
+    'deploy.ts:637',
   );
-  needDir('etc/unbound/', 'etc/unbound', 'deploy.sh:113');
+  needDir('etc/unbound/', 'etc/unbound', 'deploy.ts:648');
   needDir(
     'etc/systemd/system/',
     'etc/systemd/system',
-    '04-operations-and-deploy.md:133-134',
+    '04-operations-and-deploy.md:129-130',
   );
   needDir('etc/ufw/', 'etc/ufw', 'manual/05-recovery.md:73');
   needFile(
@@ -292,12 +292,12 @@ export const checkTree = async (
   infoPath(
     'usr/local/bin/',
     'usr/local/bin',
-    'links recreated by deploy.sh:130-133',
+    'links recreated by deploy.ts:743-757',
   );
   infoPath(
     'usr/local/sbin/',
     'usr/local/sbin',
-    'links recreated by deploy.sh:130-133',
+    'deploy creates no links here since S12 — kept for foreign content',
   );
   infoPath('srv/profile/', 'srv/profile', 'covered by srv/ check');
 

@@ -182,7 +182,6 @@ const fixture = (): Fixture => {
   };
   const handlers: Partial<Record<string, SpawnHandler>> = {
     [bin.aptGet]: () => ({}),
-    [bin.bash]: () => ({}),
     [bin.caddy]: () => ({}),
     [bin.cp]: cpHandler,
     [bin.dnsdist]: () => ({}),
@@ -656,19 +655,6 @@ void test('node --check failure aborts with syntax error', async () => {
   // 4ab37d6:dns/deploy.sh:59-60 — node --check replaces nothing for .ts
   assert.ok(
     r.out.includes(`syntax error: ${join(f.repo, 'dns', 'scripts', 'x.ts')}\n`),
-  );
-});
-
-void test('bash -n failure aborts with syntax error', async () => {
-  const f = fixture();
-  writeFileSync(join(f.repo, 'dns', 'scripts', 'y.sh'), 'if then\n');
-  writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
-  f.handlers[bin.bash] = () => ({ code: 1, stderr: 'syntax error near\n' });
-  const r = await runDeploy(f, ['apply']);
-  assert.equal(r.code, 1);
-  // 4ab37d6:dns/deploy.sh:62-63 — bash -n stays until S12
-  assert.ok(
-    r.out.includes(`syntax error: ${join(f.repo, 'dns', 'scripts', 'y.sh')}\n`),
   );
 });
 

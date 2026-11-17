@@ -18,7 +18,7 @@ import {
   readIfExists,
 } from '../../../core/runtime/fsx.ts';
 
-const USAGE = 'usage: add-account.sh <contact-email> [id]';
+const USAGE = 'usage: add-account <contact-email> [id]';
 // add-account.sh:10 — ERE ^[^[:space:]"\\]+@[^[^:space:]"\\]+$; POSIX
 // [[:space:]] ≈ JS \s for the admin-typed inputs this sees.
 const CONTACT_RE = /^[^\s"\\]+@[^\s"\\]+$/;

@@ -20,8 +20,7 @@ import { accountRowStats } from '../../../core/users/users.ts';
 import { addProfile } from './add-profile.ts';
 import { main as rateLimitMain } from './rate-limit.ts';
 
-const USAGE =
-  'usage: add-user.sh <id> [qps]  or  add-user.sh <account> <name> [qps]';
+const USAGE = 'usage: add-user <id> [qps]  or  add-user <account> <name> [qps]';
 
 export const addUser = async (
   ctx: ServerContext,

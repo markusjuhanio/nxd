@@ -13,7 +13,7 @@ import { ExecError } from '../../../core/runtime/exec.ts';
 import { readIfExists } from '../../../core/runtime/fsx.ts';
 import { luaField } from '../../../core/users/users.ts';
 
-const USAGE = 'usage: who-ecs.sh <ip>[/32]';
+const USAGE = 'usage: who-ecs <ip>[/32]';
 
 export const main = async (
   ctx: ServerContext,

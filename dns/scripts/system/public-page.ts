@@ -63,7 +63,7 @@ export const main = async (
     return 0;
   }
   // public-page.sh:19-20
-  io.err.write('usage: public-page.sh on|off\n');
+  io.err.write('usage: public-page on|off\n');
   return 1;
 };
 

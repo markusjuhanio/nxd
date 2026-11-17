@@ -33,7 +33,7 @@ import {
   resolveUser,
 } from '../../../core/users/users.ts';
 
-const USAGE = 'usage: del-profile.sh <user> <profile>';
+const USAGE = 'usage: del-profile <user> <profile>';
 
 const execCode = (err: ExecError): number =>
   err.code ?? (err.signal === null ? 1 : 128 + constants.signals[err.signal]);

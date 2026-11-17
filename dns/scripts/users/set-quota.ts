@@ -14,7 +14,7 @@ import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
 import { atomicRewrite, readIfExists } from '../../../core/runtime/fsx.ts';
 import { accountRowStats } from '../../../core/users/users.ts';
 
-const USAGE = 'usage: set-quota.sh <account> <max-users> <max-profiles>';
+const USAGE = 'usage: set-quota <account> <max-users> <max-profiles>';
 
 export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   // set-quota.sh:7-9 — ${N:?usage}: unset or empty arg → usage error

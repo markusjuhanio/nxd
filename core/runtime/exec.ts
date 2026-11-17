@@ -131,11 +131,11 @@ const SHELLS = new Set([
 // Any shell as argv[0] is refused, whatever the args: a script operand, -c,
 // stdin-fed commands (`bash`, `bash -s`, `bash -`) and option tricks all run
 // strings the same way. basename is lowercased — case-insensitive filesystems
-// resolve BASH → bash. allowShell:true is the explicit escape hatch for the
-// known case: deploy.ts's `bash -n` loop over the remaining dns/scripts/*.sh
-// files (removed at S12). A pre-TS deploy.sh rollback execs the script
-// directly — no allowShell. Launcher-wrapped forms (`env bash`, `sudo bash`)
-// are not unwrapped — convention + review covers them.
+// resolve BASH → bash. allowShell:true is the explicit escape hatch; no
+// current caller needs it (deploy.ts's `bash -n` loop was removed at S12).
+// A pre-TS deploy.sh rollback execs the script directly — no allowShell.
+// Launcher-wrapped forms (`env bash`, `sudo bash`) are not unwrapped —
+// convention + review covers them.
 const isShellArgv0 = (argv: readonly string[]): boolean => {
   return argv.length > 0 && SHELLS.has(basename(argv[0]).toLowerCase());
 };

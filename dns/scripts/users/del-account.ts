@@ -25,7 +25,7 @@ export const main = async (
   // del-account.sh:6-7 — ${1:?usage}; valid_name ^[a-z0-9]+$
   const acct = args[0] ?? '';
   if (acct === '') {
-    io.err.write('usage: del-account.sh <account>\n');
+    io.err.write('usage: del-account <account>\n');
     return 1;
   }
   if (!validName(acct)) {

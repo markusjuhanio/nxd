@@ -20,7 +20,7 @@ import {
   luaField,
 } from '../../../core/users/users.ts';
 
-const USAGE = 'usage: show-account.sh <account>';
+const USAGE = 'usage: show-account <account>';
 
 interface ProfRow {
   ecs: string;

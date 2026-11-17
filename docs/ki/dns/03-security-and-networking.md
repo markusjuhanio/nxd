@@ -29,7 +29,7 @@ Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system s
 | **Sudo Retention** | Password cached for 15 minutes. | `/etc/sudoers.d/10-timeout`. |
 | **Profile Generation** | Output directory and mobileconfig owned by root via `install -d/-m`; closes symlink race in `update-profile.ts`. | `dns/scripts/users/update-profile.ts`. |
 | **Profile Download** | Caddy serves mobileconfig with `Cache-Control: no-store` header to prevent browser caching. | `dns/caddy/Caddyfile`. |
-| **Name Validation** | Account names restricted to `[a-z0-9_]`; user names restricted to `[a-z0-9]`. Enforced via `valid_name` in `resolve-user.inc`; used in `del-profile`, `rotate-doh-path`, `del-user`, `del-account` to prevent injection attacks. | `dns/scripts/lib/resolve-user.inc`. |
+| **Name Validation** | Account names restricted to `[a-z0-9_]`; user names restricted to `[a-z0-9]`. Enforced via `validName`/`validAccountId`/`validUserId` in `core/pure/validate.ts`; used in `del-profile`, `rotate-doh-path`, `del-user`, `del-account` to prevent injection attacks. | `core/pure/validate.ts`. |
 
 ## 2. Multi-Tier Rate Limiting Matrix
 

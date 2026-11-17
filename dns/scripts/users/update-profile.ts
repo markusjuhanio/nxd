@@ -12,7 +12,7 @@ import { isMainModule, runEntry } from '../../../core/runtime/cli.ts';
 import { readIfExists } from '../../../core/runtime/fsx.ts';
 import { parseUsersLua, resolveUser } from '../../../core/users/users.ts';
 
-const USAGE = 'usage: update-profile.sh <user> <profile>';
+const USAGE = 'usage: update-profile <user> <profile>';
 
 export const main = async (
   ctx: ServerContext,

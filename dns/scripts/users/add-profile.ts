@@ -37,7 +37,7 @@ import {
   resolveUser,
 } from '../../../core/users/users.ts';
 
-const USAGE = 'usage: add-profile.sh <user> [profile] [account]';
+const USAGE = 'usage: add-profile <user> [profile] [account]';
 
 // Test seams: the DoH probe is real HTTPS in production (node:https keeps
 // the secret path out of argv — bash passed it to curl), the sleep is the

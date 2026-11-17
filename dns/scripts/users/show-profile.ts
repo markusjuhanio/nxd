@@ -14,7 +14,7 @@ import {
   resolveUser,
 } from '../../../core/users/users.ts';
 
-const USAGE = 'usage: show-profile.sh <user> <profile>';
+const USAGE = 'usage: show-profile <user> <profile>';
 
 export const main = async (
   ctx: ServerContext,

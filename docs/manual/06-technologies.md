@@ -572,7 +572,7 @@ Uudessa toteutuksessa dns/-skriptit kirjoitetaan TypeScriptiksi ja ajetaan Node.
 | Tiedosto | Tehtävä |
 |---|---|
 | `core/runtime/exec.ts` | ainoa tapa käynnistää ulkoisia komentoja: argv-taulukko ilman shelliä; salaisuudet menevät lapsiprosessin stdin:iin, eivät argv:iin eivätkä ympäristömuuttujiin |
-| `core/pure/validate.ts` | ainoa paikka syötteen tarkistukselle; samat säännöt kuin bash-versioissa, jotta skriptit, API ja asiakkaat eivät pääse eriytymään |
+| `core/pure/validate.ts` | ainoa paikka syötteen tarkistukselle; samat säännöt kuin alkuperäisissä bash-versioissa, jotta skriptit, API ja asiakkaat eivät pääse eriytymään |
 
 **exec.ts.** Salaisuus ei koskaan näy komentorivillä — `ps` näyttäisi sen kaikille koneen käyttäjille:
 
@@ -582,9 +582,9 @@ await run(['curl', '-sS', '-K', '-'], {
 });
 ```
 
-Jos argv[0] on shell (sh, bash, dash, zsh, ksh, fish, ash, csh tai tcsh — kirjainkoolla ei ole väliä), kutsu hylätään; ainoa vapautus on `allowShell: true`, jota `deploy.ts` tarvitsee vain `dns/scripts/`-kansion `.sh`-tiedostojen `bash -n` -tarkistukseen (poistuu vaiheessa S12). Vanhaan `deploy.sh`-versioon palaaminen ei sitä tarvitse, koska skripti käynnistetään suoraan.
+Jos argv[0] on shell (sh, bash, dash, zsh, ksh, fish, ash, csh tai tcsh — kirjainkoolla ei ole väliä), kutsu hylätään; ainoa vapautus on `allowShell: true`, jota ei enää käytetä (`deploy.ts` ei ole tarvinnut sitä bash-tiedostojen poiston jälkeen). Vanhaan `deploy.sh`-versioon palaaminen ei sitä tarvitse, koska skripti käynnistetään suoraan.
 
-**validate.ts.** Sama tarkistus kuin bash-versiossa, yhdestä paikasta:
+**validate.ts.** Samat tarkistukset kuin alkuperäisissä bash-skripteissä, yhdestä paikasta:
 
 ```ts
 validUserName('liisa')   // true

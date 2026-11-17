@@ -180,7 +180,7 @@ void test('show-user errors', async () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
   assert.equal(await showUserMain(ctx, [], io), 1);
-  assert.equal(errText(err), 'usage: show-user.sh <user>\n');
+  assert.equal(errText(err), 'usage: show-user <user>\n');
   const { err: err2, io: io2 } = makeIo();
   assert.equal(await showUserMain(ctx, ['ghost'], io2), 1);
   assert.equal(errText(err2), 'user not found: ghost\n');
@@ -214,7 +214,7 @@ void test('show-account errors and empty account', () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
   assert.equal(showAccountMain(ctx, [], io), 1);
-  assert.equal(errText(err), 'usage: show-account.sh <account>\n');
+  assert.equal(errText(err), 'usage: show-account <account>\n');
   const { err: err2, io: io2 } = makeIo();
   assert.equal(showAccountMain(ctx, ['Bad'], io2), 1);
   assert.equal(errText(err2), 'account must be a-z0-9\n');
@@ -277,7 +277,7 @@ void test('show-profile errors', async () => {
   const { err, io } = makeIo();
   // missing profile arg is checked AFTER resolve_user (show-profile.sh:9)
   assert.equal(await showProfileMain(ctx, ['liisa'], io), 1);
-  assert.equal(errText(err), 'usage: show-profile.sh <user> <profile>\n');
+  assert.equal(errText(err), 'usage: show-profile <user> <profile>\n');
   const { err: err2, io: io2, out: out2 } = makeIo();
   assert.equal(await showProfileMain(ctx, ['liisa', 'nope'], io2), 1);
   // "profile not found" goes to STDOUT in the bash (show-profile.sh:11)
@@ -318,7 +318,7 @@ void test('who-ecs multi-row and errors', async () => {
   );
   const { err: err2, io: io2 } = makeIo();
   assert.equal(await whoEcsMain(ctx, [], io2), 1);
-  assert.equal(errText(err2), 'usage: who-ecs.sh <ip>[/32]\n');
+  assert.equal(errText(err2), 'usage: who-ecs <ip>[/32]\n');
   const { err: err3, io: io3 } = makeIo();
   assert.equal(await whoEcsMain(ctx, ['10.300.1.1'], io3), 1);
   assert.equal(errText(err3), 'not an ECS address: 10.300.1.1\n');
@@ -566,18 +566,107 @@ void test('debug-log errors', async () => {
 
 // ---------- commands.sh ----------
 
-void test('commands output equals the bash heredoc', async () => {
-  const { fileURLToPath } = await import('node:url');
-  const { dirname, join } = await import('node:path');
-  const here = dirname(fileURLToPath(import.meta.url));
-  const sh = readFileSync(
-    join(here, '../../../dns/scripts/system/commands.sh'),
-    'utf8',
-  );
-  // extract the <<'LIST' heredoc body (everything up to the LIST line)
-  const start = sh.indexOf("<<'LIST'\n") + "<<'LIST'\n".length;
-  const end = sh.lastIndexOf('\nLIST');
-  const expected = sh.slice(start, end + 1); // keep the final newline
+void test('commands output equals the bash heredoc', () => {
+  // golden text = the commands.sh <<'LIST' heredoc at ed8b461 (the file was
+  // deleted at S12; commands.ts LIST is the single source now)
+  const expected = `USERS
+ show-users
+   accounts, users, profiles, limits
+ show-user <user>
+   account, limits, profiles, groups
+ who-ecs <ip>[/32]
+   owner of an ECS address: account, user, profile, groups
+ add-account <email> [id]
+   new account, id generated, 150 qps
+ del-account <account>
+   delete account without users
+ show-accounts
+   accounts: use, limits, contact
+ show-account <account>
+   one account: users, profiles, limits
+ set-quota <account> <users> <profiles>
+   change user and profile limits
+ add-user <account> <name> [qps]
+   new user: default profile, 50 qps (or: add-user <id> [qps])
+ del-user <id>
+   delete all profiles of user
+ rate-limit [user|@account|ip] [qps]
+   limit per user, @account or IP (0 = none)
+ set-stats <user> on|off
+   daily usage counts (off deletes them)
+
+PROFILES
+ show-profile <user> <profile>
+   links, names, group
+ add-profile <user> [profile] [account]
+   profile defaults to "default" (default, ads, security, kids)
+ del-profile <user> <profile>
+   delete a profile
+ sync-pihole-clients
+   set Pi-hole client rows
+
+OWN DOMAINS (*.name = with subdomains)
+ target: <user> <profile> | <user> all | @<account>
+ allow-domain <target> <domain>
+   allow (user/account: default and ads only; kids/security profile asks first)
+ deny-domain <target> <domain>
+   block (all profiles)
+ del-domain <target> <domain>
+   remove own allow and block
+ show-domains <target>
+   list own rules of that level
+ show-domains <user>
+   all levels that affect the user
+
+SECRETS (rotate)
+ rotate-doh-path <user> <profile>
+ rotate-dot-name <user> <profile>
+ rotate-download-path <user> <profile>
+
+IOS FILES
+ update-profile <user> <profile>
+ update-all-profiles
+
+CHECKS
+ check
+   status overview
+ details
+   usage (today) and security details
+ usage [days]
+   queries per account and profile (default today)
+ why <user> <profile> <domain>
+   why a domain is blocked or allowed
+ debug-user <user> [minutes|off]
+   log the user's queries to RAM (default 15, max 60 min)
+ debug-log <user>
+   show the debug log live
+ live [seconds]
+   real-time traffic and security events
+ check-ports
+   dropped connections
+ reset-logs
+   reset check counters
+
+SYSTEM
+ sudo backup-infra
+   encrypted backup file
+ backup-disk
+   run the disk backup now
+ file-check [accept]
+   changed files; accept = new baseline
+ update-caddy
+   rebuild Caddy
+ sync-dnsdist-cert
+   copy cert, restart dnsdist
+ build-public-page
+   rebuild the public page
+ public-page on|off
+   show or hide the public page
+ deploy [status|dry-run|<commit>]
+   sync the repo to the server (status: differences, dry-run: preview, commit: roll back)
+ commands
+   this list
+`;
   const { ctx } = fixtureCtx();
   const { io, out } = makeIo();
   assert.equal(commandsMain(ctx, [], io), 0);
@@ -1415,12 +1504,12 @@ void test('update-profile usage and name errors', async () => {
   const { err, io, out } = makeIo();
   // :9 — missing user → usage before anything else
   assert.equal(await updateProfileMain(ctx, [], io), 1);
-  assert.equal(errText(err), 'usage: update-profile.sh <user> <profile>\n');
+  assert.equal(errText(err), 'usage: update-profile <user> <profile>\n');
   // :10-11 'liisa' resolves to a1x_liisa, then :12 missing profile →
   // usage AFTER resolve (bash order)
   err.length = 0;
   assert.equal(await updateProfileMain(ctx, ['liisa'], io), 1);
-  assert.equal(errText(err), 'usage: update-profile.sh <user> <profile>\n');
+  assert.equal(errText(err), 'usage: update-profile <user> <profile>\n');
   // NEW validName check (plan Deviations)
   err.length = 0;
   assert.equal(await updateProfileMain(ctx, ['liisa', 'NOPE'], io), 1);
@@ -1993,7 +2082,7 @@ void test('set-quota validation and decimal [ ]', () => {
   assert.equal(setQuotaMain(ctx, [], io), 1);
   assert.equal(
     errText(err),
-    'usage: set-quota.sh <account> <max-users> <max-profiles>\n',
+    'usage: set-quota <account> <max-users> <max-profiles>\n',
   );
   const { err: err2, io: io2 } = makeIo();
   assert.equal(setQuotaMain(ctx, ['A1x', '5', '5'], io2), 1);
@@ -2050,7 +2139,7 @@ void test('set-stats errors', () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
   assert.equal(setStatsMain(ctx, [], io), 1);
-  assert.equal(errText(err), 'usage: set-stats.sh <user> on|off\n');
+  assert.equal(errText(err), 'usage: set-stats <user> on|off\n');
   const { err: err2, io: io2 } = makeIo();
   assert.equal(setStatsMain(ctx, ['liisa', 'yes'], io2), 1);
   assert.equal(errText(err2), 'use on or off\n');
@@ -2205,7 +2294,7 @@ void test('add-account validation errors', async () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
   assert.equal(await addAccountMain(ctx, [], io), 1);
-  assert.equal(errText(err), 'usage: add-account.sh <contact-email> [id]\n');
+  assert.equal(errText(err), 'usage: add-account <contact-email> [id]\n');
   const { err: err2, io: io2 } = makeIo();
   assert.equal(await addAccountMain(ctx, ['notanemail'], io2), 1);
   assert.equal(errText(err2), 'contact must be an email address\n');
@@ -2229,7 +2318,7 @@ void test('public-page on/off', async () => {
   writeFileSync(join(builtDir, 'index.html'), '<html>built</html>\n');
   const { err, io } = makeIo();
   assert.equal(await publicPageMain(ctx, ['bogus'], io), 1);
-  assert.equal(errText(err), 'usage: public-page.sh on|off\n');
+  assert.equal(errText(err), 'usage: public-page on|off\n');
   // 'on' without a built page fails first
   const { ctx: ctx2 } = fixtureCtx();
   const { err: err2, io: io2 } = makeIo();
@@ -2661,7 +2750,7 @@ void test('del-account refuses accounts with users', async () => {
   // errors before any prompt
   const { err: e2, io: i2 } = makeIo();
   assert.equal(await delAccountMain(ctx, [], i2), 1);
-  assert.equal(errText(e2), 'usage: del-account.sh <account>\n');
+  assert.equal(errText(e2), 'usage: del-account <account>\n');
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await delAccountMain(ctx, ['Bad'], i3), 1);
   assert.equal(errText(e3), 'invalid name: Bad\n');
@@ -3016,10 +3105,7 @@ void test('add-profile validation errors', async () => {
   ctx.runner = lifeRunner().runner;
   const { err, io } = makeIo();
   assert.equal(await addProfile(ctx, [], io), 1);
-  assert.equal(
-    errText(err),
-    'usage: add-profile.sh <user> [profile] [account]\n',
-  );
+  assert.equal(errText(err), 'usage: add-profile <user> [profile] [account]\n');
   err.length = 0;
   assert.equal(await addProfile(ctx, ['Liisa'], io), 1);
   assert.equal(errText(err), 'invalid name: Liisa\n');
@@ -3236,11 +3322,11 @@ void test('add-user validation and quota errors', async () => {
   assert.equal(await addUser(ctx, [], io), 1);
   assert.equal(
     errText(err),
-    'usage: add-user.sh <id> [qps]  or  add-user.sh <account> <name> [qps]\n',
+    'usage: add-user <id> [qps]  or  add-user <account> <name> [qps]\n',
   );
   err.length = 0;
   assert.equal(await addUser(ctx, ['a1x'], io), 1); // account form needs name
-  assert.equal(errText(err).includes('usage: add-user.sh'), true);
+  assert.equal(errText(err).includes('usage: add-user'), true);
   err.length = 0;
   assert.equal(await addUser(ctx, ['a1x', 'Bad_Name'], io), 1);
   assert.equal(
@@ -3352,7 +3438,7 @@ void test('del-profile confirm outcomes and errors', async () => {
   // arg errors
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await delProfile(ctx, [], i3, fetchFn), 1);
-  assert.equal(errText(e3), 'usage: del-profile.sh <user> <profile>\n');
+  assert.equal(errText(e3), 'usage: del-profile <user> <profile>\n');
   const { err: e4, io: i4 } = makeIo();
   assert.equal(await delProfile(ctx, ['liisa', 'Bad'], i4, fetchFn), 1);
   assert.equal(errText(e4), 'invalid name: Bad\n');
@@ -3546,7 +3632,7 @@ void test('rotate-dot-name swaps sni without update-profile', async () => {
   assert.equal(existsSync(`${ctx.usersLua}.bak`), false);
   assert.equal(
     outText(out),
-    'DoT name rotated for a1x_liisa/kids. show it with: show-profile.sh a1x_liisa kids\n',
+    'DoT name rotated for a1x_liisa/kids. show it with: show-profile a1x_liisa kids\n',
   );
 });
 
@@ -4528,7 +4614,7 @@ void test('restore-test checkTree empty dirs', async () => {
   );
   assert.ok(
     text.includes(
-      'FAIL teleporter zip (needed by 04-operations-and-deploy.md:140)\n',
+      'FAIL teleporter zip (needed by 04-operations-and-deploy.md:136)\n',
     ),
   );
   // absent INFO items carry their note

@@ -26,7 +26,7 @@ import {
   resolveUser,
 } from '../../../core/users/users.ts';
 
-const USAGE = 'usage: rotate-dot-name.sh <user> <profile>';
+const USAGE = 'usage: rotate-dot-name <user> <profile>';
 
 const execCode = (err: ExecError): number =>
   err.code ?? (err.signal === null ? 1 : 128 + constants.signals[err.signal]);
@@ -127,7 +127,7 @@ export const rotateDotName = async (
     return 1;
   }
   io.out.write(
-    `DoT name rotated for ${usr}/${prof}. show it with: show-profile.sh ${usr} ${prof}\n`,
+    `DoT name rotated for ${usr}/${prof}. show it with: show-profile ${usr} ${prof}\n`,
   );
   return 0;
 };

@@ -15,7 +15,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 - Name: nxd
 - What it is (one line): private encrypted DNS service (DoH/DoT) with per-profile filtering, on a Debian home server (`mini`); API and web apps planned.
 - Domains (code folder → KI folder):
-  - `dns/` → `docs/ki/dns/` (Active): bash, Lua (dnsdist), config files, one HTML template
+  - `dns/` → `docs/ki/dns/` (Active): TypeScript, Lua (dnsdist), config files, one HTML template
   - `core/` → `docs/ki/core/` (Active): shared TypeScript core for `dns/`, `api/`, `clients/`; Node 26 type stripping, `node:` built-ins only
   - `api/` → `docs/ki/api/` (Planned: Node.js, Fastify, TypeScript, SQLite; plan in `docs/plans/api-v1.md`)
   - `clients/admin/` → `docs/ki/clients/admin/`, `clients/user/` → `docs/ki/clients/user/` (Planned: web frontend)
@@ -52,10 +52,10 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 
 ## Local checks
 
-- Commands the agent may run in the workspace: `bash -n <script>`, `shellcheck` if installed, config syntax checks against the repo file (e.g. `unbound-checkconf <file>`), stub tests in a temp directory with stubbed commands.
+- Commands the agent may run in the workspace: `node --check <file.ts>`, config syntax checks against the repo file (e.g. `unbound-checkconf <file>`), stub tests in a temp directory with stubbed commands.
 - TypeScript checks (repo root, via fnm): `fnm exec --using=.node-version -- npm ci`, `fnm exec --using=.node-version -- npx tsc --noEmit`, `fnm exec --using=.node-version -- node --test tests/`, `fnm exec --using=.node-version -- node --check <file.ts>`. (`node --test` bare also discovers `dns/scripts/system/restore-test.ts` via its `*-test.ts` glob — keep the `tests/` argument.)
-- Format/lint (Mac only, repo root, via fnm): `fnm exec --using=.node-version -- npx prettier --check .` / `npx prettier --write .`, `fnm exec --using=.node-version -- npx eslint .` (`npx eslint --fix .` for autofixable). `.prettierignore` excludes `node_modules/`, `dist/`, `package-lock.json`, `docs/`, `dns/data/`, `dns/**/*.html` and `**/*.inc` (bash libs) — prettier must never see those.
-- Never run: `dns/deploy.sh`, user/profile scripts, anything with `sudo`, `systemctl`, `ufw` or `pihole`. The local machine's own config (`sshd -t` without `-f`) says nothing about the server.
+- Format/lint (Mac only, repo root, via fnm): `fnm exec --using=.node-version -- npx prettier --check .` / `npx prettier --write .`, `fnm exec --using=.node-version -- npx eslint .` (`npx eslint --fix .` for autofixable). `.prettierignore` excludes `node_modules/`, `dist/`, `package-lock.json`, `docs/`, `dns/data/` and `dns/**/*.html` — prettier must never see those.
+- Never run: `dns/deploy.ts`, user/profile scripts, anything with `sudo`, `systemctl`, `ufw` or `pihole`. The local machine's own config (`sshd -t` without `-f`) says nothing about the server.
 
 ## Owner docs
 
@@ -94,25 +94,22 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 Mistakes that have happened in this repo. `verify-changes` checks each line. Add a line when a new kind of mistake is found.
 
 - New or moved file that must reach the server → a line in `dns/manifest` (`repo|server|owner:group|mode|after`), and the manifest ends with a newline.
-- New command → `dns/links` and the `commands` list (`dns/scripts/system/commands.sh`); behavior change → `commands` text updated.
+- New command → `dns/links` and the `commands` list (`dns/scripts/system/commands.ts`); behavior change → `commands` text updated.
 - dns script messages lowercase with correct punctuation, prompts `(y/n)` (`docs/ki/dns/06-conventions.md`).
 - `api/`: an account reaches only its own users and profiles; arguments passed to root scripts are validated (command injection).
 - `api/` or `clients/` change: lock file updated in the same change; no `node_modules/` or `dist/` in the diff.
 - Backup contents (`backup-infra.ts` `LIST_PATHS`/`state/`) or restore steps (`docs/ki/dns/04-operations-and-deploy.md` §4, `docs/manual/05-recovery.md`) change → update `restore-test.ts` expectations together; the `infra-backup-*.tgz.{age,gpg}` name pattern is shared by `backup-infra.ts` (writes) and `backup-disk.ts` (find/glob/sort).
 - Status files in `/var/lib/admin-audit/` shared between a writer and `check`/`details` readers (`backup.status`, `manual-backup.status`, `admin-log.status`) → writer and readers change together.
 - Node major pin → `package.json` engines, `.node-version`, `core/runtime/node.ts`, `dns/apt/nodejs.list` (`node_26.x`) change together.
-- Lua data formats (`users.lua`, `accounts.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`) are read or written by both bash and `core/{accounts,users,dnsdist}/*` → change together until S12 deletes the bash.
-- Own-domain group names, rule types and `gravity.db` SQL in `core/pihole/own-domains.ts` and `dns/scripts/lib/own-domains.inc` → change together until S12.
-- Pi-hole API calls in `core/pihole/api.ts` and `dns/scripts/lib/pihole-client.sh` → change together until S12.
-- The `commands` list text lives in `commands.sh` and `commands.ts` → update both until S12.
+- Lua data formats (`users.lua`, `accounts.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`) are read or written by `core/{accounts,users,dnsdist}/*` → a format change lands in every reader/writer together (dnsdist's own Lua readers of `users.lua`/`limits.lua`/`safesearch.lua` are external to the repo).
+- The `commands` list text lives in `commands.ts` and its golden literal in `tests/dns/scripts/entry.test.ts` → update both.
 - file-check watched paths (`fileCheckPaths` default in `core/runtime/context.ts`, ported from `FC_PATHS` in `file-check.sh`) covering deploy-managed trees (`/opt/nxd/dns`, `/opt/nxd/core`, `/opt/nxd/package.json`) → change together with `dns/manifest` targets.
-- A script's deployed path changes (`.sh`→`.ts`) → every reference in the same commit: `dns/cron/nxd`, `dns/systemd/*.service` `ExecStart`/`ExecStartPost`, `dns/links` targets, comments naming the script.
-- Deploy-engine changes → `dns/deploy.ts` + `dns/manifest` + `dns/links` + `tests/dns/deploy.test.ts` together; `dns/deploy.sh` stays frozen as the pre-S11 rollback engine until S12 — never edit it.
+- A script's deployed path or name changes → every reference in the same commit: `dns/cron/nxd`, `dns/systemd/*.service` `ExecStart`/`ExecStartPost`, `dns/links` targets, comments naming the script.
+- Deploy-engine changes → `dns/deploy.ts` + `dns/manifest` + `dns/links` + `tests/dns/deploy.test.ts` together.
 - `file-check` output (`Files · …` first line, `  added|changed|removed` rows) is parsed by `check-all.ts` and `check-details.ts` through the `core/checks/files.ts` import → format changes land in `core/checks/files.ts` and both readers together.
-- `core/checks/iptag.ts` suffix table copies `ip-tag.sh:8-18` and `check-details.sh:22-38` → change together until S12 deletes the bash.
 - `/var/lib/nxd-updates/status` (`TS=`/`UPD=`/`ERR=`) is written by `dns/scripts/system/update-check.ts` and read by `core/checks/probes.ts` `updatesStatus` → writer and reader change together.
 - `/var/lib/admin-audit/files.log` line format (`<isoLocal stamp> <change line>`) is written by `core/checks/files.ts` and parsed at fixed offsets by `live.ts`'s FILE source → writer and reader change together.
-- A name/domain/qps/minutes rule or a fmt/kfmt/pl/ago helper in `dns/scripts/**` changes → port the change to `core/pure/` (until S12 deletes the bash).
+- A name/domain/qps/minutes rule or a fmt/kfmt/pl/ago helper changes → it belongs in `core/pure/`, shared by every command — not copied into a command file.
 - `~/agent-setup/scripts/*.sh` paths are copied into skills, `~/agent-setup/workflow.md`, `~/agent-setup/AGENTS.md`, `~/.config/devin/config.json` (Exec allows + Stop hook) and `.devin/hooks.v1.json` → script path or name changes go to all of them.
 - TypeScript style/format rules change → `eslint.config.js` + `.prettierrc.json` + the conventions.md → Rules style bullets change together.
 - Plan-file section names → `~/agent-setup/workflow.md` (Planned), `~/agent-setup/scripts/check-plan.sh` (`SECTIONS`), `~/agent-setup/agent-template/SETUP.md` (test 5) change together.

@@ -4,15 +4,11 @@ domain: dns
 category: operations
 tags: [deploy, git, backup, restore, cron, systemd, age, gpg]
 related_files:
-  - dns/deploy.sh
   - dns/deploy.ts
   - dns/manifest
   - dns/links
-  - dns/scripts/system/backup-disk.sh
   - dns/scripts/system/backup-disk.ts
-  - dns/scripts/system/backup-infra.sh
   - dns/scripts/system/backup-infra.ts
-  - dns/scripts/system/restore-test.sh
   - dns/scripts/system/restore-test.ts
   - dns/cron/nxd
   - dns/apt/dnsdist-21.list
@@ -31,7 +27,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 
 ## 1. Declarative Deployment Engine (`deploy.ts`)
 
-- **Host Repository**: `/opt/nxd/repo` (read-only clone via GitHub deploy key `/root/.ssh/nxd-deploy`). The `deploy` link points at the deployed copy `/opt/nxd/dns/deploy.ts` (its own manifest file row — a link into the clone would dangle while an old commit is checked out); after `git fetch` + checkout it re-execs the checked-out `deploy.ts` once (`NXD_DEPLOY_REEXEC` guard), so the fetched version controls the deploy. A checked-out commit without `dns/deploy.ts` re-execs `dns/deploy.sh` instead — the pre-S11 rollback engine, kept deployed and frozen until S12.
+- **Host Repository**: `/opt/nxd/repo` (read-only clone via GitHub deploy key `/root/.ssh/nxd-deploy`). The `deploy` link points at the deployed copy `/opt/nxd/dns/deploy.ts` (its own manifest file row — a link into the clone would dangle while an old commit is checked out); after `git fetch` + checkout it re-execs the checked-out `deploy.ts` once (`NXD_DEPLOY_REEXEC` guard), so the fetched version controls the deploy. A checked-out commit without `dns/deploy.ts` re-execs its `dns/deploy.sh` instead — the pre-S11 rollback engine (the bash files exist only inside pre-S11 commits since S12).
 - **Workflow**: Local edit -> `git push` -> SSH to `mini` -> run `deploy` -> interactive diff inspection -> confirm -> `file-check accept` -> `check`.
 - **Manifest File ([`dns/manifest`](../../../dns/manifest))**:
   - Schema: `repo-path | target-path | owner:group | permissions | post-action`
@@ -43,7 +39,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
   - Exposes scripts as system-wide CLI tools without PATH pollution.
   - Stale-link cleanup (S11): symlinks in `/usr/local/{bin,sbin}` whose target starts with `/opt/nxd/` but whose link path is absent from `dns/links` are removed — regular files and foreign-target links are never touched. Every pending removal (dir deletions + stale links) prints before the `(y/n)` prompt.
 - **Pre-Flight Validation & Automatic Rollback**:
-  1. Validates runtime and syntax: Node major matches the `package.json` engines major (`runEntry`/`assertNodeMajor`), `node --check` on every `.ts` under `dns/` and `core/`, `bash -n` on every `*.sh` under `dns/scripts/` (until S12 removes them), sudoers format (`visudo -cf`), and the blocklist/settings line patterns.
+  1. Validates runtime and syntax: Node major matches the `package.json` engines major (`runEntry`/`assertNodeMajor`), `node --check` on every `.ts` under `dns/` and `core/`, sudoers format (`visudo -cf`), and the blocklist/settings line patterns.
   2. Snapshots overwritten and `--delete`-removed targets to `/var/lib/nxd-deploy/prev` (`--backup-dir` for dir rows, `cp -p` for file rows).
   3. Copies files, fixes permissions, and executes linters:
      - Caddy: `caddy adapt`
