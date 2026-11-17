@@ -560,17 +560,17 @@ Palvelimen asetukset ja skriptit versioidaan yksityisessä GitHub-repossa `nxd`.
 
 - `dns/cron/nxd` → `/etc/cron.d/nxd` (ajastukset; ne eivät ole enää rootin crontabissa)
 
-- `dns/config.env`, `dns/backup-recipient.txt` → `/opt/nxd/dns/` (domain ja varmuuskopion julkinen avain)
+- `dns/config.env`, `dns/backup-recipient.txt`, `dns/deploy.ts` → `/opt/nxd/dns/` (domain, varmuuskopion julkinen avain ja deploy-komennon lähde)
 
 - `dns/manifest` ja `dns/links` kertovat, minne tiedostot menevät ja mitkä komentolinkit luodaan
 
-- `dns/deploy.sh` on `deploy`-komennon lähde
+- `dns/deploy.ts` on `deploy`-komennon lähde (bash-versio `dns/deploy.sh` jää repoon vanhojen versioiden palautusta varten)
 
 ### Manifest ja linkit
 
 Jokainen manifestin rivi on muotoa `repo-polku|palvelimen polku|omistaja:ryhmä|oikeudet|jälkitoimi`. Kansion oikeuksina on `dir`. Jälkitoimi on `none`, `daemon-reload`, `ufw-reload`, `reload:<palvelu>` tai `restart:<palvelu>`; muita ovat `gravity`, `pihole-config` ja `apt-install:<paketti>` (`apt-get update` ja `apt-get install -y <paketti>`). Jälkitoimi gravity ajaa pihole -g (omat estolistat). Jälkitoimi `pihole-config` ajaa jokaiselle tiedoston `dns/pihole/settings` riville `pihole-FTL --config <avain> <arvo>`; deploy tarkistaa ensin rivien muodon. Systemd-tiedostoille `deploy` päättelee itse lataus- ja uudelleenkäynnistystoimet.
 
-Tiedosto `dns/links` listaa komentolinkit (`/usr/local/bin/<komento>|<kohde>`). `deploy` luo puuttuvat linkit. Uusi komento tarvitsee siis skriptin lisäksi rivin linkkilistaan; uusi hallittu tiedosto tarvitsee rivin manifestiin.
+Tiedosto `dns/links` listaa komentolinkit (`/usr/local/bin/<komento>|<kohde>`). `deploy` luo puuttuvat linkit ja poistaa linkit, joita ei ole listassa mutta jotka osoittavat kansioon `/opt/nxd/` (muut linkit säilyvät). Uusi komento tarvitsee siis skriptin lisäksi rivin linkkilistaan; uusi hallittu tiedosto tarvitsee rivin manifestiin.
 
 ### Mitä repossa ei ole
 
@@ -595,7 +595,7 @@ Palvelimella ei muokata hallittuja tiedostoja suoraan. Jos niin käy, `deploy st
 | `deploy dry-run` | hakee uusimman version ja näyttää muutokset, mutta ei muuta palvelinta |
 | `deploy <commit>` | ottaa käyttöön vanhan version (palautus); seuraava `deploy` palaa takaisin `main`-haaraan |
 
-Käyttöönotossa `deploy` toimii näin: se vertaa jokaista manifestin tiedostoa palvelimen vastaavaan (sisältö, oikeudet ja omistaja), tarkistaa Node-version (`package.json`:n `engines`-kentän mukaan), TypeScript-tiedostojen syntaksin (`node --check`), kaikkien skriptien syntaksin (`bash -n`) ja sudoers-tiedostot (`visudo -cf`), ennen kuin mitään kopioidaan, ja tallentaa ylikirjoitettavat tiedostot kansioon `/var/lib/nxd-deploy/prev`. Kopioinnin jälkeen se tarkistaa asetukset: Caddy `caddy adapt`, dnsdist `--check-config`, unbound `unbound-checkconf`, sshd `sshd -t`. Jos jokin tarkistus epäonnistuu, deploy pysähtyy, palauttaa tiedostot automaattisesti `/var/lib/nxd-deploy/prev` -kansiosta eikä käynnistä mitään uudelleen. Muuten se ajaa jälkitoimet: `apt-install:<paketti>` suorittaa `apt-get update` ja `apt-get install -y <paketti>` (käytössä nodejsin NodeSource-asennuksessa), minkä lisäksi systemd ladataan uudelleen ja vain muuttuneet palvelut käynnistetään tai ladataan uudelleen. Lopuksi se luo puuttuvat komentolinkit, kirjaa ajon tiedostoon `/var/log/nxd-deploy.log` ja tallentaa käyttöönotetun commitin (`/var/lib/nxd-deploy/last`).
+Käyttöönotossa `deploy` toimii näin: se vertaa jokaista manifestin tiedostoa palvelimen vastaavaan (sisältö, oikeudet ja omistaja; kansioiden sisällä myös pelkät oikeusmuutokset), tarkistaa Node-version (`package.json`:n `engines`-kentän mukaan), TypeScript-tiedostojen syntaksin (`node --check`), kaikkien skriptien syntaksin (`bash -n`) ja sudoers-tiedostot (`visudo -cf`), ennen kuin mitään kopioidaan, ja tallentaa ylikirjoitettavat ja poistetut tiedostot kansioon `/var/lib/nxd-deploy/prev`. Jos repo on poistanut tiedoston tai linkin, `deploy` poistaa sen palvelimelta (tiedostot varmuuskopioidaan `prev`-kansioon) ja listaa kaikki poistot ennen vahvistuskysymystä. Kopioinnin jälkeen se tarkistaa asetukset: Caddy `caddy adapt`, dnsdist `--check-config`, unbound `unbound-checkconf`, sshd `sshd -t`. Jos jokin tarkistus epäonnistuu, deploy pysähtyy, palauttaa tiedostot automaattisesti `/var/lib/nxd-deploy/prev` -kansiosta eikä käynnistä mitään uudelleen. Muuten se ajaa jälkitoimet: `apt-install:<paketti>` suorittaa `apt-get update` ja `apt-get install -y <paketti>` (käytössä nodejsin NodeSource-asennuksessa), minkä lisäksi systemd ladataan uudelleen ja vain muuttuneet palvelut käynnistetään tai ladataan uudelleen. Lopuksi se luo puuttuvat komentolinkit, kirjaa ajon tiedostoon `/var/log/nxd-deploy.log` ja tallentaa käyttöönotetun commitin (`/var/lib/nxd-deploy/last`).
 
 Palomuurisääntöjen (`ufw`) muutokset ladataan komennolla `ufw reload`. Jos lataus epäonnistuu, edelliset säännöt palautetaan.
 
@@ -663,6 +663,7 @@ Suoraan ajettavat skriptit: `sudo /opt/nxd/dns/scripts/system/ovh-dyn.ts` (DynHo
 | `data/pihole-api.pass` | Pi-holen sovellussalasana (root 600) |
 | `data/profiles/` | iOS-profiilien UUIDt |
 | `backup-recipient.txt` | age-julkinen avain |
+| `deploy.ts` | deploy-komennon lähde (`/usr/local/bin/deploy` osoittaa tähän) |
 
 Skriptit-siirron aikana vain luku -komennot ovat TypeScriptinä: kussakin on `.sh`- ja `.ts`-versio samassa kansiossa, `/usr/local/bin/<komento>` -linkki osoittaa `.ts`-tiedostoon ja bash-versio on käytettävissä `bash`-kutsulla, kunnes siirto valmistuu.
 

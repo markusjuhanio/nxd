@@ -21,12 +21,18 @@
 // /usr/sbin/smartctl, the rest /usr/bin/*);
 // age/apt-mark/crontab/dpkg/gpg/mount/mountpoint/nmcli/rsync/tar/ufw/
 // umount/uname/unbound are the S9 backup tools (owner `command -v` on
-// mini 2026-11-16: /usr/sbin/{ufw,unbound}, the rest /usr/bin/*).
+// mini 2026-11-16: /usr/sbin/{ufw,unbound}, the rest /usr/bin/*);
+// apt-get/bash/git/sshd/stat/unbound-checkconf/visudo are the S11
+// deploy.ts tools (deploy.sh fetch/checkout, node --check/bash -n,
+// visudo/stat, linter + action binaries — Debian standard locations,
+// same merged-/usr class as the rest).
 
 export const bin = {
   age: '/usr/bin/age',
+  aptGet: '/usr/bin/apt-get',
   aptMark: '/usr/bin/apt-mark',
   awk: '/usr/bin/awk',
+  bash: '/bin/bash',
   caddy: '/usr/bin/caddy',
   chown: '/usr/bin/chown',
   clear: '/usr/bin/clear',
@@ -40,6 +46,7 @@ export const bin = {
   find: '/usr/bin/find',
   free: '/usr/bin/free',
   getent: '/usr/bin/getent',
+  git: '/usr/bin/git',
   gpg: '/usr/bin/gpg',
   grep: '/usr/bin/grep',
   install: '/usr/bin/install',
@@ -59,6 +66,8 @@ export const bin = {
   sha256sum: '/usr/bin/sha256sum',
   smartctl: '/usr/sbin/smartctl',
   ss: '/usr/bin/ss',
+  sshd: '/usr/sbin/sshd',
+  stat: '/usr/bin/stat',
   sudo: '/usr/bin/sudo',
   systemctl: '/usr/bin/systemctl',
   tail: '/usr/bin/tail',
@@ -68,6 +77,8 @@ export const bin = {
   umount: '/usr/bin/umount',
   uname: '/usr/bin/uname',
   unbound: '/usr/sbin/unbound',
+  unboundCheckconf: '/usr/sbin/unbound-checkconf',
+  visudo: '/usr/sbin/visudo',
   wg: '/usr/bin/wg',
   xargs: '/usr/bin/xargs',
   xcaddy: '/home/markus/go/bin/xcaddy',

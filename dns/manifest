@@ -1,9 +1,11 @@
 # repo|server|owner:group|mode|after (none, daemon-reload, ufw-reload, reload:svc, restart:svc, gravity, pihole-config, apt-install:pkg)
+# dir entries mirror the repo tree: files that left the repo are deleted on the server, each backed up under /var/lib/nxd-deploy/prev first (deploy.ts, S11)
 dns/scripts/|/opt/nxd/dns/scripts/|root:root|dir|none
 core/|/opt/nxd/core/|root:root|dir|none
 package.json|/opt/nxd/package.json|root:root|644|none
 dns/config.env|/opt/nxd/dns/config.env|root:root|644|none
 dns/backup-recipient.txt|/opt/nxd/dns/backup-recipient.txt|root:root|644|none
+dns/deploy.ts|/opt/nxd/dns/deploy.ts|root:root|755|none
 dns/caddy/Caddyfile|/etc/caddy/Caddyfile|root:root|644|reload:caddy
 dns/caddy/public-root.caddy|/etc/caddy/public-root.caddy|root:root|644|reload:caddy
 dns/dnsdist/dnsdist.conf|/etc/dnsdist/dnsdist.conf|root:_dnsdist|640|restart:dnsdist

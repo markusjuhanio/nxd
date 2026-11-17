@@ -136,7 +136,7 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 
 ### 2.6 Node.js (TypeScript-ydin)
 
-**Mitä:** Node.js 26 -ajoympäristö dns-kommennien TypeScript-uudistusta varten. Ensimmäiset vain luku -komennot (`show-users`, `show-accounts`, `usage`, `check-ports`, `commands` ym.) ajetaan nyt TypeScript-tiedostoina Nodella; bash-versiot ovat yhä kansioissa rinnalla. `deploy` tarkistaa TypeScript-tiedostojen syntaksin ja Node-version ennen kopiointia.
+**Mitä:** Node.js 26 -ajoympäristö dns-kommennien TypeScript-uudistusta varten. Ensimmäiset vain luku -komennot (`show-users`, `show-accounts`, `usage`, `check-ports`, `commands` ym.) ajetaan nyt TypeScript-tiedostoina Nodella; bash-versiot ovat yhä kansioissa rinnalla. `deploy` itsessään on TypeScript-tiedosto ja tarkistaa TypeScript-tiedostojen syntaksin ja Node-version ennen kopiointia.
 
 **Miten toimii:**
 
@@ -260,10 +260,10 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 
 1. Hakee uusimman `main`-haaran (tai annetun commitin).
 2. Tarkistaa ennen kopiointia Node-version (sen on oltava 26), bash-skriptit (`bash -n`) ja TypeScript-tiedostot (`node --check`), sudoers-tiedostot (`visudo -cf`), estolistojen rivit ja Pi-holen asetustiedoston.
-3. Kopioi muuttuneet tiedostot, asettaa oikeudet ja tallentaa korvatut tiedostot kansioon `/var/lib/nxd-deploy/prev`.
+3. Kopioi muuttuneet tiedostot, poistaa repossa poistettuja tiedostoja ja vanhoja linkkejiä (poistot listataan ennen vahvistusta), asettaa oikeudet ja tallentaa korvatut ja poistetut tiedostot kansioon `/var/lib/nxd-deploy/prev`.
 4. Tarkistaa asetukset: `caddy adapt`, `dnsdist --check-config`, `unbound-checkconf`, `sshd -t`.
 5. Jos tarkistus epäonnistuu: palauttaa vanhat tiedostot, eikä mitään käynnistetä uudelleen.
-6. Muuten: ajaa jälkitoimet (apt-install ajaa apt-get updaten ja apt-get installin), lataa tai käynnistää muuttuneet palvelut uudelleen, luo linkit ja kirjaa ajon.
+6. Muuten: ajaa jälkitoimet (apt-install ajaa apt-get updaten ja apt-get installin), lataa tai käynnistää muuttuneet palvelut uudelleen, päivittää linkit ja kirjaa ajon.
 
 Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komennolla `git revert` (historiaa ei saa muuttaa, koska deploy päivittää `main`-haaran vain eteenpäin).
 

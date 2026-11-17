@@ -74,4 +74,4 @@
 /usr/local/sbin/update-all-profiles.sh|/opt/nxd/dns/scripts/users/update-all-profiles.ts
 /usr/local/sbin/update-profile.sh|/opt/nxd/dns/scripts/users/update-profile.ts
 /usr/local/sbin/usage.sh|/opt/nxd/dns/scripts/users/usage.sh
-/usr/local/bin/deploy|/opt/nxd/repo/dns/deploy.sh
+/usr/local/bin/deploy|/opt/nxd/dns/deploy.ts

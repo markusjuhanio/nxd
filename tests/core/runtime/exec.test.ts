@@ -290,7 +290,7 @@ void test('shell argv[0] rejected unless allowShell', async () => {
     );
   }
   assert.equal(calls.length, 0); // nothing was spawned
-  // allowShell: true is the explicit escape hatch (pre-TS deploy.sh rollback)
+  // allowShell: true is the explicit escape hatch (deploy.ts bash -n loop)
   await run(['bash', '-c', 'echo hi'], { allowShell: true, runner });
   assert.equal(calls.length, 1);
   // launcher-wrapped stays allowed — basename is env/sudo, not a shell

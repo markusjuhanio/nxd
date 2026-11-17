@@ -582,7 +582,7 @@ await run(['curl', '-sS', '-K', '-'], {
 });
 ```
 
-Jos argv[0] on shell (sh, bash, dash, zsh, ksh, fish, ash, csh tai tcsh — kirjainkoolla ei ole väliä), kutsu hylätään; ainoa vapautus on `allowShell: true`, jota tarvitaan vain vanhan `deploy.sh`:n ajamiseen, kun palataan versioon ennen vaihetta S11.
+Jos argv[0] on shell (sh, bash, dash, zsh, ksh, fish, ash, csh tai tcsh — kirjainkoolla ei ole väliä), kutsu hylätään; ainoa vapautus on `allowShell: true`, jota `deploy.ts` tarvitsee vain `dns/scripts/`-kansion `.sh`-tiedostojen `bash -n` -tarkistukseen (poistuu vaiheessa S12). Vanhaan `deploy.sh`-versioon palaaminen ei sitä tarvitse, koska skripti käynnistetään suoraan.
 
 **validate.ts.** Sama tarkistus kuin bash-versiossa, yhdestä paikasta:
 

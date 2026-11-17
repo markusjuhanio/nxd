@@ -180,7 +180,7 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 - `rate-limit ip <qps>`: Set global per-client-IP QPS cap.
 
 ### Operations & Maintenance Commands
-- `deploy [status | dry-run | <commit>]`: Sync Git repository to server with automatic rollback safety.
+- `deploy [status | dry-run | <commit>]`: Sync Git repository to server with automatic rollback safety. Dir manifest entries mirror the repo tree — files that left the repo are deleted on the server (each backed up under `/var/lib/nxd-deploy/prev` first) — and stale `/usr/local/{bin,sbin}` symlinks pointing into `/opt/nxd/` but missing from `dns/links` are removed; every pending removal prints before the `(y/n)` prompt.
 - `file-check [accept]`: Inspect file checksum drifts; accept current state as clean baseline.
 - `sync-dnsdist-cert`: Replicate Let's Encrypt wildcard certificate to dnsdist and restart daemon.
 - `update-caddy [--build-only]`: Rebuild Caddy with `ovh` and `layer4` plugins via `xcaddy`.

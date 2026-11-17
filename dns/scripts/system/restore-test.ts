@@ -128,7 +128,7 @@ export const checkTree = async (
     }
   }
   if (!zipOk) {
-    bad('teleporter zip', '04-operations-and-deploy.md:137');
+    bad('teleporter zip', '04-operations-and-deploy.md:140');
   }
 
   // restore-test.sh:64-66 — extract files.tgz for the path checks
@@ -154,17 +154,17 @@ export const checkTree = async (
   needDir(
     'opt/nxd/dns/data/',
     'opt/nxd/dns/data',
-    '04-operations-and-deploy.md:149-153',
+    '04-operations-and-deploy.md:152-156',
   );
   needFile(
     'opt/nxd/dns/data/users.lua',
     'opt/nxd/dns/data/users.lua',
-    '04-operations-and-deploy.md:149-153',
+    '04-operations-and-deploy.md:152-156',
   );
   needFile(
     'opt/nxd/dns/data/limits.lua',
     'opt/nxd/dns/data/limits.lua',
-    '04-operations-and-deploy.md:149-153',
+    '04-operations-and-deploy.md:152-156',
   );
   needFile(
     'opt/nxd/dns/backup-recipient.txt',
@@ -182,7 +182,7 @@ export const checkTree = async (
   needDir(
     'etc/systemd/system/',
     'etc/systemd/system',
-    '04-operations-and-deploy.md:130-131',
+    '04-operations-and-deploy.md:133-134',
   );
   needDir('etc/ufw/', 'etc/ufw', 'manual/05-recovery.md:73');
   needFile(

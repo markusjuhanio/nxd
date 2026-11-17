@@ -5,6 +5,7 @@ category: operations
 tags: [deploy, git, backup, restore, cron, systemd, age, gpg]
 related_files:
   - dns/deploy.sh
+  - dns/deploy.ts
   - dns/manifest
   - dns/links
   - dns/scripts/system/backup-disk.sh
@@ -28,28 +29,30 @@ related_files:
 
 Version-controlled declarative deployment, automated asymmetric encrypted backups, strict data retention, and bare-metal disaster recovery procedures.
 
-## 1. Declarative Deployment Engine (`deploy.sh`)
+## 1. Declarative Deployment Engine (`deploy.ts`)
 
-- **Host Repository**: `/opt/nxd/repo` (read-only clone via GitHub deploy key `/root/.ssh/nxd-deploy`).
+- **Host Repository**: `/opt/nxd/repo` (read-only clone via GitHub deploy key `/root/.ssh/nxd-deploy`). The `deploy` link points at the deployed copy `/opt/nxd/dns/deploy.ts` (its own manifest file row — a link into the clone would dangle while an old commit is checked out); after `git fetch` + checkout it re-execs the checked-out `deploy.ts` once (`NXD_DEPLOY_REEXEC` guard), so the fetched version controls the deploy. A checked-out commit without `dns/deploy.ts` re-execs `dns/deploy.sh` instead — the pre-S11 rollback engine, kept deployed and frozen until S12.
 - **Workflow**: Local edit -> `git push` -> SSH to `mini` -> run `deploy` -> interactive diff inspection -> confirm -> `file-check accept` -> `check`.
 - **Manifest File ([`dns/manifest`](../../../dns/manifest))**:
   - Schema: `repo-path | target-path | owner:group | permissions | post-action`
   - `repo-path` is relative to the repo root and may point outside `dns/` — `core/` → `/opt/nxd/core/` and `package.json` → `/opt/nxd/package.json` (S1b; `package.json` carries `"type": "module"`, the ESM marker deployed `.ts` files resolve).
+  - `dir` rows mirror the repo tree via `rsync -rlpc --delete --backup --backup-dir`: files that left the repo are deleted on the server, each first moved under `/var/lib/nxd-deploy/prev/<abs server path>`; change detection uses `--itemize-changes`, so attribute-only diffs (e.g. mode-only) mark the row changed.
   - Valid `post-action` types: `none`, `daemon-reload`, `ufw-reload`, `reload:<service>`, `restart:<service>`, `gravity`, `pihole-config`, `apt-install:<package>`.
 - **Symlink Map ([`dns/links`](../../../dns/links))**:
   - Schema: `/usr/local/bin/<command> | <target-path>`
   - Exposes scripts as system-wide CLI tools without PATH pollution.
+  - Stale-link cleanup (S11): symlinks in `/usr/local/{bin,sbin}` whose target starts with `/opt/nxd/` but whose link path is absent from `dns/links` are removed — regular files and foreign-target links are never touched. Every pending removal (dir deletions + stale links) prints before the `(y/n)` prompt.
 - **Pre-Flight Validation & Automatic Rollback**:
-  1. Validates runtime and syntax: Node major matches the `package.json` engines major (`node --version` vs `engines.node`), `node --check` on every `.ts` under `dns/` and `core/`, `bash -n` on every `*.sh` under `dns/scripts/`, and sudoers format (`visudo -cf`).
-  2. Archives overwritten targets to snapshot directory `/var/lib/nxd-deploy/prev`.
+  1. Validates runtime and syntax: Node major matches the `package.json` engines major (`runEntry`/`assertNodeMajor`), `node --check` on every `.ts` under `dns/` and `core/`, `bash -n` on every `*.sh` under `dns/scripts/` (until S12 removes them), sudoers format (`visudo -cf`), and the blocklist/settings line patterns.
+  2. Snapshots overwritten and `--delete`-removed targets to `/var/lib/nxd-deploy/prev` (`--backup-dir` for dir rows, `cp -p` for file rows).
   3. Copies files, fixes permissions, and executes linters:
      - Caddy: `caddy adapt`
      - dnsdist: `dnsdist --check-config`
      - unbound: `unbound-checkconf`
      - SSH: `sshd -t`
-  4. `FAIL_ACTION`: If any linter fails, `deploy` halts, restores previous files from `/var/lib/nxd-deploy/prev`, and exits with error code before restarting daemons.
+  4. `FAIL_ACTION`: If any linter fails, `deploy` halts, restores previous files from `/var/lib/nxd-deploy/prev` (recreating parents `--delete` removed), and exits with error code before restarting daemons.
 - **Package Sources**: dnsdist 2.1 comes from the PowerDNS repo (`deb [signed-by=…] http://repo.powerdns.com/debian trixie-dnsdist-21`, `dns/apt/dnsdist-21.list`), pinned priority 600 over Debian's (`dns/apt/dnsdist-21.pref`); auto-updates via `unattended-upgrades` (`dns/apt/52unattended-dnsdist`). Node.js 26 comes from the NodeSource repo (`deb [signed-by=/etc/apt/keyrings/nodesource-pub.asc] https://deb.nodesource.com/node_26.x nodistro main`, `dns/apt/nodejs.list`), pinned priority 600 over Debian's by repo host (`dns/apt/nodejs.pref`, `Pin: origin deb.nodesource.com` — `Pin: origin` matches the site hostname, not the Release `Origin:` field, which is `. nodistro`); auto-updates via `unattended-upgrades` (`dns/apt/53unattended-nodejs`, `site=deb.nodesource.com,component=main`). The NodeSource public key is `dns/apt/nodesource-pub.asc` → `/etc/apt/keyrings/nodesource-pub.asc` (fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`, verified against the repo's `InRelease` at S1a).
-- **Apt install action**: manifest post-action `apt-install:<package>` runs `apt-get update && apt-get install -y <package>` in the actions loop (`deploy.sh`); the four nodejs apt files carry it so Node exists at the end of the deploy that introduces it. A failed install is not retried by the next deploy (the apt files are already copied, so the manifest diff is empty and `deploy` reports "in sync"); finish it by hand with `apt-get update && apt-get install -y <package>` — sources, pin and key are already in place. Node is first exercised by the pre-flight checks (S1b): `node --check` on `.ts` files and the major check against `package.json` engines.
+- **Apt install action**: manifest post-action `apt-install:<package>` runs `apt-get update && apt-get install -y <package>` in the actions loop (`deploy.ts`); the four nodejs apt files carry it so Node exists at the end of the deploy that introduces it. A failed install is not retried by the next deploy (the apt files are already copied, so the manifest diff is empty and `deploy` reports "in sync"); finish it by hand with `apt-get update && apt-get install -y <package>` — sources, pin and key are already in place. Node is first exercised by the pre-flight checks (S1b): `node --check` on `.ts` files and the major check against `package.json` engines (`deploy.ts`).
 
 ## 2. Retention Windows & Automated Schedules
 

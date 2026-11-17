@@ -4528,7 +4528,7 @@ void test('restore-test checkTree empty dirs', async () => {
   );
   assert.ok(
     text.includes(
-      'FAIL teleporter zip (needed by 04-operations-and-deploy.md:137)\n',
+      'FAIL teleporter zip (needed by 04-operations-and-deploy.md:140)\n',
     ),
   );
   // absent INFO items carry their note

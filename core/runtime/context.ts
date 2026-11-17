@@ -12,6 +12,7 @@ export interface ServerContext {
   // backup-infra.sh:32,34 — the `[ -e "/$p" ]` filter and `tar -C /` share
   // one root; tests point it at a temp-dir fixture tree
   backupRoot: string;
+  binDir: string;
   caddyAcmeDir: string;
   caddyfile: string;
   caddyLogDir: string;
@@ -20,6 +21,8 @@ export interface ServerContext {
   configEnv: string;
   debugDir: string;
   debugLua: string;
+  deployLog: string;
+  deployStateDir: string;
   dnsdistConf: string;
   dnsdistTlsDir: string;
   fileCheckPaths: string[];
@@ -41,8 +44,10 @@ export interface ServerContext {
   publicPageTemplate: string;
   ratelimitStats: string;
   rebootRequired: string;
+  repoDir: string;
   runner?: Runner; // test hook: fake child_process for exec.run/pipe/stream
   safesearchLua: string;
+  sbinDir: string;
   statsDir: string;
   usersLua: string;
 }
@@ -54,6 +59,7 @@ export const serverContext: ServerContext = {
   backupOutDir: '/home/markus',
   backupRecipient: '/opt/nxd/dns/backup-recipient.txt',
   backupRoot: '/',
+  binDir: '/usr/local/bin',
   caddyAcmeDir:
     '/var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory',
   caddyfile: '/etc/caddy/Caddyfile',
@@ -63,6 +69,8 @@ export const serverContext: ServerContext = {
   configEnv: '/opt/nxd/dns/config.env',
   debugDir: '/run/nxd-debug',
   debugLua: '/opt/nxd/dns/data/debug.lua',
+  deployLog: '/var/log/nxd-deploy.log',
+  deployStateDir: '/var/lib/nxd-deploy',
   dnsdistConf: '/etc/dnsdist/dnsdist.conf',
   dnsdistTlsDir: '/etc/dnsdist/tls',
   // file-check.sh:4 FC_PATHS default — env overrides are not ported (the
@@ -104,7 +112,9 @@ export const serverContext: ServerContext = {
   publicPageTemplate: '/opt/nxd/dns/scripts/system/public-page.template.html',
   ratelimitStats: '/run/dnsdist/ratelimit.stats',
   rebootRequired: '/var/run/reboot-required',
+  repoDir: '/opt/nxd/repo',
   safesearchLua: '/opt/nxd/dns/data/safesearch.lua',
+  sbinDir: '/usr/local/sbin',
   statsDir: '/var/lib/nxd-stats',
   usersLua: '/opt/nxd/dns/data/users.lua',
 };

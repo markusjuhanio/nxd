@@ -1,3 +1,39 @@
+## [2026-11-17 06:54] [nxd] [main] TS core S11 deploy.ts migration: implemented + verified, awaiting commit
+
+**Objective & Rationale**: S11 of the ts-core migration (`docs/plans/ts-core.md`): port `deploy.sh` to `dns/deploy.ts` and repoint the `deploy` link at a manifest-deployed copy (`/opt/nxd/dns/deploy.ts`) so the entry point survives every checkout state. Owner-decided additions on top of the port: dir manifest entries mirror the repo (`--delete`, removed files backed up to `prev`), stale `/opt/nxd/` symlinks removed, `--itemize-changes` detection closes the mode-only blind spot (pre-vps-backlog item 7), `apt-install:<pkg>` action. Plan: `.agents/plans/2026-11-16-s11-deploy-ts.md`.
+
+**Implementation Plan Summary**:
+- One new `dns/deploy.ts` (self-contained, imports only `core/runtime/*`): status/dry-run/apply/`<commit>` modes, fetch+ff/checkout, `NXD_DEPLOY_REEXEC` re-exec of the checked-out engine (`deploy.ts` via node child, `deploy.sh` direct exec for pre-S11 rollbacks), manifest/links scan, `files that differ:` + `will be removed:` pre-prompt lists, `node --check`/`bash -n`/`visudo`/lists/settings pre-flight, prev snapshot + rsync/install copy, linter gate with `prev` restore, actions, links create + stale removal, `last`+log+`deployed`.
+- `dns/links:77` → `/opt/nxd/dns/deploy.ts`; new `dns/manifest:8` file row; `core/runtime/context.ts` +5 paths, `bin.ts` +7 programs; `tests/dns/deploy.test.ts` fixture + cases citing `4ab37d6:dns/deploy.sh`.
+
+**Walkthrough Summary**:
+- Resumed mid-review: implementation + plan + owner/KI docs were already in the tree; change reviews #1–#2 had run (findings fixed: manifest-deployed link target for the dangling-link scenario, `links:77` citation, golden citations, scan-argv assertion, rsync scan `stderr`, stat `allowFail`, chdir diagnostic).
+- Review #3: 2 findings — `confirm` → `confirmPartial` (`deploy.sh` has no `set -e`, so an unterminated `y` confirms) plus regression test; `02-reference.md` `prev`-backup claim rescoped to files. #4: no findings.
+
+**Evidence**:
+- Verified: `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .` clean; `node --test tests/` 346/346; `node --check dns/deploy.ts` OK; `check-plan.sh` → `plan ok`; `dns/deploy.ts` exec bit 0755 (git index 100755); review reports `.agents/reports/verify-s11-r{1..4}-findings.md` (r4 no findings), diffs `verify-s11-r{1..4}.diff`.
+- Verified: `deploy.sh` frozen untouched (`git diff HEAD` names only the listed files); `deploy.sh:5` = `set -uo pipefail` (no `-e`) read this session — `confirmPartial` parity.
+- Unverified: rsync `--itemize-changes`/`--delete --backup-dir` on mini's rsync 3.5.0 — manpage-verified; owner steps 1–3 prove it end-to-end. New `bin.ts` paths are Debian standard locations; the deploy itself exercises every one.
+
+**Execution Rules**: `deploy.sh` stays frozen as the pre-S11 rollback engine until S12 — never edit it; every removal is listed before `(y/n)`; server steps are owner-run, one action per message.
+
+**Current Status / TODOs**:
+- [x] S11 implemented (`dns/deploy.ts`, links/manifest, context/bin additions, tests, KI + owner docs)
+- [x] Local checks green; change reviews #1–#4 (r4 no findings); `review-gate.sh --mark` recorded
+- [ ] Commit + push on owner approval
+- [ ] Owner post-push tests per plan "Test it yourself" steps 1–5 (all `after push` on mini): bash-then-TS deploy + stale core-file removals, mode-only diff probe, stale-link probe, `file-check accept` + `check`, pre-S11 rollback path
+
+**Blockers**: None — awaiting commit decision
+
+**Files Modified**: `dns/deploy.ts` (new), `dns/links`, `dns/manifest`, `core/runtime/{bin,context,exec}.ts`, `tests/dns/deploy.test.ts` (new), `tests/{helpers.ts,dns/scripts/{entry,exec-bit}.test.ts,core/runtime/exec.test.ts}`, `dns/scripts/system/restore-test.ts`, `docs/ki/{conventions.md,core/01-shared-core.md,dns/{README.md,04-operations-and-deploy.md,05-monitoring-and-cli.md,06-conventions.md}}`, `docs/manual/{01-manual.md,02-reference.md,05-recovery.md,06-technologies.md}`, `docs/plans/{pre-vps-backlog.md,ts-core.md}`, `docs/work-log.md`
+**Plan**: `.agents/plans/2026-11-16-s11-deploy-ts.md`
+**Git Context**: pending — branch `main` @ `b85494b`, changes uncommitted
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-16 20:09] [nxd] [main] TS core S10 collect-evidence migration: implemented + verified, awaiting commit
 
 **Objective & Rationale**: S10 of the ts-core migration (`docs/plans/ts-core.md`): port `collect-evidence.sh` to standalone `collect-evidence.mts` — the Mac-side incident tool whose `/tmp` copy must run without the untrusted server repo, so `node:` builtins only, no `core/` imports. Plan: `.agents/plans/2026-11-16-s10-collect-evidence.md` (plan-review 2 rounds; owner approved with "approved").
