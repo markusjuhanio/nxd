@@ -19,17 +19,29 @@ related_files:
   - core/checks/since.ts
   - dns/scripts/system/commands.ts
   - dns/scripts/users/usage.ts
+  - core/dnsdist/usage.ts
   - dns/scripts/users/set-stats.ts
+  - core/users/set-stats.ts
   - dns/scripts/users/rate-limit.ts
+  - core/dnsdist/rate-limit.ts
   - dns/scripts/users/set-quota.ts
+  - core/accounts/set-quota.ts
   - dns/scripts/users/add-account.ts
+  - core/accounts/add-account.ts
   - dns/scripts/users/add-profile.ts
+  - core/users/add-profile.ts
   - dns/scripts/users/add-user.ts
+  - core/users/add-user.ts
   - dns/scripts/users/del-profile.ts
+  - core/users/del-profile.ts
   - dns/scripts/users/del-user.ts
+  - core/users/del-user.ts
   - dns/scripts/users/rotate-doh-path.ts
+  - core/users/rotate-doh-path.ts
   - dns/scripts/users/rotate-dot-name.ts
+  - core/users/rotate-dot-name.ts
   - dns/scripts/users/rotate-download-path.ts
+  - core/users/rotate-download-path.ts
   - core/dnsdist/stats.ts
   - dns/scripts/check/debug-user.ts
   - dns/scripts/check/debug-log.ts
@@ -44,6 +56,7 @@ related_files:
   - core/checks/files.ts
   - dns/scripts/system/collect-evidence.mts
   - dns/scripts/users/who-ecs.ts
+  - core/users/who-ecs.ts
 ---
 
 # Monitoring, Diagnostics & CLI Reference

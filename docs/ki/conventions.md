@@ -16,7 +16,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 - What it is (one line): private encrypted DNS service (DoH/DoT) with per-profile filtering, on a Debian home server (`mini`); API and web apps planned.
 - Domains (code folder → KI folder):
   - `dns/` → `docs/ki/dns/` (Active): TypeScript, Lua (dnsdist), config files, one HTML template
-  - `core/` → `docs/ki/core/` (Active): shared TypeScript core for `dns/`, `api/`, `clients/`; Node 26 type stripping, `node:` built-ins only
+  - `core/` → `docs/ki/core/` (Active): shared TypeScript core for `dns/`, `api/`, `clients/` — also holds the moved command logic (`core/<topic>/<cmd>.ts`, S13a); Node 26 type stripping, `node:` built-ins only
   - `api/` → `docs/ki/api/` (Planned: Node.js, Fastify, TypeScript, SQLite; plan in `docs/plans/api-v1.md`)
   - `clients/admin/` → `docs/ki/clients/admin/`, `clients/user/` → `docs/ki/clients/user/` (Planned: web frontend)
 
@@ -110,6 +110,7 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - `/var/lib/nxd-updates/status` (`TS=`/`UPD=`/`ERR=`) is written by `dns/scripts/system/update-check.ts` and read by `core/checks/probes.ts` `updatesStatus` → writer and reader change together.
 - `/var/lib/admin-audit/files.log` line format (`<isoLocal stamp> <change line>`) is written by `core/checks/files.ts` and parsed at fixed offsets by `live.ts`'s FILE source → writer and reader change together.
 - A name/domain/qps/minutes rule or a fmt/kfmt/pl/ago helper changes → it belongs in `core/pure/`, shared by every command — not copied into a command file.
+- Command wrapper `main` ↔ `core/<topic>/<command>.ts` export — rename/move lands in both (`tests/dns/scripts/delegation.test.ts` pins the pairs).
 - `~/agent-setup/scripts/*.sh` paths are copied into skills, `~/agent-setup/workflow.md`, `~/agent-setup/AGENTS.md`, `~/.config/devin/config.json` (Exec allows + Stop hook) and `.devin/hooks.v1.json` → script path or name changes go to all of them.
 - TypeScript style/format rules change → `eslint.config.js` + `.prettierrc.json` + the conventions.md → Rules style bullets change together.
 - Plan-file section names → `~/agent-setup/workflow.md` (Planned), `~/agent-setup/scripts/check-plan.sh` (`SECTIONS`), `~/agent-setup/agent-template/SETUP.md` (test 5) change together.

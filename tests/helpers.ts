@@ -26,6 +26,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 
+import type { PiFetch, PiFetchInit, PiResponse } from '../core/pihole/api.ts';
 import type { Io } from '../core/runtime/cli.ts';
 import type { ServerContext } from '../core/runtime/context.ts';
 import type { Runner, SpawnedChild } from '../core/runtime/exec.ts';
@@ -577,5 +578,165 @@ export const piholeHandler = (opts: {
 export const digHandler = (answers: Record<string, string>): SpawnHandler => {
   return (argv) => ({ stdout: answers[`${argv.at(-2)} ${argv.at(-1)}`] ?? '' });
 };
+
+// ---------- shared command fixtures (S13a: users commands live in core/) ----------
+
+// The pinned "now" behind fixtureCtx and tests that build ctxs directly.
+export const FIXTURE_NOW = new Date(2026, 10, 14, 12, 0, 0).getTime();
+
+// makeCtx preloaded with the FIXTURE lua/env files at FIXTURE_NOW — the
+// default ctx for the command tests.
+export const fixtureCtx = (extra: Parameters<typeof makeCtx>[0] = {}) => {
+  return makeCtx(
+    {
+      accountsLua: FIXTURE.accountsLua,
+      configEnv: FIXTURE.configEnv,
+      debugLua: FIXTURE.debugLua,
+      limitsLua: FIXTURE.limitsLua,
+      usersLua: FIXTURE.usersLua,
+      ...extra,
+    },
+    FIXTURE_NOW,
+  );
+};
+
+export const X509_STDOUT = 'notAfter=Nov  3 12:00:00 2026 GMT\n';
+export const X509_DATE = 'Nov  3 12:00:00 2026 GMT';
+
+// openssl smime signs silently, x509 answers the canned enddate; install
+// succeeds unless the caller overrides the handler
+export const profileRunner = (installHandler?: SpawnHandler) => {
+  return makeRunner({
+    [bin.install]: installHandler ?? (() => ({})),
+    [bin.openssl]: (argv) =>
+      argv[1] === 'x509' ? { stdout: X509_STDOUT } : {},
+  });
+};
+
+// own_db writer fake shared by the allow/deny/del-domain tests: counts
+// "select count" queries, records stdin transactions otherwise.
+export const ownWriter = (
+  opts: { count?: string; reloadCode?: number } = {},
+) => {
+  const txns: string[] = [];
+  const { calls, runner } = makeRunner({
+    [bin.pihole]: () => ({ code: opts.reloadCode ?? 0 }),
+    [bin.piholeFtl]: (argv, stdin) => {
+      const last = argv.at(-1) ?? '';
+      if (last.includes('select count')) {
+        return { stdout: opts.count ?? '5\n' };
+      }
+      txns.push(stdin);
+      return {};
+    },
+  });
+  return { calls, runner, txns };
+};
+
+// The Pi-hole REST fake: records calls, answers /auth + /groups +
+// DELETE/POST like tests/core/pihole/api.test.ts.
+export const piFake = (
+  opts: { postStatus?: number } = {},
+): {
+  calls: { init?: PiFetchInit; url: string }[];
+  fetchFn: PiFetch;
+} => {
+  const calls: { init?: PiFetchInit; url: string }[] = [];
+  const piRes = (status: number, data: unknown = {}): PiResponse => ({
+    json: () => Promise.resolve(data),
+    ok: status >= 200 && status < 300,
+    status,
+  });
+  const fetchFn: PiFetch = (url, init) => {
+    calls.push({ init, url });
+    if (url.endsWith('/auth') && init?.method === 'POST') {
+      return Promise.resolve(piRes(200, { session: { sid: 's1' } }));
+    }
+    if (url.endsWith('/groups')) {
+      return Promise.resolve(
+        piRes(200, {
+          groups: [
+            { id: 5, name: 'Default' },
+            { id: 7, name: 'Kids' },
+            { id: 9, name: 'none' },
+            { id: 11, name: 'ads' },
+          ],
+        }),
+      );
+    }
+    if (url.endsWith('/clients') && init?.method === 'POST') {
+      return Promise.resolve(piRes(opts.postStatus ?? 201));
+    }
+    return Promise.resolve(piRes(200));
+  };
+  return { calls, fetchFn };
+};
+
+// users.lua with p-<hex> download paths so the rm -rf guards pass.
+export const LIFE_USERS = `return {
+  { user="a1x_liisa", profile="default", dl="p-1111111111111111", path="/dns-old1", sni="old1.example.com", ecs="10.200.1.1/32", acct="a1x" },
+  { user="a1x_liisa", profile="kids", dl="p-2222222222222222", path="/dns-old2", sni="old2.example.com", ecs="10.200.1.2/32", acct="a1x" },
+  { user="a1x_matti", profile="default", dl="p-3333333333333333", path="/dns-old3", sni="old3.example.com", ecs="10.200.2.1/32", acct="a1x", stats=false },
+}
+`;
+
+export const HEXES = [
+  '0123456789abcdef',
+  'fedcba9876543210',
+  'aaaabbbbccccdddd',
+];
+
+// openssl rand -hex 8 → sequential canned hexes; smime silent; x509 the
+// canned enddate (same split as profileRunner).
+export const opensslSeq = (hexes: string[] = HEXES): SpawnHandler => {
+  let i = 0;
+  return (argv) => {
+    if (argv[1] === 'rand') {
+      return { stdout: `${hexes[i++ % hexes.length]}\n` };
+    }
+    if (argv[1] === 'x509') {
+      return { stdout: X509_STDOUT };
+    }
+    return {};
+  };
+};
+
+// Lifecycle runner: real cp -p (cpHandler), dnsdist check ok/fail,
+// install ok, pihole reload ok, own_db canned (count + changes()),
+// dig canned answer. Returns the recorded spawn calls + own-domain
+// transactions for assertions.
+export const lifeRunner = (
+  opts: {
+    changes?: string;
+    checkCode?: number;
+    digOut?: string;
+    groups?: string;
+  } = {},
+) => {
+  const txns: string[] = [];
+  const { calls, runner } = makeRunner({
+    [bin.cp]: cpHandler,
+    [bin.dig]: () => ({ stdout: opts.digOut ?? '192.0.2.1\n' }),
+    [bin.dnsdist]: () => ({ code: opts.checkCode ?? 0 }),
+    [bin.install]: () => ({}),
+    [bin.openssl]: opensslSeq(),
+    [bin.pihole]: () => ({}),
+    [bin.piholeFtl]: (argv, stdin) => {
+      const sql = argv.at(-1) ?? '';
+      if (sql.includes('changes()')) {
+        return { stdout: `${opts.changes ?? '1'}\n` };
+      }
+      if (sql.includes('select count')) {
+        return { stdout: `${opts.groups ?? '0'}\n` };
+      }
+      txns.push(stdin !== '' ? stdin : sql);
+      return {};
+    },
+  });
+  return { calls, runner, txns };
+};
+
+export const noSleep = async () => {};
+export const doh200 = (): Promise<number> => Promise.resolve(200);
 
 export { bin };

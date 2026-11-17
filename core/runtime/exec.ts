@@ -8,6 +8,7 @@ import type { SpawnOptions } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 
 import { spawn } from 'node:child_process';
+import { constants } from 'node:os';
 import { basename } from 'node:path';
 import { createInterface } from 'node:readline';
 import { StringDecoder } from 'node:string_decoder';
@@ -88,6 +89,14 @@ const execMessage = (i: {
     return `${cmd} killed by ${i.signal}`;
   }
   return `${cmd} exited with code ${i.code}`;
+};
+
+// The exit status bash's set -e would propagate for a failed child: the
+// child's code, else 128+signo for a signal death, else 1.
+export const execCode = (err: ExecError): number => {
+  return (
+    err.code ?? (err.signal === null ? 1 : 128 + constants.signals[err.signal])
+  );
 };
 
 // Minimal spawn-shaped surface so tests can inject fakes; the default wraps

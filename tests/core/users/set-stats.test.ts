@@ -1,0 +1,53 @@
+// Tests for core/users/set-stats.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13a).
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import { setStats } from '../../../core/users/set-stats.ts';
+import { errText, fixtureCtx, makeIo, outText } from '../../helpers.ts';
+
+void test('set-stats on/off with statsDrop', () => {
+  const { ctx } = fixtureCtx({
+    stats: {
+      '2026-11-13': 'a1x_liisa/default 20 2\na1x_matti/default 7 1\n_all 9 3\n',
+      '2026-11-14': 'a1x_liisa/default 30 3\n', // today → kept
+    },
+  });
+  const { err, io, out } = makeIo();
+  // matti already has stats=false; 'off' re-adds it and drops history
+  assert.equal(setStats(ctx, ['matti', 'off'], io), 0);
+  assert.equal(outText(out), 'stats for a1x_matti: off\n');
+  assert.equal(errText(err), '');
+  const users = readFileSync(ctx.usersLua, 'utf8');
+  assert.ok(users.includes('user="a1x_matti"'));
+  assert.ok(users.includes('stats=false'));
+  // past-day rows for a1x_matti gone; _all and other users kept; today kept
+  assert.equal(
+    readFileSync(join(ctx.statsDir, '2026-11-13.stats'), 'utf8'),
+    'a1x_liisa/default 20 2\n_all 9 3\n',
+  );
+  assert.equal(
+    readFileSync(join(ctx.statsDir, '2026-11-14.stats'), 'utf8'),
+    'a1x_liisa/default 30 3\n',
+  );
+  // 'on' strips stats=false again
+  const { io: io2, out: out2 } = makeIo();
+  assert.equal(setStats(ctx, ['matti', 'on'], io2), 0);
+  assert.equal(outText(out2), 'stats for a1x_matti: on\n');
+  assert.ok(!readFileSync(ctx.usersLua, 'utf8').includes('stats=false'));
+});
+
+void test('set-stats errors', () => {
+  const { ctx } = fixtureCtx();
+  const { err, io } = makeIo();
+  assert.equal(setStats(ctx, [], io), 1);
+  assert.equal(errText(err), 'usage: set-stats <user> on|off\n');
+  const { err: err2, io: io2 } = makeIo();
+  assert.equal(setStats(ctx, ['liisa', 'yes'], io2), 1);
+  assert.equal(errText(err2), 'use on or off\n');
+  const { err: err3, io: io3 } = makeIo();
+  assert.equal(setStats(ctx, ['ghost', 'on'], io3), 1);
+  assert.equal(errText(err3), 'user not found: ghost\n');
+});

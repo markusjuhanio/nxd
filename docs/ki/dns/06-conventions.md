@@ -21,6 +21,7 @@ Extends `docs/ki/conventions.md`.
 ## TypeScript entry points
 
 - Shape: `#!/usr/bin/env node` shebang + exec bit; `isMainModule(import.meta.url)` guard; `runEntry({ main, needsRoot })` — `needsRoot: true` everywhere except unprivileged commands (`commands`); `main(ctx, args, io)` returns the exit code, `io` captures stdout/stderr (`core/runtime/cli.ts`).
+- Thin wrappers (S13a): the 26 `dns/scripts/users/*.ts` commands are `export const main = <core fn>` delegating to `core/<topic>/<cmd>.ts` (accounts/users/profiles/dnsdist/pihole); `system/` and `check/` commands keep their full bodies until S13b/S13c, and `dns/deploy.ts` keeps its full body indefinitely — it is the deploy engine, outside the command migration.
 - Elevation: `runEntry` re-executes the resolved `.ts` under `sudo` via `core/runtime/elevate.ts` (`process.execPath` + script path + original args) — never `sudo $0`.
 - Paths and clock: all server paths come from `core/runtime/context.ts` `ServerContext` (`serverContext` in production; temp-dir fixtures + `nowMs`/`runner` hooks in tests).
 - External programs: absolute paths from `core/runtime/bin.ts`, spawned only via `core/runtime/exec.ts` (`run`/`pipe`/`stream`); tests inject `ctx.runner`.

@@ -10,7 +10,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { constants, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { Io } from '../runtime/cli.ts';
@@ -18,7 +18,7 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
-import { ExecError, run } from '../runtime/exec.ts';
+import { execCode, ExecError, run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { luaField } from '../users/users.ts';
 
@@ -227,10 +227,7 @@ export const updateProfile = async (
     if (err instanceof ExecError) {
       // set -e parity: exit with the failed command's status; the child's
       // own stderr already reached ours via inherit
-      return (
-        err.code ??
-        (err.signal === null ? 1 : 128 + constants.signals[err.signal])
-      );
+      return execCode(err);
     }
     throw err;
   }

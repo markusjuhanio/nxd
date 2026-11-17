@@ -27,7 +27,7 @@ Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system s
 | **dnsdist Sandboxing** | Runs as system user `_dnsdist`. Outbound network traffic is blocked via iptables `owner-match`. Leak attempts log `[DNSDIST-OUT]` to kernel. | `/etc/ufw/before.rules`. |
 | **SSH Hardening** | `PermitRootLogin no`, `PasswordAuthentication no`, public-key auth only. | `/etc/ssh/sshd_config.d/00-hardening.conf` + `10-no-password.conf`. |
 | **Sudo Retention** | Password cached for 15 minutes. | `/etc/sudoers.d/10-timeout`. |
-| **Profile Generation** | Output directory and mobileconfig owned by root via `install -d/-m`; closes symlink race in `update-profile.ts`. | `dns/scripts/users/update-profile.ts`. |
+| **Profile Generation** | Output directory and mobileconfig owned by root via `install -d/-m`; closes symlink race in `updateProfile` (`core/profiles/mobileconfig.ts`). | `core/profiles/mobileconfig.ts`. |
 | **Profile Download** | Caddy serves mobileconfig with `Cache-Control: no-store` header to prevent browser caching. | `dns/caddy/Caddyfile`. |
 | **Name Validation** | Account names restricted to `[a-z0-9_]`; user names restricted to `[a-z0-9]`. Enforced via `validName`/`validAccountId`/`validUserId` in `core/pure/validate.ts`; used in `del-profile`, `rotate-doh-path`, `del-user`, `del-account` to prevent injection attacks. | `core/pure/validate.ts`. |
 

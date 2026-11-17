@@ -6,12 +6,19 @@ import type { SpawnOptions } from 'node:child_process';
 
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { constants } from 'node:os';
 import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 
 import type { Runner, SpawnedChild } from '../../../core/runtime/exec.ts';
 
-import { ExecError, pipe, run, stream } from '../../../core/runtime/exec.ts';
+import {
+  execCode,
+  ExecError,
+  pipe,
+  run,
+  stream,
+} from '../../../core/runtime/exec.ts';
 
 class FakeChild extends EventEmitter {
   exit(code: number | null, signal: NodeJS.Signals | null = null): void {
@@ -595,4 +602,17 @@ void test('stream hooks install once, not per stream', async () => {
   assert.ok(process.listenerCount('SIGINT') <= before.sigint + 1);
   assert.ok(process.listenerCount('SIGTERM') <= before.sigterm + 1);
   await Promise.all([h1.closed, h2.closed, h3.closed]);
+});
+
+void test('execCode maps an ExecError to the shell exit status', () => {
+  const mk = (code: number | null, signal: NodeJS.Signals | null) =>
+    new ExecError({ argv: ['prog'], code, signal });
+  assert.equal(execCode(mk(3, null)), 3);
+  assert.equal(execCode(mk(0, null)), 0);
+  // no code and no signal -> bash's generic failure status
+  assert.equal(execCode(mk(null, null)), 1);
+  // a signal death maps to 128 + signo like bash's $? does
+  assert.equal(execCode(mk(null, 'SIGTERM')), 128 + constants.signals.SIGTERM);
+  // an exit code wins over a signal
+  assert.equal(execCode(mk(2, 'SIGTERM')), 2);
 });

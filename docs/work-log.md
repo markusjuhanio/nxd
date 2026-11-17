@@ -1,3 +1,39 @@
+## [2026-11-17 10:33] [nxd] [main] TS core S13a users commands to core: implemented, verified
+
+**Objective & Rationale**: S13a of the ts-core migration (`docs/plans/ts-core.md`), first of three folder commits (S13a `users/` 26 files, S13b `system/` 17, S13c `check/` 7 — owner split 2026-11-17): move command bodies into `core/<topic>/` so API v1/`api-ctl` can call core functions directly. Plan: `.agents/plans/2026-11-17-s13a-users-to-core.md`.
+
+**Implementation Plan Summary**:
+- 26 `dns/scripts/users/*.ts` bodies moved verbatim into `core/{accounts,dnsdist,pihole,profiles,users}/`; each command file is a ~15-line `main = <fn>` wrapper (deployed paths unchanged); three command→command edges rewired core-internal (`add-user`→`add-profile`+`rate-limit`, `del-user`→`del-profile`, `update-all-profiles`→`updateProfileCmd`); `execCode` dedup'd into `core/runtime/exec.ts` (+`mobileconfig.ts`); tests split to `tests/core/<topic>/` + `delegation.test.ts` + `execCode` cases.
+
+**Walkthrough Summary**:
+- Mechanical transform via script, then eslint/prettier normalization; fixed two stranded header comments and wrapper comment placement; `syncClients` signature `(ctx,_args,io,fetchFn)`; `updateProfileCmd` name avoids `mobileconfig.ts`'s `updateProfile`.
+- Test split: 70 users tests extracted by section/test-block boundaries; shared fixtures (`fixtureCtx`/`FIXTURE_NOW`, `piFake`, `ownWriter`, `X509_*`/`profileRunner`, `LIFE_USERS`/`HEXES`/`opensslSeq`/`lifeRunner`/`noSleep`/`doh200`) added to `tests/helpers.ts` — plan listed it unchanged; per-file duplication of ~150 lines judged worse (deviation flagged in handoff).
+- Change reviews: #1 → 1 low (three planned KI doc updates missed: conventions checklist line, KI-03:30 cite → `mobileconfig.ts`, core README S13a sentence); all applied + KI-02/05 `related_files` core rows; #2 → no findings.
+
+**Evidence**:
+- Verified: all 26 core modules diffed vs `git show HEAD:` originals — bodies verbatim, only import rewrites/renames/`execCode`/the three edges differ; wrappers uniform thin shape, exec bit + `needsRoot` preserved; no `core/`→`dns/scripts/` imports; no users wrapper imports another wrapper.
+- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test tests/` 347/347 (incl. exec-bit + delegation 26 pairs + execCode); verifier re-ran all in a temp copy — clean.
+- Unverified: deploy + live behavior on mini — owner steps pending (deploy, deploy status, file-check accept, check, smoke matrix, add/del-user chain).
+
+**Execution Rules**: output byte-identical — only file locations, `syncClients` param order, `execCode` dedup, `updateProfileCmd` naming may differ; `dns/deploy.ts` keeps its `execCode` copies (deploy engine, outside S13); system/check `execCode` copies remain until S13b/c.
+
+**Current Status / TODOs**:
+- [x] Implementation + tests + docs complete; local checks green; change reviews #1–#2 (r2 no findings); review gate marked
+- [ ] Commit (one atomic S13a commit, owner-approved message) + push
+- [ ] Deploy on mini + owner smoke tests per plan
+- [ ] Finalize work-log entry after owner verification
+
+**Blockers**: None
+
+**Files Modified**: 26 new `core/<topic>/<cmd>.ts`; 26 `dns/scripts/users/*.ts` → wrappers; `core/runtime/exec.ts`, `core/profiles/mobileconfig.ts`; `tests/helpers.ts`, `tests/dns/scripts/{entry.test.ts,delegation.test.ts}`, `tests/core/runtime/exec.test.ts`, 26 new `tests/core/<topic>/<cmd>.test.ts`; `docs/plans/ts-core.md`, `docs/ki/{conventions.md,core/01-shared-core.md,core/README.md,dns/02,03,05,06}*.md`, `docs/manual/06-technologies.md`
+**Plan**: `.agents/plans/2026-11-17-s13a-users-to-core.md`
+**Git Context**: uncommitted working tree on `main` (88 paths); base `9f28449`
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-17 09:01] [nxd] [main] TS core S12 remove bash: done
 
 **Objective & Rationale**: S12 of the ts-core migration (`docs/plans/ts-core.md`), the final step: delete every remaining `dns/**/*.sh`/`*.inc` (64 files incl. `deploy.sh`), drop the `.sh`/`.inc` compat links and `bash -n` validation so `main` has no bash under `dns/`. Plan: `.agents/plans/2026-11-17-s12-remove-bash.md`.

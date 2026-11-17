@@ -5,23 +5,37 @@ category: data-model
 tags: [profiles, users, accounts, ecs, blocklists, safesearch]
 related_files:
   - dns/scripts/users/add-account.ts
+  - core/accounts/add-account.ts
   - dns/scripts/users/add-user.ts
+  - core/users/add-user.ts
   - dns/scripts/users/add-profile.ts
+  - core/users/add-profile.ts
   - dns/scripts/users/del-profile.ts
+  - core/users/del-profile.ts
   - dns/scripts/users/del-user.ts
+  - core/users/del-user.ts
   - dns/scripts/users/rotate-doh-path.ts
+  - core/users/rotate-doh-path.ts
   - dns/scripts/users/rotate-dot-name.ts
+  - core/users/rotate-dot-name.ts
   - dns/scripts/users/rotate-download-path.ts
+  - core/users/rotate-download-path.ts
   - dns/scripts/users/sync-pihole-clients.ts
+  - core/pihole/sync-pihole-clients.ts
   - dns/scripts/system/safesearch-update.ts
   - core/pihole/api.ts
   - core/pihole/reload.ts
   - core/pihole/own-domains.ts
   - dns/scripts/users/allow-domain.ts
+  - core/pihole/allow-domain.ts
   - dns/scripts/users/deny-domain.ts
+  - core/pihole/deny-domain.ts
   - dns/scripts/users/del-domain.ts
+  - core/pihole/del-domain.ts
   - dns/scripts/users/del-account.ts
+  - core/accounts/del-account.ts
   - dns/scripts/users/show-domains.ts
+  - core/pihole/show-domains.ts
 ---
 
 # Data Model, Profiles & Filtering Mechanics
