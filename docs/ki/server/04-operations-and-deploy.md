@@ -1,6 +1,6 @@
 ---
-id: KI-DNS-04
-domain: dns
+id: KI-SERVER-04
+domain: server
 category: operations
 tags: [deploy, git, backup, restore, cron, systemd, age, gpg]
 related_files:
@@ -42,7 +42,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
   - Exposes scripts as system-wide CLI tools without PATH pollution.
   - Stale-link cleanup (S11): symlinks in `/usr/local/{bin,sbin}` whose target starts with `/opt/nxd/` but whose link path is absent from `server/links` are removed — regular files and foreign-target links are never touched. Every pending removal (dir deletions + stale links) prints before the `(y/n)` prompt.
 - **Pre-Flight Validation & Automatic Rollback**:
-  1. Validates runtime and syntax: Node major matches the `package.json` engines major (`runEntry`/`assertNodeMajor`), `node --check` on every `.ts` under `server/`, `commands/` and `core/`, sudoers format (`visudo -cf`), and the blocklist/settings line patterns.
+  1. Validates runtime and syntax: Node major matches `NODE_MAJOR` = 26 (`runEntry`/`assertNodeMajor`, pinned with `package.json` engines — conventions.md → Repo checklist), `node --check` on every `.ts` under `server/`, `commands/` and `core/`, sudoers format (`visudo -cf`), and the blocklist/settings line patterns.
   2. Snapshots overwritten and `--delete`-removed targets to `/var/lib/nxd-deploy/prev` (`--backup-dir` for dir rows, `cp -p` for file rows).
   3. Copies files, fixes permissions, and executes linters:
      - Caddy: `caddy adapt`
@@ -104,7 +104,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | **Filename** | `infra-backup-YYYY-MM-DD.tgz.age` | `infra-backup-YYYY-MM-DD.tgz.gpg` |
 | **Retention** | Rolling 7-day retention on media. | 30 days manual workstation retention. |
 
-A successful manual run also writes `TS=<epoch>` to `/var/lib/admin-audit/manual-backup.status`; the `auto` path does not. `check` warns `manual-backup` when the recorded run is over 14 days old or the file is missing (see KI-DNS-05).
+A successful manual run also writes `TS=<epoch>` to `/var/lib/admin-audit/manual-backup.status`; the `auto` path does not. `check` warns `manual-backup` when the recorded run is over 14 days old or the file is missing (see KI-SERVER-05).
 
 The file list in `backup-infra.ts` (`LIST_PATHS`) includes the apt repo config — `etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings` — so a restore can reinstall dnsdist (and Node) without fetching keys by hand; older backups lack these dirs.
 

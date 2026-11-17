@@ -1,6 +1,6 @@
 ---
-id: KI-DNS-02
-domain: dns
+id: KI-SERVER-02
+domain: server
 category: data-model
 tags: [profiles, users, accounts, ecs, blocklists, safesearch]
 related_files:
@@ -53,10 +53,10 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 
 ### Invariants & Validation Constraints
 - `DELIMITER_RULE`: Underscores (`_`) are strictly reserved as system delimiters between account and user identifiers. Account names and user names must NEVER contain underscores.
-- `NAME_VALIDATION`: Account names restricted to `[a-z0-9_]`; user names restricted to `[a-z0-9]`. Enforced via `validName`/`validAccountId`/`validUserId` in `core/pure/validate.ts`; used in `del-profile`, `rotate-doh-path`, `del-user`, `del-account` to prevent injection attacks.
-- `CLI_RESOLUTION`: CLI commands accept short names (e.g., `liisa`) only if unambiguous across accounts. `del-user` strictly requires `<account>_<user>`.
+- `NAME_VALIDATION`: Account ids restricted to `^[a-z][a-z0-9]{1,15}$`, user names to `^[a-z][a-z0-9]{0,15}$` (both letter start, no `_`); full user ids `[a-z0-9_]+`, other names `[a-z0-9]+`. Enforced via `validAccountId`/`validUserName`/`validUserId`/`validName` in `core/pure/validate.ts` (`add-account`, `add-user`, `add-profile`, `del-profile`, `rotate-doh-path`, `del-account`) to prevent injection attacks.
+- `CLI_RESOLUTION`: CLI commands accept short names (e.g., `liisa`) only if unambiguous across accounts — `del-user` included (shared `resolveUser`, `core/users/users.ts`).
 - `PROVISION_RULE`: `add-user` automatically generates `default` profile. Additional profiles (`ads`, `security`, `kids`, `none`) require explicit `add-profile`.
-- `DELETION_GUARDS`: Cannot delete an account containing users. A user's final remaining profile CAN be deleted (`del-profile` has no last-profile check — verified `del-profile.sh:15-16`); `del-user` then reports `user not found`. Profiles serving LAN devices through a Pi-hole MAC client must not be deleted or rotated (KI-DNS-05 §172).
+- `DELETION_GUARDS`: Cannot delete an account containing users. A user's final remaining profile CAN be deleted (`del-profile` has no last-profile check — `core/users/del-profile.ts`); `del-user` then reports `user not found`. Profiles serving LAN devices through a Pi-hole MAC client must not be deleted or rotated (KI-SERVER-05 Daily query stats).
 - `DEMO_ACCOUNT`: Special user `nxd_public` under account `nxd` owns public-facing demo endpoints.
 
 ## 2. Profile Artifacts & Synthetic ECS Addressing
@@ -90,6 +90,8 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 | `security` | `security` | Malware distribution, C2 domains, active phishing, fraudulent shops. |
 | `kids` | `kids` | All `default` protections + adult/NSFW, gambling, piracy, VPN/proxy bypasses, SafeSearch enforcement, iCloud Private Relay (`mask.icloud.com`, `mask-h2.icloud.com`). |
 | `none` | `none` | Clean resolver bypass; no blocklists applied (diagnostics/raw access). |
+
+The name is free-form (`validName`): `add-profile` maps any name outside the five above to group `none` — an unfiltered profile (`core/users/add-profile.ts`).
 
 ## 4. Blocklist Feed Matrix (SQLite `gravity.db`)
 

@@ -11,7 +11,7 @@ Should the command files in `dns/scripts/**` (e.g. `add-user.ts`) move into the 
 Two kinds of code exist today:
 
 - **`core/`** is a shared library. The plan says the API and the web apps will use it later (`docs/plans/ts-core.md:7`, `docs/ki/conventions.md:19`). `core/pure/` must stay free of Node imports so a browser can load it (`ts-core.md:152`).
-- **`dns/scripts/{users,system,check}/*.ts`** are the commands you type on the server. The plan says each one should be a thin wrapper: start, check root, read arguments, call core, print (`ts-core.md:174`; shape in `docs/ki/dns/06-conventions.md:26`).
+- **`dns/scripts/{users,system,check}/*.ts`** are the commands you type on the server. The plan says each one should be a thin wrapper: start, check root, read arguments, call core, print (`ts-core.md:174`; shape in `docs/ki/server/06-conventions.md:26`).
 
 What the code really looks like:
 
@@ -24,7 +24,7 @@ How the server finds the commands (all of these name the current paths):
 
 - Command names point to the files: 72 lines in `dns/links` (e.g. `dns/links:7` `add-user` → `/opt/nxd/dns/scripts/users/add-user.ts`).
 - Timed jobs: `dns/cron/nxd:4-7,9`; `dns/systemd/save-admin-log.service:6-7`; `dns/systemd/backup-disk.service:6`.
-- Bash files still call the commands through `/usr/local/sbin/*.sh` links until S12 (`docs/ki/dns/06-conventions.md:32`). The bash copies stay next to the TS copies so `deploy <old commit>` can roll back (`ts-core.md:259`).
+- Bash files still call the commands through `/usr/local/sbin/*.sh` links until S12 (`docs/ki/server/06-conventions.md:32`). The bash copies stay next to the TS copies so `deploy <old commit>` can roll back (`ts-core.md:259`).
 - The planned API runs one root command at a fixed path: `/opt/nxd/dns/scripts/api/api-ctl.ts` in sudoers (`docs/plans/api-v1.md:31`, `:58`).
 
 What `dns/` holds besides commands: deploy (`dns/deploy.sh`, `dns/manifest`, `dns/links`), configs for Caddy, dnsdist, unbound, Pi-hole, firewall, SSH, apt, systemd, cron, logging (`dns/manifest:7-40`), block lists, fonts and `config.env`. Most of it is server setup, not DNS. Note: `dns/system/` and `dns/scripts/system/` already exist, so the name `system` is taken twice.

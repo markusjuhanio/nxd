@@ -1,3 +1,36 @@
+## [2026-11-17 20:15] [nxd] [main] KI sync: ts-core migration + KI domain rename dns→server
+
+**Objective & Rationale**: `/sync-kis` audit of the whole ts-core migration (`docs/plans/ts-core.md`, S0–S14): KI specs must match code (`docs/ki/` > code > docs > work log). Scope: all commits since last KI sync `8f9b0d3` (2026-11-11) — the `dns/*.sh`→TypeScript rewrite, `dns/`→`server/` rename, `dns/scripts/`→`commands/` move. Two read-only exploration subagents (one per domain) + own reads of every cited line. Owner then approved renaming the KI domain `docs/ki/dns/` → `docs/ki/server/` (code folder is `server/`).
+
+**Implementation Plan Summary**: fix only lines the code contradicts (`RULE:`/`INVARIANT:`/`LIMIT:` preserved); port citations `// <file>.sh:N` and `/opt/nxd/dns/` server paths stay verbatim; KI domain rename = `git mv` + `KI-DNS-*`→`KI-SERVER-*` + `domain: dns`→`domain: server` + live `docs/ki/dns/` refs repointed.
+
+**Walkthrough Summary**:
+- KI-CORE-01: `needsRoot` count → 3 (`commands`, `restore-test`, `save-admin-log`); deploy `node --check` scope + `NODE_MAJOR` wording; `bin.ts` S8/S11 additions; missing exports `validDomain`/`fmtF`/`ECS_USER_BASE`/`secondary`.
+- KI-SERVER-01: per-IP rate limit default 100→50 when unset (`dnsdist.conf:93`); KI-02/03 `NAME_VALIDATION` claims → actual validator set (`validAccountId`, `validUserName`, `validUserId`, `validName`) + `del-user` short-name resolution; KI-04 engines→`NODE_MAJOR`; KI-05 dropped `trigger`, added `reset-logs`/`check-ports`/`log-space`/`debug-user` nxd_public/`add-profile [account]` arg; KI-06 `needsRoot` exception list.
+- conventions.md: manifest coverage gained `commands/`; "dns script messages"→"Command messages"; domain mapping `server/`+`commands/` → `docs/ki/server/`.
+- Action Guards added to `core/README.md` (6) + `server/README.md` (4: blocklist/font licenses, evidence-package handling, never-edit `deploy.sh`).
+- Rename: `git mv docs/ki/dns docs/ki/server`; all ids/domain fields/titles/refs updated in docs/ki/ + docs/plans/; `ki/dns` survives only in work-log history and git-ignored `.agents/` plans.
+
+**Evidence**:
+- Verified: every finding's KI line re-read beside the source line before edit; `.sh`/`.inc`/comment sweep (628 refs) all commit-pinned provenance or verbatim literals (`check-all.sh` ps-regex, `test-dot.sh` backup entry); `grep` confirms zero live `KI-DNS`/`docs/ki/dns`/`domain: dns` outside history.
+- Verified: `git diff` contains only intended KI/plans edits; no secrets.
+- Reviews: #1 → no findings (pre-rename edits); #2 → no findings (rename delta); gate marked after each.
+
+**Current Status / TODOs**:
+- [x] Audited `8f9b0d3`..`c5c61dd`; KIs synced to current code
+- [x] KI domain rename `dns`→`server` complete + reviewed
+- [ ] Owner approves commit message → commit
+
+**Blockers**: None
+
+**Files Modified**: `docs/ki/**` (11 files + `dns/`→`server/` rename), `docs/plans/{b2b-readiness,pre-vps-backlog,ts-core}.md`, `docs/plans/decisions/2026-11-16-dns-folder-layout.md`
+**Plan**: —
+**Git Context**: HEAD `c5c61dd` npm scripts; uncommitted docs-only changes
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: N/A (docs only)
+
 ## [2026-11-17 14:02] [nxd] [main] TS core S14 layout rename: dns/→server/, commands/
 
 **Objective & Rationale**: S14 of the ts-core migration (`docs/plans/ts-core.md:286`), the last step, implementing owner decision `docs/plans/decisions/2026-11-16-dns-folder-layout.md` (option 3): `git mv dns server`; the 51 command files move out to top-level `commands/` deployed to `/opt/nxd/commands/`; `/opt/nxd/dns/` stays for configs and data. Plan: `.agents/plans/2026-11-17-s14-layout-rename.md` (owner-approved; plan review 3 rounds, r3 no findings — `.agents/reports/plan-review-s14-layout-rename-r3.md`).

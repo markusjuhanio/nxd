@@ -18,10 +18,10 @@ Turn the private DNS filtering service into a product Finnish IT support compani
 | Business basics (toiminimi/Y-tunnus, ALV 20 000 € threshold, bookkeeping, YEL) | `legal-checklist.md` §4 |
 | Single VPS move, test server, tag-only deploys, per-host settings | `pre-vps-backlog.md` class B #1–5; work-log 2026-11-09 |
 | "Report a domain" idea (form, spam protection, review queue, never auto-block) | work-log 2026-11-09 API-phase items; the public page has a "Report a scam site" mailto since 2026-11-09 |
-| Account → User → Profile model and quotas | exists: `docs/ki/dns/02-profiles-and-filtering.md`; `add-account`, `set-quota`, `rate-limit` in `docs/ki/dns/05-monitoring-and-cli.md` |
+| Account → User → Profile model and quotas | exists: `docs/ki/server/02-profiles-and-filtering.md`; `add-account`, `set-quota`, `rate-limit` in `docs/ki/server/05-monitoring-and-cli.md` |
 | Admin-command audit trail | exists: `save-admin-log` journald archiver, `/var/lib/admin-audit/` status files, `files.log` (conventions.md → Repo checklist) |
 | iOS install package | exists: `core/profiles/mobileconfig.ts` — signed `.mobileconfig` (ts-core S4d) |
-| Per-user debug log, 15 min default, RAM-only | exists: `debug-user`/`debug-log` → `/run/nxd-debug/<user>.log` tmpfs, max 5000 lines, auto-expire (`docs/ki/dns/05-monitoring-and-cli.md`) |
+| Per-user debug log, 15 min default, RAM-only | exists: `debug-user`/`debug-log` → `/run/nxd-debug/<user>.log` tmpfs, max 5000 lines, auto-expire (`docs/ki/server/05-monitoring-and-cli.md`) |
 
 ## Phase 0 — Demand test (now; owner actions only, no code)
 
@@ -53,7 +53,7 @@ Everything here needs `api/` and `clients/admin/` (`docs/plans/api-v1.md`; the a
 ## Phase 3 — B2B infrastructure
 
 1. **Second VPS (HA)** — the TODO requires two independent VPS in different datacenters. The hard part is not the servers but client failover: DoH/DoT endpoints are configured per device and clients do not reliably fail over between resolver addresses. Options: dual documented endpoints, health-checked DNS failover for the resolver hostname (has a DoH bootstrap problem), or active/passive with fast manual cutover plus monitoring. State is a second question: shared blocklists vs. per-server customer data. Needs its own decision report before any code — recommend post-launch unless pilots demand it.
-2. **Pricing tiers** — map tiers onto the existing knobs: `set-quota` users/profiles per account, `rate-limit @<account>` pooled QPS, plus new knobs if needed (sub-accounts, stats retention). Reference defaults today: 5 users, 20 profiles, 150 qps pool per account (`docs/ki/dns/02-profiles-and-filtering.md`).
+2. **Pricing tiers** — map tiers onto the existing knobs: `set-quota` users/profiles per account, `rate-limit @<account>` pooled QPS, plus new knobs if needed (sub-accounts, stats retention). Reference defaults today: 5 users, 20 profiles, 150 qps pool per account (`docs/ki/server/02-profiles-and-filtering.md`).
 
 ## Phase 4 — Legal and commercial (timed by the first contract)
 

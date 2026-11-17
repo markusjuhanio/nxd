@@ -1,6 +1,6 @@
 ---
-id: KI-DNS-01
-domain: dns
+id: KI-SERVER-01
+domain: server
 category: architecture
 tags: [caddy, dnsdist, pihole, unbound, doh, dot, proxy-protocol, ecs]
 related_files:
@@ -97,7 +97,7 @@ Client (DoH :443 or DoT :853)
   └─ Inject PROXY Protocol v2 header with real Client IP
   │
   ▼ [dnsdist :8053 / :8853]
-  ├─ Extract client IP from PROXY v2 -> Check IP rate limit (100 qps)
+  ├─ Extract client IP from PROXY v2 -> Check IP rate limit (`_ip`, 50 qps if unset)
   ├─ Lookup token from X-Orig-Path / SNI in users.lua (Missing -> REFUSED)
   ├─ Check User (50 qps) & Account (150 qps) token buckets (Exceeded -> REFUSED)
   ├─ Profile == 'kids' & domain in SafeSearch table -> Return Spoof IP (Done)

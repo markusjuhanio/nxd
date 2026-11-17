@@ -1,6 +1,6 @@
 ---
-id: KI-DNS-05
-domain: dns
+id: KI-SERVER-05
+domain: server
 category: cli-and-monitoring
 tags: [monitoring, cli, troubleshooting, check, live, details, usage]
 related_files:
@@ -13,6 +13,8 @@ related_files:
   - core/checks/check-ports.ts
   - commands/checks/why.ts
   - core/checks/why.ts
+  - commands/checks/reset-logs.ts
+  - core/checks/reset-logs.ts
   - commands/system/live.ts
   - core/system/live.ts
   - core/checks/probes.ts
@@ -85,9 +87,10 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 | `details` | Diagnostic Detail | Compact deep view: DoH speed/errors/top IPs, DoT, DNS block rate, VPN last handshake, non-DoH traffic (top 3 paths/IPs), security + upkeep on one line each (expanded only on problems), MACHINE (top memory users, CPU/memory/IO pressure, SSD wear and errors, largest dirs, temp and throttling). Rewritten layout with `row()` helper; label width (`LW`) set per section for phone-width fit (~48 columns). |
 | `usage [days]` | Multi-Tenant Metering | Query counts and block % per account and profile from dnsdist daily sums (`core/dnsdist/stats.ts`); default today, `usage N` = last N days (header adds `(data from <date>)` when the stats start later, `(no data)` when none); `TOTAL` = `_all` (incl. stats-off users and deleted profiles). LAN clients querying Pi-hole directly are not counted. |
 | `why <user> <profile> <domain>` | Troubleshooting | Explains a profile's answer without query history (`core/checks/why.ts`): profile groups from `gravity.db`; own allow/deny and blocklist hits from the Pi-hole API `/api/search/<domain>?partial=false` (handles subdomains of `||domain^` list entries and regex rules), filtered to the profile's group ids; live answer via the profile's DoT name (`dig +tls +tls-hostname`, full chain incl. SafeSearch and limits; counts in the profile's daily stats); SafeSearch = kids profile and answer IP in `data/safesearch.lua`. Never prints DoH paths or DoT names. |
-| `debug-user <user> [min\|off]`, `debug-log <user>` | Troubleshooting | User-started, time-limited query log (default 15, max 60 min): `data/debug.lua` (`["<user>"] = <expiry epoch>`, root:_dnsdist 640, re-read every 3 s); dnsdist `debugLog` writes `HH:MM:SS profile TYPE name result` (`ok`, `blocked`, `safesearch`, `refused (limit)`) to `/run/nxd-debug/<user>.log` (tmpfs, `_dnsdist` 0750), max 5000 lines, closes and deletes it on expiry; `off` deletes it at once. Only exception to "query names are not stored". |
+| `debug-user <user> [min\|off]`, `debug-log <user>` | Troubleshooting | User-started, time-limited query log (default 15, max 60 min): `data/debug.lua` (`["<user>"] = <expiry epoch>`, root:_dnsdist 640, re-read every 3 s); dnsdist `debugLog` writes `HH:MM:SS profile TYPE name result` (`ok`, `blocked`, `safesearch`, `refused (limit)`) to `/run/nxd-debug/<user>.log` (tmpfs, `_dnsdist` 0750), max 5000 lines, closes and deletes it on expiry; `off` deletes it at once. Refused for `nxd_public` (shared public profiles). Only exception to "query names are not stored". |
 | `set-stats <user> on\|off` | Privacy | Toggles `stats=false` on the user's `users.lua` rows; `off` also removes the user's rows from past daily files. |
 | `live [sec]` | Real-Time Stream | Streaming multiplexer: live DNS queries, firewall packet drops, rate limit triggers, sudo invocations. |
+| `check-ports` | Firewall Drops | UFW-blocked connections in the check window (kernel `UFW BLOCK` journal lines, local subnets and expected ports filtered — the same list `check`/`details` read via `core/checks/ports.ts`). |
 
 ## 2. Alarm Flag Matrix (`check`)
 
@@ -108,7 +111,8 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 | `dnsdist-out` | `_dnsdist` triggered ufw outbound network drop. | Inspect Lua scripts for malicious external network requests. |
 | `profile-old` | Rendered `.mobileconfig` files in `/srv/profile` > 9 days old. | Re-render profiles: `sudo update-all-profiles`. |
 | `caddy-requests` | Excessive non-DoH HTTP requests (> 500 in 24h). | Check scanner probing via `details`; tune ufw rate limiting. |
-| `dropped` | Firewall dropped > 50 connections from single IP. | Review attacking IP addresses via `live` or `details`. |
+| `dropped` | Firewall dropped > 50 connections in the check window (`core/checks/ports.ts` line count). | Review the drops via `check-ports`, `live` or `details`. |
+| `log-space` | `/var/log` (log2ram RAM disk) usage > 80 %. | `details` MACHINE → largest dirs; `sudo du -sh /var/log/*`; hourly `trim-caddy-log` clears rotated Caddy logs. |
 | `listening` | Unexpected listening port (not in `EXPECTED` list in `core/checks/probes.ts`). | `sudo ss -tulnp` to identify the process; add to `EXPECTED` only if intended. |
 | `memory` / `swap` | Available RAM < 200 MB, or swap use > 100 MB. | `details` MACHINE → Top shows the largest memory users. |
 | `disk` | Available root disk < 3 GB. | `details` MACHINE → Disk shows largest dirs; `sudo apt clean`. |
@@ -175,7 +179,7 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 - `who-ecs <ip>[/32]`: Look up the account, user, profile and Pi-hole groups owning a virtual ECS address (e.g. one seen in Pi-hole). Accepts the `/32` form printed by `show-users`. Read-only.
 
 ### Profile Commands
-- `add-profile <user> [profile_name]`: Provision profile (`default`, `ads`, `security`, `kids`, `none`).
+- `add-profile <user> [profile_name] [account]`: Provision profile (`default`, `ads`, `security`, `kids`, `none`); `[account]` is required only when the user has no existing row to derive it from.
 - `del-profile <user> <profile_name>`: Remove profile (no last-profile guard — a user can end with zero profiles).
 - `show-profile <user> <profile_name>`: Print endpoints (iOS mobileconfig URL, Android DoT FQDN, DoH URL).
 - `rotate-doh-path <user> <profile_name>`: Generate new random DoH token (invalidates existing client setup).
@@ -200,6 +204,7 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 - `public-page on | off`: Publish or disable public landing page at `/srv/public-root`.
 - `backup-disk`: Execute asymmetric `age` encrypted backup to USB drive.
 - `backup-infra`: Generate symmetric `gpg` encrypted backup archive to home directory; a manual run records `TS=` in `/var/lib/admin-audit/manual-backup.status` (the `auto` path used by `backup-disk` does not).
+- `reset-logs`: Reset the `check`/`details` reporting-window counters (writes the epoch to `/etc/check-reset`); logs are not deleted.
 - `commands`: List all available administrative CLI commands.
 
 ## Daily query stats
@@ -207,7 +212,7 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 - dnsdist counts every Pi-hole answer per profile (`user/profile`) and for the whole service (`_all`); blocked = A `0.0.0.0` or AAAA `::` (Pi-hole `NULL` mode), read with `dr:getContent()` + `newDNSPacketOverlay` (dnsdist 1.9 has no `parseARecord`).
 - Written every 60 s and at midnight to `/var/lib/nxd-stats/YYYY-MM-DD.stats` (`<key> <queries> <blocked>`); today's file is reloaded on restart. SafeSearch spoofs and refused queries are not counted. No names, times or IPs.
 - `stats=false` users count only into `_all`; rows of removed or stats-off users are dropped from today's file on the next write and from past files by `stats_drop` (`del-profile`, `set-stats off`).
-- Profiles used only by LAN devices through a Pi-hole MAC client (KI-DNS-01 §5) never get rows: they always look unused, and ✗`del-profile` on them (drops the Pi-hole group).
+- Profiles used only by LAN devices through a Pi-hole MAC client (KI-SERVER-01 §5) never get rows: they always look unused, and ✗`del-profile` on them (drops the Pi-hole group).
 - Retention (`trim-stats.ts`, cron 00:20): per-profile rows 90 days; `_all` is kept (anonymous, one line per day).
 - Pi-hole runs at `misc.privacylevel 3` with `dns.queryLogging false`, so these files are the only query counts; `details` DNS line shows today's `_all`.
 - Public page: `public-stats.ts` (cron every minute) writes `{"updated":"HH:MM","from":"YYYY-MM-DD","p":[{"q","b"}×4]}` (today, 7 days, 30 days, all time; `from` = first day with stats) from `_all` to `/run/nxd-public/stats.json` only while the page is on; the page shows the four periods in a 2×2 grid with block % and a bar. INVARIANT: service totals only, never per user or profile. LAN queries to Pi-hole :53 are not counted.

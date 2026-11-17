@@ -1,6 +1,6 @@
 ---
-id: KI-DNS-03
-domain: dns
+id: KI-SERVER-03
+domain: server
 category: security
 tags: [security, ufw, caddy, ovh, dynhost, tls, rate-limiting, hardening]
 related_files:
@@ -31,7 +31,7 @@ Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system s
 | **Sudo Retention** | Password cached for 15 minutes. | `/etc/sudoers.d/10-timeout`. |
 | **Profile Generation** | Output directory and mobileconfig owned by root via `install -d/-m`; closes symlink race in `updateProfile` (`core/profiles/mobileconfig.ts`). | `core/profiles/mobileconfig.ts`. |
 | **Profile Download** | Caddy serves mobileconfig with `Cache-Control: no-store` header to prevent browser caching. | `server/caddy/Caddyfile`. |
-| **Name Validation** | Account names restricted to `[a-z0-9_]`; user names restricted to `[a-z0-9]`. Enforced via `validName`/`validAccountId`/`validUserId` in `core/pure/validate.ts`; used in `del-profile`, `rotate-doh-path`, `del-user`, `del-account` to prevent injection attacks. | `core/pure/validate.ts`. |
+| **Name Validation** | Account ids restricted to `^[a-z][a-z0-9]{1,15}$`, user names to `^[a-z][a-z0-9]{0,15}$` (both letter start, no `_`); full user ids `[a-z0-9_]+`, other names `[a-z0-9]+`. Enforced via `validAccountId`/`validUserName`/`validUserId`/`validName` in `core/pure/validate.ts` (`add-account`, `add-user`, `add-profile`, `del-profile`, `rotate-doh-path`, `del-account`) to prevent injection attacks. | `core/pure/validate.ts`. |
 
 ## 2. Multi-Tier Rate Limiting Matrix
 
@@ -86,5 +86,5 @@ When enabled (`public-page on`), portal served from `/srv/public-root` enforces 
 - **Zero Third-Party Assets**: All fonts (Roboto Condensed headings, Open Sans body) locally hosted (source `server/public/fonts/`, copied by `build-public-page` to `/srv/public-root/fonts/`), one `@font-face` per weight. Licence texts ship next to the fonts (Open Sans = OFL-1.1, Roboto Condensed = Apache-2.0); INVARIANT: a new font needs a licence text there too. No external CDN calls.
 - **Content Security Policy (CSP)**: `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` (`connect-src` for `/stats.json`).
 - **Security Headers**: HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `-Server`.
-- **Stats**: page fetches `/stats.json` every 60 s (service totals only, see KI-DNS-05); hidden without JavaScript or data.
+- **Stats**: page fetches `/stats.json` every 60 s (service totals only, see KI-SERVER-05); hidden without JavaScript or data.
 - **Search Engine Blocking**: `noindex, nofollow` enforced via meta tags and Caddy HTTP response headers.

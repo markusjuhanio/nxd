@@ -292,9 +292,9 @@ Docs for each step go into that step's commit (KI module first, then owner docs 
 | File | Change | Step |
 |---|---|---|
 | `docs/ki/conventions.md` | Project: `server/` + `commands/` = TypeScript (Node 26) + Lua + config; core as shared code. Rules: execFile-only rule, no runtime deps, secrets not in argv/env. Local checks: `npm ci`, `npx tsc --noEmit`, `node --test`, `node --check`; drop `bash -n`/`shellcheck` at S12; Never run: `deploy.ts` and entry points as before. Threat model: replace the `set -e` line with the TS error convention. Repo checklist: rename `commands.sh`/`backup-infra.sh`/`restore-test.sh` lines; add Node major (5 places), `users.lua` line format shared by core writer, dnsdist parser and remaining bash readers, file-check first line read by check, sbin link kept while a bash caller exists, tests outside deployed dirs, standalone `collect-evidence.mts` imports nothing | S0, then each step |
-| `docs/ki/dns/06-conventions.md` | rewrite: TS entry point shape, elevation, validation in `core/pure/validate.ts`, registration (manifest/links, exec bit, shebang), Mac-side exceptions | S2, S10, S12 |
-| `docs/ki/dns/04-operations-and-deploy.md` | deploy engine, package sources (NodeSource), schedules table paths, backup, runbook §4 (Node first) | S1a, S1b, S3, S4a–S4e, S9, S11 |
-| `docs/ki/dns/05-monitoring-and-cli.md`, `01`, `02`, `03`, `README.md` | `related_files` and script paths (lines with `.sh`, `.inc` or `bash`: 26, 1, 15, 6, 1); `05` line 81 also says collect-evidence is never deployed, which is wrong today (`server/manifest:3` copies all of `commands/`) → corrected in S10 | per step |
+| `docs/ki/server/06-conventions.md` | rewrite: TS entry point shape, elevation, validation in `core/pure/validate.ts`, registration (manifest/links, exec bit, shebang), Mac-side exceptions | S2, S10, S12 |
+| `docs/ki/server/04-operations-and-deploy.md` | deploy engine, package sources (NodeSource), schedules table paths, backup, runbook §4 (Node first) | S1a, S1b, S3, S4a–S4e, S9, S11 |
+| `docs/ki/server/05-monitoring-and-cli.md`, `01`, `02`, `03`, `README.md` | `related_files` and script paths (lines with `.sh`, `.inc` or `bash`: 26, 1, 15, 6, 1); `05` line 81 also says collect-evidence is never deployed, which is wrong today (`server/manifest:3` copies all of `commands/`) → corrected in S10 | per step |
 | new `docs/ki/core/` (or in dns, Q20) + `docs/ki/README.md` | core modules, rules for root code | S0 |
 | `docs/plans/api-v1.md` | `api-ctl` becomes TS calling core directly; "validated again in bash" → core; open question 4 answered here | S0 |
 | `~/agent-setup/skills/scan-infra/SKILL.md` | `*.sh`/`deploy.sh`/`bash -n` → TS files, execFile rule | S12 |
@@ -338,5 +338,5 @@ Owner docs stay Finnish (`docs/ki/conventions.md` → Owner docs).
 17. Differential tests: golden tests only, or also a Debian container on the Mac to run bash and TS on the same fixtures? Recommendation: golden tests only (no container tooling on the Mac today).
 18. collect-evidence: standalone `.mts` run with the server's `node` (accepting the trust point in Limits), or keep it as the one bash exception? Recommendation: `.mts`.
 19. Backup list: DECIDED — yes, done before S0 as step S-1 (`.agents/plans/2026-11-13-backup-apt-dirs.md`); S9 keeps them.
-20. KI home for the core: new domain `docs/ki/core/` or a module inside `docs/ki/dns/`? Recommendation: `docs/ki/core/`.
+20. KI home for the core: new domain `docs/ki/core/` or a module inside `docs/ki/server/`? Recommendation: `docs/ki/core/`.
 21. Test placement: a repo-root `tests/` folder (new top-level folder) or an exclude rule in deploy for `*.test.ts`? Recommendation: `tests/`.

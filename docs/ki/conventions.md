@@ -15,7 +15,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 - Name: nxd
 - What it is (one line): private encrypted DNS service (DoH/DoT) with per-profile filtering, on a Debian home server (`mini`); API and web apps planned.
 - Domains (code folder → KI folder):
-  - `server/` + `commands/` → `docs/ki/dns/` (Active): TypeScript, Lua (dnsdist), config files, one HTML template
+  - `server/` + `commands/` → `docs/ki/server/` (Active): TypeScript, Lua (dnsdist), config files, one HTML template
   - `core/` → `docs/ki/core/` (Active): shared TypeScript core for `commands/`, `api/`, `clients/` — also holds the moved command logic (`core/<topic>/<cmd>.ts`, S13a); Node 26 type stripping, `node:` built-ins only
   - `api/` → `docs/ki/api/` (Planned: Node.js, Fastify, TypeScript, SQLite; plan in `docs/plans/api-v1.md`)
   - `clients/admin/` → `docs/ki/clients/admin/`, `clients/user/` → `docs/ki/clients/user/` (Planned: web frontend)
@@ -47,7 +47,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 
 - How changes reach production: `deploy` on the server (`mini`) syncs files listed in `server/manifest` from the repo clone at `/opt/nxd/repo`; then `file-check accept` → `check`.
 - Who runs it: owner. The repo is the single source of truth; nothing is edited directly on the server.
-- Paths that need a deploy: files listed in `server/manifest` or `server/links` — `server/` paths plus repo-root `core/` and `package.json` (S1b). Docs-only and other changes outside those: "Not needed".
+- Paths that need a deploy: files listed in `server/manifest` or `server/links` — `server/` paths plus repo-root `commands/` (S14), `core/` and `package.json` (S1b). Docs-only and other changes outside those: "Not needed".
 - How to confirm what is deployed: `deploy status` output from the owner, showing `repo: X · deployed: X` with the same hash.
 
 ## Local checks
@@ -86,7 +86,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 ## Threat model
 
 - A private, closed DNS service (owner's family only, see `docs/legal-checklist.md`), reachable from the internet over DoH/DoT; secret paths/names act as the credentials.
-- Pi-hole listens on loopback and the LAN address, unbound on loopback only (`docs/ki/dns/01-architecture-and-flow.md`); neither is reachable from the internet, so "open recursion" checks apply to dnsdist's front only.
+- Pi-hole listens on loopback and the LAN address, unbound on loopback only (`docs/ki/server/01-architecture-and-flow.md`); neither is reachable from the internet, so "open recursion" checks apply to dnsdist's front only.
 - DNS query logging is off on purpose (privacy: `dns.queryLogging false`, `misc.privacylevel 3`, no query database). Logging turned on is a finding; missing query logs are not.
 - Shell scripts choose `set -e`, `set -u` or explicit `|| exit` on purpose; missing `set -e` alone is not a finding. TypeScript commands return the exit code from `main` (or throw → `runEntry` prints the message and exits 1); an unhandled rejection or a missing `return`/exit path is the TS equivalent of a missing `set -e`.
 
@@ -96,10 +96,10 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 
 - New or moved file that must reach the server → a line in `server/manifest` (`repo|server|owner:group|mode|after`), and the manifest ends with a newline.
 - New command → `server/links` and the `commands` list (`core/system/commands.ts`); behavior change → `commands` text updated.
-- dns script messages lowercase with correct punctuation, prompts `(y/n)` (`docs/ki/dns/06-conventions.md`).
+- Command messages lowercase with correct punctuation, prompts `(y/n)` (`docs/ki/server/06-conventions.md`).
 - `api/`: an account reaches only its own users and profiles; arguments passed to root scripts are validated (command injection).
 - `api/` or `clients/` change: lock file updated in the same change; no `node_modules/` or `dist/` in the diff.
-- Backup contents (`backup-infra.ts` `LIST_PATHS`/`state/`) or restore steps (`docs/ki/dns/04-operations-and-deploy.md` §4, `docs/manual/05-recovery.md`) change → update `restore-test.ts` expectations together; the `infra-backup-*.tgz.{age,gpg}` name pattern is shared by `backup-infra.ts` (writes) and `backup-disk.ts` (find/glob/sort).
+- Backup contents (`backup-infra.ts` `LIST_PATHS`/`state/`) or restore steps (`docs/ki/server/04-operations-and-deploy.md` §4, `docs/manual/05-recovery.md`) change → update `restore-test.ts` expectations together; the `infra-backup-*.tgz.{age,gpg}` name pattern is shared by `backup-infra.ts` (writes) and `backup-disk.ts` (find/glob/sort).
 - Status files in `/var/lib/admin-audit/` shared between a writer and `check`/`details` readers (`backup.status`, `manual-backup.status`, `admin-log.status`) → writer and readers change together.
 - Node major pin → `package.json` engines, `.node-version`, `core/runtime/node.ts`, `server/apt/nodejs.list` (`node_26.x`) change together.
 - Lua data formats (`users.lua`, `accounts.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`) are read or written by `core/{accounts,users,dnsdist}/*` → a format change lands in every reader/writer together (dnsdist's own Lua readers of `users.lua`/`limits.lua`/`safesearch.lua` are external to the repo).
