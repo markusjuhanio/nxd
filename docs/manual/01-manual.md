@@ -162,7 +162,7 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 | `show-user <käyttäjä>` | käyttäjän tiedot |
 | `who-ecs <ip>[/32]` | ECS-osoitteen omistaja: tili, käyttäjä, profiili ja ryhmät |
 | `del-user <käyttäjä>` | poistaa käyttäjän |
-| `add-profile <käyttäjä> [profiili]` | lisää profiilin: `default`, `ads`, `security`, `kids` tai `none` (ei suodatusta, vain erikseen) |
+| `add-profile <käyttäjä> [profiili] [account]` | lisää profiilin: `default`, `ads`, `security`, `kids` tai `none` (ei suodatusta, vain erikseen) |
 | `del-profile <käyttäjä> <profiili>` | poistaa profiilin (kysyy vahvistuksen) |
 | `show-profile <käyttäjä> <profiili>` | näyttää profiilin osoitteet (DoH, DoT, iOS-latauslinkki) |
 | `rotate-doh-path <käyttäjä> <profiili>` | vaihtaa salaisen DoH-polun |

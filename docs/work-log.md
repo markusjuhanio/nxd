@@ -19,11 +19,12 @@
 **Current Status / TODOs**:
 - [x] Audited `8f9b0d3`..`c5c61dd`; KIs synced to current code
 - [x] KI domain rename `dns`→`server` complete + reviewed
-- [x] Owner approves commit message → commit `c726e10`
+- [x] Owner approves commit message → commit `c726e10` (pushed), finalize `9cac239` (pushed)
+- [ ] Owner docs synced (`update-docs`): 5 lines in `docs/manual/{01,02}` — commit pending
 
 **Blockers**: None
 
-**Files Modified**: `docs/ki/**` (11 files + `dns/`→`server/` rename), `docs/plans/{b2b-readiness,pre-vps-backlog,ts-core}.md`, `docs/plans/decisions/2026-11-16-dns-folder-layout.md`
+**Files Modified**: `docs/ki/**` (11 files + `dns/`→`server/` rename), `docs/plans/{b2b-readiness,pre-vps-backlog,ts-core}.md`, `docs/plans/decisions/2026-11-16-dns-folder-layout.md`, `docs/manual/{01-manual,02-reference}.md` (owner docs, uncommitted)
 **Plan**: —
 **Git Context**: `c726e10` sync kis to ts-core migration and rename ki domain dns→server; base `c5c61dd`
 
