@@ -248,13 +248,13 @@ The small duplicate fixes from both reports are folded in only where the step al
    - Audit every error message the API may return for secrets (DoH paths, DoT names, download paths, tokens); list any found and fix them in this step.
 1. **Read side for API phase 1: users, accounts, usage.**
    - Commands: `show-users`, `show-user`, `show-profile` (install view data), `show-account`, `show-accounts`, `usage`.
-   - Fold: a `requireUser` helper next to `resolveUser` (first report #13, 2nd bullet); one "collect `key="…"` values" helper next to `luaField` (first #13, 3rd bullet: `show-user.ts:46`, `accountRowStats`); `awkNum` once in `core/pure/format.ts` for `stats.ts`/`ratelimit.ts` (first #1, second #8); drop octal days (second #10, first D4) if Q3 = yes.
+   - Fold: a `requireUser` helper next to `resolveUser` (first report #13, 2nd bullet); one "collect `key="…"` values" helper next to `luaField` (first #13, 3rd bullet: `show-user.ts:46`, `accountRowStats`); `awkNum` once in `core/pure/format.ts` for `stats.ts`/`ratelimit.ts` (first #1, second #8) — same file, so collapse `fmt`'s sed-loop into one regex too (first #8); drop octal days (second #10, first D4) if Q3 = yes.
 2. **Write side for users and profiles: API phase 4, part 1.**
    - Commands: `add-profile`, `add-user`, `del-profile`, `del-user`, `rotate-doh-path`, `rotate-dot-name`, `rotate-download-path`, `set-stats`, `update-profile`, `update-all-profiles`, `rate-limit`.
    - Prompts move to the commands.
    - The new profile functions land in `core/profiles/` (naming rule 1).
    - Fixes: hidden errors #1, #6 and the `del-user` swallows; the `head -n 4` masking.
-   - Fold: `openssl rand` → `randomBytes` (first #7: `add-profile.ts`, `rotate-*.ts`); `limits.ts` install duplication → `atomicRewrite` + one install helper (first #11); `errText` in `del-user.ts:21`.
+   - Fold: `openssl rand` → `randomBytes` (first #7: `add-profile.ts`, `rotate-*.ts`); `limits.ts` install duplication → `atomicRewrite` + one install helper (first #11); `errText` in `del-user.ts:21`; `mobileconfig.ts` swaps its inline `openssl x509 -enddate` call for `certEnddate` (first #6 — the `probes.ts` half folds in step 5).
 3. **Own domains and Pi-hole clients: API phase 4, part 2.**
    - Commands: `allow-domain`, `deny-domain`, `del-domain`, `show-domains`, `sync-pihole-clients`.
    - Fixes: hidden error #7 (update `tests/core/pihole/sync-pihole-clients.test.ts:97`).
@@ -263,7 +263,8 @@ The small duplicate fixes from both reports are folded in only where the step al
 4. **Owner-only account commands.** `add-account`, `set-quota`, `del-account` (prompt moves out).
 5. **Jobs and reports: error fixes only, shape unchanged.**
    - Hidden errors #2 (folds the journalctl pipeline duplicates and the shared kernel-since argv, first #4), #3, #4, and #5 (after Q4).
-   - Fold: `awkNum` in the five `checks/` files; `execCode` inline copies (first #3: `debug-user.ts`, `update-caddy.ts`, `sync-dnsdist-cert.ts`); `sedValues` copies (first #2: `probes.ts`, `status.ts`, `update-check.ts`); `arithWord` → `Number` (first D4); octal debug minutes if Q3 = yes.
+   - Fold: `awkNum` in the five `checks/` files; `execCode` inline copies (first #3: `debug-user.ts`, `update-caddy.ts`, `sync-dnsdist-cert.ts`); `sedValues` copies (first #2: `probes.ts`, `status.ts`, `update-check.ts`); `arithWord` → `Number` and `bashTestInt` overflow emulation — cosmetic, keep or simplify (first D4); octal debug minutes if Q3 = yes.
+   - Fold (scan remainders — files this step already edits): `free` → `/proc/meminfo` (first #5: `machine.ts`, callers `check-all.ts`/`check-details.ts`); `openssl x509` → `X509Certificate` (first #6: `probes.ts` — the `mobileconfig.ts` half folds in step 2); Caddy log regexes → `JSON.parse` (first #10: `check-details.ts`, `check-all.ts`, `live.ts`); `globSync` walk (first #12: `check-details.ts`); `hms` → `localYmdHms` and share `countList`/`sortNumDesc` (first #13: `live.ts`, `check-details.ts`, `machine.ts`); cpuidle numeric sort (first #14: `machine.ts` — its `trim-caddy-log` bullet is superseded by the logging decision deleting that file); `installAs` create-case helper (first #11 remaining sites: `debug-user.ts`, `sync-dnsdist-cert.ts`).
 
 Each step updates the KI docs (`docs/ki/core/01-shared-core.md`, `docs/ki/server/06-conventions.md:25-26`) and the conventions coupling line. The owner manuals change only where a step changes behavior you can see (Q2, Q3, Q6, Q7).
 
