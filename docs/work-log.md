@@ -19,16 +19,16 @@
 **Current Status / TODOs**:
 - [x] Audited `8f9b0d3`..`c5c61dd`; KIs synced to current code
 - [x] KI domain rename `dns`→`server` complete + reviewed
-- [ ] Owner approves commit message → commit
+- [x] Owner approves commit message → commit `c726e10`
 
 **Blockers**: None
 
 **Files Modified**: `docs/ki/**` (11 files + `dns/`→`server/` rename), `docs/plans/{b2b-readiness,pre-vps-backlog,ts-core}.md`, `docs/plans/decisions/2026-11-16-dns-folder-layout.md`
 **Plan**: —
-**Git Context**: HEAD `c5c61dd` npm scripts; uncommitted docs-only changes
+**Git Context**: `c726e10` sync kis to ts-core migration and rename ki domain dns→server; base `c5c61dd`
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
+**Pushed**: Yes (c726e10)
 **Deployed**: N/A (docs only)
 
 ## [2026-11-17 14:02] [nxd] [main] TS core S14 layout rename: dns/→server/, commands/
