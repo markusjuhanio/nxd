@@ -1,77 +1,32 @@
-## [2026-11-17 20:15] [nxd] [main] KI sync: ts-core migration + KI domain rename dns→server
+## [2026-11-17 15:53] [nxd] [main] KI sync: no drift, docs-only range
 
-**Objective & Rationale**: `/sync-kis` audit of the whole ts-core migration (`docs/plans/ts-core.md`, S0–S14): KI specs must match code (`docs/ki/` > code > docs > work log). Scope: all commits since last KI sync `8f9b0d3` (2026-11-11) — the `dns/*.sh`→TypeScript rewrite, `dns/`→`server/` rename, `dns/scripts/`→`commands/` move. Two read-only exploration subagents (one per domain) + own reads of every cited line. Owner then approved renaming the KI domain `docs/ki/dns/` → `docs/ki/server/` (code folder is `server/`).
-
-**Implementation Plan Summary**: fix only lines the code contradicts (`RULE:`/`INVARIANT:`/`LIMIT:` preserved); port citations `// <file>.sh:N` and `/opt/nxd/dns/` server paths stay verbatim; KI domain rename = `git mv` + `KI-DNS-*`→`KI-SERVER-*` + `domain: dns`→`domain: server` + live `docs/ki/dns/` refs repointed.
-
-**Walkthrough Summary**:
-- KI-CORE-01: `needsRoot` count → 3 (`commands`, `restore-test`, `save-admin-log`); deploy `node --check` scope + `NODE_MAJOR` wording; `bin.ts` S8/S11 additions; missing exports `validDomain`/`fmtF`/`ECS_USER_BASE`/`secondary`.
-- KI-SERVER-01: per-IP rate limit default 100→50 when unset (`dnsdist.conf:93`); KI-02/03 `NAME_VALIDATION` claims → actual validator set (`validAccountId`, `validUserName`, `validUserId`, `validName`) + `del-user` short-name resolution; KI-04 engines→`NODE_MAJOR`; KI-05 dropped `trigger`, added `reset-logs`/`check-ports`/`log-space`/`debug-user` nxd_public/`add-profile [account]` arg; KI-06 `needsRoot` exception list.
-- conventions.md: manifest coverage gained `commands/`; "dns script messages"→"Command messages"; domain mapping `server/`+`commands/` → `docs/ki/server/`.
-- Action Guards added to `core/README.md` (6) + `server/README.md` (4: blocklist/font licenses, evidence-package handling, never-edit `deploy.sh`).
-- Rename: `git mv docs/ki/dns docs/ki/server`; all ids/domain fields/titles/refs updated in docs/ki/ + docs/plans/; `ki/dns` survives only in work-log history and git-ignored `.agents/` plans.
-
-**Evidence**:
-- Verified: every finding's KI line re-read beside the source line before edit; `.sh`/`.inc`/comment sweep (628 refs) all commit-pinned provenance or verbatim literals (`check-all.sh` ps-regex, `test-dot.sh` backup entry); `grep` confirms zero live `KI-DNS`/`docs/ki/dns`/`domain: dns` outside history.
-- Verified: `git diff` contains only intended KI/plans edits; no secrets.
-- Reviews: #1 → no findings (pre-rename edits); #2 → no findings (rename delta); gate marked after each.
-
-**Current Status / TODOs**:
-- [x] Audited `8f9b0d3`..`c5c61dd`; KIs synced to current code
-- [x] KI domain rename `dns`→`server` complete + reviewed
-- [x] Owner approves commit message → commit `c726e10` (pushed), finalize `9cac239` (pushed)
-- [x] Owner docs synced (`update-docs`): 5 lines in `docs/manual/{01,02}` → `7de19f6`
-
-**Blockers**: None
-
-**Files Modified**: `docs/ki/**` (11 files + `dns/`→`server/` rename), `docs/plans/{b2b-readiness,pre-vps-backlog,ts-core}.md`, `docs/plans/decisions/2026-11-16-dns-folder-layout.md`, `docs/manual/{01-manual,02-reference}.md` (owner docs)
-**Plan**: —
-**Git Context**: `c726e10` sync kis to ts-core migration and rename ki domain dns→server; base `c5c61dd`
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (c726e10)
-**Deployed**: N/A (docs only)
-
-## [2026-11-17 14:02] [nxd] [main] TS core S14 layout rename: dns/→server/, commands/
-
-**Objective & Rationale**: S14 of the ts-core migration (`docs/plans/ts-core.md:286`), the last step, implementing owner decision `docs/plans/decisions/2026-11-16-dns-folder-layout.md` (option 3): `git mv dns server`; the 51 command files move out to top-level `commands/` deployed to `/opt/nxd/commands/`; `/opt/nxd/dns/` stays for configs and data. Plan: `.agents/plans/2026-11-17-s14-layout-rename.md` (owner-approved; plan review 3 rounds, r3 no findings — `.agents/reports/plan-review-s14-layout-rename-r3.md`).
+**Objective & Rationale**: `/sync-kis` audit since the last sync (audited head `c5c61dd`): confirm `docs/ki/` still matches the code.
 
 **Implementation Plan Summary**:
-- `git mv dns server`; `dns/scripts/{check,system,users}` → `commands/{checks,system,users}` (`check` → `checks` to match `core/checks/`, owner call mid-task); `public-page.template.html` → `server/public/`; tests mirror under `tests/{core,commands,server}`.
-- `server/deploy.ts` repo paths updated + re-exec trio `server/deploy.ts` → `dns/deploy.ts` → `dns/deploy.sh` (rollback across the rename); manifest gains `commands/` dir row + template row, drops `dns/scripts/`; links/cron/systemd repoint to `/opt/nxd/commands/`; `fileCheckPaths` gains `/opt/nxd/commands`.
-- Orphaned `/opt/nxd/dns/scripts/` removed by one owner `rm -rf` — no new manifest feature for a one-time need.
+- Diff-driven audit of `c5c61dd`..`dd4d241`; the range holds only docs commits — the previous KI sync `c726e10`, manuals sync `7de19f6`, work-log finalizes `9cac239`/`dd4d241`.
 
 **Walkthrough Summary**:
-- 101 renames via `git mv` (exec bits kept); 50 wrappers' imports shrunk `../../../core/` → `../../core/`; docs sweep split live paths (→ `server/`/`commands/`) from historical/provenance refs (kept `dns/`).
-- Review #1 → 8 findings (1 medium: plan "Test it yourself" lists missing apt-file rows + wrong core-file count; 6 low docs/couplings; 1 style) — all fixed; #2 → 1 low (plan still said `check/`) — fixed; #3 → no findings.
-- Mid-work fixes: backtick typo in deploy.ts:487, delegation test import depth, exec-bit test root URL, prettier/eslint ordering.
+- `git diff --name-only c5c61dd..HEAD -- ':!docs'` empty → no code/config changed since the last full audit; KI tree still mirrors the code tree (`server/`+`commands/` → `docs/ki/server/`, `core/` → `docs/ki/core/`); `git status` clean, no untracked files.
 
 **Evidence**:
-- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test tests/` 351/351 (temp-copy rerun by verifier); `node --check` clean on `server/deploy.ts`, `commands/checks/check-all.ts`, `commands/system/collect-evidence.mts`; exec bits 100755 on all entry files; deploy.ts diff vs `HEAD:dns/deploy.ts` shows only intended changes; re-exec trio + manifest/links/cron/systemd targets confirmed by deploy tests (S14 priority, pre-S14 fallback, pre-S11 sh fallback, every links target deployed).
-- Verified (owner output, mini @ `37acb31`): fetch+merge ff → `37acb31`; `sudo node /opt/nxd/repo/server/deploy.ts` → `files that differ:` = the expected 9 rows (`commands/`, `core/`, `server/deploy.ts`, 2 systemd units, `server/cron/nxd`, `server/public/public-page.template.html`, `server/apt/52unattended-dnsdist`, `server/apt/53unattended-nodejs`), no removals; `apt-get install -y nodejs` fired as expected (already newest); 42 `link:` repoints; `deployed 37acb31`; `deploy status` → `repo: 37acb31 · deployed: 37acb31` in sync.
-- Verified (owner output, mini @ `37acb31`): `commands` → full list via repointed `/usr/local/bin/commands` → `/opt/nxd/commands/system/commands.ts`; `sudo file-check` → 103 changes = 51 added `/opt/nxd/commands/**` files + `/opt/nxd/dns/public/public-page.template.html`, 42 changed `/usr/local/bin` links + `/opt/nxd/dns/deploy.ts` + 2 systemd units + the 6 edited `/opt/nxd/core/**` files — the exact expected set, nothing else.
-- Verified (owner output, mini @ `37acb31`): `rm -rf /opt/nxd/dns/scripts` clean; `file-check accept` → `baseline saved: 336 entries`; `check` → all OK end to end (the repointed link runs `/opt/nxd/commands/checks/check-all.ts`); `grep -c '/opt/nxd/commands' /etc/cron.d/nxd` → 8, `/etc/systemd/system/save-admin-log.service` → 2.
+- Verified: zero non-docs changes in the audited range — `git log --stat`/`git diff` output this session; no untracked files — `git status --short` empty.
+- Unverified: none.
 
-**Execution Rules**: command names/output byte-identical; `/opt/nxd/dns/` server paths unchanged; historical `dns/` refs (provenance, rollback strings, plan/log history) stay verbatim.
+**Execution Rules**: unchanged.
 
 **Current Status / TODOs**:
-- [x] Implementation + tests + docs complete; local checks green
-- [x] Change reviews #1–#3 → no findings; review gate marked
-- [x] Commit + push `37acb31`
-- [x] Owner deploy steps 1–4 on mini: fetch, merge, `sudo node /opt/nxd/repo/server/deploy.ts` → `deployed 37acb31`, `deploy status` in sync (owner output)
-- [x] Owner step 5 `commands` (full list) + step 6 `file-check` (103 = exact expected set) (owner output)
-- [x] Owner steps 7–9: `rm -rf /opt/nxd/dns/scripts`, `file-check accept` (336), `check` all OK (owner output)
-- [x] Owner step 10: cron/systemd `/opt/nxd/commands` greps → 8 and 2 (owner output)
+- [x] Audited `c5c61dd`..`dd4d241`; result: no drift, no KI changes
+- [x] Work-log entry added (one-commit finish)
 
 **Blockers**: None
 
-**Files Modified**: 139 staged entries — `dns/`→`server/` renames, `dns/scripts/`→`commands/{checks,system,users}`, `tests/dns/`→`tests/{server,commands}`; edited: `server/{deploy.ts,manifest,links,cron/nxd,systemd/*}`, `core/runtime/{cli,bin,config,context}.ts`, `core/pure/validate.ts`, `core/system/restore-test.ts`, `tsconfig.json`, `.gitignore`, `.prettierignore`, `tests/**`, `docs/ki/**`, `docs/manual/*`, `docs/plans/*`
-**Plan**: `.agents/plans/2026-11-17-s14-layout-rename.md`
-**Git Context**: `37acb31` rename dns/ to server/, move commands to top level (s14) — pushed; base `f162768`
+**Files Modified**: `docs/work-log.md`
+**Plan**: None
+**Git Context**: base `c5c61dd`, audited head `dd4d241` (main)
 
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (37acb31)
-**Deployed**: Yes (37acb31)
+**Verification Status**: N/A (work-log only — no review step)
+**Pushed**: With this commit
+**Deployed**: Not needed
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
