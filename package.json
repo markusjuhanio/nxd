@@ -2,6 +2,16 @@
   "name": "nxd",
   "private": true,
   "type": "module",
+  "scripts": {
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "lint:fix": "eslint --fix .",
+    "test": "node --test tests/",
+    "typecheck": "tsc --noEmit",
+    "audit": "npm audit --production"
+  },
   "engines": {
     "node": "26.x"
   },
