@@ -16,25 +16,27 @@
 
 **Evidence**:
 - Verified: `npm run check` green — 355/355 tests, tsc/eslint/prettier clean (command output); `node --check` clean on the 10 changed/new `.ts` + `server/deploy.ts` (command output); stale-reference grep over code and current docs finds only allowed historical/provenance hits (grep output); change review report read this session.
-- Unverified: server-side steps 1–31 of the plan (rsyslog install, deploy, unit cleanup, tmpfs unmount, log2ram removal, reboot test, day-later caps, final `check`) — owner runs them guided on `mini`.
+- Owner output on `mini` (steps 1–29): rsyslog installed/enabled, `deployed 005a806`, `rsyslogd -N1` clean, old units removed, journal shows `STOP is followed by unreachable statements` after the deploy restart (empirically confirms the drop-in kills all stock rules), `/var/lib/admin-audit/auth.log` fills live, `/var/log` back on disk (log2ram removed; `/var/hdd.log` turned out to be a **bind of the real /var/log** — plan amended: `findmnt`+umount before `rm -rf`), `file-check` re-baselined to 331 after two log2ram files left, marker `nxd reboot test` present in `auth.log` across a real reboot (gap closed), post-reboot `findmnt /var/log` empty, `check` all OK.
+- Unverified: steps 30–31 (day-later caps: no >24 h files in `/var/log/caddy`, no `syslog`/`kern.log`/`auth.log` in `/var/log`) — need a 24 h window, run ~2026-11-18 evening.
 
 **Execution Rules**: unchanged.
 
 **Current Status / TODOs**:
 - [x] Implementation per plan; local checks green; change reviews #1–#2 no findings; work-log entry added
-- [ ] Commit (owner-approved message) + push
-- [ ] Owner: plan "Test it yourself" steps 1–31 on mini
+- [x] Commit `005a806` (owner-approved message) + push
+- [x] Owner steps 1–29 on mini — all pass (see Evidence)
+- [ ] Owner: steps 30–31 (day-later caps, ~2026-11-18 evening)
 - [ ] Finalize
 
 **Blockers**: None
 
 **Files Modified**: `server/system/rsyslog-00-nxd.conf` (new), `server/{manifest,cron/nxd,system/logrotate-admin-audit}`, `server/systemd/save-admin-log.{service,timer}` (deleted), `core/{runtime/context.ts,checks/{check-all,machine,status}.ts,system/backup-infra.ts}`, `core/system/{save-admin-log,trim-caddy-log}.ts` (deleted), `commands/system/{save-admin-log,trim-caddy-log}.ts` (deleted), `tests/{helpers.ts,commands/delegation.test.ts,core/checks/{check-all,status}.test.ts}`, `tests/core/system/{save-admin-log,trim-caddy-log}.test.ts` (deleted), `docs/ki/{conventions.md,core/01-shared-core.md,server/{01,04,05,06}*}`, `docs/{legal-checklist.md,manual/{01,02,03,05,06}*,plans/{b2b-readiness,pre-vps-backlog}.md}`, `docs/work-log.md`
 **Plan**: `.agents/plans/2026-11-17-server-logging.md`
-**Git Context**: uncommitted working tree on main @ 40f8edf
+**Git Context**: main @ 005a806 switch admin logging to rsyslog, pushed
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
+**Pushed**: Yes (005a806)
+**Deployed**: Yes (mini, 005a806)
 **Status**: In progress
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
