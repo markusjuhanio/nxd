@@ -1,4 +1,4 @@
-## [2026-11-17 10:33] [nxd] [main] TS core S13a users commands to core: implemented, verified
+## [2026-11-17 10:33] [nxd] [main] TS core S13a users commands to core: done
 
 **Objective & Rationale**: S13a of the ts-core migration (`docs/plans/ts-core.md`), first of three folder commits (S13a `users/` 26 files, S13b `system/` 17, S13c `check/` 7 — owner split 2026-11-17): move command bodies into `core/<topic>/` so API v1/`api-ctl` can call core functions directly. Plan: `.agents/plans/2026-11-17-s13a-users-to-core.md`.
 
@@ -19,55 +19,18 @@
 
 **Current Status / TODOs**:
 - [x] Implementation + tests + docs complete; local checks green; change reviews #1–#2 (r2 no findings); review gate marked
-- [ ] Commit (one atomic S13a commit, owner-approved message) + push
-- [ ] Deploy on mini + owner smoke tests per plan
-- [ ] Finalize work-log entry after owner verification
+- [x] Commit + push `344e0d2`
+- [x] Deploy on mini + owner smoke tests per plan — all passed (deploy/status/file-check/check, 20 usage lines, 4 readers, sync-pihole-clients, update-all-profiles, add/del-user chain on test account `ae68270` incl. cleanup del-account)
 
 **Blockers**: None
 
 **Files Modified**: 26 new `core/<topic>/<cmd>.ts`; 26 `dns/scripts/users/*.ts` → wrappers; `core/runtime/exec.ts`, `core/profiles/mobileconfig.ts`; `tests/helpers.ts`, `tests/dns/scripts/{entry.test.ts,delegation.test.ts}`, `tests/core/runtime/exec.test.ts`, 26 new `tests/core/<topic>/<cmd>.test.ts`; `docs/plans/ts-core.md`, `docs/ki/{conventions.md,core/01-shared-core.md,core/README.md,dns/02,03,05,06}*.md`, `docs/manual/06-technologies.md`
 **Plan**: `.agents/plans/2026-11-17-s13a-users-to-core.md`
-**Git Context**: uncommitted working tree on `main` (88 paths); base `9f28449`
+**Git Context**: `344e0d2` move users commands to core (s13a) — pushed; base `9f28449`
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-11-17 09:01] [nxd] [main] TS core S12 remove bash: done
-
-**Objective & Rationale**: S12 of the ts-core migration (`docs/plans/ts-core.md`), the final step: delete every remaining `dns/**/*.sh`/`*.inc` (64 files incl. `deploy.sh`), drop the `.sh`/`.inc` compat links and `bash -n` validation so `main` has no bash under `dns/`. Plan: `.agents/plans/2026-11-17-s12-remove-bash.md`.
-
-**Implementation Plan Summary**:
-- Deletions only for the 64 files; `dns/links` 77→43 rows (whole `/usr/local/sbin` compat block + `update-caddy.sh` gone); `dns/cron/nxd` 3 jobs call the `.ts` paths directly; `deploy.ts` loses the `bash -n` loop, `bin.bash` and the `allowShell` need; 18 usage/message strings in 17 files → bare command names; tests, KI, ts-core.md, owner docs (Finnish) synced; `~/agent-setup` scan-infra SKILL.md updated separately.
-
-**Walkthrough Summary**:
-- All 64 `.sh`/`.inc` deleted; `dns/scripts/lib/` gone; links/cron/deploy.ts/runtime cleaned; stale comments and citations fixed (`restore-test.ts` → current TS paths, provenance `.sh:line` cites kept).
-- One test fix during verification: `entry.test.ts` teleporter citation `04-operations-and-deploy.md:140`→`:136` after the KI-04 `related_files` row removal shifted lines −4.
-- Change reviews: #1 → 2 low (KI-DNS-06 index row still said "Bash script style"; `valid_name`→`validName` in KI-02/03), both fixed; #2 → no findings.
-
-**Evidence**:
-- Verified: `fd -e sh -e inc . dns/` empty; `git ls-files '*.sh' '*.inc'` empty; `dns/links` 43 rows no `.sh`/`.inc`/sbin; `dns/cron/nxd` no `/usr/local/sbin`; `dns/scripts/lib/` absent; `dns/deploy.ts` index mode 100755.
-- Verified: `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .` clean; `node --test tests/` 345/345; verifier re-ran all in a temp copy (345/345).
-- Verified (owner on mini 2026-11-17, plan steps 1–7 all passed): `.sh` aliases removed from `~/.bashrc`, re-check clean; `deploy` → correct `files that differ:` + `will be removed:` (63 files + `lib/` + 34 links) → `deployed c8bbc5b`; `deploy status` in sync; `file-check accept` 288 entries + `check` all OK; `add-user` → bare usage, exit 1; rollback `deploy ed8b461` restored bash + sbin links → `deploy` back to `c8bbc5b` → status/file-check/check OK.
-
-**Execution Rules**: pre-S11 commits keep their own `deploy.sh` — `deploy <commit>` rollback still runs it from that checkout; never describe `deploy.sh` as current. Server steps are owner-run, one action per message.
-
-**Current Status / TODOs**:
-- [x] All deletions, links/cron/deploy/runtime/test/doc updates implemented
-- [x] Local checks green; change reviews #1–#2 (r2 no findings); review gate marked
-- [x] Commit + push `c8bbc5b`; agent-setup scan-infra `17687c4`
-- [x] Owner tests on mini per plan steps 1–7 — all passed (aliases removed, deploy removal lists correct, rollback probe ed8b461→c8bbc5b, check all OK)
-
-**Blockers**: None
-
-**Files Modified**: 64 deletions under `dns/` (`deploy.sh`, `dns/scripts/**/*.{sh,inc}`); `dns/{deploy.ts,links,cron/nxd}`; `core/runtime/{bin,exec}.ts`; `dns/scripts/{system,users}/*.ts` (comments/usage); `tests/{core/runtime/exec.test.ts,dns/deploy.test.ts,dns/scripts/{entry,exec-bit}.test.ts}`; `.prettierignore`; `docs/ki/**` (8 files); `docs/manual/{01,02,03,06}*.md`; `docs/plans/{ts-core,pre-vps-backlog}.md`; `docs/work-log.md`
-**Plan**: `.agents/plans/2026-11-17-s12-remove-bash.md`
-**Git Context**: `c8bbc5b` remove bash scripts (s12) — pushed; agent-setup `17687c4` update scan-infra for ts entry points — pushed
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (c8bbc5b)
-**Deployed**: Yes (c8bbc5b)
+**Pushed**: Yes (344e0d2)
+**Deployed**: Yes (344e0d2)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
