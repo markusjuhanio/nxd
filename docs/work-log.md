@@ -1,4 +1,4 @@
-## [2026-11-17 06:54] [nxd] [main] TS core S11 deploy.ts migration: implemented + verified, awaiting commit
+## [2026-11-17 06:54] [nxd] [main] TS core S11 deploy.ts migration: done
 
 **Objective & Rationale**: S11 of the ts-core migration (`docs/plans/ts-core.md`): port `deploy.sh` to `dns/deploy.ts` and repoint the `deploy` link at a manifest-deployed copy (`/opt/nxd/dns/deploy.ts`) so the entry point survives every checkout state. Owner-decided additions on top of the port: dir manifest entries mirror the repo (`--delete`, removed files backed up to `prev`), stale `/opt/nxd/` symlinks removed, `--itemize-changes` detection closes the mode-only blind spot (pre-vps-backlog item 7), `apt-install:<pkg>` action. Plan: `.agents/plans/2026-11-16-s11-deploy-ts.md`.
 
@@ -13,66 +13,26 @@
 **Evidence**:
 - Verified: `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .` clean; `node --test tests/` 346/346; `node --check dns/deploy.ts` OK; `check-plan.sh` → `plan ok`; `dns/deploy.ts` exec bit 0755 (git index 100755); review reports `.agents/reports/verify-s11-r{1..4}-findings.md` (r4 no findings), diffs `verify-s11-r{1..4}.diff`.
 - Verified: `deploy.sh` frozen untouched (`git diff HEAD` names only the listed files); `deploy.sh:5` = `set -uo pipefail` (no `-e`) read this session — `confirmPartial` parity.
-- Unverified: rsync `--itemize-changes`/`--delete --backup-dir` on mini's rsync 3.5.0 — manpage-verified; owner steps 1–3 prove it end-to-end. New `bin.ts` paths are Debian standard locations; the deploy itself exercises every one.
+- Verified (owner on mini 2026-11-17, steps 1–5 all passed): `deploy` bash→`deployed b145739` + `link:` repoint; second `deploy` TS→`files that differ: core/` + `will be removed:` stale `/opt/nxd/core/` files → `deployed b145739`; `deploy status` in sync. chmod 644 probe → `dns/scripts/` diff → restored 755. Stale probe link → `will be removed:` + `remove link:` → ENOENT. `file-check accept` 385 entries, `check` all OK. `deploy b85494b` bash rollback `deployed b85494b` → `deploy` `b145739` → in sync (`file-check accept` + `check` re-run OK).
+- Unverified: none — full deploy cycle incl. rollback ran on mini.
 
 **Execution Rules**: `deploy.sh` stays frozen as the pre-S11 rollback engine until S12 — never edit it; every removal is listed before `(y/n)`; server steps are owner-run, one action per message.
 
 **Current Status / TODOs**:
 - [x] S11 implemented (`dns/deploy.ts`, links/manifest, context/bin additions, tests, KI + owner docs)
 - [x] Local checks green; change reviews #1–#4 (r4 no findings); `review-gate.sh --mark` recorded
-- [ ] Commit + push on owner approval
-- [ ] Owner post-push tests per plan "Test it yourself" steps 1–5 (all `after push` on mini): bash-then-TS deploy + stale core-file removals, mode-only diff probe, stale-link probe, `file-check accept` + `check`, pre-S11 rollback path
+- [x] Commit + push `b145739`
+- [x] Owner post-push tests per plan "Test it yourself" steps 1–5 (all `after push` on mini) — all passed
 
-**Blockers**: None — awaiting commit decision
+**Blockers**: None
 
 **Files Modified**: `dns/deploy.ts` (new), `dns/links`, `dns/manifest`, `core/runtime/{bin,context,exec}.ts`, `tests/dns/deploy.test.ts` (new), `tests/{helpers.ts,dns/scripts/{entry,exec-bit}.test.ts,core/runtime/exec.test.ts}`, `dns/scripts/system/restore-test.ts`, `docs/ki/{conventions.md,core/01-shared-core.md,dns/{README.md,04-operations-and-deploy.md,05-monitoring-and-cli.md,06-conventions.md}}`, `docs/manual/{01-manual.md,02-reference.md,05-recovery.md,06-technologies.md}`, `docs/plans/{pre-vps-backlog.md,ts-core.md}`, `docs/work-log.md`
 **Plan**: `.agents/plans/2026-11-16-s11-deploy-ts.md`
-**Git Context**: pending — branch `main` @ `b85494b`, changes uncommitted
+**Git Context**: `b145739` migrate deploy to typescript (s11) — pushed
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-11-16 20:09] [nxd] [main] TS core S10 collect-evidence migration: implemented + verified, awaiting commit
-
-**Objective & Rationale**: S10 of the ts-core migration (`docs/plans/ts-core.md`): port `collect-evidence.sh` to standalone `collect-evidence.mts` — the Mac-side incident tool whose `/tmp` copy must run without the untrusted server repo, so `node:` builtins only, no `core/` imports. Plan: `.agents/plans/2026-11-16-s10-collect-evidence.md` (plan-review 2 rounds; owner approved with "approved").
-
-**Implementation Plan Summary**:
-- One new standalone `.mts` (no project imports): root guard, `umask 077`, `/dev/shm` workspace, 33 state files in bash order, the three `bash -c` loops as builtins (`/proc` exe readlinks, per-user crontabs, authorized_keys), tar copy loops, `MANIFEST.sha256`, `.tgz`+`.sha256`, `chown ${SUDO_USER:-root}`/`chmod 600`, signal cleanup (129/130/143) + `finally`.
-- `.mts` coverage added: `tsconfig.json` include `dns/**/*.mts`, `eslint.config.js` files glob `**/*.mts` (`*.ts` globs do not match `.mts`).
-
-**Walkthrough Summary**:
-- Wrote the port, fixed lint (dead optional checks on the non-null stdio tuple types, object key order); local checks green; non-root guard verified.
-- Change review #1: 3 findings — EPIPE crash in `pipeTar` (missing stream `'error'` handlers → `uncaughtException` skipped `finally`), `mkdirSync` outside `try` (temp-dir leak), `ts-core.md` `node --check` `.mts` wording overstated; #2: EPIPE fix incomplete (`tar cf` blocked on a readerless pipe → hang); #3: no findings after `unpack.on('close') → pack.stdout.destroy()`.
-
-**Evidence**:
-- Verified: `check-plan.sh` → `plan ok`; plan-review reports `.agents/reports/plan-review-s10-collect-evidence{,-r2}.md`.
-- Verified: `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .` clean; `node --test tests/` 305/305; `.mts` confirmed in the tsc program; exec bit 0755; verifier reproduced the `pipeTar` EPIPE/hang fixes in `/tmp` replicas (rounds 2–3).
-- Verified: non-root run → stderr `run as root: sudo node /Users/markus/nxd/dns/scripts/system/collect-evidence.mts`, exit 1.
-- Verified (owner on mini 2026-11-16 20:18–20:25): `deploy` → `deployed 4758f10`, `file-check accept` 401 entries, `check` all OK; Mac `scp` → `ssh -t mini 'sudo node /tmp/collect-evidence.mts'` → six log lines + `done: /dev/shm/evidence-mini-20261116-201922.tgz (184M)`, exit 0; `shasum -a 256 -c` on Mac → `OK`; `tar tzf` structure → exactly `state/`, `files/`, `MANIFEST.sha256`; `state/date.txt` headers `# date -Is` + ISO timestamp; server cleanup exit 0. Owner note: rsync must use the `evidence-*` glob — naming only the `.tgz` skips the `.sha256`.
-- Unverified: none — full package run completed on mini.
-
-**Execution Rules**: `.mts` stays standalone — `node:` builtins only, never `core/`/`dns/`; `.sh` stays deployed until S12; the Mac copy is the one run (no `links`/`commands` entry); server steps are owner-run, one action per message.
-
-**Current Status / TODOs**:
-- [x] Read S10 sources + runtime/docs context; write plan; `check-plan.sh` ok
-- [x] Plan review 2 rounds → clean (r2 no findings)
-- [x] Owner approved ("approved")
-- [x] Implement S10 (`collect-evidence.mts`, tsconfig/eslint `.mts`, KI-05/06 + conventions + ts-core Facts, owner manuals 01/04)
-- [x] Local checks + verify-changes (3 rounds → no findings)
-- [x] Commit + push `4758f10`
-- [x] Owner post-push tests per plan "Test it yourself" — all 7 steps passed (deploy/file-check/check, scp, evidence run 184M, sha256 OK, package structure, date.txt headers, cleanup)
-
-**Blockers**: None — awaiting commit decision
-
-**Files Modified**: `dns/scripts/system/collect-evidence.mts` (new), `tsconfig.json`, `eslint.config.js`, `docs/ki/{conventions.md,dns/05-monitoring-and-cli.md,dns/06-conventions.md}`, `docs/manual/{01-manual.md,04-incident.md}`, `docs/plans/ts-core.md`
-**Plan**: `.agents/plans/2026-11-16-s10-collect-evidence.md`
-**Git Context**: `4758f10` migrate collect-evidence to typescript (s10) — pushed, deployed on mini
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (4758f10)
-**Deployed**: Yes (4758f10)
+**Pushed**: Yes (b145739)
+**Deployed**: Yes (b145739)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
