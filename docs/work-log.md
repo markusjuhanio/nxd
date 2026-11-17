@@ -1,37 +1,43 @@
-## [2026-11-17 12:39] [nxd] [main] TS core S13c check commands to core: done
+## [2026-11-17 14:02] [nxd] [main] TS core S14 layout rename: dns/→server/, commands/
 
-**Objective & Rationale**: S13c of the ts-core migration (`docs/plans/ts-core.md`), last of the three folder commits: move the `dns/scripts/check/` command bodies into `core/checks/` so API v1/`api-ctl` can call them directly. Plan: `.agents/plans/2026-11-17-s13c-check-to-core.md` (owner-approved; plan review 2 rounds, r2 no findings — `.agents/reports/plan-review-s13c-check-to-core-r2.md`).
+**Objective & Rationale**: S14 of the ts-core migration (`docs/plans/ts-core.md:286`), the last step, implementing owner decision `docs/plans/decisions/2026-11-16-dns-folder-layout.md` (option 3): `git mv dns server`; the 51 command files move out to top-level `commands/` deployed to `/opt/nxd/commands/`; `/opt/nxd/dns/` stays for configs and data. Plan: `.agents/plans/2026-11-17-s14-layout-rename.md` (owner-approved; plan review 3 rounds, r3 no findings — `.agents/reports/plan-review-s14-layout-rename-r3.md`).
 
 **Implementation Plan Summary**:
-- 7 `dns/scripts/check/*.ts` bodies moved verbatim into `core/checks/` (`checkAll`, `checkDetails`, `checkPorts`, `debugLog`, `debugUser`, `resetLogs`, `why`); each command file becomes a thin `main = <fn>` wrapper (deployed paths, links, cron, systemd, `commands` list unchanged).
-- Tests: 7 new `tests/core/checks/*.test.ts` extracted from `entry.test.ts` (which is then deleted — fully consumed); `delegation.test.ts` gained the 7 check pairs (48 total).
+- `git mv dns server`; `dns/scripts/{check,system,users}` → `commands/{checks,system,users}` (`check` → `checks` to match `core/checks/`, owner call mid-task); `public-page.template.html` → `server/public/`; tests mirror under `tests/{core,commands,server}`.
+- `server/deploy.ts` repo paths updated + re-exec trio `server/deploy.ts` → `dns/deploy.ts` → `dns/deploy.sh` (rollback across the rename); manifest gains `commands/` dir row + template row, drops `dns/scripts/`; links/cron/systemd repoint to `/opt/nxd/commands/`; `fileCheckPaths` gains `/opt/nxd/commands`.
+- Orphaned `/opt/nxd/dns/scripts/` removed by one owner `rm -rf` — no new manifest feature for a one-time need.
 
 **Walkthrough Summary**:
-- Mechanical transform script (S13a/S13b pattern): verbatim bodies, only import rewrites + renames; three stranded header comments hoisted to file tops (`check-ports`, `debug-log`, `why`); `reset-logs` signature rewrapped by prettier.
-- Test extraction by section boundaries; extracted bodies still called the `*Main` aliases — renamed all call sites to the core function names (eslint caught the unused imports).
+- 101 renames via `git mv` (exec bits kept); 50 wrappers' imports shrunk `../../../core/` → `../../core/`; docs sweep split live paths (→ `server/`/`commands/`) from historical/provenance refs (kept `dns/`).
+- Review #1 → 8 findings (1 medium: plan "Test it yourself" lists missing apt-file rows + wrong core-file count; 6 low docs/couplings; 1 style) — all fixed; #2 → 1 low (plan still said `check/`) — fixed; #3 → no findings.
+- Mid-work fixes: backtick typo in deploy.ts:487, delegation test import depth, exec-bit test root URL, prettier/eslint ordering.
 
 **Evidence**:
-- Verified: all 7 core modules diffed vs `git show HEAD:` originals — import-stripped bodies byte-identical except the three hoisted comments and the prettier signature rewrap; wrappers uniform thin shape; zero `dns/scripts/**`→`dns/scripts/**` and zero `core/`→`dns/scripts/` imports (grep hits were comments + the `context.ts` deployed-path string).
-- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test tests/` 349/349 (incl. 7-pair check delegation test + exec-bit test).
-- Verified (owner output, mini @ `f162768`): deploy → diffs only under `core/`+`dns/scripts/`, `deployed f162768`; `deploy status` in sync; `file-check accept` baseline 336 (329+7 new core files); `check` all OK (the moved `check-all` body end to end, Updates row self-refresh works); `details` full report all sections; `check-ports` → `→ 1` (no drops); `why` ×3 → own-deny regex, blocklist, no-answer cases all correct; `debug-user nxd_markus 5` → `until 12:51`; `debug-log` header + live lines + timeout kill; `debug-user off` → `log deleted`; `reset-logs` → `counters reset: 2026-11-17 12:47:17`, next `check` shows `since 12:47`; final `file-check accept` 336 + `check` all OK.
+- Verified: `tsc --noEmit`, `eslint .`, `prettier --check .` clean; `node --test tests/` 351/351 (temp-copy rerun by verifier); `node --check` clean on `server/deploy.ts`, `commands/checks/check-all.ts`, `commands/system/collect-evidence.mts`; exec bits 100755 on all entry files; deploy.ts diff vs `HEAD:dns/deploy.ts` shows only intended changes; re-exec trio + manifest/links/cron/systemd targets confirmed by deploy tests (S14 priority, pre-S14 fallback, pre-S11 sh fallback, every links target deployed).
+- Verified (owner output, mini @ `37acb31`): fetch+merge ff → `37acb31`; `sudo node /opt/nxd/repo/server/deploy.ts` → `files that differ:` = the expected 9 rows (`commands/`, `core/`, `server/deploy.ts`, 2 systemd units, `server/cron/nxd`, `server/public/public-page.template.html`, `server/apt/52unattended-dnsdist`, `server/apt/53unattended-nodejs`), no removals; `apt-get install -y nodejs` fired as expected (already newest); 42 `link:` repoints; `deployed 37acb31`; `deploy status` → `repo: 37acb31 · deployed: 37acb31` in sync.
+- Verified (owner output, mini @ `37acb31`): `commands` → full list via repointed `/usr/local/bin/commands` → `/opt/nxd/commands/system/commands.ts`; `sudo file-check` → 103 changes = 51 added `/opt/nxd/commands/**` files + `/opt/nxd/dns/public/public-page.template.html`, 42 changed `/usr/local/bin` links + `/opt/nxd/dns/deploy.ts` + 2 systemd units + the 6 edited `/opt/nxd/core/**` files — the exact expected set, nothing else.
+- Verified (owner output, mini @ `37acb31`): `rm -rf /opt/nxd/dns/scripts` clean; `file-check accept` → `baseline saved: 336 entries`; `check` → all OK end to end (the repointed link runs `/opt/nxd/commands/checks/check-all.ts`); `grep -c '/opt/nxd/commands' /etc/cron.d/nxd` → 8, `/etc/systemd/system/save-admin-log.service` → 2.
 
-**Execution Rules**: output byte-identical — only file locations and export names may differ.
+**Execution Rules**: command names/output byte-identical; `/opt/nxd/dns/` server paths unchanged; historical `dns/` refs (provenance, rollback strings, plan/log history) stay verbatim.
 
 **Current Status / TODOs**:
 - [x] Implementation + tests + docs complete; local checks green
-- [x] Change review #1 → no findings; review gate marked
-- [x] Commit + push `f162768`
-- [x] Deploy on mini + all owner smoke steps per plan passed (owner output)
+- [x] Change reviews #1–#3 → no findings; review gate marked
+- [x] Commit + push `37acb31`
+- [x] Owner deploy steps 1–4 on mini: fetch, merge, `sudo node /opt/nxd/repo/server/deploy.ts` → `deployed 37acb31`, `deploy status` in sync (owner output)
+- [x] Owner step 5 `commands` (full list) + step 6 `file-check` (103 = exact expected set) (owner output)
+- [x] Owner steps 7–9: `rm -rf /opt/nxd/dns/scripts`, `file-check accept` (336), `check` all OK (owner output)
+- [x] Owner step 10: cron/systemd `/opt/nxd/commands` greps → 8 and 2 (owner output)
 
 **Blockers**: None
 
-**Files Modified**: 7 new `core/checks/*.ts`; 7 `dns/scripts/check/*.ts` → wrappers; `tests/dns/scripts/entry.test.ts` deleted; `tests/dns/scripts/delegation.test.ts`; 7 new `tests/core/checks/*.test.ts`; `docs/plans/ts-core.md`, `docs/ki/{conventions.md,core/README.md,core/01-shared-core.md,dns/05-monitoring-and-cli.md,dns/06-conventions.md}`, `docs/manual/06-technologies.md`
-**Plan**: `.agents/plans/2026-11-17-s13c-check-to-core.md`
-**Git Context**: `f162768` move check commands to core (s13c) — pushed; base `38f55c6`
+**Files Modified**: 139 staged entries — `dns/`→`server/` renames, `dns/scripts/`→`commands/{checks,system,users}`, `tests/dns/`→`tests/{server,commands}`; edited: `server/{deploy.ts,manifest,links,cron/nxd,systemd/*}`, `core/runtime/{cli,bin,config,context}.ts`, `core/pure/validate.ts`, `core/system/restore-test.ts`, `tsconfig.json`, `.gitignore`, `.prettierignore`, `tests/**`, `docs/ki/**`, `docs/manual/*`, `docs/plans/*`
+**Plan**: `.agents/plans/2026-11-17-s14-layout-rename.md`
+**Git Context**: `37acb31` rename dns/ to server/, move commands to top level (s14) — pushed; base `f162768`
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (f162768)
-**Deployed**: Yes (f162768)
+**Pushed**: Yes (37acb31)
+**Deployed**: Yes (37acb31)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
