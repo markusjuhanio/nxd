@@ -1,4 +1,4 @@
-## [2026-11-17 09:01] [nxd] [main] TS core S12 remove bash: implemented, verified, owner tests pending
+## [2026-11-17 09:01] [nxd] [main] TS core S12 remove bash: done
 
 **Objective & Rationale**: S12 of the ts-core migration (`docs/plans/ts-core.md`), the final step: delete every remaining `dns/**/*.sh`/`*.inc` (64 files incl. `deploy.sh`), drop the `.sh`/`.inc` compat links and `bash -n` validation so `main` has no bash under `dns/`. Plan: `.agents/plans/2026-11-17-s12-remove-bash.md`.
 
@@ -13,63 +13,25 @@
 **Evidence**:
 - Verified: `fd -e sh -e inc . dns/` empty; `git ls-files '*.sh' '*.inc'` empty; `dns/links` 43 rows no `.sh`/`.inc`/sbin; `dns/cron/nxd` no `/usr/local/sbin`; `dns/scripts/lib/` absent; `dns/deploy.ts` index mode 100755.
 - Verified: `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .` clean; `node --test tests/` 345/345; verifier re-ran all in a temp copy (345/345).
-- Unverified: real `deploy` removal listing, stale-link cleanup, cron `.ts` paths, owner alias breakage — server-only, covered by plan "Test it yourself" steps 1–7 on mini.
+- Verified (owner on mini 2026-11-17, plan steps 1–7 all passed): `.sh` aliases removed from `~/.bashrc`, re-check clean; `deploy` → correct `files that differ:` + `will be removed:` (63 files + `lib/` + 34 links) → `deployed c8bbc5b`; `deploy status` in sync; `file-check accept` 288 entries + `check` all OK; `add-user` → bare usage, exit 1; rollback `deploy ed8b461` restored bash + sbin links → `deploy` back to `c8bbc5b` → status/file-check/check OK.
 
 **Execution Rules**: pre-S11 commits keep their own `deploy.sh` — `deploy <commit>` rollback still runs it from that checkout; never describe `deploy.sh` as current. Server steps are owner-run, one action per message.
 
 **Current Status / TODOs**:
 - [x] All deletions, links/cron/deploy/runtime/test/doc updates implemented
-- [x] Local checks green; change reviews #1–#2 (r2 no findings); `review-gate.sh --mark` pending this entry
-- [ ] Owner tests on mini per plan steps 1–7 (alias cleanup → deploy → status → file-check/check → add-user usage → rollback probe)
-- [ ] Commit + push after owner approval; work-log finalize
-- [ ] `~/agent-setup` scan-infra SKILL.md commit (separate repo)
+- [x] Local checks green; change reviews #1–#2 (r2 no findings); review gate marked
+- [x] Commit + push `c8bbc5b`; agent-setup scan-infra `17687c4`
+- [x] Owner tests on mini per plan steps 1–7 — all passed (aliases removed, deploy removal lists correct, rollback probe ed8b461→c8bbc5b, check all OK)
 
 **Blockers**: None
 
 **Files Modified**: 64 deletions under `dns/` (`deploy.sh`, `dns/scripts/**/*.{sh,inc}`); `dns/{deploy.ts,links,cron/nxd}`; `core/runtime/{bin,exec}.ts`; `dns/scripts/{system,users}/*.ts` (comments/usage); `tests/{core/runtime/exec.test.ts,dns/deploy.test.ts,dns/scripts/{entry,exec-bit}.test.ts}`; `.prettierignore`; `docs/ki/**` (8 files); `docs/manual/{01,02,03,06}*.md`; `docs/plans/{ts-core,pre-vps-backlog}.md`; `docs/work-log.md`
 **Plan**: `.agents/plans/2026-11-17-s12-remove-bash.md`
-**Git Context**: uncommitted on `main` (parent `ed8b461`)
+**Git Context**: `c8bbc5b` remove bash scripts (s12) — pushed; agent-setup `17687c4` update scan-infra for ts entry points — pushed
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-11-17 06:54] [nxd] [main] TS core S11 deploy.ts migration: done
-
-**Objective & Rationale**: S11 of the ts-core migration (`docs/plans/ts-core.md`): port `deploy.sh` to `dns/deploy.ts` and repoint the `deploy` link at a manifest-deployed copy (`/opt/nxd/dns/deploy.ts`) so the entry point survives every checkout state. Owner-decided additions on top of the port: dir manifest entries mirror the repo (`--delete`, removed files backed up to `prev`), stale `/opt/nxd/` symlinks removed, `--itemize-changes` detection closes the mode-only blind spot (pre-vps-backlog item 7), `apt-install:<pkg>` action. Plan: `.agents/plans/2026-11-16-s11-deploy-ts.md`.
-
-**Implementation Plan Summary**:
-- One new `dns/deploy.ts` (self-contained, imports only `core/runtime/*`): status/dry-run/apply/`<commit>` modes, fetch+ff/checkout, `NXD_DEPLOY_REEXEC` re-exec of the checked-out engine (`deploy.ts` via node child, `deploy.sh` direct exec for pre-S11 rollbacks), manifest/links scan, `files that differ:` + `will be removed:` pre-prompt lists, `node --check`/`bash -n`/`visudo`/lists/settings pre-flight, prev snapshot + rsync/install copy, linter gate with `prev` restore, actions, links create + stale removal, `last`+log+`deployed`.
-- `dns/links:77` → `/opt/nxd/dns/deploy.ts`; new `dns/manifest:8` file row; `core/runtime/context.ts` +5 paths, `bin.ts` +7 programs; `tests/dns/deploy.test.ts` fixture + cases citing `4ab37d6:dns/deploy.sh`.
-
-**Walkthrough Summary**:
-- Resumed mid-review: implementation + plan + owner/KI docs were already in the tree; change reviews #1–#2 had run (findings fixed: manifest-deployed link target for the dangling-link scenario, `links:77` citation, golden citations, scan-argv assertion, rsync scan `stderr`, stat `allowFail`, chdir diagnostic).
-- Review #3: 2 findings — `confirm` → `confirmPartial` (`deploy.sh` has no `set -e`, so an unterminated `y` confirms) plus regression test; `02-reference.md` `prev`-backup claim rescoped to files. #4: no findings.
-
-**Evidence**:
-- Verified: `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .` clean; `node --test tests/` 346/346; `node --check dns/deploy.ts` OK; `check-plan.sh` → `plan ok`; `dns/deploy.ts` exec bit 0755 (git index 100755); review reports `.agents/reports/verify-s11-r{1..4}-findings.md` (r4 no findings), diffs `verify-s11-r{1..4}.diff`.
-- Verified: `deploy.sh` frozen untouched (`git diff HEAD` names only the listed files); `deploy.sh:5` = `set -uo pipefail` (no `-e`) read this session — `confirmPartial` parity.
-- Verified (owner on mini 2026-11-17, steps 1–5 all passed): `deploy` bash→`deployed b145739` + `link:` repoint; second `deploy` TS→`files that differ: core/` + `will be removed:` stale `/opt/nxd/core/` files → `deployed b145739`; `deploy status` in sync. chmod 644 probe → `dns/scripts/` diff → restored 755. Stale probe link → `will be removed:` + `remove link:` → ENOENT. `file-check accept` 385 entries, `check` all OK. `deploy b85494b` bash rollback `deployed b85494b` → `deploy` `b145739` → in sync (`file-check accept` + `check` re-run OK).
-- Unverified: none — full deploy cycle incl. rollback ran on mini.
-
-**Execution Rules**: `deploy.sh` stays frozen as the pre-S11 rollback engine until S12 — never edit it; every removal is listed before `(y/n)`; server steps are owner-run, one action per message.
-
-**Current Status / TODOs**:
-- [x] S11 implemented (`dns/deploy.ts`, links/manifest, context/bin additions, tests, KI + owner docs)
-- [x] Local checks green; change reviews #1–#4 (r4 no findings); `review-gate.sh --mark` recorded
-- [x] Commit + push `b145739`
-- [x] Owner post-push tests per plan "Test it yourself" steps 1–5 (all `after push` on mini) — all passed
-
-**Blockers**: None
-
-**Files Modified**: `dns/deploy.ts` (new), `dns/links`, `dns/manifest`, `core/runtime/{bin,context,exec}.ts`, `tests/dns/deploy.test.ts` (new), `tests/{helpers.ts,dns/scripts/{entry,exec-bit}.test.ts,core/runtime/exec.test.ts}`, `dns/scripts/system/restore-test.ts`, `docs/ki/{conventions.md,core/01-shared-core.md,dns/{README.md,04-operations-and-deploy.md,05-monitoring-and-cli.md,06-conventions.md}}`, `docs/manual/{01-manual.md,02-reference.md,05-recovery.md,06-technologies.md}`, `docs/plans/{pre-vps-backlog.md,ts-core.md}`, `docs/work-log.md`
-**Plan**: `.agents/plans/2026-11-16-s11-deploy-ts.md`
-**Git Context**: `b145739` migrate deploy to typescript (s11) — pushed
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (b145739)
-**Deployed**: Yes (b145739)
+**Pushed**: Yes (c8bbc5b)
+**Deployed**: Yes (c8bbc5b)
 **Status**: Done
 
 ## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
