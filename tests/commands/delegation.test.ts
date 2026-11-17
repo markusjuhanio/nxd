@@ -1,8 +1,9 @@
 // tests/commands/delegation.test.ts — the users/ (S13a), system/
-// (S13b) and check/ (S13c) command files are thin wrappers: each `main`
-// IS the core function, so a wrapper can never drift from the logic it
-// delegates to. file-check.ts and trim-stats.ts are not here — their
-// mains are arg-mapping wrappers, not core aliases.
+// (S13b) and checks/ (S13c) command files still shaped as thin wrappers:
+// each `main` IS the core function, so a wrapper can never drift from the
+// logic it delegates to. who-ecs.ts left the list at core/commands step 0
+// (real main calling core/users/ecs.ts). file-check.ts and trim-stats.ts
+// are not here — their mains are arg-mapping wrappers, not core aliases.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -53,7 +54,6 @@ import { main as syncClientsMain } from '../../commands/users/sync-pihole-client
 import { main as updateAllProfilesMain } from '../../commands/users/update-all-profiles.ts';
 import { main as updateProfileMain } from '../../commands/users/update-profile.ts';
 import { main as usageMain } from '../../commands/users/usage.ts';
-import { main as whoEcsMain } from '../../commands/users/who-ecs.ts';
 import { addAccount } from '../../core/accounts/add-account.ts';
 import { delAccount } from '../../core/accounts/del-account.ts';
 import { setQuota } from '../../core/accounts/set-quota.ts';
@@ -101,7 +101,6 @@ import { setStats } from '../../core/users/set-stats.ts';
 import { showProfile } from '../../core/users/show-profile.ts';
 import { showUser } from '../../core/users/show-user.ts';
 import { showUsers } from '../../core/users/show-users.ts';
-import { whoEcs } from '../../core/users/who-ecs.ts';
 
 void test('users/ wrappers delegate main to the core function', () => {
   const pairs: [unknown, unknown][] = [
@@ -130,9 +129,8 @@ void test('users/ wrappers delegate main to the core function', () => {
     [updateAllProfilesMain, updateAllProfiles],
     [updateProfileMain, updateProfileCmd],
     [usageMain, usageReport],
-    [whoEcsMain, whoEcs],
   ];
-  assert.equal(pairs.length, 26);
+  assert.equal(pairs.length, 25);
   for (const [wrapper, core] of pairs) {
     assert.equal(wrapper, core);
   }

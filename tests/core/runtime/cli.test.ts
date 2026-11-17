@@ -1,9 +1,13 @@
-// Tests for core/runtime/cli.ts — isMainModule.
+// Tests for core/runtime/cli.ts — isMainModule and the runMain error map.
 import assert from 'node:assert/strict';
+import { constants } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { isMainModule } from '../../../core/runtime/cli.ts';
+import { isMainModule, runMain } from '../../../core/runtime/cli.ts';
+import { NxdError } from '../../../core/runtime/errors.ts';
+import { ExecError } from '../../../core/runtime/exec.ts';
+import { errText, makeCtx, makeIo, outText } from '../../helpers.ts';
 
 void test('isMainModule', () => {
   const argv1 = process.argv[1];
@@ -26,4 +30,75 @@ void test('isMainModule', () => {
   } finally {
     process.argv[1] = argv1;
   }
+});
+
+// The one mapping every command goes through: returned codes pass
+// through, NxdError and other throws → message on stderr + 1, a failed
+// child (ExecError) → its own code. (A thrown non-Error reaches the same
+// branch via errText's String(err) — pinned in errors.test.ts.)
+void test('runMain error mapping', async () => {
+  const { ctx } = makeCtx();
+  const ok = makeIo();
+  assert.equal(await runMain(() => 7, ctx, [], ok.io), 7);
+  assert.equal(outText(ok.out), '');
+  assert.equal(errText(ok.err), '');
+
+  const nxd = makeIo();
+  assert.equal(
+    await runMain(
+      () => {
+        throw new NxdError('not-found', 'no profile owns 10.1.2.3');
+      },
+      ctx,
+      [],
+      nxd.io,
+    ),
+    1,
+  );
+  assert.equal(errText(nxd.err), 'no profile owns 10.1.2.3\n');
+
+  const child = makeIo();
+  assert.equal(
+    await runMain(
+      () => {
+        throw new ExecError({ argv: ['child'], code: 3, signal: null });
+      },
+      ctx,
+      [],
+      child.io,
+    ),
+    3,
+  );
+  assert.equal(errText(child.err), 'child exited with code 3\n');
+
+  const killed = makeIo();
+  assert.equal(
+    await runMain(
+      () => {
+        throw new ExecError({
+          argv: ['child'],
+          code: null,
+          signal: 'SIGTERM',
+        });
+      },
+      ctx,
+      [],
+      killed.io,
+    ),
+    128 + constants.signals.SIGTERM,
+  );
+
+  const boom = makeIo();
+  assert.equal(
+    await runMain(
+      () => {
+        throw new Error('boom');
+      },
+      ctx,
+      [],
+      boom.io,
+    ),
+    1,
+  );
+  assert.equal(errText(boom.err), 'boom\n');
 });

@@ -72,7 +72,7 @@ related_files:
   - core/checks/files.ts
   - commands/system/collect-evidence.mts
   - commands/users/who-ecs.ts
-  - core/users/who-ecs.ts
+  - core/users/ecs.ts
 ---
 
 # Monitoring, Diagnostics & CLI Reference

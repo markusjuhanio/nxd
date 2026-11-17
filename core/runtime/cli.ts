@@ -17,6 +17,8 @@ import type { ServerContext } from './context.ts';
 
 import { serverContext } from './context.ts';
 import { elevate } from './elevate.ts';
+import { errText } from './errors.ts';
+import { execCode, ExecError } from './exec.ts';
 import { assertNodeMajor } from './node.ts';
 
 export interface Io {
@@ -124,6 +126,25 @@ export const isMainModule = (moduleUrl: string): boolean => {
   }
 };
 
+// The one error → exit-code + stderr mapping every command goes through
+// (docs/plans/decisions/2026-11-17-core-commands.md): a thrown NxdError or
+// any other value prints errText and exits 1; a failed child program
+// (ExecError) exits with the child's own code — the bash set -e status.
+// runEntry uses it, and command tests call it directly.
+export const runMain = async (
+  main: Main,
+  ctx: ServerContext,
+  args: string[],
+  io: Io,
+): Promise<number> => {
+  try {
+    return await main(ctx, args, io);
+  } catch (err) {
+    io.err.write(`${errText(err)}\n`);
+    return err instanceof ExecError ? execCode(err) : 1;
+  }
+};
+
 export const runEntry = async (opts: {
   main: Main;
   needsRoot: boolean;
@@ -146,11 +167,15 @@ export const runEntry = async (opts: {
     ) {
       await elevate();
     }
-    const code = await opts.main(serverContext, process.argv.slice(2), stdio);
-    process.exit(code);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    process.stderr.write(`${msg}\n`);
+    process.stderr.write(`${errText(err)}\n`);
     process.exit(1);
   }
+  const code = await runMain(
+    opts.main,
+    serverContext,
+    process.argv.slice(2),
+    stdio,
+  );
+  process.exit(code);
 };

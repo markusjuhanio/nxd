@@ -1,3 +1,42 @@
+## [2026-11-17 18:33] [nxd] [main] core/commands split step 0: errors.ts, runMain, who-ecs template
+
+**Objective & Rationale**: Step 0 (foundation) of the approved decision `docs/plans/decisions/2026-11-17-core-commands.md`: shared `NxdError` type + one error→exit-code mapping + `who-ecs` converted as the template for the typed-core shape the API needs.
+
+**Implementation Plan Summary**:
+- Plan `.agents/plans/2026-11-17-core-commands-step0.md` (check-plan.sh → plan ok; plan review 2 rounds, 6 findings fixed: doc staleness catches, node --check arity, header comment, frontmatter + Modules rows).
+- New `core/runtime/errors.ts` (`NxdError`+`NxdErrorKind`, shared `errText`); `runMain(main, ctx, args, io)` in `cli.ts` — `NxdError`/other → stderr+1, `ExecError` → child code; `runEntry` delegates, elevate keeps its own catch.
+- `who-ecs`: `core/users/ecs.ts` `findEcsOwners`/`EcsOwner` (data, typed errors) + real `commands/users/who-ecs.ts` main (parse+print); `core/users/who-ecs.ts` deleted.
+- KI docs synced (01-shared-core, conventions :91/:114, server 05 file list, 06 :26/:31); owner docs unchanged (output identical).
+
+**Walkthrough Summary**:
+- Secrets audit per decision step 0: no error message in API-scope code embeds DoH paths, DoT names, download paths or tokens (grep over `io.err.write`/`throw` in core/{users,profiles,accounts,pihole,dnsdist}); ExecError-embeds-argv caveat noted in plan Limits.
+- Lint fixes after first `npm run check`: import sort (2), class member order, `require-await`, `prefer-promise-reject-errors` (non-Error case dropped — branch pinned by errors.test.ts).
+- Command tests moved unchanged to `tests/commands/users/who-ecs.test.ts` via `runMain`; `ecs.test.ts`/`errors.test.ts`/cli mapping tests added; delegation pairs 26→25.
+
+**Evidence**:
+- Verified: `npm run check` green — 359/359 tests, tsc/eslint/prettier clean (command output); `node --check` on the 3 new/changed files ok; exec bit kept on `commands/users/who-ecs.ts` (`ls -l`); verify-changes round 1 → no findings (`.agents/reports/verification-findings.md`).
+- Unverified: real-server behavior of the new who-ecs path — owner "Test it yourself" steps 4-5 pending.
+
+**Execution Rules**: unchanged — migration steps one task each per the decision doc.
+
+**Current Status / TODOs**:
+- [x] Step 0 implemented; plan review + change review passed; work-log entry added
+- [ ] Owner approves commit message → commit
+- [ ] Push
+- [ ] Owner: plan "Test it yourself" steps 1-5 on mini (deploy, file-check accept, check, who-ecs happy path + error path)
+- [ ] Finalize (work-log commit)
+
+**Blockers**: None
+
+**Files Modified**: `core/runtime/errors.ts` (new), `core/runtime/cli.ts`, `core/users/ecs.ts` (new), `core/users/who-ecs.ts` (deleted), `commands/users/who-ecs.ts`, `tests/commands/users/who-ecs.test.ts` (new), `tests/core/runtime/{cli,errors}.test.ts`, `tests/core/users/ecs.test.ts` (new), `tests/core/users/who-ecs.test.ts` (deleted), `tests/commands/delegation.test.ts`, `docs/ki/{conventions.md,core/01-shared-core.md,server/05-monitoring-and-cli.md,server/06-conventions.md}`, `docs/work-log.md`
+**Plan**: `.agents/plans/2026-11-17-core-commands-step0.md`
+**Git Context**: main @ a74c224, working tree has the step-0 diff uncommitted
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-17 15:53] [nxd] [main] KI sync: no drift, docs-only range
 
 **Objective & Rationale**: `/sync-kis` audit since the last sync (audited head `c5c61dd`): confirm `docs/ki/` still matches the code.

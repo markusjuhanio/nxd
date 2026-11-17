@@ -88,7 +88,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 - A private, closed DNS service (owner's family only, see `docs/legal-checklist.md`), reachable from the internet over DoH/DoT; secret paths/names act as the credentials.
 - Pi-hole listens on loopback and the LAN address, unbound on loopback only (`docs/ki/server/01-architecture-and-flow.md`); neither is reachable from the internet, so "open recursion" checks apply to dnsdist's front only.
 - DNS query logging is off on purpose (privacy: `dns.queryLogging false`, `misc.privacylevel 3`, no query database). Logging turned on is a finding; missing query logs are not.
-- Shell scripts choose `set -e`, `set -u` or explicit `|| exit` on purpose; missing `set -e` alone is not a finding. TypeScript commands return the exit code from `main` (or throw → `runEntry` prints the message and exits 1); an unhandled rejection or a missing `return`/exit path is the TS equivalent of a missing `set -e`.
+- Shell scripts choose `set -e`, `set -u` or explicit `|| exit` on purpose; missing `set -e` alone is not a finding. TypeScript commands return the exit code from `main`; a thrown error goes through `runMain` (`core/runtime/cli.ts`) — a `NxdError` or other value prints its message to stderr and exits 1, an `ExecError` exits the child's own code; an unhandled rejection or a missing `return`/exit path is the TS equivalent of a missing `set -e`.
 
 ## Repo checklist
 
@@ -111,7 +111,7 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - `/var/lib/nxd-updates/status` (`TS=`/`UPD=`/`ERR=`) is written by `core/system/update-check.ts` and read by `core/checks/probes.ts` `updatesStatus` → writer and reader change together.
 - `/var/lib/admin-audit/files.log` line format (`<isoLocal stamp> <change line>`) is written by `core/checks/files.ts` and parsed at fixed offsets by `live.ts`'s FILE source → writer and reader change together.
 - A name/domain/qps/minutes rule or a fmt/kfmt/pl/ago helper changes → it belongs in `core/pure/`, shared by every command — not copied into a command file.
-- Command wrapper `main` ↔ `core/<topic>/<command>.ts` export — rename/move lands in both (`tests/commands/delegation.test.ts` pins the pairs).
+- Command ↔ the core functions it calls — command tests pin the exact output (`tests/commands/<group>/`); the remaining alias `main` pairs stay pinned by `tests/commands/delegation.test.ts`.
 - `~/agent-setup/scripts/*.sh` paths are copied into skills, `~/agent-setup/workflow.md`, `~/agent-setup/AGENTS.md`, `~/.config/devin/config.json` (Exec allows + Stop hook) and `.devin/hooks.v1.json` → script path or name changes go to all of them.
 - TypeScript style/format rules change → `eslint.config.js` + `.prettierrc.json` + the conventions.md → Rules style bullets change together.
 - Plan-file section names → `~/agent-setup/workflow.md` (Planned), `~/agent-setup/scripts/check-plan.sh` (`SECTIONS`), `~/agent-setup/agent-template/SETUP.md` (test 5) change together.
