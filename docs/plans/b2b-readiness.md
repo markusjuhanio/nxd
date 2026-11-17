@@ -11,7 +11,7 @@ Turn the private DNS filtering service into a product Finnish IT support compani
 | TODO item | Where it lives |
 |---|---|
 | Full restore drill on an empty server | `docs/plans/pre-vps-backlog.md` class B #6; `docs/legal-checklist.md` §1 table |
-| External outage monitoring / status page | work-log 2026-11-09 open items; `pre-vps-backlog.md` class B #7; `legal-checklist.md` §1 |
+| External outage monitoring / status page | work-log 2026-11-09 open items; `pre-vps-backlog.md` class B #8; `legal-checklist.md` §1 |
 | NIS2 duties (Traficom register within 1 month, 24 h / 72 h / 1-month incident reports) | `docs/legal-checklist.md` §1 — full duty list and the "Puuttuu" gaps |
 | Terms of use | `legal-checklist.md` §5 (consumer version; B2B needs its own) |
 | DPA for business customers | `legal-checklist.md` §6; deferred to first business customer |
@@ -37,7 +37,7 @@ Order: VPS move → NIS2 answer → pilot terms → onboard pilot accounts manua
 1. **VPS move** — tracked in `pre-vps-backlog.md` class B. Required before pilots: the home line has near-daily outages (`legal-checklist.md` §1 conclusion), which kills credibility with paying-candidate customers.
 2. **NIS2 scope answer** — owner asks Kyberturvallisuuskeskus (tracked). If in scope: Traficom operator registration within 1 month of meeting the criteria.
 3. **Pilot terms (one page)** — what the pilot is (free, best-effort, no SLA), what data is processed (account and profile metadata; no query logging — `conventions.md` → Threat model), how to end it. Cheap insurance even though the TODO's reasoning says an unpaid pilot creates no business activity; that reasoning is the owner's, not verified legal advice.
-4. **Status/monitoring** — tracked (class B #7); pilot customers will ask "is it down?". Needed before or at the first pilot.
+4. **Status/monitoring** — tracked (class B #8); pilot customers will ask "is it down?". Needed before or at the first pilot.
 
 ## Phase 2 — MSP features (after API v1 and the admin app)
 

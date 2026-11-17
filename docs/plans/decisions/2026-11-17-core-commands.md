@@ -203,7 +203,7 @@ What changes, and what does not:
 
 1. A core module is named after its concept, never after a command:
    - `core/users/ecs.ts`, not `who-ecs.ts`.
-   - Profile actions go to `core/users/profiles.ts`.
+   - Profile actions go to the existing `core/profiles/` folder (`update-profile.ts`, `update-all-profiles.ts`, `mobileconfig.ts` are already there), not `core/users/profiles.ts` — all profile logic lives in one place.
    - Limit logic goes to the existing `core/dnsdist/limits.ts`; the command logic in `core/dnsdist/rate-limit.ts` merges into it and that file goes away.
    - Use an existing concept module when there is one (`users.ts`, `accounts.ts`, `own-domains.ts`, `limits.ts`, `stats.ts`).
 2. Core functions are verb + concept: `findEcsOwners`, `getProfile`, `listUsers`, `addUser`, `deleteUser`, `setStatsFlag`. No command words such as `show`, `report`, `Cmd` or `main` (today: `showProfile`, `usageReport`, `updateProfileCmd`).
@@ -252,6 +252,7 @@ The small duplicate fixes from both reports are folded in only where the step al
 2. **Write side for users and profiles: API phase 4, part 1.**
    - Commands: `add-profile`, `add-user`, `del-profile`, `del-user`, `rotate-doh-path`, `rotate-dot-name`, `rotate-download-path`, `set-stats`, `update-profile`, `update-all-profiles`, `rate-limit`.
    - Prompts move to the commands.
+   - The new profile functions land in `core/profiles/` (naming rule 1).
    - Fixes: hidden errors #1, #6 and the `del-user` swallows; the `head -n 4` masking.
    - Fold: `openssl rand` → `randomBytes` (first #7: `add-profile.ts`, `rotate-*.ts`); `limits.ts` install duplication → `atomicRewrite` + one install helper (first #11); `errText` in `del-user.ts:21`.
 3. **Own domains and Pi-hole clients: API phase 4, part 2.**

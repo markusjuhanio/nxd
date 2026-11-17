@@ -50,6 +50,7 @@ Owner (CLI only in v1): create account and its login, quotas (`set-quota`). Admi
 - Sessions: HttpOnly, Secure, SameSite=Strict cookie; CSRF token on changes; CORS only for `https://app.nxd.fi`.
 - Rate limits per IP and per account (`@fastify/rate-limit`), login attempt limit.
 - Logs: no IPs beyond 24 h (same rule as Caddy), no secrets, no domain names of customers.
+- Errors: `ExecError` messages embed the child's full argv (e.g. a `sqlite3` call containing customer IPs and domains — `core/runtime/exec.ts:78-91`). The API maps error kinds to its own safe messages and never returns raw `ExecError` text to customers.
 - Caddy: `api.` and `app.` only from WireGuard/LAN until opening; then public with the same headers/CSP as the public page.
 - Dependencies: lock files committed, `npm audit` in the check routine.
 
