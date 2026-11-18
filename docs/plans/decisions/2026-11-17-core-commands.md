@@ -2,7 +2,7 @@
 
 Date: 2026-11-17. Report only — nothing was changed.
 
-**In short:** option 2 was decided (2026-11-17). The functions the API needs (users, profiles, accounts, own domains, usage) become typed core functions. "Typed" means they take checked values and return data, and on failure they throw an error that has a kind. The command files take over the argument parsing, the printing and the exit codes. Every swallowed failure becomes a real error. Jobs and reports (backup, trims, check, details) keep their shape for now and only get the error fixes. Every open question was answered with the recommendation (Q4 = (b)); the answers are in the "Open questions for the owner" section.
+**In short:** option 2 was decided (2026-11-17). The functions the API needs (users, profiles, accounts, own domains, usage) become typed core functions. "Typed" means they take checked values and return data, and on failure they throw an error that has a kind. The command files take over the argument parsing, the printing and the exit codes. Every swallowed failure becomes a real error. Widened 2026-11-18 (Q1): all commands convert to the typed shape before the API — jobs and reports included (steps 5a/5b); the API has no deadline, the base goes uniform first. Every open question was answered with the recommendation (Q4 = (b)); the answers are in the "Open questions for the owner" section.
 
 ## Question
 
@@ -107,7 +107,7 @@ It puts the work where the API needs it, it removes the worst bash quirks (the o
 - Format the output.
 - Return 0. Errors are thrown and mapped in one place.
 
-**Jobs and reports:** no shape change in this round. They follow the error rule.
+**Jobs and reports:** same shape as the rest since 2026-11-18 (Q1) — core returns the data, the command formats it (steps 5a/5b). They follow the same error rule.
 
 **Error type.** One new file `core/runtime/errors.ts`, next to its closest peer: `ExecError` lives in `core/runtime/exec.ts`.
 
@@ -208,7 +208,7 @@ What changes, and what does not:
    - Use an existing concept module when there is one (`users.ts`, `accounts.ts`, `own-domains.ts`, `limits.ts`, `stats.ts`).
 2. Core functions are verb + concept: `findEcsOwners`, `getProfile`, `listUsers`, `addUser`, `deleteUser`, `setStatsFlag`. No command words such as `show`, `report`, `Cmd` or `main` (today: `showProfile`, `usageReport`, `updateProfileCmd`).
 3. Folder names stay as they are, plural `checks` on both sides. `commands/<group>/` paths are deployed (`server/links`, cron, systemd, the sudoers path in `api-v1.md:155`). Renaming them costs deploy changes and gains nothing. Fix the stale `check/` comment (`delegation.test.ts:2`) when that file is touched.
-4. Jobs and reports keep their job name in core (`backup-infra.ts`, `trim-caddy-log.ts`, `check-all.ts`): the job is the concept. A same-named pair is allowed only for these.
+4. Jobs and reports follow rules 1–2 like every other command (changed 2026-11-18): the core module is named after the job's concept and its functions are verb + concept; only the command file keeps the deployed job name. The same-named-pair exception no longer exists.
 5. Formatting shared by several commands goes to `core/pure/format.ts` (rule `docs/ki/conventions.md:113`). Formatting used by one command stays in that command file.
 
 ### Bash quirks: drop or keep
@@ -233,7 +233,7 @@ Keep byte-identical:
 - **Core tests** assert the returned data and the thrown error (`assert.rejects` checking `kind` and `message`). No fake `io`.
 - **Command tests** in `tests/commands/<group>/<cmd>.test.ts` (mirrors `commands/`, coupling `docs/ki/conventions.md:121`). They run `runMain` and assert the exact stdout, stderr and exit code. The text checks that exist today move here **unchanged**. A changed expected string is allowed only for a quirk the step's plan lists.
 - **One test for `runMain`** covering the four mapping rows.
-- **`tests/commands/delegation.test.ts`** loses each pair as its command is converted. Once only jobs remain in it, it pins just those.
+- **`tests/commands/delegation.test.ts`** loses each pair as its command is converted and is removed with the last one.
 - **Coupling line** `docs/ki/conventions.md:114` ("wrapper main ↔ core export") changes to "command ↔ the core functions it calls; command tests pin output".
 - **Every step:** `tsc`, `eslint`, `prettier --check` and `node --test tests/` (Local checks, `docs/ki/conventions.md:53-57`).
 
@@ -254,23 +254,28 @@ The small duplicate fixes from both reports are folded in only where the step al
    - Prompts move to the commands.
    - The new profile functions land in `core/profiles/` (naming rule 1).
    - Fixes: hidden errors #1, #6 and the `del-user` swallows; the `head -n 4` masking.
-   - Fold: `openssl rand` → `randomBytes` (first #7: `add-profile.ts`, `rotate-*.ts`); `limits.ts` install duplication → `atomicRewrite` + one install helper (first #11); `errText` in `del-user.ts:21`; `mobileconfig.ts` swaps its inline `openssl x509 -enddate` call for `certEnddate` (first #6 — the `probes.ts` half folds in step 5).
+   - Fold: `openssl rand` → `randomBytes` (first #7: `add-profile.ts`, `rotate-*.ts`); `limits.ts` install duplication → `atomicRewrite` + one install helper (first #11); `errText` in `del-user.ts:21`; `mobileconfig.ts` swaps its inline `openssl x509 -enddate` call for `certEnddate` (first #6 — the `probes.ts` half folds in step 5a).
 3. **Own domains and Pi-hole clients: API phase 4, part 2.**
    - Commands: `allow-domain`, `deny-domain`, `del-domain`, `show-domains`, `sync-pihole-clients`.
    - Fixes: hidden error #7 (update `tests/core/pihole/sync-pihole-clients.test.ts:97`).
    - Fold: `errText` in `sync-pihole-clients.ts:23`; `requireUser` in `resolveOwnTarget`.
    - The SQL-vs-REST question (first report D3) stays out of scope.
 4. **Owner-only account commands.** `add-account`, `set-quota`, `del-account` (prompt moves out).
-5. **Jobs and reports: error fixes only, shape unchanged.**
-   - Hidden errors #2 (folds the journalctl pipeline duplicates and the shared kernel-since argv, first #4), #3, #4, and #5 (after Q4).
-   - Fold: `awkNum` in the five `checks/` files; `execCode` inline copies (first #3: `debug-user.ts`, `update-caddy.ts`, `sync-dnsdist-cert.ts`); `sedValues` copies (first #2: `probes.ts`, `status.ts`, `update-check.ts`); `arithWord` → `Number` and `bashTestInt` overflow emulation — cosmetic, keep or simplify (first D4); octal debug minutes if Q3 = yes.
-   - Fold (scan remainders — files this step already edits): `free` → `/proc/meminfo` (first #5: `machine.ts`, callers `check-all.ts`/`check-details.ts`); `openssl x509` → `X509Certificate` (first #6: `probes.ts` — the `mobileconfig.ts` half folds in step 2); Caddy log regexes → `JSON.parse` (first #10: `check-details.ts`, `check-all.ts`, `live.ts`); `globSync` walk (first #12: `check-details.ts`); `hms` → `localYmdHms` and share `countList`/`sortNumDesc` (first #13: `live.ts`, `check-details.ts`, `machine.ts`); cpuidle numeric sort (first #14: `machine.ts` — its `trim-caddy-log` bullet is superseded by the logging decision deleting that file); `installAs` create-case helper (first #11 remaining sites: `debug-user.ts`, `sync-dnsdist-cert.ts`).
+5a. **Jobs and reports, `core/checks/*` — convert to the typed shape** (decision change 2026-11-18, Q1). Core returns the data, the command formats it; output stays byte-identical as for the other steps (the machine-read formats and every success text).
+   - Commands: `check`, `details`, `why`, `check-ports`, `debug-user`, `debug-log`, `reset-logs`, and `file-check` — its logic is `core/checks/files.ts`, only its command file sits in `commands/system/`.
+   - Hidden error #2 (folds the journalctl pipeline duplicates and the shared kernel-since argv, first #4 `checks/` sites — the `live.ts` follower merge is in 5b); check-ports exit 1 for "nothing dropped" becomes 0 (Q7).
+   - Fold: `awkNum` in the five `checks/` files; `execCode` inline copy (first #3: `debug-user.ts`); `sedValues` copies (first #2: `probes.ts`, `status.ts`); `arithWord` → `Number` and `bashTestInt` overflow emulation in `debug-user.ts`/`probes.ts` — cosmetic, keep or simplify (first D4); drop octal debug minutes (Q3 = yes).
+   - Fold (scan remainders — files this step already edits): `free` → `/proc/meminfo` (first #5: `machine.ts`, callers `check-all.ts`/`check-details.ts`); `openssl x509` → `X509Certificate` (first #6: `probes.ts` — the `mobileconfig.ts` half folds in step 2); Caddy log regexes → `JSON.parse` (first #10: `check-details.ts`, `check-all.ts` — the `live.ts` site is in 5b); `globSync` walk (first #12: `check-details.ts`); `hms` → `localYmdHms` and share `countList`/`sortNumDesc` (first #13: `check-details.ts`, `machine.ts` — the `live.ts` site is in 5b); cpuidle numeric sort (first #14: `machine.ts` — its `trim-caddy-log` bullet is superseded by the logging decision deleting that file); `installAs` create-case helper (first #11 remaining site: `debug-user.ts` — the `sync-dnsdist-cert.ts` site is in 5b).
+5b. **Jobs and reports, `core/system/*` and the rest — convert to the typed shape** (Q1). Same byte-identical rule.
+   - Commands: `backup-infra`, `backup-disk`, `build-public-page`, `public-page`, `live`, `ovh-dyn`, `public-stats`, `restore-test`, `safesearch-update`, `sync-dnsdist-cert`, `update-caddy`, `update-check`, `commands`, and `trim-stats` (core side `core/dnsdist/stats.ts`). `collect-evidence` stays standalone (no core file); `deploy` is `server/deploy.ts`, not a core/commands pair.
+   - Hidden errors #3 and #5 (after Q4 = (b)). #4 is moot — the logging decision deleted `trim-caddy-log.ts`.
+   - Fold: `execCode` inline copies (first #3: `update-caddy.ts`, `sync-dnsdist-cert.ts`, `backup-disk.ts` — now reachable; the `deploy.ts` copies stay out, class A #8); `sedValues` copy (first #2: `update-check.ts`); Caddy log regexes → `JSON.parse` (first #10: `live.ts`); `hms` → `localYmdHms` and share `countList`/`sortNumDesc` (first #13: `live.ts`); `journalctl -k -f` ×3 → one stream feeding the matchers (first #4: `live.ts`); `installAs` create-case helper (first #11 remaining site: `sync-dnsdist-cert.ts`).
 
 Each step updates the KI docs (`docs/ki/core/01-shared-core.md`, `docs/ki/server/06-conventions.md:25-26`) and the conventions coupling line. The owner manuals change only where a step changes behavior you can see (Q2, Q3, Q6, Q7).
 
 ## Open questions for the owner
 
-1. Scope: typed core for the API commands only (steps 0–4), with jobs and reports keeping their shape (step 5 = error fixes only)? My recommendation: yes. **Decided (2026-11-17): yes.**
+1. Scope: typed core for the API commands only (steps 0–4), with jobs and reports keeping their shape (step 5 = error fixes only)? My recommendation: yes. **Decided (2026-11-17): yes. Changed (2026-11-18): all commands — jobs and reports convert too (steps 5a/5b), before the API; the API has no deadline, the base goes uniform first.**
 2. "profile not found" / "user not found" printed on stdout today: move them to stderr like every other error? Recommendation: yes. **Decided (2026-11-17): yes.**
 3. Drop the octal reading of `usage` days and debug minutes (`010` = 8, `08` = error)? Recommendation: yes. **Decided (2026-11-17): yes.**
 4. Backup when the Pi-hole export fails. Choices: (a) stop the backup, (b) finish the backup, record "teleporter missing" in the status file and exit non-zero, (c) keep it tolerated. Recommendation: (b). It changes the status file format, so the `check` readers change in the same step. **Decided (2026-11-17): (b).**
