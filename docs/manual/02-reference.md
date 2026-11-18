@@ -239,7 +239,7 @@ Malli on kolmitasoinen: **account → käyttäjä → profiili**. Suodatus ja tu
 
 ### Salaiset tunnisteet
 
-DoH-polku, DoT-nimi ja latauspolku ovat profiilin ainoa "salasana": kuka tahansa, jolla on arvo, voi käyttää profiilia. Ne luodaan komennolla `openssl rand -hex 8` (8 satunnaista tavua = 16 heksamerkkiä = 2^64 vaihtoehtoa). Arvaaminen ei ole realistista, koska IP-raja päästää läpi vain 200 yritystä sekunnissa. Todellinen riski on vuoto (kuvakaappaus, jaettu linkki, lokit), joten vuotanut arvo vaihdetaan `rotate-*`-komennolla ja profiili asennetaan uudelleen.
+DoH-polku, DoT-nimi ja latauspolku ovat profiilin ainoa "salasana": kuka tahansa, jolla on arvo, voi käyttää profiilia. Ne luodaan `crypto.randomBytes`-funktiolla (8 satunnaista tavua = 16 heksamerkkiä = 2^64 vaihtoehtoa). Arvaaminen ei ole realistista, koska IP-raja päästää läpi vain 200 yritystä sekunnissa. Todellinen riski on vuoto (kuvakaappaus, jaettu linkki, lokit), joten vuotanut arvo vaihdetaan `rotate-*`-komennolla ja profiili asennetaan uudelleen.
 
 DoT-nimi on heikompi salaisuus kuin DoH-polku: se kulkee TLS-kättelyssä salaamattomana (SNI), joten esimerkiksi vieraan wifin ylläpitäjä voi nähdä sen. DoH-polku kulkee salatun yhteyden sisällä. Caddyn pääsyloki sisältää polut (enintään 24 h, vain root).
 

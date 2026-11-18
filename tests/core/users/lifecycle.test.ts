@@ -1,0 +1,146 @@
+// Data tests for core/users/lifecycle.ts — the typed contract the API
+// will call: returned values and NxdError.kind per failure class.
+// Command-level (stdout/exit-code) coverage lives in
+// tests/commands/users/.
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import { errText, NxdError } from '../../../core/runtime/errors.ts';
+import {
+  addUser,
+  deleteUser,
+  setUserStats,
+} from '../../../core/users/lifecycle.ts';
+import {
+  doh200,
+  fixtureCtx,
+  LIFE_USERS,
+  lifeRunner,
+  noSleep,
+  piFake,
+} from '../../helpers.ts';
+
+const kind = async (
+  fn: () => Promise<unknown>,
+): Promise<{ kind: string; message: string }> => {
+  try {
+    await fn();
+  } catch (err) {
+    assert.ok(
+      err instanceof NxdError,
+      `expected NxdError, got ${errText(err)}`,
+    );
+    return { kind: err.kind, message: err.message };
+  }
+  assert.fail('expected a throw');
+};
+
+const kindSync = (fn: () => unknown): { kind: string; message: string } => {
+  try {
+    fn();
+  } catch (err) {
+    assert.ok(
+      err instanceof NxdError,
+      `expected NxdError, got ${errText(err)}`,
+    );
+    return { kind: err.kind, message: err.message };
+  }
+  assert.fail('expected a throw');
+};
+
+void test('addUser returns {added, limit, user}', async () => {
+  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  ctx.dohProbe = doh200;
+  ctx.piFetch = piFake().fetchFn;
+  ctx.runner = lifeRunner().runner;
+  ctx.sleep = noSleep;
+  const res = await addUser(ctx, 'a1x', 'newbie', '75');
+  assert.equal(res.user, 'a1x_newbie');
+  assert.equal(res.limit, '75');
+  assert.equal(res.added.user, 'a1x_newbie');
+  assert.equal(res.added.profile, 'default');
+  assert.equal(res.added.acct, 'a1x');
+  assert.match(res.added.dohPath, /^dns-[0-9a-f]{16}$/);
+  // qps '0' → no limit write, null in the result
+  const res2 = await addUser(ctx, 'a1x', 'quiet', '0');
+  assert.equal(res2.limit, null);
+});
+
+void test('addUser NxdError kinds', async () => {
+  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  ctx.runner = lifeRunner().runner;
+  assert.deepEqual(await kind(() => addUser(ctx, 'a1x', 'Bad_Name', '')), {
+    kind: 'invalid',
+    message: 'name: a-z and 0-9, start with a letter, max 16 chars',
+  });
+  assert.deepEqual(await kind(() => addUser(ctx, 'a1x', 'ok', 'x')), {
+    kind: 'invalid',
+    message: 'limit must be a number',
+  });
+  assert.deepEqual(await kind(() => addUser(ctx, 'ghost', 'x', '')), {
+    kind: 'not-found',
+    message: 'unknown account: ghost',
+  });
+  assert.deepEqual(await kind(() => addUser(ctx, 'a1x', 'liisa', '')), {
+    kind: 'conflict',
+    message: 'user already exists: a1x_liisa',
+  });
+  // user quota: b2y has 1 user (anna); cap at 1 → limit
+  const tight = readFileSync(ctx.accountsLua, 'utf8').replace(
+    'max_users=3',
+    'max_users=1',
+  );
+  const { ctx: ctx2 } = fixtureCtx({ accountsLua: tight });
+  ctx2.runner = lifeRunner().runner;
+  assert.deepEqual(await kind(() => addUser(ctx2, 'b2y', 'new', '')), {
+    kind: 'limit',
+    message: 'user limit reached for b2y (1/1)',
+  });
+});
+
+void test('deleteUser returns deleted/stopped and kinds', async () => {
+  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  ctx.piFetch = piFake().fetchFn;
+  ctx.runner = lifeRunner().runner;
+  const res = await deleteUser(ctx, 'liisa');
+  assert.deepEqual(res.deleted, ['default', 'kids']);
+  assert.equal(res.stopped, undefined);
+  // the command passes the pre-confirm (frozen) list — an explicit list
+  // deletes exactly those profiles
+  const { ctx: ctx3 } = fixtureCtx({ usersLua: LIFE_USERS });
+  ctx3.piFetch = piFake().fetchFn;
+  ctx3.runner = lifeRunner().runner;
+  const res3 = await deleteUser(ctx3, 'liisa', { profs: ['kids'] });
+  assert.deepEqual(res3.deleted, ['kids']);
+  assert.ok(readFileSync(ctx3.usersLua, 'utf8').includes('profile="default"'));
+  assert.deepEqual(await kind(() => deleteUser(ctx, 'ghost')), {
+    kind: 'not-found',
+    message: 'user not found: ghost (use the full id, e.g. nxd_public)',
+  });
+  // a mid-loop profile failure returns {stopped} with the inner cause
+  const badEcs = LIFE_USERS.replace('ecs="10.200.1.2/32"', 'ecs="bad"');
+  const { ctx: ctx2 } = fixtureCtx({ usersLua: badEcs });
+  ctx2.piFetch = piFake().fetchFn;
+  ctx2.runner = lifeRunner().runner;
+  const res2 = await deleteUser(ctx2, 'liisa');
+  assert.deepEqual(res2.deleted, ['default']);
+  assert.deepEqual(res2.stopped, { cause: 'bad ip', profile: 'kids' });
+});
+
+void test('setUserStats kinds', () => {
+  const { ctx } = fixtureCtx();
+  assert.deepEqual(
+    kindSync(() => {
+      setUserStats(ctx, 'liisa', 'yes');
+    }),
+    { kind: 'invalid', message: 'use on or off' },
+  );
+  assert.deepEqual(
+    kindSync(() => {
+      setUserStats(ctx, 'ghost', 'on');
+    }),
+    { kind: 'not-found', message: 'user not found: ghost' },
+  );
+});

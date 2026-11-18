@@ -2,9 +2,10 @@
 // (S13b) and checks/ (S13c) command files still shaped as thin wrappers:
 // each `main` IS the core function, so a wrapper can never drift from the
 // logic it delegates to. who-ecs.ts left the list at core/commands step 0,
-// the six read commands at step 1 (real mains calling typed core
-// functions). file-check.ts and trim-stats.ts are not here — their mains
-// are arg-mapping wrappers, not core aliases.
+// the six read commands at step 1, the eleven write commands at step 2
+// (real mains calling typed core functions). file-check.ts and
+// trim-stats.ts are not here — their mains are arg-mapping wrappers,
+// not core aliases.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -29,24 +30,13 @@ import { main as syncDnsdistCertMain } from '../../commands/system/sync-dnsdist-
 import { main as updateCaddyMain } from '../../commands/system/update-caddy.ts';
 import { main as updateCheckMain } from '../../commands/system/update-check.ts';
 import { main as addAccountMain } from '../../commands/users/add-account.ts';
-import { main as addProfileMain } from '../../commands/users/add-profile.ts';
-import { main as addUserMain } from '../../commands/users/add-user.ts';
 import { main as allowDomainMain } from '../../commands/users/allow-domain.ts';
 import { main as delAccountMain } from '../../commands/users/del-account.ts';
 import { main as delDomainMain } from '../../commands/users/del-domain.ts';
-import { main as delProfileMain } from '../../commands/users/del-profile.ts';
-import { main as delUserMain } from '../../commands/users/del-user.ts';
 import { main as denyDomainMain } from '../../commands/users/deny-domain.ts';
-import { main as rateLimitMain } from '../../commands/users/rate-limit.ts';
-import { main as rotateDohPathMain } from '../../commands/users/rotate-doh-path.ts';
-import { main as rotateDotNameMain } from '../../commands/users/rotate-dot-name.ts';
-import { main as rotateDownloadPathMain } from '../../commands/users/rotate-download-path.ts';
 import { main as setQuotaMain } from '../../commands/users/set-quota.ts';
-import { main as setStatsMain } from '../../commands/users/set-stats.ts';
 import { main as showDomainsMain } from '../../commands/users/show-domains.ts';
 import { main as syncClientsMain } from '../../commands/users/sync-pihole-clients.ts';
-import { main as updateAllProfilesMain } from '../../commands/users/update-all-profiles.ts';
-import { main as updateProfileMain } from '../../commands/users/update-profile.ts';
 import { addAccount } from '../../core/accounts/add-account.ts';
 import { delAccount } from '../../core/accounts/del-account.ts';
 import { setQuota } from '../../core/accounts/set-quota.ts';
@@ -57,14 +47,11 @@ import { debugLog } from '../../core/checks/debug-log.ts';
 import { debugUser } from '../../core/checks/debug-user.ts';
 import { resetLogs } from '../../core/checks/reset-logs.ts';
 import { why } from '../../core/checks/why.ts';
-import { rateLimit } from '../../core/dnsdist/rate-limit.ts';
 import { allowDomain } from '../../core/pihole/allow-domain.ts';
 import { delDomain } from '../../core/pihole/del-domain.ts';
 import { denyDomain } from '../../core/pihole/deny-domain.ts';
 import { showDomains } from '../../core/pihole/show-domains.ts';
 import { syncClients } from '../../core/pihole/sync-pihole-clients.ts';
-import { updateAllProfiles } from '../../core/profiles/update-all-profiles.ts';
-import { updateProfileCmd } from '../../core/profiles/update-profile.ts';
 import { backupDisk } from '../../core/system/backup-disk.ts';
 import { backupInfra } from '../../core/system/backup-infra.ts';
 import { buildPublicPage } from '../../core/system/build-public-page.ts';
@@ -78,38 +65,19 @@ import { safesearchUpdate } from '../../core/system/safesearch-update.ts';
 import { syncDnsdistCert } from '../../core/system/sync-dnsdist-cert.ts';
 import { updateCaddy } from '../../core/system/update-caddy.ts';
 import { updateCheck } from '../../core/system/update-check.ts';
-import { addProfile } from '../../core/users/add-profile.ts';
-import { addUser } from '../../core/users/add-user.ts';
-import { delProfile } from '../../core/users/del-profile.ts';
-import { delUser } from '../../core/users/del-user.ts';
-import { rotateDohPath } from '../../core/users/rotate-doh-path.ts';
-import { rotateDotName } from '../../core/users/rotate-dot-name.ts';
-import { rotateDownloadPath } from '../../core/users/rotate-download-path.ts';
-import { setStats } from '../../core/users/set-stats.ts';
 
 void test('users/ wrappers delegate main to the core function', () => {
   const pairs: [unknown, unknown][] = [
     [addAccountMain, addAccount],
-    [addProfileMain, addProfile],
-    [addUserMain, addUser],
     [allowDomainMain, allowDomain],
     [delAccountMain, delAccount],
     [delDomainMain, delDomain],
-    [delProfileMain, delProfile],
-    [delUserMain, delUser],
     [denyDomainMain, denyDomain],
-    [rateLimitMain, rateLimit],
-    [rotateDohPathMain, rotateDohPath],
-    [rotateDotNameMain, rotateDotName],
-    [rotateDownloadPathMain, rotateDownloadPath],
     [setQuotaMain, setQuota],
-    [setStatsMain, setStats],
     [showDomainsMain, showDomains],
     [syncClientsMain, syncClients],
-    [updateAllProfilesMain, updateAllProfiles],
-    [updateProfileMain, updateProfileCmd],
   ];
-  assert.equal(pairs.length, 19);
+  assert.equal(pairs.length, 8);
   for (const [wrapper, core] of pairs) {
     assert.equal(wrapper, core);
   }

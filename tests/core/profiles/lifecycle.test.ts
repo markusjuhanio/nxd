@@ -1,0 +1,158 @@
+// Data tests for core/profiles/lifecycle.ts — the typed contract the
+// API will call: returned field shapes and NxdError.kind per failure
+// class. Command-level (stdout/exit-code) coverage lives in
+// tests/commands/users/.
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import type { ServerContext } from '../../../core/runtime/context.ts';
+
+import {
+  addProfile,
+  deleteProfile,
+  rotateDohPath,
+  rotateDotName,
+  rotateDownloadPath,
+} from '../../../core/profiles/lifecycle.ts';
+import { errText, NxdError } from '../../../core/runtime/errors.ts';
+import {
+  doh200,
+  fixtureCtx,
+  LIFE_USERS,
+  lifeRunner,
+  noSleep,
+  piFake,
+  X509_DATE,
+} from '../../helpers.ts';
+
+const kind = async (
+  fn: () => Promise<unknown>,
+): Promise<{ kind: string; message: string }> => {
+  try {
+    await fn();
+  } catch (err) {
+    assert.ok(
+      err instanceof NxdError,
+      `expected NxdError, got ${errText(err)}`,
+    );
+    return { kind: err.kind, message: err.message };
+  }
+  assert.fail('expected a throw');
+};
+
+const lifeCtx = (ctx: ServerContext) => {
+  ctx.dohProbe = doh200;
+  ctx.piFetch = piFake().fetchFn;
+  ctx.runner = lifeRunner().runner;
+  ctx.sleep = noSleep;
+};
+
+void test('addProfile returns the typed AddedProfile fields', async () => {
+  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  lifeCtx(ctx);
+  const res = await addProfile(ctx, 'liisa', 'extra', '');
+  assert.equal(res.user, 'a1x_liisa');
+  assert.equal(res.profile, 'extra');
+  assert.equal(res.acct, 'a1x');
+  // an existing user's next profile octet stays in its 10.x.y range
+  assert.match(res.ecs, /^10\.200\.1\.\d+\/32$/);
+  assert.match(res.dohPath, /^dns-[0-9a-f]{16}$/);
+  assert.match(res.sniHost, /^[0-9a-f]{16}\.example\.com$/);
+  assert.match(res.dlPath, /^p-[0-9a-f]{16}$/);
+  assert.equal(res.group, 'none'); // unmapped profile name → none
+  assert.equal(res.httpCode, 200);
+  assert.equal(res.dotResult, '192.0.2.1');
+  assert.equal(res.domain, 'example.com');
+});
+
+void test('addProfile group mapping', async () => {
+  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  lifeCtx(ctx);
+  assert.equal((await addProfile(ctx, 'matti', 'ads', '')).group, 'ads');
+  assert.equal((await addProfile(ctx, 'matti', 'none', '')).group, 'none');
+});
+
+void test('addProfile NxdError kinds', async () => {
+  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  lifeCtx(ctx);
+  assert.deepEqual(await kind(() => addProfile(ctx, 'liisa', 'Bad', '')), {
+    kind: 'invalid',
+    message: 'use only a-z and 0-9 in names',
+  });
+  assert.deepEqual(await kind(() => addProfile(ctx, 'liisa', 'all', '')), {
+    kind: 'invalid',
+    message: '"all" is reserved (user-level own domains)',
+  });
+  assert.deepEqual(await kind(() => addProfile(ctx, 'liisa', 'kids', '')), {
+    kind: 'conflict',
+    message: 'profile kids already exists',
+  });
+  assert.deepEqual(
+    await kind(() => addProfile(ctx, 'a1x_newbie', 'default', '')),
+    {
+      kind: 'invalid',
+      message: 'new user: give the account as third argument',
+    },
+  );
+  assert.deepEqual(
+    await kind(() => addProfile(ctx, 'a1x_newbie', 'default', 'ghost')),
+    { kind: 'not-found', message: 'unknown account: ghost' },
+  );
+  // profile quota: a1x has 3 rows; cap at 3 → limit
+  const tight = readFileSync(ctx.accountsLua, 'utf8').replace(
+    'max_profiles=20',
+    'max_profiles=3',
+  );
+  const { ctx: ctx2 } = fixtureCtx({
+    accountsLua: tight,
+    usersLua: LIFE_USERS,
+  });
+  lifeCtx(ctx2);
+  assert.deepEqual(await kind(() => addProfile(ctx2, 'liisa', 'extra', '')), {
+    kind: 'limit',
+    message: 'profile limit reached for a1x (3/3)',
+  });
+});
+
+void test('deleteProfile kinds and happy path', async () => {
+  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  lifeCtx(ctx);
+  assert.deepEqual(await kind(() => deleteProfile(ctx, 'liisa', 'nope')), {
+    kind: 'not-found',
+    message: 'profile not found: a1x_liisa/nope',
+  });
+  assert.deepEqual(await kind(() => deleteProfile(ctx, 'liisa', 'Bad')), {
+    kind: 'invalid',
+    message: 'invalid name: Bad',
+  });
+  await deleteProfile(ctx, 'liisa', 'kids');
+  const users = readFileSync(ctx.usersLua, 'utf8');
+  assert.ok(!users.includes('profile="kids"'));
+  assert.ok(users.includes('a1x_liisa'));
+});
+
+void test('rotates: kinds and returned enddate', async () => {
+  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  lifeCtx(ctx);
+  assert.deepEqual(await kind(() => rotateDohPath(ctx, 'liisa', 'nope')), {
+    kind: 'not-found',
+    message: 'profile not found: a1x_liisa/nope',
+  });
+  assert.deepEqual(await kind(() => rotateDotName(ctx, 'liisa', 'nope')), {
+    kind: 'not-found',
+    message: 'profile not found: a1x_liisa/nope',
+  });
+  assert.deepEqual(await kind(() => rotateDownloadPath(ctx, 'liisa', 'nope')), {
+    kind: 'not-found',
+    message: 'profile not found: a1x_liisa/nope',
+  });
+  // the re-rendering rotates return the cert enddate; rotate-dot-name
+  // does not re-render (undefined)
+  const r1 = await rotateDohPath(ctx, 'liisa', 'kids');
+  assert.equal(r1.enddate, X509_DATE);
+  const r3 = await rotateDownloadPath(ctx, 'liisa', 'kids');
+  assert.equal(r3.enddate, X509_DATE);
+  await rotateDotName(ctx, 'liisa', 'kids'); // void — success is no throw
+});

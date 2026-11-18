@@ -1,11 +1,15 @@
-// Tests for core/users/rotate-download-path.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13a).
+// Tests for commands/users/rotate-download-path.ts — exact
+// stdout/stderr/exit code via runMain. The new dl is node:crypto
+// randomBytes; the old /srv/profile/<dl> dir is removed, no dnsdist
+// check runs.
 
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { rotateDownloadPath } from '../../../core/users/rotate-download-path.ts';
+import { main } from '../../../commands/users/rotate-download-path.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
   cpHandler,
@@ -15,11 +19,12 @@ import {
   makeRunner,
   opensslSeq,
   outText,
+  X509_DATE,
 } from '../../helpers.ts';
 
 void test('rotate-download-path swaps dl and removes old dir', async () => {
   const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
-  const { runner } = makeRunner({
+  const { calls, runner } = makeRunner({
     [bin.cp]: cpHandler,
     [bin.install]: () => ({}),
     [bin.openssl]: opensslSeq(),
@@ -27,17 +32,18 @@ void test('rotate-download-path swaps dl and removes old dir', async () => {
   ctx.runner = runner;
   mkdirSync(join(ctx.profileRoot, 'p-2222222222222222'), { recursive: true });
   const { io, out } = makeIo();
-  assert.equal(await rotateDownloadPath(ctx, ['liisa', 'kids'], io), 0);
+  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
   const usersLua = readFileSync(ctx.usersLua, 'utf8');
-  assert.ok(usersLua.includes('dl="p-0123456789abcdef"'));
+  assert.match(usersLua, /dl="p-[0-9a-f]{16}"/);
   assert.ok(usersLua.includes('dl="p-1111111111111111"'));
   // old download dir removed, .bak gone, NO dnsdist check was run
   assert.equal(existsSync(join(ctx.profileRoot, 'p-2222222222222222')), false);
   assert.equal(existsSync(`${ctx.usersLua}.bak`), false);
+  assert.ok(!calls.some((c) => c.argv[0] === bin.dnsdist));
   assert.equal(
     outText(out),
     'profile updated for kids\n' +
-      'certificate valid until: Nov  3 12:00:00 2026 GMT\n' +
+      `certificate valid until: ${X509_DATE}\n` +
       'download path rotated for a1x_liisa/kids. old link is dead.\n',
   );
 });

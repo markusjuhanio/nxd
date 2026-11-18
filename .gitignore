@@ -6,6 +6,4 @@ server/data/
 node_modules/
 dist/
 .DS_Store
-/.agents/plans/
-/.agents/reports/
-/.agents/.review-ok
+/.agents/

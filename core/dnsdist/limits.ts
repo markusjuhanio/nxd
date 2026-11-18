@@ -13,8 +13,14 @@ import type { ServerContext } from '../runtime/context.ts';
 import { cmpStr } from '../pure/format.ts';
 import { bashTestInt } from '../pure/validate.ts';
 import { bin } from '../runtime/bin.ts';
+import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
-import { isFile, readIfExists, rmForce } from '../runtime/fsx.ts';
+import {
+  atomicRewrite,
+  isFile,
+  readIfExists,
+  rmForce,
+} from '../runtime/fsx.ts';
 import { checkDnsdistConfig, restartDnsdist } from './dnsdist.ts';
 
 // 94dd585:dns/scripts/users/rate-limit.sh:19-21 — two sed -n expressions:
@@ -75,17 +81,51 @@ export const renderLimitsLua = (
   return `${lines.join('\n')}\n`;
 };
 
+// rate-limit.sh:41-51 — mktemp in the same dir + install
+// -m 640 -o root -g _dnsdist, rm -f. Node has no name→uid/gid lookup, so
+// the create case keeps the install spawn; an existing file is rewritten
+// by atomicRewrite (keeps owner/mode). Hidden error #1: a failed install
+// no longer falls through to check-config on the old file.
+const installLimits = async (
+  ctx: ServerContext,
+  data: string,
+): Promise<void> => {
+  const tmp = join(
+    dirname(ctx.limitsLua),
+    `.${basename(ctx.limitsLua)}.${randomBytes(6).toString('hex')}`,
+  );
+  try {
+    writeFileSync(tmp, data);
+    await run(
+      [
+        bin.install,
+        '-m',
+        '640',
+        '-o',
+        'root',
+        '-g',
+        '_dnsdist',
+        tmp,
+        ctx.limitsLua,
+      ],
+      { runner: ctx.runner },
+    );
+  } finally {
+    rmForce(tmp);
+  }
+};
+
 // rate-limit.sh:32-57 — the whole write path: existence check, .bak copy,
-// map update, mktemp+install 640 root:_dnsdist, dnsdist --check-config with
-// .bak restore, _ip restart. rate-limit.sh has no set -e: every external
-// failure is tolerated exactly like bash (install/check failures still
-// reach the check-config on the old file). Returns the failure message for
-// the caller's stderr, or ok.
+// map update, write (install for a new file, atomicRewrite otherwise),
+// dnsdist --check-config with .bak restore, _ip restart. Typed
+// (core/commands split step 2): throws NxdError for the reported
+// failures and lets ExecError propagate — the old tolerated failures
+// (install, restore, restart) now surface instead of being swallowed.
 export const applyLimit = async (
   ctx: ServerContext,
   usr: string,
   qps: string,
-): Promise<{ message: string; ok: false } | { ok: true }> => {
+): Promise<void> => {
   const qn = bashTestInt(qps);
   // rate-limit.sh:32-37 — existence check only for positive limits on
   // real targets (never _ip): @[account] greps accounts.lua id=, else
@@ -94,10 +134,10 @@ export const applyLimit = async (
     if (usr.startsWith('@')) {
       const acct = usr.slice(1);
       if (!(readIfExists(ctx.accountsLua) ?? '').includes(`id="${acct}"`)) {
-        return { message: `no such account: ${acct}`, ok: false };
+        throw new NxdError('not-found', `no such account: ${acct}`);
       }
     } else if (!(readIfExists(ctx.usersLua) ?? '').includes(`user="${usr}"`)) {
-      return { message: `no such user: ${usr}`, ok: false };
+      throw new NxdError('not-found', `no such user: ${usr}`);
     }
   }
   // rate-limit.sh:39 — cp "$F" "$F.bak" 2>/dev/null: only when the file
@@ -118,67 +158,25 @@ export const applyLimit = async (
   } else {
     limits.set(usr, qps);
   }
-  // rate-limit.sh:41-51 — mktemp in the same dir + render + install
-  // -m 640 -o root -g _dnsdist, then rm -f; no set -e so a failed install
-  // still reaches check-config on the OLD file (bash bug-compatible).
-  const tmp = join(
-    dirname(ctx.limitsLua),
-    `.${basename(ctx.limitsLua)}.${randomBytes(6).toString('hex')}`,
-  );
-  try {
-    writeFileSync(tmp, renderLimitsLua(limits));
-    await run(
-      [
-        bin.install,
-        '-m',
-        '640',
-        '-o',
-        'root',
-        '-g',
-        '_dnsdist',
-        tmp,
-        ctx.limitsLua,
-      ],
-      { runner: ctx.runner },
-    );
-  } catch {
-    /* install failure tolerated like bash's missing set -e */
+  const rendered = renderLimitsLua(limits);
+  if (isFile(ctx.limitsLua)) {
+    atomicRewrite(ctx.limitsLua, rendered);
+  } else {
+    await installLimits(ctx, rendered);
   }
-  rmForce(tmp);
   // rate-limit.sh:52-55 — dnsdist --check-config as _dnsdist; on failure
-  // restore the .bak via install (kept, like bash) and report.
+  // restore the .bak (kept, like bash) and report. A failed restore now
+  // surfaces too — claiming 'restored' after a swallowed failure was the
+  // other half of hidden error #1.
   if (!(await checkDnsdistConfig(ctx))) {
     if (isFile(bak)) {
-      try {
-        await run(
-          [
-            bin.install,
-            '-m',
-            '640',
-            '-o',
-            'root',
-            '-g',
-            '_dnsdist',
-            bak,
-            ctx.limitsLua,
-          ],
-          { runner: ctx.runner },
-        );
-      } catch {
-        /* restore failure tolerated like bash's missing set -e */
-      }
+      copyFileSync(bak, ctx.limitsLua);
     }
-    return { message: 'config check failed, old limits restored', ok: false };
+    throw new NxdError('failed', 'config check failed, old limits restored');
   }
   rmForce(bak); // rate-limit.sh:56 — rm -f "$F.bak" also clears a stale one
-  // rate-limit.sh:57 — only _ip restarts dnsdist; a restart failure is
-  // silent under the missing set -e.
+  // rate-limit.sh:57 — only _ip restarts dnsdist
   if (usr === '_ip') {
-    try {
-      await restartDnsdist(ctx);
-    } catch {
-      /* tolerated */
-    }
+    await restartDnsdist(ctx);
   }
-  return { ok: true };
 };

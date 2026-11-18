@@ -1,10 +1,13 @@
-// Tests for core/users/rotate-dot-name.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13a).
+// Tests for commands/users/rotate-dot-name.ts — exact stdout/stderr/exit
+// code via runMain. No update-profile call: the DoT name is not in the
+// mobileconfig.
 
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { rotateDotName } from '../../../core/users/rotate-dot-name.ts';
+import { main } from '../../../commands/users/rotate-dot-name.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
   cpHandler,
@@ -25,11 +28,11 @@ void test('rotate-dot-name swaps sni without update-profile', async () => {
   });
   ctx.runner = runner;
   const { io, out } = makeIo();
-  assert.equal(await rotateDotName(ctx, ['liisa', 'kids'], io), 0);
+  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
   const usersLua = readFileSync(ctx.usersLua, 'utf8');
-  assert.ok(usersLua.includes('sni="0123456789abcdef.example.com"'));
+  assert.match(usersLua, /sni="[0-9a-f]{16}\.example\.com"/);
   assert.ok(usersLua.includes('sni="old1.example.com"'));
-  // no update-profile → no install/smime/x509 calls, only rand + check
+  // no update-profile → no install/smime/x509 calls, only cp + check
   assert.ok(!calls.some((c) => c.argv[0] === bin.install));
   assert.ok(!calls.some((c) => c.argv[1] === 'smime' || c.argv[1] === 'x509'));
   assert.equal(existsSync(`${ctx.usersLua}.bak`), false);

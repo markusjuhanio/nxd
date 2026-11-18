@@ -29,27 +29,21 @@ related_files:
   - commands/users/usage.ts
   - core/dnsdist/usage.ts
   - commands/users/set-stats.ts
-  - core/users/set-stats.ts
+  - core/users/lifecycle.ts
   - commands/users/rate-limit.ts
-  - core/dnsdist/rate-limit.ts
+  - core/dnsdist/limits.ts
   - commands/users/set-quota.ts
   - core/accounts/set-quota.ts
   - commands/users/add-account.ts
   - core/accounts/add-account.ts
   - commands/users/add-profile.ts
-  - core/users/add-profile.ts
+  - core/profiles/lifecycle.ts
   - commands/users/add-user.ts
-  - core/users/add-user.ts
   - commands/users/del-profile.ts
-  - core/users/del-profile.ts
   - commands/users/del-user.ts
-  - core/users/del-user.ts
   - commands/users/rotate-doh-path.ts
-  - core/users/rotate-doh-path.ts
   - commands/users/rotate-dot-name.ts
-  - core/users/rotate-dot-name.ts
   - commands/users/rotate-download-path.ts
-  - core/users/rotate-download-path.ts
   - core/dnsdist/stats.ts
   - commands/checks/debug-user.ts
   - core/checks/debug-user.ts

@@ -7,19 +7,14 @@ related_files:
   - commands/users/add-account.ts
   - core/accounts/add-account.ts
   - commands/users/add-user.ts
-  - core/users/add-user.ts
+  - core/users/lifecycle.ts
   - commands/users/add-profile.ts
-  - core/users/add-profile.ts
+  - core/profiles/lifecycle.ts
   - commands/users/del-profile.ts
-  - core/users/del-profile.ts
   - commands/users/del-user.ts
-  - core/users/del-user.ts
   - commands/users/rotate-doh-path.ts
-  - core/users/rotate-doh-path.ts
   - commands/users/rotate-dot-name.ts
-  - core/users/rotate-dot-name.ts
   - commands/users/rotate-download-path.ts
-  - core/users/rotate-download-path.ts
   - commands/users/sync-pihole-clients.ts
   - core/pihole/sync-pihole-clients.ts
   - commands/system/safesearch-update.ts
@@ -56,7 +51,7 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 - `NAME_VALIDATION`: Account ids restricted to `^[a-z][a-z0-9]{1,15}$`, user names to `^[a-z][a-z0-9]{0,15}$` (both letter start, no `_`); full user ids `[a-z0-9_]+`, other names `[a-z0-9]+`. Enforced via `validAccountId`/`validUserName`/`validUserId`/`validName` in `core/pure/validate.ts` (`add-account`, `add-user`, `add-profile`, `del-profile`, `rotate-doh-path`, `del-account`) to prevent injection attacks.
 - `CLI_RESOLUTION`: CLI commands accept short names (e.g., `liisa`) only if unambiguous across accounts — `del-user` included (shared `resolveUser`, `core/users/users.ts`).
 - `PROVISION_RULE`: `add-user` automatically generates `default` profile. Additional profiles (`ads`, `security`, `kids`, `none`) require explicit `add-profile`.
-- `DELETION_GUARDS`: Cannot delete an account containing users. A user's final remaining profile CAN be deleted (`del-profile` has no last-profile check — `core/users/del-profile.ts`); `del-user` then reports `user not found`. Profiles serving LAN devices through a Pi-hole MAC client must not be deleted or rotated (KI-SERVER-05 Daily query stats).
+- `DELETION_GUARDS`: Cannot delete an account containing users. A user's final remaining profile CAN be deleted (`del-profile` has no last-profile check — `core/profiles/lifecycle.ts`); `del-user` then reports `user not found`. Profiles serving LAN devices through a Pi-hole MAC client must not be deleted or rotated (KI-SERVER-05 Daily query stats).
 - `DEMO_ACCOUNT`: Special user `nxd_public` under account `nxd` owns public-facing demo endpoints.
 
 ## 2. Profile Artifacts & Synthetic ECS Addressing
@@ -73,7 +68,7 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 | **AllowFailover** | `kids` key left out, others true (in `DNSSettings`) | iOS/macOS 26+: when the server is unreachable the device may use the network's DNS (no filtering). Off for kids: the key is omitted, because an explicit `false` showed "yes" in iOS 26 settings while a missing key showed "no" (checked on a device 2026-11-06). Older versions ignore it; takes effect on reinstall (`commands/users/update-profile.ts`). |
 
 ### Entropy & Virtual Subnet Allocation (`10.X.Y.Z`)
-- **Token Entropy**: Generated via `openssl rand -hex 8` ($2^{64}$ permutations). Brute-force thwarted by Caddy immediate `abort` and ufw rate limiting.
+- **Token Entropy**: Generated via `node:crypto.randomBytes` (8 bytes = 16 lowercase hex chars, $2^{64}$ permutations). Brute-force thwarted by Caddy immediate `abort` and ufw rate limiting.
 - **ECS Octet Scheme**:
   - `X`: User cluster octet (`200` to `232`).
   - `Y`: User index octet (`1` to `254`).
@@ -91,7 +86,7 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 | `kids` | `kids` | All `default` protections + adult/NSFW, gambling, piracy, VPN/proxy bypasses, SafeSearch enforcement, iCloud Private Relay (`mask.icloud.com`, `mask-h2.icloud.com`). |
 | `none` | `none` | Clean resolver bypass; no blocklists applied (diagnostics/raw access). |
 
-The name is free-form (`validName`): `add-profile` maps any name outside the five above to group `none` — an unfiltered profile (`core/users/add-profile.ts`).
+The name is free-form (`validName`): `add-profile` maps any name outside the five above to group `none` — an unfiltered profile (`core/profiles/lifecycle.ts`).
 
 ## 4. Blocklist Feed Matrix (SQLite `gravity.db`)
 

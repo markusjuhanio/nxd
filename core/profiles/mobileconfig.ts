@@ -13,12 +13,13 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { Io } from '../runtime/cli.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
+import { certEnddate } from '../checks/probes.ts';
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
-import { execCode, ExecError, run } from '../runtime/exec.ts';
+import { NxdError } from '../runtime/errors.ts';
+import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { luaField } from '../users/users.ts';
 
@@ -108,127 +109,109 @@ export const profileUuids = (
 
 // update-profile.sh:13-83 — everything after arg resolution: row lookup,
 // field extraction, uuid state, render, openssl smime sign, install.
+// Typed (core/commands split step 2): returns the cert enddate for the
+// caller's 'certificate valid until: …' line, throws NxdError/ExecError.
 export const updateProfile = async (
   ctx: ServerContext,
   usr: string,
   prof: string,
-  io: Io,
-): Promise<number> => {
-  try {
-    // update-profile.sh:2 — . config.env; export DOMAIN
-    const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
-    const usersText = readIfExists(ctx.usersLua) ?? '';
-    // update-profile.sh:17 — grep 'user="USR", profile="PROF"'
-    const row = usersText
-      .split('\n')
-      .find((l) => l.includes(`user="${usr}", profile="${prof}"`));
-    // update-profile.sh:18 — note: the message says "user <profile>"
-    if (row === undefined) {
-      io.err.write(`user ${prof} not found in ${ctx.usersLua}\n`);
-      return 1;
-    }
-    // update-profile.sh:19-20 — grep -oP emits EVERY match joined by \n;
-    // the value class needs no closing quote (runs to the next " or end
-    // of line). Zero matches → the $(…) assignment fails and set -e exits
-    // silently — the :21 "path or dl missing" diagnostic is unreachable
-    // dead code in bash and is not reproduced.
-    const grepAll = (re: RegExp): string =>
-      [...row.matchAll(re)].map((m) => m[1]).join('\n');
-    const dohPath = grepAll(/path="\/([^"]+)/g);
-    const dl = grepAll(/dl="([^"]+)/g);
-    if (dohPath === '' || dl === '') {
-      return 1;
-    }
-    // update-profile.sh:22-23 — acct defaults to unknown (bash || true)
-    const acct = luaField(row, 'acct') || 'unknown';
-    const id = profileId(acct, usr, prof);
-    const title = profileTitle(usr, acct, prof);
-    const [uuid1, uuid2] = profileUuids(ctx, usr, prof);
-    const xml = renderMobileconfig({
-      dohPath,
-      domain,
-      id,
-      prof,
-      title,
-      uuid1,
-      uuid2,
-    });
-    // update-profile.sh:14 — the Caddy ACME cert pair
-    const certDir = join(ctx.caddyAcmeDir, domain);
-    const crt = join(certDir, `${domain}.crt`);
-    const key = join(certDir, `${domain}.key`);
-    // update-profile.sh:43-44 — mktemp -d + EXIT trap
-    const tmp = mkdtempSync(join(tmpdir(), 'nxd-profile-'));
-    try {
-      const inFile = join(tmp, 'profile.mobileconfig');
-      const outFile = join(tmp, 'signed.mobileconfig');
-      writeFileSync(inFile, xml);
-      // update-profile.sh:72-77 — openssl smime -sign … der
-      await run(
-        [
-          bin.openssl,
-          'smime',
-          '-sign',
-          '-nodetach',
-          '-outform',
-          'der',
-          '-signer',
-          crt,
-          '-inkey',
-          key,
-          '-certfile',
-          crt,
-          '-in',
-          inFile,
-          '-out',
-          outFile,
-        ],
-        { runner: ctx.runner },
-      );
-      // update-profile.sh:79-81 — install -d 755 + install -m 644
-      const outdir = join(ctx.profileRoot, dl);
-      await run(
-        [bin.install, '-d', '-m', '755', '-o', 'root', '-g', 'root', outdir],
-        { runner: ctx.runner },
-      );
-      await run(
-        [
-          bin.install,
-          '-m',
-          '644',
-          '-o',
-          'root',
-          '-g',
-          'root',
-          outFile,
-          join(outdir, 'nxd_doh.mobileconfig'),
-        ],
-        { runner: ctx.runner },
-      );
-    } finally {
-      rmSync(tmp, { force: true, recursive: true });
-    }
-    // update-profile.sh:82-83 — echoes; the cert probe runs inside the
-    // second echo's $() and is fully failure-tolerant like bash
-    io.out.write(`profile updated for ${prof}\n`);
-    const probe = await run(
-      [bin.openssl, 'x509', '-in', crt, '-noout', '-enddate'],
-      { allowFail: true, runner: ctx.runner },
+): Promise<{ enddate: string }> => {
+  // update-profile.sh:2 — . config.env; export DOMAIN
+  const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
+  const usersText = readIfExists(ctx.usersLua) ?? '';
+  // update-profile.sh:17 — grep 'user="USR", profile="PROF"'
+  const row = usersText
+    .split('\n')
+    .find((l) => l.includes(`user="${usr}", profile="${prof}"`));
+  // update-profile.sh:18 — note: the message says "user <profile>"
+  if (row === undefined) {
+    throw new NxdError(
+      'not-found',
+      `user ${prof} not found in ${ctx.usersLua}`,
     );
-    // cut -d= -f2 per line; $(…) strips trailing newlines only
-    const enddate = probe.stdout
-      .replace(/\n+$/, '')
-      .split('\n')
-      .map((l) => l.split('=')[1] ?? l)
-      .join('\n');
-    io.out.write(`certificate valid until: ${enddate}\n`);
-    return 0;
-  } catch (err) {
-    if (err instanceof ExecError) {
-      // set -e parity: exit with the failed command's status; the child's
-      // own stderr already reached ours via inherit
-      return execCode(err);
-    }
-    throw err;
   }
+  // update-profile.sh:19-20 — grep -oP emits EVERY match joined by \n;
+  // the value class needs no closing quote (runs to the next " or end
+  // of line). Zero matches → the $(…) assignment fails and set -e exits
+  // — the typed form reports the resurrected :21 diagnostic instead.
+  const grepAll = (re: RegExp): string =>
+    [...row.matchAll(re)].map((m) => m[1]).join('\n');
+  const dohPath = grepAll(/path="\/([^"]+)/g);
+  const dl = grepAll(/dl="([^"]+)/g);
+  if (dohPath === '' || dl === '') {
+    throw new NxdError('failed', `path or dl missing for ${usr}/${prof}`);
+  }
+  // update-profile.sh:22-23 — acct defaults to unknown (bash || true)
+  const acct = luaField(row, 'acct') || 'unknown';
+  const id = profileId(acct, usr, prof);
+  const title = profileTitle(usr, acct, prof);
+  const [uuid1, uuid2] = profileUuids(ctx, usr, prof);
+  const xml = renderMobileconfig({
+    dohPath,
+    domain,
+    id,
+    prof,
+    title,
+    uuid1,
+    uuid2,
+  });
+  // update-profile.sh:14 — the Caddy ACME cert pair
+  const certDir = join(ctx.caddyAcmeDir, domain);
+  const crt = join(certDir, `${domain}.crt`);
+  const key = join(certDir, `${domain}.key`);
+  // update-profile.sh:43-44 — mktemp -d + EXIT trap
+  const tmp = mkdtempSync(join(tmpdir(), 'nxd-profile-'));
+  try {
+    const inFile = join(tmp, 'profile.mobileconfig');
+    const outFile = join(tmp, 'signed.mobileconfig');
+    writeFileSync(inFile, xml);
+    // update-profile.sh:72-77 — openssl smime -sign … der
+    await run(
+      [
+        bin.openssl,
+        'smime',
+        '-sign',
+        '-nodetach',
+        '-outform',
+        'der',
+        '-signer',
+        crt,
+        '-inkey',
+        key,
+        '-certfile',
+        crt,
+        '-in',
+        inFile,
+        '-out',
+        outFile,
+      ],
+      { runner: ctx.runner },
+    );
+    // update-profile.sh:79-81 — install -d 755 + install -m 644
+    const outdir = join(ctx.profileRoot, dl);
+    await run(
+      [bin.install, '-d', '-m', '755', '-o', 'root', '-g', 'root', outdir],
+      { runner: ctx.runner },
+    );
+    await run(
+      [
+        bin.install,
+        '-m',
+        '644',
+        '-o',
+        'root',
+        '-g',
+        'root',
+        outFile,
+        join(outdir, 'nxd_doh.mobileconfig'),
+      ],
+      { runner: ctx.runner },
+    );
+  } finally {
+    rmSync(tmp, { force: true, recursive: true });
+  }
+  // update-profile.sh:83 — the cert probe inside the second echo's $()
+  // (fully failure-tolerant like bash; openssl's error goes through)
+  const enddate = await certEnddate(ctx, crt, false);
+  return { enddate };
 };

@@ -1,10 +1,14 @@
-// Tests for core/users/rotate-doh-path.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13a).
+// Tests for commands/users/rotate-doh-path.ts — exact stdout/stderr/exit
+// code via runMain. The new path is node:crypto randomBytes now, so the
+// row asserts the shape, not the value. 'profile not found' and 'config
+// check failed' are stderr now (stdout in bash).
 
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { rotateDohPath } from '../../../core/users/rotate-doh-path.ts';
+import { main } from '../../../commands/users/rotate-doh-path.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
   cpHandler,
@@ -28,12 +32,11 @@ void test('rotate-doh-path swaps path and rebuilds profile', async () => {
   });
   ctx.runner = runner;
   const { err, io, out } = makeIo();
-  assert.equal(await rotateDohPath(ctx, ['liisa', 'kids'], io), 0);
+  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
   assert.equal(errText(err), '');
   const usersLua = readFileSync(ctx.usersLua, 'utf8');
-  // only the kids row's path changed; the / prefix comes from bash's
-  // s#path="/$OLD"#path="/$NEW"# → path="/dns-<hex>"
-  assert.ok(usersLua.includes('path="/dns-0123456789abcdef"'));
+  // only the kids row's path changed
+  assert.match(usersLua, /path="\/dns-[0-9a-f]{16}"/);
   assert.ok(usersLua.includes('path="/dns-old1"')); // default untouched
   assert.equal(existsSync(`${ctx.usersLua}.bak`), false);
   const text = outText(out);
@@ -43,10 +46,11 @@ void test('rotate-doh-path swaps path and rebuilds profile', async () => {
       'DoH path rotated for a1x_liisa/kids. install the profile again.\n',
     ),
   );
-  // not found cases
-  const { io: i2, out: o2 } = makeIo();
-  assert.equal(await rotateDohPath(ctx, ['liisa', 'nope'], i2), 1);
-  assert.equal(outText(o2), 'profile not found: a1x_liisa/nope\n');
+  // not found → stderr now
+  const { err: e2, io: i2, out: o2 } = makeIo();
+  assert.equal(await runMain(main, ctx, ['liisa', 'nope'], i2), 1);
+  assert.equal(errText(e2), 'profile not found: a1x_liisa/nope\n');
+  assert.equal(outText(o2), '');
 });
 
 void test('rotate-doh-path check-config failure restores', async () => {
@@ -57,9 +61,11 @@ void test('rotate-doh-path check-config failure restores', async () => {
     [bin.openssl]: opensslSeq(),
   });
   ctx.runner = runner;
-  const { io, out } = makeIo();
-  assert.equal(await rotateDohPath(ctx, ['liisa', 'kids'], io), 1);
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 1);
   assert.equal(readFileSync(ctx.usersLua, 'utf8'), LIFE_USERS);
   assert.equal(existsSync(`${ctx.usersLua}.bak`), true);
-  assert.equal(outText(out), 'config check failed, old file restored\n');
+  // stderr now (was stdout)
+  assert.equal(errText(err), 'config check failed, old file restored\n');
+  assert.equal(outText(out), '');
 });

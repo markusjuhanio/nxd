@@ -1,13 +1,18 @@
-// Tests for core/users/del-user.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13a).
+// Tests for commands/users/del-user.ts — exact stdout/stderr/exit code
+// via runMain. `confirm` (not confirmPartial) per the split decision:
+// EOF without a newline exits silently — empty stdin and a bare 'y'
+// alike. 'user not found' and 'stopped' are stderr now (stdout in bash).
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { delUser } from '../../../core/users/del-user.ts';
+import { main } from '../../../commands/users/del-user.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
   cpHandler,
+  errText,
   fixtureCtx,
   installHandler,
   inText,
@@ -22,7 +27,7 @@ import {
 
 const PIHOL = bin.piholeFtl;
 
-void test('del-user confirmPartial and full delete', async () => {
+void test('del-user confirm and full delete', async () => {
   const { ctx } = fixtureCtx({
     stats: {
       '20261113':
@@ -33,7 +38,7 @@ void test('del-user confirmPartial and full delete', async () => {
   const { runner } = makeRunner({
     [bin.cp]: cpHandler,
     [bin.dnsdist]: () => ({}),
-    [bin.install]: installHandler, // applyLimit's limits.lua rewrite is real
+    [bin.install]: installHandler,
     [bin.openssl]: opensslSeq(),
     [bin.pihole]: () => ({}),
     [bin.sudo]: () => ({}),
@@ -50,25 +55,30 @@ void test('del-user confirmPartial and full delete', async () => {
     },
   });
   ctx.runner = runner;
+  ctx.piFetch = piFake().fetchFn;
   const { io, out } = makeIo();
-  // empty stdin → 'cancelled' PRINTED (no set -e — not the silent eof);
-  // the 'profiles in' line precedes the prompt like bash :11
+  // empty stdin → eof → SILENT exit 1 (no 'cancelled'); the 'profiles
+  // in' line precedes the prompt like bash :11
   io.in = inText('');
-  assert.equal(await delUser(ctx, ['liisa'], io, piFake().fetchFn), 1);
-  assert.equal(
-    outText(out),
-    'profiles in a1x_liisa: default kids\ncancelled\n',
-  );
-  // 'ye' garbage → cancelled too
+  assert.equal(await runMain(main, ctx, ['liisa'], io), 1);
+  assert.equal(outText(out), 'profiles in a1x_liisa: default kids\n');
+  // 'ye' garbage → cancelled
   const { io: i2, out: o2 } = makeIo();
   i2.in = inText('ye\n');
-  assert.equal(await delUser(ctx, ['liisa'], i2, piFake().fetchFn), 1);
+  assert.equal(await runMain(main, ctx, ['liisa'], i2), 1);
   assert.equal(outText(o2), 'profiles in a1x_liisa: default kids\ncancelled\n');
-  // bare 'y' WITHOUT newline → PROCEEDS (partial input evaluated)
+  // bare 'y' WITHOUT newline → eof → does NOT proceed (aligned with the
+  // other deletes; users.lua untouched)
   const { io: i3, out: o3 } = makeIo();
   i3.in = inText('y');
-  assert.equal(await delUser(ctx, ['liisa'], i3, piFake().fetchFn), 0);
-  const text = outText(o3);
+  assert.equal(await runMain(main, ctx, ['liisa'], i3), 1);
+  assert.equal(outText(o3), 'profiles in a1x_liisa: default kids\n');
+  assert.equal(readFileSync(ctx.usersLua, 'utf8'), LIFE_USERS);
+  // 'y\n' → full delete
+  const { io: i4, out: o4 } = makeIo();
+  i4.in = inText('y\n');
+  assert.equal(await runMain(main, ctx, ['liisa'], i4), 0);
+  const text = outText(o4);
   assert.ok(text.startsWith('profiles in a1x_liisa: default kids\n'));
   assert.ok(text.includes('deleted a1x_liisa/default.\n'));
   assert.ok(text.includes('deleted a1x_liisa/kids.\n'));
@@ -83,26 +93,31 @@ void test('del-user confirmPartial and full delete', async () => {
 void test('del-user not found and mid-loop stop', async () => {
   const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
   ctx.runner = lifeRunner().runner;
-  const { io, out } = makeIo();
-  assert.equal(await delUser(ctx, ['ghost'], io, piFake().fetchFn), 1);
+  ctx.piFetch = piFake().fetchFn;
+  const { err, io, out } = makeIo();
+  // 'user not found' is stderr now (was stdout)
+  assert.equal(await runMain(main, ctx, ['ghost'], io), 1);
   assert.equal(
-    outText(out),
+    errText(err),
     'user not found: ghost (use the full id, e.g. nxd_public)\n',
   );
+  assert.equal(outText(out), '');
   // second profile's Pi-hole delete fails → 'stopped' after the first
-  // profile was already deleted (bash: no set -e, per-profile ||).
-  // kids' ecs is not an IP → pihole-client 'bad ip' exit 1 (del-profile
-  // propagates it; delClient's DELETE itself ignores failures like bash)
+  // profile was already deleted; the cause lands on stderr before the
+  // 'stopped' line (both stdout/stderr respectively in bash are stderr now)
   const badEcs = LIFE_USERS.replace('ecs="10.200.1.2/32"', 'ecs="bad"');
   const { ctx: ctx2 } = fixtureCtx({ usersLua: badEcs });
   ctx2.runner = lifeRunner().runner;
-  const { io: i2, out: o2 } = makeIo();
+  ctx2.piFetch = piFake().fetchFn;
+  const { err: e2, io: i2, out: o2 } = makeIo();
   i2.in = inText('y\n');
-  assert.equal(await delUser(ctx2, ['liisa'], i2, piFake().fetchFn), 1);
+  assert.equal(await runMain(main, ctx2, ['liisa'], i2), 1);
   const t2 = outText(o2);
   assert.ok(t2.includes('deleted a1x_liisa/default.\n'));
-  assert.ok(t2.includes('stopped: could not delete kids\n'));
   assert.ok(!t2.includes('user a1x_liisa deleted.'));
+  const e2t = errText(e2);
+  assert.ok(e2t.includes('bad ip\n'));
+  assert.ok(e2t.includes('stopped: could not delete kids\n'));
   // bash parity: del-profile's sed runs BEFORE pihole-client, so the kids
   // row is gone even though its deletion "failed" — the user is left
   // with zero profiles (the documented no-last-profile-guard gap)

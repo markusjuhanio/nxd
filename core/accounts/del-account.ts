@@ -78,11 +78,8 @@ export const delAccount = async (
       .join('\n'),
   );
   // del-account.sh:20 — /usr/local/sbin/rate-limit.sh "@$ACCT" 0 >/dev/null
-  const r = await applyLimit(ctx, `@${acct}`, '0');
-  if (!r.ok) {
-    io.err.write(`${r.message}\n`);
-    return 1;
-  }
+  // under set -e: applyLimit throws; runMain maps it to stderr + non-zero.
+  await applyLimit(ctx, `@${acct}`, '0');
   // del-account.sh:22-24 — account-level own domains: drop the level's
   // groups and reload only when they exist; a drop failure skips the
   // reload and exits with the child's code like `own_drop && …`

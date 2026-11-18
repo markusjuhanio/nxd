@@ -1,11 +1,15 @@
-// Tests for core/profiles/update-all-profiles.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13a).
+// Tests for commands/users/update-all-profiles.ts — exact
+// stdout/stderr/exit code via runMain. Each row still gets the same
+// output and the loop still continues past a failure — but ANY failure
+// now exits 1 (hidden error #6: bash took the LAST profile's status).
 
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { updateAllProfiles } from '../../../core/profiles/update-all-profiles.ts';
+import { main } from '../../../commands/users/update-all-profiles.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
   errText,
@@ -24,7 +28,7 @@ void test('update-all-profiles re-signs every row in order', async () => {
   const { calls, runner } = profileRunner();
   ctx.runner = runner;
   const { err, io, out } = makeIo();
-  assert.equal(await updateAllProfiles(ctx, [], io), 0);
+  assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(errText(err), '');
   // one "profile updated" + "certificate" pair per users.lua row, in
   // file order (update-all-profiles.sh:4-5)
@@ -61,40 +65,28 @@ void test('update-all-profiles re-signs every row in order', async () => {
   }
 });
 
-void test('update-all-profiles continues past a middle failure', async () => {
+void test('update-all-profiles continues past a failure but exits 1', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
-    // matti's dl=d3 outdir fails; the loop must continue to anna
+    // matti's dl=d3 outdir fails; the loop must continue to anna —
+    // but the exit code is 1 now even though the last row succeeded
+    // (was: the LAST profile's status — hidden error #6)
     [bin.install]: (argv) =>
       argv.at(-1) === join(ctx.profileRoot, 'd3') ? { code: 1 } : {},
     [bin.openssl]: (argv) =>
       argv[1] === 'x509' ? { stdout: X509_STDOUT } : {},
   });
   ctx.runner = runner;
-  const { io, out } = makeIo();
-  // :4-5 — no set -e: exit status is the LAST profile's (anna succeeds)
-  assert.equal(await updateAllProfiles(ctx, [], io), 0);
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, [], io), 1);
   const text = outText(out);
   assert.equal(text.split('profile updated for ').length - 1, 3);
   assert.ok(text.includes('profile updated for kids'));
   assert.ok(text.trimEnd().endsWith(`certificate valid until: ${X509_DATE}`));
+  // the failure's error went to stderr
+  assert.match(errText(err), /install/);
   // :30-36 runs before the failing install — matti's uuids persist anyway
   assert.ok(existsSync(join(ctx.profileStateDir, 'a1x_matti-default.uuid')));
-});
-
-void test('update-all-profiles returns the last profile status', async () => {
-  const { ctx } = fixtureCtx();
-  const { runner } = makeRunner({
-    // anna is the LAST row → her failure is the exit status
-    [bin.install]: (argv) =>
-      argv.at(-1) === join(ctx.profileRoot, 'd4') ? { code: 1 } : {},
-    [bin.openssl]: (argv) =>
-      argv[1] === 'x509' ? { stdout: X509_STDOUT } : {},
-  });
-  ctx.runner = runner;
-  const { io, out } = makeIo();
-  assert.equal(await updateAllProfiles(ctx, [], io), 1);
-  assert.equal(outText(out).split('profile updated for ').length - 1, 3);
 });
 
 void test('update-all-profiles missing users.lua → 0, no spawns', async () => {
@@ -102,7 +94,7 @@ void test('update-all-profiles missing users.lua → 0, no spawns', async () => 
   const { calls, runner } = profileRunner();
   ctx.runner = runner;
   const { err, io, out } = makeIo();
-  assert.equal(await updateAllProfiles(ctx, [], io), 0);
+  assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(outText(out), '');
   assert.equal(errText(err), '');
   assert.equal(calls.length, 0);

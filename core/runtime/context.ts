@@ -1,6 +1,7 @@
 // core/runtime/context.ts — every server path in one object. Commands take a
 // ServerContext so tests run against a temp-dir copy; entry points never
 // construct one, they get serverContext from runEntry (core/runtime/cli.ts).
+import type { PiFetch } from '../pihole/api.ts';
 import type { Runner } from './exec.ts';
 
 export interface ServerContext {
@@ -25,6 +26,9 @@ export interface ServerContext {
   deployStateDir: string;
   dnsdistConf: string;
   dnsdistTlsDir: string;
+  // test hooks for the lifecycle commands' injected deps (production
+  // defaults: fetch / the node:https DoH probe / timers setTimeout)
+  dohProbe?: (domain: string, dohPath: string) => Promise<number>;
   fileCheckPaths: string[];
   gravityDb: string;
   limitsLua: string;
@@ -33,6 +37,7 @@ export interface ServerContext {
   nxdUpdatesDir: string;
   ovhDynhostEnv: string;
   ovhDynLog: string;
+  piFetch?: PiFetch;
   piholeApiPass: string;
   piholeVersions: string;
   profileRoot: string;
@@ -47,6 +52,7 @@ export interface ServerContext {
   runner?: Runner; // test hook: fake child_process for exec.run/pipe/stream
   safesearchLua: string;
   sbinDir: string;
+  sleep?: (ms: number) => Promise<void>;
   statsDir: string;
   usersLua: string;
 }

@@ -679,20 +679,11 @@ export const LIFE_USERS = `return {
 }
 `;
 
-export const HEXES = [
-  '0123456789abcdef',
-  'fedcba9876543210',
-  'aaaabbbbccccdddd',
-];
-
-// openssl rand -hex 8 → sequential canned hexes; smime silent; x509 the
-// canned enddate (same split as profileRunner).
-export const opensslSeq = (hexes: string[] = HEXES): SpawnHandler => {
-  let i = 0;
+// smime silent; x509 the canned enddate (same split as profileRunner).
+// Random hexes are node:crypto randomBytes in the lifecycle code now —
+// no `openssl rand` spawn remains to stub.
+export const opensslSeq = (): SpawnHandler => {
   return (argv) => {
-    if (argv[1] === 'rand') {
-      return { stdout: `${hexes[i++ % hexes.length]}\n` };
-    }
     if (argv[1] === 'x509') {
       return { stdout: X509_STDOUT };
     }

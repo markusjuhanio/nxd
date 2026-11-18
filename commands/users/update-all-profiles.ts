@@ -1,9 +1,56 @@
 #!/usr/bin/env node
-// update-all-profiles.ts — command logic lives in core/profiles/update-all-profiles.ts
-import { updateAllProfiles } from '../../core/profiles/update-all-profiles.ts';
-import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+// update-all-profiles.ts — re-sign every user/profile row's iOS DoH
+// profile in users.lua (core/profiles/mobileconfig.ts updateProfile).
+// Bash ran each row in a child without set -e: a failure shows in output
+// and the loop continues; the split additionally fixes the exit code —
+// bash took the LAST profile's status, now any failure exits 1
+// (decision 2026-11-17 hidden error #6).
+import type { Io } from '../../core/runtime/cli.ts';
+import type { ServerContext } from '../../core/runtime/context.ts';
 
-export const main = updateAllProfiles;
+import { updateProfile } from '../../core/profiles/mobileconfig.ts';
+import { updatedProfileLines } from '../../core/pure/format.ts';
+import { validName } from '../../core/pure/validate.ts';
+import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { errText } from '../../core/runtime/errors.ts';
+import { readIfExists } from '../../core/runtime/fsx.ts';
+import {
+  parseUsersLua,
+  resolveUser,
+  userProfilePairs,
+} from '../../core/users/users.ts';
+
+export const main = async (
+  ctx: ServerContext,
+  _args: string[],
+  io: Io,
+): Promise<number> => {
+  const text = readIfExists(ctx.usersLua) ?? '';
+  const rows = parseUsersLua(text);
+  let failed = false;
+  for (const [usrArg, prof] of userProfilePairs(text)) {
+    try {
+      // the old loop ran the update-profile.sh command per row, so its
+      // arg checks apply to hand-edited rows exactly like before
+      const r = resolveUser(rows, usrArg);
+      if (!r.ok) {
+        throw new Error(r.message);
+      }
+      if (!validName(prof)) {
+        throw new Error(`invalid name: ${prof}`);
+      }
+      const { enddate } = await updateProfile(ctx, r.user, prof);
+      for (const line of updatedProfileLines(prof, enddate)) {
+        io.out.write(`${line}\n`);
+      }
+    } catch (err) {
+      // a per-row failure printed its own error and the loop continued
+      io.err.write(`${errText(err)}\n`);
+      failed = true;
+    }
+  }
+  return failed ? 1 : 0;
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

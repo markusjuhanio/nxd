@@ -70,7 +70,7 @@ void test('del-account refuses accounts with users', async () => {
 
 void test('del-account happy path without own groups', async () => {
   const { ctx } = fixtureCtx({ accountsLua: ACCTS_C3Z });
-  const { calls, runner, txns } = delAcctRunner();
+  const { runner, txns } = delAcctRunner();
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   io.in = inText('y\n', true);
@@ -83,7 +83,6 @@ void test('del-account happy path without own groups', async () => {
   // rate limit cleared + no own groups → no drop transaction, no reload
   assert.equal(txns.length, 0);
   assert.ok(!readFileSync(ctx.limitsLua, 'utf8').includes('@c3z'));
-  assert.ok(calls.some((c) => c.argv[0] === bin.install));
 });
 
 void test('del-account drops own groups when present', async () => {

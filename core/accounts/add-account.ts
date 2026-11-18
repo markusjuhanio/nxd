@@ -69,11 +69,7 @@ export const addAccount = async (
   io.out.write(`account created: ${id}\n`);
   // add-account.sh:32 — /usr/local/sbin/rate-limit.sh "@$ID" 150 >/dev/null
   // under set -e: stdout discarded, stderr + exit code kept. applyLimit
-  // returns the failure message; print it and exit 1 like bash.
-  const r = await applyLimit(ctx, `@${id}`, '150');
-  if (!r.ok) {
-    io.err.write(`${r.message}\n`);
-    return 1;
-  }
+  // throws; runMain maps it to the same stderr + non-zero exit.
+  await applyLimit(ctx, `@${id}`, '150');
   return 0;
 };

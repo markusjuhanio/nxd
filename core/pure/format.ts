@@ -235,3 +235,46 @@ export const readFields = (line: string, vars: number): string[] => {
   }
   return out;
 };
+
+// add-profile.sh:84-90 — the seven output lines after a successful add.
+// add-profile prints all of them; add-user prints only the first four
+// (decision 2026-11-17: the DoH/DoT/download URLs stay hidden and
+// `show links` points at show-profile, like `| head -n 4` did).
+export const addedProfileLines = (p: {
+  dlPath: string;
+  dohPath: string;
+  domain: string;
+  dotResult: string;
+  ecs: string;
+  group: string;
+  httpCode: number;
+  profile: string;
+  sniHost: string;
+  user: string;
+}): string[] => {
+  return [
+    `profile ${p.profile} added to user ${p.user} (ECS ${p.ecs})`,
+    `Pi-hole group: ${p.group}`,
+    `DoH test: HTTP ${p.httpCode} (expected 200)`,
+    `DoT test: ${p.dotResult === '' ? 'FAIL' : p.dotResult}`,
+    `DoH:     https://${p.domain}/${p.dohPath}`,
+    `DoT:     ${p.sniHost}`,
+    `profile: https://${p.domain}/${p.dlPath}/nxd_doh.mobileconfig`,
+  ];
+};
+
+// update-profile.sh:82-83 — the two lines after a successful re-render,
+// shared by update-profile, update-all-profiles and the two rotates that
+// re-render inline.
+export const updatedProfileLines = (
+  prof: string,
+  enddate: string,
+): string[] => {
+  return [`profile updated for ${prof}`, `certificate valid until: ${enddate}`];
+};
+
+// rate-limit.sh:61 — the user-limit line shared by `rate-limit <user> N`
+// and add-user's post-create limit.
+export const limitLine = (usr: string, qps: string): string => {
+  return `limit for ${usr}: ${qps} qps per profile`;
+};

@@ -1,11 +1,15 @@
-// Tests for core/profiles/update-profile.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13a).
+// Tests for commands/users/update-profile.ts — exact stdout/stderr/exit
+// code via runMain. updateProfile is typed now (returns the enddate);
+// child failures propagate through runMain as the ExecError argv line +
+// the child's exit code.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { updateProfileCmd } from '../../../core/profiles/update-profile.ts';
+import { main } from '../../../commands/users/update-profile.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
   errText,
@@ -28,7 +32,7 @@ void test('update-profile kids happy path', async () => {
   const { err, io, out } = makeIo();
   // update-profile.sh:9-12 arg order, :17-23 row+fields, :30-36 uuids,
   // :41 kids failover, :72-81 sign+install, :82-83 echoes
-  assert.equal(await updateProfileCmd(ctx, ['liisa', 'kids'], io), 0);
+  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
   assert.equal(
     outText(out),
     `profile updated for kids\ncertificate valid until: ${X509_DATE}\n`,
@@ -83,7 +87,7 @@ void test('update-profile kids happy path', async () => {
     calls[2].argv[8],
     join(ctx.profileRoot, 'd2', 'nxd_doh.mobileconfig'),
   );
-  // :83 — the cert-date probe
+  // :83 — the cert-date probe via certEnddate
   assert.deepEqual(calls[3].argv, [
     bin.openssl,
     'x509',
@@ -99,25 +103,25 @@ void test('update-profile usage and name errors', async () => {
   ctx.runner = profileRunner().runner;
   const { err, io, out } = makeIo();
   // :9 — missing user → usage before anything else
-  assert.equal(await updateProfileCmd(ctx, [], io), 1);
+  assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(errText(err), 'usage: update-profile <user> <profile>\n');
   // :10-11 'liisa' resolves to a1x_liisa, then :12 missing profile →
   // usage AFTER resolve (bash order)
   err.length = 0;
-  assert.equal(await updateProfileCmd(ctx, ['liisa'], io), 1);
+  assert.equal(await runMain(main, ctx, ['liisa'], io), 1);
   assert.equal(errText(err), 'usage: update-profile <user> <profile>\n');
-  // NEW validName check (plan Deviations)
+  // validName check (added vs bash, kept)
   err.length = 0;
-  assert.equal(await updateProfileCmd(ctx, ['liisa', 'NOPE'], io), 1);
+  assert.equal(await runMain(main, ctx, ['liisa', 'NOPE'], io), 1);
   assert.equal(errText(err), 'invalid name: NOPE\n');
   // :18 — row lookup misses → "user <profile> not found" (bash quirk)
   err.length = 0;
-  assert.equal(await updateProfileCmd(ctx, ['liisa', 'nope'], io), 1);
+  assert.equal(await runMain(main, ctx, ['liisa', 'nope'], io), 1);
   assert.equal(errText(err), `user nope not found in ${ctx.usersLua}\n`);
   assert.equal(outText(out), '');
 });
 
-void test('update-profile missing path/dl exits silently', async () => {
+void test('update-profile missing path/dl reports the resurrected diagnostic', async () => {
   const { ctx } = fixtureCtx({
     usersLua: `return {
   { user="a1x_liisa", profile="default", dl="d9", sni="s", ecs="10.200.1.1/32", acct="a1x" },
@@ -128,11 +132,10 @@ void test('update-profile missing path/dl exits silently', async () => {
   const { calls, runner } = profileRunner();
   ctx.runner = runner;
   const { err, io, out } = makeIo();
-  // :19-20 — the $(grep) assignment fails under set -e before :21 can
-  // print; TS reproduces the silent exit 1, not the dead diagnostic
-  assert.equal(await updateProfileCmd(ctx, ['liisa', 'default'], io), 1);
-  assert.equal(await updateProfileCmd(ctx, ['liisa', 'kids'], io), 1);
-  assert.equal(errText(err), '');
+  // :19-20 — the $(grep) assignment failed silently in bash; the typed
+  // core reports 'path or dl missing' instead (resurrected :21 text)
+  assert.equal(await runMain(main, ctx, ['liisa', 'default'], io), 1);
+  assert.equal(errText(err), 'path or dl missing for a1x_liisa/default\n');
   assert.equal(outText(out), '');
   assert.equal(calls.length, 0);
 });
@@ -144,9 +147,11 @@ void test('update-profile openssl sign failure returns its code', async () => {
     [bin.openssl]: () => ({ code: 1 }), // smime fails; x509 never reached
   });
   ctx.runner = runner;
-  const { io, out } = makeIo();
-  assert.equal(await updateProfileCmd(ctx, ['liisa', 'kids'], io), 1);
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 1);
   assert.equal(outText(out), '');
+  // the ExecError propagates through runMain: argv line + child code
+  assert.match(errText(err), /openssl/);
   assert.equal(calls.length, 1); // smime only — no install
   assert.equal(calls[0].argv[1], 'smime');
 });
@@ -161,7 +166,7 @@ void test('update-profile install -d failure stops before file install', async (
   ctx.runner = runner;
   const { io, out } = makeIo();
   // :80 — install -d fails → set -e exit before :81 and the echoes
-  assert.equal(await updateProfileCmd(ctx, ['liisa', 'kids'], io), 1);
+  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 1);
   assert.equal(outText(out), '');
   assert.equal(calls.length, 2); // smime + install -d
 });
@@ -174,8 +179,9 @@ void test('update-profile cert probe failure still prints empty date', async () 
   });
   ctx.runner = runner;
   const { io, out } = makeIo();
-  // :83 — the $(openssl x509 …) failure is masked by echo; allowFail parity
-  assert.equal(await updateProfileCmd(ctx, ['liisa', 'kids'], io), 0);
+  // :83 — the $(openssl x509 …) failure is masked by echo; certEnddate
+  // returns '' the same way
+  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
   assert.equal(
     outText(out),
     'profile updated for kids\ncertificate valid until: \n',

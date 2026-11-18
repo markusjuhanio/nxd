@@ -94,9 +94,30 @@ void test('applyLimit happy path + messages inputs', async () => {
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner;
-  const r = await applyLimit(ctx, 'a1x_matti', '75');
-  assert.deepEqual(r, { ok: true });
-  // install -m 640 -o root -g _dnsdist tmp limits.lua ran for real
+  await applyLimit(ctx, 'a1x_matti', '75'); // resolves void; throws on failure
+  // an EXISTING limits.lua is rewritten in place (atomicRewrite) — no
+  // install spawn (that's the create case only)
+  assert.equal(calls.filter((c) => c.argv[0] === bin.install).length, 0);
+  // limits.lua now holds the sorted map incl. the new key
+  const written = parseLimitsLua(readFileSync(ctx.limitsLua, 'utf8'));
+  assert.equal(written.get('a1x_matti'), '75');
+  assert.equal(written.get('a1x_liisa'), '100');
+  // .bak removed after successful check-config
+  assert.equal(existsSync(`${ctx.limitsLua}.bak`), false);
+});
+
+void test('applyLimit create case installs 640 root:_dnsdist', async () => {
+  const { ctx } = makeCtx({
+    accountsLua: FIXTURE.accountsLua,
+    usersLua: FIXTURE.usersLua,
+  }); // no limitsLua → the mktemp+install path
+  const { calls, runner } = makeRunner({
+    [bin.install]: installHandler,
+    [bin.sudo]: () => ({ code: 0 }),
+    [bin.systemctl]: () => ({}),
+  });
+  ctx.runner = runner;
+  await applyLimit(ctx, 'a1x_matti', '75');
   const installs = calls.filter((c) => c.argv[0] === bin.install);
   assert.equal(installs.length, 1);
   assert.deepEqual(installs[0].argv.slice(1, 7), [
@@ -108,12 +129,30 @@ void test('applyLimit happy path + messages inputs', async () => {
     '_dnsdist',
   ]);
   assert.equal(installs[0].argv.at(-1), ctx.limitsLua);
-  // limits.lua now holds the sorted map incl. the new key
-  const written = parseLimitsLua(readFileSync(ctx.limitsLua, 'utf8'));
-  assert.equal(written.get('a1x_matti'), '75');
-  assert.equal(written.get('a1x_liisa'), '100');
-  // .bak removed after successful check-config
-  assert.equal(existsSync(`${ctx.limitsLua}.bak`), false);
+  assert.equal(
+    parseLimitsLua(readFileSync(ctx.limitsLua, 'utf8')).get('a1x_matti'),
+    '75',
+  );
+});
+
+void test('applyLimit install failure surfaces (hidden error #1)', async () => {
+  const { ctx } = makeCtx({
+    accountsLua: FIXTURE.accountsLua,
+    usersLua: FIXTURE.usersLua,
+  }); // no limitsLua → install path
+  const { runner } = makeRunner({
+    [bin.install]: () => ({ code: 1 }),
+    [bin.sudo]: () => ({ code: 0 }),
+    [bin.systemctl]: () => ({}),
+  });
+  ctx.runner = runner;
+  // was tolerated: a failed install used to fall through to check-config
+  // on the old file and still report success
+  await assert.rejects(
+    () => applyLimit(ctx, 'a1x_matti', '75'),
+    /exited with code 1/,
+  );
+  assert.equal(existsSync(ctx.limitsLua), false);
 });
 
 void test('applyLimit delete / _ip-zero / check-config restore', async () => {
@@ -128,13 +167,13 @@ void test('applyLimit delete / _ip-zero / check-config restore', async () => {
   });
   ctx.runner = runner;
   // qps '0' deletes a user key; '00' deletes too (decimal [ ] compare)
-  assert.deepEqual(await applyLimit(ctx, 'a1x_liisa', '0'), { ok: true });
+  await applyLimit(ctx, 'a1x_liisa', '0');
   assert.equal(
     parseLimitsLua(readFileSync(ctx.limitsLua, 'utf8')).has('a1x_liisa'),
     false,
   );
   // _ip 0 is STORED (it disables the per-IP limit) + dnsdist restarts
-  assert.deepEqual(await applyLimit(ctx, '_ip', '0'), { ok: true });
+  await applyLimit(ctx, '_ip', '0');
   assert.equal(
     parseLimitsLua(readFileSync(ctx.limitsLua, 'utf8')).get('_ip'),
     '0',
@@ -154,15 +193,16 @@ void test('applyLimit failures: unknown user, check-config restore', async () =>
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner;
-  assert.deepEqual(await applyLimit(ctx, 'ghost_user', '5'), {
-    message: 'no such user: ghost_user',
-    ok: false,
-  });
-  assert.deepEqual(await applyLimit(ctx, '@ghost', '5'), {
-    message: 'no such account: ghost',
-    ok: false,
-  });
-  // check-config failure → .bak restored via a second install, kept on disk
+  await assert.rejects(
+    () => applyLimit(ctx, 'ghost_user', '5'),
+    /no such user: ghost_user/,
+  );
+  await assert.rejects(
+    () => applyLimit(ctx, '@ghost', '5'),
+    /no such account: ghost/,
+  );
+  // check-config failure → .bak content restored (copyFileSync), kept on
+  // disk; the failure throws NxdError now
   const { calls: calls2, runner: runner2 } = makeRunner({
     [bin.install]: installHandler,
     [bin.sudo]: () => ({ code: 1 }),
@@ -170,11 +210,11 @@ void test('applyLimit failures: unknown user, check-config restore', async () =>
   });
   ctx.runner = runner2;
   const before = readFileSync(ctx.limitsLua, 'utf8');
-  const r = await applyLimit(ctx, 'a1x_matti', '9');
-  assert.deepEqual(r, {
-    message: 'config check failed, old limits restored',
-    ok: false,
-  });
+  await assert.rejects(
+    () => applyLimit(ctx, 'a1x_matti', '9'),
+    /config check failed, old limits restored/,
+  );
   assert.equal(readFileSync(ctx.limitsLua, 'utf8'), before);
-  assert.ok(calls2.filter((c) => c.argv[0] === bin.install).length >= 2);
+  assert.equal(existsSync(`${ctx.limitsLua}.bak`), true);
+  assert.equal(calls2.filter((c) => c.argv[0] === bin.install).length, 0);
 });
