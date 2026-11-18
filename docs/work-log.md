@@ -1,42 +1,46 @@
-## [2026-11-18 20:14] [nxd] [main] core/commands split step 3: own domains + Pi-hole clients typed
+## [2026-11-18 21:34] [nxd] [main] core/commands split step 4: owner-only account commands typed
 
-**Objective & Rationale**: Step 3 of `docs/plans/decisions/2026-11-17-core-commands.md`: the five own-domain/Pi-hole commands (`allow-domain`, `deny-domain`, `del-domain`, `show-domains`, `sync-pihole-clients`) become real command mains calling typed core functions — data out, `NxdError`/`ExecError` on failure — so API phase 4 part 2 can reuse them. Output preserved except the approved delta (hidden error #7: sync exits non-zero with `N of M clients failed` when rows fail).
+**Objective & Rationale**: Step 4 of `docs/plans/decisions/2026-11-17-core-commands.md` (`:263`): the three owner-only account commands (`add-account`, `set-quota`, `del-account`) convert to the typed core/commands shape — the command files keep args, the `del-account` confirm and printing; logic moves to a new typed `core/accounts/lifecycle.ts`. Output stays byte-identical (three failure-path deltas listed in the plan's Limits).
 
 **Implementation Plan Summary**:
-- Plan `.agents/plans/2026-11-18-step3-own-domains.md` (2 plan-review rounds: 3 low fixed, r2 clean; owner approved).
-- `core/pihole/own-domains.ts` rewritten: `OwnTarget` slimmed to `{acct,label,level,prof,usr}`; `resolveOwnTarget` takes `OwnTargetSpec` and throws `NxdError`; `requireOwnDomain`/`listOwnDomains`/`addOwnDomain`/`deleteOwnDomain` typed, the reload absorbed into the write functions.
-- New `core/pihole/clients.ts` `syncClients(ctx, opts?)`: `ctx.piFetch` instead of the `fetchFn` parameter, `onNamed`/`onError` hooks instead of io, `NxdError('failed')` after the reload when rows fail.
-- Arg parsing, the kids/security `confirm` and printing moved into the five mains; the five old `core/pihole/*.ts` command modules + their tests deleted; delegation test 8→3 users pairs.
+- New `core/accounts/lifecycle.ts`: `addAccount` (+`AddAccountResult`, `opts.onCreated` so `account created:` survives an `applyLimit` failure like today), `setAccountQuota`, `deleteAccount`; `accountUsers` helper into `core/users/users.ts`; the three `core/accounts/<cmd>.ts` modules deleted.
+- Three `commands/users/*.ts` become real mains (`runEntry`/`NxdError`/`confirm`); `del-account` checks run before the prompt as today.
+- Tests: new `tests/core/accounts/lifecycle.test.ts` + `tests/commands/users/<cmd>.test.ts` (exact text/exit); the three command-shape core tests deleted; `delAcctRunner`/`ACCTS_C3Z` hoisted to `tests/helpers.ts`; `delegation.test.ts` loses the `users/` block.
+- Docs: `docs/ki/core/01-shared-core.md` (`:46`,`:96`,`:101`), `02-profiles`, `05-monitoring`, `06-conventions`; decision doc + roadmap marked done at finalize.
 
 **Walkthrough Summary**:
-- All five mains rewritten on the `runMain`/`runEntry` template; command tests moved to `tests/commands/users/` pinning exact stdout/stderr/exit; core data tests rewritten/new (`own-domains.test.ts`, `clients.test.ts`).
-- verify #1: 1 low — `syncRunner` fake duplicated in the two sync test files (fixed: hoisted to `tests/helpers.ts`); verify #2: no findings. Docs review #1: 2 low (missing commit subject in the done marker, stale roadmap heading — both fixed); docs review #2: clean.
-- `npm run check` green: tsc/eslint/prettier clean, 390/390 tests.
-- Docs synced: KI `01-shared-core`/`02`/`05`/`06` (23 wrappers, `clients.ts` row, new function names), `02-reference.md` Finnish failure clause, decision doc step 3 marked done + commit subject, roadmap item 1 → steps 0–3 done.
-- Committed `a995a43`, pushed, deployed on mini; owner ran all 7 "Test it yourself" steps — all passed.
+- Read the decision doc, all three `core/accounts/*` modules, the commands, tests and doc hits; plan written to `.agents/plans/2026-11-18-step4-account-commands.md`.
+- `check-plan.sh` → `plan ok`. Plan review #1 (subagent): 4 findings (3 medium, 1 low) — the lost `account created:` line on `applyLimit` failure, the added `errText` line on the own-drop failure path, a missed doc bullet (`01-shared-core.md:46`), a nonexistent `del-account` row in `05-monitoring`; all fixed in the plan (`onCreated` hook, Limits entries, doc-list corrections).
+- Plan review #2 (delta round): no findings.
+- Plan approved; implemented as written: `lifecycle.ts` + `accountUsers`, three mains, test split (`delAcctRunner` gained `dropCode` for the own-drop ExecError case), `delegation.test.ts` users/ block removed.
+- `npm run check` green: tsc/eslint/prettier clean, 398/398 tests; KI docs synced (`01-shared-core` counts 0 `users/`, `accountUsers` + lifecycle rows; `02-profiles`/`05-monitoring` related_files dedup; `06-conventions` 23→20).
+- verify-changes #1: 1 low — a third mid-confirm delta was undocumented (row removed or user added between prompt and write now exits 1 with `unknown account`/`still has users` instead of printing `deleted.`); fixed in the plan's Limits — a docs gap, not code.
+- Committed `ac3c128`, pushed, deployed on mini; owner ran all 8 "Test it yourself" steps — all passed.
+- Finalized: decision doc step 4 marked done + commit subject, roadmap item 1 → steps 0–4 done, heading → 5a–5b.
+- Noted mid-session: `docs/legal-checklist.md` moved to `docs/plans/` by the owner (uncommitted; stays out of this commit). Docs review #1 on the move: 5 stale `docs/legal-checklist.md` refs (1 medium, 4 low) — owner deferred.
 
 **Evidence**:
-- Verified: `npm run check` — 390/390 tests pass, tsc/eslint/prettier clean (command output, rerun after the `syncRunner` fix); all four verifier reports read (`1 low`, `no findings`, `2 low`, `no findings`); repo grep — no imports of the five deleted `core/pihole/*.ts` modules remain.
-- Verified: deploy on mini — owner-pasted output `deployed a995a43` + `check` all-green after `file-check accept` (314 baseline).
-- Verified: mini "Test it yourself" — 7/7 pass per owner-pasted output: `show-domains` user/profile/account sections; allow+deny+del round-trip with `allowed:`/`denied:`/`removed:` lines and the `no own rule` stderr; kids confirm `n` → `cancelled`; `sync-pihole-clients` 8 `named` lines, exit 0.
+- Verified: `npm run check` — 398/398 tests pass, tsc/eslint/prettier clean (command output this session); verify report read — `.agents/reports/verification-findings.md` (1 low; `npm run check` re-run green in the verifier's temp copy too); repo grep — no imports of the three deleted `core/accounts/*.ts` modules remain.
+- Verified: deploy on mini — owner-pasted `deployed ac3c128`, `deploy status` repo and deployed both `ac3c128` + "server is in sync with the repo", `file-check accept` (312 baseline), `check` all green.
+- Verified: mini "Test it yourself" — 8/8 pass per owner-pasted output: `account created: t4chk`; `quota for t4chk: 1 users, 1 profiles`; `cancelled` on `n`; `account t4chk deleted.`; `account a9003ff deleted.`; `del-account nxd` refused with `still has users` before the prompt.
 
 **Execution Rules**: unchanged.
 
 **Current Status / TODOs**:
-- [x] Implementation per approved plan; `npm run check` green; change reviews done (1 low fixed + 2 low docs fixed, final rounds clean)
-- [x] Docs synced: KI `01-shared-core`/`02`/`05`/`06`, owner manual `02-reference.md`, decision doc step 3 marked done + commit subject, roadmap updated
-- [x] Commit `a995a43` + push
-- [x] Deploy `a995a43` on mini + owner's 7 "Test it yourself" steps — all passed
+- [x] Plan written, `plan ok`, plan review done (r1: 4 fixed; r2: clean); owner approved
+- [x] Implementation per approved plan; `npm run check` green; KI docs synced
+- [x] verify-changes #1: 1 low fixed (plan Limits)
+- [x] Commit `ac3c128` + push; deploy on mini; owner's 8 test steps — all passed; finalize (decision doc + roadmap done-markers)
 
 **Blockers**: None
 
-**Files Modified**: `commands/users/{allow-domain,del-domain,deny-domain,show-domains,sync-pihole-clients}.ts` (5 mains); `core/pihole/own-domains.ts` rewritten, new `core/pihole/clients.ts`, `core/{accounts/del-account,profiles/lifecycle,users/lifecycle,system/sync-dnsdist-cert}.ts`; deleted 5 `core/pihole/*.ts` command modules + their 5 tests; tests: 5 new `tests/commands/users/`, `tests/core/pihole/{own-domains,clients}.test.ts`, `tests/commands/delegation.test.ts`, `tests/helpers.ts`; docs: `docs/ki/{core/01-shared-core,server/{02-profiles-and-filtering,05-monitoring-and-cli,06-conventions}}.md`, `docs/manual/02-reference.md`, `docs/plans/{decisions/2026-11-17-core-commands,roadmap}.md`, `docs/work-log.md`
-**Plan**: `.agents/plans/2026-11-18-step3-own-domains.md`
-**Git Context**: main @ a995a43 `implement core/commands split step 3`, pushed
+**Files Modified**: `commands/users/{add-account,del-account,set-quota}.ts` rewritten; new `core/accounts/lifecycle.ts`, `accountUsers` in `core/users/users.ts`; deleted `core/accounts/{add-account,set-quota,del-account}.ts` + their 3 tests; tests: `tests/helpers.ts` (`ACCTS_C3Z`+`delAcctRunner`), `delegation.test.ts`, new `tests/core/accounts/lifecycle.test.ts` + `tests/commands/users/{add-account,set-quota,del-account}.test.ts`; docs: `docs/ki/{core/01-shared-core,server/{02-profiles-and-filtering,05-monitoring-and-cli,06-conventions}}.md`, `docs/plans/{decisions/2026-11-17-core-commands,roadmap}.md`, `docs/work-log.md` (this entry)
+**Plan**: `.agents/plans/2026-11-18-step4-account-commands.md`
+**Git Context**: main @ ac3c128 `implement core/commands split step 4`, pushed
 
-**Verification Status**: Verified - No Issues (code: 1 low fixed, clean; docs: 2 low fixed, clean)
-**Pushed**: Yes (a995a43)
-**Deployed**: Yes (a995a43, owner-pasted deploy output)
+**Verification Status**: Verified - No Issues (code: 1 low fixed in the plan, clean)
+**Pushed**: Yes (ac3c128)
+**Deployed**: Yes (ac3c128, owner-pasted deploy output)
 **Status**: Done
 
 ## [2026-11-09 03:30] [nxd] [main] Open items: VPS move, opening the service, API ideas

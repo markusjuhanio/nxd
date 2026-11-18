@@ -260,7 +260,7 @@ The small duplicate fixes from both reports are folded in only where the step al
    - Fixes: hidden error #7 (`sync-pihole-clients` now exits non-zero with `N of M clients failed` when rows fail).
    - Fold: `errText` in `sync-pihole-clients.ts:23`; `requireUser` in `resolveOwnTarget`.
    - The SQL-vs-REST question (first report D3) stays out of scope.
-4. **Owner-only account commands.** `add-account`, `set-quota`, `del-account` (prompt moves out).
+4. **Owner-only account commands.** — **done** 2026-11-18, commit `implement core/commands split step 4`. `add-account`, `set-quota`, `del-account` (prompt moves out).
 5a. **Jobs and reports, `core/checks/*` — convert to the typed shape** (decision change 2026-11-18, Q1). Core returns the data, the command formats it; output stays byte-identical as for the other steps (the machine-read formats and every success text).
    - Commands: `check`, `details`, `why`, `check-ports`, `debug-user`, `debug-log`, `reset-logs`, and `file-check` — its logic is `core/checks/files.ts`, only its command file sits in `commands/system/`.
    - Hidden error #2 (folds the journalctl pipeline duplicates and the shared kernel-since argv, first #4 `checks/` sites — the `live.ts` follower merge is in 5b); check-ports exit 1 for "nothing dropped" becomes 0 (Q7).

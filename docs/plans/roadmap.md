@@ -8,13 +8,12 @@ Collected from `pre-vps-backlog.md`, `ts-core.md`, `b2b-readiness.md` (all retir
 
 **How to run** — a decision item: `/decision-report docs/plans/roadmap.md item N`; with Fusion use `/decision-report draft docs/plans/roadmap.md item N` (report to `.agents/reports/`, no review, no commit), then a SWE-2 Max session: `review .agents/reports/<file>, move it into place and commit`. An implementation step: `Plan from roadmap item N`.
 
-## 1. core/commands typed split — steps 4–5b
+## 1. core/commands typed split — steps 5a–5b
 
 **Model: SWE-2 Max.**
 
-Decision: `docs/plans/decisions/2026-11-17-core-commands.md` (option 2, widened 2026-11-18: all commands convert). Steps 0–3 done; remaining 4, 5a, 5b, one task each:
+Decision: `docs/plans/decisions/2026-11-17-core-commands.md` (option 2, widened 2026-11-18: all commands convert). Steps 0–4 done; remaining 5a, 5b, one task each:
 
-- **Step 4** — owner-only account commands: `add-account`, `set-quota`, `del-account` (prompt moves out).
 - **Step 5a** — jobs and reports, `core/checks/*`: `check`, `details`, `why`, `check-ports`, `debug-user`, `debug-log`, `reset-logs`, `file-check`; hidden error #2, check-ports exit change (Q7) and the fold list.
 - **Step 5b** — `core/system/*` and the rest: `backup-infra`, `backup-disk`, `build-public-page`, `public-page`, `live`, `ovh-dyn`, `public-stats`, `restore-test`, `safesearch-update`, `sync-dnsdist-cert`, `update-caddy`, `update-check`, `commands`, `trim-stats`; hidden errors #3 and #5.
 
@@ -45,7 +44,6 @@ Small fixes:
 
 - **#8 `execCode` copies in `deploy.ts`** — `server/deploy.ts:392-394` and `:785-788` re-type the `code ?? 128+signo` formula instead of importing `execCode` (or a `{code, signal}`-shaped variant). The `core/system/backup-disk.ts` copy folds into step 5b. (first report #3)
 - **#9 `awkG6` → `String(n)` for stats.json** — `core/pure/format.ts:126-150` emulates awk `%.6g`, losing precision above 6 digits (`1234567` → `1.23457e+06`); only callers are `core/system/public-stats.ts:55,60`. Changes a machine-read format pinned byte-identical by the core/commands decision (both forms parse identically in JS) — owner yes/no first. (first report #9)
-- **Delete throwaway test account `a9003ff`** on mini (`sudo del-account a9003ff`) — left over from step-2 "Test it yourself" (user `a9003ff_t2check` already deleted); `nxd` was at its user limit so the steps ran on a new account.
 
 Server-side items:
 
@@ -133,6 +131,6 @@ Decisions to take when the phase is reached (recommendation in short):
 - ts-core migration S-1…S14 (complete 2026-11-17; plan retired 2026-11-18 — git history); layout decision `docs/plans/decisions/2026-11-16-dns-folder-layout.md`.
 - `pre-vps-backlog.md` and `b2b-readiness.md` — fully merged here and retired 2026-11-18 (git history).
 - Server logging redesign — `docs/plans/decisions/2026-11-17-server-logging.md` (rsyslog writes `auth.log`, log2ram removed), done 2026-11-17; covered old backlog class A #1–#3.
-- core/commands split steps 0–3 — decision doc above (2026-11-17, 2026-11-18).
+- core/commands split steps 0–4 — decision doc above (2026-11-17, 2026-11-18).
 - deploy mode-only changes missed — fixed in S11 (`--itemize-changes`; old backlog #7).
 - Dropped by owner decision: journald ordering root-cause hunt; ovh-dyn "no successful update" warning (moot once DynHost goes); `u_`/`a_` own-domain levels (done 2026-11-05).
