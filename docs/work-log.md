@@ -1,4 +1,4 @@
-## [2026-11-17 22:21] [nxd] [main] server logging: rsyslog writes auth.log, save-admin-log + log2ram removed
+## [2026-11-18 00:13] [nxd] [main] server logging: rsyslog writes auth.log, save-admin-log + log2ram removed
 
 **Objective & Rationale**: Implement option 1 of `docs/plans/decisions/2026-11-17-server-logging.md`: rsyslog writes auth events straight to `/var/lib/admin-audit/auth.log` (closes the ~1 h admin-log loss at every reboot); the hourly `save-admin-log` archiver, `trim-caddy-log` and log2ram go away.
 
@@ -13,144 +13,31 @@
 - `check-all.ts`: status-file block replaced by the is-active probe; `Log space` row, `log-space` warn and `logSpacePct` dropped; new tests pin `Admin log · OK` on `active` and `rsyslog failed` + warn on `failed`.
 - `npm run check` green; `node --check` clean on every changed `.ts` and `server/deploy.ts`.
 - verify-changes round 1 → no findings; owner review then changed the design: drop-in `/etc/rsyslog.d/00-nxd.conf` instead of replacing the conffile (verified: u-u 2.12 holds packages needing a conffile prompt; Debian's `50unattended-upgrades` sets no `--force-confold`; stock `debian/rsyslog.conf` has `$IncludeConfig` before its rules; rsyslog `stop` halts per-message processing) and added plan test steps 25–31 (reboot test + day-later caps).
+- Steps 30–31 ran the same evening (owner-approved plan amendment): step 31 is already meaningful (stock rules write on every kernel/auth/syslog event; a reboot plus hours passed), step 30's `find` still catches pre-existing stale files; the roller's delete-on-age path closed by config instead — `roll_keep_for 24h` unchanged, no rsyslog/logrotate rule touches `/var/log/caddy`. Both pass.
 
 **Evidence**:
 - Verified: `npm run check` green — 355/355 tests, tsc/eslint/prettier clean (command output); `node --check` clean on the 10 changed/new `.ts` + `server/deploy.ts` (command output); stale-reference grep over code and current docs finds only allowed historical/provenance hits (grep output); change review report read this session.
-- Owner output on `mini` (steps 1–29): rsyslog installed/enabled, `deployed 005a806`, `rsyslogd -N1` clean, old units removed, journal shows `STOP is followed by unreachable statements` after the deploy restart (empirically confirms the drop-in kills all stock rules), `/var/lib/admin-audit/auth.log` fills live, `/var/log` back on disk (log2ram removed; `/var/hdd.log` turned out to be a **bind of the real /var/log** — plan amended: `findmnt`+umount before `rm -rf`), `file-check` re-baselined to 331 after two log2ram files left, marker `nxd reboot test` present in `auth.log` across a real reboot (gap closed), post-reboot `findmnt /var/log` empty, `check` all OK.
-- Unverified: steps 30–31 (day-later caps: no >24 h files in `/var/log/caddy`, no `syslog`/`kern.log`/`auth.log` in `/var/log`) — need a 24 h window, run ~2026-11-18 evening.
+- Owner output on `mini` (steps 1–31): rsyslog installed/enabled, `deployed 005a806`, `rsyslogd -N1` clean, old units removed, journal shows `STOP is followed by unreachable statements` after the deploy restart (empirically confirms the drop-in kills all stock rules), `/var/lib/admin-audit/auth.log` fills live, `/var/log` back on disk (log2ram removed; `/var/hdd.log` turned out to be a **bind of the real /var/log** — plan amended: `findmnt`+umount before `rm -rf`), `file-check` re-baselined to 331 after two log2ram files left, marker `nxd reboot test` present in `auth.log` across a real reboot (gap closed), post-reboot `findmnt /var/log` empty, `check` all OK, no >1440-min files in `/var/log/caddy` (step 30), no `syslog`/`kern.log`/`auth.log` in `/var/log` (step 31).
+- Unverified: Caddy's roller deleting a rotated file once it ages past 24 h — not observed (no file reached that age); closed by config: `roll_keep_for 24h` unchanged (`server/caddy/Caddyfile:30`), no rsyslog/logrotate rule touches `/var/log/caddy`.
 
 **Execution Rules**: unchanged.
 
 **Current Status / TODOs**:
 - [x] Implementation per plan; local checks green; change reviews #1–#2 no findings; work-log entry added
 - [x] Commit `005a806` (owner-approved message) + push
-- [x] Owner steps 1–29 on mini — all pass (see Evidence)
-- [ ] Owner: steps 30–31 (day-later caps, ~2026-11-18 evening)
-- [ ] Finalize
+- [x] Owner steps 1–31 on mini — all pass (see Evidence)
+- [x] Finalize
 
 **Blockers**: None
 
 **Files Modified**: `server/system/rsyslog-00-nxd.conf` (new), `server/{manifest,cron/nxd,system/logrotate-admin-audit}`, `server/systemd/save-admin-log.{service,timer}` (deleted), `core/{runtime/context.ts,checks/{check-all,machine,status}.ts,system/backup-infra.ts}`, `core/system/{save-admin-log,trim-caddy-log}.ts` (deleted), `commands/system/{save-admin-log,trim-caddy-log}.ts` (deleted), `tests/{helpers.ts,commands/delegation.test.ts,core/checks/{check-all,status}.test.ts}`, `tests/core/system/{save-admin-log,trim-caddy-log}.test.ts` (deleted), `docs/ki/{conventions.md,core/01-shared-core.md,server/{01,04,05,06}*}`, `docs/{legal-checklist.md,manual/{01,02,03,05,06}*,plans/{b2b-readiness,pre-vps-backlog}.md}`, `docs/work-log.md`
 **Plan**: `.agents/plans/2026-11-17-server-logging.md`
-**Git Context**: main @ 005a806 switch admin logging to rsyslog, pushed
+**Git Context**: main @ 005a806 switch admin logging to rsyslog, pushed; work-log finalize on top
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (005a806)
+**Pushed**: With this commit
 **Deployed**: Yes (mini, 005a806)
-**Status**: In progress
-
-## [2026-11-13 21:30] [nxd] [main] agent-setup: keep review output out of chat
-
-**Objective & Rationale**: Owner-approved fix: the main agent still pasted the reviewer's/verifier's report output into chat before HANDOFF. Added the rule to `skills/reviewer/SKILL.md` step 5 and `skills/verify-changes/SKILL.md` (the "link the owner to its report" bullet): chat gets only HANDOFF's one-line Review and the link.
-
-**Implementation Plan Summary**:
-- Direct mode (docs/*.md only). The sentence inserted verbatim at the two named spots; in verify-changes the run-on sentence was split around it.
-
-**Walkthrough Summary**:
-- reviewer step 5: rule sits between the LINKS clause and "Do not argue with a finding".
-- verify-changes "Run it independently" bullet: rule sits right after the report-link sentence; "run the `save-progress` skill" continues as the next sentence.
-- Review (reviewer skill, 1 round, independent subagent): no issues found.
-
-**Evidence**:
-- Verified: sentence added character-for-character at both spots — file read + `git diff` this session; commit `2c26514` — `git log`/`git status` output; review report `.agents/reports/review-2026-11-13-no-chat-review-output.md`.
-- Unverified: the rule's effect on future sessions — applies from the next session that reads the skills.
-
-**Execution Rules**: unchanged.
-
-**Current Status / TODOs**:
-- [x] Edits + review + commit `2c26514` (agent-setup, owner-approved message)
-- [ ] Push agent-setup `2c26514` on owner OK
-- [ ] Work-log commit (nxd) on owner OK
-
-**Blockers**: None
-
-**Files Modified**: agent-setup — `skills/reviewer/SKILL.md`, `skills/verify-changes/SKILL.md`; nxd — `docs/work-log.md`
-**Plan**: None
-**Git Context**: agent-setup `2c26514` keep review output out of chat; handoff gets review line + link (main, ahead 1, not pushed); nxd work-log pending commit
-
-**Verification Status**: Verified - reviewer skill, 1 round, no issues
-**Pushed**: No (agent-setup `2c26514` ahead of origin; nxd clean)
-**Deployed**: Not needed
-**Status**: In progress
-
-## [2026-11-13 13:20] [nxd] [main] S0: TS core skeleton (Mac)
-
-**Objective & Rationale**: S0 of the dns/ TypeScript migration (docs/plans/ts-core.md): Mac-only repo setup + shared core skeleton — Node 26 type stripping, core/pure ports, core/exec.ts, tests. No dns/ or server changes, no deploy.
-
-**Implementation Plan Summary**:
-- Plan: `plans/2026-11-13-s0-ts-core.md` (check-plan.sh → plan ok; owner approved with 3 exec.ts additions: no hidden output cap, clean process.env, basename+-c guard — later hardened per owner to any-shell argv[0] + `allowShell`).
-- exec.ts API contract committed to `docs/plans/ts-core.md` → exec.ts API (durable spec every later step copies).
-
-**Walkthrough Summary**:
-- Repo setup: `.node-version` (26), `package.json` (type module, engines 26.x, devDeps typescript+@types/node only), `package-lock.json`, `tsconfig.json` (strict, nodenext, noEmit).
-- `core/pure`: validate.ts, model.ts, format.ts — bash ports with `<commit>:path:line` citations; `core/exec.ts` (run/pipe/stream + ExecError), `core/node.ts` (NODE_MAJOR=26).
-- `tests/`: 41 node:test cases, fake Runner injection, no real programs.
-- Docs: new `docs/ki/core/` domain, conventions.md, ki/README.md, api-v1.md (api-ctl.ts), ts-core.md facts + exec.ts API section, `docs/manual/06-technologies.md` Finnish `core/` section.
-- Owner mid-task additions: shell guard hardened (any shell argv[0] of 9 lowercased basenames rejected unless `allowShell: true` — pre-S11 `deploy.sh` rollback only); Finnish wording fixes in owner docs.
-
-**Evidence**:
-- Verified: `npx tsc --noEmit` clean; `node --test` 41/41 (owner re-ran and pasted output); `node --check` all core `.ts`; `.ts`/`.mts`/symlink+shebang execution; `npm ci` devDeps only, 0 vulns; fnm node v26.13.1.
-- Verified (verifiers, temp copies): same checks + live real-spawn guard tests (9 shells, `allowShell`, `env` wrap); 60 commit-pinned citations spot-checked via `git show`.
-- Found: `/usr/bin/node` absent on the Mac (fnm) → entry shebang is `#!/usr/bin/env node` (ts-core.md).
-- Unverified: the 3 mini checks (bindings, `apt-cache policy nodejs`, `sudo -V`) — owner items feeding S1a+.
-
-**Execution Rules**: unchanged — each migration step is its own Planned task.
-
-**Current Status / TODOs**:
-- [x] S0 implemented; local checks green; 4 verify-changes rounds (last: no issues)
-- [x] Owner: reviewed diff, approved commit `57dbce9`, pushed; re-ran `node --test` → 41/41
-- [ ] Next: S1a (Node on server via NodeSource apt) as its own Planned task — needs the 3 mini checks
-
-**Blockers**: None for S0 (done); S1a needs the mini checks
-
-**Files Modified**: .node-version, package.json, package-lock.json, tsconfig.json, core/{exec,node}.ts, core/pure/{validate,model,format}.ts, tests/core/**, docs/ki/core/{README,01-shared-core}.md, docs/ki/{README,conventions}.md, docs/plans/{api-v1,ts-core}.md, docs/manual/06-technologies.md
-**Plan**: plans/2026-11-13-s0-ts-core.md
-**Git Context**: main @ 57dbce9 add ts core skeleton, pushed
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (57dbce9)
-**Deployed**: Not needed
-**Status**: In progress
-
-## [2026-11-13 10:05] [nxd] [main] Plan: dns/ in TypeScript with shared core
-
-**Objective & Rationale**: Owner wants all dns/ code in TypeScript run by Node (no bash left), with a shared core ready before the API and web clients; Node required on server and Mac.
-
-**Implementation Plan Summary**:
-- Plan: `docs/plans/ts-core.md` (roadmap like `api-v1.md`): inventory of all 64 shell files with TS targets, core layout, Node install/pin (server, Mac, fresh machine, restore), deploy/backup/restore without bash, execFile-only rule, tests (`node --test`, `tsc --noEmit`), 21 owner questions.
-- Migration S0–S12: one commit + one `deploy` per step on `main`; bash originals stay on the server until S12 for rollback; each step is its own Planned task.
-
-**Walkthrough Summary**:
-- Read every script, `deploy.sh`, manifest, links, cron, systemd units; Node facts from nodejs.org (2026-11-13).
-- Found, not fixed: deploy never deletes removed files or stale links (`deploy.sh:76,120-123`); backup lacks apt sources/prefs/keyrings (`backup-infra.sh:23-31`); Pi-hole API password in `jq` argv (`why.sh:33`, `pihole-client.sh:15`); `check`/`details`/`live`/`public-page` not in `dns/links`; KI 05:81 says collect-evidence is never deployed, but `dns/manifest:2` deploys it.
-- reviewer: 6 rounds, all findings applied (update-caddy step, S1 split into apt-only S1a + checks S1b, S4 split per job, core modules land with their first command).
-
-**Evidence**:
-- Verified: script inventory and line citations — files read this session; 64 files / 2,573 lines — `ls`, `wc -l`; Node 26/24/22 LTS, type stripping stable since v24.12.0 — nodejs.org fetch; `node:sqlite` 1.2 release candidate — `sqlite.json`.
-- Unverified: server bindings of check/details/live/public-page — `ssh mini 'type check details live public-page'`; Debian nodejs version — `apt-cache policy nodejs`; NODE_OPTIONS dropped by sudo — `sudo sudo -V`; NodeSource repo details, Node EOL dates, `node --check`/`--test` on `.ts` — plan "Unsure" list.
-
-**Execution Rules**: Each migration step is a separate Planned task (own `plans/` file, `check-plan.sh`, `verify-changes`, owner-approved commit, one `deploy`); no step starts before its questions are answered.
-
-**Current Status / TODOs**:
-- [x] Plan written and reviewed (`docs/plans/ts-core.md`)
-- [ ] Owner: run the 3 read-only checks on mini (bindings, `apt-cache policy nodejs`, `sudo -V`)
-- [x] Owner answered Q1–Q21: all recommendations; Q6 → fnm + `.node-version` on the Mac, Q19 → apt dirs into backup before S0
-- [x] Commit the plan (`2279094`, pushed)
-- [x] Pre-S0 bash task: apt dirs into the backup list (Q19) — `2c256ef`, owner-verified (restore-test 24/0, dirs `present`)
-- [x] Pre-S0 bash task: Pi-hole API password out of argv — `18e915f`, owner-verified (deploy + `why` OK)
-- [x] S0 (Mac only): TS core skeleton — `57dbce9`, pushed, owner-verified (`node --test` 41/41)
-- [ ] Next: S1a (Node on server via NodeSource apt) as its own Planned task — needs the 3 mini checks above
-
-**Blockers**: Owner checks on mini
-
-**Files Modified**: docs/plans/ts-core.md, docs/work-log.md
-**Plan**: docs/plans/ts-core.md
-**Git Context**: main @ 18e915f keep pihole api password out of argv, pushed
-
-**Verification Status**: N/A
-**Pushed**: Yes (18e915f)
-**Deployed**: Not needed
-**Status**: In progress
+**Status**: Done
 
 ## [2026-11-09 03:30] [nxd] [main] Open items: VPS move, opening the service, API ideas
 
