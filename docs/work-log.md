@@ -23,17 +23,17 @@
 **Current Status / TODOs**:
 - [x] Implementation per plan; local checks green; change reviews #1–#2 done (2 low fixed, 1 low deferred to commit)
 - [x] Docs synced: `docs/ki/core/01-shared-core.md`, `docs/ki/server/06-conventions.md`, decision doc step 1 marked done; no owner-manual changes needed (nothing documents the error stream or octal quirk)
-- [ ] Commit (subject to be approved; append it to the decision doc's step-1 done line in the same commit)
-- [ ] Optional owner check on `mini`: side-by-side `diff` of old vs new output for the six commands
+- [x] Commit `315cf29` (subject approved; appended to the decision doc's step-1 done line in the same commit) + push
+- [ ] Optional owner check on `mini`: deploy + side-by-side `diff` of old vs new output for the six commands
 
 **Blockers**: None
 
 **Files Modified**: `commands/users/{show-users,show-user,show-profile,show-account,show-accounts,usage}.ts`, `core/users/users.ts`, `core/accounts/accounts.ts`, `core/profiles/profiles.ts` (new), `core/dnsdist/{usage,stats,ratelimit}.ts`, `core/pure/format.ts`, `core/{users,accounts}/show-*.ts` (5 deleted), `tests/commands/users/*.test.ts` (6 new + delegation), `tests/core/{users/users,accounts/accounts,dnsdist/usage,profiles/profiles,pure/format}.test.ts`, deleted 5 `tests/core/**/show-*.test.ts`, `docs/ki/{core/01-shared-core,server/06-conventions}.md`, `docs/plans/decisions/2026-11-17-core-commands.md`, `docs/work-log.md`
 **Plan**: `.agents/plans/2026-11-18-step1-read-side.md`
-**Git Context**: main @ f7b87e3 (server-logging finalize on top); this change uncommitted
+**Git Context**: main @ 315cf29 `implement core/commands split step 1`, pushed
 
-**Verification Status**: Verified - No Issues (2 low fixed; 1 low = commit subject, resolves at commit)
-**Pushed**: No
+**Verification Status**: Verified - No Issues (2 low fixed; 1 low = commit subject, resolved in 315cf29)
+**Pushed**: Yes (315cf29)
 **Deployed**: No
 **Status**: In progress
 
