@@ -6,7 +6,7 @@ Collected from `pre-vps-backlog.md`, `ts-core.md`, `b2b-readiness.md` (all retir
 
 **Model tags** (owner-set 2026-11-18): **Fusion (Opus 5.5 High + SWE-2 Max sidekick)** runs the decision reports that shape the data or the API (items 2–3), the final base check (4b) and the pre-move infra scan (item 7) — Fusion only writes its report to `.agents/reports/`, then a SWE-2 Max session reviews it, moves it into place and commits. **SWE-2 Max** runs everything else, including implementation steps and the smaller decisions in item 4.
 
-**How to run** — a decision item: `/decision-report docs/plans/roadmap.md item N`; with Fusion that session writes the report to `.agents/reports/` only (no review, no commit), then a SWE-2 Max session: `review .agents/reports/<file>, move it into place and commit`. An implementation step: `Plan from roadmap item N`.
+**How to run** — a decision item: `/decision-report docs/plans/roadmap.md item N`; with Fusion use `/decision-report draft docs/plans/roadmap.md item N` (report to `.agents/reports/`, no review, no commit), then a SWE-2 Max session: `review .agents/reports/<file>, move it into place and commit`. An implementation step: `Plan from roadmap item N`.
 
 ## 1. core/commands typed split — steps 2–5b
 
