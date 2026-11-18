@@ -1,4 +1,4 @@
-## [2026-11-18 17:46] [nxd] [main] core/commands split step 2: write side typed (users, profiles)
+## [2026-11-18 17:58] [nxd] [main] core/commands split step 2: write side typed (users, profiles)
 
 **Objective & Rationale**: Step 2 of `docs/plans/decisions/2026-11-17-core-commands.md`: the eleven users/profiles write commands become real command mains calling typed lifecycle functions — data out, `NxdError`/`ExecError` on failure — so API phases 2–4 can reuse them. Output preserved except the approved deltas (add-user failure propagation, del-user `confirm` + stderr moves, rate-limit/update-all-profiles exit codes, `randomBytes` for `openssl rand`).
 
@@ -15,29 +15,31 @@
 - verify #2: 4 low — `stopped.cause` plan text corrected (printing preserves bash parity), rotate update-lines ordering fixed via `onRendered`, `deleteUser` frozen-list param, `updatedProfileLines` doc omission.
 - verify #3: 3 low — `deleteUser` `deleted` lines on late failure (fixed via `onDeleted`), stale `openssl rand` claims in KI `02` + owner manual `02-reference.md` (Finnish sentence reworded), misleading `addUser` comment.
 - verify #4: no findings. `npm run check` green at the end: tsc/eslint/prettier clean, 385/385 tests.
+- Committed `990cd6a`, pushed, deployed on mini; owner ran all 10 "Test it yourself" steps on `990cd6a` — all passed (steps run on throwaway account `a9003ff`/`a9003ff_t2check` since `nxd` was at its user limit; account cleanup left to owner).
 
 **Evidence**:
 - Verified: `npm run check` — 385/385 tests pass, tsc/eslint/prettier clean (command output, repeated); all four verifier reports read (`6`, `4 low`, `3 low`, `no findings`); output parity pinned by command tests asserting exact stdout/stderr/exit vs the bash texts.
-- Unverified: live output on mini — plan's "Test it yourself" steps pending owner run after deploy.
+- Verified: deploy on mini — owner-pasted output `deployed 990cd6a` + `check` all-green after deploy (owner confirmation).
+- Verified: mini "Test it yourself" — 10/10 pass per owner-pasted output: add-user 4-line block + limit + show links; rotate-doh-path update/cert/rotated lines; set-stats off+on lines; del-user EOF silent, `n` → `cancelled`, `y` → both deleted lines; rate-limit shows no user row; `del-user ghost_x 2>/dev/null` prints nothing; update-all-profiles re-rendered 8 profiles.
 
 **Execution Rules**: unchanged.
 
 **Current Status / TODOs**:
 - [x] Implementation per approved plan; `npm run check` green; change reviews #1–#4 done (6+4+3 findings fixed, #4 clean)
 - [x] Docs synced: KI `01-shared-core`/`02`/`05`/`06`, owner manual `02-reference.md` (one Finnish sentence reworded), plan delta list completed
-- [ ] Commit + push (create-commit-msg approval)
-- [ ] Deploy on mini + owner's "Test it yourself" steps from the plan
+- [x] Commit `990cd6a` + push; decision doc step 2 marked done
+- [x] Deploy `990cd6a` on mini + owner's 10 "Test it yourself" steps — all passed
 
 **Blockers**: None
 
-**Files Modified**: `commands/users/` 11 mains (add-profile, add-user, del-profile, del-user, rate-limit, rotate-doh-path, rotate-dot-name, rotate-download-path, set-stats, update-all-profiles, update-profile); `core/` new `profiles/lifecycle.ts` + `users/lifecycle.ts`, modified `accounts/{add,del}-account.ts`, `dnsdist/limits.ts`, `profiles/mobileconfig.ts`, `pure/format.ts`, `runtime/context.ts`; deleted `core/{users,profiles,dnsdist}/` 11 old command modules + their 11 tests; tests: 11 new `tests/commands/users/`, 2 new `tests/core/{profiles,users}/lifecycle.test.ts`, `tests/commands/delegation.test.ts`, `tests/core/{accounts/del-account,dnsdist/limits}.test.ts`, `tests/helpers.ts`; docs: `docs/ki/{core/01-shared-core,server/{02-profiles-and-filtering,05-monitoring-and-cli,06-conventions}}.md`, `docs/manual/02-reference.md`, `.gitignore`
+**Files Modified**: `commands/users/` 11 mains (add-profile, add-user, del-profile, del-user, rate-limit, rotate-doh-path, rotate-dot-name, rotate-download-path, set-stats, update-all-profiles, update-profile); `core/` new `profiles/lifecycle.ts` + `users/lifecycle.ts`, modified `accounts/{add,del}-account.ts`, `dnsdist/limits.ts`, `profiles/mobileconfig.ts`, `pure/format.ts`, `runtime/context.ts`; deleted `core/{users,profiles,dnsdist}/` 11 old command modules + their 11 tests; tests: 11 new `tests/commands/users/`, 2 new `tests/core/{profiles,users}/lifecycle.test.ts`, `tests/commands/delegation.test.ts`, `tests/core/{accounts/del-account,dnsdist/limits}.test.ts`, `tests/helpers.ts`; docs: `docs/ki/{core/01-shared-core,server/{02-profiles-and-filtering,05-monitoring-and-cli,06-conventions}}.md`, `docs/manual/02-reference.md`, `docs/plans/{decisions/2026-11-17-core-commands,roadmap}.md`, `docs/work-log.md`, `.gitignore`
 **Plan**: `.agents/plans/2026-11-18-step2-write-side.md`
-**Git Context**: main @ a1a0dda `log step 1 mini check progress`, pushed (uncommitted work tree)
+**Git Context**: main @ 990cd6a `implement core/commands split step 2`, pushed
 
 **Verification Status**: Verified - No Issues (4 rounds; 13 findings fixed, final round clean)
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (990cd6a)
+**Deployed**: Yes (990cd6a, owner-pasted deploy output)
+**Status**: Done
 
 ## [2026-11-18 14:03] [nxd] [main] core/commands split step 1: read side typed (users, accounts, usage)
 

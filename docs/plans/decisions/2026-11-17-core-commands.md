@@ -249,7 +249,7 @@ The small duplicate fixes from both reports are folded in only where the step al
 1. **Read side for API phase 1: users, accounts, usage.** — **done** 2026-11-18, commit `implement core/commands split step 1`.
    - Commands: `show-users`, `show-user`, `show-profile` (install view data), `show-account`, `show-accounts`, `usage`.
    - Fold: a `requireUser` helper next to `resolveUser` (first report #13, 2nd bullet); one "collect `key="…"` values" helper next to `luaField` (first #13, 3rd bullet: `show-user.ts:46`, `accountRowStats`); `awkNum` once in `core/pure/format.ts` for `stats.ts`/`ratelimit.ts` (first #1, second #8) — same file, so collapse `fmt`'s sed-loop into one regex too (first #8); drop octal days (second #10, first D4) if Q3 = yes.
-2. **Write side for users and profiles: API phase 4, part 1.**
+2. **Write side for users and profiles: API phase 4, part 1.** — **done** 2026-11-18, commit `implement core/commands split step 2`.
    - Commands: `add-profile`, `add-user`, `del-profile`, `del-user`, `rotate-doh-path`, `rotate-dot-name`, `rotate-download-path`, `set-stats`, `update-profile`, `update-all-profiles`, `rate-limit`.
    - Prompts move to the commands.
    - The new profile functions land in `core/profiles/` (naming rule 1).
