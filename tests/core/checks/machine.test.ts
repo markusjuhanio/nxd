@@ -12,7 +12,6 @@ import {
   dfUsedSize,
   loadAvg,
   parseDu,
-  parseFree,
   parseMeminfo,
   parseSensorsCore0,
   parseSmartctl,
@@ -32,25 +31,32 @@ void test('parseMeminfo', () => {
     'Cached:          4096000 kB',
     'SwapCached:            0 kB',
     'SReclaimable:    1024000 kB',
+    'SwapTotal:       2097152 kB',
+    'SwapFree:        1994752 kB',
   ].join('\n');
-  // (16384000-1024000-512000-4096000-1024000)/1024 = 9500, total 16000
-  assert.deepEqual(parseMeminfo(text), { totalMb: 16000, usedMb: 9500 });
-  // missing fields read as 0 like unset awk vars
+  // (16384000-1024000-512000-4096000-1024000)/1024 = 9500, total 16000;
+  // available 8000, swap used (2097152-1994752)/1024 = 100
+  assert.deepEqual(parseMeminfo(text), {
+    memAvailMb: 8000,
+    swapUsedMb: 100,
+    totalMb: 16000,
+    usedMb: 9500,
+  });
+  // missing used-fields read as 0 like unset awk vars; missing
+  // MemAvailable/SwapTotal → null (the free-row-missing case)
   assert.deepEqual(parseMeminfo('MemTotal: 102400 kB\n'), {
+    memAvailMb: null,
+    swapUsedMb: null,
     totalMb: 100,
     usedMb: 100,
   });
-});
-
-void test('parseFree NaN on missing rows', () => {
-  const full =
-    '              total        used        free      shared  buff/cache   available\nMem:           15987        5200        1000         200        9787        8192\nSwap:           2047         100        1947\n';
-  assert.deepEqual(parseFree(full), { memAvail: 8192, swapUsed: 100 });
-  // no Mem:/Swap: row → NaN; a missing field awkNum('') → 0 (the entries
-  // map NaN to the bash ''-test behavior, 0 flows through as a number)
-  assert.ok(Number.isNaN(parseFree('').memAvail));
-  assert.ok(Number.isNaN(parseFree('').swapUsed));
-  assert.equal(parseFree('Mem: 1 2 3\n').memAvail, 0);
+  // empty file → zeros + nulls
+  assert.deepEqual(parseMeminfo(''), {
+    memAvailMb: null,
+    swapUsedMb: null,
+    totalMb: 0,
+    usedMb: 0,
+  });
 });
 
 void test('dfTailNumber / dfUsedSize', () => {

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/users/update-profile.ts';
+import { certEnddate } from '../../../core/checks/probes.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
@@ -18,8 +19,8 @@ import {
   makeRunner,
   outText,
   profileRunner,
+  seedAcmeCert,
   X509_DATE,
-  X509_STDOUT,
 } from '../../helpers.ts';
 
 const argValue = (argv: string[], name: string): string | undefined =>
@@ -27,6 +28,7 @@ const argValue = (argv: string[], name: string): string | undefined =>
 
 void test('update-profile kids happy path', async () => {
   const { ctx } = fixtureCtx();
+  seedAcmeCert(ctx); // certEnddate reads a real PEM now
   const { calls, runner } = profileRunner();
   ctx.runner = runner;
   const { err, io, out } = makeIo();
@@ -44,7 +46,7 @@ void test('update-profile kids happy path', async () => {
     'utf8',
   );
   assert.equal(state.split('\n').length, 3);
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 3); // smime + install -d + install file
   const cert = join(ctx.caddyAcmeDir, 'example.com');
   const crt = join(cert, 'example.com.crt');
   const smime = calls[0].argv;
@@ -87,15 +89,9 @@ void test('update-profile kids happy path', async () => {
     calls[2].argv[8],
     join(ctx.profileRoot, 'd2', 'nxd_doh.mobileconfig'),
   );
-  // :83 — the cert-date probe via certEnddate
-  assert.deepEqual(calls[3].argv, [
-    bin.openssl,
-    'x509',
-    '-in',
-    crt,
-    '-noout',
-    '-enddate',
-  ]);
+  // :83 — the cert date comes from certEnddate(crt) in-process: the
+  // seeded PEM's validTo printed like `openssl x509 -enddate` did
+  assert.equal(certEnddate(crt), X509_DATE);
 });
 
 void test('update-profile usage and name errors', async () => {
@@ -160,8 +156,7 @@ void test('update-profile install -d failure stops before file install', async (
   const { ctx } = fixtureCtx();
   const { calls, runner } = makeRunner({
     [bin.install]: (argv) => (argv.includes('-d') ? { code: 1 } : {}),
-    [bin.openssl]: (argv) =>
-      argv[1] === 'x509' ? { stdout: X509_STDOUT } : {},
+    [bin.openssl]: () => ({}),
   });
   ctx.runner = runner;
   const { io, out } = makeIo();
@@ -171,16 +166,16 @@ void test('update-profile install -d failure stops before file install', async (
   assert.equal(calls.length, 2); // smime + install -d
 });
 
-void test('update-profile cert probe failure still prints empty date', async () => {
-  const { ctx } = fixtureCtx();
+void test('update-profile missing cert file prints empty date', async () => {
+  const { ctx } = fixtureCtx(); // no seedAcmeCert → the crt read fails
   const { runner } = makeRunner({
     [bin.install]: () => ({}),
-    [bin.openssl]: (argv) => (argv[1] === 'x509' ? { code: 1 } : {}),
+    [bin.openssl]: () => ({}),
   });
   ctx.runner = runner;
   const { io, out } = makeIo();
-  // :83 — the $(openssl x509 …) failure is masked by echo; certEnddate
-  // returns '' the same way
+  // :83 — the $(openssl x509 …) failure was masked by echo; certEnddate
+  // returns '' the same way for an unreadable file
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
   assert.equal(
     outText(out),

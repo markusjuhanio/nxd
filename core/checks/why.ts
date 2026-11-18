@@ -1,21 +1,18 @@
 // why.ts — explains a profile's answer for a domain (ports why.sh;
 // set -e): own rules and blocklists from the Pi-hole API (only the
 // profile's groups), SafeSearch, and the live answer through Caddy and
-// dnsdist (DoT).
-import type { PiFetch } from '../pihole/api.ts';
-import type { Io } from '../runtime/cli.ts';
+// dnsdist (DoT). getWhy returns the typed answer; the command prints the
+// rows (why.sh:65-74) verbatim.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { piApi } from '../pihole/api.ts';
 import { piholeQuery } from '../pihole/db.ts';
-import { padRight } from '../pure/format.ts';
 import { validDomain, validName } from '../pure/validate.ts';
 import { bin } from '../runtime/bin.ts';
+import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { luaField, parseUsersLua, resolveUser } from '../users/users.ts';
-
-const USAGE = 'usage: why <user> <profile> <domain>';
 
 // The search payload why.sh:38 fetches — only the two arrays the four
 // pick() selects read (everything else ignored).
@@ -92,55 +89,54 @@ const addressBase = (address: unknown): string => {
   return parts.length > 1 ? parts[parts.length - 1] : parts[0];
 };
 
-// piFetch is the Pi-hole REST client (add-profile.ts deps pattern).
-export interface WhyDeps {
-  piFetch?: PiFetch;
+export interface WhyData {
+  answer: string;
+  dom: string;
+  gnames: string;
+  listAllow: string;
+  lists: string;
+  ownAllow: string;
+  ownDeny: string;
+  prof: string;
+  reason: string;
+  safesearch: string;
+  usr: string;
 }
 
-export const why = async (
+export const getWhy = async (
   ctx: ServerContext,
-  args: string[],
-  io: Io,
-  deps: WhyDeps = {},
-): Promise<number> => {
-  // why.sh:11-12 — ${1:?}/…/:? each arg must be present and non-empty
-  if (args.length < 3 || args[0] === '' || args[1] === '' || args[2] === '') {
-    io.err.write(`${USAGE}\n`);
-    return 1;
-  }
+  spec: { domain: string; profile: string; user: string },
+): Promise<WhyData> => {
   const usersText = readIfExists(ctx.usersLua) ?? '';
-  const resolved = resolveUser(parseUsersLua(usersText), args[0]);
+  // why.sh:14 — resolveUser only; unknown names fall through to the row
+  // lookup's 'profile not found' (no user="…" existence check).
+  const resolved = resolveUser(parseUsersLua(usersText), spec.user);
   if (!resolved.ok) {
-    io.err.write(`${resolved.message}\n`);
-    return 1;
+    throw new NxdError('invalid', resolved.message);
   }
   const usr = resolved.user;
-  const prof = args[1];
+  const prof = spec.profile;
   if (!validName(prof)) {
-    io.err.write(`invalid name: ${prof}\n`);
-    return 1;
+    throw new NxdError('invalid', `invalid name: ${prof}`);
   }
   // why.sh:16-17 — lowercase, strip one trailing dot, then the domain re
-  const dom = args[2].toLowerCase().replace(/\.$/, '');
+  const dom = spec.domain.toLowerCase().replace(/\.$/, '');
   if (!validDomain(dom)) {
-    io.err.write(`invalid domain: ${dom}\n`);
-    return 1;
+    throw new NxdError('invalid', `invalid domain: ${dom}`);
   }
   // why.sh:18-19 — the users.lua row for this user+profile pair
   const row = usersText
     .split('\n')
     .find((l) => l.includes(`user="${usr}", profile="${prof}"`));
   if (row === undefined) {
-    io.err.write(`profile not found: ${usr}/${prof}\n`);
-    return 1;
+    throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
   }
   // why.sh:21-22 — ecs minus the /32 suffix must be a bare IPv4
   const ecs = luaField(row, 'ecs');
   const ip = ecs.replace(/\/32$/, '');
   const sni = luaField(row, 'sni');
   if (!/^[0-9.]+$/.test(ip)) {
-    io.err.write(`bad ECS address for ${usr}/${prof}\n`);
-    return 1;
+    throw new NxdError('invalid', `bad ECS address for ${usr}/${prof}`);
   }
 
   // why.sh:26-28 — the profile's Pi-hole groups (no client row → Default)
@@ -163,7 +159,7 @@ export const why = async (
 
   // why.sh:31-45 — own rules + blocklists matching the domain, limited
   // to the profile's groups; the API session closes like the EXIT trap.
-  const api = piApi(ctx, deps.piFetch ?? fetch);
+  const api = piApi(ctx, ctx.piFetch ?? fetch);
   let search: SearchResult | null;
   try {
     search = (await api.search(dom)) as SearchResult | null;
@@ -279,20 +275,17 @@ export const why = async (
         : 'allowed (no rule matches)';
   }
 
-  // why.sh:65-74 — the row format verbatim
-  const rowOut = (label: string, value: string) => {
-    io.out.write(`  ${padRight(label, 10)} · ${value}\n`);
+  return {
+    answer,
+    dom,
+    gnames,
+    listAllow,
+    lists,
+    ownAllow,
+    ownDeny,
+    prof,
+    reason,
+    safesearch: ss,
+    usr,
   };
-  io.out.write(`why ${usr}/${prof} ${dom}\n`);
-  rowOut('group', gnames);
-  rowOut('own allow', ownAllow);
-  rowOut('own deny', ownDeny);
-  rowOut('lists', lists);
-  if (listAllow !== '-') {
-    rowOut('list allow', listAllow);
-  }
-  rowOut('safesearch', ss);
-  rowOut('answer', answer);
-  rowOut('reason', reason);
-  return 0;
 };

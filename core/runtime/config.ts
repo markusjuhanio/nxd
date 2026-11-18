@@ -2,6 +2,18 @@
 // (DOMAIN=...), /etc/ovh-dynhost.env and /etc/caddy/ovh.env; the subset
 // below covers what those files use.
 
+// sed -n 's/^KEY=//p' — every matching line's remainder, newline-joined
+// like $( ) output (no trailing newline). Shared by the KEY= status-file
+// readers (checks/probes.ts, checks/status.ts; update-check.ts keeps its own
+// copy until step 5b).
+export const sedValues = (text: string, key: string): string => {
+  const re = new RegExp(`^${key}=(.*)$`, 'gm');
+  return [...text.matchAll(re)]
+    .map((m) => m[1])
+    .join('\n')
+    .replace(/\n+$/, '');
+};
+
 export const parseEnvFile = (
   text: string,
 ): Record<string, string | undefined> => {

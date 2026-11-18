@@ -9,25 +9,10 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { compareVersion, fmtF } from '../pure/format.ts';
+import { awkNum, fmtF, sortNumDesc } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
-
-// awk numeric coercion of a field: leading numeric prefix, else 0.
-const awkNum = (s: string): number => {
-  const m =
-    /^[ \t]*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)/.exec(s);
-  return m ? Number(m[1]) : 0;
-};
-
-// sort -rn on "num rest" lines: numeric desc on the leading number, ties
-// fall to the last-resort whole-line compare which honors -r (desc).
-const sortNumDesc = (rows: { line: string; num: number }[]): void => {
-  rows.sort(
-    (a, b) => b.num - a.num || (a.line < b.line ? 1 : a.line > b.line ? -1 : 0),
-  );
-};
 
 // ---------- self pids ----------
 
@@ -58,13 +43,23 @@ export const ownPidChain = (): Set<number> => {
 
 // ---------- /proc files ----------
 
-// check-all.sh:44 — awk '%d/%dMB' of (t-f-b-c-s)/1024 and t/1024 over
-// MemTotal/MemFree/Buffers/Cached/SReclaimable. Missing fields are 0
-// (unset awk vars).
+// check-all.sh:43-44 — meminfo covers the whole memory picture: used/total
+// like awk '%d/%dMB' of (t-f-b-c-s)/1024 and t/1024 over MemTotal/MemFree/
+// Buffers/Cached/SReclaimable (missing fields are 0 like unset awk vars),
+// plus the two fields free -m gave: available = MemAvailable and
+// swap used = SwapTotal-SwapFree — free reads the same /proc file and its
+// fixed-unit output truncates kB→MB like Math.trunc. Missing MemAvailable/
+// SwapTotal → null, mirroring the `[ -lt N ]` error→false of an absent
+// free row (NOT the unset-var 0 — the consumers' tests must stay false).
 export const parseMeminfo = (
   text: string,
-): { totalMb: number; usedMb: number } => {
-  const v: Record<string, number> = {};
+): {
+  memAvailMb: number | null;
+  swapUsedMb: number | null;
+  totalMb: number;
+  usedMb: number;
+} => {
+  const v: Partial<Record<string, number>> = {};
   for (const line of text.split('\n')) {
     const m = /^(\w+):\s*(\d+)/.exec(line);
     if (m !== null) {
@@ -79,6 +74,14 @@ export const parseMeminfo = (
     (v['Cached'] ?? 0) -
     (v['SReclaimable'] ?? 0);
   return {
+    memAvailMb:
+      v['MemAvailable'] === undefined
+        ? null
+        : Math.trunc(v['MemAvailable'] / 1024),
+    swapUsedMb:
+      v['SwapTotal'] === undefined
+        ? null
+        : Math.trunc((v['SwapTotal'] - (v['SwapFree'] ?? 0)) / 1024),
     totalMb: Math.trunc(t / 1024),
     usedMb: Math.trunc(used / 1024),
   };
@@ -86,7 +89,7 @@ export const parseMeminfo = (
 
 export const memInfo = (
   path = '/proc/meminfo',
-): { totalMb: number; usedMb: number } => {
+): ReturnType<typeof parseMeminfo> => {
   return parseMeminfo(readIfExists(path) ?? '');
 };
 
@@ -148,7 +151,11 @@ export const cpuIdlePct = (
   } catch {
     return 'n/a';
   }
-  const states = names.filter((n) => /^state/.test(n)).sort(compareVersion);
+  // stateN directories sort numerically on N (compareVersion did the same
+  // for these names — the digit suffix is all that varies)
+  const states = names
+    .filter((n) => /^state\d+$/.test(n))
+    .sort((a, b) => Number(a.slice(5)) - Number(b.slice(5)));
   const last = states.at(-1);
   if (last === undefined) {
     return 'n/a';
@@ -259,35 +266,6 @@ export const dfText = async (
         allowFail: true,
         runner: ctx.runner,
       })
-    ).stdout;
-  } catch {
-    return '';
-  }
-};
-
-// free -m: Mem row $7 (available) and Swap row $3 (used) — check-all.sh:43,66.
-// A missing row/field is NaN, not 0: bash $7=→'' makes `[ -lt N ]` error out
-// (false), and ${SWAP:-0} then displays 0 — the entries map NaN accordingly.
-export const parseFree = (
-  text: string,
-): { memAvail: number; swapUsed: number } => {
-  let memAvail = NaN;
-  let swapUsed = NaN;
-  for (const line of text.split('\n')) {
-    const f = line.trim().split(/\s+/);
-    if (f[0] === 'Mem:') {
-      memAvail = awkNum(f[6] ?? '');
-    } else if (f[0] === 'Swap:') {
-      swapUsed = awkNum(f[2] ?? '');
-    }
-  }
-  return { memAvail, swapUsed };
-};
-
-export const freeText = async (ctx: ServerContext): Promise<string> => {
-  try {
-    return (
-      await run([bin.free, '-m'], { allowFail: true, runner: ctx.runner })
     ).stdout;
   } catch {
     return '';

@@ -1,10 +1,12 @@
-// Tests for core/checks/debug-log.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13c).
+// Tests for commands/checks/debug-log.ts — header + tail through runMain;
+// getDebugState's own contract is in tests/core/dnsdist/debug.test.ts.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { debugLog } from '../../../core/checks/debug-log.ts';
+import { main } from '../../../commands/checks/debug-log.ts';
 import { localHm } from '../../../core/pure/format.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
   errText,
@@ -16,8 +18,6 @@ import {
 } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
-
-// ---------- debug-log.sh ----------
 
 void test('debug-log', async () => {
   const exp = Math.floor(NOW / 1000) + 3600;
@@ -31,7 +31,7 @@ void test('debug-log', async () => {
   });
   ctx.runner = runner;
   const { err, io, out } = makeIo();
-  assert.equal(await debugLog(ctx, ['liisa'], io), 0);
+  assert.equal(await runMain(main, ctx, ['liisa'], io), 0);
   assert.equal(errText(err), '');
   assert.equal(
     outText(out),
@@ -44,11 +44,11 @@ void test('debug-log', async () => {
 void test('debug-log errors', async () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
-  assert.equal(await debugLog(ctx, [], io), 1);
+  assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(errText(err), 'usage: debug-log <user>\n');
   const { err: err2, io: io2 } = makeIo();
   // no debug.lua entry → not on (even though the user exists)
-  assert.equal(await debugLog(ctx, ['matti'], io2), 1);
+  assert.equal(await runMain(main, ctx, ['matti'], io2), 1);
   assert.equal(
     errText(err2),
     'debug is not on for a1x_matti (start: debug-user a1x_matti [minutes])\n',

@@ -5,6 +5,7 @@
 // becomes node:https and the `openssl s_client | od` DoT wire probe
 // node:tls — the wrappers have no "hold stdin open, read later" form;
 // both are injectable for tests. Everything else stays spawn/file reads.
+import { X509Certificate } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { request as httpsRequest } from 'node:https';
 import { join } from 'node:path';
@@ -13,8 +14,9 @@ import { gunzipSync } from 'node:zlib';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { cmpStr } from '../pure/format.ts';
+import { awkNum, cmpStr } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
+import { sedValues } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 
@@ -143,13 +145,6 @@ export const dotProbe = async (opts: {
   return /^[0-9a-f]{4}123481/.test(hex);
 };
 
-// awk numeric coercion of a field: leading numeric prefix, else 0.
-const awkNum = (s: string): number => {
-  const m =
-    /^[ \t]*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)/.exec(s);
-  return m ? Number(m[1]) : 0;
-};
-
 // ---------- DNS probes (check-extra.inc:10-17) ----------
 
 export interface DnsProbes {
@@ -228,25 +223,13 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
 // ---------- cert enddate (check-all.sh:15,19 / check-details.sh:108) ----------
 
 // openssl x509 -in <crt> -noout -enddate | cut -d= -f2 — '' on failure.
-// quiet mirrors the 2>/dev/null of the dnsdist-cert call sites (the main
-// cert call lets openssl's error through like bash).
-export const certEnddate = async (
-  ctx: ServerContext,
-  crt: string,
-  quiet: boolean,
-): Promise<string> => {
+// X509Certificate.validTo prints the same "Nov  5 12:34:56 2026 GMT" text
+// openssl does (verified against its format); a missing or unparsable file
+// is '' like openssl's error path — its stderr leak on the two
+// non-quiet call sites is gone with the spawn (plan Limits).
+export const certEnddate = (crt: string): string => {
   try {
-    const r = await run(
-      [bin.openssl, 'x509', '-in', crt, '-noout', '-enddate'],
-      {
-        allowFail: true,
-        runner: ctx.runner,
-        stderr: quiet ? 'ignore' : 'inherit',
-      },
-    );
-    const line = r.stdout.split('\n')[0] ?? '';
-    const i = line.indexOf('=');
-    return i < 0 ? '' : line.slice(i + 1);
+    return new X509Certificate(readFileSync(crt)).validTo;
   } catch {
     return '';
   }
@@ -267,38 +250,14 @@ export interface UpdatesStatus {
   upd: string;
 }
 
-// sed -n 's/^KEY=//p' — every matching line's remainder, newline-joined
-// like $( ) output (same helper shape as update-check.ts sedValues).
-const sedValues = (text: string, key: string): string => {
-  const re = new RegExp(`^${key}=(.*)$`, 'gm');
-  return [...text.matchAll(re)]
-    .map((m) => m[1])
-    .join('\n')
-    .replace(/\n+$/, '');
-};
-
-// check-extra.inc:22 — $(( NOW - ${UPTS:-0} )): the UPTS text is interpolated
-// into the arithmetic expression, so it must parse as one operand: a decimal,
-// octal (0…) or hex (0x…) integer, or a bare identifier (unset variable → 0).
-// Anything else ('1\n2', '08', '1.5') is a bash syntax error → the whole
-// [ -gt 172800 ] test fails → elif shows the stored UPD — model that as null.
-const arithWord = (w: string): number | null => {
+// check-extra.inc:22 — $(( NOW - ${UPTS:-0} )): an empty TS= is the ${…:-0}
+// default; a signed decimal epoch parses; anything else fails the [ -gt ]
+// test → the stored UPD shows. The bash arithmetic also accepted hex/octal/
+// bare identifiers — that emulation is dropped (hand-corruption only, plan
+// Limits).
+const epochOrNull = (w: string): number | null => {
   const s = (w === '' ? '0' : w).trim();
-  const m = /^([+-]?)(.*)$/.exec(s);
-  const body = m?.[2] ?? '';
-  let v: number;
-  if (/^0[xX][0-9a-fA-F]+$/.test(body)) {
-    v = parseInt(body, 16);
-  } else if (/^0[0-7]+$/.test(body)) {
-    v = parseInt(body, 8);
-  } else if (/^0$/.test(body) || /^[1-9][0-9]*$/.test(body)) {
-    v = parseInt(body, 10);
-  } else if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(body)) {
-    v = 0;
-  } else {
-    return null;
-  }
-  return m?.[1] === '-' ? -v : v;
+  return /^[+-]?[0-9]+$/.test(s) ? Number(s) : null;
 };
 
 export const updatesStatus = (ctx: ServerContext): UpdatesStatus | null => {
@@ -309,7 +268,7 @@ export const updatesStatus = (ctx: ServerContext): UpdatesStatus | null => {
   }
   return {
     err: sedValues(text, 'ERR'),
-    ts: arithWord(sedValues(text, 'TS')),
+    ts: epochOrNull(sedValues(text, 'TS')),
     upd: sedValues(text, 'UPD'),
   };
 };
@@ -423,6 +382,40 @@ export const caddyLogSince = (
     pushText(cur);
   }
   return lines;
+};
+
+// One JSON.parse per caddy access-log line — the fields the reports extract
+// (server/caddy/Caddyfile `format json`). A field is null when absent or
+// mistyped — the same "no match" as the per-field regexes it replaces (the
+// digit regexes never matched a JSON string/bool either). Malformed JSON
+// yields all-null fields.
+export interface CaddyEntry {
+  duration: number | null;
+  remoteIp: string | null;
+  status: number | null;
+  ts: number | null;
+  uri: string | null;
+}
+export const caddyEntry = (line: string): CaddyEntry => {
+  let o: unknown;
+  try {
+    o = JSON.parse(line);
+  } catch {
+    o = null;
+  }
+  const e = (o !== null && typeof o === 'object' ? o : {}) as Record<
+    string,
+    unknown
+  >;
+  const num = (v: unknown): number | null => (typeof v === 'number' ? v : null);
+  const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
+  return {
+    duration: num(e['duration']),
+    remoteIp: str(e['remote_ip']),
+    status: num(e['status']),
+    ts: num(e['ts']),
+    uri: str(e['uri']),
+  };
 };
 
 // ---------- listening ports (check-extra.inc:39-41) ----------

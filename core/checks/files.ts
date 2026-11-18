@@ -1,14 +1,14 @@
 // core/checks/files.ts — port of file-check.sh: sha256 drift detection
 // over the watched paths (FC_PATHS → ctx.fileCheckPaths). snapshot()
 // runs the same find|xargs|sha256sum|awk and find -printf pipelines as
-// the bash; diff() ports the awk -F'\t' compare; fileCheck() drives
-// accept/check/report. check-all.ts and check-details.ts (S8) call
-// fileCheck() here for their Files/security rows.
+// the bash; diff() ports the awk -F'\t' compare; checkFiles() drives
+// accept/check/report. check-all.ts and check-details.ts call
+// checkFiles() for their Files/security rows and merge the err text
+// into the parsed buffer like the bash's `2>&1` did.
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Io } from '../runtime/cli.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { cmpStr, isoLocal } from '../pure/format.ts';
@@ -103,20 +103,51 @@ export const diffSnapshots = (base: string, now: string): string[] => {
 };
 
 // file-check.sh:16-42 — accept writes the baseline; check diffs against
-// it and reports/logs. Output lines are parsed by check-all.sh:84 and
-// check-details.sh:91-94,149-154 (bash until S8) — keep them identical.
-export const fileCheck = async (
+// it and reports/logs. The result carries the stdout-equivalent `text`
+// ('Files · …' block — the single writer every consumer reads), the
+// stderr-equivalent `diagnostics` in write order, and `crash` for a
+// mid-run exception — file-check.sh has no set -e, so a crash only ever
+// truncated the report; callers splice crash text at the end like the
+// bash's own stderr noise. Output lines are parsed by check-all.sh:84 and
+// check-details.sh:91-94,149-154 — keep them identical.
+export interface FileCheckResult {
+  changes: string[]; // 'added|changed|removed <path>' rows, diff order
+  crash: string | null; // exception message when the run died mid-way
+  diagnostics: string; // stderr-equivalent, write order preserved
+  kind: 'accept' | 'changed' | 'no-baseline' | 'ok';
+  text: string; // stdout-equivalent, possibly crash-truncated
+}
+export const checkFiles = async (
   ctx: ServerContext,
   opts: { accept: boolean },
-  io: Io,
-): Promise<number> => {
+): Promise<FileCheckResult> => {
+  const r: FileCheckResult = {
+    changes: [],
+    crash: null,
+    diagnostics: '',
+    kind: 'ok',
+    text: '',
+  };
+  try {
+    await checkFilesInto(ctx, opts, r);
+  } catch (e) {
+    r.crash = e instanceof Error ? e.message : String(e);
+  }
+  return r;
+};
+
+const checkFilesInto = async (
+  ctx: ServerContext,
+  opts: { accept: boolean },
+  r: FileCheckResult,
+): Promise<void> => {
   const dir = ctx.adminAuditDir;
   // file-check.sh has no set -e: failures print stderr noise and the script
   // continues — a mkdir failure falls into the baseline check, a dead
   // snapshot leaves files.now truncated so every baseline entry diffs as
   // "removed". Keep the same degraded output for the check/details callers.
   const noise = (e: unknown): void => {
-    io.err.write(`${e instanceof Error ? e.message : String(e)}\n`);
+    r.diagnostics += `${e instanceof Error ? e.message : String(e)}\n`;
   };
   try {
     mkdirSync(dir, { recursive: true });
@@ -131,23 +162,25 @@ export const fileCheck = async (
 
   if (opts.accept) {
     const snap = await snapshot(ctx);
-    io.err.write(snap.diagnostics);
+    r.diagnostics += snap.diagnostics;
     writeFileSync(base, snap.text);
     rmForce(reported);
     // wc -l < files.base — newline count of the snapshot text
     const n = (snap.text.match(/\n/g) ?? []).length;
-    io.out.write(`baseline saved: ${n} entries\n`);
-    return 0;
+    r.text = `baseline saved: ${n} entries\n`;
+    r.kind = 'accept';
+    return;
   }
 
   if (!isFile(base)) {
-    io.out.write('no baseline yet. run: file-check accept\n');
-    return 1;
+    r.text = 'no baseline yet. run: file-check accept\n';
+    r.kind = 'no-baseline';
+    return;
   }
   let snapText = '';
   try {
     const snap = await snapshot(ctx);
-    io.err.write(snap.diagnostics);
+    r.diagnostics += snap.diagnostics;
     snapText = snap.text;
   } catch (e) {
     // file-check.sh:9,12 — both finds are 2>/dev/null'd: a dead find is
@@ -174,11 +207,12 @@ export const fileCheck = async (
       : diffSnapshots(readIfExists(base) ?? '', readIfExists(now) ?? '');
   if (ch.length === 0) {
     rmForce(reported);
-    io.out.write('Files · OK\n');
-    return 0;
+    r.text = 'Files · OK\n';
+    return;
   }
-  io.out.write(`Files · ${ch.length} changed\n`);
-  io.out.write(`${ch.map((l) => `  ${l}`).join('\n')}\n`);
+  r.changes = ch;
+  r.kind = 'changed';
+  r.text = `Files · ${ch.length} changed\n${ch.map((l) => `  ${l}`).join('\n')}\n`;
   // echo "$CH" | sha256sum — stdin form prints "<hash>  -"
   const sum = `${createHash('sha256')
     .update(`${ch.join('\n')}\n`)
@@ -189,5 +223,4 @@ export const fileCheck = async (
     appendFileSync(log, `${ch.map((l) => `${stamp} ${l}`).join('\n')}\n`);
     writeFileSync(reported, `${sum}\n`);
   }
-  return 0;
 };

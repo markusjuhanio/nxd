@@ -6,15 +6,13 @@ tags: [monitoring, cli, troubleshooting, check, live, details, usage]
 related_files:
   - server/links
   - commands/checks/check-all.ts
-  - core/checks/check-all.ts
+  - core/checks/check.ts
   - commands/checks/check-details.ts
-  - core/checks/check-details.ts
+  - core/checks/details.ts
   - commands/checks/check-ports.ts
-  - core/checks/check-ports.ts
   - commands/checks/why.ts
   - core/checks/why.ts
   - commands/checks/reset-logs.ts
-  - core/checks/reset-logs.ts
   - commands/system/live.ts
   - core/system/live.ts
   - core/checks/probes.ts
@@ -45,10 +43,10 @@ related_files:
   - commands/users/rotate-download-path.ts
   - core/dnsdist/stats.ts
   - commands/checks/debug-user.ts
-  - core/checks/debug-user.ts
   - commands/checks/debug-log.ts
-  - core/checks/debug-log.ts
+  - core/dnsdist/debug.ts
   - commands/system/file-check.ts
+  - core/checks/files.ts
   - commands/system/public-page.ts
   - core/system/public-page.ts
   - commands/system/build-public-page.ts
@@ -58,7 +56,6 @@ related_files:
   - commands/system/trim-stats.ts
   - commands/system/update-check.ts
   - core/system/update-check.ts
-  - core/checks/files.ts
   - commands/system/collect-evidence.mts
   - commands/users/who-ecs.ts
   - core/users/ecs.ts

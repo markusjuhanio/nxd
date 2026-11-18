@@ -19,12 +19,13 @@ import {
   makeRunner,
   outText,
   profileRunner,
+  seedAcmeCert,
   X509_DATE,
-  X509_STDOUT,
 } from '../../helpers.ts';
 
 void test('update-all-profiles re-signs every row in order', async () => {
   const { ctx } = fixtureCtx();
+  seedAcmeCert(ctx); // certEnddate reads a real PEM now
   const { calls, runner } = profileRunner();
   ctx.runner = runner;
   const { err, io, out } = makeIo();
@@ -46,8 +47,9 @@ void test('update-all-profiles re-signs every row in order', async () => {
       '',
     ].join('\n'),
   );
-  // 4 profiles × (smime + install -d + install file + x509)
-  assert.equal(calls.length, 16);
+  // 4 profiles × (smime + install -d + install file); the enddate read
+  // is in-process now — no x509 spawn
+  assert.equal(calls.length, 12);
   assert.equal(calls.filter((c) => c.argv[0] === bin.install).length, 8);
   assert.deepEqual(
     calls
@@ -67,14 +69,14 @@ void test('update-all-profiles re-signs every row in order', async () => {
 
 void test('update-all-profiles continues past a failure but exits 1', async () => {
   const { ctx } = fixtureCtx();
+  seedAcmeCert(ctx);
   const { runner } = makeRunner({
     // matti's dl=d3 outdir fails; the loop must continue to anna —
     // but the exit code is 1 now even though the last row succeeded
     // (was: the LAST profile's status — hidden error #6)
     [bin.install]: (argv) =>
       argv.at(-1) === join(ctx.profileRoot, 'd3') ? { code: 1 } : {},
-    [bin.openssl]: (argv) =>
-      argv[1] === 'x509' ? { stdout: X509_STDOUT } : {},
+    [bin.openssl]: () => ({}),
   });
   ctx.runner = runner;
   const { err, io, out } = makeIo();

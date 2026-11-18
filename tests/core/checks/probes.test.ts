@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 
 import {
+  caddyEntry,
   caddyLogSince,
   certEnddate,
   dnsProbes,
@@ -20,7 +21,7 @@ import {
   updatesStatus,
 } from '../../../core/checks/probes.ts';
 import { bin } from '../../../core/runtime/bin.ts';
-import { makeCtx, makeRunner } from '../../helpers.ts';
+import { makeCtx, makeRunner, TEST_CRT_PEM, X509_DATE } from '../../helpers.ts';
 
 const NOW = new Date(2026, 10, 14, 12, 0, 0).getTime();
 const NOW_SEC = Math.floor(NOW / 1000);
@@ -109,26 +110,52 @@ void test('dnsProbes NOT blocked / FAIL paths', async () => {
   assert.equal(r.dnsok, '');
 });
 
-void test('certEnddate / enddateSec', async () => {
-  const { ctx } = makeCtx({}, NOW);
-  const { calls, runner } = makeRunner({
-    [bin.openssl]: () => ({
-      stdout: 'notAfter=Nov  5 12:34:56 2026 GMT\n',
-    }),
-  });
-  ctx.runner = runner;
-  const end = await certEnddate(ctx, '/tmp/x.crt', false);
-  assert.equal(end, 'Nov  5 12:34:56 2026 GMT');
-  assert.deepEqual(calls[0]?.argv.slice(1, 6), [
-    'x509',
-    '-in',
-    '/tmp/x.crt',
-    '-noout',
-    '-enddate',
-  ]);
-  // openssl space-padded date parses like GNU date -d → 2026-11-05T12:34:56Z
-  assert.equal(enddateSec(end), 1793882096);
+void test('certEnddate / enddateSec', () => {
+  // A real PEM through X509Certificate — validTo prints the same text
+  // `openssl x509 -enddate` did.
+  const { dir } = makeCtx({}, NOW);
+  const crt = join(dir, 'x.crt');
+  writeFileSync(crt, TEST_CRT_PEM);
+  const end = certEnddate(crt);
+  assert.equal(end, X509_DATE);
+  // a parseable openssl-style date → epoch like GNU date -d
+  assert.equal(enddateSec('Nov  5 12:34:56 2026 GMT'), 1793882096);
+  assert.equal(enddateSec(end) > 0, true);
+  // missing/garbage input → '' like the openssl error path
+  assert.equal(certEnddate(join(dir, 'missing.crt')), '');
+  writeFileSync(join(dir, 'bad.crt'), 'not a cert\n');
+  assert.equal(certEnddate(join(dir, 'bad.crt')), '');
   assert.equal(enddateSec('garbage'), 0);
+});
+
+void test('caddyEntry parses the JSON access-log line', () => {
+  const e = caddyEntry(
+    '{"ts":1763128800.5,"remote_ip":"203.0.113.9","status":200,"uri":"/dns-abc?dns=x","duration":0.0123}',
+  );
+  assert.deepEqual(e, {
+    duration: 0.0123,
+    remoteIp: '203.0.113.9',
+    status: 200,
+    ts: 1763128800.5,
+    uri: '/dns-abc?dns=x',
+  });
+  // malformed JSON → all-null fields like a regex no-match
+  assert.deepEqual(caddyEntry('not json'), {
+    duration: null,
+    remoteIp: null,
+    status: null,
+    ts: null,
+    uri: null,
+  });
+  // mistyped fields → null like the digit regexes never matching strings
+  const odd = caddyEntry('{"ts":"x","status":"200","uri":5,"remote_ip":7}');
+  assert.deepEqual(odd, {
+    duration: null,
+    remoteIp: null,
+    status: null,
+    ts: null,
+    uri: null,
+  });
 });
 
 void test('updatesStatus / mtimeSec / profileAgeDays', () => {

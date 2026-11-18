@@ -12,16 +12,14 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { cmpStr } from '../pure/format.ts';
 import { bashTestInt } from '../pure/validate.ts';
-import { bin } from '../runtime/bin.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { run } from '../runtime/exec.ts';
 import {
   atomicRewrite,
   isFile,
   readIfExists,
   rmForce,
 } from '../runtime/fsx.ts';
-import { checkDnsdistConfig, restartDnsdist } from './dnsdist.ts';
+import { checkDnsdistConfig, installAs, restartDnsdist } from './dnsdist.ts';
 
 // 94dd585:dns/scripts/users/rate-limit.sh:19-21 — two sed -n expressions:
 //   s/^ *\([a-z0-9_]*\) *= *\([0-9]*\),.*/\1 \2/p
@@ -81,40 +79,6 @@ export const renderLimitsLua = (
   return `${lines.join('\n')}\n`;
 };
 
-// rate-limit.sh:41-51 — mktemp in the same dir + install
-// -m 640 -o root -g _dnsdist, rm -f. Node has no name→uid/gid lookup, so
-// the create case keeps the install spawn; an existing file is rewritten
-// by atomicRewrite (keeps owner/mode). Hidden error #1: a failed install
-// no longer falls through to check-config on the old file.
-const installLimits = async (
-  ctx: ServerContext,
-  data: string,
-): Promise<void> => {
-  const tmp = join(
-    dirname(ctx.limitsLua),
-    `.${basename(ctx.limitsLua)}.${randomBytes(6).toString('hex')}`,
-  );
-  try {
-    writeFileSync(tmp, data);
-    await run(
-      [
-        bin.install,
-        '-m',
-        '640',
-        '-o',
-        'root',
-        '-g',
-        '_dnsdist',
-        tmp,
-        ctx.limitsLua,
-      ],
-      { runner: ctx.runner },
-    );
-  } finally {
-    rmForce(tmp);
-  }
-};
-
 // rate-limit.sh:32-57 — the whole write path: existence check, .bak copy,
 // map update, write (install for a new file, atomicRewrite otherwise),
 // dnsdist --check-config with .bak restore, _ip restart. Typed
@@ -162,7 +126,14 @@ export const applyLimit = async (
   if (isFile(ctx.limitsLua)) {
     atomicRewrite(ctx.limitsLua, rendered);
   } else {
-    await installLimits(ctx, rendered);
+    // rate-limit.sh:41-51 — mktemp in the same dir + install -m 640 -o
+    // root -g _dnsdist, rm -f (the shared installAs dance)
+    const tmp = join(
+      dirname(ctx.limitsLua),
+      `.${basename(ctx.limitsLua)}.${randomBytes(6).toString('hex')}`,
+    );
+    writeFileSync(tmp, rendered);
+    await installAs(ctx, tmp, ctx.limitsLua);
   }
   // rate-limit.sh:52-55 — dnsdist --check-config as _dnsdist; on failure
   // restore the .bak (kept, like bash) and report. A failed restore now

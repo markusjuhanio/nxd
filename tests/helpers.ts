@@ -599,16 +599,41 @@ export const fixtureCtx = (extra: Parameters<typeof makeCtx>[0] = {}) => {
   );
 };
 
-export const X509_STDOUT = 'notAfter=Nov  3 12:00:00 2026 GMT\n';
-export const X509_DATE = 'Nov  3 12:00:00 2026 GMT';
+// A real PEM for the in-process certEnddate (X509Certificate) — the
+// openssl x509 spawn is gone (S5a). Generated with
+// `openssl req -x509 -newkey ec -days 365 -subj /CN=test.example.com`;
+// its notAfter is X509_DATE.
+export const TEST_CRT_PEM = `-----BEGIN CERTIFICATE-----
+MIICGTCCAcACCQDpUz+Yjd0+AzAKBggqhkjOPQQDAjAbMRkwFwYDVQQDDBB0ZXN0
+LmV4YW1wbGUuY29tMB4XDTI2MTExODIwMzEwNVoXDTI3MTExODIwMzEwNVowGzEZ
+MBcGA1UEAwwQdGVzdC5leGFtcGxlLmNvbTCCAUswggEDBgcqhkjOPQIBMIH3AgEB
+MCwGByqGSM49AQECIQD/////AAAAAQAAAAAAAAAAAAAAAP///////////////zBb
+BCD/////AAAAAQAAAAAAAAAAAAAAAP///////////////AQgWsY12Ko6k+ez671V
+dpiGvGUdBrDMU7D2O848PifSYEsDFQDEnTYIhucEk2pmeOETnSa3gZ9+kARBBGsX
+0fLhLEJH+Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT+NC4v4af5uO5+tKfA+eFivO
+M1drMV7Oy7ZAaDe/UfUCIQD/////AAAAAP//////////vOb6racXnoTzucrC/GMl
+UQIBAQNCAASRTE5CN/CCZt6AQOo4r/GLVZtCfrPh8GK1YEt0dh+lFpzmztBQryOB
+PdL8MxYj3nW0zP/uOGVeuhGgc240Bc4FMAoGCCqGSM49BAMCA0cAMEQCIF0h8rh1
+ZNXGjeSMHRG5AhLYZ99kTFU01DdN7jfQFRCuAiAucNlpNZloKswfLgKylOhUdACj
+jAZN2JBvsH/L37GSXA==
+-----END CERTIFICATE-----
+`;
+export const X509_DATE = 'Nov 18 20:31:05 2027 GMT';
 
-// openssl smime signs silently, x509 answers the canned enddate; install
-// succeeds unless the caller overrides the handler
+// Writes TEST_CRT_PEM where mobileconfig.ts's certEnddate reads it:
+// <caddyAcmeDir>/<domain>/<domain>.crt (the Caddy ACME pair path).
+export const seedAcmeCert = (ctx: ServerContext, domain = 'example.com') => {
+  const dir = join(ctx.caddyAcmeDir, domain);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${domain}.crt`), TEST_CRT_PEM);
+};
+
+// openssl smime signs silently; install succeeds unless the caller
+// overrides the handler
 export const profileRunner = (installHandler?: SpawnHandler) => {
   return makeRunner({
     [bin.install]: installHandler ?? (() => ({})),
-    [bin.openssl]: (argv) =>
-      argv[1] === 'x509' ? { stdout: X509_STDOUT } : {},
+    [bin.openssl]: () => ({}),
   });
 };
 
@@ -731,16 +756,11 @@ export const LIFE_USERS = `return {
 }
 `;
 
-// smime silent; x509 the canned enddate (same split as profileRunner).
-// Random hexes are node:crypto randomBytes in the lifecycle code now —
-// no `openssl rand` spawn remains to stub.
+// smime silent (the x509 enddate read is in-process now — seedAcmeCert
+// writes the PEM certEnddate parses). Random hexes are node:crypto
+// randomBytes in the lifecycle code — no `openssl rand` to stub.
 export const opensslSeq = (): SpawnHandler => {
-  return (argv) => {
-    if (argv[1] === 'x509') {
-      return { stdout: X509_STDOUT };
-    }
-    return {};
-  };
+  return () => ({});
 };
 
 // Lifecycle runner: real cp -p (cpHandler), dnsdist check ok/fail,

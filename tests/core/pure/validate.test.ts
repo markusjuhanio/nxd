@@ -99,6 +99,8 @@ void test('bashTestInt', () => {
 });
 
 // 723c29b:dns/scripts/check/debug-user.sh:19-21 — "off" or digits in 1–60.
+// Decimal now: the bash $(( ARG * 60 )) octal quirk is dropped (decision
+// 2026-11-17 Q3) — '010' is 10 minutes, '08'/'09' are valid.
 void test('parseDebugMinutes', () => {
   assert.equal(parseDebugMinutes('off'), 'off');
   assert.equal(parseDebugMinutes('15'), 15);
@@ -107,13 +109,12 @@ void test('parseDebugMinutes', () => {
   assert.equal(parseDebugMinutes('61'), null);
   assert.equal(parseDebugMinutes('0'), null);
   assert.equal(parseDebugMinutes('007'), 7); // digits pass, numeric range applies
-  // bash $(( ARG * 60 )) octal quirk (723c29b:dns/scripts/check/debug-user.sh:21): '010' → 8 minutes,
-  // '060' → 48; '08'/'09'/'064' are rejected like the bash side
-  assert.equal(parseDebugMinutes('010'), 8);
-  assert.equal(parseDebugMinutes('060'), 48);
-  assert.equal(parseDebugMinutes('08'), null);
-  assert.equal(parseDebugMinutes('09'), null);
+  assert.equal(parseDebugMinutes('010'), 10); // decimal — bash gave 8 (octal)
+  assert.equal(parseDebugMinutes('060'), 60); // decimal — bash gave 48
+  assert.equal(parseDebugMinutes('08'), 8); // bash rejected these as octal
+  assert.equal(parseDebugMinutes('09'), 9);
   assert.equal(parseDebugMinutes('064'), null); // 64 decimal > 60
+  assert.equal(parseDebugMinutes('061'), null);
   assert.equal(parseDebugMinutes('abc'), null);
   assert.equal(parseDebugMinutes(''), null);
 });

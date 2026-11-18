@@ -19,11 +19,13 @@ import {
   makeRunner,
   opensslSeq,
   outText,
+  seedAcmeCert,
   X509_DATE,
 } from '../../helpers.ts';
 
 void test('rotate-download-path swaps dl and removes old dir', async () => {
   const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  seedAcmeCert(ctx); // certEnddate reads a real PEM now
   const { calls, runner } = makeRunner({
     [bin.cp]: cpHandler,
     [bin.install]: () => ({}),

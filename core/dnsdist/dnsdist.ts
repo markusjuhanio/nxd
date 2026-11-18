@@ -6,6 +6,7 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
+import { rmForce } from '../runtime/fsx.ts';
 
 // `systemctl restart dnsdist` — under the callers' set -e a non-zero exit
 // throws ExecError like any other command.
@@ -57,4 +58,24 @@ export const checkDnsdistConfigRoot = (
     '-C',
     ctx.dnsdistConf,
   ]);
+};
+
+// The create-case write the dnsdist-owned data files share (debug.lua,
+// limits.lua; rate-limit.sh:42-48, debug-user.sh:35-37): the caller fills
+// a tmp file in dst's dir, installAs runs `install -m 640 -o root -g
+// _dnsdist` and always removes the tmp — the finally extends the cleanup
+// to a failed install like a normal rm -f would not need to.
+export const installAs = async (
+  ctx: ServerContext,
+  src: string,
+  dst: string,
+): Promise<void> => {
+  try {
+    await run(
+      [bin.install, '-m', '640', '-o', 'root', '-g', '_dnsdist', src, dst],
+      { runner: ctx.runner },
+    );
+  } finally {
+    rmForce(src);
+  }
 };

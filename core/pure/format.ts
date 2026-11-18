@@ -218,6 +218,31 @@ export const cmpStr = (a: string, b: string): number => {
   return a < b ? -1 : a > b ? 1 : 0;
 };
 
+// sort -rn on "num rest" lines: numeric desc on the leading number, ties
+// fall to the last-resort whole-line compare which honors -r (desc).
+export const sortNumDesc = (rows: { line: string; num: number }[]): void => {
+  rows.sort(
+    (a, b) => b.num - a.num || (a.line < b.line ? 1 : a.line > b.line ? -1 : 0),
+  );
+};
+
+// `sort | uniq -c | sort -rn` (check-details.sh): count each value, then
+// order count-desc with the same whole-line-desc tiebreak sortNumDesc gives.
+export const countList = (values: string[]): { n: number; v: string }[] => {
+  const counts = new Map<string, number>();
+  for (const v of values) {
+    counts.set(v, (counts.get(v) ?? 0) + 1);
+  }
+  const rows = [...counts.entries()].map(([v, n]) => ({
+    line: `${n} ${v}`,
+    n,
+    num: n,
+    v,
+  }));
+  sortNumDesc(rows);
+  return rows.map(({ n, v }) => ({ n, v }));
+};
+
 // bash `read -r a b c …` field splitting: IFS whitespace runs collapse,
 // leading/trailing blanks are ignored, and the LAST variable receives the
 // rest of the line (internal blanks kept). Used wherever a script pipes

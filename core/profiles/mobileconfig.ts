@@ -211,7 +211,7 @@ export const updateProfile = async (
     rmSync(tmp, { force: true, recursive: true });
   }
   // update-profile.sh:83 — the cert probe inside the second echo's $()
-  // (fully failure-tolerant like bash; openssl's error goes through)
-  const enddate = await certEnddate(ctx, crt, false);
+  // (fully failure-tolerant like bash)
+  const enddate = certEnddate(crt);
   return { enddate };
 };

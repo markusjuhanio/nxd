@@ -65,9 +65,10 @@ export const bashTestInt = (s: string): bigint | null => {
   return v > INT64_MAX ? null : v;
 };
 
-// 723c29b:dns/scripts/check/debug-user.sh:19-21 — "off" or a minute count 1–60. The range check is
-// decimal ([ -ge/-le ]), but $(( ARG * 60 )) reads a leading-0 value as octal:
-// '010' stores 8 minutes, '08'/'09' break the bash arithmetic (rejected here).
+// 723c29b:dns/scripts/check/debug-user.sh:19-21 — "off" or a minute count
+// 1–60 (decimal like the [ -ge/-le ] range check). The bash $(( ARG * 60 ))
+// octal quirk is dropped on purpose (decision 2026-11-17 Q3): a leading-zero
+// value is decimal — '010' is 10 minutes, '08'/'09' are plain 8/9.
 export const parseDebugMinutes = (s: string): number | 'off' | null => {
   if (s === 'off') {
     return 'off';
@@ -75,17 +76,8 @@ export const parseDebugMinutes = (s: string): number | 'off' | null => {
   if (!QPS_RE.test(s)) {
     return null;
   }
-  const dec = Number(s);
-  if (dec < 1 || dec > 60) {
-    return null;
-  }
-  if (/^0[0-9]+$/.test(s)) {
-    if (/[89]/.test(s)) {
-      return null;
-    }
-    return parseInt(s, 8);
-  }
-  return dec;
+  const n = Number(s);
+  return n < 1 || n > 60 ? null : n;
 };
 
 // fccfb37:dns/scripts/lib/own-domains.inc:53-61 (own_parse) — lowercases, strips one trailing dot,

@@ -2,7 +2,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { parseEnvFile } from '../../../core/runtime/config.ts';
+import { parseEnvFile, sedValues } from '../../../core/runtime/config.ts';
+
+void test('sedValues — every KEY= remainder, newline-joined like $( )', () => {
+  const text = 'TS=1\nUPD=a b\nTS=2\nOTHER=x\n';
+  // sed -n 's/^TS=//p': both matches joined; trailing newlines stripped
+  assert.equal(sedValues(text, 'TS'), '1\n2');
+  assert.equal(sedValues(text, 'UPD'), 'a b');
+  assert.equal(sedValues(text, 'MISSING'), '');
+  // value keeps everything after the first '=' like sed's (.*)
+  assert.equal(sedValues('K=a=b\n', 'K'), 'a=b');
+});
 
 void test('parseEnvFile', () => {
   const env = parseEnvFile(

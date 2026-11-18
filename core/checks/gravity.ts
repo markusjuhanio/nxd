@@ -4,16 +4,9 @@
 // fixed-flag piholeQuery does not fit — a direct run instead.
 import type { ServerContext } from '../runtime/context.ts';
 
-import { fmtF } from '../pure/format.ts';
+import { awkNum, fmtF } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
-
-// awk numeric coercion: leading numeric prefix, else 0 (awk -v n).
-const awkNum = (s: string): number => {
-  const m =
-    /^[ \t]*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)/.exec(s);
-  return m ? Number(m[1]) : 0;
-};
 
 export interface GravityStatus {
   late: boolean; // GRVLATE — older than 12 h or unknown

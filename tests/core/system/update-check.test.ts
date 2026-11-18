@@ -6,13 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { checkUpdates } from '../../../core/system/update-check.ts';
-import {
-  bin,
-  FIXTURE_NOW,
-  makeCtx,
-  makeIo,
-  makeRunner,
-} from '../../helpers.ts';
+import { bin, FIXTURE_NOW, makeCtx, makeRunner } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
 
@@ -28,13 +22,12 @@ void test('update-check', async () => {
     [bin.caddy]: () => ({ stdout: 'v2.11.9 h1:abc123\n' }),
   });
   ctx.runner = runner;
-  const fakeFetch = () =>
+  ctx.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ tag_name: 'v2.11.10' }),
       ok: true,
     });
-  const { io } = makeIo();
-  assert.equal(await checkUpdates(ctx, io, fakeFetch), 0);
+  assert.equal(await checkUpdates(ctx), 0);
   assert.deepEqual(calls[0]?.argv, [bin.caddy, 'version']);
   // update-check.sh:20 — TS/UPD/ERR lines, space-joined lists
   assert.equal(
@@ -52,13 +45,12 @@ void test('update-check failures → ERR', async () => {
   });
   ctx.runner = runner;
   // no piholeVersions file; GitHub returns HTTP error (curl -f parity)
-  const badFetch = () =>
+  ctx.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({}),
       ok: false,
     });
-  const { io } = makeIo();
-  assert.equal(await checkUpdates(ctx, io, badFetch), 0);
+  assert.equal(await checkUpdates(ctx), 0);
   assert.equal(
     readFileSync(join(ctx.nxdUpdatesDir, 'status'), 'utf8'),
     `TS=${Math.floor(NOW / 1000)}\nUPD=\nERR=caddy pihole-core pihole-web pihole-ftl\n`,

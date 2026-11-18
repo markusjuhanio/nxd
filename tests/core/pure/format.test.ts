@@ -14,6 +14,7 @@ import {
   awkNum,
   cmpStr,
   compareVersion,
+  countList,
   daysAgoYmd,
   fmt,
   isoLocal,
@@ -26,6 +27,7 @@ import {
   pl,
   qpsText,
   readFields,
+  sortNumDesc,
 } from '../../../core/pure/format.ts';
 
 void test('fmt', () => {
@@ -144,6 +146,33 @@ void test('cmpStr', () => {
   assert.ok(cmpStr('a', 'b') < 0);
   assert.ok(cmpStr('b', 'a') > 0);
   assert.ok(cmpStr('a2', 'a10') > 0); // byte order, not numeric
+});
+
+void test('sortNumDesc / countList (sort -rn | sort|uniq -c|sort -rn)', () => {
+  const rows = [
+    { line: '5 two', num: 5 },
+    { line: '9 b', num: 9 },
+    { line: '9 a', num: 9 },
+    { line: '12 x', num: 12 },
+  ];
+  sortNumDesc(rows);
+  // numeric desc; equal numbers fall to the whole-line compare, also
+  // reversed like sort -r ('9 b' before '9 a')
+  assert.deepEqual(
+    rows.map((r) => r.line),
+    ['12 x', '9 b', '9 a', '5 two'],
+  );
+  // count-desc order, same tiebreak
+  assert.deepEqual(countList(['a', 'b', 'b', 'a', 'c', 'b']), [
+    { n: 3, v: 'b' },
+    { n: 2, v: 'a' },
+    { n: 1, v: 'c' },
+  ]);
+  assert.deepEqual(countList(['b', 'a', 'a', 'b']), [
+    { n: 2, v: 'b' },
+    { n: 2, v: 'a' },
+  ]);
+  assert.deepEqual(countList([]), []);
 });
 
 void test('readFields (bash read -r splitting)', () => {

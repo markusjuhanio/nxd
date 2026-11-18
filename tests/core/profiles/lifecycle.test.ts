@@ -24,6 +24,7 @@ import {
   lifeRunner,
   noSleep,
   piFake,
+  seedAcmeCert,
   X509_DATE,
 } from '../../helpers.ts';
 
@@ -47,6 +48,7 @@ const lifeCtx = (ctx: ServerContext) => {
   ctx.piFetch = piFake().fetchFn;
   ctx.runner = lifeRunner().runner;
   ctx.sleep = noSleep;
+  seedAcmeCert(ctx); // certEnddate reads a real PEM now
 };
 
 void test('addProfile returns the typed AddedProfile fields', async () => {

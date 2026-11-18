@@ -1,17 +1,12 @@
-// Tests for core/checks/check-details.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13c).
+// Tests for commands/checks/check-details.ts — the report layout through
+// runMain; getDetails' typed data is in tests/core/checks/details.test.ts.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkDetails } from '../../../core/checks/check-details.ts';
-import {
-  bin,
-  fixtureCtx,
-  grepHandler,
-  makeIo,
-  makeRunner,
-  outText,
-} from '../../helpers.ts';
+import { main } from '../../../commands/checks/check-details.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
+import { bin, fixtureCtx, makeIo, makeRunner, outText } from '../../helpers.ts';
 
 void test('check-details section layout on degraded input', async () => {
   const { ctx } = fixtureCtx({
@@ -21,13 +16,12 @@ void test('check-details section layout on degraded input', async () => {
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
     [bin.dig]: () => ({ stdout: '' }),
-    [bin.grep]: grepHandler,
     [bin.journalctl]: () => ({ stdout: '' }),
     [bin.piholeFtl]: () => ({ stdout: '' }),
   });
   ctx.runner = runner;
   const { io, out } = makeIo();
-  assert.equal(await checkDetails(ctx, [], io), 0);
+  assert.equal(await runMain(main, ctx, [], io), 0);
   const text = outText(out);
   assert.match(text, /^== \S+ \d{2}:\d{2} · /);
   for (const section of [

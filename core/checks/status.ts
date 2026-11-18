@@ -6,17 +6,8 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
+import { sedValues } from '../runtime/config.ts';
 import { isReadableFile, readIfExists } from '../runtime/fsx.ts';
-
-// sed -n 's/^KEY=//p' — every matching line's remainder joined like
-// $( ) output; absent key → ''.
-const sedValues = (text: string, key: string): string => {
-  const re = new RegExp(`^${key}=(.*)$`, 'gm');
-  return [...text.matchAll(re)]
-    .map((m) => m[1])
-    .join('\n')
-    .replace(/\n+$/, '');
-};
 
 const readStatus = (ctx: ServerContext, name: string): string | null => {
   const path = join(ctx.adminAuditDir, name);

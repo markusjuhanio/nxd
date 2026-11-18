@@ -5,7 +5,6 @@
 import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Io } from '../runtime/cli.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { bin } from '../runtime/bin.ts';
@@ -44,7 +43,8 @@ const caddyLatest = async (fetchFn: UpdateFetch): Promise<string> => {
 };
 
 // sed -n "s/^KEY=//p" file — every matching line's remainder, newline-joined
-// like $( ) output (no trailing newline).
+// like $( ) output (no trailing newline). Same helper as runtime/config.ts's
+// sedValues — this copy folds in step 5b.
 const sedValues = (text: string, key: string): string => {
   const re = new RegExp(`^${key}=(.*)$`, 'gm');
   return [...text.matchAll(re)]
@@ -72,11 +72,8 @@ const caddyCur = async (ctx: ServerContext): Promise<string> => {
   }
 };
 
-export const checkUpdates = async (
-  ctx: ServerContext,
-  io: Io,
-  fetchFn: UpdateFetch = fetch,
-): Promise<number> => {
+export const checkUpdates = async (ctx: ServerContext): Promise<number> => {
+  const fetchFn = ctx.updateFetch ?? fetch;
   const outDir = ctx.nxdUpdatesDir;
   // update-check.sh:8-9
   mkdirSync(outDir, { recursive: true });
@@ -120,8 +117,4 @@ export const checkUpdates = async (
     0o644,
   );
   return 0;
-};
-
-export const updateCheck = (ctx: ServerContext, _args: string[], io: Io) => {
-  return checkUpdates(ctx, io);
 };

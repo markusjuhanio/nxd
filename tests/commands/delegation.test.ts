@@ -1,22 +1,15 @@
-// tests/commands/delegation.test.ts — the system/ (S13b) and checks/
-// (S13c) command files still shaped as thin wrappers:
-// each `main` IS the core function, so a wrapper can never drift from the
-// logic it delegates to. who-ecs.ts left the list at core/commands step 0,
-// the six read commands at step 1, the eleven write commands at step 2
-// (real mains calling typed core functions), the five own-domain/Pi-hole
-// commands at step 3, the three account commands at step 4. file-check.ts
-// and trim-stats.ts are not here — their mains are arg-mapping wrappers,
-// not core aliases.
+// tests/commands/delegation.test.ts — the system/ command files still
+// shaped as thin wrappers: each `main` IS the core function, so a
+// wrapper can never drift from the logic it delegates to. who-ecs.ts left
+// the list at core/commands step 0, the six read commands at step 1, the
+// eleven write commands at step 2 (real mains calling typed core
+// functions), the five own-domain/Pi-hole commands at step 3, the three
+// account commands at step 4, and the seven checks/ commands at step 5a
+// (real mains rendering typed core data — file-check.ts and trim-stats.ts
+// were already arg-mapping wrappers, not core aliases).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { main as checkAllMain } from '../../commands/checks/check-all.ts';
-import { main as checkDetailsMain } from '../../commands/checks/check-details.ts';
-import { main as checkPortsMain } from '../../commands/checks/check-ports.ts';
-import { main as debugLogMain } from '../../commands/checks/debug-log.ts';
-import { main as debugUserMain } from '../../commands/checks/debug-user.ts';
-import { main as resetLogsMain } from '../../commands/checks/reset-logs.ts';
-import { main as whyMain } from '../../commands/checks/why.ts';
 import { main as backupDiskMain } from '../../commands/system/backup-disk.ts';
 import { main as backupInfraMain } from '../../commands/system/backup-infra.ts';
 import { main as buildPublicPageMain } from '../../commands/system/build-public-page.ts';
@@ -30,13 +23,6 @@ import { main as safesearchUpdateMain } from '../../commands/system/safesearch-u
 import { main as syncDnsdistCertMain } from '../../commands/system/sync-dnsdist-cert.ts';
 import { main as updateCaddyMain } from '../../commands/system/update-caddy.ts';
 import { main as updateCheckMain } from '../../commands/system/update-check.ts';
-import { checkAll } from '../../core/checks/check-all.ts';
-import { checkDetails } from '../../core/checks/check-details.ts';
-import { checkPorts } from '../../core/checks/check-ports.ts';
-import { debugLog } from '../../core/checks/debug-log.ts';
-import { debugUser } from '../../core/checks/debug-user.ts';
-import { resetLogs } from '../../core/checks/reset-logs.ts';
-import { why } from '../../core/checks/why.ts';
 import { backupDisk } from '../../core/system/backup-disk.ts';
 import { backupInfra } from '../../core/system/backup-infra.ts';
 import { buildPublicPage } from '../../core/system/build-public-page.ts';
@@ -49,7 +35,7 @@ import { restoreTest } from '../../core/system/restore-test.ts';
 import { safesearchUpdate } from '../../core/system/safesearch-update.ts';
 import { syncDnsdistCert } from '../../core/system/sync-dnsdist-cert.ts';
 import { updateCaddy } from '../../core/system/update-caddy.ts';
-import { updateCheck } from '../../core/system/update-check.ts';
+import { checkUpdates } from '../../core/system/update-check.ts';
 
 void test('system/ wrappers delegate main to the core function', () => {
   const pairs: [unknown, unknown][] = [
@@ -65,25 +51,9 @@ void test('system/ wrappers delegate main to the core function', () => {
     [safesearchUpdateMain, safesearchUpdate],
     [syncDnsdistCertMain, syncDnsdistCert],
     [updateCaddyMain, updateCaddy],
-    [updateCheckMain, updateCheck],
+    [updateCheckMain, checkUpdates],
   ];
   assert.equal(pairs.length, 13);
-  for (const [wrapper, core] of pairs) {
-    assert.equal(wrapper, core);
-  }
-});
-
-void test('checks/ wrappers delegate main to the core function', () => {
-  const pairs: [unknown, unknown][] = [
-    [checkAllMain, checkAll],
-    [checkDetailsMain, checkDetails],
-    [checkPortsMain, checkPorts],
-    [debugLogMain, debugLog],
-    [debugUserMain, debugUser],
-    [resetLogsMain, resetLogs],
-    [whyMain, why],
-  ];
-  assert.equal(pairs.length, 7);
   for (const [wrapper, core] of pairs) {
     assert.equal(wrapper, core);
   }

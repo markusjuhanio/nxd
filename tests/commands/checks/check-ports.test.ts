@@ -1,15 +1,18 @@
-// Tests for core/checks/check-ports.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13c).
+// Tests for commands/checks/check-ports.ts — dropped lines print
+// verbatim; exit is always 0 on a readable journal (decision Q7), a
+// journalctl failure propagates as the child's own code.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkPorts } from '../../../core/checks/check-ports.ts';
+import { main } from '../../../commands/checks/check-ports.ts';
 import { localYmdHms } from '../../../core/pure/format.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
+  errText,
   FIXTURE_NOW,
   fixtureCtx,
-  grepHandler,
   makeIo,
   makeRunner,
   outText,
@@ -17,9 +20,7 @@ import {
 
 const NOW = FIXTURE_NOW;
 
-// ---------- check-ports.sh ----------
-
-void test('check-ports', async () => {
+void test('check-ports prints dropped lines, exit 0', async () => {
   const checkReset = String(Math.floor(NOW / 1000) - 3600);
   const { ctx } = fixtureCtx({ checkReset });
   // real UFW lines carry fields after DPT (LEN=, TOS=, …) — the port
@@ -35,12 +36,11 @@ void test('check-ports', async () => {
     'kernel: [UFW ALLOW] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1 DPT=22 LEN=60',
   ].join('\n');
   const { calls, runner } = makeRunner({
-    [bin.grep]: grepHandler,
     [bin.journalctl]: () => ({ stdout: `${journal}\n` }),
   });
   ctx.runner = runner;
   const { io, out } = makeIo();
-  assert.equal(await checkPorts(ctx, [], io), 0);
+  assert.equal(await runMain(main, ctx, [], io), 0);
   // only the first line and the DPT=4430 line survive every filter
   // (the port patterns need a trailing space: '4430' does not match)
   assert.equal(
@@ -55,15 +55,25 @@ void test('check-ports', async () => {
   assert.equal(jargv[3], localYmdHms((Math.floor(NOW / 1000) - 3600) * 1000));
 });
 
-void test('check-ports empty → exit 1', async () => {
+void test('check-ports empty → exit 0 (Q7)', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
-    [bin.grep]: grepHandler,
     [bin.journalctl]: () => ({ stdout: '' }),
   });
   ctx.runner = runner;
   const { io, out } = makeIo();
-  // the pipeline's exit is the last grep's: no output → 1
-  assert.equal(await checkPorts(ctx, [], io), 1);
+  assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(outText(out), '');
+});
+
+void test('check-ports journalctl failure → the child code + stderr', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    [bin.journalctl]: () => ({ code: 3, stderr: 'no journal\n' }),
+  });
+  ctx.runner = runner;
+  const { err, io } = makeIo();
+  // ExecError propagates through runMain: exit = journalctl's own code
+  assert.equal(await runMain(main, ctx, [], io), 3);
+  assert.match(errText(err), /journalctl/);
 });

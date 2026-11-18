@@ -2,6 +2,7 @@
 // ServerContext so tests run against a temp-dir copy; entry points never
 // construct one, they get serverContext from runEntry (core/runtime/cli.ts).
 import type { PiFetch } from '../pihole/api.ts';
+import type { UpdateFetch } from '../system/update-check.ts';
 import type { Runner } from './exec.ts';
 
 export interface ServerContext {
@@ -54,6 +55,9 @@ export interface ServerContext {
   sbinDir: string;
   sleep?: (ms: number) => Promise<void>;
   statsDir: string;
+  // test hook: checkUpdates' GitHub/versions fetcher (production default
+  // fetch — same pattern as piFetch/dohProbe)
+  updateFetch?: UpdateFetch;
   usersLua: string;
 }
 
