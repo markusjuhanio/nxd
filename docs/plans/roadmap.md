@@ -8,13 +8,12 @@ Collected from `pre-vps-backlog.md`, `ts-core.md`, `b2b-readiness.md` (all retir
 
 **How to run** — a decision item: `/decision-report docs/plans/roadmap.md item N`; with Fusion use `/decision-report draft docs/plans/roadmap.md item N` (report to `.agents/reports/`, no review, no commit), then a SWE-2 Max session: `review .agents/reports/<file>, move it into place and commit`. An implementation step: `Plan from roadmap item N`.
 
-## 1. core/commands typed split — steps 3–5b
+## 1. core/commands typed split — steps 4–5b
 
 **Model: SWE-2 Max.**
 
-Decision: `docs/plans/decisions/2026-11-17-core-commands.md` (option 2, widened 2026-11-18: all commands convert). Steps 0–2 done; remaining, one task each:
+Decision: `docs/plans/decisions/2026-11-17-core-commands.md` (option 2, widened 2026-11-18: all commands convert). Steps 0–3 done; remaining 4, 5a, 5b, one task each:
 
-- **Step 3** — own domains and Pi-hole clients (API phase 4 part 2): `allow-domain`, `deny-domain`, `del-domain`, `show-domains`, `sync-pihole-clients`; hidden error #7. The SQL-vs-REST question stays out of scope (item 3 below).
 - **Step 4** — owner-only account commands: `add-account`, `set-quota`, `del-account` (prompt moves out).
 - **Step 5a** — jobs and reports, `core/checks/*`: `check`, `details`, `why`, `check-ports`, `debug-user`, `debug-log`, `reset-logs`, `file-check`; hidden error #2, check-ports exit change (Q7) and the fold list.
 - **Step 5b** — `core/system/*` and the rest: `backup-infra`, `backup-disk`, `build-public-page`, `public-page`, `live`, `ovh-dyn`, `public-stats`, `restore-test`, `safesearch-update`, `sync-dnsdist-cert`, `update-caddy`, `update-check`, `commands`, `trim-stats`; hidden errors #3 and #5.
@@ -33,7 +32,7 @@ Judge the options on: safety of concurrent writes (scripts and the API), what ch
 
 After the data source (item 2) is decided:
 
-- **Pi-hole gravity.db: SQL vs the v6 REST API** (first report D3) — `own-domains.ts` and `sync-pihole-clients.ts` shell `sqlite3` with hand-built SQL then `pihole reloadlists`; the repo already has a `fetch` wrapper (`core/pihole/api.ts`), so domain/group management could go through the v6 API. Unverified whether the endpoints cover group assignment and the `p_`/`ua_`/`ud_`/`aa_`/`ad_` model; check `/api/docs` on the server first.
+- **Pi-hole gravity.db: SQL vs the v6 REST API** (first report D3) — `own-domains.ts` and `clients.ts` shell `sqlite3` with hand-built SQL then `pihole reloadlists`; the repo already has a `fetch` wrapper (`core/pihole/api.ts`), so domain/group management could go through the v6 API. Unverified whether the endpoints cover group assignment and the `p_`/`ua_`/`ud_`/`aa_`/`ad_` model; check `/api/docs` on the server first.
 - **Backup tool: custom vs restic/borg** (second report #12) — `backup-infra.ts` + `backup-disk.ts` (~400 lines: tar|age, teleporter export, mount/umount of `/mnt/backup`, prune, status file) vs restic/borg, which give encryption, dedup, pruning and restore-verify in one tool; the fit must cover the deployed age-recipient asymmetric encryption, the teleporter export and the audit-log mirror; the custom format is already verified by `restore-test.ts`.
 
 Watch condition (a check, not a task): **node:sqlite for gravity.db** — when Node declares `node:sqlite` stable (release candidate in the Node 26 docs on 2026-11-13), swap the `pihole-FTL sqlite3` exec calls for prepared statements (ts-core Q10).
@@ -134,6 +133,6 @@ Decisions to take when the phase is reached (recommendation in short):
 - ts-core migration S-1…S14 (complete 2026-11-17; plan retired 2026-11-18 — git history); layout decision `docs/plans/decisions/2026-11-16-dns-folder-layout.md`.
 - `pre-vps-backlog.md` and `b2b-readiness.md` — fully merged here and retired 2026-11-18 (git history).
 - Server logging redesign — `docs/plans/decisions/2026-11-17-server-logging.md` (rsyslog writes `auth.log`, log2ram removed), done 2026-11-17; covered old backlog class A #1–#3.
-- core/commands split steps 0–2 — decision doc above (2026-11-17, 2026-11-18).
+- core/commands split steps 0–3 — decision doc above (2026-11-17, 2026-11-18).
 - deploy mode-only changes missed — fixed in S11 (`--itemize-changes`; old backlog #7).
 - Dropped by owner decision: journald ordering root-cause hunt; ovh-dyn "no successful update" warning (moot once DynHost goes); `u_`/`a_` own-domain levels (done 2026-11-05).

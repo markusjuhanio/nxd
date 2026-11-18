@@ -255,9 +255,9 @@ The small duplicate fixes from both reports are folded in only where the step al
    - The new profile functions land in `core/profiles/` (naming rule 1).
    - Fixes: hidden errors #1, #6 and the `del-user` swallows; the `head -n 4` masking.
    - Fold: `openssl rand` → `randomBytes` (first #7: `add-profile.ts`, `rotate-*.ts`); `limits.ts` install duplication → `atomicRewrite` + one install helper (first #11); `errText` in `del-user.ts:21`; `mobileconfig.ts` swaps its inline `openssl x509 -enddate` call for `certEnddate` (first #6 — the `probes.ts` half folds in step 5a).
-3. **Own domains and Pi-hole clients: API phase 4, part 2.**
+3. **Own domains and Pi-hole clients: API phase 4, part 2.** — **done** 2026-11-18, commit `implement core/commands split step 3`.
    - Commands: `allow-domain`, `deny-domain`, `del-domain`, `show-domains`, `sync-pihole-clients`.
-   - Fixes: hidden error #7 (update `tests/core/pihole/sync-pihole-clients.test.ts:97`).
+   - Fixes: hidden error #7 (`sync-pihole-clients` now exits non-zero with `N of M clients failed` when rows fail).
    - Fold: `errText` in `sync-pihole-clients.ts:23`; `requireUser` in `resolveOwnTarget`.
    - The SQL-vs-REST question (first report D3) stays out of scope.
 4. **Owner-only account commands.** `add-account`, `set-quota`, `del-account` (prompt moves out).

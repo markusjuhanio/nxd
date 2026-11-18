@@ -1,85 +1,42 @@
-## [2026-11-18 17:58] [nxd] [main] core/commands split step 2: write side typed (users, profiles)
+## [2026-11-18 20:14] [nxd] [main] core/commands split step 3: own domains + Pi-hole clients typed
 
-**Objective & Rationale**: Step 2 of `docs/plans/decisions/2026-11-17-core-commands.md`: the eleven users/profiles write commands become real command mains calling typed lifecycle functions — data out, `NxdError`/`ExecError` on failure — so API phases 2–4 can reuse them. Output preserved except the approved deltas (add-user failure propagation, del-user `confirm` + stderr moves, rate-limit/update-all-profiles exit codes, `randomBytes` for `openssl rand`).
+**Objective & Rationale**: Step 3 of `docs/plans/decisions/2026-11-17-core-commands.md`: the five own-domain/Pi-hole commands (`allow-domain`, `deny-domain`, `del-domain`, `show-domains`, `sync-pihole-clients`) become real command mains calling typed core functions — data out, `NxdError`/`ExecError` on failure — so API phase 4 part 2 can reuse them. Output preserved except the approved delta (hidden error #7: sync exits non-zero with `N of M clients failed` when rows fail).
 
 **Implementation Plan Summary**:
-- Plan `.agents/plans/2026-11-18-step2-write-side.md` (4 plan-review rounds, 15 findings fixed, 0 open; owner approved).
-- New typed write side: `core/profiles/lifecycle.ts` (`addProfile`/`deleteProfile`/three rotates), `core/users/lifecycle.ts` (`addUser`/`deleteUser`/`setUserStats`); `updateProfile` typed in `mobileconfig.ts` (returns `{enddate}` via `certEnddate`); `applyLimit` throws `NxdError` and uses `atomicRewrite` on existing limits.lua.
-- Prompts (`confirm`), arg parsing and printing live in the commands; core takes an optional `onRendered`/`onDeleted` progress hook so late rm/cleanup failures can't swallow lines bash already printed; `deleteUser` takes the command's frozen pre-confirm profile list.
-- External deps inject through `ctx` hooks (`piFetch`/`dohProbe`/`sleep` + `runner`); the 11 old core command modules and their tests deleted; delegation test 19→8 pairs.
+- Plan `.agents/plans/2026-11-18-step3-own-domains.md` (2 plan-review rounds: 3 low fixed, r2 clean; owner approved).
+- `core/pihole/own-domains.ts` rewritten: `OwnTarget` slimmed to `{acct,label,level,prof,usr}`; `resolveOwnTarget` takes `OwnTargetSpec` and throws `NxdError`; `requireOwnDomain`/`listOwnDomains`/`addOwnDomain`/`deleteOwnDomain` typed, the reload absorbed into the write functions.
+- New `core/pihole/clients.ts` `syncClients(ctx, opts?)`: `ctx.piFetch` instead of the `fetchFn` parameter, `onNamed`/`onError` hooks instead of io, `NxdError('failed')` after the reload when rows fail.
+- Arg parsing, the kids/security `confirm` and printing moved into the five mains; the five old `core/pihole/*.ts` command modules + their tests deleted; delegation test 8→3 users pairs.
 
 **Walkthrough Summary**:
-- All 11 mains rewritten on the `runMain`/`runEntry` template; `add-account`/`del-account` adapted to the throwing `applyLimit`; new command tests under `tests/commands/users/` + data tests under `tests/core/{profiles,users}/lifecycle.test.ts`.
-- Plan review initially skipped (ran `check-plan.sh` only) — caught by owner, then 4 review rounds to zero findings before implementation started.
-- verify #1: 6 (1 high: `confirmPartial` kept → `confirm`; 5 low incl. missing KI `02` refs + missing core data tests + dead `opensslSeq` rand branch) — all fixed.
-- verify #2: 4 low — `stopped.cause` plan text corrected (printing preserves bash parity), rotate update-lines ordering fixed via `onRendered`, `deleteUser` frozen-list param, `updatedProfileLines` doc omission.
-- verify #3: 3 low — `deleteUser` `deleted` lines on late failure (fixed via `onDeleted`), stale `openssl rand` claims in KI `02` + owner manual `02-reference.md` (Finnish sentence reworded), misleading `addUser` comment.
-- verify #4: no findings. `npm run check` green at the end: tsc/eslint/prettier clean, 385/385 tests.
-- Committed `990cd6a`, pushed, deployed on mini; owner ran all 10 "Test it yourself" steps on `990cd6a` — all passed (steps run on throwaway account `a9003ff`/`a9003ff_t2check` since `nxd` was at its user limit; account cleanup left to owner).
+- All five mains rewritten on the `runMain`/`runEntry` template; command tests moved to `tests/commands/users/` pinning exact stdout/stderr/exit; core data tests rewritten/new (`own-domains.test.ts`, `clients.test.ts`).
+- verify #1: 1 low — `syncRunner` fake duplicated in the two sync test files (fixed: hoisted to `tests/helpers.ts`); verify #2: no findings. Docs review #1: 2 low (missing commit subject in the done marker, stale roadmap heading — both fixed); docs review #2: clean.
+- `npm run check` green: tsc/eslint/prettier clean, 390/390 tests.
+- Docs synced: KI `01-shared-core`/`02`/`05`/`06` (23 wrappers, `clients.ts` row, new function names), `02-reference.md` Finnish failure clause, decision doc step 3 marked done + commit subject, roadmap item 1 → steps 0–3 done.
+- Committed `a995a43`, pushed, deployed on mini; owner ran all 7 "Test it yourself" steps — all passed.
 
 **Evidence**:
-- Verified: `npm run check` — 385/385 tests pass, tsc/eslint/prettier clean (command output, repeated); all four verifier reports read (`6`, `4 low`, `3 low`, `no findings`); output parity pinned by command tests asserting exact stdout/stderr/exit vs the bash texts.
-- Verified: deploy on mini — owner-pasted output `deployed 990cd6a` + `check` all-green after deploy (owner confirmation).
-- Verified: mini "Test it yourself" — 10/10 pass per owner-pasted output: add-user 4-line block + limit + show links; rotate-doh-path update/cert/rotated lines; set-stats off+on lines; del-user EOF silent, `n` → `cancelled`, `y` → both deleted lines; rate-limit shows no user row; `del-user ghost_x 2>/dev/null` prints nothing; update-all-profiles re-rendered 8 profiles.
+- Verified: `npm run check` — 390/390 tests pass, tsc/eslint/prettier clean (command output, rerun after the `syncRunner` fix); all four verifier reports read (`1 low`, `no findings`, `2 low`, `no findings`); repo grep — no imports of the five deleted `core/pihole/*.ts` modules remain.
+- Verified: deploy on mini — owner-pasted output `deployed a995a43` + `check` all-green after `file-check accept` (314 baseline).
+- Verified: mini "Test it yourself" — 7/7 pass per owner-pasted output: `show-domains` user/profile/account sections; allow+deny+del round-trip with `allowed:`/`denied:`/`removed:` lines and the `no own rule` stderr; kids confirm `n` → `cancelled`; `sync-pihole-clients` 8 `named` lines, exit 0.
 
 **Execution Rules**: unchanged.
 
 **Current Status / TODOs**:
-- [x] Implementation per approved plan; `npm run check` green; change reviews #1–#4 done (6+4+3 findings fixed, #4 clean)
-- [x] Docs synced: KI `01-shared-core`/`02`/`05`/`06`, owner manual `02-reference.md` (one Finnish sentence reworded), plan delta list completed
-- [x] Commit `990cd6a` + push; decision doc step 2 marked done
-- [x] Deploy `990cd6a` on mini + owner's 10 "Test it yourself" steps — all passed
+- [x] Implementation per approved plan; `npm run check` green; change reviews done (1 low fixed + 2 low docs fixed, final rounds clean)
+- [x] Docs synced: KI `01-shared-core`/`02`/`05`/`06`, owner manual `02-reference.md`, decision doc step 3 marked done + commit subject, roadmap updated
+- [x] Commit `a995a43` + push
+- [x] Deploy `a995a43` on mini + owner's 7 "Test it yourself" steps — all passed
 
 **Blockers**: None
 
-**Files Modified**: `commands/users/` 11 mains (add-profile, add-user, del-profile, del-user, rate-limit, rotate-doh-path, rotate-dot-name, rotate-download-path, set-stats, update-all-profiles, update-profile); `core/` new `profiles/lifecycle.ts` + `users/lifecycle.ts`, modified `accounts/{add,del}-account.ts`, `dnsdist/limits.ts`, `profiles/mobileconfig.ts`, `pure/format.ts`, `runtime/context.ts`; deleted `core/{users,profiles,dnsdist}/` 11 old command modules + their 11 tests; tests: 11 new `tests/commands/users/`, 2 new `tests/core/{profiles,users}/lifecycle.test.ts`, `tests/commands/delegation.test.ts`, `tests/core/{accounts/del-account,dnsdist/limits}.test.ts`, `tests/helpers.ts`; docs: `docs/ki/{core/01-shared-core,server/{02-profiles-and-filtering,05-monitoring-and-cli,06-conventions}}.md`, `docs/manual/02-reference.md`, `docs/plans/{decisions/2026-11-17-core-commands,roadmap}.md`, `docs/work-log.md`, `.gitignore`
-**Plan**: `.agents/plans/2026-11-18-step2-write-side.md`
-**Git Context**: main @ 990cd6a `implement core/commands split step 2`, pushed
+**Files Modified**: `commands/users/{allow-domain,del-domain,deny-domain,show-domains,sync-pihole-clients}.ts` (5 mains); `core/pihole/own-domains.ts` rewritten, new `core/pihole/clients.ts`, `core/{accounts/del-account,profiles/lifecycle,users/lifecycle,system/sync-dnsdist-cert}.ts`; deleted 5 `core/pihole/*.ts` command modules + their 5 tests; tests: 5 new `tests/commands/users/`, `tests/core/pihole/{own-domains,clients}.test.ts`, `tests/commands/delegation.test.ts`, `tests/helpers.ts`; docs: `docs/ki/{core/01-shared-core,server/{02-profiles-and-filtering,05-monitoring-and-cli,06-conventions}}.md`, `docs/manual/02-reference.md`, `docs/plans/{decisions/2026-11-17-core-commands,roadmap}.md`, `docs/work-log.md`
+**Plan**: `.agents/plans/2026-11-18-step3-own-domains.md`
+**Git Context**: main @ a995a43 `implement core/commands split step 3`, pushed
 
-**Verification Status**: Verified - No Issues (4 rounds; 13 findings fixed, final round clean)
-**Pushed**: Yes (990cd6a)
-**Deployed**: Yes (990cd6a, owner-pasted deploy output)
-**Status**: Done
-
-## [2026-11-18 14:03] [nxd] [main] core/commands split step 1: read side typed (users, accounts, usage)
-
-**Objective & Rationale**: Step 1 of `docs/plans/decisions/2026-11-17-core-commands.md`: the six read commands (`show-users`, `show-user`, `show-profile`, `show-account`, `show-accounts`, `usage`) become real command mains calling typed core functions — data out, `NxdError`/`ExecError` on failure — so API phase 1 can reuse them. Output byte-identical except the approved deltas (Q2 stderr, Q3 decimal days, strict Pi-hole group queries).
-
-**Implementation Plan Summary**:
-- Plan `.agents/plans/2026-11-18-step1-read-side.md` (3 review rounds, no findings left; owner approved).
-- New typed reads: `listUsers`/`getUser` (`core/users/users.ts`), `listAccounts`/`getAccount` (`core/accounts/accounts.ts`), `getProfile` (new `core/profiles/profiles.ts`), `getUsage` (`core/dnsdist/usage.ts` replaces the `usageReport` body).
-- Folds per plan: `requireUser` + `luaFields` in `users.ts`; shared `awkNum` + one-regex `fmt` + `qpsText` in `core/pure/format.ts` (`stats.ts`/`ratelimit.ts` import it); octal days dropped.
-- Commands keep arg parsing, sorting, printing and `NxdError('usage')` throws; five obsolete `core/**/show-*.ts` modules and their tests deleted; delegation test 25→19 pairs.
-
-**Walkthrough Summary**:
-- All six mains rewritten on the `runMain`/`runEntry` template; command tests moved to `tests/commands/users/` pinning exact stdout/stderr/exit; core tests rewritten to assert data + typed errors (`assert.rejects`/`assert.throws`).
-- verify #1: 2 low — stale wrapper count at `docs/ki/core/01-shared-core.md:45` (fixed: 19 users/, six non-delegating listed) and a double clock read in `usage` (fixed: `getUsage` returns `windowStart` from its single `nowMs`; the label compares `firstDay`/`windowStart`).
-- verify #2: 1 low — the decision doc's step-1 done marker lacks the commit subject; deferred by design, appended when the commit lands (same as step 0).
-- `npm run check` green after every fix round (375/375 tests, tsc/eslint/prettier clean).
-- Separate same-session task: owner widened the core/commands decision (Q1, 2026-11-18) — all commands convert; step 5 → 5a (checks) / 5b (system + rest); committed `c048fb6`, pushed; 2 review rounds, 1 medium fixed (live.ts part of first-report #4 homed in 5b).
-- Optional mini check done: capture script `/tmp/nxd-cap.sh` (six commands + probes `show-profile <user> bogus`, `usage 010`, `usage 08`; names derived from `show-users`/`show-accounts` → `nxd`/`nxd_ilse`/`default`) ran on the new tree → `/tmp/nxd-new`, then `deploy 005a806` → `/tmp/nxd-old`, then `deploy` back to `a1a0dda` + `file-check accept` (327 baseline) + `check` OK. `diff -r`: only the approved deltas — `profile not found` stdout→stderr, `usage 08` error→report, `usage 010` 8→10-day window — plus stats-rollover drift (identical −48/−38/−10 row deltas in both usage windows; stats files changed between captures).
-
-**Evidence**:
-- Verified: `npm run check` — 375/375 tests pass (command output, twice); output parity via the moved command tests pinning old text byte-for-byte plus the three approved deltas; both verifier reports read (`2 low`, `1 low`); live output parity on mini — owner-pasted `diff -r` of `/tmp/nxd-old` vs `/tmp/nxd-new` shows only the approved deltas + stats drift, `check` OK on `a1a0dda`.
-- Unverified: none.
-
-**Execution Rules**: unchanged.
-
-**Current Status / TODOs**:
-- [x] Implementation per plan; local checks green; change reviews #1–#2 done (2 low fixed, 1 low deferred to commit)
-- [x] Docs synced: `docs/ki/core/01-shared-core.md`, `docs/ki/server/06-conventions.md`, decision doc step 1 marked done; no owner-manual changes needed (nothing documents the error stream or octal quirk)
-- [x] Commit `315cf29` (subject approved; appended to the decision doc's step-1 done line in the same commit) + push
-- [x] Optional owner check on `mini` — done: capture + deploy round-trip + `diff -r` shows only the approved deltas + stats-rollover drift (details in Walkthrough)
-
-**Blockers**: None
-
-**Files Modified**: `commands/users/{show-users,show-user,show-profile,show-account,show-accounts,usage}.ts`, `core/users/users.ts`, `core/accounts/accounts.ts`, `core/profiles/profiles.ts` (new), `core/dnsdist/{usage,stats,ratelimit}.ts`, `core/pure/format.ts`, `core/{users,accounts}/show-*.ts` (5 deleted), `tests/commands/users/*.test.ts` (6 new + delegation), `tests/core/{users/users,accounts/accounts,dnsdist/usage,profiles/profiles,pure/format}.test.ts`, deleted 5 `tests/core/**/show-*.test.ts`, `docs/ki/{core/01-shared-core,server/06-conventions}.md`, `docs/plans/decisions/2026-11-17-core-commands.md`, `docs/work-log.md`
-**Plan**: `.agents/plans/2026-11-18-step1-read-side.md`
-**Git Context**: main @ a1a0dda `log step 1 mini check progress`, pushed; step 1 = `315cf29`
-
-**Verification Status**: Verified - No Issues (2 low fixed; 1 low = commit subject, resolved in 315cf29)
-**Pushed**: Yes (a1a0dda)
-**Deployed**: Yes (a1a0dda on mini — owner deploy output)
+**Verification Status**: Verified - No Issues (code: 1 low fixed, clean; docs: 2 low fixed, clean)
+**Pushed**: Yes (a995a43)
+**Deployed**: Yes (a995a43, owner-pasted deploy output)
 **Status**: Done
 
 ## [2026-11-09 03:30] [nxd] [main] Open items: VPS move, opening the service, API ideas
