@@ -1,47 +1,110 @@
-// Tests for core/dnsdist/usage.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13a).
+// Tests for core/dnsdist/usage.ts — getUsage returns data and throws
+// typed errors; the printed text is pinned by
+// tests/commands/users/usage.test.ts.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { usageReport } from '../../../core/dnsdist/usage.ts';
-import { errText, fixtureCtx, makeIo, outText } from '../../helpers.ts';
+import { getUsage } from '../../../core/dnsdist/usage.ts';
+import { NxdError } from '../../../core/runtime/errors.ts';
+import { fixtureCtx } from '../../helpers.ts';
 
-void test('usage', () => {
-  const stats = {
-    '2026-11-14':
-      'a1x_liisa/default 1000 100\n' +
-      'a1x_liisa/kids 500 50\n' +
-      'a1x_matti/default 999 99\n' +
-      'b2y_anna/default 250 25\n' +
-      '_all 2000 300\n',
-  };
-  const { ctx } = fixtureCtx({ ratelimitStats: 'ip=10\nu1=5\n', stats });
-  const { err, io, out } = makeIo();
-  assert.equal(usageReport(ctx, [], io), 0);
-  assert.equal(errText(err), '');
-  const text = outText(out);
-  assert.ok(text.startsWith('USAGE · today\n\nUSERS\n'));
-  assert.ok(text.includes('TOTAL\n'));
-  assert.ok(text.includes('LIMITS · 15 refused\n'));
-  // stats-off profile keeps its account totals but prints dashes
-  assert.ok(text.includes('a1x_matti/default (stats off)'));
-  // account order: a1x (2499) before b2y (250)
-  assert.ok(text.indexOf('· a1x\n') < text.indexOf('· b2y\n'));
+const STATS = {
+  '2026-11-14':
+    'a1x_liisa/default 1000 100\n' +
+    'a1x_liisa/kids 500 50\n' +
+    'a1x_matti/default 999 99\n' +
+    'b2y_anna/default 250 25\n' +
+    '_all 2000 300\n',
+};
+
+void test('getUsage aggregates accounts, rows, limits and total', () => {
+  const { ctx } = fixtureCtx({ ratelimitStats: 'ip=10\nu1=5\n', stats: STATS });
+  const d = getUsage(ctx, 1);
+  assert.equal(d.days, 1);
+  assert.equal(d.firstDay, '2026-11-14');
+  assert.equal(d.windowStart, '2026-11-14'); // FIXTURE_NOW day, days-1 = 0
+  assert.deepEqual(d.total, { blocked: 300, queries: 2000 });
+  assert.deepEqual(d.accounts, [
+    {
+      account: 'a1x',
+      blocked: 249,
+      queries: 2499,
+      rows: [
+        {
+          blocked: 100,
+          key: 'a1x_liisa/default',
+          queries: 1000,
+          statsOff: false,
+        },
+        { blocked: 50, key: 'a1x_liisa/kids', queries: 500, statsOff: false },
+        {
+          blocked: 99,
+          key: 'a1x_matti/default',
+          queries: 999,
+          statsOff: true,
+        },
+      ],
+    },
+    {
+      account: 'b2y',
+      blocked: 25,
+      queries: 250,
+      rows: [
+        {
+          blocked: 25,
+          key: 'b2y_anna/default',
+          queries: 250,
+          statsOff: false,
+        },
+      ],
+    },
+  ]);
+  assert.equal(d.limits.ip + d.limits.user, 15);
+  // a stats key with no users.lua row counts in _all only, not in accounts
+  assert.equal(d.accounts.length, 2);
 });
 
-void test('usage args and windows', () => {
-  const { ctx } = fixtureCtx({ stats: { '2026-11-14': '_all 1 0\n' } });
-  const { err, io } = makeIo();
-  assert.equal(usageReport(ctx, ['abc'], io), 1);
-  assert.equal(errText(err), 'days must be a number, at least 1\n');
-  const { err: err2, io: io2 } = makeIo();
-  assert.equal(usageReport(ctx, ['0'], io2), 1);
-  assert.equal(errText(err2), 'days must be a number, at least 1\n');
-  // no stats files at all → "(no data)"
-  const { ctx: ctx2 } = fixtureCtx();
-  const { io: io3, out: out3 } = makeIo();
-  assert.equal(usageReport(ctx2, [], io3), 0);
-  assert.ok(outText(out3).startsWith('USAGE · today (no data)\n'));
-  // LIMITS · none when the stats file is absent/zero
-  assert.ok(outText(out3).includes('LIMITS · none\n'));
+void test('getUsage maps a missing/empty acct to "unknown"', () => {
+  const usersLua = `return {
+  { user="u1", profile="default", dl="d", path="/p", sni="s", ecs="10.200.1.1/32", acct="" },
+  { user="u2", profile="default", dl="d", path="/p", sni="s", ecs="10.200.1.2/32" },
+}
+`;
+  const { ctx } = fixtureCtx({
+    stats: { '2026-11-14': 'u1/default 10 1\nu2/default 20 2\n_all 30 3\n' },
+    usersLua,
+  });
+  const d = getUsage(ctx, 1);
+  assert.equal(d.accounts.length, 1);
+  assert.equal(d.accounts[0]?.account, 'unknown');
+  assert.equal(d.accounts[0]?.rows.length, 2);
+});
+
+void test('getUsage firstDay and no-data', () => {
+  // oldest existing file wins, even with a bigger window
+  const { ctx } = fixtureCtx({
+    stats: { '2026-11-12': '_all 1 0\n', '2026-11-14': '_all 2 0\n' },
+  });
+  assert.equal(getUsage(ctx, 7).firstDay, '2026-11-12');
+  // full window would start 6 days before FIXTURE_NOW (2026-11-14)
+  assert.equal(getUsage(ctx, 7).windowStart, '2026-11-08');
+  // no stats files at all → null
+  const { ctx: bare } = fixtureCtx();
+  assert.equal(getUsage(bare, 1).firstDay, null);
+});
+
+void test('getUsage rejects non-integer/under-1 days', () => {
+  const { ctx } = fixtureCtx();
+  for (const bad of [0, -1, 1.5]) {
+    assert.throws(
+      () => getUsage(ctx, bad),
+      (err) => {
+        assert.ok(err instanceof NxdError);
+        assert.equal(err.kind, 'invalid');
+        assert.equal(err.message, 'days must be a number, at least 1');
+        return true;
+      },
+    );
+  }
 });

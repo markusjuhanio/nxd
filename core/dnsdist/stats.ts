@@ -7,7 +7,7 @@ import { readdirSync, writeFileSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { cmpStr, daysAgoYmd, localYmd } from '../pure/format.ts';
+import { awkNum, cmpStr, daysAgoYmd, localYmd } from '../pure/format.ts';
 import { isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
 export interface StatDayFile {
@@ -60,13 +60,6 @@ export const statsSum = (
     }
   }
   return sums;
-};
-
-// awk numeric coercion of a field: leading numeric prefix, else 0.
-const awkNum = (s: string): number => {
-  const m =
-    /^[ \t]*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)/.exec(s);
-  return m ? Number(m[1]) : 0;
 };
 
 // public-stats.sh:12 — grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.stats$':

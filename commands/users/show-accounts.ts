@@ -1,9 +1,29 @@
 #!/usr/bin/env node
-// show-accounts.ts — command logic lives in core/accounts/show-accounts.ts
-import { showAccounts } from '../../core/accounts/show-accounts.ts';
-import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+// show-accounts.ts — prints all accounts: usage, limits, contact
+// (contact on its own line for phone terminals).
+import type { Io } from '../../core/runtime/cli.ts';
+import type { ServerContext } from '../../core/runtime/context.ts';
 
-export const main = showAccounts;
+import { listAccounts } from '../../core/accounts/accounts.ts';
+import { padRight } from '../../core/pure/format.ts';
+import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { isFile } from '../../core/runtime/fsx.ts';
+
+export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
+  // show-accounts.sh:8 — [ -f "$A" ] || "no accounts"
+  if (!isFile(ctx.accountsLua)) {
+    io.out.write('no accounts\n');
+    return 0;
+  }
+  let out = `${padRight('ACCOUNT', 9)} ${padRight('USERS', 6)} ${padRight('PROFILES', 9)} QPS\n`;
+  for (const a of listAccounts(ctx)) {
+    // show-accounts.sh:18-19 — "-" when no limit, bare number otherwise
+    out += `${padRight(a.account, 9)} ${padRight(`${a.userCount}/${a.maxUsers}`, 6)} ${padRight(`${a.profileCount}/${a.maxProfiles}`, 9)} ${a.limit ?? '-'}\n`;
+    out += `  ${a.contact}\n`;
+  }
+  io.out.write(out);
+  return 0;
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });

@@ -1,9 +1,13 @@
-// Tests for core/users/show-profile.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13a).
+// Tests for commands/users/show-profile.ts — exact stdout/stderr/exit
+// code via runMain. The text checks moved from the deleted
+// tests/core/users/show-profile.test.ts; "profile not found" now goes to
+// stderr (core/commands split, approved change).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { showProfile } from '../../../core/users/show-profile.ts';
+import { main } from '../../../commands/users/show-profile.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
   errText,
@@ -23,7 +27,7 @@ void test('show-profile', async () => {
   });
   ctx.runner = runner;
   const { err, io, out } = makeIo();
-  assert.equal(await showProfile(ctx, ['liisa', 'kids'], io), 0);
+  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
   assert.equal(errText(err), '');
   assert.equal(
     outText(out),
@@ -42,11 +46,11 @@ void test('show-profile errors', async () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
   // missing profile arg is checked AFTER resolve_user (show-profile.sh:9)
-  assert.equal(await showProfile(ctx, ['liisa'], io), 1);
+  assert.equal(await runMain(main, ctx, ['liisa'], io), 1);
   assert.equal(errText(err), 'usage: show-profile <user> <profile>\n');
   const { err: err2, io: io2, out: out2 } = makeIo();
-  assert.equal(await showProfile(ctx, ['liisa', 'nope'], io2), 1);
-  // "profile not found" goes to STDOUT in the bash (show-profile.sh:11)
-  assert.equal(outText(out2), 'profile not found: a1x_liisa/nope\n');
-  assert.equal(errText(err2), '');
+  assert.equal(await runMain(main, ctx, ['liisa', 'nope'], io2), 1);
+  // "profile not found" goes to STDERR (was stdout in the bash)
+  assert.equal(errText(err2), 'profile not found: a1x_liisa/nope\n');
+  assert.equal(outText(out2), '');
 });

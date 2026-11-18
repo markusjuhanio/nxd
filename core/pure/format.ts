@@ -5,17 +5,13 @@
 
 // cd70b04:dns/scripts/check/check-details.sh:15 / ca95f10:dns/scripts/users/usage.sh:27 — sed thousands separators:
 //   sed -e :a -e 's/\(.*[0-9]\)\([0-9]\{3\}\)/\1,\2/;ta'
-// Greedy leftmost match, repeated until no digit-ending prefix has 3 digits
-// after it — ported literally so multi-run strings behave identically.
+// One regex instead of the loop: insert a comma wherever a digit is
+// followed by whole groups of three digits to the run's end. The (?<=\d)
+// lookbehind keeps the sed "prefix ends in a digit" rule — a letter
+// before the run (abc123) gets no comma — and multi-run strings behave
+// identically to the loop.
 export const fmt = (value: number | string): string => {
-  let out = String(value);
-  for (;;) {
-    const m = /^(.*[0-9])([0-9]{3})/.exec(out);
-    if (!m) {
-      return out;
-    }
-    out = m[1] + ',' + m[2] + out.slice(m[0].length);
-  }
+  return String(value).replace(/(?<=\d)(?=(\d{3})+(?!\d))/g, ',');
 };
 
 // cd70b04:dns/scripts/check/check-details.sh:16 — awk: n>=1000 → "%.1fk" of n/1000, else "%d".
@@ -46,6 +42,13 @@ export const fmtF = (x: number, digits: number): string => {
 // cd70b04:dns/scripts/check/check-all.sh:2 / cd70b04:dns/scripts/check/check-details.sh:2 — [ "$1" = 1 ] && "$2" || "$3".
 export const pl = (count: number, one: string, many: string): string => {
   return count === 1 ? one : many;
+};
+
+// The "no limit" rendering shared by the show-* commands
+// (show-users.sh:5 lim(), show-user.sh, show-account.sh): ${L[$k]:-none}
+// → 'none' or 'N qps'.
+export const qpsText = (limit: string | undefined): string => {
+  return limit === undefined ? 'none' : `${limit} qps`;
 };
 
 // cd70b04:dns/scripts/check/check-details.sh:18-21 — compact age: <120 s, <2 h minutes, <2 d hours, else days.
@@ -147,6 +150,15 @@ export const awkG6 = (n: number): string => {
     s = s.replace(/0+$/, '').replace(/\.$/, '');
   }
   return s;
+};
+
+// awk numeric coercion of a field: leading numeric prefix, else 0.
+// Shared by the stats parsers (stats.inc:15, ratelimit.inc:5-6) and the
+// check readers (workarounds report #1/#8).
+export const awkNum = (s: string): number => {
+  const m =
+    /^[ \t]*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)/.exec(s);
+  return m ? Number(m[1]) : 0;
 };
 
 // sort -V approximation for the "10.X.Y.Z/32" ecs keys: maximal digit runs

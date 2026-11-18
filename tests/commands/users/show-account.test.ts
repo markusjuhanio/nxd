@@ -1,15 +1,18 @@
-// Tests for core/accounts/show-account.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13a).
+// Tests for commands/users/show-account.ts — exact stdout/stderr/exit
+// code via runMain. The text checks moved unchanged from the deleted
+// tests/core/accounts/show-account.test.ts.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { showAccount } from '../../../core/accounts/show-account.ts';
+import { main } from '../../../commands/users/show-account.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import { errText, fixtureCtx, makeIo, outText } from '../../helpers.ts';
 
-void test('show-account', () => {
+void test('show-account', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();
-  assert.equal(showAccount(ctx, ['a1x'], io), 0);
+  assert.equal(await runMain(main, ctx, ['a1x'], io), 0);
   assert.equal(errText(err), '');
   assert.equal(
     outText(out),
@@ -28,15 +31,15 @@ void test('show-account', () => {
   );
 });
 
-void test('show-account errors and empty account', () => {
+void test('show-account errors and empty account', async () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
-  assert.equal(showAccount(ctx, [], io), 1);
+  assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(errText(err), 'usage: show-account <account>\n');
   const { err: err2, io: io2 } = makeIo();
-  assert.equal(showAccount(ctx, ['Bad'], io2), 1);
+  assert.equal(await runMain(main, ctx, ['Bad'], io2), 1);
   assert.equal(errText(err2), 'account must be a-z0-9\n');
   const { err: err3, io: io3 } = makeIo();
-  assert.equal(showAccount(ctx, ['none'], io3), 1);
+  assert.equal(await runMain(main, ctx, ['none'], io3), 1);
   assert.equal(errText(err3), 'unknown account: none\n');
 });

@@ -3,6 +3,7 @@
 // id, "_ip" or "@account").
 import type { ServerContext } from '../runtime/context.ts';
 
+import { awkNum } from '../pure/format.ts';
 import { isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
 export interface RatelimitEntry {
@@ -65,11 +66,4 @@ export const readRatelimit = (ctx: ServerContext): RatelimitStats => {
     return { key: f[1] ?? '', value: f[0] ?? '' };
   });
   return out;
-};
-
-// awk numeric coercion: leading numeric prefix of the field, else 0.
-const awkNum = (s: string): number => {
-  const m =
-    /^[ \t]*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)/.exec(s);
-  return m ? Number(m[1]) : 0;
 };

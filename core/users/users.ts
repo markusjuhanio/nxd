@@ -4,11 +4,26 @@
 // "user="; fields are the first key="value" match per line — duplicate keys
 // in a hand-edited row collapse to the first value (bash would print all).
 import type { Profile } from '../pure/model.ts';
+import type { ServerContext } from '../runtime/context.ts';
+
+import { limitValue, parseLimitsLua } from '../dnsdist/limits.ts';
+import { clientGroups } from '../pihole/db.ts';
+import { NxdError } from '../runtime/errors.ts';
+import { readIfExists } from '../runtime/fsx.ts';
 
 // The get() helper of the bash scripts: first key="value" on one line.
 export const luaField = (line: string, key: string): string => {
   const m = new RegExp(`${key}="([^"]*)"`).exec(line);
   return m?.[1] ?? '';
+};
+
+// grep -oP 'key="\K[^"]+' on one line: every value in order ([^"]+ —
+// an empty value yields nothing). The shared collect for the spots that
+// pulled all matches out of a row (workarounds report #13, 3rd bullet).
+export const luaFields = (line: string, key: string): string[] => {
+  return [...line.matchAll(new RegExp(`${key}="([^"]+)"`, 'g'))].map(
+    (m) => m[1],
+  );
 };
 
 // users.lua rows in file order (cbe1e2b:dns/scripts/lib/resolve-user.inc:9
@@ -47,9 +62,7 @@ export const accountRowStats = (
   acct: string,
 ): { profiles: number; users: number } => {
   const lines = acctLines(text, acct);
-  const users = new Set(
-    lines.flatMap((l) => [...l.matchAll(/user="([^"]+)"/g)].map((m) => m[1])),
-  );
+  const users = new Set(lines.flatMap((l) => luaFields(l, 'user')));
   return { profiles: lines.filter((l) => l !== '').length, users: users.size };
 };
 
@@ -100,6 +113,22 @@ export const resolveUser = (
     message: `Several users named ${arg}: ${matches.join(' ')}. Use the full id.`,
     ok: false,
   };
+};
+
+// resolveUser + the `grep 'user="USR"'` existence check its callers pair
+// it with (show-user.sh:9-10, set-stats.sh, own_args — workarounds report
+// #13, 2nd bullet): an invalid or ambiguous name throws 'invalid', a
+// resolved name with no user="…" line throws 'not-found'. Returns the
+// resolved user id.
+export const requireUser = (text: string, arg: string): string => {
+  const r = resolveUser(parseUsersLua(text), arg);
+  if (!r.ok) {
+    throw new NxdError('invalid', r.message);
+  }
+  if (!text.split('\n').some((l) => l.includes(`user="${r.user}"`))) {
+    throw new NxdError('not-found', `user not found: ${r.user}`);
+  }
+  return r.user;
 };
 
 // check-extra.inc:1 / check-details.sh:3 / live.sh:6 — grep -oE
@@ -226,4 +255,78 @@ export const setStatsFlag = (
       return off ? stripped.replace(' }', ', stats=false }') : stripped;
     })
     .join('\n');
+};
+
+// ---------- typed read functions (core/commands split, step 1) ----------
+// The show-* commands' data as plain objects: no io, no exit codes;
+// failures are NxdError/ExecError (docs/plans/decisions/2026-11-17-core-commands.md).
+
+export interface ListedRow {
+  account: string;
+  accountLimit: string | undefined;
+  ecs: string;
+  profile: string;
+  user: string;
+  userLimit: string | undefined;
+}
+
+// show-users.sh's data: every users.lua record with the @account shared
+// limit and the per-user limit resolved from limits.lua, in file order.
+export const listUsers = (ctx: ServerContext): ListedRow[] => {
+  const limits = parseLimitsLua(readIfExists(ctx.limitsLua) ?? '');
+  return parseUsersLua(readIfExists(ctx.usersLua) ?? '').map((p) => ({
+    account: p.acct,
+    accountLimit: limitValue(limits, `@${p.acct}`),
+    ecs: p.ecs,
+    profile: p.profile,
+    user: p.user,
+    userLimit: limitValue(limits, p.user),
+  }));
+};
+
+export interface UserDetails {
+  account: string;
+  accountLimit: string | undefined;
+  profiles: {
+    ecs: string;
+    group: string;
+    profile: string;
+  }[];
+  user: string;
+  userLimit: string | undefined;
+}
+
+// show-user.sh's data: the resolved user's account (first acct= across
+// its user="…" lines), the two limits and one row per profile with the
+// Pi-hole group of the row's ECS ip ('Default' when the db returns '').
+// Strict: a failed group query throws (who-ecs got the same at step 0).
+export const getUser = async (
+  ctx: ServerContext,
+  arg: string,
+): Promise<UserDetails> => {
+  const text = readIfExists(ctx.usersLua) ?? '';
+  const usr = requireUser(text, arg);
+  const rows = text.split('\n').filter((l) => l.includes(`user="${usr}"`));
+  const limits = parseLimitsLua(readIfExists(ctx.limitsLua) ?? '');
+  const profiles: UserDetails['profiles'] = [];
+  for (const row of rows) {
+    const ecs = luaField(row, 'ecs');
+    // show-user.sh:18 — ${ECS%/32}: strip one trailing /32
+    const ip = ecs.endsWith('/32') ? ecs.slice(0, -3) : ecs;
+    const grp = await clientGroups(ctx, ip, { strict: true });
+    profiles.push({
+      ecs,
+      group: grp === '' ? 'Default' : grp,
+      profile: luaField(row, 'profile'),
+    });
+  }
+  // show-user.sh:12 — first acct= across the rows (head -n1)
+  const account = rows.flatMap((l) => luaFields(l, 'acct'))[0] ?? '';
+  return {
+    account,
+    accountLimit: limitValue(limits, `@${account}`),
+    profiles,
+    user: usr,
+    userLimit: limitValue(limits, usr),
+  };
 };

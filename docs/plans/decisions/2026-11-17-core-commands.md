@@ -246,7 +246,7 @@ The small duplicate fixes from both reports are folded in only where the step al
    - Fold: the inline error-text expression at `cli.ts:152` becomes one shared `errText` helper (first report #13, 4th bullet).
    - The `who-ecs` conversion from above, as the template.
    - Audit every error message the API may return for secrets (DoH paths, DoT names, download paths, tokens); list any found and fix them in this step.
-1. **Read side for API phase 1: users, accounts, usage.**
+1. **Read side for API phase 1: users, accounts, usage.** — **done** 2026-11-18, commit `implement core/commands split step 1`.
    - Commands: `show-users`, `show-user`, `show-profile` (install view data), `show-account`, `show-accounts`, `usage`.
    - Fold: a `requireUser` helper next to `resolveUser` (first report #13, 2nd bullet); one "collect `key="…"` values" helper next to `luaField` (first #13, 3rd bullet: `show-user.ts:46`, `accountRowStats`); `awkNum` once in `core/pure/format.ts` for `stats.ts`/`ratelimit.ts` (first #1, second #8) — same file, so collapse `fmt`'s sed-loop into one regex too (first #8); drop octal days (second #10, first D4) if Q3 = yes.
 2. **Write side for users and profiles: API phase 4, part 1.**

@@ -1,9 +1,10 @@
 // tests/commands/delegation.test.ts — the users/ (S13a), system/
 // (S13b) and checks/ (S13c) command files still shaped as thin wrappers:
 // each `main` IS the core function, so a wrapper can never drift from the
-// logic it delegates to. who-ecs.ts left the list at core/commands step 0
-// (real main calling core/users/ecs.ts). file-check.ts and trim-stats.ts
-// are not here — their mains are arg-mapping wrappers, not core aliases.
+// logic it delegates to. who-ecs.ts left the list at core/commands step 0,
+// the six read commands at step 1 (real mains calling typed core
+// functions). file-check.ts and trim-stats.ts are not here — their mains
+// are arg-mapping wrappers, not core aliases.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -42,21 +43,13 @@ import { main as rotateDotNameMain } from '../../commands/users/rotate-dot-name.
 import { main as rotateDownloadPathMain } from '../../commands/users/rotate-download-path.ts';
 import { main as setQuotaMain } from '../../commands/users/set-quota.ts';
 import { main as setStatsMain } from '../../commands/users/set-stats.ts';
-import { main as showAccountMain } from '../../commands/users/show-account.ts';
-import { main as showAccountsMain } from '../../commands/users/show-accounts.ts';
 import { main as showDomainsMain } from '../../commands/users/show-domains.ts';
-import { main as showProfileMain } from '../../commands/users/show-profile.ts';
-import { main as showUserMain } from '../../commands/users/show-user.ts';
-import { main as showUsersMain } from '../../commands/users/show-users.ts';
 import { main as syncClientsMain } from '../../commands/users/sync-pihole-clients.ts';
 import { main as updateAllProfilesMain } from '../../commands/users/update-all-profiles.ts';
 import { main as updateProfileMain } from '../../commands/users/update-profile.ts';
-import { main as usageMain } from '../../commands/users/usage.ts';
 import { addAccount } from '../../core/accounts/add-account.ts';
 import { delAccount } from '../../core/accounts/del-account.ts';
 import { setQuota } from '../../core/accounts/set-quota.ts';
-import { showAccount } from '../../core/accounts/show-account.ts';
-import { showAccounts } from '../../core/accounts/show-accounts.ts';
 import { checkAll } from '../../core/checks/check-all.ts';
 import { checkDetails } from '../../core/checks/check-details.ts';
 import { checkPorts } from '../../core/checks/check-ports.ts';
@@ -65,7 +58,6 @@ import { debugUser } from '../../core/checks/debug-user.ts';
 import { resetLogs } from '../../core/checks/reset-logs.ts';
 import { why } from '../../core/checks/why.ts';
 import { rateLimit } from '../../core/dnsdist/rate-limit.ts';
-import { usageReport } from '../../core/dnsdist/usage.ts';
 import { allowDomain } from '../../core/pihole/allow-domain.ts';
 import { delDomain } from '../../core/pihole/del-domain.ts';
 import { denyDomain } from '../../core/pihole/deny-domain.ts';
@@ -94,9 +86,6 @@ import { rotateDohPath } from '../../core/users/rotate-doh-path.ts';
 import { rotateDotName } from '../../core/users/rotate-dot-name.ts';
 import { rotateDownloadPath } from '../../core/users/rotate-download-path.ts';
 import { setStats } from '../../core/users/set-stats.ts';
-import { showProfile } from '../../core/users/show-profile.ts';
-import { showUser } from '../../core/users/show-user.ts';
-import { showUsers } from '../../core/users/show-users.ts';
 
 void test('users/ wrappers delegate main to the core function', () => {
   const pairs: [unknown, unknown][] = [
@@ -115,18 +104,12 @@ void test('users/ wrappers delegate main to the core function', () => {
     [rotateDownloadPathMain, rotateDownloadPath],
     [setQuotaMain, setQuota],
     [setStatsMain, setStats],
-    [showAccountMain, showAccount],
-    [showAccountsMain, showAccounts],
     [showDomainsMain, showDomains],
-    [showProfileMain, showProfile],
-    [showUserMain, showUser],
-    [showUsersMain, showUsers],
     [syncClientsMain, syncClients],
     [updateAllProfilesMain, updateAllProfiles],
     [updateProfileMain, updateProfileCmd],
-    [usageMain, usageReport],
   ];
-  assert.equal(pairs.length, 25);
+  assert.equal(pairs.length, 19);
   for (const [wrapper, core] of pairs) {
     assert.equal(wrapper, core);
   }

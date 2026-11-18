@@ -1,43 +1,41 @@
-## [2026-11-18 00:13] [nxd] [main] server logging: rsyslog writes auth.log, save-admin-log + log2ram removed
+## [2026-11-18 13:16] [nxd] [main] core/commands split step 1: read side typed (users, accounts, usage)
 
-**Objective & Rationale**: Implement option 1 of `docs/plans/decisions/2026-11-17-server-logging.md`: rsyslog writes auth events straight to `/var/lib/admin-audit/auth.log` (closes the ~1 h admin-log loss at every reboot); the hourly `save-admin-log` archiver, `trim-caddy-log` and log2ram go away.
+**Objective & Rationale**: Step 1 of `docs/plans/decisions/2026-11-17-core-commands.md`: the six read commands (`show-users`, `show-user`, `show-profile`, `show-account`, `show-accounts`, `usage`) become real command mains calling typed core functions — data out, `NxdError`/`ExecError` on failure — so API phase 1 can reuse them. Output byte-identical except the approved deltas (Q2 stderr, Q3 decimal days, strict Pi-hole group queries).
 
 **Implementation Plan Summary**:
-- Plan `.agents/plans/2026-11-17-server-logging.md`; the decision's answers used as-is (`auth,authpriv.*` selector, `is-active rsyslog` probe, `file-check` → cron, `log-space` dropped).
-- New `server/system/rsyslog-00-nxd.conf` → `/etc/rsyslog.d/00-nxd.conf` (stock `rsyslog.conf` untouched — it is a dpkg conffile and an edit would make unattended-upgrades hold rsyslog back): one `auth,authpriv.*` → admin-audit action (sync writes, root:root 0600) + `stop` so no stock rule runs; manifest `restart:rsyslog` row; logrotate block gains `sharedscripts` + `postrotate rsyslog-rotate`.
-- Deleted `save-admin-log`/`trim-caddy-log` (core, wrappers, units, tests); `adminLogStatus`/`logSpacePct`/`log2ramDir` removed; `Admin log` row = `systemctl is-active rsyslog` → `OK`/`rsyslog <state>` + `admin-log` warn; `file-check` hourly via `server/cron/nxd`.
-- Docs synced: KI server 01/04/05/06, core 01, conventions status list, backlog items 1–3 marked done, Finnish owner docs.
+- Plan `.agents/plans/2026-11-18-step1-read-side.md` (3 review rounds, no findings left; owner approved).
+- New typed reads: `listUsers`/`getUser` (`core/users/users.ts`), `listAccounts`/`getAccount` (`core/accounts/accounts.ts`), `getProfile` (new `core/profiles/profiles.ts`), `getUsage` (`core/dnsdist/usage.ts` replaces the `usageReport` body).
+- Folds per plan: `requireUser` + `luaFields` in `users.ts`; shared `awkNum` + one-regex `fmt` + `qpsText` in `core/pure/format.ts` (`stats.ts`/`ratelimit.ts` import it); octal days dropped.
+- Commands keep arg parsing, sorting, printing and `NxdError('usage')` throws; five obsolete `core/**/show-*.ts` modules and their tests deleted; delegation test 25→19 pairs.
 
 **Walkthrough Summary**:
-- Continued a partly-done working tree: diffed every changed file against the plan — all planned edits present, no extras; only allowed `.sh` provenance citations keep old names.
-- `check-all.ts`: status-file block replaced by the is-active probe; `Log space` row, `log-space` warn and `logSpacePct` dropped; new tests pin `Admin log · OK` on `active` and `rsyslog failed` + warn on `failed`.
-- `npm run check` green; `node --check` clean on every changed `.ts` and `server/deploy.ts`.
-- verify-changes round 1 → no findings; owner review then changed the design: drop-in `/etc/rsyslog.d/00-nxd.conf` instead of replacing the conffile (verified: u-u 2.12 holds packages needing a conffile prompt; Debian's `50unattended-upgrades` sets no `--force-confold`; stock `debian/rsyslog.conf` has `$IncludeConfig` before its rules; rsyslog `stop` halts per-message processing) and added plan test steps 25–31 (reboot test + day-later caps).
-- Steps 30–31 ran the same evening (owner-approved plan amendment): step 31 is already meaningful (stock rules write on every kernel/auth/syslog event; a reboot plus hours passed), step 30's `find` still catches pre-existing stale files; the roller's delete-on-age path closed by config instead — `roll_keep_for 24h` unchanged, no rsyslog/logrotate rule touches `/var/log/caddy`. Both pass.
+- All six mains rewritten on the `runMain`/`runEntry` template; command tests moved to `tests/commands/users/` pinning exact stdout/stderr/exit; core tests rewritten to assert data + typed errors (`assert.rejects`/`assert.throws`).
+- verify #1: 2 low — stale wrapper count at `docs/ki/core/01-shared-core.md:45` (fixed: 19 users/, six non-delegating listed) and a double clock read in `usage` (fixed: `getUsage` returns `windowStart` from its single `nowMs`; the label compares `firstDay`/`windowStart`).
+- verify #2: 1 low — the decision doc's step-1 done marker lacks the commit subject; deferred by design, appended when the commit lands (same as step 0).
+- `npm run check` green after every fix round (375/375 tests, tsc/eslint/prettier clean).
 
 **Evidence**:
-- Verified: `npm run check` green — 355/355 tests, tsc/eslint/prettier clean (command output); `node --check` clean on the 10 changed/new `.ts` + `server/deploy.ts` (command output); stale-reference grep over code and current docs finds only allowed historical/provenance hits (grep output); change review report read this session.
-- Owner output on `mini` (steps 1–31): rsyslog installed/enabled, `deployed 005a806`, `rsyslogd -N1` clean, old units removed, journal shows `STOP is followed by unreachable statements` after the deploy restart (empirically confirms the drop-in kills all stock rules), `/var/lib/admin-audit/auth.log` fills live, `/var/log` back on disk (log2ram removed; `/var/hdd.log` turned out to be a **bind of the real /var/log** — plan amended: `findmnt`+umount before `rm -rf`), `file-check` re-baselined to 331 after two log2ram files left, marker `nxd reboot test` present in `auth.log` across a real reboot (gap closed), post-reboot `findmnt /var/log` empty, `check` all OK, no >1440-min files in `/var/log/caddy` (step 30), no `syslog`/`kern.log`/`auth.log` in `/var/log` (step 31).
-- Unverified: Caddy's roller deleting a rotated file once it ages past 24 h — not observed (no file reached that age); closed by config: `roll_keep_for 24h` unchanged (`server/caddy/Caddyfile:30`), no rsyslog/logrotate rule touches `/var/log/caddy`.
+- Verified: `npm run check` — 375/375 tests pass (command output, twice); output parity via the moved command tests pinning old text byte-for-byte plus the three approved deltas; both verifier reports read this session (`2 low`, `1 low`).
+- Unverified: real output on the server against live users.lua/limits.lua/stats files — owner side-by-side diff per `docs/plans/ts-core.md` convention if wanted.
 
 **Execution Rules**: unchanged.
 
 **Current Status / TODOs**:
-- [x] Implementation per plan; local checks green; change reviews #1–#2 no findings; work-log entry added
-- [x] Commit `005a806` (owner-approved message) + push
-- [x] Owner steps 1–31 on mini — all pass (see Evidence)
-- [x] Finalize
+- [x] Implementation per plan; local checks green; change reviews #1–#2 done (2 low fixed, 1 low deferred to commit)
+- [x] Docs synced: `docs/ki/core/01-shared-core.md`, `docs/ki/server/06-conventions.md`, decision doc step 1 marked done; no owner-manual changes needed (nothing documents the error stream or octal quirk)
+- [ ] Commit (subject to be approved; append it to the decision doc's step-1 done line in the same commit)
+- [ ] Optional owner check on `mini`: side-by-side `diff` of old vs new output for the six commands
 
 **Blockers**: None
 
-**Files Modified**: `server/system/rsyslog-00-nxd.conf` (new), `server/{manifest,cron/nxd,system/logrotate-admin-audit}`, `server/systemd/save-admin-log.{service,timer}` (deleted), `core/{runtime/context.ts,checks/{check-all,machine,status}.ts,system/backup-infra.ts}`, `core/system/{save-admin-log,trim-caddy-log}.ts` (deleted), `commands/system/{save-admin-log,trim-caddy-log}.ts` (deleted), `tests/{helpers.ts,commands/delegation.test.ts,core/checks/{check-all,status}.test.ts}`, `tests/core/system/{save-admin-log,trim-caddy-log}.test.ts` (deleted), `docs/ki/{conventions.md,core/01-shared-core.md,server/{01,04,05,06}*}`, `docs/{legal-checklist.md,manual/{01,02,03,05,06}*,plans/{b2b-readiness,pre-vps-backlog}.md}`, `docs/work-log.md`
-**Plan**: `.agents/plans/2026-11-17-server-logging.md`
-**Git Context**: main @ 005a806 switch admin logging to rsyslog, pushed; work-log finalize on top
+**Files Modified**: `commands/users/{show-users,show-user,show-profile,show-account,show-accounts,usage}.ts`, `core/users/users.ts`, `core/accounts/accounts.ts`, `core/profiles/profiles.ts` (new), `core/dnsdist/{usage,stats,ratelimit}.ts`, `core/pure/format.ts`, `core/{users,accounts}/show-*.ts` (5 deleted), `tests/commands/users/*.test.ts` (6 new + delegation), `tests/core/{users/users,accounts/accounts,dnsdist/usage,profiles/profiles,pure/format}.test.ts`, deleted 5 `tests/core/**/show-*.test.ts`, `docs/ki/{core/01-shared-core,server/06-conventions}.md`, `docs/plans/decisions/2026-11-17-core-commands.md`, `docs/work-log.md`
+**Plan**: `.agents/plans/2026-11-18-step1-read-side.md`
+**Git Context**: main @ f7b87e3 (server-logging finalize on top); this change uncommitted
 
-**Verification Status**: Verified - No Issues
-**Pushed**: With this commit
-**Deployed**: Yes (mini, 005a806)
-**Status**: Done
+**Verification Status**: Verified - No Issues (2 low fixed; 1 low = commit subject, resolves at commit)
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-11-09 03:30] [nxd] [main] Open items: VPS move, opening the service, API ideas
 

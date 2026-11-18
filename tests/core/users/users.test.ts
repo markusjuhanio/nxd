@@ -4,21 +4,35 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { NxdError } from '../../../core/runtime/errors.ts';
+import { ExecError } from '../../../core/runtime/exec.ts';
 import {
   accountRowStats,
   acctLines,
   deleteProfileRows,
   firstProfileRowLine,
+  getUser,
   insertProfileRow,
+  listUsers,
   luaField,
+  luaFields,
   parseUsersLua,
   profileRowNeedle,
   replaceProfileField,
+  requireUser,
   resolveUser,
   setStatsFlag,
   userProfilePairs,
 } from '../../../core/users/users.ts';
-import { FIXTURE } from '../../helpers.ts';
+import {
+  bin,
+  FIXTURE,
+  fixtureCtx,
+  makeRunner,
+  piholeHandler,
+} from '../../helpers.ts';
+
+const PIHOL = bin.piholeFtl;
 
 void test('luaField', () => {
   const row = FIXTURE.usersLua.split('\n')[1];
@@ -27,6 +41,12 @@ void test('luaField', () => {
   assert.equal(luaField(row, 'acct'), 'a1x');
   assert.equal(luaField(row, 'ecs'), '10.200.1.1/32');
   assert.equal(luaField(row, 'missing'), '');
+});
+
+void test('luaFields collects every non-empty match in order', () => {
+  const line = '{ user="u1", dl="d", user="u2", user="", user="u3" }';
+  assert.deepEqual(luaFields(line, 'user'), ['u1', 'u2', 'u3']);
+  assert.deepEqual(luaFields(line, 'missing'), []);
 });
 
 void test('parseUsersLua', () => {
@@ -263,4 +283,129 @@ void test('accountRowStats (set-quota.sh:16-17)', () => {
     users: 1,
   });
   assert.deepEqual(accountRowStats('', 'a1x'), { profiles: 0, users: 0 });
+});
+
+// ---------- typed read functions (core/commands split, step 1) ----------
+
+void test('requireUser resolves, rejects and reports missing', () => {
+  assert.equal(requireUser(FIXTURE.usersLua, 'a1x_liisa'), 'a1x_liisa');
+  assert.equal(requireUser(FIXTURE.usersLua, 'liisa'), 'a1x_liisa');
+  assert.throws(
+    () => requireUser(FIXTURE.usersLua, 'Liisa'),
+    (err) => {
+      assert.ok(err instanceof NxdError);
+      assert.equal(err.kind, 'invalid');
+      assert.equal(err.message, 'invalid name: Liisa');
+      return true;
+    },
+  );
+  assert.throws(
+    () => requireUser(FIXTURE.usersLua, 'ghost'),
+    (err) => {
+      assert.ok(err instanceof NxdError);
+      assert.equal(err.kind, 'not-found');
+      assert.equal(err.message, 'user not found: ghost');
+      return true;
+    },
+  );
+  const dup = `return {
+  { user="a1x_sam", profile="p", dl="d", path="/p", sni="s", ecs="10.200.1.1/32", acct="a1x" },
+  { user="b2y_sam", profile="p", dl="d", path="/p", sni="s", ecs="10.201.1.1/32", acct="b2y" },
+}
+`;
+  assert.throws(
+    () => requireUser(dup, 'sam'),
+    (err) => {
+      assert.ok(err instanceof NxdError);
+      assert.equal(err.kind, 'invalid');
+      assert.equal(
+        err.message,
+        'Several users named sam: a1x_sam b2y_sam. Use the full id.',
+      );
+      return true;
+    },
+  );
+});
+
+void test('listUsers returns rows with resolved limits in file order', () => {
+  const { ctx } = fixtureCtx();
+  assert.deepEqual(listUsers(ctx), [
+    {
+      account: 'a1x',
+      accountLimit: '500',
+      ecs: '10.200.1.1/32',
+      profile: 'default',
+      user: 'a1x_liisa',
+      userLimit: '100',
+    },
+    {
+      account: 'a1x',
+      accountLimit: '500',
+      ecs: '10.200.1.2/32',
+      profile: 'kids',
+      user: 'a1x_liisa',
+      userLimit: '100',
+    },
+    {
+      account: 'a1x',
+      accountLimit: '500',
+      ecs: '10.200.2.1/32',
+      profile: 'default',
+      user: 'a1x_matti',
+      userLimit: undefined,
+    },
+    {
+      account: 'b2y',
+      accountLimit: undefined,
+      ecs: '10.201.1.1/32',
+      profile: 'default',
+      user: 'b2y_anna',
+      userLimit: '0',
+    },
+  ]);
+});
+
+void test('getUser returns account, limits and grouped profiles', async () => {
+  const { ctx } = fixtureCtx();
+  const { calls, runner } = makeRunner({
+    [PIHOL]: piholeHandler({ groups: { '10.200.1.1': 'Kids' } }),
+  });
+  ctx.runner = runner;
+  const d = await getUser(ctx, 'liisa');
+  assert.deepEqual(d, {
+    account: 'a1x',
+    accountLimit: '500',
+    profiles: [
+      { ecs: '10.200.1.1/32', group: 'Kids', profile: 'default' },
+      { ecs: '10.200.1.2/32', group: 'Default', profile: 'kids' },
+    ],
+    user: 'a1x_liisa',
+    userLimit: '100',
+  });
+  assert.equal(calls.length, 2); // one query per profile row
+  // matti: no per-user limit, shared account limit applies
+  const m = await getUser(ctx, 'a1x_matti');
+  assert.equal(m.userLimit, undefined);
+  assert.equal(m.accountLimit, '500');
+});
+
+void test('getUser throws typed errors and propagates db failure', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({});
+  ctx.runner = runner;
+  await assert.rejects(getUser(ctx, 'ghost'), (err: unknown) => {
+    assert.ok(err instanceof NxdError);
+    assert.equal(err.kind, 'not-found');
+    assert.equal(err.message, 'user not found: ghost');
+    return true;
+  });
+  await assert.rejects(getUser(ctx, 'Liisa'), (err: unknown) => {
+    assert.ok(err instanceof NxdError);
+    assert.equal(err.kind, 'invalid');
+    return true;
+  });
+  // strict clientGroups: a failing pihole-FTL is an ExecError, not 'Default'
+  const { runner: fail } = makeRunner({ [PIHOL]: () => ({ code: 3 }) });
+  ctx.runner = fail;
+  await assert.rejects(getUser(ctx, 'liisa'), ExecError);
 });

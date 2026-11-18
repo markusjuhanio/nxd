@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import {
   ago,
   awkG6,
+  awkNum,
   cmpStr,
   compareVersion,
   daysAgoYmd,
@@ -23,6 +24,7 @@ import {
   padLeft,
   padRight,
   pl,
+  qpsText,
   readFields,
 } from '../../../core/pure/format.ts';
 
@@ -58,6 +60,27 @@ void test('pl', () => {
   assert.equal(pl(1, 'user', 'users'), 'user');
   assert.equal(pl(2, 'user', 'users'), 'users');
   assert.equal(pl(0, 'account', 'accounts'), 'accounts');
+});
+
+void test('qpsText', () => {
+  assert.equal(qpsText(undefined), 'none');
+  assert.equal(qpsText('100'), '100 qps');
+  assert.equal(qpsText('0'), '0 qps'); // a stored 0 is a limit, not 'none'
+});
+
+void test('awkNum (awk +0 numeric coercion)', () => {
+  // leading whitespace skipped, numeric prefix parsed
+  assert.equal(awkNum('  42 x'), 42);
+  assert.equal(awkNum('\t-3.5y'), -3.5);
+  assert.equal(awkNum('.5z'), 0.5);
+  assert.equal(awkNum('1e3 tail'), 1000);
+  // no numeric prefix → 0 like awk
+  assert.equal(awkNum('abc'), 0);
+  assert.equal(awkNum(''), 0);
+  assert.equal(awkNum('   '), 0);
+  // '+' inside the text is not a sign position awk reads mid-token… but
+  // the sign IS part of the leading token: 'x+5' has no leading number
+  assert.equal(awkNum('x+5'), 0);
 });
 
 void test('ago', () => {

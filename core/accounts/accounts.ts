@@ -3,6 +3,12 @@
 // (ab3a165:dns/scripts/users/add-account.sh:30). The bash scripts grep the
 // raw text, so these helpers mirror that: substring line matching and
 // grep -oP-style "all matches in order" extraction.
+import type { ServerContext } from '../runtime/context.ts';
+
+import { limitValue, parseLimitsLua } from '../dnsdist/limits.ts';
+import { NxdError } from '../runtime/errors.ts';
+import { readIfExists } from '../runtime/fsx.ts';
+import { accountRowStats, acctLines, luaField } from '../users/users.ts';
 
 export interface AccountFields {
   contact: string; // all contact="..." values across matching lines, \n-joined
@@ -76,4 +82,90 @@ export const appendAccountRow = (
   lines.pop(); // $d — the last line
   const kept = lines.length === 0 ? '' : `${lines.join('\n')}\n`;
   return `${kept}{ id="${id}", contact="${contact}", max_users=5, max_profiles=20 },\n}\n`;
+};
+
+// ---------- typed read functions (core/commands split, step 1) ----------
+
+export interface AccountSummary {
+  account: string;
+  contact: string; // as stored (\n-joined on hand-edited multi-rows)
+  limit: string | undefined; // the @account shared limit
+  maxProfiles: string;
+  maxUsers: string;
+  profileCount: number;
+  userCount: number;
+}
+
+// show-accounts.sh's data: one summary per `accountIds` entry in file
+// order — quota/contact fields verbatim, counts via accountRowStats.
+export const listAccounts = (ctx: ServerContext): AccountSummary[] => {
+  const accountsText = readIfExists(ctx.accountsLua) ?? '';
+  const usersText = readIfExists(ctx.usersLua) ?? '';
+  const limits = parseLimitsLua(readIfExists(ctx.limitsLua) ?? '');
+  const out: AccountSummary[] = [];
+  for (const id of accountIds(accountsText)) {
+    const f = findAccount(accountsText, id);
+    if (f === null) {
+      continue;
+    }
+    const stats = accountRowStats(usersText, id);
+    out.push({
+      account: id,
+      contact: f.contact,
+      limit: limitValue(limits, `@${id}`),
+      maxProfiles: f.maxProfiles,
+      maxUsers: f.maxUsers,
+      profileCount: stats.profiles,
+      userCount: stats.users,
+    });
+  }
+  return out;
+};
+
+export interface AccountDetails extends AccountSummary {
+  rows: {
+    ecs: string;
+    profile: string;
+    user: string;
+    userLimit: string | undefined;
+  }[];
+}
+
+// show-account.sh's data: the account summary plus one row per acctLines
+// match (luaField per field, file order). [a-z0-9]+ rejects other id
+// shapes; an absent id throws 'not-found'.
+export const getAccount = (
+  ctx: ServerContext,
+  acct: string,
+): AccountDetails => {
+  // show-account.sh:8 — [[ "$ACCT" =~ ^[a-z0-9]+$ ]]
+  if (!/^[a-z0-9]+$/.test(acct)) {
+    throw new NxdError('invalid', 'account must be a-z0-9');
+  }
+  const accountsText = readIfExists(ctx.accountsLua) ?? '';
+  const f = findAccount(accountsText, acct);
+  if (f === null) {
+    throw new NxdError('not-found', `unknown account: ${acct}`);
+  }
+  const usersText = readIfExists(ctx.usersLua) ?? '';
+  const limits = parseLimitsLua(readIfExists(ctx.limitsLua) ?? '');
+  const stats = accountRowStats(usersText, acct);
+  return {
+    account: acct,
+    contact: f.contact,
+    limit: limitValue(limits, `@${acct}`),
+    maxProfiles: f.maxProfiles,
+    maxUsers: f.maxUsers,
+    profileCount: stats.profiles,
+    rows: acctLines(usersText, acct).map((l) => {
+      const user = luaField(l, 'user');
+      return {
+        ecs: luaField(l, 'ecs'),
+        profile: luaField(l, 'profile'),
+        user,
+        userLimit: limitValue(limits, user),
+      };
+    }),
+    userCount: stats.users,
+  };
 };

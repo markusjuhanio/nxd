@@ -1,9 +1,12 @@
-// Tests for core/users/show-user.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13a).
+// Tests for commands/users/show-user.ts — exact stdout/stderr/exit code
+// via runMain. The text checks moved unchanged from the deleted
+// tests/core/users/show-user.test.ts.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { showUser } from '../../../core/users/show-user.ts';
+import { main } from '../../../commands/users/show-user.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
   errText,
@@ -23,7 +26,7 @@ void test('show-user', async () => {
   });
   ctx.runner = runner;
   const { err, io, out } = makeIo();
-  assert.equal(await showUser(ctx, ['liisa'], io), 0);
+  assert.equal(await runMain(main, ctx, ['liisa'], io), 0);
   assert.equal(errText(err), '');
   assert.equal(
     outText(out),
@@ -45,9 +48,21 @@ void test('show-user', async () => {
 void test('show-user errors', async () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
-  assert.equal(await showUser(ctx, [], io), 1);
+  assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(errText(err), 'usage: show-user <user>\n');
   const { err: err2, io: io2 } = makeIo();
-  assert.equal(await showUser(ctx, ['ghost'], io2), 1);
+  assert.equal(await runMain(main, ctx, ['ghost'], io2), 1);
   assert.equal(errText(err2), 'user not found: ghost\n');
+});
+
+void test('show-user db failure exits the child code', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({ [PIHOL]: () => ({ code: 3 }) });
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  // strict group queries: a failed pihole-FTL is a real error now
+  // (was 'Default' before the core/commands split)
+  assert.equal(await runMain(main, ctx, ['liisa'], io), 3);
+  assert.equal(outText(out), '');
+  assert.match(errText(err), /exited with code 3\n$/);
 });

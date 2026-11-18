@@ -1,15 +1,18 @@
-// Tests for core/users/show-users.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13a).
+// Tests for commands/users/show-users.ts — exact stdout/stderr/exit code
+// via runMain. The text checks moved unchanged from the deleted
+// tests/core/users/show-users.test.ts.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { showUsers } from '../../../core/users/show-users.ts';
+import { main } from '../../../commands/users/show-users.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import { errText, fixtureCtx, makeIo, outText } from '../../helpers.ts';
 
-void test('show-users', () => {
+void test('show-users', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();
-  assert.equal(showUsers(ctx, [], io), 0);
+  assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(errText(err), '');
   // sort -k1,1 -k2,2 -k4,4V; shared/per-profile lim() = "N qps"|"none"
   assert.equal(

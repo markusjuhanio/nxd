@@ -1,9 +1,12 @@
-// Tests for core/accounts/show-accounts.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13a).
+// Tests for commands/users/show-accounts.ts — exact stdout/stderr/exit
+// code via runMain. The text checks moved unchanged from the deleted
+// tests/core/accounts/show-accounts.test.ts.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { showAccounts } from '../../../core/accounts/show-accounts.ts';
+import { main } from '../../../commands/users/show-accounts.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import {
   FIXTURE,
   FIXTURE_NOW,
@@ -15,10 +18,10 @@ import {
 
 const NOW = FIXTURE_NOW;
 
-void test('show-accounts', () => {
+void test('show-accounts', async () => {
   const { ctx } = fixtureCtx();
   const { io, out } = makeIo();
-  assert.equal(showAccounts(ctx, [], io), 0);
+  assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(
     outText(out),
     [
@@ -31,9 +34,9 @@ void test('show-accounts', () => {
   );
 });
 
-void test('show-accounts missing file', () => {
+void test('show-accounts missing file', async () => {
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua }, NOW);
   const { io, out } = makeIo();
-  assert.equal(showAccounts(ctx, [], io), 0);
+  assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(outText(out), 'no accounts\n');
 });
