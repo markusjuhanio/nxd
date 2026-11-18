@@ -1,4 +1,4 @@
-## [2026-11-18 13:52] [nxd] [main] core/commands split step 1: read side typed (users, accounts, usage)
+## [2026-11-18 14:03] [nxd] [main] core/commands split step 1: read side typed (users, accounts, usage)
 
 **Objective & Rationale**: Step 1 of `docs/plans/decisions/2026-11-17-core-commands.md`: the six read commands (`show-users`, `show-user`, `show-profile`, `show-account`, `show-accounts`, `usage`) become real command mains calling typed core functions — data out, `NxdError`/`ExecError` on failure — so API phase 1 can reuse them. Output byte-identical except the approved deltas (Q2 stderr, Q3 decimal days, strict Pi-hole group queries).
 
@@ -14,11 +14,11 @@
 - verify #2: 1 low — the decision doc's step-1 done marker lacks the commit subject; deferred by design, appended when the commit lands (same as step 0).
 - `npm run check` green after every fix round (375/375 tests, tsc/eslint/prettier clean).
 - Separate same-session task: owner widened the core/commands decision (Q1, 2026-11-18) — all commands convert; step 5 → 5a (checks) / 5b (system + rest); committed `c048fb6`, pushed; 2 review rounds, 1 medium fixed (live.ts part of first-report #4 homed in 5b).
-- Optional mini check started: owner deployed `315cf29` (was `005a806`), `file-check accept` → 327-entry baseline; NEW output of the six commands + delta probes (`show-profile <user> bogus`, `usage 010`) captured to `/tmp/nxd-new/` — account/user/profile captures hit "not found" (placeholders used literally twice); a re-capture command deriving the names from `show-users`/`show-accounts` output was given, output pending.
+- Optional mini check done: capture script `/tmp/nxd-cap.sh` (six commands + probes `show-profile <user> bogus`, `usage 010`, `usage 08`; names derived from `show-users`/`show-accounts` → `nxd`/`nxd_ilse`/`default`) ran on the new tree → `/tmp/nxd-new`, then `deploy 005a806` → `/tmp/nxd-old`, then `deploy` back to `a1a0dda` + `file-check accept` (327 baseline) + `check` OK. `diff -r`: only the approved deltas — `profile not found` stdout→stderr, `usage 08` error→report, `usage 010` 8→10-day window — plus stats-rollover drift (identical −48/−38/−10 row deltas in both usage windows; stats files changed between captures).
 
 **Evidence**:
-- Verified: `npm run check` — 375/375 tests pass (command output, twice); output parity via the moved command tests pinning old text byte-for-byte plus the three approved deltas; both verifier reports read this session (`2 low`, `1 low`).
-- Unverified: real output on the server against live users.lua/limits.lua/stats files — owner side-by-side diff in progress (see open TODO).
+- Verified: `npm run check` — 375/375 tests pass (command output, twice); output parity via the moved command tests pinning old text byte-for-byte plus the three approved deltas; both verifier reports read (`2 low`, `1 low`); live output parity on mini — owner-pasted `diff -r` of `/tmp/nxd-old` vs `/tmp/nxd-new` shows only the approved deltas + stats drift, `check` OK on `a1a0dda`.
+- Unverified: none.
 
 **Execution Rules**: unchanged.
 
@@ -26,18 +26,18 @@
 - [x] Implementation per plan; local checks green; change reviews #1–#2 done (2 low fixed, 1 low deferred to commit)
 - [x] Docs synced: `docs/ki/core/01-shared-core.md`, `docs/ki/server/06-conventions.md`, decision doc step 1 marked done; no owner-manual changes needed (nothing documents the error stream or octal quirk)
 - [x] Commit `315cf29` (subject approved; appended to the decision doc's step-1 done line in the same commit) + push
-- [ ] Optional owner check on `mini` — in progress: `/tmp/nxd-new/` captured, 4 files pending recapture with derived names; then `deploy 005a806`, capture `/tmp/nxd-old/`, `deploy` back, `file-check accept`, `check`, `diff -r` (expect only the approved deltas + usage-count drift)
+- [x] Optional owner check on `mini` — done: capture + deploy round-trip + `diff -r` shows only the approved deltas + stats-rollover drift (details in Walkthrough)
 
 **Blockers**: None
 
 **Files Modified**: `commands/users/{show-users,show-user,show-profile,show-account,show-accounts,usage}.ts`, `core/users/users.ts`, `core/accounts/accounts.ts`, `core/profiles/profiles.ts` (new), `core/dnsdist/{usage,stats,ratelimit}.ts`, `core/pure/format.ts`, `core/{users,accounts}/show-*.ts` (5 deleted), `tests/commands/users/*.test.ts` (6 new + delegation), `tests/core/{users/users,accounts/accounts,dnsdist/usage,profiles/profiles,pure/format}.test.ts`, deleted 5 `tests/core/**/show-*.test.ts`, `docs/ki/{core/01-shared-core,server/06-conventions}.md`, `docs/plans/decisions/2026-11-17-core-commands.md`, `docs/work-log.md`
 **Plan**: `.agents/plans/2026-11-18-step1-read-side.md`
-**Git Context**: main @ c048fb6 `widen core/commands decision to all commands, split step 5 into 5a/5b`, pushed; step 1 = `315cf29`
+**Git Context**: main @ a1a0dda `log step 1 mini check progress`, pushed; step 1 = `315cf29`
 
 **Verification Status**: Verified - No Issues (2 low fixed; 1 low = commit subject, resolved in 315cf29)
-**Pushed**: Yes (c048fb6)
-**Deployed**: Yes (315cf29 on mini — owner deploy output)
-**Status**: In progress
+**Pushed**: Yes (a1a0dda)
+**Deployed**: Yes (a1a0dda on mini — owner deploy output)
+**Status**: Done
 
 ## [2026-11-09 03:30] [nxd] [main] Open items: VPS move, opening the service, API ideas
 
