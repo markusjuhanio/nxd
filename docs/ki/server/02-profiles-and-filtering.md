@@ -5,7 +5,7 @@ category: data-model
 tags: [profiles, users, accounts, ecs, blocklists, safesearch]
 related_files:
   - commands/users/add-account.ts
-  - core/accounts/add-account.ts
+  - core/accounts/lifecycle.ts
   - commands/users/add-user.ts
   - core/users/lifecycle.ts
   - commands/users/add-profile.ts
@@ -26,7 +26,6 @@ related_files:
   - commands/users/deny-domain.ts
   - commands/users/del-domain.ts
   - commands/users/del-account.ts
-  - core/accounts/del-account.ts
   - commands/users/show-domains.ts
 ---
 

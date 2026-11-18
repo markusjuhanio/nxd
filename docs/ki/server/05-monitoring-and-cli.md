@@ -33,9 +33,8 @@ related_files:
   - commands/users/rate-limit.ts
   - core/dnsdist/limits.ts
   - commands/users/set-quota.ts
-  - core/accounts/set-quota.ts
   - commands/users/add-account.ts
-  - core/accounts/add-account.ts
+  - core/accounts/lifecycle.ts
   - commands/users/add-profile.ts
   - core/profiles/lifecycle.ts
   - commands/users/add-user.ts

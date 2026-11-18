@@ -692,6 +692,37 @@ export const syncRunner = (opts: { reloadCode?: number } = {}) => {
   return { calls, runner };
 };
 
+// accounts.lua + a third account with no users (del-account tests).
+export const ACCTS_C3Z = FIXTURE.accountsLua.replace(
+  '}\n',
+  '  { id="c3z", contact="c3z@example.com", max_users=1, max_profiles=5 },\n}\n',
+);
+
+// del-account's runner shared by the core and command tests (step 4):
+// own_db counts (group existence), stdin transactions (opts.dropCode
+// fails the own_drop transaction), install/sudo for applyLimit,
+// reloadlists via bin.pihole.
+export const delAcctRunner = (
+  opts: { dropCode?: number; groups?: string } = {},
+) => {
+  const txns: string[] = [];
+  const { calls, runner } = makeRunner({
+    [bin.install]: installHandler,
+    [bin.pihole]: () => ({}),
+    [bin.piholeFtl]: (argv, stdin) => {
+      const last = argv.at(-1) ?? '';
+      if (last.includes('select count')) {
+        return { stdout: opts.groups ?? '0\n' };
+      }
+      txns.push(stdin);
+      return { code: opts.dropCode ?? 0 };
+    },
+    [bin.sudo]: () => ({ code: 0 }),
+    [bin.systemctl]: () => ({}),
+  });
+  return { calls, runner, txns };
+};
+
 // users.lua with p-<hex> download paths so the rm -rf guards pass.
 export const LIFE_USERS = `return {
   { user="a1x_liisa", profile="default", dl="p-1111111111111111", path="/dns-old1", sni="old1.example.com", ecs="10.200.1.1/32", acct="a1x" },

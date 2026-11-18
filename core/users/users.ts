@@ -8,6 +8,7 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { limitValue, parseLimitsLua } from '../dnsdist/limits.ts';
 import { clientGroups } from '../pihole/db.ts';
+import { cmpStr } from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 
@@ -64,6 +65,15 @@ export const accountRowStats = (
   const lines = acctLines(text, acct);
   const users = new Set(lines.flatMap((l) => luaFields(l, 'user')));
   return { profiles: lines.filter((l) => l !== '').length, users: users.size };
+};
+
+// del-account.sh:11-16 — users of the account: every user="…" match on
+// acct="ACCT" lines, sort -u. The "still has users" message joins them
+// with a trailing space (tr '\n' ' ') at each call site.
+export const accountUsers = (text: string, acct: string): string[] => {
+  return [
+    ...new Set(acctLines(text, acct).flatMap((l) => luaFields(l, 'user'))),
+  ].sort(cmpStr);
 };
 
 // update-all-profiles.sh:4-5 — grep -oP 'user="\K[^"]+", profile="[^"]+'

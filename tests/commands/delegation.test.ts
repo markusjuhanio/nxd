@@ -1,11 +1,11 @@
-// tests/commands/delegation.test.ts — the users/ (S13a), system/
-// (S13b) and checks/ (S13c) command files still shaped as thin wrappers:
+// tests/commands/delegation.test.ts — the system/ (S13b) and checks/
+// (S13c) command files still shaped as thin wrappers:
 // each `main` IS the core function, so a wrapper can never drift from the
 // logic it delegates to. who-ecs.ts left the list at core/commands step 0,
 // the six read commands at step 1, the eleven write commands at step 2
 // (real mains calling typed core functions), the five own-domain/Pi-hole
-// commands at step 3. file-check.ts and
-// trim-stats.ts are not here — their mains are arg-mapping wrappers,
+// commands at step 3, the three account commands at step 4. file-check.ts
+// and trim-stats.ts are not here — their mains are arg-mapping wrappers,
 // not core aliases.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -30,12 +30,6 @@ import { main as safesearchUpdateMain } from '../../commands/system/safesearch-u
 import { main as syncDnsdistCertMain } from '../../commands/system/sync-dnsdist-cert.ts';
 import { main as updateCaddyMain } from '../../commands/system/update-caddy.ts';
 import { main as updateCheckMain } from '../../commands/system/update-check.ts';
-import { main as addAccountMain } from '../../commands/users/add-account.ts';
-import { main as delAccountMain } from '../../commands/users/del-account.ts';
-import { main as setQuotaMain } from '../../commands/users/set-quota.ts';
-import { addAccount } from '../../core/accounts/add-account.ts';
-import { delAccount } from '../../core/accounts/del-account.ts';
-import { setQuota } from '../../core/accounts/set-quota.ts';
 import { checkAll } from '../../core/checks/check-all.ts';
 import { checkDetails } from '../../core/checks/check-details.ts';
 import { checkPorts } from '../../core/checks/check-ports.ts';
@@ -56,18 +50,6 @@ import { safesearchUpdate } from '../../core/system/safesearch-update.ts';
 import { syncDnsdistCert } from '../../core/system/sync-dnsdist-cert.ts';
 import { updateCaddy } from '../../core/system/update-caddy.ts';
 import { updateCheck } from '../../core/system/update-check.ts';
-
-void test('users/ wrappers delegate main to the core function', () => {
-  const pairs: [unknown, unknown][] = [
-    [addAccountMain, addAccount],
-    [delAccountMain, delAccount],
-    [setQuotaMain, setQuota],
-  ];
-  assert.equal(pairs.length, 3);
-  for (const [wrapper, core] of pairs) {
-    assert.equal(wrapper, core);
-  }
-});
 
 void test('system/ wrappers delegate main to the core function', () => {
   const pairs: [unknown, unknown][] = [
