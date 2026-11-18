@@ -176,7 +176,7 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 - `rotate-download-path <user> <profile_name>`: Generate new random iOS mobileconfig download URL.
 - `update-profile <user> <profile_name>`: Re-render Apple `.mobileconfig` file for profile.
 - `update-all-profiles`: Re-render all system iOS `.mobileconfig` files.
-- `sync-pihole-clients`: Reconcile Pi-hole `gravity.db` client records with `data/users.lua`.
+- `sync-pihole-clients`: Reconcile Pi-hole `gravity.db` client records with `data/users.lua`; exits non-zero and prints `N of M clients failed` when some rows fail (a failed `pihole reloadlists` keeps its own exit code).
 
 ### Rate Limiting Commands
 - `rate-limit`: Display active limits table for client IPs, users, and accounts.

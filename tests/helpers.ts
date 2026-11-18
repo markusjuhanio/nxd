@@ -671,6 +671,27 @@ export const piFake = (
   return { calls, fetchFn };
 };
 
+// sync-pihole-clients runner fake shared by the command and core
+// tests: the group lookup carries "not glob", the own_link_profile
+// statement carries "changes()"; reload lists ok or opts.reloadCode.
+export const syncRunner = (opts: { reloadCode?: number } = {}) => {
+  const { calls, runner } = makeRunner({
+    [bin.pihole]: () => ({ code: opts.reloadCode ?? 0 }),
+    [bin.piholeFtl]: (argv) => {
+      const sql = argv.at(-1) ?? '';
+      if (sql.includes('not glob')) {
+        const m = /c\.ip='([^']+)'/.exec(sql);
+        return { stdout: m?.[1] === '10.200.1.2' ? 'Kids\n' : '\n' };
+      }
+      if (sql.includes('changes()')) {
+        return { stdout: '2\n' };
+      }
+      return { stdout: '' };
+    },
+  });
+  return { calls, runner };
+};
+
 // users.lua with p-<hex> download paths so the rm -rf guards pass.
 export const LIFE_USERS = `return {
   { user="a1x_liisa", profile="default", dl="p-1111111111111111", path="/dns-old1", sni="old1.example.com", ecs="10.200.1.1/32", acct="a1x" },

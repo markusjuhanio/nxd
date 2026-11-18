@@ -625,7 +625,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `show-profile <user> <profiili>` | asennuslinkit (salaisia) |
 | `rotate-doh-path`, `rotate-dot-name`, `rotate-download-path <user> <profiili>` | uusi salainen arvo, profiili asennetaan uudelleen |
 | `update-profile <user> <profiili>`, `update-all-profiles` | iOS-profiilien uudelleenrakennus |
-| `sync-pihole-clients` | korjaa Pi-holen asiakasrivit `users.lua`:n mukaisiksi |
+| `sync-pihole-clients` | korjaa Pi-holen asiakasrivit `users.lua`:n mukaisiksi; jos jokin rivi epäonnistuu, päättyy virheeseen (`N of M clients failed`) |
 | `rate-limit` | näyttää rajat; `rate-limit <user>\|@<account>\|ip <qps>` asettaa, `0` poistaa |
 | `check`, `details`, `usage [päiviä]`, `live [s]` | valvonta |
 | `why <user> <profile> <domain>` | miksi nimi estetään tai sallitaan profiililla |

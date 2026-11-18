@@ -1,13 +1,17 @@
-// sync-pihole-clients.ts — recreate the Pi-hole client rows (comment =
-// user/profile) for every users.lua row (ports
-// sync-pihole-clients.sh; NO set -e): per-row failures are reported and
-// skipped, own-domain groups are re-linked, the reload's status is the
-// exit status.
-import type { Io } from '../runtime/cli.ts';
+// core/pihole/clients.ts — the Pi-hole client-rows concept: recreating
+// the REST /clients rows (comment = user/profile) for every users.lua
+// record and re-linking own-domain groups (ports
+// sync-pihole-clients.sh; NO set -e). Typed since the core/commands
+// split step 3 (docs/plans/decisions/2026-11-17-core-commands.md):
+// per-row outcomes go through the onNamed/onError hooks (the
+// onDeleted precedent — core cannot write io), row failures now count
+// and surface as NxdError('failed') instead of stderr-only lines
+// (hidden error #7), and reloadLists' ExecError keeps the child's exit
+// code like the script's last command.
 import type { ServerContext } from '../runtime/context.ts';
-import type { PiFetch } from './api.ts';
 
-import { execCode, ExecError } from '../runtime/exec.ts';
+import { errText, NxdError } from '../runtime/errors.ts';
+import { ExecError } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { parseUsersLua } from '../users/users.ts';
 import { piApi } from './api.ts';
@@ -20,19 +24,30 @@ import { reloadLists } from './reload.ts';
 const groupSql = (ip: string): string =>
   `select g.name from client c join client_by_group cg on cg.client_id=c.id join "group" g on g.id=cg.group_id where c.ip='${ip}' and g.name not glob 'p_*' and g.name not glob 'u[ad]_*' and g.name not glob 'a[ad]_*' limit 1;`;
 
-const errText = (err: unknown): string =>
-  err instanceof Error ? err.message : String(err);
+// One successfully synced users.lua row — the data an API caller gets
+// back (the command prints `named <user>/<profile> (<ip>)` from it).
+export interface SyncedClient {
+  group: string;
+  ip: string;
+  profile: string;
+  user: string;
+}
+
+export interface SyncClientsOpts {
+  onError?: (message: string) => void; // per-row failure text
+  onNamed?: (client: SyncedClient) => void; // per successful addClient
+}
 
 export const syncClients = async (
   ctx: ServerContext,
-  _args: string[],
-  io: Io,
-  fetchFn: PiFetch = fetch,
-): Promise<number> => {
+  opts: SyncClientsOpts = {},
+): Promise<SyncedClient[]> => {
   // sync-pihole-clients.sh:9 — grep 'user=' lines, file order
   const usersText = readIfExists(ctx.usersLua) ?? '';
   const rows = parseUsersLua(usersText);
-  const api = piApi(ctx, fetchFn);
+  const api = piApi(ctx, ctx.piFetch);
+  const synced: SyncedClient[] = [];
+  let failed = 0;
   try {
     for (const row of rows) {
       // :11 — get ecs | cut -d/ -f1
@@ -53,19 +68,33 @@ export const syncClients = async (
         }
       }
       const group = grp === '' ? 'Default' : grp; // :15 ${GRP:-Default}
-      // :15 — `$P add … && echo`: a failure skips only the echo
+      // :15 — `$P add … && echo`: a failure skips only the echo; the row
+      // counts as failed (hidden error #7) but the loop continues
+      let rowFailed = false;
       try {
         await api.addClient(ip, group, `${row.user}/${row.profile}`);
-        io.out.write(`named ${row.user}/${row.profile} (${ip})\n`);
+        const client = {
+          group,
+          ip,
+          profile: row.profile,
+          user: row.user,
+        };
+        synced.push(client);
+        opts.onNamed?.(client);
       } catch (err) {
-        io.err.write(`${errText(err)}\n`);
+        rowFailed = true;
+        opts.onError?.(errText(err));
       }
       // :16 — own_link_profile runs unconditionally; its stdout is
       // /dev/null'd in bash, sqlite stderr still surfaces
       try {
         await ownLinkProfile(ctx, row.user, row.profile);
       } catch (err) {
-        io.err.write(`${errText(err)}\n`);
+        rowFailed = true;
+        opts.onError?.(errText(err));
+      }
+      if (rowFailed) {
+        failed++;
       }
     }
   } finally {
@@ -74,14 +103,11 @@ export const syncClients = async (
     await api.close();
   }
   // :18 — `pihole reloadlists >/dev/null` is the last command: its
-  // status is the script's exit status (no set -e to catch it)
-  try {
-    await reloadLists(ctx);
-  } catch (err) {
-    if (err instanceof ExecError) {
-      return execCode(err);
-    }
-    throw err;
+  // status is the script's exit status. A reload failure keeps the
+  // child's exit code via ExecError and wins over the row summary.
+  await reloadLists(ctx);
+  if (failed > 0) {
+    throw new NxdError('failed', `${failed} of ${rows.length} clients failed`);
   }
-  return 0;
+  return synced;
 };

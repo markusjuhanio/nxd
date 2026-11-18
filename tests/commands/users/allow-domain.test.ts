@@ -1,9 +1,11 @@
-// Tests for core/pihole/allow-domain.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13a).
+// Tests for commands/users/allow-domain.ts — exact stdout/stderr/exit
+// code via runMain (ported from the deleted core command test, S13a).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { allowDomain } from '../../../core/pihole/allow-domain.ts';
+import { main } from '../../../commands/users/allow-domain.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
   errText,
@@ -16,6 +18,8 @@ import {
 } from '../../helpers.ts';
 
 const PIHOL = bin.piholeFtl;
+const USAGE =
+  'usage: allow-domain <user> <profile|all> <domain>  or  @<account> <domain>\n';
 
 void test('allow-domain profile level', async () => {
   const { ctx } = fixtureCtx();
@@ -23,7 +27,7 @@ void test('allow-domain profile level', async () => {
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(
-    await allowDomain(ctx, ['liisa', 'default', 'example.com'], io),
+    await runMain(main, ctx, ['liisa', 'default', 'example.com'], io),
     0,
   );
   assert.equal(outText(out), 'allowed: example.com for a1x_liisa/default\n');
@@ -52,7 +56,10 @@ void test('allow-domain user and account levels', async () => {
   ctx.runner = runner;
   // user level: allow keeps only default/ads rows → kids ip excluded
   const { io, out } = makeIo();
-  assert.equal(await allowDomain(ctx, ['liisa', 'all', 'example.com'], io), 0);
+  assert.equal(
+    await runMain(main, ctx, ['liisa', 'all', 'example.com'], io),
+    0,
+  );
   assert.equal(
     outText(out),
     'allowed: example.com for a1x_liisa (default and ads profiles)\n',
@@ -61,7 +68,7 @@ void test('allow-domain user and account levels', async () => {
   assert.ok(txns[0]?.includes("c.ip IN ('10.200.1.1')"));
   // account level: aa_ group, default/ads rows of every account user
   const { io: io2, out: out2 } = makeIo();
-  assert.equal(await allowDomain(ctx, ['@a1x', 'example.com'], io2), 0);
+  assert.equal(await runMain(main, ctx, ['@a1x', 'example.com'], io2), 0);
   assert.equal(
     outText(out2),
     'allowed: example.com for @a1x (default and ads profiles)\n',
@@ -77,7 +84,10 @@ void test('allow-domain kids/security confirm', async () => {
   // 'n' → cancelled, no pihole traffic at all
   const { err, io, out } = makeIo();
   io.in = inText('n\n', true);
-  assert.equal(await allowDomain(ctx, ['liisa', 'kids', 'example.com'], io), 1);
+  assert.equal(
+    await runMain(main, ctx, ['liisa', 'kids', 'example.com'], io),
+    1,
+  );
   assert.equal(outText(out), 'cancelled\n');
   assert.ok(errText(err).includes('bypasses kids protection'));
   assert.equal(calls.length, 0);
@@ -85,7 +95,7 @@ void test('allow-domain kids/security confirm', async () => {
   const { io: io2, out: out2 } = makeIo();
   io2.in = inText('y\n', true);
   assert.equal(
-    await allowDomain(ctx, ['liisa', 'kids', 'example.com'], io2),
+    await runMain(main, ctx, ['liisa', 'kids', 'example.com'], io2),
     0,
   );
   assert.equal(outText(out2), 'allowed: example.com for a1x_liisa/kids\n');
@@ -93,14 +103,14 @@ void test('allow-domain kids/security confirm', async () => {
   const { io: io3 } = makeIo();
   io3.in = inText('  yes  \n');
   assert.equal(
-    await allowDomain(ctx, ['liisa', 'kids', 'example.com'], io3),
+    await runMain(main, ctx, ['liisa', 'kids', 'example.com'], io3),
     0,
   );
   // EOF → silent exit 1 like the bash read failure under set -e
   const { err: err4, io: io4, out: out4 } = makeIo();
   io4.in = inText('');
   assert.equal(
-    await allowDomain(ctx, ['liisa', 'kids', 'example.com'], io4),
+    await runMain(main, ctx, ['liisa', 'kids', 'example.com'], io4),
     1,
   );
   assert.equal(outText(out4), '');
@@ -113,7 +123,7 @@ void test('allow-domain errors and rule limit', async () => {
   ctx.runner = runner;
   const { err, io } = makeIo();
   assert.equal(
-    await allowDomain(ctx, ['liisa', 'default', 'example.com'], io),
+    await runMain(main, ctx, ['liisa', 'default', 'example.com'], io),
     1,
   );
   assert.equal(
@@ -124,26 +134,20 @@ void test('allow-domain errors and rule limit', async () => {
   const { runner: r2 } = ownWriter();
   ctx.runner = r2;
   const { err: e2, io: i2 } = makeIo();
-  assert.equal(await allowDomain(ctx, [], i2), 1);
-  assert.equal(
-    errText(e2),
-    'usage: allow-domain <user> <profile|all> <domain>  or  @<account> <domain>\n',
-  );
+  assert.equal(await runMain(main, ctx, [], i2), 1);
+  assert.equal(errText(e2), USAGE);
   const { err: e3, io: i3 } = makeIo();
-  assert.equal(await allowDomain(ctx, ['liisa', 'default'], i3), 1);
-  assert.equal(
-    errText(e3),
-    'usage: allow-domain <user> <profile|all> <domain>  or  @<account> <domain>\n',
-  );
+  assert.equal(await runMain(main, ctx, ['liisa', 'default'], i3), 1);
+  assert.equal(errText(e3), USAGE);
   const { err: e4, io: i4 } = makeIo();
-  assert.equal(await allowDomain(ctx, ['ghost', 'default', 'x.com'], i4), 1);
+  assert.equal(await runMain(main, ctx, ['ghost', 'default', 'x.com'], i4), 1);
   assert.equal(errText(e4), 'user not found: ghost\n');
   const { err: e5, io: i5 } = makeIo();
-  assert.equal(await allowDomain(ctx, ['@ghost', 'x.com'], i5), 1);
+  assert.equal(await runMain(main, ctx, ['@ghost', 'x.com'], i5), 1);
   assert.equal(errText(e5), 'unknown account: ghost\n');
   const { err: e6, io: i6 } = makeIo();
   assert.equal(
-    await allowDomain(ctx, ['liisa', 'default', 'bad_domain!'], i6),
+    await runMain(main, ctx, ['liisa', 'default', 'bad_domain!'], i6),
     1,
   );
   assert.equal(errText(e6), 'invalid domain: bad_domain!\n');
@@ -155,7 +159,7 @@ void test('allow-domain errors and rule limit', async () => {
   ctx.runner = r3;
   const { io: i7 } = makeIo();
   assert.equal(
-    await allowDomain(ctx, ['liisa', 'default', 'example.com'], i7),
+    await runMain(main, ctx, ['liisa', 'default', 'example.com'], i7),
     1,
   );
   // reloadlists failure → its exit code survives
@@ -164,7 +168,7 @@ void test('allow-domain errors and rule limit', async () => {
   ctx2.runner = r4;
   const { io: i8 } = makeIo();
   assert.equal(
-    await allowDomain(ctx2, ['liisa', 'default', 'example.com'], i8),
+    await runMain(main, ctx2, ['liisa', 'default', 'example.com'], i8),
     3,
   );
 });

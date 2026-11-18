@@ -1,9 +1,11 @@
-// Tests for core/pihole/del-domain.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13a).
+// Tests for commands/users/del-domain.ts — exact stdout/stderr/exit
+// code via runMain (ported from the deleted core command test, S13a).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { delDomain } from '../../../core/pihole/del-domain.ts';
+import { main } from '../../../commands/users/del-domain.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
   errText,
@@ -22,7 +24,7 @@ void test('del-domain', async () => {
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(
-    await delDomain(ctx, ['liisa', 'default', 'example.com'], io),
+    await runMain(main, ctx, ['liisa', 'default', 'example.com'], io),
     0,
   );
   assert.equal(outText(out), 'removed: example.com from a1x_liisa/default\n');
@@ -34,7 +36,7 @@ void test('del-domain', async () => {
   ctx.runner = r2;
   const { err: e2, io: i2 } = makeIo();
   assert.equal(
-    await delDomain(ctx, ['liisa', 'default', 'example.com'], i2),
+    await runMain(main, ctx, ['liisa', 'default', 'example.com'], i2),
     1,
   );
   assert.equal(
@@ -45,19 +47,19 @@ void test('del-domain', async () => {
   const { runner: r3 } = ownWriter();
   ctx.runner = r3;
   const { err: e3, io: i3 } = makeIo();
-  assert.equal(await delDomain(ctx, [], i3), 1);
+  assert.equal(await runMain(main, ctx, [], i3), 1);
   assert.equal(
     errText(e3),
     'usage: del-domain <user> <profile|all> <domain>  or  @<account> <domain>\n',
   );
   const { err: e4, io: i4 } = makeIo();
-  assert.equal(await delDomain(ctx, ['liisa', 'default'], i4), 1);
+  assert.equal(await runMain(main, ctx, ['liisa', 'default'], i4), 1);
   assert.equal(
     errText(e4),
     'usage: del-domain <user> <profile|all> <domain>  or  @<account> <domain>\n',
   );
   const { err: e5, io: i5 } = makeIo();
-  assert.equal(await delDomain(ctx, ['@ghost', 'x.com'], i5), 1);
+  assert.equal(await runMain(main, ctx, ['@ghost', 'x.com'], i5), 1);
   assert.equal(errText(e5), 'unknown account: ghost\n');
   // a failing own_db inside own_del reads as "no rule" (non-strict)
   const { runner: r4 } = makeRunner({
@@ -67,7 +69,7 @@ void test('del-domain', async () => {
   ctx.runner = r4;
   const { err: e6, io: i6 } = makeIo();
   assert.equal(
-    await delDomain(ctx, ['liisa', 'default', 'example.com'], i6),
+    await runMain(main, ctx, ['liisa', 'default', 'example.com'], i6),
     1,
   );
   assert.equal(

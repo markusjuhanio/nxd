@@ -3,7 +3,8 @@
 // each `main` IS the core function, so a wrapper can never drift from the
 // logic it delegates to. who-ecs.ts left the list at core/commands step 0,
 // the six read commands at step 1, the eleven write commands at step 2
-// (real mains calling typed core functions). file-check.ts and
+// (real mains calling typed core functions), the five own-domain/Pi-hole
+// commands at step 3. file-check.ts and
 // trim-stats.ts are not here — their mains are arg-mapping wrappers,
 // not core aliases.
 import assert from 'node:assert/strict';
@@ -30,13 +31,8 @@ import { main as syncDnsdistCertMain } from '../../commands/system/sync-dnsdist-
 import { main as updateCaddyMain } from '../../commands/system/update-caddy.ts';
 import { main as updateCheckMain } from '../../commands/system/update-check.ts';
 import { main as addAccountMain } from '../../commands/users/add-account.ts';
-import { main as allowDomainMain } from '../../commands/users/allow-domain.ts';
 import { main as delAccountMain } from '../../commands/users/del-account.ts';
-import { main as delDomainMain } from '../../commands/users/del-domain.ts';
-import { main as denyDomainMain } from '../../commands/users/deny-domain.ts';
 import { main as setQuotaMain } from '../../commands/users/set-quota.ts';
-import { main as showDomainsMain } from '../../commands/users/show-domains.ts';
-import { main as syncClientsMain } from '../../commands/users/sync-pihole-clients.ts';
 import { addAccount } from '../../core/accounts/add-account.ts';
 import { delAccount } from '../../core/accounts/del-account.ts';
 import { setQuota } from '../../core/accounts/set-quota.ts';
@@ -47,11 +43,6 @@ import { debugLog } from '../../core/checks/debug-log.ts';
 import { debugUser } from '../../core/checks/debug-user.ts';
 import { resetLogs } from '../../core/checks/reset-logs.ts';
 import { why } from '../../core/checks/why.ts';
-import { allowDomain } from '../../core/pihole/allow-domain.ts';
-import { delDomain } from '../../core/pihole/del-domain.ts';
-import { denyDomain } from '../../core/pihole/deny-domain.ts';
-import { showDomains } from '../../core/pihole/show-domains.ts';
-import { syncClients } from '../../core/pihole/sync-pihole-clients.ts';
 import { backupDisk } from '../../core/system/backup-disk.ts';
 import { backupInfra } from '../../core/system/backup-infra.ts';
 import { buildPublicPage } from '../../core/system/build-public-page.ts';
@@ -69,15 +60,10 @@ import { updateCheck } from '../../core/system/update-check.ts';
 void test('users/ wrappers delegate main to the core function', () => {
   const pairs: [unknown, unknown][] = [
     [addAccountMain, addAccount],
-    [allowDomainMain, allowDomain],
     [delAccountMain, delAccount],
-    [delDomainMain, delDomain],
-    [denyDomainMain, denyDomain],
     [setQuotaMain, setQuota],
-    [showDomainsMain, showDomains],
-    [syncClientsMain, syncClients],
   ];
-  assert.equal(pairs.length, 8);
+  assert.equal(pairs.length, 3);
   for (const [wrapper, core] of pairs) {
     assert.equal(wrapper, core);
   }

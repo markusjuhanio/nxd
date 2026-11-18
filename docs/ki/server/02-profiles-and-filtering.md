@@ -16,22 +16,18 @@ related_files:
   - commands/users/rotate-dot-name.ts
   - commands/users/rotate-download-path.ts
   - commands/users/sync-pihole-clients.ts
-  - core/pihole/sync-pihole-clients.ts
+  - core/pihole/clients.ts
   - commands/system/safesearch-update.ts
   - core/system/safesearch-update.ts
   - core/pihole/api.ts
   - core/pihole/reload.ts
   - core/pihole/own-domains.ts
   - commands/users/allow-domain.ts
-  - core/pihole/allow-domain.ts
   - commands/users/deny-domain.ts
-  - core/pihole/deny-domain.ts
   - commands/users/del-domain.ts
-  - core/pihole/del-domain.ts
   - commands/users/del-account.ts
   - core/accounts/del-account.ts
   - commands/users/show-domains.ts
-  - core/pihole/show-domains.ts
 ---
 
 # Data Model, Profiles & Filtering Mechanics
@@ -122,7 +118,7 @@ Incoming ECS Query -> [1. Local Whitelist (Match -> ALLOW)]
 ### Own Domains (profile, user, account)
 - Commands: `allow-domain`, `deny-domain`, `del-domain`, `show-domains`; target `<user> <profile>` | `<user> all` | `@<account>`; `example.com` = exact (types 0/1), `*.example.com` = regex `(\.|^)example\.com$` (types 2/3). Max 200 rules per group. Profile name `all` is reserved (`add-profile` refuses it). `show-domains <user>` (no profile) lists every level affecting the user: user, each profile, account.
 - Groups: profile `p_<user>_<profile>`; user `ud_<user>` (deny, all the user's profiles) and `ua_<user>` (allow, only default/ads profiles); account `ad_<account>` / `aa_<account>` (same split). Allow at user/account level never links kids/security profiles; at profile level a kids/security allow asks for `(y/n)` confirmation (false-positive fixes by the admin). SafeSearch is not bypassed by an allow (dnsdist spoofs before Pi-hole).
-- Membership: `own_add` links the level's current clients; `core/pihole/api.ts` recreates a client with only its filter group, so `add-profile` and `sync-pihole-clients` call `own_link_profile` afterwards (`sync-pihole-clients` also skips own groups when picking the filter group).
+- Membership: `addOwnDomain` links the level's current clients; `core/pihole/api.ts` recreates a client with only its filter group, so `add-profile` and `sync-pihole-clients` call `ownLinkProfile` afterwards (`sync-pihole-clients` also skips own groups when picking the filter group).
 - `domainlist` is `UNIQUE(domain, type)` and an insert trigger adds group 0 (Default): new rows get comment `own` and group 0 is removed from them; existing rows (also admin rows) only get a group linked/unlinked. Rows with comment `own` and no groups are deleted.
 - Direct SQL on `gravity.db` in one transaction (`core/pihole/db.ts` + `own-domains.ts`), then `pihole reloadlists`. `del-profile`, `del-user` and `del-account` drop their level's groups and unused `own` rows.
 - Admin rules (made in the Pi-hole UI, comment ≠ `own`) stay in Pi-hole (per-rule groups, backed up via Teleporter); RULE: every admin rule has a comment stating its reason.

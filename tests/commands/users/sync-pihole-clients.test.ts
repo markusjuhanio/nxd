@@ -1,48 +1,30 @@
-// Tests for core/pihole/sync-pihole-clients.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13a).
+// Tests for commands/users/sync-pihole-clients.ts — exact
+// stdout/stderr/exit code via runMain (ported from the deleted core
+// command test, S13a; the row-failure delta is the approved hidden
+// error #7: per-row stderr lines + 'N of M clients failed' + exit 1).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { syncClients } from '../../../core/pihole/sync-pihole-clients.ts';
+import { main } from '../../../commands/users/sync-pihole-clients.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  bin,
   errText,
   fixtureCtx,
   makeIo,
-  makeRunner,
   outText,
   piFake,
+  syncRunner,
 } from '../../helpers.ts';
-
-const PIHOL = bin.piholeFtl;
-
-// sync's own_db answers: the group lookup carries "not glob", the
-// own_link_profile statement carries "changes()".
-const syncRunner = (opts: { reloadCode?: number } = {}) => {
-  const { calls, runner } = makeRunner({
-    [bin.pihole]: () => ({ code: opts.reloadCode ?? 0 }),
-    [PIHOL]: (argv) => {
-      const sql = argv.at(-1) ?? '';
-      if (sql.includes('not glob')) {
-        const m = /c\.ip='([^']+)'/.exec(sql);
-        return { stdout: m?.[1] === '10.200.1.2' ? 'Kids\n' : '\n' };
-      }
-      if (sql.includes('changes()')) {
-        return { stdout: '2\n' };
-      }
-      return { stdout: '' };
-    },
-  });
-  return { calls, runner };
-};
 
 void test('sync-pihole-clients recreates rows per user', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = syncRunner();
   ctx.runner = runner;
   const { calls: piCalls, fetchFn } = piFake();
+  ctx.piFetch = fetchFn;
   const { err, io, out } = makeIo();
-  assert.equal(await syncClients(ctx, [], io, fetchFn), 0);
+  assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(errText(err), '');
   assert.equal(
     outText(out),
@@ -86,24 +68,30 @@ void test('sync-pihole-clients recreates rows per user', async () => {
   assert.equal(auths[1]?.init?.method, 'DELETE');
 });
 
-void test('sync-pihole-clients skips failed rows and continues', async () => {
+void test('sync-pihole-clients row failures → summary + exit 1', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = syncRunner();
   ctx.runner = runner;
-  // POST /clients 500 → 'Pi-hole API error (HTTP 500)' on stderr, the
-  // 'named' line skipped, the loop continues (no set -e)
-  const { calls: piCalls, fetchFn } = piFake({ postStatus: 500 });
+  // POST /clients 500 → 'Pi-hole API error (HTTP 500)' on stderr per row,
+  // the 'named' line skipped, the loop continues (no set -e) — then the
+  // failed summary and exit 1 (was silently 0 before step 3)
+  const { fetchFn } = piFake({ postStatus: 500 });
+  ctx.piFetch = fetchFn;
   const { err, io, out } = makeIo();
-  assert.equal(await syncClients(ctx, [], io, fetchFn), 0);
+  assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(outText(out), '');
-  assert.equal(errText(err), 'Pi-hole API error (HTTP 500)\n'.repeat(4));
-  // own_link_profile still ran for every row (changes() queries)
-  assert.ok(piCalls.length > 0);
+  assert.equal(
+    errText(err),
+    'Pi-hole API error (HTTP 500)\n'.repeat(4) + '4 of 4 clients failed\n',
+  );
+});
+
+void test('sync-pihole-clients reload failure → its exit code', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = syncRunner({ reloadCode: 3 });
+  ctx.runner = runner;
+  ctx.piFetch = piFake().fetchFn;
+  const { io } = makeIo();
   // reloadlists failure → its exit code is the script's status
-  const { ctx: ctx2 } = fixtureCtx();
-  const { runner: r2 } = syncRunner({ reloadCode: 3 });
-  ctx2.runner = r2;
-  const { io: i2 } = makeIo();
-  const { fetchFn: f2 } = piFake();
-  assert.equal(await syncClients(ctx2, [], i2, f2), 3);
+  assert.equal(await runMain(main, ctx, [], io), 3);
 });

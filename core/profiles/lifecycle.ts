@@ -429,7 +429,6 @@ export const deleteProfile = async (
   // exits with the child's code like `own_drop && …` under set -e
   const t = {
     acct: '',
-    hasDomain: false,
     label: `${usr}/${prof}`,
     level: 'profile' as const,
     prof,

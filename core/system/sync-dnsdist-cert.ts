@@ -60,7 +60,8 @@ export const syncDnsdistCert = async (
   } catch (err) {
     if (err instanceof ExecError) {
       // set -e parity: exit with the failed command's status; the child's
-      // own stderr already reached ours via inherit (show-domains.ts:32-38)
+      // own stderr already reached ours via inherit (the runMain/execCode
+      // idiom in core/runtime/cli.ts)
       return (
         err.code ??
         (err.signal === null ? 1 : 128 + constants.signals[err.signal])

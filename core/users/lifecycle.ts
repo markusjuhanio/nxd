@@ -152,7 +152,6 @@ export const deleteUser = async (
   // only when they exist; was tolerated, now propagates like del-account
   const t = {
     acct: '',
-    hasDomain: false,
     label: `${usr} (all profiles)`,
     level: 'user' as const,
     prof: '',

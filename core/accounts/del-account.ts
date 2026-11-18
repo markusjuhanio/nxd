@@ -85,7 +85,6 @@ export const delAccount = async (
   // reload and exits with the child's code like `own_drop && …`
   const t = {
     acct,
-    hasDomain: false,
     label: `@${acct}`,
     level: 'account' as const,
     prof: '',

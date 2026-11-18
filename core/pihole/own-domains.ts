@@ -4,116 +4,98 @@
 // own-domains.inc:141-144 + own_show_name :64) and the write side —
 // own_add/own_del/own_drop/own_has_groups/own_link_profile/own_ips
 // (:66-100,:103-176) used by the domain commands, del-account and
-// sync-pihole-clients (S6).
+// sync-pihole-clients (S6). Typed since the core/commands split step 3
+// (docs/plans/decisions/2026-11-17-core-commands.md): resolveOwnTarget
+// takes an OwnTargetSpec and throws NxdError, the write functions take
+// the parsed domain and reload the lists themselves.
 import type { OwnDomain } from '../pure/validate.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { parseOwnDomain, validName } from '../pure/validate.ts';
+import { NxdError } from '../runtime/errors.ts';
 import { ExecError } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
-import { parseUsersLua, resolveUser } from '../users/users.ts';
+import { requireUser } from '../users/users.ts';
 import { piholeExec, piholeQuery } from './db.ts';
+import { reloadLists } from './reload.ts';
 
 export type OwnLevel = 'account' | 'profile' | 'user';
 
 export interface OwnTarget {
   acct: string;
-  domain?: OwnDomain; // OWN_DOMAIN/OWN_KIND — the parsed domain arg
-  domainArg?: string; // OWN_ARG — the domain as given on the command line
-  hasDomain: boolean; // OWN_HAS_DOMAIN
-  label: string; // LABEL — "@acct" | "user/profile" | "user (all profiles)"
+  label: string; // "@acct" | "user/profile" | "user (all profiles)"
   level: OwnLevel;
   prof: string;
   usr: string;
 }
 
-export type OwnTargetResult =
-  { message: string; ok: false } | { ok: true; target: OwnTarget };
+// The argument pair own_args resolves (own-domains.inc:24-51): either an
+// account id or a user id + profile/'all'. Commands build it from argv;
+// resolveOwnTarget checks the names and existence.
+export type OwnTargetSpec =
+  { acct: string } | { profile: string; user: string };
 
 // own_args (own-domains.inc:24-51): same checks in the same order, same
-// messages. `usage` is the caller's USAGE string printed on argument-count
-// errors.
+// messages, as NxdError — 'invalid' for bad/ambiguous names,
+// 'not-found' for an unknown account, user or profile. The argument-count
+// usage checks stay in the commands (they own 'usage').
 export const resolveOwnTarget = (
   ctx: ServerContext,
-  args: string[],
-  usage: string,
-): OwnTargetResult => {
-  if (args.length < 1) {
-    return { message: usage, ok: false };
-  }
+  spec: OwnTargetSpec,
+): OwnTarget => {
   const target: OwnTarget = {
     acct: '',
-    hasDomain: false,
     label: '',
     level: 'user',
     prof: '',
     usr: '',
   };
-  let rest: string[];
-  if (args[0].startsWith('@')) {
-    const acct = args[0].slice(1);
+  if ('acct' in spec) {
+    const acct = spec.acct;
     if (!validName(acct)) {
-      return { message: `invalid name: ${acct}`, ok: false };
+      throw new NxdError('invalid', `invalid name: ${acct}`);
     }
     const accountsText = readIfExists(ctx.accountsLua) ?? '';
     // own-domains.inc:32 — grep -q 'id="ACCT"' (substring, any line)
     if (!accountsText.includes(`id="${acct}"`)) {
-      return { message: `unknown account: ${acct}`, ok: false };
+      throw new NxdError('not-found', `unknown account: ${acct}`);
     }
     target.level = 'account';
     target.acct = acct;
     target.label = `@${acct}`;
-    rest = args.slice(1);
+    return target;
+  }
+  const usersText = readIfExists(ctx.usersLua) ?? '';
+  // the resolve_user + `grep 'user="USR"'` pair (own-domains.inc:38-40)
+  const usr = requireUser(usersText, spec.user);
+  const prof = spec.profile;
+  if (prof === 'all') {
+    target.level = 'user';
+    target.label = `${usr} (all profiles)`;
   } else {
-    if (args.length < 2) {
-      return { message: usage, ok: false };
+    if (!validName(prof)) {
+      throw new NxdError('invalid', `invalid name: ${prof}`);
     }
-    const usersText = readIfExists(ctx.usersLua) ?? '';
-    const users = parseUsersLua(usersText);
-    const r = resolveUser(users, args[0]);
-    if (!r.ok) {
-      return { message: r.message, ok: false };
+    // own-domains.inc:45 — grep -q 'user="USR", profile="PROF"'
+    if (!usersText.includes(`user="${usr}", profile="${prof}"`)) {
+      throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
     }
-    const usr = r.user;
-    const prof = args[1];
-    rest = args.slice(2);
-    // own-domains.inc:40 — grep -q 'user="USR"'
-    if (!usersText.includes(`user="${usr}"`)) {
-      return { message: `user not found: ${usr}`, ok: false };
-    }
-    if (prof === 'all') {
-      target.level = 'user';
-      target.label = `${usr} (all profiles)`;
-    } else {
-      if (!validName(prof)) {
-        return { message: `invalid name: ${prof}`, ok: false };
-      }
-      // own-domains.inc:45 — grep -q 'user="USR", profile="PROF"'
-      if (!usersText.includes(`user="${usr}", profile="${prof}"`)) {
-        return {
-          message: `profile not found: ${usr}/${prof}`,
-          ok: false,
-        };
-      }
-      target.level = 'profile';
-      target.label = `${usr}/${prof}`;
-    }
-    target.usr = usr;
-    target.prof = prof;
+    target.level = 'profile';
+    target.label = `${usr}/${prof}`;
   }
-  if (rest.length > 1) {
-    return { message: usage, ok: false };
+  target.usr = usr;
+  target.prof = prof;
+  return target;
+};
+
+// own_parse (own-domains.inc:53-61) as a typed check: the domain argument
+// every write command takes, 'invalid' when it does not parse.
+export const requireOwnDomain = (raw: string): OwnDomain => {
+  const d = parseOwnDomain(raw);
+  if (d === null) {
+    throw new NxdError('invalid', `invalid domain: ${raw}`);
   }
-  if (rest.length === 1) {
-    const d = parseOwnDomain(rest[0]);
-    if (d === null) {
-      return { message: `invalid domain: ${rest[0]}`, ok: false };
-    }
-    target.hasDomain = true;
-    target.domain = d;
-    target.domainArg = rest[0];
-  }
-  return { ok: true, target };
+  return d;
 };
 
 // own_groups (own-domains.inc:82-88) — the SQL IN list for the level.
@@ -133,7 +115,7 @@ const ownGroups = (t: OwnTarget): string => {
 // the bash pipeline `own_db … | sed … | own_show_name` has no pipefail, so
 // its exit status is the last stage's — a failing own_db still yields ""
 // and the callers print `· 0` / `  none` sections and exit 0.
-export const ownList = async (
+export const listOwnDomains = async (
   ctx: ServerContext,
   t: OwnTarget,
 ): Promise<string[]> => {
@@ -154,7 +136,7 @@ export const ownList = async (
 };
 
 // own_show_name (own-domains.inc:64): sed -E
-// 's/ \(\\\.\|\^\)(.*)\$$/ *.\1/; s/\\\././g' — regex-kind rows stored as
+// 's/ (\\\.|\^)(.*)\$$/ *.\1/; s/\\\././g' — regex-kind rows stored as
 // "(\\.|^)name$" print as "*.name"; escaped dots unescape everywhere.
 // The marker is matched literally (indexOf) to keep the escaping obvious.
 const OWN_RE_MARK = ' (\\.|^)';
@@ -243,18 +225,17 @@ export const ownIps = (
   return ips.join(',');
 };
 
-// own_add (own-domains.inc:103-122). own_db is -bail and own_add runs
-// under the callers' set -e → both queries strict (ExecError propagates
-// with the child's exit code).
-export const ownAdd = async (
+// own_add + the callers' `pihole reloadlists` (own-domains.inc:103-122
+// and allow-domain.sh:17-18 / deny-domain.sh:11-12). own_db is -bail and
+// own_add runs under the callers' set -e → both queries strict
+// (ExecError propagates with the child's exit code); the rule cap is
+// 'limit'.
+export const addOwnDomain = async (
   ctx: ServerContext,
   t: OwnTarget,
   action: OwnAction,
-): Promise<{ message: string; ok: false } | { ok: true }> => {
-  const dom = t.domain;
-  if (dom === undefined) {
-    throw new Error('ownAdd requires a parsed domain');
-  }
+  dom: OwnDomain,
+): Promise<void> => {
   const type = OWN_TYPES[`${action}/${dom.kind}`];
   const group = ownGroup(t, action);
   const ips = ownIps(ctx, t, action);
@@ -268,10 +249,10 @@ export const ownAdd = async (
   // own-domains.inc:107 — [ "$n" -lt 200 ] || limit message; a
   // non-numeric count errors the [ ] test the same way
   if (!(n < OWN_MAX)) {
-    return {
-      message: `rule limit reached (${OWN_MAX}) for ${t.label}`,
-      ok: false,
-    };
+    throw new NxdError(
+      'limit',
+      `rule limit reached (${OWN_MAX}) for ${t.label}`,
+    );
   }
   const ipList = ips === '' ? "''" : ips;
   await piholeExec(
@@ -291,21 +272,21 @@ COMMIT;
 `,
     { bail: true, strict: true },
   );
-  return { ok: true };
+  await reloadLists(ctx);
 };
 
-// own_del (own-domains.inc:125-138) — false when the level has no
-// matching rule. Called in `||` context in bash, so its internals run
+// own_del + the caller's conditional `pihole reloadlists`
+// (own-domains.inc:125-138, del-domain.sh:10-14) — false when the level
+// has no matching rule. The delete internals run in bash's `||` context
 // WITHOUT set -e: both queries are non-strict, and a failing delete
-// transaction reads as "no rule" exactly like bash's own_del || ….
-export const ownDel = async (
+// transaction reads as "no rule" exactly like bash's own_del || …; the
+// reload runs only on success and its ExecError propagates like set -e.
+export const deleteOwnDomain = async (
   ctx: ServerContext,
   t: OwnTarget,
+  dom: OwnDomain,
 ): Promise<boolean> => {
-  const dom = t.domain;
-  if (dom === undefined) {
-    throw new Error('ownDel requires a parsed domain');
-  }
+  let removed = false;
   try {
     const gs = ownGroups(t);
     const n = Number(
@@ -315,21 +296,20 @@ export const ownDel = async (
         { bail: true },
       ),
     );
-    if (!(n > 0)) {
-      return false;
-    }
-    const r = await piholeExec(
-      ctx,
-      `BEGIN;
+    if (n > 0) {
+      const r = await piholeExec(
+        ctx,
+        `BEGIN;
 DELETE FROM domainlist_by_group
   WHERE group_id IN (SELECT id FROM "group" WHERE name IN (${gs}))
   AND domainlist_id IN (SELECT id FROM domainlist WHERE domain = '${dom.pattern}');
 DELETE FROM domainlist WHERE comment = 'own' AND id NOT IN (SELECT domainlist_id FROM domainlist_by_group);
 COMMIT;
 `,
-      { bail: true },
-    );
-    return r.code === 0;
+        { bail: true },
+      );
+      removed = r.code === 0;
+    }
   } catch (err) {
     // a spawn-level own_db failure reads as "no rule" like bash's 127
     if (err instanceof ExecError) {
@@ -337,6 +317,11 @@ COMMIT;
     }
     throw err;
   }
+  if (!removed) {
+    return false;
+  }
+  await reloadLists(ctx);
+  return true;
 };
 
 // own_has_groups (own-domains.inc:161-163) — used in `if` conditions →

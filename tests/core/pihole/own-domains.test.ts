@@ -1,91 +1,125 @@
-// Tests for core/pihole/own-domains.ts — own_args resolution
-// (own-domains.inc:24-51), own_list SQL + own_show_name
-// (own-domains.inc:64,141-144) and the S6 write side
-// (own-domains.inc:66-176).
+// Data tests for core/pihole/own-domains.ts — the typed contract the
+// API will call: resolveOwnTarget's NxdError kinds (own_args,
+// own-domains.inc:24-51), requireOwnDomain (own_parse :53-61), the
+// listing (own_list :141-144 + own_show_name :64) and the write side
+// (:66-100,:103-176). Command-level stdout/exit coverage lives in
+// tests/commands/users/.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import type { OwnTarget } from '../../../core/pihole/own-domains.ts';
+
 import {
-  ownAdd,
-  ownDel,
+  addOwnDomain,
+  deleteOwnDomain,
+  listOwnDomains,
   ownDrop,
   ownHasGroups,
   ownIps,
   ownLinkProfile,
-  ownList,
+  requireOwnDomain,
   resolveOwnTarget,
 } from '../../../core/pihole/own-domains.ts';
-import { FIXTURE, makeCtx, makeRunner } from '../../helpers.ts';
+import { errText, NxdError } from '../../../core/runtime/errors.ts';
+import { bin, FIXTURE, makeCtx, makeRunner } from '../../helpers.ts';
 
-const PIHOL = '/usr/bin/pihole-FTL';
-const USAGE = 'usage: test <target>';
+const PIHOL = bin.piholeFtl;
+
+const kind = (fn: () => unknown): { kind: string; message: string } => {
+  try {
+    fn();
+  } catch (err) {
+    assert.ok(
+      err instanceof NxdError,
+      `expected NxdError, got ${errText(err)}`,
+    );
+    return { kind: err.kind, message: err.message };
+  }
+  assert.fail('expected a throw');
+};
 
 void test('resolveOwnTarget account form', () => {
   const { ctx } = makeCtx({ accountsLua: FIXTURE.accountsLua });
-  const r = resolveOwnTarget(ctx, ['@a1x'], USAGE);
-  assert.equal(r.ok, true);
-  assert.equal(r.target.level, 'account');
-  assert.equal(r.target.acct, 'a1x');
-  assert.equal(r.target.label, '@a1x');
-  assert.equal(r.target.hasDomain, false);
+  const t = resolveOwnTarget(ctx, { acct: 'a1x' });
+  assert.equal(t.level, 'account');
+  assert.equal(t.acct, 'a1x');
+  assert.equal(t.label, '@a1x');
   // unknown account
-  const r2 = resolveOwnTarget(ctx, ['@none'], USAGE);
-  assert.deepEqual(r2, { message: 'unknown account: none', ok: false });
+  assert.deepEqual(
+    kind(() => resolveOwnTarget(ctx, { acct: 'none' })),
+    {
+      kind: 'not-found',
+      message: 'unknown account: none',
+    },
+  );
   // invalid name (@ allows only a-z0-9)
-  const r3 = resolveOwnTarget(ctx, ['@Bad'], USAGE);
-  assert.deepEqual(r3, { message: 'invalid name: Bad', ok: false });
+  assert.deepEqual(
+    kind(() => resolveOwnTarget(ctx, { acct: 'Bad' })),
+    {
+      kind: 'invalid',
+      message: 'invalid name: Bad',
+    },
+  );
 });
 
 void test('resolveOwnTarget user/profile forms', () => {
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
   // <user> all → user level
-  const r1 = resolveOwnTarget(ctx, ['liisa', 'all'], USAGE);
-  assert.equal(r1.ok, true);
-  assert.equal(r1.target.level, 'user');
-  assert.equal(r1.target.usr, 'a1x_liisa');
-  assert.equal(r1.target.label, 'a1x_liisa (all profiles)');
+  const t1 = resolveOwnTarget(ctx, { profile: 'all', user: 'liisa' });
+  assert.equal(t1.level, 'user');
+  assert.equal(t1.usr, 'a1x_liisa');
+  assert.equal(t1.label, 'a1x_liisa (all profiles)');
   // <user> <profile> → profile level
-  const r2 = resolveOwnTarget(ctx, ['liisa', 'kids'], USAGE);
-  assert.equal(r2.ok, true);
-  assert.equal(r2.target.level, 'profile');
-  assert.equal(r2.target.prof, 'kids');
-  assert.equal(r2.target.label, 'a1x_liisa/kids');
+  const t2 = resolveOwnTarget(ctx, { profile: 'kids', user: 'liisa' });
+  assert.equal(t2.level, 'profile');
+  assert.equal(t2.prof, 'kids');
+  assert.equal(t2.label, 'a1x_liisa/kids');
   // profile not found
-  const r3 = resolveOwnTarget(ctx, ['liisa', 'nope'], USAGE);
-  assert.deepEqual(r3, {
-    message: 'profile not found: a1x_liisa/nope',
-    ok: false,
-  });
+  assert.deepEqual(
+    kind(() => resolveOwnTarget(ctx, { profile: 'nope', user: 'liisa' })),
+    { kind: 'not-found', message: 'profile not found: a1x_liisa/nope' },
+  );
   // user not found (resolve_user passes unknown names through)
-  const r4 = resolveOwnTarget(ctx, ['ghost', 'x'], USAGE);
-  assert.deepEqual(r4, { message: 'user not found: ghost', ok: false });
-  // missing profile arg → usage
-  const r5 = resolveOwnTarget(ctx, ['liisa'], USAGE);
-  assert.deepEqual(r5, { message: USAGE, ok: false });
-  // too many args → usage
-  const r6 = resolveOwnTarget(ctx, ['liisa', 'kids', 'a.com', 'b.com'], USAGE);
-  assert.deepEqual(r6, { message: USAGE, ok: false });
+  assert.deepEqual(
+    kind(() => resolveOwnTarget(ctx, { profile: 'x', user: 'ghost' })),
+    { kind: 'not-found', message: 'user not found: ghost' },
+  );
+  // invalid user name
+  assert.deepEqual(
+    kind(() => resolveOwnTarget(ctx, { profile: 'x', user: 'bad!' })),
+    { kind: 'invalid', message: 'invalid name: bad!' },
+  );
 });
 
-void test('resolveOwnTarget domain arg', () => {
-  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
-  const r = resolveOwnTarget(ctx, ['anna', 'default', '*.Example.COM.'], USAGE);
-  assert.equal(r.ok, true);
-  assert.equal(r.target.hasDomain, true);
-  assert.equal(r.target.domainArg, '*.Example.COM.');
-  const dom = r.target.domain;
-  assert.ok(dom);
-  assert.equal(dom.kind, 'regex');
-  assert.equal(dom.name, 'example.com');
-  assert.equal(dom.pattern, '(\\.|^)example\\.com$');
-  const bad = resolveOwnTarget(ctx, ['anna', 'default', 'not a domain'], USAGE);
-  assert.deepEqual(bad, {
-    message: 'invalid domain: not a domain',
-    ok: false,
-  });
+void test('requireOwnDomain parses and rejects', () => {
+  const d = requireOwnDomain('*.Example.COM.');
+  assert.equal(d.kind, 'regex');
+  assert.equal(d.name, 'example.com');
+  assert.equal(d.pattern, '(\\.|^)example\\.com$');
+  assert.deepEqual(
+    kind(() => requireOwnDomain('not a domain')),
+    {
+      kind: 'invalid',
+      message: 'invalid domain: not a domain',
+    },
+  );
 });
 
-void test('ownList SQL and own_show_name', async () => {
+const target = (
+  level: OwnTarget['level'],
+  extra: Partial<OwnTarget> = {},
+): OwnTarget => {
+  return {
+    acct: '',
+    label: '',
+    level,
+    prof: '',
+    usr: '',
+    ...extra,
+  };
+};
+
+void test('listOwnDomains SQL and own_show_name', async () => {
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
   const { calls, runner } = makeRunner({
     [PIHOL]: () => ({
@@ -93,15 +127,7 @@ void test('ownList SQL and own_show_name', async () => {
     }),
   });
   ctx.runner = runner;
-  const target = {
-    acct: '',
-    hasDomain: false,
-    label: '',
-    level: 'user' as const,
-    prof: '',
-    usr: 'a1x_liisa',
-  };
-  const lines = await ownList(ctx, target);
+  const lines = await listOwnDomains(ctx, target('user', { usr: 'a1x_liisa' }));
   // sqlite -list '|' → sed 's/|/ /' → 'allow example.com'; the regex-kind
   // row ' (\.|^)bad\.com$' prints as ' *.bad.com' (own_show_name)
   assert.deepEqual(lines, [
@@ -114,26 +140,7 @@ void test('ownList SQL and own_show_name', async () => {
   assert.ok(sql.includes("'ua_a1x_liisa', 'ud_a1x_liisa'"));
 });
 
-// ---------- S6 write side (own-domains.inc:66-176) ----------
-
-const target = (
-  level: 'account' | 'profile' | 'user',
-  extra: Record<string, string> = {},
-  domain = 'example.com',
-) => {
-  const t = {
-    acct: '',
-    domain: { kind: 'exact' as const, name: domain, pattern: domain },
-    domainArg: domain,
-    hasDomain: true,
-    label: '',
-    level,
-    prof: '',
-    usr: '',
-    ...extra,
-  };
-  return t;
-};
+// ---------- write side (own-domains.inc:66-176) ----------
 
 void test('ownIps level filters and allow default/ads split', () => {
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
@@ -168,10 +175,17 @@ void test('ownIps level filters and allow default/ads split', () => {
   assert.equal(ownIps(ctx, ghost, 'deny'), '');
 });
 
-void test('ownAdd transaction SQL via stdin', async () => {
+const DOM = {
+  kind: 'exact' as const,
+  name: 'example.com',
+  pattern: 'example.com',
+};
+
+void test('addOwnDomain transaction SQL via stdin + reload', async () => {
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
   let txn = '';
   const { calls, runner } = makeRunner({
+    [bin.pihole]: () => ({}),
     [PIHOL]: (argv, stdin) => {
       const last = argv.at(-1) ?? '';
       if (last.includes('select count')) {
@@ -187,8 +201,7 @@ void test('ownAdd transaction SQL via stdin', async () => {
     prof: 'kids',
     usr: 'a1x_liisa',
   });
-  const r = await ownAdd(ctx, t, 'deny');
-  assert.deepEqual(r, { ok: true });
+  await addOwnDomain(ctx, t, 'deny', DOM);
   // count query: argv carries the SQL, -bail present
   const countArgv = calls[0]?.argv ?? [];
   assert.ok((countArgv.at(-1) ?? '').includes("g.name = 'p_a1x_liisa_kids'"));
@@ -207,9 +220,15 @@ void test('ownAdd transaction SQL via stdin', async () => {
   assert.ok(txn.includes("SELECT 1, 'example.com', 1, 'own'"));
   assert.ok(txn.includes("c.ip IN ('10.200.1.2')"));
   assert.ok(txn.includes('group_id = 0'));
+  // the reload runs inside addOwnDomain now (was the command's job)
+  assert.ok(
+    calls.some(
+      (c) => c.argv[0] === bin.pihole && c.argv.includes('reloadlists'),
+    ),
+  );
 });
 
-void test('ownAdd rule limit and strict count', async () => {
+void test('addOwnDomain rule limit and strict count', async () => {
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
   const { runner } = makeRunner({
     [PIHOL]: (argv) => {
@@ -225,20 +244,27 @@ void test('ownAdd rule limit and strict count', async () => {
     label: 'a1x_liisa (all profiles)',
     usr: 'a1x_liisa',
   });
-  const r = await ownAdd(ctx, t, 'allow');
-  assert.deepEqual(r, {
-    message: 'rule limit reached (200) for a1x_liisa (all profiles)',
-    ok: false,
+  await assert.rejects(addOwnDomain(ctx, t, 'allow', DOM), (err: unknown) => {
+    assert.ok(err instanceof NxdError);
+    assert.equal(err.kind, 'limit');
+    assert.equal(
+      err.message,
+      'rule limit reached (200) for a1x_liisa (all profiles)',
+    );
+    return true;
   });
   // a failing count query throws (strict, own_add runs under set -e)
   const { runner: r2 } = makeRunner({
     [PIHOL]: () => ({ code: 1, stderr: 'sqlite error\n' }),
   });
   ctx.runner = r2;
-  await assert.rejects(ownAdd(ctx, t, 'allow'), /exited with code 1/);
+  await assert.rejects(
+    addOwnDomain(ctx, t, 'allow', DOM),
+    /exited with code 1/,
+  );
 });
 
-void test('ownDel count gate and transaction status', async () => {
+void test('deleteOwnDomain count gate and transaction status', async () => {
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
   const t = target('account', { acct: 'a1x', label: '@a1x' });
   // count 0 → false, no transaction issued
@@ -254,7 +280,7 @@ void test('ownDel count gate and transaction status', async () => {
     },
   });
   ctx.runner = runner;
-  assert.equal(await ownDel(ctx, t), false);
+  assert.equal(await deleteOwnDomain(ctx, t, DOM), false);
   assert.equal(txns, 0);
   // count > 0 → transaction; non-zero txn → false (bash own_del || …)
   const { runner: r2 } = makeRunner({
@@ -267,8 +293,10 @@ void test('ownDel count gate and transaction status', async () => {
     },
   });
   ctx.runner = r2;
-  assert.equal(await ownDel(ctx, t), false);
-  const { runner: r3 } = makeRunner({
+  assert.equal(await deleteOwnDomain(ctx, t, DOM), false);
+  // success → true and the reload runs inside deleteOwnDomain
+  const { calls, runner: r3 } = makeRunner({
+    [bin.pihole]: () => ({}),
     [PIHOL]: (argv) => {
       const last = argv.at(-1) ?? '';
       if (last.includes('select count')) {
@@ -278,7 +306,12 @@ void test('ownDel count gate and transaction status', async () => {
     },
   });
   ctx.runner = r3;
-  assert.equal(await ownDel(ctx, t), true);
+  assert.equal(await deleteOwnDomain(ctx, t, DOM), true);
+  assert.ok(
+    calls.some(
+      (c) => c.argv[0] === bin.pihole && c.argv.includes('reloadlists'),
+    ),
+  );
 });
 
 void test('ownHasGroups and ownDrop', async () => {
