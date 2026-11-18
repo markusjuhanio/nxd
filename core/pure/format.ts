@@ -1,5 +1,5 @@
 // Output formatting helpers ported from the duplicated bash definitions
-// (ts-core plan → core/pure). Pure: no node: imports.
+// (ts-core migration → core/pure). Pure: no node: imports.
 // Every function cites the bash line it ports; expected outputs are pinned
 // by tests/core/pure/format.test.ts.
 
@@ -164,7 +164,7 @@ export const awkNum = (s: string): number => {
 // sort -V approximation for the "10.X.Y.Z/32" ecs keys: maximal digit runs
 // compare numerically, everything else byte-wise. Identical to -V for the
 // canonical values add-profile.sh writes; only hand-corrupted rows could
-// order differently (ts-core plan → S2 Limits).
+// order differently (ts-core migration → S2 Limits).
 export const compareVersion = (a: string, b: string): number => {
   let i = 0;
   let j = 0;

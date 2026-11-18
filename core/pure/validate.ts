@@ -1,5 +1,5 @@
 // Name and value validation shared by commands/, the API and the clients.
-// Every pattern cites the bash line it ports (ts-core plan → core/pure).
+// Every pattern cites the bash line it ports (ts-core migration → core/pure).
 // Pure: no node: imports — safe for the browser clients and the API.
 
 // cbe1e2b:dns/scripts/lib/resolve-user.inc:25 (valid_name) — profile and account-name style.

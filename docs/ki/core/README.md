@@ -16,7 +16,7 @@ related_files:
 
 # Core Knowledge Index
 
-Shared TypeScript core (`core/`, repo root) used by `commands/` scripts, the planned API (`api/`) and the web clients. Roadmap and per-step plans: `docs/plans/ts-core.md`.
+Shared TypeScript core (`core/`, repo root) used by `commands/` scripts, the planned API (`api/`) and the web clients. Work order: `docs/plans/roadmap.md`.
 
 ## Knowledge Module Registry
 

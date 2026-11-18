@@ -1,7 +1,7 @@
 import type { Readable } from 'node:stream';
 
 // core/runtime/cli.ts — the entry-point convention every commands/**/*.ts
-// file copies (docs/plans/ts-core.md → core layout):
+// file copies (docs/ki/server/06-conventions.md → TypeScript entry points):
 //
 //   if (isMainModule(import.meta.url)) {
 //     await runEntry({ needsRoot: true, main });

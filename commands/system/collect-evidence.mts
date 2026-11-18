@@ -7,7 +7,7 @@
 // Writes /dev/shm/evidence-<host>-<time>.tgz (RAM, owned by the sudo user,
 // 600) and a .sha256 next to it. The package holds secrets (/etc,
 // /opt/nxd/dns/data): keep it encrypted, never share.
-// Standalone by design (ts-core.md Q18): only node: builtins — the run
+// Standalone by design (ts-core Q18): only node: builtins — the run
 // copy lives in /tmp and the server's repo copy cannot be trusted, so
 // nothing from core/ may be imported.
 import type { ChildProcess } from 'node:child_process';

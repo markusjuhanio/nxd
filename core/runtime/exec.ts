@@ -1,5 +1,5 @@
 // core/runtime/exec.ts — the only way root code starts external programs.
-// Contract: "exec.ts API" section of the ts-core plan (project folder docs/plans/).
+// Contract: "exec.ts API" — docs/ki/core/01-shared-core.md (origin: ts-core migration).
 // argv arrays only, shell never involved; secrets reach a child via `input`
 // (stdin, then EOF) or a fetch body — never argv or env. Config values are
 // never written into process.env: each call merges opts.env ephemerally.

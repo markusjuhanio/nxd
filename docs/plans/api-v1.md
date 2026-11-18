@@ -13,7 +13,7 @@ A customer manages their own account in a web app instead of the owner running C
 | API | Node.js LTS + Fastify + TypeScript, TypeBox schemas | `api/`; schema validation on every route (strict allowlists, as `docs/ki/conventions.md` requires) |
 | User app | Angular (standalone, signals), FI/EN | `clients/user/`; static build served by Caddy |
 | Login data | SQLite file owned by the API user | accounts' emails, password/passkey data, sessions; DNS data stays in `data/*.lua` |
-| Node | NodeSource apt repo, Node 26 LTS | decided in `docs/plans/ts-core.md` Q3–Q6; pin like dnsdist (`server/apt/`) |
+| Node | NodeSource apt repo, Node 26 LTS | decided 2026-11-13 (ts-core Q3–Q6); pin like dnsdist (`server/apt/`) |
 
 ## Architecture
 
@@ -76,4 +76,4 @@ Owner (CLI only in v1): create account and its login, quotas (`set-quota`). Admi
 1. Sign-in method: email + password (+ TOTP), email magic link (needs outgoing email), or passkeys?
 2. Outgoing email (magic links, password reset, later order confirmations): which provider?
 3. Where to build: on the owner's Mac (artifacts deployed) or on the server (Node on the server needed anyway for the API)?
-4. Node version source: DECIDED — NodeSource apt for Node 26 LTS on the server (`server/apt/` pin like dnsdist); fnm + repo `.node-version` on the Mac (`docs/plans/ts-core.md` Q3–Q6).
+4. Node version source: DECIDED — NodeSource apt for Node 26 LTS on the server (`server/apt/` pin like dnsdist); fnm + repo `.node-version` on the Mac (ts-core Q3–Q6, decided 2026-11-13).

@@ -1,5 +1,5 @@
 // Tests for core/runtime/exec.ts — all children are fakes injected via Runner, so no
-// real program is spawned. Contract: "exec.ts API" in the ts-core plan.
+// real program is spawned. Contract: "exec.ts API" — docs/ki/core/01-shared-core.md.
 // Pipe stages exit only on stdin 'end' (real pipeline semantics) so data-flow
 // assertions are deterministic.
 import type { SpawnOptions } from 'node:child_process';

@@ -2,7 +2,7 @@
 // porting dns/scripts/lib/pihole-client.sh: /auth session login with the
 // password from data/pihole-api.pass, the sid header on every call,
 // /groups lookup, DELETE-then-POST /clients, /auth logout. fetch
-// replaces curl+jq (ts-core plan Q9): the password travels only in the
+// replaces curl+jq (ts-core Q9): the password travels only in the
 // request body — never argv or env (core/runtime/exec.ts contract).
 import type { ServerContext } from '../runtime/context.ts';
 

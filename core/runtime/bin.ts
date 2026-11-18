@@ -1,4 +1,4 @@
-// core/runtime/bin.ts — absolute paths of external programs (ts-core plan Q11: no
+// core/runtime/bin.ts — absolute paths of external programs (ts-core Q11: no
 // PATH lookups, argv arrays only). /usr/bin/{pihole-FTL,journalctl,grep,
 // tail,sudo} verified on mini 2026-11-14 via `command -v`; caddy is the
 // update-caddy.sh:30 install target; find/xargs/sha256sum/awk are the

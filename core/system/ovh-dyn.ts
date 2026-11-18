@@ -103,7 +103,7 @@ export const updateDynHost = async (
   // stdin becomes an Authorization header here: credentials never reach
   // argv or env (there is no child at all). -m 20 → AbortSignal.timeout,
   // no -L → redirect 'manual', -s → any HTTP status still yields the body.
-  // HOST stays hard-coded until the per-host settings (ts-core.md:117).
+  // HOST stays hard-coded until the per-host settings (docs/plans/roadmap.md → item 7 #2).
   const url =
     'https://www.ovh.com/nic/update?system=dyndns&hostname=dns.nxd.fi';
   let resText = '';

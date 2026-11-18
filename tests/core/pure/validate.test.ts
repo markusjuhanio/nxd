@@ -1,5 +1,5 @@
 // Tests for core/pure/validate.ts — every expectation cites the bash line
-// that produces it (SOURCE-BOUND, ts-core plan → Tests).
+// that produces it (SOURCE-BOUND, ts-core migration → Tests).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
