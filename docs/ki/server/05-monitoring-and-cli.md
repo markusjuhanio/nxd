@@ -186,8 +186,8 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 - `file-check [accept]`: Inspect file checksum drifts; accept current state as clean baseline.
 - `sync-dnsdist-cert`: Replicate Let's Encrypt wildcard certificate to dnsdist and restart daemon.
 - `update-caddy [--build-only]`: Rebuild Caddy with `ovh` and `layer4` plugins via `xcaddy`.
-- `build-public-page [user]`: Compile static landing page HTML from template (cards and tabs in the script, layout in `public-page.template.html`); updates the live page when it is on.
-- `public-page on | off`: Publish or disable public landing page at `/srv/public-root`.
+- `build-public-page [user]`: Compile static landing page HTML from template (cards and tabs in the script, layout in `public-page.template.html`); updates the live page when it is on; file errors exit non-zero (tolerated before — a failed write could still print the `built` line).
+- `public-page on | off`: Publish or disable public landing page at `/srv/public-root`; file errors exit non-zero (tolerated before — a failed copy or `rm` could still print the success line).
 - `backup-disk`: Execute asymmetric `age` encrypted backup to USB drive.
 - `backup-infra`: Generate symmetric `gpg` encrypted backup archive to home directory; a manual run records `TS=` in `/var/lib/admin-audit/manual-backup.status` (the `auto` path used by `backup-disk` does not). A failed teleporter export no longer hides: the archive is still written but the run exits 1 after a `teleporter failed: export it from the web UI` stderr warning — `auto` also prints a `teleporter: missing` stdout marker that `backup-disk` records as `TELEPORTER=missing` in `backup.status`, a manual run records it in `manual-backup.status`.
 - `reset-logs`: Reset the `check`/`details` reporting-window counters (writes the epoch to `/etc/check-reset`); logs are not deleted.

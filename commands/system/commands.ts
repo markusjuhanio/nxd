@@ -1,9 +1,16 @@
 #!/usr/bin/env node
-// commands.ts — command logic lives in core/system/commands.ts
-import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
-import { commands } from '../../core/system/commands.ts';
+// commands.ts — print the command list (the text lives in
+// core/system/commands.ts as LIST).
+import type { Io } from '../../core/runtime/cli.ts';
+import type { ServerContext } from '../../core/runtime/context.ts';
 
-export const main = commands;
+import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { LIST } from '../../core/system/commands.ts';
+
+export const main = (_ctx: ServerContext, _args: string[], io: Io): number => {
+  io.out.write(LIST);
+  return 0;
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: false });

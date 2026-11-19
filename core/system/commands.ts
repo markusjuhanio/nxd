@@ -1,8 +1,6 @@
 // commands.ts — the command list (ports commands.sh; the heredoc text is
-// embedded verbatim in LIST — commands.sh was deleted at S12).
-import type { Io } from '../runtime/cli.ts';
-import type { ServerContext } from '../runtime/context.ts';
-
+// embedded verbatim in LIST — commands.sh was deleted at S12). The data
+// module only; commands/system/commands.ts prints it.
 export const LIST = `USERS
  show-users
    accounts, users, profiles, limits
@@ -101,12 +99,3 @@ SYSTEM
  commands
    this list
 `;
-
-export const commands = (
-  _ctx: ServerContext,
-  _args: string[],
-  io: Io,
-): number => {
-  io.out.write(LIST);
-  return 0;
-};

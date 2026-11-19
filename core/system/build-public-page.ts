@@ -1,7 +1,8 @@
 // build-public-page.ts — generate the public info page for a user (ports
-// build-public-page.sh; no set -e — mutations are tolerated, the flow
-// always reaches the final message). The built page is served only after
-// `public-page on`.
+// build-public-page.sh; no set -e — the file errors the bash flow
+// tolerated now throw instead of reaching the final message, hidden
+// error #3). Typed: the result out, NxdError/ExecError on failure. The
+// built page is served only after `public-page on`.
 import {
   chmodSync,
   cpSync,
@@ -12,14 +13,14 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import type { Io } from '../runtime/cli.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
+import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { isFile, readIfExists } from '../runtime/fsx.ts';
-import { parseUsersLua, resolveUser } from '../users/users.ts';
+import { requireUser } from '../users/users.ts';
 
 // build-public-page.sh:22-35 — the per-profile text table, verbatim.
 interface ProfileText {
@@ -97,27 +98,22 @@ const tabHtml = (p: string, sEn: string, sFi: string): string => {
   return `<button type="button" role="tab" data-tab="${p}"><span class="en">${sEn}</span><span class="fi">${sFi}</span></button>`;
 };
 
+export interface BuildPublicPageResult {
+  domain: string;
+  live: boolean; // a live index.html existed and got install-updated
+}
+
 export const buildPublicPage = async (
   ctx: ServerContext,
-  args: string[],
-  io: Io,
-): Promise<number> => {
-  // build-public-page.sh:6-9 — . config.env; USR=${1:-nxd_public}
+  userArg: string,
+): Promise<BuildPublicPageResult> => {
+  // build-public-page.sh:6-9 — . config.env; the command passes
+  // USR=${1:-nxd_public}
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
-  const arg = args[0] || 'nxd_public';
   const usersText = readIfExists(ctx.usersLua) ?? '';
-  // build-public-page.sh:10-11 — resolve-user.inc
-  const r = resolveUser(parseUsersLua(usersText), arg);
-  if (!r.ok) {
-    io.err.write(`${r.message}\n`);
-    return 1;
-  }
-  const usr = r.user;
-  // build-public-page.sh:14 — grep -q user="USR" (missing file → exit 2)
-  if (!usersText.includes(`user="${usr}"`)) {
-    io.err.write(`user not found: ${usr}\n`);
-    return 1;
-  }
+  // build-public-page.sh:10-14 — resolve-user.inc + grep -q user="USR"
+  // (a missing users.lua greps empty → user not found)
+  const usr = requireUser(usersText, userArg);
   const outDir = ctx.publicBuiltDir;
   const liveDir = dirname(ctx.publicIndex);
   // build-public-page.sh:17-44 — per profile default/ads/security/kids:
@@ -146,16 +142,13 @@ export const buildPublicPage = async (
   }
   // build-public-page.sh:45 — [ -s "$CARDS" ]
   if (cardLines.length === 0) {
-    io.err.write(`no profiles found for ${usr}\n`);
-    return 1;
+    throw new NxdError('not-found', `no profiles found for ${usr}`);
   }
-  // build-public-page.sh:46 — mkdir -p "$OUT" (no set -e: tolerated)
-  try {
-    mkdirSync(outDir, { recursive: true });
-  } catch {
-    /* tolerated */
-  }
+  // build-public-page.sh:46 — mkdir -p "$OUT"
+  mkdirSync(outDir, { recursive: true });
   // build-public-page.sh:48-49 — ls "$FONTS"/*.woff2: any non-dot .woff2
+  // (a missing dir globs empty and drives the explicit no-fonts error —
+  // a glob fallback, not a tolerated write failure)
   let fontNames: string[] = [];
   try {
     fontNames = readdirSync(ctx.publicFontsDir);
@@ -163,59 +156,41 @@ export const buildPublicPage = async (
     /* missing dir → empty glob */
   }
   if (!fontNames.some((n) => n.endsWith('.woff2') && !n.startsWith('.'))) {
-    io.err.write(`no fonts in ${ctx.publicFontsDir}, run deploy first\n`);
-    return 1;
+    throw new NxdError(
+      'failed',
+      `no fonts in ${ctx.publicFontsDir}, run deploy first`,
+    );
   }
   // build-public-page.sh:50 — rm -rf OUT/fonts; cp -r FONTS OUT/
-  try {
-    rmSync(join(outDir, 'fonts'), { force: true, recursive: true });
-    cpSync(ctx.publicFontsDir, join(outDir, 'fonts'), { recursive: true });
-  } catch {
-    /* tolerated */
-  }
+  rmSync(join(outDir, 'fonts'), { force: true, recursive: true });
+  cpSync(ctx.publicFontsDir, join(outDir, 'fonts'), { recursive: true });
   // build-public-page.sh:51 — mkdir -p LIVE; chmod 755 LIVE
-  try {
-    mkdirSync(liveDir, { recursive: true });
-  } catch {
-    /* tolerated */
-  }
-  try {
-    chmodSync(liveDir, 0o755);
-  } catch {
-    /* tolerated */
-  }
+  mkdirSync(liveDir, { recursive: true });
+  chmodSync(liveDir, 0o755);
   // build-public-page.sh:52 — rm -rf LIVE/fonts; cp -r FONTS LIVE/
-  try {
-    rmSync(join(liveDir, 'fonts'), { force: true, recursive: true });
-    cpSync(ctx.publicFontsDir, join(liveDir, 'fonts'), { recursive: true });
-  } catch {
-    /* tolerated */
-  }
+  rmSync(join(liveDir, 'fonts'), { force: true, recursive: true });
+  cpSync(ctx.publicFontsDir, join(liveDir, 'fonts'), { recursive: true });
   // build-public-page.sh:53 — chmod 755 both fonts dirs, 644 every
   // immediate child (the * glob never matches dotfiles; readdirSync
   // does, so they are skipped explicitly)
   for (const d of [join(outDir, 'fonts'), join(liveDir, 'fonts')]) {
-    try {
-      chmodSync(d, 0o755);
-    } catch {
-      /* tolerated */
-    }
-    try {
-      for (const n of readdirSync(d)) {
-        if (n.startsWith('.')) {
-          continue;
-        }
-        chmodSync(join(d, n), 0o644);
+    chmodSync(d, 0o755);
+    for (const n of readdirSync(d)) {
+      if (n.startsWith('.')) {
+        continue;
       }
-    } catch {
-      /* tolerated */
+      chmodSync(join(d, n), 0o644);
     }
   }
   // build-public-page.sh:54-56 — the awk splice: @@TABS@@ → first
   // occurrence replaced by the tabs concatenated with NO separator
   // (tabs=tabs l), @@CARDS@@ → the template line is replaced by the card
   // lines; awk print terminates every record, so output ends with \n.
-  const tplLines = (readIfExists(ctx.publicPageTemplate) ?? '').split('\n');
+  const tplText = readIfExists(ctx.publicPageTemplate);
+  if (tplText === null) {
+    throw new NxdError('failed', `cannot read ${ctx.publicPageTemplate}`);
+  }
+  const tplLines = tplText.split('\n');
   if (tplLines.at(-1) === '') {
     tplLines.pop(); // a trailing newline is not an awk record
   }
@@ -232,36 +207,19 @@ export const buildPublicPage = async (
     }
   }
   const indexHtml = outLines.length === 0 ? '' : `${outLines.join('\n')}\n`;
-  try {
-    writeFileSync(join(outDir, 'index.html'), indexHtml);
-  } catch {
-    /* tolerated — bash's > redirect fails the same way */
-  }
+  writeFileSync(join(outDir, 'index.html'), indexHtml);
   // build-public-page.sh:58-59 — chmod 755 OUT, 644 index.html
-  try {
-    chmodSync(outDir, 0o755);
-  } catch {
-    /* tolerated */
-  }
-  try {
-    chmodSync(join(outDir, 'index.html'), 0o644);
-  } catch {
-    /* tolerated */
-  }
+  chmodSync(outDir, 0o755);
+  chmodSync(join(outDir, 'index.html'), 0o644);
   // build-public-page.sh:60-65 — a live index.html gets updated via
-  // install -m 644, otherwise publish stays manual
-  if (isFile(ctx.publicIndex)) {
-    try {
-      await run(
-        [bin.install, '-m', '644', join(outDir, 'index.html'), ctx.publicIndex],
-        { runner: ctx.runner },
-      );
-    } catch {
-      /* tolerated */
-    }
-    io.out.write(`built and updated the live page: https://${domain}/\n`);
-  } else {
-    io.out.write('built. publish with: public-page on\n');
+  // install -m 644 (ExecError propagates — no more "built" after a
+  // failed copy), otherwise publish stays manual
+  const live = isFile(ctx.publicIndex);
+  if (live) {
+    await run(
+      [bin.install, '-m', '644', join(outDir, 'index.html'), ctx.publicIndex],
+      { runner: ctx.runner },
+    );
   }
-  return 0;
+  return { domain, live };
 };

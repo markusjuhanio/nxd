@@ -1,4 +1,6 @@
-// Tests for core/system/public-page.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
+// Tests for core/system/public-page.ts — setPublicPage on/off data +
+// fs side effects; the command's exact output pins live in
+// tests/commands/system/public-page.test.ts.
 
 import assert from 'node:assert/strict';
 import {
@@ -11,36 +13,46 @@ import {
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
-import { publicPage } from '../../../core/system/public-page.ts';
-import { errText, fixtureCtx, makeIo, outText } from '../../helpers.ts';
+import { NxdError } from '../../../core/runtime/errors.ts';
+import { setPublicPage } from '../../../core/system/public-page.ts';
+import { bin, fixtureCtx, installHandler, makeRunner } from '../../helpers.ts';
 
-void test('public-page on/off', async () => {
-  const { ctx, dir } = fixtureCtx();
-  const builtDir = join(dir, 'public-built');
-  mkdirSync(builtDir, { recursive: true });
-  writeFileSync(join(builtDir, 'index.html'), '<html>built</html>\n');
-  const { err, io } = makeIo();
-  assert.equal(await publicPage(ctx, ['bogus'], io), 1);
-  assert.equal(errText(err), 'usage: public-page on|off\n');
+void test('setPublicPage on installs the page, off removes it', async () => {
+  const { ctx } = fixtureCtx();
+  mkdirSync(ctx.publicBuiltDir, { recursive: true });
+  writeFileSync(join(ctx.publicBuiltDir, 'index.html'), '<html>built</html>\n');
+  const { runner } = makeRunner({ [bin.install]: installHandler });
+  ctx.runner = runner;
   // 'on' without a built page fails first
   const { ctx: ctx2 } = fixtureCtx();
-  const { err: err2, io: io2 } = makeIo();
-  assert.equal(await publicPage(ctx2, ['on'], io2), 1);
-  assert.equal(errText(err2), 'build the page first: build-public-page\n');
-  // 'on' installs the built page 644 and chmods the dir 755
-  const { io: io3, out: out3 } = makeIo();
-  assert.equal(await publicPage(ctx, ['on'], io3), 0);
-  assert.equal(outText(out3), 'public page on: https://example.com/\n');
+  await assert.rejects(setPublicPage(ctx2, true), (e: unknown) => {
+    assert.ok(e instanceof NxdError);
+    assert.equal(e.kind, 'failed');
+    assert.equal(e.message, 'build the page first: build-public-page');
+    return true;
+  });
+  const on = await setPublicPage(ctx, true);
+  assert.deepEqual(on, { domain: 'example.com' });
   const live = ctx.publicIndex;
   assert.equal(readFileSync(live, 'utf8'), '<html>built</html>\n');
   assert.equal(statSync(live).mode & 0o777, 0o644);
   assert.equal(statSync(dirname(live)).mode & 0o777, 0o755);
-  // 'off' removes it
-  const { io: io4, out: out4 } = makeIo();
-  assert.equal(await publicPage(ctx, ['off'], io4), 0);
-  assert.equal(
-    outText(out4),
-    'public page off: https://example.com/ now aborts\n',
-  );
+  const off = await setPublicPage(ctx, false);
+  assert.deepEqual(off, { domain: 'example.com' });
   assert.equal(existsSync(live), false);
+});
+
+void test('setPublicPage off rejects on a real rm failure', async () => {
+  const { ctx } = fixtureCtx();
+  mkdirSync(dirname(ctx.publicIndex), { recursive: true });
+  mkdirSync(ctx.publicIndex); // index.html a directory → rm fails
+  await assert.rejects(setPublicPage(ctx, false), (e: unknown) => {
+    assert.ok(e instanceof NxdError);
+    assert.equal(e.kind, 'failed');
+    assert.equal(
+      e.message,
+      `rm: cannot remove '${ctx.publicIndex}': Is a directory`,
+    );
+    return true;
+  });
 });

@@ -871,6 +871,26 @@ export const lifeRunner = (
   return { calls, runner, txns };
 };
 
+// The public-page fixture shared by the core and command tests (step
+// 5b-2): nxd_public rows covering default+kids only, a fonts dir with one
+// .woff2 and the @@TABS@@/@@CARDS@@ template.
+export const PUB_USERS = `return {
+  { user="nxd_public", profile="default", dl="d1", path="/d1", sni="s1.example.com", ecs="", acct="pub" },
+  { user="nxd_public", profile="kids", dl="d2", path="/d2", sni="s2.example.com", ecs="", acct="pub" },
+}
+`;
+
+export const pubCtx = (): TestCtx => {
+  const t = fixtureCtx({ usersLua: PUB_USERS });
+  mkdirSync(t.ctx.publicFontsDir, { recursive: true });
+  writeFileSync(join(t.ctx.publicFontsDir, 'f.woff2'), 'font');
+  writeFileSync(
+    t.ctx.publicPageTemplate,
+    'HEAD\n<nav>@@TABS@@</nav>\n<main>@@CARDS@@</main>\nTAIL\n',
+  );
+  return t;
+};
+
 export const noSleep = async () => {};
 export const doh200 = (): Promise<number> => Promise.resolve(200);
 

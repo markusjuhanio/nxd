@@ -1,0 +1,74 @@
+// Tests for commands/system/public-page.ts — the exact
+// stdout/stderr/exit through runMain; the typed results and fs side
+// effects live in tests/core/system/public-page.test.ts.
+
+import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+
+import { main } from '../../../commands/system/public-page.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
+import {
+  bin,
+  errText,
+  fixtureCtx,
+  installHandler,
+  makeIo,
+  makeRunner,
+  outText,
+} from '../../helpers.ts';
+
+void test('public-page bogus arg → usage, exit 1', async () => {
+  const { ctx } = fixtureCtx();
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['bogus'], io), 1);
+  assert.equal(errText(err), 'usage: public-page on|off\n');
+  assert.equal(outText(out), '');
+});
+
+void test('public-page on without a built page → build first, exit 1', async () => {
+  const { ctx } = fixtureCtx();
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['on'], io), 1);
+  assert.equal(errText(err), 'build the page first: build-public-page\n');
+  assert.equal(outText(out), '');
+});
+
+void test('public-page on → public page on line, exit 0', async () => {
+  const { ctx } = fixtureCtx();
+  mkdirSync(ctx.publicBuiltDir, { recursive: true });
+  writeFileSync(join(ctx.publicBuiltDir, 'index.html'), '<html>built</html>\n');
+  const { runner } = makeRunner({ [bin.install]: installHandler });
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['on'], io), 0);
+  assert.equal(outText(out), 'public page on: https://example.com/\n');
+  assert.equal(errText(err), '');
+});
+
+void test('public-page off → public page off line, exit 0', async () => {
+  const { ctx } = fixtureCtx();
+  mkdirSync(dirname(ctx.publicIndex), { recursive: true });
+  writeFileSync(ctx.publicIndex, 'x');
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['off'], io), 0);
+  assert.equal(
+    outText(out),
+    'public page off: https://example.com/ now aborts\n',
+  );
+  assert.equal(errText(err), '');
+});
+
+void test('public-page off rm failure → diagnostic, exit 1', async () => {
+  const { ctx } = fixtureCtx();
+  mkdirSync(dirname(ctx.publicIndex), { recursive: true });
+  mkdirSync(ctx.publicIndex); // index.html a directory → rm fails
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['off'], io), 1);
+  assert.equal(
+    errText(err),
+    `rm: cannot remove '${ctx.publicIndex}': Is a directory\n`,
+  );
+  assert.equal(outText(out), '');
+});

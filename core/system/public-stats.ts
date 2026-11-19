@@ -5,30 +5,25 @@
 import { chmodSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Io } from '../runtime/cli.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { isStatsDayName, statsAllTime, statsSum } from '../dnsdist/stats.ts';
 import { awkG6, cmpStr, localHm, localYmd } from '../pure/format.ts';
+import { NxdError } from '../runtime/errors.ts';
 import { atomicWrite, isFile, rmForce } from '../runtime/fsx.ts';
 
-export const publicStats = (
-  ctx: ServerContext,
-  _args: string[],
-  io: Io,
-): number => {
+export const publicStats = (ctx: ServerContext): void => {
   const nowMs = ctx.nowMs ?? Date.now();
   const outDir = ctx.nxdPublicDir;
   const target = join(outDir, 'stats.json');
-  // public-stats.sh:10 — page off → remove stats.json, exit 0;
-  // set -e makes an rm failure exit 1
+  // public-stats.sh:10 — page off → remove stats.json, done; set -e
+  // makes an rm failure exit non-zero (NxdError → runMain)
   if (!isFile(ctx.publicIndex)) {
     const reason = rmForce(target);
     if (reason !== null) {
-      io.err.write(`rm: cannot remove '${target}': ${reason}\n`);
-      return 1;
+      throw new NxdError('failed', `rm: cannot remove '${target}': ${reason}`);
     }
-    return 0;
+    return;
   }
   // public-stats.sh:11
   mkdirSync(outDir, { recursive: true });
@@ -62,5 +57,4 @@ export const publicStats = (
   const body = `{"updated":"${localHm(nowMs)}","from":"${first}","p":[${parts.join(',')}]}\n`;
   // public-stats.sh:23-26 — mktemp + chmod 644 + mv
   atomicWrite(target, body, 0o644);
-  return 0;
 };

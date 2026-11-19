@@ -1,4 +1,6 @@
-// Tests for core/system/public-stats.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
+// Tests for core/system/public-stats.ts — void return + fs side
+// effects; the command's exact output pins live in
+// tests/commands/system/public-stats.test.ts.
 
 import assert from 'node:assert/strict';
 import {
@@ -11,22 +13,21 @@ import {
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
+import { NxdError } from '../../../core/runtime/errors.ts';
 import { publicStats } from '../../../core/system/public-stats.ts';
-import { FIXTURE_NOW, makeCtx, makeIo, outText } from '../../helpers.ts';
+import { FIXTURE_NOW, makeCtx } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
 
-void test('public-stats page off', () => {
+void test('publicStats page off removes stats.json', () => {
   const { ctx } = makeCtx({ stats: { '2026-11-14': '_all 1 1\n' } }, NOW);
   mkdirSync(ctx.nxdPublicDir, { recursive: true });
   writeFileSync(join(ctx.nxdPublicDir, 'stats.json'), 'old');
-  const { io, out } = makeIo();
-  assert.equal(publicStats(ctx, [], io), 0);
+  publicStats(ctx);
   assert.equal(existsSync(join(ctx.nxdPublicDir, 'stats.json')), false);
-  assert.equal(outText(out), '');
 });
 
-void test('public-stats page on', () => {
+void test('publicStats page on writes the totals JSON', () => {
   const { ctx } = makeCtx(
     {
       stats: {
@@ -38,8 +39,7 @@ void test('public-stats page on', () => {
   );
   mkdirSync(dirname(ctx.publicIndex), { recursive: true });
   writeFileSync(ctx.publicIndex, 'x');
-  const { io } = makeIo();
-  assert.equal(publicStats(ctx, [], io), 0);
+  publicStats(ctx);
   const target = join(ctx.nxdPublicDir, 'stats.json');
   // public-stats.sh:24 — {"updated":"HH:MM","from":"FIRST","p":[…]}\n
   assert.equal(
@@ -50,4 +50,21 @@ void test('public-stats page on', () => {
   );
   assert.equal(statSync(target).mode & 0o777, 0o644);
   assert.equal(statSync(ctx.nxdPublicDir).mode & 0o777, 0o755);
+});
+
+void test('publicStats page off rejects on a real rm failure', () => {
+  const { ctx } = makeCtx({}, NOW);
+  const target = join(ctx.nxdPublicDir, 'stats.json');
+  mkdirSync(target, { recursive: true }); // stats.json a directory → rm fails
+  assert.throws(
+    () => {
+      publicStats(ctx);
+    },
+    (e: unknown) => {
+      assert.ok(e instanceof NxdError);
+      assert.equal(e.kind, 'failed');
+      assert.equal(e.message, `rm: cannot remove '${target}': Is a directory`);
+      return true;
+    },
+  );
 });

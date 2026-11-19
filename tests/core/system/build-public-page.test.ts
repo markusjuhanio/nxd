@@ -1,38 +1,28 @@
-// Tests for core/system/build-public-page.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
+// Tests for core/system/build-public-page.ts — the typed result,
+// rejects and fs side effects; the command's exact output pins live in
+// tests/commands/system/build-public-page.test.ts.
 
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  mkdirSync,
+  readFileSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
+import { NxdError } from '../../../core/runtime/errors.ts';
+import { ExecError } from '../../../core/runtime/exec.ts';
 import { buildPublicPage } from '../../../core/system/build-public-page.ts';
-import { publicPage } from '../../../core/system/public-page.ts';
-import { errText, fixtureCtx, makeIo, outText } from '../../helpers.ts';
+import { setPublicPage } from '../../../core/system/public-page.ts';
+import { bin, installHandler, makeRunner, pubCtx } from '../../helpers.ts';
 
-// build-public-page.sh needs a fonts dir + template; users fixture gains
-// nxd_public rows covering default+kids only.
-const PUB_USERS = `return {
-  { user="nxd_public", profile="default", dl="d1", path="/d1", sni="s1.example.com", ecs="", acct="pub" },
-  { user="nxd_public", profile="kids", dl="d2", path="/d2", sni="s2.example.com", ecs="", acct="pub" },
-}
-`;
-const PUB_CTX = () => {
-  const t = fixtureCtx({ usersLua: PUB_USERS });
-  mkdirSync(t.ctx.publicFontsDir, { recursive: true });
-  writeFileSync(join(t.ctx.publicFontsDir, 'f.woff2'), 'font');
-  writeFileSync(
-    t.ctx.publicPageTemplate,
-    'HEAD\n<nav>@@TABS@@</nav>\n<main>@@CARDS@@</main>\nTAIL\n',
-  );
-  return t;
-};
-
-void test('build-public-page builds cards and tabs', async () => {
-  const { ctx, dir } = PUB_CTX();
-  const { err, io, out } = makeIo();
-  assert.equal(await buildPublicPage(ctx, [], io), 0);
-  assert.equal(errText(err), '');
-  assert.equal(outText(out), 'built. publish with: public-page on\n');
+void test('buildPublicPage builds cards and tabs → {domain, live}', async () => {
+  const { ctx, dir } = pubCtx();
+  const r = await buildPublicPage(ctx, 'nxd_public');
+  assert.deepEqual(r, { domain: 'example.com', live: false });
   const html = readFileSync(join(ctx.publicBuiltDir, 'index.html'), 'utf8');
   // tabs concatenated with NO separator inside the @@TABS@@ line
   assert.ok(
@@ -47,7 +37,7 @@ void test('build-public-page builds cards and tabs', async () => {
   assert.ok(html.includes('/d1/nxd_doh.mobileconfig'));
   assert.ok(html.includes('https://example.com/d1'));
   assert.ok(html.includes('s1.example.com'));
-  // fonts copied to both build and live dirs
+  // fonts copied to both build and live dirs, modes applied
   assert.equal(
     readFileSync(join(ctx.publicBuiltDir, 'fonts', 'f.woff2'), 'utf8'),
     'font',
@@ -56,40 +46,78 @@ void test('build-public-page builds cards and tabs', async () => {
     readFileSync(join(dir, 'public-root', 'fonts', 'f.woff2'), 'utf8'),
     'font',
   );
-  // live page not published → still the manual hint; a second run after
-  // public-page on updates it live
-  const { io: io2 } = makeIo();
-  assert.equal(await publicPage(ctx, ['on'], io2), 0);
-  const { io: io3, out: out3 } = makeIo();
-  assert.equal(await buildPublicPage(ctx, [], io3), 0);
   assert.equal(
-    outText(out3),
-    'built and updated the live page: https://example.com/\n',
+    statSync(join(ctx.publicBuiltDir, 'index.html')).mode & 0o777,
+    0o644,
   );
+  assert.equal(statSync(ctx.publicBuiltDir).mode & 0o777, 0o755);
+  assert.equal(statSync(dirname(ctx.publicIndex)).mode & 0o777, 0o755);
+  // live update: publish, then rebuild → live:true, the page reinstalled
+  const { calls, runner } = makeRunner({ [bin.install]: installHandler });
+  ctx.runner = runner;
+  await setPublicPage(ctx, true);
+  const r2 = await buildPublicPage(ctx, 'nxd_public');
+  assert.deepEqual(r2, { domain: 'example.com', live: true });
   assert.equal(readFileSync(ctx.publicIndex, 'utf8'), html);
+  assert.ok(
+    calls.some(
+      (c) => c.argv[0] === bin.install && c.argv.at(-1) === ctx.publicIndex,
+    ),
+  );
 });
 
-void test('build-public-page errors', async () => {
-  const { ctx } = PUB_CTX();
-  const { err, io } = makeIo();
-  assert.equal(await buildPublicPage(ctx, ['ghost'], io), 1);
-  assert.equal(errText(err), 'user not found: ghost\n');
+void test('buildPublicPage rejects', async () => {
+  const { ctx } = pubCtx();
+  await assert.rejects(buildPublicPage(ctx, 'GHOST!'), (e: unknown) => {
+    assert.ok(e instanceof NxdError);
+    assert.equal(e.kind, 'invalid');
+    assert.equal(e.message, 'invalid name: GHOST!');
+    return true;
+  });
+  await assert.rejects(buildPublicPage(ctx, 'ghost'), (e: unknown) => {
+    assert.ok(e instanceof NxdError);
+    assert.equal(e.kind, 'not-found');
+    assert.equal(e.message, 'user not found: ghost');
+    return true;
+  });
   // user with rows but none of the 4 card profiles
-  const { ctx: ctx2 } = PUB_CTX();
+  const { ctx: ctx2 } = pubCtx();
   writeFileSync(
     ctx2.usersLua,
     'return {\n  { user="nxd_public", profile="work", dl="d1", path="/d1", sni="s.example.com", ecs="", acct="pub" },\n}\n',
   );
-  const { err: err2, io: io2 } = makeIo();
-  assert.equal(await buildPublicPage(ctx2, [], io2), 1);
-  assert.equal(errText(err2), 'no profiles found for nxd_public\n');
+  await assert.rejects(buildPublicPage(ctx2, 'nxd_public'), (e: unknown) => {
+    assert.ok(e instanceof NxdError);
+    assert.equal(e.kind, 'not-found');
+    assert.equal(e.message, 'no profiles found for nxd_public');
+    return true;
+  });
   // no .woff2 fonts → deploy hint
-  const { ctx: ctx3 } = PUB_CTX();
+  const { ctx: ctx3 } = pubCtx();
   unlinkSync(join(ctx3.publicFontsDir, 'f.woff2'));
-  const { err: err3, io: io3 } = makeIo();
-  assert.equal(await buildPublicPage(ctx3, [], io3), 1);
-  assert.equal(
-    errText(err3),
-    `no fonts in ${ctx3.publicFontsDir}, run deploy first\n`,
-  );
+  await assert.rejects(buildPublicPage(ctx3, 'nxd_public'), (e: unknown) => {
+    assert.ok(e instanceof NxdError);
+    assert.equal(e.kind, 'failed');
+    assert.equal(
+      e.message,
+      `no fonts in ${ctx3.publicFontsDir}, run deploy first`,
+    );
+    return true;
+  });
+  // missing template → cannot read (an empty page + "built" before)
+  const { ctx: ctx4 } = pubCtx();
+  unlinkSync(ctx4.publicPageTemplate);
+  await assert.rejects(buildPublicPage(ctx4, 'nxd_public'), (e: unknown) => {
+    assert.ok(e instanceof NxdError);
+    assert.equal(e.kind, 'failed');
+    assert.equal(e.message, `cannot read ${ctx4.publicPageTemplate}`);
+    return true;
+  });
+  // a failed live install rejects ExecError (tolerated before)
+  const { ctx: ctx5 } = pubCtx();
+  mkdirSync(dirname(ctx5.publicIndex), { recursive: true });
+  writeFileSync(ctx5.publicIndex, 'x');
+  const { runner } = makeRunner({ [bin.install]: () => ({ code: 1 }) });
+  ctx5.runner = runner;
+  await assert.rejects(buildPublicPage(ctx5, 'nxd_public'), ExecError);
 });

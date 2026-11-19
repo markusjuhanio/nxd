@@ -4,29 +4,22 @@
 // the list at core/commands step 0, the six read commands at step 1, the
 // eleven write commands at step 2 (real mains calling typed core
 // functions), the five own-domain/Pi-hole commands at step 3, the three
-// account commands at step 4, the seven checks/ commands at step 5a, and
-// backup-infra/backup-disk/restore-test at step 5b-1 (real mains
-// rendering typed core data — file-check.ts and trim-stats.ts were
-// already arg-mapping wrappers, not core aliases).
+// account commands at step 4, the seven checks/ commands at step 5a,
+// backup-infra/backup-disk/restore-test at step 5b-1, and
+// build-public-page/public-page/public-stats/commands at step 5b-2
+// (real mains rendering typed core data — file-check.ts and
+// trim-stats.ts were already arg-mapping wrappers, not core aliases).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { main as buildPublicPageMain } from '../../commands/system/build-public-page.ts';
-import { main as commandsMain } from '../../commands/system/commands.ts';
 import { main as liveMain } from '../../commands/system/live.ts';
 import { main as ovhDynMain } from '../../commands/system/ovh-dyn.ts';
-import { main as publicPageMain } from '../../commands/system/public-page.ts';
-import { main as publicStatsMain } from '../../commands/system/public-stats.ts';
 import { main as safesearchUpdateMain } from '../../commands/system/safesearch-update.ts';
 import { main as syncDnsdistCertMain } from '../../commands/system/sync-dnsdist-cert.ts';
 import { main as updateCaddyMain } from '../../commands/system/update-caddy.ts';
 import { main as updateCheckMain } from '../../commands/system/update-check.ts';
-import { buildPublicPage } from '../../core/system/build-public-page.ts';
-import { commands } from '../../core/system/commands.ts';
 import { live } from '../../core/system/live.ts';
 import { ovhDyn } from '../../core/system/ovh-dyn.ts';
-import { publicPage } from '../../core/system/public-page.ts';
-import { publicStats } from '../../core/system/public-stats.ts';
 import { safesearchUpdate } from '../../core/system/safesearch-update.ts';
 import { syncDnsdistCert } from '../../core/system/sync-dnsdist-cert.ts';
 import { updateCaddy } from '../../core/system/update-caddy.ts';
@@ -34,18 +27,14 @@ import { checkUpdates } from '../../core/system/update-check.ts';
 
 void test('system/ wrappers delegate main to the core function', () => {
   const pairs: [unknown, unknown][] = [
-    [buildPublicPageMain, buildPublicPage],
-    [commandsMain, commands],
     [liveMain, live],
     [ovhDynMain, ovhDyn],
-    [publicPageMain, publicPage],
-    [publicStatsMain, publicStats],
     [safesearchUpdateMain, safesearchUpdate],
     [syncDnsdistCertMain, syncDnsdistCert],
     [updateCaddyMain, updateCaddy],
     [updateCheckMain, checkUpdates],
   ];
-  assert.equal(pairs.length, 10);
+  assert.equal(pairs.length, 6);
   for (const [wrapper, core] of pairs) {
     assert.equal(wrapper, core);
   }

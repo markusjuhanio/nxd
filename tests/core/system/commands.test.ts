@@ -1,12 +1,13 @@
-// Tests for core/system/commands.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
+// Tests for core/system/commands.ts — the golden literal pins LIST
+// (conventions.md → Repo checklist: the commands list text and this
+// literal change together).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { commands } from '../../../core/system/commands.ts';
-import { fixtureCtx, makeIo, outText } from '../../helpers.ts';
+import { LIST } from '../../../core/system/commands.ts';
 
-void test('commands output equals the bash heredoc', () => {
+void test('commands LIST equals the bash heredoc', () => {
   // golden text = the commands.sh <<'LIST' heredoc at ed8b461 (the file was
   // deleted at S12; commands.ts LIST is the single source now)
   const expected = `USERS
@@ -107,8 +108,5 @@ SYSTEM
  commands
    this list
 `;
-  const { ctx } = fixtureCtx();
-  const { io, out } = makeIo();
-  assert.equal(commands(ctx, [], io), 0);
-  assert.equal(outText(out), expected);
+  assert.equal(LIST, expected);
 });

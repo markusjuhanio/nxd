@@ -1,9 +1,15 @@
 #!/usr/bin/env node
-// public-stats.ts — command logic lives in core/system/public-stats.ts
+// public-stats.ts — service totals (_all) for the public page, every
+// minute (logic in core/system/public-stats.ts): silent on success.
+import type { ServerContext } from '../../core/runtime/context.ts';
+
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { publicStats } from '../../core/system/public-stats.ts';
 
-export const main = publicStats;
+export const main = (ctx: ServerContext): number => {
+  publicStats(ctx);
+  return 0;
+};
 
 if (isMainModule(import.meta.url)) {
   await runEntry({ main, needsRoot: true });
