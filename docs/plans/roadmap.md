@@ -12,9 +12,9 @@ Collected from `pre-vps-backlog.md`, `ts-core.md`, `b2b-readiness.md` (all retir
 
 **Model: SWE-2 Max.**
 
-Decision: `docs/plans/decisions/2026-11-17-core-commands.md` (option 2, widened 2026-11-18: all commands convert). Steps 0–5a done; 5b split into four tasks + one fix (owner 2026-11-19), in this order:
+Decision: `docs/plans/decisions/2026-11-17-core-commands.md` (option 2, widened 2026-11-18: all commands convert). Steps 0–5a and 5b-1 done; 5b split into four tasks + one fix (owner 2026-11-19), in this order:
 
-- **5b-1 backups + restore** — `backup-infra`, `backup-disk`, `restore-test`, `trim-stats` (core side `core/dnsdist/stats.ts` already typed — verify); hidden error #5 (teleporter export fails → finish the backup, record it in the status file, exit non-zero; the `check`/`details` status readers change together); `execCode` copy in `backup-disk`.
+- **5b-1 backups + restore** — **done** 2026-11-19, commit `implement core/commands split step 5b-1` — `backup-infra`, `backup-disk`, `restore-test`, `trim-stats` (core side `core/dnsdist/stats.ts` already typed — verify); hidden error #5 (teleporter export fails → finish the backup, record it in the status file, exit non-zero; the `check`/`details` status readers change together); `execCode` copy in `backup-disk`.
 - **5b-2 public page + commands** — `build-public-page`, `public-page`, `public-stats`, `commands`; hidden error #3 (tolerated file errors become real errors).
 - **Caddy access-log fix** (added 2026-11-19, runs before 5b-3) — `caddyEntry` (`core/checks/probes.ts`) reads `remote_ip`/`uri` flat but the real log nests them under `request` → `details` shows DoH IDLE and `check` Other IPs = 0 since `6ece109`; fix the parse and the flat test fixtures. 5b-3's live fold builds on it.
 - **5b-3 live** — `live`; folds: `journalctl -k -f` ×3 → one stream, Caddy regexes → `JSON.parse` via `caddyEntry`, `hms` → `localYmdHms`.
