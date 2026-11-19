@@ -3,16 +3,16 @@
 // after the module check; the swap backs up to caddy.prev and restores it
 // when the new binary fails to stay active.
 import { mkdtempSync, rmSync } from 'node:fs';
-import { constants, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
-import type { Io } from '../runtime/cli.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
-import { ExecError, run } from '../runtime/exec.ts';
+import { NxdError } from '../runtime/errors.ts';
+import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 
 // update-caddy.sh:9,18,35 — echo "...$(cmd)..." masks the substitution's
@@ -34,17 +34,24 @@ const versionProbe = async (
   }
 };
 
+// emit carries the five message lines at their bash positions ('out' =
+// echo, 'err' = the restore notice); the module-missing failures throw
+// NxdError instead so runMain prints them once. A failed child propagates
+// ExecError — runMain exits the child's own code and prints its line.
 export const updateCaddy = async (
   ctx: ServerContext,
-  args: string[],
-  io: Io,
-): Promise<number> => {
+  opts: {
+    buildOnly: boolean;
+    emit: (line: string, stream: 'out' | 'err') => void;
+  },
+): Promise<'built' | 'installed' | 'failed'> => {
+  const { buildOnly, emit } = opts;
   // update-caddy.sh:7 — mktemp -d + EXIT trap
   const work = mkdtempSync(join(tmpdir(), 'nxd-caddy-'));
   try {
     const built = join(work, 'caddy');
     // update-caddy.sh:9 — old version
-    io.out.write(`old version: ${await versionProbe(ctx, bin.caddy)}\n`);
+    emit(`old version: ${await versionProbe(ctx, bin.caddy)}`, 'out');
     // update-caddy.sh:6,10-13 — GOMAXPROCS=2 xcaddy build; the :6 PATH
     // augmentation is scoped to this child (xcaddy's `go` lookup is the
     // only PATH consumer — every other argv[0] is absolute)
@@ -73,19 +80,17 @@ export const updateCaddy = async (
     const mods = (await run([built, 'list-modules'], { runner: ctx.runner }))
       .stdout;
     if (!mods.includes('ovh')) {
-      io.err.write('ovh module missing\n');
-      return 1;
+      throw new NxdError('failed', 'ovh module missing');
     }
     if (!mods.includes('layer4')) {
-      io.err.write('layer4 module missing\n');
-      return 1;
+      throw new NxdError('failed', 'layer4 module missing');
     }
     // update-caddy.sh:18 — new version
-    io.out.write(`new version: ${await versionProbe(ctx, built)}\n`);
+    emit(`new version: ${await versionProbe(ctx, built)}`, 'out');
     // update-caddy.sh:20-23 — ${1:-} checks only the first arg
-    if (args[0] === '--build-only') {
-      io.out.write('build ok, not installed\n');
-      return 0;
+    if (buildOnly) {
+      emit('build ok, not installed', 'out');
+      return 'built';
     }
     // update-caddy.sh:25 — set -a; . config.env; . ovh.env; set +a; the
     // inner bash -c has no set -e: a missing file only loses its vars
@@ -130,30 +135,21 @@ export const updateCaddy = async (
       active = false;
     }
     if (active) {
-      io.out.write(
-        `ok: Caddy running, version ${await versionProbe(ctx, bin.caddy)}\n`,
+      emit(
+        `ok: Caddy running, version ${await versionProbe(ctx, bin.caddy)}`,
+        'out',
       );
-      return 0;
+      return 'installed';
     }
     // update-caddy.sh:37-40 — restore caddy.prev; a failing restore
-    // command throws → its own exit code via the catch (set -e before
-    // the final exit 1)
-    io.err.write('Caddy failed to start, restoring previous binary\n');
+    // command throws ExecError → its own exit code via runMain (set -e
+    // before the final exit 1)
+    emit('Caddy failed to start, restoring previous binary', 'err');
     await run([bin.install, '-m', '755', `${bin.caddy}.prev`, bin.caddy], {
       runner: ctx.runner,
     });
     await run([bin.systemctl, 'start', 'caddy'], { runner: ctx.runner });
-    return 1;
-  } catch (err) {
-    if (err instanceof ExecError) {
-      // set -e parity: exit with the failed command's status; the child's
-      // own stderr already reached ours via inherit
-      return (
-        err.code ??
-        (err.signal === null ? 1 : 128 + constants.signals[err.signal])
-      );
-    }
-    throw err;
+    return 'failed';
   } finally {
     rmSync(work, { force: true, recursive: true });
   }

@@ -1,18 +1,14 @@
-// Tests for core/system/safesearch-update.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
+// Tests for core/system/safesearch-update.ts — safesearchUpdate returns
+// { changed } and throws NxdError on a failed resolve; the wrote/no
+// change lines are pinned in tests/commands/system/safesearch-update.test.ts.
 
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { NxdError } from '../../../core/runtime/errors.ts';
 import { safesearchUpdate } from '../../../core/system/safesearch-update.ts';
-import {
-  bin,
-  digHandler,
-  makeCtx,
-  makeIo,
-  makeRunner,
-  outText,
-} from '../../helpers.ts';
+import { bin, digHandler, makeCtx, makeRunner } from '../../helpers.ts';
 
 // dig answers per "<target> <type>"; documentation-range IPs only
 const SAFE_ANSWERS: Record<string, string> = {
@@ -41,10 +37,8 @@ void test('safesearch-update writes on change', async () => {
     [bin.dig]: digHandler(SAFE_ANSWERS),
   });
   ctx.runner = runner;
-  const { io, out } = makeIo();
   // no safesearch.lua yet → cmp -s fails → write path (safesearch-update.sh:23,28-30)
-  assert.equal(await safesearchUpdate(ctx, [], io), 0);
-  assert.equal(outText(out), `wrote ${ctx.safesearchLua}\n`);
+  assert.deepEqual(await safesearchUpdate(ctx), { changed: true });
   assert.equal(readFileSync(ctx.safesearchLua, 'utf8'), SAFE_CONTENT);
   assert.equal(statSync(ctx.safesearchLua).mode & 0o777, 0o644);
   assert.equal(calls.length, 8); // 4 targets × A+AAAA
@@ -56,9 +50,7 @@ void test('safesearch-update no change', async () => {
     [bin.dig]: digHandler(SAFE_ANSWERS),
   });
   ctx.runner = runner;
-  const { io, out } = makeIo();
-  assert.equal(await safesearchUpdate(ctx, [], io), 0);
-  assert.equal(outText(out), 'no change\n');
+  assert.deepEqual(await safesearchUpdate(ctx), { changed: false });
   assert.equal(readFileSync(ctx.safesearchLua, 'utf8'), SAFE_CONTENT);
 });
 
@@ -72,13 +64,16 @@ void test('safesearch-update resolve failure keeps old file', async () => {
     [bin.dig]: digHandler(answers),
   });
   ctx.runner = runner;
-  const { io, out } = makeIo();
   // safesearch-update.sh:15-18 — first empty target stops the run
-  assert.equal(await safesearchUpdate(ctx, [], io), 1);
-  assert.equal(
-    outText(out),
-    'failed to resolve strict.bing.com, keeping the old file\n',
-  );
+  await assert.rejects(safesearchUpdate(ctx), (e: unknown) => {
+    assert.ok(e instanceof NxdError);
+    assert.equal(e.kind, 'failed');
+    assert.equal(
+      e.message,
+      'failed to resolve strict.bing.com, keeping the old file',
+    );
+    return true;
+  });
   assert.equal(readFileSync(ctx.safesearchLua, 'utf8'), old);
   assert.equal(calls.length, 4); // google A+AAAA, bing A+AAAA — stops at bing
 });

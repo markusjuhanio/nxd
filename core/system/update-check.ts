@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { bin } from '../runtime/bin.ts';
+import { sedValues } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
 
@@ -40,17 +41,6 @@ const caddyLatest = async (fetchFn: UpdateFetch): Promise<string> => {
   } catch {
     return '';
   }
-};
-
-// sed -n "s/^KEY=//p" file — every matching line's remainder, newline-joined
-// like $( ) output (no trailing newline). Same helper as runtime/config.ts's
-// sedValues — this copy folds in step 5b.
-const sedValues = (text: string, key: string): string => {
-  const re = new RegExp(`^${key}=(.*)$`, 'gm');
-  return [...text.matchAll(re)]
-    .map((m) => m[1])
-    .join('\n')
-    .replace(/\n+$/, '');
 };
 
 // update-check.sh:10 — caddy version | awk '{print $1}' per line;

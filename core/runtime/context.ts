@@ -2,6 +2,7 @@
 // ServerContext so tests run against a temp-dir copy; entry points never
 // construct one, they get serverContext from runEntry (core/runtime/cli.ts).
 import type { PiFetch } from '../pihole/api.ts';
+import type { DynFetch } from '../system/ovh-dyn.ts';
 import type { UpdateFetch } from '../system/update-check.ts';
 import type { Runner } from './exec.ts';
 
@@ -30,6 +31,9 @@ export interface ServerContext {
   // test hooks for the lifecycle commands' injected deps (production
   // defaults: fetch / the node:https DoH probe / timers setTimeout)
   dohProbe?: (domain: string, dohPath: string) => Promise<number>;
+  // test hook: updateDynHost's OVH fetcher (production default fetch —
+  // same pattern as updateFetch)
+  dynFetch?: DynFetch;
   fileCheckPaths: string[];
   gravityDb: string;
   limitsLua: string;

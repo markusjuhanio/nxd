@@ -1,19 +1,15 @@
-// Tests for core/system/sync-dnsdist-cert.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
+// Tests for core/system/sync-dnsdist-cert.ts — syncDnsdistCert returns
+// void and propagates ExecError; the success line and the child's exit
+// code are pinned in tests/commands/system/sync-dnsdist-cert.test.ts.
 
 import assert from 'node:assert/strict';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { ExecError } from '../../../core/runtime/exec.ts';
 import { syncDnsdistCert } from '../../../core/system/sync-dnsdist-cert.ts';
-import {
-  bin,
-  fixtureCtx,
-  makeCtx,
-  makeIo,
-  makeRunner,
-  outText,
-} from '../../helpers.ts';
+import { bin, fixtureCtx, makeCtx, makeRunner } from '../../helpers.ts';
 
 void test('sync-dnsdist-cert copies cert and restarts dnsdist', async () => {
   const { ctx } = fixtureCtx();
@@ -23,14 +19,9 @@ void test('sync-dnsdist-cert copies cert and restarts dnsdist', async () => {
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner;
-  const { io, out } = makeIo();
   // sync-dnsdist-cert.sh:8-13 — dir 750 root:_dnsdist, two installs
-  // 640 root:_dnsdist, restart, echo
-  assert.equal(await syncDnsdistCert(ctx, [], io), 0);
-  assert.equal(
-    outText(out),
-    'dnsdist certificate synced and dnsdist restarted\n',
-  );
+  // 640 root:_dnsdist, restart
+  await syncDnsdistCert(ctx);
   assert.equal(statSync(ctx.dnsdistTlsDir).mode & 0o777, 0o750);
   const src = join(
     ctx.caddyAcmeDir,
@@ -43,23 +34,23 @@ void test('sync-dnsdist-cert copies cert and restarts dnsdist', async () => {
       [bin.chown, 'root:_dnsdist', ctx.dnsdistTlsDir],
       [
         bin.install,
+        '-m',
+        '640',
         '-o',
         'root',
         '-g',
         '_dnsdist',
-        '-m',
-        '640',
         `${src}.crt`,
         join(ctx.dnsdistTlsDir, 'wildcard.crt'),
       ],
       [
         bin.install,
+        '-m',
+        '640',
         '-o',
         'root',
         '-g',
         '_dnsdist',
-        '-m',
-        '640',
         `${src}.key`,
         join(ctx.dnsdistTlsDir, 'wildcard.key'),
       ],
@@ -81,9 +72,7 @@ void test('sync-dnsdist-cert install .key failure stops before restart', async (
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner;
-  const { io, out } = makeIo();
-  assert.equal(await syncDnsdistCert(ctx, [], io), 1);
-  assert.equal(outText(out), '');
+  await assert.rejects(syncDnsdistCert(ctx), ExecError);
   assert.equal(calls.length, 3); // chown + install crt + install key
   assert.ok(calls.every((c) => c.argv[0] !== bin.systemctl));
 });
@@ -97,15 +86,14 @@ void test('sync-dnsdist-cert chown failure stops everything', async () => {
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner;
-  const { io } = makeIo();
-  assert.equal(await syncDnsdistCert(ctx, [], io), 1);
+  await assert.rejects(syncDnsdistCert(ctx), ExecError);
   assert.deepEqual(
     calls.map((c) => c.argv),
     [[bin.chown, 'root:_dnsdist', ctx.dnsdistTlsDir]],
   );
 });
 
-void test('sync-dnsdist-cert restart failure returns its code', async () => {
+void test('sync-dnsdist-cert restart failure propagates ExecError', async () => {
   const { ctx } = fixtureCtx();
   const { calls, runner } = makeRunner({
     [bin.chown]: () => ({}),
@@ -114,9 +102,7 @@ void test('sync-dnsdist-cert restart failure returns its code', async () => {
     [bin.systemctl]: () => ({ code: 1 }),
   });
   ctx.runner = runner;
-  const { io, out } = makeIo();
-  assert.equal(await syncDnsdistCert(ctx, [], io), 1);
-  assert.equal(outText(out), '');
+  await assert.rejects(syncDnsdistCert(ctx), ExecError);
   assert.equal(calls.length, 4); // chown + 2 installs + restart
 });
 
@@ -128,10 +114,9 @@ void test('sync-dnsdist-cert missing config.env → wildcard_. paths', async () 
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner;
-  const { io } = makeIo();
   // sync-dnsdist-cert.sh:2,6 — bash's failed `.` leaves DOMAIN unset →
   // the literal `wildcard_.` prefix keeps its trailing dot
-  assert.equal(await syncDnsdistCert(ctx, [], io), 0);
+  await syncDnsdistCert(ctx);
   const src = join(ctx.caddyAcmeDir, 'wildcard_.', 'wildcard_.');
   assert.equal(calls[1]?.argv[7], `${src}.crt`);
   assert.equal(calls[2]?.argv[7], `${src}.key`);

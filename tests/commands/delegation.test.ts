@@ -6,33 +6,21 @@
 // functions), the five own-domain/Pi-hole commands at step 3, the three
 // account commands at step 4, the seven checks/ commands at step 5a,
 // backup-infra/backup-disk/restore-test at step 5b-1,
-// build-public-page/public-page/public-stats/commands at step 5b-2, and
-// live at step 5b-3 (real mains rendering typed core data —
-// file-check.ts and trim-stats.ts were already arg-mapping wrappers,
-// not core aliases).
+// build-public-page/public-page/public-stats/commands at step 5b-2,
+// live at step 5b-3 and the four updaters ovh-dyn/update-caddy/
+// sync-dnsdist-cert/safesearch-update at step 5b-4 (real mains rendering
+// typed core data — file-check.ts and trim-stats.ts were already
+// arg-mapping wrappers, not core aliases; update-check stays the last
+// alias, shared with check).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { main as ovhDynMain } from '../../commands/system/ovh-dyn.ts';
-import { main as safesearchUpdateMain } from '../../commands/system/safesearch-update.ts';
-import { main as syncDnsdistCertMain } from '../../commands/system/sync-dnsdist-cert.ts';
-import { main as updateCaddyMain } from '../../commands/system/update-caddy.ts';
 import { main as updateCheckMain } from '../../commands/system/update-check.ts';
-import { ovhDyn } from '../../core/system/ovh-dyn.ts';
-import { safesearchUpdate } from '../../core/system/safesearch-update.ts';
-import { syncDnsdistCert } from '../../core/system/sync-dnsdist-cert.ts';
-import { updateCaddy } from '../../core/system/update-caddy.ts';
 import { checkUpdates } from '../../core/system/update-check.ts';
 
 void test('system/ wrappers delegate main to the core function', () => {
-  const pairs: [unknown, unknown][] = [
-    [ovhDynMain, ovhDyn],
-    [safesearchUpdateMain, safesearchUpdate],
-    [syncDnsdistCertMain, syncDnsdistCert],
-    [updateCaddyMain, updateCaddy],
-    [updateCheckMain, checkUpdates],
-  ];
-  assert.equal(pairs.length, 5);
+  const pairs: [unknown, unknown][] = [[updateCheckMain, checkUpdates]];
+  assert.equal(pairs.length, 1);
   for (const [wrapper, core] of pairs) {
     assert.equal(wrapper, core);
   }

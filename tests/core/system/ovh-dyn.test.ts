@@ -1,4 +1,6 @@
-// Tests for core/system/ovh-dyn.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
+// Tests for core/system/ovh-dyn.ts — updateDynHost returns the stripped
+// response text and throws NxdError on failure; the tty/exit-code pins
+// live in tests/commands/system/ovh-dyn.test.ts.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,15 +9,9 @@ import { test } from 'node:test';
 import type { Runner } from '../../../core/runtime/exec.ts';
 import type { DynFetch } from '../../../core/system/ovh-dyn.ts';
 
+import { NxdError } from '../../../core/runtime/errors.ts';
 import { updateDynHost } from '../../../core/system/ovh-dyn.ts';
-import {
-  bin,
-  errText,
-  makeCtx,
-  makeIo,
-  makeRunner,
-  outText,
-} from '../../helpers.ts';
+import { bin, makeCtx, makeRunner } from '../../helpers.ts';
 
 // ovh-dyn.sh:4 fixture; the Basic auth value is base64("login:password")
 const OVH_ENV = 'DYNHOST_LOGIN=testlogin\nDYNHOST_PASSWORD=testpass\n';
@@ -48,15 +44,23 @@ const ovhFetch = (
   return { calls, fetchFn };
 };
 
-void test('ovh-dyn good: journal + tty ok line', async () => {
+const isDynFail = (message: string) => {
+  return (e: unknown) => {
+    assert.ok(e instanceof NxdError);
+    assert.equal(e.kind, 'failed');
+    assert.equal(e.message, message);
+    return true;
+  };
+};
+
+void test('ovh-dyn good: journal + response text', async () => {
   const { ctx } = makeCtx({ ovhDynhostEnv: OVH_ENV });
   const { calls: fetchCalls, fetchFn } = ovhFetch('good 192.0.2.1\n');
+  ctx.dynFetch = fetchFn;
   const { calls, runner } = makeRunner({ [bin.logger]: () => ({}) });
   ctx.runner = runner;
-  const { io, out } = makeIo(true);
-  // ovh-dyn.sh:14,21 — good* → logger the response; tty → ok line
-  assert.equal(await updateDynHost(ctx, io, fetchFn), 0);
-  assert.equal(outText(out), 'ovh dynhost ok: good 192.0.2.1\n');
+  // ovh-dyn.sh:14 — good* → logger the response
+  assert.equal(await updateDynHost(ctx), 'good 192.0.2.1');
   assert.equal(readFileSync(ctx.ovhDynLog, 'utf8'), 'good 192.0.2.1\n');
   assert.deepEqual(
     calls.map((c) => c.argv),
@@ -69,33 +73,22 @@ void test('ovh-dyn good: journal + tty ok line', async () => {
   assert.ok(fetchCalls[0].init.signal !== undefined);
 });
 
-void test('ovh-dyn nochg: no journal, ok line on tty', async () => {
+void test('ovh-dyn nochg: no journal, response text', async () => {
   const { ctx } = makeCtx({ ovhDynhostEnv: OVH_ENV });
   const { fetchFn } = ovhFetch('nochg 192.0.2.1\n');
+  ctx.dynFetch = fetchFn;
   const { calls, runner } = makeRunner({});
   ctx.runner = runner;
-  const { io, out } = makeIo(true);
   // ovh-dyn.sh:13 — nochg* → nothing journaled
-  assert.equal(await updateDynHost(ctx, io, fetchFn), 0);
-  assert.equal(outText(out), 'ovh dynhost ok: nochg 192.0.2.1\n');
+  assert.equal(await updateDynHost(ctx), 'nochg 192.0.2.1');
   assert.equal(readFileSync(ctx.ovhDynLog, 'utf8'), 'nochg 192.0.2.1\n');
   assert.equal(calls.length, 0);
 });
 
-void test('ovh-dyn non-tty prints nothing', async () => {
-  const { ctx } = makeCtx({ ovhDynhostEnv: OVH_ENV });
-  const { fetchFn } = ovhFetch('good 192.0.2.1\n');
-  const { runner } = makeRunner({ [bin.logger]: () => ({}) });
-  ctx.runner = runner;
-  const { io, out } = makeIo(); // tty=false — like cron
-  // ovh-dyn.sh:21 — [ -t 1 ] gates the ok line
-  assert.equal(await updateDynHost(ctx, io, fetchFn), 0);
-  assert.equal(outText(out), '');
-});
-
-void test('ovh-dyn failure: response + probes to journal', async () => {
+void test('ovh-dyn failure: response + probes to journal, NxdError', async () => {
   const { ctx } = makeCtx({ ovhDynhostEnv: OVH_ENV });
   const { fetchFn } = ovhFetch('badauth\n');
+  ctx.dynFetch = fetchFn;
   const { calls, runner } = makeRunner({
     [bin.getent]: () => ({ stdout: '' }),
     [bin.ip]: () => ({
@@ -105,11 +98,11 @@ void test('ovh-dyn failure: response + probes to journal', async () => {
     [bin.ping]: () => ({}),
   });
   ctx.runner = runner;
-  const { err, io, out } = makeIo();
   // ovh-dyn.sh:16-17 — GW from ip route, three probes, one journal line
-  assert.equal(await updateDynHost(ctx, io, fetchFn), 1);
-  assert.equal(errText(err), 'ovh dynhost failed: badauth\n');
-  assert.equal(outText(out), '');
+  await assert.rejects(
+    updateDynHost(ctx),
+    isDynFail('ovh dynhost failed: badauth'),
+  );
   assert.equal(readFileSync(ctx.ovhDynLog, 'utf8'), 'badauth\n');
   assert.deepEqual(
     calls.map((c) => c.argv),
@@ -131,6 +124,7 @@ void test('ovh-dyn failure: response + probes to journal', async () => {
 void test('ovh-dyn probe failures and empty GW', async () => {
   const { ctx } = makeCtx({ ovhDynhostEnv: OVH_ENV });
   const { fetchFn } = ovhFetch('');
+  ctx.dynFetch = fetchFn;
   const { calls, runner } = makeRunner({
     [bin.getent]: () => ({ code: 2 }),
     [bin.ip]: () => ({ stdout: '' }), // no default route → GW ''
@@ -138,8 +132,10 @@ void test('ovh-dyn probe failures and empty GW', async () => {
     [bin.ping]: () => ({ code: 1 }),
   });
   ctx.runner = runner;
-  const { io } = makeIo();
-  assert.equal(await updateDynHost(ctx, io, fetchFn), 1);
+  await assert.rejects(
+    updateDynHost(ctx),
+    isDynFail('ovh dynhost failed: no response'),
+  );
   // empty RES → log is a bare newline, journal head is 'no response'
   assert.equal(readFileSync(ctx.ovhDynLog, 'utf8'), '\n');
   // GW '' → ping gets an empty argument like bash's `ping ... ""`
@@ -159,17 +155,24 @@ void test('ovh-dyn fetch throw → fetch tag in journal', async () => {
     [bin.ping]: () => ({}),
   });
   ctx.runner = runner;
-  const { io } = makeIo();
   const timeout = new Error('The operation timed out');
   timeout.name = 'TimeoutError';
-  assert.equal(await updateDynHost(ctx, io, ovhFetch(timeout).fetchFn), 1);
+  ctx.dynFetch = ovhFetch(timeout).fetchFn;
+  await assert.rejects(
+    updateDynHost(ctx),
+    isDynFail('ovh dynhost failed: no response'),
+  );
   assert.equal(
     calls.at(-1)?.argv[3],
     'no response · fetch timeout · router ok · internet ok · dns ok',
   );
   const refused = new Error('fetch failed');
   refused.cause = { code: 'ECONNREFUSED' };
-  assert.equal(await updateDynHost(ctx, io, ovhFetch(refused).fetchFn), 1);
+  ctx.dynFetch = ovhFetch(refused).fetchFn;
+  await assert.rejects(
+    updateDynHost(ctx),
+    isDynFail('ovh dynhost failed: no response'),
+  );
   assert.equal(
     calls.at(-1)?.argv[3],
     'no response · fetch ECONNREFUSED · router ok · internet ok · dns ok',
@@ -179,22 +182,21 @@ void test('ovh-dyn fetch throw → fetch tag in journal', async () => {
 void test('ovh-dyn strips trailing newlines like $( )', async () => {
   const { ctx } = makeCtx({ ovhDynhostEnv: OVH_ENV });
   const { fetchFn } = ovhFetch('good 1.2.3.4\n\n');
+  ctx.dynFetch = fetchFn;
   const { runner } = makeRunner({ [bin.logger]: () => ({}) });
   ctx.runner = runner;
-  const { io, out } = makeIo(true);
-  assert.equal(await updateDynHost(ctx, io, fetchFn), 0);
+  assert.equal(await updateDynHost(ctx), 'good 1.2.3.4');
   assert.equal(readFileSync(ctx.ovhDynLog, 'utf8'), 'good 1.2.3.4\n');
-  assert.equal(outText(out), 'ovh dynhost ok: good 1.2.3.4\n');
 });
 
 void test('ovh-dyn missing env file → empty credentials', async () => {
   const { ctx } = makeCtx(); // no ovhDynhostEnv preset → file absent
   const { calls, fetchFn } = ovhFetch('nochg 192.0.2.1\n');
+  ctx.dynFetch = fetchFn;
   const { runner } = makeRunner({});
   ctx.runner = runner;
-  const { io } = makeIo();
   // ovh-dyn.sh:4 — bash's failed `.` leaves the vars unset → ':' creds
-  assert.equal(await updateDynHost(ctx, io, fetchFn), 0);
+  assert.equal(await updateDynHost(ctx), 'nochg 192.0.2.1');
   assert.equal(calls.length, 1);
   assert.equal(
     calls[0].init.headers?.authorization,
@@ -205,15 +207,14 @@ void test('ovh-dyn missing env file → empty credentials', async () => {
 void test('ovh-dyn logger spawn failure is ignored', async () => {
   const { ctx } = makeCtx({ ovhDynhostEnv: OVH_ENV });
   const { fetchFn } = ovhFetch('good 192.0.2.1\n');
+  ctx.dynFetch = fetchFn;
   const spawnFail: Runner = {
     spawn: () => {
       throw new Error('spawn failed');
     },
   };
   ctx.runner = spawnFail;
-  const { io, out } = makeIo(true);
   // ovh-dyn.sh:14 — the logger call is unchecked; its failure changes
   // nothing
-  assert.equal(await updateDynHost(ctx, io, fetchFn), 0);
-  assert.equal(outText(out), 'ovh dynhost ok: good 192.0.2.1\n');
+  assert.equal(await updateDynHost(ctx), 'good 192.0.2.1');
 });

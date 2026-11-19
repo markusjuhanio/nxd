@@ -1,18 +1,15 @@
-// Tests for core/system/update-caddy.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
+// Tests for core/system/update-caddy.ts — updateCaddy returns
+// 'built'/'installed'/'failed' and reports its message lines through
+// emit; the exact stdout/stderr/exit pins live in
+// tests/commands/system/update-caddy.test.ts.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { NxdError } from '../../../core/runtime/errors.ts';
+import { ExecError } from '../../../core/runtime/exec.ts';
 import { updateCaddy } from '../../../core/system/update-caddy.ts';
-import {
-  bin,
-  errText,
-  fixtureCtx,
-  makeCtx,
-  makeIo,
-  makeRunner,
-  outText,
-} from '../../helpers.ts';
+import { bin, fixtureCtx, makeCtx, makeRunner } from '../../helpers.ts';
 
 // update-caddy.sh:9,18,35 fixtures; :15-17 module list
 const CADDY_V_OLD = 'v2.8.4 h1:oldbuild\n';
@@ -25,6 +22,16 @@ const CADDY_OVH_ENV = [
   'OVH_CONSUMER_KEY=conkey',
   '',
 ].join('\n');
+
+// emit lines collected per stream (the command appends '\n' itself)
+const collectEmit = () => {
+  const err: string[] = [];
+  const out: string[] = [];
+  const emit = (line: string, stream: 'out' | 'err') => {
+    (stream === 'err' ? err : out).push(line);
+  };
+  return { emit, err, out };
+};
 
 // The built binary's argv[0] is a random mkdtemp path → the '*' fallback
 // dispatches on argv[1]; bin.caddy version answers OLD until the swap
@@ -73,14 +80,16 @@ void test('update-caddy --build-only stops before the swap', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { calls, runner } = caddyRunner();
   ctx.runner = runner;
-  const { io, out } = makeIo();
+  const { emit, err, out } = collectEmit();
   // update-caddy.sh:9-23 — version, build, module checks, version,
   // --build-only exit; nothing from :25 on
-  assert.equal(await updateCaddy(ctx, ['--build-only'], io), 0);
-  assert.equal(
-    outText(out),
-    'old version: v2.8.4 h1:oldbuild\nnew version: v2.9.0 h1:newbuild\nbuild ok, not installed\n',
-  );
+  assert.equal(await updateCaddy(ctx, { buildOnly: true, emit }), 'built');
+  assert.deepEqual(out, [
+    'old version: v2.8.4 h1:oldbuild',
+    'new version: v2.9.0 h1:newbuild',
+    'build ok, not installed',
+  ]);
+  assert.deepEqual(err, []);
   assert.equal(calls.length, 4);
   const built = calls[2].argv[0] ?? '';
   assert.ok(built.includes('nxd-caddy-'));
@@ -108,15 +117,17 @@ void test('update-caddy swaps the binary and reports the new version', async () 
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { calls, runner } = caddyRunner();
   ctx.runner = runner;
-  const { io, out } = makeIo();
+  const { emit, err, out } = collectEmit();
   // update-caddy.sh:25-35 — validate(env) → chown → cp prev → stop →
   // install → start → is-active → final version
-  assert.equal(await updateCaddy(ctx, [], io), 0);
+  assert.equal(await updateCaddy(ctx, { buildOnly: false, emit }), 'installed');
   const built = calls[2].argv[0] ?? '';
-  assert.equal(
-    outText(out),
-    'old version: v2.8.4 h1:oldbuild\nnew version: v2.9.0 h1:newbuild\nok: Caddy running, version v2.9.0 h1:newbuild\n',
-  );
+  assert.deepEqual(out, [
+    'old version: v2.8.4 h1:oldbuild',
+    'new version: v2.9.0 h1:newbuild',
+    'ok: Caddy running, version v2.9.0 h1:newbuild',
+  ]);
+  assert.deepEqual(err, []);
   assert.deepEqual(
     calls.map((c) => c.argv),
     [
@@ -158,11 +169,19 @@ void test('update-caddy missing ovh module stops before new version', async () =
     listModules: 'http.handlers.layer4\n',
   });
   ctx.runner = runner;
-  const { err, io, out } = makeIo();
-  // update-caddy.sh:16 — grep -q ovh fails → exit 1 before :18
-  assert.equal(await updateCaddy(ctx, [], io), 1);
-  assert.equal(errText(err), 'ovh module missing\n');
-  assert.equal(outText(out), 'old version: v2.8.4 h1:oldbuild\n');
+  const { emit, err, out } = collectEmit();
+  // update-caddy.sh:16 — grep -q ovh fails → NxdError before :18
+  await assert.rejects(
+    updateCaddy(ctx, { buildOnly: false, emit }),
+    (e: unknown) => {
+      assert.ok(e instanceof NxdError);
+      assert.equal(e.kind, 'failed');
+      assert.equal(e.message, 'ovh module missing');
+      return true;
+    },
+  );
+  assert.deepEqual(out, ['old version: v2.8.4 h1:oldbuild']);
+  assert.deepEqual(err, []);
   assert.equal(calls.length, 3); // version, build, list-modules
 });
 
@@ -172,22 +191,30 @@ void test('update-caddy missing layer4 module stops before new version', async (
     listModules: 'http.handlers.ovh\nhttp.handlers.foo\n',
   });
   ctx.runner = runner;
-  const { err, io, out } = makeIo();
+  const { emit, err, out } = collectEmit();
   // update-caddy.sh:17 — ovh passed, layer4 fails
-  assert.equal(await updateCaddy(ctx, [], io), 1);
-  assert.equal(errText(err), 'layer4 module missing\n');
-  assert.equal(outText(out), 'old version: v2.8.4 h1:oldbuild\n');
+  await assert.rejects(
+    updateCaddy(ctx, { buildOnly: false, emit }),
+    (e: unknown) => {
+      assert.ok(e instanceof NxdError);
+      assert.equal(e.kind, 'failed');
+      assert.equal(e.message, 'layer4 module missing');
+      return true;
+    },
+  );
+  assert.deepEqual(out, ['old version: v2.8.4 h1:oldbuild']);
+  assert.deepEqual(err, []);
   assert.equal(calls.length, 3);
 });
 
-void test('update-caddy xcaddy build failure returns its code', async () => {
+void test('update-caddy xcaddy build failure propagates ExecError', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { calls, runner } = caddyRunner({ buildCode: 1 });
   ctx.runner = runner;
-  const { io, out } = makeIo();
+  const { emit, out } = collectEmit();
   // update-caddy.sh:10-13 — set -e: build failure exits with its code
-  assert.equal(await updateCaddy(ctx, [], io), 1);
-  assert.equal(outText(out), 'old version: v2.8.4 h1:oldbuild\n');
+  await assert.rejects(updateCaddy(ctx, { buildOnly: false, emit }), ExecError);
+  assert.deepEqual(out, ['old version: v2.8.4 h1:oldbuild']);
   assert.equal(calls.length, 2); // version + build
 });
 
@@ -195,14 +222,14 @@ void test('update-caddy validate failure stops before the swap', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { calls, runner } = caddyRunner({ validateCode: 1 });
   ctx.runner = runner;
-  const { io, out } = makeIo();
+  const { emit, out } = collectEmit();
   // update-caddy.sh:25 — the inner bash -c's last-command status feeds
-  // set -e → exit code, nothing from :26 on
-  assert.equal(await updateCaddy(ctx, [], io), 1);
-  assert.equal(
-    outText(out),
-    'old version: v2.8.4 h1:oldbuild\nnew version: v2.9.0 h1:newbuild\n',
-  );
+  // set -e → ExecError, nothing from :26 on
+  await assert.rejects(updateCaddy(ctx, { buildOnly: false, emit }), ExecError);
+  assert.deepEqual(out, [
+    'old version: v2.8.4 h1:oldbuild',
+    'new version: v2.9.0 h1:newbuild',
+  ]);
   assert.equal(calls.length, 5); // through validate
   assert.ok(
     calls.every(
@@ -218,14 +245,30 @@ void test('update-caddy validate failure stops before the swap', async () => {
 void test('update-caddy inactive caddy restores caddy.prev', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { calls, runner } = caddyRunner({ isActiveCode: 3 });
-  ctx.runner = runner;
-  const { err, io } = makeIo();
-  // update-caddy.sh:34-40 — is-active fails → restore + exit 1
-  assert.equal(await updateCaddy(ctx, [], io), 1);
+  // interleaved event log: the restore notice must emit before the
+  // restore argv (update-caddy.sh:37-40 order)
+  const events: string[] = [];
+  ctx.runner = {
+    spawn(argv, options) {
+      events.push(`spawn ${argv.join(' ')}`);
+      return runner.spawn(argv, options);
+    },
+  };
+  const { emit, err, out } = collectEmit();
+  const emitLogged = (line: string, stream: 'out' | 'err') => {
+    events.push(`emit ${stream} ${line}`);
+    emit(line, stream);
+  };
+  // update-caddy.sh:34-40 — is-active fails → restore + 'failed'
   assert.equal(
-    errText(err),
-    'Caddy failed to start, restoring previous binary\n',
+    await updateCaddy(ctx, { buildOnly: false, emit: emitLogged }),
+    'failed',
   );
+  assert.deepEqual(out, [
+    'old version: v2.8.4 h1:oldbuild',
+    'new version: v2.9.0 h1:newbuild',
+  ]);
+  assert.deepEqual(err, ['Caddy failed to start, restoring previous binary']);
   assert.deepEqual(calls.at(-2)?.argv, [
     bin.install,
     '-m',
@@ -234,30 +277,38 @@ void test('update-caddy inactive caddy restores caddy.prev', async () => {
     bin.caddy,
   ]);
   assert.deepEqual(calls.at(-1)?.argv, [bin.systemctl, 'start', 'caddy']);
+  const notice = events.indexOf(
+    'emit err Caddy failed to start, restoring previous binary',
+  );
+  const restore = events.findIndex((e) =>
+    e.startsWith(`spawn ${bin.install} -m 755 ${bin.caddy}.prev`),
+  );
+  assert.ok(notice >= 0 && restore > notice);
 });
 
 void test('update-caddy masked version failures print empty versions', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { runner } = caddyRunner({ versionCode: 1 });
   ctx.runner = runner;
-  const { io, out } = makeIo();
+  const { emit, out } = collectEmit();
   // update-caddy.sh:9,35 — $(caddy version) failure is masked by echo;
   // the built binary's :18 probe still answers
-  assert.equal(await updateCaddy(ctx, [], io), 0);
-  assert.equal(
-    outText(out),
-    'old version: \nnew version: v2.9.0 h1:newbuild\nok: Caddy running, version \n',
-  );
+  assert.equal(await updateCaddy(ctx, { buildOnly: false, emit }), 'installed');
+  assert.deepEqual(out, [
+    'old version: ',
+    'new version: v2.9.0 h1:newbuild',
+    'ok: Caddy running, version ',
+  ]);
 });
 
 void test('update-caddy missing env files → validate env lacks the keys', async () => {
   const { ctx } = makeCtx(); // no configEnv/caddyOvhEnv presets
   const { calls, runner } = caddyRunner();
   ctx.runner = runner;
-  const { io } = makeIo();
+  const { emit } = collectEmit();
   // update-caddy.sh:25 — the inner bash -c has no set -e: validate runs
   // anyway with whatever the files provided (nothing here)
-  assert.equal(await updateCaddy(ctx, [], io), 0);
+  assert.equal(await updateCaddy(ctx, { buildOnly: false, emit }), 'installed');
   const validate = calls.find((c) => c.argv[1] === 'validate');
   assert.ok(validate);
   const validateEnv = validate.options.env as Record<string, string>;

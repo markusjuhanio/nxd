@@ -4,11 +4,11 @@
 // changes plus failures to the journal with router/internet/dns probes.
 import { writeFileSync } from 'node:fs';
 
-import type { Io } from '../runtime/cli.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
+import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 
@@ -88,11 +88,10 @@ const journal = async (ctx: ServerContext, msg: string): Promise<void> => {
   }
 };
 
-export const updateDynHost = async (
-  ctx: ServerContext,
-  io: Io,
-  fetchFn: DynFetch = fetch,
-): Promise<number> => {
+// Returns the stripped response text; the command prints the tty ok line.
+// A non-good/nochg answer throws NxdError after the journal/probe work —
+// runMain prints `ovh dynhost failed: …` to stderr and exits 1.
+export const updateDynHost = async (ctx: ServerContext): Promise<string> => {
   // ovh-dyn.sh:4 — . /etc/ovh-dynhost.env; a missing file leaves the
   // credentials empty like bash's unset vars (the OVH call then fails).
   const env = parseEnvFile(readIfExists(ctx.ovhDynhostEnv) ?? '');
@@ -106,6 +105,7 @@ export const updateDynHost = async (
   // HOST stays hard-coded until the per-host settings (docs/plans/roadmap.md → item 7 #2).
   const url =
     'https://www.ovh.com/nic/update?system=dyndns&hostname=dns.nxd.fi';
+  const fetchFn = ctx.dynFetch ?? fetch;
   let resText = '';
   let tag = 'ok';
   try {
@@ -145,20 +145,14 @@ export const updateDynHost = async (
     );
   }
 
-  // ovh-dyn.sh:20-23 — the ok line prints only on a tty ([ -t 1 ]; cron
-  // has none and stays silent); anything else fails with exit 1.
+  // ovh-dyn.sh:20-23 — good/nochg succeed (the command prints the ok
+  // line on a tty, [ -t 1 ]; cron has none and stays silent); anything
+  // else fails with exit 1.
   if (resText.startsWith('good') || resText.startsWith('nochg')) {
-    if (io.tty === true) {
-      io.out.write(`ovh dynhost ok: ${resText}\n`);
-    }
-    return 0;
+    return resText;
   }
-  io.err.write(
-    `ovh dynhost failed: ${resText === '' ? 'no response' : resText}\n`,
+  throw new NxdError(
+    'failed',
+    `ovh dynhost failed: ${resText === '' ? 'no response' : resText}`,
   );
-  return 1;
-};
-
-export const ovhDyn = (ctx: ServerContext, _args: string[], io: Io) => {
-  return updateDynHost(ctx, io);
 };

@@ -60,21 +60,32 @@ export const checkDnsdistConfigRoot = (
   ]);
 };
 
+// The `install -m 640 -o root -g _dnsdist SRC DST` run the dnsdist-owned
+// files share — no src cleanup (sync-dnsdist-cert.sh:10-11 installs from
+// the ACME dir, which must stay).
+export const installOwned = async (
+  ctx: ServerContext,
+  src: string,
+  dst: string,
+): Promise<void> => {
+  await run(
+    [bin.install, '-m', '640', '-o', 'root', '-g', '_dnsdist', src, dst],
+    { runner: ctx.runner },
+  );
+};
+
 // The create-case write the dnsdist-owned data files share (debug.lua,
 // limits.lua; rate-limit.sh:42-48, debug-user.sh:35-37): the caller fills
-// a tmp file in dst's dir, installAs runs `install -m 640 -o root -g
-// _dnsdist` and always removes the tmp — the finally extends the cleanup
-// to a failed install like a normal rm -f would not need to.
+// a tmp file in dst's dir, installAs runs installOwned and always removes
+// the tmp — the finally extends the cleanup to a failed install like a
+// normal rm -f would not need to.
 export const installAs = async (
   ctx: ServerContext,
   src: string,
   dst: string,
 ): Promise<void> => {
   try {
-    await run(
-      [bin.install, '-m', '640', '-o', 'root', '-g', '_dnsdist', src, dst],
-      { runner: ctx.runner },
-    );
+    await installOwned(ctx, src, dst);
   } finally {
     rmForce(src);
   }
