@@ -2,7 +2,7 @@
 
 Status: active (2026-11-18). This file is the single source of truth for what to do and in what order; every item links its decision doc or plan when one exists. **New open items — from decision reports, scans, reviews or deferred tasks — are recorded here, not in scattered notes.** Each item becomes its own Planned task with its own plan file (`.agents/plans/`) when picked up.
 
-Collected from `pre-vps-backlog.md`, `ts-core.md`, `b2b-readiness.md` (all retired 2026-11-18 — git history) and the work-log open items of 2026-11-09. Scan sources: "first report" = `~/scan-reports/workarounds-2026-11-17-first.md`, "second report" = `.agents/reports/workarounds-core-commands-server.md`.
+Collected from `pre-vps-backlog.md`, `ts-core.md`, `b2b-readiness.md` (all retired 2026-11-18 — git history) and the work-log open items of 2026-11-09. Scan sources: "first report" = `~/scan-reports/workarounds-2026-11-17-first.md`, "second report" = `.agents/reports/workarounds-core-commands-server.md` (git-ignored scratch, removed 2026-11-19 — each item's own text holds what is needed; decision reports gather fresh evidence from the code).
 
 **Model tags** (owner-set 2026-11-18): **Fusion (Opus 5.5 High + SWE-2 Max sidekick)** runs the decision reports that shape the data or the API (items 2–3), the final base check (4b) and the pre-move infra scan (item 7) — Fusion only writes its report to `.agents/reports/`, then a SWE-2 Max session reviews it, moves it into place and commits. **SWE-2 Max** runs everything else, including implementation steps and the smaller decisions in item 4.
 
@@ -47,7 +47,7 @@ Watch condition (a check, not a task): **node:sqlite for gravity.db** — when N
 
 Small fixes:
 
-- **#8 `execCode` copies in `deploy.ts`** — `server/deploy.ts:392-394` and `:785-788` re-type the `code ?? 128+signo` formula instead of importing `execCode` (or a `{code, signal}`-shaped variant). The `core/system/backup-disk.ts` copy folds into step 5b. (first report #3)
+- **#8 `execCode` copies in `deploy.ts`** — `server/deploy.ts:392-394` and `:785-788` re-type the `code ?? 128+signo` formula instead of importing `execCode` (or a `{code, signal}`-shaped variant). The `core/system/backup-disk.ts` copy was folded in step 5b-1. (first report #3)
 - **#9 `awkG6` → `String(n)` for stats.json** — `core/pure/format.ts:126-150` emulates awk `%.6g`, losing precision above 6 digits (`1234567` → `1.23457e+06`); only callers are `core/system/public-stats.ts:55,60`. Changes a machine-read format pinned byte-identical by the core/commands decision (both forms parse identically in JS) — owner yes/no first. (first report #9)
 
 Server-side items:
@@ -136,6 +136,6 @@ Decisions to take when the phase is reached (recommendation in short):
 - ts-core migration S-1…S14 (complete 2026-11-17; plan retired 2026-11-18 — git history); layout decision `docs/plans/decisions/2026-11-16-dns-folder-layout.md`.
 - `pre-vps-backlog.md` and `b2b-readiness.md` — fully merged here and retired 2026-11-18 (git history).
 - Server logging redesign — `docs/plans/decisions/2026-11-17-server-logging.md` (rsyslog writes `auth.log`, log2ram removed), done 2026-11-17; covered old backlog class A #1–#3.
-- core/commands split steps 0–5a — decision doc above (2026-11-17, 2026-11-18).
+- core/commands split steps 0–5a and 5b-1 — decision doc above (2026-11-17 to 2026-11-19).
 - deploy mode-only changes missed — fixed in S11 (`--itemize-changes`; old backlog #7).
 - Dropped by owner decision: journald ordering root-cause hunt; ovh-dyn "no successful update" warning (moot once DynHost goes); `u_`/`a_` own-domain levels (done 2026-11-05).
