@@ -1,30 +1,32 @@
-## [2026-11-19 11:18] [nxd] [main] 5b-1 backups + restore — done
+## [2026-11-19 12:26] [nxd] [main] 5b-2 public page + commands — done
 
-**Objective & Rationale**: Step 5b-1 of `docs/plans/decisions/2026-11-17-core-commands.md`: `backup-infra`, `backup-disk` and `restore-test` convert to the typed core/commands shape, and a failed Pi-hole teleporter export is surfaced instead of swallowed (`teleporter: missing` marker → `TELEPORTER=missing` status line → `teleporter` warn + ` · teleporter missing` row suffix).
+**Objective & Rationale**: Step 5b-2 of `docs/plans/decisions/2026-11-17-core-commands.md`: `build-public-page`, `public-page`, `public-stats` and `commands` convert to the typed core/commands shape, and hidden error #3 — file errors the bash runs without `set -e` tolerated now throw instead of printing success.
 
 **Implementation Plan Summary**:
-- `backupInfra(ctx, mode)` → `{out, teleporterMissing}` (+`TELEPORTER_MISSING`, `collectState` returns the flag); `backupDisk(ctx)` → `{child, childOutput, dfLine, errLine, kind}`; `restoreTest`/`checkTree` renamed to `testRestore`/`checkRestoreTree` returning `RestoreOutcome`/`{items,pass,fail}`.
-- `execCode` widened to `{code, signal}`; `backupStatus`/`manualBackupStatus` read the optional `TELEPORTER=missing` line; commands own args/rendering/exit mapping.
-- Tests: 3 core files rewritten for typed results, 3 new `runMain` command tests pinning exact output; `tests/helpers.ts` gained `signal:` on `SpawnHandler` + `makeBackupFixture`; delegation pairs 13→10.
+- `buildPublicPage(ctx, userArg)` → `{domain, live}` (+`BuildPublicPageResult`); `setPublicPage(ctx, on)` → `{domain}` (+`PublicPageResult`); `publicStats(ctx)` → `void`; `core/system/commands.ts` exports `LIST` only.
+- All tolerated `try/catch` drops removed (mkdir/rm/cp/chmod/write/install propagate); template `null` → `NxdError('failed', 'cannot read …')`; both `rmForce` reasons → `NxdError('failed', "rm: cannot remove …")`; kept glob fallbacks (fonts `readdirSync` → `[]` → no-fonts error, `statsDir` → `[]` → `first` = today).
+- Commands own args/rendering/exit: `args[0] || 'nxd_public'` default, `on|off` boolean map, `usage` NxdError, exact success lines.
 
 **Evidence**:
-- Verified: `npm run check` — 434/434 tests, tsc/eslint/prettier clean (command output).
-- Verified: `trim-stats` already conforms (arg-mapping wrapper over `trimStats`) — untouched.
-- Verified: verify-changes round 3 — no findings (`.agents/reports/verification-findings.md`).
-- Verified: owner deploy `e24c2f5` + "Test it yourself" steps passed on mini/Mac — `backup-disk` end-to-end, status file without/with simulated `TELEPORTER=missing` (warn appears and clears), real `backup-infra` `.gpg`, `restore-test` 24 passed/0 failed (pasted output). Step 1 (usage check, `before commit`) was skipped by the owner ordering the commit first; step 10's successful run on the real file covers it.
+- Verified: `npm run check` — 450/450 tests, tsc/eslint/prettier clean (command output).
+- Verified: `node commands/system/commands.ts` prints the list, exit 0 (command output).
+- Verified: verify-changes round 1 — no findings (`.agents/reports/verification-findings.md`).
+- Verified: owner deploy `4bd1bbe` + all 6 "Test it yourself" steps passed on mini/Mac — `commands` list, silent `public-stats.ts` cron path, `built. publish with: public-page on` (page stayed off, resolving the earlier unverified note), `usage: public-page on|off`, `public page on`/`off` at the domain root (pasted output).
 
 **Current Status / TODOs**:
 - [x] Implementation per approved plan; `npm run check` green
-- [x] KI sync (`conventions.md` new Repo checklist line, `01-shared-core`, server `04`/`05`/`06`) + owner docs (`03-troubleshooting` warn row, `05-recovery` Seuranta)
-- [x] verify-changes: 3 rounds — #1 (1 low, `onTeleporterMissing` hook, fixed), #2 (1 low, stale `backup-infra.ts:242` cite → `:249`, fixed), #3 no findings (`.agents/reports/verification-findings.md`); `npm run check` re-run green after fixes
-- [x] HANDOFF → commit `e24c2f5` → push → owner deploy + "Test it yourself" steps (9 `after push` passed; the `before commit` step was superseded by the real-file run)
-- [x] Finalize marks (roadmap 5b-1 done, work-log)
+- [x] KI sync (`01-shared-core` :46/:105/:127, server `06-conventions` :26, server `05-monitoring-and-cli` :189-190)
+- [x] verify-changes: round 1 no findings (`.agents/reports/verification-findings.md`)
+- [x] HANDOFF → commit `4bd1bbe` → push → owner deploy + "Test it yourself" (all 6 steps passed)
+- [x] Finalize marks (roadmap 5b-2, work-log)
 
 **Blockers**: None
 
-**Plan**: `.agents/plans/2026-11-19-s5b1-backups-restore.md`
-**Git Context**: main @ e24c2f5 `implement core/commands split step 5b-1`, pushed; uncommitted: this entry + the roadmap 5b-1 mark
+**Files Modified**: `core/system/{build-public-page,public-page,public-stats,commands}.ts`, `commands/system/{build-public-page,public-page,public-stats,commands}.ts`, `tests/helpers.ts`, `tests/commands/delegation.test.ts`, `tests/core/system/{build-public-page,public-page,public-stats,commands}.test.ts`, `tests/commands/system/{build-public-page,public-page,public-stats,commands}.test.ts` (new), `docs/ki/core/01-shared-core.md`, `docs/ki/server/{05-monitoring-and-cli,06-conventions}.md`
+**Plan**: `.agents/plans/2026-11-19-s5b2-public-page-commands.md`
+**Git Context**: main @ 4bd1bbe `implement core/commands split step 5b-2`, pushed; uncommitted: this entry + the roadmap 5b-2 mark
+
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (e24c2f5)
-**Deployed**: Yes (e24c2f5)
+**Pushed**: Yes (4bd1bbe)
+**Deployed**: Yes (4bd1bbe)
 **Status**: Done

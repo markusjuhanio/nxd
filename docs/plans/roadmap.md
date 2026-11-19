@@ -12,10 +12,10 @@ Collected from `pre-vps-backlog.md`, `ts-core.md`, `b2b-readiness.md` (all retir
 
 **Model: SWE-2 Max.**
 
-Decision: `docs/plans/decisions/2026-11-17-core-commands.md` (option 2, widened 2026-11-18: all commands convert). Steps 0–5a and 5b-1 done; 5b split into four tasks + one fix (owner 2026-11-19), in this order:
+Decision: `docs/plans/decisions/2026-11-17-core-commands.md` (option 2, widened 2026-11-18: all commands convert). Steps 0–5a, 5b-1 and 5b-2 done; 5b split into four tasks + one fix (owner 2026-11-19), in this order:
 
 - **5b-1 backups + restore** — **done** 2026-11-19, commit `implement core/commands split step 5b-1` — `backup-infra`, `backup-disk`, `restore-test`, `trim-stats` (core side `core/dnsdist/stats.ts` already typed — verify); hidden error #5 (teleporter export fails → finish the backup, record it in the status file, exit non-zero; the `check`/`details` status readers change together); `execCode` copy in `backup-disk`.
-- **5b-2 public page + commands** — `build-public-page`, `public-page`, `public-stats`, `commands`; hidden error #3 (tolerated file errors become real errors).
+- **5b-2 public page + commands** — **done** 2026-11-19, commit `implement core/commands split step 5b-2` — `build-public-page`, `public-page`, `public-stats`, `commands`; hidden error #3 (tolerated file errors become real errors).
 - **Caddy access-log fix** (added 2026-11-19, runs before 5b-3) — `caddyEntry` (`core/checks/probes.ts`) reads `remote_ip`/`uri` flat but the real log nests them under `request` → `details` shows DoH IDLE and `check` Other IPs = 0 since `6ece109`; fix the parse and the flat test fixtures. 5b-3's live fold builds on it.
 - **5b-3 live** — `live`; folds: `journalctl -k -f` ×3 → one stream, Caddy regexes → `JSON.parse` via `caddyEntry`, `hms` → `localYmdHms`.
 - **5b-4 updaters** — `ovh-dyn`, `update-caddy`, `sync-dnsdist-cert`, `safesearch-update`; folds: `execCode` copies (`update-caddy`, `sync-dnsdist-cert`), `installAs` create-case (`sync-dnsdist-cert`), `sedValues` copy left from 5a (`update-check.ts`).
@@ -136,6 +136,6 @@ Decisions to take when the phase is reached (recommendation in short):
 - ts-core migration S-1…S14 (complete 2026-11-17; plan retired 2026-11-18 — git history); layout decision `docs/plans/decisions/2026-11-16-dns-folder-layout.md`.
 - `pre-vps-backlog.md` and `b2b-readiness.md` — fully merged here and retired 2026-11-18 (git history).
 - Server logging redesign — `docs/plans/decisions/2026-11-17-server-logging.md` (rsyslog writes `auth.log`, log2ram removed), done 2026-11-17; covered old backlog class A #1–#3.
-- core/commands split steps 0–5a and 5b-1 — decision doc above (2026-11-17 to 2026-11-19).
+- core/commands split steps 0–5a, 5b-1 and 5b-2 — decision doc above (2026-11-17 to 2026-11-19).
 - deploy mode-only changes missed — fixed in S11 (`--itemize-changes`; old backlog #7).
 - Dropped by owner decision: journald ordering root-cause hunt; ovh-dyn "no successful update" warning (moot once DynHost goes); `u_`/`a_` own-domain levels (done 2026-11-05).
