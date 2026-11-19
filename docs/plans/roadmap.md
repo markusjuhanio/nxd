@@ -4,9 +4,12 @@ Status: active (2026-11-18). This file is the single source of truth for what to
 
 Collected from `pre-vps-backlog.md`, `ts-core.md`, `b2b-readiness.md` (all retired 2026-11-18 — git history) and the work-log open items of 2026-11-09. Scan sources: "first report" = `~/scan-reports/workarounds-2026-11-17-first.md`, "second report" = `.agents/reports/workarounds-core-commands-server.md` (git-ignored scratch, removed 2026-11-19 — each item's own text holds what is needed; decision reports gather fresh evidence from the code).
 
-**Model tags** (owner-set 2026-11-19): the default worker for every task — implementation steps and the smaller decisions in item 4 included — is **SWE-2 Flash Max**; reviews always run on **SWE-2 Max** via the `review` subagent profile; **Fusion** = Claude Opus 5.5 High + SWE-2 Flash Max sidekick, run in Devin Desktop. **Fusion** runs the decision reports that shape the API (item 3), the final base check (4b) and the pre-move infra scan (item 7) — Fusion only writes its report to `.agents/reports/`, then a SWE-2 Flash Max session reviews it, moves it into place and commits.
+**Model tags** (owner-set 2026-11-19): the default worker for every task — implementation steps and the smaller decisions in item 4 included — is **SWE-2 Flash Max**; reviews always run on **SWE-2 Max** via the `review` subagent profile; **Fusion** = Claude Opus 5.5 High + SWE-2 Flash Max sidekick, run in Devin Desktop. **Fusion** runs the final base check (4b), the pre-move infra scan and the re-scan comparison (item 7) — Fusion only writes its report to `.agents/reports/`, then a SWE-2 Flash Max session reviews it, moves it into place and commits.
 
-**How to run** — a decision item: `/decision-report docs/plans/roadmap.md item N`; with Fusion use `/decision-report draft docs/plans/roadmap.md item N` (report to `.agents/reports/`, no review, no commit), then a SWE-2 Flash Max session: `review .agents/reports/<file>, move it into place and commit`. An implementation step: `Plan from roadmap item N`.
+**How to run**:
+- A decision item: `/decision-report docs/plans/roadmap.md item N`.
+- With Fusion, add `draft`: `/decision-report draft docs/plans/roadmap.md item N` (report to `.agents/reports/`, no review, no commit). Then a new session on the default worker: `review .agents/reports/<file>, move it into place and commit`.
+- An implementation step: `Plan from roadmap item N`.
 
 ## 1. core/commands typed split — step 5b
 
@@ -36,7 +39,7 @@ Implementation tasks, each its own Planned task:
 
 ## 3. Pi-hole access and backup-tool decisions
 
-**Model: Fusion** for both decision reports; implementations are SWE-2 Flash Max.
+**Model: SWE-2 Flash Max.**
 
 After the data source (item 2) is decided:
 
