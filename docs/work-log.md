@@ -1,4 +1,4 @@
-## [2026-11-19 16:12] [nxd] [main] Data-source decision recorded — SQLite + generated Lua (roadmap item 2)
+## [2026-11-19 16:20] [nxd] [main] Data-source decision recorded — SQLite + generated Lua (roadmap item 2)
 
 **Objective & Rationale**: Roadmap item 2's Fusion decision report (`.agents/reports/decision-data-source.md`) reviewed, moved to `docs/plans/decisions/2026-11-19-data-source.md` and committed with the roadmap update. Owner decided option 3: `node:sqlite` holds the DNS data, `users.lua`/`limits.lua`/`debug.lua` are generated for dnsdist — B2B target, cheapest before any customer, Phase 2 needs relations and transactions. Owner also required generated `.lua` files be validated before replacing the old one and written atomically (dnsdist silently keeps old data on a failed load); the report's option-3 text did not spell this out — recorded as an implementation requirement.
 
@@ -8,9 +8,10 @@
 **Walkthrough Summary**:
 - Spot-checked the report's load-bearing claims (`dnsdist.conf:24-31` silent keep-old, `:148-155` third-tick refresh, `fsx.ts:76-95` atomicRewrite, `conventions.md:107` stale "external" line) — all hold.
 - Coverage check the owner asked for: the report did not cover validation-before-replace or atomic write for option 3 — added as a decided requirement (decision doc, roadmap task a).
-- Recorded the decision (option 3 + reason) in the doc's "In short" and marked open question 1 decided; questions 2–4 left open.
+- Recorded the decision (option 3 + reason) in the doc's "In short" and marked open question 1 decided.
 - Updated `docs/plans/roadmap.md`: item 2 links the decision with option-3 implementation tasks (a)–(c); item 6 got the two-databases and file-check notes; model-tag line narrowed to item 3.
 - Change review #1: 1 low finding (KI/checklist coupling belonged in task b) — fixed; #2: no findings.
+- Owner answered questions 2–4 (2026-11-19): no hand edits; two databases confirmed; file-check decision taken now — file-check stops watching `data/*.lua`, `check` verifies generated files against the database, every data write logged to `/var/lib/admin-audit/`. Recorded in the decision doc and roadmap item 2 task b + item 6 note.
 
 **Evidence**:
 - Verified: spot-checked report claims — `server/dnsdist/dnsdist.conf:24-31` (`load()`/`pcall` failure returns silently, old data kept), `:148-155` (`maintenance()` refreshes the four files every third tick), `core/runtime/fsx.ts:76-95` (`atomicRewrite` temp+rename keeping owner/mode), `docs/ki/conventions.md:107` (Lua readers called "external to the repo" though they are in `dnsdist.conf:32-47`).
@@ -21,13 +22,13 @@
 - [x] Review report, record owner decision (option 3 + reason + validate/atomic requirement), move into `docs/plans/decisions/`
 - [x] Roadmap item 2 implementation tasks + item 6 notes
 - [x] Change review (2 rounds, clean)
-- Continues as roadmap item 2 tasks (a)–(c), each its own Planned task; owner questions 2–4 in the decision doc stay open (notes in roadmap item 6).
+- Continues as roadmap item 2 tasks (a)–(c), each its own Planned task; all decision-doc questions answered.
 
 **Blockers**: None
 
 **Files Modified**: `docs/plans/decisions/2026-11-19-data-source.md` (new), `docs/plans/roadmap.md`, `docs/work-log.md` (this entry)
 **Plan**: None
-**Git Context**: this commit
+**Git Context**: `835e580` record data-source decision: sqlite store, generated lua; this commit records the owner's answers
 
 **Verification Status**: Reviewed (docs) - no open findings
 **Pushed**: With this commit

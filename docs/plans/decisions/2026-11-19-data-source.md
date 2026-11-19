@@ -2,7 +2,7 @@
 
 Date: 2026-11-19. Report only — nothing was changed.
 
-**In short:** option 3 was decided (2026-11-19): SQLite (`node:sqlite`, root-only) holds the data, and the `.lua` files dnsdist reads are generated from it inside the same transaction; `accounts.lua` goes away. Reason (owner): the target is B2B — MSPs with many customers — moving the data is cheapest now, before any customer, and the Phase 2 features (sub-accounts, roles, change history) need relations and transactions. The analysis and the recommendation below (option 2) are kept as written; the owner chose differently. Questions 2–4 at the end remain open.
+**In short:** option 3 was decided (2026-11-19): SQLite (`node:sqlite`, root-only) holds the data, and the `.lua` files dnsdist reads are generated from it inside the same transaction; `accounts.lua` goes away. Reason (owner): the target is B2B — MSPs with many customers — moving the data is cheapest now, before any customer, and the Phase 2 features (sub-accounts, roles, change history) need relations and transactions. The analysis and the recommendation below (option 2) are kept as written; the owner chose differently. Every open question at the end is now answered.
 
 Decided with it (owner): a generated `.lua` file is validated before it replaces the old one, and the replace is atomic (temp file + rename). dnsdist silently keeps the old data when a load fails (`dnsdist.conf:27-30`), so an unvalidated generated file would go unnoticed and the database and the files would drift. The option-3 text does not spell this out — it is a requirement for the implementation (the `--check-config` check cannot catch a `users.lua` syntax error, see Current state).
 
@@ -103,9 +103,9 @@ Suggested order (each its own Planned task): (a) shared row reader/writer + lock
 ## Open questions for the owner
 
 1. **Option:** 1 (keep), 2 (typed Lua + lock) or 3 (SQLite + generated Lua)? Recommendation: **2**. **Decided (2026-11-19): 3** — B2B target (MSPs with many customers); moving the data is cheapest now, before any customer; Phase 2 features (sub-accounts, roles, change history) need relations and transactions.
-2. **Hand edits:** do you ever edit `data/users.lua` or `data/accounts.lua` by hand on mini? Under option 2, the strict reader stops on lines it does not know, and the dry run shows them first. Under option 3, hand edits would be lost. Recommendation: no hand edits from now on; all changes go through the commands.
-3. **Login data:** confirm two databases, as above: the login database is separate and owned by the API user; DNS data is written only through `api-ctl.ts`. Recommendation: yes.
-4. **file-check and data files:** once customers change their own data through the API, every change will show up as file drift in `/opt/nxd/dns/data`. Keep watching them for now and decide at API phase 4? (One choice then: stop watching `data/` and log each data write to `/var/lib/admin-audit/` instead.) Recommendation: decide at API phase 4; no change now.
+2. **Hand edits:** do you ever edit `data/users.lua` or `data/accounts.lua` by hand on mini? Under option 2, the strict reader stops on lines it does not know, and the dry run shows them first. Under option 3, hand edits would be lost. Recommendation: no hand edits from now on; all changes go through the commands. **Decided (2026-11-19): no hand edits from now on; all changes go through the commands.**
+3. **Login data:** confirm two databases, as above: the login database is separate and owned by the API user; DNS data is written only through `api-ctl.ts`. Recommendation: yes. **Decided (2026-11-19): yes — two databases; the login database is separate and owned by the API user; DNS data is written only through `api-ctl.ts`.**
+4. **file-check and data files:** once customers change their own data through the API, every change will show up as file drift in `/opt/nxd/dns/data`. Keep watching them for now and decide at API phase 4? (One choice then: stop watching `data/` and log each data write to `/var/lib/admin-audit/` instead.) Recommendation: decide at API phase 4; no change now. **Decided (2026-11-19): decided now, as part of option 3 — file-check stops watching the generated `data/*.lua` files; instead `check` verifies each generated Lua file matches what the database produces, and every data write is logged to `/var/lib/admin-audit/` (who, what, when).**
 
 ## Could not be verified
 
@@ -125,4 +125,4 @@ Suggested order (each its own Planned task): (a) shared row reader/writer + lock
 
 ## Roadmap follow-up — done 2026-11-19
 
-Done when this file was moved into place: item 2 in `docs/plans/roadmap.md` links this decision, and its implementation tasks are written for option 3 (the suggested (a)–(c) order under "Recommendation" was for option 2). Notes added to item 6 (API v1) for open questions 3 (two databases) and 4 (file-check decision at phase 4) — the owner has not answered them yet.
+Done when this file was moved into place: item 2 in `docs/plans/roadmap.md` links this decision, and its implementation tasks are written for option 3 (the suggested (a)–(c) order under "Recommendation" was for option 2). Notes added to item 6 (API v1) for questions 3 and 4 — both answered 2026-11-19: two databases confirmed, and the file-check choice was taken with option 3 (file-check stops watching `data/*.lua`, `check` verifies generated files against the database, every data write logged to `/var/lib/admin-audit/`); it is part of item 2's implementation tasks.
