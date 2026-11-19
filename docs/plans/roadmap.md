@@ -4,7 +4,7 @@ Status: active (2026-11-18). This file is the single source of truth for what to
 
 Collected from `pre-vps-backlog.md`, `ts-core.md`, `b2b-readiness.md` (all retired 2026-11-18 — git history) and the work-log open items of 2026-11-09. Scan sources: "first report" = `~/scan-reports/workarounds-2026-11-17-first.md`, "second report" = `.agents/reports/workarounds-core-commands-server.md` (git-ignored scratch, removed 2026-11-19 — each item's own text holds what is needed; decision reports gather fresh evidence from the code).
 
-**Model tags** (owner-set 2026-11-19): the default worker for every task — implementation steps and the smaller decisions in item 4 included — is **SWE-2 Flash Max**; reviews always run on **SWE-2 Max** via the `review` subagent profile; **Fusion** = Claude Opus 5.5 High + SWE-2 Flash Max sidekick, run in Devin Desktop. **Fusion** runs the final base check (4b), the pre-move infra scan and the re-scan comparison (item 7) — Fusion only writes its report to `.agents/reports/`, then a SWE-2 Flash Max session reviews it, moves it into place and commits.
+**Model tags** (owner-set 2026-11-19): the default worker for every task — implementation steps and the smaller decisions in item 4 included — is **SWE-2 Flash Max**; reviews always run on **SWE-2 Max** via the `review` subagent profile; **Fusion** = Claude Opus 5.5 High + SWE-2 Flash Max sidekick, run in Devin Desktop. **Fusion** runs the Target architecture decision report (2b), the final base check (4b), the pre-move infra scan and the re-scan comparison (item 7) — Fusion only writes its report to `.agents/reports/`, then a SWE-2 Flash Max session reviews it, moves it into place and commits.
 
 **How to run**:
 - A decision item: `/decision-report docs/plans/roadmap.md item N`.
@@ -44,16 +44,32 @@ Implementation tasks, each its own Planned task:
   - **(b3) readers → DB** — the 18 `core/` readers move to the database. The database lives outside `/opt/nxd/dns` (its `-wal`/`-shm` files must stay out of file-check) — `LIST_PATHS` and the watched paths change together. File-check stops watching the generated `data/*.lua` files; `check` verifies each generated Lua file matches what the database produces. KI modules and the Repo checklist Lua-format coupling change in the same step.
 - **(c) docs** — owner docs (data model, recovery — Finnish).
 
-## 3. Pi-hole access and backup-tool decisions
+## 2b. Target architecture
+
+**Model: Fusion** — decision report.
+
+- Control plane, one machine: SQLite is the only source of truth; commands and later the API write only there. A list fetcher and generator produce a versioned publish bundle (`blocklist.cdb`, `users.cdb`, small config files).
+- DNS nodes 1..N — dnsdist + unbound, read-only: pull the bundle over WireGuard, switch to it atomically, report their version; `check` shows nodes that lag.
+- Pi-hole removed. Blocklists live in `blocklist.cdb`, one category per domain: `threat:` blocked and the hit logged, `ads:` blocked, nothing logged. Users (DoH path or DoT name → user record) and their own domains live in `users.cdb` — one lookup mechanism. SQLite keeps only list URL, category and update status, not blocklist contents.
+- Dropping Pi-hole also drops the ECS address mapping: ~14,200 users over the lifetime (numbers never reused), 254 profiles per user.
+- dnsdist from the start: native rules where possible (CDB lookups run without the Lua lock), per-thread Lua (FFI) for the rest (DoH path, rate limits, counters). The per-query Lua is rewritten anyway when blocking moves off Pi-hole; no per-thread copies of large tables.
+- Home = both roles on one machine, same design.
+- Debugging: `debug-user` logs the block reason (threat, ads, own); `why` reads the same CDB files dnsdist uses instead of the Pi-hole API/database, so its answer cannot differ; new `inspect` command shows one user's record from `users.cdb`.
+- New code is only the list fetcher and CDB generator, tested with list files in, one CDB file out.
+- Decide: bundle format and atomic switch; CDB key formats and update cycle; cross-thread shared state — rate limits must stay accurate when a user's connections land on different threads, plus daily stats, limit-hit counters and the debug log (dnsdist shared counters vs per-thread counters summed); migration off Pi-hole (incl. `why` and own domains); whether DoH goes straight to dnsdist (it can terminate DoH itself) with Caddy keeping certificates and other sites.
+- Measure per node: memory and lookup time with the current lists (HaGeZi Pro, TIF, OISD big, own domains); concurrent DoH/DoT connections and queries per second on 2–4 vCPU (load test, e.g. flamethrower or dnsperf); memory and CPU per component.
+- Scaling: DNS capacity by adding nodes (item 7); the control plane stays on SQLite while writes are rare — PostgreSQL only if several machines must write, so all DB access stays in `core/store`; DNS nodes never write data; per-node stats and threat hits are collected to the control plane under a per-host folder.
+- Replaces the item 3 Pi-hole SQL vs REST question.
+
+## 3. Backup-tool decision
 
 **Model: SWE-2 Flash Max.**
 
-After the data source (item 2) is decided:
+After the data source (item 2) is decided — the Pi-hole SQL vs REST question moved to the Target architecture item (2b), which removes Pi-hole:
 
-- **Pi-hole gravity.db: SQL vs the v6 REST API** (first report D3) — `own-domains.ts` and `clients.ts` shell `sqlite3` with hand-built SQL then `pihole reloadlists`; the repo already has a `fetch` wrapper (`core/pihole/api.ts`), so domain/group management could go through the v6 API. Unverified whether the endpoints cover group assignment and the `p_`/`ua_`/`ud_`/`aa_`/`ad_` model; check `/api/docs` on the server first.
 - **Backup tool: custom vs restic/borg** (second report #12) — `backup-infra.ts` + `backup-disk.ts` (~400 lines: tar|age, teleporter export, mount/umount of `/mnt/backup`, prune, status file) vs restic/borg, which give encryption, dedup, pruning and restore-verify in one tool; the fit must cover the deployed age-recipient asymmetric encryption, the teleporter export and the audit-log mirror; the custom format is already verified by `restore-test.ts`.
 
-Watch condition (a check, not a task): **node:sqlite for gravity.db** — when Node declares `node:sqlite` stable (release candidate in the Node 26 docs on 2026-11-13), swap the `pihole-FTL sqlite3` exec calls for prepared statements (ts-core Q10).
+Watch condition (a check, not a task): **node:sqlite for gravity.db** — when Node declares `node:sqlite` stable (release candidate in the Node 26 docs on 2026-11-13), swap the `pihole-FTL sqlite3` exec calls for prepared statements (ts-core Q10). Moot if the Target architecture (2b) removes Pi-hole first.
 
 ## 4. Remaining class A — can run on mini
 
@@ -69,6 +85,8 @@ Server-side items:
 - **#4 Caddy outbound owner-match rule** — extend the `_dnsdist` pattern (`server/ufw/before.rules:35-36` and IPv6 twin `server/ufw/before6.rules:28-29`, LOG + REJECT) to Caddy's user with an egress allowlist: Caddy needs outbound for ACME DNS-01 via the OVH API (`docs/ki/server/03-security-and-networking.md:69-72`), Let's Encrypt and DNS, so a blanket reject breaks renewals. Caddy's uid is not set in the repo (distro unit default — confirm on mini).
 - **#5 Cloud backup target** — encrypted (age) upload of backups to cloud storage; provider is the owner's choice. Needed after the move anyway (a VPS has no USB disk) and protects the current server now. Implementation depends on the backup-tool decision in item 3. (`docs/ki/server/04-operations-and-deploy.md:111`; `docs/manual/05-recovery.md:25`)
 - **#6 Release tagging** — tag tested `main` commits (e.g. `v1.4`) so the VPS deploy rule has tags to accept; `deploy <commit|tag>` already exists. No code.
+- **Fallback resolver** — dnsdist uses it only when the resolver behind it does not answer, so clients keep working. Can be done before the Target architecture (today it covers Pi-hole failing, blocking off); after Pi-hole is removed, blocking stays on during fallback because dnsdist blocks before forwarding. Decide the resolver (EU or clear privacy terms); `check` warns loudly while the fallback is in use.
+- **Monitoring** — external uptime check of DoH and DoT that alerts to the phone (also the external monitor item 7 #8 needs); load and error metrics from dnsdist's built-in metrics endpoint (not public).
 
 Decision candidates (each needs its own decision report before acting):
 
@@ -101,6 +119,8 @@ Plan: `docs/plans/api-v1.md` — Node 26 + Fastify + TypeScript API (`api/`), An
 
 Data-source notes (decision `docs/plans/decisions/2026-11-19-data-source.md`, option 3; owner questions answered 2026-11-19): the DNS data lives in its own root-only SQLite store, written only through `api-ctl.ts`; the login database stays separate and owned by the API user — two databases confirmed. File-check stops watching the generated `data/*.lua` files as part of option 3's implementation (roadmap item 2 task b); `check` verifies each generated file matches the database and every data write is logged to `/var/lib/admin-audit/` (who, what, when).
 
+Data model from day one: an optional partner level above accounts (partner → account/company → user → profile), e.g. a nullable partner reference on accounts; home use and direct customers are unchanged. Login roles follow the same levels (partner admin sees its accounts, company admin its own account) and every API request is scoped by role. The partner panel in the UI comes later, when a partner needs it.
+
 After API v1 (parked, recorded so nothing is lost — work-log 2026-11-09):
 
 - Public page, test-a-domain: answer blocked/allowed per public profile + list name (like `why`), never the IP — strict input validation, rate limits, no logging, caching; Pi-hole v6 API search could be the base (not checked).
@@ -113,7 +133,18 @@ After API v1 (parked, recorded so nothing is lost — work-log 2026-11-09):
 
 - **Re-scan** — `scan-workarounds` after the API phase and once more right before the move (the backlog's re-scan rule); run it twice to compare: **Fusion (Sonnet 5.5 + Flash Max)** and **Flash Max** alone.
 - **Pre-move infra scan** — first update `docs/ki/conventions.md` → Threat model for the VPS and the API, then `scan-infra`; **Model: Fusion**, report only (a SWE-2 Flash Max session reviews it and moves it into place).
-- **VPS move** — **Model: SWE-2 Flash Max**; everything that truly needs the VPS:
+- **VPS move** — **Model: SWE-2 Flash Max**; everything that truly needs the VPS. Two servers are required for B2B availability.
+
+  **Decisions before building**:
+
+  - Client failover: the first candidate is the provider's managed load balancer in TCP passthrough; the alternative is DNS failover with health checks. Test each platform when a server is down (Apple profile, Android Private DNS, Windows, browsers).
+  - Load balancer: TLS ends on our servers (secret DoH paths and DoT names never reach it), PROXY protocol so dnsdist sees client IPs, the balancer itself is redundant.
+  - Provider choice: built-in DDoS protection is a requirement (the host firewall cannot stop volumetric floods). Both nodes in the EU, in different datacenters (ideally different providers).
+  - Per-source connection limits (now 200 per IP) must be sized for offices with many devices behind one NAT address, or customer IPs allowed separately.
+  - Certificates: each node gets its own, or the control plane distributes them; decide where the DNS API token lives.
+  - Rate limits are per node; accept or adjust.
+  - Capacity: load test per node before selling.
+  - Roles, sync and stats: see the Target architecture item (2b).
 
 1. **Public page → root `nxd.fi`, DNS stays `dns.nxd.fi`, absolute profile download links, drop DynHost** — needs the VPS's static IP and the domain/cert/DNS changes at the new host. Procedure `docs/manual/02-reference.md:433`; pre-opening gate `docs/legal-checklist.md:25,54`.
 2. **Per-host settings file** — move host-specific values (domain e.g. a test subdomain vs `dns.nxd.fi`, DynHost on/off, IPs) out of hard-coded script values into a per-host file outside the repo; `ovh-dyn.ts` `hostname=dns.nxd.fi` is the known case. Domain-change procedure `docs/manual/02-reference.md:397`.
@@ -128,15 +159,20 @@ After API v1 (parked, recorded so nothing is lost — work-log 2026-11-09):
 
 Sell nxd.fi to Finnish IT support companies (MSPs) to resell: per-customer encrypted DNS (DoH/DoT) with ad/tracker/malware/scam blocking, no on-device agent. Prove demand with free pilots first; incorporate and sign contracts only when the first paying customer is close. Merged from `b2b-readiness.md` (retired 2026-11-18); one line per phase. Model: owner/SWE-2 Flash Max.
 
-- **Phase 0 — now, owner actions only (no code)**: talk to 3–5 IT-tukiyritys, offer a free time-boxed pilot; success = concrete "would pay after the pilot" answers; the NIS2 scope question to Kyberturvallisuuskeskus runs in parallel (Parked → legal gates).
-- **Phase 1 — after the VPS move**: NIS2 answer → one-page pilot terms → onboard pilot accounts manually via the existing CLI (`add-account`, `add-user`, `set-quota`, `rate-limit`); status/monitoring (item 7 #8) before or at the first pilot.
+- **Phase 0 — now, owner actions only (no code)**: talk to 3–5 IT-tukiyritys, offer a free time-boxed pilot; success = concrete "would pay after the pilot" answers; the NIS2 scope question to Kyberturvallisuuskeskus runs in parallel (Parked → legal gates) — extended 2026-11-20: also ask whether nxd is a DNS service provider under the Cybersecurity Act 124/2025 (applies regardless of size); if yes, register and plan risk management and incident reporting. Also before the first paying customer: check the commercial-use terms of every blocklist in use and record them.
+- **Phase 1 — after the VPS move**: NIS2 answer → one-page pilot terms → onboard pilot accounts manually via the existing CLI (`add-account`, `add-user`, `set-quota`, `rate-limit`); status/monitoring (item 7 #8 + item 4) before or at the first pilot.
+- **Feedback round before heavy investment, no sales calls**: (1) free pilot for a few small companies or families through own contacts, ~3 months in exchange for feedback; (2) short emails to IT partners with 3–4 questions in the message body and a link (no attachments): a 2-minute demo video and a demo login; (3) a LinkedIn post about the project. Demo login = its own isolated account with made-up data only, reset nightly, read-only for anything that would reach real DNS.
+- **Positioning to test**: a Finnish DNS protection that reacts fast to Finnish scams and tells the user when they clicked; ad blocking, kids' profiles, own management and stats are expected basics, not the differentiator. Agentless: native encrypted-DNS profiles (Apple profile, Android Private DNS, Windows DoH) instead of an agent app — no extra software, no battery cost, deployable through the customer's existing MDM (Intune, Jamf, Apple Business Manager). To test: profile removal without MDM (recommend MDM for companies), Windows DoH with a per-user path and how to deploy it, browsers' own DoH (answer `use-application-dns.net` so Firefox uses the system DNS).
+- **Product ideas to validate (strongest first)**: lookalike-domain protection — watch new domains resembling the customer's own domain (invoice and login scams) and block them for that customer; block newly registered domains (ready lists exist, e.g. HaGeZi NRD) as part of the threat category; partner panel — one view for an IT partner to manage all its customers (built on the API partner level); weekly report in Finnish (threats and ads blocked); scheduled rules for kids' profiles (e.g. social media and games off after 21) and per-service toggles, SafeSearch on kids' profiles; easy scam reporting by users, checked before reaching the list, building a Finnish threat feed; easy onboarding — QR code or one-click profile, Finnish guides for common devices and operator routers; Finnish B2B basics — e-invoice, a clear monthly price, a public status page; later: DNS filtering + managed WireGuard access in one package.
 - **Phase 2 — after API v1** (needs `api/` + `clients/admin/`): MSP hierarchy and roles (the core model change); partner API — scoped account keys on `api-ctl.ts`; audit log UI (per-change history — scope against what admin-log/files.log already capture); debug log UI on `debug-user`/`debug-log` plus a "Salli tämä" → `allow-domain` button; MDM install packages for Windows/Android (iOS `.mobileconfig` exists); report-site pipeline (storage → review queue → blocklist export, never auto-block — formalizes item 6's report-a-domain bullet).
-- **Phases 3–4 — after Phase 2**: second VPS for HA (own decision report first; client failover is the hard part); pricing tiers on `set-quota`/`rate-limit` knobs; Oy incorporation, NIS2 as a company (operator register, incident process, alerting) and B2B contracts (terms, SLA, DPA) timed by the first contract — `docs/legal-checklist.md` §1, §4–§6.
+- **Privacy model**: the company admin sees only company-level daily totals — queries, blocked, threats blocked; no domains, no per-device or per-user numbers, no hourly data (with one user, finer data identifies the person and shows working times). A threat hit warns the user of that device directly (e.g. by email: blocked, change your password if you entered it); the admin sees only the count. Only the nxd-managed threat category is logged per device; customers cannot add domains to it. A company's own blocks are blocked but never reported. The UI and contract state exactly what is logged. Per-device threat hits for the admin only as a later option, after a legal check (Act on Electronic Communications Services, Act on the Protection of Privacy in Working Life).
+- **Privacy defaults**: what protects people is on, what monitors people is off — threat warnings to the device's user on; company daily totals on, can be turned off; per-device threat hits for the admin off, and turning it on requires the company to confirm its employees were informed.
+- **Phases 3–4 — after Phase 2**: second DNS node for HA before the first paying customer (failover decisions in item 7); pricing tiers on `set-quota`/`rate-limit` knobs; Oy incorporation, NIS2 as a company (operator register, incident process, alerting) and B2B contracts (terms, SLA, DPA — support hours and what happens on failure stated) timed by the first contract — `docs/legal-checklist.md` §1, §4–§6.
 
 Decisions to take when the phase is reached (recommendation in short):
 
 - **MSP model** — sub-accounts under an MSP account vs customer labels inside one account; rec: sub-accounts (matches Account → User → Profile, keeps api-ctl ownership checks simple). Input to item 2.
-- **HA timing** — two VPS for the first paying customers vs post-launch; rec: post-launch (single VPS + external monitoring + tested restore + manual failover runbook covers early customers).
+- **HA timing** — decided 2026-11-20: two servers are required for B2B availability; the second node is built before the first paying customer, client failover per the item 7 decisions.
 - **Open source** — private / open at launch / now; rec: if opened, publish the code but keep operational runbooks and security docs private.
 - **Pilot terms** — one-page pilot agreement vs the free-pilot reasoning alone; rec: one page — cheap insurance.
 - **Phase 2 order** — rec: partner API/provisioning and the admin-app foundation first, the long tail (MDM guides, report pipeline) after.
