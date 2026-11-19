@@ -24,6 +24,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { PassThrough, Readable } from 'node:stream';
 
 import type { PiFetch, PiFetchInit, PiResponse } from '../core/pihole/api.ts';
@@ -32,6 +33,7 @@ import type { ServerContext } from '../core/runtime/context.ts';
 import type { Runner, SpawnedChild } from '../core/runtime/exec.ts';
 
 import { bin } from '../core/runtime/bin.ts';
+import { STORE_SCHEMA } from '../core/store/db.ts';
 
 export class FakeChild extends EventEmitter {
   exit(code: number | null, signal: NodeJS.Signals | null = null): void {
@@ -611,6 +613,11 @@ export const makeBackupFixture = (root: string, rootfs: string): void => {
   for (const f of ['packages.txt', 'versions.txt', 'hostname.txt', 'ufw.txt']) {
     writeFileSync(join(root, 'state', f), 'x');
   }
+  // roadmap 2b1 — the store snapshot backup-infra puts in state/;
+  // default journal mode keeps it a clean single readOnly-openable file
+  const dataDb = new DatabaseSync(join(root, 'state', 'data.sqlite'));
+  dataDb.exec(STORE_SCHEMA);
+  dataDb.close();
   for (const d of [
     'etc',
     'opt',

@@ -123,9 +123,9 @@ void test('checkRestoreTree full pass', async () => {
   makeBackupFixture(root, rootfs);
   const { runner } = makeRunner({});
   const t = await checkRestoreTree(root, rootfs, runner);
-  assert.equal(t.pass, 24);
+  assert.equal(t.pass, 25);
   assert.equal(t.fail, 0);
-  assert.equal(t.items.length, 41);
+  assert.equal(t.items.length, 42);
   assert.deepEqual(t.items.slice(0, 5), [
     { kind: 'pass', label: 'files.tgz' },
     { kind: 'pass', label: 'teleporter zip (1 found)' },
@@ -149,7 +149,7 @@ void test('checkRestoreTree missing consumer item', async () => {
   const { runner } = makeRunner({});
   const t = await checkRestoreTree(root, rootfs, runner);
   assert.equal(t.fail, 1);
-  assert.equal(t.pass, 23);
+  assert.equal(t.pass, 24);
   assert.deepEqual(
     t.items.find((i) => i.kind === 'fail'),
     {
@@ -193,6 +193,42 @@ void test('checkRestoreTree empty dirs', async () => {
     label: 'srv/profile/',
     note: 'absent (covered by srv/ check)',
   });
+});
+
+void test('checkRestoreTree state/data.sqlite absent → INFO', async () => {
+  const { dir } = makeCtx({}, NOW);
+  const root = join(dir, 'rt-root4');
+  const rootfs = join(dir, 'rt-rootfs4');
+  makeBackupFixture(root, rootfs);
+  unlinkSync(join(root, 'state', 'data.sqlite'));
+  const { runner } = makeRunner({});
+  const t = await checkRestoreTree(root, rootfs, runner);
+  assert.deepEqual(
+    t.items.find((i) => i.label === 'state/data.sqlite'),
+    {
+      kind: 'info',
+      label: 'state/data.sqlite',
+      note: 'absent (backup predates the store snapshot)',
+    },
+  );
+});
+
+void test('checkRestoreTree state/data.sqlite garbage → FAIL', async () => {
+  const { dir } = makeCtx({}, NOW);
+  const root = join(dir, 'rt-root5');
+  const rootfs = join(dir, 'rt-rootfs5');
+  makeBackupFixture(root, rootfs);
+  writeFileSync(join(root, 'state', 'data.sqlite'), 'not a sqlite file');
+  const { runner } = makeRunner({});
+  const t = await checkRestoreTree(root, rootfs, runner);
+  assert.deepEqual(
+    t.items.find((i) => i.label === 'state/data.sqlite'),
+    {
+      kind: 'fail',
+      label: 'state/data.sqlite',
+      note: 'core/store/db.ts STORE_SCHEMA',
+    },
+  );
 });
 
 void test('testRestore happy path → report', async () => {

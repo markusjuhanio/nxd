@@ -12,13 +12,16 @@ import {
 } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
+import { openStore } from '../../../core/store/db.ts';
 import {
   backupInfra,
   collectState,
   infraList,
+  snapshotDataDb,
 } from '../../../core/system/backup-infra.ts';
 import { bin, FIXTURE_NOW, makeCtx, makeRunner } from '../../helpers.ts';
 
@@ -250,6 +253,42 @@ void test('backup-infra collectState returns the teleporter flag', async () => {
   assert.ok(!v.includes('second line'));
   assert.ok(v.includes('Version 1.2\n'));
   assert.ok(!v.includes('more'));
+});
+
+void test('backup-infra snapshotDataDb records absent/snapshot/failed', async () => {
+  const { ctx, dir } = makeCtx({}, NOW);
+  const stateDir = join(dir, 'state-out');
+  // no store → absent note, no data.sqlite, no throw
+  await snapshotDataDb(ctx, stateDir);
+  assert.equal(readFileSync(join(stateDir, 'data-db.txt'), 'utf8'), 'absent\n');
+  assert.equal(existsSync(join(stateDir, 'data.sqlite')), false);
+  // a real store → snapshot note + a valid readOnly-openable copy
+  const db = openStore(ctx.dataDb);
+  db.close();
+  await snapshotDataDb(ctx, stateDir);
+  assert.equal(
+    readFileSync(join(stateDir, 'data-db.txt'), 'utf8'),
+    'snapshot\n',
+  );
+  const snap = new DatabaseSync(join(stateDir, 'data.sqlite'), {
+    readOnly: true,
+  });
+  try {
+    const tables = snap
+      .prepare("SELECT name FROM sqlite_master WHERE type='table'")
+      .all()
+      .map((r) => r.name);
+    assert.ok(tables.includes('users'));
+    assert.ok(tables.includes('profiles'));
+  } finally {
+    snap.close();
+  }
+  // garbage at the store path → failed note, no throw, and the partial
+  // dest backup() created is removed so it cannot ship in the archive
+  writeFileSync(ctx.dataDb, 'not a sqlite file');
+  await snapshotDataDb(ctx, stateDir);
+  assert.equal(readFileSync(join(stateDir, 'data-db.txt'), 'utf8'), 'failed\n');
+  assert.equal(existsSync(join(stateDir, 'data.sqlite')), false);
 });
 
 void test('backup-infra infraList filters to existing paths', () => {

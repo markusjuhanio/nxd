@@ -28,6 +28,7 @@ import { NxdError } from '../runtime/errors.ts';
 import { pipe, run } from '../runtime/exec.ts';
 import { atomicWrite } from '../runtime/fsx.ts';
 import { trapSignals } from '../runtime/signals.ts';
+import { snapshotStore } from '../store/db.ts';
 
 // The stdout marker line commands/system/backup-infra.ts prints in `auto`
 // mode when the teleporter export failed; core/system/backup-disk.ts reads
@@ -194,6 +195,30 @@ export const collectState = async (
   return tel.code !== 0;
 };
 
+// Roadmap 2b1 — a consistent node:sqlite snapshot of the store lands in
+// state/ next to the .lua files. Degrades like the teleporter: the note
+// records snapshot/absent/failed and the backup continues either way.
+export const snapshotDataDb = async (
+  ctx: ServerContext,
+  stateDir: string,
+): Promise<void> => {
+  mkdirSync(stateDir, { recursive: true });
+  const note = join(stateDir, 'data-db.txt');
+  if (!existsSync(ctx.dataDb)) {
+    writeFileSync(note, 'absent\n');
+    return;
+  }
+  try {
+    await snapshotStore(ctx.dataDb, join(stateDir, 'data.sqlite'));
+    writeFileSync(note, 'snapshot\n');
+  } catch {
+    // backup() creates the dest before it can fail — a partial file must
+    // not ship in the archive (restore-test reads presence as a snapshot)
+    rmSync(join(stateDir, 'data.sqlite'), { force: true });
+    writeFileSync(note, 'failed\n');
+  }
+};
+
 export const backupInfra = async (
   ctx: ServerContext,
   mode: 'auto' | 'manual',
@@ -214,6 +239,7 @@ export const backupInfra = async (
     if (teleporterMissing) {
       opts.onTeleporterMissing?.();
     }
+    await snapshotDataDb(ctx, join(w, 'state'));
     const list = infraList(ctx.backupRoot);
     // backup-infra.sh:34-37
     await run(

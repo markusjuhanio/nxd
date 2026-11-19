@@ -79,6 +79,7 @@ const FULL_PASS =
   'PASS opt/nxd/dns/data/\n' +
   'PASS opt/nxd/dns/data/users.lua\n' +
   'PASS opt/nxd/dns/data/limits.lua\n' +
+  'PASS state/data.sqlite\n' +
   'PASS opt/nxd/dns/backup-recipient.txt\n' +
   'PASS etc/caddy/Caddyfile\n' +
   'PASS etc/pihole/\n' +
@@ -108,7 +109,7 @@ const FULL_PASS =
   'INFO usr/local/sbin/: present\n' +
   'INFO srv/profile/: present\n' +
   '---\n' +
-  'result: 24 passed, 0 failed\n';
+  'result: 25 passed, 0 failed\n';
 
 void test('restore-test happy path prints the full report', async () => {
   const { ctx, dir } = makeCtx({}, NOW);

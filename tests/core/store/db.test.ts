@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
 import type { StoreRows } from '../../../core/store/import.ts';
@@ -14,6 +15,7 @@ import {
   loadStoreRows,
   openStore,
   replaceStoreRows,
+  snapshotStore,
   withStore,
 } from '../../../core/store/db.ts';
 import {
@@ -194,6 +196,60 @@ void test('replaceStoreRows derives users and rejects inconsistent acct', () => 
   } finally {
     db.close();
   }
+});
+
+void test('snapshotStore copies a consistent readOnly-openable snapshot', async () => {
+  const path = tmpDb();
+  const src = openStore(path);
+  try {
+    replaceStoreRows(src, ROWS);
+  } finally {
+    src.close();
+  }
+  const dest = join(mkdtempSync(join(tmpdir(), 'nxd-snap-')), 'snap.sqlite');
+  await snapshotStore(path, dest);
+  // the snapshot holds all business data → 600 like the store itself
+  assert.equal(statSync(dest).mode & 0o777, 0o600);
+  const db = new DatabaseSync(dest, { readOnly: true });
+  try {
+    const tables = db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
+      )
+      .all()
+      .map((r) => r.name);
+    assert.deepEqual(tables, [
+      'accounts',
+      'debug_expiries',
+      'limits',
+      'profiles',
+      'users',
+    ]);
+    const rows = loadStoreRows(db);
+    assert.equal(rows.profiles.length, 4);
+    assert.equal(rows.accounts.length, 2);
+    assert.equal(rows.limits.length, 4);
+    assert.equal(rows.debug.length, 1);
+  } finally {
+    db.close();
+  }
+});
+
+void test('snapshotStore rejects a missing source and a missing dest parent', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nxd-snap-'));
+  const src = join(dir, 'missing.sqlite');
+  await assert.rejects(snapshotStore(src, join(dir, 'snap.sqlite')), {
+    kind: 'not-found',
+    message: `store snapshot source missing: ${src}`,
+  });
+  // a real source but a dest parent that does not exist → backup() throws;
+  // creating parents is the caller's job, not snapshotStore's
+  const path = tmpDb();
+  const db = openStore(path);
+  db.close();
+  await assert.rejects(
+    snapshotStore(path, join(dir, 'no-such-dir', 'snap.sqlite')),
+  );
 });
 
 void test('loadStoreRows preserves file order and debug duplicates', () => {

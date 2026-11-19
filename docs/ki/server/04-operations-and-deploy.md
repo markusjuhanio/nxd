@@ -108,6 +108,8 @@ A failed teleporter export does not abort the backup: `backup-infra` still write
 
 The file list in `backup-infra.ts` (`LIST_PATHS`) includes the apt repo config — `etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings` — so a restore can reinstall dnsdist (and Node) without fetching keys by hand; older backups lack these dirs.
 
+The archive's `state/` dir also carries `data.sqlite` — a consistent `node:sqlite` `backup()` snapshot of `/var/lib/nxd/data.sqlite` (root-only business data, mode 600) taken by `snapshotDataDb` in `core/system/backup-infra.ts` — plus a `data-db.txt` note recording `snapshot`, `absent` (no store on the server) or `failed` (the snapshot error never fails the backup). Until the writers move to the database (roadmap 2b2), the `.lua` files inside `files.tgz` stay authoritative and the snapshot can lag them; `data-import` rebuilds the database from the `.lua` files.
+
 ### Storage Isolation Security Model
 - USB storage mount in `/etc/fstab` uses options: `noauto,nofail,noatime`.
 - Filesystem remains unmounted when idle (blocks ransomware / unauthorized file modifications).
@@ -132,6 +134,8 @@ cd files
 sudo cp -a etc opt srv usr var /
 sudo systemctl daemon-reload
 ```
+
+Backups taken since roadmap 2(b1) also carry `state/data.sqlite` — the consistent snapshot of the store, at the extracted archive root next to `files/` (`../state/` from inside `files/`). Restore it with `sudo install -m 600 -o root -g root ../state/data.sqlite /var/lib/nxd/data.sqlite` (create `/var/lib/nxd` root-only 700 first if needed; backups predating 2b1 lack the file — `data-import` then rebuilds the store). Until writers move to the database (2b2), the `.lua` files restored above stay authoritative and `data-import` regenerates the database from them.
 
 ### 3. Install Node.js
 Backups taken after Node was added carry the NodeSource repo in `etc/apt` (list, pin, key), so `sudo apt-get update && sudo apt-get install -y nodejs` installs Node 26 (`node --version` → v26.x). Older backups lack it: copy `server/apt/nodejs.list`, `nodejs.pref` and `nodesource-pub.asc` from the repo clone to `/etc/apt/sources.list.d/`, `/etc/apt/preferences.d/` and `/etc/apt/keyrings/` first and check the key fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`. Node is needed before `deploy` can run the TS checks (S1b on).

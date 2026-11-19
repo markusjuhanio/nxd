@@ -9,13 +9,13 @@
 // Lua-file writers never had. Busy errors surface as a clean NxdError.
 import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { backup, DatabaseSync } from 'node:sqlite';
 
 import type { StoreRows } from './import.ts';
 
 import { NxdError } from '../runtime/errors.ts';
 
-const SCHEMA = `
+export const STORE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS accounts (
   seq INTEGER PRIMARY KEY,
   id TEXT NOT NULL,
@@ -69,7 +69,7 @@ export const openStore = (
   });
   db.exec('PRAGMA journal_mode=WAL');
   db.exec('PRAGMA foreign_keys=ON');
-  db.exec(SCHEMA);
+  db.exec(STORE_SCHEMA);
   if (!memory) {
     // SQLite creates the db and its -wal/-shm side files 0644 & ~umask;
     // the store is root-only business data → 600 on all of them.
@@ -81,6 +81,28 @@ export const openStore = (
     }
   }
   return db;
+};
+
+// A consistent snapshot of the store for backups (roadmap 2b1):
+// node:sqlite's online backup API produces a single clean file even
+// while the source is WAL. A missing source is an error — the caller
+// decides absent vs failed; a missing dest parent is the caller's job
+// too. The snapshot holds all business data → 600 (backup() lands the
+// dest at the default umask).
+export const snapshotStore = async (
+  src: string,
+  dest: string,
+): Promise<void> => {
+  if (!existsSync(src)) {
+    throw new NxdError('not-found', `store snapshot source missing: ${src}`);
+  }
+  const db = new DatabaseSync(src);
+  try {
+    await backup(db, dest);
+  } finally {
+    db.close();
+  }
+  chmodSync(dest, 0o600);
 };
 
 const isBusy = (err: unknown): boolean => {

@@ -17,6 +17,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 import type { ServerContext } from '../runtime/context.ts';
 import type { Runner } from '../runtime/exec.ts';
@@ -25,6 +26,17 @@ import { cmpStr } from '../pure/format.ts';
 import { run } from '../runtime/exec.ts';
 import { isFile } from '../runtime/fsx.ts';
 import { trapSignals } from '../runtime/signals.ts';
+
+// The table set STORE_SCHEMA (core/store/db.ts) creates — the
+// state/data.sqlite check below verifies all of them (Repo checklist
+// coupling: schema change → update this list).
+const STORE_TABLES = [
+  'accounts',
+  'debug_expiries',
+  'limits',
+  'profiles',
+  'users',
+];
 
 const isDir = (path: string): boolean => {
   try {
@@ -176,6 +188,34 @@ export const checkRestoreTree = async (
     'opt/nxd/dns/data/limits.lua',
     '04-operations-and-deploy.md:151-155',
   );
+  // roadmap 2b1 — backup-infra's consistent snapshot of the store; a
+  // backup predating it simply lacks the file → INFO, not FAIL
+  const dataDb = join(root, 'state', 'data.sqlite');
+  if (!isFile(dataDb)) {
+    inf('state/data.sqlite', 'absent (backup predates the store snapshot)');
+  } else {
+    const tables = new Set<string>();
+    let readable = true;
+    try {
+      const db = new DatabaseSync(dataDb, { readOnly: true });
+      try {
+        for (const r of db
+          .prepare("SELECT name FROM sqlite_master WHERE type='table'")
+          .all()) {
+          tables.add(String(r.name));
+        }
+      } finally {
+        db.close();
+      }
+    } catch {
+      readable = false;
+    }
+    if (readable && STORE_TABLES.every((t) => tables.has(t))) {
+      ok('state/data.sqlite');
+    } else {
+      bad('state/data.sqlite', 'core/store/db.ts STORE_SCHEMA');
+    }
+  }
   needFile(
     'opt/nxd/dns/backup-recipient.txt',
     'opt/nxd/dns/backup-recipient.txt',
