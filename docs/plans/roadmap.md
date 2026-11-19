@@ -37,7 +37,7 @@ Implementation tasks, each its own Planned task:
 - **(b) readers, writers, backups** — split approved by owner 2026-11-19 into three tasks (backups first so account data is never without a backup when it moves into the database):
   - **(b1) backups + snapshot** — **done** 2026-11-19, commit `add sqlite snapshot to infra backups` — `backup-infra` gains a consistent `node:sqlite` `backup()` snapshot of `/var/lib/nxd/data.sqlite` as `state/data.sqlite` in the archive (both manual and `backup-disk` auto paths); `restore-test` verifies it opens with all five store tables (absent in older backups → INFO).
   - **(b2) writers → DB** — the writers move to the database, each in one BEGIN IMMEDIATE transaction; the Lua line-surgery code and `accounts.lua` are deleted; every data write is logged to `/var/lib/admin-audit/data.log` (who, what, when) — owner decision (report Q4). Owner-approved split 2026-11-19 into four tasks, in this order:
-    - **(b2-1) limits + audit** — `limits` DB-authoritative, `limits.lua` generated; the `writeStore` path (transaction → audit → scoped publish) and `/var/lib/admin-audit/data.log` land here.
+    - **(b2-1) limits + audit** — **done** 2026-11-19, commit `move limits writer to sqlite store with data audit log` (`dde1fa2`), owner server test passed — `limits` DB-authoritative, `limits.lua` generated; the `writeStore` path (transaction → audit → scoped publish) and `/var/lib/admin-audit/data.log` landed here.
     - **(b2-2) accounts** — the `accounts` writer; `accounts.lua` goes away.
     - **(b2-3) users/profiles** — the `users`/`profiles` writers; `users.lua` becomes generated.
     - **(b2-4) debug + cleanup** — the `debug_expiries` writer; `debug.lua` becomes generated; the remaining Lua line-surgery is removed.
