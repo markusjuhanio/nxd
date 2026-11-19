@@ -130,7 +130,7 @@ void test('certEnddate / enddateSec', () => {
 
 void test('caddyEntry parses the JSON access-log line', () => {
   const e = caddyEntry(
-    '{"ts":1763128800.5,"remote_ip":"203.0.113.9","status":200,"uri":"/dns-abc?dns=x","duration":0.0123}',
+    '{"ts":1763128800.5,"status":200,"duration":0.0123,"request":{"remote_ip":"203.0.113.9","uri":"/dns-abc?dns=x"}}',
   );
   assert.deepEqual(e, {
     duration: 0.0123,
@@ -148,12 +148,21 @@ void test('caddyEntry parses the JSON access-log line', () => {
     uri: null,
   });
   // mistyped fields → null like the digit regexes never matching strings
-  const odd = caddyEntry('{"ts":"x","status":"200","uri":5,"remote_ip":7}');
+  const odd = caddyEntry(
+    '{"ts":"x","status":"200","duration":"0.1","request":{"remote_ip":7,"uri":5}}',
+  );
   assert.deepEqual(odd, {
     duration: null,
     remoteIp: null,
     status: null,
     ts: null,
+    uri: null,
+  });
+  assert.deepEqual(caddyEntry('{"ts":1,"status":200,"duration":0.1}'), {
+    duration: 0.1,
+    remoteIp: null,
+    status: 200,
+    ts: 1,
     uri: null,
   });
 });
@@ -211,14 +220,18 @@ void test('dotOpen counts non-loopback :853 conns', async () => {
 void test('caddyLogSince gz-then-live order and ts filter', () => {
   const { ctx } = makeCtx({}, NOW);
   mkdirSync(ctx.caddyLogDir, { recursive: true });
-  const old = '{"ts":100,"uri":"/old"}\n{"ts":500,"uri":"/new"}\n';
-  const live = '{"ts":50,"uri":"/oldlive"}\n{"ts":600,"uri":"/newlive"}\n';
+  const old =
+    '{"ts":100,"request":{"remote_ip":"192.0.2.1","uri":"/old"}}\n' +
+    '{"ts":500,"request":{"remote_ip":"192.0.2.2","uri":"/new"}}\n';
+  const live =
+    '{"ts":50,"request":{"remote_ip":"192.0.2.3","uri":"/oldlive"}}\n' +
+    '{"ts":600,"request":{"remote_ip":"192.0.2.4","uri":"/newlive"}}\n';
   writeFileSync(join(ctx.caddyLogDir, 'access-2026-01.log.gz'), gzipSync(old));
   writeFileSync(join(ctx.caddyLogDir, 'access.log'), live);
   const lines = caddyLogSince(ctx, 400);
   assert.deepEqual(lines, [
-    '{"ts":500,"uri":"/new"}',
-    '{"ts":600,"uri":"/newlive"}',
+    '{"ts":500,"request":{"remote_ip":"192.0.2.2","uri":"/new"}}',
+    '{"ts":600,"request":{"remote_ip":"192.0.2.4","uri":"/newlive"}}',
   ]);
 });
 

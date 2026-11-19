@@ -403,18 +403,20 @@ export const caddyEntry = (line: string): CaddyEntry => {
   } catch {
     o = null;
   }
-  const e = (o !== null && typeof o === 'object' ? o : {}) as Record<
-    string,
-    unknown
-  >;
+  const obj = (v: unknown): Record<string, unknown> =>
+    v !== null && typeof v === 'object' && !Array.isArray(v)
+      ? (v as Record<string, unknown>)
+      : {};
+  const e = obj(o);
+  const request = obj(e['request']);
   const num = (v: unknown): number | null => (typeof v === 'number' ? v : null);
   const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
   return {
     duration: num(e['duration']),
-    remoteIp: str(e['remote_ip']),
+    remoteIp: str(request['remote_ip']),
     status: num(e['status']),
     ts: num(e['ts']),
-    uri: str(e['uri']),
+    uri: str(request['uri']),
   };
 };
 

@@ -1,3 +1,38 @@
+## [2026-11-19 13:33] [nxd] [main] Caddy access-log nested-fields fix — implemented, owner tests pending
+
+**Objective & Rationale**: Roadmap item before 5b-3: `caddyEntry` (`core/checks/probes.ts`) reads `remote_ip`/`uri` flat but the real log nests them under `request` → `details` DoH IDLE and `check` Other IPs = 0 since `6ece109`.
+
+**Implementation Plan Summary**:
+- Plan approved 2026-11-19 after 4 review rounds: [plan](file:///Users/markus/nxd/.agents/plans/2026-11-19-caddy-log-nested-fields.md); reports in `.agents/reports/plan-review-caddy-log-nested*.md`.
+- `caddyEntry` now reads `request.remote_ip`/`request.uri`; `ts`/`status`/`duration` stay top-level; no flat fallback.
+
+**Walkthrough Summary**:
+- Implemented the approved parsing change and rewrote the flat fixtures to the real nested log shape.
+- Updated the Caddy access-log Repo checklist line and the `probes.ts` KI row.
+- `npm run check` passed; independent change review found no issues.
+
+**Evidence**:
+- Verified: `fnm exec --using=.node-version -- npm run check` — tsc, eslint, prettier and 450/450 tests passed (command output).
+- Verified: verify-changes round 1 — no findings ([report](file:///Users/markus/nxd/.agents/reports/verification-findings.md)).
+- Unverified: real `mini` access-log shape and live `details` output — owner "Test it yourself" steps pending after deploy.
+
+**Current Status / TODOs**:
+- [x] Implement the approved plan (`.agents/plans/2026-11-19-caddy-log-nested-fields.md`)
+- [x] `npm run check` green
+- [x] Change review: round 1 no findings
+- [ ] Owner runs the plan's 2 "Test it yourself" steps on mini after deploy
+
+**Blockers**: None
+
+**Files Modified**: `core/checks/probes.ts`, `tests/core/checks/{probes,details}.test.ts`, `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/work-log.md` (this entry)
+**Plan**: `.agents/plans/2026-11-19-caddy-log-nested-fields.md`
+**Git Context**: main @ 777f0da (last pushed); uncommitted: this change set + this entry
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-19 12:26] [nxd] [main] 5b-2 public page + commands — done
 
 **Objective & Rationale**: Step 5b-2 of `docs/plans/decisions/2026-11-17-core-commands.md`: `build-public-page`, `public-page`, `public-stats` and `commands` convert to the typed core/commands shape, and hidden error #3 — file errors the bash runs without `set -e` tolerated now throw instead of printing success.

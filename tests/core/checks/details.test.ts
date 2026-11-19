@@ -23,11 +23,11 @@ void test('getDetails log window → typed rows', async () => {
   // the last DoH line's ts feeds lastTs
   writeFileSync(
     join(ctx.caddyLogDir, 'access.log'),
-    `{"ts":${NOW_SEC - 100},"remote_ip":"203.0.113.9","status":200,"uri":"/dns-abc123?dns=x","duration":0.01}\n` +
-      `{"ts":${NOW_SEC - 90},"remote_ip":"203.0.113.9","status":200,"uri":"/dns-abc123?dns=y","duration":0.02}\n` +
-      `{"ts":${NOW_SEC - 80},"remote_ip":"198.51.100.7","status":500,"uri":"/dns-abc123?dns=z","duration":0.03}\n` +
-      `{"ts":${NOW_SEC - 70},"remote_ip":"192.0.2.44","status":404,"uri":"/wp-login.php","duration":0.01}\n` +
-      `{"ts":${NOW_SEC - 60},"remote_ip":"127.0.0.1","status":200,"uri":"/dns-abc123?dns=local","duration":0.01}\n`,
+    `{"ts":${NOW_SEC - 100},"status":200,"duration":0.01,"request":{"remote_ip":"203.0.113.9","uri":"/dns-abc123?dns=x"}}\n` +
+      `{"ts":${NOW_SEC - 90},"status":200,"duration":0.02,"request":{"remote_ip":"203.0.113.9","uri":"/dns-abc123?dns=y"}}\n` +
+      `{"ts":${NOW_SEC - 80},"status":500,"duration":0.03,"request":{"remote_ip":"198.51.100.7","uri":"/dns-abc123?dns=z"}}\n` +
+      `{"ts":${NOW_SEC - 70},"status":404,"duration":0.01,"request":{"remote_ip":"192.0.2.44","uri":"/wp-login.php"}}\n` +
+      `{"ts":${NOW_SEC - 60},"status":200,"duration":0.01,"request":{"remote_ip":"127.0.0.1","uri":"/dns-abc123?dns=local"}}\n`,
   );
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
