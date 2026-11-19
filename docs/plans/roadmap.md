@@ -4,7 +4,7 @@ Status: active (2026-11-18). This file is the single source of truth for what to
 
 Collected from `pre-vps-backlog.md`, `ts-core.md`, `b2b-readiness.md` (all retired 2026-11-18 — git history) and the work-log open items of 2026-11-09. Scan sources: "first report" = `~/scan-reports/workarounds-2026-11-17-first.md`, "second report" = `.agents/reports/workarounds-core-commands-server.md` (git-ignored scratch, removed 2026-11-19 — each item's own text holds what is needed; decision reports gather fresh evidence from the code).
 
-**Model tags** (owner-set 2026-11-19): the default worker for every task — implementation steps and the smaller decisions in item 4 included — is **SWE-2 Flash Max**; reviews always run on **SWE-2 Max** via the `review` subagent profile; **Fusion** = Claude Opus 5.5 High + SWE-2 Flash Max sidekick, run in Devin Desktop. **Fusion** runs the decision reports that shape the data or the API (items 2–3), the final base check (4b) and the pre-move infra scan (item 7) — Fusion only writes its report to `.agents/reports/`, then a SWE-2 Flash Max session reviews it, moves it into place and commits.
+**Model tags** (owner-set 2026-11-19): the default worker for every task — implementation steps and the smaller decisions in item 4 included — is **SWE-2 Flash Max**; reviews always run on **SWE-2 Max** via the `review` subagent profile; **Fusion** = Claude Opus 5.5 High + SWE-2 Flash Max sidekick, run in Devin Desktop. **Fusion** runs the decision reports that shape the API (item 3), the final base check (4b) and the pre-move infra scan (item 7) — Fusion only writes its report to `.agents/reports/`, then a SWE-2 Flash Max session reviews it, moves it into place and commits.
 
 **How to run** — a decision item: `/decision-report docs/plans/roadmap.md item N`; with Fusion use `/decision-report draft docs/plans/roadmap.md item N` (report to `.agents/reports/`, no review, no commit), then a SWE-2 Flash Max session: `review .agents/reports/<file>, move it into place and commit`. An implementation step: `Plan from roadmap item N`.
 
@@ -22,13 +22,17 @@ Decision: `docs/plans/decisions/2026-11-17-core-commands.md` (option 2, widened 
 
 `collect-evidence` stays standalone (no core file); `deploy` is `server/deploy.ts`, not a core/commands pair.
 
-## 2. Data source decision: Lua vs SQLite vs JSON — then implement
+## 2. Data source: SQLite + generated Lua — then implement
 
-**Model: Fusion** for the decision report; implementation is SWE-2 Flash Max.
+**Model: SWE-2 Flash Max.**
 
-Decision report needed first, then its implementation. Covers the Lua data files edited by text surgery (first report D2): `users.ts`, `accounts.ts`, `limits.ts`, `debug.ts` each keep a parse side and a write side doing sed/grep-parity string surgery. Options: one shared typed Lua serializer/parser pair, or a real store (SQLite/JSON) generating the `.lua`. The scan calls this the most fragile seam in the codebase; it touches dnsdist's `load()` loader, the file-check watchlist, backups and tests. Folds the deferred "Lua data files → JSON for the API" item. Decide before API work. Input: the Phase 2 MSP model (sub-accounts vs customer labels — B2B section) is undecided; the chosen schema must not block either.
+Decision: `docs/plans/decisions/2026-11-19-data-source.md` (option 3, decided 2026-11-19 — B2B target: cheapest before any customer; Phase 2 sub-accounts/roles/change-history need relations and transactions). `node:sqlite` (root-only) holds the data; `users.lua`, `limits.lua`, `debug.lua` are generated for dnsdist inside the same transaction; `accounts.lua` goes away. Prerequisite: `node:sqlite` is still a release candidate — check it on mini first (`node --version`, `node -e "require('node:sqlite')"`; expect no warning — report "Could not be verified").
 
-Judge the options on: safety of concurrent writes (scripts and the API), what changes in dnsdist and in `core/`, migration steps and rollback, backup and restore, and how simple the result stays. Verify, do not assume: the server's Node version and `node:sqlite`'s stability on it (no npm runtime dependencies), whether `node:sqlite` prints a warning, and how dnsdist picks up regenerated Lua files. Inputs: `docs/plans/api-v1.md` (its SQLite login data — one database or two) and the node:sqlite watch condition in item 3 — the decision settles both.
+Implementation tasks, each its own Planned task:
+
+- **(a) store + write path** — schema (accounts, users, profiles, limits, debug expiries), import tool from the current Lua files, renderer producing the three `.lua` files. A generated `.lua` is validated before it replaces the old one and the replace is atomic (temp + rename) — dnsdist silently keeps old data on a failed load (`dnsdist.conf:27-30`). Locking via `BEGIN IMMEDIATE` + timeout. First run on mini is a dry run: byte-compare rendered output against the real files before anything is written.
+- **(b) readers, writers, backups** — the 18 `core/` readers and all writers move to the database; the Lua line-surgery code and `accounts.lua` are deleted. Backups gain a `sqlite.backup()` consistent snapshot and a new backup path; `restore-test` expectations change with it. The database lives outside `/opt/nxd/dns` (its `-wal`/`-shm` files must stay out of file-check) — `LIST_PATHS` and the watched paths change together. KI modules and the Repo checklist Lua-format coupling change in the same step.
+- **(c) docs** — owner docs (data model, recovery — Finnish).
 
 ## 3. Pi-hole access and backup-tool decisions
 
@@ -84,6 +88,8 @@ One `explain-project` round and one `test-me` round over the finished base, afte
 **Model: SWE-2 Flash Max.**
 
 Plan: `docs/plans/api-v1.md` — Node 26 + Fastify + TypeScript API (`api/`), Angular user app (`clients/user/`), SQLite for login data, phases 0–5, security checklist. Built and tested on the home server; stays closed (WireGuard/LAN) until the legal gates below are done. Open questions live in the plan (sign-in method, outgoing email, build host). "Admin app later" per the plan.
+
+Data-source notes (decision `docs/plans/decisions/2026-11-19-data-source.md`, option 3; owner questions 3–4 still open): the DNS data lives in its own root-only SQLite store, written only through `api-ctl.ts`; the login database stays separate and owned by the API user (open question 3, rec: yes — two databases). DNS-data changes show as file drift in `/opt/nxd/dns/data` — keep file-check watching for now and decide at API phase 4 whether to stop watching `data/` and log each write to `/var/lib/admin-audit/` instead (open question 4, rec: decide at phase 4).
 
 After API v1 (parked, recorded so nothing is lost — work-log 2026-11-09):
 

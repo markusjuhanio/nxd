@@ -1,3 +1,39 @@
+## [2026-11-19 16:12] [nxd] [main] Data-source decision recorded — SQLite + generated Lua (roadmap item 2)
+
+**Objective & Rationale**: Roadmap item 2's Fusion decision report (`.agents/reports/decision-data-source.md`) reviewed, moved to `docs/plans/decisions/2026-11-19-data-source.md` and committed with the roadmap update. Owner decided option 3: `node:sqlite` holds the DNS data, `users.lua`/`limits.lua`/`debug.lua` are generated for dnsdist — B2B target, cheapest before any customer, Phase 2 needs relations and transactions. Owner also required generated `.lua` files be validated before replacing the old one and written atomically (dnsdist silently keeps old data on a failed load); the report's option-3 text did not spell this out — recorded as an implementation requirement.
+
+**Implementation Plan Summary**:
+- None — docs-only decision record (Direct mode).
+
+**Walkthrough Summary**:
+- Spot-checked the report's load-bearing claims (`dnsdist.conf:24-31` silent keep-old, `:148-155` third-tick refresh, `fsx.ts:76-95` atomicRewrite, `conventions.md:107` stale "external" line) — all hold.
+- Coverage check the owner asked for: the report did not cover validation-before-replace or atomic write for option 3 — added as a decided requirement (decision doc, roadmap task a).
+- Recorded the decision (option 3 + reason) in the doc's "In short" and marked open question 1 decided; questions 2–4 left open.
+- Updated `docs/plans/roadmap.md`: item 2 links the decision with option-3 implementation tasks (a)–(c); item 6 got the two-databases and file-check notes; model-tag line narrowed to item 3.
+- Change review #1: 1 low finding (KI/checklist coupling belonged in task b) — fixed; #2: no findings.
+
+**Evidence**:
+- Verified: spot-checked report claims — `server/dnsdist/dnsdist.conf:24-31` (`load()`/`pcall` failure returns silently, old data kept), `:148-155` (`maintenance()` refreshes the four files every third tick), `core/runtime/fsx.ts:76-95` (`atomicRewrite` temp+rename keeping owner/mode), `docs/ki/conventions.md:107` (Lua readers called "external to the repo" though they are in `dnsdist.conf:32-47`).
+- Verified: change review — round 2 no findings (`.agents/reports/review-data-source-decision-r2.md`).
+- Unverified: the report's remaining claims were reviewed as a Fusion draft, not re-verified line by line. `node:sqlite` on mini is unchecked — recorded as a prerequisite in roadmap item 2.
+
+**Current Status / TODOs**:
+- [x] Review report, record owner decision (option 3 + reason + validate/atomic requirement), move into `docs/plans/decisions/`
+- [x] Roadmap item 2 implementation tasks + item 6 notes
+- [x] Change review (2 rounds, clean)
+- Continues as roadmap item 2 tasks (a)–(c), each its own Planned task; owner questions 2–4 in the decision doc stay open (notes in roadmap item 6).
+
+**Blockers**: None
+
+**Files Modified**: `docs/plans/decisions/2026-11-19-data-source.md` (new), `docs/plans/roadmap.md`, `docs/work-log.md` (this entry)
+**Plan**: None
+**Git Context**: this commit
+
+**Verification Status**: Reviewed (docs) - no open findings
+**Pushed**: With this commit
+**Deployed**: Not needed
+**Status**: Done
+
 ## [2026-11-19 15:17] [nxd] [main] core/commands split 5b-4 updaters — done
 
 **Objective & Rationale**: Roadmap step 5b-4: convert `ovh-dyn`, `update-caddy`, `sync-dnsdist-cert`, `safesearch-update` to the typed core/commands shape; folds `execCode` copies (update-caddy, sync-dnsdist-cert), `installAs` create-case (sync-dnsdist-cert → new `installOwned`), `sedValues` copy (update-check). `update-check` stays the last alias (shared with `check`) — the command migration is finished.
