@@ -1,3 +1,7 @@
+## [2026-11-19 17:25] [nxd] [main] sqlite store + data-import (roadmap 2a) — plan approved, not started
+
+Plan approved 2026-11-19 after 2 review rounds (5 findings r1 fixed, r2 clean): [plan](file:///Users/markus/nxd/.agents/plans/2026-11-19-sqlite-store.md); reports in `.agents/reports/plan-review-sqlite-store*.md`. Roadmap item 2 task (a) — `node:sqlite` store + write path + `data-import` command; prerequisite verified on mini (`v26.13.1`, no warning, owner 2026-11-19). Implementation starts in a new session.
+
 ## [2026-11-19 16:20] [nxd] [main] Data-source decision recorded — SQLite + generated Lua (roadmap item 2)
 
 **Objective & Rationale**: Roadmap item 2's Fusion decision report (`.agents/reports/decision-data-source.md`) reviewed, moved to `docs/plans/decisions/2026-11-19-data-source.md` and committed with the roadmap update. Owner decided option 3: `node:sqlite` holds the DNS data, `users.lua`/`limits.lua`/`debug.lua` are generated for dnsdist — B2B target, cheapest before any customer, Phase 2 needs relations and transactions. Owner also required generated `.lua` files be validated before replacing the old one and written atomically (dnsdist silently keeps old data on a failed load); the report's option-3 text did not spell this out — recorded as an implementation requirement.
