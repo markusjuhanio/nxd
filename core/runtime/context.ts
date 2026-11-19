@@ -22,6 +22,7 @@ export interface ServerContext {
   caddyOvhEnv: string;
   checkReset: string;
   configEnv: string;
+  dataDb: string;
   debugDir: string;
   debugLua: string;
   deployLog: string;
@@ -80,6 +81,7 @@ export const serverContext: ServerContext = {
   caddyOvhEnv: '/etc/caddy/ovh.env',
   checkReset: '/etc/check-reset',
   configEnv: '/opt/nxd/dns/config.env',
+  dataDb: '/var/lib/nxd/data.sqlite',
   debugDir: '/run/nxd-debug',
   debugLua: '/opt/nxd/dns/data/debug.lua',
   deployLog: '/var/log/nxd-deploy.log',

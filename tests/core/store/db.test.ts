@@ -1,0 +1,255 @@
+// Tests for core/store/db.ts — schema, WAL/permissions, the
+// BEGIN IMMEDIATE transaction wrapper, and the row replace/load round
+// trip. Real SQLite on temp paths; ':memory:' covers the no-files case.
+import assert from 'node:assert/strict';
+import { mkdtempSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+
+import type { StoreRows } from '../../../core/store/import.ts';
+
+import { NxdError } from '../../../core/runtime/errors.ts';
+import {
+  loadStoreRows,
+  openStore,
+  replaceStoreRows,
+  withStore,
+} from '../../../core/store/db.ts';
+import {
+  parseAccountRows,
+  parseDebugRows,
+  parseLimitRows,
+  parseProfileRows,
+} from '../../../core/store/import.ts';
+import { FIXTURE } from '../../helpers.ts';
+
+const ROWS: StoreRows = {
+  accounts: parseAccountRows(FIXTURE.accountsLua),
+  debug: parseDebugRows(FIXTURE.debugLua),
+  limits: parseLimitRows(FIXTURE.limitsLua),
+  profiles: parseProfileRows(FIXTURE.usersLua),
+};
+
+const tmpDb = (): string => {
+  return join(mkdtempSync(join(tmpdir(), 'nxd-db-')), 'data.sqlite');
+};
+
+void test('openStore creates schema, WAL and 600 files under a 700 dir', () => {
+  const path = tmpDb();
+  const db = openStore(path);
+  try {
+    const tables = db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
+      )
+      .all()
+      .map((r) => r.name);
+    assert.deepEqual(tables, [
+      'accounts',
+      'debug_expiries',
+      'limits',
+      'profiles',
+      'users',
+    ]);
+    const journal = db.prepare('PRAGMA journal_mode').get();
+    assert.equal(journal?.journal_mode, 'wal');
+    const fk = db.prepare('PRAGMA foreign_keys').get();
+    assert.equal(fk?.foreign_keys, 1);
+  } finally {
+    db.close();
+  }
+  assert.equal(statSync(dirname(path)).mode & 0o777, 0o700);
+  assert.equal(statSync(path).mode & 0o777, 0o600);
+});
+
+void test("openStore(':memory:') touches no filesystem", () => {
+  const db = openStore(':memory:');
+  try {
+    const loc = db.prepare('PRAGMA database_list').all() as {
+      file: string;
+    }[];
+    assert.equal(loc[0]?.file, '');
+  } finally {
+    db.close();
+  }
+});
+
+void test('withStore commits on success and rolls back on throw', async () => {
+  const path = tmpDb();
+  const db = openStore(path);
+  try {
+    await withStore(db, (d) => {
+      replaceStoreRows(d, ROWS);
+    });
+    // visible from a second connection → really committed
+    const db2 = openStore(path);
+    try {
+      const rows = loadStoreRows(db2);
+      assert.equal(rows.profiles.length, 4);
+      assert.equal(rows.accounts.length, 2);
+      assert.equal(rows.limits.length, 4);
+      assert.equal(rows.debug.length, 1);
+    } finally {
+      db2.close();
+    }
+    await assert.rejects(
+      withStore(db, (d) => {
+        replaceStoreRows(d, {
+          accounts: [],
+          debug: [],
+          limits: [{ key: 'x', value: '1' }],
+          profiles: [],
+        });
+        throw new Error('boom');
+      }),
+      /boom/,
+    );
+    assert.equal(loadStoreRows(db).limits.length, 4);
+  } finally {
+    db.close();
+  }
+});
+
+void test('withStore maps SQLITE_BUSY to a clean NxdError', async () => {
+  const path = tmpDb();
+  const holder = openStore(path);
+  const waiter = openStore(path, { timeout: 100 });
+  try {
+    holder.exec('BEGIN IMMEDIATE');
+    await assert.rejects(
+      withStore(waiter, () => 'never'),
+      (err: unknown) => {
+        assert.ok(err instanceof NxdError);
+        assert.match(err.message, /busy/);
+        return true;
+      },
+    );
+    holder.exec('ROLLBACK');
+    // lock released → the same call succeeds
+    assert.equal(await withStore(waiter, () => 'ok'), 'ok');
+  } finally {
+    holder.close();
+    waiter.close();
+  }
+});
+
+void test('replaceStoreRows derives users and rejects inconsistent acct', () => {
+  const db = openStore(':memory:');
+  try {
+    assert.throws(() => {
+      replaceStoreRows(db, {
+        accounts: [],
+        debug: [],
+        limits: [],
+        profiles: [
+          {
+            acct: 'a1',
+            dl: 'd',
+            ecs: '',
+            path: '/p',
+            profile: 'p1',
+            sni: 's',
+            statsOff: false,
+            user: 'u1',
+          },
+          {
+            acct: 'a2',
+            dl: 'd',
+            ecs: '',
+            path: '/p',
+            profile: 'p2',
+            sni: 's',
+            statsOff: false,
+            user: 'u1',
+          },
+        ],
+      });
+    }, /inconsistent acct/);
+    // consistent rows derive one users row per user
+    replaceStoreRows(db, ROWS);
+    const users = db
+      .prepare('SELECT user, acct FROM users ORDER BY user')
+      .all()
+      .map((r) => ({ acct: String(r.acct), user: String(r.user) }));
+    assert.deepEqual(users, [
+      { acct: 'a1x', user: 'a1x_liisa' },
+      { acct: 'a1x', user: 'a1x_matti' },
+      { acct: 'b2y', user: 'b2y_anna' },
+    ]);
+    // stats_off round-trips as a boolean
+    const stats = db
+      .prepare('SELECT stats_off FROM profiles WHERE user = ?')
+      .all('a1x_matti')
+      .map((r) => ({ stats_off: Number(r.stats_off) }));
+    assert.deepEqual(stats, [{ stats_off: 1 }]);
+    // foreign keys are enforced
+    assert.throws(() =>
+      db
+        .prepare(
+          'INSERT INTO profiles (user, profile, dl, path, sni, ecs, acct, stats_off) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        )
+        .run('ghost', 'p', 'd', '/p', 's', '', 'a', 0),
+    );
+  } finally {
+    db.close();
+  }
+});
+
+void test('loadStoreRows preserves file order and debug duplicates', () => {
+  const db = openStore(':memory:');
+  try {
+    replaceStoreRows(db, {
+      accounts: [],
+      debug: [
+        { epoch: '100', user: 'u_b' },
+        { epoch: '200', user: 'u_a' },
+        { epoch: '100', user: 'u_b' }, // duplicate kept
+      ],
+      limits: [
+        { key: 'z_user', value: '1' },
+        { key: '@acct', value: '007' }, // leading zeros survive
+      ],
+      profiles: [
+        {
+          acct: 'a',
+          dl: 'd2',
+          ecs: '',
+          path: '/p2',
+          profile: 'second',
+          sni: 's2',
+          statsOff: true,
+          user: 'u1',
+        },
+        {
+          acct: 'a',
+          dl: 'd1',
+          ecs: '',
+          path: '/p1',
+          profile: 'first',
+          sni: 's1',
+          statsOff: false,
+          user: 'u1',
+        },
+      ],
+    });
+    const rows = loadStoreRows(db);
+    assert.deepEqual(rows.debug, [
+      { epoch: '100', user: 'u_b' },
+      { epoch: '200', user: 'u_a' },
+      { epoch: '100', user: 'u_b' },
+    ]);
+    assert.deepEqual(rows.limits, [
+      { key: '@acct', value: '007' },
+      { key: 'z_user', value: '1' },
+    ]);
+    assert.deepEqual(
+      rows.profiles.map((p) => p.profile),
+      ['second', 'first'],
+    );
+    assert.equal(rows.profiles[0]?.statsOff, true);
+    assert.equal(rows.profiles[1]?.statsOff, false);
+  } finally {
+    db.close();
+  }
+});

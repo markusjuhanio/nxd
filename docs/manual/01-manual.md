@@ -194,6 +194,7 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 | `public-page on\|off` | julkaisee julkisen sivun tai poistaa sen näkyvistä |
 | `sudo backup-infra` | käsin otettava varmuuskopio kotikansioon, salattu salasanalla (gpg) |
 | `commands` | listaa kaikki komennot |
+| `data-import [apply]` | tuo data-tiedostot SQLite-tietokantaan ja generoi dnsdistin `.lua`-tiedostot uudelleen (ilman `apply` vain vertailu) |
 
 ### Valvonta
 

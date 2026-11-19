@@ -446,6 +446,7 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     caddyOvhEnv: join(dir, 'caddy-ovh.env'),
     checkReset: join(dir, 'check-reset'),
     configEnv: join(dir, 'config.env'),
+    dataDb: join(dir, 'data.sqlite'),
     debugDir: join(dir, 'debug'),
     debugLua: join(dir, 'debug.lua'),
     deployLog: join(dir, 'nxd-deploy.log'),
@@ -549,6 +550,16 @@ export const FIXTURE = {
   a1x_liisa = 100,
   ["@a1x"] = 500,
   _ip = 50,
+  b2y_anna = 0,
+}
+`,
+  // The same entries in the canonical render order (renderLimitsLua
+  // sorts C-locale) — what the real limits.lua looks like after every
+  // rate-limit write.
+  limitsSortedLua: `return {
+  ["@a1x"] = 500,
+  _ip = 50,
+  a1x_liisa = 100,
   b2y_anna = 0,
 }
 `,

@@ -1,0 +1,228 @@
+// core/store/db.ts — the SQLite store for the DNS business data
+// (roadmap item 2 task a, decision
+// docs/plans/decisions/2026-11-19-data-source.md). openStore creates the
+// data dir (700), opens the database WAL + foreign keys with a busy
+// timeout, applies the schema and locks the files to 600 — ':memory:'
+// skips every filesystem touch so the data-import dry run exercises the
+// whole pipeline with zero writes. withStore wraps a callback in
+// BEGIN IMMEDIATE … COMMIT/ROLLBACK: the cross-process write lock the
+// Lua-file writers never had. Busy errors surface as a clean NxdError.
+import { chmodSync, existsSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+import type { StoreRows } from './import.ts';
+
+import { NxdError } from '../runtime/errors.ts';
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS accounts (
+  seq INTEGER PRIMARY KEY,
+  id TEXT NOT NULL,
+  contact TEXT NOT NULL,
+  max_users TEXT NOT NULL,
+  max_profiles TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS accounts_id ON accounts (id);
+CREATE TABLE IF NOT EXISTS users (
+  user TEXT PRIMARY KEY,
+  acct TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS profiles (
+  seq INTEGER PRIMARY KEY,
+  user TEXT NOT NULL REFERENCES users (user),
+  profile TEXT NOT NULL,
+  dl TEXT NOT NULL,
+  path TEXT NOT NULL,
+  sni TEXT NOT NULL,
+  ecs TEXT NOT NULL,
+  acct TEXT NOT NULL,
+  stats_off INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS profiles_user_profile ON profiles (user, profile);
+CREATE TABLE IF NOT EXISTS limits (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS debug_expiries (
+  seq INTEGER PRIMARY KEY,
+  user TEXT NOT NULL,
+  epoch TEXT NOT NULL
+);
+`;
+
+const BUSY_TIMEOUT_MS = 5000;
+const SQLITE_BUSY = 5;
+
+export const openStore = (
+  path: string,
+  opts?: { timeout?: number },
+): DatabaseSync => {
+  const memory = path === ':memory:';
+  if (!memory) {
+    const dir = dirname(path);
+    mkdirSync(dir, { mode: 0o700, recursive: true });
+    chmodSync(dir, 0o700);
+  }
+  const db = new DatabaseSync(path, {
+    timeout: opts?.timeout ?? BUSY_TIMEOUT_MS,
+  });
+  db.exec('PRAGMA journal_mode=WAL');
+  db.exec('PRAGMA foreign_keys=ON');
+  db.exec(SCHEMA);
+  if (!memory) {
+    // SQLite creates the db and its -wal/-shm side files 0644 & ~umask;
+    // the store is root-only business data → 600 on all of them.
+    for (const suffix of ['', '-shm', '-wal']) {
+      const p = `${path}${suffix}`;
+      if (existsSync(p)) {
+        chmodSync(p, 0o600);
+      }
+    }
+  }
+  return db;
+};
+
+const isBusy = (err: unknown): boolean => {
+  if (!(err instanceof Error)) {
+    return false;
+  }
+  const code = (err as { errcode?: unknown }).errcode;
+  return typeof code === 'number' && (code & 0xff) === SQLITE_BUSY;
+};
+
+export const withStore = async <T>(
+  db: DatabaseSync,
+  fn: (db: DatabaseSync) => T | Promise<T>,
+): Promise<T> => {
+  try {
+    db.exec('BEGIN IMMEDIATE');
+    const out = await fn(db);
+    db.exec('COMMIT');
+    return out;
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      /* already rolled back */
+    }
+    if (isBusy(err)) {
+      throw new NxdError('failed', 'data store is busy, try again');
+    }
+    throw err;
+  }
+};
+
+const txt = (v: unknown): string => {
+  if (typeof v !== 'string') {
+    throw new NxdError('failed', 'store returned a non-text value');
+  }
+  return v;
+};
+
+const num = (v: unknown): number => {
+  if (typeof v !== 'number') {
+    throw new NxdError('failed', 'store returned a non-number value');
+  }
+  return v;
+};
+
+// Replace the whole store content with the imported row sets (the import
+// tool's only write shape so far). users is derived from the profile
+// rows: every row of a user must agree on acct, else the file was
+// hand-edited inconsistently and the import stops.
+export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
+  const acctByUser = new Map<string, string>();
+  for (const p of rows.profiles) {
+    const prev = acctByUser.get(p.user);
+    if (prev !== undefined && prev !== p.acct) {
+      throw new NxdError(
+        'invalid',
+        `user ${p.user} has inconsistent acct across profiles`,
+      );
+    }
+    acctByUser.set(p.user, p.acct);
+  }
+  db.exec(
+    'DELETE FROM profiles; DELETE FROM users; DELETE FROM accounts; ' +
+      'DELETE FROM limits; DELETE FROM debug_expiries;',
+  );
+  const insAcct = db.prepare(
+    'INSERT INTO accounts (id, contact, max_users, max_profiles) VALUES (?, ?, ?, ?)',
+  );
+  for (const a of rows.accounts) {
+    insAcct.run(a.id, a.contact, a.maxUsers, a.maxProfiles);
+  }
+  const insUser = db.prepare('INSERT INTO users (user, acct) VALUES (?, ?)');
+  for (const [user, acct] of acctByUser) {
+    insUser.run(user, acct);
+  }
+  const insProf = db.prepare(
+    'INSERT INTO profiles (user, profile, dl, path, sni, ecs, acct, stats_off) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  );
+  for (const p of rows.profiles) {
+    insProf.run(
+      p.user,
+      p.profile,
+      p.dl,
+      p.path,
+      p.sni,
+      p.ecs,
+      p.acct,
+      p.statsOff ? 1 : 0,
+    );
+  }
+  const insLim = db.prepare('INSERT INTO limits (key, value) VALUES (?, ?)');
+  for (const l of rows.limits) {
+    insLim.run(l.key, l.value);
+  }
+  const insDbg = db.prepare(
+    'INSERT INTO debug_expiries (user, epoch) VALUES (?, ?)',
+  );
+  for (const d of rows.debug) {
+    insDbg.run(d.user, d.epoch);
+  }
+};
+
+// Read the store back as the same row sets the parsers produce — seq
+// order for the file-ordered tables, key order for limits (the renderer
+// sorts anyway; this keeps the validation compare deterministic).
+export const loadStoreRows = (db: DatabaseSync): StoreRows => {
+  const accounts = db
+    .prepare(
+      'SELECT id, contact, max_users, max_profiles FROM accounts ORDER BY seq',
+    )
+    .all()
+    .map((r) => ({
+      contact: txt(r.contact),
+      id: txt(r.id),
+      maxProfiles: txt(r.max_profiles),
+      maxUsers: txt(r.max_users),
+    }));
+  const debug = db
+    .prepare('SELECT user, epoch FROM debug_expiries ORDER BY seq')
+    .all()
+    .map((r) => ({ epoch: txt(r.epoch), user: txt(r.user) }));
+  const limits = db
+    .prepare('SELECT key, value FROM limits ORDER BY key')
+    .all()
+    .map((r) => ({ key: txt(r.key), value: txt(r.value) }));
+  const profiles = db
+    .prepare(
+      'SELECT user, profile, dl, path, sni, ecs, acct, stats_off ' +
+        'FROM profiles ORDER BY seq',
+    )
+    .all()
+    .map((r) => ({
+      acct: txt(r.acct),
+      dl: txt(r.dl),
+      ecs: txt(r.ecs),
+      path: txt(r.path),
+      profile: txt(r.profile),
+      sni: txt(r.sni),
+      statsOff: num(r.stats_off) === 1,
+      user: txt(r.user),
+    }));
+  return { accounts, debug, limits, profiles };
+};

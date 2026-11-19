@@ -24,6 +24,11 @@ related_files:
   - core/checks/since.ts
   - commands/system/commands.ts
   - core/system/commands.ts
+  - commands/system/data-import.ts
+  - core/store/db.ts
+  - core/store/import.ts
+  - core/store/render.ts
+  - core/store/publish.ts
   - commands/users/usage.ts
   - core/dnsdist/usage.ts
   - commands/users/set-stats.ts
@@ -192,6 +197,7 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 - `backup-infra`: Generate symmetric `gpg` encrypted backup archive to home directory; a manual run records `TS=` in `/var/lib/admin-audit/manual-backup.status` (the `auto` path used by `backup-disk` does not). A failed teleporter export no longer hides: the archive is still written but the run exits 1 after a `teleporter failed: export it from the web UI` stderr warning — `auto` also prints a `teleporter: missing` stdout marker that `backup-disk` records as `TELEPORTER=missing` in `backup.status`, a manual run records it in `manual-backup.status`.
 - `reset-logs`: Reset the `check`/`details` reporting-window counters (writes the epoch to `/etc/check-reset`); logs are not deleted.
 - `commands`: List all available administrative CLI commands.
+- `data-import [apply]`: Import the four Lua data files (`users.lua`, `accounts.lua`, `limits.lua`, `debug.lua`) into the SQLite store `/var/lib/nxd/data.sqlite` and regenerate the three dnsdist files. No args = dry run: parses strictly, renders in memory and reports `identical`/`different` per file plus the account count — writes nothing. `apply` writes the database (root-only, mode 600) and replaces only the files whose bytes changed (existing files keep owner/mode; missing files are created 640 root:_dnsdist). Every generated file is validated by strict re-parse + record compare before anything is written; a non-canonical file stops the import naming the line.
 
 ## Daily query stats
 

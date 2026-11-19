@@ -27,6 +27,8 @@ related_files:
   - commands/users/del-domain.ts
   - commands/users/del-account.ts
   - commands/users/show-domains.ts
+  - commands/system/data-import.ts
+  - core/store/db.ts
 ---
 
 # Data Model, Profiles & Filtering Mechanics
@@ -40,6 +42,8 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 | **Account** | Alphanumeric string without underscores (e.g. `a3f9c1`). Billing/household container. | 5 users, 20 profiles, 150 qps aggregate pool. | `data/accounts.lua` |
 | **User** | `<account>_<name>` (underscore is strict reserved system delimiter). | 50 qps per individual profile (`nxd_public` higher: all public users share each profile; the cap isolates public load from private profiles). | `data/users.lua`, `data/limits.lua` |
 | **Profile** | Policy name attached to User (`default`, `ads`, `security`, `kids`, `none`). | Inherits user profile QPS & account pool QPS. | `data/users.lua` |
+
+Storage note (roadmap item 2 task a, 2026-11-19): the four business-data files under `data/` (`users.lua`, `accounts.lua`, `limits.lua`, `debug.lua`) are imported into the root-only SQLite store `/var/lib/nxd/data.sqlite` by `data-import` (`core/store/`); `users.lua`, `limits.lua` and `debug.lua` are regenerated from the store for dnsdist while `accounts.lua` has no renderer and goes away in task (b). `safesearch.lua` is cron-generated and stays outside the store. Until then the Lua files remain the runtime format — all existing readers/writers are unchanged.
 
 ### Invariants & Validation Constraints
 - `DELIMITER_RULE`: Underscores (`_`) are strictly reserved as system delimiters between account and user identifiers. Account names and user names must NEVER contain underscores.

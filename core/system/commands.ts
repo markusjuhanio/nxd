@@ -98,4 +98,6 @@ SYSTEM
    sync the repo to the server (status: differences, dry-run: preview, commit: roll back)
  commands
    this list
+ data-import [apply]
+   import the data files into sqlite (dry run unless apply)
 `;
