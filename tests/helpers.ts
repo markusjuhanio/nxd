@@ -62,7 +62,14 @@ export interface SpawnCall {
 export type SpawnHandler = (
   argv: string[],
   stdinText: string,
-) => { code?: number; stderr?: string; stdout?: string } | undefined;
+) =>
+  | {
+      code?: number;
+      signal?: NodeJS.Signals;
+      stderr?: string;
+      stdout?: string;
+    }
+  | undefined;
 
 export const makeRunner = (
   handlers: Partial<Record<string, SpawnHandler>>,
@@ -88,7 +95,10 @@ export const makeRunner = (
           if (res.stderr !== undefined && res.stderr !== '') {
             child.stderr.write(res.stderr);
           }
-          child.exit(res.code ?? 0);
+          child.exit(
+            res.code ?? (res.signal === undefined ? 0 : null),
+            res.signal ?? null,
+          );
         };
         // stdio[0] 'pipe' means the parent feeds stdin (pipe() stages);
         // 'ignore'/'inherit' see immediate EOF like /dev/null.
@@ -576,6 +586,69 @@ export const piholeHandler = (opts: {
 // a missing key answers '' like an empty lookup.
 export const digHandler = (answers: Record<string, string>): SpawnHandler => {
   return (argv) => ({ stdout: answers[`${argv.at(-2)} ${argv.at(-1)}`] ?? '' });
+};
+
+// A full-pass restore-test fixture: files.tgz + a zip in the outer root,
+// every need_dir/need_file path and one cert leaf inside rootfs (shared by
+// the core and command restore tests).
+export const makeBackupFixture = (root: string, rootfs: string): void => {
+  mkdirSync(root, { recursive: true });
+  mkdirSync(rootfs, { recursive: true });
+  writeFileSync(join(root, 'files.tgz'), 'tgz');
+  writeFileSync(join(root, 'teleporter-2026.zip'), 'zip');
+  mkdirSync(join(root, 'state'), { recursive: true });
+  for (const f of ['packages.txt', 'versions.txt', 'hostname.txt', 'ufw.txt']) {
+    writeFileSync(join(root, 'state', f), 'x');
+  }
+  for (const d of [
+    'etc',
+    'opt',
+    'srv',
+    'usr/local',
+    'var/lib/caddy',
+    'var/lib/admin-audit',
+    'home/markus',
+    'opt/nxd/dns/data',
+    'etc/caddy',
+    'etc/pihole',
+    'etc/dnsdist',
+    'etc/unbound',
+    'etc/systemd/system',
+    'etc/ufw',
+    'etc/cron.d',
+    'etc/ssh',
+    'etc/NetworkManager/system-connections',
+    'home/markus/configs',
+    'home/markus/.ssh',
+    'var/spool/cron/crontabs',
+    'etc/apt/apt.conf.d/20auto-upgrades',
+    'etc/apt/sources.list.d',
+    'etc/apt/preferences.d',
+    'etc/apt/keyrings',
+    'etc/dnsdist/tls',
+    'usr/local/bin',
+    'usr/local/sbin',
+    'srv/profile',
+  ]) {
+    mkdirSync(join(rootfs, d), { recursive: true });
+  }
+  for (const f of [
+    'opt/nxd/dns/data/users.lua',
+    'opt/nxd/dns/data/limits.lua',
+    'opt/nxd/dns/backup-recipient.txt',
+    'etc/caddy/Caddyfile',
+    'etc/dnsdist/dnsdist.conf',
+    'etc/ufw/before.rules',
+    'etc/cron.d/nxd',
+    'etc/resolv.conf',
+    'var/spool/cron/crontabs/root',
+  ]) {
+    writeFileSync(join(rootfs, f), 'x');
+  }
+  mkdirSync(
+    join(rootfs, 'var/lib/caddy/.local/share/caddy/certificates/ca1/leaf1'),
+    { recursive: true },
+  );
 };
 
 // ---------- shared command fixtures (S13a: users commands live in core/) ----------

@@ -79,7 +79,12 @@ export interface IpRow extends CountRow {
 }
 
 export interface DetailsData {
-  backup: { count: string; free: string; ts: number } | null;
+  backup: {
+    count: string;
+    free: string;
+    teleporterMissing: boolean;
+    ts: number;
+  } | null;
   cert: { dot: number | null; main: number | null };
   dirs: { path: string; size: number }[];
   disk: { size: number; used: number };
@@ -98,7 +103,7 @@ export interface DetailsData {
   hostname: string;
   limits: RatelimitStats;
   lvl: 'BAD' | 'IDLE' | 'OK' | 'WARN';
-  manualBackup: { ts: number } | null;
+  manualBackup: { teleporterMissing: boolean; ts: number } | null;
   mem: { swapMb: number | null; totalMb: number; usedMb: number };
   nowMs: number;
   other: {

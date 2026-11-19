@@ -104,6 +104,8 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 
 A successful manual run also writes `TS=<epoch>` to `/var/lib/admin-audit/manual-backup.status`; the `auto` path does not. `check` warns `manual-backup` when the recorded run is over 14 days old or the file is missing (see KI-SERVER-05).
 
+A failed teleporter export does not abort the backup: `backup-infra` still writes the archive but exits 1. `backup-disk` continues its post-steps and records `TELEPORTER=missing` in `backup.status`, a manual run records the same key in `manual-backup.status`; `check` warns `teleporter` and both `check`/`details` flag the rows ` · teleporter missing` (see KI-SERVER-05).
+
 The file list in `backup-infra.ts` (`LIST_PATHS`) includes the apt repo config — `etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings` — so a restore can reinstall dnsdist (and Node) without fetching keys by hand; older backups lack these dirs.
 
 ### Storage Isolation Security Model

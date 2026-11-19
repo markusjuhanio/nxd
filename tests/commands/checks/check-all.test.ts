@@ -155,3 +155,39 @@ void test('check-all admin-log row follows rsyslog is-active', async () => {
   assert.match(text2, /Admin log +· rsyslog failed/);
   assert.match(text2.split('\n')[0], /admin-log/);
 });
+
+// decision 2026-11-17 option b: TELEPORTER=missing warns 'teleporter'
+// in the header and appends ' · teleporter missing' last on the
+// Backup/Manual rows (after · LATE when present).
+void test('check-all teleporter-missing rows', async () => {
+  const { ctx } = fixtureCtx();
+  mkdirSync(ctx.adminAuditDir, { recursive: true });
+  const nowSec = Math.floor(NOW / 1000);
+  // stale enough for · LATE so the suffix order is pinned too
+  writeFileSync(
+    join(ctx.adminAuditDir, 'backup.status'),
+    `TS=${nowSec - 37 * 3600}\nCOUNT=1\nFREE=9G\nTELEPORTER=missing\n`,
+  );
+  writeFileSync(
+    join(ctx.adminAuditDir, 'manual-backup.status'),
+    `TS=${nowSec - 15 * 86400}\nTELEPORTER=missing\n`,
+  );
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: digHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.piholeFtl]: () => ({ stdout: '' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  ctx.updateFetch = okFetch;
+  const { io, out } = makeIo();
+  await runMain(main, ctx, [], io);
+  const text = outText(out);
+  assert.match(text.split('\n')[0], /network CHECK [^\n]*teleporter/);
+  assert.match(
+    text,
+    /^ +Backup +· \d+h ago · 1 copy · LATE · teleporter missing$/m,
+  );
+  assert.match(text, /^ +Manual +· \d+d ago · LATE · teleporter missing$/m);
+});

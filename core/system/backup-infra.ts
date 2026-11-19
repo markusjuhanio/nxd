@@ -2,10 +2,14 @@
 // fixed file list into a workdir (state/* + files.tgz + the pihole
 // teleporter zip), then encrypt the workdir into a tarball. `auto`
 // (spawned by backup-disk.ts) age-encrypts to
-// <backupMountDir>/infra/infra-backup-<D>.tgz.age; any other call
+// <backupMountDir>/infra/infra-backup-<D>.tgz.age; `manual`
 // gpg-encrypts to <backupOutDir>/infra-backup-<D>.tgz.gpg — the
 // passphrase is asked at gpg's own /dev/tty prompt while stdin carries
 // the tar stream — and records manual-backup.status for `check`.
+// A failed teleporter export no longer hides: the run returns
+// teleporterMissing, the command prints the marker backup-disk reads
+// back, and a manual run records TELEPORTER=missing in
+// manual-backup.status (decision 2026-11-17 option b).
 import {
   existsSync,
   mkdirSync,
@@ -16,14 +20,24 @@ import {
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { Io } from '../runtime/cli.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { localYmd } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
+import { NxdError } from '../runtime/errors.ts';
 import { pipe, run } from '../runtime/exec.ts';
 import { atomicWrite } from '../runtime/fsx.ts';
 import { trapSignals } from '../runtime/signals.ts';
+
+// The stdout marker line commands/system/backup-infra.ts prints in `auto`
+// mode when the teleporter export failed; core/system/backup-disk.ts reads
+// it back from the child's stdout (Repo checklist coupling).
+export const TELEPORTER_MISSING = 'teleporter: missing';
+
+export interface BackupInfraResult {
+  out: string; // the written archive path — the command's `backup:` line
+  teleporterMissing: boolean;
+}
 
 // backup-infra.sh:23-31 — the backup path table, verbatim order
 const LIST_PATHS = [
@@ -101,11 +115,12 @@ const head1 = (s: string): string => {
 
 // backup-infra.sh:9-20 — the state/* writers in bash order. dir is the
 // mktemp workdir (bash cd'd into it); state/ is created inside it.
+// Returns the teleporter flag — the command turns it into the stderr line
+// backup-infra.sh:20 printed here.
 export const collectState = async (
   ctx: ServerContext,
   dir: string,
-  io: Io,
-): Promise<void> => {
+): Promise<boolean> => {
   const stateDir = join(dir, 'state');
   mkdirSync(stateDir, { recursive: true });
   // `cmd > state/<name> [2>/dev/null] [|| true]`: stdout lands in the
@@ -176,16 +191,14 @@ export const collectState = async (
     stderr: 'ignore',
     stdout: 'ignore',
   });
-  if (tel.code !== 0) {
-    io.err.write('teleporter failed: export it from the web UI\n');
-  }
+  return tel.code !== 0;
 };
 
 export const backupInfra = async (
   ctx: ServerContext,
-  args: string[],
-  io: Io,
-): Promise<number> => {
+  mode: 'auto' | 'manual',
+  opts: { onTeleporterMissing?: () => void } = {},
+): Promise<BackupInfraResult> => {
   const nowMs = ctx.nowMs ?? Date.now();
   const d = localYmd(nowMs);
   const w = mkdtempSync(join(tmpdir(), 'backup-infra-'));
@@ -194,7 +207,13 @@ export const backupInfra = async (
   };
   const unhook = trapSignals(cleanup);
   try {
-    await collectState(ctx, w, io);
+    const teleporterMissing = await collectState(ctx, w);
+    // backup-infra.sh:20's stderr line fired here, before the mount and
+    // encrypt steps — the hook keeps that timing so a later throw still
+    // leaves the diagnostic in the run's journal
+    if (teleporterMissing) {
+      opts.onTeleporterMissing?.();
+    }
     const list = infraList(ctx.backupRoot);
     // backup-infra.sh:34-37
     await run(
@@ -209,15 +228,14 @@ export const backupInfra = async (
       ],
       { runner: ctx.runner },
     );
-    if (args[0] === 'auto') {
+    if (mode === 'auto') {
       // backup-infra.sh:40-43
       const mp = await run([bin.mountpoint, '-q', ctx.backupMountDir], {
         allowFail: true,
         runner: ctx.runner,
       });
       if (mp.code !== 0) {
-        io.err.write('backup disk not mounted\n');
-        return 1;
+        throw new NxdError('failed', 'backup disk not mounted');
       }
       mkdirSync(join(ctx.backupMountDir, 'infra'), { recursive: true });
       const out = join(
@@ -237,8 +255,7 @@ export const backupInfra = async (
           runner: ctx.runner,
         },
       );
-      io.out.write(`backup: ${out}\n`);
-      return 0;
+      return { out, teleporterMissing };
     }
     // backup-infra.sh:44-48 — the manual gpg path
     const out = join(ctx.backupOutDir, `infra-backup-${d}.tgz.gpg`);
@@ -266,11 +283,10 @@ export const backupInfra = async (
     await run([bin.chown, 'markus:', out], { runner: ctx.runner });
     atomicWrite(
       join(ctx.adminAuditDir, 'manual-backup.status'),
-      `TS=${Math.floor(nowMs / 1000)}\n`,
+      `TS=${Math.floor(nowMs / 1000)}\n${teleporterMissing ? 'TELEPORTER=missing\n' : ''}`,
       0o644,
     );
-    io.out.write(`backup: ${out}\n`);
-    return 0;
+    return { out, teleporterMissing };
   } finally {
     unhook();
     cleanup();

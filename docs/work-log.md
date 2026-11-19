@@ -1,3 +1,32 @@
+## [2026-11-19 13:05] [nxd] [main] 5b-1 backups + restore — implemented, awaiting verify-changes (`.agents/plans/2026-11-19-s5b1-backups-restore.md`)
+
+**Objective & Rationale**: Step 5b-1 of `docs/plans/decisions/2026-11-17-core-commands.md`: `backup-infra`, `backup-disk` and `restore-test` convert to the typed core/commands shape, and a failed Pi-hole teleporter export is surfaced instead of swallowed (`teleporter: missing` marker → `TELEPORTER=missing` status line → `teleporter` warn + ` · teleporter missing` row suffix).
+
+**Implementation Plan Summary**:
+- `backupInfra(ctx, mode)` → `{out, teleporterMissing}` (+`TELEPORTER_MISSING`, `collectState` returns the flag); `backupDisk(ctx)` → `{child, childOutput, dfLine, errLine, kind}`; `restoreTest`/`checkTree` renamed to `testRestore`/`checkRestoreTree` returning `RestoreOutcome`/`{items,pass,fail}`.
+- `execCode` widened to `{code, signal}`; `backupStatus`/`manualBackupStatus` read the optional `TELEPORTER=missing` line; commands own args/rendering/exit mapping.
+- Tests: 3 core files rewritten for typed results, 3 new `runMain` command tests pinning exact output; `tests/helpers.ts` gained `signal:` on `SpawnHandler` + `makeBackupFixture`; delegation pairs 13→10.
+
+**Evidence**:
+- Verified: `npm run check` — 434/434 tests, tsc/eslint/prettier clean (command output).
+- Verified: `trim-stats` already conforms (arg-mapping wrapper over `trimStats`) — untouched.
+
+**Current Status / TODOs**:
+- [x] Implementation per approved plan; `npm run check` green
+- [x] KI sync (`conventions.md` new Repo checklist line, `01-shared-core`, server `04`/`05`/`06`) + owner docs (`03-troubleshooting` warn row, `05-recovery` Seuranta)
+- [x] verify-changes: 3 rounds — #1 (1 low, `onTeleporterMissing` hook, fixed), #2 (1 low, stale `backup-infra.ts:242` cite → `:249`, fixed), #3 no findings (`.agents/reports/verification-findings.md`); `npm run check` re-run green after fixes
+- [ ] HANDOFF → owner commit approval → push → owner deploy + plan's "Test it yourself" steps (1 `before commit` + 9 `after push`)
+- [ ] Finalize marks (decision doc, roadmap) after owner verification
+
+**Blockers**: None
+
+**Plan**: `.agents/plans/2026-11-19-s5b1-backups-restore.md`
+**Git Context**: main @ 6ece109; all changes uncommitted
+**Verification Status**: verify-changes clean (round 3: no findings)
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-18 23:29] [nxd] [main] core/commands split step 5a: checks commands typed
 
 **Objective & Rationale**: Step 5a of `docs/plans/decisions/2026-11-17-core-commands.md` (`:264`): the eight check/report commands (`check`, `details`, `why`, `check-ports`, `debug-user`, `debug-log`, `reset-logs`, `file-check`) convert to the typed core/commands shape — typed collectors in `core/checks/` + `core/dnsdist/debug.ts` return data, command files keep args/rendering/exit codes. Output byte-identical except two approved deltas (`check-ports` exits 0 on empty; `debug-user u 010` = 10 decimal minutes) plus folded workaround fixes in the same files.

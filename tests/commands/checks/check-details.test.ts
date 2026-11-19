@@ -2,11 +2,20 @@
 // runMain; getDetails' typed data is in tests/core/checks/details.test.ts.
 
 import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/checks/check-details.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { bin, fixtureCtx, makeIo, makeRunner, outText } from '../../helpers.ts';
+import {
+  bin,
+  FIXTURE_NOW,
+  fixtureCtx,
+  makeIo,
+  makeRunner,
+  outText,
+} from '../../helpers.ts';
 
 void test('check-details section layout on degraded input', async () => {
   const { ctx } = fixtureCtx({
@@ -36,4 +45,32 @@ void test('check-details section layout on degraded input', async () => {
   ]) {
     assert.ok(text.includes(section), `missing ${section}`);
   }
+});
+
+// decision 2026-11-17 option b: TELEPORTER=missing appends
+// ' · teleporter missing' on both halves of the UPKEEP header row.
+void test('check-details teleporter-missing upkeep row', async () => {
+  const { ctx } = fixtureCtx();
+  mkdirSync(ctx.adminAuditDir, { recursive: true });
+  const nowSec = Math.floor(FIXTURE_NOW / 1000);
+  writeFileSync(
+    join(ctx.adminAuditDir, 'backup.status'),
+    `TS=${nowSec - 3600}\nCOUNT=1\nFREE=9G\nTELEPORTER=missing\n`,
+  );
+  writeFileSync(
+    join(ctx.adminAuditDir, 'manual-backup.status'),
+    `TS=${nowSec - 86400}\nTELEPORTER=missing\n`,
+  );
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.piholeFtl]: () => ({ stdout: '' }),
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  await runMain(main, ctx, [], io);
+  assert.match(
+    outText(out),
+    /^UPKEEP · backup \d+h ago · 1 copy · 9G free · teleporter missing · manual \d+d ago · teleporter missing$/m,
+  );
 });

@@ -18,7 +18,7 @@ Varmuuskopioita on kaksi: automaattinen yöllinen kopio USB-levylle ja käsin ot
 
 - **Palvelin osaa vain salata.** Palvelimella on vain age-julkinen avain (`/opt/nxd/dns/backup-recipient.txt`). Yksityinen avain on vain ylläpitäjällä, joten murtautuja ei saa vanhoja kopioita auki. Jos yksityinen avain katoaa, kopioita ei saa auki kukaan; se säilytetään salasananhallinnassa ja toisessa paikassa.
 
-- **Seuranta:** onnistunut automaattinen ajo kirjoittaa tiedoston `/var/lib/admin-audit/backup.status`, ja onnistunut `sudo backup-infra` kirjoittaa `/var/lib/admin-audit/manual-backup.status`. `check` varoittaa `backup`, jos automaattisesta kopiosta on yli 36 h, ja `manual-backup`, jos käsin otetusta kopiosta on yli 14 vrk tai sellaista ei ole kirjattu.
+- **Seuranta:** onnistunut automaattinen ajo kirjoittaa tiedoston `/var/lib/admin-audit/backup.status`, ja onnistunut `sudo backup-infra` kirjoittaa `/var/lib/admin-audit/manual-backup.status`. `check` varoittaa `backup`, jos automaattisesta kopiosta on yli 36 h, ja `manual-backup`, jos käsin otetusta kopiosta on yli 14 vrk tai sellaista ei ole kirjattu. Jos teleporter-vienti epäonnistuu ajon aikana, kopio syntyy silti, mutta ajo päättyy virheeseen: tilatiedostoon tulee `TELEPORTER=missing` ja `check` varoittaa `teleporter` (kopiorivillä ` · teleporter missing`).
 
 - **Kaksi paikkaa:** USB-levy suojaa SSD:n hajoamiselta mutta ei tulipalolta tai varkaudelta, siksi käsin otettu kopio siirretään muualle.
 

@@ -1,9 +1,9 @@
 // restore-test.ts — port of restore-test.sh: decrypt a backup into a
-// temp dir and check that a restore has everything it needs.
-// usage: restore-test.ts [--key <age-identity-file>] <backup-file>
+// temp dir and check that a restore has everything it needs. The
+// command owns the usage/arg parsing and renders the outcome.
 // mac-side only: .gpg decrypts via gpg's own passphrase prompt, .age
-// needs --key. Prints PASS/FAIL/INFO per item, never file contents or
-// secrets, deletes the temp copy. gpg/age/tar/unzip are bare names
+// needs --key. The check items never carry file contents or secrets,
+// and the temp copy is deleted. gpg/age/tar/unzip are bare names
 // resolved via PATH (Homebrew prefixes) — the deliberate exception to
 // the bin.ts absolute-path convention; the deployed copy on mini is
 // inert.
@@ -18,7 +18,6 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { Io } from '../runtime/cli.ts';
 import type { ServerContext } from '../runtime/context.ts';
 import type { Runner } from '../runtime/exec.ts';
 
@@ -26,13 +25,6 @@ import { cmpStr } from '../pure/format.ts';
 import { run } from '../runtime/exec.ts';
 import { isFile } from '../runtime/fsx.ts';
 import { trapSignals } from '../runtime/signals.ts';
-
-const usage = (io: Io): number => {
-  io.err.write(
-    'usage: restore-test.ts [--key <age-identity-file>] <backup-file>\n',
-  );
-  return 2;
-};
 
 const isDir = (path: string): boolean => {
   try {
@@ -50,26 +42,46 @@ const splitLines = (text: string): string[] => {
   return lines;
 };
 
+// One PASS/FAIL/INFO check row — the command renders it:
+// PASS <label> / FAIL <label> (needed by <note>) / INFO <label>: <note>.
+export interface RestoreItem {
+  kind: 'fail' | 'info' | 'pass';
+  label: string;
+  note?: string; // fail: the citing consumer; info: 'present' | 'absent (<why>)'
+}
+
+export interface RestoreTreeResult {
+  fail: number;
+  items: RestoreItem[];
+  pass: number;
+}
+
+// early: a preformatted diagnostic block (decrypt/extract failure — no
+// summary, exit 1); report: the check items + counters.
+export type RestoreOutcome =
+  | { kind: 'early'; lines: string[] }
+  | { fail: number; items: RestoreItem[]; kind: 'report'; pass: number };
+
 // restore-test.sh:48-125 — every PASS/FAIL/INFO check the §4 runbook
-// and manual/05-recovery.md consume. Returns the script exit code.
-export const checkTree = async (
+// and manual/05-recovery.md consume.
+export const checkRestoreTree = async (
   root: string,
   rootfs: string,
-  io: Io,
   runner?: Runner,
-): Promise<number> => {
+): Promise<RestoreTreeResult> => {
+  const items: RestoreItem[] = [];
   let pass = 0;
   let fail = 0;
   const ok = (label: string) => {
-    io.out.write(`PASS ${label}\n`);
+    items.push({ kind: 'pass', label });
     pass++;
   };
   const bad = (label: string, consumer: string) => {
-    io.out.write(`FAIL ${label} (needed by ${consumer})\n`);
+    items.push({ kind: 'fail', label, note: consumer });
     fail++;
   };
   const inf = (label: string, note: string) => {
-    io.out.write(`INFO ${label}: ${note}\n`);
+    items.push({ kind: 'info', label, note });
   };
   const needDir = (label: string, p: string, consumer: string) => {
     if (isDir(join(rootfs, p))) {
@@ -167,7 +179,7 @@ export const checkTree = async (
   needFile(
     'opt/nxd/dns/backup-recipient.txt',
     'opt/nxd/dns/backup-recipient.txt',
-    'core/system/backup-infra.ts:231',
+    'core/system/backup-infra.ts:249',
   );
   needFile('etc/caddy/Caddyfile', 'etc/caddy/Caddyfile', 'deploy.ts:625');
   needDir('etc/pihole/', 'etc/pihole', 'manual/05-recovery.md:63');
@@ -224,22 +236,22 @@ export const checkTree = async (
   infoOuter(
     'state/packages.txt',
     'state/packages.txt',
-    'rebuild reference, core/system/backup-infra.ts:129',
+    'rebuild reference, core/system/backup-infra.ts:144',
   );
   infoOuter(
     'state/versions.txt',
     'state/versions.txt',
-    'rebuild reference, core/system/backup-infra.ts:170',
+    'rebuild reference, core/system/backup-infra.ts:185',
   );
   infoOuter(
     'state/hostname.txt',
     'state/hostname.txt',
-    'rebuild reference, core/system/backup-infra.ts:142',
+    'rebuild reference, core/system/backup-infra.ts:157',
   );
   infoOuter(
     'state/ufw.txt',
     'state/ufw.txt',
-    'rebuild reference, core/system/backup-infra.ts:126',
+    'rebuild reference, core/system/backup-infra.ts:141',
   );
   infoPath(
     'etc/ssh/',
@@ -299,40 +311,14 @@ export const checkTree = async (
   );
   infoPath('srv/profile/', 'srv/profile', 'covered by srv/ check');
 
-  io.out.write('---\n');
-  io.out.write(`result: ${pass} passed, ${fail} failed\n`);
-  return fail === 0 ? 0 : 1;
+  return { fail, items, pass };
 };
 
-export const restoreTest = async (
+export const testRestore = async (
   ctx: ServerContext,
-  args: string[],
-  io: Io,
-): Promise<number> => {
-  // restore-test.sh:10-18 — the arg parse: --key takes a value, a
-  // second positional or a missing/non-file backup is a usage error
-  let key = '';
-  let bak = '';
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (a === '--key') {
-      if (i + 1 >= args.length) {
-        return usage(io);
-      }
-      key = args[++i];
-    } else if (a === '-h' || a === '--help') {
-      return usage(io);
-    } else {
-      if (bak !== '') {
-        return usage(io);
-      }
-      bak = a;
-    }
-  }
-  if (bak === '' || !isFile(bak)) {
-    return usage(io);
-  }
-
+  opts: { backup: string; key?: string },
+): Promise<RestoreOutcome> => {
+  const { backup, key } = opts;
   const w = mkdtempSync(join(tmpdir(), 'restore-test-'));
   const cleanup = () => {
     rmSync(w, { force: true, recursive: true });
@@ -348,47 +334,49 @@ export const restoreTest = async (
     // restore-test.sh:32-41 — decrypt the outer tar (the tool writes
     // the plaintext tar itself: binary output cannot pass through a
     // utf8 capture — bash's `>` redirect becomes `-o`)
-    if (bak.endsWith('.gpg')) {
-      const r = await run(['gpg', '-d', '-o', outer, bak], {
+    if (backup.endsWith('.gpg')) {
+      const r = await run(['gpg', '-d', '-o', outer, backup], {
         allowFail: true,
         runner: ctx.runner,
         stderr: 'capture',
         stdin: 'inherit',
       });
       if (r.code !== 0) {
-        io.out.write(`FAIL decrypt: gpg could not decrypt ${bak}\n`);
         // bash: sed 's/^/  /' gpg.err | grep -v 'passphrase\|Pinentry' | head -5
+        const lines = [`FAIL decrypt: gpg could not decrypt ${backup}`];
         for (const l of splitLines(r.stderr)
           .filter((l) => !/passphrase|Pinentry/.test(l))
           .slice(0, 5)) {
-          io.out.write(`  ${l}\n`);
+          lines.push(`  ${l}`);
         }
-        return 1;
+        return { kind: 'early', lines };
       }
-    } else if (bak.endsWith('.age')) {
-      if (key === '' || !isFile(key)) {
-        io.out.write('FAIL decrypt: .age backup needs --key <identity-file>\n');
-        return 1;
+    } else if (backup.endsWith('.age')) {
+      if (key === undefined || !isFile(key)) {
+        return {
+          kind: 'early',
+          lines: ['FAIL decrypt: .age backup needs --key <identity-file>'],
+        };
       }
-      const r = await run(['age', '-d', '-i', key, '-o', outer, bak], {
+      const r = await run(['age', '-d', '-i', key, '-o', outer, backup], {
         allowFail: true,
         runner: ctx.runner,
         stderr: 'capture',
         stdin: 'ignore',
       });
       if (r.code !== 0) {
-        io.out.write(`FAIL decrypt: age could not decrypt ${bak}\n`);
         // bash: head -3 age.err (raw, unfiltered)
+        const lines = [`FAIL decrypt: age could not decrypt ${backup}`];
         for (const l of splitLines(r.stderr).slice(0, 3)) {
-          io.out.write(`${l}\n`);
+          lines.push(l);
         }
-        return 1;
+        return { kind: 'early', lines };
       }
     } else {
-      io.out.write(
-        'FAIL decrypt: unknown backup type (expected .gpg or .age)\n',
-      );
-      return 1;
+      return {
+        kind: 'early',
+        lines: ['FAIL decrypt: unknown backup type (expected .gpg or .age)'],
+      };
     }
 
     // restore-test.sh:43-46
@@ -399,10 +387,13 @@ export const restoreTest = async (
       stdin: 'ignore',
     });
     if (ext.code !== 0) {
-      io.out.write('FAIL extract: outer archive is not a readable tar\n');
-      return 1;
+      return {
+        kind: 'early',
+        lines: ['FAIL extract: outer archive is not a readable tar'],
+      };
     }
-    return await checkTree(root, rootfs, io, ctx.runner);
+    const t = await checkRestoreTree(root, rootfs, ctx.runner);
+    return { fail: t.fail, items: t.items, kind: 'report', pass: t.pass };
   } finally {
     unhook();
     cleanup();

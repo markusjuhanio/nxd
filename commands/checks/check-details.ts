@@ -78,11 +78,11 @@ export const main = async (
   const bkText =
     d.backup === null
       ? 'backup none'
-      : `backup ${Math.trunc((nowSec - d.backup.ts) / 3600)}h ago · ${d.backup.count === '' ? '0' : d.backup.count} ${(d.backup.count === '' ? '0' : d.backup.count) === '1' ? 'copy' : 'copies'} · ${d.backup.free === '' ? '?' : d.backup.free} free`;
+      : `backup ${Math.trunc((nowSec - d.backup.ts) / 3600)}h ago · ${d.backup.count === '' ? '0' : d.backup.count} ${(d.backup.count === '' ? '0' : d.backup.count) === '1' ? 'copy' : 'copies'} · ${d.backup.free === '' ? '?' : d.backup.free} free${d.backup.teleporterMissing ? ' · teleporter missing' : ''}`;
   const mbkText =
     d.manualBackup === null
       ? 'manual none'
-      : `manual ${Math.trunc((nowSec - d.manualBackup.ts) / 86400)}d ago`;
+      : `manual ${Math.trunc((nowSec - d.manualBackup.ts) / 86400)}d ago${d.manualBackup.teleporterMissing ? ' · teleporter missing' : ''}`;
 
   const largest =
     d.dirs.length === 0

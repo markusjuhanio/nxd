@@ -75,6 +75,7 @@ Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuu
 | `ovh-dyn` | DynHost-päivitys vanha tai epäonnistunut |
 | `backup` | onnistuneesta automaattisesta kopiosta yli 36 h |
 | `manual-backup` | viimeisestä `sudo backup-infra` -ajosta yli 14 vrk, tai kopiota ei ole otettu koskaan; aja `sudo backup-infra` ja siirrä `.gpg`-tiedosto Macille |
+| `teleporter` | viimeinen varmuuskopio valmistui ilman Pi-holen teleporter-vientiä, kopiorivillä ` · teleporter missing`; tarkista `sudo pihole-FTL --teleporter` palvelimella tai hae vienti Pi-holen web-käyttöliittymästä |
 | `lists` | estolistat (gravity) päivitetty yli 12 h sitten tai aikaa ei saada; `check` ja `details` näyttävät rivin `Lists` (ikä ja nimien määrä) |
 | `reboot` | päivitys (yleensä ydin) odottaa uudelleenkäynnistystä (`/var/run/reboot-required`); `Uptime`-rivillä `REBOOT needed`. Kone ei käynnisty itse (`Automatic-Reboot` ei käytössä), joten aja `sudo reboot` sopivana hetkenä ja sen jälkeen `check` |
 | `files` | valvottu tiedosto muuttui (`file-check accept` hyväksyy) |

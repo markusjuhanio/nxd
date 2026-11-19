@@ -76,7 +76,7 @@ export const machineWarns = new Set([
 ]);
 
 export interface CheckData {
-  backup: { count: string; ts: number } | null;
+  backup: { count: string; teleporterMissing: boolean; ts: number } | null;
   cert: { dotDays: number | null; dotSame: boolean; mainDays: number };
   counts: { accounts: number; profiles: number; users: number };
   disk: { availGb: number; size: number; used: number };
@@ -93,7 +93,7 @@ export interface CheckData {
   limits: RatelimitStats;
   listening: string;
   load: { l1: string; l15: string; l5: string };
-  manualBackup: { ts: number } | null;
+  manualBackup: { teleporterMissing: boolean; ts: number } | null;
   mem: {
     availMb: number | null;
     swapMb: number | null;
@@ -406,6 +406,11 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('manual-backup');
   } else if (nowSec - mbk.ts > 14 * 86400) {
     warn.push('manual-backup');
+  }
+  // decision 2026-11-17 option b: a backup that finished without its
+  // teleporter export records TELEPORTER=missing in the status file
+  if (bk?.teleporterMissing === true || mbk?.teleporterMissing === true) {
+    warn.push('teleporter');
   }
   // the Admin log row probes the rsyslog daemon — same is-active probe
   // as the four services above

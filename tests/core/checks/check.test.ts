@@ -2,7 +2,7 @@
 // run (the report layout lives in tests/commands/checks/check-all.test.ts).
 
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -61,4 +61,39 @@ void test('getCheck degraded run → typed data', async () => {
   assert.equal(d.sinceSec, Math.floor(NOW / 1000) - 86400);
   assert.equal(d.dropped, 0);
   assert.equal(d.dot.conns, 0);
+});
+
+// decision 2026-11-17 option b: TELEPORTER=missing in either status
+// file adds one 'teleporter' warn next to the backup warns
+void test('getCheck teleporter-missing flags → teleporter warn', async () => {
+  const mk = () => {
+    const { ctx } = fixtureCtx();
+    mkdirSync(ctx.adminAuditDir, { recursive: true });
+    const { runner } = makeRunner({
+      '*': () => ({ stdout: '' }),
+      [bin.journalctl]: () => ({ stdout: '' }),
+      [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    });
+    ctx.runner = runner;
+    return ctx;
+  };
+  // the auto backup's flag alone suffices
+  const c1 = mk();
+  writeFileSync(
+    join(c1.adminAuditDir, 'backup.status'),
+    `TS=${Math.floor(NOW / 1000)}\nTELEPORTER=missing\n`,
+  );
+  const d1 = await getCheck(c1);
+  assert.equal(d1.backup?.teleporterMissing, true);
+  assert.ok(d1.warn.includes('teleporter'));
+  assert.equal(d1.warn.filter((w) => w === 'teleporter').length, 1);
+  // the manual flag does the same on its own
+  const c2 = mk();
+  writeFileSync(
+    join(c2.adminAuditDir, 'manual-backup.status'),
+    `TS=${Math.floor(NOW / 1000)}\nTELEPORTER=missing\n`,
+  );
+  const d2 = await getCheck(c2);
+  assert.equal(d2.manualBackup?.teleporterMissing, true);
+  assert.ok(d2.warn.includes('teleporter'));
 });

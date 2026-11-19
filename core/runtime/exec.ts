@@ -92,8 +92,12 @@ const execMessage = (i: {
 };
 
 // The exit status bash's set -e would propagate for a failed child: the
-// child's code, else 128+signo for a signal death, else 1.
-export const execCode = (err: ExecError): number => {
+// child's code, else 128+signo for a signal death, else 1. The parameter is
+// the minimal spawn-result shape — ExecError and RunResult both satisfy it.
+export const execCode = (err: {
+  code: number | null;
+  signal: NodeJS.Signals | null;
+}): number => {
   return (
     err.code ?? (err.signal === null ? 1 : 128 + constants.signals[err.signal])
   );
