@@ -364,7 +364,7 @@ Kuormaa rajoitetaan kolmessa kerroksessa: palomuuri rajoittaa yhteyksiä, Caddy 
 | Käyttäjä | jokainen käyttäjän profiili erikseen; julkisilla profiileilla (`nxd_public`, kaikki käyttäjät yhdessä) korkeampi raja, joka erottaa julkisen kuorman omista profiileista | 50 qps (add-user) | `rate-limit <user> <qps>` |
 | Account | accountin kaikki profiilit yhteensä | 150 qps (add-account) | `rate-limit @<account> <qps>` |
 
-Rajat ovat *token bucket* -rajoja: kiintiö täyttyy qps-määrällä sekunnissa ja siihen mahtuu kaksinkertainen määrä, joten lyhyt ryöppä (2 × qps) pääsee läpi mutta jatkuva ylitys ei. Arvo `0` poistaa rajan. Rajat ovat tiedostossa `data/limits.lua` (avaimet `_ip`, käyttäjän tunnus tai `["@account"]`).
+Rajat ovat *token bucket* -rajoja: kiintiö täyttyy qps-määrällä sekunnissa ja siihen mahtuu kaksinkertainen määrä, joten lyhyt ryöppä (2 × qps) pääsee läpi mutta jatkuva ylitys ei. Arvo `0` poistaa rajan. Rajat ovat tietokannassa `/var/lib/nxd/data.sqlite`, ja `data/limits.lua` generoidaan siitä dnsdistille jokaisen muutoksen jälkeen (avaimet `_ip`, käyttäjän tunnus tai `["@account"]`).
 
 Esimerkki: käyttäjän raja on 40 ja accountin 60. Kumpikin käyttäjän kahdesta profiilista saa 40 qps, mutta yhteensä enintään 60. Sivun latautuessa puhelin voi lähettää 120 kyselyä sekunnissa: 80 ensimmäistä menee kiintiöstä läpi ja loput saavat REFUSED.
 
@@ -454,7 +454,7 @@ Palvelu on rakennettu niin, ettei yksi pettävä kohta avaa kaikkea.
 
 ### Tiedostovalvonta ja ylläpitolokit
 
-`file-check` (tunneittain) vertaa valvottujen kansioiden tiedostojen tarkistussummia tallennettuun vertailukohtaan. Muutos kirjataan tiedostoon `files.log`, ja `check` näyttää `CHECK files`, kunnes muutos hyväksytään komennolla `file-check accept`. Samaan aikaan `rsyslog` kirjoittaa SSH-, sudo- ja kirjautumistapahtumat suoraan tiedostoon `auth.log`. Yhdessä ne kertovat, mikä muuttui (`files.log`) ja kuka sen teki (sudo-rivit `auth.log`issa).
+`file-check` (tunneittain) vertaa valvottujen kansioiden tiedostojen tarkistussummia tallennettuun vertailukohtaan. Muutos kirjataan tiedostoon `files.log`, ja `check` näyttää `CHECK files`, kunnes muutos hyväksytään komennolla `file-check accept`. Samaan aikaan `rsyslog` kirjoittaa SSH-, sudo- ja kirjautumistapahtumat suoraan tiedostoon `auth.log`. Kolmas loki, `data.log`, kirjaa jokaisen SQLite-tietokantaan tehdyn data-muutoksen yhdeksi riviksi: aika, tekijä (sudo-käyttäjä) ja mitä tehtiin — esimerkiksi `rate-limit @a1x 200` tai `data-import apply`. Yhdessä ne kertovat, mikä muuttui (`files.log`, `data.log`) ja kuka sen teki (sudo-rivit `auth.log`issa, tekijä `data.log`issa).
 
 Lokit ovat kansiossa `/var/lib/admin-audit/` (vain root), kiertyvät päivittäin ja säilyvät palvelimella 23 vrk ja varmuuskopioissa 7 vrk lisää (yhteensä noin 30 vrk). Koska ne kulkevat varmuuskopioiden mukana pois koneelta, murtautuja ei voi poistaa kaikkia jälkiä. Sudo kirjaa koko komentorivin, joten salasanoja tai tokeneita ei anneta komentojen argumentteina.
 
@@ -473,7 +473,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | järjestelmä- ja palomuuriloki | journald (muistissa) | nykyinen käynnistys, enintään 1 vrk | `journald.conf.d/size.conf` |
 | ylläpitolokit | `/var/lib/admin-audit/` | 23 vrk + 7 vrk kopioissa | logrotate, rotate 22 |
 | automaattiset varmuuskopiot | USB-levy `/mnt/backup` | 7 vrk | `backup-disk` |
-| accountit, profiilit, rajat | `/opt/nxd/dns/data/` | pysyvä |  |
+| accountit, profiilit, rajat | `/opt/nxd/dns/data/` (rajat myös tietokannassa `/var/lib/nxd/data.sqlite`) | pysyvä |  |
 | rajaylitysten laskurit | `/run/dnsdist/` | uudelleenkäynnistykseen | muistissa |
 | kyselyjen päiväsummat profiileittain (vain numerot) | `/var/lib/nxd-stats/` | 90 vrk | `trim-stats` päivittäin 00:20 |
 | koko palvelun päiväsumma `_all` (anonyymi) | `/var/lib/nxd-stats/` | pysyvä (julkisen sivun "Kaikki") | – |
@@ -703,11 +703,11 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/srv/profile/<p-...>/` | ladattavat iOS-profiilit |
 | `/srv/public-built/`, `/srv/public-root/` | julkinen sivu: rakennettu ja julkaistu |
 | `/var/lib/caddy/` | varmenteet |
-| `/var/lib/admin-audit/` | `auth.log`, `files.log`, `backup.status`, `manual-backup.status` |
+| `/var/lib/admin-audit/` | `auth.log`, `files.log`, `data.log`, `backup.status`, `manual-backup.status` |
 | `/var/log/caddy/`, `/var/log/ovh-dyn.log` | Caddyn pääsyloki, DynHost-loki |
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |
-| `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (`data-import`; vain root, 600 — `.lua`-tiedostot ovat edelleen käytössä) |
+| `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (`data-import`; vain root, 600 — rajat ovat tietokannan hallussa ja `limits.lua` generoidaan, muut `.lua`-tiedostot ovat edelleen käytössä) |
 | `/run/nxd-public/stats.json` | julkisen sivun tilastot (`public-stats.ts` minuutin välein, muistissa) |
 | `/usr/local/src/pivpn` | PiVPN:n skriptit (git-klooni; `/opt/pivpn` ja `/usr/local/bin/pivpn` ovat linkkejä tänne) |
 | `/mnt/backup` | USB-levyn liitoskohta varmuuskopion ajaksi |

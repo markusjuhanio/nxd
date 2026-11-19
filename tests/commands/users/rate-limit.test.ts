@@ -3,7 +3,7 @@
 // non-zero with the message on stderr.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, unlinkSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/users/rate-limit.ts';
@@ -14,7 +14,6 @@ import {
   FIXTURE,
   FIXTURE_NOW,
   fixtureCtx,
-  installHandler,
   makeCtx,
   makeIo,
   makeRunner,
@@ -58,8 +57,6 @@ void test('rate-limit read modes', async () => {
 void test('rate-limit write modes', async () => {
   const { ctx } = fixtureCtx();
   const { calls, runner } = makeRunner({
-    [bin.install]: installHandler,
-    [bin.sudo]: () => ({ code: 0 }),
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner;
@@ -93,8 +90,6 @@ void test('rate-limit write modes', async () => {
 void test('rate-limit bashTestInt decimal semantics', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
-    [bin.install]: installHandler,
-    [bin.sudo]: () => ({ code: 0 }),
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner;
@@ -108,11 +103,9 @@ void test('rate-limit bashTestInt decimal semantics', async () => {
   assert.equal(outText(out2), 'limit for a1x_liisa: 010 qps per profile\n');
 });
 
-void test('rate-limit errors and check-config restore', async () => {
+void test('rate-limit errors and publish failure', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
-    [bin.install]: installHandler,
-    [bin.sudo]: () => ({ code: 0 }),
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner;
@@ -125,17 +118,16 @@ void test('rate-limit errors and check-config restore', async () => {
   const { err: err3, io: io3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['ghost', '5'], io3), 1);
   assert.equal(errText(err3), 'no such user: ghost\n');
-  // dnsdist --check-config failure → .bak restored, old limits kept
-  const before = readFileSync(ctx.limitsLua, 'utf8');
+  // publish failure (limits.lua missing + install denied) surfaces the
+  // ExecError — the store commit and the audit line already landed
+  unlinkSync(ctx.limitsLua);
   const { runner: runner2 } = makeRunner({
-    [bin.install]: installHandler,
-    [bin.sudo]: () => ({ code: 1 }),
+    [bin.install]: () => ({ code: 1, stderr: 'install: denied\n' }),
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner2;
   const { err: err4, io: io4, out: out4 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', '9'], io4), 1);
   assert.equal(outText(out4), '');
-  assert.equal(errText(err4), 'config check failed, old limits restored\n');
-  assert.equal(readFileSync(ctx.limitsLua, 'utf8'), before);
+  assert.match(errText(err4), /exited with code 1/);
 });

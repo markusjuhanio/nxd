@@ -248,3 +248,20 @@ export const loadStoreRows = (db: DatabaseSync): StoreRows => {
     }));
   return { accounts, debug, limits, profiles };
 };
+
+// Single-key limit writes for applyLimit (roadmap 2b2): the value is
+// stored verbatim so '08' keeps its leading zero like the file did.
+export const setLimitRow = (
+  db: DatabaseSync,
+  key: string,
+  value: string,
+): void => {
+  db.prepare('INSERT OR REPLACE INTO limits (key, value) VALUES (?, ?)').run(
+    key,
+    value,
+  );
+};
+
+export const deleteLimitRow = (db: DatabaseSync, key: string): void => {
+  db.prepare('DELETE FROM limits WHERE key = ?').run(key);
+};

@@ -1,4 +1,4 @@
-/var/lib/admin-audit/auth.log /var/lib/admin-audit/files.log {
+/var/lib/admin-audit/auth.log /var/lib/admin-audit/files.log /var/lib/admin-audit/data.log {
     daily
     rotate 22
     compress

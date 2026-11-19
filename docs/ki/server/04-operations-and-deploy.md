@@ -68,7 +68,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Daily service total `_all` | `/var/lib/nxd-stats/` | Kept (anonymous; "All time" on the public page) | – |
 | Caddy Access Log | `/var/log/caddy/` | ~24 h (max 25 h) | Caddy rolls hourly (`roll_interval 1h`) and deletes rotated files older than `roll_keep_for 24h` itself |
 | Systemd Journal | `journald` (RAM only, `/run/log/journal`) | Current boot, max 1 day / 30M | `/etc/systemd/journald.conf.d/size.conf` (`Storage=volatile`) |
-| Admin Audit Logs | `/var/lib/admin-audit/` | 23 days (+7 on backup)| Logrotate: rotate 22 |
+| Admin Audit Logs | `/var/lib/admin-audit/` (`auth.log` rsyslog, `files.log` file-check, `data.log` store writes — `<iso> <actor> <what>` per database write since b2-1, no reader yet) | 23 days (+7 on backup)| Logrotate: rotate 22 |
 | System USB Backups | USB drive `/mnt/backup` | 7 days | Cleaned by `backup-disk` |
 | Accounts / Limits | `/opt/nxd/dns/data/` | Persistent | Explicit admin CLI command only |
 | Rate Limit Counters | `/run/dnsdist/` | Process lifetime | In-memory RAM runtime |
@@ -108,7 +108,7 @@ A failed teleporter export does not abort the backup: `backup-infra` still write
 
 The file list in `backup-infra.ts` (`LIST_PATHS`) includes the apt repo config — `etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings` — so a restore can reinstall dnsdist (and Node) without fetching keys by hand; older backups lack these dirs.
 
-The archive's `state/` dir also carries `data.sqlite` — a consistent `node:sqlite` `backup()` snapshot of `/var/lib/nxd/data.sqlite` (root-only business data, mode 600) taken by `snapshotDataDb` in `core/system/backup-infra.ts` — plus a `data-db.txt` note recording `snapshot`, `absent` (no store on the server) or `failed` (the snapshot error never fails the backup). Until the writers move to the database (roadmap 2b2), the `.lua` files inside `files.tgz` stay authoritative and the snapshot can lag them; `data-import` rebuilds the database from the `.lua` files.
+The archive's `state/` dir also carries `data.sqlite` — a consistent `node:sqlite` `backup()` snapshot of `/var/lib/nxd/data.sqlite` (root-only business data, mode 600) taken by `snapshotDataDb` in `core/system/backup-infra.ts` — plus a `data-db.txt` note recording `snapshot`, `absent` (no store on the server) or `failed` (the snapshot error never fails the backup). Since roadmap 2(b2-1) the snapshot is authoritative for the `limits` table; `users.lua`/`accounts.lua`/`debug.lua` inside `files.tgz` stay authoritative until their own (b2-x) steps, and `data-import` rebuilds the database from the `.lua` files.
 
 ### Storage Isolation Security Model
 - USB storage mount in `/etc/fstab` uses options: `noauto,nofail,noatime`.
@@ -135,7 +135,7 @@ sudo cp -a etc opt srv usr var /
 sudo systemctl daemon-reload
 ```
 
-Backups taken since roadmap 2(b1) also carry `state/data.sqlite` — the consistent snapshot of the store, at the extracted archive root next to `files/` (`../state/` from inside `files/`). Restore it with `sudo install -m 600 -o root -g root ../state/data.sqlite /var/lib/nxd/data.sqlite` (create `/var/lib/nxd` root-only 700 first if needed; backups predating 2b1 lack the file — `data-import` then rebuilds the store). Until writers move to the database (2b2), the `.lua` files restored above stay authoritative and `data-import` regenerates the database from them.
+Backups taken since roadmap 2(b1) also carry `state/data.sqlite` — the consistent snapshot of the store, at the extracted archive root next to `files/` (`../state/` from inside `files/`). Restore it with `sudo install -m 600 -o root -g root ../state/data.sqlite /var/lib/nxd/data.sqlite` (create `/var/lib/nxd` root-only 700 first if needed; backups predating 2b1 lack the file — `data-import` then rebuilds the store). Since roadmap 2(b2-1) the restored store is authoritative for `limits` (rerun `data-import apply` afterwards if the `.lua` files were edited while the store was down); `users.lua`/`accounts.lua`/`debug.lua` restored above stay authoritative and `data-import` regenerates their tables from them.
 
 ### 3. Install Node.js
 Backups taken after Node was added carry the NodeSource repo in `etc/apt` (list, pin, key), so `sudo apt-get update && sudo apt-get install -y nodejs` installs Node 26 (`node --version` → v26.x). Older backups lack it: copy `server/apt/nodejs.list`, `nodejs.pref` and `nodesource-pub.asc` from the repo clone to `/etc/apt/sources.list.d/`, `/etc/apt/preferences.d/` and `/etc/apt/keyrings/` first and check the key fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`. Node is needed before `deploy` can run the TS checks (S1b on).

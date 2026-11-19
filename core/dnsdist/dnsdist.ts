@@ -1,7 +1,9 @@
 // core/dnsdist/dnsdist.ts — dnsdist service control shared by the commands that
 // restart it: sync-dnsdist-cert.sh:12 (cert sync) and rate-limit.sh:57
 // (`_ip` limit change — lands with rate-limit at S5). The `--check-config`
-// half (rate-limit.sh:52, run as the _dnsdist user) joins at S5 too.
+// half (rate-limit.sh:52) came with S5; its `sudo -u _dnsdist` variant was
+// dropped with the b2-1 store writer — the bare-root `checkDnsdistConfigRoot`
+// covers the lifecycle commands.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { bin } from '../runtime/bin.ts';
@@ -29,21 +31,6 @@ const dnsdistCheck = async (
   } catch {
     return false;
   }
-};
-
-// rate-limit.sh:52 — `sudo -u _dnsdist dnsdist --check-config -C
-// /etc/dnsdist/dnsdist.conf >/dev/null 2>&1`: output discarded; any
-// failure (non-zero, signal, spawn error) is bash's `if !` false branch.
-export const checkDnsdistConfig = (ctx: ServerContext): Promise<boolean> => {
-  return dnsdistCheck(ctx, [
-    bin.sudo,
-    '-u',
-    '_dnsdist',
-    bin.dnsdist,
-    '--check-config',
-    '-C',
-    ctx.dnsdistConf,
-  ]);
 };
 
 // add-profile.sh:63, del-profile.sh:23, rotate-doh-path.sh:18,

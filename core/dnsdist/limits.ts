@@ -1,25 +1,21 @@
-// core/dnsdist/limits.ts — limits.lua parsing and writing: the read side of
-// rate-limit.sh plus the apply path shared by rate-limit.ts and
-// add-account.ts (rate-limit.sh:32-57).
-// The file is written by rate-limit.sh:42-48 as `key = N,` for user ids and
-// `_ip`, and `["@account"] = N,` for account limits; the read patterns are
-// rate-limit.sh:19-21.
-import { randomBytes } from 'node:crypto';
-import { copyFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
-
+// core/dnsdist/limits.ts — limits.lua parsing and the apply path shared
+// by rate-limit, add-user, del-user and add-account (rate-limit.sh
+// :19-21,:28,:32-57). Since roadmap 2(b2-1) the limits table in
+// /var/lib/nxd/data.sqlite is authoritative: applyLimit writes the row
+// through writeStore (BEGIN IMMEDIATE → audit → publish limits.lua) and
+// the file is regenerated, so the .bak/check-config/install dance is
+// gone — publish's renderChecked validation replaces it. The read side
+// (rate-limit read mode, show-*) still parses the generated file until
+// the readers move in 2(b3).
 import type { ServerContext } from '../runtime/context.ts';
 
 import { cmpStr } from '../pure/format.ts';
 import { bashTestInt } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
-import {
-  atomicRewrite,
-  isFile,
-  readIfExists,
-  rmForce,
-} from '../runtime/fsx.ts';
-import { checkDnsdistConfig, installAs, restartDnsdist } from './dnsdist.ts';
+import { readIfExists } from '../runtime/fsx.ts';
+import { deleteLimitRow, setLimitRow } from '../store/db.ts';
+import { writeStore } from '../store/publish.ts';
+import { restartDnsdist } from './dnsdist.ts';
 
 // 94dd585:dns/scripts/users/rate-limit.sh:19-21 — two sed -n expressions:
 //   s/^ *\([a-z0-9_]*\) *= *\([0-9]*\),.*/\1 \2/p
@@ -67,6 +63,7 @@ export const limitValue = (
 // rate-limit.sh:42-48 — the writer: `return {` + sorted keys (`sort`,
 // C locale) as `  key = v,` or `  ["@key"] = v,` + `}`. Empty keys are
 // skipped by `[ -n "$k" ]`; values print verbatim (qps '007' stays '007').
+// Still used by core/store/render.ts and the file readers.
 export const renderLimitsLua = (
   limits: ReadonlyMap<string, string>,
 ): string => {
@@ -79,12 +76,12 @@ export const renderLimitsLua = (
   return `${lines.join('\n')}\n`;
 };
 
-// rate-limit.sh:32-57 — the whole write path: existence check, .bak copy,
-// map update, write (install for a new file, atomicRewrite otherwise),
-// dnsdist --check-config with .bak restore, _ip restart. Typed
-// (core/commands split step 2): throws NxdError for the reported
-// failures and lets ExecError propagate — the old tolerated failures
-// (install, restore, restart) now surface instead of being swallowed.
+// rate-limit.sh:32-57 — the write path: existence check (still against
+// the file-authoritative accounts.lua/users.lua until 2(b2-2/b2-3)),
+// store row set/delete, publish of limits.lua only, _ip restart.
+// Throws NxdError for the reported failures and lets ExecError
+// propagate — a publish failure leaves the DB committed and the audit
+// line written (the generated file stays stale until the next write).
 export const applyLimit = async (
   ctx: ServerContext,
   usr: string,
@@ -93,7 +90,7 @@ export const applyLimit = async (
   const qn = bashTestInt(qps);
   // rate-limit.sh:32-37 — existence check only for positive limits on
   // real targets (never _ip): @[account] greps accounts.lua id=, else
-  // users.lua user=; a failed grep exits before any file is touched.
+  // users.lua user=; a failed grep exits before any write.
   if (qn !== null && qn > 0n && usr !== '_ip') {
     if (usr.startsWith('@')) {
       const acct = usr.slice(1);
@@ -104,49 +101,20 @@ export const applyLimit = async (
       throw new NxdError('not-found', `no such user: ${usr}`);
     }
   }
-  // rate-limit.sh:39 — cp "$F" "$F.bak" 2>/dev/null: only when the file
-  // exists; a cp failure (or a stale .bak) is left for the restore check.
-  const bak = `${ctx.limitsLua}.bak`;
-  if (isFile(ctx.limitsLua)) {
-    try {
-      copyFileSync(ctx.limitsLua, bak);
-    } catch {
-      /* cp failure tolerated like 2>/dev/null */
-    }
-  }
   // rate-limit.sh:40 — `[ "$Q" -eq 0 ] && [ "$USR" != _ip ]` deletes the
   // key; _ip keeps an explicit 0 (it disables the per-IP limit).
-  const limits = parseLimitsLua(readIfExists(ctx.limitsLua) ?? '');
-  if (qn === 0n && usr !== '_ip') {
-    limits.delete(usr);
-  } else {
-    limits.set(usr, qps);
-  }
-  const rendered = renderLimitsLua(limits);
-  if (isFile(ctx.limitsLua)) {
-    atomicRewrite(ctx.limitsLua, rendered);
-  } else {
-    // rate-limit.sh:41-51 — mktemp in the same dir + install -m 640 -o
-    // root -g _dnsdist, rm -f (the shared installAs dance)
-    const tmp = join(
-      dirname(ctx.limitsLua),
-      `.${basename(ctx.limitsLua)}.${randomBytes(6).toString('hex')}`,
-    );
-    writeFileSync(tmp, rendered);
-    await installAs(ctx, tmp, ctx.limitsLua);
-  }
-  // rate-limit.sh:52-55 — dnsdist --check-config as _dnsdist; on failure
-  // restore the .bak (kept, like bash) and report. A failed restore now
-  // surfaces too — claiming 'restored' after a swallowed failure was the
-  // other half of hidden error #1.
-  if (!(await checkDnsdistConfig(ctx))) {
-    if (isFile(bak)) {
-      copyFileSync(bak, ctx.limitsLua);
-    }
-    throw new NxdError('failed', 'config check failed, old limits restored');
-  }
-  rmForce(bak); // rate-limit.sh:56 — rm -f "$F.bak" also clears a stale one
-  // rate-limit.sh:57 — only _ip restarts dnsdist
+  await writeStore(
+    ctx,
+    (db) => {
+      if (qn === 0n && usr !== '_ip') {
+        deleteLimitRow(db, usr);
+      } else {
+        setLimitRow(db, usr, qps);
+      }
+    },
+    { audit: `rate-limit ${usr} ${qps}`, files: ['limits.lua'] },
+  );
+  // rate-limit.sh:57 — only _ip restarts dnsdist (read at startup only)
   if (usr === '_ip') {
     await restartDnsdist(ctx);
   }

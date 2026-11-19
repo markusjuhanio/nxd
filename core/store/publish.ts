@@ -5,6 +5,10 @@
 // files keep owner/mode via atomicRewrite; a missing file is created
 // 640 root:_dnsdist via installAs like the other dnsdist data writers.
 // Per-file statuses are returned for the command to print.
+// writeStore is the one entry point every store writer uses (roadmap
+// 2b2): BEGIN IMMEDIATE transaction → commit → data.log audit line →
+// scoped publish → close. The audit line lands even when the publish
+// fails, so a committed write is never untracked.
 import type { DatabaseSync } from 'node:sqlite';
 
 import { randomBytes } from 'node:crypto';
@@ -15,8 +19,13 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { installAs } from '../dnsdist/dnsdist.ts';
 import { atomicRewrite, readIfExists } from '../runtime/fsx.ts';
-import { loadStoreRows } from './db.ts';
+import { appendDataAudit } from './audit.ts';
+import { loadStoreRows, openStore, withStore } from './db.ts';
 import { renderChecked } from './render.ts';
+
+// The dnsdist-facing generated files a publish can be scoped to; the
+// mapping table→file lives in the targets list below (Repo checklist).
+export type PublishFile = 'debug.lua' | 'limits.lua' | 'users.lua';
 
 export interface PublishedFile {
   file: string;
@@ -26,13 +35,17 @@ export interface PublishedFile {
 export const publishStoreFiles = async (
   ctx: ServerContext,
   db: DatabaseSync,
+  opts?: { files?: readonly PublishFile[] },
 ): Promise<PublishedFile[]> => {
   const rendered = renderChecked(loadStoreRows(db));
-  const targets: { file: string; path: string; text: string }[] = [
+  const all: { file: PublishFile; path: string; text: string }[] = [
     { file: 'users.lua', path: ctx.usersLua, text: rendered.usersLua },
     { file: 'limits.lua', path: ctx.limitsLua, text: rendered.limitsLua },
     { file: 'debug.lua', path: ctx.debugLua, text: rendered.debugLua },
   ];
+  const wanted = opts?.files;
+  const targets =
+    wanted === undefined ? all : all.filter((t) => wanted.includes(t.file));
   const out: PublishedFile[] = [];
   for (const t of targets) {
     const cur = readIfExists(t.path);
@@ -54,4 +67,27 @@ export const publishStoreFiles = async (
     }
   }
   return out;
+};
+
+// One store write end to end: open → mutate inside BEGIN IMMEDIATE →
+// audit → publish the listed files (default all three) → close.
+// Returns the mutate value and the per-file publish statuses; a
+// mutation failure rolls back before any audit or publish, a publish
+// failure still leaves the audit line (the commit already happened).
+export const writeStore = async <T>(
+  ctx: ServerContext,
+  mutate: (db: DatabaseSync) => T | Promise<T>,
+  opts: { audit: string; files?: readonly PublishFile[] },
+): Promise<{ published: PublishedFile[]; value: T }> => {
+  const db = openStore(ctx.dataDb);
+  try {
+    const value = await withStore(db, mutate);
+    appendDataAudit(ctx, opts.audit);
+    const published = await publishStoreFiles(ctx, db, {
+      files: opts.files,
+    });
+    return { published, value };
+  } finally {
+    db.close();
+  }
 };

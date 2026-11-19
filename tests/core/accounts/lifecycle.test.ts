@@ -3,7 +3,8 @@
 // in tests/commands/users/<cmd>.test.ts.
 
 import assert from 'node:assert/strict';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, unlinkSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
@@ -19,9 +20,9 @@ import {
   FIXTURE,
   FIXTURE_NOW,
   fixtureCtx,
-  installHandler,
   makeCtx,
   makeRunner,
+  seedStore,
 } from '../../helpers.ts';
 
 const nxd = (kind: string, message: string) => {
@@ -67,6 +68,7 @@ void test('addAccount creates missing accounts.lua', async () => {
     },
     FIXTURE_NOW,
   );
+  seedStore(ctx); // post-import state: the store mirrors the lua files
   const { runner } = delAcctRunner();
   ctx.runner = runner;
   const res = await addAccount(ctx, 'first@example.com', { id: 'f5t01' });
@@ -81,9 +83,11 @@ void test('addAccount creates missing accounts.lua', async () => {
 
 void test('addAccount fires onCreated before an applyLimit failure', async () => {
   const { ctx } = fixtureCtx();
+  // limits.lua missing + install denied → applyLimit's publish fails
+  // after the commit and the audit append already ran
+  unlinkSync(ctx.limitsLua);
   const { runner } = makeRunner({
-    [bin.install]: installHandler,
-    [bin.sudo]: () => ({ code: 1 }), // dnsdist --check-config fails
+    [bin.install]: () => ({ code: 1, stderr: 'install: denied\n' }),
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner;
@@ -93,12 +97,15 @@ void test('addAccount fires onCreated before an applyLimit failure', async () =>
       id: 'f9t02',
       onCreated: (id) => seen.push(id),
     }),
-    nxd('failed', 'config check failed, old limits restored'),
+    /exited with code 1/,
   );
   // 'account created:' still went out like today's write before :32;
-  // limits.lua was restored, the row stays like bash
+  // the publish failed — limits.lua stays absent while the committed
+  // store row and the audit line already landed (the drift window)
   assert.deepEqual(seen, ['f9t02']);
-  assert.ok(!readFileSync(ctx.limitsLua, 'utf8').includes('@f9t02'));
+  assert.equal(existsSync(ctx.limitsLua), false);
+  const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
+  assert.match(log, / rate-limit @f9t02 150\n$/);
 });
 
 void test('addAccount errors keep their kind', async () => {

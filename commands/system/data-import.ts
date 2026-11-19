@@ -22,7 +22,7 @@ import {
   parseLimitRows,
   parseProfileRows,
 } from '../../core/store/import.ts';
-import { publishStoreFiles } from '../../core/store/publish.ts';
+import { writeStore } from '../../core/store/publish.ts';
 import { renderChecked } from '../../core/store/render.ts';
 
 const USAGE = 'usage: data-import [apply]';
@@ -74,19 +74,21 @@ export const main = async (
     }
     return 0;
   }
-  const db = openStore(ctx.dataDb);
-  try {
-    const statuses = await withStore(db, async (d) => {
+  // apply: one audited writeStore — the row swap commits, the audit
+  // line lands, then all three files publish (after commit now; the
+  // publish used to run inside the transaction)
+  const { published } = await writeStore(
+    ctx,
+    (d) => {
       replaceStoreRows(d, rows);
-      return publishStoreFiles(ctx, d);
-    });
-    for (const s of statuses) {
-      io.out.write(`${s.file}: ${s.status}\n`);
-    }
-    io.out.write(`database: ${ctx.dataDb}\n`);
-  } finally {
-    db.close();
+      return undefined;
+    },
+    { audit: 'data-import apply' },
+  );
+  for (const s of published) {
+    io.out.write(`${s.file}: ${s.status}\n`);
   }
+  io.out.write(`database: ${ctx.dataDb}\n`);
   return 0;
 };
 

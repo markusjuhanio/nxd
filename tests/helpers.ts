@@ -18,6 +18,7 @@ import {
   readFileSync,
   readlinkSync,
   rmdirSync,
+  rmSync,
   statSync,
   unlinkSync,
   writeFileSync,
@@ -31,9 +32,16 @@ import type { PiFetch, PiFetchInit, PiResponse } from '../core/pihole/api.ts';
 import type { Io } from '../core/runtime/cli.ts';
 import type { ServerContext } from '../core/runtime/context.ts';
 import type { Runner, SpawnedChild } from '../core/runtime/exec.ts';
+import type { StoreRows } from '../core/store/import.ts';
 
 import { bin } from '../core/runtime/bin.ts';
-import { STORE_SCHEMA } from '../core/store/db.ts';
+import { openStore, replaceStoreRows, STORE_SCHEMA } from '../core/store/db.ts';
+import {
+  parseAccountRows,
+  parseDebugRows,
+  parseLimitRows,
+  parseProfileRows,
+} from '../core/store/import.ts';
 
 export class FakeChild extends EventEmitter {
   exit(code: number | null, signal: NodeJS.Signals | null = null): void {
@@ -674,10 +682,42 @@ export const makeBackupFixture = (root: string, rootfs: string): void => {
 // The pinned "now" behind fixtureCtx and tests that build ctxs directly.
 export const FIXTURE_NOW = new Date(2026, 10, 14, 12, 0, 0).getTime();
 
+// Seeds ctx.dataDb with store rows — the post-import state every
+// writeStore caller needs: limits.lua is DB-authoritative since
+// roadmap 2(b2-1), so a publish renders the DB rows, not the file.
+// The default set is the FIXTURE lua texts parsed; pass rows for a
+// custom content.
+export const seedStore = (ctx: ServerContext, rows?: StoreRows): void => {
+  const db = openStore(ctx.dataDb);
+  try {
+    replaceStoreRows(
+      db,
+      rows ?? {
+        accounts: parseAccountRows(FIXTURE.accountsLua),
+        debug: parseDebugRows(FIXTURE.debugLua),
+        limits: parseLimitRows(FIXTURE.limitsLua),
+        profiles: parseProfileRows(FIXTURE.usersLua),
+      },
+    );
+  } finally {
+    db.close();
+  }
+};
+
+// Removes the store files seedStore/writeStore leave in the ctx dir —
+// for tests that assert the database was NOT created (data-import dry
+// run on a seeded fixtureCtx).
+export const dropStore = (ctx: ServerContext): void => {
+  for (const suffix of ['', '-shm', '-wal']) {
+    rmSync(`${ctx.dataDb}${suffix}`, { force: true });
+  }
+};
+
 // makeCtx preloaded with the FIXTURE lua/env files at FIXTURE_NOW — the
-// default ctx for the command tests.
+// default ctx for the command tests. The store is seeded too: applyLimit
+// and data-import apply go through writeStore on ctx.dataDb.
 export const fixtureCtx = (extra: Parameters<typeof makeCtx>[0] = {}) => {
-  return makeCtx(
+  const t = makeCtx(
     {
       accountsLua: FIXTURE.accountsLua,
       configEnv: FIXTURE.configEnv,
@@ -688,6 +728,8 @@ export const fixtureCtx = (extra: Parameters<typeof makeCtx>[0] = {}) => {
     },
     FIXTURE_NOW,
   );
+  seedStore(t.ctx);
+  return t;
 };
 
 // A real PEM for the in-process certEnddate (X509Certificate) — the
