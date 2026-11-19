@@ -10,6 +10,7 @@ Collected from `pre-vps-backlog.md`, `ts-core.md`, `b2b-readiness.md` (all retir
 - A decision item: `/decision-report docs/plans/roadmap.md item N`.
 - With Fusion, add `draft`: `/decision-report draft docs/plans/roadmap.md item N` (report to `.agents/reports/`, no review, no commit). Then a new session on the default worker: `review .agents/reports/<file>, move it into place and commit`.
 - An implementation step: `Plan from roadmap item N`.
+- After an item is done, regenerate the feature list: explain project features.
 
 ## 1. core/commands typed split — step 5b
 
@@ -43,6 +44,7 @@ Implementation tasks, each its own Planned task:
     - **(b2-4) debug + cleanup** — the `debug_expiries` writer; `debug.lua` becomes generated; the remaining Lua line-surgery is removed.
   - **(b3) readers → DB** — the 18 `core/` readers move to the database. The database lives outside `/opt/nxd/dns` (its `-wal`/`-shm` files must stay out of file-check) — `LIST_PATHS` and the watched paths change together. File-check stops watching the generated `data/*.lua` files; `check` verifies each generated Lua file matches what the database produces. KI modules and the Repo checklist Lua-format coupling change in the same step.
 - **(c) docs** — owner docs (data model, recovery — Finnish).
+- **(d) explain-project overview round** — once (c) is done, so the owner sees the finished SQLite state.
 
 ## 2b. Target architecture
 
@@ -60,6 +62,7 @@ Implementation tasks, each its own Planned task:
 - Measure per node: memory and lookup time with the current lists (HaGeZi Pro, TIF, OISD big, own domains); concurrent DoH/DoT connections and queries per second on 2–4 vCPU (load test, e.g. flamethrower or dnsperf); memory and CPU per component.
 - Scaling: DNS capacity by adding nodes (item 7); the control plane stays on SQLite while writes are rare — PostgreSQL only if several machines must write, so all DB access stays in `core/store`; DNS nodes never write data; per-node stats and threat hits are collected to the control plane under a per-host folder.
 - Replaces the item 3 Pi-hole SQL vs REST question.
+- Implementation follows the decision report, as its own planned tasks, before items 4b and 4c, so the final base check and the item 5 round cover the new architecture.
 
 ## 3. Backup-tool decision
 
@@ -109,7 +112,7 @@ Decision candidates (each needs its own decision report before acting):
 
 **Model: SWE-2 Flash Max.**
 
-One `explain-project` round and one `test-me` round over the finished base, after item 4c.
+After item 4c: explain project features (regenerate the feature list), onboard me (guided tour of the new architecture), then a test-me round.
 
 ## 6. API v1 + Angular frontend
 
@@ -131,7 +134,7 @@ After API v1 (parked, recorded so nothing is lost — work-log 2026-11-09):
 
 ## 7. Re-scan, then VPS move (class B)
 
-- **Re-scan** — `scan-workarounds` after the API phase and once more right before the move (the backlog's re-scan rule); run it twice to compare: **Fusion (Sonnet 5.5 + Flash Max)** and **Flash Max** alone.
+- **Re-scan** — `scan-workarounds` after the API phase and once more right before the move (the backlog's re-scan rule); run it twice to compare: **Fusion** (as defined in the model tags) and **Flash Max** alone.
 - **Pre-move infra scan** — first update `docs/ki/conventions.md` → Threat model for the VPS and the API, then `scan-infra`; **Model: Fusion**, report only (a SWE-2 Flash Max session reviews it and moves it into place).
 - **VPS move** — **Model: SWE-2 Flash Max**; everything that truly needs the VPS. Two servers are required for B2B availability.
 
@@ -159,19 +162,19 @@ After API v1 (parked, recorded so nothing is lost — work-log 2026-11-09):
 
 Sell nxd.fi to Finnish IT support companies (MSPs) to resell: per-customer encrypted DNS (DoH/DoT) with ad/tracker/malware/scam blocking, no on-device agent. Prove demand with free pilots first; incorporate and sign contracts only when the first paying customer is close. Merged from `b2b-readiness.md` (retired 2026-11-18); one line per phase. Model: owner/SWE-2 Flash Max.
 
-- **Phase 0 — now, owner actions only (no code)**: talk to 3–5 IT-tukiyritys, offer a free time-boxed pilot; success = concrete "would pay after the pilot" answers; the NIS2 scope question to Kyberturvallisuuskeskus runs in parallel (Parked → legal gates) — extended 2026-11-20: also ask whether nxd is a DNS service provider under the Cybersecurity Act 124/2025 (applies regardless of size); if yes, register and plan risk management and incident reporting. Also before the first paying customer: check the commercial-use terms of every blocklist in use and record them.
+- **Phase 0 — now, owner actions only (no code)**: the feedback round below (free pilot, short emails, LinkedIn — no sales calls); success = concrete "would pay" answers; the NIS2 scope question to Kyberturvallisuuskeskus runs in parallel (Parked → legal gates) — extended 2026-11-20: also ask whether nxd is a DNS service provider under the Cybersecurity Act 124/2025 (applies regardless of size); if yes, register and plan risk management and incident reporting. Also before the first paying customer: check the commercial-use terms of every blocklist in use and record them.
 - **Phase 1 — after the VPS move**: NIS2 answer → one-page pilot terms → onboard pilot accounts manually via the existing CLI (`add-account`, `add-user`, `set-quota`, `rate-limit`); status/monitoring (item 7 #8 + item 4) before or at the first pilot.
 - **Feedback round before heavy investment, no sales calls**: (1) free pilot for a few small companies or families through own contacts, ~3 months in exchange for feedback; (2) short emails to IT partners with 3–4 questions in the message body and a link (no attachments): a 2-minute demo video and a demo login; (3) a LinkedIn post about the project. Demo login = its own isolated account with made-up data only, reset nightly, read-only for anything that would reach real DNS.
 - **Positioning to test**: a Finnish DNS protection that reacts fast to Finnish scams and tells the user when they clicked; ad blocking, kids' profiles, own management and stats are expected basics, not the differentiator. Agentless: native encrypted-DNS profiles (Apple profile, Android Private DNS, Windows DoH) instead of an agent app — no extra software, no battery cost, deployable through the customer's existing MDM (Intune, Jamf, Apple Business Manager). To test: profile removal without MDM (recommend MDM for companies), Windows DoH with a per-user path and how to deploy it, browsers' own DoH (answer `use-application-dns.net` so Firefox uses the system DNS).
 - **Product ideas to validate (strongest first)**: lookalike-domain protection — watch new domains resembling the customer's own domain (invoice and login scams) and block them for that customer; block newly registered domains (ready lists exist, e.g. HaGeZi NRD) as part of the threat category; partner panel — one view for an IT partner to manage all its customers (built on the API partner level); weekly report in Finnish (threats and ads blocked); scheduled rules for kids' profiles (e.g. social media and games off after 21) and per-service toggles, SafeSearch on kids' profiles; easy scam reporting by users, checked before reaching the list, building a Finnish threat feed; easy onboarding — QR code or one-click profile, Finnish guides for common devices and operator routers; Finnish B2B basics — e-invoice, a clear monthly price, a public status page; later: DNS filtering + managed WireGuard access in one package.
-- **Phase 2 — after API v1** (needs `api/` + `clients/admin/`): MSP hierarchy and roles (the core model change); partner API — scoped account keys on `api-ctl.ts`; audit log UI (per-change history — scope against what admin-log/files.log already capture); debug log UI on `debug-user`/`debug-log` plus a "Salli tämä" → `allow-domain` button; MDM install packages for Windows/Android (iOS `.mobileconfig` exists); report-site pipeline (storage → review queue → blocklist export, never auto-block — formalizes item 6's report-a-domain bullet).
+- **Phase 2 — after API v1** (needs `api/` + `clients/admin/`): partner panel UI (the MSP hierarchy and roles are built from day one in item 6's partner level — no Phase 2 model change); partner API — scoped account keys on `api-ctl.ts`; audit log UI (per-change history — scope against what admin-log/files.log already capture); debug log UI on `debug-user`/`debug-log` plus a "Salli tämä" → `allow-domain` button; MDM install packages for Windows/Android (iOS `.mobileconfig` exists); report-site pipeline (storage → review queue → blocklist export, never auto-block — formalizes item 6's report-a-domain bullet).
 - **Privacy model**: the company admin sees only company-level daily totals — queries, blocked, threats blocked; no domains, no per-device or per-user numbers, no hourly data (with one user, finer data identifies the person and shows working times). A threat hit warns the user of that device directly (e.g. by email: blocked, change your password if you entered it); the admin sees only the count. Only the nxd-managed threat category is logged per device; customers cannot add domains to it. A company's own blocks are blocked but never reported. The UI and contract state exactly what is logged. Per-device threat hits for the admin only as a later option, after a legal check (Act on Electronic Communications Services, Act on the Protection of Privacy in Working Life).
 - **Privacy defaults**: what protects people is on, what monitors people is off — threat warnings to the device's user on; company daily totals on, can be turned off; per-device threat hits for the admin off, and turning it on requires the company to confirm its employees were informed.
 - **Phases 3–4 — after Phase 2**: second DNS node for HA before the first paying customer (failover decisions in item 7); pricing tiers on `set-quota`/`rate-limit` knobs; Oy incorporation, NIS2 as a company (operator register, incident process, alerting) and B2B contracts (terms, SLA, DPA — support hours and what happens on failure stated) timed by the first contract — `docs/legal-checklist.md` §1, §4–§6.
 
 Decisions to take when the phase is reached (recommendation in short):
 
-- **MSP model** — sub-accounts under an MSP account vs customer labels inside one account; rec: sub-accounts (matches Account → User → Profile, keeps api-ctl ownership checks simple). Input to item 2.
+- **MSP model** — decided 2026-11-20: partner level above accounts, see item 6.
 - **HA timing** — decided 2026-11-20: two servers are required for B2B availability; the second node is built before the first paying customer, client failover per the item 7 decisions.
 - **Open source** — private / open at launch / now; rec: if opened, publish the code but keep operational runbooks and security docs private.
 - **Pilot terms** — one-page pilot agreement vs the free-pilot reasoning alone; rec: one page — cheap insurance.
@@ -181,7 +184,7 @@ Decisions to take when the phase is reached (recommendation in short):
 
 - **Legal gates before opening to anyone outside the family** (`docs/legal-checklist.md`): NIS2 duties — ask Kyberturvallisuuskeskus whether a small private free resolver is in scope, operator register, risk model (§1); terms of use before opening or charging (§5); ISP contract check (§3); business setup — toiminimi, payments, account privacy text, Pro "coming soon" page, DPA at the first business customer (§4, §6).
 - **Learning rounds** — ongoing study, not tied to the order (work-log 2026-11-09 TODOs).
-- **ECS address range expansion** — design option for later, not scheduled; revisit when the address plan needs it (`docs/manual/02-reference.md:250`).
+- **ECS address range expansion** — moot: the Target architecture (2b) removes the ECS mapping (`docs/manual/02-reference.md:250`).
 
 ## Done — kept for context
 
