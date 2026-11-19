@@ -4,13 +4,13 @@ Status: active (2026-11-18). This file is the single source of truth for what to
 
 Collected from `pre-vps-backlog.md`, `ts-core.md`, `b2b-readiness.md` (all retired 2026-11-18 — git history) and the work-log open items of 2026-11-09. Scan sources: "first report" = `~/scan-reports/workarounds-2026-11-17-first.md`, "second report" = `.agents/reports/workarounds-core-commands-server.md` (git-ignored scratch, removed 2026-11-19 — each item's own text holds what is needed; decision reports gather fresh evidence from the code).
 
-**Model tags** (owner-set 2026-11-18): **Fusion (Opus 5.5 High + SWE-2 Max sidekick)** runs the decision reports that shape the data or the API (items 2–3), the final base check (4b) and the pre-move infra scan (item 7) — Fusion only writes its report to `.agents/reports/`, then a SWE-2 Max session reviews it, moves it into place and commits. **SWE-2 Max** runs everything else, including implementation steps and the smaller decisions in item 4.
+**Model tags** (owner-set 2026-11-19): the default worker for every task — implementation steps and the smaller decisions in item 4 included — is **SWE-2 Flash Max**; reviews always run on **SWE-2 Max** via the `review` subagent profile; **Fusion** = Claude Opus 5.5 High + SWE-2 Flash Max sidekick, run in Devin Desktop. **Fusion** runs the decision reports that shape the data or the API (items 2–3), the final base check (4b) and the pre-move infra scan (item 7) — Fusion only writes its report to `.agents/reports/`, then a SWE-2 Flash Max session reviews it, moves it into place and commits.
 
-**How to run** — a decision item: `/decision-report docs/plans/roadmap.md item N`; with Fusion use `/decision-report draft docs/plans/roadmap.md item N` (report to `.agents/reports/`, no review, no commit), then a SWE-2 Max session: `review .agents/reports/<file>, move it into place and commit`. An implementation step: `Plan from roadmap item N`.
+**How to run** — a decision item: `/decision-report docs/plans/roadmap.md item N`; with Fusion use `/decision-report draft docs/plans/roadmap.md item N` (report to `.agents/reports/`, no review, no commit), then a SWE-2 Flash Max session: `review .agents/reports/<file>, move it into place and commit`. An implementation step: `Plan from roadmap item N`.
 
 ## 1. core/commands typed split — step 5b
 
-**Model: SWE-2 Max.**
+**Model: SWE-2 Flash Max.**
 
 Decision: `docs/plans/decisions/2026-11-17-core-commands.md` (option 2, widened 2026-11-18: all commands convert). Steps 0–5a and all of 5b done; 5b split into four tasks + one fix (owner 2026-11-19), in this order:
 
@@ -24,7 +24,7 @@ Decision: `docs/plans/decisions/2026-11-17-core-commands.md` (option 2, widened 
 
 ## 2. Data source decision: Lua vs SQLite vs JSON — then implement
 
-**Model: Fusion** for the decision report; implementation is SWE-2 Max.
+**Model: Fusion** for the decision report; implementation is SWE-2 Flash Max.
 
 Decision report needed first, then its implementation. Covers the Lua data files edited by text surgery (first report D2): `users.ts`, `accounts.ts`, `limits.ts`, `debug.ts` each keep a parse side and a write side doing sed/grep-parity string surgery. Options: one shared typed Lua serializer/parser pair, or a real store (SQLite/JSON) generating the `.lua`. The scan calls this the most fragile seam in the codebase; it touches dnsdist's `load()` loader, the file-check watchlist, backups and tests. Folds the deferred "Lua data files → JSON for the API" item. Decide before API work. Input: the Phase 2 MSP model (sub-accounts vs customer labels — B2B section) is undecided; the chosen schema must not block either.
 
@@ -32,7 +32,7 @@ Judge the options on: safety of concurrent writes (scripts and the API), what ch
 
 ## 3. Pi-hole access and backup-tool decisions
 
-**Model: Fusion** for both decision reports; implementations are SWE-2 Max.
+**Model: Fusion** for both decision reports; implementations are SWE-2 Flash Max.
 
 After the data source (item 2) is decided:
 
@@ -43,7 +43,7 @@ Watch condition (a check, not a task): **node:sqlite for gravity.db** — when N
 
 ## 4. Remaining class A — can run on mini
 
-**Model: SWE-2 Max** — fixes and the four decision candidates alike.
+**Model: SWE-2 Flash Max** — fixes and the four decision candidates alike.
 
 Small fixes:
 
@@ -65,23 +65,23 @@ Decision candidates (each needs its own decision report before acting):
 
 ## 4b. Final base check before the API
 
-**Model: Fusion** — report only to `.agents/reports/`; a SWE-2 Max session reviews it, moves it into place and commits.
+**Model: Fusion** — report only to `.agents/reports/`; a SWE-2 Flash Max session reviews it, moves it into place and commits.
 
 `scan-workarounds` over the whole repo on the finished base. Besides the usual checks: does every command follow the core/commands shape (`docs/plans/decisions/2026-11-17-core-commands.md`), are names, errors and file layout consistent, and is anything harder to understand than it needs to be. Report only where a simpler or more uniform way exists — no style preferences. Findings that need a choice between options become decision-report candidates.
 
 ## 4c. Infra scan before the API
 
-**Model: SWE-2 Max** — `scan-infra` over the repo, after the base check.
+**Model: SWE-2 Flash Max** — `scan-infra` over the repo, after the base check.
 
 ## 5. explain-project and test-me round on the finished base
 
-**Model: SWE-2 Max.**
+**Model: SWE-2 Flash Max.**
 
 One `explain-project` round and one `test-me` round over the finished base, after item 4c.
 
 ## 6. API v1 + Angular frontend
 
-**Model: SWE-2 Max.**
+**Model: SWE-2 Flash Max.**
 
 Plan: `docs/plans/api-v1.md` — Node 26 + Fastify + TypeScript API (`api/`), Angular user app (`clients/user/`), SQLite for login data, phases 0–5, security checklist. Built and tested on the home server; stays closed (WireGuard/LAN) until the legal gates below are done. Open questions live in the plan (sign-in method, outgoing email, build host). "Admin app later" per the plan.
 
@@ -96,8 +96,8 @@ After API v1 (parked, recorded so nothing is lost — work-log 2026-11-09):
 ## 7. Re-scan, then VPS move (class B)
 
 - **Re-scan** — `scan-workarounds` after the API phase and once more right before the move (the backlog's re-scan rule); run it twice to compare: **Fusion (Sonnet 5.5 + Flash Max)** and **Flash Max** alone.
-- **Pre-move infra scan** — first update `docs/ki/conventions.md` → Threat model for the VPS and the API, then `scan-infra`; **Model: Fusion**, report only (a SWE-2 Max session reviews it and moves it into place).
-- **VPS move** — **Model: SWE-2 Max**; everything that truly needs the VPS:
+- **Pre-move infra scan** — first update `docs/ki/conventions.md` → Threat model for the VPS and the API, then `scan-infra`; **Model: Fusion**, report only (a SWE-2 Flash Max session reviews it and moves it into place).
+- **VPS move** — **Model: SWE-2 Flash Max**; everything that truly needs the VPS:
 
 1. **Public page → root `nxd.fi`, DNS stays `dns.nxd.fi`, absolute profile download links, drop DynHost** — needs the VPS's static IP and the domain/cert/DNS changes at the new host. Procedure `docs/manual/02-reference.md:433`; pre-opening gate `docs/legal-checklist.md:25,54`.
 2. **Per-host settings file** — move host-specific values (domain e.g. a test subdomain vs `dns.nxd.fi`, DynHost on/off, IPs) out of hard-coded script values into a per-host file outside the repo; `ovh-dyn.ts` `hostname=dns.nxd.fi` is the known case. Domain-change procedure `docs/manual/02-reference.md:397`.
@@ -110,7 +110,7 @@ After API v1 (parked, recorded so nothing is lost — work-log 2026-11-09):
 
 ## B2B readiness — parallel owner track
 
-Sell nxd.fi to Finnish IT support companies (MSPs) to resell: per-customer encrypted DNS (DoH/DoT) with ad/tracker/malware/scam blocking, no on-device agent. Prove demand with free pilots first; incorporate and sign contracts only when the first paying customer is close. Merged from `b2b-readiness.md` (retired 2026-11-18); one line per phase. Model: owner/SWE-2 Max.
+Sell nxd.fi to Finnish IT support companies (MSPs) to resell: per-customer encrypted DNS (DoH/DoT) with ad/tracker/malware/scam blocking, no on-device agent. Prove demand with free pilots first; incorporate and sign contracts only when the first paying customer is close. Merged from `b2b-readiness.md` (retired 2026-11-18); one line per phase. Model: owner/SWE-2 Flash Max.
 
 - **Phase 0 — now, owner actions only (no code)**: talk to 3–5 IT-tukiyritys, offer a free time-boxed pilot; success = concrete "would pay after the pilot" answers; the NIS2 scope question to Kyberturvallisuuskeskus runs in parallel (Parked → legal gates).
 - **Phase 1 — after the VPS move**: NIS2 answer → one-page pilot terms → onboard pilot accounts manually via the existing CLI (`add-account`, `add-user`, `set-quota`, `rate-limit`); status/monitoring (item 7 #8) before or at the first pilot.
