@@ -1,18 +1,114 @@
-// Tests for core/system/live.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
+// Tests for core/system/live.ts — liveEvents drives fake tail/journalctl/
+// dig/wg/clear children through makeRunner and asserts the emitted lines.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { live } from '../../../core/system/live.ts';
-import { fixtureCtx, makeIo, outText } from '../../helpers.ts';
+import type { SpawnHandler } from '../../helpers.ts';
 
-void test('live arg validation', async () => {
-  const { ctx } = fixtureCtx();
-  const { io, out } = makeIo();
-  assert.equal(await live(ctx, ['3'], io), 1);
-  assert.equal(await live(ctx, ['abc'], io), 1);
+import { localYmdHms } from '../../../core/pure/format.ts';
+import { liveEvents } from '../../../core/system/live.ts';
+import { bin, fixtureCtx, makeRunner } from '../../helpers.ts';
+
+const ESC = '\u001b';
+const hms = (ms: number): string => localYmdHms(ms).slice(11);
+
+// users.lua needs a /dns-<hex> token for the DoH bucket matcher
+// (dohTokens, core/users/users.ts:147).
+const USERS_LUA = `return {
+  { user="u1", profile="default", dl="d1", path="/dns-deadbeef", sni="s.example.com", ecs="10.0.0.1/32", acct="a1" },
+}
+`;
+
+const ACCESS_LINES = [
+  '{"ts":1763128800.2,"status":200,"duration":0.01,"request":{"remote_ip":"203.0.113.9","uri":"/dns-deadbeef?dns=x","method":"GET"}}',
+  '{"ts":1763128801.5,"status":404,"duration":0.02,"request":{"remote_ip":"198.51.100.7","uri":"/p-secret123/x","method":"POST"}}',
+  '{"ts":1763128806,"status":200,"duration":0.01,"request":{"remote_ip":"203.0.113.9","uri":"/dns-deadbeef?dns=y","method":"GET"}}',
+].join('\n');
+
+const KERNEL_LINES = [
+  // FW drop (no SYN, DPT=22 → printed)
+  'Nov 16 12:34:56 mini kernel: [UFW BLOCK] IN=eth0 OUT= SRC=203.0.113.9 DST=198.51.100.1 PROTO=TCP DPT=22',
+  // DoT pair: UFW ALLOW DPT=853 remembers SRC, DOT-REAL confirms
+  'Nov 16 12:34:57 mini kernel: [UFW ALLOW] IN=eth0 OUT= SRC=192.0.2.55 DST=198.51.100.1 PROTO=TCP DPT=853 LEN=60',
+  'Nov 16 12:34:58 mini dnsdist: DOT-REAL conn accepted',
+  // OUT: dnsdist-blocked outbound DNS
+  'Nov 16 12:34:59 mini kernel: [DNSDIST-OUT] SRC=10.0.0.1 DST=9.9.9.9 DPT=53',
+].join('\n');
+
+const SSH_LINES = [
+  'Nov 16 12:35:00 mini sshd-session[123]: Accepted publickey for markus from 203.0.113.9 port 22 ssh2: ED25519 SHA256:xx',
+  'Nov 16 12:35:01 mini sudo:   markus : TTY=pts/0 ; PWD=/home/markus ; USER=root ; COMMAND=/usr/bin/systemctl restart caddy',
+].join('\n');
+
+const FILES_LINE = '2026-11-16T12:35:02+03:00 /etc/caddy/Caddyfile modified\n';
+
+// dig: the DOMAIN→homeip lookup answers empty; -x PTR lookups answer per
+// IP ('' → tag '-').
+const digHandler: SpawnHandler = (argv) => {
+  if (argv[1] === '-x') {
+    const ip = argv[2] ?? '';
+    return { stdout: ip === '203.0.113.9' ? 'scan.example.com.\n' : '' };
+  }
+  return { stdout: '' };
+};
+
+void test('liveEvents emits the stream lines', async () => {
+  const { ctx } = fixtureCtx({ usersLua: USERS_LUA });
+  const { calls, runner } = makeRunner({
+    [bin.clear]: () => ({}),
+    [bin.dig]: digHandler,
+    [bin.journalctl]: (argv) =>
+      argv.includes('-k')
+        ? { stdout: `${KERNEL_LINES}\n` }
+        : { stdout: `${SSH_LINES}\n` },
+    [bin.tail]: (argv) =>
+      argv.at(-1)?.endsWith('access.log')
+        ? { stdout: `${ACCESS_LINES}\n` }
+        : { stdout: FILES_LINE },
+    [bin.wg]: () => ({ stdout: '' }),
+  });
+  ctx.runner = runner;
+
+  const lines: string[] = [];
+  await liveEvents(ctx, '5', (line) => lines.push(line));
+  // the serialized matchers' async tails (tagger → dig) drain on
+  // macrotasks — a microtask drain is not enough
+  for (let i = 0; i < 10; i++) {
+    await new Promise((r) => setImmediate(r));
+  }
+
   assert.equal(
-    outText(out),
-    'usage: live [seconds, min 5]\nusage: live [seconds, min 5]\n',
+    lines[0],
+    'live: DoH per 5 s, DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT · ctrl-c to quit',
   );
+
+  // one journalctl -k stream feeds FW/DoT/OUT (was three followers)
+  const kernelCalls = calls.filter((c) => c.argv.includes('-k'));
+  assert.equal(kernelCalls.length, 1);
+
+  const expected = [
+    // DoH bucket rollover: bucket [1763128800,1763128805) held 1 req
+    `${hms(1763128805 * 1000)}  ${ESC}[2mDoH   1 req/5s${ESC}[0m`,
+    // WEB: 404 → yellow, /p-* masked, no PTR → '-'
+    `${hms(1763128801.5 * 1000)}  ${ESC}[33mWEB   404 POST /p-***/x · 198.51.100.7 · -${ESC}[0m`,
+    // FW drop
+    `12:34:56  ${ESC}[31mFW    203.0.113.9 -> :22 TCP · example.co${ESC}[0m`,
+    // DoT conn after the UFW ALLOW (192.0.2.55 has no PTR → '-')
+    `12:34:58  ${ESC}[36mDoT   conn · 192.0.2.55 · -${ESC}[0m`,
+    // OUT dnsdist block
+    `12:34:59  ${ESC}[31mOUT   dnsdist · 9.9.9.9:53 blocked${ESC}[0m`,
+    // SSH login (203.0.113.9 → 'example.co', tag cut to 10 chars)
+    `12:35:00  ${ESC}[33mSSH   login · markus · 203.0.113.9 · example.co${ESC}[0m`,
+    // SUDO command
+    `12:35:01  ${ESC}[33mSUDO  markus · systemctl restart caddy${ESC}[0m`,
+    // FILE changed
+    `12:35:02  ${ESC}[31mFILE  changed · /etc/caddy/Caddyfile modified${ESC}[0m`,
+  ];
+  for (const line of expected) {
+    assert.ok(
+      lines.includes(line),
+      `missing emitted line: ${JSON.stringify(line)}\ngot: ${JSON.stringify(lines)}`,
+    );
+  }
 });

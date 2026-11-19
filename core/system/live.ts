@@ -1,13 +1,17 @@
 // live.ts — real-time view of DoH, DoT, VPN, web, firewall and
-// rate-limit events (ports live.sh + live-sec.inc, no set -e). Seven
-// sources run as stream() children with the awk line-parsers ported to
+// rate-limit events (ports live.sh + live-sec.inc, no set -e). The
+// streams run as stream() children with the awk line-parsers ported to
 // JS; the two polls become intervals. Ctrl-C kills everything like the
 // bash trap — stream()'s killOnExit hooks cover process exit/signals.
-import type { Io } from '../runtime/cli.ts';
+// Step 5b-3 folds: the three kernel-log followers became one journalctl
+// -k stream feeding three matchers, the access-log regexes became
+// caddyEntry (JSON.parse), and the hms helper uses localYmdHms.
 import type { ServerContext } from '../runtime/context.ts';
 import type { StreamHandle } from '../runtime/exec.ts';
 
 import { makeIpTagger } from '../checks/iptag.ts';
+import { caddyEntry } from '../checks/probes.ts';
+import { localYmdHms } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { run, stream } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
@@ -26,28 +30,15 @@ const serialized = (
   };
 };
 
-// awk's f(): match the pattern, strip the '"key":'/'"' wrapper.
-const field = (re: RegExp, s: string): string => {
-  const m = re.exec(s);
-  if (m === null) {
-    return '';
-  }
-  return m[0].replace(/^"[a-z_]+":"?/, '').replace(/"$/, '');
-};
-
 // journalctl -o short: "Nov 16 12:34:56 host daemon: …" — $3 is the time.
 const syslogTime = (line: string): string => {
   return line.trim().split(/\s+/)[2] ?? '';
 };
 
-// strftime %H:%M:%S of epoch seconds (local time like date).
-const hms = (sec: number): string => {
-  const d = new Date(sec * 1000);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-};
+// strftime %H:%M:%S of epoch milliseconds (local time like date).
+const hms = (ms: number): string => localYmdHms(ms).slice(11);
 
-const nowHms = (): string => hms(Date.now() / 1000);
+const nowHms = (): string => hms(Date.now());
 
 // the ratelimit.stats "key=value" rows: v is the rest after the first '='
 // (IFS='=' read -r k v).
@@ -63,24 +54,15 @@ const rlEntries = (text: string): [string, string][] => {
   return rows;
 };
 
-export const live = async (
+export const liveEvents = async (
   ctx: ServerContext,
-  args: string[],
-  io: Io,
-): Promise<number> => {
-  // live.sh:4-5 — [0-9]+ >= 5 or the usage line
-  const iv = args.length === 0 || args[0] === '' ? '30' : args[0];
-  if (!/^[0-9]+$/.test(iv) || Number(iv) < 5) {
-    io.out.write('usage: live [seconds, min 5]\n');
-    return 1;
-  }
-  const ivSec = Number(iv);
+  interval: string,
+  emit: (line: string) => void,
+): Promise<void> => {
+  const ivSec = Number(interval);
   const usersText = readIfExists(ctx.usersLua) ?? '';
   const dohre = new RegExp(dohTokens(usersText).join('|'));
   const tagger = await makeIpTagger(ctx);
-  const print = (line: string) => {
-    io.out.write(`${line}\n`);
-  };
 
   // live.sh:10-11 — clear the screen, then the header
   await run([bin.clear], {
@@ -88,8 +70,8 @@ export const live = async (
     runner: ctx.runner,
     stdout: 'inherit',
   });
-  print(
-    `live: DoH per ${iv} s, DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT · ctrl-c to quit`,
+  emit(
+    `live: DoH per ${interval} s, DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT · ctrl-c to quit`,
   );
 
   const handles: StreamHandle[] = [];
@@ -102,15 +84,16 @@ export const live = async (
     stream([bin.tail, '-n0', '-F', `${ctx.caddyLogDir}/access.log`], {
       ...opts,
       onLine: serialized(async (line) => {
-        const ts = Number(field(/"ts":[0-9]+/, line));
+        const e = caddyEntry(line);
+        const ts = e.ts ?? 0;
         if (dohre.test(line)) {
           const b = Math.floor(ts / ivSec);
           if (dohBucket === -1) {
             dohBucket = b;
           }
           if (b > dohBucket) {
-            print(
-              `${hms(dohBucket * ivSec + ivSec)}  ${ESC}[2mDoH   ${dohCount} req/${ivSec}s${ESC}[0m`,
+            emit(
+              `${hms((dohBucket + 1) * ivSec * 1000)}  ${ESC}[2mDoH   ${dohCount} req/${ivSec}s${ESC}[0m`,
             );
             dohBucket = b;
             dohCount = 0;
@@ -118,10 +101,10 @@ export const live = async (
           dohCount++;
           return;
         }
-        const ip = field(/"remote_ip":"[^"]+"/, line);
-        const code = field(/"status":[0-9]+/, line);
-        const meth = field(/"method":"[A-Z]+"/, line);
-        let uri = field(/"uri":"[^"]*"/, line);
+        const ip = e.remoteIp ?? '';
+        const code = e.status === null ? '' : String(e.status);
+        const meth = e.method ?? '';
+        let uri = e.uri ?? '';
         uri = uri.replace(/\/p-[A-Za-z0-9_-]+/g, '/p-***');
         if (uri.length > 28) {
           uri = `${uri.slice(0, 27)}~`;
@@ -132,81 +115,98 @@ export const live = async (
             ? `${ESC}[2m`
             : `${ESC}[32m`;
         const tg = await tagger.tag(ip);
-        print(
-          `${hms(ts)}  ${col}WEB   ${code} ${meth} ${uri} · ${ip} · ${tg}${ESC}[0m`,
+        emit(
+          `${hms(ts * 1000)}  ${col}WEB   ${code} ${meth} ${uri} · ${ip} · ${tg}${ESC}[0m`,
         );
       }),
     }),
   );
 
-  // live.sh:36-42 — FW: dropped packets from the kernel log
-  handles.push(
-    stream([bin.journalctl, '-k', '-f', '-n0', '--no-pager', '-o', 'short'], {
-      ...opts,
-      onLine: serialized(async (line) => {
-        if (!line.includes('UFW BLOCK')) {
-          return;
-        }
-        if (/DST=(224|239|255)\./.test(line)) {
-          return;
-        }
-        let src = '';
-        let dpt = '';
-        let pr = '';
-        let syn = false;
-        for (const f of line.split(/\s+/)) {
-          if (f.startsWith('SRC=')) {
-            src = f.slice(4);
-          }
-          if (f.startsWith('DPT=')) {
-            dpt = f.slice(4);
-          }
-          if (f.startsWith('PROTO=')) {
-            pr = f.slice(6);
-          }
-          if (f === 'SYN') {
-            syn = true;
-          }
-        }
-        const dp = Number(dpt);
-        if ((dp === 80 || dp === 443 || dp === 853) && !syn) {
-          return;
-        }
-        const t = /^[0-9.]+$/.test(src) ? await tagger.tag(src) : '-';
-        print(
-          `${syslogTime(line)}  ${ESC}[31mFW    ${src} -> ${dpt === '' ? '-' : `:${dpt}`} ${pr} · ${t}${ESC}[0m`,
-        );
-      }),
-    }),
-  );
-
-  // live.sh:59-65 — DoT: UFW ALLOW DPT=853 remembered, DOT-REAL confirms
+  // live.sh:36-42 / :59-65 / live-sec.inc:32-35 — the kernel log feeds
+  // three matchers off one journalctl -k -f stream; each keeps its own
+  // serialized queue so per-matcher line order is unchanged.
   let dotLast = '';
+  const fwLine = serialized(async (line: string) => {
+    if (!line.includes('UFW BLOCK')) {
+      return;
+    }
+    if (/DST=(224|239|255)\./.test(line)) {
+      return;
+    }
+    let src = '';
+    let dpt = '';
+    let pr = '';
+    let syn = false;
+    for (const f of line.split(/\s+/)) {
+      if (f.startsWith('SRC=')) {
+        src = f.slice(4);
+      }
+      if (f.startsWith('DPT=')) {
+        dpt = f.slice(4);
+      }
+      if (f.startsWith('PROTO=')) {
+        pr = f.slice(6);
+      }
+      if (f === 'SYN') {
+        syn = true;
+      }
+    }
+    const dp = Number(dpt);
+    if ((dp === 80 || dp === 443 || dp === 853) && !syn) {
+      return;
+    }
+    const t = /^[0-9.]+$/.test(src) ? await tagger.tag(src) : '-';
+    emit(
+      `${syslogTime(line)}  ${ESC}[31mFW    ${src} -> ${dpt === '' ? '-' : `:${dpt}`} ${pr} · ${t}${ESC}[0m`,
+    );
+  });
+  const dotLine = serialized(async (line: string) => {
+    if (!/DOT-REAL|UFW ALLOW.* DPT=853 /.test(line)) {
+      return;
+    }
+    if (/UFW ALLOW/.test(line)) {
+      // live.sh:62 — last ^SRC= field wins
+      let src = '';
+      for (const f of line.split(/\s+/)) {
+        if (f.startsWith('SRC=')) {
+          src = f.slice(4);
+        }
+      }
+      dotLast = src;
+      return;
+    }
+    const ip = dotLast === '' ? 'local' : dotLast;
+    dotLast = '';
+    const t = /^[0-9.]+$/.test(ip) ? await tagger.tag(ip) : '-';
+    emit(`${syslogTime(line)}  ${ESC}[36mDoT   conn · ${ip} · ${t}${ESC}[0m`);
+  });
+  const outLine = (line: string) => {
+    if (!line.includes('DNSDIST-OUT')) {
+      return;
+    }
+    // live-sec.inc:33-34 — $i ~ /^DST=/ and /^DPT=/ per field
+    let d = '';
+    let p = '';
+    for (const f of line.split(/\s+/)) {
+      if (f.startsWith('DST=')) {
+        d = f.slice(4);
+      }
+      if (f.startsWith('DPT=')) {
+        p = f.slice(4);
+      }
+    }
+    emit(
+      `${syslogTime(line)}  ${ESC}[31mOUT   dnsdist · ${d}:${p} blocked${ESC}[0m`,
+    );
+  };
   handles.push(
     stream([bin.journalctl, '-k', '-f', '-n0', '--no-pager', '-o', 'short'], {
       ...opts,
-      onLine: serialized(async (line) => {
-        if (!/DOT-REAL|UFW ALLOW.* DPT=853 /.test(line)) {
-          return;
-        }
-        if (/UFW ALLOW/.test(line)) {
-          // live.sh:62 — last ^SRC= field wins
-          let src = '';
-          for (const f of line.split(/\s+/)) {
-            if (f.startsWith('SRC=')) {
-              src = f.slice(4);
-            }
-          }
-          dotLast = src;
-          return;
-        }
-        const ip = dotLast === '' ? 'local' : dotLast;
-        dotLast = '';
-        const t = /^[0-9.]+$/.test(ip) ? await tagger.tag(ip) : '-';
-        print(
-          `${syslogTime(line)}  ${ESC}[36mDoT   conn · ${ip} · ${t}${ESC}[0m`,
-        );
-      }),
+      onLine: (line) => {
+        fwLine(line);
+        dotLine(line);
+        outLine(line);
+      },
     }),
   );
 
@@ -233,7 +233,7 @@ export const live = async (
           if (/sudo/.test(line)) {
             const u = line.trim().split(/\s+/)[5] ?? '';
             if (/incorrect password attempt/.test(line)) {
-              print(
+              emit(
                 `${syslogTime(line)}  ${ESC}[31mSUDO  wrong password · ${u}${ESC}[0m`,
               );
               return;
@@ -250,7 +250,7 @@ export const live = async (
             if (c.length > 36) {
               c = `${c.slice(0, 35)}~`;
             }
-            print(`${syslogTime(line)}  ${ESC}[33mSUDO  ${u} · ${c}${ESC}[0m`);
+            emit(`${syslogTime(line)}  ${ESC}[33mSUDO  ${u} · ${c}${ESC}[0m`);
             return;
           }
           let u = '';
@@ -285,7 +285,7 @@ export const live = async (
             return;
           }
           const t = /^[0-9.]+$/.test(ip) ? await tagger.tag(ip) : '-';
-          print(
+          emit(
             `${syslogTime(line)}  ${col}SSH   ${lab} · ${u} · ${ip} · ${t}${ESC}[0m`,
           );
         }),
@@ -305,33 +305,7 @@ export const live = async (
         if (r.length > 36) {
           r = `${r.slice(0, 35)}~`;
         }
-        print(`${t}  ${ESC}[31mFILE  changed · ${r}${ESC}[0m`);
-      },
-    }),
-  );
-
-  // live-sec.inc:32-35 — outbound DNS blocked by the firewall
-  handles.push(
-    stream([bin.journalctl, '-k', '-f', '-n0', '--no-pager', '-o', 'short'], {
-      ...opts,
-      onLine: (line) => {
-        if (!line.includes('DNSDIST-OUT')) {
-          return;
-        }
-        // live-sec.inc:33-34 — $i ~ /^DST=/ and /^DPT=/ per field
-        let d = '';
-        let p = '';
-        for (const f of line.split(/\s+/)) {
-          if (f.startsWith('DST=')) {
-            d = f.slice(4);
-          }
-          if (f.startsWith('DPT=')) {
-            p = f.slice(4);
-          }
-        }
-        print(
-          `${syslogTime(line)}  ${ESC}[31mOUT   dnsdist · ${d}:${p} blocked${ESC}[0m`,
-        );
+        emit(`${t}  ${ESC}[31mFILE  changed · ${r}${ESC}[0m`);
       },
     }),
   );
@@ -354,7 +328,7 @@ export const live = async (
       }
       const d = Number(v) - (lp.get(k) ?? 0);
       if (d > 0) {
-        print(`${nowHms()}  ${ESC}[35mLIMIT +${d} refused · ${k}${ESC}[0m`);
+        emit(`${nowHms()}  ${ESC}[35mLIMIT +${d} refused · ${k}${ESC}[0m`);
       }
       lp.set(k, Number(v));
     }
@@ -399,7 +373,7 @@ export const live = async (
             .filter((l) => l.trim().split(/\s+/)[0] === k)
             .map((l) => (l.trim().split(/\s+/)[1] ?? '').split('/')[0])
             .join('\n');
-          print(`${nowHms()}  ${ESC}[36mVPN   ${vip} handshake${ESC}[0m`);
+          emit(`${nowHms()}  ${ESC}[36mVPN   ${vip} handshake${ESC}[0m`);
         }
         hs.set(k, t);
       }
@@ -411,5 +385,4 @@ export const live = async (
   await Promise.all(handles.map((h) => h.closed));
   clearInterval(limitTimer);
   clearInterval(vpnTimer);
-  return 0;
 };

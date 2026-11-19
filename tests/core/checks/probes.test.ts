@@ -130,10 +130,11 @@ void test('certEnddate / enddateSec', () => {
 
 void test('caddyEntry parses the JSON access-log line', () => {
   const e = caddyEntry(
-    '{"ts":1763128800.5,"status":200,"duration":0.0123,"request":{"remote_ip":"203.0.113.9","uri":"/dns-abc?dns=x"}}',
+    '{"ts":1763128800.5,"status":200,"duration":0.0123,"request":{"remote_ip":"203.0.113.9","uri":"/dns-abc?dns=x","method":"GET"}}',
   );
   assert.deepEqual(e, {
     duration: 0.0123,
+    method: 'GET',
     remoteIp: '203.0.113.9',
     status: 200,
     ts: 1763128800.5,
@@ -142,6 +143,7 @@ void test('caddyEntry parses the JSON access-log line', () => {
   // malformed JSON → all-null fields like a regex no-match
   assert.deepEqual(caddyEntry('not json'), {
     duration: null,
+    method: null,
     remoteIp: null,
     status: null,
     ts: null,
@@ -149,10 +151,11 @@ void test('caddyEntry parses the JSON access-log line', () => {
   });
   // mistyped fields → null like the digit regexes never matching strings
   const odd = caddyEntry(
-    '{"ts":"x","status":"200","duration":"0.1","request":{"remote_ip":7,"uri":5}}',
+    '{"ts":"x","status":"200","duration":"0.1","request":{"remote_ip":7,"uri":5,"method":8}}',
   );
   assert.deepEqual(odd, {
     duration: null,
+    method: null,
     remoteIp: null,
     status: null,
     ts: null,
@@ -160,6 +163,7 @@ void test('caddyEntry parses the JSON access-log line', () => {
   });
   assert.deepEqual(caddyEntry('{"ts":1,"status":200,"duration":0.1}'), {
     duration: 0.1,
+    method: null,
     remoteIp: null,
     status: 200,
     ts: 1,

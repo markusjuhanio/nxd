@@ -391,6 +391,7 @@ export const caddyLogSince = (
 // yields all-null fields.
 export interface CaddyEntry {
   duration: number | null;
+  method: string | null;
   remoteIp: string | null;
   status: number | null;
   ts: number | null;
@@ -413,6 +414,7 @@ export const caddyEntry = (line: string): CaddyEntry => {
   const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
   return {
     duration: num(e['duration']),
+    method: str(request['method']),
     remoteIp: str(request['remote_ip']),
     status: num(e['status']),
     ts: num(e['ts']),

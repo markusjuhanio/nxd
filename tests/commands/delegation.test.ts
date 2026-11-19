@@ -5,20 +5,19 @@
 // eleven write commands at step 2 (real mains calling typed core
 // functions), the five own-domain/Pi-hole commands at step 3, the three
 // account commands at step 4, the seven checks/ commands at step 5a,
-// backup-infra/backup-disk/restore-test at step 5b-1, and
-// build-public-page/public-page/public-stats/commands at step 5b-2
-// (real mains rendering typed core data — file-check.ts and
-// trim-stats.ts were already arg-mapping wrappers, not core aliases).
+// backup-infra/backup-disk/restore-test at step 5b-1,
+// build-public-page/public-page/public-stats/commands at step 5b-2, and
+// live at step 5b-3 (real mains rendering typed core data —
+// file-check.ts and trim-stats.ts were already arg-mapping wrappers,
+// not core aliases).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { main as liveMain } from '../../commands/system/live.ts';
 import { main as ovhDynMain } from '../../commands/system/ovh-dyn.ts';
 import { main as safesearchUpdateMain } from '../../commands/system/safesearch-update.ts';
 import { main as syncDnsdistCertMain } from '../../commands/system/sync-dnsdist-cert.ts';
 import { main as updateCaddyMain } from '../../commands/system/update-caddy.ts';
 import { main as updateCheckMain } from '../../commands/system/update-check.ts';
-import { live } from '../../core/system/live.ts';
 import { ovhDyn } from '../../core/system/ovh-dyn.ts';
 import { safesearchUpdate } from '../../core/system/safesearch-update.ts';
 import { syncDnsdistCert } from '../../core/system/sync-dnsdist-cert.ts';
@@ -27,14 +26,13 @@ import { checkUpdates } from '../../core/system/update-check.ts';
 
 void test('system/ wrappers delegate main to the core function', () => {
   const pairs: [unknown, unknown][] = [
-    [liveMain, live],
     [ovhDynMain, ovhDyn],
     [safesearchUpdateMain, safesearchUpdate],
     [syncDnsdistCertMain, syncDnsdistCert],
     [updateCaddyMain, updateCaddy],
     [updateCheckMain, checkUpdates],
   ];
-  assert.equal(pairs.length, 6);
+  assert.equal(pairs.length, 5);
   for (const [wrapper, core] of pairs) {
     assert.equal(wrapper, core);
   }
