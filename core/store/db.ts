@@ -11,7 +11,7 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
 
-import type { StoreRows } from './import.ts';
+import type { AccountRow, StoreRows } from './import.ts';
 
 import { NxdError } from '../runtime/errors.ts';
 
@@ -264,4 +264,81 @@ export const setLimitRow = (
 
 export const deleteLimitRow = (db: DatabaseSync, key: string): void => {
   db.prepare('DELETE FROM limits WHERE key = ?').run(key);
+};
+
+// Read helper for the store's readers (roadmap 2 b2-2): opens the db,
+// runs fn, closes. A missing file returns null so callers degrade like
+// a missing Lua data file did (an empty set) — openStore is never
+// reached, so a read never creates the database.
+export const readStore = <T>(
+  path: string,
+  fn: (db: DatabaseSync) => T,
+): T | null => {
+  if (!existsSync(path)) {
+    return null;
+  }
+  const db = openStore(path);
+  try {
+    return fn(db);
+  } finally {
+    db.close();
+  }
+};
+
+const accountRowOf = (r: Record<string, unknown>): AccountRow => {
+  return {
+    contact: txt(r.contact),
+    id: txt(r.id),
+    maxProfiles: txt(r.max_profiles),
+    maxUsers: txt(r.max_users),
+  };
+};
+
+// accounts table helpers (roadmap 2 b2-2): the account row shape reuses
+// AccountRow; quota values stay verbatim text so '08' keeps its leading
+// zero like the Lua field did.
+export const listAccountRows = (db: DatabaseSync): AccountRow[] => {
+  return db
+    .prepare(
+      'SELECT id, contact, max_users, max_profiles FROM accounts ORDER BY seq',
+    )
+    .all()
+    .map(accountRowOf);
+};
+
+export const getAccountRow = (
+  db: DatabaseSync,
+  id: string,
+): AccountRow | null => {
+  const r = db
+    .prepare(
+      'SELECT id, contact, max_users, max_profiles FROM accounts WHERE id = ?',
+    )
+    .get(id);
+  return r === undefined ? null : accountRowOf(r);
+};
+
+export const insertAccountRow = (db: DatabaseSync, row: AccountRow): void => {
+  db.prepare(
+    'INSERT INTO accounts (id, contact, max_users, max_profiles) ' +
+      'VALUES (?, ?, ?, ?)',
+  ).run(row.id, row.contact, row.maxUsers, row.maxProfiles);
+};
+
+// Returns the affected row count so the caller can detect an account
+// deleted between its pre-check and BEGIN IMMEDIATE.
+export const setAccountQuotaRow = (
+  db: DatabaseSync,
+  id: string,
+  maxUsers: string,
+  maxProfiles: string,
+): number => {
+  const r = db
+    .prepare('UPDATE accounts SET max_users = ?, max_profiles = ? WHERE id = ?')
+    .run(maxUsers, maxProfiles, id);
+  return Number(r.changes);
+};
+
+export const deleteAccountRow = (db: DatabaseSync, id: string): void => {
+  db.prepare('DELETE FROM accounts WHERE id = ?').run(id);
 };

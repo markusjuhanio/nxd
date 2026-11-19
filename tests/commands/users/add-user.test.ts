@@ -12,6 +12,7 @@ import type { ServerContext } from '../../../core/runtime/context.ts';
 import { main } from '../../../commands/users/add-user.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
+import { parseAccountRows } from '../../../core/store/import.ts';
 import {
   bin,
   cpHandler,
@@ -19,6 +20,7 @@ import {
   errText,
   FIXTURE,
   fixtureCtx,
+  fixtureRows,
   LIFE_USERS,
   lifeRunner,
   makeIo,
@@ -27,6 +29,7 @@ import {
   opensslSeq,
   outText,
   piFake,
+  seedStore,
 } from '../../helpers.ts';
 
 const PIHOL = bin.piholeFtl;
@@ -117,8 +120,14 @@ void test('add-user validation and quota errors', async () => {
   assert.equal(await runMain(main, ctx, ['ghost', 'x'], io), 1);
   assert.equal(errText(err), 'unknown account: ghost\n');
   // user limit: b2y has b2y_anna (1 user); max_users=1 → reached
-  const tight = FIXTURE.accountsLua.replace('max_users=3', 'max_users=1');
-  const { ctx: ctx2 } = fixtureCtx({ accountsLua: tight });
+  // (account quotas live in the store since b2-2 — seed a tight row set)
+  const tight = fixtureRows({
+    accounts: parseAccountRows(
+      FIXTURE.accountsLua.replace('max_users=3', 'max_users=1'),
+    ),
+  });
+  const { ctx: ctx2 } = fixtureCtx();
+  seedStore(ctx2, tight);
   ctx2.runner = lifeRunner().runner;
   lifeCtx(ctx2);
   const { err: e2, io: i2 } = makeIo();

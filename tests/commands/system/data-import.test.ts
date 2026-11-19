@@ -1,6 +1,8 @@
 // Tests for commands/system/data-import.ts — dry run reports per-file
 // verdicts and writes nothing; apply writes the database and the
-// changed files; bad args are a usage error.
+// changed files; bad args are a usage error. Accounts come from the
+// store itself since roadmap 2 b2-2 — apply never re-imports
+// accounts.lua and preserves store-only rows.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,7 +10,11 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/system/data-import.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { loadStoreRows, openStore } from '../../../core/store/db.ts';
+import {
+  insertAccountRow,
+  loadStoreRows,
+  openStore,
+} from '../../../core/store/db.ts';
 import {
   dropStore,
   errText,
@@ -21,7 +27,6 @@ import {
 // canonical files: the fixture limits text is unsorted, the sorted
 // variant is what the renderer produces byte-for-byte
 const CANONICAL = {
-  accountsLua: FIXTURE.accountsLua,
   debugLua: FIXTURE.debugLua,
   limitsLua: FIXTURE.limitsSortedLua,
   usersLua: FIXTURE.usersLua,
@@ -34,7 +39,7 @@ void test('dry run reports identical files and writes nothing', async () => {
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   const text = outText(out);
-  assert.ok(text.includes('accounts.lua: 2 rows\n'));
+  assert.ok(text.includes('accounts: 0 rows (from store)\n'));
   assert.ok(text.includes('users.lua: identical\n'));
   assert.ok(text.includes('limits.lua: identical\n'));
   assert.ok(text.includes('debug.lua: identical\n'));
@@ -65,7 +70,7 @@ void test('apply writes the database and rewrites non-canonical files', async ()
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['apply'], io), 0);
   const text = outText(out);
-  assert.ok(text.includes('accounts.lua: 2 rows\n'));
+  assert.ok(text.includes('accounts: 2 rows (from store)\n'));
   assert.ok(text.includes('users.lua: identical\n'));
   assert.ok(text.includes('limits.lua: written\n'));
   assert.ok(text.includes('debug.lua: identical\n'));
@@ -88,6 +93,33 @@ void test('apply writes the database and rewrites non-canonical files', async ()
   const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
   assert.equal(log.trimEnd().split('\n').length, 1);
   assert.match(log, / data-import apply\n$/);
+});
+
+void test('apply preserves accounts that only exist in the store', async () => {
+  const { ctx } = fixtureCtx();
+  // a store-only account no Lua file knows about (e.g. added after the
+  // last accounts.lua import) must survive the row swap
+  const db = openStore(ctx.dataDb);
+  try {
+    insertAccountRow(db, {
+      contact: 'solo@example.com',
+      id: 'solo1',
+      maxProfiles: '5',
+      maxUsers: '2',
+    });
+  } finally {
+    db.close();
+  }
+  const { io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['apply'], io), 0);
+  assert.ok(outText(out).includes('accounts: 3 rows (from store)\n'));
+  const db2 = openStore(ctx.dataDb);
+  try {
+    const ids = loadStoreRows(db2).accounts.map((r) => r.id);
+    assert.deepEqual(ids, ['a1x', 'b2y', 'solo1']);
+  } finally {
+    db2.close();
+  }
 });
 
 void test('apply on canonical files reports identical and still writes the db', async () => {

@@ -64,7 +64,6 @@ const seededDb = async (ctx: ServerContext, rows: StoreRows = ROWS) => {
 };
 
 const fixtureFiles = {
-  accountsLua: FIXTURE.accountsLua,
   debugLua: FIXTURE.debugLua,
   limitsLua: FIXTURE.limitsSortedLua,
   usersLua: FIXTURE.usersLua,

@@ -21,7 +21,7 @@ import {
   resolveOwnTarget,
 } from '../../../core/pihole/own-domains.ts';
 import { errText, NxdError } from '../../../core/runtime/errors.ts';
-import { bin, FIXTURE, makeCtx, makeRunner } from '../../helpers.ts';
+import { bin, FIXTURE, makeCtx, makeRunner, seedStore } from '../../helpers.ts';
 
 const PIHOL = bin.piholeFtl;
 
@@ -39,7 +39,8 @@ const kind = (fn: () => unknown): { kind: string; message: string } => {
 };
 
 void test('resolveOwnTarget account form', () => {
-  const { ctx } = makeCtx({ accountsLua: FIXTURE.accountsLua });
+  const { ctx } = makeCtx();
+  seedStore(ctx); // account rows live in the store since b2-2
   const t = resolveOwnTarget(ctx, { acct: 'a1x' });
   assert.equal(t.level, 'account');
   assert.equal(t.acct, 'a1x');

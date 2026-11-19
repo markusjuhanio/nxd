@@ -124,10 +124,10 @@ export const parseProfileRows = (text: string | null): ProfileRow[] => {
   return rows;
 };
 
-// accounts.lua rows — the shape appendAccountRow writes
-// (core/accounts/accounts.ts): unindented `{ id=…, contact=…, max_users=N,
-// max_profiles=N },`. Leading spaces are tolerated (the file has no
-// renderer — nothing compares bytes); field order and values are strict.
+// accounts.lua rows — the retired file's writer shape (the file is gone
+// since roadmap 2 b2-2; the parser stays for test fixtures). Unindented
+// `{ id=…, contact=…, max_users=N, max_profiles=N },`; leading spaces
+// are tolerated; field order and values are strict.
 const ACCOUNT_ROW_RE =
   /^ *\{ id="([^"]*)", contact="([^"]*)", max_users=([0-9]+), max_profiles=([0-9]+) \},$/;
 

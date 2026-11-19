@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { findAccount } from '../accounts/accounts.ts';
+import { accountRow } from '../accounts/accounts.ts';
 import { checkDnsdistConfigRoot } from '../dnsdist/dnsdist.ts';
 import { statsDrop } from '../dnsdist/stats.ts';
 import { piApi } from '../pihole/api.ts';
@@ -180,12 +180,14 @@ export const addProfile = async (
   } else if (acctArg !== '' && acctArg !== acct) {
     throw new NxdError('conflict', `user ${usr} belongs to account ${acct}`);
   }
-  const accountsText = readIfExists(ctx.accountsLua) ?? '';
-  if (!accountsText.includes(`id="${acct}"`)) {
+  // :30-31 — the account exists (store row since b2-2) and the profile
+  // quota is not reached; maxProfiles stays verbatim text like the Lua
+  // field was ('08' keeps its leading zero in the error echo)
+  const acctRow = accountRow(ctx, acct);
+  if (acctRow === null) {
     throw new NxdError('not-found', `unknown account: ${acct}`);
   }
-  const acctRow = findAccount(accountsText, acct);
-  const mp = acctRow?.maxProfiles ?? '';
+  const mp = acctRow.maxProfiles;
   const np = accountRowStats(usersText, acct).profiles;
   const mpN = bashTestInt(mp);
   if (mpN === null || BigInt(np) >= mpN) {

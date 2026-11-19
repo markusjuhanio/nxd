@@ -144,7 +144,6 @@ void test('applyLimit sets the store row, audits and publishes limits.lua', asyn
 
 void test('applyLimit create case installs 640 root:_dnsdist', async () => {
   const { ctx } = makeCtx({
-    accountsLua: FIXTURE.accountsLua,
     usersLua: FIXTURE.usersLua,
   }); // no limitsLua → the publish create path (installAs)
   seedStore(ctx);
@@ -173,7 +172,6 @@ void test('applyLimit create case installs 640 root:_dnsdist', async () => {
 
 void test('applyLimit install failure: error surfaces, audit+DB committed', async () => {
   const { ctx } = makeCtx({
-    accountsLua: FIXTURE.accountsLua,
     usersLua: FIXTURE.usersLua,
   }); // no limitsLua → install path
   seedStore(ctx);

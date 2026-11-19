@@ -6,7 +6,7 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { findAccount } from '../../core/accounts/accounts.ts';
+import { accountRow } from '../../core/accounts/accounts.ts';
 import { deleteAccount } from '../../core/accounts/lifecycle.ts';
 import { validName } from '../../core/pure/validate.ts';
 import { confirm, isMainModule, runEntry } from '../../core/runtime/cli.ts';
@@ -30,8 +30,9 @@ export const main = async (
   if (!validName(acct)) {
     throw new NxdError('invalid', `invalid name: ${acct}`);
   }
-  const accountsText = readIfExists(ctx.accountsLua) ?? '';
-  if (findAccount(accountsText, acct) === null) {
+  // del-account.sh:10 — unknown account; the store row is the source
+  // since b2-2 (a missing store reads as no accounts)
+  if (accountRow(ctx, acct) === null) {
     throw new NxdError('not-found', `unknown account: ${acct}`);
   }
   const users = accountUsers(readIfExists(ctx.usersLua) ?? '', acct);

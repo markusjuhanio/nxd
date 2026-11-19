@@ -212,7 +212,7 @@ Malli on kolmitasoinen: **account → käyttäjä → profiili**. Suodatus ja tu
 
 | Taso | Mikä | Tunniste | Tiedosto |
 |---|---|---|---|
-| Account | asiakas, esim. perhe; yhteyssähköposti, enimmäismäärät (oletus 5 käyttäjää, 20 profiilia), yhteinen nopeusraja (oletus 150 qps) | lyhyt id, esim. `a3f9c1` | `data/accounts.lua` (vain skriptit) |
+| Account | asiakas, esim. perhe; yhteyssähköposti, enimmäismäärät (oletus 5 käyttäjää, 20 profiilia), yhteinen nopeusraja (oletus 150 qps) | lyhyt id, esim. `a3f9c1` | SQLite-tietokanta `/var/lib/nxd/data.sqlite` |
 | Käyttäjä | henkilö accountin alla; nopeusraja per profiili (oletus 50 qps) | `<account>_<nimi>`, esim. `a3f9c1_liisa` | `data/users.lua`, `data/limits.lua` |
 | Profiili | yksi suodatusasetus: `default`, `ads`, `security`, `kids` tai `none` (vain erikseen) | käyttäjä + profiilin nimi | `data/users.lua` |
 
@@ -473,7 +473,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | järjestelmä- ja palomuuriloki | journald (muistissa) | nykyinen käynnistys, enintään 1 vrk | `journald.conf.d/size.conf` |
 | ylläpitolokit | `/var/lib/admin-audit/` | 23 vrk + 7 vrk kopioissa | logrotate, rotate 22 |
 | automaattiset varmuuskopiot | USB-levy `/mnt/backup` | 7 vrk | `backup-disk` |
-| accountit, profiilit, rajat | `/opt/nxd/dns/data/` (rajat myös tietokannassa `/var/lib/nxd/data.sqlite`) | pysyvä |  |
+| accountit, profiilit, rajat | `/opt/nxd/dns/data/` (accountit vain tietokannassa `/var/lib/nxd/data.sqlite`, rajat myös) | pysyvä |  |
 | rajaylitysten laskurit | `/run/dnsdist/` | uudelleenkäynnistykseen | muistissa |
 | kyselyjen päiväsummat profiileittain (vain numerot) | `/var/lib/nxd-stats/` | 90 vrk | `trim-stats` päivittäin 00:20 |
 | koko palvelun päiväsumma `_all` (anonyymi) | `/var/lib/nxd-stats/` | pysyvä (julkisen sivun "Kaikki") | – |
@@ -572,7 +572,7 @@ Tiedosto `server/links` listaa komentolinkit (`/usr/local/bin/<komento>|<kohde>`
 
 ### Mitä repossa ei ole
 
-Salaisuudet ja palvelimella syntyvä data pidetään repon ulkopuolella (`.gitignore`): `data/` (`users.lua`, `accounts.lua`, profiilit), OVH:n tunnukset (`ovh*.env`), TLS-avaimet, Pi-holen asetukset ja salasana, WireGuard-avaimet sekä generoitu julkinen sivu. Ne kuuluvat varmuuskopioon, ei gitiin.
+Salaisuudet ja palvelimella syntyvä data pidetään repon ulkopuolella (`.gitignore`): `data/` (`users.lua`, `limits.lua`, `safesearch.lua`, profiilit), OVH:n tunnukset (`ovh*.env`), TLS-avaimet, Pi-holen asetukset ja salasana, WireGuard-avaimet sekä generoitu julkinen sivu. Ne kuuluvat varmuuskopioon, ei gitiin.
 
 ### Työnkulku
 
@@ -663,7 +663,6 @@ Asetukset ja data (`/opt/nxd/dns/`):
 | `config.env` | `DOMAIN` |
 | `public/public-page.template.html` | julkisen sivun pohja |
 | `data/users.lua` | profiilit (root:_dnsdist 640) |
-| `data/accounts.lua` | accountit (root 640, dnsdist ei lue) |
 | `data/limits.lua` | rajat (root:_dnsdist 640) |
 | `data/safesearch.lua` | SafeSearch-IP:t (root 644) |
 | `data/pihole-api.pass` | Pi-holen sovellussalasana (root 600) |
@@ -707,7 +706,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/var/log/caddy/`, `/var/log/ovh-dyn.log` | Caddyn pääsyloki, DynHost-loki |
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |
-| `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (`data-import`; vain root, 600 — rajat ovat tietokannan hallussa ja `limits.lua` generoidaan, muut `.lua`-tiedostot ovat edelleen käytössä) |
+| `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (`data-import`; vain root, 600 — tilit ja rajat ovat tietokannan hallussa ja `.lua`-tiedostot generoidaan niistä, `users.lua`/`debug.lua` ovat edelleen tiedostovaltuutettuja) |
 | `/run/nxd-public/stats.json` | julkisen sivun tilastot (`public-stats.ts` minuutin välein, muistissa) |
 | `/usr/local/src/pivpn` | PiVPN:n skriptit (git-klooni; `/opt/pivpn` ja `/usr/local/bin/pivpn` ovat linkkejä tänne) |
 | `/mnt/backup` | USB-levyn liitoskohta varmuuskopion ajaksi |

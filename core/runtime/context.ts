@@ -7,7 +7,6 @@ import type { UpdateFetch } from '../system/update-check.ts';
 import type { Runner } from './exec.ts';
 
 export interface ServerContext {
-  accountsLua: string;
   adminAuditDir: string;
   backupMountDir: string;
   backupOutDir: string;
@@ -67,7 +66,6 @@ export interface ServerContext {
 }
 
 export const serverContext: ServerContext = {
-  accountsLua: '/opt/nxd/dns/data/accounts.lua',
   adminAuditDir: '/var/lib/admin-audit',
   backupMountDir: '/mnt/backup',
   backupOutDir: '/home/markus',

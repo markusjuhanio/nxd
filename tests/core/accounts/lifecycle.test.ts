@@ -1,11 +1,14 @@
 // Tests for core/accounts/lifecycle.ts — the typed account write side
-// (core/commands split step 4). Exact stdout/stderr/exit pinning lives
-// in tests/commands/users/<cmd>.test.ts.
+// on the SQLite store (core/commands split step 4; roadmap 2 b2-2).
+// File-content asserts became store-row asserts; exact
+// stdout/stderr/exit pinning lives in tests/commands/users/<cmd>.test.ts.
 
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+
+import type { ServerContext } from '../../../core/runtime/context.ts';
 
 import {
   addAccount,
@@ -13,6 +16,11 @@ import {
   setAccountQuota,
 } from '../../../core/accounts/lifecycle.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
+import { loadStoreRows, openStore } from '../../../core/store/db.ts';
+import {
+  parseAccountRows,
+  type StoreRows,
+} from '../../../core/store/import.ts';
 import {
   ACCTS_C3Z,
   bin,
@@ -20,6 +28,7 @@ import {
   FIXTURE,
   FIXTURE_NOW,
   fixtureCtx,
+  fixtureRows,
   makeCtx,
   makeRunner,
   seedStore,
@@ -34,6 +43,23 @@ const nxd = (kind: string, message: string) => {
   };
 };
 
+const storeRows = (ctx: ServerContext): StoreRows => {
+  const db = openStore(ctx.dataDb);
+  try {
+    return loadStoreRows(db);
+  } finally {
+    db.close();
+  }
+};
+
+const acctRow = (ctx: ServerContext, id: string) => {
+  return storeRows(ctx).accounts.find((r) => r.id === id);
+};
+
+const auditLog = (ctx: ServerContext): string => {
+  return readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
+};
+
 void test('addAccount writes the row and fires onCreated', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = delAcctRunner();
@@ -45,21 +71,27 @@ void test('addAccount writes the row and fires onCreated', async () => {
   });
   assert.deepEqual(res, { id: 's5t01' });
   assert.deepEqual(seen, ['s5t01']);
-  const accounts = readFileSync(ctx.accountsLua, 'utf8');
-  assert.ok(
-    accounts.includes(
-      '{ id="s5t01", contact="new@example.com", max_users=5, max_profiles=20 },',
-    ),
+  // the account row and its shared 150 qps limit committed in one
+  // transaction; limits.lua published from the store
+  assert.deepEqual(acctRow(ctx, 's5t01'), {
+    contact: 'new@example.com',
+    id: 's5t01',
+    maxProfiles: '20',
+    maxUsers: '5',
+  });
+  assert.equal(
+    storeRows(ctx).limits.find((l) => l.key === '@s5t01')?.value,
+    '150',
   );
-  // applyLimit wrote the shared 150 qps account limit
   assert.ok(readFileSync(ctx.limitsLua, 'utf8').includes('["@s5t01"] = 150,'));
+  assert.match(auditLog(ctx), / add-account s5t01\n$/);
   // generated id: a + 6 hex
   const gen = await addAccount(ctx, 'gen@example.com');
   assert.match(gen.id, /^a[0-9a-f]{6}$/);
-  assert.ok(readFileSync(ctx.accountsLua, 'utf8').includes(`id="${gen.id}"`));
+  assert.ok(acctRow(ctx, gen.id) !== undefined);
 });
 
-void test('addAccount creates missing accounts.lua', async () => {
+void test('addAccount creates the store on first write', async () => {
   const { ctx } = makeCtx(
     {
       configEnv: FIXTURE.configEnv,
@@ -68,23 +100,19 @@ void test('addAccount creates missing accounts.lua', async () => {
     },
     FIXTURE_NOW,
   );
-  seedStore(ctx); // post-import state: the store mirrors the lua files
   const { runner } = delAcctRunner();
   ctx.runner = runner;
   const res = await addAccount(ctx, 'first@example.com', { id: 'f5t01' });
   assert.equal(res.id, 'f5t01');
-  const st = statSync(ctx.accountsLua);
-  assert.equal(st.mode & 0o777, 0o640);
-  assert.equal(
-    readFileSync(ctx.accountsLua, 'utf8'),
-    'return {\n{ id="f5t01", contact="first@example.com", max_users=5, max_profiles=20 },\n}\n',
-  );
+  const st = statSync(ctx.dataDb);
+  assert.equal(st.mode & 0o777, 0o600);
+  assert.equal(acctRow(ctx, 'f5t01')?.contact, 'first@example.com');
 });
 
-void test('addAccount fires onCreated before an applyLimit failure', async () => {
+void test('addAccount publish failure leaves the committed row and audit', async () => {
   const { ctx } = fixtureCtx();
-  // limits.lua missing + install denied → applyLimit's publish fails
-  // after the commit and the audit append already ran
+  // limits.lua missing + install denied → the publish fails after the
+  // commit and the audit append already ran
   unlinkSync(ctx.limitsLua);
   const { runner } = makeRunner({
     [bin.install]: () => ({ code: 1, stderr: 'install: denied\n' }),
@@ -99,13 +127,17 @@ void test('addAccount fires onCreated before an applyLimit failure', async () =>
     }),
     /exited with code 1/,
   );
-  // 'account created:' still went out like today's write before :32;
-  // the publish failed — limits.lua stays absent while the committed
-  // store row and the audit line already landed (the drift window)
-  assert.deepEqual(seen, ['f9t02']);
+  // onCreated never fired → no 'account created:' line; the committed
+  // row, its limit and the audit line already landed (the drift window
+  // the merged transaction narrowed to publish-only)
+  assert.deepEqual(seen, []);
   assert.equal(existsSync(ctx.limitsLua), false);
-  const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
-  assert.match(log, / rate-limit @f9t02 150\n$/);
+  assert.equal(acctRow(ctx, 'f9t02')?.contact, 'fail@example.com');
+  assert.equal(
+    storeRows(ctx).limits.find((l) => l.key === '@f9t02')?.value,
+    '150',
+  );
+  assert.match(auditLog(ctx), / add-account f9t02\n$/);
 });
 
 void test('addAccount errors keep their kind', async () => {
@@ -128,86 +160,73 @@ void test('addAccount errors keep their kind', async () => {
   );
 });
 
-void test('setAccountQuota rewrites the limits verbatim', () => {
+void test('setAccountQuota updates the store row verbatim', async () => {
   const { ctx } = fixtureCtx();
-  setAccountQuota(ctx, 'a1x', '9', '30');
-  assert.ok(
-    readFileSync(ctx.accountsLua, 'utf8').includes(
-      'id="a1x", contact="a1x@example.com", max_users=9, max_profiles=30',
-    ),
-  );
+  await setAccountQuota(ctx, 'a1x', '9', '30');
+  assert.equal(acctRow(ctx, 'a1x')?.maxUsers, '9');
+  assert.equal(acctRow(ctx, 'a1x')?.maxProfiles, '30');
   // '08' is decimal 8 ≥ 1 → written verbatim
-  setAccountQuota(ctx, 'b2y', '08', '09');
-  assert.ok(
-    readFileSync(ctx.accountsLua, 'utf8').includes(
-      'id="b2y", contact="b2y@example.com", max_users=08, max_profiles=09',
-    ),
-  );
+  await setAccountQuota(ctx, 'b2y', '08', '09');
+  assert.equal(acctRow(ctx, 'b2y')?.maxUsers, '08');
+  assert.equal(acctRow(ctx, 'b2y')?.maxProfiles, '09');
+  // one audit line per write; nothing publishes (quotas feed no file)
+  const log = auditLog(ctx);
+  assert.match(log, / set-quota a1x 9 30\n/);
+  assert.match(log, / set-quota b2y 08 09\n/);
 });
 
-void test('setAccountQuota errors keep their kind', () => {
+void test('setAccountQuota errors keep their kind', async () => {
   const { ctx } = fixtureCtx();
-  assert.throws(
-    () => {
-      setAccountQuota(ctx, 'A1x', '5', '5');
-    },
+  await assert.rejects(
+    setAccountQuota(ctx, 'A1x', '5', '5'),
     nxd('invalid', 'account must be a-z0-9'),
   );
-  assert.throws(
-    () => {
-      setAccountQuota(ctx, 'a1x', 'x', '5');
-    },
+  await assert.rejects(
+    setAccountQuota(ctx, 'a1x', 'x', '5'),
     nxd('invalid', 'limits must be numbers'),
   );
-  assert.throws(
-    () => {
-      setAccountQuota(ctx, 'a1x', '0', '5');
-    },
+  await assert.rejects(
+    setAccountQuota(ctx, 'a1x', '0', '5'),
     nxd('invalid', 'limits must be at least 1'),
   );
-  assert.throws(
-    () => {
-      setAccountQuota(ctx, 'ghost', '5', '5');
-    },
+  await assert.rejects(
+    setAccountQuota(ctx, 'ghost', '5', '5'),
     nxd('not-found', 'unknown account: ghost'),
   );
-  assert.throws(
-    () => {
-      setAccountQuota(ctx, 'a1x', '1', '30');
-    },
+  await assert.rejects(
+    setAccountQuota(ctx, 'a1x', '1', '30'),
     nxd('limit', 'account uses 2 users, limit too low'),
   );
-  assert.throws(
-    () => {
-      setAccountQuota(ctx, 'a1x', '9', '2');
-    },
+  await assert.rejects(
+    setAccountQuota(ctx, 'a1x', '9', '2'),
     nxd('limit', 'account uses 3 profiles, limit too low'),
   );
 });
 
-void test('setAccountQuota missing users.lua reports the empty count', () => {
+void test('setAccountQuota missing users.lua reports the empty count', async () => {
   const { ctx } = makeCtx({
-    accountsLua: FIXTURE.accountsLua,
     configEnv: FIXTURE.configEnv,
     limitsLua: FIXTURE.limitsLua,
   });
-  assert.throws(
-    () => {
-      setAccountQuota(ctx, 'a1x', '9', '30');
-    },
+  seedStore(ctx); // post-import state: the store mirrors the lua files
+  await assert.rejects(
+    setAccountQuota(ctx, 'a1x', '9', '30'),
     nxd('limit', 'account uses  profiles, limit too low'),
   );
 });
 
 void test('deleteAccount removes the row, clears the limit, drops groups', async () => {
-  const { ctx } = fixtureCtx({ accountsLua: ACCTS_C3Z });
+  const { ctx } = fixtureCtx();
+  seedStore(ctx, fixtureRows({ accounts: parseAccountRows(ACCTS_C3Z) }));
   const { calls, runner, txns } = delAcctRunner({ groups: '2\n' });
   ctx.runner = runner;
   await deleteAccount(ctx, 'c3z');
-  const accounts = readFileSync(ctx.accountsLua, 'utf8');
-  assert.ok(!accounts.includes('id="c3z"'));
-  assert.ok(accounts.includes('id="a1x"'));
+  const rows = storeRows(ctx);
+  assert.ok(!rows.accounts.some((r) => r.id === 'c3z'));
+  assert.ok(rows.accounts.some((r) => r.id === 'a1x'));
+  assert.ok(!rows.limits.some((l) => l.key === '@c3z'));
   assert.ok(!readFileSync(ctx.limitsLua, 'utf8').includes('@c3z'));
+  assert.match(auditLog(ctx), / del-account c3z\n$/);
   // own_drop transaction over aa_/ad_ groups, then reloadlists
   assert.equal(txns.length, 1);
   assert.ok(txns[0]?.includes("'aa_c3z', 'ad_c3z'"));
@@ -218,7 +237,8 @@ void test('deleteAccount removes the row, clears the limit, drops groups', async
 });
 
 void test('deleteAccount without own groups skips drop and reload', async () => {
-  const { ctx } = fixtureCtx({ accountsLua: ACCTS_C3Z });
+  const { ctx } = fixtureCtx();
+  seedStore(ctx, fixtureRows({ accounts: parseAccountRows(ACCTS_C3Z) }));
   const { calls, runner, txns } = delAcctRunner();
   ctx.runner = runner;
   await deleteAccount(ctx, 'c3z');

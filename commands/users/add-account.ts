@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// add-account.ts — create an account row in accounts.lua plus the
-// shared 150 qps account limit (core/accounts/lifecycle.ts addAccount,
-// core/commands split step 4). The usage check and the printing live
-// here.
+// add-account.ts — create an account in the store plus the shared 150
+// qps account limit in one transaction (core/accounts/lifecycle.ts
+// addAccount, core/commands split step 4; the store since roadmap 2
+// b2-2). The usage check and the printing live here.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
@@ -22,8 +22,9 @@ export const main = async (
   if (contact === '') {
     throw new NxdError('usage', USAGE);
   }
-  // the id prints live via onCreated so an applyLimit failure still
-  // leaves the line on stdout like today's write before :32
+  // onCreated fires after the committed writeStore — a publish failure
+  // means no 'account created:' line, like the old applyLimit failure
+  // after the file write
   await addAccount(ctx, contact, {
     id: args[1],
     onCreated: (id) => io.out.write(`account created: ${id}\n`),

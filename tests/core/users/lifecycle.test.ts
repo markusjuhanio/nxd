@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { errText, NxdError } from '../../../core/runtime/errors.ts';
+import { parseAccountRows } from '../../../core/store/import.ts';
 import {
   addUser,
   deleteUser,
@@ -15,11 +16,14 @@ import {
 } from '../../../core/users/lifecycle.ts';
 import {
   doh200,
+  FIXTURE,
   fixtureCtx,
+  fixtureRows,
   LIFE_USERS,
   lifeRunner,
   noSleep,
   piFake,
+  seedStore,
 } from '../../helpers.ts';
 
 const kind = async (
@@ -87,12 +91,15 @@ void test('addUser NxdError kinds', async () => {
     kind: 'conflict',
     message: 'user already exists: a1x_liisa',
   });
-  // user quota: b2y has 1 user (anna); cap at 1 → limit
-  const tight = readFileSync(ctx.accountsLua, 'utf8').replace(
-    'max_users=3',
-    'max_users=1',
-  );
-  const { ctx: ctx2 } = fixtureCtx({ accountsLua: tight });
+  // user quota: b2y has 1 user (anna); cap at 1 → limit (account quotas
+  // live in the store since b2-2 — seed a tight row set)
+  const tight = fixtureRows({
+    accounts: parseAccountRows(
+      FIXTURE.accountsLua.replace('max_users=3', 'max_users=1'),
+    ),
+  });
+  const { ctx: ctx2 } = fixtureCtx();
+  seedStore(ctx2, tight);
   ctx2.runner = lifeRunner().runner;
   assert.deepEqual(await kind(() => addUser(ctx2, 'b2y', 'new', '')), {
     kind: 'limit',

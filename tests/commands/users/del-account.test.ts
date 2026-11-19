@@ -1,23 +1,36 @@
 // Tests for commands/users/del-account.ts — exact stdout/stderr/exit
 // code via runMain (core/commands split step 4; the text checks moved
-// here from the deleted core command test).
+// here from the deleted core command test). Account state asserts read
+// the store since roadmap 2 b2-2.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/users/del-account.ts';
+import { accountRow } from '../../../core/accounts/accounts.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
+import { parseAccountRows } from '../../../core/store/import.ts';
 import {
   ACCTS_C3Z,
   bin,
   delAcctRunner,
   errText,
   fixtureCtx,
+  fixtureRows,
   inText,
   makeIo,
   outText,
+  seedStore,
 } from '../../helpers.ts';
+
+// fixtureCtx with the c3z account set seeded into the store (the
+// accounts.lua file is retired — ACCTS_C3Z is parse input only)
+const c3zCtx = () => {
+  const t = fixtureCtx();
+  seedStore(t.ctx, fixtureRows({ accounts: parseAccountRows(ACCTS_C3Z) }));
+  return t;
+};
 
 void test('del-account refuses before the prompt', async () => {
   const { ctx } = fixtureCtx();
@@ -41,7 +54,7 @@ void test('del-account refuses before the prompt', async () => {
 });
 
 void test('del-account confirm outcomes', async () => {
-  const { ctx } = fixtureCtx({ accountsLua: ACCTS_C3Z });
+  const { ctx } = c3zCtx();
   const { runner } = delAcctRunner();
   ctx.runner = runner;
   // 'n' → cancelled, account kept
@@ -49,18 +62,18 @@ void test('del-account confirm outcomes', async () => {
   i1.in = inText('n\n', true);
   assert.equal(await runMain(main, ctx, ['c3z'], i1), 1);
   assert.equal(outText(o1), 'cancelled\n');
-  assert.ok(readFileSync(ctx.accountsLua, 'utf8').includes('id="c3z"'));
+  assert.notEqual(accountRow(ctx, 'c3z'), null);
   // EOF → silent exit 1 (bash read failure under set -e)
   const { err: e2, io: i2, out: o2 } = makeIo();
   i2.in = inText('y'); // partial line, no newline → EOF
   assert.equal(await runMain(main, ctx, ['c3z'], i2), 1);
   assert.equal(outText(o2), '');
   assert.equal(errText(e2), '');
-  assert.ok(readFileSync(ctx.accountsLua, 'utf8').includes('id="c3z"'));
+  assert.notEqual(accountRow(ctx, 'c3z'), null);
 });
 
 void test('del-account happy path', async () => {
-  const { ctx } = fixtureCtx({ accountsLua: ACCTS_C3Z });
+  const { ctx } = c3zCtx();
   const { runner, txns } = delAcctRunner();
   ctx.runner = runner;
   const { err, io, out } = makeIo();
@@ -68,7 +81,8 @@ void test('del-account happy path', async () => {
   assert.equal(await runMain(main, ctx, ['c3z'], io), 0);
   assert.ok(errText(err).includes('delete account c3z? (y/n) '));
   assert.equal(outText(out), 'account c3z deleted.\n');
-  assert.ok(!readFileSync(ctx.accountsLua, 'utf8').includes('id="c3z"'));
+  assert.equal(accountRow(ctx, 'c3z'), null);
+  assert.notEqual(accountRow(ctx, 'a1x'), null);
   assert.ok(!readFileSync(ctx.limitsLua, 'utf8').includes('@c3z'));
   assert.equal(txns.length, 0); // no own groups → no drop transaction
 });
@@ -77,7 +91,7 @@ void test('del-account happy path', async () => {
 // silently with the child's code; now runMain adds the errText line —
 // the exit code is unchanged.
 void test('del-account own-drop failure prints the errText line', async () => {
-  const { ctx } = fixtureCtx({ accountsLua: ACCTS_C3Z });
+  const { ctx } = c3zCtx();
   const { runner } = delAcctRunner({ dropCode: 1, groups: '2\n' });
   ctx.runner = runner;
   const { err, io, out } = makeIo();

@@ -17,14 +17,18 @@ import {
   rotateDownloadPath,
 } from '../../../core/profiles/lifecycle.ts';
 import { errText, NxdError } from '../../../core/runtime/errors.ts';
+import { parseAccountRows } from '../../../core/store/import.ts';
 import {
   doh200,
+  FIXTURE,
   fixtureCtx,
+  fixtureRows,
   LIFE_USERS,
   lifeRunner,
   noSleep,
   piFake,
   seedAcmeCert,
+  seedStore,
   X509_DATE,
 } from '../../helpers.ts';
 
@@ -102,15 +106,15 @@ void test('addProfile NxdError kinds', async () => {
     await kind(() => addProfile(ctx, 'a1x_newbie', 'default', 'ghost')),
     { kind: 'not-found', message: 'unknown account: ghost' },
   );
-  // profile quota: a1x has 3 rows; cap at 3 → limit
-  const tight = readFileSync(ctx.accountsLua, 'utf8').replace(
-    'max_profiles=20',
-    'max_profiles=3',
-  );
-  const { ctx: ctx2 } = fixtureCtx({
-    accountsLua: tight,
-    usersLua: LIFE_USERS,
+  // profile quota: a1x has 3 rows; cap at 3 → limit (account quotas
+  // live in the store since b2-2 — seed a tight row set)
+  const tight = fixtureRows({
+    accounts: parseAccountRows(
+      FIXTURE.accountsLua.replace('max_profiles=20', 'max_profiles=3'),
+    ),
   });
+  const { ctx: ctx2 } = fixtureCtx({ usersLua: LIFE_USERS });
+  seedStore(ctx2, tight);
   lifeCtx(ctx2);
   assert.deepEqual(await kind(() => addProfile(ctx2, 'liisa', 'extra', '')), {
     kind: 'limit',

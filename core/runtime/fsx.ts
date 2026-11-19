@@ -71,8 +71,8 @@ export const atomicWrite = (path: string, data: string, mode: number): void => {
 // GNU sed -i parity (set-stats.sh:13,15, set-quota.sh:20,
 // add-account.sh:29-30): sed -i rewrites via a temp file in the same
 // directory and renames it, keeping the original owner and mode. A plain
-// writeFileSync+rename would leave root:root — users.lua/accounts.lua are
-// root:_dnsdist 640 and dnsdist must keep reading them.
+// writeFileSync+rename would leave root:root — users.lua is
+// root:_dnsdist 640 and dnsdist must keep reading it.
 export const atomicRewrite = (path: string, data: string): void => {
   const st = statSync(path);
   const tmp = join(

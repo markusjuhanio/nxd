@@ -11,7 +11,11 @@ import { NxdError } from '../../core/runtime/errors.ts';
 
 const USAGE = 'usage: set-quota <account> <max-users> <max-profiles>';
 
-export const main = (ctx: ServerContext, args: string[], io: Io): number => {
+export const main = async (
+  ctx: ServerContext,
+  args: string[],
+  io: Io,
+): Promise<number> => {
   // set-quota.sh:7-9 — ${N:?usage}: unset or empty arg → usage error
   const acct = args[0] ?? '';
   const mu = args[1] ?? '';
@@ -19,7 +23,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   if (acct === '' || mu === '' || mp === '') {
     throw new NxdError('usage', USAGE);
   }
-  setAccountQuota(ctx, acct, mu, mp);
+  await setAccountQuota(ctx, acct, mu, mp);
   // set-quota.sh:21 — the echo (raw args: '08' stays '08')
   io.out.write(`quota for ${acct}: ${mu} users, ${mp} profiles\n`);
   return 0;

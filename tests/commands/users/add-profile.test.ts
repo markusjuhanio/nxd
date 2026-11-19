@@ -13,6 +13,7 @@ import type { ServerContext } from '../../../core/runtime/context.ts';
 import { main } from '../../../commands/users/add-profile.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
+import { parseAccountRows } from '../../../core/store/import.ts';
 import {
   bin,
   cpHandler,
@@ -20,6 +21,7 @@ import {
   errText,
   FIXTURE,
   fixtureCtx,
+  fixtureRows,
   LIFE_USERS,
   lifeRunner,
   makeIo,
@@ -28,6 +30,7 @@ import {
   opensslSeq,
   outText,
   piFake,
+  seedStore,
 } from '../../helpers.ts';
 
 const PIHOL = bin.piholeFtl;
@@ -137,11 +140,14 @@ void test('add-profile validation errors', async () => {
 
 void test('add-profile quota errors', async () => {
   // profile limit: a1x already has 3 profiles; max_profiles=3 → reached
-  const tight = FIXTURE.accountsLua.replace(
-    'max_profiles=20',
-    'max_profiles=3',
-  );
-  const { ctx } = fixtureCtx({ accountsLua: tight, usersLua: LIFE_USERS });
+  // (account quotas live in the store since b2-2 — seed a tight row set)
+  const tight = fixtureRows({
+    accounts: parseAccountRows(
+      FIXTURE.accountsLua.replace('max_profiles=20', 'max_profiles=3'),
+    ),
+  });
+  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  seedStore(ctx, tight);
   ctx.runner = lifeRunner().runner;
   lifeCtx(ctx);
   const { err, io } = makeIo();

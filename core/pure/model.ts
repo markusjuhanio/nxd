@@ -4,7 +4,8 @@
 // The lua files themselves are parsed by core/{accounts,users,dnsdist}/* (lands with the first
 // command that needs it); these types describe what those parsers return.
 
-// accounts.lua row — ab3a165:dns/scripts/users/add-account.sh:30.
+// accounts table row (SQLite store since roadmap 2 b2-2; the accounts.lua
+// writer shape was ab3a165:dns/scripts/users/add-account.sh:30).
 export interface Account {
   contact: string;
   id: string;

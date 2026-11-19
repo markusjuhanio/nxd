@@ -13,7 +13,12 @@ import { cmpStr } from '../pure/format.ts';
 import { bashTestInt } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readIfExists } from '../runtime/fsx.ts';
-import { deleteLimitRow, setLimitRow } from '../store/db.ts';
+import {
+  deleteLimitRow,
+  getAccountRow,
+  readStore,
+  setLimitRow,
+} from '../store/db.ts';
 import { writeStore } from '../store/publish.ts';
 import { restartDnsdist } from './dnsdist.ts';
 
@@ -76,8 +81,8 @@ export const renderLimitsLua = (
   return `${lines.join('\n')}\n`;
 };
 
-// rate-limit.sh:32-57 — the write path: existence check (still against
-// the file-authoritative accounts.lua/users.lua until 2(b2-2/b2-3)),
+// rate-limit.sh:32-57 — the write path: existence check (@account via
+// the store since b2-2, user still against users.lua until b2-3),
 // store row set/delete, publish of limits.lua only, _ip restart.
 // Throws NxdError for the reported failures and lets ExecError
 // propagate — a publish failure leaves the DB committed and the audit
@@ -89,12 +94,17 @@ export const applyLimit = async (
 ): Promise<void> => {
   const qn = bashTestInt(qps);
   // rate-limit.sh:32-37 — existence check only for positive limits on
-  // real targets (never _ip): @[account] greps accounts.lua id=, else
-  // users.lua user=; a failed grep exits before any write.
+  // real targets (never _ip): @[account] looks the id up in the store
+  // (accounts.lua is gone since b2-2; a missing/corrupt store fails
+  // like the old grep), else users.lua user=; a failed check exits
+  // before any write.
   if (qn !== null && qn > 0n && usr !== '_ip') {
     if (usr.startsWith('@')) {
       const acct = usr.slice(1);
-      if (!(readIfExists(ctx.accountsLua) ?? '').includes(`id="${acct}"`)) {
+      const exists =
+        readStore(ctx.dataDb, (db) => getAccountRow(db, acct) !== null) ??
+        false;
+      if (!exists) {
         throw new NxdError('not-found', `no such account: ${acct}`);
       }
     } else if (!(readIfExists(ctx.usersLua) ?? '').includes(`user="${usr}"`)) {

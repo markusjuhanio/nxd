@@ -12,9 +12,15 @@ import type { StoreRows } from '../../../core/store/import.ts';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
 import {
+  deleteAccountRow,
+  getAccountRow,
+  insertAccountRow,
+  listAccountRows,
   loadStoreRows,
   openStore,
+  readStore,
   replaceStoreRows,
+  setAccountQuotaRow,
   snapshotStore,
   withStore,
 } from '../../../core/store/db.ts';
@@ -305,6 +311,67 @@ void test('loadStoreRows preserves file order and debug duplicates', () => {
     );
     assert.equal(rows.profiles[0]?.statsOff, true);
     assert.equal(rows.profiles[1]?.statsOff, false);
+  } finally {
+    db.close();
+  }
+});
+
+void test('readStore returns null for a missing db and rows for a present one', () => {
+  // tmpDb() is a path inside a fresh dir — the file is never created
+  assert.equal(readStore(tmpDb(), listAccountRows), null);
+  const path = tmpDb();
+  const db = openStore(path);
+  try {
+    replaceStoreRows(db, ROWS);
+  } finally {
+    db.close();
+  }
+  assert.deepEqual(readStore(path, listAccountRows), ROWS.accounts);
+});
+
+void test('account row helpers round-trip through the accounts table', () => {
+  const db = openStore(':memory:');
+  try {
+    assert.equal(getAccountRow(db, 'solo1'), null);
+    insertAccountRow(db, {
+      contact: 'solo@example.com',
+      id: 'solo1',
+      maxProfiles: '9',
+      maxUsers: '4',
+    });
+    insertAccountRow(db, {
+      contact: 'two@example.com',
+      id: 'solo2',
+      maxProfiles: '1',
+      maxUsers: '1',
+    });
+    // seq order = insertion order, like the file order it replaces
+    assert.deepEqual(
+      listAccountRows(db).map((r) => r.id),
+      ['solo1', 'solo2'],
+    );
+    assert.deepEqual(getAccountRow(db, 'solo1'), {
+      contact: 'solo@example.com',
+      id: 'solo1',
+      maxProfiles: '9',
+      maxUsers: '4',
+    });
+    // '08' survives verbatim like the Lua field did; the UPDATE reports
+    // its row count so callers can detect a vanished account
+    assert.equal(setAccountQuotaRow(db, 'solo1', '08', '30'), 1);
+    assert.equal(getAccountRow(db, 'solo1')?.maxUsers, '08');
+    assert.equal(setAccountQuotaRow(db, 'ghost', '1', '1'), 0);
+    deleteAccountRow(db, 'solo1');
+    assert.equal(getAccountRow(db, 'solo1'), null);
+    // the UNIQUE index rejects a duplicate id
+    assert.throws(() => {
+      insertAccountRow(db, {
+        contact: 'dup@example.com',
+        id: 'solo2',
+        maxProfiles: '1',
+        maxUsers: '1',
+      });
+    });
   } finally {
     db.close();
   }

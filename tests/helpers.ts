@@ -414,7 +414,6 @@ export const awkHandler = (
 };
 
 export interface CtxFiles {
-  accountsLua?: string;
   caddyOvhEnv?: string;
   checkReset?: string;
   configEnv?: string;
@@ -443,7 +442,6 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     writeFileSync(join(statsDir, `${ymd}.stats`), content);
   }
   const paths = {
-    accountsLua: join(dir, 'accounts.lua'),
     adminAuditDir: join(dir, 'admin-audit'),
     backupMountDir: join(dir, 'mnt-backup'),
     backupOutDir: join(dir, 'backup-out'),
@@ -496,7 +494,6 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
       writeFileSync(path, content);
     }
   };
-  write(paths.accountsLua, files.accountsLua);
   write(paths.caddyOvhEnv, files.caddyOvhEnv);
   write(paths.checkReset, files.checkReset);
   write(paths.configEnv, files.configEnv);
@@ -682,23 +679,28 @@ export const makeBackupFixture = (root: string, rootfs: string): void => {
 // The pinned "now" behind fixtureCtx and tests that build ctxs directly.
 export const FIXTURE_NOW = new Date(2026, 10, 14, 12, 0, 0).getTime();
 
+// The default StoreRows for seedStore: the FIXTURE lua texts parsed —
+// accounts.lua stays fixture text only (roadmap 2 b2-2: the file is
+// retired, the store is the account source). Pass overrides for a
+// custom content, e.g. fixtureRows({ accounts: parseAccountRows(tight) }).
+export const fixtureRows = (over: Partial<StoreRows> = {}): StoreRows => {
+  return {
+    accounts: parseAccountRows(FIXTURE.accountsLua),
+    debug: parseDebugRows(FIXTURE.debugLua),
+    limits: parseLimitRows(FIXTURE.limitsLua),
+    profiles: parseProfileRows(FIXTURE.usersLua),
+    ...over,
+  };
+};
+
 // Seeds ctx.dataDb with store rows — the post-import state every
 // writeStore caller needs: limits.lua is DB-authoritative since
 // roadmap 2(b2-1), so a publish renders the DB rows, not the file.
-// The default set is the FIXTURE lua texts parsed; pass rows for a
-// custom content.
+// The default set is fixtureRows(); pass rows for a custom content.
 export const seedStore = (ctx: ServerContext, rows?: StoreRows): void => {
   const db = openStore(ctx.dataDb);
   try {
-    replaceStoreRows(
-      db,
-      rows ?? {
-        accounts: parseAccountRows(FIXTURE.accountsLua),
-        debug: parseDebugRows(FIXTURE.debugLua),
-        limits: parseLimitRows(FIXTURE.limitsLua),
-        profiles: parseProfileRows(FIXTURE.usersLua),
-      },
-    );
+    replaceStoreRows(db, rows ?? fixtureRows());
   } finally {
     db.close();
   }
@@ -719,7 +721,6 @@ export const dropStore = (ctx: ServerContext): void => {
 export const fixtureCtx = (extra: Parameters<typeof makeCtx>[0] = {}) => {
   const t = makeCtx(
     {
-      accountsLua: FIXTURE.accountsLua,
       configEnv: FIXTURE.configEnv,
       debugLua: FIXTURE.debugLua,
       limitsLua: FIXTURE.limitsLua,
@@ -850,7 +851,9 @@ export const syncRunner = (opts: { reloadCode?: number } = {}) => {
   return { calls, runner };
 };
 
-// accounts.lua + a third account with no users (del-account tests).
+// Fixture accounts.lua text + a third account with no users — parse
+// input for fixtureRows/seedStore (del-account tests); the live file is
+// retired since roadmap 2 b2-2.
 export const ACCTS_C3Z = FIXTURE.accountsLua.replace(
   '}\n',
   '  { id="c3z", contact="c3z@example.com", max_users=1, max_profiles=5 },\n}\n',

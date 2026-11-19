@@ -15,6 +15,7 @@ import type { FileCheckResult } from './files.ts';
 import type { GravityStatus } from './gravity.ts';
 import type { DnsProbes, UpdatesStatus } from './probes.ts';
 
+import { accountRows } from '../accounts/accounts.ts';
 import { readRatelimit } from '../dnsdist/ratelimit.ts';
 import { statsDayFiles } from '../dnsdist/stats.ts';
 import { awkNum } from '../pure/format.ts';
@@ -449,16 +450,15 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('reboot');
   }
 
-  // check-all.sh:126-128 — counts from the Lua files
+  // check-all.sh:126-128 — users/profiles from users.lua, accounts from
+  // the store since b2-2 (a missing store counts 0 like a missing file)
   const users = new Set(
     [...usersText.matchAll(/user="([^"]+)"/g)].map((m) => m[1]),
   ).size;
   const profiles = usersText
     .split('\n')
     .filter((l) => l.includes('user=')).length;
-  const accounts = (readIfExists(ctx.accountsLua) ?? '')
-    .split('\n')
-    .filter((l) => l.includes('{ id=')).length;
+  const accounts = accountRows(ctx).length;
 
   return {
     backup: bk,

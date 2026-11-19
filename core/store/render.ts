@@ -1,8 +1,9 @@
 // core/store/render.ts — row sets back into the exact Lua texts dnsdist
 // reads (roadmap item 2 task a). Reuses renderLimitsLua/renderDebugLua;
 // the users.lua row shape mirrors insertProfileRow's field order
-// (core/users/users.ts). accounts.lua has no renderer — the file goes
-// away in the next step. renderChecked adds the publish-path validation:
+// (core/users/users.ts). accounts.lua is gone — accounts live only in
+// the store (roadmap 2 b2-2), so there is no accounts renderer.
+// renderChecked adds the publish-path validation:
 // strict re-parse of the rendered text + record compare against the
 // store rows, so a renderer bug can never reach the files.
 import type { DebugRow, LimitRow, ProfileRow, StoreRows } from './import.ts';

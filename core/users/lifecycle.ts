@@ -5,7 +5,7 @@
 // ExecError on failure, no io, no prompts, no exit codes.
 import type { ServerContext } from '../runtime/context.ts';
 
-import { findAccount } from '../accounts/accounts.ts';
+import { accountRow } from '../accounts/accounts.ts';
 import { applyLimit } from '../dnsdist/limits.ts';
 import { statsDrop } from '../dnsdist/stats.ts';
 import { ownDrop, ownHasGroups } from '../pihole/own-domains.ts';
@@ -44,7 +44,6 @@ export const addUser = async (
   qps: string,
 ): Promise<AddUserResult> => {
   const usersText = readIfExists(ctx.usersLua) ?? '';
-  const accountsText = readIfExists(ctx.accountsLua) ?? '';
   // add-user.sh:14-17
   if (!validUserName(name)) {
     throw new NxdError(
@@ -55,8 +54,8 @@ export const addUser = async (
   if (qps !== '' && !validQps(qps)) {
     throw new NxdError('invalid', 'limit must be a number');
   }
-  // :19-31 — account exists, user+profile quotas
-  const acctRow = findAccount(accountsText, acct);
+  // :19-31 — account exists (store row since b2-2), user+profile quotas
+  const acctRow = accountRow(ctx, acct);
   if (acctRow === null) {
     throw new NxdError('not-found', `unknown account: ${acct}`);
   }

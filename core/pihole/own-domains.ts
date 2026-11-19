@@ -11,6 +11,7 @@
 import type { OwnDomain } from '../pure/validate.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
+import { accountRow } from '../accounts/accounts.ts';
 import { parseOwnDomain, validName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { ExecError } from '../runtime/exec.ts';
@@ -55,9 +56,10 @@ export const resolveOwnTarget = (
     if (!validName(acct)) {
       throw new NxdError('invalid', `invalid name: ${acct}`);
     }
-    const accountsText = readIfExists(ctx.accountsLua) ?? '';
-    // own-domains.inc:32 — grep -q 'id="ACCT"' (substring, any line)
-    if (!accountsText.includes(`id="${acct}"`)) {
+    // own-domains.inc:32 — grep -q 'id="ACCT"'; the store row is the
+    // account source since b2-2 (missing store = no row, like the
+    // missing-file grep)
+    if (accountRow(ctx, acct) === null) {
       throw new NxdError('not-found', `unknown account: ${acct}`);
     }
     target.level = 'account';
