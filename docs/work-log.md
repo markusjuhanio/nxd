@@ -1,4 +1,4 @@
-## [2026-11-20 16:32] [nxd] [main] roadmap 2b A2 own-domain rules → SQLite — implemented, awaiting owner/server verification
+## [2026-11-20 16:32] [nxd] [main] roadmap 2b A2 own-domain rules → SQLite — implemented
 
 **Objective & Rationale**: Roadmap 2b stage A task A2 of 5: build the SQLite own-domain path (import + dual-write) while Pi-hole stays the live blocker, ahead of the later dnsdist CDB cutover. Plan `.agents/plans/2026-11-20-a2-own-domains.md` — approved by owner 2026-11-20; implemented same day.
 
@@ -16,26 +16,27 @@
 **Evidence**:
 - Verified: schema/helpers `db.ts:550-681`; dual-writes `own-domains.ts:390-412,:467-477`; strict count `own-domains.ts:441`; lifecycle drops `accounts/lifecycle.ts:203-208`, `profiles/lifecycle.ts:438-443`, `users/lifecycle.ts:170-175`; importer `own-import.ts`; command `commands/system/own-domains-import.ts`.
 - Verified: `npm run check` — 535/535 pass, lint/format/typecheck clean (this session).
-- Unverified: on-server behavior — owner runs plan "Test it yourself" (`own-domains-import` dry-run/apply/re-apply, `allow-domain`/`del-domain` store rows, `check` ALL OK).
+- Verified: caret-notation bug reproduced and the `hex()`/`unhex` fix confirmed against a fixture gravity.db through real `sqlite3` + `exec.run` (local repro).
+- Verified: owner mini run on `5e2dc24` — all 11 plan steps passed: dry-run report 17 rows (16 service + 1 profile), apply writes + `database:` line + `own-domains-import apply` audit entry, re-apply identical, `own_domains` counts `profile 1 / service 16`, `allow-domain` created `allow|exact|example.com|own`, `del-domain` removed it (count 0), `show-domains` empty, `check` clean.
 
 **Execution Rules**: Pi-hole remains the active blocker; `show-domains` stays Pi-hole-backed; `lists` stays empty until A3; `apply` is idempotent (full-table replace); a store-write failure after a Pi-hole commit is the documented resync path (re-run `own-domains-import apply`).
 
 **Current Status / TODOs**:
 - [x] Store schema+helpers, importer, dual-writes, lifecycle cleanup, command+registration, tests, KI+owner docs
 - [x] `npm run check` green; 4 review rounds, round 4 no findings
-- [x] Commit + push `9f9b795`, deployed on mini
-- [ ] Commit + push the hex-protocol fix, re-deploy, owner re-runs plan "Test it yourself" steps, then finalize + roadmap A2 mark
+- [x] Commit + push `9f9b795` + `5e2dc24`, deployed on mini
+- [x] Owner mini run — all 11 plan steps passed; roadmap A2 marked done
 
 **Blockers**: None
 
 **Files Modified**: `core/{store/db,pihole/own-domains,pihole/own-import,pure/validate,accounts/lifecycle,profiles/lifecycle,users/lifecycle,system/commands,system/restore-test}.ts`, `commands/system/own-domains-import.ts`, `server/links`, `tests/{core/store/db,core/pihole/own-domains,core/pihole/own-import,commands/system/own-domains-import,commands/users/{allow-domain,deny-domain,del-domain,del-profile},core/system/commands}.test.ts`, `docs/ki/{conventions,core/01-shared-core,server/{01-architecture-and-flow,02-profiles-and-filtering,04-operations-and-deploy,05-monitoring-and-cli,06-conventions}}.md`, `docs/manual/{01-manual,02-reference,05-recovery}.md`
 **Plan**: `.agents/plans/2026-11-20-a2-own-domains.md`
-**Git Context**: uncommitted on `main`
+**Git Context**: `9f9b795 add own-domain sqlite mirror and gravity import`, `5e2dc24 fix own-domains-import field separator protocol` on `main`, both pushed and deployed
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (5e2dc24)
+**Deployed**: Yes (5e2dc24 — owner's `deploy` output `deployed 5e2dc24`, `check` clean)
+**Status**: Done
 
 ## [2026-11-20 14:42] [nxd] [main] roadmap 2b A1 — dnsdist CDB behavior test implemented
 
