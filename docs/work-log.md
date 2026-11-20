@@ -1,3 +1,36 @@
+## [2026-11-20 13:43] [nxd] [main] roadmap 2b decision — target architecture moved into place
+
+**Objective & Rationale**: Roadmap 2b — review the Fusion decision report, move it into `docs/plans/decisions/`, record the owner's answers and apply the roadmap follow-up.
+
+**Implementation Plan Summary**:
+- Direct task (docs-only): report `.agents/reports/decision-target-architecture.md` → `docs/plans/decisions/2026-11-20-target-architecture.md` with the owner answers inline (option 3 without the shadow run; stages A / compare script / C, stage D under item 7).
+- `docs/plans/roadmap.md` item 2b links the decision and lists stage A + compare script + stage C as Planned tasks on the default worker; text fixes: category set per domain, two-lookup + explicit-reload points, ECS "numbers never reused" corrected; item 7.5 decided by the LAN answer (router DHCP change → stage C).
+
+**Walkthrough Summary**:
+- Change review round 1: 1 medium — the roadmap dnsdist bullet still put rate limits/counters in per-thread FFI; fixed to the shared-Lua step the decision chose.
+- Round 2: 1 medium — the fix said "profile lookup" in per-thread FFI, but the lookup is the native `users.cdb` rule; fixed to "the DoH-path/SNI read and the rule checks on the record".
+- Round 3: no findings.
+
+**Evidence**:
+- Verified: review rounds 1–3 (`.agents/reports/review-2b-target-architecture{,-r2,-r3}.md`); round 3 clean.
+- Verified: commit `698f5b8` pushed — `git status -sb` clean and not ahead of origin.
+
+**Execution Rules**: the decision doc keeps the draft analysis as written — the decided variant is recorded in "In short", the stage bullets and the "Decided" annotations; owner docs untouched (agent docs are English).
+
+**Current Status / TODOs**:
+- [x] Decision doc in place with owner answers, roadmap updated, reviewed, committed and pushed (`698f5b8`)
+
+**Blockers**: None
+
+**Files Modified**: `docs/plans/decisions/2026-11-20-target-architecture.md`, `docs/plans/roadmap.md`
+**Plan**: None
+**Git Context**: `698f5b8 add target architecture decision and roadmap stages` on `main`, pushed
+
+**Verification Status**: Reviewed (docs) - no open findings
+**Pushed**: Yes (698f5b8)
+**Deployed**: Not needed (docs only)
+**Status**: Done
+
 ## [2026-11-20 08:03] [nxd] [main] roadmap 2(c) owner docs — sqlite store data model + recovery
 
 **Objective & Rationale**: Roadmap 2(c) — finish the Finnish owner docs for the SQLite data source: the store's role in the data model and the backup/restore coverage of `state/data.sqlite`.
