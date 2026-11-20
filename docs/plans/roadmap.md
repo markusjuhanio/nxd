@@ -48,21 +48,25 @@ Implementation tasks, each its own Planned task:
 
 ## 2b. Target architecture
 
-**Model: Fusion** — decision report.
+**Model: SWE-2 Flash Max** — decision `docs/plans/decisions/2026-11-20-target-architecture.md` (2026-11-20: option 3 without the shadow run; the owner's answers are recorded there).
 
 - Control plane, one machine: SQLite is the only source of truth; commands and later the API write only there. A list fetcher and generator produce a versioned publish bundle (`blocklist.cdb`, `users.cdb`, small config files).
 - DNS nodes 1..N — dnsdist + unbound, read-only: pull the bundle over WireGuard, switch to it atomically, report their version; `check` shows nodes that lag.
-- Pi-hole removed. Blocklists live in `blocklist.cdb`, one category per domain: `threat:` blocked and the hit logged, `ads:` blocked, nothing logged. Users (DoH path or DoT name → user record) and their own domains live in `users.cdb` — one lookup mechanism. SQLite keeps only list URL, category and update status, not blocklist contents.
-- Dropping Pi-hole also drops the ECS address mapping: 8,382 users (33 × 254) over the lifetime (numbers never reused), 254 profiles per user.
-- dnsdist from the start: native rules where possible (CDB lookups run without the Lua lock), per-thread Lua (FFI) for the rest (DoH path, rate limits, counters). The per-query Lua is rewritten anyway when blocking moves off Pi-hole; no per-thread copies of large tables.
+- Pi-hole removed. Blocklists live in `blocklist.cdb` with a category set per domain — a name keeps every category of every list it is on; `threat` hits are blocked and logged, the other categories blocked without logging. Users (DoH path or DoT name → user record) and their own domains live in `users.cdb` — one lookup mechanism. SQLite keeps only list URL, category and update status, not blocklist contents.
+- Dropping Pi-hole also drops the ECS address mapping: 8,382 users (33 × 254) over the lifetime — `nextUserEcsXY` hands out the highest number + 1, so deleting the newest user frees its number again (moot once ECS goes) — 254 profiles per user.
+- dnsdist from the start: native rules where possible (CDB lookups run outside the shared Lua lock — each CDB file has its own lock), per-thread Lua (FFI) for the DoH-path/SNI read and the rule checks on the record, one short shared-Lua step for rate limits and counters. A blocklist suffix lookup stops at the first match, so "this name" and "this name and below" need two lookups; the automatic CDB reload only loads a newer file, so a rollback calls `reload()` explicitly. The per-query Lua is rewritten anyway when blocking moves off Pi-hole; no per-thread copies of large tables.
 - Home = both roles on one machine, same design.
 - Debugging: `debug-user` logs the block reason (threat, ads, own); `why` reads the same CDB files dnsdist uses instead of the Pi-hole API/database, so its answer cannot differ; new `inspect` command shows one user's record from `users.cdb`.
 - New code is only the list fetcher and CDB generator, tested with list files in, one CDB file out.
-- Decide: bundle format and atomic switch; CDB key formats and update cycle; cross-thread shared state — rate limits must stay accurate when a user's connections land on different threads, plus daily stats, limit-hit counters and the debug log (dnsdist shared counters vs per-thread counters summed); migration off Pi-hole (incl. `why` and own domains); whether DoH goes straight to dnsdist (it can terminate DoH itself) with Caddy keeping certificates and other sites.
-- Measure per node: memory and lookup time with the current lists (HaGeZi Pro, TIF, OISD big, own domains); concurrent DoH/DoT connections and queries per second on 2–4 vCPU (load test, e.g. flamethrower or dnsperf); memory and CPU per component.
+- Decide — done 2026-11-20 in the decision doc: bundle format and atomic switch; CDB key formats and update cycle; cross-thread shared state — rate limits must stay accurate when a user's connections land on different threads, plus daily stats, limit-hit counters and the debug log (dnsdist shared counters vs per-thread counters summed); migration off Pi-hole (incl. `why` and own domains); whether DoH goes straight to dnsdist (it can terminate DoH itself) with Caddy keeping certificates and other sites.
+- Measure: right after the switch at home — memory and time per query with the current lists (HaGeZi Pro, TIF, OISD big, own domains); before the VPS move (item 7) — the load test: concurrent DoH/DoT connections and queries per second on 2–4 vCPU (e.g. flamethrower or dnsperf); memory and CPU per component.
 - Scaling: DNS capacity by adding nodes (item 7); the control plane stays on SQLite while writes are rare — PostgreSQL only if several machines must write, so all DB access stays in `core/store`; DNS nodes never write data; per-node stats and threat hits are collected to the control plane under a per-host folder.
 - Replaces the item 3 Pi-hole SQL vs REST question.
-- Implementation follows the decision report, as its own planned tasks, before items 4b and 4c, so the final base check and the item 5 round cover the new architecture.
+- Implementation follows the decision doc, each stage its own Planned task on the default worker, before items 4b and 4c, so the final base check and the item 5 round cover the new architecture:
+  - **Stage A — data path while Pi-hole serves**: `lists`/`own_domains` tables + `gravity.db` import (own rules and Pi-hole UI admin rules with their reasons), list fetcher, CDB generator and reader, `why`/`inspect` on the CDB files, the dnsdist test config (first-match suffix lookup, explicit reload of an older file, bad file → misses).
+  - **Compare script (before stage C)**: one-off — a sample of names from every list plus all own rules, asked from Pi-hole directly and from the new CDB decision per profile; every difference explained or fixed before the switch.
+  - **Stage C — switch and removal**: dnsdist blocks and forwards to unbound; owner tests on the new path while Pi-hole stays installed (one scheduled list update, one nightly backup, one midnight stats rollover); then Pi-hole, ECS and the Pi-hole code removed in the same stage, including the router DHCP change (mini's `192.168.0.99` reserved in the router or static on mini before Pi-hole's DHCP stops).
+- Stage D — remote nodes (pull the bundle over WireGuard, report version, `check` shows lagging nodes): built under item 7 with the second node.
 
 ## 3. Backup-tool decision
 
@@ -147,13 +151,13 @@ After API v1 (parked, recorded so nothing is lost — work-log 2026-11-09):
   - Certificates: each node gets its own, or the control plane distributes them; decide where the DNS API token lives.
   - Rate limits are per node; accept or adjust.
   - Capacity: load test per node before selling.
-  - Roles, sync and stats: see the Target architecture item (2b).
+  - Roles, sync and stats: stage D of the Target architecture (2b) — remote nodes pull the bundle over WireGuard and report their version; `check` shows lagging nodes (decision `docs/plans/decisions/2026-11-20-target-architecture.md`).
 
 1. **Public page → root `nxd.fi`, DNS stays `dns.nxd.fi`, absolute profile download links, drop DynHost** — needs the VPS's static IP and the domain/cert/DNS changes at the new host. Procedure `docs/manual/02-reference.md:433`; pre-opening gate `docs/plans/legal-checklist.md:25,54`.
 2. **Per-host settings file** — move host-specific values (domain e.g. a test subdomain vs `dns.nxd.fi`, DynHost on/off, IPs) out of hard-coded script values into a per-host file outside the repo; `ovh-dyn.ts` `hostname=dns.nxd.fi` is the known case. Domain-change procedure `docs/manual/02-reference.md:397`.
 3. **Test-server setup** — home mini stays as the test server, VPS becomes production (commit → `deploy`+`check` on home → same commit on VPS); own test subdomain + cert, same Debian on both, test server closed/outside NIS2. Uses item 7.2.
 4. **Versioning enforcement** — on production `deploy` accepts only a tag; rollback = deploy the previous tag.
-5. **Home network on modem DHCP DNS** — owner decision made; configure when the home server becomes the test server (modem has no DoT; short test outages acceptable).
+5. **Home network on modem DHCP DNS** — decided 2026-11-20 via the Target architecture LAN answer (2b question 2, option b): the router takes over DHCP and hands out mini as the DNS server; mini's `192.168.0.99` is reserved in the router (or set static on mini) before Pi-hole's DHCP stops. Implemented in 2b stage C — no longer an item-7 task.
 6. **Full restore test during the move** — a live restore onto the VPS doubles as the NIS2 restore test; content-level checks already pass (`restore-test.ts` on the Mac).
 7. **Move rehearsal on an hourly-billed VPS** — provision a throwaway VPS, restore from backup, run the move steps, then delete the server; doubles as item 7.6. Owner decision 2026-11-17.
 8. **Status page / outage alert** — uptime and outage history monitored from outside the home (a page on the same machine dies with the outage); VPS is the planned host, an external monitor also works; doubles as the NIS2 24 h alert path (`docs/plans/legal-checklist.md:22-25,37,52,54`).
