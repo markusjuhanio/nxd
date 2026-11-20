@@ -29,31 +29,44 @@ import {
 import { piholeQuery } from './db.ts';
 import { parseOwnGroup } from './own-domains.ts';
 
-// Field separator for the piholeQuery output: char(31) cannot appear in
-// a domain, group name or comment, so '|' inside a regex or comment can
-// never shift the fields the way the default -list separator would.
+// Wire format: each row is ONE expression — the fields joined by
+// char(31), wrapped in hex(). char(31) cannot appear in a domain, group
+// name or comment, so '|' inside a regex or comment can never shift
+// the fields the way the default -list separator would. But the
+// sqlite3 CLI prints control characters in caret notation (^_) — a
+// bare char(31) separator would never reach the parser — so hex()
+// carries each row as printable text and it is decoded back before
+// splitting (hex output itself can never contain '\n', so one output
+// line is one row; hex(NULL) would print empty but every column here
+// is NOT NULL or COALESCE'd).
 const SEP = '\x1f';
 
+// one output line → the char(31)-joined row text; a malformed line
+// decodes to truncated bytes and falls into a skip counter below
+const unhex = (line: string): string => {
+  return Buffer.from(line, 'hex').toString('utf8');
+};
+
 // domainlist → id, type, domain, enabled, comment as char(31)-joined
-// fields; comment is last (free text — the tail is joined back so a
-// separator inside it could never shift the fields). comment is the
-// one nullable column (admin/API rows): COALESCE keeps the row visible
-// — x || NULL would print an empty line the parser skips uncounted —
-// and char(10)→space keeps a newline in the free text from splitting
-// the row across output lines.
+// fields inside hex(); comment is last (free text — the tail is joined
+// back so a separator inside it could never shift the fields). comment
+// is the one nullable column (admin/API rows): COALESCE keeps the row
+// visible — x || NULL would produce NULL — and char(10)→space keeps the
+// free text one-line for the store copy and the report.
 const LIST_SQL =
-  'SELECT id || char(31) || type || char(31) || domain || char(31) || ' +
-  "enabled || char(31) || replace(COALESCE(comment, ''), char(10), ' ') " +
+  'SELECT hex(id || char(31) || type || char(31) || domain || char(31) || ' +
+  "enabled || char(31) || replace(COALESCE(comment, ''), char(10), ' ')) " +
   'FROM domainlist ORDER BY id;';
 
-// domainlist_by_group → domainlist_id|group_id|group name; the LEFT
-// JOIN keeps links whose group row is gone (group_id 0 'Default' has no
-// "group" row on some Pi-hole versions) — a missing name resolves to
-// 'Default' for id 0 and '#<id>' otherwise, both non-own. The same
-// newline guard as LIST_SQL's comment keeps one link per output line.
+// domainlist_by_group → domainlist_id|group_id|group name in the same
+// hex-armored form; the LEFT JOIN keeps links whose group row is gone
+// (group_id 0 'Default' has no "group" row on some Pi-hole versions) —
+// a missing name resolves to 'Default' for id 0 and '#<id>' otherwise,
+// both non-own. The same newline guard as LIST_SQL's comment keeps the
+// name one-line.
 const LINK_SQL =
-  'SELECT dg.domainlist_id || char(31) || dg.group_id || char(31) || ' +
-  "replace(COALESCE(g.name, ''), char(10), ' ') " +
+  'SELECT hex(dg.domainlist_id || char(31) || dg.group_id || char(31) || ' +
+  "replace(COALESCE(g.name, ''), char(10), ' ')) " +
   'FROM domainlist_by_group dg ' +
   'LEFT JOIN "group" g ON g.id = dg.group_id;';
 
@@ -165,11 +178,11 @@ export const readOwnImport = async (
   // domainlist_id → its group names (resolved: id 0 → 'Default', a
   // dangling id → '#<id>'); both resolve non-own
   const links = new Map<number, string[]>();
-  for (const line of linkText.split('\n')) {
-    if (line === '') {
+  for (const hex of linkText.split('\n')) {
+    if (hex === '') {
       continue;
     }
-    const f = line.split(SEP);
+    const f = unhex(hex).split(SEP);
     if (f.length < 3) {
       continue;
     }
@@ -219,11 +232,11 @@ export const readOwnImport = async (
     out.rows.push(row);
     return true;
   };
-  for (const line of listText.split('\n')) {
-    if (line === '') {
+  for (const hex of listText.split('\n')) {
+    if (hex === '') {
       continue;
     }
-    const f = line.split(SEP);
+    const f = unhex(hex).split(SEP);
     if (f.length < 5) {
       out.skipped.invalid++;
       continue;

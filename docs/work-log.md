@@ -10,6 +10,7 @@
 **Walkthrough Summary**:
 - Three independent review rounds (verify-changes). r1: `del-domain` count query made `strict` — a failed pihole-FTL call could masquerade as "no rule" and delete the store row; two Finnish wording fixes. r2: `LIST_SQL`/`LINK_SQL` now `replace(COALESCE(x,''),char(10),' ')` — NULL comment previously produced an empty line the parser skipped uncounted, and embedded newlines broke the line protocol; `*.name` display unified into `ownDomainShown` in `core/pure/validate.ts`.
 - r3: no findings — verifier reproduced the SQL fixes against a fixture gravity.db (NULL comment, newline in comment and group name) and ran 535/535 tests in a temp copy.
+- Owner mini run after deploy (`9f9b795`): dry run counted all 17 domainlist rows `invalid`. Root cause: the sqlite3 CLI prints control characters in caret notation — `char(31)` arrived as `^_` text, every line split to one field (unit tests faked stdout with real `\x1f` bytes and missed it). Fix: both queries `hex()`-armor the `char(31)`-joined row and `unhex()` decodes each line before splitting; reproduced + verified against a fixture gravity.db through real sqlite3 and `exec.run`. New Repo-checklist line records the CLI quirk. r4 review: no findings.
 - `npm run check` green locally: tsc, eslint, prettier, 535/535 tests.
 
 **Evidence**:
@@ -21,9 +22,9 @@
 
 **Current Status / TODOs**:
 - [x] Store schema+helpers, importer, dual-writes, lifecycle cleanup, command+registration, tests, KI+owner docs
-- [x] `npm run check` green; 3 review rounds, round 3 no findings
-- [ ] Commit + push (owner approves message)
-- [ ] Owner/server verification per plan "Test it yourself", then finalize + roadmap A2 mark
+- [x] `npm run check` green; 4 review rounds, round 4 no findings
+- [x] Commit + push `9f9b795`, deployed on mini
+- [ ] Commit + push the hex-protocol fix, re-deploy, owner re-runs plan "Test it yourself" steps, then finalize + roadmap A2 mark
 
 **Blockers**: None
 

@@ -23,15 +23,26 @@ import {
 
 const PIHOL = bin.piholeFtl;
 const F = '\x1f'; // the importer's char(31) field separator
+// the wire format: each row is hex(char(31)-joined fields) — the
+// sqlite3 CLI prints control chars as caret text, so the queries wrap
+// every row in hex() and the importer decodes each output line
+const hex = (s: string): string => {
+  return Buffer.from(s, 'utf8').toString('hex').toUpperCase();
+};
 
 // one CLI own rule in two own groups + one admin rule in Default
 const LIST =
-  `1${F}0${F}cli.example.com${F}1${F}own\n` +
-  `2${F}1${F}ads.example.com${F}1${F}admin reason\n`;
+  hex(`1${F}0${F}cli.example.com${F}1${F}own`) +
+  '\n' +
+  hex(`2${F}1${F}ads.example.com${F}1${F}admin reason`) +
+  '\n';
 const LINKS =
-  `1${F}11${F}p_a1x_liisa_kids\n` +
-  `1${F}12${F}ua_a1x_liisa\n` +
-  `2${F}1${F}Default\n`;
+  hex(`1${F}11${F}p_a1x_liisa_kids`) +
+  '\n' +
+  hex(`1${F}12${F}ua_a1x_liisa`) +
+  '\n' +
+  hex(`2${F}1${F}Default`) +
+  '\n';
 
 const pihole = () => {
   return makeRunner({

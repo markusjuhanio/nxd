@@ -12,6 +12,13 @@ import { bin, FIXTURE, makeCtx, makeRunner, seedStore } from '../../helpers.ts';
 const PIHOL = bin.piholeFtl;
 const F = '\x1f'; // the importer's char(31) field separator
 
+// the wire format: each row is hex(char(31)-joined fields) — the
+// sqlite3 CLI prints control chars as caret text, so the queries wrap
+// every row in hex() and the importer decodes each output line
+const hex = (s: string): string => {
+  return Buffer.from(s, 'utf8').toString('hex').toUpperCase();
+};
+
 // domainlist row → id, type, domain, enabled, comment
 const dl = (
   id: number,
@@ -19,11 +26,11 @@ const dl = (
   domain: string,
   enabled: number,
   comment: string,
-): string => `${id}${F}${type}${F}${domain}${F}${enabled}${F}${comment}`;
+): string => hex(`${id}${F}${type}${F}${domain}${F}${enabled}${F}${comment}`);
 
 // domainlist_by_group row → domainlist_id, group_id, group name
 const lk = (dlId: number, gid: number, name: string): string =>
-  `${dlId}${F}${gid}${F}${name}`;
+  hex(`${dlId}${F}${gid}${F}${name}`);
 
 // A runner answering the two import queries: anything mentioning
 // domainlist_by_group is the links query, FROM domainlist the rows one.
