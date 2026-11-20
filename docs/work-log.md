@@ -1,42 +1,41 @@
-## [2026-11-20 06:25] [nxd] [main] roadmap 2(b3-2) row readers → DB — done
+## [2026-11-20 07:18] [nxd] [main] roadmap 2(b3-3) check/details/live → store render
 
-**Objective & Rationale**: Roadmap 2(b3-2), second of three b3 reader-migration tasks: the remaining command-facing readers (`accounts`/`lifecycle`, `usage`, `getDebugState`, `sync-pihole-clients`, `why`, `build-public-page`) read the SQLite store instead of the generated `users.lua`/`limits.lua`/`debug.lua`; command output unchanged, generated files stay for dnsdist.
+**Objective & Rationale**: Roadmap 2(b3-3), last of three b3 reader-migration tasks: `check`/`details`/`live` read the SQLite store's rendered `users.lua` text instead of the generated file; file-check stops watching the three store-generated `data/*.lua`; `check` verifies generated files match the database.
 
 **Implementation Plan Summary**:
-- Plan: `.agents/plans/2026-11-20-b3-2-row-readers-db.md` — owner approved 2026-11-20.
-- Boundary fixed by the plan: b3-2 = row/entity readers above + helper deletion + one `listDebugRows` helper; b3-3 (next) = `check`/`details`/`live`, file-check stop-watching `data/*.lua`, generated-file-vs-store verification.
-- Plan review: 2 rounds, 4 low findings, all fixed (`.agents/reports/plan-review-b3-2-row-readers-db{,-r2}.md`).
+- Plan: `.agents/plans/2026-11-20-b3-3-check-readers-db.md` — owner approved 2026-11-20.
+- `renderedStoreFiles`/`storeFileDiffs` in `core/store/publish.ts` back the readers + `lua-drift` warn; `snapshot()` excludes the three files via `! -path`; `safesearch.lua` stays watched.
+- `data-import republish` regenerates the files from the store (the `lua-drift` fix; never parses them, works on malformed files); beyond the literal work-order text, flagged in the plan.
+- Plan review: 2 rounds, 1 major + 8 minor, all fixed (`.agents/reports/plan-review-b3-3-check-readers-db{,-r2}.md`).
 
 **Walkthrough Summary**:
-- `core/store/db.ts`: `listDebugRows` (`ORDER BY seq`, duplicates kept) backs `getDebugState` + `loadStoreRows`.
-- `core/accounts/accounts.ts`: `accountRowStats` moved here taking `ProfileRow[]`; `listAccounts`/`getAccount` read `storeProfiles` + `storeLimits`.
-- `core/accounts/lifecycle.ts`: `setAccountQuota` counts store profile rows (missing-users.lua empty-count branch removed — missing store fails at account lookup); `deleteAccount` uses `storeAccountUsers`.
-- `core/dnsdist/usage.ts`: ACC/OFF maps over `storeProfiles`. `core/dnsdist/debug.ts`: `getDebugState` resolves via `resolveStoreUser` + `listDebugRows` last-in-seq-wins. `core/pihole/clients.ts`: rows via `storeProfiles`. `core/checks/why.ts`: `resolveStoreUser` + `storeProfileRow` (unknown user still reaches `profile not found`). `core/system/build-public-page.ts`: `requireStoreUser` + `storeProfileRow` per card profile.
-- Deleted helpers (zero refs): `parseUsersLua`, `luaField`, `luaFields`, `acctLines`, `accountUsers`, `requireUser`, `parseLimitsLua`, `parseDebugLua`; `dohTokens`/`firstDohPath` stay for b3-3.
-- Tests: non-canonical `usersLua` fixtures that silently kept FIXTURE rows reworked onto `seedStore`/`fixtureRows` (usage unknown-acct, build-public-page work-only, why bad-ECS); obsolete missing-users.lua quota test deleted; helper-parser tests dropped.
-- KI docs synced (`01-shared-core` rows, `core/README` b3-2 entry, `conventions.md`, `02`/`05` server KIs); Finnish owner docs updated (`02-reference` ×2, `01-manual` ×1).
+- `core/checks/{check,details}.ts`, `core/system/live.ts`: `usersText` = `renderedStoreFiles(ctx)?.usersLua ?? ''` fed to the unchanged `dohTokens`/`firstDohPath`/`sni=` logic; missing store degrades like a missing file did.
+- `check.ts`: `lua-drift` warn when the store exists and `storeFileDiffs` is non-empty (missing file counts); lands on the `network` side.
+- `core/checks/files.ts`: `! -path` exclusions on the `-type f` find only; `-type l` untouched.
+- `commands/system/data-import.ts`: `republish` branched before the file reads; guards: missing store → `data store missing` (no empty db created), all-empty store + a file holding content it cannot reproduce → `data store is empty`; audit before publish like `writeStore`.
+- `generatedTargets` exported from publish.ts so the guard reuses the canonical file↔render mapping. KI docs + Finnish owner docs updated (01/02/03/04 manual).
 
 **Evidence**:
-- Verified: `npm run check` green this session — tsc/eslint/prettier clean, 496/496 tests.
-- Verified: grep — no `ctx.usersLua`/`limitsLua`/`debugLua` reader remains in the b3-2 scope; only b3-3 (`checks/{check,details}.ts`, `system/live.ts`), store render/publish and `data-import` still touch the files.
-- Verified: owner deploy `2eda9aa` + all 14 mini test steps passed (step 11 re-scoped `nxd_tv`→`nxd_markus`: `nxd_tv` has 0 queries/7d, idle profile prints nothing).
+- Verified: `npm run check` green this session — tsc/eslint/prettier clean, 507/507 tests.
+- Verified: verify-changes rounds 1–3 — round 1: 1 medium (empty store wiped populated files) + 1 low, fixed; round 2: 1 medium (guard too broad — legit emptied store refused) + 1 low, fixed; round 3: no findings (`.agents/reports/verification-findings.md`).
+- Verified: owner deploy `8c62bb9` + all 9 mini test steps passed — `files.base` has no `data/*.lua` rows, `debug.lua` drift → `CHECK lua-drift` → `data-import republish` (`debug.lua: written`) → clean `check`; `data-import` dry run reports all three `identical`.
 
-**Execution Rules**: command output text unchanged; dnsdist/generated-file rendering untouched; `data-import` and `safesearch.lua` stay file-based by design.
+**Execution Rules**: command output unchanged; generated-file formats and dnsdist consumption untouched; `safesearch.lua` stays in file-check; `data-import` dry-run/`apply` semantics unchanged; republish never parses the files.
 
 **Current Status / TODOs**:
 - [x] Implement per plan
-- [x] `npm run check` green
-- [x] `verify-changes` — round 1: 1 low (stale debug.test.ts header, fixed); round 2 on the delta: no findings
-- [x] Commit + push (`2eda9aa`)
-- [x] Owner deploy + all 14 mini test steps passed
+- [x] `npm run check` green (507/507)
+- [x] `verify-changes` — 3 rounds, all findings fixed, round 3 clean
+- [x] Commit + push (`8c62bb9`)
+- [x] Owner deploy + all 9 mini test steps passed (baseline 311 entries, `data/*.lua` gone from `files.base`; `-- test` drift → `CHECK lua-drift` → `republish` wrote `debug.lua` → clean; dry run identical)
 
 **Blockers**: None
 
-**Files Modified**: `core/{accounts/{accounts,lifecycle},checks/why,dnsdist/{debug,limits,usage},pihole/clients,store/db,system/build-public-page,users/users}.ts`; tests `core/{users/users,dnsdist/{limits,usage,debug},accounts/lifecycle,system/build-public-page}.test.ts` + `commands/checks/why.test.ts`; docs `ki/{conventions,core/{01-shared-core,README},server/{02-profiles-and-filtering,05-monitoring-and-cli}}.md`, `manual/{01-manual,02-reference}.md`
-**Plan**: `.agents/plans/2026-11-20-b3-2-row-readers-db.md` (deleted at Finalize)
-**Git Context**: `2eda9aa move remaining row readers to sqlite store` on `main`, pushed
+**Files Modified**: `commands/system/data-import.ts`; `core/{checks/{check,details,files},store/publish,system/{commands,live}}.ts`; tests `{helpers,commands/{checks/check-all,system/data-import}.test,core/{checks/{check,files},store/publish,system/commands}.test}.ts`; docs `ki/{conventions,core/{01-shared-core,README},server/{02-profiles-and-filtering,04-operations-and-deploy,05-monitoring-and-cli}}.md`, `manual/{01-manual,02-reference,03-troubleshooting,04-incident}.md`
+**Plan**: `.agents/plans/2026-11-20-b3-3-check-readers-db.md` (deleted at Finalize)
+**Git Context**: `8c62bb9 move check/details/live to the store render` on `main`, pushed
 
-**Verification Status**: `npm run check` green (496/496); Verified - No Issues (`.agents/reports/verification-findings.md`, verify-changes rounds 1–2)
-**Pushed**: Yes (2eda9aa)
-**Deployed**: Yes (2eda9aa, owner `deploy` output)
+**Verification Status**: Verified - No Issues (verify-changes rounds 1–3)
+**Pushed**: Yes (8c62bb9)
+**Deployed**: Yes (8c62bb9, owner `deploy` output)
 **Status**: Done
