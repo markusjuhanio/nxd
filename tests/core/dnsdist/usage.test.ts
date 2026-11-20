@@ -5,9 +5,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import type { ProfileRow } from '../../../core/store/import.ts';
+
 import { getUsage } from '../../../core/dnsdist/usage.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { fixtureCtx } from '../../helpers.ts';
+import { fixtureCtx, fixtureRows, seedStore } from '../../helpers.ts';
 
 const STATS = {
   '2026-11-14':
@@ -61,20 +63,27 @@ void test('getUsage aggregates accounts, rows, limits and total', () => {
     },
   ]);
   assert.equal(d.limits.ip + d.limits.user, 15);
-  // a stats key with no users.lua row counts in _all only, not in accounts
+  // a stats key with no profile row counts in _all only, not in accounts
   assert.equal(d.accounts.length, 2);
 });
 
 void test('getUsage maps a missing/empty acct to "unknown"', () => {
-  const usersLua = `return {
-  { user="u1", profile="default", dl="d", path="/p", sni="s", ecs="10.200.1.1/32", acct="" },
-  { user="u2", profile="default", dl="d", path="/p", sni="s", ecs="10.200.1.2/32" },
-}
-`;
+  // acct="" rows (hand-edited import only) bucket under 'unknown' —
+  // seed the store directly since b3-2 (the users.lua text is gone)
+  const row = (user: string): ProfileRow => ({
+    acct: '',
+    dl: 'd',
+    ecs: `10.200.1.${user === 'u1' ? '1' : '2'}/32`,
+    path: '/p',
+    profile: 'default',
+    sni: 's',
+    statsOff: false,
+    user,
+  });
   const { ctx } = fixtureCtx({
     stats: { '2026-11-14': 'u1/default 10 1\nu2/default 20 2\n_all 30 3\n' },
-    usersLua,
   });
+  seedStore(ctx, fixtureRows({ profiles: [row('u1'), row('u2')] }));
   const d = getUsage(ctx, 1);
   assert.equal(d.accounts.length, 1);
   assert.equal(d.accounts[0]?.account, 'unknown');

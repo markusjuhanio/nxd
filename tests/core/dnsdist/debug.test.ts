@@ -1,5 +1,5 @@
 // Tests for core/dnsdist/debug.ts — setDebug's store write + scoped
-// debug.lua publish and getDebugState's unchanged file read.
+// debug.lua publish and getDebugState's debug_expiries store read.
 
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

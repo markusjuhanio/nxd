@@ -11,7 +11,13 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
 
-import type { AccountRow, LimitRow, ProfileRow, StoreRows } from './import.ts';
+import type {
+  AccountRow,
+  DebugRow,
+  LimitRow,
+  ProfileRow,
+  StoreRows,
+} from './import.ts';
 
 import { NxdError } from '../runtime/errors.ts';
 
@@ -220,6 +226,20 @@ export const listLimitRows = (db: DatabaseSync): LimitRow[] => {
     .map(limitRowOf);
 };
 
+const debugRowOf = (r: Record<string, unknown>): DebugRow => {
+  return { epoch: txt(r.epoch), user: txt(r.user) };
+};
+
+// debug_expiries rows in seq (file) order — the debug.lua entry order;
+// duplicate users keep every row so a last-in-seq-wins reader matches
+// the old file's Lua-table semantics (roadmap 2 b3-2).
+export const listDebugRows = (db: DatabaseSync): DebugRow[] => {
+  return db
+    .prepare('SELECT user, epoch FROM debug_expiries ORDER BY seq')
+    .all()
+    .map(debugRowOf);
+};
+
 // Read the store back as the same row sets the parsers produce — seq
 // order for the file-ordered tables, key order for limits (the renderer
 // sorts anyway; this keeps the validation compare deterministic).
@@ -230,10 +250,7 @@ export const loadStoreRows = (db: DatabaseSync): StoreRows => {
     )
     .all()
     .map(accountRowOf);
-  const debug = db
-    .prepare('SELECT user, epoch FROM debug_expiries ORDER BY seq')
-    .all()
-    .map((r) => ({ epoch: txt(r.epoch), user: txt(r.user) }));
+  const debug = listDebugRows(db);
   const profiles = db
     .prepare(
       'SELECT user, profile, dl, path, sni, ecs, acct, stats_off ' +

@@ -123,7 +123,7 @@ void test('why usage and validation errors', async () => {
     1,
   );
   assert.equal(errText(r3.err), 'invalid domain: not a domain\n');
-  // no users.lua row for the pair
+  // no profile row for the pair
   const r4 = makeIo();
   assert.equal(
     await runMain(main, ctx, ['a1x_liisa', 'nosuch', 'example.com'], r4.io),
@@ -135,8 +135,9 @@ void test('why usage and validation errors', async () => {
 
 void test('why bad ECS address', async () => {
   const { ctx } = fixtureCtx({
+    // canonical row so fixtureCtx parses it into the store (b3-2)
     usersLua:
-      'return {\n  { user="a1x_liisa", profile="default", ecs="not-an-ip", sni="s", acct="a1x" },\n}\n',
+      'return {\n  { user="a1x_liisa", profile="default", dl="d", path="/p", sni="s", ecs="not-an-ip", acct="a1x" },\n}\n',
   });
   const { err, io } = makeIo();
   assert.equal(

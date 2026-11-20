@@ -1,8 +1,10 @@
 // core/pihole/clients.ts — the Pi-hole client-rows concept: recreating
-// the REST /clients rows (comment = user/profile) for every users.lua
+// the REST /clients rows (comment = user/profile) for every profile
 // record and re-linking own-domain groups (ports
-// sync-pihole-clients.sh; NO set -e). Typed since the core/commands
-// split step 3 (docs/plans/decisions/2026-11-17-core-commands.md):
+// sync-pihole-clients.sh; NO set -e). The rows come from the store's
+// profiles table since roadmap 2 b3-2 (was users.lua). Typed since the
+// core/commands split step 3
+// (docs/plans/decisions/2026-11-17-core-commands.md):
 // per-row outcomes go through the onNamed/onError hooks (the
 // onDeleted precedent — core cannot write io), row failures now count
 // and surface as NxdError('failed') instead of stderr-only lines
@@ -12,8 +14,7 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { errText, NxdError } from '../runtime/errors.ts';
 import { ExecError } from '../runtime/exec.ts';
-import { readIfExists } from '../runtime/fsx.ts';
-import { parseUsersLua } from '../users/users.ts';
+import { storeProfiles } from '../users/users.ts';
 import { piApi } from './api.ts';
 import { piholeQuery } from './db.ts';
 import { ownLinkProfile } from './own-domains.ts';
@@ -42,9 +43,8 @@ export const syncClients = async (
   ctx: ServerContext,
   opts: SyncClientsOpts = {},
 ): Promise<SyncedClient[]> => {
-  // sync-pihole-clients.sh:9 — grep 'user=' lines, file order
-  const usersText = readIfExists(ctx.usersLua) ?? '';
-  const rows = parseUsersLua(usersText);
+  // sync-pihole-clients.sh:9 — every profile row, seq (file) order
+  const rows = storeProfiles(ctx);
   const api = piApi(ctx, ctx.piFetch);
   const synced: SyncedClient[] = [];
   let failed = 0;

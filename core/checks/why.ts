@@ -12,7 +12,7 @@ import { bin } from '../runtime/bin.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
-import { luaField, parseUsersLua, resolveUser } from '../users/users.ts';
+import { resolveStoreUser, storeProfileRow } from '../users/users.ts';
 
 // The search payload why.sh:38 fetches — only the two arrays the four
 // pick() selects read (everything else ignored).
@@ -107,14 +107,10 @@ export const getWhy = async (
   ctx: ServerContext,
   spec: { domain: string; profile: string; user: string },
 ): Promise<WhyData> => {
-  const usersText = readIfExists(ctx.usersLua) ?? '';
   // why.sh:14 — resolveUser only; unknown names fall through to the row
-  // lookup's 'profile not found' (no user="…" existence check).
-  const resolved = resolveUser(parseUsersLua(usersText), spec.user);
-  if (!resolved.ok) {
-    throw new NxdError('invalid', resolved.message);
-  }
-  const usr = resolved.user;
+  // lookup's 'profile not found' (no existence check). The store's
+  // users table feeds the resolution since b3-2.
+  const usr = resolveStoreUser(ctx, spec.user);
   const prof = spec.profile;
   if (!validName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
@@ -124,17 +120,16 @@ export const getWhy = async (
   if (!validDomain(dom)) {
     throw new NxdError('invalid', `invalid domain: ${dom}`);
   }
-  // why.sh:18-19 — the users.lua row for this user+profile pair
-  const row = usersText
-    .split('\n')
-    .find((l) => l.includes(`user="${usr}", profile="${prof}"`));
-  if (row === undefined) {
+  // why.sh:18-19 — the users.lua row for this user+profile pair, now
+  // the store's profiles row (roadmap 2 b3-2)
+  const row = storeProfileRow(ctx, usr, prof);
+  if (row === null) {
     throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
   }
   // why.sh:21-22 — ecs minus the /32 suffix must be a bare IPv4
-  const ecs = luaField(row, 'ecs');
+  const ecs = row.ecs;
   const ip = ecs.replace(/\/32$/, '');
-  const sni = luaField(row, 'sni');
+  const sni = row.sni;
   if (!/^[0-9.]+$/.test(ip)) {
     throw new NxdError('invalid', `bad ECS address for ${usr}/${prof}`);
   }

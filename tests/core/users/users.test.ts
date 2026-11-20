@@ -1,22 +1,17 @@
-// Tests for core/users/users.ts — the users.lua row format is pinned by
-// add-profile.sh:61: `{ user="U", profile="P", dl=…, path=…, sni=…,
-// ecs=…, acct=… }` and resolve-user.inc:5-19 semantics.
+// Tests for core/users/users.ts — resolve-user.inc:5-19 semantics and
+// the store readers (roadmap 2 b3-1/b3-2: the users.lua text helpers
+// are deleted, only dohTokens/firstDohPath remain for b3-3).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
+import { parseProfileRows } from '../../../core/store/import.ts';
 import {
-  accountRowStats,
-  acctLines,
   getUser,
   listUsers,
-  luaField,
-  luaFields,
-  parseUsersLua,
   profilePairsOf,
   requireStoreUser,
-  requireUser,
   resolveUser,
   storeAccountUsers,
   storeProfilePairs,
@@ -36,57 +31,8 @@ import {
 
 const PIHOL = bin.piholeFtl;
 
-void test('luaField', () => {
-  const row = FIXTURE.usersLua.split('\n')[1];
-  assert.equal(luaField(row, 'user'), 'a1x_liisa');
-  assert.equal(luaField(row, 'profile'), 'default');
-  assert.equal(luaField(row, 'acct'), 'a1x');
-  assert.equal(luaField(row, 'ecs'), '10.200.1.1/32');
-  assert.equal(luaField(row, 'missing'), '');
-});
-
-void test('luaFields collects every non-empty match in order', () => {
-  const line = '{ user="u1", dl="d", user="u2", user="", user="u3" }';
-  assert.deepEqual(luaFields(line, 'user'), ['u1', 'u2', 'u3']);
-  assert.deepEqual(luaFields(line, 'missing'), []);
-});
-
-void test('parseUsersLua', () => {
-  const rows = parseUsersLua(FIXTURE.usersLua);
-  assert.equal(rows.length, 4);
-  assert.deepEqual(rows[0], {
-    acct: 'a1x',
-    dl: 'd1',
-    ecs: '10.200.1.1/32',
-    path: '/p1',
-    profile: 'default',
-    sni: 's1.example.com',
-    statsOff: false,
-    user: 'a1x_liisa',
-  });
-  assert.equal(rows[2].statsOff, true); // stats=false flag
-  assert.equal(rows[3].statsOff, false);
-  // non-row lines (return {, }) are skipped
-  assert.equal(parseUsersLua('return {\n}\n').length, 0);
-});
-
-void test('acctLines / accountRowStats', () => {
-  const lines = acctLines(FIXTURE.usersLua, 'a1x');
-  assert.equal(lines.length, 3);
-  const s = accountRowStats(FIXTURE.usersLua, 'a1x');
-  assert.deepEqual(s, { profiles: 3, users: 2 }); // liisa×2 + matti
-  assert.deepEqual(accountRowStats(FIXTURE.usersLua, 'b2y'), {
-    profiles: 1,
-    users: 1,
-  });
-  assert.deepEqual(accountRowStats(FIXTURE.usersLua, 'none'), {
-    profiles: 0,
-    users: 0,
-  });
-});
-
 void test('resolveUser', () => {
-  const rows = parseUsersLua(FIXTURE.usersLua);
+  const rows = parseProfileRows(FIXTURE.usersLua);
   // full id passes through
   assert.deepEqual(resolveUser(rows, 'a1x_liisa'), {
     ok: true,
@@ -123,7 +69,7 @@ void test('resolveUser ambiguity', () => {
   { user="b2y_sam", profile="default", dl="d", path="/p", sni="s", ecs="10.201.1.1/32", acct="b2y" },
 }
 `;
-  const rows = parseUsersLua(text);
+  const rows = parseProfileRows(text);
   const r = resolveUser(rows, 'sam');
   assert.equal(r.ok, false);
   assert.equal(
@@ -132,57 +78,7 @@ void test('resolveUser ambiguity', () => {
   );
 });
 
-void test('accountRowStats (set-quota.sh:16-17)', () => {
-  const s = accountRowStats(FIXTURE.usersLua, 'a1x');
-  assert.deepEqual(s, { profiles: 3, users: 2 }); // liisa×2 rows, matti×1
-  assert.deepEqual(accountRowStats(FIXTURE.usersLua, 'b2y'), {
-    profiles: 1,
-    users: 1,
-  });
-  assert.deepEqual(accountRowStats('', 'a1x'), { profiles: 0, users: 0 });
-});
-
 // ---------- typed read functions (core/commands split, step 1) ----------
-
-void test('requireUser resolves, rejects and reports missing', () => {
-  assert.equal(requireUser(FIXTURE.usersLua, 'a1x_liisa'), 'a1x_liisa');
-  assert.equal(requireUser(FIXTURE.usersLua, 'liisa'), 'a1x_liisa');
-  assert.throws(
-    () => requireUser(FIXTURE.usersLua, 'Liisa'),
-    (err) => {
-      assert.ok(err instanceof NxdError);
-      assert.equal(err.kind, 'invalid');
-      assert.equal(err.message, 'invalid name: Liisa');
-      return true;
-    },
-  );
-  assert.throws(
-    () => requireUser(FIXTURE.usersLua, 'ghost'),
-    (err) => {
-      assert.ok(err instanceof NxdError);
-      assert.equal(err.kind, 'not-found');
-      assert.equal(err.message, 'user not found: ghost');
-      return true;
-    },
-  );
-  const dup = `return {
-  { user="a1x_sam", profile="p", dl="d", path="/p", sni="s", ecs="10.200.1.1/32", acct="a1x" },
-  { user="b2y_sam", profile="p", dl="d", path="/p", sni="s", ecs="10.201.1.1/32", acct="b2y" },
-}
-`;
-  assert.throws(
-    () => requireUser(dup, 'sam'),
-    (err) => {
-      assert.ok(err instanceof NxdError);
-      assert.equal(err.kind, 'invalid');
-      assert.equal(
-        err.message,
-        'Several users named sam: a1x_sam b2y_sam. Use the full id.',
-      );
-      return true;
-    },
-  );
-});
 
 void test('listUsers returns rows with resolved limits in file order', () => {
   const { ctx } = fixtureCtx();

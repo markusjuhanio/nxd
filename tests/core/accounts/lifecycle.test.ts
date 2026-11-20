@@ -203,18 +203,6 @@ void test('setAccountQuota errors keep their kind', async () => {
   );
 });
 
-void test('setAccountQuota missing users.lua reports the empty count', async () => {
-  const { ctx } = makeCtx({
-    configEnv: FIXTURE.configEnv,
-    limitsLua: FIXTURE.limitsLua,
-  });
-  seedStore(ctx); // post-import state: the store mirrors the lua files
-  await assert.rejects(
-    setAccountQuota(ctx, 'a1x', '9', '30'),
-    nxd('limit', 'account uses  profiles, limit too low'),
-  );
-});
-
 void test('deleteAccount removes the row, clears the limit, drops groups', async () => {
   const { ctx } = fixtureCtx();
   seedStore(ctx, fixtureRows({ accounts: parseAccountRows(ACCTS_C3Z) }));

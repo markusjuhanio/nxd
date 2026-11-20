@@ -15,9 +15,17 @@ import { test } from 'node:test';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
+import { parseProfileRows } from '../../../core/store/import.ts';
 import { buildPublicPage } from '../../../core/system/build-public-page.ts';
 import { setPublicPage } from '../../../core/system/public-page.ts';
-import { bin, installHandler, makeRunner, pubCtx } from '../../helpers.ts';
+import {
+  bin,
+  fixtureRows,
+  installHandler,
+  makeRunner,
+  pubCtx,
+  seedStore,
+} from '../../helpers.ts';
 
 void test('buildPublicPage builds cards and tabs → {domain, live}', async () => {
   const { ctx, dir } = pubCtx();
@@ -80,11 +88,17 @@ void test('buildPublicPage rejects', async () => {
     assert.equal(e.message, 'user not found: ghost');
     return true;
   });
-  // user with rows but none of the 4 card profiles
+  // user with rows but none of the 4 card profiles — the store rows
+  // decide since b3-2, so seed a work-only profile set
   const { ctx: ctx2 } = pubCtx();
-  writeFileSync(
-    ctx2.usersLua,
-    'return {\n  { user="nxd_public", profile="work", dl="d1", path="/d1", sni="s.example.com", ecs="", acct="pub" },\n}\n',
+  seedStore(
+    ctx2,
+    fixtureRows({
+      profiles: parseProfileRows(`return {
+  { user="nxd_public", profile="work", dl="d1", path="/d1", sni="s.example.com", ecs="", acct="pub" },
+}
+`),
+    }),
   );
   await assert.rejects(buildPublicPage(ctx2, 'nxd_public'), (e: unknown) => {
     assert.ok(e instanceof NxdError);

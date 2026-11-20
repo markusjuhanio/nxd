@@ -1,42 +1,27 @@
 // core/dnsdist/debug.ts — the debug_expiries write path (debug-user)
-// and the debug.lua reader debug-log still uses until b3 (ports
-// debug-user.sh / debug-log.sh). setDebug commits one writeStore
-// transaction — the target user's rows and every expired row deleted,
-// the new expiry inserted — and publishes only the generated debug.lua;
-// the mktemp+installAs rewrite is gone. getDebugState, parseDebugLua
-// and renderDebugLua stay (the last feeds core/store/render.ts).
+// and the expiry read behind debug-log (ports debug-user.sh /
+// debug-log.sh). setDebug commits one writeStore transaction — the
+// target user's rows and every expired row deleted, the new expiry
+// inserted — and publishes only the generated debug.lua; the
+// mktemp+installAs rewrite is gone. getDebugState reads the store's
+// debug_expiries since b3-2 (last-in-seq-wins like the old file's
+// Lua table); renderDebugLua stays (it feeds core/store/render.ts).
 import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
 import { parseDebugMinutes } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { readIfExists, rmForce } from '../runtime/fsx.ts';
+import { rmForce } from '../runtime/fsx.ts';
 import {
   deleteDebugRows,
   getUserRow,
   insertDebugRow,
+  listDebugRows,
   readStore,
 } from '../store/db.ts';
 import { writeStore } from '../store/publish.ts';
-import {
-  parseUsersLua,
-  resolveStoreUser,
-  resolveUser,
-} from '../users/users.ts';
-
-// 723c29b:dns/scripts/check/debug-user.sh:28 — the writer's own charset is
-// [a-z0-9_]+; leading whitespace allowed like the grep '^\s*' pattern.
-export const parseDebugLua = (text: string): Map<string, number> => {
-  const map = new Map<string, number>();
-  for (const line of text.split('\n')) {
-    const m = /^\s*\["([a-z0-9_]+)"\] = ([0-9]+)/.exec(line);
-    if (m) {
-      map.set(m[1], Number(m[2]));
-    }
-  }
-  return map;
-};
+import { resolveStoreUser } from '../users/users.ts';
 
 // debug-user.sh:33-35 — the writer: `return {` + `  ["user"] = epoch,`
 // lines + `}`; epochs print verbatim like bash's $e.
@@ -109,20 +94,21 @@ export const setDebug = async (
   return { expiresAt: exp, user: usr };
 };
 
-// debug-log.sh:6-13 — resolve (no users.lua existence check — the same
-// read the bash's resolve_user does), then the expiry out of debug.lua.
+// debug-log.sh:6-13 — resolve (no existence check — the same read the
+// bash's resolve_user does), then the expiry out of debug_expiries.
 // Returns the expiry + the log path; off/expired throws not-found.
 export const getDebugState = (
   ctx: ServerContext,
   arg: string,
 ): { expiresAt: number; logPath: string; user: string } => {
-  const r = resolveUser(parseUsersLua(readIfExists(ctx.usersLua) ?? ''), arg);
-  if (!r.ok) {
-    throw new NxdError('invalid', r.message);
-  }
-  const usr = r.user;
+  const usr = resolveStoreUser(ctx, arg);
   const nowSec = Math.floor((ctx.nowMs ?? Date.now()) / 1000);
-  const exp = parseDebugLua(readIfExists(ctx.debugLua) ?? '').get(usr);
+  // last-in-seq-wins like the old parseDebugLua Map.set (b3-2)
+  const expiries = new Map<string, number>();
+  for (const d of readStore(ctx.dataDb, listDebugRows) ?? []) {
+    expiries.set(d.user, Number(d.epoch));
+  }
+  const exp = expiries.get(usr);
   if (exp === undefined || exp <= nowSec) {
     throw new NxdError(
       'not-found',

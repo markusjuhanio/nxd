@@ -1,6 +1,7 @@
-// Tests for core/dnsdist/limits.ts — the rate-limit.sh:19-21,28 read
-// patterns and the applyLimit write path (store row → audit → scoped
-// limits.lua publish since roadmap 2(b2-1)).
+// Tests for core/dnsdist/limits.ts — the applyLimit write path and the
+// storeLimits read (roadmap 2(b2-1) store-authoritative; the lenient
+// parseLimitsLua text reader is deleted since b3-2 — b3-3's check/
+// details/live readers still parse generated files).
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,11 +10,11 @@ import { test } from 'node:test';
 import {
   applyLimit,
   limitValue,
-  parseLimitsLua,
   renderLimitsLua,
   storeLimits,
 } from '../../../core/dnsdist/limits.ts';
 import { bin } from '../../../core/runtime/bin.ts';
+import { parseLimitRows } from '../../../core/store/import.ts';
 import {
   FIXTURE,
   fixtureCtx,
@@ -23,49 +24,14 @@ import {
   seedStore,
 } from '../../helpers.ts';
 
-void test('parseLimitsLua', () => {
-  const l = parseLimitsLua(FIXTURE.limitsLua);
-  assert.equal(l.get('a1x_liisa'), '100');
-  assert.equal(l.get('@a1x'), '500');
-  assert.equal(l.get('_ip'), '50');
-  assert.equal(l.get('b2y_anna'), '0');
-  assert.equal(l.has('missing'), false);
-});
-
-void test('parseLimitsLua edge shapes (rate-limit.sh:19-21 sed)', () => {
-  const l = parseLimitsLua(
-    [
-      'return {',
-      '  spaced   =   42,', // spaces around = allowed
-      'no_comma = 7', // missing comma → ignored
-      'bad = x,', // non-digit value → ignored
-      'empty = ,', // empty value captured as ''
-      ' = 5,', // empty key → read-resplit: key '5', value ''
-      ' = ,', // fully empty key → bash bad-subscript, nothing stored
-      '  ["@acct9"] = 9,', // account form
-      '  ["@bad_name"] = 1,', // underscore NOT allowed in @ form → ignored
-      'Upper = 3,', // uppercase key → ignored by [a-z0-9_]*
-      '}',
-    ].join('\n'),
-  );
-  assert.equal(l.get('spaced'), '42');
-  assert.equal(l.has('no_comma'), false);
-  assert.equal(l.has('bad'), false);
-  assert.equal(l.get('empty'), '');
-  assert.equal(l.get('5'), ''); // ' = 5,' resplit, NOT key ''
-  assert.equal(l.has(''), false); // ' = ,' stored nothing
-  assert.equal(l.get('@acct9'), '9');
-  assert.equal(l.has('@bad_name'), false);
-  assert.equal(l.has('Upper'), false);
-});
-
 void test('limitValue', () => {
-  const l = parseLimitsLua(FIXTURE.limitsLua);
+  const { ctx } = fixtureCtx();
+  const l = storeLimits(ctx);
   assert.equal(limitValue(l, 'a1x_liisa'), '100');
   assert.equal(limitValue(l, '@a1x'), '500');
   assert.equal(limitValue(l, 'b2y_anna'), '0'); // "0" is a value, not "no limit"
   assert.equal(limitValue(l, 'missing'), undefined);
-  const empty = parseLimitsLua('k = ,\n');
+  const empty = new Map([['k', '']]);
   assert.equal(limitValue(empty, 'k'), undefined); // '' → no limit
 });
 
@@ -98,12 +64,11 @@ void test('renderLimitsLua (rate-limit.sh:42-48)', () => {
     'return {\n  ["@a1x"] = 500,\n  _ip = 50,\n  a1x_liisa = 100,\n  b2y_anna = 0,\n}\n',
   );
   // sort order: @a1x < _ip < a1x_liisa < b2y_anna (byte order, C locale)
-  assert.deepEqual([...parseLimitsLua(text).keys()].sort(), [
-    '@a1x',
-    '_ip',
-    'a1x_liisa',
-    'b2y_anna',
-  ]);
+  // — the store-side parser round-trips the canonical render
+  assert.deepEqual(
+    parseLimitRows(text).map((r) => r.key),
+    ['@a1x', '_ip', 'a1x_liisa', 'b2y_anna'],
+  );
   assert.equal(renderLimitsLua(new Map()), 'return {\n}\n');
 });
 
@@ -170,10 +135,7 @@ void test('applyLimit create case installs 640 root:_dnsdist', async () => {
     '_dnsdist',
   ]);
   assert.equal(installs[0].argv.at(-1), ctx.limitsLua);
-  assert.equal(
-    parseLimitsLua(readFileSync(ctx.limitsLua, 'utf8')).get('a1x_matti'),
-    '75',
-  );
+  assert.match(readFileSync(ctx.limitsLua, 'utf8'), / {2}a1x_matti = 75,\n/);
 });
 
 void test('applyLimit install failure: error surfaces, audit+DB committed', async () => {
@@ -205,17 +167,14 @@ void test('applyLimit delete / _ip-zero / dnsdist restart', async () => {
   await applyLimit(ctx, 'a1x_liisa', '0');
   assert.equal(storeLimits(ctx).has('a1x_liisa'), false);
   assert.equal(
-    parseLimitsLua(readFileSync(ctx.limitsLua, 'utf8')).has('a1x_liisa'),
+    readFileSync(ctx.limitsLua, 'utf8').includes('a1x_liisa'),
     false,
   );
   await applyLimit(ctx, 'a1x_liisa', '00'); // already gone — still fine
   // _ip 0 is STORED (it disables the per-IP limit) + dnsdist restarts
   await applyLimit(ctx, '_ip', '0');
   assert.equal(storeLimits(ctx).get('_ip'), '0');
-  assert.equal(
-    parseLimitsLua(readFileSync(ctx.limitsLua, 'utf8')).get('_ip'),
-    '0',
-  );
+  assert.match(readFileSync(ctx.limitsLua, 'utf8'), / {2}_ip = 0,\n/);
   const restarts = calls.filter(
     (c) => c.argv[0] === bin.systemctl && c.argv.includes('restart'),
   );

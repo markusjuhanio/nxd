@@ -18,7 +18,6 @@ import {
   validQps,
 } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { readIfExists } from '../runtime/fsx.ts';
 import {
   deleteAccountRow,
   deleteLimitRow,
@@ -29,8 +28,8 @@ import {
   setLimitRow,
 } from '../store/db.ts';
 import { writeStore } from '../store/publish.ts';
-import { accountRowStats, accountUsers } from '../users/users.ts';
-import { accountRow, accountRows } from './accounts.ts';
+import { storeAccountUsers, storeProfiles } from '../users/users.ts';
+import { accountRow, accountRows, accountRowStats } from './accounts.ts';
 
 // add-account.sh:10 — ERE ^[^[:space:]"\\]+@[^[^:space:]"\\]+$; POSIX
 // [[:space:]] ≈ JS \s for the admin-typed inputs this sees.
@@ -119,17 +118,14 @@ export const setAccountQuota = async (
   if (accountRow(ctx, acct) === null) {
     throw new NxdError('not-found', `unknown account: ${acct}`);
   }
-  // set-quota.sh:16-17 — NU unique users / NP matching lines; on a
-  // missing users.lua grep -c fails → NP='' → the -ge test errors → the
-  // || branch fires with an empty count (bug-compatible).
-  const usersText = readIfExists(ctx.usersLua);
-  const stats = usersText === null ? null : accountRowStats(usersText, acct);
-  const nu = stats?.users ?? 0;
+  // set-quota.sh:16-17 — NU unique users / NP matching lines, now the
+  // store's profile rows (roadmap 2 b3-2); a missing store already
+  // failed at the accountRow check above, so stats is never null —
+  // the old missing-users.lua 'account uses  profiles' branch is gone.
+  const stats = accountRowStats(storeProfiles(ctx), acct);
+  const nu = stats.users;
   if (muN < BigInt(nu)) {
     throw new NxdError('limit', `account uses ${nu} users, limit too low`);
-  }
-  if (stats === null) {
-    throw new NxdError('limit', 'account uses  profiles, limit too low');
   }
   const np = stats.profiles;
   if (mpN < BigInt(np)) {
@@ -172,7 +168,7 @@ export const deleteAccount = async (
   }
   // del-account.sh:11-16 — users of the account: the command runs the
   // same check before the confirm; this re-check guards API callers
-  const users = accountUsers(readIfExists(ctx.usersLua) ?? '', acct);
+  const users = storeAccountUsers(ctx, acct);
   if (users.length > 0) {
     throw new NxdError(
       'conflict',

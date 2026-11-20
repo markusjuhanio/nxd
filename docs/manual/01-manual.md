@@ -171,7 +171,7 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 | `update-profile <käyttäjä> <profiili>` | tekee iOS-profiilin uudelleen ja allekirjoittaa sen |
 | `update-all-profiles` | tekee kaikki iOS-profiilit uudelleen |
 | `set-stats <käyttäjä> on\|off` | profiilikohtaiset tilastot päälle tai pois |
-| `sync-pihole-clients` | päivittää Pi-holen asiakkaiden kommentit (käyttäjä/profiili) tiedoston `users.lua` mukaan |
+| `sync-pihole-clients` | päivittää Pi-holen asiakkaiden kommentit (käyttäjä/profiili) tietokannan profiilien (`/var/lib/nxd/data.sqlite`) mukaan |
 
 ### Rajat
 

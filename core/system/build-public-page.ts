@@ -20,7 +20,7 @@ import { parseEnvFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { isFile, readIfExists } from '../runtime/fsx.ts';
-import { requireUser } from '../users/users.ts';
+import { requireStoreUser, storeProfileRow } from '../users/users.ts';
 
 // build-public-page.sh:22-35 — the per-profile text table, verbatim.
 interface ProfileText {
@@ -66,15 +66,6 @@ const PROFILE_TEXT: Record<string, ProfileText> = {
   },
 };
 
-// build-public-page.sh:19-20 — get(): echo "$ROW" | grep -oP 'key="\K[^"]+'
-// over ALL matching rows → every key="value" match, newline-joined (a
-// duplicated user+profile row yields a multi-line value, like bash). The
-// capture needs no closing quote: [^"]+ runs to the next quote or EOL.
-const getAll = (rows: readonly string[], key: string): string => {
-  const re = new RegExp(`${key}="([^"]+)`, 'g');
-  return rows.flatMap((l) => [...l.matchAll(re)].map((m) => m[1])).join('\n');
-};
-
 // build-public-page.sh:36-42 — the card heredoc, verbatim substitutions.
 const cardHtml = (
   p: string,
@@ -110,29 +101,27 @@ export const buildPublicPage = async (
   // build-public-page.sh:6-9 — . config.env; the command passes
   // USR=${1:-nxd_public}
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
-  const usersText = readIfExists(ctx.usersLua) ?? '';
-  // build-public-page.sh:10-14 — resolve-user.inc + grep -q user="USR"
-  // (a missing users.lua greps empty → user not found)
-  const usr = requireUser(usersText, userArg);
+  // build-public-page.sh:10-14 — resolve-user.inc + the user="USR"
+  // existence check; both read the store since roadmap 2 b3-2 (a
+  // missing store resolves to no users → user not found)
+  const usr = requireStoreUser(ctx, userArg);
   const outDir = ctx.publicBuiltDir;
   const liveDir = dirname(ctx.publicIndex);
   // build-public-page.sh:17-44 — per profile default/ads/security/kids:
-  // grep 'user="USR", profile="P"' rows (the adjacency is required),
-  // extract dl/path/sni as all-match newline-joins, emit card + tab.
+  // the user+profile row (the store's profiles table since b3-2; the
+  // bash grepped 'user="USR", profile="P"' lines), dl/path/sni into the
+  // card + tab.
   const cardLines: string[] = [];
   const tabLines: string[] = [];
-  const lines = usersText.split('\n');
   for (const p of ['default', 'ads', 'security', 'kids']) {
-    const rows = lines.filter((l) =>
-      l.includes(`user="${usr}", profile="${p}"`),
-    );
-    if (rows.length === 0) {
+    const row = storeProfileRow(ctx, usr, p);
+    if (row === null) {
       continue; // grep || continue
     }
     const t = PROFILE_TEXT[p];
-    const dl = getAll(rows, 'dl');
-    const dpath = getAll(rows, 'path');
-    const sni = getAll(rows, 'sni');
+    const dl = row.dl;
+    const dpath = row.path;
+    const sni = row.sni;
     // build-public-page.sh:21 — [ "$P" = default ] && REC=" rec"
     const rec = p === 'default' ? ' rec' : '';
     // the heredoc appends 5 newline-terminated lines; awk prints them

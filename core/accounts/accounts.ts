@@ -1,16 +1,15 @@
 // core/accounts/accounts.ts — account reads from the SQLite store
 // (roadmap 2 b2-2): the accounts table is authoritative, accounts.lua
-// is gone. User/profile counts still come from users.lua
-// (accountRowStats) and the shared limit from limits.lua
-// (parseLimitsLua) until those readers move in b2-3/b3.
+// is gone. User/profile counts and the per-account rows come from the
+// profiles table and the shared limit from the limits table since
+// roadmap 2 b3-2 — the last users.lua/limits.lua readers are gone.
 import type { ServerContext } from '../runtime/context.ts';
-import type { AccountRow } from '../store/import.ts';
+import type { AccountRow, ProfileRow } from '../store/import.ts';
 
-import { limitValue, parseLimitsLua } from '../dnsdist/limits.ts';
+import { limitValue, storeLimits } from '../dnsdist/limits.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { readIfExists } from '../runtime/fsx.ts';
 import { getAccountRow, listAccountRows, readStore } from '../store/db.ts';
-import { accountRowStats, acctLines, luaField } from '../users/users.ts';
+import { storeProfiles } from '../users/users.ts';
 
 // ctx-level readers so callers do not each wire readStore: a missing
 // store degrades to an empty set like a missing accounts.lua did.
@@ -37,13 +36,35 @@ export interface AccountSummary {
   userCount: number;
 }
 
-// show-accounts.sh's data: one summary per store row in seq (file) order
-// — quota/contact fields verbatim, counts via accountRowStats.
+// show-account.sh:16-17 / show-accounts.sh:16-17 over store profile
+// rows — the accountRowStats semantics: profiles = the rows whose acct
+// is the account (a user="" row still counts as a profile), users =
+// distinct non-empty user ids (the old luaFields [^"]+ grep parity).
+export const accountRowStats = (
+  rows: readonly ProfileRow[],
+  acct: string,
+): { profiles: number; users: number } => {
+  const users = new Set<string>();
+  let profiles = 0;
+  for (const p of rows) {
+    if (p.acct !== acct) {
+      continue;
+    }
+    profiles += 1;
+    if (p.user !== '') {
+      users.add(p.user);
+    }
+  }
+  return { profiles, users: users.size };
+};
+
+// show-accounts.sh's data: one summary per store row in seq (file)
+// order — quota/contact fields verbatim, counts via accountRowStats.
 export const listAccounts = (ctx: ServerContext): AccountSummary[] => {
-  const usersText = readIfExists(ctx.usersLua) ?? '';
-  const limits = parseLimitsLua(readIfExists(ctx.limitsLua) ?? '');
+  const limits = storeLimits(ctx);
+  const profiles = storeProfiles(ctx);
   return accountRows(ctx).map((r) => {
-    const stats = accountRowStats(usersText, r.id);
+    const stats = accountRowStats(profiles, r.id);
     return {
       account: r.id,
       contact: r.contact,
@@ -65,8 +86,8 @@ export interface AccountDetails extends AccountSummary {
   }[];
 }
 
-// show-account.sh's data: the account summary plus one row per acctLines
-// match (luaField per field, file order). [a-z0-9]+ rejects other id
+// show-account.sh's data: the account summary plus one row per
+// acct="…" profile row (store seq order). [a-z0-9]+ rejects other id
 // shapes; an absent id throws 'not-found'.
 export const getAccount = (
   ctx: ServerContext,
@@ -80,9 +101,9 @@ export const getAccount = (
   if (row === null) {
     throw new NxdError('not-found', `unknown account: ${acct}`);
   }
-  const usersText = readIfExists(ctx.usersLua) ?? '';
-  const limits = parseLimitsLua(readIfExists(ctx.limitsLua) ?? '');
-  const stats = accountRowStats(usersText, acct);
+  const limits = storeLimits(ctx);
+  const profiles = storeProfiles(ctx);
+  const stats = accountRowStats(profiles, acct);
   return {
     account: acct,
     contact: row.contact,
@@ -90,15 +111,14 @@ export const getAccount = (
     maxProfiles: row.maxProfiles,
     maxUsers: row.maxUsers,
     profileCount: stats.profiles,
-    rows: acctLines(usersText, acct).map((l) => {
-      const user = luaField(l, 'user');
-      return {
-        ecs: luaField(l, 'ecs'),
-        profile: luaField(l, 'profile'),
-        user,
-        userLimit: limitValue(limits, user),
-      };
-    }),
+    rows: profiles
+      .filter((p) => p.acct === acct)
+      .map((p) => ({
+        ecs: p.ecs,
+        profile: p.profile,
+        user: p.user,
+        userLimit: limitValue(limits, p.user),
+      })),
     userCount: stats.users,
   };
 };

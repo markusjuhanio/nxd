@@ -1,18 +1,17 @@
-// core/users/users.ts — users.lua parsing, the store's users/profiles
-// readers and user-name resolution. Ports the grep -oP 'key="\K[^"]+'
-// field extraction used by every script and resolve-user.inc:5-19
-// (resolve_user). Rows are the lines containing "user="; fields are the
+// core/users/users.ts — the store's users/profiles readers and
+// user-name resolution. resolveUser ports resolve-user.inc:5-19
+// (resolve_user): rows are the lines containing "user="; fields are the
 // first key="value" match per line — duplicate keys in a hand-edited row
-// collapse to the first value (bash would print all). Since roadmap 2
-// b3-1 the read side queries the store (storeProfiles & co below); the
-// generated users.lua stays the dnsdist input only.
-import type { Profile } from '../pure/model.ts';
+// collapse to the first value (bash would print all). The read side
+// queries the store (storeProfiles & co below); the generated users.lua
+// stays the dnsdist input only. Since roadmap 2 b3-2 the last
+// users.lua text helpers are gone — only dohTokens/firstDohPath remain
+// for the b3-3 file readers (check/details/live).
 import type { ServerContext } from '../runtime/context.ts';
 import type { ProfileRow } from '../store/import.ts';
 
 import { limitValue, storeLimits } from '../dnsdist/limits.ts';
 import { clientGroups } from '../pihole/db.ts';
-import { cmpStr } from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
 import {
   getProfileRow,
@@ -22,77 +21,13 @@ import {
   readStore,
 } from '../store/db.ts';
 
-// The get() helper of the bash scripts: first key="value" on one line.
-export const luaField = (line: string, key: string): string => {
-  const m = new RegExp(`${key}="([^"]*)"`).exec(line);
-  return m?.[1] ?? '';
-};
-
-// grep -oP 'key="\K[^"]+' on one line: every value in order ([^"]+ —
-// an empty value yields nothing). The shared collect for the spots that
-// pulled all matches out of a row (workarounds report #13, 3rd bullet).
-export const luaFields = (line: string, key: string): string[] => {
-  return [...line.matchAll(new RegExp(`${key}="([^"]+)"`, 'g'))].map(
-    (m) => m[1],
-  );
-};
-
-// users.lua rows in file order (cbe1e2b:dns/scripts/lib/resolve-user.inc:9
-// greps 'user=' lines; add-profile.sh:61 writes one row per line).
-export const parseUsersLua = (text: string): Profile[] => {
-  const rows: Profile[] = [];
-  for (const line of text.split('\n')) {
-    if (!line.includes('user=')) {
-      continue;
-    }
-    rows.push({
-      acct: luaField(line, 'acct'),
-      dl: luaField(line, 'dl'),
-      ecs: luaField(line, 'ecs'),
-      path: luaField(line, 'path'),
-      profile: luaField(line, 'profile'),
-      sni: luaField(line, 'sni'),
-      statsOff: line.includes('stats=false'), // usage.sh:21
-      user: luaField(line, 'user'),
-    });
-  }
-  return rows;
-};
-
-// The `grep "acct=\"$ID\""` row set shared by show-account.sh:15 and
-// show-accounts.sh:15 — raw lines containing the substring, in file order.
-export const acctLines = (text: string, acct: string): string[] => {
-  return text.split('\n').filter((l) => l.includes(`acct="${acct}"`));
-};
-
-// show-account.sh:16-17 / show-accounts.sh:16-17 — nu = unique user ids
-// (grep -oP 'user="\K[^"]+' | sort -u | grep -c .), np = non-empty matching
-// lines (grep -c .).
-export const accountRowStats = (
-  text: string,
-  acct: string,
-): { profiles: number; users: number } => {
-  const lines = acctLines(text, acct);
-  const users = new Set(lines.flatMap((l) => luaFields(l, 'user')));
-  return { profiles: lines.filter((l) => l !== '').length, users: users.size };
-};
-
-// del-account.sh:11-16 — users of the account: every user="…" match on
-// acct="ACCT" lines, sort -u. The "still has users" message joins them
-// with a trailing space (tr '\n' ' ') at each call site.
-export const accountUsers = (text: string, acct: string): string[] => {
-  return [
-    ...new Set(acctLines(text, acct).flatMap((l) => luaFields(l, 'user'))),
-  ].sort(cmpStr);
-};
-
 export type ResolveUserResult =
   { message: string; ok: false } | { ok: true; user: string };
 
 // cbe1e2b:dns/scripts/lib/resolve-user.inc:5-19 — accepts the full id or a
 // unique "<acct>_<name>" suffix match; unknown names pass through unchanged
 // so the caller reports "not found" itself. Rows only need {acct, user}:
-// parsed users.lua Profiles and the store's users-table rows both fit.
+// the store's users-table rows and profile rows both fit.
 export const resolveUser = (
   rows: readonly { acct: string; user: string }[],
   arg: string,
@@ -118,22 +53,6 @@ export const resolveUser = (
     message: `Several users named ${arg}: ${matches.join(' ')}. Use the full id.`,
     ok: false,
   };
-};
-
-// resolveUser + the `grep 'user="USR"'` existence check its callers pair
-// it with (show-user.sh:9-10, set-stats.sh, own_args — workarounds report
-// #13, 2nd bullet): an invalid or ambiguous name throws 'invalid', a
-// resolved name with no user="…" line throws 'not-found'. Returns the
-// resolved user id.
-export const requireUser = (text: string, arg: string): string => {
-  const r = resolveUser(parseUsersLua(text), arg);
-  if (!r.ok) {
-    throw new NxdError('invalid', r.message);
-  }
-  if (!text.split('\n').some((l) => l.includes(`user="${r.user}"`))) {
-    throw new NxdError('not-found', `user not found: ${r.user}`);
-  }
-  return r.user;
 };
 
 // resolveUser over the store's users table — the writers' pre-transaction
@@ -204,10 +123,11 @@ export const storeAccountUsers = (
     .map((r) => r.user);
 };
 
-// requireUser over the store — resolveStoreUser + the users-table
-// existence check its callers pair it with: an invalid or ambiguous
-// name throws 'invalid', a resolved name with no users row throws
-// 'not-found'. Returns the resolved user id.
+// resolveStoreUser + the users-table existence check its callers pair
+// it with (show-user.sh:9-10, set-stats.sh, own_args — workarounds
+// report #13, 2nd bullet): an invalid or ambiguous name throws
+// 'invalid', a resolved name with no users row throws 'not-found'.
+// Returns the resolved user id.
 export const requireStoreUser = (ctx: ServerContext, arg: string): string => {
   const usr = resolveStoreUser(ctx, arg);
   const exists =
