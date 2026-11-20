@@ -13,7 +13,7 @@ import { parseUsersLua, resolveUser } from '../../core/users/users.ts';
 
 const USAGE = 'usage: set-stats <user> on|off';
 
-export const main = (
+export const main = async (
   ctx: ServerContext,
   args: string[],
   io: Io,
@@ -33,9 +33,9 @@ export const main = (
     throw new NxdError('invalid', r.message);
   }
   // the mode + existence checks (and their order) live in setUserStats
-  setUserStats(ctx, r.user, mode);
+  await setUserStats(ctx, r.user, mode);
   io.out.write(`stats for ${r.user}: ${mode}\n`);
-  return Promise.resolve(0);
+  return 0;
 };
 
 if (isMainModule(import.meta.url)) {

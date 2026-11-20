@@ -13,14 +13,24 @@ import type { StoreRows } from '../../../core/store/import.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import {
   deleteAccountRow,
+  deleteProfileRows,
+  deleteUserRowIfProfileless,
   getAccountRow,
+  getProfileRow,
+  getUserRow,
   insertAccountRow,
+  insertProfileRow,
+  insertUserRow,
   listAccountRows,
+  listProfileRows,
+  listUserRows,
   loadStoreRows,
   openStore,
   readStore,
   replaceStoreRows,
   setAccountQuotaRow,
+  setProfileField,
+  setProfileStats,
   snapshotStore,
   withStore,
 } from '../../../core/store/db.ts';
@@ -372,6 +382,90 @@ void test('account row helpers round-trip through the accounts table', () => {
         maxUsers: '1',
       });
     });
+  } finally {
+    db.close();
+  }
+});
+
+void test('user and profile row helpers round-trip and guard deletes', () => {
+  const db = openStore(':memory:');
+  try {
+    replaceStoreRows(db, ROWS);
+    // users derived by replaceStoreRows: seq order is user order
+    assert.deepEqual(listUserRows(db), [
+      { acct: 'a1x', user: 'a1x_liisa' },
+      { acct: 'a1x', user: 'a1x_matti' },
+      { acct: 'b2y', user: 'b2y_anna' },
+    ]);
+    assert.deepEqual(getUserRow(db, 'b2y_anna'), {
+      acct: 'b2y',
+      user: 'b2y_anna',
+    });
+    assert.equal(getUserRow(db, 'ghost'), null);
+    // profiles: all rows in seq order, one user's in seq order
+    assert.equal(listProfileRows(db).length, ROWS.profiles.length);
+    assert.deepEqual(
+      listProfileRows(db, 'a1x_liisa').map((p) => p.profile),
+      ['default', 'kids'],
+    );
+    const kids = getProfileRow(db, 'a1x_liisa', 'kids');
+    assert.ok(kids !== null);
+    assert.equal(kids.ecs, '10.200.1.2/32');
+    assert.equal(kids.statsOff, false);
+    assert.equal(getProfileRow(db, 'a1x_liisa', 'nope'), null);
+    // insert: the FK requires the users row first
+    insertUserRow(db, { acct: 'a1x', user: 'a1x_new' });
+    insertProfileRow(db, {
+      acct: 'a1x',
+      dl: 'p-new',
+      ecs: '10.200.3.1/32',
+      path: '/dns-new',
+      profile: 'vpn',
+      sni: 'new.example.com',
+      statsOff: true,
+      user: 'a1x_new',
+    });
+    assert.equal(getProfileRow(db, 'a1x_new', 'vpn')?.statsOff, true);
+    // the (user, profile) UNIQUE index rejects a duplicate
+    assert.throws(() => {
+      insertProfileRow(db, {
+        acct: 'a1x',
+        dl: 'p-x',
+        ecs: '',
+        path: '/x',
+        profile: 'vpn',
+        sni: 'x',
+        statsOff: false,
+        user: 'a1x_new',
+      });
+    });
+    // setProfileField lands only while the stored secret still matches
+    assert.equal(
+      setProfileField(db, 'a1x_new', 'vpn', 'path', '/dns-new', '/dns-rot'),
+      1,
+    );
+    assert.equal(getProfileRow(db, 'a1x_new', 'vpn')?.path, '/dns-rot');
+    assert.equal(
+      setProfileField(db, 'a1x_new', 'vpn', 'path', '/dns-new', '/dns-again'),
+      0,
+    );
+    assert.throws(() => {
+      // @ts-expect-error — the whitelist is enforced at runtime too
+      setProfileField(db, 'a1x_new', 'vpn', 'ecs', '', 'x');
+    }, /unknown profile field/);
+    // setProfileStats flips every profile row of the user
+    assert.equal(setProfileStats(db, 'a1x_liisa', true), 2);
+    assert.ok(listProfileRows(db, 'a1x_liisa').every((p) => p.statsOff));
+    assert.equal(setProfileStats(db, 'ghost', true), 0);
+    // deleteProfileRows + deleteUserRowIfProfileless: the users row goes
+    // only with its last profile
+    deleteProfileRows(db, 'a1x_new', 'vpn');
+    assert.equal(deleteUserRowIfProfileless(db, 'a1x_new'), 1);
+    assert.equal(getUserRow(db, 'a1x_new'), null);
+    // a1x_liisa still has 'default' → the users row survives
+    deleteProfileRows(db, 'a1x_liisa', 'kids');
+    assert.equal(deleteUserRowIfProfileless(db, 'a1x_liisa'), 0);
+    assert.notEqual(getUserRow(db, 'a1x_liisa'), null);
   } finally {
     db.close();
   }

@@ -41,9 +41,8 @@ export const main = async (
   if (!validName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
   }
-  // :21-23 — the re-render's two lines print via the onRendered hook so
-  // a trailing `rm -f .bak` failure still leaves them on screen (bash
-  // printed them before the rm); then the rotated line
+  // :21-23 — the re-render's two lines print via the onRendered hook,
+  // before the rotated line below (bash printed them mid-script)
   await rotateDohPath(ctx, usr, prof, (enddate) => {
     for (const line of updatedProfileLines(prof, enddate)) {
       io.out.write(`${line}\n`);

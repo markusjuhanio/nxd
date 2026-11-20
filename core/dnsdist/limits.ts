@@ -12,10 +12,10 @@ import type { ServerContext } from '../runtime/context.ts';
 import { cmpStr } from '../pure/format.ts';
 import { bashTestInt } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { readIfExists } from '../runtime/fsx.ts';
 import {
   deleteLimitRow,
   getAccountRow,
+  getUserRow,
   readStore,
   setLimitRow,
 } from '../store/db.ts';
@@ -82,8 +82,8 @@ export const renderLimitsLua = (
 };
 
 // rate-limit.sh:32-57 — the write path: existence check (@account via
-// the store since b2-2, user still against users.lua until b2-3),
-// store row set/delete, publish of limits.lua only, _ip restart.
+// the store since b2-2, user via the users table since b2-3), store row
+// set/delete, publish of limits.lua only, _ip restart.
 // Throws NxdError for the reported failures and lets ExecError
 // propagate — a publish failure leaves the DB committed and the audit
 // line written (the generated file stays stale until the next write).
@@ -94,10 +94,9 @@ export const applyLimit = async (
 ): Promise<void> => {
   const qn = bashTestInt(qps);
   // rate-limit.sh:32-37 — existence check only for positive limits on
-  // real targets (never _ip): @[account] looks the id up in the store
-  // (accounts.lua is gone since b2-2; a missing/corrupt store fails
-  // like the old grep), else users.lua user=; a failed check exits
-  // before any write.
+  // real targets (never _ip): @[account] and user both look the id up
+  // in the store now (b2-2/b2-3; a missing/corrupt store fails like
+  // the old grep), else the check exits before any write.
   if (qn !== null && qn > 0n && usr !== '_ip') {
     if (usr.startsWith('@')) {
       const acct = usr.slice(1);
@@ -107,8 +106,12 @@ export const applyLimit = async (
       if (!exists) {
         throw new NxdError('not-found', `no such account: ${acct}`);
       }
-    } else if (!(readIfExists(ctx.usersLua) ?? '').includes(`user="${usr}"`)) {
-      throw new NxdError('not-found', `no such user: ${usr}`);
+    } else {
+      const exists =
+        readStore(ctx.dataDb, (db) => getUserRow(db, usr) !== null) ?? false;
+      if (!exists) {
+        throw new NxdError('not-found', `no such user: ${usr}`);
+      }
     }
   }
   // rate-limit.sh:40 — `[ "$Q" -eq 0 ] && [ "$USR" != _ip ]` deletes the

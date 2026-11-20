@@ -9,19 +9,15 @@ import { ExecError } from '../../../core/runtime/exec.ts';
 import {
   accountRowStats,
   acctLines,
-  deleteProfileRows,
   firstProfileRowLine,
   getUser,
-  insertProfileRow,
   listUsers,
   luaField,
   luaFields,
   parseUsersLua,
   profileRowNeedle,
-  replaceProfileField,
   requireUser,
   resolveUser,
-  setStatsFlag,
   userProfilePairs,
 } from '../../../core/users/users.ts';
 import {
@@ -162,7 +158,7 @@ void test('resolveUser ambiguity', () => {
   );
 });
 
-// ---------- S7 lifecycle row surgery ----------
+// ---------- users.lua row lookup (file readers; writers use the store) ----------
 
 void test('profileRowNeedle / firstProfileRowLine', () => {
   assert.equal(
@@ -178,101 +174,6 @@ void test('profileRowNeedle / firstProfileRowLine', () => {
   // non-adjacent fields are not a match — same as the bash grep
   const nonAdj = `return {\n  { user="u", dl="d", profile="p" },\n}\n`;
   assert.equal(firstProfileRowLine(nonAdj, 'u', 'p'), null);
-});
-
-void test('deleteProfileRows removes every needle line', () => {
-  const out = deleteProfileRows(FIXTURE.usersLua, 'a1x_liisa', 'kids');
-  assert.ok(!out.includes('profile="kids"'));
-  assert.ok(out.includes('profile="default"'));
-  assert.ok(out.includes('b2y_anna'));
-  // sed /d parity: the closing brace and other rows stay byte-identical
-  assert.ok(out.endsWith('}\n'));
-  assert.equal(out.split('\n').length, FIXTURE.usersLua.split('\n').length - 1);
-  // deleting the last row leaves a valid empty table
-  const one = `return {\n  { user="u", profile="p" },\n}\n`;
-  assert.equal(deleteProfileRows(one, 'u', 'p'), 'return {\n}\n');
-});
-
-void test('replaceProfileField swaps first key="old" per needle line', () => {
-  const out = replaceProfileField(
-    FIXTURE.usersLua,
-    'a1x_liisa',
-    'kids',
-    'path',
-    '/p2',
-    '/dns-new',
-  );
-  assert.ok(out.includes('path="/dns-new"'));
-  assert.ok(!out.includes('path="/p2"'));
-  // other rows untouched
-  assert.ok(out.includes('path="/p1"'));
-  assert.ok(out.includes('path="/p3"'));
-  // a needle line without the field is unchanged (sed s### no-match)
-  const noField = `return {\n  { user="u", profile="p", dl="d" },\n}\n`;
-  assert.equal(
-    replaceProfileField(noField, 'u', 'p', 'path', '/x', '/y'),
-    noField,
-  );
-  // replacement text is literal — no $-pattern expansion
-  const dollar = `return {\n  { user="u", profile="p", path="/a$&b" },\n}\n`;
-  assert.ok(
-    replaceProfileField(dollar, 'u', 'p', 'path', '/a$&b', '/c').includes(
-      'path="/c"',
-    ),
-  );
-});
-
-void test('insertProfileRow inserts before the last record', () => {
-  const f = {
-    acct: 'a1x',
-    dl: 'p-deadbeef',
-    dohPath: 'dns-cafe',
-    ecs: '10.200.9.3/32',
-    profile: 'vpn',
-    sniHost: 'f00d.example.com',
-    user: 'a1x_new',
-  };
-  const out = insertProfileRow(FIXTURE.usersLua, f);
-  const expected =
-    '  { user="a1x_new", profile="vpn", dl="p-deadbeef", ' +
-    'path="/dns-cafe", sni="f00d.example.com", ecs="10.200.9.3/32", ' +
-    'acct="a1x" },';
-  assert.ok(out.includes(expected));
-  // inserted BEFORE the closing brace, after the last row
-  const lines = out.split('\n');
-  assert.equal(lines.at(-2), '}');
-  assert.equal(lines.at(-3), expected);
-  assert.ok(lines.at(-4)?.includes('b2y_anna'));
-  assert.ok(out.endsWith('}\n'));
-  // empty file → sed '$i' inserts nothing
-  assert.equal(insertProfileRow('', f), '');
-  // no trailing newline is preserved
-  const noNl = 'return {\n}';
-  const out2 = insertProfileRow(noNl, f);
-  assert.ok(out2.includes(expected));
-  assert.ok(!out2.endsWith('\n'));
-});
-
-void test('setStatsFlag (set-stats.sh:13,15)', () => {
-  const text = FIXTURE.usersLua;
-  // on: strip ', stats=false' from the user's lines only
-  const on = setStatsFlag(text, 'a1x_matti', false);
-  assert.ok(!on.includes('stats=false'));
-  assert.ok(on.includes('user="a1x_liisa"'));
-  // off: re-add ', stats=false }' at the first ' }' of user lines
-  const off = setStatsFlag(on, 'a1x_matti', true);
-  assert.ok(
-    off.includes(
-      'user="a1x_matti", profile="default", dl="d3", path="/p3", sni="s3.example.com", ecs="10.200.2.1/32", acct="a1x", stats=false }',
-    ),
-  );
-  // other users untouched
-  assert.ok(
-    !off
-      .split('\n')
-      .find((l) => l.includes('a1x_liisa'))
-      ?.includes('stats=false'),
-  );
 });
 
 void test('accountRowStats (set-quota.sh:16-17)', () => {

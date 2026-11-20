@@ -53,19 +53,23 @@ void test('rotate-doh-path swaps path and rebuilds profile', async () => {
   assert.equal(outText(o2), '');
 });
 
-void test('rotate-doh-path check-config failure restores', async () => {
+void test('rotate-doh-path post-commit failure keeps the rotation', async () => {
   const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  // the mobileconfig re-render fails after the store txn committed —
+  // the new path stays (no .bak restore exists anymore)
   const { runner } = makeRunner({
     [bin.cp]: cpHandler,
-    [bin.dnsdist]: () => ({ code: 1 }),
+    [bin.install]: (argv) => (argv.includes('-d') ? { code: 1 } : {}),
     [bin.openssl]: opensslSeq(),
+    [bin.pihole]: () => ({}),
   });
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 1);
-  assert.equal(readFileSync(ctx.usersLua, 'utf8'), LIFE_USERS);
-  assert.equal(existsSync(`${ctx.usersLua}.bak`), true);
-  // stderr now (was stdout)
-  assert.equal(errText(err), 'config check failed, old file restored\n');
+  const usersLua = readFileSync(ctx.usersLua, 'utf8');
+  assert.match(usersLua, /profile="kids"[^\n]*path="\/dns-[0-9a-f]{16}"/);
+  assert.ok(usersLua.includes('path="/dns-old1"')); // default untouched
+  assert.equal(existsSync(`${ctx.usersLua}.bak`), false);
+  assert.ok(errText(err).includes('install'));
   assert.equal(outText(out), '');
 });

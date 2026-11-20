@@ -367,10 +367,10 @@ export const installHandler = (
   }
 };
 
-// cp(1) good enough for the .bak snapshot/restore pairs (S7 lifecycle):
+// cp(1) good enough for the file copies the code under test runs:
 // SRC DST are the last two argv words (-p and any flags skipped); a REAL
-// copyFileSync like installHandler so tests can assert restores, with
-// the source's mode preserved like cp -p. Missing source → code 1.
+// copyFileSync so tests can assert the destination, with the source's
+// mode preserved like cp -p. Missing source → code 1.
 export const cpHandler = (
   argv: string[],
 ): { code?: number; stderr?: string; stdout?: string } => {
@@ -716,20 +716,27 @@ export const dropStore = (ctx: ServerContext): void => {
 };
 
 // makeCtx preloaded with the FIXTURE lua/env files at FIXTURE_NOW — the
-// default ctx for the command tests. The store is seeded too: applyLimit
-// and data-import apply go through writeStore on ctx.dataDb.
+// default ctx for the command tests. The store is seeded too: the
+// writers are store-authoritative since roadmap 2, so the profiles rows
+// come from the EFFECTIVE usersLua (a test's own fixture text parses
+// into the store the writers see); a non-canonical usersLua keeps the
+// FIXTURE rows — those tests are read-side and never touch the store.
 export const fixtureCtx = (extra: Parameters<typeof makeCtx>[0] = {}) => {
-  const t = makeCtx(
-    {
-      configEnv: FIXTURE.configEnv,
-      debugLua: FIXTURE.debugLua,
-      limitsLua: FIXTURE.limitsLua,
-      usersLua: FIXTURE.usersLua,
-      ...extra,
-    },
-    FIXTURE_NOW,
-  );
-  seedStore(t.ctx);
+  const files = {
+    configEnv: FIXTURE.configEnv,
+    debugLua: FIXTURE.debugLua,
+    limitsLua: FIXTURE.limitsLua,
+    usersLua: FIXTURE.usersLua,
+    ...extra,
+  };
+  const t = makeCtx(files, FIXTURE_NOW);
+  let profiles = fixtureRows().profiles;
+  try {
+    profiles = parseProfileRows(files.usersLua);
+  } catch {
+    /* non-canonical fixture text — read-side tests only */
+  }
+  seedStore(t.ctx, fixtureRows({ profiles }));
   return t;
 };
 
@@ -899,15 +906,14 @@ export const opensslSeq = (): SpawnHandler => {
   return () => ({});
 };
 
-// Lifecycle runner: real cp -p (cpHandler), dnsdist check ok/fail,
-// install ok, pihole reload ok, own_db canned (count + changes()),
-// dig canned answer. Returns the recorded spawn calls + own-domain
-// transactions for assertions.
+// Lifecycle runner: real cp, install ok, pihole reload ok, own_db
+// canned (count + changes()), dig canned answer. Returns the recorded
+// spawn calls + own-domain transactions for assertions.
 export const lifeRunner = (
   opts: {
     changes?: string;
-    checkCode?: number;
     digOut?: string;
+    dropCode?: number;
     groups?: string;
   } = {},
 ) => {
@@ -915,7 +921,6 @@ export const lifeRunner = (
   const { calls, runner } = makeRunner({
     [bin.cp]: cpHandler,
     [bin.dig]: () => ({ stdout: opts.digOut ?? '192.0.2.1\n' }),
-    [bin.dnsdist]: () => ({ code: opts.checkCode ?? 0 }),
     [bin.install]: () => ({}),
     [bin.openssl]: opensslSeq(),
     [bin.pihole]: () => ({}),
@@ -928,7 +933,7 @@ export const lifeRunner = (
         return { stdout: `${opts.groups ?? '0'}\n` };
       }
       txns.push(stdin !== '' ? stdin : sql);
-      return {};
+      return { code: opts.dropCode ?? 0 };
     },
   });
   return { calls, runner, txns };

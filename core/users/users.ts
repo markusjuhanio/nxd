@@ -11,6 +11,7 @@ import { clientGroups } from '../pihole/db.ts';
 import { cmpStr } from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readIfExists } from '../runtime/fsx.ts';
+import { listUserRows, readStore } from '../store/db.ts';
 
 // The get() helper of the bash scripts: first key="value" on one line.
 export const luaField = (line: string, key: string): string => {
@@ -97,9 +98,10 @@ export type ResolveUserResult =
 
 // cbe1e2b:dns/scripts/lib/resolve-user.inc:5-19 — accepts the full id or a
 // unique "<acct>_<name>" suffix match; unknown names pass through unchanged
-// so the caller reports "not found" itself.
+// so the caller reports "not found" itself. Rows only need {acct, user}:
+// parsed users.lua Profiles and the store's users-table rows both fit.
 export const resolveUser = (
-  rows: readonly Profile[],
+  rows: readonly { acct: string; user: string }[],
   arg: string,
 ): ResolveUserResult => {
   if (!/^[a-z0-9_]+$/.test(arg)) {
@@ -141,6 +143,18 @@ export const requireUser = (text: string, arg: string): string => {
   return r.user;
 };
 
+// resolveUser over the store's users table — the writers' pre-transaction
+// resolution (audit strings and early errors, roadmap 2 b2-3); each
+// writeStore transaction re-resolves over its own rows before touching
+// data, so this snapshot is never authoritative.
+export const resolveStoreUser = (ctx: ServerContext, arg: string): string => {
+  const r = resolveUser(readStore(ctx.dataDb, listUserRows) ?? [], arg);
+  if (!r.ok) {
+    throw new NxdError('invalid', r.message);
+  }
+  return r.user;
+};
+
 // check-extra.inc:1 / check-details.sh:3 / live.sh:6 — grep -oE
 // '/dns-[0-9a-f]+' over users.lua: every DoH path token (with its leading
 // slash) in file order, duplicates kept (grep prints every match).
@@ -156,9 +170,10 @@ export const firstDohPath = (text: string): string | null => {
   return m?.[1] ?? null;
 };
 
-// ---------- S7 lifecycle row surgery ----------
-// The `ROWRE="user=\"$USR\", profile=\"$PROF\""` adjacency the lifecycle
-// scripts grep/sed on (del-profile.sh:14, rotate-*.sh, add-profile.sh:19).
+// ---------- users.lua row lookup ----------
+// The `ROWRE="user=\"$USR\", profile=\"$PROF\""` adjacency the bash scripts
+// grep on (del-profile.sh:14). The writers' row surgery moved to
+// the SQLite store in roadmap 2 b2-3 — what remains serves file readers.
 
 export const profileRowNeedle = (usr: string, prof: string): string =>
   `user="${usr}", profile="${prof}"`;
@@ -171,100 +186,6 @@ export const firstProfileRowLine = (
 ): string | null => {
   const needle = profileRowNeedle(usr, prof);
   return text.split('\n').find((l) => l.includes(needle)) ?? null;
-};
-
-// sed -i "/$ROWRE/d" (del-profile.sh:22) — drop EVERY line containing
-// the needle, nothing else touched.
-export const deleteProfileRows = (
-  text: string,
-  usr: string,
-  prof: string,
-): string => {
-  const needle = profileRowNeedle(usr, prof);
-  return text
-    .split('\n')
-    .filter((l) => !l.includes(needle))
-    .join('\n');
-};
-
-// sed "/$ROWRE/s#key=\"OLD\"#key=\"NEW\"#" (rotate-*.sh) — first
-// occurrence per needle line (no /g), applied to every matching line;
-// a needle line without the field is unchanged.
-export const replaceProfileField = (
-  text: string,
-  usr: string,
-  prof: string,
-  key: string,
-  oldValue: string,
-  newValue: string,
-): string => {
-  const needle = profileRowNeedle(usr, prof);
-  const from = `${key}="${oldValue}"`;
-  const to = `${key}="${newValue}"`;
-  return text
-    .split('\n')
-    .map((line) => {
-      if (!line.includes(needle)) {
-        return line;
-      }
-      const i = line.indexOf(from);
-      return i < 0
-        ? line
-        : `${line.slice(0, i)}${to}${line.slice(i + from.length)}`;
-    })
-    .join('\n');
-};
-
-// add-profile.sh:61 — sed -i '$i' inserts the new row before the last
-// record (the closing '}'); field order is the bash row verbatim.
-// dohPath is stored WITHOUT its leading slash handled by the caller —
-// the row always writes path="/<dohPath>".
-export const insertProfileRow = (
-  text: string,
-  f: {
-    acct: string;
-    dl: string;
-    dohPath: string;
-    ecs: string;
-    profile: string;
-    sniHost: string;
-    user: string;
-  },
-): string => {
-  const row =
-    `  { user="${f.user}", profile="${f.profile}", dl="${f.dl}", ` +
-    `path="/${f.dohPath}", sni="${f.sniHost}", ecs="${f.ecs}", ` +
-    `acct="${f.acct}" },`;
-  if (text === '') {
-    return text; // sed '$i' on a zero-byte file inserts nothing
-  }
-  const trailing = text.endsWith('\n');
-  const body = trailing ? text.slice(0, -1) : text;
-  const lines = body.split('\n');
-  lines.splice(lines.length - 1, 0, row);
-  return `${lines.join('\n')}${trailing ? '\n' : ''}`;
-};
-
-// set-stats.sh:13,15 — the two sed -i passes over user="…" lines: first
-// strip every ', stats=false' (the s///g flag), then — only when turning
-// stats off — replace the FIRST ' }' on each matching line with
-// ', stats=false }' (sed s/// without /g is first-per-line).
-export const setStatsFlag = (
-  text: string,
-  user: string,
-  off: boolean,
-): string => {
-  const needle = `user="${user}"`;
-  return text
-    .split('\n')
-    .map((line) => {
-      if (!line.includes(needle)) {
-        return line;
-      }
-      const stripped = line.replaceAll(', stats=false', '');
-      return off ? stripped.replace(' }', ', stats=false }') : stripped;
-    })
-    .join('\n');
 };
 
 // ---------- typed read functions (core/commands split, step 1) ----------

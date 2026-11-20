@@ -86,18 +86,21 @@ void test('del-profile confirm outcomes and errors', async () => {
   assert.equal(outText(o5), '');
 });
 
-void test('del-profile check-config failure restores .bak', async () => {
+void test('del-profile post-commit failure keeps the deletion', async () => {
   const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
-  ctx.runner = lifeRunner({ checkCode: 1 }).runner;
+  // the own-domain drop fails after the store txn committed — the row
+  // stays deleted (no .bak restore exists anymore)
+  const { runner } = lifeRunner({ dropCode: 1, groups: '1' });
+  ctx.runner = runner;
   ctx.piFetch = piFake().fetchFn;
   const { err, io, out } = makeIo();
   io.in = inText('y\n');
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 1);
-  // users.lua restored byte-for-byte via the real cp -p, .bak KEPT
-  assert.equal(readFileSync(ctx.usersLua, 'utf8'), LIFE_USERS);
-  assert.equal(existsSync(`${ctx.usersLua}.bak`), true);
-  // stderr now (was stdout in bash)
-  assert.equal(errText(err), 'config check failed, old file restored\n');
+  const usersLua = readFileSync(ctx.usersLua, 'utf8');
+  assert.ok(!usersLua.includes('profile="kids"'));
+  assert.ok(usersLua.includes('profile="default"'));
+  assert.equal(existsSync(`${ctx.usersLua}.bak`), false);
+  assert.notEqual(errText(err), '');
   assert.equal(outText(out), '');
 });
 

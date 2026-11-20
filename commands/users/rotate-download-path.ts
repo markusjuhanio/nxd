@@ -37,9 +37,8 @@ export const main = async (
   if (prof === '') {
     throw new NxdError('usage', USAGE);
   }
-  // :19-22 — the re-render's two lines print via the onRendered hook so
-  // a trailing rm failure still leaves them on screen (bash printed
-  // them before the old-dir and .bak removals); then the rotated line
+  // :19-22 — the re-render's two lines print via the onRendered hook,
+  // before the rotated line below (bash printed them mid-script)
   await rotateDownloadPath(ctx, usr, prof, (enddate) => {
     for (const line of updatedProfileLines(prof, enddate)) {
       io.out.write(`${line}\n`);

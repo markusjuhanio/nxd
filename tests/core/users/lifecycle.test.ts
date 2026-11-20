@@ -5,9 +5,11 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { errText, NxdError } from '../../../core/runtime/errors.ts';
+import { listProfileRows, openStore } from '../../../core/store/db.ts';
 import { parseAccountRows } from '../../../core/store/import.ts';
 import {
   addUser,
@@ -41,18 +43,12 @@ const kind = async (
   assert.fail('expected a throw');
 };
 
-const kindSync = (fn: () => unknown): { kind: string; message: string } => {
-  try {
-    fn();
-  } catch (err) {
-    assert.ok(
-      err instanceof NxdError,
-      `expected NxdError, got ${errText(err)}`,
-    );
-    return { kind: err.kind, message: err.message };
-  }
-  assert.fail('expected a throw');
-};
+void test('setUserStats audit line', async () => {
+  const { ctx } = fixtureCtx();
+  await setUserStats(ctx, 'a1x_matti', 'off');
+  const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
+  assert.match(log, / set-stats a1x_matti off\n$/);
+});
 
 void test('addUser returns {added, limit, user}', async () => {
   const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
@@ -136,18 +132,31 @@ void test('deleteUser returns deleted/stopped and kinds', async () => {
   assert.deepEqual(res2.stopped, { cause: 'bad ip', profile: 'kids' });
 });
 
-void test('setUserStats kinds', () => {
+void test('setUserStats kinds and store write', async () => {
   const { ctx } = fixtureCtx();
-  assert.deepEqual(
-    kindSync(() => {
-      setUserStats(ctx, 'liisa', 'yes');
-    }),
-    { kind: 'invalid', message: 'use on or off' },
-  );
-  assert.deepEqual(
-    kindSync(() => {
-      setUserStats(ctx, 'ghost', 'on');
-    }),
-    { kind: 'not-found', message: 'user not found: ghost' },
-  );
+  assert.deepEqual(await kind(() => setUserStats(ctx, 'liisa', 'yes')), {
+    kind: 'invalid',
+    message: 'use on or off',
+  });
+  assert.deepEqual(await kind(() => setUserStats(ctx, 'ghost', 'on')), {
+    kind: 'not-found',
+    message: 'user not found: ghost',
+  });
+  // 'off' sets stats_off on every profile row and regenerates users.lua
+  await setUserStats(ctx, 'a1x_liisa', 'off');
+  const db = openStore(ctx.dataDb);
+  try {
+    const rows = listProfileRows(db, 'a1x_liisa');
+    assert.equal(rows.length, 2);
+    assert.ok(rows.every((p) => p.statsOff));
+    // 'on' clears the flag again
+    await setUserStats(ctx, 'a1x_liisa', 'on');
+    assert.ok(listProfileRows(db, 'a1x_liisa').every((p) => !p.statsOff));
+  } finally {
+    db.close();
+  }
+  const text = readFileSync(ctx.usersLua, 'utf8');
+  // liisa's rows lost the flag; matti's stats=false row is untouched
+  assert.ok(!/user="a1x_liisa"[^\n]*stats=false/.test(text));
+  assert.ok(/user="a1x_matti"[^\n]*stats=false/.test(text));
 });

@@ -174,7 +174,7 @@ addAction(AllRule(), RCodeAction(REFUSED))
 
 Säännöt käydään ylhäältä alas, ja ensimmäinen päättävä toiminto (Refused, Spoof, Allow) lopettaa käsittelyn.
 
-- **Tiedostot ajon aikana:** `users.lua` (profiilit), `limits.lua` (rajat) ja `safesearch.lua` (SafeSearch-IP:t) luetaan uudelleen noin 3 sekunnin välein, jos ne ovat muuttuneet. Profiilien ja käyttäjä- tai account-rajojen muutokset toimivat siis ilman uudelleenkäynnistystä. IP-rajan muutos ja varmenteen vaihto käynnistävät dnsdistin uudelleen.
+- **Tiedostot ajon aikana:** `users.lua` (profiilit, generoidaan tietokannasta), `limits.lua` (rajat, generoidaan tietokannasta) ja `safesearch.lua` (SafeSearch-IP:t) luetaan uudelleen noin 3 sekunnin välein, jos ne ovat muuttuneet. Profiilien ja käyttäjä- tai account-rajojen muutokset toimivat siis ilman uudelleenkäynnistystä. IP-rajan muutos ja varmenteen vaihto käynnistävät dnsdistin uudelleen.
 
 - **DoT-varmenne:** dnsdist lukee kopion (`/etc/dnsdist/tls/`) vain käynnistyessä. `sync-dnsdist-cert` kopioi Caddyn uusimman varmenteen ja käynnistää dnsdistin uudelleen (cron sunnuntaisin).
 
@@ -213,8 +213,8 @@ Malli on kolmitasoinen: **account → käyttäjä → profiili**. Suodatus ja tu
 | Taso | Mikä | Tunniste | Tiedosto |
 |---|---|---|---|
 | Account | asiakas, esim. perhe; yhteyssähköposti, enimmäismäärät (oletus 5 käyttäjää, 20 profiilia), yhteinen nopeusraja (oletus 150 qps) | lyhyt id, esim. `a3f9c1` | SQLite-tietokanta `/var/lib/nxd/data.sqlite` |
-| Käyttäjä | henkilö accountin alla; nopeusraja per profiili (oletus 50 qps) | `<account>_<nimi>`, esim. `a3f9c1_liisa` | `data/users.lua`, `data/limits.lua` |
-| Profiili | yksi suodatusasetus: `default`, `ads`, `security`, `kids` tai `none` (vain erikseen) | käyttäjä + profiilin nimi | `data/users.lua` |
+| Käyttäjä | henkilö accountin alla; nopeusraja per profiili (oletus 50 qps) | `<account>_<nimi>`, esim. `a3f9c1_liisa` | `users`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (`data/users.lua` generoidaan), `data/limits.lua` |
+| Profiili | yksi suodatusasetus: `default`, `ads`, `security`, `kids` tai `none` (vain erikseen) | käyttäjä + profiilin nimi | `profiles`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (`data/users.lua` generoidaan) |
 
 - Alaviiva on varattu erottimeksi, joten se ei ole sallittu account- eikä käyttäjänimissä. Komennot hyväksyvät pelkän nimen (`liisa`), jos se on yksikäsitteinen — myös `del-user`.
 
@@ -235,7 +235,7 @@ Malli on kolmitasoinen: **account → käyttäjä → profiili**. Suodatus ja tu
 | PayloadScope | System | macOS 26+ vaatii tämän, jotta DoH-profiili asentuu; iOS ohittaa avaimen |
 | AllowFailover | kids: avain jätetty pois, muut: true | iOS/macOS 26+ ("Salli vaihto varajärjestelmään"): kun palvelin ei vastaa, laite saa käyttää verkon tavallista DNS:ää (ei suodatusta). Kids ei, jotta suodatus ei putoa pois huomaamatta (avain jätetään pois, koska iOS 26 näytti eksplisiittisen `false`-arvon kohdalla "Kyllä", puuttuvan avaimen kohdalla "Ei"). Vanhemmat versiot ohittavat avaimen. Muutos tulee laitteelle vasta, kun profiili asennetaan uudelleen |
 
-`users.lua`:n rivillä on account, käyttäjä, profiili, DoH-polku, DoT-nimi ja ECS-osoite. dnsdist rakentaa siitä kaksi hakutaulua: polku → profiili ja nimi → profiili.
+`users.lua` generoidaan tietokannasta jokaisen muutoksen jälkeen. Sen rivillä on account, käyttäjä, profiili, DoH-polku, DoT-nimi ja ECS-osoite. dnsdist rakentaa siitä kaksi hakutaulua: polku → profiili ja nimi → profiili.
 
 ### Salaiset tunnisteet
 
@@ -364,7 +364,7 @@ Kuormaa rajoitetaan kolmessa kerroksessa: palomuuri rajoittaa yhteyksiä, Caddy 
 | Käyttäjä | jokainen käyttäjän profiili erikseen; julkisilla profiileilla (`nxd_public`, kaikki käyttäjät yhdessä) korkeampi raja, joka erottaa julkisen kuorman omista profiileista | 50 qps (add-user) | `rate-limit <user> <qps>` |
 | Account | accountin kaikki profiilit yhteensä | 150 qps (add-account) | `rate-limit @<account> <qps>` |
 
-Rajat ovat *token bucket* -rajoja: kiintiö täyttyy qps-määrällä sekunnissa ja siihen mahtuu kaksinkertainen määrä, joten lyhyt ryöppä (2 × qps) pääsee läpi mutta jatkuva ylitys ei. Arvo `0` poistaa rajan. Rajat ovat tietokannassa `/var/lib/nxd/data.sqlite`, ja `data/limits.lua` generoidaan siitä dnsdistille jokaisen muutoksen jälkeen (avaimet `_ip`, käyttäjän tunnus tai `["@account"]`).
+Rajat ovat *token bucket* -rajoja: kiintiö täyttyy qps-määrällä sekunnissa ja siihen mahtuu kaksinkertainen määrä, joten lyhyt ryöppä (2 × qps) pääsee läpi mutta jatkuva ylitys ei. Arvo `0` poistaa rajan. Rajat ovat tietokannassa `/var/lib/nxd/data.sqlite`, ja `data/limits.lua` generoidaan siitä dnsdistille jokaisen muutoksen jälkeen (avaimet `_ip`, käyttäjän tunnus tai `["@account"]`). Käyttäjät ja profiilit ovat nekin tietokannassa, ja `data/users.lua` generoidaan niistä samalla tavalla.
 
 Esimerkki: käyttäjän raja on 40 ja accountin 60. Kumpikin käyttäjän kahdesta profiilista saa 40 qps, mutta yhteensä enintään 60. Sivun latautuessa puhelin voi lähettää 120 kyselyä sekunnissa: 80 ensimmäistä menee kiintiöstä läpi ja loput saavat REFUSED.
 
@@ -473,7 +473,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | järjestelmä- ja palomuuriloki | journald (muistissa) | nykyinen käynnistys, enintään 1 vrk | `journald.conf.d/size.conf` |
 | ylläpitolokit | `/var/lib/admin-audit/` | 23 vrk + 7 vrk kopioissa | logrotate, rotate 22 |
 | automaattiset varmuuskopiot | USB-levy `/mnt/backup` | 7 vrk | `backup-disk` |
-| accountit, profiilit, rajat | `/opt/nxd/dns/data/` (accountit vain tietokannassa `/var/lib/nxd/data.sqlite`, rajat myös) | pysyvä |  |
+| accountit, käyttäjät, profiilit, rajat | tietokanta `/var/lib/nxd/data.sqlite`; generoidut `.lua`-tiedostot `/opt/nxd/dns/data/` | pysyvä |  |
 | rajaylitysten laskurit | `/run/dnsdist/` | uudelleenkäynnistykseen | muistissa |
 | kyselyjen päiväsummat profiileittain (vain numerot) | `/var/lib/nxd-stats/` | 90 vrk | `trim-stats` päivittäin 00:20 |
 | koko palvelun päiväsumma `_all` (anonyymi) | `/var/lib/nxd-stats/` | pysyvä (julkisen sivun "Kaikki") | – |
@@ -662,8 +662,8 @@ Asetukset ja data (`/opt/nxd/dns/`):
 |---|---|
 | `config.env` | `DOMAIN` |
 | `public/public-page.template.html` | julkisen sivun pohja |
-| `data/users.lua` | profiilit (root:_dnsdist 640) |
-| `data/limits.lua` | rajat (root:_dnsdist 640) |
+| `data/users.lua` | profiilit — generoidaan tietokannasta (root:_dnsdist 640) |
+| `data/limits.lua` | rajat — generoidaan tietokannasta (root:_dnsdist 640) |
 | `data/safesearch.lua` | SafeSearch-IP:t (root 644) |
 | `data/pihole-api.pass` | Pi-holen sovellussalasana (root 600) |
 | `data/profiles/` | iOS-profiilien UUIDt |
@@ -706,7 +706,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/var/log/caddy/`, `/var/log/ovh-dyn.log` | Caddyn pääsyloki, DynHost-loki |
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |
-| `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (`data-import`; vain root, 600 — tilit ja rajat ovat tietokannan hallussa ja `.lua`-tiedostot generoidaan niistä, `users.lua`/`debug.lua` ovat edelleen tiedostovaltuutettuja) |
+| `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (`data-import`; vain root, 600 — tilit, käyttäjät, profiilit ja rajat ovat tietokannan hallussa ja `.lua`-tiedostot generoidaan niistä, vain `debug.lua` on edelleen tiedostovaltuutettu) |
 | `/run/nxd-public/stats.json` | julkisen sivun tilastot (`public-stats.ts` minuutin välein, muistissa) |
 | `/usr/local/src/pivpn` | PiVPN:n skriptit (git-klooni; `/opt/pivpn` ja `/usr/local/bin/pivpn` ovat linkkejä tänne) |
 | `/mnt/backup` | USB-levyn liitoskohta varmuuskopion ajaksi |

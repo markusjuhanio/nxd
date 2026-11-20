@@ -5,6 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { PiFetch } from '../../../core/pihole/api.ts';
@@ -13,6 +14,11 @@ import type { ServerContext } from '../../../core/runtime/context.ts';
 import { main } from '../../../commands/users/add-profile.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
+import {
+  getProfileRow,
+  getUserRow,
+  openStore,
+} from '../../../core/store/db.ts';
 import { parseAccountRows } from '../../../core/store/import.ts';
 import {
   bin,
@@ -45,7 +51,7 @@ const lifeCtx = (ctx: ServerContext, fetchFn?: PiFetch) => {
 
 void test('add-profile new user happy path', async () => {
   const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
-  const { calls, runner } = lifeRunner();
+  const { runner } = lifeRunner();
   ctx.runner = runner;
   const { calls: piCalls, fetchFn } = piFake();
   lifeCtx(ctx, fetchFn);
@@ -72,14 +78,6 @@ void test('add-profile new user happy path', async () => {
     text,
     /profile: https:\/\/example\.com\/p-[0-9a-f]{16}\/nxd_doh\.mobileconfig\n$/,
   );
-  // bare dnsdist --check-config (root — no sudo -u _dnsdist)
-  const check = calls.find((c) => c.argv[0] === bin.dnsdist);
-  assert.deepEqual(check?.argv, [
-    bin.dnsdist,
-    '--check-config',
-    '-C',
-    ctx.dnsdistConf,
-  ]);
   // Pi-hole client add: ip without /32, group none → id 9, comment usr/prof
   const posts = piCalls.filter(
     (c) => c.url.endsWith('/clients') && c.init?.method === 'POST',
@@ -171,20 +169,12 @@ void test('add-profile quota errors', async () => {
   assert.equal(errText(e3), 'out of addresses for this user\n');
 });
 
-void test('add-profile ERR trap restores users.lua', async () => {
+void test('add-profile post-commit failure rolls back the row', async () => {
   const before = LIFE_USERS;
-  // dnsdist check fails → restore + 'failed, restoring old files' + 1
+  // updateProfile failure → compensating delete + 'failed, restoring
+  // old files' + 1 (the old ERR trap's restore, now a second txn)
   const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
-  ctx.runner = lifeRunner({ checkCode: 1 }).runner;
-  lifeCtx(ctx);
-  const { err, io, out } = makeIo();
-  assert.equal(await runMain(main, ctx, ['a1x_new', 'vpn', 'a1x'], io), 1);
-  assert.equal(readFileSync(ctx.usersLua, 'utf8'), before);
-  assert.equal(errText(err), 'failed, restoring old files\n');
-  assert.equal(outText(out), '');
-  // updateProfile failure → same restore+wrap
-  const { ctx: ctx2 } = fixtureCtx({ usersLua: LIFE_USERS });
-  ctx2.runner = makeRunner({
+  ctx.runner = makeRunner({
     [bin.cp]: cpHandler,
     [bin.dnsdist]: () => ({}),
     [bin.install]: (argv) => (argv.includes('-d') ? { code: 1 } : {}),
@@ -192,10 +182,23 @@ void test('add-profile ERR trap restores users.lua', async () => {
     [bin.pihole]: () => ({}),
     [PIHOL]: () => ({}),
   }).runner;
-  lifeCtx(ctx2);
-  const { io: i2 } = makeIo();
-  assert.equal(await runMain(main, ctx2, ['a1x_new', 'vpn', 'a1x'], i2), 1);
-  assert.equal(readFileSync(ctx2.usersLua, 'utf8'), before);
+  lifeCtx(ctx);
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['a1x_new', 'vpn', 'a1x'], io), 1);
+  assert.equal(readFileSync(ctx.usersLua, 'utf8'), before);
+  assert.equal(errText(err), 'failed, restoring old files\n');
+  assert.equal(outText(out), '');
+  // the store lost both rows — the profile and the profile-less user —
+  // and the compensating delete left its own audit line
+  const db = openStore(ctx.dataDb);
+  try {
+    assert.equal(getUserRow(db, 'a1x_new'), null);
+    assert.equal(getProfileRow(db, 'a1x_new', 'vpn'), null);
+  } finally {
+    db.close();
+  }
+  const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
+  assert.match(log, / add-profile a1x_new vpn rollback\n$/);
   // dohProbe transport failure → the secret-bearing ExecError argv is
   // wrapped too: 'failed, restoring old files' + exit 1 (was curl's 7)
   const { ctx: ctx3 } = fixtureCtx({ usersLua: LIFE_USERS });

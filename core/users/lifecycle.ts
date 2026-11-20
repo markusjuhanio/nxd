@@ -3,6 +3,9 @@
 // 'default' profile + optional limit), delete user (all profiles + limit
 // + user-level own groups), set stats flag. Typed: data out, NxdError /
 // ExecError on failure, no io, no prompts, no exit codes.
+// Roadmap 2 b2-3: addUser's quota/duplicate checks run inside
+// addProfile's transaction via its checks hook; setUserStats writes the
+// profiles.stats_off column through writeStore.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { accountRow } from '../accounts/accounts.ts';
@@ -17,12 +20,19 @@ import {
 } from '../profiles/lifecycle.ts';
 import { bashTestInt, validQps, validUserName } from '../pure/validate.ts';
 import { errText, NxdError } from '../runtime/errors.ts';
-import { atomicRewrite, readIfExists } from '../runtime/fsx.ts';
+import { readIfExists } from '../runtime/fsx.ts';
 import {
-  accountRowStats,
+  getAccountRow,
+  getUserRow,
+  listProfileRows,
+  listUserRows,
+  setProfileStats,
+} from '../store/db.ts';
+import { writeStore } from '../store/publish.ts';
+import {
   parseUsersLua,
+  resolveStoreUser,
   resolveUser,
-  setStatsFlag,
   userProfilePairs,
 } from './users.ts';
 
@@ -36,14 +46,16 @@ export interface AddUserResult {
 // add-profile for the 'default' profile, then the optional rate limit.
 // No output is captured: the decision keeps only the first four add
 // lines on the command side, and an add-profile failure now propagates
-// (the `| head -n 4` exit-code masking is gone).
+// (the `| head -n 4` exit-code masking is gone). The user/profile quota
+// and duplicate-user checks moved into addProfile's transaction (b2-3)
+// so user + default profile + checks commit atomically; the account
+// existence pre-check stays outside like deleteAccount's.
 export const addUser = async (
   ctx: ServerContext,
   acct: string,
   name: string,
   qps: string,
 ): Promise<AddUserResult> => {
-  const usersText = readIfExists(ctx.usersLua) ?? '';
   // add-user.sh:14-17
   if (!validUserName(name)) {
     throw new NxdError(
@@ -54,35 +66,45 @@ export const addUser = async (
   if (qps !== '' && !validQps(qps)) {
     throw new NxdError('invalid', 'limit must be a number');
   }
-  // :19-31 — account exists (store row since b2-2), user+profile quotas
+  // :19-31 — the account exists check (store row since b2-2); the
+  // quota/duplicate checks themselves run inside addProfile's
+  // transaction through the checks hook below
   const acctRow = accountRow(ctx, acct);
   if (acctRow === null) {
     throw new NxdError('not-found', `unknown account: ${acct}`);
   }
-  const stats = accountRowStats(usersText, acct);
-  const muN = bashTestInt(acctRow.maxUsers);
-  if (muN === null || BigInt(stats.users) >= muN) {
-    throw new NxdError(
-      'limit',
-      `user limit reached for ${acct} (${stats.users}/${acctRow.maxUsers})`,
-    );
-  }
-  const mpN = bashTestInt(acctRow.maxProfiles);
-  if (mpN === null || BigInt(stats.profiles) + 1n > mpN) {
-    throw new NxdError(
-      'limit',
-      `profile limit reached for ${acct} (${stats.profiles}/${acctRow.maxProfiles})`,
-    );
-  }
-  // :33-34 — duplicate full id
+  // :33-34 — the full id; the duplicate check itself is in the txn
   const usr = `${acct}_${name}`;
-  if (usersText.includes(`user="${usr}"`)) {
-    throw new NxdError('conflict', `user already exists: ${usr}`);
-  }
   // :36 — add-profile.sh "$USR" default "$ACCT" | head -n 4. The head
   // masked the exit code; now an add-profile failure propagates and
   // add-user stops before the limit.
-  const added = await addProfile(ctx, usr, 'default', acct);
+  const added = await addProfile(ctx, usr, 'default', acct, {
+    checks: (db) => {
+      const row = getAccountRow(db, acct);
+      if (row === null) {
+        throw new NxdError('not-found', `unknown account: ${acct}`);
+      }
+      const users = listUserRows(db).filter((r) => r.acct === acct).length;
+      const muN = bashTestInt(row.maxUsers);
+      if (muN === null || BigInt(users) >= muN) {
+        throw new NxdError(
+          'limit',
+          `user limit reached for ${acct} (${users}/${row.maxUsers})`,
+        );
+      }
+      const profs = listProfileRows(db).filter((p) => p.acct === acct).length;
+      const mpN = bashTestInt(row.maxProfiles);
+      if (mpN === null || BigInt(profs) + 1n > mpN) {
+        throw new NxdError(
+          'limit',
+          `profile limit reached for ${acct} (${profs}/${row.maxProfiles})`,
+        );
+      }
+      if (getUserRow(db, usr) !== null) {
+        throw new NxdError('conflict', `user already exists: ${usr}`);
+      }
+    },
+  });
   // :39 — `qps ""` or "0" → no limit write (bash's
   // `[ "$QPS" -gt 0 ]` guard; a new user has no limit to remove)
   const qn = bashTestInt(qps);
@@ -102,6 +124,8 @@ export interface DeleteUserResult {
 // the remaining cleanup (limit removal, user-level own groups) runs only
 // after all profiles are gone. The tolerated failures of the old code
 // now propagate (decision: del-user stops swallowing relevant errors).
+// Each deleteProfile is its own audited transaction; the users row
+// disappears with the last profile.
 export const deleteUser = async (
   ctx: ServerContext,
   usrArg: string,
@@ -165,27 +189,34 @@ export const deleteUser = async (
 
 // set-stats.sh — stats=true|false flag for every row of one user; 'off'
 // additionally drops the user's past stats rows. The command owns
-// usage/resolve; the mode + existence order here matches :33-39.
-export const setUserStats = (
+// usage/resolve; the mode + existence order here matches :33-39. The
+// flag write is one transaction over profiles.stats_off (b2-3).
+export const setUserStats = async (
   ctx: ServerContext,
   usrArg: string,
   mode: string,
-): void => {
-  const usersText = readIfExists(ctx.usersLua) ?? '';
-  const r = resolveUser(parseUsersLua(usersText), usrArg);
-  if (!r.ok) {
-    throw new NxdError('invalid', r.message);
-  }
-  const usr = r.user;
+): Promise<void> => {
+  const usr = resolveStoreUser(ctx, usrArg);
   // :33 — mode check BEFORE the row-existence check
   if (mode !== 'on' && mode !== 'off') {
     throw new NxdError('invalid', 'use on or off');
   }
-  if (!usersText.includes(`user="${usr}"`)) {
-    throw new NxdError('not-found', `user not found: ${usr}`);
-  }
-  // :13,15 — strip every stats=false, re-add when turning off
-  atomicRewrite(ctx.usersLua, setStatsFlag(usersText, usr, mode === 'off'));
+  await writeStore(
+    ctx,
+    (db) => {
+      const r = resolveUser(listUserRows(db), usrArg);
+      if (!r.ok) {
+        throw new NxdError('invalid', r.message);
+      }
+      const u = r.user;
+      if (getUserRow(db, u) === null) {
+        throw new NxdError('not-found', `user not found: ${u}`);
+      }
+      setProfileStats(db, u, mode === 'off');
+      return u;
+    },
+    { audit: `set-stats ${usr} ${mode}`, files: ['users.lua'] },
+  );
   // :17 — stats_drop on 'off' (all profiles of the user)
   if (mode === 'off') {
     statsDrop(ctx, usr, ctx.nowMs ?? Date.now());

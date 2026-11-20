@@ -11,7 +11,7 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
 
-import type { AccountRow, StoreRows } from './import.ts';
+import type { AccountRow, ProfileRow, StoreRows } from './import.ts';
 
 import { NxdError } from '../runtime/errors.ts';
 
@@ -236,16 +236,7 @@ export const loadStoreRows = (db: DatabaseSync): StoreRows => {
         'FROM profiles ORDER BY seq',
     )
     .all()
-    .map((r) => ({
-      acct: txt(r.acct),
-      dl: txt(r.dl),
-      ecs: txt(r.ecs),
-      path: txt(r.path),
-      profile: txt(r.profile),
-      sni: txt(r.sni),
-      statsOff: num(r.stats_off) === 1,
-      user: txt(r.user),
-    }));
+    .map(profileRowOf);
   return { accounts, debug, limits, profiles };
 };
 
@@ -341,4 +332,155 @@ export const setAccountQuotaRow = (
 
 export const deleteAccountRow = (db: DatabaseSync, id: string): void => {
   db.prepare('DELETE FROM accounts WHERE id = ?').run(id);
+};
+
+// users + profiles table helpers (roadmap 2 b2-3): the writers' row
+// access inside BEGIN IMMEDIATE transactions. UserRow is the users
+// table's {user, acct} pair — the shape resolveUser consumes.
+export interface UserRow {
+  acct: string;
+  user: string;
+}
+
+const userRowOf = (r: Record<string, unknown>): UserRow => {
+  return { acct: txt(r.acct), user: txt(r.user) };
+};
+
+const profileRowOf = (r: Record<string, unknown>): ProfileRow => {
+  return {
+    acct: txt(r.acct),
+    dl: txt(r.dl),
+    ecs: txt(r.ecs),
+    path: txt(r.path),
+    profile: txt(r.profile),
+    sni: txt(r.sni),
+    statsOff: num(r.stats_off) === 1,
+    user: txt(r.user),
+  };
+};
+
+const PROFILE_SELECT =
+  'SELECT user, profile, dl, path, sni, ecs, acct, stats_off FROM profiles';
+
+export const listUserRows = (db: DatabaseSync): UserRow[] => {
+  return db
+    .prepare('SELECT user, acct FROM users ORDER BY user')
+    .all()
+    .map(userRowOf);
+};
+
+export const getUserRow = (db: DatabaseSync, user: string): UserRow | null => {
+  const r = db.prepare('SELECT user, acct FROM users WHERE user = ?').get(user);
+  return r === undefined ? null : userRowOf(r);
+};
+
+export const insertUserRow = (db: DatabaseSync, row: UserRow): void => {
+  db.prepare('INSERT INTO users (user, acct) VALUES (?, ?)').run(
+    row.user,
+    row.acct,
+  );
+};
+
+// Deletes the users row only when its last profile is already gone —
+// the users table is derived state, never left profile-less.
+export const deleteUserRowIfProfileless = (
+  db: DatabaseSync,
+  user: string,
+): number => {
+  const r = db
+    .prepare(
+      'DELETE FROM users WHERE user = ? AND NOT EXISTS ' +
+        '(SELECT 1 FROM profiles WHERE profiles.user = users.user)',
+    )
+    .run(user);
+  return Number(r.changes);
+};
+
+export const getProfileRow = (
+  db: DatabaseSync,
+  user: string,
+  profile: string,
+): ProfileRow | null => {
+  const r = db
+    .prepare(`${PROFILE_SELECT} WHERE user = ? AND profile = ?`)
+    .get(user, profile);
+  return r === undefined ? null : profileRowOf(r);
+};
+
+// All profile rows in seq (file) order, or one user's when user is given.
+export const listProfileRows = (
+  db: DatabaseSync,
+  user?: string,
+): ProfileRow[] => {
+  const stmt = db.prepare(
+    user === undefined
+      ? `${PROFILE_SELECT} ORDER BY seq`
+      : `${PROFILE_SELECT} WHERE user = ? ORDER BY seq`,
+  );
+  return (user === undefined ? stmt.all() : stmt.all(user)).map(profileRowOf);
+};
+
+export const insertProfileRow = (db: DatabaseSync, row: ProfileRow): void => {
+  db.prepare(
+    'INSERT INTO profiles (user, profile, dl, path, sni, ecs, acct, stats_off) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  ).run(
+    row.user,
+    row.profile,
+    row.dl,
+    row.path,
+    row.sni,
+    row.ecs,
+    row.acct,
+    row.statsOff ? 1 : 0,
+  );
+};
+
+export const deleteProfileRows = (
+  db: DatabaseSync,
+  user: string,
+  profile: string,
+): number => {
+  const r = db
+    .prepare('DELETE FROM profiles WHERE user = ? AND profile = ?')
+    .run(user, profile);
+  return Number(r.changes);
+};
+
+// Single-field rotate (dl/path/sni): the UPDATE only lands while the
+// stored secret still equals expected — 0 changes means the row is gone
+// or the secret already rotated, and the caller disambiguates.
+export const setProfileField = (
+  db: DatabaseSync,
+  user: string,
+  profile: string,
+  field: 'dl' | 'path' | 'sni',
+  expected: string,
+  value: string,
+): number => {
+  // the column name is interpolated into the UPDATE — whitelist it
+  // (runtime-checked too: JS callers bypass the union type)
+  if (!['dl', 'path', 'sni'].includes(field)) {
+    throw new NxdError('invalid', `unknown profile field: ${field}`);
+  }
+  const r = db
+    .prepare(
+      `UPDATE profiles SET ${field} = ? WHERE user = ? AND profile = ? ` +
+        `AND ${field} = ?`,
+    )
+    .run(value, user, profile, expected);
+  return Number(r.changes);
+};
+
+// stats_off on every profile row of the user — 'on' clears the flag,
+// 'off' sets it (the generated users.lua gains/loses stats=false).
+export const setProfileStats = (
+  db: DatabaseSync,
+  user: string,
+  off: boolean,
+): number => {
+  const r = db
+    .prepare('UPDATE profiles SET stats_off = ? WHERE user = ?')
+    .run(off ? 1 : 0, user);
+  return Number(r.changes);
 };

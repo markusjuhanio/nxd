@@ -79,9 +79,9 @@ const middleLines = (text: string | null, file: string): string[] => {
   return lines.slice(1, -1);
 };
 
-// users.lua rows — the exact shape insertProfileRow writes
-// (core/users/users.ts) plus the ', stats=false' variant setStatsFlag
-// adds before the closing ' }'.
+// users.lua rows — the exact shape renderProfileRows writes
+// (core/store/render.ts); the ', stats=false' variant comes from
+// profiles.stats_off (setProfileStats, core/store/db.ts).
 const PROFILE_ROW_RE =
   /^ {2}\{ user="([^"]*)", profile="([^"]*)", dl="([^"]*)", path="([^"]*)", sni="([^"]*)", ecs="([^"]*)", acct="([^"]*)"(, stats=false)? \},$/;
 
