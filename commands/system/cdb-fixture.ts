@@ -1,0 +1,98 @@
+#!/usr/bin/env node
+// cdb-fixture.ts — write the blocklist.cdb variants + VERSION marker that
+// server/dnsdist/test-cdb.conf's maintenance() reloads (roadmap 2b A1).
+// Run on mini: node /opt/nxd/commands/system/cdb-fixture.ts <dir> <variant>
+//   v1      example.com→192.0.2.10, ads.example.com→192.0.2.20
+//   v2      same keys, values .11/.21
+//   v1old   v1 bytes with mtime forced to 2020-01-01 (reload-of-older proof)
+//   garbage 100 zero bytes (unreadable cdb)
+//   missing deletes blocklist.cdb (open failure at reload)
+//   empty   2048 zero bytes (readable header, zero-length tables)
+import { mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { CdbEntry } from '../../core/cdb/write.ts';
+import type { Io } from '../../core/runtime/cli.ts';
+import type { ServerContext } from '../../core/runtime/context.ts';
+
+import { writeCdb } from '../../core/cdb/write.ts';
+import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { NxdError } from '../../core/runtime/errors.ts';
+
+const USAGE =
+  'usage: cdb-fixture <dir-under-/tmp> <v1|v2|v1old|garbage|missing|empty>';
+const DIR_RE = /^\/tmp\/[A-Za-z0-9][A-Za-z0-9._/-]*$/;
+const VARIANTS = new Set(['v1', 'v2', 'v1old', 'garbage', 'missing', 'empty']);
+
+// DNS name → wire format (length-prefixed labels + root zero), the key
+// layout dnsdist's KeyValueLookupKey* produce by default
+const wireName = (name: string): Buffer => {
+  const labels = name.split('.');
+  const out = Buffer.alloc(
+    labels.reduce((n, l) => n + Buffer.byteLength(l) + 1, 1),
+  );
+  let o = 0;
+  for (const l of labels) {
+    out[o] = Buffer.byteLength(l);
+    o += 1;
+    o += out.write(l, o, 'utf8');
+  }
+  out[o] = 0;
+  return out;
+};
+
+const V1: CdbEntry[] = [
+  { key: wireName('example.com'), value: Buffer.from('192.0.2.10') },
+  { key: wireName('ads.example.com'), value: Buffer.from('192.0.2.20') },
+];
+const V2: CdbEntry[] = [
+  { key: wireName('example.com'), value: Buffer.from('192.0.2.11') },
+  { key: wireName('ads.example.com'), value: Buffer.from('192.0.2.21') },
+];
+
+export const main = (ctx: ServerContext, args: string[], io: Io): number => {
+  if (args.length !== 2) {
+    throw new NxdError('usage', USAGE);
+  }
+  const dir = args[0];
+  const variant = args[1];
+  if (!DIR_RE.test(dir) || dir.includes('..') || !VARIANTS.has(variant)) {
+    throw new NxdError('usage', USAGE);
+  }
+  mkdirSync(dir, { recursive: true });
+  const cdb = join(dir, 'blocklist.cdb');
+  switch (variant) {
+    case 'v1':
+      writeCdb(cdb, V1);
+      break;
+    case 'v2':
+      writeCdb(cdb, V2);
+      break;
+    case 'v1old': {
+      writeCdb(cdb, V1);
+      const old = new Date('2020-01-01T00:00:00Z');
+      utimesSync(cdb, old, old);
+      break;
+    }
+    case 'garbage':
+      writeFileSync(cdb, Buffer.alloc(100));
+      break;
+    case 'missing':
+      rmSync(cdb, { force: true });
+      break;
+    case 'empty':
+      writeFileSync(cdb, Buffer.alloc(2048));
+      break;
+    default:
+      throw new NxdError('invalid', `unknown variant: ${variant}`);
+  }
+  writeFileSync(join(dir, 'VERSION'), `${variant}\n`);
+  io.out.write(
+    `blocklist.cdb: ${variant === 'missing' ? 'removed' : variant}\nVERSION: ${variant}\n`,
+  );
+  return 0;
+};
+
+if (isMainModule(import.meta.url)) {
+  await runEntry({ main, needsRoot: false });
+}

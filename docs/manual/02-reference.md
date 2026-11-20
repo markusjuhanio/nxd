@@ -190,6 +190,8 @@ Säännöt käydään ylhäältä alas, ja ensimmäinen päättävä toiminto (R
   _all 4590 553
   ```
 
+- **CDB-käyttäytymistesti:** repo sisältää erillisen testauskonfiguraation `server/dnsdist/test-cdb.conf`, jota ei asenneta `/etc/dnsdist`:iin. Se sidotaan vain silmukkaan (`127.0.0.1:39553`) ja ajetaan käsin (`dnsdist --supervised`). Se todistaa ne CDB-käyttäytymiset, joihin tuleva estolistan generaattori (tiekartta 2b) nojaa: osuman etsintä tarkimmasta osumasta ylöspäin, `reload()`-kutsu vanhemman muokkausajan omaavalle tiedostolle ja rikkinäisen tiedoston vaikutus. Testitiedostot kirjoittaa `cdb-fixture.ts`.
+
 ### Pi-hole
 
 Pi-holen ydin on **pihole-FTL**: DNS-palvelin (dnsmasqin pohjalta), joka tarkistaa nimet listoja vasten ja pitää välimuistia. Kyselyjä se ei tallenna (anonyymi tila, ks. Asetukset). Web-käyttöliittymä ja API ovat hallintaa varten, ja niihin pääsee vain kotiverkosta tai VPN:stä.
@@ -642,7 +644,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `data-import [apply\|republish]` | data-tiedostot SQLite-tietokantaan `/var/lib/nxd/data.sqlite`; generoidut `.lua`-tiedostot dnsdistille — ilman `apply` vain vertailu (ei kirjoita mitään); `republish` kirjoittaa `.lua`-tiedostot tietokannasta (`lua-drift`-varoituksen korjaus) |
 | `deploy [status\|dry-run\|<commit>]` | repon muutosten käyttöönotto palvelimelle (ks. Repo ja deploy) |
 
-Suoraan ajettavat skriptit: `sudo /opt/nxd/commands/system/ovh-dyn.ts` (DynHost heti) ja `sudo /opt/nxd/commands/system/safesearch-update.ts` (SafeSearch-IP:t heti).
+Suoraan ajettavat skriptit: `sudo /opt/nxd/commands/system/ovh-dyn.ts` (DynHost heti), `sudo /opt/nxd/commands/system/safesearch-update.ts` (SafeSearch-IP:t heti) ja `node /opt/nxd/commands/system/cdb-fixture.ts /tmp/<hakemisto> <variantti>` (CDB-testin testitiedostot; ei ole komentolistalla).
 
 **Kuukausihuolto:** `sudo apt update && sudo apt upgrade`, `update-caddy` (Caddy on pidossa), `sudo pihole -up`, lopuksi `check`. SSD:n kunto: `sudo smartctl -A /dev/sda` (Remaining laskee hitaasti, Reallocated pysyy 0:ssa).
 
@@ -656,7 +658,7 @@ Komennot (`/opt/nxd/commands/`):
 |---|---|
 | `users/` | account-, käyttäjä-, profiili-, rate-limit-, rotate-, update- ja sync-skriptit, who-ecs, usage |
 | `checks/` | check, details, check-ports, reset-logs, why |
-| `system/` | varmuuskopiot, update-caddy, sync-dnsdist-cert, ovh-dyn.ts, file-check, live, ip-tag, commands, julkisen sivun skriptit (build-public-page, public-page, public-stats), safesearch-update |
+| `system/` | varmuuskopiot, update-caddy, sync-dnsdist-cert, ovh-dyn.ts, file-check, live, ip-tag, commands, julkisen sivun skriptit (build-public-page, public-page, public-stats), safesearch-update, cdb-fixture |
 
 Asetukset ja data (`/opt/nxd/dns/`):
 

@@ -1,3 +1,41 @@
+## [2026-11-20 14:42] [nxd] [main] roadmap 2b A1 — dnsdist CDB behavior test implemented
+
+**Objective & Rationale**: Roadmap item 2b stage A, task A1 of 5 (owner-approved order, test config first): prove the `newCDBKVStore` behaviours the A4 CDB generator relies on — suffix first-match, explicit `reload()` of an older-mtime file, bad-file handling — before the generator's key layout and reload design are fixed.
+
+**Implementation Plan Summary**:
+- Plan `.agents/plans/2b-a1-dnsdist-cdb-test.md` (plan ok, plan review done earlier): shared CDB writer `core/cdb/write.ts`, fixture command `commands/system/cdb-fixture.ts` (owner-run on mini, no `links`/`commands` entry), isolated dnsdist config `server/dnsdist/test-cdb.conf` on `127.0.0.1:39553`, two unit test files, KI + Finnish owner-doc updates.
+- CDB format per cdb.cr.yp.to/format.html (2048-byte header, 256 pos/len pairs, djb2-xor hash, linear-probed tables ≥2× load, min 1 slot/table); `writeCdb` = binary atomic tmp+rename.
+- Fixture variants `v1`/`v2`/`v1old`/`garbage`/`missing`/`empty`; CDB written before `VERSION` so reload never sees a half-written file; wire-format keys.
+- dnsdist config: `newCDBKVStore(dir/blocklist.cdb, 0)` (auto-refresh off), exact `bxe` + suffix `bxs` lookups, marker-IP decider (`.30` exact / stored value suffix / `.254` miss), global `maintenance()` → `pcall(store:reload())` on VERSION change.
+
+**Walkthrough Summary**:
+- Self-review caught `CDB_TEST_DIR` used as a bare global (never defined → env override silently dead); fixed to `os.getenv("NXD_CDB_TEST_DIR")` per plan.
+- Independent change review #1: 4 low findings, all docs — enumeration missing `cdb-fixture.ts`, `related_files` missing `test-cdb.conf`, two Finnish grammar fixes (`jota ei asenneta`, `testitiedostot`/`komentolistalla`); all fixed.
+- `server/manifest` needed no rows: `commands/`+`core/` dir entries deploy the new files; `test-cdb.conf` stays repo-only by design.
+
+**Evidence**:
+- Verified: `npm run check` green — tsc, eslint, prettier, 520/520 tests incl. 13 new (CDB round-trip via an independent in-test reader, fixture variants, usage errors).
+- Verified: dnsdist KVS API signatures against dnsdist.org reference (`KeyValueStoreLookupAction(kvs, lookupKey, destinationTag)`, empty-tag-on-miss, wire-format default, `KeyValueStore:reload()`).
+- Unverified: all dnsdist runtime behavior — `dnsdist --check-config` + the dig sequence is the owner step on mini (plan steps 2–12); `garbage`/`missing`/`empty` reload outcomes unknown until observed.
+
+**Execution Rules**: Pi-hole stays the only blocker; nothing written to `/etc/dnsdist`; test instance is manual foreground on loopback, stopped after the run; observed bad-file behavior feeds the A4 plan (decision-doc discrepancies are findings, not fixes here).
+
+**Current Status / TODOs**:
+- [x] Implement writer, fixture, test config, tests, docs; local gates green; change review findings fixed
+- [ ] Commit + push + deploy, `file-check accept`, `check`
+- [ ] Owner mini run: fixture v1 → `--check-config` → supervised dnsdist → digs (steps 5–11 of the plan) → paste outputs here for the work log
+
+**Blockers**: None (owner mini access required for the runtime proof)
+
+**Files Modified**: `core/cdb/write.ts`, `commands/system/cdb-fixture.ts`, `server/dnsdist/test-cdb.conf`, `tests/core/cdb/write.test.ts`, `tests/commands/system/cdb-fixture.test.ts`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/01-architecture-and-flow.md`, `docs/ki/server/06-conventions.md`, `docs/manual/02-reference.md`, `docs/plans/roadmap.md`
+**Plan**: `.agents/plans/2b-a1-dnsdist-cdb-test.md`
+**Git Context**: uncommitted on `main`
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-20 13:43] [nxd] [main] roadmap 2b decision — target architecture moved into place
 
 **Objective & Rationale**: Roadmap 2b — review the Fusion decision report, move it into `docs/plans/decisions/`, record the owner's answers and apply the roadmap follow-up.

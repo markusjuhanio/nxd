@@ -9,6 +9,7 @@ related_files:
   - server/unbound/pi-hole.conf
   - server/unbound/hardening.conf
   - server/caddy/public-root.caddy
+  - server/dnsdist/test-cdb.conf
 ---
 
 # Architecture, Components & Query Lifecycle
@@ -70,6 +71,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
   4. Injects synthetic profile IP into EDNS Option 8 (ECS) as `10.X.Y.Z/32`.
   5. For `kids` profile: checks domain against SafeSearch lookup table. If matched, returns spoofed SafeSearch IP directly (`DNSAction.Spoof`).
   6. `FAIL_ACTION`: Unknown token or rate limit exceeded returns `DNSAction.Refused`.
+- **CDB test instance**: `server/dnsdist/test-cdb.conf` is a standalone loopback-only config (`127.0.0.1:39553`, run manually with `--supervised`, never deployed to `/etc/dnsdist`) that proves the `newCDBKVStore` behaviours the roadmap-2b-A4 generator relies on — suffix first-match, explicit `reload()` of an older-mtime file, and bad-file handling. Its fixtures come from `commands/system/cdb-fixture.ts`.
 
 ### 3.3. Pi-hole FTL (Filtering Engine)
 - **Interface**: `127.0.0.1:53` (loopback) and `192.168.0.99:53` (LAN).
