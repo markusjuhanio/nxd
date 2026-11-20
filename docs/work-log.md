@@ -1,3 +1,7 @@
+## [2026-11-20 02:20] [nxd] [main] roadmap 2(b2-3) users/profiles → SQLite — plan approved, not started
+
+Plan: `.agents/plans/2026-11-20-b2-3-users-profiles-sqlite.md` — approved by owner 2026-11-20 (4 plan-review rounds, clean); implementation starts in a new session. Design: all profile writes via `writeStore` (BEGIN IMMEDIATE → audit → publish `users.lua`), checks + ECS allocation inside the transaction, compensating delete on add-profile post-commit failure, `.bak`/check-config machinery removed.
+
 ## [2026-11-20 01:54] [nxd] [main] roadmap 2(b2-2) accounts → SQLite — done, owner tests passed
 
 **Objective & Rationale**: Roadmap item 2 task (b2), step 2 of 4: account data (id, contact, max_users, max_profiles) moves from `accounts.lua` into `/var/lib/nxd/data.sqlite`; the file is retired to parser-fixture text. Decision `docs/plans/decisions/2026-11-19-data-source.md`; owner decision: `data-import` never reads `accounts.lua` — restoring a pre-store backup loses accounts.
