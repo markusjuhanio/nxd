@@ -87,6 +87,7 @@ Johtopäätös: kotiliittymän lähes päivittäiset katkot tekisivät julkisest
 - [ ] Käsittelijät listattuna (maksunvälittäjä, sähköpostipalvelu, VPS-palveluntarjoaja muuton jälkeen).
 - [ ] Seloste käsittelytoimista (GDPR art. 30) lyhyenä.
 - [ ] DPA yritysasiakkaille (work-login TODO, ensimmäisen yritysasiakkaan kohdalla).
+- [ ] Yrityksen ylläpitäjälle näytettävät laitekohtaiset uhkatiedot: ennen käyttöönottoa lakiasioiden tarkistus (sähköisen viestinnän palveluista annettu laki, laki yksityisyyden suojasta työelämässä).
 
 ## Lähteet
 

@@ -61,7 +61,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 
 ## Owner docs
 
-- Location: `docs/manual/` and `docs/legal-checklist.md`.
+- Location: `docs/manual/` and `docs/plans/legal-checklist.md`.
 - Language: Finnish. Commands, paths, config keys and proper names stay as written (DoH, DoT, Pi-hole).
 - Files and what each holds:
 
@@ -73,7 +73,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 | `docs/manual/04-incident.md` | suspected break-in steps |
 | `docs/manual/05-recovery.md` | backups, restore, moving to a new machine |
 | `docs/manual/06-technologies.md` | background technologies with examples |
-| `docs/legal-checklist.md` | legal checklist: NIS2 duties before opening, licences, connection contract, company, consumer protection, privacy for paying customers |
+| `docs/plans/legal-checklist.md` | legal checklist: NIS2 duties before opening, licences, connection contract, company, consumer protection, privacy for paying customers |
 
 - Style: read on both phone and Mac; concise but clear, with worked examples; multi-line commands in fenced code blocks so they can be copied whole on a phone.
 - Extra rules (on top of `update-docs`):
@@ -82,11 +82,11 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
   - Where changes land: new command → `02-reference.md` `## Komennot` and the `01-manual.md` command tables; new file → `02-reference.md` `## Tiedostot`; changed limit → `02-reference.md` `## Rajat` and `01-manual.md` section 2.2; new check warning → `03-troubleshooting.md`.
   - Finnish grammar check example: "jos jokin … epäonnistuu", not "mikään".
   - External software order from source only, e.g. Pi-hole's CNAME check runs on the upstream answer, not before unbound.
-- No style rewrites by `test-me` (only `test-me`'s wording and example improvements skip these; every factual update from code or KI changes goes in as usual): `04-incident.md`, `05-recovery.md`, `docs/legal-checklist.md`.
+- No style rewrites by `test-me` (only `test-me`'s wording and example improvements skip these; every factual update from code or KI changes goes in as usual): `04-incident.md`, `05-recovery.md`, `docs/plans/legal-checklist.md`.
 
 ## Threat model
 
-- A private, closed DNS service (owner's family only, see `docs/legal-checklist.md`), reachable from the internet over DoH/DoT; secret paths/names act as the credentials.
+- A private, closed DNS service (owner's family only, see `docs/plans/legal-checklist.md`), reachable from the internet over DoH/DoT; secret paths/names act as the credentials.
 - Pi-hole listens on loopback and the LAN address, unbound on loopback only (`docs/ki/server/01-architecture-and-flow.md`); neither is reachable from the internet, so "open recursion" checks apply to dnsdist's front only.
 - DNS query logging is off on purpose (privacy: `dns.queryLogging false`, `misc.privacylevel 3`, no query database). Logging turned on is a finding; missing query logs are not.
 - Shell scripts choose `set -e`, `set -u` or explicit `|| exit` on purpose; missing `set -e` alone is not a finding. TypeScript commands return the exit code from `main`; a thrown error goes through `runMain` (`core/runtime/cli.ts`) — a `NxdError` or other value prints its message to stderr and exits 1, an `ExecError` exits the child's own code; an unhandled rejection or a missing `return`/exit path is the TS equivalent of a missing `set -e`.

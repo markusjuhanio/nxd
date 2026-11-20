@@ -70,7 +70,7 @@ age-varmuuskopioiden yksityinen avain ei ole palvelimella, joten sitä ei tarvit
 
 **7. Kerro käyttäjille.** Mitä tapahtui, mitä tietoja oli koneella (käyttäjien salaiset osoitteet, Caddyn lokin IP-osoitteet enintään 24 h) ja että profiilit pitää asentaa uudelleen. Kun palvelu on julkinen:
 
-- NIS2: varoitus Kyberturvallisuuskeskukselle 24 tunnin sisällä, ilmoitus 72 tunnin sisällä ja loppuraportti kuukauden sisällä (ks. `docs/legal-checklist.md`).
+- NIS2: varoitus Kyberturvallisuuskeskukselle 24 tunnin sisällä, ilmoitus 72 tunnin sisällä ja loppuraportti kuukauden sisällä (ks. `docs/plans/legal-checklist.md`).
 - Tietosuoja: jos henkilötietoja (esim. tilien sähköpostit) on voinut vuotaa, ilmoitus tietosuojavaltuutetulle 72 tunnin sisällä, ellei vuoto todennäköisesti aiheuta riskiä.
 
 **8. Kirjaa tapahtuma työlokiin:** aikajana, syy, mitä vaihdettiin ja mitä muutetaan, jottei sama toistu.
