@@ -112,7 +112,7 @@ Hyödyllisiä tarkistuksia:
 
 - **PROXY v2** pitää olla päällä sekä Caddyssä että dnsdistissä tai ei kummassakaan; ristiriita katkaisee kaiken DNS-liikenteen.
 
-- **dnsdist ei käynnisty (Permission denied):** `data`-kansion pitää olla ryhmässä `_dnsdist` (750) ja `users.lua` sekä `limits.lua` 640.
+- **dnsdist ei käynnisty (Permission denied):** `data`-kansion pitää olla ryhmässä `_dnsdist` (750) ja `users.lua`, `limits.lua` ja `debug.lua` 640.
 
 - **Lokit:** `journalctl -u dnsdist -n 50`, `/var/log/caddy/access.log`, `/var/log/ovh-dyn.log`.
 

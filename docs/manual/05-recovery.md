@@ -4,7 +4,7 @@ Mitä varmuuskopioidaan, miten kopio puretaan ja miten palvelu siirretään uude
 
 Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), `03-troubleshooting.md` (vianetsintä), `04-incident.md` (epäilty murto), `05-recovery.md` (varmuuskopiot ja siirto), `06-technologies.md` (tekniikat).
 
-Varmuuskopioita on kaksi: automaattinen yöllinen kopio USB-levylle ja käsin otettu kopio, joka siirretään Macille. Molempien sisältö on sama: asetukset (`/etc`), `/opt/nxd/dns`, Pi-hole Teleporter -vienti, Caddyn varmenteet ja ylläpitolokit. Mukana ei ole gravityä (rakennetaan uudelleen) eikä kyselyhistoriaa.
+Varmuuskopioita on kaksi: automaattinen yöllinen kopio USB-levylle ja käsin otettu kopio, joka siirretään Macille. Molempien sisältö on sama: asetukset (`/etc`), `/opt/nxd/dns`, Pi-hole Teleporter -vienti, Caddyn varmenteet, ylläpitolokit ja DNS-datan tietokantakopio `state/data.sqlite` (tilit, käyttäjät, profiilit, rajat ja debug-tilojen päättymisajat). Mukana ei ole gravityä (rakennetaan uudelleen) eikä kyselyhistoriaa.
 
 |  | Automaattinen | Käsin |
 |---|---|---|
@@ -52,13 +52,15 @@ Gpg-kopiossa salasana kysytään gpg:n omassa kehotteessa. Age-kopiossa (`.tgz.a
 fnm exec --using=.node-version -- node ~/nxd/commands/system/restore-test.ts --key <avaintiedosto> ~/infra-backup/infra-backup-PVM.tgz.age
 ```
 
-Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautusohjeen tarvitsema on mukana (purettava tiedosto, teleporter-vienti, asetukset, varmenteet, ajastimet). Jokaisesta kohdasta tulostuu PASS-, FAIL- tai INFO-rivi; FAIL tarkoittaa, että palautusohjeessa nimetty asia puuttuu. Se ei tulosta salasanoja, avaimia eikä salaisuuksia, eikä poista mitään palvelimelta; väliaikaishakemisto tuhotaan lopuksi. Se tarkistaa vain, että tiedostot ovat kopiossa; varsinaista palautusta palvelimelle se ei kokeile.
+Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautusohjeen tarvitsema on mukana (purettava tiedosto, teleporter-vienti, tietokantakopio `state/data.sqlite` ja sen taulut, asetukset, varmenteet, ajastimet). Jokaisesta kohdasta tulostuu PASS-, FAIL- tai INFO-rivi; FAIL tarkoittaa, että palautusohjeessa nimetty asia puuttuu. Se ei tulosta salasanoja, avaimia eikä salaisuuksia, eikä poista mitään palvelimelta; väliaikaishakemisto tuhotaan lopuksi. Se tarkistaa vain, että tiedostot ovat kopiossa; varsinaista palautusta palvelimelle se ei kokeile.
 
 ## Siirto uudelle koneelle
 
 1. Asenna Debian 13, SSH ja staattinen IP. Asenna paketit: unbound, ufw, tlp, rsyslog, lm-sensors, dnsdist, wireguard, Pi-hole, PiVPN, git, jq, tmux, age.
 
 1. Pura kopio kansioon `~/restore`, aseta omistajaksi root (`chown -R root:root`) ja kopioi `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib/caddy`, `/var/lib/admin-audit`, `/etc/cron.d` ja kotihakemisto komennolla `cp -a`. Sitten `systemctl daemon-reload`.
+
+1. DNS-tietokanta: `sudo install -d -m 700 -o root -g root /var/lib/nxd` ja `sudo install -m 600 -o root -g root ~/restore/state/data.sqlite /var/lib/nxd/data.sqlite`. Tietokanta on ainoa auktoriteetti tileistä, käyttäjistä, profiileista, rajoista ja debug-ajoista; `.lua`-tiedostot generoidaan siitä. Jos `state/data.sqlite` puuttuu (vanha kopio tai `state/data-db.txt` sanoo `absent`/`failed`), `sudo data-import apply` rakentaa tietokannan `.lua`-tiedostoista deployn jälkeen (käyttäjät, profiilit, rajat ja debug-ajat palautuvat), mutta tilit eivät — luo ne uudelleen komennoilla `add-account` ja `set-quota`.
 
 1. Pi-hole: `pihole-FTL --teleporter <zip>`, `pihole -g`; asetukset (`server/pihole/settings`) tulevat deployn mukana. Jos API ei toimi, luo sovellussalasana uudelleen (Settings → Web interface / API, Expert → Configure app password) tiedostoon `data/pihole-api.pass`.
 
@@ -68,13 +70,13 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 
 1. Asenna Go ja xcaddy ja aja `update-caddy`.
 
-1. dnsdist: `override.conf` (`User=_dnsdist`), ryhmä `_dnsdist` ja oikeudet (`data` 750, `users.lua` ja `limits.lua` 640), sitten `sync-dnsdist-cert`.
+1. dnsdist: `override.conf` (`User=_dnsdist`), ryhmä `_dnsdist` ja oikeudet (`data` 750, `users.lua`, `limits.lua` ja `debug.lua` 640), sitten `sync-dnsdist-cert`.
 
 1. Tarkista palomuurisäännöt (`/etc/ufw/before.rules`), sallitut portit (`sudo ufw status`: 80/tcp, 443/tcp, 443/udp, 853/tcp, 51820/udp; puuttuvat `sudo ufw allow <portti>/<tcp|udp>`), ajastukset (/etc/cron.d/nxd) ja `resolv.conf` (127.0.0.1).
 
 1. USB-levy: luo `/mnt/backup`, lisää fstab-rivi UUID:llä (`lsblk -f`, `noauto,nofail,noatime`) ja testaa `backup-disk`.
 
-1. Tarvittaessa `build-public-page` ja `public-page on`. Lopuksi `check` (`ALL OK`) ja profiilit laitteille, jos polut muuttuivat.
+1. Tarvittaessa `build-public-page` ja `public-page on`. Lopuksi `check` (`ALL OK`; jos `lua-drift` varoittaa, `sudo data-import republish` kirjoittaa generoidut `.lua`-tiedostot tietokannasta) ja profiilit laitteille, jos polut muuttuivat.
 
 Repoon kuuluvat tiedostot voi palauttaa myös gitistä: luo uudelle koneelle deploy-avain (julkinen avain GitHubin Deploy keys -kohtaan, ilman kirjoitusoikeutta), kirjoita `/root/.ssh/config`, kloonaa repo kansioon `/opt/nxd/repo`, luo linkki `/usr/local/bin/deploy` → `/opt/nxd/repo/server/deploy.ts` ja aja `deploy` (se vaatii Node 26:ta, katso kohta Node.js 26). Data, salaisuudet ja Pi-holen tila tulevat edelleen varmuuskopiosta.
 

@@ -174,7 +174,7 @@ addAction(AllRule(), RCodeAction(REFUSED))
 
 Säännöt käydään ylhäältä alas, ja ensimmäinen päättävä toiminto (Refused, Spoof, Allow) lopettaa käsittelyn.
 
-- **Tiedostot ajon aikana:** `users.lua` (profiilit, generoidaan tietokannasta), `limits.lua` (rajat, generoidaan tietokannasta) ja `safesearch.lua` (SafeSearch-IP:t) luetaan uudelleen noin 3 sekunnin välein, jos ne ovat muuttuneet. Profiilien ja käyttäjä- tai account-rajojen muutokset toimivat siis ilman uudelleenkäynnistystä. IP-rajan muutos ja varmenteen vaihto käynnistävät dnsdistin uudelleen.
+- **Tiedostot ajon aikana:** `users.lua` (profiilit, generoidaan tietokannasta), `limits.lua` (rajat, generoidaan tietokannasta), `debug.lua` (debug-tilojen päättymisajat, generoidaan tietokannasta) ja `safesearch.lua` (SafeSearch-IP:t) luetaan uudelleen noin 3 sekunnin välein, jos ne ovat muuttuneet. Profiilien ja käyttäjä- tai account-rajojen muutokset toimivat siis ilman uudelleenkäynnistystä. IP-rajan muutos ja varmenteen vaihto käynnistävät dnsdistin uudelleen.
 
 - **DoT-varmenne:** dnsdist lukee kopion (`/etc/dnsdist/tls/`) vain käynnistyessä. `sync-dnsdist-cert` kopioi Caddyn uusimman varmenteen ja käynnistää dnsdistin uudelleen (cron sunnuntaisin).
 
@@ -210,11 +210,13 @@ unbound on rekursiivinen resolveri, joka kuuntelee vain osoitetta 127.0.0.1:5335
 
 Malli on kolmitasoinen: **account → käyttäjä → profiili**. Suodatus ja tunnistus tapahtuvat profiilin tasolla; käyttäjä ja account kokoavat profiileja rajoja ja hallintaa varten.
 
-| Taso | Mikä | Tunniste | Tiedosto |
+| Taso | Mikä | Tunniste | Säilytys |
 |---|---|---|---|
-| Account | asiakas, esim. perhe; yhteyssähköposti, enimmäismäärät (oletus 5 käyttäjää, 20 profiilia), yhteinen nopeusraja (oletus 150 qps) | lyhyt id, esim. `a3f9c1` | SQLite-tietokanta `/var/lib/nxd/data.sqlite` |
-| Käyttäjä | henkilö accountin alla; nopeusraja per profiili (oletus 50 qps) | `<account>_<nimi>`, esim. `a3f9c1_liisa` | `users`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (`data/users.lua` generoidaan), `data/limits.lua` |
+| Account | asiakas, esim. perhe; yhteyssähköposti, enimmäismäärät (oletus 5 käyttäjää, 20 profiilia), yhteinen nopeusraja (oletus 150 qps) | lyhyt id, esim. `a3f9c1` | `accounts`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (yhteinen nopeusraja `limits`-taulussa) |
+| Käyttäjä | henkilö accountin alla; nopeusraja per profiili (oletus 50 qps) | `<account>_<nimi>`, esim. `a3f9c1_liisa` | `users`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (nopeusraja `limits`-taulussa; `data/users.lua` ja `data/limits.lua` generoidaan) |
 | Profiili | yksi suodatusasetus: `default`, `ads`, `security`, `kids` tai `none` (vain erikseen) | käyttäjä + profiilin nimi | `profiles`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (`data/users.lua` generoidaan) |
+
+Tietokanta `/var/lib/nxd/data.sqlite` (vain root) on ainoa auktoriteetti. Jokainen muutos on yksi transaktio: se kirjaa rivin ylläpitolokiin `data.log` ja generoi dnsdistin lukemat `.lua`-tiedostot (`users.lua`, `limits.lua`, `debug.lua`) uudelleen — komennot eivät koskaan kirjoita niitä suoraan. `check` varoittaa (`lua-drift`), jos jokin tiedosto eroaa tietokannasta, ja `sudo data-import republish` kirjoittaa ne uudelleen. `data-import` rakentaa tietokannan `.lua`-tiedostoista, tilit lukuun ottamatta — ne ovat vain tietokannassa.
 
 - Alaviiva on varattu erottimeksi, joten se ei ole sallittu account- eikä käyttäjänimissä. Komennot hyväksyvät pelkän nimen (`liisa`), jos se on yksikäsitteinen — myös `del-user`.
 
@@ -572,7 +574,7 @@ Tiedosto `server/links` listaa komentolinkit (`/usr/local/bin/<komento>|<kohde>`
 
 ### Mitä repossa ei ole
 
-Salaisuudet ja palvelimella syntyvä data pidetään repon ulkopuolella (`.gitignore`): `data/` (`users.lua`, `limits.lua`, `safesearch.lua`, profiilit), OVH:n tunnukset (`ovh*.env`), TLS-avaimet, Pi-holen asetukset ja salasana, WireGuard-avaimet sekä generoitu julkinen sivu. Ne kuuluvat varmuuskopioon, ei gitiin.
+Salaisuudet ja palvelimella syntyvä data pidetään repon ulkopuolella (`.gitignore`): `data/` (`users.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`, profiilit), OVH:n tunnukset (`ovh*.env`), TLS-avaimet, Pi-holen asetukset ja salasana, WireGuard-avaimet, generoitu julkinen sivu ja tietokanta `/var/lib/nxd/data.sqlite`. Ne kuuluvat varmuuskopioon, ei gitiin.
 
 ### Työnkulku
 
@@ -664,6 +666,7 @@ Asetukset ja data (`/opt/nxd/dns/`):
 | `public/public-page.template.html` | julkisen sivun pohja |
 | `data/users.lua` | profiilit — generoidaan tietokannasta (root:_dnsdist 640) |
 | `data/limits.lua` | rajat — generoidaan tietokannasta (root:_dnsdist 640) |
+| `data/debug.lua` | debug-tilojen päättymisajat — generoidaan tietokannasta (root:_dnsdist 640) |
 | `data/safesearch.lua` | SafeSearch-IP:t (root 644) |
 | `data/pihole-api.pass` | Pi-holen sovellussalasana (root 600) |
 | `data/profiles/` | iOS-profiilien UUIDt |

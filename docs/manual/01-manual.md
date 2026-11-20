@@ -58,7 +58,7 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 **Miten toimii:**
 
 - Ajetaan käyttäjänä `_dnsdist`. ufw estää sitä ottamasta yhteyksiä koneen ulkopuolelle (owner-sääntö).
-- Lukee tiedostot `users.lua`, `limits.lua` ja `safesearch.lua` uudelleen noin 3 sekunnin välein ilman uudelleenkäynnistystä.
+- Lukee tiedostot `users.lua`, `limits.lua`, `debug.lua` ja `safesearch.lua` uudelleen noin 3 sekunnin välein ilman uudelleenkäynnistystä.
 - Kyselyn käsittely:
   1. Lukee PROXY v2 -otsakkeesta kysyjän oikean IP-osoitteen.
   2. Tunnistaa profiilin salaisesta polusta (`X-Orig-Path`, DoH) tai SNI-nimestä (DoT) tiedoston `users.lua` avulla.
@@ -71,7 +71,7 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 **Tärkeimmät asetukset:**
 
 - `/etc/dnsdist/dnsdist.conf` (muutos vaatii uudelleenkäynnistyksen; deploy tekee sen).
-- `data/users.lua`, `data/limits.lua`, `data/safesearch.lua` (luetaan uudelleen automaattisesti).
+- `data/users.lua`, `data/limits.lua`, `data/debug.lua`, `data/safesearch.lua` (luetaan uudelleen automaattisesti).
 - IP-rajan muutos (`rate-limit ip`) vaatii uudelleenkäynnistyksen.
 
 **Lokit:** `/run/dnsdist/ratelimit.stats` (rajan takia hylättyjen kyselyjen laskurit), kernel-loki `[DNSDIST-OUT]` (estetyt yhteysyritykset ulos).
@@ -270,7 +270,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 
 ### dnsdist: data-tiedostot ja pääasetukset
 
-- `users.lua`, `limits.lua` ja `safesearch.lua` luetaan uudelleen noin 3 sekunnin välein ilman uudelleenkäynnistystä.
+- `users.lua`, `limits.lua`, `debug.lua` ja `safesearch.lua` luetaan uudelleen noin 3 sekunnin välein ilman uudelleenkäynnistystä.
 - `dnsdist.conf` vaatii uudelleenkäynnistyksen, siksi manifestissa on `restart:dnsdist`. Caddy osaa ladata asetukset lennossa (`reload:caddy`).
 
 ### ovh-dyn.ts (DynHost)
@@ -308,7 +308,8 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 ## 7. Tärkeimmät polut
 
 - Skriptit ja asetukset: `/opt/nxd/dns/`
-- Data (`users.lua`, `limits.lua`): `/opt/nxd/dns/data/`
+- Data (`users.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`): `/opt/nxd/dns/data/`
+- Tietokanta (tilit, käyttäjät, profiilit, rajat, debug-ajat): `/var/lib/nxd/data.sqlite`
 - Deployn tila: `/var/lib/nxd-deploy/`
 - Ylläpitäjän loki: `/var/lib/admin-audit/`
 - Tilastot: `/var/lib/nxd-stats/`
