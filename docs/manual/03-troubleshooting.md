@@ -45,7 +45,7 @@ Jos sivu ei toimi mutta syyllistä nimeä ei tiedetä, `why` ei auta: silloin ta
 
 Debug-tila kirjaa yhden käyttäjän kyselyt (kaikki profiilit) rajatuksi ajaksi, jotta näkee, mikä nimi rikkoo sovelluksen. Tila kytketään päälle vain käyttäjän pyynnöstä.
 
-1. `debug-user nxd_tv 15` (oletus 15 min, enintään 60). Komento kirjoittaa käyttäjän ja päättymisajan tiedostoon `data/debug.lua`; dnsdist lukee sen 3 sekunnissa.
+1. `debug-user nxd_tv 15` (oletus 15 min, enintään 60). Komento tallentaa käyttäjän ja päättymisajan tietokantaan ja generoi `data/debug.lua`-tiedoston niistä; dnsdist lukee sen 3 sekunnissa.
 1. Käyttäjä toistaa ongelman (avaa sovelluksen).
 1. `debug-log nxd_tv` näyttää kyselyt reaaliajassa:
 

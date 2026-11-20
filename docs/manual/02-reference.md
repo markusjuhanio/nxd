@@ -473,7 +473,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | järjestelmä- ja palomuuriloki | journald (muistissa) | nykyinen käynnistys, enintään 1 vrk | `journald.conf.d/size.conf` |
 | ylläpitolokit | `/var/lib/admin-audit/` | 23 vrk + 7 vrk kopioissa | logrotate, rotate 22 |
 | automaattiset varmuuskopiot | USB-levy `/mnt/backup` | 7 vrk | `backup-disk` |
-| accountit, käyttäjät, profiilit, rajat | tietokanta `/var/lib/nxd/data.sqlite`; generoidut `.lua`-tiedostot `/opt/nxd/dns/data/` | pysyvä |  |
+| accountit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat | tietokanta `/var/lib/nxd/data.sqlite`; generoidut `.lua`-tiedostot `/opt/nxd/dns/data/` | pysyvä |  |
 | rajaylitysten laskurit | `/run/dnsdist/` | uudelleenkäynnistykseen | muistissa |
 | kyselyjen päiväsummat profiileittain (vain numerot) | `/var/lib/nxd-stats/` | 90 vrk | `trim-stats` päivittäin 00:20 |
 | koko palvelun päiväsumma `_all` (anonyymi) | `/var/lib/nxd-stats/` | pysyvä (julkisen sivun "Kaikki") | – |
@@ -706,7 +706,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/var/log/caddy/`, `/var/log/ovh-dyn.log` | Caddyn pääsyloki, DynHost-loki |
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |
-| `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (`data-import`; vain root, 600 — tilit, käyttäjät, profiilit ja rajat ovat tietokannan hallussa ja `.lua`-tiedostot generoidaan niistä, vain `debug.lua` on edelleen tiedostovaltuutettu) |
+| `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (`data-import`; vain root, 600 — tilit, käyttäjät, profiilit, rajat ja debug-tilojen päättymisajat ovat tietokannan hallussa ja `.lua`-tiedostot generoidaan niistä) |
 | `/run/nxd-public/stats.json` | julkisen sivun tilastot (`public-stats.ts` minuutin välein, muistissa) |
 | `/usr/local/src/pivpn` | PiVPN:n skriptit (git-klooni; `/opt/pivpn` ja `/usr/local/bin/pivpn` ovat linkkejä tänne) |
 | `/mnt/backup` | USB-levyn liitoskohta varmuuskopion ajaksi |

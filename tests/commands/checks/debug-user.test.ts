@@ -10,12 +10,10 @@ import { main } from '../../../commands/checks/debug-user.ts';
 import { localHm } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  bin,
   errText,
   FIXTURE,
   FIXTURE_NOW,
   fixtureCtx,
-  installHandler,
   makeIo,
   makeRunner,
   outText,
@@ -28,10 +26,7 @@ void test('debug-user on/off lifecycle', async () => {
     debugLua:
       'return {\n  ["a1x_liisa"] = 1893456000,\n  ["b2y_anna"] = 1,\n}\n',
   });
-  const { runner } = makeRunner({
-    [bin.install]: installHandler,
-    [bin.systemctl]: () => ({}),
-  });
+  const { runner } = makeRunner({});
   ctx.runner = runner;
   // 'b2y_anna' = 1 is long expired → dropped; liisa's own entry replaced
   const { err, io, out } = makeIo();
@@ -61,7 +56,7 @@ void test('debug-user keeps other running entries + decimal minutes', async () =
   const { ctx } = fixtureCtx({
     debugLua: `return {\n  ["b2y_anna"] = ${future},\n}\n`,
   });
-  const { runner } = makeRunner({ [bin.install]: installHandler });
+  const { runner } = makeRunner({});
   ctx.runner = runner;
   // '010' is DECIMAL now (Q3 dropped the $(( )) octal quirk): 10 minutes
   const { io, out } = makeIo();
@@ -85,7 +80,7 @@ void test('debug-user errors', async () => {
       '  { user="nxd_public", profile="default", dl="d9", path="/p9", sni="pub.example.com", ecs="", acct="pub" },\n}\n',
     ),
   });
-  const { runner } = makeRunner({ [bin.install]: installHandler });
+  const { runner } = makeRunner({});
   ctx.runner = runner;
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);

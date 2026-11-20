@@ -484,3 +484,29 @@ export const setProfileStats = (
     .run(off ? 1 : 0, user);
   return Number(r.changes);
 };
+
+// debug_expiries table helpers (roadmap 2 b2-4): setDebug's row access
+// inside BEGIN IMMEDIATE. epoch stays verbatim text like the Lua field;
+// the CAST keeps the expired-row sweep numeric like bash's [ ] compare —
+// drops the target user's rows (duplicates collapse like the old file
+// rewrite) and every expired row, the old keep-filter's complement.
+export const deleteDebugRows = (
+  db: DatabaseSync,
+  user: string,
+  nowSec: number,
+): void => {
+  db.prepare(
+    'DELETE FROM debug_expiries WHERE user = ? OR CAST(epoch AS INTEGER) <= ?',
+  ).run(user, nowSec);
+};
+
+export const insertDebugRow = (
+  db: DatabaseSync,
+  user: string,
+  epoch: string,
+): void => {
+  db.prepare('INSERT INTO debug_expiries (user, epoch) VALUES (?, ?)').run(
+    user,
+    epoch,
+  );
+};

@@ -13,12 +13,14 @@ import type { StoreRows } from '../../../core/store/import.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import {
   deleteAccountRow,
+  deleteDebugRows,
   deleteProfileRows,
   deleteUserRowIfProfileless,
   getAccountRow,
   getProfileRow,
   getUserRow,
   insertAccountRow,
+  insertDebugRow,
   insertProfileRow,
   insertUserRow,
   listAccountRows,
@@ -466,6 +468,30 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
     deleteProfileRows(db, 'a1x_liisa', 'kids');
     assert.equal(deleteUserRowIfProfileless(db, 'a1x_liisa'), 0);
     assert.notEqual(getUserRow(db, 'a1x_liisa'), null);
+  } finally {
+    db.close();
+  }
+});
+
+void test('debug_expiries helpers: per-user delete, expired vs future, seq order', () => {
+  const db = openStore(':memory:');
+  try {
+    insertDebugRow(db, 'u_b', '100');
+    insertDebugRow(db, 'u_a', '200');
+    insertDebugRow(db, 'u_b', '300'); // a second row for u_b — duplicates kept like the file
+    insertDebugRow(db, 'u_c', '50'); // already expired at now=150
+    // the setDebug sweep: the target user's rows AND every expired row go
+    deleteDebugRows(db, 'u_b', 150);
+    assert.deepEqual(loadStoreRows(db).debug, [{ epoch: '200', user: 'u_a' }]);
+    // a new expiry appends in seq (file) order after the survivors
+    insertDebugRow(db, 'u_b', '400');
+    assert.deepEqual(loadStoreRows(db).debug, [
+      { epoch: '200', user: 'u_a' },
+      { epoch: '400', user: 'u_b' },
+    ]);
+    // another user's delete keeps u_b's still-future row
+    deleteDebugRows(db, 'u_a', 250);
+    assert.deepEqual(loadStoreRows(db).debug, [{ epoch: '400', user: 'u_b' }]);
   } finally {
     db.close();
   }
