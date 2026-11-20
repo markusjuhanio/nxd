@@ -44,7 +44,7 @@ Implementation tasks, each its own Planned task:
     - **(b2-4) debug + cleanup** — **done** 2026-11-20, commit `move debug_expiries writer to sqlite store` (`700ea7f`), owner server tests passed — `debug_expiries` DB-authoritative; `debug.lua` generated; the last Lua line-surgery writer removed (`users.lua`, `limits.lua`, `debug.lua` all store-generated; `safesearch.lua` stays cron-made; `debug-log`/`getDebugState` stay file readers until b3).
   - **(b3) readers → DB** — **done** 2026-11-20, split b3-1/b3-2/b3-3 (`c6ca39b`, `2eda9aa`, `8c62bb9`), owner server tests passed — all command-facing readers read the store (the store render where a `.lua` text is needed); file-check dropped the three store-generated `data/*.lua` (`safesearch.lua` stays); `check` warns `lua-drift` when a generated file differs from the store render, `data-import republish` regenerates them.
 - **(c) docs** — **done** 2026-11-20, commit `document sqlite store and restore in owner docs` (`4c4a25c`) — owner docs (data model, recovery — Finnish).
-- **(d) explain-project overview round** — once (c) is done, so the owner sees the finished SQLite state.
+- **(d) explain-project overview round** — **done** 2026-11-20 — the owner has seen the finished SQLite state.
 
 ## 2b. Target architecture
 
