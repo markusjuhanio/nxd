@@ -11,6 +11,7 @@ import { EventEmitter } from 'node:events';
 import {
   chmodSync,
   copyFileSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -96,8 +97,13 @@ export const makeRunner = (
         calls.push({ argv, child, options });
         const respond = (stdinText: string) => {
           // '*' is the catch-all for argv[0] paths a test cannot predict
-          // (e.g. update-caddy's mkdtemp-built binary); exact keys win
-          const handler = handlers[argv[0]] ?? handlers['*'];
+          // (e.g. update-caddy's mkdtemp-built binary); exact keys win.
+          // install defaults to the real fs handler: writeStore publishes
+          // the bundle on every write, so a no-op install would leave the
+          // bundle dir missing and fail the store write for every caller
+          const handler =
+            handlers[argv[0]] ??
+            (argv[0] === bin.install ? installHandler : handlers['*']);
           const res = handler?.(argv, stdinText) ?? {};
           if (res.stdout !== undefined && res.stdout !== '') {
             child.stdout.write(res.stdout);
@@ -359,14 +365,50 @@ export const xargsHandler = (
 // install -m MODE [-o O -g G] SRC DST — performs a REAL copy so tests can
 // assert the installed content (the mktemp+install writers of S5). Mode
 // comes from the -m argument; src/dst are the last two argv words. A
-// missing source answers code 1 like GNU install.
+// missing source is a silent no-op like the old `() => ({})` fakes —
+// tests stub openssl smime so signed.mobileconfig never exists, while
+// the bundle publish's own files must really be installed. With -d
+// every trailing arg is a directory to create (the A4 publisher's -d).
 export const installHandler = (
   argv: string[],
-): { code?: number; stderr?: string; stdout?: string } => {
+): NonNullable<ReturnType<SpawnHandler>> => {
   const mi = argv.indexOf('-m');
   const mode = mi >= 0 ? Number.parseInt(argv[mi + 1] ?? '', 8) : 0o644;
+  if (argv.includes('-d')) {
+    // trailing args that aren't flag values are the directories
+    const valueFlags = new Set(['-m', '-o', '-g']);
+    const dirs: string[] = [];
+    for (let i = 1; i < argv.length; i++) {
+      const a = argv[i] ?? '';
+      if (valueFlags.has(a)) {
+        i++;
+        continue;
+      }
+      if (!a.startsWith('-')) {
+        dirs.push(a);
+      }
+    }
+    try {
+      for (const d of dirs) {
+        mkdirSync(d, { mode, recursive: true });
+        chmodSync(d, mode);
+      }
+      return {};
+    } catch (err) {
+      return {
+        code: 1,
+        stderr: `install: cannot create directory: ${(err as NodeJS.ErrnoException).code ?? 'error'}\n`,
+      };
+    }
+  }
   const src = argv.at(-2) ?? '';
   const dst = argv.at(-1) ?? '';
+  // missing source → silent success like the old `() => ({})` fakes:
+  // tests stub openssl smime, so signed.mobileconfig never exists, yet
+  // bundle publishing must still really install its own files
+  if (!existsSync(src)) {
+    return {};
+  }
   try {
     copyFileSync(src, dst);
     chmodSync(dst, mode);
@@ -460,6 +502,7 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     backupRecipient: join(dir, 'backup-recipient.txt'),
     backupRoot: join(dir, 'root'),
     binDir: join(dir, 'bin'),
+    bundleDir: join(dir, 'bundle'),
     caddyAcmeDir: join(dir, 'caddy-acme'),
     caddyfile: join(dir, 'Caddyfile'),
     caddyLogDir: join(dir, 'caddy-log'),
@@ -547,6 +590,19 @@ export const makeIo = (
 
 export const outText = (chunks: string[]): string => chunks.join('');
 export const errText = (chunks: string[]): string => chunks.join('');
+
+// Install calls outside the bundle dir — writeStore publishes the cdb
+// bundle on every write now, so a test asserting "no install for the
+// generated lua files" filters out the bundle's own install steps
+export const nonBundleInstalls = (
+  calls: SpawnCall[],
+  ctx: ServerContext,
+): SpawnCall[] =>
+  calls.filter(
+    (c) =>
+      c.argv[0] === bin.install &&
+      !String(c.argv.at(-1)).startsWith(ctx.bundleDir),
+  );
 
 // A stdin stream for Io.in: the text arrives like piped input and the
 // stream ends after it ('' = immediate EOF). isTTY marks it as a
@@ -765,6 +821,13 @@ export const fixtureCtx = (extra: Parameters<typeof makeCtx>[0] = {}) => {
     /* non-canonical fixture text — keeps the FIXTURE rows */
   }
   seedStore(t.ctx, fixtureRows({ debug, limits, profiles }));
+  // writeStore publishes the cdb bundle on every write — a runner-less
+  // test needs real install/cp behaviour or the bundle publish spawns
+  // the real /usr/bin/install (-g _dnsdist fails off-server)
+  t.ctx.runner = makeRunner({
+    [bin.cp]: cpHandler,
+    [bin.install]: installHandler,
+  }).runner;
   return t;
 };
 
@@ -797,11 +860,11 @@ export const seedAcmeCert = (ctx: ServerContext, domain = 'example.com') => {
   writeFileSync(join(dir, `${domain}.crt`), TEST_CRT_PEM);
 };
 
-// openssl smime signs silently; install succeeds unless the caller
-// overrides the handler
-export const profileRunner = (installHandler?: SpawnHandler) => {
+// openssl smime signs silently; install runs for real (the bundle
+// publish on every writeStore needs it) unless the caller overrides
+export const profileRunner = (installOverride?: SpawnHandler) => {
   return makeRunner({
-    [bin.install]: installHandler ?? (() => ({})),
+    [bin.install]: installOverride ?? installHandler,
     [bin.openssl]: () => ({}),
   });
 };
@@ -813,6 +876,7 @@ export const ownWriter = (
 ) => {
   const txns: string[] = [];
   const { calls, runner } = makeRunner({
+    [bin.install]: installHandler,
     [bin.pihole]: () => ({ code: opts.reloadCode ?? 0 }),
     [bin.piholeFtl]: (argv, stdin) => {
       const last = argv.at(-1) ?? '';
@@ -870,6 +934,7 @@ export const piFake = (
 // statement carries "changes()"; reload lists ok or opts.reloadCode.
 export const syncRunner = (opts: { reloadCode?: number } = {}) => {
   const { calls, runner } = makeRunner({
+    [bin.install]: installHandler,
     [bin.pihole]: () => ({ code: opts.reloadCode ?? 0 }),
     [bin.piholeFtl]: (argv) => {
       const sql = argv.at(-1) ?? '';
@@ -949,7 +1014,7 @@ export const lifeRunner = (
   const { calls, runner } = makeRunner({
     [bin.cp]: cpHandler,
     [bin.dig]: () => ({ stdout: opts.digOut ?? '192.0.2.1\n' }),
-    [bin.install]: () => ({}),
+    [bin.install]: installHandler,
     [bin.openssl]: opensslSeq(),
     [bin.pihole]: () => ({}),
     [bin.piholeFtl]: (argv, stdin) => {

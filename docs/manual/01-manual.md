@@ -197,7 +197,8 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 | `data-import [apply\|republish]` | tuo data-tiedostot SQLite-tietokantaan ja generoi dnsdistin `.lua`-tiedostot uudelleen (ilman `apply` vain vertailu; `republish` kirjoittaa `.lua`-tiedostot tietokannasta) |
 | `own-domains-import [apply]` | tuo omat domainisäännöt Pi-holen `gravity.db`:stä `own_domains`-tauluun (ilman `apply` vain raportti; `apply` korvaa taulun) |
 | `lists-import [apply]` | rakentaa `lists`-taulun Pi-holen käytössä olevista estolistaosoitteista (ilman `apply` vain raportti kategoriakytkennöistä; `apply` korvaa taulun) |
-| `lists-update` | lataa `lists`-taulun estolistat kansioon `/var/lib/nxd/lists/` (ajastettu neljästi päivässä) |
+| `lists-update` | lataa `lists`-taulun estolistat kansioon `/var/lib/nxd/lists/` ja päivittää `blocklist.cdb`:n (ajastettu neljästi päivässä) |
+| `bundle-build` | rakentaa käsin uuden CDB-versiopaketin kansioon `/var/lib/nxd/bundle/` (`blocklist.cdb` + `users.cdb`; mikään ei lue pakettia vielä) |
 
 ### Valvonta
 
@@ -302,7 +303,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 
 - Neljästi päivässä: klo 05.40, 11.40, 17.40 ja 23.40 (`/etc/cron.d/nxd`).
 - Lataa listat uudelleen (Hagezi, OISD, xRuffKez CTI sekä omat fi-scam, fi-ads ja fi-kids).
-- Kymmenen minuuttia gravityn jälkeen (klo 05.50 jne.) `lists-update` lataa samat listat erikseen kansioon `/var/lib/nxd/lists/` (`<urlin tiiviste>.txt`) tulevaa CDB-suodatusta varten — Pi-hole hoitaa eston edelleen, tämä ei muuta sitä. Latausvirhe, verkosta tyhjänä tullut lista tai yli 50 % pienentynyt tulos säilyttää edellisen toimivan tiedoston (tyhjä oma lista on sallittu — repo hallitsee sen sisällön).
+- Kymmenen minuuttia gravityn jälkeen (klo 05.50 jne.) `lists-update` lataa samat listat erikseen kansioon `/var/lib/nxd/lists/` (`<urlin tiiviste>.txt`) tulevaa CDB-suodatusta varten — Pi-hole hoitaa eston edelleen, tämä ei muuta sitä. Latausvirhe, verkosta tyhjänä tullut lista tai yli 50 % pienentynyt tulos säilyttää edellisen toimivan tiedoston (tyhjä oma lista on sallittu — repo hallitsee sen sisällön). Latauksen jälkeen listat käännetään `blocklist.cdb`-tiedostoksi versioidusti kansioon `/var/lib/nxd/bundle/`; jokainen tietokantakirjoitus päivittää vastaavasti `users.cdb`:n. Käännettyjä paketteja ei vielä käytetä — ne ovat vain vertailua varten (`sudo bundle-build` tekee saman käsin).
 - Ladattujen listojen kirjaus ja tila ovat tietokannan `lists`-taulussa: `lists-import` rakentaa taulun Pi-holen adlist-osoitteista, joten uusi estolista lisätään repossa `LIST_SOURCES`-luetteloon ja otetaan käyttöön `lists-import apply`-komennolla — pelkkä lisäys Pi-holen hallinnassa ei riitä.
 - `check` varoittaa (`lists`), jos edellisestä päivityksestä on yli 12 tuntia, jonkun listan lataus on epäonnistunut tai lista on vanhentunut; `Lists`-rivillä näkyy `fetch onnistuneet/yhteensä`.
 

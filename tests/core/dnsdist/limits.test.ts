@@ -21,6 +21,7 @@ import {
   installHandler,
   makeCtx,
   makeRunner,
+  nonBundleInstalls,
   seedStore,
 } from '../../helpers.ts';
 
@@ -110,7 +111,7 @@ void test('applyLimit sets the store row, audits and publishes limits.lua', asyn
     0,
   );
   assert.equal(calls.filter((c) => c.argv[0] === bin.sudo).length, 0);
-  assert.equal(calls.filter((c) => c.argv[0] === bin.install).length, 0);
+  assert.equal(nonBundleInstalls(calls, ctx).length, 0);
 });
 
 void test('applyLimit create case installs 640 root:_dnsdist', async () => {
@@ -124,7 +125,7 @@ void test('applyLimit create case installs 640 root:_dnsdist', async () => {
   });
   ctx.runner = runner;
   await applyLimit(ctx, 'a1x_matti', '75');
-  const installs = calls.filter((c) => c.argv[0] === bin.install);
+  const installs = nonBundleInstalls(calls, ctx);
   assert.equal(installs.length, 1);
   assert.deepEqual(installs[0].argv.slice(1, 7), [
     '-m',

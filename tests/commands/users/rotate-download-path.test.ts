@@ -14,6 +14,7 @@ import {
   bin,
   cpHandler,
   fixtureCtx,
+  installHandler,
   LIFE_USERS,
   makeIo,
   makeRunner,
@@ -28,7 +29,7 @@ void test('rotate-download-path swaps dl and removes old dir', async () => {
   seedAcmeCert(ctx); // certEnddate reads a real PEM now
   const { calls, runner } = makeRunner({
     [bin.cp]: cpHandler,
-    [bin.install]: () => ({}),
+    [bin.install]: installHandler,
     [bin.openssl]: opensslSeq(),
   });
   ctx.runner = runner;

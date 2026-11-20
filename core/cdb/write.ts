@@ -5,7 +5,15 @@
 // tinycdb). commands/system/cdb-fixture.ts and the roadmap-2b-A4
 // generator share this writer so their bytes can never disagree.
 import { randomBytes } from 'node:crypto';
-import { chmodSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  closeSync,
+  openSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+  writeSync,
+} from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 import { NxdError } from '../runtime/errors.ts';
@@ -36,7 +44,8 @@ const TABLES = 256;
 const SLOTS_PER_RECORD = 2;
 const MIN_TABLE_SLOTS = 1;
 
-const hashKey = (key: Uint8Array): number => {
+// Exported for core/cdb/read.ts — the reader probes with the same hash.
+export const hashKey = (key: Uint8Array): number => {
   // cdb hash h = ((h << 5) + h) ^ c, seed 5381 — djb2-xor over raw key bytes
   let h = 5381;
   for (const c of key) {
@@ -120,6 +129,136 @@ export const buildCdb = (entries: readonly CdbEntry[]): Buffer => {
     }
   }
   return out;
+};
+
+// writeCdb's streaming twin for the A4 generator (blocklist.cdb holds
+// ~3 M records — the Buffer image of buildCdb plus the entry copies
+// would peak far too high). Records stream to the file in chunks while
+// (hash,pos) pairs collect in typed arrays (~24 MB at 3 M records);
+// the 256 tables follow, then the header seeks back over the reserved
+// 2048 bytes. The image is byte-identical to buildCdb's for the same
+// entries — same record order, same table sizes, same probing — with
+// two contract differences: keys are NOT deduplicated (the sorted
+// merge input is already unique; exact dup checks would need the keys
+// held) and the iterable is consumed lazily so the generator's temp
+// storage is released as soon as the loop ends.
+export const writeCdbStream = (
+  path: string,
+  entries: Iterable<CdbEntry>,
+  mode = 0o644,
+): void => {
+  const tmp = join(
+    dirname(path),
+    `.${basename(path)}.${randomBytes(6).toString('hex')}`,
+  );
+  const fd = openSync(tmp, 'w');
+  const close = (): void => {
+    try {
+      closeSync(fd);
+    } catch {
+      /* already closed */
+    }
+  };
+  try {
+    // reserve the header — written non-positionally so the fd offset
+    // advances past it; the real header replaces it with a positional
+    // write at the end (positional writes leave the offset alone)
+    writeSync(fd, Buffer.alloc(HEADER_SIZE));
+    let pos = HEADER_SIZE;
+    let n = 0;
+    let cap = 1 << 16;
+    let hashes = new Uint32Array(cap);
+    let positions = new Uint32Array(cap);
+    const buckets: number[][] = Array.from({ length: TABLES }, () => []);
+    const chunk = Buffer.allocUnsafe(1 << 20);
+    let used = 0;
+    const flush = (): void => {
+      if (used > 0) {
+        writeSync(fd, chunk, 0, used);
+        used = 0;
+      }
+    };
+    const put = (buf: Uint8Array): void => {
+      if (buf.length > chunk.length) {
+        flush();
+        writeSync(fd, buf, 0, buf.length);
+        return;
+      }
+      if (used + buf.length > chunk.length) {
+        flush();
+      }
+      chunk.set(buf, used);
+      used += buf.length;
+    };
+    for (const { key, value } of entries) {
+      if (key.length === 0) {
+        throw new NxdError('invalid', 'cdb: empty key');
+      }
+      if (pos + 8 + key.length + value.length > 0xffffffff) {
+        throw new NxdError('limit', 'cdb: file exceeds 4 GiB');
+      }
+      if (n === cap) {
+        cap *= 2;
+        const next = new Uint32Array(cap);
+        next.set(hashes);
+        hashes = next;
+        const nextPos = new Uint32Array(cap);
+        nextPos.set(positions);
+        positions = nextPos;
+      }
+      const h = hashKey(key);
+      const lens = Buffer.allocUnsafe(8);
+      lens.writeUInt32LE(key.length, 0);
+      lens.writeUInt32LE(value.length, 4);
+      put(lens);
+      put(key);
+      put(value);
+      hashes[n] = h;
+      positions[n] = pos;
+      buckets[h % TABLES].push(n);
+      pos += 8 + key.length + value.length;
+      n++;
+    }
+    flush();
+    const header = Buffer.alloc(HEADER_SIZE);
+    for (let t = 0; t < TABLES; t++) {
+      const recs = buckets[t];
+      const len = Math.max(MIN_TABLE_SLOTS, recs.length * SLOTS_PER_RECORD);
+      if (pos + len * 8 > 0xffffffff) {
+        throw new NxdError('limit', 'cdb: file exceeds 4 GiB');
+      }
+      header.writeUInt32LE(pos, t * 8);
+      header.writeUInt32LE(len, t * 8 + 4);
+      const table = Buffer.alloc(len * 8);
+      for (const i of recs) {
+        const h = hashes[i];
+        let slot = (h >>> 8) % len;
+        for (;;) {
+          const off = slot * 8;
+          if (table.readUInt32LE(off + 4) === 0) {
+            table.writeUInt32LE(h, off);
+            table.writeUInt32LE(positions[i], off + 4);
+            break;
+          }
+          slot = (slot + 1) % len;
+        }
+      }
+      writeSync(fd, table, 0, table.length);
+      pos += table.length;
+    }
+    writeSync(fd, header, 0, HEADER_SIZE, 0);
+    close();
+    chmodSync(tmp, mode);
+    renameSync(tmp, path);
+  } catch (err) {
+    close();
+    try {
+      unlinkSync(tmp);
+    } catch {
+      /* already gone */
+    }
+    throw err;
+  }
 };
 
 // atomic replace like core/runtime/fsx.ts atomicWrite, but binary: the

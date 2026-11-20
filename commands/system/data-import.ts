@@ -6,7 +6,8 @@
 // writes /var/lib/nxd/data.sqlite and replaces the changed .lua files.
 // `republish` goes the other way — it regenerates the .lua files from
 // the store (roadmap 2 b3-3, the lua-drift fix) and never parses them,
-// so it works on a file whose text no longer imports. Accounts come
+// so it works on a file whose text no longer imports; since A4 it also
+// refreshes users.cdb in the bundle. Accounts come
 // from the store itself, never from accounts.lua — the file is retired
 // since roadmap 2 b2-2 and apply preserves store rows.
 import { existsSync } from 'node:fs';
@@ -37,6 +38,7 @@ import {
   writeStore,
 } from '../../core/store/publish.ts';
 import { renderChecked, renderStoreFiles } from '../../core/store/render.ts';
+import { publishUsersCdb } from '../../core/system/bundle-build.ts';
 
 const USAGE = 'usage: data-import [apply|republish]';
 
@@ -85,6 +87,13 @@ export const main = async (
       for (const s of await publishStoreFiles(ctx, db)) {
         io.out.write(`${s.file}: ${s.status}\n`);
       }
+      // A4: republish skips writeStore, so the users.cdb refresh the
+      // normal write path gets for free is explicit here
+      const u = await publishUsersCdb(ctx, db);
+      io.out.write(`users.cdb: ${u.keys} keys\n`);
+      io.out.write(
+        `bundle: ${u.status === 'unchanged' ? 'unchanged' : `v${u.version}`}\n`,
+      );
     } finally {
       db.close();
     }

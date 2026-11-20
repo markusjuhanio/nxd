@@ -4,7 +4,7 @@ Mitä varmuuskopioidaan, miten kopio puretaan ja miten palvelu siirretään uude
 
 Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), `03-troubleshooting.md` (vianetsintä), `04-incident.md` (epäilty murto), `05-recovery.md` (varmuuskopiot ja siirto), `06-technologies.md` (tekniikat).
 
-Varmuuskopioita on kaksi: automaattinen yöllinen kopio USB-levylle ja käsin otettu kopio, joka siirretään Macille. Molempien sisältö on sama: asetukset (`/etc`), `/opt/nxd/dns`, Pi-hole Teleporter -vienti, Caddyn varmenteet, ylläpitolokit ja DNS-datan tietokantakopio `state/data.sqlite` (tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit ja estolistojen kirjaus). Mukana ei ole gravityä (rakennetaan uudelleen), ladattuja estolistoja (`/var/lib/nxd/lists/`; `lists-update` hakee ne uudelleen) eikä kyselyhistoriaa.
+Varmuuskopioita on kaksi: automaattinen yöllinen kopio USB-levylle ja käsin otettu kopio, joka siirretään Macille. Molempien sisältö on sama: asetukset (`/etc`), `/opt/nxd/dns`, Pi-hole Teleporter -vienti, Caddyn varmenteet, ylläpitolokit ja DNS-datan tietokantakopio `state/data.sqlite` (tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit ja estolistojen kirjaus). Mukana ei ole gravityä (rakennetaan uudelleen), ladattuja estolistoja (`/var/lib/nxd/lists/`; `lists-update` hakee ne uudelleen), CDB-pakettia (`/var/lib/nxd/bundle/`; rakentuu itsestään — `users.cdb` seuraavasta tietokantakirjoituksesta ja `blocklist.cdb` seuraavasta `lists-update`-ajosta tai molemmat heti `sudo bundle-build`-komennolla) eikä kyselyhistoriaa.
 
 |  | Automaattinen | Käsin |
 |---|---|---|

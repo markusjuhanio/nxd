@@ -1,0 +1,212 @@
+// Tests for core/users/users-cdb.ts — the store → users.cdb mapping:
+// profile fields (profileNo from the ECS octet, category set, limits,
+// debug, statsOff), the own-domain merge semantics (service hits all,
+// parent-level allows only default/ads, allow beats deny) and the
+// path+sni key coverage.
+
+import type { DatabaseSync } from 'node:sqlite';
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import type { ServerContext } from '../../../core/runtime/context.ts';
+
+import {
+  decodeUserRecord,
+  maskCategories,
+  type OwnRule,
+} from '../../../core/cdb/records.ts';
+import {
+  insertOwnDomainRow,
+  openStore,
+  type OwnDomainRow,
+} from '../../../core/store/db.ts';
+import { usersCdbEntries } from '../../../core/users/users-cdb.ts';
+import { fixtureCtx } from '../../helpers.ts';
+
+const ownRow = (
+  level: OwnDomainRow['level'],
+  target: string,
+  over: Partial<OwnDomainRow> = {},
+): OwnDomainRow => ({
+  action: 'allow',
+  comment: '',
+  kind: 'exact',
+  level,
+  name: 'example.com',
+  target,
+  ...over,
+});
+
+const withOwnRows = (
+  ctx: ServerContext,
+  rows: OwnDomainRow[],
+  fn: (db: DatabaseSync) => void,
+): void => {
+  const db = openStore(ctx.dataDb);
+  try {
+    for (const r of rows) {
+      insertOwnDomainRow(db, r);
+    }
+    fn(db);
+  } finally {
+    db.close();
+  }
+};
+
+// decoded records keyed by lookup key (path or sni)
+const collect = (ctx: ServerContext) => {
+  const db = openStore(ctx.dataDb);
+  try {
+    const { entries } = usersCdbEntries(db);
+    return new Map(
+      entries.map((e) => [
+        Buffer.from(e.key).toString('utf8'),
+        decodeUserRecord(e.value),
+      ]),
+    );
+  } finally {
+    db.close();
+  }
+};
+
+const must = <T>(v: T | undefined): T => {
+  assert.ok(v);
+  return v;
+};
+
+void test('each profile lands under both its DoH path and DoT SNI', () => {
+  const { ctx } = fixtureCtx();
+  const got = collect(ctx);
+  assert.equal(got.size, 8); // 4 profiles × 2 keys
+  const p1 = must(got.get('/p1'));
+  assert.equal(p1.user, 'a1x_liisa');
+  assert.equal(p1.profile, 'default');
+  assert.equal(p1.acct, 'a1x');
+  // the SNI key resolves to the same record
+  assert.equal(got.get('s1.example.com')?.user, 'a1x_liisa');
+});
+
+void test('record fields: profileNo, categories, limits, debug, stats', () => {
+  const { ctx } = fixtureCtx();
+  const got = collect(ctx);
+  const liisa = must(got.get('/p1'));
+  // ecs 10.200.1.1/32 → profileNo 1; default → ads+threat
+  assert.equal(liisa.profileNo, 1);
+  assert.deepEqual(maskCategories(liisa.categories).sort(), ['ads', 'threat']);
+  assert.equal(liisa.userLimit, 100); // a1x_liisa = 100
+  assert.equal(liisa.accountLimit, 500); // @a1x = 500
+  assert.equal(liisa.debugUntil, 1893456000); // debug.lua row
+  assert.equal(liisa.statsOff, false);
+  const kids = must(got.get('/p2'));
+  assert.equal(kids.profileNo, 2); // 10.200.1.2
+  assert.equal(kids.categories, 0xff); // kids blocks all 8 categories
+  const matti = must(got.get('/p3'));
+  assert.equal(matti.statsOff, true); // the stats=false row
+  assert.equal(matti.userLimit, 0); // no a1x_matti limit row
+  const anna = must(got.get('/p4'));
+  assert.equal(anna.accountLimit, 0); // no @b2y limit row
+});
+
+const rulesOf = (ctx: ServerContext, key: string): OwnRule[] =>
+  collect(ctx).get(key)?.ownRules ?? [];
+
+void test('service rows hit every profile; profile rows hit their own', () => {
+  const { ctx } = fixtureCtx();
+  withOwnRows(
+    ctx,
+    [
+      ownRow('service', '_', { name: 'svc.example.com' }),
+      ownRow('profile', 'a1x_liisa/kids', { name: 'kids.example.com' }),
+    ],
+    () => {
+      const kids = rulesOf(ctx, '/p2');
+      assert.deepEqual(kids, [
+        { action: 'allow', below: false, name: 'kids.example.com' },
+        { action: 'allow', below: false, name: 'svc.example.com' },
+      ]);
+      // the profile-scoped rule does not leak into liisa's default
+      assert.deepEqual(rulesOf(ctx, '/p1'), [
+        { action: 'allow', below: false, name: 'svc.example.com' },
+      ]);
+    },
+  );
+});
+
+void test('parent-level allows reach only default/ads; denies all', () => {
+  const { ctx } = fixtureCtx();
+  withOwnRows(
+    ctx,
+    [
+      ownRow('user', 'a1x_liisa', { name: 'allowed.example.com' }),
+      ownRow('user', 'a1x_liisa', {
+        action: 'deny',
+        name: 'denied.example.com',
+      }),
+      ownRow('account', 'b2y', { name: 'acct.example.com' }),
+    ],
+    () => {
+      // liisa/default (profile a1x, default): both rules
+      assert.deepEqual(rulesOf(ctx, '/p1'), [
+        { action: 'allow', below: false, name: 'allowed.example.com' },
+        { action: 'deny', below: false, name: 'denied.example.com' },
+      ]);
+      // liisa/kids: deny inherited, allow is not
+      assert.deepEqual(rulesOf(ctx, '/p2'), [
+        { action: 'deny', below: false, name: 'denied.example.com' },
+      ]);
+      // anna belongs to b2y: the account allow reaches her default
+      assert.deepEqual(rulesOf(ctx, '/p4'), [
+        { action: 'allow', below: false, name: 'acct.example.com' },
+      ]);
+      // matti sees neither a1x_liisa's nor b2y's rows
+      assert.deepEqual(rulesOf(ctx, '/p3'), []);
+    },
+  );
+});
+
+void test('regex kind maps to below; allow beats deny on name+kind', () => {
+  const { ctx } = fixtureCtx();
+  withOwnRows(
+    ctx,
+    [
+      ownRow('service', '_', {
+        action: 'deny',
+        kind: 'regex',
+        name: 'both.example.com',
+      }),
+      ownRow('service', '_', {
+        kind: 'regex',
+        name: 'both.example.com',
+      }), // allow on the same name+kind wins
+      ownRow('service', '_', {
+        action: 'deny',
+        kind: 'regex',
+        name: 'wild.example.com',
+      }),
+      ownRow('service', '_', { name: 'wild.example.com' }), // different
+      // kind — a separate rule, not a merge
+    ],
+    () => {
+      assert.deepEqual(rulesOf(ctx, '/p1'), [
+        { action: 'allow', below: true, name: 'both.example.com' },
+        { action: 'allow', below: false, name: 'wild.example.com' },
+        { action: 'deny', below: true, name: 'wild.example.com' },
+      ]);
+    },
+  );
+});
+
+void test('a path/sni key collision keeps the first record', () => {
+  const { ctx } = fixtureCtx({
+    // two profiles sharing the same path — first-in-file wins
+    usersLua:
+      'return {\n' +
+      '  { user="a1x_liisa", profile="default", dl="d1", path="/same", sni="s1.example.com", ecs="10.200.1.1/32", acct="a1x" },\n' +
+      '  { user="b2y_anna", profile="default", dl="d4", path="/same", sni="s4.example.com", ecs="10.201.1.1/32", acct="b2y" },\n' +
+      '}\n',
+  });
+  const got = collect(ctx);
+  assert.equal(got.get('/same')?.user, 'a1x_liisa');
+  assert.equal(got.size, 3); // /same once + two sni keys
+});

@@ -87,3 +87,24 @@ export const LIST_SOURCES: ReadonlyMap<string, ListCategory> = new Map<
 export const listFileName = (url: string): string => {
   return `${createHash('sha256').update(url, 'utf8').digest('hex').slice(0, 16)}.txt`;
 };
+
+// profile → the blocklist categories it filters by (roadmap 2b A4) —
+// the same feed matrix the Pi-hole groups encode (KI-02): default and
+// ads get ads+threat, security gets threat+dyndns, kids gets every
+// category; 'none' and unknown profiles filter nothing. The mapping
+// lives in code now — changing a profile's mix is a repo change + a
+// users.cdb rebuild, not a Pi-hole group edit.
+const NO_CATEGORIES: ReadonlySet<ListCategory> = new Set();
+
+export const PROFILE_CATEGORY_SETS: ReadonlyMap<
+  string,
+  ReadonlySet<ListCategory>
+> = new Map([
+  ['default', new Set<ListCategory>(['ads', 'threat'])],
+  ['ads', new Set<ListCategory>(['ads', 'threat'])],
+  ['security', new Set<ListCategory>(['dyndns', 'threat'])],
+  ['kids', new Set<ListCategory>(LIST_CATEGORIES)],
+]);
+
+export const profileCategories = (profile: string): ReadonlySet<ListCategory> =>
+  PROFILE_CATEGORY_SETS.get(profile) ?? NO_CATEGORIES;

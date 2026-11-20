@@ -17,6 +17,7 @@ import {
   installHandler,
   makeCtx,
   makeRunner,
+  nonBundleInstalls,
   seedStore,
 } from '../../helpers.ts';
 
@@ -62,8 +63,9 @@ void test('setDebug on → store row + published debug.lua + audit', async () =>
   );
   // one audit line for the write
   assert.match(auditLog(ctx), / debug-user a1x_liisa 10\n$/);
-  // the file existed → atomicRewrite, no install spawn
-  assert.equal(calls.filter((c) => c.argv[0] === bin.install).length, 0);
+  // the file existed → atomicRewrite; the only installs are the
+  // bundle publish's own steps under bundleDir
+  assert.equal(nonBundleInstalls(calls, ctx).length, 0);
 });
 
 void test('setDebug off → rows gone + RAM log removed', async () => {
@@ -91,7 +93,7 @@ void test('setDebug creates a missing debug.lua via install 640 root:_dnsdist', 
   const r = await setDebug(ctx, 'liisa', '10');
   const exp = Math.floor(NOW / 1000) + 600;
   assert.deepEqual(r, { expiresAt: exp, user: 'a1x_liisa' });
-  const installs = calls.filter((c) => c.argv[0] === bin.install);
+  const installs = nonBundleInstalls(calls, ctx);
   assert.equal(installs.length, 1);
   assert.deepEqual(installs[0].argv.slice(1, 7), [
     '-m',

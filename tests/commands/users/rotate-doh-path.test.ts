@@ -14,6 +14,7 @@ import {
   cpHandler,
   errText,
   fixtureCtx,
+  installHandler,
   LIFE_USERS,
   makeIo,
   makeRunner,
@@ -26,7 +27,7 @@ void test('rotate-doh-path swaps path and rebuilds profile', async () => {
   const { runner } = makeRunner({
     [bin.cp]: cpHandler,
     [bin.dnsdist]: () => ({}),
-    [bin.install]: () => ({}),
+    [bin.install]: installHandler,
     [bin.openssl]: opensslSeq(),
     [bin.pihole]: () => ({}),
   });

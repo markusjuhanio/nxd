@@ -8,6 +8,7 @@ import {
   existsSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   statSync,
   unlinkSync,
   writeFileSync,
@@ -231,6 +232,9 @@ void test('writeStore commits, audits once, then publishes the scoped files', as
   // unlisted files untouched; exactly one audit line after commit
   assert.equal(readFileSync(ctx.usersLua, 'utf8'), usersBefore);
   assert.equal(readFileSync(ctx.debugLua, 'utf8'), debugBefore);
+  // A4: the commit also refreshed users.cdb — first publish is v1
+  assert.equal(readlinkSync(join(ctx.bundleDir, 'current')), 'v1');
+  assert.ok(existsSync(join(ctx.bundleDir, 'current', 'users.cdb')));
   const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
   assert.equal(log.trimEnd().split('\n').length, 1);
   assert.match(log, / rate-limit new_user 42\n$/);

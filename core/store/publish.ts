@@ -8,7 +8,9 @@
 // writeStore is the one entry point every store writer uses (roadmap
 // 2b2): BEGIN IMMEDIATE transaction → commit → data.log audit line →
 // scoped publish → close. The audit line lands even when the publish
-// fails, so a committed write is never untracked.
+// fails, so a committed write is never untracked. Since roadmap 2b A4
+// every commit also refreshes users.cdb in the bundle (identical
+// bytes → `unchanged`, no new version).
 // renderedStoreFiles/storeFileDiffs are the read side of the same
 // generated-file set: what the store would write and which files
 // differ — the drift `check` warns on (roadmap 2 b3-3).
@@ -23,6 +25,7 @@ import type { RenderedFiles } from './render.ts';
 
 import { installAs } from '../dnsdist/dnsdist.ts';
 import { atomicRewrite, readIfExists } from '../runtime/fsx.ts';
+import { publishUsersCdb } from '../system/bundle-build.ts';
 import { appendDataAudit } from './audit.ts';
 import { loadStoreRows, openStore, readStore, withStore } from './db.ts';
 import { renderChecked, renderStoreFiles } from './render.ts';
@@ -119,6 +122,9 @@ export const writeStore = async <T>(
     const published = await publishStoreFiles(ctx, db, {
       files: opts.files,
     });
+    // A4: users.cdb rides every commit — `unchanged` when the write
+    // didn't touch the record inputs (e.g. a lists status update)
+    await publishUsersCdb(ctx, db);
     return { published, value };
   } finally {
     db.close();

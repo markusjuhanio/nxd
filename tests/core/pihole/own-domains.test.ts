@@ -32,7 +32,14 @@ import {
   openStore,
   readStore,
 } from '../../../core/store/db.ts';
-import { bin, FIXTURE, makeCtx, makeRunner, seedStore } from '../../helpers.ts';
+import {
+  bin,
+  FIXTURE,
+  installHandler,
+  makeCtx,
+  makeRunner,
+  seedStore,
+} from '../../helpers.ts';
 
 const PIHOL = bin.piholeFtl;
 
@@ -640,6 +647,7 @@ void test('a failed Pi-hole count leaves the store untouched', async () => {
 void test('ownStoreDrop removes only the level target rows', async () => {
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
   seedStore(ctx);
+  ctx.runner = makeRunner({ [bin.install]: installHandler }).runner;
   const db = openStore(ctx.dataDb);
   try {
     insertOwnDomainRow(db, ownRow('profile', 'a1x_liisa/kids'));

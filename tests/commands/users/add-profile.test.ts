@@ -28,6 +28,7 @@ import {
   FIXTURE,
   fixtureCtx,
   fixtureRows,
+  installHandler,
   LIFE_USERS,
   lifeRunner,
   makeIo,
@@ -177,7 +178,12 @@ void test('add-profile post-commit failure rolls back the row', async () => {
   ctx.runner = makeRunner({
     [bin.cp]: cpHandler,
     [bin.dnsdist]: () => ({}),
-    [bin.install]: (argv) => (argv.includes('-d') ? { code: 1 } : {}),
+    // updateProfile's -d mkdir fails; the bundle's own -d steps under
+    // bundleDir must still work or writeStore dies before updateProfile
+    [bin.install]: (argv) =>
+      argv.includes('-d') && !(argv.at(-1) ?? '').startsWith(ctx.bundleDir)
+        ? { code: 1 }
+        : installHandler(argv),
     [bin.openssl]: opensslSeq(),
     [bin.pihole]: () => ({}),
     [PIHOL]: () => ({}),

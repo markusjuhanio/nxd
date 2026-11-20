@@ -105,5 +105,7 @@ SYSTEM
  lists-import [apply]
    import blocklist urls and categories from pihole into sqlite; apply writes
  lists-update
-   download the blocklists to /var/lib/nxd/lists
+   download the blocklists to /var/lib/nxd/lists, then rebuild blocklist.cdb
+ bundle-build
+   rebuild the dnsdist cdb bundle (blocklist.cdb, users.cdb)
 `;

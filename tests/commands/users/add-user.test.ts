@@ -21,6 +21,7 @@ import {
   FIXTURE,
   fixtureCtx,
   fixtureRows,
+  installHandler,
   LIFE_USERS,
   lifeRunner,
   makeIo,
@@ -43,13 +44,13 @@ const lifeCtx = (ctx: ServerContext, fetchFn = piFake().fetchFn) => {
 void test('add-user both arg forms and qps', async () => {
   const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
   // applyLimit rewrites the existing limits.lua via atomicRewrite (no
-  // install spawn); updateProfile's install calls stay no-ops like
-  // profileRunner — its openssl smime output never exists on disk
+  // install spawn there); updateProfile's file installs no-op on the
+  // fake smime output; the bundle's own install steps run for real
   const { runner } = makeRunner({
     [bin.cp]: cpHandler,
     [bin.dig]: () => ({ stdout: '192.0.2.1\n' }),
     [bin.dnsdist]: () => ({}),
-    [bin.install]: () => ({}),
+    [bin.install]: installHandler,
     [bin.openssl]: opensslSeq(),
     [bin.pihole]: () => ({}),
     [bin.sudo]: () => ({}),
@@ -140,7 +141,7 @@ void test('add-user propagates the add-profile failure (no more masking)', async
   const { runner } = makeRunner({
     [bin.cp]: cpHandler,
     [bin.dnsdist]: () => ({}),
-    [bin.install]: () => ({}),
+    [bin.install]: installHandler,
     [bin.openssl]: opensslSeq(),
     [bin.pihole]: () => ({}),
     [bin.sudo]: () => ({}),

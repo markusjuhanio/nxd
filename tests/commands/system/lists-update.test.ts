@@ -46,7 +46,16 @@ void test('all lists ok → per-list lines, summary, exit 0', async () => {
   // the first line of each body is not a name → 2 names each
   assert.ok(text.includes(`ok 2 ${URL_A}\n`));
   assert.ok(text.includes(`ok 2 ${URL_B}\n`));
-  assert.ok(text.endsWith('lists: 2/2 ok\n'));
+  // A4: the blocklist rebuild lines follow the lists summary — the
+  // status writeStore already published users.cdb as v1, the
+  // blocklist lands as v2
+  assert.ok(
+    text.endsWith(
+      'lists: 2/2 ok\n' +
+        'blocklist.cdb: 2 names (2 files, 0 missing, 2 skipped)\n' +
+        'bundle: v2\n',
+    ),
+  );
   assert.equal(errText(err), '');
 });
 
@@ -70,7 +79,15 @@ void test('a failed list exits 1 and still prints its line', async () => {
   const text = outText(out);
   assert.ok(text.includes(`fail http 404 ${URL_A}\n`));
   assert.ok(text.includes(`ok 2 ${URL_B}\n`));
-  assert.ok(text.endsWith('lists: 1/2 ok\n'));
+  // the failed list left no file — the blocklist still builds from B
+  // (v2 like the all-ok run: the status writeStore published v1 first)
+  assert.ok(
+    text.endsWith(
+      'lists: 1/2 ok\n' +
+        'blocklist.cdb: 2 names (1 files, 1 missing, 0 skipped)\n' +
+        'bundle: v2\n',
+    ),
+  );
 });
 
 void test('an empty lists table errors without touching the network', async () => {

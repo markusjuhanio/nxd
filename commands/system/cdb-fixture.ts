@@ -15,6 +15,7 @@ import type { CdbEntry } from '../../core/cdb/write.ts';
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
+import { wireName } from '../../core/cdb/names.ts';
 import { writeCdb } from '../../core/cdb/write.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
@@ -23,23 +24,6 @@ const USAGE =
   'usage: cdb-fixture <dir-under-/tmp> <v1|v2|v1old|garbage|missing|empty>';
 const DIR_RE = /^\/tmp\/[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 const VARIANTS = new Set(['v1', 'v2', 'v1old', 'garbage', 'missing', 'empty']);
-
-// DNS name → wire format (length-prefixed labels + root zero), the key
-// layout dnsdist's KeyValueLookupKey* produce by default
-const wireName = (name: string): Buffer => {
-  const labels = name.split('.');
-  const out = Buffer.alloc(
-    labels.reduce((n, l) => n + Buffer.byteLength(l) + 1, 1),
-  );
-  let o = 0;
-  for (const l of labels) {
-    out[o] = Buffer.byteLength(l);
-    o += 1;
-    o += out.write(l, o, 'utf8');
-  }
-  out[o] = 0;
-  return out;
-};
 
 const V1: CdbEntry[] = [
   { key: wireName('example.com'), value: Buffer.from('192.0.2.10') },

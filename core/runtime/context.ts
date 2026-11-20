@@ -16,6 +16,8 @@ export interface ServerContext {
   // one root; tests point it at a temp-dir fixture tree
   backupRoot: string;
   binDir: string;
+  // roadmap 2b A4 — the versioned cdb bundle (v<n>/ dirs + `current`)
+  bundleDir: string;
   caddyAcmeDir: string;
   caddyfile: string;
   caddyLogDir: string;
@@ -78,6 +80,7 @@ export const serverContext: ServerContext = {
   backupRecipient: '/opt/nxd/dns/backup-recipient.txt',
   backupRoot: '/',
   binDir: '/usr/local/bin',
+  bundleDir: '/var/lib/nxd/bundle',
   caddyAcmeDir:
     '/var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory',
   caddyfile: '/etc/caddy/Caddyfile',

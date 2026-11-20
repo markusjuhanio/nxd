@@ -17,6 +17,7 @@ import {
   makeCtx,
   makeIo,
   makeRunner,
+  nonBundleInstalls,
   outText,
 } from '../../helpers.ts';
 
@@ -65,8 +66,8 @@ void test('rate-limit write modes', async () => {
   assert.equal(outText(out), 'limit for a1x_liisa: 75 qps per profile\n');
   assert.equal(errText(err), '');
   // limits.lua exists → atomicRewrite (no install spawn — that's the
-  // create case only)
-  assert.equal(calls.filter((c) => c.argv[0] === bin.install).length, 0);
+  // create case only); the A4 bundle publish installs under bundleDir
+  assert.equal(nonBundleInstalls(calls, ctx).length, 0);
   assert.ok(readFileSync(ctx.limitsLua, 'utf8').includes('a1x_liisa = 75,'));
   // _ip writes 'per-IP limit' and restarts dnsdist
   const { io: io2, out: out2 } = makeIo();

@@ -1,0 +1,108 @@
+// Tests for core/cdb/records.ts — the blocklist and users.cdb
+// key/value layouts, both directions.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  CATEGORY_BITS,
+  categoryMask,
+  decodeBlockValue,
+  decodeUserRecord,
+  encodeBlockValue,
+  encodeUserRecord,
+  maskCategories,
+} from '../../../core/cdb/records.ts';
+import { LIST_CATEGORIES } from '../../../core/lists/sources.ts';
+
+void test('categoryMask/maskCategories round-trip every category', () => {
+  assert.equal(CATEGORY_BITS.size, LIST_CATEGORIES.length);
+  const mask = categoryMask(['ads', 'threat']);
+  assert.deepEqual(maskCategories(mask).sort(), ['ads', 'threat']);
+  assert.deepEqual(
+    maskCategories(categoryMask(LIST_CATEGORIES)),
+    LIST_CATEGORIES,
+  );
+  assert.equal(categoryMask([]), 0);
+});
+
+void test('encode/decodeBlockValue round-trips the two masks', () => {
+  assert.deepEqual(decodeBlockValue(encodeBlockValue(0x05, 0xa2)), {
+    below: 0xa2,
+    exact: 0x05,
+  });
+  assert.throws(() => decodeBlockValue(Buffer.from([1])), /bad blocklist/);
+  assert.throws(
+    () => decodeBlockValue(Buffer.from([1, 2, 3])),
+    /bad blocklist/,
+  );
+});
+
+const REC = {
+  accountLimit: 500,
+  acct: 'a1x',
+  categories: categoryMask(['ads', 'threat']),
+  debugUntil: 1893456000,
+  ownRules: [
+    { action: 'deny' as const, below: true, name: 'b.example.com' },
+    { action: 'allow' as const, below: false, name: 'a.example.com' },
+  ],
+  profile: 'kids',
+  profileNo: 42,
+  statsOff: true,
+  user: 'a1x_liisa',
+  userLimit: 100,
+};
+
+void test('encode/decodeUserRecord round-trips every field', () => {
+  const got = decodeUserRecord(encodeUserRecord(REC));
+  // rules come back sorted by name — the stored order
+  assert.deepEqual(got, {
+    ...REC,
+    ownRules: [...REC.ownRules].sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+    ),
+  });
+});
+
+void test('encodeUserRecord empty + single-byte fields', () => {
+  const got = decodeUserRecord(
+    encodeUserRecord({
+      accountLimit: 0,
+      acct: 'a',
+      categories: 0,
+      debugUntil: 0,
+      ownRules: [],
+      profile: 'default',
+      profileNo: 0,
+      statsOff: false,
+      user: 'u',
+      userLimit: 0,
+    }),
+  );
+  assert.equal(got.categories, 0);
+  assert.equal(got.debugUntil, 0);
+  assert.deepEqual(got.ownRules, []);
+  assert.equal(got.statsOff, false);
+});
+
+void test('decodeUserRecord rejects bad version and truncation', () => {
+  const good = encodeUserRecord(REC);
+  const badVer = Buffer.from(good);
+  badVer[0] = 9;
+  assert.throws(() => decodeUserRecord(badVer), /bad user record/);
+  assert.throws(
+    () => decodeUserRecord(good.subarray(0, 10)),
+    /bad user record/,
+  );
+  const truncated = Buffer.from(good);
+  truncated.writeUInt16BE(5, 16); // claims 5 rules, has 2
+  assert.throws(() => decodeUserRecord(truncated), /truncated/);
+});
+
+void test('encodeUserRecord rejects an over-255-byte field', () => {
+  assert.throws(
+    () => encodeUserRecord({ ...REC, user: 'u'.repeat(256) }),
+    /field too long/,
+  );
+});

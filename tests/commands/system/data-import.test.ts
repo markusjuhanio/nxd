@@ -155,6 +155,10 @@ void test('republish regenerates the files from the store', async () => {
   assert.ok(text.includes('limits.lua: identical\n'));
   assert.ok(text.includes('debug.lua: written\n'));
   assert.equal(readFileSync(ctx.debugLua, 'utf8'), FIXTURE.debugLua);
+  // A4: republish skips writeStore, so it refreshes users.cdb itself —
+  // first bundle publish on this ctx
+  assert.ok(text.includes('users.cdb: 8 keys\n'));
+  assert.ok(text.includes('bundle: v1\n'));
   assert.equal(errText(err), '');
   // audited like a store write — one data.log line
   const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');

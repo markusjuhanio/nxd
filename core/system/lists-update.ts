@@ -10,17 +10,29 @@
 // last_error;
 // success stamps last_ok/name_count and clears last_error. The
 // status updates land in one writeStore transaction; orphan *.txt
-// files whose url is gone from the table are removed.
+// files whose url is gone from the table are removed. The run ends
+// with a blocklist.cdb rebuild (roadmap 2b A4): the fetch just changed
+// the input files, so the bundle refresh is part of the same command —
+// a failed rebuild exits non-zero but the fetched data stays
+// committed.
 import { mkdirSync, readdirSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { BundleResult } from '../cdb/bundle.ts';
+import type { BlocklistStats } from '../lists/blocklist.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { listFileName } from '../lists/sources.ts';
 import { validDomain } from '../pure/validate.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
-import { listListRows, readStore, setListStatus } from '../store/db.ts';
+import {
+  listListRows,
+  openStore,
+  readStore,
+  setListStatus,
+} from '../store/db.ts';
 import { writeStore } from '../store/publish.ts';
+import { publishBlocklistCdb } from './bundle-build.ts';
 
 // minimal fetch surface — tests inject a fake; global fetch satisfies
 // it (same pattern as update-check's UpdateFetch)
@@ -35,6 +47,13 @@ export interface ListUpdateRow {
   error: string | null;
   names: number;
   url: string;
+}
+
+export interface ListUpdateResult {
+  // the A4 blocklist refresh — null only when the lists table is empty
+  // (nothing fetched, nothing rebuilt)
+  bundle: (BlocklistStats & BundleResult) | null;
+  rows: ListUpdateRow[];
 }
 
 // Health signal only — a line counts when it carries a blockable
@@ -85,10 +104,10 @@ const readLocalList = (ctx: ServerContext, url: string): string | null => {
 
 export const listsUpdate = async (
   ctx: ServerContext,
-): Promise<ListUpdateRow[]> => {
+): Promise<ListUpdateResult> => {
   const rows = readStore(ctx.dataDb, (db) => listListRows(db));
   if (rows === null || rows.length === 0) {
-    return [];
+    return { bundle: null, rows: [] };
   }
   const fetchFn: ListFetch = ctx.listFetch ?? fetch;
   const nowSec = Math.floor((ctx.nowMs ?? Date.now()) / 1000);
@@ -174,5 +193,13 @@ export const listsUpdate = async (
       }
     }
   }
-  return results;
+  // A4: the fetched files are blocklist.cdb's input — rebuild it on
+  // every non-empty run; identical input comes back `unchanged`
+  const db = openStore(ctx.dataDb);
+  try {
+    const bundle = await publishBlocklistCdb(ctx, db);
+    return { bundle, rows: results };
+  } finally {
+    db.close();
+  }
 };

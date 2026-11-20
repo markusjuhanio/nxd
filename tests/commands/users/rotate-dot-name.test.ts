@@ -15,6 +15,7 @@ import {
   LIFE_USERS,
   makeIo,
   makeRunner,
+  nonBundleInstalls,
   opensslSeq,
   outText,
 } from '../../helpers.ts';
@@ -32,8 +33,9 @@ void test('rotate-dot-name swaps sni without update-profile', async () => {
   const usersLua = readFileSync(ctx.usersLua, 'utf8');
   assert.match(usersLua, /sni="[0-9a-f]{16}\.example\.com"/);
   assert.ok(usersLua.includes('sni="old1.example.com"'));
-  // no update-profile → no install/smime/x509 calls, only cp + check
-  assert.ok(!calls.some((c) => c.argv[0] === bin.install));
+  // no update-profile → no profile-file install/smime/x509 calls —
+  // the A4 bundle publish does its own installs under ctx.bundleDir
+  assert.equal(nonBundleInstalls(calls, ctx).length, 0);
   assert.ok(!calls.some((c) => c.argv[1] === 'smime' || c.argv[1] === 'x509'));
   assert.equal(existsSync(`${ctx.usersLua}.bak`), false);
   assert.equal(
