@@ -11,7 +11,7 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
 
-import type { AccountRow, ProfileRow, StoreRows } from './import.ts';
+import type { AccountRow, LimitRow, ProfileRow, StoreRows } from './import.ts';
 
 import { NxdError } from '../runtime/errors.ts';
 
@@ -207,6 +207,19 @@ export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
   }
 };
 
+const limitRowOf = (r: Record<string, unknown>): LimitRow => {
+  return { key: txt(r.key), value: txt(r.value) };
+};
+
+// limits table helper (roadmap 2 b3-1): key order like loadStoreRows —
+// the rate-limit read mode prints sorted keys anyway.
+export const listLimitRows = (db: DatabaseSync): LimitRow[] => {
+  return db
+    .prepare('SELECT key, value FROM limits ORDER BY key')
+    .all()
+    .map(limitRowOf);
+};
+
 // Read the store back as the same row sets the parsers produce — seq
 // order for the file-ordered tables, key order for limits (the renderer
 // sorts anyway; this keeps the validation compare deterministic).
@@ -216,20 +229,11 @@ export const loadStoreRows = (db: DatabaseSync): StoreRows => {
       'SELECT id, contact, max_users, max_profiles FROM accounts ORDER BY seq',
     )
     .all()
-    .map((r) => ({
-      contact: txt(r.contact),
-      id: txt(r.id),
-      maxProfiles: txt(r.max_profiles),
-      maxUsers: txt(r.max_users),
-    }));
+    .map(accountRowOf);
   const debug = db
     .prepare('SELECT user, epoch FROM debug_expiries ORDER BY seq')
     .all()
     .map((r) => ({ epoch: txt(r.epoch), user: txt(r.user) }));
-  const limits = db
-    .prepare('SELECT key, value FROM limits ORDER BY key')
-    .all()
-    .map((r) => ({ key: txt(r.key), value: txt(r.value) }));
   const profiles = db
     .prepare(
       'SELECT user, profile, dl, path, sni, ecs, acct, stats_off ' +
@@ -237,7 +241,7 @@ export const loadStoreRows = (db: DatabaseSync): StoreRows => {
     )
     .all()
     .map(profileRowOf);
-  return { accounts, debug, limits, profiles };
+  return { accounts, debug, limits: listLimitRows(db), profiles };
 };
 
 // Single-key limit writes for applyLimit (roadmap 2b2): the value is

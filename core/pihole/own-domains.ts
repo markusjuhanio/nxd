@@ -15,8 +15,11 @@ import { accountRow } from '../accounts/accounts.ts';
 import { parseOwnDomain, validName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { ExecError } from '../runtime/exec.ts';
-import { readIfExists } from '../runtime/fsx.ts';
-import { requireUser } from '../users/users.ts';
+import {
+  requireStoreUser,
+  storeProfileRow,
+  storeProfiles,
+} from '../users/users.ts';
 import { piholeExec, piholeQuery } from './db.ts';
 import { reloadLists } from './reload.ts';
 
@@ -67,9 +70,9 @@ export const resolveOwnTarget = (
     target.label = `@${acct}`;
     return target;
   }
-  const usersText = readIfExists(ctx.usersLua) ?? '';
-  // the resolve_user + `grep 'user="USR"'` pair (own-domains.inc:38-40)
-  const usr = requireUser(usersText, spec.user);
+  // the resolve_user + users-row existence pair (own-domains.inc:38-40;
+  // store readers since b3-1)
+  const usr = requireStoreUser(ctx, spec.user);
   const prof = spec.profile;
   if (prof === 'all') {
     target.level = 'user';
@@ -78,8 +81,8 @@ export const resolveOwnTarget = (
     if (!validName(prof)) {
       throw new NxdError('invalid', `invalid name: ${prof}`);
     }
-    // own-domains.inc:45 — grep -q 'user="USR", profile="PROF"'
-    if (!usersText.includes(`user="${usr}", profile="${prof}"`)) {
+    // own-domains.inc:45 — the user+profile row in the store
+    if (storeProfileRow(ctx, usr, prof) === null) {
       throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
     }
     target.level = 'profile';
@@ -186,41 +189,35 @@ const ownGroup = (t: OwnTarget, action: OwnAction): string => {
 };
 
 // own_ips (own-domains.inc:91-100): the level's client ECS addresses as an
-// SQL IN list. The row filter is the same substring grep own_args uses;
-// allow at user/account level keeps only default/ads rows
-// (grep -E 'profile="(default|ads)"'). Every ecs="…" match on a kept line
-// contributes (grep -oP prints all of them), each quoted and comma-joined
-// with no space; '' → callers emit IN ('') via ${ips:-''}.
+// SQL IN list. The row filter is the same one own_args uses (store rows
+// since b3-1); allow at user/account level keeps only default/ads rows
+// (grep -E 'profile="(default|ads)"'). Every ecs value contributes its
+// leading [0-9.]+ run (the old ecs="…" grep), each quoted and
+// comma-joined with no space; '' → callers emit IN ('') via ${ips:-''}.
 export const ownIps = (
   ctx: ServerContext,
   t: OwnTarget,
   action: OwnAction,
 ): string => {
-  const usersText = readIfExists(ctx.usersLua) ?? '';
-  let rows: string[];
+  let rows = storeProfiles(ctx);
   switch (t.level) {
     case 'account':
-      rows = usersText
-        .split('\n')
-        .filter((l) => l.includes(`acct="${t.acct}"`));
+      rows = rows.filter((p) => p.acct === t.acct);
       break;
     case 'profile':
-      rows = usersText
-        .split('\n')
-        .filter((l) => l.includes(`user="${t.usr}", profile="${t.prof}"`));
+      rows = rows.filter((p) => p.user === t.usr && p.profile === t.prof);
       break;
     case 'user':
-      rows = usersText.split('\n').filter((l) => l.includes(`user="${t.usr}"`));
+      rows = rows.filter((p) => p.user === t.usr);
       break;
   }
   if (action === 'allow' && t.level !== 'profile') {
-    rows = rows.filter(
-      (l) => l.includes('profile="default"') || l.includes('profile="ads"'),
-    );
+    rows = rows.filter((p) => p.profile === 'default' || p.profile === 'ads');
   }
   const ips: string[] = [];
-  for (const row of rows) {
-    for (const m of row.matchAll(/ecs="([0-9.]+)/g)) {
+  for (const p of rows) {
+    const m = /^([0-9.]+)/.exec(p.ecs);
+    if (m !== null) {
       ips.push(`'${m[1]}'`);
     }
   }
@@ -375,24 +372,21 @@ COMMIT;
 // own_link_profile (own-domains.inc:167-176) — links the profile's client
 // to its existing own groups (profile + user-deny + account-deny always;
 // user-allow + account-allow only for default/ads profiles). Returns the
-// changes() count; 0 when the users.lua row has no ecs. Bash passes the
-// two statements as ONE argv → piholeQuery, strict: add-profile.sh:82
-// runs it under set -e, sync-pihole-clients.sh:16 tolerates the throw.
+// changes() count; 0 when the store row is missing or its ecs has no
+// leading ip (store row since b3-1). Bash passes the two statements as
+// ONE argv → piholeQuery, strict: add-profile.sh:82 runs it under
+// set -e, sync-pihole-clients.sh:16 tolerates the throw.
 export const ownLinkProfile = async (
   ctx: ServerContext,
   usr: string,
   prof: string,
 ): Promise<number> => {
-  const usersText = readIfExists(ctx.usersLua) ?? '';
-  const row =
-    usersText
-      .split('\n')
-      .find((l) => l.includes(`user="${usr}", profile="${prof}"`)) ?? '';
-  const ip = /ecs="([0-9.]+)/.exec(row)?.[1] ?? '';
-  if (ip === '') {
+  const row = storeProfileRow(ctx, usr, prof);
+  const ip = row === null ? '' : (/^([0-9.]+)/.exec(row.ecs)?.[1] ?? '');
+  if (row === null || ip === '') {
     return 0;
   }
-  const acct = /acct="([^"]+)"/.exec(row)?.[1] ?? '';
+  const acct = row.acct;
   let gs = `'p_${usr}_${prof}', 'ud_${usr}', 'ad_${acct}'`;
   if (prof === 'default' || prof === 'ads') {
     gs += `, 'ua_${usr}', 'aa_${acct}'`;

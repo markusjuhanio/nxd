@@ -118,10 +118,12 @@ void test('update-profile usage and name errors', async () => {
 });
 
 void test('update-profile missing path/dl reports the resurrected diagnostic', async () => {
+  // canonical rows can't omit fields (b3-1: the store is the source) —
+  // empty path/dl values produce the same '' the field grep missed
   const { ctx } = fixtureCtx({
     usersLua: `return {
-  { user="a1x_liisa", profile="default", dl="d9", sni="s", ecs="10.200.1.1/32", acct="a1x" },
-  { user="a1x_liisa", profile="kids", path="/p9", sni="s", ecs="10.200.1.2/32", acct="a1x" },
+  { user="a1x_liisa", profile="default", dl="d9", path="", sni="s", ecs="10.200.1.1/32", acct="a1x" },
+  { user="a1x_liisa", profile="kids", dl="", path="/p9", sni="s", ecs="10.200.1.2/32", acct="a1x" },
 }
 `,
   });

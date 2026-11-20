@@ -9,7 +9,7 @@
 import type { ServerContext } from '../runtime/context.ts';
 
 import { accountRow } from '../accounts/accounts.ts';
-import { applyLimit } from '../dnsdist/limits.ts';
+import { applyLimit, storeLimits } from '../dnsdist/limits.ts';
 import { statsDrop } from '../dnsdist/stats.ts';
 import { ownDrop, ownHasGroups } from '../pihole/own-domains.ts';
 import { reloadLists } from '../pihole/reload.ts';
@@ -20,7 +20,6 @@ import {
 } from '../profiles/lifecycle.ts';
 import { bashTestInt, validQps, validUserName } from '../pure/validate.ts';
 import { errText, NxdError } from '../runtime/errors.ts';
-import { readIfExists } from '../runtime/fsx.ts';
 import {
   getAccountRow,
   getUserRow,
@@ -29,12 +28,7 @@ import {
   setProfileStats,
 } from '../store/db.ts';
 import { writeStore } from '../store/publish.ts';
-import {
-  parseUsersLua,
-  resolveStoreUser,
-  resolveUser,
-  userProfilePairs,
-} from './users.ts';
+import { resolveStoreUser, resolveUser, storeProfilePairs } from './users.ts';
 
 export interface AddUserResult {
   added: AddedProfile;
@@ -131,17 +125,13 @@ export const deleteUser = async (
   usrArg: string,
   opts?: { onDeleted?: (prof: string) => void; profs?: string[] },
 ): Promise<DeleteUserResult> => {
-  const usersText = readIfExists(ctx.usersLua) ?? '';
-  const r = resolveUser(parseUsersLua(usersText), usrArg);
-  if (!r.ok) {
-    throw new NxdError('invalid', r.message);
-  }
-  const usr = r.user;
+  const usr = resolveStoreUser(ctx, usrArg);
   // bash froze PROFS before `read` — the command passes the list it
   // printed in the prompt; API callers omit it and the list is derived
+  // from the store's profile rows (seq order, b3-1)
   const list =
     opts?.profs ??
-    userProfilePairs(usersText)
+    storeProfilePairs(ctx)
       .filter(([u]) => u === usr)
       .map(([, p]) => p);
   if (list.length === 0) {
@@ -164,11 +154,8 @@ export const deleteUser = async (
     opts?.onDeleted?.(prof);
   }
   // :24-27 — a leftover user limit is removed when all profiles went
-  const limitsText = readIfExists(ctx.limitsLua);
-  if (
-    limitsText !== null &&
-    limitsText.split('\n').some((l) => new RegExp(`^ *${usr} = `).test(l))
-  ) {
+  // (limits table since b3-1 — the old `^ *USR = ` line grep)
+  if (storeLimits(ctx).has(usr)) {
     await applyLimit(ctx, usr, '0'); // was tolerated; now propagates
   }
   // :29-32 — LEVEL=user own domains: drop the level's groups and reload

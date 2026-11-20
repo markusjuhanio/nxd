@@ -8,7 +8,7 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 import {
   applyLimit,
   limitValue,
-  parseLimitsLua,
+  storeLimits,
 } from '../../core/dnsdist/limits.ts';
 import { cmpStr, limitLine } from '../../core/pure/format.ts';
 import {
@@ -18,8 +18,7 @@ import {
 } from '../../core/pure/validate.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { readIfExists } from '../../core/runtime/fsx.ts';
-import { parseUsersLua, resolveUser } from '../../core/users/users.ts';
+import { resolveStoreUser } from '../../core/users/users.ts';
 
 // rate-limit.sh:26,28 — ${k/#_ip/ip}: prefix substitution, so _ip → ip
 // and _ipx → ipx alike.
@@ -37,11 +36,7 @@ export const main = async (
   let usr = args[0] ?? '';
   const qps = args[1] ?? '';
   if (usr !== '' && usr !== 'ip' && !usr.startsWith('@')) {
-    const r = resolveUser(parseUsersLua(readIfExists(ctx.usersLua) ?? ''), usr);
-    if (!r.ok) {
-      throw new NxdError('invalid', r.message);
-    }
-    usr = r.user;
+    usr = resolveStoreUser(ctx, usr);
   }
   if (usr !== '' && !validRateLimitTarget(usr)) {
     throw new NxdError('invalid', 'name must be a-z0-9 (account: @name)');
@@ -52,7 +47,7 @@ export const main = async (
   if (usr === 'ip') {
     usr = '_ip';
   }
-  const limits = parseLimitsLua(readIfExists(ctx.limitsLua) ?? '');
+  const limits = storeLimits(ctx);
   // rate-limit.sh:23-30 — read mode
   if (qps === '') {
     if (usr === '') {

@@ -9,8 +9,7 @@ import { addProfile } from '../../core/profiles/lifecycle.ts';
 import { addedProfileLines } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { readIfExists } from '../../core/runtime/fsx.ts';
-import { parseUsersLua, resolveUser } from '../../core/users/users.ts';
+import { resolveStoreUser } from '../../core/users/users.ts';
 
 const USAGE = 'usage: add-profile <user> [profile] [account]';
 
@@ -26,20 +25,9 @@ export const main = async (
   if (!usrArg) {
     throw new NxdError('usage', USAGE);
   }
-  const r = resolveUser(
-    parseUsersLua(readIfExists(ctx.usersLua) ?? ''),
-    usrArg,
-  );
-  if (!r.ok) {
-    throw new NxdError('invalid', r.message);
-  }
+  const usr = resolveStoreUser(ctx, usrArg);
   // :13 — PROF=${2:-default}; acctArg '' means "derive" like a missing $3
-  const added = await addProfile(
-    ctx,
-    r.user,
-    args[1] || 'default',
-    args[2] ?? '',
-  );
+  const added = await addProfile(ctx, usr, args[1] || 'default', args[2] ?? '');
   // :84-90 — all seven lines
   for (const line of addedProfileLines(added)) {
     io.out.write(`${line}\n`);

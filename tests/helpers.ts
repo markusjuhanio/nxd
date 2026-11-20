@@ -717,11 +717,12 @@ export const dropStore = (ctx: ServerContext): void => {
 
 // makeCtx preloaded with the FIXTURE lua/env files at FIXTURE_NOW — the
 // default ctx for the command tests. The store is seeded too: the
-// writers are store-authoritative since roadmap 2, so the profiles and
-// debug rows come from the EFFECTIVE usersLua/debugLua (a test's own
-// fixture text parses into the store the writers see); a non-canonical
-// file keeps the FIXTURE rows — those tests are read-side and never
-// touch the store.
+// writers are store-authoritative since roadmap 2 and the b3-1
+// users/profiles readers + rate-limit read mode consume it, so the
+// limits/debug/profiles rows come from the EFFECTIVE
+// limitsLua/debugLua/usersLua (a test's own fixture text parses into
+// the store); a non-canonical file keeps that table's FIXTURE rows —
+// tests needing hand-edited quirks seedStore custom rows instead.
 export const fixtureCtx = (extra: Parameters<typeof makeCtx>[0] = {}) => {
   const files = {
     configEnv: FIXTURE.configEnv,
@@ -735,15 +736,21 @@ export const fixtureCtx = (extra: Parameters<typeof makeCtx>[0] = {}) => {
   try {
     debug = parseDebugRows(files.debugLua);
   } catch {
-    /* non-canonical fixture text — read-side tests only */
+    /* non-canonical fixture text — keeps the FIXTURE rows */
+  }
+  let limits = fixtureRows().limits;
+  try {
+    limits = parseLimitRows(files.limitsLua);
+  } catch {
+    /* non-canonical fixture text — keeps the FIXTURE rows */
   }
   let profiles = fixtureRows().profiles;
   try {
     profiles = parseProfileRows(files.usersLua);
   } catch {
-    /* non-canonical fixture text — read-side tests only */
+    /* non-canonical fixture text — keeps the FIXTURE rows */
   }
-  seedStore(t.ctx, fixtureRows({ debug, profiles }));
+  seedStore(t.ctx, fixtureRows({ debug, limits, profiles }));
   return t;
 };
 

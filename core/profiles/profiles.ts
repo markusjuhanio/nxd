@@ -7,12 +7,7 @@ import { clientGroups } from '../pihole/db.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readIfExists } from '../runtime/fsx.ts';
-import {
-  firstProfileRowLine,
-  luaField,
-  parseUsersLua,
-  resolveUser,
-} from '../users/users.ts';
+import { resolveStoreUser, storeProfileRow } from '../users/users.ts';
 
 export interface ProfileInstall {
   account: string;
@@ -37,26 +32,21 @@ export const getProfile = async (
 ): Promise<ProfileInstall> => {
   // show-profile.sh:2 — . config.env; export DOMAIN (only DOMAIN is used)
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
-  const text = readIfExists(ctx.usersLua) ?? '';
-  const r = resolveUser(parseUsersLua(text), userArg);
-  if (!r.ok) {
-    throw new NxdError('invalid', r.message);
-  }
-  const usr = r.user;
-  // show-profile.sh:10 — grep 'user="USR", profile="PROF"'
-  const row = firstProfileRowLine(text, usr, profArg);
+  const usr = resolveStoreUser(ctx, userArg);
+  // show-profile.sh:10 — the user+profile row (store since b3-1)
+  const row = storeProfileRow(ctx, usr, profArg);
   if (row === null) {
     throw new NxdError('not-found', `profile not found: ${usr}/${profArg}`);
   }
-  const ecs = luaField(row, 'ecs');
+  const ecs = row.ecs;
   const ip = ecs.split('/')[0]; // show-profile.sh:18 — cut -d/ -f1
   const grp = await clientGroups(ctx, ip, { strict: true });
   return {
-    account: luaField(row, 'acct'),
-    dlPath: luaField(row, 'dl'),
-    dohPath: luaField(row, 'path'),
+    account: row.acct,
+    dlPath: row.dl,
+    dohPath: row.path,
     domain,
-    dotName: luaField(row, 'sni'),
+    dotName: row.sni,
     ecs,
     group: grp === '' ? 'Default' : grp,
     profile: profArg,

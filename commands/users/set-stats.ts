@@ -7,9 +7,8 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { readIfExists } from '../../core/runtime/fsx.ts';
 import { setUserStats } from '../../core/users/lifecycle.ts';
-import { parseUsersLua, resolveUser } from '../../core/users/users.ts';
+import { resolveStoreUser } from '../../core/users/users.ts';
 
 const USAGE = 'usage: set-stats <user> on|off';
 
@@ -25,16 +24,10 @@ export const main = async (
   if (usrArg === '' || mode === '') {
     throw new NxdError('usage', USAGE);
   }
-  const r = resolveUser(
-    parseUsersLua(readIfExists(ctx.usersLua) ?? ''),
-    usrArg,
-  );
-  if (!r.ok) {
-    throw new NxdError('invalid', r.message);
-  }
+  const usr = resolveStoreUser(ctx, usrArg);
   // the mode + existence checks (and their order) live in setUserStats
-  await setUserStats(ctx, r.user, mode);
-  io.out.write(`stats for ${r.user}: ${mode}\n`);
+  await setUserStats(ctx, usr, mode);
+  io.out.write(`stats for ${usr}: ${mode}\n`);
   return 0;
 };
 

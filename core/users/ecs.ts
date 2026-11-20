@@ -7,8 +7,7 @@ import type { ServerContext } from '../runtime/context.ts';
 import { clientGroups } from '../pihole/db.ts';
 import { parseEcsAddress } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { readIfExists } from '../runtime/fsx.ts';
-import { parseUsersLua } from './users.ts';
+import { storeProfiles } from './users.ts';
 
 export interface EcsOwner {
   account: string;
@@ -28,9 +27,7 @@ export const findEcsOwners = async (
       `not an ECS address: ${address.replace(/\/32$/, '')}`,
     );
   }
-  const rows = parseUsersLua(readIfExists(ctx.usersLua) ?? '').filter((p) =>
-    p.ecs.startsWith(`${ip}/`),
-  );
+  const rows = storeProfiles(ctx).filter((p) => p.ecs.startsWith(`${ip}/`));
   if (rows.length === 0) {
     throw new NxdError('not-found', `no profile owns ${ip}`);
   }

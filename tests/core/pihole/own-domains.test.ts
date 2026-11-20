@@ -65,6 +65,7 @@ void test('resolveOwnTarget account form', () => {
 
 void test('resolveOwnTarget user/profile forms', () => {
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  seedStore(ctx); // users/profiles rows live in the store since b3-1
   // <user> all → user level
   const t1 = resolveOwnTarget(ctx, { profile: 'all', user: 'liisa' });
   assert.equal(t1.level, 'user');
@@ -122,6 +123,7 @@ const target = (
 
 void test('listOwnDomains SQL and own_show_name', async () => {
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  seedStore(ctx); // users/profiles rows live in the store since b3-1
   const { calls, runner } = makeRunner({
     [PIHOL]: () => ({
       stdout: 'allow|example.com\ndeny|(\\.|^)bad\\.com$\nallow|plain.org\n',
@@ -145,6 +147,7 @@ void test('listOwnDomains SQL and own_show_name', async () => {
 
 void test('ownIps level filters and allow default/ads split', () => {
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  seedStore(ctx); // users/profiles rows live in the store since b3-1
   // user level: all of the user's rows; allow keeps default/ads only
   // (a1x_liisa has default 10.200.1.1 + kids 10.200.1.2)
   const u = target('user', {
@@ -184,6 +187,7 @@ const DOM = {
 
 void test('addOwnDomain transaction SQL via stdin + reload', async () => {
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  seedStore(ctx); // users/profiles rows live in the store since b3-1
   let txn = '';
   const { calls, runner } = makeRunner({
     [bin.pihole]: () => ({}),
@@ -231,6 +235,7 @@ void test('addOwnDomain transaction SQL via stdin + reload', async () => {
 
 void test('addOwnDomain rule limit and strict count', async () => {
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  seedStore(ctx); // users/profiles rows live in the store since b3-1
   const { runner } = makeRunner({
     [PIHOL]: (argv) => {
       const last = argv.at(-1) ?? '';
@@ -267,6 +272,7 @@ void test('addOwnDomain rule limit and strict count', async () => {
 
 void test('deleteOwnDomain count gate and transaction status', async () => {
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  seedStore(ctx); // users/profiles rows live in the store since b3-1
   const t = target('account', { acct: 'a1x', label: '@a1x' });
   // count 0 → false, no transaction issued
   let txns = 0;
@@ -317,6 +323,7 @@ void test('deleteOwnDomain count gate and transaction status', async () => {
 
 void test('ownHasGroups and ownDrop', async () => {
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  seedStore(ctx); // users/profiles rows live in the store since b3-1
   const t = target('account', { acct: 'a1x', label: '@a1x' });
   let dropSql = '';
   const { runner } = makeRunner({
@@ -352,6 +359,7 @@ void test('ownHasGroups and ownDrop', async () => {
 
 void test('ownLinkProfile groups per profile kind', async () => {
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  seedStore(ctx); // users/profiles rows live in the store since b3-1
   let sql = '';
   const { runner } = makeRunner({
     [PIHOL]: (argv) => {

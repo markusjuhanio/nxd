@@ -4,9 +4,9 @@
 // /var/lib/nxd/data.sqlite is authoritative: applyLimit writes the row
 // through writeStore (BEGIN IMMEDIATE → audit → publish limits.lua) and
 // the file is regenerated, so the .bak/check-config/install dance is
-// gone — publish's renderChecked validation replaces it. The read side
-// (rate-limit read mode, show-*) still parses the generated file until
-// the readers move in 2(b3).
+// gone — publish's renderChecked validation replaces it. Since b3-1 the
+// rate-limit read mode reads the store via storeLimits; the remaining
+// file readers (show-* counts, account summaries) move in 2(b3-2/b3-3).
 import type { ServerContext } from '../runtime/context.ts';
 
 import { cmpStr } from '../pure/format.ts';
@@ -16,6 +16,7 @@ import {
   deleteLimitRow,
   getAccountRow,
   getUserRow,
+  listLimitRows,
   readStore,
   setLimitRow,
 } from '../store/db.ts';
@@ -63,6 +64,14 @@ export const limitValue = (
 ): string | undefined => {
   const v = limits.get(key);
   return v === undefined || v === '' ? undefined : v;
+};
+
+// Context reader over the limits table (roadmap 2 b3-1): same Map shape
+// parseLimitsLua produced — values stay verbatim strings ('0' included),
+// a missing store degrades to an empty set like a missing limits.lua.
+export const storeLimits = (ctx: ServerContext): Map<string, string> => {
+  const rows = readStore(ctx.dataDb, listLimitRows) ?? [];
+  return new Map(rows.map((r) => [r.key, r.value]));
 };
 
 // rate-limit.sh:42-48 — the writer: `return {` + sorted keys (`sort`,

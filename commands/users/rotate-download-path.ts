@@ -9,8 +9,7 @@ import { rotateDownloadPath } from '../../core/profiles/lifecycle.ts';
 import { updatedProfileLines } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { readIfExists } from '../../core/runtime/fsx.ts';
-import { parseUsersLua, resolveUser } from '../../core/users/users.ts';
+import { resolveStoreUser } from '../../core/users/users.ts';
 
 const USAGE = 'usage: rotate-download-path <user> <profile>';
 
@@ -25,14 +24,7 @@ export const main = async (
   if (usrArg === '') {
     throw new NxdError('usage', USAGE);
   }
-  const r = resolveUser(
-    parseUsersLua(readIfExists(ctx.usersLua) ?? ''),
-    usrArg,
-  );
-  if (!r.ok) {
-    throw new NxdError('invalid', r.message);
-  }
-  const usr = r.user;
+  const usr = resolveStoreUser(ctx, usrArg);
   const prof = args[1] ?? '';
   if (prof === '') {
     throw new NxdError('usage', USAGE);

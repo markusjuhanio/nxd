@@ -13,11 +13,10 @@ import { updatedProfileLines } from '../../core/pure/format.ts';
 import { validName } from '../../core/pure/validate.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { errText } from '../../core/runtime/errors.ts';
-import { readIfExists } from '../../core/runtime/fsx.ts';
 import {
-  parseUsersLua,
+  profilePairsOf,
   resolveUser,
-  userProfilePairs,
+  storeProfiles,
 } from '../../core/users/users.ts';
 
 export const main = async (
@@ -25,13 +24,14 @@ export const main = async (
   _args: string[],
   io: Io,
 ): Promise<number> => {
-  const text = readIfExists(ctx.usersLua) ?? '';
-  const rows = parseUsersLua(text);
+  // one store read (seq/file order since b3-1); the pairs are the rows'
+  // (user, profile) — the old userProfilePairs grep's output shape
+  const rows = storeProfiles(ctx);
   let failed = false;
-  for (const [usrArg, prof] of userProfilePairs(text)) {
+  for (const [usrArg, prof] of profilePairsOf(rows)) {
     try {
       // the old loop ran the update-profile.sh command per row, so its
-      // arg checks apply to hand-edited rows exactly like before
+      // arg checks apply to store rows exactly like before
       const r = resolveUser(rows, usrArg);
       if (!r.ok) {
         throw new Error(r.message);

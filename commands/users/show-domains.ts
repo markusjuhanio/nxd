@@ -17,8 +17,11 @@ import {
 } from '../../core/pihole/own-domains.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { readIfExists } from '../../core/runtime/fsx.ts';
-import { luaFields, requireUser } from '../../core/users/users.ts';
+import {
+  profilePairsOf,
+  requireStoreUser,
+  storeProfiles,
+} from '../../core/users/users.ts';
 
 const USAGE = 'usage: show-domains <user> [profile|all]  or  @<account>';
 
@@ -48,21 +51,19 @@ export const main = async (
 ): Promise<number> => {
   // show-domains.sh:19-31 — a single non-@ argument shows every level
   if (args.length === 1 && !args[0].startsWith('@')) {
-    const usersText = readIfExists(ctx.usersLua) ?? '';
-    const usr = requireUser(usersText, args[0]);
-    const rows = usersText
-      .split('\n')
-      .filter((l) => l.includes(`user="${usr}"`));
+    const usr = requireStoreUser(ctx, args[0]);
+    const rows = storeProfiles(ctx, usr);
     // show-domains.sh:23 — first acct= across the rows (head -n1)
-    const acct = rows.flatMap((l) => luaFields(l, 'acct'))[0] ?? '';
+    const acct = rows[0]?.acct ?? '';
     io.out.write(`own domains · ${usr}\n`);
     const base = { acct: '', label: '', prof: '', usr };
     await show(ctx, io, 'user (all profiles)', {
       ...base,
       level: 'user',
     });
-    // show-domains.sh:26 — profile names in file order, duplicates kept
-    const profs = rows.flatMap((l) => luaFields(l, 'profile'));
+    // show-domains.sh:26 — profile names in seq (file) order, empty
+    // values dropped like the old luaFields grep (profilePairsOf)
+    const profs = profilePairsOf(rows).map(([, p]) => p);
     for (const prof of profs) {
       await show(ctx, io, `profile ${prof}`, {
         ...base,

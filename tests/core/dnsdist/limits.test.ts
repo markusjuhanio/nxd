@@ -11,9 +11,9 @@ import {
   limitValue,
   parseLimitsLua,
   renderLimitsLua,
+  storeLimits,
 } from '../../../core/dnsdist/limits.ts';
 import { bin } from '../../../core/runtime/bin.ts';
-import { loadStoreRows, openStore } from '../../../core/store/db.ts';
 import {
   FIXTURE,
   fixtureCtx,
@@ -69,6 +69,21 @@ void test('limitValue', () => {
   assert.equal(limitValue(empty, 'k'), undefined); // '' → no limit
 });
 
+void test('storeLimits reads the limits table (roadmap 2 b3-1)', () => {
+  const { ctx } = fixtureCtx();
+  const l = storeLimits(ctx);
+  assert.equal(l.get('a1x_liisa'), '100');
+  assert.equal(l.get('@a1x'), '500');
+  assert.equal(l.get('_ip'), '50');
+  assert.equal(l.get('b2y_anna'), '0'); // "0" survives verbatim
+  assert.equal(l.has('missing'), false);
+  // key order like the file's sorted render (ORDER BY key)
+  assert.deepEqual([...l.keys()], ['@a1x', '_ip', 'a1x_liisa', 'b2y_anna']);
+  // a missing store degrades to an empty set like a missing limits.lua
+  const { ctx: ctx2 } = makeCtx({});
+  assert.equal(storeLimits(ctx2).size, 0);
+});
+
 void test('renderLimitsLua (rate-limit.sh:42-48)', () => {
   const m = new Map([
     ['b2y_anna', '0'],
@@ -91,15 +106,6 @@ void test('renderLimitsLua (rate-limit.sh:42-48)', () => {
   ]);
   assert.equal(renderLimitsLua(new Map()), 'return {\n}\n');
 });
-
-const storeLimits = (ctx: { dataDb: string }): Map<string, string> => {
-  const db = openStore(ctx.dataDb);
-  try {
-    return new Map(loadStoreRows(db).limits.map((l) => [l.key, l.value]));
-  } finally {
-    db.close();
-  }
-};
 
 const auditLog = (ctx: { adminAuditDir: string }): string => {
   try {

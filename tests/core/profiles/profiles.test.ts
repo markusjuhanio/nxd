@@ -15,6 +15,7 @@ import {
   makeCtx,
   makeRunner,
   piholeHandler,
+  seedStore,
 } from '../../helpers.ts';
 
 const PIHOL = bin.piholeFtl;
@@ -75,6 +76,7 @@ void test('getProfile propagates a db failure', async () => {
 void test('getProfile reads DOMAIN from config.env', async () => {
   // no config.env → empty domain, the rest still resolves
   const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  seedStore(ctx); // the profile row lives in the store since b3-1
   const { runner } = makeRunner({ [PIHOL]: () => ({ stdout: '' }) });
   ctx.runner = runner;
   const d = await getProfile(ctx, 'liisa', 'kids');

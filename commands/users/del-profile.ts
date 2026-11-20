@@ -9,13 +9,7 @@ import { deleteProfile } from '../../core/profiles/lifecycle.ts';
 import { validName } from '../../core/pure/validate.ts';
 import { confirm, isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { readIfExists } from '../../core/runtime/fsx.ts';
-import {
-  firstProfileRowLine,
-  luaField,
-  parseUsersLua,
-  resolveUser,
-} from '../../core/users/users.ts';
+import { resolveStoreUser, storeProfileRow } from '../../core/users/users.ts';
 
 const USAGE = 'usage: del-profile <user> <profile>';
 
@@ -30,12 +24,7 @@ export const main = async (
   if (!usrArg) {
     throw new NxdError('usage', USAGE);
   }
-  const usersText = readIfExists(ctx.usersLua) ?? '';
-  const r = resolveUser(parseUsersLua(usersText), usrArg);
-  if (!r.ok) {
-    throw new NxdError('invalid', r.message);
-  }
-  const usr = r.user;
+  const usr = resolveStoreUser(ctx, usrArg);
   const prof = args[1] ?? '';
   if (prof === '') {
     throw new NxdError('usage', USAGE);
@@ -46,11 +35,11 @@ export const main = async (
   // :14-18 — the prompt carries the row's ECS, so the row check happens
   // here (deleteProfile re-checks for its API callers); it now fails on
   // stderr like every other error (was stdout in bash)
-  const rowLine = firstProfileRowLine(usersText, usr, prof);
-  if (rowLine === null) {
+  const row = storeProfileRow(ctx, usr, prof);
+  if (row === null) {
     throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
   }
-  const ecs = luaField(rowLine, 'ecs');
+  const ecs = row.ecs;
   // :19-20 — 'eof' exits silently like bash `read` failing under set -e,
   // 'no' prints cancelled
   const ans = await confirm(io, `delete ${usr}/${prof} (ECS ${ecs})? (y/n) `);

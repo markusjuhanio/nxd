@@ -9,23 +9,29 @@ import { ExecError } from '../../../core/runtime/exec.ts';
 import {
   accountRowStats,
   acctLines,
-  firstProfileRowLine,
   getUser,
   listUsers,
   luaField,
   luaFields,
   parseUsersLua,
-  profileRowNeedle,
+  profilePairsOf,
+  requireStoreUser,
   requireUser,
   resolveUser,
-  userProfilePairs,
+  storeAccountUsers,
+  storeProfilePairs,
+  storeProfileRow,
+  storeProfiles,
 } from '../../../core/users/users.ts';
 import {
   bin,
   FIXTURE,
   fixtureCtx,
+  fixtureRows,
+  makeCtx,
   makeRunner,
   piholeHandler,
+  seedStore,
 } from '../../helpers.ts';
 
 const PIHOL = bin.piholeFtl;
@@ -111,38 +117,6 @@ void test('resolveUser', () => {
   });
 });
 
-void test('userProfilePairs', () => {
-  // update-all-profiles.sh:4-5 — every user="…", profile="…" adjacent
-  // pair in file order
-  assert.deepEqual(userProfilePairs(FIXTURE.usersLua), [
-    ['a1x_liisa', 'default'],
-    ['a1x_liisa', 'kids'],
-    ['a1x_matti', 'default'],
-    ['b2y_anna', 'default'],
-  ]);
-});
-
-void test('userProfilePairs crafted rows', () => {
-  const text = [
-    'return {',
-    // non-adjacent user=/profile= fields → the bash grep misses them too
-    '  { user="u1", dl="d", profile="p1" },',
-    // two adjacent pairs on one line → two pairs, in order
-    '  { user="u2", profile="p2" } { user="u3", profile="p3" },',
-    // user-side closing quote missing → skipped (", profile=" literal fails)
-    '  { user="u4, profile="p4" },',
-    // profile-side closing quote missing at EOL → pair still extracted
-    '  { user="u5", profile="kids',
-    '}',
-    '',
-  ].join('\n');
-  assert.deepEqual(userProfilePairs(text), [
-    ['u2', 'p2'],
-    ['u3', 'p3'],
-    ['u5', 'kids'],
-  ]);
-});
-
 void test('resolveUser ambiguity', () => {
   const text = `return {
   { user="a1x_sam", profile="default", dl="d", path="/p", sni="s", ecs="10.200.1.1/32", acct="a1x" },
@@ -156,24 +130,6 @@ void test('resolveUser ambiguity', () => {
     r.message,
     'Several users named sam: a1x_sam b2y_sam. Use the full id.',
   );
-});
-
-// ---------- users.lua row lookup (file readers; writers use the store) ----------
-
-void test('profileRowNeedle / firstProfileRowLine', () => {
-  assert.equal(
-    profileRowNeedle('a1x_liisa', 'kids'),
-    'user="a1x_liisa", profile="kids"',
-  );
-  const row = firstProfileRowLine(FIXTURE.usersLua, 'a1x_liisa', 'kids');
-  assert.ok(row !== null);
-  assert.ok(row.includes('dl="d2"'));
-  // first match wins when duplicates exist (grep | head -n1)
-  const dup = `return {\n  { user="u", profile="p", dl="a" },\n  { user="u", profile="p", dl="b" },\n}\n`;
-  assert.ok(firstProfileRowLine(dup, 'u', 'p')?.includes('dl="a"'));
-  // non-adjacent fields are not a match — same as the bash grep
-  const nonAdj = `return {\n  { user="u", dl="d", profile="p" },\n}\n`;
-  assert.equal(firstProfileRowLine(nonAdj, 'u', 'p'), null);
 });
 
 void test('accountRowStats (set-quota.sh:16-17)', () => {
@@ -309,4 +265,167 @@ void test('getUser throws typed errors and propagates db failure', async () => {
   const { runner: fail } = makeRunner({ [PIHOL]: () => ({ code: 3 }) });
   ctx.runner = fail;
   await assert.rejects(getUser(ctx, 'liisa'), ExecError);
+});
+
+// ---------- store readers (roadmap 2 b3-1) ----------
+
+const profRow = (user: string, acct: string) => ({
+  acct,
+  dl: 'd',
+  ecs: '10.200.1.1/32',
+  path: '/p',
+  profile: 'default',
+  sni: 's',
+  statsOff: false,
+  user,
+});
+
+void test('storeProfiles returns profile rows in seq order', () => {
+  const { ctx } = fixtureCtx();
+  assert.deepEqual(
+    storeProfiles(ctx).map((p) => `${p.user}/${p.profile}`),
+    [
+      'a1x_liisa/default',
+      'a1x_liisa/kids',
+      'a1x_matti/default',
+      'b2y_anna/default',
+    ],
+  );
+  assert.deepEqual(
+    storeProfiles(ctx, 'a1x_liisa').map((p) => p.profile),
+    ['default', 'kids'],
+  );
+  // seq order, not id order: b2y seeds before a1x here
+  const { ctx: ctx2 } = makeCtx({});
+  seedStore(
+    ctx2,
+    fixtureRows({
+      profiles: [profRow('b2y_anna', 'b2y'), profRow('a1x_liisa', 'a1x')],
+    }),
+  );
+  assert.deepEqual(
+    storeProfiles(ctx2).map((p) => p.user),
+    ['b2y_anna', 'a1x_liisa'],
+  );
+  // a missing store degrades to an empty set like a missing users.lua
+  const { ctx: ctx3 } = makeCtx({});
+  assert.deepEqual(storeProfiles(ctx3), []);
+  assert.deepEqual(storeProfiles(ctx3, 'a1x_liisa'), []);
+});
+
+void test('storeProfileRow returns the row or null', () => {
+  const { ctx } = fixtureCtx();
+  assert.deepEqual(storeProfileRow(ctx, 'a1x_liisa', 'kids'), {
+    acct: 'a1x',
+    dl: 'd2',
+    ecs: '10.200.1.2/32',
+    path: '/p2',
+    profile: 'kids',
+    sni: 's2.example.com',
+    statsOff: false,
+    user: 'a1x_liisa',
+  });
+  assert.equal(storeProfileRow(ctx, 'a1x_liisa', 'nope'), null);
+  assert.equal(storeProfileRow(ctx, 'ghost', 'default'), null);
+  const { ctx: ctx2 } = makeCtx({});
+  assert.equal(storeProfileRow(ctx2, 'a1x_liisa', 'kids'), null);
+});
+
+void test("storeAccountUsers lists an account's users sorted", () => {
+  const { ctx } = fixtureCtx();
+  assert.deepEqual(storeAccountUsers(ctx, 'a1x'), ['a1x_liisa', 'a1x_matti']);
+  assert.deepEqual(storeAccountUsers(ctx, 'b2y'), ['b2y_anna']);
+  assert.deepEqual(storeAccountUsers(ctx, 'none'), []);
+  const { ctx: ctx2 } = makeCtx({});
+  assert.deepEqual(storeAccountUsers(ctx2, 'a1x'), []);
+  // a user="" row (hand-edited import only) drops like accountUsers' [^"]+
+  const { ctx: ctx3 } = makeCtx({});
+  seedStore(
+    ctx3,
+    fixtureRows({
+      profiles: [{ ...profRow('', 'a1x'), profile: 'default' }],
+    }),
+  );
+  assert.deepEqual(storeAccountUsers(ctx3, 'a1x'), []);
+});
+
+void test('profilePairsOf/storeProfilePairs drop empty fields', () => {
+  // the old userProfilePairs/luaFields greps needed [^"]+ — a row with
+  // user="" or profile="" (only reachable via a hand-edited data-import
+  // file) produced no pair; the store rows themselves still list
+  const { ctx } = makeCtx({});
+  seedStore(
+    ctx,
+    fixtureRows({
+      profiles: [
+        { ...profRow('a1x_liisa', 'a1x'), profile: 'default' },
+        { ...profRow('a1x_liisa', 'a1x'), profile: 'kids' },
+        { ...profRow('a1x_liisa', 'a1x'), profile: '' },
+        { ...profRow('', 'b2y'), profile: 'default' },
+      ],
+    }),
+  );
+  const want: [string, string][] = [
+    ['a1x_liisa', 'default'],
+    ['a1x_liisa', 'kids'],
+  ];
+  assert.deepEqual(profilePairsOf(storeProfiles(ctx)), want);
+  assert.deepEqual(storeProfilePairs(ctx), want);
+  assert.equal(storeProfiles(ctx).length, 4);
+});
+
+void test('requireStoreUser resolves, rejects and reports missing', () => {
+  const { ctx } = fixtureCtx();
+  assert.equal(requireStoreUser(ctx, 'a1x_liisa'), 'a1x_liisa');
+  assert.equal(requireStoreUser(ctx, 'liisa'), 'a1x_liisa');
+  assert.throws(
+    () => requireStoreUser(ctx, 'Liisa'),
+    (err) => {
+      assert.ok(err instanceof NxdError);
+      assert.equal(err.kind, 'invalid');
+      assert.equal(err.message, 'invalid name: Liisa');
+      return true;
+    },
+  );
+  assert.throws(
+    () => requireStoreUser(ctx, 'ghost'),
+    (err) => {
+      assert.ok(err instanceof NxdError);
+      assert.equal(err.kind, 'not-found');
+      assert.equal(err.message, 'user not found: ghost');
+      return true;
+    },
+  );
+  // ambiguity resolves against the users table like resolveUser did
+  const { ctx: ctx2 } = makeCtx({});
+  seedStore(
+    ctx2,
+    fixtureRows({
+      profiles: [profRow('a1x_sam', 'a1x'), profRow('b2y_sam', 'b2y')],
+    }),
+  );
+  assert.throws(
+    () => requireStoreUser(ctx2, 'sam'),
+    (err) => {
+      assert.ok(err instanceof NxdError);
+      assert.equal(err.kind, 'invalid');
+      assert.equal(
+        err.message,
+        'Several users named sam: a1x_sam b2y_sam. Use the full id.',
+      );
+      return true;
+    },
+  );
+  // a missing store reads as no users — resolve passes the name through,
+  // then the existence check reports not-found like the empty file did
+  const { ctx: ctx3 } = makeCtx({});
+  assert.throws(
+    () => requireStoreUser(ctx3, 'ghost'),
+    (err) => {
+      assert.ok(err instanceof NxdError);
+      assert.equal(err.kind, 'not-found');
+      assert.equal(err.message, 'user not found: ghost');
+      return true;
+    },
+  );
 });

@@ -21,7 +21,7 @@ import { parseEnvFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
-import { luaField } from '../users/users.ts';
+import { storeProfileRow } from '../users/users.ts';
 
 // update-profile.sh:26 — fi.nxd.dns.<acct>.<usr>.<prof>
 export const profileId = (acct: string, usr: string, prof: string): string => {
@@ -118,31 +118,26 @@ export const updateProfile = async (
 ): Promise<{ enddate: string }> => {
   // update-profile.sh:2 — . config.env; export DOMAIN
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
-  const usersText = readIfExists(ctx.usersLua) ?? '';
-  // update-profile.sh:17 — grep 'user="USR", profile="PROF"'
-  const row = usersText
-    .split('\n')
-    .find((l) => l.includes(`user="${usr}", profile="${prof}"`));
+  // update-profile.sh:17 — the user+profile row (store since b3-1; the
+  // message keeps naming users.lua, the file the bash grep read)
+  const row = storeProfileRow(ctx, usr, prof);
   // update-profile.sh:18 — note: the message says "user <profile>"
-  if (row === undefined) {
+  if (row === null) {
     throw new NxdError(
       'not-found',
       `user ${prof} not found in ${ctx.usersLua}`,
     );
   }
-  // update-profile.sh:19-20 — grep -oP emits EVERY match joined by \n;
-  // the value class needs no closing quote (runs to the next " or end
-  // of line). Zero matches → the $(…) assignment fails and set -e exits
-  // — the typed form reports the resurrected :21 diagnostic instead.
-  const grepAll = (re: RegExp): string =>
-    [...row.matchAll(re)].map((m) => m[1]).join('\n');
-  const dohPath = grepAll(/path="\/([^"]+)/g);
-  const dl = grepAll(/dl="([^"]+)/g);
+  // update-profile.sh:19-20 — the stored path="/…" loses its leading
+  // slash (:19's \K consumed it); a path without one yields '' like the
+  // grep's zero matches did. dl= is the verbatim field.
+  const dohPath = row.path.startsWith('/') ? row.path.slice(1) : '';
+  const dl = row.dl;
   if (dohPath === '' || dl === '') {
     throw new NxdError('failed', `path or dl missing for ${usr}/${prof}`);
   }
   // update-profile.sh:22-23 — acct defaults to unknown (bash || true)
-  const acct = luaField(row, 'acct') || 'unknown';
+  const acct = row.acct || 'unknown';
   const id = profileId(acct, usr, prof);
   const title = profileTitle(usr, acct, prof);
   const [uuid1, uuid2] = profileUuids(ctx, usr, prof);

@@ -11,8 +11,7 @@ import { deleteAccount } from '../../core/accounts/lifecycle.ts';
 import { validName } from '../../core/pure/validate.ts';
 import { confirm, isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { readIfExists } from '../../core/runtime/fsx.ts';
-import { accountUsers } from '../../core/users/users.ts';
+import { storeAccountUsers } from '../../core/users/users.ts';
 
 const USAGE = 'usage: del-account <account>';
 
@@ -35,7 +34,7 @@ export const main = async (
   if (accountRow(ctx, acct) === null) {
     throw new NxdError('not-found', `unknown account: ${acct}`);
   }
-  const users = accountUsers(readIfExists(ctx.usersLua) ?? '', acct);
+  const users = storeAccountUsers(ctx, acct);
   if (users.length > 0) {
     throw new NxdError(
       'conflict',

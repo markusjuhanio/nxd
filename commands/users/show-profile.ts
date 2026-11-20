@@ -7,8 +7,7 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 import { getProfile } from '../../core/profiles/profiles.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { readIfExists } from '../../core/runtime/fsx.ts';
-import { parseUsersLua, resolveUser } from '../../core/users/users.ts';
+import { resolveStoreUser } from '../../core/users/users.ts';
 
 const USAGE = 'usage: show-profile <user> <profile>';
 
@@ -23,18 +22,12 @@ export const main = async (
   }
   // show-profile.sh:9 — the profile arg is checked AFTER resolve_user, so
   // resolve here first (getProfile resolves again for its own callers)
-  const r = resolveUser(
-    parseUsersLua(readIfExists(ctx.usersLua) ?? ''),
-    usrArg,
-  );
-  if (!r.ok) {
-    throw new NxdError('invalid', r.message);
-  }
+  const usr = resolveStoreUser(ctx, usrArg);
   const prof = args[1];
   if (!prof) {
     throw new NxdError('usage', USAGE);
   }
-  const d = await getProfile(ctx, r.user, prof);
+  const d = await getProfile(ctx, usr, prof);
   io.out.write(`name:      ${d.user}/${d.profile}\n`);
   io.out.write(`DoH URL:   https://${d.domain}${d.dohPath}\n`);
   io.out.write(`DoT name:  ${d.dotName}\n`);

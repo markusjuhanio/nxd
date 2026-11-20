@@ -7,13 +7,8 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { confirm, isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { readIfExists } from '../../core/runtime/fsx.ts';
 import { deleteUser } from '../../core/users/lifecycle.ts';
-import {
-  parseUsersLua,
-  resolveUser,
-  userProfilePairs,
-} from '../../core/users/users.ts';
+import { resolveStoreUser, storeProfilePairs } from '../../core/users/users.ts';
 
 const USAGE = 'usage: del-user <id>';
 
@@ -22,20 +17,15 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  const usersText = readIfExists(ctx.usersLua) ?? '';
   // del-user.sh:6-8 — ${1:?usage}; resolve_user
   const usrArg = args[0] ?? '';
   if (usrArg === '') {
     throw new NxdError('usage', USAGE);
   }
-  const r = resolveUser(parseUsersLua(usersText), usrArg);
-  if (!r.ok) {
-    throw new NxdError('invalid', r.message);
-  }
-  const usr = r.user;
-  // :9-11 — the user's profiles in file order; 'user not found' now
-  // fails on stderr like every other error (was stdout in bash)
-  const profs = userProfilePairs(usersText)
+  const usr = resolveStoreUser(ctx, usrArg);
+  // :9-11 — the user's profiles in seq (file) order; 'user not found'
+  // now fails on stderr like every other error (was stdout in bash)
+  const profs = storeProfilePairs(ctx)
     .filter(([u]) => u === usr)
     .map(([, p]) => p);
   if (profs.length === 0) {

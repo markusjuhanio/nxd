@@ -9,8 +9,7 @@ import { updatedProfileLines } from '../../core/pure/format.ts';
 import { validName } from '../../core/pure/validate.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { readIfExists } from '../../core/runtime/fsx.ts';
-import { parseUsersLua, resolveUser } from '../../core/users/users.ts';
+import { resolveStoreUser } from '../../core/users/users.ts';
 
 const USAGE = 'usage: update-profile <user> <profile>';
 
@@ -25,13 +24,7 @@ export const main = async (
     throw new NxdError('usage', USAGE);
   }
   // update-profile.sh:10-11 — resolve_user <arg> (full id or unique short)
-  const r = resolveUser(
-    parseUsersLua(readIfExists(ctx.usersLua) ?? ''),
-    usrArg,
-  );
-  if (!r.ok) {
-    throw new NxdError('invalid', r.message);
-  }
+  const usr = resolveStoreUser(ctx, usrArg);
   // update-profile.sh:12 — ${2:?…} is checked AFTER resolve_user
   const prof = args[1];
   if (!prof) {
@@ -43,7 +36,7 @@ export const main = async (
   if (!validName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
   }
-  const { enddate } = await updateProfile(ctx, r.user, prof);
+  const { enddate } = await updateProfile(ctx, usr, prof);
   // update-profile.sh:82-83
   for (const line of updatedProfileLines(prof, enddate)) {
     io.out.write(`${line}\n`);

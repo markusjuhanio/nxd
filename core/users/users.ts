@@ -1,17 +1,26 @@
-// core/users/users.ts — users.lua parsing and user-name resolution.
-// Ports the grep -oP 'key="\K[^"]+' field extraction used by every script
-// and resolve-user.inc:5-19 (resolve_user). Rows are the lines containing
-// "user="; fields are the first key="value" match per line — duplicate keys
-// in a hand-edited row collapse to the first value (bash would print all).
+// core/users/users.ts — users.lua parsing, the store's users/profiles
+// readers and user-name resolution. Ports the grep -oP 'key="\K[^"]+'
+// field extraction used by every script and resolve-user.inc:5-19
+// (resolve_user). Rows are the lines containing "user="; fields are the
+// first key="value" match per line — duplicate keys in a hand-edited row
+// collapse to the first value (bash would print all). Since roadmap 2
+// b3-1 the read side queries the store (storeProfiles & co below); the
+// generated users.lua stays the dnsdist input only.
 import type { Profile } from '../pure/model.ts';
 import type { ServerContext } from '../runtime/context.ts';
+import type { ProfileRow } from '../store/import.ts';
 
-import { limitValue, parseLimitsLua } from '../dnsdist/limits.ts';
+import { limitValue, storeLimits } from '../dnsdist/limits.ts';
 import { clientGroups } from '../pihole/db.ts';
 import { cmpStr } from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { readIfExists } from '../runtime/fsx.ts';
-import { listUserRows, readStore } from '../store/db.ts';
+import {
+  getProfileRow,
+  getUserRow,
+  listProfileRows,
+  listUserRows,
+  readStore,
+} from '../store/db.ts';
 
 // The get() helper of the bash scripts: first key="value" on one line.
 export const luaField = (line: string, key: string): string => {
@@ -77,22 +86,6 @@ export const accountUsers = (text: string, acct: string): string[] => {
   ].sort(cmpStr);
 };
 
-// update-all-profiles.sh:4-5 — grep -oP 'user="\K[^"]+", profile="[^"]+'
-// per line, pairs in file order: the user-side closing quote is required
-// (it sits inside the literal `", profile="`), the profile-side one is NOT
-// (the profile value runs to the next quote or end of line). NOT
-// parseUsersLua, whose per-field parse would also accept non-adjacent
-// field order the bash grep misses.
-export const userProfilePairs = (text: string): [string, string][] => {
-  const pairs: [string, string][] = [];
-  for (const line of text.split('\n')) {
-    for (const m of line.matchAll(/user="([^"]+)", profile="([^"]+)/g)) {
-      pairs.push([m[1], m[2]]);
-    }
-  }
-  return pairs;
-};
-
 export type ResolveUserResult =
   { message: string; ok: false } | { ok: true; user: string };
 
@@ -155,6 +148,76 @@ export const resolveStoreUser = (ctx: ServerContext, arg: string): string => {
   return r.user;
 };
 
+// ---------- store readers (roadmap 2 b3-1) ----------
+// The users/profiles read side queries the store's profiles/users tables
+// instead of parsing the generated users.lua; a missing store degrades
+// to an empty set like a missing file did, and seq order keeps the old
+// file order.
+
+// listProfileRows over ctx.dataDb — all profile rows in seq (file)
+// order, or one user's when user is given.
+export const storeProfiles = (
+  ctx: ServerContext,
+  user?: string,
+): ProfileRow[] => {
+  return readStore(ctx.dataDb, (db) => listProfileRows(db, user)) ?? [];
+};
+
+// getProfileRow over ctx.dataDb — null when the store or the row is
+// missing (the old firstProfileRowLine miss).
+export const storeProfileRow = (
+  ctx: ServerContext,
+  usr: string,
+  prof: string,
+): ProfileRow | null => {
+  return readStore(ctx.dataDb, (db) => getProfileRow(db, usr, prof)) ?? null;
+};
+
+// userProfilePairs over store rows — (user, profile) pairs in seq
+// order with BOTH fields non-empty: the old grep's [^"]+ dropped a row
+// whose user=/profile= was "", reachable only through a hand-edited
+// data-import file (the writers validate non-empty, canonical stores
+// never carry it).
+export const profilePairsOf = (
+  rows: readonly ProfileRow[],
+): [string, string][] => {
+  return rows
+    .filter((p) => p.user !== '' && p.profile !== '')
+    .map((p): [string, string] => [p.user, p.profile]);
+};
+
+// profilePairsOf over ctx.dataDb — the store form of the deleted
+// userProfilePairs text helper.
+export const storeProfilePairs = (ctx: ServerContext): [string, string][] => {
+  return profilePairsOf(storeProfiles(ctx));
+};
+
+// accountUsers over the users table — the account's users in id order
+// (ORDER BY user is byte order, the cmpStr sort accountUsers ran); a
+// user="" row drops like the old luaFields [^"]+ did (import-only).
+export const storeAccountUsers = (
+  ctx: ServerContext,
+  acct: string,
+): string[] => {
+  return (readStore(ctx.dataDb, listUserRows) ?? [])
+    .filter((r) => r.acct === acct && r.user !== '')
+    .map((r) => r.user);
+};
+
+// requireUser over the store — resolveStoreUser + the users-table
+// existence check its callers pair it with: an invalid or ambiguous
+// name throws 'invalid', a resolved name with no users row throws
+// 'not-found'. Returns the resolved user id.
+export const requireStoreUser = (ctx: ServerContext, arg: string): string => {
+  const usr = resolveStoreUser(ctx, arg);
+  const exists =
+    readStore(ctx.dataDb, (db) => getUserRow(db, usr) !== null) ?? false;
+  if (!exists) {
+    throw new NxdError('not-found', `user not found: ${usr}`);
+  }
+  return usr;
+};
+
 // check-extra.inc:1 / check-details.sh:3 / live.sh:6 — grep -oE
 // '/dns-[0-9a-f]+' over users.lua: every DoH path token (with its leading
 // slash) in file order, duplicates kept (grep prints every match).
@@ -170,27 +233,11 @@ export const firstDohPath = (text: string): string | null => {
   return m?.[1] ?? null;
 };
 
-// ---------- users.lua row lookup ----------
-// The `ROWRE="user=\"$USR\", profile=\"$PROF\""` adjacency the bash scripts
-// grep on (del-profile.sh:14). The writers' row surgery moved to
-// the SQLite store in roadmap 2 b2-3 — what remains serves file readers.
-
-export const profileRowNeedle = (usr: string, prof: string): string =>
-  `user="${usr}", profile="${prof}"`;
-
-// grep "$ROWRE" | head -n1 — the first line containing the needle.
-export const firstProfileRowLine = (
-  text: string,
-  usr: string,
-  prof: string,
-): string | null => {
-  const needle = profileRowNeedle(usr, prof);
-  return text.split('\n').find((l) => l.includes(needle)) ?? null;
-};
-
 // ---------- typed read functions (core/commands split, step 1) ----------
 // The show-* commands' data as plain objects: no io, no exit codes;
 // failures are NxdError/ExecError (docs/plans/decisions/2026-11-17-core-commands.md).
+// Since roadmap 2 b3-1 the data comes from the store's profiles table +
+// limits table (the generated users.lua/limits.lua are dnsdist inputs).
 
 export interface ListedRow {
   account: string;
@@ -201,11 +248,12 @@ export interface ListedRow {
   userLimit: string | undefined;
 }
 
-// show-users.sh's data: every users.lua record with the @account shared
-// limit and the per-user limit resolved from limits.lua, in file order.
+// show-users.sh's data: every profile row with the @account shared
+// limit and the per-user limit resolved from the limits table, in seq
+// (file) order.
 export const listUsers = (ctx: ServerContext): ListedRow[] => {
-  const limits = parseLimitsLua(readIfExists(ctx.limitsLua) ?? '');
-  return parseUsersLua(readIfExists(ctx.usersLua) ?? '').map((p) => ({
+  const limits = storeLimits(ctx);
+  return storeProfiles(ctx).map((p) => ({
     account: p.acct,
     accountLimit: limitValue(limits, `@${p.acct}`),
     ecs: p.ecs,
@@ -228,31 +276,30 @@ export interface UserDetails {
 }
 
 // show-user.sh's data: the resolved user's account (first acct= across
-// its user="…" lines), the two limits and one row per profile with the
+// its profile rows), the two limits and one row per profile with the
 // Pi-hole group of the row's ECS ip ('Default' when the db returns '').
 // Strict: a failed group query throws (who-ecs got the same at step 0).
 export const getUser = async (
   ctx: ServerContext,
   arg: string,
 ): Promise<UserDetails> => {
-  const text = readIfExists(ctx.usersLua) ?? '';
-  const usr = requireUser(text, arg);
-  const rows = text.split('\n').filter((l) => l.includes(`user="${usr}"`));
-  const limits = parseLimitsLua(readIfExists(ctx.limitsLua) ?? '');
+  const usr = requireStoreUser(ctx, arg);
+  const rows = storeProfiles(ctx, usr);
+  const limits = storeLimits(ctx);
   const profiles: UserDetails['profiles'] = [];
-  for (const row of rows) {
-    const ecs = luaField(row, 'ecs');
+  for (const p of rows) {
+    const ecs = p.ecs;
     // show-user.sh:18 — ${ECS%/32}: strip one trailing /32
     const ip = ecs.endsWith('/32') ? ecs.slice(0, -3) : ecs;
     const grp = await clientGroups(ctx, ip, { strict: true });
     profiles.push({
       ecs,
       group: grp === '' ? 'Default' : grp,
-      profile: luaField(row, 'profile'),
+      profile: p.profile,
     });
   }
   // show-user.sh:12 — first acct= across the rows (head -n1)
-  const account = rows.flatMap((l) => luaFields(l, 'acct'))[0] ?? '';
+  const account = rows[0]?.acct ?? '';
   return {
     account,
     accountLimit: limitValue(limits, `@${account}`),
