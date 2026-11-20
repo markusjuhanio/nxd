@@ -53,7 +53,7 @@ Implementation tasks, each its own Planned task:
 - Control plane, one machine: SQLite is the only source of truth; commands and later the API write only there. A list fetcher and generator produce a versioned publish bundle (`blocklist.cdb`, `users.cdb`, small config files).
 - DNS nodes 1..N — dnsdist + unbound, read-only: pull the bundle over WireGuard, switch to it atomically, report their version; `check` shows nodes that lag.
 - Pi-hole removed. Blocklists live in `blocklist.cdb`, one category per domain: `threat:` blocked and the hit logged, `ads:` blocked, nothing logged. Users (DoH path or DoT name → user record) and their own domains live in `users.cdb` — one lookup mechanism. SQLite keeps only list URL, category and update status, not blocklist contents.
-- Dropping Pi-hole also drops the ECS address mapping: ~14,200 users over the lifetime (numbers never reused), 254 profiles per user.
+- Dropping Pi-hole also drops the ECS address mapping: 8,382 users (33 × 254) over the lifetime (numbers never reused), 254 profiles per user.
 - dnsdist from the start: native rules where possible (CDB lookups run without the Lua lock), per-thread Lua (FFI) for the rest (DoH path, rate limits, counters). The per-query Lua is rewritten anyway when blocking moves off Pi-hole; no per-thread copies of large tables.
 - Home = both roles on one machine, same design.
 - Debugging: `debug-user` logs the block reason (threat, ads, own); `why` reads the same CDB files dnsdist uses instead of the Pi-hole API/database, so its answer cannot differ; new `inspect` command shows one user's record from `users.cdb`.
