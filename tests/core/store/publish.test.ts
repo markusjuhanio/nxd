@@ -10,6 +10,7 @@ import {
   readFileSync,
   statSync,
   unlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -32,7 +33,12 @@ import {
   parseLimitRows,
   parseProfileRows,
 } from '../../../core/store/import.ts';
-import { publishStoreFiles, writeStore } from '../../../core/store/publish.ts';
+import {
+  publishStoreFiles,
+  renderedStoreFiles,
+  storeFileDiffs,
+  writeStore,
+} from '../../../core/store/publish.ts';
 import {
   FIXTURE,
   fixtureCtx,
@@ -68,6 +74,30 @@ const fixtureFiles = {
   limitsLua: FIXTURE.limitsSortedLua,
   usersLua: FIXTURE.usersLua,
 };
+
+void test('renderedStoreFiles returns the store render or null', () => {
+  // missing store → null — the read never creates the database
+  const { ctx: empty } = makeCtx({});
+  assert.equal(renderedStoreFiles(empty), null);
+  // seeded → the three texts the store would publish
+  const { ctx } = fixtureCtx(fixtureFiles);
+  const r = renderedStoreFiles(ctx);
+  assert.ok(r !== null);
+  assert.equal(r.usersLua, readFileSync(ctx.usersLua, 'utf8'));
+  assert.equal(r.limitsLua, readFileSync(ctx.limitsLua, 'utf8'));
+  assert.equal(r.debugLua, readFileSync(ctx.debugLua, 'utf8'));
+});
+
+void test('storeFileDiffs names the drifted files', () => {
+  const { ctx } = fixtureCtx(fixtureFiles);
+  const r = renderedStoreFiles(ctx);
+  assert.ok(r !== null);
+  assert.deepEqual(storeFileDiffs(ctx, r), []);
+  // a byte change and a missing file both count — publish order
+  writeFileSync(ctx.debugLua, `${readFileSync(ctx.debugLua, 'utf8')}-- x\n`);
+  unlinkSync(ctx.limitsLua);
+  assert.deepEqual(storeFileDiffs(ctx, r), ['limits.lua', 'debug.lua']);
+});
 
 void test('identical files are reported and left untouched', async () => {
   const ctx = ctxWithRunner(fixtureFiles);

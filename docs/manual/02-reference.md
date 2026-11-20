@@ -454,7 +454,7 @@ Palvelu on rakennettu niin, ettei yksi pettävä kohta avaa kaikkea.
 
 ### Tiedostovalvonta ja ylläpitolokit
 
-`file-check` (tunneittain) vertaa valvottujen kansioiden tiedostojen tarkistussummia tallennettuun vertailukohtaan. Muutos kirjataan tiedostoon `files.log`, ja `check` näyttää `CHECK files`, kunnes muutos hyväksytään komennolla `file-check accept`. Samaan aikaan `rsyslog` kirjoittaa SSH-, sudo- ja kirjautumistapahtumat suoraan tiedostoon `auth.log`. Kolmas loki, `data.log`, kirjaa jokaisen SQLite-tietokantaan tehdyn data-muutoksen yhdeksi riviksi: aika, tekijä (sudo-käyttäjä) ja mitä tehtiin — esimerkiksi `rate-limit @a1x 200` tai `data-import apply`. Yhdessä ne kertovat, mikä muuttui (`files.log`, `data.log`) ja kuka sen teki (sudo-rivit `auth.log`issa, tekijä `data.log`issa).
+`file-check` (tunneittain) vertaa valvottujen kansioiden tiedostojen tarkistussummia tallennettuun vertailukohtaan — tietokannasta generoituja `data/users.lua`/`limits.lua`/`debug.lua`-tiedostoja lukuun ottamatta, koska `check` vertaa ne tietokantaan suoraan (`lua-drift`). Muutos kirjataan tiedostoon `files.log`, ja `check` näyttää `CHECK files`, kunnes muutos hyväksytään komennolla `file-check accept`. Samaan aikaan `rsyslog` kirjoittaa SSH-, sudo- ja kirjautumistapahtumat suoraan tiedostoon `auth.log`. Kolmas loki, `data.log`, kirjaa jokaisen SQLite-tietokantaan tehdyn data-muutoksen yhdeksi riviksi: aika, tekijä (sudo-käyttäjä) ja mitä tehtiin — esimerkiksi `rate-limit @a1x 200` tai `data-import apply`. Yhdessä ne kertovat, mikä muuttui (`files.log`, `data.log`) ja kuka sen teki (sudo-rivit `auth.log`issa, tekijä `data.log`issa).
 
 Lokit ovat kansiossa `/var/lib/admin-audit/` (vain root), kiertyvät päivittäin ja säilyvät palvelimella 23 vrk ja varmuuskopioissa 7 vrk lisää (yhteensä noin 30 vrk). Koska ne kulkevat varmuuskopioiden mukana pois koneelta, murtautuja ei voi poistaa kaikkia jälkiä. Sudo kirjaa koko komentorivin, joten salasanoja tai tokeneita ei anneta komentojen argumentteina.
 
@@ -637,7 +637,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `update-caddy [--build-only]` | Caddyn rakennus ja vaihto |
 | `build-public-page [user]`, `public-page on\|off` | julkinen sivu |
 | `commands` | komentolista |
-| `data-import [apply]` | data-tiedostot SQLite-tietokantaan `/var/lib/nxd/data.sqlite`; generoidut `.lua`-tiedostot dnsdistille — ilman `apply` vain vertailu (ei kirjoita mitään) |
+| `data-import [apply\|republish]` | data-tiedostot SQLite-tietokantaan `/var/lib/nxd/data.sqlite`; generoidut `.lua`-tiedostot dnsdistille — ilman `apply` vain vertailu (ei kirjoita mitään); `republish` kirjoittaa `.lua`-tiedostot tietokannasta (`lua-drift`-varoituksen korjaus) |
 | `deploy [status\|dry-run\|<commit>]` | repon muutosten käyttöönotto palvelimelle (ks. Repo ja deploy) |
 
 Suoraan ajettavat skriptit: `sudo /opt/nxd/commands/system/ovh-dyn.ts` (DynHost heti) ja `sudo /opt/nxd/commands/system/safesearch-update.ts` (SafeSearch-IP:t heti).

@@ -79,6 +79,7 @@ Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuu
 | `lists` | estolistat (gravity) päivitetty yli 12 h sitten tai aikaa ei saada; `check` ja `details` näyttävät rivin `Lists` (ikä ja nimien määrä) |
 | `reboot` | päivitys (yleensä ydin) odottaa uudelleenkäynnistystä (`/var/run/reboot-required`); `Uptime`-rivillä `REBOOT needed`. Kone ei käynnisty itse (`Automatic-Reboot` ei käytössä), joten aja `sudo reboot` sopivana hetkenä ja sen jälkeen `check` |
 | `files` | valvottu tiedosto muuttui (`file-check accept` hyväksyy) |
+| `lua-drift` | jokin tietokannasta generoiduista `data/*.lua`-tiedostoista eroaa tietokannan tuottamasta versiosta; `sudo data-import republish` kirjoittaa tiedostot uudelleen tietokannasta — tutki ensin, miten tiedosto muuttui |
 | `admin-log` | rsyslog ei ole käynnissä; `Admin log`-rivi näyttää tilan. Korjaus: `sudo systemctl restart rsyslog`; toistuessa `journalctl -u rsyslog` |
 | `dnsdist-out` | dnsdist yritti yhteyttä ulos: tutkitaan aina |
 | `profile-old` | iOS-profiilit yli 9 vrk vanhoja |

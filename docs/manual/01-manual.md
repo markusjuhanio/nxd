@@ -194,7 +194,7 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 | `public-page on\|off` | julkaisee julkisen sivun tai poistaa sen näkyvistä |
 | `sudo backup-infra` | käsin otettava varmuuskopio kotikansioon, salattu salasanalla (gpg) |
 | `commands` | listaa kaikki komennot |
-| `data-import [apply]` | tuo data-tiedostot SQLite-tietokantaan ja generoi dnsdistin `.lua`-tiedostot uudelleen (ilman `apply` vain vertailu) |
+| `data-import [apply\|republish]` | tuo data-tiedostot SQLite-tietokantaan ja generoi dnsdistin `.lua`-tiedostot uudelleen (ilman `apply` vain vertailu; `republish` kirjoittaa `.lua`-tiedostot tietokannasta) |
 
 ### Valvonta
 
@@ -248,7 +248,7 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 
 ### file-check
 
-- `file-check` vertaa valvottujen tiedostojen tarkistussummia (sha256) hyväksyttyyn tilaan (`/var/lib/admin-audit/files.base`) ja näyttää lisätyt, muuttuneet ja poistetut tiedostot. Muutokset kirjataan tiedostoon `files.log`.
+- `file-check` vertaa valvottujen tiedostojen tarkistussummia (sha256) hyväksyttyyn tilaan (`/var/lib/admin-audit/files.base`) ja näyttää lisätyt, muuttuneet ja poistetut tiedostot. Muutokset kirjataan tiedostoon `files.log`. Tietokannasta generoidut `data/users.lua`, `data/limits.lua` ja `data/debug.lua` eivät ole mukana — `check` varmistaa ne tietokantaa vastaan (`lua-drift`-varoitus); `data/safesearch.lua` sen sijaan pysyy valvottuna.
 - `file-check accept` hyväksyy nykytilan. Aja se vasta, kun olet katsonut muutokset. Työnkulku: `deploy` → `file-check` → `file-check accept` → `check`.
 
 ### collect-evidence.mts

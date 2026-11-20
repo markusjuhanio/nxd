@@ -23,6 +23,7 @@ import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
+import { renderedStoreFiles, storeFileDiffs } from '../store/publish.ts';
 import { checkUpdates } from '../system/update-check.ts';
 import { dohTokens, firstDohPath } from '../users/users.ts';
 import { checkFiles } from './files.ts';
@@ -126,7 +127,10 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     `wildcard_.${domain}`,
     `wildcard_.${domain}.crt`,
   );
-  const usersText = readIfExists(ctx.usersLua) ?? '';
+  // the store renders the exact users.lua text — every scan below reads
+  // what the store would write, and drift vs the files is checked later
+  const rendered = renderedStoreFiles(ctx);
+  const usersText = rendered?.usersLua ?? '';
   const nowMs = ctx.nowMs ?? Date.now();
   const nowSec = Math.floor(nowMs / 1000);
   const selfPids = ownPidChain();
@@ -393,6 +397,12 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   );
   if (filesStatus !== 'OK') {
     warn.push('files');
+  }
+  // the generated data files are outside file-check's watch set — a
+  // mismatch vs the store render is drift (fix: data-import republish);
+  // a missing store is nothing to verify against, not a warn
+  if (rendered !== null && storeFileDiffs(ctx, rendered).length > 0) {
+    warn.push('lua-drift');
   }
 
   // check-all.sh:85-112 — the admin status files

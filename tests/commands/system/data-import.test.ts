@@ -4,23 +4,33 @@
 // store itself since roadmap 2 b2-2 — apply never re-imports
 // accounts.lua and preserves store-only rows.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/system/data-import.ts';
+import { bin } from '../../../core/runtime/bin.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   insertAccountRow,
   loadStoreRows,
   openStore,
 } from '../../../core/store/db.ts';
+import { renderStoreFiles } from '../../../core/store/render.ts';
 import {
   dropStore,
   errText,
   FIXTURE,
   fixtureCtx,
+  installHandler,
   makeIo,
+  makeRunner,
   outText,
 } from '../../helpers.ts';
 
@@ -133,15 +143,96 @@ void test('apply on canonical files reports identical and still writes the db', 
   assert.ok(existsSync(ctx.dataDb));
 });
 
+void test('republish regenerates the files from the store', async () => {
+  const { ctx } = fixtureCtx(CANONICAL);
+  // drift the file so it would no longer even parse — republish never
+  // parses the .lua files, so it is the fix for this exact case
+  writeFileSync(ctx.debugLua, `${readFileSync(ctx.debugLua, 'utf8')}-- x\n`);
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['republish'], io), 0);
+  const text = outText(out);
+  assert.ok(text.includes('users.lua: identical\n'));
+  assert.ok(text.includes('limits.lua: identical\n'));
+  assert.ok(text.includes('debug.lua: written\n'));
+  assert.equal(readFileSync(ctx.debugLua, 'utf8'), FIXTURE.debugLua);
+  assert.equal(errText(err), '');
+  // audited like a store write — one data.log line
+  const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
+  assert.match(log, / data-import republish\n$/);
+});
+
+void test('republish without a store errors instead of creating an empty db', async () => {
+  const { ctx } = fixtureCtx(CANONICAL);
+  dropStore(ctx);
+  const { err, io } = makeIo();
+  assert.equal(await runMain(main, ctx, ['republish'], io), 1);
+  assert.ok(errText(err).includes(`data store missing: ${ctx.dataDb}`));
+  // openStore never ran — no empty database left behind
+  assert.equal(existsSync(ctx.dataDb), false);
+});
+
+void test('republish on an empty store refuses to wipe the files', async () => {
+  const { ctx } = fixtureCtx(CANONICAL);
+  dropStore(ctx);
+  // a valid but empty db — what a crashed openStore leaves behind
+  const db = openStore(ctx.dataDb);
+  db.close();
+  const { err, io } = makeIo();
+  assert.equal(await runMain(main, ctx, ['republish'], io), 1);
+  assert.ok(errText(err).includes(`data store is empty: ${ctx.dataDb}`));
+  // the populated files survived
+  assert.equal(readFileSync(ctx.usersLua, 'utf8'), FIXTURE.usersLua);
+  assert.equal(readFileSync(ctx.limitsLua, 'utf8'), FIXTURE.limitsSortedLua);
+  assert.equal(readFileSync(ctx.debugLua, 'utf8'), FIXTURE.debugLua);
+});
+
+void test('republish on a legitimately emptied store is a no-op', async () => {
+  const { ctx } = fixtureCtx(CANONICAL);
+  dropStore(ctx);
+  const db = openStore(ctx.dataDb);
+  const rendered = renderStoreFiles(loadStoreRows(db));
+  db.close();
+  // a store emptied by deletes republishes the same empty renders —
+  // the files already hold them, so there is nothing to lose
+  writeFileSync(ctx.usersLua, rendered.usersLua);
+  writeFileSync(ctx.limitsLua, rendered.limitsLua);
+  writeFileSync(ctx.debugLua, rendered.debugLua);
+  const { io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['republish'], io), 0);
+  assert.match(
+    outText(out),
+    /users\.lua: identical\nlimits\.lua: identical\ndebug\.lua: identical\n/,
+  );
+});
+
+void test('republish on an empty store creates missing files', async () => {
+  const { ctx } = fixtureCtx(CANONICAL);
+  // installAs runs for the 'created' path — mock install like publish.test
+  const { runner } = makeRunner({ [bin.install]: installHandler });
+  ctx.runner = runner;
+  dropStore(ctx);
+  const db = openStore(ctx.dataDb);
+  db.close();
+  for (const p of [ctx.debugLua, ctx.limitsLua, ctx.usersLua]) {
+    rmSync(p);
+  }
+  const { io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['republish'], io), 0);
+  assert.match(
+    outText(out),
+    /users\.lua: created\nlimits\.lua: created\ndebug\.lua: created\n/,
+  );
+});
+
 void test('bad args and malformed files are errors', async () => {
   const { ctx } = fixtureCtx(CANONICAL);
   dropStore(ctx);
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, ['bogus'], io), 1);
-  assert.equal(errText(err), 'usage: data-import [apply]\n');
+  assert.equal(errText(err), 'usage: data-import [apply|republish]\n');
   const { err: err2, io: io2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['apply', 'x'], io2), 1);
-  assert.equal(errText(err2), 'usage: data-import [apply]\n');
+  assert.equal(errText(err2), 'usage: data-import [apply|republish]\n');
   // a non-canonical users.lua stops the import naming the line
   writeFileSync(ctx.usersLua, 'return {\n  junk\n}\n');
   const { err: err3, io: io3, out: out3 } = makeIo();

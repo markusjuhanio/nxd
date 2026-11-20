@@ -194,15 +194,24 @@ export const findHandler = (
   const printfFmt = opt('-printf');
   const print0 = flags.includes('-print0');
   const del = flags.includes('-delete');
-  const nameRe =
-    name === undefined
-      ? null
-      : new RegExp(
-          `^${name
-            .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-            .replace(/\*/g, '.*')
-            .replace(/\?/g, '.')}$`,
-        );
+  const glob = (pat: string): RegExp => {
+    return new RegExp(
+      `^${pat
+        .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+        .replace(/\*/g, '.*')
+        .replace(/\?/g, '.')}$`,
+    );
+  };
+  const nameRe = name === undefined ? null : glob(name);
+  // '! -path <p>' pairs — full-path glob exclusions (file-check's
+  // store-generated data files); a bare -path is not used
+  const excludedPathRes: RegExp[] = [];
+  for (let i = 0; i + 2 < flags.length; i++) {
+    if (flags[i] === '!' && flags[i + 1] === '-path') {
+      excludedPathRes.push(glob(flags[i + 2] ?? ''));
+      i += 2;
+    }
+  }
   const mminCut =
     mmin !== undefined && mmin.startsWith('+')
       ? Date.now() - Number(mmin.slice(1)) * 60000
@@ -214,6 +223,9 @@ export const findHandler = (
   const out: string[] = [];
   let failed = false;
   const match = (path: string, st: Stats): boolean => {
+    if (excludedPathRes.some((re) => re.test(path))) {
+      return false;
+    }
     if (type === 'f' && !st.isFile()) {
       return false;
     }

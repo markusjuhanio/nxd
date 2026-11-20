@@ -15,6 +15,7 @@ import { localYmdHms } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { run, stream } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
+import { renderedStoreFiles } from '../store/publish.ts';
 import { dohTokens } from '../users/users.ts';
 
 const ESC = '\u001b';
@@ -60,7 +61,9 @@ export const liveEvents = async (
   emit: (line: string) => void,
 ): Promise<void> => {
   const ivSec = Number(interval);
-  const usersText = readIfExists(ctx.usersLua) ?? '';
+  // DoH tokens from the store's users.lua render (a missing store
+  // degrades to no tokens like a missing file did)
+  const usersText = renderedStoreFiles(ctx)?.usersLua ?? '';
   const dohre = new RegExp(dohTokens(usersText).join('|'));
   const tagger = await makeIpTagger(ctx);
 

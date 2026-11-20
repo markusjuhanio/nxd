@@ -107,8 +107,8 @@ SYSTEM
    sync the repo to the server (status: differences, dry-run: preview, commit: roll back)
  commands
    this list
- data-import [apply]
-   import the data files into sqlite (dry run unless apply)
+ data-import [apply|republish]
+   import the data files into sqlite; republish regenerates them
 `;
   assert.equal(LIST, expected);
 });

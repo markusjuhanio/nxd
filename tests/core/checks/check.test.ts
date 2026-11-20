@@ -7,12 +7,22 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { getCheck } from '../../../core/checks/check.ts';
-import { bin, FIXTURE_NOW, fixtureCtx, makeRunner } from '../../helpers.ts';
+import {
+  bin,
+  dropStore,
+  FIXTURE,
+  FIXTURE_NOW,
+  fixtureCtx,
+  makeRunner,
+} from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
+// drift-clean state: the render sorts limits.lua, so only the sorted
+// fixture text matches the store's output byte-for-byte
+const CLEAN = { limitsLua: FIXTURE.limitsSortedLua };
 
 void test('getCheck degraded run → typed data', async () => {
-  const { ctx } = fixtureCtx();
+  const { ctx } = fixtureCtx(CLEAN);
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
     [bin.journalctl]: () => ({ stdout: '' }),
@@ -67,7 +77,7 @@ void test('getCheck degraded run → typed data', async () => {
 // file adds one 'teleporter' warn next to the backup warns
 void test('getCheck teleporter-missing flags → teleporter warn', async () => {
   const mk = () => {
-    const { ctx } = fixtureCtx();
+    const { ctx } = fixtureCtx(CLEAN);
     mkdirSync(ctx.adminAuditDir, { recursive: true });
     const { runner } = makeRunner({
       '*': () => ({ stdout: '' }),
@@ -96,4 +106,43 @@ void test('getCheck teleporter-missing flags → teleporter warn', async () => {
   const d2 = await getCheck(c2);
   assert.equal(d2.manualBackup?.teleporterMissing, true);
   assert.ok(d2.warn.includes('teleporter'));
+});
+
+// roadmap 2 b3-3 — the generated data files are verified against the
+// store render; a byte mismatch is the lua-drift warn (the sorted
+// limits fixture keeps the clean case drift-free so the flag is
+// attributable to the corruption)
+void test('getCheck generated-file drift → lua-drift warn', async () => {
+  const { ctx } = fixtureCtx(CLEAN);
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  const clean = await getCheck(ctx);
+  assert.ok(!clean.warn.includes('lua-drift'));
+  // append a Lua comment — still a valid file, but not what the store
+  // renders
+  writeFileSync(ctx.debugLua, `${readFileSync(ctx.debugLua, 'utf8')}-- x\n`);
+  const drifted = await getCheck(ctx);
+  assert.ok(drifted.warn.includes('lua-drift'));
+  // the counts come from the store render, not the file — unchanged
+  assert.deepEqual(drifted.counts, { accounts: 2, profiles: 4, users: 3 });
+});
+
+// a missing store is nothing to verify against — no lua-drift warn and
+// the readers degrade to empty like a missing file did (b3 rule)
+void test('getCheck missing store → no lua-drift, degraded counts', async () => {
+  const { ctx } = fixtureCtx(CLEAN);
+  dropStore(ctx);
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  const d = await getCheck(ctx);
+  assert.ok(!d.warn.includes('lua-drift'));
+  assert.deepEqual(d.counts, { accounts: 0, profiles: 0, users: 0 });
 });

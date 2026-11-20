@@ -9,6 +9,9 @@
 // 2b2): BEGIN IMMEDIATE transaction → commit → data.log audit line →
 // scoped publish → close. The audit line lands even when the publish
 // fails, so a committed write is never untracked.
+// renderedStoreFiles/storeFileDiffs are the read side of the same
+// generated-file set: what the store would write and which files
+// differ — the drift `check` warns on (roadmap 2 b3-3).
 import type { DatabaseSync } from 'node:sqlite';
 
 import { randomBytes } from 'node:crypto';
@@ -16,15 +19,17 @@ import { writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
+import type { RenderedFiles } from './render.ts';
 
 import { installAs } from '../dnsdist/dnsdist.ts';
 import { atomicRewrite, readIfExists } from '../runtime/fsx.ts';
 import { appendDataAudit } from './audit.ts';
-import { loadStoreRows, openStore, withStore } from './db.ts';
-import { renderChecked } from './render.ts';
+import { loadStoreRows, openStore, readStore, withStore } from './db.ts';
+import { renderChecked, renderStoreFiles } from './render.ts';
 
 // The dnsdist-facing generated files a publish can be scoped to; the
-// mapping table→file lives in the targets list below (Repo checklist).
+// mapping table→file lives in the targets list below (Repo checklist —
+// snapshot()'s ! -path exclusions and data-import's file list share it).
 export type PublishFile = 'debug.lua' | 'limits.lua' | 'users.lua';
 
 export interface PublishedFile {
@@ -32,17 +37,45 @@ export interface PublishedFile {
   status: 'created' | 'identical' | 'written';
 }
 
+// file name ↔ ctx path ↔ rendered text — the set of store-generated
+// data files, in publish order.
+export const generatedTargets = (
+  ctx: ServerContext,
+  rendered: RenderedFiles,
+): { file: PublishFile; path: string; text: string }[] => [
+  { file: 'users.lua', path: ctx.usersLua, text: rendered.usersLua },
+  { file: 'limits.lua', path: ctx.limitsLua, text: rendered.limitsLua },
+  { file: 'debug.lua', path: ctx.debugLua, text: rendered.debugLua },
+];
+
+// The file texts the store would publish right now; null when the
+// store is missing (readStore's missing-file = missing-store rule, so
+// readers degrade to empty like a missing Lua file did). Pure render —
+// no renderChecked validation: `check` reports drift, never fails on it.
+export const renderedStoreFiles = (
+  ctx: ServerContext,
+): RenderedFiles | null => {
+  return readStore(ctx.dataDb, (db) => renderStoreFiles(loadStoreRows(db)));
+};
+
+// The generated files whose bytes differ from what the store would
+// write (missing counts as a diff) — check's lua-drift input.
+export const storeFileDiffs = (
+  ctx: ServerContext,
+  rendered: RenderedFiles,
+): PublishFile[] => {
+  return generatedTargets(ctx, rendered)
+    .filter((t) => readIfExists(t.path) !== t.text)
+    .map((t) => t.file);
+};
+
 export const publishStoreFiles = async (
   ctx: ServerContext,
   db: DatabaseSync,
   opts?: { files?: readonly PublishFile[] },
 ): Promise<PublishedFile[]> => {
   const rendered = renderChecked(loadStoreRows(db));
-  const all: { file: PublishFile; path: string; text: string }[] = [
-    { file: 'users.lua', path: ctx.usersLua, text: rendered.usersLua },
-    { file: 'limits.lua', path: ctx.limitsLua, text: rendered.limitsLua },
-    { file: 'debug.lua', path: ctx.debugLua, text: rendered.debugLua },
-  ];
+  const all = generatedTargets(ctx, rendered);
   const wanted = opts?.files;
   const targets =
     wanted === undefined ? all : all.filter((t) => wanted.includes(t.file));

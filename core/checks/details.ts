@@ -19,6 +19,7 @@ import { awkNum, countList, fmtF } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
+import { renderedStoreFiles } from '../store/publish.ts';
 import { dohTokens } from '../users/users.ts';
 import { checkFiles } from './files.ts';
 import { gravityStatus } from './gravity.ts';
@@ -131,7 +132,9 @@ export interface DetailsData {
 }
 
 export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
-  const usersText = readIfExists(ctx.usersLua) ?? '';
+  // DoH tokens from the store's users.lua render — the store is the
+  // authority; a missing store degrades to no tokens like a missing file
+  const usersText = renderedStoreFiles(ctx)?.usersLua ?? '';
   const nowMs = ctx.nowMs ?? Date.now();
   const nowSec = Math.floor(nowMs / 1000);
   const since = checkSince(ctx, nowSec);

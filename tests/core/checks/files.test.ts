@@ -3,7 +3,13 @@
 // and second tab or EOL, last duplicate wins, output | sort) — plus the
 // typed checkFiles result the file-check command renders.
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -82,4 +88,36 @@ void test('checkFiles typed result', async () => {
     ch.text,
     `Files · 2 changed\n  added ${join(fc, 'b.txt')}\n  changed ${join(fc, 'a.txt')}\n`,
   );
+});
+
+void test('snapshot excludes the store-generated data files', async () => {
+  // roadmap 2 b3-3: the three store-generated data files leave the
+  // -type f watch set; check's lua-drift verifies them instead
+  const { ctx, dir } = makeCtx(
+    { debugLua: 'd\n', limitsLua: 'l\n', usersLua: 'u\n' },
+    FIXTURE_NOW,
+  );
+  ctx.fileCheckPaths = [dir];
+  writeFileSync(join(dir, 'watched.txt'), 'keep\n');
+  // a symlink AT a generated path is still recorded — only the
+  // regular-file find excludes them
+  rmSync(ctx.debugLua);
+  symlinkSync('watched.txt', ctx.debugLua);
+  const { runner } = makeRunner({
+    [bin.awk]: awkHandler,
+    [bin.find]: findHandler,
+    [bin.xargs]: xargsHandler,
+  });
+  ctx.runner = runner;
+  const acc = await checkFiles(ctx, { accept: true });
+  assert.equal(acc.kind, 'accept');
+  assert.equal(acc.text, 'baseline saved: 2 entries\n');
+  const rows = readFileSync(join(ctx.adminAuditDir, 'files.base'), 'utf8')
+    .split('\n')
+    .filter(Boolean);
+  assert.equal(rows.length, 2);
+  assert.ok(rows.some((r) => r.startsWith(`${join(dir, 'watched.txt')}\t`)));
+  assert.ok(rows.includes(`${ctx.debugLua}\tlink:watched.txt`));
+  assert.ok(!rows.some((r) => r.startsWith(`${ctx.usersLua}\t`)));
+  assert.ok(!rows.some((r) => r.startsWith(`${ctx.limitsLua}\t`)));
 });

@@ -4,14 +4,20 @@
 // dry run: the whole import → store → render pipeline runs on ':memory:'
 // and only reports per-file verdicts — nothing is written. `apply`
 // writes /var/lib/nxd/data.sqlite and replaces the changed .lua files.
-// Accounts come from the store itself, never from accounts.lua — the
-// file is retired since roadmap 2 b2-2 and apply preserves store rows.
+// `republish` goes the other way — it regenerates the .lua files from
+// the store (roadmap 2 b3-3, the lua-drift fix) and never parses them,
+// so it works on a file whose text no longer imports. Accounts come
+// from the store itself, never from accounts.lua — the file is retired
+// since roadmap 2 b2-2 and apply preserves store rows.
+import { existsSync } from 'node:fs';
+
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { readIfExists } from '../../core/runtime/fsx.ts';
+import { appendDataAudit } from '../../core/store/audit.ts';
 import {
   listAccountRows,
   loadStoreRows,
@@ -25,18 +31,64 @@ import {
   parseLimitRows,
   parseProfileRows,
 } from '../../core/store/import.ts';
-import { writeStore } from '../../core/store/publish.ts';
-import { renderChecked } from '../../core/store/render.ts';
+import {
+  generatedTargets,
+  publishStoreFiles,
+  writeStore,
+} from '../../core/store/publish.ts';
+import { renderChecked, renderStoreFiles } from '../../core/store/render.ts';
 
-const USAGE = 'usage: data-import [apply]';
+const USAGE = 'usage: data-import [apply|republish]';
 
 export const main = async (
   ctx: ServerContext,
   args: string[],
   io: Io,
 ): Promise<number> => {
-  if (args.length > 1 || (args.length === 1 && args[0] !== 'apply')) {
+  if (
+    args.length > 1 ||
+    (args.length === 1 && args[0] !== 'apply' && args[0] !== 'republish')
+  ) {
     throw new NxdError('usage', USAGE);
+  }
+  // republish never reads the .lua files: the strict parsers require
+  // '}' as the last line, and a drifted file must not block the fix —
+  // branch before main's file reads below. Guard on the store existing:
+  // openStore would create an empty db and publish empty files.
+  if (args[0] === 'republish') {
+    if (!existsSync(ctx.dataDb)) {
+      throw new NxdError('not-found', `data store missing: ${ctx.dataDb}`);
+    }
+    const db = openStore(ctx.dataDb);
+    try {
+      // an existing-but-empty store (openStore created it, a write
+      // never landed) would render three empty files — refuse when a
+      // file still holds content the store cannot reproduce; a missing
+      // file or one already holding the empty render loses nothing
+      const rows = loadStoreRows(db);
+      const allEmpty =
+        rows.accounts.length === 0 &&
+        rows.debug.length === 0 &&
+        rows.limits.length === 0 &&
+        rows.profiles.length === 0;
+      if (
+        allEmpty &&
+        generatedTargets(ctx, renderStoreFiles(rows)).some((t) => {
+          const cur = readIfExists(t.path);
+          return cur !== null && cur !== t.text;
+        })
+      ) {
+        throw new NxdError('invalid', `data store is empty: ${ctx.dataDb}`);
+      }
+      // audit before the publish — same order writeStore uses
+      appendDataAudit(ctx, 'data-import republish');
+      for (const s of await publishStoreFiles(ctx, db)) {
+        io.out.write(`${s.file}: ${s.status}\n`);
+      }
+    } finally {
+      db.close();
+    }
+    return 0;
   }
   const apply = args[0] === 'apply';
   const texts = {

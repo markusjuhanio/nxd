@@ -19,6 +19,7 @@ import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
   errText,
+  FIXTURE,
   FIXTURE_NOW,
   fixtureCtx,
   makeIo,
@@ -27,6 +28,10 @@ import {
 } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
+// drift-clean state: the render sorts limits.lua, so only the sorted
+// fixture text matches the store's output byte-for-byte — without it
+// every run would warn lua-drift on the fixture's own file
+const CLEAN = { limitsLua: FIXTURE.limitsSortedLua };
 
 const digHandler = (argv: string[]) => {
   const a = argv.join(' ');
@@ -54,7 +59,7 @@ const okFetch = (): ReturnType<UpdateFetch> =>
 // check-all.sh — every probe degraded by the '*' catch-all still yields the
 // bash layout; the Updates row must refresh a missing snapshot (S8 change).
 void test('check-all degraded run + updates refresh', async () => {
-  const { ctx } = fixtureCtx();
+  const { ctx } = fixtureCtx(CLEAN);
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
     [bin.dig]: digHandler,
@@ -85,7 +90,7 @@ void test('check-all degraded run + updates refresh', async () => {
 });
 
 void test('check-all updates ERR snapshot display', async () => {
-  const { ctx } = fixtureCtx();
+  const { ctx } = fixtureCtx(CLEAN);
   mkdirSync(ctx.nxdUpdatesDir, { recursive: true });
   const old = Math.floor(NOW / 1000) - 3600;
   writeFileSync(
@@ -126,7 +131,7 @@ void test('check-all updates ERR snapshot display', async () => {
 // The Admin log row is a `systemctl is-active rsyslog` probe — 'OK' on
 // active, the state text + 'admin-log' warn otherwise.
 void test('check-all admin-log row follows rsyslog is-active', async () => {
-  const { ctx } = fixtureCtx();
+  const { ctx } = fixtureCtx(CLEAN);
   const runnerFor = (state: string) => {
     const { runner } = makeRunner({
       '*': () => ({ stdout: '' }),
@@ -160,7 +165,7 @@ void test('check-all admin-log row follows rsyslog is-active', async () => {
 // in the header and appends ' · teleporter missing' last on the
 // Backup/Manual rows (after · LATE when present).
 void test('check-all teleporter-missing rows', async () => {
-  const { ctx } = fixtureCtx();
+  const { ctx } = fixtureCtx(CLEAN);
   mkdirSync(ctx.adminAuditDir, { recursive: true });
   const nowSec = Math.floor(NOW / 1000);
   // stale enough for · LATE so the suffix order is pinned too
@@ -190,4 +195,37 @@ void test('check-all teleporter-missing rows', async () => {
     /^ +Backup +· \d+h ago · 1 copy · LATE · teleporter missing$/m,
   );
   assert.match(text, /^ +Manual +· \d+d ago · LATE · teleporter missing$/m);
+});
+
+// roadmap 2 b3-3 — a generated data file that differs from the store
+// render is the lua-drift warn (CLEAN seeds the sorted limits.lua so
+// the flag is attributable to the corruption, not the fixture)
+void test('check-all lua-drift flag on a drifted generated file', async () => {
+  const { ctx } = fixtureCtx(CLEAN);
+  // append a Lua comment — still a valid file for dnsdist, but not what
+  // the store renders
+  writeFileSync(ctx.debugLua, `${readFileSync(ctx.debugLua, 'utf8')}-- x\n`);
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: digHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.piholeFtl]: () => ({ stdout: '' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  ctx.updateFetch = okFetch;
+  const { io, out } = makeIo();
+  await runMain(main, ctx, [], io);
+  const text = outText(out);
+  assert.match(text.split('\n')[0], /network CHECK [^\n]*lua-drift/);
+  // and the clean run does not warn it
+  const clean = await (async () => {
+    const { ctx: c2 } = fixtureCtx(CLEAN);
+    c2.runner = runner;
+    c2.updateFetch = okFetch;
+    const io2 = makeIo();
+    await runMain(main, c2, [], io2.io);
+    return outText(io2.out);
+  })();
+  assert.ok(!clean.includes('lua-drift'));
 });

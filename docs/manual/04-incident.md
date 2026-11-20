@@ -8,7 +8,7 @@ Merkkejä: `check` hälyttää `[DNSDIST-OUT]`-yrityksistä, `CHECK files` näyt
 
 **1. Selvitä ensin, onko selitys viaton.** Älä aja `file-check accept` -komentoa, äläkä poista mitään.
 
-- `file-check` näyttää muuttuneet tiedostot. Vertaa aikoja automaattisiin ajoihin: `/var/log/apt/history.log` (päivitykset), `journalctl -u cron --since <aika>` ja oma deployn aika (`deploy` ja vastaus `n` näyttää ilman muutoksia, mitkä tiedostot eroavat reposta).
+- `file-check` näyttää muuttuneet tiedostot. Vertaa aikoja automaattisiin ajoihin: `/var/log/apt/history.log` (päivitykset), `journalctl -u cron --since <aika>` ja oma deployn aika (`deploy` ja vastaus `n` näyttää ilman muutoksia, mitkä tiedostot eroavat reposta). Tietokannasta generoidut `data/users.lua`/`limits.lua`/`debug.lua` eivät näy `file-check`issä — niiden ero tietokantaan näkyy `check`-komennon `lua-drift`-varoituksena, ja `files.log`+`data.log` kertovat, onko muutos oma kirjoitus vai ulkopuolinen.
 - `[DNSDIST-OUT]`-rivi (`journalctl _TRANSPORT=kernel | grep DNSDIST-OUT`): `DST=` on kohteen IP ja `DPT=` portti. Jos yritykset alkoivat heti dnsdistin päivityksen tai asetusmuutoksen jälkeen, syy on todennäköisesti uusi ominaisuus (esim. päivitystarkistus); se kytketään pois `dnsdist.conf`:ssa, palomuuria ei avata.
 - `sudo grep -E 'sudo|sshd' /var/lib/admin-audit/auth.log` näyttää, kuka teki mitä ja mistä osoitteesta.
 
