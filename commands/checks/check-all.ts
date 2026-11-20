@@ -115,7 +115,15 @@ export const main = async (
   row('Profiles', `oldest signed ${d.profAgeDays ?? ''}d ago`);
   row('Backup', backup);
   row('Manual', manbk);
-  row('Lists', d.gravity.text);
+  // roadmap 2b A3 — the fetcher status rides the gravity age text:
+  // ` · fetch ok/total` plus bad-row counters (no store → no suffix)
+  const lists =
+    d.lists === null
+      ? d.gravity.text
+      : `${d.gravity.text} · fetch ${d.lists.ok}/${d.lists.total}` +
+        (d.lists.failed > 0 ? ` · ${d.lists.failed} failed` : '') +
+        (d.lists.stale > 0 ? ` · ${d.lists.stale} stale` : '');
+  row('Lists', lists);
   row('Updates', updates);
   row('Limits', limits);
   io.out.write('\n');

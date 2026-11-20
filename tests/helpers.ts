@@ -476,6 +476,8 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     fileCheckPaths: [join(dir, 'fc')],
     gravityDb: join(dir, 'gravity.db'),
     limitsLua: join(dir, 'limits.lua'),
+    listsDir: join(dir, 'lists'),
+    listsSrcDir: join(dir, 'lists-src'),
     nxdPublicDir: join(dir, 'nxd-public'),
     nxdUpdatesDir: join(dir, 'nxd-updates'),
     ovhDynhostEnv: join(dir, 'ovh-dynhost.env'),

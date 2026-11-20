@@ -76,7 +76,7 @@ Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuu
 | `backup` | onnistuneesta automaattisesta kopiosta yli 36 h |
 | `manual-backup` | viimeisestä `sudo backup-infra` -ajosta yli 14 vrk, tai kopiota ei ole otettu koskaan; aja `sudo backup-infra` ja siirrä `.gpg`-tiedosto Macille |
 | `teleporter` | viimeinen varmuuskopio valmistui ilman Pi-holen teleporter-vientiä, kopiorivillä ` · teleporter missing`; tarkista `sudo pihole-FTL --teleporter` palvelimella tai hae vienti Pi-holen web-käyttöliittymästä |
-| `lists` | estolistat (gravity) päivitetty yli 12 h sitten tai aikaa ei saada; `check` ja `details` näyttävät rivin `Lists` (ikä ja nimien määrä) |
+| `lists` | estolistat (gravity) päivitetty yli 12 h sitten tai aikaa ei saada, jonkun `lists-update`:n lataaman listan lataus on epäonnistunut tai se on vanhentunut, tai `lists`-taulu on tyhjä; `check` ja `details` näyttävät rivin `Lists` (ikä ja nimien määrä sekä `fetch onnistuneet/yhteensä`, poikkeustilanteessa ` · N failed`/` · N stale`) — gravity-ikä korjaantuu `sudo pihole -g`:llä, latausongelma `sudo lists-update`-ajolla (tuloste kertoo epäonnistuneen listan ja syyn) |
 | `reboot` | päivitys (yleensä ydin) odottaa uudelleenkäynnistystä (`/var/run/reboot-required`); `Uptime`-rivillä `REBOOT needed`. Kone ei käynnisty itse (`Automatic-Reboot` ei käytössä), joten aja `sudo reboot` sopivana hetkenä ja sen jälkeen `check` |
 | `files` | valvottu tiedosto muuttui (`file-check accept` hyväksyy) |
 | `lua-drift` | jokin tietokannasta generoiduista `data/*.lua`-tiedostoista eroaa tietokannan tuottamasta versiosta; `sudo data-import republish` kirjoittaa tiedostot uudelleen tietokannasta — tutki ensin, miten tiedosto muuttui |

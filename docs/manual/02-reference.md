@@ -196,7 +196,7 @@ Säännöt käydään ylhäältä alas, ja ensimmäinen päättävä toiminto (R
 
 Pi-holen ydin on **pihole-FTL**: DNS-palvelin (dnsmasqin pohjalta), joka tarkistaa nimet listoja vasten ja pitää välimuistia. Kyselyjä se ei tallenna (anonyymi tila, ks. Asetukset). Web-käyttöliittymä ja API ovat hallintaa varten, ja niihin pääsee vain kotiverkosta tai VPN:stä.
 
-- **Gravity** lataa estolistat ja kokoaa ne tietokantaan `/etc/pihole/gravity.db` (neljästi päivässä klo 05:40, 11:40, 17:40 ja 23:40 tai `sudo pihole -g`).
+- **Gravity** lataa estolistat ja kokoaa ne tietokantaan `/etc/pihole/gravity.db` (neljästi päivässä klo 05:40, 11:40, 17:40 ja 23:40 tai `sudo pihole -g`). Samat listat ladataan erikseen kansioon `/var/lib/nxd/lists/` kymmenen minuuttia myöhemmin (`lists-update`, klo :50) tulevaa CDB-suodatusta varten; eston tekee edelleen Pi-hole.
 
 - **Ryhmät** määräävät, mitkä listat ja omat säännöt ovat käytössä. **Asiakkaat** (clients) ovat IP-osoitteita, tässä profiilien ECS-osoitteita, ja jokainen kuuluu ryhmään. Skriptit luovat asiakasrivin jokaiselle profiilille (kommenttina käyttäjä/profiili); `sync-pihole-clients` korjaa rivit.
 
@@ -218,7 +218,7 @@ Malli on kolmitasoinen: **account → käyttäjä → profiili**. Suodatus ja tu
 | Käyttäjä | henkilö accountin alla; nopeusraja per profiili (oletus 50 qps) | `<account>_<nimi>`, esim. `a3f9c1_liisa` | `users`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (nopeusraja `limits`-taulussa; `data/users.lua` ja `data/limits.lua` generoidaan) |
 | Profiili | yksi suodatusasetus: `default`, `ads`, `security`, `kids` tai `none` (vain erikseen) | käyttäjä + profiilin nimi | `profiles`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (`data/users.lua` generoidaan) |
 
-Tietokanta `/var/lib/nxd/data.sqlite` (vain root) on ainoa auktoriteetti. Jokainen muutos on yksi transaktio: se kirjaa rivin ylläpitolokiin `data.log` ja generoi dnsdistin lukemat `.lua`-tiedostot (`users.lua`, `limits.lua`, `debug.lua`) uudelleen — komennot eivät koskaan kirjoita niitä suoraan (omat domainit `own_domains`-taulussa ovat poikkeus: ne eivät generoi `.lua`-tiedostoa, Pi-hole estää edelleen). `check` varoittaa (`lua-drift`), jos jokin tiedosto eroaa tietokannasta, ja `sudo data-import republish` kirjoittaa ne uudelleen. `data-import` rakentaa tietokannan `.lua`-tiedostoista, tilit lukuun ottamatta — ne ovat vain tietokannassa; omat domainitkaan eivät tule `.lua`-tiedostoista, vaan niiden lähde on `gravity.db` (`own-domains-import`).
+Tietokanta `/var/lib/nxd/data.sqlite` (vain root) on ainoa auktoriteetti. Jokainen muutos on yksi transaktio: se kirjaa rivin ylläpitolokiin `data.log` ja generoi dnsdistin lukemat `.lua`-tiedostot (`users.lua`, `limits.lua`, `debug.lua`) uudelleen — komennot eivät koskaan kirjoita niitä suoraan (omat domainit `own_domains`-taulussa ovat poikkeus: ne eivät generoi `.lua`-tiedostoa, Pi-hole estää edelleen). `check` varoittaa (`lua-drift`), jos jokin tiedosto eroaa tietokannasta, ja `sudo data-import republish` kirjoittaa ne uudelleen. `data-import` rakentaa tietokannan `.lua`-tiedostoista, tilit lukuun ottamatta — ne ovat vain tietokannassa; omat domainitkaan eivät tule `.lua`-tiedostoista, vaan niiden lähde on `gravity.db` (`own-domains-import`). Estolistojen kirjaus (`lists`-taulu: url, kategoria, latausaika, nimimäärä, virhe) täydennetään `lists-import`-komennolla `gravity.db`:n adlist-osoitteista ja `lists-update` ylläpitää sen lataustilaa; se ei generoi `.lua`-tiedostoja.
 
 - Alaviiva on varattu erottimeksi, joten se ei ole sallittu account- eikä käyttäjänimissä. Komennot hyväksyvät pelkän nimen (`liisa`), jos se on yksikäsitteinen — myös `del-user`.
 
@@ -499,6 +499,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | ~00–01 | ylläpitolokit kiertyvät | systemd: `logrotate.timer` |
 | ~03:30 | salattu varmuuskopio USB-levylle | systemd: `backup-disk.timer` |
 | 05:40, 11:40, 17:40 ja 23:40 | estolistat päivittyvät (gravity) | cron: `pihole -g` |
+| 05:50, 11:50, 17:50 ja 23:50 | estolistojen erillislataus kansioon `/var/lib/nxd/lists/` | cron: `lists-update.ts` |
 | ~06–07 | tietoturvapäivitykset (Debianin omat sekä dnsdistin ja nodejsin omat repot) | unattended-upgrades |
 | 07:15 | Caddyn ja Pi-holen uusimmat versiot (`/var/lib/nxd-updates/status`, `check` näyttää ja päivittää tilanteen myös itse, jos se puuttuu tai on vanhempi kuin `/etc/pihole/versions` tai caddy-binääri) | cron: `update-check.ts` |
 | su 04:00 | varmenteen kopio dnsdistille | cron: `sync-dnsdist-cert` |
@@ -643,6 +644,8 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `commands` | komentolista |
 | `data-import [apply\|republish]` | data-tiedostot SQLite-tietokantaan `/var/lib/nxd/data.sqlite`; generoidut `.lua`-tiedostot dnsdistille — ilman `apply` vain vertailu (ei kirjoita mitään); `republish` kirjoittaa `.lua`-tiedostot tietokannasta (`lua-drift`-varoituksen korjaus) |
 | `own-domains-import [apply]` | omat domainisäännöt Pi-holen `gravity.db`:stä `own_domains`-tauluun — ilman `apply` vain raportti (ei kirjoita mitään); `apply` korvaa taulun ja kirjaa `data.log`-lokiin |
+| `lists-import [apply]` | `lists`-taulun rakentaminen Pi-holen käytössä olevista adlist-osoitteista — ilman `apply` vain raportti (url, ehdotettu kategoria, Pi-holen ryhmät, ohitukset); `apply` korvaa taulun ja kirjaa `data.log`-lokiin |
+| `lists-update` | lataa `lists`-taulun estolistat kansioon `/var/lib/nxd/lists/` (`<urlin tiiviste>.txt`); virhe, verkosta tyhjänä tullut tai yli 50 % pienentynyt lista säilyttää edellisen toimivan tiedoston (tyhjä oma lista on sallittu) |
 | `deploy [status\|dry-run\|<commit>]` | repon muutosten käyttöönotto palvelimelle (ks. Repo ja deploy) |
 
 Suoraan ajettavat skriptit: `sudo /opt/nxd/commands/system/ovh-dyn.ts` (DynHost heti), `sudo /opt/nxd/commands/system/safesearch-update.ts` (SafeSearch-IP:t heti) ja `node /opt/nxd/commands/system/cdb-fixture.ts /tmp/<hakemisto> <variantti>` (CDB-testin testitiedostot; ei ole komentolistalla).
@@ -712,7 +715,8 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/var/log/caddy/`, `/var/log/ovh-dyn.log` | Caddyn pääsyloki, DynHost-loki |
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |
-| `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (`data-import`; vain root, 600 — tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat ja omat domainit ovat tietokannan hallussa ja `.lua`-tiedostot generoidaan niistä) |
+| `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (`data-import`; vain root, 600 — tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit ja estolistojen kirjaus ovat tietokannan hallussa ja `.lua`-tiedostot generoidaan niistä) |
+| `/var/lib/nxd/lists/` | `lists-update`:n lataamat estolistat (`<urlin tiiviste>.txt`; uudelleenladattavissa, ei varmuuskopiossa) |
 | `/run/nxd-public/stats.json` | julkisen sivun tilastot (`public-stats.ts` minuutin välein, muistissa) |
 | `/usr/local/src/pivpn` | PiVPN:n skriptit (git-klooni; `/opt/pivpn` ja `/usr/local/bin/pivpn` ovat linkkejä tänne) |
 | `/mnt/backup` | USB-levyn liitoskohta varmuuskopion ajaksi |

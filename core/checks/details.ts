@@ -12,6 +12,7 @@ import type { RatelimitStats } from '../dnsdist/ratelimit.ts';
 import type { ServerContext } from '../runtime/context.ts';
 import type { FileCheckResult } from './files.ts';
 import type { GravityStatus } from './gravity.ts';
+import type { ListsStatus } from './lists.ts';
 
 import { readRatelimit } from '../dnsdist/ratelimit.ts';
 import { statsDayFiles } from '../dnsdist/stats.ts';
@@ -24,6 +25,7 @@ import { dohTokens } from '../users/users.ts';
 import { checkFiles } from './files.ts';
 import { gravityStatus } from './gravity.ts';
 import { makeIpTagger } from './iptag.ts';
+import { listsStatus } from './lists.ts';
 import {
   dfText,
   dfUsedSize,
@@ -103,6 +105,7 @@ export interface DetailsData {
   gravity: GravityStatus;
   hostname: string;
   limits: RatelimitStats;
+  lists: ListsStatus | null;
   lvl: 'BAD' | 'IDLE' | 'OK' | 'WARN';
   manualBackup: { teleporterMissing: boolean; ts: number } | null;
   mem: { swapMb: number | null; totalMb: number; usedMb: number };
@@ -286,6 +289,8 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   const mbk = manualBackupStatus(ctx);
   const wcrt = firstWildcardCrt(ctx);
   const gravity = await gravityStatus(ctx, nowSec);
+  // the same fetcher status check's `Lists` row shows (roadmap 2b A3)
+  const lists = listsStatus(ctx, nowSec);
 
   // check-details.sh:111-126 — machine values
   const mi = memInfo();
@@ -342,6 +347,7 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
     gravity,
     hostname: hostname(),
     limits: rl,
+    lists,
     lvl,
     manualBackup: mbk,
     mem: { swapMb: mi.swapUsedMb, totalMb: mi.totalMb, usedMb: mi.usedMb },

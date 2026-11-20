@@ -74,3 +74,26 @@ void test('check-details teleporter-missing upkeep row', async () => {
     /^UPKEEP · backup \d+h ago · 1 copy · 9G free · teleporter missing · manual \d+d ago · teleporter missing$/m,
   );
 });
+
+// roadmap 2b A3 — the details `Lists` row carries the same fetch
+// suffix as check's (the seeded fixture store's empty table →
+// `fetch 0/0`)
+void test('check-details Lists row fetch suffix', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: () => ({ stdout: '' }),
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.piholeFtl]: (argv) =>
+      argv.includes('sqlite3')
+        ? { stdout: `${Math.floor(FIXTURE_NOW / 1000) - 3600}|1500000\n` }
+        : { stdout: '' },
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, [], io), 0);
+  assert.match(
+    outText(out),
+    /^ +Lists · \d+h ago · 1\.5M domains · fetch 0\/0$/m,
+  );
+});

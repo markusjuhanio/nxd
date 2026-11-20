@@ -89,22 +89,25 @@ The name is free-form (`validName`): `add-profile` maps any name outside the fiv
 
 ## 4. Blocklist Feed Matrix (SQLite `gravity.db`)
 
-Synchronization via cron (`pihole -g` four times daily at 05:40, 11:40, 17:40 and 23:40, `/etc/cron.d/nxd`):
+Synchronization via cron (`pihole -g` four times daily at 05:40, 11:40, 17:40 and 23:40, `/etc/cron.d/nxd`; `lists-update` mirrors the same urls into `/var/lib/nxd/lists/` 10 min later for the roadmap 2b store side):
 
-| Feed Name | Target Category | Groups Assigned | License |
-| --- | --- | --- | --- |
-| **Hagezi PRO** | Ads, trackers, metrics | `Default`, `ads`, `kids` | GPLv3 |
-| **OISD Big** | Ad & tracking redundancy | `Default`, `ads`, `kids` | GPLv3 |
-| **Hagezi Pop-Up Ads** | Aggressive popup vectors | `Default`, `ads`, `kids` | GPLv3 |
-| **Hagezi TIF** | Threat Intelligence (Malware/Phishing)| `Default`, `security`, `kids` | GPLv3 |
-| **Hagezi Fake** | Fraudulent ecommerce & scams | `Default`, `security`, `kids` | GPLv3 |
-| **xRuffKez CTI** | Threat intel: phishing, malware, scams (DNSBunker CTI, refreshed several times daily) | `Default`, `security`, `kids` | GPLv2 |
-| **Hagezi DynDNS** | Dynamic DNS services abused for phishing | `security`, `kids` | GPLv3 |
-| **Hagezi NSFW** | Adult / pornographic content | `kids` | GPLv3 |
-| **Hagezi Gambling** | Online gambling / casinos | `kids` | GPLv3 |
-| **Hagezi nosafesearch**| Engines lacking SafeSearch controls | `kids` | GPLv3 |
-| **Hagezi DoH/VPN Bypass**| Public DoH, VPN, Tor exit nodes | `kids` | GPLv3 |
-| **Hagezi Anti Piracy** | Piracy sites and services | `kids` | GPLv3 |
+| Feed Name | Target Category | `lists` category | Groups Assigned | License |
+| --- | --- | --- | --- | --- |
+| **Hagezi PRO** | Ads, trackers, metrics | `ads` | `Default`, `ads`, `kids` | GPLv3 |
+| **OISD Big** | Ad & tracking redundancy | `ads` | `Default`, `ads`, `kids` | GPLv3 |
+| **Hagezi Pop-Up Ads** | Aggressive popup vectors | `ads` | `Default`, `ads`, `kids` | GPLv3 |
+| **Hagezi TIF** | Threat Intelligence (Malware/Phishing)| `threat` | `Default`, `security`, `kids` | GPLv3 |
+| **Hagezi Fake** | Fraudulent ecommerce & scams | `threat` | `Default`, `security`, `kids` | GPLv3 |
+| **xRuffKez CTI** | Threat intel: phishing, malware, scams (DNSBunker CTI, refreshed several times daily) | `threat` | `Default`, `security`, `kids` | GPLv2 |
+| **Hagezi DynDNS** | Dynamic DNS services abused for phishing | `dyndns` | `security`, `kids` | GPLv3 |
+| **Hagezi NSFW** | Adult / pornographic content | `adult` | `kids` | GPLv3 |
+| **Hagezi Gambling** | Online gambling / casinos | `gambling` | `kids` | GPLv3 |
+| **Hagezi nosafesearch**| Engines lacking SafeSearch controls | `nosafesearch` | `kids` | GPLv3 |
+| **Hagezi DoH/VPN Bypass**| Public DoH, VPN, Tor exit nodes | `bypass` | `kids` | GPLv3 |
+| **Hagezi Anti Piracy** | Piracy sites and services | `piracy` | `kids` | GPLv3 |
+| **fi-ads** (local `file://`) | Finnish ad/tracking servers the other lists miss (repo `server/lists/`) | `ads` | `Default`, `ads`, `kids` | own |
+| **fi-scam** (local `file://`) | Scam/phishing sites targeting Finns (repo `server/lists/`) | `threat` | `Default`, `ads`, `security`, `kids` | own |
+| **fi-kids** (local `file://`) | Finnish adult/dating sites the other lists miss (repo `server/lists/`) | `adult` | `kids` | own |
 
 Commercial use (checked 2026-11-07 from each repo's LICENSE, the OISD list header and abuse.ch terms; xRuffKez CTI checked 2026-11-08 from its README, SPDX `GPL-2.0-only`): Hagezi and OISD GPL-3.0, CTI GPL-2.0: allowed (GPL duties apply only when redistributing the lists). URLhaus removed 2026-11-07 (abuse.ch terms restrict for-profit use; ~1,900 names, 57% already in Hagezi TIF/Fake, plus 16,000 IPs that DNS cannot block). INVARIANT: a new list needs a license that allows paid use.
 
@@ -125,7 +128,8 @@ Incoming ECS Query -> [1. Local Whitelist (Match -> ALLOW)]
 - `domainlist` is `UNIQUE(domain, type)` and an insert trigger adds group 0 (Default): new rows get comment `own` and group 0 is removed from them; existing rows (also admin rows) only get a group linked/unlinked. Rows with comment `own` and no groups are deleted.
 - Direct SQL on `gravity.db` in one transaction (`core/pihole/db.ts` + `own-domains.ts`), then `pihole reloadlists`. `del-profile`, `del-user` and `del-account` drop their level's groups and unused `own` rows.
 - Store mirror (roadmap 2b A2): every `addOwnDomain`/`deleteOwnDomain` also writes the `own_domains` table through `writeStore` — only after the Pi-hole transaction and `reloadlists` succeed, so a Pi-hole failure leaves SQLite untouched and a store failure surfaces as a command error (resync with `own-domains-import apply`). CLI rows carry `comment='own'`; `del-domain` removes both actions of the name+kind and still cleans a store orphan when Pi-hole reports no rule; profile/user/account deletes drop the level's rows via `ownStoreDrop` inside the same `ownHasGroups` gate. `show-domains` stays on Pi-hole — it is the live truth.
-- `own-domains-import [apply]` rebuilds `own_domains` from `gravity.db` classified by group membership (`core/pihole/own-import.ts`): every link into an own group emits a row for that level/target; any non-own link also emits ONE `service` row — admin rules flatten service-wide and keep their written comment as the reason (the dry-run report lists each admin rule's current Pi-hole groups for review before `apply`); `action`/`kind` come from `domainlist.type`, disabled/invalid/non-canonical/ungrouped rows are counted, not imported. `lists` stays empty until the A3 fetcher.
+- `own-domains-import [apply]` rebuilds `own_domains` from `gravity.db` classified by group membership (`core/pihole/own-import.ts`): every link into an own group emits a row for that level/target; any non-own link also emits ONE `service` row — admin rules flatten service-wide and keep their written comment as the reason (the dry-run report lists each admin rule's current Pi-hole groups for review before `apply`); `action`/`kind` come from `domainlist.type`, disabled/invalid/non-canonical/ungrouped rows are counted, not imported.
+- The `lists` table (roadmap 2b A3) mirrors the blocklist set for the future dnsdist path: `lists-import [apply]` joins enabled `adlist` addresses to the repo catalog `LIST_SOURCES` (`core/lists/sources.ts` — url → one of eight categories) and writes url+category+fetch status; the dry run prints the proposed category and Pi-hole groups of every list for review, counting disabled, catalog-missing (`not in catalog`) and unconfigured (`not in adlist`) urls separately. `lists-update` (cron 4×/day, 10 min after `pihole -g`) downloads each url to `/var/lib/nxd/lists/<sha256(url)[:16]>.txt` — `file://` urls read the deployed copies under `/opt/nxd/dns/lists/` only — and keeps the last good file on a fetch error, a fetched list with zero name-shaped lines (an empty `file://` list is legitimate — the repo owns it) or a >50 % shrink (`last_error`); `check`'s `Lists` row shows ` · fetch ok/total`. A new blocklist goes into `LIST_SOURCES` + `lists-import apply`, not only the Pi-hole UI.
 - Admin rules (made in the Pi-hole UI, comment ≠ `own`) stay in Pi-hole (per-rule groups, backed up via Teleporter) AND mirror into `own_domains` as `service` rows via the import; RULE: every admin rule has a comment stating its reason.
 - Pi-hole allow beats deny regardless of group or level (an account deny does not block a name a user or profile allowed).
 

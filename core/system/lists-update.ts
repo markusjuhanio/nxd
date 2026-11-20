@@ -1,0 +1,178 @@
+// core/system/lists-update.ts — the blocklist fetcher (roadmap 2b
+// stage A task A3): every lists row is downloaded to
+// ctx.listsDir/listFileName(url) — file:// urls read the deployed
+// file under ctx.listsSrcDir only, anything else goes through fetch
+// (120 s timeout, redirects followed). A fetched file replaces the
+// previous one atomically, and only when content changed. A fetch or
+// read error, a fetched list with zero name-shaped lines (an empty
+// file:// list is legitimate — the repo owns it), or a >50 % shrink
+// vs the stored name_count keeps the last good file and records
+// last_error;
+// success stamps last_ok/name_count and clears last_error. The
+// status updates land in one writeStore transaction; orphan *.txt
+// files whose url is gone from the table are removed.
+import { mkdirSync, readdirSync, unlinkSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { ServerContext } from '../runtime/context.ts';
+
+import { listFileName } from '../lists/sources.ts';
+import { validDomain } from '../pure/validate.ts';
+import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
+import { listListRows, readStore, setListStatus } from '../store/db.ts';
+import { writeStore } from '../store/publish.ts';
+
+// minimal fetch surface — tests inject a fake; global fetch satisfies
+// it (same pattern as update-check's UpdateFetch)
+export interface ListFetch {
+  (
+    url: string,
+    init?: { signal?: AbortSignal },
+  ): Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
+}
+
+export interface ListUpdateRow {
+  error: string | null;
+  names: number;
+  url: string;
+}
+
+// Health signal only — a line counts when it carries a blockable
+// name: an adblock `||name^` entry (@@ exceptions excluded), a hosts
+// `ip name` pair, or a bare `name`. Comment/header lines (!, #, ;,
+// [) never count. The strict normalize/merge is A4's job.
+export const countListNames = (text: string): number => {
+  let n = 0;
+  for (const raw of text.split('\n')) {
+    const l = raw.trim();
+    if (l === '' || l.startsWith('!') || l.startsWith('#')) {
+      continue;
+    }
+    if (l.startsWith(';') || l.startsWith('[') || l.startsWith('@@')) {
+      continue;
+    }
+    let name: string;
+    if (l.startsWith('||')) {
+      const end = l.indexOf('^', 2);
+      name = l.slice(2, end === -1 ? undefined : end);
+    } else {
+      const f = l.split(/\s+/);
+      name =
+        /^[0-9a-fA-F.:]+$/.test(f[0] ?? '') && f.length > 1
+          ? (f[1] ?? '')
+          : (f[0] ?? '');
+    }
+    if (validDomain(name)) {
+      n++;
+    }
+  }
+  return n;
+};
+
+const FETCH_TIMEOUT_MS = 120_000;
+
+// file:// reads stay inside ctx.listsSrcDir — the only legitimate
+// local lists are the deployed ones (server/lists/ →
+// /opt/nxd/dns/lists). A url anywhere else is refused.
+const readLocalList = (ctx: ServerContext, url: string): string | null => {
+  const p = url.slice('file://'.length);
+  const dir = `${ctx.listsSrcDir}/`;
+  if (!p.startsWith(dir) || p.slice(dir.length).includes('/')) {
+    return null;
+  }
+  return readIfExists(p);
+};
+
+export const listsUpdate = async (
+  ctx: ServerContext,
+): Promise<ListUpdateRow[]> => {
+  const rows = readStore(ctx.dataDb, (db) => listListRows(db));
+  if (rows === null || rows.length === 0) {
+    return [];
+  }
+  const fetchFn: ListFetch = ctx.listFetch ?? fetch;
+  const nowSec = Math.floor((ctx.nowMs ?? Date.now()) / 1000);
+  mkdirSync(ctx.listsDir, { mode: 0o755, recursive: true });
+  const results: ListUpdateRow[] = [];
+  const status = new Map<
+    string,
+    { lastError: string; lastOk: string; nameCount: number }
+  >();
+  for (const row of rows) {
+    let text: string | null = null;
+    let error: string | null = null;
+    const local = row.url.startsWith('file://');
+    if (local) {
+      text = readLocalList(ctx, row.url);
+      if (text === null) {
+        error = 'local file unreadable';
+      }
+    } else {
+      try {
+        const res = await fetchFn(row.url, {
+          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        });
+        if (!res.ok) {
+          error = `http ${res.status}`;
+        } else {
+          text = await res.text();
+        }
+      } catch (err) {
+        error = err instanceof Error ? err.message : String(err);
+      }
+    }
+    let names = 0;
+    if (error === null && text !== null) {
+      names = countListNames(text);
+      if (names === 0 && !local) {
+        error = 'no names in list';
+      } else if (row.nameCount > 0 && names * 2 < row.nameCount) {
+        error = `list shrunk ${row.nameCount} → ${names}`;
+      }
+    }
+    if (error !== null) {
+      // keep the last good file; only the error lands in the row
+      status.set(row.url, {
+        lastError: error,
+        lastOk: row.lastOk,
+        nameCount: row.nameCount,
+      });
+      results.push({ error, names: 0, url: row.url });
+      continue;
+    }
+    const dest = join(ctx.listsDir, listFileName(row.url));
+    if (readIfExists(dest) !== text) {
+      atomicWrite(dest, text ?? '', 0o644);
+    }
+    status.set(row.url, {
+      lastError: '',
+      lastOk: String(nowSec),
+      nameCount: names,
+    });
+    results.push({ error: null, names, url: row.url });
+  }
+  // one audited transaction for every row's new status
+  await writeStore(
+    ctx,
+    (db) => {
+      for (const [url, st] of status) {
+        setListStatus(db, url, st);
+      }
+      return undefined;
+    },
+    { audit: 'lists-update', files: [] },
+  );
+  // orphan sweep: a *.txt whose url left the table goes away (url →
+  // name is a pure function, so every wanted name is derivable)
+  const wanted = new Set(rows.map((r) => listFileName(r.url)));
+  for (const f of readdirSync(ctx.listsDir)) {
+    if (f.endsWith('.txt') && !wanted.has(f)) {
+      try {
+        unlinkSync(join(ctx.listsDir, f));
+      } catch {
+        /* leave it — next run retries */
+      }
+    }
+  }
+  return results;
+};

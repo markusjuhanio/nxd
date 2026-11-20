@@ -1,0 +1,89 @@
+// core/lists/sources.ts — the blocklist catalog (roadmap 2b stage A
+// task A3): the URL → category map lists-import joins Pi-hole's adlist
+// rows against, and listFileName the url → downloaded-file name rule
+// lists-update writes and A4's CDB generator reads back. From now on a
+// new blocklist goes into this catalog + `lists-import apply`, not
+// only the Pi-hole UI — otherwise the fetcher would download a list
+// Pi-hole ignores, or miss one it uses (the file:// paths must stay
+// the server/lists/ deploy targets, manifest row server/lists/).
+import { createHash } from 'node:crypto';
+
+import type { ListCategory } from '../store/db.ts';
+
+export const LIST_CATEGORIES: readonly ListCategory[] = [
+  'ads',
+  'adult',
+  'bypass',
+  'dyndns',
+  'gambling',
+  'nosafesearch',
+  'piracy',
+  'threat',
+];
+
+// url → category. The 15 lists of the owner's adlist dump
+// (2026-11-20, all enabled=1): oisd/popupads/pro/fi-ads → ads;
+// tif/fake/DNSBunker CTI/fi-scam → threat; dyndns → dyndns;
+// nsfw/fi-kids → adult; gambling → gambling; nosafesearch →
+// nosafesearch; doh-vpn-proxy-bypass → bypass; anti.piracy → piracy.
+export const LIST_SOURCES: ReadonlyMap<string, ListCategory> = new Map<
+  string,
+  ListCategory
+>([
+  ['https://big.oisd.nl', 'ads'],
+  [
+    'https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/anti.piracy.txt',
+    'piracy',
+  ],
+  [
+    'https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/doh-vpn-proxy-bypass.txt',
+    'bypass',
+  ],
+  [
+    'https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/dyndns.txt',
+    'dyndns',
+  ],
+  [
+    'https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/fake.txt',
+    'threat',
+  ],
+  [
+    'https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/gambling.txt',
+    'gambling',
+  ],
+  [
+    'https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/nosafesearch.txt',
+    'nosafesearch',
+  ],
+  [
+    'https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/nsfw.txt',
+    'adult',
+  ],
+  [
+    'https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/pro.txt',
+    'ads',
+  ],
+  [
+    'https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/tif.txt',
+    'threat',
+  ],
+  [
+    'https://raw.githubusercontent.com/DNSBunker/CTI/refs/heads/main/domains.txt',
+    'threat',
+  ],
+  [
+    'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/popupads.txt',
+    'ads',
+  ],
+  ['file:///opt/nxd/dns/lists/fi-ads.txt', 'ads'],
+  ['file:///opt/nxd/dns/lists/fi-kids.txt', 'adult'],
+  ['file:///opt/nxd/dns/lists/fi-scam.txt', 'threat'],
+]);
+
+// The downloaded file's name inside ctx.listsDir: sha256(url) hex
+// truncated to 16 chars + .txt — stable, url-derived, no path
+// characters. lists-update writes it, A4's generator reads it back;
+// the rule changes in this one place.
+export const listFileName = (url: string): string => {
+  return `${createHash('sha256').update(url, 'utf8').digest('hex').slice(0, 16)}.txt`;
+};

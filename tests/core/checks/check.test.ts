@@ -8,6 +8,11 @@ import { test } from 'node:test';
 
 import { getCheck } from '../../../core/checks/check.ts';
 import {
+  openStore,
+  replaceListRows,
+  setListStatus,
+} from '../../../core/store/db.ts';
+import {
   bin,
   dropStore,
   FIXTURE,
@@ -145,4 +150,69 @@ void test('getCheck missing store → no lua-drift, degraded counts', async () =
   const d = await getCheck(ctx);
   assert.ok(!d.warn.includes('lua-drift'));
   assert.deepEqual(d.counts, { accounts: 0, profiles: 0, users: 0 });
+});
+
+// roadmap 2b A3 — the fetcher status joins the gravity age under the
+// same 'lists' warn: an empty table, a failed download or a stale
+// list all trip it; a missing store contributes nothing (null field)
+void test('getCheck lists fetch status → CheckData.lists + lists warn', async () => {
+  const { ctx } = fixtureCtx(CLEAN);
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.piholeFtl]: (argv) =>
+      argv.includes('sqlite3')
+        ? { stdout: `${Math.floor(NOW / 1000) - 3600}|1500000\n` }
+        : { stdout: '' },
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  const nowSec = Math.floor(NOW / 1000);
+  // fixtureCtx's seeded store has an empty lists table → warn
+  const d = await getCheck(ctx);
+  assert.deepEqual(d.lists, {
+    bad: 0,
+    failed: 0,
+    ok: 0,
+    stale: 0,
+    total: 0,
+  });
+  assert.ok(d.warn.includes('lists'));
+  // one fresh ok row → the warn clears (gravity 1h ago is not late)
+  const db = openStore(ctx.dataDb);
+  try {
+    replaceListRows(db, [
+      { category: 'ads', url: 'https://a.example/x' },
+      { category: 'ads', url: 'https://b.example/y' },
+    ]);
+    setListStatus(db, 'https://a.example/x', {
+      lastError: '',
+      lastOk: String(nowSec - 3600),
+      nameCount: 100,
+    });
+    setListStatus(db, 'https://b.example/y', {
+      lastError: '',
+      lastOk: String(nowSec - 7200),
+      nameCount: 50,
+    });
+  } finally {
+    db.close();
+  }
+  const d2 = await getCheck(ctx);
+  assert.equal(d2.lists?.ok, 2);
+  assert.ok(!d2.warn.includes('lists'));
+  // a failed download trips the warn again (fresh last_ok stays)
+  const db2 = openStore(ctx.dataDb);
+  try {
+    setListStatus(db2, 'https://a.example/x', {
+      lastError: 'http 503',
+      lastOk: String(nowSec - 3600),
+      nameCount: 100,
+    });
+  } finally {
+    db2.close();
+  }
+  const d3 = await getCheck(ctx);
+  assert.equal(d3.lists?.failed, 1);
+  assert.ok(d3.warn.includes('lists'));
 });

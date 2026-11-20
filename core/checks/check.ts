@@ -13,6 +13,7 @@ import type { RatelimitStats } from '../dnsdist/ratelimit.ts';
 import type { ServerContext } from '../runtime/context.ts';
 import type { FileCheckResult } from './files.ts';
 import type { GravityStatus } from './gravity.ts';
+import type { ListsStatus } from './lists.ts';
 import type { DnsProbes, UpdatesStatus } from './probes.ts';
 
 import { accountRows } from '../accounts/accounts.ts';
@@ -28,6 +29,7 @@ import { checkUpdates } from '../system/update-check.ts';
 import { dohTokens, firstDohPath } from '../users/users.ts';
 import { checkFiles } from './files.ts';
 import { gravityStatus } from './gravity.ts';
+import { listsStatus } from './lists.ts';
 import {
   cpuIdlePct,
   dfTailNumber,
@@ -94,6 +96,7 @@ export interface CheckData {
   idle: string;
   limits: RatelimitStats;
   listening: string;
+  lists: ListsStatus | null;
   load: { l1: string; l15: string; l5: string };
   manualBackup: { teleporterMissing: boolean; ts: number } | null;
   mem: {
@@ -435,9 +438,16 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('admin-log');
   }
 
-  // check-all.sh:113-114 — gravity age
+  // check-all.sh:113-114 — gravity age; roadmap 2b A3 adds the
+  // fetcher status: a failed download, a stale list or an empty
+  // table trips the same 'lists' warn (a missing store reads null —
+  // no suffix, gravity decides alone)
   const gravity = await gravityStatus(ctx, nowSec);
-  if (gravity.late) {
+  const lists = listsStatus(ctx, nowSec);
+  if (
+    gravity.late ||
+    (lists !== null && (lists.bad > 0 || lists.total === 0))
+  ) {
     warn.push('lists');
   }
 
@@ -487,6 +497,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     idle,
     limits: readRatelimit(ctx),
     listening: unexpected,
+    lists,
     load: { l1, l15, l5 },
     manualBackup: mbk,
     mem: {

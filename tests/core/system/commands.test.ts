@@ -111,6 +111,10 @@ SYSTEM
    import the data files into sqlite; republish regenerates them
  own-domains-import [apply]
    import own-domain rules from pihole into sqlite; apply writes
+ lists-import [apply]
+   import blocklist urls and categories from pihole into sqlite; apply writes
+ lists-update
+   download the blocklists to /var/lib/nxd/lists
 `;
   assert.equal(LIST, expected);
 });

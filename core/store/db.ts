@@ -679,3 +679,74 @@ export const replaceOwnDomainRows = (
     ins.run(row.level, row.target, row.name, row.kind, row.action, row.comment);
   }
 };
+
+// lists table (roadmap 2b A3): the blocklist catalog the fetcher
+// maintains — url + category from lists-import apply, last_ok
+// (epoch seconds as text, '0' = never fetched), name_count and
+// last_error from lists-update. check's listsStatus reads the same
+// status columns → writer and reader change together.
+export type ListCategory =
+  | 'ads'
+  | 'adult'
+  | 'bypass'
+  | 'dyndns'
+  | 'gambling'
+  | 'nosafesearch'
+  | 'piracy'
+  | 'threat';
+
+export interface ListRow {
+  category: ListCategory;
+  lastError: string;
+  lastOk: string; // epoch seconds as text; '0' = never fetched ok
+  nameCount: number;
+  url: string;
+}
+
+const listRowOf = (r: Record<string, unknown>): ListRow => {
+  return {
+    category: txt(r.category) as ListCategory,
+    lastError: txt(r.last_error),
+    lastOk: txt(r.last_ok),
+    nameCount: num(r.name_count),
+    url: txt(r.url),
+  };
+};
+
+export const listListRows = (db: DatabaseSync): ListRow[] => {
+  return db
+    .prepare(
+      'SELECT url, category, last_ok, name_count, last_error FROM lists ' +
+        'ORDER BY url',
+    )
+    .all()
+    .map(listRowOf);
+};
+
+// The import apply's whole-table swap: lists is rebuilt from the
+// catalog ∩ adlist in one transaction; the status columns reset
+// ('0', 0, '') until the next lists-update run.
+export const replaceListRows = (
+  db: DatabaseSync,
+  rows: { category: ListCategory; url: string }[],
+): void => {
+  db.exec('DELETE FROM lists;');
+  const ins = db.prepare(
+    'INSERT INTO lists (url, category, last_ok, name_count, last_error) ' +
+      "VALUES (?, ?, '0', 0, '')",
+  );
+  for (const row of rows) {
+    ins.run(row.url, row.category);
+  }
+};
+
+// One list's fetch outcome after a lists-update run.
+export const setListStatus = (
+  db: DatabaseSync,
+  url: string,
+  st: { lastError: string; lastOk: string; nameCount: number },
+): void => {
+  db.prepare(
+    'UPDATE lists SET last_ok = ?, name_count = ?, last_error = ? WHERE url = ?',
+  ).run(st.lastOk, st.nameCount, st.lastError, url);
+};

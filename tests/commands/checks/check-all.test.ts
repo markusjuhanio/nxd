@@ -17,6 +17,11 @@ import type { UpdateFetch } from '../../../core/system/update-check.ts';
 import { main } from '../../../commands/checks/check-all.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
+  openStore,
+  replaceListRows,
+  setListStatus,
+} from '../../../core/store/db.ts';
+import {
   bin,
   errText,
   FIXTURE,
@@ -228,4 +233,73 @@ void test('check-all lua-drift flag on a drifted generated file', async () => {
     return outText(io2.out);
   })();
   assert.ok(!clean.includes('lua-drift'));
+});
+
+// roadmap 2b A3 — the `Lists` row carries the fetcher status as
+// ` · fetch ok/total` (+ ` · N failed`/` · N stale`); no store → no
+// suffix (the seeded fixture store's empty table gives `fetch 0/0`)
+void test('check-all Lists row fetch suffix', async () => {
+  const { ctx } = fixtureCtx(CLEAN);
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: digHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.piholeFtl]: (argv) =>
+      argv.includes('sqlite3')
+        ? { stdout: `${Math.floor(NOW / 1000) - 3600}|1500000\n` }
+        : { stdout: '' },
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  ctx.updateFetch = okFetch;
+  const { io, out } = makeIo();
+  await runMain(main, ctx, [], io);
+  const text = outText(out);
+  assert.match(text, /^ +Lists +· \d+h ago · 1\.5M domains · fetch 0\/0$/m);
+  // two fresh ok rows → fetch 2/2, no counters
+  const db = openStore(ctx.dataDb);
+  const nowSec = Math.floor(NOW / 1000);
+  try {
+    replaceListRows(db, [
+      { category: 'ads', url: 'https://a.example/x' },
+      { category: 'ads', url: 'https://b.example/y' },
+    ]);
+    for (const u of ['https://a.example/x', 'https://b.example/y']) {
+      setListStatus(db, u, {
+        lastError: '',
+        lastOk: String(nowSec - 600),
+        nameCount: 10,
+      });
+    }
+  } finally {
+    db.close();
+  }
+  const second = makeIo();
+  await runMain(main, ctx, [], second.io);
+  assert.match(
+    outText(second.out),
+    /^ +Lists +· \d+h ago · 1\.5M domains · fetch 2\/2$/m,
+  );
+  // one failed + one stale → the counters append
+  const db2 = openStore(ctx.dataDb);
+  try {
+    setListStatus(db2, 'https://a.example/x', {
+      lastError: 'http 503',
+      lastOk: String(nowSec - 600),
+      nameCount: 10,
+    });
+    setListStatus(db2, 'https://b.example/y', {
+      lastError: '',
+      lastOk: String(nowSec - 20 * 3600),
+      nameCount: 10,
+    });
+  } finally {
+    db2.close();
+  }
+  const third = makeIo();
+  await runMain(main, ctx, [], third.io);
+  assert.match(
+    outText(third.out),
+    /^ +Lists +· \d+h ago · 1\.5M domains · fetch 0\/2 · 1 failed · 1 stale$/m,
+  );
 });

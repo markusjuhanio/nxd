@@ -2,6 +2,7 @@
 // ServerContext so tests run against a temp-dir copy; entry points never
 // construct one, they get serverContext from runEntry (core/runtime/cli.ts).
 import type { PiFetch } from '../pihole/api.ts';
+import type { ListFetch } from '../system/lists-update.ts';
 import type { DynFetch } from '../system/ovh-dyn.ts';
 import type { UpdateFetch } from '../system/update-check.ts';
 import type { Runner } from './exec.ts';
@@ -37,6 +38,11 @@ export interface ServerContext {
   fileCheckPaths: string[];
   gravityDb: string;
   limitsLua: string;
+  // test hook: listsUpdate's fetcher (production default fetch —
+  // same pattern as dynFetch/updateFetch)
+  listFetch?: ListFetch;
+  listsDir: string;
+  listsSrcDir: string;
   nowMs?: number; // test hook: fixes "now" for date-dependent commands
   nxdPublicDir: string;
   nxdUpdatesDir: string;
@@ -112,6 +118,8 @@ export const serverContext: ServerContext = {
   ],
   gravityDb: '/etc/pihole/gravity.db',
   limitsLua: '/opt/nxd/dns/data/limits.lua',
+  listsDir: '/var/lib/nxd/lists',
+  listsSrcDir: '/opt/nxd/dns/lists',
   nxdPublicDir: '/run/nxd-public',
   nxdUpdatesDir: '/var/lib/nxd-updates',
   ovhDynhostEnv: '/etc/ovh-dynhost.env',

@@ -179,7 +179,15 @@ export const main = async (
     'Cert',
     `${d.cert.main === null ? '-' : `${d.cert.main}d`} left · DoT ${d.cert.dot === null ? '-' : `${d.cert.dot}d`}`,
   );
-  row('Lists', d.gravity.text);
+  // roadmap 2b A3 — the same fetch suffix as check's `Lists` row
+  row(
+    'Lists',
+    d.lists === null
+      ? d.gravity.text
+      : `${d.gravity.text} · fetch ${d.lists.ok}/${d.lists.total}` +
+          (d.lists.failed > 0 ? ` · ${d.lists.failed} failed` : '') +
+          (d.lists.stale > 0 ? ` · ${d.lists.stale} stale` : ''),
+  );
   io.out.write('\n');
   io.out.write('MACHINE\n');
   lw = 10;

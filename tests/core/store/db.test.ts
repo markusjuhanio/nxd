@@ -27,15 +27,18 @@ import {
   insertProfileRow,
   insertUserRow,
   listAccountRows,
+  listListRows,
   listOwnDomainRows,
   listProfileRows,
   listUserRows,
   loadStoreRows,
   openStore,
   readStore,
+  replaceListRows,
   replaceOwnDomainRows,
   replaceStoreRows,
   setAccountQuotaRow,
+  setListStatus,
   setProfileField,
   setProfileStats,
   snapshotStore,
@@ -571,6 +574,60 @@ void test('own_domains helpers: dedup, allow+deny pair, scoped deletes', () => {
     );
     replaceOwnDomainRows(db, []);
     assert.equal(listOwnDomainRows(db).length, 0);
+  } finally {
+    db.close();
+  }
+});
+
+void test('lists helpers: replace swaps all, setListStatus updates one', () => {
+  const db = openStore(':memory:');
+  try {
+    replaceListRows(db, [
+      { category: 'ads', url: 'https://a.example/x' },
+      { category: 'threat', url: 'https://b.example/y' },
+    ]);
+    // fresh rows carry the empty status ('0', 0, '')
+    assert.deepEqual(listListRows(db), [
+      {
+        category: 'ads',
+        lastError: '',
+        lastOk: '0',
+        nameCount: 0,
+        url: 'https://a.example/x',
+      },
+      {
+        category: 'threat',
+        lastError: '',
+        lastOk: '0',
+        nameCount: 0,
+        url: 'https://b.example/y',
+      },
+    ]);
+    setListStatus(db, 'https://a.example/x', {
+      lastError: '',
+      lastOk: '123456',
+      nameCount: 42,
+    });
+    setListStatus(db, 'https://b.example/y', {
+      lastError: 'http 503',
+      lastOk: '100',
+      nameCount: 10,
+    });
+    const rows = listListRows(db);
+    assert.equal(rows[0]?.lastOk, '123456');
+    assert.equal(rows[0]?.nameCount, 42);
+    assert.equal(rows[1]?.lastError, 'http 503');
+    // a full replace resets the status columns like the apply does
+    replaceListRows(db, [{ category: 'ads', url: 'https://c.example/z' }]);
+    assert.deepEqual(listListRows(db), [
+      {
+        category: 'ads',
+        lastError: '',
+        lastOk: '0',
+        nameCount: 0,
+        url: 'https://c.example/z',
+      },
+    ]);
   } finally {
     db.close();
   }

@@ -8,6 +8,26 @@ import type { RunResult } from '../runtime/exec.ts';
 import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 
+// The shared hex-armored row protocol (moved out of own-import.ts at
+// roadmap 2b A3 — one wire format, two users: own-import's domainlist
+// queries and lists-import's adlist queries). Each row is ONE
+// expression — the fields joined by char(31), wrapped in hex().
+// char(31) cannot appear in a domain, group name or comment, so '|'
+// inside a regex or comment can never shift the fields the way the
+// default -list separator would. But the sqlite3 CLI prints control
+// characters in caret notation (^_) — a bare char(31) separator would
+// never reach the parser — so hex() carries each row as printable
+// text and it is decoded back before splitting (hex output itself
+// can never contain '\n', so one output line is one row).
+export const SEP = '\x1f';
+
+// one output line → the char(31)-joined row text; a malformed line
+// decodes to truncated bytes and falls into a skip counter in the
+// importer
+export const unhex = (line: string): string => {
+  return Buffer.from(line, 'hex').toString('utf8');
+};
+
 export interface PiholeQueryOpts {
   bail?: boolean; // own_db variant: -bail (own-domains.inc:18)
   strict?: boolean; // set -e callers: non-zero exit throws ExecError;

@@ -26,26 +26,12 @@ import {
   listUserRows,
   readStore,
 } from '../store/db.ts';
-import { piholeQuery } from './db.ts';
+import { piholeQuery, SEP, unhex } from './db.ts';
 import { parseOwnGroup } from './own-domains.ts';
 
-// Wire format: each row is ONE expression — the fields joined by
-// char(31), wrapped in hex(). char(31) cannot appear in a domain, group
-// name or comment, so '|' inside a regex or comment can never shift
-// the fields the way the default -list separator would. But the
-// sqlite3 CLI prints control characters in caret notation (^_) — a
-// bare char(31) separator would never reach the parser — so hex()
-// carries each row as printable text and it is decoded back before
-// splitting (hex output itself can never contain '\n', so one output
-// line is one row; hex(NULL) would print empty but every column here
-// is NOT NULL or COALESCE'd).
-const SEP = '\x1f';
-
-// one output line → the char(31)-joined row text; a malformed line
-// decodes to truncated bytes and falls into a skip counter below
-const unhex = (line: string): string => {
-  return Buffer.from(line, 'hex').toString('utf8');
-};
+// Wire format: the shared hex-armored row protocol from db.ts
+// (SEP/unhex). hex(NULL) would print empty but every column here
+// is NOT NULL or COALESCE'd.
 
 // domainlist → id, type, domain, enabled, comment as char(31)-joined
 // fields inside hex(); comment is last (free text — the tail is joined
