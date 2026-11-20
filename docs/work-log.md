@@ -1,41 +1,34 @@
-## [2026-11-20 07:18] [nxd] [main] roadmap 2(b3-3) check/details/live → store render
+## [2026-11-20 08:03] [nxd] [main] roadmap 2(c) owner docs — sqlite store data model + recovery
 
-**Objective & Rationale**: Roadmap 2(b3-3), last of three b3 reader-migration tasks: `check`/`details`/`live` read the SQLite store's rendered `users.lua` text instead of the generated file; file-check stops watching the three store-generated `data/*.lua`; `check` verifies generated files match the database.
+**Objective & Rationale**: Roadmap 2(c) — finish the Finnish owner docs for the SQLite data source: the store's role in the data model and the backup/restore coverage of `state/data.sqlite`.
 
 **Implementation Plan Summary**:
-- Plan: `.agents/plans/2026-11-20-b3-3-check-readers-db.md` — owner approved 2026-11-20.
-- `renderedStoreFiles`/`storeFileDiffs` in `core/store/publish.ts` back the readers + `lua-drift` warn; `snapshot()` excludes the three files via `! -path`; `safesearch.lua` stays watched.
-- `data-import republish` regenerates the files from the store (the `lua-drift` fix; never parses them, works on malformed files); beyond the literal work-order text, flagged in the plan.
-- Plan review: 2 rounds, 1 major + 8 minor, all fixed (`.agents/reports/plan-review-b3-3-check-readers-db{,-r2}.md`).
+- Direct task (docs-only); gaps found by reading the manual against `core/store/`, `core/system/{backup-infra,restore-test}.ts`, `commands/system/data-import.ts` and `server/dnsdist/dnsdist.conf`.
+- `05-recovery.md`: `state/data.sqlite` added to backup contents and restore-test text; new move step installs it to `/var/lib/nxd/data.sqlite` (dir 700, file 600, root); absent-snapshot path → `data-import apply` after deploy, accounts recreated by hand.
+- `02-reference.md`: Tietomalli gains the store-authority paragraph (transaction → `data.log` → regenerated `.lua`); table cells name the tables; `debug.lua` joins the dnsdist re-read list, the file table and the not-in-repo list.
+- `01-manual.md`/`03-troubleshooting.md`: `debug.lua` joins the polled files; permission advice names the three generated files (`safesearch.lua` stays root:root 644).
 
 **Walkthrough Summary**:
-- `core/checks/{check,details}.ts`, `core/system/live.ts`: `usersText` = `renderedStoreFiles(ctx)?.usersLua ?? ''` fed to the unchanged `dohTokens`/`firstDohPath`/`sni=` logic; missing store degrades like a missing file did.
-- `check.ts`: `lua-drift` warn when the store exists and `storeFileDiffs` is non-empty (missing file counts); lands on the `network` side.
-- `core/checks/files.ts`: `! -path` exclusions on the `-type f` find only; `-type l` untouched.
-- `commands/system/data-import.ts`: `republish` branched before the file reads; guards: missing store → `data store missing` (no empty db created), all-empty store + a file holding content it cannot reproduce → `data store is empty`; audit before publish like `writeStore`.
-- `generatedTargets` exported from publish.ts so the guard reuses the canonical file↔render mapping. KI docs + Finnish owner docs updated (01/02/03/04 manual).
+- Reviewer round 1: 3 low findings — account row missing the `limits`-table note, `data/debug.lua` missing from the file table, stale permission line in `03`.
+- Round 2 caught the round-1 fix's too-broad `data/*.lua` glob (`safesearch.lua` is root:root 644 — a bare `chmod 640` locks out `_dnsdist`); named set applied in both docs.
+- Round 3: no findings.
 
 **Evidence**:
-- Verified: `npm run check` green this session — tsc/eslint/prettier clean, 507/507 tests.
-- Verified: verify-changes rounds 1–3 — round 1: 1 medium (empty store wiped populated files) + 1 low, fixed; round 2: 1 medium (guard too broad — legit emptied store refused) + 1 low, fixed; round 3: no findings (`.agents/reports/verification-findings.md`).
-- Verified: owner deploy `8c62bb9` + all 9 mini test steps passed — `files.base` has no `data/*.lua` rows, `debug.lua` drift → `CHECK lua-drift` → `data-import republish` (`debug.lua: written`) → clean `check`; `data-import` dry run reports all three `identical`.
+- Verified: reviewer rounds 1–3 (`.agents/reports/review-2c-owner-docs{,-r2,-r3}.md`); round 3 clean.
+- Verified: commit `4c4a25c` pushed — `git status -sb` clean and not ahead of origin.
 
-**Execution Rules**: command output unchanged; generated-file formats and dnsdist consumption untouched; `safesearch.lua` stays in file-check; `data-import` dry-run/`apply` semantics unchanged; republish never parses the files.
+**Execution Rules**: owner docs are Finnish; `safesearch.lua` is root:root 644 — never chmod it with the generated set.
 
 **Current Status / TODOs**:
-- [x] Implement per plan
-- [x] `npm run check` green (507/507)
-- [x] `verify-changes` — 3 rounds, all findings fixed, round 3 clean
-- [x] Commit + push (`8c62bb9`)
-- [x] Owner deploy + all 9 mini test steps passed (baseline 311 entries, `data/*.lua` gone from `files.base`; `-- test` drift → `CHECK lua-drift` → `republish` wrote `debug.lua` → clean; dry run identical)
+- [x] Owner docs updated, reviewed, committed and pushed (`4c4a25c`)
 
 **Blockers**: None
 
-**Files Modified**: `commands/system/data-import.ts`; `core/{checks/{check,details,files},store/publish,system/{commands,live}}.ts`; tests `{helpers,commands/{checks/check-all,system/data-import}.test,core/{checks/{check,files},store/publish,system/commands}.test}.ts`; docs `ki/{conventions,core/{01-shared-core,README},server/{02-profiles-and-filtering,04-operations-and-deploy,05-monitoring-and-cli}}.md`, `manual/{01-manual,02-reference,03-troubleshooting,04-incident}.md`
-**Plan**: `.agents/plans/2026-11-20-b3-3-check-readers-db.md` (deleted at Finalize)
-**Git Context**: `8c62bb9 move check/details/live to the store render` on `main`, pushed
+**Files Modified**: `docs/manual/{01-manual,02-reference,03-troubleshooting,05-recovery}.md`
+**Plan**: None
+**Git Context**: `4c4a25c document sqlite store and restore in owner docs` on `main`, pushed
 
-**Verification Status**: Verified - No Issues (verify-changes rounds 1–3)
-**Pushed**: Yes (8c62bb9)
-**Deployed**: Yes (8c62bb9, owner `deploy` output)
+**Verification Status**: Reviewed (docs) - no open findings
+**Pushed**: Yes (4c4a25c)
+**Deployed**: Not needed (docs only)
 **Status**: Done
