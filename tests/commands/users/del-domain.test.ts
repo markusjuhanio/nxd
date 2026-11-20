@@ -7,6 +7,12 @@ import { test } from 'node:test';
 import { main } from '../../../commands/users/del-domain.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
+  insertOwnDomainRow,
+  listOwnDomainRows,
+  openStore,
+  readStore,
+} from '../../../core/store/db.ts';
+import {
   bin,
   errText,
   fixtureCtx,
@@ -20,6 +26,31 @@ const PIHOL = bin.piholeFtl;
 
 void test('del-domain', async () => {
   const { ctx } = fixtureCtx();
+  // the store mirror rows the delete should remove — both actions of
+  // the same name+kind, plus an unrelated row that must survive
+  const seed = openStore(ctx.dataDb);
+  try {
+    for (const action of ['allow', 'deny'] as const) {
+      insertOwnDomainRow(seed, {
+        action,
+        comment: 'own',
+        kind: 'exact',
+        level: 'profile',
+        name: 'example.com',
+        target: 'a1x_liisa/default',
+      });
+    }
+    insertOwnDomainRow(seed, {
+      action: 'allow',
+      comment: 'own',
+      kind: 'exact',
+      level: 'user',
+      name: 'other.com',
+      target: 'a1x_liisa',
+    });
+  } finally {
+    seed.close();
+  }
   const { runner, txns } = ownWriter({ count: '3\n' });
   ctx.runner = runner;
   const { err, io, out } = makeIo();
@@ -31,7 +62,32 @@ void test('del-domain', async () => {
   assert.equal(errText(err), '');
   assert.ok(txns[0]?.includes('BEGIN;'));
   assert.ok(txns[0]?.includes('COMMIT;'));
-  // no matching rule → 'no own rule' (own_del's || context)
+  // roadmap 2b A2 — both store actions of the name+kind went
+  assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
+    {
+      action: 'allow',
+      comment: 'own',
+      kind: 'exact',
+      level: 'user',
+      name: 'other.com',
+      target: 'a1x_liisa',
+    },
+  ]);
+  // no matching rule → 'no own rule' (own_del's || context); a store
+  // orphan is still cleaned even though the command reports failure
+  const orphan = openStore(ctx.dataDb);
+  try {
+    insertOwnDomainRow(orphan, {
+      action: 'allow',
+      comment: 'own',
+      kind: 'exact',
+      level: 'profile',
+      name: 'example.com',
+      target: 'a1x_liisa/default',
+    });
+  } finally {
+    orphan.close();
+  }
   const { runner: r2 } = ownWriter({ count: '0\n' });
   ctx.runner = r2;
   const { err: e2, io: i2 } = makeIo();
@@ -43,6 +99,16 @@ void test('del-domain', async () => {
     errText(e2),
     'no own rule for example.com at a1x_liisa/default (see show-domains)\n',
   );
+  assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
+    {
+      action: 'allow',
+      comment: 'own',
+      kind: 'exact',
+      level: 'user',
+      name: 'other.com',
+      target: 'a1x_liisa',
+    },
+  ]);
   // usage / resolution errors
   const { runner: r3 } = ownWriter();
   ctx.runner = r3;

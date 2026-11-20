@@ -79,6 +79,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 - **Filtering Logic**: allow list (exact + regex) -> deny list (exact + regex) -> gravity -> else forward to unbound. RULE: allow always wins. CNAME deep inspection runs on the upstream answer: a CNAME target that is blocked blocks the whole reply.
 - **Own Host Name**: `mini`, `pi.hole` and their `.lan` forms answer `192.168.0.99` (`dns.reply.host.force4 true`, `dns.reply.host.IPv4`; `server/pihole/settings`). Default would be the address of the arrival interface, i.e. `127.0.0.1` for DoH/DoT (dnsdist over loopback).
 - **Block Response**: Returns `0.0.0.0` (A) or `::` (AAAA).
+- **Own Domains**: Pi-hole groups remain the blocking mechanism; the same rules mirror into the store's `own_domains` table (dual-written by `allow-domain`/`deny-domain`/`del-domain`, rebuilt by `own-domains-import`) for the roadmap-2b CDB path — Pi-hole still decides.
 - **ECS Strip**: Strips ECS option before upstream dispatch (`127.0.0.1:5335`), preventing token leakage to root/authoritative nameservers.
 
 ### 3.4. unbound (Recursive Validating Resolver)

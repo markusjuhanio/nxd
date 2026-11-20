@@ -9,7 +9,7 @@ import { randomBytes } from 'node:crypto';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { ownDrop, ownHasGroups } from '../pihole/own-domains.ts';
+import { ownDrop, ownHasGroups, ownStoreDrop } from '../pihole/own-domains.ts';
 import { reloadLists } from '../pihole/reload.ts';
 import {
   bashTestInt,
@@ -203,5 +203,7 @@ export const deleteAccount = async (
   if (await ownHasGroups(ctx, t)) {
     await ownDrop(ctx, t);
     await reloadLists(ctx);
+    // roadmap 2b A2 — the store mirror drops inside the same gate
+    await ownStoreDrop(ctx, t);
   }
 };

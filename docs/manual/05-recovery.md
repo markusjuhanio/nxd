@@ -4,7 +4,7 @@ Mitä varmuuskopioidaan, miten kopio puretaan ja miten palvelu siirretään uude
 
 Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), `03-troubleshooting.md` (vianetsintä), `04-incident.md` (epäilty murto), `05-recovery.md` (varmuuskopiot ja siirto), `06-technologies.md` (tekniikat).
 
-Varmuuskopioita on kaksi: automaattinen yöllinen kopio USB-levylle ja käsin otettu kopio, joka siirretään Macille. Molempien sisältö on sama: asetukset (`/etc`), `/opt/nxd/dns`, Pi-hole Teleporter -vienti, Caddyn varmenteet, ylläpitolokit ja DNS-datan tietokantakopio `state/data.sqlite` (tilit, käyttäjät, profiilit, rajat ja debug-tilojen päättymisajat). Mukana ei ole gravityä (rakennetaan uudelleen) eikä kyselyhistoriaa.
+Varmuuskopioita on kaksi: automaattinen yöllinen kopio USB-levylle ja käsin otettu kopio, joka siirretään Macille. Molempien sisältö on sama: asetukset (`/etc`), `/opt/nxd/dns`, Pi-hole Teleporter -vienti, Caddyn varmenteet, ylläpitolokit ja DNS-datan tietokantakopio `state/data.sqlite` (tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat ja omat domainit). Mukana ei ole gravityä (rakennetaan uudelleen) eikä kyselyhistoriaa.
 
 |  | Automaattinen | Käsin |
 |---|---|---|
@@ -60,7 +60,7 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 
 1. Pura kopio kansioon `~/restore`, aseta omistajaksi root (`chown -R root:root`) ja kopioi `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib/caddy`, `/var/lib/admin-audit`, `/etc/cron.d` ja kotihakemisto komennolla `cp -a`. Sitten `systemctl daemon-reload`.
 
-1. DNS-tietokanta: `sudo install -d -m 700 -o root -g root /var/lib/nxd` ja `sudo install -m 600 -o root -g root ~/restore/state/data.sqlite /var/lib/nxd/data.sqlite`. Tietokanta on ainoa auktoriteetti tileistä, käyttäjistä, profiileista, rajoista ja debug-ajoista; `.lua`-tiedostot generoidaan siitä. Jos `state/data.sqlite` puuttuu (vanha kopio tai `state/data-db.txt` sanoo `absent`/`failed`), `sudo data-import apply` rakentaa tietokannan `.lua`-tiedostoista deployn jälkeen (käyttäjät, profiilit, rajat ja debug-ajat palautuvat), mutta tilit eivät — luo ne uudelleen komennoilla `add-account` ja `set-quota`.
+1. DNS-tietokanta: `sudo install -d -m 700 -o root -g root /var/lib/nxd` ja `sudo install -m 600 -o root -g root ~/restore/state/data.sqlite /var/lib/nxd/data.sqlite`. Tietokanta on ainoa auktoriteetti tileistä, käyttäjistä, profiileista, rajoista, debug-ajoista ja omista domaineista (Pi-hole estää edelleen; `own_domains` on sen peilikuva). Jos `state/data.sqlite` puuttuu (vanha kopio tai `state/data-db.txt` sanoo `absent`/`failed`), `sudo data-import apply` rakentaa tietokannan `.lua`-tiedostoista deployn jälkeen (käyttäjät, profiilit, rajat ja debug-ajat palautuvat), mutta tilit eivät — luo ne uudelleen komennoilla `add-account` ja `set-quota`; omat domainit palautuvat komennolla `sudo own-domains-import apply` gravity.db:stä (Teleporter-vienti palauttaa sen).
 
 1. Pi-hole: `pihole-FTL --teleporter <zip>`, `pihole -g`; asetukset (`server/pihole/settings`) tulevat deployn mukana. Jos API ei toimi, luo sovellussalasana uudelleen (Settings → Web interface / API, Expert → Configure app password) tiedostoon `data/pihole-api.pass`.
 

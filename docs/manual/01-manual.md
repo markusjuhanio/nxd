@@ -195,6 +195,7 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 | `sudo backup-infra` | käsin otettava varmuuskopio kotikansioon, salattu salasanalla (gpg) |
 | `commands` | listaa kaikki komennot |
 | `data-import [apply\|republish]` | tuo data-tiedostot SQLite-tietokantaan ja generoi dnsdistin `.lua`-tiedostot uudelleen (ilman `apply` vain vertailu; `republish` kirjoittaa `.lua`-tiedostot tietokannasta) |
+| `own-domains-import [apply]` | tuo omat domainisäännöt Pi-holen `gravity.db`:stä `own_domains`-tauluun (ilman `apply` vain raportti; `apply` korvaa taulun) |
 
 ### Valvonta
 
@@ -293,6 +294,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 - Enintään 200 sääntöä ryhmää kohden.
 - Komennot: `allow-domain`, `deny-domain`, `del-domain`, `show-domains`.
 - `esimerkki.fi` = vain tämä nimi, `*.esimerkki.fi` = nimi ja kaikki alinimet.
+- Säännöt elävät myös SQLite-tietokannan `own_domains`-taulussa: `allow-domain`, `deny-domain` ja `del-domain` kirjoittavat sekä Pi-holeen että tietokantaan (Pi-hole estää edelleen). `own-domains-import` kokoaa `gravity.db`:n uudelleen tietokantaan; Pi-holen hallinnassa tehdyt ylläpitäjän säännöt tulevat `service`-tason riveiksi syykirjoituksineen.
 
 ### Estolistojen päivitys (pihole -g)
 
@@ -309,7 +311,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 
 - Skriptit ja asetukset: `/opt/nxd/dns/`
 - Data (`users.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`): `/opt/nxd/dns/data/`
-- Tietokanta (tilit, käyttäjät, profiilit, rajat, debug-ajat): `/var/lib/nxd/data.sqlite`
+- Tietokanta (tilit, käyttäjät, profiilit, rajat, debug-ajat, omat domainit): `/var/lib/nxd/data.sqlite`
 - Deployn tila: `/var/lib/nxd-deploy/`
 - Ylläpitäjän loki: `/var/lib/admin-audit/`
 - Tilastot: `/var/lib/nxd-stats/`

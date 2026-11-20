@@ -6,6 +6,7 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/users/deny-domain.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
+import { listOwnDomainRows, readStore } from '../../../core/store/db.ts';
 import {
   errText,
   fixtureCtx,
@@ -49,6 +50,34 @@ void test('deny-domain all levels, no confirm', async () => {
   assert.ok(
     txns[2]?.includes("c.ip IN ('10.200.1.1','10.200.1.2','10.200.2.1')"),
   );
+  // roadmap 2b A2 — the store mirror carries one row per level; the
+  // wildcard stored kind 'regex' with the bare name
+  assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
+    {
+      action: 'deny',
+      comment: 'own',
+      kind: 'exact',
+      level: 'account',
+      name: 'acct.example',
+      target: 'a1x',
+    },
+    {
+      action: 'deny',
+      comment: 'own',
+      kind: 'exact',
+      level: 'profile',
+      name: 'blocked.example',
+      target: 'a1x_liisa/kids',
+    },
+    {
+      action: 'deny',
+      comment: 'own',
+      kind: 'regex',
+      level: 'user',
+      name: 'bad.com',
+      target: 'a1x_liisa',
+    },
+  ]);
 });
 
 void test('deny-domain usage and resolution errors', async () => {

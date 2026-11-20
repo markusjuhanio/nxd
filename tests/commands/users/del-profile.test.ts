@@ -11,6 +11,12 @@ import { test } from 'node:test';
 import { main } from '../../../commands/users/del-profile.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
+  insertOwnDomainRow,
+  listOwnDomainRows,
+  openStore,
+  readStore,
+} from '../../../core/store/db.ts';
+import {
   bin,
   errText,
   fixtureCtx,
@@ -106,6 +112,28 @@ void test('del-profile post-commit failure keeps the deletion', async () => {
 
 void test('del-profile own groups drop + reload when present', async () => {
   const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  // roadmap 2b A2 — the store mirror rows the drop should remove
+  const seed = openStore(ctx.dataDb);
+  try {
+    insertOwnDomainRow(seed, {
+      action: 'allow',
+      comment: 'own',
+      kind: 'exact',
+      level: 'profile',
+      name: 'example.com',
+      target: 'a1x_liisa/kids',
+    });
+    insertOwnDomainRow(seed, {
+      action: 'deny',
+      comment: 'own',
+      kind: 'exact',
+      level: 'user',
+      name: 'other.com',
+      target: 'a1x_liisa',
+    });
+  } finally {
+    seed.close();
+  }
   const { calls, runner, txns } = lifeRunner({ groups: '1' });
   ctx.runner = runner;
   ctx.piFetch = piFake().fetchFn;
@@ -116,4 +144,15 @@ void test('del-profile own groups drop + reload when present', async () => {
   assert.ok(txns[0]?.includes("'p_a1x_liisa_kids'"));
   assert.ok(txns[0]?.includes('DELETE FROM "group"'));
   assert.ok(calls.some((c) => c.argv[0] === bin.pihole)); // reloadlists
+  // ownStoreDrop ran inside the same gate — only the profile's rows went
+  assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
+    {
+      action: 'deny',
+      comment: 'own',
+      kind: 'exact',
+      level: 'user',
+      name: 'other.com',
+      target: 'a1x_liisa',
+    },
+  ]);
 });

@@ -12,8 +12,10 @@ import type { StoreRows } from '../../../core/store/import.ts';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
 import {
+  countOwnDomainRows,
   deleteAccountRow,
   deleteDebugRows,
+  deleteOwnDomainRows,
   deleteProfileRows,
   deleteUserRowIfProfileless,
   getAccountRow,
@@ -21,14 +23,17 @@ import {
   getUserRow,
   insertAccountRow,
   insertDebugRow,
+  insertOwnDomainRow,
   insertProfileRow,
   insertUserRow,
   listAccountRows,
+  listOwnDomainRows,
   listProfileRows,
   listUserRows,
   loadStoreRows,
   openStore,
   readStore,
+  replaceOwnDomainRows,
   replaceStoreRows,
   setAccountQuotaRow,
   setProfileField,
@@ -69,6 +74,8 @@ void test('openStore creates schema, WAL and 600 files under a 700 dir', () => {
       'accounts',
       'debug_expiries',
       'limits',
+      'lists',
+      'own_domains',
       'profiles',
       'users',
     ]);
@@ -240,6 +247,8 @@ void test('snapshotStore copies a consistent readOnly-openable snapshot', async 
       'accounts',
       'debug_expiries',
       'limits',
+      'lists',
+      'own_domains',
       'profiles',
       'users',
     ]);
@@ -492,6 +501,76 @@ void test('debug_expiries helpers: per-user delete, expired vs future, seq order
     // another user's delete keeps u_b's still-future row
     deleteDebugRows(db, 'u_a', 250);
     assert.deepEqual(loadStoreRows(db).debug, [{ epoch: '400', user: 'u_b' }]);
+  } finally {
+    db.close();
+  }
+});
+
+void test('own_domains helpers: dedup, allow+deny pair, scoped deletes', () => {
+  const db = openStore(':memory:');
+  try {
+    const row = {
+      action: 'allow' as const,
+      comment: 'own',
+      kind: 'exact' as const,
+      level: 'profile' as const,
+      name: 'example.com',
+      target: 'a1x_liisa/kids',
+    };
+    insertOwnDomainRow(db, row);
+    // the UNIQUE (level,target,name,kind,action) index collapses an
+    // exact duplicate — INSERT OR IGNORE, like a re-added rule
+    insertOwnDomainRow(db, row);
+    assert.equal(listOwnDomainRows(db).length, 1);
+    // allow and deny coexist on the same name+kind
+    insertOwnDomainRow(db, { ...row, action: 'deny' });
+    assert.equal(listOwnDomainRows(db).length, 2);
+    // a different kind is a different row
+    insertOwnDomainRow(db, { ...row, kind: 'regex' });
+    assert.equal(listOwnDomainRows(db).length, 3);
+    // count/delete by level+target, narrowed by name+kind
+    assert.equal(countOwnDomainRows(db, 'profile', 'a1x_liisa/kids'), 3);
+    assert.equal(
+      countOwnDomainRows(
+        db,
+        'profile',
+        'a1x_liisa/kids',
+        'example.com',
+        'exact',
+      ),
+      2,
+    );
+    assert.equal(
+      deleteOwnDomainRows(
+        db,
+        'profile',
+        'a1x_liisa/kids',
+        'example.com',
+        'exact',
+      ),
+      2,
+    );
+    assert.deepEqual(
+      listOwnDomainRows(db).map((r) => `${r.action}/${r.kind}`),
+      ['allow/regex'],
+    );
+    assert.equal(deleteOwnDomainRows(db, 'profile', 'a1x_liisa/kids'), 1);
+    assert.equal(listOwnDomainRows(db).length, 0);
+    // a lone name or kind half is a caller bug
+    assert.throws(() => {
+      deleteOwnDomainRows(db, 'profile', 'x', 'example.com');
+    }, /name and kind/);
+    // replaceOwnDomainRows swaps the whole table
+    replaceOwnDomainRows(db, [
+      { ...row, level: 'service', target: '' },
+      { ...row, level: 'user', target: 'a1x_liisa' },
+    ]);
+    assert.deepEqual(
+      listOwnDomainRows(db).map((r) => `${r.level}:${r.target}`),
+      ['service:', 'user:a1x_liisa'],
+    );
+    replaceOwnDomainRows(db, []);
+    assert.equal(listOwnDomainRows(db).length, 0);
   } finally {
     db.close();
   }

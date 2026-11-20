@@ -11,7 +11,7 @@ import type { ServerContext } from '../runtime/context.ts';
 import { accountRow } from '../accounts/accounts.ts';
 import { applyLimit, storeLimits } from '../dnsdist/limits.ts';
 import { statsDrop } from '../dnsdist/stats.ts';
-import { ownDrop, ownHasGroups } from '../pihole/own-domains.ts';
+import { ownDrop, ownHasGroups, ownStoreDrop } from '../pihole/own-domains.ts';
 import { reloadLists } from '../pihole/reload.ts';
 import {
   type AddedProfile,
@@ -170,6 +170,8 @@ export const deleteUser = async (
   if (await ownHasGroups(ctx, t)) {
     await ownDrop(ctx, t);
     await reloadLists(ctx);
+    // roadmap 2b A2 — the store mirror drops inside the same gate
+    await ownStoreDrop(ctx, t);
   }
   return { deleted };
 };

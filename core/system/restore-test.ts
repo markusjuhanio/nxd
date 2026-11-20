@@ -34,6 +34,8 @@ const STORE_TABLES = [
   'accounts',
   'debug_expiries',
   'limits',
+  'lists',
+  'own_domains',
   'profiles',
   'users',
 ];

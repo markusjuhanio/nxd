@@ -5,9 +5,12 @@
 // (:66-100,:103-176). Command-level stdout/exit coverage lives in
 // tests/commands/users/.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { OwnTarget } from '../../../core/pihole/own-domains.ts';
+import type { OwnDomainRow } from '../../../core/store/db.ts';
 
 import {
   addOwnDomain,
@@ -17,10 +20,18 @@ import {
   ownHasGroups,
   ownIps,
   ownLinkProfile,
+  ownStoreDrop,
+  parseOwnGroup,
   requireOwnDomain,
   resolveOwnTarget,
 } from '../../../core/pihole/own-domains.ts';
 import { errText, NxdError } from '../../../core/runtime/errors.ts';
+import {
+  insertOwnDomainRow,
+  listOwnDomainRows,
+  openStore,
+  readStore,
+} from '../../../core/store/db.ts';
 import { bin, FIXTURE, makeCtx, makeRunner, seedStore } from '../../helpers.ts';
 
 const PIHOL = bin.piholeFtl;
@@ -385,4 +396,277 @@ void test('ownLinkProfile groups per profile kind', async () => {
   ctx.runner = r2;
   assert.equal(await ownLinkProfile(ctx, 'ghost', 'x'), 0);
   assert.equal(calls.length, 0);
+});
+
+// ---------- store mirror (roadmap 2b A2) ----------
+
+void test('parseOwnGroup inverts ownGroup', () => {
+  assert.deepEqual(parseOwnGroup('p_a1x_liisa_kids'), {
+    action: null,
+    level: 'profile',
+    target: 'a1x_liisa/kids',
+  });
+  assert.deepEqual(parseOwnGroup('ua_a1x_liisa'), {
+    action: 'allow',
+    level: 'user',
+    target: 'a1x_liisa',
+  });
+  assert.deepEqual(parseOwnGroup('ud_a1x_liisa'), {
+    action: 'deny',
+    level: 'user',
+    target: 'a1x_liisa',
+  });
+  assert.deepEqual(parseOwnGroup('aa_a1x'), {
+    action: 'allow',
+    level: 'account',
+    target: 'a1x',
+  });
+  assert.deepEqual(parseOwnGroup('ad_a1x'), {
+    action: 'deny',
+    level: 'account',
+    target: 'a1x',
+  });
+  // non-own groups and malformed own-ish names → null
+  for (const g of [
+    'Default',
+    'ads',
+    'p_',
+    'p_x',
+    'p_a1x_liisa_',
+    'ua_',
+    'xx_a1x',
+    'UA_a1x',
+  ]) {
+    assert.equal(parseOwnGroup(g), null, g);
+  }
+});
+
+const ownRow = (
+  level: OwnDomainRow['level'],
+  target: string,
+  over: Partial<OwnDomainRow> = {},
+): OwnDomainRow => {
+  return {
+    action: 'allow',
+    comment: 'own',
+    kind: 'exact',
+    level,
+    name: 'example.com',
+    target,
+    ...over,
+  };
+};
+
+const auditLog = (ctx: { adminAuditDir: string }): string => {
+  return readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
+};
+
+void test('addOwnDomain writes the own_domains row after reload', async () => {
+  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  seedStore(ctx);
+  const { runner } = makeRunner({
+    [bin.pihole]: () => ({}),
+    [PIHOL]: (argv) => {
+      const last = argv.at(-1) ?? '';
+      if (last.includes('select count')) {
+        return { stdout: '5\n' };
+      }
+      return {};
+    },
+  });
+  ctx.runner = runner;
+  const t = target('profile', {
+    label: 'a1x_liisa/kids',
+    prof: 'kids',
+    usr: 'a1x_liisa',
+  });
+  await addOwnDomain(ctx, t, 'deny', DOM);
+  assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
+    {
+      action: 'deny',
+      comment: 'own',
+      kind: 'exact',
+      level: 'profile',
+      name: 'example.com',
+      target: 'a1x_liisa/kids',
+    },
+  ]);
+  // the store write is audited like every other store write
+  assert.ok(
+    auditLog(ctx).includes(
+      'own-domain deny profile a1x_liisa/kids example.com',
+    ),
+  );
+  // a regex rule stores kind 'regex' + the bare name
+  await addOwnDomain(ctx, t, 'allow', {
+    kind: 'regex',
+    name: 'bad.com',
+    pattern: '(\\.|^)bad\\.com$',
+  });
+  assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
+    {
+      action: 'allow',
+      comment: 'own',
+      kind: 'regex',
+      level: 'profile',
+      name: 'bad.com',
+      target: 'a1x_liisa/kids',
+    },
+    {
+      action: 'deny',
+      comment: 'own',
+      kind: 'exact',
+      level: 'profile',
+      name: 'example.com',
+      target: 'a1x_liisa/kids',
+    },
+  ]);
+  // a re-add collapses on the UNIQUE key — still one row per action
+  await addOwnDomain(ctx, t, 'deny', DOM);
+  assert.equal(readStore(ctx.dataDb, listOwnDomainRows)?.length, 2);
+});
+
+void test('deleteOwnDomain removes both store actions for name+kind', async () => {
+  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  seedStore(ctx);
+  const t = target('account', { acct: 'a1x', label: '@a1x' });
+  const db = openStore(ctx.dataDb);
+  try {
+    insertOwnDomainRow(db, ownRow('account', 'a1x'));
+    insertOwnDomainRow(db, ownRow('account', 'a1x', { action: 'deny' }));
+    // an unrelated level+target row that must survive
+    insertOwnDomainRow(db, ownRow('user', 'a1x_liisa', { name: 'other.com' }));
+  } finally {
+    db.close();
+  }
+  const { runner } = makeRunner({
+    [bin.pihole]: () => ({}),
+    [PIHOL]: (argv) => {
+      const last = argv.at(-1) ?? '';
+      if (last.includes('select count')) {
+        return { stdout: '3\n' };
+      }
+      return {};
+    },
+  });
+  ctx.runner = runner;
+  assert.equal(await deleteOwnDomain(ctx, t, DOM), true);
+  // both actions of the name+kind went; the user row is untouched
+  assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
+    {
+      action: 'allow',
+      comment: 'own',
+      kind: 'exact',
+      level: 'user',
+      name: 'other.com',
+      target: 'a1x_liisa',
+    },
+  ]);
+  assert.ok(auditLog(ctx).includes('own-domain del account a1x example.com'));
+});
+
+void test('deleteOwnDomain cleans a store orphan when Pi-hole has no rule', async () => {
+  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  seedStore(ctx);
+  const t = target('account', { acct: 'a1x', label: '@a1x' });
+  const db = openStore(ctx.dataDb);
+  try {
+    insertOwnDomainRow(db, ownRow('account', 'a1x'));
+  } finally {
+    db.close();
+  }
+  // Pi-hole count 0 → the command still reports "no rule" but the
+  // orphaned store row goes (a previous store write failed post-delete)
+  const { runner } = makeRunner({
+    [PIHOL]: (argv) => {
+      const last = argv.at(-1) ?? '';
+      if (last.includes('select count')) {
+        return { stdout: '0\n' };
+      }
+      return {};
+    },
+  });
+  ctx.runner = runner;
+  assert.equal(await deleteOwnDomain(ctx, t, DOM), false);
+  assert.equal(readStore(ctx.dataDb, listOwnDomainRows)?.length, 0);
+});
+
+void test('a failed Pi-hole transaction leaves the store untouched', async () => {
+  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  seedStore(ctx);
+  const t = target('account', { acct: 'a1x', label: '@a1x' });
+  const db = openStore(ctx.dataDb);
+  try {
+    insertOwnDomainRow(db, ownRow('account', 'a1x'));
+  } finally {
+    db.close();
+  }
+  const { runner } = makeRunner({
+    [PIHOL]: (argv) => {
+      const last = argv.at(-1) ?? '';
+      if (last.includes('select count')) {
+        return { stdout: '3\n' };
+      }
+      return { code: 1, stderr: 'locked\n' };
+    },
+  });
+  ctx.runner = runner;
+  assert.equal(await deleteOwnDomain(ctx, t, DOM), false);
+  // the store row survives — the delete never landed in Pi-hole
+  assert.equal(readStore(ctx.dataDb, listOwnDomainRows)?.length, 1);
+});
+
+void test('a failed Pi-hole count leaves the store untouched', async () => {
+  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  seedStore(ctx);
+  const t = target('account', { acct: 'a1x', label: '@a1x' });
+  const db = openStore(ctx.dataDb);
+  try {
+    insertOwnDomainRow(db, ownRow('account', 'a1x'));
+  } finally {
+    db.close();
+  }
+  // the count query itself fails (locked/broken gravity.db) — bash's
+  // || context reads it as "no rule", but the store must NOT treat an
+  // unanswered count like a real 0 and drop the mirror row
+  const { runner } = makeRunner({
+    [PIHOL]: () => ({ code: 1, stderr: 'database is locked\n' }),
+  });
+  ctx.runner = runner;
+  assert.equal(await deleteOwnDomain(ctx, t, DOM), false);
+  assert.equal(readStore(ctx.dataDb, listOwnDomainRows)?.length, 1);
+});
+
+void test('ownStoreDrop removes only the level target rows', async () => {
+  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  seedStore(ctx);
+  const db = openStore(ctx.dataDb);
+  try {
+    insertOwnDomainRow(db, ownRow('profile', 'a1x_liisa/kids'));
+    insertOwnDomainRow(
+      db,
+      ownRow('profile', 'a1x_liisa/kids', { name: 'other.com' }),
+    );
+    insertOwnDomainRow(db, ownRow('profile', 'a1x_liisa/default'));
+    insertOwnDomainRow(db, ownRow('user', 'a1x_liisa'));
+  } finally {
+    db.close();
+  }
+  const t = target('profile', {
+    label: 'a1x_liisa/kids',
+    prof: 'kids',
+    usr: 'a1x_liisa',
+  });
+  await ownStoreDrop(ctx, t);
+  assert.deepEqual(
+    readStore(ctx.dataDb, listOwnDomainRows)?.map(
+      (r) => `${r.level}:${r.target}:${r.name}`,
+    ),
+    ['profile:a1x_liisa/default:example.com', 'user:a1x_liisa:example.com'],
+  );
+  assert.ok(auditLog(ctx).includes('own-domain drop profile a1x_liisa/kids'));
+  // a second drop finds nothing — count-gated, no extra audit line
+  const before = auditLog(ctx).length;
+  await ownStoreDrop(ctx, t);
+  assert.equal(auditLog(ctx).length, before);
 });

@@ -1,3 +1,41 @@
+## [2026-11-20 16:32] [nxd] [main] roadmap 2b A2 own-domain rules → SQLite — implemented, awaiting owner/server verification
+
+**Objective & Rationale**: Roadmap 2b stage A task A2 of 5: build the SQLite own-domain path (import + dual-write) while Pi-hole stays the live blocker, ahead of the later dnsdist CDB cutover. Plan `.agents/plans/2026-11-20-a2-own-domains.md` — approved by owner 2026-11-20; implemented same day.
+
+**Implementation Plan Summary**:
+- `own_domains` (level/target/name/kind/action/comment, UNIQUE on all five) + empty `lists` tables in STORE_SCHEMA with typed helpers; `own-domains-import` classifies gravity.db rows by group membership — own groups → profile/user/account rows, any non-own link → one service row per domainlist row, comment = admin reason, `domainlist.type` → action/kind. Dry-run default; `apply` = one audited replace transaction.
+- `allow-domain`/`deny-domain`/`del-domain` dual-write Pi-hole-then-store (store only after `reloadlists` succeeds); `del-domain` cleans store orphans when Pi-hole reports no rule; `del-profile`/`del-user`/`del-account` drop level rows via `ownStoreDrop` after `ownDrop`+reload.
+- Command registered in LIST + `server/links`; STORE_TABLES/restore-test, KIs and Finnish owner manuals updated.
+
+**Walkthrough Summary**:
+- Three independent review rounds (verify-changes). r1: `del-domain` count query made `strict` — a failed pihole-FTL call could masquerade as "no rule" and delete the store row; two Finnish wording fixes. r2: `LIST_SQL`/`LINK_SQL` now `replace(COALESCE(x,''),char(10),' ')` — NULL comment previously produced an empty line the parser skipped uncounted, and embedded newlines broke the line protocol; `*.name` display unified into `ownDomainShown` in `core/pure/validate.ts`.
+- r3: no findings — verifier reproduced the SQL fixes against a fixture gravity.db (NULL comment, newline in comment and group name) and ran 535/535 tests in a temp copy.
+- `npm run check` green locally: tsc, eslint, prettier, 535/535 tests.
+
+**Evidence**:
+- Verified: schema/helpers `db.ts:550-681`; dual-writes `own-domains.ts:390-412,:467-477`; strict count `own-domains.ts:441`; lifecycle drops `accounts/lifecycle.ts:203-208`, `profiles/lifecycle.ts:438-443`, `users/lifecycle.ts:170-175`; importer `own-import.ts`; command `commands/system/own-domains-import.ts`.
+- Verified: `npm run check` — 535/535 pass, lint/format/typecheck clean (this session).
+- Unverified: on-server behavior — owner runs plan "Test it yourself" (`own-domains-import` dry-run/apply/re-apply, `allow-domain`/`del-domain` store rows, `check` ALL OK).
+
+**Execution Rules**: Pi-hole remains the active blocker; `show-domains` stays Pi-hole-backed; `lists` stays empty until A3; `apply` is idempotent (full-table replace); a store-write failure after a Pi-hole commit is the documented resync path (re-run `own-domains-import apply`).
+
+**Current Status / TODOs**:
+- [x] Store schema+helpers, importer, dual-writes, lifecycle cleanup, command+registration, tests, KI+owner docs
+- [x] `npm run check` green; 3 review rounds, round 3 no findings
+- [ ] Commit + push (owner approves message)
+- [ ] Owner/server verification per plan "Test it yourself", then finalize + roadmap A2 mark
+
+**Blockers**: None
+
+**Files Modified**: `core/{store/db,pihole/own-domains,pihole/own-import,pure/validate,accounts/lifecycle,profiles/lifecycle,users/lifecycle,system/commands,system/restore-test}.ts`, `commands/system/own-domains-import.ts`, `server/links`, `tests/{core/store/db,core/pihole/own-domains,core/pihole/own-import,commands/system/own-domains-import,commands/users/{allow-domain,deny-domain,del-domain,del-profile},core/system/commands}.test.ts`, `docs/ki/{conventions,core/01-shared-core,server/{01-architecture-and-flow,02-profiles-and-filtering,04-operations-and-deploy,05-monitoring-and-cli,06-conventions}}.md`, `docs/manual/{01-manual,02-reference,05-recovery}.md`
+**Plan**: `.agents/plans/2026-11-20-a2-own-domains.md`
+**Git Context**: uncommitted on `main`
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-20 14:42] [nxd] [main] roadmap 2b A1 — dnsdist CDB behavior test implemented
 
 **Objective & Rationale**: Roadmap item 2b stage A, task A1 of 5 (owner-approved order, test config first): prove the `newCDBKVStore` behaviours the A4 CDB generator relies on — suffix first-match, explicit `reload()` of an older-mtime file, bad-file handling — before the generator's key layout and reload design are fixed.

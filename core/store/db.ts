@@ -55,6 +55,22 @@ CREATE TABLE IF NOT EXISTS debug_expiries (
   user TEXT NOT NULL,
   epoch TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS own_domains (
+  level TEXT NOT NULL,
+  target TEXT NOT NULL,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  action TEXT NOT NULL,
+  comment TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS own_domains_key ON own_domains (level, target, name, kind, action);
+CREATE TABLE IF NOT EXISTS lists (
+  url TEXT PRIMARY KEY,
+  category TEXT NOT NULL,
+  last_ok TEXT NOT NULL,
+  name_count INTEGER NOT NULL,
+  last_error TEXT NOT NULL
+);
 `;
 
 const BUSY_TIMEOUT_MS = 5000;
@@ -530,4 +546,136 @@ export const insertDebugRow = (
     user,
     epoch,
   );
+};
+
+// own_domains table (roadmap 2b A2): the own-domain rules' second home
+// while Pi-hole still does the blocking. level/target mirror the Pi-hole
+// own-group scheme — profile 'user/profile', user 'user', account
+// 'account', plus 'service' rows for the admin rules the import flattens
+// service-wide. kind 'regex' is the canonical own_parse shape
+// (\\.|^)name$ — name and below. The UNIQUE index allows an allow+deny
+// pair on the same name/kind but collapses exact duplicates that several
+// Pi-hole group links can legitimately produce.
+export type OwnDomainAction = 'allow' | 'deny';
+export type OwnDomainKind = 'exact' | 'regex';
+export type OwnDomainLevel = 'account' | 'profile' | 'service' | 'user';
+
+export interface OwnDomainRow {
+  action: OwnDomainAction;
+  comment: string;
+  kind: OwnDomainKind;
+  level: OwnDomainLevel;
+  name: string;
+  target: string;
+}
+
+const ownDomainRowOf = (r: Record<string, unknown>): OwnDomainRow => {
+  return {
+    action: txt(r.action) as OwnDomainRow['action'],
+    comment: txt(r.comment),
+    kind: txt(r.kind) as OwnDomainRow['kind'],
+    level: txt(r.level) as OwnDomainRow['level'],
+    name: txt(r.name),
+    target: txt(r.target),
+  };
+};
+
+const OWN_DOMAIN_SELECT =
+  'SELECT level, target, name, kind, action, comment FROM own_domains';
+
+// own_domains rows in the UNIQUE key's order — the deterministic view
+// the importer, the dual-write tests and later readers share.
+export const listOwnDomainRows = (db: DatabaseSync): OwnDomainRow[] => {
+  return db
+    .prepare(`${OWN_DOMAIN_SELECT} ORDER BY level, target, name, kind, action`)
+    .all()
+    .map(ownDomainRowOf);
+};
+
+// name+kind narrow a count/delete to one rule's rows (both actions);
+// either both or neither — a lone half is a caller bug.
+const ownNameKind = (
+  name: string | undefined,
+  kind: OwnDomainRow['kind'] | undefined,
+): { kind: OwnDomainRow['kind']; name: string } | null => {
+  if ((name === undefined) !== (kind === undefined)) {
+    throw new NxdError('invalid', 'name and kind must be given together');
+  }
+  return name === undefined || kind === undefined ? null : { kind, name };
+};
+
+export const countOwnDomainRows = (
+  db: DatabaseSync,
+  level: OwnDomainRow['level'],
+  target: string,
+  name?: string,
+  kind?: OwnDomainRow['kind'],
+): number => {
+  const nk = ownNameKind(name, kind);
+  const r =
+    nk === null
+      ? db
+          .prepare(
+            'SELECT count(*) AS n FROM own_domains WHERE level = ? AND target = ?',
+          )
+          .get(level, target)
+      : db
+          .prepare(
+            'SELECT count(*) AS n FROM own_domains ' +
+              'WHERE level = ? AND target = ? AND name = ? AND kind = ?',
+          )
+          .get(level, target, nk.name, nk.kind);
+  return num((r as Record<string, unknown> | undefined)?.n);
+};
+
+export const insertOwnDomainRow = (
+  db: DatabaseSync,
+  row: OwnDomainRow,
+): void => {
+  db.prepare(
+    'INSERT OR IGNORE INTO own_domains (level, target, name, kind, action, comment) ' +
+      'VALUES (?, ?, ?, ?, ?, ?)',
+  ).run(row.level, row.target, row.name, row.kind, row.action, row.comment);
+};
+
+// level+target drops every row of one own target (ownStoreDrop's sweep);
+// name+kind narrows to one rule's both actions (del-domain's store half).
+// Returns the deleted row count.
+export const deleteOwnDomainRows = (
+  db: DatabaseSync,
+  level: OwnDomainRow['level'],
+  target: string,
+  name?: string,
+  kind?: OwnDomainRow['kind'],
+): number => {
+  const nk = ownNameKind(name, kind);
+  const r =
+    nk === null
+      ? db
+          .prepare('DELETE FROM own_domains WHERE level = ? AND target = ?')
+          .run(level, target)
+      : db
+          .prepare(
+            'DELETE FROM own_domains WHERE level = ? AND target = ? AND name = ? AND kind = ?',
+          )
+          .run(level, target, nk.name, nk.kind);
+  return Number(r.changes);
+};
+
+// The import apply's whole-table swap: own_domains is rebuilt from
+// gravity.db in one transaction. INSERT OR IGNORE mirrors the UNIQUE
+// index so a legitimately duplicated tuple collapses instead of
+// failing the apply.
+export const replaceOwnDomainRows = (
+  db: DatabaseSync,
+  rows: OwnDomainRow[],
+): void => {
+  db.exec('DELETE FROM own_domains;');
+  const ins = db.prepare(
+    'INSERT OR IGNORE INTO own_domains (level, target, name, kind, action, comment) ' +
+      'VALUES (?, ?, ?, ?, ?, ?)',
+  );
+  for (const row of rows) {
+    ins.run(row.level, row.target, row.name, row.kind, row.action, row.comment);
+  }
 };

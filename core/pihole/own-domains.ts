@@ -10,11 +10,24 @@
 // the parsed domain and reload the lists themselves.
 import type { OwnDomain } from '../pure/validate.ts';
 import type { ServerContext } from '../runtime/context.ts';
+import type { OwnDomainKind, OwnDomainLevel } from '../store/db.ts';
 
 import { accountRow } from '../accounts/accounts.ts';
-import { parseOwnDomain, validName } from '../pure/validate.ts';
+import {
+  ownDomainShown,
+  parseOwnDomain,
+  validName,
+  validUserId,
+} from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { ExecError } from '../runtime/exec.ts';
+import {
+  countOwnDomainRows,
+  deleteOwnDomainRows,
+  insertOwnDomainRow,
+  readStore,
+} from '../store/db.ts';
+import { writeStore } from '../store/publish.ts';
 import {
   requireStoreUser,
   storeProfileRow,
@@ -188,6 +201,109 @@ const ownGroup = (t: OwnTarget, action: OwnAction): string => {
   }
 };
 
+// parseOwnGroup — the inverse of ownGroup for the gravity.db import
+// (roadmap 2b A2): p_<usr>_<prof> splits at the LAST underscore (user
+// ids may contain '_', profile names may not); ua_/ud_/aa_/ad_ take the
+// whole suffix as the id. Returns null for non-own or malformed names —
+// a group that only looks own-ish stays a regular group.
+export interface OwnGroupRef {
+  action: OwnAction | null; // the group's allow/deny letter; null for p_ (both actions share it)
+  level: OwnLevel;
+  target: string; // ownStoreKey's target form
+}
+
+export const parseOwnGroup = (name: string): OwnGroupRef | null => {
+  if (name.startsWith('p_')) {
+    const rest = name.slice(2);
+    const i = rest.lastIndexOf('_');
+    if (i <= 0 || i === rest.length - 1) {
+      return null;
+    }
+    const usr = rest.slice(0, i);
+    const prof = rest.slice(i + 1);
+    if (!validUserId(usr) || !validName(prof)) {
+      return null;
+    }
+    return { action: null, level: 'profile', target: `${usr}/${prof}` };
+  }
+  const m = /^(ua|ud|aa|ad)_(.+)$/.exec(name);
+  if (m === null) {
+    return null;
+  }
+  const [, kind, id] = m;
+  const level = kind.startsWith('u') ? 'user' : 'account';
+  if (level === 'user' ? !validUserId(id) : !validName(id)) {
+    return null;
+  }
+  return {
+    action: kind.endsWith('a') ? 'allow' : 'deny',
+    level,
+    target: id,
+  };
+};
+
+// ---------- store mirror (roadmap 2b A2) ----------
+// own_domains is the rules' second home while Pi-hole still blocks.
+// Every write below runs AFTER the Pi-hole side is fully loaded (the
+// reloadLists in addOwnDomain, the reload in deleteOwnDomain, the
+// callers' reloadLists after ownDrop): a Pi-hole failure leaves the
+// store untouched, and a store failure exits non-zero — the owner
+// resyncs with `own-domains-import apply` since Pi-hole is the truth.
+
+// ownStoreKey — the own_domains (level, target) an OwnTarget maps to;
+// parseOwnGroup is the inverse for the importer.
+export const ownStoreKey = (
+  t: OwnTarget,
+): { level: OwnLevel; target: string } => {
+  switch (t.level) {
+    case 'account':
+      return { level: 'account', target: t.acct };
+    case 'profile':
+      return { level: 'profile', target: `${t.usr}/${t.prof}` };
+    case 'user':
+      return { level: 'user', target: t.usr };
+  }
+};
+
+// Count-gated own_domains delete + audit: no matching rows (or no store
+// at all) writes nothing and audits nothing. name/kind narrow to one
+// rule's both actions; omitted → the whole level+target.
+const dropOwnStoreRows = async (
+  ctx: ServerContext,
+  level: OwnDomainLevel,
+  target: string,
+  name?: string,
+  kind?: OwnDomainKind,
+  audit = `own-domain drop ${level} ${target}`,
+): Promise<void> => {
+  const n = readStore(ctx.dataDb, (db) =>
+    countOwnDomainRows(db, level, target, name, kind),
+  );
+  if (n === null || n === 0) {
+    return;
+  }
+  await writeStore(
+    ctx,
+    (db) => {
+      deleteOwnDomainRows(db, level, target, name, kind);
+    },
+    { audit, files: [] },
+  );
+};
+
+// ownStoreDrop — the store half of ownDrop (roadmap 2b A2): the level's
+// own_domains rows go once its Pi-hole groups are gone. Callers run it
+// inside ownHasGroups' gate like ownDrop+reloadLists — a level whose
+// groups never existed keeps its (inert) store rows for the import to
+// rebuild.
+export const ownStoreDrop = async (
+  ctx: ServerContext,
+  t: OwnTarget,
+): Promise<void> => {
+  const key = ownStoreKey(t);
+  await dropOwnStoreRows(ctx, key.level, key.target);
+};
+
 // own_ips (own-domains.inc:91-100): the level's client ECS addresses as an
 // SQL IN list. The row filter is the same one own_args uses (store rows
 // since b3-1); allow at user/account level keeps only default/ads rows
@@ -272,27 +388,57 @@ COMMIT;
     { bail: true, strict: true },
   );
   await reloadLists(ctx);
+  // roadmap 2b A2 — the store mirror write, always after the Pi-hole
+  // side is fully loaded; comment 'own' marks CLI-made rules (admin
+  // rules keep their written reason through the import instead)
+  const key = ownStoreKey(t);
+  const shown = ownDomainShown(dom.kind, dom.name);
+  await writeStore(
+    ctx,
+    (db) => {
+      insertOwnDomainRow(db, {
+        action,
+        comment: 'own',
+        kind: dom.kind,
+        level: key.level,
+        name: dom.name,
+        target: key.target,
+      });
+    },
+    {
+      audit: `own-domain ${action} ${key.level} ${key.target} ${shown}`,
+      files: [],
+    },
+  );
 };
 
 // own_del + the caller's conditional `pihole reloadlists`
 // (own-domains.inc:125-138, del-domain.sh:10-14) — false when the level
 // has no matching rule. The delete internals run in bash's `||` context
-// WITHOUT set -e: both queries are non-strict, and a failing delete
-// transaction reads as "no rule" exactly like bash's own_del || …; the
-// reload runs only on success and its ExecError propagates like set -e.
+// WITHOUT set -e: a failing count or delete transaction reads as "no
+// rule" exactly like bash's own_del || … (ExecError → return false);
+// the reload runs only on success and its ExecError propagates like
+// set -e. The store mirror (roadmap 2b A2) deletes the rule's rows
+// after that reload — and also cleans a store orphan when Pi-hole
+// reports no rule (a previous store write failed after the Pi-hole
+// delete); a failed Pi-hole side leaves the store untouched.
 export const deleteOwnDomain = async (
   ctx: ServerContext,
   t: OwnTarget,
   dom: OwnDomain,
 ): Promise<boolean> => {
   let removed = false;
+  let absent = false;
   try {
     const gs = ownGroups(t);
     const n = Number(
       await piholeQuery(
         ctx,
         `select count(*) from domainlist_by_group dg join "group" g on g.id = dg.group_id join domainlist d on d.id = dg.domainlist_id where g.name in (${gs}) and d.domain = '${dom.pattern}';`,
-        { bail: true },
+        // strict: a failed count must NOT read as "no rule" — the store
+        // delete below would drop rows for a rule that still blocks
+        // (ExecError → the catch's return false, store untouched)
+        { bail: true, strict: true },
       ),
     );
     if (n > 0) {
@@ -308,6 +454,8 @@ COMMIT;
         { bail: true },
       );
       removed = r.code === 0;
+    } else {
+      absent = true;
     }
   } catch (err) {
     // a spawn-level own_db failure reads as "no rule" like bash's 127
@@ -316,11 +464,17 @@ COMMIT;
     }
     throw err;
   }
-  if (!removed) {
+  if (!removed && !absent) {
     return false;
   }
-  await reloadLists(ctx);
-  return true;
+  const key = ownStoreKey(t);
+  const shown = ownDomainShown(dom.kind, dom.name);
+  const audit = `own-domain del ${key.level} ${key.target} ${shown}`;
+  if (removed) {
+    await reloadLists(ctx);
+  }
+  await dropOwnStoreRows(ctx, key.level, key.target, dom.name, dom.kind, audit);
+  return removed;
 };
 
 // own_has_groups (own-domains.inc:161-163) — used in `if` conditions →

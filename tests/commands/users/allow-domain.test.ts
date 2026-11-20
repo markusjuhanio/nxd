@@ -6,6 +6,7 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/users/allow-domain.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
+import { listOwnDomainRows, readStore } from '../../../core/store/db.ts';
 import {
   bin,
   errText,
@@ -48,6 +49,17 @@ void test('allow-domain profile level', async () => {
       (c) => c.argv[0] === bin.pihole && c.argv.includes('reloadlists'),
     ),
   );
+  // roadmap 2b A2 — the store mirror got the same rule
+  assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
+    {
+      action: 'allow',
+      comment: 'own',
+      kind: 'exact',
+      level: 'profile',
+      name: 'example.com',
+      target: 'a1x_liisa/default',
+    },
+  ]);
 });
 
 void test('allow-domain user and account levels', async () => {
@@ -75,6 +87,25 @@ void test('allow-domain user and account levels', async () => {
   );
   assert.ok(txns[1]?.includes("'aa_a1x'"));
   assert.ok(txns[1]?.includes("c.ip IN ('10.200.1.1','10.200.2.1')"));
+  // the store mirror carries one row per level
+  assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
+    {
+      action: 'allow',
+      comment: 'own',
+      kind: 'exact',
+      level: 'account',
+      name: 'example.com',
+      target: 'a1x',
+    },
+    {
+      action: 'allow',
+      comment: 'own',
+      kind: 'exact',
+      level: 'user',
+      name: 'example.com',
+      target: 'a1x_liisa',
+    },
+  ]);
 });
 
 void test('allow-domain kids/security confirm', async () => {

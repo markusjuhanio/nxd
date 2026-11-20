@@ -100,4 +100,6 @@ SYSTEM
    this list
  data-import [apply|republish]
    import the data files into sqlite; republish regenerates them
+ own-domains-import [apply]
+   import own-domain rules from pihole into sqlite; apply writes
 `;

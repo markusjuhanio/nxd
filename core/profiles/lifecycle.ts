@@ -23,6 +23,7 @@ import {
   ownDrop,
   ownHasGroups,
   ownLinkProfile,
+  ownStoreDrop,
 } from '../pihole/own-domains.ts';
 import { reloadLists } from '../pihole/reload.ts';
 import { nextProfileOctet, nextUserEcsXY } from '../pure/model.ts';
@@ -437,6 +438,8 @@ export const deleteProfile = async (
   if (await ownHasGroups(ctx, t)) {
     await ownDrop(ctx, t);
     await reloadLists(ctx);
+    // roadmap 2b A2 — the store mirror drops inside the same gate
+    await ownStoreDrop(ctx, t);
   }
 };
 

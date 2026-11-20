@@ -110,6 +110,14 @@ export const parseOwnDomain = (input: string): OwnDomain | null => {
   };
 };
 
+// The (kind, name) → display form the own-domain audit lines and the
+// own-domains-import report share: regex-kind rows print as "*.name",
+// exact rows as the bare name (own_show_name's inverse on parsed data).
+export const ownDomainShown = (
+  kind: OwnDomain['kind'],
+  name: string,
+): string => (kind === 'regex' ? `*.${name}` : name);
+
 // 72d036f:dns/scripts/users/who-ecs.sh:6-9 — strips a trailing "/32" (only that suffix), then requires 10.x.y.z.
 // Returns the normalized address ("10.x.y.z"), or null when it is not an ECS address.
 export const parseEcsAddress = (input: string): string | null => {
