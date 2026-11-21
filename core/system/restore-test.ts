@@ -180,15 +180,13 @@ export const checkRestoreTree = async (
     'opt/nxd/dns/data',
     '04-operations-and-deploy.md:151-155',
   );
+  // C2-2 — the generated users/limits/debug .lua files are gone; the
+  // retained generated file is safesearch.lua (the store snapshot above
+  // covers the profile state)
   needFile(
-    'opt/nxd/dns/data/users.lua',
-    'opt/nxd/dns/data/users.lua',
-    '04-operations-and-deploy.md:151-155',
-  );
-  needFile(
-    'opt/nxd/dns/data/limits.lua',
-    'opt/nxd/dns/data/limits.lua',
-    '04-operations-and-deploy.md:151-155',
+    'opt/nxd/dns/data/safesearch.lua',
+    'opt/nxd/dns/data/safesearch.lua',
+    'core/system/bundle-build.ts',
   );
   // roadmap 2b1 — backup-infra's consistent snapshot of the store; a
   // backup predating it simply lacks the file → INFO, not FAIL

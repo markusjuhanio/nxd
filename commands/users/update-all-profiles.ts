@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// update-all-profiles.ts — re-sign every user/profile row's iOS DoH
-// profile in users.lua (core/profiles/mobileconfig.ts updateProfile).
+// update-all-profiles.ts — re-sign every profile row's iOS DoH profile
+// in the store (core/profiles/mobileconfig.ts updateProfile).
 // Bash ran each row in a child without set -e: a failure shows in output
 // and the loop continues; the split additionally fixes the exit code —
 // bash took the LAST profile's status, now any failure exits 1

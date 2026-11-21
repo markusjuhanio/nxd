@@ -25,9 +25,8 @@ import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
-import { renderedStoreFiles, storeFileDiffs } from '../store/publish.ts';
 import { checkUpdates } from '../system/update-check.ts';
-import { dohTokens, firstDohPath } from '../users/users.ts';
+import { dohTokens, firstDohPath, storeProfiles } from '../users/users.ts';
 import { checkFiles } from './files.ts';
 import { gravityStatus } from './gravity.ts';
 import { listsStatus } from './lists.ts';
@@ -133,10 +132,9 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     `wildcard_.${domain}`,
     `wildcard_.${domain}.crt`,
   );
-  // the store renders the exact users.lua text — every scan below reads
-  // what the store would write, and drift vs the files is checked later
-  const rendered = renderedStoreFiles(ctx);
-  const usersText = rendered?.usersLua ?? '';
+  // the store's profile rows feed every scan below (the generated
+  // users.lua is gone since C2-2 — a missing store reads as empty)
+  const profRows = storeProfiles(ctx);
   const nowMs = ctx.nowMs ?? Date.now();
   const nowSec = Math.floor(nowMs / 1000);
   const selfPids = ownPidChain();
@@ -300,7 +298,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   const top = topProcess(await topText(ctx), selfPids) ?? 'n/a';
 
   // check-extra.inc:1-4 — the DoH self-check through caddy
-  const dohPath = firstDohPath(usersText) ?? '';
+  const dohPath = firstDohPath(profRows) ?? '';
   const dohCode = await dohProbe({ dohPath, domain });
   if (dohCode !== '200') {
     warn.push('doh-test');
@@ -308,7 +306,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
 
   // check-extra.inc:6-8 — the DoT wire probe with the first sni name
   // (${DOTNAME:-test.$DOMAIN} defaults on empty too)
-  const sni = /sni="([^"]+)"/.exec(usersText)?.[1] || `test.${domain}`;
+  const sni = profRows[0]?.sni || `test.${domain}`;
   const dotOk = await dotProbe({ sni });
   if (!dotOk) {
     warn.push('dot-test');
@@ -366,7 +364,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   // raw-line like the bash: token anywhere + 127.0.0.1 anywhere; only the
   // field extraction (ts/remote_ip) goes through the parsed entry.
   const wlog = caddyLogSince(ctx, since.sinceSec);
-  const dohre = new RegExp(`(${dohTokens(usersText).join('|')})`);
+  const dohre = new RegExp(`(${dohTokens(profRows).join('|')})`);
   const isDoh = (l: string) => dohre.test(l);
   const isLocal = (l: string) => /127\.0\.0\.1/.test(l);
   const dohLines = wlog.filter((l) => isDoh(l) && !isLocal(l));
@@ -403,12 +401,6 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   );
   if (filesStatus !== 'OK') {
     warn.push('files');
-  }
-  // the generated data files are outside file-check's watch set — a
-  // mismatch vs the store render is drift (fix: data-import republish);
-  // a missing store is nothing to verify against, not a warn
-  if (rendered !== null && storeFileDiffs(ctx, rendered).length > 0) {
-    warn.push('lua-drift');
   }
 
   // check-all.sh:85-112 — the admin status files
@@ -486,14 +478,11 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('reboot');
   }
 
-  // check-all.sh:126-128 — users/profiles from users.lua, accounts from
-  // the store since b2-2 (a missing store counts 0 like a missing file)
-  const users = new Set(
-    [...usersText.matchAll(/user="([^"]+)"/g)].map((m) => m[1]),
-  ).size;
-  const profiles = usersText
-    .split('\n')
-    .filter((l) => l.includes('user=')).length;
+  // check-all.sh:126-128 — users/profiles from the store's profile
+  // rows, accounts from the store since b2-2 (a missing store counts 0
+  // like a missing file)
+  const users = new Set(profRows.map((p) => p.user)).size;
+  const profiles = profRows.length;
   const accounts = accountRows(ctx).length;
 
   return {

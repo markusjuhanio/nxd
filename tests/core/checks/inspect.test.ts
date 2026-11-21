@@ -26,7 +26,6 @@ void test('getInspect — every profile of a user, store order', () => {
   assert.equal(rec.user, 'a1x_liisa');
   assert.equal(rec.profile, 'default');
   assert.equal(rec.acct, 'a1x');
-  assert.equal(rec.profileNo, 1); // ecs 10.200.1.1 → 4th octet
   assert.deepEqual(maskCategories(rec.categories).sort(), ['ads', 'threat']);
   assert.equal(rec.userLimit, 100);
   assert.equal(rec.accountLimit, 500); // @a1x
@@ -36,7 +35,6 @@ void test('getInspect — every profile of a user, store order', () => {
   const kids = d.profiles[1].record;
   assert.ok(kids);
   assert.equal(kids.categories, 0xff); // kids blocks all categories
-  assert.equal(kids.profileNo, 2);
 });
 
 void test('getInspect — profile filter', () => {

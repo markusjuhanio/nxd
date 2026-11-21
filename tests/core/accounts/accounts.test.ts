@@ -6,7 +6,7 @@ import { test } from 'node:test';
 
 import { getAccount, listAccounts } from '../../../core/accounts/accounts.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { FIXTURE, fixtureCtx, makeCtx } from '../../helpers.ts';
+import { fixtureCtx, makeCtx } from '../../helpers.ts';
 
 // ---------- typed read functions (core/commands split, step 1) ----------
 
@@ -51,19 +51,16 @@ void test('getAccount returns the summary and per-row details', () => {
   );
   assert.deepEqual(d.rows, [
     {
-      ecs: '10.200.1.1/32',
       profile: 'default',
       user: 'a1x_liisa',
       userLimit: '100',
     },
     {
-      ecs: '10.200.1.2/32',
       profile: 'kids',
       user: 'a1x_liisa',
       userLimit: '100',
     },
     {
-      ecs: '10.200.2.1/32',
       profile: 'default',
       user: 'a1x_matti',
       userLimit: undefined,
@@ -92,6 +89,6 @@ void test('getAccount throws typed errors', () => {
     },
   );
   // no store at all → same not-found (missing store reads as empty)
-  const { ctx: bare } = makeCtx({ usersLua: FIXTURE.usersLua });
+  const { ctx: bare } = makeCtx({});
   assert.throws(() => getAccount(bare, 'a1x'), NxdError);
 });

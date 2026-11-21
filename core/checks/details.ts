@@ -20,8 +20,7 @@ import { awkNum, countList, fmtF } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
-import { renderedStoreFiles } from '../store/publish.ts';
-import { dohTokens } from '../users/users.ts';
+import { dohTokens, storeProfiles } from '../users/users.ts';
 import { checkFiles } from './files.ts';
 import { gravityStatus } from './gravity.ts';
 import { makeIpTagger } from './iptag.ts';
@@ -135,9 +134,9 @@ export interface DetailsData {
 }
 
 export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
-  // DoH tokens from the store's users.lua render — the store is the
+  // DoH tokens from the store's profile rows — the store is the
   // authority; a missing store degrades to no tokens like a missing file
-  const usersText = renderedStoreFiles(ctx)?.usersLua ?? '';
+  const profRows = storeProfiles(ctx);
   const nowMs = ctx.nowMs ?? Date.now();
   const nowSec = Math.floor(nowMs / 1000);
   const since = checkSince(ctx, nowSec);
@@ -148,7 +147,7 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   // followed by `?` or the closing quote — the parsed equivalent is
   // `u === tok || u.startsWith(tok + '?')` per token. The local check
   // stays a raw-line /127\.0\.0\.1/ like the bash's grep -v.
-  const tokens = dohTokens(usersText);
+  const tokens = dohTokens(profRows);
   const isDohUri = (l: string): boolean => {
     const u = caddyEntry(l).uri;
     return u !== null && tokens.some((t) => u === t || u.startsWith(`${t}?`));

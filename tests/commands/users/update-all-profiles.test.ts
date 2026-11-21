@@ -91,7 +91,7 @@ void test('update-all-profiles continues past a failure but exits 1', async () =
   assert.ok(existsSync(join(ctx.profileStateDir, 'a1x_matti-default.uuid')));
 });
 
-void test('update-all-profiles missing users.lua → 0, no spawns', async () => {
+void test('update-all-profiles missing store → 0, no spawns', async () => {
   const { ctx } = makeCtx();
   const { calls, runner } = profileRunner();
   ctx.runner = runner;

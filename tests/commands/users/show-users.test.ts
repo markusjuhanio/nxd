@@ -20,14 +20,14 @@ void test('show-users', async () => {
     [
       'a1x · shared limit: 500 qps',
       '  a1x_liisa · per-profile limit: 100 qps',
-      '    default   10.200.1.1/32',
-      '    kids      10.200.1.2/32',
+      '    default',
+      '    kids',
       '  a1x_matti · per-profile limit: none',
-      '    default   10.200.2.1/32',
+      '    default',
       '',
       'b2y · shared limit: none',
       '  b2y_anna · per-profile limit: 0 qps',
-      '    default   10.201.1.1/32',
+      '    default',
       '',
     ].join('\n'),
   );

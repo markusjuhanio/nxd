@@ -7,8 +7,7 @@
 // the nearest listed ancestor's "and below" byte decides; own rules
 // match verbatim (the writers store canonical lowercase names) with
 // allow beating deny beating the blocklist.
-import type { ListCategory } from '../store/db.ts';
-import type { ProfileRow } from '../store/import.ts';
+import type { ListCategory, ProfileRow } from '../store/db.ts';
 import type { CdbImage } from './read.ts';
 import type { OwnRule, UserRecord } from './records.ts';
 

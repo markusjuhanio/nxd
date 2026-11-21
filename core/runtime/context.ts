@@ -26,7 +26,6 @@ export interface ServerContext {
   configEnv: string;
   dataDb: string;
   debugDir: string;
-  debugLua: string;
   deployLog: string;
   deployStateDir: string;
   // stage C1 — the bundle version dnsdist's maintenance() reports it
@@ -42,7 +41,6 @@ export interface ServerContext {
   dynFetch?: DynFetch;
   fileCheckPaths: string[];
   gravityDb: string;
-  limitsLua: string;
   // test hook: listsUpdate's fetcher (production default fetch —
   // same pattern as dynFetch/updateFetch)
   listFetch?: ListFetch;
@@ -75,7 +73,6 @@ export interface ServerContext {
   // test hook: checkUpdates' GitHub/versions fetcher (production default
   // fetch — same pattern as dynFetch/dohProbe)
   updateFetch?: UpdateFetch;
-  usersLua: string;
 }
 
 export const serverContext: ServerContext = {
@@ -95,7 +92,6 @@ export const serverContext: ServerContext = {
   configEnv: '/opt/nxd/dns/config.env',
   dataDb: '/var/lib/nxd/data.sqlite',
   debugDir: '/run/nxd-debug',
-  debugLua: '/opt/nxd/dns/data/debug.lua',
   deployLog: '/var/log/nxd-deploy.log',
   deployStateDir: '/var/lib/nxd-deploy',
   dnsdistBundleVersion: '/run/dnsdist/bundle.version',
@@ -126,7 +122,6 @@ export const serverContext: ServerContext = {
     '/etc/ovh-dynhost.env',
   ],
   gravityDb: '/etc/pihole/gravity.db',
-  limitsLua: '/opt/nxd/dns/data/limits.lua',
   listsDir: '/var/lib/nxd/lists',
   listsSrcDir: '/opt/nxd/dns/lists',
   nxdPublicDir: '/run/nxd-public',
@@ -147,5 +142,4 @@ export const serverContext: ServerContext = {
   sbinDir: '/usr/local/sbin',
   statsDir: '/var/lib/nxd-stats',
   threatsDir: '/var/lib/nxd-threats',
-  usersLua: '/opt/nxd/dns/data/users.lua',
 };

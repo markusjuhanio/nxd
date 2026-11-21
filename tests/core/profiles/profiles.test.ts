@@ -7,7 +7,7 @@ import { test } from 'node:test';
 
 import { getProfile } from '../../../core/profiles/profiles.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { FIXTURE, fixtureCtx, makeCtx, seedStore } from '../../helpers.ts';
+import { fixtureCtx, makeCtx, seedStore } from '../../helpers.ts';
 
 void test('getProfile returns the install fields', () => {
   const { ctx } = fixtureCtx();
@@ -18,7 +18,6 @@ void test('getProfile returns the install fields', () => {
     dohPath: '/p2',
     domain: 'example.com',
     dotName: 's2.example.com',
-    ecs: '10.200.1.2/32',
     profile: 'kids',
     user: 'a1x_liisa',
   });
@@ -58,7 +57,7 @@ void test('getProfile throws typed errors', () => {
 
 void test('getProfile reads DOMAIN from config.env', () => {
   // no config.env → empty domain, the rest still resolves
-  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  const { ctx } = makeCtx({});
   seedStore(ctx); // the profile row lives in the store since b3-1
   const d = getProfile(ctx, 'liisa', 'kids');
   assert.equal(d.domain, '');

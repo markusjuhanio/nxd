@@ -15,8 +15,19 @@ const NOW_SEC = Math.floor(NOW / 1000);
 
 void test('getDetails log window → typed rows', async () => {
   const { ctx } = fixtureCtx({
-    usersLua:
-      'return {\n  { user="a1x_liisa", profile="default", dl="d1", path="/dns-abc123", sni="s1.example.com", ecs="10.200.1.1/32", acct="a1x" },\n}\n',
+    rows: {
+      profiles: [
+        {
+          acct: 'a1x',
+          dl: 'd1',
+          path: '/dns-abc123',
+          profile: 'default',
+          sni: 's1.example.com',
+          statsOff: false,
+          user: 'a1x_liisa',
+        },
+      ],
+    },
   });
   mkdirSync(ctx.caddyLogDir, { recursive: true });
   // 3 DoH hits (two 200, one 500 — 66% → BAD) + one non-DoH request;

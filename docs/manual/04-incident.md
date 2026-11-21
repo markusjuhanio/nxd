@@ -8,7 +8,7 @@ Merkkejä: `check` hälyttää `[DNSDIST-OUT]`-yrityksistä, `CHECK files` näyt
 
 **1. Selvitä ensin, onko selitys viaton.** Älä aja `file-check accept` -komentoa, äläkä poista mitään.
 
-- `file-check` näyttää muuttuneet tiedostot. Vertaa aikoja automaattisiin ajoihin: `/var/log/apt/history.log` (päivitykset), `journalctl -u cron --since <aika>` ja oma deployn aika (`deploy` ja vastaus `n` näyttää ilman muutoksia, mitkä tiedostot eroavat reposta). Tietokannasta generoidut `data/users.lua`/`limits.lua`/`debug.lua` eivät näy `file-check`issä — niiden ero tietokantaan näkyy `check`-komennon `lua-drift`-varoituksena, ja `files.log`+`data.log` kertovat, onko muutos oma kirjoitus vai ulkopuolinen.
+- `file-check` näyttää muuttuneet tiedostot. Vertaa aikoja automaattisiin ajoihin: `/var/log/apt/history.log` (päivitykset), `journalctl -u cron --since <aika>` ja oma deployn aika (`deploy` ja vastaus `n` näyttää ilman muutoksia, mitkä tiedostot eroavat reposta). `files.log`+`data.log` kertovat, onko muutos oma kirjoitus vai ulkopuolinen. Generoiduista data-tiedostoista jäi vain `safesearch.lua` — C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n ja niiden `lua-drift`-varoituksen.
 - `[DNSDIST-OUT]`-rivi (`journalctl _TRANSPORT=kernel | grep DNSDIST-OUT`): `DST=` on kohteen IP ja `DPT=` portti. Jos yritykset alkoivat heti dnsdistin päivityksen tai asetusmuutoksen jälkeen, syy on todennäköisesti uusi ominaisuus (esim. päivitystarkistus); se kytketään pois `dnsdist.conf`:ssa, palomuuria ei avata.
 - `sudo grep -E 'sudo|sshd' /var/lib/admin-audit/auth.log` näyttää, kuka teki mitä ja mistä osoitteesta.
 
@@ -51,7 +51,7 @@ Kun tarkistussumma täsmää Macilla, palvelimen voi sammuttaa (`sudo poweroff`)
 **5. Älä korjaa konetta, vaan asenna se puhtaaksi.** Murrettuun koneeseen ei voi enää luottaa, koska hyökkääjä on voinut jättää takaportin. Älä asenna uutta järjestelmää samalle SSD:lle: levy on todiste, josta voi myöhemmin ottaa levykuvan (esim. rikosilmoitusta tai NIS2-loppuraporttia varten). Asenna toiselle levylle tai VPS:lle ja pidä vanha levy sivussa. Asenna Debian uudelleen (tai siirry suoraan VPS:lle) ja seuraa ohjetta `05-recovery.md` → Siirto uudelle koneelle:
 
 - Skriptit ja asetukset reposta (GitHub), ei murretulta koneelta.
-- Data (`data/*.lua`, Pi-holen Teleporter-vienti) puhtaasta varmuuskopiosta. Tarkista ennen palautusta, ettei `data/`-tiedostoissa ole tuntemattomia käyttäjiä.
+- Data (`state/data.sqlite`, `data/`-kansio ja Pi-holen Teleporter-vienti) puhtaasta varmuuskopiosta. Tarkista ennen palautusta, ettei varmuuskopion tietokannassa ole tuntemattomia käyttäjiä: `sqlite3 ~/restore/state/data.sqlite 'SELECT user FROM users'`.
 
 **6. Vaihda kaikki salaisuudet,** koska murtautuja on voinut lukea ne:
 

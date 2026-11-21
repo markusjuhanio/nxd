@@ -77,8 +77,7 @@ const FULL_PASS =
   'PASS home/markus/\n' +
   'PASS opt/nxd/dns/\n' +
   'PASS opt/nxd/dns/data/\n' +
-  'PASS opt/nxd/dns/data/users.lua\n' +
-  'PASS opt/nxd/dns/data/limits.lua\n' +
+  'PASS opt/nxd/dns/data/safesearch.lua\n' +
   'PASS state/data.sqlite\n' +
   'PASS opt/nxd/dns/backup-recipient.txt\n' +
   'PASS etc/caddy/Caddyfile\n' +
@@ -109,7 +108,7 @@ const FULL_PASS =
   'INFO usr/local/sbin/: present\n' +
   'INFO srv/profile/: present\n' +
   '---\n' +
-  'result: 25 passed, 0 failed\n';
+  'result: 24 passed, 0 failed\n';
 
 void test('restore-test happy path prints the full report', async () => {
   const { ctx, dir } = makeCtx({}, NOW);
@@ -142,5 +141,5 @@ void test('restore-test failing checks exit 1 after the summary', async () => {
   ctx.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [bak], io), 1);
-  assert.match(outText(out), /\nresult: 0 passed, 24 failed\n$/);
+  assert.match(outText(out), /\nresult: 0 passed, 23 failed\n$/);
 });

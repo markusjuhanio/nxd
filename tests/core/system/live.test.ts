@@ -13,12 +13,19 @@ import { bin, fixtureCtx, makeRunner } from '../../helpers.ts';
 const ESC = '\u001b';
 const hms = (ms: number): string => localYmdHms(ms).slice(11);
 
-// users.lua needs a /dns-<hex> token for the DoH bucket matcher
-// (dohTokens, core/users/users.ts:147).
-const USERS_LUA = `return {
-  { user="u1", profile="default", dl="d1", path="/dns-deadbeef", sni="s.example.com", ecs="10.0.0.1/32", acct="a1" },
-}
-`;
+// the profile row needs a /dns-<hex> path for the DoH bucket matcher
+// (dohTokens, core/users/users.ts).
+const USERS_PROFILES = [
+  {
+    acct: 'a1',
+    dl: 'd1',
+    path: '/dns-deadbeef',
+    profile: 'default',
+    sni: 's.example.com',
+    statsOff: false,
+    user: 'u1',
+  },
+];
 
 const ACCESS_LINES = [
   '{"ts":1763128800.2,"status":200,"duration":0.01,"request":{"remote_ip":"203.0.113.9","uri":"/dns-deadbeef?dns=x","method":"GET"}}',
@@ -54,7 +61,7 @@ const digHandler: SpawnHandler = (argv) => {
 };
 
 void test('liveEvents emits the stream lines', async () => {
-  const { ctx } = fixtureCtx({ usersLua: USERS_LUA });
+  const { ctx } = fixtureCtx({ rows: { profiles: USERS_PROFILES } });
   const { calls, runner } = makeRunner({
     [bin.clear]: () => ({}),
     [bin.dig]: digHandler,

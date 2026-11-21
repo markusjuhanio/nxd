@@ -3,22 +3,25 @@
 // non-zero with the message on stderr.
 
 import assert from 'node:assert/strict';
-import { readFileSync, unlinkSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/users/rate-limit.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
+import { listLimitRows, openStore } from '../../../core/store/db.ts';
 import {
   bin,
+  cpHandler,
   errText,
-  FIXTURE,
   FIXTURE_NOW,
   fixtureCtx,
+  fixtureRows,
+  installHandler,
   makeCtx,
   makeIo,
   makeRunner,
   nonBundleInstalls,
   outText,
+  seedStore,
 } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
@@ -47,8 +50,9 @@ void test('rate-limit read modes', async () => {
   const { io: io5, out: out5 } = makeIo();
   assert.equal(await runMain(main, ctx, ['ghost'], io5), 0);
   assert.equal(outText(out5), 'ghost no limit\n');
-  // empty limits.lua → 'no limits set'
-  const { ctx: ctx2 } = makeCtx({ usersLua: FIXTURE.usersLua }, NOW);
+  // empty limits table → 'no limits set'
+  const { ctx: ctx2 } = makeCtx({}, NOW);
+  seedStore(ctx2, fixtureRows({ limits: [] }));
   const { io: io6, out: out6 } = makeIo();
   assert.equal(await runMain(main, ctx2, [], io6), 0);
   assert.equal(outText(out6), 'no limits set\n');
@@ -65,10 +69,18 @@ void test('rate-limit write modes', async () => {
   assert.equal(await runMain(main, ctx, ['liisa', '75'], io), 0);
   assert.equal(outText(out), 'limit for a1x_liisa: 75 qps per profile\n');
   assert.equal(errText(err), '');
-  // limits.lua exists → atomicRewrite (no install spawn — that's the
-  // create case only); the A4 bundle publish installs under bundleDir
+  // the write commits to the store; the bundle publish installs under
+  // bundleDir only
   assert.equal(nonBundleInstalls(calls, ctx).length, 0);
-  assert.ok(readFileSync(ctx.limitsLua, 'utf8').includes('a1x_liisa = 75,'));
+  const db = openStore(ctx.dataDb);
+  try {
+    assert.equal(
+      listLimitRows(db).find((l) => l.key === 'a1x_liisa')?.value,
+      '75',
+    );
+  } finally {
+    db.close();
+  }
   // _ip writes 'per-IP limit' and restarts dnsdist
   const { io: io2, out: out2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['ip', '25'], io2), 0);
@@ -85,7 +97,12 @@ void test('rate-limit write modes', async () => {
   const { io: io4, out: out4 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', '0'], io4), 0);
   assert.equal(outText(out4), 'limit removed from a1x_liisa\n');
-  assert.ok(!readFileSync(ctx.limitsLua, 'utf8').includes('a1x_liisa ='));
+  const db2 = openStore(ctx.dataDb);
+  try {
+    assert.ok(!listLimitRows(db2).some((l) => l.key === 'a1x_liisa'));
+  } finally {
+    db2.close();
+  }
 });
 
 void test('rate-limit bashTestInt decimal semantics', async () => {
@@ -98,10 +115,18 @@ void test('rate-limit bashTestInt decimal semantics', async () => {
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', '08'], io), 0);
   assert.equal(outText(out), 'limit for a1x_liisa: 08 qps per profile\n');
-  assert.ok(readFileSync(ctx.limitsLua, 'utf8').includes('a1x_liisa = 08,'));
   const { io: io2, out: out2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', '010'], io2), 0);
   assert.equal(outText(out2), 'limit for a1x_liisa: 010 qps per profile\n');
+  const db = openStore(ctx.dataDb);
+  try {
+    assert.equal(
+      listLimitRows(db).find((l) => l.key === 'a1x_liisa')?.value,
+      '010',
+    );
+  } finally {
+    db.close();
+  }
 });
 
 void test('rate-limit errors and publish failure', async () => {
@@ -119,11 +144,14 @@ void test('rate-limit errors and publish failure', async () => {
   const { err: err3, io: io3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['ghost', '5'], io3), 1);
   assert.equal(errText(err3), 'no such user: ghost\n');
-  // publish failure (limits.lua missing + install denied) surfaces the
-  // ExecError — the store commit and the audit line already landed
-  unlinkSync(ctx.limitsLua);
+  // publish failure (the cdb install denied) surfaces the ExecError —
+  // the store commit and the audit line already landed
   const { runner: runner2 } = makeRunner({
-    [bin.install]: () => ({ code: 1, stderr: 'install: denied\n' }),
+    [bin.cp]: cpHandler,
+    [bin.install]: (argv) =>
+      argv.some((a) => a.endsWith('.cdb'))
+        ? { code: 1, stderr: 'install: denied\n' }
+        : installHandler(argv),
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner2;

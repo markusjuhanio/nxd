@@ -1,8 +1,8 @@
 // Tests for core/users/users-cdb.ts — the store → users.cdb mapping:
-// profile fields (profileNo from the ECS octet, category set, limits,
-// debug, statsOff), the own-domain merge semantics (service hits all,
-// parent-level allows only default/ads, allow beats deny) and the
-// path+sni+u-alias key coverage.
+// profile fields (category set, limits, debug, statsOff), the
+// own-domain merge semantics (service hits all, parent-level allows
+// only default/ads, allow beats deny) and the path+sni+u-alias key
+// coverage. Byte 3 of the record stays reserved-zero since C2-2.
 
 import type { DatabaseSync } from 'node:sqlite';
 
@@ -87,26 +87,24 @@ void test('each profile lands under path, SNI and the u/ alias', () => {
   assert.equal(got.get('s1.example.com')?.user, 'a1x_liisa');
   // …and so does the BINDS alias — the same bytes, not a copy
   const alias = must(got.get('u/a1x_liisa/default'));
-  assert.equal(alias.profileNo, p1.profileNo);
   assert.equal(alias.categories, p1.categories);
   assert.equal(must(got.get('u/a1x_liisa/kids')).profile, 'kids');
   assert.equal(must(got.get('u/a1x_matti/default')).statsOff, true);
   assert.equal(must(got.get('u/b2y_anna/default')).acct, 'b2y');
 });
 
-void test('record fields: profileNo, categories, limits, debug, stats', () => {
+void test('record fields: categories, limits, debug, stats', () => {
   const { ctx } = fixtureCtx();
   const got = collect(ctx);
   const liisa = must(got.get('/p1'));
-  // ecs 10.200.1.1/32 → profileNo 1; default → ads+threat
-  assert.equal(liisa.profileNo, 1);
+  assert.equal(liisa.profile, 'default');
   assert.deepEqual(maskCategories(liisa.categories).sort(), ['ads', 'threat']);
   assert.equal(liisa.userLimit, 100); // a1x_liisa = 100
   assert.equal(liisa.accountLimit, 500); // @a1x = 500
   assert.equal(liisa.debugUntil, 1893456000); // debug.lua row
   assert.equal(liisa.statsOff, false);
   const kids = must(got.get('/p2'));
-  assert.equal(kids.profileNo, 2); // 10.200.1.2
+  assert.equal(kids.profile, 'kids');
   assert.equal(kids.categories, 0xff); // kids blocks all 8 categories
   const matti = must(got.get('/p3'));
   assert.equal(matti.statsOff, true); // the stats=false row
@@ -206,12 +204,29 @@ void test('regex kind maps to below; allow beats deny on name+kind', () => {
 
 void test('a path/sni/u-alias key collision keeps the first record', () => {
   const { ctx } = fixtureCtx({
-    // two profiles sharing the same path — first-in-file wins
-    usersLua:
-      'return {\n' +
-      '  { user="a1x_liisa", profile="default", dl="d1", path="/same", sni="s1.example.com", ecs="10.200.1.1/32", acct="a1x" },\n' +
-      '  { user="b2y_anna", profile="default", dl="d4", path="/same", sni="s4.example.com", ecs="10.201.1.1/32", acct="b2y" },\n' +
-      '}\n',
+    // two profiles sharing the same path — first-in-seq wins
+    rows: {
+      profiles: [
+        {
+          acct: 'a1x',
+          dl: 'd1',
+          path: '/same',
+          profile: 'default',
+          sni: 's1.example.com',
+          statsOff: false,
+          user: 'a1x_liisa',
+        },
+        {
+          acct: 'b2y',
+          dl: 'd4',
+          path: '/same',
+          profile: 'default',
+          sni: 's4.example.com',
+          statsOff: false,
+          user: 'b2y_anna',
+        },
+      ],
+    },
   });
   const got = collect(ctx);
   assert.equal(got.get('/same')?.user, 'a1x_liisa');

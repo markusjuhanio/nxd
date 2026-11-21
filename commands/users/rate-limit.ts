@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // rate-limit.ts — per-user / per-account / per-IP query rate limits in
-// limits.lua: read mode prints, write mode goes through
+// the `limits` table: read mode prints, write mode goes through
 // core/dnsdist/limits.ts applyLimit (throws; failures exit non-zero).
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';

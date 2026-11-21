@@ -23,7 +23,6 @@ void test('show-profile', async () => {
       'DoH URL:   https://example.com/p2',
       'DoT name:  s2.example.com',
       'profile:   https://example.com/d2/nxd_doh.mobileconfig',
-      'ECS:       10.200.1.2/32',
     ].join('\n') + '\n',
   );
 });

@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
-import type { StoreRows } from '../../../core/store/import.ts';
+import type { StoreRows } from '../../../core/store/db.ts';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
 import {
@@ -44,20 +44,9 @@ import {
   syncListRows,
   withStore,
 } from '../../../core/store/db.ts';
-import {
-  parseAccountRows,
-  parseDebugRows,
-  parseLimitRows,
-  parseProfileRows,
-} from '../../../core/store/import.ts';
-import { FIXTURE } from '../../helpers.ts';
+import { fixtureRows } from '../../helpers.ts';
 
-const ROWS: StoreRows = {
-  accounts: parseAccountRows(FIXTURE.accountsLua),
-  debug: parseDebugRows(FIXTURE.debugLua),
-  limits: parseLimitRows(FIXTURE.limitsLua),
-  profiles: parseProfileRows(FIXTURE.usersLua),
-};
+const ROWS: StoreRows = fixtureRows();
 
 const tmpDb = (): string => {
   return join(mkdtempSync(join(tmpdir(), 'nxd-db-')), 'data.sqlite');
@@ -176,7 +165,6 @@ void test('replaceStoreRows derives users and rejects inconsistent acct', () => 
           {
             acct: 'a1',
             dl: 'd',
-            ecs: '',
             path: '/p',
             profile: 'p1',
             sni: 's',
@@ -186,7 +174,6 @@ void test('replaceStoreRows derives users and rejects inconsistent acct', () => 
           {
             acct: 'a2',
             dl: 'd',
-            ecs: '',
             path: '/p',
             profile: 'p2',
             sni: 's',
@@ -217,9 +204,9 @@ void test('replaceStoreRows derives users and rejects inconsistent acct', () => 
     assert.throws(() =>
       db
         .prepare(
-          'INSERT INTO profiles (user, profile, dl, path, sni, ecs, acct, stats_off) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO profiles (user, profile, dl, path, sni, acct, stats_off) VALUES (?, ?, ?, ?, ?, ?, ?)',
         )
-        .run('ghost', 'p', 'd', '/p', 's', '', 'a', 0),
+        .run('ghost', 'p', 'd', '/p', 's', 'a', 0),
     );
   } finally {
     db.close();
@@ -300,7 +287,6 @@ void test('loadStoreRows preserves file order and debug duplicates', () => {
         {
           acct: 'a',
           dl: 'd2',
-          ecs: '',
           path: '/p2',
           profile: 'second',
           sni: 's2',
@@ -310,7 +296,6 @@ void test('loadStoreRows preserves file order and debug duplicates', () => {
         {
           acct: 'a',
           dl: 'd1',
-          ecs: '',
           path: '/p1',
           profile: 'first',
           sni: 's1',
@@ -424,7 +409,6 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
     );
     const kids = getProfileRow(db, 'a1x_liisa', 'kids');
     assert.ok(kids !== null);
-    assert.equal(kids.ecs, '10.200.1.2/32');
     assert.equal(kids.statsOff, false);
     assert.equal(getProfileRow(db, 'a1x_liisa', 'nope'), null);
     // insert: the FK requires the users row first
@@ -432,7 +416,6 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
     insertProfileRow(db, {
       acct: 'a1x',
       dl: 'p-new',
-      ecs: '10.200.3.1/32',
       path: '/dns-new',
       profile: 'vpn',
       sni: 'new.example.com',
@@ -445,7 +428,6 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
       insertProfileRow(db, {
         acct: 'a1x',
         dl: 'p-x',
-        ecs: '',
         path: '/x',
         profile: 'vpn',
         sni: 'x',
@@ -696,6 +678,72 @@ void test('syncListRows mirrors the catalog and keeps row status', () => {
         nameCount: 0,
         url: 'https://b.example/y',
       },
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
+void test('openStore migrates a pre-C2-2 store: profiles.ecs drops, rows stay', () => {
+  const path = tmpDb();
+  // the pre-C2-2 profiles shape — ecs TEXT NOT NULL between sni and acct
+  const old = new DatabaseSync(path);
+  try {
+    old.exec(`
+      CREATE TABLE users (user TEXT PRIMARY KEY, acct TEXT NOT NULL);
+      CREATE TABLE profiles (
+        seq INTEGER PRIMARY KEY,
+        user TEXT NOT NULL REFERENCES users (user),
+        profile TEXT NOT NULL,
+        dl TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sni TEXT NOT NULL,
+        ecs TEXT NOT NULL,
+        acct TEXT NOT NULL,
+        stats_off INTEGER NOT NULL
+      );
+      CREATE UNIQUE INDEX profiles_user_profile ON profiles (user, profile);
+      INSERT INTO users (user, acct) VALUES ('u_old', 'a_old');
+      INSERT INTO profiles (user, profile, dl, path, sni, ecs, acct, stats_off)
+        VALUES ('u_old', 'default', 'd1', '/p1', 's1', '10.200.1.1/32', 'a_old', 0);
+    `);
+  } finally {
+    old.close();
+  }
+  const db = openStore(path);
+  try {
+    const cols = db
+      .prepare("SELECT name FROM pragma_table_info('profiles') ORDER BY cid")
+      .all()
+      .map((r) => String(r.name));
+    assert.equal(cols.includes('ecs'), false);
+    const rows = listProfileRows(db);
+    assert.deepEqual(rows, [
+      {
+        acct: 'a_old',
+        dl: 'd1',
+        path: '/p1',
+        profile: 'default',
+        sni: 's1',
+        statsOff: false,
+        user: 'u_old',
+      },
+    ]);
+    // the rest of the schema applied around the surviving table
+    const tables = db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
+      )
+      .all()
+      .map((r) => String(r.name));
+    assert.deepEqual(tables, [
+      'accounts',
+      'debug_expiries',
+      'limits',
+      'lists',
+      'own_domains',
+      'profiles',
+      'users',
     ]);
   } finally {
     db.close();

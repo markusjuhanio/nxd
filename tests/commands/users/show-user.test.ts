@@ -21,9 +21,9 @@ void test('show-user', async () => {
       'account: a1x (shared limit: 500 qps)',
       'user limit (per profile): 100 qps',
       '',
-      'PROFILE      ECS',
-      'default      10.200.1.1/32',
-      'kids         10.200.1.2/32',
+      'PROFILE',
+      'default',
+      'kids',
     ].join('\n') + '\n',
   );
 });

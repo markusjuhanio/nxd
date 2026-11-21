@@ -2,10 +2,9 @@
 // and the expiry read behind debug-log (ports debug-user.sh /
 // debug-log.sh). setDebug commits one writeStore transaction — the
 // target user's rows and every expired row deleted, the new expiry
-// inserted — and publishes only the generated debug.lua; the
-// mktemp+installAs rewrite is gone. getDebugState reads the store's
-// debug_expiries since b3-2 (last-in-seq-wins like the old file's
-// Lua table); renderDebugLua stays (it feeds core/store/render.ts).
+// inserted — and republishes the bundle; C2-2 deleted debug.lua and
+// renderDebugLua. getDebugState reads the store's debug_expiries
+// (last-in-seq-wins like the old file's Lua table).
 import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
@@ -23,22 +22,8 @@ import {
 import { writeStore } from '../store/publish.ts';
 import { resolveStoreUser } from '../users/users.ts';
 
-// debug-user.sh:33-35 — the writer: `return {` + `  ["user"] = epoch,`
-// lines + `}`; epochs print verbatim like bash's $e.
-export const renderDebugLua = (
-  entries: readonly (readonly [string, string])[],
-): string => {
-  const lines = ['return {'];
-  for (const [u, e] of entries) {
-    lines.push(`  ["${u}"] = ${e},`);
-  }
-  lines.push('}');
-  return `${lines.join('\n')}\n`;
-};
-
 // debug-user.sh:10-44 — the on/off write path, order preserved: resolve +
-// user= check on the store's users table (requireUser's file read is
-// gone — users.lua is generated now) → nxd_public refusal → minutes
+// user= check on the store's users table → nxd_public refusal → minutes
 // parse → one writeStore transaction → off removes the RAM log. Throws
 // NxdError for the reported failures; a publish failure leaves the DB
 // committed and the audit line written like the other store writers.
@@ -80,7 +65,7 @@ export const setDebug = async (
         insertDebugRow(db, usr, String(exp));
       }
     },
-    { audit: `debug-user ${usr} ${minutesArg}`, files: ['debug.lua'] },
+    { audit: `debug-user ${usr} ${minutesArg}` },
   );
   // debug-user.sh:39-44 — off deletes the RAM log (set -e: an rm
   // failure exits before the echo); on prints the expiry

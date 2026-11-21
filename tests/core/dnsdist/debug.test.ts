@@ -1,5 +1,6 @@
-// Tests for core/dnsdist/debug.ts — setDebug's store write + scoped
-// debug.lua publish and getDebugState's debug_expiries store read.
+// Tests for core/dnsdist/debug.ts — setDebug's store write + bundle
+// republish and getDebugState's debug_expiries store read. C2-2 deleted
+// debug.lua and its render — the store is the only data source.
 
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -11,14 +12,11 @@ import { NxdError } from '../../../core/runtime/errors.ts';
 import { loadStoreRows, openStore } from '../../../core/store/db.ts';
 import {
   bin,
-  FIXTURE,
   FIXTURE_NOW,
   fixtureCtx,
   installHandler,
-  makeCtx,
   makeRunner,
   nonBundleInstalls,
-  seedStore,
 } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
@@ -42,10 +40,14 @@ const auditLog = (ctx: { adminAuditDir: string }): string => {
   }
 };
 
-void test('setDebug on → store row + published debug.lua + audit', async () => {
+void test('setDebug on → store row + audit', async () => {
   const { ctx } = fixtureCtx({
-    debugLua:
-      'return {\n  ["a1x_liisa"] = 1893456000,\n  ["b2y_anna"] = 1,\n}\n',
+    rows: {
+      debug: [
+        { epoch: '1893456000', user: 'a1x_liisa' },
+        { epoch: '1', user: 'b2y_anna' },
+      ],
+    },
   });
   const { calls, runner } = makeRunner({ [bin.install]: installHandler });
   ctx.runner = runner;
@@ -56,22 +58,16 @@ void test('setDebug on → store row + published debug.lua + audit', async () =>
   assert.deepEqual(storeDebug(ctx), [
     { epoch: String(exp), user: 'a1x_liisa' },
   ]);
-  // debug.lua is the canonical render of the committed rows
-  assert.equal(
-    readFileSync(ctx.debugLua, 'utf8'),
-    `return {\n  ["a1x_liisa"] = ${exp},\n}\n`,
-  );
   // one audit line for the write
   assert.match(auditLog(ctx), / debug-user a1x_liisa 10\n$/);
-  // the file existed → atomicRewrite; the only installs are the
-  // bundle publish's own steps under bundleDir
+  // the only installs are the bundle publish's own steps under bundleDir
   assert.equal(nonBundleInstalls(calls, ctx).length, 0);
 });
 
 void test('setDebug off → rows gone + RAM log removed', async () => {
   const exp = Math.floor(NOW / 1000) + 3600;
   const { ctx, dir } = fixtureCtx({
-    debugLua: `return {\n  ["a1x_liisa"] = ${exp},\n}\n`,
+    rows: { debug: [{ epoch: String(exp), user: 'a1x_liisa' }] },
   });
   const { runner } = makeRunner({ [bin.install]: installHandler });
   ctx.runner = runner;
@@ -80,46 +76,18 @@ void test('setDebug off → rows gone + RAM log removed', async () => {
   const r = await setDebug(ctx, 'liisa', 'off');
   assert.deepEqual(r, { expiresAt: null, user: 'a1x_liisa' });
   assert.deepEqual(storeDebug(ctx), []);
-  assert.equal(readFileSync(ctx.debugLua, 'utf8'), 'return {\n}\n');
   assert.equal(existsSync(log), false);
   assert.match(auditLog(ctx), / debug-user a1x_liisa off\n$/);
 });
 
-void test('setDebug creates a missing debug.lua via install 640 root:_dnsdist', async () => {
-  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua }, FIXTURE_NOW);
-  seedStore(ctx); // no debugLua file → the publish create path (installAs)
-  const { calls, runner } = makeRunner({ [bin.install]: installHandler });
-  ctx.runner = runner;
-  const r = await setDebug(ctx, 'liisa', '10');
-  const exp = Math.floor(NOW / 1000) + 600;
-  assert.deepEqual(r, { expiresAt: exp, user: 'a1x_liisa' });
-  const installs = nonBundleInstalls(calls, ctx);
-  assert.equal(installs.length, 1);
-  assert.deepEqual(installs[0].argv.slice(1, 7), [
-    '-m',
-    '640',
-    '-o',
-    'root',
-    '-g',
-    '_dnsdist',
-  ]);
-  assert.equal(installs[0].argv.at(-1), ctx.debugLua);
-  assert.equal(
-    readFileSync(ctx.debugLua, 'utf8'),
-    `return {\n  ["a1x_liisa"] = ${exp},\n}\n`,
-  );
-});
-
 void test('setDebug publish failure: error surfaces, audit+DB committed', async () => {
-  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua }, FIXTURE_NOW);
-  seedStore(ctx); // no debugLua file → install path
+  const { ctx } = fixtureCtx();
   const { runner } = makeRunner({ [bin.install]: () => ({ code: 1 }) });
   ctx.runner = runner;
   await assert.rejects(
     () => setDebug(ctx, 'liisa', '10'),
     /exited with code 1/,
   );
-  assert.equal(existsSync(ctx.debugLua), false);
   // commit → audit → publish order: the publish failed but the row and
   // the audit line already landed (the documented drift window)
   const exp = Math.floor(NOW / 1000) + 600;
@@ -154,7 +122,7 @@ void test('setDebug validation errors', async () => {
 void test('getDebugState → expiry + logPath; off → not-found', () => {
   const exp = Math.floor(NOW / 1000) + 3600;
   const { ctx, dir } = fixtureCtx({
-    debugLua: `return {\n  ["a1x_liisa"] = ${exp},\n}\n`,
+    rows: { debug: [{ epoch: String(exp), user: 'a1x_liisa' }] },
   });
   const st = getDebugState(ctx, 'liisa');
   assert.deepEqual(st, {

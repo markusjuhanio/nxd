@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// add-profile.ts — create one profile for a user: ECS slot, random DoH
+// add-profile.ts — create one profile for a user: random DoH
 // path + DoT SNI + download path, signed mobileconfig, probes
 // (core/profiles/lifecycle.ts addProfile).
 import type { Io } from '../../core/runtime/cli.ts';

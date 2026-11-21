@@ -84,7 +84,7 @@ export const addAccount = async (
       // add-account.sh:32 — the shared 150 qps account limit
       setLimitRow(db, `@${id}`, '150');
     },
-    { audit: `add-account ${id}`, files: ['limits.lua'] },
+    { audit: `add-account ${id}` },
   );
   opts?.onCreated?.(id);
   return { id };
@@ -141,7 +141,7 @@ export const setAccountQuota = async (
         throw new NxdError('not-found', `unknown account: ${acct}`);
       }
     },
-    { audit: `set-quota ${acct} ${maxUsers} ${maxProfiles}`, files: [] },
+    { audit: `set-quota ${acct} ${maxUsers} ${maxProfiles}` },
   );
 };
 
@@ -185,7 +185,7 @@ export const deleteAccount = async (
       deleteAccountRow(db, acct);
       deleteLimitRow(db, `@${acct}`);
     },
-    { audit: `del-account ${acct}`, files: ['limits.lua'] },
+    { audit: `del-account ${acct}` },
   );
   // del-account.sh:22-24 — the account-level own-domain rows go
   // unconditionally now

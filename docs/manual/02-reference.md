@@ -165,7 +165,7 @@ BINDS: 127.0.0.0/8 + 192.168.0.0/24 + 10.233.34.0/24 → u/nxd_markus/default
 newServer({address="127.0.0.1:5335"})            -- unbound (ECS:iä ei enää lisätä)
 ```
 
-- **Tiedostot ajon aikana:** dnsdist lukee kolmea `newCDBKVStore`-tiedostoa: `/var/lib/nxd/bundle/current/blocklist.cdb`, `users.cdb` ja `config.cdb` (päivitys version vaihtuessa, ei tiedoston ajankohdan perusteella). `.lua`-data-tiedostoja se ei enää lue — ne generoidaan edelleen tietokannasta paluutietä varten. Profiilien ja rajojen muutokset toimivat ilman uudelleenkäynnistystä paketin kautta. IP-rajan muutos ja varmenteen vaihto käynnistävät dnsdistin uudelleen.
+- **Tiedostot ajon aikana:** dnsdist lukee kolmea `newCDBKVStore`-tiedostoa: `/var/lib/nxd/bundle/current/blocklist.cdb`, `users.cdb` ja `config.cdb` (päivitys version vaihtuessa, ei tiedoston ajankohdan perusteella). `.lua`-data-tiedostoja se ei enää lue — C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n kokonaan; vain `safesearch.lua` jää cronin generoimaksi. Profiilien ja rajojen muutokset toimivat ilman uudelleenkäynnistystä paketin kautta. IP-rajan muutos ja varmenteen vaihto käynnistävät dnsdistin uudelleen.
 
 - **DoT-varmenne:** dnsdist lukee kopion (`/etc/dnsdist/tls/`) vain käynnistyessä. `sync-dnsdist-cert` kopioi Caddyn uusimman varmenteen ja käynnistää dnsdistin uudelleen (cron sunnuntaisin).
 
@@ -206,10 +206,10 @@ Malli on kolmitasoinen: **account → käyttäjä → profiili**. Suodatus ja tu
 | Taso | Mikä | Tunniste | Säilytys |
 |---|---|---|---|
 | Account | asiakas, esim. perhe; yhteyssähköposti, enimmäismäärät (oletus 5 käyttäjää, 20 profiilia), yhteinen nopeusraja (oletus 150 qps) | lyhyt id, esim. `a3f9c1` | `accounts`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (yhteinen nopeusraja `limits`-taulussa) |
-| Käyttäjä | henkilö accountin alla; nopeusraja per profiili (oletus 50 qps) | `<account>_<nimi>`, esim. `a3f9c1_liisa` | `users`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (nopeusraja `limits`-taulussa; `data/users.lua` ja `data/limits.lua` generoidaan) |
-| Profiili | yksi suodatusasetus: `default`, `ads`, `security`, `kids` tai `none` (vain erikseen) | käyttäjä + profiilin nimi | `profiles`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (`data/users.lua` generoidaan) |
+| Käyttäjä | henkilö accountin alla; nopeusraja per profiili (oletus 50 qps) | `<account>_<nimi>`, esim. `a3f9c1_liisa` | `users`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (nopeusraja `limits`-taulussa) |
+| Profiili | yksi suodatusasetus: `default`, `ads`, `security`, `kids` tai `none` (vain erikseen) | käyttäjä + profiilin nimi | `profiles`-taulu tietokannassa `/var/lib/nxd/data.sqlite` |
 
-Tietokanta `/var/lib/nxd/data.sqlite` (vain root) on ainoa auktoriteetti. Jokainen muutos on yksi transaktio: se kirjaa rivin ylläpitolokiin `data.log` ja generoi dnsdistin lukemat `.lua`-tiedostot (`users.lua`, `limits.lua`, `debug.lua`) uudelleen — komennot eivät koskaan kirjoita niitä suoraan (omat domainit `own_domains`-taulussa ovat poikkeus: ne eivät generoi `.lua`-tiedostoa, vaan dnsdist päättää niistä `users.cdb`-tietueen omista säännöistä — `gravity.db` säilyy vain paluutietä varten). `check` varoittaa (`lua-drift`), jos jokin tiedosto eroaa tietokannasta, ja `sudo data-import republish` kirjoittaa ne uudelleen. `data-import` rakentaa tietokannan `.lua`-tiedostoista, tilit lukuun ottamatta — ne ovat vain tietokannassa; omat domainitkaan eivät tule `.lua`-tiedostoista, vaan niiden ainoa lähde on `own_domains`-taulu (täydennettiin `gravity.db`:stä vielä A2-vaiheessa). Estolistojen kirjaus (`lists`-taulu: url, kategoria, latausaika, nimimäärä, virhe) elää `lists`-taulussa, jonka `lists-update` synkronoi `LIST_SOURCES`-luetteloon joka ajalla ja ylläpitää sen lataustilaa; se ei generoi `.lua`-tiedostoja. Samasta datasta rakennetaan CDB-tiedostot versioituun pakettiin `/var/lib/nxd/bundle/` (roadmap 2b A4 + C1): `blocklist.cdb` (nimi → luokkapeite) jokaisen `lists-update`-ajon jälkeen ja `users.cdb` + `config.cdb` samassa pakettiversiossa jokaisen tietokantakirjoituksen jälkeen — `users.cdb`:n avaimet ovat DoH-polku, DoT-SNI ja `u/<käyttäjä>/<profiili>`-tunniste (BINDS-lähdeosoitteet), ja `config.cdb` kantaa `ip`-, `safe/<kohde>`-, `dbg/<käyttäjä>`- ja `statkeys`-avaimet. dnsdist tekee päätöksensä suoraan paketista; `why` ja `inspect` lukevat samaa.
+Tietokanta `/var/lib/nxd/data.sqlite` (vain root) on ainoa auktoriteetti. Jokainen muutos on yksi transaktio: se kirjaa rivin ylläpitolokiin `data.log` ja julkaisee `users.cdb`:n + `config.cdb`:n uudelleen — C2-2 poisti generoidut `.lua`-tiedostot (`users.lua`, `limits.lua`, `debug.lua`) ja `data-import`-komennon, joten tietokanta on ainoa datalähde (omat domainit `own_domains`-taulussa: dnsdist päättää niistä `users.cdb`-tietueen omista säännöistä — `gravity.db` säilyy vain paluutietä varten). Estolistojen kirjaus (`lists`-taulu: url, kategoria, latausaika, nimimäärä, virhe) elää `lists`-taulussa, jonka `lists-update` synkronoi `LIST_SOURCES`-luetteloon joka ajalla ja ylläpitää sen lataustilaa; se ei generoi `.lua`-tiedostoja. Samasta datasta rakennetaan CDB-tiedostot versioituun pakettiin `/var/lib/nxd/bundle/` (roadmap 2b A4 + C1): `blocklist.cdb` (nimi → luokkapeite) jokaisen `lists-update`-ajon jälkeen ja `users.cdb` + `config.cdb` samassa pakettiversiossa jokaisen tietokantakirjoituksen jälkeen — `users.cdb`:n avaimet ovat DoH-polku, DoT-SNI ja `u/<käyttäjä>/<profiili>`-tunniste (BINDS-lähdeosoitteet), ja `config.cdb` kantaa `ip`-, `safe/<kohde>`-, `dbg/<käyttäjä>`- ja `statkeys`-avaimet. dnsdist tekee päätöksensä suoraan paketista; `why` ja `inspect` lukevat samaa.
 
 - Alaviiva on varattu erottimeksi, joten se ei ole sallittu account- eikä käyttäjänimissä. Komennot hyväksyvät pelkän nimen (`liisa`), jos se on yksikäsitteinen — myös `del-user`.
 
@@ -224,13 +224,11 @@ Tietokanta `/var/lib/nxd/data.sqlite` (vain root) on ainoa auktoriteetti. Jokain
 | DoH-polku | /dns-<16 hex> | iPhone-profiili, selaimet |
 | DoT-nimi | <16 hex>.dns.nxd.fi | Androidin Yksityinen DNS |
 | Latauspolku | /p-<16 hex>/nxd_doh.mobileconfig | iOS-profiilin asennus |
-| ECS-osoite | 10.X.Y.Z | Pi-holen asiakas, joka kuuluu profiilin ryhmään |
-| Pi-hole-asiakasrivi | ECS-osoite + kommentti käyttäjä/profiili | ryhmän valinta, tilastot |
 | iOS-profiilin UUID | data/profiles/<käyttäjä>-<profiili>.uuid | sama tunniste uusissa versioissa |
 | PayloadScope | System | macOS 26+ vaatii tämän, jotta DoH-profiili asentuu; iOS ohittaa avaimen |
 | AllowFailover | kids: avain jätetty pois, muut: true | iOS/macOS 26+ ("Salli vaihto varajärjestelmään"): kun palvelin ei vastaa, laite saa käyttää verkon tavallista DNS:ää (ei suodatusta). Kids ei, jotta suodatus ei putoa pois huomaamatta (avain jätetään pois, koska iOS 26 näytti eksplisiittisen `false`-arvon kohdalla "Kyllä", puuttuvan avaimen kohdalla "Ei"). Vanhemmat versiot ohittavat avaimen. Muutos tulee laitteelle vasta, kun profiili asennetaan uudelleen |
 
-`users.lua` generoidaan tietokannasta jokaisen muutoksen jälkeen (paluutien varalta). dnsdist rakentaa hakunsa `users.cdb`:n tietueista: avaimina DoH-polku, DoT-SNI ja `u/`-tunniste.
+dnsdist rakentaa hakunsa `users.cdb`:n tietueista (rakennetaan tietokannasta jokaisen muutoksen jälkeen): avaimina DoH-polku, DoT-SNI ja `u/`-tunniste.
 
 ### Salaiset tunnisteet
 
@@ -238,9 +236,9 @@ DoH-polku, DoT-nimi ja latauspolku ovat profiilin ainoa "salasana": kuka tahansa
 
 DoT-nimi on heikompi salaisuus kuin DoH-polku: se kulkee TLS-kättelyssä salaamattomana (SNI), joten esimerkiksi vieraan wifin ylläpitäjä voi nähdä sen. DoH-polku kulkee salatun yhteyden sisällä. Caddyn pääsyloki sisältää polut (enintään 24 h, vain root).
 
-### Profiilinumerointi (entinen ECS-osoitteisto `10.X.Y.Z`)
+### Profiilinumerointi (poistettu C2-2:ssa)
 
-Ennen C1:tä dnsdist lisäsi kyselyyn profiilin ECS-osoitteen (`10.X.Y.Z/32`), josta Pi-hole valitsi ryhmän — sitä ei enää tehdä, koska päätös tehdään dnsdistin sisällä. Numerointi säilyy `users.cdb`:n `profileNo`-kentässä: X (200–232) ja Y (1–254) yksilöivät käyttäjän, Z (1–254) profiilin. Alue riittää noin 8 000 käyttäjälle (33 × 254), joilla kullakin enintään 254 profiilia. VPN käyttää aluetta 10.233.34.x, joten se ei törmää.
+Ennen C1:tä dnsdist lisäsi kyselyyn profiilin ECS-osoitteen (`10.X.Y.Z/32`), josta Pi-hole valitsi ryhmän — C1 lopetti välityksen ja C2-2 poisti numeroinnin kokonaan (tietokannan `ecs`-sarake poistetaan avautuessa; `users.cdb`:n entinen `profileNo`-kenttä on varattu nollatavu). Historiaksi: X (200–232) ja Y (1–254) yksilöivät käyttäjän, Z (1–254) profiilin; alue riitti noin 8 000 käyttäjälle (33 × 254), joilla kullakin enintään 254 profiilia. VPN käyttää aluetta 10.233.34.x, joten se ei törmännyt.
 
 ### Profiilin jakelu laitteille
 
@@ -358,7 +356,7 @@ Kuormaa rajoitetaan kolmessa kerroksessa: palomuuri rajoittaa yhteyksiä, Caddy 
 | Käyttäjä | jokainen käyttäjän profiili erikseen; julkisilla profiileilla (`nxd_public`, kaikki käyttäjät yhdessä) korkeampi raja, joka erottaa julkisen kuorman omista profiileista | 50 qps (add-user) | `rate-limit <user> <qps>` |
 | Account | accountin kaikki profiilit yhteensä | 150 qps (add-account) | `rate-limit @<account> <qps>` |
 
-Rajat ovat *token bucket* -rajoja: kiintiö täyttyy qps-määrällä sekunnissa ja siihen mahtuu kaksinkertainen määrä, joten lyhyt ryöppä (2 × qps) pääsee läpi mutta jatkuva ylitys ei. Arvo `0` poistaa rajan. Rajat ovat tietokannassa `/var/lib/nxd/data.sqlite`: käyttäjä- ja account-rajat matkaavat `users.cdb`-tietueissa ja IP-raja `config.cdb`:n `ip`-avaimessa (`data/limits.lua` generoidaan edelleen paluutien varalta). Käyttäjät ja profiilit ovat nekin tietokannassa, ja `users.cdb` kantaa ne.
+Rajat ovat *token bucket* -rajoja: kiintiö täyttyy qps-määrällä sekunnissa ja siihen mahtuu kaksinkertainen määrä, joten lyhyt ryöppä (2 × qps) pääsee läpi mutta jatkuva ylitys ei. Arvo `0` poistaa rajan. Rajat ovat tietokannassa `/var/lib/nxd/data.sqlite`: käyttäjä- ja account-rajat matkaavat `users.cdb`-tietueissa ja IP-raja `config.cdb`:n `ip`-avaimessa (`data/limits.lua` poistui C2-2:ssa). Käyttäjät ja profiilit ovat nekin tietokannassa, ja `users.cdb` kantaa ne.
 
 Esimerkki: käyttäjän raja on 40 ja accountin 60. Kumpikin käyttäjän kahdesta profiilista saa 40 qps, mutta yhteensä enintään 60. Sivun latautuessa puhelin voi lähettää 120 kyselyä sekunnissa: 80 ensimmäistä menee kiintiöstä läpi ja loput saavat REFUSED.
 
@@ -388,7 +386,7 @@ Palvelu on alinimessä `dns.nxd.fi`; juuri `nxd.fi` on varattu kotisivulle ja s�
 | *.dns.nxd.fi | CNAME | dns.nxd.fi | DoT-nimet |
 | nxd.fi | MX, SPF | OVH:n postipalvelin | sähköpostin edelleenlähetys |
 
-Palvelun osoite on asetettu yhteen paikkaan, `/opt/nxd/dns/config.env` (`DOMAIN=dns.nxd.fi`), josta skriptit ja Caddy lukevat sen. Domainin vaihto koskee lisäksi DNS-tietueita, `users.lua`:n DoT-nimiä, WireGuardin Endpointia (`/etc/pivpn/wireguard/setupVars.conf` ja asiakkaat) ja `ovh-dyn.ts`:n nimeä; sen jälkeen Caddy käynnistetään uudelleen, ajetaan `sync-dnsdist-cert` ja `update-all-profiles` ja profiilit asennetaan laitteille.
+Palvelun osoite on asetettu yhteen paikkaan, `/opt/nxd/dns/config.env` (`DOMAIN=dns.nxd.fi`), josta skriptit ja Caddy lukevat sen. Domainin vaihto koskee lisäksi DNS-tietueita, tietokannan DoT-nimiä, WireGuardin Endpointia (`/etc/pivpn/wireguard/setupVars.conf` ja asiakkaat) ja `ovh-dyn.ts`:n nimeä; sen jälkeen Caddy käynnistetään uudelleen, ajetaan `sync-dnsdist-cert` ja `update-all-profiles` ja profiilit asennetaan laitteille.
 
 ### DynHost
 
@@ -448,7 +446,7 @@ Palvelu on rakennettu niin, ettei yksi pettävä kohta avaa kaikkea.
 
 ### Tiedostovalvonta ja ylläpitolokit
 
-`file-check` (tunneittain) vertaa valvottujen kansioiden tiedostojen tarkistussummia tallennettuun vertailukohtaan — tietokannasta generoituja `data/users.lua`/`limits.lua`/`debug.lua`-tiedostoja lukuun ottamatta, koska `check` vertaa ne tietokantaan suoraan (`lua-drift`). Muutos kirjataan tiedostoon `files.log`, ja `check` näyttää `CHECK files`, kunnes muutos hyväksytään komennolla `file-check accept`. Samaan aikaan `rsyslog` kirjoittaa SSH-, sudo- ja kirjautumistapahtumat suoraan tiedostoon `auth.log`. Kolmas loki, `data.log`, kirjaa jokaisen SQLite-tietokantaan tehdyn data-muutoksen yhdeksi riviksi: aika, tekijä (sudo-käyttäjä) ja mitä tehtiin — esimerkiksi `rate-limit @a1x 200`, `data-import apply` tai `own-domain allow profile a1x_liisa/default example.com`. Yhdessä ne kertovat, mikä muuttui (`files.log`, `data.log`) ja kuka sen teki (sudo-rivit `auth.log`issa, tekijä `data.log`issa).
+`file-check` (tunneittain) vertaa valvottujen kansioiden tiedostojen tarkistussummia tallennettuun vertailukohtaan — `data/safesearch.lua` on ainoa valvottu generoitu data-tiedosto (C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n). Muutos kirjataan tiedostoon `files.log`, ja `check` näyttää `CHECK files`, kunnes muutos hyväksytään komennolla `file-check accept`. Samaan aikaan `rsyslog` kirjoittaa SSH-, sudo- ja kirjautumistapahtumat suoraan tiedostoon `auth.log`. Kolmas loki, `data.log`, kirjaa jokaisen SQLite-tietokantaan tehdyn data-muutoksen yhdeksi riviksi: aika, tekijä (sudo-käyttäjä) ja mitä tehtiin — esimerkiksi `rate-limit @a1x 200`, `add-account a1x` tai `own-domain allow profile a1x_liisa/default example.com`. Yhdessä ne kertovat, mikä muuttui (`files.log`, `data.log`) ja kuka sen teki (sudo-rivit `auth.log`issa, tekijä `data.log`issa).
 
 Lokit ovat kansiossa `/var/lib/admin-audit/` (vain root), kiertyvät päivittäin ja säilyvät palvelimella 23 vrk ja varmuuskopioissa 7 vrk lisää (yhteensä noin 30 vrk). Koska ne kulkevat varmuuskopioiden mukana pois koneelta, murtautuja ei voi poistaa kaikkia jälkiä. Sudo kirjaa koko komentorivin, joten salasanoja tai tokeneita ei anneta komentojen argumentteina.
 
@@ -467,7 +465,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | järjestelmä- ja palomuuriloki | journald (muistissa) | nykyinen käynnistys, enintään 1 vrk | `journald.conf.d/size.conf` |
 | ylläpitolokit | `/var/lib/admin-audit/` | 23 vrk + 7 vrk kopioissa | logrotate, rotate 22 |
 | automaattiset varmuuskopiot | USB-levy `/mnt/backup` | 7 vrk | `backup-disk` |
-| accountit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit | tietokanta `/var/lib/nxd/data.sqlite`; generoidut `.lua`-tiedostot `/opt/nxd/dns/data/` | pysyvä |  |
+| accountit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit | tietokanta `/var/lib/nxd/data.sqlite` | pysyvä |  |
 | rajaylitysten laskurit | `/run/dnsdist/` | uudelleenkäynnistykseen | muistissa |
 | kyselyjen päiväsummat profiileittain (vain numerot) | `/var/lib/nxd-stats/` | 90 vrk | `trim-stats` päivittäin 00:20 |
 | koko palvelun päiväsumma `_all` (anonyymi) | `/var/lib/nxd-stats/` | pysyvä (julkisen sivun "Kaikki") | – |
@@ -566,7 +564,7 @@ Tiedosto `server/links` listaa komentolinkit (`/usr/local/bin/<komento>|<kohde>`
 
 ### Mitä repossa ei ole
 
-Salaisuudet ja palvelimella syntyvä data pidetään repon ulkopuolella (`.gitignore`): `data/` (`users.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`, profiilit), OVH:n tunnukset (`ovh*.env`), TLS-avaimet, Pi-holen asetukset ja salasana, WireGuard-avaimet, generoitu julkinen sivu ja tietokanta `/var/lib/nxd/data.sqlite`. Ne kuuluvat varmuuskopioon, ei gitiin.
+Salaisuudet ja palvelimella syntyvä data pidetään repon ulkopuolella (`.gitignore`): `data/` (`safesearch.lua`, profiilien uuid-tilat), OVH:n tunnukset (`ovh*.env`), TLS-avaimet, Pi-holen asetukset ja salasana, WireGuard-avaimet, generoitu julkinen sivu ja tietokanta `/var/lib/nxd/data.sqlite`. Ne kuuluvat varmuuskopioon, ei gitiin.
 
 ### Työnkulku
 
@@ -607,7 +605,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `set-stats <user> on\|off` | käyttäjän päiväsummat päälle tai pois; `off` poistaa myös tallennetut summat |
 | `del-account <account>` | poisto, kun käyttäjät on poistettu |
 | `add-user <account> <nimi> [qps]` tai `add-user <id> [qps]` | uusi käyttäjä + profiili default (muut profiilit `add-profile`-komennolla) |
-| `show-users`, `show-user <user>` | käyttäjät, rajat, profiilit ja ECS-osoitteet |
+| `show-users`, `show-user <user>` | käyttäjät, rajat ja profiilit |
 | `del-user <id>` | poistaa käyttäjän, profiilit ja rajan |
 | `add-profile <user> [profiili] [account]` | uusi profiili (oletus default; `account` vain jos käyttäjällä ei ole vielä profiilia) |
 | `del-profile <user> <profiili>` | poistaa profiilin (myös viimeisen) |
@@ -621,7 +619,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `rate-limit` | näyttää rajat; `rate-limit <user>\|@<account>\|ip <qps>` asettaa, `0` poistaa |
 | `check`, `details`, `usage [päiviä]`, `live [s]` | valvonta |
 | `why <user> <profile> <domain>` | miksi nimi estetään tai sallitaan profiililla (päätös CDB-bundleista, vastaus live-kyselystä) |
-| `inspect <user> [profiili]` | käyttäjän `users.cdb`-tietueet: kategoriat, omat säännöt, tili, qps-rajat, debug-aika, tilastolippu ja profiilin numero — kaikki profiilit tai vain annettu |
+| `inspect <user> [profiili]` | käyttäjän `users.cdb`-tietueet: kategoriat, omat säännöt, tili, qps-rajat, debug-aika ja tilastolippu — kaikki profiilit tai vain annettu |
 | `debug-user <user> [min\|off]`, `debug-log <user>` | käyttäjän kyselyt muistiin rajatuksi ajaksi (oletus 15, enintään 60 min); näkymä reaaliajassa |
 | `check-ports`, `reset-logs` | avoimet portit; laskurien nollaus |
 | `file-check [accept]` | muuttuneet tiedostot; hyväksy nykytila |
@@ -630,7 +628,6 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `update-caddy [--build-only]` | Caddyn rakennus ja vaihto |
 | `build-public-page [user]`, `public-page on\|off` | julkinen sivu |
 | `commands` | komentolista |
-| `data-import [apply\|republish]` | data-tiedostot SQLite-tietokantaan `/var/lib/nxd/data.sqlite`; generoidut `.lua`-tiedostot dnsdistille — ilman `apply` vain vertailu (ei kirjoita mitään); `republish` kirjoittaa `.lua`-tiedostot tietokannasta (`lua-drift`-varoituksen korjaus) |
 | `lists-update` | synkronoi `lists`-taulun `LIST_SOURCES`-luetteloon ja lataa estolistat kansioon `/var/lib/nxd/lists/` (`<urlin tiiviste>.txt`); virhe, verkosta tyhjänä tullut tai yli 50 % pienentynyt lista säilyttää edellisen toimivan tiedoston (tyhjä oma lista on sallittu); ei-tyhjän ajon lopuksi listat käännetään `blocklist.cdb`:ksi ja julkaistaan uusi pakettiversio |
 | `bundle-build` | rakentaa `blocklist.cdb`:n ladatuista listoista, `users.cdb`:n ja `config.cdb`:n tietokannasta ja julkaisee ne uutena versiona kansiossa `/var/lib/nxd/bundle/v<n>/` (`current`-linkki vaihtuu atomisesti, 3 uusinta versiota säilyy, muuttumattomat lähteet eivät tuota uutta versiota; dnsdist päättää paketista, `why` ja `inspect` lukevat sitä) |
 | `deploy [status\|dry-run\|<commit>]` | repon muutosten käyttöönotto palvelimelle (ks. Repo ja deploy) |
@@ -657,9 +654,6 @@ Asetukset ja data (`/opt/nxd/dns/`):
 |---|---|
 | `config.env` | `DOMAIN` |
 | `public/public-page.template.html` | julkisen sivun pohja |
-| `data/users.lua` | profiilit — generoidaan tietokannasta (root:_dnsdist 640) |
-| `data/limits.lua` | rajat — generoidaan tietokannasta (root:_dnsdist 640) |
-| `data/debug.lua` | debug-tilojen päättymisajat — generoidaan tietokannasta (root:_dnsdist 640) |
 | `data/safesearch.lua` | SafeSearch-IP:t (root 644) |
 | `data/pihole-api.pass` | Pi-holen sovellussalasana (root 600) |
 | `data/profiles/` | iOS-profiilien UUIDt |
@@ -702,7 +696,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/var/log/caddy/`, `/var/log/ovh-dyn.log` | Caddyn pääsyloki, DynHost-loki |
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |
-| `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (`data-import`; vain root, 600 — tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit ja estolistojen kirjaus ovat tietokannan hallussa ja `.lua`-tiedostot generoidaan niistä) |
+| `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (vain root, 600 — tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit ja estolistojen kirjaus; ainoa auktoriteetti, josta `users.cdb`+`config.cdb` rakennetaan jokaisella kirjoituksella) |
 | `/var/lib/nxd/lists/` | `lists-update`:n lataamat estolistat (`<urlin tiiviste>.txt`; uudelleenladattavissa, ei varmuuskopiossa) |
 | `/var/lib/nxd/bundle/` | CDB-paketti: `v<n>/`-kansiot (`blocklist.cdb`, `users.cdb`, `MANIFEST`-tarkistussummat) + `current`-linkki; 3 uusinta versiota säilyy, ei varmuuskopiossa — `sudo bundle-build` tai seuraava tallennus rakentaa uudelleen |
 | `/run/nxd-public/stats.json` | julkisen sivun tilastot (`public-stats.ts` minuutin välein, muistissa) |

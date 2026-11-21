@@ -9,7 +9,6 @@ import { main } from '../../../commands/users/show-domains.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   errText,
-  FIXTURE,
   fixtureCtx,
   makeCtx,
   makeIo,
@@ -130,7 +129,7 @@ void test('show-domains single level and errors', async () => {
 void test('show-domains missing store → degraded sections', async () => {
   // a missing store reads as "· 0" / "  none" like the failed gravity
   // read did (listOwnDomains' null count → empty list)
-  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua });
+  const { ctx } = makeCtx();
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['service'], io), 0);
   assert.equal(outText(out), 'own domains · service · 0\n  none\n');

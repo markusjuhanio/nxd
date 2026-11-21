@@ -30,7 +30,6 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   io.out.write(
     `profile:   https://${d.domain}/${d.dlPath}/nxd_doh.mobileconfig\n`,
   );
-  io.out.write(`ECS:       ${d.ecs}\n`);
   return 0;
 };
 

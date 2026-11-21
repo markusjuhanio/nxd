@@ -6,8 +6,8 @@
 // The record carries what dnsdist's stage-C lookups need — the
 // profile's blocklist category set (PROFILE_CATEGORY_SETS, the code
 // copy of the Pi-hole feed matrix), per-user/account qps limits, the
-// debug expiry, stats_off and the profile number (the ECS address's
-// 4th octet). Own-domain rules merge like the Pi-hole group linking:
+// debug expiry, stats_off and own-domain rules.
+// Own-domain rules merge like the Pi-hole group linking:
 // service rows hit every profile; user/account rows hit every profile
 // of that user/account except that their ALLOWS only reach the
 // default and ads profiles (kids/security never inherit a parent's
@@ -18,12 +18,10 @@ import type { DatabaseSync } from 'node:sqlite';
 
 import type { OwnRule, UserRecord } from '../cdb/records.ts';
 import type { CdbEntry } from '../cdb/write.ts';
-import type { OwnDomainRow } from '../store/db.ts';
-import type { ProfileRow } from '../store/import.ts';
+import type { OwnDomainRow, ProfileRow } from '../store/db.ts';
 
 import { categoryMask, encodeUserRecord } from '../cdb/records.ts';
 import { profileCategories } from '../lists/sources.ts';
-import { parseEcsAddress } from '../pure/validate.ts';
 import {
   listDebugRows,
   listLimitRows,
@@ -82,12 +80,6 @@ const qps = (v: string | undefined): number => {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 };
 
-const profileNo = (ecs: string): number => {
-  const ip = parseEcsAddress(ecs);
-  const octet = ip === null ? 0 : Number(ip.split('.')[3]);
-  return Number.isInteger(octet) && octet >= 0 && octet <= 255 ? octet : 0;
-};
-
 export const usersCdbEntries = (
   db: DatabaseSync,
 ): { entries: CdbEntry[]; keys: number } => {
@@ -116,7 +108,6 @@ export const usersCdbEntries = (
       debugUntil: debug.get(p.user) ?? 0,
       ownRules: ownRules(p, own),
       profile: p.profile,
-      profileNo: profileNo(p.ecs),
       statsOff: p.statsOff,
       user: p.user,
       userLimit: qps(limits.get(p.user)),

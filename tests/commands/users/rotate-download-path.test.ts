@@ -4,18 +4,19 @@
 // check runs.
 
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/users/rotate-download-path.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
+import { getProfileRow, openStore } from '../../../core/store/db.ts';
 import {
   bin,
   cpHandler,
   fixtureCtx,
   installHandler,
-  LIFE_USERS,
+  LIFE_PROFILES,
   makeIo,
   makeRunner,
   opensslSeq,
@@ -25,7 +26,7 @@ import {
 } from '../../helpers.ts';
 
 void test('rotate-download-path swaps dl and removes old dir', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   seedAcmeCert(ctx); // certEnddate reads a real PEM now
   const { calls, runner } = makeRunner({
     [bin.cp]: cpHandler,
@@ -36,12 +37,21 @@ void test('rotate-download-path swaps dl and removes old dir', async () => {
   mkdirSync(join(ctx.profileRoot, 'p-2222222222222222'), { recursive: true });
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
-  const usersLua = readFileSync(ctx.usersLua, 'utf8');
-  assert.match(usersLua, /dl="p-[0-9a-f]{16}"/);
-  assert.ok(usersLua.includes('dl="p-1111111111111111"'));
-  // old download dir removed, .bak gone, NO dnsdist check was run
+  const db = openStore(ctx.dataDb);
+  try {
+    assert.match(
+      getProfileRow(db, 'a1x_liisa', 'kids')?.dl ?? '',
+      /^p-[0-9a-f]{16}$/,
+    );
+    assert.equal(
+      getProfileRow(db, 'a1x_liisa', 'default')?.dl,
+      'p-1111111111111111',
+    );
+  } finally {
+    db.close();
+  }
+  // old download dir removed, NO dnsdist check was run
   assert.equal(existsSync(join(ctx.profileRoot, 'p-2222222222222222')), false);
-  assert.equal(existsSync(`${ctx.usersLua}.bak`), false);
   assert.ok(!calls.some((c) => c.argv[0] === bin.dnsdist));
   assert.equal(
     outText(out),

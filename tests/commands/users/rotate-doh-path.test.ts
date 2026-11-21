@@ -4,18 +4,18 @@
 // check failed' are stderr now (stdout in bash).
 
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/users/rotate-doh-path.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
+import { getProfileRow, openStore } from '../../../core/store/db.ts';
 import {
   bin,
   cpHandler,
   errText,
   fixtureCtx,
   installHandler,
-  LIFE_USERS,
+  LIFE_PROFILES,
   makeIo,
   makeRunner,
   opensslSeq,
@@ -23,7 +23,7 @@ import {
 } from '../../helpers.ts';
 
 void test('rotate-doh-path swaps path and rebuilds profile', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   const { runner } = makeRunner({
     [bin.cp]: cpHandler,
     [bin.dnsdist]: () => ({}),
@@ -34,11 +34,17 @@ void test('rotate-doh-path swaps path and rebuilds profile', async () => {
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
   assert.equal(errText(err), '');
-  const usersLua = readFileSync(ctx.usersLua, 'utf8');
   // only the kids row's path changed
-  assert.match(usersLua, /path="\/dns-[0-9a-f]{16}"/);
-  assert.ok(usersLua.includes('path="/dns-old1"')); // default untouched
-  assert.equal(existsSync(`${ctx.usersLua}.bak`), false);
+  const db = openStore(ctx.dataDb);
+  try {
+    assert.match(
+      getProfileRow(db, 'a1x_liisa', 'kids')?.path ?? '',
+      /^\/dns-[0-9a-f]{16}$/,
+    );
+    assert.equal(getProfileRow(db, 'a1x_liisa', 'default')?.path, '/dns-old1');
+  } finally {
+    db.close();
+  }
   const text = outText(out);
   assert.ok(text.includes('profile updated for kids\n'));
   assert.ok(
@@ -54,7 +60,7 @@ void test('rotate-doh-path swaps path and rebuilds profile', async () => {
 });
 
 void test('rotate-doh-path post-commit failure keeps the rotation', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   // the mobileconfig re-render fails after the store txn committed —
   // the new path stays (no .bak restore exists anymore)
   const { runner } = makeRunner({
@@ -65,10 +71,16 @@ void test('rotate-doh-path post-commit failure keeps the rotation', async () => 
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 1);
-  const usersLua = readFileSync(ctx.usersLua, 'utf8');
-  assert.match(usersLua, /profile="kids"[^\n]*path="\/dns-[0-9a-f]{16}"/);
-  assert.ok(usersLua.includes('path="/dns-old1"')); // default untouched
-  assert.equal(existsSync(`${ctx.usersLua}.bak`), false);
+  const db = openStore(ctx.dataDb);
+  try {
+    assert.match(
+      getProfileRow(db, 'a1x_liisa', 'kids')?.path ?? '',
+      /^\/dns-[0-9a-f]{16}$/,
+    );
+    assert.equal(getProfileRow(db, 'a1x_liisa', 'default')?.path, '/dns-old1');
+  } finally {
+    db.close();
+  }
   assert.ok(errText(err).includes('install'));
   assert.equal(outText(out), '');
 });

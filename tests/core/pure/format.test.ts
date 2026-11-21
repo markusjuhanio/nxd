@@ -13,7 +13,6 @@ import {
   awkG6,
   awkNum,
   cmpStr,
-  compareVersion,
   countList,
   daysAgoYmd,
   fmt,
@@ -118,27 +117,6 @@ void test('local date helpers', () => {
   assert.equal(daysAgoYmd(0, ms), '2026-11-14');
   assert.equal(daysAgoYmd(1, ms), '2026-11-13');
   assert.equal(daysAgoYmd(30, ms), '2026-10-15');
-});
-
-void test('compareVersion (sort -V for ecs keys)', () => {
-  const ecs = [
-    '10.200.1.1/32',
-    '10.200.1.10/32',
-    '10.200.1.2/32',
-    '10.201.0.1/32',
-    '10.200.10.1/32',
-  ];
-  assert.deepEqual([...ecs].sort(compareVersion), [
-    '10.200.1.1/32',
-    '10.200.1.2/32',
-    '10.200.1.10/32',
-    '10.200.10.1/32',
-    '10.201.0.1/32',
-  ]);
-  assert.equal(compareVersion('a', 'a'), 0);
-  assert.ok(compareVersion('a', 'b') < 0);
-  // prefix: shorter first
-  assert.ok(compareVersion('10.1', '10.1.1') < 0);
 });
 
 void test('cmpStr', () => {

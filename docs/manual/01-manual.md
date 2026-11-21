@@ -76,7 +76,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 
 - `/etc/dnsdist/dnsdist.conf` (muutos vaatii uudelleenkäynnistyksen; deploy tekee sen).
 - `/var/lib/nxd/bundle/current/` (luetaan automaattisesti version vaihtuessa).
-- `data/users.lua`, `data/limits.lua`, `data/debug.lua`, `data/safesearch.lua` jäävät paikalleen paluutietä varten — dnsdist ei enää lue niitä; `safesearch.lua`n sisältö päätyy `config.cdb`:hen paketin rakenteen kautta.
+- `data/safesearch.lua` on ainoa jäljellä oleva generoitu data-tiedosto — sen sisältö päätyy `config.cdb`:hen paketin rakenteen kautta; C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n.
 - IP-rajan muutos (`rate-limit ip`) vaatii edelleen uudelleenkäynnistyksen (arvo luetaan `config.cdb`:stä käynnistyksessä).
 
 **Lokit:** `/run/dnsdist/ratelimit.stats` (rajan takia hylättyjen kyselyjen laskurit), kernel-loki `[DNSDIST-OUT]` (estetyt yhteysyritykset ulos).
@@ -189,7 +189,6 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `public-page on\|off` | julkaisee julkisen sivun tai poistaa sen näkyvistä |
 | `sudo backup-infra` | käsin otettava varmuuskopio kotikansioon, salattu salasanalla (gpg) |
 | `commands` | listaa kaikki komennot |
-| `data-import [apply\|republish]` | tuo data-tiedostot SQLite-tietokantaan ja generoi dnsdistin `.lua`-tiedostot uudelleen (ilman `apply` vain vertailu; `republish` kirjoittaa `.lua`-tiedostot tietokannasta) |
 | `lists-update` | synkronoi `lists`-taulun `LIST_SOURCES`-luetteloon, lataa estolistat kansioon `/var/lib/nxd/lists/` ja päivittää `blocklist.cdb`:n (ajastettu neljästi päivässä) |
 | `bundle-build` | rakentaa käsin uuden CDB-versiopaketin kansioon `/var/lib/nxd/bundle/` (`blocklist.cdb` + `users.cdb` + `config.cdb`; dnsdist lukee tästä — manuaalinen ja korjauspolku, ajastukset ja tietokantakirjoitukset päivittävät jo) |
 
@@ -245,7 +244,7 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 
 ### file-check
 
-- `file-check` vertaa valvottujen tiedostojen tarkistussummia (sha256) hyväksyttyyn tilaan (`/var/lib/admin-audit/files.base`) ja näyttää lisätyt, muuttuneet ja poistetut tiedostot. Muutokset kirjataan tiedostoon `files.log`. Tietokannasta generoidut `data/users.lua`, `data/limits.lua` ja `data/debug.lua` eivät ole mukana — `check` varmistaa ne tietokantaa vastaan (`lua-drift`-varoitus); `data/safesearch.lua` sen sijaan pysyy valvottuna.
+- `file-check` vertaa valvottujen tiedostojen tarkistussummia (sha256) hyväksyttyyn tilaan (`/var/lib/admin-audit/files.base`) ja näyttää lisätyt, muuttuneet ja poistetut tiedostot. Muutokset kirjataan tiedostoon `files.log`. `data/safesearch.lua` on ainoa valvottu generoitu data-tiedosto — C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n ja niiden `lua-drift`-varmennuksen.
 - `file-check accept` hyväksyy nykytilan. Aja se vasta, kun olet katsonut muutokset. Työnkulku: `deploy` → `file-check` → `file-check accept` → `check`.
 
 ### collect-evidence.mts
@@ -269,7 +268,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 
 - dnsdist lukee datan versioidusta paketista `/var/lib/nxd/bundle/current/`: `blocklist.cdb` (estolistat), `users.cdb` (profiilit, omat säännöt, rajat, debug-ajat) ja `config.cdb` (IP-raja `ip`, SafeSearch-osoitteet `safe/`, debug-ajanavaimet `dbg/`, tilastotunnisteet `statkeys`).
 - Kun versio vaihtuu (`current`-linkki osoittaa uuteen `v<n>`-kansioon), dnsdist lataa kaikki kolme tiedostoa uudelleen noin sekunnin sisällä ja kirjoittaa ladatun version tiedostoon `/run/dnsdist/bundle.version`. `check` näyttää `Bundle`-rivin ja varoittaa (`bundle`), jos ladattu ja levyllä oleva versio eroavat tai merkki puuttuu.
-- `.lua`-data-tiedostot (`users.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`) generoidaan edelleen tietokannasta paluutietä varten — dnsdist ei lue niitä enää.
+- `.lua`-data-tiedostoista jäi vain `safesearch.lua` (cron generoi; sen sisältö päätyy `config.cdb`:hen) — C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n.
 - `dnsdist.conf` vaatii uudelleenkäynnistyksen, siksi manifestissa on `restart:dnsdist`. Caddy osaa ladata asetukset lennossa (`reload:caddy`).
 
 ### ovh-dyn.ts (DynHost)
@@ -307,7 +306,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 ## 7. Tärkeimmät polut
 
 - Skriptit ja asetukset: `/opt/nxd/dns/`
-- Data (`users.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`): `/opt/nxd/dns/data/`
+- Data (`safesearch.lua`, käyttäjäprofiilien uuid-tilat): `/opt/nxd/dns/data/`
 - Tietokanta (tilit, käyttäjät, profiilit, rajat, debug-ajat, omat domainit, estolistat): `/var/lib/nxd/data.sqlite`
 - Ladatut estolistat: `/var/lib/nxd/lists/`
 - Deployn tila: `/var/lib/nxd-deploy/`

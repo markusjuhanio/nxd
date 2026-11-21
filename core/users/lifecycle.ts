@@ -214,7 +214,7 @@ export const setUserStats = async (
       setProfileStats(db, u, mode === 'off');
       return u;
     },
-    { audit: `set-stats ${usr} ${mode}`, files: ['users.lua'] },
+    { audit: `set-stats ${usr} ${mode}` },
   );
   // :17 — stats_drop on 'off' (all profiles of the user)
   if (mode === 'off') {

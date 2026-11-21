@@ -3,12 +3,9 @@
 // (resolve_user): rows are the lines containing "user="; fields are the
 // first key="value" match per line — duplicate keys in a hand-edited row
 // collapse to the first value (bash would print all). The read side
-// queries the store (storeProfiles & co below); the generated users.lua
-// stays the dnsdist input only. Since roadmap 2 b3-2 the last
-// users.lua text helpers are gone — only dohTokens/firstDohPath remain
-// for the b3-3 file readers (check/details/live).
+// queries the store (storeProfiles & co below); since C2-2 the store is
+// the only data source — the generated users.lua is gone.
 import type { ServerContext } from '../runtime/context.ts';
-import type { ProfileRow } from '../store/import.ts';
 
 import { limitValue, storeLimits } from '../dnsdist/limits.ts';
 import { NxdError } from '../runtime/errors.ts';
@@ -17,6 +14,7 @@ import {
   getUserRow,
   listProfileRows,
   listUserRows,
+  type ProfileRow,
   readStore,
 } from '../store/db.ts';
 
@@ -67,9 +65,8 @@ export const resolveStoreUser = (ctx: ServerContext, arg: string): string => {
 };
 
 // ---------- store readers (roadmap 2 b3-1) ----------
-// The users/profiles read side queries the store's profiles/users tables
-// instead of parsing the generated users.lua; a missing store degrades
-// to an empty set like a missing file did, and seq order keeps the old
+// The users/profiles read side queries the store's profiles/users tables;
+// a missing store degrades to an empty set, and seq order keeps the old
 // file order.
 
 // listProfileRows over ctx.dataDb — all profile rows in seq (file)
@@ -93,9 +90,8 @@ export const storeProfileRow = (
 
 // userProfilePairs over store rows — (user, profile) pairs in seq
 // order with BOTH fields non-empty: the old grep's [^"]+ dropped a row
-// whose user=/profile= was "", reachable only through a hand-edited
-// data-import file (the writers validate non-empty, canonical stores
-// never carry it).
+// whose user=/profile= was "" (the writers validate non-empty,
+// canonical stores never carry it).
 export const profilePairsOf = (
   rows: readonly ProfileRow[],
 ): [string, string][] => {
@@ -138,30 +134,38 @@ export const requireStoreUser = (ctx: ServerContext, arg: string): string => {
 };
 
 // check-extra.inc:1 / check-details.sh:3 / live.sh:6 — grep -oE
-// '/dns-[0-9a-f]+' over users.lua: every DoH path token (with its leading
-// slash) in file order, duplicates kept (grep prints every match).
-export const dohTokens = (text: string): string[] => {
-  return [...text.matchAll(/\/dns-[0-9a-f]+/g)].map((m) => m[0]);
+// '/dns-[0-9a-f]+' over the profile rows' path fields (the only field
+// that can carry the token): every DoH path token (with its leading
+// slash) in seq order, duplicates kept (grep prints every match).
+export const dohTokens = (rows: readonly ProfileRow[]): string[] => {
+  return rows.flatMap((r) =>
+    [...r.path.matchAll(/\/dns-[0-9a-f]+/g)].map((m) => m[0]),
+  );
 };
 
-// check-doh-path.sh:3 — grep -oP 'path="/\Kdns-[0-9a-f]+' | head -n1:
-// the FIRST profile's DoH path without the leading slash (the shared
-// path every profile serves, used by the DoH self-check).
-export const firstDohPath = (text: string): string | null => {
-  const m = /path="\/(dns-[0-9a-f]+)/.exec(text);
-  return m?.[1] ?? null;
+// check-doh-path.sh:3 — the FIRST profile's DoH path without the
+// leading slash: the first path value starting '/dns-…' in seq (file)
+// order (the shared path every profile serves, used by the DoH
+// self-check).
+export const firstDohPath = (rows: readonly ProfileRow[]): string | null => {
+  for (const r of rows) {
+    const m = /^\/(dns-[0-9a-f]+)/.exec(r.path);
+    if (m !== null) {
+      return m[1];
+    }
+  }
+  return null;
 };
 
 // ---------- typed read functions (core/commands split, step 1) ----------
 // The show-* commands' data as plain objects: no io, no exit codes;
 // failures are NxdError/ExecError (docs/plans/decisions/2026-11-17-core-commands.md).
 // Since roadmap 2 b3-1 the data comes from the store's profiles table +
-// limits table (the generated users.lua/limits.lua are dnsdist inputs).
+// limits table — the only data source since C2-2.
 
 export interface ListedRow {
   account: string;
   accountLimit: string | undefined;
-  ecs: string;
   profile: string;
   user: string;
   userLimit: string | undefined;
@@ -175,7 +179,6 @@ export const listUsers = (ctx: ServerContext): ListedRow[] => {
   return storeProfiles(ctx).map((p) => ({
     account: p.acct,
     accountLimit: limitValue(limits, `@${p.acct}`),
-    ecs: p.ecs,
     profile: p.profile,
     user: p.user,
     userLimit: limitValue(limits, p.user),
@@ -186,7 +189,6 @@ export interface UserDetails {
   account: string;
   accountLimit: string | undefined;
   profiles: {
-    ecs: string;
     profile: string;
   }[];
   user: string;
@@ -202,7 +204,7 @@ export const getUser = (ctx: ServerContext, arg: string): UserDetails => {
   const limits = storeLimits(ctx);
   const profiles: UserDetails['profiles'] = [];
   for (const p of rows) {
-    profiles.push({ ecs: p.ecs, profile: p.profile });
+    profiles.push({ profile: p.profile });
   }
   // show-user.sh:12 — first acct= across the rows (head -n1)
   const account = rows[0]?.acct ?? '';

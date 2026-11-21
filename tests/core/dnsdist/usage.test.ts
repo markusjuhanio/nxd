@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { ProfileRow } from '../../../core/store/import.ts';
+import type { ProfileRow } from '../../../core/store/db.ts';
 
 import { getUsage } from '../../../core/dnsdist/usage.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
@@ -68,12 +68,10 @@ void test('getUsage aggregates accounts, rows, limits and total', () => {
 });
 
 void test('getUsage maps a missing/empty acct to "unknown"', () => {
-  // acct="" rows (hand-edited import only) bucket under 'unknown' —
-  // seed the store directly since b3-2 (the users.lua text is gone)
+  // acct="" rows bucket under 'unknown' — seed the store directly
   const row = (user: string): ProfileRow => ({
     acct: '',
     dl: 'd',
-    ecs: `10.200.1.${user === 'u1' ? '1' : '2'}/32`,
     path: '/p',
     profile: 'default',
     sni: 's',

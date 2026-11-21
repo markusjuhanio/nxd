@@ -123,7 +123,7 @@ export const listsUpdate = async (
       (db) => {
         syncListRows(db, sources);
       },
-      { audit: 'lists-update catalog', files: [] },
+      { audit: 'lists-update catalog' },
     );
   }
   const rows = readStore(ctx.dataDb, (db) => listListRows(db));
@@ -200,7 +200,7 @@ export const listsUpdate = async (
       }
       return undefined;
     },
-    { audit: 'lists-update', files: [] },
+    { audit: 'lists-update' },
   );
   // orphan sweep: a *.txt whose url left the table goes away (url →
   // name is a pure function, so every wanted name is derivable)

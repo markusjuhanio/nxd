@@ -12,7 +12,7 @@ Esimerkeissä julkiset IP-osoitteet ovat dokumentaatioon varattuja (`203.0.113.x
 |---|---|
 | IP, portit, TCP/UDP | kaikki liikenne; palomuuri ja porttiohjaus |
 | DNS | koko palvelun tarkoitus; Pi-hole ja unbound |
-| EDNS ja ECS | dnsdist → Pi-hole: profiilin tunnistus |
+| EDNS ja ECS | dnsdist → Pi-hole: profiilin tunnistus (historiaa — C1 ja C2-2 poistivat) |
 | DNSSEC | unbound tarkistaa vastausten aitouden |
 | Välimuistit | laite, Pi-hole, unbound |
 | Julkisen avaimen salaus ja tiivisteet | TLS, DNSSEC, WireGuard, SSH, varmuuskopiot, file-check |
@@ -120,13 +120,13 @@ Estetty nimi saa dnsdistiltä vastauksen `0.0.0.0` (tila NOERROR; sama muoto kui
 
 Tavallinen DNS kulkee UDP:n portissa 53 salaamattomana. Kuka tahansa verkon varrella (vieras wifi, operaattori) näkee jokaisen kysytyn nimen ja voi jopa vaihtaa vastauksen. Tämän takia palvelu käyttää DoH:ta ja DoT:ta, ja portti 53 on auki vain kotiverkkoon ja VPN:ään.
 
-## EDNS ja ECS
+## EDNS ja ECS (historiaa)
 
 Alkuperäinen DNS-viesti on pieni ja kiinteämuotoinen: UDP-vastaus sai olla enintään 512 tavua, eikä viestiin mahtunut lisätietoja. **EDNS** (Extension Mechanisms for DNS) lisää viestiin laajennusosion, jossa kysyjä kertoo, kuinka suuren vastauksen se ottaa vastaan (nykyään yleensä 1232 tavua), ja jossa voi kulkea numeroituja lisätietoja (optioita). DNSSEC-allekirjoitukset tarvitsevat isomman koon.
 
 Yksi optioista on **ECS** (EDNS Client Subnet, optio 8). Sen alkuperäinen tarkoitus: suuri julkinen resolveri kertoo nimipalvelimelle, mistä verkosta kysyjä tulee, jotta sisällönjakeluverkko voi antaa lähimmän palvelimen osoitteen.
 
-Tässä palvelussa ECS:ää käytetään sisäisenä tunnisteena. Pi-hole näkisi muuten kaikkien kyselyjen tulevan osoitteesta 127.0.0.1 (dnsdist), eikä se osaisi erottaa profiileja. Esimerkki:
+Tässä palvelussa ECS:ää käytettiin sisäisenä tunnisteena ennen C1:tä (profiili tunnistetaan nyt dnsdistin sisällä CDB-paketista ja osoitteisto poistui C2-2:ssa). Pi-hole näki muuten kaikkien kyselyjen tulevan osoitteesta 127.0.0.1 (dnsdist), eikä se osannut erottaa profiileja. Esimerkki:
 
 ```
 puhelin ──DoH /dns-a1b2…──> Caddy ──> dnsdist
@@ -137,9 +137,9 @@ puhelin ──DoH /dns-a1b2…──> Caddy ──> dnsdist
                           ──> unbound (ilman ECS:ää) ──> internet
 ```
 
-Pi-hole käsittelee ECS-osoitetta asiakkaan osoitteena ja valitsee ryhmän sen mukaan. Pi-hole ei lähetä ECS:ää eteenpäin unboundille, joten keksitty osoite ei vuoda internetiin.
+Pi-hole käsitteli ECS-osoitetta asiakkaan osoitteena ja valitsi ryhmän sen mukaan. Pi-hole ei lähettänyt ECS:ää eteenpäin unboundille, joten keksitty osoite ei vuotanut internetiin.
 
-Saman voi tehdä käsin, mikä on kätevä testi: `dig @127.0.0.1 +subnet=10.200.7.3/32 example.com` kysyy Pi-holelta kuin kyseinen profiili. Esimerkiksi kids-profiilin estojen testaus tehtiin näin.
+Saman voi tehdä käsin, mikä oli kätevä testi: `dig @127.0.0.1 +subnet=10.200.7.3/32 example.com` kysyi Pi-holelta kuin kyseinen profiili. Esimerkiksi kids-profiilin estojen testaus tehtiin näin.
 
 ## DNSSEC
 
@@ -517,18 +517,18 @@ Hyödyllisiä lokikomentoja:
 | Merkintä | Omistaja | Ryhmä | Muut | Esimerkki |
 |---|---|---|---|---|
 | 600 | luku + kirjoitus | – | – | salaiset tiedostot, esim. `/etc/caddy/ovh.env` |
-| 640 | luku + kirjoitus | luku | – | `users.lua`: root kirjoittaa, ryhmä `_dnsdist` lukee |
+| 640 | luku + kirjoitus | luku | – | `/etc/dnsdist/tls/wildcard.key`: root kirjoittaa, ryhmä `_dnsdist` lukee |
 | 644 | luku + kirjoitus | luku | luku | tavallinen asetustiedosto |
 | 750 | kaikki | luku + pääsy | – | `data`-kansio |
 | 755 | kaikki | luku + suoritus | luku + suoritus | skriptit |
 
-Palvelut ajetaan omina käyttäjinään (esim. `_dnsdist`, `caddy`, `unbound`), joten yhden palvelun murto ei anna pääsyä muiden tiedostoihin. Esimerkiksi dnsdist voi lukea `users.lua`:n mutta ei muuttaa sitä, eikä se näe Caddyn OVH-avainta lainkaan.
+Palvelut ajetaan omina käyttäjinään (esim. `_dnsdist`, `caddy`, `unbound`), joten yhden palvelun murto ei anna pääsyä muiden tiedostoihin. Esimerkiksi dnsdist voi lukea TLS-yksityisavaimen `/etc/dnsdist/tls/wildcard.key` mutta ei muuttaa sitä, eikä se näe Caddyn OVH-avainta lainkaan.
 
 **Miten oikeudet luetaan.** `ls -l` näyttää oikeudet kirjaimina ja `stat` numeroina:
 
 ```
-$ ls -l /opt/nxd/dns/data/users.lua
--rw-r----- 1 root _dnsdist 2048 Nov  9 12:00 users.lua
+$ ls -l /etc/dnsdist/tls/wildcard.key
+-rw-r----- 1 root _dnsdist 241 Nov  9 12:00 wildcard.key
 │└┬┘└┬┘└┬┘   └┬─┘ └──┬───┘
 │ │  │  │     │      └─ ryhmä
 │ │  │  │     └─ omistaja
@@ -537,11 +537,11 @@ $ ls -l /opt/nxd/dns/data/users.lua
 │ └─ omistaja:  rw-  luku + kirjoitus        → 6 (4+2)
 └─ tyyppi: - tiedosto, d kansio, l linkki
 
-$ stat -c '%a %U:%G %n' /opt/nxd/dns/data/users.lua
-640 root:_dnsdist /opt/nxd/dns/data/users.lua
+$ stat -c '%a %U:%G %n' /etc/dnsdist/tls/wildcard.key
+640 root:_dnsdist /etc/dnsdist/tls/wildcard.key
 ```
 
-Esimerkki `users.lua` (640, root:_dnsdist):
+Esimerkki `wildcard.key` (640, root:_dnsdist):
 
 | Kuka | Mitä saa | Miksi |
 |---|---|---|
@@ -549,7 +549,7 @@ Esimerkki `users.lua` (640, root:_dnsdist):
 | dnsdist (`_dnsdist`, ryhmän jäsen) | vain lukea | ryhmä: `r--`; dnsdist ei voi lisätä itselleen käyttäjiä |
 | kaikki muut (Caddy, Pi-hole, unbound, oma käyttäjäsi ilman sudoa) | ei mitään, ei edes lukea | muut: `---` |
 
-Jos oikeudet olisivat `644`, jokainen koneen käyttäjä ja palvelu voisi lukea tiedoston. Siinä ovat kaikkien profiilien DoH-polut ja DoT-nimet, eli käytännössä jokaisen käyttäjän "salasana". Murto mihin tahansa palveluun (esim. Pi-holen web-käyttöliittymä) paljastaisi ne kaikki. Siksi salaiset tiedostot ovat aina `600` tai `640`, ei koskaan `644`.
+Jos oikeudet olisivat `644`, jokainen koneen käyttäjä ja palvelu voisi lukea tiedoston. Siinä on palvelun TLS-yksityisavain, jolla liikennettä voi väijyä. Murto mihin tahansa palveluun (esim. Pi-holen web-käyttöliittymä) paljastaisi sen. Siksi salaiset tiedostot ovat aina `600` tai `640`, ei koskaan `644`.
 
 **Kansioissa** kirjaimet tarkoittavat eri asioita: `r` = saa listata sisällön, `w` = saa luoda ja poistaa tiedostoja, `x` = saa mennä kansioon ja avata siellä olevia tiedostoja. `data`-kansio on `750`: ryhmä `_dnsdist` pääsee sisään lukemaan, muut eivät näe edes tiedostojen nimiä. Ilman kansion `x`-oikeutta tiedoston omat oikeudet eivät auta.
 
@@ -563,7 +563,7 @@ Jos oikeudet olisivat `644`, jokainen koneen käyttäjä ja palvelu voisi lukea 
 | `id _dnsdist` | näyttää käyttäjän ryhmät |
 | `sudo find /opt/nxd -perm -o+r -type f` | listaa tiedostot, joita kaikki voivat lukea |
 
-Repon tiedostoissa oikeudet ja omistajat on kirjattu manifestiin, ja `deploy` asettaa ne; se myös huomaa, jos palvelimella oikeudet ovat muuttuneet (`deploy status`). Data-tiedostot (`users.lua`, `limits.lua`) eivät ole repossa; niiden oikeudet asetetaan asennuksessa (ks. `05-recovery.md` → Siirto uudelle koneelle), ja jos dnsdist ei käynnisty virheellä Permission denied, ne tarkistetaan `stat`-komennolla.
+Repon tiedostoissa oikeudet ja omistajat on kirjattu manifestiin, ja `deploy` asettaa ne; se myös huomaa, jos palvelimella oikeudet ovat muuttuneet (`deploy status`). Data-tiedostot (`safesearch.lua`, TLS-avaimet) eivät ole repossa; niiden oikeudet asetetaan asennuksessa (ks. `05-recovery.md` → Siirto uudelle koneelle), ja jos dnsdist ei käynnisty virheellä Permission denied, ne tarkistetaan `stat`-komennolla.
 
 ## TypeScript-ydin (core/)
 

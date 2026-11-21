@@ -8,6 +8,7 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/users/set-stats.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
+import { getProfileRow, openStore } from '../../../core/store/db.ts';
 import { errText, fixtureCtx, makeIo, outText } from '../../helpers.ts';
 
 void test('set-stats on/off with statsDrop', async () => {
@@ -22,9 +23,12 @@ void test('set-stats on/off with statsDrop', async () => {
   assert.equal(await runMain(main, ctx, ['matti', 'off'], io), 0);
   assert.equal(outText(out), 'stats for a1x_matti: off\n');
   assert.equal(errText(err), '');
-  const users = readFileSync(ctx.usersLua, 'utf8');
-  assert.ok(users.includes('user="a1x_matti"'));
-  assert.ok(users.includes('stats=false'));
+  const db = openStore(ctx.dataDb);
+  try {
+    assert.equal(getProfileRow(db, 'a1x_matti', 'default')?.statsOff, true);
+  } finally {
+    db.close();
+  }
   // past-day rows for a1x_matti gone; _all and other users kept; today kept
   assert.equal(
     readFileSync(join(ctx.statsDir, '2026-11-13.stats'), 'utf8'),
@@ -38,7 +42,12 @@ void test('set-stats on/off with statsDrop', async () => {
   const { io: io2, out: out2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['matti', 'on'], io2), 0);
   assert.equal(outText(out2), 'stats for a1x_matti: on\n');
-  assert.ok(!readFileSync(ctx.usersLua, 'utf8').includes('stats=false'));
+  const db2 = openStore(ctx.dataDb);
+  try {
+    assert.equal(getProfileRow(db2, 'a1x_matti', 'default')?.statsOff, false);
+  } finally {
+    db2.close();
+  }
 });
 
 void test('set-stats errors', async () => {

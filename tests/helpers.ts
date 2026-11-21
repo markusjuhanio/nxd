@@ -33,25 +33,28 @@ import type { CdbEntry } from '../core/cdb/write.ts';
 import type { Io } from '../core/runtime/cli.ts';
 import type { ServerContext } from '../core/runtime/context.ts';
 import type { Runner, SpawnedChild } from '../core/runtime/exec.ts';
-import type { OwnDomainRow } from '../core/store/db.ts';
-import type { StoreRows } from '../core/store/import.ts';
+import type {
+  AccountRow,
+  DebugRow,
+  LimitRow,
+  OwnDomainRow,
+  ProfileRow,
+  StoreRows,
+} from '../core/store/db.ts';
 
 import { wireName } from '../core/cdb/names.ts';
 import { encodeBlockValue } from '../core/cdb/records.ts';
 import { writeCdb } from '../core/cdb/write.ts';
 import { bin } from '../core/runtime/bin.ts';
+import { NxdError } from '../core/runtime/errors.ts';
 import {
   insertOwnDomainRow,
+  listDebugRows,
   openStore,
+  readStore,
   replaceStoreRows,
   STORE_SCHEMA,
 } from '../core/store/db.ts';
-import {
-  parseAccountRows,
-  parseDebugRows,
-  parseLimitRows,
-  parseProfileRows,
-} from '../core/store/import.ts';
 import { configCdbEntries } from '../core/system/bundle-build.ts';
 import { usersCdbEntries } from '../core/users/users-cdb.ts';
 
@@ -220,15 +223,6 @@ export const findHandler = (
     );
   };
   const nameRe = name === undefined ? null : glob(name);
-  // '! -path <p>' pairs — full-path glob exclusions (file-check's
-  // store-generated data files); a bare -path is not used
-  const excludedPathRes: RegExp[] = [];
-  for (let i = 0; i + 2 < flags.length; i++) {
-    if (flags[i] === '!' && flags[i + 1] === '-path') {
-      excludedPathRes.push(glob(flags[i + 2] ?? ''));
-      i += 2;
-    }
-  }
   const mminCut =
     mmin !== undefined && mmin.startsWith('+')
       ? Date.now() - Number(mmin.slice(1)) * 60000
@@ -240,9 +234,6 @@ export const findHandler = (
   const out: string[] = [];
   let failed = false;
   const match = (path: string, st: Stats): boolean => {
-    if (excludedPathRes.some((re) => re.test(path))) {
-      return false;
-    }
     if (type === 'f' && !st.isFile()) {
       return false;
     }
@@ -478,17 +469,85 @@ export const awkHandler = (
   return { stdout: out.join('') };
 };
 
+// ---------- retired-file fixtures ----------
+// accounts.lua is the one retired data file whose TEXT fixtures survive
+// (del-account tests); the parser is the strict shape check the deleted
+// core/store/import.ts ran — kept test-side only.
+
+const LUA_UNSAFE = /["\\\n\r]/;
+
+const luaSafe = (v: string, file: string, line: number): string => {
+  if (LUA_UNSAFE.test(v)) {
+    throw new NxdError('invalid', `${file}: line ${line}: unsafe value`);
+  }
+  return v;
+};
+
+// The 'return {' … '}' wrapper every data file shared; the middle lines
+// are checked by the per-file parser. A missing file (null) is an empty
+// set; a present-but-empty or wrongly wrapped file is an error.
+const middleLines = (text: string | null, file: string): string[] => {
+  if (text === null) {
+    return [];
+  }
+  const lines = text.split('\n');
+  if (lines.at(-1) === '') {
+    lines.pop();
+  }
+  if (lines[0] !== 'return {') {
+    throw new NxdError('invalid', `${file}: line 1 is not 'return {'`);
+  }
+  if (lines.at(-1) !== '}') {
+    throw new NxdError('invalid', `${file}: last line is not '}'`);
+  }
+  return lines.slice(1, -1);
+};
+
+// accounts.lua rows — the retired file's writer shape. Unindented
+// `{ id=…, contact=…, max_users=N, max_profiles=N },`; leading spaces
+// are tolerated; field order and values are strict.
+const ACCOUNT_ROW_RE =
+  /^ *\{ id="([^"]*)", contact="([^"]*)", max_users=([0-9]+), max_profiles=([0-9]+) \},$/;
+
+export const parseAccountRows = (text: string | null): AccountRow[] => {
+  const rows: AccountRow[] = [];
+  const seen = new Set<string>();
+  const lines = middleLines(text, 'accounts.lua');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const n = i + 2;
+    if (line.trim() === '') {
+      continue;
+    }
+    const m = ACCOUNT_ROW_RE.exec(line);
+    if (m === null) {
+      throw new NxdError(
+        'invalid',
+        `accounts.lua: line ${n} is not a canonical row`,
+      );
+    }
+    if (seen.has(m[1])) {
+      throw new NxdError('invalid', `accounts.lua: line ${n}: duplicate id`);
+    }
+    seen.add(m[1]);
+    rows.push({
+      contact: luaSafe(m[2], 'accounts.lua', n),
+      id: luaSafe(m[1], 'accounts.lua', n),
+      maxProfiles: m[4],
+      maxUsers: m[3],
+    });
+  }
+  return rows;
+};
+
 export interface CtxFiles {
   caddyOvhEnv?: string;
   checkReset?: string;
   configEnv?: string;
-  debugLua?: string;
-  limitsLua?: string;
   ovhDynhostEnv?: string;
   ratelimitStats?: string;
   safesearchLua?: string;
   stats?: Record<string, string>; // yyyymmdd → file content
-  usersLua?: string;
 }
 
 export interface TestCtx {
@@ -521,7 +580,6 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     configEnv: join(dir, 'config.env'),
     dataDb: join(dir, 'data.sqlite'),
     debugDir: join(dir, 'debug'),
-    debugLua: join(dir, 'debug.lua'),
     deployLog: join(dir, 'nxd-deploy.log'),
     deployStateDir: join(dir, 'deploy-state'),
     dnsdistBundleVersion: join(dir, 'bundle.version'),
@@ -529,7 +587,6 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     dnsdistTlsDir: join(dir, 'dnsdist-tls'),
     fileCheckPaths: [join(dir, 'fc')],
     gravityDb: join(dir, 'gravity.db'),
-    limitsLua: join(dir, 'limits.lua'),
     listsDir: join(dir, 'lists'),
     listsSrcDir: join(dir, 'lists-src'),
     nxdPublicDir: join(dir, 'nxd-public'),
@@ -550,7 +607,6 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     sbinDir: join(dir, 'sbin'),
     statsDir,
     threatsDir: join(dir, 'threats'),
-    usersLua: join(dir, 'users.lua'),
   };
   mkdirSync(paths.backupRoot, { recursive: true });
   mkdirSync(paths.debugDir, { recursive: true });
@@ -565,12 +621,9 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
   write(paths.caddyOvhEnv, files.caddyOvhEnv);
   write(paths.checkReset, files.checkReset);
   write(paths.configEnv, files.configEnv);
-  write(paths.debugLua, files.debugLua);
-  write(paths.limitsLua, files.limitsLua);
   write(paths.ovhDynhostEnv, files.ovhDynhostEnv);
   write(paths.ratelimitStats, files.ratelimitStats);
   write(paths.safesearchLua, files.safesearchLua);
-  write(paths.usersLua, files.usersLua);
   const ctx: ServerContext = { ...paths };
   if (nowMs !== undefined) {
     ctx.nowMs = nowMs;
@@ -602,8 +655,8 @@ export const outText = (chunks: string[]): string => chunks.join('');
 export const errText = (chunks: string[]): string => chunks.join('');
 
 // Install calls outside the bundle dir — writeStore publishes the cdb
-// bundle on every write now, so a test asserting "no install for the
-// generated lua files" filters out the bundle's own install steps
+// bundle on every write now, so a test asserting "no install" filters
+// out the bundle's own install steps
 export const nonBundleInstalls = (
   calls: SpawnCall[],
   ctx: ServerContext,
@@ -632,31 +685,54 @@ export const FIXTURE = {
 }
 `,
   configEnv: 'DOMAIN=example.com\n',
-  debugLua: 'return {\n  ["a1x_liisa"] = 1893456000,\n}\n',
-  limitsLua: `return {
-  a1x_liisa = 100,
-  ["@a1x"] = 500,
-  _ip = 50,
-  b2y_anna = 0,
-}
-`,
-  // The same entries in the canonical render order (renderLimitsLua
-  // sorts C-locale) — what the real limits.lua looks like after every
-  // rate-limit write.
-  limitsSortedLua: `return {
-  ["@a1x"] = 500,
-  _ip = 50,
-  a1x_liisa = 100,
-  b2y_anna = 0,
-}
-`,
-  usersLua: `return {
-  { user="a1x_liisa", profile="default", dl="d1", path="/p1", sni="s1.example.com", ecs="10.200.1.1/32", acct="a1x" },
-  { user="a1x_liisa", profile="kids", dl="d2", path="/p2", sni="s2.example.com", ecs="10.200.1.2/32", acct="a1x" },
-  { user="a1x_matti", profile="default", dl="d3", path="/p3", sni="s3.example.com", ecs="10.200.2.1/32", acct="a1x", stats=false },
-  { user="b2y_anna", profile="default", dl="d4", path="/p4", sni="s4.example.com", ecs="10.201.1.1/32", acct="b2y" },
-}
-`,
+  // Two accounts, four profiles, one stats-off row, limits on
+  // user/account/ip — the store rows the deleted users.lua/limits.lua/
+  // debug.lua fixtures carried (C2-2).
+  debug: [{ epoch: '1893456000', user: 'a1x_liisa' }] satisfies DebugRow[],
+  limits: [
+    { key: 'a1x_liisa', value: '100' },
+    { key: '@a1x', value: '500' },
+    { key: '_ip', value: '50' },
+    { key: 'b2y_anna', value: '0' },
+  ] satisfies LimitRow[],
+  profiles: [
+    {
+      acct: 'a1x',
+      dl: 'd1',
+      path: '/p1',
+      profile: 'default',
+      sni: 's1.example.com',
+      statsOff: false,
+      user: 'a1x_liisa',
+    },
+    {
+      acct: 'a1x',
+      dl: 'd2',
+      path: '/p2',
+      profile: 'kids',
+      sni: 's2.example.com',
+      statsOff: false,
+      user: 'a1x_liisa',
+    },
+    {
+      acct: 'a1x',
+      dl: 'd3',
+      path: '/p3',
+      profile: 'default',
+      sni: 's3.example.com',
+      statsOff: true,
+      user: 'a1x_matti',
+    },
+    {
+      acct: 'b2y',
+      dl: 'd4',
+      path: '/p4',
+      profile: 'default',
+      sni: 's4.example.com',
+      statsOff: false,
+      user: 'b2y_anna',
+    },
+  ] satisfies ProfileRow[],
 };
 
 // dig +short handler (safesearch-update): answers are keyed
@@ -716,8 +792,7 @@ export const makeBackupFixture = (root: string, rootfs: string): void => {
     mkdirSync(join(rootfs, d), { recursive: true });
   }
   for (const f of [
-    'opt/nxd/dns/data/users.lua',
-    'opt/nxd/dns/data/limits.lua',
+    'opt/nxd/dns/data/safesearch.lua',
     'opt/nxd/dns/backup-recipient.txt',
     'etc/caddy/Caddyfile',
     'etc/dnsdist/dnsdist.conf',
@@ -739,16 +814,16 @@ export const makeBackupFixture = (root: string, rootfs: string): void => {
 // The pinned "now" behind fixtureCtx and tests that build ctxs directly.
 export const FIXTURE_NOW = new Date(2026, 10, 14, 12, 0, 0).getTime();
 
-// The default StoreRows for seedStore: the FIXTURE lua texts parsed —
-// accounts.lua stays fixture text only (roadmap 2 b2-2: the file is
-// retired, the store is the account source). Pass overrides for a
-// custom content, e.g. fixtureRows({ accounts: parseAccountRows(tight) }).
+// The default StoreRows for seedStore: the FIXTURE row arrays plus the
+// accounts.lua text parsed (the file is retired, the store is the
+// account source). Pass overrides for a custom content, e.g.
+// fixtureRows({ accounts: parseAccountRows(tight) }).
 export const fixtureRows = (over: Partial<StoreRows> = {}): StoreRows => {
   return {
     accounts: parseAccountRows(FIXTURE.accountsLua),
-    debug: parseDebugRows(FIXTURE.debugLua),
-    limits: parseLimitRows(FIXTURE.limitsLua),
-    profiles: parseProfileRows(FIXTURE.usersLua),
+    debug: [...FIXTURE.debug],
+    limits: [...FIXTURE.limits],
+    profiles: [...FIXTURE.profiles],
     ...over,
   };
 };
@@ -767,8 +842,7 @@ export const seedStore = (ctx: ServerContext, rows?: StoreRows): void => {
 };
 
 // Removes the store files seedStore/writeStore leave in the ctx dir —
-// for tests that assert the database was NOT created (data-import dry
-// run on a seeded fixtureCtx).
+// for tests that assert the database was NOT created.
 export const dropStore = (ctx: ServerContext): void => {
   for (const suffix of ['', '-shm', '-wal']) {
     rmSync(`${ctx.dataDb}${suffix}`, { force: true });
@@ -813,6 +887,14 @@ export const blkEntry = (name: string, exact: number, below = 0): CdbEntry => ({
   value: encodeBlockValue(exact, below),
 });
 
+// The store's debug_expiries rows — the deleted debug.lua's content as
+// data (debug-user/debug-log tests assert on these).
+export const storeDebugRows = (
+  ctx: ServerContext,
+): { epoch: string; user: string }[] => {
+  return readStore(ctx.dataDb, listDebugRows) ?? [];
+};
+
 // Inserts own-domain rows straight into the store — the CLI writers go
 // through writeStore, tests seed the table directly.
 export const ownRows = (ctx: ServerContext, rows: OwnDomainRow[]): void => {
@@ -826,42 +908,18 @@ export const ownRows = (ctx: ServerContext, rows: OwnDomainRow[]): void => {
   }
 };
 
-// makeCtx preloaded with the FIXTURE lua/env files at FIXTURE_NOW — the
+// makeCtx preloaded with the FIXTURE env files at FIXTURE_NOW — the
 // default ctx for the command tests. The store is seeded too: the
-// writers are store-authoritative since roadmap 2 and the b3-1
-// users/profiles readers + rate-limit read mode consume it, so the
-// limits/debug/profiles rows come from the EFFECTIVE
-// limitsLua/debugLua/usersLua (a test's own fixture text parses into
-// the store); a non-canonical file keeps that table's FIXTURE rows —
-// tests needing hand-edited quirks seedStore custom rows instead.
-export const fixtureCtx = (extra: Parameters<typeof makeCtx>[0] = {}) => {
-  const files = {
-    configEnv: FIXTURE.configEnv,
-    debugLua: FIXTURE.debugLua,
-    limitsLua: FIXTURE.limitsLua,
-    usersLua: FIXTURE.usersLua,
-    ...extra,
-  };
-  const t = makeCtx(files, FIXTURE_NOW);
-  let debug = fixtureRows().debug;
-  try {
-    debug = parseDebugRows(files.debugLua);
-  } catch {
-    /* non-canonical fixture text — keeps the FIXTURE rows */
-  }
-  let limits = fixtureRows().limits;
-  try {
-    limits = parseLimitRows(files.limitsLua);
-  } catch {
-    /* non-canonical fixture text — keeps the FIXTURE rows */
-  }
-  let profiles = fixtureRows().profiles;
-  try {
-    profiles = parseProfileRows(files.usersLua);
-  } catch {
-    /* non-canonical fixture text — keeps the FIXTURE rows */
-  }
-  seedStore(t.ctx, fixtureRows({ debug, limits, profiles }));
+// writers are store-authoritative since roadmap 2 and every reader
+// consumes it. Pass `rows` (a Partial<StoreRows>) to override any
+// table — the deleted usersLua/limitsLua/debugLua fixture texts are
+// row arrays now (FIXTURE.profiles & co, LIFE_PROFILES, PUB_PROFILES).
+export const fixtureCtx = (
+  extra: Parameters<typeof makeCtx>[0] & { rows?: Partial<StoreRows> } = {},
+) => {
+  const { rows: rowOver, ...files } = extra;
+  const t = makeCtx({ configEnv: FIXTURE.configEnv, ...files }, FIXTURE_NOW);
+  seedStore(t.ctx, fixtureRows(rowOver));
   // writeStore publishes the cdb bundle on every write — a runner-less
   // test needs real install/cp behaviour or the bundle publish spawns
   // the real /usr/bin/install (-g _dnsdist fails off-server)
@@ -918,13 +976,37 @@ export const ACCTS_C3Z = FIXTURE.accountsLua.replace(
   '  { id="c3z", contact="c3z@example.com", max_users=1, max_profiles=5 },\n}\n',
 );
 
-// users.lua with p-<hex> download paths so the rm -rf guards pass.
-export const LIFE_USERS = `return {
-  { user="a1x_liisa", profile="default", dl="p-1111111111111111", path="/dns-old1", sni="old1.example.com", ecs="10.200.1.1/32", acct="a1x" },
-  { user="a1x_liisa", profile="kids", dl="p-2222222222222222", path="/dns-old2", sni="old2.example.com", ecs="10.200.1.2/32", acct="a1x" },
-  { user="a1x_matti", profile="default", dl="p-3333333333333333", path="/dns-old3", sni="old3.example.com", ecs="10.200.2.1/32", acct="a1x", stats=false },
-}
-`;
+// Profile rows with p-<hex> download paths so the rm -rf guards pass —
+// the deleted LIFE_USERS lua text as store rows.
+export const LIFE_PROFILES: ProfileRow[] = [
+  {
+    acct: 'a1x',
+    dl: 'p-1111111111111111',
+    path: '/dns-old1',
+    profile: 'default',
+    sni: 'old1.example.com',
+    statsOff: false,
+    user: 'a1x_liisa',
+  },
+  {
+    acct: 'a1x',
+    dl: 'p-2222222222222222',
+    path: '/dns-old2',
+    profile: 'kids',
+    sni: 'old2.example.com',
+    statsOff: false,
+    user: 'a1x_liisa',
+  },
+  {
+    acct: 'a1x',
+    dl: 'p-3333333333333333',
+    path: '/dns-old3',
+    profile: 'default',
+    sni: 'old3.example.com',
+    statsOff: true,
+    user: 'a1x_matti',
+  },
+];
 
 // smime silent (the x509 enddate read is in-process now — seedAcmeCert
 // writes the PEM certEnddate parses). Random hexes are node:crypto
@@ -950,14 +1032,29 @@ export const lifeRunner = (opts: { digOut?: string } = {}) => {
 // The public-page fixture shared by the core and command tests (step
 // 5b-2): nxd_public rows covering default+kids only, a fonts dir with one
 // .woff2 and the @@TABS@@/@@CARDS@@ template.
-export const PUB_USERS = `return {
-  { user="nxd_public", profile="default", dl="d1", path="/d1", sni="s1.example.com", ecs="", acct="pub" },
-  { user="nxd_public", profile="kids", dl="d2", path="/d2", sni="s2.example.com", ecs="", acct="pub" },
-}
-`;
+export const PUB_PROFILES: ProfileRow[] = [
+  {
+    acct: 'pub',
+    dl: 'd1',
+    path: '/d1',
+    profile: 'default',
+    sni: 's1.example.com',
+    statsOff: false,
+    user: 'nxd_public',
+  },
+  {
+    acct: 'pub',
+    dl: 'd2',
+    path: '/d2',
+    profile: 'kids',
+    sni: 's2.example.com',
+    statsOff: false,
+    user: 'nxd_public',
+  },
+];
 
 export const pubCtx = (): TestCtx => {
-  const t = fixtureCtx({ usersLua: PUB_USERS });
+  const t = fixtureCtx({ rows: { profiles: PUB_PROFILES } });
   mkdirSync(t.ctx.publicFontsDir, { recursive: true });
   writeFileSync(join(t.ctx.publicFontsDir, 'f.woff2'), 'font');
   writeFileSync(

@@ -11,10 +11,10 @@
 ## Knowledge Domains
 
 - **Shared Core (TypeScript)** ([`docs/ki/core/`](core/README.md)):
-  - Reusable TypeScript core (`core/`) for `commands/`, the API and the web clients: validation, ECS model, output formatting, the single external-program wrapper (`core/runtime/exec.ts`), Node version guard. Work order: `docs/plans/roadmap.md`.
+  - Reusable TypeScript core (`core/`) for `commands/`, the API and the web clients: validation, output formatting, the single external-program wrapper (`core/runtime/exec.ts`), Node version guard. Work order: `docs/plans/roadmap.md`.
 - **Server — DNS infrastructure** ([`docs/ki/server/`](server/README.md)):
   - Layered encrypted DNS service (DoH & DoT) running on Debian with Caddy, dnsdist, Pi-hole FTL, and unbound.
-  - Profile-based ad/tracker/malware filtering, EDNS Client Subnet (ECS) routing, dynamic DNS, automated TLS cert management, and hardening.
+  - Profile-based ad/tracker/malware filtering, dynamic DNS, automated TLS cert management, and hardening.
 - **Backend API (Planned)** (`api/` → `docs/ki/api/`):
   - Node.js API service for user/profile management, telemetry, and integration with the DNS engine.
 - **Clients (Planned)**:

@@ -5,12 +5,7 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { getAccount } from '../../core/accounts/accounts.ts';
-import {
-  cmpStr,
-  compareVersion,
-  padRight,
-  qpsText,
-} from '../../core/pure/format.ts';
+import { cmpStr, qpsText } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
@@ -28,18 +23,13 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     io.out.write(out);
     return 0;
   }
-  // show-account.sh:23-26 — sort -k1,1 -k3,3V (user, then ecs version;
-  // profile is not a sort key; last resort = whole line)
+  // show-account.sh:23-26 — sort -k1,1 (user; the -k3,3V ECS key left
+  // with C2-2; last resort = whole line)
   const rows = d.rows.map((r) => ({
     ...r,
-    line: `${r.user} ${r.profile} ${r.ecs}`,
+    line: `${r.user} ${r.profile}`,
   }));
-  rows.sort(
-    (a, b) =>
-      cmpStr(a.user, b.user) ||
-      compareVersion(a.ecs, b.ecs) ||
-      cmpStr(a.line, b.line),
-  );
+  rows.sort((a, b) => cmpStr(a.user, b.user) || cmpStr(a.line, b.line));
   let pu = '';
   for (const r of rows) {
     if (r.user !== pu) {
@@ -47,7 +37,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
       out += `${r.user} · per-profile limit: ${qpsText(r.userLimit)}\n`;
       pu = r.user;
     }
-    out += `  ${padRight(r.profile, 9)} ${r.ecs}\n`;
+    out += `  ${r.profile}\n`;
   }
   io.out.write(out);
   return 0;

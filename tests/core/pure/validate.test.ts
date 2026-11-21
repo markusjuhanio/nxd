@@ -6,7 +6,6 @@ import { test } from 'node:test';
 import {
   bashTestInt,
   parseDebugMinutes,
-  parseEcsAddress,
   parseOwnDomain,
   validAccountId,
   validName,
@@ -149,17 +148,4 @@ void test('parseOwnDomain', () => {
   assert.equal(parseOwnDomain('ex_ample.com'), null);
   assert.equal(parseOwnDomain('*.'), null);
   assert.equal(parseOwnDomain('*.example'), null);
-});
-
-// 72d036f:dns/scripts/users/who-ecs.sh:6-9 — strips only a trailing "/32", then requires 10.x.y.z.
-void test('parseEcsAddress', () => {
-  assert.equal(parseEcsAddress('10.200.1.5'), '10.200.1.5');
-  assert.equal(parseEcsAddress('10.200.1.5/32'), '10.200.1.5');
-  assert.equal(parseEcsAddress('10.200.1.5/24'), null); // only /32 is stripped
-  assert.equal(parseEcsAddress('10.200.1.5/32/32'), null);
-  assert.equal(parseEcsAddress('192.168.1.1'), null);
-  assert.equal(parseEcsAddress('10.300.1.1'), null);
-  assert.equal(parseEcsAddress('10.200.1.256'), null);
-  assert.equal(parseEcsAddress('10.200.1'), null);
-  assert.equal(parseEcsAddress('10.200.1.05'), '10.200.1.05'); // leading zeros ok
 });

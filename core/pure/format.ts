@@ -161,57 +161,6 @@ export const awkNum = (s: string): number => {
   return m ? Number(m[1]) : 0;
 };
 
-// sort -V approximation for the "10.X.Y.Z/32" ecs keys: maximal digit runs
-// compare numerically, everything else byte-wise. Identical to -V for the
-// canonical values add-profile.sh writes; only hand-corrupted rows could
-// order differently (ts-core migration → S2 Limits).
-export const compareVersion = (a: string, b: string): number => {
-  let i = 0;
-  let j = 0;
-  while (i < a.length && j < b.length) {
-    const ca = a.charCodeAt(i);
-    const cb = b.charCodeAt(j);
-    const da = ca >= 48 && ca <= 57;
-    const db = cb >= 48 && cb <= 57;
-    if (da && db) {
-      let ei = i;
-      let ej = j;
-      while (ei < a.length && isDigit(a.charCodeAt(ei))) {
-        ei++;
-      }
-      while (ej < b.length && isDigit(b.charCodeAt(ej))) {
-        ej++;
-      }
-      const na = a.slice(i, ei).replace(/^0+(?=\d)/, '');
-      const nb = b.slice(j, ej).replace(/^0+(?=\d)/, '');
-      if (na.length !== nb.length) {
-        return na.length < nb.length ? -1 : 1;
-      }
-      if (na !== nb) {
-        return na < nb ? -1 : 1;
-      }
-      i = ei;
-      j = ej;
-      continue;
-    }
-    if (ca !== cb) {
-      return ca < cb ? -1 : 1;
-    }
-    i++;
-    j++;
-  }
-  const ra = a.length - i;
-  const rb = b.length - j;
-  if (ra !== rb) {
-    return ra < rb ? -1 : 1;
-  }
-  return 0;
-};
-
-const isDigit = (code: number): boolean => {
-  return code >= 48 && code <= 57;
-};
-
 // Byte-order string compare — what the scripts' sort(1) calls do under the
 // server's C locale for the [a-z0-9_/] id charset (S2 plan → Limits).
 export const cmpStr = (a: string, b: string): number => {
@@ -271,14 +220,13 @@ export const addedProfileLines = (p: {
   dohPath: string;
   domain: string;
   dotResult: string;
-  ecs: string;
   httpCode: number;
   profile: string;
   sniHost: string;
   user: string;
 }): string[] => {
   return [
-    `profile ${p.profile} added to user ${p.user} (ECS ${p.ecs})`,
+    `profile ${p.profile} added to user ${p.user}`,
     `DoH test: HTTP ${p.httpCode} (expected 200)`,
     `DoT test: ${p.dotResult === '' ? 'FAIL' : p.dotResult}`,
     `DoH:     https://${p.domain}/${p.dohPath}`,

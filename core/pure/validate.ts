@@ -16,9 +16,6 @@ const USER_NAME_RE = /^[a-z][a-z0-9]{0,15}$/;
 const QPS_RE = /^[0-9]+$/;
 // fccfb37:dns/scripts/lib/own-domains.inc:59 — domain labels; TLD 2–63 chars.
 const DOMAIN_RE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/;
-// 72d036f:dns/scripts/users/who-ecs.sh:8 — one 10.x.y.z octet, leading zeros allowed.
-const ECS_OCTET = '0*(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])';
-const ECS_RE = new RegExp(`^10\\.${ECS_OCTET}\\.${ECS_OCTET}\\.${ECS_OCTET}$`);
 
 export const validName = (s: string): boolean => {
   return NAME_RE.test(s);
@@ -117,10 +114,3 @@ export const ownDomainShown = (
   kind: OwnDomain['kind'],
   name: string,
 ): string => (kind === 'regex' ? `*.${name}` : name);
-
-// 72d036f:dns/scripts/users/who-ecs.sh:6-9 — strips a trailing "/32" (only that suffix), then requires 10.x.y.z.
-// Returns the normalized address ("10.x.y.z"), or null when it is not an ECS address.
-export const parseEcsAddress = (input: string): string | null => {
-  const ip = input.endsWith('/32') ? input.slice(0, -3) : input;
-  return ECS_RE.test(ip) ? ip : null;
-};

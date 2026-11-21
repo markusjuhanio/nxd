@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 import type { CdbImage } from '../../../core/cdb/read.ts';
 import type { UserRecord } from '../../../core/cdb/records.ts';
-import type { ProfileRow } from '../../../core/store/import.ts';
+import type { ProfileRow } from '../../../core/store/db.ts';
 
 import {
   blocklistMask,
@@ -80,7 +80,6 @@ const rec = (over: Partial<UserRecord> = {}): UserRecord => ({
   debugUntil: 0,
   ownRules: [],
   profile: 'default',
-  profileNo: 0,
   statsOff: false,
   user: 'a1x_liisa',
   userLimit: 0,
@@ -170,7 +169,6 @@ void test('domainDecision: clean name is allowed', () => {
 const ROW: ProfileRow = {
   acct: 'a1x',
   dl: 'd1',
-  ecs: '10.200.1.1/32',
   path: '/p1',
   profile: 'default',
   sni: 's1.example.com',

@@ -4,11 +4,12 @@
 // stdout/stderr/exit pinning lives in tests/commands/users/<cmd>.test.ts.
 
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync, unlinkSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { ServerContext } from '../../../core/runtime/context.ts';
+import type { StoreRows } from '../../../core/store/db.ts';
 
 import {
   addAccount,
@@ -23,21 +24,16 @@ import {
   readStore,
 } from '../../../core/store/db.ts';
 import {
-  parseAccountRows,
-  type StoreRows,
-} from '../../../core/store/import.ts';
-import {
   ACCTS_C3Z,
   bin,
   cpHandler,
-  FIXTURE,
-  FIXTURE_NOW,
   fixtureCtx,
   fixtureRows,
   installHandler,
   makeCtx,
   makeRunner,
   ownRows,
+  parseAccountRows,
   seedStore,
 } from '../../helpers.ts';
 
@@ -77,7 +73,7 @@ void test('addAccount writes the row and fires onCreated', async () => {
   assert.deepEqual(res, { id: 's5t01' });
   assert.deepEqual(seen, ['s5t01']);
   // the account row and its shared 150 qps limit committed in one
-  // transaction; limits.lua published from the store
+  // transaction; the bundle republished from the store
   assert.deepEqual(acctRow(ctx, 's5t01'), {
     contact: 'new@example.com',
     id: 's5t01',
@@ -88,7 +84,6 @@ void test('addAccount writes the row and fires onCreated', async () => {
     storeRows(ctx).limits.find((l) => l.key === '@s5t01')?.value,
     '150',
   );
-  assert.ok(readFileSync(ctx.limitsLua, 'utf8').includes('["@s5t01"] = 150,'));
   assert.match(auditLog(ctx), / add-account s5t01\n$/);
   // generated id: a + 6 hex
   const gen = await addAccount(ctx, 'gen@example.com');
@@ -97,14 +92,7 @@ void test('addAccount writes the row and fires onCreated', async () => {
 });
 
 void test('addAccount creates the store on first write', async () => {
-  const { ctx } = makeCtx(
-    {
-      configEnv: FIXTURE.configEnv,
-      limitsLua: FIXTURE.limitsLua,
-      usersLua: FIXTURE.usersLua,
-    },
-    FIXTURE_NOW,
-  );
+  const { ctx } = makeCtx({ configEnv: 'DOMAIN=example.com\n' });
   const { runner } = makeRunner({
     [bin.cp]: cpHandler,
     [bin.install]: installHandler,
@@ -119,9 +107,8 @@ void test('addAccount creates the store on first write', async () => {
 
 void test('addAccount publish failure leaves the committed row and audit', async () => {
   const { ctx } = fixtureCtx();
-  // limits.lua missing + install denied → the publish fails after the
-  // commit and the audit append already ran
-  unlinkSync(ctx.limitsLua);
+  // install denied → the bundle publish fails after the commit and the
+  // audit append already ran
   const { runner } = makeRunner({
     [bin.install]: () => ({ code: 1, stderr: 'install: denied\n' }),
     [bin.systemctl]: () => ({}),
@@ -139,7 +126,6 @@ void test('addAccount publish failure leaves the committed row and audit', async
   // row, its limit and the audit line already landed (the drift window
   // the merged transaction narrowed to publish-only)
   assert.deepEqual(seen, []);
-  assert.equal(existsSync(ctx.limitsLua), false);
   assert.equal(acctRow(ctx, 'f9t02')?.contact, 'fail@example.com');
   assert.equal(
     storeRows(ctx).limits.find((l) => l.key === '@f9t02')?.value,
@@ -177,7 +163,7 @@ void test('setAccountQuota updates the store row verbatim', async () => {
   await setAccountQuota(ctx, 'b2y', '08', '09');
   assert.equal(acctRow(ctx, 'b2y')?.maxUsers, '08');
   assert.equal(acctRow(ctx, 'b2y')?.maxProfiles, '09');
-  // one audit line per write; nothing publishes (quotas feed no file)
+  // one audit line per write
   const log = auditLog(ctx);
   assert.match(log, / set-quota a1x 9 30\n/);
   assert.match(log, / set-quota b2y 08 09\n/);
@@ -239,7 +225,6 @@ void test('deleteAccount removes the row, clears the limit, drops own rows', asy
   assert.ok(!rows.accounts.some((r) => r.id === 'c3z'));
   assert.ok(rows.accounts.some((r) => r.id === 'a1x'));
   assert.ok(!rows.limits.some((l) => l.key === '@c3z'));
-  assert.ok(!readFileSync(ctx.limitsLua, 'utf8').includes('@c3z'));
   assert.match(auditLog(ctx), / del-account c3z\n/);
   assert.deepEqual(
     (readStore(ctx.dataDb, listOwnDomainRows) ?? []).map(

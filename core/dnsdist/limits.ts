@@ -1,17 +1,12 @@
-// core/dnsdist/limits.ts — limits.lua rendering and the apply path
-// shared by rate-limit, add-user, del-user and add-account
+// core/dnsdist/limits.ts — the limits table's read helpers and the
+// apply path shared by rate-limit, add-user, del-user and add-account
 // (rate-limit.sh :19-21,:28,:32-57). Since roadmap 2(b2-1) the limits
 // table in /var/lib/nxd/data.sqlite is authoritative: applyLimit writes
-// the row through writeStore (BEGIN IMMEDIATE → audit → publish
-// limits.lua) and the file is regenerated, so the .bak/check-config/
-// install dance is gone — publish's renderChecked validation replaces
-// it. Since b3-1 the rate-limit read mode reads the store via
-// storeLimits; the last file reader (accounts.ts counts) moved in b3-2
-// and parseLimitsLua is deleted — only the b3-3 check/details/live
-// readers still parse the generated files.
+// the row through writeStore (BEGIN IMMEDIATE → audit → bundle
+// republish). C2-2 deleted limits.lua and its render — the store is
+// the only data source.
 import type { ServerContext } from '../runtime/context.ts';
 
-import { cmpStr } from '../pure/format.ts';
 import { bashTestInt } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import {
@@ -43,25 +38,9 @@ export const storeLimits = (ctx: ServerContext): Map<string, string> => {
   return new Map(rows.map((r) => [r.key, r.value]));
 };
 
-// rate-limit.sh:42-48 — the writer: `return {` + sorted keys (`sort`,
-// C locale) as `  key = v,` or `  ["@key"] = v,` + `}`. Empty keys are
-// skipped by `[ -n "$k" ]`; values print verbatim (qps '007' stays '007').
-// Still used by core/store/render.ts.
-export const renderLimitsLua = (
-  limits: ReadonlyMap<string, string>,
-): string => {
-  const lines = ['return {'];
-  for (const k of [...limits.keys()].filter((k) => k !== '').sort(cmpStr)) {
-    const v = limits.get(k) ?? '';
-    lines.push(k.startsWith('@') ? `  ["${k}"] = ${v},` : `  ${k} = ${v},`);
-  }
-  lines.push('}');
-  return `${lines.join('\n')}\n`;
-};
-
 // rate-limit.sh:32-57 — the write path: existence check (@account via
 // the store since b2-2, user via the users table since b2-3), store row
-// set/delete, publish of limits.lua only, _ip restart.
+// set/delete, bundle republish, _ip restart.
 // Throws NxdError for the reported failures and lets ExecError
 // propagate — a publish failure leaves the DB committed and the audit
 // line written (the generated file stays stale until the next write).
@@ -103,7 +82,7 @@ export const applyLimit = async (
         setLimitRow(db, usr, qps);
       }
     },
-    { audit: `rate-limit ${usr} ${qps}`, files: ['limits.lua'] },
+    { audit: `rate-limit ${usr} ${qps}` },
   );
   // rate-limit.sh:57 — only _ip restarts dnsdist (read at startup only)
   if (usr === '_ip') {

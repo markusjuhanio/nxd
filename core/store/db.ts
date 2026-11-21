@@ -4,23 +4,52 @@
 // data dir (711, traverse-only — dnsdist reads bundle/ below), opens the
 // database WAL + foreign keys with a busy
 // timeout, applies the schema and locks the files to 600 — ':memory:'
-// skips every filesystem touch so the data-import dry run exercises the
-// whole pipeline with zero writes. withStore wraps a callback in
+// skips every filesystem touch for tests. withStore wraps a callback in
 // BEGIN IMMEDIATE … COMMIT/ROLLBACK: the cross-process write lock the
-// Lua-file writers never had. Busy errors surface as a clean NxdError.
+// old file writers never had. Busy errors surface as a clean NxdError.
 import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
 
-import type {
-  AccountRow,
-  DebugRow,
-  LimitRow,
-  ProfileRow,
-  StoreRows,
-} from './import.ts';
-
 import { NxdError } from '../runtime/errors.ts';
+
+// The store's row shapes (moved here from the deleted Lua-file parsers
+// in C2-2 — they describe store rows, not file text). ProfileRow lost
+// its ecs field with the ECS scheme; StoreRows is the set
+// replaceStoreRows/loadStoreRows swap wholesale (test seeding).
+export interface AccountRow {
+  contact: string;
+  id: string;
+  maxProfiles: string;
+  maxUsers: string;
+}
+
+export interface DebugRow {
+  epoch: string;
+  user: string;
+}
+
+export interface LimitRow {
+  key: string;
+  value: string;
+}
+
+export interface ProfileRow {
+  acct: string;
+  dl: string;
+  path: string;
+  profile: string;
+  sni: string;
+  statsOff: boolean;
+  user: string;
+}
+
+export interface StoreRows {
+  accounts: AccountRow[];
+  debug: DebugRow[];
+  limits: LimitRow[];
+  profiles: ProfileRow[];
+}
 
 export const STORE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS accounts (
@@ -42,7 +71,6 @@ CREATE TABLE IF NOT EXISTS profiles (
   dl TEXT NOT NULL,
   path TEXT NOT NULL,
   sni TEXT NOT NULL,
-  ecs TEXT NOT NULL,
   acct TEXT NOT NULL,
   stats_off INTEGER NOT NULL
 );
@@ -95,6 +123,17 @@ export const openStore = (
   db.exec('PRAGMA journal_mode=WAL');
   db.exec('PRAGMA foreign_keys=ON');
   db.exec(STORE_SCHEMA);
+  // C2-2: profiles.ecs is gone. CREATE TABLE IF NOT EXISTS leaves the
+  // column in stores created before the schema change, so drop it
+  // explicitly — one-way, the ECS values are dead data.
+  const hasEcs = db
+    .prepare(
+      "SELECT name FROM pragma_table_info('profiles') WHERE name = 'ecs'",
+    )
+    .get();
+  if (hasEcs !== undefined) {
+    db.exec('ALTER TABLE profiles DROP COLUMN ecs');
+  }
   if (!memory) {
     // SQLite creates the db and its -wal/-shm side files 0644 & ~umask;
     // the store is root-only business data → 600 on all of them.
@@ -205,8 +244,8 @@ export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
     insUser.run(user, acct);
   }
   const insProf = db.prepare(
-    'INSERT INTO profiles (user, profile, dl, path, sni, ecs, acct, stats_off) ' +
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO profiles (user, profile, dl, path, sni, acct, stats_off) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
   );
   for (const p of rows.profiles) {
     insProf.run(
@@ -215,7 +254,6 @@ export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
       p.dl,
       p.path,
       p.sni,
-      p.ecs,
       p.acct,
       p.statsOff ? 1 : 0,
     );
@@ -249,9 +287,9 @@ const debugRowOf = (r: Record<string, unknown>): DebugRow => {
   return { epoch: txt(r.epoch), user: txt(r.user) };
 };
 
-// debug_expiries rows in seq (file) order — the debug.lua entry order;
-// duplicate users keep every row so a last-in-seq-wins reader matches
-// the old file's Lua-table semantics (roadmap 2 b3-2).
+// debug_expiries rows in seq order; duplicate users keep every row so a
+// last-in-seq-wins reader matches the old file's Lua-table semantics
+// (roadmap 2 b3-2).
 export const listDebugRows = (db: DatabaseSync): DebugRow[] => {
   return db
     .prepare('SELECT user, epoch FROM debug_expiries ORDER BY seq')
@@ -272,7 +310,7 @@ export const loadStoreRows = (db: DatabaseSync): StoreRows => {
   const debug = listDebugRows(db);
   const profiles = db
     .prepare(
-      'SELECT user, profile, dl, path, sni, ecs, acct, stats_off ' +
+      'SELECT user, profile, dl, path, sni, acct, stats_off ' +
         'FROM profiles ORDER BY seq',
     )
     .all()
@@ -390,7 +428,6 @@ const profileRowOf = (r: Record<string, unknown>): ProfileRow => {
   return {
     acct: txt(r.acct),
     dl: txt(r.dl),
-    ecs: txt(r.ecs),
     path: txt(r.path),
     profile: txt(r.profile),
     sni: txt(r.sni),
@@ -400,7 +437,7 @@ const profileRowOf = (r: Record<string, unknown>): ProfileRow => {
 };
 
 const PROFILE_SELECT =
-  'SELECT user, profile, dl, path, sni, ecs, acct, stats_off FROM profiles';
+  'SELECT user, profile, dl, path, sni, acct, stats_off FROM profiles';
 
 export const listUserRows = (db: DatabaseSync): UserRow[] => {
   return db
@@ -462,15 +499,14 @@ export const listProfileRows = (
 
 export const insertProfileRow = (db: DatabaseSync, row: ProfileRow): void => {
   db.prepare(
-    'INSERT INTO profiles (user, profile, dl, path, sni, ecs, acct, stats_off) ' +
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO profiles (user, profile, dl, path, sni, acct, stats_off) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
   ).run(
     row.user,
     row.profile,
     row.dl,
     row.path,
     row.sni,
-    row.ecs,
     row.acct,
     row.statsOff ? 1 : 0,
   );
@@ -513,7 +549,7 @@ export const setProfileField = (
 };
 
 // stats_off on every profile row of the user — 'on' clears the flag,
-// 'off' sets it (the generated users.lua gains/loses stats=false).
+// 'off' sets it (the old users.lua gained/lost stats=false).
 export const setProfileStats = (
   db: DatabaseSync,
   user: string,

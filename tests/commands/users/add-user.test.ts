@@ -4,7 +4,6 @@
 // propagates (decision 2026-11-17).
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import type { ServerContext } from '../../../core/runtime/context.ts';
@@ -12,7 +11,12 @@ import type { ServerContext } from '../../../core/runtime/context.ts';
 import { main } from '../../../commands/users/add-user.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
-import { parseAccountRows } from '../../../core/store/import.ts';
+import {
+  getProfileRow,
+  getUserRow,
+  listLimitRows,
+  openStore,
+} from '../../../core/store/db.ts';
 import {
   bin,
   cpHandler,
@@ -22,13 +26,14 @@ import {
   fixtureCtx,
   fixtureRows,
   installHandler,
-  LIFE_USERS,
+  LIFE_PROFILES,
   lifeRunner,
   makeIo,
   makeRunner,
   noSleep,
   opensslSeq,
   outText,
+  parseAccountRows,
   seedStore,
 } from '../../helpers.ts';
 
@@ -38,10 +43,7 @@ const lifeCtx = (ctx: ServerContext) => {
 };
 
 void test('add-user both arg forms and qps', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
-  // applyLimit rewrites the existing limits.lua via atomicRewrite (no
-  // install spawn there); updateProfile's file installs no-op on the
-  // fake smime output; the bundle's own install steps run for real
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   const { runner } = makeRunner({
     [bin.cp]: cpHandler,
     [bin.dig]: () => ({ stdout: '192.0.2.1\n' }),
@@ -64,10 +66,19 @@ void test('add-user both arg forms and qps', async () => {
   assert.ok(!text.includes('DoH:     '));
   assert.ok(text.includes('limit for a1x_newbie: 75 qps per profile\n'));
   assert.ok(text.includes('show links: show-profile a1x_newbie default\n'));
-  assert.ok(readFileSync(ctx.usersLua, 'utf8').includes('user="a1x_newbie"'));
-  assert.ok(readFileSync(ctx.limitsLua, 'utf8').includes('a1x_newbie = 75'));
+  const db = openStore(ctx.dataDb);
+  try {
+    assert.ok(getUserRow(db, 'a1x_newbie') !== null);
+    assert.ok(getProfileRow(db, 'a1x_newbie', 'default') !== null);
+    assert.equal(
+      listLimitRows(db).find((l) => l.key === 'a1x_newbie')?.value,
+      '75',
+    );
+  } finally {
+    db.close();
+  }
   // <acct_name> [qps] form, qps 0 → no rate-limit call
-  const { ctx: ctx2 } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx: ctx2 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx2.runner = runner;
   lifeCtx(ctx2);
   const { io: i2, out: o2 } = makeIo();
@@ -78,7 +89,7 @@ void test('add-user both arg forms and qps', async () => {
 });
 
 void test('add-user validation and quota errors', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx.runner = lifeRunner().runner;
   lifeCtx(ctx);
   const { err, io } = makeIo();
@@ -113,7 +124,7 @@ void test('add-user validation and quota errors', async () => {
   assert.equal(await runMain(main, ctx, ['ghost', 'x'], io), 1);
   assert.equal(errText(err), 'unknown account: ghost\n');
   // user limit: b2y has b2y_anna (1 user); max_users=1 → reached
-  // (account quotas live in the store since b2-2 — seed a tight row set)
+  // (account quotas live in the store — seed a tight row set)
   const tight = fixtureRows({
     accounts: parseAccountRows(
       FIXTURE.accountsLua.replace('max_users=3', 'max_users=1'),
@@ -129,7 +140,7 @@ void test('add-user validation and quota errors', async () => {
 });
 
 void test('add-user propagates the add-profile failure (no more masking)', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   const { runner } = makeRunner({
     [bin.cp]: cpHandler,
     [bin.dnsdist]: () => ({}),
@@ -143,12 +154,17 @@ void test('add-user propagates the add-profile failure (no more masking)', async
     Promise.reject(new ExecError({ argv: ['curl'], code: 7, signal: null }));
   ctx.sleep = noSleep;
   const { err, io, out } = makeIo();
-  // dohProbe throws → addProfile restores users.lua and throws; add-user
-  // STOPS: no rate-limit attempt (the old 'no such user' follow-on is
-  // gone), no output lines, exit 1 with the wrapped message
+  // dohProbe throws → addProfile restores the store rows and throws;
+  // add-user STOPS: no rate-limit attempt (the old 'no such user'
+  // follow-on is gone), no output lines, exit 1 with the wrapped message
   assert.equal(await runMain(main, ctx, ['a1x', 'boom', '10'], io), 1);
   assert.equal(errText(err), 'failed, restoring old files\n');
-  assert.ok(!readFileSync(ctx.usersLua, 'utf8').includes('a1x_boom'));
-  assert.ok(!readFileSync(ctx.limitsLua, 'utf8').includes('a1x_boom'));
+  const db = openStore(ctx.dataDb);
+  try {
+    assert.equal(getUserRow(db, 'a1x_boom'), null);
+    assert.ok(!listLimitRows(db).some((l) => l.key === 'a1x_boom'));
+  } finally {
+    db.close();
+  }
   assert.equal(outText(out), '');
 });

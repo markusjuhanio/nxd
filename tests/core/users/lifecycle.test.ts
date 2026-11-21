@@ -10,7 +10,6 @@ import { test } from 'node:test';
 
 import { errText, NxdError } from '../../../core/runtime/errors.ts';
 import { listProfileRows, openStore } from '../../../core/store/db.ts';
-import { parseAccountRows } from '../../../core/store/import.ts';
 import {
   addUser,
   deleteUser,
@@ -21,9 +20,10 @@ import {
   FIXTURE,
   fixtureCtx,
   fixtureRows,
-  LIFE_USERS,
+  LIFE_PROFILES,
   lifeRunner,
   noSleep,
+  parseAccountRows,
   seedStore,
 } from '../../helpers.ts';
 
@@ -50,7 +50,7 @@ void test('setUserStats audit line', async () => {
 });
 
 void test('addUser returns {added, limit, user}', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx.dohProbe = doh200;
   ctx.runner = lifeRunner().runner;
   ctx.sleep = noSleep;
@@ -67,7 +67,7 @@ void test('addUser returns {added, limit, user}', async () => {
 });
 
 void test('addUser NxdError kinds', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx.runner = lifeRunner().runner;
   assert.deepEqual(await kind(() => addUser(ctx, 'a1x', 'Bad_Name', '')), {
     kind: 'invalid',
@@ -107,24 +107,31 @@ void test('addUser NxdError kinds', async () => {
 });
 
 void test('deleteUser returns deleted/stopped and kinds', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx.runner = lifeRunner().runner;
   const res = await deleteUser(ctx, 'liisa');
   assert.deepEqual(res.deleted, ['default', 'kids']);
   assert.equal(res.stopped, undefined);
   // the command passes the pre-confirm (frozen) list — an explicit list
   // deletes exactly those profiles
-  const { ctx: ctx3 } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx: ctx3 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx3.runner = lifeRunner().runner;
   const res3 = await deleteUser(ctx3, 'liisa', { profs: ['kids'] });
   assert.deepEqual(res3.deleted, ['kids']);
-  assert.ok(readFileSync(ctx3.usersLua, 'utf8').includes('profile="default"'));
+  const db3 = openStore(ctx3.dataDb);
+  try {
+    assert.ok(
+      listProfileRows(db3, 'a1x_liisa').some((p) => p.profile === 'default'),
+    );
+  } finally {
+    db3.close();
+  }
   assert.deepEqual(await kind(() => deleteUser(ctx, 'ghost')), {
     kind: 'not-found',
     message: 'user not found: ghost (use the full id, e.g. nxd_public)',
   });
   // a mid-loop profile failure returns {stopped} with the inner cause
-  const { ctx: ctx2 } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx: ctx2 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx2.runner = lifeRunner().runner;
   const res2 = await deleteUser(ctx2, 'liisa', {
     profs: ['default', 'gone'],
@@ -137,7 +144,7 @@ void test('deleteUser returns deleted/stopped and kinds', async () => {
 });
 
 void test('deleteUser refuses when any profile is conf-bound', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx.runner = lifeRunner().runner;
   // stage C1 — the BINDS guard runs before the first delete: one bound
   // profile anywhere refuses the whole user delete atomically
@@ -171,21 +178,18 @@ void test('setUserStats kinds and store write', async () => {
     kind: 'not-found',
     message: 'user not found: ghost',
   });
-  // 'off' sets stats_off on every profile row and regenerates users.lua
+  // 'off' sets stats_off on every profile row
   await setUserStats(ctx, 'a1x_liisa', 'off');
   const db = openStore(ctx.dataDb);
   try {
     const rows = listProfileRows(db, 'a1x_liisa');
     assert.equal(rows.length, 2);
     assert.ok(rows.every((p) => p.statsOff));
-    // 'on' clears the flag again
+    // 'on' clears the flag again; matti's stats=false row is untouched
     await setUserStats(ctx, 'a1x_liisa', 'on');
     assert.ok(listProfileRows(db, 'a1x_liisa').every((p) => !p.statsOff));
+    assert.ok(listProfileRows(db, 'a1x_matti').every((p) => p.statsOff));
   } finally {
     db.close();
   }
-  const text = readFileSync(ctx.usersLua, 'utf8');
-  // liisa's rows lost the flag; matti's stats=false row is untouched
-  assert.ok(!/user="a1x_liisa"[^\n]*stats=false/.test(text));
-  assert.ok(/user="a1x_matti"[^\n]*stats=false/.test(text));
 });

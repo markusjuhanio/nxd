@@ -191,10 +191,7 @@ export const addOwnDomain = async (
         target: key.target,
       });
     },
-    {
-      audit: `own-domain ${action} ${key.level} ${key.target} ${shown}`,
-      files: [],
-    },
+    { audit: `own-domain ${action} ${key.level} ${key.target} ${shown}` },
   );
 };
 
@@ -215,11 +212,11 @@ export const deleteOwnDomain = async (
     return false;
   }
   const shown = ownDomainShown(dom.kind, dom.name);
-  const { value: removed } = await writeStore(
+  const removed = await writeStore(
     ctx,
     (db) =>
       deleteOwnDomainRows(db, key.level, key.target, dom.name, dom.kind) > 0,
-    { audit: `own-domain del ${key.level} ${key.target} ${shown}`, files: [] },
+    { audit: `own-domain del ${key.level} ${key.target} ${shown}` },
   );
   return removed;
 };
@@ -246,7 +243,7 @@ const dropOwnStoreRows = async (
     (db) => {
       deleteOwnDomainRows(db, level, target, name, kind);
     },
-    { audit, files: [] },
+    { audit },
   );
 };
 

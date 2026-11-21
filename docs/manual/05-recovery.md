@@ -60,7 +60,7 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 
 1. Pura kopio kansioon `~/restore`, aseta omistajaksi root (`chown -R root:root`) ja kopioi `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib/caddy`, `/var/lib/admin-audit`, `/etc/cron.d` ja kotihakemisto komennolla `cp -a`. Sitten `systemctl daemon-reload`.
 
-1. DNS-tietokanta: `sudo install -d -m 711 -o root -g root /var/lib/nxd` ja `sudo install -m 600 -o root -g root ~/restore/state/data.sqlite /var/lib/nxd/data.sqlite`. Tietokanta on ainoa auktoriteetti tileistä, käyttäjistä, profiileista, rajoista, debug-ajoista ja omista domaineista — `own_domains`-taulusta dnsdistin CDB-paketti nyt tekee päätöksensä. Jos `state/data.sqlite` puuttuu (vanha kopio tai `state/data-db.txt` sanoo `absent`/`failed`), `sudo data-import apply` rakentaa tietokannan `.lua`-tiedostoista deployn jälkeen (käyttäjät, profiilit, rajat ja debug-ajat palautuvat), mutta tilit eivät — luo ne uudelleen komennoilla `add-account` ja `set-quota`; omat domainit eivät palautu — C2-1 poisti `gravity.db`-tuontitien, joten service-tason estot kirjataan uudelleen käsin (`deny-domain service <nimi>`; vanhat säännöt näkee Teleporter-viennin `domainlist`-taulusta tarvittaessa); estolistojen kirjaus palautuu itsestään, koska `lists-update` synkronoi `lists`-taulun `LIST_SOURCES`-luetteloon ja lataa listat uudelleen.
+1. DNS-tietokanta: `sudo install -d -m 711 -o root -g root /var/lib/nxd` ja `sudo install -m 600 -o root -g root ~/restore/state/data.sqlite /var/lib/nxd/data.sqlite`. Tietokanta on ainoa auktoriteetti tileistä, käyttäjistä, profiileista, rajoista, debug-ajoista ja omista domaineista — `own_domains`-taulusta dnsdistin CDB-paketti nyt tekee päätöksensä. Jos `state/data.sqlite` puuttuu (vanha kopio tai `state/data-db.txt` sanoo `absent`/`failed`), datan palautuspolkua ei enää ole — C2-2 poisti `data-import`-komennon, joten tilit, käyttäjät, profiilit, rajat ja debug-ajat luodaan uudelleen komennoilla (`add-account`, `set-quota`, `add-user`, `add-profile`, `rate-limit`, `debug-user`); omat domainit eivät palautu — C2-1 poisti `gravity.db`-tuontitien, joten service-tason estot kirjataan uudelleen käsin (`deny-domain service <nimi>`; vanhat säännöt näkee Teleporter-viennin `domainlist`-taulusta tarvittaessa); estolistojen kirjaus palautuu itsestään, koska `lists-update` synkronoi `lists`-taulun `LIST_SOURCES`-luetteloon ja lataa listat uudelleen.
 
 1. Pi-hole: `pihole-FTL --teleporter <zip>`, `pihole -g`; asetukset (`server/pihole/settings`) tulevat deployn mukana. Jos API ei toimi, luo sovellussalasana uudelleen (Settings → Web interface / API, Expert → Configure app password) tiedostoon `data/pihole-api.pass`.
 
@@ -70,13 +70,13 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 
 1. Asenna Go ja xcaddy ja aja `update-caddy`.
 
-1. dnsdist: `override.conf` (`User=_dnsdist`), ryhmä `_dnsdist` ja oikeudet (`/var/lib/nxd/bundle` luettavissa `_dnsdist`-käyttäjälle; `data`-kansio 750 ja `.lua`-tiedostot 640 jäävät paluutien varalta), sitten `sync-dnsdist-cert` ja `sudo bundle-build` paketin rakentamiseksi.
+1. dnsdist: `override.conf` (`User=_dnsdist`), ryhmä `_dnsdist` ja oikeudet (`/var/lib/nxd/bundle` luettavissa `_dnsdist`-käyttäjälle; `data`-kansio 750 — generoidut `.lua`-tiedostot poistuivat C2-2:ssa, vain `safesearch.lua` jää), sitten `sync-dnsdist-cert` ja `sudo bundle-build` paketin rakentamiseksi.
 
 1. Tarkista palomuurisäännöt (`/etc/ufw/before.rules`), sallitut portit (`sudo ufw status`: 80/tcp, 443/tcp, 443/udp, 853/tcp, 51820/udp; puuttuvat `sudo ufw allow <portti>/<tcp|udp>`), ajastukset (/etc/cron.d/nxd) ja `resolv.conf` (127.0.0.1).
 
 1. USB-levy: luo `/mnt/backup`, lisää fstab-rivi UUID:llä (`lsblk -f`, `noauto,nofail,noatime`) ja testaa `backup-disk`.
 
-1. Tarvittaessa `build-public-page` ja `public-page on`. Lopuksi `check` (`ALL OK`; jos `lua-drift` varoittaa, `sudo data-import republish` kirjoittaa generoidut `.lua`-tiedostot tietokannasta) ja profiilit laitteille, jos polut muuttuivat.
+1. Tarvittaessa `build-public-page` ja `public-page on`. Lopuksi `check` (`ALL OK`) ja profiilit laitteille, jos polut muuttuivat.
 
 Repoon kuuluvat tiedostot voi palauttaa myös gitistä: luo uudelle koneelle deploy-avain (julkinen avain GitHubin Deploy keys -kohtaan, ilman kirjoitusoikeutta), kirjoita `/root/.ssh/config`, kloonaa repo kansioon `/opt/nxd/repo`, luo linkki `/usr/local/bin/deploy` → `/opt/nxd/repo/server/deploy.ts` ja aja `deploy` (se vaatii Node 26:ta, katso kohta Node.js 26). Data, salaisuudet ja Pi-holen tila tulevat edelleen varmuuskopiosta.
 

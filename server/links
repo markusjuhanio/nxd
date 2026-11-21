@@ -12,7 +12,6 @@
 /usr/local/bin/check|/opt/nxd/commands/checks/check-all.ts
 /usr/local/bin/check-ports|/opt/nxd/commands/checks/check-ports.ts
 /usr/local/bin/commands|/opt/nxd/commands/system/commands.ts
-/usr/local/bin/data-import|/opt/nxd/commands/system/data-import.ts
 /usr/local/bin/del-account|/opt/nxd/commands/users/del-account.ts
 /usr/local/bin/del-profile|/opt/nxd/commands/users/del-profile.ts
 /usr/local/bin/del-user|/opt/nxd/commands/users/del-user.ts

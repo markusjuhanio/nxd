@@ -21,7 +21,7 @@ import {
 const irow = (label: string, value: string): string =>
   `  ${padRight(label, 10)} · ${value}\n`;
 
-const DEBUG_UNTIL = 1893456000; // FIXTURE.debugLua's a1x_liisa epoch
+const DEBUG_UNTIL = 1893456000; // FIXTURE.debug's a1x_liisa epoch
 const debugText = `until ${localHm(DEBUG_UNTIL * 1000)}`;
 
 void test('inspect usage errors', async () => {
@@ -71,7 +71,6 @@ void test('inspect every profile of a user', async () => {
       irow('limits', 'user 100 qps · account 500 qps') +
       irow('debug', debugText) +
       irow('stats', 'on') +
-      irow('profile no', '1') +
       '\nkids\n' +
       irow(
         'categories',
@@ -81,8 +80,7 @@ void test('inspect every profile of a user', async () => {
       irow('account', 'a1x') +
       irow('limits', 'user 100 qps · account 500 qps') +
       irow('debug', debugText) +
-      irow('stats', 'on') +
-      irow('profile no', '2'),
+      irow('stats', 'on'),
   );
 });
 
@@ -94,7 +92,6 @@ void test('inspect one profile', async () => {
   const text = outText(out);
   assert.ok(text.startsWith('inspect a1x_liisa\n\nkids\n'));
   assert.ok(!text.includes('\ndefault\n'));
-  assert.ok(text.includes(irow('profile no', '2')));
 });
 
 void test('inspect stats-off user shows off/none/0 rows', async () => {
@@ -106,7 +103,6 @@ void test('inspect stats-off user shows off/none/0 rows', async () => {
   assert.ok(text.includes(irow('stats', 'off')));
   assert.ok(text.includes(irow('limits', 'user none · account 500 qps')));
   assert.ok(text.includes(irow('debug', 'off')));
-  assert.ok(text.includes(irow('profile no', '1')));
 });
 
 void test('inspect own rules print as indented lines', async () => {

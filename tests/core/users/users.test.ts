@@ -1,11 +1,9 @@
 // Tests for core/users/users.ts — resolve-user.inc:5-19 semantics and
-// the store readers (roadmap 2 b3-1/b3-2: the users.lua text helpers
-// are deleted, only dohTokens/firstDohPath remain for b3-3).
+// the store readers (the store is the only data source since C2-2).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { parseProfileRows } from '../../../core/store/import.ts';
 import {
   getUser,
   listUsers,
@@ -26,7 +24,7 @@ import {
 } from '../../helpers.ts';
 
 void test('resolveUser', () => {
-  const rows = parseProfileRows(FIXTURE.usersLua);
+  const rows = FIXTURE.profiles;
   // full id passes through
   assert.deepEqual(resolveUser(rows, 'a1x_liisa'), {
     ok: true,
@@ -58,12 +56,7 @@ void test('resolveUser', () => {
 });
 
 void test('resolveUser ambiguity', () => {
-  const text = `return {
-  { user="a1x_sam", profile="default", dl="d", path="/p", sni="s", ecs="10.200.1.1/32", acct="a1x" },
-  { user="b2y_sam", profile="default", dl="d", path="/p", sni="s", ecs="10.201.1.1/32", acct="b2y" },
-}
-`;
-  const rows = parseProfileRows(text);
+  const rows = [profRow('a1x_sam', 'a1x'), profRow('b2y_sam', 'b2y')];
   const r = resolveUser(rows, 'sam');
   assert.equal(r.ok, false);
   assert.equal(
@@ -80,7 +73,6 @@ void test('listUsers returns rows with resolved limits in file order', () => {
     {
       account: 'a1x',
       accountLimit: '500',
-      ecs: '10.200.1.1/32',
       profile: 'default',
       user: 'a1x_liisa',
       userLimit: '100',
@@ -88,7 +80,6 @@ void test('listUsers returns rows with resolved limits in file order', () => {
     {
       account: 'a1x',
       accountLimit: '500',
-      ecs: '10.200.1.2/32',
       profile: 'kids',
       user: 'a1x_liisa',
       userLimit: '100',
@@ -96,7 +87,6 @@ void test('listUsers returns rows with resolved limits in file order', () => {
     {
       account: 'a1x',
       accountLimit: '500',
-      ecs: '10.200.2.1/32',
       profile: 'default',
       user: 'a1x_matti',
       userLimit: undefined,
@@ -104,7 +94,6 @@ void test('listUsers returns rows with resolved limits in file order', () => {
     {
       account: 'b2y',
       accountLimit: undefined,
-      ecs: '10.201.1.1/32',
       profile: 'default',
       user: 'b2y_anna',
       userLimit: '0',
@@ -118,10 +107,7 @@ void test('getUser returns account, limits and profiles', () => {
   assert.deepEqual(d, {
     account: 'a1x',
     accountLimit: '500',
-    profiles: [
-      { ecs: '10.200.1.1/32', profile: 'default' },
-      { ecs: '10.200.1.2/32', profile: 'kids' },
-    ],
+    profiles: [{ profile: 'default' }, { profile: 'kids' }],
     user: 'a1x_liisa',
     userLimit: '100',
   });
@@ -157,7 +143,6 @@ void test('getUser throws typed errors', () => {
 const profRow = (user: string, acct: string) => ({
   acct,
   dl: 'd',
-  ecs: '10.200.1.1/32',
   path: '/p',
   profile: 'default',
   sni: 's',
@@ -192,7 +177,7 @@ void test('storeProfiles returns profile rows in seq order', () => {
     storeProfiles(ctx2).map((p) => p.user),
     ['b2y_anna', 'a1x_liisa'],
   );
-  // a missing store degrades to an empty set like a missing users.lua
+  // a missing store degrades to an empty set
   const { ctx: ctx3 } = makeCtx({});
   assert.deepEqual(storeProfiles(ctx3), []);
   assert.deepEqual(storeProfiles(ctx3, 'a1x_liisa'), []);
@@ -203,7 +188,6 @@ void test('storeProfileRow returns the row or null', () => {
   assert.deepEqual(storeProfileRow(ctx, 'a1x_liisa', 'kids'), {
     acct: 'a1x',
     dl: 'd2',
-    ecs: '10.200.1.2/32',
     path: '/p2',
     profile: 'kids',
     sni: 's2.example.com',
@@ -223,7 +207,7 @@ void test("storeAccountUsers lists an account's users sorted", () => {
   assert.deepEqual(storeAccountUsers(ctx, 'none'), []);
   const { ctx: ctx2 } = makeCtx({});
   assert.deepEqual(storeAccountUsers(ctx2, 'a1x'), []);
-  // a user="" row (hand-edited import only) drops like accountUsers' [^"]+
+  // a user="" row drops like accountUsers' [^"]+
   const { ctx: ctx3 } = makeCtx({});
   seedStore(
     ctx3,
@@ -236,8 +220,7 @@ void test("storeAccountUsers lists an account's users sorted", () => {
 
 void test('profilePairsOf/storeProfilePairs drop empty fields', () => {
   // the old userProfilePairs/luaFields greps needed [^"]+ — a row with
-  // user="" or profile="" (only reachable via a hand-edited data-import
-  // file) produced no pair; the store rows themselves still list
+  // user="" or profile="" produced no pair; the store rows themselves still list
   const { ctx } = makeCtx({});
   seedStore(
     ctx,

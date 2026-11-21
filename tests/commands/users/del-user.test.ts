@@ -4,18 +4,22 @@
 // alike. 'user not found' and 'stopped' are stderr now (stdout in bash).
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/users/del-user.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
+import {
+  getUserRow,
+  listLimitRows,
+  openStore,
+} from '../../../core/store/db.ts';
 import {
   bin,
   errText,
   fixtureCtx,
   installHandler,
   inText,
-  LIFE_USERS,
+  LIFE_PROFILES,
   lifeRunner,
   makeIo,
   makeRunner,
@@ -24,11 +28,11 @@ import {
 
 void test('del-user confirm and full delete', async () => {
   const { ctx } = fixtureCtx({
+    rows: { profiles: LIFE_PROFILES },
     stats: {
       '20261113':
         'a1x_liisa/default 5\na1x_liisa/kids 3\na1x_matti/default 9\n',
     },
-    usersLua: LIFE_USERS,
   });
   ctx.runner = lifeRunner().runner;
   const { io, out } = makeIo();
@@ -43,12 +47,17 @@ void test('del-user confirm and full delete', async () => {
   assert.equal(await runMain(main, ctx, ['liisa'], i2), 1);
   assert.equal(outText(o2), 'profiles in a1x_liisa: default kids\ncancelled\n');
   // bare 'y' WITHOUT newline → eof → does NOT proceed (aligned with the
-  // other deletes; users.lua untouched)
+  // other deletes; the store rows stay untouched)
   const { io: i3, out: o3 } = makeIo();
   i3.in = inText('y');
   assert.equal(await runMain(main, ctx, ['liisa'], i3), 1);
   assert.equal(outText(o3), 'profiles in a1x_liisa: default kids\n');
-  assert.equal(readFileSync(ctx.usersLua, 'utf8'), LIFE_USERS);
+  const db0 = openStore(ctx.dataDb);
+  try {
+    assert.ok(getUserRow(db0, 'a1x_liisa') !== null);
+  } finally {
+    db0.close();
+  }
   // 'y\n' → full delete
   const { io: i4, out: o4 } = makeIo();
   i4.in = inText('y\n');
@@ -58,15 +67,19 @@ void test('del-user confirm and full delete', async () => {
   assert.ok(text.includes('deleted a1x_liisa/default.\n'));
   assert.ok(text.includes('deleted a1x_liisa/kids.\n'));
   assert.ok(text.includes('user a1x_liisa deleted.\n'));
-  // users.lua keeps only matti's row; limits key removed
-  const usersLua = readFileSync(ctx.usersLua, 'utf8');
-  assert.ok(!usersLua.includes('a1x_liisa'));
-  assert.ok(usersLua.includes('a1x_matti'));
-  assert.ok(!readFileSync(ctx.limitsLua, 'utf8').includes('a1x_liisa'));
+  // the store keeps only matti's rows; the limits key is gone
+  const db = openStore(ctx.dataDb);
+  try {
+    assert.equal(getUserRow(db, 'a1x_liisa'), null);
+    assert.ok(getUserRow(db, 'a1x_matti') !== null);
+    assert.ok(!listLimitRows(db).some((l) => l.key === 'a1x_liisa'));
+  } finally {
+    db.close();
+  }
 });
 
 void test('del-user not found and mid-loop stop', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx.runner = lifeRunner().runner;
   const { err, io, out } = makeIo();
   // 'user not found' is stderr now (was stdout)
@@ -79,7 +92,7 @@ void test('del-user not found and mid-loop stop', async () => {
   // the second profile's delete txn publish fails → 'stopped' after
   // the first profile was already deleted; the cause lands on stderr
   // before the 'stopped' line (stdout+stderr in bash, both stderr now)
-  const { ctx: ctx2 } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx: ctx2 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   let usersCdbInstalls = 0;
   ctx2.runner = makeRunner({
     // each profile delete publishes users.cdb once — the kids txn
@@ -99,7 +112,11 @@ void test('del-user not found and mid-loop stop', async () => {
   assert.ok(e2t.includes('exited with code 9'));
   assert.ok(e2t.includes('stopped: could not delete kids\n'));
   // the kids row went in the committed txn — the store delete stands
-  // and users.lua was already rewritten before the cdb install died
-  const u2 = readFileSync(ctx2.usersLua, 'utf8');
-  assert.ok(!u2.includes('a1x_liisa'));
+  // even though the cdb install died
+  const db2 = openStore(ctx2.dataDb);
+  try {
+    assert.equal(getUserRow(db2, 'a1x_liisa'), null);
+  } finally {
+    db2.close();
+  }
 });

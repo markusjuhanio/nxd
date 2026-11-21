@@ -7,16 +7,7 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/users/show-accounts.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import {
-  FIXTURE,
-  FIXTURE_NOW,
-  fixtureCtx,
-  makeCtx,
-  makeIo,
-  outText,
-} from '../../helpers.ts';
-
-const NOW = FIXTURE_NOW;
+import { fixtureCtx, makeCtx, makeIo, outText } from '../../helpers.ts';
 
 void test('show-accounts', async () => {
   const { ctx } = fixtureCtx();
@@ -35,7 +26,7 @@ void test('show-accounts', async () => {
 });
 
 void test('show-accounts missing file', async () => {
-  const { ctx } = makeCtx({ usersLua: FIXTURE.usersLua }, NOW);
+  const { ctx } = makeCtx();
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(outText(out), 'no accounts\n');

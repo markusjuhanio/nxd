@@ -32,32 +32,11 @@ export interface Snapshot {
 // forward (live in bash, buffered here).
 export const snapshot = async (ctx: ServerContext): Promise<Snapshot> => {
   const paths = ctx.fileCheckPaths;
-  // the store-generated data files leave the watch set (roadmap 2 b3-3):
-  // every write republishes them and check's lua-drift verifies them
-  // against the store — the set matches publishStoreFiles' targets and
-  // data-import's file list (Repo checklist). safesearch.lua is
-  // cron-generated, not store-generated, and stays watched. Only the
-  // -type f pipeline excludes them; a symlinked generated file is still
-  // recorded by the -type l find below.
+  // safesearch.lua is cron-generated, not store-generated — it stays
+  // watched (the store-generated .lua files left with C2-2).
   const files = await pipe(
     [
-      [
-        bin.find,
-        ...paths,
-        '-xdev',
-        '-type',
-        'f',
-        '!',
-        '-path',
-        ctx.usersLua,
-        '!',
-        '-path',
-        ctx.limitsLua,
-        '!',
-        '-path',
-        ctx.debugLua,
-        '-print0',
-      ],
+      [bin.find, ...paths, '-xdev', '-type', 'f', '-print0'],
       [bin.xargs, '-0', '-r', bin.sha256sum],
       [bin.awk, HASH_AWK],
     ],

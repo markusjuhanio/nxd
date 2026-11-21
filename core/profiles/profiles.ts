@@ -14,15 +14,14 @@ export interface ProfileInstall {
   dohPath: string; // path= field, leading slash kept
   domain: string; // DOMAIN from config.env
   dotName: string; // sni= field
-  ecs: string;
   profile: string;
   user: string;
 }
 
 // show-profile.sh's data: the resolved <user>/<profile> row's fields
 // plus the domain (the Pi-hole group of the row's ECS ip is gone since
-// C2-1). 'profile not found' also covers an unknown user (the bash row
-// grep).
+// C2-1, the ECS address itself since C2-2). 'profile not found' also
+// covers an unknown user (the bash row grep).
 export const getProfile = (
   ctx: ServerContext,
   userArg: string,
@@ -42,7 +41,6 @@ export const getProfile = (
     dohPath: row.path,
     domain,
     dotName: row.sni,
-    ecs: row.ecs,
     profile: profArg,
     user: usr,
   };

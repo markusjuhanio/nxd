@@ -48,14 +48,16 @@ const REC = {
     { action: 'allow' as const, below: false, name: 'a.example.com' },
   ],
   profile: 'kids',
-  profileNo: 42,
   statsOff: true,
   user: 'a1x_liisa',
   userLimit: 100,
 };
 
 void test('encode/decodeUserRecord round-trips every field', () => {
-  const got = decodeUserRecord(encodeUserRecord(REC));
+  const encoded = encodeUserRecord(REC);
+  // byte 3 is the reserved former profile-number slot — always 0
+  assert.equal(encoded[3], 0);
+  const got = decodeUserRecord(encoded);
   // rules come back sorted by name — the stored order
   assert.deepEqual(got, {
     ...REC,
@@ -74,7 +76,6 @@ void test('encodeUserRecord empty + single-byte fields', () => {
       debugUntil: 0,
       ownRules: [],
       profile: 'default',
-      profileNo: 0,
       statsOff: false,
       user: 'u',
       userLimit: 0,

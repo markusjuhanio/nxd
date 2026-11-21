@@ -79,8 +79,9 @@ void test('rmForce: directory fails like rm without -r', () => {
 });
 
 void test('fsx helpers', () => {
-  const { dir } = makeCtx({ usersLua: 'x\n' });
-  const f = join(dir, 'users.lua');
+  const { dir } = makeCtx({});
+  const f = join(dir, 'file.txt');
+  writeFileSync(f, 'x\n');
   const missing = join(dir, 'missing');
   assert.equal(isFile(f), true);
   assert.equal(isFile(missing), false);

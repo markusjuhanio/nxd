@@ -110,10 +110,11 @@ void test('update-profile usage and name errors', async () => {
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['liisa', 'NOPE'], io), 1);
   assert.equal(errText(err), 'invalid name: NOPE\n');
-  // :18 — row lookup misses → "user <profile> not found" (bash quirk)
+  // :18 — row lookup misses → 'profile not found' (the bash quirk's
+  // 'user <profile> not found in <file>' text is gone with the file)
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['liisa', 'nope'], io), 1);
-  assert.equal(errText(err), `user nope not found in ${ctx.usersLua}\n`);
+  assert.equal(errText(err), 'profile not found: a1x_liisa/nope\n');
   assert.equal(outText(out), '');
 });
 
@@ -121,11 +122,28 @@ void test('update-profile missing path/dl reports the resurrected diagnostic', a
   // canonical rows can't omit fields (b3-1: the store is the source) —
   // empty path/dl values produce the same '' the field grep missed
   const { ctx } = fixtureCtx({
-    usersLua: `return {
-  { user="a1x_liisa", profile="default", dl="d9", path="", sni="s", ecs="10.200.1.1/32", acct="a1x" },
-  { user="a1x_liisa", profile="kids", dl="", path="/p9", sni="s", ecs="10.200.1.2/32", acct="a1x" },
-}
-`,
+    rows: {
+      profiles: [
+        {
+          acct: 'a1x',
+          dl: 'd9',
+          path: '',
+          profile: 'default',
+          sni: 's',
+          statsOff: false,
+          user: 'a1x_liisa',
+        },
+        {
+          acct: 'a1x',
+          dl: '',
+          path: '/p9',
+          profile: 'kids',
+          sni: 's',
+          statsOff: false,
+          user: 'a1x_liisa',
+        },
+      ],
+    },
   });
   const { calls, runner } = profileRunner();
   ctx.runner = runner;

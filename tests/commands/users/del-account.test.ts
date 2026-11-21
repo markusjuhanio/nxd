@@ -4,25 +4,28 @@
 // the store since roadmap 2 b2-2.
 
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/users/del-account.ts';
 import { accountRow } from '../../../core/accounts/accounts.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { parseAccountRows } from '../../../core/store/import.ts';
+import { listLimitRows, openStore } from '../../../core/store/db.ts';
 import {
   ACCTS_C3Z,
   bin,
+  cpHandler,
   errText,
   fixtureCtx,
   fixtureRows,
+  installHandler,
   inText,
   makeIo,
   makeRunner,
   outText,
   ownRows,
+  parseAccountRows,
   seedStore,
 } from '../../helpers.ts';
 
@@ -92,7 +95,12 @@ void test('del-account happy path', async () => {
   assert.equal(outText(out), 'account c3z deleted.\n');
   assert.equal(accountRow(ctx, 'c3z'), null);
   assert.notEqual(accountRow(ctx, 'a1x'), null);
-  assert.ok(!readFileSync(ctx.limitsLua, 'utf8').includes('@c3z'));
+  const db = openStore(ctx.dataDb);
+  try {
+    assert.ok(!listLimitRows(db).some((l) => l.key === '@c3z'));
+  } finally {
+    db.close();
+  }
   const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
   assert.ok(log.includes('own-domain drop account c3z'));
 });
@@ -101,12 +109,12 @@ void test('del-account happy path', async () => {
 // the child's code; runMain adds the errText line.
 void test('del-account publish failure prints the errText line', async () => {
   const { ctx } = c3zCtx();
-  // limits.lua missing → the txn's publish goes through installAs (a
-  // real `install` spawn) instead of atomicRewrite; failing it leaves
-  // the committed row delete in place
-  rmSync(ctx.limitsLua, { force: true });
+  // the cdb install fails → the committed account delete stays in
+  // place while the publish error propagates
   ctx.runner = makeRunner({
-    [bin.install]: () => ({ code: 9 }),
+    [bin.cp]: cpHandler,
+    [bin.install]: (argv) =>
+      argv.some((a) => a.endsWith('.cdb')) ? { code: 9 } : installHandler(argv),
   }).runner;
   const { err, io, out } = makeIo();
   io.in = inText('y\n');

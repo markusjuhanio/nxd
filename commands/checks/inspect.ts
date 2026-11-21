@@ -43,7 +43,6 @@ const profileBlock = (
     rec.debugUntil === 0 ? 'off' : `until ${localHm(rec.debugUntil * 1000)}`,
   );
   row('stats', rec.statsOff ? 'off' : 'on');
-  row('profile no', rec.profileNo === 0 ? '-' : String(rec.profileNo));
 };
 
 export const main = (ctx: ServerContext, args: string[], io: Io): number => {

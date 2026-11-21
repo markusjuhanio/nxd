@@ -11,12 +11,13 @@ import { test } from 'node:test';
 import { main } from '../../../commands/users/del-profile.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { listOwnDomainRows, readStore } from '../../../core/store/db.ts';
+import { getProfileRow, openStore } from '../../../core/store/db.ts';
 import {
   bin,
   errText,
   fixtureCtx,
   inText,
-  LIFE_USERS,
+  LIFE_PROFILES,
   lifeRunner,
   makeIo,
   makeRunner,
@@ -25,7 +26,7 @@ import {
 } from '../../helpers.ts';
 
 void test('del-profile happy path cleans everything', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx.runner = lifeRunner().runner;
   // profile dir + uuid state exist before deletion
   mkdirSync(join(ctx.profileRoot, 'p-2222222222222222'), { recursive: true });
@@ -35,20 +36,23 @@ void test('del-profile happy path cleans everything', async () => {
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
   assert.equal(errText(err), '');
   assert.equal(outText(out), 'deleted a1x_liisa/kids.\n');
-  const usersLua = readFileSync(ctx.usersLua, 'utf8');
-  assert.ok(!usersLua.includes('profile="kids"'));
-  assert.ok(usersLua.includes('profile="default"'));
-  // mobileconfig dir + uuid state + .bak all gone
+  const db = openStore(ctx.dataDb);
+  try {
+    assert.equal(getProfileRow(db, 'a1x_liisa', 'kids'), null);
+    assert.ok(getProfileRow(db, 'a1x_liisa', 'default') !== null);
+  } finally {
+    db.close();
+  }
+  // mobileconfig dir + uuid state gone
   assert.equal(existsSync(join(ctx.profileRoot, 'p-2222222222222222')), false);
   assert.equal(
     existsSync(join(ctx.profileStateDir, 'a1x_liisa-kids.uuid')),
     false,
   );
-  assert.equal(existsSync(`${ctx.usersLua}.bak`), false);
 });
 
 void test('del-profile confirm outcomes and errors', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx.runner = lifeRunner().runner;
   // 'n' → cancelled, row kept
   const { io: i1, out: o1 } = makeIo();
@@ -76,7 +80,7 @@ void test('del-profile confirm outcomes and errors', async () => {
 });
 
 void test('del-profile post-commit failure keeps the deletion', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   // the bundle publish fails after the store txn committed — the row
   // stays deleted (no .bak restore exists anymore)
   const { runner } = makeRunner({
@@ -88,16 +92,19 @@ void test('del-profile post-commit failure keeps the deletion', async () => {
   // an ExecError propagates the child's own exit code (runMain's
   // mapping) — the install died with 9
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 9);
-  const usersLua = readFileSync(ctx.usersLua, 'utf8');
-  assert.ok(!usersLua.includes('profile="kids"'));
-  assert.ok(usersLua.includes('profile="default"'));
-  assert.equal(existsSync(`${ctx.usersLua}.bak`), false);
+  const db = openStore(ctx.dataDb);
+  try {
+    assert.equal(getProfileRow(db, 'a1x_liisa', 'kids'), null);
+    assert.ok(getProfileRow(db, 'a1x_liisa', 'default') !== null);
+  } finally {
+    db.close();
+  }
   assert.notEqual(errText(err), '');
   assert.equal(outText(out), '');
 });
 
 void test('del-profile drops the profile own-domain rows', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   // C2-1 — the drop is unconditional now: the kids rows go, the
   // user-level row survives
   ownRows(ctx, [

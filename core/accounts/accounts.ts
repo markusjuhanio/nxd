@@ -4,7 +4,7 @@
 // profiles table and the shared limit from the limits table since
 // roadmap 2 b3-2 — the last users.lua/limits.lua readers are gone.
 import type { ServerContext } from '../runtime/context.ts';
-import type { AccountRow, ProfileRow } from '../store/import.ts';
+import type { AccountRow, ProfileRow } from '../store/db.ts';
 
 import { limitValue, storeLimits } from '../dnsdist/limits.ts';
 import { NxdError } from '../runtime/errors.ts';
@@ -79,7 +79,6 @@ export const listAccounts = (ctx: ServerContext): AccountSummary[] => {
 
 export interface AccountDetails extends AccountSummary {
   rows: {
-    ecs: string;
     profile: string;
     user: string;
     userLimit: string | undefined;
@@ -114,7 +113,6 @@ export const getAccount = (
     rows: profiles
       .filter((p) => p.acct === acct)
       .map((p) => ({
-        ecs: p.ecs,
         profile: p.profile,
         user: p.user,
         userLimit: limitValue(limits, p.user),

@@ -18,7 +18,6 @@ import {
   getUserRow,
   openStore,
 } from '../../../core/store/db.ts';
-import { parseAccountRows } from '../../../core/store/import.ts';
 import {
   bin,
   cpHandler,
@@ -28,13 +27,14 @@ import {
   fixtureCtx,
   fixtureRows,
   installHandler,
-  LIFE_USERS,
+  LIFE_PROFILES,
   lifeRunner,
   makeIo,
   makeRunner,
   noSleep,
   opensslSeq,
   outText,
+  parseAccountRows,
   seedStore,
 } from '../../helpers.ts';
 
@@ -46,24 +46,27 @@ const lifeCtx = (ctx: ServerContext) => {
 };
 
 void test('add-profile new user happy path', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   const { runner } = lifeRunner();
   ctx.runner = runner;
   lifeCtx(ctx);
   const { err, io, out } = makeIo();
-  // a1x_new has no rows → acct from arg3; ECS = next free user number
-  // (max is 10.200.2.1 → n=2 → next 3 → 200.3) + first octet
+  // a1x_new has no rows → acct from arg3
   assert.equal(await runMain(main, ctx, ['a1x_new', 'vpn', 'a1x'], io), 0);
   assert.equal(errText(err), '');
-  const usersLua = readFileSync(ctx.usersLua, 'utf8');
-  assert.match(
-    usersLua,
-    /\{ user="a1x_new", profile="vpn", dl="p-[0-9a-f]{16}", path="\/dns-[0-9a-f]{16}", sni="[0-9a-f]{16}\.example\.com", ecs="10\.200\.3\.1\/32", acct="a1x" \},/,
-  );
+  const db = openStore(ctx.dataDb);
+  try {
+    const row = getProfileRow(db, 'a1x_new', 'vpn');
+    assert.ok(row !== null);
+    assert.match(row.dl, /^p-[0-9a-f]{16}$/);
+    assert.match(row.path, /^\/dns-[0-9a-f]{16}$/);
+    assert.match(row.sni, /^[0-9a-f]{16}\.example\.com$/);
+    assert.equal(row.acct, 'a1x');
+  } finally {
+    db.close();
+  }
   const text = outText(out);
-  assert.ok(
-    text.includes('profile vpn added to user a1x_new (ECS 10.200.3.1/32)\n'),
-  );
+  assert.ok(text.includes('profile vpn added to user a1x_new\n'));
   assert.ok(text.includes('DoH test: HTTP 200 (expected 200)\n'));
   assert.ok(text.includes('DoT test: 192.0.2.1\n'));
   assert.match(text, /DoH: {5}https:\/\/example\.com\/dns-[0-9a-f]{16}\n/);
@@ -74,16 +77,20 @@ void test('add-profile new user happy path', async () => {
   );
 });
 
-void test('add-profile existing user reuses acct and ecs', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+void test('add-profile existing user reuses acct', async () => {
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx.runner = lifeRunner().runner;
   lifeCtx(ctx);
   const { err, io } = makeIo();
-  // 'liisa' resolves to a1x_liisa; acct comes from her rows; ECS keeps
-  // her X.Y (200.1) and takes the next free octet (3)
+  // 'liisa' resolves to a1x_liisa; acct comes from her rows
   assert.equal(await runMain(main, ctx, ['liisa', 'ads'], io), 0);
   assert.equal(errText(err), '');
-  assert.ok(readFileSync(ctx.usersLua, 'utf8').includes('ecs="10.200.1.3/32"'));
+  const db = openStore(ctx.dataDb);
+  try {
+    assert.equal(getProfileRow(db, 'a1x_liisa', 'ads')?.acct, 'a1x');
+  } finally {
+    db.close();
+  }
   // arg3 mismatch → belongs-to error before anything is written
   const { err: e2, io: i2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'newp', 'b2y'], i2), 1);
@@ -91,7 +98,7 @@ void test('add-profile existing user reuses acct and ecs', async () => {
 });
 
 void test('add-profile validation errors', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx.runner = lifeRunner().runner;
   lifeCtx(ctx);
   const { err, io } = makeIo();
@@ -128,42 +135,25 @@ void test('add-profile validation errors', async () => {
 
 void test('add-profile quota errors', async () => {
   // profile limit: a1x already has 3 profiles; max_profiles=3 → reached
-  // (account quotas live in the store since b2-2 — seed a tight row set)
+  // (account quotas live in the store — seed a tight row set)
   const tight = fixtureRows({
     accounts: parseAccountRows(
       FIXTURE.accountsLua.replace('max_profiles=20', 'max_profiles=3'),
     ),
   });
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   seedStore(ctx, tight);
   ctx.runner = lifeRunner().runner;
   lifeCtx(ctx);
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'vpn'], io), 1);
   assert.equal(errText(err), 'profile limit reached for a1x (3/3)\n');
-  // out of users: a user at the last ECS number exhausts the space
-  const full = `return {\n  { user="a1x_last", profile="default", dl="p-1", path="/p", sni="s", ecs="10.233.254.254/32", acct="a1x" },\n}\n`;
-  const { ctx: ctx2 } = fixtureCtx({ usersLua: full });
-  ctx2.runner = lifeRunner().runner;
-  lifeCtx(ctx2);
-  const { err: e2, io: i2 } = makeIo();
-  assert.equal(await runMain(main, ctx2, ['a1x_new', 'vpn', 'a1x'], i2), 1);
-  assert.equal(errText(e2), 'out of users\n');
-  // out of addresses: user already at octet 254
-  const oct = `return {\n  { user="a1x_liisa", profile="default", dl="p-1", path="/p", sni="s", ecs="10.200.1.254/32", acct="a1x" },\n}\n`;
-  const { ctx: ctx3 } = fixtureCtx({ usersLua: oct });
-  ctx3.runner = lifeRunner().runner;
-  lifeCtx(ctx3);
-  const { err: e3, io: i3 } = makeIo();
-  assert.equal(await runMain(main, ctx3, ['liisa', 'vpn'], i3), 1);
-  assert.equal(errText(e3), 'out of addresses for this user\n');
 });
 
 void test('add-profile post-commit failure rolls back the row', async () => {
-  const before = LIFE_USERS;
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   // updateProfile failure → compensating delete + 'failed, restoring
   // old files' + 1 (the old ERR trap's restore, now a second txn)
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
   ctx.runner = makeRunner({
     [bin.cp]: cpHandler,
     [bin.dnsdist]: () => ({}),
@@ -178,7 +168,6 @@ void test('add-profile post-commit failure rolls back the row', async () => {
   lifeCtx(ctx);
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x_new', 'vpn', 'a1x'], io), 1);
-  assert.equal(readFileSync(ctx.usersLua, 'utf8'), before);
   assert.equal(errText(err), 'failed, restoring old files\n');
   assert.equal(outText(out), '');
   // the store lost both rows — the profile and the profile-less user —
@@ -194,13 +183,19 @@ void test('add-profile post-commit failure rolls back the row', async () => {
   assert.match(log, / add-profile a1x_new vpn rollback\n$/);
   // dohProbe transport failure → the secret-bearing ExecError argv is
   // wrapped too: 'failed, restoring old files' + exit 1 (was curl's 7)
-  const { ctx: ctx3 } = fixtureCtx({ usersLua: LIFE_USERS });
+  const { ctx: ctx3 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx3.runner = lifeRunner().runner;
   ctx3.dohProbe = () =>
     Promise.reject(new ExecError({ argv: ['curl'], code: 7, signal: null }));
   ctx3.sleep = noSleep;
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx3, ['a1x_new', 'vpn', 'a1x'], i3), 1);
-  assert.equal(readFileSync(ctx3.usersLua, 'utf8'), before);
   assert.equal(errText(e3), 'failed, restoring old files\n');
+  const db3 = openStore(ctx3.dataDb);
+  try {
+    assert.equal(getUserRow(db3, 'a1x_new'), null);
+    assert.equal(getProfileRow(db3, 'a1x_new', 'vpn'), null);
+  } finally {
+    db3.close();
+  }
 });

@@ -22,11 +22,11 @@ void test('show-account', async () => {
       'users 2/5 · profiles 3/20 · shared limit: 500 qps',
       '',
       'a1x_liisa · per-profile limit: 100 qps',
-      '  default   10.200.1.1/32',
-      '  kids      10.200.1.2/32',
+      '  default',
+      '  kids',
       '',
       'a1x_matti · per-profile limit: none',
-      '  default   10.200.2.1/32',
+      '  default',
     ].join('\n') + '\n',
   );
 });

@@ -123,9 +123,9 @@ void test('checkRestoreTree full pass', async () => {
   makeBackupFixture(root, rootfs);
   const { runner } = makeRunner({});
   const t = await checkRestoreTree(root, rootfs, runner);
-  assert.equal(t.pass, 25);
+  assert.equal(t.pass, 24);
   assert.equal(t.fail, 0);
-  assert.equal(t.items.length, 42);
+  assert.equal(t.items.length, 41);
   assert.deepEqual(t.items.slice(0, 5), [
     { kind: 'pass', label: 'files.tgz' },
     { kind: 'pass', label: 'teleporter zip (1 found)' },
@@ -149,7 +149,7 @@ void test('checkRestoreTree missing consumer item', async () => {
   const { runner } = makeRunner({});
   const t = await checkRestoreTree(root, rootfs, runner);
   assert.equal(t.fail, 1);
-  assert.equal(t.pass, 24);
+  assert.equal(t.pass, 23);
   assert.deepEqual(
     t.items.find((i) => i.kind === 'fail'),
     {
@@ -169,7 +169,7 @@ void test('checkRestoreTree empty dirs', async () => {
   const { runner } = makeRunner({});
   const t = await checkRestoreTree(root, rootfs, runner);
   assert.equal(t.pass, 0);
-  assert.equal(t.fail, 24);
+  assert.equal(t.fail, 23);
   // 4f2724a:dns/scripts/system/restore-test.sh:49-61 — both outer checks FAIL on an empty root
   assert.deepEqual(t.items.filter((i) => i.kind === 'fail').slice(0, 2), [
     { kind: 'fail', label: 'files.tgz', note: 'manual/05-recovery.md:40' },

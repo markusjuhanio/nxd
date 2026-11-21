@@ -22,7 +22,7 @@ const NOW = FIXTURE_NOW;
 void test('debug-log', async () => {
   const exp = Math.floor(NOW / 1000) + 3600;
   const { ctx } = fixtureCtx({
-    debugLua: `return {\n  ["a1x_liisa"] = ${exp},\n}\n`,
+    rows: { debug: [{ epoch: String(exp), user: 'a1x_liisa' }] },
   });
   const { runner } = makeRunner({
     [bin.tail]: () => ({
@@ -47,7 +47,7 @@ void test('debug-log errors', async () => {
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(errText(err), 'usage: debug-log <user>\n');
   const { err: err2, io: io2 } = makeIo();
-  // no debug.lua entry → not on (even though the user exists)
+  // no debug expiry → not on (even though the user exists)
   assert.equal(await runMain(main, ctx, ['matti'], io2), 1);
   assert.equal(
     errText(err2),

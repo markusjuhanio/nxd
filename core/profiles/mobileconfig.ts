@@ -118,15 +118,12 @@ export const updateProfile = async (
 ): Promise<{ enddate: string }> => {
   // update-profile.sh:2 — . config.env; export DOMAIN
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
-  // update-profile.sh:17 — the user+profile row (store since b3-1; the
-  // message keeps naming users.lua, the file the bash grep read)
+  // update-profile.sh:17-18 — the store's profile row (the bash grepped
+  // the generated users.lua; 'profile not found' covers both a missing
+  // profile and an unknown user like the other commands)
   const row = storeProfileRow(ctx, usr, prof);
-  // update-profile.sh:18 — note: the message says "user <profile>"
   if (row === null) {
-    throw new NxdError(
-      'not-found',
-      `user ${prof} not found in ${ctx.usersLua}`,
-    );
+    throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
   }
   // update-profile.sh:19-20 — the stored path="/…" loses its leading
   // slash (:19's \K consumed it); a path without one yields '' like the

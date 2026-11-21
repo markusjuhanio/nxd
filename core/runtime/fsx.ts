@@ -6,7 +6,6 @@ import { randomBytes } from 'node:crypto';
 import {
   accessSync,
   chmodSync,
-  chownSync,
   constants,
   lstatSync,
   readFileSync,
@@ -57,32 +56,6 @@ export const atomicWrite = (path: string, data: string, mode: number): void => {
   try {
     writeFileSync(tmp, data);
     chmodSync(tmp, mode);
-    renameSync(tmp, path);
-  } catch (err) {
-    try {
-      unlinkSync(tmp);
-    } catch {
-      /* already gone */
-    }
-    throw err;
-  }
-};
-
-// GNU sed -i parity (set-stats.sh:13,15, set-quota.sh:20,
-// add-account.sh:29-30): sed -i rewrites via a temp file in the same
-// directory and renames it, keeping the original owner and mode. A plain
-// writeFileSync+rename would leave root:root — users.lua is
-// root:_dnsdist 640 and dnsdist must keep reading it.
-export const atomicRewrite = (path: string, data: string): void => {
-  const st = statSync(path);
-  const tmp = join(
-    dirname(path),
-    `.${basename(path)}.${randomBytes(6).toString('hex')}`,
-  );
-  try {
-    writeFileSync(tmp, data);
-    chownSync(tmp, st.uid, st.gid);
-    chmodSync(tmp, st.mode & 0o7777);
     renameSync(tmp, path);
   } catch (err) {
     try {

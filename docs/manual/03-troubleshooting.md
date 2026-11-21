@@ -39,7 +39,7 @@ why nxd_markus/default ib.adnxs.com
   reason     · blocklist
 ```
 
-`inspect <user> [profile]` näyttää käyttäjän `users.cdb`-tietueet — kategoriat, omat säännöt, tilin, qps-rajat, debug-ajan, tilastolipun ja profiilin numeron, eli sen, mitä dnsdist lukee. Ilman profiilia komento näyttää kaikki käyttäjän profiilit, profiilin nimellä vain sen. Jos profiilille ei ole tietuetta, riville tulee `record · missing`: bundle ja tietokanta ovat eriytyneet, ja `sudo bundle-build` generoi uuden version.
+`inspect <user> [profile]` näyttää käyttäjän `users.cdb`-tietueet — kategoriat, omat säännöt, tilin, qps-rajat, debug-ajan ja tilastolipun, eli sen, mitä dnsdist lukee. Ilman profiilia komento näyttää kaikki käyttäjän profiilit, profiilin nimellä vain sen. Jos profiilille ei ole tietuetta, riville tulee `record · missing`: bundle ja tietokanta ovat eriytyneet, ja `sudo bundle-build` generoi uuden version.
 
 Jos sivu ei toimi mutta syyllistä nimeä ei tiedetä, `why` ei auta: silloin tarvitaan debug-tila.
 
@@ -82,7 +82,6 @@ Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuu
 | `lists` | estolistat (gravity) päivitetty yli 12 h sitten tai aikaa ei saada, jonkun `lists-update`:n lataaman listan lataus on epäonnistunut tai se on vanhentunut, tai `lists`-taulu on tyhjä; `check` ja `details` näyttävät rivin `Lists` (ikä ja nimien määrä sekä `fetch onnistuneet/yhteensä`, poikkeustilanteessa ` · N failed`/` · N stale`) — gravity-ikä on odotettu C1-ikkunan ajan (pihole-FTL pysäytetty, gravity vanhenee C2:een asti); latausongelma korjaantuu `sudo lists-update`-ajolla (tuloste kertoo epäonnistuneen listan ja syyn) |
 | `reboot` | päivitys (yleensä ydin) odottaa uudelleenkäynnistystä (`/var/run/reboot-required`); `Uptime`-rivillä `REBOOT needed`. Kone ei käynnisty itse (`Automatic-Reboot` ei käytössä), joten aja `sudo reboot` sopivana hetkenä ja sen jälkeen `check` |
 | `files` | valvottu tiedosto muuttui (`file-check accept` hyväksyy) |
-| `lua-drift` | jokin tietokannasta generoiduista `data/*.lua`-tiedostoista eroaa tietokannan tuottamasta versiosta; `sudo data-import republish` kirjoittaa tiedostot uudelleen tietokannasta — tutki ensin, miten tiedosto muuttui |
 | `admin-log` | rsyslog ei ole käynnissä; `Admin log`-rivi näyttää tilan. Korjaus: `sudo systemctl restart rsyslog`; toistuessa `journalctl -u rsyslog` |
 | `dnsdist-out` | dnsdist yritti yhteyttä ulos: tutkitaan aina |
 | `profile-old` | iOS-profiilit yli 9 vrk vanhoja |

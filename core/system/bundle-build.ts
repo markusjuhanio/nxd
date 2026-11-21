@@ -133,8 +133,8 @@ export const publishConfigCdb = async (
 };
 
 // Rebuild users.cdb + config.cdb from the open store and publish them
-// as one bundle version — writeStore commits and data-import republish
-// share this so a single commit never lands two versions.
+// as one bundle version — every store write shares this so a single
+// commit never lands two versions.
 export const publishUsersConfigCdb = async (
   ctx: ServerContext,
   db: DatabaseSync,

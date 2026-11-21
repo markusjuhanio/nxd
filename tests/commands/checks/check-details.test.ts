@@ -19,8 +19,19 @@ import {
 
 void test('check-details section layout on degraded input', async () => {
   const { ctx } = fixtureCtx({
-    usersLua:
-      'return {\n  { user="a1x_liisa", profile="default", dl="d1", path="/dns-0123456789abcdef", sni="s1.example.com", ecs="10.200.1.1/32", acct="a1x" },\n}\n',
+    rows: {
+      profiles: [
+        {
+          acct: 'a1x',
+          dl: 'd1',
+          path: '/dns-0123456789abcdef',
+          profile: 'default',
+          sni: 's1.example.com',
+          statsOff: false,
+          user: 'a1x_liisa',
+        },
+      ],
+    },
   });
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),

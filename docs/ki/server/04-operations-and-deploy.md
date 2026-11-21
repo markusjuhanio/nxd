@@ -72,23 +72,23 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Admin Audit Logs | `/var/lib/admin-audit/` (`auth.log` rsyslog, `files.log` file-check, `data.log` store writes — `<iso> <actor> <what>` per database write since b2-1, no reader yet) | 23 days (+7 on backup)| Logrotate: rotate 22 |
 | System USB Backups | USB drive `/mnt/backup` | 7 days | Cleaned by `backup-disk` |
 | Accounts | `/var/lib/nxd/data.sqlite` (`accounts` table; `accounts.lua` retired in b2-2) | Persistent | Explicit admin CLI command only |
-| Users / Profiles | `/var/lib/nxd/data.sqlite` (`users`/`profiles` tables; `data/users.lua` generated since b2-3) | Persistent | Explicit admin CLI command only |
+| Users / Profiles | `/var/lib/nxd/data.sqlite` (`users`/`profiles` tables since b2-3) | Persistent | Explicit admin CLI command only |
 | Own-Domain Rules | `/var/lib/nxd/data.sqlite` (`own_domains` — the rule set since C2-1) | Persistent | Explicit admin CLI command |
 | Blocklist catalog + fetch status | `/var/lib/nxd/data.sqlite` (`lists` table since roadmap 2b A3: url, category, `last_ok`/`name_count`/`last_error`) | Persistent | `LIST_SOURCES` catalog + `lists-update` (cron) |
 | Downloaded blocklist copies | `/var/lib/nxd/lists/` (`<sha256(url)[:16]>.txt`, roadmap 2b A3) | Re-downloadable — not backed up; refetch with `sudo lists-update` | `lists-update` overwrites on change, sweeps orphans |
 | CDB bundle versions | `/var/lib/nxd/bundle/v<n>/` + `current` symlink (`blocklist.cdb`, `users.cdb`, `config.cdb`, `MANIFEST`, roadmap 2b A4 + stage C1) | Regenerated, not backed up — the newest 3 versions kept; rebuild with `sudo bundle-build` | every `writeStore` commit refreshes `users.cdb`+`config.cdb` together, a changed `safesearch-update` refreshes `config.cdb`, every non-empty `lists-update` refreshes `blocklist.cdb` |
-| Limits | `/opt/nxd/dns/data/limits.lua` generated from `/var/lib/nxd/data.sqlite` | Persistent | Explicit admin CLI command only |
+| Limits | `/var/lib/nxd/data.sqlite` (`limits` table since b2-1; `data/limits.lua` deleted C2-2) | Persistent | Explicit admin CLI command only |
 | Rate Limit Counters | `/run/dnsdist/` | Process lifetime | In-memory RAM runtime |
 
 ### Scheduled Automation Matrix
 
 | Schedule | Job / Script | Execution Context | Action / Invariant |
 | --- | --- | --- | --- |
-| Continuous (~3s) | Lua config poll | dnsdist internal loop | Reloads `users.lua`, `limits.lua`, `safesearch.lua` on change. |
+| Continuous (~1s) | bundle MANIFEST poll | dnsdist internal loop | Reloads the cdb stores on a bundle version change (stage C1). |
 | Continuous | `rsyslog` | Daemon | Writes `auth,authpriv.*` events (ssh, sudo, login) to `/var/lib/admin-audit/auth.log` as they happen; fed by journald `ForwardToSyslog` |
 | Every minute | `public-stats.ts` | Cron (`/etc/cron.d/nxd`) | Writes `_all` totals (today, 7 d, 30 d, all time) to `/run/nxd-public/stats.json` while the public page is on; removes it when off. |
 | Every 5 min | `ovh-dyn.ts` | Cron (`/etc/cron.d/nxd`) | Tracks dynamic WAN IP and updates OVH DynHost `A` record. |
-| Hourly at `:00` | `file-check` | Cron (`/etc/cron.d/nxd`) | Snapshots watched config paths and diffs them against the baseline (`files.log`); the store-generated `data/users.lua`/`limits.lua`/`debug.lua` are excluded since b3-3 (`check`'s `lua-drift` verifies them against the store instead — `safesearch.lua` stays watched). |
+| Hourly at `:00` | `file-check` | Cron (`/etc/cron.d/nxd`) | Snapshots watched config paths and diffs them against the baseline (`files.log`); `safesearch.lua` stays watched — the store-generated `data/*.lua` set was deleted with C2-2 and its `lua-drift` verify with it. |
 | Hourly at `:17` | `safesearch-update.ts` | Cron | Resolves SafeSearch A/AAAA targets via local unbound; replaces the file only when the sorted addresses change (keeps `file-check` quiet). |
 | Midnight (00:00) | `logrotate` | Cron | Flushes Pi-hole plaintext logs. |
 | Four times daily (05:50, 11:50, 17:50, 23:50) | `lists-update.ts` | Cron (`/etc/cron.d/nxd`) | Downloads the `lists`-table urls to `/var/lib/nxd/lists/` (roadmap 2b A3 — the input files the CDB generator reads); keeps the last good file on failure. A non-empty run also republishes `blocklist.cdb` into the next bundle version — the only blocklist sync since C1 (`pihole -g` is gone; a rollback re-deploys the line). |
@@ -115,7 +115,7 @@ A failed teleporter export does not abort the backup: `backup-infra` still write
 
 The file list in `backup-infra.ts` (`LIST_PATHS`) includes the apt repo config — `etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings` — so a restore can reinstall dnsdist (and Node) without fetching keys by hand; older backups lack these dirs.
 
-The archive's `state/` dir also carries `data.sqlite` — a consistent `node:sqlite` `backup()` snapshot of `/var/lib/nxd/data.sqlite` (root-only business data, mode 600) taken by `snapshotDataDb` in `core/system/backup-infra.ts` — plus a `data-db.txt` note recording `snapshot`, `absent` (no store on the server) or `failed` (the snapshot error never fails the backup). Since roadmap 2(b2-1) the snapshot is authoritative for the `limits` table, since 2(b2-2) for `accounts`, since 2(b2-3) for `users`/`profiles` and since 2(b2-4) for `debug_expiries`; the `.lua` files inside `files.tgz` are generated output, not sources. Roadmap 2b A2 added `own_domains`/`lists` to the snapshot — `data-import` never rebuilds them (`own_domains` restores as snapshotted; since A3 `lists` restores the same way, the catalog side resyncs from `LIST_SOURCES` and its downloaded `/var/lib/nxd/lists/` files refetch with `sudo lists-update`). `data-import` still round-trips `users.lua`/`limits.lua`/`debug.lua` into the store (it never reads `accounts.lua` — a backup whose snapshot is absent or `failed` therefore loses all accounts; recreate them with `add-account`/`set-quota`, while users/profiles/limits/debug rebuild from the `.lua` files), and `data-import republish` (b3-3) regenerates the three files from the store — the fix for `check`'s `lua-drift`.
+The archive's `state/` dir also carries `data.sqlite` — a consistent `node:sqlite` `backup()` snapshot of `/var/lib/nxd/data.sqlite` (root-only business data, mode 600) taken by `snapshotDataDb` in `core/system/backup-infra.ts` — plus a `data-db.txt` note recording `snapshot`, `absent` (no store on the server) or `failed` (the snapshot error never fails the backup). The snapshot covers every table (`accounts`, `users`/`profiles`, `limits`, `debug_expiries`, `own_domains`, `lists`); C2-2 deleted `data-import` — a backup whose snapshot is absent or `failed` has no data recovery path left (users/profiles/accounts must be recreated).
 
 ### Storage Isolation Security Model
 - USB storage mount in `/etc/fstab` uses options: `noauto,nofail,noatime`.
@@ -142,7 +142,7 @@ sudo cp -a etc opt srv usr var /
 sudo systemctl daemon-reload
 ```
 
-Backups taken since roadmap 2(b1) also carry `state/data.sqlite` — the consistent snapshot of the store, at the extracted archive root next to `files/` (`../state/` from inside `files/`). Restore it with `sudo install -m 600 -o root -g root ../state/data.sqlite /var/lib/nxd/data.sqlite` (create `/var/lib/nxd` traverse-only 711 first if needed; backups predating 2b1 (or with a `failed` snapshot) lack the file — `data-import` then rebuilds the store but cannot restore `accounts`: it never reads `accounts.lua`, so all accounts are lost and must be recreated with `add-account`/`set-quota`). Since roadmap 2(b2-1) the restored store is authoritative for `limits`, since 2(b2-2) for `accounts` and since 2(b2-3) for `users`/`profiles` and since 2(b2-4) for `debug_expiries`; roadmap 2b A2's `own_domains` restore with the snapshot too (since A3 `lists` restores with the snapshot — `sudo lists-update` resyncs the catalog from `LIST_SOURCES` and refetches the downloaded files, which are not backed up); rerun `data-import apply` afterwards if the `.lua` files were edited while the store was down — it preserves store accounts, never re-imports `accounts.lua`, but does rebuild `users`/`profiles`/`limits`/`debug` from the `.lua` files: circular but consistent since the store generated them; the restored `debug.lua` is generated output like the other two — the snapshot's `debug_expiries` rows are the source. The CDB bundle (`/var/lib/nxd/bundle/`) is not backed up either: it regenerates itself — `users.cdb`+`config.cdb` on the first store write, `blocklist.cdb` on the next `lists-update`, or all at once with `sudo bundle-build`. NOTE: a restore still needs the Pi-hole teleporter (gravity.db, groups, clients) until C2-3 removes Pi-hole — the bundle cannot rebuild those.
+Backups taken since roadmap 2(b1) also carry `state/data.sqlite` — the consistent snapshot of the store, at the extracted archive root next to `files/` (`../state/` from inside `files/`). Restore it with `sudo install -m 600 -o root -g root ../state/data.sqlite /var/lib/nxd/data.sqlite` (create `/var/lib/nxd` traverse-only 711 first if needed; backups predating 2b1 (or with a `failed` snapshot) lack the file — recreate accounts/users/profiles/limits with the commands, there is no import path since C2-2). The CDB bundle (`/var/lib/nxd/bundle/`) is not backed up either: it regenerates itself — `users.cdb`+`config.cdb` on the first store write, `blocklist.cdb` on the next `lists-update`, or all at once with `sudo bundle-build`. NOTE: a restore still needs the Pi-hole teleporter (gravity.db, groups, clients) until C2-3 removes Pi-hole — the bundle cannot rebuild those.
 
 ### 3. Install Node.js
 Backups taken after Node was added carry the NodeSource repo in `etc/apt` (list, pin, key), so `sudo apt-get update && sudo apt-get install -y nodejs` installs Node 26 (`node --version` → v26.x). Older backups lack it: copy `server/apt/nodejs.list`, `nodejs.pref` and `nodesource-pub.asc` from the repo clone to `/etc/apt/sources.list.d/`, `/etc/apt/preferences.d/` and `/etc/apt/keyrings/` first and check the key fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`. Node is needed before `deploy` can run the TS checks (S1b on).
@@ -163,7 +163,6 @@ sudo /opt/nxd/commands/system/update-caddy.ts
 ```bash
 sudo chown -R root:_dnsdist /opt/nxd/dns/data
 sudo chmod 750 /opt/nxd/dns/data
-sudo chmod 640 /opt/nxd/dns/data/*.lua
 sudo sync-dnsdist-cert
 sudo ufw reload
 ```
