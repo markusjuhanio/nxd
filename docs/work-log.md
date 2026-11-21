@@ -1,41 +1,35 @@
-## [2026-11-22 00:21] [nxd] [main] roadmap 2b stage C2-3 Pi-hole ops cleanup — implemented, owner-verified on mini
+## [2026-11-22 01:02] [nxd] [main] unified backup command — plan ready, awaiting approval
 
-**Objective & Rationale**: Roadmap 2b stage C2-3 — remove the last Pi-hole operational paths so the package can be uninstalled on `mini`. Plan `.agents/plans/2026-11-21-c2-3-ops-cleanup.md` — approved 2026-11-21.
+**Objective & Rationale**: Owner request — merge `backup-infra` + `backup-disk` into one `backup` command (the whole USB age-backup flow in-process) and remove the manual symmetric-gpg mode. Records the roadmap item-3 decision: keep the custom tar|age pipeline (restic/borg rejected); the cloud upload stays a later task (item 4 #5, owner marked it "when VPS confirmed" in `0ce86ea`).
 
 **Implementation Plan Summary**:
-- `core/checks/gravity.ts` + its test deleted; the `Lists` row is now sourced from the SQLite `lists` table (`listsStatus`/`listsRowText` in `core/checks/lists.ts`: failed on `last_error`, stale on missing/`0`/ >12 h `last_ok`, age = oldest positive `last_ok`, `unknown`/`0.0M domains · fetch 0/0` for an empty table).
-- Teleporter export/marker/`TELEPORTER=` parsing removed from `backup-infra`/`backup-disk`/`status`/`restore-test` (old status files tolerated); `update-check` is Caddy-only; `CHECK_SERVICES` = caddy/dnsdist/unbound.
-- Deploy drops the `gravity`/`pihole-config` post-actions and the `server/pihole/settings` validator; `server/pihole/settings` + manifest row, `bin.pihole`/`bin.piholeFtl`, `gravityDb`/`piholeVersions` and the `/etc/logrotate.d/pihole` watch removed.
-- KIs + all six Finnish manuals updated; historical Pi-hole mentions kept where marked as history.
+- `core/system/backup.ts` [NEW]: mount → `collectState` + `snapshotDataDb` + `files.tgz` → `tar | age -R` → admin-audit mirror → 7-day prune → df → `backup.status` → always umount; `commands/system/backup.ts` renders `backup: <path>` + df line, exit 0/2 — no child process.
+- Removed: the gpg manual branch, `manualBackupStatus`, the `manual-backup` warn, the `Manual` UPKEEP row, `backupOutDir`, `bin.gpg`; `restore-test` keeps `.gpg`/`.age` decrypt for old backups, SOURCE-BOUND cites recomputed.
+- systemd `backup-disk.*` → `backup.*` (owner steps: disable old timer before deploy; rm old units + enable new + `file-check accept` after); one `backup` link; commands list one `sudo backup`; KI + Finnish manuals + legal-checklist + roadmap updated.
 
 **Walkthrough Summary**:
-- Implemented code, tests and docs; `npm run check` green (557 tests) after lint/format fixes.
-- restore-test consumer count adjusted 22 → 21 (one fewer required item after teleporter/pihole removal).
-- verify-changes: round 1 → 4 findings (1 medium: Admin Protection row wrongly claimed Caddy ports are LAN-only; 3 low: stale Pi-hole/EUPL + anonymous-mode text in `02-reference.md`, TV BINDS binding in `03-troubleshooting.md`, `unzip` in restore-test PATH claims) — all fixed; round 2 clean.
+- Mapped both commands, every reader (`check`/`details`/`check-all`/`check-details`/`status.ts`), deploy wiring (manifest file-rows do not delete stale units; the links sweep removes stale links), tests and docs.
+- Plan written `.agents/plans/2026-11-22-unified-backup-command.md`; `check-plan.sh` → `plan ok` after two placeholder fixes.
+- Plan review #1: 5 findings (2 medium — `file-check accept` ordering vs the unit `rm`, restore-test doc-cite cascade; 3 low) → all fixed; #2: no findings (`.agents/reports/plan-review-unified-backup{,-r2}.md`).
 
 **Evidence**:
-- Verified: `npm run check` (tsc + eslint + prettier + 557 tests) green on the final tree — command output this session.
-- Verified: verify-changes round 2 clean (`.agents/reports/verification-findings.md`).
-- Verified: grep audit — remaining `pihole`/`gravity`/`teleporter` hits are historical comments, decision docs, `pi.hole` local names, `server/unbound/pi-hole.conf` filename — command output this session.
-- Verified: owner mini run — `deploy` → `deployed 8139900` (gravity.ts removed, no pihole actions), `file-check accept` 315 entries, `check` green (`Services OK (3/3)`, `Lists · 0h ago · 4.3M domains · fetch 15/15`, `Updates · none`), `apt purge` removed `pihole-meta` (+ autoremove `lshw`/`unzip`), residual dirs removed, second `file-check` showed only the two expected removals (`/opt/nxd/dns/pihole/settings`, `/usr/local/bin/pihole`), `file-check accept` 313 entries, final `check` `network OK · machine OK` — owner output pasted this session.
-- Verified: plan "Test it yourself" steps 3–8 — owner mini run: `details` (Lists row healthy, no teleporter suffixes), `sudo lists-update`, `sudo backup-infra` (`backup: /home/markus/infra-backup-2026-11-22.tgz.gpg`, exit 0, no teleporter warning), residual `rm` paths, `systemctl daemon-reload` — owner confirmed done this session.
+- Verified: cited lines read this session — `backup-infra.ts` (manual/auto branches), `backup-disk.ts` (mount/spawn/prune/status/umount), `status.ts`, `check.ts:404-415`, `details.ts`, `check-all.ts:75-78,122`, `check-details.ts:83-86`, `context.ts:12-17,78-81`, `bin.ts:20,47`, `commands.ts:81-84`, `manifest:24-25`, `links:8-9`, both systemd units, `restore-test.ts:174-226` cites, both backup test pairs, KI-04/05/06, `core/01`, `conventions.md:104-105`, manuals.
+- Verified: `check-plan.sh` → `plan ok`; plan-review reports in `.agents/reports/`.
+- Unverified: the two owner decisions inside the plan (unit rename vs keep names; confirm dropping manual gpg) — answered at plan approval.
 
-**Execution Rules**: Stage C is marked done in `docs/plans/roadmap.md` (C1 + C2-1/2/3 all carry done marks).
+**Execution Rules**: plan `.agents/plans/2026-11-22-unified-backup-command.md`; "For the owner" holds the timer-swap order and rollback steps; all owner test steps are `after push` on mini.
 
 **Current Status / TODOs**:
-- [x] Implementation + tests (557) + KIs + Finnish owner docs per plan docs list
-- [x] verify-changes clean (round 2, after 4 findings fixed in round 1)
-- [x] Commit `8139900` `remove the pihole ops paths` pushed to `origin/main`
-- [x] Owner: `deploy` → `check` green (`Services OK (3/3)`) → Pi-hole purge + residual cleanup → re-check all OK
-- [x] Owner: plan test steps `details`, `lists-update`, `backup-infra`, residual `rm` paths, `daemon-reload`
+- [x] Plan written, `check-plan.sh` ok, plan review clean (round 2)
+- [ ] Owner approves plan → new session implements
 
-**Blockers**: None
+**Blockers**: awaiting plan approval
 
-**Files Modified**: ~57 paths — `core/`, `commands/`, `server/` (deploy.ts, manifest, dnsdist.conf, public-page.template.html, `server/pihole/settings` deleted), `tests/`, `docs/ki/`, `docs/manual/{01–06}`, `docs/plans/{api-v1,legal-checklist}.md`
-**Plan**: `.agents/plans/2026-11-21-c2-3-ops-cleanup.md`
-**Git Context**: `8139900` `remove the pihole ops paths` pushed to `origin/main`
+**Files Modified**: none in the repo (plan + reports are `.agents/` scratch)
+**Plan**: `.agents/plans/2026-11-22-unified-backup-command.md`
+**Git Context**: `main` @ `0ce86ea` `update roadmap` (owner: #5 cloud backup + Monitoring → "when VPS confirmed", deploy-engine candidate removed)
 
-**Verification Status**: Verified - No Issues (verify-changes round 2 clean; round 1's 4 findings fixed)
-**Pushed**: Yes (`8139900`)
-**Deployed**: `8139900` on mini (owner-verified: deploy, green `check`, Pi-hole purged, final `check` all OK)
-**Status**: Done
+**Verification Status**: N/A (plan only, no code changed)
+**Pushed**: N/A
+**Deployed**: Not needed
+**Status**: In progress
