@@ -14,13 +14,14 @@
 - `reviewer` rounds 3-4 (docs-only): 5 more low findings fixed (doubled word, stale "ennen Pi-holea", dangling ref, two "live truth" role swaps); round 4 clean.
 - TV box IP `192.168.0.159` (owner-provided); plan's "For the owner"/"Test it yourself" updated for C1 deviations.
 - Committed `2264719`, pushed, deployed to mini; owner test steps 1–4 passed (router DHCP, ufw status, `pihole-FTL` disabled, deploy + `file-check accept` + `check`).
-- Owner testing then exposed two production bugs: `/var/lib/nxd` was `0700 root:root` so `_dnsdist` could not traverse to `bundle/` — all three CDB stores loaded empty (`EACCES` stat spam in `journalctl -u dnsdist`, `:53` queries dropped → timeouts); and the ufw `_dnsdist` owner REJECT ran before the ESTABLISHED accept, which would reject dnsdist replies to LAN/VPN clients. Fixes: `openStore` dir mode `0700`→`0711` traverse-only (db files stay `0600`; bundle subtree already `root:_dnsdist` `0750`/`0640`), ESTABLISHED moved above the owner rules in `before.rules` and `before6.rules` (v6 RH0 output drop kept above ESTABLISHED), recovery/troubleshooting/KI/roadmap lines updated; `npm run check` green (669 tests).
+- Owner testing then exposed three production bugs: `/var/lib/nxd` was `0700 root:root` so `_dnsdist` could not traverse to `bundle/` — all three CDB stores loaded empty (`EACCES` stat spam in `journalctl -u dnsdist`, `:53` queries dropped → timeouts); the ufw `_dnsdist` owner REJECT ran before the ESTABLISHED accept, which would reject dnsdist replies to LAN/VPN clients; and dnsdist 2.x's `enableProxyProtocol=true` default on `setLocal`/`addLocal` made plain `:53` frontends PROXY-parse `127.0.0.1` (a PROXY source for the DoH/DoT `setProxyProtocolACL`) — loopback queries dropped as malformed PROXY lines (UDP silence, TCP close). Fixes: `openStore` dir mode `0700`→`0711` traverse-only (db files stay `0600`; bundle subtree already `root:_dnsdist` `0750`/`0640`), ESTABLISHED moved above the owner rules in `before.rules`/`before6.rules` (v6 RH0 output drop kept above ESTABLISHED), `{enableProxyProtocol=false}` on the three `:53` binds (the ACL stays — Caddy's PROXY headers need it), recovery/troubleshooting/KI/roadmap/conventions lines updated; `npm run check` green (669 tests).
 
 **Evidence**:
 - Verified: `npm run check` (tsc + eslint + prettier + 669 tests) green on the final tree — command output this session.
 - Verified: change review #4 `no findings` — `.agents/reports/verification-findings.md` (post-C1 fix: rounds found the checklist-line gap + stale cites, all fixed); earlier implementation review `.agents/reports/review-c1-dnsdist.md`.
 - Verified: owner mini runs — deploy of `2264719`, `ufw status`, `systemctl` states, `ss` listener table, dnsdist journal (`EACCES` on `bundle/current/*.cdb`), `ls -ld /var/lib/nxd` = `drwx------`.
-- Unverified: dnsdist answering after the `0711`+restart and the ufw reorder — needs the owner to deploy the fix and re-run the plan's DNS validation steps.
+- Verified: owner mini runs — `dig @192.168.0.99` resolves NOERROR end-to-end (unbound + blocklist path live); `dig @127.0.0.1` timeout isolated to PROXY parsing of the `127.0.0.1` ACL source (tcpdump: query arrives, no reply; manual instance identical conf answered REFUSED).
+- Unverified: loopback `:53` after the `enableProxyProtocol=false` deploy — needs the owner to deploy and re-run the plan's DNS validation steps.
 
 **Execution Rules**: Pi-hole stays installed+stopped — C2 removal is a separate task; own allow > deny > blocklist order and SafeSearch-before-own-check preserved; rollback = stop dnsdist → start pihole-FTL → deploy old commit (`05-recovery.md`).
 
@@ -29,8 +30,8 @@
 - [x] KIs + owner docs + plan owner sections; `npm run check` green
 - [x] Review gate clean (4 rounds)
 - [x] Commit `2264719` pushed + deployed; owner steps 1–4 passed
-- [x] Post-deploy bugs fixed locally (dir mode `0711`, ufw ESTABLISHED order v4+v6) + reviewed clean
-- [ ] Commit + push the post-C1 fix; owner deploys, re-runs dnsdist validation (dig `@127.0.0.1`, LAN/VPN DNS, `check`, bundle reload) then remaining plan steps
+- [x] Post-deploy bugs fixed locally (dir mode `0711`, ufw ESTABLISHED order v4+v6, `enableProxyProtocol=false` on `:53` binds) + reviewed clean
+- [ ] Commit + push the proxy-protocol fix; owner deploys, re-runs dnsdist validation (dig `@127.0.0.1`, LAN/VPN DNS, `check`, bundle reload) then remaining plan steps
 
 **Blockers**: None
 
@@ -38,7 +39,7 @@
 **Plan**: `.agents/plans/2026-11-21-c1-dnsdist-switch.md`
 **Git Context**: `2264719` pushed to `origin/main` + deployed on mini; post-C1 fix uncommitted on top (10 files)
 
-**Verification Status**: Reviewed - no open findings (verify-changes round 4 clean on the post-C1 fix)
+**Verification Status**: Reviewed - no open findings (verify-changes clean on the proxy-protocol fix)
 **Pushed**: `2264719` yes; post-C1 fix no
 **Deployed**: `2264719` on mini; post-C1 fix no
 **Status**: In progress
