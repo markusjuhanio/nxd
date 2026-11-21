@@ -1,3 +1,7 @@
+## [2026-11-21 14:55] [nxd] [main] roadmap 2b stage C1 dnsdist switch — plan approved, not started
+
+Plan: `.agents/plans/2026-11-21-c1-dnsdist-switch.md` — approved by owner 2026-11-21 (2 plan-review rounds, round 2 clean; 14 findings fixed). Implementation starts in a new session. Stage C was split owner-approved into C1 (this switch) + C2 (removal, waits for the C1 window); the test window is a few hours with jobs run manually. C1: `config.cdb` joins the bundle (`_ip`, SafeSearch IPs, debug expiries, `statkeys`); `users.cdb` gains `u/<user>/<profile>` alias keys; `dnsdist.conf` rewritten (per-thread FFI → native CDB lookups → short shared-Lua counters/buckets, CNAME-target uncloak on responses, unbound `:5335` upstream, no ECS); `:53` listeners on loopback/LAN/VPN with binds `u/nxd_markus/default` (loopback+LAN+VPN) and `u/nxd_tv/default` (TV box /32); `mini`/`pi.hole`/`*.lan` answered by unbound `local-names.conf`; `check` gains a `Bundle` row; the `pihole -g` cron line goes. Open: the TV box's LAN IP for its `/32` bind. Roadmap + decision doc record the split — commit `6e7a8d6`.
+
 ## [2026-11-21 11:08] [nxd] [main] roadmap 2b bundle-compare — pre-stage-C gate
 
 **Objective & Rationale**: Roadmap 2b "Compare script (before stage C)": ask a sample of names from every list plus all own rules from Pi-hole directly and from the new CDB decision for each profile; every difference is explained or fixed before the stage-C switch. Plan `.agents/plans/2026-11-21-bundle-compare.md` — approved, r3 plan-review exists.
