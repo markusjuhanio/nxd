@@ -107,7 +107,7 @@ Synchronization via cron (`pihole -g` four times daily at 05:40, 11:40, 17:40 an
 | **Hagezi Anti Piracy** | Piracy sites and services | `piracy` | `kids` | GPLv3 |
 | **fi-ads** (local `file://`) | Finnish ad/tracking servers the other lists miss (repo `server/lists/`) | `ads` | `Default`, `ads`, `kids` | own |
 | **fi-scam** (local `file://`) | Scam/phishing sites targeting Finns (repo `server/lists/`) | `threat` | `Default`, `security`, `kids` | own |
-| **fi-kids** (local `file://`) | Finnish adult/dating sites the other lists miss (repo `server/lists/`) | `adult` | `kids` | own |
+| **fi-kids** (local `file://`) | Finnish adult/dating sites the other lists miss + iCloud Private Relay protection (repo `server/lists/`) | `adult` | `kids` | own |
 
 Commercial use (checked 2026-11-07 from each repo's LICENSE, the OISD list header and abuse.ch terms; xRuffKez CTI checked 2026-11-08 from its README, SPDX `GPL-2.0-only`): Hagezi and OISD GPL-3.0, CTI GPL-2.0: allowed (GPL duties apply only when redistributing the lists). URLhaus removed 2026-11-07 (abuse.ch terms restrict for-profit use; ~1,900 names, 57% already in Hagezi TIF/Fake, plus 16,000 IPs that DNS cannot block). INVARIANT: a new list needs a license that allows paid use.
 

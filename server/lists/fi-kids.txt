@@ -1,5 +1,5 @@
 ! Title: nxd.fi – Finnish adult content
-! Description: Finnish adult, dating and escort sites for the kids profile, not covered by other lists
+! Description: Finnish adult, dating and escort sites plus iCloud Private Relay protection for the kids profile, not covered by other lists
 ! Format: ||domain^ blocks the domain and its subdomains, a plain domain blocks only that name
 ! Each entry has a comment line above it: ! YYYY-MM-DD <source>
 
@@ -117,3 +117,7 @@
 ||hekumania.fi^
 ||herutus.fi^
 ||cybererotiikka.com^
+
+! 2026-11-21 owner — iCloud Private Relay bypass protection (was Pi-hole domainlist, kids group only; exact names like before)
+mask.icloud.com
+mask-h2.icloud.com
