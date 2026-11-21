@@ -199,6 +199,7 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 | `lists-import [apply]` | rakentaa `lists`-taulun Pi-holen käytössä olevista estolistaosoitteista (ilman `apply` vain raportti kategoriakytkennöistä; `apply` korvaa taulun) |
 | `lists-update` | lataa `lists`-taulun estolistat kansioon `/var/lib/nxd/lists/` ja päivittää `blocklist.cdb`:n (ajastettu neljästi päivässä) |
 | `bundle-build` | rakentaa käsin uuden CDB-versiopaketin kansioon `/var/lib/nxd/bundle/` (`blocklist.cdb` + `users.cdb`; estää edelleen Pi-hole, `why` ja `inspect` lukevat pakettia) |
+| `bundle-compare [names-per-list]` | vertaa Pi-holen vastauksia CDB-päätökseen otosnimillä (oletus 150/lista + kaikki omat säännöt); erot ja virheet on selitettävä tai korjattava ennen kuin dnsdist siirtyy CDB:hen — lopetus 0 vain puhtaalla ajolla |
 
 ### Valvonta
 

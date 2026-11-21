@@ -294,3 +294,8 @@ export const currentCdb = (ctx: ServerContext, name: string): CdbImage => {
   }
   return openCdb(image);
 };
+
+// The live bundle's version for reports (bundle-compare header):
+// null when no MANIFEST exists — files may still be hand-seeded.
+export const currentBundleVersion = (ctx: ServerContext): number | null =>
+  readManifest(ctx.bundleDir)?.version ?? null;

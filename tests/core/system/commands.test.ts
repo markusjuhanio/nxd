@@ -119,6 +119,8 @@ SYSTEM
    download the blocklists to /var/lib/nxd/lists, then rebuild blocklist.cdb
  bundle-build
    rebuild the dnsdist cdb bundle (blocklist.cdb, users.cdb)
+ bundle-compare [names-per-list]
+   pihole vs cdb answers on sampled names; exit 1 on any difference
 `;
   assert.equal(LIST, expected);
 });
