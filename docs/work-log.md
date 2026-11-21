@@ -19,26 +19,28 @@
 - Verified: `openStore` drops legacy `profiles.ecs` (`core/store/db.ts` `pragma_table_info` + `ALTER TABLE`); migration test builds the verbatim pre-C2-2 DDL and asserts rows survive — file read + test.
 - Verified: `encodeUserRecord` writes `out[3] = 0`; `encoded[3] === 0` pinned in `tests/core/cdb/records.test.ts` — file read + test.
 - Verified: verify-changes round 6 clean (`.agents/reports/verification-findings.md`).
-- Unverified: runtime on mini — owner runs plan "Test it yourself" steps + `deploy`/`file-check accept`/`check`.
+- Verified: owner mini run — `deploy` → `deployed 2a9d054` (data-import link + 4 deleted files removed), `file-check accept` (320 entries), `check` flags only `services` (pihole-FTL DOWN, expected until C2-3); DoH/DoT/DNS/DNSSEC OK, 8 profiles listed from the store, Bundle v27.
+- Verified: owner mini run of all 11 plan "Test it yourself" steps — `commands`/`data-import` gone, `show-users`/`show-user`/`show-profile`/`add-profile` ECS-free, `inspect` has no `profile no`, `del-profile` prompt clean, stale `.lua` removed (`data/` = `safesearch.lua` + `profiles/` + `pihole-api.pass` C2-3 leftover), `file-check accept` 317 entries, `check` clean of `lua-drift`/`files` — `Bundle` v29 (add/del-profile republished live).
 
 **Execution Rules**: C2-3 (Pi-hole ops cleanup + owner uninstall) is out of scope — `checks/gravity.ts`, teleporter/backup/deploy Pi-hole paths, manifest entries stay. Rollback = `deploy` of the previous commit. No commit yet — message needs owner approval.
 
 **Current Status / TODOs**:
 - [x] Implementation + tests (570) + KIs + Finnish owner docs per plan docs list
 - [x] verify-changes clean (6 rounds; 22 low findings fixed)
-- [ ] Commit (message approval pending) + push
-- [ ] Deploy to mini + owner "Test it yourself" run
+- [x] Commit `2a9d054` pushed to `origin/main`
+- [x] Deployed `2a9d054` to mini — deploy + file-check + check pass
+- [x] Owner ran all 11 plan "Test it yourself" steps — pass
 
 **Blockers**: None
 
 **Files Modified**: ~110 files under `core/`, `commands/`, `server/links`, `tests/`, `docs/ki/`, `docs/manual/{01–06}`; deleted `commands/system/data-import.ts`, `core/pure/model.ts`, `core/store/{import,render}.ts` + their test files
 **Plan**: `.agents/plans/2026-11-21-c2-2-ecs-and-lua-out.md`
-**Git Context**: None — working tree only
+**Git Context**: `2a9d054` `remove the ecs scheme and generated lua pipeline` pushed to `origin/main`
 
 **Verification Status**: Verified - No Issues (verify-changes round 6 clean after 22 low findings fixed over rounds 1–5)
-**Pushed**: No
-**Deployed**: No — needs `deploy` on mini
-**Status**: In progress
+**Pushed**: Yes (`2a9d054`)
+**Deployed**: `2a9d054` on mini
+**Status**: In progress — owner-verified on mini; bookkeeping commit + finalize pending
 
 ## [2026-11-21 20:51] [nxd] [main] roadmap 2b stage C2-1 pihole code out — implemented
 
