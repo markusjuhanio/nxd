@@ -21,7 +21,7 @@
 - Verified: change review #4 `no findings` — `.agents/reports/verification-findings.md` (post-C1 fix: rounds found the checklist-line gap + stale cites, all fixed); earlier implementation review `.agents/reports/review-c1-dnsdist.md`.
 - Verified: owner mini runs — deploy of `2264719`, `ufw status`, `systemctl` states, `ss` listener table, dnsdist journal (`EACCES` on `bundle/current/*.cdb`), `ls -ld /var/lib/nxd` = `drwx------`.
 - Verified: owner mini runs — `dig @192.168.0.99` resolves NOERROR end-to-end (unbound + blocklist path live); `dig @127.0.0.1` timeout isolated to PROXY parsing of the `127.0.0.1` ACL source (tcpdump: query arrives, no reply; manual instance identical conf answered REFUSED).
-- Unverified: loopback `:53` after the `enableProxyProtocol=false` deploy — needs the owner to deploy and re-run the plan's DNS validation steps.
+- Verified: owner mini runs after deploying `0406c54` — `dig @127.0.0.1` UDP+TCP and `dig @192.168.0.99` all `NOERROR` with real answers; `check` green (DoH/DoT/DNS/ads/DNSSEC OK, bundle v13).
 
 **Execution Rules**: Pi-hole stays installed+stopped — C2 removal is a separate task; own allow > deny > blocklist order and SafeSearch-before-own-check preserved; rollback = stop dnsdist → start pihole-FTL → deploy old commit (`05-recovery.md`).
 
@@ -30,19 +30,19 @@
 - [x] KIs + owner docs + plan owner sections; `npm run check` green
 - [x] Review gate clean (4 rounds)
 - [x] Commit `2264719` pushed + deployed; owner steps 1–4 passed
-- [x] Post-deploy bugs fixed locally (dir mode `0711`, ufw ESTABLISHED order v4+v6, `enableProxyProtocol=false` on `:53` binds) + reviewed clean
-- [ ] Commit + push the proxy-protocol fix; owner deploys, re-runs dnsdist validation (dig `@127.0.0.1`, LAN/VPN DNS, `check`, bundle reload) then remaining plan steps
+- [x] Post-deploy bugs fixed (`0711`, ufw ESTABLISHED v4+v6, `enableProxyProtocol=false`), reviewed, committed `0406c54`, pushed, deployed — owner re-ran dig + `check`, all green
+- [x] Plan test steps verified on mini: blocked `0.0.0.0` on loopback/LAN/VPN, CNAME uncloak, SafeSearch spoof, `lists-update`→v14 + `bundle.version`, `debug-log` own-deny line, `usage` rows, `backup-infra`, `/var/lib/nxd-threats` tmpfiles dir
 
 **Blockers**: None
 
 **Files Modified**: `core/users/users-cdb.ts`, `core/dnsdist/{safesearch,stats}.ts`, `core/system/{bundle-build,safesearch-update}.ts`, `core/store/{db,publish}.ts`, `core/runtime/context.ts`, `core/checks/check.ts`, `core/{profiles,users}/lifecycle.ts`, `commands/{checks/check-all,system/bundle-build,system/data-import}.ts`, `server/dnsdist/dnsdist.conf`, `server/unbound/local-names.conf` (new), `server/{cron/nxd,manifest,system/tmpfiles-dnsdist-stats.conf,ufw/before.rules,ufw/before6.rules}`, `docs/ki/*`, `docs/manual/{01,02,03,05,06}`, `tests/*` (+2 new test files)
 **Plan**: `.agents/plans/2026-11-21-c1-dnsdist-switch.md`
-**Git Context**: `2264719` pushed to `origin/main` + deployed on mini; post-C1 fix uncommitted on top (10 files)
+**Git Context**: `0406c54` pushed to `origin/main` + deployed on mini
 
-**Verification Status**: Reviewed - no open findings (verify-changes clean on the proxy-protocol fix)
-**Pushed**: `2264719` yes; post-C1 fix no
-**Deployed**: `2264719` on mini; post-C1 fix no
-**Status**: In progress
+**Verification Status**: Reviewed - no open findings (verify-changes clean on the proxy-protocol fix); owner-verified on mini (loopback+LAN dig NOERROR, check green)
+**Pushed**: `2264719`, `818d6c4`, `0406c54` yes
+**Deployed**: `0406c54` on mini
+**Status**: Done — C1 switch live and verified; C1 validation window continues, Pi-hole stays installed until C2
 
 ## [2026-11-21 11:08] [nxd] [main] roadmap 2b bundle-compare — pre-stage-C gate
 
