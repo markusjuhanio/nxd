@@ -1,3 +1,48 @@
+## [2026-11-21 11:08] [nxd] [main] roadmap 2b bundle-compare — pre-stage-C gate
+
+**Objective & Rationale**: Roadmap 2b "Compare script (before stage C)": ask a sample of names from every list plus all own rules from Pi-hole directly and from the new CDB decision for each profile; every difference is explained or fixed before the stage-C switch. Plan `.agents/plans/2026-11-21-bundle-compare.md` — approved, r3 plan-review exists.
+
+**Implementation Plan Summary**:
+- New `bundle-compare [names-per-list]` command (default 150/list): deterministic stride sample per `lists` row via the generator's own `parseListLine` (now exported) + every `own_domains` name; each name probed as `<name>` and `nxdcmp.<name>`.
+- Pi-hole side = real `dig @127.0.0.1:53 +subnet=<ecs>/32` (32 in flight, dead-Pi-hole preflight); CDB side = `userRecordFor`+`domainDecision` on the live `current` bundle — only for profiles dnsdist would register (valid ECS + `path`/`sni`), others counted `refused`; missing `users.cdb` records counted and skipped.
+- Drift = `lists`/`own_domains` row-set diffs vs `readListsImport`/`readOwnImport` + their `skipped.noncanonical`/`invalid`; `0.0.0.0` answer = blocked (shared convention with `why`). Exit 1 on any differ/error/drift/missing record/missing list file. Read-only.
+- Registered in `server/links` + `commands` list + golden test; KIs (conventions, core/01, server/02+05+06) and Finnish owner manuals updated.
+
+**Walkthrough Summary**:
+- Implemented core + command + tests in one pass; `npm run check` green (657 tests).
+- Change review: 3 rounds, 4 low findings all fixed — `bundle:` version now read with the compared CDBs (mid-run publish cannot relabel), KI-05 bullet output wording corrected twice (invented `coverage` label, capped drift/error examples), Finnish `verdictit`/`numeroidaan` → `tulokset`/`lasketaan`.
+
+**Evidence**:
+- Verified: `npm run check` (tsc + eslint + prettier + 657 tests) green on the final tree — command output this session.
+- Verified: change review #3 `no findings` — `.agents/reports/verification-findings.md` (rounds 1–2 = 4 low findings, all fixed).
+- Verified: owner mini runs — `bundle-compare 20` twice + full `bundle-compare` (outputs pasted in session); manual `dig` probes against unbound/Pi-hole confirming each class.
+
+**Execution Rules**: read-only — no store/bundle/list/audit writes; a `differ`/`drift`/`error` line is a finding to explain or fix, not a tool bug; stage C waits for a clean (exit 0) run.
+
+**Current Status / TODOs**:
+- [x] Implementation, tests, KI + owner-doc updates
+- [x] `npm run check` green; change review clean (3 rounds)
+- [x] Commit `a0d12f9` + push
+- [x] Deploy to mini (`deploy status`: repo/deployed `a0d12f9`, `file-check accept` + `check` OK)
+- [x] Owner test step 1 `bundle-compare 20` — ran, exit 1 with findings (the gate working): ~100 `cats threat` diffs all on `nxd_public/ads`, ~40 `deny` diffs, `searx.netzspielplatz.de` blocked-by-Pi-hole-only, 32 SERVFAIL/timeout errors, drift 0
+- [x] Finding 1 fixed: owner decided `ads` profile = ads only (was identical to `default`) — `PROFILE_CATEGORY_SETS` `ads` → `{ads}`, fi-scam stale `ads` group dropped from KI-02 + manual — `57d28ec`, deployed, `bundle-build` v8, re-run differ 149→41 (review #5 clean)
+- [x] `deny` class explained via `own-domains-import`: Pi-hole group-scoped admin denies vs store `service` flattening. Owner chose service=all-profiles as intent (Pi-hole links left as-is — Pi-hole is temporary); manual updated
+- [x] iCloud class fixed: `mask.icloud.com`/`mask-h2.icloud.com` moved to `fi-kids.txt` (adult cat = kids-only, survives re-import) — `c8d7df3`; gravity domainlist rows 94/95 deleted, `own-domains-import apply` → service 14, bundle v11; diffs gone in compare
+- [x] CNAME-uncloak class confirmed by digs: `searx.netzspielplatz.de`→`j19.planetexpress.cc`, `nxdcmp.starten-terzor.wixstudio.com`→`username.wix.com`, both targets `0.0.0.0` in Pi-hole — Pi-hole blocks CNAME targets, CDB sees query name only. Owner decided stage C implements target checking (already in decision doc — shared-Lua `RecordsTypeCountRule` + `lookupSuffix`)
+- [x] SERVFAIL/exit-9 errors explained: unbound returns SERVFAIL directly (dead/DNSSEC-bogus upstream names); timeouts = load on the 32-way dig storm — environmental, identical post-switch
+- [x] Full `bundle-compare`: 30,208 pairs, differ 47 (25 accepted deny + ~22 CNAME-uncloak), errors 327, drift 0 — every difference explained → gate criterion met
+
+**Blockers**: None
+
+**Files Modified**: `core/system/bundle-compare.ts`, `commands/system/bundle-compare.ts`, `core/lists/{blocklist,sources}.ts`, `core/cdb/bundle.ts`, `core/system/commands.ts`, `server/links`, `server/lists/fi-kids.txt`, `tests/{core,commands}/system/bundle-compare.test.ts`, `tests/core/system/commands.test.ts`, `docs/ki/{conventions,core/01-shared-core,server/02,server/05,server/06}`, `docs/manual/{01,02}`
+**Plan**: `.agents/plans/2026-11-21-bundle-compare.md`
+**Git Context**: `a0d12f9` `add bundle-compare pihole-vs-cdb gate`, `57d28ec` `fix ads profile category set`, `c8d7df3` `move icloud relay block into fi-kids list` (all pushed); work-log entry rides the finalize commit
+
+**Verification Status**: Verified - No Issues (change review #3: no findings; rounds 1–2 = 4 low findings, all fixed; ads-fix review #5 clean; owner mini runs + manual digs confirm every remaining diff class)
+**Pushed**: Yes (a0d12f9, 57d28ec, c8d7df3)
+**Deployed**: Yes (a0d12f9, 57d28ec, c8d7df3 — owner `deploy` outputs; bundle v11 live)
+**Status**: Done
+
 ## [2026-11-21 09:56] [nxd] [main] roadmap 2b A5 why/inspect on CDB files — done
 
 **Objective & Rationale**: Roadmap 2b stage A task A5 of 5: `why` reads the generated CDB bundle (`users.cdb` + `blocklist.cdb`) instead of Pi-hole; new `inspect` shows one user's `users.cdb` record. Plan `.agents/plans/2026-11-21-a5-why-inspect.md` — approved by owner 2026-11-21. Pi-hole stays the live blocker; read-only change.
