@@ -1,3 +1,7 @@
+## [2026-11-21 23:33] [nxd] [main] roadmap 2b stage C2-3 Pi-hole ops cleanup — plan approved, not started
+
+Plan: `.agents/plans/2026-11-21-c2-3-ops-cleanup.md` — approved by owner 2026-11-21 (3 plan-review rounds, clean); implementation starts in a new session. Scope: gravity check, teleporter backup machinery + `TELEPORTER=` status/warn, Pi-hole in update-check/check/details, deploy `gravity`/`pihole-config` actions + settings validator, `server/pihole/settings` + manifest row, `bin.pihole`/`bin.piholeFtl`, `gravityDb`/`piholeVersions` context fields, `/etc/logrotate.d/pihole` file-check watch; `Lists` row re-sourced from the `lists` table; public-page Pi-hole credit dropped; owner deploys, confirms `check` green, then uninstalls Pi-hole on mini — the C1 rollback path ends.
+
 ## [2026-11-21 22:38] [nxd] [main] roadmap 2b stage C2-2 ECS + generated .lua machinery out — implemented
 
 **Objective & Rationale**: Roadmap 2b stage C2-2 — the last shadow-run layer out: the ECS addressing scheme and the generated `.lua` data files (`users.lua`, `limits.lua`, `debug.lua`) with their render/parse/publish/lua-drift machinery, plus the `data-import` command. SQLite stays the only authority, the CDB bundle the only publish path. Plan `.agents/plans/2026-11-21-c2-2-ecs-and-lua-out.md` — approved 2026-11-21 (plan review: 7 findings round 1 fixed, round 2 clean).
