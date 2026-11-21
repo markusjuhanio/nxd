@@ -9,8 +9,7 @@
 // inputs produce no version; a changed file takes the unchanged
 // siblings with it as hard links; only the newest three versions are
 // kept. A5's why/inspect read the live files through currentCdb; the
-// dnsdist stage consumes the bundle next; Pi-hole still does all
-// blocking.
+// dnsdist stage consumes the bundle and decides since C1.
 import { createHash, randomBytes } from 'node:crypto';
 import {
   existsSync,

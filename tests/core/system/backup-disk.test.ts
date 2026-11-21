@@ -13,7 +13,6 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { backupDisk } from '../../../core/system/backup-disk.ts';
-import { TELEPORTER_MISSING } from '../../../core/system/backup-infra.ts';
 import {
   bin,
   findHandler,
@@ -114,49 +113,6 @@ void test('backup-disk already mounted', async () => {
   );
 });
 
-void test('backup-disk teleporter-degraded run', async () => {
-  const { ctx } = makeCtx({}, NOW);
-  const infra = join(ctx.backupMountDir, 'infra');
-  mkdirSync(infra, { recursive: true });
-  mkdirSync(ctx.adminAuditDir, { recursive: true });
-  const newAge = join(infra, 'infra-backup-2026-11-13.tgz.age');
-  writeFileSync(newAge, 'NEWDATA');
-  const { calls, runner } = makeRunner({
-    [bin.df]: (argv) =>
-      argv.includes('--output=avail')
-        ? { stdout: ' Avail\n 9G\n' }
-        : { stdout: DF_TABLE },
-    [bin.find]: findHandler,
-    [bin.mountpoint]: () => ({ code: 0 }),
-    [process.execPath]: () => ({
-      code: 1,
-      stdout: `backup: ${newAge}\n${TELEPORTER_MISSING}\n`,
-    }),
-  });
-  ctx.runner = runner;
-  const r = await backupDisk(ctx);
-  // option b: the marker makes the run degraded, not failed — the
-  // post-steps still ran
-  assert.equal(r.kind, 'teleporter');
-  assert.deepEqual(r.child, { code: 1, signal: null });
-  assert.equal(r.childOutput, `backup: ${newAge}\n${TELEPORTER_MISSING}\n`);
-  assert.equal(r.dfLine, DF_LAST);
-  assert.equal(r.errLine, null);
-  assert.equal(
-    calls.some((c) => c.argv[0] === bin.rsync),
-    true,
-  );
-  assert.equal(
-    calls.some((c) => c.argv[0] === bin.find),
-    true,
-  );
-  assert.equal(
-    readFileSync(join(ctx.adminAuditDir, 'backup.status'), 'utf8'),
-    `TS=${Math.floor(NOW / 1000)}\nSIZE=7\nCOUNT=1\nFREE=9G\nTELEPORTER=missing\n`,
-  );
-  assert.deepEqual(calls.at(-1)?.argv, [bin.umount, ctx.backupMountDir]);
-});
-
 void test('backup-disk child failure still umounts', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { calls, runner } = makeRunner({
@@ -193,27 +149,6 @@ void test('backup-disk signalled child still umounts', async () => {
     false,
   );
   assert.deepEqual(calls.at(-1)?.argv, [bin.umount, ctx.backupMountDir]);
-});
-
-void test('backup-disk marker only counts on a failed child', async () => {
-  const { ctx } = makeCtx({}, NOW);
-  const infra = join(ctx.backupMountDir, 'infra');
-  mkdirSync(infra, { recursive: true });
-  mkdirSync(ctx.adminAuditDir, { recursive: true });
-  writeFileSync(join(infra, 'infra-backup-2026-11-13.tgz.age'), 'x');
-  const { runner } = makeRunner({
-    [bin.find]: findHandler,
-    [bin.mountpoint]: () => ({ code: 0 }),
-    // a clean child that happens to print the marker text is not degraded
-    [process.execPath]: () => ({ stdout: `${TELEPORTER_MISSING}\n` }),
-  });
-  ctx.runner = runner;
-  const r = await backupDisk(ctx);
-  assert.equal(r.kind, 'ok');
-  assert.equal(
-    readFileSync(join(ctx.adminAuditDir, 'backup.status'), 'utf8'),
-    `TS=${Math.floor(NOW / 1000)}\nSIZE=1\nCOUNT=1\nFREE=\n`,
-  );
 });
 
 void test('backup-disk empty infra dir', async () => {

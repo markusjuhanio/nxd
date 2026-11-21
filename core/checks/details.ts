@@ -11,7 +11,6 @@ import { dirname, join } from 'node:path';
 import type { RatelimitStats } from '../dnsdist/ratelimit.ts';
 import type { ServerContext } from '../runtime/context.ts';
 import type { FileCheckResult } from './files.ts';
-import type { GravityStatus } from './gravity.ts';
 import type { ListsStatus } from './lists.ts';
 
 import { readRatelimit } from '../dnsdist/ratelimit.ts';
@@ -22,7 +21,6 @@ import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { dohTokens, storeProfiles } from '../users/users.ts';
 import { checkFiles } from './files.ts';
-import { gravityStatus } from './gravity.ts';
 import { makeIpTagger } from './iptag.ts';
 import { listsStatus } from './lists.ts';
 import {
@@ -84,7 +82,6 @@ export interface DetailsData {
   backup: {
     count: string;
     free: string;
-    teleporterMissing: boolean;
     ts: number;
   } | null;
   cert: { dot: number | null; main: number | null };
@@ -101,12 +98,11 @@ export interface DetailsData {
   dot: { accepted: IpRow[]; blocked: number; conns: number; open: number };
   dropped: { fields: string[]; n: number }[]; // top3 SRC/PROTO/DPT tuples
   files: FileCheckResult;
-  gravity: GravityStatus;
   hostname: string;
   limits: RatelimitStats;
   lists: ListsStatus | null;
   lvl: 'BAD' | 'IDLE' | 'OK' | 'WARN';
-  manualBackup: { teleporterMissing: boolean; ts: number } | null;
+  manualBackup: { ts: number } | null;
   mem: { swapMb: number | null; totalMb: number; usedMb: number };
   nowMs: number;
   other: {
@@ -287,7 +283,6 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   const bk = backupStatus(ctx);
   const mbk = manualBackupStatus(ctx);
   const wcrt = firstWildcardCrt(ctx);
-  const gravity = await gravityStatus(ctx, nowSec);
   // the same fetcher status check's `Lists` row shows (roadmap 2b A3)
   const lists = listsStatus(ctx, nowSec);
 
@@ -343,7 +338,6 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
     },
     dropped: drop.map(({ n, v }) => ({ fields: v.split(/\s+/), n })),
     files,
-    gravity,
     hostname: hostname(),
     limits: rl,
     lists,

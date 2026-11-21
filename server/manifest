@@ -1,4 +1,4 @@
-# repo|server|owner:group|mode|after (none, daemon-reload, ufw-reload, reload:svc, restart:svc, gravity, pihole-config, apt-install:pkg)
+# repo|server|owner:group|mode|after (none, daemon-reload, ufw-reload, reload:svc, restart:svc, apt-install:pkg)
 # dir entries mirror the repo tree: files that left the repo are deleted on the server, each backed up under /var/lib/nxd-deploy/prev first (deploy.ts, S11)
 commands/|/opt/nxd/commands/|root:root|dir|none
 core/|/opt/nxd/core/|root:root|dir|none
@@ -33,7 +33,6 @@ server/public/public-page.template.html|/opt/nxd/dns/public/public-page.template
 server/lists/|/opt/nxd/dns/lists/|root:root|dir|none
 server/systemd/caddy.service.d/admin.conf|/etc/systemd/system/caddy.service.d/admin.conf|root:root|644|daemon-reload
 server/unbound/performance.conf|/etc/unbound/unbound.conf.d/performance.conf|root:root|644|restart:unbound
-server/pihole/settings|/opt/nxd/dns/pihole/settings|root:root|644|pihole-config
 server/apt/dnsdist-21.list|/etc/apt/sources.list.d/dnsdist-21.list|root:root|644|none
 server/apt/dnsdist-21.pref|/etc/apt/preferences.d/dnsdist-21|root:root|644|none
 server/apt/52unattended-dnsdist|/etc/apt/apt.conf.d/52unattended-dnsdist|root:root|644|none

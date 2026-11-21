@@ -1,15 +1,11 @@
 // backup-infra.ts — port of backup-infra.sh: collect system state and a
-// fixed file list into a workdir (state/* + files.tgz + the pihole
-// teleporter zip), then encrypt the workdir into a tarball. `auto`
-// (spawned by backup-disk.ts) age-encrypts to
+// fixed file list into a workdir (state/* + files.tgz), then encrypt
+// the workdir into a tarball. `auto` (spawned by backup-disk.ts)
+// age-encrypts to
 // <backupMountDir>/infra/infra-backup-<D>.tgz.age; `manual`
 // gpg-encrypts to <backupOutDir>/infra-backup-<D>.tgz.gpg — the
 // passphrase is asked at gpg's own /dev/tty prompt while stdin carries
 // the tar stream — and records manual-backup.status for `check`.
-// A failed teleporter export no longer hides: the run returns
-// teleporterMissing, the command prints the marker backup-disk reads
-// back, and a manual run records TELEPORTER=missing in
-// manual-backup.status (decision 2026-11-17 option b).
 import {
   existsSync,
   mkdirSync,
@@ -30,16 +26,6 @@ import { atomicWrite } from '../runtime/fsx.ts';
 import { trapSignals } from '../runtime/signals.ts';
 import { snapshotStore } from '../store/db.ts';
 
-// The stdout marker line commands/system/backup-infra.ts prints in `auto`
-// mode when the teleporter export failed; core/system/backup-disk.ts reads
-// it back from the child's stdout (Repo checklist coupling).
-export const TELEPORTER_MISSING = 'teleporter: missing';
-
-export interface BackupInfraResult {
-  out: string; // the written archive path — the command's `backup:` line
-  teleporterMissing: boolean;
-}
-
 // backup-infra.sh:23-31 — the backup path table, verbatim order
 const LIST_PATHS = [
   'etc/caddy',
@@ -49,7 +35,6 @@ const LIST_PATHS = [
   'etc/unbound',
   'etc/wireguard',
   'etc/pivpn',
-  'etc/pihole',
   'etc/dnsmasq.d',
   'etc/ufw',
   'etc/rsyslog.d/00-nxd.conf',
@@ -69,7 +54,6 @@ const LIST_PATHS = [
   'etc/default/ufw',
   'etc/default/grub',
   'etc/modprobe.d',
-  'etc/logrotate.d/pihole',
   'etc/logrotate.d/admin-audit',
   'etc/tmpfiles.d/dnsdist-stats.conf',
   'etc/sudoers.d/10-timeout',
@@ -95,12 +79,7 @@ const LIST_PATHS = [
 ];
 
 // backup-infra.sh:35-36 — the tar excludes, verbatim order
-const EXCLUDES = [
-  '--exclude=etc/pihole/pihole-FTL.db*',
-  '--exclude=etc/pihole/gravity*.db',
-  '--exclude=etc/pihole/listsCache',
-  '--exclude=usr/local/bin/dnsproxy',
-];
+const EXCLUDES = ['--exclude=usr/local/bin/dnsproxy'];
 
 // backup-infra.sh:32 — `[ -e "/$p" ] && LIST="$LIST $p"` (bash -e
 // follows symlinks; existsSync does too)
@@ -116,12 +95,10 @@ const head1 = (s: string): string => {
 
 // backup-infra.sh:9-20 — the state/* writers in bash order. dir is the
 // mktemp workdir (bash cd'd into it); state/ is created inside it.
-// Returns the teleporter flag — the command turns it into the stderr line
-// backup-infra.sh:20 printed here.
 export const collectState = async (
   ctx: ServerContext,
   dir: string,
-): Promise<boolean> => {
+): Promise<void> => {
   const stateDir = join(dir, 'state');
   mkdirSync(stateDir, { recursive: true });
   // `cmd > state/<name> [2>/dev/null] [|| true]`: stdout lands in the
@@ -181,23 +158,13 @@ export const collectState = async (
     (await v([bin.uname, '-a'])) +
     (await v([bin.caddy, 'version'])) +
     head1(await v([bin.dnsdist, '--version'])) +
-    (await ub()) +
-    (await v([bin.pihole, '-v']));
+    (await ub());
   writeFileSync(join(stateDir, 'versions.txt'), versions);
-  // backup-infra.sh:20 — the teleporter zip lands in the workdir
-  const tel = await run([bin.piholeFtl, '--teleporter'], {
-    allowFail: true,
-    cwd: dir,
-    runner: ctx.runner,
-    stderr: 'ignore',
-    stdout: 'ignore',
-  });
-  return tel.code !== 0;
 };
 
 // Roadmap 2b1 — a consistent node:sqlite snapshot of the store lands in
-// state/ next to the .lua files. Degrades like the teleporter: the note
-// records snapshot/absent/failed and the backup continues either way.
+// state/ next to the .lua files. Degrades on its own: the note records
+// snapshot/absent/failed and the backup continues either way.
 export const snapshotDataDb = async (
   ctx: ServerContext,
   stateDir: string,
@@ -222,8 +189,7 @@ export const snapshotDataDb = async (
 export const backupInfra = async (
   ctx: ServerContext,
   mode: 'auto' | 'manual',
-  opts: { onTeleporterMissing?: () => void } = {},
-): Promise<BackupInfraResult> => {
+): Promise<string> => {
   const nowMs = ctx.nowMs ?? Date.now();
   const d = localYmd(nowMs);
   const w = mkdtempSync(join(tmpdir(), 'backup-infra-'));
@@ -232,13 +198,7 @@ export const backupInfra = async (
   };
   const unhook = trapSignals(cleanup);
   try {
-    const teleporterMissing = await collectState(ctx, w);
-    // backup-infra.sh:20's stderr line fired here, before the mount and
-    // encrypt steps — the hook keeps that timing so a later throw still
-    // leaves the diagnostic in the run's journal
-    if (teleporterMissing) {
-      opts.onTeleporterMissing?.();
-    }
+    await collectState(ctx, w);
     await snapshotDataDb(ctx, join(w, 'state'));
     const list = infraList(ctx.backupRoot);
     // backup-infra.sh:34-37
@@ -281,7 +241,7 @@ export const backupInfra = async (
           runner: ctx.runner,
         },
       );
-      return { out, teleporterMissing };
+      return out;
     }
     // backup-infra.sh:44-48 — the manual gpg path
     const out = join(ctx.backupOutDir, `infra-backup-${d}.tgz.gpg`);
@@ -309,10 +269,10 @@ export const backupInfra = async (
     await run([bin.chown, 'markus:', out], { runner: ctx.runner });
     atomicWrite(
       join(ctx.adminAuditDir, 'manual-backup.status'),
-      `TS=${Math.floor(nowMs / 1000)}\n${teleporterMissing ? 'TELEPORTER=missing\n' : ''}`,
+      `TS=${Math.floor(nowMs / 1000)}\n`,
       0o644,
     );
-    return { out, teleporterMissing };
+    return out;
   } finally {
     unhook();
     cleanup();

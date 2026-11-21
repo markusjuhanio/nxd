@@ -1,5 +1,5 @@
 // core/runtime/bin.ts — absolute paths of external programs (ts-core Q11: no
-// PATH lookups, argv arrays only). /usr/bin/{pihole-FTL,journalctl,grep,
+// PATH lookups, argv arrays only). /usr/bin/{journalctl,grep,
 // tail,sudo} verified on mini 2026-11-14 via `command -v`; caddy is the
 // update-caddy.sh:30 install target; find/xargs/sha256sum/awk are the
 // file-check.sh:10-12,27 pipeline tools (findutils/coreutils, merged /usr);
@@ -10,8 +10,6 @@
 // restart (owner `command -v` 2026-11-15, all /usr/bin/*);
 // openssl is the update-profile.sh:72,83 sign + cert-date probe
 // (owner `command -v` 2026-11-15, /usr/bin/openssl);
-// pihole is the reloadlists/gravity CLI at /usr/local/bin/pihole — the
-// path server/cron/nxd:8 already runs daily on mini (/usr/local/bin/pihole -g);
 // cp/xcaddy are the update-caddy.sh:28 backup copy and :10 build tool
 // (owner `command -v` 2026-11-15: /usr/bin/cp, /home/markus/go/bin/xcaddy);
 // dnsdist is the rate-limit.sh:52 --check-config binary (owner
@@ -56,8 +54,6 @@ export const bin = {
   mountpoint: '/usr/bin/mountpoint',
   nmcli: '/usr/bin/nmcli',
   openssl: '/usr/bin/openssl',
-  pihole: '/usr/local/bin/pihole',
-  piholeFtl: '/usr/bin/pihole-FTL',
   ping: '/usr/bin/ping',
   ps: '/usr/bin/ps',
   rsync: '/usr/bin/rsync',

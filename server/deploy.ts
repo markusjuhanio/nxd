@@ -221,27 +221,6 @@ const staleLinkList = (
   return stale.sort();
 };
 
-// deploy.sh:121-123 — grep -vE '^(#|$)' + `read k v`: k is the first
-// field, v the rest of the line with trailing IFS stripped.
-const piholeSettings = (ctx: ServerContext): [string, string][] => {
-  const text = readIfExists(`${ctx.repoDir}/server/pihole/settings`);
-  if (text === null) {
-    return [];
-  }
-  const rows: [string, string][] = [];
-  for (const line of text.split('\n')) {
-    if (line === '' || line.startsWith('#')) {
-      continue;
-    }
-    const m = /^[ \t]*(\S+)(?:[ \t]+(.*))?$/.exec(line);
-    if (m !== null) {
-      const [, k, v = ''] = m;
-      rows.push([k, v.replace(/[ \t]+$/, '')]);
-    }
-  }
-  return rows;
-};
-
 // deploy.sh:70-79 — grep -vnE '<re>' | head -n 3, emitted as '<lineno>:<line>'.
 const badLines = (text: string, re: RegExp): string[] => {
   const lines = text.split('\n');
@@ -511,7 +490,6 @@ export const main = async (
     }
     const LIST_RE =
       /^(!.*|\|\|[a-z0-9-]+(\.[a-z0-9-]+)+\^|[a-z0-9-]+(\.[a-z0-9-]+)+)?$/;
-    const SETTINGS_RE = /^(#.*|[A-Za-z0-9_.]+ [^ ]+)?$/;
     const listsDir = `${ctx.repoDir}/server/lists`;
     if (existsSync(listsDir)) {
       for (const name of readdirSync(listsDir).sort()) {
@@ -531,18 +509,6 @@ export const main = async (
         }
       }
     }
-    const settingsPath = `${ctx.repoDir}/server/pihole/settings`;
-    if (existsSync(settingsPath)) {
-      const bad = badLines(readFileSync(settingsPath, 'utf8'), SETTINGS_RE);
-      if (bad.length > 0) {
-        io.out.write('invalid line in server/pihole/settings:\n');
-        for (const b of bad) {
-          io.out.write(`${b}\n`);
-        }
-        return 1;
-      }
-    }
-
     // deploy.sh:80 — fresh prev snapshot.
     rmSync(prevDir, { force: true, recursive: true });
     mkdirSync(prevDir);
@@ -699,27 +665,6 @@ export const main = async (
           runner: ctx.runner,
           stdout: 'inherit',
         });
-      } else if (x === 'gravity') {
-        const r = await run([bin.pihole, '-g'], {
-          allowFail: true,
-          runner: ctx.runner,
-          stdout: 'ignore',
-        });
-        if (r.code !== 0) {
-          io.out.write('gravity update failed\n');
-        }
-      } else if (x === 'pihole-config') {
-        for (const [k, v] of piholeSettings(ctx)) {
-          const r = await run([bin.piholeFtl, '--config', k, v], {
-            allowFail: true,
-            runner: ctx.runner,
-            stderr: 'ignore',
-            stdout: 'ignore',
-          });
-          if (r.code !== 0) {
-            io.out.write(`pihole setting failed: ${k}\n`);
-          }
-        }
       } else if (x === 'ufw-reload') {
         const r = await run([bin.ufw, 'reload'], {
           allowFail: true,

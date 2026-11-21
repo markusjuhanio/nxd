@@ -1,6 +1,6 @@
-// update-check.ts — daily Caddy/Pi-hole version check (ports
-// update-check.sh): compares installed versions with the latest releases
-// and writes /var/lib/nxd-updates/status for check:
+// update-check.ts — daily Caddy version check (ports
+// update-check.sh): compares the installed version with the latest
+// release and writes /var/lib/nxd-updates/status for check:
 // TS=<epoch>  UPD=<what has a newer version>  ERR=<what could not be checked>
 import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,9 +8,8 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { bin } from '../runtime/bin.ts';
-import { sedValues } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
-import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
+import { atomicWrite } from '../runtime/fsx.ts';
 
 const GITHUB_LATEST =
   'https://api.github.com/repos/caddyserver/caddy/releases/latest';
@@ -82,22 +81,6 @@ export const checkUpdates = async (ctx: ServerContext): Promise<number> => {
     }
   } else {
     errs.push('caddy');
-  }
-
-  // update-check.sh:14-17 — Pi-hole's own updater keeps installed and
-  // latest versions in /etc/pihole/versions
-  const vtext = readIfExists(ctx.piholeVersions) ?? '';
-  for (const p of ['CORE', 'WEB', 'FTL'] as const) {
-    const c = sedValues(vtext, `${p}_VERSION`);
-    const g = sedValues(vtext, `GITHUB_${p}_VERSION`);
-    const name = `pihole-${p.toLowerCase()}`;
-    if (c !== '' && g !== '') {
-      if (c !== g) {
-        upd.push(`${name} ${c}->${g}`);
-      }
-    } else {
-      errs.push(name);
-    }
   }
 
   // update-check.sh:19-21 — mktemp + chmod 644 + mv

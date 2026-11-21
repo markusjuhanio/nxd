@@ -156,7 +156,6 @@ const fixture = (): Fixture => {
   const sbinDir = ctx.sbinDir;
   mkdirSync(join(repo, 'commands'), { recursive: true });
   mkdirSync(join(repo, 'server', 'lists'), { recursive: true });
-  mkdirSync(join(repo, 'server', 'pihole'), { recursive: true });
   mkdirSync(join(repo, 'core'), { recursive: true });
   mkdirSync(join(srv, 'core'), { recursive: true });
   mkdirSync(join(srv, 'commands'), { recursive: true });
@@ -231,8 +230,6 @@ const fixture = (): Fixture => {
         };
       }
     },
-    [bin.pihole]: () => ({}),
-    [bin.piholeFtl]: () => ({}),
     [bin.rsync]: (argv) => {
       if (argv.includes('--dry-run')) {
         return { stdout: sim.dryOut[argv.at(-1) ?? ''] ?? '' };
@@ -700,23 +697,6 @@ void test('invalid list line aborts deploy', async () => {
   );
 });
 
-void test('invalid pihole settings line aborts deploy', async () => {
-  const f = fixture();
-  writeFileSync(
-    join(f.repo, 'server', 'pihole', 'settings'),
-    'dns.blockingmode IP\nbad line here\n',
-  );
-  writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
-  const r = await runDeploy(f, ['apply']);
-  assert.equal(r.code, 1);
-  // 4ab37d6:dns/deploy.sh:77-78
-  assert.ok(
-    r.out.includes(
-      'invalid line in server/pihole/settings:\n2:bad line here\n',
-    ),
-  );
-});
-
 void test('apt-install action runs update then install', async () => {
   const f = fixture();
   writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
@@ -750,48 +730,6 @@ void test('apt failure prints the rerun hint and aborts', async () => {
     ),
   );
   assert.equal(existsSync(lastPath(f)), false);
-});
-
-void test('gravity failure warns but deploy continues', async () => {
-  const f = fixture();
-  writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
-  writeFileSync(
-    join(f.repo, 'server', 'manifest'),
-    manifestText(f.srv, 'gravity'),
-  );
-  f.handlers[bin.pihole] = () => ({ code: 1 });
-  const r = await runDeploy(f, ['apply']);
-  assert.equal(r.code, 0);
-  // 4ab37d6:dns/deploy.sh:120,137 — the || echo keeps the deploy going
-  assert.ok(r.out.includes('gravity update failed\n'));
-  assert.ok(
-    r.out.includes('deployed abc1234. run file-check accept, then check\n'),
-  );
-});
-
-void test('pihole-config applies each settings line', async () => {
-  const f = fixture();
-  writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
-  writeFileSync(
-    join(f.repo, 'server', 'pihole', 'settings'),
-    'dns.blockingmode IP\ndns.revServers 1.1.1.1\n',
-  );
-  writeFileSync(
-    join(f.repo, 'server', 'manifest'),
-    manifestText(f.srv, 'pihole-config'),
-  );
-  const r = await runDeploy(f, ['apply']);
-  assert.equal(r.code, 0);
-  // 4ab37d6:dns/deploy.sh:121-123 — grep-skipped lines, read k v fields
-  assert.deepEqual(
-    f.calls
-      .filter((c) => c.argv[0] === bin.piholeFtl)
-      .map((c) => c.argv.slice(1)),
-    [
-      ['--config', 'dns.blockingmode', 'IP'],
-      ['--config', 'dns.revServers', '1.1.1.1'],
-    ],
-  );
 });
 
 void test('ufw-reload failure restores prev, retries, aborts', async () => {

@@ -57,7 +57,7 @@ Storage note (roadmap item 2, 2026-11): the business data lives in the root-only
 | **Mobileconfig URL** | `/p-<16 hex>/nxd_doh.mobileconfig` | Download URL for iOS mobile config profile. |
 | **`u/` alias** | `u/<user>/<profile>` | users.cdb lookup key for the plain-DNS binds (stage C1) — `dnsdist.conf` `BINDS` maps a source range to the alias. |
 | **Virtual ECS Address** | `10.X.Y.Z` (historical, deleted C2-2) | Synthetic loopback client IP dnsdist used to inject into EDNS Option 8 — wire injection ended at C1; the addressing scheme left with C2-2. |
-| **Pi-hole Client** | Entry in `gravity.db` (historical) | Bound the ECS IP to group/telemetry pre-C1; the rows still exist while Pi-hole is stopped. |
+| **Pi-hole Client** | Entry in `gravity.db` (removed with Pi-hole at C2-3) | Bound the ECS IP to group/telemetry pre-C1; the rows went away with the uninstall. |
 | **iOS Profile UUID** | `data/profiles/<user>-<profile>.uuid` | Stable UUID ensuring device profile overwrites. |
 | **PayloadScope** | `System` (macOS 26+) | Required for macOS 26+ to accept DNS profiles; enforces system-wide DNS settings. |
 | **AllowFailover** | `kids` key left out, others true (in `DNSSettings`) | iOS/macOS 26+: when the server is unreachable the device may use the network's DNS (no filtering). Off for kids: the key is omitted, because an explicit `false` showed "yes" in iOS 26 settings while a missing key showed "no" (checked on a device 2026-11-06). Older versions ignore it; takes effect on reinstall (`commands/users/update-profile.ts`). |
@@ -81,11 +81,11 @@ Storage note (roadmap item 2, 2026-11): the business data lives in the root-only
 | `kids` | `kids` | all eight | All `default` protections + adult/NSFW, gambling, piracy, VPN/proxy bypasses, SafeSearch enforcement, iCloud Private Relay (`mask.icloud.com`, `mask-h2.icloud.com`). |
 | `none` | `none` | — (empty) | Clean resolver bypass; no blocklists applied (diagnostics/raw access). |
 
-The name is free-form (`validName`): `add-profile` maps any name outside the five above to group `none` — an unfiltered profile (`core/profiles/lifecycle.ts`). Since C1 the bundle decides: the Pi-hole group column is what the same set used to map to (kept for rollback).
+The name is free-form (`validName`): `add-profile` maps any name outside the five above to group `none` — an unfiltered profile (`core/profiles/lifecycle.ts`). Since C1 the bundle decides: the Pi-hole group column is what the same set used to map to (historical).
 
 ## 4. Blocklist Feed Matrix
 
-Synchronization via cron: `lists-update` downloads the urls to `/var/lib/nxd/lists/` four times daily at 05:50, 11:50, 17:50 and 23:50 (`/etc/cron.d/nxd`) and rebuilds `blocklist.cdb`; Pi-hole's own `pihole -g` sync is gone since C1 (it would only fail against a stopped FTL — a rollback re-deploys the line).
+Synchronization via cron: `lists-update` downloads the urls to `/var/lib/nxd/lists/` four times daily at 05:50, 11:50, 17:50 and 23:50 (`/etc/cron.d/nxd`) and rebuilds `blocklist.cdb`; Pi-hole's own `pihole -g` sync is gone since C1 (it died with the stopped FTL; Pi-hole itself was uninstalled at C2-3).
 
 | Feed Name | Target Category | `lists` category | Groups Assigned | License |
 | --- | --- | --- | --- | --- |

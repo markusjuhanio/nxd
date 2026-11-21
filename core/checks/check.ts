@@ -1,7 +1,7 @@
 // core/checks/check.ts — the fast health overview (ports check-all.sh, no
 // set -e): services, cert, DoH/DoT/DNS/DNSSEC probes, the 24 h network
-// numbers, machine gauges, admin status files, gravity age, update
-// snapshot and the warn list. getCheck returns all of it typed; the
+// numbers, machine gauges, admin status files, update snapshot and the
+// warn list. getCheck returns all of it typed; the
 // command renders the report (check-all.sh:129-169) verbatim. The Updates
 // row differs on purpose (S8): a stale or missing snapshot is refreshed
 // through checkUpdates before the display logic runs.
@@ -12,7 +12,6 @@ import { join } from 'node:path';
 import type { RatelimitStats } from '../dnsdist/ratelimit.ts';
 import type { ServerContext } from '../runtime/context.ts';
 import type { FileCheckResult } from './files.ts';
-import type { GravityStatus } from './gravity.ts';
 import type { ListsStatus } from './lists.ts';
 import type { DnsProbes, UpdatesStatus } from './probes.ts';
 
@@ -28,7 +27,6 @@ import { readIfExists } from '../runtime/fsx.ts';
 import { checkUpdates } from '../system/update-check.ts';
 import { dohTokens, firstDohPath, storeProfiles } from '../users/users.ts';
 import { checkFiles } from './files.ts';
-import { gravityStatus } from './gravity.ts';
 import { listsStatus } from './lists.ts';
 import {
   cpuIdlePct,
@@ -79,8 +77,11 @@ export const machineWarns = new Set([
   'reboot',
 ]);
 
+// check-all.sh:9-13 — the watched services (pihole-FTL gone at C2-3)
+export const CHECK_SERVICES = ['caddy', 'dnsdist', 'unbound'] as const;
+
 export interface CheckData {
-  backup: { count: string; teleporterMissing: boolean; ts: number } | null;
+  backup: { count: string; ts: number } | null;
   // stage C1 — dnsdist's loaded bundle version vs the on-disk `current`
   bundle: { current: number | null; loaded: number | null };
   cert: { dotDays: number | null; dotSame: boolean; mainDays: number };
@@ -93,14 +94,13 @@ export interface CheckData {
   dotOk: boolean;
   dropped: number;
   files: FileCheckResult;
-  gravity: GravityStatus;
   hostname: string;
   idle: string;
   limits: RatelimitStats;
   listening: string;
   lists: ListsStatus | null;
   load: { l1: string; l15: string; l5: string };
-  manualBackup: { teleporterMissing: boolean; ts: number } | null;
+  manualBackup: { ts: number } | null;
   mem: {
     availMb: number | null;
     swapMb: number | null;
@@ -140,9 +140,9 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   const selfPids = ownPidChain();
   const warn: string[] = [];
 
-  // check-all.sh:9-13 — the four services
+  // check-all.sh:9-13 — the services
   const servicesDown: string[] = [];
-  for (const s of ['caddy', 'dnsdist', 'unbound', 'pihole-FTL'] as const) {
+  for (const s of CHECK_SERVICES) {
     const r = await run([bin.systemctl, 'is-active', s], {
       allowFail: true,
       runner: ctx.runner,
@@ -325,13 +325,10 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   }
 
   // check-extra.inc:19-27 — the update snapshot; S8 addition: refresh it
-  // when /etc/pihole/versions or the caddy binary is newer than its TS=
-  // (or the file is missing), then read the fresh one.
+  // when the caddy binary is newer than its TS= (or the file is
+  // missing), then read the fresh one.
   let st = updatesStatus(ctx);
-  const newestInput = Math.max(
-    mtimeSec(ctx.piholeVersions),
-    mtimeSec(bin.caddy),
-  );
+  const newestInput = mtimeSec(bin.caddy);
   if (st === null || st.ts === null || newestInput > st.ts) {
     try {
       await checkUpdates(ctx);
@@ -416,13 +413,8 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   } else if (nowSec - mbk.ts > 14 * 86400) {
     warn.push('manual-backup');
   }
-  // decision 2026-11-17 option b: a backup that finished without its
-  // teleporter export records TELEPORTER=missing in the status file
-  if (bk?.teleporterMissing === true || mbk?.teleporterMissing === true) {
-    warn.push('teleporter');
-  }
   // the Admin log row probes the rsyslog daemon — same is-active probe
-  // as the four services above
+  // as the CHECK_SERVICES probes above
   const rsyslog = (
     await run([bin.systemctl, 'is-active', 'rsyslog'], {
       allowFail: true,
@@ -433,16 +425,11 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('admin-log');
   }
 
-  // check-all.sh:113-114 — gravity age; roadmap 2b A3 adds the
-  // fetcher status: a failed download, a stale list or an empty
-  // table trips the same 'lists' warn (a missing store reads null —
-  // no suffix, gravity decides alone)
-  const gravity = await gravityStatus(ctx, nowSec);
+  // check-all.sh:113-114 — the lists fetcher status: a failed
+  // download, a stale list or an empty table trips the 'lists' warn
+  // (a missing store reads null — the row renders 'unknown')
   const lists = listsStatus(ctx, nowSec);
-  if (
-    gravity.late ||
-    (lists !== null && (lists.bad > 0 || lists.total === 0))
-  ) {
+  if (lists === null || lists.bad > 0 || lists.total === 0) {
     warn.push('lists');
   }
 
@@ -498,7 +485,6 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     dotOk,
     dropped,
     files,
-    gravity,
     hostname: hostname(),
     idle,
     limits: readRatelimit(ctx),

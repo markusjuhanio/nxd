@@ -3,7 +3,7 @@
 // command owns the usage/arg parsing and renders the outcome.
 // mac-side only: .gpg decrypts via gpg's own passphrase prompt, .age
 // needs --key. The check items never carry file contents or secrets,
-// and the temp copy is deleted. gpg/age/tar/unzip are bare names
+// and the temp copy is deleted. gpg/age/tar are bare names
 // resolved via PATH (Homebrew prefixes) — the deliberate exception to
 // the bin.ts absolute-path convention; the deployed copy on mini is
 // inert.
@@ -22,7 +22,6 @@ import { DatabaseSync } from 'node:sqlite';
 import type { ServerContext } from '../runtime/context.ts';
 import type { Runner } from '../runtime/exec.ts';
 
-import { cmpStr } from '../pure/format.ts';
 import { run } from '../runtime/exec.ts';
 import { isFile } from '../runtime/fsx.ts';
 import { trapSignals } from '../runtime/signals.ts';
@@ -139,22 +138,6 @@ export const checkRestoreTree = async (
     bad('files.tgz', 'manual/05-recovery.md:40');
   }
 
-  // restore-test.sh:55-61 — the first zip must test clean
-  const zips = readdirSync(root)
-    .filter((n) => n.endsWith('.zip'))
-    .sort(cmpStr);
-  let zipOk = false;
-  if (zips.length > 0) {
-    const r = await run(['unzip', '-t', join(root, zips[0] ?? '')], silent);
-    zipOk = r.code === 0;
-    if (zipOk) {
-      ok(`teleporter zip (${zips.length} found)`);
-    }
-  }
-  if (!zipOk) {
-    bad('teleporter zip', '04-operations-and-deploy.md:139');
-  }
-
   // restore-test.sh:64-66 — extract files.tgz for the path checks
   if (isFile(filesTgz)) {
     await run(['tar', 'xzf', filesTgz, '-C', rootfs], silent);
@@ -219,10 +202,9 @@ export const checkRestoreTree = async (
   needFile(
     'opt/nxd/dns/backup-recipient.txt',
     'opt/nxd/dns/backup-recipient.txt',
-    'core/system/backup-infra.ts:249',
+    'core/system/backup-infra.ts:235',
   );
   needFile('etc/caddy/Caddyfile', 'etc/caddy/Caddyfile', 'deploy.ts:625');
-  needDir('etc/pihole/', 'etc/pihole', 'manual/05-recovery.md:63');
   needFile(
     'etc/dnsdist/dnsdist.conf',
     'etc/dnsdist/dnsdist.conf',
@@ -276,22 +258,22 @@ export const checkRestoreTree = async (
   infoOuter(
     'state/packages.txt',
     'state/packages.txt',
-    'rebuild reference, core/system/backup-infra.ts:144',
+    'rebuild reference, core/system/backup-infra.ts:122',
   );
   infoOuter(
     'state/versions.txt',
     'state/versions.txt',
-    'rebuild reference, core/system/backup-infra.ts:185',
+    'rebuild reference, core/system/backup-infra.ts:162',
   );
   infoOuter(
     'state/hostname.txt',
     'state/hostname.txt',
-    'rebuild reference, core/system/backup-infra.ts:157',
+    'rebuild reference, core/system/backup-infra.ts:135',
   );
   infoOuter(
     'state/ufw.txt',
     'state/ufw.txt',
-    'rebuild reference, core/system/backup-infra.ts:141',
+    'rebuild reference, core/system/backup-infra.ts:119',
   );
   infoPath(
     'etc/ssh/',

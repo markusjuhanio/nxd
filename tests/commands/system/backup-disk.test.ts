@@ -10,7 +10,6 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/system/backup-disk.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { TELEPORTER_MISSING } from '../../../core/system/backup-infra.ts';
 import {
   bin,
   errText,
@@ -67,31 +66,6 @@ void test('backup-disk child failure forwards output, exits child code', async (
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 7);
   assert.equal(outText(out), 'partial\n');
-});
-
-void test('backup-disk teleporter-degraded run, exits child code', async () => {
-  const { age, ctx } = seedCtx();
-  const { runner } = makeRunner({
-    [bin.df]: (argv) =>
-      argv.includes('--output=avail')
-        ? { stdout: ' Avail\n 9G\n' }
-        : { stdout: DF_TABLE },
-    [bin.find]: findHandler,
-    [bin.mountpoint]: () => ({ code: 0 }),
-    [process.execPath]: () => ({
-      code: 1,
-      stdout: `backup: ${age}\n${TELEPORTER_MISSING}\n`,
-    }),
-  });
-  ctx.runner = runner;
-  const { err, io, out } = makeIo();
-  // option b: the run finishes its post-steps, then exits the child's 1
-  assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(
-    outText(out),
-    `backup: ${age}\n${TELEPORTER_MISSING}\n${DF_LAST}\n`,
-  );
-  assert.equal(errText(err), '');
 });
 
 void test('backup-disk signalled child exits 128+n', async () => {

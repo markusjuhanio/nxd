@@ -67,7 +67,6 @@ void test('restore-test decrypt early failure prints lines, exits 1', async () =
 
 const FULL_PASS =
   'PASS files.tgz\n' +
-  'PASS teleporter zip (1 found)\n' +
   'PASS etc/\n' +
   'PASS opt/\n' +
   'PASS srv/\n' +
@@ -81,7 +80,6 @@ const FULL_PASS =
   'PASS state/data.sqlite\n' +
   'PASS opt/nxd/dns/backup-recipient.txt\n' +
   'PASS etc/caddy/Caddyfile\n' +
-  'PASS etc/pihole/\n' +
   'PASS etc/dnsdist/dnsdist.conf\n' +
   'PASS etc/unbound/\n' +
   'PASS etc/systemd/system/\n' +
@@ -108,7 +106,7 @@ const FULL_PASS =
   'INFO usr/local/sbin/: present\n' +
   'INFO srv/profile/: present\n' +
   '---\n' +
-  'result: 24 passed, 0 failed\n';
+  'result: 22 passed, 0 failed\n';
 
 void test('restore-test happy path prints the full report', async () => {
   const { ctx, dir } = makeCtx({}, NOW);
@@ -141,5 +139,5 @@ void test('restore-test failing checks exit 1 after the summary', async () => {
   ctx.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [bak], io), 1);
-  assert.match(outText(out), /\nresult: 0 passed, 23 failed\n$/);
+  assert.match(outText(out), /\nresult: 0 passed, 21 failed\n$/);
 });

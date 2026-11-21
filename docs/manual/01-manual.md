@@ -18,8 +18,8 @@ DoH  :443  /dns-<polku>        → Caddy (purkaa TLS:n) --h2c + PROXY v2--→ dn
 DoT  :853  <nimi>.dns.nxd.fi   → Caddy (SNI, ei pura) --TLS + PROXY v2--→ dnsdist :8853 ┤
 Kotiverkko / VPN / loopback :53 ──────────────────────────────────────→ dnsdist :53  ┴→ unbound :5335 → juuripalvelimet → .fi → domainin nimipalvelin
 
-dnsdist suodattaa itse CDB-paketista (/var/lib/nxd/bundle/); Pi-hole on pysäytettynä
-(C1-vaiheessa alkaen, asennettuna paluutien varalta kunnes C2 poistaa sen).
+dnsdist suodattaa itse CDB-paketista (/var/lib/nxd/bundle/); Pi-hole on poistettu
+lopullisesti C2-vaiheessa.
 ```
 
 **Rajoitukset kerroksittain:**
@@ -55,7 +55,7 @@ dnsdist suodattaa itse CDB-paketista (/var/lib/nxd/bundle/); Pi-hole on pysäyte
 
 ### 2.2 dnsdist (tunnistus, suodatus ja rajat)
 
-**Mitä:** ottaa vastaan kaikki kyselyt — DoH:n, DoT:n ja pelkän DNS:n portissa 53 (loopback, kotiverkko 192.168.0.99, VPN 10.233.34.1). Tunnistaa profiilin, tarkistaa rajat, tekee suodatuspäätöksen CDB-paketista ja vastaa lasten profiilin hakukonekyselyihin SafeSearch-osoitteella. Pi-holea ei ole enää kyselypolussa.
+**Mitä:** ottaa vastaan kaikki kyselyt — DoH:n, DoT:n ja pelkän DNS:n portissa 53 (loopback, kotiverkko 192.168.0.99, VPN 10.233.34.1). Tunnistaa profiilin, tarkistaa rajat, tekee suodatuspäätöksen CDB-paketista ja vastaa lasten profiilin hakukonekyselyihin SafeSearch-osoitteella. Pi-hole on poistettu.
 
 **Miten toimii:**
 
@@ -81,22 +81,9 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 
 **Lokit:** `/run/dnsdist/ratelimit.stats` (rajan takia hylättyjen kyselyjen laskurit), kernel-loki `[DNSDIST-OUT]` (estetyt yhteysyritykset ulos).
 
-**Jos kaatuu:** kaikki DNS lakkaa — kotiverkko, VPN, DoH ja DoT. Tämä on nyt se kaikkein kriittisin osa; paluutie C1-vaiheen aikana on käynnistää Pi-hole ja deploy vanhasta commitista (ohje: `05-recovery.md`).
+**Jos kaatuu:** kaikki DNS lakkaa — kotiverkko, VPN, DoH ja DoT. Tämä on nyt se kaikkein kriittisin osa (ohjeet: `03-troubleshooting.md`).
 
-### 2.3 Pi-hole (pysäytettynä — vain paluutietä varten)
-
-**Mitä:** pysäytetty C1-vaiheen alussa (`systemctl disable --now pihole-FTL`). Asennus ja asetukset jäävät paikalleen, jotta vanhaan tilaan voi palata: dnsdist pysäytetään, Pi-hole käynnistetään ja deploy vanhasta commitista. Pi-holen oma DHCP-palvelin on seis — reititin jakaa kotiverkon osoitteet taas (vaihe C1:n alussa otettu käyttöön, jakaa DNS:ksi `192.168.0.99`).
-
-**Historiaa (tilanne ennen C1:tä):** Pi-hole teki suodatuksen ECS-osoitteen perusteella valitulla ryhmällä (`Default`, `ads`, `security`, `kids`, `none`). Sallinta voitti eston; CNAME-kohteet tarkistettiin; estetty vastaus oli `0.0.0.0`/`::`. Nämä säännöt on siirretty dnsdistin CDB-päätökseen.
-
-**Tärkeimmät tiedostot (paluutien varalta):**
-
-- `/etc/pihole/`, estolistatietokanta `/etc/pihole/gravity.db` (ei päivity enää: `pihole -g` poistui ajastuksesta).
-- nxd:n hallitsemat asetukset: `/opt/nxd/dns/pihole/settings`.
-
-**Lokit:** `/var/log/pihole/pihole.log` (ei kasva pysäytettynä).
-
-### 2.4 unbound (oma rekursio)
+### 2.3 unbound (oma rekursio)
 
 **Mitä:** selvittää nimet itse juuripalvelimista alkaen ja tarkistaa DNSSEC-allekirjoitukset. Ei käytä ulkopuolisia resolvereita.
 
@@ -114,7 +101,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 
 **Jos kaatuu:** uudet sallitut kyselyt saavat `SERVFAIL` (dnsdistillä ei ole vastausvälimuistia); estetut nimet vastataan edelleen, koska suodatus tehdään ennen unboundia.
 
-### 2.5 ufw (palomuuri)
+### 2.4 ufw (palomuuri)
 
 **Mitä:** sallii vain tarvittavat portit, rajoittaa yhteyksiä IP-osoitetta kohden ja estää dnsdistiä ottamasta yhteyksiä ulos.
 
@@ -131,7 +118,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 
 **Jos rikkoutuu:** jos säännöt eivät lataudu, deploy palauttaa edelliset säännöt. `check-ports` näyttää pudotetut yhteydet.
 
-### 2.6 Node.js (TypeScript-ydin)
+### 2.5 Node.js (TypeScript-ydin)
 
 **Mitä:** Node.js 26 -ajoympäristö dns-kommennien TypeScript-uudistusta varten. Kaikki dns-komennot ajetaan TypeScript-tiedostoina Nodella; bash-versiot on poistettu (S12). `deploy` itsessään on TypeScript-tiedosto ja tarkistaa TypeScript-tiedostojen syntaksin ja Node-version ennen kopiointia.
 
@@ -213,7 +200,6 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 |---|---|
 | **Caddy** | DoH, DoT, julkinen sivu ja iOS-profiilit eivät toimi. Kotiverkon DNS toimii. `check` → `services`, `doh-test`, `dot-test`. |
 | **dnsdist** | Kaikki DNS lakkaa (kotiverkko, VPN, DoH ja DoT). `check` → `services`, `doh-test`, `dot-test`, `dns-test`. |
-| **Pi-hole** | Pysäytetty tarkoituksella (C1); `check` → `services`-rivillä `pihole-FTL` näkyy pois päältä — se on odotettua. |
 | **unbound** | Välimuistissa olevat nimet toimivat, uudet kyselyt saavat `SERVFAIL`. Estot toimivat. `check` → `dns-test`, `dnssec`. |
 | **ufw** | Jos säännöt eivät lataudu, deploy palauttaa edelliset. `check-ports` näyttää pudotukset. |
 
@@ -239,7 +225,7 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 
 ### manifest ja links
 
-- **`server/manifest`:** kertoo, minne repon tiedostot menevät palvelimella. Rivi: `repo-polku|palvelimen polku|omistaja:ryhmä|oikeudet|jälkitoimi`. Jälkitoimet: `none`, `reload:<palvelu>`, `restart:<palvelu>`, `ufw-reload`, `daemon-reload`, `gravity`, `pihole-config`, `apt-install:<paketti>` (esim. nodejs NodeSource-reposta).
+- **`server/manifest`:** kertoo, minne repon tiedostot menevät palvelimella. Rivi: `repo-polku|palvelimen polku|omistaja:ryhmä|oikeudet|jälkitoimi`. Jälkitoimet: `none`, `reload:<palvelu>`, `restart:<palvelu>`, `ufw-reload`, `daemon-reload`, `apt-install:<paketti>` (esim. nodejs NodeSource-reposta).
 - **`server/links`:** komentolinkit. Rivi: `/usr/local/bin/<komento>|<skriptin polku>`. Deploy luo puuttuvat linkit.
 
 ### file-check
@@ -256,7 +242,7 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 ### deploy: tarkistus ja palautus
 
 1. Hakee uusimman `main`-haaran (tai annetun commitin).
-2. Tarkistaa ennen kopiointia Node-version (sen on oltava 26) ja TypeScript-tiedostot (`node --check`), sudoers-tiedostot (`visudo -cf`), estolistojen rivit ja Pi-holen asetustiedoston.
+2. Tarkistaa ennen kopiointia Node-version (sen on oltava 26) ja TypeScript-tiedostot (`node --check`), sudoers-tiedostot (`visudo -cf`), estolistojen rivit.
 3. Kopioi muuttuneet tiedostot, poistaa repossa poistettuja tiedostoja ja vanhoja linkkejiä (poistot listataan ennen vahvistusta), asettaa oikeudet ja tallentaa korvatut ja poistetut tiedostot kansioon `/var/lib/nxd-deploy/prev`.
 4. Tarkistaa asetukset: `caddy adapt`, `dnsdist --check-config`, `unbound-checkconf`, `sshd -t`.
 5. Jos tarkistus epäonnistuu: palauttaa vanhat tiedostot, eikä mitään käynnistetä uudelleen.
@@ -293,7 +279,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 
 ### Estolistojen päivitys (lists-update)
 
-- Neljästi päivässä: klo 05.50, 11.50, 17.50 ja 23.50 (`/etc/cron.d/nxd`). Pi-holen oma `pihole -g` on poistettu C1-vaiheessa — se ajaisi pysäytettyä FTL:ää vasten ja epäonnistuisi (paluu tuo rivin takaisin).
+- Neljästi päivässä: klo 05.50, 11.50, 17.50 ja 23.50 (`/etc/cron.d/nxd`). Pi-hole itsessään on poistettu C2-vaiheessa.
 - `lists-update` lataa `lists`-taulun listat kansioon `/var/lib/nxd/lists/` (`<urlin tiiviste>.txt`). Latausvirhe, verkosta tyhjänä tullut lista tai yli 50 % pienentynyt tulos säilyttää edellisen toimivan tiedoston (tyhjä oma lista on sallittu — repo hallitsee sen sisällön). Latauksen jälkeen listat käännetään `blocklist.cdb`-tiedostoksi versioidusti kansioon `/var/lib/nxd/bundle/`; jokainen tietokantakirjoitus päivittää `users.cdb`:n ja `config.cdb`:n samassa pakettiversiossa. dnsdist hakee uuden version sekunnin sisällä; `why` ja `inspect` lukevat samaa pakettia (`sudo bundle-build` tekee saman käsin).
 - Ladattujen listojen kirjaus ja tila ovat tietokannan `lists`-taulussa: `lists-update` synkronoi taulun repon `LIST_SOURCES`-luetteloon joka ajalla (puuttuvat lisätään, poistuneet katoavat, kategoriat päivittyvät lataustilaa nollaamatta), joten uusi estolista lisätään vain `LIST_SOURCES`-luetteloon — seuraava ajo ottaa sen käyttöön.
 - `check` varoittaa (`lists`), jos edellisestä päivityksestä on yli 12 tuntia, jonkun listan lataus on epäonnistunut tai lista on vanhentunut; `Lists`-rivillä näkyy `fetch onnistuneet/yhteensä`.
@@ -313,14 +299,12 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 - Ylläpitäjän loki: `/var/lib/admin-audit/`
 - Tilastot: `/var/lib/nxd-stats/`, uhkaestot `/var/lib/nxd-threats/`
 - Julkinen sivu: `/srv/public-root/`
-- Pi-hole: `/etc/pihole/`, `/etc/pihole/gravity.db`
 - Caddy: `/etc/caddy/`, `/var/lib/caddy/`
 - dnsdist: `/etc/dnsdist/`, `/run/dnsdist/`
 - unbound: `/etc/unbound/`
 
 ### Lokit
 
-- Pi-hole: `/var/log/pihole/pihole.log` (pysäytettynä — ei uusia rivejä)
 - Caddy: `/var/log/caddy/` (pääsyloki, noin vuorokausi)
 - dnsdist: `/run/dnsdist/ratelimit.stats` (hylätyt kyselyt), `/run/dnsdist/bundle.version` (ladattu paketti), kernel-loki `[DNSDIST-OUT]` (yhteysyritykset ulos)
 - unbound: `journalctl -u unbound`

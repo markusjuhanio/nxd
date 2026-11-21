@@ -2,7 +2,7 @@
 id: KI-SERVER-01
 domain: server
 category: architecture
-tags: [caddy, cdb, dnsdist, pihole, unbound, doh, dot, proxy-protocol]
+tags: [caddy, cdb, dnsdist, unbound, doh, dot, proxy-protocol]
 related_files:
   - server/caddy/Caddyfile
   - server/dnsdist/dnsdist.conf
@@ -24,7 +24,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 - **System daemons**:
   - `rsyslog`: writes `auth,authpriv.*` events (SSH, sudo, login) straight to `/var/lib/admin-audit/auth.log`; journald stays volatile.
   - `tlp`: Battery/power profile optimization.
-  - Router DHCP: Authoritative DHCP server for LAN `192.168.0.0/24` again since stage C1 — hands out `192.168.0.99` as DNS (Pi-hole's DHCP died with pihole-FTL; a C1 rollback re-enables it).
+  - Router DHCP: Authoritative DHCP server for LAN `192.168.0.0/24` — hands out `192.168.0.99` as DNS (pihole-FTL's DHCP ended with the C1 removal).
 
 ## 2. Port Architecture
 
@@ -37,7 +37,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 | | `UDP 51820` | WireGuard (PiVPN) | Administrative & mobile secure VPN tunnel. |
 | **LAN / VPN Inbound** | `TCP 22` | OpenSSH | Limited to `192.168.0.0/24` & `10.233.34.0/24`. |
 | | `TCP/UDP 53` | dnsdist | Direct DNS for local LAN (`192.168.0.99`) & VPN (`10.233.34.1`) devices — stage C1. |
-| | `UDP 67,68` | router | DHCP lives on the router again while pihole-FTL is stopped (C1). |
+| | `UDP 67,68` | router | DHCP lives on the router (pihole-FTL's DHCP ended with the C1 removal). |
 | **Internal Loopback** (`127.0.0.1`) | `TCP 8053` | dnsdist | DoH backend (h2c cleartext HTTP/2 + PROXY v2). |
 | | `TCP 8853` | dnsdist | DoT backend (TLS terminated by dnsdist + PROXY v2). |
 | | `TCP/UDP 53` | dnsdist | Plain-DNS listener for the host itself. |
@@ -77,10 +77,9 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 - **Maintenance()**: bundle watch + daily stats write (keep set = `config.cdb` `statkeys`) + `ratelimit.stats` (10 s) + the debug-file sweep (`dbg/<user>` expiries; `dbgSeen` covers stats-off users between restarts).
 - **CDB test instance**: `server/dnsdist/test-cdb.conf` is a standalone loopback-only config (`127.0.0.1:39553`, run manually with `--supervised`, never deployed to `/etc/dnsdist`) that proves the `newCDBKVStore` behaviours the generator relies on — suffix first-match, explicit `reload()` of an older-mtime file, and bad-file handling. Its fixtures come from `commands/system/cdb-fixture.ts`.
 
-### 3.3. Pi-hole FTL (stopped since stage C1 — kept for rollback until C2-3)
-- **State**: `systemctl disable --now pihole-FTL` — out of the query path (dnsdist filters via the CDB bundle); still installed so a C1 rollback is `deploy` + `enable --now`. Removal is C2-3's job. Its DHCP server is down too — the router hands out addresses again.
-- **Group Policy Mapping** (historical, pre-C1): mapped incoming virtual ECS IP (`10.X.Y.Z`) to configured Gravity Group (`Default`, `ads`, `security`, `kids`, `none`).
-- **Filtering Logic** (the shape dnsdist's `decide.ts` port now follows): allow list (exact + regex) -> deny list (exact + regex) -> gravity -> else forward to unbound. RULE: allow always wins. CNAME deep inspection runs on the upstream answer: a CNAME target that is blocked blocks the whole reply.
+### 3.3. Pi-hole FTL (removed at C2-3)
+- **State**: removed from the code at C2-3 — the CDB bundle has owned the whole query path since C1, and the owner purges the packages on `mini` after deploy (`apt purge` + the `/etc/pihole`, `/opt/pihole`, `/var/www/html/admin` leftovers). Its DHCP server died with the C1 stop — the router hands out addresses.
+- **Filtering Logic** (historical, pre-C1 — the shape dnsdist's `decide.ts` port follows): allow list (exact + regex) -> deny list (exact + regex) -> gravity -> else forward to unbound. RULE: allow always wins. CNAME deep inspection runs on the upstream answer: a CNAME target that is blocked blocks the whole reply.
 - **Own Host Name**: `mini`, `pi.hole` and their `.lan` forms now answer `192.168.0.99` from unbound's `local-names.conf` (`local-zone`/`local-data` + `local-ptr`; `dns.reply.host.*` was Pi-hole's equivalent).
 - **Block Response**: `0.0.0.0` (A) or `::` (AAAA) — dnsdist spoofs/forges the same shape (`core/checks/why.ts` still recognises it).
 - **Own Domains**: the store's `own_domains` table (written by `allow-domain`/`deny-domain`/`del-domain` and the `… drop` cleanups in the delete lifecycles, C2-1 store-only) is the only rule set — encoded into `users.cdb` records where the bundle decides.

@@ -1,13 +1,14 @@
-// Tests for core/checks/lists.ts — the fetcher-status classification
-// behind the `Lists` row suffix: failed = last_error set, stale =
-// last_ok missing ('0') or older than 12 h; a missing store is null
-// (no suffix), an empty table is zero-bad but still reported.
+// Tests for core/checks/lists.ts — the Lists row status and text:
+// failed = last_error set, stale = last_ok missing ('0') or older
+// than 12 h; a missing store is null ('unknown'), an empty table is
+// zero-bad but still reported. ageSec tracks the oldest fetch,
+// domains sums name_count.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { listsStatus } from '../../../core/checks/lists.ts';
+import { listsRowText, listsStatus } from '../../../core/checks/lists.ts';
 import {
   openStore,
   replaceListRows,
@@ -53,7 +54,9 @@ void test('missing store → null (no suffix)', () => {
 void test('empty table → total 0, nothing bad', () => {
   const { ctx } = fixtureCtx();
   assert.deepEqual(listsStatus(ctx, NOW), {
+    ageSec: null,
     bad: 0,
+    domains: 0,
     failed: 0,
     ok: 0,
     stale: 0,
@@ -61,14 +64,16 @@ void test('empty table → total 0, nothing bad', () => {
   });
 });
 
-void test('fresh ok rows → all ok', () => {
+void test('fresh ok rows → all ok; ageSec is the oldest fetch', () => {
   const { ctx } = fixtureCtx();
   seed(ctx, [
     { lastOk: String(NOW - 3600), url: 'https://a.example/x' },
     { lastOk: String(NOW), url: 'https://b.example/x' },
   ]);
   assert.deepEqual(listsStatus(ctx, NOW), {
+    ageSec: 3600,
     bad: 0,
+    domains: 200,
     failed: 0,
     ok: 2,
     stale: 0,
@@ -91,7 +96,9 @@ void test('failed and stale mixes classify per row', () => {
     },
   ]);
   assert.deepEqual(listsStatus(ctx, NOW), {
+    ageSec: 20 * 3600, // the 'both' row's last_ok is the oldest fetch
     bad: 4,
+    domains: 500,
     failed: 2,
     ok: 1,
     stale: 3,
@@ -99,8 +106,43 @@ void test('failed and stale mixes classify per row', () => {
   });
 });
 
-void test('a non-numeric last_ok reads as stale', () => {
+void test('a non-numeric last_ok reads as stale and never sets the age', () => {
   const { ctx } = fixtureCtx();
   seed(ctx, [{ lastOk: 'never', url: 'https://a.example/x' }]);
-  assert.equal(listsStatus(ctx, NOW)?.stale, 1);
+  const s = listsStatus(ctx, NOW);
+  assert.ok(s !== null);
+  assert.equal(s.stale, 1);
+  assert.equal(s.ageSec, null);
+});
+
+void test('name_count sums into domains; last_ok 0 rows are skipped', () => {
+  const { ctx } = fixtureCtx();
+  seed(ctx, [
+    { lastOk: '0', nameCount: 50, url: 'https://a.example/x' },
+    { nameCount: 1500, url: 'https://b.example/x' },
+  ]);
+  const s = listsStatus(ctx, NOW);
+  assert.ok(s !== null);
+  assert.equal(s.domains, 1550);
+  assert.equal(s.ageSec, 0); // only b fetched — NOW - NOW
+});
+
+void test('listsRowText renders the row value', () => {
+  const { ctx } = fixtureCtx();
+  assert.equal(listsRowText(null), 'unknown');
+  seed(ctx, [
+    {
+      lastOk: String(NOW - 5 * 3600),
+      nameCount: 3700000,
+      url: 'https://a.example/x',
+    },
+    { lastError: 'http 503', nameCount: 100, url: 'https://b.example/x' },
+    { lastOk: '0', nameCount: 200, url: 'https://c.example/x' },
+  ]);
+  const s = listsStatus(ctx, NOW);
+  assert.ok(s !== null);
+  assert.equal(
+    listsRowText(s),
+    '5h ago · 3.7M domains · fetch 1/3 · 1 failed · 1 stale',
+  );
 });

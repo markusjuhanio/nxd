@@ -155,14 +155,14 @@ void test('parseSensorsCore0 / parseDu / psTop / topProcess', () => {
     '    PID COMMAND         RSS COMMAND',
     '   10 check-details.t 9000 node /opt/nxd/commands/checks/check-details.ts',
     '   11 node           8000 node /opt/nxd/commands/system/live.ts',
-    '   12 pihole-FTL    70000 /usr/bin/pihole-FTL',
+    '   12 dnsdist      70000 /usr/bin/dnsdist',
     '   13 bash           5000 bash',
     '   14 awk             100 awk {print}',
   ].join('\n');
   const self = new Set([10]);
   // sums: check-details.t excluded (check- prefix AND self pid), bash/awk
-  // excluded by name, live.ts + pihole-FTL remain → live.ts 7M, pihole 68M
-  assert.deepEqual(psTop(ps, self), ['pihole-FTL 68M', 'live.ts 7M']);
+  // excluded by name, live.ts + dnsdist remain → dnsdist 68M, live.ts 7M
+  assert.deepEqual(psTop(ps, self), ['dnsdist 68M', 'live.ts 7M']);
   const top = [
     'top - 12:00:01 up 1 day',
     '  PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND',

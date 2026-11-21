@@ -31,16 +31,12 @@ void test('backup-infra manual', async () => {
   const { ctx } = makeCtx({}, NOW);
   mkdirSync(join(ctx.backupRoot, 'etc', 'caddy'), { recursive: true });
   mkdirSync(join(ctx.backupRoot, 'opt', 'nxd', 'dns'), { recursive: true });
-  mkdirSync(join(ctx.backupRoot, 'etc', 'pihole'), { recursive: true });
   mkdirSync(ctx.backupOutDir, { recursive: true });
   mkdirSync(ctx.adminAuditDir, { recursive: true });
   const { calls, runner } = makeRunner({});
   ctx.runner = runner;
   const gpgOut = join(ctx.backupOutDir, 'infra-backup-2026-11-14.tgz.gpg');
-  assert.deepEqual(await backupInfra(ctx, 'manual'), {
-    out: gpgOut,
-    teleporterMissing: false,
-  });
+  assert.equal(await backupInfra(ctx, 'manual'), gpgOut);
   // the state commands in 4f2724a:dns/scripts/system/backup-infra.sh:9-16 order
   assert.deepEqual(calls[0]?.argv, [bin.ufw, 'status', 'numbered']);
   assert.deepEqual(calls[1]?.argv, [bin.crontab, '-l', '-u', 'root']);
@@ -66,30 +62,24 @@ void test('backup-infra manual', async () => {
   assert.deepEqual(calls[9]?.argv, [bin.caddy, 'version']);
   assert.deepEqual(calls[10]?.argv, [bin.dnsdist, '--version']);
   assert.deepEqual(calls[11]?.argv, [bin.unbound, '-V']);
-  assert.deepEqual(calls[12]?.argv, [bin.pihole, '-v']);
-  assert.deepEqual(calls[13]?.argv, [bin.piholeFtl, '--teleporter']);
-  // 4f2724a:dns/scripts/system/backup-infra.sh:34-37 — tar czf files.tgz -C <root> with the four
+  // 4f2724a:dns/scripts/system/backup-infra.sh:34-37 — tar czf files.tgz -C <root> with the
   // excludes and only the existing LIST paths, in table order
-  const tarArgv = calls[14]?.argv ?? [];
+  const tarArgv = calls[12]?.argv ?? [];
   assert.equal(tarArgv[0], bin.tar);
   assert.equal(tarArgv[1], 'czf');
   assert.match(tarArgv[2] ?? '', /files\.tgz$/);
   assert.deepEqual(tarArgv.slice(3), [
     '-C',
     ctx.backupRoot,
-    '--exclude=etc/pihole/pihole-FTL.db*',
-    '--exclude=etc/pihole/gravity*.db',
-    '--exclude=etc/pihole/listsCache',
     '--exclude=usr/local/bin/dnsproxy',
     'etc/caddy',
     'opt/nxd/dns',
-    'etc/pihole',
   ]);
   // 4f2724a:dns/scripts/system/backup-infra.sh:45 — tar | gpg pipe in the workdir, last stdout off
-  assert.deepEqual(calls[15]?.argv, [bin.tar, 'czf', '-', '.']);
-  assert.equal(typeof calls[15]?.options.cwd, 'string');
-  assert.deepEqual(calls[15]?.options.stdio, ['ignore', 'pipe', 'inherit']);
-  assert.deepEqual(calls[16]?.argv, [
+  assert.deepEqual(calls[13]?.argv, [bin.tar, 'czf', '-', '.']);
+  assert.equal(typeof calls[13]?.options.cwd, 'string');
+  assert.deepEqual(calls[13]?.options.stdio, ['ignore', 'pipe', 'inherit']);
+  assert.deepEqual(calls[14]?.argv, [
     bin.gpg,
     '--pinentry-mode',
     'loopback',
@@ -99,9 +89,9 @@ void test('backup-infra manual', async () => {
     '-o',
     gpgOut,
   ]);
-  assert.deepEqual(calls[16]?.options.stdio, ['pipe', 'ignore', 'inherit']);
+  assert.deepEqual(calls[14]?.options.stdio, ['pipe', 'ignore', 'inherit']);
   // 4f2724a:dns/scripts/system/backup-infra.sh:46-47
-  assert.deepEqual(calls[17]?.argv, [bin.chown, 'markus:', gpgOut]);
+  assert.deepEqual(calls[15]?.argv, [bin.chown, 'markus:', gpgOut]);
   assert.equal(
     readFileSync(join(ctx.adminAuditDir, 'manual-backup.status'), 'utf8'),
     `TS=${Math.floor(NOW / 1000)}\n`,
@@ -127,10 +117,7 @@ void test('backup-infra auto', async () => {
     'infra',
     'infra-backup-2026-11-14.tgz.age',
   );
-  assert.deepEqual(await backupInfra(ctx, 'auto'), {
-    out: ageOut,
-    teleporterMissing: false,
-  });
+  assert.equal(await backupInfra(ctx, 'auto'), ageOut);
   // 4f2724a:dns/scripts/system/backup-infra.sh:41-43 — mountpoint ok → mkdir -p + tar | age pipe
   assert.equal(statSync(join(ctx.backupMountDir, 'infra')).isDirectory(), true);
   assert.deepEqual(calls.at(-2)?.argv, [bin.tar, 'czf', '-', '.']);
@@ -148,49 +135,19 @@ void test('backup-infra auto', async () => {
   );
 });
 
-void test('backup-infra auto teleporter missing', async () => {
-  const { ctx } = makeCtx({}, NOW);
-  mkdirSync(join(ctx.backupRoot, 'etc', 'caddy'), { recursive: true });
-  const { runner } = makeRunner({
-    [bin.mountpoint]: () => ({ code: 0 }),
-    [bin.piholeFtl]: () => ({ code: 1 }),
-  });
-  ctx.runner = runner;
-  const r = await backupInfra(ctx, 'auto');
-  // 4f2724a:dns/scripts/system/backup-infra.sh:20 — the `|| echo` keeps
-  // the run going; the flag now travels in the result (option b)
-  assert.equal(r.teleporterMissing, true);
-  assert.equal(
-    r.out,
-    join(ctx.backupMountDir, 'infra', 'infra-backup-2026-11-14.tgz.age'),
-  );
-});
-
 void test('backup-infra auto unmounted disk', async () => {
   const { ctx } = makeCtx({}, NOW);
   mkdirSync(join(ctx.backupRoot, 'etc', 'caddy'), { recursive: true });
   const { calls, runner } = makeRunner({
     [bin.mountpoint]: () => ({ code: 1 }),
-    // the teleporter flag still fired its hook before the mount throw,
-    // like the old eager io.err write in collectState
-    [bin.piholeFtl]: () => ({ code: 1 }),
   });
   ctx.runner = runner;
-  let hookCalls = 0;
-  await assert.rejects(
-    backupInfra(ctx, 'auto', {
-      onTeleporterMissing: () => {
-        hookCalls++;
-      },
-    }),
-    (err: unknown) => {
-      assert.ok(err instanceof NxdError);
-      assert.equal(err.kind, 'failed');
-      assert.equal(err.message, 'backup disk not mounted');
-      return true;
-    },
-  );
-  assert.equal(hookCalls, 1);
+  await assert.rejects(backupInfra(ctx, 'auto'), (err: unknown) => {
+    assert.ok(err instanceof NxdError);
+    assert.equal(err.kind, 'failed');
+    assert.equal(err.message, 'backup disk not mounted');
+    return true;
+  });
   // state collection and files.tgz already ran (bash order), but the
   // last call is the mountpoint guard and there is no encrypt pipe
   assert.deepEqual(calls.at(-1)?.argv, [
@@ -205,40 +162,17 @@ void test('backup-infra auto unmounted disk', async () => {
   );
 });
 
-void test('backup-infra manual teleporter missing', async () => {
-  const { ctx } = makeCtx({}, NOW);
-  mkdirSync(join(ctx.backupRoot, 'etc', 'caddy'), { recursive: true });
-  mkdirSync(ctx.backupOutDir, { recursive: true });
-  mkdirSync(ctx.adminAuditDir, { recursive: true });
-  const { calls, runner } = makeRunner({
-    [bin.piholeFtl]: () => ({ code: 1 }),
-  });
-  ctx.runner = runner;
-  const r = await backupInfra(ctx, 'manual');
-  assert.equal(r.teleporterMissing, true);
-  assert.equal(
-    calls.some((c) => c.argv[0] === bin.gpg),
-    true,
-  );
-  // option b: the degraded manual run records TELEPORTER=missing
-  assert.equal(
-    readFileSync(join(ctx.adminAuditDir, 'manual-backup.status'), 'utf8'),
-    `TS=${Math.floor(NOW / 1000)}\nTELEPORTER=missing\n`,
-  );
-});
-
-void test('backup-infra collectState returns the teleporter flag', async () => {
+void test('backup-infra collectState writes the state files', async () => {
   const { ctx } = makeCtx({}, NOW);
   const work = mkdtempSync(join(tmpdir(), 'collect-state-'));
   const { runner } = makeRunner({
     [bin.crontab]: () => ({ code: 1, stdout: 'partial\n' }),
     [bin.dnsdist]: () => ({ stdout: 'dnsdist 1.9\nsecond line\n' }),
-    [bin.piholeFtl]: () => ({ code: 1 }),
     [bin.ufw]: () => ({ stdout: 'Status: active\n' }),
     [bin.unbound]: () => ({ stdout: 'Version 1.2\nmore\n' }),
   });
   ctx.runner = runner;
-  assert.equal(await collectState(ctx, work), true);
+  await collectState(ctx, work);
   const s = join(work, 'state');
   assert.equal(readFileSync(join(s, 'ufw.txt'), 'utf8'), 'Status: active\n');
   // a `|| true` command still writes the stdout that arrived

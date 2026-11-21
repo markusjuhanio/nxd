@@ -6,6 +6,7 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { getDetails } from '../../core/checks/details.ts';
+import { listsRowText } from '../../core/checks/lists.ts';
 import { windowLabel } from '../../core/checks/since.ts';
 import {
   ago,
@@ -78,11 +79,11 @@ export const main = async (
   const bkText =
     d.backup === null
       ? 'backup none'
-      : `backup ${Math.trunc((nowSec - d.backup.ts) / 3600)}h ago · ${d.backup.count === '' ? '0' : d.backup.count} ${(d.backup.count === '' ? '0' : d.backup.count) === '1' ? 'copy' : 'copies'} · ${d.backup.free === '' ? '?' : d.backup.free} free${d.backup.teleporterMissing ? ' · teleporter missing' : ''}`;
+      : `backup ${Math.trunc((nowSec - d.backup.ts) / 3600)}h ago · ${d.backup.count === '' ? '0' : d.backup.count} ${(d.backup.count === '' ? '0' : d.backup.count) === '1' ? 'copy' : 'copies'} · ${d.backup.free === '' ? '?' : d.backup.free} free`;
   const mbkText =
     d.manualBackup === null
       ? 'manual none'
-      : `manual ${Math.trunc((nowSec - d.manualBackup.ts) / 86400)}d ago${d.manualBackup.teleporterMissing ? ' · teleporter missing' : ''}`;
+      : `manual ${Math.trunc((nowSec - d.manualBackup.ts) / 86400)}d ago`;
 
   const largest =
     d.dirs.length === 0
@@ -179,15 +180,8 @@ export const main = async (
     'Cert',
     `${d.cert.main === null ? '-' : `${d.cert.main}d`} left · DoT ${d.cert.dot === null ? '-' : `${d.cert.dot}d`}`,
   );
-  // roadmap 2b A3 — the same fetch suffix as check's `Lists` row
-  row(
-    'Lists',
-    d.lists === null
-      ? d.gravity.text
-      : `${d.gravity.text} · fetch ${d.lists.ok}/${d.lists.total}` +
-          (d.lists.failed > 0 ? ` · ${d.lists.failed} failed` : '') +
-          (d.lists.stale > 0 ? ` · ${d.lists.stale} stale` : ''),
-  );
+  // roadmap 2b — the same lists-table row check shows (C2-3)
+  row('Lists', listsRowText(d.lists));
   io.out.write('\n');
   io.out.write('MACHINE\n');
   lw = 10;

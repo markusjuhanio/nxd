@@ -78,7 +78,7 @@ export const parseDebugMinutes = (s: string): number | 'off' | null => {
 };
 
 // fccfb37:dns/scripts/lib/own-domains.inc:53-61 (own_parse) — lowercases, strips one trailing dot,
-// "*." prefix means the regex kind stored in gravity.db.
+// "*." prefix means the regex kind stored in own_domains.
 export interface OwnDomain {
   kind: 'exact' | 'regex';
   // the domain as validated: lowercased, no trailing dot, no "*." prefix

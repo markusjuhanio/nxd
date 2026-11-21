@@ -586,14 +586,12 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     dnsdistConf: join(dir, 'dnsdist.conf'),
     dnsdistTlsDir: join(dir, 'dnsdist-tls'),
     fileCheckPaths: [join(dir, 'fc')],
-    gravityDb: join(dir, 'gravity.db'),
     listsDir: join(dir, 'lists'),
     listsSrcDir: join(dir, 'lists-src'),
     nxdPublicDir: join(dir, 'nxd-public'),
     nxdUpdatesDir: join(dir, 'nxd-updates'),
     ovhDynhostEnv: join(dir, 'ovh-dynhost.env'),
     ovhDynLog: join(dir, 'ovh-dyn.log'),
-    piholeVersions: join(dir, 'pihole-versions'),
     profileRoot: join(dir, 'profile-root'),
     profileStateDir: join(dir, 'profile-state'),
     publicBuiltDir: join(dir, 'public-built'),
@@ -749,7 +747,6 @@ export const makeBackupFixture = (root: string, rootfs: string): void => {
   mkdirSync(root, { recursive: true });
   mkdirSync(rootfs, { recursive: true });
   writeFileSync(join(root, 'files.tgz'), 'tgz');
-  writeFileSync(join(root, 'teleporter-2026.zip'), 'zip');
   mkdirSync(join(root, 'state'), { recursive: true });
   for (const f of ['packages.txt', 'versions.txt', 'hostname.txt', 'ufw.txt']) {
     writeFileSync(join(root, 'state', f), 'x');
@@ -769,7 +766,6 @@ export const makeBackupFixture = (root: string, rootfs: string): void => {
     'home/markus',
     'opt/nxd/dns/data',
     'etc/caddy',
-    'etc/pihole',
     'etc/dnsdist',
     'etc/unbound',
     'etc/systemd/system',

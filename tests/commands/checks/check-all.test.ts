@@ -2,13 +2,7 @@
 // runMain; getCheck's typed data is covered in tests/core/checks/check.test.ts.
 
 import assert from 'node:assert/strict';
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  utimesSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -64,10 +58,6 @@ void test('check-all degraded run + updates refresh', async () => {
     '*': () => ({ stdout: '' }),
     [bin.dig]: digHandler,
     [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.piholeFtl]: (argv) =>
-      argv.includes('sqlite3')
-        ? { stdout: `${Math.floor(NOW / 1000) - 3600}|1500000\n` }
-        : { stdout: '' },
     [bin.systemctl]: (argv) =>
       argv.includes('rsyslog') ? { stdout: 'active\n' } : { stdout: '' },
   });
@@ -91,35 +81,17 @@ void test('check-all degraded run + updates refresh', async () => {
 
 void test('check-all updates ERR snapshot display', async () => {
   const { ctx } = fixtureCtx();
-  mkdirSync(ctx.nxdUpdatesDir, { recursive: true });
-  const old = Math.floor(NOW / 1000) - 3600;
-  writeFileSync(
-    join(ctx.nxdUpdatesDir, 'status'),
-    `TS=${old}\nUPD=pihole-FTL\nERR=\n`,
-  );
-  // piholeVersions newer than TS= triggers the S8 refresh; matching
-  // version pairs keep UPD empty while caddy's missing cur/latest → ERR
-  writeFileSync(
-    ctx.piholeVersions,
-    'CORE_VERSION=1.0\nGITHUB_CORE_VERSION=1.0\n' +
-      'WEB_VERSION=1.0\nGITHUB_WEB_VERSION=1.0\n' +
-      'FTL_VERSION=1.0\nGITHUB_FTL_VERSION=1.0\n',
-  );
-  utimesSync(ctx.piholeVersions, new Date(NOW), new Date(NOW));
+  // no status file → the S8 refresh runs; a rejected fetch leaves caddy
+  // unchecked → the snapshot is rewritten with ERR set and the row
+  // shows 'could not check'
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
     [bin.dig]: () => ({ stdout: '' }),
     [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.piholeFtl]: (argv) =>
-      argv.includes('sqlite3')
-        ? { stdout: `${old - 3600}|1500000\n` }
-        : { stdout: '' },
     [bin.systemctl]: (argv) =>
       argv.includes('rsyslog') ? { stdout: 'active\n' } : { stdout: '' },
   });
   ctx.runner = runner;
-  // caddyLatest catches the rejection → latest '' → the snapshot is
-  // rewritten with ERR set; the row shows 'could not check'
   ctx.updateFetch = () => Promise.reject(new Error('net down'));
   const { io, out } = makeIo();
   await runMain(main, ctx, [], io);
@@ -137,10 +109,6 @@ void test('check-all admin-log row follows rsyslog is-active', async () => {
       '*': () => ({ stdout: '' }),
       [bin.dig]: () => ({ stdout: '' }),
       [bin.journalctl]: () => ({ stdout: '' }),
-      [bin.piholeFtl]: (argv) =>
-        argv.includes('sqlite3')
-          ? { stdout: `${Math.floor(NOW / 1000) - 3600}|1500000\n` }
-          : { stdout: '' },
       [bin.systemctl]: (argv) =>
         argv.includes('rsyslog') ? { stdout: `${state}\n` } : { stdout: '' },
     });
@@ -161,42 +129,6 @@ void test('check-all admin-log row follows rsyslog is-active', async () => {
   assert.match(text2.split('\n')[0], /admin-log/);
 });
 
-// decision 2026-11-17 option b: TELEPORTER=missing warns 'teleporter'
-// in the header and appends ' · teleporter missing' last on the
-// Backup/Manual rows (after · LATE when present).
-void test('check-all teleporter-missing rows', async () => {
-  const { ctx } = fixtureCtx();
-  mkdirSync(ctx.adminAuditDir, { recursive: true });
-  const nowSec = Math.floor(NOW / 1000);
-  // stale enough for · LATE so the suffix order is pinned too
-  writeFileSync(
-    join(ctx.adminAuditDir, 'backup.status'),
-    `TS=${nowSec - 37 * 3600}\nCOUNT=1\nFREE=9G\nTELEPORTER=missing\n`,
-  );
-  writeFileSync(
-    join(ctx.adminAuditDir, 'manual-backup.status'),
-    `TS=${nowSec - 15 * 86400}\nTELEPORTER=missing\n`,
-  );
-  const { runner } = makeRunner({
-    '*': () => ({ stdout: '' }),
-    [bin.dig]: digHandler,
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.piholeFtl]: () => ({ stdout: '' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
-  });
-  ctx.runner = runner;
-  ctx.updateFetch = okFetch;
-  const { io, out } = makeIo();
-  await runMain(main, ctx, [], io);
-  const text = outText(out);
-  assert.match(text.split('\n')[0], /network CHECK [^\n]*teleporter/);
-  assert.match(
-    text,
-    /^ +Backup +· \d+h ago · 1 copy · LATE · teleporter missing$/m,
-  );
-  assert.match(text, /^ +Manual +· \d+d ago · LATE · teleporter missing$/m);
-});
-
 // stage C1 — the `Bundle` row compares the dnsdist-reported loaded
 // version (/run/dnsdist/bundle.version, ctx.dnsdistBundleVersion) with
 // the disk's `current` MANIFEST; drift shows DRIFT + the `bundle` warn
@@ -206,10 +138,6 @@ void test('check-all Bundle row match, drift and none', async () => {
     '*': () => ({ stdout: '' }),
     [bin.dig]: digHandler,
     [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.piholeFtl]: (argv) =>
-      argv.includes('sqlite3')
-        ? { stdout: `${Math.floor(NOW / 1000) - 3600}|1500000\n` }
-        : { stdout: '' },
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
   ctx.runner = runner;
@@ -238,19 +166,15 @@ void test('check-all Bundle row match, drift and none', async () => {
   assert.match(driftText.split('\n')[0], /network CHECK [^\n]*bundle/);
 });
 
-// roadmap 2b A3 — the `Lists` row carries the fetcher status as
-// ` · fetch ok/total` (+ ` · N failed`/` · N stale`); no store → no
-// suffix (the seeded fixture store's empty table gives `fetch 0/0`)
-void test('check-all Lists row fetch suffix', async () => {
+// roadmap 2b C2-3 — the `Lists` row comes wholly from the lists table:
+// `<h>h ago|unknown · <m>M domains · fetch ok/total` plus failed/stale
+// counters; an empty table shows unknown age and 0/0
+void test('check-all Lists row from the lists table', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
     [bin.dig]: digHandler,
     [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.piholeFtl]: (argv) =>
-      argv.includes('sqlite3')
-        ? { stdout: `${Math.floor(NOW / 1000) - 3600}|1500000\n` }
-        : { stdout: '' },
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
   ctx.runner = runner;
@@ -258,8 +182,8 @@ void test('check-all Lists row fetch suffix', async () => {
   const { io, out } = makeIo();
   await runMain(main, ctx, [], io);
   const text = outText(out);
-  assert.match(text, /^ +Lists +· \d+h ago · 1\.5M domains · fetch 0\/0$/m);
-  // two fresh ok rows → fetch 2/2, no counters
+  assert.match(text, /^ +Lists +· unknown · 0\.0M domains · fetch 0\/0$/m);
+  // two fresh ok rows → age + domains + fetch 2/2, no counters
   const db = openStore(ctx.dataDb);
   const nowSec = Math.floor(NOW / 1000);
   try {
@@ -270,7 +194,7 @@ void test('check-all Lists row fetch suffix', async () => {
     for (const u of ['https://a.example/x', 'https://b.example/y']) {
       setListStatus(db, u, {
         lastError: '',
-        lastOk: String(nowSec - 600),
+        lastOk: String(nowSec - 5 * 3600),
         nameCount: 10,
       });
     }
@@ -281,14 +205,14 @@ void test('check-all Lists row fetch suffix', async () => {
   await runMain(main, ctx, [], second.io);
   assert.match(
     outText(second.out),
-    /^ +Lists +· \d+h ago · 1\.5M domains · fetch 2\/2$/m,
+    /^ +Lists +· 5h ago · 0\.0M domains · fetch 2\/2$/m,
   );
   // one failed + one stale → the counters append
   const db2 = openStore(ctx.dataDb);
   try {
     setListStatus(db2, 'https://a.example/x', {
       lastError: 'http 503',
-      lastOk: String(nowSec - 600),
+      lastOk: String(nowSec - 5 * 3600),
       nameCount: 10,
     });
     setListStatus(db2, 'https://b.example/y', {
@@ -303,6 +227,6 @@ void test('check-all Lists row fetch suffix', async () => {
   await runMain(main, ctx, [], third.io);
   assert.match(
     outText(third.out),
-    /^ +Lists +· \d+h ago · 1\.5M domains · fetch 0\/2 · 1 failed · 1 stale$/m,
+    /^ +Lists +· 20h ago · 0\.0M domains · fetch 0\/2 · 1 failed · 1 stale$/m,
   );
 });

@@ -2,8 +2,7 @@
 // 03:30): mount <backupMountDir> when needed, run `backup-infra auto`
 // into <mnt>/infra/, mirror admin-audit, prune archives older than 7
 // days, refresh backup.status (TS/SIZE/COUNT/FREE — the format `check`
-// reads — plus TELEPORTER=missing when the child ended on the
-// teleporter-missing marker). The disk is unmounted on every exit like
+// reads). The disk is unmounted on every exit like
 // the bash EXIT trap: success, failure or signal.
 import { mkdirSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +14,6 @@ import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 import { atomicWrite } from '../runtime/fsx.ts';
 import { trapSignals } from '../runtime/signals.ts';
-import { TELEPORTER_MISSING } from './backup-infra.ts';
 
 export interface BackupDiskResult {
   // the backup-infra child result — the command maps it via execCode on
@@ -24,7 +22,7 @@ export interface BackupDiskResult {
   childOutput: string; // the child's stdout, forwarded verbatim
   dfLine: string | null; // df's last line — null when the child failed
   errLine: string | null; // the empty-glob diagnostic — null when none
-  kind: 'empty' | 'failed' | 'ok' | 'teleporter';
+  kind: 'empty' | 'failed' | 'ok';
 }
 
 export const backupDisk = async (
@@ -55,8 +53,7 @@ export const backupDisk = async (
     // backup-disk.sh:7 — backup-infra as a child process, its stdout
     // re-emitted verbatim by the command; a failed or signalled child
     // ends the run like set -e (the finally below still umounts, like
-    // the EXIT trap) — unless the marker line says only the teleporter
-    // export failed, then the post-steps still run (option b).
+    // the EXIT trap).
     const script = join(ctx.binDir, 'backup-infra');
     const child = await run([process.execPath, script, 'auto'], {
       allowFail: true,
@@ -65,11 +62,7 @@ export const backupDisk = async (
     });
     // the result carries only what the command maps/prints
     const childR = { code: child.code, signal: child.signal };
-    const teleporterMissing =
-      child.signal === null &&
-      child.code !== 0 &&
-      child.stdout.split('\n').includes(TELEPORTER_MISSING);
-    if (child.signal !== null || (child.code !== 0 && !teleporterMissing)) {
+    if (child.signal !== null || child.code !== 0) {
       return {
         child: childR,
         childOutput: child.stdout,
@@ -123,8 +116,7 @@ export const backupDisk = async (
       };
     }
     // backup-disk.sh:15-17 — SIZE from the newest archive, COUNT the
-    // glob, FREE the df --output=avail last line with spaces stripped;
-    // option b adds TELEPORTER=missing on the degraded path
+    // glob, FREE the df --output=avail last line with spaces stripped
     const last = names.at(-1) ?? '';
     const size = statSync(join(mnt, 'infra', last)).size;
     const dfFree = await run([bin.df, '-h', '--output=avail', mnt], {
@@ -139,7 +131,7 @@ export const backupDisk = async (
     const nowMs = ctx.nowMs ?? Date.now();
     atomicWrite(
       join(ctx.adminAuditDir, 'backup.status'),
-      `TS=${Math.floor(nowMs / 1000)}\nSIZE=${size}\nCOUNT=${names.length}\nFREE=${free}\n${teleporterMissing ? 'TELEPORTER=missing\n' : ''}`,
+      `TS=${Math.floor(nowMs / 1000)}\nSIZE=${size}\nCOUNT=${names.length}\nFREE=${free}\n`,
       0o644,
     );
     return {
@@ -147,7 +139,7 @@ export const backupDisk = async (
       childOutput: child.stdout,
       dfLine: lastDfLine,
       errLine: null,
-      kind: teleporterMissing ? 'teleporter' : 'ok',
+      kind: 'ok',
     };
   } finally {
     unhook();

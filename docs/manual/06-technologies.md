@@ -11,10 +11,10 @@ Esimerkeissä julkiset IP-osoitteet ovat dokumentaatioon varattuja (`203.0.113.x
 | Tekniikka | Missä palvelussa |
 |---|---|
 | IP, portit, TCP/UDP | kaikki liikenne; palomuuri ja porttiohjaus |
-| DNS | koko palvelun tarkoitus; Pi-hole ja unbound |
-| EDNS ja ECS | dnsdist → Pi-hole: profiilin tunnistus (historiaa — C1 ja C2-2 poistivat) |
+| DNS | koko palvelun tarkoitus; dnsdist ja unbound |
+| EDNS ja ECS | profiilin tunnistus (historiaa — C1 ja C2-2 poistivat) |
 | DNSSEC | unbound tarkistaa vastausten aitouden |
-| Välimuistit | laite, Pi-hole, unbound |
+| Välimuistit | laite ja unbound |
 | Julkisen avaimen salaus ja tiivisteet | TLS, DNSSEC, WireGuard, SSH, varmuuskopiot, file-check |
 | TLS ja varmenteet | DoH, DoT, profiilien lataus; Caddy ja dnsdist |
 | HTTP/2 | DoH puhelimelta Caddylle ja Caddylta dnsdistille |
@@ -116,7 +116,7 @@ Vastauksella on myös tilakoodi:
 | SERVFAIL | resolveri ei saanut luotettavaa vastausta | DNSSEC-virhe, nimipalvelin ei vastaa |
 | REFUSED | palvelin kieltäytyy | dnsdist: tuntematon profiili tai rajan ylitys |
 
-Estetty nimi saa dnsdistiltä vastauksen `0.0.0.0` (tila NOERROR; sama muoto kuin Pi-holellakin oli). Laite yrittää yhteyttä olemattomaan osoitteeseen ja epäonnistuu heti, joten mainospaikka jää tyhjäksi eikä sivu jää odottamaan.
+Estetty nimi saa dnsdistiltä vastauksen `0.0.0.0` (tila NOERROR). Laite yrittää yhteyttä olemattomaan osoitteeseen ja epäonnistuu heti, joten mainospaikka jää tyhjäksi eikä sivu jää odottamaan.
 
 Tavallinen DNS kulkee UDP:n portissa 53 salaamattomana. Kuka tahansa verkon varrella (vieras wifi, operaattori) näkee jokaisen kysytyn nimen ja voi jopa vaihtaa vastauksen. Tämän takia palvelu käyttää DoH:ta ja DoT:ta, ja portti 53 on auki vain kotiverkkoon ja VPN:ään.
 
@@ -164,7 +164,7 @@ Kokeile minillä:
 - `dig nxd.fi` → lipuissa `ad`, koska nxd.fi on allekirjoitettu.
 - `dig dnssec-failed.org` → `SERVFAIL`. Domain on tarkoituksella rikki allekirjoitettu testejä varten, joten SERVFAIL todistaa, että tarkistus toimii.
 
-Kaikkia domaineja ei ole allekirjoitettu; niiden vastaukset hyväksytään ilman tarkistusta (ei `ad`-lippua). DNSSEC todistaa vastauksen aitouden, mutta ei salaa sitä: salauksen hoitavat DoH ja DoT. Pi-holen oma DNSSEC on pois, koska unbound tekee tarkistuksen.
+Kaikkia domaineja ei ole allekirjoitettu; niiden vastaukset hyväksytään ilman tarkistusta (ei `ad`-lippua). DNSSEC todistaa vastauksen aitouden, mutta ei salaa sitä: salauksen hoitavat DoH ja DoT.
 
 ## Välimuistit
 
@@ -438,7 +438,7 @@ Pudotetut paketit kirjataan journaldiin, ja `details` sekä `live` näyttävät 
 
 ## WireGuard
 
-WireGuard on VPN, joka tekee laitteen ja minin välille salatun tunnelin (UDP 51820). Tunnelin sisällä laitteella on osoite 10.233.34.x, ja se on kuin kotiverkossa: SSH ja Pi-holen hallinta toimivat, vaikka ne eivät näy internetiin. PiVPN on apuohjelma, joka luo asiakkaat ja niiden asetukset (`pivpn -l` listaa laitteet).
+WireGuard on VPN, joka tekee laitteen ja minin välille salatun tunnelin (UDP 51820). Tunnelin sisällä laitteella on osoite 10.233.34.x, ja se on kuin kotiverkossa: SSH toimii, vaikka se ei näy internetiin. PiVPN on apuohjelma, joka luo asiakkaat ja niiden asetukset (`pivpn -l` listaa laitteet).
 
 WireGuardissa ei ole käyttäjätunnuksia eikä salasanoja. Jokaisella laitteella on oma avainpari, ja palvelin hyväksyy vain asetuksiinsa lisätyt julkiset avaimet. Asiakkaan asetuksissa on kolme olennaista kohtaa:
 
@@ -458,7 +458,7 @@ Tuntemattomaan pakettiin WireGuard ei vastaa lainkaan, joten porttiskanneri ei e
 
 | Osa | Tehtävä |
 |---|---|
-| systemd | käynnistää palvelut (caddy, dnsdist, pihole-FTL, unbound) ja käynnistää ne uudelleen, jos ne kaatuvat. Asetuksia täydennetään lisätiedostoilla (*drop-in*) kansioissa `<palvelu>.service.d/`, esim. dnsdistin käyttäjä ja Caddyn ympäristömuuttujat |
+| systemd | käynnistää palvelut (caddy, dnsdist, unbound) ja käynnistää ne uudelleen, jos ne kaatuvat. Asetuksia täydennetään lisätiedostoilla (*drop-in*) kansioissa `<palvelu>.service.d/`, esim. dnsdistin käyttäjä ja Caddyn ympäristömuuttujat |
 | systemd-ajastimet | ajavat tehtäviä kellonajan mukaan (`backup-disk.timer`); `systemctl list-timers` |
 | cron | vanhempi ajastin; omat tehtävät tiedostossa /etc/cron.d/nxd (ks. alla) |
 | journald | järjestelmän keskitetty loki (palvelut, ydin, palomuuri); vain muistissa, enintään 1 vrk — katoaa uudelleenkäynnistyksessä |
@@ -480,15 +480,15 @@ Muutoksen jälkeen `sudo systemctl daemon-reload` lukee tiedostot uudelleen.
 **cron-rivi** on muotoa minuutti, tunti, kuukaudenpäivä, kuukausi, viikonpäivä, käyttäjä ja komento. `*` tarkoittaa "joka", pilkku luetteloa ja `*/5` "joka viides":
 
 ```
-40 5,11,17,23 * * * root /usr/local/bin/pihole -g >/dev/null 2>&1
+50 5,11,17,23 * * * root /opt/nxd/commands/system/lists-update.ts >/dev/null 2>&1
 │  │           │ │ │ │    └─ komento; tuloste heitetään pois
 │  │           │ │ │ └─ käyttäjä (vain /etc/cron.d-tiedostoissa)
 │  │           └─┴─┴─ joka päivä, joka kuukausi, joka viikonpäivä
 │  └─ tunnit 5, 11, 17 ja 23
-└─ minuutti 40
+└─ minuutti 50
 ```
 
-cron ajaa komennot suppealla `PATH`-muuttujalla (`/usr/bin:/bin`), joten esimerkiksi `/usr/local/bin`-kansion ohjelmat (pihole) kirjoitetaan koko polulla; muuten ajo epäonnistuu hiljaa. Kellonajat ovat palvelimen paikallista aikaa. Ajastukset ovat repossa (`server/cron/nxd`), ja deploy vie ne paikalleen.
+cron ajaa komennot suppealla `PATH`-muuttujalla (`/usr/bin:/bin`), joten esimerkiksi `/usr/local/bin`-kansion ohjelmat (esim. lists-update) kirjoitetaan koko polulla; muuten ajo epäonnistuu hiljaa. Kellonajat ovat palvelimen paikallista aikaa. Ajastukset ovat repossa (`server/cron/nxd`), ja deploy vie ne paikalleen.
 
 **Paketit ja ulkopuoliset repot.** Ohjelmat asennetaan apt:lla Debianin repoista, joihin tietoturvapäivitykset tulevat automaattisesti. Jos Debianin versio on liian vanha, käytetään valmistajan omaa repoa (dnsdist: PowerDNS; Node.js: NodeSource). Siihen tarvitaan kolme asiaa:
 
@@ -547,9 +547,9 @@ Esimerkki `wildcard.key` (640, root:_dnsdist):
 |---|---|---|
 | root (skriptit sudolla) | lukea ja muuttaa | omistaja: `rw-` |
 | dnsdist (`_dnsdist`, ryhmän jäsen) | vain lukea | ryhmä: `r--`; dnsdist ei voi lisätä itselleen käyttäjiä |
-| kaikki muut (Caddy, Pi-hole, unbound, oma käyttäjäsi ilman sudoa) | ei mitään, ei edes lukea | muut: `---` |
+| kaikki muut (Caddy, dnsdist, unbound, oma käyttäjäsi ilman sudoa) | ei mitään, ei edes lukea | muut: `---` |
 
-Jos oikeudet olisivat `644`, jokainen koneen käyttäjä ja palvelu voisi lukea tiedoston. Siinä on palvelun TLS-yksityisavain, jolla liikennettä voi väijyä. Murto mihin tahansa palveluun (esim. Pi-holen web-käyttöliittymä) paljastaisi sen. Siksi salaiset tiedostot ovat aina `600` tai `640`, ei koskaan `644`.
+Jos oikeudet olisivat `644`, jokainen koneen käyttäjä ja palvelu voisi lukea tiedoston. Siinä on palvelun TLS-yksityisavain, jolla liikennettä voi väijyä. Murto mihin tahansa palveluun (esim. dnsdist tai Caddy) paljastaisi sen. Siksi salaiset tiedostot ovat aina `600` tai `640`, ei koskaan `644`.
 
 **Kansioissa** kirjaimet tarkoittavat eri asioita: `r` = saa listata sisällön, `w` = saa luoda ja poistaa tiedostoja, `x` = saa mennä kansioon ja avata siellä olevia tiedostoja. `data`-kansio on `750`: ryhmä `_dnsdist` pääsee sisään lukemaan, muut eivät näe edes tiedostojen nimiä. Ilman kansion `x`-oikeutta tiedoston omat oikeudet eivät auta.
 

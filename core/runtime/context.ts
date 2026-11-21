@@ -40,7 +40,6 @@ export interface ServerContext {
   // same pattern as updateFetch)
   dynFetch?: DynFetch;
   fileCheckPaths: string[];
-  gravityDb: string;
   // test hook: listsUpdate's fetcher (production default fetch —
   // same pattern as dynFetch/updateFetch)
   listFetch?: ListFetch;
@@ -54,7 +53,6 @@ export interface ServerContext {
   nxdUpdatesDir: string;
   ovhDynhostEnv: string;
   ovhDynLog: string;
-  piholeVersions: string;
   profileRoot: string;
   profileStateDir: string;
   publicBuiltDir: string;
@@ -116,19 +114,16 @@ export const serverContext: ServerContext = {
     '/etc/unbound',
     '/etc/wireguard',
     '/var/spool/cron/crontabs',
-    '/etc/logrotate.d/pihole',
     '/etc/logrotate.d/admin-audit',
     '/etc/rsyslog.d/00-nxd.conf',
     '/etc/ovh-dynhost.env',
   ],
-  gravityDb: '/etc/pihole/gravity.db',
   listsDir: '/var/lib/nxd/lists',
   listsSrcDir: '/opt/nxd/dns/lists',
   nxdPublicDir: '/run/nxd-public',
   nxdUpdatesDir: '/var/lib/nxd-updates',
   ovhDynhostEnv: '/etc/ovh-dynhost.env',
   ovhDynLog: '/var/log/ovh-dyn.log',
-  piholeVersions: '/etc/pihole/versions',
   profileRoot: '/srv/profile',
   profileStateDir: '/opt/nxd/dns/data/profiles',
   publicBuiltDir: '/srv/public-built',

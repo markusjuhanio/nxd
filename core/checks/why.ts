@@ -1,10 +1,10 @@
 // why.ts — explains a profile's answer for a domain: the profile's
 // users.cdb record and the blocklist.cdb decision (the same files
-// dnsdist will read — roadmap 2b A5), SafeSearch, and the live answer
+// dnsdist reads), SafeSearch, and the live answer
 // through Caddy and dnsdist (DoT). getWhy returns the typed answer;
-// the command prints the rows. Pi-hole still does the blocking, so a
+// the command prints the rows. dnsdist enforces the bundle, so a
 // disagreement between `answer` (live) and `reason` (the bundle's
-// decision) is the stage-C drift signal, not an error.
+// decision) is a bug, not drift.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { currentCdb } from '../cdb/bundle.ts';

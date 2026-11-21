@@ -8,9 +8,9 @@ Tilannekuva saadaan neljällä näkymällä. Ne vain lukevat olemassa olevia lok
 
 | Näkymä | Mitä näyttää |
 |---|---|
-| `check` | yhteenveto: palvelut, koneen omat DoH-, DoT- ja DNS-testikyselyt, esto, tämän päivän kyselyt ja estoprosentti (dnsdistin päivätilastoista), varmenteet, varmuuskopiot, estolistojen ikä (`Lists`), Caddyn ja Pi-holen päivitykset (`Updates`), DNSSEC-testi, tiedostomuutokset, rajaylitykset, kone (muisti ja swap, levy, lämpö, SSD, CPU). Otsikkorivi näyttää verkon (network) ja koneen (machine) tilan erikseen: kaikki kunnossa = `network OK · machine OK`, muuten `network CHECK <syy> · machine CHECK <syy>` |
+| `check` | yhteenveto: palvelut, koneen omat DoH-, DoT- ja DNS-testikyselyt, esto, tämän päivän kyselyt ja estoprosentti (dnsdistin päivätilastoista), varmenteet, varmuuskopiot, estolistojen ikä (`Lists`), Caddyn päivitykset (`Updates`), DNSSEC-testi, tiedostomuutokset, rajaylitykset, kone (muisti ja swap, levy, lämpö, SSD, CPU). Otsikkorivi näyttää verkon (network) ja koneen (machine) tilan erikseen: kaikki kunnossa = `network OK · machine OK`, muuten `network CHECK <syy> · machine CHECK <syy>` |
 | `details` | samat tarkemmin: DoH-virheet ja aktiivisimmat IP:t, DoT-yhteydet, VPN (viimeisin kättely), muu liikenne (3 yleisintä polkua ja IP:tä, HTTP-koodit; koodi 0 = katkaistu ennen pyyntöä, tyypillistä skannereille), turvallisuus yhdellä rivillä (rajaylitykset, pudotetut paketit, tiedostovalvonta), ylläpito (varmuuskopiot, varmenteiden voimassaolo), kone (suurimmat muistinkäyttäjät, CPU-, muisti- ja IO-paine, SSD:n kuluminen ja virheet, suurimmat kansiot, lämpö ja kuristus) |
-| `usage [päiviä]` | kyselyt ja estoprosentti accounteittain ja niiden profiileittain päiväsummista (oletus tänään; `usage 7` = 7 viimeistä päivää; jos tilastot alkavat myöhemmin, otsikossa lukee `(data from <päivä>)`, ilman tilastoja `(no data)`). `TOTAL` = koko palvelu, myös käyttäjät, joilla tilastot ovat pois, ja poistetut profiilit. Kotiverkon laitteista ei ole lukuja, koska ne kysyvät Pi-holelta suoraan |
+| `usage [päiviä]` | kyselyt ja estoprosentti accounteittain ja niiden profiileittain päiväsummista (oletus tänään; `usage 7` = 7 viimeistä päivää; jos tilastot alkavat myöhemmin, otsikossa lukee `(data from <päivä>)`, ilman tilastoja `(no data)`). `TOTAL` = koko palvelu, myös käyttäjät, joilla tilastot ovat pois, ja poistetut profiilit. Kotiverkon ja VPN:n laitteet lasketaan `BINDS`-sidonnaisten profiilien lukuihin (`u/nxd_markus/default`; TV `u/nxd_tv/default`) |
 | `live [s]` | reaaliaikainen virta: DoH-määrät jaksoittain, muut web-pyynnöt, DoT-yhteydet, VPN-kättelyt, palomuurin pudotukset (FW), rajaylitykset (LIMIT), SSH, sudo, tiedostomuutokset (FILE) ja dnsdistin estetyt yhteydet ulos (OUT) |
 
 IP-osoitteiden perässä on tunniste käänteisestä DNS-hausta (`home`, operaattori tai palvelu; apukoodi `core/checks/iptag.ts`). Koneen omalla näytöllä `live` ajetaan tmuxissa, jotta historiaa voi vierittää (`PageUp`); SSH-yhteydellä tmuxia ei tarvita.
@@ -67,19 +67,18 @@ Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuu
 
 | Varoitus | Merkitys |
 |---|---|
-| `services` | jokin palveluista (caddy, dnsdist, pihole-FTL, unbound) ei käy — pihole-FTL on pysäytetty tarkoituksella, joten varoitus on odotettu C1-ikkunan ajan (C2 poistaa sen valvonnasta) |
+| `services` | jokin palveluista (caddy, dnsdist, unbound) ei käy |
 | `doh-test`, `dot-test`, `dns-test` | koneen oma testikysely epäonnistui |
 | `adblock` | testimainosta ei estetty |
 | `bundle` | dnsdistin lataaman paketin versio (`/run/dnsdist/bundle.version`) puuttuu tai poikkeaa levyn `current`-versiosta; aja `sudo bundle-build` jos `current` on vanha, muuten `sudo systemctl restart dnsdist` — pakettivahti lataa uuden version sekunnin sisällä julkaisusta |
 | `dnssec` | unbound ei hylännyt tarkoituksella rikkinäistä nimeä (`dnssec-failed.org` → pitää olla SERVFAIL) tai ei merkinnyt allekirjoitettua nimeä (`isc.org`) varmennetuksi (`ad`); DNSSEC-tarkistus ei toimi |
-| `update` | Caddylle tai Pi-holelle on uudempi versio (`Updates`-rivi); päivitä `update-caddy` / `sudo pihole -up`. Tarkistus kerran päivässä (`update-check.ts`), koska kumpikaan ei päivity aptilla |
+| `update` | Caddylle on uudempi versio (`Updates`-rivi); päivitä `update-caddy`. Tarkistus kerran päivässä (`update-check.ts`), koska Caddy ei päivity aptilla |
 | `update-check` | päivitystarkistusta ei ole ajettu kahteen päivään tai jotain ei voitu tarkistaa |
 | `cert`, `dot-cert` | varmenne alle 30 vrk / dnsdistin kopio alle 21 vrk |
 | `ovh-dyn` | DynHost-päivitys vanha tai epäonnistunut |
 | `backup` | onnistuneesta automaattisesta kopiosta yli 36 h |
 | `manual-backup` | viimeisestä `sudo backup-infra` -ajosta yli 14 vrk, tai kopiota ei ole otettu koskaan; aja `sudo backup-infra` ja siirrä `.gpg`-tiedosto Macille |
-| `teleporter` | viimeinen varmuuskopio valmistui ilman Pi-holen teleporter-vientiä, kopiorivillä ` · teleporter missing`; varoitus on odotettu C1-ikkunan ajan, koska pihole-FTL on pysäytetty (vientiä ei voi ajaa) — muulloin tarkista `sudo pihole-FTL --teleporter` palvelimella tai hae vienti Pi-holen web-käyttöliittymästä |
-| `lists` | estolistat (gravity) päivitetty yli 12 h sitten tai aikaa ei saada, jonkun `lists-update`:n lataaman listan lataus on epäonnistunut tai se on vanhentunut, tai `lists`-taulu on tyhjä; `check` ja `details` näyttävät rivin `Lists` (ikä ja nimien määrä sekä `fetch onnistuneet/yhteensä`, poikkeustilanteessa ` · N failed`/` · N stale`) — gravity-ikä on odotettu C1-ikkunan ajan (pihole-FTL pysäytetty, gravity vanhenee C2:een asti); latausongelma korjaantuu `sudo lists-update`-ajolla (tuloste kertoo epäonnistuneen listan ja syyn) |
+| `lists` | estolistojen lataus (SQLite `lists`-taulu) on yli 12 h vanha tai epäonnistunut, tai `lists`-taulu on tyhjä; `check` ja `details` näyttävät rivin `Lists` (ikä ja nimien määrä sekä `fetch onnistuneet/yhteensä`, poikkeustilanteessa ` · N failed`/` · N stale`) — latausongelma korjaantuu `sudo lists-update`-ajolla (tuloste kertoo epäonnistuneen listan ja syyn) |
 | `reboot` | päivitys (yleensä ydin) odottaa uudelleenkäynnistystä (`/var/run/reboot-required`); `Uptime`-rivillä `REBOOT needed`. Kone ei käynnisty itse (`Automatic-Reboot` ei käytössä), joten aja `sudo reboot` sopivana hetkenä ja sen jälkeen `check` |
 | `files` | valvottu tiedosto muuttui (`file-check accept` hyväksyy) |
 | `admin-log` | rsyslog ei ole käynnissä; `Admin log`-rivi näyttää tilan. Korjaus: `sudo systemctl restart rsyslog`; toistuessa `journalctl -u rsyslog` |
@@ -97,7 +96,6 @@ Salattua DNS:ää käyttävä laite ei yleensä vaihda toiseen DNS:ään, joten 
 |---|---|---|
 | Caddy | kaikki DoH ja DoT katkeaa, profiilin lataus ei toimi. Kotiverkon DNS toimii (dnsdist suoraan portissa 53). | `systemctl status caddy` |
 | dnsdist | kaikki DNS lakkaa (DoH 502, DoT ei yhdistä, kotiverkon ja VPN:n :53 ei vastaa). Julkinen sivu (jos päällä) toimii. | `systemctl status dnsdist` |
-| Pi-hole | pysäytetty tarkoituksella C1-ikkunan ajan — ei vaikutusta DNS:ään; käynnistys vain paluutiessä (ks. `05-recovery.md` → C1-paluutie). | `systemctl status pihole-FTL` |
 | unbound | uudet sallitut kyselyt saavat SERVFAIL (dnsdistillä ei ole vastausvälimuistia); estetut nimet vastataan edelleen. | `systemctl status unbound` |
 | julkinen IP vaihtunut | ulkoa ei yhteyttä, kotiverkossa toimii | `check` (ovh-dyn) |
 | varmenne | laite hylkää yhteyden TLS-virheellä | `check` (cert) |

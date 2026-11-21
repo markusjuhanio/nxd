@@ -1,6 +1,42 @@
-## [2026-11-21 23:33] [nxd] [main] roadmap 2b stage C2-3 Pi-hole ops cleanup — plan approved, not started
+## [2026-11-22 00:11] [nxd] [main] roadmap 2b stage C2-3 Pi-hole ops cleanup — implemented, owner deploy + uninstall pending
 
-Plan: `.agents/plans/2026-11-21-c2-3-ops-cleanup.md` — approved by owner 2026-11-21 (3 plan-review rounds, clean); implementation starts in a new session. Scope: gravity check, teleporter backup machinery + `TELEPORTER=` status/warn, Pi-hole in update-check/check/details, deploy `gravity`/`pihole-config` actions + settings validator, `server/pihole/settings` + manifest row, `bin.pihole`/`bin.piholeFtl`, `gravityDb`/`piholeVersions` context fields, `/etc/logrotate.d/pihole` file-check watch; `Lists` row re-sourced from the `lists` table; public-page Pi-hole credit dropped; owner deploys, confirms `check` green, then uninstalls Pi-hole on mini — the C1 rollback path ends.
+**Objective & Rationale**: Roadmap 2b stage C2-3 — remove the last Pi-hole operational paths so the package can be uninstalled on `mini`. Plan `.agents/plans/2026-11-21-c2-3-ops-cleanup.md` — approved 2026-11-21.
+
+**Implementation Plan Summary**:
+- `core/checks/gravity.ts` + its test deleted; the `Lists` row is now sourced from the SQLite `lists` table (`listsStatus`/`listsRowText` in `core/checks/lists.ts`: failed on `last_error`, stale on missing/`0`/ >12 h `last_ok`, age = oldest positive `last_ok`, `unknown`/`0.0M domains · fetch 0/0` for an empty table).
+- Teleporter export/marker/`TELEPORTER=` parsing removed from `backup-infra`/`backup-disk`/`status`/`restore-test` (old status files tolerated); `update-check` is Caddy-only; `CHECK_SERVICES` = caddy/dnsdist/unbound.
+- Deploy drops the `gravity`/`pihole-config` post-actions and the `server/pihole/settings` validator; `server/pihole/settings` + manifest row, `bin.pihole`/`bin.piholeFtl`, `gravityDb`/`piholeVersions` and the `/etc/logrotate.d/pihole` watch removed.
+- KIs + all six Finnish manuals updated; historical Pi-hole mentions kept where marked as history.
+
+**Walkthrough Summary**:
+- Implemented code, tests and docs; `npm run check` green (557 tests) after lint/format fixes.
+- restore-test consumer count adjusted 22 → 21 (one fewer required item after teleporter/pihole removal).
+- verify-changes: round 1 → 4 findings (1 medium: Admin Protection row wrongly claimed Caddy ports are LAN-only; 3 low: stale Pi-hole/EUPL + anonymous-mode text in `02-reference.md`, TV BINDS binding in `03-troubleshooting.md`, `unzip` in restore-test PATH claims) — all fixed; round 2 clean.
+
+**Evidence**:
+- Verified: `npm run check` (tsc + eslint + prettier + 557 tests) green on the final tree — command output this session.
+- Verified: verify-changes round 2 clean (`.agents/reports/verification-findings.md`).
+- Verified: grep audit — remaining `pihole`/`gravity`/`teleporter` hits are historical comments, decision docs, `pi.hole` local names, `server/unbound/pi-hole.conf` filename — command output this session.
+- Unverified: deploy + green `check` on `mini`, then the Pi-hole purge — owner steps only, cannot run locally.
+
+**Execution Rules**: Do not mark stage C complete until the owner deploys and confirms `check` green, then purges Pi-hole (`sudo apt purge -y $(dpkg -l | awk '/pi[-.]?hole/ {print $2}')`) and removes the residual dirs per the plan. No commit yet — message needs owner approval.
+
+**Current Status / TODOs**:
+- [x] Implementation + tests (557) + KIs + Finnish owner docs per plan docs list
+- [x] verify-changes clean (round 2, after 4 findings fixed in round 1)
+- [ ] Commit + push (message needs owner approval)
+- [ ] Owner: `deploy` → `check` green (`Services OK (3/3)`) → Pi-hole purge + residual cleanup → re-check
+
+**Blockers**: None
+
+**Files Modified**: ~57 paths — `core/`, `commands/`, `server/` (deploy.ts, manifest, dnsdist.conf, public-page.template.html, `server/pihole/settings` deleted), `tests/`, `docs/ki/`, `docs/manual/{01–06}`, `docs/plans/{api-v1,legal-checklist}.md`
+**Plan**: `.agents/plans/2026-11-21-c2-3-ops-cleanup.md`
+**Git Context**: uncommitted working tree on `main` (base `ac605af`)
+
+**Verification Status**: Verified - No Issues (verify-changes round 2 clean; round 1's 4 findings fixed)
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-11-21 22:38] [nxd] [main] roadmap 2b stage C2-2 ECS + generated .lua machinery out — implemented
 

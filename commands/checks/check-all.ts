@@ -4,7 +4,12 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { getCheck, machineWarns } from '../../core/checks/check.ts';
+import {
+  CHECK_SERVICES,
+  getCheck,
+  machineWarns,
+} from '../../core/checks/check.ts';
+import { listsRowText } from '../../core/checks/lists.ts';
 import { windowLabel } from '../../core/checks/since.ts';
 import { fmtF, localHm, padRight, pl } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
@@ -42,7 +47,7 @@ export const main = async (
       : ` · DoT ${d.cert.dotDays}d`);
   const svc =
     d.servicesDown.length === 0
-      ? 'OK (4/4)'
+      ? `OK (${CHECK_SERVICES.length}/${CHECK_SERVICES.length})`
       : `DOWN:${d.servicesDown.map((s) => ` ${s}`).join('')}`;
   const dohAge =
     d.doh.lastTs === null
@@ -66,11 +71,11 @@ export const main = async (
   const backup =
     d.backup === null
       ? 'none'
-      : `${Math.trunc((nowSec - d.backup.ts) / 3600)}h ago · ${bkn} ${bkn === '1' ? 'copy' : 'copies'}${Math.trunc((nowSec - d.backup.ts) / 3600) > 36 ? ' · LATE' : ''}${d.backup.teleporterMissing ? ' · teleporter missing' : ''}`;
+      : `${Math.trunc((nowSec - d.backup.ts) / 3600)}h ago · ${bkn} ${bkn === '1' ? 'copy' : 'copies'}${Math.trunc((nowSec - d.backup.ts) / 3600) > 36 ? ' · LATE' : ''}`;
   const manbk =
     d.manualBackup === null
       ? 'none'
-      : `${Math.trunc((nowSec - d.manualBackup.ts) / 86400)}d ago${nowSec - d.manualBackup.ts > 14 * 86400 ? ' · LATE' : ''}${d.manualBackup.teleporterMissing ? ' · teleporter missing' : ''}`;
+      : `${Math.trunc((nowSec - d.manualBackup.ts) / 86400)}d ago${nowSec - d.manualBackup.ts > 14 * 86400 ? ' · LATE' : ''}`;
   const limits =
     d.limits.ip + d.limits.user === 0
       ? 'none'
@@ -115,15 +120,9 @@ export const main = async (
   row('Profiles', `oldest signed ${d.profAgeDays ?? ''}d ago`);
   row('Backup', backup);
   row('Manual', manbk);
-  // roadmap 2b A3 — the fetcher status rides the gravity age text:
-  // ` · fetch ok/total` plus bad-row counters (no store → no suffix)
-  const lists =
-    d.lists === null
-      ? d.gravity.text
-      : `${d.gravity.text} · fetch ${d.lists.ok}/${d.lists.total}` +
-        (d.lists.failed > 0 ? ` · ${d.lists.failed} failed` : '') +
-        (d.lists.stale > 0 ? ` · ${d.lists.stale} stale` : '');
-  row('Lists', lists);
+  // roadmap 2b — the whole Lists row comes from the lists table
+  // (C2-3: no more gravity.db age)
+  row('Lists', listsRowText(d.lists));
   // stage C1 — the bundle version dnsdist loaded vs the disk's
   // `current`; drift also fires the `bundle` warn
   const bundle =

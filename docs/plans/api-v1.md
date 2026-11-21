@@ -25,7 +25,7 @@ browser ─https─> Caddy ─┬─ app.nxd.fi  → static Angular build (/srv/
                                        api-ctl.ts <action> <args>  (root, JSON out)
                                               │ calls shared core (core/) directly
                                               ▼
-                                       data/*.lua, gravity.db, dnsdist, profiles
+                                       data/*.lua, data.sqlite, dnsdist, profiles
 ```
 
 - **Privilege boundary**: the API never runs as root. A single root entry point `api-ctl.ts` (sudoers: `nxd-api ALL=(root) NOPASSWD: /usr/bin/node /opt/nxd/commands/api/api-ctl.ts *` — the `*` is required: sudoers matches listed args exactly, and api-ctl validates them itself) accepts a whitelisted action and validated arguments, refuses anything else, runs non-interactively and prints JSON. Arguments are validated twice: Fastify schema and again in the shared core (`core/pure/validate.ts`).

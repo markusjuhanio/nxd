@@ -37,12 +37,12 @@ Riskienhallinta, NIS2 art. 21(2) a–j (tarkemmin asetuksen liitteessä):
 | Poikkeamien käsittely | `check`, ovh-dyn-diagnostiikka journaliin, `debug-user`, `why` | ohje: havaitseminen, toimet, ilmoitusrajat; hälytys katkosta puhelimeen |
 | Jatkuvuus ja varmuuskopiot | `backup-infra` (salattu age), `backup-disk` (7 pv), siirto-ohje `docs/manual/05-recovery.md` | palautuksen testaus kirjattuna; varayhteys (kotinetti katkeilee) |
 | Toimitusketju | estolistojen, fonttien, ohjelmien ja Let's Encryptin ehdot tarkistettu | riippuvuuslista: ISP, OVH (DynHost, DNS), Let's Encrypt, listojen tekijät |
-| Hankinta, ylläpito, haavoittuvuudet | `deploy` (syntaksi- ja konfiguraatiotarkistus, palautus virheestä), `update-caddy` | kirjattu tapa seurata tietoturvapäivityksiä (Debian, Pi-hole, dnsdist, unbound, Caddy) |
+| Hankinta, ylläpito, haavoittuvuudet | `deploy` (syntaksi- ja konfiguraatiotarkistus, palautus virheestä), `update-caddy` | kirjattu tapa seurata tietoturvapäivityksiä (Debian, dnsdist, unbound, Caddy) |
 | Toimien tehokkuuden arviointi | `file-check` (muutokset tiedostoihin), work-log | vuosittainen läpikäynti kirjattuna |
 | Kyberhygienia ja koulutus | – | oma osaaminen ja käytännöt kirjattuna |
 | Salaus | DoH/DoT, DNSSEC-validointi (unbound), salatut varmuuskopiot, allekirjoitetut profiilit | – |
 | Pääsynhallinta ja laitteet | SSH vain avaimilla, ufw, WireGuard, admin-loki (rsyslog → `/var/lib/admin-audit/auth.log`), osoitteiden ja nimien vaihto (`rotate-*`), käyttörajat | lista: kenellä pääsy mihin |
-| MFA ja hätäviestintä | SSH-avaimet | tarkista MFA: OVH-tili, GitHub, Pi-holen web-UI; varayhteystapa käyttäjiin |
+| MFA ja hätäviestintä | SSH-avaimet | tarkista MFA: OVH-tili, GitHub; varayhteystapa käyttäjiin |
 
 Poikkeamailmoitus (NIS2 art. 23), vain merkittävistä (yli 30 min täysi katko tai yli 10 s keskivastausaika yli tunnin):
 - 24 h tiedon saamisesta: varoitus Kyberturvallisuuskeskukselle (mitä tapahtui, epäilläänkö tahallista tekoa)
@@ -57,7 +57,7 @@ Johtopäätös: kotiliittymän lähes päivittäiset katkot tekisivät julkisest
 
 - [x] Estolistat: kaikki sallivat maksullisen käytön, URLhaus poistettu (work-log 2026-11-07).
 - [x] Fontit: OFL-1.1 ja Apache-2.0, lisenssitekstit `/fonts/LICENSE-*.txt`.
-- [x] Ohjelmat: Pi-hole EUPL-1.2 (lisenssi ja lähdekoodin sijainti mainittu sivulla), muut eivät vaadi mitään verkkopalvelulta.
+- [x] Ohjelmat: ei vaadi mainintoja — Pi-hole (EUPL-1.2) poistettiin C2-vaiheessa, muut eivät vaadi mitään verkkopalvelulta.
 - [x] Let's Encrypt: profiilien allekirjoitus ei kielletty, harmaa alue (work-log).
 
 ## 3. Liittymä

@@ -44,14 +44,14 @@ ssh <käyttäjä>@<palvelimen IP> 'rm /dev/shm/evidence-* /tmp/collect-evidence.
 
 Paketissa on salaisuuksia (`/etc`, `data/`), joten säilytä se salattuna äläkä jaa sitä. Journald säilyttää rivit vain noin vuorokauden, joten tämä tehdään heti.
 
-Kun tarkistussumma täsmää Macilla, palvelimen voi sammuttaa (`sudo poweroff`); se myös pysäyttää murtautujan. Ei ennen: paketti on muistissa (`/dev/shm`) ja katoaa sammutuksessa. Sammutuksen jälkeen kotiverkosta puuttuvat DHCP ja DNS (Pi-hole), joten kytke heti reitittimen DHCP takaisin päälle (ks. `02-reference.md` → Arkkitehtuuri → Laitteisto).
+Kun tarkistussumma täsmää Macilla, palvelimen voi sammuttaa (`sudo poweroff`); se myös pysäyttää murtautujan. Ei ennen: paketti on muistissa (`/dev/shm`) ja katoaa sammutuksessa. Sammutuksen jälkeen kotiverkon DNS lakkaa, koska se on minissä; kytke tarvittaessa laitteet tilapäisesti toiseen DNS-palveluun.
 
 **4. Arvioi laajuus.** Milloin murto alkoi (ensimmäinen outo rivi `auth.log`issa tai `files.log`issa)? Mitä tiedostoja on luettu tai muutettu? Oliko root-oikeus? Ensimmäinen outo aika määrää, mikä varmuuskopio on puhdas: vain sitä ennen otettu kopio kelpaa.
 
 **5. Älä korjaa konetta, vaan asenna se puhtaaksi.** Murrettuun koneeseen ei voi enää luottaa, koska hyökkääjä on voinut jättää takaportin. Älä asenna uutta järjestelmää samalle SSD:lle: levy on todiste, josta voi myöhemmin ottaa levykuvan (esim. rikosilmoitusta tai NIS2-loppuraporttia varten). Asenna toiselle levylle tai VPS:lle ja pidä vanha levy sivussa. Asenna Debian uudelleen (tai siirry suoraan VPS:lle) ja seuraa ohjetta `05-recovery.md` → Siirto uudelle koneelle:
 
 - Skriptit ja asetukset reposta (GitHub), ei murretulta koneelta.
-- Data (`state/data.sqlite`, `data/`-kansio ja Pi-holen Teleporter-vienti) puhtaasta varmuuskopiosta. Tarkista ennen palautusta, ettei varmuuskopion tietokannassa ole tuntemattomia käyttäjiä: `sqlite3 ~/restore/state/data.sqlite 'SELECT user FROM users'`.
+- Data (`state/data.sqlite` ja `data/`-kansio) puhtaasta varmuuskopiosta. Tarkista ennen palautusta, ettei varmuuskopion tietokannassa ole tuntemattomia käyttäjiä: `sqlite3 ~/restore/state/data.sqlite 'SELECT user FROM users'`.
 
 **6. Vaihda kaikki salaisuudet,** koska murtautuja on voinut lukea ne:
 
@@ -60,7 +60,6 @@ Kun tarkistussumma täsmää Macilla, palvelimen voi sammuttaa (`sudo poweroff`)
 | OVH API-avain (`/etc/caddy/ovh.env`) | poista vanha avain OVH:n hallinnassa (API-avaimet), luo uusi (eu.api.ovh.com/createToken, samat oikeudet) |
 | DynHost-tunnus (`/etc/ovh-dynhost.env`) | vaihda salasana OVH:n DynHost-asetuksista |
 | OVH-tilin salasana | vaihda, jos se on voinut olla koneella (esim. selaimessa tai skriptissä) |
-| Pi-holen salasana ja sovellussalasana | `sudo pihole setpassword`; uusi sovellussalasana hallinnasta tiedostoon `data/pihole-api.pass` |
 | WireGuard | uudet avaimet palvelimelle ja kaikille asiakkaille, uudet asetukset laitteisiin |
 | SSH | uusi avainpari Macille; uusi kone saa uudet palvelinavaimet asennuksessa; GitHubin deploy-avain uusiksi |
 | Käyttäjien DoH-polut, DoT-nimet ja latauspolut | `rotate-doh-path`, `rotate-dot-name` ja `rotate-download-path` jokaiselle profiilille; profiilit asennetaan laitteille uudelleen |
