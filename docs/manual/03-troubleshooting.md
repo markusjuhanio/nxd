@@ -115,7 +115,7 @@ Hyödyllisiä tarkistuksia:
 
 - **PROXY v2** pitää olla päällä sekä Caddyssä että dnsdistissä tai ei kummassakaan; ristiriita katkaisee kaiken DNS-liikenteen.
 
-- **dnsdist ei käynnisty (Permission denied):** `/var/lib/nxd/bundle`-kansion ja CDB-tiedostojen pitää olla luettavissa käyttäjälle `_dnsdist`; `run`-kansio `/run/dnsdist` kuuluu ryhmälle `_dnsdist` (tmpfiles.conf luo sen).
+- **dnsdist ei käynnisty (Permission denied):** `/var/lib/nxd/bundle`-kansion ja CDB-tiedostojen pitää olla luettavissa käyttäjälle `_dnsdist`, ja yläkansio `/var/lib/nxd` on oltava läpäistävissä hänelle (711); `run`-kansio `/run/dnsdist` kuuluu ryhmälle `_dnsdist` (tmpfiles.conf luo sen).
 
 - **Lokit:** `journalctl -u dnsdist -n 50`, `/var/log/caddy/access.log`, `/var/log/ovh-dyn.log`.
 

@@ -63,7 +63,7 @@ const tmpDb = (): string => {
   return join(mkdtempSync(join(tmpdir(), 'nxd-db-')), 'data.sqlite');
 };
 
-void test('openStore creates schema, WAL and 600 files under a 700 dir', () => {
+void test('openStore creates schema, WAL and 600 files under a traverse-only dir', () => {
   const path = tmpDb();
   const db = openStore(path);
   try {
@@ -89,7 +89,7 @@ void test('openStore creates schema, WAL and 600 files under a 700 dir', () => {
   } finally {
     db.close();
   }
-  assert.equal(statSync(dirname(path)).mode & 0o777, 0o700);
+  assert.equal(statSync(dirname(path)).mode & 0o777, 0o711);
   assert.equal(statSync(path).mode & 0o777, 0o600);
 });
 

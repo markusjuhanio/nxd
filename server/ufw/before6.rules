@@ -25,17 +25,22 @@
 # allow all on loopback
 -A ufw6-before-input -i lo -j ACCEPT
 -A ufw6-before-output -o lo -j ACCEPT
+# drop RH0 output before the established accept below so replies cannot
+# bypass it
+-A ufw6-before-output -m rt --rt-type 0 -j DROP
+# established replies must pass before the dnsdist egress block (same
+# ordering as before.rules — replies on established flows are not new
+# connections)
+-A ufw6-before-output -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
 -A ufw6-before-output -m owner --uid-owner _dnsdist -m limit --limit 6/min -j LOG --log-prefix "[DNSDIST-OUT] "
 -A ufw6-before-output -m owner --uid-owner _dnsdist -j REJECT
 
 # drop packets with RH0 headers
 -A ufw6-before-input -m rt --rt-type 0 -j DROP
 -A ufw6-before-forward -m rt --rt-type 0 -j DROP
--A ufw6-before-output -m rt --rt-type 0 -j DROP
 
 # quickly process packets for which we already have a connection
 -A ufw6-before-input -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
--A ufw6-before-output -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
 -A ufw6-before-forward -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
 
 # multicast ping replies are part of the ok icmp codes for INPUT (rfc4890,

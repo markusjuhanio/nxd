@@ -1,7 +1,8 @@
 // core/store/db.ts — the SQLite store for the DNS business data
 // (roadmap item 2 task a, decision
 // docs/plans/decisions/2026-11-19-data-source.md). openStore creates the
-// data dir (700), opens the database WAL + foreign keys with a busy
+// data dir (711, traverse-only — dnsdist reads bundle/ below), opens the
+// database WAL + foreign keys with a busy
 // timeout, applies the schema and locks the files to 600 — ':memory:'
 // skips every filesystem touch so the data-import dry run exercises the
 // whole pipeline with zero writes. withStore wraps a callback in
@@ -83,8 +84,10 @@ export const openStore = (
   const memory = path === ':memory:';
   if (!memory) {
     const dir = dirname(path);
-    mkdirSync(dir, { mode: 0o700, recursive: true });
-    chmodSync(dir, 0o700);
+    // 0711: traverse-only for non-root — dnsdist (_dnsdist) must reach
+    // bundle/ below while the store files themselves stay 0600 root.
+    mkdirSync(dir, { mode: 0o711, recursive: true });
+    chmodSync(dir, 0o711);
   }
   const db = new DatabaseSync(path, {
     timeout: opts?.timeout ?? BUSY_TIMEOUT_MS,
