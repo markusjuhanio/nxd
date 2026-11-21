@@ -110,8 +110,8 @@ export const parseOwnDomain = (input: string): OwnDomain | null => {
   };
 };
 
-// The (kind, name) → display form the own-domain audit lines and the
-// own-domains-import report share: regex-kind rows print as "*.name",
+// The (kind, name) → display form the own-domain audit lines and
+// show-domains share: regex-kind rows print as "*.name",
 // exact rows as the bare name (own_show_name's inverse on parsed data).
 export const ownDomainShown = (
   kind: OwnDomain['kind'],

@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { ExecError } from '../../../core/runtime/exec.ts';
 import { parseProfileRows } from '../../../core/store/import.ts';
 import {
   getUser,
@@ -19,17 +18,12 @@ import {
   storeProfiles,
 } from '../../../core/users/users.ts';
 import {
-  bin,
   FIXTURE,
   fixtureCtx,
   fixtureRows,
   makeCtx,
-  makeRunner,
-  piholeHandler,
   seedStore,
 } from '../../helpers.ts';
-
-const PIHOL = bin.piholeFtl;
 
 void test('resolveUser', () => {
   const rows = parseProfileRows(FIXTURE.usersLua);
@@ -118,49 +112,44 @@ void test('listUsers returns rows with resolved limits in file order', () => {
   ]);
 });
 
-void test('getUser returns account, limits and grouped profiles', async () => {
+void test('getUser returns account, limits and profiles', () => {
   const { ctx } = fixtureCtx();
-  const { calls, runner } = makeRunner({
-    [PIHOL]: piholeHandler({ groups: { '10.200.1.1': 'Kids' } }),
-  });
-  ctx.runner = runner;
-  const d = await getUser(ctx, 'liisa');
+  const d = getUser(ctx, 'liisa');
   assert.deepEqual(d, {
     account: 'a1x',
     accountLimit: '500',
     profiles: [
-      { ecs: '10.200.1.1/32', group: 'Kids', profile: 'default' },
-      { ecs: '10.200.1.2/32', group: 'Default', profile: 'kids' },
+      { ecs: '10.200.1.1/32', profile: 'default' },
+      { ecs: '10.200.1.2/32', profile: 'kids' },
     ],
     user: 'a1x_liisa',
     userLimit: '100',
   });
-  assert.equal(calls.length, 2); // one query per profile row
   // matti: no per-user limit, shared account limit applies
-  const m = await getUser(ctx, 'a1x_matti');
+  const m = getUser(ctx, 'a1x_matti');
   assert.equal(m.userLimit, undefined);
   assert.equal(m.accountLimit, '500');
 });
 
-void test('getUser throws typed errors and propagates db failure', async () => {
+void test('getUser throws typed errors', () => {
   const { ctx } = fixtureCtx();
-  const { runner } = makeRunner({});
-  ctx.runner = runner;
-  await assert.rejects(getUser(ctx, 'ghost'), (err: unknown) => {
-    assert.ok(err instanceof NxdError);
-    assert.equal(err.kind, 'not-found');
-    assert.equal(err.message, 'user not found: ghost');
-    return true;
-  });
-  await assert.rejects(getUser(ctx, 'Liisa'), (err: unknown) => {
-    assert.ok(err instanceof NxdError);
-    assert.equal(err.kind, 'invalid');
-    return true;
-  });
-  // strict clientGroups: a failing pihole-FTL is an ExecError, not 'Default'
-  const { runner: fail } = makeRunner({ [PIHOL]: () => ({ code: 3 }) });
-  ctx.runner = fail;
-  await assert.rejects(getUser(ctx, 'liisa'), ExecError);
+  assert.throws(
+    () => getUser(ctx, 'ghost'),
+    (err: unknown) => {
+      assert.ok(err instanceof NxdError);
+      assert.equal(err.kind, 'not-found');
+      assert.equal(err.message, 'user not found: ghost');
+      return true;
+    },
+  );
+  assert.throws(
+    () => getUser(ctx, 'Liisa'),
+    (err: unknown) => {
+      assert.ok(err instanceof NxdError);
+      assert.equal(err.kind, 'invalid');
+      return true;
+    },
+  );
 });
 
 // ---------- store readers (roadmap 2 b3-1) ----------

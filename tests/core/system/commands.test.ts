@@ -14,9 +14,7 @@ void test('commands LIST equals the bash heredoc', () => {
  show-users
    accounts, users, profiles, limits
  show-user <user>
-   account, limits, profiles, groups
- who-ecs <ip>[/32]
-   owner of an ECS address: account, user, profile, groups
+   account, limits, profiles
  add-account <email> [id]
    new account, id generated, 150 qps
  del-account <account>
@@ -38,16 +36,14 @@ void test('commands LIST equals the bash heredoc', () => {
 
 PROFILES
  show-profile <user> <profile>
-   links, names, group
+   links, names
  add-profile <user> [profile] [account]
    profile defaults to "default" (default, ads, security, kids)
  del-profile <user> <profile>
    delete a profile
- sync-pihole-clients
-   set Pi-hole client rows
 
 OWN DOMAINS (*.name = with subdomains)
- target: <user> <profile> | <user> all | @<account>
+ target: <user> <profile> | <user> all | @<account> | service
  allow-domain <target> <domain>
    allow (user/account: default and ads only; kids/security profile asks first)
  deny-domain <target> <domain>
@@ -111,16 +107,10 @@ SYSTEM
    this list
  data-import [apply|republish]
    import the data files into sqlite; republish regenerates them
- own-domains-import [apply]
-   import own-domain rules from pihole into sqlite; apply writes
- lists-import [apply]
-   import blocklist urls and categories from pihole into sqlite; apply writes
  lists-update
-   download the blocklists to /var/lib/nxd/lists, then rebuild blocklist.cdb
+   sync the list catalog, download the blocklists to /var/lib/nxd/lists, rebuild blocklist.cdb
  bundle-build
    rebuild the dnsdist cdb bundle (blocklist.cdb, users.cdb)
- bundle-compare [names-per-list]
-   pihole vs cdb answers on sampled names; exit 1 on any difference
 `;
   assert.equal(LIST, expected);
 });

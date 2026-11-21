@@ -40,7 +40,7 @@ Rules that forbid or limit an action, gathered here because the index is read on
 - `stats=false` profiles have no per-profile counts: never judge them unused from stats (KI-SERVER-05 Daily query stats).
 - Query data: ✗turning on Pi-hole query logging or per-query logs; the daily counts are the only query data on purpose (KI-SERVER-05, `docs/ki/conventions.md` → Threat model).
 - Public page stats: service totals only, ✗per user or profile data (KI-SERVER-05).
-- Pi-hole admin rules (UI): every rule has a comment stating its reason (KI-SERVER-02).
+- Service-wide own rules (`own_domains` `level='service'` — what the Pi-hole admin UI rules flattened into): every row keeps its reason in `comment`; manage with `show-domains service` / `deny-domain service` / `del-domain service` — a service-wide allow is refused on purpose (KI-SERVER-02).
 - Account rate cap: an account holding `nxd_public` needs no cap or one above the public cap (KI-SERVER-03).
 - Blocklists: ✗adding a list whose license forbids paid use (KI-SERVER-02).
 - Public page fonts: ✗adding a font without shipping its licence text next to it (KI-SERVER-03).
@@ -71,5 +71,5 @@ Rules that forbid or limit an action, gathered here because the index is read on
 | --- | --- | --- | --- | --- |
 | **Caddy** | `0.0.0.0:443`, `0.0.0.0:853` | HTTPS (DoH), TLS SNI (DoT) | `127.0.0.1:8053` (h2c), `127.0.0.1:8853` (TCP) | Root / drop invalid (`abort`), PROXY v2, admin API unix socket only (`/run/caddy/admin.sock`), profile download `Cache-Control: no-store` |
 | **dnsdist** | `127.0.0.1:8053`, `127.0.0.1:8853`, `127.0.0.1:53`, `192.168.0.99:53`, `10.233.34.1:53` | h2c + PROXY v2, TLS + PROXY v2, plain DNS | `127.0.0.1:5335` (unbound) | `_dnsdist` user, outbound net blocked, CDB bundle (`/var/lib/nxd/bundle/current/`) |
-| **Pi-hole FTL**| — (stopped since C1; kept installed until C2 for rollback) | — | — | No live config; the bundle replaced it |
+| **Pi-hole FTL**| — (stopped since C1; kept installed until C2-3 for rollback) | — | — | No live config; the bundle replaced it |
 | **unbound** | `127.0.0.1:5335` | Standard DNS | Authoritative DNS hierarchy | Localhost-only, strict DNSSEC, QNAME min, local-names (`mini`, `pi.hole`, `*.lan`, PTR) |

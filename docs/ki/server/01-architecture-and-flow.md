@@ -77,13 +77,13 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 - **Maintenance()**: bundle watch + daily stats write (keep set = `config.cdb` `statkeys`) + `ratelimit.stats` (10 s) + the debug-file sweep (`dbg/<user>` expiries; `dbgSeen` covers stats-off users between restarts).
 - **CDB test instance**: `server/dnsdist/test-cdb.conf` is a standalone loopback-only config (`127.0.0.1:39553`, run manually with `--supervised`, never deployed to `/etc/dnsdist`) that proves the `newCDBKVStore` behaviours the generator relies on — suffix first-match, explicit `reload()` of an older-mtime file, and bad-file handling. Its fixtures come from `commands/system/cdb-fixture.ts`.
 
-### 3.3. Pi-hole FTL (stopped since stage C1 — kept for rollback until C2)
-- **State**: `systemctl disable --now pihole-FTL` — out of the query path (dnsdist filters via the CDB bundle); still installed so a C1 rollback is `deploy` + `enable --now`. Removal is C2's job. Its DHCP server is down too — the router hands out addresses again.
+### 3.3. Pi-hole FTL (stopped since stage C1 — kept for rollback until C2-3)
+- **State**: `systemctl disable --now pihole-FTL` — out of the query path (dnsdist filters via the CDB bundle); still installed so a C1 rollback is `deploy` + `enable --now`. Removal is C2-3's job. Its DHCP server is down too — the router hands out addresses again.
 - **Group Policy Mapping** (historical, pre-C1): mapped incoming virtual ECS IP (`10.X.Y.Z`) to configured Gravity Group (`Default`, `ads`, `security`, `kids`, `none`).
 - **Filtering Logic** (the shape dnsdist's `decide.ts` port now follows): allow list (exact + regex) -> deny list (exact + regex) -> gravity -> else forward to unbound. RULE: allow always wins. CNAME deep inspection runs on the upstream answer: a CNAME target that is blocked blocks the whole reply.
 - **Own Host Name**: `mini`, `pi.hole` and their `.lan` forms now answer `192.168.0.99` from unbound's `local-names.conf` (`local-zone`/`local-data` + `local-ptr`; `dns.reply.host.*` was Pi-hole's equivalent).
 - **Block Response**: `0.0.0.0` (A) or `::` (AAAA) — dnsdist spoofs/forges the same shape (`core/checks/why.ts` still recognises it).
-- **Own Domains**: the store's `own_domains` table (dual-written by `allow-domain`/`deny-domain`/`del-domain`, rebuilt by `own-domains-import`) is now the only live copy — encoded into `users.cdb` records where the bundle decides.
+- **Own Domains**: the store's `own_domains` table (written by `allow-domain`/`deny-domain`/`del-domain` and the `… drop` cleanups in the delete lifecycles, C2-1 store-only) is the only rule set — encoded into `users.cdb` records where the bundle decides.
 
 ### 3.4. unbound (Recursive Validating Resolver)
 - **Interface**: `127.0.0.1:5335` exclusively.

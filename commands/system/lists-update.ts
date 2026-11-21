@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// lists-update.ts — download every lists row to ctx.listsDir
-// (roadmap 2b stage A task A3; also cron 4×/day next to `pihole -g`).
-// One line per list — `ok <names> <url>` or `fail <reason> <url>` —
-// then `lists: <ok>/<total> ok`. Exit 1 when any list failed; an
-// empty table means lists-import apply has not run yet. A non-empty
-// run ends with the A4 blocklist.cdb rebuild — `blocklist.cdb: …
-// names` and `bundle: v<n>`/`unchanged` lines follow the summary.
+// lists-update.ts — sync the lists table from the source catalog,
+// then download every row to ctx.listsDir (roadmap 2b stage A task A3;
+// also cron 4×/day). One line per list — `ok <names> <url>` or
+// `fail <reason> <url>` — then `lists: <ok>/<total> ok`. Exit 1 when
+// any list failed; an empty catalog means nothing is configured. A
+// non-empty run ends with the A4 blocklist.cdb rebuild — the
+// `blocklist.cdb: … names` and `bundle: v<n>`/`unchanged` lines
+// follow the summary.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
@@ -20,7 +21,7 @@ export const main = async (
 ): Promise<number> => {
   const { bundle, rows } = await listsUpdate(ctx);
   if (rows.length === 0) {
-    io.err.write('no lists — run lists-import apply\n');
+    io.err.write('no lists configured\n');
     return 1;
   }
   let ok = 0;

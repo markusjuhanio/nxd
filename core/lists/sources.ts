@@ -1,11 +1,11 @@
 // core/lists/sources.ts — the blocklist catalog (roadmap 2b stage A
-// task A3): the URL → category map lists-import joins Pi-hole's adlist
-// rows against, and listFileName the url → downloaded-file name rule
-// lists-update writes and A4's CDB generator reads back. From now on a
-// new blocklist goes into this catalog + `lists-import apply`, not
-// only the Pi-hole UI — otherwise the fetcher would download a list
-// Pi-hole ignores, or miss one it uses (the file:// paths must stay
-// the server/lists/ deploy targets, manifest row server/lists/).
+// task A3): the URL → category map lists-update syncs the lists table
+// from at the start of every run (C2-1), and listFileName the url →
+// downloaded-file name rule lists-update writes and A4's CDB
+// generator reads back. A new blocklist goes into this catalog and the
+// next `lists-update` run picks it up; removing a line deletes the
+// row and its downloaded file on the next run (the file:// paths must
+// stay the server/lists/ deploy targets, manifest row server/lists/).
 import { createHash } from 'node:crypto';
 
 import type { ListCategory } from '../store/db.ts';

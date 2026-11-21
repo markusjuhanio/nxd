@@ -1,5 +1,5 @@
 // Tests for commands/users/add-profile.ts — exact stdout/stderr/exit
-// code via runMain. Deps inject through the ctx hooks (runner, piFetch,
+// code via runMain. Deps inject through the ctx hooks (runner,
 // dohProbe, sleep); random hexes come from node:crypto now, so row
 // values assert the shape, not the value.
 
@@ -8,7 +8,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import type { PiFetch } from '../../../core/pihole/api.ts';
 import type { ServerContext } from '../../../core/runtime/context.ts';
 
 import { main } from '../../../commands/users/add-profile.ts';
@@ -36,17 +35,13 @@ import {
   noSleep,
   opensslSeq,
   outText,
-  piFake,
   seedStore,
 } from '../../helpers.ts';
 
-const PIHOL = bin.piholeFtl;
-
 // lifecycle deps on the ctx hooks (production defaults are fetch /
 // node:https / timers setTimeout — tests never reach them)
-const lifeCtx = (ctx: ServerContext, fetchFn?: PiFetch) => {
+const lifeCtx = (ctx: ServerContext) => {
   ctx.dohProbe = doh200;
-  ctx.piFetch = fetchFn ?? piFake().fetchFn;
   ctx.sleep = noSleep;
 };
 
@@ -54,8 +49,7 @@ void test('add-profile new user happy path', async () => {
   const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
   const { runner } = lifeRunner();
   ctx.runner = runner;
-  const { calls: piCalls, fetchFn } = piFake();
-  lifeCtx(ctx, fetchFn);
+  lifeCtx(ctx);
   const { err, io, out } = makeIo();
   // a1x_new has no rows → acct from arg3; ECS = next free user number
   // (max is 10.200.2.1 → n=2 → next 3 → 200.3) + first octet
@@ -70,7 +64,6 @@ void test('add-profile new user happy path', async () => {
   assert.ok(
     text.includes('profile vpn added to user a1x_new (ECS 10.200.3.1/32)\n'),
   );
-  assert.ok(text.includes('Pi-hole group: none\n'));
   assert.ok(text.includes('DoH test: HTTP 200 (expected 200)\n'));
   assert.ok(text.includes('DoT test: 192.0.2.1\n'));
   assert.match(text, /DoH: {5}https:\/\/example\.com\/dns-[0-9a-f]{16}\n/);
@@ -79,30 +72,18 @@ void test('add-profile new user happy path', async () => {
     text,
     /profile: https:\/\/example\.com\/p-[0-9a-f]{16}\/nxd_doh\.mobileconfig\n$/,
   );
-  // Pi-hole client add: ip without /32, group none → id 9, comment usr/prof
-  const posts = piCalls.filter(
-    (c) => c.url.endsWith('/clients') && c.init?.method === 'POST',
-  );
-  assert.equal(posts.length, 1);
-  assert.deepEqual(JSON.parse(posts[0]?.init?.body ?? ''), {
-    client: '10.200.3.1',
-    comment: 'a1x_new/vpn',
-    groups: [9],
-    name: 'a1x_new/vpn',
-  });
 });
 
 void test('add-profile existing user reuses acct and ecs', async () => {
   const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
   ctx.runner = lifeRunner().runner;
   lifeCtx(ctx);
-  const { err, io, out } = makeIo();
+  const { err, io } = makeIo();
   // 'liisa' resolves to a1x_liisa; acct comes from her rows; ECS keeps
   // her X.Y (200.1) and takes the next free octet (3)
   assert.equal(await runMain(main, ctx, ['liisa', 'ads'], io), 0);
   assert.equal(errText(err), '');
   assert.ok(readFileSync(ctx.usersLua, 'utf8').includes('ecs="10.200.1.3/32"'));
-  assert.ok(outText(out).includes('Pi-hole group: ads\n'));
   // arg3 mismatch → belongs-to error before anything is written
   const { err: e2, io: i2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'newp', 'b2y'], i2), 1);
@@ -135,6 +116,14 @@ void test('add-profile validation errors', async () => {
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['a1x_new', 'vpn', 'ghost'], io), 1);
   assert.equal(errText(err), 'unknown account: ghost\n');
+  err.length = 0;
+  // 'service' is the service-level own-domain target (C2-1) — a new
+  // user id ending with it is refused
+  assert.equal(await runMain(main, ctx, ['x_service', 'vpn', 'a1x'], io), 1);
+  assert.equal(
+    errText(err),
+    '"service" is reserved (service-wide own domains)\n',
+  );
 });
 
 void test('add-profile quota errors', async () => {
@@ -185,8 +174,6 @@ void test('add-profile post-commit failure rolls back the row', async () => {
         ? { code: 1 }
         : installHandler(argv),
     [bin.openssl]: opensslSeq(),
-    [bin.pihole]: () => ({}),
-    [PIHOL]: () => ({}),
   }).runner;
   lifeCtx(ctx);
   const { err, io, out } = makeIo();
@@ -211,40 +198,9 @@ void test('add-profile post-commit failure rolls back the row', async () => {
   ctx3.runner = lifeRunner().runner;
   ctx3.dohProbe = () =>
     Promise.reject(new ExecError({ argv: ['curl'], code: 7, signal: null }));
-  ctx3.piFetch = piFake().fetchFn;
   ctx3.sleep = noSleep;
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx3, ['a1x_new', 'vpn', 'a1x'], i3), 1);
   assert.equal(readFileSync(ctx3.usersLua, 'utf8'), before);
   assert.equal(errText(e3), 'failed, restoring old files\n');
-});
-
-void test('add-profile post-trap failures keep the row', async () => {
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
-  ctx.runner = lifeRunner().runner;
-  lifeCtx(ctx, piFake({ postStatus: 500 }).fetchFn);
-  const { err, io } = makeIo();
-  // pihole-client add fails after the trap is disarmed → exit 1, row stays
-  assert.equal(await runMain(main, ctx, ['a1x_new', 'vpn', 'a1x'], io), 1);
-  assert.ok(readFileSync(ctx.usersLua, 'utf8').includes('user="a1x_new"'));
-  assert.ok(errText(err).includes('Pi-hole API error'));
-});
-
-void test('add-profile own-link outcomes drive reloadlists', async () => {
-  // changes()=0 → NO reloadlists (bash [ "0" = 0 ] short-circuits ||)
-  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
-  const { calls, runner } = lifeRunner({ changes: '0' });
-  ctx.runner = runner;
-  lifeCtx(ctx);
-  const { io } = makeIo();
-  assert.equal(await runMain(main, ctx, ['a1x_new', 'vpn', 'a1x'], io), 0);
-  assert.ok(!calls.some((c) => c.argv[0] === bin.pihole));
-  // changes()=2 → reloadlists runs
-  const { ctx: ctx2 } = fixtureCtx({ usersLua: LIFE_USERS });
-  const { calls: c2, runner: r2 } = lifeRunner({ changes: '2' });
-  ctx2.runner = r2;
-  lifeCtx(ctx2);
-  const { io: i2 } = makeIo();
-  assert.equal(await runMain(main, ctx2, ['a1x_new', 'vpn', 'a1x'], i2), 0);
-  assert.ok(c2.some((c) => c.argv[0] === bin.pihole));
 });

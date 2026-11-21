@@ -44,9 +44,7 @@ const normName = (s: string): string | null => {
 // One line → one (name, kind) or a skip: adblock `||name^` = below,
 // `@@`/comment/header and non-name junk = skipped, `ip name` and bare
 // `name` = exact. Returns undefined for blank lines (not counted).
-// Exported for bundle-compare, which samples the same names the
-// builder would put into blocklist.cdb.
-export const parseListLine = (
+const parseListLine = (
   raw: string,
 ): { kind: number; name: string } | null | undefined => {
   const line = raw.trim();

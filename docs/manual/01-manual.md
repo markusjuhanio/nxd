@@ -157,7 +157,6 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `add-user <tili> <nimi> [qps]` tai `add-user <id> [qps]` | luo käyttäjän ja sille default-profiilin |
 | `show-users` | listaa käyttäjät |
 | `show-user <käyttäjä>` | käyttäjän tiedot |
-| `who-ecs <ip>[/32]` | ECS-osoitteen omistaja: tili, käyttäjä, profiili ja ryhmät |
 | `del-user <käyttäjä>` | poistaa käyttäjän |
 | `add-profile <käyttäjä> [profiili] [account]` | lisää profiilin: `default`, `ads`, `security`, `kids` tai `none` (ei suodatusta, vain erikseen) |
 | `del-profile <käyttäjä> <profiili>` | poistaa profiilin (kysyy vahvistuksen); kieltäytyy, jos profiilin `u/<käyttäjä>/<profiili>`-tunniste on sidottuna dnsdistin asetuksissa (esim. tv-boksi) — poista ensin sidos `dnsdist.conf`ista |
@@ -168,7 +167,6 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `update-profile <käyttäjä> <profiili>` | tekee iOS-profiilin uudelleen ja allekirjoittaa sen |
 | `update-all-profiles` | tekee kaikki iOS-profiilit uudelleen |
 | `set-stats <käyttäjä> on\|off` | profiilikohtaiset tilastot päälle tai pois |
-| `sync-pihole-clients` | päivittää Pi-holen asiakkaiden kommentit (käyttäjä/profiili) tietokannan profiilien (`/var/lib/nxd/data.sqlite`) mukaan |
 
 ### Rajat
 
@@ -192,11 +190,8 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `sudo backup-infra` | käsin otettava varmuuskopio kotikansioon, salattu salasanalla (gpg) |
 | `commands` | listaa kaikki komennot |
 | `data-import [apply\|republish]` | tuo data-tiedostot SQLite-tietokantaan ja generoi dnsdistin `.lua`-tiedostot uudelleen (ilman `apply` vain vertailu; `republish` kirjoittaa `.lua`-tiedostot tietokannasta) |
-| `own-domains-import [apply]` | tuo omat domainisäännöt Pi-holen `gravity.db`:stä `own_domains`-tauluun (ilman `apply` vain raportti; `apply` korvaa taulun) |
-| `lists-import [apply]` | rakentaa `lists`-taulun Pi-holen käytössä olevista estolistaosoitteista (ilman `apply` vain raportti kategoriakytkennöistä; `apply` korvaa taulun) |
-| `lists-update` | lataa `lists`-taulun estolistat kansioon `/var/lib/nxd/lists/` ja päivittää `blocklist.cdb`:n (ajastettu neljästi päivässä) |
+| `lists-update` | synkronoi `lists`-taulun `LIST_SOURCES`-luetteloon, lataa estolistat kansioon `/var/lib/nxd/lists/` ja päivittää `blocklist.cdb`:n (ajastettu neljästi päivässä) |
 | `bundle-build` | rakentaa käsin uuden CDB-versiopaketin kansioon `/var/lib/nxd/bundle/` (`blocklist.cdb` + `users.cdb` + `config.cdb`; dnsdist lukee tästä — manuaalinen ja korjauspolku, ajastukset ja tietokantakirjoitukset päivittävät jo) |
-| `bundle-compare [names-per-list]` | vertaa Pi-holen vastauksia CDB-päätökseen otosnimillä (oletus 150/lista + kaikki omat säännöt); Pi-hole pysäytettynä tämä palauttaa CDB-puolen tulokset — lopetus 0 vain puhtaalla ajolla |
 
 ### Valvonta
 
@@ -291,18 +286,17 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 ### Omat domainit (salli ja estä)
 
 - Sallinta voittaa aina eston, millä tasolla tai listalla esto tahansa on.
-- Tasot: profiili (`<käyttäjä> <profiili>`), käyttäjä (`<käyttäjä> all`) ja tili (`@<tili>`). Käyttäjä- ja tilitason sallinnat koskevat vain default- ja ads-profiileja, eivät kids- eikä security-profiileja.
-- Ryhmät: `p_<käyttäjä>_<profiili>` (profiili), `ud_<käyttäjä>` ja `ua_<käyttäjä>` (käyttäjän estot ja sallinnat), `ad_<tili>` ja `aa_<tili>` (tilin estot ja sallinnat).
-- Enintään 200 sääntöä ryhmää kohden.
-- Komennot: `allow-domain`, `deny-domain`, `del-domain`, `show-domains`.
+- Tasot: profiili (`<käyttäjä> <profiili>`), käyttäjä (`<käyttäjä> all`), tili (`@<tili>`) ja palvelu (`service` — koskee kaikkia profiileja, vain esto). Käyttäjä- ja tilitason sallinnat koskevat vain default- ja ads-profiileja, eivät kids- eikä security-profiileja.
+- Enintään 200 sääntöä kohdetta kohden (käyttäjä- ja tilitaso laskee sallinnat ja estot erikseen, muut tasot yhdessä).
+- Komennot: `allow-domain`, `deny-domain`, `del-domain`, `show-domains` (`show-domains service` näyttää palvelutason säännöt).
 - `esimerkki.fi` = vain tämä nimi, `*.esimerkki.fi` = nimi ja kaikki alinimet.
-- Säännöt elävät myös SQLite-tietokannan `own_domains`-taulussa: `allow-domain`, `deny-domain` ja `del-domain` kirjoittavat sekä Pi-holeen että tietokantaan (paluutietä varten — dnsdist päättää `own_domains`-riveistä). `own-domains-import` kokoaa `gravity.db`:n uudelleen tietokantaan; Pi-holen hallinnassa tehdyt ylläpitäjän säännöt tulevat `service`-tason riveiksi syykirjoituksineen.
+- Säännöt elävät SQLite-tietokannan `own_domains`-taulussa, josta dnsdist tekee päätöksensä (kirjoitus tulee voimaan noin sekunnissa, kun `users.cdb` päivittyy). Pi-holen hallinnassa tehdyt ylläpitäjän säännöt ovat `service`-tason rivejä syykirjoituksineen; niitä hallitaan `service`-kohteella (vain esto — palvelunlaajuinen sallinta kiertäisi uhkasuodatuksen kaikilta).
 
 ### Estolistojen päivitys (lists-update)
 
 - Neljästi päivässä: klo 05.50, 11.50, 17.50 ja 23.50 (`/etc/cron.d/nxd`). Pi-holen oma `pihole -g` on poistettu C1-vaiheessa — se ajaisi pysäytettyä FTL:ää vasten ja epäonnistuisi (paluu tuo rivin takaisin).
 - `lists-update` lataa `lists`-taulun listat kansioon `/var/lib/nxd/lists/` (`<urlin tiiviste>.txt`). Latausvirhe, verkosta tyhjänä tullut lista tai yli 50 % pienentynyt tulos säilyttää edellisen toimivan tiedoston (tyhjä oma lista on sallittu — repo hallitsee sen sisällön). Latauksen jälkeen listat käännetään `blocklist.cdb`-tiedostoksi versioidusti kansioon `/var/lib/nxd/bundle/`; jokainen tietokantakirjoitus päivittää `users.cdb`:n ja `config.cdb`:n samassa pakettiversiossa. dnsdist hakee uuden version sekunnin sisällä; `why` ja `inspect` lukevat samaa pakettia (`sudo bundle-build` tekee saman käsin).
-- Ladattujen listojen kirjaus ja tila ovat tietokannan `lists`-taulussa: `lists-import` rakentaa taulun Pi-holen adlist-osoitteista, joten uusi estolista lisätään repossa `LIST_SOURCES`-luetteloon ja otetaan käyttöön `lists-import apply`-komennolla — pelkkä lisäys Pi-holen hallinnassa ei riitä.
+- Ladattujen listojen kirjaus ja tila ovat tietokannan `lists`-taulussa: `lists-update` synkronoi taulun repon `LIST_SOURCES`-luetteloon joka ajalla (puuttuvat lisätään, poistuneet katoavat, kategoriat päivittyvät lataustilaa nollaamatta), joten uusi estolista lisätään vain `LIST_SOURCES`-luetteloon — seuraava ajo ottaa sen käyttöön.
 - `check` varoittaa (`lists`), jos edellisestä päivityksestä on yli 12 tuntia, jonkun listan lataus on epäonnistunut tai lista on vanhentunut; `Lists`-rivillä näkyy `fetch onnistuneet/yhteensä`.
 
 ### Ylläpitäjän loki (admin audit)

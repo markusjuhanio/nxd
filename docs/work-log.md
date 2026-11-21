@@ -1,6 +1,46 @@
-## [2026-11-21 20:09] [nxd] [main] roadmap 2b stage C2-1 pihole code out — plan approved, not started
+## [2026-11-21 20:51] [nxd] [main] roadmap 2b stage C2-1 pihole code out — implemented
 
-Plan: `.agents/plans/2026-11-21-c2-1-pihole-code-out.md` — approved by owner 2026-11-21 (3 plan-review rounds, round 3 clean; 18 findings fixed). Implementation starts in a new session. Stage C2 was split owner-approved into C2-1 (this task) + C2-2 (ECS/generated `.lua`/`data-import` out) + C2-3 (ops cleanup + owner uninstalls Pi-hole); the split is recorded in the roadmap. C2-1: `core/pihole/` (7 files) deleted together with `core/users/ecs.ts` and `core/system/bundle-compare.ts`; dead commands `who-ecs`, `sync-pihole-clients`, `own-domains-import`, `lists-import`, `bundle-compare` removed; own-domain store logic moves to `core/users/own-domains.ts` and the four domain commands go store-only (~1 s via the bundle watch, no `reloadlists`); lifecycles drop `piApi`/group/reload calls and `Pi-hole group` output (`add-user` keeps printing only the three non-secret lines); new `service` own-domain target (deny/del/show, allow refused, name reserved at both user-creation points); `lists-update` gains the `LIST_SOURCES` catalog sync (`syncListRows`, `ctx.listSources` hook). Pi-hole stays installed for rollback until C2-3; `check` keeps flagging `services`/`lists` until then.
+**Objective & Rationale**: Roadmap 2b stage C2-1 — the Pi-hole application path out: `core/pihole/` (7 files), `core/users/ecs.ts`, `core/system/bundle-compare.ts` and the five dead commands (`who-ecs`, `sync-pihole-clients`, `own-domains-import`, `lists-import`, `bundle-compare`) deleted; own-domain writes go store-only. Plan `.agents/plans/2026-11-21-c2-1-pihole-code-out.md` — approved 2026-11-21 (3 plan-review rounds, round 3 clean; 18 findings fixed). Stage C2 was split owner-approved into C2-1 (this task) + C2-2 (ECS/generated `.lua`/`data-import` out) + C2-3 (ops cleanup + owner uninstalls Pi-hole).
+
+**Implementation Plan Summary**:
+- Own-domain logic moved to `core/users/own-domains.ts`, store-only: every write is `writeStore` (`files: []`) over `own_domains`; `users.cdb` re-embeds on the same commit (live ~1 s via the bundle watcher).
+- New `service` own-domain target (`level='service'`, `target=''`): `deny-domain`/`del-domain`/`show-domains` accept it, `allow-domain service` refuses `invalid`; `service` reserved as a user name at both creation points (`addUser` name check, `addProfile` new-user branch `*_service` id check).
+- Lifecycles drop `piApi`/group/`reloadlists`: `del-profile`/`del-user`/`del-account` drop their level's `own_domains` rows unconditionally (`ownStoreDrop`); `show-user`/`show-profile` lose the `Pi-hole group` output and go synchronous.
+- `lists-update` gains the catalog sync (`syncListRows`, `ctx.listSources` hook): missing urls inserted, departed urls deleted, categories updated without resetting fetch status — `lists-import`'s replacement.
+
+**Walkthrough Summary**:
+- Implemented code + tests + all KIs/Finnish owner docs; `npm run check` green (609 tests).
+- Test failure-injection rework: bundle publish stages via `install` spawns (not `cp`); own-domain drops can be bundle no-ops once no profile record remains — post-commit publish failures tested via missing `limits.lua`/second-profile `users.cdb` installs; `ExecError` propagates the child exit code (9, not 1).
+- verify-changes round 1: 6 low findings fixed (stale comments, inverted `service`-shadowing direction, `piholeApiPass` citation, `show-domains` degraded-output claim, owner-doc folder list). Round 2: 1 low (`head -n 4` bash citation restored). Round 3: clean.
+- Stale-reference sweep: remaining `pihole`/`gravity` references are intentional C2-3 scope (checks, backup, deploy, bin paths).
+
+**Evidence**:
+- Verified: `npm run check` (tsc + eslint + prettier + 609 tests) green on the final tree — command output this session.
+- Verified: `git status` shows the full delete set (`core/pihole/` 7 files, `ecs.ts`, `bundle-compare.ts`, 5 commands + their tests); `core/users/own-domains.ts` + `tests/core/users/own-domains.test.ts` new — command output this session.
+- Verified: `service` target resolves before user lookup (`own-domains.ts:58`, `show-domains.ts:47`); `allow-domain service` throws `invalid` (`allow-domain.ts:38-39`); writes go through `writeStore` with `files: []`; `usersCdbEntries`/`ruleApplies` level reach unchanged (`users-cdb.ts:38-58`) — file reads + verifier confirmation.
+- Verified: `writeStore` commits the txn then always calls `publishUsersConfigCdb` (`core/store/publish.ts`) — file read this session.
+- Verified: `syncListRows` insert/delete/update semantics and `listsUpdate` running it before the fetch loop (`db.ts:736-763`, `lists-update.ts:111-128`) — file read + verifier confirmation.
+- Unverified: on-mini behavior (bundle publish timing, `dig` outcomes, `check` output) — owner runs the plan's "Test it yourself" steps after deploy.
+
+**Execution Rules**: Pi-hole stays installed+stopped until C2-3 — `checks/gravity.ts`, `backup-infra.ts`, `deploy.ts`, `bin.pihole`/`piholeFtl`, `gravityDb`/`piholeVersions` context fields are intentional leftovers; `check` keeps flagging `services`/`lists` until C2-3. Rollback = `deploy` of the previous commit.
+
+**Current Status / TODOs**:
+- [x] Implementation + tests (609) + KIs + Finnish owner docs per plan docs list
+- [x] verify-changes clean (3 rounds; 7 low findings fixed)
+- [x] Plan "For the owner"/"Test it yourself" match the build
+- [ ] Commit + push (message pending owner approval)
+- [ ] Deploy to mini + owner runs plan "Test it yourself" (steps 1–15)
+
+**Blockers**: None
+
+**Files Modified**: new `core/users/own-domains.ts`; `core/{users,profiles,accounts}/lifecycle.ts`, `core/users/{users,users-cdb}.ts`, `core/profiles/profiles.ts`, `core/store/db.ts`, `core/system/{lists-update,commands}.ts`, `core/lists/{sources,blocklist}.ts`, `core/pure/{format,validate}.ts`, `core/runtime/context.ts`, `core/cdb/bundle.ts`, 11 `commands/users|system/*.ts`, `server/links`, `tests/*` (incl. new `tests/core/users/own-domains.test.ts`, `tests/helpers.ts`), `docs/ki/*`, `docs/manual/{01,02,05,06}`; deleted `core/pihole/` (7), `core/users/ecs.ts`, `core/system/bundle-compare.ts`, 5 commands + 7 test files
+**Plan**: `.agents/plans/2026-11-21-c2-1-pihole-code-out.md`
+**Git Context**: tree ahead of `c9455fb` (plan-approval commit, unpushed); C2-1 diff uncommitted
+
+**Verification Status**: Verified - No Issues (verify-changes round 3 clean after 7 low findings fixed)
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress — commit message + owner test on mini pending
 
 ## [2026-11-21 15:55] [nxd] [main] roadmap 2b stage C1 dnsdist switch — implemented
 

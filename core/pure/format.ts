@@ -261,17 +261,17 @@ export const readFields = (line: string, vars: number): string[] => {
   return out;
 };
 
-// add-profile.sh:84-90 — the seven output lines after a successful add.
-// add-profile prints all of them; add-user prints only the first four
-// (decision 2026-11-17: the DoH/DoT/download URLs stay hidden and
-// `show links` points at show-profile, like `| head -n 4` did).
+// add-profile.sh:84-90 — the six output lines after a successful add
+// (the Pi-hole group line is gone since C2-1). add-profile prints all
+// of them; add-user prints only the first three — the DoH/DoT/download
+// URLs stay hidden and `show links` points at show-profile like
+// `| head -n 4` did.
 export const addedProfileLines = (p: {
   dlPath: string;
   dohPath: string;
   domain: string;
   dotResult: string;
   ecs: string;
-  group: string;
   httpCode: number;
   profile: string;
   sniHost: string;
@@ -279,7 +279,6 @@ export const addedProfileLines = (p: {
 }): string[] => {
   return [
     `profile ${p.profile} added to user ${p.user} (ECS ${p.ecs})`,
-    `Pi-hole group: ${p.group}`,
     `DoH test: HTTP ${p.httpCode} (expected 200)`,
     `DoT test: ${p.dotResult === '' ? 'FAIL' : p.dotResult}`,
     `DoH:     https://${p.domain}/${p.dohPath}`,

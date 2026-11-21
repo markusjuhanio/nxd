@@ -551,14 +551,13 @@ export const insertDebugRow = (
   );
 };
 
-// own_domains table (roadmap 2b A2): the own-domain rules' second home
-// while Pi-hole still does the blocking. level/target mirror the Pi-hole
-// own-group scheme — profile 'user/profile', user 'user', account
-// 'account', plus 'service' rows for the admin rules the import flattens
-// service-wide. kind 'regex' is the canonical own_parse shape
+// own_domains table (roadmap 2b A2): the own-domain rule set — the
+// Pi-hole group scheme's replacement, the only rule store since C2-1.
+// level/target mirror the old own-group scheme — profile 'user/profile',
+// user 'user', account 'account', plus 'service' rows for the flattened
+// admin rules. kind 'regex' is the canonical own_parse shape
 // (\\.|^)name$ — name and below. The UNIQUE index allows an allow+deny
-// pair on the same name/kind but collapses exact duplicates that several
-// Pi-hole group links can legitimately produce.
+// pair on the same name/kind but collapses exact duplicates.
 export type OwnDomainAction = 'allow' | 'deny';
 export type OwnDomainKind = 'exact' | 'regex';
 export type OwnDomainLevel = 'account' | 'profile' | 'service' | 'user';
@@ -613,21 +612,25 @@ export const countOwnDomainRows = (
   target: string,
   name?: string,
   kind?: OwnDomainRow['kind'],
+  action?: OwnDomainRow['action'],
 ): number => {
   const nk = ownNameKind(name, kind);
-  const r =
-    nk === null
-      ? db
-          .prepare(
-            'SELECT count(*) AS n FROM own_domains WHERE level = ? AND target = ?',
-          )
-          .get(level, target)
-      : db
-          .prepare(
-            'SELECT count(*) AS n FROM own_domains ' +
-              'WHERE level = ? AND target = ? AND name = ? AND kind = ?',
-          )
-          .get(level, target, nk.name, nk.kind);
+  const cond = ['level = ?', 'target = ?'];
+  const args: string[] = [level, target];
+  if (nk !== null) {
+    cond.push('name = ?', 'kind = ?');
+    args.push(nk.name, nk.kind);
+  }
+  // the rule cap's per-action count (user/account) passes action
+  if (action !== undefined) {
+    cond.push('action = ?');
+    args.push(action);
+  }
+  const r = db
+    .prepare(
+      `SELECT count(*) AS n FROM own_domains WHERE ${cond.join(' AND ')}`,
+    )
+    .get(...args);
   return num((r as Record<string, unknown> | undefined)?.n);
 };
 
@@ -665,28 +668,10 @@ export const deleteOwnDomainRows = (
   return Number(r.changes);
 };
 
-// The import apply's whole-table swap: own_domains is rebuilt from
-// gravity.db in one transaction. INSERT OR IGNORE mirrors the UNIQUE
-// index so a legitimately duplicated tuple collapses instead of
-// failing the apply.
-export const replaceOwnDomainRows = (
-  db: DatabaseSync,
-  rows: OwnDomainRow[],
-): void => {
-  db.exec('DELETE FROM own_domains;');
-  const ins = db.prepare(
-    'INSERT OR IGNORE INTO own_domains (level, target, name, kind, action, comment) ' +
-      'VALUES (?, ?, ?, ?, ?, ?)',
-  );
-  for (const row of rows) {
-    ins.run(row.level, row.target, row.name, row.kind, row.action, row.comment);
-  }
-};
-
 // lists table (roadmap 2b A3): the blocklist catalog the fetcher
-// maintains — url + category from lists-import apply, last_ok
-// (epoch seconds as text, '0' = never fetched), name_count and
-// last_error from lists-update. check's listsStatus reads the same
+// maintains — url + category synced from LIST_SOURCES by lists-update,
+// last_ok (epoch seconds as text, '0' = never fetched), name_count and
+// last_error from the same run. check's listsStatus reads the same
 // status columns → writer and reader change together.
 export type ListCategory =
   | 'ads'
@@ -726,9 +711,9 @@ export const listListRows = (db: DatabaseSync): ListRow[] => {
     .map(listRowOf);
 };
 
-// The import apply's whole-table swap: lists is rebuilt from the
-// catalog ∩ adlist in one transaction; the status columns reset
-// ('0', 0, '') until the next lists-update run.
+// Whole-table swap: lists is rebuilt in one transaction and the
+// status columns reset ('0', 0, '') until the next lists-update run.
+// Test seeding uses it; production rows come from syncListRows.
 export const replaceListRows = (
   db: DatabaseSync,
   rows: { category: ListCategory; url: string }[],
@@ -740,6 +725,39 @@ export const replaceListRows = (
   );
   for (const row of rows) {
     ins.run(row.url, row.category);
+  }
+};
+
+// lists-update's catalog sync: the table's url→category map is made
+// equal to the source catalog — missing urls are inserted with a fresh
+// status, urls that left the catalog are deleted, a changed category
+// is updated. Retained rows keep last_ok/name_count/last_error.
+export const syncListRows = (
+  db: DatabaseSync,
+  sources: ReadonlyMap<string, ListCategory>,
+): void => {
+  const del = db.prepare('DELETE FROM lists WHERE url = ?');
+  const upd = db.prepare('UPDATE lists SET category = ? WHERE url = ?');
+  const have = new Set<string>();
+  for (const r of listListRows(db)) {
+    const cat = sources.get(r.url);
+    if (cat === undefined) {
+      del.run(r.url);
+    } else {
+      have.add(r.url);
+      if (cat !== r.category) {
+        upd.run(cat, r.url);
+      }
+    }
+  }
+  const ins = db.prepare(
+    'INSERT INTO lists (url, category, last_ok, name_count, last_error) ' +
+      "VALUES (?, ?, '0', 0, '')",
+  );
+  for (const [url, category] of sources) {
+    if (!have.has(url)) {
+      ins.run(url, category);
+    }
   }
 };
 

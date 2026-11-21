@@ -2,15 +2,13 @@
 // core/commands split (decision 2026-11-17, step 4), on the SQLite
 // store since roadmap 2 b2-2: add account (row + shared 150 qps limit
 // in one transaction), set user/profile quotas, delete account (row +
-// limit + own groups). Every write goes through writeStore: BEGIN
+// limit + own-domain rows). Every write goes through writeStore: BEGIN
 // IMMEDIATE → audit → scoped publish. Typed: data out, NxdError /
 // ExecError on failure, no io, no prompts, no exit codes.
 import { randomBytes } from 'node:crypto';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { ownDrop, ownHasGroups, ownStoreDrop } from '../pihole/own-domains.ts';
-import { reloadLists } from '../pihole/reload.ts';
 import {
   bashTestInt,
   validAccountId,
@@ -28,6 +26,7 @@ import {
   setLimitRow,
 } from '../store/db.ts';
 import { writeStore } from '../store/publish.ts';
+import { ownStoreDrop } from '../users/own-domains.ts';
 import { storeAccountUsers, storeProfiles } from '../users/users.ts';
 import { accountRow, accountRows, accountRowStats } from './accounts.ts';
 
@@ -149,10 +148,8 @@ export const setAccountQuota = async (
 // del-account.sh — everything after the confirm (the command owns it,
 // checks included: it runs the same name/existence/has-users checks
 // before the prompt like today). Deletes the row, clears the shared
-// rate limit and drops the account-level own-domain groups (aa_/ad_).
-// The old tolerated ownDrop/reloadLists failure now propagates as
-// ExecError — runMain maps it to the same child exit code; one stderr
-// line is added on that path (plan Limits).
+// rate limit and drops the account-level own-domain rows — the drop
+// is unconditional since C2-1 (the Pi-hole group gate is gone).
 export const deleteAccount = async (
   ctx: ServerContext,
   acct: string,
@@ -190,9 +187,8 @@ export const deleteAccount = async (
     },
     { audit: `del-account ${acct}`, files: ['limits.lua'] },
   );
-  // del-account.sh:22-24 — drop the account-level own groups and reload
-  // only when they exist; the try/catch → execCode is gone: ExecError
-  // propagates and runMain maps it to the same child exit code
+  // del-account.sh:22-24 — the account-level own-domain rows go
+  // unconditionally now
   const t = {
     acct,
     label: `@${acct}`,
@@ -200,10 +196,5 @@ export const deleteAccount = async (
     prof: '',
     usr: '',
   };
-  if (await ownHasGroups(ctx, t)) {
-    await ownDrop(ctx, t);
-    await reloadLists(ctx);
-    // roadmap 2b A2 — the store mirror drops inside the same gate
-    await ownStoreDrop(ctx, t);
-  }
+  await ownStoreDrop(ctx, t);
 };

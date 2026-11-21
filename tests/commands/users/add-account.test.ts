@@ -7,13 +7,7 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/users/add-account.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import {
-  delAcctRunner,
-  errText,
-  fixtureCtx,
-  makeIo,
-  outText,
-} from '../../helpers.ts';
+import { errText, fixtureCtx, makeIo, outText } from '../../helpers.ts';
 
 void test('add-account usage and validation errors', async () => {
   const { ctx } = fixtureCtx();
@@ -36,8 +30,6 @@ void test('add-account usage and validation errors', async () => {
 
 void test('add-account prints the created id', async () => {
   const { ctx } = fixtureCtx();
-  const { runner } = delAcctRunner();
-  ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['new@example.com', 's5t01'], io), 0);
   assert.equal(outText(out), 'account created: s5t01\n');

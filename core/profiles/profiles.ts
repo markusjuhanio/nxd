@@ -3,7 +3,6 @@
 // lives in core/profiles/ per the decision's naming rules).
 import type { ServerContext } from '../runtime/context.ts';
 
-import { clientGroups } from '../pihole/db.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readIfExists } from '../runtime/fsx.ts';
@@ -16,20 +15,19 @@ export interface ProfileInstall {
   domain: string; // DOMAIN from config.env
   dotName: string; // sni= field
   ecs: string;
-  group: string; // Pi-hole group; '' from the db becomes 'Default'
   profile: string;
   user: string;
 }
 
-// show-profile.sh's data: the resolved <user>/<profile> row's fields plus
-// the domain and the Pi-hole group of the row's ECS ip ('Default' when the
-// db returns ''; a failed query throws — who-ecs got the same at step 0).
-// 'profile not found' also covers an unknown user (the bash row grep).
-export const getProfile = async (
+// show-profile.sh's data: the resolved <user>/<profile> row's fields
+// plus the domain (the Pi-hole group of the row's ECS ip is gone since
+// C2-1). 'profile not found' also covers an unknown user (the bash row
+// grep).
+export const getProfile = (
   ctx: ServerContext,
   userArg: string,
   profArg: string,
-): Promise<ProfileInstall> => {
+): ProfileInstall => {
   // show-profile.sh:2 — . config.env; export DOMAIN (only DOMAIN is used)
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
   const usr = resolveStoreUser(ctx, userArg);
@@ -38,17 +36,13 @@ export const getProfile = async (
   if (row === null) {
     throw new NxdError('not-found', `profile not found: ${usr}/${profArg}`);
   }
-  const ecs = row.ecs;
-  const ip = ecs.split('/')[0]; // show-profile.sh:18 — cut -d/ -f1
-  const grp = await clientGroups(ctx, ip, { strict: true });
   return {
     account: row.acct,
     dlPath: row.dl,
     dohPath: row.path,
     domain,
     dotName: row.sni,
-    ecs,
-    group: grp === '' ? 'Default' : grp,
+    ecs: row.ecs,
     profile: profArg,
     user: usr,
   };

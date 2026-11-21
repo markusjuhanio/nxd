@@ -1,7 +1,7 @@
 // core/runtime/context.ts — every server path in one object. Commands take a
 // ServerContext so tests run against a temp-dir copy; entry points never
 // construct one, they get serverContext from runEntry (core/runtime/cli.ts).
-import type { PiFetch } from '../pihole/api.ts';
+import type { ListCategory } from '../store/db.ts';
 import type { ListFetch } from '../system/lists-update.ts';
 import type { DynFetch } from '../system/ovh-dyn.ts';
 import type { UpdateFetch } from '../system/update-check.ts';
@@ -47,14 +47,15 @@ export interface ServerContext {
   // same pattern as dynFetch/updateFetch)
   listFetch?: ListFetch;
   listsDir: string;
+  // test hook: listsUpdate's source catalog (production default
+  // LIST_SOURCES in core/lists/sources.ts)
+  listSources?: ReadonlyMap<string, ListCategory>;
   listsSrcDir: string;
   nowMs?: number; // test hook: fixes "now" for date-dependent commands
   nxdPublicDir: string;
   nxdUpdatesDir: string;
   ovhDynhostEnv: string;
   ovhDynLog: string;
-  piFetch?: PiFetch;
-  piholeApiPass: string;
   piholeVersions: string;
   profileRoot: string;
   profileStateDir: string;
@@ -72,7 +73,7 @@ export interface ServerContext {
   statsDir: string;
   threatsDir: string;
   // test hook: checkUpdates' GitHub/versions fetcher (production default
-  // fetch — same pattern as piFetch/dohProbe)
+  // fetch — same pattern as dynFetch/dohProbe)
   updateFetch?: UpdateFetch;
   usersLua: string;
 }
@@ -132,7 +133,6 @@ export const serverContext: ServerContext = {
   nxdUpdatesDir: '/var/lib/nxd-updates',
   ovhDynhostEnv: '/etc/ovh-dynhost.env',
   ovhDynLog: '/var/log/ovh-dyn.log',
-  piholeApiPass: '/opt/nxd/dns/data/pihole-api.pass',
   piholeVersions: '/etc/pihole/versions',
   profileRoot: '/srv/profile',
   profileStateDir: '/opt/nxd/dns/data/profiles',

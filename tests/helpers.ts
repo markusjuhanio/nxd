@@ -1,9 +1,9 @@
 import type { SpawnOptions } from 'node:child_process';
 // tests/helpers.ts — fixtures shared by the core and entry-point tests:
 // a temp-dir ServerContext, captured Io, and a Runner whose FakeChildren
-// answer the external programs the commands spawn (pihole-FTL, the
-// check-ports grep pipeline, tail, the S3 jobs' find/xargs/awk/
-// journalctl/caddy, and S4a's dig). No real program is executed.
+// answer the external programs the commands spawn (the check-ports grep
+// pipeline, tail, the S3 jobs' find/xargs/awk/journalctl/caddy, and
+// S4a's dig). No real program is executed.
 import type { Stats } from 'node:fs';
 
 import { createHash } from 'node:crypto';
@@ -30,7 +30,6 @@ import { DatabaseSync } from 'node:sqlite';
 import { PassThrough, Readable } from 'node:stream';
 
 import type { CdbEntry } from '../core/cdb/write.ts';
-import type { PiFetch, PiFetchInit, PiResponse } from '../core/pihole/api.ts';
 import type { Io } from '../core/runtime/cli.ts';
 import type { ServerContext } from '../core/runtime/context.ts';
 import type { Runner, SpawnedChild } from '../core/runtime/exec.ts';
@@ -486,7 +485,6 @@ export interface CtxFiles {
   debugLua?: string;
   limitsLua?: string;
   ovhDynhostEnv?: string;
-  piholeApiPass?: string;
   ratelimitStats?: string;
   safesearchLua?: string;
   stats?: Record<string, string>; // yyyymmdd → file content
@@ -538,7 +536,6 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     nxdUpdatesDir: join(dir, 'nxd-updates'),
     ovhDynhostEnv: join(dir, 'ovh-dynhost.env'),
     ovhDynLog: join(dir, 'ovh-dyn.log'),
-    piholeApiPass: join(dir, 'pihole-api.pass'),
     piholeVersions: join(dir, 'pihole-versions'),
     profileRoot: join(dir, 'profile-root'),
     profileStateDir: join(dir, 'profile-state'),
@@ -571,7 +568,6 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
   write(paths.debugLua, files.debugLua);
   write(paths.limitsLua, files.limitsLua);
   write(paths.ovhDynhostEnv, files.ovhDynhostEnv);
-  write(paths.piholeApiPass, files.piholeApiPass);
   write(paths.ratelimitStats, files.ratelimitStats);
   write(paths.safesearchLua, files.safesearchLua);
   write(paths.usersLua, files.usersLua);
@@ -661,26 +657,6 @@ export const FIXTURE = {
   { user="b2y_anna", profile="default", dl="d4", path="/p4", sni="s4.example.com", ecs="10.201.1.1/32", acct="b2y" },
 }
 `,
-};
-
-// pihole-FTL handler: group_concat queries get the IP out of the SQL and
-// answer from `groups`; own_list domainlist queries answer `domains`.
-export const piholeHandler = (opts: {
-  domains?: string;
-  groups?: Record<string, string>;
-}): SpawnHandler => {
-  return (argv) => {
-    const sql = argv.at(-1) ?? '';
-    if (sql.includes('group_concat')) {
-      const m = /c\.ip='([^']+)'/.exec(sql);
-      const ip = m?.[1] ?? '';
-      return { stdout: `${opts.groups?.[ip] ?? ''}\n` };
-    }
-    if (sql.includes('domainlist')) {
-      return { stdout: opts.domains ?? '' };
-    }
-    return { stdout: '' };
-  };
 };
 
 // dig +short handler (safesearch-update): answers are keyed
@@ -934,88 +910,6 @@ export const profileRunner = (installOverride?: SpawnHandler) => {
   });
 };
 
-// own_db writer fake shared by the allow/deny/del-domain tests: counts
-// "select count" queries, records stdin transactions otherwise.
-export const ownWriter = (
-  opts: { count?: string; reloadCode?: number } = {},
-) => {
-  const txns: string[] = [];
-  const { calls, runner } = makeRunner({
-    [bin.install]: installHandler,
-    [bin.pihole]: () => ({ code: opts.reloadCode ?? 0 }),
-    [bin.piholeFtl]: (argv, stdin) => {
-      const last = argv.at(-1) ?? '';
-      if (last.includes('select count')) {
-        return { stdout: opts.count ?? '5\n' };
-      }
-      txns.push(stdin);
-      return {};
-    },
-  });
-  return { calls, runner, txns };
-};
-
-// The Pi-hole REST fake: records calls, answers /auth + /groups +
-// DELETE/POST like tests/core/pihole/api.test.ts.
-export const piFake = (
-  opts: { postStatus?: number } = {},
-): {
-  calls: { init?: PiFetchInit; url: string }[];
-  fetchFn: PiFetch;
-} => {
-  const calls: { init?: PiFetchInit; url: string }[] = [];
-  const piRes = (status: number, data: unknown = {}): PiResponse => ({
-    json: () => Promise.resolve(data),
-    ok: status >= 200 && status < 300,
-    status,
-  });
-  const fetchFn: PiFetch = (url, init) => {
-    calls.push({ init, url });
-    if (url.endsWith('/auth') && init?.method === 'POST') {
-      return Promise.resolve(piRes(200, { session: { sid: 's1' } }));
-    }
-    if (url.endsWith('/groups')) {
-      return Promise.resolve(
-        piRes(200, {
-          groups: [
-            { id: 5, name: 'Default' },
-            { id: 7, name: 'Kids' },
-            { id: 9, name: 'none' },
-            { id: 11, name: 'ads' },
-          ],
-        }),
-      );
-    }
-    if (url.endsWith('/clients') && init?.method === 'POST') {
-      return Promise.resolve(piRes(opts.postStatus ?? 201));
-    }
-    return Promise.resolve(piRes(200));
-  };
-  return { calls, fetchFn };
-};
-
-// sync-pihole-clients runner fake shared by the command and core
-// tests: the group lookup carries "not glob", the own_link_profile
-// statement carries "changes()"; reload lists ok or opts.reloadCode.
-export const syncRunner = (opts: { reloadCode?: number } = {}) => {
-  const { calls, runner } = makeRunner({
-    [bin.install]: installHandler,
-    [bin.pihole]: () => ({ code: opts.reloadCode ?? 0 }),
-    [bin.piholeFtl]: (argv) => {
-      const sql = argv.at(-1) ?? '';
-      if (sql.includes('not glob')) {
-        const m = /c\.ip='([^']+)'/.exec(sql);
-        return { stdout: m?.[1] === '10.200.1.2' ? 'Kids\n' : '\n' };
-      }
-      if (sql.includes('changes()')) {
-        return { stdout: '2\n' };
-      }
-      return { stdout: '' };
-    },
-  });
-  return { calls, runner };
-};
-
 // Fixture accounts.lua text + a third account with no users — parse
 // input for fixtureRows/seedStore (del-account tests); the live file is
 // retired since roadmap 2 b2-2.
@@ -1023,31 +917,6 @@ export const ACCTS_C3Z = FIXTURE.accountsLua.replace(
   '}\n',
   '  { id="c3z", contact="c3z@example.com", max_users=1, max_profiles=5 },\n}\n',
 );
-
-// del-account's runner shared by the core and command tests (step 4):
-// own_db counts (group existence), stdin transactions (opts.dropCode
-// fails the own_drop transaction), install/sudo for applyLimit,
-// reloadlists via bin.pihole.
-export const delAcctRunner = (
-  opts: { dropCode?: number; groups?: string } = {},
-) => {
-  const txns: string[] = [];
-  const { calls, runner } = makeRunner({
-    [bin.install]: installHandler,
-    [bin.pihole]: () => ({}),
-    [bin.piholeFtl]: (argv, stdin) => {
-      const last = argv.at(-1) ?? '';
-      if (last.includes('select count')) {
-        return { stdout: opts.groups ?? '0\n' };
-      }
-      txns.push(stdin);
-      return { code: opts.dropCode ?? 0 };
-    },
-    [bin.sudo]: () => ({ code: 0 }),
-    [bin.systemctl]: () => ({}),
-  });
-  return { calls, runner, txns };
-};
 
 // users.lua with p-<hex> download paths so the rm -rf guards pass.
 export const LIFE_USERS = `return {
@@ -1064,37 +933,18 @@ export const opensslSeq = (): SpawnHandler => {
   return () => ({});
 };
 
-// Lifecycle runner: real cp, install ok, pihole reload ok, own_db
-// canned (count + changes()), dig canned answer. Returns the recorded
-// spawn calls + own-domain transactions for assertions.
-export const lifeRunner = (
-  opts: {
-    changes?: string;
-    digOut?: string;
-    dropCode?: number;
-    groups?: string;
-  } = {},
-) => {
-  const txns: string[] = [];
+// Lifecycle runner: real cp, install ok, openssl silent, dig canned
+// answer (the Pi-hole fakes are gone since C2-1 — own-domain rows are
+// store rows the tests assert directly). Returns the recorded spawn
+// calls.
+export const lifeRunner = (opts: { digOut?: string } = {}) => {
   const { calls, runner } = makeRunner({
     [bin.cp]: cpHandler,
     [bin.dig]: () => ({ stdout: opts.digOut ?? '192.0.2.1\n' }),
     [bin.install]: installHandler,
     [bin.openssl]: opensslSeq(),
-    [bin.pihole]: () => ({}),
-    [bin.piholeFtl]: (argv, stdin) => {
-      const sql = argv.at(-1) ?? '';
-      if (sql.includes('changes()')) {
-        return { stdout: `${opts.changes ?? '1'}\n` };
-      }
-      if (sql.includes('select count')) {
-        return { stdout: `${opts.groups ?? '0'}\n` };
-      }
-      txns.push(stdin !== '' ? stdin : sql);
-      return { code: opts.dropCode ?? 0 };
-    },
   });
-  return { calls, runner, txns };
+  return { calls, runner };
 };
 
 // The public-page fixture shared by the core and command tests (step

@@ -35,13 +35,13 @@ import {
   openStore,
   readStore,
   replaceListRows,
-  replaceOwnDomainRows,
   replaceStoreRows,
   setAccountQuotaRow,
   setListStatus,
   setProfileField,
   setProfileStats,
   snapshotStore,
+  syncListRows,
   withStore,
 } from '../../../core/store/db.ts';
 import {
@@ -563,17 +563,44 @@ void test('own_domains helpers: dedup, allow+deny pair, scoped deletes', () => {
     assert.throws(() => {
       deleteOwnDomainRows(db, 'profile', 'x', 'example.com');
     }, /name and kind/);
-    // replaceOwnDomainRows swaps the whole table
-    replaceOwnDomainRows(db, [
-      { ...row, level: 'service', target: '' },
-      { ...row, level: 'user', target: 'a1x_liisa' },
-    ]);
-    assert.deepEqual(
-      listOwnDomainRows(db).map((r) => `${r.level}:${r.target}`),
-      ['service:', 'user:a1x_liisa'],
+    // the optional action filter narrows the count to one action —
+    // the own-domain cap's per-action semantics (ua_/ud_, aa_/ad_)
+    insertOwnDomainRow(db, row);
+    insertOwnDomainRow(db, { ...row, action: 'deny' });
+    assert.equal(
+      countOwnDomainRows(
+        db,
+        'profile',
+        'a1x_liisa/kids',
+        undefined,
+        undefined,
+        'allow',
+      ),
+      1,
     );
-    replaceOwnDomainRows(db, []);
-    assert.equal(listOwnDomainRows(db).length, 0);
+    assert.equal(
+      countOwnDomainRows(
+        db,
+        'profile',
+        'a1x_liisa/kids',
+        undefined,
+        undefined,
+        'deny',
+      ),
+      1,
+    );
+    // and it composes with name+kind for the del-domain count
+    assert.equal(
+      countOwnDomainRows(
+        db,
+        'profile',
+        'a1x_liisa/kids',
+        'example.com',
+        'exact',
+        'deny',
+      ),
+      1,
+    );
   } finally {
     db.close();
   }
@@ -617,7 +644,7 @@ void test('lists helpers: replace swaps all, setListStatus updates one', () => {
     assert.equal(rows[0]?.lastOk, '123456');
     assert.equal(rows[0]?.nameCount, 42);
     assert.equal(rows[1]?.lastError, 'http 503');
-    // a full replace resets the status columns like the apply does
+    // a full replace resets the status columns
     replaceListRows(db, [{ category: 'ads', url: 'https://c.example/z' }]);
     assert.deepEqual(listListRows(db), [
       {
@@ -626,6 +653,48 @@ void test('lists helpers: replace swaps all, setListStatus updates one', () => {
         lastOk: '0',
         nameCount: 0,
         url: 'https://c.example/z',
+      },
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
+void test('syncListRows mirrors the catalog and keeps row status', () => {
+  const db = openStore(':memory:');
+  try {
+    replaceListRows(db, [
+      { category: 'ads', url: 'https://a.example/x' },
+      { category: 'ads', url: 'https://gone.example/z' },
+    ]);
+    setListStatus(db, 'https://a.example/x', {
+      lastError: 'http 503',
+      lastOk: '100',
+      nameCount: 42,
+    });
+    syncListRows(
+      db,
+      new Map([
+        ['https://a.example/x', 'threat' as const], // category change
+        ['https://b.example/y', 'ads' as const], // missing → insert
+      ]),
+    );
+    // the kept row's category updated; its status fields untouched —
+    // the removed url is gone entirely
+    assert.deepEqual(listListRows(db), [
+      {
+        category: 'threat',
+        lastError: 'http 503',
+        lastOk: '100',
+        nameCount: 42,
+        url: 'https://a.example/x',
+      },
+      {
+        category: 'ads',
+        lastError: '',
+        lastOk: '0',
+        nameCount: 0,
+        url: 'https://b.example/y',
       },
     ]);
   } finally {

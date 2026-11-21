@@ -18,19 +18,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { statsDrop } from '../dnsdist/stats.ts';
-import { piApi } from '../pihole/api.ts';
-import {
-  ownDrop,
-  ownHasGroups,
-  ownLinkProfile,
-  ownStoreDrop,
-} from '../pihole/own-domains.ts';
-import { reloadLists } from '../pihole/reload.ts';
 import { nextProfileOctet, nextUserEcsXY } from '../pure/model.ts';
 import { bashTestInt, validName, validUserId } from '../pure/validate.ts';
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
-import { errText, NxdError } from '../runtime/errors.ts';
+import { NxdError } from '../runtime/errors.ts';
 import { ExecError, run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import {
@@ -47,6 +39,7 @@ import {
   setProfileField,
 } from '../store/db.ts';
 import { writeStore } from '../store/publish.ts';
+import { ownStoreDrop } from '../users/own-domains.ts';
 import { resolveStoreUser, resolveUser } from '../users/users.ts';
 import { updateProfile } from './mobileconfig.ts';
 
@@ -127,7 +120,6 @@ export interface AddedProfile {
   domain: string;
   dotResult: string;
   ecs: string;
-  group: string;
   httpCode: number;
   profile: string;
   sniHost: string;
@@ -137,10 +129,10 @@ export interface AddedProfile {
 // add-profile.sh — everything after the command's arg parsing: the DoH
 // path, DoT name, download path and ECS allocation, the users/profiles
 // store write + users.lua publish, the mobileconfig re-render and the
-// probes, the Pi-hole client and own-domain link. opts.checks is the
-// addUser hook (roadmap 2 b2-3): its quota/duplicate checks run inside
-// the same transaction, before the duplicate-profile check, so the
-// user-level errors keep their old precedence.
+// probes. opts.checks is the addUser hook (roadmap 2 b2-3): its
+// quota/duplicate checks run inside the same transaction, before the
+// duplicate-profile check, so the user-level errors keep their old
+// precedence.
 export const addProfile = async (
   ctx: ServerContext,
   usrArg: string,
@@ -248,6 +240,15 @@ export const addProfile = async (
       }
       const ecs = `10.${x}.${y}.${z}/32`;
       if (urow === null) {
+        // 'service' is the service-level own-domain target — the
+        // literal would shadow a user id that is or ends with it via
+        // resolveUser's suffix rule
+        if (u === 'service' || u.endsWith('_service')) {
+          throw new NxdError(
+            'invalid',
+            '"service" is reserved (service-wide own domains)',
+          );
+        }
         insertUserRow(db, { acct, user: u });
       }
       insertProfileRow(db, {
@@ -286,7 +287,8 @@ export const addProfile = async (
     throw new NxdError('failed', 'failed, restoring old files');
   };
   try {
-    // :66 — sleep 4 (dnsdist re-reads users.lua by itself within 3 s)
+    // :66 — sleep 4 (dnsdist picks up the published bundle ~1 s after
+    // the store write, inside this wait)
     await nap(4000);
     // :67 — update-profile.sh >/dev/null: output muted; a failure is fatal
     await updateProfile(ctx, u, prof);
@@ -319,40 +321,6 @@ export const addProfile = async (
     }
   }
   // :73 — the protected section is over, the row stays from here on
-  // :74-78 — Pi-hole group for the profile name
-  const grp =
-    prof === 'default'
-      ? 'Default'
-      : prof === 'ads' ||
-          prof === 'security' ||
-          prof === 'kids' ||
-          prof === 'none'
-        ? prof
-        : 'none';
-  // :79 — pihole-client.sh add "${ECS%/32}" "$GRP" "$USR/$PROF"
-  const api = piApi(ctx, ctx.piFetch);
-  try {
-    await api.addClient(added.ecs.slice(0, -3), grp, `${u}/${prof}`);
-  } catch (err) {
-    throw new NxdError('failed', errText(err));
-  } finally {
-    await api.close();
-  }
-  // :81-82 — [ "$(own_link_profile …)" = 0 ] || pihole reloadlists:
-  // a failed own_link_profile prints nothing → "" ≠ "0" → reloadlists
-  // still runs; only reloadlists' own failure exits (set -e post-trap)
-  let linked: number;
-  try {
-    linked = await ownLinkProfile(ctx, u, prof);
-  } catch (err) {
-    if (!(err instanceof ExecError)) {
-      throw err;
-    }
-    linked = 1;
-  }
-  if (linked !== 0) {
-    await reloadLists(ctx);
-  }
   return {
     acct: added.acct,
     dlPath: dl,
@@ -360,7 +328,6 @@ export const addProfile = async (
     domain,
     dotResult: dot,
     ecs: added.ecs,
-    group: grp,
     httpCode,
     profile: prof,
     sniHost,
@@ -393,10 +360,9 @@ export const checkProfileBind = (
 // del-profile.sh:21-35 — everything after the confirm (the command owns
 // it): the users/profiles row removal commits in one transaction (the
 // users row goes when its last profile does), then mobileconfig dir +
-// uuid state removal, Pi-hole client delete, stats rows drop and
-// own-domain group cleanup run after commit like the old post-check
-// steps. The row is re-checked inside the transaction (the API path has
-// no prior prompt).
+// uuid state removal, stats rows drop and the profile-level own-domain
+// row drop run after commit like the old post-check steps. The row is
+// re-checked inside the transaction (the API path has no prior prompt).
 export const deleteProfile = async (
   ctx: ServerContext,
   usrArg: string,
@@ -421,11 +387,11 @@ export const deleteProfile = async (
       }
       deleteProfileRows(db, u, prof);
       deleteUserRowIfProfileless(db, u);
-      return { dl: prow.dl, ecs: prow.ecs, usr: u };
+      return { dl: prow.dl, usr: u };
     },
     { audit: `del-profile ${usr} ${prof}`, files: ['users.lua'] },
   );
-  const { dl, ecs } = row;
+  const { dl } = row;
   const u = row.usr;
   // :27 — rm -rf "/srv/profile/$DL" "$STATEDIR/$USR-$PROF.uuid". The dl
   // value is guarded: bash would delete /srv/profile itself on an empty
@@ -437,20 +403,10 @@ export const deleteProfile = async (
     force: true,
     recursive: true,
   });
-  // :28 — pihole-client.sh del "${ECS%/32}" (its failures exit 1)
-  const api = piApi(ctx, ctx.piFetch);
-  try {
-    await api.delClient(ecs.endsWith('/32') ? ecs.slice(0, -3) : ecs);
-  } catch (err) {
-    throw new NxdError('failed', errText(err));
-  } finally {
-    await api.close();
-  }
   // :29-30 — stats_drop "$USR" "$PROF" (past days' files only)
   statsDrop(ctx, u, ctx.nowMs ?? Date.now(), prof);
-  // :31-33 — LEVEL=profile own domains: drop the level's groups and
-  // reload only when they exist; a drop failure skips the reload and
-  // exits with the child's code like `own_drop && …` under set -e
+  // :31-33 — LEVEL=profile own domains: the level's store rows go
+  // unconditionally (the Pi-hole group gate is gone since C2-1)
   const t = {
     acct: '',
     label: `${u}/${prof}`,
@@ -458,12 +414,7 @@ export const deleteProfile = async (
     prof,
     usr: u,
   };
-  if (await ownHasGroups(ctx, t)) {
-    await ownDrop(ctx, t);
-    await reloadLists(ctx);
-    // roadmap 2b A2 — the store mirror drops inside the same gate
-    await ownStoreDrop(ctx, t);
-  }
+  await ownStoreDrop(ctx, t);
 };
 
 // The shared rotate shape (rotate-*.sh): one transaction updates the

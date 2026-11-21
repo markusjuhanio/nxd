@@ -17,6 +17,7 @@ import {
   rotateDownloadPath,
 } from '../../../core/profiles/lifecycle.ts';
 import { errText, NxdError } from '../../../core/runtime/errors.ts';
+import { listOwnDomainRows, readStore } from '../../../core/store/db.ts';
 import { parseAccountRows } from '../../../core/store/import.ts';
 import {
   doh200,
@@ -26,7 +27,7 @@ import {
   LIFE_USERS,
   lifeRunner,
   noSleep,
-  piFake,
+  ownRows,
   seedAcmeCert,
   seedStore,
   X509_DATE,
@@ -49,7 +50,6 @@ const kind = async (
 
 const lifeCtx = (ctx: ServerContext) => {
   ctx.dohProbe = doh200;
-  ctx.piFetch = piFake().fetchFn;
   ctx.runner = lifeRunner().runner;
   ctx.sleep = noSleep;
   seedAcmeCert(ctx); // certEnddate reads a real PEM now
@@ -67,17 +67,26 @@ void test('addProfile returns the typed AddedProfile fields', async () => {
   assert.match(res.dohPath, /^dns-[0-9a-f]{16}$/);
   assert.match(res.sniHost, /^[0-9a-f]{16}\.example\.com$/);
   assert.match(res.dlPath, /^p-[0-9a-f]{16}$/);
-  assert.equal(res.group, 'none'); // unmapped profile name → none
   assert.equal(res.httpCode, 200);
   assert.equal(res.dotResult, '192.0.2.1');
   assert.equal(res.domain, 'example.com');
 });
 
-void test('addProfile group mapping', async () => {
+void test('addProfile refuses a service-shadowing new user', async () => {
   const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
   lifeCtx(ctx);
-  assert.equal((await addProfile(ctx, 'matti', 'ads', '')).group, 'ads');
-  assert.equal((await addProfile(ctx, 'matti', 'none', '')).group, 'none');
+  // 'service' is the service-level own-domain target — a new user id
+  // that is or ends with it is reserved like 'all' at profile level
+  assert.deepEqual(
+    await kind(() => addProfile(ctx, 'x_service', 'default', 'a1x')),
+    {
+      kind: 'invalid',
+      message: '"service" is reserved (service-wide own domains)',
+    },
+  );
+  // the profile level keeps working for an existing user named nothing
+  // like it
+  assert.equal((await addProfile(ctx, 'matti', 'extra', '')).profile, 'extra');
 });
 
 void test('addProfile NxdError kinds', async () => {
@@ -133,10 +142,34 @@ void test('deleteProfile kinds and happy path', async () => {
     kind: 'invalid',
     message: 'invalid name: Bad',
   });
+  // the profile-level own-domain rows go with the profile; the
+  // user-level rows survive (ownStoreDrop is level-scoped, C2-1)
+  ownRows(ctx, [
+    {
+      action: 'deny',
+      comment: 'own',
+      kind: 'exact',
+      level: 'profile',
+      name: 'bad.example.com',
+      target: 'a1x_liisa/kids',
+    },
+    {
+      action: 'allow',
+      comment: 'own',
+      kind: 'exact',
+      level: 'user',
+      name: 'ok.example.com',
+      target: 'a1x_liisa',
+    },
+  ]);
   await deleteProfile(ctx, 'liisa', 'kids');
   const users = readFileSync(ctx.usersLua, 'utf8');
   assert.ok(!users.includes('profile="kids"'));
   assert.ok(users.includes('a1x_liisa'));
+  assert.deepEqual(
+    readStore(ctx.dataDb, listOwnDomainRows)?.map((r) => r.target),
+    ['a1x_liisa'],
+  );
 });
 
 void test('deleteProfile refuses a profile the conf binds', async () => {

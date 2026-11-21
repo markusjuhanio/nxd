@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // add-profile.ts — create one profile for a user: ECS slot, random DoH
-// path + DoT SNI + download path, signed mobileconfig, Pi-hole client,
-// own-domain links (core/profiles/lifecycle.ts addProfile).
+// path + DoT SNI + download path, signed mobileconfig, probes
+// (core/profiles/lifecycle.ts addProfile).
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 

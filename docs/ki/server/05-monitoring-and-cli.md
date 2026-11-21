@@ -67,20 +67,14 @@ related_files:
   - commands/system/update-check.ts
   - core/system/update-check.ts
   - commands/system/collect-evidence.mts
-  - commands/system/lists-import.ts
   - commands/system/lists-update.ts
   - commands/system/bundle-build.ts
-  - core/pihole/lists-import.ts
   - core/system/lists-update.ts
   - core/system/bundle-build.ts
-  - commands/system/bundle-compare.ts
-  - core/system/bundle-compare.ts
   - core/lists/sources.ts
   - core/lists/blocklist.ts
   - core/cdb/
   - core/users/users-cdb.ts
-  - commands/users/who-ecs.ts
-  - core/users/ecs.ts
 ---
 
 # Monitoring, Diagnostics & CLI Reference
@@ -164,8 +158,8 @@ Collects volatile state first (who/last/ps/ss/ufw/iptables/nft), `dpkg --verify`
 sudo -u _dnsdist dnsdist --check-config -C /etc/dnsdist/dnsdist.conf
 sudo sh -c 'set -a; . /opt/nxd/dns/config.env; caddy validate --config /etc/caddy/Caddyfile'
 
-# Test profile group filtering directly via synthetic ECS
-dig +short +subnet=10.200.1.1/32 @127.0.0.1 doubleclick.net   # Expects 0.0.0.0
+# Test profile filtering — the loopback bind maps to u/nxd_markus/default (dnsdist.conf BINDS)
+dig +short @127.0.0.1 doubleclick.net                         # Expects 0.0.0.0
 
 # Test recursive DNSSEC validation directly against unbound
 dig sigok.verteiltesysteme.net @127.0.0.1 -p 5335 +dnssec     # Expects NOERROR + 'ad' flag
@@ -189,8 +183,7 @@ Account commands read and write the `accounts` table in `/var/lib/nxd/data.sqlit
 - `add-user <account> <name> [qps]`: Provision user under account (auto-creates the `default` profile only; `add-profile` adds the rest).
 - `show-users`: List all users with assigned virtual ECS IP blocks.
 - `show-user <user>`: Inspect specific user, member profiles, and active QPS caps.
-- `del-user <account_user>`: Delete user, purging profiles, limits, and Pi-hole client records.
-- `who-ecs <ip>[/32]`: Look up the account, user, profile and Pi-hole groups owning a virtual ECS address (e.g. one seen in Pi-hole). Accepts the `/32` form printed by `show-users`. Read-only.
+- `del-user <account_user>`: Delete user, purging profiles, limits, and its user-level own-domain rows.
 
 ### Profile Commands
 - `add-profile <user> [profile_name] [account]`: Provision profile (`default`, `ads`, `security`, `kids`, `none`); `[account]` is required only when the user has no existing row to derive it from.
@@ -201,17 +194,16 @@ Account commands read and write the `accounts` table in `/var/lib/nxd/data.sqlit
 - `rotate-download-path <user> <profile_name>`: Generate new random iOS mobileconfig download URL.
 - `update-profile <user> <profile_name>`: Re-render Apple `.mobileconfig` file for profile.
 - `update-all-profiles`: Re-render all system iOS `.mobileconfig` files.
-- `sync-pihole-clients`: Reconcile Pi-hole `gravity.db` client records with the store's `profiles` table (`/var/lib/nxd/data.sqlite`; was `data/users.lua` until b3-2); exits non-zero and prints `N of M clients failed` when some rows fail (a failed `pihole reloadlists` keeps its own exit code).
 
 User/profile writes go to the `users`/`profiles` tables in `/var/lib/nxd/data.sqlite` since roadmap 2(b2-3) (`users.lua` is generated from them; the users/profiles-domain readers moved to the store in b3-1, the remaining row readers in b3-2, and the last — `check`/`details`/`live` — in b3-3): each write is one `writeStore` transaction republishing only `users.lua` with a single audit line — `add-profile <usr> <prof>` (a post-commit failure compensates with a second transaction and a `… rollback` audit line), `del-profile <usr> <prof>`, `rotate-doh-path|rotate-dot-name|rotate-download-path <usr> <prof>` (a secret that already changed fails `conflict` instead of silently matching nothing), `set-stats <usr> on|off`. `add-user`/`del-user` produce these same per-profile lines — `del-user` stays one transaction per profile and can still stop partway.
 
 ### Own-Domain Commands
-- `allow-domain <user> <profile|all> <domain>` | `@<account> <domain>`: Allow an exact name or `*.name` (regex `(\.|^)name$`) for the target's Pi-hole groups; kids/security profile allows ask `(y/n)`.
-- `deny-domain <user> <profile|all> <domain>` | `@<account> <domain>`: Same syntax, deny rule — never prompts.
-- `del-domain <user> <profile|all> <domain>` | `@<account> <domain>`: Remove the rule (both actions of the name+kind).
-- `show-domains <user>`: List every own rule affecting a user — user, each profile, account levels; reads Pi-hole `gravity.db` (still Pi-hole's mirror — `own_domains` is the live copy since C1).
+- `allow-domain <user> <profile|all> <domain>` | `@<account> <domain>`: Allow an exact name or `*.name` (`kind='regex'`, `(\.|^)name$` semantics) for the target; kids/security profile allows ask `(y/n)`. `service` is refused (`service rules are deny-only`).
+- `deny-domain <user> <profile|all> <domain>` | `@<account> <domain>` | `service <domain>`: Same syntax, deny rule — never prompts.
+- `del-domain <user> <profile|all> <domain>` | `@<account> <domain>` | `service <domain>`: Remove the rule (both actions of the name+kind); `not-found` when absent.
+- `show-domains <user>` | `service`: List every own rule affecting a user — user, each profile, account levels — or the service-wide rules; reads the `own_domains` table (a missing store prints `· 0`/`  none` for `service` and `not-found` for the user/account forms).
 
-Since roadmap 2b A2 the three write commands dual-write: after the Pi-hole `gravity.db` transaction and `pihole reloadlists` succeed, the same rule lands in the `own_domains` table via `writeStore` (audit `own-domain allow|deny|del <level> <target> <name>`; `files: []` — no generated file to publish). A Pi-hole failure leaves the store untouched; a store failure exits non-zero and `own-domains-import apply` resyncs. `del-profile`/`del-user`/`del-account` drop the level's rows too (audit `own-domain drop <level> <target>`).
+Since C2-1 the commands are store-only: the rule lands in the `own_domains` table via `writeStore` (audit `own-domain allow|deny|del <level> <target> <name>`; `files: []` — no generated file to publish) and `users.cdb` re-embeds on the same commit (live ~1 s later via the bundle watcher). Max 200 rules per level target — `service`/`profile` count allow+deny together, `user`/`account` count per action. `del-profile`/`del-user`/`del-account` drop the level's rows too, unconditionally (audit `own-domain drop <level> <target>`). The `service` level (`target=''`) carries the flattened admin rules — deny-only, `comment` keeps the written reason.
 
 ### Rate Limiting Commands
 - `rate-limit`: Display active limits table for client IPs, users, and accounts.
@@ -233,11 +225,8 @@ Read mode reads the `limits` table since roadmap 2(b3-1) (was the generated `lim
 - `reset-logs`: Reset the `check`/`details` reporting-window counters (writes the epoch to `/etc/check-reset`); logs are not deleted.
 - `commands`: List all available administrative CLI commands.
 - `data-import [apply|republish]`: Import the three Lua data files (`users.lua`, `limits.lua`, `debug.lua`) into the SQLite store `/var/lib/nxd/data.sqlite` and regenerate the three dnsdist files. Accounts come from the store itself — `data-import` never reads `accounts.lua` (retired in roadmap 2 b2-2) and `apply` preserves store-only account rows; `users`/`profiles`/`limits`/`debug` rebuild from the `.lua` files (since b2-3 `users.lua` is itself generated — the round-trip is circular but consistent). No args = dry run: parses strictly, renders in memory and reports `identical`/`different` per file plus the account count — writes nothing. `apply` writes the database (root-only, mode 600) in one transaction, appends `data-import apply` to `/var/lib/admin-audit/data.log`, and replaces only the files whose bytes changed (existing files keep owner/mode; missing files are created 640 root:_dnsdist). Every generated file is validated by strict re-parse + record compare before anything is written; a non-canonical file stops the import naming the line. `republish` (b3-3) goes the other way — the store regenerates the three files via `publishStoreFiles` (`identical`/`written`/`created` per file) with a `data-import republish` audit line; it never parses the `.lua` files, so it fixes a `lua-drift` file even when its text no longer imports. A4/C1: `republish` also refreshes `users.cdb` + `config.cdb` in the bundle (prints `users.cdb: <n> keys`, `config.cdb: <n> keys`, `bundle: v<n>`). A missing store errors (`data store missing`) instead of creating an empty database, and an existing-but-empty store refuses (`data store is empty`) when a file still holds content it cannot reproduce — a missing file or one already holding the empty render loses nothing.
-- `own-domains-import [apply]`: Rebuild the `own_domains` table from Pi-hole `gravity.db` (roadmap 2b A2). No args = dry run: classifies every `domainlist` row by its group links and prints the report — row counts per level, the service rules with their comments and current Pi-hole groups, `skipped`/`notes` counters — writing nothing. `apply` replaces `own_domains` in one `writeStore` transaction (audit `own-domains-import apply`, `files: []`) and prints `database: <path>`. Own groups (`p_`/`ua_`/`ud_`/`aa_`/`ad_`) map to profile/user/account rows; any non-own link also emits one `service` row (admin rules flatten service-wide, comment kept as the reason); `action`/`kind` come from `domainlist.type`; disabled/invalid/non-canonical/ungrouped rows are counted, not imported. Safe to re-run.
-- `lists-import [apply]`: Rebuild the `lists` table from Pi-hole `gravity.db` `adlist` joined to the repo catalog `LIST_SOURCES` (`core/lists/sources.ts`, roadmap 2b A3). No args = dry run: one line per enabled adlist url showing its proposed category and current Pi-hole groups, plus `skipped`/`not in catalog`/`not in adlist` counters — writing nothing. `apply` replaces `lists` in one `writeStore` transaction (audit `lists-import apply`, `files: []`) and prints `database: <path>`; a re-apply resets the fetch status columns. A new blocklist goes into `LIST_SOURCES` + `lists-import apply`, not only the Pi-hole UI.
-- `lists-update`: Download every `lists` row to `/var/lib/nxd/lists/<sha256(url)[:16]>.txt` (cron 4×/day at :50; `core/system/lists-update.ts`). `file://` urls read the deployed file under `/opt/nxd/dns/lists/` only; other urls fetch with a 120 s timeout. Prints `ok <names> <url>` / `fail <reason> <url>` per list and `lists: <ok>/<total> ok`; exit 1 when any failed or the table is empty. A fetch error, a fetched list with zero name-shaped lines (an empty `file://` list is legitimate — the repo owns it) or a >50 % shrink keeps the last good file and sets `last_error`; success rewrites the file atomically (only on change), stamps `last_ok`/`name_count` and clears `last_error`. Orphan `*.txt` files whose url left the table are deleted. Since A4 a non-empty run also rebuilds `blocklist.cdb` and appends `blocklist.cdb: <names> names (<files> files, <missing> missing, <skipped> skipped)` + `bundle: v<n>|unchanged` lines (the `writeStore` inside already refreshed `users.cdb`+`config.cdb` into its own version).
+- `lists-update`: Sync the `lists` table to the repo catalog `LIST_SOURCES` first (C2-1 — missing urls added, departed urls removed, categories updated without resetting fetch status; a new blocklist just goes into `LIST_SOURCES`), then download every row to `/var/lib/nxd/lists/<sha256(url)[:16]>.txt` (cron 4×/day at :50; `core/system/lists-update.ts`). `file://` urls read the deployed file under `/opt/nxd/dns/lists/` only; other urls fetch with a 120 s timeout. Prints `ok <names> <url>` / `fail <reason> <url>` per list and `lists: <ok>/<total> ok`; exit 1 when any failed or the table is empty. A fetch error, a fetched list with zero name-shaped lines (an empty `file://` list is legitimate — the repo owns it) or a >50 % shrink keeps the last good file and sets `last_error`; success rewrites the file atomically (only on change), stamps `last_ok`/`name_count` and clears `last_error`. Orphan `*.txt` files whose url left the table are deleted. Since A4 a non-empty run also rebuilds `blocklist.cdb` and appends `blocklist.cdb: <names> names (<files> files, <missing> missing, <skipped> skipped)` + `bundle: v<n>|unchanged` lines (the `writeStore` inside already refreshed `users.cdb`+`config.cdb` into its own version).
 - `bundle-build` (roadmap 2b A4 + stage C1): rebuild all three CDBs and publish the next bundle version by hand — `blocklist.cdb` from the downloaded lists, `users.cdb` and `config.cdb` from the store — under `/var/lib/nxd/bundle/v<n>/` with the `current` symlink flipped atomically (sha256-verified MANIFEST, CDB read-back verification before flip, newest 3 kept, unchanged inputs → no new version). Prints `blocklist.cdb: <n> names (<f> files, <m> missing, <s> skipped)`, `users.cdb: <n> keys`, `config.cdb: <n> keys`, `bundle: v<n>` or `bundle: unchanged`; a missing store is refused (`data store missing`). The cron `lists-update` and every store write already keep it fresh; this is the manual/DR path. `why`/`inspect` read it through `currentCdb` and dnsdist serves from it since C1.
-- `bundle-compare [names-per-list]` (roadmap 2b compare gate): the pre-stage-C acceptance check — Pi-hole's actual answers vs the bundle decision on a sample. Default 150 names per `lists` row (deterministic stride), every `own_domains` name added; each name probed as `<name>` and `nxdcmp.<name>`. Pi-hole side = real `dig @127.0.0.1:53 +subnet=<profile ecs>/32` (matches the dnsdist ECS path; 32 in flight, one-probe preflight refuses a dead Pi-hole); CDB side = `userRecordFor`+`domainDecision` on the live `current` bundle — only for profiles dnsdist would register (valid ECS + `path`/`sni`; others counted `refused`), missing `users.cdb` records counted and skipped. Prints a header block (`bundle:` version, `lists:` rows with per-list sampled/missing counts, `names:` breakdown, `profiles:` with one ECS/Pi-hole-groups line each), the `pairs:`/`blocked:`/`allowed:`/`differ:`/`errors:`/`drift:` totals, every `differ` line plus up to 50 `drift` and 50 `error` example lines each (errors add a `… and N more errors` remainder when capped); read-only, no store/bundle writes. Exit 1 on any differ, error, drift finding, missing list file, or missing record — a finding to explain or fix before stage C, not a tool bug. `lists`/`own_domains` row-set drift vs `gravity.db` is reported separately (`drift` lines).
 
 ## Daily query stats
 

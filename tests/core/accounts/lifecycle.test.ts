@@ -16,7 +16,12 @@ import {
   setAccountQuota,
 } from '../../../core/accounts/lifecycle.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { loadStoreRows, openStore } from '../../../core/store/db.ts';
+import {
+  listOwnDomainRows,
+  loadStoreRows,
+  openStore,
+  readStore,
+} from '../../../core/store/db.ts';
 import {
   parseAccountRows,
   type StoreRows,
@@ -24,13 +29,15 @@ import {
 import {
   ACCTS_C3Z,
   bin,
-  delAcctRunner,
+  cpHandler,
   FIXTURE,
   FIXTURE_NOW,
   fixtureCtx,
   fixtureRows,
+  installHandler,
   makeCtx,
   makeRunner,
+  ownRows,
   seedStore,
 } from '../../helpers.ts';
 
@@ -62,8 +69,6 @@ const auditLog = (ctx: ServerContext): string => {
 
 void test('addAccount writes the row and fires onCreated', async () => {
   const { ctx } = fixtureCtx();
-  const { runner } = delAcctRunner();
-  ctx.runner = runner;
   const seen: string[] = [];
   const res = await addAccount(ctx, 'new@example.com', {
     id: 's5t01',
@@ -100,7 +105,10 @@ void test('addAccount creates the store on first write', async () => {
     },
     FIXTURE_NOW,
   );
-  const { runner } = delAcctRunner();
+  const { runner } = makeRunner({
+    [bin.cp]: cpHandler,
+    [bin.install]: installHandler,
+  });
   ctx.runner = runner;
   const res = await addAccount(ctx, 'first@example.com', { id: 'f5t01' });
   assert.equal(res.id, 'f5t01');
@@ -203,37 +211,50 @@ void test('setAccountQuota errors keep their kind', async () => {
   );
 });
 
-void test('deleteAccount removes the row, clears the limit, drops groups', async () => {
+void test('deleteAccount removes the row, clears the limit, drops own rows', async () => {
   const { ctx } = fixtureCtx();
   seedStore(ctx, fixtureRows({ accounts: parseAccountRows(ACCTS_C3Z) }));
-  const { calls, runner, txns } = delAcctRunner({ groups: '2\n' });
-  ctx.runner = runner;
+  // C2-1: the account's own-domain rows are store rows now — dropped
+  // unconditionally, other levels' rows survive
+  ownRows(ctx, [
+    {
+      action: 'deny',
+      comment: 'own',
+      kind: 'exact',
+      level: 'account',
+      name: 'bad.example.com',
+      target: 'c3z',
+    },
+    {
+      action: 'allow',
+      comment: 'own',
+      kind: 'exact',
+      level: 'account',
+      name: 'ok.example.com',
+      target: 'a1x',
+    },
+  ]);
   await deleteAccount(ctx, 'c3z');
   const rows = storeRows(ctx);
   assert.ok(!rows.accounts.some((r) => r.id === 'c3z'));
   assert.ok(rows.accounts.some((r) => r.id === 'a1x'));
   assert.ok(!rows.limits.some((l) => l.key === '@c3z'));
   assert.ok(!readFileSync(ctx.limitsLua, 'utf8').includes('@c3z'));
-  assert.match(auditLog(ctx), / del-account c3z\n$/);
-  // own_drop transaction over aa_/ad_ groups, then reloadlists
-  assert.equal(txns.length, 1);
-  assert.ok(txns[0]?.includes("'aa_c3z', 'ad_c3z'"));
-  assert.ok(txns[0]?.includes('DELETE FROM "group"'));
-  assert.ok(
-    calls.some((c) => c.argv[0] === bin.pihole && c.argv[1] === 'reloadlists'),
+  assert.match(auditLog(ctx), / del-account c3z\n/);
+  assert.deepEqual(
+    (readStore(ctx.dataDb, listOwnDomainRows) ?? []).map(
+      (r) => `${r.level}:${r.target}`,
+    ),
+    ['account:a1x'],
   );
+  assert.match(auditLog(ctx), / own-domain drop account c3z\n$/);
 });
 
-void test('deleteAccount without own groups skips drop and reload', async () => {
+void test('deleteAccount without own rows writes no drop audit', async () => {
   const { ctx } = fixtureCtx();
   seedStore(ctx, fixtureRows({ accounts: parseAccountRows(ACCTS_C3Z) }));
-  const { calls, runner, txns } = delAcctRunner();
-  ctx.runner = runner;
   await deleteAccount(ctx, 'c3z');
-  assert.equal(txns.length, 0);
-  assert.ok(
-    !calls.some((c) => c.argv[0] === bin.pihole && c.argv[1] === 'reloadlists'),
-  );
+  assert.equal(auditLog(ctx).includes('own-domain drop'), false);
 });
 
 void test('deleteAccount errors keep their kind', async () => {

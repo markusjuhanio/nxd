@@ -29,7 +29,6 @@ void test('rotate-doh-path swaps path and rebuilds profile', async () => {
     [bin.dnsdist]: () => ({}),
     [bin.install]: installHandler,
     [bin.openssl]: opensslSeq(),
-    [bin.pihole]: () => ({}),
   });
   ctx.runner = runner;
   const { err, io, out } = makeIo();
@@ -62,7 +61,6 @@ void test('rotate-doh-path post-commit failure keeps the rotation', async () => 
     [bin.cp]: cpHandler,
     [bin.install]: (argv) => (argv.includes('-d') ? { code: 1 } : {}),
     [bin.openssl]: opensslSeq(),
-    [bin.pihole]: () => ({}),
   });
   ctx.runner = runner;
   const { err, io, out } = makeIo();

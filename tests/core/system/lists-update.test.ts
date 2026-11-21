@@ -48,7 +48,8 @@ const BODY =
 const NAMES = 3;
 
 // replace the lists table with the given rows (fixtureCtx seeds the
-// other tables already)
+// other tables already). Since C2-1 the run syncs the store to the
+// catalog first — seeding means declaring that catalog.
 const seedLists = (
   ctx: ServerContext,
   rows: { category: 'ads'; url: string }[],
@@ -59,6 +60,7 @@ const seedLists = (
   } finally {
     db.close();
   }
+  ctx.listSources = new Map(rows.map((r) => [r.url, r.category]));
 };
 
 const setStatus = (
@@ -261,6 +263,52 @@ void test('unchanged content is not rewritten; status still stamps', async () =>
     readFileSync(join(ctx.listsDir, listFileName(URL_A)), 'utf8'),
     BODY,
   );
+});
+
+void test('the store syncs to the catalog before fetching', async () => {
+  const { ctx } = fixtureCtx();
+  useRunner(ctx);
+  // a removed url leaves the table; a kept url whose category changed
+  // is updated (its status fields stay); a new url is inserted and
+  // fetched in the same run (C2-1 — lists-import's apply is gone)
+  seedLists(ctx, [
+    { category: 'ads', url: URL_A },
+    { category: 'ads', url: 'https://gone.example/x.txt' },
+  ]);
+  setStatus(ctx, URL_A, { lastError: 'err', lastOk: '100', nameCount: 7 });
+  ctx.listSources = new Map([
+    [URL_A, 'threat'], // category change — the row is kept
+    [URL_B, 'ads'], // new — the sync inserts it before the fetch
+  ]);
+  ctx.listFetch = okFetch({ [URL_A]: { status: 503 }, [URL_B]: BODY });
+  const { rows } = await listsUpdate(ctx);
+  assert.deepEqual(rows, [
+    { error: 'http 503', names: 0, url: URL_A },
+    { error: null, names: NAMES, url: URL_B },
+  ]);
+  const db = openStore(ctx.dataDb);
+  try {
+    const urls = listListRows(db).map((r) => `${r.category}:${r.url}`);
+    // gone.example vanished; URL_A kept its '100' (update, not
+    // delete+insert); URL_B was fetched in this run
+    assert.deepEqual(urls, [`threat:${URL_A}`, `ads:${URL_B}`]);
+  } finally {
+    db.close();
+  }
+  assert.equal(rowOf(ctx, URL_A).lastOk, '100');
+  assert.notEqual(rowOf(ctx, URL_B).lastOk, '0');
+  const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
+  assert.ok(log.includes('lists-update catalog'));
+});
+
+void test('an unchanged catalog writes no sync audit', async () => {
+  const { ctx } = fixtureCtx();
+  useRunner(ctx);
+  seedLists(ctx, [{ category: 'ads', url: URL_A }]);
+  ctx.listFetch = okFetch({ [URL_A]: BODY });
+  await listsUpdate(ctx);
+  const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
+  assert.equal(log.includes('lists-update catalog'), false);
 });
 
 void test('countListNames counts adblock, hosts and bare names', () => {

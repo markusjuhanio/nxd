@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // del-user.ts — confirm, then delete every profile of a user plus its
-// rate limit and user-level own-domain groups (core/users/lifecycle.ts
+// rate limit and user-level own-domain rows (core/users/lifecycle.ts
 // deleteUser). The first failed profile stops the loop.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';

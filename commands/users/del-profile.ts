@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// del-profile.ts — confirm, then delete one profile: users.lua row,
-// mobileconfig dir + uuid state, Pi-hole client, stats rows, own-domain
-// groups (core/profiles/lifecycle.ts deleteProfile).
+// del-profile.ts — confirm, then delete one profile: the store row,
+// mobileconfig dir + uuid state, stats rows, own-domain rows
+// (core/profiles/lifecycle.ts deleteProfile).
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // del-account.ts — confirm, then delete an account: its row, the shared
-// rate limit and the account-level own-domain groups
+// rate limit and the account-level own-domain rows
 // (core/accounts/lifecycle.ts deleteAccount, core/commands split step
 // 4). The checks run before the prompt like today; the core re-checks.
 import type { Io } from '../../core/runtime/cli.ts';

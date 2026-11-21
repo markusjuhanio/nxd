@@ -1,31 +1,18 @@
 // Tests for commands/users/show-profile.ts — exact stdout/stderr/exit
 // code via runMain. The text checks moved from the deleted
 // tests/core/users/show-profile.test.ts; "profile not found" now goes to
-// stderr (core/commands split, approved change).
+// stderr (core/commands split, approved change). The group line is gone
+// since C2-1.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/users/show-profile.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import {
-  bin,
-  errText,
-  fixtureCtx,
-  makeIo,
-  makeRunner,
-  outText,
-  piholeHandler,
-} from '../../helpers.ts';
-
-const PIHOL = bin.piholeFtl;
+import { errText, fixtureCtx, makeIo, outText } from '../../helpers.ts';
 
 void test('show-profile', async () => {
   const { ctx } = fixtureCtx();
-  const { runner } = makeRunner({
-    [PIHOL]: piholeHandler({ groups: { '10.200.1.2': 'Kids,Samsung' } }),
-  });
-  ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
   assert.equal(errText(err), '');
@@ -37,7 +24,6 @@ void test('show-profile', async () => {
       'DoT name:  s2.example.com',
       'profile:   https://example.com/d2/nxd_doh.mobileconfig',
       'ECS:       10.200.1.2/32',
-      'group:     Kids,Samsung',
     ].join('\n') + '\n',
   );
 });

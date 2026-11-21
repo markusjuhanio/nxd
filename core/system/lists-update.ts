@@ -1,5 +1,7 @@
 // core/system/lists-update.ts — the blocklist fetcher (roadmap 2b
-// stage A task A3): every lists row is downloaded to
+// stage A task A3): the run starts by syncing the lists table from
+// the source catalog (LIST_SOURCES; C2-1 — the lists-import apply
+// step is gone), then every lists row is downloaded to
 // ctx.listsDir/listFileName(url) — file:// urls read the deployed
 // file under ctx.listsSrcDir only, anything else goes through fetch
 // (120 s timeout, redirects followed). A fetched file replaces the
@@ -22,7 +24,7 @@ import type { BundleResult } from '../cdb/bundle.ts';
 import type { BlocklistStats } from '../lists/blocklist.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
-import { listFileName } from '../lists/sources.ts';
+import { LIST_SOURCES, listFileName } from '../lists/sources.ts';
 import { validDomain } from '../pure/validate.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
 import {
@@ -30,6 +32,7 @@ import {
   openStore,
   readStore,
   setListStatus,
+  syncListRows,
 } from '../store/db.ts';
 import { writeStore } from '../store/publish.ts';
 import { publishBlocklistCdb } from './bundle-build.ts';
@@ -105,6 +108,24 @@ const readLocalList = (ctx: ServerContext, url: string): string | null => {
 export const listsUpdate = async (
   ctx: ServerContext,
 ): Promise<ListUpdateResult> => {
+  // C2-1 — the lists table mirrors the catalog: sync first (audited,
+  // only when the url→category map differs) so a new LIST_SOURCES
+  // entry is fetched in this same run
+  const sources = ctx.listSources ?? LIST_SOURCES;
+  const current = readStore(ctx.dataDb, (db) => listListRows(db));
+  if (
+    current === null ||
+    current.length !== sources.size ||
+    current.some((r) => sources.get(r.url) !== r.category)
+  ) {
+    await writeStore(
+      ctx,
+      (db) => {
+        syncListRows(db, sources);
+      },
+      { audit: 'lists-update catalog', files: [] },
+    );
+  }
   const rows = readStore(ctx.dataDb, (db) => listListRows(db));
   if (rows === null || rows.length === 0) {
     return { bundle: null, rows: [] };

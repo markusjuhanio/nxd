@@ -1,8 +1,8 @@
 // core/users/lifecycle.ts — the user write side of the core/commands
 // split (decision 2026-11-17, step 2): add user (account+name → one
 // 'default' profile + optional limit), delete user (all profiles + limit
-// + user-level own groups), set stats flag. Typed: data out, NxdError /
-// ExecError on failure, no io, no prompts, no exit codes.
+// + user-level own-domain rows), set stats flag. Typed: data out,
+// NxdError / ExecError on failure, no io, no prompts, no exit codes.
 // Roadmap 2 b2-3: addUser's quota/duplicate checks run inside
 // addProfile's transaction via its checks hook; setUserStats writes the
 // profiles.stats_off column through writeStore.
@@ -11,8 +11,6 @@ import type { ServerContext } from '../runtime/context.ts';
 import { accountRow } from '../accounts/accounts.ts';
 import { applyLimit, storeLimits } from '../dnsdist/limits.ts';
 import { statsDrop } from '../dnsdist/stats.ts';
-import { ownDrop, ownHasGroups, ownStoreDrop } from '../pihole/own-domains.ts';
-import { reloadLists } from '../pihole/reload.ts';
 import {
   type AddedProfile,
   addProfile,
@@ -29,6 +27,7 @@ import {
   setProfileStats,
 } from '../store/db.ts';
 import { writeStore } from '../store/publish.ts';
+import { ownStoreDrop } from './own-domains.ts';
 import { resolveStoreUser, resolveUser, storeProfilePairs } from './users.ts';
 
 export interface AddUserResult {
@@ -39,7 +38,7 @@ export interface AddUserResult {
 
 // add-user.sh — the account/name form's core: quota + duplicate checks,
 // add-profile for the 'default' profile, then the optional rate limit.
-// No output is captured: the decision keeps only the first four add
+// No output is captured: the decision keeps only the first three add
 // lines on the command side, and an add-profile failure now propagates
 // (the `| head -n 4` exit-code masking is gone). The user/profile quota
 // and duplicate-user checks moved into addProfile's transaction (b2-3)
@@ -56,6 +55,15 @@ export const addUser = async (
     throw new NxdError(
       'invalid',
       'name: a-z and 0-9, start with a letter, max 16 chars',
+    );
+  }
+  // 'service' is the service-level own-domain target — the literal
+  // would shadow a <acct>_service user's short name (the addProfile
+  // txn re-checks the full id)
+  if (name === 'service') {
+    throw new NxdError(
+      'invalid',
+      '"service" is reserved (service-wide own domains)',
     );
   }
   if (qps !== '' && !validQps(qps)) {
@@ -116,7 +124,7 @@ export interface DeleteUserResult {
 
 // del-user.sh — everything after the confirm (the command owns it): the
 // profiles loop stops at the first failed delete and reports which one;
-// the remaining cleanup (limit removal, user-level own groups) runs only
+// the remaining cleanup (limit removal, user-level own-domain rows) runs only
 // after all profiles are gone. The tolerated failures of the old code
 // now propagate (decision: del-user stops swallowing relevant errors).
 // Each deleteProfile is its own audited transaction; the users row
@@ -165,8 +173,8 @@ export const deleteUser = async (
   if (storeLimits(ctx).has(usr)) {
     await applyLimit(ctx, usr, '0'); // was tolerated; now propagates
   }
-  // :29-32 — LEVEL=user own domains: drop the level's groups and reload
-  // only when they exist; was tolerated, now propagates like del-account
+  // :29-32 — LEVEL=user own domains: the level's store rows go
+  // unconditionally (the Pi-hole group gate is gone since C2-1)
   const t = {
     acct: '',
     label: `${usr} (all profiles)`,
@@ -174,12 +182,7 @@ export const deleteUser = async (
     prof: '',
     usr,
   };
-  if (await ownHasGroups(ctx, t)) {
-    await ownDrop(ctx, t);
-    await reloadLists(ctx);
-    // roadmap 2b A2 — the store mirror drops inside the same gate
-    await ownStoreDrop(ctx, t);
-  }
+  await ownStoreDrop(ctx, t);
   return { deleted };
 };
 

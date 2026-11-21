@@ -4,7 +4,8 @@
 // the store since roadmap 2 b2-2.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/users/del-account.ts';
@@ -14,13 +15,14 @@ import { parseAccountRows } from '../../../core/store/import.ts';
 import {
   ACCTS_C3Z,
   bin,
-  delAcctRunner,
   errText,
   fixtureCtx,
   fixtureRows,
   inText,
   makeIo,
+  makeRunner,
   outText,
+  ownRows,
   seedStore,
 } from '../../helpers.ts';
 
@@ -55,8 +57,6 @@ void test('del-account refuses before the prompt', async () => {
 
 void test('del-account confirm outcomes', async () => {
   const { ctx } = c3zCtx();
-  const { runner } = delAcctRunner();
-  ctx.runner = runner;
   // 'n' → cancelled, account kept
   const { io: i1, out: o1 } = makeIo();
   i1.in = inText('n\n', true);
@@ -74,8 +74,17 @@ void test('del-account confirm outcomes', async () => {
 
 void test('del-account happy path', async () => {
   const { ctx } = c3zCtx();
-  const { runner, txns } = delAcctRunner();
-  ctx.runner = runner;
+  // C2-1 — the account's own-domain rows drop with the delete
+  ownRows(ctx, [
+    {
+      action: 'deny',
+      comment: 'own',
+      kind: 'exact',
+      level: 'account',
+      name: 'bad.example.com',
+      target: 'c3z',
+    },
+  ]);
   const { err, io, out } = makeIo();
   io.in = inText('y\n', true);
   assert.equal(await runMain(main, ctx, ['c3z'], io), 0);
@@ -84,23 +93,25 @@ void test('del-account happy path', async () => {
   assert.equal(accountRow(ctx, 'c3z'), null);
   assert.notEqual(accountRow(ctx, 'a1x'), null);
   assert.ok(!readFileSync(ctx.limitsLua, 'utf8').includes('@c3z'));
-  assert.equal(txns.length, 0); // no own groups → no drop transaction
+  const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
+  assert.ok(log.includes('own-domain drop account c3z'));
 });
 
-// Step-4 delta (plan Limits): a failed ownDrop/reloadLists used to exit
-// silently with the child's code; now runMain adds the errText line —
-// the exit code is unchanged.
-void test('del-account own-drop failure prints the errText line', async () => {
+// Step-4 delta (plan Limits): a failed post-commit publish exits with
+// the child's code; runMain adds the errText line.
+void test('del-account publish failure prints the errText line', async () => {
   const { ctx } = c3zCtx();
-  const { runner } = delAcctRunner({ dropCode: 1, groups: '2\n' });
-  ctx.runner = runner;
+  // limits.lua missing → the txn's publish goes through installAs (a
+  // real `install` spawn) instead of atomicRewrite; failing it leaves
+  // the committed row delete in place
+  rmSync(ctx.limitsLua, { force: true });
+  ctx.runner = makeRunner({
+    [bin.install]: () => ({ code: 9 }),
+  }).runner;
   const { err, io, out } = makeIo();
   io.in = inText('y\n');
-  assert.equal(await runMain(main, ctx, ['c3z'], io), 1);
-  assert.equal(
-    errText(err),
-    `${bin.piholeFtl} sqlite3 -noheader -list -bail -cmd .timeout 10000 ` +
-      `${ctx.gravityDb} exited with code 1\n`,
-  );
+  assert.equal(await runMain(main, ctx, ['c3z'], io), 9);
+  assert.ok(errText(err).includes('exited with code 9'));
   assert.equal(outText(out), '');
+  assert.equal(accountRow(ctx, 'c3z'), null);
 });

@@ -24,7 +24,6 @@ import {
   LIFE_USERS,
   lifeRunner,
   noSleep,
-  piFake,
   seedStore,
 } from '../../helpers.ts';
 
@@ -53,7 +52,6 @@ void test('setUserStats audit line', async () => {
 void test('addUser returns {added, limit, user}', async () => {
   const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
   ctx.dohProbe = doh200;
-  ctx.piFetch = piFake().fetchFn;
   ctx.runner = lifeRunner().runner;
   ctx.sleep = noSleep;
   const res = await addUser(ctx, 'a1x', 'newbie', '75');
@@ -87,6 +85,11 @@ void test('addUser NxdError kinds', async () => {
     kind: 'conflict',
     message: 'user already exists: a1x_liisa',
   });
+  // 'service' is the service-level own-domain target (C2-1)
+  assert.deepEqual(await kind(() => addUser(ctx, 'a1x', 'service', '')), {
+    kind: 'invalid',
+    message: '"service" is reserved (service-wide own domains)',
+  });
   // user quota: b2y has 1 user (anna); cap at 1 → limit (account quotas
   // live in the store since b2-2 — seed a tight row set)
   const tight = fixtureRows({
@@ -105,7 +108,6 @@ void test('addUser NxdError kinds', async () => {
 
 void test('deleteUser returns deleted/stopped and kinds', async () => {
   const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
-  ctx.piFetch = piFake().fetchFn;
   ctx.runner = lifeRunner().runner;
   const res = await deleteUser(ctx, 'liisa');
   assert.deepEqual(res.deleted, ['default', 'kids']);
@@ -113,7 +115,6 @@ void test('deleteUser returns deleted/stopped and kinds', async () => {
   // the command passes the pre-confirm (frozen) list — an explicit list
   // deletes exactly those profiles
   const { ctx: ctx3 } = fixtureCtx({ usersLua: LIFE_USERS });
-  ctx3.piFetch = piFake().fetchFn;
   ctx3.runner = lifeRunner().runner;
   const res3 = await deleteUser(ctx3, 'liisa', { profs: ['kids'] });
   assert.deepEqual(res3.deleted, ['kids']);
@@ -123,18 +124,20 @@ void test('deleteUser returns deleted/stopped and kinds', async () => {
     message: 'user not found: ghost (use the full id, e.g. nxd_public)',
   });
   // a mid-loop profile failure returns {stopped} with the inner cause
-  const badEcs = LIFE_USERS.replace('ecs="10.200.1.2/32"', 'ecs="bad"');
-  const { ctx: ctx2 } = fixtureCtx({ usersLua: badEcs });
-  ctx2.piFetch = piFake().fetchFn;
+  const { ctx: ctx2 } = fixtureCtx({ usersLua: LIFE_USERS });
   ctx2.runner = lifeRunner().runner;
-  const res2 = await deleteUser(ctx2, 'liisa');
+  const res2 = await deleteUser(ctx2, 'liisa', {
+    profs: ['default', 'gone'],
+  });
   assert.deepEqual(res2.deleted, ['default']);
-  assert.deepEqual(res2.stopped, { cause: 'bad ip', profile: 'kids' });
+  assert.deepEqual(res2.stopped, {
+    cause: 'profile not found: a1x_liisa/gone',
+    profile: 'gone',
+  });
 });
 
 void test('deleteUser refuses when any profile is conf-bound', async () => {
   const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
-  ctx.piFetch = piFake().fetchFn;
   ctx.runner = lifeRunner().runner;
   // stage C1 — the BINDS guard runs before the first delete: one bound
   // profile anywhere refuses the whole user delete atomically

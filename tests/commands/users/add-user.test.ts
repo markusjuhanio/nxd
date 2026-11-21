@@ -29,15 +29,11 @@ import {
   noSleep,
   opensslSeq,
   outText,
-  piFake,
   seedStore,
 } from '../../helpers.ts';
 
-const PIHOL = bin.piholeFtl;
-
-const lifeCtx = (ctx: ServerContext, fetchFn = piFake().fetchFn) => {
+const lifeCtx = (ctx: ServerContext) => {
   ctx.dohProbe = doh200;
-  ctx.piFetch = fetchFn;
   ctx.sleep = noSleep;
 };
 
@@ -52,19 +48,8 @@ void test('add-user both arg forms and qps', async () => {
     [bin.dnsdist]: () => ({}),
     [bin.install]: installHandler,
     [bin.openssl]: opensslSeq(),
-    [bin.pihole]: () => ({}),
     [bin.sudo]: () => ({}),
     [bin.systemctl]: () => ({}),
-    [PIHOL]: (argv) => {
-      const sql = argv.at(-1) ?? '';
-      if (sql.includes('changes()')) {
-        return { stdout: '0\n' };
-      }
-      if (sql.includes('select count')) {
-        return { stdout: '0\n' };
-      }
-      return {};
-    },
   });
   ctx.runner = runner;
   lifeCtx(ctx);
@@ -118,6 +103,13 @@ void test('add-user validation and quota errors', async () => {
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa'], io), 1);
   assert.equal(errText(err), 'user already exists: a1x_liisa\n');
   err.length = 0;
+  // 'service' is the service-level own-domain target (C2-1)
+  assert.equal(await runMain(main, ctx, ['a1x', 'service'], io), 1);
+  assert.equal(
+    errText(err),
+    '"service" is reserved (service-wide own domains)\n',
+  );
+  err.length = 0;
   assert.equal(await runMain(main, ctx, ['ghost', 'x'], io), 1);
   assert.equal(errText(err), 'unknown account: ghost\n');
   // user limit: b2y has b2y_anna (1 user); max_users=1 → reached
@@ -143,15 +135,12 @@ void test('add-user propagates the add-profile failure (no more masking)', async
     [bin.dnsdist]: () => ({}),
     [bin.install]: installHandler,
     [bin.openssl]: opensslSeq(),
-    [bin.pihole]: () => ({}),
     [bin.sudo]: () => ({}),
     [bin.systemctl]: () => ({}),
-    [PIHOL]: () => ({}),
   });
   ctx.runner = runner;
   ctx.dohProbe = () =>
     Promise.reject(new ExecError({ argv: ['curl'], code: 7, signal: null }));
-  ctx.piFetch = piFake().fetchFn;
   ctx.sleep = noSleep;
   const { err, io, out } = makeIo();
   // dohProbe throws → addProfile restores users.lua and throws; add-user

@@ -574,7 +574,7 @@ Uudessa toteutuksessa server/-skriptit kirjoitetaan TypeScriptiksi ja ajetaan No
 | `core/runtime/exec.ts` | ainoa tapa käynnistää ulkoisia komentoja: argv-taulukko ilman shelliä; salaisuudet menevät lapsiprosessin stdin:iin, eivät argv:iin eivätkä ympäristömuuttujiin |
 | `core/pure/validate.ts` | ainoa paikka syötteen tarkistukselle; samat säännöt kuin alkuperäisissä bash-versioissa, jotta skriptit, API ja asiakkaat eivät pääse eriytymään |
 
-`commands/users/`-, `system/`- ja `checks/`-kansioiden komentojen varsinainen logiikka on `core/`-kansioissa (`accounts/`, `users/`, `profiles/`, `dnsdist/`, `pihole/`, `system/` ja `checks/`); itse skriptitiedostot ovat niihin delegoivia kuoria.
+`commands/users/`-, `system/`- ja `checks/`-kansioiden komentojen varsinainen logiikka on `core/`-kansioissa (`accounts/`, `users/`, `profiles/`, `dnsdist/`, `system/` ja `checks/`); itse skriptitiedostot ovat niihin delegoivia kuoria.
 
 **exec.ts.** Salaisuus ei koskaan näy komentorivillä — `ps` näyttäisi sen kaikille koneen käyttäjille:
 

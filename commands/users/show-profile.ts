@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// show-profile.ts — prints one profile's install links, names and Pi-hole
-// group from core/profiles/profiles.ts getProfile (secrets — keep local).
+// show-profile.ts — prints one profile's install links and names from
+// core/profiles/profiles.ts getProfile (secrets — keep local).
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
@@ -11,11 +11,7 @@ import { resolveStoreUser } from '../../core/users/users.ts';
 
 const USAGE = 'usage: show-profile <user> <profile>';
 
-export const main = async (
-  ctx: ServerContext,
-  args: string[],
-  io: Io,
-): Promise<number> => {
+export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   const usrArg = args[0];
   if (!usrArg) {
     throw new NxdError('usage', USAGE);
@@ -27,7 +23,7 @@ export const main = async (
   if (!prof) {
     throw new NxdError('usage', USAGE);
   }
-  const d = await getProfile(ctx, usr, prof);
+  const d = getProfile(ctx, usr, prof);
   io.out.write(`name:      ${d.user}/${d.profile}\n`);
   io.out.write(`DoH URL:   https://${d.domain}${d.dohPath}\n`);
   io.out.write(`DoT name:  ${d.dotName}\n`);
@@ -35,7 +31,6 @@ export const main = async (
     `profile:   https://${d.domain}/${d.dlPath}/nxd_doh.mobileconfig\n`,
   );
   io.out.write(`ECS:       ${d.ecs}\n`);
-  io.out.write(`group:     ${d.group}\n`);
   return 0;
 };
 

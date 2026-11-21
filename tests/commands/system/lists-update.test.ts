@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import type { ServerContext } from '../../../core/runtime/context.ts';
+
 import { main } from '../../../commands/system/lists-update.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { openStore, replaceListRows } from '../../../core/store/db.ts';
@@ -19,7 +21,9 @@ const URL_A = 'https://lists.example.org/a.txt';
 const URL_B = 'https://lists.example.org/b.txt';
 const BODY = '||ads.example.com^\n||track.example.net^\n';
 
-const seedLists = (ctx: { dataDb: string }) => {
+// seeding the rows means declaring the catalog too — the run syncs the
+// store to ctx.listSources before fetching (C2-1)
+const seedLists = (ctx: ServerContext) => {
   const db = openStore(ctx.dataDb);
   try {
     replaceListRows(db, [
@@ -29,6 +33,10 @@ const seedLists = (ctx: { dataDb: string }) => {
   } finally {
     db.close();
   }
+  ctx.listSources = new Map([
+    [URL_A, 'ads'],
+    [URL_B, 'ads'],
+  ]);
 };
 
 void test('all lists ok → per-list lines, summary, exit 0', async () => {
@@ -90,18 +98,20 @@ void test('a failed list exits 1 and still prints its line', async () => {
   );
 });
 
-void test('an empty lists table errors without touching the network', async () => {
+void test('an empty catalog errors without touching the network', async () => {
   const { ctx } = fixtureCtx(); // seeded store, empty lists
+  ctx.listSources = new Map(); // the sync can only empty it further
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), 'no lists — run lists-import apply\n');
+  assert.equal(errText(err), 'no lists configured\n');
   assert.equal(outText(out), '');
 });
 
-void test('a missing store is the same empty-table error', async () => {
+void test('a missing store with an empty catalog is the same error', async () => {
   const { ctx } = fixtureCtx();
   dropStore(ctx);
+  ctx.listSources = new Map();
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), 'no lists — run lists-import apply\n');
+  assert.equal(errText(err), 'no lists configured\n');
 });

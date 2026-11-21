@@ -11,7 +11,6 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { ProfileRow } from '../store/import.ts';
 
 import { limitValue, storeLimits } from '../dnsdist/limits.ts';
-import { clientGroups } from '../pihole/db.ts';
 import { NxdError } from '../runtime/errors.ts';
 import {
   getProfileRow,
@@ -188,7 +187,6 @@ export interface UserDetails {
   accountLimit: string | undefined;
   profiles: {
     ecs: string;
-    group: string;
     profile: string;
   }[];
   user: string;
@@ -196,27 +194,15 @@ export interface UserDetails {
 }
 
 // show-user.sh's data: the resolved user's account (first acct= across
-// its profile rows), the two limits and one row per profile with the
-// Pi-hole group of the row's ECS ip ('Default' when the db returns '').
-// Strict: a failed group query throws (who-ecs got the same at step 0).
-export const getUser = async (
-  ctx: ServerContext,
-  arg: string,
-): Promise<UserDetails> => {
+// its profile rows), the two limits and one row per profile. The
+// Pi-hole group column is gone since C2-1.
+export const getUser = (ctx: ServerContext, arg: string): UserDetails => {
   const usr = requireStoreUser(ctx, arg);
   const rows = storeProfiles(ctx, usr);
   const limits = storeLimits(ctx);
   const profiles: UserDetails['profiles'] = [];
   for (const p of rows) {
-    const ecs = p.ecs;
-    // show-user.sh:18 — ${ECS%/32}: strip one trailing /32
-    const ip = ecs.endsWith('/32') ? ecs.slice(0, -3) : ecs;
-    const grp = await clientGroups(ctx, ip, { strict: true });
-    profiles.push({
-      ecs,
-      group: grp === '' ? 'Default' : grp,
-      profile: p.profile,
-    });
+    profiles.push({ ecs: p.ecs, profile: p.profile });
   }
   // show-user.sh:12 — first acct= across the rows (head -n1)
   const account = rows[0]?.acct ?? '';

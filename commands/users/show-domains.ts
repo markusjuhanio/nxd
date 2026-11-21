@@ -1,41 +1,39 @@
 #!/usr/bin/env node
-// show-domains.ts — own allow/deny domains of a profile, a user (all
-// levels) or an account (ports show-domains.sh). Arg parsing and the
-// section printing live here; the listing is core/pihole/own-domains.ts
-// listOwnDomains (core/commands split step 3).
-import type {
-  OwnTarget,
-  OwnTargetSpec,
-} from '../../core/pihole/own-domains.ts';
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
+// show-domains.ts — own allow/deny domains of a profile, a user (all
+// levels), an account or the service level (ports show-domains.sh).
+// Arg parsing and the section printing live here; the listing is
+// core/users/own-domains.ts listOwnDomains (core/commands split step 3).
+import type { OwnTarget, OwnTargetSpec } from '../../core/users/own-domains.ts';
 
+import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { NxdError } from '../../core/runtime/errors.ts';
 import {
   listOwnDomains,
   requireOwnDomain,
   resolveOwnTarget,
-} from '../../core/pihole/own-domains.ts';
-import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
-import { NxdError } from '../../core/runtime/errors.ts';
+} from '../../core/users/own-domains.ts';
 import {
   profilePairsOf,
   requireStoreUser,
   storeProfiles,
 } from '../../core/users/users.ts';
 
-const USAGE = 'usage: show-domains <user> [profile|all]  or  @<account>';
+const USAGE =
+  'usage: show-domains <user> [profile|all]  or  @<account>  or  service';
 
 // show-domains.sh:12-17 — list first, then "title · count" and the
-// indented lines. listOwnDomains is non-strict: a pihole-FTL failure
-// still prints degraded "· 0"/"  none" sections; only a spawn-level
-// error throws (ExecError → child's exit code via runMain).
-const show = async (
+// indented lines. listOwnDomains reads the store: a missing store
+// still prints degraded "· 0"/"  none" sections like the failed
+// gravity read did.
+const show = (
   ctx: ServerContext,
   io: Io,
   title: string,
   target: OwnTarget,
-): Promise<void> => {
-  const lines = await listOwnDomains(ctx, target);
+): void => {
+  const lines = listOwnDomains(ctx, target);
   io.out.write(`${title} · ${lines.length}\n`);
   if (lines.length > 0) {
     io.out.write(`${lines.map((l) => `  ${l}`).join('\n')}\n`);
@@ -44,11 +42,13 @@ const show = async (
   }
 };
 
-export const main = async (
-  ctx: ServerContext,
-  args: string[],
-  io: Io,
-): Promise<number> => {
+export const main = (ctx: ServerContext, args: string[], io: Io): number => {
+  // the literal service level — a global rules section, no user lookup
+  if (args.length === 1 && args[0] === 'service') {
+    const t = resolveOwnTarget(ctx, { service: true });
+    show(ctx, io, `own domains · ${t.label}`, t);
+    return 0;
+  }
   // show-domains.sh:19-31 — a single non-@ argument shows every level
   if (args.length === 1 && !args[0].startsWith('@')) {
     const usr = requireStoreUser(ctx, args[0]);
@@ -57,7 +57,7 @@ export const main = async (
     const acct = rows[0]?.acct ?? '';
     io.out.write(`own domains · ${usr}\n`);
     const base = { acct: '', label: '', prof: '', usr };
-    await show(ctx, io, 'user (all profiles)', {
+    show(ctx, io, 'user (all profiles)', {
       ...base,
       level: 'user',
     });
@@ -65,13 +65,13 @@ export const main = async (
     // values dropped like the old luaFields grep (profilePairsOf)
     const profs = profilePairsOf(rows).map(([, p]) => p);
     for (const prof of profs) {
-      await show(ctx, io, `profile ${prof}`, {
+      show(ctx, io, `profile ${prof}`, {
         ...base,
         level: 'profile',
         prof,
       });
     }
-    await show(ctx, io, `account @${acct}`, {
+    show(ctx, io, `account @${acct}`, {
       ...base,
       acct,
       level: 'account',
@@ -101,7 +101,7 @@ export const main = async (
   if (rest.length > 1 || domain !== null) {
     throw new NxdError('usage', USAGE);
   }
-  await show(ctx, io, `own domains · ${t.label}`, t);
+  show(ctx, io, `own domains · ${t.label}`, t);
   return 0;
 };
 

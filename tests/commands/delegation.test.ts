@@ -3,7 +3,8 @@
 // wrapper can never drift from the logic it delegates to. who-ecs.ts left
 // the list at core/commands step 0, the six read commands at step 1, the
 // eleven write commands at step 2 (real mains calling typed core
-// functions), the five own-domain/Pi-hole commands at step 3, the three
+// functions), the five own-domain/Pi-hole commands at step 3 (four
+// survived C2-1 — sync-pihole-clients went), the three
 // account commands at step 4, the seven checks/ commands at step 5a,
 // backup-infra/backup-disk/restore-test at step 5b-1,
 // build-public-page/public-page/public-stats/commands at step 5b-2,
