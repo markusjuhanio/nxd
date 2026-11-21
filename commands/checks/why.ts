@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // why.ts — explains a profile's answer for a domain; getWhy collects,
-// this prints the rows (why.sh:65-74) verbatim.
+// this prints the rows. `categories`/`lists` are the bundle's
+// blocklist categories (roadmap 2b A5), `reason` its decision.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
@@ -29,13 +30,10 @@ export const main = async (
     io.out.write(`  ${padRight(label, 10)} · ${value}\n`);
   };
   io.out.write(`why ${d.usr}/${d.prof} ${d.dom}\n`);
-  row('group', d.gnames);
+  row('categories', d.categories);
   row('own allow', d.ownAllow);
   row('own deny', d.ownDeny);
   row('lists', d.lists);
-  if (d.listAllow !== '-') {
-    row('list allow', d.listAllow);
-  }
   row('safesearch', d.safesearch);
   row('answer', d.answer);
   row('reason', d.reason);

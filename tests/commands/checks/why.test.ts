@@ -1,101 +1,29 @@
-// Tests for commands/checks/why.ts — output/exit through runMain;
-// getWhy's typed data is in tests/core/checks/why.test.ts.
+// Tests for commands/checks/why.ts — output/exit through runMain on
+// the cdb bundle fixtures (getWhy's typed data is in
+// tests/core/checks/why.test.ts). No Pi-hole handlers at all.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { PiFetch, PiResponse } from '../../../core/pihole/api.ts';
-import type { SpawnHandler } from '../../helpers.ts';
-
 import { main } from '../../../commands/checks/why.ts';
+import { categoryMask } from '../../../core/cdb/records.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
+  blkEntry,
   digHandler,
   errText,
   fixtureCtx,
   makeIo,
   makeRunner,
   outText,
+  ownRows,
+  seedBundle,
 } from '../../helpers.ts';
 
-// why.sh:26-28 — the two group queries share the pihole-FTL argv; the SQL
-// tail tells them apart (cg.group_id rows vs the group_concat name).
-const whyPihole =
-  (gids: string, gnames: string): SpawnHandler =>
-  (argv) => {
-    const sql = argv.at(-1) ?? '';
-    // group_concat first: the gid query's join also contains cg.group_id
-    if (sql.includes('group_concat')) {
-      return { stdout: `${gnames}\n` };
-    }
-    if (sql.includes('cg.group_id')) {
-      return { stdout: `${gids}\n` };
-    }
-    return { stdout: '' };
-  };
+const ADS = categoryMask(['ads']);
 
-// why.sh:31-45 — /auth login, /search/<dom> payload, /auth DELETE.
-const whyPi = (search: unknown): PiFetch => {
-  const piRes = (data: unknown): PiResponse => ({
-    json: () => Promise.resolve(data),
-    ok: true,
-    status: 200,
-  });
-  return (url, init) => {
-    if (url.endsWith('/auth') && init?.method === 'POST') {
-      return Promise.resolve(piRes({ session: { sid: 's1' } }));
-    }
-    if (url.includes('/search/')) {
-      return Promise.resolve(piRes(search));
-    }
-    return Promise.resolve(piRes({}));
-  };
-};
-
-const WHY_SEARCH = {
-  search: {
-    domains: [
-      {
-        domain: 'doubleclick.net',
-        enabled: true,
-        groups: [1],
-        kind: 'exact',
-        type: 'deny',
-      },
-      {
-        domain: 'allow.example',
-        enabled: true,
-        groups: [9],
-        kind: 'exact',
-        type: 'allow',
-      },
-      {
-        domain: 'off.example',
-        enabled: false,
-        groups: [1],
-        kind: 'exact',
-        type: 'deny',
-      },
-    ],
-    gravity: [
-      {
-        address: 'https://bl.example/list.txt',
-        enabled: true,
-        groups: [1],
-        type: 'block',
-      },
-      {
-        address: 'https://al.example/x',
-        enabled: true,
-        groups: [1],
-        type: 'allow',
-      },
-    ],
-  },
-};
-
-// %-10s label rows like why.sh:65-74
+// %-10s label rows like the other checks commands
 const wrow = (label: string, value: string): string =>
   `  ${label.padEnd(10)} · ${value}\n`;
 
@@ -133,42 +61,58 @@ void test('why usage and validation errors', async () => {
   assert.equal(outText(r4.out), '');
 });
 
-void test('why bad ECS address', async () => {
-  const { ctx } = fixtureCtx({
-    // canonical row so fixtureCtx parses it into the store (b3-2)
-    usersLua:
-      'return {\n  { user="a1x_liisa", profile="default", dl="d", path="/p", sni="s", ecs="not-an-ip", acct="a1x" },\n}\n',
-  });
-  const { err, io } = makeIo();
+void test('why missing bundle and missing record', async () => {
+  const { ctx } = fixtureCtx();
+  ctx.runner = makeRunner({ [bin.dig]: digHandler({}) }).runner;
+  // no bundle seeded → the users.cdb read reports not-found
+  const r1 = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['a1x_liisa', 'default', 'example.com'], io),
+    await runMain(main, ctx, ['a1x_liisa', 'default', 'example.com'], r1.io),
     1,
   );
-  assert.equal(errText(err), 'bad ECS address for a1x_liisa/default\n');
+  assert.match(errText(r1.err), /bundle file missing: .*users\.cdb/);
+  // an empty users.cdb → the profile's record is missing
+  seedBundle(ctx, { users: [] });
+  const r2 = makeIo();
+  assert.equal(
+    await runMain(main, ctx, ['a1x_liisa', 'default', 'example.com'], r2.io),
+    1,
+  );
+  assert.equal(
+    errText(r2.err),
+    'profile not in users.cdb: a1x_liisa/default\n',
+  );
 });
 
 void test('why blocked answer with own deny + lists', async () => {
   const { ctx } = fixtureCtx();
-  const { runner } = makeRunner({
-    [bin.dig]: digHandler({ 'example.com A': '0.0.0.0\n' }),
-    [bin.piholeFtl]: whyPihole('1', 'Family'),
-  });
-  ctx.runner = runner;
-  ctx.piFetch = whyPi(WHY_SEARCH);
+  ownRows(ctx, [
+    {
+      action: 'deny',
+      comment: '',
+      kind: 'exact',
+      level: 'profile',
+      name: 'doubleclick.net',
+      target: 'a1x_liisa/default',
+    },
+  ]);
+  seedBundle(ctx, { blocklist: [blkEntry('doubleclick.net', ADS)] });
+  ctx.runner = makeRunner({
+    [bin.dig]: digHandler({ 'doubleclick.net A': '0.0.0.0\n' }),
+  }).runner;
   const { err, io, out } = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['a1x_liisa', 'default', 'example.com'], io),
+    await runMain(main, ctx, ['a1x_liisa', 'default', 'doubleclick.net'], io),
     0,
   );
   assert.equal(errText(err), '');
   assert.equal(
     outText(out),
-    'why a1x_liisa/default example.com\n' +
-      wrow('group', 'Family') +
+    'why a1x_liisa/default doubleclick.net\n' +
+      wrow('categories', 'ads, threat') +
       wrow('own allow', '-') +
-      wrow('own deny', 'exact doubleclick.net') +
-      wrow('lists', 'list.txt') +
-      wrow('list allow', 'x') +
+      wrow('own deny', 'doubleclick.net') +
+      wrow('lists', 'ads') +
       wrow('safesearch', '-') +
       wrow('answer', '0.0.0.0 (blocked)') +
       wrow('reason', 'own deny rule'),
@@ -179,15 +123,13 @@ void test('why kids SafeSearch answer', async () => {
   const { ctx } = fixtureCtx({
     safesearchLua: 'return { ips = { "146.75.32.157", "216.58.214.174" } }\n',
   });
-  const { runner } = makeRunner({
-    [bin.dig]: digHandler({ 'example.com A': '146.75.32.157\n' }),
-    [bin.piholeFtl]: whyPihole('1', 'Family'),
-  });
-  ctx.runner = runner;
-  ctx.piFetch = whyPi(WHY_SEARCH);
+  seedBundle(ctx);
+  ctx.runner = makeRunner({
+    [bin.dig]: digHandler({ 'www.google.com A': '146.75.32.157\n' }),
+  }).runner;
   const { io, out } = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['a1x_liisa', 'kids', 'example.com'], io),
+    await runMain(main, ctx, ['a1x_liisa', 'kids', 'www.google.com'], io),
     0,
   );
   const text = outText(out);
@@ -196,33 +138,22 @@ void test('why kids SafeSearch answer', async () => {
   assert.ok(text.includes(wrow('reason', 'SafeSearch')));
 });
 
-void test('why no answer and API login failure', async () => {
+void test('why no answer', async () => {
   const { ctx } = fixtureCtx();
-  const { runner } = makeRunner({
+  seedBundle(ctx);
+  ctx.runner = makeRunner({
     [bin.dig]: digHandler({ 'example.com A': '' }),
-    [bin.piholeFtl]: whyPihole('', ''), // no client row → Default group
-  });
-  ctx.runner = runner;
-  ctx.piFetch = whyPi(WHY_SEARCH);
+  }).runner;
   const { io, out } = makeIo();
   assert.equal(
     await runMain(main, ctx, ['a1x_liisa', 'default', 'example.com'], io),
     0,
   );
   const text = outText(out);
-  assert.ok(text.includes(wrow('group', 'Default')));
+  assert.ok(text.includes(wrow('categories', 'ads, threat')));
+  assert.ok(text.includes(wrow('lists', '-')));
   assert.ok(text.includes(wrow('answer', 'no answer')));
   assert.ok(
     text.includes('no address (name does not exist, or the query failed)'),
   );
-
-  // /auth returns no sid → 'Pi-hole API login failed' propagates like set -e
-  ctx.piFetch = () =>
-    Promise.resolve({ json: () => Promise.resolve({}), ok: true, status: 200 });
-  const r2 = makeIo();
-  assert.equal(
-    await runMain(main, ctx, ['a1x_liisa', 'default', 'example.com'], r2.io),
-    1,
-  );
-  assert.match(errText(r2.err), /Pi-hole API login failed/);
 });

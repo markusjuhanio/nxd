@@ -68,6 +68,8 @@ CHECKS
    queries per account and profile (default today)
  why <user> <profile> <domain>
    why a domain is blocked or allowed
+ inspect <user> [profile]
+   the user's users.cdb record dnsdist enforces
  debug-user <user> [minutes|off]
    log the user's queries to RAM (default 15, max 60 min)
  debug-log <user>

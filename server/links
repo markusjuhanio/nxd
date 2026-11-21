@@ -18,6 +18,7 @@
 /usr/local/bin/del-user|/opt/nxd/commands/users/del-user.ts
 /usr/local/bin/details|/opt/nxd/commands/checks/check-details.ts
 /usr/local/bin/file-check|/opt/nxd/commands/system/file-check.ts
+/usr/local/bin/inspect|/opt/nxd/commands/checks/inspect.ts
 /usr/local/bin/lists-import|/opt/nxd/commands/system/lists-import.ts
 /usr/local/bin/lists-update|/opt/nxd/commands/system/lists-update.ts
 /usr/local/bin/live|/opt/nxd/commands/system/live.ts

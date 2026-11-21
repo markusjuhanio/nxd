@@ -29,20 +29,31 @@ import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PassThrough, Readable } from 'node:stream';
 
+import type { CdbEntry } from '../core/cdb/write.ts';
 import type { PiFetch, PiFetchInit, PiResponse } from '../core/pihole/api.ts';
 import type { Io } from '../core/runtime/cli.ts';
 import type { ServerContext } from '../core/runtime/context.ts';
 import type { Runner, SpawnedChild } from '../core/runtime/exec.ts';
+import type { OwnDomainRow } from '../core/store/db.ts';
 import type { StoreRows } from '../core/store/import.ts';
 
+import { wireName } from '../core/cdb/names.ts';
+import { encodeBlockValue } from '../core/cdb/records.ts';
+import { writeCdb } from '../core/cdb/write.ts';
 import { bin } from '../core/runtime/bin.ts';
-import { openStore, replaceStoreRows, STORE_SCHEMA } from '../core/store/db.ts';
+import {
+  insertOwnDomainRow,
+  openStore,
+  replaceStoreRows,
+  STORE_SCHEMA,
+} from '../core/store/db.ts';
 import {
   parseAccountRows,
   parseDebugRows,
   parseLimitRows,
   parseProfileRows,
 } from '../core/store/import.ts';
+import { usersCdbEntries } from '../core/users/users-cdb.ts';
 
 export class FakeChild extends EventEmitter {
   exit(code: number | null, signal: NodeJS.Signals | null = null): void {
@@ -782,6 +793,50 @@ export const seedStore = (ctx: ServerContext, rows?: StoreRows): void => {
 export const dropStore = (ctx: ServerContext): void => {
   for (const suffix of ['', '-shm', '-wal']) {
     rmSync(`${ctx.dataDb}${suffix}`, { force: true });
+  }
+};
+
+// Writes real cdb images into <bundleDir>/current — the same bytes
+// publishBundle installs (a plain dir; readers don't need the `current`
+// symlink). users.cdb defaults to the store's own usersCdbEntries
+// output — the generator path, so fixtures can never disagree with
+// what dnsdist will read; pass entries to hand-build either file.
+export const seedBundle = (
+  ctx: ServerContext,
+  opts: { blocklist?: CdbEntry[]; users?: CdbEntry[] } = {},
+): void => {
+  const dir = join(ctx.bundleDir, 'current');
+  mkdirSync(dir, { recursive: true });
+  let users = opts.users;
+  if (users === undefined) {
+    const db = openStore(ctx.dataDb);
+    try {
+      users = usersCdbEntries(db).entries;
+    } finally {
+      db.close();
+    }
+  }
+  writeCdb(join(dir, 'users.cdb'), users);
+  writeCdb(join(dir, 'blocklist.cdb'), opts.blocklist ?? []);
+};
+
+// Blocklist fixture entry in the shape seedBundle's blocklist option
+// takes: wire-format key + the two-byte exact/below category mask.
+export const blkEntry = (name: string, exact: number, below = 0): CdbEntry => ({
+  key: wireName(name),
+  value: encodeBlockValue(exact, below),
+});
+
+// Inserts own-domain rows straight into the store — the CLI writers go
+// through writeStore, tests seed the table directly.
+export const ownRows = (ctx: ServerContext, rows: OwnDomainRow[]): void => {
+  const db = openStore(ctx.dataDb);
+  try {
+    for (const r of rows) {
+      insertOwnDomainRow(db, r);
+    }
+  } finally {
+    db.close();
   }
 };
 

@@ -1,6 +1,6 @@
 # nxd.fi DNS – valvonta ja vianetsintä
 
-`check`-varoitukset, `why`, debug-tila ja ohjeet, kun jokin osa kaatuu. Epäilty murto: `04-incident.md`.
+`check`-varoitukset, `why`, `inspect`, debug-tila ja ohjeet, kun jokin osa kaatuu. Epäilty murto: `04-incident.md`.
 
 Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), `03-troubleshooting.md` (vianetsintä), `04-incident.md` (epäilty murto), `05-recovery.md` (varmuuskopiot ja siirto), `06-technologies.md` (tekniikat).
 
@@ -17,27 +17,29 @@ IP-osoitteiden perässä on tunniste käänteisestä DNS-hausta (`home`, operaat
 
 ## Miksi nimi estettiin (`why`)
 
-Kun profiilin käyttäjä kertoo, että sivu tai sovellus ei toimi, `why <user> <profile> <domain>` kertoo kerroksittain, mistä profiilin vastaus tulee. Koska Pi-hole ei tallenna kyselyjä, komento ei katso historiaa vaan kysyy asian nyt:
+Kun profiilin käyttäjä kertoo, että sivu tai sovellus ei toimi, `why <user> <profile> <domain>` kertoo kerroksittain, mistä profiilin vastaus tulee. Koska Pi-hole ei tallenna kyselyjä, komento ei katso historiaa vaan kysyy asian nyt. Suurin osa riveistä (`categories`, `own allow`, `own deny`, `lists`, `reason`) luetaan CDB-bundleista — `users.cdb` ja `blocklist.cdb` samasta `/var/lib/nxd/bundle/current/` -hakemistosta, jonka dnsdist tulee lukemaan — eikä enää Pi-holelta:
 
-- **group:** profiilin Pi-hole-ryhmät (`gravity.db`, kuten `show-profile`).
-- **own allow / own deny:** omat sallinnat ja estot (tarkka nimi tai regex), jotka osuvat nimeen ja kuuluvat profiilin ryhmiin. Tieto tulee Pi-holen API-hausta (`/api/search/<domain>`), joka tunnistaa myös alinimet ja regex-säännöt.
-- **lists:** estolistat, jotka sisältävät nimen tai sen ylemmän domainin (adblock-muoto `||esimerkki.fi^`) ja kuuluvat profiilin ryhmiin. Näkyy kaksi ensimmäistä ja lukumäärä.
+- **categories:** profiilin estolistakategoriat (esim. `ads, threat`).
+- **own allow / own deny:** omat säännöt, jotka osuvat nimeen — tarkka nimi tai `*.nimi` (nimi ja sen alidomainit).
+- **lists:** estolistojen kategoriat, jotka sisältävät nimen tai sen ylemmän domainin ja kuuluvat profiilin kategorioihin.
 - **safesearch:** kids-profiilissa, vastasiko dnsdist hakukoneen SafeSearch-osoitteella.
 - **answer:** todellinen vastaus koko ketjun läpi profiilin DoT-nimellä (Caddy → dnsdist → Pi-hole), joten rajat ja SafeSearch ovat mukana. Kysely näkyy profiilin päiväsummissa.
-- **reason:** päätelmä Pi-holen järjestyksessä: oma esto, estolista, sallintasääntö tai ei sääntöä.
+- **reason:** bundle-päätös: oma sallinta → oma esto → estolista → ei sääntöä, tai `SafeSearch`/`no address`. Koska Pi-hole vielä vastaa käytännössä, `answer` ja `reason` voivat olla ristiriidassa — se on siirtymävaiheen odotettu tila, kunnes dnsdist alkaa estää.
 
 Esimerkki:
 
 ```
 why nxd_markus/default ib.adnxs.com
-  group      · Default
+  categories · ads, threat
   own allow  · -
   own deny   · -
-  lists      · popupads.txt, big.oisd.nl (+1)
+  lists      · ads
   safesearch · -
   answer     · 0.0.0.0 (blocked)
   reason     · blocklist
 ```
+
+`inspect <user> [profile]` näyttää käyttäjän `users.cdb`-tietueet — kategoriat, omat säännöt, tilin, qps-rajat, debug-ajan, tilastolipun ja profiilin numeron, eli sen, mitä dnsdist tulee lukemaan. Ilman profiilia komento näyttää kaikki käyttäjän profiilit, profiilin nimellä vain sen. Jos profiilille ei ole tietuetta, riville tulee `record · missing`: bundle ja tietokanta ovat eriytyneet, ja `sudo bundle-build` generoi uuden version.
 
 Jos sivu ei toimi mutta syyllistä nimeä ei tiedetä, `why` ei auta: silloin tarvitaan debug-tila.
 

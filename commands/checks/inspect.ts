@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+// inspect.ts — prints one user's users.cdb records: the per-profile
+// data dnsdist will enforce (roadmap 2b A5). getInspect collects, this
+// renders the blocks; secrets (DoH paths, DoT names) are never shown.
+import type { UserRecord } from '../../core/cdb/records.ts';
+import type { Io } from '../../core/runtime/cli.ts';
+import type { ServerContext } from '../../core/runtime/context.ts';
+
+import { maskCategories } from '../../core/cdb/records.ts';
+import { getInspect } from '../../core/checks/inspect.ts';
+import { localHm, padRight, qpsText } from '../../core/pure/format.ts';
+import { ownDomainShown } from '../../core/pure/validate.ts';
+import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+
+const USAGE = 'usage: inspect <user> [profile]';
+
+const catsText = (mask: number): string => {
+  const cats = maskCategories(mask);
+  return cats.length === 0 ? '-' : cats.join(', ');
+};
+
+const qps = (n: number): string => qpsText(n === 0 ? undefined : String(n));
+
+const profileBlock = (
+  io: Io,
+  rec: UserRecord,
+  row: (l: string, v: string) => void,
+): void => {
+  row('categories', catsText(rec.categories));
+  row('own rules', String(rec.ownRules.length));
+  for (const r of rec.ownRules) {
+    io.out.write(
+      `    ${r.action} ${ownDomainShown(r.below ? 'regex' : 'exact', r.name)}\n`,
+    );
+  }
+  row('account', rec.acct);
+  row(
+    'limits',
+    `user ${qps(rec.userLimit)} · account ${qps(rec.accountLimit)}`,
+  );
+  row(
+    'debug',
+    rec.debugUntil === 0 ? 'off' : `until ${localHm(rec.debugUntil * 1000)}`,
+  );
+  row('stats', rec.statsOff ? 'off' : 'on');
+  row('profile no', rec.profileNo === 0 ? '-' : String(rec.profileNo));
+};
+
+export const main = (ctx: ServerContext, args: string[], io: Io): number => {
+  // ${1:?} style: user required, profile optional but non-empty when given
+  if (args.length < 1 || args.length > 2 || args[0] === '' || args[1] === '') {
+    io.err.write(`${USAGE}\n`);
+    return 1;
+  }
+  const d = getInspect(ctx, { profile: args[1], user: args[0] });
+  const row = (label: string, value: string) => {
+    io.out.write(`  ${padRight(label, 10)} · ${value}\n`);
+  };
+  io.out.write(`inspect ${d.user}\n`);
+  for (const p of d.profiles) {
+    io.out.write(`\n${p.profile}\n`);
+    if (p.record === null) {
+      row('record', 'missing');
+      continue;
+    }
+    profileBlock(io, p.record, row);
+  }
+  return 0;
+};
+
+if (isMainModule(import.meta.url)) {
+  await runEntry({ main, needsRoot: true });
+}

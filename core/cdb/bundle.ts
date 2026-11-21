@@ -8,8 +8,9 @@
 // to v<n>, and `current` flips via a temp symlink rename. Unchanged
 // inputs produce no version; a changed file takes the unchanged
 // siblings with it as hard links; only the newest three versions are
-// kept. Nothing reads the bundle yet — A5's why/inspect and the
-// dnsdist stage consume it; Pi-hole still does all blocking.
+// kept. A5's why/inspect read the live files through currentCdb; the
+// dnsdist stage consumes the bundle next; Pi-hole still does all
+// blocking.
 import { createHash, randomBytes } from 'node:crypto';
 import {
   existsSync,
@@ -25,6 +26,7 @@ import {
 import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
+import type { CdbImage } from './read.ts';
 import type { CdbEntry } from './write.ts';
 
 import { bin } from '../runtime/bin.ts';
@@ -275,4 +277,20 @@ export const publishBundle = async (
     throw err;
   }
   return { status: 'published', version };
+};
+
+// The read side (roadmap 2b A5): open the live <name> under `current`
+// for the why/inspect commands and the stage-C dnsdist lookups. A
+// missing file or a dangling `current` is 'not-found' — the bundle
+// was never published or was removed; a corrupt image still throws
+// openCdb's 'invalid'.
+export const currentCdb = (ctx: ServerContext, name: string): CdbImage => {
+  const path = join(ctx.bundleDir, CURRENT, name);
+  let image: Buffer;
+  try {
+    image = readFileSync(path);
+  } catch {
+    throw new NxdError('not-found', `bundle file missing: ${path}`);
+  }
+  return openCdb(image);
 };

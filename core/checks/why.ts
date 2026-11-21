@@ -1,42 +1,24 @@
-// why.ts — explains a profile's answer for a domain (ports why.sh;
-// set -e): own rules and blocklists from the Pi-hole API (only the
-// profile's groups), SafeSearch, and the live answer through Caddy and
-// dnsdist (DoT). getWhy returns the typed answer; the command prints the
-// rows (why.sh:65-74) verbatim.
+// why.ts — explains a profile's answer for a domain: the profile's
+// users.cdb record and the blocklist.cdb decision (the same files
+// dnsdist will read — roadmap 2b A5), SafeSearch, and the live answer
+// through Caddy and dnsdist (DoT). getWhy returns the typed answer;
+// the command prints the rows. Pi-hole still does the blocking, so a
+// disagreement between `answer` (live) and `reason` (the bundle's
+// decision) is the stage-C drift signal, not an error.
 import type { ServerContext } from '../runtime/context.ts';
 
-import { piApi } from '../pihole/api.ts';
-import { piholeQuery } from '../pihole/db.ts';
-import { validDomain, validName } from '../pure/validate.ts';
+import { currentCdb } from '../cdb/bundle.ts';
+import { domainDecision, userRecordFor } from '../cdb/decide.ts';
+import { maskCategories } from '../cdb/records.ts';
+import { ownDomainShown, validDomain, validName } from '../pure/validate.ts';
 import { bin } from '../runtime/bin.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { resolveStoreUser, storeProfileRow } from '../users/users.ts';
 
-// The search payload why.sh:38 fetches — only the two arrays the four
-// pick() selects read (everything else ignored).
-interface SearchResult {
-  search?: {
-    domains?: {
-      domain?: unknown;
-      enabled?: unknown;
-      groups?: unknown;
-      kind?: unknown;
-      type?: unknown;
-    }[];
-    gravity?: {
-      address?: unknown;
-      enabled?: unknown;
-      groups?: unknown;
-      type?: unknown;
-    }[];
-  };
-}
-
-// why.sh:39-41 — jq select + the awk collector: first 2 joined ", ",
-// " (+N-2)" past that, "-" when empty. awk NF skips blank/whitespace-only
-// records.
+// why.sh:39-41 — first 2 joined ", ", " (+N-2)" past that, "-" when
+// empty. awk NF skips blank/whitespace-only records.
 const pick = (items: string[]): string => {
   const kept = items.filter((i) => i.trim() !== '');
   if (kept.length === 0) {
@@ -46,54 +28,13 @@ const pick = (items: string[]): string => {
   return kept.length > 2 ? `${s} (+${kept.length - 2})` : s;
 };
 
-// jq truthiness: only false and null are falsy (0 and "" are truthy).
-const jqTruthy = (v: unknown): boolean => {
-  return v !== false && v !== null && v !== undefined;
-};
-
-const hasGroup = (groups: unknown, gids: ReadonlySet<number>): boolean => {
-  return Array.isArray(groups) && groups.some((g) => gids.has(g as number));
-};
-
-// jq "\(...)" interpolation of a JSON value: strings verbatim, null →
-// 'null', objects → their JSON text.
-const jtext = (v: unknown): string => {
-  if (v === null || v === undefined) {
-    return 'null';
-  }
-  if (typeof v === 'object') {
-    return JSON.stringify(v);
-  }
-  if (typeof v === 'string') {
-    return v;
-  }
-  if (
-    typeof v === 'number' ||
-    typeof v === 'boolean' ||
-    typeof v === 'bigint'
-  ) {
-    return String(v);
-  }
-  return 'null'; // symbol/function cannot arrive via JSON
-};
-
-// why.sh:44-45 — gravity address basename: strip the scheme, split on
-// '/', last element when the split produced more than one. jq sub()
-// needs a string — a non-string address selects nothing like a '' pick.
-const addressBase = (address: unknown): string => {
-  const a = (typeof address === 'string' ? address : '').replace(
-    /^[a-z]+:\/\//,
-    '',
-  );
-  const parts = a.split('/');
-  return parts.length > 1 ? parts[parts.length - 1] : parts[0];
-};
+const catsText = (cats: readonly string[]): string =>
+  cats.length === 0 ? '-' : cats.join(', ');
 
 export interface WhyData {
   answer: string;
+  categories: string;
   dom: string;
-  gnames: string;
-  listAllow: string;
   lists: string;
   ownAllow: string;
   ownDeny: string;
@@ -126,86 +67,26 @@ export const getWhy = async (
   if (row === null) {
     throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
   }
-  // why.sh:21-22 — ecs minus the /32 suffix must be a bare IPv4
-  const ecs = row.ecs;
-  const ip = ecs.replace(/\/32$/, '');
-  const sni = row.sni;
-  if (!/^[0-9.]+$/.test(ip)) {
-    throw new NxdError('invalid', `bad ECS address for ${usr}/${prof}`);
-  }
 
-  // why.sh:26-28 — the profile's Pi-hole groups (no client row → Default)
-  const gidRows = await piholeQuery(
-    ctx,
-    `select cg.group_id from client c join client_by_group cg on cg.client_id=c.id where c.ip='${ip}';`,
-    { strict: true },
-  );
-  let gids = gidRows === '' ? '' : gidRows.split('\n').join(','); // paste -sd,
-  let gnames = await piholeQuery(
-    ctx,
-    `select group_concat(g.name, ', ') from client c join client_by_group cg on cg.client_id=c.id join "group" g on g.id=cg.group_id where c.ip='${ip}';`,
-    { strict: true },
-  );
-  if (gids === '') {
-    gids = '0';
-    gnames = 'Default';
+  // A5 — the bundle's view: the profile's users.cdb record (own rules
+  // already merged per profile) and the blocklist.cdb decision dnsdist
+  // will compute. A profile row with no record is drift — loud, never
+  // degraded to a guess.
+  const rec = userRecordFor(currentCdb(ctx, 'users.cdb'), row);
+  if (rec === null) {
+    throw new NxdError('not-found', `profile not in users.cdb: ${usr}/${prof}`);
   }
-  const gidSet = new Set(gids.split(',').map(Number));
-
-  // why.sh:31-45 — own rules + blocklists matching the domain, limited
-  // to the profile's groups; the API session closes like the EXIT trap.
-  const api = piApi(ctx, ctx.piFetch ?? fetch);
-  let search: SearchResult | null;
-  try {
-    search = (await api.search(dom)) as SearchResult | null;
-  } finally {
-    await api.close();
-  }
-  const domains = search?.search?.domains ?? [];
-  const gravity = search?.search?.gravity ?? [];
-  const ownAllow = pick(
-    domains
-      .filter(
-        (d) =>
-          jqTruthy(d.enabled) &&
-          d.type === 'allow' &&
-          hasGroup(d.groups, gidSet),
-      )
-      .map((d) => `${jtext(d.kind)} ${jtext(d.domain)}`),
-  );
-  const ownDeny = pick(
-    domains
-      .filter(
-        (d) =>
-          jqTruthy(d.enabled) &&
-          d.type === 'deny' &&
-          hasGroup(d.groups, gidSet),
-      )
-      .map((d) => `${jtext(d.kind)} ${jtext(d.domain)}`),
-  );
-  const lists = pick(
-    gravity
-      .filter(
-        (g) =>
-          jqTruthy(g.enabled) &&
-          g.type === 'block' &&
-          hasGroup(g.groups, gidSet),
-      )
-      .map((g) => addressBase(g.address)),
-  );
-  const listAllow = pick(
-    gravity
-      .filter(
-        (g) =>
-          jqTruthy(g.enabled) &&
-          g.type === 'allow' &&
-          hasGroup(g.groups, gidSet),
-      )
-      .map((g) => addressBase(g.address)),
-  );
+  const decision = domainDecision(rec, currentCdb(ctx, 'blocklist.cdb'), dom);
+  const categories = catsText(maskCategories(rec.categories));
+  const lists = catsText(decision.matchedCategories);
+  const shown = (r: { below: boolean; name: string }): string =>
+    ownDomainShown(r.below ? 'regex' : 'exact', r.name);
+  const ownAllow = pick(decision.ownAllow.map(shown));
+  const ownDeny = pick(decision.ownDeny.map(shown));
 
   // why.sh:48 — the live DoT answer with the profile's sni (counts as one
   // query in the profile's stats)
+  const sni = row.sni;
   let live: string;
   try {
     const r = await run(
@@ -244,7 +125,11 @@ export const getWhy = async (
     }
   }
 
-  // why.sh:52-63 — the answer/reason decision tree verbatim
+  // why.sh:52-63 — answer stays the live result; reason states the
+  // bundle's decision (allow → deny → blocklist → allowed), so a
+  // bundle/live disagreement shows as answer and reason contradicting
+  // each other. SafeSearch still wins for kids: dnsdist answers before
+  // any blocking.
   let answer: string;
   let reason: string;
   if (live === '') {
@@ -253,28 +138,23 @@ export const getWhy = async (
   } else if (ss !== '-') {
     answer = live;
     reason = 'SafeSearch';
-  } else if (live === '0.0.0.0') {
-    answer = '0.0.0.0 (blocked)';
-    if (ownDeny !== '-') {
+  } else {
+    answer = live === '0.0.0.0' ? '0.0.0.0 (blocked)' : live;
+    if (ownAllow !== '-') {
+      reason = 'own allow rule';
+    } else if (ownDeny !== '-') {
       reason = 'own deny rule';
     } else if (lists !== '-') {
       reason = 'blocklist';
     } else {
-      reason = 'blocked, cause not found in Pi-hole';
+      reason = 'allowed (no rule matches)';
     }
-  } else {
-    answer = live;
-    reason =
-      ownAllow !== '-' || listAllow !== '-'
-        ? 'allowed by an allow rule'
-        : 'allowed (no rule matches)';
   }
 
   return {
     answer,
+    categories,
     dom,
-    gnames,
-    listAllow,
     lists,
     ownAllow,
     ownDeny,

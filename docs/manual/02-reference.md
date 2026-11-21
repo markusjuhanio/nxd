@@ -218,7 +218,7 @@ Malli on kolmitasoinen: **account → käyttäjä → profiili**. Suodatus ja tu
 | Käyttäjä | henkilö accountin alla; nopeusraja per profiili (oletus 50 qps) | `<account>_<nimi>`, esim. `a3f9c1_liisa` | `users`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (nopeusraja `limits`-taulussa; `data/users.lua` ja `data/limits.lua` generoidaan) |
 | Profiili | yksi suodatusasetus: `default`, `ads`, `security`, `kids` tai `none` (vain erikseen) | käyttäjä + profiilin nimi | `profiles`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (`data/users.lua` generoidaan) |
 
-Tietokanta `/var/lib/nxd/data.sqlite` (vain root) on ainoa auktoriteetti. Jokainen muutos on yksi transaktio: se kirjaa rivin ylläpitolokiin `data.log` ja generoi dnsdistin lukemat `.lua`-tiedostot (`users.lua`, `limits.lua`, `debug.lua`) uudelleen — komennot eivät koskaan kirjoita niitä suoraan (omat domainit `own_domains`-taulussa ovat poikkeus: ne eivät generoi `.lua`-tiedostoa, Pi-hole estää edelleen). `check` varoittaa (`lua-drift`), jos jokin tiedosto eroaa tietokannasta, ja `sudo data-import republish` kirjoittaa ne uudelleen. `data-import` rakentaa tietokannan `.lua`-tiedostoista, tilit lukuun ottamatta — ne ovat vain tietokannassa; omat domainitkaan eivät tule `.lua`-tiedostoista, vaan niiden lähde on `gravity.db` (`own-domains-import`). Estolistojen kirjaus (`lists`-taulu: url, kategoria, latausaika, nimimäärä, virhe) täydennetään `lists-import`-komennolla `gravity.db`:n adlist-osoitteista ja `lists-update` ylläpitää sen lataustilaa; se ei generoi `.lua`-tiedostoja. Samasta datasta rakennetaan lisäksi CDB-tiedostot versioituun pakettiin `/var/lib/nxd/bundle/` (roadmap 2b A4): `blocklist.cdb` (nimi → luokkapeite) jokaisen `lists-update`-ajon jälkeen ja `users.cdb` (profiilin binäärimuotoinen asetustietue, avaimena DoH-polku tai DoT-SNI) jokaisen tietokantakirjoituksen jälkeen — pakettia ei vielä käytetä, Pi-hole estää edelleen.
+Tietokanta `/var/lib/nxd/data.sqlite` (vain root) on ainoa auktoriteetti. Jokainen muutos on yksi transaktio: se kirjaa rivin ylläpitolokiin `data.log` ja generoi dnsdistin lukemat `.lua`-tiedostot (`users.lua`, `limits.lua`, `debug.lua`) uudelleen — komennot eivät koskaan kirjoita niitä suoraan (omat domainit `own_domains`-taulussa ovat poikkeus: ne eivät generoi `.lua`-tiedostoa, Pi-hole estää edelleen). `check` varoittaa (`lua-drift`), jos jokin tiedosto eroaa tietokannasta, ja `sudo data-import republish` kirjoittaa ne uudelleen. `data-import` rakentaa tietokannan `.lua`-tiedostoista, tilit lukuun ottamatta — ne ovat vain tietokannassa; omat domainitkaan eivät tule `.lua`-tiedostoista, vaan niiden lähde on `gravity.db` (`own-domains-import`). Estolistojen kirjaus (`lists`-taulu: url, kategoria, latausaika, nimimäärä, virhe) täydennetään `lists-import`-komennolla `gravity.db`:n adlist-osoitteista ja `lists-update` ylläpitää sen lataustilaa; se ei generoi `.lua`-tiedostoja. Samasta datasta rakennetaan lisäksi CDB-tiedostot versioituun pakettiin `/var/lib/nxd/bundle/` (roadmap 2b A4): `blocklist.cdb` (nimi → luokkapeite) jokaisen `lists-update`-ajon jälkeen ja `users.cdb` (profiilin binäärimuotoinen asetustietue, avaimena DoH-polku tai DoT-SNI) jokaisen tietokantakirjoituksen jälkeen — Pi-hole estää edelleen; `why` ja `inspect` lukevat pakettia.
 
 - Alaviiva on varattu erottimeksi, joten se ei ole sallittu account- eikä käyttäjänimissä. Komennot hyväksyvät pelkän nimen (`liisa`), jos se on yksikäsitteinen — myös `del-user`.
 
@@ -332,7 +332,7 @@ Mukana ovat vain asiakkaan ryhmään liitetyt säännöt ja listat. Ensimmäinen
 
   ```
   allow-domain nxd_tv default '*.esimerkki-tv.fi'
-  why nxd_tv default api.esimerkki-tv.fi     → own allow · regex (\.|^)esimerkki-tv\.fi$
+  why nxd_tv default api.esimerkki-tv.fi     → own allow · *.esimerkki-tv.fi
   show-domains nxd_tv default
   show-domains nxd_tv                       → käyttäjä-, profiili- ja account-tason säännöt kerralla
   deny-domain nxd_markus all uhkapeli.fi    → estetty kaikissa profiileissa
@@ -633,7 +633,8 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `sync-pihole-clients` | korjaa Pi-holen asiakasrivit tietokannan profiilien (`/var/lib/nxd/data.sqlite`) mukaisiksi; jos jokin rivi epäonnistuu, päättyy virheeseen (`N of M clients failed`) |
 | `rate-limit` | näyttää rajat; `rate-limit <user>\|@<account>\|ip <qps>` asettaa, `0` poistaa |
 | `check`, `details`, `usage [päiviä]`, `live [s]` | valvonta |
-| `why <user> <profile> <domain>` | miksi nimi estetään tai sallitaan profiililla |
+| `why <user> <profile> <domain>` | miksi nimi estetään tai sallitaan profiililla (päätös CDB-bundleista, vastaus live-kyselystä) |
+| `inspect <user> [profiili]` | käyttäjän `users.cdb`-tietueet: kategoriat, omat säännöt, tili, qps-rajat, debug-aika, tilastolippu ja profiilin numero — kaikki profiilit tai vain annettu |
 | `debug-user <user> [min\|off]`, `debug-log <user>` | käyttäjän kyselyt muistiin rajatuksi ajaksi (oletus 15, enintään 60 min); näkymä reaaliajassa |
 | `check-ports`, `reset-logs` | avoimet portit; laskurien nollaus |
 | `file-check [accept]` | muuttuneet tiedostot; hyväksy nykytila |
@@ -646,7 +647,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `own-domains-import [apply]` | omat domainisäännöt Pi-holen `gravity.db`:stä `own_domains`-tauluun — ilman `apply` vain raportti (ei kirjoita mitään); `apply` korvaa taulun ja kirjaa `data.log`-lokiin |
 | `lists-import [apply]` | `lists`-taulun rakentaminen Pi-holen käytössä olevista adlist-osoitteista — ilman `apply` vain raportti (url, ehdotettu kategoria, Pi-holen ryhmät, ohitukset); `apply` korvaa taulun ja kirjaa `data.log`-lokiin |
 | `lists-update` | lataa `lists`-taulun estolistat kansioon `/var/lib/nxd/lists/` (`<urlin tiiviste>.txt`); virhe, verkosta tyhjänä tullut tai yli 50 % pienentynyt lista säilyttää edellisen toimivan tiedoston (tyhjä oma lista on sallittu); ei-tyhjän ajon lopuksi listat käännetään `blocklist.cdb`:ksi ja julkaistaan uusi pakettiversio |
-| `bundle-build` | rakentaa `blocklist.cdb`:n ladatuista listoista ja `users.cdb`:n tietokannasta ja julkaisee ne uutena versiona kansiossa `/var/lib/nxd/bundle/v<n>/` (`current`-linkki vaihtuu atomisesti, 3 uusinta versiota säilyy, muuttumattomat lähteet eivät tuota uutta versiota; mikään ei lue pakettia vielä) |
+| `bundle-build` | rakentaa `blocklist.cdb`:n ladatuista listoista ja `users.cdb`:n tietokannasta ja julkaisee ne uutena versiona kansiossa `/var/lib/nxd/bundle/v<n>/` (`current`-linkki vaihtuu atomisesti, 3 uusinta versiota säilyy, muuttumattomat lähteet eivät tuota uutta versiota; estää edelleen Pi-hole, `why` ja `inspect` lukevat pakettia) |
 | `deploy [status\|dry-run\|<commit>]` | repon muutosten käyttöönotto palvelimelle (ks. Repo ja deploy) |
 
 Suoraan ajettavat skriptit: `sudo /opt/nxd/commands/system/ovh-dyn.ts` (DynHost heti), `sudo /opt/nxd/commands/system/safesearch-update.ts` (SafeSearch-IP:t heti) ja `node /opt/nxd/commands/system/cdb-fixture.ts /tmp/<hakemisto> <variantti>` (CDB-testin testitiedostot; ei ole komentolistalla).
@@ -662,7 +663,7 @@ Komennot (`/opt/nxd/commands/`):
 | Polku | Sisältö |
 |---|---|
 | `users/` | account-, käyttäjä-, profiili-, rate-limit-, rotate-, update- ja sync-skriptit, who-ecs, usage |
-| `checks/` | check, details, check-ports, reset-logs, why |
+| `checks/` | check, details, check-ports, reset-logs, why, inspect |
 | `system/` | varmuuskopiot, update-caddy, sync-dnsdist-cert, ovh-dyn.ts, file-check, live, ip-tag, commands, julkisen sivun skriptit (build-public-page, public-page, public-stats), safesearch-update, cdb-fixture |
 
 Asetukset ja data (`/opt/nxd/dns/`):
