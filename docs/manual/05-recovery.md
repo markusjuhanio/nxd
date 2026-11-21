@@ -4,7 +4,7 @@ Mitä varmuuskopioidaan, miten kopio puretaan ja miten palvelu siirretään uude
 
 Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), `03-troubleshooting.md` (vianetsintä), `04-incident.md` (epäilty murto), `05-recovery.md` (varmuuskopiot ja siirto), `06-technologies.md` (tekniikat).
 
-Varmuuskopioita on kaksi: automaattinen yöllinen kopio USB-levylle ja käsin otettu kopio, joka siirretään Macille. Molempien sisältö on sama: asetukset (`/etc`), `/opt/nxd/dns`, Pi-hole Teleporter -vienti, Caddyn varmenteet, ylläpitolokit ja DNS-datan tietokantakopio `state/data.sqlite` (tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit ja estolistojen kirjaus). Mukana ei ole gravityä (rakennetaan uudelleen), ladattuja estolistoja (`/var/lib/nxd/lists/`; `lists-update` hakee ne uudelleen), CDB-pakettia (`/var/lib/nxd/bundle/`; rakentuu itsestään — `users.cdb` seuraavasta tietokantakirjoituksesta ja `blocklist.cdb` seuraavasta `lists-update`-ajosta tai molemmat heti `sudo bundle-build`-komennolla) eikä kyselyhistoriaa.
+Varmuuskopioita on kaksi: automaattinen yöllinen kopio USB-levylle ja käsin otettu kopio, joka siirretään Macille. Molempien sisältö on sama: asetukset (`/etc`), `/opt/nxd/dns`, Pi-hole Teleporter -vienti, Caddyn varmenteet, ylläpitolokit ja DNS-datan tietokantakopio `state/data.sqlite` (tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit ja estolistojen kirjaus). Mukana ei ole gravityä (rakennetaan uudelleen), ladattuja estolistoja (`/var/lib/nxd/lists/`; `lists-update` hakee ne uudelleen), CDB-pakettia (`/var/lib/nxd/bundle/`; rakentuu itsestään — `users.cdb`+`config.cdb` seuraavasta tietokantakirjoituksesta ja `blocklist.cdb` seuraavasta `lists-update`-ajosta tai kaikki heti `sudo bundle-build`-komennolla) eikä kyselyhistoriaa. Pi-holen teleporter on edelleen tarpeen: sen `gravity.db`, ryhmät ja asiakasrivit tarvitaan C1-paluutiehen (ja lopullisesti vasta C2-vaiheen jälkeen ei enää).
 
 |  | Automaattinen | Käsin |
 |---|---|---|
@@ -60,7 +60,7 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 
 1. Pura kopio kansioon `~/restore`, aseta omistajaksi root (`chown -R root:root`) ja kopioi `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib/caddy`, `/var/lib/admin-audit`, `/etc/cron.d` ja kotihakemisto komennolla `cp -a`. Sitten `systemctl daemon-reload`.
 
-1. DNS-tietokanta: `sudo install -d -m 700 -o root -g root /var/lib/nxd` ja `sudo install -m 600 -o root -g root ~/restore/state/data.sqlite /var/lib/nxd/data.sqlite`. Tietokanta on ainoa auktoriteetti tileistä, käyttäjistä, profiileista, rajoista, debug-ajoista ja omista domaineista (Pi-hole estää edelleen; `own_domains` on sen peilikuva). Jos `state/data.sqlite` puuttuu (vanha kopio tai `state/data-db.txt` sanoo `absent`/`failed`), `sudo data-import apply` rakentaa tietokannan `.lua`-tiedostoista deployn jälkeen (käyttäjät, profiilit, rajat ja debug-ajat palautuvat), mutta tilit eivät — luo ne uudelleen komennoilla `add-account` ja `set-quota`; omat domainit palautuvat komennolla `sudo own-domains-import apply` gravity.db:stä (Teleporter-vienti palauttaa sen) ja estolistojen kirjaus komennolla `sudo lists-import apply` + `sudo lists-update`.
+1. DNS-tietokanta: `sudo install -d -m 700 -o root -g root /var/lib/nxd` ja `sudo install -m 600 -o root -g root ~/restore/state/data.sqlite /var/lib/nxd/data.sqlite`. Tietokanta on ainoa auktoriteetti tileistä, käyttäjistä, profiileista, rajoista, debug-ajoista ja omista domaineista — `own_domains`-taulusta dnsdistin CDB-paketti nyt tekee päätöksensä. Jos `state/data.sqlite` puuttuu (vanha kopio tai `state/data-db.txt` sanoo `absent`/`failed`), `sudo data-import apply` rakentaa tietokannan `.lua`-tiedostoista deployn jälkeen (käyttäjät, profiilit, rajat ja debug-ajat palautuvat), mutta tilit eivät — luo ne uudelleen komennoilla `add-account` ja `set-quota`; omat domainit palautuvat komennolla `sudo own-domains-import apply` gravity.db:stä (Teleporter-vienti palauttaa sen) ja estolistojen kirjaus komennolla `sudo lists-import apply` + `sudo lists-update`.
 
 1. Pi-hole: `pihole-FTL --teleporter <zip>`, `pihole -g`; asetukset (`server/pihole/settings`) tulevat deployn mukana. Jos API ei toimi, luo sovellussalasana uudelleen (Settings → Web interface / API, Expert → Configure app password) tiedostoon `data/pihole-api.pass`.
 
@@ -70,7 +70,7 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 
 1. Asenna Go ja xcaddy ja aja `update-caddy`.
 
-1. dnsdist: `override.conf` (`User=_dnsdist`), ryhmä `_dnsdist` ja oikeudet (`data` 750, `users.lua`, `limits.lua` ja `debug.lua` 640), sitten `sync-dnsdist-cert`.
+1. dnsdist: `override.conf` (`User=_dnsdist`), ryhmä `_dnsdist` ja oikeudet (`/var/lib/nxd/bundle` luettavissa `_dnsdist`-käyttäjälle; `data`-kansio 750 ja `.lua`-tiedostot 640 jäävät paluutien varalta), sitten `sync-dnsdist-cert` ja `sudo bundle-build` paketin rakentamiseksi.
 
 1. Tarkista palomuurisäännöt (`/etc/ufw/before.rules`), sallitut portit (`sudo ufw status`: 80/tcp, 443/tcp, 443/udp, 853/tcp, 51820/udp; puuttuvat `sudo ufw allow <portti>/<tcp|udp>`), ajastukset (/etc/cron.d/nxd) ja `resolv.conf` (127.0.0.1).
 
@@ -79,5 +79,17 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 1. Tarvittaessa `build-public-page` ja `public-page on`. Lopuksi `check` (`ALL OK`; jos `lua-drift` varoittaa, `sudo data-import republish` kirjoittaa generoidut `.lua`-tiedostot tietokannasta) ja profiilit laitteille, jos polut muuttuivat.
 
 Repoon kuuluvat tiedostot voi palauttaa myös gitistä: luo uudelle koneelle deploy-avain (julkinen avain GitHubin Deploy keys -kohtaan, ilman kirjoitusoikeutta), kirjoita `/root/.ssh/config`, kloonaa repo kansioon `/opt/nxd/repo`, luo linkki `/usr/local/bin/deploy` → `/opt/nxd/repo/server/deploy.ts` ja aja `deploy` (se vaatii Node 26:ta, katso kohta Node.js 26). Data, salaisuudet ja Pi-holen tila tulevat edelleen varmuuskopiosta.
+
+## C1-paluutie (Pi-hole takaisin käyttöön)
+
+Jos dnsdist-polussa ilmenee vika C1-vaiheen aikana, vanha tila palautuu näin (Pi-hole on edelleen asennettuna):
+
+1. `sudo systemctl stop dnsdist`
+1. `sudo systemctl enable --now pihole-FTL` — Pi-hole kuuntelee taas portissa 53 (loopback + kotiverkko)
+1. `sudo deploy <commit>` — vanha `dnsdist.conf` ja cron `pihole -g` -rivi palautuvat; `dnsdist` käynnistyy tyhjällä portilla
+1. Reitittimen DHCP:n voi jättää päälle tai palauttaa Pi-holen DHCP:n — osoitteet eivät katkea kummallakaan
+1. `check`: `dns-test` ja `adblock` varmistavat, että esto toimii jälleen Pi-holen kautta
+
+C2-vaiheessa Pi-hole ja vanhat tiedostot poistetaan lopullisesti — paluutietä ei enää ole.
 
 Jos `pivpn`-komento puuttuu palautuksen jälkeen, PiVPN:n skriptit kloonataan uudelleen (`git clone --depth 1 https://github.com/pivpn/pivpn.git /usr/local/src/pivpn`) ja linkit `/opt/pivpn`, `/usr/local/bin/pivpn` ja `/etc/bash_completion.d/pivpn` osoittavat sinne. WireGuard itse toimii ilman niitä. Ennen 27.10.2026 otetuissa kopioissa skriptit ovat polussa `/opt/maatus_dns`, joka siirretään polkuun `/opt/nxd/dns`.

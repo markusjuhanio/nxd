@@ -29,6 +29,9 @@ export interface ServerContext {
   debugLua: string;
   deployLog: string;
   deployStateDir: string;
+  // stage C1 — the bundle version dnsdist's maintenance() reports it
+  // loaded (check's Bundle row compares it with currentBundleVersion)
+  dnsdistBundleVersion: string;
   dnsdistConf: string;
   dnsdistTlsDir: string;
   // test hooks for the lifecycle commands' injected deps (production
@@ -67,6 +70,7 @@ export interface ServerContext {
   sbinDir: string;
   sleep?: (ms: number) => Promise<void>;
   statsDir: string;
+  threatsDir: string;
   // test hook: checkUpdates' GitHub/versions fetcher (production default
   // fetch — same pattern as piFetch/dohProbe)
   updateFetch?: UpdateFetch;
@@ -93,6 +97,7 @@ export const serverContext: ServerContext = {
   debugLua: '/opt/nxd/dns/data/debug.lua',
   deployLog: '/var/log/nxd-deploy.log',
   deployStateDir: '/var/lib/nxd-deploy',
+  dnsdistBundleVersion: '/run/dnsdist/bundle.version',
   dnsdistConf: '/etc/dnsdist/dnsdist.conf',
   dnsdistTlsDir: '/etc/dnsdist/tls',
   // file-check.sh:4 FC_PATHS default — env overrides are not ported (the
@@ -141,5 +146,6 @@ export const serverContext: ServerContext = {
   safesearchLua: '/opt/nxd/dns/data/safesearch.lua',
   sbinDir: '/usr/local/sbin',
   statsDir: '/var/lib/nxd-stats',
+  threatsDir: '/var/lib/nxd-threats',
   usersLua: '/opt/nxd/dns/data/users.lua',
 };

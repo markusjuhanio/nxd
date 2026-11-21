@@ -4,7 +4,7 @@
 // tests/commands/users/.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import type { ServerContext } from '../../../core/runtime/context.ts';
@@ -137,6 +137,27 @@ void test('deleteProfile kinds and happy path', async () => {
   const users = readFileSync(ctx.usersLua, 'utf8');
   assert.ok(!users.includes('profile="kids"'));
   assert.ok(users.includes('a1x_liisa'));
+});
+
+void test('deleteProfile refuses a profile the conf binds', async () => {
+  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  lifeCtx(ctx);
+  // stage C1 — the BINDS guard: a `u/<user>/<profile>` alias in the
+  // deployed dnsdist.conf makes the delete a conflict
+  writeFileSync(
+    ctx.dnsdistConf,
+    '{ "192.168.0.159/32", "u/a1x_liisa/kids" },\n',
+  );
+  assert.deepEqual(await kind(() => deleteProfile(ctx, 'liisa', 'kids')), {
+    kind: 'conflict',
+    message: 'profile a1x_liisa/kids is bound in dnsdist.conf',
+  });
+  // a profile the conf does not bind deletes normally
+  await deleteProfile(ctx, 'liisa', 'default');
+  // and a missing conf (pre-deploy) refuses nothing
+  const { ctx: ctx2 } = fixtureCtx({ usersLua: LIFE_USERS });
+  lifeCtx(ctx2);
+  await deleteProfile(ctx2, 'liisa', 'kids');
 });
 
 void test('rotates: kinds and returned enddate', async () => {

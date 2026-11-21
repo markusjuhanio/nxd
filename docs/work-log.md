@@ -1,6 +1,42 @@
-## [2026-11-21 14:55] [nxd] [main] roadmap 2b stage C1 dnsdist switch — plan approved, not started
+## [2026-11-21 15:55] [nxd] [main] roadmap 2b stage C1 dnsdist switch — implemented
 
-Plan: `.agents/plans/2026-11-21-c1-dnsdist-switch.md` — approved by owner 2026-11-21 (2 plan-review rounds, round 2 clean; 14 findings fixed). Implementation starts in a new session. Stage C was split owner-approved into C1 (this switch) + C2 (removal, waits for the C1 window); the test window is a few hours with jobs run manually. C1: `config.cdb` joins the bundle (`_ip`, SafeSearch IPs, debug expiries, `statkeys`); `users.cdb` gains `u/<user>/<profile>` alias keys; `dnsdist.conf` rewritten (per-thread FFI → native CDB lookups → short shared-Lua counters/buckets, CNAME-target uncloak on responses, unbound `:5335` upstream, no ECS); `:53` listeners on loopback/LAN/VPN with binds `u/nxd_markus/default` (loopback+LAN+VPN) and `u/nxd_tv/default` (TV box /32); `mini`/`pi.hole`/`*.lan` answered by unbound `local-names.conf`; `check` gains a `Bundle` row; the `pihole -g` cron line goes. Open: the TV box's LAN IP for its `/32` bind. Roadmap + decision doc record the split — commit `6e7a8d6`.
+**Objective & Rationale**: Roadmap 2b stage C1 — dnsdist answers every DNS client (DoH/DoT + LAN/VPN/loopback `:53`) from the `current` CDB bundle and forwards allowed queries to unbound `:5335`; Pi-hole stopped but installed for rollback until C2. Plan `.agents/plans/2026-11-21-c1-dnsdist-switch.md` — approved 2026-11-21.
+
+**Implementation Plan Summary**:
+- `config.cdb` joins the bundle (`ip`, `safe/<target>`, `dbg/<user>`, `statkeys`) via `configCdbEntries`; store commits publish users+config in one version; `safesearch-update`/`data-import republish`/`bundle-build` all publish it; `check` gained a `Bundle` row (loaded vs `current`).
+- `users.cdb` gains `u/<user>/<profile>` alias keys (first-wins collisions); `del-profile`/`del-user` refuse profiles referenced in deployed `dnsdist.conf` BINDS (`checkProfileBind`).
+- `dnsdist.conf` rewritten: per-thread FFI credential extract (DoH `X-Orig-Path`, DoT SNI, `~` sentinel), BINDS on credential-less plain DNS (TV `192.168.0.159/32` before `/24`), native CDB lookups, Lua counters/buckets/debug/threat-logs, CNAME uncloak on responses, MANIFEST watch reload + `bundle.version` write.
+- `local-names.conf` (unbound) answers `mini`/`pi.hole`/`*.lan`/PTR; `pihole -g` cron gone; `lists` deploy action `gravity`→`none`; tmpfiles for `/var/lib/nxd-threats`; 90-day threats sweep inside `trimStats`.
+
+**Walkthrough Summary**:
+- Implemented code + server files + tests + all KIs/owner docs in one pass; `npm run check` green (669 tests).
+- verify-changes rounds 1-2: 20 findings fixed — real bugs: own-allow never short-circuited the block verdict, CNAME uncloak returned after the first answer record, `/var/lib/nxd-threats` had no retention sweep; rest stale pre-C1 doc lines.
+- `reviewer` rounds 3-4 (docs-only): 5 more low findings fixed (doubled word, stale "ennen Pi-holea", dangling ref, two "live truth" role swaps); round 4 clean.
+- TV box IP `192.168.0.159` (owner-provided); plan's "For the owner"/"Test it yourself" updated for C1 deviations.
+
+**Evidence**:
+- Verified: `npm run check` (tsc + eslint + prettier + 669 tests) green on the final tree — command output this session.
+- Verified: change review #4 `no findings` — `.agents/reports/review-c1-dnsdist.md` (rounds 1-2 report: `.agents/reports/verification-findings.md`, all findings fixed).
+- Unverified: dnsdist Lua runtime — needs `dnsdist --check-config` + the plan's mini test steps after deploy (local tests cannot load the Lua FFI path).
+
+**Execution Rules**: Pi-hole stays installed+stopped — C2 removal is a separate task; own allow > deny > blocklist order and SafeSearch-before-own-check preserved; rollback = stop dnsdist → start pihole-FTL → deploy old commit (`05-recovery.md`).
+
+**Current Status / TODOs**:
+- [x] Implementation + tests + server files (dnsdist.conf, local-names, cron, manifest, tmpfiles)
+- [x] KIs + owner docs + plan owner sections; `npm run check` green
+- [x] Review gate clean (4 rounds)
+- [ ] Commit + push; deploy to mini (owner runs `dnsdist --check-config`, then the plan's ordered validation: all client paths, reload, stats, debug, threat logs, rate limits, rollback)
+
+**Blockers**: None
+
+**Files Modified**: `core/users/users-cdb.ts`, `core/dnsdist/{safesearch,stats}.ts`, `core/system/{bundle-build,safesearch-update}.ts`, `core/store/publish.ts`, `core/runtime/context.ts`, `core/checks/check.ts`, `core/{profiles,users}/lifecycle.ts`, `commands/{checks/check-all,system/bundle-build,system/data-import}.ts`, `server/dnsdist/dnsdist.conf`, `server/unbound/local-names.conf` (new), `server/{cron/nxd,manifest,system/tmpfiles-dnsdist-stats.conf}`, `docs/ki/*`, `docs/manual/{01,02,03,05,06}`, `tests/*` (+2 new test files)
+**Plan**: `.agents/plans/2026-11-21-c1-dnsdist-switch.md`
+**Git Context**: none yet — uncommitted working tree (45 files)
+
+**Verification Status**: Reviewed (docs) - no open findings (verify-changes rounds 1-2 all fixed; reviewer round 4 clean)
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-11-21 11:08] [nxd] [main] roadmap 2b bundle-compare — pre-stage-C gate
 

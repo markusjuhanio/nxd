@@ -1,13 +1,15 @@
 // core/dnsdist/safesearch.ts — the kids SafeSearch spoof list
 // (data/safesearch.lua): the canonical engine addresses dnsdist answers
-// with (dnsdist.conf:16,24-31,183-195,221-223), resolved hourly via the
-// local unbound and rendered in the exact format the Lua loader and the
-// bash why.sh:50 reader expect. Ports
+// with, resolved hourly via the local unbound and rendered in the
+// exact `["t"] = "ips"` table format; since stage C1 the file feeds
+// the `safe/<target>` keys of config.cdb through parseSafeSearchLua
+// (the file itself stays for rollback until C2). Ports
 // dns/scripts/system/safesearch-update.sh (bash deleted at S12).
 import type { ServerContext } from '../runtime/context.ts';
 
 import { cmpStr } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
+import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 
 // safesearch-update.sh:7 — TARGETS, kept in file order (not sorted).
@@ -66,4 +68,42 @@ export const renderSafeSearchLua = (
     ([target, ips]) => `  ["${target}"] = "${ips.join(',')}",`,
   );
   return `return {\n${rows.join('\n')}\n}\n`;
+};
+
+const SAFE_ROW_RE = /^ {2}\["([^"]+)"\] = "([^"]*)",$/;
+
+// The renderer's mirror (stage C1): `configCdbEntries` reads the
+// deployed file back into entries for the `safe/<target>` cdb keys.
+// Strict like the store parsers — a hand-edited or unusual file
+// surfaces instead of being silently misread; null = no file = no
+// entries. An empty address list parses to [] (the Lua gmatch
+// iterates nothing on '').
+export const parseSafeSearchLua = (
+  text: string | null,
+): [string, string[]][] => {
+  if (text === null) {
+    return [];
+  }
+  const lines = text.split('\n');
+  if (lines[lines.length - 1] === '') {
+    lines.pop();
+  }
+  if (lines[0] !== 'return {') {
+    throw new NxdError('invalid', `safesearch.lua: line 1 is not 'return {'`);
+  }
+  if (lines[lines.length - 1] !== '}') {
+    throw new NxdError('invalid', `safesearch.lua: last line is not '}'`);
+  }
+  const rows: [string, string[]][] = [];
+  for (const [i, line] of lines.slice(1, -1).entries()) {
+    const m = SAFE_ROW_RE.exec(line);
+    if (m === null) {
+      throw new NxdError(
+        'invalid',
+        `safesearch.lua: line ${i + 2} is not a canonical entry`,
+      );
+    }
+    rows.push([m[1], m[2] === '' ? [] : m[2].split(',')]);
+  }
+  return rows;
 };

@@ -21,10 +21,13 @@ void test('first build publishes v1; a repeat is unchanged', async () => {
   const { ctx } = fixtureCtx(); // seeded store, empty lists table
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
+  // stage C1: users.cdb is 4 profiles × 3 keys (path + sni + u/ alias);
+  // config.cdb is `ip` + `dbg/a1x_liisa` + `statkeys` (no safesearch.lua
+  // in the fixture → no `safe/` keys)
   assert.equal(
     outText(out),
     'blocklist.cdb: 0 names (0 files, 0 missing, 0 skipped)\n' +
-      'users.cdb: 8 keys\nbundle: v1\n',
+      'users.cdb: 12 keys\nconfig.cdb: 3 keys\nbundle: v1\n',
   );
   assert.equal(readlinkSync(join(ctx.bundleDir, 'current')), 'v1');
   // identical inputs — no new version
@@ -33,7 +36,7 @@ void test('first build publishes v1; a repeat is unchanged', async () => {
   assert.equal(
     outText(out2),
     'blocklist.cdb: 0 names (0 files, 0 missing, 0 skipped)\n' +
-      'users.cdb: 8 keys\nbundle: unchanged\n',
+      'users.cdb: 12 keys\nconfig.cdb: 3 keys\nbundle: unchanged\n',
   );
 });
 

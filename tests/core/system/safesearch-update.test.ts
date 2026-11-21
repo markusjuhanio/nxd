@@ -6,9 +6,18 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { currentBundleVersion } from '../../../core/cdb/bundle.ts';
+import { cdbLookup, openCdb } from '../../../core/cdb/read.ts';
+import { SAFE_TARGETS } from '../../../core/dnsdist/safesearch.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { safesearchUpdate } from '../../../core/system/safesearch-update.ts';
-import { bin, digHandler, makeCtx, makeRunner } from '../../helpers.ts';
+import {
+  bin,
+  digHandler,
+  makeCtx,
+  makeRunner,
+  seedStore,
+} from '../../helpers.ts';
 
 // dig answers per "<target> <type>"; documentation-range IPs only
 const SAFE_ANSWERS: Record<string, string> = {
@@ -76,4 +85,33 @@ void test('safesearch-update resolve failure keeps old file', async () => {
   });
   assert.equal(readFileSync(ctx.safesearchLua, 'utf8'), old);
   assert.equal(calls.length, 4); // google A+AAAA, bing A+AAAA — stops at bing
+});
+
+void test('safesearch-update republishes config.cdb with a store', async () => {
+  const { ctx } = makeCtx();
+  seedStore(ctx);
+  const { runner } = makeRunner({
+    [bin.dig]: digHandler(SAFE_ANSWERS),
+  });
+  ctx.runner = runner;
+  assert.deepEqual(await safesearchUpdate(ctx), { changed: true });
+  const version = currentBundleVersion(ctx);
+  assert.notEqual(version, null);
+  // the published bundle carries the new safe/<target> keys
+  const cdb = openCdb(readFileSync(`${ctx.bundleDir}/v${version}/config.cdb`));
+  assert.equal(
+    cdbLookup(cdb, Buffer.from(`safe/${SAFE_TARGETS[0]}`))?.toString('utf8'),
+    '192.0.2.9,2001:db8::1,2001:db8::9',
+  );
+});
+
+void test('safesearch-update no-change keeps the bundle', async () => {
+  const { ctx } = makeCtx({ safesearchLua: SAFE_CONTENT });
+  seedStore(ctx);
+  const { runner } = makeRunner({
+    [bin.dig]: digHandler(SAFE_ANSWERS),
+  });
+  ctx.runner = runner;
+  assert.deepEqual(await safesearchUpdate(ctx), { changed: false });
+  assert.equal(currentBundleVersion(ctx), null);
 });

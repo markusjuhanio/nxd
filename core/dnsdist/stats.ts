@@ -3,7 +3,7 @@
 // plus "_all"). stats_drop (the writer side) lands with its first caller
 // (del-profile/set-stats). S3 adds the file-name matchers, the all-time
 // _all sum (public-stats.sh:21) and the 90-day trim (trim-stats.sh).
-import { readdirSync, writeFileSync } from 'node:fs';
+import { readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';
 
@@ -149,6 +149,26 @@ export const trimStats = (ctx: ServerContext, nowMs: number): void => {
     // grep '^_all ' > tmp; cat tmp > f — kept lines each with a newline,
     // empty result leaves an empty file (grep's || true).
     writeFileSync(path, kept.length === 0 ? '' : `${kept.join('\n')}\n`);
+  }
+  // /var/lib/nxd-threats/<date>.log: the queried names expire with the
+  // same 90-day window — whole files, nothing kept inside them.
+  let threats: string[];
+  try {
+    threats = readdirSync(ctx.threatsDir);
+  } catch {
+    return;
+  }
+  for (const name of threats) {
+    if (
+      /^\d{4}-\d{2}-\d{2}\.log$/.test(name) &&
+      cmpStr(name.slice(0, 10), keepRows) < 0
+    ) {
+      try {
+        unlinkSync(`${ctx.threatsDir}/${name}`);
+      } catch {
+        // unreadable entry → leave it; the file is data, not a crash cause
+      }
+    }
   }
 };
 

@@ -235,6 +235,47 @@ void test('check-all lua-drift flag on a drifted generated file', async () => {
   assert.ok(!clean.includes('lua-drift'));
 });
 
+// stage C1 — the `Bundle` row compares the dnsdist-reported loaded
+// version (/run/dnsdist/bundle.version, ctx.dnsdistBundleVersion) with
+// the disk's `current` MANIFEST; drift shows DRIFT + the `bundle` warn
+void test('check-all Bundle row match, drift and none', async () => {
+  const { ctx } = fixtureCtx(CLEAN);
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: digHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.piholeFtl]: (argv) =>
+      argv.includes('sqlite3')
+        ? { stdout: `${Math.floor(NOW / 1000) - 3600}|1500000\n` }
+        : { stdout: '' },
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  ctx.updateFetch = okFetch;
+  // no bundle at all → 'none', no warn
+  const none = makeIo();
+  await runMain(main, ctx, [], none.io);
+  const noneText = outText(none.out);
+  assert.match(noneText, /^ +Bundle +· none$/m);
+  assert.ok(!noneText.split('\n')[0].includes('bundle'));
+  // loaded version matches the MANIFEST → the bare `v<n>`
+  mkdirSync(join(ctx.bundleDir, 'current'), { recursive: true });
+  writeFileSync(join(ctx.bundleDir, 'current', 'MANIFEST'), 'version 7\n');
+  writeFileSync(ctx.dnsdistBundleVersion, '7\n');
+  const match = makeIo();
+  await runMain(main, ctx, [], match.io);
+  const matchText = outText(match.out);
+  assert.match(matchText, /^ +Bundle +· v7$/m);
+  assert.ok(!matchText.split('\n')[0].includes('bundle'));
+  // dnsdist behind (or ahead of) the disk → DRIFT row + `bundle` warn
+  writeFileSync(ctx.dnsdistBundleVersion, '6\n');
+  const drift = makeIo();
+  await runMain(main, ctx, [], drift.io);
+  const driftText = outText(drift.out);
+  assert.match(driftText, /^ +Bundle +· v7 · loaded 6 DRIFT$/m);
+  assert.match(driftText.split('\n')[0], /network CHECK [^\n]*bundle/);
+});
+
 // roadmap 2b A3 — the `Lists` row carries the fetcher status as
 // ` · fetch ok/total` (+ ` · N failed`/` · N stale`); no store → no
 // suffix (the seeded fixture store's empty table gives `fetch 0/0`)

@@ -2,10 +2,11 @@
 id: KI-SERVER-01
 domain: server
 category: architecture
-tags: [caddy, dnsdist, pihole, unbound, doh, dot, proxy-protocol, ecs]
+tags: [caddy, cdb, dnsdist, pihole, unbound, doh, dot, proxy-protocol]
 related_files:
   - server/caddy/Caddyfile
   - server/dnsdist/dnsdist.conf
+  - server/unbound/local-names.conf
   - server/unbound/pi-hole.conf
   - server/unbound/hardening.conf
   - server/caddy/public-root.caddy
@@ -23,7 +24,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 - **System daemons**:
   - `rsyslog`: writes `auth,authpriv.*` events (SSH, sudo, login) straight to `/var/lib/admin-audit/auth.log`; journald stays volatile.
   - `tlp`: Battery/power profile optimization.
-  - Pi-hole DHCP: Authoritative DHCP server for LAN `192.168.0.0/24` (router DHCP disabled).
+  - Router DHCP: Authoritative DHCP server for LAN `192.168.0.0/24` again since stage C1 — hands out `192.168.0.99` as DNS (Pi-hole's DHCP died with pihole-FTL; a C1 rollback re-enables it).
 
 ## 2. Port Architecture
 
@@ -35,12 +36,11 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 | | `TCP 853` | Caddy | DoT SNI passthrough (layer4). |
 | | `UDP 51820` | WireGuard (PiVPN) | Administrative & mobile secure VPN tunnel. |
 | **LAN / VPN Inbound** | `TCP 22` | OpenSSH | Limited to `192.168.0.0/24` & `10.233.34.0/24`. |
-| | `TCP/UDP 53` | Pi-hole FTL | Direct DNS for local LAN & VPN devices. |
-| | `UDP 67,68` | Pi-hole FTL | Authoritative DHCP server. |
+| | `TCP/UDP 53` | dnsdist | Direct DNS for local LAN (`192.168.0.99`) & VPN (`10.233.34.1`) devices — stage C1. |
+| | `UDP 67,68` | router | DHCP lives on the router again while pihole-FTL is stopped (C1). |
 | **Internal Loopback** (`127.0.0.1`) | `TCP 8053` | dnsdist | DoH backend (h2c cleartext HTTP/2 + PROXY v2). |
 | | `TCP 8853` | dnsdist | DoT backend (TLS terminated by dnsdist + PROXY v2). |
-| | `TCP/UDP 5399` | dnsdist | Dummy listener (bind safety; avoids port 53 conflict). |
-| | `TCP/UDP 53` | Pi-hole FTL | Group filtering engine (accepts ECS). |
+| | `TCP/UDP 53` | dnsdist | Plain-DNS listener for the host itself. |
 | | `TCP/UDP 5335` | unbound | Recursive validating root resolver. |
 
 ## 3. Component Specifications
@@ -61,26 +61,29 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
   - Forwards raw stream to `127.0.0.1:8853` prepending PROXY Protocol v2.
   - `FAIL_ACTION`: Immediate connection drop.
 
-### 3.2. dnsdist (Router, Limiter & ECS Injector)
+### 3.2. dnsdist (Filter, Limiter & Router — stage C1)
 - **Runtime**: Dedicated user `_dnsdist`. Blocked by ufw `owner-match` from initiating outbound WAN traffic.
-- **Dynamic Config**: Evaluates Lua per query; reloads `users.lua`, `limits.lua`, `safesearch.lua` every ~3s without process restarts.
-- **Pipeline Logic**:
-  1. Unpacks PROXY v2 header to extract real client IP.
-  2. Resolves token from `X-Orig-Path` (DoH) or SNI FQDN (DoT).
-  3. Checks token bucket limits: IP limit (`_ip`, 50 qps if unset), User profile limit (default 50 qps), Account limit (default 150 qps).
-  4. Injects synthetic profile IP into EDNS Option 8 (ECS) as `10.X.Y.Z/32`.
-  5. For `kids` profile: checks domain against SafeSearch lookup table. If matched, returns spoofed SafeSearch IP directly (`DNSAction.Spoof`).
-  6. `FAIL_ACTION`: Unknown token or rate limit exceeded returns `DNSAction.Refused`.
-- **CDB test instance**: `server/dnsdist/test-cdb.conf` is a standalone loopback-only config (`127.0.0.1:39553`, run manually with `--supervised`, never deployed to `/etc/dnsdist`) that proves the `newCDBKVStore` behaviours the roadmap-2b-A4 generator relies on — suffix first-match, explicit `reload()` of an older-mtime file, and bad-file handling. Its fixtures come from `commands/system/cdb-fixture.ts`.
+- **Dynamic Config**: Three `newCDBKVStore`s on `/var/lib/nxd/bundle/current/{blocklist,users,config}.cdb` with `refreshDelay 0` — `maintenance()` polls `current/MANIFEST` once a second, `reload()`s all three on a version change and reports the loaded version to `/run/dnsdist/bundle.version` for `check`'s `Bundle` row.
+- **Upstream**: unbound `127.0.0.1:5335` only — no ECS injection anywhere (the profile is decided inside dnsdist since C1).
+- **Pipeline Logic** (the rule chain in order):
+  1. `MaxQPSIPRule` per-IP limit (`config.cdb` `ip`, 50 qps if unset — read once at config load, so `rate-limit ip` keeps its restart semantics).
+  2. Per-thread FFI: credential → `nxdk` tag — `X-Orig-Path` header on DoH, lowercased SNI on DoT, nothing on plain `:53`.
+  3. `BINDS` table: source-range rules fill `nxdk` with a `u/<user>/<profile>` alias for credential-less plain-DNS arrivals — `127.0.0.0/8` + LAN `/24` → `u/nxd_markus/default`, the TV box `192.168.0.159/32` → `u/nxd_tv/default` (ordered before the /24), VPN `/24` → `u/nxd_markus/default`.
+  4. `users.cdb` tag-keyed lookup → `nxdrec` (the binary v1 record); `blocklist.cdb` exact + nearest-ancestor lookups → `nxdbe`/`nxdbs`.
+  5. Per-thread FFI decision (the `core/cdb/decide.ts` port): short/missing record → early `Refused` (unknown credential never reaches unbound); own allow > own deny > blocklist categories; kids SafeSearch name → `nxds`; else `nxdd` allow|block.
+  6. `nxds` → `config.cdb` `safe/<target>` lookup → spoofed addresses (`DNSAction.Spoof`; a missing key forwards like the old `safe[target]` miss).
+  7. Shared-Lua step: user + account token-bucket limits (record's `u/p` key and `@<acct>`), then allow / spoof-block (`0.0.0.0` A / `::` AAAA / NODATA other) — unknown token or limit → `Refused`.
+- **Response path**: `LuaResponseAction` counts forwarded answers and uncloaks CNAME targets the same decision would block, rewriting the whole answer Pi-hole-NULL style (`forgeBlock`).
+- **Maintenance()**: bundle watch + daily stats write (keep set = `config.cdb` `statkeys`) + `ratelimit.stats` (10 s) + the debug-file sweep (`dbg/<user>` expiries; `dbgSeen` covers stats-off users between restarts).
+- **CDB test instance**: `server/dnsdist/test-cdb.conf` is a standalone loopback-only config (`127.0.0.1:39553`, run manually with `--supervised`, never deployed to `/etc/dnsdist`) that proves the `newCDBKVStore` behaviours the generator relies on — suffix first-match, explicit `reload()` of an older-mtime file, and bad-file handling. Its fixtures come from `commands/system/cdb-fixture.ts`.
 
-### 3.3. Pi-hole FTL (Filtering Engine)
-- **Interface**: `127.0.0.1:53` (loopback) and `192.168.0.99:53` (LAN).
-- **Group Policy Mapping**: Maps incoming virtual ECS IP (`10.X.Y.Z`) to configured Gravity Group (`Default`, `ads`, `security`, `kids`, `none`).
-- **Filtering Logic**: allow list (exact + regex) -> deny list (exact + regex) -> gravity -> else forward to unbound. RULE: allow always wins. CNAME deep inspection runs on the upstream answer: a CNAME target that is blocked blocks the whole reply.
-- **Own Host Name**: `mini`, `pi.hole` and their `.lan` forms answer `192.168.0.99` (`dns.reply.host.force4 true`, `dns.reply.host.IPv4`; `server/pihole/settings`). Default would be the address of the arrival interface, i.e. `127.0.0.1` for DoH/DoT (dnsdist over loopback).
-- **Block Response**: Returns `0.0.0.0` (A) or `::` (AAAA).
-- **Own Domains**: Pi-hole groups remain the blocking mechanism; the same rules mirror into the store's `own_domains` table (dual-written by `allow-domain`/`deny-domain`/`del-domain`, rebuilt by `own-domains-import`) for the roadmap-2b CDB path — Pi-hole still decides.
-- **ECS Strip**: Strips ECS option before upstream dispatch (`127.0.0.1:5335`), preventing token leakage to root/authoritative nameservers.
+### 3.3. Pi-hole FTL (stopped since stage C1 — kept for rollback until C2)
+- **State**: `systemctl disable --now pihole-FTL` — out of the query path (dnsdist filters via the CDB bundle); still installed so a C1 rollback is `deploy` + `enable --now`. Removal is C2's job. Its DHCP server is down too — the router hands out addresses again.
+- **Group Policy Mapping** (historical, pre-C1): mapped incoming virtual ECS IP (`10.X.Y.Z`) to configured Gravity Group (`Default`, `ads`, `security`, `kids`, `none`).
+- **Filtering Logic** (the shape dnsdist's `decide.ts` port now follows): allow list (exact + regex) -> deny list (exact + regex) -> gravity -> else forward to unbound. RULE: allow always wins. CNAME deep inspection runs on the upstream answer: a CNAME target that is blocked blocks the whole reply.
+- **Own Host Name**: `mini`, `pi.hole` and their `.lan` forms now answer `192.168.0.99` from unbound's `local-names.conf` (`local-zone`/`local-data` + `local-ptr`; `dns.reply.host.*` was Pi-hole's equivalent).
+- **Block Response**: `0.0.0.0` (A) or `::` (AAAA) — dnsdist spoofs/forges the same shape (`core/checks/why.ts` still recognises it).
+- **Own Domains**: the store's `own_domains` table (dual-written by `allow-domain`/`deny-domain`/`del-domain`, rebuilt by `own-domains-import`) is now the only live copy — encoded into `users.cdb` records where the bundle decides.
 
 ### 3.4. unbound (Recursive Validating Resolver)
 - **Interface**: `127.0.0.1:5335` exclusively.
@@ -91,36 +94,40 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 ## 4. Query Lifecycle Sequence
 
 ```
-Client (DoH :443 or DoT :853)
+Client (DoH :443 or DoT :853 — or plain :53 on LAN/VPN/loopback)
   │
-  ▼ [Caddy]
+  ▼ [Caddy — DoH/DoT only]
   ├─ Drop non-matching path or non-matching SNI (abort)
   ├─ DoH: Terminate TLS, preserve path in X-Orig-Path, rewrite /dns-query, bridge via h2c
   ├─ DoT: Passthrough TLS over layer4
   └─ Inject PROXY Protocol v2 header with real Client IP
   │
-  ▼ [dnsdist :8053 / :8853]
-  ├─ Extract client IP from PROXY v2 -> Check IP rate limit (`_ip`, 50 qps if unset)
-  ├─ Lookup token from X-Orig-Path / SNI in users.lua (Missing -> REFUSED)
-  ├─ Check User (50 qps) & Account (150 qps) token buckets (Exceeded -> REFUSED)
-  ├─ Profile == 'kids' & domain in SafeSearch table -> Return Spoof IP (Done)
-  └─ Inject EDNS Option 8 (virtual ECS: 10.X.Y.Z/32) -> Forward to 127.0.0.1:53
-  │
-  ▼ [Pi-hole FTL :53]
-  ├─ Extract ECS IP -> Map to Profile Group (Default, ads, security, kids, none)
-  ├─ Match whitelist (Allow) / Match blacklist (0.0.0.0) / Match gravity (0.0.0.0)
-  ├─ CNAME uncloak check -> Match blocked target? (0.0.0.0)
-  └─ Clean query -> Strip EDNS ECS -> Forward to 127.0.0.1:5335
+  ▼ [dnsdist :8053 / :8853 / :53]
+  ├─ IP rate limit (MaxQPSIPRule; config.cdb `ip`, 50 qps if unset)
+  ├─ Credential → nxdk: X-Orig-Path (DoH) / lowercased SNI (DoT) /
+  │   BINDS source range → u/<user>/<profile> alias (plain :53)
+  ├─ users.cdb lookup → record (missing/short -> REFUSED early)
+  ├─ blocklist.cdb exact + ancestor lookups -> FFI decision
+  │   (own allow > own deny > categories; decide.ts port)
+  ├─ Profile == 'kids' & SafeSearch name -> safe/<target> lookup -> Spoof
+  ├─ User & Account token buckets (Exceeded -> REFUSED)
+  └─ Allow -> Forward to 127.0.0.1:5335 (no ECS — profile already decided)
   │
   ▼ [unbound :5335]
+  ├─ local-names.conf answers mini / pi.hole / *.lan / the PTR
   ├─ Query root/TLD/authoritative nameservers iteratively
   ├─ Validate DNSSEC signature chain (Invalid -> SERVFAIL)
-  └─ Return answer back downstream to Client
+  └─ Return answer back downstream
+  │
+  ▼ [dnsdist response path]
+  ├─ Count the answer (stats keys; _all always)
+  └─ CNAME uncloak: a blocked target -> forge the 0.0.0.0/::/NODATA answer
 ```
 
 ## 5. Alternative Traffic Pathways
 
-- **LAN Clients (`192.168.0.0/24`)**: Configured via Pi-hole DHCP; query `192.168.0.99:53` directly (bypasses Caddy/dnsdist, filtered under `Default` group).
-  - A LAN device needing own rules (e.g. a TV box): own user + `allow-domain`/`deny-domain`, then a Pi-hole MAC client (UI) in groups `Default` + `p_<user>_default`. RULE: the client is the device that sends the queries; ✗`del-profile` of that user (drops the group). Not counted in stats, not visible to `debug-user`; `sync-pihole-clients` touches ECS clients only.
-- **WireGuard Clients (`10.233.34.0/24`)**: Query `10.233.34.1:53` directly over VPN tunnel.
+- **LAN Clients (`192.168.0.0/24`)**: Query `192.168.0.99:53` — dnsdist's plain-DNS listener; the `BINDS` table maps the LAN range to `u/nxd_markus/default`, so LAN devices run the main profile's categories, own rules and stats.
+  - A LAN device needing its own profile (e.g. the TV box): a narrower source range in `BINDS` — `192.168.0.159/32` → `u/nxd_tv/default`, ordered before the /24. RULE: a `u/<user>/<profile>` alias bound in `dnsdist.conf` makes `del-profile`/`del-user` refuse the profile (`checkProfileBind`) — unbind in the conf first, or the device's DNS silently breaks.
+- **WireGuard Clients (`10.233.34.0/24`)**: Query `10.233.34.1:53` over the tunnel; `BINDS` maps the range to `u/nxd_markus/default` like the LAN.
+- **Local names**: `mini`, `pi.hole`, `*.lan` and the `192.168.0.99` PTR are answered by unbound's `local-names.conf` (Pi-hole's `dns.reply.host` replacement since C1) — they resolve like any forwarded name.
 - **Apple iOS Provisioning**: Request to `https://dns.nxd.fi/p-<hex>/nxd_doh.mobileconfig` served directly from `/srv/profile` by Caddy.

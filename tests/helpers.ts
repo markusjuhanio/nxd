@@ -53,6 +53,7 @@ import {
   parseLimitRows,
   parseProfileRows,
 } from '../core/store/import.ts';
+import { configCdbEntries } from '../core/system/bundle-build.ts';
 import { usersCdbEntries } from '../core/users/users-cdb.ts';
 
 export class FakeChild extends EventEmitter {
@@ -525,6 +526,7 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     debugLua: join(dir, 'debug.lua'),
     deployLog: join(dir, 'nxd-deploy.log'),
     deployStateDir: join(dir, 'deploy-state'),
+    dnsdistBundleVersion: join(dir, 'bundle.version'),
     dnsdistConf: join(dir, 'dnsdist.conf'),
     dnsdistTlsDir: join(dir, 'dnsdist-tls'),
     fileCheckPaths: [join(dir, 'fc')],
@@ -550,6 +552,7 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     safesearchLua: join(dir, 'safesearch.lua'),
     sbinDir: join(dir, 'sbin'),
     statsDir,
+    threatsDir: join(dir, 'threats'),
     usersLua: join(dir, 'users.lua'),
   };
   mkdirSync(paths.backupRoot, { recursive: true });
@@ -798,26 +801,33 @@ export const dropStore = (ctx: ServerContext): void => {
 
 // Writes real cdb images into <bundleDir>/current — the same bytes
 // publishBundle installs (a plain dir; readers don't need the `current`
-// symlink). users.cdb defaults to the store's own usersCdbEntries
+// symlink). users.cdb/config.cdb default to the store's own generator
 // output — the generator path, so fixtures can never disagree with
-// what dnsdist will read; pass entries to hand-build either file.
+// what dnsdist will read; pass entries to hand-build any file.
 export const seedBundle = (
   ctx: ServerContext,
-  opts: { blocklist?: CdbEntry[]; users?: CdbEntry[] } = {},
+  opts: {
+    blocklist?: CdbEntry[];
+    config?: CdbEntry[];
+    users?: CdbEntry[];
+  } = {},
 ): void => {
   const dir = join(ctx.bundleDir, 'current');
   mkdirSync(dir, { recursive: true });
   let users = opts.users;
-  if (users === undefined) {
+  let config = opts.config;
+  if (users === undefined || config === undefined) {
     const db = openStore(ctx.dataDb);
     try {
-      users = usersCdbEntries(db).entries;
+      users ??= usersCdbEntries(db).entries;
+      config ??= configCdbEntries(ctx, db).entries;
     } finally {
       db.close();
     }
   }
   writeCdb(join(dir, 'users.cdb'), users);
   writeCdb(join(dir, 'blocklist.cdb'), opts.blocklist ?? []);
+  writeCdb(join(dir, 'config.cdb'), config);
 };
 
 // Blocklist fixture entry in the shape seedBundle's blocklist option

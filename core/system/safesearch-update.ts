@@ -1,8 +1,12 @@
+import { existsSync } from 'node:fs';
+
 // safesearch-update.ts — hourly SafeSearch address refresh (ports
 // safesearch-update.sh): resolves the kids engines' safe addresses via
 // local unbound and atomically replaces data/safesearch.lua only when the
 // sorted addresses change, so file-check stays quiet; a failed lookup
-// keeps the old file.
+// keeps the old file. Since stage C1 a changed file also republishes
+// config.cdb (its `safe/<target>` keys) — the file itself stays for
+// rollback until C2.
 import type { ServerContext } from '../runtime/context.ts';
 
 import {
@@ -12,6 +16,8 @@ import {
 } from '../dnsdist/safesearch.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
+import { openStore } from '../store/db.ts';
+import { publishConfigCdb } from './bundle-build.ts';
 
 // { changed } tells the command which line to print; a failed resolve
 // throws NxdError — runMain prints the text to stderr and exits 1.
@@ -36,5 +42,17 @@ export const safesearchUpdate = async (
   }
   // safesearch-update.sh:28-30 — chmod 644 + mv (atomicWrite: tmp+rename)
   atomicWrite(ctx.safesearchLua, content, 0o644);
+  // C1: the `safe/<target>` keys derive from this file — republish
+  // config.cdb so dnsdist picks them up at the next bundle reload.
+  // Guarded store open like bundleBuild: a missing store skips the
+  // publish (the file still lands for rollback).
+  if (existsSync(ctx.dataDb)) {
+    const db = openStore(ctx.dataDb);
+    try {
+      await publishConfigCdb(ctx, db);
+    } finally {
+      db.close();
+    }
+  }
   return { changed: true };
 };

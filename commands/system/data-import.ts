@@ -38,7 +38,7 @@ import {
   writeStore,
 } from '../../core/store/publish.ts';
 import { renderChecked, renderStoreFiles } from '../../core/store/render.ts';
-import { publishUsersCdb } from '../../core/system/bundle-build.ts';
+import { publishUsersConfigCdb } from '../../core/system/bundle-build.ts';
 
 const USAGE = 'usage: data-import [apply|republish]';
 
@@ -87,10 +87,11 @@ export const main = async (
       for (const s of await publishStoreFiles(ctx, db)) {
         io.out.write(`${s.file}: ${s.status}\n`);
       }
-      // A4: republish skips writeStore, so the users.cdb refresh the
-      // normal write path gets for free is explicit here
-      const u = await publishUsersCdb(ctx, db);
-      io.out.write(`users.cdb: ${u.keys} keys\n`);
+      // A4: republish skips writeStore, so the users.cdb + config.cdb
+      // refresh the normal write path gets for free is explicit here
+      const u = await publishUsersConfigCdb(ctx, db);
+      io.out.write(`users.cdb: ${u.users} keys\n`);
+      io.out.write(`config.cdb: ${u.config} keys\n`);
       io.out.write(
         `bundle: ${u.status === 'unchanged' ? 'unchanged' : `v${u.version}`}\n`,
       );

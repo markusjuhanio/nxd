@@ -2,7 +2,7 @@
 // profile fields (profileNo from the ECS octet, category set, limits,
 // debug, statsOff), the own-domain merge semantics (service hits all,
 // parent-level allows only default/ads, allow beats deny) and the
-// path+sni key coverage.
+// path+sni+u-alias key coverage.
 
 import type { DatabaseSync } from 'node:sqlite';
 
@@ -54,7 +54,7 @@ const withOwnRows = (
   }
 };
 
-// decoded records keyed by lookup key (path or sni)
+// decoded records keyed by lookup key (path, sni or u/ alias)
 const collect = (ctx: ServerContext) => {
   const db = openStore(ctx.dataDb);
   try {
@@ -75,16 +75,23 @@ const must = <T>(v: T | undefined): T => {
   return v;
 };
 
-void test('each profile lands under both its DoH path and DoT SNI', () => {
+void test('each profile lands under path, SNI and the u/ alias', () => {
   const { ctx } = fixtureCtx();
   const got = collect(ctx);
-  assert.equal(got.size, 8); // 4 profiles × 2 keys
+  assert.equal(got.size, 12); // 4 profiles × 3 keys
   const p1 = must(got.get('/p1'));
   assert.equal(p1.user, 'a1x_liisa');
   assert.equal(p1.profile, 'default');
   assert.equal(p1.acct, 'a1x');
   // the SNI key resolves to the same record
   assert.equal(got.get('s1.example.com')?.user, 'a1x_liisa');
+  // …and so does the BINDS alias — the same bytes, not a copy
+  const alias = must(got.get('u/a1x_liisa/default'));
+  assert.equal(alias.profileNo, p1.profileNo);
+  assert.equal(alias.categories, p1.categories);
+  assert.equal(must(got.get('u/a1x_liisa/kids')).profile, 'kids');
+  assert.equal(must(got.get('u/a1x_matti/default')).statsOff, true);
+  assert.equal(must(got.get('u/b2y_anna/default')).acct, 'b2y');
 });
 
 void test('record fields: profileNo, categories, limits, debug, stats', () => {
@@ -197,7 +204,7 @@ void test('regex kind maps to below; allow beats deny on name+kind', () => {
   );
 });
 
-void test('a path/sni key collision keeps the first record', () => {
+void test('a path/sni/u-alias key collision keeps the first record', () => {
   const { ctx } = fixtureCtx({
     // two profiles sharing the same path — first-in-file wins
     usersLua:
@@ -208,5 +215,5 @@ void test('a path/sni key collision keeps the first record', () => {
   });
   const got = collect(ctx);
   assert.equal(got.get('/same')?.user, 'a1x_liisa');
-  assert.equal(got.size, 3); // /same once + two sni keys
+  assert.equal(got.size, 5); // /same once + 2 sni + 2 u/ keys
 });

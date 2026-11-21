@@ -17,6 +17,7 @@ import type { ListsStatus } from './lists.ts';
 import type { DnsProbes, UpdatesStatus } from './probes.ts';
 
 import { accountRows } from '../accounts/accounts.ts';
+import { currentBundleVersion } from '../cdb/bundle.ts';
 import { readRatelimit } from '../dnsdist/ratelimit.ts';
 import { statsDayFiles } from '../dnsdist/stats.ts';
 import { awkNum } from '../pure/format.ts';
@@ -81,6 +82,8 @@ export const machineWarns = new Set([
 
 export interface CheckData {
   backup: { count: string; teleporterMissing: boolean; ts: number } | null;
+  // stage C1 — dnsdist's loaded bundle version vs the on-disk `current`
+  bundle: { current: number | null; loaded: number | null };
   cert: { dotDays: number | null; dotSame: boolean; mainDays: number };
   counts: { accounts: number; profiles: number; users: number };
   disk: { availGb: number; size: number; used: number };
@@ -451,6 +454,19 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('lists');
   }
 
+  // stage C1 — the Bundle row's data: the version dnsdist reports it
+  // loaded (/run/dnsdist/bundle.version, written by maintenance()) vs
+  // the on-disk `current` MANIFEST. Any drift — missing, behind or
+  // ahead — means dnsdist is not running the bundle on disk.
+  const loadedText = (readIfExists(ctx.dnsdistBundleVersion) ?? '').trim();
+  const bundle = {
+    current: currentBundleVersion(ctx),
+    loaded: /^\d+$/.test(loadedText) ? Number(loadedText) : null,
+  };
+  if (bundle.loaded !== bundle.current) {
+    warn.push('bundle');
+  }
+
   // check-all.sh:116-118 — today's dnsdist totals
   const todayFiles = statsDayFiles(ctx, 1, nowMs);
   const todayFile = todayFiles.length === 0 ? undefined : todayFiles[0];
@@ -482,6 +498,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
 
   return {
     backup: bk,
+    bundle,
     cert: { dotDays, dotSame, mainDays },
     counts: { accounts, profiles, users },
     disk: { availGb, size: dfs.size, used: dfs.used },

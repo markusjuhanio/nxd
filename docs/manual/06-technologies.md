@@ -33,8 +33,8 @@ Jokaisella verkon laitteella on **IP-osoite**. IPv4-osoite on neljä lukua (esim
 
 | Osoitteet | Merkitys | Tässä palvelussa |
 |---|---|---|
-| `127.0.0.1` (localhost) | kone itse; ei koskaan lähde verkkoon | dnsdist, Pi-hole ja unbound puhuvat toisilleen tässä |
-| `192.168.0.0/16`, `10.0.0.0/8` | yksityiset osoitteet, eivät näy internetiin | kotiverkko 192.168.0.x; VPN 10.233.34.x; profiilien keksityt ECS-osoitteet 10.200–232.x.x |
+| `127.0.0.1` (localhost) | kone itse; ei koskaan lähde verkkoon | dnsdist ja unbound puhuvat toisilleen tässä |
+| `192.168.0.0/16`, `10.0.0.0/8` | yksityiset osoitteet, eivät näy internetiin | kotiverkko 192.168.0.x; VPN 10.233.34.x; profiilinumeroinnin vanha ECS-alue 10.200–232.x.x |
 | muut | julkiset osoitteet | kodin julkinen IP, jonka `dns.nxd.fi` kertoo |
 
 Merkintä `/24` tai `/32` kertoo, kuinka monta osoitteen alkubittiä on kiinteä: `192.168.0.0/24` tarkoittaa osoitteita 192.168.0.0–255, ja `/32` täsmälleen yhtä osoitetta.
@@ -65,7 +65,7 @@ DNS:ssä on kolme roolia:
 
 - **Stub resolver** on laitteen oma DNS-asiakas. Se ei selvitä mitään itse, vaan kysyy kaiken yhdeltä resolverilta. Tässä palvelussa se on puhelimen DoH- tai DoT-asiakas.
 
-- **Rekursiivinen resolveri** selvittää vastauksen kysymällä nimipalvelimilta ketjussa ja muistaa tuloksen. Tässä palvelussa se on unbound (ja Pi-hole sen edessä).
+- **Rekursiivinen resolveri** selvittää vastauksen kysymällä nimipalvelimilta ketjussa ja muistaa tuloksen. Tässä palvelussa se on unbound (ja dnsdist sen edessä).
 
 - **Autoritatiivinen nimipalvelin** tietää lopullisen vastauksen omalle domainilleen. nxd.fi:n autoritatiiviset palvelimet ovat OVH:lla.
 
@@ -79,7 +79,7 @@ Rekursiivinen haku etenee nimen oikeasta reunasta vasemmalle eli ylhäältä ala
 
 unbound muistaa jokaisen välivaiheen. Kun seuraavaksi kysytään `areena.yle.fi`, se kysyy suoraan yle.fi:n nimipalvelimelta, koska juuren ja .fi:n vastaukset ovat jo muistissa.
 
-Haun voi katsoa itse minillä: `dig +trace www.yle.fi` näyttää jokaisen portaan, ja `dig @127.0.0.1 www.yle.fi` kysyy Pi-holelta kuten kotiverkon laite.
+Haun voi katsoa itse minillä: `dig +trace www.yle.fi` näyttää jokaisen portaan, ja `dig @127.0.0.1 www.yle.fi` kysyy dnsdistiltä kuten kotiverkon laite.
 
 **DNS-viesti** on pieni binääriviesti, jossa on tunniste (ID, jolla vastaus yhdistetään kysymykseen), liput, kysymysosa ja vastausosa. Lyhennetty `dig`-tuloste näyttää osat:
 
@@ -116,7 +116,7 @@ Vastauksella on myös tilakoodi:
 | SERVFAIL | resolveri ei saanut luotettavaa vastausta | DNSSEC-virhe, nimipalvelin ei vastaa |
 | REFUSED | palvelin kieltäytyy | dnsdist: tuntematon profiili tai rajan ylitys |
 
-Estetty nimi saa Pi-holelta vastauksen `0.0.0.0` (tila NOERROR). Laite yrittää yhteyttä olemattomaan osoitteeseen ja epäonnistuu heti, joten mainospaikka jää tyhjäksi eikä sivu jää odottamaan.
+Estetty nimi saa dnsdistiltä vastauksen `0.0.0.0` (tila NOERROR; sama muoto kuin Pi-holellakin oli). Laite yrittää yhteyttä olemattomaan osoitteeseen ja epäonnistuu heti, joten mainospaikka jää tyhjäksi eikä sivu jää odottamaan.
 
 Tavallinen DNS kulkee UDP:n portissa 53 salaamattomana. Kuka tahansa verkon varrella (vieras wifi, operaattori) näkee jokaisen kysytyn nimen ja voi jopa vaihtaa vastauksen. Tämän takia palvelu käyttää DoH:ta ja DoT:ta, ja portti 53 on auki vain kotiverkkoon ja VPN:ään.
 
@@ -173,15 +173,15 @@ Vastaus voi olla muistissa kolmessa kerroksessa, ja jokainen pitää sen TTL:n a
 | Kerros | Muistaa | Tyhjennys |
 |---|---|---|
 | Laite (puhelin, selain) | viimeisimmät vastaukset, myös 0.0.0.0 | lentokonetila päälle ja pois, selaimen uudelleenkäynnistys |
-| Pi-hole | vastaukset kaikille profiileille | `sudo pihole reloaddns` |
+| dnsdist | CDB-paketti (päätösdata, ei vastausvälimuistia) | `sudo bundle-build` / `sudo systemctl restart dnsdist` |
 | unbound | vastaukset internetistä | `sudo systemctl restart unbound` |
 
 Välimuisti tekee toistuvista kyselyistä millisekunnin mittaisia: ensimmäinen haku `www.yle.fi` voi kestää 50 ms (kolme nimipalvelinta), seuraava alle 1 ms.
 
 Esimerkki siitä, miksi muutos ei näy heti:
 
-1. Klo 12.00 puhelin kysyy `tracker.example`, ja Pi-hole estää sen: `0.0.0.0`. Pi-hole antaa estolle lyhyen TTL:n, mutta selain ja käyttöjärjestelmä voivat pitää vastauksen omassa muistissaan pidempään.
-1. Klo 12.01 nimi sallitaan Pi-holessa.
+1. Klo 12.00 puhelin kysyy `tracker.example`, ja dnsdist estää sen: `0.0.0.0`. Estolle annetaan lyhyt TTL, mutta selain ja käyttöjärjestelmä voivat pitää vastauksen omassa muistissaan pidempään.
+1. Klo 12.01 nimi sallitaan omissa säännöissä.
 1. Puhelin käyttää yhä muistamaansa vastausta, kunnes sen muisti vanhenee tai se tyhjennetään (lentokonetila).
 
 Myös "nimeä ei ole" (NXDOMAIN) muistetaan (*negatiivinen välimuisti*), joten juuri luotu uusi nimi voi näkyä olemattomana jonkin aikaa.

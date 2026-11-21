@@ -16,6 +16,7 @@ import { reloadLists } from '../pihole/reload.ts';
 import {
   type AddedProfile,
   addProfile,
+  checkProfileBind,
   deleteProfile,
 } from '../profiles/lifecycle.ts';
 import { bashTestInt, validQps, validUserName } from '../pure/validate.ts';
@@ -139,6 +140,12 @@ export const deleteUser = async (
       'not-found',
       `user not found: ${usr} (use the full id, e.g. nxd_public)`,
     );
+  }
+  // C1 — the dnsdist BINDS guard up front: a bound profile anywhere in
+  // the list refuses the whole delete before the first row is touched
+  // (the MAC-client rule's replacement)
+  for (const prof of list) {
+    checkProfileBind(ctx, usr, prof);
   }
   // del-user.sh:18-22 — for PROF in $PROFS: del-profile … || stop. Each
   // deleted profile is reported live via onDeleted so a later cleanup

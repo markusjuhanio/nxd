@@ -121,7 +121,11 @@ void test('why blocked answer with own deny + lists', async () => {
 
 void test('why kids SafeSearch answer', async () => {
   const { ctx } = fixtureCtx({
-    safesearchLua: 'return { ips = { "146.75.32.157", "216.58.214.174" } }\n',
+    // the canonical render — config.cdb's strict parser reads it back
+    safesearchLua:
+      'return {\n' +
+      '  ["forcesafesearch.google.com"] = "146.75.32.157,216.58.214.174",\n' +
+      '}\n',
   });
   seedBundle(ctx);
   ctx.runner = makeRunner({

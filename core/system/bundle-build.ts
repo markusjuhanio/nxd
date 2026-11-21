@@ -1,13 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-// core/system/bundle-build.ts — the three bundle publishers (roadmap
-// 2b A4): publishUsersCdb rebuilds users.cdb from the store and rides
-// every writeStore commit, publishBlocklistCdb rebuilds blocklist.cdb
-// from the downloaded lists at the end of a non-empty lists-update,
-// and bundleBuild (the bundle-build command) rebuilds both into one
-// version. Each builds the .cdb into a temp dir, then hands it to
-// publishBundle — identical inputs come back `unchanged` and no new
-// version lands.
+// core/system/bundle-build.ts — the bundle publishers (roadmap 2b A4
+// + stage C1): publishUsersConfigCdb rebuilds users.cdb + config.cdb
+// from the store and rides every writeStore commit (one bundle
+// version per commit, not two), publishConfigCdb rebuilds config.cdb
+// alone (the safesearch-update write), publishBlocklistCdb rebuilds
+// blocklist.cdb from the downloaded lists at the end of a non-empty
+// lists-update, and bundleBuild (the bundle-build command) rebuilds
+// all three into one version. Each builds the .cdb into a temp dir,
+// then hands it to publishBundle — identical inputs come back
+// `unchanged` and no new version lands.
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,9 +21,16 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { publishBundle } from '../cdb/bundle.ts';
 import { writeCdbStream } from '../cdb/write.ts';
+import { parseSafeSearchLua } from '../dnsdist/safesearch.ts';
 import { blocklistEntries } from '../lists/blocklist.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { openStore } from '../store/db.ts';
+import { readIfExists } from '../runtime/fsx.ts';
+import {
+  listDebugRows,
+  listLimitRows,
+  listProfileRows,
+  openStore,
+} from '../store/db.ts';
 import { usersCdbEntries } from '../users/users-cdb.ts';
 
 // how many key→value round-trips a newly installed .cdb must pass
@@ -49,23 +58,69 @@ const sampled = (
   return gen();
 };
 
-// Rebuild users.cdb from the open store and publish it; the store's
-// other bundle file carries over as a hard link.
-export const publishUsersCdb = async (
+// config.cdb (stage C1) — the dnsdist readers' non-record keys:
+// `ip` = the `_ip` rate limit verbatim (dnsdist reads it once at
+// config load, so rate-limit's restart semantics keep working);
+// `safe/<target>` = the SafeSearch addresses parsed back out of the
+// deployed safesearch.lua; `dbg/<user>` = the debug expiry the
+// maintenance sweep watches (last-in-seq-wins like usersCdbEntries);
+// `statkeys` = the comma-separated keep-set the stats sweep retains
+// (`_all` plus every stats-on profile key).
+export const configCdbEntries = (
+  ctx: ServerContext,
+  db: DatabaseSync,
+): { entries: CdbEntry[]; keys: number } => {
+  const entries: CdbEntry[] = [];
+  const push = (key: string, value: string): void => {
+    entries.push({
+      key: Buffer.from(key, 'utf8'),
+      value: Buffer.from(value, 'utf8'),
+    });
+  };
+  const limits = new Map(listLimitRows(db).map((r) => [r.key, r.value]));
+  const ip = limits.get('_ip');
+  if (ip !== undefined) {
+    push('ip', ip);
+  }
+  for (const [target, ips] of parseSafeSearchLua(
+    readIfExists(ctx.safesearchLua),
+  )) {
+    push(`safe/${target}`, ips.join(','));
+  }
+  const debug = new Map<string, string>();
+  for (const r of listDebugRows(db)) {
+    debug.set(r.user, r.epoch);
+  }
+  for (const [user, epoch] of debug) {
+    push(`dbg/${user}`, epoch);
+  }
+  const statKeys = [
+    '_all',
+    ...listProfileRows(db)
+      .filter((p) => !p.statsOff)
+      .map((p) => `${p.user}/${p.profile}`),
+  ];
+  push('statkeys', statKeys.join(','));
+  return { entries, keys: entries.length };
+};
+
+// Rebuild config.cdb alone and publish it — the safesearch-update
+// write path; the bundle's other files carry over as hard links.
+export const publishConfigCdb = async (
   ctx: ServerContext,
   db: DatabaseSync,
 ): Promise<BundleResult & { keys: number }> => {
-  const { entries, keys } = usersCdbEntries(db);
-  const dir = mkdtempSync(join(tmpdir(), 'nxd-users-'));
+  const { entries, keys } = configCdbEntries(ctx, db);
+  const dir = mkdtempSync(join(tmpdir(), 'nxd-config-'));
   try {
-    const path = join(dir, 'users.cdb');
+    const path = join(dir, 'config.cdb');
     writeCdbStream(path, entries, 0o644);
     const result = await publishBundle(
       ctx,
-      [{ name: 'users.cdb', path }],
+      [{ name: 'config.cdb', path }],
       [
         {
-          name: 'users.cdb',
+          name: 'config.cdb',
           records: keys,
           samples: entries.slice(0, SAMPLES),
         },
@@ -77,8 +132,51 @@ export const publishUsersCdb = async (
   }
 };
 
+// Rebuild users.cdb + config.cdb from the open store and publish them
+// as one bundle version — writeStore commits and data-import republish
+// share this so a single commit never lands two versions.
+export const publishUsersConfigCdb = async (
+  ctx: ServerContext,
+  db: DatabaseSync,
+): Promise<BundleResult & { config: number; users: number }> => {
+  const { entries: userEntries, keys: userKeys } = usersCdbEntries(db);
+  const { entries: configEntries, keys: configKeys } = configCdbEntries(
+    ctx,
+    db,
+  );
+  const dir = mkdtempSync(join(tmpdir(), 'nxd-users-'));
+  try {
+    const userPath = join(dir, 'users.cdb');
+    writeCdbStream(userPath, userEntries, 0o644);
+    const configPath = join(dir, 'config.cdb');
+    writeCdbStream(configPath, configEntries, 0o644);
+    const result = await publishBundle(
+      ctx,
+      [
+        { name: 'config.cdb', path: configPath },
+        { name: 'users.cdb', path: userPath },
+      ],
+      [
+        {
+          name: 'config.cdb',
+          records: configKeys,
+          samples: configEntries.slice(0, SAMPLES),
+        },
+        {
+          name: 'users.cdb',
+          records: userKeys,
+          samples: userEntries.slice(0, SAMPLES),
+        },
+      ],
+    );
+    return { config: configKeys, users: userKeys, ...result };
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+};
+
 // Rebuild blocklist.cdb from the downloaded lists and publish it; the
-// store's users.cdb carries over as a hard link.
+// bundle's other files carry over as hard links.
 export const publishBlocklistCdb = async (
   ctx: ServerContext,
   db: DatabaseSync,
@@ -109,14 +207,15 @@ export const publishBlocklistCdb = async (
   }
 };
 
-// The bundle-build command's job: rebuild both files into one new
-// version (or report unchanged when neither input moved). Guard on the
+// The bundle-build command's job: rebuild all three files into one new
+// version (or report unchanged when no input moved). Guard on the
 // store existing: openStore would create an empty db and publish a
 // live bundle whose users.cdb has zero keys.
 export const bundleBuild = async (
   ctx: ServerContext,
 ): Promise<{
   blocklist: BlocklistStats;
+  config: { keys: number };
   result: BundleResult;
   users: { keys: number };
 }> => {
@@ -132,7 +231,11 @@ export const bundleBuild = async (
       skipped: 0,
     };
     const blockSamples: CdbEntry[] = [];
-    const { entries: userEntries, keys } = usersCdbEntries(db);
+    const { entries: userEntries, keys: userKeys } = usersCdbEntries(db);
+    const { entries: configEntries, keys: configKeys } = configCdbEntries(
+      ctx,
+      db,
+    );
     const dir = mkdtempSync(join(tmpdir(), 'nxd-bundle-'));
     try {
       const blockPath = join(dir, 'blocklist.cdb');
@@ -143,10 +246,13 @@ export const bundleBuild = async (
       );
       const userPath = join(dir, 'users.cdb');
       writeCdbStream(userPath, userEntries, 0o644);
+      const configPath = join(dir, 'config.cdb');
+      writeCdbStream(configPath, configEntries, 0o644);
       const result = await publishBundle(
         ctx,
         [
           { name: 'blocklist.cdb', path: blockPath },
+          { name: 'config.cdb', path: configPath },
           { name: 'users.cdb', path: userPath },
         ],
         [
@@ -156,13 +262,23 @@ export const bundleBuild = async (
             samples: blockSamples,
           },
           {
+            name: 'config.cdb',
+            records: configKeys,
+            samples: configEntries.slice(0, SAMPLES),
+          },
+          {
             name: 'users.cdb',
-            records: keys,
+            records: userKeys,
             samples: userEntries.slice(0, SAMPLES),
           },
         ],
       );
-      return { blocklist, result, users: { keys } };
+      return {
+        blocklist,
+        config: { keys: configKeys },
+        result,
+        users: { keys: userKeys },
+      };
     } finally {
       rmSync(dir, { force: true, recursive: true });
     }

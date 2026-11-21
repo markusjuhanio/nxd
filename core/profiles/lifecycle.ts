@@ -368,6 +368,28 @@ export const addProfile = async (
   };
 };
 
+// stage C1 — the dnsdist.conf BINDS guard, the Pi-hole MAC-client
+// rule's replacement (KI-SERVER-01 §6): a profile whose `u/<user>/<p>`
+// alias the deployed dnsdist.conf binds to a plain-DNS source range
+// (e.g. the TV box's /32) must not be deleted — the bind would outlive
+// the record it resolves. Text check on the deployed conf; the alias
+// can't collide with a longer key because a `u/` alias ends at the
+// profile name. deleteUser calls this for every profile up front so a
+// bound profile refuses the whole delete before any row is touched.
+export const checkProfileBind = (
+  ctx: ServerContext,
+  user: string,
+  profile: string,
+): void => {
+  const conf = readIfExists(ctx.dnsdistConf) ?? '';
+  if (new RegExp(`u/${user}/${profile}(?![0-9a-z_/])`).test(conf)) {
+    throw new NxdError(
+      'conflict',
+      `profile ${user}/${profile} is bound in dnsdist.conf`,
+    );
+  }
+};
+
 // del-profile.sh:21-35 — everything after the confirm (the command owns
 // it): the users/profiles row removal commits in one transaction (the
 // users row goes when its last profile does), then mobileconfig dir +
@@ -384,6 +406,7 @@ export const deleteProfile = async (
   if (!validName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
   }
+  checkProfileBind(ctx, usr, prof);
   const { value: row } = await writeStore(
     ctx,
     (db) => {

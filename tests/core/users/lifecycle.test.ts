@@ -4,7 +4,7 @@
 // tests/commands/users/.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -130,6 +130,32 @@ void test('deleteUser returns deleted/stopped and kinds', async () => {
   const res2 = await deleteUser(ctx2, 'liisa');
   assert.deepEqual(res2.deleted, ['default']);
   assert.deepEqual(res2.stopped, { cause: 'bad ip', profile: 'kids' });
+});
+
+void test('deleteUser refuses when any profile is conf-bound', async () => {
+  const { ctx } = fixtureCtx({ usersLua: LIFE_USERS });
+  ctx.piFetch = piFake().fetchFn;
+  ctx.runner = lifeRunner().runner;
+  // stage C1 — the BINDS guard runs before the first delete: one bound
+  // profile anywhere refuses the whole user delete atomically
+  writeFileSync(
+    ctx.dnsdistConf,
+    '{ "192.168.0.159/32", "u/a1x_liisa/kids" },\n',
+  );
+  assert.deepEqual(await kind(() => deleteUser(ctx, 'liisa')), {
+    kind: 'conflict',
+    message: 'profile a1x_liisa/kids is bound in dnsdist.conf',
+  });
+  // nothing was deleted — both profile rows survive
+  const db = openStore(ctx.dataDb);
+  try {
+    assert.equal(listProfileRows(db, 'a1x_liisa').length, 2);
+  } finally {
+    db.close();
+  }
+  // a user with no bound profile deletes normally
+  const res = await deleteUser(ctx, 'matti');
+  assert.deepEqual(res.deleted, ['default']);
 });
 
 void test('setUserStats kinds and store write', async () => {

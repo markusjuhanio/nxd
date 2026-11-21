@@ -125,7 +125,9 @@ void test('getWhy — allowed name', async () => {
 
 void test('getWhy — kids SafeSearch answer', async () => {
   const { ctx } = fixtureCtx({
-    safesearchLua: 'return { ips = { "146.75.32.157" } }\n',
+    // the canonical render — config.cdb's strict parser reads it back
+    safesearchLua:
+      'return {\n  ["forcesafesearch.google.com"] = "146.75.32.157",\n}\n',
   });
   seedBundle(ctx);
   digOnly(ctx, { 'www.google.com A': '146.75.32.157\n' });

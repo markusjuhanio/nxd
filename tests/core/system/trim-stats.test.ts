@@ -1,7 +1,7 @@
 // Tests for commands/system/trim-stats.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -20,6 +20,9 @@ void test('trim-stats', () => {
     },
     NOW,
   );
+  mkdirSync(ctx.threatsDir, { recursive: true });
+  writeFileSync(join(ctx.threatsDir, '2026-08-15.log'), 'x\n'); // old → deleted
+  writeFileSync(join(ctx.threatsDir, '2026-11-14.log'), 'x\n'); // recent → kept
   assert.equal(trimStatsMain(ctx), 0);
   assert.equal(
     readFileSync(join(ctx.statsDir, '2026-08-15.stats'), 'utf8'),
@@ -28,5 +31,10 @@ void test('trim-stats', () => {
   assert.equal(
     readFileSync(join(ctx.statsDir, '2026-11-14.stats'), 'utf8'),
     'x/y 1 1\n',
+  );
+  assert.throws(() => readFileSync(join(ctx.threatsDir, '2026-08-15.log')));
+  assert.equal(
+    readFileSync(join(ctx.threatsDir, '2026-11-14.log'), 'utf8'),
+    'x\n',
   );
 });

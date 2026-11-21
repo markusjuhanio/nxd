@@ -124,6 +124,15 @@ export const main = async (
         (d.lists.failed > 0 ? ` · ${d.lists.failed} failed` : '') +
         (d.lists.stale > 0 ? ` · ${d.lists.stale} stale` : '');
   row('Lists', lists);
+  // stage C1 — the bundle version dnsdist loaded vs the disk's
+  // `current`; drift also fires the `bundle` warn
+  const bundle =
+    d.bundle.loaded === d.bundle.current
+      ? d.bundle.current === null
+        ? 'none'
+        : `v${d.bundle.current}`
+      : `v${d.bundle.current ?? '-'} · loaded ${d.bundle.loaded ?? '-'} DRIFT`;
+  row('Bundle', bundle);
   row('Updates', updates);
   row('Limits', limits);
   io.out.write('\n');

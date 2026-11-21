@@ -155,9 +155,13 @@ void test('republish regenerates the files from the store', async () => {
   assert.ok(text.includes('limits.lua: identical\n'));
   assert.ok(text.includes('debug.lua: written\n'));
   assert.equal(readFileSync(ctx.debugLua, 'utf8'), FIXTURE.debugLua);
-  // A4: republish skips writeStore, so it refreshes users.cdb itself —
-  // first bundle publish on this ctx
-  assert.ok(text.includes('users.cdb: 8 keys\n'));
+  // A4/C1: republish skips writeStore, so it refreshes users.cdb +
+  // config.cdb itself — first bundle publish on this ctx; users.cdb
+  // carries 4 profiles × 3 keys (path + sni + u/ alias), config.cdb
+  // the `ip`, `dbg/a1x_liisa` and `statkeys` rows (no safesearch.lua
+  // in the fixture → no `safe/` keys)
+  assert.ok(text.includes('users.cdb: 12 keys\n'));
+  assert.ok(text.includes('config.cdb: 3 keys\n'));
   assert.ok(text.includes('bundle: v1\n'));
   assert.equal(errText(err), '');
   // audited like a store write — one data.log line

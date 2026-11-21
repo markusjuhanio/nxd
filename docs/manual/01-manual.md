@@ -16,8 +16,10 @@ Nopea viite päivittäiseen ylläpitoon. Dokumentissa ei ole salaisia arvoja (Do
 ```
 DoH  :443  /dns-<polku>        → Caddy (purkaa TLS:n) --h2c + PROXY v2--→ dnsdist :8053 ┐
 DoT  :853  <nimi>.dns.nxd.fi   → Caddy (SNI, ei pura) --TLS + PROXY v2--→ dnsdist :8853 ┤
-                                                                                         └→ Pi-hole :53 → unbound :5335 → juuripalvelimet → .fi → domainin nimipalvelin
-Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
+Kotiverkko / VPN / loopback :53 ──────────────────────────────────────→ dnsdist :53  ┴→ unbound :5335 → juuripalvelimet → .fi → domainin nimipalvelin
+
+dnsdist suodattaa itse CDB-paketista (/var/lib/nxd/bundle/); Pi-hole on pysäytettynä
+(C1-vaiheessa alkaen, asennettuna paluutien varalta kunnes C2 poistaa sen).
 ```
 
 **Rajoitukset kerroksittain:**
@@ -51,54 +53,48 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 
 **Jos kaatuu:** DoH, DoT, julkinen sivu ja iOS-profiilit lakkaavat toimimasta. Kotiverkon DNS toimii.
 
-### 2.2 dnsdist (tunnistus, rajat ja ECS)
+### 2.2 dnsdist (tunnistus, suodatus ja rajat)
 
-**Mitä:** ottaa vastaan DoH- ja DoT-kyselyt, tunnistaa profiilin, tarkistaa rajat, liittää kyselyyn ECS-osoitteen ja vastaa lasten profiilin hakukonekyselyihin SafeSearch-osoitteella.
+**Mitä:** ottaa vastaan kaikki kyselyt — DoH:n, DoT:n ja pelkän DNS:n portissa 53 (loopback, kotiverkko 192.168.0.99, VPN 10.233.34.1). Tunnistaa profiilin, tarkistaa rajat, tekee suodatuspäätöksen CDB-paketista ja vastaa lasten profiilin hakukonekyselyihin SafeSearch-osoitteella. Pi-holea ei ole enää kyselypolussa.
 
 **Miten toimii:**
 
 - Ajetaan käyttäjänä `_dnsdist`. ufw estää sitä ottamasta yhteyksiä koneen ulkopuolelle (owner-sääntö).
-- Lukee tiedostot `users.lua`, `limits.lua`, `debug.lua` ja `safesearch.lua` uudelleen noin 3 sekunnin välein ilman uudelleenkäynnistystä.
+- Lukee versioidun CDB-paketin kansiosta `/var/lib/nxd/bundle/current/` (`blocklist.cdb`, `users.cdb`, `config.cdb`). Kun paketin versio vaihtuu, dnsdist lataa sen noin sekunnin sisällä ilman uudelleenkäynnistystä; ladattu versio kirjataan tiedostoon `/run/dnsdist/bundle.version`, jonka `check` vertaa levyn versioon (`Bundle`-rivi).
 - Kyselyn käsittely:
-  1. Lukee PROXY v2 -otsakkeesta kysyjän oikean IP-osoitteen.
-  2. Tunnistaa profiilin salaisesta polusta (`X-Orig-Path`, DoH) tai SNI-nimestä (DoT) tiedoston `users.lua` avulla.
-  3. Tarkistaa rajat (token bucket, purske 2×): IP-osoite (koodin oletus 50, palvelimella 200), profiili (oletus 50) ja tili (oletus 150).
-  4. Liittää kyselyyn profiilin ECS-osoitteen `10.X.Y.Z/32`.
-  5. Lasten profiili: vastaa hakukoneiden kyselyihin itse SafeSearch-palvelimen osoitteella.
+  1. Lukee PROXY v2 -otsakkeesta kysyjän oikean IP-osoitteen (DoH/DoT) ja tarkistaa IP-rajan.
+  2. Tunnistaa profiilin: DoH `X-Orig-Path`-polku, DoT SNI-nimi tai — pelkässä DNS:ssä — lähdeosoite (`BINDS`-taulu: kotiverkko ja VPN → pääprofiili, tv-boksin `192.168.0.159/32` → oma profiili). Avain löytyy `users.cdb`:stä.
+  3. Tekee suodatuspäätöksen: omat sallinnat voittavat omat estot, ne voittavat estolistakategoriat; `blocklist.cdb` tarkistaa tarkan nimen ja ylemmät nimikkeet.
+  4. Lasten profiili: vastaa hakukoneiden kyselyihin itse SafeSearch-osoitteella (`config.cdb` `safe/`).
+  5. Tarkistaa rajat (token bucket): IP-osoite (koodin oletus 50, palvelimella 200), profiili (oletus 50) ja tili (oletus 150).
   6. Tuntematon profiili tai ylitetty raja: vastaus `REFUSED`.
-- Välittää kyselyn Pi-holelle (`127.0.0.1:53`).
+- Välittää sallitun kyselyn suoraan unboundille (`127.0.0.1:5335`) — ECS:iä ei enää käytetä. Vastauksessa tarkistetaan CNAME-kohteet: jos kohde on estolistalla, dnsdist muokkaa koko vastauksen estomuotoon (`0.0.0.0`/`::`).
+
+Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), joten `why` ja käyttäjät eivät huomaa eroa.
 
 **Tärkeimmät asetukset:**
 
 - `/etc/dnsdist/dnsdist.conf` (muutos vaatii uudelleenkäynnistyksen; deploy tekee sen).
-- `data/users.lua`, `data/limits.lua`, `data/debug.lua`, `data/safesearch.lua` (luetaan uudelleen automaattisesti).
-- IP-rajan muutos (`rate-limit ip`) vaatii uudelleenkäynnistyksen.
+- `/var/lib/nxd/bundle/current/` (luetaan automaattisesti version vaihtuessa).
+- `data/users.lua`, `data/limits.lua`, `data/debug.lua`, `data/safesearch.lua` jäävät paikalleen paluutietä varten — dnsdist ei enää lue niitä; `safesearch.lua`n sisältö päätyy `config.cdb`:hen paketin rakenteen kautta.
+- IP-rajan muutos (`rate-limit ip`) vaatii edelleen uudelleenkäynnistyksen (arvo luetaan `config.cdb`:stä käynnistyksessä).
 
 **Lokit:** `/run/dnsdist/ratelimit.stats` (rajan takia hylättyjen kyselyjen laskurit), kernel-loki `[DNSDIST-OUT]` (estetyt yhteysyritykset ulos).
 
-**Jos kaatuu:** DoH antaa virheen 502 ja DoT-yhteys ei aukea. Kotiverkon DNS ja WireGuard toimivat.
+**Jos kaatuu:** kaikki DNS lakkaa — kotiverkko, VPN, DoH ja DoT. Tämä on nyt se kaikkein kriittisin osa; paluutie C1-vaiheen aikana on käynnistää Pi-hole ja deploy vanhasta commitista (ohje: `05-recovery.md`).
 
-### 2.3 Pi-hole (suodatus)
+### 2.3 Pi-hole (pysäytettynä — vain paluutietä varten)
 
-**Mitä:** päättää, estetäänkö nimi. Valitsee ryhmän ECS-osoitteen perusteella. Ei tallenna kyselyjä.
+**Mitä:** pysäytetty C1-vaiheen alussa (`systemctl disable --now pihole-FTL`). Asennus ja asetukset jäävät paikalleen, jotta vanhaan tilaan voi palata: dnsdist pysäytetään, Pi-hole käynnistetään ja deploy vanhasta commitista. Pi-holen oma DHCP-palvelin on seis — reititin jakaa kotiverkon osoitteet taas (vaihe C1:n alussa otettu käyttöön, jakaa DNS:ksi `192.168.0.99`).
 
-**Miten toimii:**
+**Historiaa (tilanne ennen C1:tä):** Pi-hole teki suodatuksen ECS-osoitteen perusteella valitulla ryhmällä (`Default`, `ads`, `security`, `kids`, `none`). Sallinta voitti eston; CNAME-kohteet tarkistettiin; estetty vastaus oli `0.0.0.0`/`::`. Nämä säännöt on siirretty dnsdistin CDB-päätökseen.
 
-- Kuuntelee osoitteissa `127.0.0.1:53` ja `192.168.0.99:53` (kotiverkko).
-- ECS-osoite on Pi-holessa asiakas, joka kuuluu profiilin ryhmään (`Default`, `ads`, `security`, `kids` tai `none`) sekä käyttäjän ja tilin omien sääntöjen ryhmiin.
-- Sallinta voittaa aina eston. Muuten nimi estetään, jos se on estolistalla tai omissa estoissa. Myös CNAME-ketjun nimet tarkistetaan.
-- Estetty vastaus: `0.0.0.0` (A) tai `::` (AAAA).
-- ECS-osoitetta ei välitetä unboundille, joten se ei päädy internetiin.
+**Tärkeimmät tiedostot (paluutien varalta):**
 
-**Tärkeimmät asetukset:**
+- `/etc/pihole/`, estolistatietokanta `/etc/pihole/gravity.db` (ei päivity enää: `pihole -g` poistui ajastuksesta).
+- nxd:n hallitsemat asetukset: `/opt/nxd/dns/pihole/settings`.
 
-- `/etc/pihole/`, estolistatietokanta `/etc/pihole/gravity.db`.
-- Yksityisyystaso 3, tekstiloki pois, kyselytietokanta pois (`database.maxDBdays 0`).
-- nxd:n hallitsemat asetukset: `/opt/nxd/dns/pihole/settings` (deploy ajaa `pihole-FTL --config`).
-
-**Lokit:** `/var/log/pihole/pihole.log` (kotiverkon DHCP-tapahtumat ja virheet, tyhjennetään keskiyöllä; kyselyjä ei kirjata).
-
-**Jos kaatuu:** kaikki DNS lakkaa toimimasta (kotiverkko, VPN, DoH ja DoT).
+**Lokit:** `/var/log/pihole/pihole.log` (ei kasva pysäytettynä).
 
 ### 2.4 unbound (oma rekursio)
 
@@ -106,16 +102,17 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 
 **Miten toimii:**
 
-- Kuuntelee vain osoitteessa `127.0.0.1:5335`, ja vain Pi-hole käyttää sitä.
+- Kuuntelee vain osoitteessa `127.0.0.1:5335`, ja vain dnsdist käyttää sitä.
 - Kysyy juuripalvelimelta, sitten esimerkiksi `.fi`:n palvelimelta ja lopuksi domainin omalta nimipalvelimelta.
 - DNSSEC: virheellinen allekirjoitus → `SERVFAIL`.
+- Paikalliset nimet `mini`, `pi.hole` ja `*.lan` sekä `192.168.0.99`:n PTR-vastaus (käänteinen nimihaku) tulevat tiedostosta `local-names.conf` — ne vastataan paikallisena osoitteena `192.168.0.99` (Pi-holen `dns.reply.host` korvaantui tällä C1-vaiheessa).
 - Kovennus: `hide-identity`, `hide-version`, `qname-minimisation`, `harden-below-nxdomain`.
 
-**Tärkeimmät asetukset:** `/etc/unbound/unbound.conf.d/` (`hardening.conf`, `pi-hole.conf`, `performance.conf`).
+**Tärkeimmät asetukset:** `/etc/unbound/unbound.conf.d/` (`hardening.conf`, `pi-hole.conf`, `performance.conf`, `local-names.conf`).
 
 **Lokit:** `journalctl -u unbound`.
 
-**Jos kaatuu:** Pi-holen välimuistissa olevat nimet toimivat, uudet kyselyt saavat `SERVFAIL`. Estot toimivat edelleen, koska suodatus tehdään ennen unboundia.
+**Jos kaatuu:** uudet sallitut kyselyt saavat `SERVFAIL` (dnsdistillä ei ole vastausvälimuistia); estetut nimet vastataan edelleen, koska suodatus tehdään ennen unboundia.
 
 ### 2.5 ufw (palomuuri)
 
@@ -163,7 +160,7 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 | `who-ecs <ip>[/32]` | ECS-osoitteen omistaja: tili, käyttäjä, profiili ja ryhmät |
 | `del-user <käyttäjä>` | poistaa käyttäjän |
 | `add-profile <käyttäjä> [profiili] [account]` | lisää profiilin: `default`, `ads`, `security`, `kids` tai `none` (ei suodatusta, vain erikseen) |
-| `del-profile <käyttäjä> <profiili>` | poistaa profiilin (kysyy vahvistuksen) |
+| `del-profile <käyttäjä> <profiili>` | poistaa profiilin (kysyy vahvistuksen); kieltäytyy, jos profiilin `u/<käyttäjä>/<profiili>`-tunniste on sidottuna dnsdistin asetuksissa (esim. tv-boksi) — poista ensin sidos `dnsdist.conf`ista |
 | `show-profile <käyttäjä> <profiili>` | näyttää profiilin osoitteet (DoH, DoT, iOS-latauslinkki) |
 | `rotate-doh-path <käyttäjä> <profiili>` | vaihtaa salaisen DoH-polun |
 | `rotate-dot-name <käyttäjä> <profiili>` | vaihtaa salaisen DoT-nimen |
@@ -198,8 +195,8 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 | `own-domains-import [apply]` | tuo omat domainisäännöt Pi-holen `gravity.db`:stä `own_domains`-tauluun (ilman `apply` vain raportti; `apply` korvaa taulun) |
 | `lists-import [apply]` | rakentaa `lists`-taulun Pi-holen käytössä olevista estolistaosoitteista (ilman `apply` vain raportti kategoriakytkennöistä; `apply` korvaa taulun) |
 | `lists-update` | lataa `lists`-taulun estolistat kansioon `/var/lib/nxd/lists/` ja päivittää `blocklist.cdb`:n (ajastettu neljästi päivässä) |
-| `bundle-build` | rakentaa käsin uuden CDB-versiopaketin kansioon `/var/lib/nxd/bundle/` (`blocklist.cdb` + `users.cdb`; estää edelleen Pi-hole, `why` ja `inspect` lukevat pakettia) |
-| `bundle-compare [names-per-list]` | vertaa Pi-holen vastauksia CDB-päätökseen otosnimillä (oletus 150/lista + kaikki omat säännöt); erot ja virheet on selitettävä tai korjattava ennen kuin dnsdist siirtyy CDB:hen — lopetus 0 vain puhtaalla ajolla |
+| `bundle-build` | rakentaa käsin uuden CDB-versiopaketin kansioon `/var/lib/nxd/bundle/` (`blocklist.cdb` + `users.cdb` + `config.cdb`; dnsdist lukee tästä — manuaalinen ja korjauspolku, ajastukset ja tietokantakirjoitukset päivittävät jo) |
+| `bundle-compare [names-per-list]` | vertaa Pi-holen vastauksia CDB-päätökseen otosnimillä (oletus 150/lista + kaikki omat säännöt); Pi-hole pysäytettynä tämä palauttaa CDB-puolen tulokset — lopetus 0 vain puhtaalla ajolla |
 
 ### Valvonta
 
@@ -221,8 +218,8 @@ Kotiverkko :53                 → Pi-hole :53 → unbound :5335 → …
 | Osa | Kun se kaatuu |
 |---|---|
 | **Caddy** | DoH, DoT, julkinen sivu ja iOS-profiilit eivät toimi. Kotiverkon DNS toimii. `check` → `services`, `doh-test`, `dot-test`. |
-| **dnsdist** | DoH (502) ja DoT eivät toimi. Kotiverkon DNS ja WireGuard toimivat; Caddy jakaa yhä julkisen sivun. `check` → `services`, `doh-test`, `dot-test`. |
-| **Pi-hole** | Kaikki DNS lakkaa toimimasta (kotiverkko, VPN, DoH ja DoT). `check` → `services`, `dns-test`. |
+| **dnsdist** | Kaikki DNS lakkaa (kotiverkko, VPN, DoH ja DoT). `check` → `services`, `doh-test`, `dot-test`, `dns-test`. |
+| **Pi-hole** | Pysäytetty tarkoituksella (C1); `check` → `services`-rivillä `pihole-FTL` näkyy pois päältä — se on odotettua. |
 | **unbound** | Välimuistissa olevat nimet toimivat, uudet kyselyt saavat `SERVFAIL`. Estot toimivat. `check` → `dns-test`, `dnssec`. |
 | **ufw** | Jos säännöt eivät lataudu, deploy palauttaa edelliset. `check-ports` näyttää pudotukset. |
 
@@ -230,9 +227,8 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 
 ## 5. Tietosuoja
 
-- **Pi-hole:** ei tallenna haettuja nimiä (yksityisyystaso 3, tekstiloki pois, kyselytietokanta pois). `pihole.log`issa on vain kotiverkon DHCP-tapahtumat ja virheet, ja se tyhjennetään keskiyöllä.
-- **dnsdist:** päiväsummat kyselyistä ja estoista profiileittain (`/var/lib/nxd-stats/VVVV-KK-PP.stats`). Profiilirivit säilyvät 90 päivää, koko palvelun summa (`_all`) pysyvästi. Ei nimiä, kellonaikoja eikä IP-osoitteita.
-- **ECS:** `10.X.Y.Z` on keksitty tunniste, joka kertoo Pi-holelle profiilin. Pi-hole ei välitä sitä unboundille, joten domainien nimipalvelimet eivät näe sitä. Jos se näkyisi niille, ne voisivat yhdistää saman profiilin kyselyt toisiinsa.
+- **dnsdist:** ei tallenna haettuja nimiä. Päiväsummat kyselyistä ja estoista profiileittain (`/var/lib/nxd-stats/VVVV-KK-PP.stats`). Profiilirivit säilyvät 90 päivää, koko palvelun summa (`_all`) pysyvästi. Uhkaluokan (`threat`) estot kirjataan tiedostoon `/var/lib/nxd-threats/<päivä>.log` (säilyvyys 90 päivää — sama siivous kuin tilastoissa). Ei muita nimiä, kellonaikoja eikä IP-osoitteita.
+- **ECS:** ei käytössä enää — profiili tunnistetaan dnsdistin sisällä, joten mikään keksitty tunniste ei lähde kyselyn mukana.
 - **unbound:** `qname-minimisation` lähettää kullekin palvelimelle vain sen osan nimestä, jonka se tarvitsee.
 - **debug-user:** ainoa tilanne, jossa haetut nimet tallennetaan. Ylläpitäjä käynnistää sen itse, enintään 60 minuutiksi, muistiin (`/run/nxd-debug`), enintään 5000 riviä. Ei käytettävissä profiilille `nxd_public`.
 
@@ -274,9 +270,11 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 
 Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komennolla `git revert` (historiaa ei saa muuttaa, koska deploy päivittää `main`-haaran vain eteenpäin).
 
-### dnsdist: data-tiedostot ja pääasetukset
+### dnsdist: CDB-paketti ja pääasetukset
 
-- `users.lua`, `limits.lua`, `debug.lua` ja `safesearch.lua` luetaan uudelleen noin 3 sekunnin välein ilman uudelleenkäynnistystä.
+- dnsdist lukee datan versioidusta paketista `/var/lib/nxd/bundle/current/`: `blocklist.cdb` (estolistat), `users.cdb` (profiilit, omat säännöt, rajat, debug-ajat) ja `config.cdb` (IP-raja `ip`, SafeSearch-osoitteet `safe/`, debug-ajanavaimet `dbg/`, tilastotunnisteet `statkeys`).
+- Kun versio vaihtuu (`current`-linkki osoittaa uuteen `v<n>`-kansioon), dnsdist lataa kaikki kolme tiedostoa uudelleen noin sekunnin sisällä ja kirjoittaa ladatun version tiedostoon `/run/dnsdist/bundle.version`. `check` näyttää `Bundle`-rivin ja varoittaa (`bundle`), jos ladattu ja levyllä oleva versio eroavat tai merkki puuttuu.
+- `.lua`-data-tiedostot (`users.lua`, `limits.lua`, `debug.lua`, `safesearch.lua`) generoidaan edelleen tietokannasta paluutietä varten — dnsdist ei lue niitä enää.
 - `dnsdist.conf` vaatii uudelleenkäynnistyksen, siksi manifestissa on `restart:dnsdist`. Caddy osaa ladata asetukset lennossa (`reload:caddy`).
 
 ### ovh-dyn.ts (DynHost)
@@ -288,8 +286,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 ### SafeSearch-päivitys
 
 - `safesearch-update.ts` hakee unboundilta SafeSearch-palvelimien osoitteet (Google, Bing, DuckDuckGo, YouTube).
-- Ajetaan tunnin välein (minuutilla 17) ja kirjoittaa tiedoston `data/safesearch.lua`.
-- dnsdist lukee tiedoston noin 3 sekunnin välein.
+- Ajetaan tunnin välein (minuutilla 17) ja kirjoittaa tiedoston `data/safesearch.lua`; muuttunut tiedosto julkaisee samalla uuden `config.cdb`-version (`safe/`-avaimet), joka saapuu dnsdistiin paketin kautta.
 
 ### Omat domainit (salli ja estä)
 
@@ -299,13 +296,12 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 - Enintään 200 sääntöä ryhmää kohden.
 - Komennot: `allow-domain`, `deny-domain`, `del-domain`, `show-domains`.
 - `esimerkki.fi` = vain tämä nimi, `*.esimerkki.fi` = nimi ja kaikki alinimet.
-- Säännöt elävät myös SQLite-tietokannan `own_domains`-taulussa: `allow-domain`, `deny-domain` ja `del-domain` kirjoittavat sekä Pi-holeen että tietokantaan (Pi-hole estää edelleen). `own-domains-import` kokoaa `gravity.db`:n uudelleen tietokantaan; Pi-holen hallinnassa tehdyt ylläpitäjän säännöt tulevat `service`-tason riveiksi syykirjoituksineen.
+- Säännöt elävät myös SQLite-tietokannan `own_domains`-taulussa: `allow-domain`, `deny-domain` ja `del-domain` kirjoittavat sekä Pi-holeen että tietokantaan (paluutietä varten — dnsdist päättää `own_domains`-riveistä). `own-domains-import` kokoaa `gravity.db`:n uudelleen tietokantaan; Pi-holen hallinnassa tehdyt ylläpitäjän säännöt tulevat `service`-tason riveiksi syykirjoituksineen.
 
-### Estolistojen päivitys (pihole -g)
+### Estolistojen päivitys (lists-update)
 
-- Neljästi päivässä: klo 05.40, 11.40, 17.40 ja 23.40 (`/etc/cron.d/nxd`).
-- Lataa listat uudelleen (Hagezi, OISD, xRuffKez CTI sekä omat fi-scam, fi-ads ja fi-kids).
-- Kymmenen minuuttia gravityn jälkeen (klo 05.50 jne.) `lists-update` lataa samat listat erikseen kansioon `/var/lib/nxd/lists/` (`<urlin tiiviste>.txt`) tulevaa CDB-suodatusta varten — Pi-hole hoitaa eston edelleen, tämä ei muuta sitä. Latausvirhe, verkosta tyhjänä tullut lista tai yli 50 % pienentynyt tulos säilyttää edellisen toimivan tiedoston (tyhjä oma lista on sallittu — repo hallitsee sen sisällön). Latauksen jälkeen listat käännetään `blocklist.cdb`-tiedostoksi versioidusti kansioon `/var/lib/nxd/bundle/`; jokainen tietokantakirjoitus päivittää vastaavasti `users.cdb`:n. Pi-hole estää edelleen; `why` ja `inspect` lukevat pakettia (`sudo bundle-build` tekee saman käsin).
+- Neljästi päivässä: klo 05.50, 11.50, 17.50 ja 23.50 (`/etc/cron.d/nxd`). Pi-holen oma `pihole -g` on poistettu C1-vaiheessa — se ajaisi pysäytettyä FTL:ää vasten ja epäonnistuisi (paluu tuo rivin takaisin).
+- `lists-update` lataa `lists`-taulun listat kansioon `/var/lib/nxd/lists/` (`<urlin tiiviste>.txt`). Latausvirhe, verkosta tyhjänä tullut lista tai yli 50 % pienentynyt tulos säilyttää edellisen toimivan tiedoston (tyhjä oma lista on sallittu — repo hallitsee sen sisällön). Latauksen jälkeen listat käännetään `blocklist.cdb`-tiedostoksi versioidusti kansioon `/var/lib/nxd/bundle/`; jokainen tietokantakirjoitus päivittää `users.cdb`:n ja `config.cdb`:n samassa pakettiversiossa. dnsdist hakee uuden version sekunnin sisällä; `why` ja `inspect` lukevat samaa pakettia (`sudo bundle-build` tekee saman käsin).
 - Ladattujen listojen kirjaus ja tila ovat tietokannan `lists`-taulussa: `lists-import` rakentaa taulun Pi-holen adlist-osoitteista, joten uusi estolista lisätään repossa `LIST_SOURCES`-luetteloon ja otetaan käyttöön `lists-import apply`-komennolla — pelkkä lisäys Pi-holen hallinnassa ei riitä.
 - `check` varoittaa (`lists`), jos edellisestä päivityksestä on yli 12 tuntia, jonkun listan lataus on epäonnistunut tai lista on vanhentunut; `Lists`-rivillä näkyy `fetch onnistuneet/yhteensä`.
 
@@ -322,7 +318,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 - Ladatut estolistat: `/var/lib/nxd/lists/`
 - Deployn tila: `/var/lib/nxd-deploy/`
 - Ylläpitäjän loki: `/var/lib/admin-audit/`
-- Tilastot: `/var/lib/nxd-stats/`
+- Tilastot: `/var/lib/nxd-stats/`, uhkaestot `/var/lib/nxd-threats/`
 - Julkinen sivu: `/srv/public-root/`
 - Pi-hole: `/etc/pihole/`, `/etc/pihole/gravity.db`
 - Caddy: `/etc/caddy/`, `/var/lib/caddy/`
@@ -331,9 +327,9 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 
 ### Lokit
 
-- Pi-hole: `/var/log/pihole/pihole.log` (DHCP-tapahtumat ja virheet)
+- Pi-hole: `/var/log/pihole/pihole.log` (pysäytettynä — ei uusia rivejä)
 - Caddy: `/var/log/caddy/` (pääsyloki, noin vuorokausi)
-- dnsdist: `/run/dnsdist/ratelimit.stats` (hylätyt kyselyt), kernel-loki `[DNSDIST-OUT]` (yhteysyritykset ulos)
+- dnsdist: `/run/dnsdist/ratelimit.stats` (hylätyt kyselyt), `/run/dnsdist/bundle.version` (ladattu paketti), kernel-loki `[DNSDIST-OUT]` (yhteysyritykset ulos)
 - unbound: `journalctl -u unbound`
 - Palomuuri: `journalctl -k | grep UFW`
 - DynHost: `/var/log/ovh-dyn.log`, `journalctl -t ovh-dyn`
