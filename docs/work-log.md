@@ -20,7 +20,8 @@
 - Verified: `service` target resolves before user lookup (`own-domains.ts:58`, `show-domains.ts:47`); `allow-domain service` throws `invalid` (`allow-domain.ts:38-39`); writes go through `writeStore` with `files: []`; `usersCdbEntries`/`ruleApplies` level reach unchanged (`users-cdb.ts:38-58`) — file reads + verifier confirmation.
 - Verified: `writeStore` commits the txn then always calls `publishUsersConfigCdb` (`core/store/publish.ts`) — file read this session.
 - Verified: `syncListRows` insert/delete/update semantics and `listsUpdate` running it before the fetch loop (`db.ts:736-763`, `lists-update.ts:111-128`) — file read + verifier confirmation.
-- Unverified: on-mini behavior (bundle publish timing, `dig` outcomes, `check` output) — owner runs the plan's "Test it yourself" steps after deploy.
+- Verified: owner mini run — `deploy` → `deployed 5faae6c`, `file-check accept` (322 entries), `check` flags only `services` (pihole-FTL DOWN, expected until C2-3); `Lists` `8h ago · 3.7M domains · fetch 15/15`, `Bundle` v18→v27 after `lists-update`.
+- Verified: owner mini run — `commands` list drops the five deleted commands; `who-ecs` → command not found; `deny-domain`/`del-domain`/`allow-domain`/`show-domains` work store-only (`dig` → `0.0.0.0` on deny); `show-domains service` lists 14 flattened admin rules, `allow-domain service` refuses `service rules are deny-only`; `add-profile`/`del-profile` run without Pi-hole output; `lists-update` `15/15 ok` → `bundle: v27`; `data.log` audits `own-domain deny/del service`, `add-profile`, `del-profile`, `lists-update`.
 
 **Execution Rules**: Pi-hole stays installed+stopped until C2-3 — `checks/gravity.ts`, `backup-infra.ts`, `deploy.ts`, `bin.pihole`/`piholeFtl`, `gravityDb`/`piholeVersions` context fields are intentional leftovers; `check` keeps flagging `services`/`lists` until C2-3. Rollback = `deploy` of the previous commit.
 
@@ -28,16 +29,16 @@
 - [x] Implementation + tests (609) + KIs + Finnish owner docs per plan docs list
 - [x] verify-changes clean (3 rounds; 7 low findings fixed)
 - [x] Plan "For the owner"/"Test it yourself" match the build
-- [x] Commit `2118781` pushed to `origin/main`
-- [ ] Deploy to mini + owner runs plan "Test it yourself" (steps 1–15)
+- [x] Commit `2118781` pushed to `origin/main` (+ `5faae6c` work-log bookkeeping)
+- [x] Deployed `5faae6c` to mini; owner ran plan "Test it yourself" steps 1–15 — all pass
 
 **Blockers**: None
 
 **Files Modified**: new `core/users/own-domains.ts`; `core/{users,profiles,accounts}/lifecycle.ts`, `core/users/{users,users-cdb}.ts`, `core/profiles/profiles.ts`, `core/store/db.ts`, `core/system/{lists-update,commands}.ts`, `core/lists/{sources,blocklist}.ts`, `core/pure/{format,validate}.ts`, `core/runtime/context.ts`, `core/cdb/bundle.ts`, 11 `commands/users|system/*.ts`, `server/links`, `tests/*` (incl. new `tests/core/users/own-domains.test.ts`, `tests/helpers.ts`), `docs/ki/*`, `docs/manual/{01,02,05,06}`; deleted `core/pihole/` (7), `core/users/ecs.ts`, `core/system/bundle-compare.ts`, 5 commands + 7 test files
 **Plan**: `.agents/plans/2026-11-21-c2-1-pihole-code-out.md`
-**Git Context**: `2118781` `remove the pihole application path` pushed to `origin/main` (includes earlier `c9455fb` plan-approval commit)
+**Git Context**: `2118781` `remove the pihole application path` + `5faae6c` `record c2-1 push in work-log` pushed to `origin/main`
 
-**Verification Status**: Verified - No Issues (verify-changes round 3 clean after 7 low findings fixed)
-**Pushed**: Yes (`2118781`)
-**Deployed**: No
-**Status**: In progress — deploy + owner test on mini pending
+**Verification Status**: Verified - No Issues (verify-changes round 3 clean after 7 low findings fixed); owner-verified on mini (all 15 plan test steps pass)
+**Pushed**: Yes (`5faae6c`)
+**Deployed**: `5faae6c` on mini
+**Status**: Done — C2-1 live and verified; Pi-hole stays installed until C2-3
