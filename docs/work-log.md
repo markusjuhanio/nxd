@@ -1,3 +1,31 @@
+## [2026-11-23 00:10] [nxd] [main] 4d final base check — workaround scan recorded
+
+**Objective & Rationale**: roadmap 4d — `scan-workarounds` over the whole repo on the finished base; report results and open items into the work order.
+
+**Implementation Plan Summary**:
+- Report: `.agents/reports/workarounds-2026-11-22-base-check.md` (findings W1–W23, choices D1–D5, tasks P1–P7, server checks). Reviewed in place (5 rounds, clean); report-only, no code changed.
+- Roadmap `## 4d` marked done; owner decisions recorded: D1 shared job-status record, D3 exit 1 everywhere, D5 remove deleted-file cites; D2 decided later the same session (store table), D4 (next deploy reruns failed actions). Task list runs next: P1→P4→P5→P3→P2→P6 then D1–D5, before items 4e/5/6; P7 (`profiles.path`) stays pending owner review.
+
+**Evidence**:
+- Verified: `git grep`/`grep -r` counts (432 `.sh:NN` cites), file:line re-reads for the Verified-tagged findings; review reports `review-4d-base-check{,-r2,-r3,-r4,-r5}.md` (r1: 5 findings fixed; r2–r5: 1 low + clean).
+- Survey-sourced findings carry the scan passes' cites (marked in the report); six server checks deferred to the owner (list in the report and roadmap).
+
+**Current Status / TODOs**:
+- [x] scan + report
+- [x] owner decisions recorded (D1–D5)
+- [x] tasks in roadmap, committed + pushed (`5dd7d51`)
+- [ ] owner: the six server checks when convenient (report "Server checks" list)
+- [ ] owner: P7 `profiles.path` decision (keep vestigial vs drop column)
+
+**Blockers**: None
+
+**Files Modified**: `docs/plans/roadmap.md`
+**Git Context**: `5dd7d51` record 4d base-check results and tasks in roadmap
+**Verification Status**: Verified - No Issues
+**Pushed**: Yes (5dd7d51)
+**Deployed**: Not needed (docs only)
+**Status**: Done
+
 ## [2026-11-22 22:40] [nxd] [main] DoH upstream: pooled h2c, drop public :8443
 
 **Objective & Rationale**: `keepalive off` on the Caddy→dnsdist DoH hop costs ~100 ms/query (owner measured `:443` 102–115 ms vs `:8443` 3–4 ms); owner decided to retire `:8443` entirely (no client uses it).
