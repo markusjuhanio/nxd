@@ -143,14 +143,13 @@ Tasks — these run next, before items 4e/5/6, in this order (owner 2026-11-22; 
 - **P3 — shared check collectors** — `check`/`details` share collectors (W6), one `wildcardCrt` (W7), one `ratelimit.stats` parser (W9), `getWhy` returns data (W3), `checkFiles` readers use the existing `kind` field instead of parsing `text` (report part 6).
 - **P2 — concept names for `core/system/`** — rename the 14 command-named `system/` modules (W4); also decide whether `core/checks/{why,inspect}.ts` count as command-named; move the bundle publishers out of `core/system/bundle-build.ts` and the non-check helpers out of `probes.ts` (report part 6).
 - **P6 — server config** — rename `server/unbound/pi-hole.conf` (W16, check the old file's removal on deploy), commit the dnsdist apt key + manifest row (report "Suggested work-order entries"), owner item: `/usr/local/bin/dnsproxy` exclude check (server checks #2).
-- **P7 — `profiles.path`** — pending owner review: keep storing it (a) or drop the column like `ecs` (b, recommended) (W15).
+- **Server checks — owner-run, before the tasks that need their output** (report "Server checks" list): `ss -tulnH` → P5's `EXPECTED` port list (W17); `/usr/local/bin/dnsproxy` presence → P6's backup exclude; scripts reading exit code 2 → D3; cron mail on mini → D1's job signal; `node:sqlite` export name (`node -e "console.log(Object.keys(require('node:sqlite')))"`) → Node 26 pin; deploy rollback reach → the `dns/deploy.sh` branch (report server checks #6 — keep/drop owner question, no task yet).
+- **P7 — `profiles.path`** — decided 2026-11-22: drop the column like `ecs` (W15, option b).
 - **D1 — shared job-status record** — decided (W18/W19): one mechanism every cron job reports through + one `check` `Jobs` row; covers `safesearch-update`, `lists-update` bundle build, `public-stats`, `trim-stats` + the dnsdist bundle-reload signal.
 - **D2 — safesearch to store table** — decided (W8): `safesearch-update` writes the store table; `bundle-build`/`why` read it; `safesearch.lua` + render/parse out.
 - **D4 — deploy pending actions** — decided (W22): record failed post-copy actions as pending; next `deploy` reruns them + the links step.
 - **D3 — exit 1 everywhere** — decided (W2/W5): every non-zero exit goes through `runMain` (`NxdError('failed')` after per-row lines); `backup` loses its 2, `restore-test` its usage 2. Owner to confirm no own script reads the 2s.
 - **D5 — remove deleted-file line cites** — decided (W13): strip the 432 `(X.sh:NN)`-style cites in `core/`/`commands/`/`server/deploy.ts`; keep the comments that explain behavior.
-
-Server checks for the owner (report "Server checks" list): `ss -tulnH` output, `dnsproxy` presence, scripts reading exit code 2 (D3), cron mail on mini, `node:sqlite` export name, deploy rollback reach.
 
 ## 4e. Infra scan before the API
 
