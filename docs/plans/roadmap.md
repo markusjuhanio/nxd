@@ -92,10 +92,11 @@ Watch condition (a check, not a task): **node:sqlite for gravity.db** — when N
 
 **Model: SWE-2 Flash Max** — fixes and the four decision candidates alike.
 
-Owner-approved split 2026-11-22 into three tasks, in this order — #5 and Monitoring stay parked for the VPS, #6 tagging is a no-plan git step, the decision candidates stay decision reports:
+Owner-approved split 2026-11-22 into tasks, in this order — #5 and Monitoring stay parked for the VPS, #6 tagging is a no-plan git step, the decision candidates stay decision reports:
 
 - **4a small fixes** — #8 + #9, one plan (`Size: small`) — **done** 2026-11-22, commit `share deploy exit codes and print full stats counts` (`03b3c02`), owner server tests passed.
 - **4b Caddy egress allowlist** — #4.
+- **4f DoH straight to dnsdist** — added by owner 2026-11-22, runs between 4b and 4c: pull forward the deferred "DoH: keep Caddy in front" question (`docs/plans/decisions/2026-11-20-target-architecture.md`, decided "decide again at the item 7 load balancer") — dnsdist terminates DoH itself on the synced wildcard cert so DoH and DoT end TLS at the same component. Caddy terminating DoT instead is a dead end: decrypted DoT is raw DNS/TCP and the SNI credential cannot reach dnsdist. The plan must settle: DoH needs its own name/address — 443 on `dns.nxd.fi` is shared with the public page and profile downloads → new name or dedicated address, and client profiles carry DoH URLs → re-issued profiles; the secret-path credential moves from `X-Orig-Path` to what dnsdist reads directly; which Caddy-side behaviors are replaced or lost (silent abort on unknown paths, GET/POST-only + 64 KB body cap, `?dns=` access-log scrubbing, h3).
 - **4c fallback resolver** — decided 2026-11-22: Elisa resolvers `193.229.0.40`/`193.229.0.42` (`resolver1.elisa.fi`/`resolver2.elisa.fi`, Elisa Oyj, Finland — plain ISP DNS, no filtering or anonymization service; queries are visible to Elisa during a fallback window).
 
 Small fixes:
