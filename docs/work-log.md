@@ -1,4 +1,4 @@
-## [2026-11-22 19:16] [nxd] [main] roadmap 4c fallback resolver — implemented, awaiting owner deploy
+## [2026-11-22 19:16] [nxd] [main] roadmap 4c fallback resolver — deployed; DoT probe fix pending commit
 
 **Objective & Rationale**: Roadmap 4c — dnsdist falls back to DNS4EU `86.54.11.1` only when unbound does not answer; blocking stays on during fallback; `check` warns loudly while the fallback is in use.
 
@@ -11,10 +11,14 @@
 - `check` parses the state file into `{active, fallback}` (`core/checks/check.ts`), pushes `fallback`/`fallback-down` network warns, and `check-all.ts` renders a `Resolver` row (`unbound`/`FALLBACK dns4eu`/`DOWN`/`unknown`, ` · fallback down` suffix); `context.ts`/`tests/helpers.ts` carry the `dnsdistUpstream` path.
 - Tests: upstream state matrix + warn assertions in `check.test.ts`, `Resolver` row/header rendering in `check-all.test.ts`. Docs via two background workers: KI modules + conventions coupling lines; Finnish manuals + `.agents/reports/owner-docs-manual.md`.
 - Change review #1 found 4 low doc-wording findings (both-down `fallback` semantics in KI/manuals, 3 Finnish typos) — all fixed; review #2 clean.
+- Committed `e0deb6d` (approved message), pushed to `origin/main`; owner deployed on mini and ran plan steps — upstream file shows both `up`, `Resolver · unbound`, fallback dig + DoH resolved while unbound was stopped.
+- Owner testing exposed a DoT stall during fallback: tcpdump showed dnsdist forwards the check probe's minimal query over TCP and DNS4EU never answers; byte-diff vs a working query + controlled replays showed DNS4EU's TCP service drops EDNS-less queries while answering all EDNS/realistic client shapes (UDP answers regardless). A real-client-shaped EDNS query through the live DoT path resolved. Fix: `dot-test` probe query in `core/checks/probes.ts` now carries an EDNS OPT (AR=1) so it mirrors a real client; review #3 clean.
 
 **Evidence**:
-- Verified: `npm run check` green — typecheck, eslint, prettier, `node --test tests/` 559/559 (this session).
-- Verified: change reviews — #1 4 low findings (fixed), #2 no findings; gate marked (`.agents/reports/verification-findings.md`).
+- Verified: `npm run check` green — typecheck, eslint, prettier, `node --test tests/` 559/559 (this session, after the probe fix too).
+- Verified: change reviews — #1 4 low findings (fixed), #2 no findings, #3 no findings (probe fix); gate marked (`.agents/reports/verification-findings.md`).
+- Verified on mini (owner output): deploy of `e0deb6d` ok; `/run/dnsdist/upstream` = `unbound=up`/`dns4eu=up`; `Resolver · unbound`; with unbound stopped, fallback UDP dig + DoH resolve and blocking returns `0.0.0.0`; tcpdump shows the DoT probe's EDNS-less query ignored by DNS4EU over TCP while an EDNS query through the same DoT path is answered.
+- Noted: step-3 header showed `network CHECK dnsdist-out caddy-out` warns (kernel-journal hits inside the 24 h window) instead of the plan's `network OK` — unrelated to the resolver change, recorded as mostly-pass.
 - Verified: dnsdist 2.1 Lua API against dnsdist.org docs — `newServer` params (`order`, `checkInterval`, `maxCheckFailures`, `rise`, `mustResolve`), `setServerPolicy(firstAvailable)`, `getServers()`/`Server:isUp()`/`getName()`; repo pins dnsdist-21 (`server/apt/dnsdist-21.list`).
 - Unverified: dnsdist Lua syntax on the real daemon — `dnsdist --check-config` runs at deploy on mini (no dnsdist on the Mac); live failover is proven only by the owner's `after push` steps.
 - Verified: plan review report `.agents/reports/plan-review-2026-11-22-fallback-resolver.md`.
@@ -25,18 +29,20 @@
 - [x] Plan written, `check-plan.sh` ok, plan review round 1 findings fixed, owner approved
 - [x] Implement per the plan — dnsdist.conf + before.rules + context/check/check-all + tests + docs
 - [x] `npm run check` green (559/559), change review #2 clean, HANDOFF pending
-- [ ] Commit + push, owner `after push` steps on mini
+- [x] Commit + push `e0deb6d`; owner deploy on mini done
+- [~] Owner `after push` steps on mini — steps 1-7 pass/mostly-pass (dot-test false-fail explained by probe fix); steps 8-9 pending (start unbound, check clears, DNSDIST-OUT grep)
+- [ ] Probe fix: commit pending owner-approved message, then push + owner deploy + re-verify `dot-test` on fallback
 - [ ] Finalize: roadmap 4c marked done, work-log done, plan deleted
 
 **Blockers**: none
 
-**Files Modified**: `server/dnsdist/dnsdist.conf`, `server/ufw/before.rules`, `core/runtime/context.ts`, `core/checks/check.ts`, `commands/checks/check-all.ts`, `tests/{helpers.ts,core/checks/check.test.ts,commands/checks/check-all.test.ts}`, `docs/ki/{conventions.md,core/01-shared-core.md,server/01-architecture-and-flow.md,server/03-security-and-networking.md,server/05-monitoring-and-cli.md,server/README.md}`, `docs/manual/{01-manual,02-reference,03-troubleshooting,06-technologies}.md`, `docs/work-log.md` (this entry)
+**Files Modified**: `server/dnsdist/dnsdist.conf`, `server/ufw/before.rules`, `core/runtime/context.ts`, `core/checks/check.ts`, `core/checks/probes.ts`, `commands/checks/check-all.ts`, `tests/{helpers.ts,core/checks/check.test.ts,commands/checks/check-all.test.ts}`, `docs/ki/{conventions.md,core/01-shared-core.md,server/01-architecture-and-flow.md,server/03-security-and-networking.md,server/05-monitoring-and-cli.md,server/README.md}`, `docs/manual/{01-manual,02-reference,03-troubleshooting,06-technologies}.md`, `docs/work-log.md` (this entry)
 **Plan**: `.agents/plans/2026-11-22-fallback-resolver.md`
-**Git Context**: `main` @ `c0bddcb` + uncommitted task changes
+**Git Context**: `main` @ `e0deb6d` + uncommitted `probes.ts` fix
 
-**Verification Status**: Verified - No Issues (change review #2 clean; `.agents/reports/verification-findings.md`)
-**Pushed**: No
-**Deployed**: No
+**Verification Status**: Verified - No Issues (change review #3 clean; `.agents/reports/verification-findings.md`)
+**Pushed**: `e0deb6d` on `origin/main`
+**Deployed**: `e0deb6d` on mini (probe fix not yet)
 **Status**: In progress
 
 ## [2026-11-22 18:00] [nxd] [main] roadmap 4c fallback — single DNS4EU IP; 4f log finalize

@@ -144,10 +144,14 @@ export const dohProbe = async (opts: {
 
 // ---------- DoT wire probe (check-extra.inc:6-8) ----------
 
-// check-extra.inc:7 — the 29-byte query printf writes verbatim:
-// 2-byte length 0x001d, id 0x1234, standard query example.com A.
+// check-extra.inc:7 — the 29-byte query printf wrote verbatim; now the
+// same id 0x1234 / example.com A shape but with an EDNS OPT like a real
+// client (AR=1): the DNS4EU fallback drops EDNS-less TCP queries, so a
+// bare query would false-fail while unbound is down (roadmap 4c —
+// TCP length 0x0028 / message 40 bytes).
 const DOT_QUERY = Buffer.from(
-  '001d12340100000100000000000000076578616d706c6503636f6d0000010001',
+  '0028123401000001000000000001076578616d706c6503636f6d0000010001' +
+    '00002904d0000000000000',
   'hex',
 );
 
