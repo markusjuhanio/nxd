@@ -1,4 +1,4 @@
-## [2026-11-22 17:22] [nxd] [main] color debug-log output by result — implemented, review clean
+## [2026-11-22 17:40] [nxd] [main] color debug-log output by result — done
 
 **Objective & Rationale**: Owner request — `debug-log` colors each line by result like `live` does (red blocked, green allowed, etc.).
 
@@ -7,71 +7,33 @@
 
 **Walkthrough Summary**:
 - Implemented per plan: `colorDebugLine` (`readFields(line, 5)[4]` → ok 32 / `blocked (` 31 / `safesearch` 33 / `refused (limit)` 35, anything else unchanged) + the `io.tty === true` gate in `debug-log`'s `onLine`; tests via one worker, docs via another (KI-05 row `dbgWrite`→`debugLog` + tty colors, KI-core-01 module row, conventions.md checklist coupling line, one Finnish manual sentence).
-- Classifier verified live before checks: all four results wrap, unknown + garbage lines print plain.
+- Committed `5c08fe3` + pushed; owner ran all `after push` steps on mini — all passed. During testing `check` flagged `adblock`: the bare `doubleclick.net` apex is no longer in the ads lists (only `||*.doubleclick.net^` subdomains) while the probe still used it — owner fixed the probe domain to `ad2.doubleclick.net` in own commit `a7dc2dd` (probes.ts + KI-05 row), `check` → `ads blocked`.
+- `debug-log` colors proven byte-level on mini via `script|cat -v`: `ok` → `ESC[32m`, `blocked (ads)` → `ESC[31m`, the malformed `1893` line and the header plain; owner saw red blocked lines — the terminal renders code 32 yellowish (theme, same as `live`).
 
 **Evidence**:
 - Verified: `npm run check` green — tsc, eslint, prettier, `node --test tests/` 557/557 (was 555; +2 new tests).
 - Verified: change review #1 → no findings (`.agents/reports/verification-findings.md`); the reviewer reproduced `node --test tests/` 557/557 in a temp copy.
+- Verified: owner `after push` steps on mini all passed — `deploy` → `deployed 5c08fe3`; `file-check accept` → `baseline saved: 304 entries`, `check` → `Files · OK`; `debug-user` on → `debug on: nxd_markus until 17:39`, later `until 17:46`, off → `debug off: nxd_markus, log deleted`; digs logged `blocked (ads)`/`ok`; `debug-log` escapes `^[[32m`/`^[[31m` via `sudo script -qec "timeout 3 debug-log nxd_markus" /dev/null | cat -v` — owner-pasted output this session.
 - Verified: plan claims — file reads this session (`dnsdist.conf:71-88,520-591`, `debug-log.ts`, `live.ts`, `cli.ts:24-36`, `format.ts:171`, `helpers.ts:631-649`, `context.ts:98-118`, KIs + manuals).
-
-**Execution Rules**: none yet.
-
-**Current Status / TODOs**:
-- [x] Plan written, `check-plan.sh` ok, owner approved
-- [x] Implement per the plan — `npm run check` green (557/557), change review #1 clean
-- [ ] Commit + push (message via create-commit-msg, owner-approved)
-- [ ] Owner `after push` steps on mini (deploy → file-check accept + check → debug-user/dig/debug-log color check → off)
-- [ ] Finalize
-
-**Blockers**: none
-
-**Files Modified**: `core/dnsdist/debug.ts`, `commands/checks/debug-log.ts`, `tests/core/dnsdist/debug.test.ts`, `tests/commands/checks/debug-log.test.ts`, `docs/ki/{conventions.md,core/01-shared-core.md,server/05-monitoring-and-cli.md}`, `docs/manual/03-troubleshooting.md`, `docs/work-log.md` — uncommitted
-**Plan**: `.agents/plans/2026-11-22-debug-log-colors.md`
-**Git Context**: `main` @ `21f37cf` + uncommitted change set
-
-**Verification Status**: Verified - No Issues (change review #1)
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-11-22 16:53] [nxd] [main] remove service own-domain level — done
-
-**Objective & Rationale**: Owner wants custom domain rules to stop auto-applying to every user — the `service` level of `own_domains` (14 rules imported from the old Pi-hole admin panel, hitting every profile) is removed totally; account/user/profile rules stay for manual adds.
-
-**Implementation Plan Summary**:
-- Plan `.agents/plans/2026-11-22-remove-service-own-domain-level.md` — 2 plan-review rounds clean, owner approved. Design: delete the `service` level everywhere (types, `resolveOwnTarget`, `ruleApplies`, the four domain commands, command list, `service`/`*_service` reserved-name guards); `ruleApplies` gets a safe default so stale rows can never apply; own-domain levels become account/user/profile (three).
-- Prod data step: the 14 `service` rows are deleted with `del-domain service` on mini BEFORE deploy (the old build still has the command).
-
-**Walkthrough Summary**:
-- Design discussion: owner picked "remove entirely" over preset/link variants — manual per-user adds are enough.
-- Plan written, `check-plan.sh` → "plan ok"; plan review #1: 5 findings — all fixed; #2: 1 low — fixed.
-- Implemented per plan: `service` out of `OwnLevel`/`OwnDomainLevel`/`OwnTargetSpec`/`resolveOwnTarget`/`ownStoreKey`; `ruleApplies` gained `default: return false` (a stale row never applies); the `service`/`*_service` creation guards removed from addUser/addProfile; the four domain commands + LIST text drop the service target. 12 test files reworked + a new stale-`service`-row test proves the default; KIs + Finnish manuals + roadmap item recorded.
-- Change review #1: no findings. Committed `1240cc2` + pushed; owner ran all `after push` steps on mini — the 14 service rules deleted before deploy (`· 0` after), `deploy` → `1240cc2`, `file-check accept && check` green, `service` now errors `user not found` on both read and write commands, `show-domains nxd_markus` sections unchanged, `why … usher.twitch.tv` → allowed with no own deny.
-
-**Evidence**:
-- Verified: `npm run check` green — tsc, eslint, prettier, `node --test tests/` 555/555.
-- Verified: change review #1 → no findings (`.agents/reports/verification-findings.md`).
-- Verified: removal surface — `core/users/own-domains.ts`, `core/users/users-cdb.ts`, `core/store/db.ts`, `commands/users/{deny,allow,del,show}-domains.ts`, `core/system/commands.ts`, `core/users/lifecycle.ts`, `core/profiles/lifecycle.ts` — file reads + edits this session; tests subagent ran the 12 touched test files (61 pass).
-- Verified: the 14 service rows existed on mini and matched the known list — owner `show-domains service` output; all deleted via `del-domain service` → `own domains · service · 0`; post-deploy `show-domains service`/`deny-domain service …` → `user not found: service`; `why nxd_markus default usher.twitch.tv` → `allowed (no rule matches)` — owner-pasted output this session.
 
 **Execution Rules**: none — task done.
 
 **Current Status / TODOs**:
-- [x] Plan written, `check-plan.sh` ok, 2 plan-review rounds clean, owner approved
-- [x] Implement per the plan — `npm run check` green (555/555), change review #1 clean
-- [x] Commit `1240cc2` + push
-- [x] Owner `after push` steps on mini — all passed (14 rules deleted pre-deploy, deploy + check green, service gone, `why` clean)
-- [x] Finalize: roadmap item marked done, work-log done, plan + scratch deleted
+- [x] Plan written, `check-plan.sh` ok, owner approved
+- [x] Implement per the plan — `npm run check` green (557/557), change review #1 clean
+- [x] Commit `5c08fe3` + push (owner also committed+pushed probe fix `a7dc2dd`)
+- [x] Owner `after push` steps on mini — all 7 passed
+- [x] Finalize: work-log done, plan + scratch deleted
 
 **Blockers**: none
 
-**Files Modified**: `core/users/{own-domains,users-cdb,lifecycle}.ts`, `core/profiles/lifecycle.ts`, `core/store/db.ts`, `core/system/commands.ts`, `commands/users/{deny,allow,del,show}-domains.ts`, `tests/` (12 files), `docs/ki/{conventions.md,core/01-shared-core.md,server/02-profiles-and-filtering.md,server/05-monitoring-and-cli.md,server/README.md}`, `docs/manual/{01-manual,02-reference,05-recovery}.md`, `docs/plans/roadmap.md`, `docs/work-log.md` — uncommitted
-**Plan**: `.agents/plans/2026-11-22-remove-service-own-domain-level.md` (deleted at finalize — all test steps passed)
-**Git Context**: `main` @ `1240cc2` `remove service own-domain level` (pushed) + finalize commit
+**Files Modified**: `core/dnsdist/debug.ts`, `commands/checks/debug-log.ts`, `tests/core/dnsdist/debug.test.ts`, `tests/commands/checks/debug-log.test.ts`, `docs/ki/{conventions.md,core/01-shared-core.md,server/05-monitoring-and-cli.md}`, `docs/manual/03-troubleshooting.md`, `docs/work-log.md` — committed `5c08fe3`
+**Plan**: `.agents/plans/2026-11-22-debug-log-colors.md` (deleted at finalize — all test steps passed)
+**Git Context**: `main` @ `a7dc2dd` `change ads doh probe test domain` (pushed; owner's own commit during testing) on `5c08fe3` `color debug-log output by result` (pushed) + finalize commit
 
 **Verification Status**: Verified - No Issues (change review #1; owner server steps passed)
-**Pushed**: Yes (`1240cc2`)
-**Deployed**: Yes (`1240cc2` — owner `deploy` output: `deployed 1240cc2`)
+**Pushed**: Yes (`5c08fe3`, `a7dc2dd`)
+**Deployed**: Yes (`5c08fe3` — owner `deploy` output `deployed 5c08fe3`; `a7dc2dd` probe fix live on mini — `check` 17:35 `ads blocked`)
 **Status**: Done
 
 ## [2026-11-22 14:11] [nxd] [main] roadmap 4f DoH to dnsdist — implemented, review clean
