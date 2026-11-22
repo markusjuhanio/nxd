@@ -38,6 +38,11 @@ COMMIT
 -A ufw-before-output -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
 -A ufw-before-output -m owner --uid-owner _dnsdist -m limit --limit 6/min -j LOG --log-prefix "[DNSDIST-OUT] "
 -A ufw-before-output -m owner --uid-owner _dnsdist -j REJECT
+# caddy egress allowlist: only TCP 443 out (ACME + OVH DNS-01 API);
+# the rest is logged and rejected
+-A ufw-before-output -m owner --uid-owner caddy -p tcp --dport 443 -j ACCEPT
+-A ufw-before-output -m owner --uid-owner caddy -m limit --limit 6/min -j LOG --log-prefix "[CADDY-OUT] "
+-A ufw-before-output -m owner --uid-owner caddy -j REJECT
 
 # quickly process packets for which we already have a connection
 -A ufw-before-input -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT

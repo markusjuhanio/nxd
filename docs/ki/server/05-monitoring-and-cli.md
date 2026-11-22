@@ -109,6 +109,7 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 | `admin-log` | `rsyslog` is not active (`systemctl is-active rsyslog` on the `Admin log` row). | `sudo systemctl restart rsyslog`; if it keeps failing check `journalctl -u rsyslog`. |
 | `files` | Monitored system file modified outside `deploy`. | Review `/var/lib/admin-audit/files.log`; accept via `sudo file-check accept`. |
 | `dnsdist-out` | `_dnsdist` triggered ufw outbound network drop. | Inspect Lua scripts for malicious external network requests. |
+| `caddy-out` | `caddy` triggered ufw outbound network drop (egress allows TCP 443 only). | Inspect the blocked destination in the kernel log; widen the allowlist in `server/ufw/before.rules` only if it is a legit need. |
 | `profile-old` | Rendered `.mobileconfig` files in `/srv/profile` > 9 days old. | Re-render profiles: `sudo update-all-profiles`. |
 | `caddy-requests` | Excessive non-DoH HTTP requests (> 500 in 24h). | Check scanner probing via `details`; tune ufw rate limiting. |
 | `dropped` | Firewall dropped > 50 connections in the check window (`core/checks/ports.ts` line count). | Review the drops via `check-ports`, `live` or `details`. |

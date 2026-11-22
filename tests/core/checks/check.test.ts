@@ -144,3 +144,25 @@ void test('getCheck lists fetch status → CheckData.lists + lists warn', async 
   assert.equal(d3.lists?.failed, 1);
   assert.ok(d3.warn.includes('lists'));
 });
+
+// roadmap 4b — a [CADDY-OUT] line in the kernel window trips 'caddy-out'
+// like 'dnsdist-out'; the journalctl fixture answers only the
+// _TRANSPORT=kernel argv kernelJournal sends (core/checks/since.ts:51),
+// and the line matches no droppedLines/dotAcceptedLines filter
+void test('getCheck CADDY-OUT kernel line → caddy-out warn', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.journalctl]: (argv) =>
+      argv.includes('_TRANSPORT=kernel')
+        ? {
+            stdout:
+              'Nov 16 12:34:59 mini kernel: [CADDY-OUT] SRC=10.0.0.1 DST=198.51.100.9 DPT=80\n',
+          }
+        : { stdout: '' },
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  const d = await getCheck(ctx);
+  assert.ok(d.warn.includes('caddy-out'));
+});

@@ -145,3 +145,4 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - Top-level code dirs (`core/`, `commands/`, `server/`) ↔ `tsconfig.json` include, `.gitignore`/`.prettierignore` data+html rules, `tests/` mirror → add/rename one, change the rest.
 - The deploy re-exec trio `server/deploy.ts` → `dns/deploy.ts` → `dns/deploy.sh` ↔ `server/links` `deploy` target + the `server/manifest` `deploy.ts` row → change together (the `deploy` link target `/opt/nxd/dns/deploy.ts` itself is unchanged across layouts).
 - `package.json` `scripts` mirror the Local checks commands (incl. the `tests/` argument of `node --test tests/`) → change together.
+- The `[DNSDIST-OUT]`/`[CADDY-OUT]` kernel log prefixes are written by `server/ufw/before.rules` + `before6.rules` (owner-match egress blocks) and read by `core/checks/check.ts` (warn names), `core/system/live.ts` (`OUT` lines), `tests/` fixtures and the manuals → they change together.

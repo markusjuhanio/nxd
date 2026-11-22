@@ -41,6 +41,8 @@ const KERNEL_LINES = [
   'Nov 16 12:34:58 mini dnsdist: DOT-REAL conn accepted',
   // OUT: dnsdist-blocked outbound DNS
   'Nov 16 12:34:59 mini kernel: [DNSDIST-OUT] SRC=10.0.0.1 DST=9.9.9.9 DPT=53',
+  // OUT: caddy-blocked outbound connection
+  'Nov 16 12:35:03 mini kernel: [CADDY-OUT] SRC=10.0.0.1 DST=198.51.100.9 DPT=80',
 ].join('\n');
 
 const SSH_LINES = [
@@ -105,6 +107,8 @@ void test('liveEvents emits the stream lines', async () => {
     `12:34:58  ${ESC}[36mDoT   conn · 192.0.2.55 · -${ESC}[0m`,
     // OUT dnsdist block
     `12:34:59  ${ESC}[31mOUT   dnsdist · 9.9.9.9:53 blocked${ESC}[0m`,
+    // OUT caddy block
+    `12:35:03  ${ESC}[31mOUT   caddy · 198.51.100.9:80 blocked${ESC}[0m`,
     // SSH login (203.0.113.9 → 'example.co', tag cut to 10 chars)
     `12:35:00  ${ESC}[33mSSH   login · markus · 203.0.113.9 · example.co${ESC}[0m`,
     // SUDO command

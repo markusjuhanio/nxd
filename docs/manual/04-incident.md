@@ -4,12 +4,12 @@ Toimi tämän ohjeen mukaan, jos epäilet, että palvelimelle on murtauduttu.
 
 Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), `03-troubleshooting.md` (vianetsintä), `04-incident.md` (epäilty murto), `05-recovery.md` (varmuuskopiot ja siirto), `06-technologies.md` (tekniikat).
 
-Merkkejä: `check` hälyttää `[DNSDIST-OUT]`-yrityksistä, `CHECK files` näyttää muutoksia, joita et tehnyt, `auth.log`issa on sudo-komentoja tai kirjautumisia, joita et tunnista, tai koneella on prosesseja, käyttäjiä tai SSH-avaimia, joita et tunne.
+Merkkejä: `check` hälyttää `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-yrityksistä, `CHECK files` näyttää muutoksia, joita et tehnyt, `auth.log`issa on sudo-komentoja tai kirjautumisia, joita et tunnista, tai koneella on prosesseja, käyttäjiä tai SSH-avaimia, joita et tunne.
 
 **1. Selvitä ensin, onko selitys viaton.** Älä aja `file-check accept` -komentoa, äläkä poista mitään.
 
 - `file-check` näyttää muuttuneet tiedostot. Vertaa aikoja automaattisiin ajoihin: `/var/log/apt/history.log` (päivitykset), `journalctl -u cron --since <aika>` ja oma deployn aika (`deploy` ja vastaus `n` näyttää ilman muutoksia, mitkä tiedostot eroavat reposta). `files.log`+`data.log` kertovat, onko muutos oma kirjoitus vai ulkopuolinen. Generoiduista data-tiedostoista jäi vain `safesearch.lua` — C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n ja niiden `lua-drift`-varoituksen.
-- `[DNSDIST-OUT]`-rivi (`journalctl _TRANSPORT=kernel | grep DNSDIST-OUT`): `DST=` on kohteen IP ja `DPT=` portti. Jos yritykset alkoivat heti dnsdistin päivityksen tai asetusmuutoksen jälkeen, syy on todennäköisesti uusi ominaisuus (esim. päivitystarkistus); se kytketään pois `dnsdist.conf`:ssa, palomuuria ei avata.
+- `[DNSDIST-OUT]`- tai `[CADDY-OUT]`-rivi (`journalctl _TRANSPORT=kernel | grep -E 'DNSDIST-OUT|CADDY-OUT'`): `DST=` on kohteen IP ja `DPT=` portti. Jos yritykset alkoivat heti dnsdistin päivityksen tai asetusmuutoksen jälkeen, syy on todennäköisesti uusi ominaisuus (esim. päivitystarkistus); se kytketään pois `dnsdist.conf`:ssa, palomuuria ei avata. `[CADDY-OUT]` ei ole koskaan odotettua — Caddyn sallitut ulospäin yhteydet (ACME, OVH DNS-01) menevät TCP 443:lla — joten jokainen `[CADDY-OUT]`-rivi tutkitaan.
 - `sudo grep -E 'sudo|sshd' /var/lib/admin-audit/auth.log` näyttää, kuka teki mitä ja mistä osoitteesta.
 
 Jos selitys löytyy, kirjaa se työlokiin ja hyväksy muutos vasta sitten. Jos ei löydy, toimi kuin murto olisi tapahtunut.

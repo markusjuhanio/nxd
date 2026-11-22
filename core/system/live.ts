@@ -183,7 +183,13 @@ export const liveEvents = async (
     emit(`${syslogTime(line)}  ${ESC}[36mDoT   conn · ${ip} · ${t}${ESC}[0m`);
   });
   const outLine = (line: string) => {
-    if (!line.includes('DNSDIST-OUT')) {
+    let who = '';
+    if (line.includes('DNSDIST-OUT')) {
+      who = 'dnsdist';
+    } else if (line.includes('CADDY-OUT')) {
+      who = 'caddy';
+    }
+    if (who === '') {
       return;
     }
     // live-sec.inc:33-34 — $i ~ /^DST=/ and /^DPT=/ per field
@@ -198,7 +204,7 @@ export const liveEvents = async (
       }
     }
     emit(
-      `${syslogTime(line)}  ${ESC}[31mOUT   dnsdist · ${d}:${p} blocked${ESC}[0m`,
+      `${syslogTime(line)}  ${ESC}[31mOUT   ${who} · ${d}:${p} blocked${ESC}[0m`,
     );
   };
   handles.push(

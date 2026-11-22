@@ -42,6 +42,7 @@ lopullisesti C2-vaiheessa.
 - iOS-profiilit polusta `/p-<hex>/nxd_doh.mobileconfig` (kansio `/srv/profile`, ei välimuistia).
 - Julkinen sivu kansiosta `/srv/public-root`, kun `public-page on`.
 - Kaikki muu: `abort`, eli yhteys katkaistaan vastaamatta.
+- Ajetaan käyttäjänä `caddy`. Palomuuri sallii sille ulospäin vain TCP 443:n (ACME ja OVH DNS-01); muut yritykset kirjataan `[CADDY-OUT]`-merkinnällä ja hylätään.
 
 **Tärkeimmät asetukset:**
 
@@ -79,7 +80,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 - `data/safesearch.lua` on ainoa jäljellä oleva generoitu data-tiedosto — sen sisältö päätyy `config.cdb`:hen paketin rakenteen kautta; C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n.
 - IP-rajan muutos (`rate-limit ip`) vaatii edelleen uudelleenkäynnistyksen (arvo luetaan `config.cdb`:stä käynnistyksessä).
 
-**Lokit:** `/run/dnsdist/ratelimit.stats` (rajan takia hylättyjen kyselyjen laskurit), kernel-loki `[DNSDIST-OUT]` (estetyt yhteysyritykset ulos).
+**Lokit:** `/run/dnsdist/ratelimit.stats` (rajan takia hylättyjen kyselyjen laskurit), kernel-loki `[DNSDIST-OUT]`/`[CADDY-OUT]` (estetyt yhteysyritykset ulos).
 
 **Jos kaatuu:** kaikki DNS lakkaa — kotiverkko, VPN, DoH ja DoT. Tämä on nyt se kaikkein kriittisin osa (ohjeet: `03-troubleshooting.md`).
 
@@ -103,14 +104,14 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 
 ### 2.4 ufw (palomuuri)
 
-**Mitä:** sallii vain tarvittavat portit, rajoittaa yhteyksiä IP-osoitetta kohden ja estää dnsdistiä ottamasta yhteyksiä ulos.
+**Mitä:** sallii vain tarvittavat portit, rajoittaa yhteyksiä IP-osoitetta kohden ja rajaa dnsdistin ja Caddyn ulospäin liikennettä.
 
 **Miten toimii:**
 
 - Avoimet portit internetiin: 80 ja 443 (TCP), 443 (UDP, DoH3), 853 (DoT) ja 51820 (UDP, WireGuard).
 - Tarkemmat säännöt: `/etc/ufw/before.rules` ja `before6.rules`.
 - Yhteysrajat: enintään 200 samanaikaista yhteyttä IP-osoitetta kohden (TCP 80, 443 ja 853 sekä UDP 443) ja 120 uutta yhteyttä minuutissa (443 ja 853).
-- dnsdistin eristys: owner-sääntö estää käyttäjän `_dnsdist` yhteydet ulos, ja yritykset kirjataan merkinnällä `[DNSDIST-OUT]`.
+- dnsdistin ja Caddyn eristys: owner-säännöt estävät `_dnsdist`-käyttäjän ulospäin kokonaan ja sallivat `caddy`-käyttäjälle vain TCP 443:n (ACME ja OVH DNS-01); estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä.
 
 **Komennot:** `sudo ufw status numbered` listaa säännöt.
 
@@ -306,7 +307,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 ### Lokit
 
 - Caddy: `/var/log/caddy/` (pääsyloki, noin vuorokausi)
-- dnsdist: `/run/dnsdist/ratelimit.stats` (hylätyt kyselyt), `/run/dnsdist/bundle.version` (ladattu paketti), kernel-loki `[DNSDIST-OUT]` (yhteysyritykset ulos)
+- dnsdist: `/run/dnsdist/ratelimit.stats` (hylätyt kyselyt), `/run/dnsdist/bundle.version` (ladattu paketti), kernel-loki `[DNSDIST-OUT]`/`[CADDY-OUT]` (yhteysyritykset ulos)
 - unbound: `journalctl -u unbound`
 - Palomuuri: `journalctl -k | grep UFW`
 - DynHost: `/var/log/ovh-dyn.log`, `journalctl -t ovh-dyn`

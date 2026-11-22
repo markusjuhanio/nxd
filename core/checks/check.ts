@@ -195,9 +195,9 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   }
 
   // check-all.sh:31-41 — the kernel window once: dropped conns, DoT
-  // accepts, dnsdist's outbound blocks. A dead journalctl tolerates to
-  // zeros like the invisible mid-pipe stage did (spawn-level delta in the
-  // plan's Limits).
+  // accepts, the services' outbound blocks. A dead journalctl tolerates
+  // to zeros like the invisible mid-pipe stage did (spawn-level delta in
+  // the plan's Limits).
   const since = checkSince(ctx, nowSec);
   const kernel = await kernelJournal(ctx, since).catch(() => []);
   const dropped = droppedLines(kernel).length;
@@ -208,6 +208,10 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   const dout = kernel.filter((l) => l.includes('DNSDIST-OUT')).length;
   if (dout > 0) {
     warn.push('dnsdist-out');
+  }
+  const cout = kernel.filter((l) => l.includes('CADDY-OUT')).length;
+  if (cout > 0) {
+    warn.push('caddy-out');
   }
   const ovhAge = nowSec - mtimeSec(ctx.ovhDynLog);
   if (

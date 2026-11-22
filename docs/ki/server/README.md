@@ -69,6 +69,6 @@ Rules that forbid or limit an action, gathered here because the index is read on
 
 | Component | Inbound Interface | Protocol / Format | Upstream Forward Target | Security / Isolation Boundary |
 | --- | --- | --- | --- | --- |
-| **Caddy** | `0.0.0.0:443`, `0.0.0.0:853` | HTTPS (DoH), TLS SNI (DoT) | `127.0.0.1:8053` (h2c), `127.0.0.1:8853` (TCP) | Root / drop invalid (`abort`), PROXY v2, admin API unix socket only (`/run/caddy/admin.sock`), profile download `Cache-Control: no-store` |
+| **Caddy** | `0.0.0.0:443`, `0.0.0.0:853` | HTTPS (DoH), TLS SNI (DoT) | `127.0.0.1:8053` (h2c), `127.0.0.1:8853` (TCP) | Root / drop invalid (`abort`), PROXY v2, admin API unix socket only (`/run/caddy/admin.sock`), profile download `Cache-Control: no-store`, outbound TCP 443 only (ufw owner-match) |
 | **dnsdist** | `127.0.0.1:8053`, `127.0.0.1:8853`, `127.0.0.1:53`, `192.168.0.99:53`, `10.233.34.1:53` | h2c + PROXY v2, TLS + PROXY v2, plain DNS | `127.0.0.1:5335` (unbound) | `_dnsdist` user, outbound net blocked, CDB bundle (`/var/lib/nxd/bundle/current/`) |
 | **unbound** | `127.0.0.1:5335` | Standard DNS | Authoritative DNS hierarchy | Localhost-only, strict DNSSEC, QNAME min, local-names (`mini`, `pi.hole`, `*.lan`, PTR) |
