@@ -1,4 +1,4 @@
-## [2026-11-22 02:50] [nxd] [main] roadmap item 4a — class A small fixes, plan approved
+## [2026-11-22 02:50] [nxd] [main] roadmap item 4a — class A small fixes — done, owner tests passed
 
 **Objective & Rationale**: Owner asked to plan roadmap item 4 (Remaining class A) minus the VPS-tagged items (#5 cloud backup, monitoring). Owner approved the split into 4a (small fixes #8+#9), 4b (Caddy egress allowlist), 4c (fallback resolver); approved #9; chose the fallback resolver.
 
@@ -24,19 +24,19 @@
 **Current Status / TODOs**:
 - [x] Item-4 split approved and recorded in roadmap; plan written, `check-plan.sh` ok, docs review clean (round 2)
 - [x] Implement the approved plan — checks green, change review #1 no findings
-- [ ] Owner tests on mini after push (plan "Test it yourself", 4 steps)
-- [ ] Finalize: roadmap #8/#9 done marks, work-log finalize
+- [x] Owner tests on mini after push — all 4 steps passed (`deploy` ×2, stats.json valid, `file-check accept` + `check` all OK); owner enabled the public page to produce stats.json
+- [x] Finalize: roadmap #8/#9/4a done marks, work-log finalize
 
 **Blockers**: none
 
-**Files Modified**: `server/deploy.ts`, `core/pure/format.ts`, `core/system/public-stats.ts`, `tests/core/pure/format.test.ts`, `tests/core/system/public-stats.test.ts`, `tests/server/deploy.test.ts`, `docs/ki/core/01-shared-core.md`, `docs/plans/roadmap.md`, `docs/ki/conventions.md`, `docs/work-log.md` (all uncommitted)
-**Plan**: `.agents/plans/2026-11-22-class-a-small-fixes.md`
-**Git Context**: `main` @ `0742f9c` `record unified backup plan approval in work-log` + uncommitted changes
+**Files Modified**: `server/deploy.ts`, `core/pure/format.ts`, `core/system/public-stats.ts`, `tests/core/pure/format.test.ts`, `tests/core/system/public-stats.test.ts`, `tests/server/deploy.test.ts`, `docs/ki/core/01-shared-core.md`, `docs/plans/roadmap.md`, `docs/ki/conventions.md`, `docs/work-log.md` (code+tests+KI committed `03b3c02`; roadmap done-marks + this entry in the finalize commit)
+**Plan**: `.agents/plans/2026-11-22-class-a-small-fixes.md` (deleted at finalize — owner confirmed all test steps)
+**Git Context**: `main` @ `03b3c02` `share deploy exit codes and print full stats counts` (pushed; `20b97b5` records the roadmap split)
 
-**Verification Status**: Reviewed - no findings (change review #1, docs reviews #1-#2 earlier)
-**Pushed**: No
-**Deployed**: Not needed (deploys via owner `deploy` run on mini)
-**Status**: In progress
+**Verification Status**: Verified - No Issues (change review #1; docs reviews #1-#2 earlier)
+**Pushed**: Yes (`03b3c02`)
+**Deployed**: Yes (`03b3c02` — owner `deploy` output: `deployed 03b3c02`)
+**Status**: Done
 
 ## [2026-11-22 01:21] [nxd] [main] unified backup command — plan approved, not started
 

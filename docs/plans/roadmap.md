@@ -94,14 +94,14 @@ Watch condition (a check, not a task): **node:sqlite for gravity.db** — when N
 
 Owner-approved split 2026-11-22 into three tasks, in this order — #5 and Monitoring stay parked for the VPS, #6 tagging is a no-plan git step, the decision candidates stay decision reports:
 
-- **4a small fixes** — #8 + #9, one plan (`Size: small`).
+- **4a small fixes** — #8 + #9, one plan (`Size: small`) — **done** 2026-11-22, commit `share deploy exit codes and print full stats counts` (`03b3c02`), owner server tests passed.
 - **4b Caddy egress allowlist** — #4.
 - **4c fallback resolver** — decided 2026-11-22: Elisa resolvers `193.229.0.40`/`193.229.0.42` (`resolver1.elisa.fi`/`resolver2.elisa.fi`, Elisa Oyj, Finland — plain ISP DNS, no filtering or anonymization service; queries are visible to Elisa during a fallback window).
 
 Small fixes:
 
-- **#8 `execCode` copies in `deploy.ts`** — `server/deploy.ts:372` and `:730-733` re-type the `code ?? 128+signo` formula instead of importing `execCode` (or a `{code, signal}`-shaped variant). The `core/system/backup-disk.ts` copy was folded in step 5b-1. (first report #3)
-- **#9 `awkG6` → `String(n)` for stats.json** — `core/pure/format.ts:125-153` emulates awk `%.6g`, losing precision above 6 digits (`1234567` → `1.23457e+06`); only callers are `core/system/public-stats.ts:50,55`. Changes a machine-read format pinned byte-identical by the core/commands decision (both forms parse identically in JS) — owner approved 2026-11-22. (first report #9)
+- **#8 `execCode` copies in `deploy.ts`** — **done** 2026-11-22, commit `share deploy exit codes and print full stats counts` (`03b3c02`), owner server tests passed — `server/deploy.ts:372` and `:730-733` re-type the `code ?? 128+signo` formula instead of importing `execCode` (or a `{code, signal}`-shaped variant). The `core/system/backup-disk.ts` copy was folded in step 5b-1. (first report #3)
+- **#9 `awkG6` → `String(n)` for stats.json** — **done** 2026-11-22, commit `share deploy exit codes and print full stats counts` (`03b3c02`), owner server tests passed — `core/pure/format.ts:125-153` emulates awk `%.6g`, losing precision above 6 digits (`1234567` → `1.23457e+06`); only callers are `core/system/public-stats.ts:50,55`. Changes a machine-read format pinned byte-identical by the core/commands decision (both forms parse identically in JS) — owner approved 2026-11-22. (first report #9)
 
 Server-side items:
 
