@@ -38,7 +38,44 @@
 **Deployed**: Yes (`03b3c02` — owner `deploy` output: `deployed 03b3c02`)
 **Status**: Done
 
-## [2026-11-22 04:31] [nxd] [main] unified backup command — implemented, owner tests pending
+## [2026-11-22 10:21] [nxd] [main] backup schedule systemd timer → cron — implemented, owner tests pending
+
+**Objective & Rationale**: Owner request — "convert it to cron": `backup.timer`/`backup.service` were the only custom systemd timer (everything else scheduled runs from `/etc/cron.d/nxd`); the timer came in with the initial import, not a deliberate choice. Resolves the roadmap "Cron vs systemd timers" item.
+
+**Implementation Plan Summary**:
+- Plan `.agents/plans/2026-11-22-backup-timer-to-cron.md` (`Size: small`): one cron line `30 3 * * * root /opt/nxd/commands/system/backup.ts >> /var/log/backup.log 2>&1` in `server/cron/nxd`; units + manifest rows deleted; docs/KI/roadmap updated. Accepted losses: `Persistent=` catch-up, journald capture, cron jitter.
+- Owner steps: disable+rm units BEFORE deploy (no double run tonight), deploy, `grep` cron line + `file-check accept`, tomorrow's `/var/log/backup.log` + `check`.
+
+**Walkthrough Summary**:
+- Survey: `backup.timer`/`backup.service` hits mapped (cron file, manifest rows, `backup.ts` comment, KI-04/05, manuals 01/02/05/06, roadmap); `tests/server/deploy.test.ts` fixture confirmed unrelated; `/etc/cron.d` not in `fileCheckPaths`, `/etc/systemd/system` is.
+- Implemented: cron line added, units deleted, manifest rows dropped, comment + all docs updated (docs chunk via background subagent).
+- `npm run check` green (tsc, eslint, prettier, 553/553); change review #1 → 3 findings fixed (stale "timers" mention in 02-reference, work-log self-contradiction, mechanism cell naming), #2 → no findings.
+
+**Evidence**:
+- Verified: `server/cron/nxd:7` line format matches the 9 siblings; manifest row `server/cron/nxd|/etc/cron.d/nxd|644|none` deploys it; `npm run check` → 553/553; change reviews #1-#2 clean (round-2 report deleted with the previous task's finalize scratch cleanup).
+- Unverified: owner `after push` steps on mini (unit rm, deploy, cron line, tomorrow's log) — pending.
+
+**Execution Rules**: plan `.agents/plans/2026-11-22-backup-timer-to-cron.md`; all owner test steps `after push` on mini; the unified-backup task's step 7 (`journalctl -u backup.service`) is superseded — the timer is deleted before its first run.
+
+**Current Status / TODOs**:
+- [x] Plan written, `check-plan.sh` ok, owner approved (Size: small — self-check)
+- [x] Implement — `npm run check` green (553/553), change reviews #1-#2 clean
+- [x] Commit `ab19dd9` + push (with the work-log commit)
+- [ ] Owner `after push` steps on mini (4 steps in the plan's "Test it yourself")
+- [ ] Finalize work-log entry
+
+**Blockers**: none — awaiting owner after-push tests on mini
+
+**Files Modified**: `server/cron/nxd`, `server/manifest`, `server/systemd/backup.{service,timer}` [del], `core/system/backup.ts` (comment), `docs/ki/server/{04-operations-and-deploy,05-monitoring-and-cli}.md`, `docs/manual/{01-manual,02-reference,05-recovery,06-technologies}.md`, `docs/plans/roadmap.md` — committed `ab19dd9`
+**Plan**: `.agents/plans/2026-11-22-backup-timer-to-cron.md`
+**Git Context**: `main` @ `ab19dd9` `move backup schedule from systemd timer to cron` (pushed with the work-log commit)
+
+**Verification Status**: Verified - No Issues (change reviews #1-#2)
+**Pushed**: Yes (`ab19dd9`)
+**Deployed**: No
+**Status**: In progress
+
+## [2026-11-22 04:31] [nxd] [main] unified backup command — implemented, owner tests passed
 
 **Objective & Rationale**: Owner request — merge `backup-infra` + `backup-disk` into one `backup` command (the whole USB age-backup flow in-process) and remove the manual symmetric-gpg mode. Records the roadmap item-3 decision: keep the custom tar|age pipeline (restic/borg rejected); the cloud upload stays a later task (item 4 #5, owner marked it "when VPS confirmed" in `0ce86ea`).
 
@@ -65,17 +102,17 @@
 **Current Status / TODOs**:
 - [x] Plan written, `check-plan.sh` ok, plan review clean (round 2), owner approved
 - [x] Implement the approved plan — `npm run check` green (553/553), change reviews #1-#2 findings all fixed
-- [ ] Owner approves commit message → commit + push
-- [ ] Owner `after push` test steps on mini (7 steps in the plan's "Test it yourself")
-- [ ] Finalize work-log entry
+- [x] Owner approves commit message → commit + push
+- [x] Owner `after push` test steps on mini — steps 1–6 passed with pasted output (timer disabled, deploy `299f146`, units rm'd + `backup.timer` enabled, `sudo backup` OK + unmounted, `check`/`details` clean, `commands` lists `sudo backup`); step 7 (`journalctl -u backup.service`) superseded — owner chose cron conversion before the timer's first run, verification continues as the backup-cron task's step 4
+- [x] Finalize work-log entry — owner confirmed ("finish the previous task")
 
-**Blockers**: none — awaiting owner commit approval, then after-push tests on mini
+**Blockers**: none
 
-**Files Modified**: `core/system/backup.ts` [new], `commands/system/backup.ts` [new], `core/system/{backup-infra,backup-disk}.ts` [del], `commands/system/{backup-infra,backup-disk}.ts` [del], `server/systemd/backup{,-disk}.{service,timer}` (rename), `server/{links,manifest}`, `core/checks/{status,check,details}.ts`, `core/runtime/{context,bin}.ts`, `core/system/{commands,restore-test}.ts`, `commands/checks/{check-all,check-details}.ts`, `tests/{helpers,core/checks/status.test,core/system/{commands,restore-test,backup}.test,commands/system/backup.test}.ts` (+4 old backup tests deleted), `docs/ki/{conventions,core/01-shared-core,server/04-operations-and-deploy,server/05-monitoring-and-cli,server/06-conventions}.md`, `docs/manual/{01,02,03,05,06}*.md`, `docs/plans/{legal-checklist,roadmap}.md` — all uncommitted in the working tree
-**Plan**: `.agents/plans/2026-11-22-unified-backup-command.md`
-**Git Context**: `main` @ `d299816` `remove this 'lists' from commands cmd`; changes uncommitted
+**Files Modified**: `core/system/backup.ts` [new], `commands/system/backup.ts` [new], `core/system/{backup-infra,backup-disk}.ts` [del], `commands/system/{backup-infra,backup-disk}.ts` [del], `server/systemd/backup{,-disk}.{service,timer}` (rename), `server/{links,manifest}`, `core/checks/{status,check,details}.ts`, `core/runtime/{context,bin}.ts`, `core/system/{commands,restore-test}.ts`, `commands/checks/{check-all,check-details}.ts`, `tests/{helpers,core/checks/status.test,core/system/{commands,restore-test,backup}.test,commands/system/backup.test}.ts` (+4 old backup tests deleted), `docs/ki/{conventions,core/01-shared-core,server/04-operations-and-deploy,server/05-monitoring-and-cli,server/06-conventions}.md`, `docs/manual/{01,02,03,05,06}*.md`, `docs/plans/{legal-checklist,roadmap}.md` — committed `299f146`
+**Plan**: `.agents/plans/2026-11-22-unified-backup-command.md` (deleted at finalize)
+**Git Context**: `main` @ `299f146` `merge backup-infra and backup-disk into one backup command`
 
 **Verification Status**: Verified - No Issues (change reviews #1-#2, all findings fixed)
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (`299f146`)
+**Deployed**: Yes (`299f146` — owner `deploy` output: `deployed 299f146`)
+**Status**: Done
