@@ -21,8 +21,6 @@ server/system/logrotate-admin-audit|/etc/logrotate.d/admin-audit|root:root|644|n
 server/system/tmpfiles-dnsdist-stats.conf|/etc/tmpfiles.d/dnsdist-stats.conf|root:root|644|none
 server/system/journald-size.conf|/etc/systemd/journald.conf.d/size.conf|root:root|644|restart:systemd-journald
 server/system/rsyslog-00-nxd.conf|/etc/rsyslog.d/00-nxd.conf|root:root|644|restart:rsyslog
-server/systemd/backup.service|/etc/systemd/system/backup.service|root:root|644|daemon-reload
-server/systemd/backup.timer|/etc/systemd/system/backup.timer|root:root|644|daemon-reload
 server/systemd/caddy.service.d/restart.conf|/etc/systemd/system/caddy.service.d/restart.conf|root:root|644|daemon-reload
 server/systemd/caddy.service.d/domain.conf|/etc/systemd/system/caddy.service.d/domain.conf|root:root|644|daemon-reload
 server/systemd/caddy.service.d/override.conf|/etc/systemd/system/caddy.service.d/override.conf|root:root|644|daemon-reload

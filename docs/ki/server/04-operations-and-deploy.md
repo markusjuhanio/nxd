@@ -88,7 +88,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Hourly at `:17` | `safesearch-update.ts` | Cron | Resolves SafeSearch A/AAAA targets via local unbound; replaces the file only when the sorted addresses change (keeps `file-check` quiet). |
 | Midnight (00:00) | `logrotate` | Cron | Runs system logrotate (admin-audit logs etc.). |
 | Four times daily (05:50, 11:50, 17:50, 23:50) | `lists-update.ts` | Cron (`/etc/cron.d/nxd`) | Downloads the `lists`-table urls to `/var/lib/nxd/lists/` (roadmap 2b A3 — the input files the CDB generator reads); keeps the last good file on failure. A non-empty run also republishes `blocklist.cdb` into the next bundle version — the only blocklist sync since C1 (`pihole -g` died with the stopped FTL; Pi-hole was uninstalled at C2-3). |
-| Nightly (~03:30) | `backup.timer` | Systemd timer | Generates asymmetric `age` encrypted backup to USB disk. |
+| Nightly (~03:30) | `backup.ts` | Cron (`/etc/cron.d/nxd`) | Generates asymmetric `age` encrypted backup to USB disk. |
 | Nightly (06:00-07:00)| `unattended-upgrades`| Systemd timer | Installs Debian security patches automatically; also dnsdist updates from the PowerDNS repo (`origin=PowerDNS,codename=trixie-dnsdist-21`, allowed by `server/apt/52unattended-dnsdist`) and nodejs updates from NodeSource (`site=deb.nodesource.com,component=main`, allowed by `server/apt/53unattended-nodejs`). `update-check.ts` covers only Caddy — dnsdist and nodejs have no `check` update warning. |
 | Sunday 04:00 | `sync-dnsdist-cert.ts` | Cron | Copies renewed Let's Encrypt certificates to dnsdist; restarts. |
 | Sunday 04:30 | `update-all-profiles.ts` | Cron | Re-renders all iOS `.mobileconfig` profiles. |
@@ -96,9 +96,9 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 
 ## 3. Encrypted Backup Architecture
 
-| Dimension | `backup` (nightly timer + on demand) |
+| Dimension | `backup` (nightly cron + on demand) |
 | --- | --- |
-| **Trigger** | Automated via `backup.timer` (03:30); the same command runs by hand: `sudo backup`. |
+| **Trigger** | Automated via cron (`/etc/cron.d/nxd`, 03:30); the same command runs by hand: `sudo backup`. |
 | **Encryption** | **Asymmetric `age`** using public key in `/opt/nxd/dns/backup-recipient.txt`. |
 | **Target Medium** | External USB drive (`/mnt/backup`). |
 | **Filename** | `infra-backup-YYYY-MM-DD.tgz.age` |

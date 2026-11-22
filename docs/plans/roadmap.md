@@ -114,7 +114,7 @@ Server-side items:
 Decision candidates (each needs its own decision report before acting):
 
 - **file-check snapshot pipeline** (first report D1) — `core/checks/files.ts:33-59` builds the watched-dirs snapshot through `find -print0 | xargs -0 sha256sum | awk` plus a second `find -printf` for symlinks; simpler: one in-process `node:fs` walk + `node:crypto` SHA-256 + `readlink`, same output text. A decision, not a direct fix, because file-check is the security-sensitive drift tool: find's traversal semantics (`-xdev`, ordering, error tolerance) must be matched exactly; tests pin the snapshot text.
-- **Cron vs systemd timers** (second report #13) — 9 cron jobs (`server/cron/nxd`) + 1 systemd timer (`backup.timer`); timers add journald output capture, `Persistent=` and `systemctl list-timers`, cron is one readable table with per-job log redirects. Either is defensible; running both indefinitely is the workaround.
+- **Cron vs systemd timers** (second report #13) — **decided 2026-11-22: one mechanism, cron** — `backup` moved to `/etc/cron.d/nxd` (`30 3 * * *`, output → `/var/log/backup.log`); `backup.timer`/`backup.service` deleted — 10 cron jobs, no custom systemd timers. Accepted losses: no `Persistent=` catch-up (the `backup` warning covers a >36 h gap) and no journald capture for the run.
 - **Status/metrics file formats** (second report #14) — five bespoke formats (admin-audit status files, `/var/lib/nxd-updates/status`, `/var/lib/nxd-stats/*.stats` written by dnsdist Lua, `/run/dnsdist/ratelimit.stats`, `/run/nxd-public/stats.json`), each parsed by its own reader; a single status schema or node_exporter-style textfile would unify — the privacy design (counts only) is a real constraint.
 
 ## 4d. Final base check before the API

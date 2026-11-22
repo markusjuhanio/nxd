@@ -8,7 +8,7 @@ Varmuuskopio on yksi: `backup`-komennolla otettu USB-levyarkisto (yössä ajasti
 
 | | `backup` |
 |---|---|
-| Komento | `backup.timer` (ajastin ~03:30); käsin `sudo backup` |
+| Komento | cron (`/etc/cron.d/nxd`, ~03:30); käsin `sudo backup` |
 | Salaus | age, julkinen avain |
 | Tiedosto | `infra-backup-PVM.tgz.age` |
 | Paikka | USB-levy `/mnt/backup/infra` (ext4, nimi `backup`) |

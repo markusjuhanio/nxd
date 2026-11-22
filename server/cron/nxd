@@ -4,6 +4,7 @@
 */5 * * * * root /opt/nxd/commands/system/ovh-dyn.ts >/dev/null 2>&1
 17 * * * * root /opt/nxd/commands/system/safesearch-update.ts >/dev/null 2>&1
 20 0 * * * root /opt/nxd/commands/system/trim-stats.ts
+30 3 * * * root /opt/nxd/commands/system/backup.ts >> /var/log/backup.log 2>&1
 15 7 * * * root /opt/nxd/commands/system/update-check.ts >/dev/null 2>&1
 50 5,11,17,23 * * * root /opt/nxd/commands/system/lists-update.ts >/dev/null 2>&1
 * * * * * root /opt/nxd/commands/system/public-stats.ts >/dev/null 2>&1

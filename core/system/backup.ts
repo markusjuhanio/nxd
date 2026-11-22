@@ -1,6 +1,6 @@
 // backup.ts — the merged USB age backup (backup-disk.sh +
-// backup-infra.sh `auto` in one process, run by backup.timer
-// 03:30): mount <backupMountDir> when needed, collect system state +
+// backup-infra.sh `auto` in one process, run by cron
+// /etc/cron.d/nxd 03:30): mount <backupMountDir> when needed, collect system state +
 // files.tgz in a mktemp workdir, age-encrypt to
 // <mnt>/infra/infra-backup-<D>.tgz.age, mirror admin-audit, prune
 // archives older than 7 days, refresh backup.status

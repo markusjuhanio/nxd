@@ -468,7 +468,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | ~1 min ja 00:00 | kyselyjen päiväsummat tiedostoon | dnsdist |
 | 00:20 | päiväsummat: profiilirivit yli 90 vrk pois (`_all` jää) | cron: `trim-stats.ts` |
 | ~00–01 | ylläpitolokit kiertyvät | systemd: `logrotate.timer` |
-| ~03:30 | salattu varmuuskopio USB-levylle | systemd: `backup.timer` |
+| ~03:30 | salattu varmuuskopio USB-levylle | cron: `backup.ts` |
 | 05:50, 11:50, 17:50 ja 23:50 | estolistojen erillislataus kansioon `/var/lib/nxd/lists/` + `blocklist.cdb`:n rakentaminen | cron: `lists-update.ts` |
 | ~06–07 | tietoturvapäivitykset (Debianin omat sekä dnsdistin ja nodejsin omat repot) | unattended-upgrades |
 | 07:15 | Caddyn uusin versio (`/var/lib/nxd-updates/status`, `check` näyttää ja päivittää tilanteen myös itse, jos se puuttuu tai on vanhempi kuin caddy-binääri) | cron: `update-check.ts` |
@@ -524,7 +524,7 @@ Palvelimen asetukset ja skriptit versioidaan yksityisessä GitHub-repossa `nxd`.
 
 - `server/caddy/`, `server/dnsdist/`, `server/unbound/`, `server/ufw/`, `server/ssh/` → vastaavat asetukset kansiossa `/etc`
 
-- `server/systemd/` → `/etc/systemd/system` (palvelujen ja ajastimien omat tiedostot)
+- `server/systemd/` → `/etc/systemd/system` (palvelujen omat tiedostot)
 
 - `server/system/` → sudoers-, logrotate- ja tmpfiles-tiedostot
 

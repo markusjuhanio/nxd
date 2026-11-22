@@ -457,7 +457,6 @@ Tuntemattomaan pakettiin WireGuard ei vastaa lainkaan, joten porttiskanneri ei e
 | Osa | Tehtävä |
 |---|---|
 | systemd | käynnistää palvelut (caddy, dnsdist, unbound) ja käynnistää ne uudelleen, jos ne kaatuvat. Asetuksia täydennetään lisätiedostoilla (*drop-in*) kansioissa `<palvelu>.service.d/`, esim. dnsdistin käyttäjä ja Caddyn ympäristömuuttujat |
-| systemd-ajastimet | ajavat tehtäviä kellonajan mukaan (`backup.timer`); `systemctl list-timers` |
 | cron | vanhempi ajastin; omat tehtävät tiedostossa /etc/cron.d/nxd (ks. alla) |
 | journald | järjestelmän keskitetty loki (palvelut, ydin, palomuuri); vain muistissa, enintään 1 vrk — katoaa uudelleenkäynnistyksessä |
 | logrotate | kierrättää lokitiedostot ja poistaa vanhat |
