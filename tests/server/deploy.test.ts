@@ -28,12 +28,12 @@ import { main } from '../../server/deploy.ts';
 import {
   bin,
   cpHandler,
-  errText,
   inText,
   makeCtx,
   makeIo,
   makeRunner,
-  outText,
+  stderrText,
+  stdoutText,
 } from '../helpers.ts';
 
 interface Sim {
@@ -300,7 +300,7 @@ const runDeploy = async (
   }
   try {
     const code = await main(f.ctx, args, io);
-    return { code, err: errText(err), out: outText(out) };
+    return { code, err: stderrText(err), out: stdoutText(out) };
   } finally {
     if (prev === undefined) {
       delete process.env.NXD_DEPLOY_REEXEC;

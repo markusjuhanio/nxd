@@ -16,17 +16,17 @@ import {
   ACCTS_C3Z,
   bin,
   cpHandler,
-  errText,
   fixtureCtx,
   fixtureRows,
   installHandler,
   inText,
   makeIo,
   makeRunner,
-  outText,
   ownRows,
   parseAccountRows,
   seedStore,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 // fixtureCtx with the c3z account set seeded into the store (the
@@ -41,18 +41,18 @@ void test('del-account refuses before the prompt', async () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), 'usage: del-account <account>\n');
+  assert.equal(stderrText(err), 'usage: del-account <account>\n');
   const { err: e2, io: i2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['Bad'], i2), 1);
-  assert.equal(errText(e2), 'invalid name: Bad\n');
+  assert.equal(stderrText(e2), 'invalid name: Bad\n');
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['ghost'], i3), 1);
-  assert.equal(errText(e3), 'unknown account: ghost\n');
+  assert.equal(stderrText(e3), 'unknown account: ghost\n');
   // a1x has a1x_liisa + a1x_matti (sort -u, tr '\n' ' ' → trailing space)
   const { err: e4, io: i4 } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x'], i4), 1);
   assert.equal(
-    errText(e4),
+    stderrText(e4),
     'account a1x still has users: a1x_liisa a1x_matti \n' +
       'delete them first with del-user.\n',
   );
@@ -64,14 +64,14 @@ void test('del-account confirm outcomes', async () => {
   const { io: i1, out: o1 } = makeIo();
   i1.in = inText('n\n', true);
   assert.equal(await runMain(main, ctx, ['c3z'], i1), 1);
-  assert.equal(outText(o1), 'cancelled\n');
+  assert.equal(stdoutText(o1), 'cancelled\n');
   assert.notEqual(accountRow(ctx, 'c3z'), null);
   // EOF → silent exit 1 (bash read failure under set -e)
   const { err: e2, io: i2, out: o2 } = makeIo();
   i2.in = inText('y'); // partial line, no newline → EOF
   assert.equal(await runMain(main, ctx, ['c3z'], i2), 1);
-  assert.equal(outText(o2), '');
-  assert.equal(errText(e2), '');
+  assert.equal(stdoutText(o2), '');
+  assert.equal(stderrText(e2), '');
   assert.notEqual(accountRow(ctx, 'c3z'), null);
 });
 
@@ -91,8 +91,8 @@ void test('del-account happy path', async () => {
   const { err, io, out } = makeIo();
   io.in = inText('y\n', true);
   assert.equal(await runMain(main, ctx, ['c3z'], io), 0);
-  assert.ok(errText(err).includes('delete account c3z? (y/n) '));
-  assert.equal(outText(out), 'account c3z deleted.\n');
+  assert.ok(stderrText(err).includes('delete account c3z? (y/n) '));
+  assert.equal(stdoutText(out), 'account c3z deleted.\n');
   assert.equal(accountRow(ctx, 'c3z'), null);
   assert.notEqual(accountRow(ctx, 'a1x'), null);
   const db = openStore(ctx.dataDb);
@@ -106,8 +106,8 @@ void test('del-account happy path', async () => {
 });
 
 // Step-4 delta (plan Limits): a failed post-commit publish exits with
-// the child's code; runMain adds the errText line.
-void test('del-account publish failure prints the errText line', async () => {
+// the child's code; runMain adds the stderrText line.
+void test('del-account publish failure prints the stderrText line', async () => {
   const { ctx } = c3zCtx();
   // the cdb install fails → the committed account delete stays in
   // place while the publish error propagates
@@ -119,7 +119,7 @@ void test('del-account publish failure prints the errText line', async () => {
   const { err, io, out } = makeIo();
   io.in = inText('y\n');
   assert.equal(await runMain(main, ctx, ['c3z'], io), 9);
-  assert.ok(errText(err).includes('exited with code 9'));
-  assert.equal(outText(out), '');
+  assert.ok(stderrText(err).includes('exited with code 9'));
+  assert.equal(stdoutText(out), '');
   assert.equal(accountRow(ctx, 'c3z'), null);
 });

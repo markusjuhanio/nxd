@@ -10,11 +10,11 @@ import { test } from 'node:test';
 import { main } from '../../../commands/system/public-stats.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  errText,
   FIXTURE_NOW,
   makeCtx,
   makeIo,
-  outText,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
@@ -23,8 +23,8 @@ void test('public-stats page off → silent, exit 0', async () => {
   const { ctx } = makeCtx({ stats: { '2026-11-14': '_all 1 1\n' } }, NOW);
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
-  assert.equal(outText(out), '');
-  assert.equal(errText(err), '');
+  assert.equal(stdoutText(out), '');
+  assert.equal(stderrText(err), '');
 });
 
 void test('public-stats page on → silent, stats.json written, exit 0', async () => {
@@ -33,8 +33,8 @@ void test('public-stats page on → silent, stats.json written, exit 0', async (
   writeFileSync(ctx.publicIndex, 'x');
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
-  assert.equal(outText(out), '');
-  assert.equal(errText(err), '');
+  assert.equal(stdoutText(out), '');
+  assert.equal(stderrText(err), '');
   const target = join(ctx.nxdPublicDir, 'stats.json');
   assert.equal(
     readFileSync(target, 'utf8'),
@@ -51,6 +51,9 @@ void test('public-stats rm failure → diagnostic, exit 1', async () => {
   mkdirSync(target, { recursive: true }); // stats.json a directory → rm fails
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), `rm: cannot remove '${target}': Is a directory\n`);
-  assert.equal(outText(out), '');
+  assert.equal(
+    stderrText(err),
+    `rm: cannot remove '${target}': Is a directory\n`,
+  );
+  assert.equal(stdoutText(out), '');
 });

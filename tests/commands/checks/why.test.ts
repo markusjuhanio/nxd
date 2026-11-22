@@ -12,13 +12,13 @@ import {
   bin,
   blkEntry,
   digHandler,
-  errText,
   fixtureCtx,
   makeIo,
   makeRunner,
-  outText,
   ownRows,
   seedBundle,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 const ADS = categoryMask(['ads']);
@@ -31,10 +31,10 @@ void test('why usage and validation errors', async () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), 'usage: why <user> <profile> <domain>\n');
+  assert.equal(stderrText(err), 'usage: why <user> <profile> <domain>\n');
   assert.equal(await runMain(main, ctx, ['a1x_liisa', '', 'x.com'], io), 1);
   assert.equal(
-    errText(err),
+    stderrText(err),
     'usage: why <user> <profile> <domain>\nusage: why <user> <profile> <domain>\n',
   );
   // invalid profile name
@@ -43,22 +43,22 @@ void test('why usage and validation errors', async () => {
     await runMain(main, ctx, ['a1x_liisa', 'BAD!', 'x.com'], r2.io),
     1,
   );
-  assert.equal(errText(r2.err), 'invalid name: BAD!\n');
+  assert.equal(stderrText(r2.err), 'invalid name: BAD!\n');
   // invalid domain
   const r3 = makeIo();
   assert.equal(
     await runMain(main, ctx, ['a1x_liisa', 'default', 'not a domain'], r3.io),
     1,
   );
-  assert.equal(errText(r3.err), 'invalid domain: not a domain\n');
+  assert.equal(stderrText(r3.err), 'invalid domain: not a domain\n');
   // no profile row for the pair
   const r4 = makeIo();
   assert.equal(
     await runMain(main, ctx, ['a1x_liisa', 'nosuch', 'example.com'], r4.io),
     1,
   );
-  assert.equal(errText(r4.err), 'profile not found: a1x_liisa/nosuch\n');
-  assert.equal(outText(r4.out), '');
+  assert.equal(stderrText(r4.err), 'profile not found: a1x_liisa/nosuch\n');
+  assert.equal(stdoutText(r4.out), '');
 });
 
 void test('why missing bundle and missing record', async () => {
@@ -70,7 +70,7 @@ void test('why missing bundle and missing record', async () => {
     await runMain(main, ctx, ['a1x_liisa', 'default', 'example.com'], r1.io),
     1,
   );
-  assert.match(errText(r1.err), /bundle file missing: .*users\.cdb/);
+  assert.match(stderrText(r1.err), /bundle file missing: .*users\.cdb/);
   // an empty users.cdb → the profile's record is missing
   seedBundle(ctx, { users: [] });
   const r2 = makeIo();
@@ -79,7 +79,7 @@ void test('why missing bundle and missing record', async () => {
     1,
   );
   assert.equal(
-    errText(r2.err),
+    stderrText(r2.err),
     'profile not in users.cdb: a1x_liisa/default\n',
   );
 });
@@ -105,9 +105,9 @@ void test('why blocked answer with own deny + lists', async () => {
     await runMain(main, ctx, ['a1x_liisa', 'default', 'doubleclick.net'], io),
     0,
   );
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
   assert.equal(
-    outText(out),
+    stdoutText(out),
     'why a1x_liisa/default doubleclick.net\n' +
       wrow('categories', 'ads, threat') +
       wrow('own allow', '-') +
@@ -136,7 +136,7 @@ void test('why kids SafeSearch answer', async () => {
     await runMain(main, ctx, ['a1x_liisa', 'kids', 'www.google.com'], io),
     0,
   );
-  const text = outText(out);
+  const text = stdoutText(out);
   assert.ok(text.includes(wrow('safesearch', 'yes (answered by dnsdist)')));
   assert.ok(text.includes(wrow('answer', '146.75.32.157')));
   assert.ok(text.includes(wrow('reason', 'SafeSearch')));
@@ -153,7 +153,7 @@ void test('why no answer', async () => {
     await runMain(main, ctx, ['a1x_liisa', 'default', 'example.com'], io),
     0,
   );
-  const text = outText(out);
+  const text = stdoutText(out);
   assert.ok(text.includes(wrow('categories', 'ads, threat')));
   assert.ok(text.includes(wrow('lists', '-')));
   assert.ok(text.includes(wrow('answer', 'no answer')));

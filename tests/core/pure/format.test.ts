@@ -11,12 +11,14 @@ import { test } from 'node:test';
 import {
   ago,
   awkNum,
+  blocklistSummary,
   cmpStr,
   countList,
   daysAgoYmd,
   fmt,
   isoLocal,
   kfmt,
+  listsRowText,
   localHm,
   localYmd,
   localYmdHms,
@@ -26,6 +28,7 @@ import {
   qpsText,
   readFields,
   sortNumDesc,
+  windowLabel,
 } from '../../../core/pure/format.ts';
 
 void test('fmt', () => {
@@ -178,4 +181,39 @@ void test('isoLocal (date -Is)', () => {
       process.env.TZ = prev;
     }
   }
+});
+
+void test('windowLabel (check-all.sh:119-120)', () => {
+  const nowSec = Math.floor(new Date(2026, 10, 14, 12, 0, 0).getTime() / 1000);
+  // a reset 1h ago → 'since HH:MM'; a window at/over 24h → '24h'
+  assert.equal(
+    windowLabel(nowSec - 3600, nowSec),
+    `since ${localHm((nowSec - 3600) * 1000)}`,
+  );
+  assert.equal(windowLabel(nowSec - 86400, nowSec), '24h');
+});
+
+void test('listsRowText', () => {
+  assert.equal(listsRowText(null), 'unknown');
+  const base = {
+    ageSec: 5 * 3600,
+    domains: null,
+    failed: 1,
+    ok: 1,
+    stale: 1,
+    total: 3,
+  };
+  // domains null → the segment drops out
+  assert.equal(listsRowText(base), '5h ago · fetch 1/3 · 1 failed · 1 stale');
+  assert.equal(
+    listsRowText({ ...base, domains: 2 }),
+    '5h ago · 0.0M domains · fetch 1/3 · 1 failed · 1 stale',
+  );
+});
+
+void test('blocklistSummary', () => {
+  assert.equal(
+    blocklistSummary({ files: 2, missing: 1, names: 1550, skipped: 2 }),
+    'blocklist.cdb: 1550 names (2 files, 1 missing, 2 skipped)',
+  );
 });

@@ -22,7 +22,7 @@ import {
   makeCtx,
   makeIo,
   makeRunner,
-  outText,
+  stdoutText,
   xargsHandler,
 } from '../../helpers.ts';
 
@@ -38,7 +38,7 @@ void test('file-check no baseline', async () => {
   ctx.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await fileCheckMain(ctx, [], io), 1);
-  assert.equal(outText(out), 'no baseline yet. run: file-check accept\n');
+  assert.equal(stdoutText(out), 'no baseline yet. run: file-check accept\n');
 });
 
 void test('file-check accept/check/diff cycle', async () => {
@@ -58,7 +58,7 @@ void test('file-check accept/check/diff cycle', async () => {
   // accept → files.base with sorted "path\thash" + "path\tlink:target"
   const io1 = makeIo();
   assert.equal(await fileCheckMain(ctx, ['accept'], io1.io), 0);
-  assert.equal(outText(io1.out), 'baseline saved: 3 entries\n');
+  assert.equal(stdoutText(io1.out), 'baseline saved: 3 entries\n');
   const h = (s: string) => createHash('sha256').update(s).digest('hex');
   const expected = [
     `${join(fc, 'a.txt')}\t${h('hello\n')}`,
@@ -76,14 +76,14 @@ void test('file-check accept/check/diff cycle', async () => {
   // unchanged → Files · OK
   const io2 = makeIo();
   assert.equal(await fileCheckMain(ctx, [], io2.io), 0);
-  assert.equal(outText(io2.out), 'Files · OK\n');
+  assert.equal(stdoutText(io2.out), 'Files · OK\n');
 
   // one change → report + files.log + files.reported
   writeFileSync(join(fc, 'a.txt'), 'hello!\n');
   const io3 = makeIo();
   assert.equal(await fileCheckMain(ctx, [], io3.io), 0);
   const changedLine = `changed ${join(fc, 'a.txt')}`;
-  assert.equal(outText(io3.out), `Files · 1 changed\n  ${changedLine}\n`);
+  assert.equal(stdoutText(io3.out), `Files · 1 changed\n  ${changedLine}\n`);
   const log = readFileSync(join(ctx.adminAuditDir, 'files.log'), 'utf8');
   assert.equal(log, `${isoLocal(NOW)} ${changedLine}\n`);
   const sum = createHash('sha256').update(`${changedLine}\n`).digest('hex');
@@ -95,7 +95,7 @@ void test('file-check accept/check/diff cycle', async () => {
   // identical change-set → reported hash matches → log NOT appended again
   const io4 = makeIo();
   assert.equal(await fileCheckMain(ctx, [], io4.io), 0);
-  assert.equal(outText(io4.out), `Files · 1 changed\n  ${changedLine}\n`);
+  assert.equal(stdoutText(io4.out), `Files · 1 changed\n  ${changedLine}\n`);
   assert.equal(readFileSync(join(ctx.adminAuditDir, 'files.log'), 'utf8'), log);
 
   // added + changed + removed in one run, rows sorted
@@ -105,7 +105,7 @@ void test('file-check accept/check/diff cycle', async () => {
   const io5 = makeIo();
   assert.equal(await fileCheckMain(ctx, [], io5.io), 0);
   assert.equal(
-    outText(io5.out),
+    stdoutText(io5.out),
     'Files · 4 changed\n' +
       `  added ${join(fc, 'c.txt')}\n` +
       `  changed ${join(fc, 'a.txt')}\n` +

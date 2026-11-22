@@ -259,17 +259,11 @@ const launch = (cfg: LaunchConfig): Launched => {
     }
   }
 
-  const overflow = () => {
-    if (!l.outputLimit) {
-      l.outputLimit = true;
-      l.kill();
-    }
-  };
   if (cfg.collectStdout && child.stdout) {
     child.stdout.on('data', (chunk: Buffer) => {
       push(l.stdoutBuf, chunk);
       if (l.stdoutBuf.exceeded) {
-        overflow();
+        overflow(l);
       }
     });
     child.stdout.on('error', noop);
@@ -278,7 +272,7 @@ const launch = (cfg: LaunchConfig): Launched => {
     child.stderr.on('data', (chunk: Buffer) => {
       push(l.stderrBuf, chunk);
       if (l.stderrBuf.exceeded) {
-        overflow();
+        overflow(l);
       }
     });
     child.stderr.on('error', noop);

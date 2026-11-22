@@ -5,13 +5,35 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { colorDebugLine, getDebugState } from '../../core/dnsdist/debug.ts';
-import { localHm } from '../../core/pure/format.ts';
+import { getDebugState } from '../../core/dnsdist/debug.ts';
+import { localHm, readFields } from '../../core/pure/format.ts';
 import { bin } from '../../core/runtime/bin.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { NxdError } from '../../core/runtime/errors.ts';
 import { stream } from '../../core/runtime/exec.ts';
 
 const USAGE = 'usage: debug-log <user>';
+
+const ESC = '\u001b';
+
+// debug-log.sh output lines end with the result field — dnsdist.conf's
+// debugLog writes `HH:MM:SS profile TYPE name result` (:84-85) and the
+// last readFields var keeps `blocked (<reason>)` whole. Map the result
+// to the live palette; anything unlisted returns the line unchanged.
+const colorDebugLine = (line: string): string => {
+  const result = readFields(line, 5)[4];
+  const col =
+    result === 'ok'
+      ? '32'
+      : result.startsWith('blocked (')
+        ? '31'
+        : result === 'safesearch'
+          ? '33'
+          : result === 'refused (limit)'
+            ? '35'
+            : null;
+  return col === null ? line : `${ESC}[${col}m${line}${ESC}[0m`;
+};
 
 export const main = async (
   ctx: ServerContext,
@@ -20,8 +42,7 @@ export const main = async (
 ): Promise<number> => {
   const arg = args[0];
   if (!arg) {
-    io.err.write(`${USAGE}\n`);
-    return 1;
+    throw new NxdError('usage', USAGE);
   }
   const st = getDebugState(ctx, arg);
   io.out.write(

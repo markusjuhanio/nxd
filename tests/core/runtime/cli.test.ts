@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { isMainModule, runMain } from '../../../core/runtime/cli.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
-import { errText, makeCtx, makeIo, outText } from '../../helpers.ts';
+import { makeCtx, makeIo, stderrText, stdoutText } from '../../helpers.ts';
 
 void test('isMainModule', () => {
   const argv1 = process.argv[1];
@@ -40,8 +40,8 @@ void test('runMain error mapping', async () => {
   const { ctx } = makeCtx();
   const ok = makeIo();
   assert.equal(await runMain(() => 7, ctx, [], ok.io), 7);
-  assert.equal(outText(ok.out), '');
-  assert.equal(errText(ok.err), '');
+  assert.equal(stdoutText(ok.out), '');
+  assert.equal(stderrText(ok.err), '');
 
   const nxd = makeIo();
   assert.equal(
@@ -55,7 +55,7 @@ void test('runMain error mapping', async () => {
     ),
     1,
   );
-  assert.equal(errText(nxd.err), 'no profile owns 10.1.2.3\n');
+  assert.equal(stderrText(nxd.err), 'no profile owns 10.1.2.3\n');
 
   const child = makeIo();
   assert.equal(
@@ -69,7 +69,7 @@ void test('runMain error mapping', async () => {
     ),
     3,
   );
-  assert.equal(errText(child.err), 'child exited with code 3\n');
+  assert.equal(stderrText(child.err), 'child exited with code 3\n');
 
   const killed = makeIo();
   assert.equal(
@@ -100,5 +100,5 @@ void test('runMain error mapping', async () => {
     ),
     1,
   );
-  assert.equal(errText(boom.err), 'boom\n');
+  assert.equal(stderrText(boom.err), 'boom\n');
 });

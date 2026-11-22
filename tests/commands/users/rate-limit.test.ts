@@ -11,7 +11,6 @@ import { listLimitRows, openStore } from '../../../core/store/db.ts';
 import {
   bin,
   cpHandler,
-  errText,
   FIXTURE_NOW,
   fixtureCtx,
   fixtureRows,
@@ -20,8 +19,9 @@ import {
   makeIo,
   makeRunner,
   nonBundleInstalls,
-  outText,
   seedStore,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
@@ -32,30 +32,30 @@ void test('rate-limit read modes', async () => {
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(
-    outText(out),
+    stdoutText(out),
     '@a1x 500 qps\nip 50 qps\na1x_liisa 100 qps\nb2y_anna 0 qps\n',
   );
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
   const { io: io2, out: out2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa'], io2), 0);
   // rate-limit.sh:28 — single-target read has NO ' qps' suffix
-  assert.equal(outText(out2), 'a1x_liisa 100\n');
+  assert.equal(stdoutText(out2), 'a1x_liisa 100\n');
   const { io: io3, out: out3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['ip'], io3), 0);
-  assert.equal(outText(out3), 'ip 50\n');
+  assert.equal(stdoutText(out3), 'ip 50\n');
   const { io: io4, out: out4 } = makeIo();
   assert.equal(await runMain(main, ctx, ['@a1x'], io4), 0);
-  assert.equal(outText(out4), '@a1x 500\n');
+  assert.equal(stdoutText(out4), '@a1x 500\n');
   // unknown names read as 'no limit' (read mode never checks existence)
   const { io: io5, out: out5 } = makeIo();
   assert.equal(await runMain(main, ctx, ['ghost'], io5), 0);
-  assert.equal(outText(out5), 'ghost no limit\n');
+  assert.equal(stdoutText(out5), 'ghost no limit\n');
   // empty limits table → 'no limits set'
   const { ctx: ctx2 } = makeCtx({}, NOW);
   seedStore(ctx2, fixtureRows({ limits: [] }));
   const { io: io6, out: out6 } = makeIo();
   assert.equal(await runMain(main, ctx2, [], io6), 0);
-  assert.equal(outText(out6), 'no limits set\n');
+  assert.equal(stdoutText(out6), 'no limits set\n');
 });
 
 // rate-limit.sh:12-16,32-61 — write mode through applyLimit.
@@ -67,8 +67,8 @@ void test('rate-limit write modes', async () => {
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', '75'], io), 0);
-  assert.equal(outText(out), 'limit for a1x_liisa: 75 qps per profile\n');
-  assert.equal(errText(err), '');
+  assert.equal(stdoutText(out), 'limit for a1x_liisa: 75 qps per profile\n');
+  assert.equal(stderrText(err), '');
   // the write commits to the store; the bundle publish installs under
   // bundleDir only
   assert.equal(nonBundleInstalls(calls, ctx).length, 0);
@@ -84,19 +84,19 @@ void test('rate-limit write modes', async () => {
   // _ip writes 'per-IP limit' and restarts dnsdist
   const { io: io2, out: out2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['ip', '25'], io2), 0);
-  assert.equal(outText(out2), 'per-IP limit: 25 qps (0 = off)\n');
+  assert.equal(stdoutText(out2), 'per-IP limit: 25 qps (0 = off)\n');
   assert.ok(calls.some((c) => c.argv[0] === bin.systemctl));
   // account limit
   const { io: io3, out: out3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['@a1x', '200'], io3), 0);
   assert.equal(
-    outText(out3),
+    stdoutText(out3),
     'limit for account a1x: 200 qps shared by all its profiles\n',
   );
   // qps '0' removes a user key
   const { io: io4, out: out4 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', '0'], io4), 0);
-  assert.equal(outText(out4), 'limit removed from a1x_liisa\n');
+  assert.equal(stdoutText(out4), 'limit removed from a1x_liisa\n');
   const db2 = openStore(ctx.dataDb);
   try {
     assert.ok(!listLimitRows(db2).some((l) => l.key === 'a1x_liisa'));
@@ -114,10 +114,10 @@ void test('rate-limit bashTestInt decimal semantics', async () => {
   // '08'/'010' are DECIMAL in [ ] compares: 8 and 10, stored verbatim
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', '08'], io), 0);
-  assert.equal(outText(out), 'limit for a1x_liisa: 08 qps per profile\n');
+  assert.equal(stdoutText(out), 'limit for a1x_liisa: 08 qps per profile\n');
   const { io: io2, out: out2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', '010'], io2), 0);
-  assert.equal(outText(out2), 'limit for a1x_liisa: 010 qps per profile\n');
+  assert.equal(stdoutText(out2), 'limit for a1x_liisa: 010 qps per profile\n');
   const db = openStore(ctx.dataDb);
   try {
     assert.equal(
@@ -137,13 +137,13 @@ void test('rate-limit errors and publish failure', async () => {
   ctx.runner = runner;
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'abc'], io), 1);
-  assert.equal(errText(err), 'limit must be a number\n');
+  assert.equal(stderrText(err), 'limit must be a number\n');
   const { err: err2, io: io2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['@ghost', '5'], io2), 1);
-  assert.equal(errText(err2), 'no such account: ghost\n');
+  assert.equal(stderrText(err2), 'no such account: ghost\n');
   const { err: err3, io: io3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['ghost', '5'], io3), 1);
-  assert.equal(errText(err3), 'no such user: ghost\n');
+  assert.equal(stderrText(err3), 'no such user: ghost\n');
   // publish failure (the cdb install denied) surfaces the ExecError —
   // the store commit and the audit line already landed
   const { runner: runner2 } = makeRunner({
@@ -157,6 +157,6 @@ void test('rate-limit errors and publish failure', async () => {
   ctx.runner = runner2;
   const { err: err4, io: io4, out: out4 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', '9'], io4), 1);
-  assert.equal(outText(out4), '');
-  assert.match(errText(err4), /exited with code 1/);
+  assert.equal(stdoutText(out4), '');
+  assert.match(stderrText(err4), /exited with code 1/);
 });

@@ -9,15 +9,15 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/users/show-profile.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { errText, fixtureCtx, makeIo, outText } from '../../helpers.ts';
+import { fixtureCtx, makeIo, stderrText, stdoutText } from '../../helpers.ts';
 
 void test('show-profile', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
   assert.equal(
-    outText(out),
+    stdoutText(out),
     [
       'name:      a1x_liisa/kids',
       'DoH URL:   https://s2.example.com/dns-query',
@@ -32,10 +32,10 @@ void test('show-profile errors', async () => {
   const { err, io } = makeIo();
   // missing profile arg is checked AFTER resolve_user (show-profile.sh:9)
   assert.equal(await runMain(main, ctx, ['liisa'], io), 1);
-  assert.equal(errText(err), 'usage: show-profile <user> <profile>\n');
+  assert.equal(stderrText(err), 'usage: show-profile <user> <profile>\n');
   const { err: err2, io: io2, out: out2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'nope'], io2), 1);
   // "profile not found" goes to STDERR (was stdout in the bash)
-  assert.equal(errText(err2), 'profile not found: a1x_liisa/nope\n');
-  assert.equal(outText(out2), '');
+  assert.equal(stderrText(err2), 'profile not found: a1x_liisa/nope\n');
+  assert.equal(stdoutText(out2), '');
 });

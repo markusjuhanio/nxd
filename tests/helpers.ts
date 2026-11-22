@@ -652,8 +652,8 @@ export const makeIo = (
   };
 };
 
-export const outText = (chunks: string[]): string => chunks.join('');
-export const errText = (chunks: string[]): string => chunks.join('');
+export const stdoutText = (chunks: string[]): string => chunks.join('');
+export const stderrText = (chunks: string[]): string => chunks.join('');
 
 // Install calls outside the bundle dir — writeStore publishes the cdb
 // bundle on every write now, so a test asserting "no install" filters

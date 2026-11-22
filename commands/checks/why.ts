@@ -8,6 +8,7 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 import { getWhy } from '../../core/checks/why.ts';
 import { padRight } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { NxdError } from '../../core/runtime/errors.ts';
 
 const USAGE = 'usage: why <user> <profile> <domain>';
 
@@ -18,8 +19,7 @@ export const main = async (
 ): Promise<number> => {
   // why.sh:11-12 — ${1:?}/…/:? each arg must be present and non-empty
   if (args.length < 3 || args[0] === '' || args[1] === '' || args[2] === '') {
-    io.err.write(`${USAGE}\n`);
-    return 1;
+    throw new NxdError('usage', USAGE);
   }
   const d = await getWhy(ctx, {
     domain: args[2],

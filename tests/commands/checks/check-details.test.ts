@@ -6,7 +6,13 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/checks/check-details.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { bin, fixtureCtx, makeIo, makeRunner, outText } from '../../helpers.ts';
+import {
+  bin,
+  fixtureCtx,
+  makeIo,
+  makeRunner,
+  stdoutText,
+} from '../../helpers.ts';
 
 void test('check-details section layout on degraded input', async () => {
   const { ctx } = fixtureCtx({
@@ -32,7 +38,7 @@ void test('check-details section layout on degraded input', async () => {
   ctx.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
-  const text = outText(out);
+  const text = stdoutText(out);
   assert.match(text, /^== \S+ \d{2}:\d{2} · /);
   for (const section of [
     'DOT ·',
@@ -59,5 +65,5 @@ void test('check-details Lists row from the lists table', async () => {
   ctx.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
-  assert.match(outText(out), /^ +Lists · unknown · fetch 0\/0$/m);
+  assert.match(stdoutText(out), /^ +Lists · unknown · fetch 0\/0$/m);
 });

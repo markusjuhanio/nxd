@@ -8,6 +8,7 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 import { setDebug } from '../../core/dnsdist/debug.ts';
 import { localHm } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { NxdError } from '../../core/runtime/errors.ts';
 
 const USAGE = 'usage: debug-user <user> [minutes|off]';
 
@@ -20,8 +21,7 @@ export const main = async (
   const arg = args[0] ?? '';
   const minutes = args[1] || '15';
   if (arg === '') {
-    io.err.write(`${USAGE}\n`);
-    return 1;
+    throw new NxdError('usage', USAGE);
   }
   const r = await setDebug(ctx, arg, minutes);
   if (r.expiresAt === null) {

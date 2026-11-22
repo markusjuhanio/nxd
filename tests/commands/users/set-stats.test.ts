@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { main } from '../../../commands/users/set-stats.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { getProfileRow, openStore } from '../../../core/store/db.ts';
-import { errText, fixtureCtx, makeIo, outText } from '../../helpers.ts';
+import { fixtureCtx, makeIo, stderrText, stdoutText } from '../../helpers.ts';
 
 void test('set-stats on/off with statsDrop', async () => {
   const { ctx } = fixtureCtx({
@@ -21,8 +21,8 @@ void test('set-stats on/off with statsDrop', async () => {
   const { err, io, out } = makeIo();
   // matti already has stats=false; 'off' re-adds it and drops history
   assert.equal(await runMain(main, ctx, ['matti', 'off'], io), 0);
-  assert.equal(outText(out), 'stats for a1x_matti: off\n');
-  assert.equal(errText(err), '');
+  assert.equal(stdoutText(out), 'stats for a1x_matti: off\n');
+  assert.equal(stderrText(err), '');
   const db = openStore(ctx.dataDb);
   try {
     assert.equal(getProfileRow(db, 'a1x_matti', 'default')?.statsOff, true);
@@ -41,7 +41,7 @@ void test('set-stats on/off with statsDrop', async () => {
   // 'on' strips stats=false again
   const { io: io2, out: out2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['matti', 'on'], io2), 0);
-  assert.equal(outText(out2), 'stats for a1x_matti: on\n');
+  assert.equal(stdoutText(out2), 'stats for a1x_matti: on\n');
   const db2 = openStore(ctx.dataDb);
   try {
     assert.equal(getProfileRow(db2, 'a1x_matti', 'default')?.statsOff, false);
@@ -54,11 +54,11 @@ void test('set-stats errors', async () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), 'usage: set-stats <user> on|off\n');
+  assert.equal(stderrText(err), 'usage: set-stats <user> on|off\n');
   const { err: err2, io: io2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'yes'], io2), 1);
-  assert.equal(errText(err2), 'use on or off\n');
+  assert.equal(stderrText(err2), 'use on or off\n');
   const { err: err3, io: io3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['ghost', 'on'], io3), 1);
-  assert.equal(errText(err3), 'user not found: ghost\n');
+  assert.equal(stderrText(err3), 'user not found: ghost\n');
 });

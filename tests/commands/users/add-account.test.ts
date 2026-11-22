@@ -7,31 +7,31 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/users/add-account.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { errText, fixtureCtx, makeIo, outText } from '../../helpers.ts';
+import { fixtureCtx, makeIo, stderrText, stdoutText } from '../../helpers.ts';
 
 void test('add-account usage and validation errors', async () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), 'usage: add-account <contact-email> [id]\n');
+  assert.equal(stderrText(err), 'usage: add-account <contact-email> [id]\n');
   const { err: e2, io: i2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['notanemail'], i2), 1);
-  assert.equal(errText(e2), 'contact must be an email address\n');
+  assert.equal(stderrText(e2), 'contact must be an email address\n');
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['c@e.com', 'A_B'], i3), 1);
-  assert.equal(errText(e3), 'invalid id: use a-z and 0-9, 2-16 chars\n');
+  assert.equal(stderrText(e3), 'invalid id: use a-z and 0-9, 2-16 chars\n');
   const { err: e4, io: i4 } = makeIo();
   assert.equal(await runMain(main, ctx, ['c@e.com', 'a1x'], i4), 1);
-  assert.equal(errText(e4), 'account already exists: a1x\n');
+  assert.equal(stderrText(e4), 'account already exists: a1x\n');
   const { err: e5, io: i5 } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x@example.com', 'zz9'], i5), 1);
-  assert.equal(errText(e5), 'contact already has an account\n');
+  assert.equal(stderrText(e5), 'contact already has an account\n');
 });
 
 void test('add-account prints the created id', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['new@example.com', 's5t01'], io), 0);
-  assert.equal(outText(out), 'account created: s5t01\n');
-  assert.equal(errText(err), '');
+  assert.equal(stdoutText(out), 'account created: s5t01\n');
+  assert.equal(stderrText(err), '');
 });

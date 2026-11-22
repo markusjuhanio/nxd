@@ -8,9 +8,8 @@ import {
   checkSince,
   kernelJournal,
   resetCheckWindow,
-  windowLabel,
 } from '../../../core/checks/since.ts';
-import { localHm, localYmdHms } from '../../../core/pure/format.ts';
+import { localYmdHms } from '../../../core/pure/format.ts';
 import { bin } from '../../../core/runtime/bin.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
 import { makeCtx, makeRunner } from '../../helpers.ts';
@@ -59,15 +58,9 @@ void test('kernelJournal — argv, line split, ExecError on failure', async () =
   await assert.rejects(kernelJournal(ctx2, since), ExecError);
 });
 
-void test('resetCheckWindow writes epoch; windowLabel matches', () => {
+void test('resetCheckWindow writes epoch', () => {
   const { ctx } = makeCtx({}, NOW);
   const nowSec = Math.floor(NOW / 1000);
   assert.equal(resetCheckWindow(ctx), nowSec);
   assert.equal(readFileSync(ctx.checkReset, 'utf8'), `${nowSec}\n`);
-  // a reset 1h ago → 'since HH:MM'; a window at/over 24h → '24h'
-  assert.equal(
-    windowLabel(nowSec - 3600, nowSec),
-    `since ${localHm((nowSec - 3600) * 1000)}`,
-  );
-  assert.equal(windowLabel(nowSec - 86400, nowSec), '24h');
 });

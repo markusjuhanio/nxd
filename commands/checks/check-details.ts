@@ -6,18 +6,18 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { getDetails } from '../../core/checks/details.ts';
-import { listsRowText } from '../../core/checks/lists.ts';
-import { windowLabel } from '../../core/checks/since.ts';
 import {
   ago,
   awkNum,
   fmt,
   fmtF,
   kfmt,
+  listsRowText,
   localHm,
   padLeft,
   padRight,
   pl,
+  windowLabel,
 } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 

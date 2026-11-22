@@ -15,7 +15,7 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/system/cdb-fixture.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { errText, makeCtx, makeIo, outText } from '../../helpers.ts';
+import { makeCtx, makeIo, stderrText, stdoutText } from '../../helpers.ts';
 
 const USAGE =
   'usage: cdb-fixture <dir-under-/tmp> <v1|v2|v1old|garbage|missing|empty>';
@@ -26,7 +26,7 @@ const run = async (dir: string, variant: string) => {
   const { ctx } = makeCtx();
   const { err, io, out } = makeIo();
   const code = await runMain(main, ctx, [dir, variant], io);
-  return { code, err: errText(err), out: outText(out) };
+  return { code, err: stderrText(err), out: stdoutText(out) };
 };
 
 void test('v1 writes a cdb and the VERSION marker', async () => {
@@ -128,7 +128,7 @@ void test('bad variant, bad dir and missing arg are usage errors', async () => {
     const { ctx } = makeCtx();
     const { err: err4, io: io4 } = makeIo();
     assert.equal(await runMain(main, ctx, [dir], io4), 1);
-    assert.equal(errText(err4), `${USAGE}\n`);
+    assert.equal(stderrText(err4), `${USAGE}\n`);
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }

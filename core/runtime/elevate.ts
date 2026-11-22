@@ -5,7 +5,7 @@
 import { realpathSync } from 'node:fs';
 
 import { bin } from './bin.ts';
-import { run } from './exec.ts';
+import { execCode, run } from './exec.ts';
 
 // Never returns: exits with the elevated child's status.
 export const elevate = async (): Promise<never> => {
@@ -14,5 +14,5 @@ export const elevate = async (): Promise<never> => {
     [bin.sudo, process.execPath, script, ...process.argv.slice(2)],
     { allowFail: true, stderr: 'inherit', stdin: 'inherit', stdout: 'inherit' },
   );
-  process.exit(r.code ?? 1);
+  process.exit(execCode(r));
 };

@@ -12,14 +12,14 @@ import { main } from '../../../commands/users/update-all-profiles.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
-  errText,
   fixtureCtx,
   makeCtx,
   makeIo,
   makeRunner,
-  outText,
   profileRunner,
   seedAcmeCert,
+  stderrText,
+  stdoutText,
   X509_DATE,
 } from '../../helpers.ts';
 
@@ -30,11 +30,11 @@ void test('update-all-profiles re-signs every row in order', async () => {
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
   // one "profile updated" + "certificate" pair per users.lua row, in
   // file order (update-all-profiles.sh:4-5)
   assert.equal(
-    outText(out),
+    stdoutText(out),
     [
       'profile updated for default',
       `certificate valid until: ${X509_DATE}`,
@@ -81,12 +81,12 @@ void test('update-all-profiles continues past a failure but exits 1', async () =
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  const text = outText(out);
+  const text = stdoutText(out);
   assert.equal(text.split('profile updated for ').length - 1, 3);
   assert.ok(text.includes('profile updated for kids'));
   assert.ok(text.trimEnd().endsWith(`certificate valid until: ${X509_DATE}`));
   // the failure's error went to stderr
-  assert.match(errText(err), /install/);
+  assert.match(stderrText(err), /install/);
   // :30-36 runs before the failing install — matti's uuids persist anyway
   assert.ok(existsSync(join(ctx.profileStateDir, 'a1x_matti-default.uuid')));
 });
@@ -97,7 +97,7 @@ void test('update-all-profiles missing store → 0, no spawns', async () => {
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
-  assert.equal(outText(out), '');
-  assert.equal(errText(err), '');
+  assert.equal(stdoutText(out), '');
+  assert.equal(stderrText(err), '');
   assert.equal(calls.length, 0);
 });

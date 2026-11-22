@@ -7,14 +7,14 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/users/show-accounts.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { fixtureCtx, makeCtx, makeIo, outText } from '../../helpers.ts';
+import { fixtureCtx, makeCtx, makeIo, stdoutText } from '../../helpers.ts';
 
 void test('show-accounts', async () => {
   const { ctx } = fixtureCtx();
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(
-    outText(out),
+    stdoutText(out),
     [
       'ACCOUNT   USERS  PROFILES  QPS',
       'a1x       2/5    3/20      500',
@@ -29,5 +29,5 @@ void test('show-accounts missing file', async () => {
   const { ctx } = makeCtx();
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
-  assert.equal(outText(out), 'no accounts\n');
+  assert.equal(stdoutText(out), 'no accounts\n');
 });

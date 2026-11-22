@@ -11,12 +11,12 @@ import { main } from '../../../commands/users/allow-domain.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { listOwnDomainRows, readStore } from '../../../core/store/db.ts';
 import {
-  errText,
   fixtureCtx,
   inText,
   makeIo,
-  outText,
   ownRows,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 const USAGE =
@@ -33,8 +33,8 @@ void test('allow-domain profile level', async () => {
     await runMain(main, ctx, ['liisa', 'default', 'example.com'], io),
     0,
   );
-  assert.equal(outText(out), 'allowed: example.com for a1x_liisa/default\n');
-  assert.equal(errText(err), '');
+  assert.equal(stdoutText(out), 'allowed: example.com for a1x_liisa/default\n');
+  assert.equal(stderrText(err), '');
   assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
     {
       action: 'allow',
@@ -60,13 +60,13 @@ void test('allow-domain user and account levels', async () => {
     0,
   );
   assert.equal(
-    outText(out),
+    stdoutText(out),
     'allowed: example.com for a1x_liisa (default and ads profiles)\n',
   );
   const { io: io2, out: out2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['@a1x', 'example.com'], io2), 0);
   assert.equal(
-    outText(out2),
+    stdoutText(out2),
     'allowed: example.com for @a1x (default and ads profiles)\n',
   );
   // the store carries one row per level
@@ -99,8 +99,8 @@ void test('allow-domain kids/security confirm', async () => {
     await runMain(main, ctx, ['liisa', 'kids', 'example.com'], io),
     1,
   );
-  assert.equal(outText(out), 'cancelled\n');
-  assert.ok(errText(err).includes('bypasses kids protection'));
+  assert.equal(stdoutText(out), 'cancelled\n');
+  assert.ok(stderrText(err).includes('bypasses kids protection'));
   assert.equal((readStore(ctx.dataDb, listOwnDomainRows) ?? []).length, 0);
   // 'y' → proceeds
   const { io: io2, out: out2 } = makeIo();
@@ -109,7 +109,7 @@ void test('allow-domain kids/security confirm', async () => {
     await runMain(main, ctx, ['liisa', 'kids', 'example.com'], io2),
     0,
   );
-  assert.equal(outText(out2), 'allowed: example.com for a1x_liisa/kids\n');
+  assert.equal(stdoutText(out2), 'allowed: example.com for a1x_liisa/kids\n');
   // IFS trim: '  yes  ' still matches ^[yY]([eE][sS])?$
   const { io: io3 } = makeIo();
   io3.in = inText('  yes  \n');
@@ -124,8 +124,8 @@ void test('allow-domain kids/security confirm', async () => {
     await runMain(main, ctx, ['liisa', 'kids', 'example.com'], io4),
     1,
   );
-  assert.equal(outText(out4), '');
-  assert.equal(errText(err4), '');
+  assert.equal(stdoutText(out4), '');
+  assert.equal(stderrText(err4), '');
 });
 
 void test('allow-domain errors and rule limit', async () => {
@@ -148,30 +148,30 @@ void test('allow-domain errors and rule limit', async () => {
     1,
   );
   assert.equal(
-    errText(err),
+    stderrText(err),
     'rule limit reached (200) for a1x_liisa/default\n',
   );
   // 'service' is a plain user name now — the level is gone
   const { err: e0, io: i0 } = makeIo();
   assert.equal(await runMain(main, ctx, ['service', 'x.com'], i0), 1);
-  assert.equal(errText(e0), 'user not found: service\n');
+  assert.equal(stderrText(e0), 'user not found: service\n');
   // usage / resolution errors
   const { err: e2, io: i2 } = makeIo();
   assert.equal(await runMain(main, ctx, [], i2), 1);
-  assert.equal(errText(e2), USAGE);
+  assert.equal(stderrText(e2), USAGE);
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'default'], i3), 1);
-  assert.equal(errText(e3), USAGE);
+  assert.equal(stderrText(e3), USAGE);
   const { err: e4, io: i4 } = makeIo();
   assert.equal(await runMain(main, ctx, ['ghost', 'default', 'x.com'], i4), 1);
-  assert.equal(errText(e4), 'user not found: ghost\n');
+  assert.equal(stderrText(e4), 'user not found: ghost\n');
   const { err: e5, io: i5 } = makeIo();
   assert.equal(await runMain(main, ctx, ['@ghost', 'x.com'], i5), 1);
-  assert.equal(errText(e5), 'unknown account: ghost\n');
+  assert.equal(stderrText(e5), 'unknown account: ghost\n');
   const { err: e6, io: i6 } = makeIo();
   assert.equal(
     await runMain(main, ctx, ['liisa', 'default', 'bad_domain!'], i6),
     1,
   );
-  assert.equal(errText(e6), 'invalid domain: bad_domain!\n');
+  assert.equal(stderrText(e6), 'invalid domain: bad_domain!\n');
 });

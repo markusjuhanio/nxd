@@ -8,7 +8,13 @@ import { test } from 'node:test';
 import { main } from '../../../commands/users/deny-domain.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { listOwnDomainRows, readStore } from '../../../core/store/db.ts';
-import { errText, fixtureCtx, inText, makeIo, outText } from '../../helpers.ts';
+import {
+  fixtureCtx,
+  inText,
+  makeIo,
+  stderrText,
+  stdoutText,
+} from '../../helpers.ts';
 
 const USAGE =
   'usage: deny-domain <user> <profile|all> <domain>  or  @<account> <domain>\n';
@@ -22,19 +28,19 @@ void test('deny-domain all levels, no confirm', async () => {
     await runMain(main, ctx, ['liisa', 'kids', 'blocked.example'], io),
     0,
   );
-  assert.equal(outText(out), 'denied: blocked.example for a1x_liisa/kids\n');
-  assert.equal(errText(err), '');
+  assert.equal(stdoutText(out), 'denied: blocked.example for a1x_liisa/kids\n');
+  assert.equal(stderrText(err), '');
   // user level wildcard → stored kind 'regex' with the bare name
   const { io: io2, out: out2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'all', '*.bad.com'], io2), 0);
   assert.equal(
-    outText(out2),
+    stdoutText(out2),
     'denied: *.bad.com for a1x_liisa (all profiles)\n',
   );
   // account level
   const { io: io3, out: out3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['@a1x', 'acct.example'], io3), 0);
-  assert.equal(outText(out3), 'denied: acct.example for @a1x\n');
+  assert.equal(stdoutText(out3), 'denied: acct.example for @a1x\n');
   // the store carries one row per level
   assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
     {
@@ -68,21 +74,21 @@ void test('deny-domain usage and resolution errors', async () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), USAGE);
+  assert.equal(stderrText(err), USAGE);
   const { err: e2, io: i2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'default'], i2), 1);
-  assert.equal(errText(e2), USAGE);
+  assert.equal(stderrText(e2), USAGE);
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['ghost', 'default', 'x.com'], i3), 1);
-  assert.equal(errText(e3), 'user not found: ghost\n');
+  assert.equal(stderrText(e3), 'user not found: ghost\n');
   const { err: e4, io: i4 } = makeIo();
   assert.equal(
     await runMain(main, ctx, ['liisa', 'default', 'bad_domain!'], i4),
     1,
   );
-  assert.equal(errText(e4), 'invalid domain: bad_domain!\n');
+  assert.equal(stderrText(e4), 'invalid domain: bad_domain!\n');
   // 'service' is a plain user name now — the level is gone
   const { err: e5, io: i5 } = makeIo();
   assert.equal(await runMain(main, ctx, ['service', 'x.com'], i5), 1);
-  assert.equal(errText(e5), 'user not found: service\n');
+  assert.equal(stderrText(e5), 'user not found: service\n');
 });

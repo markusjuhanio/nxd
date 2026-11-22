@@ -11,28 +11,28 @@ import { main } from '../../../commands/system/build-public-page.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
-  errText,
   installHandler,
   makeIo,
   makeRunner,
-  outText,
   pubCtx,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 void test('build-public-page unknown user → user not found, exit 1', async () => {
   const { ctx } = pubCtx();
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['ghost'], io), 1);
-  assert.equal(errText(err), 'user not found: ghost\n');
-  assert.equal(outText(out), '');
+  assert.equal(stderrText(err), 'user not found: ghost\n');
+  assert.equal(stdoutText(out), '');
 });
 
 void test('build-public-page prints the publish hint, exit 0', async () => {
   const { ctx } = pubCtx();
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
-  assert.equal(outText(out), 'built. publish with: public-page on\n');
-  assert.equal(errText(err), '');
+  assert.equal(stdoutText(out), 'built. publish with: public-page on\n');
+  assert.equal(stderrText(err), '');
 });
 
 void test('build-public-page live update → live line, exit 0', async () => {
@@ -44,10 +44,10 @@ void test('build-public-page live update → live line, exit 0', async () => {
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(
-    outText(out),
+    stdoutText(out),
     'built and updated the live page: https://example.com/\n',
   );
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
 });
 
 void test('build-public-page install failure → child code, no success line', async () => {
@@ -58,8 +58,8 @@ void test('build-public-page install failure → child code, no success line', a
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.match(errText(err), /exited with code 1\n$/);
-  assert.equal(outText(out), '');
+  assert.match(stderrText(err), /exited with code 1\n$/);
+  assert.equal(stdoutText(out), '');
 });
 
 void test('build-public-page missing template → cannot read, exit 1', async () => {
@@ -67,6 +67,6 @@ void test('build-public-page missing template → cannot read, exit 1', async ()
   unlinkSync(ctx.publicPageTemplate);
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), `cannot read ${ctx.publicPageTemplate}\n`);
-  assert.equal(outText(out), '');
+  assert.equal(stderrText(err), `cannot read ${ctx.publicPageTemplate}\n`);
+  assert.equal(stdoutText(out), '');
 });

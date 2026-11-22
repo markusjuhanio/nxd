@@ -21,7 +21,7 @@ void test('update-check', async () => {
       json: () => Promise.resolve({ tag_name: 'v2.11.10' }),
       ok: true,
     });
-  assert.equal(await checkUpdates(ctx), 0);
+  await checkUpdates(ctx);
   assert.deepEqual(calls[0]?.argv, [bin.caddy, 'version']);
   // update-check.sh:20 — TS/UPD/ERR lines, space-joined lists
   assert.equal(
@@ -42,7 +42,7 @@ void test('update-check failures → ERR', async () => {
       json: () => Promise.resolve({}),
       ok: false,
     });
-  assert.equal(await checkUpdates(ctx), 0);
+  await checkUpdates(ctx);
   assert.equal(
     readFileSync(join(ctx.nxdUpdatesDir, 'status'), 'utf8'),
     `TS=${Math.floor(NOW / 1000)}\nUPD=\nERR=caddy\n`,

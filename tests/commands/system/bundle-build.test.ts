@@ -10,11 +10,11 @@ import { test } from 'node:test';
 import { main } from '../../../commands/system/bundle-build.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  errText,
   fixtureCtx,
   makeCtx,
   makeIo,
-  outText,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 void test('first build publishes v1; a repeat is unchanged', async () => {
@@ -26,7 +26,7 @@ void test('first build publishes v1; a repeat is unchanged', async () => {
   // `dbg/a1x_liisa` + `statkeys` (no safesearch.lua in the fixture →
   // no `safe/` keys)
   assert.equal(
-    outText(out),
+    stdoutText(out),
     'blocklist.cdb: 0 names (0 files, 0 missing, 0 skipped)\n' +
       'users.cdb: 8 keys\nconfig.cdb: 3 keys\nbundle: v1\n',
   );
@@ -35,7 +35,7 @@ void test('first build publishes v1; a repeat is unchanged', async () => {
   const { io: io2, out: out2 } = makeIo();
   assert.equal(await runMain(main, ctx, [], io2), 0);
   assert.equal(
-    outText(out2),
+    stdoutText(out2),
     'blocklist.cdb: 0 names (0 files, 0 missing, 0 skipped)\n' +
       'users.cdb: 8 keys\nconfig.cdb: 3 keys\nbundle: unchanged\n',
   );
@@ -45,5 +45,5 @@ void test('a missing store is refused — openStore would create it', async () =
   const { ctx } = makeCtx(); // dataDb path does not exist
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), `data store missing: ${ctx.dataDb}\n`);
+  assert.equal(stderrText(err), `data store missing: ${ctx.dataDb}\n`);
 });

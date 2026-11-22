@@ -14,15 +14,15 @@ import { listOwnDomainRows, readStore } from '../../../core/store/db.ts';
 import { getProfileRow, openStore } from '../../../core/store/db.ts';
 import {
   bin,
-  errText,
   fixtureCtx,
   inText,
   LIFE_PROFILES,
   lifeRunner,
   makeIo,
   makeRunner,
-  outText,
   ownRows,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 void test('del-profile happy path cleans everything', async () => {
@@ -34,8 +34,8 @@ void test('del-profile happy path cleans everything', async () => {
   const { err, io, out } = makeIo();
   io.in = inText('y\n');
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
-  assert.equal(errText(err), '');
-  assert.equal(outText(out), 'deleted a1x_liisa/kids.\n');
+  assert.equal(stderrText(err), '');
+  assert.equal(stdoutText(out), 'deleted a1x_liisa/kids.\n');
   const db = openStore(ctx.dataDb);
   try {
     assert.equal(getProfileRow(db, 'a1x_liisa', 'kids'), null);
@@ -58,25 +58,25 @@ void test('del-profile confirm outcomes and errors', async () => {
   const { io: i1, out: o1 } = makeIo();
   i1.in = inText('n\n', true);
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], i1), 1);
-  assert.equal(outText(o1), 'cancelled\n');
+  assert.equal(stdoutText(o1), 'cancelled\n');
   // EOF without newline → silent exit 1 (bash read under set -e)
   const { err: e2, io: i2, out: o2 } = makeIo();
   i2.in = inText('y');
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], i2), 1);
-  assert.equal(outText(o2), '');
-  assert.equal(errText(e2), '');
+  assert.equal(stdoutText(o2), '');
+  assert.equal(stderrText(e2), '');
   // arg errors
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx, [], i3), 1);
-  assert.equal(errText(e3), 'usage: del-profile <user> <profile>\n');
+  assert.equal(stderrText(e3), 'usage: del-profile <user> <profile>\n');
   const { err: e4, io: i4 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'Bad'], i4), 1);
-  assert.equal(errText(e4), 'invalid name: Bad\n');
+  assert.equal(stderrText(e4), 'invalid name: Bad\n');
   // 'profile not found' is stderr now (was stdout in bash)
   const { err: e5, io: i5, out: o5 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'nope'], i5), 1);
-  assert.equal(errText(e5), 'profile not found: a1x_liisa/nope\n');
-  assert.equal(outText(o5), '');
+  assert.equal(stderrText(e5), 'profile not found: a1x_liisa/nope\n');
+  assert.equal(stdoutText(o5), '');
 });
 
 void test('del-profile post-commit failure keeps the deletion', async () => {
@@ -99,8 +99,8 @@ void test('del-profile post-commit failure keeps the deletion', async () => {
   } finally {
     db.close();
   }
-  assert.notEqual(errText(err), '');
-  assert.equal(outText(out), '');
+  assert.notEqual(stderrText(err), '');
+  assert.equal(stdoutText(out), '');
 });
 
 void test('del-profile drops the profile own-domain rows', async () => {

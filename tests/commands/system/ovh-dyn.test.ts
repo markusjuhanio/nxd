@@ -11,11 +11,11 @@ import { main } from '../../../commands/system/ovh-dyn.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
-  errText,
   makeCtx,
   makeIo,
   makeRunner,
-  outText,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 // ovh-dyn.sh:4 fixture
@@ -33,8 +33,8 @@ void test('ovh-dyn tty prints the ok line, exit 0', async () => {
   ctx.runner = runner;
   const { err, io, out } = makeIo(true);
   assert.equal(await runMain(main, ctx, [], io), 0);
-  assert.equal(outText(out), 'ovh dynhost ok: good 192.0.2.1\n');
-  assert.equal(errText(err), '');
+  assert.equal(stdoutText(out), 'ovh dynhost ok: good 192.0.2.1\n');
+  assert.equal(stderrText(err), '');
 });
 
 void test('ovh-dyn non-tty stays silent, exit 0', async () => {
@@ -44,8 +44,8 @@ void test('ovh-dyn non-tty stays silent, exit 0', async () => {
   ctx.runner = runner;
   const { err, io, out } = makeIo(); // tty=false — like cron
   assert.equal(await runMain(main, ctx, [], io), 0);
-  assert.equal(outText(out), '');
-  assert.equal(errText(err), '');
+  assert.equal(stdoutText(out), '');
+  assert.equal(stderrText(err), '');
 });
 
 void test('ovh-dyn failure prints to stderr, exit 1', async () => {
@@ -60,6 +60,6 @@ void test('ovh-dyn failure prints to stderr, exit 1', async () => {
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), 'ovh dynhost failed: badauth\n');
-  assert.equal(outText(out), '');
+  assert.equal(stderrText(err), 'ovh dynhost failed: badauth\n');
+  assert.equal(stdoutText(out), '');
 });

@@ -36,12 +36,6 @@ import { usersCdbEntries } from '../users/users-cdb.ts';
 // how many key→value round-trips a newly installed .cdb must pass
 const SAMPLES = 8;
 
-// the `blocklist.cdb: …` line both commands print — the counters show a
-// list that degraded to unparseable lines instead of hiding it
-export const blocklistSummary = (stats: BlocklistStats): string =>
-  `blocklist.cdb: ${stats.names} names ` +
-  `(${stats.files} files, ${stats.missing} missing, ${stats.skipped} skipped)`;
-
 // keep the first SAMPLES entries for the install verify
 const sampled = (
   entries: Iterable<CdbEntry>,

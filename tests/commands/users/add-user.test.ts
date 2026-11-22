@@ -21,7 +21,6 @@ import {
   bin,
   cpHandler,
   doh200,
-  errText,
   FIXTURE,
   fixtureCtx,
   fixtureRows,
@@ -32,9 +31,10 @@ import {
   makeRunner,
   noSleep,
   opensslSeq,
-  outText,
   parseAccountRows,
   seedStore,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 const lifeCtx = (ctx: ServerContext) => {
@@ -58,8 +58,8 @@ void test('add-user both arg forms and qps', async () => {
   // <account> <name> [qps] → a1x_newbie, qps 75 → rate limit applied
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', 'newbie', '75'], io), 0);
-  assert.equal(errText(err), '');
-  const text = outText(out);
+  assert.equal(stderrText(err), '');
+  const text = stdoutText(out);
   // first 4 add-profile lines only (head -n 4), then rate-limit, then hint
   assert.ok(text.includes('profile default added to user a1x_newbie'));
   assert.ok(text.includes('DoT test: 192.0.2.1\n'));
@@ -83,7 +83,7 @@ void test('add-user both arg forms and qps', async () => {
   lifeCtx(ctx2);
   const { io: i2, out: o2 } = makeIo();
   assert.equal(await runMain(main, ctx2, ['a1x_quiet', '0'], i2), 0);
-  const text2 = outText(o2);
+  const text2 = stdoutText(o2);
   assert.ok(!text2.includes('limit for'));
   assert.ok(text2.includes('show links: show-profile a1x_quiet default\n'));
 });
@@ -95,9 +95,9 @@ void test('add-user accepts "service" as a plain name', async () => {
   const { err, io, out } = makeIo();
   // the service own-domain level is gone — 'service' is a valid name
   assert.equal(await runMain(main, ctx, ['a1x', 'service'], io), 0);
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
   assert.equal(
-    outText(out),
+    stdoutText(out),
     'profile default added to user a1x_service\n' +
       'DoH test: HTTP 200 (expected 200)\n' +
       'DoT test: 192.0.2.1\n' +
@@ -113,27 +113,27 @@ void test('add-user validation and quota errors', async () => {
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(
-    errText(err),
+    stderrText(err),
     'usage: add-user <id> [qps]  or  add-user <account> <name> [qps]\n',
   );
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['a1x'], io), 1); // needs name
-  assert.equal(errText(err).includes('usage: add-user'), true);
+  assert.equal(stderrText(err).includes('usage: add-user'), true);
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['a1x', 'Bad_Name'], io), 1);
   assert.equal(
-    errText(err),
+    stderrText(err),
     'name: a-z and 0-9, start with a letter, max 16 chars\n',
   );
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['a1x', 'ok', 'x'], io), 1);
-  assert.equal(errText(err), 'limit must be a number\n');
+  assert.equal(stderrText(err), 'limit must be a number\n');
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa'], io), 1);
-  assert.equal(errText(err), 'user already exists: a1x_liisa\n');
+  assert.equal(stderrText(err), 'user already exists: a1x_liisa\n');
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['ghost', 'x'], io), 1);
-  assert.equal(errText(err), 'unknown account: ghost\n');
+  assert.equal(stderrText(err), 'unknown account: ghost\n');
   // user limit: b2y has b2y_anna (1 user); max_users=1 → reached
   // (account quotas live in the store — seed a tight row set)
   const tight = fixtureRows({
@@ -147,7 +147,7 @@ void test('add-user validation and quota errors', async () => {
   lifeCtx(ctx2);
   const { err: e2, io: i2 } = makeIo();
   assert.equal(await runMain(main, ctx2, ['b2y', 'new'], i2), 1);
-  assert.equal(errText(e2), 'user limit reached for b2y (1/1)\n');
+  assert.equal(stderrText(e2), 'user limit reached for b2y (1/1)\n');
 });
 
 void test('add-user propagates the add-profile failure (no more masking)', async () => {
@@ -169,7 +169,7 @@ void test('add-user propagates the add-profile failure (no more masking)', async
   // add-user STOPS: no rate-limit attempt (the old 'no such user'
   // follow-on is gone), no output lines, exit 1 with the wrapped message
   assert.equal(await runMain(main, ctx, ['a1x', 'boom', '10'], io), 1);
-  assert.equal(errText(err), 'failed, restoring old files\n');
+  assert.equal(stderrText(err), 'failed, restoring old files\n');
   const db = openStore(ctx.dataDb);
   try {
     assert.equal(getUserRow(db, 'a1x_boom'), null);
@@ -177,5 +177,5 @@ void test('add-user propagates the add-profile failure (no more masking)', async
   } finally {
     db.close();
   }
-  assert.equal(outText(out), '');
+  assert.equal(stdoutText(out), '');
 });

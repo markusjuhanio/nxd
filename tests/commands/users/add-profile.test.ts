@@ -22,7 +22,6 @@ import {
   bin,
   cpHandler,
   doh200,
-  errText,
   FIXTURE,
   fixtureCtx,
   fixtureRows,
@@ -33,9 +32,10 @@ import {
   makeRunner,
   noSleep,
   opensslSeq,
-  outText,
   parseAccountRows,
   seedStore,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 // lifecycle deps on the ctx hooks (production defaults are fetch /
@@ -53,7 +53,7 @@ void test('add-profile new user happy path', async () => {
   const { err, io, out } = makeIo();
   // a1x_new has no rows → acct from arg3
   assert.equal(await runMain(main, ctx, ['a1x_new', 'vpn', 'a1x'], io), 0);
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
   const db = openStore(ctx.dataDb);
   try {
     const row = getProfileRow(db, 'a1x_new', 'vpn');
@@ -65,7 +65,7 @@ void test('add-profile new user happy path', async () => {
   } finally {
     db.close();
   }
-  const text = outText(out);
+  const text = stdoutText(out);
   assert.ok(text.includes('profile vpn added to user a1x_new\n'));
   assert.ok(text.includes('DoH test: HTTP 200 (expected 200)\n'));
   assert.ok(text.includes('DoT test: 192.0.2.1\n'));
@@ -88,7 +88,7 @@ void test('add-profile existing user reuses acct', async () => {
   const { err, io } = makeIo();
   // 'liisa' resolves to a1x_liisa; acct comes from her rows
   assert.equal(await runMain(main, ctx, ['liisa', 'ads'], io), 0);
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
   const db = openStore(ctx.dataDb);
   try {
     assert.equal(getProfileRow(db, 'a1x_liisa', 'ads')?.acct, 'a1x');
@@ -98,7 +98,7 @@ void test('add-profile existing user reuses acct', async () => {
   // arg3 mismatch → belongs-to error before anything is written
   const { err: e2, io: i2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'newp', 'b2y'], i2), 1);
-  assert.equal(errText(e2), 'user a1x_liisa belongs to account a1x\n');
+  assert.equal(stderrText(e2), 'user a1x_liisa belongs to account a1x\n');
 });
 
 void test('add-profile validation errors', async () => {
@@ -107,26 +107,32 @@ void test('add-profile validation errors', async () => {
   lifeCtx(ctx);
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), 'usage: add-profile <user> [profile] [account]\n');
+  assert.equal(
+    stderrText(err),
+    'usage: add-profile <user> [profile] [account]\n',
+  );
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['Liisa'], io), 1);
-  assert.equal(errText(err), 'invalid name: Liisa\n');
+  assert.equal(stderrText(err), 'invalid name: Liisa\n');
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['liisa', 'Bad_Name'], io), 1);
-  assert.equal(errText(err), 'use only a-z and 0-9 in names\n');
+  assert.equal(stderrText(err), 'use only a-z and 0-9 in names\n');
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['liisa', 'all'], io), 1);
-  assert.equal(errText(err), '"all" is reserved (user-level own domains)\n');
+  assert.equal(stderrText(err), '"all" is reserved (user-level own domains)\n');
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 1);
-  assert.equal(errText(err), 'profile kids already exists\n');
+  assert.equal(stderrText(err), 'profile kids already exists\n');
   err.length = 0;
   // new user without acct arg3
   assert.equal(await runMain(main, ctx, ['a1x_new'], io), 1);
-  assert.equal(errText(err), 'new user: give the account as third argument\n');
+  assert.equal(
+    stderrText(err),
+    'new user: give the account as third argument\n',
+  );
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['a1x_new', 'vpn', 'ghost'], io), 1);
-  assert.equal(errText(err), 'unknown account: ghost\n');
+  assert.equal(stderrText(err), 'unknown account: ghost\n');
 });
 
 void test('add-profile accepts a service-shadowing user id', async () => {
@@ -137,8 +143,8 @@ void test('add-profile accepts a service-shadowing user id', async () => {
   // 'service'/'*_service' are plain user names again — the service
   // own-domain level is gone
   assert.equal(await runMain(main, ctx, ['x_service', 'vpn', 'a1x'], io), 0);
-  assert.equal(errText(err), '');
-  assert.ok(outText(out).includes('profile vpn added to user x_service\n'));
+  assert.equal(stderrText(err), '');
+  assert.ok(stdoutText(out).includes('profile vpn added to user x_service\n'));
 });
 
 void test('add-profile quota errors', async () => {
@@ -155,7 +161,7 @@ void test('add-profile quota errors', async () => {
   lifeCtx(ctx);
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'vpn'], io), 1);
-  assert.equal(errText(err), 'profile limit reached for a1x (3/3)\n');
+  assert.equal(stderrText(err), 'profile limit reached for a1x (3/3)\n');
 });
 
 void test('add-profile post-commit failure rolls back the row', async () => {
@@ -176,8 +182,8 @@ void test('add-profile post-commit failure rolls back the row', async () => {
   lifeCtx(ctx);
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x_new', 'vpn', 'a1x'], io), 1);
-  assert.equal(errText(err), 'failed, restoring old files\n');
-  assert.equal(outText(out), '');
+  assert.equal(stderrText(err), 'failed, restoring old files\n');
+  assert.equal(stdoutText(out), '');
   // the store lost both rows — the profile and the profile-less user —
   // and the compensating delete left its own audit line
   const db = openStore(ctx.dataDb);
@@ -198,7 +204,7 @@ void test('add-profile post-commit failure rolls back the row', async () => {
   ctx3.sleep = noSleep;
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx3, ['a1x_new', 'vpn', 'a1x'], i3), 1);
-  assert.equal(errText(e3), 'failed, restoring old files\n');
+  assert.equal(stderrText(e3), 'failed, restoring old files\n');
   const db3 = openStore(ctx3.dataDb);
   try {
     assert.equal(getUserRow(db3, 'a1x_new'), null);

@@ -9,7 +9,7 @@ import { test } from 'node:test';
 
 import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { listsRowText, listsStatus } from '../../../core/checks/lists.ts';
+import { listsStatus } from '../../../core/checks/lists.ts';
 import {
   openStore,
   replaceListRows,
@@ -135,27 +135,4 @@ void test('domains counts the live blocklist.cdb, not name_count', () => {
   s = listsStatus(ctx, NOW);
   assert.ok(s !== null);
   assert.equal(s.domains, 2); // unique records, not the 1550 raw sum
-});
-
-void test('listsRowText renders the row value', () => {
-  const { ctx } = fixtureCtx();
-  assert.equal(listsRowText(null), 'unknown');
-  seed(ctx, [
-    { lastOk: String(NOW - 5 * 3600), url: 'https://a.example/x' },
-    { lastError: 'http 503', url: 'https://b.example/x' },
-    { lastOk: '0', url: 'https://c.example/x' },
-  ]);
-  let s = listsStatus(ctx, NOW);
-  assert.ok(s !== null);
-  // no blocklist.cdb → the domains segment drops out
-  assert.equal(listsRowText(s), '5h ago · fetch 1/3 · 1 failed · 1 stale');
-  seedBundle(ctx, {
-    blocklist: [blkEntry('ads.example.com', 1), blkEntry('x.example.org', 1)],
-  });
-  s = listsStatus(ctx, NOW);
-  assert.ok(s !== null);
-  assert.equal(
-    listsRowText(s),
-    '5h ago · 0.0M domains · fetch 1/3 · 1 failed · 1 stale',
-  );
 });

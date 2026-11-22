@@ -10,11 +10,11 @@ import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
   digHandler,
-  errText,
   makeCtx,
   makeIo,
   makeRunner,
-  outText,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 // dig answers per "<target> <type>"; documentation-range IPs only
@@ -46,8 +46,8 @@ void test('safesearch-update writes on change, exit 0', async () => {
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
-  assert.equal(outText(out), `wrote ${ctx.safesearchLua}\n`);
-  assert.equal(errText(err), '');
+  assert.equal(stdoutText(out), `wrote ${ctx.safesearchLua}\n`);
+  assert.equal(stderrText(err), '');
 });
 
 void test('safesearch-update no change, exit 0', async () => {
@@ -58,8 +58,8 @@ void test('safesearch-update no change, exit 0', async () => {
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
-  assert.equal(outText(out), 'no change\n');
-  assert.equal(errText(err), '');
+  assert.equal(stdoutText(out), 'no change\n');
+  assert.equal(stderrText(err), '');
 });
 
 void test('safesearch-update resolve failure prints to stderr, exit 1', async () => {
@@ -75,8 +75,8 @@ void test('safesearch-update resolve failure prints to stderr, exit 1', async ()
   // the failure line moved stdout → stderr with the core/commands split
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(
-    errText(err),
+    stderrText(err),
     'failed to resolve strict.bing.com, keeping the old file\n',
   );
-  assert.equal(outText(out), '');
+  assert.equal(stdoutText(out), '');
 });

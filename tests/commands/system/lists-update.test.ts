@@ -11,10 +11,10 @@ import { runMain } from '../../../core/runtime/cli.ts';
 import { openStore, replaceListRows } from '../../../core/store/db.ts';
 import {
   dropStore,
-  errText,
   fixtureCtx,
   makeIo,
-  outText,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 const URL_A = 'https://lists.example.org/a.txt';
@@ -50,7 +50,7 @@ void test('all lists ok → per-list lines, summary, exit 0', async () => {
     });
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
-  const text = outText(out);
+  const text = stdoutText(out);
   // the first line of each body is not a name → 2 names each
   assert.ok(text.includes(`ok 2 ${URL_A}\n`));
   assert.ok(text.includes(`ok 2 ${URL_B}\n`));
@@ -64,7 +64,7 @@ void test('all lists ok → per-list lines, summary, exit 0', async () => {
         'bundle: v2\n',
     ),
   );
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
 });
 
 void test('a failed list exits 1 and still prints its line', async () => {
@@ -84,7 +84,7 @@ void test('a failed list exits 1 and still prints its line', async () => {
         });
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  const text = outText(out);
+  const text = stdoutText(out);
   assert.ok(text.includes(`fail http 404 ${URL_A}\n`));
   assert.ok(text.includes(`ok 2 ${URL_B}\n`));
   // the failed list left no file — the blocklist still builds from B
@@ -103,8 +103,8 @@ void test('an empty catalog errors without touching the network', async () => {
   ctx.listSources = new Map(); // the sync can only empty it further
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), 'no lists configured\n');
-  assert.equal(outText(out), '');
+  assert.equal(stderrText(err), 'no lists configured\n');
+  assert.equal(stdoutText(out), '');
 });
 
 void test('a missing store with an empty catalog is the same error', async () => {
@@ -113,5 +113,5 @@ void test('a missing store with an empty catalog is the same error', async () =>
   ctx.listSources = new Map();
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), 'no lists configured\n');
+  assert.equal(stderrText(err), 'no lists configured\n');
 });

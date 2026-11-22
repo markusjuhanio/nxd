@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { localHm, localYmdHms } from '../pure/format.ts';
+import { localYmdHms } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 import { isReadableFile, readIfExists } from '../runtime/fsx.ts';
@@ -65,12 +65,4 @@ export const resetCheckWindow = (ctx: ServerContext): number => {
   const nowSec = Math.floor((ctx.nowMs ?? Date.now()) / 1000);
   writeFileSync(ctx.checkReset, `${nowSec}\n`);
   return nowSec;
-};
-
-// check-all.sh:119-120 / check-details.sh — `since HH:MM` while the window
-// start is inside 24 h, else '24h'.
-export const windowLabel = (sinceSec: number, nowSec: number): string => {
-  return sinceSec > nowSec - 86400
-    ? `since ${localHm(sinceSec * 1000)}`
-    : '24h';
 };

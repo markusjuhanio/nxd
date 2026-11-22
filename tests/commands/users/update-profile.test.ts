@@ -13,13 +13,13 @@ import { certEnddate } from '../../../core/checks/probes.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
-  errText,
   fixtureCtx,
   makeIo,
   makeRunner,
-  outText,
   profileRunner,
   seedAcmeCert,
+  stderrText,
+  stdoutText,
   X509_DATE,
 } from '../../helpers.ts';
 
@@ -36,10 +36,10 @@ void test('update-profile kids happy path', async () => {
   // :41 kids failover, :72-81 sign+install, :82-83 echoes
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
   assert.equal(
-    outText(out),
+    stdoutText(out),
     `profile updated for kids\ncertificate valid until: ${X509_DATE}\n`,
   );
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
   // :30-36 — two uuid lines persisted for the next run
   const state = readFileSync(
     join(ctx.profileStateDir, 'a1x_liisa-kids.uuid'),
@@ -100,22 +100,22 @@ void test('update-profile usage and name errors', async () => {
   const { err, io, out } = makeIo();
   // :9 — missing user → usage before anything else
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), 'usage: update-profile <user> <profile>\n');
+  assert.equal(stderrText(err), 'usage: update-profile <user> <profile>\n');
   // :10-11 'liisa' resolves to a1x_liisa, then :12 missing profile →
   // usage AFTER resolve (bash order)
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['liisa'], io), 1);
-  assert.equal(errText(err), 'usage: update-profile <user> <profile>\n');
+  assert.equal(stderrText(err), 'usage: update-profile <user> <profile>\n');
   // validName check (added vs bash, kept)
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['liisa', 'NOPE'], io), 1);
-  assert.equal(errText(err), 'invalid name: NOPE\n');
+  assert.equal(stderrText(err), 'invalid name: NOPE\n');
   // :18 — row lookup misses → 'profile not found' (the bash quirk's
   // 'user <profile> not found in <file>' text is gone with the file)
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['liisa', 'nope'], io), 1);
-  assert.equal(errText(err), 'profile not found: a1x_liisa/nope\n');
-  assert.equal(outText(out), '');
+  assert.equal(stderrText(err), 'profile not found: a1x_liisa/nope\n');
+  assert.equal(stdoutText(out), '');
 });
 
 void test('update-profile missing sni/dl reports the resurrected diagnostic', async () => {
@@ -152,13 +152,13 @@ void test('update-profile missing sni/dl reports the resurrected diagnostic', as
   // :19-20 — the $(grep) assignment failed silently in bash; the typed
   // core reports 'sni or dl missing' instead (resurrected :21 text)
   assert.equal(await runMain(main, ctx, ['liisa', 'default'], io), 1);
-  assert.equal(errText(err), 'sni or dl missing for a1x_liisa/default\n');
-  assert.equal(outText(out), '');
+  assert.equal(stderrText(err), 'sni or dl missing for a1x_liisa/default\n');
+  assert.equal(stdoutText(out), '');
   assert.equal(calls.length, 0);
   // the dl half of the same gate
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 1);
-  assert.equal(errText(err), 'sni or dl missing for a1x_liisa/kids\n');
+  assert.equal(stderrText(err), 'sni or dl missing for a1x_liisa/kids\n');
   assert.equal(calls.length, 0);
 });
 
@@ -171,9 +171,9 @@ void test('update-profile openssl sign failure returns its code', async () => {
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 1);
-  assert.equal(outText(out), '');
+  assert.equal(stdoutText(out), '');
   // the ExecError propagates through runMain: argv line + child code
-  assert.match(errText(err), /openssl/);
+  assert.match(stderrText(err), /openssl/);
   assert.equal(calls.length, 1); // smime only — no install
   assert.equal(calls[0].argv[1], 'smime');
 });
@@ -188,7 +188,7 @@ void test('update-profile install -d failure stops before file install', async (
   const { io, out } = makeIo();
   // :80 — install -d fails → set -e exit before :81 and the echoes
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 1);
-  assert.equal(outText(out), '');
+  assert.equal(stdoutText(out), '');
   assert.equal(calls.length, 2); // smime + install -d
 });
 
@@ -204,7 +204,7 @@ void test('update-profile missing cert file prints empty date', async () => {
   // returns '' the same way for an unreadable file
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
   assert.equal(
-    outText(out),
+    stdoutText(out),
     'profile updated for kids\ncertificate valid until: \n',
   );
 });

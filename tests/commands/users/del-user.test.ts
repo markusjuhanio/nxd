@@ -15,7 +15,6 @@ import {
 } from '../../../core/store/db.ts';
 import {
   bin,
-  errText,
   fixtureCtx,
   installHandler,
   inText,
@@ -23,7 +22,8 @@ import {
   lifeRunner,
   makeIo,
   makeRunner,
-  outText,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 void test('del-user confirm and full delete', async () => {
@@ -40,18 +40,21 @@ void test('del-user confirm and full delete', async () => {
   // in' line precedes the prompt like bash :11
   io.in = inText('');
   assert.equal(await runMain(main, ctx, ['liisa'], io), 1);
-  assert.equal(outText(out), 'profiles in a1x_liisa: default kids\n');
+  assert.equal(stdoutText(out), 'profiles in a1x_liisa: default kids\n');
   // 'ye' garbage → cancelled
   const { io: i2, out: o2 } = makeIo();
   i2.in = inText('ye\n');
   assert.equal(await runMain(main, ctx, ['liisa'], i2), 1);
-  assert.equal(outText(o2), 'profiles in a1x_liisa: default kids\ncancelled\n');
+  assert.equal(
+    stdoutText(o2),
+    'profiles in a1x_liisa: default kids\ncancelled\n',
+  );
   // bare 'y' WITHOUT newline → eof → does NOT proceed (aligned with the
   // other deletes; the store rows stay untouched)
   const { io: i3, out: o3 } = makeIo();
   i3.in = inText('y');
   assert.equal(await runMain(main, ctx, ['liisa'], i3), 1);
-  assert.equal(outText(o3), 'profiles in a1x_liisa: default kids\n');
+  assert.equal(stdoutText(o3), 'profiles in a1x_liisa: default kids\n');
   const db0 = openStore(ctx.dataDb);
   try {
     assert.ok(getUserRow(db0, 'a1x_liisa') !== null);
@@ -62,7 +65,7 @@ void test('del-user confirm and full delete', async () => {
   const { io: i4, out: o4 } = makeIo();
   i4.in = inText('y\n');
   assert.equal(await runMain(main, ctx, ['liisa'], i4), 0);
-  const text = outText(o4);
+  const text = stdoutText(o4);
   assert.ok(text.startsWith('profiles in a1x_liisa: default kids\n'));
   assert.ok(text.includes('deleted a1x_liisa/default.\n'));
   assert.ok(text.includes('deleted a1x_liisa/kids.\n'));
@@ -85,10 +88,10 @@ void test('del-user not found and mid-loop stop', async () => {
   // 'user not found' is stderr now (was stdout)
   assert.equal(await runMain(main, ctx, ['ghost'], io), 1);
   assert.equal(
-    errText(err),
+    stderrText(err),
     'user not found: ghost (use the full id, e.g. nxd_public)\n',
   );
-  assert.equal(outText(out), '');
+  assert.equal(stdoutText(out), '');
   // the second profile's delete txn publish fails → 'stopped' after
   // the first profile was already deleted; the cause lands on stderr
   // before the 'stopped' line (stdout+stderr in bash, both stderr now)
@@ -105,10 +108,10 @@ void test('del-user not found and mid-loop stop', async () => {
   const { err: e2, io: i2, out: o2 } = makeIo();
   i2.in = inText('y\n');
   assert.equal(await runMain(main, ctx2, ['liisa'], i2), 1);
-  const t2 = outText(o2);
+  const t2 = stdoutText(o2);
   assert.ok(t2.includes('deleted a1x_liisa/default.\n'));
   assert.ok(!t2.includes('user a1x_liisa deleted.'));
-  const e2t = errText(e2);
+  const e2t = stderrText(e2);
   assert.ok(e2t.includes('exited with code 9'));
   assert.ok(e2t.includes('stopped: could not delete kids\n'));
   // the kids row went in the committed txn — the store delete stands

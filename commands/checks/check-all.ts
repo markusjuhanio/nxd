@@ -9,9 +9,14 @@ import {
   getCheck,
   machineWarns,
 } from '../../core/checks/check.ts';
-import { listsRowText } from '../../core/checks/lists.ts';
-import { windowLabel } from '../../core/checks/since.ts';
-import { fmtF, localHm, padRight, pl } from '../../core/pure/format.ts';
+import {
+  fmtF,
+  listsRowText,
+  localHm,
+  padRight,
+  pl,
+  windowLabel,
+} from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 
 export const main = async (

@@ -11,13 +11,13 @@ import { main } from '../../../commands/system/backup.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
-  errText,
   findHandler,
   FIXTURE_NOW,
   makeCtx,
   makeIo,
   makeRunner,
-  outText,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
@@ -53,10 +53,10 @@ void test('backup prints backup: + df line, exits 0', async () => {
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(
-    outText(out),
+    stdoutText(out),
     `backup: ${join(ctx.backupMountDir, 'infra', 'infra-backup-2026-11-14.tgz.age')}\n${DF_LAST}\n`,
   );
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
 });
 
 void test('backup empty infra dir → diagnostic on stderr, exits 2', async () => {
@@ -70,11 +70,11 @@ void test('backup empty infra dir → diagnostic on stderr, exits 2', async () =
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 2);
   assert.equal(
-    errText(err),
+    stderrText(err),
     `ls: cannot access '${join(ctx.backupMountDir, 'infra')}/infra-backup-*.tgz.age': No such file or directory\n`,
   );
   assert.equal(
-    outText(out),
+    stdoutText(out),
     `backup: ${join(ctx.backupMountDir, 'infra', 'infra-backup-2026-11-14.tgz.age')}\n${DF_LAST}\n`,
   );
 });
@@ -89,10 +89,10 @@ void test('backup mount failure → ExecError through runMain', async () => {
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(
-    errText(err),
+    stderrText(err),
     `${bin.mount} ${ctx.backupMountDir} exited with code 1\n`,
   );
-  assert.equal(outText(out), '');
+  assert.equal(stdoutText(out), '');
 });
 
 void test('backup encrypt failure → ExecError through runMain', async () => {
@@ -111,8 +111,8 @@ void test('backup encrypt failure → ExecError through runMain', async () => {
   const { err, io, out: outIo } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(
-    errText(err),
+    stderrText(err),
     `${bin.age} -R ${ctx.backupRecipient} -o ${out} exited with code 1\n`,
   );
-  assert.equal(outText(outIo), '');
+  assert.equal(stdoutText(outIo), '');
 });

@@ -7,6 +7,7 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { AccountRow, ProfileRow } from '../store/db.ts';
 
 import { limitValue, storeLimits } from '../dnsdist/limits.ts';
+import { validName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { getAccountRow, listAccountRows, readStore } from '../store/db.ts';
 import { storeProfiles } from '../users/users.ts';
@@ -93,7 +94,7 @@ export const getAccount = (
   acct: string,
 ): AccountDetails => {
   // show-account.sh:8 — [[ "$ACCT" =~ ^[a-z0-9]+$ ]]
-  if (!/^[a-z0-9]+$/.test(acct)) {
+  if (!validName(acct)) {
     throw new NxdError('invalid', 'account must be a-z0-9');
   }
   const row = accountRow(ctx, acct);

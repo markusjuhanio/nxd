@@ -18,13 +18,13 @@ import {
 import {
   bin,
   blkEntry,
-  errText,
   FIXTURE_NOW,
   fixtureCtx,
   makeIo,
   makeRunner,
-  outText,
   seedBundle,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
@@ -67,7 +67,7 @@ void test('check-all degraded run + updates refresh', async () => {
   ctx.updateFetch = okFetch;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
-  const text = outText(out);
+  const text = stdoutText(out);
   // services all down under the empty catch-all → DOWN list + CHECK flags
   assert.ok(text.includes('DOWN:'));
   assert.ok(/network (OK|CHECK)/.test(text));
@@ -78,7 +78,7 @@ void test('check-all degraded run + updates refresh', async () => {
   assert.match(readFileSync(statusFile, 'utf8'), /^TS=\d+/m);
   assert.ok(text.includes('Updates'));
   // file-check's diagnostics (none here) reach stderr; nothing else does
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
 });
 
 void test('check-all updates ERR snapshot display', async () => {
@@ -97,7 +97,7 @@ void test('check-all updates ERR snapshot display', async () => {
   ctx.updateFetch = () => Promise.reject(new Error('net down'));
   const { io, out } = makeIo();
   await runMain(main, ctx, [], io);
-  const text = outText(out);
+  const text = stdoutText(out);
   assert.ok(text.includes('Updates'));
   assert.ok(text.includes('could not check'));
 });
@@ -120,13 +120,13 @@ void test('check-all admin-log row follows rsyslog is-active', async () => {
   ctx.runner = runnerFor('active');
   const first = makeIo();
   await runMain(main, ctx, [], first.io);
-  const text = outText(first.out);
+  const text = stdoutText(first.out);
   assert.match(text, /Admin log +· OK/);
   assert.ok(!text.includes('admin-log'));
   ctx.runner = runnerFor('failed');
   const second = makeIo();
   await runMain(main, ctx, [], second.io);
-  const text2 = outText(second.out);
+  const text2 = stdoutText(second.out);
   assert.match(text2, /Admin log +· rsyslog failed/);
   assert.match(text2.split('\n')[0], /admin-log/);
 });
@@ -147,7 +147,7 @@ void test('check-all Bundle row match, drift and none', async () => {
   // no bundle at all → 'none', no warn
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
-  const noneText = outText(none.out);
+  const noneText = stdoutText(none.out);
   assert.match(noneText, /^ +Bundle +· none$/m);
   assert.ok(!noneText.split('\n')[0].includes('bundle'));
   // loaded version matches the MANIFEST → the bare `v<n>`
@@ -156,14 +156,14 @@ void test('check-all Bundle row match, drift and none', async () => {
   writeFileSync(ctx.dnsdistBundleVersion, '7\n');
   const match = makeIo();
   await runMain(main, ctx, [], match.io);
-  const matchText = outText(match.out);
+  const matchText = stdoutText(match.out);
   assert.match(matchText, /^ +Bundle +· v7$/m);
   assert.ok(!matchText.split('\n')[0].includes('bundle'));
   // dnsdist behind (or ahead of) the disk → DRIFT row + `bundle` warn
   writeFileSync(ctx.dnsdistBundleVersion, '6\n');
   const drift = makeIo();
   await runMain(main, ctx, [], drift.io);
-  const driftText = outText(drift.out);
+  const driftText = stdoutText(drift.out);
   assert.match(driftText, /^ +Bundle +· v7 · loaded 6 DRIFT$/m);
   assert.match(driftText.split('\n')[0], /network CHECK [^\n]*bundle/);
 });
@@ -184,7 +184,7 @@ void test('check-all Lists row from the lists table', async () => {
   ctx.updateFetch = okFetch;
   const { io, out } = makeIo();
   await runMain(main, ctx, [], io);
-  const text = outText(out);
+  const text = stdoutText(out);
   assert.match(text, /^ +Lists +· unknown · fetch 0\/0$/m);
   // two fresh ok rows → age + fetch 2/2, no counters; no bundle yet,
   // so no `M domains` segment
@@ -207,7 +207,7 @@ void test('check-all Lists row from the lists table', async () => {
   }
   const second = makeIo();
   await runMain(main, ctx, [], second.io);
-  assert.match(outText(second.out), /^ +Lists +· 5h ago · fetch 2\/2$/m);
+  assert.match(stdoutText(second.out), /^ +Lists +· 5h ago · fetch 2\/2$/m);
   // a live blocklist.cdb → its unique record count joins the row
   seedBundle(ctx, {
     blocklist: [
@@ -218,7 +218,7 @@ void test('check-all Lists row from the lists table', async () => {
   const seeded = makeIo();
   await runMain(main, ctx, [], seeded.io);
   assert.match(
-    outText(seeded.out),
+    stdoutText(seeded.out),
     /^ +Lists +· 5h ago · 0\.0M domains · fetch 2\/2$/m,
   );
   // one failed + one stale → the counters append
@@ -240,7 +240,7 @@ void test('check-all Lists row from the lists table', async () => {
   const third = makeIo();
   await runMain(main, ctx, [], third.io);
   assert.match(
-    outText(third.out),
+    stdoutText(third.out),
     /^ +Lists +· 20h ago · 0\.0M domains · fetch 0\/2 · 1 failed · 1 stale$/m,
   );
 });
@@ -265,7 +265,7 @@ void test('check-all Resolver row + fallback warns', async () => {
   // no upstream file → 'unknown', no fallback warns
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
-  const noneText = outText(none.out);
+  const noneText = stdoutText(none.out);
   assert.match(noneText, /^ +Resolver +· unknown$/m);
   assert.ok(!headTokens(noneText).includes('fallback'));
   assert.ok(!headTokens(noneText).includes('fallback-down'));
@@ -273,7 +273,7 @@ void test('check-all Resolver row + fallback warns', async () => {
   writeFileSync(ctx.dnsdistUpstream, 'unbound=up\ndns4eu=up\n');
   const up = makeIo();
   await runMain(main, ctx, [], up.io);
-  const upText = outText(up.out);
+  const upText = stdoutText(up.out);
   assert.match(upText, /^ +Resolver +· unbound$/m);
   assert.ok(!headTokens(upText).includes('fallback'));
   assert.ok(!headTokens(upText).includes('fallback-down'));
@@ -281,7 +281,7 @@ void test('check-all Resolver row + fallback warns', async () => {
   writeFileSync(ctx.dnsdistUpstream, 'unbound=down\ndns4eu=up\n');
   const fb = makeIo();
   await runMain(main, ctx, [], fb.io);
-  const fbText = outText(fb.out);
+  const fbText = stdoutText(fb.out);
   assert.match(fbText, /^ +Resolver +· FALLBACK dns4eu$/m);
   assert.ok(headTokens(fbText).includes('fallback'));
   assert.ok(!headTokens(fbText).includes('fallback-down'));
@@ -289,7 +289,7 @@ void test('check-all Resolver row + fallback warns', async () => {
   writeFileSync(ctx.dnsdistUpstream, 'unbound=up\ndns4eu=down\n');
   const fbd = makeIo();
   await runMain(main, ctx, [], fbd.io);
-  const fbdText = outText(fbd.out);
+  const fbdText = stdoutText(fbd.out);
   assert.match(fbdText, /^ +Resolver +· unbound · fallback down$/m);
   assert.ok(headTokens(fbdText).includes('fallback-down'));
   assert.ok(!headTokens(fbdText).includes('fallback'));
@@ -297,7 +297,7 @@ void test('check-all Resolver row + fallback warns', async () => {
   writeFileSync(ctx.dnsdistUpstream, 'unbound=down\ndns4eu=down\n');
   const both = makeIo();
   await runMain(main, ctx, [], both.io);
-  const bothText = outText(both.out);
+  const bothText = stdoutText(both.out);
   assert.match(bothText, /^ +Resolver +· DOWN$/m);
   assert.ok(headTokens(bothText).includes('fallback'));
   assert.ok(headTokens(bothText).includes('fallback-down'));
@@ -318,7 +318,7 @@ void test('check-all DoH row from the dnsdist dump', async () => {
   // no file → never
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
-  assert.match(outText(none.out), /^ +DoH +· 0 req · last never$/m);
+  assert.match(stdoutText(none.out), /^ +DoH +· 0 req · last never$/m);
   // three in-window requests, last hit 2min ago
   const nowSec = Math.floor(NOW / 1000);
   const floor = Math.floor((nowSec - 86400) / 60) * 60;
@@ -328,5 +328,5 @@ void test('check-all DoH row from the dnsdist dump', async () => {
   );
   const hit = makeIo();
   await runMain(main, ctx, [], hit.io);
-  assert.match(outText(hit.out), /^ +DoH +· 3 req · last 2min ago$/m);
+  assert.match(stdoutText(hit.out), /^ +DoH +· 3 req · last 2min ago$/m);
 });

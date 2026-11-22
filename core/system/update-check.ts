@@ -61,7 +61,7 @@ const caddyCur = async (ctx: ServerContext): Promise<string> => {
   }
 };
 
-export const checkUpdates = async (ctx: ServerContext): Promise<number> => {
+export const checkUpdates = async (ctx: ServerContext): Promise<void> => {
   const fetchFn = ctx.updateFetch ?? fetch;
   const outDir = ctx.nxdUpdatesDir;
   // update-check.sh:8-9
@@ -89,5 +89,4 @@ export const checkUpdates = async (ctx: ServerContext): Promise<number> => {
     `TS=${Math.floor(nowMs / 1000)}\nUPD=${upd.join(' ')}\nERR=${errs.join(' ')}\n`,
     0o644,
   );
-  return 0;
 };

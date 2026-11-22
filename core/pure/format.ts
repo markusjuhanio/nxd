@@ -221,3 +221,53 @@ export const updatedProfileLines = (
 export const limitLine = (usr: string, qps: string): string => {
   return `limit for ${usr}: ${qps} qps per profile`;
 };
+
+// check-all.sh:119-120 / check-details.sh — `since HH:MM` while the window
+// start is inside 24 h, else '24h'.
+export const windowLabel = (sinceSec: number, nowSec: number): string => {
+  return sinceSec > nowSec - 86400
+    ? `since ${localHm(sinceSec * 1000)}`
+    : '24h';
+};
+
+// The whole `Lists` row value — check-all and check-details share it.
+// Structural param: ListsStatus (core/checks/lists.ts) satisfies it.
+export const listsRowText = (
+  lists: {
+    ageSec: number | null;
+    domains: number | null;
+    failed: number;
+    ok: number;
+    stale: number;
+    total: number;
+  } | null,
+): string => {
+  if (lists === null) {
+    return 'unknown';
+  }
+  const age =
+    lists.ageSec === null
+      ? 'unknown'
+      : `${Math.trunc(lists.ageSec / 3600)}h ago`;
+  const domains =
+    lists.domains === null
+      ? ''
+      : `${fmtF(lists.domains / 1000000, 1)}M domains · `;
+  return (
+    `${age} · ${domains}fetch ${lists.ok}/${lists.total}` +
+    (lists.failed > 0 ? ` · ${lists.failed} failed` : '') +
+    (lists.stale > 0 ? ` · ${lists.stale} stale` : '')
+  );
+};
+
+// the `blocklist.cdb: …` line both commands print — the counters show a
+// list that degraded to unparseable lines instead of hiding it.
+// Structural param: BlocklistStats (core/lists/blocklist.ts) satisfies it.
+export const blocklistSummary = (stats: {
+  files: number;
+  missing: number;
+  names: number;
+  skipped: number;
+}): string =>
+  `blocklist.cdb: ${stats.names} names ` +
+  `(${stats.files} files, ${stats.missing} missing, ${stats.skipped} skipped)`;

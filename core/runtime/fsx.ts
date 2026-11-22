@@ -16,6 +16,8 @@ import {
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
+import { errText } from './errors.ts';
+
 // bash [ -f path ] — exists and is a regular file (symlinks followed).
 export const isFile = (path: string): boolean => {
   try {
@@ -101,6 +103,6 @@ const rmReason = (err: unknown): string => {
     case 'EBUSY':
       return 'Device or resource busy';
     default:
-      return err instanceof Error ? err.message : String(err);
+      return errText(err);
   }
 };

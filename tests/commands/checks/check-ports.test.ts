@@ -10,12 +10,12 @@ import { localYmdHms } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
-  errText,
   FIXTURE_NOW,
   fixtureCtx,
   makeIo,
   makeRunner,
-  outText,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
@@ -44,7 +44,7 @@ void test('check-ports prints dropped lines, exit 0', async () => {
   // only the first line and the DPT=4430 line survive every filter
   // (the port patterns need a trailing space: '4430' does not match)
   assert.equal(
-    outText(out),
+    stdoutText(out),
     'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1111 DPT=53 LEN=60\n' +
       'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1111 DPT=4430 LEN=60\n',
   );
@@ -63,7 +63,7 @@ void test('check-ports empty → exit 0 (Q7)', async () => {
   ctx.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
-  assert.equal(outText(out), '');
+  assert.equal(stdoutText(out), '');
 });
 
 void test('check-ports journalctl failure → the child code + stderr', async () => {
@@ -75,5 +75,5 @@ void test('check-ports journalctl failure → the child code + stderr', async ()
   const { err, io } = makeIo();
   // ExecError propagates through runMain: exit = journalctl's own code
   assert.equal(await runMain(main, ctx, [], io), 3);
-  assert.match(errText(err), /journalctl/);
+  assert.match(stderrText(err), /journalctl/);
 });

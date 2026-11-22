@@ -9,11 +9,11 @@ import { main } from '../../../commands/system/update-caddy.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
-  errText,
   fixtureCtx,
   makeIo,
   makeRunner,
-  outText,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 // update-caddy.sh:9,18,35 fixtures; :15-17 module list
@@ -73,12 +73,12 @@ void test('update-caddy --build-only prints versions, exit 0', async () => {
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['--build-only'], io), 0);
   assert.equal(
-    outText(out),
+    stdoutText(out),
     'old version: v2.8.4 h1:oldbuild\n' +
       'new version: v2.9.0 h1:newbuild\n' +
       'build ok, not installed\n',
   );
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
 });
 
 void test('update-caddy ok prints the running version, exit 0', async () => {
@@ -88,12 +88,12 @@ void test('update-caddy ok prints the running version, exit 0', async () => {
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(
-    outText(out),
+    stdoutText(out),
     'old version: v2.8.4 h1:oldbuild\n' +
       'new version: v2.9.0 h1:newbuild\n' +
       'ok: Caddy running, version v2.9.0 h1:newbuild\n',
   );
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
 });
 
 void test('update-caddy missing module prints to stderr, exit 1', async () => {
@@ -104,8 +104,8 @@ void test('update-caddy missing module prints to stderr, exit 1', async () => {
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(outText(out), 'old version: v2.8.4 h1:oldbuild\n');
-  assert.equal(errText(err), 'ovh module missing\n');
+  assert.equal(stdoutText(out), 'old version: v2.8.4 h1:oldbuild\n');
+  assert.equal(stderrText(err), 'ovh module missing\n');
 });
 
 void test('update-caddy failed start restores, exit 1', async () => {
@@ -115,11 +115,11 @@ void test('update-caddy failed start restores, exit 1', async () => {
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(
-    outText(out),
+    stdoutText(out),
     'old version: v2.8.4 h1:oldbuild\n' + 'new version: v2.9.0 h1:newbuild\n',
   );
   assert.equal(
-    errText(err),
+    stderrText(err),
     'Caddy failed to start, restoring previous binary\n',
   );
 });

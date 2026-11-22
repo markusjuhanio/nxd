@@ -10,13 +10,13 @@ import { test } from 'node:test';
 import { main } from '../../../commands/system/restore-test.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  errText,
   FIXTURE_NOW,
   makeBackupFixture,
   makeCtx,
   makeIo,
   makeRunner,
-  outText,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
@@ -38,8 +38,8 @@ void test('restore-test usage errors → stderr line, exit 2', async () => {
   ]) {
     const { err, io, out } = makeIo();
     assert.equal(await runMain(main, ctx, args, io), 2);
-    assert.equal(errText(err), USAGE);
-    assert.equal(outText(out), '');
+    assert.equal(stderrText(err), USAGE);
+    assert.equal(stdoutText(out), '');
   }
 });
 
@@ -50,17 +50,17 @@ void test('restore-test decrypt early failure prints lines, exits 1', async () =
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [zip], io), 1);
   assert.equal(
-    outText(out),
+    stdoutText(out),
     'FAIL decrypt: unknown backup type (expected .gpg or .age)\n',
   );
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
   // .age without --key → the same early shape
   const age = join(dir, 'b.tgz.age');
   writeFileSync(age, 'x');
   const io2 = makeIo();
   assert.equal(await runMain(main, ctx, [age], io2.io), 1);
   assert.equal(
-    outText(io2.out),
+    stdoutText(io2.out),
     'FAIL decrypt: .age backup needs --key <identity-file>\n',
   );
 });
@@ -126,8 +126,8 @@ void test('restore-test happy path prints the full report', async () => {
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [bak, '--key', key], io), 0);
-  assert.equal(outText(out), FULL_PASS);
-  assert.equal(errText(err), '');
+  assert.equal(stdoutText(out), FULL_PASS);
+  assert.equal(stderrText(err), '');
 });
 
 void test('restore-test failing checks exit 1 after the summary', async () => {
@@ -139,5 +139,5 @@ void test('restore-test failing checks exit 1 after the summary', async () => {
   ctx.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [bak], io), 1);
-  assert.match(outText(out), /\nresult: 0 passed, 21 failed\n$/);
+  assert.match(stdoutText(out), /\nresult: 0 passed, 21 failed\n$/);
 });

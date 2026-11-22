@@ -11,28 +11,28 @@ import { main } from '../../../commands/system/public-page.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
-  errText,
   fixtureCtx,
   installHandler,
   makeIo,
   makeRunner,
-  outText,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 void test('public-page bogus arg → usage, exit 1', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['bogus'], io), 1);
-  assert.equal(errText(err), 'usage: public-page on|off\n');
-  assert.equal(outText(out), '');
+  assert.equal(stderrText(err), 'usage: public-page on|off\n');
+  assert.equal(stdoutText(out), '');
 });
 
 void test('public-page on without a built page → build first, exit 1', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['on'], io), 1);
-  assert.equal(errText(err), 'build the page first: build-public-page\n');
-  assert.equal(outText(out), '');
+  assert.equal(stderrText(err), 'build the page first: build-public-page\n');
+  assert.equal(stdoutText(out), '');
 });
 
 void test('public-page on → public page on line, exit 0', async () => {
@@ -43,8 +43,8 @@ void test('public-page on → public page on line, exit 0', async () => {
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['on'], io), 0);
-  assert.equal(outText(out), 'public page on: https://example.com/\n');
-  assert.equal(errText(err), '');
+  assert.equal(stdoutText(out), 'public page on: https://example.com/\n');
+  assert.equal(stderrText(err), '');
 });
 
 void test('public-page off → public page off line, exit 0', async () => {
@@ -54,10 +54,10 @@ void test('public-page off → public page off line, exit 0', async () => {
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['off'], io), 0);
   assert.equal(
-    outText(out),
+    stdoutText(out),
     'public page off: https://example.com/ now aborts\n',
   );
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
 });
 
 void test('public-page off rm failure → diagnostic, exit 1', async () => {
@@ -67,8 +67,8 @@ void test('public-page off rm failure → diagnostic, exit 1', async () => {
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['off'], io), 1);
   assert.equal(
-    errText(err),
+    stderrText(err),
     `rm: cannot remove '${ctx.publicIndex}': Is a directory\n`,
   );
-  assert.equal(outText(out), '');
+  assert.equal(stdoutText(out), '');
 });

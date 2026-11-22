@@ -9,12 +9,12 @@ import { localHm } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
-  errText,
   FIXTURE_NOW,
   fixtureCtx,
   makeIo,
   makeRunner,
-  outText,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 const ESC = '\u001b';
@@ -32,9 +32,9 @@ void test('debug-log', async () => {
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa'], io), 0);
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
   assert.equal(
-    outText(out),
+    stdoutText(out),
     `debug log · a1x_liisa · until ${localHm(exp * 1000)} · ctrl+c to stop\n` +
       TAIL_LINES,
   );
@@ -49,13 +49,46 @@ void test('debug-log tty colors results', async () => {
   ctx.runner = runner;
   const { err, io, out } = makeIo(true);
   assert.equal(await runMain(main, ctx, ['liisa'], io), 0);
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
   // the header stays plain; tailed lines are wrapped by result
   assert.equal(
-    outText(out),
+    stdoutText(out),
     `debug log · a1x_liisa · until ${localHm(exp * 1000)} · ctrl+c to stop\n` +
       `${ESC}[32m12:00:01 default A example.com ok${ESC}[0m\n` +
       `${ESC}[31m12:00:02 default A bad.example.com blocked (ads)${ESC}[0m\n`,
+  );
+});
+
+void test('debug-log tty colors every result', async () => {
+  const exp = Math.floor(NOW / 1000) + 3600;
+  const { ctx } = fixtureCtx({
+    rows: { debug: [{ epoch: String(exp), user: 'a1x_liisa' }] },
+  });
+  const { runner } = makeRunner({
+    [bin.tail]: () => ({
+      stdout:
+        '12:00:01 default A a.example.com ok\n' +
+        '12:00:02 default A b.example.com blocked (ads)\n' +
+        '12:00:03 default A c.example.com safesearch\n' +
+        '12:00:04 default A d.example.com refused (limit)\n' +
+        '12:00:05 default A e.example.com weird\n' +
+        'garbage line\n',
+    }),
+  });
+  ctx.runner = runner;
+  const { err, io, out } = makeIo(true);
+  assert.equal(await runMain(main, ctx, ['liisa'], io), 0);
+  assert.equal(stderrText(err), '');
+  // known results wrap in their color; unknown + garbage stay plain
+  assert.equal(
+    stdoutText(out),
+    `debug log · a1x_liisa · until ${localHm(exp * 1000)} · ctrl+c to stop\n` +
+      `${ESC}[32m12:00:01 default A a.example.com ok${ESC}[0m\n` +
+      `${ESC}[31m12:00:02 default A b.example.com blocked (ads)${ESC}[0m\n` +
+      `${ESC}[33m12:00:03 default A c.example.com safesearch${ESC}[0m\n` +
+      `${ESC}[35m12:00:04 default A d.example.com refused (limit)${ESC}[0m\n` +
+      '12:00:05 default A e.example.com weird\n' +
+      'garbage line\n',
   );
 });
 
@@ -63,12 +96,12 @@ void test('debug-log errors', async () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), 'usage: debug-log <user>\n');
+  assert.equal(stderrText(err), 'usage: debug-log <user>\n');
   const { err: err2, io: io2 } = makeIo();
   // no debug expiry → not on (even though the user exists)
   assert.equal(await runMain(main, ctx, ['matti'], io2), 1);
   assert.equal(
-    errText(err2),
+    stderrText(err2),
     'debug is not on for a1x_matti (start: debug-user a1x_matti [minutes])\n',
   );
 });

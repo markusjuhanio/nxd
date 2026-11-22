@@ -9,12 +9,12 @@ import { main } from '../../../commands/checks/inspect.ts';
 import { localHm, padRight } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  errText,
   fixtureCtx,
   makeIo,
-  outText,
   ownRows,
   seedBundle,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 // %-10s label rows like the other checks commands
@@ -29,16 +29,16 @@ void test('inspect usage errors', async () => {
   seedBundle(ctx);
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(errText(err), 'usage: inspect <user> [profile]\n');
+  assert.equal(stderrText(err), 'usage: inspect <user> [profile]\n');
   const r2 = makeIo();
   assert.equal(
     await runMain(main, ctx, ['a1x_liisa', 'default', 'x'], r2.io),
     1,
   );
-  assert.equal(errText(r2.err), 'usage: inspect <user> [profile]\n');
+  assert.equal(stderrText(r2.err), 'usage: inspect <user> [profile]\n');
   const r3 = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x_liisa', ''], r3.io), 1);
-  assert.equal(errText(r3.err), 'usage: inspect <user> [profile]\n');
+  assert.equal(stderrText(r3.err), 'usage: inspect <user> [profile]\n');
 });
 
 void test('inspect not-found and invalid', async () => {
@@ -46,13 +46,13 @@ void test('inspect not-found and invalid', async () => {
   seedBundle(ctx);
   const r1 = makeIo();
   assert.equal(await runMain(main, ctx, ['ghost'], r1.io), 1);
-  assert.equal(errText(r1.err), 'user not found: ghost\n');
+  assert.equal(stderrText(r1.err), 'user not found: ghost\n');
   const r2 = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x_liisa', 'nosuch'], r2.io), 1);
-  assert.equal(errText(r2.err), 'profile not found: a1x_liisa/nosuch\n');
+  assert.equal(stderrText(r2.err), 'profile not found: a1x_liisa/nosuch\n');
   const r3 = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x_liisa', 'BAD!'], r3.io), 1);
-  assert.equal(errText(r3.err), 'invalid name: BAD!\n');
+  assert.equal(stderrText(r3.err), 'invalid name: BAD!\n');
 });
 
 void test('inspect every profile of a user', async () => {
@@ -60,9 +60,9 @@ void test('inspect every profile of a user', async () => {
   seedBundle(ctx);
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa'], io), 0);
-  assert.equal(errText(err), '');
+  assert.equal(stderrText(err), '');
   assert.equal(
-    outText(out),
+    stdoutText(out),
     'inspect a1x_liisa\n' +
       '\ndefault\n' +
       irow('categories', 'ads, threat') +
@@ -89,7 +89,7 @@ void test('inspect one profile', async () => {
   seedBundle(ctx);
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x_liisa', 'kids'], io), 0);
-  const text = outText(out);
+  const text = stdoutText(out);
   assert.ok(text.startsWith('inspect a1x_liisa\n\nkids\n'));
   assert.ok(!text.includes('\ndefault\n'));
 });
@@ -99,7 +99,7 @@ void test('inspect stats-off user shows off/none/0 rows', async () => {
   seedBundle(ctx);
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x_matti'], io), 0);
-  const text = outText(out);
+  const text = stdoutText(out);
   assert.ok(text.includes(irow('stats', 'off')));
   assert.ok(text.includes(irow('limits', 'user none · account 500 qps')));
   assert.ok(text.includes(irow('debug', 'off')));
@@ -128,7 +128,7 @@ void test('inspect own rules print as indented lines', async () => {
   seedBundle(ctx);
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x_liisa', 'default'], io), 0);
-  const text = outText(out);
+  const text = stdoutText(out);
   assert.ok(text.includes(irow('own rules', '2')));
   assert.ok(text.includes('    deny *.bad.example.com\n'));
   assert.ok(text.includes('    allow ok.example.com\n'));
@@ -139,7 +139,7 @@ void test('inspect missing record', async () => {
   seedBundle(ctx, { users: [] });
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x_liisa'], io), 0);
-  const text = outText(out);
+  const text = stdoutText(out);
   assert.ok(text.includes('\ndefault\n'));
   assert.ok(text.includes('\nkids\n'));
   assert.equal(

@@ -9,7 +9,6 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { readFields } from '../pure/format.ts';
 import { parseDebugMinutes } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { rmForce } from '../runtime/fsx.ts';
@@ -106,25 +105,4 @@ export const getDebugState = (
     logPath: join(ctx.debugDir, `${usr}.log`),
     user: usr,
   };
-};
-
-const ESC = '\u001b';
-
-// debug-log.sh output lines end with the result field — dnsdist.conf's
-// debugLog writes `HH:MM:SS profile TYPE name result` (:84-85) and the
-// last readFields var keeps `blocked (<reason>)` whole. Map the result
-// to the live palette; anything unlisted returns the line unchanged.
-export const colorDebugLine = (line: string): string => {
-  const result = readFields(line, 5)[4];
-  const col =
-    result === 'ok'
-      ? '32'
-      : result.startsWith('blocked (')
-        ? '31'
-        : result === 'safesearch'
-          ? '33'
-          : result === 'refused (limit)'
-            ? '35'
-            : null;
-  return col === null ? line : `${ESC}[${col}m${line}${ESC}[0m`;
 };

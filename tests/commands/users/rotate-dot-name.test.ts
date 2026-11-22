@@ -17,8 +17,8 @@ import {
   makeIo,
   makeRunner,
   opensslSeq,
-  outText,
   seedAcmeCert,
+  stdoutText,
   X509_DATE,
 } from '../../helpers.ts';
 
@@ -54,7 +54,7 @@ void test('rotate-dot-name swaps sni and re-renders the profile', async () => {
   );
   assert.ok(calls.some((c) => c.argv[0] === bin.install));
   assert.equal(
-    outText(out),
+    stdoutText(out),
     'profile updated for kids\n' +
       `certificate valid until: ${X509_DATE}\n` +
       'DoT name rotated for a1x_liisa/kids. install the profile again.\n',

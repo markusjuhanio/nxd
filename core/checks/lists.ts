@@ -13,7 +13,6 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { cdbRecordCount } from '../cdb/read.ts';
-import { fmtF } from '../pure/format.ts';
 import { listListRows, readStore } from '../store/db.ts';
 
 export interface ListsStatus {
@@ -68,24 +67,4 @@ export const listsStatus = (
       total: rows.length,
     };
   });
-};
-
-// The whole `Lists` row value — check-all and check-details share it.
-export const listsRowText = (lists: ListsStatus | null): string => {
-  if (lists === null) {
-    return 'unknown';
-  }
-  const age =
-    lists.ageSec === null
-      ? 'unknown'
-      : `${Math.trunc(lists.ageSec / 3600)}h ago`;
-  const domains =
-    lists.domains === null
-      ? ''
-      : `${fmtF(lists.domains / 1000000, 1)}M domains · `;
-  return (
-    `${age} · ${domains}fetch ${lists.ok}/${lists.total}` +
-    (lists.failed > 0 ? ` · ${lists.failed} failed` : '') +
-    (lists.stale > 0 ? ` · ${lists.stale} stale` : '')
-  );
 };

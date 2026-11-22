@@ -20,8 +20,8 @@ import {
   makeIo,
   makeRunner,
   opensslSeq,
-  outText,
   seedAcmeCert,
+  stdoutText,
   X509_DATE,
 } from '../../helpers.ts';
 
@@ -54,7 +54,7 @@ void test('rotate-download-path swaps dl and removes old dir', async () => {
   assert.equal(existsSync(join(ctx.profileRoot, 'p-2222222222222222')), false);
   assert.ok(!calls.some((c) => c.argv[0] === bin.dnsdist));
   assert.equal(
-    outText(out),
+    stdoutText(out),
     'profile updated for kids\n' +
       `certificate valid until: ${X509_DATE}\n` +
       'download path rotated for a1x_liisa/kids. old link is dead.\n',

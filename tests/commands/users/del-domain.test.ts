@@ -9,11 +9,11 @@ import { main } from '../../../commands/users/del-domain.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { listOwnDomainRows, readStore } from '../../../core/store/db.ts';
 import {
-  errText,
   fixtureCtx,
   makeIo,
-  outText,
   ownRows,
+  stderrText,
+  stdoutText,
 } from '../../helpers.ts';
 
 const USAGE =
@@ -54,8 +54,11 @@ void test('del-domain', async () => {
     await runMain(main, ctx, ['liisa', 'default', 'example.com'], io),
     0,
   );
-  assert.equal(outText(out), 'removed: example.com from a1x_liisa/default\n');
-  assert.equal(errText(err), '');
+  assert.equal(
+    stdoutText(out),
+    'removed: example.com from a1x_liisa/default\n',
+  );
+  assert.equal(stderrText(err), '');
   assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
     {
       action: 'allow',
@@ -74,7 +77,7 @@ void test('del-domain', async () => {
     1,
   );
   assert.equal(
-    errText(e2),
+    stderrText(e2),
     'no own rule for example.com at a1x_liisa/default (see show-domains)\n',
   );
 });
@@ -84,15 +87,15 @@ void test('del-domain errors', async () => {
   // usage / resolution errors
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx, [], i3), 1);
-  assert.equal(errText(e3), USAGE);
+  assert.equal(stderrText(e3), USAGE);
   const { err: e4, io: i4 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'default'], i4), 1);
-  assert.equal(errText(e4), USAGE);
+  assert.equal(stderrText(e4), USAGE);
   const { err: e5, io: i5 } = makeIo();
   assert.equal(await runMain(main, ctx, ['@ghost', 'x.com'], i5), 1);
-  assert.equal(errText(e5), 'unknown account: ghost\n');
+  assert.equal(stderrText(e5), 'unknown account: ghost\n');
   // 'service' is a plain user name now — the level is gone
   const { err: e6, io: i6 } = makeIo();
   assert.equal(await runMain(main, ctx, ['service', 'x.com'], i6), 1);
-  assert.equal(errText(e6), 'user not found: service\n');
+  assert.equal(stderrText(e6), 'user not found: service\n');
 });

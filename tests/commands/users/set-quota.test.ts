@@ -7,51 +7,51 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/users/set-quota.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { errText, fixtureCtx, makeIo, outText } from '../../helpers.ts';
+import { fixtureCtx, makeIo, stderrText, stdoutText } from '../../helpers.ts';
 
 void test('set-quota usage and validation errors', async () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(
-    errText(err),
+    stderrText(err),
     'usage: set-quota <account> <max-users> <max-profiles>\n',
   );
   const { err: e2, io: i2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', '5'], i2), 1);
   assert.equal(
-    errText(e2),
+    stderrText(e2),
     'usage: set-quota <account> <max-users> <max-profiles>\n',
   );
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['A1x', '5', '5'], i3), 1);
-  assert.equal(errText(e3), 'account must be a-z0-9\n');
+  assert.equal(stderrText(e3), 'account must be a-z0-9\n');
   const { err: e4, io: i4 } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', 'x', '5'], i4), 1);
-  assert.equal(errText(e4), 'limits must be numbers\n');
+  assert.equal(stderrText(e4), 'limits must be numbers\n');
   const { err: e5, io: i5 } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', '0', '5'], i5), 1);
-  assert.equal(errText(e5), 'limits must be at least 1\n');
+  assert.equal(stderrText(e5), 'limits must be at least 1\n');
   const { err: e6, io: i6 } = makeIo();
   assert.equal(await runMain(main, ctx, ['ghost', '5', '5'], i6), 1);
-  assert.equal(errText(e6), 'unknown account: ghost\n');
+  assert.equal(stderrText(e6), 'unknown account: ghost\n');
 });
 
 void test('set-quota prints the echo and enforces usage', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', '9', '30'], io), 0);
-  assert.equal(outText(out), 'quota for a1x: 9 users, 30 profiles\n');
-  assert.equal(errText(err), '');
+  assert.equal(stdoutText(out), 'quota for a1x: 9 users, 30 profiles\n');
+  assert.equal(stderrText(err), '');
   // '08' is decimal 8 ≥ 1 → accepted, echoed verbatim
   const { io: i2, out: o2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['b2y', '08', '09'], i2), 0);
-  assert.equal(outText(o2), 'quota for b2y: 08 users, 09 profiles\n');
+  assert.equal(stdoutText(o2), 'quota for b2y: 08 users, 09 profiles\n');
   // limits below current usage are refused
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', '1', '30'], i3), 1);
-  assert.equal(errText(e3), 'account uses 2 users, limit too low\n');
+  assert.equal(stderrText(e3), 'account uses 2 users, limit too low\n');
   const { err: e4, io: i4 } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', '9', '2'], i4), 1);
-  assert.equal(errText(e4), 'account uses 3 profiles, limit too low\n');
+  assert.equal(stderrText(e4), 'account uses 3 profiles, limit too low\n');
 });
