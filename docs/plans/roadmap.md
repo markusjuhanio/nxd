@@ -125,6 +125,33 @@ Decision candidates (each needs its own decision report before acting):
 
 `scan-workarounds` over the whole repo on the finished base. Besides the usual checks: does every command follow the core/commands shape (`docs/plans/decisions/2026-11-17-core-commands.md`), are names, errors and file layout consistent, and is anything harder to understand than it needs to be. Report only where a simpler or more uniform way exists — no style preferences. Findings that need a choice between options become decision-report candidates.
 
+**done** 2026-11-22 — report `.agents/reports/workarounds-2026-11-22-base-check.md` (reviewed, moved into place here; report-only, no code changed). Findings W1–W23 and the five choices D1–D5; tasks below carry the report's P1–P6 names. **Model: SWE-2 Flash Max** for every task.
+
+Owner decisions 2026-11-22:
+
+- **D1 job health — decided: shared job-status record** — every cron job reports last ok / last error through one mechanism (one format, one place) and `check` shows one `Jobs` row warning on stale or failed runs; covers `safesearch-update`, `lists-update` bundle build, `public-stats`, `trim-stats` (also give `trim-stats` a redirect) and the dnsdist bundle-reload signal (W18/W19).
+- **D2 SafeSearch data home — decided: store table** — `safesearch-update` writes the resolved addresses to a store table; `bundle-build` and `why` read it there; the `safesearch.lua` file + render/parse pair go away (W8).
+- **D3 exit codes — decided: exit 1 everywhere** — every non-zero exit goes through `runMain` (`NxdError('failed')` after the per-row lines); drop `backup`'s 2 and `restore-test`'s usage 2. Owner to confirm no own script reads the 2s (W2/W5). Fold `update-check`'s exit-code return into P1.
+- **D4 deploy post-copy failures — decided: next deploy reruns them** — a failed post-copy action is recorded as pending so the next `deploy` reruns it + the links step (W22).
+- **D5 deleted-file line cites — decided: remove** — strip the 432 `(X.sh:NN)`-style cites to deleted scripts; keep the comments that explain behavior (W13).
+
+Tasks — these run next, before items 4e/5/6, in this order (owner 2026-11-22; each its own Planned task; item 4e's infra scan follows them so it covers the finished base):
+
+- **P1 — finish the command shape** — `checkUpdates` stops returning an exit code + `delegation.test.ts` goes (W1); usage via `NxdError('usage')` in the five commands (W2); shared formatters to `core/pure/format.ts`, `colorDebugLine` into `debug-log` (W3); small duplicates (W11).
+- **P4 — hidden-error fixes** — bundle version only after a good reload (W19), `ss` probes don't fake OK (W20), `stream()` reports spawn failures (W21), `ownStoreDrop` takes `{level,target}` (W10), deploy `caddy adapt` env matches the service (W23).
+- **P5 — stale text and dead code** — W14 list (stale comments, `commands` text, `bin.free`/`bin.grep`, `grepHandler`, dead exports, `EXPECTED` port list after the owner's `ss` output, `parseAccountRows` fixtures → literals).
+- **P3 — shared check collectors** — `check`/`details` share collectors (W6), one `wildcardCrt` (W7), one `ratelimit.stats` parser (W9), `getWhy` returns data (W3), `checkFiles` readers use the existing `kind` field instead of parsing `text` (report part 6).
+- **P2 — concept names for `core/system/`** — rename the 14 command-named `system/` modules (W4); also decide whether `core/checks/{why,inspect}.ts` count as command-named; move the bundle publishers out of `core/system/bundle-build.ts` and the non-check helpers out of `probes.ts` (report part 6).
+- **P6 — server config** — rename `server/unbound/pi-hole.conf` (W16, check the old file's removal on deploy), commit the dnsdist apt key + manifest row (report "Suggested work-order entries"), owner item: `/usr/local/bin/dnsproxy` exclude check (server checks #2).
+- **P7 — `profiles.path`** — pending owner review: keep storing it (a) or drop the column like `ecs` (b, recommended) (W15).
+- **D1 — shared job-status record** — decided (W18/W19): one mechanism every cron job reports through + one `check` `Jobs` row; covers `safesearch-update`, `lists-update` bundle build, `public-stats`, `trim-stats` + the dnsdist bundle-reload signal.
+- **D2 — safesearch to store table** — decided (W8): `safesearch-update` writes the store table; `bundle-build`/`why` read it; `safesearch.lua` + render/parse out.
+- **D4 — deploy pending actions** — decided (W22): record failed post-copy actions as pending; next `deploy` reruns them + the links step.
+- **D3 — exit 1 everywhere** — decided (W2/W5): every non-zero exit goes through `runMain` (`NxdError('failed')` after per-row lines); `backup` loses its 2, `restore-test` its usage 2. Owner to confirm no own script reads the 2s.
+- **D5 — remove deleted-file line cites** — decided (W13): strip the 432 `(X.sh:NN)`-style cites in `core/`/`commands/`/`server/deploy.ts`; keep the comments that explain behavior.
+
+Server checks for the owner (report "Server checks" list): `ss -tulnH` output, `dnsproxy` presence, scripts reading exit code 2 (D3), cron mail on mini, `node:sqlite` export name, deploy rollback reach.
+
 ## 4e. Infra scan before the API
 
 **Model: SWE-2 Flash Max** — `scan-infra` over the repo, after the base check.
