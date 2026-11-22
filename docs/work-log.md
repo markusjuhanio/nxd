@@ -10,27 +10,29 @@
 **Walkthrough Summary**:
 - iPhone/macOS DoH dead after the 4f deploy while direct-`:8443` clients and DoT kept working → traced to Apple ignoring the ServerURL port (verified on iOS+macOS).
 - Owner restored the Caddy `:443` hop for `/dns-query` only; the `tls_server_name` passthrough keeps the SNI credential model; proxied traffic arrives at dnsdist from `127.0.0.1` like the pre-4f `:8053` hop, so per-IP DoH rate-limit aggregation is unchanged.
-- Same-day follow-up (owner-side, uncommitted at doc time): `core/pure/doh.ts` `dohUrl(sni)` now returns the portless `https://<sni>/dns-query` (`DOH_HTTPS_PORT` deleted) — every generated profile dials `:443`, making the Caddy route the canonical client path; dnsdist `0.0.0.0:8443` stays public for explicit-port clients (incl. already-issued profiles); `dohProbe`/the add-profile probe retarget `127.0.0.1:443` (client path through both hops).
+- Same-day follow-up: `core/pure/doh.ts` `dohUrl(sni)` now returns the portless `https://<sni>/dns-query` (`DOH_HTTPS_PORT` deleted) — every generated profile dials `:443`, making the Caddy route the canonical client path; dnsdist `0.0.0.0:8443` stays public for explicit-port clients (incl. already-issued profiles); `dohProbe`/the add-profile probe retarget `127.0.0.1:443` (client path through both hops). Committed as `5298b91`.
+- Post-deploy wrinkle: after the Caddy reload every upstream dial to `127.0.0.1:8443` timed out (`i/o timeout` → 502s in the Caddy error log, `doh-test`/`dot-test` FAIL) while dnsdist itself was fine — a `systemctl restart caddy` cleared the stuck transport state; `check` then went fully green and the iPhone confirmed working on the previously installed (still `:8443`-bearing) profile. Signature to watch: `doh-test`+`dot-test` failing together with `dial tcp 127.0.0.1:8443: i/o timeout` in `journalctl -u caddy`.
 
 **Evidence**:
 - Verified: `server/caddy/Caddyfile` wildcard block (route, method guard, body cap, h2 transport, `tls_server_name`, `keepalive off`) and `server/dnsdist/dnsdist.conf` (`doh="0.0.0.0:8443"`, `addDOHLocal`, `enableProxyProtocol=false`) — file reads this session.
 - Verified: commits `9a17df8`, `336d86a` in `git log`.
 
-**Execution Rules**: none — docs-only update describing the already-deployed fix; `server/caddy/Caddyfile`'s uncommitted route change is the owner's and stays untouched.
+**Execution Rules**: none — docs-only update describing the already-deployed fix.
 
 **Current Status / TODOs**:
 - [x] Caddyfile fix live on mini (owner-side)
 - [x] Docs updated to the dual-path architecture: KI-01/02/03/05, server+core KIs, conventions, README, owner manuals (01/02/03/06), decision-record addendum, roadmap 4f done-marker, this entry
-- [x] Same-day follow-up documented: portless profile URL `https://<sni>/dns-query` is canonical (`:443` via Caddy); `:8443` kept for explicit-port clients
+- [x] Same-day follow-up committed `5298b91` + deployed: portless profile URL `https://<sni>/dns-query` is canonical (`:443` via Caddy); `:8443` kept for explicit-port clients
+- [x] Verified on device: iPhone works on the previously installed profile; `check` fully green after the Caddy restart; `update-all-profiles` regenerated all 8 mobileconfigs portless
 
 **Blockers**: none
 
 **Files Modified**: `docs/ki/server/01-architecture-and-flow.md`, `docs/ki/server/02-profiles-and-filtering.md`, `docs/ki/server/03-security-and-networking.md`, `docs/ki/server/05-monitoring-and-cli.md`, `docs/ki/server/README.md`, `docs/ki/core/01-shared-core.md`, `docs/ki/core/README.md`, `docs/ki/conventions.md`, `README.md`, `docs/manual/01-manual.md`, `docs/manual/02-reference.md`, `docs/manual/03-troubleshooting.md`, `docs/manual/06-technologies.md`, `docs/plans/decisions/2026-11-20-target-architecture.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
 **Plan**: N/A (incident fix, already deployed)
-**Git Context**: `main`; `server/caddy/Caddyfile` carries the owner's uncommitted route change this entry documents
-**Verification Status**: docs-only; every claim checked against `server/caddy/Caddyfile` and `server/dnsdist/dnsdist.conf` reads this session
-**Pushed**: With this commit
-**Deployed**: N/A (server config already live)
+**Git Context**: `main` @ `5298b91` `serve doh on 443 for apple clients` (pushed + deployed)
+**Verification Status**: Verified — `npm run check` green (552/552); change reviews #7-#9 clean after fixes; owner-verified on iPhone + `check` green on mini
+**Pushed**: Yes (`5298b91`)
+**Deployed**: Yes (`5298b91` — owner `deploy` output; Caddy restarted once for stuck upstream dials)
 **Status**: Done
 
 ## [2026-11-22 14:26] [nxd] [main] remove service own-domain level — plan ready
