@@ -4,7 +4,7 @@ Status: active (2026-11-18). This file is the single source of truth for what to
 
 Collected from `pre-vps-backlog.md`, `ts-core.md`, `b2b-readiness.md` (all retired 2026-11-18 — git history) and the work-log open items of 2026-11-09. Scan sources: "first report" = `~/scan-reports/workarounds-2026-11-17-first.md`, "second report" = `.agents/reports/workarounds-core-commands-server.md` (git-ignored scratch, removed 2026-11-19 — each item's own text holds what is needed; decision reports gather fresh evidence from the code).
 
-**Model tags** (owner-set 2026-11-19): the default worker for every task — implementation steps and the smaller decisions in item 4 included — is **SWE-2 Flash Max**; reviews always run on **SWE-2 Max** via the `review` subagent profile; **Fusion** = Claude Opus 5.5 High + SWE-2 Flash Max sidekick, run in Devin Desktop. **Fusion** runs the Target architecture decision report (2b), the final base check (4b), the pre-move infra scan and the re-scan comparison (item 7) — Fusion only writes its report to `.agents/reports/`, then a SWE-2 Flash Max session reviews it, moves it into place and commits.
+**Model tags** (owner-set 2026-11-19): the default worker for every task — implementation steps and the smaller decisions in item 4 included — is **SWE-2 Flash Max**; reviews always run on **SWE-2 Max** via the `review` subagent profile; **Fusion** = Claude Opus 5.5 High + SWE-2 Flash Max sidekick, run in Devin Desktop. **Fusion** runs the Target architecture decision report (2b), the final base check (4d), the pre-move infra scan and the re-scan comparison (item 7) — Fusion only writes its report to `.agents/reports/`, then a SWE-2 Flash Max session reviews it, moves it into place and commits.
 
 **How to run**:
 - A decision item: `/decision-report docs/plans/roadmap.md item N`.
@@ -62,7 +62,7 @@ Implementation tasks, each its own Planned task:
 - Measure: right after the switch at home — memory and time per query with the current lists (HaGeZi Pro, TIF, OISD big, own domains); before the VPS move (item 7) — the load test: concurrent DoH/DoT connections and queries per second on 2–4 vCPU (e.g. flamethrower or dnsperf); memory and CPU per component.
 - Scaling: DNS capacity by adding nodes (item 7); the control plane stays on SQLite while writes are rare — PostgreSQL only if several machines must write, so all DB access stays in `core/store`; DNS nodes never write data; per-node stats and threat hits are collected to the control plane under a per-host folder.
 - Replaces the item 3 Pi-hole SQL vs REST question.
-- Implementation follows the decision doc on the default worker, before items 4b and 4c, so the final base check and the item 5 round cover the new architecture. Stage A is split (owner-approved 2026-11-20) into five tasks, in this order — the dnsdist test config comes first because the generator's key layout and reload design depend on the verified behaviors:
+- Implementation follows the decision doc on the default worker, before items 4d and 4e, so the final base check and the item 5 round cover the new architecture. Stage A is split (owner-approved 2026-11-20) into five tasks, in this order — the dnsdist test config comes first because the generator's key layout and reload design depend on the verified behaviors:
   - **A1 — dnsdist test config** — **done** 2026-11-20, commit `add cdb writer and dnsdist behavior test config` (`a4f2eca`), owner server test passed — a small config proving the first-match suffix lookup, the explicit reload of an older file and a bad file turning into misses.
   - **A2 — own-domain rules into SQLite** — **done** 2026-11-20, commits `add own-domain sqlite mirror and gravity import` (`9f9b795`) + `fix own-domains-import field separator protocol` (`5e2dc24`), owner server test passed — `own_domains` + `lists` tables; `gravity.db` import of own rules and Pi-hole UI admin rules with their reasons; `allow-domain`/`deny-domain`/`del-domain` write both stores; Pi-hole stays the only blocker.
   - **A3 — list fetcher** — **done** 2026-11-20, commit `add blocklist catalog, import and fetcher` (`c1eb009`), owner server test passed — `LIST_SOURCES` catalog (15 urls → 8 categories) + `lists-import` (`adlist` ∩ catalog → `lists` table); `lists-update` downloads all 15 to `/var/lib/nxd/lists/` 4×/day (cron :50 after `pihole -g`), last good file kept on fail/empty fetched list/>50 % shrink (empty `file://` is legitimate); `check`/`details` show ` · fetch ok/total` + `lists` warns failed/stale/empty-table; Pi-hole stays the only blocker.
@@ -92,17 +92,23 @@ Watch condition (a check, not a task): **node:sqlite for gravity.db** — when N
 
 **Model: SWE-2 Flash Max** — fixes and the four decision candidates alike.
 
+Owner-approved split 2026-11-22 into three tasks, in this order — #5 and Monitoring stay parked for the VPS, #6 tagging is a no-plan git step, the decision candidates stay decision reports:
+
+- **4a small fixes** — #8 + #9, one plan (`Size: small`).
+- **4b Caddy egress allowlist** — #4.
+- **4c fallback resolver** — decided 2026-11-22: Elisa resolvers `193.229.0.40`/`193.229.0.42` (`resolver1.elisa.fi`/`resolver2.elisa.fi`, Elisa Oyj, Finland — plain ISP DNS, no filtering or anonymization service; queries are visible to Elisa during a fallback window).
+
 Small fixes:
 
-- **#8 `execCode` copies in `deploy.ts`** — `server/deploy.ts:392-394` and `:785-788` re-type the `code ?? 128+signo` formula instead of importing `execCode` (or a `{code, signal}`-shaped variant). The `core/system/backup-disk.ts` copy was folded in step 5b-1. (first report #3)
-- **#9 `awkG6` → `String(n)` for stats.json** — `core/pure/format.ts:126-150` emulates awk `%.6g`, losing precision above 6 digits (`1234567` → `1.23457e+06`); only callers are `core/system/public-stats.ts:55,60`. Changes a machine-read format pinned byte-identical by the core/commands decision (both forms parse identically in JS) — owner yes/no first. (first report #9)
+- **#8 `execCode` copies in `deploy.ts`** — `server/deploy.ts:372` and `:730-733` re-type the `code ?? 128+signo` formula instead of importing `execCode` (or a `{code, signal}`-shaped variant). The `core/system/backup-disk.ts` copy was folded in step 5b-1. (first report #3)
+- **#9 `awkG6` → `String(n)` for stats.json** — `core/pure/format.ts:125-153` emulates awk `%.6g`, losing precision above 6 digits (`1234567` → `1.23457e+06`); only callers are `core/system/public-stats.ts:50,55`. Changes a machine-read format pinned byte-identical by the core/commands decision (both forms parse identically in JS) — owner approved 2026-11-22. (first report #9)
 
 Server-side items:
 
 - **#4 Caddy outbound owner-match rule** — extend the `_dnsdist` pattern (`server/ufw/before.rules:39-40` and IPv6 twin `server/ufw/before6.rules:35-36`, LOG + REJECT) to Caddy's user with an egress allowlist: Caddy needs outbound for ACME DNS-01 via the OVH API (`docs/ki/server/03-security-and-networking.md:69-72`), Let's Encrypt and DNS, so a blanket reject breaks renewals. Caddy's uid is not set in the repo (distro unit default — confirm on mini).
 - **#5 Cloud backup target** — LETS DO THIS WHEN VPS CONFIRMED. encrypted (age) upload of backups to cloud storage; provider is the owner's choice. Needed after the move anyway (a VPS has no USB disk) and protects the current server now. Implementation depends on the backup-tool decision in item 3. (`docs/ki/server/04-operations-and-deploy.md:111`; `docs/manual/05-recovery.md:25`)
 - **#6 Release tagging** — tag tested `main` commits (e.g. `v1.4`) so the VPS deploy rule has tags to accept; `deploy <commit|tag>` already exists. No code.
-- **Fallback resolver** — dnsdist uses it only when the resolver behind it does not answer, so clients keep working. Can be done before the Target architecture (today it covers Pi-hole failing, blocking off); after Pi-hole is removed, blocking stays on during fallback because dnsdist blocks before forwarding. Decide the resolver (EU or clear privacy terms); `check` warns loudly while the fallback is in use.
+- **Fallback resolver** — dnsdist uses it only when the resolver behind it does not answer, so clients keep working. Can be done before the Target architecture (today it covers Pi-hole failing, blocking off); after Pi-hole is removed, blocking stays on during fallback because dnsdist blocks before forwarding. Resolver decided 2026-11-22 — Elisa `193.229.0.40`/`193.229.0.42`, see 4c above; `check` warns loudly while the fallback is in use.
 - **Monitoring** — LETS DO THIS WHEN VPS CONFIRMED. external uptime check of DoH and DoT that alerts to the phone (also the external monitor item 7 #8 needs); load and error metrics from dnsdist's built-in metrics endpoint (not public).
 
 Decision candidates (each needs its own decision report before acting):
@@ -111,13 +117,13 @@ Decision candidates (each needs its own decision report before acting):
 - **Cron vs systemd timers** (second report #13) — 9 cron jobs (`server/cron/nxd`) + 1 systemd timer (`backup-disk.timer`); timers add journald output capture, `Persistent=` and `systemctl list-timers`, cron is one readable table with per-job log redirects. Either is defensible; running both indefinitely is the workaround.
 - **Status/metrics file formats** (second report #14) — five bespoke formats (admin-audit status files, `/var/lib/nxd-updates/status`, `/var/lib/nxd-stats/*.stats` written by dnsdist Lua, `/run/dnsdist/ratelimit.stats`, `/run/nxd-public/stats.json`), each parsed by its own reader; a single status schema or node_exporter-style textfile would unify — the privacy design (counts only) is a real constraint.
 
-## 4b. Final base check before the API
+## 4d. Final base check before the API
 
 **Model: Fusion** — report only to `.agents/reports/`; a SWE-2 Flash Max session reviews it, moves it into place and commits.
 
 `scan-workarounds` over the whole repo on the finished base. Besides the usual checks: does every command follow the core/commands shape (`docs/plans/decisions/2026-11-17-core-commands.md`), are names, errors and file layout consistent, and is anything harder to understand than it needs to be. Report only where a simpler or more uniform way exists — no style preferences. Findings that need a choice between options become decision-report candidates.
 
-## 4c. Infra scan before the API
+## 4e. Infra scan before the API
 
 **Model: SWE-2 Flash Max** — `scan-infra` over the repo, after the base check.
 
@@ -125,7 +131,7 @@ Decision candidates (each needs its own decision report before acting):
 
 **Model: SWE-2 Flash Max.**
 
-After item 4c: explain project features (regenerate the feature list), onboard me (guided tour of the new architecture), then a test-me round.
+After item 4e: explain project features (regenerate the feature list), onboard me (guided tour of the new architecture), then a test-me round.
 
 ## 6. API v1 + Angular frontend
 
