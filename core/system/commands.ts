@@ -94,8 +94,6 @@ SYSTEM
    show or hide the public page
  deploy [status|dry-run|<commit>]
    sync the repo to the server (status: differences, dry-run: preview, commit: roll back)
- commands
-   this list
  lists-update
    sync the list catalog, download the blocklists to /var/lib/nxd/lists, rebuild blocklist.cdb
  bundle-build
