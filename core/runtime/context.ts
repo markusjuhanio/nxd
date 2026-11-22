@@ -33,7 +33,7 @@ export interface ServerContext {
   dnsdistConf: string;
   dnsdistTlsDir: string;
   // test hooks for the lifecycle commands' injected deps (production
-  // defaults: fetch / the node:https DoH probe / timers setTimeout)
+  // defaults: fetch / the node:http2 DoH probe / timers setTimeout)
   dohProbe?: (sni: string) => Promise<number>;
   // test hook: updateDynHost's OVH fetcher (production default fetch —
   // same pattern as updateFetch)

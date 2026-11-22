@@ -61,7 +61,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 
 ### 3.2. dnsdist (Filter, Limiter & Router — stage C1)
 - **Runtime**: Dedicated user `_dnsdist`. Blocked by ufw `owner-match` from initiating outbound WAN traffic.
-- **Listeners**: DoH `0.0.0.0:8443` (`addDOHLocal` — TLS on the synced wildcard cert `/etc/dnsdist/tls/wildcard.{crt,key}`, `/dns-query` path only, `enableProxyProtocol=false` because `127.0.0.1` is a PROXY source for DoT and direct clients send no PROXY payload); DoT `127.0.0.1:8853` (`addTLSLocal`, PROXY v2 outside TLS — Caddy injects it); plain DNS `127.0.0.1:53`/`192.168.0.99:53`/`10.233.34.1:53` (`enableProxyProtocol=false`). DoH has no HTTP/3 — TCP + h2/h1 only.
+- **Listeners**: DoH `0.0.0.0:8443` (`addDOHLocal` — TLS on the synced wildcard cert `/etc/dnsdist/tls/wildcard.{crt,key}`, `/dns-query` path only, `enableProxyProtocol=false` because `127.0.0.1` is a PROXY source for DoT and direct clients send no PROXY payload); DoT `127.0.0.1:8853` (`addTLSLocal`, PROXY v2 outside TLS — Caddy injects it); plain DNS `127.0.0.1:53`/`192.168.0.99:53`/`10.233.34.1:53` (`enableProxyProtocol=false`). DoH has no HTTP/3 — TCP + h2 only (dnsdist 2.1's nghttp2 backend answers HTTP/1.1 with 505).
 - **Dynamic Config**: Three `newCDBKVStore`s on `/var/lib/nxd/bundle/current/{blocklist,users,config}.cdb` with `refreshDelay 0` — `maintenance()` polls `current/MANIFEST` once a second, `reload()`s all three on a version change and reports the loaded version to `/run/dnsdist/bundle.version` for `check`'s `Bundle` row.
 - **Upstream**: unbound `127.0.0.1:5335` only — no ECS injection anywhere (the profile is decided inside dnsdist since C1).
 - **Pipeline Logic** (the rule chain in order):

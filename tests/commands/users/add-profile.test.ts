@@ -39,7 +39,7 @@ import {
 } from '../../helpers.ts';
 
 // lifecycle deps on the ctx hooks (production defaults are fetch /
-// node:https / timers setTimeout — tests never reach them)
+// node:http2 / timers setTimeout — tests never reach them)
 const lifeCtx = (ctx: ServerContext) => {
   ctx.dohProbe = doh200;
   ctx.sleep = noSleep;

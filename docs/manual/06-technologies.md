@@ -313,9 +313,9 @@ Tilakoodeja, jotka näkyvät `details`-näkymässä (Caddyn pääsyloki — vain
 | 499 | asiakas sulki yhteyden ennen vastausta | selain luopui pyynnöstä |
 | 0 | yhteys katkaistiin ennen pyyntöä | Caddy hylkäsi tuntemattoman liikenteen (skannerit) |
 
-**HTTP/1.1** käsittelee yhdessä yhteydessä yhden pyynnön kerrallaan. **HTTP/2** kuljettaa monta pyyntöä rinnakkain samassa yhteydessä (*multiplexing*), joten puhelin voi lähettää sivun latautuessa kymmeniä DNS-kyselyjä yhtä aikaa avaamatta uusia yhteyksiä. DoH:ssä dnsdist kuuntelee salattua yhteyttä suoraan ja puhuu HTTP/2:ta ja HTTP/1.1:ä — Caddy ei enää välitä DoH-pyyntöjä, joten h2c:tä ei ole.
+**HTTP/1.1** käsittelee yhdessä yhteydessä yhden pyynnön kerrallaan. **HTTP/2** kuljettaa monta pyyntöä rinnakkain samassa yhteydessä (*multiplexing*), joten puhelin voi lähettää sivun latautuessa kymmeniä DNS-kyselyjä yhtä aikaa avaamatta uusia yhteyksiä. DoH:ssä dnsdist kuuntelee salattua yhteyttä suoraan ja puhuu vain HTTP/2:ta — Caddy ei enää välitä DoH-pyyntöjä, joten h2c:tä ei ole.
 
-**HTTP/3** käyttää UDP:n päällä kulkevaa QUIC-protokollaa: kättely on nopeampi, ja yhteys säilyy, kun puhelin vaihtaa wifistä mobiiliverkkoon. Caddy tarjoaa HTTP/3:a UDP 443:ssa vain webille (julkinen sivu ja profiilien lataus) ja kertoo siitä jokaisessa HTTPS-vastauksessa otsakkeella `alt-svc: h3=":443"`. Selain kokeilee HTTP/3:a seuraavalla kerralla ja palaa HTTP/2:een, jos UDP ei pääse läpi. DoH:ssa HTTP/3 ei ole käytössä: DoH on TCP + HTTP/2/HTTP/1.1 dnsdistissä.
+**HTTP/3** käyttää UDP:n päällä kulkevaa QUIC-protokollaa: kättely on nopeampi, ja yhteys säilyy, kun puhelin vaihtaa wifistä mobiiliverkkoon. Caddy tarjoaa HTTP/3:a UDP 443:ssa vain webille (julkinen sivu ja profiilien lataus) ja kertoo siitä jokaisessa HTTPS-vastauksessa otsakkeella `alt-svc: h3=":443"`. Selain kokeilee HTTP/3:a seuraavalla kerralla ja palaa HTTP/2:een, jos UDP ei pääse läpi. DoH:ssa HTTP/3 ei ole käytössä: DoH on TCP + HTTP/2 dnsdistissä.
 
 ## DoH ja DoT
 

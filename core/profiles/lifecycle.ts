@@ -11,12 +11,12 @@ import type { DatabaseSync } from 'node:sqlite';
 
 import { randomBytes } from 'node:crypto';
 import { rmSync } from 'node:fs';
-import { request } from 'node:https';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import type { ServerContext } from '../runtime/context.ts';
 
+import { dohHttpStatus } from '../checks/probes.ts';
 import { statsDrop } from '../dnsdist/stats.ts';
 import { DOH_HTTPS_PORT, DOH_PATH, dohUrl } from '../pure/doh.ts';
 import { bashTestInt, validName, validUserId } from '../pure/validate.ts';
@@ -43,7 +43,7 @@ import { ownStoreDrop } from '../users/own-domains.ts';
 import { resolveStoreUser, resolveUser } from '../users/users.ts';
 import { updateProfile } from './mobileconfig.ts';
 
-// curl's exit codes for the transport failures node:https can hit
+// curl's exit codes for the transport failures the DoH probe can hit
 // (add-profile.sh:69-70 ran `curl -s -o /dev/null -w %{http_code}`; a
 // non-zero curl exit triggers the ERR trap like any other failure).
 const CURL_CODES: Partial<Record<string, number>> = {
@@ -69,50 +69,38 @@ const curlCode = (err: NodeJS.ErrnoException): number => {
 
 // add-profile.sh:69-70 — the DoH probe through dnsdist's own TLS
 // endpoint (127.0.0.1:8443 since roadmap 4f): TCP to loopback, SNI and
-// Host header for the profile's DoT name — the credential. Resolves
-// the HTTP status; rejects with a curl-mapped code on transport
-// failure. The argv embedded in the ExecError carries the secret SNI —
-// callers inside the restore region wrap it.
-const dohProbeHttps = (sni: string): Promise<number> =>
-  new Promise((resolve, reject) => {
-    const fail = (err: NodeJS.ErrnoException) => {
-      reject(
-        new ExecError({
-          argv: [
-            'curl',
-            '-s',
-            '-o',
-            '/dev/null',
-            '-w',
-            '%{http_code}',
-            '--resolve',
-            `${sni}:${DOH_HTTPS_PORT}:127.0.0.1`,
-            `${dohUrl(sni)}?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE`,
-          ],
-          code: curlCode(err),
-          signal: null,
-        }),
-      );
-    };
-    const req = request(
-      {
-        headers: { Host: sni },
-        hostname: '127.0.0.1',
-        path: `${DOH_PATH}?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE`,
-        port: DOH_HTTPS_PORT,
-        servername: sni,
-      },
-      (res) => {
-        res.resume();
-        res.on('end', () => {
-          resolve(res.statusCode ?? 0);
-        });
-        res.on('error', fail);
-      },
-    );
-    req.on('error', fail);
-    req.end();
-  });
+// :authority for the profile's DoT name — the credential. dnsdist's
+// DoH is HTTP/2-only (nghttp2 since 2.1 — h1 gets 505), so this goes
+// through the shared node:http2 helper. Resolves the HTTP status;
+// rejects with a curl-mapped code on transport failure. The argv
+// embedded in the ExecError carries the secret SNI — callers inside
+// the restore region wrap it.
+const dohProbeHttps = async (sni: string): Promise<number> => {
+  try {
+    return await dohHttpStatus({
+      path: `${DOH_PATH}?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE`,
+      sni,
+      timeoutMs: 10000,
+    });
+  } catch (err) {
+    throw new ExecError({
+      argv: [
+        'curl',
+        '--http2',
+        '-s',
+        '-o',
+        '/dev/null',
+        '-w',
+        '%{http_code}',
+        '--resolve',
+        `${sni}:${DOH_HTTPS_PORT}:127.0.0.1`,
+        `${dohUrl(sni)}?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE`,
+      ],
+      code: curlCode(err as NodeJS.ErrnoException),
+      signal: null,
+    });
+  }
+};
 
 export interface AddedProfile {
   acct: string;

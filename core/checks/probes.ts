@@ -2,18 +2,20 @@
 // lib/check-extra.inc:1-41): the network probes and small file probes the
 // health report runs, shared by check-all.ts (all of them) and
 // check-details.ts (the caddy log window). The `curl --resolve` DoH probe
-// becomes node:https and the `openssl s_client | od` DoT wire probe
+// becomes node:http2 (dnsdist's DoH is h2-only since 2.1) and the
+// `openssl s_client | od` DoT wire probe
 // node:tls — the wrappers have no "hold stdin open, read later" form;
 // both are injectable for tests. Everything else stays spawn/file reads.
 import { X509Certificate } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { request as httpsRequest } from 'node:https';
+import { connect as http2Connect } from 'node:http2';
 import { join } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';
 import { gunzipSync } from 'node:zlib';
 
 import type { ServerContext } from '../runtime/context.ts';
 
+import { DOH_HTTPS_PORT, DOH_PATH } from '../pure/doh.ts';
 import { awkNum, cmpStr } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { sedValues } from '../runtime/config.ts';
@@ -27,9 +29,9 @@ import { readIfExists } from '../runtime/fsx.ts';
 const DOH_QUERY = 'AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE';
 
 // Minimal https surface — tests inject a fake; the real one wraps
-// node:https like curl --resolve <sni>:8443:127.0.0.1 (TCP to loopback,
-// SNI and Host header for the profile's DoT name — the credential
-// since roadmap 4f moved DoH termination into dnsdist).
+// node:http2 like curl --http2 --resolve <sni>:8443:127.0.0.1 (TCP to
+// loopback, SNI and :authority for the profile's DoT name — the
+// credential since roadmap 4f moved DoH termination into dnsdist).
 export interface DohRequest {
   (opts: {
     path: string;
@@ -38,27 +40,87 @@ export interface DohRequest {
   }): Promise<{ statusCode: number }>;
 }
 
-const nodeDohRequest: DohRequest = (opts) => {
+// dnsdist's DoH is HTTP/2-only — the nghttp2 backend answers HTTP/1.1
+// with 505 — so the probe negotiates h2 via ALPN on a TLS socket to
+// loopback while the profile's SNI stays the servername/authority
+// (the credential). timeoutMs <= 0 means no timer.
+export const dohHttpStatus = (opts: {
+  path: string;
+  sni: string;
+  timeoutMs: number;
+}): Promise<number> => {
   return new Promise((resolve, reject) => {
-    const req = httpsRequest(
-      {
-        headers: { Host: opts.sni },
-        host: '127.0.0.1',
-        path: opts.path,
-        port: 8443,
-        servername: opts.sni,
+    const client = http2Connect(`https://127.0.0.1:${DOH_HTTPS_PORT}`, {
+      createConnection: () => {
+        const sock = tlsConnect({
+          ALPNProtocols: ['h2'],
+          host: '127.0.0.1',
+          port: DOH_HTTPS_PORT,
+          servername: opts.sni,
+        });
+        sock.on('error', (err) => {
+          done(() => {
+            reject(err);
+          });
+        });
+        return sock;
       },
-      (res) => {
-        res.resume(); // drain so the socket frees
-        resolve({ statusCode: res.statusCode ?? 0 });
-      },
-    );
-    req.setTimeout(opts.timeoutMs, () => {
-      req.destroy(new Error('timeout'));
     });
-    req.on('error', reject);
+    let settled = false;
+    let timer: NodeJS.Timeout | null = null;
+    const done = (fn: () => void): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
+      client.close();
+      fn();
+    };
+    if (opts.timeoutMs > 0) {
+      timer = setTimeout(() => {
+        done(() => {
+          reject(new Error('timeout'));
+        });
+      }, opts.timeoutMs);
+    }
+    client.on('error', (err) => {
+      done(() => {
+        reject(err);
+      });
+    });
+    const req = client.request({
+      ':authority': opts.sni,
+      ':method': 'GET',
+      ':path': opts.path,
+    });
+    req.on('response', (headers) => {
+      const status = headers[':status'] ?? 0;
+      req.resume(); // drain so the stream ends
+      req.on('end', () => {
+        done(() => {
+          resolve(status);
+        });
+      });
+      req.on('error', (err) => {
+        done(() => {
+          reject(err);
+        });
+      });
+    });
+    req.on('error', (err) => {
+      done(() => {
+        reject(err);
+      });
+    });
     req.end();
   });
+};
+
+const nodeDohRequest: DohRequest = async (opts) => {
+  return { statusCode: await dohHttpStatus(opts) };
 };
 
 // check-extra.inc:3-4 — curl -m 5 -w %{http_code}; any failure is '000'.
@@ -69,7 +131,7 @@ export const dohProbe = async (opts: {
   const get = opts.get ?? nodeDohRequest;
   try {
     const res = await get({
-      path: `/dns-query?dns=${DOH_QUERY}`,
+      path: `${DOH_PATH}?dns=${DOH_QUERY}`,
       sni: opts.sni,
       timeoutMs: 5000,
     });

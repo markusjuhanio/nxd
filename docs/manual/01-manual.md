@@ -62,7 +62,7 @@ lopullisesti C2-vaiheessa.
 
 - Ajetaan käyttäjänä `_dnsdist`. ufw estää sitä ottamasta yhteyksiä koneen ulkopuolelle (owner-sääntö).
 - Lukee versioidun CDB-paketin kansiosta `/var/lib/nxd/bundle/current/` (`blocklist.cdb`, `users.cdb`, `config.cdb`). Kun paketin versio vaihtuu, dnsdist lataa sen noin sekunnin sisällä ilman uudelleenkäynnistystä; ladattu versio kirjataan tiedostoon `/run/dnsdist/bundle.version`, jonka `check` vertaa levyn versioon (`Bundle`-rivi).
-- DoH-kuuntelija (`0.0.0.0:8443`) purkaa TLS:n wildcard-varmenteella (`/etc/dnsdist/tls/wildcard.{crt,key}` — `sync-dnsdist-cert` kopioi sen Caddyn varmenteesta) ja hyväksyy vain polun `/dns-query`; protokollat HTTP/2 ja HTTP/1.1 — HTTP/3 ei ole käytössä.
+- DoH-kuuntelija (`0.0.0.0:8443`) purkaa TLS:n wildcard-varmenteella (`/etc/dnsdist/tls/wildcard.{crt,key}` — `sync-dnsdist-cert` kopioi sen Caddyn varmenteesta) ja hyväksyy vain polun `/dns-query`; protokolla vain HTTP/2 (HTTP/1.1 saa 505-vastauksen) — HTTP/3 ei ole käytössä.
 - Kyselyn käsittely:
   1. Lukee kysyjän IP-osoitteen — DoH:ssa ja pelkässä DNS:ssä suoraan yhteydestä, DoT:ssä Caddyn PROXY v2 -otsakkeesta — ja tarkistaa IP-rajan.
   2. Tunnistaa profiilin TLS-SNI-nimestä — sama nimi on tunniste sekä DoH:lle että DoT:lle — tai — pelkässä DNS:ssä — lähdeosoitteesta (`BINDS`-taulu: kotiverkko ja VPN → pääprofiili, tv-boksin `192.168.0.159/32` → oma profiili). Avain (pienillä kirjaimilla) löytyy `users.cdb`:stä.
