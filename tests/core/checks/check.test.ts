@@ -97,7 +97,7 @@ void test('getCheck lists fetch status → CheckData.lists + lists warn', async 
   assert.deepEqual(d.lists, {
     ageSec: null,
     bad: 0,
-    domains: 0,
+    domains: null,
     failed: 0,
     ok: 0,
     stale: 0,

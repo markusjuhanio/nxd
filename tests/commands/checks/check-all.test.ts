@@ -17,12 +17,14 @@ import {
 } from '../../../core/store/db.ts';
 import {
   bin,
+  blkEntry,
   errText,
   FIXTURE_NOW,
   fixtureCtx,
   makeIo,
   makeRunner,
   outText,
+  seedBundle,
 } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
@@ -167,8 +169,9 @@ void test('check-all Bundle row match, drift and none', async () => {
 });
 
 // roadmap 2b C2-3 — the `Lists` row comes wholly from the lists table:
-// `<h>h ago|unknown · <m>M domains · fetch ok/total` plus failed/stale
-// counters; an empty table shows unknown age and 0/0
+// `<h>h ago|unknown · fetch ok/total` plus failed/stale counters; the
+// `<m>M domains` segment shows only with a live blocklist.cdb (unique
+// records); an empty table shows unknown age and 0/0
 void test('check-all Lists row from the lists table', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
@@ -182,8 +185,9 @@ void test('check-all Lists row from the lists table', async () => {
   const { io, out } = makeIo();
   await runMain(main, ctx, [], io);
   const text = outText(out);
-  assert.match(text, /^ +Lists +· unknown · 0\.0M domains · fetch 0\/0$/m);
-  // two fresh ok rows → age + domains + fetch 2/2, no counters
+  assert.match(text, /^ +Lists +· unknown · fetch 0\/0$/m);
+  // two fresh ok rows → age + fetch 2/2, no counters; no bundle yet,
+  // so no `M domains` segment
   const db = openStore(ctx.dataDb);
   const nowSec = Math.floor(NOW / 1000);
   try {
@@ -203,8 +207,18 @@ void test('check-all Lists row from the lists table', async () => {
   }
   const second = makeIo();
   await runMain(main, ctx, [], second.io);
+  assert.match(outText(second.out), /^ +Lists +· 5h ago · fetch 2\/2$/m);
+  // a live blocklist.cdb → its unique record count joins the row
+  seedBundle(ctx, {
+    blocklist: [
+      blkEntry('ads.example.com', 1),
+      blkEntry('track.example.net', 1),
+    ],
+  });
+  const seeded = makeIo();
+  await runMain(main, ctx, [], seeded.io);
   assert.match(
-    outText(second.out),
+    outText(seeded.out),
     /^ +Lists +· 5h ago · 0\.0M domains · fetch 2\/2$/m,
   );
   // one failed + one stale → the counters append

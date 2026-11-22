@@ -59,8 +59,5 @@ void test('check-details Lists row from the lists table', async () => {
   ctx.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
-  assert.match(
-    outText(out),
-    /^ +Lists · unknown · 0\.0M domains · fetch 0\/0$/m,
-  );
+  assert.match(outText(out), /^ +Lists · unknown · fetch 0\/0$/m);
 });

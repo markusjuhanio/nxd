@@ -5,12 +5,17 @@
 // generator produces).
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { cdbLookup, cdbRecords, openCdb } from '../../../core/cdb/read.ts';
+import {
+  cdbLookup,
+  cdbRecordCount,
+  cdbRecords,
+  openCdb,
+} from '../../../core/cdb/read.ts';
 import {
   buildCdb,
   type CdbEntry,
@@ -59,6 +64,31 @@ void test('writeCdbStream output is byte-identical to buildCdb', () => {
     const cdb = openCdb(readFileSync(path));
     assert.equal(cdbLookup(cdb, entries[2999].key)?.toString(), 'val-2999');
     assert.equal(cdbLookup(cdb, Buffer.from('absent')), null);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+void test('cdbRecordCount counts records from the header alone', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nxd-cdbtest-'));
+  try {
+    const path = join(dir, 't.cdb');
+    writeCdbStream(path, ENTRIES);
+    assert.equal(cdbRecordCount(path), ENTRIES.length);
+    // an empty cdb: every table is a len-1 empty slot → still 0
+    const empty = join(dir, 'empty.cdb');
+    writeCdbStream(empty, []);
+    assert.equal(cdbRecordCount(empty), 0);
+    // missing / short / corrupt header → null, never a throw
+    assert.equal(cdbRecordCount(join(dir, 'nope.cdb')), null);
+    const short = join(dir, 'short.cdb');
+    writeFileSync(short, Buffer.alloc(100));
+    assert.equal(cdbRecordCount(short), null);
+    const bad = join(dir, 'bad.cdb');
+    const img = Buffer.from(buildCdb(ENTRIES));
+    img.writeUInt32LE(0, 0); // table 0 position into the header
+    writeFileSync(bad, img);
+    assert.equal(cdbRecordCount(bad), null);
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }

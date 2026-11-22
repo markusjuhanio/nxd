@@ -3,6 +3,8 @@
 // one key like tinycdb does, cdbRecords walks the record area. Used to
 // verify a bundle version before it goes live and by the tests; the
 // dnsdist reader stays tinycdb — this side never needs to be fast.
+import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
+
 import { NxdError } from '../runtime/errors.ts';
 import { hashKey } from './write.ts';
 
@@ -106,4 +108,56 @@ export const cdbRecords = function* cdbRecords(
     n++;
   }
   return n;
+};
+
+// Record count from the 2048-byte header alone — our writer sizes
+// every table to len = max(1, records*2) (write.ts
+// SLOTS_PER_RECORD/MIN_TABLE_SLOTS), so Σ(len >> 1) is the count; a
+// len-1 table is an empty one and shifts to 0. One header read instead
+// of opening a ~150 MB blocklist.cdb — the check `Lists` row's
+// domains figure. Table pointers get openCdb's bounds checks against
+// the file size; null on missing/unreadable/short/invalid like
+// readIfExists's tolerant read.
+export const cdbRecordCount = (path: string): number | null => {
+  let fd: number;
+  try {
+    fd = openSync(path, 'r');
+  } catch {
+    return null;
+  }
+  try {
+    const size = fstatSync(fd).size;
+    if (size < HEADER_SIZE) {
+      return null;
+    }
+    const head = Buffer.allocUnsafe(HEADER_SIZE);
+    if (readSync(fd, head, 0, HEADER_SIZE, 0) !== HEADER_SIZE) {
+      return null;
+    }
+    let records = 0;
+    for (let t = 0; t < TABLES; t++) {
+      const pos = head.readUInt32LE(t * 8);
+      const len = head.readUInt32LE(t * 8 + 4);
+      if (len === 0) {
+        continue;
+      }
+      if (
+        pos < HEADER_SIZE ||
+        pos > size ||
+        len > Math.floor((size - pos) / 8)
+      ) {
+        return null;
+      }
+      records += len >>> 1;
+    }
+    return records;
+  } catch {
+    return null;
+  } finally {
+    try {
+      closeSync(fd);
+    } catch {
+      /* already closed */
+    }
+  }
 };
