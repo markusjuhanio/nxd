@@ -14,7 +14,7 @@ Merkkejä: `check` hälyttää `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-yrityksistä, `
 
 Jos selitys löytyy, kirjaa se työlokiin ja hyväksy muutos vasta sitten. Jos ei löydy, toimi kuin murto olisi tapahtunut.
 
-**2. Katkaise pääsy ulkoa, mutta jätä kotiverkko auki.** Poista reitittimestä porttiohjaukset miniin (80, 443, 853, 8443, 51820) tai irrota reitittimen WAN-kaapeli. Kone jää kotiverkkoon, jotta todisteet saa talteen SSH:lla. Palvelu on nyt poikki kaikilta ulkoa tulevilta käyttäjiltä.
+**2. Katkaise pääsy ulkoa, mutta jätä kotiverkko auki.** Poista reitittimestä porttiohjaukset miniin (80, 443, 853, 51820) tai irrota reitittimen WAN-kaapeli. Kone jää kotiverkkoon, jotta todisteet saa talteen SSH:lla. Palvelu on nyt poikki kaikilta ulkoa tulevilta käyttäjiltä.
 
 **3. Ota todisteet talteen ennen kuin muutat mitään.** Käytä Macilla olevaa kopiota skriptistä `commands/system/collect-evidence.mts`, ei palvelimen omaa kopiota, koska murtautuja on voinut muuttaa sitä (ajetaan Macilla, repon kansiossa):
 

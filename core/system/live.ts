@@ -129,7 +129,7 @@ export const liveEvents = async (
       }
     }
     const dp = Number(dpt);
-    if ((dp === 80 || dp === 443 || dp === 853 || dp === 8443) && !syn) {
+    if ((dp === 80 || dp === 443 || dp === 853) && !syn) {
       return;
     }
     const t = /^[0-9.]+$/.test(src) ? await tagger.tag(src) : '-';

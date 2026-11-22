@@ -21,8 +21,8 @@ COMMIT
 :ufw-not-local - [0:0]
 # End required lines
 # Public ports: limit connections per source IP (LAN excluded)
--A ufw-before-input -p tcp -m multiport --dports 80,443,853,8443 ! -s 192.168.0.0/24 -m connlimit --connlimit-above 200 --connlimit-mask 32 -j DROP
--A ufw-before-input -p tcp --syn -m multiport --dports 443,853,8443 ! -s 192.168.0.0/24 -m hashlimit --hashlimit-name newconn4 --hashlimit-mode srcip --hashlimit-above 120/minute --hashlimit-burst 200 -j DROP
+-A ufw-before-input -p tcp -m multiport --dports 80,443,853 ! -s 192.168.0.0/24 -m connlimit --connlimit-above 200 --connlimit-mask 32 -j DROP
+-A ufw-before-input -p tcp --syn -m multiport --dports 443,853 ! -s 192.168.0.0/24 -m hashlimit --hashlimit-name newconn4 --hashlimit-mode srcip --hashlimit-above 120/minute --hashlimit-burst 200 -j DROP
 # HTTP/3 (QUIC, UDP 443): the same limits, a new connection = new conntrack flow
 -A ufw-before-input -p udp --dport 443 ! -s 192.168.0.0/24 -m connlimit --connlimit-above 200 --connlimit-mask 32 -j DROP
 -A ufw-before-input -p udp --dport 443 -m conntrack --ctstate NEW ! -s 192.168.0.0/24 -m hashlimit --hashlimit-name newquic4 --hashlimit-mode srcip --hashlimit-above 120/minute --hashlimit-burst 200 -j DROP
@@ -40,7 +40,7 @@ COMMIT
 # TCP keepalives and replies conntrack lost fall to INVALID and would
 # hit the owner blocks below; the ! --syn / ctstate guards keep a bound
 # service port from opening a quiet new connection
--A ufw-before-output -p tcp ! --syn -m multiport --sports 53,80,443,853,8443 -j ACCEPT
+-A ufw-before-output -p tcp ! --syn -m multiport --sports 53,80,443,853 -j ACCEPT
 -A ufw-before-output -p udp -m conntrack --ctstate ESTABLISHED,INVALID -m multiport --sports 53,443 -j ACCEPT
 # the DNS4EU fallback resolver is dnsdist's only WAN egress (roadmap
 # 4c) — everything else stays logged+rejected below

@@ -42,8 +42,9 @@ export interface DohRequest {
 
 // dnsdist's DoH is HTTP/2-only — the nghttp2 backend answers HTTP/1.1
 // with 505 — so the probe negotiates h2 via ALPN on a TLS socket to
-// loopback :443 (Caddy's wildcard DoH route → dnsdist) while the
-// profile's SNI stays the servername/authority (the credential).
+// loopback :443 (Caddy's wildcard DoH route → h2c to dnsdist :8053)
+// while the profile's SNI stays the servername/authority (the
+// credential — Caddy copies it into the x-nxd-sni header for dnsdist).
 // timeoutMs <= 0 means no timer.
 export const dohHttpStatus = (opts: {
   path: string;
@@ -493,7 +494,7 @@ export const caddyEntry = (line: string): CaddyEntry => {
 
 // check-extra.inc:39 — the allowlist verbatim.
 const EXPECTED =
-  ' tcp/22 tcp/53 tcp/80 tcp/443 tcp/853 tcp/5335 tcp/8080 tcp/8443 tcp/5399 tcp/8853 udp/53 udp/5399 udp/67 udp/123 udp/443 udp/5335 udp/5353 udp/51820 ';
+  ' tcp/22 tcp/53 tcp/80 tcp/443 tcp/853 tcp/5335 tcp/8053 tcp/8080 tcp/5399 tcp/8853 udp/53 udp/5399 udp/67 udp/123 udp/443 udp/5335 udp/5353 udp/51820 ';
 
 // ss -tulnH | awk '{n=split($5,a,":"); p=a[n]; if (p+0<32768) print $1"/"p}'
 // | sort -u | filter EXPECTED → the UNEXPECTED value verbatim ("k " per

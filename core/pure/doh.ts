@@ -1,7 +1,8 @@
 // core/pure/doh.ts — the DoH endpoint shape: the public URL is
 // https://<sni>/dns-query on :443. Caddy terminates TLS there — Apple
-// clients ignore any port in ServerURL — and proxies h2 to dnsdist's
-// own listener; the profile SNI stays the credential on both paths.
+// clients ignore any port in ServerURL — and proxies pooled h2c to
+// dnsdist's loopback :8053 listener; the profile SNI stays the
+// credential, passed to dnsdist in the x-nxd-sni request header.
 // Pure: no node: imports.
 export const DOH_PATH = '/dns-query';
 

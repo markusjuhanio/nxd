@@ -29,8 +29,8 @@ const KERNEL_LINES = [
   'Nov 16 12:34:59 mini kernel: [DNSDIST-OUT] SRC=10.0.0.1 DST=9.9.9.9 DPT=53',
   // OUT: caddy-blocked outbound connection
   'Nov 16 12:35:03 mini kernel: [CADDY-OUT] SRC=10.0.0.1 DST=198.51.100.9 DPT=80',
-  // FW drop on the DoH port — filtered like 80/443/853 (roadmap 4f)
-  'Nov 16 12:35:05 mini kernel: [UFW BLOCK] IN=eth0 OUT= SRC=8.8.4.4 DST=198.51.100.1 PROTO=TCP DPT=8443',
+  // FW drop on a service port — filtered like 80/853 (non-SYN reply noise)
+  'Nov 16 12:35:05 mini kernel: [UFW BLOCK] IN=eth0 OUT= SRC=8.8.4.4 DST=198.51.100.1 PROTO=TCP DPT=443',
 ].join('\n');
 
 const SSH_LINES = [
@@ -112,6 +112,6 @@ void test('liveEvents emits the stream lines', async () => {
       `missing emitted line: ${JSON.stringify(line)}\ngot: ${JSON.stringify(lines)}`,
     );
   }
-  // the DPT=8443 non-SYN drop is filtered like the other service ports
+  // the DPT=443 non-SYN drop is filtered like the other service ports
   assert.ok(!lines.some((l) => l.includes('8.8.4.4')));
 });

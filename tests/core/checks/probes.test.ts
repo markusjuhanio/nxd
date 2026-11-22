@@ -244,13 +244,13 @@ void test('listeningPorts EXPECTED allowlist', async () => {
     [bin.ss]: () => ({
       stdout:
         'tcp   LISTEN 0 4096 0.0.0.0:22    0.0.0.0:*\n' + // expected
-        'tcp   LISTEN 0 4096 0.0.0.0:8443  0.0.0.0:*\n' + // expected (DoH)
-        'tcp   LISTEN 0 4096 0.0.0.0:8053  0.0.0.0:*\n' + // unexpected (old DoH)
+        'tcp   LISTEN 0 4096 127.0.0.1:8053 0.0.0.0:*\n' + // expected (DoH h2c)
+        'tcp   LISTEN 0 4096 0.0.0.0:8443  0.0.0.0:*\n' + // unexpected (retired DoH)
         'tcp   LISTEN 0 4096 0.0.0.0:9999  0.0.0.0:*\n' + // unexpected
         'udp   UNCONN 0 0    *:53         *:*\n' + // expected
         'udp   UNCONN 0 0    *:99999      *:*\n', // >=32768 → skipped
     }),
   });
   ctx.runner = runner;
-  assert.equal(await listeningPorts(ctx), 'tcp/8053 tcp/9999 ');
+  assert.equal(await listeningPorts(ctx), 'tcp/8443 tcp/9999 ');
 });

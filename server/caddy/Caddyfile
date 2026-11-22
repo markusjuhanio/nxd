@@ -64,8 +64,10 @@
     }
     # DoH rides :443 only because Apple clients ignore the :8443 in
     # ServerURL (verified iOS+macOS) — dnsdist stays the DNS engine via
-    # an h2 upstream; the client SNI passes through as tls_server_name
-    # and stays the credential. Direct :8443 clients bypass this hop.
+    # a loopback h2c upstream; the credential is the client SNI, passed
+    # per request in the x-nxd-sni header so one pooled conn serves
+    # every profile (a per-conn credential like the old tls_server_name
+    # forced a fresh TLS dial per query — measured ~100 ms on mini).
     @doh path /dns-query
     handle @doh {
         @dohother not method GET POST
@@ -73,14 +75,10 @@
         request_body {
             max_size 64KB
         }
-        reverse_proxy https://127.0.0.1:8443 {
+        reverse_proxy 127.0.0.1:8053 {
+            header_up X-NXD-SNI {http.request.tls.server_name}
             transport http {
-                versions 2
-                tls_server_name {http.request.tls.server_name}
-                # h2 conns pool by host:port only — the dial-time SNI
-                # would stick to every later request; no keepalive =
-                # fresh dial (fresh credential) per request
-                keepalive off
+                versions h2c
             }
         }
     }

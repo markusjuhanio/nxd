@@ -1,15 +1,39 @@
-## [2026-11-22 22:08] [nxd] [main] DoH upstream: pooled h2c, drop public :8443
+## [2026-11-22 22:40] [nxd] [main] DoH upstream: pooled h2c, drop public :8443
 
-**Objective & Rationale**: `keepalive off` on the Caddy→dnsdist DoH hop costs ~100 ms/query (owner measured `:443` 102–115 ms vs `:8443` 3–4 ms); owner decided to retire `:8443` entirely.
+**Objective & Rationale**: `keepalive off` on the Caddy→dnsdist DoH hop costs ~100 ms/query (owner measured `:443` 102–115 ms vs `:8443` 3–4 ms); owner decided to retire `:8443` entirely (no client uses it).
 
-**Plan**: `.agents/plans/2026-11-22-doh-upstream-h2c.md` — approved, not started (Size: small).
+**Plan**: `.agents/plans/2026-11-22-doh-upstream-h2c.md` — approved.
+
+**Implementation Plan Summary**:
+- Caddy's `*.{$DOMAIN}` `/dns-query` route proxies pooled h2c to `127.0.0.1:8053` and copies the client SNI into `x-nxd-sni` (`header_up`); dnsdist reads `x-nxd-sni` for DoH (proto 5), TLS SNI stays DoT (proto 4) — the proven pre-4f shape.
+- Public `:8443` removed: `addDOHLocal` rebinds loopback with `nil` cert + `keepIncomingHeaders`; `8443` dropped from ufw v4/v6 port lists, `EXPECTED` listeners, port filters and all docs.
+
+**Walkthrough Summary**:
+- FFI header read verified against `git show 9a17df8~1` (identical `dnsdist_ffi_dnsquestion_get_http_headers` loop, `X-Orig-Path`→`x-nxd-sni`); `~` sentinel → REFUSED on missing credential; `header_up` replaces client-sent values so no spoofing.
+- Finnish manuals rewritten by a worker subagent (~40 stale `:8443`/`tls_server_name` mentions across 6 files); KI docs updated in place.
+- Change review ran 6 rounds — 9 low doc findings fixed (Finnish grammar, truncated excerpt, stale pipeline/monitoring text, missing port-table row); round 6 clean.
+
+**Evidence**:
+- Verified: local `npm run check` green (typecheck, eslint, prettier, 562/562 tests); FFI/call shapes identical to pre-4f production (`git show`); loopback egress passes `-o lo` before owner blocks — all file reads/command output this session.
+- Unverified: end-to-end DoH on mini after deploy (h2c hop, credential path, latency) — owner steps in the plan.
+
+**Execution Rules**: server deploy, `sudo deploy`/`file-check`/`ufw` are owner-run; router's WAN→8443 forward is owner cleanup.
 
 **Current Status / TODOs**:
-- [ ] implement + local checks
-- [ ] change review
+- [x] implement + local checks
+- [x] change review (6 rounds, round 6 no findings)
 - [ ] owner approval → commit + push
 - [ ] owner: deploy + plan test steps on mini
 
+**Blockers**: None
+
+**Files Modified**: `server/caddy/Caddyfile`, `server/dnsdist/dnsdist.conf`, `server/ufw/before{,6}.rules`, `core/pure/doh.ts`, `core/checks/{ports,probes}.ts`, `core/system/live.ts`, `tests/core/{checks/{ports,probes},system/live}.test.ts`, `README.md`, `docs/ki/**`, `docs/manual/01–06`
+**Plan**: `.agents/plans/2026-11-22-doh-upstream-h2c.md`
+**Git Context**: uncommitted on `main` (27 files)
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
 **Status**: In progress
 
 ## [2026-11-22 22:02] [nxd] [main] DoH USAGE row restored + caddy-out reply noise silenced

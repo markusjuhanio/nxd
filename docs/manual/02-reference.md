@@ -7,11 +7,10 @@ Dokumentissa ei ole salaisia arvoja (DoH/DoT-nimiä, latauslinkkejä, avaimia). 
 Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), `03-troubleshooting.md` (vianetsintä), `04-incident.md` (epäilty murto), `05-recovery.md` (varmuuskopiot ja siirto), `06-technologies.md` (tekniikat).
 ## Arkkitehtuuri
 
-Palvelu on ketju, jossa jokaisella osalla on yksi tehtävä: Caddy ja dnsdist ottavat yhteydet vastaan, dnsdist tunnistaa kysyjän ja suodattaa CDB-paketin perusteella, unbound hakee vastauksen internetistä. Pi-hole on poistettu (vaihe C2-3). Internetiin näkyvät Caddy, dnsdistin DoH-portti ja WireGuard.
+Palvelu on ketju, jossa jokaisella osalla on yksi tehtävä: Caddy ja dnsdist ottavat yhteydet vastaan, dnsdist tunnistaa kysyjän ja suodattaa CDB-paketin perusteella, unbound hakee vastauksen internetistä. Pi-hole on poistettu (vaihe C2-3). Internetiin näkyvät Caddy ja WireGuard.
 
 ```
-laite ─DoH :443 *.dns /dns-query─> Caddy ─h2──> dnsdist ─> unbound ─> juuripalvelimet
-laite ─DoH :8443 (TLS dnsdistissä, vain eksplisiittinen portti)─> dnsdist ─> unbound ─> juuripalvelimet
+laite ─DoH :443 *.dns /dns-query─> Caddy ─h2c+x-nxd-sni─> dnsdist :8053 ─> unbound ─> juuripalvelimet
 laite ─DoT :853─> Caddy ─> dnsdist ────────────> unbound ─> juuripalvelimet
 laite ─:53 (kotiverkko/VPN/loopback)───────────> dnsdist ─> unbound ─> …
 ```
@@ -20,16 +19,16 @@ DNS-kyselyn ketju · 6 kerrosta, 2 hylkäyskohtaa
 
 | Osa | Rooli |
 |---|---|
-| Caddy | TLS ja varmenteet webissä (:443), DoT-välitys SNI:n mukaan (:853 → dnsdist :8853), latauslinkit ja julkinen sivu, katkaisee muun, välittää DoT-asiakkaan IP:n (PROXY v2); profiilien DoH:n portiton osoite (`:443` `/dns-query`) välitetään dnsdistille h2:na; DoH:n TLS päättyy dnsdistiin |
-| dnsdist | DoH:n TLS-päätös julkisella :8443:ssa, DoT:n takapäässä :8853, tunnistaa profiilin DoH/DoT-SNI-nimestä tai lähdeosoitteesta (:53 BINDS), nopeusrajat, suodatuspäätös CDB-paketista (omat sallinnat > omat estot > luokat), SafeSearch kids-profiilille, CNAME-tarkistus vastauksessa, tuntematon → REFUSED |
+| Caddy | TLS ja varmenteet webissä (:443), DoT-välitys SNI:n mukaan (:853 → dnsdist :8853), latauslinkit ja julkinen sivu, katkaisee muun, välittää DoT-asiakkaan IP:n (PROXY v2); profiilien DoH:n portiton osoite (`:443` `/dns-query`) välitetään dnsdistille poolatulla h2c:llä :8053:een (asiakkaan SNI `x-nxd-sni`-otsakkeessa); DoH:n TLS päättyy Caddyyn |
+| dnsdist | DoH loopbackissa :8053 h2c:nä (yksi reitti: Caddyn :443 `/dns-query` -välitys; tunniste `x-nxd-sni`-otsakkeesta), DoT:n takapäässä :8853, tunnistaa profiilin DoH/DoT-tunnisteesta (`x-nxd-sni`-otsake / SNI) tai lähdeosoitteesta (:53 BINDS), nopeusrajat, suodatuspäätös CDB-paketista (omat sallinnat > omat estot > luokat), SafeSearch kids-profiilille, CNAME-tarkistus vastauksessa, tuntematon → REFUSED |
 | unbound | hakee vastaukset itse juuripalvelimista alkaen ja tarkistaa DNSSEC-allekirjoitukset |
 | WireGuard (PiVPN) | VPN ylläpitoon (SSH vain sen tai kotiverkon kautta) |
 | ufw | palomuuri: sallitut portit, yhteysrajat per IP, dnsdistin ja Caddyn lähtevän liikenteen rajoitus |
 | OVH | domain nxd.fi, DNS-vyöhyke ja DynHost (kodin vaihtuva IP) |
 
-**Portit internetiin:** TCP 80 (Caddy ohjaa HTTPS:ään), TCP 8443 (DoH — dnsdist purkaa TLS:n; vain, jos portti kirjoitetaan osoitteeseen), TCP 443 (profiilien lataus, julkinen sivu, ACME, DoH `/dns-query` wildcard-nimissä — profiiliasiakkaat yhdistävät tähän), UDP 443 (HTTP/3 vain webissä), TCP 853 (DoT — Caddy välittää dnsdistille) ja UDP 51820 (WireGuard). Reititin ohjaa nämä miniin; muut portit päättyvät reitittimeen. Palomuuri (ufw) päästää kotiverkosta (192.168.0.0/24) ja VPN-liitännästä (wg0) kaikki portit, joten SSH (22) toimii vain niistä eikä näy internetiin. Portti 53 on auki kotiverkon ja VPN:n liitännöissä (DNS laitteille) — dnsdist kuuntelee niissä C1-vaiheen jälkeen. UDP 67/68 ei enää tarvita minillä, koska reititin jakaa DHCP:n.
+**Portit internetiin:** TCP 80 (Caddy ohjaa HTTPS:ään), TCP 443 (profiilien lataus, julkinen sivu, ACME, DoH `/dns-query` wildcard-nimissä — profiiliasiakkaat yhdistävät tähän), UDP 443 (HTTP/3 vain webissä), TCP 853 (DoT — Caddy välittää dnsdistille) ja UDP 51820 (WireGuard). Reititin ohjaa nämä miniin; muut portit päättyvät reitittimeen. Palomuuri (ufw) päästää kotiverkosta (192.168.0.0/24) ja VPN-liitännästä (wg0) kaikki portit, joten SSH (22) toimii vain niistä eikä näy internetiin. Portti 53 on auki kotiverkon ja VPN:n liitännöissä (DNS laitteille) — dnsdist kuuntelee niissä C1-vaiheen jälkeen. UDP 67/68 ei enää tarvita minillä, koska reititin jakaa DHCP:n.
 
-**Sisäiset portit:** dnsdist 8853 (DoT, Caddyn takana) ja 53 (loopback) sekä unbound 5335. DoH-portti 8443 on julkinen, ei sisäinen.
+**Sisäiset portit:** dnsdist 8053 (DoH h2c, Caddyn takana), 8853 (DoT, Caddyn takana) ja 53 (loopback) sekä unbound 5335. dnsdistillä ei ole julkista porttia.
 
 **Laitteisto:** Samsung NF210 -kannettava, Debian 13 amd64 (BIOS legacy), Transcend SSD220S 120 GB, noin 2 GB muistia, kotiverkon osoite 192.168.0.99 (NetworkManager-profiili `wired`, staattinen IP, DNS 127.0.0.1). Reititin on taas kotiverkon DHCP-palvelin (C1:n jälkeen, koska pihole-FTL:n DHCP päättyi sen poistuessa); se jakaa DNS:ksi `192.168.0.99` ja varaus pitää minin osoitteen paikallaan. Journald on muistissa (enintään 1 vrk) ja tlp hoitaa virranhallinnan.
 
@@ -37,13 +36,13 @@ DNS-kyselyn ketju · 6 kerrosta, 2 hylkäyskohtaa
 
 Kysely hylätään mahdollisimman aikaisin: Caddy katkaisee kaiken muun web-liikenteen, ja dnsdist hylkää tuntemattomat profiilit ja rajojen ylitykset ennen kuin unbound tekee mitään.
 
-1. **Laite** kysyy salatusti: DoH (HTTPS, osoite `https://<nimi>/dns-query` — portiton, joten `:443`; vain, jos portti kirjoitetaan osoitteeseen, `:8443` menee suoraan dnsdistille) tai DoT (TLS, portti 853). Molemmissa tunniste on sama: palvelimen nimi `<16 hex>.dns.nxd.fi`.
+1. **Laite** kysyy salatusti: DoH (HTTPS, osoite `https://<nimi>/dns-query` — portiton, joten `:443`) tai DoT (TLS, portti 853). Molemmissa tunniste on sama: palvelimen nimi `<16 hex>.dns.nxd.fi`.
 
 1. **DNS ja reititin.** `dns.nxd.fi` osoittaa kodin julkiseen IP:hen (OVH DynHost). Reititin ohjaa portit miniin, ja ufw rajoittaa yhteyksien määrää per IP.
 
-1. **Caddy (DoT, web ja DoH).** DoH saapuu kahdelta reitiltä: profiiliasiakkailta portittomalla osoitteella `https://<nimi>/dns-query` porttiin 443, jossa Caddy purkaa TLS:n ja välittää `/dns-query`-pyynnöt dnsdistille h2:na osoitteeseen `127.0.0.1:8443` — asiakkaan SNI välittyy `tls_server_name`-asetuksella, joten tunniste ei muutu — ja vain, jos portti kirjoitetaan osoitteeseen, suoraan dnsdistille portissa 8443. DoT: Caddy ei pura salausta, vaan katsoo kättelyn SNI-nimen ja välittää yhteyden salattuna dnsdistille, jos nimi on muotoa `*.dns.nxd.fi`. DoT-yhteyden alkuun lisätään asiakkaan oikea IP (PROXY v2); DoH:ssä sitä ei ole — IP on suoralta `:8443`-yhteydestä tai, Caddy-välitteisenä, `127.0.0.1`:stä. Muu web-liikenne: julkinen sivu ja profiilien lataukset; kaikki muu katkaistaan vastaamatta.
+1. **Caddy (DoT, web ja DoH).** DoH saapuu yhtä reittiä: profiiliasiakkailta portittomalla osoitteella `https://<nimi>/dns-query` porttiin 443, jossa Caddy purkaa TLS:n ja välittää `/dns-query`-pyynnöt dnsdistille poolatulla h2c:llä `127.0.0.1:8053`:een — asiakkaan SNI välittyy pyyntökohtaisena `x-nxd-sni`-otsakkeena, joten tunniste ei muutu ja yksi poolattu yhteys palvelee kaikkia asiakkaita. DoT: Caddy ei pura salausta, vaan katsoo kättelyn SNI-nimen ja välittää yhteyden salattuna dnsdistille, jos nimi on muotoa `*.dns.nxd.fi`. DoT-yhteyden alkuun lisätään asiakkaan oikea IP (PROXY v2); DoH:ssä sitä ei ole — IP on `127.0.0.1`:stä. Muu web-liikenne: julkinen sivu ja profiilien lataukset; kaikki muu katkaistaan vastaamatta.
 
-1. **dnsdist** (DoH:ssä ja DoT:ssä purkaa ensin TLS:n) käy säännöt läpi järjestyksessä: IP-raja → profiilin tunnistus SNI:stä tai lähdeosoitteesta (BINDS) → suodatuspäätös CDB-paketista (omat sallinnat > omat estot > estoluokat) → kids-profiilille SafeSearch → käyttäjä- ja account-raja. Tuntematon profiili ja rajan ylitys saavat vastauksen REFUSED.
+1. **dnsdist** (DoT:ssä purkaa ensin TLS:n; DoH:ssa tunniste on `x-nxd-sni`-otsake) käy säännöt läpi järjestyksessä: IP-raja → profiilin tunnistus `x-nxd-sni`-otsakkeesta (DoH) tai SNI:stä (DoT) tai lähdeosoitteesta (BINDS) → suodatuspäätös CDB-paketista (omat sallinnat > omat estot > estoluokat) → kids-profiilille SafeSearch → käyttäjä- ja account-raja. Tuntematon profiili ja rajan ylitys saavat vastauksen REFUSED.
 
 
 
@@ -65,7 +64,7 @@ Vastaus kulkee samaa reittiä takaisin; dnsdist tarkistaa vastauksen CNAME-kohte
 
 ### Caddy
 
-Caddy on verkkopalvelin, joka hankkii ja uusii varmenteensa itse. Se ei tee DNS-päätöksiä (DoH päättyy dnsdistiin); sen tehtävät ovat julkinen sivu, iOS-profiilien lataus, DoT:n TCP-välitys ja profiilien DoH:n portiton `:443` `/dns-query` -välitys dnsdistille h2:lla (asiakkaan SNI `tls_server_name`-lla). Tämä Caddy on käännetty xcaddylla kahdella lisäosalla: **ovh** (DNS-haaste OVH:n API:lla wildcard-varmennetta varten) ja **layer4** (TCP-tason ohjaus DoT:lle). Siksi Caddy on apt:ssa pidossa (hold) ja päivitetään komennolla `update-caddy`, joka rakentaa uuden binäärin, validoi asetukset ja vaihtaa sen (minillä jopa 30 min).
+Caddy on verkkopalvelin, joka hankkii ja uusii varmenteensa itse. Se ei tee DNS-päätöksiä (DoH päättyy dnsdistiin); sen tehtävät ovat julkinen sivu, iOS-profiilien lataus, DoT:n TCP-välitys ja profiilien DoH:n portiton `:443` `/dns-query` -välitys dnsdistille poolatulla h2c:llä (asiakkaan SNI `x-nxd-sni`-otsakkeessa). Tämä Caddy on käännetty xcaddylla kahdella lisäosalla: **ovh** (DNS-haaste OVH:n API:lla wildcard-varmennetta varten) ja **layer4** (TCP-tason ohjaus DoT:lle). Siksi Caddy on apt:ssa pidossa (hold) ja päivitetään komennolla `update-caddy`, joka rakentaa uuden binäärin, validoi asetukset ja vaihtaa sen (minillä jopa 30 min).
 
 Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataan systemd-lisätiedostolla `caddy.service.d/domain.conf`). OVH:n API-avain ladataan samoin (`override.conf` → `/etc/caddy/ovh.env`). Caddy lukee nämä vain käynnistyessään.
 
@@ -124,13 +123,12 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
         request_body {
             max_size 64KB
         }
-        reverse_proxy https://127.0.0.1:8443 {
+        reverse_proxy 127.0.0.1:8053 {
+            # tunniste pyyntökohtaisena x-nxd-sni-otsakkeena — yksi
+            # poolattu yhteys palvelee kaikkia asiakkaita
+            header_up X-NXD-SNI {http.request.tls.server_name}
             transport http {
-                versions 2
-                tls_server_name {http.request.tls.server_name}
-                keepalive off                # h2-yhteydet eivät pysy poolattuna: jokainen
-                                           # pyyntö avaa oman — poolattu yhteys lukitsisi
-                                           # ensimmäisen asiakkaan SNI:tä tunnisteena
+                versions h2c
             }
         }
     }
@@ -140,15 +138,15 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
 }
 ```
 
-Caddy käyttää ensimmäistä `handle`-lohkoa, jonka ehto (matcher) osuu; viimeinen `handle { abort }` ottaa kaiken muun. `abort` sulkee yhteyden vastaamatta mitään, joten skanneri ei näe edes HTTP-virhekoodia. Wildcard-lohko hankkii varmenteen `*.dns.nxd.fi` ja palvelee DoH:n `:443`-reittiä: vain `/dns-query` (GET/POST, runko enintään 64 KB) välitetään dnsdistille h2:na (`https://127.0.0.1:8443`), ja asiakkaan SNI asetetaan kohdeluovuttavan TLS:n server nameksi (`tls_server_name`) — profiiliosoite `https://<nimi>/dns-query` on portiton, joten kaikki DoH-asiakkaat saapuvat `:443`-porttiin ja reitti on välttämätön (osoitteeseen ei kirjoiteta porttia, koska Apple-asiakkaat — iOS-profiilit ja macOS `.mobileconfig` — jättävät ServerURL:n portin huomiotta ja soittaisivat silti `:443`-porttiin). Muut wildcard-polut katkaistaan `abort`illa. Sama varmenne kopioidaan dnsdistille DoH:n ja DoT:n TLS-päätökseen. Polkujen hex-osan pituutta ei ole rajattu. Latauspolku, jota vastaavaa tiedostoa ei ole, katkaistaan samoin kuin muutkin tuntemattomat polut, joten 404-vastauksesta ei voi päätellä polkumuodon olemassaoloa. DoH-kyselyjä ei kirjata mihinkään: suora `:8443` ei koskaan kulje Caddyn läpi, ja wildcard-sivusto ei kirjoita lokia.
+Caddy käyttää ensimmäistä `handle`-lohkoa, jonka ehto (matcher) osuu; viimeinen `handle { abort }` ottaa kaiken muun. `abort` sulkee yhteyden vastaamatta mitään, joten skanneri ei näe edes HTTP-virhekoodia. Wildcard-lohko hankkii varmenteen `*.dns.nxd.fi` ja palvelee DoH:n `:443`-reittiä: vain `/dns-query` (GET/POST, runko enintään 64 KB) välitetään dnsdistille poolatulla h2c:llä `127.0.0.1:8053`:een, ja asiakkaan SNI välittyy pyyntökohtaisena `x-nxd-sni`-otsakkeena — profiiliosoite `https://<nimi>/dns-query` on portiton, joten kaikki DoH-asiakkaat saapuvat `:443`-porttiin ja reitti on välttämätön (osoitteeseen ei kirjoiteta porttia, koska Apple-asiakkaat — iOS-profiilit ja macOS `.mobileconfig` — jättävät ServerURL:n portin huomiotta ja soittaisivat silti `:443`-porttiin). Muut wildcard-polut katkaistaan `abort`illa. Sama varmenne palvelee DoT:n :8853-päätöstä; DoH:n polulla varmenne ei ole käytössä. Polkujen hex-osan pituutta ei ole rajattu. Latauspolku, jota vastaavaa tiedostoa ei ole, katkaistaan samoin kuin muutkin tuntemattomat polut, joten 404-vastauksesta ei voi päätellä polkumuodon olemassaoloa. DoH-kyselyjä ei kirjata mihinkään: Caddyn `:443` `/dns-query` -pyynnöt menevät wildcard-sivustolle, jolla ei ole `log`-lohkoa.
 
 ### dnsdist
 
 dnsdist on DNS-kuormantasaaja ja -suodatin (PowerDNS). Versio 2.1 asennetaan PowerDNS:n omasta reposta (`trixie-dnsdist-21`; lähde ja pinnaus repossa `server/apt/`, avain `/etc/apt/keyrings/dnsdist-21-pub.asc`), koska Debianin 1.9 on PowerDNS:n tuessa EOL 21.7.2026 alkaen. Asetukset ovat edelleen Luaa, ei YAMLia: logiikka (käyttäjät, rajat, tilastot, debug, SafeSearch) on Lua-funktioita. 2.1 etsii ensin `dnsdist.yml`:ää ja käyttää `dnsdist.conf`:ia, kun sitä ei ole; paketin mallitiedostot `*-dist` jäävät käyttämättä. Tietoturvapäivitykset tulevat unattended-upgradesilla (`/etc/apt/apt.conf.d/52unattended-dnsdist`, origin `PowerDNS`, codename `trixie-dnsdist-21`). Sen asetukset (`/etc/dnsdist/dnsdist.conf`) ovat Lua-ohjelmaa, joten profiilin tunnistus ja rajat ovat tavallista koodia. Se ajetaan käyttäjänä `_dnsdist` (systemd `override.conf`), ja palomuuri estää sitä ottamasta yhteyttä koneen ulkopuolelle — ainoa poikkeus on DNS4EU-vararesolveri `86.54.11.1` (UDP/TCP 53).
 
 **Tärkeimmät tehtävät:**
-- **PROXY v2 -purkaminen:** Caddy lisää DoT-yhteyksiin PROXY v2 -otsakkeen, joka sisältää asiakkaan oikean IP-osoitteen. DoH:ssa PROXYä ei ole — IP on suoralta `:8443`-yhteydestä tai, Caddy-välitteisenä (`:443` `/dns-query`), osoitteesta `127.0.0.1` (sama kuin ennen 4f:tä `:8053`-välityksessä). dnsdist purkaa PROXY-otsakkeen ensimmäisenä vaiheena.
-- **Profiilin tunnistus:** DoH- ja DoT-kyselyistä TLS-SNI-nimestä (pienillä kirjaimilla) — sama nimi on tunniste molemmille protokollille — pelkästä DNS:stä lähdeosoitteesta (`BINDS`-taulu täyttää `u/<käyttäjä>/<profiili>`-avaimen). Jos profiilia ei löydy, vastaus `REFUSED`.
+- **PROXY v2 -purkaminen:** Caddy lisää DoT-yhteyksiin PROXY v2 -otsakkeen, joka sisältää asiakkaan oikean IP-osoitteen. DoH:ssa PROXYä ei ole — IP on `127.0.0.1`:stä, koska kaikki DoH saapuu Caddyn :443 `/dns-query` -välityksestä loopbackiin. dnsdist purkaa PROXY-otsakkeen ensimmäisenä vaiheena.
+- **Profiilin tunnistus:** DoH-kyselyistä `x-nxd-sni`-otsakkeesta (Caddyn välittämä SNI) ja DoT-kyselyistä TLS-SNI-nimestä (pienillä kirjaimilla) — sama nimi on tunniste molemmille protokollille — pelkästä DNS:stä lähdeosoitteesta (`BINDS`-taulu täyttää `u/<käyttäjä>/<profiili>`-avaimen). Jos profiilia ei löydy, vastaus `REFUSED`.
 - **Suodatuspäätös CDB:stä:** `blocklist.cdb` etsii nimen tarkasti ja sen ylemmät nimikkeet; `users.cdb` antaa profiilin luokkapeitteen ja omat säännöt. Järjestys: oma sallinta > oma esto > profiilin luokat. Estetty vastaus `0.0.0.0` (A) tai `::` (AAAA). CNAME-kohde tarkistetaan vastauksessa — estetty kohde muuttaa koko vastauksen estomuotoon.
 - **Rajoitukset:** token bucket -rajat järjestyksessä IP-osoite (`config.cdb` `ip`), profiili ja tili. Profiilin raja asetetaan käyttäjälle ja koskee jokaista sen profiilia erikseen. Ylitys → `REFUSED`.
 - **SafeSearch:** Kids-profiilissa vastaa hakukoneiden kyselyihin suoraan SafeSearch-palvelimen IP-osoitteella (`config.cdb` `safe/<kohde>`, dnsdistin `DNSAction.Spoof`).
@@ -156,9 +154,11 @@ dnsdist on DNS-kuormantasaaja ja -suodatin (PowerDNS). Versio 2.1 asennetaan Pow
 - **Pakettivahti:** `maintenance()` vertaa `current/MANIFEST`:in versiota joka sekunti, lataa kaikki kolme CDB:tä uudelleen version vaihtuessa ja kirjoittaa version tiedostoon `/run/dnsdist/bundle.version` (`check` → `Bundle`).
 
 ```
-addDOHLocal("0.0.0.0:8443", crt, key, {"/dns-query"}, ...)
-                                                 -- DoH julkisesti, TLS päättyy tähän
-                                                 -- (Caddy :443 /dns-query myös tänne)
+addDOHLocal("127.0.0.1:8053", nil, nil, {"/dns-query"},
+  {enableProxyProtocol=false, keepIncomingHeaders=true})
+                                                 -- DoH vain loopbackissa, h2c, ei varmentetta
+                                                 -- (Caddy :443 /dns-query on ainoa reitti;
+                                                 -- tunniste x-nxd-sni-otsakkeessa)
 addTLSLocal("127.0.0.1:8853", crt, key, ...)    -- DoT, dnsdist purkaa TLS:n
 addLocal("127.0.0.1:53")                         -- loopback
 addLocal("192.168.0.99:53")                      -- kotiverkko
@@ -180,7 +180,7 @@ setServerPolicy(firstAvailable)                 -- kaikki kyselyt alimmanumerois
 
 - **Tiedostot ajon aikana:** dnsdist lukee kolmea `newCDBKVStore`-tiedostoa: `/var/lib/nxd/bundle/current/blocklist.cdb`, `users.cdb` ja `config.cdb` (päivitys version vaihtuessa, ei tiedoston ajankohdan perusteella). `.lua`-data-tiedostoja se ei enää lue — C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n kokonaan; vain `safesearch.lua` jää cronin generoimaksi. Profiilien ja rajojen muutokset toimivat ilman uudelleenkäynnistystä paketin kautta. IP-rajan muutos ja varmenteen vaihto käynnistävät dnsdistin uudelleen.
 
-- **DoH/DoT-varmenne:** dnsdist lukee kopion (`/etc/dnsdist/tls/`) vain käynnistyessä — sama wildcard-varmenne palvelee sekä DoH:n (:8443) että DoT:n (:8853) TLS-päätöstä. `sync-dnsdist-cert` kopioi Caddyn uusimman varmenteen ja käynnistää dnsdistin uudelleen (cron sunnuntaisin).
+- **DoT-varmenne:** dnsdist lukee kopion (`/etc/dnsdist/tls/`) vain käynnistyessä — wildcard-varmenne palvelee DoT:n :8853 TLS-päätöstä (DoH:n polulla varmenne ei ole käytössä). `sync-dnsdist-cert` kopioi Caddyn uusimman varmenteen ja käynnistää dnsdistin uudelleen (cron sunnuntaisin).
 
 - **Laskurit:** rajaylitykset kirjoitetaan noin 10 s välein tiedostoon `/run/dnsdist/ratelimit.stats` (ei kyselyjen sisältöä); ne nollautuvat uudelleenkäynnistyksessä.
 
@@ -222,7 +222,7 @@ Tietokanta `/var/lib/nxd/data.sqlite` (vain root) on ainoa auktoriteetti. Jokain
 
 | Osa | Muoto | Käyttö |
 |---|---|---|
-| DoH-osoite | https://<16 hex>.dns.nxd.fi/dns-query | iPhone-profiili, selaimet (SNI on tunniste; portiton osoite → `:443`, Caddy välittää `/dns-query`:n dnsdistille; `:8443` vain eksplisiittiselle portille) |
+| DoH-osoite | https://<16 hex>.dns.nxd.fi/dns-query | iPhone-profiili, selaimet (SNI on tunniste; portiton osoite → `:443`, Caddy välittää `/dns-query`:n dnsdistille) |
 | DoT-nimi | <16 hex>.dns.nxd.fi | Androidin Yksityinen DNS (sama SNI on DoH-tunniste) |
 | Latauspolku | /p-<16 hex>/nxd_doh.mobileconfig | iOS-profiilin asennus |
 | iOS-profiilin UUID | data/profiles/<käyttäjä>-<profiili>.uuid | sama tunniste uusissa versioissa |
@@ -346,7 +346,7 @@ Kids-profiilissa dnsdist vastaa hakukoneiden nimiin suoraan niiden SafeSearch-pa
 
 ## Rajat
 
-Kuormaa rajoitetaan kolmessa kerroksessa: palomuuri rajoittaa yhteyksiä, Caddy katkaisee hitaat :443-yhteydet (web + DoH:n wildcard-polku; DoT ja suora DoH `:8443` menevät näiden aikarajojen ohi) ja dnsdist rajoittaa kyselyjä. Kyselyn pitää mahtua kaikkiin voimassa oleviin rajoihin, muuten dnsdist vastaa REFUSED.
+Kuormaa rajoitetaan kolmessa kerroksessa: palomuuri rajoittaa yhteyksiä, Caddy katkaisee hitaat :443-yhteydet (web + DoH:n wildcard-polku — DoH kulkee aina tämän reitin kautta; DoT menee näiden aikarajojen ohi) ja dnsdist rajoittaa kyselyjä. Kyselyn pitää mahtua kaikkiin voimassa oleviin rajoihin, muuten dnsdist vastaa REFUSED.
 
 ### Kyselyrajat (dnsdist)
 
@@ -360,7 +360,7 @@ Rajat ovat *token bucket* -rajoja: kiintiö täyttyy qps-määrällä sekunnissa
 
 Esimerkki: käyttäjän raja on 40 ja accountin 60. Kumpikin käyttäjän kahdesta profiilista saa 40 qps, mutta yhteensä enintään 60. Sivun latautuessa puhelin voi lähettää 120 kyselyä sekunnissa: 80 ensimmäistä menee kiintiöstä läpi ja loput saavat REFUSED.
 
-- DoH ja DoT jakavat profiilin kiintiön. Saman IP:n takana olevat laitteet (esim. kotiverkko) jakavat IP-rajan. IP on asiakkaan oikea osoite: DoT:ssä Caddy välittää sen PROXY v2:lla, DoH:ssa se on Caddy-välitteisenä (`:443` `/dns-query` — profiiliasiakkaiden tie) `127.0.0.1`:stä (sama kuin ennen 4f:tä `:8053`-välityksessä) tai, vain jos portti kirjoitetaan osoitteeseen, suoralta `:8443`-yhteydestä; :53:ssa se tulee suoraan yhteydestä.
+- DoH ja DoT jakavat profiilin kiintiön. Saman IP:n takana olevat laitteet (esim. kotiverkko) jakavat IP-rajan. IP on asiakkaan oikea osoite: DoT:ssä Caddy välittää sen PROXY v2:lla, DoH:ssa se on Caddy-välitteisenä (`:443` `/dns-query` — profiiliasiakkaiden tie) `127.0.0.1`:stä; :53:ssa se tulee suoraan yhteydestä.
 
 - Liian pieni account-raja koskee kaikkia accountin laitteita: testissä 2 qps hylkäsi kymmeniä kotiverkon kyselyjä muutamassa sekunnissa.
 
@@ -370,11 +370,11 @@ Esimerkki: käyttäjän raja on 40 ja accountin 60. Kumpikin käyttäjän kahdes
 
 ### Yhteysrajat (ufw)
 
-Yhdeltä IP:ltä enintään 200 rinnakkaista yhteyttä portteihin 80, 443, 853 ja 8443 ja enintään 120 uutta yhteyttä minuutissa portteihin 443, 853 ja 8443. HTTP/3:lle (UDP 443) samat rajat: yhteysseuranta käsittelee jokaista QUIC-yhteyttä omana yhteytenään, ja uusi yhteys tunnistetaan tilasta `NEW` (TCP:ssä `--syn`). Kotiverkko on poikkeus. Lähtevää liikennettä rajoittavat owner-match-säännöt: `_dnsdist` ei saa yhteyksiä koneen ulkopuolelle — ainoa sallittu kohde on vararesolveri DNS4EU `86.54.11.1` (UDP ja TCP 53) —, `caddy` TCP 443:een ja TCP 80:een (ACME, OVH DNS-01 ja OCSP-kyselyt — Let's Encryptin OCSP-vastineet ovat vain HTTP). Palveluporttien vastauspaketit (TCP 53, 80, 443, 853, 8443 ja UDP 53, 443) hyväksytään, joten vastaus- ja keepalive-kohina ei enää kirjautu; `[CADDY-OUT]` tarkoittaa nyt aitoa uutta ulospäin yritystä. Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä. Säännöt ovat tiedostoissa `/etc/ufw/before.rules` ja `before6.rules`; portin sallinta on ufw-sääntö (`sudo ufw allow 443/udp`).
+Yhdeltä IP:ltä enintään 200 rinnakkaista yhteyttä portteihin 80, 443, 853 ja UDP 443:een ja enintään 120 uutta yhteyttä minuutissa portteihin 443, 853 ja UDP 443:een. HTTP/3:lle (UDP 443) samat rajat: yhteysseuranta käsittelee jokaista QUIC-yhteyttä omana yhteytenään, ja uusi yhteys tunnistetaan tilasta `NEW` (TCP:ssä `--syn`). Kotiverkko on poikkeus. Lähtevää liikennettä rajoittavat owner-match-säännöt: `_dnsdist` ei saa yhteyksiä koneen ulkopuolelle — ainoa sallittu kohde on vararesolveri DNS4EU `86.54.11.1` (UDP ja TCP 53) —, `caddy` TCP 443:een ja TCP 80:een (ACME, OVH DNS-01 ja OCSP-kyselyt — Let's Encryptin OCSP-vastineet ovat vain HTTP). Palveluporttien vastauspaketit (TCP 53, 80, 443, 853 ja UDP 53, 443) hyväksytään, joten vastaus- ja keepalive-kohina ei enää kirjautu; `[CADDY-OUT]` tarkoittaa nyt aitoa uutta ulospäin yritystä. Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä. Säännöt ovat tiedostoissa `/etc/ufw/before.rules` ja `before6.rules`; portin sallinta on ufw-sääntö (`sudo ufw allow 443/udp`).
 
 ### Aikarajat (Caddy, :443)
 
-Otsakkeiden ja rungon luku 10 s, kirjoitus 30 s, tyhjä yhteys 2 min. Ne koskevat Caddyn :443-liikennettä — sivua, profiileja ja DoH:n wildcard `/dns-query` -polkua (profiiliasiakkaiden DoH:lle aikarajat ovat siis taas voimassa); DoT ja vain eksplisiittisen `:8443`-portin DoH menevät näiden aikarajojen ohi. Hitaasti dataa tiputtava hyökkäys (slowloris) ei siis pysty pitämään :443-yhteyksiä auki.
+Otsakkeiden ja rungon luku 10 s, kirjoitus 30 s, tyhjä yhteys 2 min. Ne koskevat Caddyn :443-liikennettä — sivua, profiileja ja DoH:n wildcard `/dns-query` -polkua (kaikki DoH kulkee tämän reitin kautta, joten aikarajat ovat DoH:lle aina voimassa); DoT menee näiden aikarajojen ohi. Hitaasti dataa tiputtava hyökkäys (slowloris) ei siis pysty pitämään :443-yhteyksiä auki.
 
 ## Domain ja varmenteet
 
@@ -411,7 +411,7 @@ Tulkinta: `router fail` = vika minin ja reitittimen välillä; `router ok · int
 
 Caddy hankkii Let's Encryptiltä kaksi varmennetta: `dns.nxd.fi` ja wildcard `*.dns.nxd.fi`. Wildcard kattaa kaikki DoH- ja DoT-nimet, joten uusi profiili ei tarvitse uutta varmennetta. Wildcard myönnetään vain DNS-haasteella: Caddy lisää OVH:n API:lla hetkeksi TXT-tietueen `_acme-challenge.dns.nxd.fi` ja poistaa sen tarkistuksen jälkeen. Varmenteet ovat voimassa 90 vrk, ja Caddy uusii ne noin 30 vrk ennen loppua (tallessa `/var/lib/caddy/`).
 
-DoH:n ja DoT:n TLS:n purkaa dnsdist — DoH:ssa molemmilla reiteillä (suora `:8443` ja Caddyn `:443` `/dns-query` -välitys) ja DoT:ssä `:8853`:ssa — joten se tarvitsee wildcard-varmenteesta oman kopion; sama varmenne palvelee DoH:n ja DoT:n kuuntelijoita ja Caddyn `:443`-reittiä. Kumpikin tunnistetaan SNI-nimestä, joka näkyy salaamattomana, joten Caddy ei pura DoT:n TLS:ää. DoH:n `:443`-polussa Caddy purkaa ja salaa yhteyden uudelleen, mutta ei tee DNS-päätöksiä — se vain välittää `/dns-query`-pyynnön dnsdistille h2:na, jonka TLS-päätös ja SNI-tunnistus toimivat kuin suoralla yhteydellä (aiemmin DoH purkautui Caddyssä ja välitettiin dnsdistille h2c:llä; nyt välitys on h2 `https://127.0.0.1:8443` ja tunniste kulkee `tls_server_name`-asetuksella). dnsdist on tehty hoitamaan DNS:ää TCP:n yli — kehystys, useat kyselyt samassa yhteydessä ja yhteyksien uudelleenkäyttö — ja DoH:n samoin; Caddy-l4 vain välittäisi tavuja. Vaihtoehto olisi purkaa TLS Caddyssä ja välittää salaamaton DNS dnsdistille, jolloin kopiota ei tarvittaisi, mutta väliin tulisi DNS:ää ymmärtämätön kerros. Syytä ei kirjattu rakennusvaiheessa; tämä on jälkikäteen kirjattu perustelu (9.11.2026; DoH siirtyi dnsdistille 22.11.2026). `sync-dnsdist-cert` kopioi sen viikoittain; `check` varoittaa (`dot-cert`), jos kopio on alle 21 vrk:n päässä vanhenemisesta.
+DoH:n TLS päättyy Caddyyn: se purkaa `:443`-yhteyden, välittää `/dns-query`-pyynnöt dnsdistille poolatulla h2c:llä loopbackissa (`127.0.0.1:8053`) ja kopioi asiakkaan SNI:n pyyntökohtaisena `x-nxd-sni`-otsakkeena — pyyntökohtainen otsake on se, mikä sallii yhden poolatun yhteyden kaikille asiakkaille; yhteyskohtainen tunniste (vanha `tls_server_name`-asetus) pakotti keepalive off -käsittelyn ja uuden TLS-kättelyn jokaiseen kyselyyn. DoH:n polulla dnsdist ei siis tarvitse varmentetta. DoT:n TLS:n (:8853) purkaa edelleen dnsdist, joten se tarvitsee wildcard-varmenteesta oman kopion; sama varmenne palvelee DoT:n kuuntelijaa. DoT tunnistetaan SNI-nimestä, joka näkyy salaamattomana, joten Caddy ei pura DoT:n TLS:ää. dnsdist on tehty hoitamaan DNS:ää TCP:n yli — kehystys, useat kyselyt samassa yhteydessä ja yhteyksien uudelleenkäyttö — ja DoH:n samoin; Caddy-l4 vain välittäisi tavuja. Vaihtoehto DoT:lle olisi purkaa TLS Caddyssä ja välittää salaamaton DNS dnsdistille, jolloin dnsdist ei tarvitsisi varmennetta, mutta väliin tulisi DNS:ää ymmärtämätön kerros. Syytä ei kirjattu rakennusvaiheessa; tämä on jälkikäteen kirjattu perustelu (9.11.2026; DoH siirtyi dnsdistille 22.11.2026). `sync-dnsdist-cert` kopioi sen viikoittain; `check` varoittaa (`dot-cert`), jos kopio on alle 21 vrk:n päässä vanhenemisesta.
 
 ### OVH-tunnukset
 
@@ -428,7 +428,7 @@ Molemmat ovat root 600 ja tallessa salasananhallinnassa. OVH-tilillä on kaksiva
 
 Palvelu on rakennettu niin, ettei yksi pettävä kohta avaa kaikkea.
 
-- **Pieni hyökkäyspinta.** Internetiin näkyvät Caddy (80, 443, 853), dnsdistin DoH-portti (8443) ja WireGuard (51820/udp). Caddy katkaisee kaiken muun web-liikenteen, ja dnsdist vastaa REFUSED:llä kyselyihin, joiden SNI-tunnistetta ei tunneta; WireGuard ei vastaa tuntemattomiin paketteihin lainkaan.
+- **Pieni hyökkäyspinta.** Internetiin näkyvät Caddy (80, 443, 853) ja WireGuard (51820/udp). Caddy katkaisee kaiken muun web-liikenteen, ja dnsdist vastaa REFUSED:llä kyselyihin, joiden SNI-tunnistetta ei tunneta; WireGuard ei vastaa tuntemattomiin paketteihin lainkaan.
 
 - **Hallinta erillään.** SSH toimii vain kotiverkosta ja VPN:stä. SSH vain avaimella, root-kirjautuminen kielletty (`/etc/ssh/sshd_config.d/00-hardening.conf`). Rootiksi pääsee sudolla ja omalla salasanalla, joka muistetaan 15 min (`/etc/sudoers.d/10-timeout`).
 
@@ -452,7 +452,7 @@ Lokit ovat kansiossa `/var/lib/admin-audit/` (vain root), kiertyvät päivittäi
 
 ## Data, lokit ja ajastukset
 
-DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) säilyvät enintään 24 tuntia; ylläpitolokit noin 30 vrk; asetukset ja profiilit pysyvästi. DoH-kyselyjä ei kirjata mihinkään — suora `:8443` ei koskaan kulje Caddyn läpi, ja Caddyn `:443` `/dns-query` -pyynnöt menevät wildcard-sivustolle, jolla ei ole `log`-lohkoa, joten `details` ja `live`-näkymissä DoH-liikenne ei näy erikseen (kaikki Caddy-lokin rivit lasketaan WEB-liikenteeksi, ja DoH:n oma lokisegmentti poistui).
+DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) säilyvät enintään 24 tuntia; ylläpitolokit noin 30 vrk; asetukset ja profiilit pysyvästi. DoH-kyselyjä ei kirjata mihinkään — Caddyn `:443` `/dns-query` -pyynnöt menevät wildcard-sivustolle, jolla ei ole `log`-lohkoa, joten `details` ja `live`-näkymissä DoH-liikenne ei näy erikseen (kaikki Caddy-lokin rivit lasketaan WEB-liikenteeksi, ja DoH:n oma lokisegmentti poistui).
 
 | Data | Paikka | Säilyy | Miten |
 |---|---|---|---|

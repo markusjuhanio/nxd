@@ -15,8 +15,8 @@
 :ufw6-before-forward - [0:0]
 # End required lines
 # Public ports: limit connections per source network /64
--A ufw6-before-input -p tcp -m multiport --dports 80,443,853,8443 -m connlimit --connlimit-above 200 --connlimit-mask 64 -j DROP
--A ufw6-before-input -p tcp --syn -m multiport --dports 443,853,8443 -m hashlimit --hashlimit-name newconn6 --hashlimit-mode srcip --hashlimit-srcmask 64 --hashlimit-above 120/minute --hashlimit-burst 200 -j DROP
+-A ufw6-before-input -p tcp -m multiport --dports 80,443,853 -m connlimit --connlimit-above 200 --connlimit-mask 64 -j DROP
+-A ufw6-before-input -p tcp --syn -m multiport --dports 443,853 -m hashlimit --hashlimit-name newconn6 --hashlimit-mode srcip --hashlimit-srcmask 64 --hashlimit-above 120/minute --hashlimit-burst 200 -j DROP
 # HTTP/3 (QUIC, UDP 443): the same limits, a new connection = new conntrack flow
 -A ufw6-before-input -p udp --dport 443 -m connlimit --connlimit-above 200 --connlimit-mask 64 -j DROP
 -A ufw6-before-input -p udp --dport 443 -m conntrack --ctstate NEW -m hashlimit --hashlimit-name newquic6 --hashlimit-mode srcip --hashlimit-srcmask 64 --hashlimit-above 120/minute --hashlimit-burst 200 -j DROP
@@ -35,7 +35,7 @@
 # replies on the service ports are answers, not egress (same as
 # before.rules — the guards keep a bound port from opening a new
 # connection)
--A ufw6-before-output -p tcp ! --syn -m multiport --sports 53,80,443,853,8443 -j ACCEPT
+-A ufw6-before-output -p tcp ! --syn -m multiport --sports 53,80,443,853 -j ACCEPT
 -A ufw6-before-output -p udp -m conntrack --ctstate ESTABLISHED,INVALID -m multiport --sports 53,443 -j ACCEPT
 -A ufw6-before-output -m owner --uid-owner _dnsdist -m limit --limit 6/min -j LOG --log-prefix "[DNSDIST-OUT] "
 -A ufw6-before-output -m owner --uid-owner _dnsdist -j REJECT

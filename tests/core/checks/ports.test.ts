@@ -28,11 +28,10 @@ void test('droppedLines — the check-ports grep chain verbatim', () => {
     // SPT exclusion — the patterns need the trailing space
     'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=443 DPT=22 LEN=60',
     'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=853 DPT=22 LEN=60',
-    'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=8443 DPT=22 LEN=60',
-    // DPT exclusion — '4430' does NOT match 'DPT=443 ' (space anchor);
-    // 8443 is the dnsdist DoH port, excluded like 853 since roadmap 4f
+    'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=80 DPT=22 LEN=60',
+    // DPT exclusion — '4430' does NOT match 'DPT=443 ' (space anchor)
     'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1111 DPT=443 LEN=60',
-    'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1111 DPT=8443 LEN=60',
+    'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1111 DPT=853 LEN=60',
     'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1111 DPT=4430 LEN=60',
     'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=UDP SPT=1 DPT=51820 LEN=60',
     // PROTO=ICMP substring
