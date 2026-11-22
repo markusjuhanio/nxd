@@ -230,3 +230,61 @@ void test('check-all Lists row from the lists table', async () => {
     /^ +Lists +· 20h ago · 0\.0M domains · fetch 0\/2 · 1 failed · 1 stale$/m,
   );
 });
+
+// roadmap 4c — the Resolver row reads ctx.dnsdistUpstream (the file
+// dnsdist's maintenance() writes): unbound / FALLBACK dns4eu / DOWN /
+// unknown, plus the fallback warns on the header line
+void test('check-all Resolver row + fallback warns', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: digHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  ctx.updateFetch = okFetch;
+  // header tokens: warn names are space-separated words, so a plain
+  // split keeps 'fallback' and 'fallback-down' distinct
+  const headTokens = (text: string): string[] =>
+    (text.split('\n')[0] ?? '').split(/\s+/);
+  // no upstream file → 'unknown', no fallback warns
+  const none = makeIo();
+  await runMain(main, ctx, [], none.io);
+  const noneText = outText(none.out);
+  assert.match(noneText, /^ +Resolver +· unknown$/m);
+  assert.ok(!headTokens(noneText).includes('fallback'));
+  assert.ok(!headTokens(noneText).includes('fallback-down'));
+  // both up → 'unbound'
+  writeFileSync(ctx.dnsdistUpstream, 'unbound=up\ndns4eu=up\n');
+  const up = makeIo();
+  await runMain(main, ctx, [], up.io);
+  const upText = outText(up.out);
+  assert.match(upText, /^ +Resolver +· unbound$/m);
+  assert.ok(!headTokens(upText).includes('fallback'));
+  assert.ok(!headTokens(upText).includes('fallback-down'));
+  // unbound down → FALLBACK dns4eu + `fallback` on the header
+  writeFileSync(ctx.dnsdistUpstream, 'unbound=down\ndns4eu=up\n');
+  const fb = makeIo();
+  await runMain(main, ctx, [], fb.io);
+  const fbText = outText(fb.out);
+  assert.match(fbText, /^ +Resolver +· FALLBACK dns4eu$/m);
+  assert.ok(headTokens(fbText).includes('fallback'));
+  assert.ok(!headTokens(fbText).includes('fallback-down'));
+  // dns4eu down while unbound serves → 'unbound · fallback down' warn
+  writeFileSync(ctx.dnsdistUpstream, 'unbound=up\ndns4eu=down\n');
+  const fbd = makeIo();
+  await runMain(main, ctx, [], fbd.io);
+  const fbdText = outText(fbd.out);
+  assert.match(fbdText, /^ +Resolver +· unbound · fallback down$/m);
+  assert.ok(headTokens(fbdText).includes('fallback-down'));
+  assert.ok(!headTokens(fbdText).includes('fallback'));
+  // both down → DOWN + both warns
+  writeFileSync(ctx.dnsdistUpstream, 'unbound=down\ndns4eu=down\n');
+  const both = makeIo();
+  await runMain(main, ctx, [], both.io);
+  const bothText = outText(both.out);
+  assert.match(bothText, /^ +Resolver +· DOWN$/m);
+  assert.ok(headTokens(bothText).includes('fallback'));
+  assert.ok(headTokens(bothText).includes('fallback-down'));
+});

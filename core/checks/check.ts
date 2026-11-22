@@ -118,6 +118,12 @@ export interface CheckData {
   tempC: number | null;
   top: string;
   updates: UpdatesStatus | null;
+  // roadmap 4c — dnsdist's backend states from /run/dnsdist/upstream;
+  // null when the file is missing/empty or holds no usable lines
+  upstream: {
+    active: 'unbound' | 'fallback' | 'none';
+    fallback: 'up' | 'down' | 'unknown';
+  } | null;
   uptime: string;
   vpn: { active: number; peers: number };
   warn: string[]; // push order, exactly as check-all.sh built it
@@ -431,6 +437,55 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('bundle');
   }
 
+  // roadmap 4c — the Resolver row's data: dnsdist's maintenance()
+  // dumps getServers() as name=up|down lines. A missing/empty file or
+  // any unrecognized line reads as null (the row shows 'unknown', no
+  // warn); unbound down means traffic sits on the fallback path and
+  // dns4eu down means failover would fail — warn for both.
+  const upstreamLines = readIfExists(ctx.dnsdistUpstream);
+  const upStates = new Map<string, string>();
+  let upUsable = upstreamLines !== null;
+  if (upstreamLines !== null) {
+    for (const line of upstreamLines.split('\n')) {
+      const t = line.trim();
+      if (t === '') {
+        continue;
+      }
+      const m = /^([a-z0-9-]+)=(up|down)$/.exec(t);
+      if (m === null || (m[1] !== 'unbound' && m[1] !== 'dns4eu')) {
+        upUsable = false;
+        break;
+      }
+      upStates.set(m[1], m[2]);
+    }
+    upUsable = upUsable && upStates.size > 0;
+  }
+  const unboundState = upStates.get('unbound');
+  const dns4euState = upStates.get('dns4eu');
+  const upstream: CheckData['upstream'] =
+    upUsable && unboundState !== undefined
+      ? {
+          active:
+            unboundState === 'up'
+              ? 'unbound'
+              : dns4euState === 'down'
+                ? 'none'
+                : 'fallback',
+          fallback:
+            dns4euState === 'up' || dns4euState === 'down'
+              ? dns4euState
+              : 'unknown',
+        }
+      : null;
+  if (upstream !== null) {
+    if (upstream.active !== 'unbound') {
+      warn.push('fallback');
+    }
+    if (upstream.fallback === 'down') {
+      warn.push('fallback-down');
+    }
+  }
+
   // check-all.sh:116-118 — today's dnsdist totals
   const todayFiles = statsDayFiles(ctx, 1, nowMs);
   const todayFile = todayFiles.length === 0 ? undefined : todayFiles[0];
@@ -494,6 +549,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     tempC,
     top,
     updates: st,
+    upstream,
     uptime: uptimeText(),
     vpn: { active, peers },
     warn,

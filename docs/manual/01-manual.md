@@ -19,6 +19,7 @@ DoH  :8443 /dns-query + SNI   → dnsdist (purkaa TLS:n itse; vain, jos portti k
 DoT  :853  <nimi>.dns.nxd.fi  → Caddy (SNI, ei pura) --TLS + PROXY v2--→ dnsdist :8853 ────────┤
 :443  sivu + profiilit + ACME → Caddy (HTTP/3 vain webissä)                                   │
 Kotiverkko / VPN / loopback :53 ──────────────────────────────────────→ dnsdist :53  ┴→ unbound :5335 → juuripalvelimet → .fi → domainin nimipalvelin
+                                                                                  └─ kun unbound ei vastaa → DNS4EU 86.54.11.1
 
 dnsdist suodattaa itse CDB-paketista (/var/lib/nxd/bundle/); Pi-hole on poistettu
 lopullisesti C2-vaiheessa.
@@ -61,7 +62,7 @@ lopullisesti C2-vaiheessa.
 
 **Miten toimii:**
 
-- Ajetaan käyttäjänä `_dnsdist`. ufw estää sitä ottamasta yhteyksiä koneen ulkopuolelle (owner-sääntö).
+- Ajetaan käyttäjänä `_dnsdist`. ufw estää sitä ottamasta yhteyksiä koneen ulkopuolelle (owner-sääntö); ainoa poikkeus on vararesolveri DNS4EU (`86.54.11.1`, UDP ja TCP portti 53).
 - Lukee versioidun CDB-paketin kansiosta `/var/lib/nxd/bundle/current/` (`blocklist.cdb`, `users.cdb`, `config.cdb`). Kun paketin versio vaihtuu, dnsdist lataa sen noin sekunnin sisällä ilman uudelleenkäynnistystä; ladattu versio kirjataan tiedostoon `/run/dnsdist/bundle.version`, jonka `check` vertaa levyn versioon (`Bundle`-rivi).
 - DoH-kuuntelija (`0.0.0.0:8443`) purkaa TLS:n wildcard-varmenteella (`/etc/dnsdist/tls/wildcard.{crt,key}` — `sync-dnsdist-cert` kopioi sen Caddyn varmenteesta) ja hyväksyy vain polun `/dns-query`; protokolla vain HTTP/2 (HTTP/1.1 saa 505-vastauksen) — HTTP/3 ei ole käytössä. Caddyn `:443`-välitys saapuu tänne osoitteesta `127.0.0.1` h2:na ilman PROXY-otsaketta (asiakkaan SNI välittyy `tls_server_name`-asetuksella); suora `:8443` säilyttää asiakkaan IP:n.
 - Kyselyn käsittely:
@@ -71,7 +72,7 @@ lopullisesti C2-vaiheessa.
   4. Lasten profiili: vastaa hakukoneiden kyselyihin itse SafeSearch-osoitteella (`config.cdb` `safe/`).
   5. Tarkistaa rajat (token bucket): IP-osoite (koodin oletus 50, palvelimella 200), profiili (oletus 50) ja tili (oletus 150).
   6. Tuntematon profiili tai ylitetty raja: vastaus `REFUSED`.
-- Välittää sallitun kyselyn suoraan unboundille (`127.0.0.1:5335`) — ECS:iä ei enää käytetä. Vastauksessa tarkistetaan CNAME-kohteet: jos kohde on estolistalla, dnsdist muokkaa koko vastauksen estomuotoon (`0.0.0.0`/`::`).
+- Välittää sallitun kyselyn suoraan unboundille (`127.0.0.1:5335`) — ECS:iä ei enää käytetä. Jos unbound ei vastaa, kyselyt menevät vararesolverille DNS4EU:lle (`86.54.11.1`). Vastauksessa tarkistetaan CNAME-kohteet: jos kohde on estolistalla, dnsdist muokkaa koko vastauksen estomuotoon (`0.0.0.0`/`::`).
 
 Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), joten `why` ja käyttäjät eivät huomaa eroa.
 
@@ -82,7 +83,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 - `data/safesearch.lua` on ainoa jäljellä oleva generoitu data-tiedosto — sen sisältö päätyy `config.cdb`:hen paketin rakenteen kautta; C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n.
 - IP-rajan muutos (`rate-limit ip`) vaatii edelleen uudelleenkäynnistyksen (arvo luetaan `config.cdb`:stä käynnistyksessä).
 
-**Lokit:** `/run/dnsdist/ratelimit.stats` (rajan takia hylättyjen kyselyjen laskurit), kernel-loki `[DNSDIST-OUT]`/`[CADDY-OUT]` (estetyt yhteysyritykset ulos).
+**Lokit:** `/run/dnsdist/ratelimit.stats` (rajan takia hylättyjen kyselyjen laskurit), `/run/dnsdist/upstream` (resolverien tilat `unbound=up|down` / `dns4eu=up|down` — `check` näyttää niistä `Resolver`-rivin ja `fallback`/`fallback-down`-varoitukset), kernel-loki `[DNSDIST-OUT]`/`[CADDY-OUT]` (estetyt yhteysyritykset ulos).
 
 **Jos kaatuu:** kaikki DNS lakkaa — kotiverkko, VPN, DoH ja DoT. Tämä on nyt se kaikkein kriittisin osa (ohjeet: `03-troubleshooting.md`).
 
@@ -102,7 +103,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 
 **Lokit:** `journalctl -u unbound`.
 
-**Jos kaatuu:** uudet sallitut kyselyt saavat `SERVFAIL` (dnsdistillä ei ole vastausvälimuistia); estetut nimet vastataan edelleen, koska suodatus tehdään ennen unboundia.
+**Jos kaatuu:** kyselyt siirtyvät vararesolverille DNS4EU:lle (`86.54.11.1`) — palvelu jatkaa toimimassa, mutta paikalliset nimet (`mini`, `*.lan`, PTR) eivät ratkea, DNSSEC-tarkistus on DNS4EU:n ja `check` varoittaa `fallback`-merkillä. Estot toimivat myös vararesolverin aikana, koska suodatus tehdään ennen välitystä. Jos molemmat backendit ovat alhaalla, kyselyt epäonnistuvat.
 
 ### 2.4 ufw (palomuuri)
 
@@ -113,7 +114,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 - Avoimet portit internetiin: 80 ja 443 (TCP), 8443 (TCP, DoH), 443 (UDP, HTTP/3), 853 (TCP, DoT) ja 51820 (UDP, WireGuard).
 - Tarkemmat säännöt: `/etc/ufw/before.rules` ja `before6.rules`.
 - Yhteysrajat: enintään 200 samanaikaista yhteyttä IP-osoitetta kohden (TCP 80, 443, 853 ja 8443 sekä UDP 443) ja 120 uutta yhteyttä minuutissa (TCP 443, 853 ja 8443).
-- dnsdistin ja Caddyn eristys: owner-säännöt estävät `_dnsdist`-käyttäjän ulospäin kokonaan ja sallivat `caddy`-käyttäjälle vain TCP 443:n (ACME ja OVH DNS-01); estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä.
+- dnsdistin ja Caddyn eristys: owner-säännöt estävät `_dnsdist`-käyttäjän ulospäin kokonaan lukuun ottamatta DNS4EU-vararesolveria (`86.54.11.1`, UDP ja TCP portti 53) ja sallivat `caddy`-käyttäjälle vain TCP 443:n (ACME ja OVH DNS-01); estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä.
 
 **Komennot:** `sudo ufw status numbered` listaa säännöt.
 
@@ -202,7 +203,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 |---|---|
 | **Caddy** | DoT, julkinen sivu, iOS-profiilit ja profiilien DoH (`:443` `/dns-query`) eivät toimi (vain eksplisiittisen `:8443`-portin DoH ja kotiverkon DNS toimivat). `check` → `services`, `dot-test`. |
 | **dnsdist** | Kaikki DNS lakkaa (kotiverkko, VPN, DoH ja DoT). `check` → `services`, `doh-test`, `dot-test`, `dns-test`. |
-| **unbound** | Välimuistissa olevat nimet toimivat, uudet kyselyt saavat `SERVFAIL`. Estot toimivat. `check` → `dns-test`, `dnssec`. |
+| **unbound** | Kyselyt siirtyvät DNS4EU-vararesolverille (`86.54.11.1`): paikalliset nimet (`mini`, `*.lan`, PTR) eivät ratkea ja `check` varoittaa `fallback`-merkillä (mahdollisesti myös `dnssec`). Estot toimivat. Jos molemmat backendit ovat alhaalla, kyselyt epäonnistuvat. |
 | **ufw** | Jos säännöt eivät lataudu, deploy palauttaa edelliset. `check-ports` näyttää pudotukset. |
 
 Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on vaihtunut, reitittimen porttiohjaus on poikki tai vika on operaattorilla.

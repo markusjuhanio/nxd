@@ -65,7 +65,7 @@ DNS:ssä on kolme roolia:
 
 - **Stub resolver** on laitteen oma DNS-asiakas. Se ei selvitä mitään itse, vaan kysyy kaiken yhdeltä resolverilta. Tässä palvelussa se on puhelimen DoH- tai DoT-asiakas.
 
-- **Rekursiivinen resolveri** selvittää vastauksen kysymällä nimipalvelimilta ketjussa ja muistaa tuloksen. Tässä palvelussa se on unbound (ja dnsdist sen edessä).
+- **Rekursiivinen resolveri** selvittää vastauksen kysymällä nimipalvelimilta ketjussa ja muistaa tuloksen. Tässä palvelussa se on unbound (ja dnsdist sen edessä). Jos unbound lakkaa vastaamasta, dnsdist ohjaa kyselyt sen sijaan vararesolverille DNS4EU:lle (`86.54.11.1`) — suodatus ja rajat tehdään silti dnsdistissä ennen välitystä.
 
 - **Autoritatiivinen nimipalvelin** tietää lopullisen vastauksen omalle domainilleen. nxd.fi:n autoritatiiviset palvelimet ovat OVH:lla.
 

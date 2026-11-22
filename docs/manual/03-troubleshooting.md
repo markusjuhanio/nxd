@@ -73,6 +73,8 @@ Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuu
 | `adblock` | testimainosta ei estetty |
 | `bundle` | dnsdistin lataaman paketin versio (`/run/dnsdist/bundle.version`) puuttuu tai poikkeaa levyn `current`-versiosta; aja `sudo bundle-build` jos `current` on vanha, muuten `sudo systemctl restart dnsdist` — pakettivahti lataa uuden version sekunnin sisällä julkaisusta |
 | `dnssec` | unbound ei hylännyt tarkoituksella rikkinäistä nimeä (`dnssec-failed.org` → pitää olla SERVFAIL) tai ei merkinnyt allekirjoitettua nimeä (`isc.org`) varmennetuksi (`ad`); DNSSEC-tarkistus ei toimi |
+| `fallback` | unbound ei vastaa: kyselyt menevät vararesolverille DNS4EU (`86.54.11.1`). `Resolver`-rivi näyttää `FALLBACK dns4eu` (jos vararesolveri on myös alhaalla: `DOWN` ja `fallback-down`-varoitus). Paikalliset nimet (`mini`, `*.lan`, PTR) eivät ratkea, DNSSEC-tarkistus on DNS4EU:n ja kyselyt ovat näkyvissä sen operaattorille. Korjaa unbound: `systemctl status unbound`, `journalctl -u unbound` |
+| `fallback-down` | vararesolveri DNS4EU (`86.54.11.1`) ei vastaa: jos unbound nyt kaatuisi, kyselyt jäisivät palvelematta. Tarkista koneen internet-yhteys ja `[DNSDIST-OUT]`-merkinnät (`journalctl -k`) |
 | `update` | Caddylle on uudempi versio (`Updates`-rivi); päivitä `update-caddy`. Tarkistus kerran päivässä (`update-check.ts`), koska Caddy ei päivity aptilla |
 | `update-check` | päivitystarkistusta ei ole ajettu kahteen päivään tai jotain ei voitu tarkistaa |
 | `cert`, `dot-cert` | varmenne alle 30 vrk / dnsdistin kopio alle 21 vrk |
@@ -99,7 +101,7 @@ Salattua DNS:ää käyttävä laite ei yleensä vaihda toiseen DNS:ään, joten 
 |---|---|---|
 | Caddy | DoT, julkinen sivu, profiilien lataus ja profiilien DoH (`:443` `/dns-query`) katkeavat; vain eksplisiittisen `:8443`-portin DoH ja kotiverkon DNS toimivat (dnsdist). | `systemctl status caddy` |
 | dnsdist | kaikki DNS lakkaa (DoH-yhteys ei yhdistä, DoT ei yhdistä, kotiverkon ja VPN:n :53 ei vastaa). Julkinen sivu (jos päällä) toimii. | `systemctl status dnsdist` |
-| unbound | uudet sallitut kyselyt saavat SERVFAIL (dnsdistillä ei ole vastausvälimuistia); estetut nimet vastataan edelleen. | `systemctl status unbound` |
+| unbound | kyselyt siirtyvät DNS4EU-vararesolverille (`86.54.11.1`) — `check` varoittaa `fallback`-merkillä ja `Resolver`-rivi näyttää `FALLBACK dns4eu`; paikalliset nimet (`mini`, `*.lan`, PTR) eivät ratkea. Jos molemmat backendit ovat alhaalla, kaikki kyselyt epäonnistuvat. | `systemctl status unbound` |
 | julkinen IP vaihtunut | ulkoa ei yhteyttä, kotiverkossa toimii | `check` (ovh-dyn) |
 | varmenne | laite hylkää yhteyden TLS-virheellä | `check` (cert) |
 | raja täynnä | osa sivuista latautuu puutteellisesti | `live` (LIMIT) |

@@ -1,3 +1,44 @@
+## [2026-11-22 19:16] [nxd] [main] roadmap 4c fallback resolver — implemented, awaiting owner deploy
+
+**Objective & Rationale**: Roadmap 4c — dnsdist falls back to DNS4EU `86.54.11.1` only when unbound does not answer; blocking stays on during fallback; `check` warns loudly while the fallback is in use.
+
+**Implementation Plan Summary**:
+- Plan `.agents/plans/2026-11-22-fallback-resolver.md` — owner approved 2026-11-22 after 1 plan-review round (1 major + 3 minor findings, all fixed; plan not marked small → implementation in a new session). Design: dnsdist `firstAvailable` + `order` native failover (unbound order 1, dns4eu order 2; dns4eu health check every 10 s, `mustResolve`, `maxCheckFailures=2`, `rise=2`); `maintenance()` dumps `getServers()` states to `/run/dnsdist/upstream`; `check` parses it → `Resolver` row + `fallback`/`fallback-down` warns; `ufw/before.rules` gains the only `_dnsdist` WAN exception (`86.54.11.1` UDP+TCP 53); `before6.rules` untouched.
+
+**Walkthrough Summary**:
+- Plan written, `check-plan.sh` ok; plan review round 1 found 4 findings — `sudo` missing on the `/run/dnsdist/upstream` read (dir is `_dnsdist` 0750), the unbound-stop test also trips the `services` warn, owner wording used dnsdist-internal names, stale-file gap undocumented — all fixed, re-check ok. Owner approved 2026-11-22.
+- Implemented per plan: `dnsdist.conf` gains the `dns4eu` backend (`86.54.11.1`, `order=2`, health check every 10 s, `mustResolve`) + `setServerPolicy(firstAvailable)`; `maintenance()` writes `name=up|down` lines to `/run/dnsdist/upstream` via tmp+`os.rename`, only when the text changes; `ufw/before.rules` accepts `_dnsdist` → `86.54.11.1` UDP+TCP 53 before the egress LOG/REJECT pair; `before6.rules` untouched.
+- `check` parses the state file into `{active, fallback}` (`core/checks/check.ts`), pushes `fallback`/`fallback-down` network warns, and `check-all.ts` renders a `Resolver` row (`unbound`/`FALLBACK dns4eu`/`DOWN`/`unknown`, ` · fallback down` suffix); `context.ts`/`tests/helpers.ts` carry the `dnsdistUpstream` path.
+- Tests: upstream state matrix + warn assertions in `check.test.ts`, `Resolver` row/header rendering in `check-all.test.ts`. Docs via two background workers: KI modules + conventions coupling lines; Finnish manuals + `.agents/reports/owner-docs-manual.md`.
+- Change review #1 found 4 low doc-wording findings (both-down `fallback` semantics in KI/manuals, 3 Finnish typos) — all fixed; review #2 clean.
+
+**Evidence**:
+- Verified: `npm run check` green — typecheck, eslint, prettier, `node --test tests/` 559/559 (this session).
+- Verified: change reviews — #1 4 low findings (fixed), #2 no findings; gate marked (`.agents/reports/verification-findings.md`).
+- Verified: dnsdist 2.1 Lua API against dnsdist.org docs — `newServer` params (`order`, `checkInterval`, `maxCheckFailures`, `rise`, `mustResolve`), `setServerPolicy(firstAvailable)`, `getServers()`/`Server:isUp()`/`getName()`; repo pins dnsdist-21 (`server/apt/dnsdist-21.list`).
+- Unverified: dnsdist Lua syntax on the real daemon — `dnsdist --check-config` runs at deploy on mini (no dnsdist on the Mac); live failover is proven only by the owner's `after push` steps.
+- Verified: plan review report `.agents/reports/plan-review-2026-11-22-fallback-resolver.md`.
+
+**Execution Rules**: plan `.agents/plans/2026-11-22-fallback-resolver.md`; owner test steps are `after push` on mini (deploy → file-check accept → stop/start unbound → `check` warns) — 9 steps in the plan.
+
+**Current Status / TODOs**:
+- [x] Plan written, `check-plan.sh` ok, plan review round 1 findings fixed, owner approved
+- [x] Implement per the plan — dnsdist.conf + before.rules + context/check/check-all + tests + docs
+- [x] `npm run check` green (559/559), change review #2 clean, HANDOFF pending
+- [ ] Commit + push, owner `after push` steps on mini
+- [ ] Finalize: roadmap 4c marked done, work-log done, plan deleted
+
+**Blockers**: none
+
+**Files Modified**: `server/dnsdist/dnsdist.conf`, `server/ufw/before.rules`, `core/runtime/context.ts`, `core/checks/check.ts`, `commands/checks/check-all.ts`, `tests/{helpers.ts,core/checks/check.test.ts,commands/checks/check-all.test.ts}`, `docs/ki/{conventions.md,core/01-shared-core.md,server/01-architecture-and-flow.md,server/03-security-and-networking.md,server/05-monitoring-and-cli.md,server/README.md}`, `docs/manual/{01-manual,02-reference,03-troubleshooting,06-technologies}.md`, `docs/work-log.md` (this entry)
+**Plan**: `.agents/plans/2026-11-22-fallback-resolver.md`
+**Git Context**: `main` @ `c0bddcb` + uncommitted task changes
+
+**Verification Status**: Verified - No Issues (change review #2 clean; `.agents/reports/verification-findings.md`)
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-22 18:00] [nxd] [main] roadmap 4c fallback — single DNS4EU IP; 4f log finalize
 
 **Objective & Rationale**: Owner narrowed the 4c fallback-resolver decision (was DNS4EU protective pair `86.54.11.1`/`86.54.11.201`) to the single `86.54.11.1`; also finalized the stale 4f work-log entry.

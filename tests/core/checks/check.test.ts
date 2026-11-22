@@ -2,7 +2,7 @@
 // run (the report layout lives in tests/commands/checks/check-all.test.ts).
 
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -165,4 +165,63 @@ void test('getCheck CADDY-OUT kernel line → caddy-out warn', async () => {
   ctx.runner = runner;
   const d = await getCheck(ctx);
   assert.ok(d.warn.includes('caddy-out'));
+});
+
+// roadmap 4c — dnsdist's maintenance() dumps backend states to
+// ctx.dnsdistUpstream as name=up|down lines; getCheck parses them into
+// CheckData.upstream and warns `fallback`/`fallback-down`
+void test('getCheck upstream states → upstream data + fallback warns', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  ctx.updateFetch = () =>
+    Promise.resolve({
+      json: () => Promise.resolve({ tag_name: 'v9.9.9' }),
+      ok: true,
+    });
+  // no file → null, no fallback warns
+  let d = await getCheck(ctx);
+  assert.equal(d.upstream, null);
+  assert.ok(!d.warn.includes('fallback'));
+  assert.ok(!d.warn.includes('fallback-down'));
+  // both up → unbound serves, dns4eu healthy: no warns
+  writeFileSync(ctx.dnsdistUpstream, 'unbound=up\ndns4eu=up\n');
+  d = await getCheck(ctx);
+  assert.deepEqual(d.upstream, { active: 'unbound', fallback: 'up' });
+  assert.ok(!d.warn.includes('fallback'));
+  assert.ok(!d.warn.includes('fallback-down'));
+  // unbound down → traffic sits on the fallback → 'fallback' warn
+  writeFileSync(ctx.dnsdistUpstream, 'unbound=down\ndns4eu=up\n');
+  d = await getCheck(ctx);
+  assert.deepEqual(d.upstream, { active: 'fallback', fallback: 'up' });
+  assert.ok(d.warn.includes('fallback'));
+  assert.ok(!d.warn.includes('fallback-down'));
+  // dns4eu down while unbound serves → 'fallback-down' warn only
+  writeFileSync(ctx.dnsdistUpstream, 'unbound=up\ndns4eu=down\n');
+  d = await getCheck(ctx);
+  assert.deepEqual(d.upstream, { active: 'unbound', fallback: 'down' });
+  assert.ok(!d.warn.includes('fallback'));
+  assert.ok(d.warn.includes('fallback-down'));
+  // both down → 'fallback' + 'fallback-down'
+  writeFileSync(ctx.dnsdistUpstream, 'unbound=down\ndns4eu=down\n');
+  d = await getCheck(ctx);
+  assert.deepEqual(d.upstream, { active: 'none', fallback: 'down' });
+  assert.ok(d.warn.includes('fallback'));
+  assert.ok(d.warn.includes('fallback-down'));
+  // dns4eu line absent → fallback 'unknown', still no warns
+  writeFileSync(ctx.dnsdistUpstream, 'unbound=up\n');
+  d = await getCheck(ctx);
+  assert.deepEqual(d.upstream, { active: 'unbound', fallback: 'unknown' });
+  assert.ok(!d.warn.includes('fallback'));
+  assert.ok(!d.warn.includes('fallback-down'));
+  // unrecognized content → null like a missing file
+  writeFileSync(ctx.dnsdistUpstream, 'garbage\n');
+  d = await getCheck(ctx);
+  assert.equal(d.upstream, null);
+  assert.ok(!d.warn.includes('fallback'));
+  assert.ok(!d.warn.includes('fallback-down'));
 });

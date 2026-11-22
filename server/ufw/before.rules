@@ -36,6 +36,10 @@ COMMIT
 # answers to LAN/VPN clients are replies on established flows, not new
 # connections (dnsdist → unbound stays on loopback and is covered above)
 -A ufw-before-output -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+# the DNS4EU fallback resolver is dnsdist's only WAN egress (roadmap
+# 4c) — everything else stays logged+rejected below
+-A ufw-before-output -m owner --uid-owner _dnsdist -d 86.54.11.1 -p udp --dport 53 -j ACCEPT
+-A ufw-before-output -m owner --uid-owner _dnsdist -d 86.54.11.1 -p tcp --dport 53 -j ACCEPT
 -A ufw-before-output -m owner --uid-owner _dnsdist -m limit --limit 6/min -j LOG --log-prefix "[DNSDIST-OUT] "
 -A ufw-before-output -m owner --uid-owner _dnsdist -j REJECT
 # caddy egress allowlist: only TCP 443 out (ACME + OVH DNS-01 API);

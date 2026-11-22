@@ -144,7 +144,7 @@ Caddy käyttää ensimmäistä `handle`-lohkoa, jonka ehto (matcher) osuu; viime
 
 ### dnsdist
 
-dnsdist on DNS-kuormantasaaja ja -suodatin (PowerDNS). Versio 2.1 asennetaan PowerDNS:n omasta reposta (`trixie-dnsdist-21`; lähde ja pinnaus repossa `server/apt/`, avain `/etc/apt/keyrings/dnsdist-21-pub.asc`), koska Debianin 1.9 on PowerDNS:n tuessa EOL 21.7.2026 alkaen. Asetukset ovat edelleen Luaa, ei YAMLia: logiikka (käyttäjät, rajat, tilastot, debug, SafeSearch) on Lua-funktioita. 2.1 etsii ensin `dnsdist.yml`:ää ja käyttää `dnsdist.conf`:ia, kun sitä ei ole; paketin mallitiedostot `*-dist` jäävät käyttämättä. Tietoturvapäivitykset tulevat unattended-upgradesilla (`/etc/apt/apt.conf.d/52unattended-dnsdist`, origin `PowerDNS`, codename `trixie-dnsdist-21`). Sen asetukset (`/etc/dnsdist/dnsdist.conf`) ovat Lua-ohjelmaa, joten profiilin tunnistus ja rajat ovat tavallista koodia. Se ajetaan käyttäjänä `_dnsdist` (systemd `override.conf`), ja palomuuri estää sitä ottamasta yhteyttä koneen ulkopuolelle.
+dnsdist on DNS-kuormantasaaja ja -suodatin (PowerDNS). Versio 2.1 asennetaan PowerDNS:n omasta reposta (`trixie-dnsdist-21`; lähde ja pinnaus repossa `server/apt/`, avain `/etc/apt/keyrings/dnsdist-21-pub.asc`), koska Debianin 1.9 on PowerDNS:n tuessa EOL 21.7.2026 alkaen. Asetukset ovat edelleen Luaa, ei YAMLia: logiikka (käyttäjät, rajat, tilastot, debug, SafeSearch) on Lua-funktioita. 2.1 etsii ensin `dnsdist.yml`:ää ja käyttää `dnsdist.conf`:ia, kun sitä ei ole; paketin mallitiedostot `*-dist` jäävät käyttämättä. Tietoturvapäivitykset tulevat unattended-upgradesilla (`/etc/apt/apt.conf.d/52unattended-dnsdist`, origin `PowerDNS`, codename `trixie-dnsdist-21`). Sen asetukset (`/etc/dnsdist/dnsdist.conf`) ovat Lua-ohjelmaa, joten profiilin tunnistus ja rajat ovat tavallista koodia. Se ajetaan käyttäjänä `_dnsdist` (systemd `override.conf`), ja palomuuri estää sitä ottamasta yhteyttä koneen ulkopuolelle — ainoa poikkeus on DNS4EU-vararesolveri `86.54.11.1` (UDP/TCP 53).
 
 **Tärkeimmät tehtävät:**
 - **PROXY v2 -purkaminen:** Caddy lisää DoT-yhteyksiin PROXY v2 -otsakkeen, joka sisältää asiakkaan oikean IP-osoitteen. DoH:ssa PROXYä ei ole — IP on suoralta `:8443`-yhteydestä tai, Caddy-välitteisenä (`:443` `/dns-query`), osoitteesta `127.0.0.1` (sama kuin ennen 4f:tä `:8053`-välityksessä). dnsdist purkaa PROXY-otsakkeen ensimmäisenä vaiheena.
@@ -167,8 +167,16 @@ addLocal("10.233.34.1:53")                       -- VPN
 BINDS: 127.0.0.0/8 + 192.168.0.0/24 + 10.233.34.0/24 → u/nxd_markus/default
         192.168.0.159/32 (tv-boksi) → u/nxd_tv/default  -- ennen /24:ää
 
-newServer({address="127.0.0.1:5335"})            -- unbound (ECS:iä ei enää lisätä)
+newServer({address="127.0.0.1:5335", name="unbound", order=1})
+                                                 -- unbound (ECS:iä ei enää lisätä)
+newServer({address="86.54.11.1", name="dns4eu", order=2,
+           checkInterval=10, maxCheckFailures=2, rise=2, mustResolve=true})
+                                                 -- DNS4EU-vararesolveri
+setServerPolicy(firstAvailable)                 -- kaikki kyselyt alimmanumeroiselle
+                                                 -- toimivalle backendille
 ```
+
+**Vararesolveri (DNS4EU).** dnsdist ohjaa kaikki kyselyt unboundille niin kauan kuin se vastaa; kun unboundin terveystarkistukset merkitsevät sen alas (DNS4EU:ta kysytään 10 sekunnin välein), kyselyt menevät sen sijaan DNS4EU:lle (`86.54.11.1`, vain kun unbound on alhaalla). dnsdistin suodatus, rajat ja SafeSearch tehdään ennen välitystä, joten estot toimivat myös vararesolverin aikana. Varalla ollessa paikalliset nimet (`mini`, `*.lan`, PTR) eivät ratkea, DNSSEC-tarkistus on DNS4EU:n ja kyselyt ovat näkyvissä DNS4EU:n operaattorille. `check` näyttää `Resolver`-rivin ja varoittaa `fallback`-merkillä, kun vararesolveri on käytössä, ja `fallback-down`-merkillä, jos vararesolveri itse ei vastaa.
 
 - **Tiedostot ajon aikana:** dnsdist lukee kolmea `newCDBKVStore`-tiedostoa: `/var/lib/nxd/bundle/current/blocklist.cdb`, `users.cdb` ja `config.cdb` (päivitys version vaihtuessa, ei tiedoston ajankohdan perusteella). `.lua`-data-tiedostoja se ei enää lue — C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n kokonaan; vain `safesearch.lua` jää cronin generoimaksi. Profiilien ja rajojen muutokset toimivat ilman uudelleenkäynnistystä paketin kautta. IP-rajan muutos ja varmenteen vaihto käynnistävät dnsdistin uudelleen.
 
@@ -286,7 +294,7 @@ Mukana ovat vain profiilin luokkiin kuuluvat listat ja sen omat säännöt. Ensi
 
 1. Nimi `blocklist.cdb`:n profiilin luokissa → estetään.
 
-1. Muuten kysytään unboundilta; vastauksen CNAME-kohde tarkistetaan vielä samalla päätöksellä.
+1. Muuten kysytään unboundilta (tai DNS4EU-vararesolverilta, kun unbound on alhaalla); vastauksen CNAME-kohde tarkistetaan vielä samalla päätöksellä.
 
 - **Alinimet** riippuvat listan muodosta: adblock-muoto (`||example.com^`, Hagezi, OISD ja CTI) estää myös kaikki alinimet, hosts-muoto (`0.0.0.0 example.com`) vain tarkan nimen.
 
@@ -362,7 +370,7 @@ Esimerkki: käyttäjän raja on 40 ja accountin 60. Kumpikin käyttäjän kahdes
 
 ### Yhteysrajat (ufw)
 
-Yhdeltä IP:ltä enintään 200 rinnakkaista yhteyttä portteihin 80, 443, 853 ja 8443 ja enintään 120 uutta yhteyttä minuutissa portteihin 443, 853 ja 8443. HTTP/3:lle (UDP 443) samat rajat: yhteysseuranta käsittelee jokaista QUIC-yhteyttä omana yhteytenään, ja uusi yhteys tunnistetaan tilasta `NEW` (TCP:ssä `--syn`). Kotiverkko on poikkeus. Lähtevää liikennettä rajoittavat owner-match-säännöt: `_dnsdist` ei saa yhteyksiä koneen ulkopuolelle lainkaan, `caddy` vain TCP 443:een (ACME ja OVH DNS-01); estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä. Säännöt ovat tiedostoissa `/etc/ufw/before.rules` ja `before6.rules`; portin sallinta on ufw-sääntö (`sudo ufw allow 443/udp`).
+Yhdeltä IP:ltä enintään 200 rinnakkaista yhteyttä portteihin 80, 443, 853 ja 8443 ja enintään 120 uutta yhteyttä minuutissa portteihin 443, 853 ja 8443. HTTP/3:lle (UDP 443) samat rajat: yhteysseuranta käsittelee jokaista QUIC-yhteyttä omana yhteytenään, ja uusi yhteys tunnistetaan tilasta `NEW` (TCP:ssä `--syn`). Kotiverkko on poikkeus. Lähtevää liikennettä rajoittavat owner-match-säännöt: `_dnsdist` ei saa yhteyksiä koneen ulkopuolelle — ainoa sallittu kohde on vararesolveri DNS4EU `86.54.11.1` (UDP ja TCP 53) —, `caddy` vain TCP 443:een (ACME ja OVH DNS-01); estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä. Säännöt ovat tiedostoissa `/etc/ufw/before.rules` ja `before6.rules`; portin sallinta on ufw-sääntö (`sudo ufw allow 443/udp`).
 
 ### Aikarajat (Caddy, :443)
 
@@ -424,7 +432,7 @@ Palvelu on rakennettu niin, ettei yksi pettävä kohta avaa kaikkea.
 
 - **Hallinta erillään.** SSH toimii vain kotiverkosta ja VPN:stä. SSH vain avaimella, root-kirjautuminen kielletty (`/etc/ssh/sshd_config.d/00-hardening.conf`). Rootiksi pääsee sudolla ja omalla salasanalla, joka muistetaan 15 min (`/etc/sudoers.d/10-timeout`).
 
-- **Vahingon rajaus.** dnsdist ajetaan omana käyttäjänään, ja palomuuri estää sen lähtevän liikenteen koneen ulkopuolelle (owner-match-sääntö); Caddy (`caddy`) saa ulospäin vain TCP 443:n (ACME ja OVH DNS-01). Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä, ja `check` hälyttää niistä (`dnsdist-out`, `caddy-out`) — odottamaton ulospäin liikenne on aina syytä tutkia.
+- **Vahingon rajaus.** dnsdist ajetaan omana käyttäjänään, ja palomuuri estää sen lähtevän liikenteen koneen ulkopuolelle (owner-match-sääntö; ainoa poikkeus DNS4EU-vararesolveri `86.54.11.1`: UDP/TCP 53); Caddy (`caddy`) saa ulospäin vain TCP 443:n (ACME ja OVH DNS-01). Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä, ja `check` hälyttää niistä (`dnsdist-out`, `caddy-out`) — odottamaton ulospäin liikenne on aina syytä tutkia.
 
 - **Kovennetut palvelut.** unbound ei paljasta versiotaan eikä identiteettiään. Julkisen sivun reitillä on tiukat HTTP-otsakkeet (HSTS, CSP, nosniff, referrer, frame, permissions). Debianin tietoturvapäivitykset asentuvat automaattisesti (unattended-upgrades).
 

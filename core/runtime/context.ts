@@ -32,6 +32,7 @@ export interface ServerContext {
   dnsdistBundleVersion: string;
   dnsdistConf: string;
   dnsdistTlsDir: string;
+  dnsdistUpstream: string;
   // test hooks for the lifecycle commands' injected deps (production
   // defaults: fetch / the node:http2 DoH probe / timers setTimeout)
   dohProbe?: (sni: string) => Promise<number>;
@@ -93,6 +94,7 @@ export const serverContext: ServerContext = {
   dnsdistBundleVersion: '/run/dnsdist/bundle.version',
   dnsdistConf: '/etc/dnsdist/dnsdist.conf',
   dnsdistTlsDir: '/etc/dnsdist/tls',
+  dnsdistUpstream: '/run/dnsdist/upstream',
   // file-check.sh:4 FC_PATHS default — env overrides are not ported (the
   // root tool must not be steered by env); tests set ctx.fileCheckPaths.
   fileCheckPaths: [

@@ -49,6 +49,16 @@ export const main = async (
     d.servicesDown.length === 0
       ? `OK (${CHECK_SERVICES.length}/${CHECK_SERVICES.length})`
       : `DOWN:${d.servicesDown.map((s) => ` ${s}`).join('')}`;
+  // roadmap 4c — the Resolver row: which backend dnsdist reports as
+  // serving, plus the fallback's health as a suffix
+  const resolver =
+    d.upstream === null
+      ? 'unknown'
+      : d.upstream.active === 'unbound'
+        ? `unbound${d.upstream.fallback === 'down' ? ' · fallback down' : ''}`
+        : d.upstream.active === 'fallback'
+          ? 'FALLBACK dns4eu'
+          : 'DOWN';
   const vpn = `${d.vpn.peers} ${d.vpn.peers === 1 ? 'peer' : 'peers'} · ${d.vpn.active} active`;
   const qtoday = `${Math.trunc(d.queriesToday.queries)} today · ${d.queriesToday.queries > 0 ? `${fmtF((d.queriesToday.blocked / d.queriesToday.queries) * 100, 0)}% blocked` : '- blocked'}`;
   const files = (d.files.text.split('\n')[0] ?? '').replace(/^Files · /, '');
@@ -83,6 +93,7 @@ export const main = async (
     'DNS',
     `${d.dns.dnsok !== '' ? 'OK' : 'FAIL'} · ads ${d.dns.adblock} · DNSSEC ${d.dns.dnssec}`,
   );
+  row('Resolver', resolver);
   io.out.write('\n');
   io.out.write(`USAGE · ${wl}\n`);
   row(

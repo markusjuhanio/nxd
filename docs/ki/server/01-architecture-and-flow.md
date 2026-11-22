@@ -11,6 +11,7 @@ related_files:
   - server/unbound/hardening.conf
   - server/caddy/public-root.caddy
   - server/dnsdist/test-cdb.conf
+  - server/ufw/before.rules
 ---
 
 # Architecture, Components & Query Lifecycle
@@ -61,10 +62,10 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
   - `FAIL_ACTION`: Immediate connection drop.
 
 ### 3.2. dnsdist (Filter, Limiter & Router — stage C1)
-- **Runtime**: Dedicated user `_dnsdist`. Blocked by ufw `owner-match` from initiating outbound WAN traffic.
+- **Runtime**: Dedicated user `_dnsdist`. Blocked by ufw `owner-match` from initiating outbound WAN traffic — the single exception is `86.54.11.1` UDP+TCP 53, the DNS4EU fallback (roadmap 4c).
 - **Listeners**: DoH `0.0.0.0:8443` (`addDOHLocal` — TLS on the synced wildcard cert `/etc/dnsdist/tls/wildcard.{crt,key}`, `/dns-query` path only, `enableProxyProtocol=false` because `127.0.0.1` is a PROXY source for DoT and direct clients send no PROXY payload); DoT `127.0.0.1:8853` (`addTLSLocal`, PROXY v2 outside TLS — Caddy injects it); plain DNS `127.0.0.1:53`/`192.168.0.99:53`/`10.233.34.1:53` (`enableProxyProtocol=false`). DoH has no HTTP/3 — TCP + h2 only (dnsdist 2.1's nghttp2 backend answers HTTP/1.1 with 505). Two ways in: the canonical profile path — portless `https://<sni>/dns-query` → Caddy's `*.{$DOMAIN}` `/dns-query` route, h2 over TLS to `127.0.0.1:8443` with the client SNI as `tls_server_name`, so the credential is unchanged; proxied traffic arrives from `127.0.0.1` with no PROXY header (the pre-4f `:8053` hop's shape — DoH per-IP rate-limit aggregation is unchanged) — and direct `:8443` for explicit-port clients (real client IP).
 - **Dynamic Config**: Three `newCDBKVStore`s on `/var/lib/nxd/bundle/current/{blocklist,users,config}.cdb` with `refreshDelay 0` — `maintenance()` polls `current/MANIFEST` once a second, `reload()`s all three on a version change and reports the loaded version to `/run/dnsdist/bundle.version` for `check`'s `Bundle` row.
-- **Upstream**: unbound `127.0.0.1:5335` only — no ECS injection anywhere (the profile is decided inside dnsdist since C1).
+- **Upstream**: two backends under `setServerPolicy(firstAvailable)` — unbound `127.0.0.1:5335` `order=1`, DNS4EU fallback `86.54.11.1` `order=2` (IPv4-only; health-checked every 10 s with `mustResolve`, `maxCheckFailures=2`, `rise=2`). Traffic goes to the lowest-order healthy backend: unbound while it answers, dns4eu only while unbound is down. No ECS injection anywhere (the profile is decided inside dnsdist since C1).
 - **Pipeline Logic** (the rule chain in order):
   1. `MaxQPSIPRule` per-IP limit (`config.cdb` `ip`, 50 qps if unset — read once at config load, so `rate-limit ip` keeps its restart semantics).
   2. Per-thread FFI: credential → `nxdk` tag — lowercased TLS SNI on DoH and DoT (proto 4|5; empty → `~` sentinel), nothing on plain `:53`.
@@ -74,7 +75,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
   6. `nxds` → `config.cdb` `safe/<target>` lookup → spoofed addresses (`DNSAction.Spoof`; a missing key forwards like the old `safe[target]` miss).
   7. Shared-Lua step: user + account token-bucket limits (record's `u/p` key and `@<acct>`), then allow / spoof-block (`0.0.0.0` A / `::` AAAA / NODATA other) — unknown token or limit → `Refused`.
 - **Response path**: `LuaResponseAction` counts forwarded answers and uncloaks CNAME targets the same decision would block, rewriting the whole answer Pi-hole-NULL style (`forgeBlock`).
-- **Maintenance()**: bundle watch + daily stats write (keep set = `config.cdb` `statkeys`) + `ratelimit.stats` (10 s) + the debug-file sweep (`dbg/<user>` expiries; `dbgSeen` covers stats-off users between restarts).
+- **Maintenance()**: bundle watch + daily stats write (keep set = `config.cdb` `statkeys`) + `ratelimit.stats` (10 s) + the debug-file sweep (`dbg/<user>` expiries; `dbgSeen` covers stats-off users between restarts) + a `getServers()` state dump as `name=up|down` lines to `/run/dnsdist/upstream` (tmpfs; tmp+`os.rename` write on change only) for `check`'s `Resolver` row.
 - **CDB test instance**: `server/dnsdist/test-cdb.conf` is a standalone loopback-only config (`127.0.0.1:39553`, run manually with `--supervised`, never deployed to `/etc/dnsdist`) that proves the `newCDBKVStore` behaviours the generator relies on — suffix first-match, explicit `reload()` of an older-mtime file, and bad-file handling. Its fixtures come from `commands/system/cdb-fixture.ts`.
 
 ### 3.3. Pi-hole FTL (removed at C2-3)

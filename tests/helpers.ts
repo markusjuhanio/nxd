@@ -584,6 +584,7 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     dnsdistBundleVersion: join(dir, 'bundle.version'),
     dnsdistConf: join(dir, 'dnsdist.conf'),
     dnsdistTlsDir: join(dir, 'dnsdist-tls'),
+    dnsdistUpstream: join(dir, 'upstream'),
     fileCheckPaths: [join(dir, 'fc')],
     listsDir: join(dir, 'lists'),
     listsSrcDir: join(dir, 'lists-src'),
