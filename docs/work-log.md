@@ -1,3 +1,17 @@
+## [2026-11-22 22:08] [nxd] [main] DoH upstream: pooled h2c, drop public :8443
+
+**Objective & Rationale**: `keepalive off` on the Caddy→dnsdist DoH hop costs ~100 ms/query (owner measured `:443` 102–115 ms vs `:8443` 3–4 ms); owner decided to retire `:8443` entirely.
+
+**Plan**: `.agents/plans/2026-11-22-doh-upstream-h2c.md` — approved, not started (Size: small).
+
+**Current Status / TODOs**:
+- [ ] implement + local checks
+- [ ] change review
+- [ ] owner approval → commit + push
+- [ ] owner: deploy + plan test steps on mini
+
+**Status**: In progress
+
 ## [2026-11-22 22:02] [nxd] [main] DoH USAGE row restored + caddy-out reply noise silenced
 
 **Objective & Rationale**: `check` USAGE lost its `DoH` row at 4f (the old source was DoH lines in Caddy's access.log, gone since DoH moved to dnsdist), and `caddy-out` warned constantly — the owner kernel log showed the hits were almost all caddy's reply packets to hairpinned LAN clients (out-of-window Go keepalives → ctstate INVALID → miss the ESTABLISHED accept), plus two real TCP 80 SYNs (OCSP).
@@ -15,24 +29,24 @@
 **Evidence**:
 - Verified: bucket sum honors `since.sinceSec` floor + `last=0`→null — new tests in `check.test.ts`/`check-all.test.ts` pass; writer↔reader format checked by the verifier against `dnsdist.conf:233-242`.
 - Verified: `! --syn`/`ctstate` guards pass replies but no new outbound SYN/NEW flow — verifier trace of `before.rules:43-44`, `before6.rules:38-39`.
-- Unverified: the dump file + warn behavior on mini (Lua untestable locally — deploy validates `dnsdist.conf`) — owner runs the plan's 4 test steps after push.
+- Verified on mini: owner output `deployed 3d8d88b`; `iptables -S` shows both sports accepts above the owner blocks + `--dport 80` in the caddy block; `/run/dnsdist/doh` has `last=` + minute buckets; `check` shows `DoH · 32 req · last 0min ago`; fresh 30-min kernel window `CADDY-OUT` count `0`.
 
 **Current Status / TODOs**:
 - [x] implement + local checks
 - [x] change review (clean, gate marked) + work-log entry
-- [ ] owner approval → commit + push
-- [ ] owner: deploy on mini (`dnsdist --check-config` gate + ufw reload run in deploy)
-- [ ] owner: plan steps 1-4 on mini (`iptables -S`, `sudo cat /run/dnsdist/doh`, `sudo check` DoH row, `journalctl -k | grep -c CADDY-OUT` → 0)
+- [x] owner approval → commit + push (`3d8d88b`)
+- [x] owner: deploy on mini (`deployed 3d8d88b`)
+- [x] owner: plan steps 1-4 on mini — all pass
 
 **Blockers**: None
 
 **Files Modified**: `server/dnsdist/dnsdist.conf`, `server/ufw/before.rules`, `server/ufw/before6.rules`, `core/runtime/context.ts`, `core/checks/check.ts`, `commands/checks/check-all.ts`, `tests/helpers.ts`, `tests/core/checks/check.test.ts`, `tests/commands/checks/check-all.test.ts`, `docs/ki/{conventions,server/README,server/01-architecture-and-flow,server/03-security-and-networking,server/05-monitoring-and-cli}.md`, `docs/manual/{01-manual,02-reference,03-troubleshooting,04-incident,06-technologies}.md`, `docs/work-log.md`
 **Plan**: `.agents/plans/2026-11-22-doh-usage-egress.md`
-**Git Context**: None yet — uncommitted worktree
+**Git Context**: `3d8d88b` restore doh row and limit caddy-out to real egress attempts
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (3d8d88b)
+**Deployed**: Yes (3d8d88b)
+**Status**: Done
 
 ## [2026-11-22 21:13] [nxd] [main] Lists row shows unique blocklist.cdb names
 
