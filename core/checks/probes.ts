@@ -251,7 +251,7 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
         '+time=3',
         '+tries=1',
         '@127.0.0.1',
-        'doubleclick.net',
+        'ad2.doubleclick.net',
       ])
     ).split('\n')[0] ?? '';
   const adblock =
