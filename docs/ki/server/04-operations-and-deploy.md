@@ -7,10 +7,8 @@ related_files:
   - server/deploy.ts
   - server/manifest
   - server/links
-  - commands/system/backup-disk.ts
-  - core/system/backup-disk.ts
-  - commands/system/backup-infra.ts
-  - core/system/backup-infra.ts
+  - commands/system/backup.ts
+  - core/system/backup.ts
   - commands/system/restore-test.ts
   - core/system/restore-test.ts
   - server/cron/nxd
@@ -68,7 +66,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Caddy Access Log | `/var/log/caddy/` | ~24 h (max 25 h) | Caddy rolls hourly (`roll_interval 1h`) and deletes rotated files older than `roll_keep_for 24h` itself |
 | Systemd Journal | `journald` (RAM only, `/run/log/journal`) | Current boot, max 1 day / 30M | `/etc/systemd/journald.conf.d/size.conf` (`Storage=volatile`) |
 | Admin Audit Logs | `/var/lib/admin-audit/` (`auth.log` rsyslog, `files.log` file-check, `data.log` store writes — `<iso> <actor> <what>` per database write since b2-1, no reader yet) | 23 days (+7 on backup)| Logrotate: rotate 22 |
-| System USB Backups | USB drive `/mnt/backup` | 7 days | Cleaned by `backup-disk` |
+| System USB Backups | USB drive `/mnt/backup` | 7 days | Cleaned by `backup` |
 | Accounts | `/var/lib/nxd/data.sqlite` (`accounts` table; `accounts.lua` retired in b2-2) | Persistent | Explicit admin CLI command only |
 | Users / Profiles | `/var/lib/nxd/data.sqlite` (`users`/`profiles` tables since b2-3) | Persistent | Explicit admin CLI command only |
 | Own-Domain Rules | `/var/lib/nxd/data.sqlite` (`own_domains` — the rule set since C2-1) | Persistent | Explicit admin CLI command |
@@ -90,7 +88,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Hourly at `:17` | `safesearch-update.ts` | Cron | Resolves SafeSearch A/AAAA targets via local unbound; replaces the file only when the sorted addresses change (keeps `file-check` quiet). |
 | Midnight (00:00) | `logrotate` | Cron | Runs system logrotate (admin-audit logs etc.). |
 | Four times daily (05:50, 11:50, 17:50, 23:50) | `lists-update.ts` | Cron (`/etc/cron.d/nxd`) | Downloads the `lists`-table urls to `/var/lib/nxd/lists/` (roadmap 2b A3 — the input files the CDB generator reads); keeps the last good file on failure. A non-empty run also republishes `blocklist.cdb` into the next bundle version — the only blocklist sync since C1 (`pihole -g` died with the stopped FTL; Pi-hole was uninstalled at C2-3). |
-| Nightly (~03:30) | `backup-disk.timer` | Systemd timer | Generates asymmetric `age` encrypted backup to USB disk. |
+| Nightly (~03:30) | `backup.timer` | Systemd timer | Generates asymmetric `age` encrypted backup to USB disk. |
 | Nightly (06:00-07:00)| `unattended-upgrades`| Systemd timer | Installs Debian security patches automatically; also dnsdist updates from the PowerDNS repo (`origin=PowerDNS,codename=trixie-dnsdist-21`, allowed by `server/apt/52unattended-dnsdist`) and nodejs updates from NodeSource (`site=deb.nodesource.com,component=main`, allowed by `server/apt/53unattended-nodejs`). `update-check.ts` covers only Caddy — dnsdist and nodejs have no `check` update warning. |
 | Sunday 04:00 | `sync-dnsdist-cert.ts` | Cron | Copies renewed Let's Encrypt certificates to dnsdist; restarts. |
 | Sunday 04:30 | `update-all-profiles.ts` | Cron | Re-renders all iOS `.mobileconfig` profiles. |
@@ -98,24 +96,24 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 
 ## 3. Encrypted Backup Architecture
 
-| Dimension | Automated Nightly (`backup-disk`) | Manual Emergency (`backup-infra`) |
-| --- | --- | --- |
-| **Trigger** | Automated via `backup-disk.timer` (03:30). | Manual invocation: `sudo backup-infra`. |
-| **Encryption** | **Asymmetric `age`** using public key in `/opt/nxd/dns/backup-recipient.txt`. | **Symmetric `gpg`** prompted for passphrase. |
-| **Target Medium** | External USB drive (`/mnt/backup`). | Local user home directory; pulled via SCP. |
-| **Filename** | `infra-backup-YYYY-MM-DD.tgz.age` | `infra-backup-YYYY-MM-DD.tgz.gpg` |
-| **Retention** | Rolling 7-day retention on media. | 30 days manual workstation retention. |
+| Dimension | `backup` (nightly timer + on demand) |
+| --- | --- |
+| **Trigger** | Automated via `backup.timer` (03:30); the same command runs by hand: `sudo backup`. |
+| **Encryption** | **Asymmetric `age`** using public key in `/opt/nxd/dns/backup-recipient.txt`. |
+| **Target Medium** | External USB drive (`/mnt/backup`). |
+| **Filename** | `infra-backup-YYYY-MM-DD.tgz.age` |
+| **Retention** | Rolling 7-day retention on media. |
 
-A successful manual run also writes `TS=<epoch>` to `/var/lib/admin-audit/manual-backup.status`; the `auto` path does not. `check` warns `manual-backup` when the recorded run is over 14 days old or the file is missing (see KI-SERVER-05).
+A successful run writes `TS=<epoch>` to `/var/lib/admin-audit/backup.status`; `check` warns `backup` when the last archive is over 36 hours old or the status file is missing (see KI-SERVER-05). Older `.gpg` backups taken before the merge stay decryptable — `restore-test` still reads them.
 
-The file list in `backup-infra.ts` (`LIST_PATHS`) includes the apt repo config — `etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings` — so a restore can reinstall dnsdist (and Node) without fetching keys by hand; older backups lack these dirs.
+The file list in `backup.ts` (`LIST_PATHS`) includes the apt repo config — `etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings` — so a restore can reinstall dnsdist (and Node) without fetching keys by hand; older backups lack these dirs.
 
-The archive's `state/` dir also carries `data.sqlite` — a consistent `node:sqlite` `backup()` snapshot of `/var/lib/nxd/data.sqlite` (root-only business data, mode 600) taken by `snapshotDataDb` in `core/system/backup-infra.ts` — plus a `data-db.txt` note recording `snapshot`, `absent` (no store on the server) or `failed` (the snapshot error never fails the backup). The snapshot covers every table (`accounts`, `users`/`profiles`, `limits`, `debug_expiries`, `own_domains`, `lists`); C2-2 deleted `data-import` — a backup whose snapshot is absent or `failed` has no data recovery path left (users/profiles/accounts must be recreated).
+The archive's `state/` dir also carries `data.sqlite` — a consistent `node:sqlite` `backup()` snapshot of `/var/lib/nxd/data.sqlite` (root-only business data, mode 600) taken by `snapshotDataDb` in `core/system/backup.ts` — plus a `data-db.txt` note recording `snapshot`, `absent` (no store on the server) or `failed` (the snapshot error never fails the backup). The snapshot covers every table (`accounts`, `users`/`profiles`, `limits`, `debug_expiries`, `own_domains`, `lists`); C2-2 deleted `data-import` — a backup whose snapshot is absent or `failed` has no data recovery path left (users/profiles/accounts must be recreated).
 
 ### Storage Isolation Security Model
 - USB storage mount in `/etc/fstab` uses options: `noauto,nofail,noatime`.
 - Filesystem remains unmounted when idle (blocks ransomware / unauthorized file modifications).
-- `backup-disk` mounts `/mnt/backup`, writes archive, and unmounts in a `finally` plus SIGINT/SIGTERM/SIGHUP handlers (`core/runtime/signals.ts`) — the bash `trap ... EXIT` parity — guaranteeing unmounting even on execution crashes and signals.
+- `backup` mounts `/mnt/backup`, writes archive, and unmounts in a `finally` plus SIGINT/SIGTERM/SIGHUP handlers (`core/runtime/signals.ts`) — the bash `trap ... EXIT` parity — guaranteeing unmounting even on execution crashes and signals.
 - **Key Isolation**: Server only stores the public key. Private key is kept offline on administrator workstation. Compromise of root on `mini` cannot decrypt existing backups.
 - **Restore test**: `restore-test.ts` runs on the Mac (`fnm exec --using=.node-version -- node ~/nxd/commands/system/restore-test.ts …`) against a local backup copy (`.gpg` via gpg prompt, `.age` via `--key`): decrypts into a temp dir, PASS/FAIL-checks every item the §4 runbook and `manual/05-recovery.md` consume, prints no secrets, deletes the temp copy. Checks contents only — a full restore is still untested until the VPS move.
 

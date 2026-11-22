@@ -10,7 +10,6 @@ import type { Runner } from './exec.ts';
 export interface ServerContext {
   adminAuditDir: string;
   backupMountDir: string;
-  backupOutDir: string;
   backupRecipient: string;
   // backup-infra.sh:32,34 — the `[ -e "/$p" ]` filter and `tar -C /` share
   // one root; tests point it at a temp-dir fixture tree
@@ -76,7 +75,6 @@ export interface ServerContext {
 export const serverContext: ServerContext = {
   adminAuditDir: '/var/lib/admin-audit',
   backupMountDir: '/mnt/backup',
-  backupOutDir: '/home/markus',
   backupRecipient: '/opt/nxd/dns/backup-recipient.txt',
   backupRoot: '/',
   binDir: '/usr/local/bin',

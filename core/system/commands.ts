@@ -78,10 +78,8 @@ CHECKS
    reset check counters
 
 SYSTEM
- sudo backup-infra
-   encrypted backup file
- backup-disk
-   run the disk backup now
+ sudo backup
+   encrypted backup to the USB disk
  file-check [accept]
    changed files; accept = new baseline
  update-caddy

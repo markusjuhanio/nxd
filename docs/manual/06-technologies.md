@@ -228,8 +228,6 @@ Allekirjoitus tehdään käytännössä datan tiivisteelle. `file-check` tallent
 | Varmuuskopio (age) | salataan julkisella avaimella palvelimella, avataan yksityisellä muualla; palvelimelle murtautuja ei saa vanhoja kopioita auki |
 | file-check | SHA-256-tiivisteet tiedostoista |
 
-Käsin otettu varmuuskopio (gpg) käyttää sen sijaan salasanaa (symmetrinen salaus), joten avaaminen vaatii saman salasanan.
-
 ## Satunnaiset tunnisteet
 
 Profiilin DoH-polku (`/dns-<16 hex>`), DoT-nimi ja latauspolku ovat satunnaisia. 16 heksamerkkiä on 64 bittiä eli noin 18 triljoonaa (1,8 × 10¹⁹) vaihtoehtoa. Vaikka hyökkääjä kokeilisi miljoona polkua sekunnissa, oikean osuminen veisi keskimäärin satoja tuhansia vuosia, ja palomuurin ja dnsdistin rajat hidastavat kokeilua paljon enemmän. Siksi tunniste toimii salasanana: sen tietävä käyttää profiilia, muut saavat REFUSED tai yhteys katkaistaan. Jos tunniste vuotaa, se vaihdetaan (`rotate-doh-path`, `rotate-download-path`).
@@ -459,7 +457,7 @@ Tuntemattomaan pakettiin WireGuard ei vastaa lainkaan, joten porttiskanneri ei e
 | Osa | Tehtävä |
 |---|---|
 | systemd | käynnistää palvelut (caddy, dnsdist, unbound) ja käynnistää ne uudelleen, jos ne kaatuvat. Asetuksia täydennetään lisätiedostoilla (*drop-in*) kansioissa `<palvelu>.service.d/`, esim. dnsdistin käyttäjä ja Caddyn ympäristömuuttujat |
-| systemd-ajastimet | ajavat tehtäviä kellonajan mukaan (`backup-disk.timer`); `systemctl list-timers` |
+| systemd-ajastimet | ajavat tehtäviä kellonajan mukaan (`backup.timer`); `systemctl list-timers` |
 | cron | vanhempi ajastin; omat tehtävät tiedostossa /etc/cron.d/nxd (ks. alla) |
 | journald | järjestelmän keskitetty loki (palvelut, ydin, palomuuri); vain muistissa, enintään 1 vrk — katoaa uudelleenkäynnistyksessä |
 | logrotate | kierrättää lokitiedostot ja poistaa vanhat |

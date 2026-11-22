@@ -17,7 +17,7 @@
 // clear/df/du/free/ps/sensors/ss/top/wg are the S8 monitoring tools and
 // smartctl the SSD probe (owner `command -v` on mini 2026-11-16:
 // /usr/sbin/smartctl, the rest /usr/bin/*);
-// age/apt-mark/crontab/dpkg/gpg/mount/mountpoint/nmcli/rsync/tar/ufw/
+// age/apt-mark/crontab/dpkg/mount/mountpoint/nmcli/rsync/tar/ufw/
 // umount/uname/unbound are the S9 backup tools (owner `command -v` on
 // mini 2026-11-16: /usr/sbin/{ufw,unbound}, the rest /usr/bin/*);
 // apt-get/git/sshd/stat/unbound-checkconf/visudo are the S11
@@ -44,7 +44,6 @@ export const bin = {
   free: '/usr/bin/free',
   getent: '/usr/bin/getent',
   git: '/usr/bin/git',
-  gpg: '/usr/bin/gpg',
   grep: '/usr/bin/grep',
   install: '/usr/bin/install',
   ip: '/usr/bin/ip',

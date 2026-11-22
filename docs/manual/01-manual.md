@@ -174,7 +174,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `update-caddy` | kääntää Caddyn uudelleen (`xcaddy`) |
 | `build-public-page [käyttäjä]` | rakentaa julkisen sivun pohjasta |
 | `public-page on\|off` | julkaisee julkisen sivun tai poistaa sen näkyvistä |
-| `sudo backup-infra` | käsin otettava varmuuskopio kotikansioon, salattu salasanalla (gpg) |
+| `sudo backup` | varmuuskopio USB-levylle (salattu); yöajastettu, käynnistettävissä myös käsin |
 | `commands` | listaa kaikki komennot |
 | `lists-update` | synkronoi `lists`-taulun `LIST_SOURCES`-luetteloon, lataa estolistat kansioon `/var/lib/nxd/lists/` ja päivittää `blocklist.cdb`:n (ajastettu neljästi päivässä) |
 | `bundle-build` | rakentaa käsin uuden CDB-versiopaketin kansioon `/var/lib/nxd/bundle/` (`blocklist.cdb` + `users.cdb` + `config.cdb`; dnsdist lukee tästä — manuaalinen ja korjauspolku, ajastukset ja tietokantakirjoitukset päivittävät jo) |
@@ -216,12 +216,12 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 
 ### Varmuuskopiot
 
-| | Automaattinen (`backup-disk`) | Käsin (`sudo backup-infra`) |
-|---|---|---|
-| **Salaus** | age, julkinen avain palvelimella, yksityinen avain vain koneen ulkopuolella | gpg, salasana |
-| **Kohde** | USB-levy `/mnt/backup/infra` | kotikansio, josta kopio siirretään Macille |
-| **Ajastus** | joka yö noin klo 03.30 (systemd-ajastin) | käsin |
-| **Säilytys** | 7 päivää | 30 päivää Macilla (käsin) |
+| | `backup` (yöajastus ja käsin) |
+|---|---|
+| **Salaus** | age, julkinen avain palvelimella, yksityinen avain vain koneen ulkopuolella |
+| **Kohde** | USB-levy `/mnt/backup/infra` |
+| **Ajastus** | joka yö noin klo 03.30 (systemd-ajastin); käynnistettävissä myös käsin |
+| **Säilytys** | 7 päivää levyllä |
 
 ### manifest ja links
 

@@ -37,16 +37,3 @@ export const backupStatus = (
     ts: /^[0-9]+$/.test(ts) ? Number(ts) : 0, // ${BKTS:-0} arithmetic → 0
   };
 };
-
-export const manualBackupStatus = (
-  ctx: ServerContext,
-): { ts: number } | null => {
-  const text = readStatus(ctx, 'manual-backup.status');
-  if (text === null) {
-    return null;
-  }
-  const ts = sedValues(text, 'TS');
-  return {
-    ts: /^[0-9]+$/.test(ts) ? Number(ts) : 0,
-  };
-};

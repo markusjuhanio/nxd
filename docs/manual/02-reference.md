@@ -429,7 +429,7 @@ Palvelu on rakennettu niin, ettei yksi pettävä kohta avaa kaikkea.
 
 - **Muutokset näkyvät.** Tiedostovalvonta ja ylläpitolokit kertovat, mitä muuttui ja kuka sen teki.
 
-- **Salatut varmuuskopiot.** Automaattinen kopio salataan julkisella avaimella, jota palvelin ei itse pysty avaamaan.
+- **Salatut varmuuskopiot.** Varmuuskopio salataan julkisella avaimella, jota palvelin ei itse pysty avaamaan.
 
 ### Tiedostovalvonta ja ylläpitolokit
 
@@ -448,7 +448,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | Caddyn pääsyloki (IP, polku; DoH-kyselyn `dns`-parametri poistetaan ennen kirjausta) | `/var/log/caddy/` | noin 24 h (enintään 25 h) | Caddy kierrättää lokin tunnin välein (`roll_interval 1h`) ja poistaa yli 24 h vanhat kierretyt tiedostot itse (`roll_keep_for 24h`) |
 | järjestelmä- ja palomuuriloki | journald (muistissa) | nykyinen käynnistys, enintään 1 vrk | `journald.conf.d/size.conf` |
 | ylläpitolokit | `/var/lib/admin-audit/` | 23 vrk + 7 vrk kopioissa | logrotate, rotate 22 |
-| automaattiset varmuuskopiot | USB-levy `/mnt/backup` | 7 vrk | `backup-disk` |
+| varmuuskopiot | USB-levy `/mnt/backup` | 7 vrk | `backup` |
 | accountit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit | tietokanta `/var/lib/nxd/data.sqlite` | pysyvä |  |
 | rajaylitysten laskurit | `/run/dnsdist/` | uudelleenkäynnistykseen | muistissa |
 | kyselyjen päiväsummat profiileittain (vain numerot) | `/var/lib/nxd-stats/` | 90 vrk | `trim-stats` päivittäin 00:20 |
@@ -468,7 +468,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja DoH-polut (Caddyn loki) s�
 | ~1 min ja 00:00 | kyselyjen päiväsummat tiedostoon | dnsdist |
 | 00:20 | päiväsummat: profiilirivit yli 90 vrk pois (`_all` jää) | cron: `trim-stats.ts` |
 | ~00–01 | ylläpitolokit kiertyvät | systemd: `logrotate.timer` |
-| ~03:30 | salattu varmuuskopio USB-levylle | systemd: `backup-disk.timer` |
+| ~03:30 | salattu varmuuskopio USB-levylle | systemd: `backup.timer` |
 | 05:50, 11:50, 17:50 ja 23:50 | estolistojen erillislataus kansioon `/var/lib/nxd/lists/` + `blocklist.cdb`:n rakentaminen | cron: `lists-update.ts` |
 | ~06–07 | tietoturvapäivitykset (Debianin omat sekä dnsdistin ja nodejsin omat repot) | unattended-upgrades |
 | 07:15 | Caddyn uusin versio (`/var/lib/nxd-updates/status`, `check` näyttää ja päivittää tilanteen myös itse, jos se puuttuu tai on vanhempi kuin caddy-binääri) | cron: `update-check.ts` |
@@ -605,7 +605,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `debug-user <user> [min\|off]`, `debug-log <user>` | käyttäjän kyselyt muistiin rajatuksi ajaksi (oletus 15, enintään 60 min); näkymä reaaliajassa |
 | `check-ports`, `reset-logs` | avoimet portit; laskurien nollaus |
 | `file-check [accept]` | muuttuneet tiedostot; hyväksy nykytila |
-| `backup-disk`, `sudo backup-infra` | varmuuskopio levylle; salasanalla salattu kopio |
+| `sudo backup` | varmuuskopio USB-levylle; salattu age-avaimella, yöajastettu |
 | `sync-dnsdist-cert` | varmenteen kopio dnsdistille + uudelleenkäynnistys |
 | `update-caddy [--build-only]` | Caddyn rakennus ja vaihto |
 | `build-public-page [user]`, `public-page on\|off` | julkinen sivu |
@@ -672,7 +672,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/srv/profile/<p-...>/` | ladattavat iOS-profiilit |
 | `/srv/public-built/`, `/srv/public-root/` | julkinen sivu: rakennettu ja julkaistu |
 | `/var/lib/caddy/` | varmenteet |
-| `/var/lib/admin-audit/` | `auth.log`, `files.log`, `data.log`, `backup.status`, `manual-backup.status` |
+| `/var/lib/admin-audit/` | `auth.log`, `files.log`, `data.log`, `backup.status` |
 | `/var/log/caddy/`, `/var/log/ovh-dyn.log` | Caddyn pääsyloki, DynHost-loki |
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |

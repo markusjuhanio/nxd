@@ -567,7 +567,6 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
   const paths = {
     adminAuditDir: join(dir, 'admin-audit'),
     backupMountDir: join(dir, 'mnt-backup'),
-    backupOutDir: join(dir, 'backup-out'),
     backupRecipient: join(dir, 'backup-recipient.txt'),
     backupRoot: join(dir, 'root'),
     binDir: join(dir, 'bin'),
@@ -751,7 +750,7 @@ export const makeBackupFixture = (root: string, rootfs: string): void => {
   for (const f of ['packages.txt', 'versions.txt', 'hostname.txt', 'ufw.txt']) {
     writeFileSync(join(root, 'state', f), 'x');
   }
-  // roadmap 2b1 — the store snapshot backup-infra puts in state/;
+  // roadmap 2b1 — the store snapshot backup puts in state/;
   // default journal mode keeps it a clean single readOnly-openable file
   const dataDb = new DatabaseSync(join(root, 'state', 'data.sqlite'));
   dataDb.exec(STORE_SCHEMA);

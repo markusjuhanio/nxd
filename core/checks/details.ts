@@ -48,7 +48,7 @@ import {
   enddateSec,
 } from './probes.ts';
 import { checkSince, kernelJournal } from './since.ts';
-import { backupStatus, manualBackupStatus } from './status.ts';
+import { backupStatus } from './status.ts';
 
 // check-details.sh:109 — first path of the wildcard cert glob (or '').
 // globSync returns cwd-relative unsorted paths — the sort keeps the old
@@ -102,7 +102,6 @@ export interface DetailsData {
   limits: RatelimitStats;
   lists: ListsStatus | null;
   lvl: 'BAD' | 'IDLE' | 'OK' | 'WARN';
-  manualBackup: { ts: number } | null;
   mem: { swapMb: number | null; totalMb: number; usedMb: number };
   nowMs: number;
   other: {
@@ -281,7 +280,6 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
 
   // check-details.sh:93-109 — upkeep rows
   const bk = backupStatus(ctx);
-  const mbk = manualBackupStatus(ctx);
   const wcrt = firstWildcardCrt(ctx);
   // the same fetcher status check's `Lists` row shows (roadmap 2b A3)
   const lists = listsStatus(ctx, nowSec);
@@ -342,7 +340,6 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
     limits: rl,
     lists,
     lvl,
-    manualBackup: mbk,
     mem: { swapMb: mi.swapUsedMb, totalMb: mi.totalMb, usedMb: mi.usedMb },
     nowMs,
     other: {

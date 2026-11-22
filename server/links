@@ -5,8 +5,7 @@
 /usr/local/bin/add-account|/opt/nxd/commands/users/add-account.ts
 /usr/local/bin/add-profile|/opt/nxd/commands/users/add-profile.ts
 /usr/local/bin/add-user|/opt/nxd/commands/users/add-user.ts
-/usr/local/bin/backup-disk|/opt/nxd/commands/system/backup-disk.ts
-/usr/local/bin/backup-infra|/opt/nxd/commands/system/backup-infra.ts
+/usr/local/bin/backup|/opt/nxd/commands/system/backup.ts
 /usr/local/bin/build-public-page|/opt/nxd/commands/system/build-public-page.ts
 /usr/local/bin/bundle-build|/opt/nxd/commands/system/bundle-build.ts
 /usr/local/bin/check|/opt/nxd/commands/checks/check-all.ts

@@ -72,10 +72,6 @@ export const main = async (
     d.backup === null
       ? 'none'
       : `${Math.trunc((nowSec - d.backup.ts) / 3600)}h ago · ${bkn} ${bkn === '1' ? 'copy' : 'copies'}${Math.trunc((nowSec - d.backup.ts) / 3600) > 36 ? ' · LATE' : ''}`;
-  const manbk =
-    d.manualBackup === null
-      ? 'none'
-      : `${Math.trunc((nowSec - d.manualBackup.ts) / 86400)}d ago${nowSec - d.manualBackup.ts > 14 * 86400 ? ' · LATE' : ''}`;
   const limits =
     d.limits.ip + d.limits.user === 0
       ? 'none'
@@ -119,7 +115,6 @@ export const main = async (
   row('Cert', cert);
   row('Profiles', `oldest signed ${d.profAgeDays ?? ''}d ago`);
   row('Backup', backup);
-  row('Manual', manbk);
   // roadmap 2b — the whole Lists row comes from the lists table
   // (C2-3: no more gravity.db age)
   row('Lists', listsRowText(d.lists));

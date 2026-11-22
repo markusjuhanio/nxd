@@ -125,7 +125,7 @@ export const checkRestoreTree = async (
   } as const;
 
   // restore-test.sh:49-53 — files.tgz exists and reads as a tgz
-  // (consumer: docs/manual/05-recovery.md:40)
+  // (consumer: docs/manual/05-recovery.md:42)
   const filesTgz = join(root, 'files.tgz');
   let tgzOk = false;
   if (isFile(filesTgz)) {
@@ -135,7 +135,7 @@ export const checkRestoreTree = async (
   if (tgzOk) {
     ok('files.tgz');
   } else {
-    bad('files.tgz', 'manual/05-recovery.md:40');
+    bad('files.tgz', 'manual/05-recovery.md:42');
   }
 
   // restore-test.sh:64-66 — extract files.tgz for the path checks
@@ -143,7 +143,7 @@ export const checkRestoreTree = async (
     await run(['tar', 'xzf', filesTgz, '-C', rootfs], silent);
   }
 
-  // restore runbook wholesale copies: docs/manual/05-recovery.md:61
+  // restore runbook wholesale copies: docs/manual/05-recovery.md:59
   for (const p of [
     'etc',
     'opt',
@@ -153,15 +153,15 @@ export const checkRestoreTree = async (
     'var/lib/admin-audit',
     'home/markus',
   ]) {
-    needDir(`${p}/`, p, 'manual/05-recovery.md:61');
+    needDir(`${p}/`, p, 'manual/05-recovery.md:59');
   }
 
   // items named by restore steps
-  needDir('opt/nxd/dns/', 'opt/nxd/dns', 'manual/05-recovery.md:71');
+  needDir('opt/nxd/dns/', 'opt/nxd/dns', 'manual/05-recovery.md:69');
   needDir(
     'opt/nxd/dns/data/',
     'opt/nxd/dns/data',
-    '04-operations-and-deploy.md:151-155',
+    '04-operations-and-deploy.md:149-153',
   );
   // C2-2 — the generated users/limits/debug .lua files are gone; the
   // retained generated file is safesearch.lua (the store snapshot above
@@ -171,7 +171,7 @@ export const checkRestoreTree = async (
     'opt/nxd/dns/data/safesearch.lua',
     'core/system/bundle-build.ts',
   );
-  // roadmap 2b1 — backup-infra's consistent snapshot of the store; a
+  // roadmap 2b1 — backup's consistent snapshot of the store; a
   // backup predating it simply lacks the file → INFO, not FAIL
   const dataDb = join(root, 'state', 'data.sqlite');
   if (!isFile(dataDb)) {
@@ -202,7 +202,7 @@ export const checkRestoreTree = async (
   needFile(
     'opt/nxd/dns/backup-recipient.txt',
     'opt/nxd/dns/backup-recipient.txt',
-    'core/system/backup-infra.ts:235',
+    'core/system/backup.ts:256',
   );
   needFile('etc/caddy/Caddyfile', 'etc/caddy/Caddyfile', 'deploy.ts:625');
   needFile(
@@ -214,16 +214,16 @@ export const checkRestoreTree = async (
   needDir(
     'etc/systemd/system/',
     'etc/systemd/system',
-    '04-operations-and-deploy.md:132-133',
+    '04-operations-and-deploy.md:130-131',
   );
-  needDir('etc/ufw/', 'etc/ufw', 'manual/05-recovery.md:73');
+  needDir('etc/ufw/', 'etc/ufw', 'manual/05-recovery.md:71');
   needFile(
     'etc/ufw/before.rules',
     'etc/ufw/before.rules',
-    'manual/05-recovery.md:73',
+    'manual/05-recovery.md:71',
   );
-  needFile('etc/cron.d/nxd', 'etc/cron.d/nxd', 'manual/05-recovery.md:73');
-  needFile('etc/resolv.conf', 'etc/resolv.conf', 'manual/05-recovery.md:73');
+  needFile('etc/cron.d/nxd', 'etc/cron.d/nxd', 'manual/05-recovery.md:71');
+  needFile('etc/resolv.conf', 'etc/resolv.conf', 'manual/05-recovery.md:71');
 
   // caddy-side wildcard certs consumed by core/system/sync-dnsdist-cert.ts:30 —
   // count only, never print names
@@ -258,22 +258,22 @@ export const checkRestoreTree = async (
   infoOuter(
     'state/packages.txt',
     'state/packages.txt',
-    'rebuild reference, core/system/backup-infra.ts:122',
+    'rebuild reference, core/system/backup.ts:124',
   );
   infoOuter(
     'state/versions.txt',
     'state/versions.txt',
-    'rebuild reference, core/system/backup-infra.ts:162',
+    'rebuild reference, core/system/backup.ts:164',
   );
   infoOuter(
     'state/hostname.txt',
     'state/hostname.txt',
-    'rebuild reference, core/system/backup-infra.ts:135',
+    'rebuild reference, core/system/backup.ts:137',
   );
   infoOuter(
     'state/ufw.txt',
     'state/ufw.txt',
-    'rebuild reference, core/system/backup-infra.ts:119',
+    'rebuild reference, core/system/backup.ts:121',
   );
   infoPath(
     'etc/ssh/',
@@ -314,7 +314,7 @@ export const checkRestoreTree = async (
   infoPath(
     'etc/apt/keyrings/',
     'etc/apt/keyrings',
-    'apt repo keys, server/apt/dnsdist-21.list:1 + server/apt/nodejs.list:1; older backups lack them, fetch per manual/05-recovery.md:65,67',
+    'apt repo keys, server/apt/dnsdist-21.list:1 + server/apt/nodejs.list:1; older backups lack them, fetch per manual/05-recovery.md:63,65',
   );
   infoPath(
     'etc/dnsdist/tls/',

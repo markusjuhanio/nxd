@@ -1,16 +1,19 @@
-// backup-infra.ts — port of backup-infra.sh: collect system state and a
-// fixed file list into a workdir (state/* + files.tgz), then encrypt
-// the workdir into a tarball. `auto` (spawned by backup-disk.ts)
-// age-encrypts to
-// <backupMountDir>/infra/infra-backup-<D>.tgz.age; `manual`
-// gpg-encrypts to <backupOutDir>/infra-backup-<D>.tgz.gpg — the
-// passphrase is asked at gpg's own /dev/tty prompt while stdin carries
-// the tar stream — and records manual-backup.status for `check`.
+// backup.ts — the merged USB age backup (backup-disk.sh +
+// backup-infra.sh `auto` in one process, run by backup.timer
+// 03:30): mount <backupMountDir> when needed, collect system state +
+// files.tgz in a mktemp workdir, age-encrypt to
+// <mnt>/infra/infra-backup-<D>.tgz.age, mirror admin-audit, prune
+// archives older than 7 days, refresh backup.status
+// (TS/SIZE/COUNT/FREE — the format `check` reads). The disk is
+// unmounted on every exit like the bash EXIT trap: success, failure
+// or signal.
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
@@ -18,9 +21,8 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { localYmd } from '../pure/format.ts';
+import { cmpStr, localYmd } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
-import { NxdError } from '../runtime/errors.ts';
 import { pipe, run } from '../runtime/exec.ts';
 import { atomicWrite } from '../runtime/fsx.ts';
 import { trapSignals } from '../runtime/signals.ts';
@@ -186,18 +188,49 @@ export const snapshotDataDb = async (
   }
 };
 
-export const backupInfra = async (
-  ctx: ServerContext,
-  mode: 'auto' | 'manual',
-): Promise<string> => {
+export interface BackupResult {
+  dfLine: string; // df's last line
+  errLine: string | null; // the empty-glob diagnostic — null when none
+  kind: 'empty' | 'ok';
+  out: string; // <mnt>/infra/infra-backup-<D>.tgz.age
+}
+
+export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
+  const mnt = ctx.backupMountDir;
+  // backup-disk.sh:5 — a mount failure exits before the trap exists
+  const mp = await run([bin.mountpoint, '-q', mnt], {
+    allowFail: true,
+    runner: ctx.runner,
+  });
+  if (mp.code !== 0) {
+    await run([bin.mount, mnt], { runner: ctx.runner });
+  }
   const nowMs = ctx.nowMs ?? Date.now();
   const d = localYmd(nowMs);
-  const w = mkdtempSync(join(tmpdir(), 'backup-infra-'));
-  const cleanup = () => {
-    rmSync(w, { force: true, recursive: true });
+  const w = mkdtempSync(join(tmpdir(), 'backup-'));
+  let umounted = false;
+  const umount = async () => {
+    if (umounted) {
+      return;
+    }
+    umounted = true;
+    // backup-disk.sh:6 — a failing EXIT-trap umount replaces the
+    // script's status (exit 1); trapSignals still swallows it on the
+    // signal path where 128+n must win
+    await run([bin.umount, mnt], { runner: ctx.runner });
+  };
+  const cleanup = async () => {
+    // the workdir goes even when umount fails — it holds state/* +
+    // files.tgz (host keys, .ssh); umount's error still propagates
+    try {
+      await umount();
+    } finally {
+      rmSync(w, { force: true, recursive: true });
+    }
   };
   const unhook = trapSignals(cleanup);
   try {
+    // backup-infra.sh:9-20 — state/* + files.tgz in the workdir
     await collectState(ctx, w);
     await snapshotDataDb(ctx, join(w, 'state'));
     const list = infraList(ctx.backupRoot);
@@ -214,50 +247,13 @@ export const backupInfra = async (
       ],
       { runner: ctx.runner },
     );
-    if (mode === 'auto') {
-      // backup-infra.sh:40-43
-      const mp = await run([bin.mountpoint, '-q', ctx.backupMountDir], {
-        allowFail: true,
-        runner: ctx.runner,
-      });
-      if (mp.code !== 0) {
-        throw new NxdError('failed', 'backup disk not mounted');
-      }
-      mkdirSync(join(ctx.backupMountDir, 'infra'), { recursive: true });
-      const out = join(
-        ctx.backupMountDir,
-        'infra',
-        `infra-backup-${d}.tgz.age`,
-      );
-      await pipe(
-        [
-          [bin.tar, 'czf', '-', '.'],
-          [bin.age, '-R', ctx.backupRecipient, '-o', out],
-        ],
-        {
-          cwd: w,
-          last: { stdout: 'ignore' },
-          pipefail: true,
-          runner: ctx.runner,
-        },
-      );
-      return out;
-    }
-    // backup-infra.sh:44-48 — the manual gpg path
-    const out = join(ctx.backupOutDir, `infra-backup-${d}.tgz.gpg`);
+    // backup-infra.sh:41-43 — mkdir -p + tar | age -R into <mnt>/infra/
+    mkdirSync(join(mnt, 'infra'), { recursive: true });
+    const out = join(mnt, 'infra', `infra-backup-${d}.tgz.age`);
     await pipe(
       [
         [bin.tar, 'czf', '-', '.'],
-        [
-          bin.gpg,
-          '--pinentry-mode',
-          'loopback',
-          '--symmetric',
-          '--cipher-algo',
-          'AES256',
-          '-o',
-          out,
-        ],
+        [bin.age, '-R', ctx.backupRecipient, '-o', out],
       ],
       {
         cwd: w,
@@ -266,15 +262,70 @@ export const backupInfra = async (
         runner: ctx.runner,
       },
     );
-    await run([bin.chown, 'markus:', out], { runner: ctx.runner });
+    // backup-disk.sh:8-11
+    mkdirSync(join(mnt, 'admin-audit'), { recursive: true });
+    await run(
+      [
+        bin.rsync,
+        '-a',
+        '--delete',
+        `${ctx.adminAuditDir}/`,
+        `${join(mnt, 'admin-audit')}/`,
+      ],
+      { runner: ctx.runner },
+    );
+    await run(
+      [
+        bin.find,
+        join(mnt, 'infra'),
+        '-name',
+        'infra-backup-*.tgz.age',
+        '-mtime',
+        '+7',
+        '-delete',
+      ],
+      { runner: ctx.runner },
+    );
+    const df = await run([bin.df, '-h', mnt], { runner: ctx.runner });
+    const dfLine =
+      df.stdout
+        .split('\n')
+        .filter((l) => l !== '')
+        .at(-1) ?? '';
+    // backup-disk.sh:12 — `ls -1 <glob> | tail -n 1` under pipefail: no
+    // match prints the ls diagnostic and fails the whole script
+    const names = readdirSync(join(mnt, 'infra'))
+      .filter((n) => /^infra-backup-.*\.tgz\.age$/.test(n))
+      .sort(cmpStr);
+    if (names.length === 0) {
+      return {
+        dfLine,
+        errLine: `ls: cannot access '${join(mnt, 'infra')}/infra-backup-*.tgz.age': No such file or directory`,
+        kind: 'empty',
+        out,
+      };
+    }
+    // backup-disk.sh:15-17 — SIZE from the newest archive, COUNT the
+    // glob, FREE the df --output=avail last line with spaces stripped
+    const last = names.at(-1) ?? '';
+    const size = statSync(join(mnt, 'infra', last)).size;
+    const dfFree = await run([bin.df, '-h', '--output=avail', mnt], {
+      runner: ctx.runner,
+    });
+    const free = (
+      dfFree.stdout
+        .split('\n')
+        .filter((l) => l !== '')
+        .at(-1) ?? ''
+    ).replace(/ /g, '');
     atomicWrite(
-      join(ctx.adminAuditDir, 'manual-backup.status'),
-      `TS=${Math.floor(nowMs / 1000)}\n`,
+      join(ctx.adminAuditDir, 'backup.status'),
+      `TS=${Math.floor(nowMs / 1000)}\nSIZE=${size}\nCOUNT=${names.length}\nFREE=${free}\n`,
       0o644,
     );
-    return out;
+    return { dfLine, errLine: null, kind: 'ok', out };
   } finally {
     unhook();
-    cleanup();
+    await cleanup();
   }
 };

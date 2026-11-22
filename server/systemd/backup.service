@@ -3,4 +3,4 @@ Description=Back up infra to the external disk
 
 [Service]
 Type=oneshot
-ExecStart=/opt/nxd/commands/system/backup-disk.ts
+ExecStart=/opt/nxd/commands/system/backup.ts

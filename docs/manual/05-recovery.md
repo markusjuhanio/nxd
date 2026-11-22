@@ -4,33 +4,35 @@ Mitä varmuuskopioidaan, miten kopio puretaan ja miten palvelu siirretään uude
 
 Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), `03-troubleshooting.md` (vianetsintä), `04-incident.md` (epäilty murto), `05-recovery.md` (varmuuskopiot ja siirto), `06-technologies.md` (tekniikat).
 
-Varmuuskopioita on kaksi: automaattinen yöllinen kopio USB-levylle ja käsin otettu kopio, joka siirretään Macille. Molempien sisältö on sama: asetukset (`/etc`), `/opt/nxd/dns`, Caddyn varmenteet, ylläpitolokit ja DNS-datan tietokantakopio `state/data.sqlite` (tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit ja estolistojen kirjaus). Mukana ei ole ladattuja estolistoja (`/var/lib/nxd/lists/`; `lists-update` hakee ne uudelleen), CDB-pakettia (`/var/lib/nxd/bundle/`; rakentuu itsestään — `users.cdb`+`config.cdb` seuraavasta tietokantakirjoituksesta ja `blocklist.cdb` seuraavasta `lists-update`-ajosta tai kaikki heti `sudo bundle-build`-komennolla) eikä kyselyhistoriaa. Pi-hole on poistettu C2-vaiheessa, joten sen tietoja ei ole kopiossa eikä niiden palautusta tarvita.
+Varmuuskopio on yksi: `backup`-komennolla otettu USB-levyarkisto (yössä ajastimella, tarvittaessa myös käsin). Sen sisältö on sama: asetukset (`/etc`), `/opt/nxd/dns`, Caddyn varmenteet, ylläpitolokit ja DNS-datan tietokantakopio `state/data.sqlite` (tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit ja estolistojen kirjaus). Mukana ei ole ladattuja estolistoja (`/var/lib/nxd/lists/`; `lists-update` hakee ne uudelleen), CDB-pakettia (`/var/lib/nxd/bundle/`; rakentuu itsestään — `users.cdb`+`config.cdb` seuraavasta tietokantakirjoituksesta ja `blocklist.cdb` seuraavasta `lists-update`-ajosta tai kaikki heti `sudo bundle-build`-komennolla) eikä kyselyhistoriaa. Pi-hole on poistettu C2-vaiheessa, joten sen tietoja ei ole kopiossa eikä niiden palautusta tarvita.
 
-|  | Automaattinen | Käsin |
-|---|---|---|
-| Komento | `backup-disk` (ajastin ~03:30) | `sudo backup-infra` |
-| Salaus | age, julkinen avain | gpg, salasana |
-| Tiedosto | `infra-backup-PVM.tgz.age` | `infra-backup-PVM.tgz.gpg` kotihakemistossa |
-| Paikka | USB-levy (ext4, nimi `backup`) | Mac `~/infra-backup/` + toinen paikka |
-| Säilytys | 7 vrk | poistetaan itse 30 vrk jälkeen |
+| | `backup` |
+|---|---|
+| Komento | `backup.timer` (ajastin ~03:30); käsin `sudo backup` |
+| Salaus | age, julkinen avain |
+| Tiedosto | `infra-backup-PVM.tgz.age` |
+| Paikka | USB-levy `/mnt/backup/infra` (ext4, nimi `backup`) |
+| Säilytys | 7 vrk levyllä |
 
-- **Levy on irti, kun sitä ei käytetä.** `/etc/fstab`-rivillä on `noauto,nofail`, joten levy ei liity bootissa eikä puuttuva levy estä käynnistystä. `backup-disk` liittää levyn polkuun `/mnt/backup`, kirjoittaa kopion, peilaa ylläpitolokit kansioon `admin-audit` ja irrottaa levyn myös virhetilanteessa.
+- **Levy on irti, kun sitä ei käytetä.** `/etc/fstab`-rivillä on `noauto,nofail`, joten levy ei liity bootissa eikä puuttuva levy estä käynnistystä. `backup` liittää levyn polkuun `/mnt/backup`, kirjoittaa kopion, peilaa ylläpitolokit kansioon `admin-audit` ja irrottaa levyn myös virhetilanteessa.
 
 - **Palvelin osaa vain salata.** Palvelimella on vain age-julkinen avain (`/opt/nxd/dns/backup-recipient.txt`). Yksityinen avain on vain ylläpitäjällä, joten murtautuja ei saa vanhoja kopioita auki. Jos yksityinen avain katoaa, kopioita ei saa auki kukaan; se säilytetään salasananhallinnassa ja toisessa paikassa.
 
-- **Seuranta:** onnistunut automaattinen ajo kirjoittaa tiedoston `/var/lib/admin-audit/backup.status`, ja onnistunut `sudo backup-infra` kirjoittaa `/var/lib/admin-audit/manual-backup.status`. `check` varoittaa `backup`, jos automaattisesta kopiosta on yli 36 h, ja `manual-backup`, jos käsin otetusta kopiosta on yli 14 vrk tai sellaista ei ole kirjattu.
+- **Seuranta:** onnistunut ajo (ajastettu tai `sudo backup`) kirjoittaa tiedoston `/var/lib/admin-audit/backup.status`. `check` varoittaa `backup`, jos viimeisestä kopioajosta on yli 36 h tai status-tiedostoa ei ole.
 
-- **Kaksi paikkaa:** USB-levy suojaa SSD:n hajoamiselta mutta ei tulipalolta tai varkaudelta, siksi käsin otettu kopio siirretään muualle.
+- **Toinen paikka:** USB-levy suojaa SSD:n hajoamiselta mutta ei tulipalolta tai varkaudelta, joten `.age`-tiedosto kannattaa kopioida toisellekin paikalle (esim. Macille) — se avautuu yksityisellä avaimella missä tahansa.
 
 - **Palautusta ei ole vielä testattu** (tilanne 9.11.2026). Täysi palautus kokeillaan VPS-siirron yhteydessä, ja silloin kopiot siirtyvät myös pilvitallennukseen (työloki). Sen jälkeen purku testataan muutaman kuukauden välein.
 
-Käsin otettu kopio haetaan Macille (ajetaan Macilla):
+Toiseen paikkaan otettava `.age`-kopio haetaan USB-levystä Macille (ajetaan Macilla; levy on irti, joten se liitetään ensin palvelimessa ja kopioinnin jälkeen irrotetaan):
 
 ```
-rsync -av <käyttäjä>@<palvelin>:infra-backup-PVM.tgz.gpg ~/infra-backup/
+ssh -t <käyttäjä>@<palvelin> 'sudo mount /mnt/backup'
+rsync -av --rsync-path='sudo rsync' <käyttäjä>@<palvelin>:/mnt/backup/infra/infra-backup-PVM.tgz.age ~/infra-backup/
+ssh -t <käyttäjä>@<palvelin> 'sudo umount /mnt/backup'
 ```
 
-Purku (age-kopio koneella, jolla yksityinen avain on; gpg-kopio `gpg -d`):
+Purku (age-kopio koneella, jolla yksityinen avain on; vanhoissa `.gpg`-kopioissa `gpg -d`):
 
 ```
 age -d -i <avaintiedosto> infra-backup-PVM.tgz.age | tar xz
@@ -40,17 +42,13 @@ age -d -i <avaintiedosto> infra-backup-PVM.tgz.age | tar xz
 mkdir files && tar xzf files.tgz -C files
 ```
 
-Kopioinnin voi tarkistaa ilman palautusta skriptillä `restore-test.ts` (ajetaan Macilla hakemistossa `~/nxd`, ei koske palvelinta):
-
-```
-fnm exec --using=.node-version -- node ~/nxd/commands/system/restore-test.ts ~/infra-backup/infra-backup-PVM.tgz.gpg
-```
-
-Gpg-kopiossa salasana kysytään gpg:n omassa kehotteessa. Age-kopiossa (`.tgz.age`, esim. USB-levyn kopio) annetaan avaintiedoston polku:
+Kopioinnin voi tarkistaa ilman palautusta skriptillä `restore-test.ts` (ajetaan Macilla hakemistossa `~/nxd`, ei koske palvelinta). Age-kopiossa (`.tgz.age`, esim. USB-levyn kopio) annetaan avaintiedoston polku:
 
 ```
 fnm exec --using=.node-version -- node ~/nxd/commands/system/restore-test.ts --key <avaintiedosto> ~/infra-backup/infra-backup-PVM.tgz.age
 ```
+
+Vanhoissa gpg-kopioissa (`.tgz.gpg`, ennen `backup`-komennon käyttöönottoa otetut) salasana kysytään gpg:n omassa kehotteessa, eikä avaintiedostoa tarvita.
 
 Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautusohjeen tarvitsema on mukana (purettava tiedosto, tietokantakopio `state/data.sqlite` ja sen taulut, asetukset, varmenteet, ajastimet). Jokaisesta kohdasta tulostuu PASS-, FAIL- tai INFO-rivi; FAIL tarkoittaa, että palautusohjeessa nimetty asia puuttuu. Se ei tulosta salasanoja, avaimia eikä salaisuuksia, eikä poista mitään palvelimelta; väliaikaishakemisto tuhotaan lopuksi. Se tarkistaa vain, että tiedostot ovat kopiossa; varsinaista palautusta palvelimelle se ei kokeile.
 
@@ -72,7 +70,7 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 
 1. Tarkista palomuurisäännöt (`/etc/ufw/before.rules`), sallitut portit (`sudo ufw status`: 80/tcp, 443/tcp, 443/udp, 853/tcp, 51820/udp; puuttuvat `sudo ufw allow <portti>/<tcp|udp>`), ajastukset (/etc/cron.d/nxd) ja `resolv.conf` (127.0.0.1).
 
-1. USB-levy: luo `/mnt/backup`, lisää fstab-rivi UUID:llä (`lsblk -f`, `noauto,nofail,noatime`) ja testaa `backup-disk`.
+1. USB-levy: luo `/mnt/backup`, lisää fstab-rivi UUID:llä (`lsblk -f`, `noauto,nofail,noatime`) ja testaa `sudo backup`.
 
 1. Tarvittaessa `build-public-page` ja `public-page on`. Lopuksi `check` (`ALL OK`) ja profiilit laitteille, jos polut muuttuivat.
 

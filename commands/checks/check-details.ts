@@ -80,11 +80,6 @@ export const main = async (
     d.backup === null
       ? 'backup none'
       : `backup ${Math.trunc((nowSec - d.backup.ts) / 3600)}h ago · ${d.backup.count === '' ? '0' : d.backup.count} ${(d.backup.count === '' ? '0' : d.backup.count) === '1' ? 'copy' : 'copies'} · ${d.backup.free === '' ? '?' : d.backup.free} free`;
-  const mbkText =
-    d.manualBackup === null
-      ? 'manual none'
-      : `manual ${Math.trunc((nowSec - d.manualBackup.ts) / 86400)}d ago`;
-
   const largest =
     d.dirs.length === 0
       ? '-'
@@ -174,7 +169,7 @@ export const main = async (
     }
   }
   io.out.write('\n');
-  io.out.write(`UPKEEP · ${bkText} · ${mbkText}\n`);
+  io.out.write(`UPKEEP · ${bkText}\n`);
   lw = 4;
   row(
     'Cert',

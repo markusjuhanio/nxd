@@ -5,10 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import {
-  backupStatus,
-  manualBackupStatus,
-} from '../../../core/checks/status.ts';
+import { backupStatus } from '../../../core/checks/status.ts';
 import { makeCtx } from '../../helpers.ts';
 
 const auditDir = (ctx: { adminAuditDir: string }) => {
@@ -42,25 +39,12 @@ void test('a TELEPORTER= line in an old status file is ignored', () => {
     free: '9G',
     ts: 1700000000,
   });
-  writeFileSync(
-    join(dir, 'manual-backup.status'),
-    'TS=1700000000\nTELEPORTER=missing\n',
-  );
-  assert.deepEqual(manualBackupStatus(ctx), { ts: 1700000000 });
 });
 
 void test('missing/unreadable status files → null', () => {
   const { ctx } = makeCtx();
   auditDir(ctx);
   assert.equal(backupStatus(ctx), null);
-  assert.equal(manualBackupStatus(ctx), null);
-});
-
-void test('non-numeric TS → 0 like ${TS:-0} arithmetic', () => {
-  const { ctx } = makeCtx();
-  const dir = auditDir(ctx);
-  writeFileSync(join(dir, 'manual-backup.status'), 'TS=never\n');
-  assert.deepEqual(manualBackupStatus(ctx), { ts: 0 });
 });
 
 void test('keys outside ^KEY= are ignored', () => {

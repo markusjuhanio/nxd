@@ -154,7 +154,7 @@ void test('checkRestoreTree missing consumer item', async () => {
     {
       kind: 'fail',
       label: 'etc/resolv.conf',
-      note: 'manual/05-recovery.md:73',
+      note: 'manual/05-recovery.md:71',
     },
   );
 });
@@ -171,8 +171,8 @@ void test('checkRestoreTree empty dirs', async () => {
   assert.equal(t.fail, 21);
   // 4f2724a:dns/scripts/system/restore-test.sh:49 — the files.tgz check FAILs on an empty root
   assert.deepEqual(t.items.filter((i) => i.kind === 'fail').slice(0, 2), [
-    { kind: 'fail', label: 'files.tgz', note: 'manual/05-recovery.md:40' },
-    { kind: 'fail', label: 'etc/', note: 'manual/05-recovery.md:61' },
+    { kind: 'fail', label: 'files.tgz', note: 'manual/05-recovery.md:42' },
+    { kind: 'fail', label: 'etc/', note: 'manual/05-recovery.md:59' },
   ]);
   // absent INFO items carry their note
   assert.deepEqual(

@@ -35,7 +35,7 @@ Riskienhallinta, NIS2 art. 21(2) a–j (tarkemmin asetuksen liitteessä):
 |---|---|---|
 | Riskiarvio ja tietoturvapolitiikka | – | 1–2 sivua: mitä suojataan, suurimmat riskit, mitä niille tehdään |
 | Poikkeamien käsittely | `check`, ovh-dyn-diagnostiikka journaliin, `debug-user`, `why` | ohje: havaitseminen, toimet, ilmoitusrajat; hälytys katkosta puhelimeen |
-| Jatkuvuus ja varmuuskopiot | `backup-infra` (salattu age), `backup-disk` (7 pv), siirto-ohje `docs/manual/05-recovery.md` | palautuksen testaus kirjattuna; varayhteys (kotinetti katkeilee) |
+| Jatkuvuus ja varmuuskopiot | `backup` (salattu age, 7 pv), siirto-ohje `docs/manual/05-recovery.md` | palautuksen testaus kirjattuna; varayhteys (kotinetti katkeilee) |
 | Toimitusketju | estolistojen, fonttien, ohjelmien ja Let's Encryptin ehdot tarkistettu | riippuvuuslista: ISP, OVH (DynHost, DNS), Let's Encrypt, listojen tekijät |
 | Hankinta, ylläpito, haavoittuvuudet | `deploy` (syntaksi- ja konfiguraatiotarkistus, palautus virheestä), `update-caddy` | kirjattu tapa seurata tietoturvapäivityksiä (Debian, dnsdist, unbound, Caddy) |
 | Toimien tehokkuuden arviointi | `file-check` (muutokset tiedostoihin), work-log | vuosittainen läpikäynti kirjattuna |

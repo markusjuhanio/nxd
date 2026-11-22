@@ -38,7 +38,7 @@
 **Deployed**: Yes (`03b3c02` — owner `deploy` output: `deployed 03b3c02`)
 **Status**: Done
 
-## [2026-11-22 01:21] [nxd] [main] unified backup command — plan approved, not started
+## [2026-11-22 04:31] [nxd] [main] unified backup command — implemented, owner tests pending
 
 **Objective & Rationale**: Owner request — merge `backup-infra` + `backup-disk` into one `backup` command (the whole USB age-backup flow in-process) and remove the manual symmetric-gpg mode. Records the roadmap item-3 decision: keep the custom tar|age pipeline (restic/borg rejected); the cloud upload stays a later task (item 4 #5, owner marked it "when VPS confirmed" in `0ce86ea`).
 
@@ -52,25 +52,30 @@
 - Plan written `.agents/plans/2026-11-22-unified-backup-command.md`; `check-plan.sh` → `plan ok` after two placeholder fixes.
 - Plan review #1: 5 findings (2 medium — `file-check accept` ordering vs the unit `rm`, restore-test doc-cite cascade; 3 low) → all fixed; #2: no findings (`.agents/reports/plan-review-unified-backup{,-r2}.md`).
 - Plan approved by owner 2026-11-22; decisions answered: rename units to `backup.*`, drop the manual gpg mode.
+- Implemented: `core/system/backup.ts` (merged mount→state→tar|age→mirror→prune→status→umount, in-process) + `commands/system/backup.ts`; old `backup-infra`/`backup-disk` sources, commands, systemd units and tests deleted; readers (`status`/`check`/`details`/`check-all`/`check-details`), `context`/`bin`, `commands.ts`, `restore-test` cites, `server/{links,manifest}`, KI + Finnish manuals + legal-checklist + roadmap all updated.
+- `npm run check` green (tsc, eslint, prettier, 553/553); change review #1 → 3 findings fixed (workdir rm must survive umount failure — regression test added; two Finnish doc leftovers), #2 → 1 finding fixed (restore-test cite `backup.ts:251`→`:256`) (`.agents/reports/verification-findings.md`).
 
 **Evidence**:
 - Verified: cited lines read this session — `backup-infra.ts` (manual/auto branches), `backup-disk.ts` (mount/spawn/prune/status/umount), `status.ts`, `check.ts:404-415`, `details.ts`, `check-all.ts:75-78,122`, `check-details.ts:83-86`, `context.ts:12-17,78-81`, `bin.ts:20,47`, `commands.ts:81-84`, `manifest:24-25`, `links:8-9`, both systemd units, `restore-test.ts:174-226` cites, both backup test pairs, KI-04/05/06, `core/01`, `conventions.md:104-105`, manuals.
-- Verified: `check-plan.sh` → `plan ok`; plan-review reports in `.agents/reports/`.
-- Unverified: none — both owner decisions answered at approval (rename units, drop manual gpg).
+- Verified: `npm run check` → tsc + eslint + prettier + 553/553 tests pass; change-review reports in `.agents/reports/verification-findings.md`.
+- Unverified: owner `after push` test steps on mini (timer swap, real `sudo backup`) — pending.
 
 **Execution Rules**: plan `.agents/plans/2026-11-22-unified-backup-command.md`; "For the owner" holds the timer-swap order and rollback steps; all owner test steps are `after push` on mini.
 
 **Current Status / TODOs**:
 - [x] Plan written, `check-plan.sh` ok, plan review clean (round 2), owner approved
-- [ ] Implement the approved plan — new session: `Implement the approved plan .agents/plans/2026-11-22-unified-backup-command.md (unified backup command); start from implementation.`
+- [x] Implement the approved plan — `npm run check` green (553/553), change reviews #1-#2 findings all fixed
+- [ ] Owner approves commit message → commit + push
+- [ ] Owner `after push` test steps on mini (7 steps in the plan's "Test it yourself")
+- [ ] Finalize work-log entry
 
-**Blockers**: none — approved, awaiting implementation session
+**Blockers**: none — awaiting owner commit approval, then after-push tests on mini
 
-**Files Modified**: none in the repo (plan + reports are `.agents/` scratch)
+**Files Modified**: `core/system/backup.ts` [new], `commands/system/backup.ts` [new], `core/system/{backup-infra,backup-disk}.ts` [del], `commands/system/{backup-infra,backup-disk}.ts` [del], `server/systemd/backup{,-disk}.{service,timer}` (rename), `server/{links,manifest}`, `core/checks/{status,check,details}.ts`, `core/runtime/{context,bin}.ts`, `core/system/{commands,restore-test}.ts`, `commands/checks/{check-all,check-details}.ts`, `tests/{helpers,core/checks/status.test,core/system/{commands,restore-test,backup}.test,commands/system/backup.test}.ts` (+4 old backup tests deleted), `docs/ki/{conventions,core/01-shared-core,server/04-operations-and-deploy,server/05-monitoring-and-cli,server/06-conventions}.md`, `docs/manual/{01,02,03,05,06}*.md`, `docs/plans/{legal-checklist,roadmap}.md` — all uncommitted in the working tree
 **Plan**: `.agents/plans/2026-11-22-unified-backup-command.md`
-**Git Context**: `main` @ `4deb1b8` `record unified backup plan in work-log` (on `0ce86ea` `update roadmap`)
+**Git Context**: `main` @ `d299816` `remove this 'lists' from commands cmd`; changes uncommitted
 
-**Verification Status**: N/A (plan only, no code changed)
-**Pushed**: Yes (4deb1b8)
-**Deployed**: Not needed
+**Verification Status**: Verified - No Issues (change reviews #1-#2, all findings fixed)
+**Pushed**: No
+**Deployed**: No
 **Status**: In progress

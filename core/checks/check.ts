@@ -62,7 +62,7 @@ import {
   updatesStatus,
 } from './probes.ts';
 import { checkSince, kernelJournal } from './since.ts';
-import { backupStatus, manualBackupStatus } from './status.ts';
+import { backupStatus } from './status.ts';
 
 // check-all.sh:122-125 — the warn names that go to the `machine` half of
 // the status line; everything else is `network`.
@@ -100,7 +100,6 @@ export interface CheckData {
   listening: string;
   lists: ListsStatus | null;
   load: { l1: string; l15: string; l5: string };
-  manualBackup: { ts: number } | null;
   mem: {
     availMb: number | null;
     swapMb: number | null;
@@ -407,12 +406,6 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   } else if (Math.trunc((nowSec - bk.ts) / 3600) > 36) {
     warn.push('backup');
   }
-  const mbk = manualBackupStatus(ctx);
-  if (mbk === null) {
-    warn.push('manual-backup');
-  } else if (nowSec - mbk.ts > 14 * 86400) {
-    warn.push('manual-backup');
-  }
   // the Admin log row probes the rsyslog daemon — same is-active probe
   // as the CHECK_SERVICES probes above
   const rsyslog = (
@@ -491,7 +484,6 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     listening: unexpected,
     lists,
     load: { l1, l15, l5 },
-    manualBackup: mbk,
     mem: {
       availMb: mi.memAvailMb,
       swapMb: mi.swapUsedMb,
