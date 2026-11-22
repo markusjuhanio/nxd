@@ -7,7 +7,11 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { getDebugState, setDebug } from '../../../core/dnsdist/debug.ts';
+import {
+  colorDebugLine,
+  getDebugState,
+  setDebug,
+} from '../../../core/dnsdist/debug.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { loadStoreRows, openStore } from '../../../core/store/db.ts';
 import {
@@ -19,6 +23,7 @@ import {
   nonBundleInstalls,
 } from '../../helpers.ts';
 
+const ESC = '\u001b';
 const NOW = FIXTURE_NOW;
 
 const storeDebug = (ctx: {
@@ -139,4 +144,20 @@ void test('getDebugState → expiry + logPath; off → not-found', () => {
       return true;
     },
   );
+});
+
+void test('colorDebugLine wraps known results, leaves the rest', () => {
+  const ok = '10:21:03 default A api.example.com ok';
+  assert.equal(colorDebugLine(ok), `${ESC}[32m${ok}${ESC}[0m`);
+  // the result field keeps its internal spaces (`blocked (<reason>)`)
+  const blocked = '10:21:03 default A api.example.com blocked (ads,adult)';
+  assert.equal(colorDebugLine(blocked), `${ESC}[31m${blocked}${ESC}[0m`);
+  const safesearch = '10:21:03 default A search.example.com safesearch';
+  assert.equal(colorDebugLine(safesearch), `${ESC}[33m${safesearch}${ESC}[0m`);
+  const refused = '10:21:03 default A api.example.com refused (limit)';
+  assert.equal(colorDebugLine(refused), `${ESC}[35m${refused}${ESC}[0m`);
+  const unknown = '10:21:03 default A api.example.com weird';
+  assert.equal(colorDebugLine(unknown), unknown);
+  const garbage = 'short line';
+  assert.equal(colorDebugLine(garbage), garbage);
 });

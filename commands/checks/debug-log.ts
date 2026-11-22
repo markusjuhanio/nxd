@@ -5,7 +5,7 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { getDebugState } from '../../core/dnsdist/debug.ts';
+import { colorDebugLine, getDebugState } from '../../core/dnsdist/debug.ts';
 import { localHm } from '../../core/pure/format.ts';
 import { bin } from '../../core/runtime/bin.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
@@ -27,9 +27,11 @@ export const main = async (
   io.out.write(
     `debug log · ${st.user} · until ${localHm(st.expiresAt * 1000)} · ctrl+c to stop\n`,
   );
-  // debug-log.sh:15 — exec tail -n 50 -F <log> 2>/dev/null
+  // debug-log.sh:15 — exec tail -n 50 -F <log> 2>/dev/null; lines are
+  // colored by result on a tty only — pipes stay plain
   const h = stream([bin.tail, '-n', '50', '-F', st.logPath], {
-    onLine: (line) => io.out.write(`${line}\n`),
+    onLine: (line) =>
+      io.out.write(`${io.tty === true ? colorDebugLine(line) : line}\n`),
     runner: ctx.runner,
     stderr: 'ignore',
   });

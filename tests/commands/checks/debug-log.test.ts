@@ -17,18 +17,18 @@ import {
   outText,
 } from '../../helpers.ts';
 
+const ESC = '\u001b';
 const NOW = FIXTURE_NOW;
+const TAIL_LINES =
+  '12:00:01 default A example.com ok\n' +
+  '12:00:02 default A bad.example.com blocked (ads)\n';
 
 void test('debug-log', async () => {
   const exp = Math.floor(NOW / 1000) + 3600;
   const { ctx } = fixtureCtx({
     rows: { debug: [{ epoch: String(exp), user: 'a1x_liisa' }] },
   });
-  const { runner } = makeRunner({
-    [bin.tail]: () => ({
-      stdout: '12:00:01 q example.com OK\n12:00:02 q bad.com BLOCKED\n',
-    }),
-  });
+  const { runner } = makeRunner({ [bin.tail]: () => ({ stdout: TAIL_LINES }) });
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa'], io), 0);
@@ -36,8 +36,26 @@ void test('debug-log', async () => {
   assert.equal(
     outText(out),
     `debug log · a1x_liisa · until ${localHm(exp * 1000)} · ctrl+c to stop\n` +
-      '12:00:01 q example.com OK\n' +
-      '12:00:02 q bad.com BLOCKED\n',
+      TAIL_LINES,
+  );
+});
+
+void test('debug-log tty colors results', async () => {
+  const exp = Math.floor(NOW / 1000) + 3600;
+  const { ctx } = fixtureCtx({
+    rows: { debug: [{ epoch: String(exp), user: 'a1x_liisa' }] },
+  });
+  const { runner } = makeRunner({ [bin.tail]: () => ({ stdout: TAIL_LINES }) });
+  ctx.runner = runner;
+  const { err, io, out } = makeIo(true);
+  assert.equal(await runMain(main, ctx, ['liisa'], io), 0);
+  assert.equal(errText(err), '');
+  // the header stays plain; tailed lines are wrapped by result
+  assert.equal(
+    outText(out),
+    `debug log · a1x_liisa · until ${localHm(exp * 1000)} · ctrl+c to stop\n` +
+      `${ESC}[32m12:00:01 default A example.com ok${ESC}[0m\n` +
+      `${ESC}[31m12:00:02 default A bad.example.com blocked (ads)${ESC}[0m\n`,
   );
 });
 

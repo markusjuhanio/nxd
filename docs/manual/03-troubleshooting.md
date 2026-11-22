@@ -58,6 +58,7 @@ Debug-tila kirjaa yhden käyttäjän kyselyt (kaikki profiilit) rajatuksi ajaksi
    ```
 
    Tulos on `ok`, `blocked` (dnsdist esti — listalta tai CNAME-kohteena), `safesearch` (kids, dnsdist vastasi) tai `refused (limit)` (nopeusraja).
+   Terminaalissa `debug-log` värittää rivit tuloksen mukaan (`ok` vihreä, `blocked (…)` punainen, `safesearch` keltainen, `refused (limit)` magenta); putkeen tai tiedostoon ohjattuna värit jäävät pois.
 1. `why nxd_tv default api.esimerkki-tv.fi` kertoo syyn, ja tarvittaessa `allow-domain`.
 1. `debug-user nxd_tv off` lopettaa tilan ja poistaa lokin heti.
 

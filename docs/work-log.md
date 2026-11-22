@@ -1,3 +1,39 @@
+## [2026-11-22 17:22] [nxd] [main] color debug-log output by result — implemented, review clean
+
+**Objective & Rationale**: Owner request — `debug-log` colors each line by result like `live` does (red blocked, green allowed, etc.).
+
+**Implementation Plan Summary**:
+- Plan `.agents/plans/2026-11-22-debug-log-colors.md` — owner approved 2026-11-22, `Size: small` (plan review skipped, agent self-checked). Design: `colorDebugLine` in `core/dnsdist/debug.ts` maps the result field (`ok`/`blocked (…)`/`safesearch`/`refused (limit)`, written by dnsdist.conf `debugLog`) to the `live` palette; `commands/checks/debug-log.ts` applies it only when `io.tty` (pipes stay plain).
+
+**Walkthrough Summary**:
+- Implemented per plan: `colorDebugLine` (`readFields(line, 5)[4]` → ok 32 / `blocked (` 31 / `safesearch` 33 / `refused (limit)` 35, anything else unchanged) + the `io.tty === true` gate in `debug-log`'s `onLine`; tests via one worker, docs via another (KI-05 row `dbgWrite`→`debugLog` + tty colors, KI-core-01 module row, conventions.md checklist coupling line, one Finnish manual sentence).
+- Classifier verified live before checks: all four results wrap, unknown + garbage lines print plain.
+
+**Evidence**:
+- Verified: `npm run check` green — tsc, eslint, prettier, `node --test tests/` 557/557 (was 555; +2 new tests).
+- Verified: change review #1 → no findings (`.agents/reports/verification-findings.md`); the reviewer reproduced `node --test tests/` 557/557 in a temp copy.
+- Verified: plan claims — file reads this session (`dnsdist.conf:71-88,520-591`, `debug-log.ts`, `live.ts`, `cli.ts:24-36`, `format.ts:171`, `helpers.ts:631-649`, `context.ts:98-118`, KIs + manuals).
+
+**Execution Rules**: none yet.
+
+**Current Status / TODOs**:
+- [x] Plan written, `check-plan.sh` ok, owner approved
+- [x] Implement per the plan — `npm run check` green (557/557), change review #1 clean
+- [ ] Commit + push (message via create-commit-msg, owner-approved)
+- [ ] Owner `after push` steps on mini (deploy → file-check accept + check → debug-user/dig/debug-log color check → off)
+- [ ] Finalize
+
+**Blockers**: none
+
+**Files Modified**: `core/dnsdist/debug.ts`, `commands/checks/debug-log.ts`, `tests/core/dnsdist/debug.test.ts`, `tests/commands/checks/debug-log.test.ts`, `docs/ki/{conventions.md,core/01-shared-core.md,server/05-monitoring-and-cli.md}`, `docs/manual/03-troubleshooting.md`, `docs/work-log.md` — uncommitted
+**Plan**: `.agents/plans/2026-11-22-debug-log-colors.md`
+**Git Context**: `main` @ `21f37cf` + uncommitted change set
+
+**Verification Status**: Verified - No Issues (change review #1)
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-22 16:53] [nxd] [main] remove service own-domain level — done
 
 **Objective & Rationale**: Owner wants custom domain rules to stop auto-applying to every user — the `service` level of `own_domains` (14 rules imported from the old Pi-hole admin panel, hitting every profile) is removed totally; account/user/profile rules stay for manual adds.
