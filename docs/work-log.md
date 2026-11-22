@@ -1,3 +1,40 @@
+## [2026-11-22 11:18] [nxd] [main] roadmap 4c fallback resolver — DNS4EU replaces Elisa
+
+**Objective & Rationale**: Owner changed the 4c fallback-resolver decision made earlier today (was: Elisa `193.229.0.40`/`193.229.0.42`, `resolver1/2.elisa.fi` — recorded in `docs/work-log-archive/2026-11.md`): DNS4EU `86.54.11.1`/`86.54.11.201` (`protective.joindns4.eu`, DNS4EU public service run by Whalebone s.r.o., Czech Republic — EU/GDPR service; the `protective` variant also blocks malicious domains).
+
+**Implementation Plan Summary**:
+- Docs-only: update the two resolver mentions in `docs/plans/roadmap.md` (the 4c bullet and the server-side "Fallback resolver" bullet) and record the decision here. No code — the fallback resolver is not implemented yet (`server/dnsdist/dnsdist.conf` still has only the unbound upstream).
+
+**Walkthrough Summary**:
+- Verified DNS4EU facts before writing: `86.54.11.1`/`86.54.11.201` are the IPv4 pair of the "protective" variant, `protective.joindns4.eu` its hostname, operator Whalebone s.r.o. (Czech Republic), AS198121 — web sources: joindns4.eu, proxies.sx, dnsium.com.
+- Change review #1 flagged the missing work-log entry → added; #2 flagged the entry format → rewritten to the standard fields.
+
+**Evidence**:
+- Verified: `docs/plans/roadmap.md` resolver mentions now name DNS4EU `86.54.11.1`/`86.54.11.201` — file read after edit.
+- Verified: DNS4EU IPs, hostname, operator and variant filtering — web sources above (not a live DNS query).
+- Verified: change reviews #1–#2 ran on the docs diff; reports in `.agents/reports/review-4c-dns4eu.md`.
+
+**Execution Rules**: none
+
+**Current Status / TODOs**:
+- [x] Roadmap resolver mentions updated to DNS4EU
+- [x] Decision recorded in this entry
+
+**Blockers**: none
+
+**Files Modified**: `docs/plans/roadmap.md`, `docs/work-log.md`
+**Plan**: None
+**Git Context**: uncommitted; prior related commit `20b97b5` recorded the Elisa choice
+
+**Verification Status**: Reviewed (docs) - no open findings
+**Pushed**: With this commit
+**Deployed**: Not needed
+**Status**: Done
+
+## [2026-11-22 11:07] [nxd] [main] roadmap 4b Caddy egress allowlist — plan approved, not started
+
+Plan: `.agents/plans/2026-11-22-caddy-egress-allowlist.md` — approved by owner 2026-11-22 (2 plan-review rounds, round 2 clean); implementation starts in a new session. Design: ufw `owner-match` for uid `caddy` — ACCEPT tcp/443, LOG `[CADDY-OUT]` + REJECT for the rest (v4+v6, after the `_dnsdist` block); `check` gains a `caddy-out` warn, `live` prints `OUT caddy`; KI + Finnish manuals updated. Owner confirmed `systemctl show caddy.service -p User --value` → `caddy` on mini.
+
 ## [2026-11-22 10:21] [nxd] [main] backup schedule systemd timer → cron — done
 
 **Objective & Rationale**: Owner request — "convert it to cron": `backup.timer`/`backup.service` were the only custom systemd timer (everything else scheduled runs from `/etc/cron.d/nxd`); the timer came in with the initial import, not a deliberate choice. Resolves the roadmap "Cron vs systemd timers" item.
