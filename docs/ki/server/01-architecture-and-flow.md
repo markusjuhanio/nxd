@@ -81,7 +81,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 ### 3.3. Pi-hole FTL (removed at C2-3)
 - **State**: removed from the code at C2-3 — the CDB bundle has owned the whole query path since C1, and the owner purges the packages on `mini` after deploy (`apt purge` + the `/etc/pihole`, `/opt/pihole`, `/var/www/html/admin` leftovers). Its DHCP server died with the C1 stop — the router hands out addresses.
 - **Filtering Logic** (historical, pre-C1 — the shape dnsdist's `decide.ts` port follows): allow list (exact + regex) -> deny list (exact + regex) -> gravity -> else forward to unbound. RULE: allow always wins. CNAME deep inspection runs on the upstream answer: a CNAME target that is blocked blocks the whole reply.
-- **Own Host Name**: `mini`, `pi.hole` and their `.lan` forms now answer `192.168.0.99` from unbound's `local-names.conf` (`local-zone`/`local-data` + `local-ptr`; `dns.reply.host.*` was Pi-hole's equivalent).
+- **Own Host Name**: `mini`, `pi.hole` and their `.lan` forms now answer `192.168.0.99` from unbound's `local-names.conf` (`local-zone`/`local-data` + `local-data-ptr`; `dns.reply.host.*` was Pi-hole's equivalent).
 - **Block Response**: `0.0.0.0` (A) or `::` (AAAA) — dnsdist spoofs/forges the same shape (`core/checks/why.ts` still recognises it).
 - **Own Domains**: the store's `own_domains` table (written by `allow-domain`/`deny-domain`/`del-domain` and the `… drop` cleanups in the delete lifecycles, C2-1 store-only) is the only rule set — encoded into `users.cdb` records where the bundle decides.
 
