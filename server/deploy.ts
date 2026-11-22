@@ -9,7 +9,6 @@ import {
   rmSync,
   symlinkSync,
 } from 'node:fs';
-import { constants } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 
 // deploy.ts — sync the repo clone to the server, validate, restart only what
@@ -31,7 +30,7 @@ import { localYmdHms } from '../core/pure/format.ts';
 import { bin } from '../core/runtime/bin.ts';
 import { confirmPartial, isMainModule, runEntry } from '../core/runtime/cli.ts';
 import { parseEnvFile } from '../core/runtime/config.ts';
-import { ExecError, run } from '../core/runtime/exec.ts';
+import { execCode, ExecError, run } from '../core/runtime/exec.ts';
 import { atomicWrite, readIfExists } from '../core/runtime/fsx.ts';
 
 interface ManifestRow {
@@ -368,9 +367,7 @@ export const main = async (
         stdin: 'inherit',
         stdout: 'inherit',
       });
-      return (
-        r.code ?? (r.signal === null ? 1 : 128 + constants.signals[r.signal])
-      );
+      return execCode(r);
     }
 
     // deploy.sh:25-28 — status header + pending-commit list.
@@ -727,10 +724,7 @@ export const main = async (
     if (err instanceof ExecError) {
       // set -e parity for the unguarded calls (install, cp -p, systemctl):
       // exit with the failed command's status
-      return (
-        err.code ??
-        (err.signal === null ? 1 : 128 + constants.signals[err.signal])
-      );
+      return execCode(err);
     }
     throw err;
   }

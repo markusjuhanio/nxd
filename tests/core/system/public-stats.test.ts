@@ -52,6 +52,24 @@ void test('publicStats page on writes the totals JSON', () => {
   assert.equal(statSync(ctx.nxdPublicDir).mode & 0o777, 0o755);
 });
 
+void test('publicStats prints full counts above six digits', () => {
+  const { ctx } = makeCtx(
+    { stats: { '2026-11-14': '_all 1234567 42\n' } },
+    NOW,
+  );
+  mkdirSync(dirname(ctx.publicIndex), { recursive: true });
+  writeFileSync(ctx.publicIndex, 'x');
+  publicStats(ctx);
+  const target = join(ctx.nxdPublicDir, 'stats.json');
+  // roadmap 4a #9 — String(n), not awk %.6g: 1234567 keeps every digit
+  assert.equal(
+    readFileSync(target, 'utf8'),
+    '{"updated":"12:00","from":"2026-11-14","p":[' +
+      '{"q":1234567,"b":42},{"q":1234567,"b":42},' +
+      '{"q":1234567,"b":42},{"q":1234567,"b":42}]}\n',
+  );
+});
+
 void test('publicStats page off rejects on a real rm failure', () => {
   const { ctx } = makeCtx({}, NOW);
   const target = join(ctx.nxdPublicDir, 'stats.json');

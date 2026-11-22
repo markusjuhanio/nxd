@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { isStatsDayName, statsAllTime, statsSum } from '../dnsdist/stats.ts';
-import { awkG6, cmpStr, localHm, localYmd } from '../pure/format.ts';
+import { cmpStr, localHm, localYmd } from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { atomicWrite, isFile, rmForce } from '../runtime/fsx.ts';
 
@@ -46,13 +46,11 @@ export const publicStats = (ctx: ServerContext): void => {
   const parts: string[] = [];
   for (const n of [1, 7, 30]) {
     const all = statsSum(ctx, n, nowMs).get('_all');
-    parts.push(
-      `{"q":${awkG6(all?.queries ?? 0)},"b":${awkG6(all?.blocked ?? 0)}}`,
-    );
+    parts.push(`{"q":${all?.queries ?? 0},"b":${all?.blocked ?? 0}}`);
   }
   // public-stats.sh:21 — all time: every glob-matched daily file's _all
   const allTime = statsAllTime(ctx);
-  parts.push(`{"q":${awkG6(allTime.queries)},"b":${awkG6(allTime.blocked)}}`);
+  parts.push(`{"q":${allTime.queries},"b":${allTime.blocked}}`);
   // public-stats.sh:24 — one JSON line, trailing newline
   const body = `{"updated":"${localHm(nowMs)}","from":"${first}","p":[${parts.join(',')}]}\n`;
   // public-stats.sh:23-26 — mktemp + chmod 644 + mv

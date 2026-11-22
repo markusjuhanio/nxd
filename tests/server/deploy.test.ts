@@ -816,6 +816,17 @@ void test('apply re-execs the checked-out deploy.ts once', async () => {
   );
 });
 
+void test('re-exec child killed by a signal exits 128+n', async () => {
+  const f = fixture();
+  const tsPath = join(f.repo, 'server', 'deploy.ts');
+  writeFileSync(tsPath, '// stub\n');
+  f.handlers[process.execPath] = (argv) =>
+    argv[1] === '--check' ? {} : { signal: 'SIGTERM' };
+  const r = await runDeploy(f, ['apply'], 'y\n', { reexec: true });
+  // execCode parity — SIGTERM → 128 + 15
+  assert.equal(r.code, 143);
+});
+
 void test('S14 server/deploy.ts wins over a stale dns/deploy.ts', async () => {
   const f = fixture();
   const s14 = join(f.repo, 'server', 'deploy.ts');

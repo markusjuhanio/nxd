@@ -10,7 +10,6 @@ import { test } from 'node:test';
 
 import {
   ago,
-  awkG6,
   awkNum,
   cmpStr,
   countList,
@@ -162,22 +161,6 @@ void test('readFields (bash read -r splitting)', () => {
   // fewer fields → empty strings
   assert.deepEqual(readFields('a b', 4), ['a', 'b', '', '']);
   assert.deepEqual(readFields('', 2), ['', '']);
-});
-
-void test('awkG6 (awk OFMT %.6g)', () => {
-  // fixed notation while -4 <= exp < 6, exponential outside; 6 sig digits,
-  // trailing zeros stripped (public-stats.sh:17,21,24 embed these verbatim)
-  assert.equal(awkG6(0), '0');
-  assert.equal(awkG6(100), '100');
-  assert.equal(awkG6(123456), '123456');
-  assert.equal(awkG6(1000000), '1e+06');
-  assert.equal(awkG6(1234567), '1.23457e+06');
-  assert.equal(awkG6(0.0001), '0.0001');
-  assert.equal(awkG6(0.00001), '1e-05');
-  assert.equal(awkG6(2.5), '2.5');
-  assert.equal(awkG6(-42), '-42');
-  assert.equal(awkG6(999999.9), '1e+06'); // rounding bumps the exponent
-  assert.equal(awkG6(123.456), '123.456');
 });
 
 void test('isoLocal (date -Is)', () => {

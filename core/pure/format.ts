@@ -122,36 +122,6 @@ export const isoLocal = (ms: number): string => {
   return `${localYmd(ms)}T${localHm(ms)}:${pad2(d.getSeconds())}${sign}${oh}:${om}`;
 };
 
-// awk's OFMT/CONVFMT '%.6g' — 6 significant digits, %e style when the
-// decimal exponent is < -4 or >= 6, else %f, trailing zeros stripped.
-// Used where script output embeds awk-printed numbers verbatim
-// (public-stats.sh:17,21,24 JSON values).
-export const awkG6 = (n: number): string => {
-  if (!Number.isFinite(n)) {
-    return 'nan';
-  }
-  if (n === 0) {
-    return '0';
-  }
-  // round to 6 significant digits first — rounding can bump the exponent
-  // (999999.9 → 1e+06)
-  const rounded = Number(n.toPrecision(6));
-  const rexp = Math.floor(Math.log10(Math.abs(rounded)));
-  if (rexp >= 6 || rexp < -4) {
-    const [mant, ex] = rounded.toExponential(5).split('e');
-    const m = mant.replace(/0+$/, '').replace(/\.$/, '');
-    const sign = ex.startsWith('-') ? '-' : '+';
-    const digits = ex.replace(/^[+-]/, '').padStart(2, '0');
-    return `${m}e${sign}${digits}`;
-  }
-  const decimals = Math.max(0, 5 - rexp);
-  let s = rounded.toFixed(decimals);
-  if (s.includes('.')) {
-    s = s.replace(/0+$/, '').replace(/\.$/, '');
-  }
-  return s;
-};
-
 // awk numeric coercion of a field: leading numeric prefix, else 0.
 // Shared by the stats parsers (stats.inc:15, ratelimit.inc:5-6) and the
 // check readers (workarounds report #1/#8).

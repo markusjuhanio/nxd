@@ -1,3 +1,43 @@
+## [2026-11-22 02:50] [nxd] [main] roadmap item 4a — class A small fixes, plan approved
+
+**Objective & Rationale**: Owner asked to plan roadmap item 4 (Remaining class A) minus the VPS-tagged items (#5 cloud backup, monitoring). Owner approved the split into 4a (small fixes #8+#9), 4b (Caddy egress allowlist), 4c (fallback resolver); approved #9; chose the fallback resolver.
+
+**Implementation Plan Summary**:
+- Plan `.agents/plans/2026-11-22-class-a-small-fixes.md` (`Size: small`): #8 `server/deploy.ts:372`/`:730-733` → shared `execCode` (`core/runtime/exec.ts:97`), drop the `constants` import; #9 `public-stats.ts:50,55` → `String(n)`, delete now-unused `awkG6` (`core/pure/format.ts:125-153`) + its test; stats.json pins stay, one >6-digit pin added; deploy.test.ts gains a SIGTERM→143 case.
+- Roadmap records the split; old sections renumbered 4b→4d, 4c→4e (label collision found in review); fallback resolver = Elisa `193.229.0.40`/`193.229.0.42` (`resolver1/2.elisa.fi`).
+
+**Walkthrough Summary**:
+- Verified every plan cite against source (deploy.ts, exec.ts, public-stats.ts, stats.ts, format.ts, tests, helpers.ts, Caddyfile, template JS, KI rows).
+- `check-plan.sh` → `plan ok`; `Size: small` → agent self-check, no plan-review subagent.
+- Change review #1 (docs): 1 high (new 4b/4c labels collided with existing `## 4b`/`## 4c` sections) → renumbered old sections to 4d/4e + updated refs in roadmap.md and conventions.md:32; #2: no findings (`.agents/reports/review-item4-split{,-r2}.md`).
+- Implemented: `deploy.ts` both exit-code sites → `execCode`, `constants` import dropped; `public-stats.ts` → `String(n)` ×4, `awkG6` deleted from `format.ts` + its test; new pins — stats.json `1234567` full digits, deploy SIGTERM→143; KI-01 `format.ts` row updated.
+- `npm run check` green (tsc, eslint, prettier, 558/558 tests); code change review #1: no findings (`.agents/reports/verification-findings.md`).
+
+**Evidence**:
+- Verified: cited lines read this session — deploy.ts:12,34,347,372,730-733; exec.ts:95-104; public-stats.ts:11,50,55; stats.ts:56-58,114-115; format.ts:125-153; format.test.ts:13,167-181; helpers.ts:87-93,129-130; template.html:617-621,632; manifest:8; links:44; conventions.md:131; KI-01:86, KI-04:33, KI-05:232.
+- Verified: Elisa IPs — `193.229.0.40`/`193.229.0.42` = `resolver1/2.elisa.fi`, AS719 Elisa Oyj (web: bgp.he.net, ipinfo.io).
+- Verified: `check-plan.sh` → `plan ok`; `npm run check` → 558 pass 0 fail; change reviews in `.agents/reports/`.
+- Unverified: owner test steps (all `after push` on mini) — pending.
+
+**Execution Rules**: plan `.agents/plans/2026-11-22-class-a-small-fixes.md`; `Size: small` → implemented in this session after approval; owner test steps all `after push` on mini (two `deploy` runs, stats.json cat, `check`).
+
+**Current Status / TODOs**:
+- [x] Item-4 split approved and recorded in roadmap; plan written, `check-plan.sh` ok, docs review clean (round 2)
+- [x] Implement the approved plan — checks green, change review #1 no findings
+- [ ] Owner tests on mini after push (plan "Test it yourself", 4 steps)
+- [ ] Finalize: roadmap #8/#9 done marks, work-log finalize
+
+**Blockers**: none
+
+**Files Modified**: `server/deploy.ts`, `core/pure/format.ts`, `core/system/public-stats.ts`, `tests/core/pure/format.test.ts`, `tests/core/system/public-stats.test.ts`, `tests/server/deploy.test.ts`, `docs/ki/core/01-shared-core.md`, `docs/plans/roadmap.md`, `docs/ki/conventions.md`, `docs/work-log.md` (all uncommitted)
+**Plan**: `.agents/plans/2026-11-22-class-a-small-fixes.md`
+**Git Context**: `main` @ `0742f9c` `record unified backup plan approval in work-log` + uncommitted changes
+
+**Verification Status**: Reviewed - no findings (change review #1, docs reviews #1-#2 earlier)
+**Pushed**: No
+**Deployed**: Not needed (deploys via owner `deploy` run on mini)
+**Status**: In progress
+
 ## [2026-11-22 01:21] [nxd] [main] unified backup command — plan approved, not started
 
 **Objective & Rationale**: Owner request — merge `backup-infra` + `backup-disk` into one `backup` command (the whole USB age-backup flow in-process) and remove the manual symmetric-gpg mode. Records the roadmap item-3 decision: keep the custom tar|age pipeline (restic/borg rejected); the cloud upload stays a later task (item 4 #5, owner marked it "when VPS confirmed" in `0ce86ea`).
