@@ -274,7 +274,7 @@ Uusi lista lisätään `LIST_SOURCES`-luetteloon repossa ja seuraava `lists-upda
 
 **Omat listat.** `fi-scam` sisältää suomalaisiin kohdistuvia huijaus- ja kalastelusivuja (pankit, Posti, Kela, Traficom; ryhmät Default, security ja kids). `fi-ads` sisältää suomalaisten sivujen mainos- ja seurantapalvelimia, joita muut listat eivät kata (ryhmät Default, ads ja kids); siihen lisätään vain mainos- ja seurantanimiä, ei koskaan sivuston päädomainia. `fi-kids` sisältää suomalaisia aikuis-, treffi- ja seuralaissivuja, joita muut listat eivät kata, sekä mask.icloud.com- ja mask-h2.icloud.com-estot iCloud Private Relayn kiertämisen varalta (vain ryhmä kids). Listat ovat repossa kansiossa `server/lists/` adblock-muodossa: `||nimi.fi^` estää nimen ja sen alidomainit (|| = alidomainit mukaan, ^ = nimen loppu), pelkkä nimi ilman merkkejä estää vain täsmälleen sen nimen, ja `!` aloittaa kommentin. Jokaisen merkinnän yläpuolelle kirjataan päivämäärä ja lähde. `deploy` tarkistaa, että jokainen rivi on kommentti, tyhjä, pelkkä nimi tai muotoa `||nimi.tld^` pienillä kirjaimilla (kirjoitusvirhe `||fi^` estäisi koko .fi:n) ja kopioi listat polkuun `/opt/nxd/dns/lists/` (gravity-ajoa ei enää ole — `lists-update` lukee ne `file://`-osoitteista).
 
-**Yksittäiset estot** (entinen Pi-holen domain-lista) ovat vain nimiä, jotka eivät sovi omille listoille: kansainväliset mainosverkot, joita muut listat eivät kata, Twitch-estot ja henkilökohtaiset estot. Ne ovat `own_domains`-taulun service-tason rivejä, joten dnsdist estää ne jokaiselle profiilille (hallinta `service`-kohteella, vain esto). Uusi suomalainen mainos- tai huijausnimi lisätään listalle, ei yksittäiseksi estoksi. Poikkeus: `mask.icloud.com` ja `mask-h2.icloud.com` estetään `fi-kids`-listalla, joten ne koskevat vain lapsia — aikuinen voi halutessaan käyttää iCloud Private Relaytä (se kierrättää Safarin DNS-kyselyt Applen kautta).
+**Yksittäiset estot** (entinen Pi-holen domain-lista) olivat nimiä, jotka eivät sopineet omille listoille: kansainväliset mainosverkot, joita muut listat eivät kata, Twitch-estot ja henkilökohtaiset estot. Ne olivat `own_domains`-taulun service-tason rivejä, joten dnsdist esti ne jokaiselle profiilille; service-taso ja sen säännöt on poistettu, joten ne eivät enää estä mitään. Uusi suomalainen mainos- tai huijausnimi lisätään listalle, ei yksittäiseksi estoksi. Poikkeus: `mask.icloud.com` ja `mask-h2.icloud.com` estetään `fi-kids`-listalla, joten ne koskevat vain lapsia — aikuinen voi halutessaan käyttää iCloud Private Relaytä (se kierrättää Safarin DNS-kyselyt Applen kautta).
 
 ### Miten dnsdist päättää (C1)
 
@@ -292,20 +292,19 @@ Mukana ovat vain profiilin luokkiin kuuluvat listat ja sen omat säännöt. Ensi
 
 - **CNAME-tarkistus:** jos sallittu nimi osoittaa CNAME:lla estettyyn nimeen, koko vastaus estetään. Näin mainosverkko ei pääse läpi naamioitumalla sivuston alinimeksi.
 
-- **Ylläpitäjän omat sallinnat ja estot** tulivat alun perin Pi-holen hallinnasta (Domains); ne elävät tietokannan `own_domains`-taulussa `service`-tasolla ja jokaisella on kommenttina syy (esimerkiksi `twitch ads`, `consent popup`). CDB-päätös soveltaa ne kaikkiin profiileihin, ja niitä hallitaan `service`-kohteella (`deny-domain`/`del-domain`/`show-domains` — vain esto). Yksittäisen kids- tai security-profiilin väärän eston voi korjata profiilikohtaisella `allow-domain`-sallinnalla (kysyy vahvistuksen).
+- **Ylläpitäjän omat sallinnat ja estot** tulivat alun perin Pi-holen hallinnasta (Domains); ne elivät tietokannan `own_domains`-taulussa `service`-tasolla ja jokaisella oli kommenttina syy (esimerkiksi `twitch ads`, `consent popup`). Service-taso ja sen säännöt on poistettu, joten ne eivät ole enää käytössä. Yksittäisen kids- tai security-profiilin väärän eston voi korjata profiilikohtaisella `allow-domain`-sallinnalla (kysyy vahvistuksen).
 
-- **Omat domainit.** Nimiä voi sallia tai estää neljällä tasolla komennoilla `allow-domain`, `deny-domain`, `del-domain` ja `show-domains`:
+- **Omat domainit.** Nimiä voi sallia tai estää kolmella tasolla komennoilla `allow-domain`, `deny-domain`, `del-domain` ja `show-domains`:
 
   | Kohde | Taso |
   |---|---|
   | `<user> <profile>` | yksi profiili |
   | `<user> all` | käyttäjän kaikki profiilit |
   | `@<account>` | accountin kaikki käyttäjät |
-  | `service` | koko palvelu (vain esto) |
 
-  `example.com` tarkoittaa tarkkaa nimeä ja `*.example.com` nimeä ja kaikkia alinimiä (regex `(\.|^)example\.com$`). Kullakin kohteella voi olla enintään 200 sääntöä (käyttäjä- ja account-taso laskevat sallinnat ja estot erikseen, profiili- ja service-taso yhdessä). Kids- ja security-profiilissa sallinta ohittaa suojan, joten käyttäjä- ja account-tason sallinnat koskevat vain default- ja ads-profiileita; laaja sallinta ei siis avaa nimeä vahingossa kaikille lapsille. Profiilitasolla kids- ja security-profiilin sallinta onnistuu vahvistuksen jälkeen (`(y/n)`); se on tarkoitettu väärien estojen korjaamiseen. Komentoja ajaa vain ylläpitäjä; tulevassa paneelissa sallinnan saa tehdä accountin omistaja, ei lapsi. SafeSearchia (kids) sallinta ei ohita, koska dnsdist vastaa hakukoneiden nimiin ennen omien sääntöjen tarkistusta. Esto koskee kaikkia profiileja. Profiilin nimi `all` ja käyttäjän nimi `service` ovat varattuja.
+  `example.com` tarkoittaa tarkkaa nimeä ja `*.example.com` nimeä ja kaikkia alinimiä (regex `(\.|^)example\.com$`). Kullakin kohteella voi olla enintään 200 sääntöä (käyttäjä- ja account-taso laskevat sallinnat ja estot erikseen, profiilitaso yhdessä). Kids- ja security-profiilissa sallinta ohittaa suojan, joten käyttäjä- ja account-tason sallinnat koskevat vain default- ja ads-profiileita; laaja sallinta ei siis avaa nimeä vahingossa kaikille lapsille. Profiilitasolla kids- ja security-profiilin sallinta onnistuu vahvistuksen jälkeen (`(y/n)`); se on tarkoitettu väärien estojen korjaamiseen. Komentoja ajaa vain ylläpitäjä; tulevassa paneelissa sallinnan saa tehdä accountin omistaja, ei lapsi. SafeSearchia (kids) sallinta ei ohita, koska dnsdist vastaa hakukoneiden nimiin ennen omien sääntöjen tarkistusta. Esto koskee kaikkia profiileja. Profiilin nimi `all` on varattu.
 
-  Toteutus: säännöt elävät SQLite-tietokannan `own_domains`-taulussa (tasot `service`, `account`, `user`, `profile`; `comment` = syy), ja jokainen komento on yksi tietokantatransaktio (`allow-domain`, `deny-domain` ja `del-domain` kirjoittavat vain tietokantaan — dnsdist päättää niistä `users.cdb`-tietueen omista säännöistä noin sekunnin kuluttua). Komentojen luomilla riveillä on kommentti `own`. Poistot koskevat nimen ja tyypin molempia toimintoja (salli ja esto); `del-profile`, `del-user` ja `del-account` poistavat tasonsa rivit aina. Service-tason säännöt ovat ne entiset Pi-holen ylläpitäjän säännöt — niitä hallitaan `service`-kohteella, ja palvelunlaajuinen sallinta on tarkoituksella kielletty (se kiertäisi uhkasuodatuksen kaikilta).
+  Toteutus: säännöt elävät SQLite-tietokannan `own_domains`-taulussa (tasot `account`, `user`, `profile`; `comment` = syy), ja jokainen komento on yksi tietokantatransaktio (`allow-domain`, `deny-domain` ja `del-domain` kirjoittavat vain tietokantaan — dnsdist päättää niistä `users.cdb`-tietueen omista säännöistä noin sekunnin kuluttua). Komentojen luomilla riveillä on kommentti `own`. Poistot koskevat nimen ja tyypin molempia toimintoja (salli ja esto); `del-profile`, `del-user` ja `del-account` poistavat tasonsa rivit aina.
 
   Huomio: sallinta voittaa aina eston riippumatta tasosta (sama sääntö kuin Pi-holessa oli). Oma sallinta ohittaa siis estolistat, ja accountin esto ei estä nimeä, jonka käyttäjä tai profiili on sallinut.
 
@@ -597,10 +596,10 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `del-user <id>` | poistaa käyttäjän, profiilit ja rajan |
 | `add-profile <user> [profiili] [account]` | uusi profiili (oletus default; `account` vain jos käyttäjällä ei ole vielä profiilia) |
 | `del-profile <user> <profiili>` | poistaa profiilin (myös viimeisen) |
-| `allow-domain <kohde> <domain>` | oma sallinta (`*.nimi` = alinimineen); kohde `<user> <profiili>`, `<user> all` tai `@<account>`; käyttäjä- ja account-tasolla vain default- ja ads-profiilit, kids- ja security-profiili kysyy vahvistuksen; `service` kielletty |
-| `deny-domain <kohde> <domain>` | oma esto (kaikki profiilit); myös kohde `service` |
-| `del-domain <kohde> <domain>` | poistaa tason oman sallinnan ja eston; myös kohde `service` |
-| `show-domains <kohde>` | tason omat säännöt; pelkkä `<user>` näyttää kaikki käyttäjään vaikuttavat tasot (käyttäjä, jokainen profiili, account), `service` palvelutason säännöt |
+| `allow-domain <kohde> <domain>` | oma sallinta (`*.nimi` = alinimineen); kohde `<user> <profiili>`, `<user> all` tai `@<account>`; käyttäjä- ja account-tasolla vain default- ja ads-profiilit, kids- ja security-profiili kysyy vahvistuksen |
+| `deny-domain <kohde> <domain>` | oma esto (kaikki profiilit) |
+| `del-domain <kohde> <domain>` | poistaa tason oman sallinnan ja eston |
+| `show-domains <kohde>` | tason omat säännöt; pelkkä `<user>` näyttää kaikki käyttäjään vaikuttavat tasot (käyttäjä, jokainen profiili, account) |
 | `show-profile <user> <profiili>` | asennuslinkit (salaisia) |
 | `rotate-dot-name`, `rotate-download-path <user> <profiili>` | uusi salainen arvo; `rotate-dot-name` renderöi iOS-profiilin uudelleen, koska SNI on DoH-osoitteessa — asenna se laitteelle uudelleen |
 | `update-profile <user> <profiili>`, `update-all-profiles` | iOS-profiilien uudelleenrakennus |

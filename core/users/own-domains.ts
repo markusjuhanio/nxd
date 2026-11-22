@@ -1,5 +1,5 @@
 // core/users/own-domains.ts — the own-domain rules: resolving a
-// <user> <profile> | <user> all | @<account> | service target,
+// <user> <profile> | <user> all | @<account> target,
 // listing a level's rules and the write side. Store-only since C2-1
 // (was core/pihole/own-domains.ts): the Pi-hole group machinery,
 // gravity.db SQL and `pihole reloadlists` are gone — an own_domains
@@ -24,22 +24,21 @@ import {
 import { writeStore } from '../store/publish.ts';
 import { requireStoreUser, storeProfileRow } from './users.ts';
 
-export type OwnLevel = 'account' | 'profile' | 'service' | 'user';
+export type OwnLevel = 'account' | 'profile' | 'user';
 
 export interface OwnTarget {
   acct: string;
-  label: string; // "@acct" | "user/profile" | "user (all profiles)" | "service"
+  label: string; // "@acct" | "user/profile" | "user (all profiles)"
   level: OwnLevel;
   prof: string;
   usr: string;
 }
 
-// The argument pair the domain commands resolve: an account id, a user
-// id + profile/'all', or the literal service level (target '', the
-// rules every profile shares). Commands build it from argv;
+// The argument pair the domain commands resolve: an account id or a
+// user id + profile/'all'. Commands build it from argv;
 // resolveOwnTarget checks the names and existence.
 export type OwnTargetSpec =
-  { acct: string } | { profile: string; user: string } | { service: true };
+  { acct: string } | { profile: string; user: string };
 
 // The old own_args checks as NxdError — 'invalid' for bad/ambiguous
 // names, 'not-found' for an unknown account, user or profile. The
@@ -55,11 +54,6 @@ export const resolveOwnTarget = (
     prof: '',
     usr: '',
   };
-  if ('service' in spec) {
-    target.level = 'service';
-    target.label = 'service';
-    return target;
-  }
   if ('acct' in spec) {
     const acct = spec.acct;
     if (!validName(acct)) {
@@ -105,7 +99,6 @@ export const requireOwnDomain = (raw: string): OwnDomain => {
 };
 
 // ownStoreKey — the own_domains (level, target) an OwnTarget maps to.
-// The service level's target is '' (the rules apply globally).
 export const ownStoreKey = (
   t: OwnTarget,
 ): { level: OwnLevel; target: string } => {
@@ -114,8 +107,6 @@ export const ownStoreKey = (
       return { level: 'account', target: t.acct };
     case 'profile':
       return { level: 'profile', target: `${t.usr}/${t.prof}` };
-    case 'service':
-      return { level: 'service', target: '' };
     case 'user':
       return { level: 'user', target: t.usr };
   }
@@ -146,9 +137,9 @@ export const listOwnDomains = (ctx: ServerContext, t: OwnTarget): string[] => {
 export type OwnAction = 'allow' | 'deny';
 
 // The old OWN_MAX (own-domains.inc:17). The cap keeps the group
-// semantics it had in gravity: profile and service rules count both
-// actions together (the p_ group was shared), user and account count
-// per action (ua_/ud_, aa_/ad_ were separate groups).
+// semantics it had in gravity: profile rules count both actions
+// together (the p_ group was shared), user and account count per
+// action (ua_/ud_, aa_/ad_ were separate groups).
 const OWN_MAX = 200;
 const PER_ACTION: ReadonlySet<OwnLevel> = new Set(['account', 'user']);
 

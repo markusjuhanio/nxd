@@ -591,13 +591,13 @@ export const insertDebugRow = (
 // own_domains table (roadmap 2b A2): the own-domain rule set — the
 // Pi-hole group scheme's replacement, the only rule store since C2-1.
 // level/target mirror the old own-group scheme — profile 'user/profile',
-// user 'user', account 'account', plus 'service' rows for the flattened
-// admin rules. kind 'regex' is the canonical own_parse shape
-// (\\.|^)name$ — name and below. The UNIQUE index allows an allow+deny
-// pair on the same name/kind but collapses exact duplicates.
+// user 'user', account 'account'. kind 'regex' is the canonical
+// own_parse shape (\\.|^)name$ — name and below. The UNIQUE index
+// allows an allow+deny pair on the same name/kind but collapses exact
+// duplicates.
 export type OwnDomainAction = 'allow' | 'deny';
 export type OwnDomainKind = 'exact' | 'regex';
-export type OwnDomainLevel = 'account' | 'profile' | 'service' | 'user';
+export type OwnDomainLevel = 'account' | 'profile' | 'user';
 
 export interface OwnDomainRow {
   action: OwnDomainAction;

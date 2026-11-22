@@ -1,5 +1,5 @@
 // Data tests for core/users/own-domains.ts — the typed contract the
-// commands call: resolveOwnTarget's NxdError kinds (service included),
+// commands call: resolveOwnTarget's NxdError kinds,
 // requireOwnDomain, the store listing (order + "*.name" rendering) and
 // the store-only write side (cap semantics, audit, delete, drops).
 // Command-level stdout/exit coverage lives in tests/commands/users/.
@@ -94,14 +94,6 @@ void test('resolveOwnTarget user/profile forms', () => {
   );
 });
 
-void test('resolveOwnTarget service form', () => {
-  const { ctx } = fixtureCtx();
-  const t = resolveOwnTarget(ctx, { service: true });
-  assert.equal(t.level, 'service');
-  assert.equal(t.label, 'service');
-  // ownStoreKey's target form: '' — the level's rows apply globally
-});
-
 void test('requireOwnDomain parses and rejects', () => {
   const d = requireOwnDomain('*.Example.COM.');
   assert.equal(d.kind, 'regex');
@@ -171,7 +163,6 @@ void test('listOwnDomains order, "*.name" rendering and level filter', () => {
     }),
     // other levels/targets are filtered out
     ownRow('profile', 'a1x_liisa/kids', { name: 'other.example.com' }),
-    ownRow('service', '', { action: 'deny', name: 'svc.example.com' }),
   ]);
   const lines = listOwnDomains(ctx, target('user', { usr: 'a1x_liisa' }));
   assert.deepEqual(lines, [
@@ -180,10 +171,6 @@ void test('listOwnDomains order, "*.name" rendering and level filter', () => {
     'deny *.bad.example.com',
     'deny a.example.com',
     'deny x.example.com',
-  ]);
-  // the service level lists its ''-target rows
-  assert.deepEqual(listOwnDomains(ctx, target('service')), [
-    'deny svc.example.com',
   ]);
 });
 

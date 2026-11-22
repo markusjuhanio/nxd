@@ -190,12 +190,12 @@ Account commands read and write the `accounts` table in `/var/lib/nxd/data.sqlit
 User/profile writes go to the `users`/`profiles` tables in `/var/lib/nxd/data.sqlite` since roadmap 2(b2-3) (readers moved to the store in b3; `users.lua` deleted C2-2): each write is one `writeStore` transaction with a single audit line and the `users.cdb`/`config.cdb` republish every commit does — `add-profile <usr> <prof>` (a post-commit failure compensates with a second transaction and a `… rollback` audit line), `del-profile <usr> <prof>`, `rotate-dot-name|rotate-download-path <usr> <prof>` (a secret that already changed fails `conflict` instead of silently matching nothing), `set-stats <usr> on|off`. `add-user`/`del-user` produce these same per-profile lines — `del-user` stays one transaction per profile and can still stop partway.
 
 ### Own-Domain Commands
-- `allow-domain <user> <profile|all> <domain>` | `@<account> <domain>`: Allow an exact name or `*.name` (`kind='regex'`, `(\.|^)name$` semantics) for the target; kids/security profile allows ask `(y/n)`. `service` is refused (`service rules are deny-only`).
-- `deny-domain <user> <profile|all> <domain>` | `@<account> <domain>` | `service <domain>`: Same syntax, deny rule — never prompts.
-- `del-domain <user> <profile|all> <domain>` | `@<account> <domain>` | `service <domain>`: Remove the rule (both actions of the name+kind); `not-found` when absent.
-- `show-domains <user>` | `service`: List every own rule affecting a user — user, each profile, account levels — or the service-wide rules; reads the `own_domains` table (a missing store prints `· 0`/`  none` for `service` and `not-found` for the user/account forms).
+- `allow-domain <user> <profile|all> <domain>` | `@<account> <domain>`: Allow an exact name or `*.name` (`kind='regex'`, `(\.|^)name$` semantics) for the target; kids/security profile allows ask `(y/n)`.
+- `deny-domain <user> <profile|all> <domain>` | `@<account> <domain>`: Same syntax, deny rule — never prompts.
+- `del-domain <user> <profile|all> <domain>` | `@<account> <domain>`: Remove the rule (both actions of the name+kind); `not-found` when absent.
+- `show-domains <user>`: List every own rule affecting a user — user, each profile, account levels; reads the `own_domains` table (a missing store prints `not-found`).
 
-Since C2-1 the commands are store-only: the rule lands in the `own_domains` table via `writeStore` (audit `own-domain allow|deny|del <level> <target> <name>`) and `users.cdb` re-embeds on the same commit (live ~1 s later via the bundle watcher). Max 200 rules per level target — `service`/`profile` count allow+deny together, `user`/`account` count per action. `del-profile`/`del-user`/`del-account` drop the level's rows too, unconditionally (audit `own-domain drop <level> <target>`). The `service` level (`target=''`) carries the flattened admin rules — deny-only, `comment` keeps the written reason.
+Since C2-1 the commands are store-only: the rule lands in the `own_domains` table via `writeStore` (audit `own-domain allow|deny|del <level> <target> <name>`) and `users.cdb` re-embeds on the same commit (live ~1 s later via the bundle watcher). Max 200 rules per level target — `profile` counts allow+deny together, `user`/`account` count per action. `del-profile`/`del-user`/`del-account` drop the level's rows too, unconditionally (audit `own-domain drop <level> <target>`).
 
 ### Rate Limiting Commands
 - `rate-limit`: Display active limits table for client IPs, users, and accounts.

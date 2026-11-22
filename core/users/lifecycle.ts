@@ -57,15 +57,6 @@ export const addUser = async (
       'name: a-z and 0-9, start with a letter, max 16 chars',
     );
   }
-  // 'service' is the service-level own-domain target — the literal
-  // would shadow a <acct>_service user's short name (the addProfile
-  // txn re-checks the full id)
-  if (name === 'service') {
-    throw new NxdError(
-      'invalid',
-      '"service" is reserved (service-wide own domains)',
-    );
-  }
   if (qps !== '' && !validQps(qps)) {
     throw new NxdError('invalid', 'limit must be a number');
   }

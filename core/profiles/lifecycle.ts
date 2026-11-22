@@ -195,15 +195,6 @@ export const addProfile = async (
         );
       }
       if (urow === null) {
-        // 'service' is the service-level own-domain target — the
-        // literal would shadow a user id that is or ends with it via
-        // resolveUser's suffix rule
-        if (u === 'service' || u.endsWith('_service')) {
-          throw new NxdError(
-            'invalid',
-            '"service" is reserved (service-wide own domains)',
-          );
-        }
         insertUserRow(db, { acct, user: u });
       }
       insertProfileRow(db, {

@@ -17,7 +17,7 @@ import {
 } from '../../helpers.ts';
 
 const USAGE =
-  'usage: del-domain <user> <profile|all> <domain>  or  @<account> <domain>  or  service <domain>\n';
+  'usage: del-domain <user> <profile|all> <domain>  or  @<account> <domain>\n';
 
 void test('del-domain', async () => {
   const { ctx } = fixtureCtx();
@@ -79,22 +79,8 @@ void test('del-domain', async () => {
   );
 });
 
-void test('del-domain service level and errors', async () => {
+void test('del-domain errors', async () => {
   const { ctx } = fixtureCtx();
-  ownRows(ctx, [
-    {
-      action: 'deny',
-      comment: 'own',
-      kind: 'exact',
-      level: 'service',
-      name: 'svc.example',
-      target: '',
-    },
-  ]);
-  const { io, out } = makeIo();
-  assert.equal(await runMain(main, ctx, ['service', 'svc.example'], io), 0);
-  assert.equal(outText(out), 'removed: svc.example from service\n');
-  assert.equal((readStore(ctx.dataDb, listOwnDomainRows) ?? []).length, 0);
   // usage / resolution errors
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx, [], i3), 1);
@@ -105,4 +91,8 @@ void test('del-domain service level and errors', async () => {
   const { err: e5, io: i5 } = makeIo();
   assert.equal(await runMain(main, ctx, ['@ghost', 'x.com'], i5), 1);
   assert.equal(errText(e5), 'unknown account: ghost\n');
+  // 'service' is a plain user name now — the level is gone
+  const { err: e6, io: i6 } = makeIo();
+  assert.equal(await runMain(main, ctx, ['service', 'x.com'], i6), 1);
+  assert.equal(errText(e6), 'user not found: service\n');
 });

@@ -11,7 +11,7 @@ import { listOwnDomainRows, readStore } from '../../../core/store/db.ts';
 import { errText, fixtureCtx, inText, makeIo, outText } from '../../helpers.ts';
 
 const USAGE =
-  'usage: deny-domain <user> <profile|all> <domain>  or  @<account> <domain>  or  service <domain>\n';
+  'usage: deny-domain <user> <profile|all> <domain>  or  @<account> <domain>\n';
 
 void test('deny-domain all levels, no confirm', async () => {
   const { ctx } = fixtureCtx();
@@ -35,10 +35,6 @@ void test('deny-domain all levels, no confirm', async () => {
   const { io: io3, out: out3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['@a1x', 'acct.example'], io3), 0);
   assert.equal(outText(out3), 'denied: acct.example for @a1x\n');
-  // service level — the global deny (C2-1), target '' rows
-  const { io: io4, out: out4 } = makeIo();
-  assert.equal(await runMain(main, ctx, ['service', 'svc.example'], io4), 0);
-  assert.equal(outText(out4), 'denied: svc.example for service\n');
   // the store carries one row per level
   assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
     {
@@ -56,14 +52,6 @@ void test('deny-domain all levels, no confirm', async () => {
       level: 'profile',
       name: 'blocked.example',
       target: 'a1x_liisa/kids',
-    },
-    {
-      action: 'deny',
-      comment: 'own',
-      kind: 'exact',
-      level: 'service',
-      name: 'svc.example',
-      target: '',
     },
     {
       action: 'deny',
@@ -93,4 +81,8 @@ void test('deny-domain usage and resolution errors', async () => {
     1,
   );
   assert.equal(errText(e4), 'invalid domain: bad_domain!\n');
+  // 'service' is a plain user name now — the level is gone
+  const { err: e5, io: i5 } = makeIo();
+  assert.equal(await runMain(main, ctx, ['service', 'x.com'], i5), 1);
+  assert.equal(errText(e5), 'user not found: service\n');
 });

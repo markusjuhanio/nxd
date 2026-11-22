@@ -40,7 +40,6 @@ Rules that forbid or limit an action, gathered here because the index is read on
 - `stats=false` profiles have no per-profile counts: never judge them unused from stats (KI-SERVER-05 Daily query stats).
 - Query data: ✗per-query logs; the daily counts are the only query data on purpose (KI-SERVER-05, `docs/ki/conventions.md` → Threat model).
 - Public page stats: service totals only, ✗per user or profile data (KI-SERVER-05).
-- Service-wide own rules (`own_domains` `level='service'` — what the Pi-hole admin UI rules flattened into): every row keeps its reason in `comment`; manage with `show-domains service` / `deny-domain service` / `del-domain service` — a service-wide allow is refused on purpose (KI-SERVER-02).
 - Account rate cap: an account holding `nxd_public` needs no cap or one above the public cap (KI-SERVER-03).
 - Blocklists: ✗adding a list whose license forbids paid use (KI-SERVER-02).
 - Public page fonts: ✗adding a font without shipping its licence text next to it (KI-SERVER-03).

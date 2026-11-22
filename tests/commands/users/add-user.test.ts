@@ -88,6 +88,24 @@ void test('add-user both arg forms and qps', async () => {
   assert.ok(text2.includes('show links: show-profile a1x_quiet default\n'));
 });
 
+void test('add-user accepts "service" as a plain name', async () => {
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
+  ctx.runner = lifeRunner().runner;
+  lifeCtx(ctx);
+  const { err, io, out } = makeIo();
+  // the service own-domain level is gone — 'service' is a valid name
+  assert.equal(await runMain(main, ctx, ['a1x', 'service'], io), 0);
+  assert.equal(errText(err), '');
+  assert.equal(
+    outText(out),
+    'profile default added to user a1x_service\n' +
+      'DoH test: HTTP 200 (expected 200)\n' +
+      'DoT test: 192.0.2.1\n' +
+      'limit for a1x_service: 50 qps per profile\n' +
+      'show links: show-profile a1x_service default\n',
+  );
+});
+
 void test('add-user validation and quota errors', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx.runner = lifeRunner().runner;
@@ -113,13 +131,6 @@ void test('add-user validation and quota errors', async () => {
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa'], io), 1);
   assert.equal(errText(err), 'user already exists: a1x_liisa\n');
-  err.length = 0;
-  // 'service' is the service-level own-domain target (C2-1)
-  assert.equal(await runMain(main, ctx, ['a1x', 'service'], io), 1);
-  assert.equal(
-    errText(err),
-    '"service" is reserved (service-wide own domains)\n',
-  );
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['ghost', 'x'], io), 1);
   assert.equal(errText(err), 'unknown account: ghost\n');

@@ -35,43 +35,44 @@
 **Deployed**: Yes (`5298b91` — owner `deploy` output; Caddy restarted once for stuck upstream dials)
 **Status**: Done
 
-## [2026-11-22 14:26] [nxd] [main] remove service own-domain level — plan ready
+## [2026-11-22 16:28] [nxd] [main] remove service own-domain level — implemented, review clean
 
 **Objective & Rationale**: Owner wants custom domain rules to stop auto-applying to every user — the `service` level of `own_domains` (14 rules imported from the old Pi-hole admin panel, hitting every profile) is removed totally; account/user/profile rules stay for manual adds.
 
 **Implementation Plan Summary**:
-- Plan `.agents/plans/2026-11-22-remove-service-own-domain-level.md` — 2 plan-review rounds clean. Design: delete the `service` level everywhere (types, `resolveOwnTarget`, `ruleApplies`, the four domain commands, command list, `service`/`*_service` reserved-name guards); `ruleApplies` gets a safe default so stale rows can never apply; own-domain levels become account/user/profile (three).
+- Plan `.agents/plans/2026-11-22-remove-service-own-domain-level.md` — 2 plan-review rounds clean, owner approved. Design: delete the `service` level everywhere (types, `resolveOwnTarget`, `ruleApplies`, the four domain commands, command list, `service`/`*_service` reserved-name guards); `ruleApplies` gets a safe default so stale rows can never apply; own-domain levels become account/user/profile (three).
 - Prod data step: the 14 `service` rows are deleted with `del-domain service` on mini BEFORE deploy (the old build still has the command).
-- KIs + Finnish owner docs + tests updated in the same change; no schema migration — leftover rows would be inert dead data.
 
 **Walkthrough Summary**:
 - Design discussion: owner picked "remove entirely" over preset/link variants — manual per-user adds are enough.
-- Removal surface verified by reading the code; plan written, `check-plan.sh` → "plan ok".
-- Plan review #1: 5 findings (deploy-step order missing `file-check accept`, two doc cites, stale step count, internal identifier in owner text) — all fixed; #2: 1 low (stale "four steps" count) — fixed.
+- Plan written, `check-plan.sh` → "plan ok"; plan review #1: 5 findings — all fixed; #2: 1 low — fixed.
+- Implemented per plan: `service` out of `OwnLevel`/`OwnDomainLevel`/`OwnTargetSpec`/`resolveOwnTarget`/`ownStoreKey`; `ruleApplies` gained `default: return false` (a stale row never applies); the `service`/`*_service` creation guards removed from addUser/addProfile; the four domain commands + LIST text drop the service target. 12 test files reworked + a new stale-`service`-row test proves the default; KIs + Finnish manuals + roadmap item recorded.
+- Change review #1: no findings.
 
 **Evidence**:
-- Verified: removal surface mapped from source — `core/users/own-domains.ts`, `core/users/users-cdb.ts`, `core/store/db.ts`, `commands/users/{deny,allow,del,show}-domains.ts`, `core/system/commands.ts`, `core/users/lifecycle.ts`, `core/profiles/lifecycle.ts` — file reads this session.
-- Verified: plan structure — `check-plan.sh` ok; reviews in `.agents/reports/plan-review-remove-service-own-domain{,-r2}.md`.
-- Unverified: the 14 service rows exist on mini and match the known list — owner runs `show-domains service` before plan step 1.
+- Verified: `npm run check` green — tsc, eslint, prettier, `node --test tests/` 555/555.
+- Verified: change review #1 → no findings (`.agents/reports/verification-findings.md`).
+- Verified: removal surface — `core/users/own-domains.ts`, `core/users/users-cdb.ts`, `core/store/db.ts`, `commands/users/{deny,allow,del,show}-domains.ts`, `core/system/commands.ts`, `core/users/lifecycle.ts`, `core/profiles/lifecycle.ts` — file reads + edits this session; tests subagent ran the 12 touched test files (61 pass).
+- Unverified: the 14 service rows exist on mini and match the known list — owner runs `show-domains service` before plan step 1; all owner test steps are `after push` on mini.
 
-**Execution Rules**: ignore the owner's uncommitted changes (`core/checks/probes.ts`, `core/profiles/lifecycle.ts`) — do not touch or commit them. Owner test steps run on mini after push: delete rules → deploy → `file-check accept && check` → service commands gone → `why` check.
+**Execution Rules**: owner test steps run on mini after push, in order: `show-domains service` (expect the 14) → delete all via `del-domain service` → `deploy` → `file-check accept && check` → service commands error as user names → `why` shows no own-deny for the deleted names.
 
 **Current Status / TODOs**:
-- [x] Plan written, `check-plan.sh` ok, 2 plan-review rounds clean
-- [ ] Owner approves plan → implement per plan (`npm run check`, verify-changes review)
-- [ ] Owner pre-deploy step on mini: `show-domains service` (expect 14), delete all 14 via `del-domain service`
-- [ ] After push: owner deploy steps on mini (deploy → `file-check accept && check` → verify service gone + `why`)
+- [x] Plan written, `check-plan.sh` ok, 2 plan-review rounds clean, owner approved
+- [x] Implement per the plan — `npm run check` green (555/555), change review #1 clean
+- [ ] Commit + push (message via create-commit-msg, owner-approved)
+- [ ] Owner `after push` steps on mini — delete the 14 rules BEFORE deploy, then deploy → `file-check accept && check` → verify service gone + `why`
 - [ ] Finalize
 
-**Blockers**: none — awaiting owner plan approval
+**Blockers**: none
 
-**Files Modified**: `docs/work-log.md` (this entry)
+**Files Modified**: `core/users/{own-domains,users-cdb,lifecycle}.ts`, `core/profiles/lifecycle.ts`, `core/store/db.ts`, `core/system/commands.ts`, `commands/users/{deny,allow,del,show}-domains.ts`, `tests/` (12 files), `docs/ki/{conventions.md,core/01-shared-core.md,server/02-profiles-and-filtering.md,server/05-monitoring-and-cli.md,server/README.md}`, `docs/manual/{01-manual,02-reference,05-recovery}.md`, `docs/plans/roadmap.md`, `docs/work-log.md` — uncommitted
 **Plan**: `.agents/plans/2026-11-22-remove-service-own-domain-level.md`
-**Git Context**: `main` @ `9a17df8` + uncommitted owner changes in `core/checks/probes.ts`, `core/profiles/lifecycle.ts` (not part of this task)
+**Git Context**: `main` @ `50e7675` + uncommitted change set
 
-**Verification Status**: N/A
-**Pushed**: With this commit
-**Deployed**: Not needed
+**Verification Status**: Verified - No Issues (change review #1)
+**Pushed**: No
+**Deployed**: No
 **Status**: In progress
 
 ## [2026-11-22 14:11] [nxd] [main] roadmap 4f DoH to dnsdist — implemented, review clean

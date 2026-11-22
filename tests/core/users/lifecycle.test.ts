@@ -85,11 +85,6 @@ void test('addUser NxdError kinds', async () => {
     kind: 'conflict',
     message: 'user already exists: a1x_liisa',
   });
-  // 'service' is the service-level own-domain target (C2-1)
-  assert.deepEqual(await kind(() => addUser(ctx, 'a1x', 'service', '')), {
-    kind: 'invalid',
-    message: '"service" is reserved (service-wide own domains)',
-  });
   // user quota: b2y has 1 user (anna); cap at 1 → limit (account quotas
   // live in the store since b2-2 — seed a tight row set)
   const tight = fixtureRows({
@@ -104,6 +99,19 @@ void test('addUser NxdError kinds', async () => {
     kind: 'limit',
     message: 'user limit reached for b2y (1/1)',
   });
+});
+
+void test('addUser accepts "service" as a plain name', async () => {
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
+  ctx.dohProbe = doh200;
+  ctx.runner = lifeRunner().runner;
+  ctx.sleep = noSleep;
+  // the service own-domain level is gone — 'service' is a valid name
+  const res = await addUser(ctx, 'a1x', 'service', '');
+  assert.equal(res.user, 'a1x_service');
+  assert.equal(res.added.user, 'a1x_service');
+  assert.equal(res.added.profile, 'default');
+  assert.equal(res.limit, null);
 });
 
 void test('deleteUser returns deleted/stopped and kinds', async () => {

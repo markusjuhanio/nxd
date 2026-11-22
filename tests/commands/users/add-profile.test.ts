@@ -127,14 +127,18 @@ void test('add-profile validation errors', async () => {
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['a1x_new', 'vpn', 'ghost'], io), 1);
   assert.equal(errText(err), 'unknown account: ghost\n');
-  err.length = 0;
-  // 'service' is the service-level own-domain target (C2-1) — a new
-  // user id ending with it is refused
-  assert.equal(await runMain(main, ctx, ['x_service', 'vpn', 'a1x'], io), 1);
-  assert.equal(
-    errText(err),
-    '"service" is reserved (service-wide own domains)\n',
-  );
+});
+
+void test('add-profile accepts a service-shadowing user id', async () => {
+  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
+  ctx.runner = lifeRunner().runner;
+  lifeCtx(ctx);
+  const { err, io, out } = makeIo();
+  // 'service'/'*_service' are plain user names again — the service
+  // own-domain level is gone
+  assert.equal(await runMain(main, ctx, ['x_service', 'vpn', 'a1x'], io), 0);
+  assert.equal(errText(err), '');
+  assert.ok(outText(out).includes('profile vpn added to user x_service\n'));
 });
 
 void test('add-profile quota errors', async () => {

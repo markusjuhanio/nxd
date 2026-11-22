@@ -10,14 +10,12 @@ import { runMain } from '../../../core/runtime/cli.ts';
 import {
   errText,
   fixtureCtx,
-  makeCtx,
   makeIo,
   outText,
   ownRows,
 } from '../../helpers.ts';
 
-const USAGE =
-  'usage: show-domains <user> [profile|all]  or  @<account>  or  service\n';
+const USAGE = 'usage: show-domains <user> [profile|all]  or  @<account>\n';
 
 const seeded = () => {
   const { ctx } = fixtureCtx();
@@ -53,14 +51,6 @@ const seeded = () => {
       level: 'user',
       name: 'user.example.com',
       target: 'a1x_liisa',
-    },
-    {
-      action: 'deny',
-      comment: 'own',
-      kind: 'exact',
-      level: 'service',
-      name: 'svc.example',
-      target: '',
     },
   ]);
   return ctx;
@@ -103,13 +93,10 @@ void test('show-domains single level and errors', async () => {
     outText(out2),
     'own domains · @a1x · 2\n  allow acct.example.com\n  deny blocked.example.com\n',
   );
-  // the service level (C2-1)
-  const { io: io2b, out: out2b } = makeIo();
-  assert.equal(await runMain(main, ctx, ['service'], io2b), 0);
-  assert.equal(
-    outText(out2b),
-    'own domains · service · 1\n  deny svc.example\n',
-  );
+  // 'service' is a plain user name now — the level is gone
+  const { err: err2b, io: io2b } = makeIo();
+  assert.equal(await runMain(main, ctx, ['service'], io2b), 1);
+  assert.equal(errText(err2b), 'user not found: service\n');
   // a domain argument is refused with the usage line (show-domains.sh:34)
   const { err: err3, io: io3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'kids', 'a.com'], io3), 1);
@@ -126,11 +113,22 @@ void test('show-domains single level and errors', async () => {
   assert.equal(errText(err5), USAGE);
 });
 
-void test('show-domains missing store → degraded sections', async () => {
-  // a missing store reads as "· 0" / "  none" like the failed gravity
-  // read did (listOwnDomains' null count → empty list)
-  const { ctx } = makeCtx();
+void test('show-domains empty own_domains → none sections', async () => {
+  // no own rows → every section degrades to "· 0" / "  none" like the
+  // failed gravity read did (listOwnDomains' empty list)
+  const { ctx } = fixtureCtx();
   const { io, out } = makeIo();
-  assert.equal(await runMain(main, ctx, ['service'], io), 0);
-  assert.equal(outText(out), 'own domains · service · 0\n  none\n');
+  assert.equal(await runMain(main, ctx, ['liisa'], io), 0);
+  assert.equal(
+    outText(out),
+    'own domains · a1x_liisa\n' +
+      'user (all profiles) · 0\n' +
+      '  none\n' +
+      'profile default · 0\n' +
+      '  none\n' +
+      'profile kids · 0\n' +
+      '  none\n' +
+      'account @a1x · 0\n' +
+      '  none\n',
+  );
 });

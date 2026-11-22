@@ -151,10 +151,10 @@ void test('allow-domain errors and rule limit', async () => {
     errText(err),
     'rule limit reached (200) for a1x_liisa/default\n',
   );
-  // service is deny-only (a service allow would bypass threat blocking)
+  // 'service' is a plain user name now — the level is gone
   const { err: e0, io: i0 } = makeIo();
   assert.equal(await runMain(main, ctx, ['service', 'x.com'], i0), 1);
-  assert.equal(errText(e0), 'service rules are deny-only\n');
+  assert.equal(errText(e0), 'user not found: service\n');
   // usage / resolution errors
   const { err: e2, io: i2 } = makeIo();
   assert.equal(await runMain(main, ctx, [], i2), 1);

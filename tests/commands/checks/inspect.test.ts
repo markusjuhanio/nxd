@@ -120,9 +120,9 @@ void test('inspect own rules print as indented lines', async () => {
       action: 'allow',
       comment: '',
       kind: 'exact',
-      level: 'service',
+      level: 'user',
       name: 'ok.example.com',
-      target: '_',
+      target: 'a1x_liisa',
     },
   ]);
   seedBundle(ctx);

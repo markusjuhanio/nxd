@@ -34,7 +34,7 @@ PROFILES
    delete a profile
 
 OWN DOMAINS (*.name = with subdomains)
- target: <user> <profile> | <user> all | @<account> | service
+ target: <user> <profile> | <user> all | @<account>
  allow-domain <target> <domain>
    allow (user/account: default and ads only; kids/security profile asks first)
  deny-domain <target> <domain>

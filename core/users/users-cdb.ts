@@ -8,12 +8,11 @@
 // copy of the Pi-hole feed matrix), per-user/account qps limits, the
 // debug expiry, stats_off and own-domain rules.
 // Own-domain rules merge like the Pi-hole group linking:
-// service rows hit every profile; user/account rows hit every profile
-// of that user/account except that their ALLOWS only reach the
-// default and ads profiles (kids/security never inherit a parent's
-// allow); profile rows hit their own profile. Allow beats deny on the
-// same name+kind, like Pi-hole's whitelist group winning over the
-// deny group.
+// user/account rows hit every profile of that user/account except
+// that their ALLOWS only reach the default and ads profiles
+// (kids/security never inherit a parent's allow); profile rows hit
+// their own profile. Allow beats deny on the same name+kind, like
+// Pi-hole's whitelist group winning over the deny group.
 import type { DatabaseSync } from 'node:sqlite';
 
 import type { OwnRule, UserRecord } from '../cdb/records.ts';
@@ -35,8 +34,6 @@ const INHERIT_ALLOW_PROFILES = new Set(['ads', 'default']);
 
 const ruleApplies = (p: ProfileRow, r: OwnDomainRow): boolean => {
   switch (r.level) {
-    case 'service':
-      return true;
     case 'account':
       if (r.target !== p.acct) {
         return false;
@@ -49,6 +46,10 @@ const ruleApplies = (p: ProfileRow, r: OwnDomainRow): boolean => {
       break;
     case 'profile':
       return r.target === `${p.user}/${p.profile}`;
+    default:
+      // a level the code no longer knows (a stale row, e.g. the
+      // removed 'service' level) never applies
+      return false;
   }
   // account/user level: denies hit every profile of the target, allows
   // only default/ads

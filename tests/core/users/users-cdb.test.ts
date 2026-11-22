@@ -1,8 +1,9 @@
 // Tests for core/users/users-cdb.ts — the store → users.cdb mapping:
 // profile fields (category set, limits, debug, statsOff), the
-// own-domain merge semantics (service hits all, parent-level allows
-// only default/ads, allow beats deny) and the lowercase-sni + u-alias
-// key coverage (the path column stopped keying records at roadmap 4f).
+// own-domain merge semantics (user/account rows hit every profile of
+// their target, parent-level allows only default/ads, allow beats
+// deny), the lowercase-sni + u-alias key coverage (the path column
+// stopped keying records at roadmap 4f).
 // Byte 3 of the record stays reserved-zero since C2-2.
 
 import type { DatabaseSync } from 'node:sqlite';
@@ -19,6 +20,7 @@ import {
 } from '../../../core/cdb/records.ts';
 import {
   insertOwnDomainRow,
+  listOwnDomainRows,
   openStore,
   type OwnDomainRow,
 } from '../../../core/store/db.ts';
@@ -138,23 +140,26 @@ void test('record fields: categories, limits, debug, stats', () => {
 const rulesOf = (ctx: ServerContext, key: string): OwnRule[] =>
   collect(ctx).get(key)?.ownRules ?? [];
 
-void test('service rows hit every profile; profile rows hit their own', () => {
+void test('user denies hit every profile; profile rows hit their own', () => {
   const { ctx } = fixtureCtx();
   withOwnRows(
     ctx,
     [
-      ownRow('service', '_', { name: 'svc.example.com' }),
+      ownRow('user', 'a1x_liisa', {
+        action: 'deny',
+        name: 'svc.example.com',
+      }),
       ownRow('profile', 'a1x_liisa/kids', { name: 'kids.example.com' }),
     ],
     () => {
       const kids = rulesOf(ctx, 's2.example.com');
       assert.deepEqual(kids, [
         { action: 'allow', below: false, name: 'kids.example.com' },
-        { action: 'allow', below: false, name: 'svc.example.com' },
+        { action: 'deny', below: false, name: 'svc.example.com' },
       ]);
       // the profile-scoped rule does not leak into liisa's default
       assert.deepEqual(rulesOf(ctx, 's1.example.com'), [
-        { action: 'allow', below: false, name: 'svc.example.com' },
+        { action: 'deny', below: false, name: 'svc.example.com' },
       ]);
     },
   );
@@ -197,21 +202,21 @@ void test('regex kind maps to below; allow beats deny on name+kind', () => {
   withOwnRows(
     ctx,
     [
-      ownRow('service', '_', {
+      ownRow('user', 'a1x_liisa', {
         action: 'deny',
         kind: 'regex',
         name: 'both.example.com',
       }),
-      ownRow('service', '_', {
+      ownRow('user', 'a1x_liisa', {
         kind: 'regex',
         name: 'both.example.com',
       }), // allow on the same name+kind wins
-      ownRow('service', '_', {
+      ownRow('user', 'a1x_liisa', {
         action: 'deny',
         kind: 'regex',
         name: 'wild.example.com',
       }),
-      ownRow('service', '_', { name: 'wild.example.com' }), // different
+      ownRow('user', 'a1x_liisa', { name: 'wild.example.com' }), // different
       // kind — a separate rule, not a merge
     ],
     () => {
@@ -222,6 +227,31 @@ void test('regex kind maps to below; allow beats deny on name+kind', () => {
       ]);
     },
   );
+});
+
+void test('a stale service-level row never reaches users.cdb', () => {
+  const { ctx } = fixtureCtx();
+  const db = openStore(ctx.dataDb);
+  try {
+    // a row left over from before the 'service' level was removed —
+    // 'service' is outside OwnDomainLevel now, so it goes in raw
+    db.prepare(
+      'INSERT INTO own_domains (level, target, name, kind, action, comment) ' +
+        'VALUES (?, ?, ?, ?, ?, ?)',
+    ).run('service', '_', 'stale.example.com', 'exact', 'deny', '');
+    assert.equal(listOwnDomainRows(db).length, 1);
+  } finally {
+    db.close();
+  }
+  // ruleApplies' default: false — no profile's ownRules carry it
+  for (const key of [
+    's1.example.com',
+    's2.example.com',
+    's3.example.com',
+    's4.example.com',
+  ]) {
+    assert.deepEqual(rulesOf(ctx, key), []);
+  }
 });
 
 void test('an sni/u-alias key collision keeps the first record', () => {

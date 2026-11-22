@@ -33,11 +33,6 @@ export const main = async (
   const first = args[0];
   let spec: OwnTargetSpec;
   let rest: string[];
-  // a service-wide allow would bypass threat blocking for every
-  // profile — the service target is deny-only
-  if (first === 'service') {
-    throw new NxdError('invalid', 'service rules are deny-only');
-  }
   if (first.startsWith('@')) {
     spec = { acct: first.slice(1) };
     rest = args.slice(1);

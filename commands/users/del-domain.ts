@@ -16,7 +16,7 @@ import {
 } from '../../core/users/own-domains.ts';
 
 const USAGE =
-  'usage: del-domain <user> <profile|all> <domain>  or  @<account> <domain>  or  service <domain>';
+  'usage: del-domain <user> <profile|all> <domain>  or  @<account> <domain>';
 
 export const main = async (
   ctx: ServerContext,
@@ -31,10 +31,7 @@ export const main = async (
   const first = args[0];
   let spec: OwnTargetSpec;
   let rest: string[];
-  if (first === 'service') {
-    spec = { service: true };
-    rest = args.slice(1);
-  } else if (first.startsWith('@')) {
+  if (first.startsWith('@')) {
     spec = { acct: first.slice(1) };
     rest = args.slice(1);
   } else {

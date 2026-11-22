@@ -273,11 +273,11 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 ### Omat domainit (salli ja estä)
 
 - Sallinta voittaa aina eston, millä tasolla tai listalla esto tahansa on.
-- Tasot: profiili (`<käyttäjä> <profiili>`), käyttäjä (`<käyttäjä> all`), tili (`@<tili>`) ja palvelu (`service` — koskee kaikkia profiileja, vain esto). Käyttäjä- ja tilitason sallinnat koskevat vain default- ja ads-profiileja, eivät kids- eikä security-profiileja.
-- Enintään 200 sääntöä kohdetta kohden (käyttäjä- ja tilitaso laskee sallinnat ja estot erikseen, muut tasot yhdessä).
-- Komennot: `allow-domain`, `deny-domain`, `del-domain`, `show-domains` (`show-domains service` näyttää palvelutason säännöt).
+- Tasot: profiili (`<käyttäjä> <profiili>`), käyttäjä (`<käyttäjä> all`) ja tili (`@<tili>`). Käyttäjä- ja tilitason sallinnat koskevat vain default- ja ads-profiileja, eivät kids- eikä security-profiileja.
+- Enintään 200 sääntöä kohdetta kohden (käyttäjä- ja tilitaso laskee sallinnat ja estot erikseen, profiilitaso yhdessä).
+- Komennot: `allow-domain`, `deny-domain`, `del-domain`, `show-domains`.
 - `esimerkki.fi` = vain tämä nimi, `*.esimerkki.fi` = nimi ja kaikki alinimet.
-- Säännöt elävät SQLite-tietokannan `own_domains`-taulussa, josta dnsdist tekee päätöksensä (kirjoitus tulee voimaan noin sekunnissa, kun `users.cdb` päivittyy). Pi-holen hallinnassa tehdyt ylläpitäjän säännöt ovat `service`-tason rivejä syykirjoituksineen; niitä hallitaan `service`-kohteella (vain esto — palvelunlaajuinen sallinta kiertäisi uhkasuodatuksen kaikilta).
+- Säännöt elävät SQLite-tietokannan `own_domains`-taulussa, josta dnsdist tekee päätöksensä (kirjoitus tulee voimaan noin sekunnissa, kun `users.cdb` päivittyy).
 
 ### Estolistojen päivitys (lists-update)
 

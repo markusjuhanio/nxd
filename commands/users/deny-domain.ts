@@ -3,10 +3,9 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 // deny-domain.ts — own deny rules in the store (the gravity.db write
 // is gone since C2-1; ports deny-domain.sh; set -e). Applies to every
-// profile of the level, kids/security included — no confirm; the
-// service target is a global deny. Arg parsing and output live here;
-// the store write is core/users/own-domains.ts addOwnDomain
-// (core/commands split step 3).
+// profile of the level, kids/security included — no confirm. Arg
+// parsing and output live here; the store write is
+// core/users/own-domains.ts addOwnDomain (core/commands split step 3).
 import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
@@ -18,7 +17,7 @@ import {
 } from '../../core/users/own-domains.ts';
 
 const USAGE =
-  'usage: deny-domain <user> <profile|all> <domain>  or  @<account> <domain>  or  service <domain>';
+  'usage: deny-domain <user> <profile|all> <domain>  or  @<account> <domain>';
 
 export const main = async (
   ctx: ServerContext,
@@ -33,10 +32,7 @@ export const main = async (
   const first = args[0];
   let spec: OwnTargetSpec;
   let rest: string[];
-  if (first === 'service') {
-    spec = { service: true };
-    rest = args.slice(1);
-  } else if (first.startsWith('@')) {
+  if (first.startsWith('@')) {
     spec = { acct: first.slice(1) };
     rest = args.slice(1);
   } else {

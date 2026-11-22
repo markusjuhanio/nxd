@@ -2,8 +2,8 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 // show-domains.ts — own allow/deny domains of a profile, a user (all
-// levels), an account or the service level (ports show-domains.sh).
-// Arg parsing and the section printing live here; the listing is
+// levels) or an account (ports show-domains.sh). Arg parsing and the
+// section printing live here; the listing is
 // core/users/own-domains.ts listOwnDomains (core/commands split step 3).
 import type { OwnTarget, OwnTargetSpec } from '../../core/users/own-domains.ts';
 
@@ -20,8 +20,7 @@ import {
   storeProfiles,
 } from '../../core/users/users.ts';
 
-const USAGE =
-  'usage: show-domains <user> [profile|all]  or  @<account>  or  service';
+const USAGE = 'usage: show-domains <user> [profile|all]  or  @<account>';
 
 // show-domains.sh:12-17 — list first, then "title · count" and the
 // indented lines. listOwnDomains reads the store: a missing store
@@ -43,12 +42,6 @@ const show = (
 };
 
 export const main = (ctx: ServerContext, args: string[], io: Io): number => {
-  // the literal service level — a global rules section, no user lookup
-  if (args.length === 1 && args[0] === 'service') {
-    const t = resolveOwnTarget(ctx, { service: true });
-    show(ctx, io, `own domains · ${t.label}`, t);
-    return 0;
-  }
   // show-domains.sh:19-31 — a single non-@ argument shows every level
   if (args.length === 1 && !args[0].startsWith('@')) {
     const usr = requireStoreUser(ctx, args[0]);

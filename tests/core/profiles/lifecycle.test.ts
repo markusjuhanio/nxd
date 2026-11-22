@@ -69,18 +69,16 @@ void test('addProfile returns the typed AddedProfile fields', async () => {
   assert.equal(res.domain, 'example.com');
 });
 
-void test('addProfile refuses a service-shadowing new user', async () => {
+void test('addProfile accepts service-shadowing user ids', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   lifeCtx(ctx);
-  // 'service' is the service-level own-domain target — a new user id
-  // that is or ends with it is reserved like 'all' at profile level
-  assert.deepEqual(
-    await kind(() => addProfile(ctx, 'x_service', 'default', 'a1x')),
-    {
-      kind: 'invalid',
-      message: '"service" is reserved (service-wide own domains)',
-    },
-  );
+  // 'service' and '*_service' are plain user names again — the service
+  // own-domain level is gone
+  const res = await addProfile(ctx, 'service', 'default', 'a1x');
+  assert.equal(res.user, 'service');
+  assert.equal(res.acct, 'a1x');
+  const res2 = await addProfile(ctx, 'x_service', 'vpn', 'a1x');
+  assert.equal(res2.user, 'x_service');
   // the profile level keeps working for an existing user named nothing
   // like it
   assert.equal((await addProfile(ctx, 'matti', 'extra', '')).profile, 'extra');
