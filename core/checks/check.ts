@@ -25,7 +25,7 @@ import { parseEnvFile } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { checkUpdates } from '../system/update-check.ts';
-import { dohTokens, firstDohPath, storeProfiles } from '../users/users.ts';
+import { storeProfiles } from '../users/users.ts';
 import { checkFiles } from './files.ts';
 import { listsStatus } from './lists.ts';
 import {
@@ -88,7 +88,6 @@ export interface CheckData {
   counts: { accounts: number; profiles: number; users: number };
   disk: { availGb: number; size: number; used: number };
   dns: DnsProbes;
-  doh: { lastTs: number | null; reqs: number };
   dohCode: string;
   dot: { conns: number; ips: number; open: number };
   dotOk: boolean;
@@ -300,9 +299,12 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   // check-all.sh:79 — top process of the second snapshot
   const top = topProcess(await topText(ctx), selfPids) ?? 'n/a';
 
-  // check-extra.inc:1-4 — the DoH self-check through caddy
-  const dohPath = firstDohPath(profRows) ?? '';
-  const dohCode = await dohProbe({ dohPath, domain });
+  // check-extra.inc:1-4 — the DoH self-check through dnsdist's own TLS
+  // endpoint; the first profile's sni is the credential (the same
+  // ${DOTNAME:-test.$DOMAIN} fallback shape as the DoT probe below)
+  const dohCode = await dohProbe({
+    sni: profRows[0]?.sni || `test.${domain}`,
+  });
   if (dohCode !== '200') {
     warn.push('doh-test');
   }
@@ -360,26 +362,11 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   // check-extra.inc:31 — DoT sockets held open
   const dotOpenN = await dotOpen(ctx);
 
-  // check-extra.inc:32-38 — the caddy log window. Classification stays
-  // raw-line like the bash: token anywhere + 127.0.0.1 anywhere; only the
-  // field extraction (ts/remote_ip) goes through the parsed entry.
+  // check-extra.inc:32-38 — the caddy log window. DoH left the log at
+  // roadmap 4f, so every line is web traffic now.
   const wlog = caddyLogSince(ctx, since.sinceSec);
-  const dohre = new RegExp(`(${dohTokens(profRows).join('|')})`);
-  const isDoh = (l: string) => dohre.test(l);
-  const isLocal = (l: string) => /127\.0\.0\.1/.test(l);
-  const dohLines = wlog.filter((l) => isDoh(l) && !isLocal(l));
-  const dohReqs = dohLines.length;
-  let lastTs: number | null = null;
-  if (dohLines.length !== 0) {
-    // "ts":[0-9]+ parity — the regex grabbed the integer part of the
-    // fractional Caddy timestamp, so truncate before the age math.
-    const t = caddyEntry(dohLines.at(-1) ?? '').ts;
-    lastTs = t === null ? null : Math.trunc(t);
-  }
-  const notDoh = wlog.filter((l) => !isDoh(l)).length;
   const otherIps = new Set(
     wlog
-      .filter((l) => !isDoh(l))
       .map((l) => caddyEntry(l).remoteIp)
       .filter((ip): ip is string => ip !== null),
   ).size;
@@ -391,7 +378,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   }
 
   // check-all.sh:83-84 — request count cap + file drift
-  if (notDoh > 500) {
+  if (wlog.length > 500) {
     warn.push('caddy-requests');
   }
   const files = await checkFiles(ctx, { accept: false });
@@ -476,7 +463,6 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     counts: { accounts, profiles, users },
     disk: { availGb, size: dfs.size, used: dfs.used },
     dns,
-    doh: { lastTs, reqs: dohReqs },
     dohCode,
     dot: { conns: dotConns, ips: dotIps, open: dotOpenN },
     dotOk,
@@ -495,7 +481,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
       usedMb: mi.usedMb,
     },
     nowMs,
-    other: { ips: otherIps, reqs: notDoh },
+    other: { ips: otherIps, reqs: wlog.length },
     profAgeDays: profAge,
     psi,
     queriesToday: { blocked, queries },

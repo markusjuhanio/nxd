@@ -13,20 +13,6 @@ import { bin, fixtureCtx, makeRunner } from '../../helpers.ts';
 const ESC = '\u001b';
 const hms = (ms: number): string => localYmdHms(ms).slice(11);
 
-// the profile row needs a /dns-<hex> path for the DoH bucket matcher
-// (dohTokens, core/users/users.ts).
-const USERS_PROFILES = [
-  {
-    acct: 'a1',
-    dl: 'd1',
-    path: '/dns-deadbeef',
-    profile: 'default',
-    sni: 's.example.com',
-    statsOff: false,
-    user: 'u1',
-  },
-];
-
 const ACCESS_LINES = [
   '{"ts":1763128800.2,"status":200,"duration":0.01,"request":{"remote_ip":"203.0.113.9","uri":"/dns-deadbeef?dns=x","method":"GET"}}',
   '{"ts":1763128801.5,"status":404,"duration":0.02,"request":{"remote_ip":"198.51.100.7","uri":"/p-secret123/x","method":"POST"}}',
@@ -43,6 +29,8 @@ const KERNEL_LINES = [
   'Nov 16 12:34:59 mini kernel: [DNSDIST-OUT] SRC=10.0.0.1 DST=9.9.9.9 DPT=53',
   // OUT: caddy-blocked outbound connection
   'Nov 16 12:35:03 mini kernel: [CADDY-OUT] SRC=10.0.0.1 DST=198.51.100.9 DPT=80',
+  // FW drop on the DoH port — filtered like 80/443/853 (roadmap 4f)
+  'Nov 16 12:35:05 mini kernel: [UFW BLOCK] IN=eth0 OUT= SRC=8.8.4.4 DST=198.51.100.1 PROTO=TCP DPT=8443',
 ].join('\n');
 
 const SSH_LINES = [
@@ -63,7 +51,7 @@ const digHandler: SpawnHandler = (argv) => {
 };
 
 void test('liveEvents emits the stream lines', async () => {
-  const { ctx } = fixtureCtx({ rows: { profiles: USERS_PROFILES } });
+  const { ctx } = fixtureCtx();
   const { calls, runner } = makeRunner({
     [bin.clear]: () => ({}),
     [bin.dig]: digHandler,
@@ -80,7 +68,7 @@ void test('liveEvents emits the stream lines', async () => {
   ctx.runner = runner;
 
   const lines: string[] = [];
-  await liveEvents(ctx, '5', (line) => lines.push(line));
+  await liveEvents(ctx, (line) => lines.push(line));
   // the serialized matchers' async tails (tagger → dig) drain on
   // macrotasks — a microtask drain is not enough
   for (let i = 0; i < 10; i++) {
@@ -89,7 +77,7 @@ void test('liveEvents emits the stream lines', async () => {
 
   assert.equal(
     lines[0],
-    'live: DoH per 5 s, DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT · ctrl-c to quit',
+    'live: DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT · ctrl-c to quit',
   );
 
   // one journalctl -k stream feeds FW/DoT/OUT (was three followers)
@@ -97,10 +85,12 @@ void test('liveEvents emits the stream lines', async () => {
   assert.equal(kernelCalls.length, 1);
 
   const expected = [
-    // DoH bucket rollover: bucket [1763128800,1763128805) held 1 req
-    `${hms(1763128805 * 1000)}  ${ESC}[2mDoH   1 req/5s${ESC}[0m`,
-    // WEB: 404 → yellow, /p-* masked, no PTR → '-'
+    // WEB: every access.log line prints now — DoH left Caddy's log at
+    // roadmap 4f. 200 → green; 404 → yellow with /p-* masked and no
+    // PTR → '-'
+    `${hms(1763128800.2 * 1000)}  ${ESC}[32mWEB   200 GET /dns-deadbeef?dns=x · 203.0.113.9 · example.co${ESC}[0m`,
     `${hms(1763128801.5 * 1000)}  ${ESC}[33mWEB   404 POST /p-***/x · 198.51.100.7 · -${ESC}[0m`,
+    `${hms(1763128806 * 1000)}  ${ESC}[32mWEB   200 GET /dns-deadbeef?dns=y · 203.0.113.9 · example.co${ESC}[0m`,
     // FW drop
     `12:34:56  ${ESC}[31mFW    203.0.113.9 -> :22 TCP · example.co${ESC}[0m`,
     // DoT conn after the UFW ALLOW (192.0.2.55 has no PTR → '-')
@@ -122,4 +112,6 @@ void test('liveEvents emits the stream lines', async () => {
       `missing emitted line: ${JSON.stringify(line)}\ngot: ${JSON.stringify(lines)}`,
     );
   }
+  // the DPT=8443 non-SYN drop is filtered like the other service ports
+  assert.ok(!lines.some((l) => l.includes('8.8.4.4')));
 });

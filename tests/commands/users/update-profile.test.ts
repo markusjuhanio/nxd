@@ -118,18 +118,19 @@ void test('update-profile usage and name errors', async () => {
   assert.equal(outText(out), '');
 });
 
-void test('update-profile missing path/dl reports the resurrected diagnostic', async () => {
+void test('update-profile missing sni/dl reports the resurrected diagnostic', async () => {
   // canonical rows can't omit fields (b3-1: the store is the source) —
-  // empty path/dl values produce the same '' the field grep missed
+  // empty sni/dl values produce the same '' the field grep missed; the
+  // path column is vestigial since roadmap 4f and gates nothing
   const { ctx } = fixtureCtx({
     rows: {
       profiles: [
         {
           acct: 'a1x',
           dl: 'd9',
-          path: '',
+          path: '/p9',
           profile: 'default',
-          sni: 's',
+          sni: '',
           statsOff: false,
           user: 'a1x_liisa',
         },
@@ -149,10 +150,15 @@ void test('update-profile missing path/dl reports the resurrected diagnostic', a
   ctx.runner = runner;
   const { err, io, out } = makeIo();
   // :19-20 — the $(grep) assignment failed silently in bash; the typed
-  // core reports 'path or dl missing' instead (resurrected :21 text)
+  // core reports 'sni or dl missing' instead (resurrected :21 text)
   assert.equal(await runMain(main, ctx, ['liisa', 'default'], io), 1);
-  assert.equal(errText(err), 'path or dl missing for a1x_liisa/default\n');
+  assert.equal(errText(err), 'sni or dl missing for a1x_liisa/default\n');
   assert.equal(outText(out), '');
+  assert.equal(calls.length, 0);
+  // the dl half of the same gate
+  err.length = 0;
+  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 1);
+  assert.equal(errText(err), 'sni or dl missing for a1x_liisa/kids\n');
   assert.equal(calls.length, 0);
 });
 

@@ -19,7 +19,6 @@ import { awkNum, countList, fmtF } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
-import { dohTokens, storeProfiles } from '../users/users.ts';
 import { checkFiles } from './files.ts';
 import { makeIpTagger } from './iptag.ts';
 import { listsStatus } from './lists.ts';
@@ -88,20 +87,12 @@ export interface DetailsData {
   dirs: { path: string; size: number }[];
   disk: { size: number; used: number };
   dnsToday: { blocked: number; queries: number };
-  doh: {
-    clients: IpRow[]; // top3
-    durations: number[];
-    lastTs: number | null;
-    status: CountRow[];
-    total: number;
-  };
   dot: { accepted: IpRow[]; blocked: number; conns: number; open: number };
   dropped: { fields: string[]; n: number }[]; // top3 SRC/PROTO/DPT tuples
   files: FileCheckResult;
   hostname: string;
   limits: RatelimitStats;
   lists: ListsStatus | null;
-  lvl: 'BAD' | 'IDLE' | 'OK' | 'WARN';
   mem: { swapMb: number | null; totalMb: number; usedMb: number };
   nowMs: number;
   other: {
@@ -129,28 +120,14 @@ export interface DetailsData {
 }
 
 export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
-  // DoH tokens from the store's profile rows — the store is the
-  // authority; a missing store degrades to no tokens like a missing file
-  const profRows = storeProfiles(ctx);
   const nowMs = ctx.nowMs ?? Date.now();
   const nowSec = Math.floor(nowMs / 1000);
   const since = checkSince(ctx, nowSec);
   const tagger = await makeIpTagger(ctx);
 
-  // check-details.sh:3,11-13 — the log window split into DoH and other.
-  // The bash uri regex was `"uri":"(tok)[?"]`: token at the uri's start
-  // followed by `?` or the closing quote — the parsed equivalent is
-  // `u === tok || u.startsWith(tok + '?')` per token. The local check
-  // stays a raw-line /127\.0\.0\.1/ like the bash's grep -v.
-  const tokens = dohTokens(profRows);
-  const isDohUri = (l: string): boolean => {
-    const u = caddyEntry(l).uri;
-    return u !== null && tokens.some((t) => u === t || u.startsWith(`${t}?`));
-  };
-  const isLocal = (l: string) => /127\.0\.0\.1/.test(l);
-  const all = caddyLogSince(ctx, since.sinceSec);
-  const dohl = all.filter((l) => isDohUri(l) && !isLocal(l));
-  const other = all.filter((l) => !isDohUri(l));
+  // check-details.sh:3,11-13 — the log window. DoH left Caddy's log at
+  // roadmap 4f, so every access-log line is web traffic now.
+  const other = caddyLogSince(ctx, since.sinceSec);
 
   const tagRows = async (rows: CountRow[]): Promise<IpRow[]> => {
     const out: IpRow[] = [];
@@ -162,40 +139,6 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
     }
     return out;
   };
-
-  // check-details.sh:46-56 — DoH counts
-  const total = dohl.length;
-  const status = countList(
-    dohl
-      .map((l) => caddyEntry(l).status)
-      .filter((s): s is number => s !== null)
-      .map(String),
-  );
-  const okn = status.find((s) => s.v === '200')?.n ?? 0;
-  const lvl =
-    total === 0
-      ? 'IDLE'
-      : (okn / total) * 100 >= 99
-        ? 'OK'
-        : (okn / total) * 100 >= 95
-          ? 'WARN'
-          : 'BAD';
-  const durations = dohl
-    .map((l) => caddyEntry(l).duration)
-    .filter((d): d is number => d !== null);
-  let lastTs: number | null = null;
-  if (dohl.length !== 0) {
-    // "ts":[0-9]+ parity — same integer-part truncation as check.ts.
-    const t = caddyEntry(dohl.at(-1) ?? '').ts;
-    lastTs = t === null ? null : Math.trunc(t);
-  }
-  const clients = await tagRows(
-    countList(
-      dohl
-        .map((l) => caddyEntry(l).remoteIp)
-        .filter((ip): ip is string => ip !== null),
-    ).slice(0, 3),
-  );
 
   // check-details.sh:58-63 — the kernel window once: DoT accepts, DoT
   // outbound blocks, dropped lines (spawn-failure tolerance: plan Limits)
@@ -327,7 +270,6 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
     dirs: du,
     disk: dfs,
     dnsToday: { blocked: phb, queries: phq },
-    doh: { clients, durations, lastTs, status, total },
     dot: {
       accepted: dotips,
       blocked: dotblk,
@@ -339,7 +281,6 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
     hostname: hostname(),
     limits: rl,
     lists,
-    lvl,
     mem: { swapMb: mi.swapUsedMb, totalMb: mi.totalMb, usedMb: mi.usedMb },
     nowMs,
     other: {

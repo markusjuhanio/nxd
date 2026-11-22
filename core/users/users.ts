@@ -133,30 +133,6 @@ export const requireStoreUser = (ctx: ServerContext, arg: string): string => {
   return usr;
 };
 
-// check-extra.inc:1 / check-details.sh:3 / live.sh:6 — grep -oE
-// '/dns-[0-9a-f]+' over the profile rows' path fields (the only field
-// that can carry the token): every DoH path token (with its leading
-// slash) in seq order, duplicates kept (grep prints every match).
-export const dohTokens = (rows: readonly ProfileRow[]): string[] => {
-  return rows.flatMap((r) =>
-    [...r.path.matchAll(/\/dns-[0-9a-f]+/g)].map((m) => m[0]),
-  );
-};
-
-// check-doh-path.sh:3 — the FIRST profile's DoH path without the
-// leading slash: the first path value starting '/dns-…' in seq (file)
-// order (the shared path every profile serves, used by the DoH
-// self-check).
-export const firstDohPath = (rows: readonly ProfileRow[]): string | null => {
-  for (const r of rows) {
-    const m = /^\/(dns-[0-9a-f]+)/.exec(r.path);
-    if (m !== null) {
-      return m[1];
-    }
-  }
-  return null;
-};
-
 // ---------- typed read functions (core/commands split, step 1) ----------
 // The show-* commands' data as plain objects: no io, no exit codes;
 // failures are NxdError/ExecError (docs/plans/decisions/2026-11-17-core-commands.md).

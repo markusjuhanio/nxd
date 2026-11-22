@@ -35,11 +35,10 @@ void test('check-details section layout on degraded input', async () => {
   const text = outText(out);
   assert.match(text, /^== \S+ \d{2}:\d{2} · /);
   for (const section of [
-    'DOH ·',
     'DOT ·',
     'DNS · today',
     'VPN ·',
-    'OTHER ·',
+    'WEB ·',
     'SECURITY ·',
     'UPKEEP ·',
     'MACHINE',

@@ -14,7 +14,7 @@ Merkkejä: `check` hälyttää `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-yrityksistä, `
 
 Jos selitys löytyy, kirjaa se työlokiin ja hyväksy muutos vasta sitten. Jos ei löydy, toimi kuin murto olisi tapahtunut.
 
-**2. Katkaise pääsy ulkoa, mutta jätä kotiverkko auki.** Poista reitittimestä porttiohjaukset miniin (80, 443, 853, 51820) tai irrota reitittimen WAN-kaapeli. Kone jää kotiverkkoon, jotta todisteet saa talteen SSH:lla. Palvelu on nyt poikki kaikilta ulkoa tulevilta käyttäjiltä.
+**2. Katkaise pääsy ulkoa, mutta jätä kotiverkko auki.** Poista reitittimestä porttiohjaukset miniin (80, 443, 853, 8443, 51820) tai irrota reitittimen WAN-kaapeli. Kone jää kotiverkkoon, jotta todisteet saa talteen SSH:lla. Palvelu on nyt poikki kaikilta ulkoa tulevilta käyttäjiltä.
 
 **3. Ota todisteet talteen ennen kuin muutat mitään.** Käytä Macilla olevaa kopiota skriptistä `commands/system/collect-evidence.mts`, ei palvelimen omaa kopiota, koska murtautuja on voinut muuttaa sitä (ajetaan Macilla, repon kansiossa):
 
@@ -62,12 +62,12 @@ Kun tarkistussumma täsmää Macilla, palvelimen voi sammuttaa (`sudo poweroff`)
 | OVH-tilin salasana | vaihda, jos se on voinut olla koneella (esim. selaimessa tai skriptissä) |
 | WireGuard | uudet avaimet palvelimelle ja kaikille asiakkaille, uudet asetukset laitteisiin |
 | SSH | uusi avainpari Macille; uusi kone saa uudet palvelinavaimet asennuksessa; GitHubin deploy-avain uusiksi |
-| Käyttäjien DoH-polut, DoT-nimet ja latauspolut | `rotate-doh-path`, `rotate-dot-name` ja `rotate-download-path` jokaiselle profiilille; profiilit asennetaan laitteille uudelleen |
+| Käyttäjien DoH/DoT-nimet (SNI) ja latauspolut | `rotate-dot-name` ja `rotate-download-path` jokaiselle profiilille; `rotate-dot-name` renderöi iOS-profiilin uudelleen — profiilit asennetaan laitteille uudelleen |
 | Varmenteet | uusi kone hakee uudet; vanhat voi mitätöidä Let's Encryptillä (tarkista komento ennen käyttöä) |
 
 age-varmuuskopioiden yksityinen avain ei ole palvelimella, joten sitä ei tarvitse vaihtaa. Vanhat kopiot pysyvät turvassa.
 
-**7. Kerro käyttäjille.** Mitä tapahtui, mitä tietoja oli koneella (käyttäjien salaiset osoitteet, Caddyn lokin IP-osoitteet enintään 24 h) ja että profiilit pitää asentaa uudelleen. Kun palvelu on julkinen:
+**7. Kerro käyttäjille.** Mitä tapahtui, mitä tietoja oli koneella (käyttäjien salaiset osoitteet, Caddyn lokin IP-osoitteet vain web-pyynnöistä enintään 24 h — DoH-kyselyjä ei kirjata mihinkään) ja että profiilit pitää asentaa uudelleen. Kun palvelu on julkinen:
 
 - NIS2: varoitus Kyberturvallisuuskeskukselle 24 tunnin sisällä, ilmoitus 72 tunnin sisällä ja loppuraportti kuukauden sisällä (ks. `docs/plans/legal-checklist.md`).
 - Tietosuoja: jos henkilötietoja (esim. tilien sähköpostit) on voinut vuotaa, ilmoitus tietosuojavaltuutetulle 72 tunnin sisällä, ellei vuoto todennäköisesti aiheuta riskiä.

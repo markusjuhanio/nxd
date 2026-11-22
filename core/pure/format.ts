@@ -3,6 +3,8 @@
 // Every function cites the bash line it ports; expected outputs are pinned
 // by tests/core/pure/format.test.ts.
 
+import { dohUrl } from './doh.ts';
+
 // cd70b04:dns/scripts/check/check-details.sh:15 / ca95f10:dns/scripts/users/usage.sh:27 — sed thousands separators:
 //   sed -e :a -e 's/\(.*[0-9]\)\([0-9]\{3\}\)/\1,\2/;ta'
 // One regex instead of the loop: insert a comma wherever a digit is
@@ -184,10 +186,9 @@ export const readFields = (line: string, vars: number): string[] => {
 // (the Pi-hole group line is gone since C2-1). add-profile prints all
 // of them; add-user prints only the first three — the DoH/DoT/download
 // URLs stay hidden and `show links` points at show-profile like
-// `| head -n 4` did.
+// `| head -n 4` did. The DoH URL is the profile's SNI since roadmap 4f.
 export const addedProfileLines = (p: {
   dlPath: string;
-  dohPath: string;
   domain: string;
   dotResult: string;
   httpCode: number;
@@ -199,7 +200,7 @@ export const addedProfileLines = (p: {
     `profile ${p.profile} added to user ${p.user}`,
     `DoH test: HTTP ${p.httpCode} (expected 200)`,
     `DoT test: ${p.dotResult === '' ? 'FAIL' : p.dotResult}`,
-    `DoH:     https://${p.domain}/${p.dohPath}`,
+    `DoH:     ${dohUrl(p.sniHost)}`,
     `DoT:     ${p.sniHost}`,
     `profile: https://${p.domain}/${p.dlPath}/nxd_doh.mobileconfig`,
   ];

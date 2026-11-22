@@ -3,6 +3,7 @@
 // lives in core/profiles/ per the decision's naming rules).
 import type { ServerContext } from '../runtime/context.ts';
 
+import { dohUrl } from '../pure/doh.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readIfExists } from '../runtime/fsx.ts';
@@ -11,7 +12,7 @@ import { resolveStoreUser, storeProfileRow } from '../users/users.ts';
 export interface ProfileInstall {
   account: string;
   dlPath: string; // dl= field — the mobileconfig download path element
-  dohPath: string; // path= field, leading slash kept
+  dohUrl: string; // https://<sni>:8443/dns-query — sni= is the credential
   domain: string; // DOMAIN from config.env
   dotName: string; // sni= field
   profile: string;
@@ -38,7 +39,7 @@ export const getProfile = (
   return {
     account: row.acct,
     dlPath: row.dl,
-    dohPath: row.path,
+    dohUrl: dohUrl(row.sni),
     domain,
     dotName: row.sni,
     profile: profArg,

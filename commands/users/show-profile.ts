@@ -25,7 +25,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   }
   const d = getProfile(ctx, usr, prof);
   io.out.write(`name:      ${d.user}/${d.profile}\n`);
-  io.out.write(`DoH URL:   https://${d.domain}${d.dohPath}\n`);
+  io.out.write(`DoH URL:   ${d.dohUrl}\n`);
   io.out.write(`DoT name:  ${d.dotName}\n`);
   io.out.write(
     `profile:   https://${d.domain}/${d.dlPath}/nxd_doh.mobileconfig\n`,

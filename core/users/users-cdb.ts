@@ -1,8 +1,8 @@
 // core/users/users-cdb.ts — build users.cdb entries from the store
-// (roadmap 2b A4): one v1 user record per profile, keyed by the DoH
-// path, the DoT SNI name and the `u/<user>/<profile>` alias
-// dnsdist.conf's BINDS table uses for plain-DNS subnet binds (stage
-// C1) so either endpoint resolves to it.
+// (roadmap 2b A4): one v1 user record per profile, keyed by the SNI
+// name — the credential for both DoH and DoT since roadmap 4f — and
+// the `u/<user>/<profile>` alias dnsdist.conf's BINDS table uses for
+// plain-DNS subnet binds (stage C1) so any endpoint resolves to it.
 // The record carries what dnsdist's stage-C lookups need — the
 // profile's blocklist category set (PROFILE_CATEGORY_SETS, the code
 // copy of the Pi-hole feed matrix), per-user/account qps limits, the
@@ -91,7 +91,7 @@ export const usersCdbEntries = (
   }
   const own = listOwnDomainRows(db);
   const entries: CdbEntry[] = [];
-  const seen = new Set<string>(); // hex keys — a path/sni/u-alias collision keeps the first
+  const seen = new Set<string>(); // hex keys — a sni/u-alias collision keeps the first
   const push = (key: Buffer, value: Buffer): void => {
     const hex = key.toString('hex');
     if (seen.has(hex)) {
@@ -113,7 +113,6 @@ export const usersCdbEntries = (
       userLimit: qps(limits.get(p.user)),
     };
     const value = encodeUserRecord(rec);
-    push(Buffer.from(p.path, 'utf8'), value);
     push(Buffer.from(p.sni.toLowerCase(), 'utf8'), value);
     push(Buffer.from(`u/${p.user}/${p.profile}`, 'utf8'), value);
   }

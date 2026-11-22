@@ -69,7 +69,11 @@ void test('add-profile new user happy path', async () => {
   assert.ok(text.includes('profile vpn added to user a1x_new\n'));
   assert.ok(text.includes('DoH test: HTTP 200 (expected 200)\n'));
   assert.ok(text.includes('DoT test: 192.0.2.1\n'));
-  assert.match(text, /DoH: {5}https:\/\/example\.com\/dns-[0-9a-f]{16}\n/);
+  // the DoH URL is built from the profile's SNI since roadmap 4f
+  assert.match(
+    text,
+    /DoH: {5}https:\/\/[0-9a-f]{16}\.example\.com:8443\/dns-query\n/,
+  );
   assert.match(text, /DoT: {5}[0-9a-f]{16}\.example\.com\n/);
   assert.match(
     text,

@@ -523,20 +523,21 @@ export const deleteProfileRows = (
   return Number(r.changes);
 };
 
-// Single-field rotate (dl/path/sni): the UPDATE only lands while the
-// stored secret still equals expected — 0 changes means the row is gone
-// or the secret already rotated, and the caller disambiguates.
+// Single-field rotate (dl/sni — path stopped being a credential at
+// roadmap 4f): the UPDATE only lands while the stored secret still
+// equals expected — 0 changes means the row is gone or the secret
+// already rotated, and the caller disambiguates.
 export const setProfileField = (
   db: DatabaseSync,
   user: string,
   profile: string,
-  field: 'dl' | 'path' | 'sni',
+  field: 'dl' | 'sni',
   expected: string,
   value: string,
 ): number => {
   // the column name is interpolated into the UPDATE — whitelist it
   // (runtime-checked too: JS callers bypass the union type)
-  if (!['dl', 'path', 'sni'].includes(field)) {
+  if (!['dl', 'sni'].includes(field)) {
     throw new NxdError('invalid', `unknown profile field: ${field}`);
   }
   const r = db

@@ -105,25 +105,22 @@ export const domainDecision = (
   };
 };
 
-// The users.cdb record for one store profile row: the DoH path key
-// first, the DoT SNI key as fallback (the generator writes both). The
-// decoded record must name the same user+profile — a key collision
-// keeps the first record, so a mismatch means this row's key was taken
-// and the fallback gets its chance. No usable record → null (the
-// caller decides how loud that is).
+// The users.cdb record for one store profile row: the SNI key — the
+// DoH credential since roadmap 4f (the path key is gone). The decoded
+// record must name the same user+profile — a key collision keeps the
+// first record, so a mismatch means this row's key was taken. No
+// usable record → null (the caller decides how loud that is).
 export const userRecordFor = (
   usersCdb: CdbImage,
   row: ProfileRow,
 ): UserRecord | null => {
-  for (const key of [row.path, row.sni.toLowerCase()]) {
-    const v = cdbLookup(usersCdb, Buffer.from(key, 'utf8'));
-    if (v === null) {
-      continue;
-    }
-    const rec = decodeUserRecord(v);
-    if (rec.user === row.user && rec.profile === row.profile) {
-      return rec;
-    }
+  const v = cdbLookup(usersCdb, Buffer.from(row.sni.toLowerCase(), 'utf8'));
+  if (v === null) {
+    return null;
+  }
+  const rec = decodeUserRecord(v);
+  if (rec.user === row.user && rec.profile === row.profile) {
+    return rec;
   }
   return null;
 };

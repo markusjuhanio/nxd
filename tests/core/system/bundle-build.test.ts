@@ -73,7 +73,7 @@ void test('publishUsersConfigCdb lands users+config in one version', async () =>
     const r = await publishUsersConfigCdb(ctx, db);
     assert.equal(r.status, 'published');
     assert.equal(r.version, 1);
-    assert.equal(r.users, 12); // 4 profiles × path+sni+u/ keys
+    assert.equal(r.users, 8); // 4 profiles × sni+u/ keys (path is gone)
     assert.equal(r.config, 3); // ip + dbg/a1x_liisa + statkeys
   } finally {
     db.close();
@@ -126,7 +126,7 @@ void test('bundleBuild returns the three member summaries', async () => {
   const r = await bundleBuild(ctx);
   assert.equal(r.result.status, 'published');
   assert.equal(r.result.version, 1);
-  assert.equal(r.users.keys, 12);
+  assert.equal(r.users.keys, 8);
   assert.equal(r.config.keys, 3);
   assert.equal(r.blocklist.names, 0); // empty lists table in the fixture
   for (const f of ['blocklist.cdb', 'users.cdb', 'config.cdb', 'MANIFEST']) {

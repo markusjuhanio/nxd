@@ -18,6 +18,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { statsDrop } from '../dnsdist/stats.ts';
+import { DOH_HTTPS_PORT, DOH_PATH, dohUrl } from '../pure/doh.ts';
 import { bashTestInt, validName, validUserId } from '../pure/validate.ts';
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
@@ -66,12 +67,13 @@ const curlCode = (err: NodeJS.ErrnoException): number => {
   return 1;
 };
 
-// add-profile.sh:69-70 — curl to https://$DOMAIN/$DOHPATH?dns=… resolved
-// to 127.0.0.1:443 (--resolve), TLS verified for DOMAIN like curl's
-// default. Resolves the HTTP status; rejects with a curl-mapped code on
-// transport failure. The argv embedded in the ExecError carries the
-// secret DoH path — callers inside the restore region wrap it.
-const dohProbeHttps = (domain: string, dohPath: string): Promise<number> =>
+// add-profile.sh:69-70 — the DoH probe through dnsdist's own TLS
+// endpoint (127.0.0.1:8443 since roadmap 4f): TCP to loopback, SNI and
+// Host header for the profile's DoT name — the credential. Resolves
+// the HTTP status; rejects with a curl-mapped code on transport
+// failure. The argv embedded in the ExecError carries the secret SNI —
+// callers inside the restore region wrap it.
+const dohProbeHttps = (sni: string): Promise<number> =>
   new Promise((resolve, reject) => {
     const fail = (err: NodeJS.ErrnoException) => {
       reject(
@@ -84,8 +86,8 @@ const dohProbeHttps = (domain: string, dohPath: string): Promise<number> =>
             '-w',
             '%{http_code}',
             '--resolve',
-            `${domain}:443:127.0.0.1`,
-            `https://${domain}/${dohPath}?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE`,
+            `${sni}:${DOH_HTTPS_PORT}:127.0.0.1`,
+            `${dohUrl(sni)}?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE`,
           ],
           code: curlCode(err),
           signal: null,
@@ -94,11 +96,11 @@ const dohProbeHttps = (domain: string, dohPath: string): Promise<number> =>
     };
     const req = request(
       {
-        headers: { Host: domain },
+        headers: { Host: sni },
         hostname: '127.0.0.1',
-        path: `/${dohPath}?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE`,
-        port: 443,
-        servername: domain,
+        path: `${DOH_PATH}?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE`,
+        port: DOH_HTTPS_PORT,
+        servername: sni,
       },
       (res) => {
         res.resume();
@@ -115,7 +117,6 @@ const dohProbeHttps = (domain: string, dohPath: string): Promise<number> =>
 export interface AddedProfile {
   acct: string;
   dlPath: string;
-  dohPath: string;
   domain: string;
   dotResult: string;
   httpCode: number;
@@ -153,8 +154,9 @@ export const addProfile = async (
     throw new NxdError('invalid', '"all" is reserved (user-level own domains)');
   }
   // :51-53 — three random hexes (openssl rand -hex 8 → randomBytes,
-  // decision fold #7; generated before anything is written)
-  const dohPath = `dns-${randomBytes(8).toString('hex')}`;
+  // decision fold #7; generated before anything is written). `path`
+  // stays a stored column but is no longer a credential (roadmap 4f).
+  const pathToken = `dns-${randomBytes(8).toString('hex')}`;
   const sniHost = `${randomBytes(8).toString('hex')}.${domain}`;
   const dl = `p-${randomBytes(8).toString('hex')}`;
   const added = await writeStore(
@@ -219,7 +221,7 @@ export const addProfile = async (
       insertProfileRow(db, {
         acct,
         dl,
-        path: `/${dohPath}`,
+        path: `/${pathToken}`,
         profile: prof,
         sni: sniHost,
         statsOff: false,
@@ -259,8 +261,9 @@ export const addProfile = async (
   } catch {
     await rollback();
   }
-  // :69-70 — DoH probe; a transport failure is curl's non-zero exit
-  const httpCode = await probe(domain, dohPath).catch(rollback);
+  // :69-70 — DoH probe against the profile's SNI (the credential);
+  // a transport failure is curl's non-zero exit
+  const httpCode = await probe(sniHost).catch(rollback);
   // :71 — DoT probe: `dig … | head -n1 || true` masks every failure —
   // spawn errors and non-zero exits both read as an empty answer
   let dot = '';
@@ -288,7 +291,6 @@ export const addProfile = async (
   return {
     acct: added.acct,
     dlPath: dl,
-    dohPath,
     domain,
     dotResult: dot,
     httpCode,
@@ -390,7 +392,7 @@ const rotateField = async (
   ctx: ServerContext,
   usrArg: string,
   prof: string,
-  key: 'dl' | 'path' | 'sni',
+  key: 'dl' | 'sni',
   audit: string,
   oldValue: string,
   newValue: string,
@@ -425,50 +427,17 @@ const rotateField = async (
   return { enddate };
 };
 
-// rotate-doh-path.sh — new random DoH path for one profile, re-rendering
-// the mobileconfig; returns its cert enddate for the command's two lines.
-// `onRendered` fires right after the re-render.
-export const rotateDohPath = async (
+// rotate-dot-name.sh — new random DoT SNI for one profile, re-rendering
+// the mobileconfig: the SNI is inside the DoH URL since roadmap 4f, so
+// the profile must be installed again. Returns the cert enddate for
+// the command's two lines; `onRendered` fires right after the
+// re-render.
+export const rotateDotName = async (
   ctx: ServerContext,
   usrArg: string,
   prof: string,
   onRendered?: (enddate: string) => void,
 ): Promise<{ enddate: string }> => {
-  const usr = resolveStoreUser(ctx, usrArg);
-  if (!validName(prof)) {
-    throw new NxdError('invalid', `invalid name: ${prof}`);
-  }
-  // :12-14 — the row's path; bash's `path="/\K[^"]+` needs at least one
-  // char after the slash, so a bare `path="/"` or missing field reads
-  // as 'profile not found'
-  const row = readStore(ctx.dataDb, (db) => getProfileRow(db, usr, prof));
-  const oldPath = row?.path ?? '';
-  if (!/^\/.+/.test(oldPath)) {
-    throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
-  }
-  const res = await rotateField(
-    ctx,
-    usr,
-    prof,
-    'path',
-    'rotate-doh-path',
-    oldPath,
-    `/dns-${randomBytes(8).toString('hex')}`,
-    { render: true },
-  );
-  const enddate = res.enddate ?? '';
-  onRendered?.(enddate);
-  return { enddate };
-};
-
-// rotate-dot-name.sh — new random DoT SNI for one profile. NO
-// update-profile call (the DoT name is not in the mobileconfig) and NO
-// profile-name validation (bash checks neither).
-export const rotateDotName = async (
-  ctx: ServerContext,
-  usrArg: string,
-  prof: string,
-): Promise<void> => {
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
   const usr = resolveStoreUser(ctx, usrArg);
   // :14-16 — the row's sni; bash `sni="\K[^"]+` needs ≥1 char
@@ -477,7 +446,7 @@ export const rotateDotName = async (
   if (oldSni === '') {
     throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
   }
-  await rotateField(
+  const res = await rotateField(
     ctx,
     usr,
     prof,
@@ -485,14 +454,17 @@ export const rotateDotName = async (
     'rotate-dot-name',
     oldSni,
     `${randomBytes(8).toString('hex')}.${domain}`,
-    { render: false },
+    { render: true },
   );
+  const enddate = res.enddate ?? '';
+  onRendered?.(enddate);
+  return { enddate };
 };
 
 // rotate-download-path.sh — new random download path for one profile.
 // NO dnsdist check and NO profile-name validation in bash; the old
 // /srv/profile/<dl> dir is removed after a successful re-render.
-// `onRendered` fires right after the re-render like rotateDohPath.
+// `onRendered` fires right after the re-render like rotateDotName.
 export const rotateDownloadPath = async (
   ctx: ServerContext,
   usrArg: string,

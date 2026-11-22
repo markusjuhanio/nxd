@@ -181,37 +181,28 @@ const userEntry = (key: string, r: UserRecord): CdbEntry => ({
   value: encodeUserRecord(r),
 });
 
-void test('userRecordFor: path hit, sni fallback, miss, mismatch', () => {
+void test('userRecordFor: sni key only, lowercase, miss, mismatch', () => {
   const mine = rec();
   const other = rec({ profile: 'kids', user: 'b2y_anna' });
   const cdb = img([
-    userEntry('/p1', mine),
     userEntry('s1.example.com', mine),
-    userEntry('/taken', other),
+    // path-keyed records exist in older bundles but are never
+    // consulted — the SNI is the only credential key since roadmap 4f
+    userEntry('/p1', other),
+    userEntry('/taken', mine),
+    userEntry('taken.example.com', other),
   ]);
   assert.deepEqual(userRecordFor(cdb, ROW), mine);
-  // the DoH path misses → the DoT SNI key answers (row sni may carry
-  // uppercase; the key lookup lowercases like the generator's write)
-  assert.deepEqual(
-    userRecordFor(cdb, { ...ROW, path: '/nope', sni: 'S1.Example.com' }),
-    mine,
-  );
-  // neither key present → null
-  assert.equal(
-    userRecordFor(cdb, { ...ROW, path: '/nope', sni: 'nope.example.com' }),
-    null,
-  );
-  // a key whose record names a different user+profile is skipped —
-  // here the path key holds another user's record and the sni key is
-  // absent, so the fallback finds nothing
+  // the row's sni may carry uppercase — the lookup lowercases like the
+  // generator's write
+  assert.deepEqual(userRecordFor(cdb, { ...ROW, sni: 'S1.Example.com' }), mine);
+  // no sni key → null, even when a path key holds this row's record
+  assert.equal(userRecordFor(cdb, { ...ROW, sni: 'nope.example.com' }), null);
+  // …and a path key holding another user's record changes nothing
   assert.equal(
     userRecordFor(cdb, { ...ROW, path: '/taken', sni: 'nope.example.com' }),
     null,
   );
-  // …but a mismatched path falls through to a matching sni record
-  const mixed = img([
-    userEntry('/p1', other),
-    userEntry('s1.example.com', mine),
-  ]);
-  assert.deepEqual(userRecordFor(mixed, ROW), mine);
+  // a key whose record names a different user+profile is skipped
+  assert.equal(userRecordFor(cdb, { ...ROW, sni: 'taken.example.com' }), null);
 });

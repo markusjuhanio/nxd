@@ -31,15 +31,14 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 | Scope | Port | Daemon | Purpose / Rules |
 | --- | --- | --- | --- |
 | **Public Inbound** (WAN forwarded) | `TCP 80` | Caddy | HTTP -> HTTPS redirect. |
-| | `TCP 443` | Caddy | DoH termination, iOS mobileconfig downloads, static root. |
-| | `UDP 443` | Caddy | HTTP/3 (QUIC) for DoH and the pages (`protocols h1 h2 h3`, advertised with `alt-svc`). |
+| | `TCP 443` | Caddy | iOS mobileconfig downloads, public page, static root, ACME; HTTP/3 (QUIC) for the pages (`protocols h1 h2 h3`, advertised with `alt-svc`). |
+| | `TCP 8443` | dnsdist | DoH TLS termination (`/dns-query` only, synced wildcard cert, SNI credential — roadmap 4f). The `0.0.0.0` bind also answers loopback: the `check` DoH probe uses `127.0.0.1:8443`. |
 | | `TCP 853` | Caddy | DoT SNI passthrough (layer4). |
 | | `UDP 51820` | WireGuard (PiVPN) | Administrative & mobile secure VPN tunnel. |
 | **LAN / VPN Inbound** | `TCP 22` | OpenSSH | Limited to `192.168.0.0/24` & `10.233.34.0/24`. |
 | | `TCP/UDP 53` | dnsdist | Direct DNS for local LAN (`192.168.0.99`) & VPN (`10.233.34.1`) devices — stage C1. |
 | | `UDP 67,68` | router | DHCP lives on the router (pihole-FTL's DHCP ended with the C1 removal). |
-| **Internal Loopback** (`127.0.0.1`) | `TCP 8053` | dnsdist | DoH backend (h2c cleartext HTTP/2 + PROXY v2). |
-| | `TCP 8853` | dnsdist | DoT backend (TLS terminated by dnsdist + PROXY v2). |
+| **Internal Loopback** (`127.0.0.1`) | `TCP 8853` | dnsdist | DoT backend (TLS terminated by dnsdist + PROXY v2). |
 | | `TCP/UDP 53` | dnsdist | Plain-DNS listener for the host itself. |
 | | `TCP/UDP 5335` | unbound | Recursive validating root resolver. |
 
@@ -49,13 +48,11 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 - **Binary**: Compiled via `xcaddy` with `ovh` (DNS-01 ACME) and `layer4` (TCP routing) plugins. On `apt-mark hold`. Maintenance: [`commands/system/update-caddy.ts`](../../../commands/system/update-caddy.ts).
 - **Admin API**: Unix socket only at `/run/caddy/admin.sock` (created by `caddy.service.d/admin.conf` with mode 0700). TCP port 2019 disabled; not in expected listeners.
 - **Egress**: Runs as the `caddy` user; ufw `owner-match` allows outbound TCP 443 only (ACME + OVH DNS-01 API) — other attempts log `[CADDY-OUT]` and are rejected.
-- **Port 443 (DoH)**:
-  - Validates URI regex: `^/dns-[0-9a-f]+$`.
-  - Rewrites internal URI to `/dns-query`; stores original URI in `X-Orig-Path: {http.request.orig_uri.path}`.
-  - Forwards via `h2c` to `127.0.0.1:8053` prepending PROXY Protocol v2 header.
+- **Port 443 (web only — DoH moved to dnsdist at roadmap 4f)**:
   - Serves iOS profiles directly matching `^/p-[0-9a-f]+/nxd_doh\.mobileconfig$` from `/srv/profile` (`Content-Type: application/x-apple-aspen-config`, `Cache-Control: no-store`).
   - Public page (only while `public-page on`, `server/caddy/public-root.caddy`): `/`, `/fonts/*` from `/srv/public-root`; `/stats.json` from `/run/nxd-public` (`Cache-Control: no-store`) when the file exists.
-  - `FAIL_ACTION`: Immediate `abort` (connection dropped without headers/status). Also aborted: DoH methods other than GET/POST, profile download paths with no file. DoH request body max 64 KB (`request_body max_size`, 413).
+  - `FAIL_ACTION`: Immediate `abort` (connection dropped without headers/status). Also aborted: profile download paths with no file — and every other unmatched path, including the old `/dns-*` DoH URLs, which now die here silently.
+  - DoH request limits (GET/POST-only, 64 KB body cap, `?dns=` log scrubbing) were Caddy-side and are not ported — dnsdist answers non-`/dns-query` paths its own way; the `dns` query-param filter stays in the log config but no DoH traffic reaches it.
 - **Port 853 (DoT)**:
   - Layer4 TCP routing without TLS termination.
   - Inspects TLS ClientHello SNI; validates match against `*.dns.nxd.fi`.
@@ -64,11 +61,12 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 
 ### 3.2. dnsdist (Filter, Limiter & Router — stage C1)
 - **Runtime**: Dedicated user `_dnsdist`. Blocked by ufw `owner-match` from initiating outbound WAN traffic.
+- **Listeners**: DoH `0.0.0.0:8443` (`addDOHLocal` — TLS on the synced wildcard cert `/etc/dnsdist/tls/wildcard.{crt,key}`, `/dns-query` path only, `enableProxyProtocol=false` because `127.0.0.1` is a PROXY source for DoT and direct clients send no PROXY payload); DoT `127.0.0.1:8853` (`addTLSLocal`, PROXY v2 outside TLS — Caddy injects it); plain DNS `127.0.0.1:53`/`192.168.0.99:53`/`10.233.34.1:53` (`enableProxyProtocol=false`). DoH has no HTTP/3 — TCP + h2/h1 only.
 - **Dynamic Config**: Three `newCDBKVStore`s on `/var/lib/nxd/bundle/current/{blocklist,users,config}.cdb` with `refreshDelay 0` — `maintenance()` polls `current/MANIFEST` once a second, `reload()`s all three on a version change and reports the loaded version to `/run/dnsdist/bundle.version` for `check`'s `Bundle` row.
 - **Upstream**: unbound `127.0.0.1:5335` only — no ECS injection anywhere (the profile is decided inside dnsdist since C1).
 - **Pipeline Logic** (the rule chain in order):
   1. `MaxQPSIPRule` per-IP limit (`config.cdb` `ip`, 50 qps if unset — read once at config load, so `rate-limit ip` keeps its restart semantics).
-  2. Per-thread FFI: credential → `nxdk` tag — `X-Orig-Path` header on DoH, lowercased SNI on DoT, nothing on plain `:53`.
+  2. Per-thread FFI: credential → `nxdk` tag — lowercased TLS SNI on DoH and DoT (proto 4|5; empty → `~` sentinel), nothing on plain `:53`.
   3. `BINDS` table: source-range rules fill `nxdk` with a `u/<user>/<profile>` alias for credential-less plain-DNS arrivals — `127.0.0.0/8` + LAN `/24` → `u/nxd_markus/default`, the TV box `192.168.0.159/32` → `u/nxd_tv/default` (ordered before the /24), VPN `/24` → `u/nxd_markus/default`.
   4. `users.cdb` tag-keyed lookup → `nxdrec` (the binary v1 record); `blocklist.cdb` exact + nearest-ancestor lookups → `nxdbe`/`nxdbs`.
   5. Per-thread FFI decision (the `core/cdb/decide.ts` port): short/missing record → early `Refused` (unknown credential never reaches unbound); own allow > own deny > blocklist categories; kids SafeSearch name → `nxds`; else `nxdd` allow|block.
@@ -94,17 +92,18 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 ## 4. Query Lifecycle Sequence
 
 ```
-Client (DoH :443 or DoT :853 — or plain :53 on LAN/VPN/loopback)
+Client (DoH :8443 direct, DoT :853 via Caddy, or plain :53 on LAN/VPN/loopback)
   │
-  ▼ [Caddy — DoH/DoT only]
-  ├─ Drop non-matching path or non-matching SNI (abort)
-  ├─ DoH: Terminate TLS, preserve path in X-Orig-Path, rewrite /dns-query, bridge via h2c
-  ├─ DoT: Passthrough TLS over layer4
-  └─ Inject PROXY Protocol v2 header with real Client IP
+  ├─ DoH :8443 ────────────> [dnsdist] TLS terminates here on the wildcard
+  │                          cert (roadmap 4f — no Caddy hop, no PROXY header;
+  │                          credential = the TLS SNI, path /dns-query only)
+  ├─ DoT :853 ──> [Caddy :853 layer4] drop non-*.dns.nxd.fi SNI (abort),
+  │              passthrough TLS + inject PROXY v2 ──> [dnsdist :8853]
+  └─ plain :53 ────────────> [dnsdist :53] (LAN/VPN/loopback, source IP is real)
   │
-  ▼ [dnsdist :8053 / :8853 / :53]
+  ▼ [dnsdist :8443 / :8853 / :53]
   ├─ IP rate limit (MaxQPSIPRule; config.cdb `ip`, 50 qps if unset)
-  ├─ Credential → nxdk: X-Orig-Path (DoH) / lowercased SNI (DoT) /
+  ├─ Credential → nxdk: lowercased TLS SNI (DoH + DoT) /
   │   BINDS source range → u/<user>/<profile> alias (plain :53)
   ├─ users.cdb lookup → record (missing/short -> REFUSED early)
   ├─ blocklist.cdb exact + ancestor lookups -> FFI decision

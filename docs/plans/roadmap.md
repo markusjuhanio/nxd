@@ -161,7 +161,7 @@ After API v1 (parked, recorded so nothing is lost — work-log 2026-11-09):
   **Decisions before building**:
 
   - Client failover: the first candidate is the provider's managed load balancer in TCP passthrough; the alternative is DNS failover with health checks. Test each platform when a server is down (Apple profile, Android Private DNS, Windows, browsers).
-  - Load balancer: TLS ends on our servers (secret DoH paths and DoT names never reach it), PROXY protocol so dnsdist sees client IPs, the balancer itself is redundant.
+  - Load balancer: TLS ends on our servers (the DoH/DoT credential name never reaches it), PROXY protocol so dnsdist sees client IPs, the balancer itself is redundant.
   - Provider choice: built-in DDoS protection is a requirement (the host firewall cannot stop volumetric floods). Both nodes in the EU, in different datacenters (ideally different providers).
   - Per-source connection limits (now 200 per IP) must be sized for offices with many devices behind one NAT address, or customer IPs allowed separately.
   - Certificates: each node gets its own, or the control plane distributes them; decide where the DNS API token lives.

@@ -42,7 +42,8 @@ void test('buildPublicPage builds cards and tabs → {domain, live}', async () =
   assert.ok(html.includes('id="p-kids"'));
   assert.ok(!html.includes('id="p-ads"'));
   assert.ok(html.includes('/d1/nxd_doh.mobileconfig'));
-  assert.ok(html.includes('https://example.com/d1'));
+  // the DoH URL is built from the profile's SNI since roadmap 4f
+  assert.ok(html.includes('https://s1.example.com:8443/dns-query'));
   assert.ok(html.includes('s1.example.com'));
   // fonts copied to both build and live dirs, modes applied
   assert.equal(

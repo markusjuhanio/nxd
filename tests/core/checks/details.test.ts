@@ -1,6 +1,6 @@
 // Tests for core/checks/details.ts — getDetails' typed data: the caddy
-// log window split, count lists, lvl math (the report layout lives in
-// tests/commands/checks/check-details.test.ts).
+// log window, count lists, and the report shape (the report layout
+// lives in tests/commands/checks/check-details.test.ts).
 
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -14,24 +14,10 @@ const NOW = FIXTURE_NOW;
 const NOW_SEC = Math.floor(NOW / 1000);
 
 void test('getDetails log window → typed rows', async () => {
-  const { ctx } = fixtureCtx({
-    rows: {
-      profiles: [
-        {
-          acct: 'a1x',
-          dl: 'd1',
-          path: '/dns-abc123',
-          profile: 'default',
-          sni: 's1.example.com',
-          statsOff: false,
-          user: 'a1x_liisa',
-        },
-      ],
-    },
-  });
+  const { ctx } = fixtureCtx();
   mkdirSync(ctx.caddyLogDir, { recursive: true });
-  // 3 DoH hits (two 200, one 500 — 66% → BAD) + one non-DoH request;
-  // the last DoH line's ts feeds lastTs
+  // every access-log line is web traffic now — DoH left Caddy's log at
+  // roadmap 4f, so there is no DoH/other split any more
   writeFileSync(
     join(ctx.caddyLogDir, 'access.log'),
     `{"ts":${NOW_SEC - 100},"status":200,"duration":0.01,"request":{"remote_ip":"203.0.113.9","uri":"/dns-abc123?dns=x"}}\n` +
@@ -49,22 +35,27 @@ void test('getDetails log window → typed rows', async () => {
   });
   ctx.runner = runner;
   const d = await getDetails(ctx);
-  // DoH window: 3 reqs (the 127.0.0.1 line is local → other), 2/3 200 → BAD
-  assert.equal(d.doh.total, 3);
-  assert.equal(d.lvl, 'BAD');
-  assert.deepEqual(d.doh.status, [
-    { n: 2, v: '200' },
+  // the whole window is `other`: 5 reqs, count-desc with the
+  // sortNumDesc whole-line tiebreak (statuses 500 before 404, the
+  // /wp-login.php path sorts ahead of /dns-*)
+  assert.equal(d.other.reqs, 5);
+  assert.equal(d.other.ipCount, 4);
+  assert.deepEqual(d.other.statuses, [
+    { n: 3, v: '200' },
     { n: 1, v: '500' },
+    { n: 1, v: '404' },
   ]);
-  assert.equal(d.doh.lastTs, NOW_SEC - 80);
-  assert.deepEqual(d.doh.durations, [0.01, 0.02, 0.03]);
   // clients count-desc, tag '-' under the empty dig answer
-  assert.deepEqual(d.doh.clients, [
+  assert.deepEqual(d.other.ips, [
     { n: 2, tag: '-', v: '203.0.113.9' },
     { n: 1, tag: '-', v: '198.51.100.7' },
+    { n: 1, tag: '-', v: '192.0.2.44' },
   ]);
-  // other = non-DoH uris only (the local DoH hit is excluded from both)
-  assert.equal(d.other.reqs, 1);
+  assert.deepEqual(d.other.paths, [
+    { n: 1, v: '/wp-login.php' },
+    { n: 1, v: '/dns-abc123?dns=z' },
+    { n: 1, v: '/dns-abc123?dns=y' },
+  ]);
   assert.equal(d.dot.blocked, 1);
   assert.equal(d.dot.conns, 0);
   // no baseline → no-baseline; shape fields present

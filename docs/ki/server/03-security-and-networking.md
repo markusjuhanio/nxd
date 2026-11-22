@@ -23,8 +23,8 @@ Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system s
 
 | Boundary | Mechanism / Rule | Enforcement Point |
 | --- | --- | --- |
-| **WAN Exposure** | Exposed: `TCP 80`, `443`, `853` and `UDP 443` (Caddy, HTTP/3) and `UDP 51820` (WireGuard). | Gateway port forwarding + ufw (`ufw allow 443/udp`); UDP 443 has the same per-IP limits as TCP (`connlimit` 200, new flows via `--ctstate NEW` 120/min). |
-| **Silent Dropping** | Invalid Caddy requests hit `abort` (zero headers/banners). WireGuard drops unauthenticated handshakes silently. | Caddy route match / kernel WireGuard module. |
+| **WAN Exposure** | Exposed: `TCP 80`, `443`, `8443`, `853` and `UDP 443` (Caddy, HTTP/3) and `UDP 51820` (WireGuard). `TCP 8443` is dnsdist's public DoH listener since roadmap 4f. | Gateway port forwarding + ufw (`ufw allow 443/udp`); UDP 443 has the same per-IP limits as TCP (`connlimit` 200, new flows via `--ctstate NEW` 120/min). |
+| **Silent Dropping** | Invalid Caddy requests hit `abort` (zero headers/banners) — including the old `/dns-*` DoH URLs, which die at the catch-all since roadmap 4f. DoH/DoT credential misses get `REFUSED` inside dnsdist. WireGuard drops unauthenticated handshakes silently. | Caddy route match / dnsdist decision / kernel WireGuard module. |
 | **Admin Protection** | SSH (`TCP 22`) and unbound control bind only to LAN (`192.168.0.0/24`) and WireGuard (`10.233.34.0/24`). | `/etc/ufw/user.rules`. |
 | **dnsdist Sandboxing** | Runs as system user `_dnsdist`. Outbound network traffic is blocked via iptables `owner-match`. Leak attempts log `[DNSDIST-OUT]` to kernel. | `/etc/ufw/before.rules`. |
 | **Caddy Egress** | Runs as the `caddy` user. Outbound network traffic is limited via iptables `owner-match` to TCP 443 (ACME + OVH DNS-01 API); other attempts log `[CADDY-OUT]` to kernel. | `/etc/ufw/before.rules`. |
@@ -32,20 +32,22 @@ Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system s
 | **Sudo Retention** | Password cached for 15 minutes. | `/etc/sudoers.d/10-timeout`. |
 | **Profile Generation** | Output directory and mobileconfig owned by root via `install -d/-m`; closes symlink race in `updateProfile` (`core/profiles/mobileconfig.ts`). | `core/profiles/mobileconfig.ts`. |
 | **Profile Download** | Caddy serves mobileconfig with `Cache-Control: no-store` header to prevent browser caching. | `server/caddy/Caddyfile`. |
-| **Name Validation** | Account ids restricted to `^[a-z][a-z0-9]{1,15}$`, user names to `^[a-z][a-z0-9]{0,15}$` (both letter start, no `_`); full user ids `[a-z0-9_]+`, other names `[a-z0-9]+`. Enforced via `validAccountId`/`validUserName`/`validUserId`/`validName` in `core/pure/validate.ts` (`add-account`, `add-user`, `add-profile`, `del-profile`, `rotate-doh-path`, `del-account`) to prevent injection attacks. | `core/pure/validate.ts`. |
+| **Name Validation** | Account ids restricted to `^[a-z][a-z0-9]{1,15}$`, user names to `^[a-z][a-z0-9]{0,15}$` (both letter start, no `_`); full user ids `[a-z0-9_]+`, other names `[a-z0-9]+`. Enforced via `validAccountId`/`validUserName`/`validUserId`/`validName` in `core/pure/validate.ts` (`add-account`, `add-user`, `add-profile`, `del-profile`, `del-account`) to prevent injection attacks. | `core/pure/validate.ts`. |
 
 ## 2. Multi-Tier Rate Limiting Matrix
 
 Traffic traverses three defensive tiers before reaching recursive backend services:
 
 ```
-Packet -> [Tier 1: ufw firewall] -> [Tier 2: Caddy timeouts] -> [Tier 3: dnsdist token buckets]
+Packet -> [Tier 1: ufw firewall] -> [Tier 2: Caddy timeouts (:443 web only)] -> [Tier 3: dnsdist token buckets]
 ```
+
+DoH bypasses Tier 2 since roadmap 4f — it terminates at dnsdist :8443 and gets dnsdist's session defaults instead of Caddy's HTTP timeouts; the Caddy-side DoH limits (GET/POST-only, 64 KB body cap) were not ported.
 
 | Tier | Enforcer | Scope | Quotas & Limits | Violation Action |
 | --- | --- | --- | --- | --- |
-| **Tier 1** | `ufw` / iptables | Per client IP | Max 200 concurrent TCP connections (:80/:443/:853). Max 120 new conns/min (:443/:853). LAN whitelisted. | Connection drop. |
-| **Tier 2** | Caddy Engine | Per HTTP connection | `read_header: 10s`, `read_body: 10s`, `write: 30s`, `idle: 2m`. | Connection drop. |
+| **Tier 1** | `ufw` / iptables | Per client IP | Max 200 concurrent TCP connections (:80/:443/:853/:8443). Max 120 new conns/min (:443/:853/:8443). LAN whitelisted. | Connection drop. |
+| **Tier 2** | Caddy Engine | Per HTTP connection on :443 (web traffic — DoH no longer passes Caddy) | `read_header: 10s`, `read_body: 10s`, `write: 30s`, `idle: 2m`. | Connection drop. |
 | **Tier 3** | dnsdist Lua | Per IP (`_ip`) | `config.cdb` `ip` key, read once at config load (set with `rate-limit ip <qps>`; applies on dnsdist restart; 50 qps if unset; current value: `rate-limit`) pooled across all profiles from client IP. Capacity fills at QPS, burst up to $2 \times \text{QPS}$. | `DNSAction.Refused` + log to `/run/dnsdist/ratelimit.stats`. |
 | | dnsdist Lua | Per User Profile | Default 50 qps (burst buffer up to 100 qps). | `DNSAction.Refused`. |
 | | dnsdist Lua | Per Account (`@<acct>`) | Default 150 qps pooled across all member user profiles. RULE: an account holding `nxd_public` needs no cap or one above the public cap. | `DNSAction.Refused`. |
@@ -66,7 +68,7 @@ Residential dynamic WAN IPv4 tracking via automated daemon:
 
 ## 4. Wildcard TLS Architecture & dnsdist Sync
 
-All DoT hostnames (`<16-hex>.dns.nxd.fi`) are secured via single wildcard certificate (`*.dns.nxd.fi`).
+All DoT hostnames (`<16-hex>.dns.nxd.fi`) — and since roadmap 4f the DoH endpoints on the same names — are secured via single wildcard certificate (`*.dns.nxd.fi`).
 
 ### ACME DNS-01 Flow in Caddy
 1. Caddy connects to OVH API using token in `/etc/caddy/ovh.env` (scoped strictly to zone `nxd.fi`).
@@ -75,7 +77,7 @@ All DoT hostnames (`<16-hex>.dns.nxd.fi`) are secured via single wildcard certif
 4. Caddy cleans up TXT record. Renewal triggers automatically 30 days prior to expiry.
 
 ### Synchronization to dnsdist
-- **Reason**: DoT TLS passes through Caddy raw on port 853 and is terminated directly by dnsdist on port 8853.
+- **Reason**: DoT TLS passes through Caddy raw on port 853 and is terminated directly by dnsdist on port 8853; DoH TLS also terminates at dnsdist since roadmap 4f (public `0.0.0.0:8443`, synced cert — no more Caddy hop).
 - **Sync Script**: [`commands/system/sync-dnsdist-cert.ts`](../../../commands/system/sync-dnsdist-cert.ts).
 - **Schedule**: Every Sunday at 04:00 via cron.
 - **Actions**: Copies certificates from `/var/lib/caddy/` to `/etc/dnsdist/tls/`, sets ownership `root:_dnsdist 640`, and restarts dnsdist.

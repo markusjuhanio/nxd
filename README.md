@@ -6,7 +6,7 @@ A self-hosted, multi-tenant encrypted DNS service — DNS-over-HTTPS and DNS-ove
 
 nxd serves DNS to a household today and is designed as the foundation of a commercial DNS service: every device gets encrypted DNS with its own credentials, every user gets filter profiles, and every account gets quotas and rate limits.
 
-- **Encrypted DNS everywhere** — per-user secret DoH paths (iOS `.mobileconfig` profiles, browsers) and per-profile DoT names (Android Private DNS); plain DNS on LAN/VPN source ranges.
+- **Encrypted DNS everywhere** — one secret name per profile is the credential for both DoH (`https://<sni>:8443/dns-query`, iOS `.mobileconfig` profiles, browsers) and DoT (`<sni>` FQDN, Android Private DNS); plain DNS on LAN/VPN source ranges.
 - **Profile-based filtering** — `default`, `ads`, `security`, `kids`, `none` profiles over 8 blocklist categories fed by 15 lists (HaGeZi, OISD, CTI feeds, plus local Finnish ad/scam/kids lists).
 - **Own-domain rules** — allow/deny entries at service, account, user and profile level, with allow-beats-deny resolution.
 - **Kids profile** — SafeSearch spoofing for Google/Bing/DuckDuckGo/YouTube, adult/gambling/piracy/DoH-bypass lists, iCloud Private Relay blocking.
@@ -16,11 +16,12 @@ nxd serves DNS to a household today and is designed as the foundation of a comme
 ## Architecture
 
 ```
-Internet ── DoH :443 ──> Caddy (TLS, ACME DNS-01) ──h2c+PROXY v2──> dnsdist :8053 ─┐
+Internet ── DoH :8443 ──> dnsdist (TLS, wildcard cert) ────────────────┐
          ── DoT :853 ──> Caddy (TLS SNI)        ────TCP+PROXY v2──> dnsdist :8853 ─┤
+         ── Web :443 ──> Caddy (public page, profiles, ACME, HTTP/3)    │
 LAN :53 / VPN :53 ─────────────────────────────────────────────────> dnsdist :53 ──┤
                                                                        │ decides:
-                    users.cdb: path/SNI/alias → profile record          │ own allow →
+                    users.cdb: SNI/alias → profile record               │ own allow →
                     blocklist.cdb: name → category mask                 │ own deny →
                     config.cdb: SafeSearch, limits, debug               │ blocklists →
                                                                        ▼
@@ -35,35 +36,35 @@ Pi-hole was the previous filter engine and has been fully migrated off and unins
 
 ## Tech stack
 
-| Layer | Choice |
-|---|---|
-| Runtime | Node.js 26 — native TypeScript type stripping, `node:` built-ins only, **zero runtime dependencies** |
-| Data store | `node:sqlite`, single source of truth, transactional writes + audit log |
-| DNS front | dnsdist — per-thread FFI Lua, native CDB lookups, rate limits, SafeSearch spoofing |
-| Resolver | unbound — localhost-only, DNSSEC-validating recursive resolver |
-| Edge | Caddy — TLS termination for DoH, SNI-routed TCP pass-through for DoT, ACME via DNS-01, CSP/HSTS, PROXY protocol |
-| Lookup format | cdb (constant database) — own TypeScript implementation |
-| OS / hardening | Debian 13, ufw rate limits + per-user egress allowlists, unprivileged service users, systemd sandboxing |
-| Backups | tar \| age (asymmetric encryption) to USB disk, verified by an automated restore test |
-| Deploy | git is the source of truth; manifest-driven sync, atomic, rollback by commit |
+| Layer          | Choice                                                                                                                                                           |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime        | Node.js 26 — native TypeScript type stripping, `node:` built-ins only, **zero runtime dependencies**                                                             |
+| Data store     | `node:sqlite`, single source of truth, transactional writes + audit log                                                                                          |
+| DNS front      | dnsdist — TLS termination for DoH :8443 and the DoT backend :8853, per-thread FFI Lua, native CDB lookups, rate limits, SafeSearch spoofing                      |
+| Resolver       | unbound — localhost-only, DNSSEC-validating recursive resolver                                                                                                   |
+| Edge           | Caddy — TLS termination for the web endpoint (:443: public page, profile downloads, ACME, HTTP/3), SNI-routed TCP pass-through for DoT, CSP/HSTS, PROXY protocol |
+| Lookup format  | cdb (constant database) — own TypeScript implementation                                                                                                          |
+| OS / hardening | Debian 13, ufw rate limits + per-user egress allowlists, unprivileged service users, systemd sandboxing                                                          |
+| Backups        | tar \| age (asymmetric encryption) to USB disk, verified by an automated restore test                                                                            |
+| Deploy         | git is the source of truth; manifest-driven sync, atomic, rollback by commit                                                                                     |
 
 ## Engineering highlights
 
-- **Production-hardened** — secret URLs act as credentials; Caddy silently aborts unknown paths; dnsdist runs unprivileged with its outbound network blocked; Caddy egress is limited to TCP 443 (ACME + DNS API) via ufw owner-match rules.
-- **Tested** — 554 automated tests (`node --test`) covering core, commands and server assets; strict TypeScript (erasable syntax only) enforced by `tsc --noEmit`, ESLint `strictTypeChecked` + `perfectionist`, Prettier.
+- **Production-hardened** — one secret name per profile is the credential for both DoH and DoT (plus a separate download path); Caddy silently aborts unknown web paths and dnsdist refuses unknown DNS credentials; dnsdist runs unprivileged with its outbound network blocked; Caddy egress is limited to TCP 443 (ACME + DNS API) via ufw owner-match rules.
+- **Tested** — 552 automated tests (`node --test`) covering core, commands and server assets; strict TypeScript (erasable syntax only) enforced by `tsc --noEmit`, ESLint `strictTypeChecked` + `perfectionist`, Prettier.
 - **Observability without surveillance** — `check`/`details` health checks, `usage` per-profile counters, `live` real-time traffic view, `why` explaining any block/allow decision by reading the same CDB files dnsdist enforces, `inspect` dumping a user's live record, `file-check` drift detection on deployed files.
 - **Atomic everything** — versioned bundle publishing (stage → verify → rename → flip `current`, keep-3), atomic Lua/file writes, deploy rollback to any commit.
 - **Documented decisions** — every architectural choice has a decision record in `docs/plans/decisions/`; the work order lives in `docs/plans/roadmap.md`.
 
 ## Repository layout
 
-| Path | Contents |
-|---|---|
-| `core/` | Shared TypeScript core: store, CDB, blocklists, profiles, checks, runtime exec wrapper |
-| `commands/` | CLI entry points (`users/`, `checks/`, `system/`), run directly as `.ts` via Node type stripping |
-| `server/` | Server assets: Caddyfile, `dnsdist.conf`, `server/unbound/*.conf`, ufw rules, systemd units, cron, `deploy.ts` + manifest |
-| `tests/` | 554 tests across core, commands and server |
-| `docs/` | Knowledge base (`ki/`), Finnish owner manuals (`manual/`), plans and decision records (`plans/`), work log |
+| Path        | Contents                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `core/`     | Shared TypeScript core: store, CDB, blocklists, profiles, checks, runtime exec wrapper                                    |
+| `commands/` | CLI entry points (`users/`, `checks/`, `system/`), run directly as `.ts` via Node type stripping                          |
+| `server/`   | Server assets: Caddyfile, `dnsdist.conf`, `server/unbound/*.conf`, ufw rules, systemd units, cron, `deploy.ts` + manifest |
+| `tests/`    | 552 tests across core, commands and server                                                                                |
+| `docs/`     | Knowledge base (`ki/`), Finnish owner manuals (`manual/`), plans and decision records (`plans/`), work log                |
 
 ## Development
 

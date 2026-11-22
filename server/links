@@ -22,7 +22,6 @@
 /usr/local/bin/public-page|/opt/nxd/commands/system/public-page.ts
 /usr/local/bin/rate-limit|/opt/nxd/commands/users/rate-limit.ts
 /usr/local/bin/reset-logs|/opt/nxd/commands/checks/reset-logs.ts
-/usr/local/bin/rotate-doh-path|/opt/nxd/commands/users/rotate-doh-path.ts
 /usr/local/bin/rotate-dot-name|/opt/nxd/commands/users/rotate-dot-name.ts
 /usr/local/bin/rotate-download-path|/opt/nxd/commands/users/rotate-download-path.ts
 /usr/local/bin/set-quota|/opt/nxd/commands/users/set-quota.ts

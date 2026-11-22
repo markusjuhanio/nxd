@@ -56,7 +56,6 @@ OWN DOMAINS (*.name = with subdomains)
    all levels that affect the user
 
 SECRETS (rotate)
- rotate-doh-path <user> <profile>
  rotate-dot-name <user> <profile>
  rotate-download-path <user> <profile>
 
@@ -79,7 +78,7 @@ CHECKS
    log the user's queries to RAM (default 15, max 60 min)
  debug-log <user>
    show the debug log live
- live [seconds]
+ live
    real-time traffic and security events
  check-ports
    dropped connections

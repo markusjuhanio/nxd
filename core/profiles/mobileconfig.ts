@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { certEnddate } from '../checks/probes.ts';
+import { dohUrl } from '../pure/doh.ts';
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
@@ -42,13 +43,12 @@ export const profileTitle = (
   return `nxd.fi – ${cap(name)} (${kind})`;
 };
 
-// update-profile.sh:46-70 — the heredoc, byte-identical. ServerURL keeps
-// a single slash: bash's path="/\K… grep (:19) consumed the stored
-// leading slash, so dohPath arrives slash-less and :53 adds one back.
-// kids leaves the $FAILOVER line blank (:41,54).
+// update-profile.sh:46-70 — the heredoc, byte-identical. ServerURL is
+// the full DoH URL (https://<sni>:8443/dns-query since roadmap 4f —
+// the SNI is the credential). kids leaves the $FAILOVER line blank
+// (:41,54).
 export const renderMobileconfig = (o: {
-  dohPath: string;
-  domain: string;
+  dohUrl: string;
   id: string;
   prof: string;
   title: string;
@@ -62,7 +62,7 @@ export const renderMobileconfig = (o: {
 <key>PayloadContent</key><array><dict>
 <key>DNSSettings</key><dict>
 <key>DNSProtocol</key><string>HTTPS</string>
-<key>ServerURL</key><string>https://${o.domain}/${o.dohPath}</string>
+<key>ServerURL</key><string>${o.dohUrl}</string>
 ${failover}
 </dict>
 <key>PayloadDisplayName</key><string>${o.title}</string>
@@ -125,13 +125,12 @@ export const updateProfile = async (
   if (row === null) {
     throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
   }
-  // update-profile.sh:19-20 — the stored path="/…" loses its leading
-  // slash (:19's \K consumed it); a path without one yields '' like the
-  // grep's zero matches did. dl= is the verbatim field.
-  const dohPath = row.path.startsWith('/') ? row.path.slice(1) : '';
+  // update-profile.sh:19-20 — dl= is the verbatim field; since roadmap
+  // 4f the DoH URL is built from sni= (the credential) and path= is
+  // vestigial — its presence is no longer required either.
   const dl = row.dl;
-  if (dohPath === '' || dl === '') {
-    throw new NxdError('failed', `path or dl missing for ${usr}/${prof}`);
+  if (row.sni === '' || dl === '') {
+    throw new NxdError('failed', `sni or dl missing for ${usr}/${prof}`);
   }
   // update-profile.sh:22-23 — acct defaults to unknown (bash || true)
   const acct = row.acct || 'unknown';
@@ -139,8 +138,7 @@ export const updateProfile = async (
   const title = profileTitle(usr, acct, prof);
   const [uuid1, uuid2] = profileUuids(ctx, usr, prof);
   const xml = renderMobileconfig({
-    dohPath,
-    domain,
+    dohUrl: dohUrl(row.sni),
     id,
     prof,
     title,

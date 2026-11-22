@@ -15,7 +15,7 @@ void test('getProfile returns the install fields', () => {
   assert.deepEqual(d, {
     account: 'a1x',
     dlPath: 'd2',
-    dohPath: '/p2',
+    dohUrl: 'https://s2.example.com:8443/dns-query',
     domain: 'example.com',
     dotName: 's2.example.com',
     profile: 'kids',

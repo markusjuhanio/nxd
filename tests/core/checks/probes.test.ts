@@ -27,27 +27,26 @@ const NOW = new Date(2026, 10, 14, 12, 0, 0).getTime();
 const NOW_SEC = Math.floor(NOW / 1000);
 
 void test('dohProbe status text and 000 on failure', async () => {
-  const seen: { domain: string; path: string; timeoutMs: number }[] = [];
+  const seen: { path: string; sni: string; timeoutMs: number }[] = [];
   const get = (o: {
-    domain: string;
     path: string;
+    sni: string;
     timeoutMs: number;
   }): Promise<{ statusCode: number }> => {
     seen.push(o);
     return Promise.resolve({ statusCode: 200 });
   };
-  assert.equal(
-    await dohProbe({ dohPath: 'dns-abc123', domain: 'example.com', get }),
-    '200',
-  );
+  // the profile's DoT SNI is the credential; the path is fixed
+  assert.equal(await dohProbe({ get, sni: 's1.example.com' }), '200');
   assert.equal(
     seen[0]?.path,
-    '/dns-abc123?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE',
+    '/dns-query?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE',
   );
+  assert.equal(seen[0]?.sni, 's1.example.com');
   assert.equal(seen[0]?.timeoutMs, 5000);
   const boom = (): Promise<{ statusCode: number }> =>
     Promise.reject(new Error('refused'));
-  assert.equal(await dohProbe({ dohPath: 'p', domain: 'x', get: boom }), '000');
+  assert.equal(await dohProbe({ get: boom, sni: 'x' }), '000');
 });
 
 void test('dotProbe hex prefix rule', async () => {
@@ -245,11 +244,13 @@ void test('listeningPorts EXPECTED allowlist', async () => {
     [bin.ss]: () => ({
       stdout:
         'tcp   LISTEN 0 4096 0.0.0.0:22    0.0.0.0:*\n' + // expected
-        'tcp   LISTEN 0 4096 0.0.0.0:9999 0.0.0.0:*\n' + // unexpected
+        'tcp   LISTEN 0 4096 0.0.0.0:8443  0.0.0.0:*\n' + // expected (DoH)
+        'tcp   LISTEN 0 4096 0.0.0.0:8053  0.0.0.0:*\n' + // unexpected (old DoH)
+        'tcp   LISTEN 0 4096 0.0.0.0:9999  0.0.0.0:*\n' + // unexpected
         'udp   UNCONN 0 0    *:53         *:*\n' + // expected
         'udp   UNCONN 0 0    *:99999      *:*\n', // >=32768 → skipped
     }),
   });
   ctx.runner = runner;
-  assert.equal(await listeningPorts(ctx), 'tcp/9999 ');
+  assert.equal(await listeningPorts(ctx), 'tcp/8053 tcp/9999 ');
 });

@@ -168,3 +168,11 @@ Right after the switch at home: dnsdist memory with the full bundle; time per qu
 ## Roadmap follow-up — done 2026-11-20
 
 Done when this file was moved into place: item 2b in `docs/plans/roadmap.md` links this decision, records the owner's answers and lists stage A, the compare script and stage C as Planned tasks on the default worker; stage D sits under item 7 ("Roles, sync and stats"). Item 2b text updated: "one category per domain" became "category set per domain", the two-lookup and explicit-reload points were added, and the ECS "numbers never reused" claim was corrected (deleting the newest user frees its number). Item 7.5 is decided by the LAN answer — the router DHCP change moved to stage C.
+
+## Addendum — roadmap item 4f (2026-11-22)
+
+The "DoH: keep Caddy in front for now" section above is superseded: DoH now terminates at dnsdist. dnsdist listens on `0.0.0.0:8443` with `addDOHLocal` accepting only `/dns-query`, and the DoH URL is `https://<sni>:8443/dns-query` (shape defined once in `core/pure/doh.ts`). Caddy stays on `:443` web-only — public page, profile downloads, ACME, web HTTP/3 — and still forwards DoT `:853` → dnsdist `:8853` by SNI.
+
+The credential moved with it: the profile's DoT SNI `<16hex>.dns.nxd.fi` is now the credential for BOTH DoH and DoT (dnsdist's FFI reads the TLS SNI on proto 4|5; `users.cdb` keys by the lowercased SNI plus the `u/<user>/<profile>` alias; `decide.userRecordFor` looks up SNI only). The old per-profile DoH path `/dns-<hex>` — previously passed by Caddy in `X-Orig-Path` through an h2c hop to dnsdist `:8053` — is gone; the `8053` backend no longer exists, `rotate-doh-path` is deleted, and `rotate-dot-name` re-renders the mobileconfig because the SNI sits inside the DoH URL. All profiles must be re-issued and reinstalled (the `kids` profile has no failover); the router's TCP `8443` forward is an owner-side step.
+
+Accepted losses: the Caddy-derived DoH telemetry is gone (per-IP clients, status codes, durations, request counts, the dedicated DoH bucket — `details`/`live` now count every Caddy access-log line as WEB); DoH HTTP/3 is not ported (DoH is TCP + h2/h1 on `:8443`); Caddy's DoH method/body-size limits and `?dns=` query-string log scrubbing have no dnsdist equivalent.

@@ -42,24 +42,6 @@ export const main = async (
     }
   };
 
-  // check-details.sh:46-56 — the DoH numbers for the header + rows
-  const okn = d.doh.status.find((s) => s.v === '200')?.n ?? 0;
-  const pct =
-    d.doh.total === 0 ? '-' : `${fmtF((okn / d.doh.total) * 100, 1)}%`;
-  const speed =
-    d.doh.durations.length === 0
-      ? '-'
-      : `avg ${fmtF((d.doh.durations.reduce((a, b) => a + b, 0) / d.doh.durations.length) * 1000, 0)}ms · max ${fmtF(Math.max(...d.doh.durations) * 1000, 0)}ms`;
-  const last =
-    d.doh.lastTs === null
-      ? 'never'
-      : `${Math.trunc((nowSec - d.doh.lastTs) / 60)}m`;
-  const err = d.doh.status
-    .filter((s) => s.v !== '200')
-    .slice(0, 3)
-    .map((s) => `${s.n}×${s.v}`)
-    .join(' · ');
-
   // bash $(file-check 2>&1): one merged buffer in write order — the
   // diagnostics all precede the report text, a crash lands last
   const fc = (
@@ -91,19 +73,7 @@ export const main = async (
           .join(' · ');
 
   // check-details.sh:129-175 — the report verbatim
-  io.out.write(`== ${d.hostname} ${localHm(d.nowMs)} · ${wl} == ${d.lvl}\n\n`);
-  io.out.write(`DOH · ${fmt(d.doh.total)} req · ${pct} ok\n`);
-  lw = 6;
-  row('Speed', `${speed} · last ${last}`);
-  if (err !== '') {
-    row('Errors', err);
-  }
-  if (d.doh.clients.length > 0) {
-    ipl(d.doh.clients);
-  } else {
-    io.out.write('  no clients\n');
-  }
-  io.out.write('\n');
+  io.out.write(`== ${d.hostname} ${localHm(d.nowMs)} · ${wl} ==\n\n`);
   io.out.write(
     `DOT · ${d.dot.conns} ${pl(d.dot.conns, 'conn', 'conns')} · ${d.dot.open} active${d.dot.blocked > 0 ? ` · ${d.dot.blocked} blocked` : ''}\n`,
   );
@@ -118,7 +88,7 @@ export const main = async (
     `VPN · ${d.vpn.peers} ${pl(d.vpn.peers, 'peer', 'peers')} · ${d.vpn.active} active · ${d.vpn.lastHandshakeSec > 0 ? `last ${ago(nowSec - d.vpn.lastHandshakeSec)} ago` : 'never'}\n\n`,
   );
   io.out.write(
-    `OTHER · ${d.other.reqs} req · ${d.other.ipCount} ${pl(d.other.ipCount, 'IP', 'IPs')}\n`,
+    `WEB · ${d.other.reqs} req · ${d.other.ipCount} ${pl(d.other.ipCount, 'IP', 'IPs')}\n`,
   );
   lw = 6;
   if (d.other.statuses.length > 0) {

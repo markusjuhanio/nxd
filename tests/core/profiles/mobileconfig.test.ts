@@ -17,8 +17,7 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const OPTS = {
-  dohPath: 'p1',
-  domain: 'example.com',
+  dohUrl: 'https://s1.example.com:8443/dns-query',
   id: 'fi.nxd.dns.a1x.a1x_liisa.default',
   prof: 'default',
   title: 'nxd.fi – Liisa (Recommended)',
@@ -27,14 +26,15 @@ const OPTS = {
 } as const;
 
 void test('renderMobileconfig default profile', () => {
-  // update-profile.sh:46-70 verbatim, $FAILOVER expanded (:54)
+  // update-profile.sh:46-70 verbatim, $FAILOVER expanded (:54); ServerURL
+  // is the full DoH URL since roadmap 4f (SNI is the credential)
   const expected = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>PayloadContent</key><array><dict>
 <key>DNSSettings</key><dict>
 <key>DNSProtocol</key><string>HTTPS</string>
-<key>ServerURL</key><string>https://example.com/p1</string>
+<key>ServerURL</key><string>https://s1.example.com:8443/dns-query</string>
 <key>AllowFailover</key><true/>
 </dict>
 <key>PayloadDisplayName</key><string>nxd.fi – Liisa (Recommended)</string>
@@ -57,16 +57,18 @@ void test('renderMobileconfig default profile', () => {
 
 void test('renderMobileconfig kids leaves the failover line blank', () => {
   // update-profile.sh:41,54 — kids → $FAILOVER expands to nothing, the
-  // line stays empty; ServerURL keeps the single slash (:19 strips the
-  // stored leading slash, :53 adds one back)
+  // line stays empty; ServerURL is the full DoH URL (:19,:53 build it
+  // from sni= since roadmap 4f)
   const xml = renderMobileconfig({
     ...OPTS,
-    dohPath: 'p2',
+    dohUrl: 'https://s2.example.com:8443/dns-query',
     id: 'fi.nxd.dns.a1x.a1x_liisa.kids',
     prof: 'kids',
     title: 'nxd.fi – Liisa (Kids)',
   });
-  assert.ok(xml.includes('<string>https://example.com/p2</string>'));
+  assert.ok(
+    xml.includes('<string>https://s2.example.com:8443/dns-query</string>'),
+  );
   assert.ok(!xml.includes('AllowFailover'));
   assert.ok(xml.includes('\n\n</dict>\n<key>PayloadDisplayName'));
   assert.ok(xml.includes('<string>fi.nxd.dns.a1x.a1x_liisa.kids.doh</string>'));

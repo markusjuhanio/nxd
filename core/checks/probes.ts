@@ -27,12 +27,13 @@ import { readIfExists } from '../runtime/fsx.ts';
 const DOH_QUERY = 'AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE';
 
 // Minimal https surface — tests inject a fake; the real one wraps
-// node:https like curl --resolve $DOMAIN:443:127.0.0.1 (TCP to loopback,
-// SNI and Host header for the real name).
+// node:https like curl --resolve <sni>:8443:127.0.0.1 (TCP to loopback,
+// SNI and Host header for the profile's DoT name — the credential
+// since roadmap 4f moved DoH termination into dnsdist).
 export interface DohRequest {
   (opts: {
-    domain: string;
     path: string;
+    sni: string;
     timeoutMs: number;
   }): Promise<{ statusCode: number }>;
 }
@@ -41,11 +42,11 @@ const nodeDohRequest: DohRequest = (opts) => {
   return new Promise((resolve, reject) => {
     const req = httpsRequest(
       {
-        headers: { Host: opts.domain },
+        headers: { Host: opts.sni },
         host: '127.0.0.1',
         path: opts.path,
-        port: 443,
-        servername: opts.domain,
+        port: 8443,
+        servername: opts.sni,
       },
       (res) => {
         res.resume(); // drain so the socket frees
@@ -62,15 +63,14 @@ const nodeDohRequest: DohRequest = (opts) => {
 
 // check-extra.inc:3-4 — curl -m 5 -w %{http_code}; any failure is '000'.
 export const dohProbe = async (opts: {
-  dohPath: string; // without the leading slash (check-doh-path.sh:3)
-  domain: string;
   get?: DohRequest;
+  sni: string; // the profile's DoT name — the DoH credential
 }): Promise<string> => {
   const get = opts.get ?? nodeDohRequest;
   try {
     const res = await get({
-      domain: opts.domain,
-      path: `/${opts.dohPath}?dns=${DOH_QUERY}`,
+      path: `/dns-query?dns=${DOH_QUERY}`,
+      sni: opts.sni,
       timeoutMs: 5000,
     });
     return String(res.statusCode);
@@ -426,7 +426,7 @@ export const caddyEntry = (line: string): CaddyEntry => {
 
 // check-extra.inc:39 — the allowlist verbatim.
 const EXPECTED =
-  ' tcp/22 tcp/53 tcp/80 tcp/443 tcp/853 tcp/5335 tcp/8053 tcp/8080 tcp/8443 tcp/5399 tcp/8853 udp/53 udp/5399 udp/67 udp/123 udp/443 udp/5335 udp/5353 udp/51820 ';
+  ' tcp/22 tcp/53 tcp/80 tcp/443 tcp/853 tcp/5335 tcp/8080 tcp/8443 tcp/5399 tcp/8853 udp/53 udp/5399 udp/67 udp/123 udp/443 udp/5335 udp/5353 udp/51820 ';
 
 // ss -tulnH | awk '{n=split($5,a,":"); p=a[n]; if (p+0<32768) print $1"/"p}'
 // | sort -u | filter EXPECTED → the UNEXPECTED value verbatim ("k " per

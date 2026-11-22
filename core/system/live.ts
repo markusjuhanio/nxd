@@ -1,4 +1,4 @@
-// live.ts — real-time view of DoH, DoT, VPN, web, firewall and
+// live.ts — real-time view of DoT, VPN, web, firewall and
 // rate-limit events (ports live.sh + live-sec.inc, no set -e). The
 // streams run as stream() children with the awk line-parsers ported to
 // JS; the two polls become intervals. Ctrl-C kills everything like the
@@ -15,7 +15,6 @@ import { localYmdHms } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { run, stream } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
-import { dohTokens, storeProfiles } from '../users/users.ts';
 
 const ESC = '\u001b';
 
@@ -56,14 +55,8 @@ const rlEntries = (text: string): [string, string][] => {
 
 export const liveEvents = async (
   ctx: ServerContext,
-  interval: string,
   emit: (line: string) => void,
 ): Promise<void> => {
-  const ivSec = Number(interval);
-  // DoH tokens from the store's profile rows (a missing store
-  // degrades to no tokens like a missing file did)
-  const profRows = storeProfiles(ctx);
-  const dohre = new RegExp(dohTokens(profRows).join('|'));
   const tagger = await makeIpTagger(ctx);
 
   // live.sh:10-11 — clear the screen, then the header
@@ -72,37 +65,19 @@ export const liveEvents = async (
     runner: ctx.runner,
     stdout: 'inherit',
   });
-  emit(
-    `live: DoH per ${interval} s, DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT · ctrl-c to quit`,
-  );
+  emit(`live: DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT · ctrl-c to quit`);
 
   const handles: StreamHandle[] = [];
   const opts = { runner: ctx.runner, stderr: 'ignore' as const }; // 2>/dev/null
 
-  // live.sh:14-33 — access.log: DoH bucketed per interval, the rest as WEB
-  let dohBucket = -1; // awk st: "" until the first DoH line sets it
-  let dohCount = 0;
+  // live.sh:14-33 — access.log: every line is WEB now (DoH left the
+  // log at roadmap 4f)
   handles.push(
     stream([bin.tail, '-n0', '-F', `${ctx.caddyLogDir}/access.log`], {
       ...opts,
       onLine: serialized(async (line) => {
         const e = caddyEntry(line);
         const ts = e.ts ?? 0;
-        if (dohre.test(line)) {
-          const b = Math.floor(ts / ivSec);
-          if (dohBucket === -1) {
-            dohBucket = b;
-          }
-          if (b > dohBucket) {
-            emit(
-              `${hms((dohBucket + 1) * ivSec * 1000)}  ${ESC}[2mDoH   ${dohCount} req/${ivSec}s${ESC}[0m`,
-            );
-            dohBucket = b;
-            dohCount = 0;
-          }
-          dohCount++;
-          return;
-        }
         const ip = e.remoteIp ?? '';
         const code = e.status === null ? '' : String(e.status);
         const meth = e.method ?? '';
@@ -154,7 +129,7 @@ export const liveEvents = async (
       }
     }
     const dp = Number(dpt);
-    if ((dp === 80 || dp === 443 || dp === 853) && !syn) {
+    if ((dp === 80 || dp === 443 || dp === 853 || dp === 8443) && !syn) {
       return;
     }
     const t = /^[0-9.]+$/.test(src) ? await tagger.tag(src) : '-';

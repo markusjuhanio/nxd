@@ -12,7 +12,6 @@ import type { ServerContext } from '../../../core/runtime/context.ts';
 import {
   addProfile,
   deleteProfile,
-  rotateDohPath,
   rotateDotName,
   rotateDownloadPath,
 } from '../../../core/profiles/lifecycle.ts';
@@ -63,7 +62,6 @@ void test('addProfile returns the typed AddedProfile fields', async () => {
   assert.equal(res.user, 'a1x_liisa');
   assert.equal(res.profile, 'extra');
   assert.equal(res.acct, 'a1x');
-  assert.match(res.dohPath, /^dns-[0-9a-f]{16}$/);
   assert.match(res.sniHost, /^[0-9a-f]{16}\.example\.com$/);
   assert.match(res.dlPath, /^p-[0-9a-f]{16}$/);
   assert.equal(res.httpCode, 200);
@@ -195,10 +193,6 @@ void test('deleteProfile refuses a profile the conf binds', async () => {
 void test('rotates: kinds and returned enddate', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   lifeCtx(ctx);
-  assert.deepEqual(await kind(() => rotateDohPath(ctx, 'liisa', 'nope')), {
-    kind: 'not-found',
-    message: 'profile not found: a1x_liisa/nope',
-  });
   assert.deepEqual(await kind(() => rotateDotName(ctx, 'liisa', 'nope')), {
     kind: 'not-found',
     message: 'profile not found: a1x_liisa/nope',
@@ -207,11 +201,10 @@ void test('rotates: kinds and returned enddate', async () => {
     kind: 'not-found',
     message: 'profile not found: a1x_liisa/nope',
   });
-  // the re-rendering rotates return the cert enddate; rotate-dot-name
-  // does not re-render (undefined)
-  const r1 = await rotateDohPath(ctx, 'liisa', 'kids');
+  // both rotates re-render the mobileconfig (the SNI is inside the DoH
+  // URL since roadmap 4f) and return the cert enddate
+  const r1 = await rotateDotName(ctx, 'liisa', 'kids');
   assert.equal(r1.enddate, X509_DATE);
-  const r3 = await rotateDownloadPath(ctx, 'liisa', 'kids');
-  assert.equal(r3.enddate, X509_DATE);
-  await rotateDotName(ctx, 'liisa', 'kids'); // void — success is no throw
+  const r2 = await rotateDownloadPath(ctx, 'liisa', 'kids');
+  assert.equal(r2.enddate, X509_DATE);
 });

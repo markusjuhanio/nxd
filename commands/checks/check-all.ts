@@ -49,10 +49,6 @@ export const main = async (
     d.servicesDown.length === 0
       ? `OK (${CHECK_SERVICES.length}/${CHECK_SERVICES.length})`
       : `DOWN:${d.servicesDown.map((s) => ` ${s}`).join('')}`;
-  const dohAge =
-    d.doh.lastTs === null
-      ? 'never'
-      : `${Math.trunc((nowSec - d.doh.lastTs) / 60)}min ago`;
   const vpn = `${d.vpn.peers} ${d.vpn.peers === 1 ? 'peer' : 'peers'} · ${d.vpn.active} active`;
   const qtoday = `${Math.trunc(d.queriesToday.queries)} today · ${d.queriesToday.queries > 0 ? `${fmtF((d.queriesToday.blocked / d.queriesToday.queries) * 100, 0)}% blocked` : '- blocked'}`;
   const files = (d.files.text.split('\n')[0] ?? '').replace(/^Files · /, '');
@@ -94,7 +90,6 @@ export const main = async (
     `${d.counts.accounts} ${pl(d.counts.accounts, 'account', 'accounts')} · ${d.counts.users} ${pl(d.counts.users, 'user', 'users')} · ${d.counts.profiles} ${pl(d.counts.profiles, 'profile', 'profiles')}`,
   );
   row('VPN', vpn);
-  row('DoH', `${d.doh.reqs} req · last ${dohAge}`);
   row(
     'DoT',
     `${d.dot.conns} ${pl(d.dot.conns, 'conn', 'conns')} · ${d.dot.ips} ${pl(d.dot.ips, 'IP', 'IPs')} · ${d.dot.open} active`,
@@ -103,7 +98,7 @@ export const main = async (
   io.out.write('\n');
   io.out.write(`SECURITY · ${wl}\n`);
   row(
-    'Other',
+    'Web',
     `${d.other.reqs} req · ${d.other.ips} ${pl(d.other.ips, 'IP', 'IPs')}`,
   );
   row('Dropped', String(d.dropped));

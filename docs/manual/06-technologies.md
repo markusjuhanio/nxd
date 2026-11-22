@@ -17,9 +17,9 @@ Esimerkeissä julkiset IP-osoitteet ovat dokumentaatioon varattuja (`203.0.113.x
 | Välimuistit | laite ja unbound |
 | Julkisen avaimen salaus ja tiivisteet | TLS, DNSSEC, WireGuard, SSH, varmuuskopiot, file-check |
 | TLS ja varmenteet | DoH, DoT, profiilien lataus; Caddy ja dnsdist |
-| HTTP/2 | DoH puhelimelta Caddylle ja Caddylta dnsdistille |
+| HTTP/2 | DoH puhelimelta suoraan dnsdistille (:8443) |
 | DoH ja DoT | laitteiden salattu DNS |
-| Reverse proxy, layer 4, PROXY | Caddy ohjaa liikenteen dnsdistille |
+| Reverse proxy, layer 4, PROXY | Caddy ohjaa DoT:n dnsdistille; DoH päättyy suoraan dnsdistiin |
 | Token bucket | dnsdistin kyselyrajat |
 | NAT ja DynHost | kodin reititin ja OVH |
 | Palomuuri | ufw |
@@ -53,9 +53,9 @@ Kuljetukseen on kaksi päätapaa:
 | Yhteys | avataan kättelyllä, sitten tavuvirta molempiin suuntiin | ei yhteyttä; yksittäisiä paketteja |
 | Luotettavuus | kadonnut data lähetetään uudelleen, järjestys säilyy | paketti voi kadota; sovellus hoitaa itse |
 | Nopeus | kättely maksaa yhden edestakaisen matkan | nopea yksittäisiin kysymyksiin |
-| Tässä palvelussa | DoH (443), DoT (853), SSH | tavallinen DNS (53), WireGuard (51820), HTTP/3 (443) |
+| Tässä palvelussa | DoH (8443), DoT (853), SSH | tavallinen DNS (53), WireGuard (51820), HTTP/3 (443) |
 
-Protokollat ovat kerroksittain kuin kirjekuoret toistensa sisällä. DoH-kysely on DNS-viesti HTTP-pyynnön sisällä, se TLS:n sisällä, se TCP:n sisällä ja se IP-paketin sisällä. Kerroksiin viitataan numeroilla: **layer 4** on kuljetus (TCP, UDP) ja **layer 7** sovellus (HTTP, DNS). Caddy toimii DoH:lle layer 7:ssä ja DoT:lle layer 4:ssä (ks. Reverse proxy).
+Protokollat ovat kerroksittain kuin kirjekuoret toistensa sisällä. DoH-kysely on DNS-viesti HTTP-pyynnön sisällä, se TLS:n sisällä, se TCP:n sisällä ja se IP-paketin sisällä. Kerroksiin viitataan numeroilla: **layer 4** on kuljetus (TCP, UDP) ja **layer 7** sovellus (HTTP, DNS). DoH:n layer-7-käsittely ja DoT:n TLS-päätös tapahtuvat molemmat dnsdistissä; Caddy tekee DoT:lle vain layer-4-välityksen ja hoitaa layer 7:ssä vain webin (ks. Reverse proxy).
 
 ## DNS
 
@@ -230,7 +230,7 @@ Allekirjoitus tehdään käytännössä datan tiivisteelle. `file-check` tallent
 
 ## Satunnaiset tunnisteet
 
-Profiilin DoH-polku (`/dns-<16 hex>`), DoT-nimi ja latauspolku ovat satunnaisia. 16 heksamerkkiä on 64 bittiä eli noin 18 triljoonaa (1,8 × 10¹⁹) vaihtoehtoa. Vaikka hyökkääjä kokeilisi miljoona polkua sekunnissa, oikean osuminen veisi keskimäärin satoja tuhansia vuosia, ja palomuurin ja dnsdistin rajat hidastavat kokeilua paljon enemmän. Siksi tunniste toimii salasanana: sen tietävä käyttää profiilia, muut saavat REFUSED tai yhteys katkaistaan. Jos tunniste vuotaa, se vaihdetaan (`rotate-doh-path`, `rotate-download-path`).
+Profiilin DoH/DoT-nimi (`<16 hex>.dns.nxd.fi` — sama tunniste molemmille), DoH-osoite ja latauspolku ovat satunnaisia. 16 heksamerkkiä on 64 bittiä eli noin 18 triljoonaa (1,8 × 10¹⁹) vaihtoehtoa. Vaikka hyökkääjä kokeilisi miljoona tunnistetta sekunnissa, oikean osuminen veisi keskimäärin satoja tuhansia vuosia, ja palomuurin ja dnsdistin rajat hidastavat kokeilua paljon enemmän. Siksi tunniste toimii salasanana: sen tietävä käyttää profiilia, muut saavat REFUSED tai yhteys katkaistaan. Jos tunniste vuotaa, se vaihdetaan (`rotate-dot-name`, `rotate-download-path`).
 
 ## TLS
 
@@ -252,11 +252,11 @@ Mitä verkon varrella (esim. vieras wifi) näkee salatusta yhteydestä:
 
 | Näkyy | Ei näy |
 |---|---|
-| palvelimen IP ja portti | HTTP-polku (DoH:n profiilitunniste) |
-| SNI eli nimi (DoT:ssa profiilin nimi) | DNS-kyselyt ja vastaukset |
-| liikenteen määrä ja ajoitus | otsakkeet, sisältö |
+| palvelimen IP ja portti | HTTP-otsakkeet ja DoH-pyynnön runko |
+| SNI eli nimi (DoH:ssa ja DoT:ssa profiilin tunniste) | DNS-kyselyt ja vastaukset |
+| liikenteen määrä ja ajoitus | — |
 
-Palvelussa TLS puretaan kahdessa paikassa: DoH:n ja profiilien latauksen TLS:n purkaa Caddy, DoT:n TLS:n dnsdist. Caddy katsoo DoT-yhteydestä vain ClientHellon SNI:n ja välittää yhteyden avaamatta sitä (*TLS passthrough*). Siksi dnsdistillä on oma kopio varmenteesta.
+Palvelussa TLS puretaan kahdessa paikassa: webin (julkinen sivu, profiilien lataus) TLS:n purkaa Caddy, DoH:n (:8443) ja DoT:n (:8853) TLS:n dnsdist. Caddy katsoo DoT-yhteydestä vain ClientHellon SNI:n ja välittää yhteyden avaamatta sitä (*TLS passthrough*). Siksi dnsdistillä on oma kopio varmenteesta.
 
 Kättelyn voi katsoa itse: `openssl s_client -connect dns.nxd.fi:443 -servername dns.nxd.fi </dev/null` tulostaa varmenneketjun ja sovitun TLS-version.
 
@@ -292,31 +292,30 @@ Wildcard kattaa vain yhden tason: `abc.dns.nxd.fi` kelpaa, mutta `dns.nxd.fi` it
 
 ## HTTP, HTTPS ja HTTP/2
 
-HTTP-pyynnössä on metodi (GET hakee, POST lähettää dataa), polku (`/dns-...`), otsakkeet (`Host`, `Content-Type`, ...) ja mahdollinen runko. Vastauksessa on tilakoodi, otsakkeet ja runko. **HTTPS** on HTTP TLS:n sisällä: kaikki, polku mukaan lukien, on salattua; vain palvelimen IP ja SNI näkyvät verkkoon.
+HTTP-pyynnössä on metodi (GET hakee, POST lähettää dataa), polku (`/dns-query`), otsakkeet (`Host`, `Content-Type`, ...) ja mahdollinen runko. Vastauksessa on tilakoodi, otsakkeet ja runko. **HTTPS** on HTTP TLS:n sisällä: kaikki, polku mukaan lukien, on salattua; vain palvelimen IP ja SNI näkyvät verkkoon.
 
 ```
 pyyntö                                    vastaus
-POST /dns-a1b2c3d4e5f60718 HTTP/2         HTTP/2 200
-Host: dns.nxd.fi                          Content-Type: application/dns-message
+POST /dns-query HTTP/2                   HTTP/2 200
+Host: <16hex>.dns.nxd.fi                 Content-Type: application/dns-message
 Content-Type: application/dns-message
                                           <binäärinen DNS-vastaus>
 <binäärinen DNS-kysely>
 ```
 
-Tilakoodeja, jotka näkyvät `details`-näkymässä:
+Tilakoodeja, jotka näkyvät `details`-näkymässä (Caddyn pääsyloki — vain web-pyynnöt, DoH ei enää näy tässä):
 
 | Koodi | Merkitys | Tyypillinen syy |
 |---|---|---|
-| 200 | onnistui | normaali DoH-kysely |
+| 200 | onnistui | normaali web-pyyntö |
 | 308 | pysyvä uudelleenohjaus | HTTP (80) → HTTPS |
-| 404 | ei löydy | väärä polku |
-| 499 | asiakas sulki yhteyden ennen vastausta | puhelin vaihtoi verkkoa tai luopui kyselystä |
-| 502 | taustapalvelu ei vastannut | dnsdist alhaalla tai käynnistymässä |
+| 404 | ei löydy | tuntematon polku |
+| 499 | asiakas sulki yhteyden ennen vastausta | selain luopui pyynnöstä |
 | 0 | yhteys katkaistiin ennen pyyntöä | Caddy hylkäsi tuntemattoman liikenteen (skannerit) |
 
-**HTTP/1.1** käsittelee yhdessä yhteydessä yhden pyynnön kerrallaan. **HTTP/2** kuljettaa monta pyyntöä rinnakkain samassa yhteydessä (*multiplexing*), joten puhelin voi lähettää sivun latautuessa kymmeniä DNS-kyselyjä yhtä aikaa avaamatta uusia yhteyksiä. Caddy puhuu dnsdistille **h2c**:tä eli HTTP/2:ta ilman TLS:ää, koska yhteys kulkee vain koneen sisällä.
+**HTTP/1.1** käsittelee yhdessä yhteydessä yhden pyynnön kerrallaan. **HTTP/2** kuljettaa monta pyyntöä rinnakkain samassa yhteydessä (*multiplexing*), joten puhelin voi lähettää sivun latautuessa kymmeniä DNS-kyselyjä yhtä aikaa avaamatta uusia yhteyksiä. DoH:ssä dnsdist kuuntelee salattua yhteyttä suoraan ja puhuu HTTP/2:ta ja HTTP/1.1:ä — Caddy ei enää välitä DoH-pyyntöjä, joten h2c:tä ei ole.
 
-**HTTP/3** käyttää UDP:n päällä kulkevaa QUIC-protokollaa: kättely on nopeampi, ja yhteys säilyy, kun puhelin vaihtaa wifistä mobiiliverkkoon. Caddy tarjoaa HTTP/3:a UDP 443:ssa ja kertoo siitä jokaisessa HTTPS-vastauksessa otsakkeella `alt-svc: h3=":443"`. Selain kokeilee HTTP/3:a seuraavalla kerralla ja palaa HTTP/2:een, jos UDP ei pääse läpi. iPhonen ja macOSin DoH-profiilit käyttivät mittauksessa 4.11.2026 HTTP/2:ta (Caddyn lokissa `HTTP/2.0`), kun HTTP/3 ei vielä ollut käytössä. Caddy välittää kyselyn dnsdistille samalla tavalla protokollasta riippumatta, joten profiilin tunnistus ja rajat toimivat samoin.
+**HTTP/3** käyttää UDP:n päällä kulkevaa QUIC-protokollaa: kättely on nopeampi, ja yhteys säilyy, kun puhelin vaihtaa wifistä mobiiliverkkoon. Caddy tarjoaa HTTP/3:a UDP 443:ssa vain webille (julkinen sivu ja profiilien lataus) ja kertoo siitä jokaisessa HTTPS-vastauksessa otsakkeella `alt-svc: h3=":443"`. Selain kokeilee HTTP/3:a seuraavalla kerralla ja palaa HTTP/2:een, jos UDP ei pääse läpi. DoH:ssa HTTP/3 ei ole käytössä: DoH on TCP + HTTP/2/HTTP/1.1 dnsdistissä.
 
 ## DoH ja DoT
 
@@ -324,20 +323,20 @@ DoH ja DoT ovat sama DNS-viesti salatun yhteyden sisällä. Ero on siinä, miten
 
 |  | DoH (DNS over HTTPS) | DoT (DNS over TLS) |
 |---|---|---|
-| Portti | 443, sama kuin verkkosivuilla | 853, oma porttinsa |
+| Portti | 8443, oma porttinsa | 853, oma porttinsa |
 | Kuljetus | HTTP-pyyntö, DNS-viesti rungossa | TLS-yhteys, DNS-viesti suoraan (pituus + viesti) |
-| Profiilin tunniste | polku `/dns-<hex>`, salattu | nimi `<hex>.dns.nxd.fi`, näkyy SNI:ssä |
+| Profiilin tunniste | nimi `<16hex>.dns.nxd.fi`: DoH-osoitteessa ja SNI:ssä | nimi `<16hex>.dns.nxd.fi`, näkyy SNI:ssä |
 | Asiakkaat | iPhone- ja macOS-profiili, selaimet | Androidin Yksityinen DNS |
-| Estettävyys | vaikea, näyttää tavalliselta verkkoliikenteeltä | helppo, portti 853 on tunnistettava |
+| Estettävyys | keskitaso, portti 8443 on tunnistettava | helppo, portti 853 on tunnistettava |
 
 DoH-kysely voidaan lähettää kahdella tavalla:
 
-- **POST:** DNS-viesti kulkee pyynnön rungossa (esimerkki edellä). Runko ei päädy Caddyn lokiin.
-- **GET:** DNS-viesti on koodattu osoitteeseen, esimerkiksi `/dns-a1b2…?dns=AAABAAABAAAAAAAAA3d3dwN5bGUCZmkAAAEAAQ`. Merkkijono on base64url-koodattu DNS-kysely, josta kysytty nimi (`www.yle.fi`) on helppo purkaa. GET toimii HTTP-välimuistien kanssa.
+- **POST:** DNS-viesti kulkee pyynnön rungossa (esimerkki edellä). Runko ei päädy mihinkään lokiin — DoH päättyy dnsdistiin, eikä Caddy näe sitä.
+- **GET:** DNS-viesti on koodattu osoitteeseen, esimerkiksi `/dns-query?dns=AAABAAABAAAAAAAAA3d3dwN5bGUCZmkAAAEAAQ`. Merkkijono on base64url-koodattu DNS-kysely, josta kysytty nimi (`www.yle.fi`) on helppo purkaa. GET toimii HTTP-välimuistien kanssa.
 
-Mittauksessa 4.11.2026 Caddyn lokin DoH-kyselyt tulivat GETinä (HTTP/2, ilman User-Agent-otsaketta); palvelun DoH-asiakkaat ovat iOS- ja macOS-profiileja. Siksi Caddyn lokiasetuksessa on suodatin (`format filter`, `request>uri query { delete dns }`), joka poistaa `dns`-parametrin ennen kuin rivi kirjoitetaan. Lokiin jää polku (profiilin tunniste) ja IP, ei kysyttyä nimeä.
+DoH-kyselyt eivät päädy Caddyn pääsylokiin lainkaan, koska DoH päättyy dnsdistiin (joka ei kirjaa kyselyjä). Caddyn lokiasetuksessa on silti `format filter` -suodatin (`request>uri query { delete dns }`), joka poistaa `dns`-parametrin web-pyyntöjen URI:lta — DoH:ssä se ei enää ole tarpeen.
 
-Androidin Yksityinen DNS hyväksyy vain nimen, ei polkua, joten DoT:ssa profiili tunnistetaan nimestä. Laite yhdistää osoitteeseen `<hex>.dns.nxd.fi:853`, nimi selviää CNAME:n kautta osoitteeksi `dns.nxd.fi`, ja nimi kulkee ClientHellon SNI:ssä. iPhone tukee molempia, mutta iOS-profiili käyttää DoH:ta, koska polku on salattu.
+Androidin Yksityinen DNS hyväksyy vain nimen, ei polkua, joten DoT:ssa profiili tunnistetaan nimestä. Laite yhdistää osoitteeseen `<hex>.dns.nxd.fi:853`, nimi selviää CNAME:n kautta osoitteeksi `dns.nxd.fi`, ja nimi kulkee ClientHellon SNI:ssä. iPhone tukee molempia ja käyttää DoH:ta osoitteessa `https://<hex>.dns.nxd.fi:8443/dns-query`; tunniste on sama SNI-nimi, joka DoT:ssäkin, ja se näkyy salaamattomana kättelyssä.
 
 Laite pitää yhteyden auki ja lähettää sen kautta peräkkäiset kyselyt. Siksi `details` näyttää DoT:lle yhteyksiä (`97 conns`) eikä kyselyjä: yhdessä yhteydessä voi kulkea satoja kyselyjä.
 
@@ -347,21 +346,13 @@ Laite pitää yhteyden auki ja lähettää sen kautta peräkkäiset kyselyt. Sik
 
 Proxy voi toimia kahdella tasolla:
 
-- **Sovellustaso (layer 7):** proxy ymmärtää protokollan (HTTP), purkaa TLS:n ja voi päättää polun tai otsakkeiden perusteella. Caddy tekee näin DoH:lle:
-
-  ```
-  sisään:  POST /dns-a1b2c3d4e5f60718      (puhelimelta, TLS)
-  ulos:    POST /dns-query                  (dnsdistille, h2c)
-           X-Orig-Path: /dns-a1b2c3d4e5f60718
-  ```
-
-  Väärän muotoinen polku (esim. `/wp-login.php`) ei pääse dnsdistille asti, vaan Caddy katkaisee sen.
+- **Sovellustaso (layer 7):** proxy ymmärtää protokollan (HTTP), purkaa TLS:n ja voi päättää polun tai otsakkeiden perusteella. Caddy tekee näin webille: se palvelee staattisia tiedostoja (julkinen sivu ja iOS-profiilit) ja katkaisee (`abort`) liikennettä, jota ei ole sallittu — DoH ei enää kulje sen layer-7-proxyssä.
 
 - **Kuljetustaso (layer 4):** proxy siirtää TCP-yhteyden tavu tavulta ymmärtämättä sisältöä. Caddyn layer4-lisäosa tekee näin DoT:lle: se kurkistaa vain TLS:n ClientHellon SNI-nimen, ja jos nimi on muotoa `<hex>.dns.nxd.fi`, se ohjaa salatun yhteyden dnsdistille. Muut nimet katkaistaan.
 
 ## PROXY-protokolla
 
-Kun Caddy välittää yhteyden dnsdistille, dnsdist näkee yhteyden tulevan osoitteesta 127.0.0.1. Asiakkaan oikea IP katoaisi, eikä IP-raja tai lokit toimisi. **PROXY-protokolla** (versio 2) ratkaisee tämän: Caddy kirjoittaa jokaisen välitettävän yhteyden alkuun pienen otsakkeen, jossa on asiakkaan alkuperäinen IP ja portti, ja dnsdist lukee sen ennen varsinaista dataa.
+Kun Caddy välittää DoT-yhteyden dnsdistille (:853 → 127.0.0.1:8853), dnsdist näkee yhteyden tulevan osoitteesta 127.0.0.1. Asiakkaan oikea IP katoaisi, eikä IP-raja tai lokit toimisi. **PROXY-protokolla** (versio 2) ratkaisee tämän: Caddy kirjoittaa jokaisen välitettävän yhteyden alkuun pienen otsakkeen, jossa on asiakkaan alkuperäinen IP ja portti, ja dnsdist lukee sen ennen varsinaista dataa. DoH:ssa (:8443) ja tavallisessa DNS:ssä (:53) PROXYä ei käytetä, koska yhteydet tulevat suoraan.
 
 Versio 2 on binäärinen, mutta sisältö vastaa version 1 tekstiriviä:
 
@@ -371,7 +362,7 @@ PROXY TCP4 203.0.113.25 127.0.0.1 51234 8853
 <sen jälkeen varsinainen TLS-yhteys>
 ```
 
-Molempien päiden pitää olla samaa mieltä otsakkeesta: jos vain toinen käyttää sitä, toinen tulkitsee datan väärin ja yhteys katkeaa. dnsdist kuuntelee vain osoitteessa 127.0.0.1, joten ulkopuolinen ei voi lähettää sille väärennettyä otsaketta.
+Molempien päiden pitää olla samaa mieltä otsakkeesta: jos vain toinen käyttää sitä, toinen tulkitsee datan väärin ja yhteys katkeaa. PROXY-otsaketta odotetaan vain DoT-takapäässä (127.0.0.1:8853), johon vain Caddy yhdistää — ulkopuolinen ei voi lähettää sinne väärennettyä otsaketta.
 
 ## Token bucket
 
@@ -401,7 +392,7 @@ sisäinen                    reititin muuttaa       internet näkee
 vastaus 61001       ──>     taulukosta: .0.42:50001
 ```
 
-Internetistä alkavaa yhteyttä reititin ei osaa ohjata minnekään, koska taulukossa ei ole riviä. Siksi tarvitaan **porttiohjaus**: TCP 80, 443 ja 853 sekä UDP 443 ja 51820 → mini (192.168.0.99). Kaikki muut portit päättyvät reitittimeen.
+Internetistä alkavaa yhteyttä reititin ei osaa ohjata minnekään, koska taulukossa ei ole riviä. Siksi tarvitaan **porttiohjaus**: TCP 80, 443, 853 ja 8443 sekä UDP 443 ja 51820 → mini (192.168.0.99). Kaikki muut portit päättyvät reitittimeen.
 
 Kun kotiverkon laite käyttää DoH-profiilia, se yhdistää julkiseen osoitteeseen, ja reititin kääntää yhteyden takaisin sisäverkkoon miniin (*NAT loopback* eli hairpin). Siksi profiili toimii samalla tavalla kotona ja muualla.
 
@@ -426,7 +417,7 @@ Palomuuri on **tilallinen** (conntrack): se seuraa avattuja yhteyksiä. Esimerkk
 
 Palvelussa käytetään kolmea tarkempaa sääntötyyppiä:
 
-- **Rinnakkaisraja:** yhdeltä lähde-IP:ltä enintään 200 samanaikaista yhteyttä porttiin 80, 443 ja 853.
+- **Rinnakkaisraja:** yhdeltä lähde-IP:ltä enintään 200 samanaikaista yhteyttä porttiin 80, 443, 853 ja 8443.
 
 - **Tahtiraja:** yhdeltä lähde-IP:ltä enintään 120 uutta yhteyttä minuutissa. Tavallinen laite pitää muutaman yhteyden auki, joten raja koskee lähinnä skannereita.
 

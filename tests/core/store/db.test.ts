@@ -435,19 +435,31 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
         user: 'a1x_new',
       });
     });
-    // setProfileField lands only while the stored secret still matches
+    // setProfileField lands only while the stored secret still matches —
+    // 'path' stopped being a credential at roadmap 4f: only dl/sni rotate
     assert.equal(
-      setProfileField(db, 'a1x_new', 'vpn', 'path', '/dns-new', '/dns-rot'),
+      setProfileField(
+        db,
+        'a1x_new',
+        'vpn',
+        'sni',
+        'new.example.com',
+        'rot.example.com',
+      ),
       1,
     );
-    assert.equal(getProfileRow(db, 'a1x_new', 'vpn')?.path, '/dns-rot');
+    assert.equal(getProfileRow(db, 'a1x_new', 'vpn')?.sni, 'rot.example.com');
     assert.equal(
-      setProfileField(db, 'a1x_new', 'vpn', 'path', '/dns-new', '/dns-again'),
+      setProfileField(db, 'a1x_new', 'vpn', 'sni', 'new.example.com', 'x'),
       0,
     );
     assert.throws(() => {
       // @ts-expect-error — the whitelist is enforced at runtime too
       setProfileField(db, 'a1x_new', 'vpn', 'ecs', '', 'x');
+    }, /unknown profile field/);
+    assert.throws(() => {
+      // @ts-expect-error — 'path' is vestigial since roadmap 4f
+      setProfileField(db, 'a1x_new', 'vpn', 'path', '/dns-new', '/dns-rot');
     }, /unknown profile field/);
     // setProfileStats flips every profile row of the user
     assert.equal(setProfileStats(db, 'a1x_liisa', true), 2);
