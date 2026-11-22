@@ -17,7 +17,7 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const OPTS = {
-  dohUrl: 'https://s1.example.com:8443/dns-query',
+  dohUrl: 'https://s1.example.com/dns-query',
   id: 'fi.nxd.dns.a1x.a1x_liisa.default',
   prof: 'default',
   title: 'nxd.fi – Liisa (Recommended)',
@@ -34,7 +34,7 @@ void test('renderMobileconfig default profile', () => {
 <key>PayloadContent</key><array><dict>
 <key>DNSSettings</key><dict>
 <key>DNSProtocol</key><string>HTTPS</string>
-<key>ServerURL</key><string>https://s1.example.com:8443/dns-query</string>
+<key>ServerURL</key><string>https://s1.example.com/dns-query</string>
 <key>AllowFailover</key><true/>
 </dict>
 <key>PayloadDisplayName</key><string>nxd.fi – Liisa (Recommended)</string>
@@ -61,14 +61,12 @@ void test('renderMobileconfig kids leaves the failover line blank', () => {
   // from sni= since roadmap 4f)
   const xml = renderMobileconfig({
     ...OPTS,
-    dohUrl: 'https://s2.example.com:8443/dns-query',
+    dohUrl: 'https://s2.example.com/dns-query',
     id: 'fi.nxd.dns.a1x.a1x_liisa.kids',
     prof: 'kids',
     title: 'nxd.fi – Liisa (Kids)',
   });
-  assert.ok(
-    xml.includes('<string>https://s2.example.com:8443/dns-query</string>'),
-  );
+  assert.ok(xml.includes('<string>https://s2.example.com/dns-query</string>'));
   assert.ok(!xml.includes('AllowFailover'));
   assert.ok(xml.includes('\n\n</dict>\n<key>PayloadDisplayName'));
   assert.ok(xml.includes('<string>fi.nxd.dns.a1x.a1x_liisa.kids.doh</string>'));

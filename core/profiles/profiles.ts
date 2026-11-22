@@ -12,7 +12,7 @@ import { resolveStoreUser, storeProfileRow } from '../users/users.ts';
 export interface ProfileInstall {
   account: string;
   dlPath: string; // dl= field — the mobileconfig download path element
-  dohUrl: string; // https://<sni>:8443/dns-query — sni= is the credential
+  dohUrl: string; // https://<sni>/dns-query — sni= is the credential
   domain: string; // DOMAIN from config.env
   dotName: string; // sni= field
   profile: string;

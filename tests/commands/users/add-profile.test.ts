@@ -72,7 +72,7 @@ void test('add-profile new user happy path', async () => {
   // the DoH URL is built from the profile's SNI since roadmap 4f
   assert.match(
     text,
-    /DoH: {5}https:\/\/[0-9a-f]{16}\.example\.com:8443\/dns-query\n/,
+    /DoH: {5}https:\/\/[0-9a-f]{16}\.example\.com\/dns-query\n/,
   );
   assert.match(text, /DoT: {5}[0-9a-f]{16}\.example\.com\n/);
   assert.match(

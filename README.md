@@ -6,7 +6,7 @@ A self-hosted, multi-tenant encrypted DNS service — DNS-over-HTTPS and DNS-ove
 
 nxd serves DNS to a household today and is designed as the foundation of a commercial DNS service: every device gets encrypted DNS with its own credentials, every user gets filter profiles, and every account gets quotas and rate limits.
 
-- **Encrypted DNS everywhere** — one secret name per profile is the credential for both DoH (`https://<sni>:8443/dns-query`, iOS `.mobileconfig` profiles, browsers) and DoT (`<sni>` FQDN, Android Private DNS); plain DNS on LAN/VPN source ranges.
+- **Encrypted DNS everywhere** — one secret name per profile is the credential for both DoH (`https://<sni>/dns-query`, iOS `.mobileconfig` profiles, browsers) and DoT (`<sni>` FQDN, Android Private DNS); plain DNS on LAN/VPN source ranges. The DoH URL is portless, so every client dials `:443` — Caddy's wildcard `/dns-query` route proxies h2 to dnsdist `:8443`, which also stays public for clients using an explicit port.
 - **Profile-based filtering** — `default`, `ads`, `security`, `kids`, `none` profiles over 8 blocklist categories fed by 15 lists (HaGeZi, OISD, CTI feeds, plus local Finnish ad/scam/kids lists).
 - **Own-domain rules** — allow/deny entries at service, account, user and profile level, with allow-beats-deny resolution.
 - **Kids profile** — SafeSearch spoofing for Google/Bing/DuckDuckGo/YouTube, adult/gambling/piracy/DoH-bypass lists, iCloud Private Relay blocking.
@@ -16,7 +16,8 @@ nxd serves DNS to a household today and is designed as the foundation of a comme
 ## Architecture
 
 ```
-Internet ── DoH :8443 ──> dnsdist (TLS, wildcard cert) ────────────────┐
+Internet ── DoH :443 *.dns /dns-query ──> Caddy ──h2+TLS──> dnsdist :8443 ──┐
+         ── DoH :8443 direct (explicit port) ────────────────> dnsdist ────┤
          ── DoT :853 ──> Caddy (TLS SNI)        ────TCP+PROXY v2──> dnsdist :8853 ─┤
          ── Web :443 ──> Caddy (public page, profiles, ACME, HTTP/3)    │
 LAN :53 / VPN :53 ─────────────────────────────────────────────────> dnsdist :53 ──┤
@@ -36,17 +37,17 @@ Pi-hole was the previous filter engine and has been fully migrated off and unins
 
 ## Tech stack
 
-| Layer          | Choice                                                                                                                                                           |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime        | Node.js 26 — native TypeScript type stripping, `node:` built-ins only, **zero runtime dependencies**                                                             |
-| Data store     | `node:sqlite`, single source of truth, transactional writes + audit log                                                                                          |
-| DNS front      | dnsdist — TLS termination for DoH :8443 and the DoT backend :8853, per-thread FFI Lua, native CDB lookups, rate limits, SafeSearch spoofing                      |
-| Resolver       | unbound — localhost-only, DNSSEC-validating recursive resolver                                                                                                   |
-| Edge           | Caddy — TLS termination for the web endpoint (:443: public page, profile downloads, ACME, HTTP/3), SNI-routed TCP pass-through for DoT, CSP/HSTS, PROXY protocol |
-| Lookup format  | cdb (constant database) — own TypeScript implementation                                                                                                          |
-| OS / hardening | Debian 13, ufw rate limits + per-user egress allowlists, unprivileged service users, systemd sandboxing                                                          |
-| Backups        | tar \| age (asymmetric encryption) to USB disk, verified by an automated restore test                                                                            |
-| Deploy         | git is the source of truth; manifest-driven sync, atomic, rollback by commit                                                                                     |
+| Layer          | Choice                                                                                                                                                                                                                                                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime        | Node.js 26 — native TypeScript type stripping, `node:` built-ins only, **zero runtime dependencies**                                                                                                                                                                                                        |
+| Data store     | `node:sqlite`, single source of truth, transactional writes + audit log                                                                                                                                                                                                                                     |
+| DNS front      | dnsdist — TLS termination for DoH :8443 (via Caddy's :443 `/dns-query` route — the profile URL is portless — and directly for explicit-`:8443` clients) and the DoT backend :8853, per-thread FFI Lua, native CDB lookups, rate limits, SafeSearch spoofing                                                 |
+| Resolver       | unbound — localhost-only, DNSSEC-validating recursive resolver                                                                                                                                                                                                                                              |
+| Edge           | Caddy — TLS termination for the web endpoint (:443: public page, profile downloads, ACME, HTTP/3) and the wildcard DoH route (`*.dns.nxd.fi` `/dns-query` GET/POST 64 KB → h2 `https://127.0.0.1:8443` with client SNI as `tls_server_name`), SNI-routed TCP pass-through for DoT, CSP/HSTS, PROXY protocol |
+| Lookup format  | cdb (constant database) — own TypeScript implementation                                                                                                                                                                                                                                                     |
+| OS / hardening | Debian 13, ufw rate limits + per-user egress allowlists, unprivileged service users, systemd sandboxing                                                                                                                                                                                                     |
+| Backups        | tar \| age (asymmetric encryption) to USB disk, verified by an automated restore test                                                                                                                                                                                                                       |
+| Deploy         | git is the source of truth; manifest-driven sync, atomic, rollback by commit                                                                                                                                                                                                                                |
 
 ## Engineering highlights
 

@@ -299,8 +299,9 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   // check-all.sh:79 — top process of the second snapshot
   const top = topProcess(await topText(ctx), selfPids) ?? 'n/a';
 
-  // check-extra.inc:1-4 — the DoH self-check through dnsdist's own TLS
-  // endpoint; the first profile's sni is the credential (the same
+  // check-extra.inc:1-4 — the DoH self-check through the client path
+  // (Caddy's :443 wildcard route → dnsdist); the first profile's sni
+  // is the credential (the same
   // ${DOTNAME:-test.$DOMAIN} fallback shape as the DoT probe below)
   const dohCode = await dohProbe({
     sni: profRows[0]?.sni || `test.${domain}`,

@@ -23,7 +23,7 @@ Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system s
 
 | Boundary | Mechanism / Rule | Enforcement Point |
 | --- | --- | --- |
-| **WAN Exposure** | Exposed: `TCP 80`, `443`, `8443`, `853` and `UDP 443` (Caddy, HTTP/3) and `UDP 51820` (WireGuard). `TCP 8443` is dnsdist's public DoH listener since roadmap 4f. | Gateway port forwarding + ufw (`ufw allow 443/udp`); UDP 443 has the same per-IP limits as TCP (`connlimit` 200, new flows via `--ctstate NEW` 120/min). |
+| **WAN Exposure** | Exposed: `TCP 80`, `443`, `8443`, `853` and `UDP 443` (Caddy, HTTP/3) and `UDP 51820` (WireGuard). `TCP 8443` is dnsdist's public DoH listener since roadmap 4f — the profile DoH URL is portless so profile clients arrive via Caddy `:443` `/dns-query`; `:8443` stays exposed for clients using an explicit port (production fix 2026-11-22). | Gateway port forwarding + ufw (`ufw allow 443/udp`); UDP 443 has the same per-IP limits as TCP (`connlimit` 200, new flows via `--ctstate NEW` 120/min). |
 | **Silent Dropping** | Invalid Caddy requests hit `abort` (zero headers/banners) — including the old `/dns-*` DoH URLs, which die at the catch-all since roadmap 4f. DoH/DoT credential misses get `REFUSED` inside dnsdist. WireGuard drops unauthenticated handshakes silently. | Caddy route match / dnsdist decision / kernel WireGuard module. |
 | **Admin Protection** | SSH (`TCP 22`) and unbound control bind only to LAN (`192.168.0.0/24`) and WireGuard (`10.233.34.0/24`). | `/etc/ufw/user.rules`. |
 | **dnsdist Sandboxing** | Runs as system user `_dnsdist`. Outbound network traffic is blocked via iptables `owner-match`. Leak attempts log `[DNSDIST-OUT]` to kernel. | `/etc/ufw/before.rules`. |
@@ -39,16 +39,16 @@ Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system s
 Traffic traverses three defensive tiers before reaching recursive backend services:
 
 ```
-Packet -> [Tier 1: ufw firewall] -> [Tier 2: Caddy timeouts (:443 web only)] -> [Tier 3: dnsdist token buckets]
+Packet -> [Tier 1: ufw firewall] -> [Tier 2: Caddy timeouts (:443 web + wildcard /dns-query)] -> [Tier 3: dnsdist token buckets]
 ```
 
-DoH bypasses Tier 2 since roadmap 4f — it terminates at dnsdist :8443 and gets dnsdist's session defaults instead of Caddy's HTTP timeouts; the Caddy-side DoH limits (GET/POST-only, 64 KB body cap) were not ported.
+DoH splits: the portless profile URL (`https://<sni>/dns-query`) lands on Caddy `:443` `/dns-query` — GET/POST-only, 64 KB body cap and the HTTP timeouts apply there — then h2 to dnsdist `:8443`; clients dialing an explicit `:8443` bypass Tier 2 entirely (dnsdist session defaults — the Caddy-side DoH limits never applied to that path).
 
 | Tier | Enforcer | Scope | Quotas & Limits | Violation Action |
 | --- | --- | --- | --- | --- |
 | **Tier 1** | `ufw` / iptables | Per client IP | Max 200 concurrent TCP connections (:80/:443/:853/:8443). Max 120 new conns/min (:443/:853/:8443). LAN whitelisted. | Connection drop. |
-| **Tier 2** | Caddy Engine | Per HTTP connection on :443 (web traffic — DoH no longer passes Caddy) | `read_header: 10s`, `read_body: 10s`, `write: 30s`, `idle: 2m`. | Connection drop. |
-| **Tier 3** | dnsdist Lua | Per IP (`_ip`) | `config.cdb` `ip` key, read once at config load (set with `rate-limit ip <qps>`; applies on dnsdist restart; 50 qps if unset; current value: `rate-limit`) pooled across all profiles from client IP. Capacity fills at QPS, burst up to $2 \times \text{QPS}$. | `DNSAction.Refused` + log to `/run/dnsdist/ratelimit.stats`. |
+| **Tier 2** | Caddy Engine | Per HTTP connection on :443 (web + `*.{$DOMAIN}` `/dns-query`; direct DoH `:8443` still bypasses) | `read_header: 10s`, `read_body: 10s`, `write: 30s`, `idle: 2m`. | Connection drop. |
+| **Tier 3** | dnsdist Lua | Per IP (`_ip`) | `config.cdb` `ip` key, read once at config load (set with `rate-limit ip <qps>`; applies on dnsdist restart; 50 qps if unset; current value: `rate-limit`) pooled across all profiles from client IP. DoH via Caddy `:443` arrives from `127.0.0.1` (the pre-4f `:8053` hop's shape — aggregation unchanged); direct `:8443` clients keep their real IP. Capacity fills at QPS, burst up to $2 \times \text{QPS}$. | `DNSAction.Refused` + log to `/run/dnsdist/ratelimit.stats`. |
 | | dnsdist Lua | Per User Profile | Default 50 qps (burst buffer up to 100 qps). | `DNSAction.Refused`. |
 | | dnsdist Lua | Per Account (`@<acct>`) | Default 150 qps pooled across all member user profiles. RULE: an account holding `nxd_public` needs no cap or one above the public cap. | `DNSAction.Refused`. |
 
@@ -77,7 +77,7 @@ All DoT hostnames (`<16-hex>.dns.nxd.fi`) — and since roadmap 4f the DoH endpo
 4. Caddy cleans up TXT record. Renewal triggers automatically 30 days prior to expiry.
 
 ### Synchronization to dnsdist
-- **Reason**: DoT TLS passes through Caddy raw on port 853 and is terminated directly by dnsdist on port 8853; DoH TLS also terminates at dnsdist since roadmap 4f (public `0.0.0.0:8443`, synced cert — no more Caddy hop).
+- **Reason**: DoT TLS passes through Caddy raw on port 853 and is terminated directly by dnsdist on port 8853; DoH TLS terminates at dnsdist on `0.0.0.0:8443` — reached via Caddy's `:443` `/dns-query` route for the portless profile URL (TLS terminated by Caddy, re-encrypted h2 with the client SNI as `tls_server_name`) and directly by explicit-`:8443` clients (production fix 2026-11-22).
 - **Sync Script**: [`commands/system/sync-dnsdist-cert.ts`](../../../commands/system/sync-dnsdist-cert.ts).
 - **Schedule**: Every Sunday at 04:00 via cron.
 - **Actions**: Copies certificates from `/var/lib/caddy/` to `/etc/dnsdist/tls/`, sets ownership `root:_dnsdist 640`, and restarts dnsdist.

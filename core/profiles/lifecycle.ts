@@ -18,7 +18,7 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { dohHttpStatus } from '../checks/probes.ts';
 import { statsDrop } from '../dnsdist/stats.ts';
-import { DOH_HTTPS_PORT, DOH_PATH, dohUrl } from '../pure/doh.ts';
+import { DOH_PATH, dohUrl } from '../pure/doh.ts';
 import { bashTestInt, validName, validUserId } from '../pure/validate.ts';
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
@@ -67,14 +67,14 @@ const curlCode = (err: NodeJS.ErrnoException): number => {
   return 1;
 };
 
-// add-profile.sh:69-70 — the DoH probe through dnsdist's own TLS
-// endpoint (127.0.0.1:8443 since roadmap 4f): TCP to loopback, SNI and
-// :authority for the profile's DoT name — the credential. dnsdist's
-// DoH is HTTP/2-only (nghttp2 since 2.1 — h1 gets 505), so this goes
-// through the shared node:http2 helper. Resolves the HTTP status;
-// rejects with a curl-mapped code on transport failure. The argv
-// embedded in the ExecError carries the secret SNI — callers inside
-// the restore region wrap it.
+// add-profile.sh:69-70 — the DoH probe through the public endpoint
+// (127.0.0.1:443 — Caddy's wildcard route proxies h2 to dnsdist): TCP
+// to loopback, SNI and :authority for the profile's DoT name — the
+// credential. dnsdist's DoH is HTTP/2-only (nghttp2 since 2.1 — h1
+// gets 505), so this goes through the shared node:http2 helper.
+// Resolves the HTTP status; rejects with a curl-mapped code on
+// transport failure. The argv embedded in the ExecError carries the
+// secret SNI — callers inside the restore region wrap it.
 const dohProbeHttps = async (sni: string): Promise<number> => {
   try {
     return await dohHttpStatus({
@@ -93,7 +93,7 @@ const dohProbeHttps = async (sni: string): Promise<number> => {
         '-w',
         '%{http_code}',
         '--resolve',
-        `${sni}:${DOH_HTTPS_PORT}:127.0.0.1`,
+        `${sni}:443:127.0.0.1`,
         `${dohUrl(sni)}?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE`,
       ],
       code: curlCode(err as NodeJS.ErrnoException),

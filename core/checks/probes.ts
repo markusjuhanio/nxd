@@ -15,7 +15,7 @@ import { gunzipSync } from 'node:zlib';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { DOH_HTTPS_PORT, DOH_PATH } from '../pure/doh.ts';
+import { DOH_PATH } from '../pure/doh.ts';
 import { awkNum, cmpStr } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { sedValues } from '../runtime/config.ts';
@@ -29,9 +29,9 @@ import { readIfExists } from '../runtime/fsx.ts';
 const DOH_QUERY = 'AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE';
 
 // Minimal https surface — tests inject a fake; the real one wraps
-// node:http2 like curl --http2 --resolve <sni>:8443:127.0.0.1 (TCP to
-// loopback, SNI and :authority for the profile's DoT name — the
-// credential since roadmap 4f moved DoH termination into dnsdist).
+// node:http2 like curl --http2 --resolve <sni>:443:127.0.0.1 (TCP to
+// loopback :443 — Caddy's DoH route, the path clients actually use —
+// SNI and :authority for the profile's DoT name, the credential).
 export interface DohRequest {
   (opts: {
     path: string;
@@ -42,20 +42,21 @@ export interface DohRequest {
 
 // dnsdist's DoH is HTTP/2-only — the nghttp2 backend answers HTTP/1.1
 // with 505 — so the probe negotiates h2 via ALPN on a TLS socket to
-// loopback while the profile's SNI stays the servername/authority
-// (the credential). timeoutMs <= 0 means no timer.
+// loopback :443 (Caddy's wildcard DoH route → dnsdist) while the
+// profile's SNI stays the servername/authority (the credential).
+// timeoutMs <= 0 means no timer.
 export const dohHttpStatus = (opts: {
   path: string;
   sni: string;
   timeoutMs: number;
 }): Promise<number> => {
   return new Promise((resolve, reject) => {
-    const client = http2Connect(`https://127.0.0.1:${DOH_HTTPS_PORT}`, {
+    const client = http2Connect('https://127.0.0.1:443', {
       createConnection: () => {
         const sock = tlsConnect({
           ALPNProtocols: ['h2'],
           host: '127.0.0.1',
-          port: DOH_HTTPS_PORT,
+          port: 443,
           servername: opts.sni,
         });
         sock.on('error', (err) => {

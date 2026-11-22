@@ -20,7 +20,7 @@ void test('show-profile', async () => {
     outText(out),
     [
       'name:      a1x_liisa/kids',
-      'DoH URL:   https://s2.example.com:8443/dns-query',
+      'DoH URL:   https://s2.example.com/dns-query',
       'DoT name:  s2.example.com',
       'profile:   https://example.com/d2/nxd_doh.mobileconfig',
     ].join('\n') + '\n',

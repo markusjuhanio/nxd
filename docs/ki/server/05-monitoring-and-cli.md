@@ -87,7 +87,7 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 | `inspect <user> [profile]` | Troubleshooting | Prints the user's `users.cdb` records — the per-profile data dnsdist will enforce (`core/checks/inspect.ts` + `core/cdb/decide.ts` `userRecordFor`): categories, own rules, account, user/account qps limits, debug expiry, stats flag; every profile of the user, or only the named one. A profile missing from the bundle shows `record · missing` — drift is data here, not an error. Never prints DoH paths or DoT names. |
 | `debug-user <user> [min\|off]`, `debug-log <user>` | Troubleshooting | User-started, time-limited query log (default 15, max 60 min): the `debug_expiries` table row (`data/debug.lua` deleted C2-2 — dnsdist reads the `dbg/<user>` key from `config.cdb` since C1); dnsdist `dbgWrite` writes `HH:MM:SS profile TYPE name result` (`ok`, `blocked`, `safesearch`, `refused (limit)`) to `/run/nxd-debug/<user>.log` (tmpfs, `_dnsdist` 0750), max 5000 lines, closes and deletes it on expiry; `off` deletes it at once. Refused for `nxd_public` (shared public profiles). Only exception to "query names are not stored". |
 | `set-stats <user> on\|off` | Privacy | Toggles stats-off on the user's profile rows (the `stats_off` store column since b2-3; `stats=false` was the `users.lua` field, deleted C2-2); `off` also removes the user's rows from past daily files. |
-| `live` | Real-Time Stream | Streaming multiplexer: live DNS queries, firewall packet drops, rate limit triggers, sudo invocations. Header buckets `DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT` — WEB = every Caddy access-log line (DoH left the log at roadmap 4f). |
+| `live` | Real-Time Stream | Streaming multiplexer: live DNS queries, firewall packet drops, rate limit triggers, sudo invocations. Header buckets `DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT` — WEB = every Caddy access-log line (DoH is not logged: direct `:8443` never reaches Caddy and the `*.{$DOMAIN}` site has no `log` block). |
 | `check-ports` | Firewall Drops | UFW-blocked connections in the check window (kernel `UFW BLOCK` journal lines, local subnets and expected ports filtered — the same list `check`/`details` read via `core/checks/ports.ts`). |
 
 ## 2. Alarm Flag Matrix (`check`)
@@ -95,7 +95,7 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 | Alarm Flag | Trigger Condition | Immediate Remediation Action |
 | --- | --- | --- |
 | `services` | Core service down (`caddy`, `dnsdist`, `unbound`). | `systemctl status <service>` and `journalctl -u <service> -n 50`. |
-| `doh-test` | Synthetic loopback DoH probe against dnsdist `127.0.0.1:8443` failed. CAVEAT: the probe checks HTTP status only — an unknown credential still returns HTTP 200 with a REFUSED DNS answer inside, so it proves transport+TLS, not credential resolution. | Check dnsdist's DoH listener and the synced cert (`systemctl status dnsdist`; `dot-cert` covers the cert window). |
+| `doh-test` | Synthetic loopback DoH probe through the client path — TLS to `127.0.0.1:443` (Caddy's `*.{$DOMAIN}` `/dns-query` route → dnsdist `:8443`) with the profile SNI as servername/`:authority` — failed. CAVEAT: the probe checks HTTP status only — an unknown credential still returns HTTP 200 with a REFUSED DNS answer inside, so it proves transport+TLS through both hops, not credential resolution. | Check Caddy and dnsdist (`systemctl status caddy dnsdist`; `dot-cert` covers the cert window). |
 | `dot-test` | Synthetic loopback DoT probe (:853) failed. | Check dnsdist TLS listener (`127.0.0.1:8853`) and cert read permissions. |
 | `adblock` | Test ad domain `doubleclick.net` failed to block. | `sudo lists-update` rebuilds the blocklist the bundle serves; `check` → `Bundle` shows whether dnsdist loaded it. |
 | `bundle` | dnsdist's loaded bundle version (`/run/dnsdist/bundle.version`) is missing or differs from the disk's `current` (stage C1). | `sudo bundle-build` if `current` is stale; otherwise `sudo systemctl restart dnsdist` then re-check — the maintenance sweep reloads within ~1 s of a publish. |
@@ -110,7 +110,7 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 | `dnsdist-out` | `_dnsdist` triggered ufw outbound network drop. | Inspect Lua scripts for malicious external network requests. |
 | `caddy-out` | `caddy` triggered ufw outbound network drop (egress allows TCP 443 only). | Inspect the blocked destination in the kernel log; widen the allowlist in `server/ufw/before.rules` only if it is a legit need. |
 | `profile-old` | Rendered `.mobileconfig` files in `/srv/profile` > 9 days old. | Re-render profiles: `sudo update-all-profiles`. |
-| `caddy-requests` | Excessive HTTP requests (> 500 in 24h — every access-log line is web traffic now; DoH left the log at roadmap 4f). | Check scanner probing via `details`; tune ufw rate limiting. |
+| `caddy-requests` | Excessive HTTP requests (> 500 in 24h — every access-log line is web traffic; DoH is not logged — direct `:8443` never reaches Caddy and the `*.{$DOMAIN}` site has no `log` block). | Check scanner probing via `details`; tune ufw rate limiting. |
 | `dropped` | Firewall dropped > 50 connections in the check window (`core/checks/ports.ts` line count). | Review the drops via `check-ports`, `live` or `details`. |
 | `listening` | Unexpected listening port (not in `EXPECTED` list in `core/checks/probes.ts`). | `sudo ss -tulnp` to identify the process; add to `EXPECTED` only if intended. |
 | `memory` / `swap` | Available RAM < 200 MB, or swap use > 100 MB. | `details` MACHINE → Top shows the largest memory users. |
@@ -123,8 +123,8 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 
 | Observable Symptom | Probable Failure Layer | Verification Command |
 | --- | --- | --- |
-| DoT, `.mobileconfig` downloads and the public page fail; DoH keeps working. | **Caddy** | `systemctl status caddy` |
-| DoH fails (connect/TLS/HTTP error) and/or DoT fails. | **dnsdist** (DoH :8443 + DoT :8853) | `systemctl status dnsdist`; from outside `nc -zvw3 dns.nxd.fi 8443` |
+| DoT, `.mobileconfig` downloads, the public page and profile DoH (`:443` `/dns-query` — the portless profile URL) fail; explicit-`:8443` DoH and LAN DNS keep working. | **Caddy** (the `:443` `/dns-query` route dies with it — `doh-test` fails too) | `systemctl status caddy` |
+| DoH fails (connect/TLS/HTTP error) and/or DoT fails. | **dnsdist** (DoH :8443 + DoT :8853 — profile DoH on `:443` reaches it through Caddy first) | `systemctl status dnsdist`; from outside `nc -zvw3 dns.nxd.fi 8443` |
 | DNS queries time out; LAN clients completely down. | **dnsdist** (owns :53 for LAN/VPN/loopback since C1) | `systemctl status dnsdist` |
 | Cached records resolve; all new uncached queries return `SERVFAIL`. | **unbound** | `systemctl status unbound` |
 | External DoH/DoT fails; local LAN DNS works normally. | **DynHost WAN IP** | Inspect `/var/log/ovh-dyn.log` & check `check`. |

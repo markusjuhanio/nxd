@@ -9,9 +9,9 @@ Tilannekuva saadaan neljällä näkymällä. Ne vain lukevat olemassa olevia lok
 | Näkymä | Mitä näyttää |
 |---|---|
 | `check` | yhteenveto: palvelut, koneen omat DoH-, DoT- ja DNS-testikyselyt, esto, tämän päivän kyselyt ja estoprosentti (dnsdistin päivätilastoista), varmenteet, varmuuskopiot, estolistojen ikä (`Lists`), Caddyn päivitykset (`Updates`), DNSSEC-testi, tiedostomuutokset, rajaylitykset, kone (muisti ja swap, levy, lämpö, SSD, CPU). Otsikkorivi näyttää verkon (network) ja koneen (machine) tilan erikseen: kaikki kunnossa = `network OK · machine OK`, muuten `network CHECK <syy> · machine CHECK <syy>` |
-| `details` | samat tarkemmin: DoT-yhteydet, VPN (viimeisin kättely), web-liikenne (Caddyn pääsyloki: `WEB`-rivi, yleisimmät polut ja IP:t, HTTP-koodit; koodi 0 = katkaistu ennen pyyntöä, tyypillistä skannereille — DoH ei enää näy tässä), turvallisuus yhdellä rivillä (rajaylitykset, pudotetut paketit, tiedostovalvonta), ylläpito (varmuuskopiot, varmenteiden voimassaolo), kone (suurimmat muistinkäyttäjät, CPU-, muisti- ja IO-paine, SSD:n kuluminen ja virheet, suurimmat kansiot, lämpö ja kuristus) |
+| `details` | samat tarkemmin: DoT-yhteydet, VPN (viimeisin kättely), web-liikenne (Caddyn pääsyloki: `WEB`-rivi, yleisimmät polut ja IP:t, HTTP-koodit; koodi 0 = katkaistu ennen pyyntöä, tyypillistä skannereille — DoH ei näy tässä: suora :8443 ei kulje Caddyn läpi ja wildcard-sivusto ei logita), turvallisuus yhdellä rivillä (rajaylitykset, pudotetut paketit, tiedostovalvonta), ylläpito (varmuuskopiot, varmenteiden voimassaolo), kone (suurimmat muistinkäyttäjät, CPU-, muisti- ja IO-paine, SSD:n kuluminen ja virheet, suurimmat kansiot, lämpö ja kuristus) |
 | `usage [päiviä]` | kyselyt ja estoprosentti accounteittain ja niiden profiileittain päiväsummista (oletus tänään; `usage 7` = 7 viimeistä päivää; jos tilastot alkavat myöhemmin, otsikossa lukee `(data from <päivä>)`, ilman tilastoja `(no data)`). `TOTAL` = koko palvelu, myös käyttäjät, joilla tilastot ovat pois, ja poistetut profiilit. Kotiverkon ja VPN:n laitteet lasketaan `BINDS`-sidonnaisten profiilien lukuihin (`u/nxd_markus/default`; TV `u/nxd_tv/default`) |
-| `live` | reaaliaikainen virta: WEB (Caddyn pääsylokin kaikki rivit — DoH ei enää näy), DoT-yhteydet, VPN-kättelyt, palomuurin pudotukset (FW), rajaylitykset (LIMIT), SSH, sudo, tiedostomuutokset (FILE) ja dnsdistin sekä caddyn estetyt yhteydet ulos (OUT) |
+| `live` | reaaliaikainen virta: WEB (Caddyn pääsylokin kaikki rivit — DoH ei näy: suora :8443 ei kulje Caddyn läpi ja wildcard-sivusto ei logita), DoT-yhteydet, VPN-kättelyt, palomuurin pudotukset (FW), rajaylitykset (LIMIT), SSH, sudo, tiedostomuutokset (FILE) ja dnsdistin sekä caddyn estetyt yhteydet ulos (OUT) |
 
 IP-osoitteiden perässä on tunniste käänteisestä DNS-hausta (`home`, operaattori tai palvelu; apukoodi `core/checks/iptag.ts`). Koneen omalla näytöllä `live` ajetaan tmuxissa, jotta historiaa voi vierittää (`PageUp`); SSH-yhteydellä tmuxia ei tarvita.
 
@@ -88,7 +88,7 @@ Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuu
 | `listening` | odottamaton portti auki |
 | `memory`, `disk`, `temp`, `load`, `ssd, cpu-wait, swap` | alle 200 MB muistia, alle 3 GB levyä, yli 80 °C, kuorma ≥ 1, SSD:n kunto (elinikä tai SMART-virheet), CPU odottaa yli 10 % (5 min), swapia yli 100 MB |
 
-`doh-test` varmistaa vain, että DoH-vastaus (HTTP 200) saadaan dnsdistiltä (`127.0.0.1:8443`): virheellinen SNI-tunniste voi silti tuottaa HTTP 200 -vastauksen, jonka sisällä on DNS `REFUSED`. Testi todistaa siis kuljetuksen ja TLS:n, ei tunnisteen kelpoisuutta.
+`doh-test` varmistaa vain, että DoH-vastaus (HTTP 200) saadaan dnsdistiltä Caddyn `:443` `/dns-query` -reitin kautta (`https://127.0.0.1:443`, SNI = profiilin tunniste): virheellinen SNI-tunniste voi silti tuottaa HTTP 200 -vastauksen, jonka sisällä on DNS `REFUSED`. Testi todistaa siis kuljetuksen ja TLS:n molemmissa hypyissä, ei tunnisteen kelpoisuutta.
 
 ## Kun jokin osa kaatuu
 
@@ -96,7 +96,7 @@ Salattua DNS:ää käyttävä laite ei yleensä vaihda toiseen DNS:ään, joten 
 
 | Rikki | Oire | Tarkistus |
 |---|---|---|
-| Caddy | DoT, julkinen sivu ja profiilien lataus katkeavat; DoH ja kotiverkon DNS toimivat (dnsdist :8443 ja :53). | `systemctl status caddy` |
+| Caddy | DoT, julkinen sivu, profiilien lataus ja profiilien DoH (`:443` `/dns-query`) katkeavat; vain eksplisiittisen `:8443`-portin DoH ja kotiverkon DNS toimivat (dnsdist). | `systemctl status caddy` |
 | dnsdist | kaikki DNS lakkaa (DoH-yhteys ei yhdistä, DoT ei yhdistä, kotiverkon ja VPN:n :53 ei vastaa). Julkinen sivu (jos päällä) toimii. | `systemctl status dnsdist` |
 | unbound | uudet sallitut kyselyt saavat SERVFAIL (dnsdistillä ei ole vastausvälimuistia); estetut nimet vastataan edelleen. | `systemctl status unbound` |
 | julkinen IP vaihtunut | ulkoa ei yhteyttä, kotiverkossa toimii | `check` (ovh-dyn) |
@@ -112,12 +112,12 @@ Hyödyllisiä tarkistuksia:
 
 - **DNSSEC:** `dig sigok.verteiltesysteme.net @127.0.0.1 -p 5335 +dnssec` → `NOERROR` ja lippu `ad`; `dig dnssec-failed.org @127.0.0.1 -p 5335` → `SERVFAIL`.
 
-- **PROXY v2** koskee vain DoT-välitystä (Caddy :853 → dnsdist :8853): Caddyn `proxy_protocol v2` ja dnsdistin `proxyProtocolOutsideTLS` pitää olla päällä tai pois päältä yhdessä — ristiriita katkaisee DoT-liikenteen. DoH:ssä (:8443) ja :53:ssa PROXYä ei ole lainkaan.
+- **PROXY v2** koskee vain DoT-välitystä (Caddy :853 → dnsdist :8853): Caddyn `proxy_protocol v2` ja dnsdistin `proxyProtocolOutsideTLS` pitää olla päällä tai pois päältä yhdessä — ristiriita katkaisee DoT-liikenteen. DoH:ssä (sekä `:443` `/dns-query` -välityksessä että suoralla `:8443`:lla) ja :53:ssa PROXYä ei ole lainkaan.
 
 - **dnsdist ei käynnisty (Permission denied):** `/var/lib/nxd/bundle`-kansion ja CDB-tiedostojen pitää olla luettavissa käyttäjälle `_dnsdist`, ja yläkansio `/var/lib/nxd` on oltava läpäistävissä hänelle (711); `run`-kansio `/run/dnsdist` kuuluu ryhmälle `_dnsdist` (tmpfiles.conf luo sen).
 
 - **Lokit:** `journalctl -u dnsdist -n 50`, `/var/log/caddy/access.log`, `/var/log/ovh-dyn.log`.
 
-- **DoH ulkoa:** selain- tai sovelluskäyttäjä ei saa yhteyttä, mutta kotiverkosta DoH toimii → tarkista reitittimen TCP 8443 -porttiohjaus (omistajan askel, ei minin ufw) ja operaattorin palomuuri.
+- **DoH ulkoa:** selain- tai sovelluskäyttäjä ei saa yhteyttä, mutta kotiverkosta DoH toimii → tarkista reitittimen TCP 8443- ja 443-porttiohjaukset (profiiliasiakkaat yhdistävät DoH:hen `:443`-porttiin — osoite on portiton — ja vain eksplisiittisen portin käyttäjät `:8443`-porttiin; omistajan askel, ei minin ufw) ja operaattorin palomuuri.
 
 - **Välimuisti:** muutos ei aina näy heti, koska laite ja unbound muistavat vastaukset TTL:n ajan (ks. `06-technologies.md` → Välimuistit).

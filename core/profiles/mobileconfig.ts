@@ -44,7 +44,7 @@ export const profileTitle = (
 };
 
 // update-profile.sh:46-70 — the heredoc, byte-identical. ServerURL is
-// the full DoH URL (https://<sni>:8443/dns-query since roadmap 4f —
+// the full DoH URL (https://<sni>/dns-query since roadmap 4f —
 // the SNI is the credential). kids leaves the $FAILOVER line blank
 // (:41,54).
 export const renderMobileconfig = (o: {

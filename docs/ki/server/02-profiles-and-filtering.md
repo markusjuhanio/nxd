@@ -51,7 +51,7 @@ Storage note (roadmap item 2, 2026-11): the business data lives in the root-only
 
 | Artifact | Syntax / Format | Scope / Function |
 | --- | --- | --- |
-| **DoH URL** | `https://<16 hex>.dns.nxd.fi:8443/dns-query` | DoH endpoint for iOS, browsers, desktop — the SNI name doubles as the credential (roadmap 4f; the shape is defined once in `core/pure/doh.ts`). |
+| **DoH URL** | `https://<16 hex>.dns.nxd.fi/dns-query` | DoH endpoint for iOS, browsers, desktop — the SNI name doubles as the credential (roadmap 4f; the shape is defined once in `core/pure/doh.ts`). Portless → every client dials `:443`; Caddy's wildcard `/dns-query` route proxies h2 to dnsdist `:8443` (`KI-SERVER-01` §3.1). dnsdist `:8443` stays public for clients using an explicit port (incl. profiles issued before the URL went portless). |
 | **DoT Hostname** | `<16 hex>.dns.nxd.fi` | FQDN for Android "Private DNS" — the same SNI is the DoH credential. |
 | **Mobileconfig URL** | `/p-<16 hex>/nxd_doh.mobileconfig` | Download URL for iOS mobile config profile (still served by Caddy on :443). |
 | **`u/` alias** | `u/<user>/<profile>` | users.cdb lookup key for the plain-DNS binds (stage C1) — `dnsdist.conf` `BINDS` maps a source range to the alias. |

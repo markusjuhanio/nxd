@@ -1,3 +1,38 @@
+## [2026-11-22 15:15] [nxd] [main] roadmap 4f production fix — Apple DoH ignores :8443, Caddy :443 route restored
+
+**Objective & Rationale**: Production incident after the roadmap 4f deploy — iPhone/macOS profiles broke DNS: Apple clients (iOS DNSSettings profiles, macOS `.mobileconfig`) ignore the port in the DoH ServerURL and always connect to `:443`, so the dnsdist-only `:8443` listener was unreachable for them. Fix: Caddy's `*.{$DOMAIN}` site routes `/dns-query` (GET/POST, 64 KB body cap) via h2 to dnsdist `:8443` with the client SNI as `tls_server_name`; dnsdist stays the DNS decision engine on both paths.
+
+**Implementation Plan Summary**:
+- Deployed commits `9a17df8` (move DoH termination to dnsdist) + `336d86a` (fix DoH probes for http2-only dnsdist).
+- `server/caddy/Caddyfile` `*.{$DOMAIN}` block: `@doh path /dns-query` → method guard GET/POST + `request_body max_size 64KB` → `reverse_proxy https://127.0.0.1:8443` with `transport http { versions 2; tls_server_name {http.request.tls.server_name}; keepalive off }` (`keepalive off` = fresh upstream TLS dial per request — a pooled h2 conn would pin the first client's dial-time SNI as the credential); every other wildcard path aborts; the wildcard site has no `log` block, so DoH on `:443` stays out of access.log.
+- Direct `:8443` unchanged: dnsdist `addDOHLocal` on `0.0.0.0:8443`, h2-only, real client IP.
+
+**Walkthrough Summary**:
+- iPhone/macOS DoH dead after the 4f deploy while direct-`:8443` clients and DoT kept working → traced to Apple ignoring the ServerURL port (verified on iOS+macOS).
+- Owner restored the Caddy `:443` hop for `/dns-query` only; the `tls_server_name` passthrough keeps the SNI credential model; proxied traffic arrives at dnsdist from `127.0.0.1` like the pre-4f `:8053` hop, so per-IP DoH rate-limit aggregation is unchanged.
+- Same-day follow-up (owner-side, uncommitted at doc time): `core/pure/doh.ts` `dohUrl(sni)` now returns the portless `https://<sni>/dns-query` (`DOH_HTTPS_PORT` deleted) — every generated profile dials `:443`, making the Caddy route the canonical client path; dnsdist `0.0.0.0:8443` stays public for explicit-port clients (incl. already-issued profiles); `dohProbe`/the add-profile probe retarget `127.0.0.1:443` (client path through both hops).
+
+**Evidence**:
+- Verified: `server/caddy/Caddyfile` wildcard block (route, method guard, body cap, h2 transport, `tls_server_name`, `keepalive off`) and `server/dnsdist/dnsdist.conf` (`doh="0.0.0.0:8443"`, `addDOHLocal`, `enableProxyProtocol=false`) — file reads this session.
+- Verified: commits `9a17df8`, `336d86a` in `git log`.
+
+**Execution Rules**: none — docs-only update describing the already-deployed fix; `server/caddy/Caddyfile`'s uncommitted route change is the owner's and stays untouched.
+
+**Current Status / TODOs**:
+- [x] Caddyfile fix live on mini (owner-side)
+- [x] Docs updated to the dual-path architecture: KI-01/02/03/05, server+core KIs, conventions, README, owner manuals (01/02/03/06), decision-record addendum, roadmap 4f done-marker, this entry
+- [x] Same-day follow-up documented: portless profile URL `https://<sni>/dns-query` is canonical (`:443` via Caddy); `:8443` kept for explicit-port clients
+
+**Blockers**: none
+
+**Files Modified**: `docs/ki/server/01-architecture-and-flow.md`, `docs/ki/server/02-profiles-and-filtering.md`, `docs/ki/server/03-security-and-networking.md`, `docs/ki/server/05-monitoring-and-cli.md`, `docs/ki/server/README.md`, `docs/ki/core/01-shared-core.md`, `docs/ki/core/README.md`, `docs/ki/conventions.md`, `README.md`, `docs/manual/01-manual.md`, `docs/manual/02-reference.md`, `docs/manual/03-troubleshooting.md`, `docs/manual/06-technologies.md`, `docs/plans/decisions/2026-11-20-target-architecture.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
+**Plan**: N/A (incident fix, already deployed)
+**Git Context**: `main`; `server/caddy/Caddyfile` carries the owner's uncommitted route change this entry documents
+**Verification Status**: docs-only; every claim checked against `server/caddy/Caddyfile` and `server/dnsdist/dnsdist.conf` reads this session
+**Pushed**: With this commit
+**Deployed**: N/A (server config already live)
+**Status**: Done
+
 ## [2026-11-22 14:26] [nxd] [main] remove service own-domain level — plan ready
 
 **Objective & Rationale**: Owner wants custom domain rules to stop auto-applying to every user — the `service` level of `own_domains` (14 rules imported from the old Pi-hole admin panel, hitting every profile) is removed totally; account/user/profile rules stay for manual adds.

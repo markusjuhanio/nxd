@@ -25,7 +25,7 @@ Multi-tenant encrypted DNS service (DoH/DoT + plain LAN/VPN DNS) on Debian 13 (`
 
 | KI ID | File | Core Scope |
 | --- | --- | --- |
-| `KI-SERVER-01` | [`01-architecture-and-flow.md`](01-architecture-and-flow.md) | Query pipeline, Caddy edge (web + DoT SNI routing), dnsdist filter/router + DoH/DoT TLS on the CDB bundle, unbound root resolver, port map. |
+| `KI-SERVER-01` | [`01-architecture-and-flow.md`](01-architecture-and-flow.md) | Query pipeline, Caddy edge (web + DoT SNI routing + wildcard `:443` DoH route), dnsdist filter/router + DoH/DoT TLS on the CDB bundle, unbound root resolver, port map. |
 | `KI-SERVER-02` | [`02-profiles-and-filtering.md`](02-profiles-and-filtering.md) | Entity model (`Account` -> `User` -> `Profile`), profile numbering, blocklist categories, `BINDS` plain-DNS binds, SafeSearch spoofing. |
 | `KI-SERVER-03` | [`03-security-and-networking.md`](03-security-and-networking.md) | ufw rate limits, process sandboxing (`_dnsdist`), Let's Encrypt DNS-01, DynHost DDNS, CSP. |
 | `KI-SERVER-04` | [`04-operations-and-deploy.md`](04-operations-and-deploy.md) | Git declarative deploy (`deploy.ts`; `deploy.sh` exists only inside pre-S11 commits for rollback), schedules, retention, asymmetric `age` backup, DR. |
@@ -50,9 +50,9 @@ Rules that forbid or limit an action, gathered here because the index is read on
 ## Topology & Traffic Routing
 
 ```
-[DoH: :8443 <sni>.dns /dns-query] ------------------------------------------> [dnsdist :8443 TLS term]
+[DoH: :443 *.dns /dns-query (profile URL, portless) via Caddy h2, or :8443 <sni>.dns direct] --> [dnsdist :8443 TLS term]
 [DoT: :853 <sni>.dns] ---------> [Caddy :853 layer4 SNI] --(TCP+PROXY v2)---> [dnsdist :8853 TLS term]
-[Web: :443] -----------------> [Caddy :443]   (public page, profiles, ACME, h3 — no DNS)
+[Web: :443] -----------------> [Caddy :443]   (public page, profiles, ACME, h3; *.dns /dns-query -> dnsdist :8443)
 [LAN: 192.168.0.0/24 -> :53] -----------------------------------------------------------> [dnsdist :53]
 [VPN: 10.233.34.0/24  -> :53] [loopback :53] ------------------------------------------------>        |
            [SNI/BINDS -> users.cdb | Rate Limits | decide port (own>categories) |
@@ -70,6 +70,6 @@ Rules that forbid or limit an action, gathered here because the index is read on
 
 | Component | Inbound Interface | Protocol / Format | Upstream Forward Target | Security / Isolation Boundary |
 | --- | --- | --- | --- | --- |
-| **Caddy** | `0.0.0.0:443`, `0.0.0.0:853` | HTTPS (web: page, profile downloads, ACME, h3), TLS SNI (DoT) | `127.0.0.1:8853` (DoT TCP); `:443` serves locally (no upstream) | Root / drop invalid (`abort`), PROXY v2, admin API unix socket only (`/run/caddy/admin.sock`), profile download `Cache-Control: no-store`, outbound TCP 443 only (ufw owner-match) |
+| **Caddy** | `0.0.0.0:443`, `0.0.0.0:853` | HTTPS (web: page, profile downloads, ACME, h3; `*.{$DOMAIN}` `/dns-query` DoH GET/POST 64 KB → h2 `https://127.0.0.1:8443` with client SNI as `tls_server_name` — the portless profile URL lands here), TLS SNI (DoT) | `127.0.0.1:8853` (DoT TCP), `https://127.0.0.1:8443` (DoH h2) | Root / drop invalid (`abort`), PROXY v2, admin API unix socket only (`/run/caddy/admin.sock`), profile download `Cache-Control: no-store`, outbound TCP 443 only (ufw owner-match) |
 | **dnsdist** | `0.0.0.0:8443`, `127.0.0.1:8853`, `127.0.0.1:53`, `192.168.0.99:53`, `10.233.34.1:53` | DoH TLS, DoT TLS + PROXY v2, plain DNS | `127.0.0.1:5335` (unbound) | `_dnsdist` user, outbound net blocked, CDB bundle (`/var/lib/nxd/bundle/current/`) |
 | **unbound** | `127.0.0.1:5335` | Standard DNS | Authoritative DNS hierarchy | Localhost-only, strict DNSSEC, QNAME min, local-names (`mini`, `pi.hole`, `*.lan`, PTR) |
