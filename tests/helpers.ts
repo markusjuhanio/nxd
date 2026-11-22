@@ -544,6 +544,7 @@ export interface CtxFiles {
   caddyOvhEnv?: string;
   checkReset?: string;
   configEnv?: string;
+  dnsdistDoh?: string;
   ovhDynhostEnv?: string;
   ratelimitStats?: string;
   safesearchLua?: string;
@@ -583,6 +584,7 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     deployStateDir: join(dir, 'deploy-state'),
     dnsdistBundleVersion: join(dir, 'bundle.version'),
     dnsdistConf: join(dir, 'dnsdist.conf'),
+    dnsdistDoh: join(dir, 'doh'),
     dnsdistTlsDir: join(dir, 'dnsdist-tls'),
     dnsdistUpstream: join(dir, 'upstream'),
     fileCheckPaths: [join(dir, 'fc')],
@@ -619,6 +621,7 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
   write(paths.caddyOvhEnv, files.caddyOvhEnv);
   write(paths.checkReset, files.checkReset);
   write(paths.configEnv, files.configEnv);
+  write(paths.dnsdistDoh, files.dnsdistDoh);
   write(paths.ovhDynhostEnv, files.ovhDynhostEnv);
   write(paths.ratelimitStats, files.ratelimitStats);
   write(paths.safesearchLua, files.safesearchLua);

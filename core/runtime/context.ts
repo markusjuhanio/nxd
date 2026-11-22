@@ -31,6 +31,9 @@ export interface ServerContext {
   // loaded (check's Bundle row compares it with currentBundleVersion)
   dnsdistBundleVersion: string;
   dnsdistConf: string;
+  // dnsdist's DoH usage dump (`last=` + per-minute req buckets),
+  // maintenance()-written like bundle.version/upstream — check's USAGE row
+  dnsdistDoh: string;
   dnsdistTlsDir: string;
   dnsdistUpstream: string;
   // test hooks for the lifecycle commands' injected deps (production
@@ -93,6 +96,7 @@ export const serverContext: ServerContext = {
   deployStateDir: '/var/lib/nxd-deploy',
   dnsdistBundleVersion: '/run/dnsdist/bundle.version',
   dnsdistConf: '/etc/dnsdist/dnsdist.conf',
+  dnsdistDoh: '/run/dnsdist/doh',
   dnsdistTlsDir: '/etc/dnsdist/tls',
   dnsdistUpstream: '/run/dnsdist/upstream',
   // file-check.sh:4 FC_PATHS default — env overrides are not ported (the

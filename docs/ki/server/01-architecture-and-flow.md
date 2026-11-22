@@ -48,7 +48,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 ### 3.1. Caddy (Edge Reverse Proxy & Layer4 Router)
 - **Binary**: Compiled via `xcaddy` with `ovh` (DNS-01 ACME) and `layer4` (TCP routing) plugins. On `apt-mark hold`. Maintenance: [`commands/system/update-caddy.ts`](../../../commands/system/update-caddy.ts).
 - **Admin API**: Unix socket only at `/run/caddy/admin.sock` (created by `caddy.service.d/admin.conf` with mode 0700). TCP port 2019 disabled; not in expected listeners.
-- **Egress**: Runs as the `caddy` user; ufw `owner-match` allows outbound TCP 443 only (ACME + OVH DNS-01 API) — other attempts log `[CADDY-OUT]` and are rejected.
+- **Egress**: Runs as the `caddy` user; ufw `owner-match` allows outbound TCP 443 (ACME + OVH DNS-01 API) and TCP 80 (OCSP staple fetches — Let's Encrypt responders are HTTP-only); replies on service ports are accepted before the owner-match blocks, so `[CADDY-OUT]` now marks a genuine new egress attempt — reply/hairpin keepalive packets no longer log.
 - **Port 443 (web + wildcard DoH — the profile URL is portless, so all DoH clients land here; production fix 2026-11-22)**:
   - Serves iOS profiles directly matching `^/p-[0-9a-f]+/nxd_doh\.mobileconfig$` from `/srv/profile` (`Content-Type: application/x-apple-aspen-config`, `Cache-Control: no-store`).
   - Public page (only while `public-page on`, `server/caddy/public-root.caddy`): `/`, `/fonts/*` from `/srv/public-root`; `/stats.json` from `/run/nxd-public` (`Cache-Control: no-store`) when the file exists.
@@ -75,7 +75,7 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
   6. `nxds` → `config.cdb` `safe/<target>` lookup → spoofed addresses (`DNSAction.Spoof`; a missing key forwards like the old `safe[target]` miss).
   7. Shared-Lua step: user + account token-bucket limits (record's `u/p` key and `@<acct>`), then allow / spoof-block (`0.0.0.0` A / `::` AAAA / NODATA other) — unknown token or limit → `Refused`.
 - **Response path**: `LuaResponseAction` counts forwarded answers and uncloaks CNAME targets the same decision would block, rewriting the whole answer Pi-hole-NULL style (`forgeBlock`).
-- **Maintenance()**: bundle watch + daily stats write (keep set = `config.cdb` `statkeys`) + `ratelimit.stats` (10 s) + the debug-file sweep (`dbg/<user>` expiries; `dbgSeen` covers stats-off users between restarts) + a `getServers()` state dump as `name=up|down` lines to `/run/dnsdist/upstream` (tmpfs; tmp+`os.rename` write on change only) for `check`'s `Resolver` row.
+- **Maintenance()**: bundle watch + daily stats write (keep set = `config.cdb` `statkeys`) + `ratelimit.stats` (10 s) + the debug-file sweep (`dbg/<user>` expiries; `dbgSeen` covers stats-off users between restarts) + a `getServers()` state dump as `name=up|down` lines to `/run/dnsdist/upstream` (tmpfs; tmp+`os.rename` write on change only) for `check`'s `Resolver` row + the DoH usage dump (`last=` + `<minute-epoch>=<count>` buckets, pruned to 1440 min, tmp+`os.rename`) to `/run/dnsdist/doh` for `check`'s `DoH` row.
 - **CDB test instance**: `server/dnsdist/test-cdb.conf` is a standalone loopback-only config (`127.0.0.1:39553`, run manually with `--supervised`, never deployed to `/etc/dnsdist`) that proves the `newCDBKVStore` behaviours the generator relies on — suffix first-match, explicit `reload()` of an older-mtime file, and bad-file handling. Its fixtures come from `commands/system/cdb-fixture.ts`.
 
 ### 3.3. Pi-hole FTL (removed at C2-3)

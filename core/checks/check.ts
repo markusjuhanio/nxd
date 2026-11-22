@@ -88,6 +88,7 @@ export interface CheckData {
   counts: { accounts: number; profiles: number; users: number };
   disk: { availGb: number; size: number; used: number };
   dns: DnsProbes;
+  doh: { lastTs: number | null; reqs: number };
   dohCode: string;
   dot: { conns: number; ips: number; open: number };
   dotOk: boolean;
@@ -486,6 +487,27 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     }
   }
 
+  // the DoH USAGE row's data: dnsdist's maintenance() dumps per-minute
+  // query buckets + the last hit (`last=` then one
+  // <minute-epoch>=<count> line each). A bucket counts when its minute
+  // overlaps the window start; a missing file reads as 0/never.
+  const dohText = readIfExists(ctx.dnsdistDoh) ?? '';
+  const dohFloor = Math.floor(since.sinceSec / 60) * 60;
+  let dohLastTs: number | null = null;
+  let dohReqs = 0;
+  for (const line of dohText.split('\n')) {
+    const t = line.trim();
+    if (t.startsWith('last=')) {
+      const v = awkNum(t.slice(5));
+      dohLastTs = v === 0 ? null : v;
+      continue;
+    }
+    const m = /^(\d+)=(\d+)$/.exec(t);
+    if (m !== null && Number(m[1]) >= dohFloor) {
+      dohReqs += Number(m[2]);
+    }
+  }
+
   // check-all.sh:116-118 — today's dnsdist totals
   const todayFiles = statsDayFiles(ctx, 1, nowMs);
   const todayFile = todayFiles.length === 0 ? undefined : todayFiles[0];
@@ -519,6 +541,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     counts: { accounts, profiles, users },
     disk: { availGb, size: dfs.size, used: dfs.used },
     dns,
+    doh: { lastTs: dohLastTs, reqs: dohReqs },
     dohCode,
     dot: { conns: dotConns, ips: dotIps, open: dotOpenN },
     dotOk,

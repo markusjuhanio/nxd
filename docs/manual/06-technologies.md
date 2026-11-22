@@ -421,7 +421,7 @@ Palvelussa käytetään kolmea tarkempaa sääntötyyppiä:
 
 - **Tahtiraja:** yhdeltä lähde-IP:ltä enintään 120 uutta yhteyttä minuutissa. Tavallinen laite pitää muutaman yhteyden auki, joten raja koskee lähinnä skannereita.
 
-- **Omistajasääntö (owner-match):** lähtevä liikenne rajataan prosessin käyttäjän mukaan. `_dnsdist` saa puhua vain koneen sisällä; jos dnsdist yrittäisi yhteyttä ulos (esim. murron jälkeen), yritys pudotetaan ja kirjataan merkinnällä `[DNSDIST-OUT]`. `caddy` saa ulospäin vain TCP 443:n (ACME ja OVH DNS-01); muut yritykset pudotetaan ja kirjataan `[CADDY-OUT]`-merkinnällä.
+- **Omistajasääntö (owner-match):** lähtevä liikenne rajataan prosessin käyttäjän mukaan. `_dnsdist` saa puhua vain koneen sisällä; jos dnsdist yrittäisi yhteyttä ulos (esim. murron jälkeen), yritys pudotetaan ja kirjataan merkinnällä `[DNSDIST-OUT]`. `caddy` saa ulospäin TCP 443:n ja TCP 80:n (ACME, OVH DNS-01 ja OCSP-kyselyt); palveluporttien vastauspaketit hyväksytään, joten `[CADDY-OUT]`-merkintä tarkoittaa nyt aitoa uutta ulospäin yritystä.
 
 Pudotetut paketit kirjataan journaldiin, ja `details` sekä `live` näyttävät ne. Rivit `[UFW AUDIT]` ja `[UFW ALLOW]` ovat tavallisia lokimerkintöjä sallitusta liikenteestä, eivät virheitä.
 

@@ -370,7 +370,7 @@ Esimerkki: käyttäjän raja on 40 ja accountin 60. Kumpikin käyttäjän kahdes
 
 ### Yhteysrajat (ufw)
 
-Yhdeltä IP:ltä enintään 200 rinnakkaista yhteyttä portteihin 80, 443, 853 ja 8443 ja enintään 120 uutta yhteyttä minuutissa portteihin 443, 853 ja 8443. HTTP/3:lle (UDP 443) samat rajat: yhteysseuranta käsittelee jokaista QUIC-yhteyttä omana yhteytenään, ja uusi yhteys tunnistetaan tilasta `NEW` (TCP:ssä `--syn`). Kotiverkko on poikkeus. Lähtevää liikennettä rajoittavat owner-match-säännöt: `_dnsdist` ei saa yhteyksiä koneen ulkopuolelle — ainoa sallittu kohde on vararesolveri DNS4EU `86.54.11.1` (UDP ja TCP 53) —, `caddy` vain TCP 443:een (ACME ja OVH DNS-01); estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä. Säännöt ovat tiedostoissa `/etc/ufw/before.rules` ja `before6.rules`; portin sallinta on ufw-sääntö (`sudo ufw allow 443/udp`).
+Yhdeltä IP:ltä enintään 200 rinnakkaista yhteyttä portteihin 80, 443, 853 ja 8443 ja enintään 120 uutta yhteyttä minuutissa portteihin 443, 853 ja 8443. HTTP/3:lle (UDP 443) samat rajat: yhteysseuranta käsittelee jokaista QUIC-yhteyttä omana yhteytenään, ja uusi yhteys tunnistetaan tilasta `NEW` (TCP:ssä `--syn`). Kotiverkko on poikkeus. Lähtevää liikennettä rajoittavat owner-match-säännöt: `_dnsdist` ei saa yhteyksiä koneen ulkopuolelle — ainoa sallittu kohde on vararesolveri DNS4EU `86.54.11.1` (UDP ja TCP 53) —, `caddy` TCP 443:een ja TCP 80:een (ACME, OVH DNS-01 ja OCSP-kyselyt — Let's Encryptin OCSP-vastineet ovat vain HTTP). Palveluporttien vastauspaketit (TCP 53, 80, 443, 853, 8443 ja UDP 53, 443) hyväksytään, joten vastaus- ja keepalive-kohina ei enää kirjautu; `[CADDY-OUT]` tarkoittaa nyt aitoa uutta ulospäin yritystä. Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä. Säännöt ovat tiedostoissa `/etc/ufw/before.rules` ja `before6.rules`; portin sallinta on ufw-sääntö (`sudo ufw allow 443/udp`).
 
 ### Aikarajat (Caddy, :443)
 
@@ -432,7 +432,7 @@ Palvelu on rakennettu niin, ettei yksi pettävä kohta avaa kaikkea.
 
 - **Hallinta erillään.** SSH toimii vain kotiverkosta ja VPN:stä. SSH vain avaimella, root-kirjautuminen kielletty (`/etc/ssh/sshd_config.d/00-hardening.conf`). Rootiksi pääsee sudolla ja omalla salasanalla, joka muistetaan 15 min (`/etc/sudoers.d/10-timeout`).
 
-- **Vahingon rajaus.** dnsdist ajetaan omana käyttäjänään, ja palomuuri estää sen lähtevän liikenteen koneen ulkopuolelle (owner-match-sääntö; ainoa poikkeus DNS4EU-vararesolveri `86.54.11.1`: UDP/TCP 53); Caddy (`caddy`) saa ulospäin vain TCP 443:n (ACME ja OVH DNS-01). Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä, ja `check` hälyttää niistä (`dnsdist-out`, `caddy-out`) — odottamaton ulospäin liikenne on aina syytä tutkia.
+- **Vahingon rajaus.** dnsdist ajetaan omana käyttäjänään, ja palomuuri estää sen lähtevän liikenteen koneen ulkopuolelle (owner-match-sääntö; ainoa poikkeus DNS4EU-vararesolveri `86.54.11.1`: UDP/TCP 53); Caddy (`caddy`) saa ulospäin TCP 443:n ja TCP 80:n (ACME, OVH DNS-01 ja OCSP-kyselyt); palveluporttien vastauspaketit hyväksytään, joten `[CADDY-OUT]`-merkintä tarkoittaa nyt aitoa uutta ulospäin yritystä. Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä, ja `check` hälyttää niistä (`dnsdist-out`, `caddy-out`) — odottamaton ulospäin liikenne on aina syytä tutkia.
 
 - **Kovennetut palvelut.** unbound ei paljasta versiotaan eikä identiteettiään. Julkisen sivun reitillä on tiukat HTTP-otsakkeet (HSTS, CSP, nosniff, referrer, frame, permissions). Debianin tietoturvapäivitykset asentuvat automaattisesti (unattended-upgrades).
 
@@ -463,7 +463,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) s�
 | ylläpitolokit | `/var/lib/admin-audit/` | 23 vrk + 7 vrk kopioissa | logrotate, rotate 22 |
 | varmuuskopiot | USB-levy `/mnt/backup` | 7 vrk | `backup` |
 | accountit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit | tietokanta `/var/lib/nxd/data.sqlite` | pysyvä |  |
-| rajaylitysten laskurit | `/run/dnsdist/` | uudelleenkäynnistykseen | muistissa |
+| rajaylitysten laskurit ja DoH-määrät | `/run/dnsdist/` | laskurit uudelleenkäynnistykseen; `doh`-tiedosto typistetään viimeisiin 1440 minuuttiin | muistissa |
 | kyselyjen päiväsummat profiileittain (vain numerot) | `/var/lib/nxd-stats/` | 90 vrk | `trim-stats` päivittäin 00:20 |
 | koko palvelun päiväsumma `_all` (anonyymi) | `/var/lib/nxd-stats/` | pysyvä (julkisen sivun "Kaikki") | – |
 
@@ -688,6 +688,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/var/lib/admin-audit/` | `auth.log`, `files.log`, `data.log`, `backup.status` |
 | `/var/log/caddy/`, `/var/log/ovh-dyn.log` | Caddyn pääsyloki, DynHost-loki |
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
+| `/run/dnsdist/doh` | DoH-määrät — `maintenance()` kirjoittama `key=value`-tilatiedosto (`last=` + minuuttikohtaiset DoH-määrät) |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |
 | `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (vain root, 600 — tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit ja estolistojen kirjaus; ainoa auktoriteetti, josta `users.cdb`+`config.cdb` rakennetaan jokaisella kirjoituksella) |
 | `/var/lib/nxd/lists/` | `lists-update`:n lataamat estolistat (`<urlin tiiviste>.txt`; uudelleenladattavissa, ei varmuuskopiossa) |

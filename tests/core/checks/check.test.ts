@@ -225,3 +225,33 @@ void test('getCheck upstream states → upstream data + fallback warns', async (
   assert.ok(!d.warn.includes('fallback'));
   assert.ok(!d.warn.includes('fallback-down'));
 });
+
+// the DoH USAGE row's data: dnsdist's maintenance() dumps per-minute
+// buckets + a `last=` line to ctx.dnsdistDoh; getCheck sums the buckets
+// inside the report window and nulls a `last=0`/missing file
+void test('getCheck DoH dump → doh reqs + lastTs', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  // no file → 0/never
+  let d = await getCheck(ctx);
+  assert.deepEqual(d.doh, { lastTs: null, reqs: 0 });
+  // three in-window requests over two buckets, one pre-window bucket
+  const nowSec = Math.floor(NOW / 1000);
+  const floor = Math.floor((nowSec - 86400) / 60) * 60;
+  writeFileSync(
+    ctx.dnsdistDoh,
+    `last=${nowSec - 120}\n${floor - 60}=9\n${floor}=1\n${floor + 3600}=2\n`,
+  );
+  d = await getCheck(ctx);
+  assert.equal(d.doh.reqs, 3);
+  assert.equal(d.doh.lastTs, nowSec - 120);
+  // `last=0` (never hit) → null again
+  writeFileSync(ctx.dnsdistDoh, 'last=0\n');
+  d = await getCheck(ctx);
+  assert.deepEqual(d.doh, { lastTs: null, reqs: 0 });
+});

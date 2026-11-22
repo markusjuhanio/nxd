@@ -302,3 +302,31 @@ void test('check-all Resolver row + fallback warns', async () => {
   assert.ok(headTokens(bothText).includes('fallback'));
   assert.ok(headTokens(bothText).includes('fallback-down'));
 });
+
+// the DoH USAGE row reads ctx.dnsdistDoh (dnsdist's per-minute dump):
+// `<n> req · last <m>min ago`, and `0 req · last never` with no file
+void test('check-all DoH row from the dnsdist dump', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: digHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  ctx.updateFetch = okFetch;
+  // no file → never
+  const none = makeIo();
+  await runMain(main, ctx, [], none.io);
+  assert.match(outText(none.out), /^ +DoH +· 0 req · last never$/m);
+  // three in-window requests, last hit 2min ago
+  const nowSec = Math.floor(NOW / 1000);
+  const floor = Math.floor((nowSec - 86400) / 60) * 60;
+  writeFileSync(
+    ctx.dnsdistDoh,
+    `last=${nowSec - 120}\n${floor - 60}=9\n${floor}=1\n${floor + 3600}=2\n`,
+  );
+  const hit = makeIo();
+  await runMain(main, ctx, [], hit.io);
+  assert.match(outText(hit.out), /^ +DoH +· 3 req · last 2min ago$/m);
+});

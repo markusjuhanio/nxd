@@ -59,6 +59,10 @@ export const main = async (
         : d.upstream.active === 'fallback'
           ? 'FALLBACK dns4eu'
           : 'DOWN';
+  const dohAge =
+    d.doh.lastTs === null
+      ? 'never'
+      : `${Math.trunc((nowSec - d.doh.lastTs) / 60)}min ago`;
   const vpn = `${d.vpn.peers} ${d.vpn.peers === 1 ? 'peer' : 'peers'} · ${d.vpn.active} active`;
   const qtoday = `${Math.trunc(d.queriesToday.queries)} today · ${d.queriesToday.queries > 0 ? `${fmtF((d.queriesToday.blocked / d.queriesToday.queries) * 100, 0)}% blocked` : '- blocked'}`;
   const files = (d.files.text.split('\n')[0] ?? '').replace(/^Files · /, '');
@@ -101,6 +105,7 @@ export const main = async (
     `${d.counts.accounts} ${pl(d.counts.accounts, 'account', 'accounts')} · ${d.counts.users} ${pl(d.counts.users, 'user', 'users')} · ${d.counts.profiles} ${pl(d.counts.profiles, 'profile', 'profiles')}`,
   );
   row('VPN', vpn);
+  row('DoH', `${d.doh.reqs} req · last ${dohAge}`);
   row(
     'DoT',
     `${d.dot.conns} ${pl(d.dot.conns, 'conn', 'conns')} · ${d.dot.ips} ${pl(d.dot.ips, 'IP', 'IPs')} · ${d.dot.open} active`,

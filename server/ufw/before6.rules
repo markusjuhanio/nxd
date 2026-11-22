@@ -32,11 +32,17 @@
 # ordering as before.rules — replies on established flows are not new
 # connections)
 -A ufw6-before-output -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+# replies on the service ports are answers, not egress (same as
+# before.rules — the guards keep a bound port from opening a new
+# connection)
+-A ufw6-before-output -p tcp ! --syn -m multiport --sports 53,80,443,853,8443 -j ACCEPT
+-A ufw6-before-output -p udp -m conntrack --ctstate ESTABLISHED,INVALID -m multiport --sports 53,443 -j ACCEPT
 -A ufw6-before-output -m owner --uid-owner _dnsdist -m limit --limit 6/min -j LOG --log-prefix "[DNSDIST-OUT] "
 -A ufw6-before-output -m owner --uid-owner _dnsdist -j REJECT
-# caddy egress allowlist: only TCP 443 out (ACME + OVH DNS-01 API);
-# the rest is logged and rejected
+# caddy egress allowlist: TCP 443 out (ACME + OVH DNS-01 API) and TCP
+# 80 (OCSP staple fetches); the rest is logged and rejected
 -A ufw6-before-output -m owner --uid-owner caddy -p tcp --dport 443 -j ACCEPT
+-A ufw6-before-output -m owner --uid-owner caddy -p tcp --dport 80 -j ACCEPT
 -A ufw6-before-output -m owner --uid-owner caddy -m limit --limit 6/min -j LOG --log-prefix "[CADDY-OUT] "
 -A ufw6-before-output -m owner --uid-owner caddy -j REJECT
 

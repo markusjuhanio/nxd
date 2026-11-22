@@ -45,7 +45,7 @@ lopullisesti C2-vaiheessa.
 - iOS-profiilit polusta `/p-<hex>/nxd_doh.mobileconfig` (kansio `/srv/profile`, ei välimuistia).
 - Julkinen sivu kansiosta `/srv/public-root`, kun `public-page on`.
 - Kaikki muu: `abort`, eli yhteys katkaistaan vastaamatta.
-- Ajetaan käyttäjänä `caddy`. Palomuuri sallii sille ulospäin vain TCP 443:n (ACME ja OVH DNS-01); muut yritykset kirjataan `[CADDY-OUT]`-merkinnällä ja hylätään.
+- Ajetaan käyttäjänä `caddy`. Palomuuri sallii sille ulospäin TCP 443:n ja TCP 80:n (ACME, OVH DNS-01 ja OCSP-kyselyt); palveluporttien vastauspaketit hyväksytään, joten `[CADDY-OUT]`-merkintä tarkoittaa nyt aitoa uutta ulospäin yritystä.
 
 **Tärkeimmät asetukset:**
 
@@ -83,7 +83,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 - `data/safesearch.lua` on ainoa jäljellä oleva generoitu data-tiedosto — sen sisältö päätyy `config.cdb`:hen paketin rakenteen kautta; C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n.
 - IP-rajan muutos (`rate-limit ip`) vaatii edelleen uudelleenkäynnistyksen (arvo luetaan `config.cdb`:stä käynnistyksessä).
 
-**Lokit:** `/run/dnsdist/ratelimit.stats` (rajan takia hylättyjen kyselyjen laskurit), `/run/dnsdist/upstream` (resolverien tilat `unbound=up|down` / `dns4eu=up|down` — `check` näyttää niistä `Resolver`-rivin ja `fallback`/`fallback-down`-varoitukset), kernel-loki `[DNSDIST-OUT]`/`[CADDY-OUT]` (estetyt yhteysyritykset ulos).
+**Lokit:** `/run/dnsdist/ratelimit.stats` (rajan takia hylättyjen kyselyjen laskurit), `/run/dnsdist/upstream` (resolverien tilat `unbound=up|down` / `dns4eu=up|down` — `check` näyttää niistä `Resolver`-rivin ja `fallback`/`fallback-down`-varoitukset), `/run/dnsdist/doh` (DoH-kyselymäärät minuuteittain — `check` näyttää niistä `DoH`-rivin), kernel-loki `[DNSDIST-OUT]`/`[CADDY-OUT]` (estetyt yhteysyritykset ulos).
 
 **Jos kaatuu:** kaikki DNS lakkaa — kotiverkko, VPN, DoH ja DoT. Tämä on nyt se kaikkein kriittisin osa (ohjeet: `03-troubleshooting.md`).
 
@@ -114,7 +114,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 - Avoimet portit internetiin: 80 ja 443 (TCP), 8443 (TCP, DoH), 443 (UDP, HTTP/3), 853 (TCP, DoT) ja 51820 (UDP, WireGuard).
 - Tarkemmat säännöt: `/etc/ufw/before.rules` ja `before6.rules`.
 - Yhteysrajat: enintään 200 samanaikaista yhteyttä IP-osoitetta kohden (TCP 80, 443, 853 ja 8443 sekä UDP 443) ja 120 uutta yhteyttä minuutissa (TCP 443, 853 ja 8443).
-- dnsdistin ja Caddyn eristys: owner-säännöt estävät `_dnsdist`-käyttäjän ulospäin kokonaan lukuun ottamatta DNS4EU-vararesolveria (`86.54.11.1`, UDP ja TCP portti 53) ja sallivat `caddy`-käyttäjälle vain TCP 443:n (ACME ja OVH DNS-01); estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä.
+- dnsdistin ja Caddyn eristys: owner-säännöt estävät `_dnsdist`-käyttäjän ulospäin kokonaan lukuun ottamatta DNS4EU-vararesolveria (`86.54.11.1`, UDP ja TCP portti 53) ja sallivat `caddy`-käyttäjälle TCP 443:n ja TCP 80:n (ACME, OVH DNS-01 ja OCSP-kyselyt); palveluporttien vastauspaketit hyväksytään, joten `[CADDY-OUT]`-merkintä tarkoittaa nyt aitoa uutta ulospäin yritystä. Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä.
 
 **Komennot:** `sudo ufw status numbered` listaa säännöt.
 
@@ -309,7 +309,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 ### Lokit
 
 - Caddy: `/var/log/caddy/` (pääsyloki, noin vuorokausi)
-- dnsdist: `/run/dnsdist/ratelimit.stats` (hylätyt kyselyt), `/run/dnsdist/bundle.version` (ladattu paketti), kernel-loki `[DNSDIST-OUT]`/`[CADDY-OUT]` (yhteysyritykset ulos)
+- dnsdist: `/run/dnsdist/ratelimit.stats` (hylätyt kyselyt), `/run/dnsdist/bundle.version` (ladattu paketti), `/run/dnsdist/doh` (DoH-määrät), kernel-loki `[DNSDIST-OUT]`/`[CADDY-OUT]` (yhteysyritykset ulos)
 - unbound: `journalctl -u unbound`
 - Palomuuri: `journalctl -k | grep UFW`
 - DynHost: `/var/log/ovh-dyn.log`, `journalctl -t ovh-dyn`

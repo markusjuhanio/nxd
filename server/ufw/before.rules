@@ -36,15 +36,22 @@ COMMIT
 # answers to LAN/VPN clients are replies on established flows, not new
 # connections (dnsdist → unbound stays on loopback and is covered above)
 -A ufw-before-output -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+# replies on the service ports are answers, not egress: out-of-window
+# TCP keepalives and replies conntrack lost fall to INVALID and would
+# hit the owner blocks below; the ! --syn / ctstate guards keep a bound
+# service port from opening a quiet new connection
+-A ufw-before-output -p tcp ! --syn -m multiport --sports 53,80,443,853,8443 -j ACCEPT
+-A ufw-before-output -p udp -m conntrack --ctstate ESTABLISHED,INVALID -m multiport --sports 53,443 -j ACCEPT
 # the DNS4EU fallback resolver is dnsdist's only WAN egress (roadmap
 # 4c) — everything else stays logged+rejected below
 -A ufw-before-output -m owner --uid-owner _dnsdist -d 86.54.11.1 -p udp --dport 53 -j ACCEPT
 -A ufw-before-output -m owner --uid-owner _dnsdist -d 86.54.11.1 -p tcp --dport 53 -j ACCEPT
 -A ufw-before-output -m owner --uid-owner _dnsdist -m limit --limit 6/min -j LOG --log-prefix "[DNSDIST-OUT] "
 -A ufw-before-output -m owner --uid-owner _dnsdist -j REJECT
-# caddy egress allowlist: only TCP 443 out (ACME + OVH DNS-01 API);
-# the rest is logged and rejected
+# caddy egress allowlist: TCP 443 out (ACME + OVH DNS-01 API) and TCP
+# 80 (OCSP staple fetches); the rest is logged and rejected
 -A ufw-before-output -m owner --uid-owner caddy -p tcp --dport 443 -j ACCEPT
+-A ufw-before-output -m owner --uid-owner caddy -p tcp --dport 80 -j ACCEPT
 -A ufw-before-output -m owner --uid-owner caddy -m limit --limit 6/min -j LOG --log-prefix "[CADDY-OUT] "
 -A ufw-before-output -m owner --uid-owner caddy -j REJECT
 
