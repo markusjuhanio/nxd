@@ -32,15 +32,14 @@ const catsText = (cats: readonly string[]): string =>
   cats.length === 0 ? '-' : cats.join(', ');
 
 export interface WhyData {
-  answer: string;
   categories: string;
   dom: string;
   lists: string;
+  live: string;
   ownAllow: string;
   ownDeny: string;
   prof: string;
-  reason: string;
-  safesearch: string;
+  safeSearch: boolean;
   usr: string;
 }
 
@@ -114,53 +113,27 @@ export const getWhy = async (
 
   // why.sh:49-50 — SafeSearch answers come from dnsdist for the kids
   // profile; LIVE must equal one whole address token of safesearch.lua
-  let ss = '-';
+  let safeSearch = false;
   if (prof === 'kids' && live !== '') {
     const safeText = readIfExists(ctx.safesearchLua) ?? '';
     const tokens = new Set(
       [...safeText.matchAll(/[0-9a-f.:]+/g)].map((m) => m[0]),
     );
-    if (tokens.has(live)) {
-      ss = 'yes (answered by dnsdist)';
-    }
+    safeSearch = tokens.has(live);
   }
 
-  // why.sh:52-63 — answer stays the live result; reason states the
-  // bundle's decision (allow → deny → blocklist → allowed), so a
-  // bundle/live disagreement shows as answer and reason contradicting
-  // each other. SafeSearch still wins for kids: dnsdist answers before
-  // any blocking.
-  let answer: string;
-  let reason: string;
-  if (live === '') {
-    answer = 'no answer';
-    reason = 'no address (name does not exist, or the query failed)';
-  } else if (ss !== '-') {
-    answer = live;
-    reason = 'SafeSearch';
-  } else {
-    answer = live === '0.0.0.0' ? '0.0.0.0 (blocked)' : live;
-    if (ownAllow !== '-') {
-      reason = 'own allow rule';
-    } else if (ownDeny !== '-') {
-      reason = 'own deny rule';
-    } else if (lists !== '-') {
-      reason = 'blocklist';
-    } else {
-      reason = 'allowed (no rule matches)';
-    }
-  }
-
+  // why.sh:52-63 — the decision inputs go back raw; the command builds
+  // the answer/reason sentences (the API wants reason as a value, not
+  // an English sentence)
   return {
-    answer,
     categories,
     dom,
     lists,
+    live,
     ownAllow,
     ownDeny,
     prof,
-    reason,
-    safesearch: ss,
+    safeSearch,
     usr,
   };
 };

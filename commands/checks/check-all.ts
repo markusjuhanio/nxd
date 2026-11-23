@@ -9,6 +9,7 @@ import {
   getCheck,
   machineWarns,
 } from '../../core/checks/check.ts';
+import { filesStatusText } from '../../core/checks/files.ts';
 import {
   fmtF,
   listsRowText,
@@ -70,7 +71,7 @@ export const main = async (
       : `${Math.trunc((nowSec - d.doh.lastTs) / 60)}min ago`;
   const vpn = `${d.vpn.peers} ${d.vpn.peers === 1 ? 'peer' : 'peers'} · ${d.vpn.active} active`;
   const qtoday = `${Math.trunc(d.queriesToday.queries)} today · ${d.queriesToday.queries > 0 ? `${fmtF((d.queriesToday.blocked / d.queriesToday.queries) * 100, 0)}% blocked` : '- blocked'}`;
-  const files = (d.files.text.split('\n')[0] ?? '').replace(/^Files · /, '');
+  const files = filesStatusText(d.files);
   let updates: string;
   if (d.updates === null) {
     updates = 'not checked yet';

@@ -3,7 +3,7 @@
 // id, "_ip" or "@account").
 import type { ServerContext } from '../runtime/context.ts';
 
-import { awkNum } from '../pure/format.ts';
+import { awkNum, sortNumDesc } from '../pure/format.ts';
 import { isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
 export interface RatelimitEntry {
@@ -17,6 +17,30 @@ export interface RatelimitStats {
   user: number; // RLUSR — awk -F= '$1!="ip"{s+=$2}' (ratelimit.inc:6)
 }
 
+// ratelimit.inc:4-12 — the shared key=value parser both readers
+// (readRatelimit, live's LIMIT poll) use. awk -F= '{print $2" "$1}'
+// fields: the key is up to the first '=', the value up to the second;
+// lines without '=' give an empty value. awk reads records, not split
+// artifacts: a trailing newline does not create an empty record (middle
+// empty lines DO produce ''/'' rows, like awk on an empty line).
+export const parseRatelimitEntries = (text: string): RatelimitEntry[] => {
+  const lines = text.split('\n');
+  if (lines.at(-1) === '') {
+    lines.pop();
+  }
+  return lines.map((line) => {
+    const i = line.indexOf('=');
+    const key = i < 0 ? line : line.slice(0, i);
+    let value = '';
+    if (i >= 0) {
+      const rest = line.slice(i + 1);
+      const j = rest.indexOf('=');
+      value = j < 0 ? rest : rest.slice(0, j);
+    }
+    return { key, value };
+  });
+};
+
 // ratelimit.inc:4-12. Unreadable file → all zeros and no rows, like the
 // bash [ -r "$RLF" ] guard.
 export const readRatelimit = (ctx: ServerContext): RatelimitStats => {
@@ -29,25 +53,8 @@ export const readRatelimit = (ctx: ServerContext): RatelimitStats => {
     return out;
   }
   const rows: { line: string; num: number }[] = [];
-  // awk reads records, not split artifacts: a trailing newline does not
-  // create an empty record (middle empty lines DO produce ' ' rows, like
-  // awk '{print $2" "$1}' on an empty line).
-  const lines = text.split('\n');
-  if (lines.at(-1) === '') {
-    lines.pop();
-  }
-  for (const line of lines) {
-    // awk -F= '{print $2" "$1}': $1 is up to the first '=', $2 up to the
-    // second; lines without '=' give an empty $2. The sum awks read the
-    // same $1/$2 fields directly.
-    const i = line.indexOf('=');
-    const key = i < 0 ? line : line.slice(0, i);
-    let value = '';
-    if (i >= 0) {
-      const rest = line.slice(i + 1);
-      const j = rest.indexOf('=');
-      value = j < 0 ? rest : rest.slice(0, j);
-    }
+  for (const { key, value } of parseRatelimitEntries(text)) {
+    // the sum awks read the same $1/$2 fields directly
     if (key === 'ip') {
       out.ip += awkNum(value);
     } else {
@@ -55,12 +62,8 @@ export const readRatelimit = (ctx: ServerContext): RatelimitStats => {
     }
     rows.push({ line: `${value} ${key}`, num: awkNum(`${value} ${key}`) });
   }
-  // sort -rn on the "value key" lines: numeric desc on the leading value;
-  // ties fall to the last-resort whole-line compare which honors -r, i.e.
-  // byte-DESCENDING (ratelimit.inc:7,11).
-  rows.sort(
-    (a, b) => b.num - a.num || (a.line < b.line ? 1 : a.line > b.line ? -1 : 0),
-  );
+  // sort -rn on the "value key" lines (ratelimit.inc:7,11)
+  sortNumDesc(rows);
   out.entries = rows.map((r) => {
     const f: (string | undefined)[] = r.line.trim().split(/\s+/);
     return { key: f[1] ?? '', value: f[0] ?? '' };

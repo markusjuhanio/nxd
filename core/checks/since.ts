@@ -59,6 +59,19 @@ export const kernelJournal = async (
   return lines;
 };
 
+// The window both reports share: the checkSince start plus the kernel
+// journal over it. A dead journalctl tolerates to an empty window like
+// the invisible mid-pipe stage did in bash (the plan's spawn-level
+// delta) — same `.catch(() => [])` every caller had.
+export const checkWindow = async (
+  ctx: ServerContext,
+  nowMs: number,
+): Promise<{ kernel: string[]; since: CheckSince }> => {
+  const since = checkSince(ctx, Math.floor(nowMs / 1000));
+  const kernel = await kernelJournal(ctx, since).catch(() => []);
+  return { kernel, since };
+};
+
 // reset-logs.sh:5-6 — `date +%s > /etc/check-reset`; the 'counters reset:'
 // message is rendered by the command.
 export const resetCheckWindow = (ctx: ServerContext): number => {

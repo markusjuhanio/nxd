@@ -3,8 +3,9 @@
 // runs the same find|xargs|sha256sum|awk and find -printf pipelines as
 // the bash; diff() ports the awk -F'\t' compare; checkFiles() drives
 // accept/check/report. check-all.ts and check-details.ts call
-// checkFiles() for their Files/security rows and merge the err text
-// into the parsed buffer like the bash's `2>&1` did.
+// checkFiles() for their Files/security rows — the status via
+// filesStatusText() and the change rows via `changes`; the diagnostics
+// and a mid-run crash go to their stderr like bash's `2>&1` did.
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -109,9 +110,10 @@ export const diffSnapshots = (base: string, now: string): string[] => {
 // ('Files · …' block — the single writer every consumer reads), the
 // stderr-equivalent `diagnostics` in write order, and `crash` for a
 // mid-run exception — file-check.sh has no set -e, so a crash only ever
-// truncated the report; callers splice crash text at the end like the
-// bash's own stderr noise. Output lines are parsed by check-all.sh:84 and
-// check-details.sh:91-94,149-154 — keep them identical.
+// truncated the report; callers write diagnostics/crash to stderr like
+// the bash's own stderr noise. `text` is consumed by the file-check
+// command alone; the checks commands read `kind`/`changes` and render
+// the status through filesStatusText — keep both in sync.
 export interface FileCheckResult {
   changes: string[]; // 'added|changed|removed <path>' rows, diff order
   crash: string | null; // exception message when the run died mid-way
@@ -119,6 +121,21 @@ export interface FileCheckResult {
   kind: 'accept' | 'changed' | 'no-baseline' | 'ok';
   text: string; // stdout-equivalent, possibly crash-truncated
 }
+// The one Files-status mapping the readers share — the value after
+// `Files · ` in `text` ('N changed' counts the change rows). Only the
+// `file-check` command prints `text` itself.
+export const filesStatusText = (result: FileCheckResult): string => {
+  switch (result.kind) {
+    case 'accept':
+    case 'ok':
+      return 'OK';
+    case 'changed':
+      return `${result.changes.length} changed`;
+    case 'no-baseline':
+      return 'no baseline yet. run: file-check accept';
+  }
+};
+
 export const checkFiles = async (
   ctx: ServerContext,
   opts: { accept: boolean },

@@ -61,9 +61,8 @@ void test('getWhy typed rows — blocklist decision', async () => {
   assert.equal(d.lists, 'ads'); // categories containing the name
   assert.equal(d.ownAllow, '-');
   assert.equal(d.ownDeny, '-');
-  assert.equal(d.safesearch, '-');
-  assert.equal(d.answer, '0.0.0.0 (blocked)');
-  assert.equal(d.reason, 'blocklist');
+  assert.equal(d.safeSearch, false);
+  assert.equal(d.live, '0.0.0.0');
 });
 
 void test('getWhy — own deny beats the blocklist', async () => {
@@ -78,7 +77,7 @@ void test('getWhy — own deny beats the blocklist', async () => {
   });
   assert.equal(d.ownDeny, 'doubleclick.net');
   assert.equal(d.lists, 'ads'); // the name is still listed
-  assert.equal(d.reason, 'own deny rule');
+  assert.equal(d.live, '0.0.0.0');
 });
 
 void test('getWhy — own allow beats deny and blocklist', async () => {
@@ -105,8 +104,7 @@ void test('getWhy — own allow beats deny and blocklist', async () => {
   assert.equal(d.ownAllow, 'allow.example.com');
   assert.equal(d.ownDeny, '*.allow.example.com'); // both rules exist…
   assert.equal(d.lists, 'ads'); // …and the name is listed…
-  assert.equal(d.answer, '192.0.2.1');
-  assert.equal(d.reason, 'own allow rule'); // …allow still wins
+  assert.equal(d.live, '192.0.2.1'); // …allow still wins in the command's reason
 });
 
 void test('getWhy — allowed name', async () => {
@@ -119,8 +117,8 @@ void test('getWhy — allowed name', async () => {
     user: 'liisa',
   });
   assert.equal(d.lists, '-');
-  assert.equal(d.answer, '192.0.2.1');
-  assert.equal(d.reason, 'allowed (no rule matches)');
+  assert.equal(d.live, '192.0.2.1');
+  assert.equal(d.safeSearch, false);
 });
 
 void test('getWhy — kids SafeSearch answer', async () => {
@@ -136,9 +134,8 @@ void test('getWhy — kids SafeSearch answer', async () => {
     profile: 'kids',
     user: 'liisa',
   });
-  assert.equal(d.safesearch, 'yes (answered by dnsdist)');
-  assert.equal(d.answer, '146.75.32.157');
-  assert.equal(d.reason, 'SafeSearch');
+  assert.equal(d.safeSearch, true);
+  assert.equal(d.live, '146.75.32.157');
 });
 
 void test('getWhy — no answer', async () => {
@@ -150,11 +147,8 @@ void test('getWhy — no answer', async () => {
     profile: 'default',
     user: 'liisa',
   });
-  assert.equal(d.answer, 'no answer');
-  assert.equal(
-    d.reason,
-    'no address (name does not exist, or the query failed)',
-  );
+  assert.equal(d.live, '');
+  assert.equal(d.safeSearch, false);
 });
 
 void test('getWhy — missing bundle file is loud', async () => {

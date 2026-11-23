@@ -1,3 +1,38 @@
+## [2026-11-23 11:04] [nxd] [main] 4d P3 — shared check collectors
+
+**Objective & Rationale**: roadmap 4d task P3 — W6 shared collectors, W7 wildcardCrt, W9 one ratelimit parser, W3 getWhy returns data, Part-6 checkFiles `kind`/`changes` readers.
+
+**Plan**: `.agents/plans/2026-11-23-p3-shared-check-collectors.md` — approved 2026-11-23.
+
+**Implementation Plan Summary**:
+- one shared collector each: `wildcardCrt`/`certDays`/`wgPeers`/`caddyEntries` (probes.ts), `checkWindow` (since.ts), `dotSrcIps` (ports.ts), `todayTotals` (stats.ts), `parseRatelimitEntries` (ratelimit.ts), `filesStatusText` (files.ts).
+- `getCheck`/`getDetails`/`live`/`sync-dnsdist-cert` rewired onto them; `WhyData` drops `answer`/`reason` (raw `live` + `safeSearch` boolean) — the command builds the sentences.
+- `check`/`check-details` Files rows via `kind`/`changes`/`filesStatusText` — no `.text` parse-back outside `file-check`.
+
+**Walkthrough Summary**:
+- `npm run check` green (583 tests, tsc/eslint/prettier clean); pinned command output unchanged.
+- Change review 3 rounds: round 1 three lows (check.ts cert-days copies, stale files.ts comments, conventions.md attribution — all fixed), round 2 one low (KI row attribution — fixed), round 3 clean.
+
+**Evidence**:
+- Verified: `npm run check` green in-repo; review report `.agents/reports/verification-findings.md` (round 3 "no findings").
+- Unverified: server behavior — owner test steps 1–3 (deploy → `file-check accept` → `check`) pending after push.
+
+**Current Status / TODOs**:
+- [x] implement + `npm run check` green
+- [x] change review — findings fixed through round 3 (clean)
+- [ ] commit + push
+- [ ] owner: deploy → `file-check accept` → `check` on mini (plan steps 1–3, after push)
+
+**Files Modified**: 17 files — `core/checks/{check,details,files,ports,probes,since,why}.ts`, `core/dnsdist/{ratelimit,stats}.ts`, `core/system/{live,sync-dnsdist-cert}.ts`, `commands/checks/{check-all,check-details,why}.ts`, `tests/core/checks/why.test.ts`, `docs/ki/{conventions.md,core/01-shared-core.md}`, `docs/work-log.md`
+
+**Git Context**: none yet
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
+
 ## [2026-11-23 10:02] [nxd] [main] nxd-whitelist + fi-* → nxd-* rename
 
 **Objective & Rationale**: repo-owned global allow list `server/lists/nxd-whitelist.txt` — every name allowed for every profile of every user (kids/security included) — plus renaming the own lists fi-ads→nxd-ads, fi-scam→nxd-threat, fi-kids→nxd-kids.

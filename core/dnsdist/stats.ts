@@ -34,6 +34,21 @@ export const statsDayFiles = (
   return out;
 };
 
+// check-all.sh:116-118 / check-details.sh:65-68 — today's dnsdist
+// totals: today's stats file's `_all` row, fields $2/$3 through the
+// ${SQ:-0}/awk numeric coercion (missing file or row → 0/0).
+export const todayTotals = (ctx: ServerContext, nowMs: number): StatTotals => {
+  const todayFiles = statsDayFiles(ctx, 1, nowMs);
+  const todayFile = todayFiles.length === 0 ? undefined : todayFiles[0];
+  const allLine = (
+    todayFile !== undefined ? (readIfExists(todayFile.path) ?? '') : ''
+  )
+    .split('\n')
+    .find((l) => l.trim().split(/\s+/)[0] === '_all');
+  const statF = allLine?.trim().split(/\s+/) ?? [];
+  return { blocked: awkNum(statF[2] ?? ''), queries: awkNum(statF[1] ?? '') };
+};
+
 // stats.inc:15 — awk 'NF == 3 { q[$1] += $2; b[$1] += $3 }'. awk splits
 // fields on whitespace runs and coerces numbers from the leading numeric
 // prefix; both are mirrored (awkNum).

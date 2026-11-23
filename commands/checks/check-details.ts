@@ -6,6 +6,7 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { getDetails } from '../../core/checks/details.ts';
+import { filesStatusText } from '../../core/checks/files.ts';
 import {
   ago,
   awkNum,
@@ -42,15 +43,12 @@ export const main = async (
     }
   };
 
-  // bash $(file-check 2>&1): one merged buffer in write order — the
-  // diagnostics all precede the report text, a crash lands last
-  const fc = (
-    d.files.diagnostics +
-    d.files.text +
-    (d.files.crash === null ? '' : `${d.files.crash}\n`)
-  ).replace(/\n+$/, '');
-  const fh = fc.split('\n')[0] ?? '';
-  const fs = fh.replace(/^Files · /, '');
+  // file-check's stderr was never captured in bash's merged buffer —
+  // the diagnostics and a mid-run crash go to ours like check-all
+  io.err.write(
+    d.files.diagnostics + (d.files.crash === null ? '' : `${d.files.crash}\n`),
+  );
+  const fs = filesStatusText(d.files);
 
   const lim =
     d.limits.ip + d.limits.user === 0
@@ -118,10 +116,7 @@ export const main = async (
     );
   }
   if (fs !== 'OK') {
-    const rest = fc.split('\n').slice(1);
-    if (rest.at(-1) === '') {
-      rest.pop();
-    }
+    const rest = d.files.changes;
     for (const line of rest.slice(0, 3)) {
       const clean = line.replace(/^ +/, '');
       const s = clean.split(/\s+/)[0] ?? '';

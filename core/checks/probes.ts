@@ -18,7 +18,7 @@ import type { ServerContext } from '../runtime/context.ts';
 import { DOH_PATH } from '../pure/doh.ts';
 import { awkNum, cmpStr } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
-import { sedValues } from '../runtime/config.ts';
+import { parseEnvFile, sedValues } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 
@@ -310,6 +310,61 @@ export const enddateSec = (end: string): number => {
   return Number.isNaN(ms) ? 0 : Math.floor(ms / 1000);
 };
 
+// check-all.sh:13-15 / sync-dnsdist-cert.sh:6-7 — the Caddy wildcard
+// cert path, `wildcard_.` literal prefix + $DOMAIN; an empty DOMAIN
+// leaves the trailing dot like bash's unset variable.
+export const wildcardCrt = (ctx: ServerContext): string => {
+  const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
+  return join(
+    ctx.caddyAcmeDir,
+    `wildcard_.${domain}`,
+    `wildcard_.${domain}.crt`,
+  );
+};
+
+// check-all.sh:16 / check-details.sh:108 — days left on a cert: '' on
+// the enddate probe (missing/unparsable) is null; otherwise truncated
+// days like the bash $(( (E - NOW) / 86400 )).
+export const certDays = (crt: string, nowSec: number): number | null => {
+  const e = certEnddate(crt);
+  return e === '' ? null : Math.trunc((enddateSec(e) - nowSec) / 86400);
+};
+
+// ---------- WireGuard peers (check-all.sh:28 / check-details.sh:70-75) ----------
+
+// `wg show wg0 latest-handshakes`: peer count, peers whose handshake is
+// under 300 s old, and the newest handshake epoch (0 = none). nowSec
+// defaults off ctx so every caller compares against the same clock.
+export const wgPeers = async (
+  ctx: ServerContext,
+): Promise<{ active: number; lastHandshakeSec: number; peers: number }> => {
+  const nowSec = Math.floor((ctx.nowMs ?? Date.now()) / 1000);
+  const out = (
+    await run([bin.wg, 'show', 'wg0', 'latest-handshakes'], {
+      allowFail: true,
+      runner: ctx.runner,
+      stderr: 'ignore',
+    })
+  ).stdout;
+  let active = 0;
+  let lastHandshakeSec = 0;
+  let peers = 0;
+  for (const line of out.split('\n')) {
+    if (line.trim() === '') {
+      continue;
+    }
+    peers++;
+    const t = awkNum(line.trim().split(/\s+/)[1] ?? '');
+    if (t > 0 && nowSec - t < 300) {
+      active++;
+    }
+    if (t > lastHandshakeSec) {
+      lastHandshakeSec = t;
+    }
+  }
+  return { active, lastHandshakeSec, peers };
+};
+
 // ---------- update snapshot (check-extra.inc:19-27 parsing) ----------
 
 export interface UpdatesStatus {
@@ -489,6 +544,16 @@ export const caddyEntry = (line: string): CaddyEntry => {
     ts: num(e['ts']),
     uri: str(request['uri']),
   };
+};
+
+// check-extra.inc:32-38 / check-details.sh:3 — the window's caddy log
+// lines already parsed: caddyLogSince + caddyEntry per line, in file
+// order.
+export const caddyEntries = (
+  ctx: ServerContext,
+  sinceSec: number,
+): CaddyEntry[] => {
+  return caddyLogSince(ctx, sinceSec).map((l) => caddyEntry(l));
 };
 
 // ---------- listening ports ----------

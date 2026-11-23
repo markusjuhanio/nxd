@@ -4,9 +4,8 @@
 // the machine block. getDetails returns all of it typed — client/IP rows
 // arrive already tag-resolved — and the command renders the report
 // (check-details.sh:129-175) verbatim.
-import { globSync } from 'node:fs';
 import { hostname } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 import type { RatelimitStats } from '../dnsdist/ratelimit.ts';
 import type { ServerContext } from '../runtime/context.ts';
@@ -14,11 +13,8 @@ import type { FileCheckResult } from './files.ts';
 import type { ListsStatus } from './lists.ts';
 
 import { readRatelimit } from '../dnsdist/ratelimit.ts';
-import { statsDayFiles } from '../dnsdist/stats.ts';
+import { todayTotals } from '../dnsdist/stats.ts';
 import { awkNum, countList, fmtF } from '../pure/format.ts';
-import { bin } from '../runtime/bin.ts';
-import { run } from '../runtime/exec.ts';
-import { readIfExists } from '../runtime/fsx.ts';
 import { checkFiles } from './files.ts';
 import { makeIpTagger } from './iptag.ts';
 import { listsStatus } from './lists.ts';
@@ -38,36 +34,21 @@ import {
   smartctlText,
   throttleCount,
 } from './machine.ts';
-import { dotAcceptedLines, dotBlockedLines, droppedLines } from './ports.ts';
 import {
-  caddyEntry,
-  caddyLogSince,
-  certEnddate,
+  dotAcceptedLines,
+  dotBlockedLines,
+  dotSrcIps,
+  droppedLines,
+} from './ports.ts';
+import {
+  caddyEntries,
+  certDays,
   dotOpen,
-  enddateSec,
+  wgPeers,
+  wildcardCrt,
 } from './probes.ts';
-import { checkSince, kernelJournal } from './since.ts';
+import { checkWindow } from './since.ts';
 import { backupStatus } from './status.ts';
-
-// check-details.sh:109 — first path of the wildcard cert glob (or '').
-// globSync returns cwd-relative unsorted paths — the sort keeps the old
-// nested sortedReaddir walk's first-hit order.
-const firstWildcardCrt = (ctx: ServerContext): string => {
-  const parent = dirname(ctx.caddyAcmeDir);
-  try {
-    const hit = globSync('*/wildcard_.*/wildcard_.*.crt', { cwd: parent })
-      .sort()
-      .at(0);
-    return hit === undefined ? '' : join(parent, hit);
-  } catch {
-    return '';
-  }
-};
-
-const certDays = (crt: string, nowSec: number): number | null => {
-  const e = certEnddate(crt);
-  return e === '' ? null : Math.trunc((enddateSec(e) - nowSec) / 86400);
-};
 
 export interface CountRow {
   n: number;
@@ -127,12 +108,12 @@ export interface DetailsData {
 export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   const nowMs = ctx.nowMs ?? Date.now();
   const nowSec = Math.floor(nowMs / 1000);
-  const since = checkSince(ctx, nowSec);
   const tagger = await makeIpTagger(ctx);
+  const { kernel, since } = await checkWindow(ctx, nowMs);
 
   // check-details.sh:3,11-13 — the log window. DoH left Caddy's log at
   // roadmap 4f, so every access-log line is web traffic now.
-  const other = caddyLogSince(ctx, since.sinceSec);
+  const other = caddyEntries(ctx, since.sinceSec);
 
   const tagRows = async (rows: CountRow[]): Promise<IpRow[]> => {
     const out: IpRow[] = [];
@@ -147,68 +128,30 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
 
   // check-details.sh:58-63 — the kernel window once: DoT accepts, DoT
   // outbound blocks, dropped lines (spawn-failure tolerance: plan Limits)
-  const kernel = await kernelJournal(ctx, since).catch(() => []);
   const dotl = dotAcceptedLines(kernel);
-  const dotips = await tagRows(
-    countList(
-      [...dotl.join('\n').matchAll(/SRC=(\S+)/g)].map((m) => m[1]),
-    ).slice(0, 2),
-  );
+  const dotips = await tagRows(countList(dotSrcIps(dotl)).slice(0, 2));
   const dotOpenN = await dotOpen(ctx);
   const dotblk = dotBlockedLines(kernel).length;
 
   // check-details.sh:65-68 — today's dnsdist totals
-  const todayFiles = statsDayFiles(ctx, 1, nowMs);
-  const todayFile = todayFiles.length === 0 ? undefined : todayFiles[0];
-  const allLine = (
-    todayFile !== undefined ? (readIfExists(todayFile.path) ?? '') : ''
-  )
-    .split('\n')
-    .find((l) => l.trim().split(/\s+/)[0] === '_all');
-  const statF = allLine?.trim().split(/\s+/) ?? [];
-  const phq = awkNum(statF[1] ?? '');
-  const phb = awkNum(statF[2] ?? '');
+  const today = todayTotals(ctx, nowMs);
 
   // check-details.sh:70-75 — WireGuard
-  const wgl = (
-    await run([bin.wg, 'show', 'wg0', 'latest-handshakes'], {
-      allowFail: true,
-      runner: ctx.runner,
-      stderr: 'ignore',
-    })
-  ).stdout;
-  // grep -c . counts any non-empty line
-  const wgLines = wgl.split('\n').filter((l) => l !== '');
-  const peers = wgLines.length;
-  let wgact = 0;
-  let lastHandshakeSec = 0;
-  for (const line of wgLines) {
-    const t = awkNum(line.trim().split(/\s+/)[1] ?? '');
-    if (t > 0 && nowSec - t < 300) {
-      wgact++;
-    }
-    if (t > lastHandshakeSec) {
-      lastHandshakeSec = t;
-    }
-  }
+  const { active: wgact, lastHandshakeSec, peers } = await wgPeers(ctx);
 
   // check-details.sh:77-83 — other traffic
   const oreq = other.length;
   const oips = countList(
-    other
-      .map((l) => caddyEntry(l).remoteIp)
-      .filter((ip): ip is string => ip !== null),
+    other.map((e) => e.remoteIp).filter((ip): ip is string => ip !== null),
   );
   const ost = countList(
     other
-      .map((l) => caddyEntry(l).status)
+      .map((e) => e.status)
       .filter((s): s is number => s !== null)
       .map(String),
   );
   const opl = countList(
-    other
-      .map((l) => caddyEntry(l).uri?.slice(0, 24) ?? '')
-      .filter((s) => s !== ''),
+    other.map((e) => e.uri?.slice(0, 24) ?? '').filter((s) => s !== ''),
   ).slice(0, 3);
   const otl = await tagRows(oips.slice(0, 3));
 
@@ -228,7 +171,7 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
 
   // check-details.sh:93-109 — upkeep rows
   const bk = backupStatus(ctx);
-  const wcrt = firstWildcardCrt(ctx);
+  const wcrt = wildcardCrt(ctx);
   // the same fetcher status check's `Lists` row shows (roadmap 2b A3)
   const lists = listsStatus(ctx, nowSec);
 
@@ -274,7 +217,7 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
     },
     dirs: du,
     disk: dfs,
-    dnsToday: { blocked: phb, queries: phq },
+    dnsToday: { blocked: today.blocked, queries: today.queries },
     dot: {
       accepted: dotips,
       blocked: dotblk,

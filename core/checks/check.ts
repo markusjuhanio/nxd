@@ -18,7 +18,7 @@ import type { DnsProbes, UpdatesStatus } from './probes.ts';
 import { accountRows } from '../accounts/accounts.ts';
 import { currentBundleVersion } from '../cdb/bundle.ts';
 import { readRatelimit } from '../dnsdist/ratelimit.ts';
-import { dohDump, statsDayFiles } from '../dnsdist/stats.ts';
+import { dohDump, todayTotals } from '../dnsdist/stats.ts';
 import { awkNum } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
@@ -46,22 +46,23 @@ import {
   uptimeSeconds,
   uptimeText,
 } from './machine.ts';
-import { dotAcceptedLines, droppedLines } from './ports.ts';
+import { dotAcceptedLines, dotSrcIps, droppedLines } from './ports.ts';
 import {
-  caddyEntry,
-  caddyLogSince,
+  caddyEntries,
+  certDays,
   certEnddate,
   dnsProbes,
   dohProbe,
   dotOpen,
   dotProbe,
-  enddateSec,
   listeningPorts,
   mtimeSec,
   profileAgeDays,
   updatesStatus,
+  wgPeers,
+  wildcardCrt,
 } from './probes.ts';
-import { checkSince, kernelJournal } from './since.ts';
+import { checkWindow } from './since.ts';
 import { backupStatus } from './status.ts';
 
 // check-all.sh:122-125 — the warn names that go to the `machine` half of
@@ -131,11 +132,7 @@ export interface CheckData {
 
 export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
-  const crt = join(
-    ctx.caddyAcmeDir,
-    `wildcard_.${domain}`,
-    `wildcard_.${domain}.crt`,
-  );
+  const crt = wildcardCrt(ctx);
   // the store's profile rows feed every scan below (the generated
   // users.lua is gone since C2-2 — a missing store reads as empty)
   const profRows = storeProfiles(ctx);
@@ -159,52 +156,40 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('services');
   }
 
-  // check-all.sh:15-26 — cert days + the DoT cert alongside
+  // check-all.sh:15-26 — cert days + the DoT cert alongside. A
+  // missing/unparsable enddate reads as epoch 0 like the bash
+  // arithmetic — certDays' null falls back to that (huge negative) so
+  // mainDays stays a number.
   const end = certEnddate(crt);
-  const mainDays = Math.trunc((enddateSec(end) - nowSec) / 86400);
+  const mainDays = certDays(crt, nowSec) ?? Math.trunc(-nowSec / 86400);
   if (mainDays < 30) {
     warn.push('cert');
   }
-  const dend = certEnddate(join(ctx.dnsdistTlsDir, 'wildcard.crt'));
+  const dcrt = join(ctx.dnsdistTlsDir, 'wildcard.crt');
+  const dend = certEnddate(dcrt);
   let dotDays: number | null = null;
   let dotSame = false;
   if (dend === '') {
     warn.push('dot-cert');
   } else if (dend !== end) {
-    dotDays = Math.trunc((enddateSec(dend) - nowSec) / 86400);
-    if (dotDays < 21) {
+    dotDays = certDays(dcrt, nowSec);
+    if (dotDays !== null && dotDays < 21) {
       warn.push('dot-cert');
     }
   } else {
     dotSame = true;
   }
 
-  // check-all.sh:28 — wg peers + active-in-300s count
-  const wgOut = (
-    await run([bin.wg, 'show', 'wg0', 'latest-handshakes'], {
-      allowFail: true,
-      runner: ctx.runner,
-    })
-  ).stdout;
-  let peers = 0;
-  let active = 0;
-  for (const line of wgOut.split('\n')) {
-    if (line.trim() === '') {
-      continue;
-    }
-    peers++;
-    const t = awkNum(line.trim().split(/\s+/)[1] ?? '');
-    if (t > 0 && nowSec - t < 300) {
-      active++;
-    }
-  }
+  // check-all.sh:28 — wg peers + active-in-300s count (the shared
+  // collector also yields lastHandshakeSec; CheckData.vpn keeps only
+  // {active, peers})
+  const { active, peers } = await wgPeers(ctx);
 
   // check-all.sh:31-41 — the kernel window once: dropped conns, DoT
   // accepts, the services' outbound blocks. A dead journalctl tolerates
   // to zeros like the invisible mid-pipe stage did (spawn-level delta in
   // the plan's Limits).
-  const since = checkSince(ctx, nowSec);
-  const kernel = await kernelJournal(ctx, since).catch(() => []);
+  const { kernel, since } = await checkWindow(ctx, nowMs);
   const dropped = droppedLines(kernel).length;
   if (dropped > 50) {
     warn.push('dropped');
@@ -226,9 +211,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('ovh-dyn');
   }
   const dotConns = dotLines.length;
-  const dotIps = new Set(
-    [...dotLines.join('\n').matchAll(/SRC=(\S+)/g)].map((m) => m[1]),
-  ).size;
+  const dotIps = new Set(dotSrcIps(dotLines)).size;
 
   // check-all.sh:43-44 — memory: MemAvailable + meminfo used/total. A
   // missing MemAvailable reads as null — `null < 200` would be true, so
@@ -371,11 +354,9 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
 
   // check-extra.inc:32-38 — the caddy log window. DoH left the log at
   // roadmap 4f, so every line is web traffic now.
-  const wlog = caddyLogSince(ctx, since.sinceSec);
+  const entries = caddyEntries(ctx, since.sinceSec);
   const otherIps = new Set(
-    wlog
-      .map((l) => caddyEntry(l).remoteIp)
-      .filter((ip): ip is string => ip !== null),
+    entries.map((e) => e.remoteIp).filter((ip): ip is string => ip !== null),
   ).size;
 
   // check-extra.inc:39-41 — unexpected listening ports; a failed `ss`
@@ -386,15 +367,12 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   }
 
   // check-all.sh:83-84 — request count cap + file drift
-  if (wlog.length > 500) {
+  if (entries.length > 500) {
     warn.push('caddy-requests');
   }
   const files = await checkFiles(ctx, { accept: false });
-  const filesStatus = (files.text.split('\n')[0] ?? '').replace(
-    /^Files · /,
-    '',
-  );
-  if (filesStatus !== 'OK') {
+  // a crash mid-run warns too — the text it truncated may still read OK
+  if (files.kind !== 'ok' || files.crash !== null) {
     warn.push('files');
   }
 
@@ -503,17 +481,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   }
 
   // check-all.sh:116-118 — today's dnsdist totals
-  const todayFiles = statsDayFiles(ctx, 1, nowMs);
-  const todayFile = todayFiles.length === 0 ? undefined : todayFiles[0];
-  const allLine = (
-    todayFile !== undefined ? (readIfExists(todayFile.path) ?? '') : ''
-  )
-    .split('\n')
-    .find((l) => l.trim().split(/\s+/)[0] === '_all');
-  const statF = allLine?.trim().split(/\s+/) ?? [];
-  // ${SQ:-0}/awk -v coercion: a non-numeric field reads as 0
-  const queries = awkNum(statF[1] ?? '');
-  const blocked = awkNum(statF[2] ?? '');
+  const today = todayTotals(ctx, nowMs);
 
   // check-all.sh:119-121 — reboot-required marker
   const reboot = existsSync(ctx.rebootRequired);
@@ -553,10 +521,10 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
       usedMb: mi.usedMb,
     },
     nowMs,
-    other: { ips: otherIps, reqs: wlog.length },
+    other: { ips: otherIps, reqs: entries.length },
     profAgeDays: profAge,
     psi,
-    queriesToday: { blocked, queries },
+    queriesToday: { blocked: today.blocked, queries: today.queries },
     reboot,
     rsyslog,
     servicesDown,

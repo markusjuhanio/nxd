@@ -11,6 +11,7 @@ import type { StreamHandle } from '../runtime/exec.ts';
 
 import { makeIpTagger } from '../checks/iptag.ts';
 import { caddyEntry } from '../checks/probes.ts';
+import { parseRatelimitEntries } from '../dnsdist/ratelimit.ts';
 import { dohDelta, dohDump } from '../dnsdist/stats.ts';
 import { localYmdHms } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
@@ -39,20 +40,6 @@ const syslogTime = (line: string): string => {
 const hms = (ms: number): string => localYmdHms(ms).slice(11);
 
 const nowHms = (): string => hms(Date.now());
-
-// the ratelimit.stats "key=value" rows: v is the rest after the first '='
-// (IFS='=' read -r k v).
-const rlEntries = (text: string): [string, string][] => {
-  const rows: [string, string][] = [];
-  for (const line of text.split('\n')) {
-    if (line === '') {
-      continue;
-    }
-    const i = line.indexOf('=');
-    rows.push(i < 0 ? [line, ''] : [line.slice(0, i), line.slice(i + 1)]);
-  }
-  return rows;
-};
 
 // DoH window accumulator for live's `N req/Ns` ticks: each call adds the
 // dump's growth since the last call and, once `now - since` reaches the
@@ -330,7 +317,9 @@ export const liveEvents = async (
 
   // live.sh:45-55 — LIMIT: ratelimit.stats deltas every 2 s
   const lp = new Map<string, number>();
-  for (const [k, v] of rlEntries(readIfExists(ctx.ratelimitStats) ?? '')) {
+  for (const { key: k, value: v } of parseRatelimitEntries(
+    readIfExists(ctx.ratelimitStats) ?? '',
+  )) {
     if (/^[0-9]+$/.test(v)) {
       lp.set(k, Number(v));
     }
@@ -340,7 +329,7 @@ export const liveEvents = async (
     if (text === null) {
       return; // [ -r "$STATS" ] || continue
     }
-    for (const [k, v] of rlEntries(text)) {
+    for (const { key: k, value: v } of parseRatelimitEntries(text)) {
       if (!/^[0-9]+$/.test(v)) {
         continue;
       }

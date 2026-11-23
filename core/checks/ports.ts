@@ -39,6 +39,12 @@ export const dotAcceptedLines = (lines: string[]): string[] => {
   );
 };
 
+// check-all.sh:41 / check-details.sh:61 — the SRC= values of the
+// accepted DoT lines (grep -oP 'SRC=\K\S+' over the window).
+export const dotSrcIps = (lines: string[]): string[] => {
+  return [...lines.join('\n').matchAll(/SRC=(\S+)/g)].map((m) => m[1]);
+};
+
 // check-details.sh:62-63 — blocked outbound attempts to port 853.
 export const dotBlockedLines = (lines: string[]): string[] => {
   return lines.filter((l) => l.includes('UFW BLOCK') && l.includes('DPT=853'));

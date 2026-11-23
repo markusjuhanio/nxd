@@ -26,6 +26,32 @@ export const main = async (
     profile: args[1],
     user: args[0],
   });
+  // why.sh:52-63 — answer stays the live result; reason states the
+  // bundle's decision (allow → deny → blocklist → allowed), so a
+  // bundle/live disagreement shows as answer and reason contradicting
+  // each other. SafeSearch still wins for kids: dnsdist answers before
+  // any blocking.
+  let answer: string;
+  let reason: string;
+  if (d.live === '') {
+    answer = 'no answer';
+    reason = 'no address (name does not exist, or the query failed)';
+  } else if (d.safeSearch) {
+    answer = d.live;
+    reason = 'SafeSearch';
+  } else {
+    answer = d.live === '0.0.0.0' ? '0.0.0.0 (blocked)' : d.live;
+    if (d.ownAllow !== '-') {
+      reason = 'own allow rule';
+    } else if (d.ownDeny !== '-') {
+      reason = 'own deny rule';
+    } else if (d.lists !== '-') {
+      reason = 'blocklist';
+    } else {
+      reason = 'allowed (no rule matches)';
+    }
+  }
+
   const row = (label: string, value: string) => {
     io.out.write(`  ${padRight(label, 10)} · ${value}\n`);
   };
@@ -34,9 +60,9 @@ export const main = async (
   row('own allow', d.ownAllow);
   row('own deny', d.ownDeny);
   row('lists', d.lists);
-  row('safesearch', d.safesearch);
-  row('answer', d.answer);
-  row('reason', d.reason);
+  row('safesearch', d.safeSearch ? 'yes (answered by dnsdist)' : '-');
+  row('answer', answer);
+  row('reason', reason);
   return 0;
 };
 
