@@ -72,7 +72,7 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 
 1. USB-levy: luo `/mnt/backup`, lisää fstab-rivi UUID:llä (`lsblk -f`, `noauto,nofail,noatime`) ja testaa `sudo backup`.
 
-1. Tarvittaessa `build-public-page` ja `public-page on`. Lopuksi `check` (`ALL OK`) ja profiilit laitteille, jos polut muuttuivat.
+1. Tarvittaessa `build-public-page` ja `public-page on`. Lopuksi `check` (`network OK · machine OK`) ja profiilit laitteille, jos polut muuttuivat.
 
 Repoon kuuluvat tiedostot voi palauttaa myös gitistä: luo uudelle koneelle deploy-avain (julkinen avain GitHubin Deploy keys -kohtaan, ilman kirjoitusoikeutta), kirjoita `/root/.ssh/config`, kloonaa repo kansioon `/opt/nxd/repo`, luo linkki `/usr/local/bin/deploy` → `/opt/nxd/repo/server/deploy.ts` ja aja `deploy` (se vaatii Node 26:ta, katso kohta Node.js 26). Data ja salaisuudet tulevat edelleen varmuuskopiosta.
 

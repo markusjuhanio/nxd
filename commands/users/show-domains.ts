@@ -24,9 +24,9 @@ import {
 const USAGE = 'usage: show-domains <user> [profile|all]  or  @<account>';
 
 // list first, then "title · count" and the
-// indented lines. listOwnDomains reads the store: a missing store
-// still prints degraded "· 0"/"  none" sections like the failed
-// gravity read did.
+// indented lines. listOwnDomains reads the store; a missing store
+// never reaches here — the target lookup (requireStoreUser /
+// resolveOwnTarget) throws 'not-found' first.
 const show = (ctx: ServerContext, io: Io, title: string, key: OwnKey): void => {
   const lines = listOwnDomains(ctx, key);
   io.out.write(`${title} · ${lines.length}\n`);
