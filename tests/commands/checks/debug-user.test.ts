@@ -84,7 +84,6 @@ void test('debug-user errors', async () => {
         {
           acct: 'pub',
           dl: 'd9',
-          path: '/p9',
           profile: 'default',
           sni: 'pub.example.com',
           statsOff: false,

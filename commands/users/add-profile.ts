@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// add-profile.ts — create one profile for a user: random DoH
-// path + DoT SNI + download path, signed mobileconfig, probes
+// add-profile.ts — create one profile for a user: random DoT
+// SNI + download path, signed mobileconfig, probes
 // (core/profiles/lifecycle.ts addProfile).
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';

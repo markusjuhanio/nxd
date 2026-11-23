@@ -143,7 +143,6 @@ void test('getUser throws typed errors', () => {
 const profRow = (user: string, acct: string) => ({
   acct,
   dl: 'd',
-  path: '/p',
   profile: 'default',
   sni: 's',
   statsOff: false,
@@ -188,7 +187,6 @@ void test('storeProfileRow returns the row or null', () => {
   assert.deepEqual(storeProfileRow(ctx, 'a1x_liisa', 'kids'), {
     acct: 'a1x',
     dl: 'd2',
-    path: '/p2',
     profile: 'kids',
     sni: 's2.example.com',
     statsOff: false,

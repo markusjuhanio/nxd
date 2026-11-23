@@ -165,7 +165,6 @@ void test('replaceStoreRows derives users and rejects inconsistent acct', () => 
           {
             acct: 'a1',
             dl: 'd',
-            path: '/p',
             profile: 'p1',
             sni: 's',
             statsOff: false,
@@ -174,7 +173,6 @@ void test('replaceStoreRows derives users and rejects inconsistent acct', () => 
           {
             acct: 'a2',
             dl: 'd',
-            path: '/p',
             profile: 'p2',
             sni: 's',
             statsOff: false,
@@ -204,9 +202,9 @@ void test('replaceStoreRows derives users and rejects inconsistent acct', () => 
     assert.throws(() =>
       db
         .prepare(
-          'INSERT INTO profiles (user, profile, dl, path, sni, acct, stats_off) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO profiles (user, profile, dl, sni, acct, stats_off) VALUES (?, ?, ?, ?, ?, ?)',
         )
-        .run('ghost', 'p', 'd', '/p', 's', 'a', 0),
+        .run('ghost', 'p', 'd', 's', 'a', 0),
     );
   } finally {
     db.close();
@@ -287,7 +285,6 @@ void test('loadStoreRows preserves file order and debug duplicates', () => {
         {
           acct: 'a',
           dl: 'd2',
-          path: '/p2',
           profile: 'second',
           sni: 's2',
           statsOff: true,
@@ -296,7 +293,6 @@ void test('loadStoreRows preserves file order and debug duplicates', () => {
         {
           acct: 'a',
           dl: 'd1',
-          path: '/p1',
           profile: 'first',
           sni: 's1',
           statsOff: false,
@@ -416,7 +412,6 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
     insertProfileRow(db, {
       acct: 'a1x',
       dl: 'p-new',
-      path: '/dns-new',
       profile: 'vpn',
       sni: 'new.example.com',
       statsOff: true,
@@ -428,7 +423,6 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
       insertProfileRow(db, {
         acct: 'a1x',
         dl: 'p-x',
-        path: '/x',
         profile: 'vpn',
         sni: 'x',
         statsOff: false,
@@ -436,7 +430,7 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
       });
     });
     // setProfileField lands only while the stored secret still matches —
-    // 'path' stopped being a credential at roadmap 4f: only dl/sni rotate
+    // only dl/sni rotate (the path column is gone since P7)
     assert.equal(
       setProfileField(
         db,
@@ -458,7 +452,7 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
       setProfileField(db, 'a1x_new', 'vpn', 'ecs', '', 'x');
     }, /unknown profile field/);
     assert.throws(() => {
-      // @ts-expect-error — 'path' is vestigial since roadmap 4f
+      // @ts-expect-error — the path column is gone since P7
       setProfileField(db, 'a1x_new', 'vpn', 'path', '/dns-new', '/dns-rot');
     }, /unknown profile field/);
     // setProfileStats flips every profile row of the user
@@ -696,9 +690,10 @@ void test('syncListRows mirrors the catalog and keeps row status', () => {
   }
 });
 
-void test('openStore migrates a pre-C2-2 store: profiles.ecs drops, rows stay', () => {
+void test('openStore migrates a legacy store: profiles.ecs/.path drop, rows stay', () => {
   const path = tmpDb();
-  // the pre-C2-2 profiles shape — ecs TEXT NOT NULL between sni and acct
+  // the pre-C2-2 profiles shape — ecs TEXT NOT NULL between sni and
+  // acct, path between dl and sni (the column lived on until P7)
   const old = new DatabaseSync(path);
   try {
     old.exec(`
@@ -729,12 +724,12 @@ void test('openStore migrates a pre-C2-2 store: profiles.ecs drops, rows stay', 
       .all()
       .map((r) => String(r.name));
     assert.equal(cols.includes('ecs'), false);
+    assert.equal(cols.includes('path'), false);
     const rows = listProfileRows(db);
     assert.deepEqual(rows, [
       {
         acct: 'a_old',
         dl: 'd1',
-        path: '/p1',
         profile: 'default',
         sni: 's1',
         statsOff: false,

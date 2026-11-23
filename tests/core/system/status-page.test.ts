@@ -102,7 +102,6 @@ void test('buildPublicPage rejects', async () => {
         {
           acct: 'pub',
           dl: 'd1',
-          path: '/d1',
           profile: 'work',
           sni: 's.example.com',
           statsOff: false,

@@ -625,7 +625,6 @@ export const FIXTURE = {
     {
       acct: 'a1x',
       dl: 'd1',
-      path: '/p1',
       profile: 'default',
       sni: 's1.example.com',
       statsOff: false,
@@ -634,7 +633,6 @@ export const FIXTURE = {
     {
       acct: 'a1x',
       dl: 'd2',
-      path: '/p2',
       profile: 'kids',
       sni: 's2.example.com',
       statsOff: false,
@@ -643,7 +641,6 @@ export const FIXTURE = {
     {
       acct: 'a1x',
       dl: 'd3',
-      path: '/p3',
       profile: 'default',
       sni: 's3.example.com',
       statsOff: true,
@@ -652,7 +649,6 @@ export const FIXTURE = {
     {
       acct: 'b2y',
       dl: 'd4',
-      path: '/p4',
       profile: 'default',
       sni: 's4.example.com',
       statsOff: false,
@@ -909,7 +905,6 @@ export const LIFE_PROFILES: ProfileRow[] = [
   {
     acct: 'a1x',
     dl: 'p-1111111111111111',
-    path: '/dns-old1',
     profile: 'default',
     sni: 'old1.example.com',
     statsOff: false,
@@ -918,7 +913,6 @@ export const LIFE_PROFILES: ProfileRow[] = [
   {
     acct: 'a1x',
     dl: 'p-2222222222222222',
-    path: '/dns-old2',
     profile: 'kids',
     sni: 'old2.example.com',
     statsOff: false,
@@ -927,7 +921,6 @@ export const LIFE_PROFILES: ProfileRow[] = [
   {
     acct: 'a1x',
     dl: 'p-3333333333333333',
-    path: '/dns-old3',
     profile: 'default',
     sni: 'old3.example.com',
     statsOff: true,
@@ -963,7 +956,6 @@ export const PUB_PROFILES: ProfileRow[] = [
   {
     acct: 'pub',
     dl: 'd1',
-    path: '/d1',
     profile: 'default',
     sni: 's1.example.com',
     statsOff: false,
@@ -972,7 +964,6 @@ export const PUB_PROFILES: ProfileRow[] = [
   {
     acct: 'pub',
     dl: 'd2',
-    path: '/d2',
     profile: 'kids',
     sni: 's2.example.com',
     statsOff: false,

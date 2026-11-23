@@ -72,7 +72,6 @@ void test('getUsage maps a missing/empty acct to "unknown"', () => {
   const row = (user: string): ProfileRow => ({
     acct: '',
     dl: 'd',
-    path: '/p',
     profile: 'default',
     sni: 's',
     statsOff: false,

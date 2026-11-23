@@ -169,7 +169,6 @@ void test('domainDecision: clean name is allowed', () => {
 const ROW: ProfileRow = {
   acct: 'a1x',
   dl: 'd1',
-  path: '/p1',
   profile: 'default',
   sni: 's1.example.com',
   statsOff: false,
@@ -196,13 +195,8 @@ void test('userRecordFor: sni key only, lowercase, miss, mismatch', () => {
   // the row's sni may carry uppercase — the lookup lowercases like the
   // generator's write
   assert.deepEqual(userRecordFor(cdb, { ...ROW, sni: 'S1.Example.com' }), mine);
-  // no sni key → null, even when a path key holds this row's record
+  // no sni key → null — stray keys ('/p1', '/taken') are never consulted
   assert.equal(userRecordFor(cdb, { ...ROW, sni: 'nope.example.com' }), null);
-  // …and a path key holding another user's record changes nothing
-  assert.equal(
-    userRecordFor(cdb, { ...ROW, path: '/taken', sni: 'nope.example.com' }),
-    null,
-  );
   // a key whose record names a different user+profile is skipped
   assert.equal(userRecordFor(cdb, { ...ROW, sni: 'taken.example.com' }), null);
 });

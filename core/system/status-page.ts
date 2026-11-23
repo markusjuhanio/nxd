@@ -111,7 +111,7 @@ export const buildPublicPage = async (
   const liveDir = dirname(ctx.publicIndex);
   // build-public-page.sh:17-44 — per profile default/ads/security/kids:
   // the user+profile row (the store's profiles table since b3-2; the
-  // bash grepped 'user="USR", profile="P"' lines), dl/path/sni into the
+  // bash grepped 'user="USR", profile="P"' lines), dl/sni into the
   // card + tab.
   const cardLines: string[] = [];
   const tabLines: string[] = [];

@@ -126,8 +126,8 @@ export const updateProfile = async (
     throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
   }
   // update-profile.sh:19-20 — dl= is the verbatim field; since roadmap
-  // 4f the DoH URL is built from sni= (the credential) and path= is
-  // vestigial — its presence is no longer required either.
+  // 4f the DoH URL is built from sni= (the credential — path= was a
+  // vestige then, the column is gone since P7).
   const dl = row.dl;
   if (row.sni === '' || dl === '') {
     throw new NxdError('failed', `sni or dl missing for ${usr}/${prof}`);

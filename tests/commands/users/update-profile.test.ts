@@ -120,15 +120,13 @@ void test('update-profile usage and name errors', async () => {
 
 void test('update-profile missing sni/dl reports the resurrected diagnostic', async () => {
   // canonical rows can't omit fields (b3-1: the store is the source) —
-  // empty sni/dl values produce the same '' the field grep missed; the
-  // path column is vestigial since roadmap 4f and gates nothing
+  // empty sni/dl values produce the same '' the field grep missed
   const { ctx } = fixtureCtx({
     rows: {
       profiles: [
         {
           acct: 'a1x',
           dl: 'd9',
-          path: '/p9',
           profile: 'default',
           sni: '',
           statsOff: false,
@@ -137,7 +135,6 @@ void test('update-profile missing sni/dl reports the resurrected diagnostic', as
         {
           acct: 'a1x',
           dl: '',
-          path: '/p9',
           profile: 'kids',
           sni: 's',
           statsOff: false,

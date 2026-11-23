@@ -113,8 +113,8 @@ export interface AddedProfile {
   user: string;
 }
 
-// add-profile.sh — everything after the command's arg parsing: the DoH
-// path, DoT name and download path, the profiles/users store write +
+// add-profile.sh — everything after the command's arg parsing: the DoT
+// name and download path, the profiles/users store write +
 // bundle publish, the mobileconfig re-render and the probes. opts.checks
 // is the addUser hook (roadmap 2 b2-3): its quota/duplicate checks run
 // inside the same transaction, before the duplicate-profile check, so
@@ -141,10 +141,9 @@ export const addProfile = async (
   if (prof === 'all') {
     throw new NxdError('invalid', '"all" is reserved (user-level own domains)');
   }
-  // :51-53 — three random hexes (openssl rand -hex 8 → randomBytes,
-  // decision fold #7; generated before anything is written). `path`
-  // stays a stored column but is no longer a credential (roadmap 4f).
-  const pathToken = `dns-${randomBytes(8).toString('hex')}`;
+  // :51-53 — two random hexes (openssl rand -hex 8 → randomBytes,
+  // decision fold #7; generated before anything is written). The third
+  // one filled `profiles.path`, a column gone since P7.
   const sniHost = `${randomBytes(8).toString('hex')}.${domain}`;
   const dl = `p-${randomBytes(8).toString('hex')}`;
   const added = await writeStore(
@@ -200,7 +199,6 @@ export const addProfile = async (
       insertProfileRow(db, {
         acct,
         dl,
-        path: `/${pathToken}`,
         profile: prof,
         sni: sniHost,
         statsOff: false,

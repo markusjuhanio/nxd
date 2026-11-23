@@ -58,7 +58,6 @@ void test('add-profile new user happy path', async () => {
     const row = getProfileRow(db, 'a1x_new', 'vpn');
     assert.ok(row !== null);
     assert.match(row.dl, /^p-[0-9a-f]{16}$/);
-    assert.match(row.path, /^\/dns-[0-9a-f]{16}$/);
     assert.match(row.sni, /^[0-9a-f]{16}\.example\.com$/);
     assert.equal(row.acct, 'a1x');
   } finally {

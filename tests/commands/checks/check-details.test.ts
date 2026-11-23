@@ -21,7 +21,6 @@ void test('check-details section layout on degraded input', async () => {
         {
           acct: 'a1x',
           dl: 'd1',
-          path: '/dns-0123456789abcdef',
           profile: 'default',
           sni: 's1.example.com',
           statsOff: false,

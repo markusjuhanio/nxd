@@ -15,8 +15,9 @@ import { NxdError } from '../runtime/errors.ts';
 
 // The store's row shapes (moved here from the deleted Lua-file parsers
 // in C2-2 — they describe store rows, not file text). ProfileRow lost
-// its ecs field with the ECS scheme; StoreRows is the set
-// replaceStoreRows/loadStoreRows swap wholesale (test seeding).
+// its ecs field with the ECS scheme and its path field at P7; StoreRows
+// is the set replaceStoreRows/loadStoreRows swap wholesale (test
+// seeding).
 export interface AccountRow {
   contact: string;
   id: string;
@@ -37,7 +38,6 @@ export interface LimitRow {
 export interface ProfileRow {
   acct: string;
   dl: string;
-  path: string;
   profile: string;
   sni: string;
   statsOff: boolean;
@@ -69,7 +69,6 @@ CREATE TABLE IF NOT EXISTS profiles (
   user TEXT NOT NULL REFERENCES users (user),
   profile TEXT NOT NULL,
   dl TEXT NOT NULL,
-  path TEXT NOT NULL,
   sni TEXT NOT NULL,
   acct TEXT NOT NULL,
   stats_off INTEGER NOT NULL
@@ -123,16 +122,16 @@ export const openStore = (
   db.exec('PRAGMA journal_mode=WAL');
   db.exec('PRAGMA foreign_keys=ON');
   db.exec(STORE_SCHEMA);
-  // C2-2: profiles.ecs is gone. CREATE TABLE IF NOT EXISTS leaves the
-  // column in stores created before the schema change, so drop it
-  // explicitly — one-way, the ECS values are dead data.
-  const hasEcs = db
-    .prepare(
-      "SELECT name FROM pragma_table_info('profiles') WHERE name = 'ecs'",
-    )
-    .get();
-  if (hasEcs !== undefined) {
-    db.exec('ALTER TABLE profiles DROP COLUMN ecs');
+  // C2-2 + P7: profiles.ecs and profiles.path are gone. CREATE TABLE
+  // IF NOT EXISTS leaves the columns in stores created before the
+  // schema change, so drop them explicitly — one-way, dead data.
+  for (const col of ['ecs', 'path']) {
+    const has = db
+      .prepare("SELECT name FROM pragma_table_info('profiles') WHERE name = ?")
+      .get(col);
+    if (has !== undefined) {
+      db.exec(`ALTER TABLE profiles DROP COLUMN ${col}`);
+    }
   }
   if (!memory) {
     // SQLite creates the db and its -wal/-shm side files 0644 & ~umask;
@@ -244,19 +243,11 @@ export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
     insUser.run(user, acct);
   }
   const insProf = db.prepare(
-    'INSERT INTO profiles (user, profile, dl, path, sni, acct, stats_off) ' +
-      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO profiles (user, profile, dl, sni, acct, stats_off) ' +
+      'VALUES (?, ?, ?, ?, ?, ?)',
   );
   for (const p of rows.profiles) {
-    insProf.run(
-      p.user,
-      p.profile,
-      p.dl,
-      p.path,
-      p.sni,
-      p.acct,
-      p.statsOff ? 1 : 0,
-    );
+    insProf.run(p.user, p.profile, p.dl, p.sni, p.acct, p.statsOff ? 1 : 0);
   }
   const insLim = db.prepare('INSERT INTO limits (key, value) VALUES (?, ?)');
   for (const l of rows.limits) {
@@ -310,7 +301,7 @@ export const loadStoreRows = (db: DatabaseSync): StoreRows => {
   const debug = listDebugRows(db);
   const profiles = db
     .prepare(
-      'SELECT user, profile, dl, path, sni, acct, stats_off ' +
+      'SELECT user, profile, dl, sni, acct, stats_off ' +
         'FROM profiles ORDER BY seq',
     )
     .all()
@@ -428,7 +419,6 @@ const profileRowOf = (r: Record<string, unknown>): ProfileRow => {
   return {
     acct: txt(r.acct),
     dl: txt(r.dl),
-    path: txt(r.path),
     profile: txt(r.profile),
     sni: txt(r.sni),
     statsOff: num(r.stats_off) === 1,
@@ -437,7 +427,7 @@ const profileRowOf = (r: Record<string, unknown>): ProfileRow => {
 };
 
 const PROFILE_SELECT =
-  'SELECT user, profile, dl, path, sni, acct, stats_off FROM profiles';
+  'SELECT user, profile, dl, sni, acct, stats_off FROM profiles';
 
 export const listUserRows = (db: DatabaseSync): UserRow[] => {
   return db
@@ -499,17 +489,9 @@ export const listProfileRows = (
 
 export const insertProfileRow = (db: DatabaseSync, row: ProfileRow): void => {
   db.prepare(
-    'INSERT INTO profiles (user, profile, dl, path, sni, acct, stats_off) ' +
-      'VALUES (?, ?, ?, ?, ?, ?, ?)',
-  ).run(
-    row.user,
-    row.profile,
-    row.dl,
-    row.path,
-    row.sni,
-    row.acct,
-    row.statsOff ? 1 : 0,
-  );
+    'INSERT INTO profiles (user, profile, dl, sni, acct, stats_off) ' +
+      'VALUES (?, ?, ?, ?, ?, ?)',
+  ).run(row.user, row.profile, row.dl, row.sni, row.acct, row.statsOff ? 1 : 0);
 };
 
 export const deleteProfileRows = (
@@ -523,8 +505,8 @@ export const deleteProfileRows = (
   return Number(r.changes);
 };
 
-// Single-field rotate (dl/sni — path stopped being a credential at
-// roadmap 4f): the UPDATE only lands while the stored secret still
+// Single-field rotate (dl/sni — the path column is gone since P7): the
+// UPDATE only lands while the stored secret still
 // equals expected — 0 changes means the row is gone or the secret
 // already rotated, and the caller disambiguates.
 export const setProfileField = (

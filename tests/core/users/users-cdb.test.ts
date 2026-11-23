@@ -103,7 +103,6 @@ void test('the sni key is lowercased', () => {
         {
           acct: 'a1x',
           dl: 'd1',
-          path: '/p1',
           profile: 'default',
           sni: 'S1.Example.COM',
           statsOff: false,
@@ -315,7 +314,6 @@ void test('an sni/u-alias key collision keeps the first record', () => {
         {
           acct: 'a1x',
           dl: 'd1',
-          path: '/same',
           profile: 'default',
           sni: 'same.example.com',
           statsOff: false,
@@ -324,7 +322,6 @@ void test('an sni/u-alias key collision keeps the first record', () => {
         {
           acct: 'b2y',
           dl: 'd4',
-          path: '/same',
           profile: 'default',
           sni: 'same.example.com',
           statsOff: false,
