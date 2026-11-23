@@ -1,3 +1,9 @@
+## [2026-11-23 15:26] [nxd] [main] roadmap 4d D2 — safesearch to store table
+
+- Task: roadmap 4d D2 — `safesearch-update` writes the resolved SafeSearch addresses to a new `safesearch` store table; `bundle-build`/`why` read it; `safesearch.lua` + render/parse out.
+- Plan: `.agents/plans/2026-11-23-safesearch-store.md` — approved, not started. Complexity 5/10; plan review 2 rounds, round 2 no findings (`.agents/reports/plan-review-safesearch-store.md`).
+- Status: **approved, not started** — next session implements from the plan.
+
 ## [2026-11-23 14:58] [nxd] [main] roadmap 4d D1 — shared job-status record
 
 - Task: roadmap 4d D1 — one mechanism every named cron job reports through + one `check` `Jobs` row. Plan `.agents/plans/2026-11-23-jobs-status.md` — approved, implemented, deleted at finalize.
