@@ -1,3 +1,7 @@
+## [2026-11-23 14:03] [nxd] [main] roadmap 4d D1 — shared job-status record — plan approved, not started
+
+Plan: `.agents/plans/2026-11-23-jobs-status.md` — approved by owner 2026-11-23 (2 plan-review rounds, clean); implementation starts in a new session. Design: one file per job under `/var/lib/admin-audit/jobs/` (`OK=`/`ERR=`/`MSG=` KEY= lines) written through `runJob` in new `core/system/jobs.ts`; `check` gains a `Jobs` row + `jobs` warn (never/stale/fail + derived `bundle` drift entry); `trim-stats` cron line gains `>> /var/log/trim-stats.log 2>&1`.
+
 ## [2026-11-23 13:25] [nxd] [main] P7 — drop profiles.path
 
 - Task: roadmap 4d P7 — drop the dead `profiles.path` column like `ecs` (W15 option b). Plan `.agents/plans/2026-11-23-profiles-path-drop.md` — approved, implemented, deleted at finalize.
