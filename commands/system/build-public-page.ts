@@ -13,7 +13,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // build-public-page.sh:6 — USR=${1:-nxd_public} (extra args ignored)
+  // USR=${1:-nxd_public} (extra args ignored)
   const r = await buildPublicPage(ctx, args[0] || 'nxd_public');
   io.out.write(
     r.live

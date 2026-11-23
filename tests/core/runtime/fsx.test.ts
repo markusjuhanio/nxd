@@ -1,7 +1,7 @@
 // Tests for core/runtime/fsx.ts — the bash [ -f ] / [ -r ] / tolerant-read
-// helpers, atomicWrite (mktemp+chmod+mv parity,
-// public-stats.sh:23-26 / update-check.sh:19-21) and rmForce (rm -f
-// parity, trim-caddy-log.sh:11 / public-stats.sh:10).
+// helpers, atomicWrite (mktemp+chmod+mv parity — public-stats,
+// update-check) and rmForce (rm -f parity — trim-caddy-log,
+// public-stats).
 import assert from 'node:assert/strict';
 import {
   existsSync,

@@ -19,7 +19,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // add-user.sh:8-12 — ${1:?usage}; an arg containing '_' is the
+  // ${1:?usage}; an arg containing '_' is the
   // <acct>_<name> form split at the FIRST underscore, else the
   // <account> <name> form; ${N:-50} treats unset AND empty as 50
   const arg0 = args[0] ?? '';
@@ -43,16 +43,15 @@ export const main = async (
     qps = args[2] || '50';
   }
   const res = await addUser(ctx, acct, name, qps);
-  // :29 — the `| head` cut, kept: the URL lines stay hidden (the
+  // the `| head` cut, kept: the URL lines stay hidden (the
   // Pi-hole group line was one of the printed four until C2-1)
   for (const line of addedProfileLines(res.added).slice(0, 3)) {
     io.out.write(`${line}\n`);
   }
-  // :30-31 — rate-limit.sh "$USR" "$QPS" ran when QPS > 0
+  // rate-limit "$USR" "$QPS" ran when QPS > 0
   if (res.limit !== null) {
     io.out.write(`${limitLine(res.user, res.limit)}\n`);
   }
-  // :33
   io.out.write(`show links: show-profile ${res.user} default\n`);
   return 0;
 };

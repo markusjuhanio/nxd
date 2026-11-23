@@ -18,7 +18,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // rotate-download-path.sh:9-13 — ${1:?usage}; resolve_user; ${2:?usage}
+  // ${1:?usage}; resolve_user; ${2:?usage}
   // is checked AFTER resolve_user (no profile-name validation in bash)
   const usrArg = args[0] ?? '';
   if (usrArg === '') {
@@ -29,7 +29,7 @@ export const main = async (
   if (prof === '') {
     throw new NxdError('usage', USAGE);
   }
-  // :19-22 — the re-render's two lines print via the onRendered hook,
+  // the re-render's two lines print via the onRendered hook
   // before the rotated line below (bash printed them mid-script)
   await rotateDownloadPath(ctx, usr, prof, (enddate) => {
     for (const line of updatedProfileLines(prof, enddate)) {

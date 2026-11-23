@@ -1,4 +1,4 @@
-// core/checks/since.ts — port of check-since.inc: the start of the
+// core/checks/since.ts — port of check-since: the start of the
 // reporting window is the later of "24 hours ago" and the last reset
 // (/etc/check-reset, written by reset-logs). Also the one home of the
 // kernel-log window fetch and the reset writer.
@@ -16,7 +16,7 @@ export interface CheckSince {
   sinceSec: number;
 }
 
-// check-since.inc:2-8. nowSec replaces `date +%s` (callers pass
+// nowSec replaces `date +%s` (callers pass
 // Math.floor(nowMs/1000)); the bash NOW env override is not ported — no S2
 // caller sets it and sudo env_reset strips it anyway.
 export const checkSince = (ctx: ServerContext, nowSec: number): CheckSince => {
@@ -72,7 +72,7 @@ export const checkWindow = async (
   return { kernel, since };
 };
 
-// reset-logs.sh:5-6 — `date +%s > /etc/check-reset`; the 'counters reset:'
+// `date +%s > /etc/check-reset`; the 'counters reset:'
 // message is rendered by the command.
 export const resetCheckWindow = (ctx: ServerContext): number => {
   const nowSec = Math.floor((ctx.nowMs ?? Date.now()) / 1000);

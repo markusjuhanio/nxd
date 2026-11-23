@@ -30,7 +30,7 @@ import { ownStoreDrop } from '../users/own-domains.ts';
 import { storeAccountUsers, storeProfiles } from '../users/users.ts';
 import { accountRow, accountRows, accountRowStats } from './accounts.ts';
 
-// add-account.sh:10 — ERE ^[^[:space:]"\\]+@[^[^:space:]"\\]+$; POSIX
+// ERE ^[^[:space:]"\\]+@[^[^:space:]"\\]+$; POSIX
 // [[:space:]] ≈ JS \s for the admin-typed inputs this sees.
 const CONTACT_RE = /^[^\s"\\]+@[^\s"\\]+$/;
 
@@ -38,7 +38,7 @@ export interface AddAccountResult {
   id: string;
 }
 
-// add-account.sh — the account row plus the shared 150 qps limit now
+// add-account — the account row plus the shared 150 qps limit now
 // commit in ONE writeStore transaction (they were two writes before);
 // opts.onCreated fires after the commit+publish like the command's
 // 'account created:' line.
@@ -47,11 +47,11 @@ export const addAccount = async (
   contact: string,
   opts?: { id?: string; onCreated?: (id: string) => void },
 ): Promise<AddAccountResult> => {
-  // add-account.sh:11 — contact must be an email address
+  // contact must be an email address
   if (!CONTACT_RE.test(contact)) {
     throw new NxdError('invalid', 'contact must be an email address');
   }
-  // add-account.sh:16-21 — generate a+6hex until the id is unused
+  // generate a+6hex until the id is unused
   // (od -An -N3 -tx1 /dev/urandom | tr -d → 3 bytes = 6 hex chars)
   const ids = new Set(accountRows(ctx).map((r) => r.id));
   let id = opts?.id ?? '';
@@ -60,7 +60,7 @@ export const addAccount = async (
       id = `a${randomBytes(3).toString('hex')}`;
     } while (ids.has(id));
   }
-  // add-account.sh:22-28 — validate, then duplicate id/contact checks
+  // validate, then duplicate id/contact checks
   // (inside BEGIN IMMEDIATE so a concurrent add cannot slip between)
   if (!validAccountId(id)) {
     throw new NxdError('invalid', 'invalid id: use a-z and 0-9, 2-16 chars');
@@ -81,7 +81,7 @@ export const addAccount = async (
         maxProfiles: '20',
         maxUsers: '5',
       });
-      // add-account.sh:32 — the shared 150 qps account limit
+      // the shared 150 qps account limit
       setLimitRow(db, `@${id}`, '150');
     },
     { audit: `add-account ${id}` },
@@ -90,7 +90,7 @@ export const addAccount = async (
   return { id };
 };
 
-// set-quota.sh — user/profile limits of an account; refuses limits below
+// set-quota — user/profile limits of an account; refuses limits below
 // current usage. Strings kept verbatim so '08' is written and echoed.
 // The command owns the usage check and prints the 'quota for' line.
 export const setAccountQuota = async (
@@ -99,7 +99,7 @@ export const setAccountQuota = async (
   maxUsers: string,
   maxProfiles: string,
 ): Promise<void> => {
-  // set-quota.sh:12-14 — name, then both numbers, then >= 1 (bash [ ]
+  // name, then both numbers, then >= 1 (bash [ ]
   // decimal compares via bashTestInt; null = >int64 → same || branch)
   if (!validName(acct)) {
     throw new NxdError('invalid', 'account must be a-z0-9');
@@ -112,12 +112,12 @@ export const setAccountQuota = async (
   if (muN === null || muN < 1n || mpN === null || mpN < 1n) {
     throw new NxdError('invalid', 'limits must be at least 1');
   }
-  // set-quota.sh:15 — unknown account (the store read degrades like the
+  // unknown account (the store read degrades like the
   // missing-file grep did: no row → not-found)
   if (accountRow(ctx, acct) === null) {
     throw new NxdError('not-found', `unknown account: ${acct}`);
   }
-  // set-quota.sh:16-17 — NU unique users / NP matching lines, now the
+  // NU unique users / NP matching lines, now the
   // store's profile rows (roadmap 2 b3-2); a missing store already
   // failed at the accountRow check above, so stats is never null —
   // the old missing-users.lua 'account uses  profiles' branch is gone.
@@ -130,7 +130,7 @@ export const setAccountQuota = async (
   if (mpN < BigInt(np)) {
     throw new NxdError('limit', `account uses ${np} profiles, limit too low`);
   }
-  // set-quota.sh:20-21 — the row update; the in-transaction UPDATE
+  // the row update; the in-transaction UPDATE
   // matching 0 rows means the account was deleted between the pre-check
   // and BEGIN IMMEDIATE → same 'unknown account' as deleteAccount's
   // re-check. Publishes nothing: quotas feed no generated file.
@@ -145,7 +145,7 @@ export const setAccountQuota = async (
   );
 };
 
-// del-account.sh — everything after the confirm (the command owns it,
+// del-account — everything after the confirm (the command owns it,
 // checks included: it runs the same name/existence/has-users checks
 // before the prompt like today). Deletes the row, clears the shared
 // rate limit and drops the account-level own-domain rows — the drop
@@ -154,16 +154,16 @@ export const deleteAccount = async (
   ctx: ServerContext,
   acct: string,
 ): Promise<void> => {
-  // del-account.sh:6-7 — valid_name ^[a-z0-9]+$
+  // valid_name ^[a-z0-9]+$
   if (!validName(acct)) {
     throw new NxdError('invalid', `invalid name: ${acct}`);
   }
-  // del-account.sh:10 — unknown account (store read, missing store = no
+  // unknown account (store read, missing store = no
   // row like the missing-file grep)
   if (accountRow(ctx, acct) === null) {
     throw new NxdError('not-found', `unknown account: ${acct}`);
   }
-  // del-account.sh:11-16 — users of the account: the command runs the
+  // users of the account: the command runs the
   // same check before the confirm; this re-check guards API callers
   const users = storeAccountUsers(ctx, acct);
   if (users.length > 0) {
@@ -173,8 +173,8 @@ export const deleteAccount = async (
         'delete them first with del-user.',
     );
   }
-  // del-account.sh:19-20 — the row delete and the shared-limit clear
-  // (rate-limit.sh "@ACCT" 0) commit in one transaction; the in-txn
+  // the row delete and the shared-limit clear
+  // (rate-limit "@ACCT" 0) commit in one transaction; the in-txn
   // re-check replaces the old fresh file re-read for the confirm window
   await writeStore(
     ctx,
@@ -187,7 +187,7 @@ export const deleteAccount = async (
     },
     { audit: `del-account ${acct}` },
   );
-  // del-account.sh:22-24 — the account-level own-domain rows go
+  // the account-level own-domain rows go
   // unconditionally now
   await ownStoreDrop(ctx, { level: 'account', target: acct });
 };

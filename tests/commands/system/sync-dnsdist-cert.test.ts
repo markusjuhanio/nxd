@@ -36,7 +36,7 @@ void test('sync-dnsdist-cert prints the synced line, exit 0', async () => {
 void test('sync-dnsdist-cert child failure exits with the child code', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
-    // sync-dnsdist-cert.sh:9 — chown fails → ExecError → runMain prints
+    // chown fails → ExecError → runMain prints
     // its line and exits the child's code (3)
     [bin.chown]: () => ({ code: 3 }),
     [bin.install]: () => ({}),

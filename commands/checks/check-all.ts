@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // check-all.ts — the fast health overview; getCheck collects, this
-// renders the report (check-all.sh:129-169) verbatim.
+// renders the report verbatim.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
@@ -28,7 +28,7 @@ export const main = async (
   const d = await getCheck(ctx);
   const nowSec = Math.floor(d.nowMs / 1000);
   const row = (label: string, value: string): void => {
-    // check-all.sh:132 ff — printf "  %-10s · %s\n"
+    // printf "  %-10s · %s\n"
     io.out.write(`  ${padRight(label, 10)} · ${value}\n`);
   };
 
@@ -38,7 +38,7 @@ export const main = async (
     d.files.diagnostics + (d.files.crash === null ? '' : `${d.files.crash}\n`),
   );
 
-  // check-all.sh:122-125 — warn split → status line
+  // warn split → status line
   const nw = d.warn.filter((w) => !machineWarns.has(w));
   const mw = d.warn.filter((w) => machineWarns.has(w));
   const stLine = `network ${nw.length === 0 ? 'OK' : `CHECK ${nw.join(' ')}`} · machine ${mw.length === 0 ? 'OK' : `CHECK ${mw.join(' ')}`}`;
@@ -101,7 +101,7 @@ export const main = async (
         .map((j) => `${j.state} ${j.name}`)
         .join(' · ');
 
-  // check-all.sh:129-169 — the report verbatim
+  // the report verbatim
   io.out.write(`== ${d.hostname} ${localHm(d.nowMs)} == ${stLine}\n\n`);
   io.out.write('WORKS\n');
   row('Services', svc);

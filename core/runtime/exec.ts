@@ -146,7 +146,7 @@ const SHELLS = new Set([
 // strings the same way. basename is lowercased — case-insensitive filesystems
 // resolve BASH → bash. allowShell:true is the explicit escape hatch; no
 // current caller needs it (deploy.ts's `bash -n` loop was removed at S12).
-// A pre-TS deploy.sh rollback execs the script directly — no allowShell.
+// A pre-TS deploy rollback execs the script directly — no allowShell.
 // Launcher-wrapped forms (`env bash`, `sudo bash`) are not unwrapped —
 // convention + review covers them.
 const isShellArgv0 = (argv: readonly string[]): boolean => {

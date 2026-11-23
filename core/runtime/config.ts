@@ -44,7 +44,7 @@ export const parseEnvFile = (
 };
 
 // The env Caddy runs with — its two systemd EnvironmentFiles merged
-// later-wins (update-caddy.sh:25 set -a / . env / . ovh.env); a missing
+// later-wins (set -a; . env; . ovh.env; set +a); a missing
 // file only loses its vars. Shared by deploy's `caddy adapt` gate and
 // update-caddy's `caddy validate` so both check what the service loads.
 export const caddyEnv = (ctx: ServerContext): Record<string, string> => {

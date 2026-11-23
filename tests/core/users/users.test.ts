@@ -1,4 +1,4 @@
-// Tests for core/users/users.ts — resolve-user.inc:5-19 semantics and
+// Tests for core/users/users.ts — resolve-user semantics and
 // the store readers (the store is the only data source since C2-2).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

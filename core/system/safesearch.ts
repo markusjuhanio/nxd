@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 
 // core/system/safesearch.ts — hourly SafeSearch address refresh (ports
-// safesearch-update.sh): resolves the kids engines' safe addresses via
+// safesearch-update): resolves the kids engines' safe addresses via
 // local unbound and rewrites the store's safesearch table only when
 // the sorted addresses change, so data.log stays quiet; a failed
 // lookup keeps the old rows. The write rides writeStore, so the new
@@ -45,7 +45,7 @@ export const safesearchUpdate = async (
     ips: ips.join(','),
     target,
   }));
-  // safesearch-update.sh:23-26 — cmp -s: identical addresses → keep
+  // cmp -s: identical addresses → keep
   // the rows (no write, no audit line)
   const stored = new Map(
     (readStore(ctx.dataDb, listSafesearchRows) ?? []).map((r) => [

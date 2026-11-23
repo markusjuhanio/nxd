@@ -20,7 +20,7 @@ import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { resolveStoreUser } from '../../core/users/users.ts';
 
-// rate-limit.sh:26,28 — ${k/#_ip/ip}: prefix substitution, so _ip → ip
+// ${k/#_ip/ip}: prefix substitution, so _ip → ip
 // and _ipx → ipx alike.
 const ipDisplay = (k: string): string => {
   return k.startsWith('_ip') ? `ip${k.slice(3)}` : k;
@@ -31,7 +31,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // rate-limit.sh:12-16 — resolve non-ip/non-@ targets first, then
+  // resolve non-ip/non-@ targets first, then
   // validate the name, then the qps, THEN ip → _ip.
   let usr = args[0] ?? '';
   const qps = args[1] ?? '';
@@ -48,7 +48,7 @@ export const main = async (
     usr = '_ip';
   }
   const limits = storeLimits(ctx);
-  // rate-limit.sh:23-30 — read mode
+  // read mode
   if (qps === '') {
     if (usr === '') {
       if (limits.size === 0) {
@@ -65,7 +65,7 @@ export const main = async (
     );
     return 0;
   }
-  // rate-limit.sh:32-61 — write mode (applyLimit owns :32-57 and throws)
+  // write mode (applyLimit owns the store write and throws)
   await applyLimit(ctx, usr, qps);
   const qn = bashTestInt(qps);
   if (usr === '_ip') {

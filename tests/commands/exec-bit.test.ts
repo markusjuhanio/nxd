@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 // linked command (/usr/local/bin|sbin → file): it must keep the executable
 // bit, and so must server/deploy.ts — /usr/local/bin/deploy links straight
 // to the deployed copy /opt/nxd/dns/deploy.ts (server/links + a manifest
-// file row). deploy.sh synced dns/scripts/ as a dir via
+// file row). deploy synced dns/scripts/ as a dir via
 // rsync -rlpc, whose dry-run detection missed attribute-only diffs — a
 // mode-only commit looked "in sync" on mini and left check/details/why/live
 // at 644 (sudo: command not found). This test fails on the repo side

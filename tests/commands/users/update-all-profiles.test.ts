@@ -32,7 +32,7 @@ void test('update-all-profiles re-signs every row in order', async () => {
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(stderrText(err), '');
   // one "profile updated" + "certificate" pair per users.lua row, in
-  // file order (update-all-profiles.sh:4-5)
+  // file order
   assert.equal(
     stdoutText(out),
     [
@@ -88,7 +88,7 @@ void test('update-all-profiles continues past a failure but exits 1', async () =
   // the failure's error went to stderr, then the summary line
   assert.match(stderrText(err), /install/);
   assert.ok(stderrText(err).endsWith('1 of 4 profiles failed\n'));
-  // :30-36 runs before the failing install — matti's uuids persist anyway
+  // the uuid writes run before the failing install — matti's uuids persist anyway
   assert.ok(existsSync(join(ctx.profileStateDir, 'a1x_matti-default.uuid')));
 });
 

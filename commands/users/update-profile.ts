@@ -18,26 +18,25 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // update-profile.sh:9 — ${1:?…} usage check comes first
+  // ${1:?…} usage check comes first
   const usrArg = args[0];
   if (!usrArg) {
     throw new NxdError('usage', USAGE);
   }
-  // update-profile.sh:10-11 — resolve_user <arg> (full id or unique short)
+  // resolve_user <arg> (full id or unique short)
   const usr = resolveStoreUser(ctx, usrArg);
-  // update-profile.sh:12 — ${2:?…} is checked AFTER resolve_user
+  // ${2:?…} is checked AFTER resolve_user
   const prof = args[1];
   if (!prof) {
     throw new NxdError('usage', USAGE);
   }
   // PROF fed the grep pattern, the state-file path and the signed XML
-  // unchecked in bash; add-profile.sh:16 already enforces [a-z0-9]+ for
+  // unchecked in bash; add-profile already enforces [a-z0-9]+ for
   // every real profile, so only hand-invocations change behavior.
   if (!validName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
   }
   const { enddate } = await updateProfile(ctx, usr, prof);
-  // update-profile.sh:82-83
   for (const line of updatedProfileLines(prof, enddate)) {
     io.out.write(`${line}\n`);
   }

@@ -26,7 +26,7 @@ import {
 
 const NOW = FIXTURE_NOW;
 
-// update-caddy.sh:9,18,35 fixtures; :15-17 module list
+// fixtures; module list
 const CADDY_V_OLD = 'v2.8.4 h1:oldbuild\n';
 const CADDY_V_NEW = 'v2.9.0 h1:newbuild\n';
 const MODULES_OK = 'http.handlers.ovh\nhttp.handlers.layer4\n';
@@ -50,7 +50,7 @@ const collectEmit = () => {
 
 // The built binary's argv[0] is a random mkdtemp path → the '*' fallback
 // dispatches on argv[1]; bin.caddy version answers OLD until the swap
-// install lands, then NEW (update-caddy.sh:9 vs :35 — same path, the
+// install lands, then NEW (same path — the
 // install replaced its content)
 const caddyRunner = (
   o: {
@@ -96,8 +96,8 @@ void test('update-caddy --build-only stops before the swap', async () => {
   const { calls, runner } = caddyRunner();
   ctx.runner = runner;
   const { emit, err, out } = collectEmit();
-  // update-caddy.sh:9-23 — version, build, module checks, version,
-  // --build-only exit; nothing from :25 on
+  // version, build, module checks, version
+  // --build-only exit; the swap never runs
   assert.equal(await updateCaddy(ctx, { buildOnly: true, emit }), 'built');
   assert.deepEqual(out, [
     'old version: v2.8.4 h1:oldbuild',
@@ -120,7 +120,7 @@ void test('update-caddy --build-only stops before the swap', async () => {
     '--output',
   ]);
   assert.equal(calls[1].argv.at(-1), built);
-  // update-caddy.sh:6,10 — GOMAXPROCS + the PATH augmentation on xcaddy
+  // GOMAXPROCS + the PATH augmentation on xcaddy
   const xcaddyEnv = calls[1].options.env as Record<string, string>;
   assert.equal(xcaddyEnv.GOMAXPROCS, '2');
   assert.ok(xcaddyEnv.PATH.endsWith(':/usr/local/go/bin:/home/markus/go/bin'));
@@ -133,7 +133,7 @@ void test('update-caddy swaps the binary and reports the new version', async () 
   const { calls, runner } = caddyRunner();
   ctx.runner = runner;
   const { emit, err, out } = collectEmit();
-  // update-caddy.sh:25-35 — validate(env) → chown → cp prev → stop →
+  // validate(env) → chown → cp prev → stop →
   // install → start → is-active → final version
   assert.equal(await updateCaddy(ctx, { buildOnly: false, emit }), 'installed');
   const built = calls[2].argv[0] ?? '';
@@ -169,7 +169,7 @@ void test('update-caddy swaps the binary and reports the new version', async () 
       [bin.caddy, 'version'],
     ],
   );
-  // update-caddy.sh:25 — validate gets config.env + ovh.env merged
+  // validate gets config.env + ovh.env merged
   const validateEnv = calls[4].options.env as Record<string, string>;
   assert.equal(validateEnv.DOMAIN, 'example.com');
   assert.equal(validateEnv.OVH_ENDPOINT, 'https://api.ovh.test/1.0');
@@ -185,7 +185,7 @@ void test('update-caddy missing ovh module stops before new version', async () =
   });
   ctx.runner = runner;
   const { emit, err, out } = collectEmit();
-  // update-caddy.sh:16 — grep -q ovh fails → NxdError before :18
+  // grep -q ovh fails → NxdError before 'new version'
   await assert.rejects(
     updateCaddy(ctx, { buildOnly: false, emit }),
     (e: unknown) => {
@@ -207,7 +207,7 @@ void test('update-caddy missing layer4 module stops before new version', async (
   });
   ctx.runner = runner;
   const { emit, err, out } = collectEmit();
-  // update-caddy.sh:17 — ovh passed, layer4 fails
+  // ovh passed, layer4 fails
   await assert.rejects(
     updateCaddy(ctx, { buildOnly: false, emit }),
     (e: unknown) => {
@@ -227,7 +227,7 @@ void test('update-caddy xcaddy build failure propagates ExecError', async () => 
   const { calls, runner } = caddyRunner({ buildCode: 1 });
   ctx.runner = runner;
   const { emit, out } = collectEmit();
-  // update-caddy.sh:10-13 — set -e: build failure exits with its code
+  // set -e: build failure exits with its code
   await assert.rejects(updateCaddy(ctx, { buildOnly: false, emit }), ExecError);
   assert.deepEqual(out, ['old version: v2.8.4 h1:oldbuild']);
   assert.equal(calls.length, 2); // version + build
@@ -238,8 +238,8 @@ void test('update-caddy validate failure stops before the swap', async () => {
   const { calls, runner } = caddyRunner({ validateCode: 1 });
   ctx.runner = runner;
   const { emit, out } = collectEmit();
-  // update-caddy.sh:25 — the inner bash -c's last-command status feeds
-  // set -e → ExecError, nothing from :26 on
+  // the inner bash -c's last-command status feeds
+  // set -e → ExecError, the swap never runs
   await assert.rejects(updateCaddy(ctx, { buildOnly: false, emit }), ExecError);
   assert.deepEqual(out, [
     'old version: v2.8.4 h1:oldbuild',
@@ -261,7 +261,7 @@ void test('update-caddy inactive caddy restores caddy.prev', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { calls, runner } = caddyRunner({ isActiveCode: 3 });
   // interleaved event log: the restore notice must emit before the
-  // restore argv (update-caddy.sh:37-40 order)
+  // restore argv, in order
   const events: string[] = [];
   ctx.runner = {
     spawn(argv, options) {
@@ -274,7 +274,7 @@ void test('update-caddy inactive caddy restores caddy.prev', async () => {
     events.push(`emit ${stream} ${line}`);
     emit(line, stream);
   };
-  // update-caddy.sh:34-40 — is-active fails → restore + 'failed'
+  // is-active fails → restore + 'failed'
   assert.equal(
     await updateCaddy(ctx, { buildOnly: false, emit: emitLogged }),
     'failed',
@@ -306,8 +306,8 @@ void test('update-caddy masked version failures print empty versions', async () 
   const { runner } = caddyRunner({ versionCode: 1 });
   ctx.runner = runner;
   const { emit, out } = collectEmit();
-  // update-caddy.sh:9,35 — $(caddy version) failure is masked by echo;
-  // the built binary's :18 probe still answers
+  // $(caddy version) failure is masked by echo
+  // the built binary's version probe still answers
   assert.equal(await updateCaddy(ctx, { buildOnly: false, emit }), 'installed');
   assert.deepEqual(out, [
     'old version: ',
@@ -321,7 +321,7 @@ void test('update-caddy missing env files → validate env lacks the keys', asyn
   const { calls, runner } = caddyRunner();
   ctx.runner = runner;
   const { emit } = collectEmit();
-  // update-caddy.sh:25 — the inner bash -c has no set -e: validate runs
+  // the inner bash -c has no set -e: validate runs
   // anyway with whatever the files provided (nothing here)
   assert.equal(await updateCaddy(ctx, { buildOnly: false, emit }), 'installed');
   const validate = calls.find((c) => c.argv[1] === 'validate');

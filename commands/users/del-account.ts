@@ -20,7 +20,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // del-account.sh:6-16 — usage, name, existence and has-users checks
+  // usage, name, existence and has-users checks
   // run BEFORE the confirm; the core re-runs them inside deleteAccount
   const acct = args[0] ?? '';
   if (acct === '') {
@@ -29,7 +29,7 @@ export const main = async (
   if (!validName(acct)) {
     throw new NxdError('invalid', `invalid name: ${acct}`);
   }
-  // del-account.sh:10 — unknown account; the store row is the source
+  // unknown account; the store row is the source
   // since b2-2 (a missing store reads as no accounts)
   if (accountRow(ctx, acct) === null) {
     throw new NxdError('not-found', `unknown account: ${acct}`);
@@ -42,7 +42,7 @@ export const main = async (
         'delete them first with del-user.',
     );
   }
-  // del-account.sh:17-18 — the confirm; 'eof' exits silently like the
+  // the confirm; 'eof' exits silently like the
   // bash `read` failure under set -e, 'no' prints cancelled
   const ans = await confirm(io, `delete account ${acct}? (y/n) `);
   if (ans === 'eof') {
@@ -52,9 +52,8 @@ export const main = async (
     io.out.write('cancelled\n');
     return 1;
   }
-  // del-account.sh:19-24 — row delete + limit clear + own groups (core)
+  // row delete + limit clear + own groups (core)
   await deleteAccount(ctx, acct);
-  // del-account.sh:25
   io.out.write(`account ${acct} deleted.\n`);
   return 0;
 };

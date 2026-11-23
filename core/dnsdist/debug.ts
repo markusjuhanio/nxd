@@ -1,6 +1,6 @@
 // core/dnsdist/debug.ts — the debug_expiries write path (debug-user)
-// and the expiry read behind debug-log (ports debug-user.sh /
-// debug-log.sh). setDebug commits one writeStore transaction — the
+// and the expiry read behind debug-log (ports debug-user /
+// debug-log). setDebug commits one writeStore transaction — the
 // target user's rows and every expired row deleted, the new expiry
 // inserted — and republishes the bundle; C2-2 deleted debug.lua and
 // renderDebugLua. getDebugState reads the store's debug_expiries
@@ -22,7 +22,7 @@ import {
 import { writeStore } from '../store/publish.ts';
 import { resolveStoreUser } from '../users/users.ts';
 
-// debug-user.sh:10-44 — the on/off write path, order preserved: resolve +
+// the on/off write path, order preserved: resolve +
 // user= check on the store's users table → nxd_public refusal → minutes
 // parse → one writeStore transaction → off removes the RAM log. Throws
 // NxdError for the reported failures; a publish failure leaves the DB
@@ -38,7 +38,7 @@ export const setDebug = async (
   if (!exists) {
     throw new NxdError('not-found', `user not found: ${usr}`);
   }
-  // debug-user.sh:15-16 — the public profiles are shared; the public
+  // the public profiles are shared; the public
   // page promises looked-up names are not stored
   if (usr === 'nxd_public') {
     throw new NxdError(
@@ -46,7 +46,7 @@ export const setDebug = async (
       'debug mode is not allowed for nxd_public (shared public profiles)',
     );
   }
-  // debug-user.sh:17-22 — NOW=$(date +%s); ARG=off → EXP empty, else
+  // NOW=$(date +%s); ARG=off → EXP empty, else
   // 1-60 minutes → EXP = NOW + ARG*60
   const nowSec = Math.floor((ctx.nowMs ?? Date.now()) / 1000);
   const parsed = parseDebugMinutes(minutesArg);
@@ -54,7 +54,7 @@ export const setDebug = async (
     throw new NxdError('invalid', 'minutes must be 1-60, or off');
   }
   const exp = parsed === 'off' ? null : nowSec + parsed * 60;
-  // debug-user.sh:24-35 — the keep-filter as a delete: the target user's
+  // the keep-filter as a delete: the target user's
   // rows and every expired row go (the bash kept u != USR && [ e -gt
   // NOW ]), the new expiry appends in seq (file) order.
   await writeStore(
@@ -67,7 +67,7 @@ export const setDebug = async (
     },
     { audit: `debug-user ${usr} ${minutesArg}` },
   );
-  // debug-user.sh:39-44 — off deletes the RAM log (set -e: an rm
+  // off deletes the RAM log (set -e: an rm
   // failure exits before the echo); on prints the expiry
   if (exp === null) {
     const logPath = join(ctx.debugDir, `${usr}.log`);
@@ -79,7 +79,7 @@ export const setDebug = async (
   return { expiresAt: exp, user: usr };
 };
 
-// debug-log.sh:6-13 — resolve (no existence check — the same read the
+// resolve (no existence check — the same read the
 // bash's resolve_user does), then the expiry out of debug_expiries.
 // Returns the expiry + the log path; off/expired throws not-found.
 export const getDebugState = (

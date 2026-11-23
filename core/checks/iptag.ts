@@ -1,8 +1,7 @@
-// core/checks/iptag.ts — port of ip-tag.sh:1-19 and the identical tag()
-// inline in check-details.sh:22-38: a short name for an IP — "home", the
+// core/checks/iptag.ts — port of ip-tag and the identical tag()
+// inline in check-details: a short name for an IP — "home", the
 // PTR-derived operator label, or the last two host labels cut to 10.
-// In-process cache replaces the per-IP `tag ip | getline` subprocesses
-// (live.sh:16, live-sec.inc:3).
+// In-process cache replaces the per-IP `tag ip | getline` subprocesses.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { bin } from '../runtime/bin.ts';
@@ -10,7 +9,7 @@ import { parseEnvFile } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 
-// ip-tag.sh:8-18 — the suffix table in bash case order (first match wins).
+// the suffix table in bash case order (first match wins).
 const tagFromHost = (h: string): string => {
   if (h === '') {
     return '-';
@@ -24,7 +23,7 @@ const tagFromHost = (h: string): string => {
   if (h.includes('elisa')) {
     return 'Elisa';
   }
-  // ip-tag.sh:13 — *googleusercontent.com has no leading dot
+  // *googleusercontent.com has no leading dot
   if (h.endsWith('googleusercontent.com') || h.endsWith('.google.com')) {
     return 'Google';
   }
@@ -53,7 +52,7 @@ export interface IpTagger {
   tag(ip: string): Promise<string>;
 }
 
-// The DOMAIN→homeip dig runs once (ip-tag.sh:4 reads config.env); each
+// The DOMAIN→homeip dig runs once (reads config.env); each
 // tag() is cached per IP like the awk `if (ip in C)` maps.
 export const makeIpTagger = async (ctx: ServerContext): Promise<IpTagger> => {
   const env = parseEnvFile(readIfExists(ctx.configEnv) ?? '');
@@ -74,7 +73,7 @@ export const makeIpTagger = async (ctx: ServerContext): Promise<IpTagger> => {
         ],
         { allowFail: true, runner: ctx.runner, stderr: 'ignore' },
       );
-      // ip-tag.sh:4 — head -n1 takes the literal first line, empty included
+      // head -n1 takes the literal first line, empty included
       homeIp = r.stdout.split('\n')[0] ?? '';
     } catch {
       homeIp = '';
@@ -96,11 +95,11 @@ export const makeIpTagger = async (ctx: ServerContext): Promise<IpTagger> => {
         {
           allowFail: true,
           runner: ctx.runner,
-          stderr: 'ignore', // ip-tag.sh:7 2>/dev/null
+          stderr: 'ignore', // 2>/dev/null
           timeoutMs: 2000, // timeout 2
         },
       );
-      // ip-tag.sh:7 — grep -v '^;' then head -n1: the first non-; line,
+      // grep -v '^;' then head -n1: the first non-; line
       // empty lines count (no skip-empty)
       host = (r.stdout.split('\n').find((l) => !l.startsWith(';')) ?? '')
         .replace(/\.$/, '')

@@ -31,7 +31,7 @@ export const main = async (
   let failed = 0;
   for (const [usrArg, prof] of pairs) {
     try {
-      // the old loop ran the update-profile.sh command per row, so its
+      // the old loop ran the update-profile command per row, so its
       // arg checks apply to store rows exactly like before
       const r = resolveUser(rows, usrArg);
       if (!r.ok) {

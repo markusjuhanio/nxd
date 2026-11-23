@@ -37,7 +37,7 @@ void test('del-user confirm and full delete', async () => {
   ctx.runner = lifeRunner().runner;
   const { io, out } = makeIo();
   // empty stdin → eof → SILENT exit 1 (no 'cancelled'); the 'profiles
-  // in' line precedes the prompt like bash :11
+  // in' line precedes the prompt
   io.in = inText('');
   assert.equal(await runMain(main, ctx, ['liisa'], io), 1);
   assert.equal(stdoutText(out), 'profiles in a1x_liisa: default kids\n');

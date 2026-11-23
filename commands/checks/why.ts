@@ -17,7 +17,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // why.sh:11-12 — ${1:?}/…/:? each arg must be present and non-empty
+  // ${1:?}/…/:? each arg must be present and non-empty
   if (args.length < 3 || args[0] === '' || args[1] === '' || args[2] === '') {
     throw new NxdError('usage', USAGE);
   }
@@ -26,7 +26,7 @@ export const main = async (
     profile: args[1],
     user: args[0],
   });
-  // why.sh:52-63 — answer stays the live result; reason states the
+  // answer stays the live result; reason states the
   // bundle's decision (allow → deny → blocklist → allowed), so a
   // bundle/live disagreement shows as answer and reason contradicting
   // each other. SafeSearch still wins for kids: dnsdist answers before

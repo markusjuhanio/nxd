@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { LIST } from '../../../core/system/command-list.ts';
 
 void test('commands LIST equals the bash heredoc', () => {
-  // golden text = the commands.sh <<'LIST' heredoc at ed8b461 (the file was
+  // golden text = the commands <<'LIST' heredoc at ed8b461 (the file was
   // deleted at S12; commands.ts LIST is the single source now)
   const expected = `USERS
  show-users

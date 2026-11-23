@@ -55,7 +55,7 @@ void test('testRestore gpg failure filters stderr', async () => {
   });
   ctx.runner = runner;
   const r = await testRestore(ctx, { backup: bak });
-  // 4f2724a:dns/scripts/system/restore-test.sh:34 — `gpg -d -o <outer> <bak>`; the err filter is
+  // `gpg -d -o <outer> <bak>`; the err filter is
   // sed 's/^/  /' | grep -v 'passphrase\|Pinentry' | head -5
   assert.deepEqual(calls[0]?.argv.slice(0, 2), ['gpg', '-d']);
   assert.equal(calls[0]?.argv.at(-1), bak);
@@ -83,7 +83,7 @@ void test('testRestore age failure shows raw head -3 stderr', async () => {
   });
   ctx.runner = runner;
   const r = await testRestore(ctx, { backup: bak, key });
-  // 4f2724a:dns/scripts/system/restore-test.sh:38 — `age -d -i <key> -o <outer> <bak>`, head -3 raw
+  // `age -d -i <key> -o <outer> <bak>`, head -3 raw
   assert.deepEqual(calls[0]?.argv.slice(0, 3), ['age', '-d', '-i']);
   assert.equal(calls[0]?.argv.at(-1), bak);
   assert.deepEqual(r, {
@@ -166,7 +166,7 @@ void test('checkRestoreTree empty dirs', async () => {
   const t = await checkRestoreTree(root, rootfs, runner);
   assert.equal(t.pass, 0);
   assert.equal(t.fail, 20);
-  // 4f2724a:dns/scripts/system/restore-test.sh:49 — the files.tgz check FAILs on an empty root
+  // the files.tgz check FAILs on an empty root
   assert.deepEqual(t.items.filter((i) => i.kind === 'fail').slice(0, 2), [
     { kind: 'fail', label: 'files.tgz', note: 'manual/05-recovery.md:42' },
     { kind: 'fail', label: 'etc/', note: 'manual/05-recovery.md:59' },

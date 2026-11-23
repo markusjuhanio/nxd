@@ -2,7 +2,7 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 // del-domain.ts — remove a level's own allow/deny rules for a domain
-// (ports del-domain.sh; set -e). Arg parsing and output live here; the
+// (ports del-domain; set -e). Arg parsing and output live here; the
 // store delete is core/users/own-domains.ts deleteOwnDomain
 // (core/commands split step 3).
 import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
@@ -23,7 +23,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // del-domain.sh + own_args arg order: usage on the missing target
+  // del-domain + own_args arg order: usage on the missing target
   // args first, then target resolution, then the domain count/parse
   if (args.length === 0) {
     throw new NxdError('usage', USAGE);
@@ -47,7 +47,7 @@ export const main = async (
   }
   const domainArg = rest[0];
   const dom = requireOwnDomain(domainArg);
-  // del-domain.sh:10-12 — own_del ran in || context in bash: false
+  // own_del ran in || context in bash: false
   // covers "no rule" — a missing store reads the same way now
   // (deleteOwnDomain's null count → false)
   const removed = await deleteOwnDomain(ctx, t, dom);

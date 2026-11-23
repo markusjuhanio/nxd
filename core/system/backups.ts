@@ -1,5 +1,5 @@
-// core/system/backups.ts — the merged USB age backup (backup-disk.sh +
-// backup-infra.sh `auto` in one process, run by cron
+// core/system/backups.ts — the merged USB age backup (backup-disk +
+// backup-infra `auto` in one process, run by cron
 // /etc/cron.d/nxd 03:30): mount <backupMountDir> when needed, collect system state +
 // files.tgz in a mktemp workdir, age-encrypt to
 // <mnt>/infra/infra-backup-<D>.tgz.age, mirror admin-audit, prune
@@ -28,7 +28,7 @@ import { atomicWrite } from '../runtime/fsx.ts';
 import { trapSignals } from '../runtime/signals.ts';
 import { snapshotStore } from '../store/db.ts';
 
-// backup-infra.sh:23-31 — the backup path table, verbatim order
+// the backup path table, verbatim order
 const LIST_PATHS = [
   'etc/caddy',
   'etc/ovh-dynhost.env',
@@ -80,7 +80,7 @@ const LIST_PATHS = [
   'var/lib/admin-audit',
 ];
 
-// backup-infra.sh:32 — `[ -e "/$p" ] && LIST="$LIST $p"` (bash -e
+// `[ -e "/$p" ] && LIST="$LIST $p"` (bash -e
 // follows symlinks; existsSync does too)
 export const infraList = (root: string): string[] => {
   return LIST_PATHS.filter((p) => existsSync(join(root, p)));
@@ -92,7 +92,7 @@ const head1 = (s: string): string => {
   return i < 0 ? s : s.slice(0, i + 1);
 };
 
-// backup-infra.sh:9-20 — the state/* writers in bash order. dir is the
+// the state/* writers in bash order. dir is the
 // mktemp workdir (bash cd'd into it); state/ is created inside it.
 export const collectState = async (
   ctx: ServerContext,
@@ -132,7 +132,7 @@ export const collectState = async (
     true,
   );
   writeFileSync(join(stateDir, 'hostname.txt'), `${hostname()}\n`);
-  // backup-infra.sh:18-19 — the brace group: every command's stderr
+  // the brace group: every command's stderr
   // joins the file too (group 2>&1); dnsdist/unbound keep only their
   // first line like `| head -n1`
   const v = async (argv: string[]): Promise<string> => {
@@ -194,7 +194,7 @@ export interface BackupResult {
 
 export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
   const mnt = ctx.backupMountDir;
-  // backup-disk.sh:5 — a mount failure exits before the trap exists
+  // a mount failure exits before the trap exists
   const mp = await run([bin.mountpoint, '-q', mnt], {
     allowFail: true,
     runner: ctx.runner,
@@ -211,7 +211,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
       return;
     }
     umounted = true;
-    // backup-disk.sh:6 — a failing EXIT-trap umount replaces the
+    // a failing EXIT-trap umount replaces the
     // script's status (exit 1); trapSignals still swallows it on the
     // signal path where 128+n must win
     await run([bin.umount, mnt], { runner: ctx.runner });
@@ -227,16 +227,15 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
   };
   const unhook = trapSignals(cleanup);
   try {
-    // backup-infra.sh:9-20 — state/* + files.tgz in the workdir
+    // state/* + files.tgz in the workdir
     await collectState(ctx, w);
     await snapshotDataDb(ctx, join(w, 'state'));
     const list = infraList(ctx.backupRoot);
-    // backup-infra.sh:34-37
     await run(
       [bin.tar, 'czf', join(w, 'files.tgz'), '-C', ctx.backupRoot, ...list],
       { runner: ctx.runner },
     );
-    // backup-infra.sh:41-43 — mkdir -p + tar | age -R into <mnt>/infra/
+    // mkdir -p + tar | age -R into <mnt>/infra
     mkdirSync(join(mnt, 'infra'), { recursive: true });
     const out = join(mnt, 'infra', `infra-backup-${d}.tgz.age`);
     await pipe(
@@ -251,7 +250,6 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
         runner: ctx.runner,
       },
     );
-    // backup-disk.sh:8-11
     mkdirSync(join(mnt, 'admin-audit'), { recursive: true });
     await run(
       [
@@ -281,7 +279,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
         .split('\n')
         .filter((l) => l !== '')
         .at(-1) ?? '';
-    // backup-disk.sh:12 — `ls -1 <glob> | tail -n 1` under pipefail: no
+    // `ls -1 <glob> | tail -n 1` under pipefail: no
     // match prints the ls diagnostic and fails the whole script
     const names = readdirSync(join(mnt, 'infra'))
       .filter((n) => /^infra-backup-.*\.tgz\.age$/.test(n))
@@ -294,7 +292,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
         out,
       };
     }
-    // backup-disk.sh:15-17 — SIZE from the newest archive, COUNT the
+    // SIZE from the newest archive, COUNT the
     // glob, FREE the df --output=avail last line with spaces stripped
     const last = names.at(-1) ?? '';
     const size = statSync(join(mnt, 'infra', last)).size;

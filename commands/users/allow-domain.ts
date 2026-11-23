@@ -2,7 +2,7 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 // allow-domain.ts — own allow rules in the store (the gravity.db write
-// is gone since C2-1; ports allow-domain.sh; set -e): kids/security
+// is gone since C2-1; ports allow-domain; set -e): kids/security
 // profile allows bypass that protection, so they ask first. Arg
 // parsing, the confirm and the output live here; the store write is
 // core/users/own-domains.ts addOwnDomain (core/commands split step 3).
@@ -24,7 +24,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // allow-domain.sh + own_args arg order: usage on the missing target
+  // allow-domain + own_args arg order: usage on the missing target
   // args first, then target resolution, then the domain count/parse —
   // a bad target beats a bad domain, extra args are usage
   if (args.length === 0) {
@@ -49,7 +49,7 @@ export const main = async (
   }
   const domainArg = rest[0];
   const dom = requireOwnDomain(domainArg);
-  // allow-domain.sh:13-16 — the confirm; 'eof' exits silently like the
+  // the confirm; 'eof' exits silently like the
   // bash `read` failure under set -e, 'no' prints cancelled
   if (t.level === 'profile' && (t.prof === 'kids' || t.prof === 'security')) {
     const ans = await confirm(
@@ -64,11 +64,10 @@ export const main = async (
       return 1;
     }
   }
-  // allow-domain.sh:17-18 — the own_add store write inside
+  // the own_add store write inside
   // addOwnDomain; a store failure keeps the child's exit code via
   // runMain
   await addOwnDomain(ctx, t, 'allow', dom);
-  // allow-domain.sh:19-23
   if (t.level === 'profile') {
     io.out.write(`allowed: ${domainArg} for ${t.label}\n`);
   } else if (t.level === 'user') {

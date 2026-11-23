@@ -16,7 +16,7 @@ import {
   stdoutText,
 } from '../../helpers.ts';
 
-// update-caddy.sh:9,18,35 fixtures; :15-17 module list
+// fixtures; module list
 const CADDY_V_OLD = 'v2.8.4 h1:oldbuild\n';
 const CADDY_V_NEW = 'v2.9.0 h1:newbuild\n';
 const MODULES_OK = 'http.handlers.ovh\nhttp.handlers.layer4\n';

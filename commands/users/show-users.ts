@@ -14,7 +14,7 @@ export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
     ...r,
     line: `${r.account} ${r.user} ${r.profile}`,
   }));
-  // show-users.sh:10 — sort -k1,1 -k2,2 (the -k4,4V ECS key left with
+  // sort -k1,1 -k2,2 (the -k4,4V ECS key left with
   // C2-2); last resort = whole line
   rows.sort(
     (a, b) =>

@@ -1,5 +1,5 @@
-// core/checks/probes.ts — port of check-extra.inc (1fc8c82:dns/scripts/
-// lib/check-extra.inc:1-41): the network probes and small file probes the
+// core/checks/probes.ts — port of check-extra:
+// the network probes and small file probes the
 // health report runs, shared by check-all.ts (all of them) and
 // check-details.ts (the caddy log window). The `curl --resolve` DoH probe
 // becomes node:http2 (dnsdist's DoH is h2-only since 2.1) and the
@@ -24,9 +24,9 @@ import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 import { mtimeSec } from '../runtime/fsx.ts';
 import { caddyEntry, caddyLogSince } from '../system/caddy.ts';
-// ---------- DoH probe (check-extra.inc:2-4) ----------
+// DoH probe
 
-// check-extra.inc:2 — the fixed 'example.com A' wire query, base64url'd
+// the fixed 'example.com A' wire query, base64url'd
 // like the bash variable (it is appended to ?dns= verbatim).
 const DOH_QUERY = 'AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE';
 
@@ -46,7 +46,7 @@ const nodeDohRequest: DohRequest = async (opts) => {
   return { statusCode: await dohHttpStatus(opts) };
 };
 
-// check-extra.inc:3-4 — curl -m 5 -w %{http_code}; any failure is '000'.
+// curl -m 5 -w %{http_code}; any failure is '000'.
 export const dohProbe = async (opts: {
   get?: DohRequest;
   sni: string; // the profile's DoT name — the DoH credential
@@ -64,9 +64,9 @@ export const dohProbe = async (opts: {
   }
 };
 
-// ---------- DoT wire probe (check-extra.inc:6-8) ----------
+// DoT wire probe
 
-// check-extra.inc:7 — the 29-byte query printf wrote verbatim; now the
+// the 29-byte query printf wrote verbatim; now the
 // same id 0x1234 / example.com A shape but with an EDNS OPT like a real
 // client (AR=1): the DNS4EU fallback drops EDNS-less TCP queries, so a
 // bare query would false-fail while unbound is down (roadmap 4c —
@@ -101,7 +101,7 @@ const nodeDotWire: DotWire = (servername) => {
     };
     const timer = setTimeout(() => {
       finish(null);
-    }, 2000); // check-extra.inc:7 — (printf …; sleep 2) keeps the socket 2 s
+    }, 2000); // (printf …; sleep 2) keeps the socket 2 s
     sock.once('secureConnect', () => {
       sock.write(DOT_QUERY);
     });
@@ -117,7 +117,7 @@ const nodeDotWire: DotWire = (servername) => {
   });
 };
 
-// check-extra.inc:8 — OK when the first 6 reply bytes match
+// OK when the first 6 reply bytes match
 // ^[0-9a-f]{4}123481 (length, id 0x1234, flags 0x81..).
 export const dotProbe = async (opts: {
   sni: string;
@@ -134,7 +134,7 @@ export const dotProbe = async (opts: {
   return /^[0-9a-f]{4}123481/.test(hex);
 };
 
-// ---------- DNS probes (check-extra.inc:10-17) ----------
+// DNS probes
 
 export interface DnsProbes {
   adblock: string; // 'blocked' | 'NOT blocked'
@@ -157,7 +157,7 @@ const digOut = async (ctx: ServerContext, args: string[]): Promise<string> => {
 };
 
 export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
-  // check-extra.inc:10 — dig +short | head -n1 (the literal first line,
+  // dig +short | head -n1 (the literal first line
   // empty first line included)
   const dnsok =
     (
@@ -169,7 +169,6 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
         'example.com',
       ])
     ).split('\n')[0] ?? '';
-  // check-extra.inc:12-13
   const ads =
     (
       await digOut(ctx, [
@@ -182,7 +181,7 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
     ).split('\n')[0] ?? '';
   const adblock =
     ads === '' || ads === '0.0.0.0' || ads === '::' ? 'blocked' : 'NOT blocked';
-  // check-extra.inc:15-16 — status: word of the broken name, ' ad' flag on
+  // status: word of the broken name, ' ad' flag on
   // the signed one (grep -oP first match / grep -c count)
   const badsigOut = await digOut(ctx, [
     '+time=3',
@@ -209,7 +208,7 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
   return { adblock, dnsok, dnssec };
 };
 
-// ---------- WireGuard peers (check-all.sh:28 / check-details.sh:70-75) ----------
+// WireGuard peers
 
 // `wg show wg0 latest-handshakes`: peer count, peers whose handshake is
 // under 300 s old, and the newest handshake epoch (0 = none). nowSec
@@ -244,7 +243,7 @@ export const wgPeers = async (
   return { active, lastHandshakeSec, peers };
 };
 
-// ---------- profile signing age (check-extra.inc:29-30) ----------
+// profile signing age
 
 // Oldest /srv/profile/*/nxd_doh.mobileconfig mtime in days, or null when
 // the glob is empty — bash then leaves PROFAGE unset: stat/arithmetic
@@ -274,7 +273,7 @@ export const profileAgeDays = (
   return Math.trunc((nowSec - oldest) / 86400);
 };
 
-// ---------- DoT open sockets (check-extra.inc:31) ----------
+// DoT open sockets
 
 // ss -tnH state established '( sport = :853 )' | awk '$4 !~ /^127\.0\.0\.1:/' | wc -l
 // $4 is the local address column.
@@ -298,7 +297,7 @@ export const dotOpen = async (ctx: ServerContext): Promise<number | null> => {
   }
 };
 
-// check-extra.inc:32-38 / check-details.sh:3 — the window's caddy log
+// the window's caddy log
 // lines already parsed: caddyLogSince + caddyEntry per line, in file
 // order.
 export const caddyEntries = (

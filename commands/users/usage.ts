@@ -9,12 +9,12 @@ import { cmpStr, fmt, padLeft } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
-// usage.sh:26 — pct(): blocked*100/total % when total > 0, else "-"
+// pct(): blocked*100/total % when total > 0, else "-"
 const pct = (blocked: number, total: number): string => {
   return total > 0 ? `${Math.trunc((blocked * 100) / total)}%` : '-';
 };
 
-// usage.sh:28 — row(): "  %7s · %5s · %s" of fmt(n), pct, name
+// row(): "  %7s · %5s · %s" of fmt(n), pct, name
 const row = (n: number | string, name: string, p: string): string => {
   return `  ${padLeft(fmt(n), 7)} · ${padLeft(p, 5)} · ${name}\n`;
 };
@@ -26,7 +26,7 @@ interface SortRow {
   p: string;
 }
 
-// sort -t'|' -k1,1nr (usage.sh:40,45): numeric desc on field 1; ties fall to
+// sort -t'|' -k1,1nr: numeric desc on field 1; ties fall to
 // the last-resort whole-line compare, which honors no global -r → ascending.
 const sortRows = (rows: SortRow[]): SortRow[] => {
   return rows.sort((a, b) => b.n - a.n || cmpStr(a.line, b.line));
@@ -39,7 +39,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     throw new NxdError('invalid', 'days must be a number, at least 1');
   }
   const d = getUsage(ctx, days);
-  // usage.sh:9-16 — window label + "(no data)" / "(data from …)";
+  // window label + "(no data)" / "(data from …)"
   // windowStart comes from the same clock read as the stats window
   let wl = days === 1 ? 'today' : `last ${raw} days`;
   if (d.firstDay === null) {
@@ -74,7 +74,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
       };
     });
     for (const u of sortRows(urows)) {
-      // usage.sh:46 — stats-off rows print dashes, not numbers; the name
+      // stats-off rows print dashes, not numbers; the name
       // already carries the two-space indent ("  $l (stats off)")
       out +=
         u.p === 'off'
@@ -83,7 +83,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     }
   }
   out += `\nTOTAL\n${row(d.total.queries, 'all (incl. stats off, deleted)', pct(d.total.blocked, d.total.queries))}`;
-  // usage.sh:53-55 — ratelimit.inc: "LIMITS · none" or "N refused" + rows
+  // ratelimit: "LIMITS · none" or "N refused" + rows
   out += '\n';
   if (d.limits.ip + d.limits.user === 0) {
     out += 'LIMITS · none\n';

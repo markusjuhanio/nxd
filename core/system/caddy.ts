@@ -1,5 +1,5 @@
 // core/system/caddy.ts — rebuild Caddy with the ovh + layer4 plugins via xcaddy
-// and swap the binary safely (ports update-caddy.sh): --build-only stops
+// and swap the binary safely (ports update-caddy): --build-only stops
 // after the module check; the swap backs up to caddy.prev and restores it
 // when the new binary fails to stay active.
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -17,7 +17,7 @@ import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 
-// update-caddy.sh:9,18,35 — echo "...$(cmd)..." masks the substitution's
+// echo "...$(cmd)..." masks the substitution's
 // failure entirely (non-zero AND spawn error): try/catch → '' plus
 // allowFail, the updates.ts:48-63 caddyCur pattern; $( ) strips
 // trailing newlines only.
@@ -48,13 +48,13 @@ export const updateCaddy = async (
   },
 ): Promise<'built' | 'installed' | 'failed'> => {
   const { buildOnly, emit } = opts;
-  // update-caddy.sh:7 — mktemp -d + EXIT trap
+  // mktemp -d + EXIT trap
   const work = mkdtempSync(join(tmpdir(), 'nxd-caddy-'));
   try {
     const built = join(work, 'caddy');
-    // update-caddy.sh:9 — old version
+    // old version
     emit(`old version: ${await versionProbe(ctx, bin.caddy)}`, 'out');
-    // update-caddy.sh:6,10-13 — GOMAXPROCS=2 xcaddy build; the :6 PATH
+    // GOMAXPROCS=2 xcaddy build; the PATH
     // augmentation is scoped to this child (xcaddy's `go` lookup is the
     // only PATH consumer — every other argv[0] is absolute)
     await run(
@@ -77,7 +77,7 @@ export const updateCaddy = async (
         stdout: 'inherit',
       },
     );
-    // update-caddy.sh:15-17 — MODS=$(…) is a bare assignment: its status
+    // MODS=$(…) is a bare assignment: its status
     // feeds set -e, so no allowFail; grep -q = substring check
     const mods = (await run([built, 'list-modules'], { runner: ctx.runner }))
       .stdout;
@@ -87,21 +87,21 @@ export const updateCaddy = async (
     if (!mods.includes('layer4')) {
       throw new NxdError('failed', 'layer4 module missing');
     }
-    // update-caddy.sh:18 — new version
+    // new version
     emit(`new version: ${await versionProbe(ctx, built)}`, 'out');
-    // update-caddy.sh:20-23 — ${1:-} checks only the first arg
+    // ${1:-} checks only the first arg
     if (buildOnly) {
       emit('build ok, not installed', 'out');
       return 'built';
     }
-    // update-caddy.sh:25 — set -a; . config.env; . ovh.env; set +a —
+    // set -a; . config.env; . ovh.env; set +a —
     // the shared service env (caddyEnv)
     await run([built, 'validate', '--config', ctx.caddyfile], {
       env: caddyEnv(ctx),
       runner: ctx.runner,
       stdout: 'inherit',
     });
-    // update-caddy.sh:26-31 — chown logs, back up, stop, install, start
+    // chown logs, back up, stop, install, start
     await run([bin.chown, '-R', 'caddy:caddy', ctx.caddyLogDir], {
       runner: ctx.runner,
     });
@@ -111,9 +111,9 @@ export const updateCaddy = async (
       runner: ctx.runner,
     });
     await run([bin.systemctl, 'start', 'caddy'], { runner: ctx.runner });
-    // update-caddy.sh:32 — sleep 3
+    // sleep 3
     await setTimeout(3000);
-    // update-caddy.sh:34-35 — is-active --quiet; a spawn failure is
+    // is-active --quiet; a spawn failure is
     // bash's 127 → if-false → the restore path below
     let active = false;
     try {
@@ -132,7 +132,7 @@ export const updateCaddy = async (
       );
       return 'installed';
     }
-    // update-caddy.sh:37-40 — restore caddy.prev; a failing restore
+    // restore caddy.prev; a failing restore
     // command throws ExecError → its own exit code via runMain (set -e
     // before the final exit 1)
     emit('Caddy failed to start, restoring previous binary', 'err');
@@ -146,7 +146,7 @@ export const updateCaddy = async (
   }
 };
 
-// ---------- caddy log window (check-extra.inc:32-33, check-details.sh:11) ----------
+// caddy log window
 
 // { zcat -f access-*.log.gz 2>/dev/null; cat access.log; } | awk ts>=SINCE
 // Rotated files gunzip'd in glob order first, then the live log; only

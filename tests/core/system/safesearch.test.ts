@@ -96,7 +96,7 @@ void test('safesearch-update resolve failure keeps the stored rows', async () =>
     [bin.dig]: digHandler(answers),
   });
   ctx.runner = runner;
-  // safesearch-update.sh:15-18 — first empty target stops the run
+  // first empty target stops the run
   await assert.rejects(safesearchUpdate(ctx), (e: unknown) => {
     assert.ok(e instanceof NxdError);
     assert.equal(e.kind, 'failed');

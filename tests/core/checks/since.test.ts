@@ -1,4 +1,4 @@
-// Tests for core/checks/since.ts — check-since.inc read side, the
+// Tests for core/checks/since.ts — check-since read side, the
 // shared kernel-journal fetch, and the reset writer.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

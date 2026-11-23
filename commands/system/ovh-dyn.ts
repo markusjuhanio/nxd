@@ -13,7 +13,7 @@ export const main = async (
   io: Io,
 ): Promise<number> => {
   const resText = await updateDynHost(ctx);
-  // ovh-dyn.sh:20-21 — the ok line prints only on a tty ([ -t 1 ]; cron
+  // the ok line prints only on a tty ([ -t 1 ]; cron
   // has none and stays silent)
   if (io.tty === true) {
     io.out.write(`ovh dynhost ok: ${resText}\n`);

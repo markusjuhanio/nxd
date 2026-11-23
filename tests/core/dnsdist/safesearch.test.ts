@@ -1,5 +1,5 @@
 // Tests for core/dnsdist/safesearch.ts — SAFE_TARGETS and the IPRE
-// filter + sort -u resolution, ported from safesearch-update.sh:7-22.
+// filter + sort -u resolution, ported from safesearch-update.
 // The render/parse pair is gone since roadmap 4d D2 — the resolved
 // addresses live in the store's safesearch table.
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ import { bin } from '../../../core/runtime/bin.ts';
 import { digHandler, FakeChild, makeCtx, makeRunner } from '../../helpers.ts';
 
 void test('SAFE_TARGETS file order', () => {
-  // safesearch-update.sh:7 — TARGETS order is the file row order
+  // TARGETS order is the file row order
   assert.deepEqual(
     [...SAFE_TARGETS],
     [
@@ -29,8 +29,8 @@ void test('resolveSafeSearchIps argv, filter, sort, dedupe', async () => {
   const { ctx } = makeCtx();
   const { calls, runner } = makeRunner({
     [bin.dig]: digHandler({
-      // CNAME-looking names and non-IP lines are filtered (IPRE, :8);
-      // '2001:db8::9' in both types dedupes (sort -u, :14)
+      // CNAME-looking names and non-IP lines are filtered (IPRE)
+      // '2001:db8::9' in both types dedupes (sort -u)
       'forcesafesearch.google.com A':
         '2001:db8::9\n192.0.2.9\nforcesafesearch.google.com.\nnot-an-ip\n192.0.2.9\n',
       'forcesafesearch.google.com AAAA': '2001:db8::9\n2001:db8::1\n',
@@ -41,7 +41,7 @@ void test('resolveSafeSearchIps argv, filter, sort, dedupe', async () => {
     await resolveSafeSearchIps(ctx, 'forcesafesearch.google.com'),
     ['192.0.2.9', '2001:db8::1', '2001:db8::9'],
   );
-  // one dig per type, bash argv order (safesearch-update.sh:13)
+  // one dig per type, bash argv order
   assert.deepEqual(calls[0]?.argv, [
     bin.dig,
     '+short',

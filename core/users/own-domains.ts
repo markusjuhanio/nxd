@@ -140,7 +140,7 @@ export const listOwnDomains = (ctx: ServerContext, key: OwnKey): string[] => {
 
 export type OwnAction = 'allow' | 'deny';
 
-// The old OWN_MAX (own-domains.inc:17). The cap keeps the group
+// The old OWN_MAX. The cap keeps the group
 // semantics it had in gravity: profile rules count both actions
 // together (the p_ group was shared), user and account count per
 // action (ua_/ud_, aa_/ad_ were separate groups).

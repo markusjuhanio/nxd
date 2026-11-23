@@ -32,15 +32,15 @@ void test('update-profile kids happy path', async () => {
   const { calls, runner } = profileRunner();
   ctx.runner = runner;
   const { err, io, out } = makeIo();
-  // update-profile.sh:9-12 arg order, :17-23 row+fields, :30-36 uuids,
-  // :41 kids failover, :72-81 sign+install, :82-83 echoes
+  // arg order, row+fields, uuids
+  // kids failover, sign+install, echoes
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
   assert.equal(
     stdoutText(out),
     `profile updated for kids\ncertificate valid until: ${X509_DATE}\n`,
   );
   assert.equal(stderrText(err), '');
-  // :30-36 — two uuid lines persisted for the next run
+  // two uuid lines persisted for the next run
   const state = readFileSync(
     join(ctx.profileStateDir, 'a1x_liisa-kids.uuid'),
     'utf8',
@@ -63,7 +63,7 @@ void test('update-profile kids happy path', async () => {
   assert.equal(argValue(smime, '-certfile'), crt);
   assert.ok(argValue(smime, '-in')?.endsWith('/profile.mobileconfig'));
   assert.ok(argValue(smime, '-out')?.endsWith('/signed.mobileconfig'));
-  // :80-81 — install -d 755 then install -m 644 root:root
+  // install -d 755 then install -m 644 root:root
   assert.deepEqual(calls[1].argv, [
     bin.install,
     '-d',
@@ -89,7 +89,7 @@ void test('update-profile kids happy path', async () => {
     calls[2].argv[8],
     join(ctx.profileRoot, 'd2', 'nxd_doh.mobileconfig'),
   );
-  // :83 — the cert date comes from certEnddate(crt) in-process: the
+  // the cert date comes from certEnddate(crt) in-process: the
   // seeded PEM's validTo printed like `openssl x509 -enddate` did
   assert.equal(certEnddate(crt), X509_DATE);
 });
@@ -98,10 +98,10 @@ void test('update-profile usage and name errors', async () => {
   const { ctx } = fixtureCtx();
   ctx.runner = profileRunner().runner;
   const { err, io, out } = makeIo();
-  // :9 — missing user → usage before anything else
+  // missing user → usage before anything else
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(stderrText(err), 'usage: update-profile <user> <profile>\n');
-  // :10-11 'liisa' resolves to a1x_liisa, then :12 missing profile →
+  // 'liisa' resolves to a1x_liisa, then missing profile →
   // usage AFTER resolve (bash order)
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['liisa'], io), 1);
@@ -110,7 +110,7 @@ void test('update-profile usage and name errors', async () => {
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['liisa', 'NOPE'], io), 1);
   assert.equal(stderrText(err), 'invalid name: NOPE\n');
-  // :18 — row lookup misses → 'profile not found' (the bash quirk's
+  // row lookup misses → 'profile not found' (the bash quirk's
   // 'user <profile> not found in <file>' text is gone with the file)
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['liisa', 'nope'], io), 1);
@@ -146,8 +146,8 @@ void test('update-profile missing sni/dl reports the resurrected diagnostic', as
   const { calls, runner } = profileRunner();
   ctx.runner = runner;
   const { err, io, out } = makeIo();
-  // :19-20 — the $(grep) assignment failed silently in bash; the typed
-  // core reports 'sni or dl missing' instead (resurrected :21 text)
+  // the $(grep) assignment failed silently in bash; the typed
+  // core reports 'sni or dl missing' instead (resurrected text)
   assert.equal(await runMain(main, ctx, ['liisa', 'default'], io), 1);
   assert.equal(stderrText(err), 'sni or dl missing for a1x_liisa/default\n');
   assert.equal(stdoutText(out), '');
@@ -183,7 +183,7 @@ void test('update-profile install -d failure stops before file install', async (
   });
   ctx.runner = runner;
   const { io, out } = makeIo();
-  // :80 — install -d fails → set -e exit before :81 and the echoes
+  // install -d fails → set -e exit before the file install and the echoes
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 1);
   assert.equal(stdoutText(out), '');
   assert.equal(calls.length, 2); // smime + install -d
@@ -197,7 +197,7 @@ void test('update-profile missing cert file prints empty date', async () => {
   });
   ctx.runner = runner;
   const { io, out } = makeIo();
-  // :83 — the $(openssl x509 …) failure was masked by echo; certEnddate
+  // the $(openssl x509 …) failure was masked by echo; certEnddate
   // returns '' the same way for an unreadable file
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
   assert.equal(

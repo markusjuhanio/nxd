@@ -17,7 +17,7 @@ import { run } from '../runtime/exec.ts';
 import { listSafesearchRows, readStore } from '../store/db.ts';
 import { resolveStoreUser, storeProfileRow } from '../users/users.ts';
 
-// why.sh:39-41 — first 2 joined ", ", " (+N-2)" past that, "-" when
+// first 2 joined ", ", " (+N-2)" past that, "-" when
 // empty. awk NF skips blank/whitespace-only records.
 const pick = (items: string[]): string => {
   const kept = items.filter((i) => i.trim() !== '');
@@ -47,7 +47,7 @@ export const getWhy = async (
   ctx: ServerContext,
   spec: { domain: string; profile: string; user: string },
 ): Promise<WhyData> => {
-  // why.sh:14 — resolveUser only; unknown names fall through to the row
+  // resolveUser only; unknown names fall through to the row
   // lookup's 'profile not found' (no existence check). The store's
   // users table feeds the resolution since b3-2.
   const usr = resolveStoreUser(ctx, spec.user);
@@ -55,12 +55,12 @@ export const getWhy = async (
   if (!validName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
   }
-  // why.sh:16-17 — lowercase, strip one trailing dot, then the domain re
+  // lowercase, strip one trailing dot, then the domain re
   const dom = spec.domain.toLowerCase().replace(/\.$/, '');
   if (!validDomain(dom)) {
     throw new NxdError('invalid', `invalid domain: ${dom}`);
   }
-  // why.sh:18-19 — the users.lua row for this user+profile pair, now
+  // the users.lua row for this user+profile pair, now
   // the store's profiles row (roadmap 2 b3-2)
   const row = storeProfileRow(ctx, usr, prof);
   if (row === null) {
@@ -83,7 +83,7 @@ export const getWhy = async (
   const ownAllow = pick(decision.ownAllow.map(shown));
   const ownDeny = pick(decision.ownDeny.map(shown));
 
-  // why.sh:48 — the live DoT answer with the profile's sni (counts as one
+  // the live DoT answer with the profile's sni (counts as one
   // query in the profile's stats)
   const sni = row.sni;
   let live: string;
@@ -111,7 +111,7 @@ export const getWhy = async (
     live = '';
   }
 
-  // why.sh:49-50 — SafeSearch answers come from dnsdist for the kids
+  // SafeSearch answers come from dnsdist for the kids
   // profile; LIVE must equal one stored SafeSearch address (the
   // safesearch table — stricter than the old file-text token scan:
   // real addresses only, not every address-shaped word)
@@ -125,7 +125,7 @@ export const getWhy = async (
     safeSearch = addrs.has(live);
   }
 
-  // why.sh:52-63 — the decision inputs go back raw; the command builds
+  // the decision inputs go back raw; the command builds
   // the answer/reason sentences (the API wants reason as a value, not
   // an English sentence)
   return {

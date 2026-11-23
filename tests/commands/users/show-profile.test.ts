@@ -30,7 +30,7 @@ void test('show-profile', async () => {
 void test('show-profile errors', async () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
-  // missing profile arg is checked AFTER resolve_user (show-profile.sh:9)
+  // missing profile arg is checked AFTER resolve_user
   assert.equal(await runMain(main, ctx, ['liisa'], io), 1);
   assert.equal(stderrText(err), 'usage: show-profile <user> <profile>\n');
   const { err: err2, io: io2, out: out2 } = makeIo();

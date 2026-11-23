@@ -26,7 +26,7 @@ import {
 
 const NOW = FIXTURE_NOW;
 
-// rate-limit.sh:19-21,26,28 — read mode: sorted keys, _ip displayed as ip.
+// read mode: sorted keys, _ip displayed as ip.
 void test('rate-limit read modes', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();
@@ -38,7 +38,7 @@ void test('rate-limit read modes', async () => {
   assert.equal(stderrText(err), '');
   const { io: io2, out: out2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa'], io2), 0);
-  // rate-limit.sh:28 — single-target read has NO ' qps' suffix
+  // single-target read has NO ' qps' suffix
   assert.equal(stdoutText(out2), 'a1x_liisa 100\n');
   const { io: io3, out: out3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['ip'], io3), 0);
@@ -58,7 +58,7 @@ void test('rate-limit read modes', async () => {
   assert.equal(stdoutText(out6), 'no limits set\n');
 });
 
-// rate-limit.sh:12-16,32-61 — write mode through applyLimit.
+// write mode through applyLimit.
 void test('rate-limit write modes', async () => {
   const { ctx } = fixtureCtx();
   const { calls, runner } = makeRunner({

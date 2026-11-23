@@ -17,7 +17,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // set-stats.sh:9-11 — ${1:?usage}; ${2:?usage}; resolve_user — usage
+  // ${1:?usage}; ${2:?usage}; resolve_user — usage
   // checks come BEFORE resolve here (unlike the del/rotate commands)
   const usrArg = args[0] ?? '';
   const mode = args[1] ?? '';

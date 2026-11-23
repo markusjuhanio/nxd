@@ -1,7 +1,7 @@
 // usage.ts — query/block usage data: the typed read behind the usage
-// command (ports usage.sh), later consumed by the API. Aggregation is
-// stats.inc's per-day sums over the store's user/profile → acct map
-// (the users.lua rows since b3-2) plus the ratelimit.inc refusal
+// command (ports usage), later consumed by the API. Aggregation is
+// stats's per-day sums over the store's user/profile → acct map
+// (the users.lua rows since b3-2) plus the ratelimit refusal
 // counters; stats-off rows keep their totals and flag so the printer
 // can dash them (core/commands split, step 1).
 import type { ServerContext } from '../runtime/context.ts';
@@ -37,17 +37,17 @@ export interface UsageData {
   windowStart: string; // ymd a full window would start at (days-1 ago)
 }
 
-// The usage report's data (usage.sh:8-55): per-account query/block sums
+// The usage report's data: per-account query/block sums
 // with per-key rows, the _all total and the refusal counters.
 export const getUsage = (ctx: ServerContext, days: number): UsageData => {
   if (!Number.isInteger(days) || days < 1) {
     throw new NxdError('invalid', 'days must be a number, at least 1');
   }
   const nowMs = ctx.nowMs ?? Date.now();
-  // usage.sh:9-16 — the window's oldest existing day (null = no data)
+  // the window's oldest existing day (null = no data)
   const files = statsDayFiles(ctx, days, nowMs);
   const firstDay = files.length === 0 ? null : files[files.length - 1].ymd;
-  // usage.sh:17-22 — ACC (user/profile → acct) and OFF (stats=false)
+  // ACC (user/profile → acct) and OFF (stats=false)
   // maps over the store's profile rows in seq (file) order (b3-2)
   const acc = new Map<string, string>();
   const off = new Set<string>();
@@ -65,7 +65,7 @@ export const getUsage = (ctx: ServerContext, days: number): UsageData => {
   };
   const sumOf = (k: string): { blocked: number; queries: number } =>
     sums.get(k) ?? { blocked: 0, queries: 0 };
-  // usage.sh:33-46 — per-account totals plus one row per user/profile key
+  // per-account totals plus one row per user/profile key
   const byAcct = new Map<string, UsageAccount>();
   for (const k of acc.keys()) {
     const a = acctOf(k);
@@ -84,7 +84,7 @@ export const getUsage = (ctx: ServerContext, days: number): UsageData => {
       statsOff: off.has(k),
     });
   }
-  // usage.sh:53-55 — ratelimit.inc refusal counters
+  // ratelimit refusal counters
   return {
     accounts: [...byAcct.values()],
     days,

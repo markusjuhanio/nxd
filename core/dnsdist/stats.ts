@@ -1,8 +1,8 @@
-// core/dnsdist/stats.ts — port of stats.inc: the daily query counts dnsdist writes
+// core/dnsdist/stats.ts — port of stats: the daily query counts dnsdist writes
 // to /var/lib/nxd-stats/YYYY-MM-DD.stats (lines "<user>/<profile> <q> <b>",
 // plus "_all"). stats_drop (the writer side) lands with its first caller
 // (del-profile/set-stats). S3 adds the file-name matchers, the all-time
-// _all sum (public-stats.sh:21) and the 90-day trim (trim-stats.sh).
+// _all sum and the 90-day trim (trim-stats).
 import { readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';
@@ -16,7 +16,7 @@ export interface StatDayFile {
   ymd: string;
 }
 
-// stats.inc:8-16 — the per-day -r file list for today and the days before,
+// the per-day -r file list for today and the days before
 // in ascending age order (today first).
 export const statsDayFiles = (
   ctx: ServerContext,
@@ -34,7 +34,7 @@ export const statsDayFiles = (
   return out;
 };
 
-// check-all.sh:116-118 / check-details.sh:65-68 — today's dnsdist
+// today's dnsdist
 // totals: today's stats file's `_all` row, fields $2/$3 through the
 // ${SQ:-0}/awk numeric coercion (missing file or row → 0/0).
 export const todayTotals = (ctx: ServerContext, nowMs: number): StatTotals => {
@@ -49,7 +49,7 @@ export const todayTotals = (ctx: ServerContext, nowMs: number): StatTotals => {
   return { blocked: awkNum(statF[2] ?? ''), queries: awkNum(statF[1] ?? '') };
 };
 
-// stats.inc:15 — awk 'NF == 3 { q[$1] += $2; b[$1] += $3 }'. awk splits
+// awk 'NF == 3 { q[$1] += $2; b[$1] += $3 }'. awk splits
 // fields on whitespace runs and coerces numbers from the leading numeric
 // prefix; both are mirrored (awkNum).
 export const statsSum = (
@@ -77,14 +77,14 @@ export const statsSum = (
   return sums;
 };
 
-// public-stats.sh:12 — grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.stats$':
+// grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.stats$':
 // strict digit shape (FIRST-day detection; ls output is name-only, dirs
 // count too).
 export const isStatsDayName = (name: string): boolean => {
   return /^\d{4}-\d{2}-\d{2}\.stats$/.test(name);
 };
 
-// The bash glob ????-??-??.stats (trim-stats.sh:8, public-stats.sh:21):
+// The bash glob ????-??-??.stats:
 // exactly 16 chars, '-' at index 4 and 7, '.stats' tail; '?' matches any
 // char — a dirent name cannot contain '/'.
 export const isStatsGlobName = (name: string): boolean => {
@@ -101,7 +101,7 @@ export interface StatTotals {
   queries: number;
 }
 
-// public-stats.sh:21 — cat <glob> | awk '$1 == "_all" { q += $2; b += $3 }
+// cat <glob> | awk '$1 == "_all" { q += $2; b += $3 }
 // END { print q + 0, b + 0 }'. Differences from statsSum: no NF==3 check
 // (any line whose first field is _all counts $2/$3), all glob-matched
 // files concatenated as ONE awk stream (a missing trailing newline merges
@@ -133,7 +133,7 @@ export const statsAllTime = (ctx: ServerContext): StatTotals => {
   return out;
 };
 
-// trim-stats.sh:7-14 — daily retention: per-profile rows 90 days; the
+// daily retention: per-profile rows 90 days; the
 // service total (_all) is kept (one anonymous line per day).
 export const trimStats = (ctx: ServerContext, nowMs: number): void => {
   const keepRows = daysAgoYmd(90, nowMs);
@@ -187,7 +187,7 @@ export const trimStats = (ctx: ServerContext, nowMs: number): void => {
   }
 };
 
-// stats.inc:20-27 — stats_drop <user> [profile]: remove the user's rows
+// stats_drop <user> [profile]: remove the user's rows
 // from PAST days' files (today's is left for dnsdist to update itself).
 // The glob is "$STATS_DIR"/*.stats — ends .stats, never a leading dot,
 // shell-sorted; [ -e ] + today guards, grep -qE decides, grep -vE > tmp;

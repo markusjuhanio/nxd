@@ -44,7 +44,7 @@ import { resolveStoreUser, resolveUser } from '../users/users.ts';
 import { updateProfile } from './mobileconfig.ts';
 
 // curl's exit codes for the transport failures the DoH probe can hit
-// (add-profile.sh:69-70 ran `curl -s -o /dev/null -w %{http_code}`; a
+// (add-profile ran `curl -s -o /dev/null -w %{http_code}`; a
 // non-zero curl exit triggers the ERR trap like any other failure).
 const CURL_CODES: Partial<Record<string, number>> = {
   EAI_AGAIN: 6,
@@ -67,7 +67,7 @@ const curlCode = (err: NodeJS.ErrnoException): number => {
   return 1;
 };
 
-// add-profile.sh:69-70 — the DoH probe through the public endpoint
+// the DoH probe through the public endpoint
 // (127.0.0.1:443 — Caddy's wildcard route proxies h2 to dnsdist): TCP
 // to loopback, SNI and :authority for the profile's DoT name — the
 // credential. dnsdist's DoH is HTTP/2-only (nghttp2 since 2.1 — h1
@@ -113,7 +113,7 @@ export interface AddedProfile {
   user: string;
 }
 
-// add-profile.sh — everything after the command's arg parsing: the DoT
+// add-profile — everything after the command's arg parsing: the DoT
 // name and download path, the profiles/users store write +
 // bundle publish, the mobileconfig re-render and the probes. opts.checks
 // is the addUser hook (roadmap 2 b2-3): its quota/duplicate checks run
@@ -128,12 +128,12 @@ export const addProfile = async (
 ): Promise<AddedProfile> => {
   const probe = ctx.dohProbe ?? dohProbeHttps;
   const nap = ctx.sleep ?? delay;
-  // add-profile.sh:2 — . config.env; export DOMAIN (used for sni + URLs)
+  // . config.env; export DOMAIN (used for sni + URLs)
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
-  // :9-11 — resolve_user; the audit line needs the resolved id before
+  // resolve_user; the audit line needs the resolved id before
   // the transaction opens (the txn re-resolves over its own rows)
   const usr = resolveStoreUser(ctx, usrArg);
-  // :12-21 — charset check and 'all' reserved; the duplicate check moved
+  // charset check and 'all' reserved; the duplicate check moved
   // into the transaction where it cannot race
   if (!(validUserId(usr) && validName(prof))) {
     throw new NxdError('invalid', 'use only a-z and 0-9 in names');
@@ -141,7 +141,7 @@ export const addProfile = async (
   if (prof === 'all') {
     throw new NxdError('invalid', '"all" is reserved (user-level own domains)');
   }
-  // :51-53 — two random hexes (openssl rand -hex 8 → randomBytes,
+  // two random hexes (openssl rand -hex 8 → randomBytes
   // decision fold #7; generated before anything is written). The third
   // one filled `profiles.path`, a column gone since P7.
   const sniHost = `${randomBytes(8).toString('hex')}.${domain}`;
@@ -149,18 +149,18 @@ export const addProfile = async (
   const added = await writeStore(
     ctx,
     (db) => {
-      // :9-11 inside the txn — the authoritative resolution
+      // inside the txn — the authoritative resolution
       const r = resolveUser(listUserRows(db), usrArg);
       if (!r.ok) {
         throw new NxdError('invalid', r.message);
       }
       const u = r.user;
       opts?.checks?.(db);
-      // :19-21 — duplicate profile
+      // duplicate profile
       if (getProfileRow(db, u, prof) !== null) {
         throw new NxdError('conflict', `profile ${prof} already exists`);
       }
-      // :24-35 — account: the user's stored acct, else the third
+      // account: the user's stored acct, else the third
       // argument (required for a new user); conflict when both are given
       // and differ
       const urow = getUserRow(db, u);
@@ -176,7 +176,7 @@ export const addProfile = async (
       } else if (acctArg !== '' && acctArg !== acct) {
         throw new NxdError('conflict', `user ${u} belongs to account ${acct}`);
       }
-      // :30-31 — the account exists and the profile quota is not
+      // the account exists and the profile quota is not
       // reached; maxProfiles stays verbatim text like the Lua field was
       // ('08' keeps its leading zero in the error echo)
       const acctRow = getAccountRow(db, acct);
@@ -209,7 +209,7 @@ export const addProfile = async (
     { audit: `add-profile ${usr} ${prof}` },
   );
   const u = added.user;
-  // The old ERR-trap region (:55-73): sleep → update-profile → DoH probe.
+  // The old ERR-trap region: sleep → update-profile → DoH probe.
   // Any failure deletes the just-written row (and the users row when it
   // became profile-less) in a second transaction and republishes —
   // 'failed, restoring old files' stays uniform so the probe's
@@ -230,18 +230,18 @@ export const addProfile = async (
     throw new NxdError('failed', 'failed, restoring old files');
   };
   try {
-    // :66 — sleep 4 (dnsdist picks up the published bundle ~1 s after
+    // sleep 4 (dnsdist picks up the published bundle ~1 s after
     // the store write, inside this wait)
     await nap(4000);
-    // :67 — update-profile.sh >/dev/null: output muted; a failure is fatal
+    // update-profile >/dev/null: output muted; a failure is fatal
     await updateProfile(ctx, u, prof);
   } catch {
     await rollback();
   }
-  // :69-70 — DoH probe against the profile's SNI (the credential);
+  // DoH probe against the profile's SNI (the credential)
   // a transport failure is curl's non-zero exit
   const httpCode = await probe(sniHost).catch(rollback);
-  // :71 — DoT probe: `dig … | head -n1 || true` masks every failure —
+  // DoT probe: `dig … | head -n1 || true` masks every failure
   // spawn errors and non-zero exits both read as an empty answer
   let dot = '';
   try {
@@ -264,7 +264,7 @@ export const addProfile = async (
       throw err;
     }
   }
-  // :73 — the protected section is over, the row stays from here on
+  // the protected section is over, the row stays from here on
   return {
     acct: added.acct,
     dlPath: dl,
@@ -299,7 +299,7 @@ export const checkProfileBind = (
   }
 };
 
-// del-profile.sh:21-35 — everything after the confirm (the command owns
+// everything after the confirm (the command owns
 // it): the users/profiles row removal commits in one transaction (the
 // users row goes when its last profile does), then mobileconfig dir +
 // uuid state removal, stats rows drop and the profile-level own-domain
@@ -335,7 +335,7 @@ export const deleteProfile = async (
   );
   const { dl } = row;
   const u = row.usr;
-  // :27 — rm -rf "/srv/profile/$DL" "$STATEDIR/$USR-$PROF.uuid". The dl
+  // rm -rf "/srv/profile/$DL" "$STATEDIR/$USR-$PROF.uuid". The dl
   // value is guarded: bash would delete /srv/profile itself on an empty
   // or crafted dl in a hand-edited row.
   if (/^p-[0-9a-f]{16}$/.test(dl)) {
@@ -345,14 +345,14 @@ export const deleteProfile = async (
     force: true,
     recursive: true,
   });
-  // :29-30 — stats_drop "$USR" "$PROF" (past days' files only)
+  // stats_drop "$USR" "$PROF" (past days' files only)
   statsDrop(ctx, u, ctx.nowMs ?? Date.now(), prof);
-  // :31-33 — LEVEL=profile own domains: the level's store rows go
+  // LEVEL=profile own domains: the level's store rows go
   // unconditionally (the Pi-hole group gate is gone since C2-1)
   await ownStoreDrop(ctx, { level: 'profile', target: `${u}/${prof}` });
 };
 
-// The shared rotate shape (rotate-*.sh): one transaction updates the
+// The shared rotate shape (rotate-*): one transaction updates the
 // field only while it still equals the caller's expected-old value — a
 // secret that already rotated now fails 'conflict' where the old sed
 // silently matched nothing. The mobileconfig re-render stays with the
@@ -397,7 +397,7 @@ const rotateField = async (
   return { enddate };
 };
 
-// rotate-dot-name.sh — new random DoT SNI for one profile, re-rendering
+// rotate-dot-name — new random DoT SNI for one profile, re-rendering
 // the mobileconfig: the SNI is inside the DoH URL since roadmap 4f, so
 // the profile must be installed again. Returns the cert enddate for
 // the command's two lines; `onRendered` fires right after the
@@ -410,7 +410,7 @@ export const rotateDotName = async (
 ): Promise<{ enddate: string }> => {
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
   const usr = resolveStoreUser(ctx, usrArg);
-  // :14-16 — the row's sni; bash `sni="\K[^"]+` needs ≥1 char
+  // the row's sni; bash `sni="\K[^"]+` needs ≥1 char
   const row = readStore(ctx.dataDb, (db) => getProfileRow(db, usr, prof));
   const oldSni = row?.sni ?? '';
   if (oldSni === '') {
@@ -431,7 +431,7 @@ export const rotateDotName = async (
   return { enddate };
 };
 
-// rotate-download-path.sh — new random download path for one profile.
+// rotate-download-path — new random download path for one profile.
 // NO dnsdist check and NO profile-name validation in bash; the old
 // /srv/profile/<dl> dir is removed after a successful re-render.
 // `onRendered` fires right after the re-render like rotateDotName.
@@ -442,7 +442,7 @@ export const rotateDownloadPath = async (
   onRendered?: (enddate: string) => void,
 ): Promise<{ enddate: string }> => {
   const usr = resolveStoreUser(ctx, usrArg);
-  // :14-16 — the row's dl; bash `dl="\K[^"]+` needs ≥1 char
+  // the row's dl; bash `dl="\K[^"]+` needs ≥1 char
   const row = readStore(ctx.dataDb, (db) => getProfileRow(db, usr, prof));
   const oldDl = row?.dl ?? '';
   if (oldDl === '') {
@@ -460,7 +460,7 @@ export const rotateDownloadPath = async (
   );
   const enddate = res.enddate ?? '';
   onRendered?.(enddate);
-  // :21 — rm -rf "/srv/profile/$OLD" — same dl guard as del-profile
+  // rm -rf "/srv/profile/$OLD" — same dl guard as del-profile
   if (/^p-[0-9a-f]{16}$/.test(oldDl)) {
     rmSync(join(ctx.profileRoot, oldDl), { force: true, recursive: true });
   }

@@ -1,5 +1,5 @@
 // core/checks/status.ts — the /var/lib/admin-audit/*.status readers
-// shared by check-all.sh:85-112 and check-details.sh:94-107: [ -r ]
+// shared by check-all and check-details: [ -r ]
 // guard + sed -n 's/^KEY=//p' per key. The age math and LATE flags stay
 // in the entries.
 import { join } from 'node:path';
@@ -17,7 +17,7 @@ const readStatus = (ctx: ServerContext, name: string): string | null => {
   return readIfExists(path);
 };
 
-// check-all.sh:86-87 / check-details.sh:96 — backup.status has TS, COUNT
+// backup.status has TS, COUNT
 // and FREE (disk space left, shown by details only).
 export const backupStatus = (
   ctx: ServerContext,

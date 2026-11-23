@@ -23,7 +23,7 @@ void test('update-check', async () => {
     });
   await checkUpdates(ctx);
   assert.deepEqual(calls[0]?.argv, [bin.caddy, 'version']);
-  // update-check.sh:20 — TS/UPD/ERR lines, space-joined lists
+  // TS/UPD/ERR lines, space-joined lists
   assert.equal(
     readFileSync(join(ctx.nxdUpdatesDir, 'status'), 'utf8'),
     `TS=${Math.floor(NOW / 1000)}\nUPD=caddy v2.11.9->v2.11.10\nERR=\n`,

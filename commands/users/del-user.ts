@@ -17,13 +17,13 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // del-user.sh:6-8 — ${1:?usage}; resolve_user
+  // ${1:?usage}; resolve_user
   const usrArg = args[0] ?? '';
   if (usrArg === '') {
     throw new NxdError('usage', USAGE);
   }
   const usr = resolveStoreUser(ctx, usrArg);
-  // :9-11 — the user's profiles in seq (file) order; 'user not found'
+  // the user's profiles in seq (file) order; 'user not found'
   // now fails on stderr like every other error (was stdout in bash)
   const profs = storeProfilePairs(ctx)
     .filter(([u]) => u === usr)
@@ -35,7 +35,7 @@ export const main = async (
     );
   }
   io.out.write(`profiles in ${usr}: ${profs.join(' ')}\n`);
-  // :12-13 — bash had NO set -e here so EOF kept partial input; the
+  // bash had NO set -e here so EOF kept partial input; the
   // split decision aligns del-user with the other deletes: `confirm`,
   // EOF without a newline (even a bare 'y') exits silently
   const ans = await confirm(io, `delete the whole user ${usr}? (y/n) `);
@@ -46,7 +46,7 @@ export const main = async (
     io.out.write('cancelled\n');
     return 1;
   }
-  // :14-16 — each successful delete prints live via onDeleted (a later
+  // each successful delete prints live via onDeleted (a later
   // cleanup failure must not swallow them); the first failed delete
   // prints 'stopped' (now stderr, was stdout) after the inner error the
   // delete itself reported
@@ -61,7 +61,6 @@ export const main = async (
       `stopped: could not delete ${res.stopped.profile}`,
     );
   }
-  // :22
   io.out.write(`user ${usr} deleted.\n`);
   return 0;
 };

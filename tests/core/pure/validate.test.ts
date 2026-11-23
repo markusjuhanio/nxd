@@ -1,5 +1,5 @@
-// Tests for core/pure/validate.ts — every expectation cites the bash line
-// that produces it (SOURCE-BOUND, ts-core migration → Tests).
+// Tests for core/pure/validate.ts — expectations pin the deleted bash
+// behavior (ts-core migration → Tests).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -15,7 +15,7 @@ import {
   validUserName,
 } from '../../../core/pure/validate.ts';
 
-// cbe1e2b:dns/scripts/lib/resolve-user.inc:25 — valid_name: lowercase a-z and 0-9 only.
+// valid_name: lowercase a-z and 0-9 only.
 void test('validName', () => {
   assert.equal(validName('liisa'), true);
   assert.equal(validName('liisa1'), true);
@@ -25,7 +25,7 @@ void test('validName', () => {
   assert.equal(validName('a-b'), false);
 });
 
-// cbe1e2b:dns/scripts/lib/resolve-user.inc:7, ee5edbc:dns/scripts/users/add-profile.sh:16 — full user id allows underscores.
+// full user id allows underscores.
 void test('validUserId', () => {
   assert.equal(validUserId('a3f9c1_liisa'), true);
   assert.equal(validUserId('liisa'), true);
@@ -35,7 +35,7 @@ void test('validUserId', () => {
   assert.equal(validUserId(''), false);
 });
 
-// 94dd585:dns/scripts/users/rate-limit.sh:14 — optional @ prefix, then the user-id charset.
+// optional @ prefix, then the user-id charset.
 void test('validRateLimitTarget', () => {
   assert.equal(validRateLimitTarget('a3f9c1_liisa'), true);
   assert.equal(validRateLimitTarget('@a3f9c1'), true);
@@ -45,7 +45,7 @@ void test('validRateLimitTarget', () => {
   assert.equal(validRateLimitTarget('A_b'), false);
 });
 
-// ab3a165:dns/scripts/users/add-account.sh:22 — ^[a-z][a-z0-9]{1,15}$: letter start, 2–16 chars.
+// ^[a-z][a-z0-9]{1,15}$: letter start, 2–16 chars.
 void test('validAccountId', () => {
   assert.equal(validAccountId('a3f9c1'), true);
   assert.equal(validAccountId('abc'), true);
@@ -57,7 +57,7 @@ void test('validAccountId', () => {
   assert.equal(validAccountId('abcdefghijklmnopq'), false); // 17 chars
 });
 
-// ab3a165:dns/scripts/users/add-user.sh:13 — ^[a-z][a-z0-9]{0,15}$: letter start, max 16 chars.
+// ^[a-z][a-z0-9]{0,15}$: letter start, max 16 chars.
 void test('validUserName', () => {
   assert.equal(validUserName('liisa'), true);
   assert.equal(validUserName('l'), true);
@@ -67,7 +67,7 @@ void test('validUserName', () => {
   assert.equal(validUserName('_liisa'), false);
 });
 
-// 94dd585:dns/scripts/users/rate-limit.sh:15, ab3a165:dns/scripts/users/add-user.sh:14 — digits only.
+// digits only.
 void test('validQps', () => {
   assert.equal(validQps('0'), true);
   assert.equal(validQps('150'), true);
@@ -77,8 +77,7 @@ void test('validQps', () => {
   assert.equal(validQps('1.5'), false);
 });
 
-// 94dd585:dns/scripts/users/rate-limit.sh:32,40,59 +
-// ab3a165:dns/scripts/users/set-quota.sh:14,18-19 — bash [ ] integer
+// bash [ ] integer
 // compares are DECIMAL strtoimax(…,10): '010' is 10, '08' is 8; only a
 // value past int64 makes the test error (exit 2 → false).
 void test('bashTestInt', () => {
@@ -97,7 +96,7 @@ void test('bashTestInt', () => {
   assert.equal(bashTestInt('-1'), null);
 });
 
-// 723c29b:dns/scripts/check/debug-user.sh:19-21 — "off" or digits in 1–60.
+// "off" or digits in 1–60.
 // Decimal now: the bash $(( ARG * 60 )) octal quirk is dropped (decision
 // 2026-11-17 Q3) — '010' is 10 minutes, '08'/'09' are valid.
 void test('parseDebugMinutes', () => {
@@ -118,7 +117,7 @@ void test('parseDebugMinutes', () => {
   assert.equal(parseDebugMinutes(''), null);
 });
 
-// fccfb37:dns/scripts/lib/own-domains.inc:53-61 (own_parse) — lowercase, strip one trailing dot,
+// (own_parse) — lowercase, strip one trailing dot
 // "*." prefix → regex kind with the escaped gravity.db pattern.
 void test('parseOwnDomain', () => {
   assert.deepEqual(parseOwnDomain('example.com'), {

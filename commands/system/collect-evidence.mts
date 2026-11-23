@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// collect-evidence.mts — port of collect-evidence.sh: evidence collection
+// collect-evidence.mts — port of collect-evidence: evidence collection
 // after a suspected break-in, without changing anything being examined.
 // Run a copy from the Mac, not the server's own copy (an intruder may have
 // changed it):
@@ -29,7 +29,7 @@ import {
 } from 'node:fs';
 import { hostname } from 'node:os';
 
-// collect-evidence.sh:7-9 — root only, private umask; cli.ts:151-155 error
+// root only, private umask; cli.ts:151-155 error
 // convention (message on stderr, exit 1)
 if (process.getuid?.() !== 0) {
   console.error(`run as root: sudo node ${process.argv[1]}`);
@@ -37,7 +37,7 @@ if (process.getuid?.() !== 0) {
 }
 process.umask(0o077);
 
-// collect-evidence.sh:14 — log lines go to stderr like bash `echo "$*" >&2`
+// log lines go to stderr like bash `echo "$*" >&2`
 const log = (msg: string): void => {
   console.error(msg);
 };
@@ -48,7 +48,7 @@ interface Capture {
   stdout: string;
 }
 
-// collect-evidence.sh:16 — run() never stops on a command's failure: any
+// run() never stops on a command's failure: any
 // exit code, signal or missing binary resolves here, output stays captured
 const capture = (argv: string[]): Promise<Capture> =>
   new Promise((resolve) => {
@@ -90,7 +90,7 @@ const waitClose = (child: ChildProcess): Promise<void> =>
 const dateOut = async (format: string): Promise<string> =>
   (await capture(['date', format])).stdout.trim();
 
-// collect-evidence.sh:16 — `# <argv>` + `# <date -Is>` headers, then the
+// `# <argv>` + `# <date -Is>` headers, then the
 // command's stdout+stderr into state/<file>; one shared fd is bash
 // `> file 2>&1` (interleaved, streamed — no output cap)
 const run = async (
@@ -142,7 +142,7 @@ const writeState = async (
   }
 };
 
-// collect-evidence.sh:42 — /proc/[0-9]*/exe readlinks; "(deleted)" marks a
+// /proc/[0-9]*/exe readlinks; "(deleted)" marks a
 // removed-but-running program. Glob sort = lexical, same as bash.
 const procExe = (): string => {
   let out = '';
@@ -161,7 +161,7 @@ const procExe = (): string => {
   return out;
 };
 
-// collect-evidence.sh:43 — `crontab -l -u` per /etc/passwd user, printed
+// `crontab -l -u` per /etc/passwd user, printed
 // only on exit 0; $( ) strips trailing newlines before printf's \n
 const crontabs = async (): Promise<string> => {
   let users: string[] = [];
@@ -194,7 +194,7 @@ const homeEntries = (): string[] => {
     .sort();
 };
 
-// collect-evidence.sh:44 — /root/.ssh/authorized_keys first, then each
+// /root/.ssh/authorized_keys first, then each
 // existing /home/<u>/.ssh/authorized_keys (== file, ls -l, cat)
 const authorizedKeys = async (): Promise<string> => {
   const files = ['/root/.ssh/authorized_keys'];
@@ -218,7 +218,7 @@ const authorizedKeys = async (): Promise<string> => {
   return out;
 };
 
-// collect-evidence.sh:60-66 — `tar cf - … | tar xf - -C files` per entry;
+// `tar cf - … | tar xf - -C files` per entry
 // stderr ignored on both sides and exit codes ignored (bash had no set -e)
 const pipeTar = async (args: string[], filesDir: string): Promise<void> => {
   const pack = spawn('tar', ['cf', '-', ...args], {
@@ -251,7 +251,7 @@ const pipeTar = async (args: string[], filesDir: string): Promise<void> => {
 };
 
 const main = async (): Promise<void> => {
-  // collect-evidence.sh:10-13 — name, temp dir, cleanup on every exit
+  // name, temp dir, cleanup on every exit
   const name = `evidence-${hostname()}-${await dateOut('+%Y%m%d-%H%M%S')}`;
   const w = mkdtempSync('/dev/shm/.ev.');
   const e = `${w}/${name}`;
@@ -260,7 +260,7 @@ const main = async (): Promise<void> => {
   const cleanup = (): void => {
     rmSync(w, { force: true, recursive: true });
   };
-  // trap 'rm -rf "$W"' EXIT (:12) incl. signals — signals.ts parity
+  // trap 'rm -rf "$W"' EXIT incl. signals — signals.ts parity
   // inlined: cleanup once, exit 128+signo
   process.on('SIGHUP', () => {
     cleanup();
@@ -322,7 +322,7 @@ const main = async (): Promise<void> => {
       '/dev/shm',
     ]);
     // open files of running processes: deleted-but-running programs show
-    // as "(deleted)" — collect-evidence.sh:41-44
+    // as "(deleted)"
     await writeState(
       stateDir,
       'proc-exe.txt',
@@ -436,7 +436,7 @@ const main = async (): Promise<void> => {
     }
 
     log('packing...');
-    // collect-evidence.sh:69 — MANIFEST.sha256 over every collected file
+    // MANIFEST.sha256 over every collected file
     const manifestFd = openSync(`${e}/MANIFEST.sha256`, 'w');
     const manifest = spawn(
       'find',

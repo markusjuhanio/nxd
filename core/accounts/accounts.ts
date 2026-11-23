@@ -37,7 +37,7 @@ export interface AccountSummary {
   userCount: number;
 }
 
-// show-account.sh:16-17 / show-accounts.sh:16-17 over store profile
+// over store profile
 // rows — the accountRowStats semantics: profiles = the rows whose acct
 // is the account (a user="" row still counts as a profile), users =
 // distinct non-empty user ids (the old luaFields [^"]+ grep parity).
@@ -59,7 +59,7 @@ export const accountRowStats = (
   return { profiles, users: users.size };
 };
 
-// show-accounts.sh's data: one summary per store row in seq (file)
+// show-accounts's data: one summary per store row in seq (file)
 // order — quota/contact fields verbatim, counts via accountRowStats.
 export const listAccounts = (ctx: ServerContext): AccountSummary[] => {
   const limits = storeLimits(ctx);
@@ -86,14 +86,14 @@ export interface AccountDetails extends AccountSummary {
   }[];
 }
 
-// show-account.sh's data: the account summary plus one row per
+// show-account's data: the account summary plus one row per
 // acct="…" profile row (store seq order). [a-z0-9]+ rejects other id
 // shapes; an absent id throws 'not-found'.
 export const getAccount = (
   ctx: ServerContext,
   acct: string,
 ): AccountDetails => {
-  // show-account.sh:8 — [[ "$ACCT" =~ ^[a-z0-9]+$ ]]
+  // [[ "$ACCT" =~ ^[a-z0-9]+$ ]]
   if (!validName(acct)) {
     throw new NxdError('invalid', 'account must be a-z0-9');
   }

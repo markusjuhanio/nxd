@@ -1,4 +1,4 @@
-// Tests for core/dnsdist/stats.ts — stats.inc:8-16 port.
+// Tests for core/dnsdist/stats.ts — the stats port.
 import assert from 'node:assert/strict';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -68,7 +68,7 @@ void test('statsSum awk numeric coercion', () => {
 });
 
 void test('stats name matchers', () => {
-  // public-stats.sh:12 grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.stats$'
+  // grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.stats$'
   assert.equal(isStatsDayName('2026-11-14.stats'), true);
   assert.equal(isStatsDayName('wxyz-ab-cd.stats'), false);
   assert.equal(isStatsDayName('2026-11-14.stats.bak'), false);
@@ -79,7 +79,7 @@ void test('stats name matchers', () => {
   assert.equal(isStatsGlobName('2026-11-14.stats.bak'), false);
 });
 
-void test('statsAllTime (public-stats.sh:21)', () => {
+void test('statsAllTime', () => {
   const { ctx } = makeCtx(
     {
       stats: {
@@ -99,7 +99,7 @@ void test('statsAllTime (public-stats.sh:21)', () => {
   assert.deepEqual(statsAllTime(ctx), { blocked: 7, queries: 110 });
 });
 
-void test('trimStats (trim-stats.sh:7-14)', () => {
+void test('trimStats', () => {
   const { ctx } = makeCtx(
     {
       stats: {
@@ -122,9 +122,9 @@ void test('trimStats (trim-stats.sh:7-14)', () => {
   assert.equal(read('2026-11-14'), 'x/y 1 1\n_all 9 9\n');
 });
 
-// stats.inc:20-27 — stats_drop removes ^user/[a-z0-9]+ rows from past
+// stats_drop removes ^user/[a-z0-9]+ rows from past
 // days' files; today's file and non-matching files stay untouched.
-void test('statsDrop (stats.inc:20-27)', () => {
+void test('statsDrop', () => {
   const { ctx } = makeCtx(
     {
       stats: {

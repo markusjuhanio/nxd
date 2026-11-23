@@ -41,7 +41,7 @@ void test('publicStats page on writes the totals JSON', () => {
   writeFileSync(ctx.publicIndex, 'x');
   publicStats(ctx);
   const target = join(ctx.nxdPublicDir, 'stats.json');
-  // public-stats.sh:24 — {"updated":"HH:MM","from":"FIRST","p":[…]}\n
+  // {"updated":"HH:MM","from":"FIRST","p":[…]}\n
   assert.equal(
     readFileSync(target, 'utf8'),
     '{"updated":"12:00","from":"2026-11-13","p":[' +

@@ -1,5 +1,5 @@
 // Tests for core/checks/files.ts diffSnapshots — the awk -F'\t' compare
-// of file-check.sh:25-27 (key = before first tab, value = between first
+// of each line (key = before first tab, value = between first
 // and second tab or EOL, last duplicate wins, output | sort) — plus the
 // typed checkFiles result the file-check command renders.
 import assert from 'node:assert/strict';

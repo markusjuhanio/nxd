@@ -2,7 +2,7 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 // deny-domain.ts — own deny rules in the store (the gravity.db write
-// is gone since C2-1; ports deny-domain.sh; set -e). Applies to every
+// is gone since C2-1; ports deny-domain; set -e). Applies to every
 // profile of the level, kids/security included — no confirm. Arg
 // parsing and output live here; the store write is
 // core/users/own-domains.ts addOwnDomain (core/commands split step 3).
@@ -24,7 +24,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // deny-domain.sh + own_args arg order: usage on the missing target
+  // deny-domain + own_args arg order: usage on the missing target
   // args first, then target resolution, then the domain count/parse
   if (args.length === 0) {
     throw new NxdError('usage', USAGE);
@@ -48,11 +48,11 @@ export const main = async (
   }
   const domainArg = rest[0];
   const dom = requireOwnDomain(domainArg);
-  // deny-domain.sh:11-12 — the own_add store write inside
+  // the own_add store write inside
   // addOwnDomain; a store failure keeps the child's exit code via
   // runMain
   await addOwnDomain(ctx, t, 'deny', dom);
-  // deny-domain.sh:13 — LABEL is "usr (all profiles)" at user level
+  // LABEL is "usr (all profiles)" at user level
   io.out.write(`denied: ${domainArg} for ${t.label}\n`);
   return 0;
 };

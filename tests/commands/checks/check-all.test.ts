@@ -58,7 +58,7 @@ const okFetch = (): ReturnType<UpdateFetch> =>
     ok: true,
   });
 
-// check-all.sh — every probe degraded by the '*' catch-all still yields the
+// check-all — every probe degraded by the '*' catch-all still yields the
 // bash layout; the Updates row must refresh a missing snapshot (S8 change).
 void test('check-all degraded run + updates refresh', async () => {
   const { ctx } = fixtureCtx();

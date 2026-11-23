@@ -12,7 +12,7 @@ import {
 import { basename, dirname, join, relative } from 'node:path';
 
 // deploy.ts — sync the repo clone to the server, validate, restart only what
-// changed (ports deploy.sh:1-137). S11 additions (owner-decided Q13/Q14):
+// changed (ports deploy). S11 additions (owner-decided Q13/Q14):
 // dir manifest entries delete files that left the repo — each moved to prev
 // first — stale /opt/nxd/ symlinks not in server/links are removed, every
 // pending removal prints before the (y/n) prompt, and --itemize-changes
@@ -48,7 +48,7 @@ interface LinkRow {
   t: string;
 }
 
-// deploy.sh:31-39 — `IFS='|' read -r r s o m a`: a keeps any further `|`;
+// `IFS='|' read -r r s o m a`: a keeps any further `|`
 // rows with empty or #-leading r are skipped.
 const parseManifest = (text: string): ManifestRow[] => {
   const rows: ManifestRow[] = [];
@@ -62,7 +62,7 @@ const parseManifest = (text: string): ManifestRow[] => {
   return rows;
 };
 
-// deploy.sh:130-133 — `IFS='|' read -r l t`: t keeps the rest of the line.
+// `IFS='|' read -r l t`: t keeps the rest of the line.
 const parseLinks = (text: string): LinkRow[] => {
   const rows: LinkRow[] = [];
   for (const line of text.split('\n')) {
@@ -102,7 +102,7 @@ const walkSuffix = (root: string, suffix: string): string[] => {
   return found;
 };
 
-// find <root> -type f parity for the prev snapshot walk (deploy.sh:100).
+// find <root> -type f parity for the prev snapshot walk.
 const walkPrevFiles = (root: string): string[] => {
   const found: string[] = [];
   const rec = (dir: string): void => {
@@ -129,7 +129,7 @@ const deletionPath = (line: string): string => {
   return i < 0 ? rest : rest.slice(0, i);
 };
 
-// deploy.sh:34-35 dir-row detection, upgraded to --itemize-changes: every
+// dir-row detection, upgraded to --itemize-changes: every
 // itemize line marks the row changed — including *deleting lines, which
 // also become pending removals. A deletion-only row must stay "changed" or
 // the apply rsync --delete would never run for it.
@@ -147,7 +147,7 @@ const scanDirRow = async (
       `${ctx.repoDir}/${row.r}`,
       row.s,
     ],
-    // deploy.sh:35 had 2>/dev/null, but the TS aborts on a failed scan —
+    // the bash scan had 2>/dev/null, but the TS aborts on a failed scan
     // inherit so rsync's own error reaches the user instead of a silent exit
     { runner: ctx.runner, stderr: 'inherit' },
   );
@@ -168,7 +168,7 @@ const scanDirRow = async (
   return { changed, removals };
 };
 
-// deploy.sh:36 file-row detection: !cmp -s || mode || owner — a missing
+// file-row detection: !cmp -s || mode || owner — a missing
 // side counts as differ; the mode/owner half is stat -c '%a|%U:%G'.
 const scanFileRow = async (
   ctx: ServerContext,
@@ -187,9 +187,9 @@ const scanFileRow = async (
     return true;
   }
   const st = await run([bin.stat, '-c', '%a|%U:%G', row.s], {
-    allowFail: true, // deploy.sh:36 — a failed stat gave '' → row differs
+    allowFail: true, // a failed stat gave '' → row differs
     runner: ctx.runner,
-    stderr: 'ignore', // deploy.sh:36 stat ... 2>/dev/null
+    stderr: 'ignore', // stat ... 2>/dev/null
   });
   return st.stdout.trim() !== `${row.m}|${row.o}`;
 };
@@ -222,7 +222,7 @@ const staleLinkList = (
   return stale.sort();
 };
 
-// deploy.sh:70-79 — grep -vnE '<re>' | head -n 3, emitted as '<lineno>:<line>'.
+// grep -vnE '<re>' | head -n 3, emitted as '<lineno>:<line>'.
 const badLines = (text: string, re: RegExp): string[] => {
   const lines = text.split('\n');
   if (lines.at(-1) === '') {
@@ -240,7 +240,7 @@ const badLines = (text: string, re: RegExp): string[] => {
   return bad;
 };
 
-// deploy.sh:99-101 restore(): cp -p each prev file back over '/' + its
+// restore(): cp -p each prev file back over '/' + its
 // path relative to prev. --delete can remove whole trees, so parents are
 // recreated; per-file failures are ignored like the bash loop (no set -e).
 const restorePrev = async (
@@ -257,12 +257,12 @@ const restorePrev = async (
         stdout: 'inherit',
       });
     } catch {
-      /* bash restore() ignores per-file cp errors (deploy.sh:5,100) */
+      /* bash restore() ignores per-file cp errors */
     }
   }
 };
 
-// deploy.sh:102-105 fail(): echo + restore + daemon-reload + exit 1.
+// fail(): echo + restore + daemon-reload + exit 1.
 const failValidation = async (
   ctx: ServerContext,
   io: Io,
@@ -293,12 +293,12 @@ export const main = async (
     try {
       process.chdir(ctx.repoDir);
     } catch (err) {
-      // deploy.sh:11 `cd || exit 1` still printed the cd diagnostic
+      // `cd || exit 1` still printed the cd diagnostic
       io.err.write(`${(err as Error).message}\n`);
       return 1;
     }
 
-    // deploy.sh:13-19 — fetch + checkout; status skips both.
+    // fetch + checkout; status skips both.
     if (mode !== 'status') {
       try {
         await run([bin.git, 'fetch', '-q'], {
@@ -342,7 +342,7 @@ export const main = async (
       }
     }
 
-    // deploy.sh:20-23 — re-exec the checked-out deploy script once. The
+    // re-exec the checked-out deploy script once. The
     // candidates track every TypeScript layout a checkout can have:
     // server/deploy.ts (S14+), dns/deploy.ts (S11–S13). A pre-S11
     // checkout has neither — rollback that far is no longer supported
@@ -371,7 +371,7 @@ export const main = async (
       return execCode(r);
     }
 
-    // deploy.sh:25-28 — status header + pending-commit list.
+    // status header + pending-commit list.
     const head = await run([bin.git, 'rev-parse', '--short', 'HEAD'], {
       runner: ctx.runner,
     });
@@ -394,7 +394,7 @@ export const main = async (
       }
     }
 
-    // deploy.sh:30-39 — manifest scan (dir rows via itemize rsync, file
+    // manifest scan (dir rows via itemize rsync, file
     // rows via content + stat).
     const manifestRows = parseManifest(
       readIfExists(`${ctx.repoDir}/server/manifest`) ?? '',
@@ -425,7 +425,7 @@ export const main = async (
       .split('\n')
       .filter((l) => l !== '');
 
-    // deploy.sh:41-45 — in-sync exit; apply/<commit> still records `last`.
+    // in-sync exit; apply/<commit> still records `last`.
     if (ch.length === 0 && stale.length === 0 && !pendingExists) {
       io.out.write('server is in sync with the repo\n');
       if (mode !== 'status' && mode !== 'dry-run') {
@@ -434,7 +434,7 @@ export const main = async (
       return 0;
     }
 
-    // deploy.sh:46-48 — diff list, then every pending removal (ACTION-SAFE).
+    // diff list, then every pending removal (ACTION-SAFE).
     if (ch.length > 0) {
       io.out.write('files that differ:\n');
       for (const row of ch) {
@@ -461,7 +461,7 @@ export const main = async (
       return 0;
     }
 
-    // deploy.sh:5,50-51 — the (y/n) gate; deploy.sh has no `set -e`, so a
+    // the (y/n) gate; deploy has no `set -e`, so a
     // `read` that fails on EOF still evaluates the partial line — an
     // unterminated 'y' confirms. confirmPartial matches exactly (and
     // accepts yes/YES like every other command — input-side relaxation).
@@ -471,7 +471,7 @@ export const main = async (
       return 0;
     }
 
-    // deploy.sh:53-79 — pre-flight checks (the node major check moved to
+    // pre-flight checks (the node major check moved to
     // runEntry's assertNodeMajor, which runs earlier — see plan Limits).
     for (const f of [
       ...walkSuffix(`${ctx.repoDir}/server`, '.ts'),
@@ -522,11 +522,11 @@ export const main = async (
         }
       }
     }
-    // deploy.sh:80 — fresh prev snapshot.
+    // fresh prev snapshot.
     rmSync(prevDir, { force: true, recursive: true });
     mkdirSync(prevDir);
 
-    // deploy.sh:82-97 — copy loop; --backup moves overwritten AND deleted
+    // copy loop; --backup moves overwritten AND deleted
     // files into prev/<abs server path>, the layout restorePrev() walks.
     const act: string[] = [];
     for (const row of ch) {
@@ -578,7 +578,7 @@ export const main = async (
           { runner: ctx.runner, stdout: 'inherit' },
         );
       }
-      // deploy.sh:91-95 — systemd unit drop-in detection, same case order.
+      // systemd unit drop-in detection, same case order.
       if (row.s.startsWith('/etc/systemd/system/')) {
         if (row.s.includes('.service.d/')) {
           act.push(
@@ -600,7 +600,7 @@ export const main = async (
     // this one's; the Set + sort below dedupes overlaps.
     act.push(...pending);
 
-    // deploy.sh:99-114 — linter gate; any failure restores prev first.
+    // linter gate; any failure restores prev first.
     const acts = [...new Set(act)].sort();
     const actText = acts.join('\n');
     const has = (needle: string): boolean => actText.includes(needle);
@@ -646,7 +646,7 @@ export const main = async (
         await run([bin.sshd, '-t'], {
           runner: ctx.runner,
           stderr: 'ignore',
-          stdout: 'inherit', // deploy.sh:114 sshd -t 2>/dev/null
+          stdout: 'inherit', // sshd -t 2>/dev/null
         });
       } catch {
         return await failValidation(ctx, io, prevDir, 'sshd');
@@ -662,7 +662,7 @@ export const main = async (
       0o644,
     );
 
-    // deploy.sh:116-128 — post-actions in sorted order.
+    // post-actions in sorted order.
     try {
       for (const x of acts) {
         if (x.startsWith('apt-install:')) {
@@ -720,7 +720,7 @@ export const main = async (
       throw err;
     }
 
-    // deploy.sh:130-133 — create or repoint command links.
+    // create or repoint command links.
     for (const { l, t } of linkRows) {
       let cur = '';
       try {
@@ -744,7 +744,7 @@ export const main = async (
     // 4d D4 — post-copy work finished; drop the rerun record.
     rmSync(pendingPath, { force: true });
 
-    // deploy.sh:135-137 — record the deploy and report.
+    // record the deploy and report.
     atomicWrite(lastPath, `${headId}\n`, 0o644);
     appendFileSync(
       ctx.deployLog,

@@ -19,7 +19,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // rotate-dot-name.sh:9-13 — ${1:?usage}; resolve_user; ${2:?usage} is
+  // ${1:?usage}; resolve_user; ${2:?usage} is
   // checked AFTER resolve_user (no profile-name validation in bash)
   const usrArg = args[0] ?? '';
   if (usrArg === '') {

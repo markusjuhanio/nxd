@@ -3,14 +3,14 @@
 // the local unbound into the store's safesearch table (roadmap 4d D2 —
 // the safesearch.lua file and its render/parse pair are gone; the
 // table feeds config.cdb's `safe/<target>` keys). Ports
-// dns/scripts/system/safesearch-update.sh (bash deleted at S12).
+// dns/scripts/system/safesearch-update (bash deleted at S12).
 import type { ServerContext } from '../runtime/context.ts';
 
 import { cmpStr } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 
-// safesearch-update.sh:7 — TARGETS, kept in file order (not sorted).
+// TARGETS, kept in file order (not sorted).
 export const SAFE_TARGETS = [
   'forcesafesearch.google.com',
   'strict.bing.com',
@@ -18,11 +18,11 @@ export const SAFE_TARGETS = [
   'restrict.youtube.com',
 ] as const;
 
-// safesearch-update.sh:8 IPRE — the grep -E pattern, JS-compatible ERE:
+// IPRE — the grep -E pattern, JS-compatible ERE:
 // dotted-quad IPv4 or a lowercase-hex/colon IPv6-ish token.
 const SAFE_IP_RE = /^([0-9]{1,3}\.){3}[0-9]{1,3}$|^[0-9a-f]*:[0-9a-f:]+$/;
 
-// safesearch-update.sh:12-14 — `for TYPE in A AAAA` dig +short lookups
+// `for TYPE in A AAAA` dig +short lookups
 // piped through grep -E | sort -u. allowFail keeps partial stdout on a
 // non-zero dig exit (the bash pipeline's `|| true` masked every dig
 // failure into "whatever stdout came back"); a rejected run (spawn

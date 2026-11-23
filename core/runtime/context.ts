@@ -11,7 +11,7 @@ export interface ServerContext {
   adminAuditDir: string;
   backupMountDir: string;
   backupRecipient: string;
-  // backup-infra.sh:32,34 — the `[ -e "/$p" ]` filter and `tar -C /` share
+  // the `[ -e "/$p" ]` filter and `tar -C /` share
   // one root; tests point it at a temp-dir fixture tree
   backupRoot: string;
   binDir: string;
@@ -98,7 +98,7 @@ export const serverContext: ServerContext = {
   dnsdistDoh: '/run/dnsdist/doh',
   dnsdistTlsDir: '/etc/dnsdist/tls',
   dnsdistUpstream: '/run/dnsdist/upstream',
-  // file-check.sh:4 FC_PATHS default — env overrides are not ported (the
+  // FC_PATHS default — env overrides are not ported (the
   // root tool must not be steered by env); tests set ctx.fileCheckPaths.
   fileCheckPaths: [
     '/etc/ssh',

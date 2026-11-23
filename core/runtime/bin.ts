@@ -1,18 +1,18 @@
 // core/runtime/bin.ts — absolute paths of external programs (ts-core Q11: no
 // PATH lookups, argv arrays only). /usr/bin/{journalctl,
 // tail,sudo} verified on mini 2026-11-14 via `command -v`; caddy is the
-// update-caddy.sh:30 install target; find/xargs/sha256sum/awk are the
-// file-check.sh:10-12,27 pipeline tools (findutils/coreutils, merged /usr);
-// dig is the safesearch-update.sh:13 lookup (path owner-verified);
-// getent/ip/logger/ping are the ovh-dyn.sh:16-17 failure probes
+// install target; find/xargs/sha256sum/awk are the
+// pipeline tools (findutils/coreutils, merged /usr);
+// dig is the safesearch-update lookup (path owner-verified);
+// getent/ip/logger/ping are the failure probes
 // (owner `command -v` 2026-11-15, all /usr/bin/*);
-// chown/install/systemctl are the sync-dnsdist-cert.sh:8-12 file ops and
+// chown/install/systemctl are the file ops and
 // restart (owner `command -v` 2026-11-15, all /usr/bin/*);
-// openssl is the update-profile.sh:72,83 sign + cert-date probe
+// openssl is the sign + cert-date probe
 // (owner `command -v` 2026-11-15, /usr/bin/openssl);
-// cp/xcaddy are the update-caddy.sh:28 backup copy and :10 build tool
+// cp/xcaddy are the update-caddy backup copy and build tool
 // (owner `command -v` 2026-11-15: /usr/bin/cp, /home/markus/go/bin/xcaddy);
-// dnsdist is the rate-limit.sh:52 --check-config binary (owner
+// dnsdist is the --check-config binary (owner
 // `command -v` 2026-11-15: /usr/bin/dnsdist);
 // clear/df/du/ps/sensors/ss/top/wg are the S8 monitoring tools and
 // smartctl the SSD probe (owner `command -v` on mini 2026-11-16:
@@ -21,7 +21,7 @@
 // umount/uname/unbound are the S9 backup tools (owner `command -v` on
 // mini 2026-11-16: /usr/sbin/{ufw,unbound}, the rest /usr/bin/*);
 // apt-get/git/sshd/stat/unbound-checkconf/visudo are the S11
-// deploy.ts tools (deploy.sh fetch/checkout, node --check,
+// deploy.ts tools (deploy fetch/checkout, node --check,
 // visudo/stat, linter + action binaries — Debian standard locations,
 // same merged-/usr class as the rest).
 

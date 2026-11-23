@@ -1,6 +1,6 @@
-// core/dnsdist/certs.ts — the wildcard-cert helpers (check-all.sh:13-19,
-// check-details.sh:108, sync-dnsdist-cert.sh:6-7): enddate read and days
-// left, and the Caddy ACME path the cert sync copies from.
+// core/dnsdist/certs.ts — the wildcard-cert helpers (check-all,
+// check-details, sync-dnsdist-cert): enddate read and days left, and
+// the Caddy ACME path the cert sync copies from.
 import { X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -30,7 +30,7 @@ export const enddateSec = (end: string): number => {
   return Number.isNaN(ms) ? 0 : Math.floor(ms / 1000);
 };
 
-// check-all.sh:13-15 / sync-dnsdist-cert.sh:6-7 — the Caddy wildcard
+// the Caddy wildcard
 // cert path, `wildcard_.` literal prefix + $DOMAIN; an empty DOMAIN
 // leaves the trailing dot like bash's unset variable.
 export const wildcardCrt = (ctx: ServerContext): string => {
@@ -42,7 +42,7 @@ export const wildcardCrt = (ctx: ServerContext): string => {
   );
 };
 
-// check-all.sh:16 / check-details.sh:108 — days left on a cert: '' on
+// days left on a cert: '' on
 // the enddate probe (missing/unparsable) is null; otherwise truncated
 // days like the bash $(( (E - NOW) / 86400 )).
 export const certDays = (crt: string, nowSec: number): number | null => {

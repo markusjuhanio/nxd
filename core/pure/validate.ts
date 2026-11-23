@@ -1,28 +1,27 @@
 // Name and value validation shared by commands/, the API and the clients.
-// Every pattern cites the bash line it ports (ts-core migration → core/pure).
+// Every pattern names the bash helper it ports (ts-core migration → core/pure).
 // Pure: no node: imports — safe for the browser clients and the API.
 
-// cbe1e2b:dns/scripts/lib/resolve-user.inc:25 (valid_name) — profile and account-name style.
+// (valid_name) — profile and account-name style.
 const NAME_RE = /^[a-z0-9]+$/;
-// cbe1e2b:dns/scripts/lib/resolve-user.inc:7, ee5edbc:dns/scripts/users/add-profile.sh:16 — full user id argument (acct_name).
+// full user id argument (acct_name).
 const USER_ID_RE = /^[a-z0-9_]+$/;
-// 94dd585:dns/scripts/users/rate-limit.sh:14 — rate-limit target: user id, "@account" or "ip"-style bare word.
+// rate-limit target: user id, "@account" or "ip"-style bare word.
 const RATE_LIMIT_TARGET_RE = /^@?[a-z0-9_]+$/;
-// ab3a165:dns/scripts/users/add-account.sh:22 — account id: starts with a letter, 2–16 chars.
+// account id: starts with a letter, 2–16 chars.
 const ACCOUNT_ID_RE = /^[a-z][a-z0-9]{1,15}$/;
-// ab3a165:dns/scripts/users/add-user.sh:13 — user name part (before the "_"): starts with a letter, max 16 chars.
+// user name part (before the "_"): starts with a letter, max 16 chars.
 const USER_NAME_RE = /^[a-z][a-z0-9]{0,15}$/;
-// 94dd585:dns/scripts/users/rate-limit.sh:15, ab3a165:dns/scripts/users/add-user.sh:14 — qps limit.
+// qps limit.
 const QPS_RE = /^[0-9]+$/;
-// fccfb37:dns/scripts/lib/own-domains.inc:59 — domain labels; TLD 2–63 chars.
+// domain labels; TLD 2–63 chars.
 const DOMAIN_RE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/;
 
 export const validName = (s: string): boolean => {
   return NAME_RE.test(s);
 };
 
-// fccfb37:dns/scripts/lib/own-domains.inc:59 and the why.sh:17 domain
-// argument — same pattern as DOMAIN_RE above.
+// the domain argument — same pattern as DOMAIN_RE above.
 export const validDomain = (s: string): boolean => {
   return DOMAIN_RE.test(s);
 };
@@ -47,8 +46,7 @@ export const validQps = (s: string): boolean => {
   return QPS_RE.test(s);
 };
 
-// 94dd585:dns/scripts/users/rate-limit.sh:32,40,59 and
-// ab3a165:dns/scripts/users/set-quota.sh:14,18-19 — bash `[ ]` integer
+// bash `[ ]` integer
 // compares (-eq -gt -ge …) are DECIMAL strtoimax(…,10), not $(( ))
 // arithmetic: '010' is 10 and '08' is 8 (verified on bash 3.2). A value
 // past int64 makes the test error (exit 2 → false in &&/||/if), mirrored
@@ -62,7 +60,7 @@ export const bashTestInt = (s: string): bigint | null => {
   return v > INT64_MAX ? null : v;
 };
 
-// 723c29b:dns/scripts/check/debug-user.sh:19-21 — "off" or a minute count
+// "off" or a minute count
 // 1–60 (decimal like the [ -ge/-le ] range check). The bash $(( ARG * 60 ))
 // octal quirk is dropped on purpose (decision 2026-11-17 Q3): a leading-zero
 // value is decimal — '010' is 10 minutes, '08'/'09' are plain 8/9.
@@ -77,7 +75,7 @@ export const parseDebugMinutes = (s: string): number | 'off' | null => {
   return n < 1 || n > 60 ? null : n;
 };
 
-// fccfb37:dns/scripts/lib/own-domains.inc:53-61 (own_parse) — lowercases, strips one trailing dot,
+// (own_parse) — lowercases, strips one trailing dot
 // "*." prefix means the regex kind stored in own_domains.
 export interface OwnDomain {
   kind: 'exact' | 'regex';

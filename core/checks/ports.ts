@@ -1,7 +1,7 @@
 // core/checks/ports.ts — the UFW/kernel-journal line filters shared by the
-// checks: dropped connections (check-ports.sh:3-7), the accepted/blocked
-// DoT counts and dnsdist's outbound blocks (check-all.sh:34-41,
-// check-details.sh:58-63). The journalctl + grep pipelines are now one
+// checks: dropped connections (check-ports), the accepted/blocked
+// DoT counts and dnsdist's outbound blocks (check-all, check-details).
+// The journalctl + grep pipelines are now one
 // kernelJournal fetch filtered in place — a journalctl failure propagates
 // to the caller instead of hiding behind a mid-pipe grep's exit code like
 // it did in bash (hidden error #2).
@@ -9,7 +9,7 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { checkSince, kernelJournal } from './since.ts';
 
-// check-ports.sh:5-6 — the grep chain verbatim: 'UFW BLOCK' minus the
+// the grep chain verbatim: 'UFW BLOCK' minus the
 // private-source/SPT/DPT/ICMP exclusions. The -vE patterns become regexes;
 // their trailing space is kept ('SPT=(80|443|853) '); the SRC= exclusion's
 // `.` was any-char in the grep pattern, literal here — a dead corner for
@@ -27,7 +27,7 @@ export const droppedLines = (lines: string[]): string[] => {
   );
 };
 
-// check-all.sh:36-37 / check-details.sh:60-61 — accepted DoT connections in
+// accepted DoT connections in
 // the window. `DPT=853` has NO trailing space: the grep substring also
 // matched DPT=8530 — the quirk is kept.
 export const dotAcceptedLines = (lines: string[]): string[] => {
@@ -39,18 +39,18 @@ export const dotAcceptedLines = (lines: string[]): string[] => {
   );
 };
 
-// check-all.sh:41 / check-details.sh:61 — the SRC= values of the
+// the SRC= values of the
 // accepted DoT lines (grep -oP 'SRC=\K\S+' over the window).
 export const dotSrcIps = (lines: string[]): string[] => {
   return [...lines.join('\n').matchAll(/SRC=(\S+)/g)].map((m) => m[1]);
 };
 
-// check-details.sh:62-63 — blocked outbound attempts to port 853.
+// blocked outbound attempts to port 853.
 export const dotBlockedLines = (lines: string[]): string[] => {
   return lines.filter((l) => l.includes('UFW BLOCK') && l.includes('DPT=853'));
 };
 
-// check-ports.sh:3-7 — the dropped-connections list for the reporting
+// the dropped-connections list for the reporting
 // window. Throws ExecError when the journal cannot be read — the command
 // maps that to the child's exit code (nonzero only means "log unreadable").
 export const droppedPorts = async (ctx: ServerContext): Promise<string[]> => {

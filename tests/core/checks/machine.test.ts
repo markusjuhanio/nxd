@@ -1,5 +1,5 @@
-// Tests for core/checks/machine.ts — the parsers behind check-all.sh:43-77,
-//112-127,161-168 and check-details.sh:111-127,163-175.
+// Tests for core/checks/machine.ts — the parsers behind check-all
+// and check-details.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -16,7 +16,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   if (!usrArg) {
     throw new NxdError('usage', USAGE);
   }
-  // show-profile.sh:9 — the profile arg is checked AFTER resolve_user, so
+  // the profile arg is checked AFTER resolve_user, so
   // resolve here first (getProfile resolves again for its own callers)
   const usr = resolveStoreUser(ctx, usrArg);
   const prof = args[1];

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-// tests/server/deploy.test.ts — deploy.ts (the deploy.sh port) against a
+// tests/server/deploy.test.ts — deploy.ts (the deploy port) against a
 // temp-dir repo + server tree and a fake Runner: no real rsync/git/
 // install/systemctl runs. The fake rsync apply really mirrors src→dst,
 // honours --delete and moves overwritten/deleted files into --backup-dir
@@ -82,7 +82,7 @@ const manifestText = (srv: string, fileAction = 'none'): string =>
 
 // rsync --backup-dir semantics for the fake: a file that will be
 // overwritten or deleted moves to <backup-dir>/<path relative to the
-// transfer root> — the same <prev>/<abs server path> layout deploy.sh's
+// transfer root> — the same <prev>/<abs server path> layout deploy's
 // restore() walks back.
 const backupMove = (file: string, root: string, backupDir: string): void => {
   if (backupDir === '') {
@@ -322,7 +322,6 @@ void test('status reports in-sync without touching state', async () => {
   const f = fixture();
   const r = await runDeploy(f, ['status']);
   assert.equal(r.code, 0);
-  // 4ab37d6:dns/deploy.sh:27,42
   assert.equal(
     r.out,
     'repo: abc1234 · deployed: none\nserver is in sync with the repo\n',
@@ -344,7 +343,7 @@ void test('apply in-sync writes last, no deployed line or log', async () => {
   const f = fixture();
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 0);
-  // 4ab37d6:dns/deploy.sh:27,42-43 — the in-sync path records `last` but
+  // the in-sync path records `last` but
   // never logs
   assert.equal(
     r.out,
@@ -367,7 +366,6 @@ void test('file diff prints and prompt n cancels', async () => {
   writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
   const r = await runDeploy(f, ['apply'], 'n\n');
   assert.equal(r.code, 0);
-  // 4ab37d6:dns/deploy.sh:46-47,51
   assert.ok(r.out.includes('files that differ:\n  server/config.env\n'));
   assert.ok(r.out.includes('cancelled\n'));
   assert.equal(readFileSync(join(f.srv, 'config.env'), 'utf8'), 'DIFF\n');
@@ -383,7 +381,7 @@ void test('prompt EOF cancels like bash read', async () => {
   writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
   const r = await runDeploy(f, ['apply'], '');
   assert.equal(r.code, 0);
-  // 4ab37d6:dns/deploy.sh:50-51 — EOF on the (y/n) read cancels too
+  // EOF on the (y/n) read cancels too
   assert.ok(r.out.includes('cancelled\n'));
   assert.equal(readFileSync(join(f.srv, 'config.env'), 'utf8'), 'DIFF\n');
 });
@@ -393,7 +391,7 @@ void test('prompt partial y without newline applies like bash read', async () =>
   writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
   const r = await runDeploy(f, ['apply'], 'y');
   assert.equal(r.code, 0, r.out);
-  // 4ab37d6:dns/deploy.sh:5,50-51 — no `set -e`: the read fails on EOF but
+  // no `set -e`: the read fails on EOF but
   // the partial 'y' stays in ans and [ "$ans" = y ] still applies
   assert.ok(
     r.out.includes('deployed abc1234. run file-check accept, then check\n'),
@@ -407,7 +405,7 @@ void test('file row: mode-only diff detected via stat', async () => {
   chmodSync(join(f.srv, 'config.env'), 0o600);
   const r = await runDeploy(f, ['status']);
   assert.equal(r.code, 0);
-  // 4ab37d6:dns/deploy.sh:36,46-47 — the stat -c %a half
+  // the stat -c %a half
   assert.ok(r.out.includes('files that differ:\n  server/config.env\n'));
 });
 
@@ -416,7 +414,7 @@ void test('file row: owner diff detected via stat', async () => {
   f.sim.statOwner = 'root:www-data';
   const r = await runDeploy(f, ['status']);
   assert.equal(r.code, 0);
-  // 4ab37d6:dns/deploy.sh:36,46-47 — the stat -c %U:%G half
+  // the stat -c %U:%G half
   assert.ok(r.out.includes('files that differ:\n  server/config.env\n'));
 });
 
@@ -425,7 +423,7 @@ void test('file row: missing server file detected', async () => {
   rmSync(join(f.srv, 'config.env'));
   const r = await runDeploy(f, ['status']);
   assert.equal(r.code, 0);
-  // 4ab37d6:dns/deploy.sh:36,46-47 — a missing side counts as differ
+  // a missing side counts as differ
   assert.ok(r.out.includes('files that differ:\n  server/config.env\n'));
 });
 
@@ -434,7 +432,7 @@ void test('file row: stat failure still marks the row changed', async () => {
   f.handlers[bin.stat] = () => ({ code: 1, stderr: 'stat: cannot statx\n' });
   const r = await runDeploy(f, ['status']);
   assert.equal(r.code, 0);
-  // 4ab37d6:dns/deploy.sh:36 — stat ... 2>/dev/null: empty output differs,
+  // stat ... 2>/dev/null: empty output differs
   // the deploy continues instead of aborting
   assert.ok(r.out.includes('files that differ:\n  server/config.env\n'));
 });
@@ -450,7 +448,7 @@ void test('dir row: itemize diff, deletions listed, apply rsync argv', async () 
   writeFileSync(join(f.srv, 'core', 'sub', 'gone.ts'), 'gone\n');
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 0, r.out);
-  // 4ab37d6:dns/deploy.sh:46-47; `will be removed:` is new in S11 (Q13 —
+  // `will be removed:` is new in S11 (Q13 —
   // no bash counterpart), every pending removal listed before the prompt
   // and the %L suffix stripped
   assert.ok(r.out.includes('files that differ:\n  core/\n'));
@@ -465,7 +463,7 @@ void test('dir row: itemize diff, deletions listed, apply rsync argv', async () 
     readFileSync(prevFile(f, `${rowS}sub/gone.ts`), 'utf8'),
     'gone\n',
   );
-  // 4ab37d6:dns/deploy.sh:35,85 — plus S11's --delete (both calls) and
+  // plus S11's --delete (both calls) and
   // --itemize-changes (the scan; the mode-only-diff fix, backlog item 7)
   const scan = f.calls.find(
     (c) => c.argv[0] === bin.rsync && c.argv.includes('--dry-run'),
@@ -494,7 +492,6 @@ void test('dir row: itemize diff, deletions listed, apply rsync argv', async () 
     src,
     rowS,
   ]);
-  // 4ab37d6:dns/deploy.sh:137
   assert.ok(
     r.out.includes('deployed abc1234. run file-check accept, then check\n'),
   );
@@ -506,7 +503,7 @@ void test('mode-only itemize flag marks the dir row changed', async () => {
   const r = await runDeploy(f, ['status']);
   assert.equal(r.code, 0);
   // the p flag is an attribute-only diff the old --out-format=%n scan
-  // (4ab37d6:dns/deploy.sh:35) missed — S11's --itemize-changes sees it
+  // missed — S11's --itemize-changes sees it
   assert.ok(r.out.includes('files that differ:\n  core/\n'));
 });
 
@@ -533,7 +530,7 @@ void test('file row apply: cp -p backup then install -D', async () => {
   assert.equal(r.code, 0);
   assert.equal(readFileSync(dst, 'utf8'), 'K=V\n');
   assert.equal(readFileSync(prevFile(f, dst), 'utf8'), 'OLD\n');
-  // 4ab37d6:dns/deploy.sh:88-89 — cp -p into prev, then install -D
+  // cp -p into prev, then install -D
   const inst = f.calls.find((c) => c.argv[0] === bin.install);
   assert.deepEqual(inst?.argv, [
     bin.install,
@@ -566,7 +563,7 @@ void test('systemd drop-in detects daemon-reload + restart actions', async () =>
   f.handlers[bin.install] = () => ({});
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 0);
-  // 4ab37d6:dns/deploy.sh:91-95,119,125-126 — drop-in > timer > other
+  // drop-in > timer > other
   // unit, actions deduped and sorted before systemctl runs
   const ctl = f.calls
     .filter((c) => c.argv[0] === bin.systemctl)
@@ -590,7 +587,6 @@ void test('linter failure restores prev files and skips last', async () => {
   f.handlers[bin.caddy] = () => ({ code: 1, stderr: 'adapt failed\n' });
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 1);
-  // 4ab37d6:dns/deploy.sh:103-104
   assert.ok(
     r.out.includes('validation failed: caddy - restoring previous files\n'),
   );
@@ -663,7 +659,6 @@ void test('rsync apply failure prints copy failed and stops', async () => {
   f.sim.rsyncFail = true;
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 1);
-  // 4ab37d6:dns/deploy.sh:86
   assert.ok(
     r.out.includes(
       'copy failed: core/, deploy stopped (not marked as deployed)\n',
@@ -678,7 +673,7 @@ void test('node --check failure aborts with syntax error', async () => {
   f.sim.nodeCheckFail = true;
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 1);
-  // 4ab37d6:dns/deploy.sh:59-60 — node --check replaces nothing for .ts
+  // node --check replaces nothing for .ts
   assert.ok(
     r.out.includes(`syntax error: ${join(f.repo, 'commands', 'x.ts')}\n`),
   );
@@ -704,7 +699,6 @@ void test('visudo failure rejects sudoers rows', async () => {
   });
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 1);
-  // 4ab37d6:dns/deploy.sh:67
   assert.ok(r.out.includes('sudoers invalid: server/sudoers-nxd\n'));
   assert.equal(existsSync(lastPath(f)), false);
 });
@@ -718,7 +712,7 @@ void test('invalid list line aborts deploy', async () => {
   writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 1);
-  // 4ab37d6:dns/deploy.sh:72-73 — grep -vnE '<re>' | head -3
+  // grep -vnE '<re>' | head -3
   assert.ok(
     r.out.includes(
       'invalid list line in core/lists/custom/bad.txt:\n2:BAD LINE!!\n',
@@ -735,7 +729,7 @@ void test('apt-install action runs update then install', async () => {
   );
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 0);
-  // 4ab37d6:dns/deploy.sh:118 — update before install, in one action
+  // update before install, in one action
   assert.deepEqual(
     f.calls.filter((c) => c.argv[0] === bin.aptGet).map((c) => c.argv.slice(1)),
     [['update'], ['install', '-y', 'hello']],
@@ -777,7 +771,7 @@ void test('ufw-reload failure restores prev, retries, keeps pending', async () =
   f.handlers[bin.ufw] = () => (++n === 1 ? { code: 1 } : {});
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 1);
-  // 4ab37d6:dns/deploy.sh:124 — restore, retry, then abort
+  // restore, retry, then abort
   assert.ok(r.out.includes('ufw reload failed, previous rules restored\n'));
   assert.equal(readFileSync(dst, 'utf8'), 'OLD\n');
   assert.equal(f.calls.filter((c) => c.argv[0] === bin.ufw).length, 2);
@@ -959,7 +953,7 @@ void test('links created, correct links kept, stale nxd symlinks removed', async
       `will be removed:\n  link ${join(f.binDir, 'nxd-s11-probe')}\n  link ${join(f.sbinDir, 'old-link')}\n`,
     ),
   );
-  // 4ab37d6:dns/deploy.sh:132 — link: only on create/repoint
+  // link: only on create/repoint
   assert.ok(r.out.includes(`link: ${join(f.binDir, 'mycmd')}\n`));
   assert.ok(r.out.includes(`link: ${join(f.sbinDir, 'syscmd')}\n`));
   assert.ok(!r.out.includes(`link: ${join(f.binDir, 'already')}\n`));
@@ -981,7 +975,7 @@ void test('apply re-execs the checked-out deploy.ts once', async () => {
   writeFileSync(tsPath, '// stub\n');
   const r = await runDeploy(f, ['apply'], 'y\n', { reexec: true });
   assert.equal(r.code, 0);
-  // 4ab37d6:dns/deploy.sh:20-22 — one guarded re-exec of the checkout
+  // one guarded re-exec of the checkout
   const rex = f.calls.find((c) => c.argv[1] === tsPath);
   assert.ok(rex);
   assert.deepEqual(rex.argv, [process.execPath, tsPath, 'apply']);
@@ -1036,7 +1030,7 @@ void test('pre-S14 checkout re-execs dns/deploy.ts', async () => {
   assert.equal(rex.options.env?.NXD_DEPLOY_REEXEC, '1');
 });
 
-void test('pre-S11 checkout fails — deploy.sh is never execd', async () => {
+void test('pre-S11 checkout fails — no deploy script is run', async () => {
   const f = fixture();
   const shPath = join(f.repo, 'dns', 'deploy.sh');
   mkdirSync(join(f.repo, 'dns'), { recursive: true });
@@ -1077,7 +1071,7 @@ void test('missing repo clone fails with a message on stderr', async () => {
   f.ctx.repoDir = join(f.dir, 'no-such-repo');
   const r = await runDeploy(f, ['status']);
   assert.equal(r.code, 1);
-  // deploy.sh:11 `cd || exit 1` still printed the shell's cd diagnostic
+  // `cd || exit 1` still printed the shell's cd diagnostic
   assert.ok(r.err.includes('chdir'));
 });
 
@@ -1086,7 +1080,6 @@ void test('git fetch failure', async () => {
   f.sim.git.fetchFail = true;
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 1);
-  // 4ab37d6:dns/deploy.sh:14
   assert.equal(r.out, 'git fetch failed\n');
 });
 
@@ -1095,7 +1088,6 @@ void test('non-fast-forward main fails', async () => {
   f.sim.git.mergeFail = true;
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 1);
-  // 4ab37d6:dns/deploy.sh:16
   assert.equal(r.out, 'cannot fast-forward main\n');
 });
 
@@ -1104,7 +1096,6 @@ void test('unknown commit fails', async () => {
   f.sim.git.checkoutFail = ['deadbeef'];
   const r = await runDeploy(f, ['deadbeef']);
   assert.equal(r.code, 1);
-  // 4ab37d6:dns/deploy.sh:17
   assert.equal(r.out, 'unknown commit: deadbeef\n');
 });
 
@@ -1112,7 +1103,7 @@ void test('dash-prefixed mode is rejected before git checkout', async () => {
   const f = fixture();
   const r = await runDeploy(f, ['-x']);
   assert.equal(r.code, 1);
-  // same message the failed checkout would print (4ab37d6:dns/deploy.sh:17)
+  // same message the failed checkout would print
   assert.equal(r.out, 'unknown commit: -x\n');
   assert.equal(
     f.calls.some((c) => c.argv[1] === 'checkout'),
@@ -1128,7 +1119,7 @@ void test('status lists pending commits, capped at 10', async () => {
   f.sim.git.log = `${lines.join('\n')}\n`;
   const r = await runDeploy(f, ['status']);
   assert.equal(r.code, 0);
-  // 4ab37d6:dns/deploy.sh:27-28 — header plus git log --oneline | head -10
+  // header plus git log --oneline | head -10
   assert.ok(r.out.startsWith('repo: abc1234 · deployed: old123\n'));
   assert.ok(r.out.includes('c0 subject\n'));
   assert.ok(r.out.includes('c9 subject\n'));

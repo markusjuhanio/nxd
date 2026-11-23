@@ -95,14 +95,14 @@ void test('backup', async () => {
       bin.umount,
     ],
   );
-  // backup-disk.sh:5 — mountpoint said not-mounted → mount ran
+  // mountpoint said not-mounted → mount ran
   assert.deepEqual(calls[0]?.argv, [bin.mountpoint, '-q', ctx.backupMountDir]);
   assert.deepEqual(calls[1]?.argv, [bin.mount, ctx.backupMountDir]);
-  // the state commands in 4f2724a:dns/scripts/system/backup-infra.sh:9-16 order
+  // the state commands in order
   assert.deepEqual(calls[2]?.argv, [bin.ufw, 'status', 'numbered']);
   assert.deepEqual(calls[3]?.argv, [bin.crontab, '-l', '-u', 'root']);
   assert.deepEqual(calls[4]?.argv, [bin.crontab, '-l', '-u', 'markus']);
-  // 4f2724a:dns/scripts/system/backup-infra.sh:34-37 — tar czf files.tgz -C <root> with
+  // tar czf files.tgz -C <root> with
   // only the existing LIST paths, in table order
   const tarArgv = calls[14]?.argv ?? [];
   assert.equal(tarArgv[0], bin.tar);
@@ -114,7 +114,7 @@ void test('backup', async () => {
     'etc/caddy',
     'opt/nxd/dns',
   ]);
-  // 4f2724a:dns/scripts/system/backup-infra.sh:45 — tar | age pipe in the workdir, last stdout off
+  // tar | age pipe in the workdir, last stdout off
   assert.deepEqual(calls[15]?.argv, [bin.tar, 'czf', '-', '.']);
   assert.equal(typeof calls[15]?.options.cwd, 'string');
   assert.deepEqual(calls[15]?.options.stdio, ['ignore', 'pipe', 'inherit']);
@@ -126,7 +126,7 @@ void test('backup', async () => {
     out,
   ]);
   assert.deepEqual(calls[16]?.options.stdio, ['pipe', 'ignore', 'inherit']);
-  // 4f2724a:dns/scripts/system/backup-disk.sh:9-11 — the admin-audit mirror
+  // the admin-audit mirror
   assert.deepEqual(calls[17]?.argv, [
     bin.rsync,
     '-a',
@@ -153,7 +153,7 @@ void test('backup', async () => {
   // the >7d archive is pruned, the fresh one kept
   assert.equal(existsSync(oldAge), false);
   assert.equal(existsSync(newAge), true);
-  // 4f2724a:dns/scripts/system/backup-disk.sh:13-18 — TS/SIZE/COUNT/FREE after the prune
+  // TS/SIZE/COUNT/FREE after the prune
   assert.equal(
     readFileSync(join(ctx.adminAuditDir, 'backup.status'), 'utf8'),
     `TS=${Math.floor(NOW / 1000)}\nSIZE=7\nCOUNT=1\nFREE=9G\n`,
@@ -198,7 +198,7 @@ void test('backup empty infra dir', async () => {
   });
   ctx.runner = runner;
   const r = await backup(ctx);
-  // 4f2724a:dns/scripts/system/backup-disk.sh:12 — the ls glob finds nothing → diagnostic + pipefail
+  // the ls glob finds nothing → diagnostic + pipefail
   assert.equal(r.kind, 'empty');
   assert.equal(
     r.errLine,
@@ -374,7 +374,7 @@ void test('backup infraList filters to existing paths', () => {
     recursive: true,
   });
   writeFileSync(join(ctx.backupRoot, 'etc', 'motd'), 'x');
-  // 4f2724a:dns/scripts/system/backup-infra.sh:23-32 — table order, missing entries dropped
+  // table order, missing entries dropped
   assert.deepEqual(infraList(ctx.backupRoot), [
     'etc/caddy',
     'etc/motd',

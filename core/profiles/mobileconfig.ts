@@ -1,5 +1,5 @@
 // core/profiles/mobileconfig.ts — the iOS DoH .mobileconfig render + S/MIME sign +
-// install (ports update-profile.sh:26-83). First consumers are the S4d
+// install (ports update-profile). First consumers are the S4d
 // entries update-profile.ts / update-all-profiles.ts; S7 callers reuse it.
 import { randomUUID } from 'node:crypto';
 import {
@@ -24,12 +24,12 @@ import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { storeProfileRow } from '../users/users.ts';
 
-// update-profile.sh:26 — fi.nxd.dns.<acct>.<usr>.<prof>
+// fi.nxd.dns.<acct>.<usr>.<prof>
 export const profileId = (acct: string, usr: string, prof: string): string => {
   return `fi.nxd.dns.${acct}.${usr}.${prof}`;
 };
 
-// update-profile.sh:27 — "nxd.fi – <Name> (<Recommended|Prof>)":
+// "nxd.fi – <Name> (<Recommended|Prof>)":
 // ${USR#${ACCT}_} strips the "<acct>_" prefix, ${var^} uppercases the
 // first char, 'default' displays as Recommended.
 export const profileTitle = (
@@ -43,10 +43,9 @@ export const profileTitle = (
   return `nxd.fi – ${cap(name)} (${kind})`;
 };
 
-// update-profile.sh:46-70 — the heredoc, byte-identical. ServerURL is
+// the heredoc, byte-identical. ServerURL is
 // the full DoH URL (https://<sni>/dns-query since roadmap 4f —
-// the SNI is the credential). kids leaves the $FAILOVER line blank
-// (:41,54).
+// the SNI is the credential). kids leaves the $FAILOVER line blank.
 export const renderMobileconfig = (o: {
   dohUrl: string;
   id: string;
@@ -82,7 +81,7 @@ ${failover}
 `;
 };
 
-// update-profile.sh:30-36 — data/profiles/<usr>-<prof>.uuid holds two
+// data/profiles/<usr>-<prof>.uuid holds two
 // uuid lines; missing or empty ([ ! -s ]) → (re)generate, else reuse
 // lines 1-2 (sed -n 1p/2p parity).
 export const profileUuids = (
@@ -107,7 +106,7 @@ export const profileUuids = (
   return [lines[0] ?? '', lines[1] ?? ''];
 };
 
-// update-profile.sh:13-83 — everything after arg resolution: row lookup,
+// everything after arg resolution: row lookup
 // field extraction, uuid state, render, openssl smime sign, install.
 // Typed (core/commands split step 2): returns the cert enddate for the
 // caller's 'certificate valid until: …' line, throws NxdError/ExecError.
@@ -116,23 +115,23 @@ export const updateProfile = async (
   usr: string,
   prof: string,
 ): Promise<{ enddate: string }> => {
-  // update-profile.sh:2 — . config.env; export DOMAIN
+  // . config.env; export DOMAIN
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
-  // update-profile.sh:17-18 — the store's profile row (the bash grepped
+  // the store's profile row (the bash grepped
   // the generated users.lua; 'profile not found' covers both a missing
   // profile and an unknown user like the other commands)
   const row = storeProfileRow(ctx, usr, prof);
   if (row === null) {
     throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
   }
-  // update-profile.sh:19-20 — dl= is the verbatim field; since roadmap
+  // dl= is the verbatim field; since roadmap
   // 4f the DoH URL is built from sni= (the credential — path= was a
   // vestige then, the column is gone since P7).
   const dl = row.dl;
   if (row.sni === '' || dl === '') {
     throw new NxdError('failed', `sni or dl missing for ${usr}/${prof}`);
   }
-  // update-profile.sh:22-23 — acct defaults to unknown (bash || true)
+  // acct defaults to unknown (bash || true)
   const acct = row.acct || 'unknown';
   const id = profileId(acct, usr, prof);
   const title = profileTitle(usr, acct, prof);
@@ -145,17 +144,17 @@ export const updateProfile = async (
     uuid1,
     uuid2,
   });
-  // update-profile.sh:14 — the Caddy ACME cert pair
+  // the Caddy ACME cert pair
   const certDir = join(ctx.caddyAcmeDir, domain);
   const crt = join(certDir, `${domain}.crt`);
   const key = join(certDir, `${domain}.key`);
-  // update-profile.sh:43-44 — mktemp -d + EXIT trap
+  // mktemp -d + EXIT trap
   const tmp = mkdtempSync(join(tmpdir(), 'nxd-profile-'));
   try {
     const inFile = join(tmp, 'profile.mobileconfig');
     const outFile = join(tmp, 'signed.mobileconfig');
     writeFileSync(inFile, xml);
-    // update-profile.sh:72-77 — openssl smime -sign … der
+    // openssl smime -sign … der
     await run(
       [
         bin.openssl,
@@ -177,7 +176,7 @@ export const updateProfile = async (
       ],
       { runner: ctx.runner },
     );
-    // update-profile.sh:79-81 — install -d 755 + install -m 644
+    // install -d 755 + install -m 644
     const outdir = join(ctx.profileRoot, dl);
     await run(
       [bin.install, '-d', '-m', '755', '-o', 'root', '-g', 'root', outdir],
@@ -200,7 +199,7 @@ export const updateProfile = async (
   } finally {
     rmSync(tmp, { force: true, recursive: true });
   }
-  // update-profile.sh:83 — the cert probe inside the second echo's $()
+  // the cert probe inside the second echo's $()
   // (fully failure-tolerant like bash)
   const enddate = certEnddate(crt);
   return { enddate };

@@ -1,9 +1,8 @@
-// core/checks/machine.ts — the machine half of check-extra2.inc
-// (1fc8c82:dns/scripts/lib/check-extra2.inc:1-2, df --output=pcent) and
-// the /proc + tool collectors/parsers shared by check-all.sh:43-77,
-// 112-127,161-168 and check-details.sh:111-127,163-175. Raw readers and
-// spawns here, pure parsers exported for tests; the output strings are
-// shaped by the entries.
+// core/checks/machine.ts — the machine half of check-extra2
+// (df --output=pcent) and the /proc + tool collectors/parsers shared by
+// check-all and check-details. Raw readers and spawns here, pure
+// parsers exported for tests; the output strings are shaped by the
+// entries.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -17,8 +16,8 @@ import { readIfExists } from '../runtime/fsx.ts';
 // ---------- self pids ----------
 
 // Own pid plus the ancestor chain walked via /proc/*/status PPid: —
-// bash excluded the monitoring processes by name (check-all.sh:79,
-// check-details.sh:114) but under Node their comm is `node`, which those
+// bash excluded the monitoring processes by name (check-all,
+// check-details) but under Node their comm is `node`, which those
 // lists cannot match; the pid exclusion reproduces the intent. Off-Linux
 // (no /proc) the chain degrades to the process itself.
 export const ownPidChain = (): Set<number> => {
@@ -43,7 +42,7 @@ export const ownPidChain = (): Set<number> => {
 
 // ---------- /proc files ----------
 
-// check-all.sh:43-44 — meminfo covers the whole memory picture: used/total
+// meminfo covers the whole memory picture: used/total
 // like awk '%d/%dMB' of (t-f-b-c-s)/1024 and t/1024 over MemTotal/MemFree/
 // Buffers/Cached/SReclaimable (missing fields are 0 like unset awk vars),
 // plus the two fields free -m gave: available = MemAvailable and
@@ -93,7 +92,7 @@ export const memInfo = (
   return parseMeminfo(readIfExists(path) ?? '');
 };
 
-// check-all.sh:60 — `read L1 L5 L15 _ < /proc/loadavg`: the three string
+// `read L1 L5 L15 _ < /proc/loadavg`: the three string
 // fields verbatim (compares use ${L15%.*} — the int part).
 export const loadAvg = (
   path = '/proc/loadavg',
@@ -102,7 +101,7 @@ export const loadAvg = (
   return { l1: f[0] ?? '', l15: f[2] ?? '', l5: f[1] ?? '' };
 };
 
-// check-all.sh:63 / check-details.sh:115 — the avg300= value of the
+// the avg300= value of the
 // 'some' line ("0.00"), or null when the file is unreadable/missing the
 // field (grep prints nothing → PSI:=0 in check-all, empty in details).
 export const psiAvg300 = (path: string): string | null => {
@@ -120,7 +119,7 @@ export const psiAvg300 = (path: string): string | null => {
   return null;
 };
 
-// check-all.sh:162 — uptime text: "%dd %dh" | "%dh %dmin" | "%dmin".
+// uptime text: "%dd %dh" | "%dh %dmin" | "%dmin".
 export const uptimeText = (path = '/proc/uptime'): string => {
   const sec = awkNum((readIfExists(path) ?? '').split(/\s+/)[0] ?? '');
   const d = Math.trunc(sec / 86400);
@@ -139,7 +138,7 @@ export const uptimeSeconds = (path = '/proc/uptime'): number => {
   return Math.trunc(awkNum((readIfExists(path) ?? '').split(/\s+/)[0] ?? ''));
 };
 
-// check-all.sh:69-74 — deepest idle state's share of uptime:
+// deepest idle state's share of uptime:
 // last stateN by sort -V, its `time` (µs) / (uptime * 1e6) * 100 → "%.0f%".
 export const cpuIdlePct = (
   uptimeSec: number,
@@ -167,7 +166,7 @@ export const cpuIdlePct = (
   return `${fmtF((t / (uptimeSec * 1000000)) * 100, 0)}%`;
 };
 
-// check-all.sh:76-77 — [ -r "$THR" ] && cat || echo n/a.
+// [ -r "$THR" ] && cat || echo n/a.
 export const throttleCount = (
   path = '/sys/devices/system/cpu/cpu0/thermal_throttle/core_throttle_count',
 ): string => {
@@ -206,7 +205,7 @@ export const smartctlText = async (ctx: ServerContext): Promise<string> => {
       await run([bin.smartctl, '-H', '-A', '/dev/sda'], {
         allowFail: true,
         runner: ctx.runner,
-        stderr: 'ignore', // check-all.sh:53 / check-details.sh:116 2>/dev/null
+        stderr: 'ignore', // 2>/dev/null
       })
     ).stdout;
   } catch {
@@ -216,7 +215,7 @@ export const smartctlText = async (ctx: ServerContext): Promise<string> => {
 
 // ---------- sensors / df / free / top / ps / du ----------
 
-// check-all.sh:50 — sensors | grep -oP 'Core 0:\s+\+\K[0-9]+' first match.
+// sensors | grep -oP 'Core 0:\s+\+\K[0-9]+' first match.
 export const parseSensorsCore0 = (text: string): number | null => {
   const m = /Core 0:\s+\+([0-9]+)/.exec(text);
   return m === null ? null : Number(m[1]);
@@ -237,7 +236,7 @@ export const sensorsText = async (ctx: ServerContext): Promise<string> => {
 };
 
 // tail -n1 | tr -dc 0-9 — the single number of a --output= column
-// (check-all.sh:47 avail, check-extra2.inc:1 pcent). No digits → NaN:
+// (avail, pcent). No digits → NaN:
 // bash's `[ "$X" -lt/gt N ]` on '' errors out (false), which NaN mirrors.
 export const dfTailNumber = (text: string): number => {
   const last = text.replace(/\n+$/, '').split('\n').at(-1) ?? '';
@@ -272,7 +271,7 @@ export const dfText = async (
   }
 };
 
-// check-all.sh:79 — top -bn2 -d1, SECOND snapshot: first process row
+// top -bn2 -d1, SECOND snapshot: first process row
 // whose comm misses the kernel/command exclusion prefix; the monitor's
 // own pids are excluded too (see ownPidChain). Output: "comm cpu%" —
 // or null (TOP shows n/a).
@@ -319,7 +318,7 @@ export const topText = async (ctx: ServerContext): Promise<string> => {
   }
 };
 
-// check-details.sh:114 — ps -eo comm,rss (bash: comm,rss; the pid column
+// ps -eo comm,rss (bash: comm,rss; the pid column
 // is the self-exclusion hook), comm misses the exclusion list, rss summed
 // per comm, sort -rn, head -2 → "comm MB · comm MB". args is read too:
 // the .ts entries all run with comm 'node', so the script basename is
@@ -374,7 +373,7 @@ export const psText = async (ctx: ServerContext): Promise<string> => {
   }
 };
 
-// check-details.sh:124 — du -xsm output ("size\tpath") sorted -rn, top 2
+// du -xsm output ("size\tpath") sorted -rn, top 2
 // rendered by the entry ("path NNNM" / "path N.NG").
 export const parseDu = (text: string): { path: string; size: number }[] => {
   const rows: { line: string; num: number; path: string }[] = [];
@@ -399,7 +398,7 @@ export const duText = async (ctx: ServerContext): Promise<string> => {
       await run([bin.du, '-xsm', '/var/log', '/var/lib', '/opt', '/home'], {
         allowFail: true,
         runner: ctx.runner,
-        stderr: 'ignore', // check-details.sh:124 2>/dev/null
+        stderr: 'ignore', // 2>/dev/null
       })
     ).stdout;
   } catch {

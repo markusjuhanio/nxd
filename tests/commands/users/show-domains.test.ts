@@ -82,7 +82,7 @@ void test('show-domains single level and errors', async () => {
   const ctx = seeded();
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
-  // single-level form titles "own domains · <label>" (show-domains.sh:34)
+  // single-level form titles "own domains · <label>"
   assert.equal(
     stdoutText(out),
     'own domains · a1x_liisa/kids · 1\n  deny *.bad.com\n',
@@ -97,7 +97,7 @@ void test('show-domains single level and errors', async () => {
   const { err: err2b, io: io2b } = makeIo();
   assert.equal(await runMain(main, ctx, ['service'], io2b), 1);
   assert.equal(stderrText(err2b), 'user not found: service\n');
-  // a domain argument is refused with the usage line (show-domains.sh:34)
+  // a domain argument is refused with the usage line
   const { err: err3, io: io3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'kids', 'a.com'], io3), 1);
   assert.equal(stderrText(err3), USAGE);

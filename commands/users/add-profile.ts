@@ -18,7 +18,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // add-profile.sh:9-11 — ${1:?usage} then resolve_user; the profile and
+  // ${1:?usage} then resolve_user; the profile and
   // account args resolve inside addProfile (it resolves again itself,
   // the command resolves first so a bad user fails before anything else)
   const usrArg = args[0];
@@ -26,9 +26,9 @@ export const main = async (
     throw new NxdError('usage', USAGE);
   }
   const usr = resolveStoreUser(ctx, usrArg);
-  // :13 — PROF=${2:-default}; acctArg '' means "derive" like a missing $3
+  // PROF=${2:-default}; acctArg '' means "derive" like a missing $3
   const added = await addProfile(ctx, usr, args[1] || 'default', args[2] ?? '');
-  // :84-90 — all seven lines
+  // all seven lines
   for (const line of addedProfileLines(added)) {
     io.out.write(`${line}\n`);
   }

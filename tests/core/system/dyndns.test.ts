@@ -13,7 +13,7 @@ import { NxdError } from '../../../core/runtime/errors.ts';
 import { updateDynHost } from '../../../core/system/dyndns.ts';
 import { bin, makeCtx, makeRunner } from '../../helpers.ts';
 
-// ovh-dyn.sh:4 fixture; the Basic auth value is base64("login:password")
+// fixture; the Basic auth value is base64("login:password")
 const OVH_ENV = 'DYNHOST_LOGIN=testlogin\nDYNHOST_PASSWORD=testpass\n';
 const OVH_AUTH = `Basic ${Buffer.from('testlogin:testpass').toString('base64')}`;
 const OVH_URL =
@@ -59,7 +59,7 @@ void test('ovh-dyn good: journal + response text', async () => {
   ctx.dynFetch = fetchFn;
   const { calls, runner } = makeRunner({ [bin.logger]: () => ({}) });
   ctx.runner = runner;
-  // ovh-dyn.sh:14 — good* → logger the response
+  // good* → logger the response
   assert.equal(await updateDynHost(ctx), 'good 192.0.2.1');
   assert.equal(readFileSync(ctx.ovhDynLog, 'utf8'), 'good 192.0.2.1\n');
   assert.deepEqual(
@@ -79,7 +79,7 @@ void test('ovh-dyn nochg: no journal, response text', async () => {
   ctx.dynFetch = fetchFn;
   const { calls, runner } = makeRunner({});
   ctx.runner = runner;
-  // ovh-dyn.sh:13 — nochg* → nothing journaled
+  // nochg* → nothing journaled
   assert.equal(await updateDynHost(ctx), 'nochg 192.0.2.1');
   assert.equal(readFileSync(ctx.ovhDynLog, 'utf8'), 'nochg 192.0.2.1\n');
   assert.equal(calls.length, 0);
@@ -98,7 +98,7 @@ void test('ovh-dyn failure: response + probes to journal, NxdError', async () =>
     [bin.ping]: () => ({}),
   });
   ctx.runner = runner;
-  // ovh-dyn.sh:16-17 — GW from ip route, three probes, one journal line
+  // GW from ip route, three probes, one journal line
   await assert.rejects(
     updateDynHost(ctx),
     isDynFail('ovh dynhost failed: badauth'),
@@ -195,7 +195,7 @@ void test('ovh-dyn missing env file → empty credentials', async () => {
   ctx.dynFetch = fetchFn;
   const { runner } = makeRunner({});
   ctx.runner = runner;
-  // ovh-dyn.sh:4 — bash's failed `.` leaves the vars unset → ':' creds
+  // bash's failed `.` leaves the vars unset → ':' creds
   assert.equal(await updateDynHost(ctx), 'nochg 192.0.2.1');
   assert.equal(calls.length, 1);
   assert.equal(
@@ -214,7 +214,7 @@ void test('ovh-dyn logger spawn failure is ignored', async () => {
     },
   };
   ctx.runner = spawnFail;
-  // ovh-dyn.sh:14 — the logger call is unchecked; its failure changes
+  // the logger call is unchecked; its failure changes
   // nothing
   assert.equal(await updateDynHost(ctx), 'good 192.0.2.1');
 });

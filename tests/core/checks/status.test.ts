@@ -1,5 +1,5 @@
-// Tests for core/checks/status.ts — the *.status readers of
-// check-all.sh:85-112 / check-details.sh:94-107.
+// Tests for core/checks/status.ts — the *.status readers of check-all
+// and check-details.
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

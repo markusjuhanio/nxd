@@ -1,8 +1,8 @@
-// core/checks/check.ts — the fast health overview (ports check-all.sh, no
+// core/checks/check.ts — the fast health overview (ports check-all, no
 // set -e): services, cert, DoH/DoT/DNS/DNSSEC probes, the 24 h network
 // numbers, machine gauges, admin status files, update snapshot and the
 // warn list. getCheck returns all of it typed; the
-// command renders the report (check-all.sh:129-169) verbatim. The Updates
+// command renders the report verbatim. The Updates
 // row differs on purpose (S8): a stale or missing snapshot is refreshed
 // through checkUpdates before the display logic runs.
 import { existsSync } from 'node:fs';
@@ -64,7 +64,7 @@ import {
 import { checkWindow } from './since.ts';
 import { backupStatus } from './status.ts';
 
-// check-all.sh:122-125 — the warn names that go to the `machine` half of
+// the warn names that go to the `machine` half of
 // the status line; everything else is `network`.
 export const machineWarns = new Set([
   'memory',
@@ -77,7 +77,7 @@ export const machineWarns = new Set([
   'reboot',
 ]);
 
-// check-all.sh:9-13 — the watched services (pihole-FTL gone at C2-3)
+// the watched services (pihole-FTL gone at C2-3)
 export const CHECK_SERVICES = ['caddy', 'dnsdist', 'unbound'] as const;
 
 export interface CheckData {
@@ -127,7 +127,7 @@ export interface CheckData {
   } | null;
   uptime: string;
   vpn: { active: number; peers: number };
-  warn: string[]; // push order, exactly as check-all.sh built it
+  warn: string[]; // push order, exactly as check-all built it
 }
 
 export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
@@ -141,7 +141,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   const selfPids = ownPidChain();
   const warn: string[] = [];
 
-  // check-all.sh:9-13 — the services
+  // the services
   const servicesDown: string[] = [];
   for (const s of CHECK_SERVICES) {
     const r = await run([bin.systemctl, 'is-active', s], {
@@ -156,7 +156,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('services');
   }
 
-  // check-all.sh:15-26 — cert days + the DoT cert alongside. A
+  // cert days + the DoT cert alongside. A
   // missing/unparsable enddate reads as epoch 0 like the bash
   // arithmetic — certDays' null falls back to that (huge negative) so
   // mainDays stays a number.
@@ -180,12 +180,12 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     dotSame = true;
   }
 
-  // check-all.sh:28 — wg peers + active-in-300s count (the shared
+  // wg peers + active-in-300s count (the shared
   // collector also yields lastHandshakeSec; CheckData.vpn keeps only
   // {active, peers})
   const { active, peers } = await wgPeers(ctx);
 
-  // check-all.sh:31-41 — the kernel window once: dropped conns, DoT
+  // the kernel window once: dropped conns, DoT
   // accepts, the services' outbound blocks. A dead journalctl tolerates
   // to zeros like the invisible mid-pipe stage did (spawn-level delta in
   // the plan's Limits).
@@ -213,7 +213,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   const dotConns = dotLines.length;
   const dotIps = new Set(dotSrcIps(dotLines)).size;
 
-  // check-all.sh:43-44 — memory: MemAvailable + meminfo used/total. A
+  // memory: MemAvailable + meminfo used/total. A
   // missing MemAvailable reads as null — `null < 200` would be true, so
   // the guard is explicit like the [ -lt ] error→false it mirrors.
   const mi = memInfo();
@@ -221,7 +221,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('memory');
   }
 
-  // check-all.sh:47-48,122-125 — root filesystem avail (warn) and used/size
+  // root filesystem avail (warn) and used/size
   // (the Disk row)
   const availGb = dfTailNumber(
     await dfText(ctx, ['-BG', '--output=avail', '/']),
@@ -231,13 +231,13 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   }
   const dfs = dfUsedSize(await dfText(ctx, ['-BG', '--output=used,size', '/']));
 
-  // check-all.sh:50-51 — CPU temperature
+  // CPU temperature
   const tempC = parseSensorsCore0(await sensorsText(ctx));
   if (tempC !== null && tempC > 80) {
     warn.push('temp');
   }
 
-  // check-all.sh:53-58 — SSD health. The bash keeps the $10 fields raw:
+  // SSD health. The bash keeps the $10 fields raw:
   // `[ "$X" -lt N ]` errors (false) on non-integers, `${X:-0}` only
   // defaults on empty — so attrs stay strings and compares use intAttr.
   const sm = parseSmartctl(await smartctlText(ctx));
@@ -264,31 +264,31 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('ssd');
   }
 
-  // check-all.sh:60-61 — load
+  // load
   const { l1, l15, l5 } = loadAvg();
   const l15int = l15.split('.')[0];
   if (/^[0-9]+$/.test(l15int) && Number(l15int) >= 1) {
     warn.push('load');
   }
 
-  // check-all.sh:63-64 — CPU pressure (some avg300)
+  // CPU pressure (some avg300)
   const psi = psiAvg300('/proc/pressure/cpu') ?? '0';
   const psiInt = psi.split('.')[0];
   if (/^[0-9]+$/.test(psiInt) && Number(psiInt) >= 10) {
     warn.push('cpu-wait');
   }
 
-  // check-all.sh:66-67 — swap (${SWAP:-0} → missing reads as 0)
+  // swap (${SWAP:-0} → missing reads as 0)
   if (mi.swapUsedMb !== null && mi.swapUsedMb > 100) {
     warn.push('swap');
   }
 
-  // check-all.sh:69-77 — cpuidle share + throttle count (read but not shown)
+  // cpuidle share + throttle count (read but not shown)
   const idle = cpuIdlePct(uptimeSeconds());
-  // check-all.sh:79 — top process of the second snapshot
+  // top process of the second snapshot
   const top = topProcess(await topText(ctx), selfPids) ?? 'n/a';
 
-  // check-extra.inc:1-4 — the DoH self-check through the client path
+  // the DoH self-check through the client path
   // (Caddy's :443 wildcard route → dnsdist); the first profile's sni
   // is the credential (the same
   // ${DOTNAME:-test.$DOMAIN} fallback shape as the DoT probe below)
@@ -299,7 +299,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('doh-test');
   }
 
-  // check-extra.inc:6-8 — the DoT wire probe with the first sni name
+  // the DoT wire probe with the first sni name
   // (${DOTNAME:-test.$DOMAIN} defaults on empty too)
   const sni = profRows[0]?.sni || `test.${domain}`;
   const dotOk = await dotProbe({ sni });
@@ -307,7 +307,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('dot-test');
   }
 
-  // check-extra.inc:10-17 — DNS resolves, ads blocked, DNSSEC validates
+  // DNS resolves, ads blocked, DNSSEC validates
   const dns = await dnsProbes(ctx);
   if (dns.dnsok === '') {
     warn.push('dns-test');
@@ -319,7 +319,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('dnssec');
   }
 
-  // check-extra.inc:19-27 — the update snapshot; S8 addition: refresh it
+  // the update snapshot; S8 addition: refresh it
   // when the caddy binary is newer than its TS= (or the file is
   // missing), then read the fresh one.
   let st = updatesStatus(ctx);
@@ -343,30 +343,30 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('update-check');
   }
 
-  // check-extra.inc:29-30 — oldest signed profile (empty glob → empty age)
+  // oldest signed profile (empty glob → empty age)
   const profAge = profileAgeDays(ctx, nowSec);
   if (profAge !== null && profAge > 9) {
     warn.push('profile-old');
   }
 
-  // check-extra.inc:31 — DoT sockets held open
+  // DoT sockets held open
   const dotOpenN = await dotOpen(ctx);
 
-  // check-extra.inc:32-38 — the caddy log window. DoH left the log at
+  // the caddy log window. DoH left the log at
   // roadmap 4f, so every line is web traffic now.
   const entries = caddyEntries(ctx, since.sinceSec);
   const otherIps = new Set(
     entries.map((e) => e.remoteIp).filter((ip): ip is string => ip !== null),
   ).size;
 
-  // check-extra.inc:39-41 — unexpected listening ports; a failed `ss`
+  // unexpected listening ports; a failed `ss`
   // probe (null) warns too — it must not show as "Listening · OK"
   const unexpected = await listeningPorts(ctx);
   if (unexpected === null || unexpected !== '') {
     warn.push('listening');
   }
 
-  // check-all.sh:83-84 — request count cap + file drift
+  // request count cap + file drift
   if (entries.length > 500) {
     warn.push('caddy-requests');
   }
@@ -376,7 +376,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('files');
   }
 
-  // check-all.sh:85-112 — the admin status files
+  // the admin status files
   const bk = backupStatus(ctx);
   if (bk === null) {
     warn.push('backup');
@@ -395,7 +395,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('admin-log');
   }
 
-  // check-all.sh:113-114 — the lists fetcher status: a failed
+  // the lists fetcher status: a failed
   // download, a stale list or an empty table trips the 'lists' warn
   // (a missing store reads null — the row renders 'unknown')
   const lists = listsStatus(ctx, nowSec);
@@ -488,16 +488,16 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     }
   }
 
-  // check-all.sh:116-118 — today's dnsdist totals
+  // today's dnsdist totals
   const today = todayTotals(ctx, nowMs);
 
-  // check-all.sh:119-121 — reboot-required marker
+  // reboot-required marker
   const reboot = existsSync(ctx.rebootRequired);
   if (reboot) {
     warn.push('reboot');
   }
 
-  // check-all.sh:126-128 — users/profiles from the store's profile
+  // users/profiles from the store's profile
   // rows, accounts from the store since b2-2 (a missing store counts 0
   // like a missing file)
   const users = new Set(profRows.map((p) => p.user)).size;

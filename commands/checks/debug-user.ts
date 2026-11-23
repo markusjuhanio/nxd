@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // debug-user.ts — log one user's DNS queries to RAM for a limited time
-// (ports debug-user.sh; set -e). dnsdist writes /run/nxd-debug/<user>.log
+// (ports debug-user; set -e). dnsdist writes /run/nxd-debug/<user>.log
 // and deletes it when the time is up; off ends it now.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
@@ -17,7 +17,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // debug-user.sh:10-11 — ${1:?usage}, ${2:-15}: unset or empty → 15
+  // ${1:?usage}, ${2:-15}: unset or empty → 15
   const arg = args[0] ?? '';
   const minutes = args[1] || '15';
   if (arg === '') {

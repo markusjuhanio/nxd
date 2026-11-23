@@ -1,4 +1,4 @@
-// core/dnsdist/ratelimit.ts — read side of ratelimit.inc: dnsdist's refusal
+// core/dnsdist/ratelimit.ts — read side of ratelimit: dnsdist's refusal
 // counters in /run/dnsdist/ratelimit.stats ("key=value" lines; key is a user
 // id, "_ip" or "@account").
 import type { ServerContext } from '../runtime/context.ts';
@@ -13,11 +13,11 @@ export interface RatelimitEntry {
 
 export interface RatelimitStats {
   entries: RatelimitEntry[];
-  ip: number; // RLIP — awk -F= '$1=="ip"{s+=$2}' (ratelimit.inc:5)
-  user: number; // RLUSR — awk -F= '$1!="ip"{s+=$2}' (ratelimit.inc:6)
+  ip: number; // RLIP — awk -F= '$1=="ip"{s+=$2}'
+  user: number; // RLUSR — awk -F= '$1!="ip"{s+=$2}'
 }
 
-// ratelimit.inc:4-12 — the shared key=value parser both readers
+// the shared key=value parser both readers
 // (readRatelimit, live's LIMIT poll) use. awk -F= '{print $2" "$1}'
 // fields: the key is up to the first '=', the value up to the second;
 // lines without '=' give an empty value. awk reads records, not split
@@ -41,7 +41,7 @@ export const parseRatelimitEntries = (text: string): RatelimitEntry[] => {
   });
 };
 
-// ratelimit.inc:4-12. Unreadable file → all zeros and no rows, like the
+// Unreadable file → all zeros and no rows, like the
 // bash [ -r "$RLF" ] guard.
 export const readRatelimit = (ctx: ServerContext): RatelimitStats => {
   const out: RatelimitStats = { entries: [], ip: 0, user: 0 };
@@ -62,7 +62,7 @@ export const readRatelimit = (ctx: ServerContext): RatelimitStats => {
     }
     rows.push({ line: `${value} ${key}`, num: awkNum(`${value} ${key}`) });
   }
-  // sort -rn on the "value key" lines (ratelimit.inc:7,11)
+  // sort -rn on the "value key" lines
   sortNumDesc(rows);
   out.entries = rows.map((r) => {
     const f: (string | undefined)[] = r.line.trim().split(/\s+/);

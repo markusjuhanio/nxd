@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // check-details.ts — the deep diagnostic view; getDetails collects,
-// this renders the report (check-details.sh:129-175) verbatim.
+// this renders the report verbatim.
 import type { IpRow } from '../../core/checks/details.ts';
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
@@ -31,7 +31,7 @@ export const main = async (
   const nowSec = Math.floor(d.nowMs / 1000);
   const wl = windowLabel(d.sinceSec, nowSec);
 
-  // helpers (check-details.sh:15-44): row carries the current width like
+  // helpers: row carries the current width like
   // the bash LW variable; ipl prints the tag-resolved IP rows.
   let lw = 10;
   const row = (label: string, value: string) => {
@@ -70,7 +70,7 @@ export const main = async (
           )
           .join(' · ');
 
-  // check-details.sh:129-175 — the report verbatim
+  // the report verbatim
   io.out.write(`== ${d.hostname} ${localHm(d.nowMs)} · ${wl} ==\n\n`);
   io.out.write(
     `DOT · ${d.dot.conns} ${pl(d.dot.conns, 'conn', 'conns')} · ${d.dot.open === null ? 'unknown' : `${d.dot.open} active`}${d.dot.blocked > 0 ? ` · ${d.dot.blocked} blocked` : ''}\n`,
@@ -93,7 +93,7 @@ export const main = async (
     row('Status', d.other.statuses.map((s) => `${s.v}×${s.n}`).join(' · '));
   }
   for (const { n, v } of d.other.paths) {
-    // check-details.sh:146 — %6s of the count, %s of the uri's first field
+    // %6s of the count, %s of the uri's first field
     io.out.write(
       `  ${padLeft(String(n), 6)} · ${v.trim().split(/\s+/)[0] ?? ''}\n`,
     );

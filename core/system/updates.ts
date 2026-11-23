@@ -1,5 +1,5 @@
 // core/system/updates.ts — daily Caddy version check (ports
-// update-check.sh): compares the installed version with the latest
+// update-check): compares the installed version with the latest
 // release and writes /var/lib/nxd-updates/status for check:
 // TS=<epoch>  UPD=<what has a newer version>  ERR=<what could not be checked>
 import { chmodSync, mkdirSync } from 'node:fs';
@@ -43,7 +43,7 @@ const caddyLatest = async (fetchFn: UpdateFetch): Promise<string> => {
   }
 };
 
-// update-check.sh:10 — caddy version | awk '{print $1}' per line;
+// caddy version | awk '{print $1}' per line
 // a spawn failure yields '' like the bash's 2>/dev/null
 const caddyCur = async (ctx: ServerContext): Promise<string> => {
   try {
@@ -65,17 +65,14 @@ const caddyCur = async (ctx: ServerContext): Promise<string> => {
 export const checkUpdates = async (ctx: ServerContext): Promise<void> => {
   const fetchFn = ctx.updateFetch ?? fetch;
   const outDir = ctx.nxdUpdatesDir;
-  // update-check.sh:8-9
   mkdirSync(outDir, { recursive: true });
   chmodSync(outDir, 0o755);
   const upd: string[] = [];
   const errs: string[] = [];
   const nowMs = ctx.nowMs ?? Date.now();
 
-  // update-check.sh:10-12
   const cur = await caddyCur(ctx);
   const latest = await caddyLatest(fetchFn);
-  // update-check.sh:12
   if (cur !== '' && latest !== '') {
     if (cur !== latest) {
       upd.push(`caddy ${cur}->${latest}`);
@@ -84,7 +81,7 @@ export const checkUpdates = async (ctx: ServerContext): Promise<void> => {
     errs.push('caddy');
   }
 
-  // update-check.sh:19-21 — mktemp + chmod 644 + mv
+  // mktemp + chmod 644 + mv
   atomicWrite(
     join(outDir, 'status'),
     `TS=${Math.floor(nowMs / 1000)}\nUPD=${upd.join(' ')}\nERR=${errs.join(' ')}\n`,
@@ -92,7 +89,7 @@ export const checkUpdates = async (ctx: ServerContext): Promise<void> => {
   );
 };
 
-// ---------- status snapshot reader (check-extra.inc:19-27) ----------
+// status snapshot reader
 
 export interface UpdatesStatus {
   err: string;
@@ -100,7 +97,7 @@ export interface UpdatesStatus {
   upd: string;
 }
 
-// check-extra.inc:22 — $(( NOW - ${UPTS:-0} )): an empty TS= is the ${…:-0}
+// $(( NOW - ${UPTS:-0} )): an empty TS= is the ${…:-0}
 // default; a signed decimal epoch parses; anything else fails the [ -gt ]
 // test → the stored UPD shows. The bash arithmetic also accepted hex/octal/
 // bare identifiers — that emulation is dropped (hand-corruption only, plan
@@ -111,7 +108,7 @@ const epochOrNull = (w: string): number | null => {
 };
 
 export const updatesStatus = (ctx: ServerContext): UpdatesStatus | null => {
-  // check-extra.inc:20-22 — [ -r "$UPF" ] guard
+  // [ -r "$UPF" ] guard
   const text = readIfExists(join(ctx.nxdUpdatesDir, 'status'));
   if (text === null) {
     return null;

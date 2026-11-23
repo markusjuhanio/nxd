@@ -1,6 +1,6 @@
 // core/dnsdist/limits.ts — the limits table's read helpers and the
-// apply path shared by rate-limit, add-user, del-user and add-account
-// (rate-limit.sh :19-21,:28,:32-57). Since roadmap 2(b2-1) the limits
+// apply path shared by rate-limit, add-user, del-user and add-account.
+// Since roadmap 2(b2-1) the limits
 // table in /var/lib/nxd/data.sqlite is authoritative: applyLimit writes
 // the row through writeStore (BEGIN IMMEDIATE → audit → bundle
 // republish). C2-2 deleted limits.lua and its render — the store is
@@ -20,7 +20,7 @@ import {
 import { writeStore } from '../store/publish.ts';
 import { restartDnsdist } from './dnsdist.ts';
 
-// `${L[$k]:-no limit}` (rate-limit.sh:28): absent or empty value = no limit.
+// `${L[$k]:-no limit}`: absent or empty value = no limit.
 export const limitValue = (
   limits: ReadonlyMap<string, string>,
   key: string,
@@ -38,7 +38,7 @@ export const storeLimits = (ctx: ServerContext): Map<string, string> => {
   return new Map(rows.map((r) => [r.key, r.value]));
 };
 
-// rate-limit.sh:32-57 — the write path: existence check (@account via
+// the write path: existence check (@account via
 // the store since b2-2, user via the users table since b2-3), store row
 // set/delete, bundle republish, _ip restart.
 // Throws NxdError for the reported failures and lets ExecError
@@ -50,7 +50,7 @@ export const applyLimit = async (
   qps: string,
 ): Promise<void> => {
   const qn = bashTestInt(qps);
-  // rate-limit.sh:32-37 — existence check only for positive limits on
+  // existence check only for positive limits on
   // real targets (never _ip): @[account] and user both look the id up
   // in the store now (b2-2/b2-3; a missing/corrupt store fails like
   // the old grep), else the check exits before any write.
@@ -71,7 +71,7 @@ export const applyLimit = async (
       }
     }
   }
-  // rate-limit.sh:40 — `[ "$Q" -eq 0 ] && [ "$USR" != _ip ]` deletes the
+  // `[ "$Q" -eq 0 ] && [ "$USR" != _ip ]` deletes the
   // key; _ip keeps an explicit 0 (it disables the per-IP limit).
   await writeStore(
     ctx,
@@ -84,7 +84,7 @@ export const applyLimit = async (
     },
     { audit: `rate-limit ${usr} ${qps}` },
   );
-  // rate-limit.sh:57 — only _ip restarts dnsdist (read at startup only)
+  // only _ip restarts dnsdist (read at startup only)
   if (usr === '_ip') {
     await restartDnsdist(ctx);
   }

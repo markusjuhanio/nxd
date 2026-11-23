@@ -1,5 +1,5 @@
 // Tests for core/profiles/mobileconfig.ts — expected plist bytes are transcribed
-// line-by-line from update-profile.sh:46-70; uuid state from :30-36.
+// line-by-line from update-profile; uuid state from the same script.
 import assert from 'node:assert/strict';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,7 +26,7 @@ const OPTS = {
 } as const;
 
 void test('renderMobileconfig default profile', () => {
-  // update-profile.sh:46-70 verbatim, $FAILOVER expanded (:54); ServerURL
+  // verbatim, $FAILOVER expanded; ServerURL
   // is the full DoH URL since roadmap 4f (SNI is the credential)
   const expected = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -56,8 +56,8 @@ void test('renderMobileconfig default profile', () => {
 });
 
 void test('renderMobileconfig kids leaves the failover line blank', () => {
-  // update-profile.sh:41,54 — kids → $FAILOVER expands to nothing, the
-  // line stays empty; ServerURL is the full DoH URL (:19,:53 build it
+  // kids → $FAILOVER expands to nothing, the
+  // line stays empty; ServerURL is the full DoH URL (built
   // from sni= since roadmap 4f)
   const xml = renderMobileconfig({
     ...OPTS,
@@ -75,7 +75,6 @@ void test('renderMobileconfig kids leaves the failover line blank', () => {
 });
 
 void test('profileId', () => {
-  // update-profile.sh:26
   assert.equal(
     profileId('a1x', 'a1x_liisa', 'default'),
     'fi.nxd.dns.a1x.a1x_liisa.default',
@@ -87,7 +86,7 @@ void test('profileId', () => {
 });
 
 void test('profileTitle', () => {
-  // update-profile.sh:27 — ${USR#${ACCT}_} strip + ${var^} first-char
+  // ${USR#${ACCT}_} strip + ${var^} first-char
   // upper; default → Recommended
   assert.equal(
     profileTitle('a1x_liisa', 'a1x', 'default'),

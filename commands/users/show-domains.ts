@@ -2,7 +2,7 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 // show-domains.ts — own allow/deny domains of a profile, a user (all
-// levels) or an account (ports show-domains.sh). Arg parsing and the
+// levels) or an account (ports show-domains). Arg parsing and the
 // section printing live here; the listing is
 // core/users/own-domains.ts listOwnDomains (core/commands split step 3).
 import type { OwnKey, OwnTargetSpec } from '../../core/users/own-domains.ts';
@@ -23,7 +23,7 @@ import {
 
 const USAGE = 'usage: show-domains <user> [profile|all]  or  @<account>';
 
-// show-domains.sh:12-17 — list first, then "title · count" and the
+// list first, then "title · count" and the
 // indented lines. listOwnDomains reads the store: a missing store
 // still prints degraded "· 0"/"  none" sections like the failed
 // gravity read did.
@@ -38,15 +38,15 @@ const show = (ctx: ServerContext, io: Io, title: string, key: OwnKey): void => {
 };
 
 export const main = (ctx: ServerContext, args: string[], io: Io): number => {
-  // show-domains.sh:19-31 — a single non-@ argument shows every level
+  // a single non-@ argument shows every level
   if (args.length === 1 && !args[0].startsWith('@')) {
     const usr = requireStoreUser(ctx, args[0]);
     const rows = storeProfiles(ctx, usr);
-    // show-domains.sh:23 — first acct= across the rows (head -n1)
+    // first acct= across the rows (head -n1)
     const acct = rows[0]?.acct ?? '';
     io.out.write(`own domains · ${usr}\n`);
     show(ctx, io, 'user (all profiles)', { level: 'user', target: usr });
-    // show-domains.sh:26 — profile names in seq (file) order, empty
+    // profile names in seq (file) order, empty
     // values dropped like the old luaFields grep (profilePairsOf)
     const profs = profilePairsOf(rows).map(([, p]) => p);
     for (const prof of profs) {
@@ -58,7 +58,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     show(ctx, io, `account @${acct}`, { level: 'account', target: acct });
     return 0;
   }
-  // show-domains.sh:32-38 — own_args resolves the target; a domain
+  // own_args resolves the target; a domain
   // argument parses first (invalid domain beats usage) then is refused
   const first = args[0];
   let spec: OwnTargetSpec;
@@ -76,7 +76,6 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   const t = resolveOwnTarget(ctx, spec);
   // own_args parses a single extra arg as a domain — an invalid domain
   // beats the usage refusal — then any extra arg is refused
-  // (show-domains.sh:34)
   const domain = rest.length === 1 ? requireOwnDomain(rest[0]) : null;
   if (rest.length > 1 || domain !== null) {
     throw new NxdError('usage', USAGE);

@@ -1,9 +1,9 @@
 // core/checks/details.ts — the deep diagnostic view (ports
-// check-details.sh, no set -e): DoH/DoT/DNS/VPN/other-traffic stats for
+// check-details, no set -e): DoH/DoT/DNS/VPN/other-traffic stats for
 // the window, rate limits and dropped packets, file drift, upkeep and
 // the machine block. getDetails returns all of it typed — client/IP rows
 // arrive already tag-resolved — and the command renders the report
-// (check-details.sh:129-175) verbatim.
+// verbatim.
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 
@@ -106,7 +106,7 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   const tagger = await makeIpTagger(ctx);
   const { kernel, since } = await checkWindow(ctx, nowMs);
 
-  // check-details.sh:3,11-13 — the log window. DoH left Caddy's log at
+  // the log window. DoH left Caddy's log at
   // roadmap 4f, so every access-log line is web traffic now.
   const other = caddyEntries(ctx, since.sinceSec);
 
@@ -121,20 +121,20 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
     return out;
   };
 
-  // check-details.sh:58-63 — the kernel window once: DoT accepts, DoT
+  // the kernel window once: DoT accepts, DoT
   // outbound blocks, dropped lines (spawn-failure tolerance: plan Limits)
   const dotl = dotAcceptedLines(kernel);
   const dotips = await tagRows(countList(dotSrcIps(dotl)).slice(0, 2));
   const dotOpenN = await dotOpen(ctx);
   const dotblk = dotBlockedLines(kernel).length;
 
-  // check-details.sh:65-68 — today's dnsdist totals
+  // today's dnsdist totals
   const today = todayTotals(ctx, nowMs);
 
-  // check-details.sh:70-75 — WireGuard
+  // WireGuard
   const { active: wgact, lastHandshakeSec, peers } = await wgPeers(ctx);
 
-  // check-details.sh:77-83 — other traffic
+  // other traffic
   const oreq = other.length;
   const oips = countList(
     other.map((e) => e.remoteIp).filter((ip): ip is string => ip !== null),
@@ -150,7 +150,7 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   ).slice(0, 3);
   const otl = await tagRows(oips.slice(0, 3));
 
-  // check-details.sh:85-91 — security: limits, drops, files
+  // security: limits, drops, files
   const rl = readRatelimit(ctx);
   const drop = countList(
     droppedLines(kernel).map((l) =>
@@ -164,13 +164,13 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   ).slice(0, 3);
   const files = await checkFiles(ctx, { accept: false });
 
-  // check-details.sh:93-109 — upkeep rows
+  // upkeep rows
   const bk = backupStatus(ctx);
   const wcrt = wildcardCrt(ctx);
   // the same fetcher status check's `Lists` row shows (roadmap 2b A3)
   const lists = listsStatus(ctx, nowSec);
 
-  // check-details.sh:111-126 — machine values
+  // machine values
   const mi = memInfo();
   const topm = psTop(await psText(ctx), ownPidChain());
   const psi = (name: string): string => {

@@ -17,7 +17,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // add-account.sh:7-8 — ${1:?usage}; ${2:-} unset or empty → generated
+  // ${1:?usage}; ${2:-} unset or empty → generated
   const contact = args[0] ?? '';
   if (contact === '') {
     throw new NxdError('usage', USAGE);

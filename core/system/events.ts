@@ -1,5 +1,5 @@
 // core/system/events.ts — real-time view of DoT, VPN, web, firewall and
-// rate-limit events (ports live.sh + live-sec.inc, no set -e). The
+// rate-limit events (ports live + live-sec, no set -e). The
 // streams run as stream() children with the awk line-parsers ported to
 // JS; the polls become intervals. Ctrl-C kills everything like the
 // bash trap — stream()'s killOnExit hooks cover process exit/signals.
@@ -79,7 +79,7 @@ export const liveEvents = async (
 ): Promise<void> => {
   const tagger = await makeIpTagger(ctx);
 
-  // live.sh:10-11 — clear the screen, then the header
+  // clear the screen, then the header
   await run([bin.clear], {
     allowFail: true,
     runner: ctx.runner,
@@ -92,7 +92,7 @@ export const liveEvents = async (
   const handles: StreamHandle[] = [];
   const opts = { runner: ctx.runner, stderr: 'ignore' as const }; // 2>/dev/null
 
-  // live.sh:14-33 — access.log: every line is WEB now (DoH left the
+  // access.log: every line is WEB now (DoH left the
   // log at roadmap 4f)
   handles.push(
     stream([bin.tail, '-n0', '-F', `${ctx.caddyLogDir}/access.log`], {
@@ -121,7 +121,7 @@ export const liveEvents = async (
     }),
   );
 
-  // live.sh:36-42 / :59-65 / live-sec.inc:32-35 — the kernel log feeds
+  // the kernel log feeds
   // three matchers off one journalctl -k -f stream; each keeps its own
   // serialized queue so per-matcher line order is unchanged.
   let dotLast = '';
@@ -164,7 +164,7 @@ export const liveEvents = async (
       return;
     }
     if (/UFW ALLOW/.test(line)) {
-      // live.sh:62 — last ^SRC= field wins
+      // last ^SRC= field wins
       let src = '';
       for (const f of line.split(/\s+/)) {
         if (f.startsWith('SRC=')) {
@@ -189,7 +189,7 @@ export const liveEvents = async (
     if (who === '') {
       return;
     }
-    // live-sec.inc:33-34 — $i ~ /^DST=/ and /^DPT=/ per field
+    // $i ~ /^DST=/ and /^DPT=/ per field
     let d = '';
     let p = '';
     for (const f of line.split(/\s+/)) {
@@ -215,7 +215,7 @@ export const liveEvents = async (
     }),
   );
 
-  // live-sec.inc:2-25 — SSH logins and sudo commands
+  // SSH logins and sudo commands
   handles.push(
     stream(
       [
@@ -298,12 +298,12 @@ export const liveEvents = async (
     ),
   );
 
-  // live-sec.inc:27-30 — file changes from the admin-audit log
+  // file changes from the admin-audit log
   handles.push(
     stream([bin.tail, '-n0', '-F', `${ctx.adminAuditDir}/files.log`], {
       ...opts,
       onLine: (line) => {
-        // live-sec.inc:28 — substr($1,12,8) and $0 after the first space
+        // substr($1,12,8) and $0 after the first space
         const t = (line.trim().split(/\s+/)[0] ?? '').slice(11, 19);
         const sp = line.indexOf(' ');
         let r = sp < 0 ? line : line.slice(sp + 1);
@@ -315,7 +315,7 @@ export const liveEvents = async (
     }),
   );
 
-  // live.sh:45-55 — LIMIT: ratelimit.stats deltas every 2 s
+  // LIMIT: ratelimit.stats deltas every 2 s
   const lp = new Map<string, number>();
   for (const { key: k, value: v } of parseRatelimitEntries(
     readIfExists(ctx.ratelimitStats) ?? '',
@@ -344,7 +344,7 @@ export const liveEvents = async (
 
   // DoH ticks: the per-minute buckets dnsdist dumps to /run/dnsdist/doh
   // (the same file check's DoH row reads — counts only, no new logging),
-  // summed over the ivSec window like live.sh's `DoH %d req/%ds`.
+  // summed over the ivSec window like live's `DoH %d req/%ds`.
   // The poll IS the window so every tick closes it exactly; the clamp
   // only guards Node's ~24.8-day (2^31 ms) timer overflow.
   const dohMs = ivSec * 1000;
@@ -360,7 +360,7 @@ export const liveEvents = async (
   );
   dohTimer.unref();
 
-  // live.sh:68-78 — VPN: new WireGuard handshakes every 5 s
+  // VPN: new WireGuard handshakes every 5 s
   const wgShow = async (what: string): Promise<string> => {
     try {
       return (
@@ -374,7 +374,7 @@ export const liveEvents = async (
       return '';
     }
   };
-  // live.sh:69-77 — HS keeps the raw timestamp strings (bash `[ != 0 ]`
+  // HS keeps the raw timestamp strings (bash `[ != 0 ]`
   // and `!= "$t"` are string compares: '00' counts as a handshake)
   const hs = new Map<string, string>();
   for (const line of (await wgShow('latest-handshakes')).split('\n')) {
@@ -406,7 +406,7 @@ export const liveEvents = async (
   }, 5000);
   vpnTimer.unref();
 
-  // live.sh:81 — `wait`: stay alive until the streams die
+  // `wait`: stay alive until the streams die
   await Promise.all(handles.map((h) => h.closed));
   clearInterval(limitTimer);
   clearInterval(dohTimer);

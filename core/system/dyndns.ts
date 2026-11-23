@@ -1,6 +1,6 @@
-// core/system/dyndns.ts — 5-minute DynHost updater (ports ovh-dyn.sh): reports the
+// core/system/dyndns.ts — 5-minute DynHost updater (ports ovh-dyn): reports the
 // current public IP to OVH DynHost for dns.nxd.fi, writes the bare
-// response to /var/log/ovh-dyn.log (check-all.sh reads it) and logs
+// response to /var/log/ovh-dyn.log (check-all reads it) and logs
 // changes plus failures to the journal with router/internet/dns probes.
 import { writeFileSync } from 'node:fs';
 
@@ -24,7 +24,7 @@ export interface DynFetch {
   ): Promise<{ text(): Promise<string> }>;
 }
 
-// ovh-dyn.sh:7,17 — the curl exit code becomes a fetch tag: 'ok' got a
+// the curl exit code becomes a fetch tag: 'ok' got a
 // response (any HTTP status, curl -s parity), 'timeout' the 20 s abort
 // fired, else the system error code (ENOTFOUND, ECONNREFUSED, …) or
 // 'error'.
@@ -41,7 +41,7 @@ const fetchTag = (err: unknown): string => {
   return 'error';
 };
 
-// ovh-dyn.sh:16 — ip route | awk '/^default/ { print $3; exit }'
+// ip route | awk '/^default/ { print $3; exit }'
 const defaultGateway = async (ctx: ServerContext): Promise<string> => {
   try {
     const r = await run([bin.ip, 'route'], {
@@ -59,7 +59,7 @@ const defaultGateway = async (ctx: ServerContext): Promise<string> => {
   return '';
 };
 
-// ovh-dyn.sh:11 — ok(): run the probe with output discarded; exit 0 →
+// ok(): run the probe with output discarded; exit 0 →
 // 'ok', anything else (incl. a spawn failure) → 'fail'.
 const probe = async (ctx: ServerContext, argv: string[]): Promise<string> => {
   try {
@@ -75,7 +75,7 @@ const probe = async (ctx: ServerContext, argv: string[]): Promise<string> => {
   }
 };
 
-// ovh-dyn.sh:14,17 — logger -t ovh-dyn <msg>: unchecked in bash, any
+// logger -t ovh-dyn <msg>: unchecked in bash, any
 // failure is ignored.
 const journal = async (ctx: ServerContext, msg: string): Promise<void> => {
   try {
@@ -92,13 +92,13 @@ const journal = async (ctx: ServerContext, msg: string): Promise<void> => {
 // A non-good/nochg answer throws NxdError after the journal/probe work —
 // runMain prints `ovh dynhost failed: …` to stderr and exits 1.
 export const updateDynHost = async (ctx: ServerContext): Promise<string> => {
-  // ovh-dyn.sh:4 — . /etc/ovh-dynhost.env; a missing file leaves the
+  // . /etc/ovh-dynhost.env; a missing file leaves the
   // credentials empty like bash's unset vars (the OVH call then fails).
   const env = parseEnvFile(readIfExists(ctx.ovhDynhostEnv) ?? '');
   const login = env.DYNHOST_LOGIN ?? '';
   const password = env.DYNHOST_PASSWORD ?? '';
 
-  // ovh-dyn.sh:5-7 — curl -s -m 20 -K - with `user = "login:password"` on
+  // curl -s -m 20 -K - with `user = "login:password"` on
   // stdin becomes an Authorization header here: credentials never reach
   // argv or env (there is no child at all). -m 20 → AbortSignal.timeout,
   // no -L → redirect 'manual', -s → any HTTP status still yields the body.
@@ -122,7 +122,7 @@ export const updateDynHost = async (ctx: ServerContext): Promise<string> => {
     tag = fetchTag(err);
   }
 
-  // ovh-dyn.sh:8 — unchecked `>` redirect: a write failure is ignored
+  // unchecked `>` redirect: a write failure is ignored
   // and the run continues.
   try {
     writeFileSync(ctx.ovhDynLog, `${resText}\n`);
@@ -130,7 +130,7 @@ export const updateDynHost = async (ctx: ServerContext): Promise<string> => {
     /* bash parity */
   }
 
-  // ovh-dyn.sh:12-19 — nochg: silent; good: journal the response; anything
+  // nochg: silent; good: journal the response; anything
   // else: journal the response plus the router/internet/dns probes.
   if (resText.startsWith('good')) {
     await journal(ctx, resText);
@@ -145,7 +145,7 @@ export const updateDynHost = async (ctx: ServerContext): Promise<string> => {
     );
   }
 
-  // ovh-dyn.sh:20-23 — good/nochg succeed (the command prints the ok
+  // good/nochg succeed (the command prints the ok
   // line on a tty, [ -t 1 ]; cron has none and stays silent); anything
   // else fails with exit 1.
   if (resText.startsWith('good') || resText.startsWith('nochg')) {

@@ -1,4 +1,4 @@
-// Tests for core/checks/iptag.ts — ip-tag.sh:1-19 / check-details.sh:22-38.
+// Tests for core/checks/iptag.ts.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

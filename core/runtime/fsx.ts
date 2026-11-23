@@ -47,7 +47,7 @@ export const readIfExists = (path: string): string | null => {
   }
 };
 
-// mktemp + chmod + mv parity (public-stats.sh:23-26, update-check.sh:19-21):
+// mktemp + chmod + mv parity (public-stats, update-check):
 // a hidden temp file in the same directory, mode applied, then rename —
 // readers never see a partial file.
 export const atomicWrite = (path: string, data: string, mode: number): void => {
@@ -69,7 +69,7 @@ export const atomicWrite = (path: string, data: string, mode: number): void => {
   }
 };
 
-// rm -f parity (trim-caddy-log.sh:11, public-stats.sh:10): a missing path
+// rm -f parity (trim-caddy-log, public-stats): a missing path
 // is silent; a directory fails like rm without -r; anything else —
 // including a symlink to a dir — is unlinked. Returns the failure reason
 // for the caller's `rm: cannot remove` line, null on success.
@@ -108,7 +108,7 @@ const rmReason = (err: unknown): string => {
 };
 
 // stat -c %Y as integer seconds; a missing/unreadable file is 0 like
-// `stat … 2>/dev/null || echo 0` (check-all.sh:38).
+// `stat … 2>/dev/null || echo 0`.
 export const mtimeSec = (path: string): number => {
   try {
     return Math.floor(statSync(path).mtimeMs / 1000);

@@ -84,7 +84,7 @@ const readAnswer = async (
 const YES_RE = /^[yY]([eE][sS])?$/;
 
 // bash `read -r -p "<prompt>" ANS` + [[ "$ANS" =~ ^[yY]([eE][sS])?$ ]]
-// (allow-domain.sh:14-15, del-account.sh:17-18). Three outcomes because
+// Three outcomes because
 // `read` returns non-zero when the stream ends before a newline — even
 // after partial data — and the callers' set -e then exits silently with
 // no 'cancelled' line.
@@ -151,7 +151,7 @@ export const runEntry = async (opts: {
   needsRoot: boolean;
 }): Promise<void> => {
   assertNodeMajor();
-  // bash parity: a closed pipe (`file-check | head -n1` in check-all.sh)
+  // bash parity: a closed pipe (`file-check | head -n1` in check-all)
   // kills the writer with SIGPIPE silently; Node reports it as an async
   // 'error' on stdout → exit quietly instead of an uncaught stack trace
   process.stdout.on('error', (err: NodeJS.ErrnoException) => {

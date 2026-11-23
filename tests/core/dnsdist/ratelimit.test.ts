@@ -1,4 +1,4 @@
-// Tests for core/dnsdist/ratelimit.ts — ratelimit.inc read side.
+// Tests for core/dnsdist/ratelimit.ts — ratelimit read side.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

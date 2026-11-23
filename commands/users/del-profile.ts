@@ -18,7 +18,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // del-profile.sh:9-13 — ${1:?usage}; resolve_user; ${2:?usage} is
+  // ${1:?usage}; resolve_user; ${2:?usage} is
   // checked AFTER resolve_user; valid_name on the profile
   const usrArg = args[0];
   if (!usrArg) {
@@ -32,14 +32,14 @@ export const main = async (
   if (!validName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
   }
-  // :14-18 — the row check happens here so a missing profile fails
+  // the row check happens here so a missing profile fails
   // before the prompt (deleteProfile re-checks for its API callers); it
   // now fails on stderr like every other error (was stdout in bash)
   const row = storeProfileRow(ctx, usr, prof);
   if (row === null) {
     throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
   }
-  // :19-20 — 'eof' exits silently like bash `read` failing under set -e,
+  // 'eof' exits silently like bash `read` failing under set -e
   // 'no' prints cancelled
   const ans = await confirm(io, `delete ${usr}/${prof}? (y/n) `);
   if (ans === 'eof') {

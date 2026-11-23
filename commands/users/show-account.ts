@@ -23,7 +23,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     io.out.write(out);
     return 0;
   }
-  // show-account.sh:23-26 — sort -k1,1 (user; the -k3,3V ECS key left
+  // sort -k1,1 (user; the -k3,3V ECS key left
   // with C2-2; last resort = whole line)
   const rows = d.rows.map((r) => ({
     ...r,

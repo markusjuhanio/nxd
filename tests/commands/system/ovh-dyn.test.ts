@@ -18,7 +18,7 @@ import {
   stdoutText,
 } from '../../helpers.ts';
 
-// ovh-dyn.sh:4 fixture
+// fixture
 const OVH_ENV = 'DYNHOST_LOGIN=testlogin\nDYNHOST_PASSWORD=testpass\n';
 
 // fake DynFetch answering `body` as the response text (see the core test)

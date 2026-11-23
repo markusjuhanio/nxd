@@ -1,4 +1,4 @@
-// core/system/restore.ts — port of restore-test.sh: decrypt a backup into a
+// core/system/restore.ts — port of restore-test: decrypt a backup into a
 // temp dir and check that a restore has everything it needs. The
 // command owns the usage/arg parsing and renders the outcome.
 // mac-side only: .gpg decrypts via gpg's own passphrase prompt, .age
@@ -76,7 +76,7 @@ export type RestoreOutcome =
   | { kind: 'early'; lines: string[] }
   | { fail: number; items: RestoreItem[]; kind: 'report'; pass: number };
 
-// restore-test.sh:48-125 — every PASS/FAIL/INFO check the §4 runbook
+// every PASS/FAIL/INFO check the §4 runbook
 // and manual/05-recovery.md consume.
 export const checkRestoreTree = async (
   root: string,
@@ -125,7 +125,7 @@ export const checkRestoreTree = async (
     stdout: 'ignore',
   } as const;
 
-  // restore-test.sh:49-53 — files.tgz exists and reads as a tgz
+  // files.tgz exists and reads as a tgz
   // (consumer: docs/manual/05-recovery.md:42)
   const filesTgz = join(root, 'files.tgz');
   let tgzOk = false;
@@ -139,7 +139,7 @@ export const checkRestoreTree = async (
     bad('files.tgz', 'manual/05-recovery.md:42');
   }
 
-  // restore-test.sh:64-66 — extract files.tgz for the path checks
+  // extract files.tgz for the path checks
   if (isFile(filesTgz)) {
     await run(['tar', 'xzf', filesTgz, '-C', rootfs], silent);
   }
@@ -346,7 +346,7 @@ export const testRestore = async (
     mkdirSync(rootfs, { recursive: true });
     const outer = join(w, 'outer.tar');
 
-    // restore-test.sh:32-41 — decrypt the outer tar (the tool writes
+    // decrypt the outer tar (the tool writes
     // the plaintext tar itself: binary output cannot pass through a
     // utf8 capture — bash's `>` redirect becomes `-o`)
     if (backup.endsWith('.gpg')) {
@@ -394,7 +394,6 @@ export const testRestore = async (
       };
     }
 
-    // restore-test.sh:43-46
     const ext = await run(['tar', 'xf', outer, '-C', root], {
       allowFail: true,
       runner: ctx.runner,

@@ -1,11 +1,10 @@
 // Output formatting helpers ported from the duplicated bash definitions
 // (ts-core migration → core/pure). Pure: no node: imports.
-// Every function cites the bash line it ports; expected outputs are pinned
-// by tests/core/pure/format.test.ts.
+// Expected outputs are pinned by tests/core/pure/format.test.ts.
 
 import { dohUrl } from './doh.ts';
 
-// cd70b04:dns/scripts/check/check-details.sh:15 / ca95f10:dns/scripts/users/usage.sh:27 — sed thousands separators:
+// sed thousands separators:
 //   sed -e :a -e 's/\(.*[0-9]\)\([0-9]\{3\}\)/\1,\2/;ta'
 // One regex instead of the loop: insert a comma wherever a digit is
 // followed by whole groups of three digits to the run's end. The (?<=\d)
@@ -16,7 +15,7 @@ export const fmt = (value: number | string): string => {
   return String(value).replace(/(?<=\d)(?=(\d{3})+(?!\d))/g, ',');
 };
 
-// cd70b04:dns/scripts/check/check-details.sh:16 — awk: n>=1000 → "%.1fk" of n/1000, else "%d".
+// awk: n>=1000 → "%.1fk" of n/1000, else "%d".
 // awk prints 0 for non-numeric input; mirrored for safety.
 export const kfmt = (n: number): string => {
   if (!Number.isFinite(n)) {
@@ -41,19 +40,19 @@ export const fmtF = (x: number, digits: number): string => {
   return `${x < 0 ? '-' : ''}${(r / scale).toFixed(digits)}`;
 };
 
-// cd70b04:dns/scripts/check/check-all.sh:2 / cd70b04:dns/scripts/check/check-details.sh:2 — [ "$1" = 1 ] && "$2" || "$3".
+// [ "$1" = 1 ] && "$2" || "$3".
 export const pl = (count: number, one: string, many: string): string => {
   return count === 1 ? one : many;
 };
 
 // The "no limit" rendering shared by the show-* commands
-// (show-users.sh:5 lim(), show-user.sh, show-account.sh): ${L[$k]:-none}
+// (lim(), show-user, show-account): ${L[$k]:-none}
 // → 'none' or 'N qps'.
 export const qpsText = (limit: string | undefined): string => {
   return limit === undefined ? 'none' : `${limit} qps`;
 };
 
-// cd70b04:dns/scripts/check/check-details.sh:18-21 — compact age: <120 s, <2 h minutes, <2 d hours, else days.
+// compact age: <120 s, <2 h minutes, <2 d hours, else days.
 // Bash $((s/N)) truncates toward zero; Math.trunc matches.
 export const ago = (seconds: number): string => {
   const s = Math.trunc(seconds);
@@ -70,9 +69,7 @@ export const ago = (seconds: number): string => {
 };
 
 // printf "%Ns" / "%-Ns" field widths used by the row helpers
-// (cd70b04:dns/scripts/check/check-all.sh:123 ff. "%-10s",
-//  cd70b04:dns/scripts/check/check-details.sh:42 "%6s",
-//  ca95f10:dns/scripts/users/usage.sh:28 "%7s %5s").
+// ("%-10s", "%6s", "%7s %5s").
 // printf pads to a minimum width and never truncates — padStart/padEnd match.
 export const padLeft = (value: string | number, width: number): string => {
   return String(value).padStart(width, ' ');
@@ -100,20 +97,20 @@ export const localHm = (ms: number): string => {
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 };
 
-// date '+%F %T' / '+%Y-%m-%d %H:%M:%S' (check-since.inc:8, reset-logs.sh:6)
+// date '+%F %T' / '+%Y-%m-%d %H:%M:%S'
 export const localYmdHms = (ms: number): string => {
   const d = new Date(ms);
   return `${localYmd(ms)} ${localHm(ms)}:${pad2(d.getSeconds())}`;
 };
 
 // date -d "N days ago" +%F — GNU date computes now minus N*86400 s and
-// formats the local date of that instant (stats.inc:11, usage.sh:13,16).
+// formats the local date of that instant.
 export const daysAgoYmd = (days: number, nowMs: number): string => {
   return localYmd(nowMs - days * 86400000);
 };
 
 // date -Is — ISO 8601 local time, seconds precision, numeric zone offset:
-// 2026-11-14T15:04:05+03:00 (file-check.sh:40).
+// 2026-11-14T15:04:05+03:00.
 export const isoLocal = (ms: number): string => {
   const d = new Date(ms);
   const offMin = -d.getTimezoneOffset(); // minutes east of UTC
@@ -125,7 +122,7 @@ export const isoLocal = (ms: number): string => {
 };
 
 // awk numeric coercion of a field: leading numeric prefix, else 0.
-// Shared by the stats parsers (stats.inc:15, ratelimit.inc:5-6) and the
+// Shared by the stats parsers and the
 // check readers (workarounds report #1/#8).
 export const awkNum = (s: string): number => {
   const m =
@@ -147,7 +144,7 @@ export const sortNumDesc = (rows: { line: string; num: number }[]): void => {
   );
 };
 
-// `sort | uniq -c | sort -rn` (check-details.sh): count each value, then
+// `sort | uniq -c | sort -rn` (check-details): count each value, then
 // order count-desc with the same whole-line-desc tiebreak sortNumDesc gives.
 export const countList = (values: string[]): { n: number; v: string }[] => {
   const counts = new Map<string, number>();
@@ -182,7 +179,7 @@ export const readFields = (line: string, vars: number): string[] => {
   return out;
 };
 
-// add-profile.sh:84-90 — the six output lines after a successful add
+// the six output lines after a successful add
 // (the Pi-hole group line is gone since C2-1). add-profile prints all
 // of them; add-user prints only the first three — the DoH/DoT/download
 // URLs stay hidden and `show links` points at show-profile like
@@ -206,7 +203,7 @@ export const addedProfileLines = (p: {
   ];
 };
 
-// update-profile.sh:82-83 — the two lines after a successful re-render,
+// the two lines after a successful re-render
 // shared by update-profile, update-all-profiles and the two rotates that
 // re-render inline.
 export const updatedProfileLines = (
@@ -216,13 +213,13 @@ export const updatedProfileLines = (
   return [`profile updated for ${prof}`, `certificate valid until: ${enddate}`];
 };
 
-// rate-limit.sh:61 — the user-limit line shared by `rate-limit <user> N`
+// the user-limit line shared by `rate-limit <user> N`
 // and add-user's post-create limit.
 export const limitLine = (usr: string, qps: string): string => {
   return `limit for ${usr}: ${qps} qps per profile`;
 };
 
-// check-all.sh:119-120 / check-details.sh — `since HH:MM` while the window
+// check-details — `since HH:MM` while the window
 // start is inside 24 h, else '24h'.
 export const windowLabel = (sinceSec: number, nowSec: number): string => {
   return sinceSec > nowSec - 86400

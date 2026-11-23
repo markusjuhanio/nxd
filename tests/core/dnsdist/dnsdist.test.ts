@@ -19,7 +19,7 @@ void test('sync-dnsdist-cert copies cert and restarts dnsdist', async () => {
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner;
-  // sync-dnsdist-cert.sh:8-13 — dir 750 root:_dnsdist, two installs
+  // dir 750 root:_dnsdist, two installs
   // 640 root:_dnsdist, restart
   await syncDnsdistCert(ctx);
   assert.equal(statSync(ctx.dnsdistTlsDir).mode & 0o777, 0o750);
@@ -63,7 +63,7 @@ void test('sync-dnsdist-cert install .key failure stops before restart', async (
   const { ctx } = fixtureCtx();
   const { calls, runner } = makeRunner({
     [bin.chown]: () => ({}),
-    // sync-dnsdist-cert.sh:11 — set -e: the .key install fails after .crt
+    // set -e: the .key install fails after .crt
     // already landed; dnsdist must NOT restart
     [bin.install]: (argv) =>
       argv.at(-1) === join(ctx.dnsdistTlsDir, 'wildcard.key')
@@ -80,7 +80,7 @@ void test('sync-dnsdist-cert install .key failure stops before restart', async (
 void test('sync-dnsdist-cert chown failure stops everything', async () => {
   const { ctx } = fixtureCtx();
   const { calls, runner } = makeRunner({
-    // sync-dnsdist-cert.sh:9 — chown fails → no install, no restart
+    // chown fails → no install, no restart
     [bin.chown]: () => ({ code: 1 }),
     [bin.install]: () => ({}),
     [bin.systemctl]: () => ({}),
@@ -98,7 +98,7 @@ void test('sync-dnsdist-cert restart failure propagates ExecError', async () => 
   const { calls, runner } = makeRunner({
     [bin.chown]: () => ({}),
     [bin.install]: () => ({}),
-    // sync-dnsdist-cert.sh:12 — set -e: restart is the last fallible step
+    // set -e: restart is the last fallible step
     [bin.systemctl]: () => ({ code: 1 }),
   });
   ctx.runner = runner;
@@ -114,7 +114,7 @@ void test('sync-dnsdist-cert missing config.env → wildcard_. paths', async () 
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner;
-  // sync-dnsdist-cert.sh:2,6 — bash's failed `.` leaves DOMAIN unset →
+  // bash's failed `.` leaves DOMAIN unset →
   // the literal `wildcard_.` prefix keeps its trailing dot
   await syncDnsdistCert(ctx);
   const src = join(ctx.caddyAcmeDir, 'wildcard_.', 'wildcard_.');

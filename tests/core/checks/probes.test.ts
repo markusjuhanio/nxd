@@ -1,4 +1,4 @@
-// Tests for core/checks/probes.ts — check-extra.inc port: injectable
+// Tests for core/checks/probes.ts — check-extra port: injectable
 // DoH/DoT probes, DNS probes, profile/port readers.
 import assert from 'node:assert/strict';
 import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';

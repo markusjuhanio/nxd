@@ -30,7 +30,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // restore-test.sh:10-18 — the arg parse: --key takes a value, a
+  // the arg parse: --key takes a value, a
   // second positional or a missing/non-file backup is a usage error
   let key: string | undefined;
   let bak = '';

@@ -16,7 +16,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // set-quota.sh:7-9 — ${N:?usage}: unset or empty arg → usage error
+  // ${N:?usage}: unset or empty arg → usage error
   const acct = args[0] ?? '';
   const mu = args[1] ?? '';
   const mp = args[2] ?? '';
@@ -24,7 +24,7 @@ export const main = async (
     throw new NxdError('usage', USAGE);
   }
   await setAccountQuota(ctx, acct, mu, mp);
-  // set-quota.sh:21 — the echo (raw args: '08' stays '08')
+  // the echo (raw args: '08' stays '08')
   io.out.write(`quota for ${acct}: ${mu} users, ${mp} profiles\n`);
   return 0;
 };

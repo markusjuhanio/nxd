@@ -1,5 +1,5 @@
 // core/users/users.ts — the store's users/profiles readers and
-// user-name resolution. resolveUser ports resolve-user.inc:5-19
+// user-name resolution. resolveUser ports resolve-user
 // (resolve_user): rows are the lines containing "user="; fields are the
 // first key="value" match per line — duplicate keys in a hand-edited row
 // collapse to the first value (bash would print all). The read side
@@ -21,7 +21,7 @@ import {
 export type ResolveUserResult =
   { message: string; ok: false } | { ok: true; user: string };
 
-// cbe1e2b:dns/scripts/lib/resolve-user.inc:5-19 — accepts the full id or a
+// accepts the full id or a
 // unique "<acct>_<name>" suffix match; unknown names pass through unchanged
 // so the caller reports "not found" itself. Rows only need {acct, user}:
 // the store's users-table rows and profile rows both fit.
@@ -119,7 +119,7 @@ export const storeAccountUsers = (
 };
 
 // resolveStoreUser + the users-table existence check its callers pair
-// it with (show-user.sh:9-10, set-stats.sh, own_args — workarounds
+// it with (set-stats, own_args — workarounds
 // report #13, 2nd bullet): an invalid or ambiguous name throws
 // 'invalid', a resolved name with no users row throws 'not-found'.
 // Returns the resolved user id.
@@ -147,7 +147,7 @@ export interface ListedRow {
   userLimit: string | undefined;
 }
 
-// show-users.sh's data: every profile row with the @account shared
+// show-users's data: every profile row with the @account shared
 // limit and the per-user limit resolved from the limits table, in seq
 // (file) order.
 export const listUsers = (ctx: ServerContext): ListedRow[] => {
@@ -171,7 +171,7 @@ export interface UserDetails {
   userLimit: string | undefined;
 }
 
-// show-user.sh's data: the resolved user's account (first acct= across
+// show-user's data: the resolved user's account (first acct= across
 // its profile rows), the two limits and one row per profile. The
 // Pi-hole group column is gone since C2-1.
 export const getUser = (ctx: ServerContext, arg: string): UserDetails => {
@@ -182,7 +182,7 @@ export const getUser = (ctx: ServerContext, arg: string): UserDetails => {
   for (const p of rows) {
     profiles.push({ profile: p.profile });
   }
-  // show-user.sh:12 — first acct= across the rows (head -n1)
+  // first acct= across the rows (head -n1)
   const account = rows[0]?.acct ?? '';
   return {
     account,

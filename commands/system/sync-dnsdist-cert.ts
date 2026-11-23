@@ -13,7 +13,6 @@ export const main = async (
   io: Io,
 ): Promise<number> => {
   await syncDnsdistCert(ctx);
-  // sync-dnsdist-cert.sh:13
   io.out.write('dnsdist certificate synced and dnsdist restarted\n');
   return 0;
 };

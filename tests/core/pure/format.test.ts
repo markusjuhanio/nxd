@@ -1,10 +1,5 @@
-// Tests for core/pure/format.ts — expectations cite the bash definitions:
-// fmt cd70b04:dns/scripts/check/check-details.sh:15 / ca95f10:dns/scripts/users/usage.sh:27,
-// kfmt cd70b04:dns/scripts/check/check-details.sh:16,
-// pl cd70b04:dns/scripts/check/check-all.sh:2 / cd70b04:dns/scripts/check/check-details.sh:2,
-// ago cd70b04:dns/scripts/check/check-details.sh:18-21,
-// printf widths cd70b04:dns/scripts/check/check-all.sh:123 ff.,
-// cd70b04:dns/scripts/check/check-details.sh:42, ca95f10:dns/scripts/users/usage.sh:28.
+// Tests for core/pure/format.ts — the ported helpers: fmt, kfmt, pl,
+// ago, printf widths.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -114,7 +109,7 @@ void test('local date helpers', () => {
   assert.equal(localYmd(ms), '2026-11-14');
   assert.equal(localHm(ms), '12:34');
   assert.equal(localYmdHms(ms), '2026-11-14 12:34:56');
-  // date -d "N days ago" is relative seconds (stats.inc:11), not calendar
+  // date -d "N days ago" is relative seconds, not calendar
   // days: noon minus 86400 s is always the previous local date here
   assert.equal(daysAgoYmd(0, ms), '2026-11-14');
   assert.equal(daysAgoYmd(1, ms), '2026-11-13');
@@ -167,7 +162,7 @@ void test('readFields (bash read -r splitting)', () => {
 });
 
 void test('isoLocal (date -Is)', () => {
-  // file-check.sh:40 — ISO local time, seconds, numeric zone offset.
+  // ISO local time, seconds, numeric zone offset.
   // Pin TZ so the offset assertion is exact (EET = UTC+2 in November).
   const prev = process.env.TZ;
   process.env.TZ = 'Europe/Helsinki';
@@ -183,7 +178,7 @@ void test('isoLocal (date -Is)', () => {
   }
 });
 
-void test('windowLabel (check-all.sh:119-120)', () => {
+void test('windowLabel', () => {
   const nowSec = Math.floor(new Date(2026, 10, 14, 12, 0, 0).getTime() / 1000);
   // a reset 1h ago → 'since HH:MM'; a window at/over 24h → '24h'
   assert.equal(
