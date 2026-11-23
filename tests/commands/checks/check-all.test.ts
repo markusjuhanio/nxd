@@ -2,7 +2,13 @@
 // runMain; getCheck's typed data is covered in tests/core/checks/check.test.ts.
 
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -350,4 +356,57 @@ void test('check-all DoH row from the dnsdist dump', async () => {
   const hit = makeIo();
   await runMain(main, ctx, [], hit.io);
   assert.match(stdoutText(hit.out), /^ +DoH +· 3 req · last 2min ago$/m);
+});
+
+// roadmap 4d D1 — the Jobs row ends UPKEEP: OK, or `<state> <name>`
+// per non-ok job in the table order; non-ok jobs also push the `jobs`
+// header warn
+void test('check-all Jobs row + jobs warn', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: digHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  ctx.updateFetch = okFetch;
+  const headTokens = (text: string): string[] =>
+    (text.split('\n')[0] ?? '').split(/\s+/);
+  // no files → the four 'never' entries (bundle is 'ok': both null)
+  const none = makeIo();
+  await runMain(main, ctx, [], none.io);
+  const noneText = stdoutText(none.out);
+  assert.match(
+    noneText,
+    /^ +Jobs +· never public-stats · never safesearch-update · never lists-update · never trim-stats$/m,
+  );
+  assert.ok(headTokens(noneText).includes('jobs'));
+  // fresh OK files → the bare OK, warn gone
+  const dir = join(ctx.adminAuditDir, 'jobs');
+  mkdirSync(dir, { recursive: true });
+  const nowSec = Math.floor(NOW / 1000);
+  for (const n of [
+    'public-stats',
+    'safesearch-update',
+    'lists-update',
+    'trim-stats',
+  ]) {
+    writeFileSync(join(dir, n), `OK=${nowSec}\nERR=\nMSG=\n`);
+  }
+  const ok = makeIo();
+  await runMain(main, ctx, [], ok.io);
+  const okText = stdoutText(ok.out);
+  assert.match(okText, /^ +Jobs +· OK$/m);
+  assert.ok(!headTokens(okText).includes('jobs'));
+  // one failed + one missing → only the non-ok entries show
+  writeFileSync(
+    join(dir, 'lists-update'),
+    `OK=${nowSec - 100}\nERR=${nowSec}\nMSG=exit 1\n`,
+  );
+  unlinkSync(join(dir, 'trim-stats'));
+  const mixed = makeIo();
+  await runMain(main, ctx, [], mixed.io);
+  const mixedText = stdoutText(mixed.out);
+  assert.match(mixedText, /^ +Jobs +· fail lists-update · never trim-stats$/m);
 });

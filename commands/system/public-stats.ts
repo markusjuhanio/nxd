@@ -4,11 +4,14 @@
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { runJob } from '../../core/system/jobs.ts';
 import { publicStats } from '../../core/system/status-stats.ts';
 
-export const main = (ctx: ServerContext): number => {
-  publicStats(ctx);
-  return 0;
+export const main = async (ctx: ServerContext): Promise<number> => {
+  return runJob(ctx, 'public-stats', () => {
+    publicStats(ctx);
+    return 0;
+  });
 };
 
 if (isMainModule(import.meta.url)) {

@@ -25,6 +25,11 @@ void test('public-stats page off → silent, exit 0', async () => {
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(stdoutText(out), '');
   assert.equal(stderrText(err), '');
+  // D1 — the run is recorded under admin-audit/jobs/
+  assert.match(
+    readFileSync(join(ctx.adminAuditDir, 'jobs', 'public-stats'), 'utf8'),
+    /^OK=\d+\n/m,
+  );
 });
 
 void test('public-stats page on → silent, stats.json written, exit 0', async () => {

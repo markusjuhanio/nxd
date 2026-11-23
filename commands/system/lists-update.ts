@@ -13,34 +13,37 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 import { listsUpdate } from '../../core/lists/fetch.ts';
 import { blocklistSummary } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { runJob } from '../../core/system/jobs.ts';
 
 export const main = async (
   ctx: ServerContext,
   _args: string[],
   io: Io,
 ): Promise<number> => {
-  const { bundle, rows } = await listsUpdate(ctx);
-  if (rows.length === 0) {
-    io.err.write('no lists configured\n');
-    return 1;
-  }
-  let ok = 0;
-  for (const r of rows) {
-    if (r.error === null) {
-      ok++;
-      io.out.write(`ok ${r.names} ${r.url}\n`);
-    } else {
-      io.out.write(`fail ${r.error} ${r.url}\n`);
+  return runJob(ctx, 'lists-update', async () => {
+    const { bundle, rows } = await listsUpdate(ctx);
+    if (rows.length === 0) {
+      io.err.write('no lists configured\n');
+      return 1;
     }
-  }
-  io.out.write(`lists: ${ok}/${rows.length} ok\n`);
-  if (bundle !== null) {
-    io.out.write(`${blocklistSummary(bundle)}\n`);
-    io.out.write(
-      `bundle: ${bundle.status === 'unchanged' ? 'unchanged' : `v${bundle.version}`}\n`,
-    );
-  }
-  return ok === rows.length ? 0 : 1;
+    let ok = 0;
+    for (const r of rows) {
+      if (r.error === null) {
+        ok++;
+        io.out.write(`ok ${r.names} ${r.url}\n`);
+      } else {
+        io.out.write(`fail ${r.error} ${r.url}\n`);
+      }
+    }
+    io.out.write(`lists: ${ok}/${rows.length} ok\n`);
+    if (bundle !== null) {
+      io.out.write(`${blocklistSummary(bundle)}\n`);
+      io.out.write(
+        `bundle: ${bundle.status === 'unchanged' ? 'unchanged' : `v${bundle.version}`}\n`,
+      );
+    }
+    return ok === rows.length ? 0 : 1;
+  });
 };
 
 if (isMainModule(import.meta.url)) {

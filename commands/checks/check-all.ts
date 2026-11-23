@@ -92,6 +92,14 @@ export const main = async (
     d.limits.ip + d.limits.user === 0
       ? 'none'
       : `ip ${d.limits.ip} · users ${d.limits.user}`;
+  // roadmap 4d D1 — OK or the non-ok jobs as `<state> <name>` in the
+  // jobsStatus table order
+  const jobs = d.jobs.every((j) => j.state === 'ok')
+    ? 'OK'
+    : d.jobs
+        .filter((j) => j.state !== 'ok')
+        .map((j) => `${j.state} ${j.name}`)
+        .join(' · ');
 
   // check-all.sh:129-169 — the report verbatim
   io.out.write(`== ${d.hostname} ${localHm(d.nowMs)} == ${stLine}\n\n`);
@@ -153,6 +161,7 @@ export const main = async (
   row('Bundle', bundle);
   row('Updates', updates);
   row('Limits', limits);
+  row('Jobs', jobs);
   io.out.write('\n');
   io.out.write('MACHINE\n');
   row('Uptime', `${d.uptime}${d.reboot ? ' · REBOOT needed' : ''}`);

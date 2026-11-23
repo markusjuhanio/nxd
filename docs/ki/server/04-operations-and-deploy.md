@@ -66,7 +66,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Daily service total `_all` | `/var/lib/nxd-stats/` | Kept (anonymous; "All time" on the public page) | – |
 | Caddy Access Log | `/var/log/caddy/` | ~24 h (max 25 h) | Caddy rolls hourly (`roll_interval 1h`) and deletes rotated files older than `roll_keep_for 24h` itself |
 | Systemd Journal | `journald` (RAM only, `/run/log/journal`) | Current boot, max 1 day / 30M | `/etc/systemd/journald.conf.d/size.conf` (`Storage=volatile`) |
-| Admin Audit Logs | `/var/lib/admin-audit/` (`auth.log` rsyslog, `files.log` file-check, `data.log` store writes — `<iso> <actor> <what>` per database write since b2-1, no reader yet) | 23 days (+7 on backup)| Logrotate: rotate 22 |
+| Admin Audit Logs | `/var/lib/admin-audit/` (`auth.log` rsyslog, `files.log` file-check, `data.log` store writes — `<iso> <actor> <what>` per database write since b2-1, no reader yet; `jobs/<name>` per-cron-job status files — overwritten each run, not rotated) | 23 days (+7 on backup)| Logrotate: rotate 22 |
 | System USB Backups | USB drive `/mnt/backup` | 7 days | Cleaned by `backup` |
 | Accounts | `/var/lib/nxd/data.sqlite` (`accounts` table; `accounts.lua` retired in b2-2) | Persistent | Explicit admin CLI command only |
 | Users / Profiles | `/var/lib/nxd/data.sqlite` (`users`/`profiles` tables since b2-3) | Persistent | Explicit admin CLI command only |
@@ -87,6 +87,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Every 5 min | `ovh-dyn.ts` | Cron (`/etc/cron.d/nxd`) | Tracks dynamic WAN IP and updates OVH DynHost `A` record. |
 | Hourly at `:00` | `file-check` | Cron (`/etc/cron.d/nxd`) | Snapshots watched config paths and diffs them against the baseline (`files.log`); `safesearch.lua` stays watched — the store-generated `data/*.lua` set was deleted with C2-2 and its `lua-drift` verify with it. |
 | Hourly at `:17` | `safesearch-update.ts` | Cron | Resolves SafeSearch A/AAAA targets via local unbound; replaces the file only when the sorted addresses change (keeps `file-check` quiet). |
+| Daily 00:20 | `trim-stats.ts` | Cron (`/etc/cron.d/nxd`) | Drops `/var/lib/nxd-stats` profile rows older than 90 days (keeps `_all`) — the retention sweep; output → `/var/log/trim-stats.log`. |
 | Midnight (00:00) | `logrotate` | Cron | Runs system logrotate (admin-audit logs etc.). |
 | Four times daily (05:50, 11:50, 17:50, 23:50) | `lists-update.ts` | Cron (`/etc/cron.d/nxd`) | Downloads the `lists`-table urls to `/var/lib/nxd/lists/` (roadmap 2b A3 — the input files the CDB generator reads); keeps the last good file on failure. A non-empty run also republishes `blocklist.cdb` into the next bundle version — the only blocklist sync since C1 (`pihole -g` died with the stopped FTL; Pi-hole was uninstalled at C2-3). |
 | Nightly (~03:30) | `backup.ts` | Cron (`/etc/cron.d/nxd`) | Generates asymmetric `age` encrypted backup to USB disk. |
@@ -94,6 +95,8 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Sunday 04:00 | `sync-dnsdist-cert.ts` | Cron | Copies renewed Let's Encrypt certificates to dnsdist; restarts. |
 | Sunday 04:30 | `update-all-profiles.ts` | Cron | Re-renders all iOS `.mobileconfig` profiles. |
 | ~30d to expiry | ACME DNS-01 | Caddy daemon | Renews wildcard certificate via OVH API. |
+
+Four of the cron jobs — `public-stats`, `safesearch-update`, `lists-update`, `trim-stats` — wrap their run in `runJob` (`core/system/jobs.ts`) and write `/var/lib/admin-audit/jobs/<name>` (`OK=`/`ERR=`/`MSG=`); `check`'s `Jobs` row reads them (KI-SERVER-05). The other cron jobs keep their own signals.
 
 ## 3. Encrypted Backup Architecture
 
@@ -105,7 +108,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | **Filename** | `infra-backup-YYYY-MM-DD.tgz.age` |
 | **Retention** | Rolling 7-day retention on media. |
 
-A successful run writes `TS=<epoch>` to `/var/lib/admin-audit/backup.status`; `check` warns `backup` when the last archive is over 36 hours old or the status file is missing (see KI-SERVER-05). Older `.gpg` backups taken before the merge stay decryptable — `restore-test` still reads them.
+A successful run writes `TS=<epoch>` to `/var/lib/admin-audit/backup.status`; `check` warns `backup` when the last archive is over 36 hours old or the status file is missing (see KI-SERVER-05). Four cron jobs (`public-stats`, `safesearch-update`, `lists-update`, `trim-stats`) write the same-convention record to `/var/lib/admin-audit/jobs/<name>` (`OK=`/`ERR=`/`MSG=`) via `runJob`; `check` warns `jobs` when a status file is missing, stale (public-stats 10 min, safesearch-update 3 h, lists-update 9 h, trim-stats 36 h) or reports a failed run, and shows a derived `fail bundle` entry on bundle drift. Older `.gpg` backups taken before the merge stay decryptable — `restore-test` still reads them.
 
 The file list in `backups.ts` (`LIST_PATHS`) includes the apt repo config — `etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings` — so a restore can reinstall dnsdist (and Node) without fetching keys by hand; older backups lack these dirs.
 

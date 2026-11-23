@@ -3,6 +3,8 @@
 // tests/core/system/safesearch.test.ts.
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/system/safesearch-update.ts';
@@ -48,6 +50,11 @@ void test('safesearch-update writes on change, exit 0', async () => {
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(stdoutText(out), `wrote ${ctx.safesearchLua}\n`);
   assert.equal(stderrText(err), '');
+  // D1 — the run is recorded under admin-audit/jobs/
+  assert.match(
+    readFileSync(join(ctx.adminAuditDir, 'jobs', 'safesearch-update'), 'utf8'),
+    /^OK=\d+\n/m,
+  );
 });
 
 void test('safesearch-update no change, exit 0', async () => {
@@ -79,4 +86,9 @@ void test('safesearch-update resolve failure prints to stderr, exit 1', async ()
     'failed to resolve strict.bing.com, keeping the old file\n',
   );
   assert.equal(stdoutText(out), '');
+  // a failed run records ERR + the failure's first line as MSG
+  assert.match(
+    readFileSync(join(ctx.adminAuditDir, 'jobs', 'safesearch-update'), 'utf8'),
+    /^ERR=\d+\nMSG=failed to resolve strict\.bing\.com/m,
+  );
 });

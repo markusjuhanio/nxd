@@ -2,6 +2,8 @@
 // lines, the `lists: <ok>/<total> ok` summary and the exit codes
 // (1 on any failure or an empty table).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { ServerContext } from '../../../core/runtime/context.ts';
@@ -65,6 +67,11 @@ void test('all lists ok → per-list lines, summary, exit 0', async () => {
     ),
   );
   assert.equal(stderrText(err), '');
+  // D1 — the run is recorded under admin-audit/jobs/
+  assert.match(
+    readFileSync(join(ctx.adminAuditDir, 'jobs', 'lists-update'), 'utf8'),
+    /^OK=\d+\n/m,
+  );
 });
 
 void test('a failed list exits 1 and still prints its line', async () => {

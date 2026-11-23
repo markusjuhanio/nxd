@@ -489,7 +489,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) s�
 | su 04:30 | iOS-profiilit rakennetaan uudelleen | cron: `update-all-profiles` |
 | ~30 vrk ennen vanhenemista | varmenne uusiutuu | Caddy |
 
-Omat cron-tehtävät ovat repon tiedostossa server/cron/nxd, joka asennetaan tiedostoksi /etc/cron.d/nxd (`cat /etc/cron.d/nxd`).
+Omat cron-tehtävät ovat repon tiedostossa server/cron/nxd, joka asennetaan tiedostoksi /etc/cron.d/nxd (`cat /etc/cron.d/nxd`). Neljä niistä (public-stats, safesearch-update, lists-update, trim-stats) kirjoittaa jokaisen ajonsa tilan tiedostoon `/var/lib/admin-audit/jobs/<nimi>`, ja `check` varoittaa `jobs`-merkillä, jos ajo puuttuu, on vanhentunut tai epäonnistui. trim-statsin tuloste ohjataan tiedostoon `/var/log/trim-stats.log`.
 
 ## Julkinen sivu
 
@@ -685,8 +685,8 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/srv/profile/<p-...>/` | ladattavat iOS-profiilit |
 | `/srv/public-built/`, `/srv/public-root/` | julkinen sivu: rakennettu ja julkaistu |
 | `/var/lib/caddy/` | varmenteet |
-| `/var/lib/admin-audit/` | `auth.log`, `files.log`, `data.log`, `backup.status` |
-| `/var/log/caddy/`, `/var/log/ovh-dyn.log` | Caddyn pääsyloki, DynHost-loki |
+| `/var/lib/admin-audit/` | `auth.log`, `files.log`, `data.log`, `backup.status`, `jobs/` |
+| `/var/log/caddy/`, `/var/log/ovh-dyn.log`, `/var/log/trim-stats.log` | Caddyn pääsyloki, DynHost-loki, trim-stats-ajon loki |
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
 | `/run/dnsdist/doh` | DoH-määrät — `maintenance()` kirjoittama `key=value`-tilatiedosto (`last=` + minuuttikohtaiset DoH-määrät) |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |

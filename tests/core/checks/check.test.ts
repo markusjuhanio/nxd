@@ -2,7 +2,7 @@
 // run (the report layout lives in tests/commands/checks/check-all.test.ts).
 
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -276,4 +276,59 @@ void test('getCheck DoH dump → doh reqs + lastTs', async () => {
   writeFileSync(ctx.dnsdistDoh, 'last=0\n');
   d = await getCheck(ctx);
   assert.deepEqual(d.doh, { lastTs: null, reqs: 0 });
+});
+
+// roadmap 4d D1 — the job-status record: the four cron jobs' files
+// under adminAuditDir/jobs classify never/stale/fail/ok, the bundle
+// drift pair joins as a derived entry, and any non-ok state warns 'jobs'
+void test('getCheck jobs record → CheckData.jobs + jobs warn', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  ctx.updateFetch = () =>
+    Promise.resolve({
+      json: () => Promise.resolve({ tag_name: 'v9.9.9' }),
+      ok: true,
+    });
+  const nowSec = Math.floor(NOW / 1000);
+  // no files → all four 'never', the warn fires
+  let d = await getCheck(ctx);
+  assert.deepEqual(d.jobs, [
+    { msg: '', name: 'public-stats', state: 'never' },
+    { msg: '', name: 'safesearch-update', state: 'never' },
+    { msg: '', name: 'lists-update', state: 'never' },
+    { msg: '', name: 'trim-stats', state: 'never' },
+    { msg: '', name: 'bundle', state: 'ok' },
+  ]);
+  assert.ok(d.warn.includes('jobs'));
+  // fresh OK files (the writer's real KEY= shape) → all ok, warn clears
+  const dir = join(ctx.adminAuditDir, 'jobs');
+  mkdirSync(dir, { recursive: true });
+  for (const n of [
+    'public-stats',
+    'safesearch-update',
+    'lists-update',
+    'trim-stats',
+  ]) {
+    writeFileSync(join(dir, n), `OK=${nowSec}\nERR=\nMSG=\n`);
+  }
+  d = await getCheck(ctx);
+  assert.ok(d.jobs.every((j) => j.state === 'ok'));
+  assert.ok(!d.warn.includes('jobs'));
+  // a failed run → 'fail' + the warn; the bundle entry stays 'ok'
+  writeFileSync(
+    join(dir, 'lists-update'),
+    `OK=${nowSec - 100}\nERR=${nowSec}\nMSG=exit 1\n`,
+  );
+  d = await getCheck(ctx);
+  assert.deepEqual(d.jobs.at(2), {
+    msg: 'exit 1',
+    name: 'lists-update',
+    state: 'fail',
+  });
+  assert.ok(d.warn.includes('jobs'));
 });

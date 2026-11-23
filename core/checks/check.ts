@@ -11,6 +11,7 @@ import { join } from 'node:path';
 
 import type { RatelimitStats } from '../dnsdist/ratelimit.ts';
 import type { ServerContext } from '../runtime/context.ts';
+import type { JobState } from '../system/jobs.ts';
 import type { UpdatesStatus } from '../system/updates.ts';
 import type { FileCheckResult } from './files.ts';
 import type { ListsStatus } from './lists.ts';
@@ -26,6 +27,7 @@ import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
 import { mtimeSec, readIfExists } from '../runtime/fsx.ts';
+import { jobsStatus } from '../system/jobs.ts';
 import { checkUpdates, updatesStatus } from '../system/updates.ts';
 import { storeProfiles } from '../users/users.ts';
 import { checkFiles } from './files.ts';
@@ -94,6 +96,7 @@ export interface CheckData {
   files: FileCheckResult;
   hostname: string;
   idle: string;
+  jobs: JobState[];
   limits: RatelimitStats;
   listening: string | null; // null = the `ss` probe failed
   lists: ListsStatus | null;
@@ -413,6 +416,14 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('bundle');
   }
 
+  // roadmap 4d D1 — the job-status record: one file per cron job under
+  // adminAuditDir/jobs, plus the bundle pair above as a derived entry;
+  // any non-ok state warns on the network half like 'backup'/'lists'
+  const jobs = jobsStatus(ctx, nowSec, bundle);
+  if (jobs.some((j) => j.state !== 'ok')) {
+    warn.push('jobs');
+  }
+
   // roadmap 4c — the Resolver row's data: dnsdist's maintenance()
   // dumps getServers() as name=up|down lines. A missing/empty file or
   // any unrecognized line reads as null (the row shows 'unknown', no
@@ -508,6 +519,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     files,
     hostname: hostname(),
     idle,
+    jobs,
     limits: readRatelimit(ctx),
     listening: unexpected,
     lists,

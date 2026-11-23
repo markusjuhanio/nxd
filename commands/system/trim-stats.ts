@@ -5,10 +5,13 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { trimStats } from '../../core/dnsdist/stats.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { runJob } from '../../core/system/jobs.ts';
 
-export const main = (ctx: ServerContext): number => {
-  trimStats(ctx, ctx.nowMs ?? Date.now());
-  return 0;
+export const main = async (ctx: ServerContext): Promise<number> => {
+  return runJob(ctx, 'trim-stats', () => {
+    trimStats(ctx, ctx.nowMs ?? Date.now());
+    return 0;
+  });
 };
 
 if (isMainModule(import.meta.url)) {

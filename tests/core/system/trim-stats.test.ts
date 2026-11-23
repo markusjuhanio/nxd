@@ -10,7 +10,7 @@ import { FIXTURE_NOW, makeCtx } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
 
-void test('trim-stats', () => {
+void test('trim-stats', async () => {
   const { ctx } = makeCtx(
     {
       stats: {
@@ -23,7 +23,12 @@ void test('trim-stats', () => {
   mkdirSync(ctx.threatsDir, { recursive: true });
   writeFileSync(join(ctx.threatsDir, '2026-08-15.log'), 'x\n'); // old → deleted
   writeFileSync(join(ctx.threatsDir, '2026-11-14.log'), 'x\n'); // recent → kept
-  assert.equal(trimStatsMain(ctx), 0);
+  assert.equal(await trimStatsMain(ctx), 0);
+  // D1 — the run is recorded under admin-audit/jobs/
+  assert.match(
+    readFileSync(join(ctx.adminAuditDir, 'jobs', 'trim-stats'), 'utf8'),
+    /^OK=\d+\n/m,
+  );
   assert.equal(
     readFileSync(join(ctx.statsDir, '2026-08-15.stats'), 'utf8'),
     '_all 2 0\n',
