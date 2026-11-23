@@ -15,27 +15,19 @@
 ||nakupalat.net^
 ||panotreffit.fi^
 ||sihteeriopisto.ph^
-||sexpro.fi^
-||hottreffeille.fi^
 ||panoseuraa.fi^
 ||suomipornoa.fi^
 ||suomiporno.fi^
-||panomesta.com^
 ||kumiukko.fi^
 ||kaalimato.com^
 ||sinful.fi^
 ||huippukiva.fi^
 ||antishop.fi^
-||erotiikkakauppa.com^
 ||hotlips.fi^
 ||amorin.fi^
 ||mulletoi.com^
 ||kondomikuningas.fi^
-||leluboksi.fi^
 ||keltainenruusu.fi^
-||fetis.fi^
-||lovetoys.fi^
-||viettelys.fi^
 ||kinky.fi^
 ||belladonna.fi^
 
@@ -45,14 +37,8 @@
 ||seksikamera.fi^
 ||livekamera.fi^
 ||pornovideot.fi^
-||suomiporno.tv^
-||panovideot.com^
-||suomipillu.fi^
-||runkkaa.fi^
-||omakuva.fi^
 ||nakupalat.fi^
 ||suomipornoa.com^
-||suomipornot.fi^
 ||pornovideot.org^
 ||seksikeskustelu.fi^
 ||suomipornohell.blogspot.fi^
@@ -64,34 +50,20 @@
 ||liveseksi.fi^
 ||omakuva.com^
 ||suomipoke.fi^
-||suomipoke.com^
 
 ! 2026-11-07 added - Escort, hieronta ja aikuisten deittailu
 ||klubb6.fi^
 ||sihteeriopisto.fi^
 ||sihteeriopisto.org^
-||sihteeriopisto.ch^
-||escortsuomi.fi^
-||panoseuraa.net^
-||sihteeri.net^
-||salamarakas.fi^
 ||suomitreffit.fi^
 ||seksiseuraa.fi^
-||pettajien-treffit.com^
 ||seksisaitti.net^
 ||panotreffit.com^
 ||realescort.net^
 ||panoseuraa.org^
-||suomideitit.fi^
-||kuumat-treffit.fi^
-||panomesta.fi^
-||victoria-milf.fi^
 ||victoriamilan.fi^
 ||victoriamilan.com^
 ||seksiseuraa.net^
-||panoseuraa.info^
-||huorasuomi.com^
-||maksullistaseuraa.fi^
 
 ! 2026-11-07 added - Seksikaupat, erotiikkaliikkeet ja alusvaatteet
 ||kalut.fi^
@@ -104,7 +76,6 @@
 ||erotiikkakauppa.fi^
 ||hotlips.com^
 ||kondomikauppa.fi^
-||leluboksi.com^
 ||lelulaatikko.fi^
 ||sinful.net^
 ||woome.fi^
@@ -114,9 +85,7 @@
 ||eros.fi^
 ||erotiikanaika.fi^
 ||hekumania.com^
-||hekumania.fi^
 ||herutus.fi^
-||cybererotiikka.com^
 
 ! 2026-11-21 owner — iCloud Private Relay bypass protection (was Pi-hole domainlist, kids group only; exact names like before)
 mask.icloud.com
