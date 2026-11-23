@@ -20,7 +20,7 @@ import { isFile, readIfExists, rmForce } from '../runtime/fsx.ts';
 // (the \t inside the awk string literal is what awk turns into a tab).
 const HASH_AWK = '{h=$1; $1=""; sub(/^ /,""); print $0 "\\t" h}';
 
-export interface Snapshot {
+interface Snapshot {
   diagnostics: string; // stderr of the non-find stages (find's is /dev/null'd)
   text: string; // sorted "path\thash" + "path\tlink:target" lines, \n-terminated
 }
@@ -30,7 +30,7 @@ export interface Snapshot {
 // everything sorted together. find's own stderr goes to /dev/null in the
 // bash; the xargs/awk stages' stderr is returned for the caller to
 // forward (live in bash, buffered here).
-export const snapshot = async (ctx: ServerContext): Promise<Snapshot> => {
+const snapshot = async (ctx: ServerContext): Promise<Snapshot> => {
   const paths = ctx.fileCheckPaths;
   // safesearch.lua is cron-generated, not store-generated — it stays
   // watched (the store-generated .lua files left with C2-2).

@@ -245,6 +245,7 @@ void test('listeningPorts EXPECTED allowlist', async () => {
       stdout:
         'tcp   LISTEN 0 4096 0.0.0.0:22    0.0.0.0:*\n' + // expected
         'tcp   LISTEN 0 4096 127.0.0.1:8053 0.0.0.0:*\n' + // expected (DoH h2c)
+        'tcp   LISTEN 0 4096 0.0.0.0:8080  0.0.0.0:*\n' + // unexpected (dropped 4d-P5)
         'tcp   LISTEN 0 4096 0.0.0.0:8443  0.0.0.0:*\n' + // unexpected (retired DoH)
         'tcp   LISTEN 0 4096 0.0.0.0:9999  0.0.0.0:*\n' + // unexpected
         'udp   UNCONN 0 0    *:53         *:*\n' + // expected
@@ -252,7 +253,7 @@ void test('listeningPorts EXPECTED allowlist', async () => {
     }),
   });
   ctx.runner = runner;
-  assert.equal(await listeningPorts(ctx), 'tcp/8443 tcp/9999 ');
+  assert.equal(await listeningPorts(ctx), 'tcp/8080 tcp/8443 tcp/9999 ');
 });
 
 // a failed `ss` (spawn error, timeout) is "no data", not "0 conns"

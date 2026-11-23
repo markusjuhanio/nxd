@@ -29,8 +29,9 @@ export const wireName = (name: string): Buffer => {
   return out;
 };
 
-// The wireName inverse — readers and A5's why/inspect decode stored
-// keys back to dotted text.
+// The wireName inverse — decodes a stored key back to dotted text.
+// Only tests call it today (why/inspect work on the qname, not the
+// stored key).
 export const unwireName = (buf: Uint8Array): string => {
   const labels: string[] = [];
   let off = 0;

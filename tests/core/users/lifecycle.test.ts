@@ -23,7 +23,6 @@ import {
   LIFE_PROFILES,
   lifeRunner,
   noSleep,
-  parseAccountRows,
   seedStore,
 } from '../../helpers.ts';
 
@@ -88,9 +87,7 @@ void test('addUser NxdError kinds', async () => {
   // user quota: b2y has 1 user (anna); cap at 1 → limit (account quotas
   // live in the store since b2-2 — seed a tight row set)
   const tight = fixtureRows({
-    accounts: parseAccountRows(
-      FIXTURE.accountsLua.replace('max_users=3', 'max_users=1'),
-    ),
+    accounts: [FIXTURE.accounts[0], { ...FIXTURE.accounts[1], maxUsers: '1' }],
   });
   const { ctx: ctx2 } = fixtureCtx();
   seedStore(ctx2, tight);

@@ -2,7 +2,7 @@
 // dnsdist will enforce (roadmap 2b A5). getInspect resolves the user,
 // takes its profile rows (one when a profile is given) and looks each
 // up in the bundle; a profile missing from users.cdb reports
-// `missing` — drift is data here, not an error (unlike why, which
+// `record: null` — drift is data here, not an error (unlike why, which
 // needs the record to answer).
 import type { UserRecord } from '../cdb/records.ts';
 import type { ServerContext } from '../runtime/context.ts';
@@ -14,7 +14,6 @@ import { NxdError } from '../runtime/errors.ts';
 import { requireStoreUser, storeProfiles } from '../users/users.ts';
 
 export interface InspectProfile {
-  missing: boolean;
   profile: string;
   record: UserRecord | null;
 }
@@ -46,7 +45,6 @@ export const getInspect = (
     profiles: rows.map((row) => {
       const record = userRecordFor(users, row);
       return {
-        missing: record === null,
         profile: row.profile,
         record,
       };

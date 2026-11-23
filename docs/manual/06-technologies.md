@@ -572,7 +572,7 @@ await run(['curl', '-sS', '-K', '-'], {
 });
 ```
 
-Jos argv[0] on shell (sh, bash, dash, zsh, ksh, fish, ash, csh tai tcsh — kirjainkoolla ei ole väliä), kutsu hylätään; ainoa vapautus on `allowShell: true`, jota ei enää käytetä (`deploy.ts` ei ole tarvinnut sitä bash-tiedostojen poiston jälkeen). Vanhaan `deploy.sh`-versioon palaaminen ei sitä tarvitse, koska skripti käynnistetään suoraan.
+Jos argv[0] on shell (sh, bash, dash, zsh, ksh, fish, ash, csh tai tcsh — kirjainkoolla ei ole väliä), kutsu hylätään; ainoa vapautus on `allowShell: true`, jota ei enää käytetä (`deploy.ts` ei ole tarvinnut sitä bash-tiedostojen poiston jälkeen).
 
 **validate.ts.** Samat tarkistukset kuin alkuperäisissä bash-skripteissä, yhdestä paikasta:
 

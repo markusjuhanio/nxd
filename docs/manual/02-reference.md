@@ -549,7 +549,7 @@ Palvelimen asetukset ja skriptit versioidaan yksityisessä GitHub-repossa `nxd`.
 
 - `server/manifest` ja `server/links` kertovat, minne tiedostot menevät ja mitkä komentolinkit luodaan
 
-- `server/deploy.ts` on `deploy`-komennon lähde (bash-versio `dns/deploy.sh` on poistettu; se on vain vanhojen commitien checkouteissa palautusta varten)
+- `server/deploy.ts` on `deploy`-komennon lähde (bash-versio `dns/deploy.sh` on poistettu; sitä ei voi enää ajaa edes palautuksessa)
 
 ### Manifest ja linkit
 

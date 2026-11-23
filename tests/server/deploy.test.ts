@@ -256,8 +256,6 @@ const fixture = (): Fixture => {
     [bin.ufw]: () => ({}),
     [bin.unboundCheckconf]: () => ({}),
     [bin.visudo]: () => ({}),
-    // the pre-S11 rollback path: a checked-out deploy.sh is exec'd directly
-    [join(repo, 'dns', 'deploy.sh')]: () => ({}),
     [process.execPath]: (argv) => {
       if (argv[1] === '--check') {
         return sim.nodeCheckFail
@@ -887,20 +885,20 @@ void test('pre-S14 checkout re-execs dns/deploy.ts', async () => {
   assert.equal(rex.options.env?.NXD_DEPLOY_REEXEC, '1');
 });
 
-void test('pre-S11 checkout re-execs deploy.sh directly', async () => {
+void test('pre-S11 checkout fails — deploy.sh is never execd', async () => {
   const f = fixture();
   const shPath = join(f.repo, 'dns', 'deploy.sh');
   mkdirSync(join(f.repo, 'dns'), { recursive: true });
   writeFileSync(shPath, '#!/bin/bash\n');
-  chmodSync(shPath, 0o755);
+  // pre-S11 rollback dropped (owner 2026-11-23): a checkout whose only
+  // engine is the bash script gets the same error as one with none
   const r = await runDeploy(f, ['apply'], 'y\n', { reexec: true });
-  assert.equal(r.code, 0);
-  // 4ab37d6:dns/deploy.sh:22 — the pre-S11 fallback execs deploy.sh
-  // directly (shebang), no allowShell
-  const rex = f.calls.find((c) => c.argv[0] === shPath);
-  assert.ok(rex);
-  assert.deepEqual(rex.argv, [shPath, 'apply']);
-  assert.equal(rex.options.env?.NXD_DEPLOY_REEXEC, '1');
+  assert.equal(r.code, 1);
+  assert.equal(r.err, 'no deploy script in checkout\n');
+  assert.equal(
+    f.calls.some((c) => c.argv[0] === shPath),
+    false,
+  );
 });
 
 void test('checkout without a deploy script fails on stderr', async () => {

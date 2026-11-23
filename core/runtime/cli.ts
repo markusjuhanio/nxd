@@ -99,11 +99,12 @@ export const confirm = async (
   return YES_RE.test(line) ? 'yes' : 'no';
 };
 
-// Same read+regex as confirm but for bash `read` in a script WITHOUT
-// set -e (del-user.sh:12-13 — the only ported command like that): EOF
-// keeps the partial line and the [[ =~ ]] check still runs, so empty
-// input reaches 'cancelled' and a trailing 'y' without newline confirms.
-// There is no 'eof' outcome.
+// Same read+regex as confirm but for a bash `read` in a script WITHOUT
+// set -e: EOF keeps the partial line and the [[ =~ ]] check still runs,
+// so empty input reaches 'cancelled' and a trailing 'y' without newline
+// confirms. There is no 'eof' outcome. The only caller is
+// server/deploy.ts's apply prompt — del-user switched to confirm at
+// split step 2.
 export const confirmPartial = async (
   io: Io,
   prompt: string,

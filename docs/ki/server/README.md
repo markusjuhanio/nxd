@@ -28,7 +28,7 @@ Multi-tenant encrypted DNS service (DoH/DoT + plain LAN/VPN DNS) on Debian 13 (`
 | `KI-SERVER-01` | [`01-architecture-and-flow.md`](01-architecture-and-flow.md) | Query pipeline, Caddy edge (web + DoT SNI routing + wildcard `:443` DoH route), dnsdist filter/router + DoT TLS on the CDB bundle, unbound root resolver, port map. |
 | `KI-SERVER-02` | [`02-profiles-and-filtering.md`](02-profiles-and-filtering.md) | Entity model (`Account` -> `User` -> `Profile`), profile numbering, blocklist categories, `BINDS` plain-DNS binds, SafeSearch spoofing. |
 | `KI-SERVER-03` | [`03-security-and-networking.md`](03-security-and-networking.md) | ufw rate limits, process sandboxing (`_dnsdist`), Let's Encrypt DNS-01, DynHost DDNS, CSP. |
-| `KI-SERVER-04` | [`04-operations-and-deploy.md`](04-operations-and-deploy.md) | Git declarative deploy (`deploy.ts`; `deploy.sh` exists only inside pre-S11 commits for rollback), schedules, retention, asymmetric `age` backup, DR. |
+| `KI-SERVER-04` | [`04-operations-and-deploy.md`](04-operations-and-deploy.md) | Git declarative deploy (`deploy.ts`; pre-S11 checkouts can no longer be deployed — 4d-P5), schedules, retention, asymmetric `age` backup, DR. |
 | `KI-SERVER-05` | [`05-monitoring-and-cli.md`](05-monitoring-and-cli.md) | Observability (`check`, `details`, `usage`, `live`), network/machine alarm flags, triage matrix, CLI command dictionary. |
 | `KI-SERVER-06` | [`06-conventions.md`](06-conventions.md) | TypeScript entry points, validation helpers, manifest/links registration, owner deploy flow. |
 
@@ -44,7 +44,6 @@ Rules that forbid or limit an action, gathered here because the index is read on
 - Blocklists: ✗adding a list whose license forbids paid use (KI-SERVER-02).
 - Public page fonts: ✗adding a font without shipping its licence text next to it (KI-SERVER-03).
 - Evidence package (`collect-evidence.mts`): contains secrets — ✗sharing or storing it unencrypted (KI-SERVER-05).
-- `deploy.sh` inside pre-S11 checkouts: ✗editing it — the `deploy <commit>` rollback path runs it (KI-SERVER-06).
 
 ## Topology & Traffic Routing
 

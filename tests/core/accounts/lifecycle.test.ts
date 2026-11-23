@@ -33,7 +33,6 @@ import {
   makeCtx,
   makeRunner,
   ownRows,
-  parseAccountRows,
   seedStore,
 } from '../../helpers.ts';
 
@@ -199,7 +198,7 @@ void test('setAccountQuota errors keep their kind', async () => {
 
 void test('deleteAccount removes the row, clears the limit, drops own rows', async () => {
   const { ctx } = fixtureCtx();
-  seedStore(ctx, fixtureRows({ accounts: parseAccountRows(ACCTS_C3Z) }));
+  seedStore(ctx, fixtureRows({ accounts: ACCTS_C3Z }));
   // C2-1: the account's own-domain rows are store rows now — dropped
   // unconditionally, other levels' rows survive
   ownRows(ctx, [
@@ -237,7 +236,7 @@ void test('deleteAccount removes the row, clears the limit, drops own rows', asy
 
 void test('deleteAccount without own rows writes no drop audit', async () => {
   const { ctx } = fixtureCtx();
-  seedStore(ctx, fixtureRows({ accounts: parseAccountRows(ACCTS_C3Z) }));
+  seedStore(ctx, fixtureRows({ accounts: ACCTS_C3Z }));
   await deleteAccount(ctx, 'c3z');
   assert.equal(auditLog(ctx).includes('own-domain drop'), false);
 });

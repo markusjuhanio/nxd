@@ -1,5 +1,5 @@
 // core/runtime/bin.ts — absolute paths of external programs (ts-core Q11: no
-// PATH lookups, argv arrays only). /usr/bin/{journalctl,grep,
+// PATH lookups, argv arrays only). /usr/bin/{journalctl,
 // tail,sudo} verified on mini 2026-11-14 via `command -v`; caddy is the
 // update-caddy.sh:30 install target; find/xargs/sha256sum/awk are the
 // file-check.sh:10-12,27 pipeline tools (findutils/coreutils, merged /usr);
@@ -14,7 +14,7 @@
 // (owner `command -v` 2026-11-15: /usr/bin/cp, /home/markus/go/bin/xcaddy);
 // dnsdist is the rate-limit.sh:52 --check-config binary (owner
 // `command -v` 2026-11-15: /usr/bin/dnsdist);
-// clear/df/du/free/ps/sensors/ss/top/wg are the S8 monitoring tools and
+// clear/df/du/ps/sensors/ss/top/wg are the S8 monitoring tools and
 // smartctl the SSD probe (owner `command -v` on mini 2026-11-16:
 // /usr/sbin/smartctl, the rest /usr/bin/*);
 // age/apt-mark/crontab/dpkg/mount/mountpoint/nmcli/rsync/tar/ufw/
@@ -41,10 +41,8 @@ export const bin = {
   dpkg: '/usr/bin/dpkg',
   du: '/usr/bin/du',
   find: '/usr/bin/find',
-  free: '/usr/bin/free',
   getent: '/usr/bin/getent',
   git: '/usr/bin/git',
-  grep: '/usr/bin/grep',
   install: '/usr/bin/install',
   ip: '/usr/bin/ip',
   journalctl: '/usr/bin/journalctl',

@@ -27,7 +27,6 @@ import {
   lifeRunner,
   noSleep,
   ownRows,
-  parseAccountRows,
   seedAcmeCert,
   seedStore,
   X509_DATE,
@@ -113,9 +112,10 @@ void test('addProfile NxdError kinds', async () => {
   // profile quota: a1x has 3 rows; cap at 3 → limit (account quotas
   // live in the store since b2-2 — seed a tight row set)
   const tight = fixtureRows({
-    accounts: parseAccountRows(
-      FIXTURE.accountsLua.replace('max_profiles=20', 'max_profiles=3'),
-    ),
+    accounts: [
+      { ...FIXTURE.accounts[0], maxProfiles: '3' },
+      FIXTURE.accounts[1],
+    ],
   });
   const { ctx: ctx2 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   seedStore(ctx2, tight);

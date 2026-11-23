@@ -86,7 +86,7 @@ export interface CheckData {
   bundle: { current: number | null; loaded: number | null };
   cert: { dotDays: number | null; dotSame: boolean; mainDays: number };
   counts: { accounts: number; profiles: number; users: number };
-  disk: { availGb: number; size: number; used: number };
+  disk: { size: number; used: number };
   dns: DnsProbes;
   doh: { lastTs: number | null; reqs: number };
   dohCode: string;
@@ -101,7 +101,6 @@ export interface CheckData {
   lists: ListsStatus | null;
   load: { l1: string; l15: string; l5: string };
   mem: {
-    availMb: number | null;
     swapMb: number | null;
     totalMb: number;
     usedMb: number;
@@ -534,7 +533,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     bundle,
     cert: { dotDays, dotSame, mainDays },
     counts: { accounts, profiles, users },
-    disk: { availGb, size: dfs.size, used: dfs.used },
+    disk: { size: dfs.size, used: dfs.used },
     dns,
     doh: { lastTs: dohLastTs, reqs: dohReqs },
     dohCode,
@@ -549,7 +548,6 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     lists,
     load: { l1, l15, l5 },
     mem: {
-      availMb: mi.memAvailMb,
       swapMb: mi.swapUsedMb,
       totalMb: mi.totalMb,
       usedMb: mi.usedMb,

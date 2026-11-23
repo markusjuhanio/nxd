@@ -19,9 +19,7 @@ void test('getInspect — every profile of a user, store order', () => {
     d.profiles.map((p) => p.profile),
     ['default', 'kids'],
   );
-  const def = d.profiles[0];
-  assert.equal(def.missing, false);
-  const rec = def.record;
+  const rec = d.profiles[0].record;
   assert.ok(rec);
   assert.equal(rec.user, 'a1x_liisa');
   assert.equal(rec.profile, 'default');
@@ -43,7 +41,7 @@ void test('getInspect — profile filter', () => {
   const d = getInspect(ctx, { profile: 'kids', user: 'liisa' });
   assert.equal(d.profiles.length, 1);
   assert.equal(d.profiles[0].profile, 'kids');
-  assert.equal(d.profiles[0].missing, false);
+  assert.ok(d.profiles[0].record);
 });
 
 void test('getInspect — missing record is data, not an error', () => {
@@ -52,7 +50,6 @@ void test('getInspect — missing record is data, not an error', () => {
   const d = getInspect(ctx, { user: 'liisa' });
   assert.equal(d.profiles.length, 2);
   for (const p of d.profiles) {
-    assert.equal(p.missing, true);
     assert.equal(p.record, null);
   }
 });

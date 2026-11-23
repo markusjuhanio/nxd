@@ -273,11 +273,11 @@ export const dfText = async (
 };
 
 // check-all.sh:79 — top -bn2 -d1, SECOND snapshot: first process row
-// whose comm misses the kernel/command exclusion prefix; the bash name
-// list is kept verbatim AND the monitor's own pids are excluded (see
-// ownPidChain). Output: "comm cpu%" — or null (TOP shows n/a).
+// whose comm misses the kernel/command exclusion prefix; the monitor's
+// own pids are excluded too (see ownPidChain). Output: "comm cpu%" —
+// or null (TOP shows n/a).
 const TOP_EXCLUDE =
-  /^(kworker|ksoftirqd|kswapd|rcu|migration|jbd2|kcompactd|khugepaged|watchdog|irq|top|check-all.sh|sudo|bash)/;
+  /^(kworker|ksoftirqd|kswapd|rcu|migration|jbd2|kcompactd|khugepaged|watchdog|irq|top|sudo|bash)/;
 
 export const topProcess = (
   text: string,

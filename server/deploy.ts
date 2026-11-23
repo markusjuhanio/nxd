@@ -17,9 +17,9 @@ import { basename, dirname, join, relative } from 'node:path';
 // first — stale /opt/nxd/ symlinks not in server/links are removed, every
 // pending removal prints before the (y/n) prompt, and --itemize-changes
 // catches mode-only diffs the old %n check missed. A checked-out commit
-// without server/deploy.ts re-execs its dns/deploy.ts or dns/deploy.sh —
-// the pre-S14 and pre-S11 rollback paths; those files exist only inside
-// old commits. The deploy link points at the deployed copy
+// without server/deploy.ts re-execs its dns/deploy.ts — the pre-S14
+// rollback path; that file exists only inside old commits. The deploy
+// link points at the deployed copy
 // /opt/nxd/dns/deploy.ts (its own manifest file row), not this clone path:
 // the entry point must exist in every checkout state, including a parked
 // old rollback.
@@ -340,20 +340,18 @@ export const main = async (
     }
 
     // deploy.sh:20-23 — re-exec the checked-out deploy script once. The
-    // candidates track every layout a checkout can have: server/deploy.ts
-    // (S14+), dns/deploy.ts (S11–S13), dns/deploy.sh (pre-S11, direct exec,
-    // no allowShell).
+    // candidates track every TypeScript layout a checkout can have:
+    // server/deploy.ts (S14+), dns/deploy.ts (S11–S13). A pre-S11
+    // checkout has neither — rollback that far is no longer supported
+    // (owner 2026-11-23).
     if (!process.env.NXD_DEPLOY_REEXEC && mode !== 'status') {
       const tsPath = `${ctx.repoDir}/server/deploy.ts`;
       const dnsTsPath = `${ctx.repoDir}/dns/deploy.ts`;
-      const shPath = `${ctx.repoDir}/dns/deploy.sh`;
       let argv: string[] | null = null;
       if (existsSync(tsPath)) {
         argv = [process.execPath, tsPath, ...args];
       } else if (existsSync(dnsTsPath)) {
         argv = [process.execPath, dnsTsPath, ...args];
-      } else if (existsSync(shPath)) {
-        argv = [shPath, ...args];
       }
       if (argv === null) {
         io.err.write('no deploy script in checkout\n');

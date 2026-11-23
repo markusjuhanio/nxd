@@ -324,7 +324,7 @@ export const checkRestoreTree = async (
   infoPath(
     'usr/local/bin/',
     'usr/local/bin',
-    'links recreated by deploy.ts:743-757',
+    'links recreated by deploy.ts:687-701',
   );
   infoPath(
     'usr/local/sbin/',

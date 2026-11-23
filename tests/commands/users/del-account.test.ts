@@ -23,17 +23,15 @@ import {
   makeIo,
   makeRunner,
   ownRows,
-  parseAccountRows,
   seedStore,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
 
-// fixtureCtx with the c3z account set seeded into the store (the
-// accounts.lua file is retired — ACCTS_C3Z is parse input only)
+// fixtureCtx with the c3z account set seeded into the store
 const c3zCtx = () => {
   const t = fixtureCtx();
-  seedStore(t.ctx, fixtureRows({ accounts: parseAccountRows(ACCTS_C3Z) }));
+  seedStore(t.ctx, fixtureRows({ accounts: ACCTS_C3Z }));
   return t;
 };
 

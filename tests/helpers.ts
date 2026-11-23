@@ -1,9 +1,9 @@
 import type { SpawnOptions } from 'node:child_process';
 // tests/helpers.ts — fixtures shared by the core and entry-point tests:
 // a temp-dir ServerContext, captured Io, and a Runner whose FakeChildren
-// answer the external programs the commands spawn (the check-ports grep
-// pipeline, tail, the S3 jobs' find/xargs/awk/journalctl/caddy, and
-// S4a's dig). No real program is executed.
+// answer the external programs the commands spawn (tail, the S3 jobs'
+// find/xargs/awk/journalctl/caddy, and S4a's dig). No real program is
+// executed.
 import type { Stats } from 'node:fs';
 
 import { createHash } from 'node:crypto';
@@ -46,7 +46,6 @@ import { wireName } from '../core/cdb/names.ts';
 import { encodeBlockValue } from '../core/cdb/records.ts';
 import { writeCdb } from '../core/cdb/write.ts';
 import { bin } from '../core/runtime/bin.ts';
-import { NxdError } from '../core/runtime/errors.ts';
 import {
   insertOwnDomainRow,
   listDebugRows,
@@ -167,33 +166,6 @@ export const makeRunner = (
         return child;
       },
     },
-  };
-};
-
-// A grep(1) good enough for the check-ports pipeline: -v inverts, -E uses
-// the pattern as a JS RegExp (the ported EREs are JS-compatible), anything
-// else is a fixed-string match. The pattern is the first non-flag arg.
-// Exit code follows grep: 0 when at least one line is printed, else 1.
-export const grepHandler = (argv: string[], stdinText: string) => {
-  const args = argv.slice(1); // argv[0] is the program path
-  const flags = args.filter((a) => a.startsWith('-')).join('');
-  const pat = args.find((a) => !a.startsWith('-')) ?? '';
-  const invert = flags.includes('v');
-  const ere = flags.includes('E');
-  const re = ere ? new RegExp(pat) : null;
-  // grep reads records: a trailing newline is not an empty record
-  // (middle empty lines are real records and -v keeps them)
-  const records = stdinText.split('\n');
-  if (records.at(-1) === '') {
-    records.pop();
-  }
-  const lines = records.filter((l) => {
-    const m = re !== null ? re.test(l) : l.includes(pat);
-    return invert ? !m : m;
-  });
-  return {
-    code: lines.length === 0 ? 1 : 0,
-    stdout: lines.length === 0 ? '' : `${lines.join('\n')}\n`,
   };
 };
 
@@ -483,77 +455,6 @@ export const awkHandler = (
   return { stdout: out.join('') };
 };
 
-// ---------- retired-file fixtures ----------
-// accounts.lua is the one retired data file whose TEXT fixtures survive
-// (del-account tests); the parser is the strict shape check the deleted
-// core/store/import.ts ran — kept test-side only.
-
-const LUA_UNSAFE = /["\\\n\r]/;
-
-const luaSafe = (v: string, file: string, line: number): string => {
-  if (LUA_UNSAFE.test(v)) {
-    throw new NxdError('invalid', `${file}: line ${line}: unsafe value`);
-  }
-  return v;
-};
-
-// The 'return {' … '}' wrapper every data file shared; the middle lines
-// are checked by the per-file parser. A missing file (null) is an empty
-// set; a present-but-empty or wrongly wrapped file is an error.
-const middleLines = (text: string | null, file: string): string[] => {
-  if (text === null) {
-    return [];
-  }
-  const lines = text.split('\n');
-  if (lines.at(-1) === '') {
-    lines.pop();
-  }
-  if (lines[0] !== 'return {') {
-    throw new NxdError('invalid', `${file}: line 1 is not 'return {'`);
-  }
-  if (lines.at(-1) !== '}') {
-    throw new NxdError('invalid', `${file}: last line is not '}'`);
-  }
-  return lines.slice(1, -1);
-};
-
-// accounts.lua rows — the retired file's writer shape. Unindented
-// `{ id=…, contact=…, max_users=N, max_profiles=N },`; leading spaces
-// are tolerated; field order and values are strict.
-const ACCOUNT_ROW_RE =
-  /^ *\{ id="([^"]*)", contact="([^"]*)", max_users=([0-9]+), max_profiles=([0-9]+) \},$/;
-
-export const parseAccountRows = (text: string | null): AccountRow[] => {
-  const rows: AccountRow[] = [];
-  const seen = new Set<string>();
-  const lines = middleLines(text, 'accounts.lua');
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const n = i + 2;
-    if (line.trim() === '') {
-      continue;
-    }
-    const m = ACCOUNT_ROW_RE.exec(line);
-    if (m === null) {
-      throw new NxdError(
-        'invalid',
-        `accounts.lua: line ${n} is not a canonical row`,
-      );
-    }
-    if (seen.has(m[1])) {
-      throw new NxdError('invalid', `accounts.lua: line ${n}: duplicate id`);
-    }
-    seen.add(m[1]);
-    rows.push({
-      contact: luaSafe(m[2], 'accounts.lua', n),
-      id: luaSafe(m[1], 'accounts.lua', n),
-      maxProfiles: m[4],
-      maxUsers: m[3],
-    });
-  }
-  return rows;
-};
-
 export interface CtxFiles {
   caddyOvhEnv?: string;
   checkReset?: string;
@@ -694,11 +595,20 @@ export const inText = (text: string, isTTY = false): Readable => {
 // Fixture data shared by the entry tests — two accounts, four profiles,
 // one stats-off row, limits on user/account/ip.
 export const FIXTURE = {
-  accountsLua: `return {
-  { id="a1x", contact="a1x@example.com", max_users=5, max_profiles=20 },
-  { id="b2y", contact="b2y@example.com", max_users=3, max_profiles=10 },
-}
-`,
+  accounts: [
+    {
+      contact: 'a1x@example.com',
+      id: 'a1x',
+      maxProfiles: '20',
+      maxUsers: '5',
+    },
+    {
+      contact: 'b2y@example.com',
+      id: 'b2y',
+      maxProfiles: '10',
+      maxUsers: '3',
+    },
+  ] satisfies AccountRow[],
   configEnv: 'DOMAIN=example.com\n',
   // Two accounts, four profiles, one stats-off row, limits on
   // user/account/ip — the store rows the deleted users.lua/limits.lua/
@@ -827,13 +737,12 @@ export const makeBackupFixture = (root: string, rootfs: string): void => {
 // The pinned "now" behind fixtureCtx and tests that build ctxs directly.
 export const FIXTURE_NOW = new Date(2026, 10, 14, 12, 0, 0).getTime();
 
-// The default StoreRows for seedStore: the FIXTURE row arrays plus the
-// accounts.lua text parsed (the file is retired, the store is the
-// account source). Pass overrides for a custom content, e.g.
-// fixtureRows({ accounts: parseAccountRows(tight) }).
+// The default StoreRows for seedStore: the FIXTURE row arrays. Pass
+// overrides for a custom content, e.g.
+// fixtureRows({ accounts: ACCTS_C3Z }).
 export const fixtureRows = (over: Partial<StoreRows> = {}): StoreRows => {
   return {
-    accounts: parseAccountRows(FIXTURE.accountsLua),
+    accounts: [...FIXTURE.accounts],
     debug: [...FIXTURE.debug],
     limits: [...FIXTURE.limits],
     profiles: [...FIXTURE.profiles],
@@ -981,13 +890,17 @@ export const profileRunner = (installOverride?: SpawnHandler) => {
   });
 };
 
-// Fixture accounts.lua text + a third account with no users — parse
-// input for fixtureRows/seedStore (del-account tests); the live file is
-// retired since roadmap 2 b2-2.
-export const ACCTS_C3Z = FIXTURE.accountsLua.replace(
-  '}\n',
-  '  { id="c3z", contact="c3z@example.com", max_users=1, max_profiles=5 },\n}\n',
-);
+// Fixture accounts + a third account with no users — input for
+// fixtureRows/seedStore (del-account tests).
+export const ACCTS_C3Z: AccountRow[] = [
+  ...FIXTURE.accounts,
+  {
+    contact: 'c3z@example.com',
+    id: 'c3z',
+    maxProfiles: '5',
+    maxUsers: '1',
+  },
+];
 
 // Profile rows with p-<hex> download paths so the rm -rf guards pass —
 // the deleted LIFE_USERS lua text as store rows.

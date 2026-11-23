@@ -32,7 +32,6 @@ import {
   makeRunner,
   noSleep,
   opensslSeq,
-  parseAccountRows,
   seedStore,
   stderrText,
   stdoutText,
@@ -151,9 +150,10 @@ void test('add-profile quota errors', async () => {
   // profile limit: a1x already has 3 profiles; max_profiles=3 → reached
   // (account quotas live in the store — seed a tight row set)
   const tight = fixtureRows({
-    accounts: parseAccountRows(
-      FIXTURE.accountsLua.replace('max_profiles=20', 'max_profiles=3'),
-    ),
+    accounts: [
+      { ...FIXTURE.accounts[0], maxProfiles: '3' },
+      FIXTURE.accounts[1],
+    ],
   });
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   seedStore(ctx, tight);

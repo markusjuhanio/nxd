@@ -103,7 +103,7 @@ SYSTEM
  lists-update
    sync the list catalog, download the blocklists to /var/lib/nxd/lists, rebuild blocklist.cdb
  bundle-build
-   rebuild the dnsdist cdb bundle (blocklist.cdb, users.cdb)
+   rebuild the dnsdist cdb bundle (blocklist.cdb, users.cdb, config.cdb)
 `;
   assert.equal(LIST, expected);
 });

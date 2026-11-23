@@ -86,8 +86,6 @@ After the data source (item 2) is decided — the Pi-hole SQL vs REST question m
 
 - **Backup tool: custom vs restic/borg** (second report #12) — **decided 2026-11-22: keep the custom tar|age pipeline** — restic/borg rejected (symmetric-only encryption — no fit for the deployed age-recipient asymmetric model; borg2's cloud storage still beta); the custom format is already verified by `restore-test.ts`. Shipped as the unified `backup` command — `backup-infra` + `backup-disk` merged into `core/system/backup.ts` + `commands/system/backup.ts`, the manual gpg mode and the `manual-backup` check removed, systemd units renamed `backup.*`. The encrypted cloud upload stays under item 4 #5.
 
-Watch condition (a check, not a task): **node:sqlite for gravity.db** — when Node declares `node:sqlite` stable (release candidate in the Node 26 docs on 2026-11-13), swap the `pihole-FTL sqlite3` exec calls for prepared statements (ts-core Q10). Moot if the Target architecture (2b) removes Pi-hole first.
-
 ## 4. Remaining class A — can run on mini
 
 **Model: SWE-2 Flash Max** — fixes and the four decision candidates alike.

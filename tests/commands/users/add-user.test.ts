@@ -31,7 +31,6 @@ import {
   makeRunner,
   noSleep,
   opensslSeq,
-  parseAccountRows,
   seedStore,
   stderrText,
   stdoutText,
@@ -137,9 +136,7 @@ void test('add-user validation and quota errors', async () => {
   // user limit: b2y has b2y_anna (1 user); max_users=1 → reached
   // (account quotas live in the store — seed a tight row set)
   const tight = fixtureRows({
-    accounts: parseAccountRows(
-      FIXTURE.accountsLua.replace('max_users=3', 'max_users=1'),
-    ),
+    accounts: [FIXTURE.accounts[0], { ...FIXTURE.accounts[1], maxUsers: '1' }],
   });
   const { ctx: ctx2 } = fixtureCtx();
   seedStore(ctx2, tight);
