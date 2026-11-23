@@ -14,7 +14,7 @@ import { ownDomainShown, validDomain, validName } from '../pure/validate.ts';
 import { bin } from '../runtime/bin.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
-import { readIfExists } from '../runtime/fsx.ts';
+import { listSafesearchRows, readStore } from '../store/db.ts';
 import { resolveStoreUser, storeProfileRow } from '../users/users.ts';
 
 // why.sh:39-41 — first 2 joined ", ", " (+N-2)" past that, "-" when
@@ -112,14 +112,17 @@ export const getWhy = async (
   }
 
   // why.sh:49-50 — SafeSearch answers come from dnsdist for the kids
-  // profile; LIVE must equal one whole address token of safesearch.lua
+  // profile; LIVE must equal one stored SafeSearch address (the
+  // safesearch table — stricter than the old file-text token scan:
+  // real addresses only, not every address-shaped word)
   let safeSearch = false;
   if (prof === 'kids' && live !== '') {
-    const safeText = readIfExists(ctx.safesearchLua) ?? '';
-    const tokens = new Set(
-      [...safeText.matchAll(/[0-9a-f.:]+/g)].map((m) => m[0]),
+    const addrs = new Set(
+      (readStore(ctx.dataDb, listSafesearchRows) ?? []).flatMap((r) =>
+        r.ips.split(','),
+      ),
     );
-    safeSearch = tokens.has(live);
+    safeSearch = addrs.has(live);
   }
 
   // why.sh:52-63 — the decision inputs go back raw; the command builds

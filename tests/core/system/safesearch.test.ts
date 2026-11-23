@@ -1,21 +1,27 @@
 // Tests for core/system/safesearch.ts — safesearchUpdate returns
-// { changed } and throws NxdError on a failed resolve; the wrote/no
-// change lines are pinned in tests/commands/system/safesearch-update.test.ts.
+// { changed }, writes the resolved addresses to the store's safesearch
+// table (republishing the bundle via writeStore), and throws NxdError
+// on a missing store or a failed resolve; the updated/no change lines
+// are pinned in tests/commands/system/safesearch-update.test.ts.
 
 import assert from 'node:assert/strict';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+
+import type { SafesearchRow } from '../../../core/store/db.ts';
 
 import { currentBundleVersion } from '../../../core/cdb/bundle.ts';
 import { cdbLookup, openCdb } from '../../../core/cdb/read.ts';
 import { SAFE_TARGETS } from '../../../core/dnsdist/safesearch.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
+import { listSafesearchRows, readStore } from '../../../core/store/db.ts';
 import { safesearchUpdate } from '../../../core/system/safesearch.ts';
 import {
   bin,
   digHandler,
   makeCtx,
   makeRunner,
+  seedSafesearchRows,
   seedStore,
 } from '../../helpers.ts';
 
@@ -31,41 +37,58 @@ const SAFE_ANSWERS: Record<string, string> = {
   'strict.bing.com AAAA': '',
 };
 
-// safesearch-update.sh:10-22 render of SAFE_ANSWERS (IPs sorted per target)
-const SAFE_CONTENT =
-  'return {\n' +
-  '  ["forcesafesearch.google.com"] = "192.0.2.9,2001:db8::1,2001:db8::9",\n' +
-  '  ["strict.bing.com"] = "192.0.2.2",\n' +
-  '  ["safe.duckduckgo.com"] = "192.0.2.10,192.0.2.11,2001:db8::10",\n' +
-  '  ["restrict.youtube.com"] = "192.0.2.20,2001:db8::20",\n' +
-  '}\n';
+// SAFE_ANSWERS resolved and sorted per target — the rows
+// safesearchUpdate writes (listed in the table's ORDER BY target)
+const SAFE_ROWS: SafesearchRow[] = [
+  {
+    ips: '192.0.2.9,2001:db8::1,2001:db8::9',
+    target: 'forcesafesearch.google.com',
+  },
+  { ips: '192.0.2.20,2001:db8::20', target: 'restrict.youtube.com' },
+  { ips: '192.0.2.10,192.0.2.11,2001:db8::10', target: 'safe.duckduckgo.com' },
+  { ips: '192.0.2.2', target: 'strict.bing.com' },
+];
 
 void test('safesearch-update writes on change', async () => {
   const { ctx } = makeCtx();
+  seedStore(ctx); // the store exists; the safesearch table is empty
   const { calls, runner } = makeRunner({
     [bin.dig]: digHandler(SAFE_ANSWERS),
   });
   ctx.runner = runner;
-  // no safesearch.lua yet → cmp -s fails → write path (safesearch-update.sh:23,28-30)
   assert.deepEqual(await safesearchUpdate(ctx), { changed: true });
-  assert.equal(readFileSync(ctx.safesearchLua, 'utf8'), SAFE_CONTENT);
-  assert.equal(statSync(ctx.safesearchLua).mode & 0o777, 0o644);
-  assert.equal(calls.length, 8); // 4 targets × A+AAAA
+  assert.deepEqual(readStore(ctx.dataDb, listSafesearchRows), SAFE_ROWS);
+  // 4 targets × A+AAAA (the bundle publish's install/cp calls ride along)
+  assert.equal(calls.filter((c) => c.argv[0] === bin.dig).length, 8);
+  // writeStore republished the bundle — the safe/<target> keys are in
+  // the new config.cdb, values verbatim from the table
+  const version = currentBundleVersion(ctx);
+  assert.notEqual(version, null);
+  const cdb = openCdb(readFileSync(`${ctx.bundleDir}/v${version}/config.cdb`));
+  assert.equal(
+    cdbLookup(cdb, Buffer.from(`safe/${SAFE_TARGETS[0]}`))?.toString('utf8'),
+    '192.0.2.9,2001:db8::1,2001:db8::9',
+  );
 });
 
 void test('safesearch-update no change', async () => {
-  const { ctx } = makeCtx({ safesearchLua: SAFE_CONTENT });
+  const { ctx } = makeCtx();
+  seedStore(ctx);
+  seedSafesearchRows(ctx, SAFE_ROWS);
   const { runner } = makeRunner({
     [bin.dig]: digHandler(SAFE_ANSWERS),
   });
   ctx.runner = runner;
   assert.deepEqual(await safesearchUpdate(ctx), { changed: false });
-  assert.equal(readFileSync(ctx.safesearchLua, 'utf8'), SAFE_CONTENT);
+  assert.deepEqual(readStore(ctx.dataDb, listSafesearchRows), SAFE_ROWS);
+  // identical addresses → no write, no new bundle version
+  assert.equal(currentBundleVersion(ctx), null);
 });
 
-void test('safesearch-update resolve failure keeps old file', async () => {
-  const old = 'return {\n  ["old"] = "192.0.2.1",\n}\n';
-  const { ctx } = makeCtx({ safesearchLua: old });
+void test('safesearch-update resolve failure keeps the stored rows', async () => {
+  const { ctx } = makeCtx();
+  seedStore(ctx);
+  seedSafesearchRows(ctx, SAFE_ROWS);
   const answers = { ...SAFE_ANSWERS };
   delete answers['strict.bing.com A'];
   delete answers['strict.bing.com AAAA'];
@@ -79,39 +102,26 @@ void test('safesearch-update resolve failure keeps old file', async () => {
     assert.equal(e.kind, 'failed');
     assert.equal(
       e.message,
-      'failed to resolve strict.bing.com, keeping the old file',
+      'failed to resolve strict.bing.com, keeping the old addresses',
     );
     return true;
   });
-  assert.equal(readFileSync(ctx.safesearchLua, 'utf8'), old);
+  assert.deepEqual(readStore(ctx.dataDb, listSafesearchRows), SAFE_ROWS);
   assert.equal(calls.length, 4); // google A+AAAA, bing A+AAAA — stops at bing
 });
 
-void test('safesearch-update republishes config.cdb with a store', async () => {
-  const { ctx } = makeCtx();
-  seedStore(ctx);
+void test('safesearch-update refuses a missing store without creating it', async () => {
+  const { ctx } = makeCtx(); // dataDb path does not exist
   const { runner } = makeRunner({
     [bin.dig]: digHandler(SAFE_ANSWERS),
   });
   ctx.runner = runner;
-  assert.deepEqual(await safesearchUpdate(ctx), { changed: true });
-  const version = currentBundleVersion(ctx);
-  assert.notEqual(version, null);
-  // the published bundle carries the new safe/<target> keys
-  const cdb = openCdb(readFileSync(`${ctx.bundleDir}/v${version}/config.cdb`));
-  assert.equal(
-    cdbLookup(cdb, Buffer.from(`safe/${SAFE_TARGETS[0]}`))?.toString('utf8'),
-    '192.0.2.9,2001:db8::1,2001:db8::9',
-  );
-});
-
-void test('safesearch-update no-change keeps the bundle', async () => {
-  const { ctx } = makeCtx({ safesearchLua: SAFE_CONTENT });
-  seedStore(ctx);
-  const { runner } = makeRunner({
-    [bin.dig]: digHandler(SAFE_ANSWERS),
+  await assert.rejects(safesearchUpdate(ctx), (e: unknown) => {
+    assert.ok(e instanceof NxdError);
+    assert.equal(e.kind, 'not-found');
+    assert.equal(e.message, `data store missing: ${ctx.dataDb}`);
+    return true;
   });
-  ctx.runner = runner;
-  assert.deepEqual(await safesearchUpdate(ctx), { changed: false });
-  assert.equal(currentBundleVersion(ctx), null);
+  // openStore would have created an empty database — the guard runs first
+  assert.equal(existsSync(ctx.dataDb), false);
 });

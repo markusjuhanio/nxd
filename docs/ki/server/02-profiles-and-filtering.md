@@ -37,7 +37,7 @@ Hierarchical entity schema: **Account -> User -> Profile**. Filtering logic maps
 | **User** | `<account>_<name>` (underscore is strict reserved system delimiter). | 50 qps per individual profile (`nxd_public` higher: all public users share each profile; the cap isolates public load from private profiles). | `users` table in `/var/lib/nxd/data.sqlite` (since roadmap 2 b2-3; `data/users.lua` deleted C2-2), `limits` table |
 | **Profile** | Policy name attached to User (`default`, `ads`, `security`, `kids`, `none`). | Inherits user profile QPS & account pool QPS. | `profiles` table in `/var/lib/nxd/data.sqlite` (since roadmap 2 b2-3; `data/users.lua` deleted C2-2) |
 
-Storage note (roadmap item 2, 2026-11): the business data lives in the root-only SQLite store `/var/lib/nxd/data.sqlite` (`core/store/`) — `limits` authoritative since b2-1, `accounts` since b2-2 (`accounts.lua` retired), `users`/`profiles` since b2-3, `debug_expiries` since b2-4, `own_domains`/`lists` since A2/A3. C2-2 deleted the generated `.lua` pipeline (`users.lua`, `limits.lua`, `debug.lua`), the `data-import` command and the write path's `files` option: every store write commits in one transaction with a `data.log` audit line and republishes `users.cdb`+`config.cdb`. `safesearch.lua` is cron-generated and stays outside the store.
+Storage note (roadmap item 2, 2026-11): the business data lives in the root-only SQLite store `/var/lib/nxd/data.sqlite` (`core/store/`) — `limits` authoritative since b2-1, `accounts` since b2-2 (`accounts.lua` retired), `users`/`profiles` since b2-3, `debug_expiries` since b2-4, `own_domains`/`lists` since A2/A3. C2-2 deleted the generated `.lua` pipeline (`users.lua`, `limits.lua`, `debug.lua`), the `data-import` command and the write path's `files` option: every store write commits in one transaction with a `data.log` audit line and republishes `users.cdb`+`config.cdb`. Roadmap 4d D2 moved the SafeSearch addresses into the `safesearch` table too — `safesearch.lua` was the last generated `.lua` data file and is gone.
 
 ### Invariants & Validation Constraints
 - `DELIMITER_RULE`: Underscores (`_`) are strictly reserved as system delimiters between account and user identifiers. Account names and user names must NEVER contain underscores.
@@ -130,7 +130,7 @@ Query -> [1. Own allow rules (Match -> ALLOW)]
 
 ## 5. Kids SafeSearch Engine Spoofing
 
-Implemented inside **dnsdist** via `DNSAction.Spoof` to eliminate forwarding latency and bypass CNAME-blind clients. Since C1 the addresses come from `config.cdb`'s `safe/<target>` keys (built from `data/safesearch.lua`, kept for rollback) and unbound is bypassed for the matched names.
+Implemented inside **dnsdist** via `DNSAction.Spoof` to eliminate forwarding latency and bypass CNAME-blind clients. Since C1 the addresses come from `config.cdb`'s `safe/<target>` keys (built from the store's `safesearch` table since roadmap 4d D2 — `data/safesearch.lua` is gone) and unbound is bypassed for the matched names.
 
 | Target Engine / Scope | Canonical Target | Synthesized Spoof Action |
 | --- | --- | --- |
@@ -139,4 +139,4 @@ Implemented inside **dnsdist** via `DNSAction.Spoof` to eliminate forwarding lat
 | DuckDuckGo (`duckduckgo.com`) | `safe.duckduckgo.com` | Resolved A/AAAA destination IPs |
 | YouTube (`www`, `m`, `youtubei-api`, `nocookie`) | `restrict.youtube.com` | Resolved A/AAAA destination IPs |
 
-- **Updater Daemon**: [`commands/system/safesearch-update.ts`](../../../commands/system/safesearch-update.ts) runs hourly at `:17` via cron. Queries local unbound instance for target A/AAAA IPs and writes atomically to `data/safesearch.lua` (addresses sorted; the file is replaced only when they change, so `file-check` stays quiet); since C1 a changed file also republishes `config.cdb`. Retains existing records if upstream resolution fails.
+- **Updater Daemon**: [`commands/system/safesearch-update.ts`](../../../commands/system/safesearch-update.ts) runs hourly at `:17` via cron. Queries local unbound instance for target A/AAAA IPs and writes the sorted addresses to the `safesearch` table through `writeStore` (roadmap 4d D2 — one `data.log` audit line, and `users.cdb`+`config.cdb` republish in the same bundle version); the table is rewritten only when the addresses change, so `data.log` stays quiet. Retains existing records if upstream resolution fails; a missing store fails `data store missing`.

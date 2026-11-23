@@ -44,6 +44,11 @@ export interface ProfileRow {
   user: string;
 }
 
+export interface SafesearchRow {
+  ips: string;
+  target: string;
+}
+
 export interface StoreRows {
   accounts: AccountRow[];
   debug: DebugRow[];
@@ -98,6 +103,10 @@ CREATE TABLE IF NOT EXISTS lists (
   last_ok TEXT NOT NULL,
   name_count INTEGER NOT NULL,
   last_error TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS safesearch (
+  target TEXT PRIMARY KEY,
+  ips TEXT NOT NULL
 );
 `;
 
@@ -789,4 +798,32 @@ export const setListStatus = (
   db.prepare(
     'UPDATE lists SET last_ok = ?, name_count = ?, last_error = ? WHERE url = ?',
   ).run(st.lastOk, st.nameCount, st.lastError, url);
+};
+
+const safesearchRowOf = (r: Record<string, unknown>): SafesearchRow => {
+  return { ips: txt(r.ips), target: txt(r.target) };
+};
+
+// safesearch table helpers (roadmap 4d D2): the resolved SafeSearch
+// addresses safesearch-update writes and configCdbEntries/getWhy read.
+// The ips column is the comma-joined sorted address list verbatim — the
+// same string the `safe/<target>` cdb value carries.
+export const listSafesearchRows = (db: DatabaseSync): SafesearchRow[] => {
+  return db
+    .prepare('SELECT target, ips FROM safesearch ORDER BY target')
+    .all()
+    .map(safesearchRowOf);
+};
+
+// Whole-table swap: the hourly refresh rewrites the resolved address
+// set in one transaction (the replaceListRows shape).
+export const replaceSafesearchRows = (
+  db: DatabaseSync,
+  rows: SafesearchRow[],
+): void => {
+  db.exec('DELETE FROM safesearch;');
+  const ins = db.prepare('INSERT INTO safesearch (target, ips) VALUES (?, ?)');
+  for (const row of rows) {
+    ins.run(row.target, row.ips);
+  }
 };

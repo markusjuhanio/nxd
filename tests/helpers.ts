@@ -39,6 +39,7 @@ import type {
   LimitRow,
   OwnDomainRow,
   ProfileRow,
+  SafesearchRow,
   StoreRows,
 } from '../core/store/db.ts';
 
@@ -52,6 +53,7 @@ import {
   listDebugRows,
   openStore,
   readStore,
+  replaceSafesearchRows,
   replaceStoreRows,
   STORE_SCHEMA,
 } from '../core/store/db.ts';
@@ -463,7 +465,6 @@ export interface CtxFiles {
   dnsdistDoh?: string;
   ovhDynhostEnv?: string;
   ratelimitStats?: string;
-  safesearchLua?: string;
   stats?: Record<string, string>; // yyyymmdd → file content
 }
 
@@ -519,7 +520,6 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     ratelimitStats: join(dir, 'ratelimit.stats'),
     rebootRequired: join(dir, 'reboot-required'),
     repoDir: join(dir, 'repo'),
-    safesearchLua: join(dir, 'safesearch.lua'),
     sbinDir: join(dir, 'sbin'),
     statsDir,
     threatsDir: join(dir, 'threats'),
@@ -540,7 +540,6 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
   write(paths.dnsdistDoh, files.dnsdistDoh);
   write(paths.ovhDynhostEnv, files.ovhDynhostEnv);
   write(paths.ratelimitStats, files.ratelimitStats);
-  write(paths.safesearchLua, files.safesearchLua);
   const ctx: ServerContext = { ...paths };
   if (nowMs !== undefined) {
     ctx.nowMs = nowMs;
@@ -712,7 +711,6 @@ export const makeBackupFixture = (root: string, rootfs: string): void => {
     mkdirSync(join(rootfs, d), { recursive: true });
   }
   for (const f of [
-    'opt/nxd/dns/data/safesearch.lua',
     'opt/nxd/dns/backup-recipient.txt',
     'etc/caddy/Caddyfile',
     'etc/dnsdist/dnsdist.conf',
@@ -789,7 +787,7 @@ export const seedBundle = (
     const db = openStore(ctx.dataDb);
     try {
       users ??= usersCdbEntries(db, whitelistRules(ctx)).entries;
-      config ??= configCdbEntries(ctx, db).entries;
+      config ??= configCdbEntries(db).entries;
     } finally {
       db.close();
     }
@@ -822,6 +820,20 @@ export const ownRows = (ctx: ServerContext, rows: OwnDomainRow[]): void => {
     for (const r of rows) {
       insertOwnDomainRow(db, r);
     }
+  } finally {
+    db.close();
+  }
+};
+
+// Inserts safesearch rows straight into the store — the safesearch-update
+// write path goes through writeStore, tests seed the table directly.
+export const seedSafesearchRows = (
+  ctx: ServerContext,
+  rows: SafesearchRow[],
+): void => {
+  const db = openStore(ctx.dataDb);
+  try {
+    replaceSafesearchRows(db, rows);
   } finally {
     db.close();
   }

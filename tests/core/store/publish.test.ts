@@ -3,7 +3,7 @@
 // bundle republish. Since C2-2 the generated .lua publish is gone; the
 // tests that covered it moved out with the machinery.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -14,12 +14,12 @@ import { NxdError } from '../../../core/runtime/errors.ts';
 import {
   loadStoreRows,
   openStore,
+  replaceSafesearchRows,
   setLimitRow,
 } from '../../../core/store/db.ts';
 import {
   bundleBuild,
   configCdbEntries,
-  publishConfigCdb,
   publishUsersConfigCdb,
   writeStore,
 } from '../../../core/store/publish.ts';
@@ -133,13 +133,12 @@ void test('writeStore maps a busy store to NxdError', async () => {
 });
 void test('configCdbEntries emits the four key families', () => {
   const { ctx } = fixtureCtx();
-  writeFileSync(
-    ctx.safesearchLua,
-    'return {\n  ["strict.bing.com"] = "204.79.197.220",\n}\n',
-  );
   const db = openStore(ctx.dataDb);
   try {
-    const { entries, keys } = configCdbEntries(ctx, db);
+    replaceSafesearchRows(db, [
+      { ips: '204.79.197.220', target: 'strict.bing.com' },
+    ]);
+    const { entries, keys } = configCdbEntries(db);
     const map = new Map(
       entries.map((e) => [
         Buffer.from(e.key).toString('utf8'),
@@ -149,7 +148,7 @@ void test('configCdbEntries emits the four key families', () => {
     assert.equal(keys, entries.length);
     // _ip limit → `ip`
     assert.equal(map.get('ip'), '50');
-    // the deployed safesearch.lua → `safe/<target>` with the ip list
+    // the safesearch table → `safe/<target>` with the ip list verbatim
     assert.equal(map.get('safe/strict.bing.com'), '204.79.197.220');
     // the debug expiry → `dbg/<user>`
     assert.equal(map.get('dbg/a1x_liisa'), '1893456000');
@@ -164,11 +163,11 @@ void test('configCdbEntries emits the four key families', () => {
   }
 });
 
-void test('configCdbEntries without safesearch.lua has no safe/ keys', () => {
+void test('configCdbEntries with an empty safesearch table has no safe/ keys', () => {
   const { ctx } = fixtureCtx();
   const db = openStore(ctx.dataDb);
   try {
-    const { entries } = configCdbEntries(ctx, db);
+    const { entries } = configCdbEntries(db);
     const names = entries.map((e) => Buffer.from(e.key).toString('utf8'));
     assert.ok(!names.some((k) => k.startsWith('safe/')));
   } finally {
@@ -211,26 +210,33 @@ void test('publishUsersConfigCdb lands users+config in one version', async () =>
   }
 });
 
-void test('publishConfigCdb refreshes config.cdb, siblings carry over', async () => {
+void test('publishUsersConfigCdb picks up new safesearch rows in one version', async () => {
   const { ctx } = fixtureCtx();
   const db = openStore(ctx.dataDb);
   try {
     await publishUsersConfigCdb(ctx, db);
-    // safesearch.lua arriving later → a new version holding the key,
+    // safesearch rows arriving later → a new version holding the key,
     // users.cdb carried over by hard link
-    writeFileSync(
-      ctx.safesearchLua,
-      'return {\n  ["strict.bing.com"] = "204.79.197.220",\n}\n',
-    );
-    const r = await publishConfigCdb(ctx, db);
+    replaceSafesearchRows(db, [
+      { ips: '204.79.197.220', target: 'strict.bing.com' },
+    ]);
+    const r = await publishUsersConfigCdb(ctx, db);
     assert.equal(r.status, 'published');
     assert.equal(r.version, 2);
-    assert.equal(r.keys, 4);
+    assert.equal(r.config, 4);
   } finally {
     db.close();
   }
   assert.ok(existsSync(join(ctx.bundleDir, 'current', 'users.cdb')));
   assert.ok(existsSync(join(ctx.bundleDir, 'current', 'config.cdb')));
+  // the safe/ key landed in the new config.cdb
+  const cdb = openCdb(
+    readFileSync(join(ctx.bundleDir, 'current', 'config.cdb')),
+  );
+  assert.equal(
+    cdbLookup(cdb, Buffer.from('safe/strict.bing.com'))?.toString('utf8'),
+    '204.79.197.220',
+  );
 });
 
 void test('bundleBuild returns the three member summaries', async () => {

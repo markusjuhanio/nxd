@@ -178,7 +178,7 @@ setServerPolicy(firstAvailable)                 -- kaikki kyselyt alimmanumerois
 
 **Vararesolveri (DNS4EU).** dnsdist ohjaa kaikki kyselyt unboundille niin kauan kuin se vastaa; kun unboundin terveystarkistukset merkitsevät sen alas (DNS4EU:ta kysytään 10 sekunnin välein), kyselyt menevät sen sijaan DNS4EU:lle (`86.54.11.1`, vain kun unbound on alhaalla). dnsdistin suodatus, rajat ja SafeSearch tehdään ennen välitystä, joten estot toimivat myös vararesolverin aikana. Varalla ollessa paikalliset nimet (`mini`, `*.lan`, PTR) eivät ratkea, DNSSEC-tarkistus on DNS4EU:n ja kyselyt ovat näkyvissä DNS4EU:n operaattorille. `check` näyttää `Resolver`-rivin ja varoittaa `fallback`-merkillä, kun vararesolveri on käytössä, ja `fallback-down`-merkillä, jos vararesolveri itse ei vastaa.
 
-- **Tiedostot ajon aikana:** dnsdist lukee kolmea `newCDBKVStore`-tiedostoa: `/var/lib/nxd/bundle/current/blocklist.cdb`, `users.cdb` ja `config.cdb` (päivitys version vaihtuessa, ei tiedoston ajankohdan perusteella). `.lua`-data-tiedostoja se ei enää lue — C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n kokonaan; vain `safesearch.lua` jää cronin generoimaksi. Profiilien ja rajojen muutokset toimivat ilman uudelleenkäynnistystä paketin kautta. IP-rajan muutos ja varmenteen vaihto käynnistävät dnsdistin uudelleen.
+- **Tiedostot ajon aikana:** dnsdist lukee kolmea `newCDBKVStore`-tiedostoa: `/var/lib/nxd/bundle/current/blocklist.cdb`, `users.cdb` ja `config.cdb` (päivitys version vaihtuessa, ei tiedoston ajankohdan perusteella). `.lua`-data-tiedostoja se ei enää lue — C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n kokonaan, ja `safesearch.lua` poistui 4d D2:ssa, kun osoitteet siirtyivät tietokannan `safesearch`-tauluun. Profiilien ja rajojen muutokset toimivat ilman uudelleenkäynnistystä paketin kautta. IP-rajan muutos ja varmenteen vaihto käynnistävät dnsdistin uudelleen.
 
 - **DoT-varmenne:** dnsdist lukee kopion (`/etc/dnsdist/tls/`) vain käynnistyessä — wildcard-varmenne palvelee DoT:n :8853 TLS-päätöstä (DoH:n polulla varmenne ei ole käytössä). `sync-dnsdist-cert` kopioi Caddyn uusimman varmenteen ja käynnistää dnsdistin uudelleen (cron sunnuntaisin).
 
@@ -340,7 +340,7 @@ Kids-profiilissa dnsdist vastaa hakukoneiden nimiin suoraan niiden SafeSearch-pa
 | duckduckgo.com | safe.duckduckgo.com |
 | YouTube (www, m, youtubei-API, nocookie) | restrict.youtube.com |
 
-`safesearch-update.ts` hakee osoitteet (A ja AAAA) unboundilta tunnin välein tiedostoon `data/safesearch.lua` ja julkaisee muutoksen `config.cdb`:ssä. Jos jokin haku epäonnistuu, vanha tiedosto jää voimaan. Osoitteet järjestetään, ja tiedosto vaihdetaan vain, kun ne muuttuvat, joten tiedostovalvonta (`file-check`) ei hälytä joka tunti pelkästä järjestyksen vaihtumisesta. IP-vastaus valittiin CNAME-vastauksen sijaan, koska osa asiakkaista ei seuraa pelkkää CNAME:a. HTTPS-tietueet (tyyppi 65) menevät läpi muuttamattomina, mutta niissä ei ole IP-vihjeitä, joten ne eivät ohita SafeSearchia.
+`safesearch-update.ts` hakee osoitteet (A ja AAAA) unboundilta tunnin välein tietokannan `safesearch`-tauluun ja julkaisee muutoksen `config.cdb`:ssä samassa pakettiversiossa. Jos jokin haku epäonnistuu, vanhat osoitteet jäävät voimaan. Osoitteet järjestetään, ja taulu kirjoitetaan vain, kun ne muuttuvat, joten joka tunti ei synny turhaa lokiriviä. IP-vastaus valittiin CNAME-vastauksen sijaan, koska osa asiakkaista ei seuraa pelkkää CNAME:a. HTTPS-tietueet (tyyppi 65) menevät läpi muuttamattomina, mutta niissä ei ole IP-vihjeitä, joten ne eivät ohita SafeSearchia.
 
 **DNS-suodatuksen rajat:** DNS ei pysäytä sovellusta, joka käyttää kiinteitä IP-osoitteita, omaa salattua DNS:ää tai tuntematonta VPN:ää, eikä se suodata sisältöä sovelluksen sisällä. Lapsilla tarvitaan lisäksi laitteen oma lapsilukko (iOS Screen Time, Android Family Link).
 
@@ -446,7 +446,7 @@ Palvelu on rakennettu niin, ettei yksi pettävä kohta avaa kaikkea.
 
 ### Tiedostovalvonta ja ylläpitolokit
 
-`file-check` (tunneittain) vertaa valvottujen kansioiden tiedostojen tarkistussummia tallennettuun vertailukohtaan — `data/safesearch.lua` on ainoa valvottu generoitu data-tiedosto (C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n). Muutos kirjataan tiedostoon `files.log`, ja `check` näyttää `CHECK files`, kunnes muutos hyväksytään komennolla `file-check accept`. Samaan aikaan `rsyslog` kirjoittaa SSH-, sudo- ja kirjautumistapahtumat suoraan tiedostoon `auth.log`. Kolmas loki, `data.log`, kirjaa jokaisen SQLite-tietokantaan tehdyn data-muutoksen yhdeksi riviksi: aika, tekijä (sudo-käyttäjä) ja mitä tehtiin — esimerkiksi `rate-limit @a1x 200`, `add-account a1x` tai `own-domain allow profile a1x_liisa/default example.com`. Yhdessä ne kertovat, mikä muuttui (`files.log`, `data.log`) ja kuka sen teki (sudo-rivit `auth.log`issa, tekijä `data.log`issa).
+`file-check` (tunneittain) vertaa valvottujen kansioiden tiedostojen tarkistussummia tallennettuun vertailukohtaan — generoituja data-tiedostoja ei enää ole valvotussa joukossa (C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n; `safesearch.lua` poistui 4d D2:ssa). Muutos kirjataan tiedostoon `files.log`, ja `check` näyttää `CHECK files`, kunnes muutos hyväksytään komennolla `file-check accept`. Samaan aikaan `rsyslog` kirjoittaa SSH-, sudo- ja kirjautumistapahtumat suoraan tiedostoon `auth.log`. Kolmas loki, `data.log`, kirjaa jokaisen SQLite-tietokantaan tehdyn data-muutoksen yhdeksi riviksi: aika, tekijä (sudo-käyttäjä) ja mitä tehtiin — esimerkiksi `rate-limit @a1x 200`, `add-account a1x` tai `own-domain allow profile a1x_liisa/default example.com`. Yhdessä ne kertovat, mikä muuttui (`files.log`, `data.log`) ja kuka sen teki (sudo-rivit `auth.log`issa, tekijä `data.log`issa).
 
 Lokit ovat kansiossa `/var/lib/admin-audit/` (vain root), kiertyvät päivittäin ja säilyvät palvelimella 23 vrk ja varmuuskopioissa 7 vrk lisää (yhteensä noin 30 vrk). Koska ne kulkevat varmuuskopioiden mukana pois koneelta, murtautuja ei voi poistaa kaikkia jälkiä. Sudo kirjaa koko komentorivin, joten salasanoja tai tokeneita ei anneta komentojen argumentteina.
 
@@ -462,7 +462,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) s�
 | järjestelmä- ja palomuuriloki | journald (muistissa) | nykyinen käynnistys, enintään 1 vrk | `journald.conf.d/size.conf` |
 | ylläpitolokit | `/var/lib/admin-audit/` | 23 vrk + 7 vrk kopioissa | logrotate, rotate 22 |
 | varmuuskopiot | USB-levy `/mnt/backup` | 7 vrk | `backup` |
-| accountit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit | tietokanta `/var/lib/nxd/data.sqlite` | pysyvä |  |
+| accountit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit, SafeSearch-osoitteet | tietokanta `/var/lib/nxd/data.sqlite` | pysyvä |  |
 | rajaylitysten laskurit ja DoH-määrät | `/run/dnsdist/` | laskurit uudelleenkäynnistykseen; `doh`-tiedosto typistetään viimeisiin 1440 minuuttiin | muistissa |
 | kyselyjen päiväsummat profiileittain (vain numerot) | `/var/lib/nxd-stats/` | 90 vrk | `trim-stats` päivittäin 00:20 |
 | koko palvelun päiväsumma `_all` (anonyymi) | `/var/lib/nxd-stats/` | pysyvä (julkisen sivun "Kaikki") | – |
@@ -559,7 +559,7 @@ Tiedosto `server/links` listaa komentolinkit (`/usr/local/bin/<komento>|<kohde>`
 
 ### Mitä repossa ei ole
 
-Salaisuudet ja palvelimella syntyvä data pidetään repon ulkopuolella (`.gitignore`): `data/` (`safesearch.lua`, profiilien uuid-tilat), OVH:n tunnukset (`ovh*.env`), TLS-avaimet, WireGuard-avaimet, generoitu julkinen sivu ja tietokanta `/var/lib/nxd/data.sqlite`. Ne kuuluvat varmuuskopioon, ei gitiin.
+Salaisuudet ja palvelimella syntyvä data pidetään repon ulkopuolella (`.gitignore`): `data/` (profiilien uuid-tilat), OVH:n tunnukset (`ovh*.env`), TLS-avaimet, WireGuard-avaimet, generoitu julkinen sivu ja tietokanta `/var/lib/nxd/data.sqlite`. Ne kuuluvat varmuuskopioon, ei gitiin.
 
 ### Työnkulku
 
@@ -649,7 +649,6 @@ Asetukset ja data (`/opt/nxd/dns/`):
 |---|---|
 | `config.env` | `DOMAIN` |
 | `public/public-page.template.html` | julkisen sivun pohja |
-| `data/safesearch.lua` | SafeSearch-IP:t (root 644) |
 | `data/profiles/` | iOS-profiilien UUIDt |
 | `backup-recipient.txt` | age-julkinen avain |
 | `deploy.ts` | deploy-komennon lähde (`/usr/local/bin/deploy` osoittaa tähän) |

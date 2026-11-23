@@ -17,6 +17,7 @@ import {
   makeRunner,
   ownRows,
   seedBundle,
+  seedSafesearchRows,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
@@ -120,13 +121,14 @@ void test('why blocked answer with own deny + lists', async () => {
 });
 
 void test('why kids SafeSearch answer', async () => {
-  const { ctx } = fixtureCtx({
-    // the canonical render — config.cdb's strict parser reads it back
-    safesearchLua:
-      'return {\n' +
-      '  ["forcesafesearch.google.com"] = "146.75.32.157,216.58.214.174",\n' +
-      '}\n',
-  });
+  const { ctx } = fixtureCtx();
+  // the stored addresses the kids check matches the live answer against
+  seedSafesearchRows(ctx, [
+    {
+      ips: '146.75.32.157,216.58.214.174',
+      target: 'forcesafesearch.google.com',
+    },
+  ]);
   seedBundle(ctx);
   ctx.runner = makeRunner({
     [bin.dig]: digHandler({ 'www.google.com A': '146.75.32.157\n' }),

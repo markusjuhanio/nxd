@@ -15,7 +15,7 @@ export const main = async (
 ): Promise<number> => {
   return runJob(ctx, 'safesearch-update', async () => {
     const r = await safesearchUpdate(ctx);
-    io.out.write(r.changed ? `wrote ${ctx.safesearchLua}\n` : 'no change\n');
+    io.out.write(r.changed ? 'updated\n' : 'no change\n');
     return 0;
   });
 };

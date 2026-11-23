@@ -23,8 +23,8 @@ void test('first build publishes v1; a repeat is unchanged', async () => {
   assert.equal(await runMain(main, ctx, [], io), 0);
   // stage C1: users.cdb is 4 profiles × 2 keys (sni + u/ alias — the
   // path key is gone since roadmap 4f); config.cdb is `ip` +
-  // `dbg/a1x_liisa` + `statkeys` (no safesearch.lua in the fixture →
-  // no `safe/` keys)
+  // `dbg/a1x_liisa` + `statkeys` (the fixture's safesearch table is
+  // empty → no `safe/` keys)
   assert.equal(
     stdoutText(out),
     'blocklist.cdb: 0 names (0 files, 0 missing, 0 skipped)\n' +

@@ -85,9 +85,9 @@ void test('checkFiles typed result', async () => {
 });
 
 void test('snapshot watches every file under the roots', async () => {
-  // C2-2: the store-generated .lua files are gone — nothing is
-  // excluded from the -type f watch set anymore; safesearch.lua
-  // (cron-generated, not store-generated) stays watched like any file
+  // C2-2 + roadmap 4d D2: the generated .lua data files are all gone —
+  // nothing is excluded from the -type f watch set anymore; every file
+  // under the roots is watched like any other
   const { ctx, dir } = makeCtx({}, FIXTURE_NOW);
   ctx.fileCheckPaths = [dir];
   writeFileSync(join(dir, 'watched.txt'), 'keep\n');

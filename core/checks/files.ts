@@ -33,8 +33,6 @@ interface Snapshot {
 // forward (live in bash, buffered here).
 const snapshot = async (ctx: ServerContext): Promise<Snapshot> => {
   const paths = ctx.fileCheckPaths;
-  // safesearch.lua is cron-generated, not store-generated — it stays
-  // watched (the store-generated .lua files left with C2-2).
   const files = await pipe(
     [
       [bin.find, ...paths, '-xdev', '-type', 'f', '-print0'],

@@ -66,7 +66,6 @@ export interface ServerContext {
   rebootRequired: string;
   repoDir: string;
   runner?: Runner; // test hook: fake child_process for exec.run/pipe/stream
-  safesearchLua: string;
   sbinDir: string;
   sleep?: (ms: number) => Promise<void>;
   statsDir: string;
@@ -137,7 +136,6 @@ export const serverContext: ServerContext = {
   ratelimitStats: '/run/dnsdist/ratelimit.stats',
   rebootRequired: '/var/run/reboot-required',
   repoDir: '/opt/nxd/repo',
-  safesearchLua: '/opt/nxd/dns/data/safesearch.lua',
   sbinDir: '/usr/local/sbin',
   statsDir: '/var/lib/nxd-stats',
   threatsDir: '/var/lib/nxd-threats',

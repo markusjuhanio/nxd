@@ -36,6 +36,7 @@ const STORE_TABLES = [
   'lists',
   'own_domains',
   'profiles',
+  'safesearch',
   'users',
 ];
 
@@ -162,14 +163,6 @@ export const checkRestoreTree = async (
     'opt/nxd/dns/data/',
     'opt/nxd/dns/data',
     '04-operations-and-deploy.md:149-153',
-  );
-  // C2-2 — the generated users/limits/debug .lua files are gone; the
-  // retained generated file is safesearch.lua (the store snapshot above
-  // covers the profile state)
-  needFile(
-    'opt/nxd/dns/data/safesearch.lua',
-    'opt/nxd/dns/data/safesearch.lua',
-    'core/store/publish.ts',
   );
   // roadmap 2b1 — backup's consistent snapshot of the store; a
   // backup predating it simply lacks the file → INFO, not FAIL

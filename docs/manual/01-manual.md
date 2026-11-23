@@ -79,7 +79,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 
 - `/etc/dnsdist/dnsdist.conf` (muutos vaatii uudelleenkäynnistyksen; deploy tekee sen).
 - `/var/lib/nxd/bundle/current/` (luetaan automaattisesti version vaihtuessa).
-- `data/safesearch.lua` on ainoa jäljellä oleva generoitu data-tiedosto — sen sisältö päätyy `config.cdb`:hen paketin rakenteen kautta; C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n.
+- SafeSearch-osoitteet ovat tietokannan `safesearch`-taulussa ja päätyvät `config.cdb`:hen paketin rakenteen kautta — generoituja `.lua`-data-tiedostoja ei enää ole (C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n; `safesearch.lua` poistui 4d D2:ssa).
 - IP-rajan muutos (`rate-limit ip`) vaatii edelleen uudelleenkäynnistyksen (arvo luetaan `config.cdb`:stä käynnistyksessä).
 
 **Lokit:** `/run/dnsdist/ratelimit.stats` (rajan takia hylättyjen kyselyjen laskurit), `/run/dnsdist/upstream` (resolverien tilat `unbound=up|down` / `dns4eu=up|down` — `check` näyttää niistä `Resolver`-rivin ja `fallback`/`fallback-down`-varoitukset), `/run/dnsdist/doh` (DoH-kyselymäärät minuuteittain — `check` näyttää niistä `DoH`-rivin), kernel-loki `[DNSDIST-OUT]`/`[CADDY-OUT]` (estetyt yhteysyritykset ulos).
@@ -232,7 +232,7 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 
 ### file-check
 
-- `file-check` vertaa valvottujen tiedostojen tarkistussummia (sha256) hyväksyttyyn tilaan (`/var/lib/admin-audit/files.base`) ja näyttää lisätyt, muuttuneet ja poistetut tiedostot. Muutokset kirjataan tiedostoon `files.log`. `data/safesearch.lua` on ainoa valvottu generoitu data-tiedosto — C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n ja niiden `lua-drift`-varmennuksen.
+- `file-check` vertaa valvottujen tiedostojen tarkistussummia (sha256) hyväksyttyyn tilaan (`/var/lib/admin-audit/files.base`) ja näyttää lisätyt, muuttuneet ja poistetut tiedostot. Muutokset kirjataan tiedostoon `files.log`. Generoituja data-tiedostoja ei enää ole valvotussa joukossa — C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n ja niiden `lua-drift`-varmennuksen, ja `safesearch.lua` poistui 4d D2:ssa.
 - `file-check accept` hyväksyy nykytilan. Aja se vasta, kun olet katsonut muutokset. Työnkulku: `deploy` → `file-check` → `file-check accept` → `check`.
 
 ### collect-evidence.mts
@@ -256,7 +256,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 
 - dnsdist lukee datan versioidusta paketista `/var/lib/nxd/bundle/current/`: `blocklist.cdb` (estolistat), `users.cdb` (profiilit, omat säännöt, rajat, debug-ajat) ja `config.cdb` (IP-raja `ip`, SafeSearch-osoitteet `safe/`, debug-ajanavaimet `dbg/`, tilastotunnisteet `statkeys`).
 - Kun versio vaihtuu (`current`-linkki osoittaa uuteen `v<n>`-kansioon), dnsdist lataa kaikki kolme tiedostoa uudelleen noin sekunnin sisällä ja kirjoittaa ladatun version tiedostoon `/run/dnsdist/bundle.version`. `check` näyttää `Bundle`-rivin ja varoittaa (`bundle`), jos ladattu ja levyllä oleva versio eroavat tai merkki puuttuu.
-- `.lua`-data-tiedostoista jäi vain `safesearch.lua` (cron generoi; sen sisältö päätyy `config.cdb`:hen) — C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n.
+- Generoituja `.lua`-data-tiedostoja ei enää ole — C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n, ja `safesearch.lua` korvautui tietokannan `safesearch`-taululla 4d D2:ssa (sen sisältö päätyy edelleen `config.cdb`:hen).
 - `dnsdist.conf` vaatii uudelleenkäynnistyksen, siksi manifestissa on `restart:dnsdist`. Caddy osaa ladata asetukset lennossa (`reload:caddy`).
 
 ### ovh-dyn.ts (DynHost)
@@ -268,7 +268,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 ### SafeSearch-päivitys
 
 - `safesearch-update.ts` hakee unboundilta SafeSearch-palvelimien osoitteet (Google, Bing, DuckDuckGo, YouTube).
-- Ajetaan tunnin välein (minuutilla 17) ja kirjoittaa tiedoston `data/safesearch.lua`; muuttunut tiedosto julkaisee samalla uuden `config.cdb`-version (`safe/`-avaimet), joka saapuu dnsdistiin paketin kautta.
+- Ajetaan tunnin välein (minuutilla 17) ja kirjoittaa osoitteet tietokannan `safesearch`-tauluun; muutos julkaisee samalla uuden `config.cdb`-version (`safe/`-avaimet) samassa pakettiversiossa, joka saapuu dnsdistiin paketin kautta.
 
 ### Omat domainit (salli ja estä)
 
@@ -294,8 +294,8 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 ## 7. Tärkeimmät polut
 
 - Skriptit ja asetukset: `/opt/nxd/dns/`
-- Data (`safesearch.lua`, käyttäjäprofiilien uuid-tilat): `/opt/nxd/dns/data/`
-- Tietokanta (tilit, käyttäjät, profiilit, rajat, debug-ajat, omat domainit, estolistat): `/var/lib/nxd/data.sqlite`
+- Data (käyttäjäprofiilien uuid-tilat): `/opt/nxd/dns/data/`
+- Tietokanta (tilit, käyttäjät, profiilit, rajat, debug-ajat, omat domainit, estolistat, SafeSearch-osoitteet): `/var/lib/nxd/data.sqlite`
 - Ladatut estolistat: `/var/lib/nxd/lists/`
 - Deployn tila: `/var/lib/nxd-deploy/`
 - Ylläpitäjän loki: `/var/lib/admin-audit/`

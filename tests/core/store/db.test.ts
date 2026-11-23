@@ -30,11 +30,13 @@ import {
   listListRows,
   listOwnDomainRows,
   listProfileRows,
+  listSafesearchRows,
   listUserRows,
   loadStoreRows,
   openStore,
   readStore,
   replaceListRows,
+  replaceSafesearchRows,
   replaceStoreRows,
   setAccountQuotaRow,
   setListStatus,
@@ -69,6 +71,7 @@ void test('openStore creates schema, WAL and 600 files under a traverse-only dir
       'lists',
       'own_domains',
       'profiles',
+      'safesearch',
       'users',
     ]);
     const journal = db.prepare('PRAGMA journal_mode').get();
@@ -238,6 +241,7 @@ void test('snapshotStore copies a consistent readOnly-openable snapshot', async 
       'lists',
       'own_domains',
       'profiles',
+      'safesearch',
       'users',
     ]);
     const rows = loadStoreRows(db);
@@ -750,8 +754,44 @@ void test('openStore migrates a legacy store: profiles.ecs/.path drop, rows stay
       'lists',
       'own_domains',
       'profiles',
+      'safesearch',
       'users',
     ]);
+  } finally {
+    db.close();
+  }
+});
+
+void test('safesearch helpers: whole-table swap, ORDER BY target', () => {
+  const db = openStore(':memory:');
+  try {
+    // an empty table lists as []
+    assert.deepEqual(listSafesearchRows(db), []);
+    replaceSafesearchRows(db, [
+      { ips: '192.0.2.2', target: 'strict.bing.com' },
+      {
+        ips: '192.0.2.9,2001:db8::1,2001:db8::9',
+        target: 'forcesafesearch.google.com',
+      },
+    ]);
+    // SELECT … ORDER BY target — not insertion order
+    assert.deepEqual(listSafesearchRows(db), [
+      {
+        ips: '192.0.2.9,2001:db8::1,2001:db8::9',
+        target: 'forcesafesearch.google.com',
+      },
+      { ips: '192.0.2.2', target: 'strict.bing.com' },
+    ]);
+    // a second replace swaps the whole table (the replaceListRows shape)
+    replaceSafesearchRows(db, [
+      { ips: '192.0.2.20,2001:db8::20', target: 'restrict.youtube.com' },
+    ]);
+    assert.deepEqual(listSafesearchRows(db), [
+      { ips: '192.0.2.20,2001:db8::20', target: 'restrict.youtube.com' },
+    ]);
+    // replace with [] clears the table
+    replaceSafesearchRows(db, []);
+    assert.deepEqual(listSafesearchRows(db), []);
   } finally {
     db.close();
   }

@@ -66,7 +66,7 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 
 1. Asenna Go ja xcaddy ja aja `update-caddy`.
 
-1. dnsdist: `override.conf` (`User=_dnsdist`), ryhmä `_dnsdist` ja oikeudet (`/var/lib/nxd/bundle` luettavissa `_dnsdist`-käyttäjälle; `data`-kansio 750 — generoidut `.lua`-tiedostot poistuivat C2-2:ssa, vain `safesearch.lua` jää), sitten `sync-dnsdist-cert` ja `sudo bundle-build` paketin rakentamiseksi.
+1. dnsdist: `override.conf` (`User=_dnsdist`), ryhmä `_dnsdist` ja oikeudet (`/var/lib/nxd/bundle` luettavissa `_dnsdist`-käyttäjälle; `data`-kansio 750 — generoidut `.lua`-tiedostot on poistettu (`safesearch.lua` viimeisenä 4d D2:ssa)), sitten `sync-dnsdist-cert` ja `sudo bundle-build` paketin rakentamiseksi.
 
 1. Tarkista palomuurisäännöt (`/etc/ufw/before.rules`), sallitut portit (`sudo ufw status`: 80/tcp, 443/tcp, 443/udp, 853/tcp, 51820/udp; puuttuvat `sudo ufw allow <portti>/<tcp|udp>`), ajastukset (/etc/cron.d/nxd) ja `resolv.conf` (127.0.0.1).
 

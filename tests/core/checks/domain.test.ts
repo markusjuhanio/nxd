@@ -21,6 +21,7 @@ import {
   makeRunner,
   ownRows,
   seedBundle,
+  seedSafesearchRows,
 } from '../../helpers.ts';
 
 const ADS = categoryMask(['ads']);
@@ -122,11 +123,11 @@ void test('getWhy — allowed name', async () => {
 });
 
 void test('getWhy — kids SafeSearch answer', async () => {
-  const { ctx } = fixtureCtx({
-    // the canonical render — config.cdb's strict parser reads it back
-    safesearchLua:
-      'return {\n  ["forcesafesearch.google.com"] = "146.75.32.157",\n}\n',
-  });
+  const { ctx } = fixtureCtx();
+  // the stored addresses the kids check matches the live answer against
+  seedSafesearchRows(ctx, [
+    { ips: '146.75.32.157', target: 'forcesafesearch.google.com' },
+  ]);
   seedBundle(ctx);
   digOnly(ctx, { 'www.google.com A': '146.75.32.157\n' });
   const d = await getWhy(ctx, {

@@ -1,18 +1,15 @@
-// Tests for core/dnsdist/safesearch.ts — SAFE_TARGETS, the IPRE filter +
-// sort -u resolution, the safesearch.lua render and (stage C1) the
-// strict read-back parser feeding config.cdb's safe/<target> keys,
-// ported from safesearch-update.sh:7-22.
+// Tests for core/dnsdist/safesearch.ts — SAFE_TARGETS and the IPRE
+// filter + sort -u resolution, ported from safesearch-update.sh:7-22.
+// The render/parse pair is gone since roadmap 4d D2 — the resolved
+// addresses live in the store's safesearch table.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  parseSafeSearchLua,
-  renderSafeSearchLua,
   resolveSafeSearchIps,
   SAFE_TARGETS,
 } from '../../../core/dnsdist/safesearch.ts';
 import { bin } from '../../../core/runtime/bin.ts';
-import { NxdError } from '../../../core/runtime/errors.ts';
 import { digHandler, FakeChild, makeCtx, makeRunner } from '../../helpers.ts';
 
 void test('SAFE_TARGETS file order', () => {
@@ -25,20 +22,6 @@ void test('SAFE_TARGETS file order', () => {
       'safe.duckduckgo.com',
       'restrict.youtube.com',
     ],
-  );
-});
-
-void test('renderSafeSearchLua bytes', () => {
-  // safesearch-update.sh:10,20,22 — `return {` + `  ["t"] = "ips",` + `}`
-  assert.equal(
-    renderSafeSearchLua([
-      ['forcesafesearch.google.com', ['192.0.2.1', '2001:db8::1']],
-      ['strict.bing.com', ['192.0.2.2']],
-    ]),
-    'return {\n' +
-      '  ["forcesafesearch.google.com"] = "192.0.2.1,2001:db8::1",\n' +
-      '  ["strict.bing.com"] = "192.0.2.2",\n' +
-      '}\n',
   );
 });
 
@@ -102,28 +85,4 @@ void test('resolveSafeSearchIps spawn error → empty', async () => {
   // a rejected run (spawn error) contributes no lines, like bash's masked
   // "command not found" inside the pipeline
   assert.deepEqual(await resolveSafeSearchIps(ctx, 'x'), []);
-});
-
-void test('parseSafeSearchLua round-trips the renderer', () => {
-  const entries: [string, string[]][] = [
-    ['forcesafesearch.google.com', ['192.0.2.1', '2001:db8::1']],
-    ['strict.bing.com', ['192.0.2.2']],
-    ['restrict.youtube.com', []], // an empty address string parses to []
-  ];
-  assert.deepEqual(parseSafeSearchLua(renderSafeSearchLua(entries)), entries);
-  // no file → no entries (configCdbEntries' readIfExists null)
-  assert.deepEqual(parseSafeSearchLua(null), []);
-});
-
-void test('parseSafeSearchLua rejects a drifted file', () => {
-  const malformed = [
-    'garbage\n', // no 'return {' opener
-    'return {\n  ["x"] = "1.2.3.4",\n', // no '}' closer
-    'return {\n  ["x"] = "1.2.3.4" ,\n}\n', // non-canonical spacing
-    'return {\n  ["x"]="1.2.3.4",\n}\n', // missing spaces
-    'return {\n  ["x"] = "1.2.3.4",\n}\ntrailing\n', // junk after '}'
-  ];
-  for (const text of malformed) {
-    assert.throws(() => parseSafeSearchLua(text), NxdError);
-  }
 });
