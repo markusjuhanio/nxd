@@ -5,7 +5,7 @@
 - Changes: `server/dnsdist/dnsdist.conf` adds `trustForwardedForHeader=true` to `addDOHLocal` + comments on why the trust is safe (loopback listener, Caddy discards client-sent `X-Forwarded-*` and sets the real client IP); `server/caddy/Caddyfile` comment on the same coupling; KI-01/02/03 + conventions (threat model, Repo checklist) and owner manuals `01`/`02`/`06` updated to say the DoH IP bucket uses the forwarded client IP.
 - Local checks: `npm run check` pass (594 tests). dnsdist syntax gate is `dnsdist --check-config` in `deploy` on `mini`.
 - Review: verify-changes, 2 rounds — round 1: 1 low (stale `docs/manual/06-technologies.md` sentence, fixed); round 2: no findings (`.agents/reports/verification-findings.md`). Gate marked.
-- Status: implemented — commit pending owner approval, then after-push server test on `mini`.
+- Status: committed 6bcae45 `rate-limit doh clients by real ip` — server tests passed on `mini` (`deploy` applied it, `file-check accept` saved the baseline, `check` all OK incl. DoH).
 
 ## [2026-11-23 22:39] [nxd] [main] 4e S1 deploy fixes
 
