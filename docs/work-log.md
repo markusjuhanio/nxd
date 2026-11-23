@@ -15,22 +15,22 @@
 
 **Evidence**:
 - Verified: `npm run check` green in-repo; review report `.agents/reports/verification-findings.md` (round 3 "no findings").
-- Unverified: server behavior — owner test steps 1–3 (deploy → `file-check accept` → `check`) pending after push.
+- Verified (owner, mini): `deploy` → `deployed 72fef74`; `file-check accept` → `baseline saved: 307 entries`; `check` → `Listening · OK`, `Files · OK`, `Services OK (3/3)` — plan steps 1–3 passed.
 
 **Current Status / TODOs**:
 - [x] implement + `npm run check` green
 - [x] change review — findings fixed through round 3 (clean)
-- [ ] commit + push
-- [ ] owner: deploy → `file-check accept` → `check` on mini (plan steps 1–3, after push)
+- [x] commit `72fef74` + push
+- [x] owner: deploy → `file-check accept` → `check` on mini (plan steps 1–3 passed)
 
 **Files Modified**: 17 files — `core/checks/{check,details,files,ports,probes,since,why}.ts`, `core/dnsdist/{ratelimit,stats}.ts`, `core/system/{live,sync-dnsdist-cert}.ts`, `commands/checks/{check-all,check-details,why}.ts`, `tests/core/checks/why.test.ts`, `docs/ki/{conventions.md,core/01-shared-core.md}`, `docs/work-log.md`
 
-**Git Context**: none yet
+**Git Context**: `72fef74` share collectors across check, details, live and why
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (72fef74)
+**Deployed**: Yes (72fef74 — owner `deploy` output)
+**Status**: Done
 
 
 ## [2026-11-23 10:02] [nxd] [main] nxd-whitelist + fi-* → nxd-* rename
