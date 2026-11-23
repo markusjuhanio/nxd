@@ -40,7 +40,7 @@ Kysely hylätään mahdollisimman aikaisin: Caddy katkaisee kaiken muun web-liik
 
 1. **DNS ja reititin.** `dns.nxd.fi` osoittaa kodin julkiseen IP:hen (OVH DynHost). Reititin ohjaa portit miniin, ja ufw rajoittaa yhteyksien määrää per IP.
 
-1. **Caddy (DoT, web ja DoH).** DoH saapuu yhtä reittiä: profiiliasiakkailta portittomalla osoitteella `https://<nimi>/dns-query` porttiin 443, jossa Caddy purkaa TLS:n ja välittää `/dns-query`-pyynnöt dnsdistille poolatulla h2c:llä `127.0.0.1:8053`:een — asiakkaan SNI välittyy pyyntökohtaisena `x-nxd-sni`-otsakkeena, joten tunniste ei muutu ja yksi poolattu yhteys palvelee kaikkia asiakkaita. DoT: Caddy ei pura salausta, vaan katsoo kättelyn SNI-nimen ja välittää yhteyden salattuna dnsdistille, jos nimi on muotoa `*.dns.nxd.fi`. DoT-yhteyden alkuun lisätään asiakkaan oikea IP (PROXY v2); DoH:ssä sitä ei ole — IP on `127.0.0.1`:stä. Muu web-liikenne: julkinen sivu ja profiilien lataukset; kaikki muu katkaistaan vastaamatta.
+1. **Caddy (DoT, web ja DoH).** DoH saapuu yhtä reittiä: profiiliasiakkailta portittomalla osoitteella `https://<nimi>/dns-query` porttiin 443, jossa Caddy purkaa TLS:n ja välittää `/dns-query`-pyynnöt dnsdistille poolatulla h2c:llä `127.0.0.1:8053`:een — asiakkaan SNI välittyy pyyntökohtaisena `x-nxd-sni`-otsakkeena, joten tunniste ei muutu ja yksi poolattu yhteys palvelee kaikkia asiakkaita. DoT: Caddy ei pura salausta, vaan katsoo kättelyn SNI-nimen ja välittää yhteyden salattuna dnsdistille, jos nimi on muotoa `*.dns.nxd.fi`. DoT-yhteyden alkuun lisätään asiakkaan oikea IP (PROXY v2); DoH:ssa asiakkaan IP saapuu `X-Forwarded-For`-otsakkeessa, johon dnsdist luottaa (`trustForwardedForHeader`). Muu web-liikenne: julkinen sivu ja profiilien lataukset; kaikki muu katkaistaan vastaamatta.
 
 1. **dnsdist** (DoT:ssä purkaa ensin TLS:n; DoH:ssa tunniste on `x-nxd-sni`-otsake) käy säännöt läpi järjestyksessä: IP-raja → profiilin tunnistus `x-nxd-sni`-otsakkeesta (DoH) tai SNI:stä (DoT) tai lähdeosoitteesta (BINDS) → suodatuspäätös CDB-paketista (omat sallinnat > omat estot > estoluokat) → kids-profiilille SafeSearch → käyttäjä- ja account-raja. Tuntematon profiili ja rajan ylitys saavat vastauksen REFUSED.
 
@@ -145,7 +145,7 @@ Caddy käyttää ensimmäistä `handle`-lohkoa, jonka ehto (matcher) osuu; viime
 dnsdist on DNS-kuormantasaaja ja -suodatin (PowerDNS). Versio 2.1 asennetaan PowerDNS:n omasta reposta (`trixie-dnsdist-21`; lähde ja pinnaus repossa `server/apt/`, avain `/etc/apt/keyrings/dnsdist-21-pub.asc`), koska Debianin 1.9 on PowerDNS:n tuessa EOL 21.7.2026 alkaen. Asetukset ovat edelleen Luaa, ei YAMLia: logiikka (käyttäjät, rajat, tilastot, debug, SafeSearch) on Lua-funktioita. 2.1 etsii ensin `dnsdist.yml`:ää ja käyttää `dnsdist.conf`:ia, kun sitä ei ole; paketin mallitiedostot `*-dist` jäävät käyttämättä. Tietoturvapäivitykset tulevat unattended-upgradesilla (`/etc/apt/apt.conf.d/52unattended-dnsdist`, origin `PowerDNS`, codename `trixie-dnsdist-21`). Sen asetukset (`/etc/dnsdist/dnsdist.conf`) ovat Lua-ohjelmaa, joten profiilin tunnistus ja rajat ovat tavallista koodia. Se ajetaan käyttäjänä `_dnsdist` (systemd `override.conf`), ja palomuuri estää sitä ottamasta yhteyttä koneen ulkopuolelle — ainoa poikkeus on DNS4EU-vararesolveri `86.54.11.1` (UDP/TCP 53).
 
 **Tärkeimmät tehtävät:**
-- **PROXY v2 -purkaminen:** Caddy lisää DoT-yhteyksiin PROXY v2 -otsakkeen, joka sisältää asiakkaan oikean IP-osoitteen. DoH:ssa PROXYä ei ole — IP on `127.0.0.1`:stä, koska kaikki DoH saapuu Caddyn :443 `/dns-query` -välityksestä loopbackiin. dnsdist purkaa PROXY-otsakkeen ensimmäisenä vaiheena.
+- **PROXY v2 -purkaminen:** Caddy lisää DoT-yhteyksiin PROXY v2 -otsakkeen, joka sisältää asiakkaan oikean IP-osoitteen. DoH:ssa PROXYä ei ole — yhteys tulee `127.0.0.1`:stä, mutta asiakkaan oikea IP saapuu `X-Forwarded-For`-otsakkeessa, johon dnsdist luottaa (Caddy asettaa sen ja hylkää asiakkaan lähettämät arvot). dnsdist purkaa PROXY-otsakkeen ensimmäisenä vaiheena.
 - **Profiilin tunnistus:** DoH-kyselyistä `x-nxd-sni`-otsakkeesta (Caddyn välittämä SNI) ja DoT-kyselyistä TLS-SNI-nimestä (pienillä kirjaimilla) — sama nimi on tunniste molemmille protokollille — pelkästä DNS:stä lähdeosoitteesta (`BINDS`-taulu täyttää `u/<käyttäjä>/<profiili>`-avaimen). Jos profiilia ei löydy, vastaus `REFUSED`.
 - **Suodatuspäätös CDB:stä:** `blocklist.cdb` etsii nimen tarkasti ja sen ylemmät nimikkeet; `users.cdb` antaa profiilin luokkapeitteen ja omat säännöt. Järjestys: oma sallinta > oma esto > profiilin luokat. Estetty vastaus `0.0.0.0` (A) tai `::` (AAAA). CNAME-kohde tarkistetaan vastauksessa — estetty kohde muuttaa koko vastauksen estomuotoon.
 - **Rajoitukset:** token bucket -rajat järjestyksessä IP-osoite (`config.cdb` `ip`), profiili ja tili. Profiilin raja asetetaan käyttäjälle ja koskee jokaista sen profiilia erikseen. Ylitys → `REFUSED`.
@@ -155,10 +155,12 @@ dnsdist on DNS-kuormantasaaja ja -suodatin (PowerDNS). Versio 2.1 asennetaan Pow
 
 ```
 addDOHLocal("127.0.0.1:8053", nil, nil, {"/dns-query"},
-  {enableProxyProtocol=false, keepIncomingHeaders=true})
+  {enableProxyProtocol=false, keepIncomingHeaders=true,
+   trustForwardedForHeader=true})
                                                  -- DoH vain loopbackissa, h2c, ei varmentetta
                                                  -- (Caddy :443 /dns-query on ainoa reitti;
-                                                 -- tunniste x-nxd-sni-otsakkeessa)
+                                                 -- tunniste x-nxd-sni-otsakkeessa,
+                                                 -- asiakas-IP X-Forwarded-For:ssa)
 addTLSLocal("127.0.0.1:8853", crt, key, ...)    -- DoT, dnsdist purkaa TLS:n
 addLocal("127.0.0.1:53")                         -- loopback
 addLocal("192.168.0.99:53")                      -- kotiverkko
@@ -359,7 +361,7 @@ Rajat ovat *token bucket* -rajoja: kiintiö täyttyy qps-määrällä sekunnissa
 
 Esimerkki: käyttäjän raja on 40 ja accountin 60. Kumpikin käyttäjän kahdesta profiilista saa 40 qps, mutta yhteensä enintään 60. Sivun latautuessa puhelin voi lähettää 120 kyselyä sekunnissa: 80 ensimmäistä menee kiintiöstä läpi ja loput saavat REFUSED.
 
-- DoH ja DoT jakavat profiilin kiintiön. Saman IP:n takana olevat laitteet (esim. kotiverkko) jakavat IP-rajan. IP on asiakkaan oikea osoite: DoT:ssä Caddy välittää sen PROXY v2:lla, DoH:ssa se on Caddy-välitteisenä (`:443` `/dns-query` — profiiliasiakkaiden tie) `127.0.0.1`:stä; :53:ssa se tulee suoraan yhteydestä.
+- DoH ja DoT jakavat profiilin kiintiön. Saman IP:n takana olevat laitteet (esim. kotiverkko) jakavat IP-rajan. IP on asiakkaan oikea osoite: DoT:ssä Caddy välittää sen PROXY v2:lla, DoH:ssa dnsdist lukee sen `X-Forwarded-For`-otsakkeesta, jonka Caddy asettaa `:443`-välityksessä (`/dns-query` — profiiliasiakkaiden tie); :53:ssa se tulee suoraan yhteydestä.
 
 - Liian pieni account-raja koskee kaikkia accountin laitteita: testissä 2 qps hylkäsi kymmeniä kotiverkon kyselyjä muutamassa sekunnissa.
 

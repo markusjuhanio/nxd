@@ -77,6 +77,10 @@
         }
         reverse_proxy 127.0.0.1:8053 {
             header_up X-NXD-SNI {http.request.tls.server_name}
+            # dnsdist trusts X-Forwarded-For as the client IP
+            # (trustForwardedForHeader) — keep the default: Caddy
+            # discards client-sent values and sets the real one
+            # (no trusted_proxies, no header_up on it).
             transport http {
                 versions h2c
             }

@@ -352,7 +352,7 @@ Proxy voi toimia kahdella tasolla:
 
 ## PROXY-protokolla
 
-Kun Caddy välittää DoT-yhteyden dnsdistille (:853 → 127.0.0.1:8853), dnsdist näkee yhteyden tulevan osoitteesta 127.0.0.1. Asiakkaan oikea IP katoaisi, eikä IP-raja tai lokit toimisi. **PROXY-protokolla** (versio 2) ratkaisee tämän: Caddy kirjoittaa jokaisen välitettävän yhteyden alkuun pienen otsakkeen, jossa on asiakkaan alkuperäinen IP ja portti, ja dnsdist lukee sen ennen varsinaista dataa. DoH:ssa (`:443` `/dns-query` -välitys) ja tavallisessa DNS:ssä (:53) PROXYä ei käytetä: `:53` saapuu suoraan yhteydestä, ja Caddyn DoH-välitys saapuu dnsdistille osoitteesta `127.0.0.1` ilman PROXY-otsaketta (h2c-proxy, ei layer4-välitys).
+Kun Caddy välittää DoT-yhteyden dnsdistille (:853 → 127.0.0.1:8853), dnsdist näkee yhteyden tulevan osoitteesta 127.0.0.1. Asiakkaan oikea IP katoaisi, eikä IP-raja tai lokit toimisi. **PROXY-protokolla** (versio 2) ratkaisee tämän: Caddy kirjoittaa jokaisen välitettävän yhteyden alkuun pienen otsakkeen, jossa on asiakkaan alkuperäinen IP ja portti, ja dnsdist lukee sen ennen varsinaista dataa. DoH:ssa (`:443` `/dns-query` -välitys) ja tavallisessa DNS:ssä (:53) PROXYä ei käytetä: `:53` saapuu suoraan yhteydestä, ja Caddyn DoH-välitys saapuu dnsdistille osoitteesta `127.0.0.1` ilman PROXY-otsaketta (h2c-proxy, ei layer4-välitys), mutta asiakkaan IP kulkee `X-Forwarded-For`-otsakkeessa, johon dnsdist luottaa.
 
 Versio 2 on binäärinen, mutta sisältö vastaa version 1 tekstiriviä:
 

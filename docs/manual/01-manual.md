@@ -65,7 +65,7 @@ lopullisesti C2-vaiheessa.
 - DoH-kuuntelija (`127.0.0.1:8053`, vain loopback) puhuu salaamatonta HTTP/2:ta (h2c) ja hyväksyy vain polun `/dns-query` — protokolla vain HTTP/2, HTTP/3 ei ole käytössä. Caddyn `:443` `/dns-query` -välitys saapuu tänne poolattuina yhteyksinä osoitteesta `127.0.0.1`; tunniste on pyyntökohtainen `x-nxd-sni`-otsake (asiakkaan SNI), ei yhteyskohtainen — siksi Caddy voi käyttää yhtä poolattua yhteyttä kaikille asiakkaille.
 - Wildcard-varmenne (`/etc/dnsdist/tls/wildcard.{crt,key}` — `sync-dnsdist-cert` kopioi sen Caddyn varmenteesta) palvelee vain DoT:ää :8853:ssa; DoH:n polulla varmenne ei ole käytössä.
 - Kyselyn käsittely:
-  1. Lukee kysyjän IP-osoitteen — DoH:ssa Caddyn `:443` `/dns-query` -välityksen kautta osoitteesta `127.0.0.1` (profiiliosoite on portiton — sama kuin ennen 4f:tä `:8053`-välityksessä); pelkässä DNS:ssä suoraan yhteydestä, DoT:ssä Caddyn PROXY v2 -otsakkeesta — ja tarkistaa IP-rajan.
+  1. Lukee kysyjän IP-osoitteen — DoH:ssa `X-Forwarded-For`-otsakkeesta, jonka Caddy asettaa `:443`-välityksessä (dnsdist luottaa siihen); pelkässä DNS:ssä suoraan yhteydestä, DoT:ssä Caddyn PROXY v2 -otsakkeesta — ja tarkistaa IP-rajan.
   2. Tunnistaa profiilin DoH:ssa `x-nxd-sni`-otsakkeesta ja DoT:ssa TLS-SNI-nimestä — sama nimi on tunniste molemmille protokollille — tai — pelkässä DNS:ssä — lähdeosoitteesta (`BINDS`-taulu: kotiverkko ja VPN → pääprofiili, tv-boksin `192.168.0.159/32` → oma profiili). Avain (pienillä kirjaimilla) löytyy `users.cdb`:stä.
   3. Tekee suodatuspäätöksen: omat sallinnat voittavat omat estot, ne voittavat estolistakategoriat; `blocklist.cdb` tarkistaa tarkan nimen ja ylemmät nimikkeet.
   4. Lasten profiili: vastaa hakukoneiden kyselyihin itse SafeSearch-osoitteella (`config.cdb` `safe/`).
