@@ -1,6 +1,6 @@
 // Tests for commands/system/update-caddy.ts — the exact
 // stdout/stderr/exit through runMain per outcome; the spawn sequence and
-// emit lines live in tests/core/system/update-caddy.test.ts.
+// emit lines live in tests/core/system/caddy.test.ts.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

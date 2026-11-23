@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // backup.ts — the whole USB age backup in one run (logic in
-// core/system/backup.ts): prints `backup: <path>` and the df line,
+// core/system/backups.ts): prints `backup: <path>` and the df line,
 // the empty-dir diagnostic on stderr; exit 0 ok / 2 empty. A bare
 // `sudo backup` is also the on-demand run — no args.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
-import { backup } from '../../core/system/backup.ts';
+import { backup } from '../../core/system/backups.ts';
 
 export const main = async (
   ctx: ServerContext,

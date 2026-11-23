@@ -1,4 +1,4 @@
-// Tests for core/system/restore-test.ts — typed outcomes; the arg
+// Tests for core/system/restore.ts — typed outcomes; the arg
 // parsing and rendered text pins live in
 // tests/commands/system/restore-test.test.ts.
 
@@ -7,10 +7,7 @@ import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import {
-  checkRestoreTree,
-  testRestore,
-} from '../../../core/system/restore-test.ts';
+import { checkRestoreTree, testRestore } from '../../../core/system/restore.ts';
 import {
   FIXTURE_NOW,
   makeBackupFixture,
@@ -180,7 +177,7 @@ void test('checkRestoreTree empty dirs', async () => {
     {
       kind: 'info',
       label: 'etc/dnsdist/tls/',
-      note: 'absent (recreated by core/system/sync-dnsdist-cert.ts:37)',
+      note: 'absent (recreated by core/dnsdist/dnsdist.ts:54)',
     },
   );
   assert.deepEqual(t.items.at(-1), {

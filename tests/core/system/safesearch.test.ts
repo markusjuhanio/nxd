@@ -1,4 +1,4 @@
-// Tests for core/system/safesearch-update.ts — safesearchUpdate returns
+// Tests for core/system/safesearch.ts — safesearchUpdate returns
 // { changed } and throws NxdError on a failed resolve; the wrote/no
 // change lines are pinned in tests/commands/system/safesearch-update.test.ts.
 
@@ -10,7 +10,7 @@ import { currentBundleVersion } from '../../../core/cdb/bundle.ts';
 import { cdbLookup, openCdb } from '../../../core/cdb/read.ts';
 import { SAFE_TARGETS } from '../../../core/dnsdist/safesearch.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { safesearchUpdate } from '../../../core/system/safesearch-update.ts';
+import { safesearchUpdate } from '../../../core/system/safesearch.ts';
 import {
   bin,
   digHandler,

@@ -1,4 +1,4 @@
-// Tests for core/system/public-stats.ts — void return + fs side
+// Tests for core/system/status-stats.ts — void return + fs side
 // effects; the command's exact output pins live in
 // tests/commands/system/public-stats.test.ts.
 
@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { publicStats } from '../../../core/system/public-stats.ts';
+import { publicStats } from '../../../core/system/status-stats.ts';
 import { FIXTURE_NOW, makeCtx } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;

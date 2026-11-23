@@ -1,4 +1,4 @@
-// commands.ts — the command list (ports commands.sh; the heredoc text is
+// core/system/command-list.ts — the command list (ports commands.sh; the heredoc text is
 // embedded verbatim in LIST — commands.sh was deleted at S12). The data
 // module only; commands/system/commands.ts prints it.
 export const LIST = `USERS

@@ -1,22 +1,25 @@
-// update-caddy.ts — rebuild Caddy with the ovh + layer4 plugins via xcaddy
+// core/system/caddy.ts — rebuild Caddy with the ovh + layer4 plugins via xcaddy
 // and swap the binary safely (ports update-caddy.sh): --build-only stops
 // after the module check; the swap backs up to caddy.prev and restores it
 // when the new binary fails to stay active.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
+import { gunzipSync } from 'node:zlib';
 
 import type { ServerContext } from '../runtime/context.ts';
 
+import { cmpStr } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { caddyEnv } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
+import { readIfExists } from '../runtime/fsx.ts';
 
 // update-caddy.sh:9,18,35 — echo "...$(cmd)..." masks the substitution's
 // failure entirely (non-zero AND spawn error): try/catch → '' plus
-// allowFail, the update-check.ts:58-72 caddyCur pattern; $( ) strips
+// allowFail, the updates.ts:48-63 caddyCur pattern; $( ) strips
 // trailing newlines only.
 const versionProbe = async (
   ctx: ServerContext,
@@ -141,4 +144,90 @@ export const updateCaddy = async (
   } finally {
     rmSync(work, { force: true, recursive: true });
   }
+};
+
+// ---------- caddy log window (check-extra.inc:32-33, check-details.sh:11) ----------
+
+// { zcat -f access-*.log.gz 2>/dev/null; cat access.log; } | awk ts>=SINCE
+// Rotated files gunzip'd in glob order first, then the live log; only
+// lines with "ts":N >= sinceSec survive. The lines stay raw — consumers
+// apply their own greps/field extraction.
+export const caddyLogSince = (
+  ctx: ServerContext,
+  sinceSec: number,
+): string[] => {
+  const lines: string[] = [];
+  const pushText = (text: string) => {
+    for (const line of text.split('\n')) {
+      const m = /"ts":([0-9]+)/.exec(line);
+      if (m !== null && Number(m[1]) >= sinceSec) {
+        lines.push(line);
+      }
+    }
+  };
+  let names: string[];
+  try {
+    names = readdirSync(ctx.caddyLogDir);
+  } catch {
+    names = [];
+  }
+  for (const name of names
+    .filter((n) => /^access-.*\.log\.gz$/.test(n))
+    .sort(cmpStr)) {
+    let buf: Buffer;
+    try {
+      buf = readFileSync(join(ctx.caddyLogDir, name));
+    } catch {
+      continue; // zcat -f on a vanishing file: stderr dropped, nothing out
+    }
+    try {
+      buf = gunzipSync(buf);
+    } catch {
+      // zcat -f passes non-gzip content through unchanged
+    }
+    pushText(buf.toString('utf8'));
+  }
+  const cur = readIfExists(join(ctx.caddyLogDir, 'access.log'));
+  if (cur !== null) {
+    pushText(cur);
+  }
+  return lines;
+};
+
+// One JSON.parse per caddy access-log line — the fields the reports extract
+// (server/caddy/Caddyfile `format json`). A field is null when absent or
+// mistyped — the same "no match" as the per-field regexes it replaces (the
+// digit regexes never matched a JSON string/bool either). Malformed JSON
+// yields all-null fields.
+export interface CaddyEntry {
+  duration: number | null;
+  method: string | null;
+  remoteIp: string | null;
+  status: number | null;
+  ts: number | null;
+  uri: string | null;
+}
+export const caddyEntry = (line: string): CaddyEntry => {
+  let o: unknown;
+  try {
+    o = JSON.parse(line);
+  } catch {
+    o = null;
+  }
+  const obj = (v: unknown): Record<string, unknown> =>
+    v !== null && typeof v === 'object' && !Array.isArray(v)
+      ? (v as Record<string, unknown>)
+      : {};
+  const e = obj(o);
+  const request = obj(e['request']);
+  const num = (v: unknown): number | null => (typeof v === 'number' ? v : null);
+  const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
+  return {
+    duration: num(e['duration']),
+    method: str(request['method']),
+    remoteIp: str(request['remote_ip']),
+    status: num(e['status']),
+    ts: num(e['ts']),
+    uri: str(request['uri']),
+  };
 };

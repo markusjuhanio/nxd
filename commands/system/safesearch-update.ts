@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // safesearch-update.ts — hourly SafeSearch address refresh; command logic
-// lives in core/system/safesearch-update.ts
+// lives in core/system/safesearch.ts
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
-import { safesearchUpdate } from '../../core/system/safesearch-update.ts';
+import { safesearchUpdate } from '../../core/system/safesearch.ts';
 
 export const main = async (
   ctx: ServerContext,

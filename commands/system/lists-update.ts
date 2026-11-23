@@ -10,9 +10,9 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
+import { listsUpdate } from '../../core/lists/fetch.ts';
 import { blocklistSummary } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
-import { listsUpdate } from '../../core/system/lists-update.ts';
 
 export const main = async (
   ctx: ServerContext,

@@ -7,7 +7,7 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { maskCategories } from '../../core/cdb/records.ts';
-import { getInspect } from '../../core/checks/inspect.ts';
+import { getInspect } from '../../core/checks/profile.ts';
 import { localHm, padRight, qpsText } from '../../core/pure/format.ts';
 import { ownDomainShown } from '../../core/pure/validate.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';

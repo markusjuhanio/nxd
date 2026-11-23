@@ -1,6 +1,6 @@
 // Tests for commands/system/safesearch-update.ts — the exact
 // stdout/stderr/exit through runMain; the dig/render assertions live in
-// tests/core/system/safesearch-update.test.ts.
+// tests/core/system/safesearch.test.ts.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

@@ -1,6 +1,6 @@
 // Tests for commands/system/restore-test.ts — arg parsing, the exact
 // rendered text and exit codes through runMain; the typed outcomes
-// live in tests/core/system/restore-test.test.ts.
+// live in tests/core/system/restore.test.ts.
 
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';

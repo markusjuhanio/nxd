@@ -1,11 +1,11 @@
-// Tests for core/system/update-check.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
+// Tests for core/system/updates.ts — command tests ported from tests/dns/scripts/entry.test.ts (S13b).
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { checkUpdates } from '../../../core/system/update-check.ts';
+import { checkUpdates, updatesStatus } from '../../../core/system/updates.ts';
 import { bin, FIXTURE_NOW, makeCtx, makeRunner } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
@@ -47,4 +47,19 @@ void test('update-check failures → ERR', async () => {
     readFileSync(join(ctx.nxdUpdatesDir, 'status'), 'utf8'),
     `TS=${Math.floor(NOW / 1000)}\nUPD=\nERR=caddy\n`,
   );
+});
+
+void test('updatesStatus reads the status snapshot', () => {
+  const { ctx } = makeCtx({}, NOW);
+  assert.equal(updatesStatus(ctx), null); // missing file
+  mkdirSync(ctx.nxdUpdatesDir, { recursive: true });
+  writeFileSync(
+    join(ctx.nxdUpdatesDir, 'status'),
+    'TS=123\nUPD=none\nERR=\nTS=ignored?\n',
+  );
+  const us = updatesStatus(ctx);
+  // multi TS → '123\nignored?' is a bash arithmetic syntax error → ts null
+  assert.deepEqual(us, { err: '', ts: null, upd: 'none' });
+  writeFileSync(join(ctx.nxdUpdatesDir, 'status'), 'TS=999\nUPD=a\nERR=b\n');
+  assert.deepEqual(updatesStatus(ctx), { err: 'b', ts: 999, upd: 'a' });
 });

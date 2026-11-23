@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/users/update-profile.ts';
-import { certEnddate } from '../../../core/checks/probes.ts';
+import { certEnddate } from '../../../core/dnsdist/certs.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,

@@ -1,15 +1,30 @@
-// Tests for core/system/update-caddy.ts — updateCaddy returns
+// Tests for core/system/caddy.ts — updateCaddy returns
 // 'built'/'installed'/'failed' and reports its message lines through
 // emit; the exact stdout/stderr/exit pins live in
 // tests/commands/system/update-caddy.test.ts.
 
 import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { gzipSync } from 'node:zlib';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
-import { updateCaddy } from '../../../core/system/update-caddy.ts';
-import { bin, fixtureCtx, makeCtx, makeRunner } from '../../helpers.ts';
+import {
+  caddyEntry,
+  caddyLogSince,
+  updateCaddy,
+} from '../../../core/system/caddy.ts';
+import {
+  bin,
+  FIXTURE_NOW,
+  fixtureCtx,
+  makeCtx,
+  makeRunner,
+} from '../../helpers.ts';
+
+const NOW = FIXTURE_NOW;
 
 // update-caddy.sh:9,18,35 fixtures; :15-17 module list
 const CADDY_V_OLD = 'v2.8.4 h1:oldbuild\n';
@@ -314,4 +329,65 @@ void test('update-caddy missing env files → validate env lacks the keys', asyn
   const validateEnv = validate.options.env as Record<string, string>;
   assert.equal(validateEnv.DOMAIN, undefined);
   assert.equal(validateEnv.OVH_ENDPOINT, undefined);
+});
+
+void test('caddyEntry parses the JSON access-log line', () => {
+  const e = caddyEntry(
+    '{"ts":1763128800.5,"status":200,"duration":0.0123,"request":{"remote_ip":"203.0.113.9","uri":"/dns-abc?dns=x","method":"GET"}}',
+  );
+  assert.deepEqual(e, {
+    duration: 0.0123,
+    method: 'GET',
+    remoteIp: '203.0.113.9',
+    status: 200,
+    ts: 1763128800.5,
+    uri: '/dns-abc?dns=x',
+  });
+  // malformed JSON → all-null fields like a regex no-match
+  assert.deepEqual(caddyEntry('not json'), {
+    duration: null,
+    method: null,
+    remoteIp: null,
+    status: null,
+    ts: null,
+    uri: null,
+  });
+  // mistyped fields → null like the digit regexes never matching strings
+  const odd = caddyEntry(
+    '{"ts":"x","status":"200","duration":"0.1","request":{"remote_ip":7,"uri":5,"method":8}}',
+  );
+  assert.deepEqual(odd, {
+    duration: null,
+    method: null,
+    remoteIp: null,
+    status: null,
+    ts: null,
+    uri: null,
+  });
+  assert.deepEqual(caddyEntry('{"ts":1,"status":200,"duration":0.1}'), {
+    duration: 0.1,
+    method: null,
+    remoteIp: null,
+    status: 200,
+    ts: 1,
+    uri: null,
+  });
+});
+
+void test('caddyLogSince gz-then-live order and ts filter', () => {
+  const { ctx } = makeCtx({}, NOW);
+  mkdirSync(ctx.caddyLogDir, { recursive: true });
+  const old =
+    '{"ts":100,"request":{"remote_ip":"192.0.2.1","uri":"/old"}}\n' +
+    '{"ts":500,"request":{"remote_ip":"192.0.2.2","uri":"/new"}}\n';
+  const live =
+    '{"ts":50,"request":{"remote_ip":"192.0.2.3","uri":"/oldlive"}}\n' +
+    '{"ts":600,"request":{"remote_ip":"192.0.2.4","uri":"/newlive"}}\n';
+  writeFileSync(join(ctx.caddyLogDir, 'access-2026-01.log.gz'), gzipSync(old));
+  writeFileSync(join(ctx.caddyLogDir, 'access.log'), live);
+  const lines = caddyLogSince(ctx, 400);
+  assert.deepEqual(lines, [
+    '{"ts":500,"request":{"remote_ip":"192.0.2.2","uri":"/new"}}',
+    '{"ts":600,"request":{"remote_ip":"192.0.2.4","uri":"/newlive"}}',
+  ]);
 });

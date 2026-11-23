@@ -1,4 +1,4 @@
-// why.ts — explains a profile's answer for a domain: the profile's
+// core/checks/domain.ts — explains a profile's answer for a domain: the profile's
 // users.cdb record and the blocklist.cdb decision (the same files
 // dnsdist reads), SafeSearch, and the live answer
 // through Caddy and dnsdist (DoT). getWhy returns the typed answer;

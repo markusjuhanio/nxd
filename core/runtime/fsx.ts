@@ -106,3 +106,13 @@ const rmReason = (err: unknown): string => {
       return errText(err);
   }
 };
+
+// stat -c %Y as integer seconds; a missing/unreadable file is 0 like
+// `stat … 2>/dev/null || echo 0` (check-all.sh:38).
+export const mtimeSec = (path: string): number => {
+  try {
+    return Math.floor(statSync(path).mtimeMs / 1000);
+  } catch {
+    return 0;
+  }
+};

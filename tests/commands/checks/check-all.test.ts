@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import type { UpdateFetch } from '../../../core/system/update-check.ts';
+import type { UpdateFetch } from '../../../core/system/updates.ts';
 
 import { main } from '../../../commands/checks/check-all.ts';
 import { runMain } from '../../../core/runtime/cli.ts';

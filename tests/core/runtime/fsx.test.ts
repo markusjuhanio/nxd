@@ -21,6 +21,7 @@ import {
   atomicWrite,
   isFile,
   isReadableFile,
+  mtimeSec,
   readIfExists,
   rmForce,
 } from '../../../core/runtime/fsx.ts';
@@ -91,4 +92,13 @@ void test('fsx helpers', () => {
   assert.equal(readIfExists(missing), null);
   // a directory is not a regular file ([ -f ] parity)
   assert.equal(isFile(dir), false);
+});
+
+void test('mtimeSec seconds and 0 on missing', () => {
+  const { dir } = makeCtx({});
+  const f = join(dir, 'f');
+  writeFileSync(f, 'x');
+  const mt = mtimeSec(f);
+  assert.ok(mt > 0 && mt <= Math.floor(Date.now() / 1000));
+  assert.equal(mtimeSec(join(dir, 'missing')), 0);
 });

@@ -1,8 +1,10 @@
-// build-public-page.ts — generate the public info page for a user (ports
-// build-public-page.sh; no set -e — the file errors the bash flow
-// tolerated now throw instead of reaching the final message, hidden
-// error #3). Typed: the result out, NxdError/ExecError on failure. The
-// built page is served only after `public-page on`.
+// core/system/status-page.ts — the public info page: buildPublicPage
+// generates it for a user (ports build-public-page.sh) and setPublicPage
+// publishes/removes it at the domain root (ports public-page.sh; no
+// set -e — the file errors the bash flow tolerated now throw instead of
+// reaching the final message, hidden error #3). The built page is served
+// only after `public-page on`. Typed: results out, NxdError/ExecError on
+// failure.
 import {
   chmodSync,
   cpSync,
@@ -20,7 +22,7 @@ import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
-import { isFile, readIfExists } from '../runtime/fsx.ts';
+import { isFile, readIfExists, rmForce } from '../runtime/fsx.ts';
 import { requireStoreUser, storeProfileRow } from '../users/users.ts';
 
 // build-public-page.sh:22-35 — the per-profile text table, verbatim.
@@ -210,4 +212,40 @@ export const buildPublicPage = async (
     );
   }
   return { domain, live };
+};
+
+export interface PublicPageResult {
+  domain: string;
+}
+
+export const setPublicPage = async (
+  ctx: ServerContext,
+  on: boolean,
+): Promise<PublicPageResult> => {
+  // public-page.sh:6 — . config.env; only DOMAIN is used
+  const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
+  const dir = dirname(ctx.publicIndex);
+  if (on) {
+    // public-page.sh:11 — the built page must exist first
+    const built = join(ctx.publicBuiltDir, 'index.html');
+    if (!isFile(built)) {
+      throw new NxdError('failed', 'build the page first: build-public-page');
+    }
+    // public-page.sh:12-14 — mkdir -p, install -m 644, chmod 755
+    mkdirSync(dir, { recursive: true });
+    await run([bin.install, '-m', '644', built, join(dir, 'index.html')], {
+      runner: ctx.runner,
+    });
+    chmodSync(dir, 0o755);
+    return { domain };
+  }
+  // public-page.sh:17-18 — rm -f the live page; a real rm failure now
+  // exits non-zero like every other step (bash printed the diagnostic
+  // but still ran the echo and exited 0)
+  const target = join(dir, 'index.html');
+  const reason = rmForce(target);
+  if (reason !== null) {
+    throw new NxdError('failed', `rm: cannot remove '${target}': ${reason}`);
+  }
+  return { domain };
 };

@@ -1,6 +1,6 @@
 // Tests for commands/system/public-page.ts — the exact
 // stdout/stderr/exit through runMain; the typed results and fs side
-// effects live in tests/core/system/public-page.test.ts.
+// effects live in tests/core/system/status-page.test.ts.
 
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';

@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 // restore-test.ts — decrypt a local backup copy and check that a
 // restore has everything it needs (checks in
-// core/system/restore-test.ts). Mac-side only, no sudo:
+// core/system/restore.ts). Mac-side only, no sudo:
 //   usage: restore-test.ts [--key <age-identity-file>] <backup-file>
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
-import type { RestoreItem } from '../../core/system/restore-test.ts';
+import type { RestoreItem } from '../../core/system/restore.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { isFile } from '../../core/runtime/fsx.ts';
-import { testRestore } from '../../core/system/restore-test.ts';
+import { testRestore } from '../../core/system/restore.ts';
 
 const usage = (io: Io): number => {
   io.err.write(

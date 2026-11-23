@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // ovh-dyn.ts — 5-minute DynHost updater; command logic lives in
-// core/system/ovh-dyn.ts
+// core/system/dyndns.ts
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
-import { updateDynHost } from '../../core/system/ovh-dyn.ts';
+import { updateDynHost } from '../../core/system/dyndns.ts';
 
 export const main = async (
   ctx: ServerContext,

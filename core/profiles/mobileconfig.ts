@@ -15,7 +15,7 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { certEnddate } from '../checks/probes.ts';
+import { certEnddate } from '../dnsdist/certs.ts';
 import { dohUrl } from '../pure/doh.ts';
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';

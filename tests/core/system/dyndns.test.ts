@@ -1,4 +1,4 @@
-// Tests for core/system/ovh-dyn.ts — updateDynHost returns the stripped
+// Tests for core/system/dyndns.ts — updateDynHost returns the stripped
 // response text and throws NxdError on failure; the tty/exit-code pins
 // live in tests/commands/system/ovh-dyn.test.ts.
 
@@ -7,10 +7,10 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import type { Runner } from '../../../core/runtime/exec.ts';
-import type { DynFetch } from '../../../core/system/ovh-dyn.ts';
+import type { DynFetch } from '../../../core/system/dyndns.ts';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { updateDynHost } from '../../../core/system/ovh-dyn.ts';
+import { updateDynHost } from '../../../core/system/dyndns.ts';
 import { bin, makeCtx, makeRunner } from '../../helpers.ts';
 
 // ovh-dyn.sh:4 fixture; the Basic auth value is base64("login:password")

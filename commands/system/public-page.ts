@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // public-page.ts — publish or remove the built public info page at the
-// domain root (logic in core/system/public-page.ts): `public-page on`
+// domain root (logic in core/system/status-page.ts): `public-page on`
 // serves the built page at the domain root, `off` removes it.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { setPublicPage } from '../../core/system/public-page.ts';
+import { setPublicPage } from '../../core/system/status-page.ts';
 
 export const main = async (
   ctx: ServerContext,

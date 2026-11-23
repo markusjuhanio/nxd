@@ -1,6 +1,6 @@
 // Tests for commands/checks/inspect.ts — output/exit through runMain
 // on the cdb bundle fixtures (getInspect's typed data is in
-// tests/core/checks/inspect.test.ts).
+// tests/core/checks/profile.test.ts).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

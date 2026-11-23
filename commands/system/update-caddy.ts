@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // update-caddy.ts — rebuild Caddy with the ovh + layer4 plugins; command
-// logic lives in core/system/update-caddy.ts
+// logic lives in core/system/caddy.ts
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
-import { updateCaddy } from '../../core/system/update-caddy.ts';
+import { updateCaddy } from '../../core/system/caddy.ts';
 
 export const main = async (
   ctx: ServerContext,

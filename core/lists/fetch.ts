@@ -1,4 +1,4 @@
-// core/system/lists-update.ts — the blocklist fetcher (roadmap 2b
+// core/lists/fetch.ts — the blocklist fetcher (roadmap 2b
 // stage A task A3): the run starts by syncing the lists table from
 // the source catalog (LIST_SOURCES; C2-1 — the lists-import apply
 // step is gone), then every lists row is downloaded to
@@ -21,10 +21,9 @@ import { mkdirSync, readdirSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { BundleResult } from '../cdb/bundle.ts';
-import type { BlocklistStats } from '../lists/blocklist.ts';
 import type { ServerContext } from '../runtime/context.ts';
+import type { BlocklistStats } from './blocklist.ts';
 
-import { LIST_SOURCES, listFileName } from '../lists/sources.ts';
 import { validDomain } from '../pure/validate.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
 import {
@@ -34,8 +33,8 @@ import {
   setListStatus,
   syncListRows,
 } from '../store/db.ts';
-import { writeStore } from '../store/publish.ts';
-import { publishBlocklistCdb } from './bundle-build.ts';
+import { publishBlocklistCdb, writeStore } from '../store/publish.ts';
+import { LIST_SOURCES, listFileName } from './sources.ts';
 
 // minimal fetch surface — tests inject a fake; global fetch satisfies
 // it (same pattern as update-check's UpdateFetch)

@@ -1,4 +1,4 @@
-// Tests for core/system/lists-update.ts — the blocklist fetcher:
+// Tests for core/lists/fetch.ts — the blocklist fetcher:
 // fetched content replaces the list file atomically (and only when
 // it changed), an http error / empty body / >50 % shrink keeps the
 // last good file and sets last_error, file:// urls read only inside
@@ -20,6 +20,11 @@ import { test } from 'node:test';
 import type { ServerContext } from '../../../core/runtime/context.ts';
 import type { ListRow } from '../../../core/store/db.ts';
 
+import {
+  countListNames,
+  type ListFetch,
+  listsUpdate,
+} from '../../../core/lists/fetch.ts';
 import { listFileName } from '../../../core/lists/sources.ts';
 import {
   listListRows,
@@ -27,11 +32,6 @@ import {
   replaceListRows,
   setListStatus,
 } from '../../../core/store/db.ts';
-import {
-  countListNames,
-  type ListFetch,
-  listsUpdate,
-} from '../../../core/system/lists-update.ts';
 import { bin, fixtureCtx, installHandler, makeRunner } from '../../helpers.ts';
 
 const URL_A = 'https://lists.example.org/a.txt';

@@ -6,22 +6,24 @@
 // `openssl s_client | od` DoT wire probe
 // node:tls — the wrappers have no "hold stdin open, read later" form;
 // both are injectable for tests. Everything else stays spawn/file reads.
-import { X509Certificate } from 'node:crypto';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { connect as http2Connect } from 'node:http2';
+// The helpers used outside checks live elsewhere: the cert readers in
+// core/dnsdist/certs.ts, the DoH transport in core/dnsdist/doh.ts, the
+// caddy log window in core/system/caddy.ts, the updates-status reader in
+// core/system/updates.ts, mtimeSec in core/runtime/fsx.ts.
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';
-import { gunzipSync } from 'node:zlib';
 
 import type { ServerContext } from '../runtime/context.ts';
+import type { CaddyEntry } from '../system/caddy.ts';
 
+import { dohHttpStatus } from '../dnsdist/doh.ts';
 import { DOH_PATH } from '../pure/doh.ts';
 import { awkNum, cmpStr } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
-import { parseEnvFile, sedValues } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
-import { readIfExists } from '../runtime/fsx.ts';
-
+import { mtimeSec } from '../runtime/fsx.ts';
+import { caddyEntry, caddyLogSince } from '../system/caddy.ts';
 // ---------- DoH probe (check-extra.inc:2-4) ----------
 
 // check-extra.inc:2 — the fixed 'example.com A' wire query, base64url'd
@@ -39,87 +41,6 @@ export interface DohRequest {
     timeoutMs: number;
   }): Promise<{ statusCode: number }>;
 }
-
-// dnsdist's DoH is HTTP/2-only — the nghttp2 backend answers HTTP/1.1
-// with 505 — so the probe negotiates h2 via ALPN on a TLS socket to
-// loopback :443 (Caddy's wildcard DoH route → h2c to dnsdist :8053)
-// while the profile's SNI stays the servername/authority (the
-// credential — Caddy copies it into the x-nxd-sni header for dnsdist).
-// timeoutMs <= 0 means no timer.
-export const dohHttpStatus = (opts: {
-  path: string;
-  sni: string;
-  timeoutMs: number;
-}): Promise<number> => {
-  return new Promise((resolve, reject) => {
-    const client = http2Connect('https://127.0.0.1:443', {
-      createConnection: () => {
-        const sock = tlsConnect({
-          ALPNProtocols: ['h2'],
-          host: '127.0.0.1',
-          port: 443,
-          servername: opts.sni,
-        });
-        sock.on('error', (err) => {
-          done(() => {
-            reject(err);
-          });
-        });
-        return sock;
-      },
-    });
-    let settled = false;
-    let timer: NodeJS.Timeout | null = null;
-    const done = (fn: () => void): void => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      if (timer !== null) {
-        clearTimeout(timer);
-      }
-      client.close();
-      fn();
-    };
-    if (opts.timeoutMs > 0) {
-      timer = setTimeout(() => {
-        done(() => {
-          reject(new Error('timeout'));
-        });
-      }, opts.timeoutMs);
-    }
-    client.on('error', (err) => {
-      done(() => {
-        reject(err);
-      });
-    });
-    const req = client.request({
-      ':authority': opts.sni,
-      ':method': 'GET',
-      ':path': opts.path,
-    });
-    req.on('response', (headers) => {
-      const status = headers[':status'] ?? 0;
-      req.resume(); // drain so the stream ends
-      req.on('end', () => {
-        done(() => {
-          resolve(status);
-        });
-      });
-      req.on('error', (err) => {
-        done(() => {
-          reject(err);
-        });
-      });
-    });
-    req.on('error', (err) => {
-      done(() => {
-        reject(err);
-      });
-    });
-    req.end();
-  });
-};
 
 const nodeDohRequest: DohRequest = async (opts) => {
   return { statusCode: await dohHttpStatus(opts) };
@@ -288,48 +209,6 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
   return { adblock, dnsok, dnssec };
 };
 
-// ---------- cert enddate (check-all.sh:15,19 / check-details.sh:108) ----------
-
-// openssl x509 -in <crt> -noout -enddate | cut -d= -f2 — '' on failure.
-// X509Certificate.validTo prints the same "Nov  5 12:34:56 2026 GMT" text
-// openssl does (verified against its format); a missing or unparsable file
-// is '' like openssl's error path — its stderr leak on the two
-// non-quiet call sites is gone with the spawn (plan Limits).
-export const certEnddate = (crt: string): string => {
-  try {
-    return new X509Certificate(readFileSync(crt)).validTo;
-  } catch {
-    return '';
-  }
-};
-
-// date -d "<enddate>" +%s — openssl's date text through GNU date; a parse
-// failure behaves like the empty $( ) in the bash arithmetic → 0.
-export const enddateSec = (end: string): number => {
-  const ms = Date.parse(end);
-  return Number.isNaN(ms) ? 0 : Math.floor(ms / 1000);
-};
-
-// check-all.sh:13-15 / sync-dnsdist-cert.sh:6-7 — the Caddy wildcard
-// cert path, `wildcard_.` literal prefix + $DOMAIN; an empty DOMAIN
-// leaves the trailing dot like bash's unset variable.
-export const wildcardCrt = (ctx: ServerContext): string => {
-  const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
-  return join(
-    ctx.caddyAcmeDir,
-    `wildcard_.${domain}`,
-    `wildcard_.${domain}.crt`,
-  );
-};
-
-// check-all.sh:16 / check-details.sh:108 — days left on a cert: '' on
-// the enddate probe (missing/unparsable) is null; otherwise truncated
-// days like the bash $(( (E - NOW) / 86400 )).
-export const certDays = (crt: string, nowSec: number): number | null => {
-  const e = certEnddate(crt);
-  return e === '' ? null : Math.trunc((enddateSec(e) - nowSec) / 86400);
-};
-
 // ---------- WireGuard peers (check-all.sh:28 / check-details.sh:70-75) ----------
 
 // `wg show wg0 latest-handshakes`: peer count, peers whose handshake is
@@ -363,47 +242,6 @@ export const wgPeers = async (
     }
   }
   return { active, lastHandshakeSec, peers };
-};
-
-// ---------- update snapshot (check-extra.inc:19-27 parsing) ----------
-
-export interface UpdatesStatus {
-  err: string;
-  ts: number | null; // null = bash arithmetic error → the [ -gt ] test fails
-  upd: string;
-}
-
-// check-extra.inc:22 — $(( NOW - ${UPTS:-0} )): an empty TS= is the ${…:-0}
-// default; a signed decimal epoch parses; anything else fails the [ -gt ]
-// test → the stored UPD shows. The bash arithmetic also accepted hex/octal/
-// bare identifiers — that emulation is dropped (hand-corruption only, plan
-// Limits).
-const epochOrNull = (w: string): number | null => {
-  const s = (w === '' ? '0' : w).trim();
-  return /^[+-]?[0-9]+$/.test(s) ? Number(s) : null;
-};
-
-export const updatesStatus = (ctx: ServerContext): UpdatesStatus | null => {
-  // check-extra.inc:20-22 — [ -r "$UPF" ] guard
-  const text = readIfExists(join(ctx.nxdUpdatesDir, 'status'));
-  if (text === null) {
-    return null;
-  }
-  return {
-    err: sedValues(text, 'ERR'),
-    ts: epochOrNull(sedValues(text, 'TS')),
-    upd: sedValues(text, 'UPD'),
-  };
-};
-
-// stat -c %Y as integer seconds; a missing/unreadable file is 0 like
-// `stat … 2>/dev/null || echo 0` (check-all.sh:38).
-export const mtimeSec = (path: string): number => {
-  try {
-    return Math.floor(statSync(path).mtimeMs / 1000);
-  } catch {
-    return 0;
-  }
 };
 
 // ---------- profile signing age (check-extra.inc:29-30) ----------
@@ -458,92 +296,6 @@ export const dotOpen = async (ctx: ServerContext): Promise<number | null> => {
     // a failed `ss` (spawn error, timeout) must not read as "0 active"
     return null;
   }
-};
-
-// ---------- caddy log window (check-extra.inc:32-33, check-details.sh:11) ----------
-
-// { zcat -f access-*.log.gz 2>/dev/null; cat access.log; } | awk ts>=SINCE
-// Rotated files gunzip'd in glob order first, then the live log; only
-// lines with "ts":N >= sinceSec survive. The lines stay raw — consumers
-// apply their own greps/field extraction.
-export const caddyLogSince = (
-  ctx: ServerContext,
-  sinceSec: number,
-): string[] => {
-  const lines: string[] = [];
-  const pushText = (text: string) => {
-    for (const line of text.split('\n')) {
-      const m = /"ts":([0-9]+)/.exec(line);
-      if (m !== null && Number(m[1]) >= sinceSec) {
-        lines.push(line);
-      }
-    }
-  };
-  let names: string[];
-  try {
-    names = readdirSync(ctx.caddyLogDir);
-  } catch {
-    names = [];
-  }
-  for (const name of names
-    .filter((n) => /^access-.*\.log\.gz$/.test(n))
-    .sort(cmpStr)) {
-    let buf: Buffer;
-    try {
-      buf = readFileSync(join(ctx.caddyLogDir, name));
-    } catch {
-      continue; // zcat -f on a vanishing file: stderr dropped, nothing out
-    }
-    try {
-      buf = gunzipSync(buf);
-    } catch {
-      // zcat -f passes non-gzip content through unchanged
-    }
-    pushText(buf.toString('utf8'));
-  }
-  const cur = readIfExists(join(ctx.caddyLogDir, 'access.log'));
-  if (cur !== null) {
-    pushText(cur);
-  }
-  return lines;
-};
-
-// One JSON.parse per caddy access-log line — the fields the reports extract
-// (server/caddy/Caddyfile `format json`). A field is null when absent or
-// mistyped — the same "no match" as the per-field regexes it replaces (the
-// digit regexes never matched a JSON string/bool either). Malformed JSON
-// yields all-null fields.
-export interface CaddyEntry {
-  duration: number | null;
-  method: string | null;
-  remoteIp: string | null;
-  status: number | null;
-  ts: number | null;
-  uri: string | null;
-}
-export const caddyEntry = (line: string): CaddyEntry => {
-  let o: unknown;
-  try {
-    o = JSON.parse(line);
-  } catch {
-    o = null;
-  }
-  const obj = (v: unknown): Record<string, unknown> =>
-    v !== null && typeof v === 'object' && !Array.isArray(v)
-      ? (v as Record<string, unknown>)
-      : {};
-  const e = obj(o);
-  const request = obj(e['request']);
-  const num = (v: unknown): number | null => (typeof v === 'number' ? v : null);
-  const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
-  return {
-    duration: num(e['duration']),
-    method: str(request['method']),
-    remoteIp: str(request['remote_ip']),
-    status: num(e['status']),
-    ts: num(e['ts']),
-    uri: str(request['uri']),
-  };
 };
 
 // check-extra.inc:32-38 / check-details.sh:3 — the window's caddy log

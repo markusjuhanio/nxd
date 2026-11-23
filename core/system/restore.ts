@@ -1,4 +1,4 @@
-// restore-test.ts — port of restore-test.sh: decrypt a backup into a
+// core/system/restore.ts — port of restore-test.sh: decrypt a backup into a
 // temp dir and check that a restore has everything it needs. The
 // command owns the usage/arg parsing and renders the outcome.
 // mac-side only: .gpg decrypts via gpg's own passphrase prompt, .age
@@ -169,7 +169,7 @@ export const checkRestoreTree = async (
   needFile(
     'opt/nxd/dns/data/safesearch.lua',
     'opt/nxd/dns/data/safesearch.lua',
-    'core/system/bundle-build.ts',
+    'core/store/publish.ts',
   );
   // roadmap 2b1 — backup's consistent snapshot of the store; a
   // backup predating it simply lacks the file → INFO, not FAIL
@@ -202,7 +202,7 @@ export const checkRestoreTree = async (
   needFile(
     'opt/nxd/dns/backup-recipient.txt',
     'opt/nxd/dns/backup-recipient.txt',
-    'core/system/backup.ts:256',
+    'core/system/backups.ts:256',
   );
   needFile('etc/caddy/Caddyfile', 'etc/caddy/Caddyfile', 'deploy.ts:625');
   needFile(
@@ -225,7 +225,7 @@ export const checkRestoreTree = async (
   needFile('etc/cron.d/nxd', 'etc/cron.d/nxd', 'manual/05-recovery.md:71');
   needFile('etc/resolv.conf', 'etc/resolv.conf', 'manual/05-recovery.md:71');
 
-  // caddy-side wildcard certs consumed by core/system/sync-dnsdist-cert.ts:30 —
+  // caddy-side wildcard certs consumed by core/dnsdist/dnsdist.ts:51 —
   // count only, never print names
   let certs = 0;
   try {
@@ -250,7 +250,7 @@ export const checkRestoreTree = async (
   if (certs > 0) {
     ok(`caddy wildcard certs (${certs})`);
   } else {
-    bad('caddy wildcard certs', 'core/system/sync-dnsdist-cert.ts:30');
+    bad('caddy wildcard certs', 'core/dnsdist/dnsdist.ts:51');
   }
 
   // produced but no restore-step consumer: reported, not failed
@@ -258,22 +258,22 @@ export const checkRestoreTree = async (
   infoOuter(
     'state/packages.txt',
     'state/packages.txt',
-    'rebuild reference, core/system/backup.ts:124',
+    'rebuild reference, core/system/backups.ts:124',
   );
   infoOuter(
     'state/versions.txt',
     'state/versions.txt',
-    'rebuild reference, core/system/backup.ts:164',
+    'rebuild reference, core/system/backups.ts:164',
   );
   infoOuter(
     'state/hostname.txt',
     'state/hostname.txt',
-    'rebuild reference, core/system/backup.ts:137',
+    'rebuild reference, core/system/backups.ts:137',
   );
   infoOuter(
     'state/ufw.txt',
     'state/ufw.txt',
-    'rebuild reference, core/system/backup.ts:121',
+    'rebuild reference, core/system/backups.ts:121',
   );
   infoPath(
     'etc/ssh/',
@@ -319,7 +319,7 @@ export const checkRestoreTree = async (
   infoPath(
     'etc/dnsdist/tls/',
     'etc/dnsdist/tls',
-    'recreated by core/system/sync-dnsdist-cert.ts:37',
+    'recreated by core/dnsdist/dnsdist.ts:54',
   );
   infoPath(
     'usr/local/bin/',

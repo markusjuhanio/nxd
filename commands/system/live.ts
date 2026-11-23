@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// live.ts — command logic lives in core/system/live.ts
+// live.ts — command logic lives in core/system/events.ts
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { liveEvents } from '../../core/system/live.ts';
+import { liveEvents } from '../../core/system/events.ts';
 
 const USAGE = 'usage: live [seconds, min 5]';
 

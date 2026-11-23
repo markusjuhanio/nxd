@@ -1,4 +1,4 @@
-// update-check.ts — daily Caddy version check (ports
+// core/system/updates.ts — daily Caddy version check (ports
 // update-check.sh): compares the installed version with the latest
 // release and writes /var/lib/nxd-updates/status for check:
 // TS=<epoch>  UPD=<what has a newer version>  ERR=<what could not be checked>
@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { bin } from '../runtime/bin.ts';
+import { sedValues } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
-import { atomicWrite } from '../runtime/fsx.ts';
+import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
 
 const GITHUB_LATEST =
   'https://api.github.com/repos/caddyserver/caddy/releases/latest';
@@ -89,4 +90,35 @@ export const checkUpdates = async (ctx: ServerContext): Promise<void> => {
     `TS=${Math.floor(nowMs / 1000)}\nUPD=${upd.join(' ')}\nERR=${errs.join(' ')}\n`,
     0o644,
   );
+};
+
+// ---------- status snapshot reader (check-extra.inc:19-27) ----------
+
+export interface UpdatesStatus {
+  err: string;
+  ts: number | null; // null = bash arithmetic error → the [ -gt ] test fails
+  upd: string;
+}
+
+// check-extra.inc:22 — $(( NOW - ${UPTS:-0} )): an empty TS= is the ${…:-0}
+// default; a signed decimal epoch parses; anything else fails the [ -gt ]
+// test → the stored UPD shows. The bash arithmetic also accepted hex/octal/
+// bare identifiers — that emulation is dropped (hand-corruption only, plan
+// Limits).
+const epochOrNull = (w: string): number | null => {
+  const s = (w === '' ? '0' : w).trim();
+  return /^[+-]?[0-9]+$/.test(s) ? Number(s) : null;
+};
+
+export const updatesStatus = (ctx: ServerContext): UpdatesStatus | null => {
+  // check-extra.inc:20-22 — [ -r "$UPF" ] guard
+  const text = readIfExists(join(ctx.nxdUpdatesDir, 'status'));
+  if (text === null) {
+    return null;
+  }
+  return {
+    err: sedValues(text, 'ERR'),
+    ts: epochOrNull(sedValues(text, 'TS')),
+    upd: sedValues(text, 'UPD'),
+  };
 };

@@ -1,6 +1,6 @@
 // Tests for commands/system/sync-dnsdist-cert.ts — the success line and
 // the ExecError exit-code mapping through runMain; the spawn sequence
-// lives in tests/core/system/sync-dnsdist-cert.test.ts.
+// lives in tests/core/dnsdist/dnsdist.test.ts.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

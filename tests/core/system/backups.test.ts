@@ -1,4 +1,4 @@
-// Tests for core/system/backup.ts — typed results; the exact
+// Tests for core/system/backups.ts — typed results; the exact
 // stdout/stderr/exit pins live in tests/commands/system/backup.test.ts.
 
 import assert from 'node:assert/strict';
@@ -22,7 +22,7 @@ import {
   collectState,
   infraList,
   snapshotDataDb,
-} from '../../../core/system/backup.ts';
+} from '../../../core/system/backups.ts';
 import {
   bin,
   findHandler,

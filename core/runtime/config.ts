@@ -7,7 +7,7 @@ import { readIfExists } from './fsx.ts';
 
 // sed -n 's/^KEY=//p' — every matching line's remainder, newline-joined
 // like $( ) output (no trailing newline). Shared by the KEY= status-file
-// readers (checks/probes.ts, checks/status.ts, system/update-check.ts).
+// readers (checks/probes.ts, checks/status.ts, system/updates.ts).
 export const sedValues = (text: string, key: string): string => {
   const re = new RegExp(`^${key}=(.*)$`, 'gm');
   return [...text.matchAll(re)]

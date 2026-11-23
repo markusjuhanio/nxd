@@ -11,7 +11,7 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { blocklistSummary } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
-import { bundleBuild } from '../../core/system/bundle-build.ts';
+import { bundleBuild } from '../../core/store/publish.ts';
 
 export const main = async (
   ctx: ServerContext,

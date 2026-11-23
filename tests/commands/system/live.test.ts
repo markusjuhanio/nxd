@@ -1,5 +1,5 @@
 // Tests for commands/system/live.ts — arg validation through runMain;
-// liveEvents' stream behavior is covered by tests/core/system/live.test.ts.
+// liveEvents' stream behavior is covered by tests/core/system/events.test.ts.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

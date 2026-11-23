@@ -1,4 +1,4 @@
-// public-stats.ts — service totals (_all) for the public page, every
+// core/system/status-stats.ts — service totals (_all) for the public page, every
 // minute (ports public-stats.sh): today, 7 days, 30 days and all time,
 // plus the first day with stats. Kept in RAM (/run), served by Caddy at
 // /stats.json only while the public page is on.

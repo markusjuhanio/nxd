@@ -8,9 +8,9 @@ related_files:
   - server/manifest
   - server/links
   - commands/system/backup.ts
-  - core/system/backup.ts
+  - core/system/backups.ts
   - commands/system/restore-test.ts
-  - core/system/restore-test.ts
+  - core/system/restore.ts
   - server/cron/nxd
   - server/apt/dnsdist-21.list
   - server/apt/dnsdist-21.pref
@@ -106,9 +106,9 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 
 A successful run writes `TS=<epoch>` to `/var/lib/admin-audit/backup.status`; `check` warns `backup` when the last archive is over 36 hours old or the status file is missing (see KI-SERVER-05). Older `.gpg` backups taken before the merge stay decryptable — `restore-test` still reads them.
 
-The file list in `backup.ts` (`LIST_PATHS`) includes the apt repo config — `etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings` — so a restore can reinstall dnsdist (and Node) without fetching keys by hand; older backups lack these dirs.
+The file list in `backups.ts` (`LIST_PATHS`) includes the apt repo config — `etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings` — so a restore can reinstall dnsdist (and Node) without fetching keys by hand; older backups lack these dirs.
 
-The archive's `state/` dir also carries `data.sqlite` — a consistent `node:sqlite` `backup()` snapshot of `/var/lib/nxd/data.sqlite` (root-only business data, mode 600) taken by `snapshotDataDb` in `core/system/backup.ts` — plus a `data-db.txt` note recording `snapshot`, `absent` (no store on the server) or `failed` (the snapshot error never fails the backup). The snapshot covers every table (`accounts`, `users`/`profiles`, `limits`, `debug_expiries`, `own_domains`, `lists`); C2-2 deleted `data-import` — a backup whose snapshot is absent or `failed` has no data recovery path left (users/profiles/accounts must be recreated).
+The archive's `state/` dir also carries `data.sqlite` — a consistent `node:sqlite` `backup()` snapshot of `/var/lib/nxd/data.sqlite` (root-only business data, mode 600) taken by `snapshotDataDb` in `core/system/backups.ts` — plus a `data-db.txt` note recording `snapshot`, `absent` (no store on the server) or `failed` (the snapshot error never fails the backup). The snapshot covers every table (`accounts`, `users`/`profiles`, `limits`, `debug_expiries`, `own_domains`, `lists`); C2-2 deleted `data-import` — a backup whose snapshot is absent or `failed` has no data recovery path left (users/profiles/accounts must be recreated).
 
 ### Storage Isolation Security Model
 - USB storage mount in `/etc/fstab` uses options: `noauto,nofail,noatime`.

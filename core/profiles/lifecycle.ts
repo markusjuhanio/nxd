@@ -16,7 +16,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { dohHttpStatus } from '../checks/probes.ts';
+import { dohHttpStatus } from '../dnsdist/doh.ts';
 import { statsDrop } from '../dnsdist/stats.ts';
 import { DOH_PATH, dohUrl } from '../pure/doh.ts';
 import { bashTestInt, validName, validUserId } from '../pure/validate.ts';

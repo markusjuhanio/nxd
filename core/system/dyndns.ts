@@ -1,4 +1,4 @@
-// ovh-dyn.ts — 5-minute DynHost updater (ports ovh-dyn.sh): reports the
+// core/system/dyndns.ts — 5-minute DynHost updater (ports ovh-dyn.sh): reports the
 // current public IP to OVH DynHost for dns.nxd.fi, writes the bare
 // response to /var/log/ovh-dyn.log (check-all.sh reads it) and logs
 // changes plus failures to the journal with router/internet/dns probes.

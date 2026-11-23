@@ -1,4 +1,4 @@
-// Tests for core/system/sync-dnsdist-cert.ts — syncDnsdistCert returns
+// Tests for core/dnsdist/dnsdist.ts — syncDnsdistCert returns
 // void and propagates ExecError; the success line and the child's exit
 // code are pinned in tests/commands/system/sync-dnsdist-cert.test.ts.
 
@@ -7,8 +7,8 @@ import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { syncDnsdistCert } from '../../../core/dnsdist/dnsdist.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
-import { syncDnsdistCert } from '../../../core/system/sync-dnsdist-cert.ts';
 import { bin, fixtureCtx, makeCtx, makeRunner } from '../../helpers.ts';
 
 void test('sync-dnsdist-cert copies cert and restarts dnsdist', async () => {

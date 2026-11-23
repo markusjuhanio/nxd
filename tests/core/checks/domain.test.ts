@@ -1,4 +1,4 @@
-// Tests for core/checks/why.ts — getWhy's typed data + NxdError kinds
+// Tests for core/checks/domain.ts — getWhy's typed data + NxdError kinds
 // on the cdb bundle fixtures (output rows live in
 // tests/commands/checks/why.test.ts). No Pi-hole handlers: the bundle
 // decision comes from seeded current/*.cdb, the answer from the dig
@@ -11,7 +11,7 @@ import type { ServerContext } from '../../../core/runtime/context.ts';
 import type { OwnDomainRow } from '../../../core/store/db.ts';
 
 import { categoryMask } from '../../../core/cdb/records.ts';
-import { getWhy } from '../../../core/checks/why.ts';
+import { getWhy } from '../../../core/checks/domain.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import {
   bin,

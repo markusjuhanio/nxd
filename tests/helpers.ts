@@ -55,7 +55,7 @@ import {
   replaceStoreRows,
   STORE_SCHEMA,
 } from '../core/store/db.ts';
-import { configCdbEntries } from '../core/system/bundle-build.ts';
+import { configCdbEntries } from '../core/store/publish.ts';
 import { usersCdbEntries } from '../core/users/users-cdb.ts';
 
 export class FakeChild extends EventEmitter {

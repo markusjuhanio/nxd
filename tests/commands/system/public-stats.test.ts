@@ -1,6 +1,6 @@
 // Tests for commands/system/public-stats.ts — the exact
 // stdout/stderr/exit through runMain; the fs side effects live in
-// tests/core/system/public-stats.test.ts.
+// tests/core/system/status-stats.test.ts.
 
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';

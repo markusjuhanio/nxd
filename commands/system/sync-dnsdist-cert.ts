@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // sync-dnsdist-cert.ts — weekly dnsdist cert sync; command logic lives in
-// core/system/sync-dnsdist-cert.ts
+// core/dnsdist/dnsdist.ts
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
+import { syncDnsdistCert } from '../../core/dnsdist/dnsdist.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
-import { syncDnsdistCert } from '../../core/system/sync-dnsdist-cert.ts';
 
 export const main = async (
   ctx: ServerContext,

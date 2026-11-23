@@ -1,11 +1,11 @@
 // Tests for commands/system/ovh-dyn.ts — the exact stdout/stderr/exit
 // through runMain; the fetch/journal assertions live in
-// tests/core/system/ovh-dyn.test.ts.
+// tests/core/system/dyndns.test.ts.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { DynFetch } from '../../../core/system/ovh-dyn.ts';
+import type { DynFetch } from '../../../core/system/dyndns.ts';
 
 import { main } from '../../../commands/system/ovh-dyn.ts';
 import { runMain } from '../../../core/runtime/cli.ts';

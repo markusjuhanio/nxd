@@ -1,4 +1,4 @@
-// Tests for core/checks/inspect.ts — getInspect's typed per-profile
+// Tests for core/checks/profile.ts — getInspect's typed per-profile
 // users.cdb records (output rows live in
 // tests/commands/checks/inspect.test.ts).
 
@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { maskCategories } from '../../../core/cdb/records.ts';
-import { getInspect } from '../../../core/checks/inspect.ts';
+import { getInspect } from '../../../core/checks/profile.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { fixtureCtx, ownRows, seedBundle } from '../../helpers.ts';
 

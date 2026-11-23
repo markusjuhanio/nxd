@@ -6,7 +6,7 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/system/commands.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { LIST } from '../../../core/system/commands.ts';
+import { LIST } from '../../../core/system/command-list.ts';
 import { fixtureCtx, makeIo, stderrText, stdoutText } from '../../helpers.ts';
 
 void test('commands prints LIST, exit 0', async () => {

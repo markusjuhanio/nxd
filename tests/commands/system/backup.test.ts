@@ -1,6 +1,6 @@
 // Tests for commands/system/backup.ts — the exact
 // stdout/stderr/exit through runMain; the spawn sequence and typed
-// results live in tests/core/system/backup.test.ts.
+// results live in tests/core/system/backups.test.ts.
 
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';

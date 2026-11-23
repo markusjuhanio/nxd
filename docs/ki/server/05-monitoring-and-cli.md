@@ -11,14 +11,14 @@ related_files:
   - core/checks/details.ts
   - commands/checks/check-ports.ts
   - commands/checks/why.ts
-  - core/checks/why.ts
+  - core/checks/domain.ts
   - commands/checks/inspect.ts
-  - core/checks/inspect.ts
+  - core/checks/profile.ts
   - core/cdb/decide.ts
   - core/cdb/bundle.ts
   - commands/checks/reset-logs.ts
   - commands/system/live.ts
-  - core/system/live.ts
+  - core/system/events.ts
   - core/checks/probes.ts
   - core/checks/machine.ts
   - core/checks/lists.ts
@@ -27,7 +27,7 @@ related_files:
   - core/checks/status.ts
   - core/checks/since.ts
   - commands/system/commands.ts
-  - core/system/commands.ts
+  - core/system/command-list.ts
   - core/store/db.ts
   - core/store/publish.ts
   - commands/users/usage.ts
@@ -53,19 +53,19 @@ related_files:
   - commands/system/file-check.ts
   - core/checks/files.ts
   - commands/system/public-page.ts
-  - core/system/public-page.ts
+  - core/system/status-page.ts
   - commands/system/build-public-page.ts
-  - core/system/build-public-page.ts
+  - core/system/status-page.ts
   - commands/system/public-stats.ts
-  - core/system/public-stats.ts
+  - core/system/status-stats.ts
   - commands/system/trim-stats.ts
   - commands/system/update-check.ts
-  - core/system/update-check.ts
+  - core/system/updates.ts
   - commands/system/collect-evidence.mts
   - commands/system/lists-update.ts
   - commands/system/bundle-build.ts
-  - core/system/lists-update.ts
-  - core/system/bundle-build.ts
+  - core/lists/fetch.ts
+  - core/store/publish.ts
   - core/lists/sources.ts
   - core/lists/blocklist.ts
   - core/lists/whitelist.ts
@@ -84,8 +84,8 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 | `check` | System Health | Fast health probe: daemon states, synthetic queries, cert windows, backups, hardware. Header shows two states: `network OK · machine OK`, or `CHECK <flags>` per side (machine flags: `memory`, `swap`, `disk`, `temp`, `load`, `cpu-wait`, `ssd`, `reboot` = `/var/run/reboot-required` exists, shown as `REBOOT needed` on the Uptime row; unattended-upgrades does not reboot by itself). New warnings: `swap` (>100 MB), `cpu-wait` (PSI avg300 >= 10), `ssd` (life <80%, SMART errors, >60°C, or any reallocation/program/erase failure). Rows: Memory + swap, CPU idle + wait, Top, SSD; `Queries` = today's queries and block % from the dnsdist daily stats (`_all`); `Lists` = the whole row from the `lists` table (`core/checks/lists.ts` `listsStatus` + `core/pure/format.ts` `listsRowText` — `<h>h ago|unknown · <m>M domains · fetch ok/total` where `<m>M domains` is the live `current/blocklist.cdb`'s unique record count via `cdbRecordCount`, dropped when the file is missing — not the per-list `name_count` sum; ` · N failed`/` · N stale` appended when rows are bad; a missing store renders `unknown`), warning `lists` when a download failed (`last_error`), a fetched list is over 12 h stale or the table is empty; `Bundle` = the dnsdist-reported loaded bundle version vs the disk's `current` (`v<n>`, or `v<n> · loaded <m> DRIFT`; stage C1 — warns `bundle` on any mismatch or a missing report), `Updates` = the newer Caddy version from `/var/lib/nxd-updates/status` (written daily 07:15 by `system/update-check.ts`: Caddy via GitHub releases API; `check` itself refreshes the snapshot on read when it is missing or older than the Caddy binary), warnings `update` and `update-check` (not run for 2 days or a part failed); DNS row adds `DNSSEC OK|FAIL` (unbound must SERVFAIL `dnssec-failed.org` and set `ad` for `isc.org`), warning `dnssec`; `Resolver` = the upstream state dnsdist reports via `/run/dnsdist/upstream` (`unbound`, `FALLBACK dns4eu`, `DOWN`, `unknown` when the file is missing; ` · fallback down` suffix when the fallback itself is unreachable), warnings `fallback` (unbound does not answer — traffic takes the fallback path; `Resolver` shows `DOWN` when dns4eu is down too) and `fallback-down` (the fallback unreachable, fires even while unbound serves); `DoH` = `<n> req · last <m>min ago` DoH queries in the check window, summed from the per-minute counts dnsdist `maintenance()` dumps to `/run/dnsdist/doh` (`0 req · last never` when empty); SECURITY adds an `Admin log` row (the `rsyslog` daemon state, warning `admin-log` when not `active`). Since C2-2 the user/profile counts and the profile SNI (the DoH/DoT credential since roadmap 4f — the probes take it from the same rows) come straight from the `profiles` store rows (the generated `data/*.lua` pipeline and the `lua-drift` verify it fed are deleted); a missing store degrades to zero counts. `/usr/local/bin/check` runs `check-all.ts`, which self-elevates to root, so `/var/lib/admin-audit/` status files are readable. |
 | `details` | Diagnostic Detail | Compact deep view: DoT, DNS block rate, VPN last handshake, WEB traffic (every Caddy access-log line — top paths/IPs/statuses; the DoH section is gone since roadmap 4f left DoH out of the log), security + upkeep on one line each (expanded only on problems), MACHINE (top memory users, CPU/memory/IO pressure, SSD wear and errors, largest dirs, temp and throttling). Rewritten layout with `row()` helper; label width (`LW`) set per section for phone-width fit (~48 columns). |
 | `usage [days]` | Multi-Tenant Metering | Query counts and block % per account and profile from dnsdist daily sums (`core/dnsdist/stats.ts`); default today, `usage N` = last N days (header adds `(data from <date>)` when the stats start later, `(no data)` when none); `TOTAL` = `_all` (incl. stats-off users and deleted profiles). LAN/VPN clients query dnsdist :53 since C1 and count under their `BINDS` profile. |
-| `why <user> <profile> <domain>` | Troubleshooting | Explains a profile's answer without query history (`core/checks/why.ts`): the bundle decision — the profile's `users.cdb` record (categories, own allow/deny rules) plus the `blocklist.cdb` match through `core/cdb/decide.ts` (the same semantics dnsdist's Lua port enforces since C1 — a `reason`/`answer` disagreement now means a bug, not drift); live answer via the profile's DoT name (`dig +tls +tls-hostname`, full chain incl. SafeSearch and limits; counts in the profile's daily stats); SafeSearch = kids profile and answer IP in `data/safesearch.lua`. Rows: `categories` (the profile's list set), `lists` (categories containing the name that are in the profile's set), `reason` = own allow → own deny → blocklist → allowed (or `SafeSearch`/`no address`). Never prints DoH paths or DoT names. |
-| `inspect <user> [profile]` | Troubleshooting | Prints the user's `users.cdb` records — the per-profile data dnsdist will enforce (`core/checks/inspect.ts` + `core/cdb/decide.ts` `userRecordFor`): categories, own rules, account, user/account qps limits, debug expiry, stats flag; every profile of the user, or only the named one. A profile missing from the bundle shows `record · missing` — drift is data here, not an error. Never prints DoH paths or DoT names. |
+| `why <user> <profile> <domain>` | Troubleshooting | Explains a profile's answer without query history (`core/checks/domain.ts`): the bundle decision — the profile's `users.cdb` record (categories, own allow/deny rules) plus the `blocklist.cdb` match through `core/cdb/decide.ts` (the same semantics dnsdist's Lua port enforces since C1 — a `reason`/`answer` disagreement now means a bug, not drift); live answer via the profile's DoT name (`dig +tls +tls-hostname`, full chain incl. SafeSearch and limits; counts in the profile's daily stats); SafeSearch = kids profile and answer IP in `data/safesearch.lua`. Rows: `categories` (the profile's list set), `lists` (categories containing the name that are in the profile's set), `reason` = own allow → own deny → blocklist → allowed (or `SafeSearch`/`no address`). Never prints DoH paths or DoT names. |
+| `inspect <user> [profile]` | Troubleshooting | Prints the user's `users.cdb` records — the per-profile data dnsdist will enforce (`core/checks/profile.ts` + `core/cdb/decide.ts` `userRecordFor`): categories, own rules, account, user/account qps limits, debug expiry, stats flag; every profile of the user, or only the named one. A profile missing from the bundle shows `record · missing` — drift is data here, not an error. Never prints DoH paths or DoT names. |
 | `debug-user <user> [min\|off]`, `debug-log <user>` | Troubleshooting | User-started, time-limited query log (default 15, max 60 min): the `debug_expiries` table row (`data/debug.lua` deleted C2-2 — dnsdist reads the `dbg/<user>` key from `config.cdb` since C1); dnsdist `debugLog` writes `HH:MM:SS profile TYPE name result` (`ok`, `blocked`, `safesearch`, `refused (limit)`) to `/run/nxd-debug/<user>.log` (tmpfs, `_dnsdist` 0750), max 5000 lines, closes and deletes it on expiry; `off` deletes it at once. On a tty `debug-log` colors each tailed line by its result — `ok` green, `blocked (…)` red, `safesearch` yellow, `refused (limit)` magenta; non-tty/piped output stays plain. Refused for `nxd_public` (shared public profiles). Only exception to "query names are not stored". |
 | `set-stats <user> on\|off` | Privacy | Toggles stats-off on the user's profile rows (the `stats_off` store column since b2-3; `stats=false` was the `users.lua` field, deleted C2-2); `off` also removes the user's rows from past daily files. |
 | `live [seconds]` | Real-Time Stream | Streaming multiplexer: live DNS queries, firewall packet drops, rate limit triggers, sudo invocations (`[seconds]` = the DoH window, default 30, min 5 — live.sh's `IV`; invalid values → usage error). Header buckets `DoH per N s, DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT` — `DoH` = `N req/Ns` counts diffed from dnsdist's `/run/dnsdist/doh` bucket dump per window (counts only — DoH is not logged per request: the `*.{$DOMAIN}` site carrying the route has no `log` block); WEB = every Caddy access-log line. |
@@ -218,7 +218,7 @@ Read mode reads the `limits` table since roadmap 2(b3-1); write mode goes to the
 - `backup`: Execute the asymmetric `age` encrypted backup to the USB drive — the whole flow in one run (mount → archive → encrypt → audit-log mirror → 7-day prune → status → unmount); cron (`/etc/cron.d/nxd`) runs it nightly, `sudo backup` on demand. The archive's `state/` also carries `data.sqlite`, a consistent snapshot of `/var/lib/nxd/data.sqlite` (mode 600; `data-db.txt` records `snapshot`/`absent`/`failed` — a failed snapshot never fails the backup).
 - `reset-logs`: Reset the `check`/`details` reporting-window counters (writes the epoch to `/etc/check-reset`); logs are not deleted.
 - `commands`: List all available administrative CLI commands.
-- `lists-update`: Sync the `lists` table to the repo catalog `LIST_SOURCES` first (C2-1 — missing urls added, departed urls removed, categories updated without resetting fetch status; a new blocklist just goes into `LIST_SOURCES`), then download every row to `/var/lib/nxd/lists/<sha256(url)[:16]>.txt` (cron 4×/day at :50; `core/system/lists-update.ts`). `file://` urls read the deployed file under `/opt/nxd/dns/lists/` only; other urls fetch with a 120 s timeout. Prints `ok <names> <url>` / `fail <reason> <url>` per list and `lists: <ok>/<total> ok`; exit 1 when any failed or the table is empty. A fetch error, a fetched list with zero name-shaped lines (an empty `file://` list is legitimate — the repo owns it) or a >50 % shrink keeps the last good file and sets `last_error`; success rewrites the file atomically (only on change), stamps `last_ok`/`name_count` and clears `last_error`. Orphan `*.txt` files whose url left the table are deleted. Since A4 a non-empty run also rebuilds `blocklist.cdb` and appends `blocklist.cdb: <names> names (<files> files, <missing> missing, <skipped> skipped)` + `bundle: v<n>|unchanged` lines (the `writeStore` inside already refreshed `users.cdb`+`config.cdb` into its own version).
+- `lists-update`: Sync the `lists` table to the repo catalog `LIST_SOURCES` first (C2-1 — missing urls added, departed urls removed, categories updated without resetting fetch status; a new blocklist just goes into `LIST_SOURCES`), then download every row to `/var/lib/nxd/lists/<sha256(url)[:16]>.txt` (cron 4×/day at :50; `core/lists/fetch.ts`). `file://` urls read the deployed file under `/opt/nxd/dns/lists/` only; other urls fetch with a 120 s timeout. Prints `ok <names> <url>` / `fail <reason> <url>` per list and `lists: <ok>/<total> ok`; exit 1 when any failed or the table is empty. A fetch error, a fetched list with zero name-shaped lines (an empty `file://` list is legitimate — the repo owns it) or a >50 % shrink keeps the last good file and sets `last_error`; success rewrites the file atomically (only on change), stamps `last_ok`/`name_count` and clears `last_error`. Orphan `*.txt` files whose url left the table are deleted. Since A4 a non-empty run also rebuilds `blocklist.cdb` and appends `blocklist.cdb: <names> names (<files> files, <missing> missing, <skipped> skipped)` + `bundle: v<n>|unchanged` lines (the `writeStore` inside already refreshed `users.cdb`+`config.cdb` into its own version).
 - `bundle-build` (roadmap 2b A4 + stage C1): rebuild all three CDBs and publish the next bundle version by hand — `blocklist.cdb` from the downloaded lists, `users.cdb` and `config.cdb` from the store — under `/var/lib/nxd/bundle/v<n>/` with the `current` symlink flipped atomically (sha256-verified MANIFEST, CDB read-back verification before flip, newest 3 kept, unchanged inputs → no new version). Prints `blocklist.cdb: <n> names (<f> files, <m> missing, <s> skipped)`, `users.cdb: <n> keys`, `config.cdb: <n> keys`, `bundle: v<n>` or `bundle: unchanged`; a missing store is refused (`data store missing`). The cron `lists-update` and every store write already keep it fresh; this is the manual/DR path. `why`/`inspect` read it through `currentCdb` and dnsdist serves from it since C1.
 
 ## Daily query stats

@@ -1,4 +1,4 @@
-// inspect.ts — one user's users.cdb records: the per-profile data
+// core/checks/profile.ts — one user's users.cdb records: the per-profile data
 // dnsdist will enforce (roadmap 2b A5). getInspect resolves the user,
 // takes its profile rows (one when a profile is given) and looks each
 // up in the bundle; a profile missing from users.cdb reports

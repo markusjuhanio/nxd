@@ -12,6 +12,7 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { FileCheckResult } from './files.ts';
 import type { ListsStatus } from './lists.ts';
 
+import { certDays, wildcardCrt } from '../dnsdist/certs.ts';
 import { readRatelimit } from '../dnsdist/ratelimit.ts';
 import { todayTotals } from '../dnsdist/stats.ts';
 import { awkNum, countList, fmtF } from '../pure/format.ts';
@@ -40,13 +41,7 @@ import {
   dotSrcIps,
   droppedLines,
 } from './ports.ts';
-import {
-  caddyEntries,
-  certDays,
-  dotOpen,
-  wgPeers,
-  wildcardCrt,
-} from './probes.ts';
+import { caddyEntries, dotOpen, wgPeers } from './probes.ts';
 import { checkWindow } from './since.ts';
 import { backupStatus } from './status.ts';
 

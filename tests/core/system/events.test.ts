@@ -1,4 +1,4 @@
-// Tests for core/system/live.ts — liveEvents drives fake tail/journalctl/
+// Tests for core/system/events.ts — liveEvents drives fake tail/journalctl/
 // dig/wg/clear children through makeRunner and asserts the emitted lines.
 
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import type { SpawnHandler } from '../../helpers.ts';
 
 import { localYmdHms } from '../../../core/pure/format.ts';
-import { dohWindow, liveEvents } from '../../../core/system/live.ts';
+import { dohWindow, liveEvents } from '../../../core/system/events.ts';
 import { bin, fixtureCtx, makeRunner } from '../../helpers.ts';
 
 const ESC = '\u001b';

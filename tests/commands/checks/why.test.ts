@@ -1,6 +1,6 @@
 // Tests for commands/checks/why.ts — output/exit through runMain on
 // the cdb bundle fixtures (getWhy's typed data is in
-// tests/core/checks/why.test.ts). No Pi-hole handlers at all.
+// tests/core/checks/domain.test.ts). No Pi-hole handlers at all.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

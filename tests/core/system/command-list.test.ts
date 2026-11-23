@@ -1,11 +1,11 @@
-// Tests for core/system/commands.ts — the golden literal pins LIST
+// Tests for core/system/command-list.ts — the golden literal pins LIST
 // (conventions.md → Repo checklist: the commands list text and this
 // literal change together).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { LIST } from '../../../core/system/commands.ts';
+import { LIST } from '../../../core/system/command-list.ts';
 
 void test('commands LIST equals the bash heredoc', () => {
   // golden text = the commands.sh <<'LIST' heredoc at ed8b461 (the file was

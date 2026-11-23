@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 
-// safesearch-update.ts — hourly SafeSearch address refresh (ports
+// core/system/safesearch.ts — hourly SafeSearch address refresh (ports
 // safesearch-update.sh): resolves the kids engines' safe addresses via
 // local unbound and atomically replaces data/safesearch.lua only when the
 // sorted addresses change, so file-check stays quiet; a failed lookup
@@ -17,7 +17,7 @@ import {
 import { NxdError } from '../runtime/errors.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
 import { openStore } from '../store/db.ts';
-import { publishConfigCdb } from './bundle-build.ts';
+import { publishConfigCdb } from '../store/publish.ts';
 
 // { changed } tells the command which line to print; a failed resolve
 // throws NxdError — runMain prints the text to stderr and exits 1.

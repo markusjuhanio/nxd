@@ -1,4 +1,4 @@
-// live.ts — real-time view of DoT, VPN, web, firewall and
+// core/system/events.ts — real-time view of DoT, VPN, web, firewall and
 // rate-limit events (ports live.sh + live-sec.inc, no set -e). The
 // streams run as stream() children with the awk line-parsers ported to
 // JS; the polls become intervals. Ctrl-C kills everything like the
@@ -10,13 +10,13 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { StreamHandle } from '../runtime/exec.ts';
 
 import { makeIpTagger } from '../checks/iptag.ts';
-import { caddyEntry } from '../checks/probes.ts';
 import { parseRatelimitEntries } from '../dnsdist/ratelimit.ts';
 import { dohDelta, dohDump } from '../dnsdist/stats.ts';
 import { localYmdHms } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { run, stream } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
+import { caddyEntry } from './caddy.ts';
 
 const ESC = '\u001b';
 

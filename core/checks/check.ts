@@ -11,20 +11,22 @@ import { join } from 'node:path';
 
 import type { RatelimitStats } from '../dnsdist/ratelimit.ts';
 import type { ServerContext } from '../runtime/context.ts';
+import type { UpdatesStatus } from '../system/updates.ts';
 import type { FileCheckResult } from './files.ts';
 import type { ListsStatus } from './lists.ts';
-import type { DnsProbes, UpdatesStatus } from './probes.ts';
+import type { DnsProbes } from './probes.ts';
 
 import { accountRows } from '../accounts/accounts.ts';
 import { currentBundleVersion } from '../cdb/bundle.ts';
+import { certDays, certEnddate, wildcardCrt } from '../dnsdist/certs.ts';
 import { readRatelimit } from '../dnsdist/ratelimit.ts';
 import { dohDump, todayTotals } from '../dnsdist/stats.ts';
 import { awkNum } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
-import { readIfExists } from '../runtime/fsx.ts';
-import { checkUpdates } from '../system/update-check.ts';
+import { mtimeSec, readIfExists } from '../runtime/fsx.ts';
+import { checkUpdates, updatesStatus } from '../system/updates.ts';
 import { storeProfiles } from '../users/users.ts';
 import { checkFiles } from './files.ts';
 import { listsStatus } from './lists.ts';
@@ -49,18 +51,13 @@ import {
 import { dotAcceptedLines, dotSrcIps, droppedLines } from './ports.ts';
 import {
   caddyEntries,
-  certDays,
-  certEnddate,
   dnsProbes,
   dohProbe,
   dotOpen,
   dotProbe,
   listeningPorts,
-  mtimeSec,
   profileAgeDays,
-  updatesStatus,
   wgPeers,
-  wildcardCrt,
 } from './probes.ts';
 import { checkWindow } from './since.ts';
 import { backupStatus } from './status.ts';
