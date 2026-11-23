@@ -1,3 +1,7 @@
+## [2026-11-23 11:21] [nxd] [main] Move server/lists → core/lists/custom
+
+**Plan**: `.agents/plans/2026-11-23-custom-lists-rename.md` — approved, not started.
+
 ## [2026-11-23 11:04] [nxd] [main] 4d P3 — shared check collectors
 
 **Objective & Rationale**: roadmap 4d task P3 — W6 shared collectors, W7 wildcardCrt, W9 one ratelimit parser, W3 getWhy returns data, Part-6 checkFiles `kind`/`changes` readers.

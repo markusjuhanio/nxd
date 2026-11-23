@@ -485,7 +485,7 @@ export const main = async (
     }
     const LIST_RE =
       /^(!.*|\|\|[a-z0-9-]+(\.[a-z0-9-]+)+\^|[a-z0-9-]+(\.[a-z0-9-]+)+)?$/;
-    const listsDir = `${ctx.repoDir}/server/lists`;
+    const listsDir = `${ctx.repoDir}/core/lists/custom`;
     if (existsSync(listsDir)) {
       for (const name of readdirSync(listsDir).sort()) {
         if (!name.endsWith('.txt')) {
@@ -496,7 +496,7 @@ export const main = async (
           LIST_RE,
         );
         if (bad.length > 0) {
-          io.out.write(`invalid list line in server/lists/${name}:\n`);
+          io.out.write(`invalid list line in core/lists/custom/${name}:\n`);
           for (const b of bad) {
             io.out.write(`${b}\n`);
           }

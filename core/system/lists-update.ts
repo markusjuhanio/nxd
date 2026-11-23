@@ -94,7 +94,7 @@ export const countListNames = (text: string): number => {
 const FETCH_TIMEOUT_MS = 120_000;
 
 // file:// reads stay inside ctx.listsSrcDir — the only legitimate
-// local lists are the deployed ones (server/lists/ →
+// local lists are the deployed ones (core/lists/custom/ →
 // /opt/nxd/dns/lists). A url anywhere else is refused.
 const readLocalList = (ctx: ServerContext, url: string): string | null => {
   const p = url.slice('file://'.length);

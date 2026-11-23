@@ -5,7 +5,8 @@
 // generator reads back. A new blocklist goes into this catalog and the
 // next `lists-update` run picks it up; removing a line deletes the
 // row and its downloaded file on the next run (the file:// paths must
-// stay the server/lists/ deploy targets, manifest row server/lists/).
+// stay the core/lists/custom/ deploy targets, manifest row
+// core/lists/custom/).
 import { createHash } from 'node:crypto';
 
 import type { ListCategory } from '../store/db.ts';

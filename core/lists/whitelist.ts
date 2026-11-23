@@ -1,5 +1,5 @@
 // core/lists/whitelist.ts — the repo-owned global allow list
-// (nxd-whitelist): server/lists/nxd-whitelist.txt deploys to
+// (nxd-whitelist): core/lists/custom/nxd-whitelist.txt deploys to
 // ctx.listsSrcDir and every name in it lands as an allow rule in
 // every users.cdb profile record — a false flag in any blocklist is
 // undone for the whole service with one committed line. Not a

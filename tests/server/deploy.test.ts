@@ -155,8 +155,9 @@ const fixture = (): Fixture => {
   const binDir = ctx.binDir;
   const sbinDir = ctx.sbinDir;
   mkdirSync(join(repo, 'commands'), { recursive: true });
-  mkdirSync(join(repo, 'server', 'lists'), { recursive: true });
   mkdirSync(join(repo, 'core'), { recursive: true });
+  mkdirSync(join(repo, 'core', 'lists', 'custom'), { recursive: true });
+  mkdirSync(join(repo, 'server'), { recursive: true });
   mkdirSync(join(srv, 'core'), { recursive: true });
   mkdirSync(join(srv, 'commands'), { recursive: true });
   mkdirSync(binDir, { recursive: true });
@@ -710,7 +711,7 @@ void test('visudo failure rejects sudoers rows', async () => {
 void test('invalid list line aborts deploy', async () => {
   const f = fixture();
   writeFileSync(
-    join(f.repo, 'server', 'lists', 'bad.txt'),
+    join(f.repo, 'core', 'lists', 'custom', 'bad.txt'),
     'good.domain\nBAD LINE!!\n',
   );
   writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
@@ -719,7 +720,7 @@ void test('invalid list line aborts deploy', async () => {
   // 4ab37d6:dns/deploy.sh:72-73 — grep -vnE '<re>' | head -3
   assert.ok(
     r.out.includes(
-      'invalid list line in server/lists/bad.txt:\n2:BAD LINE!!\n',
+      'invalid list line in core/lists/custom/bad.txt:\n2:BAD LINE!!\n',
     ),
   );
 });
