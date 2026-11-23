@@ -27,7 +27,7 @@
 - [x] implement P4 (W19/W20/W21/W10/W23) + KI/manual docs
 - [x] `npm run check` green
 - [x] change review round 1 — no findings
-- [ ] commit + push
+- [x] commit `f5623b1` + push
 - [ ] owner: `deploy` on mini → `file-check accept` → `check` all OK
 - [ ] owner: plan "Test it yourself" — `debug-user nxd_markus 5` publish → `check` `Bundle · v…` no DRIFT → `debug-user off`; `show-domains nxd_markus` unchanged; `live` header + Ctrl-C
 
@@ -35,52 +35,11 @@
 
 **Files Modified**: 29 files — `server/{deploy.ts,dnsdist/dnsdist.conf}`, `core/{checks/{check,details,probes}.ts,runtime/{config,exec}.ts,system/update-caddy.ts,users/own-domains.ts,users/lifecycle.ts,profiles/lifecycle.ts,accounts/lifecycle.ts}`, `commands/{checks/{check-all,check-details}.ts,users/show-domains.ts}`, `tests/**` (9 files), `docs/ki/{conventions.md,core/01-shared-core.md,server/01-architecture-and-flow.md,server/04-operations-and-deploy.md,server/05-monitoring-and-cli.md}`, `docs/manual/03-troubleshooting.md`
 **Plan**: `.agents/plans/2026-11-23-p4-hidden-errors.md`
-**Git Context**: last push `622d602`/`541e1be` (P1)
+**Git Context**: `f5623b1` stop hiding probe, spawn and reload failures
 **Verification Status**: Verified - No Issues
-**Pushed**: No
+**Pushed**: Yes (f5623b1)
 **Deployed**: No
 **Status**: In progress
-
-## [2026-11-23 00:40] [nxd] [main] 4d P1 — finish the command shape
-
-**Objective & Rationale**: roadmap 4d task P1 (workaround-scan W1/W2/W3/W11): commands own their exit codes and usage errors, shared formatters live in `core/pure/`, small duplicates deduped — output and exit codes unchanged except `elevate`'s signal-kill exit (now `execCode`'s 128+signo, was 1).
-
-**Plan**: `.agents/plans/2026-11-23-p1-command-shape.md` — approved by owner ("commit and push when reviewed").
-
-**Implementation Plan Summary**:
-- `checkUpdates` → `Promise<void>`; `commands/system/update-check.ts` a real `main` (the last `export const main = <core fn>` alias gone); `tests/commands/delegation.test.ts` deleted.
-- `why`/`inspect`/`debug-user`/`debug-log` usage errors → `throw new NxdError('usage', …)` (same stderr + exit 1 via `runMain`); `restore-test` untouched (exit 2 → D3).
-- `listsRowText`/`windowLabel`/`blocklistSummary` → `core/pure/format.ts`; `colorDebugLine` → private in `commands/checks/debug-log.ts`.
-- W11: `validName` in `getAccount`, `execCode` in `elevate`, shared `errText` in `fsx.rmReason`, one module-level `overflow` in `exec.ts`; test helpers renamed `outText`/`errText` → `stdoutText`/`stderrText` (production `errText` untouched in the 4 files that import it).
-
-**Walkthrough Summary**:
-- Bulk helper rename done by a worker subagent (48 files, per-import scoping); I did core/commands/docs + the six test files the rename could not cover.
-- `npm run check` first failed on import-sort + a stray worker script under `.agents/` — `eslint --fix` + script removal + `prettier --write` → green (563/563).
-- Change review 2 rounds: r1 one low (a renamed comment pointed at the wrong `errText`), fixed; r2 clean.
-
-**Evidence**:
-- Verified: `npm run check` green in-repo (typecheck, eslint, prettier, 563 tests); change-review reports `.agents/reports/verification-findings.md` (round 2 "no findings"); `git status` clean after push `622d602`.
-- Verified (owner, mini): `deploy` → `deployed 541e1be`, `file-check accept` baseline 305 entries, `check` all OK; `why nxd_markus default` (missing domain) → `usage: why <user> <profile> <domain>` on stderr, non-zero exit (`&&` chain halted); `why` with full args correct on two domains; `/opt/nxd/commands/system/update-check.ts` → no output, `echo $?` = 0, `TS=` line present in `/var/lib/nxd-updates/status`.
-
-**Execution Rules**: server deploy/tests are owner-run; `update-check` has no `/usr/local/bin` link — call the deployed path.
-
-**Current Status / TODOs**:
-- [x] implement P1 (W1/W2/W3/W11) + KI docs
-- [x] `npm run check` green
-- [x] change review (2 rounds, round 2 no findings)
-- [x] commit `622d602` + push
-- [x] owner: `deploy` on mini → `deployed 541e1be`, `file-check accept` (305 entries), `check` all OK
-- [x] owner: plan "Test it yourself" — `why` usage→stderr + non-zero exit; `/opt/nxd/commands/system/update-check.ts` → exit 0 + `TS=` in `/var/lib/nxd-updates/status`
-
-**Blockers**: None
-
-**Files Modified**: 77 files — `commands/**`, `core/**`, `tests/**` (incl. deleted `tests/commands/delegation.test.ts`), `docs/ki/{conventions.md,core/01-shared-core.md,server/05-monitoring-and-cli.md,server/06-conventions.md}`
-**Plan**: `.agents/plans/2026-11-23-p1-command-shape.md`
-**Git Context**: `622d602` finish the command shape — commands own exit codes and usage; `541e1be` record 4d p1 command-shape in work-log
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (622d602, 541e1be)
-**Deployed**: Yes (541e1be — owner `deploy` output)
-**Status**: Done
 
 ## [2026-11-23 00:10] [nxd] [main] 4d final base check — workaround scan recorded
 
