@@ -94,7 +94,7 @@
 - [x] scan + report
 - [x] owner decisions recorded (D1–D5)
 - [x] tasks in roadmap, committed + pushed (`5dd7d51`)
-- [ ] owner: the six server checks when convenient — a task line in roadmap 4d
+- [x] owner: the six server checks — done 2026-11-23, results recorded in roadmap 4d
 - [x] owner: P7 decided — drop the `profiles.path` column
 
 **Blockers**: None
