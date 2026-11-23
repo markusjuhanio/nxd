@@ -22,7 +22,9 @@ import { basename, dirname, join, relative } from 'node:path';
 // link points at the deployed copy
 // /opt/nxd/dns/deploy.ts (its own manifest file row), not this clone path:
 // the entry point must exist in every checkout state, including a parked
-// old rollback.
+// old rollback. 4d D4: a failed post-copy action leaves
+// /var/lib/nxd-deploy/pending — the next deploy lists it, reruns it and
+// the links step, then deletes the file.
 import type { Io } from '../core/runtime/cli.ts';
 import type { ServerContext } from '../core/runtime/context.ts';
 
@@ -285,6 +287,7 @@ export const main = async (
   const mode = args[0] ?? 'apply';
   const prevDir = join(ctx.deployStateDir, 'prev');
   const lastPath = join(ctx.deployStateDir, 'last');
+  const pendingPath = join(ctx.deployStateDir, 'pending');
   try {
     mkdirSync(ctx.deployStateDir, { recursive: true });
     try {
@@ -414,8 +417,16 @@ export const main = async (
     );
     const stale = staleLinkList(ctx, new Set(linkRows.map((r) => r.l)));
 
+    // 4d D4 — post-copy work a failed deploy left behind: the file's
+    // lines plus the links step. Present ⇔ there is work to rerun —
+    // an empty file still marks links-step work.
+    const pendingExists = existsSync(pendingPath);
+    const pending = (readIfExists(pendingPath) ?? '')
+      .split('\n')
+      .filter((l) => l !== '');
+
     // deploy.sh:41-45 — in-sync exit; apply/<commit> still records `last`.
-    if (ch.length === 0 && stale.length === 0) {
+    if (ch.length === 0 && stale.length === 0 && !pendingExists) {
       io.out.write('server is in sync with the repo\n');
       if (mode !== 'status' && mode !== 'dry-run') {
         atomicWrite(lastPath, `${headId}\n`, 0o644);
@@ -438,6 +449,13 @@ export const main = async (
       for (const p of stale) {
         io.out.write(`  link ${p}\n`);
       }
+    }
+    if (pendingExists) {
+      io.out.write('pending actions from the last failed deploy:\n');
+      for (const p of pending) {
+        io.out.write(`  ${p}\n`);
+      }
+      io.out.write('  links\n');
     }
     if (mode === 'status' || mode === 'dry-run') {
       return 0;
@@ -578,6 +596,10 @@ export const main = async (
       }
     }
 
+    // 4d D4 — rerun a previous deploy's unfinished post-actions with
+    // this one's; the Set + sort below dedupes overlaps.
+    act.push(...pending);
+
     // deploy.sh:99-114 — linter gate; any failure restores prev first.
     const acts = [...new Set(act)].sort();
     const actText = acts.join('\n');
@@ -631,57 +653,71 @@ export const main = async (
       }
     }
 
+    // 4d D4 — record the merged post-actions before running them: any
+    // stop (throw, return 1, kill) leaves the file for the next deploy.
+    // An empty file still marks links-step work.
+    atomicWrite(
+      pendingPath,
+      acts.length === 0 ? '' : `${acts.join('\n')}\n`,
+      0o644,
+    );
+
     // deploy.sh:116-128 — post-actions in sorted order.
-    for (const x of acts) {
-      if (x.startsWith('apt-install:')) {
-        const pkg = x.slice('apt-install:'.length);
-        try {
-          await run([bin.aptGet, 'update'], {
+    try {
+      for (const x of acts) {
+        if (x.startsWith('apt-install:')) {
+          const pkg = x.slice('apt-install:'.length);
+          try {
+            await run([bin.aptGet, 'update'], {
+              runner: ctx.runner,
+              stdout: 'inherit',
+            });
+            await run([bin.aptGet, 'install', '-y', pkg], {
+              runner: ctx.runner,
+              stdout: 'inherit',
+            });
+          } catch {
+            io.out.write(
+              `apt update/install failed: ${pkg}; recorded pending — the next deploy retries it\n`,
+            );
+            return 1;
+          }
+        } else if (x === 'daemon-reload') {
+          await run([bin.systemctl, 'daemon-reload'], {
             runner: ctx.runner,
             stdout: 'inherit',
           });
-          await run([bin.aptGet, 'install', '-y', pkg], {
-            runner: ctx.runner,
-            stdout: 'inherit',
-          });
-        } catch {
-          io.out.write(
-            `apt update/install failed: ${pkg}; rerun: apt-get update && apt-get install -y ${pkg}\n`,
-          );
-          return 1;
-        }
-      } else if (x === 'daemon-reload') {
-        await run([bin.systemctl, 'daemon-reload'], {
-          runner: ctx.runner,
-          stdout: 'inherit',
-        });
-      } else if (x === 'ufw-reload') {
-        const r = await run([bin.ufw, 'reload'], {
-          allowFail: true,
-          runner: ctx.runner,
-          stdout: 'ignore',
-        });
-        if (r.code !== 0) {
-          await restorePrev(ctx, prevDir);
-          await run([bin.ufw, 'reload'], {
+        } else if (x === 'ufw-reload') {
+          const r = await run([bin.ufw, 'reload'], {
             allowFail: true,
             runner: ctx.runner,
             stdout: 'ignore',
           });
-          io.out.write('ufw reload failed, previous rules restored\n');
-          return 1;
+          if (r.code !== 0) {
+            await restorePrev(ctx, prevDir);
+            await run([bin.ufw, 'reload'], {
+              allowFail: true,
+              runner: ctx.runner,
+              stdout: 'ignore',
+            });
+            io.out.write('ufw reload failed, previous rules restored\n');
+            return 1;
+          }
+        } else if (x.startsWith('reload:')) {
+          await run([bin.systemctl, 'reload', x.slice('reload:'.length)], {
+            runner: ctx.runner,
+            stdout: 'inherit',
+          });
+        } else if (x.startsWith('restart:')) {
+          await run([bin.systemctl, 'restart', x.slice('restart:'.length)], {
+            runner: ctx.runner,
+            stdout: 'inherit',
+          });
         }
-      } else if (x.startsWith('reload:')) {
-        await run([bin.systemctl, 'reload', x.slice('reload:'.length)], {
-          runner: ctx.runner,
-          stdout: 'inherit',
-        });
-      } else if (x.startsWith('restart:')) {
-        await run([bin.systemctl, 'restart', x.slice('restart:'.length)], {
-          runner: ctx.runner,
-          stdout: 'inherit',
-        });
       }
+    } catch (err) {
+      io.out.write('pending actions recorded — the next deploy retries them\n');
+      throw err;
     }
 
     // deploy.sh:130-133 — create or repoint command links.
@@ -704,6 +740,9 @@ export const main = async (
       rmSync(p, { force: true });
       io.out.write(`remove link: ${p}\n`);
     }
+
+    // 4d D4 — post-copy work finished; drop the rerun record.
+    rmSync(pendingPath, { force: true });
 
     // deploy.sh:135-137 — record the deploy and report.
     atomicWrite(lastPath, `${headId}\n`, 0o644);

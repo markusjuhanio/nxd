@@ -248,7 +248,7 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 3. Kopioi muuttuneet tiedostot, poistaa repossa poistettuja tiedostoja ja vanhoja linkkejiä (poistot listataan ennen vahvistusta), asettaa oikeudet ja tallentaa korvatut ja poistetut tiedostot kansioon `/var/lib/nxd-deploy/prev`.
 4. Tarkistaa asetukset: `caddy adapt`, `dnsdist --check-config`, `unbound-checkconf`, `sshd -t`.
 5. Jos tarkistus epäonnistuu: palauttaa vanhat tiedostot, eikä mitään käynnistetä uudelleen.
-6. Muuten: ajaa jälkitoimet (apt-install ajaa apt-get updaten ja apt-get installin), lataa tai käynnistää muuttuneet palvelut uudelleen, päivittää linkit ja kirjaa ajon.
+6. Muuten: ajaa jälkitoimet (apt-install ajaa apt-get updaten ja apt-get installin), lataa tai käynnistää muuttuneet palvelut uudelleen, päivittää linkit ja kirjaa ajon. Jos jälkitoimi tai linkkivaihe epäonnistuu, se tallennetaan tiedostoon `/var/lib/nxd-deploy/pending`, ja seuraava `deploy` (sekä `deploy status`) listaa sen kohdassa `pending actions from the last failed deploy:` ja suorittaa sen uudelleen.
 
 Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komennolla `git revert` (historiaa ei saa muuttaa, koska deploy päivittää `main`-haaran vain eteenpäin).
 
@@ -297,7 +297,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 - Data (käyttäjäprofiilien uuid-tilat): `/opt/nxd/dns/data/`
 - Tietokanta (tilit, käyttäjät, profiilit, rajat, debug-ajat, omat domainit, estolistat, SafeSearch-osoitteet): `/var/lib/nxd/data.sqlite`
 - Ladatut estolistat: `/var/lib/nxd/lists/`
-- Deployn tila: `/var/lib/nxd-deploy/`
+- Deployn tila (viimeisin commit, edelliset tiedostot, kesken jääneet jälkitoimet `pending`): `/var/lib/nxd-deploy/`
 - Ylläpitäjän loki: `/var/lib/admin-audit/`
 - Tilastot: `/var/lib/nxd-stats/`, uhkaestot `/var/lib/nxd-threats/`
 - Julkinen sivu: `/srv/public-root/`

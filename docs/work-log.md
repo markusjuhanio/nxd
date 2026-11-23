@@ -1,8 +1,10 @@
-## [2026-11-23 16:17] [nxd] [main] roadmap 4d D4 — deploy pending actions
+## [2026-11-23 17:03] [nxd] [main] roadmap 4d D4 — deploy pending actions
 
 - Task: roadmap 4d D4 — record a failed post-copy action in `server/deploy.ts` as pending (`/var/lib/nxd-deploy/pending`); the next `deploy` reruns it + the links step instead of "in sync" (W22).
-- Plan: `.agents/plans/2026-11-23-deploy-pending-actions.md` — approved, not started. Complexity 4/10; plan review 3 rounds, round 3 no findings (`.agents/reports/plan-review-deploy-pending-actions-r3.md`).
-- Status: **plan approved, not started**.
+- Plan: `.agents/plans/2026-11-23-deploy-pending-actions.md` — approved, implemented as written, no deviations. Complexity 4/10; plan review 3 rounds, round 3 no findings (`.agents/reports/plan-review-deploy-pending-actions-r3.md`).
+- Files: `server/deploy.ts` (pending write/read/merge/delete, `existsSync` gate, status listing, try/catch note, apt message), `tests/server/deploy.test.ts` (6 pending cases: rerun+links, merge/dedupe, status listing, empty file, stray dir, apt/ufw updates), `docs/ki/server/04`+`05`, `docs/ki/conventions.md` (Repo checklist line), `docs/manual/01`+`02` (Finnish).
+- Verify: `npm run check` green (typecheck, lint, format, 594 tests). Change review: 3 rounds — r1 found the empty-`pending` hole (in-sync counted lines, not presence → links-step loss after a mid-links stop), r2 the unreadable-`pending` variant (a directory → `readIfExists` null → in-sync; now gated on `existsSync`); r3 no findings. Pushed: no. Deployed: no.
+- Status: **implemented** — commit + owner `after push` steps 1–6 on mini pending.
 
 ## [2026-11-23 16:16] [nxd] [main] remove DNSBunker CTI feed
 

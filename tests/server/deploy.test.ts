@@ -310,6 +310,7 @@ const runDeploy = async (
 };
 
 const lastPath = (f: Fixture): string => join(f.state, 'last');
+const pendingPath = (f: Fixture): string => join(f.state, 'pending');
 const prevDir = (f: Fixture): string => join(f.state, 'prev');
 // --backup-dir=<prev>/<abs server path>: the server path is embedded
 // verbatim under prev, so the backup of <srv>/core/x lives at
@@ -741,7 +742,7 @@ void test('apt-install action runs update then install', async () => {
   );
 });
 
-void test('apt failure prints the rerun hint and aborts', async () => {
+void test('apt failure records pending and aborts', async () => {
   const f = fixture();
   writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
   writeFileSync(
@@ -751,16 +752,17 @@ void test('apt failure prints the rerun hint and aborts', async () => {
   f.handlers[bin.aptGet] = () => ({ code: 1 });
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 1);
-  // 4ab37d6:dns/deploy.sh:118
+  // 4d D4 — the manual rerun hint is gone; the next deploy retries it
   assert.ok(
     r.out.includes(
-      'apt update/install failed: hello; rerun: apt-get update && apt-get install -y hello\n',
+      'apt update/install failed: hello; recorded pending — the next deploy retries it\n',
     ),
   );
+  assert.equal(readFileSync(pendingPath(f), 'utf8'), 'apt-install:hello\n');
   assert.equal(existsSync(lastPath(f)), false);
 });
 
-void test('ufw-reload failure restores prev, retries, aborts', async () => {
+void test('ufw-reload failure restores prev, retries, keeps pending', async () => {
   const f = fixture();
   const dst = join(f.srv, 'config.env');
   writeFileSync(dst, 'OLD\n');
@@ -768,6 +770,9 @@ void test('ufw-reload failure restores prev, retries, aborts', async () => {
     join(f.repo, 'server', 'manifest'),
     manifestText(f.srv, 'ufw-reload'),
   );
+  // an earlier deploy's unfinished action — it must survive this failure
+  mkdirSync(f.state, { recursive: true });
+  writeFileSync(pendingPath(f), 'restart:cron\n');
   let n = 0;
   f.handlers[bin.ufw] = () => (++n === 1 ? { code: 1 } : {});
   const r = await runDeploy(f, ['apply']);
@@ -777,6 +782,151 @@ void test('ufw-reload failure restores prev, retries, aborts', async () => {
   assert.equal(readFileSync(dst, 'utf8'), 'OLD\n');
   assert.equal(f.calls.filter((c) => c.argv[0] === bin.ufw).length, 2);
   assert.equal(existsSync(lastPath(f)), false);
+  // 4d D4 — the file was rewritten with the merged, sorted actions and
+  // stays for the next deploy
+  assert.equal(
+    readFileSync(pendingPath(f), 'utf8'),
+    'restart:cron\nufw-reload\n',
+  );
+});
+
+void test('failed restart leaves pending; next deploy reruns it and links', async () => {
+  const f = fixture();
+  writeFileSync(join(f.srv, 'config.env'), 'OLD\n');
+  writeFileSync(
+    join(f.repo, 'server', 'manifest'),
+    manifestText(f.srv, 'restart:cron'),
+  );
+  const linkPath = join(f.binDir, 'xcmd');
+  const linkTarget = join(f.repo, 'commands', 'x.ts');
+  writeFileSync(join(f.repo, 'server', 'links'), `${linkPath}|${linkTarget}\n`);
+  // first deploy: the restart fails after the copy — the links step and
+  // the `last` write are never reached
+  f.handlers[bin.systemctl] = (argv) =>
+    argv[1] === 'restart' ? { code: 3, stderr: 'job failed\n' } : {};
+  const r1 = await runDeploy(f, ['apply']);
+  assert.equal(r1.code, 3); // ExecError → the child's own code
+  assert.ok(
+    r1.out.includes(
+      'pending actions recorded — the next deploy retries them\n',
+    ),
+  );
+  assert.equal(readFileSync(pendingPath(f), 'utf8'), 'restart:cron\n');
+  assert.equal(existsSync(linkPath), false);
+  assert.equal(existsSync(lastPath(f)), false);
+  // second deploy: files now match, but the pending file blocks the
+  // in-sync exit — the action and the links step rerun, then the file
+  // is deleted
+  const callsBefore = f.calls.length;
+  f.handlers[bin.systemctl] = () => ({});
+  const r2 = await runDeploy(f, ['apply']);
+  assert.equal(r2.code, 0, r2.out);
+  assert.ok(!r2.out.includes('server is in sync with the repo'));
+  assert.ok(
+    r2.out.includes(
+      'pending actions from the last failed deploy:\n  restart:cron\n  links\n',
+    ),
+  );
+  assert.deepEqual(
+    f.calls
+      .slice(callsBefore)
+      .filter((c) => c.argv[0] === bin.systemctl)
+      .map((c) => c.argv.slice(1)),
+    [['restart', 'cron']],
+  );
+  assert.equal(readlinkSync(linkPath), linkTarget);
+  assert.equal(existsSync(pendingPath(f)), false);
+  assert.equal(readFileSync(lastPath(f), 'utf8'), 'abc1234\n');
+  assert.ok(
+    r2.out.includes('deployed abc1234. run file-check accept, then check\n'),
+  );
+});
+
+void test('pending merges and dedupes into a fresh deploy', async () => {
+  const f = fixture();
+  writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
+  writeFileSync(
+    join(f.repo, 'server', 'manifest'),
+    manifestText(f.srv, 'restart:cron'),
+  );
+  mkdirSync(f.state, { recursive: true });
+  writeFileSync(pendingPath(f), 'restart:cron\nrestart:dnsdist\n');
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 0, r.out);
+  // pending lines print before the prompt in file order
+  assert.ok(
+    r.out.includes(
+      'pending actions from the last failed deploy:\n  restart:cron\n  restart:dnsdist\n  links\n',
+    ),
+  );
+  // restart:cron came from the manifest row AND pending — it runs once;
+  // restart:dnsdist also ran the dnsdist linter gate
+  const ctl = f.calls
+    .filter((c) => c.argv[0] === bin.systemctl)
+    .map((c) => c.argv.slice(1));
+  assert.deepEqual(ctl, [
+    ['restart', 'cron'],
+    ['restart', 'dnsdist'],
+  ]);
+  assert.equal(
+    f.calls.some((c) => c.argv[0] === bin.dnsdist),
+    true,
+  );
+  assert.equal(existsSync(pendingPath(f)), false);
+});
+
+void test('status lists pending actions without running them', async () => {
+  const f = fixture();
+  mkdirSync(f.state, { recursive: true });
+  writeFileSync(pendingPath(f), 'restart:cron\n');
+  const r = await runDeploy(f, ['status']);
+  assert.equal(r.code, 0);
+  // the pending file alone blocks the in-sync exit
+  assert.ok(!r.out.includes('server is in sync with the repo'));
+  assert.ok(
+    r.out.includes(
+      'pending actions from the last failed deploy:\n  restart:cron\n  links\n',
+    ),
+  );
+  assert.equal(
+    f.calls.some((c) => c.argv[0] === bin.systemctl),
+    false,
+  );
+  // status touches nothing
+  assert.equal(readFileSync(pendingPath(f), 'utf8'), 'restart:cron\n');
+  assert.equal(existsSync(lastPath(f)), false);
+});
+
+void test('empty pending file still reruns the links step', async () => {
+  const f = fixture();
+  const linkPath = join(f.binDir, 'xcmd');
+  const linkTarget = join(f.repo, 'commands', 'x.ts');
+  writeFileSync(join(f.repo, 'server', 'links'), `${linkPath}|${linkTarget}\n`);
+  // review round 1 — an empty file marks links-only work: presence,
+  // not line count, is the signal
+  mkdirSync(f.state, { recursive: true });
+  writeFileSync(pendingPath(f), '');
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 0, r.out);
+  assert.ok(!r.out.includes('server is in sync with the repo'));
+  assert.ok(
+    r.out.includes('pending actions from the last failed deploy:\n  links\n'),
+  );
+  assert.equal(readlinkSync(linkPath), linkTarget);
+  assert.equal(existsSync(pendingPath(f)), false);
+});
+
+void test('a stray pending directory still blocks the in-sync exit', async () => {
+  const f = fixture();
+  // review round 2 — presence is the signal: an unreadable `pending`
+  // (here a directory) is retried/flagged, not silently ignored
+  mkdirSync(join(f.state, 'pending'), { recursive: true });
+  const r = await runDeploy(f, ['status']);
+  assert.equal(r.code, 0);
+  assert.ok(!r.out.includes('server is in sync with the repo'));
+  assert.ok(
+    r.out.includes('pending actions from the last failed deploy:\n  links\n'),
+  );
 });
 
 void test('links created, correct links kept, stale nxd symlinks removed', async () => {
