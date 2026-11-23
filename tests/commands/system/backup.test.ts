@@ -59,7 +59,7 @@ void test('backup prints backup: + df line, exits 0', async () => {
   assert.equal(stderrText(err), '');
 });
 
-void test('backup empty infra dir → diagnostic on stderr, exits 2', async () => {
+void test('backup empty infra dir → diagnostic on stderr, exits 1', async () => {
   const ctx = seedCtx(false);
   const { runner } = makeRunner({
     [bin.df]: () => ({ stdout: DF_TABLE }),
@@ -68,7 +68,7 @@ void test('backup empty infra dir → diagnostic on stderr, exits 2', async () =
   });
   ctx.runner = runner;
   const { err, io, out } = makeIo();
-  assert.equal(await runMain(main, ctx, [], io), 2);
+  assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(
     stderrText(err),
     `ls: cannot access '${join(ctx.backupMountDir, 'infra')}/infra-backup-*.tgz.age': No such file or directory\n`,

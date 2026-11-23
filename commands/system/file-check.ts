@@ -6,8 +6,9 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { checkFiles } from '../../core/checks/files.ts';
+import { checkFiles, filesStatusText } from '../../core/checks/files.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { NxdError } from '../../core/runtime/errors.ts';
 
 export const main = async (
   ctx: ServerContext,
@@ -16,11 +17,14 @@ export const main = async (
 ): Promise<number> => {
   const r = await checkFiles(ctx, { accept: args[0] === 'accept' });
   io.err.write(r.diagnostics + (r.crash === null ? '' : `${r.crash}\n`));
-  io.out.write(r.text);
   // file-check.sh:26 — the only nonzero exit is a missing baseline; a
   // mid-run crash kept bash's exit code but checkFiles now reports it
   // through `crash` instead (plan Limits)
-  return r.kind === 'no-baseline' ? 1 : 0;
+  if (r.kind === 'no-baseline') {
+    throw new NxdError('failed', filesStatusText(r));
+  }
+  io.out.write(r.text);
+  return 0;
 };
 
 if (isMainModule(import.meta.url)) {

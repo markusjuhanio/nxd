@@ -14,6 +14,7 @@ import { test } from 'node:test';
 
 import { main as fileCheckMain } from '../../../commands/system/file-check.ts';
 import { isoLocal } from '../../../core/pure/format.ts';
+import { runMain } from '../../../core/runtime/cli.ts';
 import {
   awkHandler,
   bin,
@@ -22,6 +23,7 @@ import {
   makeCtx,
   makeIo,
   makeRunner,
+  stderrText,
   stdoutText,
   xargsHandler,
 } from '../../helpers.ts';
@@ -36,9 +38,10 @@ void test('file-check no baseline', async () => {
     [bin.xargs]: xargsHandler,
   });
   ctx.runner = runner;
-  const { io, out } = makeIo();
-  assert.equal(await fileCheckMain(ctx, [], io), 1);
-  assert.equal(stdoutText(out), 'no baseline yet. run: file-check accept\n');
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(fileCheckMain, ctx, [], io), 1);
+  assert.equal(stdoutText(out), '');
+  assert.equal(stderrText(err), 'no baseline yet. run: file-check accept\n');
 });
 
 void test('file-check accept/check/diff cycle', async () => {

@@ -89,11 +89,12 @@ void test('a failed list exits 1 and still prints its line', async () => {
           status: 200,
           text: () => Promise.resolve(BODY),
         });
-  const { io, out } = makeIo();
+  const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   const text = stdoutText(out);
   assert.ok(text.includes(`fail http 404 ${URL_A}\n`));
   assert.ok(text.includes(`ok 2 ${URL_B}\n`));
+  assert.equal(stderrText(err), '1 of 2 lists failed\n');
   // the failed list left no file — the blocklist still builds from B
   // (v2 like the all-ok run: the status writeStore published v1 first)
   assert.ok(

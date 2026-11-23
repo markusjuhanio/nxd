@@ -24,7 +24,7 @@ const NOW = FIXTURE_NOW;
 const USAGE =
   'usage: restore-test.ts [--key <age-identity-file>] <backup-file>\n';
 
-void test('restore-test usage errors → stderr line, exit 2', async () => {
+void test('restore-test usage errors → stderr line, exit 1', async () => {
   const { ctx, dir } = makeCtx({}, NOW);
   const bak = join(dir, 'b.tgz.age');
   writeFileSync(bak, 'x');
@@ -37,7 +37,7 @@ void test('restore-test usage errors → stderr line, exit 2', async () => {
     [join(dir, 'missing.tgz.age')],
   ]) {
     const { err, io, out } = makeIo();
-    assert.equal(await runMain(main, ctx, args, io), 2);
+    assert.equal(await runMain(main, ctx, args, io), 1);
     assert.equal(stderrText(err), USAGE);
     assert.equal(stdoutText(out), '');
   }
@@ -53,7 +53,10 @@ void test('restore-test decrypt early failure prints lines, exits 1', async () =
     stdoutText(out),
     'FAIL decrypt: unknown backup type (expected .gpg or .age)\n',
   );
-  assert.equal(stderrText(err), '');
+  assert.equal(
+    stderrText(err),
+    'FAIL decrypt: unknown backup type (expected .gpg or .age)\n',
+  );
   // .age without --key → the same early shape
   const age = join(dir, 'b.tgz.age');
   writeFileSync(age, 'x');
@@ -61,6 +64,10 @@ void test('restore-test decrypt early failure prints lines, exits 1', async () =
   assert.equal(await runMain(main, ctx, [age], io2.io), 1);
   assert.equal(
     stdoutText(io2.out),
+    'FAIL decrypt: .age backup needs --key <identity-file>\n',
+  );
+  assert.equal(
+    stderrText(io2.err),
     'FAIL decrypt: .age backup needs --key <identity-file>\n',
   );
 });
@@ -136,7 +143,8 @@ void test('restore-test failing checks exit 1 after the summary', async () => {
   // gpg ok, outer tar ok, but the root stays empty → every check fails
   const { runner } = makeRunner({});
   ctx.runner = runner;
-  const { io, out } = makeIo();
+  const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [bak], io), 1);
   assert.match(stdoutText(out), /\nresult: 0 passed, 20 failed\n$/);
+  assert.equal(stderrText(err), '20 of 20 checks failed\n');
 });

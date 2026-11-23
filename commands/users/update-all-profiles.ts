@@ -12,7 +12,7 @@ import { updateProfile } from '../../core/profiles/mobileconfig.ts';
 import { updatedProfileLines } from '../../core/pure/format.ts';
 import { validName } from '../../core/pure/validate.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
-import { errText } from '../../core/runtime/errors.ts';
+import { errText, NxdError } from '../../core/runtime/errors.ts';
 import {
   profilePairsOf,
   resolveUser,
@@ -27,8 +27,9 @@ export const main = async (
   // one store read (seq/file order since b3-1); the pairs are the rows'
   // (user, profile) — the old userProfilePairs grep's output shape
   const rows = storeProfiles(ctx);
-  let failed = false;
-  for (const [usrArg, prof] of profilePairsOf(rows)) {
+  const pairs = profilePairsOf(rows);
+  let failed = 0;
+  for (const [usrArg, prof] of pairs) {
     try {
       // the old loop ran the update-profile.sh command per row, so its
       // arg checks apply to store rows exactly like before
@@ -46,10 +47,16 @@ export const main = async (
     } catch (err) {
       // a per-row failure printed its own error and the loop continued
       io.err.write(`${errText(err)}\n`);
-      failed = true;
+      failed++;
     }
   }
-  return failed ? 1 : 0;
+  if (failed > 0) {
+    throw new NxdError(
+      'failed',
+      `${failed} of ${pairs.length} profiles failed`,
+    );
+  }
+  return 0;
 };
 
 if (isMainModule(import.meta.url)) {

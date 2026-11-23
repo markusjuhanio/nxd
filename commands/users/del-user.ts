@@ -56,8 +56,10 @@ export const main = async (
   });
   if (res.stopped) {
     io.err.write(`${res.stopped.cause}\n`);
-    io.err.write(`stopped: could not delete ${res.stopped.profile}\n`);
-    return 1;
+    throw new NxdError(
+      'failed',
+      `stopped: could not delete ${res.stopped.profile}`,
+    );
   }
   // :22
   io.out.write(`user ${usr} deleted.\n`);

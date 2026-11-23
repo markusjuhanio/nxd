@@ -120,6 +120,7 @@ void test('update-caddy failed start restores, exit 1', async () => {
   );
   assert.equal(
     stderrText(err),
-    'Caddy failed to start, restoring previous binary\n',
+    'Caddy failed to start, restoring previous binary\n' +
+      'new caddy failed to start; previous binary restored\n',
   );
 });

@@ -5,6 +5,7 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { NxdError } from '../../core/runtime/errors.ts';
 import { updateCaddy } from '../../core/system/caddy.ts';
 
 export const main = async (
@@ -19,7 +20,13 @@ export const main = async (
       (stream === 'err' ? io.err : io.out).write(`${line}\n`);
     },
   });
-  return r === 'failed' ? 1 : 0;
+  if (r === 'failed') {
+    throw new NxdError(
+      'failed',
+      'new caddy failed to start; previous binary restored',
+    );
+  }
+  return 0;
 };
 
 if (isMainModule(import.meta.url)) {

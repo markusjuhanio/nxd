@@ -8,15 +8,12 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 import type { RestoreItem } from '../../core/system/restore.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { NxdError } from '../../core/runtime/errors.ts';
 import { isFile } from '../../core/runtime/fsx.ts';
 import { testRestore } from '../../core/system/restore.ts';
 
-const usage = (io: Io): number => {
-  io.err.write(
-    'usage: restore-test.ts [--key <age-identity-file>] <backup-file>\n',
-  );
-  return 2;
-};
+const USAGE =
+  'usage: restore-test.ts [--key <age-identity-file>] <backup-file>';
 
 const itemLine = (item: RestoreItem): string => {
   if (item.kind === 'pass') {
@@ -41,20 +38,20 @@ export const main = async (
     const a = args[i];
     if (a === '--key') {
       if (i + 1 >= args.length) {
-        return usage(io);
+        throw new NxdError('usage', USAGE);
       }
       key = args[++i];
     } else if (a === '-h' || a === '--help') {
-      return usage(io);
+      throw new NxdError('usage', USAGE);
     } else {
       if (bak !== '') {
-        return usage(io);
+        throw new NxdError('usage', USAGE);
       }
       bak = a;
     }
   }
   if (bak === '' || !isFile(bak)) {
-    return usage(io);
+    throw new NxdError('usage', USAGE);
   }
 
   const r = await testRestore(ctx, { backup: bak, key });
@@ -62,14 +59,20 @@ export const main = async (
     for (const l of r.lines) {
       io.out.write(`${l}\n`);
     }
-    return 1;
+    throw new NxdError('failed', r.lines[0] ?? 'restore failed');
   }
   for (const item of r.items) {
     io.out.write(`${itemLine(item)}\n`);
   }
   io.out.write('---\n');
   io.out.write(`result: ${r.pass} passed, ${r.fail} failed\n`);
-  return r.fail === 0 ? 0 : 1;
+  if (r.fail > 0) {
+    throw new NxdError(
+      'failed',
+      `${r.fail} of ${r.pass + r.fail} checks failed`,
+    );
+  }
+  return 0;
 };
 
 if (isMainModule(import.meta.url)) {

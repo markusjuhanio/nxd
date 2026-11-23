@@ -85,8 +85,9 @@ void test('update-all-profiles continues past a failure but exits 1', async () =
   assert.equal(text.split('profile updated for ').length - 1, 3);
   assert.ok(text.includes('profile updated for kids'));
   assert.ok(text.trimEnd().endsWith(`certificate valid until: ${X509_DATE}`));
-  // the failure's error went to stderr
+  // the failure's error went to stderr, then the summary line
   assert.match(stderrText(err), /install/);
+  assert.ok(stderrText(err).endsWith('1 of 4 profiles failed\n'));
   // :30-36 runs before the failing install — matti's uuids persist anyway
   assert.ok(existsSync(join(ctx.profileStateDir, 'a1x_matti-default.uuid')));
 });
