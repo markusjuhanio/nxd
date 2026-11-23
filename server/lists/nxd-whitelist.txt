@@ -1,0 +1,6 @@
+! Title: nxd whitelist — global allow list
+! Description: names allowed for every profile of every user; use when a blocklist false-flags a site
+! Format: ||domain^ allows the domain and its subdomains, a plain domain allows only that name
+! Each entry has a comment line above it: ! YYYY-MM-DD <reason>
+! 2026-11-23 seed — never block the service's own domain
+||nxd.fi^

@@ -58,10 +58,10 @@ const withOwnRows = (
 };
 
 // decoded records keyed by lookup key (lowercase sni or u/ alias)
-const collect = (ctx: ServerContext) => {
+const collect = (ctx: ServerContext, globalAllow: readonly OwnRule[] = []) => {
   const db = openStore(ctx.dataDb);
   try {
-    const { entries } = usersCdbEntries(db);
+    const { entries } = usersCdbEntries(db, globalAllow);
     return new Map(
       entries.map((e) => [
         Buffer.from(e.key).toString('utf8'),
@@ -225,6 +225,57 @@ void test('regex kind maps to below; allow beats deny on name+kind', () => {
         { action: 'allow', below: false, name: 'wild.example.com' },
         { action: 'deny', below: true, name: 'wild.example.com' },
       ]);
+    },
+  );
+});
+
+void test('globalAllow lands in every profile, kids included', () => {
+  const { ctx } = fixtureCtx();
+  const globalAllow: OwnRule[] = [
+    { action: 'allow', below: true, name: 'nxd.fi' },
+  ];
+  const got = collect(ctx, globalAllow);
+  for (const key of [
+    's1.example.com',
+    's2.example.com', // kids — account/user allows never reach it
+    's3.example.com',
+    's4.example.com',
+  ]) {
+    assert.deepEqual(must(got.get(key)).ownRules, [
+      { action: 'allow', below: true, name: 'nxd.fi' },
+    ]);
+  }
+});
+
+void test('a global allow beats a store deny on the same name+kind', () => {
+  const { ctx } = fixtureCtx();
+  withOwnRows(
+    ctx,
+    [
+      ownRow('user', 'a1x_liisa', {
+        action: 'deny',
+        kind: 'regex',
+        name: 'nxd.fi',
+      }),
+    ],
+    () => {
+      const got = collect(ctx, [
+        { action: 'allow', below: true, name: 'nxd.fi' },
+      ]);
+      assert.deepEqual(must(got.get('s1.example.com')).ownRules, [
+        { action: 'allow', below: true, name: 'nxd.fi' },
+      ]);
+    },
+  );
+});
+
+void test('no globalAllow yields the same records as before', () => {
+  const { ctx } = fixtureCtx();
+  withOwnRows(
+    ctx,
+    [ownRow('user', 'a1x_liisa', { name: 'allowed.example.com' })],
+    () => {
+      assert.deepEqual(collect(ctx), collect(ctx, []));
     },
   );
 });

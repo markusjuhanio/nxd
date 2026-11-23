@@ -16,8 +16,8 @@ void test('listFileName is the first 16 sha256-hex chars + .txt', () => {
     '2903a3aa42833ffa.txt',
   );
   assert.equal(
-    listFileName('file:///opt/nxd/dns/lists/fi-ads.txt'),
-    '159ee20d115bece1.txt',
+    listFileName('file:///opt/nxd/dns/lists/nxd-ads.txt'),
+    '3958d9ce11faab9c.txt',
   );
   for (const url of LIST_SOURCES.keys()) {
     assert.match(listFileName(url), /^[0-9a-f]{16}\.txt$/);
@@ -26,9 +26,9 @@ void test('listFileName is the first 16 sha256-hex chars + .txt', () => {
 
 void test('LIST_SOURCES is exactly the owner 15-url set with categories', () => {
   const expected: Record<string, string> = {
-    'file:///opt/nxd/dns/lists/fi-ads.txt': 'ads',
-    'file:///opt/nxd/dns/lists/fi-kids.txt': 'adult',
-    'file:///opt/nxd/dns/lists/fi-scam.txt': 'threat',
+    'file:///opt/nxd/dns/lists/nxd-ads.txt': 'ads',
+    'file:///opt/nxd/dns/lists/nxd-kids.txt': 'adult',
+    'file:///opt/nxd/dns/lists/nxd-threat.txt': 'threat',
     'https://big.oisd.nl': 'ads',
     'https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/anti.piracy.txt':
       'piracy',

@@ -68,6 +68,7 @@ related_files:
   - core/system/bundle-build.ts
   - core/lists/sources.ts
   - core/lists/blocklist.ts
+  - core/lists/whitelist.ts
   - core/cdb/
   - core/users/users-cdb.ts
 ---

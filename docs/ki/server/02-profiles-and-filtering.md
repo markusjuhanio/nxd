@@ -102,9 +102,11 @@ Synchronization via cron: `lists-update` downloads the urls to `/var/lib/nxd/lis
 | **Hagezi nosafesearch**| Engines lacking SafeSearch controls | `nosafesearch` | `kids` | GPLv3 |
 | **Hagezi DoH/VPN Bypass**| Public DoH, VPN, Tor exit nodes | `bypass` | `kids` | GPLv3 |
 | **Hagezi Anti Piracy** | Piracy sites and services | `piracy` | `kids` | GPLv3 |
-| **fi-ads** (local `file://`) | Finnish ad/tracking servers the other lists miss (repo `server/lists/`) | `ads` | `Default`, `ads`, `kids` | own |
-| **fi-scam** (local `file://`) | Scam/phishing sites targeting Finns (repo `server/lists/`) | `threat` | `Default`, `security`, `kids` | own |
-| **fi-kids** (local `file://`) | Finnish adult/dating sites the other lists miss + iCloud Private Relay protection (repo `server/lists/`) | `adult` | `kids` | own |
+| **nxd-ads** (local `file://`) | Finnish ad/tracking servers the other lists miss (repo `server/lists/`) | `ads` | `Default`, `ads`, `kids` | own |
+| **nxd-threat** (local `file://`) | Scam/phishing sites targeting Finns (repo `server/lists/`) | `threat` | `Default`, `security`, `kids` | own |
+| **nxd-kids** (local `file://`) | Finnish adult/dating sites the other lists miss + iCloud Private Relay protection (repo `server/lists/`) | `adult` | `kids` | own |
+
+`nxd-whitelist` (repo `server/lists/nxd-whitelist.txt` → `ctx.listsSrcDir`) is a repo-owned global allow list, **not** a `lists` row: `whitelistRules` (`core/lists/whitelist.ts`) parses it via `parseListLine` and `usersCdbEntries` merges the names into every profile record's allow rules at `users.cdb` build (`kids`/`security`/`none` included — the levels per-user allows never reach). It is never fetched (not in `check`'s fetch count) and produces no deny rules. An edit lands on the next `bundle-build` or any store write (`lists-update`'s `writeStore` republishes `users.cdb`, so the 4×/day cron picks it up). Allow beats deny — a whitelist name wins a user's `deny-domain` on the same name+kind — SafeSearch still wins; `why`/`inspect` show the names as `own allow`/`allow *.name` (below-kind prints with `*.`, no whitelist tag — the record format has no rule label).
 
 Commercial use (checked 2026-11-07 from each repo's LICENSE, the OISD list header and abuse.ch terms; xRuffKez CTI checked 2026-11-08 from its README, SPDX `GPL-2.0-only`): Hagezi and OISD GPL-3.0, CTI GPL-2.0: allowed (GPL duties apply only when redistributing the lists). URLhaus removed 2026-11-07 (abuse.ch terms restrict for-profit use; ~1,900 names, 57% already in Hagezi TIF/Fake, plus 16,000 IPs that DNS cannot block). INVARIANT: a new list needs a license that allows paid use.
 

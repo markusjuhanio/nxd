@@ -1,3 +1,36 @@
+## [2026-11-23 10:02] [nxd] [main] nxd-whitelist + fi-* → nxd-* rename
+
+**Objective & Rationale**: repo-owned global allow list `server/lists/nxd-whitelist.txt` — every name allowed for every profile of every user (kids/security included) — plus renaming the own lists fi-ads→nxd-ads, fi-scam→nxd-threat, fi-kids→nxd-kids.
+
+**Plan**: `.agents/plans/2026-11-23-nxd-whitelist.md` — approved; implemented, reviewed.
+
+**Implementation Plan Summary**:
+- `nxd-whitelist.txt` deploys to `ctx.listsSrcDir`; `whitelistRules(ctx)` parses it with `parseListLine` into `OwnRule[]` allows and `usersCdbEntries(db, globalAllow)` seeds every profile record's rule merge — no dnsdist/decide change, no `lists` row.
+- Rename via `LIST_SOURCES` file:// urls only (delete+insert in `lists`, orphan sweep + deploy `--delete` clear the old names).
+- Seeded `||nxd.fi^`; edit lands on next `bundle-build` or any store write (`lists-update` republishes `users.cdb`).
+
+**Walkthrough Summary**:
+- `npm run check` green (583 tests, tsc/eslint/prettier clean); new whitelist parse + merge tests.
+- Plan review 3 rounds (round 3 clean); change review: round 1 two lows (stale `parseListLine` KI row, `seedBundle` fixture parity — both fixed), round 2 no findings.
+- Docs synced: KI-02 rows + whitelist paragraph, conventions Repo checklist line, 01-shared-core module rows, KI-05 related_files, 02-reference Finnish section.
+
+**Evidence**:
+- Verified: `npm run check` green in-repo; review report `.agents/reports/verification-findings.md` (round 2 "no findings").
+
+**Current Status / TODOs**:
+- [x] implement + rename lists
+- [x] `npm run check` green
+- [x] change review — findings fixed through round 2 (clean)
+- [ ] commit + push
+- [ ] owner: deploy → `file-check accept` → `lists-update` → `bundle-build` → `why`/`inspect` (`*.nxd.fi` own allow) → `check` — plan steps 1–7
+
+**Files Modified**: 17 files — `core/lists/{sources,blocklist,whitelist.ts}`, `core/users/users-cdb.ts`, `core/system/bundle-build.ts`, `server/lists/{nxd-ads,nxd-threat,nxd-kids,nxd-whitelist}.txt` (renames + new), `tests/{helpers.ts,core/lists/{sources,whitelist}.test.ts,core/users/users-cdb.test.ts}`, `docs/ki/{conventions.md,core/01-shared-core.md,server/{02-profiles-and-filtering,05-monitoring-and-cli}.md}`, `docs/manual/02-reference.md`, `docs/work-log.md`
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-23 09:52] [nxd] [main] fi-kids list — remove dead domains
 
 **Objective & Rationale**: delete the 31 unregistered (NXDOMAIN) entries from `server/lists/fi-kids.txt`; the audit showed ~30% of the list blocks names that do not exist.

@@ -23,6 +23,7 @@ import { publishBundle } from '../cdb/bundle.ts';
 import { writeCdbStream } from '../cdb/write.ts';
 import { parseSafeSearchLua } from '../dnsdist/safesearch.ts';
 import { blocklistEntries } from '../lists/blocklist.ts';
+import { whitelistRules } from '../lists/whitelist.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import {
@@ -133,7 +134,10 @@ export const publishUsersConfigCdb = async (
   ctx: ServerContext,
   db: DatabaseSync,
 ): Promise<BundleResult & { config: number; users: number }> => {
-  const { entries: userEntries, keys: userKeys } = usersCdbEntries(db);
+  const { entries: userEntries, keys: userKeys } = usersCdbEntries(
+    db,
+    whitelistRules(ctx),
+  );
   const { entries: configEntries, keys: configKeys } = configCdbEntries(
     ctx,
     db,
@@ -225,7 +229,10 @@ export const bundleBuild = async (
       skipped: 0,
     };
     const blockSamples: CdbEntry[] = [];
-    const { entries: userEntries, keys: userKeys } = usersCdbEntries(db);
+    const { entries: userEntries, keys: userKeys } = usersCdbEntries(
+      db,
+      whitelistRules(ctx),
+    );
     const { entries: configEntries, keys: configKeys } = configCdbEntries(
       ctx,
       db,

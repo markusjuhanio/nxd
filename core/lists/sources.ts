@@ -22,9 +22,9 @@ export const LIST_CATEGORIES: readonly ListCategory[] = [
 ];
 
 // url → category. The 15 lists of the owner's adlist dump
-// (2026-11-20, all enabled=1): oisd/popupads/pro/fi-ads → ads;
-// tif/fake/DNSBunker CTI/fi-scam → threat; dyndns → dyndns;
-// nsfw/fi-kids → adult; gambling → gambling; nosafesearch →
+// (2026-11-20, all enabled=1): oisd/popupads/pro/nxd-ads → ads;
+// tif/fake/DNSBunker CTI/nxd-threat → threat; dyndns → dyndns;
+// nsfw/nxd-kids → adult; gambling → gambling; nosafesearch →
 // nosafesearch; doh-vpn-proxy-bypass → bypass; anti.piracy → piracy.
 export const LIST_SOURCES: ReadonlyMap<string, ListCategory> = new Map<
   string,
@@ -75,9 +75,9 @@ export const LIST_SOURCES: ReadonlyMap<string, ListCategory> = new Map<
     'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/popupads.txt',
     'ads',
   ],
-  ['file:///opt/nxd/dns/lists/fi-ads.txt', 'ads'],
-  ['file:///opt/nxd/dns/lists/fi-kids.txt', 'adult'],
-  ['file:///opt/nxd/dns/lists/fi-scam.txt', 'threat'],
+  ['file:///opt/nxd/dns/lists/nxd-ads.txt', 'ads'],
+  ['file:///opt/nxd/dns/lists/nxd-kids.txt', 'adult'],
+  ['file:///opt/nxd/dns/lists/nxd-threat.txt', 'threat'],
 ]);
 
 // The downloaded file's name inside ctx.listsDir: sha256(url) hex

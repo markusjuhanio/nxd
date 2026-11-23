@@ -12,7 +12,9 @@
 // that their ALLOWS only reach the default and ads profiles
 // (kids/security never inherit a parent's allow); profile rows hit
 // their own profile. Allow beats deny on the same name+kind, like
-// Pi-hole's whitelist group winning over the deny group.
+// Pi-hole's whitelist group winning over the deny group. The
+// optional globalAllow list (nxd-whitelist, core/lists/whitelist.ts)
+// seeds every record's merge — it reaches kids and security too.
 import type { DatabaseSync } from 'node:sqlite';
 
 import type { OwnRule, UserRecord } from '../cdb/records.ts';
@@ -56,8 +58,17 @@ const ruleApplies = (p: ProfileRow, r: OwnDomainRow): boolean => {
   return r.action === 'deny' || INHERIT_ALLOW_PROFILES.has(p.profile);
 };
 
-const ownRules = (p: ProfileRow, rows: OwnDomainRow[]): OwnRule[] => {
+const ownRules = (
+  p: ProfileRow,
+  rows: OwnDomainRow[],
+  globalAllow: readonly OwnRule[],
+): OwnRule[] => {
   const merged = new Map<string, OwnRule>();
+  // global allows (nxd-whitelist) seed first: they reach every
+  // profile and an existing allow is never overwritten below
+  for (const r of globalAllow) {
+    merged.set(`${r.below ? 'regex' : 'exact'}:${r.name}`, r);
+  }
   for (const r of rows) {
     if (!ruleApplies(p, r)) {
       continue;
@@ -83,6 +94,7 @@ const qps = (v: string | undefined): number => {
 
 export const usersCdbEntries = (
   db: DatabaseSync,
+  globalAllow: readonly OwnRule[] = [],
 ): { entries: CdbEntry[]; keys: number } => {
   const limits = new Map(listLimitRows(db).map((r) => [r.key, r.value]));
   const debug = new Map<string, number>();
@@ -107,7 +119,7 @@ export const usersCdbEntries = (
       acct: p.acct,
       categories: categoryMask(profileCategories(p.profile)),
       debugUntil: debug.get(p.user) ?? 0,
-      ownRules: ownRules(p, own),
+      ownRules: ownRules(p, own, globalAllow),
       profile: p.profile,
       statsOff: p.statsOff,
       user: p.user,

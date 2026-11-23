@@ -45,6 +45,7 @@ import type {
 import { wireName } from '../core/cdb/names.ts';
 import { encodeBlockValue } from '../core/cdb/records.ts';
 import { writeCdb } from '../core/cdb/write.ts';
+import { whitelistRules } from '../core/lists/whitelist.ts';
 import { bin } from '../core/runtime/bin.ts';
 import {
   insertOwnDomainRow,
@@ -791,7 +792,7 @@ export const seedBundle = (
   if (users === undefined || config === undefined) {
     const db = openStore(ctx.dataDb);
     try {
-      users ??= usersCdbEntries(db).entries;
+      users ??= usersCdbEntries(db, whitelistRules(ctx)).entries;
       config ??= configCdbEntries(ctx, db).entries;
     } finally {
       db.close();
