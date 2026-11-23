@@ -9,8 +9,8 @@
 - Task: drop the xRuffKez/DNSBunker CTI threat feed from `LIST_SOURCES` (15 → 14 lists); code, test, README, KI-02 §4, shared-core count, `02-reference.md` rows and the public page texts updated to match.
 - Plan: `.agents/plans/2026-11-23-drop-cti-feed.md` — approved, implemented as written, no deviations.
 - Files: `core/lists/sources.ts`, `tests/core/lists/sources.test.ts`, `README.md`, `docs/ki/server/02-profiles-and-filtering.md`, `docs/ki/core/01-shared-core.md`, `docs/manual/02-reference.md`, `server/public/public-page.template.html`.
-- Verify: `npm run check` green (typecheck, lint, format, 589 tests). Change review: 1 round, no findings. Owner server tests pending (deploy, lists-update, build-public-page, check).
-- Status: **in progress** — committed/pushed pending owner OK; server tests pending.
+- Verify: `npm run check` green (typecheck, lint, format, 589 tests). Change review: 1 round, no findings. Owner server tests: step 1 `deploy` → `deployed 190364b` passed (`check` then showed `fetch 14/15` — table not yet synced); steps 2–4 (`lists-update` → `lists: 14/14 ok`, `build-public-page`, `check` → `Lists … fetch 14/14`) pending — owner runs them later.
+- Status: **in progress** — pushed `190364b`, deployed on mini; owner server tests 2–4 pending.
 
 ## [2026-11-23 15:45] [nxd] [main] roadmap 4d D2 — safesearch to store table
 
