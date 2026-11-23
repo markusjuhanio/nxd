@@ -689,7 +689,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
 | `/run/dnsdist/doh` | DoH-määrät — `maintenance()` kirjoittama `key=value`-tilatiedosto (`last=` + minuuttikohtaiset DoH-määrät) |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |
-| `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (vain root, 600 — tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit ja estolistojen kirjaus; ainoa auktoriteetti, josta `users.cdb`+`config.cdb` rakennetaan jokaisella kirjoituksella) |
+| `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (vain root, 600 — tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit, SafeSearch-osoitteet ja estolistojen kirjaus; ainoa auktoriteetti, josta `users.cdb`+`config.cdb` rakennetaan jokaisella kirjoituksella) |
 | `/var/lib/nxd/lists/` | `lists-update`:n lataamat estolistat (`<urlin tiiviste>.txt`; uudelleenladattavissa, ei varmuuskopiossa) |
 | `/var/lib/nxd/bundle/` | CDB-paketti: `v<n>/`-kansiot (`blocklist.cdb`, `users.cdb`, `MANIFEST`-tarkistussummat) + `current`-linkki; 3 uusinta versiota säilyy, ei varmuuskopiossa — `sudo bundle-build` tai seuraava tallennus rakentaa uudelleen |
 | `/run/nxd-public/stats.json` | julkisen sivun tilastot (`public-stats.ts` minuutin välein, muistissa) |
