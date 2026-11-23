@@ -20,19 +20,19 @@
 **Current Status / TODOs**:
 - [x] implement `DoH` ticks + KI/manual docs
 - [x] `npm run check` green
-- [x] change review — findings fixed through round 3
-- [x] commit + push `ddef075` (ticks); `live [seconds]` delta pending commit
-- [ ] owner: `live` on mini → browse on a DoH profile → `DoH N req/30s` line within ~30 s; `live 5` → `DoH N req/5s` within ~5 s; `live abc` → usage error
+- [x] change review — findings fixed through round 5 (last: 1 accepted LOW — ≥24.8-day windows label a multi-window span; absurd input, count stays true)
+- [x] commit + push `ddef075` (ticks) + `598aa72` (`live [seconds]`)
+- [x] owner: `deploy` on mini → `live 5` → header `DoH per 5 s`, `DoH 3 req/5s` / `DoH 77 req/5s` lines while browsing (owner output 08:53); `live abc` usage error unit-tested, not owner-run
 
 **Blockers**: None
 
 **Files Modified**: 18 files — `commands/system/live.ts`, `core/{system/{live,commands}.ts,dnsdist/stats.ts,checks/check.ts}`, `tests/{commands/system/live.test.ts(new),core/system/{live,commands}.test.ts,core/dnsdist/stats.test.ts}`, `docs/ki/{conventions.md,core/01-shared-core.md,server/01-architecture-and-flow.md,server/05-monitoring-and-cli.md}`, `docs/manual/{01-manual.md,02-reference.md,03-troubleshooting.md}`
 **Plan**: None (direct ask in session)
-**Git Context**: previous push `ddef075` (DoH ticks); this delta uncommitted
+**Git Context**: `598aa72` restore live [seconds] doh window (pushed)
 **Verification Status**: Verified - No Issues
-**Pushed**: Partial (`ddef075` ticks pushed+deployed; `[seconds]` delta pending)
-**Deployed**: Partial (`ddef075` on mini per owner output)
-**Status**: In progress
+**Pushed**: Yes (`598aa72`)
+**Deployed**: Yes (`598aa72` on mini — owner `live 5` output shows the new header/windows)
+**Status**: Done
 
 ## [2026-11-23 01:24] [nxd] [main] 4d P4 — hidden-error fixes
 
