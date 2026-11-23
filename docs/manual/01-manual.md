@@ -98,7 +98,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 - Paikalliset nimet `mini`, `pi.hole` ja `*.lan` sekä `192.168.0.99`:n PTR-vastaus (käänteinen nimihaku) tulevat tiedostosta `local-names.conf` — ne vastataan paikallisena osoitteena `192.168.0.99` (Pi-holen `dns.reply.host` korvaantui tällä C1-vaiheessa).
 - Kovennus: `hide-identity`, `hide-version`, `qname-minimisation`, `harden-below-nxdomain`.
 
-**Tärkeimmät asetukset:** `/etc/unbound/unbound.conf.d/` (`hardening.conf`, `pi-hole.conf`, `performance.conf`, `local-names.conf`).
+**Tärkeimmät asetukset:** `/etc/unbound/unbound.conf.d/` (`hardening.conf`, `resolver.conf`, `performance.conf`, `local-names.conf`).
 
 **Lokit:** `journalctl -u unbound`.
 

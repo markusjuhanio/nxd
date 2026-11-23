@@ -7,7 +7,7 @@ related_files:
   - server/caddy/Caddyfile
   - server/dnsdist/dnsdist.conf
   - server/unbound/local-names.conf
-  - server/unbound/pi-hole.conf
+  - server/unbound/resolver.conf
   - server/unbound/hardening.conf
   - server/caddy/public-root.caddy
   - server/dnsdist/test-cdb.conf

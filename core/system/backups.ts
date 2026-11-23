@@ -80,9 +80,6 @@ const LIST_PATHS = [
   'var/lib/admin-audit',
 ];
 
-// backup-infra.sh:35-36 — the tar excludes, verbatim order
-const EXCLUDES = ['--exclude=usr/local/bin/dnsproxy'];
-
 // backup-infra.sh:32 — `[ -e "/$p" ] && LIST="$LIST $p"` (bash -e
 // follows symlinks; existsSync does too)
 export const infraList = (root: string): string[] => {
@@ -236,15 +233,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
     const list = infraList(ctx.backupRoot);
     // backup-infra.sh:34-37
     await run(
-      [
-        bin.tar,
-        'czf',
-        join(w, 'files.tgz'),
-        '-C',
-        ctx.backupRoot,
-        ...EXCLUDES,
-        ...list,
-      ],
+      [bin.tar, 'czf', join(w, 'files.tgz'), '-C', ctx.backupRoot, ...list],
       { runner: ctx.runner },
     );
     // backup-infra.sh:41-43 — mkdir -p + tar | age -R into <mnt>/infra/

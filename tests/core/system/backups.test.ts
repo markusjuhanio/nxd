@@ -102,8 +102,8 @@ void test('backup', async () => {
   assert.deepEqual(calls[2]?.argv, [bin.ufw, 'status', 'numbered']);
   assert.deepEqual(calls[3]?.argv, [bin.crontab, '-l', '-u', 'root']);
   assert.deepEqual(calls[4]?.argv, [bin.crontab, '-l', '-u', 'markus']);
-  // 4f2724a:dns/scripts/system/backup-infra.sh:34-37 — tar czf files.tgz -C <root> with the
-  // excludes and only the existing LIST paths, in table order
+  // 4f2724a:dns/scripts/system/backup-infra.sh:34-37 — tar czf files.tgz -C <root> with
+  // only the existing LIST paths, in table order
   const tarArgv = calls[14]?.argv ?? [];
   assert.equal(tarArgv[0], bin.tar);
   assert.equal(tarArgv[1], 'czf');
@@ -111,7 +111,6 @@ void test('backup', async () => {
   assert.deepEqual(tarArgv.slice(3), [
     '-C',
     ctx.backupRoot,
-    '--exclude=usr/local/bin/dnsproxy',
     'etc/caddy',
     'opt/nxd/dns',
   ]);
