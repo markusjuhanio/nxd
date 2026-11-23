@@ -1,3 +1,17 @@
+## [2026-11-23 16:17] [nxd] [main] roadmap 4d D4 — deploy pending actions
+
+- Task: roadmap 4d D4 — record a failed post-copy action in `server/deploy.ts` as pending (`/var/lib/nxd-deploy/pending`); the next `deploy` reruns it + the links step instead of "in sync" (W22).
+- Plan: `.agents/plans/2026-11-23-deploy-pending-actions.md` — approved, not started. Complexity 4/10; plan review 3 rounds, round 3 no findings (`.agents/reports/plan-review-deploy-pending-actions-r3.md`).
+- Status: **plan approved, not started**.
+
+## [2026-11-23 16:16] [nxd] [main] remove DNSBunker CTI feed
+
+- Task: drop the xRuffKez/DNSBunker CTI threat feed from `LIST_SOURCES` (15 → 14 lists); code, test, README, KI-02 §4, shared-core count, `02-reference.md` rows and the public page texts updated to match.
+- Plan: `.agents/plans/2026-11-23-drop-cti-feed.md` — approved, implemented as written, no deviations.
+- Files: `core/lists/sources.ts`, `tests/core/lists/sources.test.ts`, `README.md`, `docs/ki/server/02-profiles-and-filtering.md`, `docs/ki/core/01-shared-core.md`, `docs/manual/02-reference.md`, `server/public/public-page.template.html`.
+- Verify: `npm run check` green (typecheck, lint, format, 589 tests). Change review: 1 round, no findings. Owner server tests pending (deploy, lists-update, build-public-page, check).
+- Status: **in progress** — committed/pushed pending owner OK; server tests pending.
+
 ## [2026-11-23 15:45] [nxd] [main] roadmap 4d D2 — safesearch to store table
 
 - Task: roadmap 4d D2 — `safesearch-update` writes the resolved SafeSearch addresses to a new `safesearch` store table; `bundle-build`/`why` read it; `safesearch.lua` + render/parse out.

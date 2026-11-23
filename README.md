@@ -7,7 +7,7 @@ A self-hosted, multi-tenant encrypted DNS service — DNS-over-HTTPS and DNS-ove
 nxd serves DNS to a household today and is designed as the foundation of a commercial DNS service: every device gets encrypted DNS with its own credentials, every user gets filter profiles, and every account gets quotas and rate limits.
 
 - **Encrypted DNS everywhere** — one secret name per profile is the credential for both DoH (`https://<sni>/dns-query`, iOS `.mobileconfig` profiles, browsers) and DoT (`<sni>` FQDN, Android Private DNS); plain DNS on LAN/VPN source ranges. The DoH URL is portless, so every client dials `:443` — Caddy's wildcard `/dns-query` route proxies pooled h2c to dnsdist `127.0.0.1:8053` with the client SNI in the `x-nxd-sni` header.
-- **Profile-based filtering** — `default`, `ads`, `security`, `kids`, `none` profiles over 8 blocklist categories fed by 15 lists (HaGeZi, OISD, CTI feeds, plus local Finnish ad/scam/kids lists).
+- **Profile-based filtering** — `default`, `ads`, `security`, `kids`, `none` profiles over 8 blocklist categories fed by 14 lists (HaGeZi, OISD, plus local Finnish ad/scam/kids lists).
 - **Own-domain rules** — allow/deny entries at service, account, user and profile level, with allow-beats-deny resolution.
 - **Kids profile** — SafeSearch spoofing for Google/Bing/DuckDuckGo/YouTube, adult/gambling/piracy/DoH-bypass lists, iCloud Private Relay blocking.
 - **Privacy by design** — no per-query logs anywhere; daily per-profile counters are the only query data. The public stats page shows service totals only.

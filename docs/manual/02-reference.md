@@ -268,7 +268,6 @@ Profiili määrää estoluokkien joukon (`PROFILE_CATEGORY_SETS`), ja CDB-päät
 | Hagezi Pop-Up Ads | ponnahdusmainokset | Default, ads, kids |
 | Hagezi TIF | haittaohjelmat, kalastelu (uhkatieto) | Default, security, kids |
 | Hagezi Fake | valekaupat, huijaukset | Default, security, kids |
-| xRuffKez CTI | uhkatieto: phishing, haittaohjelmat, huijaukset (DNSBunker) | Default, security, kids |
 | Hagezi DynDNS | kalastelussa käytetyt dynaamisen DNS:n palvelut | security, kids |
 | Hagezi NSFW | aikuissisältö | kids |
 | Hagezi Gambling | uhkapelit | kids |
@@ -296,7 +295,7 @@ Mukana ovat vain profiilin luokkiin kuuluvat listat ja sen omat säännöt. Ensi
 
 1. Muuten kysytään unboundilta (tai DNS4EU-vararesolverilta, kun unbound on alhaalla); vastauksen CNAME-kohde tarkistetaan vielä samalla päätöksellä.
 
-- **Alinimet** riippuvat listan muodosta: adblock-muoto (`||example.com^`, Hagezi, OISD ja CTI) estää myös kaikki alinimet, hosts-muoto (`0.0.0.0 example.com`) vain tarkan nimen.
+- **Alinimet** riippuvat listan muodosta: adblock-muoto (`||example.com^`, Hagezi ja OISD) estää myös kaikki alinimet, hosts-muoto (`0.0.0.0 example.com`) vain tarkan nimen.
 
 - **CNAME-tarkistus:** jos sallittu nimi osoittaa CNAME:lla estettyyn nimeen, koko vastaus estetään. Näin mainosverkko ei pääse läpi naamioitumalla sivuston alinimeksi.
 

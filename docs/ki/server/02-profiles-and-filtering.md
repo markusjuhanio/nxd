@@ -95,7 +95,6 @@ Synchronization via cron: `lists-update` downloads the urls to `/var/lib/nxd/lis
 | **Hagezi Pop-Up Ads** | Aggressive popup vectors | `ads` | `Default`, `ads`, `kids` | GPLv3 |
 | **Hagezi TIF** | Threat Intelligence (Malware/Phishing)| `threat` | `Default`, `security`, `kids` | GPLv3 |
 | **Hagezi Fake** | Fraudulent ecommerce & scams | `threat` | `Default`, `security`, `kids` | GPLv3 |
-| **xRuffKez CTI** | Threat intel: phishing, malware, scams (DNSBunker CTI, refreshed several times daily) | `threat` | `Default`, `security`, `kids` | GPLv2 |
 | **Hagezi DynDNS** | Dynamic DNS services abused for phishing | `dyndns` | `security`, `kids` | GPLv3 |
 | **Hagezi NSFW** | Adult / pornographic content | `adult` | `kids` | GPLv3 |
 | **Hagezi Gambling** | Online gambling / casinos | `gambling` | `kids` | GPLv3 |
@@ -108,7 +107,7 @@ Synchronization via cron: `lists-update` downloads the urls to `/var/lib/nxd/lis
 
 `nxd-whitelist` (repo `core/lists/custom/nxd-whitelist.txt` → `ctx.listsSrcDir`) is a repo-owned global allow list, **not** a `lists` row: `whitelistRules` (`core/lists/whitelist.ts`) parses it via `parseListLine` and `usersCdbEntries` merges the names into every profile record's allow rules at `users.cdb` build (`kids`/`security`/`none` included — the levels per-user allows never reach). It is never fetched (not in `check`'s fetch count) and produces no deny rules. An edit lands on the next `bundle-build` or any store write (`lists-update`'s `writeStore` republishes `users.cdb`, so the 4×/day cron picks it up). Allow beats deny — a whitelist name wins a user's `deny-domain` on the same name+kind — SafeSearch still wins; `why`/`inspect` show the names as `own allow`/`allow *.name` (below-kind prints with `*.`, no whitelist tag — the record format has no rule label).
 
-Commercial use (checked 2026-11-07 from each repo's LICENSE, the OISD list header and abuse.ch terms; xRuffKez CTI checked 2026-11-08 from its README, SPDX `GPL-2.0-only`): Hagezi and OISD GPL-3.0, CTI GPL-2.0: allowed (GPL duties apply only when redistributing the lists). URLhaus removed 2026-11-07 (abuse.ch terms restrict for-profit use; ~1,900 names, 57% already in Hagezi TIF/Fake, plus 16,000 IPs that DNS cannot block). INVARIANT: a new list needs a license that allows paid use.
+Commercial use (checked 2026-11-07 from each repo's LICENSE, the OISD list header and abuse.ch terms): Hagezi and OISD GPL-3.0: allowed (GPL duties apply only when redistributing the lists). URLhaus removed 2026-11-07 (abuse.ch terms restrict for-profit use; ~1,900 names, 57% already in Hagezi TIF/Fake, plus 16,000 IPs that DNS cannot block); xRuffKez CTI removed 2026-11-23 (owner call; GPL-2.0 license was checked 2026-11-08, SPDX `GPL-2.0-only`). INVARIANT: a new list needs a license that allows paid use.
 
 ### Resolution Hierarchy in dnsdist (stage C1 — the `decide.ts` port)
 ```

@@ -22,11 +22,12 @@ export const LIST_CATEGORIES: readonly ListCategory[] = [
   'threat',
 ];
 
-// url → category. The 15 lists of the owner's adlist dump
-// (2026-11-20, all enabled=1): oisd/popupads/pro/nxd-ads → ads;
-// tif/fake/DNSBunker CTI/nxd-threat → threat; dyndns → dyndns;
-// nsfw/nxd-kids → adult; gambling → gambling; nosafesearch →
-// nosafesearch; doh-vpn-proxy-bypass → bypass; anti.piracy → piracy.
+// url → category. The 14 lists of the owner's adlist dump
+// (2026-11-20, all enabled=1; DNSBunker CTI dropped 2026-11-23):
+// oisd/popupads/pro/nxd-ads → ads; tif/fake/nxd-threat → threat;
+// dyndns → dyndns; nsfw/nxd-kids → adult; gambling → gambling;
+// nosafesearch → nosafesearch; doh-vpn-proxy-bypass → bypass;
+// anti.piracy → piracy.
 export const LIST_SOURCES: ReadonlyMap<string, ListCategory> = new Map<
   string,
   ListCategory
@@ -66,10 +67,6 @@ export const LIST_SOURCES: ReadonlyMap<string, ListCategory> = new Map<
   ],
   [
     'https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/tif.txt',
-    'threat',
-  ],
-  [
-    'https://raw.githubusercontent.com/DNSBunker/CTI/refs/heads/main/domains.txt',
     'threat',
   ],
   [
