@@ -199,7 +199,7 @@ User/profile writes go to the `users`/`profiles` tables in `/var/lib/nxd/data.sq
 - `allow-domain <user> <profile|all> <domain>` | `@<account> <domain>`: Allow an exact name or `*.name` (`kind='regex'`, `(\.|^)name$` semantics) for the target; kids/security profile allows ask `(y/n)`.
 - `deny-domain <user> <profile|all> <domain>` | `@<account> <domain>`: Same syntax, deny rule — never prompts.
 - `del-domain <user> <profile|all> <domain>` | `@<account> <domain>`: Remove the rule (both actions of the name+kind); `not-found` when absent.
-- `show-domains <user>`: List every own rule affecting a user — user, each profile, account levels; reads the `own_domains` table (a missing store prints `not-found`).
+- `show-domains <user>`: List every own rule affecting a user — user, each profile, account levels; reads the `own_domains` table (a missing store fails the target lookup — `user not found:` / `unknown account:` / `profile not found:`).
 
 Since C2-1 the commands are store-only: the rule lands in the `own_domains` table via `writeStore` (audit `own-domain allow|deny|del <level> <target> <name>`) and `users.cdb` re-embeds on the same commit (live ~1 s later via the bundle watcher). Max 200 rules per level target — `profile` counts allow+deny together, `user`/`account` count per action. `del-profile`/`del-user`/`del-account` drop the level's rows too, unconditionally (audit `own-domain drop <level> <target>`).
 

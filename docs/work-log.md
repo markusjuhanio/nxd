@@ -1,3 +1,12 @@
+## [2026-11-23 21:39] [nxd] [main] KI sync: audited dd4d241..f3e65b6 — drift corrected
+
+- Task: `/sync-kis` audit `dd4d241`..`f3e65b6` (~190 commits, both active domains): KI specs must match code (`docs/ki/` > code > docs > work log). Drift found → corrected in six KI files.
+- Plan: none — sync skill flow; one read-only scout per active domain (`core` agent 33edd745, `server` agent 7afa70bb); every cited line re-read firsthand before editing.
+- Files: `docs/ki/README.md` (agent-rules path → `global-rules.md`, server `06-conventions` module row), `docs/ki/conventions.md` (`core/` domain mapping wording, `.devin/` prettier-ignore entry, script-path + agent-file coupling lines, no plain `export const main` aliases), `docs/ki/core/01-shared-core.md` (command inventory + `runMain` exit mapping, `needsRoot` exceptions `commands`/`restore-test`/`cdb-fixture`, portless DoH `:443` → Caddy → pooled h2c `:8053` + `X-NXD-SNI`, `profiles.path` drop, store-backed SafeSearch, `certs.ts`/`doh.ts` rows), `docs/ki/server/04-operations-and-deploy.md` (file-check minus generated Lua files, SafeSearch via store → `config.cdb`, backup `state/data.sqlite` restore layout, Node 26 + apt source/key recovery), `docs/ki/server/05-monitoring-and-cli.md` (own-domain commands store-only + CDB publish, missing store = `not-found`), `docs/ki/server/06-conventions.md` (command inventory, `cdb-fixture`, job-status wrappers, non-root exceptions).
+- Walkthrough: change review round 1 caught 2 findings — my `show-domains` missing-store edit was wrong (the command throws `not-found` before the degraded path is reached; reverted) and `global-rules.md` was wrongly listed as a script-path copy target (dropped); both fixed, round 2 no findings.
+- Verify: every changed KI line re-read beside its source line; `git diff -- docs/ki/` = 6 files +22/−17, docs only, no secret strings. Change review r1 2 findings (fixed), r2 no findings (`.agents/reports/review-ki-sync.md`, `review-ki-sync-r2.md`); review gate marked. Stale doc lines reported to owner (README service level, manual `ALL OK`, `show-domains` comment) — owner docs/code outside sync scope.
+- Status: done — pushed with this commit; no deploy (docs only).
+
 ## [2026-11-23 20:10] [nxd] [main] roadmap 4d D5 — remove deleted-script line cites
 
 - Task: roadmap 4d D5 — strip `X.sh:NN`/`X.inc:NN` cites to deleted bash scripts from comments; keep behavior comments, no headers, no code changes.

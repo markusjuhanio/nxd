@@ -16,7 +16,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 - What it is (one line): private encrypted DNS service (DoH/DoT) with per-profile filtering, on a Debian home server (`mini`); API and web apps planned.
 - Domains (code folder → KI folder):
   - `server/` + `commands/` → `docs/ki/server/` (Active): TypeScript, Lua (dnsdist), config files, one HTML template
-  - `core/` → `docs/ki/core/` (Active): shared TypeScript core for `commands/`, `api/`, `clients/` — also holds the moved command logic (`core/<topic>/<cmd>.ts`, S13a); Node 26 type stripping, `node:` built-ins only
+  - `core/` → `docs/ki/core/` (Active): shared TypeScript core for `commands/`, `api/`, `clients/` — also holds the command logic the `commands/` entry files call (`core/<topic>/` modules); Node 26 type stripping, `node:` built-ins only
   - `api/` → `docs/ki/api/` (Planned: Node.js, Fastify, TypeScript, SQLite; plan in `docs/plans/api-v1.md`)
   - `clients/admin/` → `docs/ki/clients/admin/`, `clients/user/` → `docs/ki/clients/user/` (Planned: web frontend)
 
@@ -55,7 +55,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 
 - Commands the agent may run in the workspace: `node --check <file.ts>`, config syntax checks against the repo file (e.g. `unbound-checkconf <file>`), stub tests in a temp directory with stubbed commands.
 - TypeScript checks (repo root, via fnm): `fnm exec --using=.node-version -- npm ci`, `fnm exec --using=.node-version -- npx tsc --noEmit`, `fnm exec --using=.node-version -- node --test tests/`, `fnm exec --using=.node-version -- node --check <file.ts>`. (`node --test` bare also discovers `commands/system/restore-test.ts` via its `*-test.ts` glob — keep the `tests/` argument.)
-- Format/lint (Mac only, repo root, via fnm): `fnm exec --using=.node-version -- npx prettier --check .` / `npx prettier --write .`, `fnm exec --using=.node-version -- npx eslint .` (`npx eslint --fix .` for autofixable). `.prettierignore` excludes `node_modules/`, `dist/`, `package-lock.json`, `docs/`, `server/data/` and `server/**/*.html` — prettier must never see those.
+- Format/lint (Mac only, repo root, via fnm): `fnm exec --using=.node-version -- npx prettier --check .` / `npx prettier --write .`, `fnm exec --using=.node-version -- npx eslint .` (`npx eslint --fix .` for autofixable). `.prettierignore` excludes `node_modules/`, `dist/`, `package-lock.json`, `docs/`, `server/data/`, `server/**/*.html` and `.devin/` — prettier must never see those.
 - npm script equivalents in `package.json` (`npm test`, `npm run typecheck|lint|lint:fix|format|format:check`, `npm run check` = all four) — same commands, still run via `fnm exec --using=.node-version --`.
 - Never run: `server/deploy.ts`, user/profile scripts, anything with `sudo`, `systemctl`, `ufw` or `pihole`. The local machine's own config (`sshd -t` without `-f`) says nothing about the server.
 
@@ -143,10 +143,10 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - Rotated `/var/lib/admin-audit/` logs (`auth.log`, `files.log`, `data.log` — the writers are rsyslog, `core/checks/files.ts`, `core/store/audit.ts`) ↔ the file list in `server/system/logrotate-admin-audit` → a new audit log is added to the stanza in the same change.
 - A name/domain/qps/minutes rule or a fmt/kfmt/pl/ago helper changes → it belongs in `core/pure/`, shared by every command — not copied into a command file.
 - Command ↔ the core functions it calls — command tests pin the exact output (`tests/commands/<group>/`); no plain `export const main = <core fn>` aliases remain — the last, `system/update-check`, became a real main in 4d-P1.
-- `~/agent-setup/scripts/*.sh` paths are copied into skills, `~/agent-setup/workflow.md`, `~/agent-setup/AGENTS.md`, `~/.config/devin/config.json` (Exec allows + Stop hook) and `.devin/hooks.v1.json` → script path or name changes go to all of them.
+- `~/agent-setup/scripts/*.sh` paths are copied into skills, `~/agent-setup/workflow.md` and `~/.config/devin/config.json` (Exec allows + Stop hook) → script path or name changes go to all of them.
 - TypeScript style/format rules change → `eslint.config.js` + `.prettierrc.json` + the conventions.md → Rules style bullets change together.
 - Plan-file section names → `~/agent-setup/workflow.md` (Planned), `~/agent-setup/scripts/check-plan.sh` (`SECTIONS`), `~/agent-setup/agent-template/SETUP.md` (test 5) change together.
-- Agent-file layout (mode test `docs/ki/conventions.md` in the repo, `$PROJ`/`$SCRATCH` paths) is copied into `~/agent-setup/workflow.md` ROOTS, `~/agent-setup/AGENTS.md` FLOW, every skill preamble, `~/agent-setup/scripts/review-gate.sh`, `~/agent-setup/scripts/archive-work-log.sh` and `~/agent-setup/agent-template/SETUP.md` → change together.
+- Agent-file layout (mode test `docs/ki/conventions.md` in the repo, `$PROJ`/`$SCRATCH` paths) is copied into `~/agent-setup/workflow.md` ROOTS, `~/agent-setup/global-rules.md` FLOW, every skill preamble, `~/agent-setup/scripts/review-gate.sh`, `~/agent-setup/scripts/archive-work-log.sh` and `~/agent-setup/agent-template/SETUP.md` → change together.
 - `collect-evidence.mts` is standalone — only `node:` imports, never `core/` or `server/` (the `/tmp` run copy cannot use the untrusted server repo) → keep it that way.
 - The evidence runbook (scp → `sudo node /tmp/collect-evidence.mts` → rsync → `shasum -c` → `rm`) is copied in the `.mts` header comment, KI-05 §Suspected Break-In, `01-manual.md` §collect-evidence and `04-incident.md` step 3 → change together.
 - Top-level code dirs (`core/`, `commands/`, `server/`) ↔ `tsconfig.json` include, `.gitignore`/`.prettierignore` data+html rules, `tests/` mirror → add/rename one, change the rest.

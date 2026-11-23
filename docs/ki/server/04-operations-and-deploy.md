@@ -90,6 +90,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Hourly at `:00` | `file-check` | Cron (`/etc/cron.d/nxd`) | Snapshots watched config paths and diffs them against the baseline (`files.log`); no generated `.lua` data file is left in the watched set — the store-generated `data/*.lua` set was deleted with C2-2 (`lua-drift` verify with it) and cron-made `safesearch.lua` left at roadmap 4d D2. |
 | Hourly at `:17` | `safesearch-update.ts` | Cron | Resolves SafeSearch A/AAAA targets via local unbound; rewrites the store's `safesearch` table via `writeStore` only when the sorted addresses change (keeps `data.log` quiet; the republish refreshes `config.cdb`'s `safe/` keys). |
 | Daily 00:20 | `trim-stats.ts` | Cron (`/etc/cron.d/nxd`) | Drops `/var/lib/nxd-stats` profile rows older than 90 days (keeps `_all`) — the retention sweep; output → `/var/log/trim-stats.log`. |
+| Daily 07:15 | `update-check.ts` | Cron (`/etc/cron.d/nxd`) | Fetches the newest Caddy release (GitHub API) and writes `/var/lib/nxd-updates/status` (`TS`/`UPD`/`ERR`) — `check`'s `Updates` row and `update`/`update-check` warns read it (KI-SERVER-05); Caddy only. |
 | Midnight (00:00) | `logrotate` | Cron | Runs system logrotate (admin-audit logs etc.). |
 | Four times daily (05:50, 11:50, 17:50, 23:50) | `lists-update.ts` | Cron (`/etc/cron.d/nxd`) | Downloads the `lists`-table urls to `/var/lib/nxd/lists/` (roadmap 2b A3 — the input files the CDB generator reads); keeps the last good file on failure. A non-empty run also republishes `blocklist.cdb` into the next bundle version — the only blocklist sync since C1 (`pihole -g` died with the stopped FTL; Pi-hole was uninstalled at C2-3). |
 | Nightly (~03:30) | `backup.ts` | Cron (`/etc/cron.d/nxd`) | Generates asymmetric `age` encrypted backup to USB disk. |
@@ -136,12 +137,13 @@ sudo apt update && sudo apt install -y unbound ufw tlp rsyslog lm-sensors \
 ### 2. Decrypt & Restore Tree
 ```bash
 age -d -i age-private-key.txt infra-backup-YYYY-MM-DD.tgz.age | tar xz
+mkdir files && sudo tar xzf files.tgz -C files
 cd files
-sudo cp -a etc opt srv usr var /
+sudo cp -a etc home opt srv usr var /
 sudo systemctl daemon-reload
 ```
 
-Backups taken since roadmap 2(b1) also carry `state/data.sqlite` — the consistent snapshot of the store, at the extracted archive root next to `files/` (`../state/` from inside `files/`). Restore it with `sudo install -m 600 -o root -g root ../state/data.sqlite /var/lib/nxd/data.sqlite` (create `/var/lib/nxd` traverse-only 711 first if needed; backups predating 2b1 (or with a `failed` snapshot) lack the file — recreate accounts/users/profiles/limits with the commands, there is no import path since C2-2). The CDB bundle (`/var/lib/nxd/bundle/`) is not backed up either: it regenerates itself — `users.cdb`+`config.cdb` on the first store write, `blocklist.cdb` on the next `lists-update`, or all at once with `sudo bundle-build`.
+Backups taken since roadmap 2(b1) also carry `state/data.sqlite` — the consistent snapshot of the store, at the extracted archive root next to `files.tgz` (`../state/` from inside `files/`). Restore it with `sudo install -m 600 -o root -g root ../state/data.sqlite /var/lib/nxd/data.sqlite` (create `/var/lib/nxd` traverse-only 711 first if needed; backups predating 2b1 (or with a `failed` snapshot) lack the file — recreate accounts/users/profiles/limits with the commands, there is no import path since C2-2). The CDB bundle (`/var/lib/nxd/bundle/`) is not backed up either: it regenerates itself — `users.cdb`+`config.cdb` on the first store write, `blocklist.cdb` on the next `lists-update`, or all at once with `sudo bundle-build`.
 
 ### 3. Install Node.js
 Backups taken after Node was added carry the NodeSource repo in `etc/apt` (list, pin, key), so `sudo apt-get update && sudo apt-get install -y nodejs` installs Node 26 (`node --version` → v26.x). Older backups lack it: copy `server/apt/nodejs.list`, `nodejs.pref` and `nodesource-pub.asc` from the repo clone to `/etc/apt/sources.list.d/`, `/etc/apt/preferences.d/` and `/etc/apt/keyrings/` first and check the key fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`. Node is needed before `deploy` can run the TS checks (S1b on).
@@ -162,5 +164,5 @@ sudo ufw reload
 ### 6. Health Verification
 ```bash
 check
-# Success output: ALL OK
+# Success output: network OK · machine OK
 ```

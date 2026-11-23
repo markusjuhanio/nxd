@@ -2,7 +2,7 @@
 
 ## Governance & Workflow
 
-- System instructions & prompt rules: `~/agent-setup/AGENTS.md` (global rules, linked into Devin)
+- System instructions & prompt rules: `~/agent-setup/global-rules.md` (global rules, linked into Devin)
 - Development workflow & protocols: `~/agent-setup/workflow.md`
 - Global conventions and project facts: [`conventions.md`](conventions.md) — this folder and the rest of `docs/` are tracked in this repo; `.agents/` scratch is git-ignored
 - Work state log: [`../work-log.md`](../work-log.md)
@@ -28,6 +28,7 @@ Refer to the [Server Knowledge Index](server/README.md) for detailed documentati
 3. [03. Security, Hardening & Networking](server/03-security-and-networking.md)
 4. [04. Operations, Deploy & Disaster Recovery](server/04-operations-and-deploy.md)
 5. [05. Monitoring, Troubleshooting & CLI Reference](server/05-monitoring-and-cli.md)
+6. [06. Conventions](server/06-conventions.md)
 
 ## Core Module Structure
 
