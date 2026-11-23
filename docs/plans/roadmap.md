@@ -153,6 +153,23 @@ Tasks — these run next, before items 4e/5/7, in this order (owner 2026-11-22; 
 
 **Model: SWE-2 Flash Max** — `scan-infra` over the repo, after the base check.
 
+**done** 2026-11-23 — report `.agents/reports/security-scan-findings.md`: 16 findings (0 critical / 0 high / 5 medium / 11 low) + 11 informational notes, every file:line cite verified against the code (one nit: `nxd_doh.mobileconfig` lives in six places, not three). **Model: SWE-2 Flash Max** for every fix task.
+
+Owner decisions 2026-11-23:
+
+- **Caddy access log** — decided: mask — extend the `format filter` so the `p-<hex>` profile-download path is not stored.
+- **LAN IPv6** — decided: no public IPv6 on the LAN — keep `before6.rules` as is, add a comment stating the intent.
+- **admin-audit USB mirror** — keep (agent recommendation: the USB stays owner-held, the same logs sit inside the encrypted archive, and the plain copy exists so they can be read without the key) — owner to confirm.
+- **Accepted, not fixed**: the `[DOT-REAL]` loopback LOG is intentionally unthrottled (`live` reads it; volume bounded by journald); the UDP `ESTABLISHED,INVALID` accept before the owner REJECTs is a documented residual hole (narrowing could break conntrack-lost replies); `isShellArgv0` is basename-only on purpose (documented; no live `allowShell` callers).
+
+Tasks — each its own Planned task, in this order (each ships, tests and rolls back on its own):
+
+- **S1 deploy fixes** — `server/deploy.ts`: a manifest `after` value outside the vocabulary fails the deploy loudly, the pending file is written before the copy loop, rollback deletes files/dirs the deploy added, `parseLinks` skips `#` comments, an unknown action in `pending` throws instead of being skipped.
+- **S2 bundle fixes** — `core/cdb/bundle.ts` + `server/dnsdist/dnsdist.conf`: serialize publishes (a lock around the publish), `loadedVersion` set only when all three reloads succeed, carried files re-hashed for the manifest.
+- **S3 small code fixes** — qps `> 0xffffffff` rejected, `tag_name` pattern check, `updateProfile` `dl` format guard, `validDomain` TLD/253-char tighten, blocklist download size cap, `collect-evidence` exclusive output create, `live` control-char strip, audit `actor`/`what` `[\r\n]` strip, shared `nxd_doh.mobileconfig` const (6 places: `mobileconfig.ts`, `status-page.ts`, `format.ts`, `show-profile.ts`, `probes.ts`, `Caddyfile`) + Repo-checklist line.
+- **S4 server config** — Caddy access-log mask + `nosniff` on `@prof`, `dnsdist-21.list` https, systemd sandboxing drop-ins (needs the `systemctl cat` output below first), `.gitignore` `*.env` + `!server/config.env`, `before6.rules` intent comment.
+- **Server checks before S4** — owner runs on mini, results feed S4 or new findings: `systemctl cat caddy.service dnsdist.service` (packaged sandboxing?), `sshd -T | grep -Ei 'forwarding|allowusers|maxauth|permitemptypasswords'`, `unbound-checkconf -o auto-trust-anchor-file` + `ls -l /var/lib/unbound/root.key`, `ls -l /etc/caddy/ovh.env /etc/ovh-dynhost.env`.
+
 ## 5. explain-project and test-me round on the finished base
 
 **Model: SWE-2 Flash Max.**
