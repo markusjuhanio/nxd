@@ -385,7 +385,7 @@ export const profileAgeDays = (
 
 // ss -tnH state established '( sport = :853 )' | awk '$4 !~ /^127\.0\.0\.1:/' | wc -l
 // $4 is the local address column.
-export const dotOpen = async (ctx: ServerContext): Promise<number> => {
+export const dotOpen = async (ctx: ServerContext): Promise<number | null> => {
   try {
     const r = await run(
       [bin.ss, '-tnH', 'state', 'established', '( sport = :853 )'],
@@ -400,7 +400,8 @@ export const dotOpen = async (ctx: ServerContext): Promise<number> => {
     return lines.filter((l) => !/^\s*\S+\s+\S+\s+\S+\s+127\.0\.0\.1:/.test(l))
       .length;
   } catch {
-    return 0;
+    // a failed `ss` (spawn error, timeout) must not read as "0 active"
+    return null;
   }
 };
 
@@ -499,14 +500,18 @@ const EXPECTED =
 // ss -tulnH | awk '{n=split($5,a,":"); p=a[n]; if (p+0<32768) print $1"/"p}'
 // | sort -u | filter EXPECTED → the UNEXPECTED value verbatim ("k " per
 // hit, trailing space included) — check-all prints "NEW $UNEXPECTED".
-export const listeningPorts = async (ctx: ServerContext): Promise<string> => {
+// null when `ss` itself failed (spawn error, timeout) — "no data" is
+// not "no unexpected ports"
+export const listeningPorts = async (
+  ctx: ServerContext,
+): Promise<string | null> => {
   let out: string;
   try {
     out = (
       await run([bin.ss, '-tulnH'], { allowFail: true, runner: ctx.runner })
     ).stdout;
   } catch {
-    out = '';
+    return null;
   }
   const seen = new Set<string>();
   for (const line of out.split('\n')) {

@@ -65,6 +65,15 @@ export class FakeChild extends EventEmitter {
     this.stdin.end();
     setImmediate(() => this.emit('close', code, signal));
   }
+  fail(message: string): void {
+    this.stdout.end();
+    this.stderr.end();
+    this.stdin.end();
+    setImmediate(() => {
+      this.emit('error', new Error(message));
+      this.emit('close', null, null);
+    });
+  }
   kill(): boolean {
     setImmediate(() => this.emit('close', null, 'SIGTERM'));
     return true;
@@ -91,6 +100,7 @@ export type SpawnHandler = (
   | {
       code?: number;
       signal?: NodeJS.Signals;
+      spawnError?: string;
       stderr?: string;
       stdout?: string;
     }
@@ -119,6 +129,10 @@ export const makeRunner = (
             handlers[argv[0]] ??
             (argv[0] === bin.install ? installHandler : handlers['*']);
           const res = handler?.(argv, stdinText) ?? {};
+          if (res.spawnError !== undefined) {
+            child.fail(res.spawnError);
+            return;
+          }
           if (res.stdout !== undefined && res.stdout !== '') {
             child.stdout.write(res.stdout);
           }

@@ -87,7 +87,12 @@ export interface DetailsData {
   dirs: { path: string; size: number }[];
   disk: { size: number; used: number };
   dnsToday: { blocked: number; queries: number };
-  dot: { accepted: IpRow[]; blocked: number; conns: number; open: number };
+  dot: {
+    accepted: IpRow[];
+    blocked: number;
+    conns: number;
+    open: number | null;
+  };
   dropped: { fields: string[]; n: number }[]; // top3 SRC/PROTO/DPT tuples
   files: FileCheckResult;
   hostname: string;

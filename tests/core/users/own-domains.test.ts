@@ -164,7 +164,7 @@ void test('listOwnDomains order, "*.name" rendering and level filter', () => {
     // other levels/targets are filtered out
     ownRow('profile', 'a1x_liisa/kids', { name: 'other.example.com' }),
   ]);
-  const lines = listOwnDomains(ctx, target('user', { usr: 'a1x_liisa' }));
+  const lines = listOwnDomains(ctx, { level: 'user', target: 'a1x_liisa' });
   assert.deepEqual(lines, [
     'allow *.wild.example.com',
     'allow z.example.com',
@@ -176,7 +176,7 @@ void test('listOwnDomains order, "*.name" rendering and level filter', () => {
 
 void test('listOwnDomains on a missing store is an empty list', () => {
   const { ctx } = makeCtx({});
-  assert.deepEqual(listOwnDomains(ctx, target('user', { usr: 'ghost' })), []);
+  assert.deepEqual(listOwnDomains(ctx, { level: 'user', target: 'ghost' }), []);
 });
 
 const DOM = {
@@ -355,7 +355,7 @@ void test('ownStoreDrop removes the level rows only', async () => {
     ownRow('profile', 'a1x_liisa/kids', { name: 'other.com' }),
     ownRow('account', 'a1x', { name: 'third.com' }),
   ]);
-  await ownStoreDrop(ctx, target('user', { usr: 'a1x_liisa' }));
+  await ownStoreDrop(ctx, { level: 'user', target: 'a1x_liisa' });
   assert.deepEqual(
     (readStore(ctx.dataDb, listOwnDomainRows) ?? []).map(
       (r) => `${r.level}:${r.target}:${r.name}`,
@@ -365,9 +365,9 @@ void test('ownStoreDrop removes the level rows only', async () => {
   assert.ok(auditLog(ctx).includes('own-domain drop user a1x_liisa'));
   // a level with no rows writes nothing (no audit, no publish)
   const before = auditLog(ctx);
-  await ownStoreDrop(ctx, target('account', { acct: 'b2y' }));
+  await ownStoreDrop(ctx, { level: 'account', target: 'b2y' });
   assert.equal(auditLog(ctx), before);
   // missing store → no-op like the count-0 path
   const { ctx: bare } = makeCtx({});
-  await ownStoreDrop(bare, target('user', { usr: 'ghost' }));
+  await ownStoreDrop(bare, { level: 'user', target: 'ghost' });
 });

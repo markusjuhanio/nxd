@@ -71,7 +71,7 @@ Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuu
 | `services` | jokin palveluista (caddy, dnsdist, unbound) ei käy |
 | `doh-test`, `dot-test`, `dns-test` | koneen oma testikysely epäonnistui |
 | `adblock` | testimainosta ei estetty |
-| `bundle` | dnsdistin lataaman paketin versio (`/run/dnsdist/bundle.version`) puuttuu tai poikkeaa levyn `current`-versiosta; aja `sudo bundle-build` jos `current` on vanha, muuten `sudo systemctl restart dnsdist` — pakettivahti lataa uuden version sekunnin sisällä julkaisusta |
+| `bundle` | dnsdistin lataaman paketin versio (`/run/dnsdist/bundle.version`) puuttuu tai poikkeaa levyn `current`-versiosta; aja `sudo bundle-build` jos `current` on vanha, muuten `sudo systemctl restart dnsdist` — pakettivahti lataa uuden version sekunnin sisällä julkaisusta; epäonnistunut lataus jättää merkin vanhaan versioon → sama DRIFT |
 | `dnssec` | unbound ei hylännyt tarkoituksella rikkinäistä nimeä (`dnssec-failed.org` → pitää olla SERVFAIL) tai ei merkinnyt allekirjoitettua nimeä (`isc.org`) varmennetuksi (`ad`); DNSSEC-tarkistus ei toimi |
 | `fallback` | unbound ei vastaa: kyselyt menevät vararesolverille DNS4EU (`86.54.11.1`). `Resolver`-rivi näyttää `FALLBACK dns4eu` (jos vararesolveri on myös alhaalla: `DOWN` ja `fallback-down`-varoitus). Paikalliset nimet (`mini`, `*.lan`, PTR) eivät ratkea, DNSSEC-tarkistus on DNS4EU:n ja kyselyt ovat näkyvissä sen operaattorille. Korjaa unbound: `systemctl status unbound`, `journalctl -u unbound` |
 | `fallback-down` | vararesolveri DNS4EU (`86.54.11.1`) ei vastaa: jos unbound nyt kaatuisi, kyselyt jäisivät palvelematta. Tarkista koneen internet-yhteys ja `[DNSDIST-OUT]`-merkinnät (`journalctl -k`) |
@@ -88,7 +88,7 @@ Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuu
 | `caddy-out` | caddy yritti uutta ulospäin yhteyttä (sallitut TCP 443 + TCP 80; palveluporttien vastaukset eivät enää kirjautu): tutkitaan aina |
 | `profile-old` | iOS-profiilit yli 9 vrk vanhoja |
 | `caddy-requests`, `dropped` | yli 500 WEB-pyyntöä / yli 50 pudotettua yhteyttä |
-| `listening` | odottamaton portti auki |
+| `listening` | odottamaton portti auki tai porttianturi (`ss`) epäonnistui (`Listening`-rivi näyttää `unknown`) |
 | `memory`, `disk`, `temp`, `load`, `ssd, cpu-wait, swap` | alle 200 MB muistia, alle 3 GB levyä, yli 80 °C, kuorma ≥ 1, SSD:n kunto (elinikä tai SMART-virheet), CPU odottaa yli 10 % (5 min), swapia yli 100 MB |
 
 `doh-test` varmistaa vain, että DoH-vastaus (HTTP 200) saadaan dnsdistiltä Caddyn `:443` `/dns-query` -reitin kautta (`https://127.0.0.1:443`, SNI = profiilin tunniste): virheellinen SNI-tunniste voi silti tuottaa HTTP 200 -vastauksen, jonka sisällä on DNS `REFUSED`. Testi todistaa siis kuljetuksen ja TLS-päätöksen Caddyssä, ei tunnisteen kelpoisuutta.

@@ -29,7 +29,7 @@ import type { ServerContext } from '../core/runtime/context.ts';
 import { localYmdHms } from '../core/pure/format.ts';
 import { bin } from '../core/runtime/bin.ts';
 import { confirmPartial, isMainModule, runEntry } from '../core/runtime/cli.ts';
-import { parseEnvFile } from '../core/runtime/config.ts';
+import { caddyEnv } from '../core/runtime/config.ts';
 import { execCode, ExecError, run } from '../core/runtime/exec.ts';
 import { atomicWrite, readIfExists } from '../core/runtime/fsx.ts';
 
@@ -585,14 +585,9 @@ export const main = async (
     const actText = acts.join('\n');
     const has = (needle: string): boolean => actText.includes(needle);
     if (has('caddy')) {
-      const env: Record<string, string> = {};
-      for (const [k, v] of Object.entries(
-        parseEnvFile(readIfExists(ctx.configEnv) ?? ''),
-      )) {
-        if (v !== undefined) {
-          env[k] = v;
-        }
-      }
+      // the service env (config.env + ovh.env, later wins — caddyEnv):
+      // adapt must see the files the unit's EnvironmentFile lines load
+      const env = caddyEnv(ctx);
       try {
         await run([bin.caddy, 'adapt', '--config', ctx.caddyfile], {
           env,

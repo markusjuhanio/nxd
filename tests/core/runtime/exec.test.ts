@@ -604,6 +604,20 @@ void test('stream hooks install once, not per stream', async () => {
   await Promise.all([h1.closed, h2.closed, h3.closed]);
 });
 
+void test('stream closed rejects ExecError on a failed spawn', async () => {
+  const { runner } = makeRunner((c) => {
+    setImmediate(() => c.child.emit('error', new Error('spawn tail ENOENT')));
+  });
+  const h = stream(['tail', '-f', 'x'], { onLine: () => {}, runner });
+  await assert.rejects(h.closed, (err: unknown) => {
+    assert.ok(err instanceof ExecError);
+    assert.equal(err.message, 'tail -f x: spawn tail ENOENT');
+    assert.equal(err.code, null);
+    assert.equal(err.signal, null);
+    return true;
+  });
+});
+
 void test('execCode maps an ExecError to the shell exit status', () => {
   const mk = (code: number | null, signal: NodeJS.Signals | null) =>
     new ExecError({ argv: ['prog'], code, signal });

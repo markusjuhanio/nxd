@@ -90,14 +90,14 @@ export interface CheckData {
   dns: DnsProbes;
   doh: { lastTs: number | null; reqs: number };
   dohCode: string;
-  dot: { conns: number; ips: number; open: number };
+  dot: { conns: number; ips: number; open: number | null };
   dotOk: boolean;
   dropped: number;
   files: FileCheckResult;
   hostname: string;
   idle: string;
   limits: RatelimitStats;
-  listening: string;
+  listening: string | null; // null = the `ss` probe failed
   lists: ListsStatus | null;
   load: { l1: string; l15: string; l5: string };
   mem: {
@@ -379,9 +379,10 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
       .filter((ip): ip is string => ip !== null),
   ).size;
 
-  // check-extra.inc:39-41 — unexpected listening ports
+  // check-extra.inc:39-41 — unexpected listening ports; a failed `ss`
+  // probe (null) warns too — it must not show as "Listening · OK"
   const unexpected = await listeningPorts(ctx);
-  if (unexpected !== '') {
+  if (unexpected === null || unexpected !== '') {
     warn.push('listening');
   }
 

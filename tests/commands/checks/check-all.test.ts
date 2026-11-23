@@ -131,6 +131,27 @@ void test('check-all admin-log row follows rsyslog is-active', async () => {
   assert.match(text2.split('\n')[0], /admin-log/);
 });
 
+// W20 — a failed `ss` probe renders `unknown` rows + the `listening`
+// warn, never a fake `Listening · OK` or `0 active`
+void test('check-all ss probe failure → unknown rows + listening warn', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: digHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  ctx.updateFetch = okFetch;
+  const { io, out } = makeIo();
+  await runMain(main, ctx, [], io);
+  const text = stdoutText(out);
+  assert.match(text, /^ +Listening +· unknown$/m);
+  assert.match(text, /^ +DoT +· 0 conns · 0 IPs · unknown$/m);
+  assert.match(text.split('\n')[0], /listening/);
+});
+
 // stage C1 — the `Bundle` row compares the dnsdist-reported loaded
 // version (/run/dnsdist/bundle.version, ctx.dnsdistBundleVersion) with
 // the disk's `current` MANIFEST; drift shows DRIFT + the `bundle` warn

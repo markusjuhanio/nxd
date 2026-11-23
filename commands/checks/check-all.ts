@@ -113,7 +113,7 @@ export const main = async (
   row('DoH', `${d.doh.reqs} req · last ${dohAge}`);
   row(
     'DoT',
-    `${d.dot.conns} ${pl(d.dot.conns, 'conn', 'conns')} · ${d.dot.ips} ${pl(d.dot.ips, 'IP', 'IPs')} · ${d.dot.open} active`,
+    `${d.dot.conns} ${pl(d.dot.conns, 'conn', 'conns')} · ${d.dot.ips} ${pl(d.dot.ips, 'IP', 'IPs')} · ${d.dot.open === null ? 'unknown' : `${d.dot.open} active`}`,
   );
   row('Queries', qtoday);
   io.out.write('\n');
@@ -123,7 +123,14 @@ export const main = async (
     `${d.other.reqs} req · ${d.other.ips} ${pl(d.other.ips, 'IP', 'IPs')}`,
   );
   row('Dropped', String(d.dropped));
-  row('Listening', d.listening === '' ? 'OK' : `NEW ${d.listening}`);
+  row(
+    'Listening',
+    d.listening === null
+      ? 'unknown'
+      : d.listening === ''
+        ? 'OK'
+        : `NEW ${d.listening}`,
+  );
   row('Files', files);
   row('Admin log', d.rsyslog === 'active' ? 'OK' : `rsyslog ${d.rsyslog}`);
   io.out.write('\n');

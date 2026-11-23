@@ -98,10 +98,15 @@ export const requireOwnDomain = (raw: string): OwnDomain => {
   return d;
 };
 
+// The (level, target) pair own_domains rows key on — all a function
+// needs that touches only rows, not the resolved label.
+export interface OwnKey {
+  level: OwnLevel;
+  target: string;
+}
+
 // ownStoreKey — the own_domains (level, target) an OwnTarget maps to.
-export const ownStoreKey = (
-  t: OwnTarget,
-): { level: OwnLevel; target: string } => {
+export const ownStoreKey = (t: OwnTarget): OwnKey => {
   switch (t.level) {
     case 'account':
       return { level: 'account', target: t.acct };
@@ -118,8 +123,7 @@ export const ownStoreKey = (
 // deny, regex before exact (the '(\.|^)name$' pattern text sorted
 // before every bare name), then name. A missing store reads as an
 // empty list — the commands print `· 0` / `  none` either way.
-export const listOwnDomains = (ctx: ServerContext, t: OwnTarget): string[] => {
-  const key = ownStoreKey(t);
+export const listOwnDomains = (ctx: ServerContext, key: OwnKey): string[] => {
   const rows = (
     readStore(ctx.dataDb, (db) => listOwnDomainRows(db)) ?? []
   ).filter((r) => r.level === key.level && r.target === key.target);
@@ -243,8 +247,7 @@ const dropOwnStoreRows = async (
 // Pi-hole group existence gates the drop any more.
 export const ownStoreDrop = async (
   ctx: ServerContext,
-  t: OwnTarget,
+  key: OwnKey,
 ): Promise<void> => {
-  const key = ownStoreKey(t);
   await dropOwnStoreRows(ctx, key.level, key.target);
 };

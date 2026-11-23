@@ -65,6 +65,28 @@ void test('getCheck degraded run → typed data', async () => {
   assert.equal(d.dot.conns, 0);
 });
 
+// W20 — a failed `ss` warns `listening` and reports null fields, never
+// a fake "Listening · OK" / "0 active"
+void test('getCheck warns listening when the ss probe fails', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  ctx.updateFetch = () =>
+    Promise.resolve({
+      json: () => Promise.resolve({ tag_name: 'v9.9.9' }),
+      ok: true,
+    });
+  const d = await getCheck(ctx);
+  assert.equal(d.listening, null);
+  assert.ok(d.warn.includes('listening'));
+  assert.equal(d.dot.open, null);
+});
+
 // a missing store degrades the readers to empty like a missing file
 // did (b3 rule)
 void test('getCheck missing store → degraded counts', async () => {

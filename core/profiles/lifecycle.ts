@@ -351,14 +351,7 @@ export const deleteProfile = async (
   statsDrop(ctx, u, ctx.nowMs ?? Date.now(), prof);
   // :31-33 — LEVEL=profile own domains: the level's store rows go
   // unconditionally (the Pi-hole group gate is gone since C2-1)
-  const t = {
-    acct: '',
-    label: `${u}/${prof}`,
-    level: 'profile' as const,
-    prof,
-    usr: u,
-  };
-  await ownStoreDrop(ctx, t);
+  await ownStoreDrop(ctx, { level: 'profile', target: `${u}/${prof}` });
 };
 
 // The shared rotate shape (rotate-*.sh): one transaction updates the

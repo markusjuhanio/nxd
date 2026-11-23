@@ -1,3 +1,46 @@
+## [2026-11-23 01:24] [nxd] [main] 4d P4 — hidden-error fixes
+
+**Objective & Rationale**: roadmap 4d task P4 (base-check W19/W20/W21/W10/W23): stop `check` from printing healthy values over failed probes — bundle marker only after a real reload, `ss` failure renders `unknown` + `listening` warn, `stream()` reports spawn failures, deploy's `caddy adapt` uses the service env files, own-domain row helpers take the two fields they use.
+
+**Plan**: `.agents/plans/2026-11-23-p4-hidden-errors.md` — preapproved ("plan rdy and reviewed, changes done and reviewed → commit and push").
+
+**Implementation Plan Summary**:
+- `dnsdist.conf` `maintenance()`: `writeBundleVersion(v)` only when all three `pcall` reloads succeed; a failed reload keeps the old marker → existing `bundle` DRIFT warn.
+- `dotOpen`/`listeningPorts` → `null` on failure; `CheckData`/`DetailsData` `dot.open`/`listening` nullable; `check` warns `listening`; `check`/`details` rows render `unknown`.
+- `stream()`'s `closed` rejects `ExecError` (spawnMessage) on the child `error` event like `run()`; `FakeChild.fail` + `spawnError` fixture field simulate it.
+- `caddyEnv(ctx)` in `core/runtime/config.ts` merges `config.env` + `ovh.env` (later wins); deploy's `caddy adapt` and `update-caddy`'s `caddy validate` both use it.
+- `OwnKey` `{level, target}` for `ownStoreDrop`/`listOwnDomains`/`ownStoreKey`; lifecycles and `show-domains` pass keys, no more five-field fake `OwnTarget`s.
+
+**Walkthrough Summary**:
+- Plan written, check-plan.sh clean, plan review 2 rounds (r1: 6 findings fixed — wrong file cites, `debug-user` arg shape, FakeChild deferral; r2 clean).
+- Implementation coupled (signatures → callers → tests) so kept in-session; `own-domains` test helper slimmed to keys for the row-only calls, full `OwnTarget` kept for add/delete tests.
+- Two test bugs caught on first run: check-all row padding (`Listening  · unknown`), deploy fixture needs a pending diff for the linter gate — both fixed.
+- `npm run check` green (570 tests); change review round 1: no findings.
+
+**Evidence**:
+- Verified: `npm run check` green in-repo (typecheck, eslint, prettier, 570 tests); change-review report `.agents/reports/verification-findings.md` (round 1 "no findings"); all five fixes cite file:line in the plan.
+- Unverified: dnsdist reload-failure path has no local test (no Lua runner) — owner test steps 1-5 on mini cover the happy path and `check`'s DRIFT signal.
+
+**Execution Rules**: server deploy/tests are owner-run; no server/production ops from here.
+
+**Current Status / TODOs**:
+- [x] implement P4 (W19/W20/W21/W10/W23) + KI/manual docs
+- [x] `npm run check` green
+- [x] change review round 1 — no findings
+- [ ] commit + push
+- [ ] owner: `deploy` on mini → `file-check accept` → `check` all OK
+- [ ] owner: plan "Test it yourself" — `debug-user nxd_markus 5` publish → `check` `Bundle · v…` no DRIFT → `debug-user off`; `show-domains nxd_markus` unchanged; `live` header + Ctrl-C
+
+**Blockers**: None
+
+**Files Modified**: 29 files — `server/{deploy.ts,dnsdist/dnsdist.conf}`, `core/{checks/{check,details,probes}.ts,runtime/{config,exec}.ts,system/update-caddy.ts,users/own-domains.ts,users/lifecycle.ts,profiles/lifecycle.ts,accounts/lifecycle.ts}`, `commands/{checks/{check-all,check-details}.ts,users/show-domains.ts}`, `tests/**` (9 files), `docs/ki/{conventions.md,core/01-shared-core.md,server/01-architecture-and-flow.md,server/04-operations-and-deploy.md,server/05-monitoring-and-cli.md}`, `docs/manual/03-troubleshooting.md`
+**Plan**: `.agents/plans/2026-11-23-p4-hidden-errors.md`
+**Git Context**: last push `622d602`/`541e1be` (P1)
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-23 00:40] [nxd] [main] 4d P1 — finish the command shape
 
 **Objective & Rationale**: roadmap 4d task P1 (workaround-scan W1/W2/W3/W11): commands own their exit codes and usage errors, shared formatters live in `core/pure/`, small duplicates deduped — output and exit codes unchanged except `elevate`'s signal-kill exit (now `execCode`'s 128+signo, was 1).

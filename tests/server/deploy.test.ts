@@ -628,6 +628,35 @@ void test('linter restore recreates parents for --delete-removed trees', async (
   assert.equal(readFileSync(dst, 'utf8'), 'OLD\n');
 });
 
+// W23 — caddy adapt must see the same env the unit loads:
+// config.env + ovh.env merged, ovh values winning (caddyEnv)
+void test('linter caddy adapt gets config.env + ovh.env', async () => {
+  const f = fixture();
+  writeFileSync(
+    join(f.repo, 'server', 'manifest'),
+    manifestText(f.srv, 'reload:caddy'),
+  );
+  // a pending config.env diff makes the manifest's reload:caddy row run
+  writeFileSync(join(f.srv, 'config.env'), 'OLD\n');
+  writeFileSync(f.ctx.configEnv, 'DOMAIN=example.com\nOVH_ENDPOINT=stale\n');
+  mkdirSync(dirname(f.ctx.caddyOvhEnv), { recursive: true });
+  writeFileSync(
+    f.ctx.caddyOvhEnv,
+    'OVH_ENDPOINT=https://api.ovh.test/1.0\nOVH_APPLICATION_KEY=appkey\n',
+  );
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 0);
+  const adapt = f.calls.find(
+    (c) => c.argv[0] === bin.caddy && c.argv[1] === 'adapt',
+  );
+  assert.ok(adapt);
+  const env = adapt.options.env as Record<string, string>;
+  assert.equal(env.DOMAIN, 'example.com');
+  // ovh.env overrides config.env
+  assert.equal(env.OVH_ENDPOINT, 'https://api.ovh.test/1.0');
+  assert.equal(env.OVH_APPLICATION_KEY, 'appkey');
+});
+
 void test('rsync apply failure prints copy failed and stops', async () => {
   const f = fixture();
   f.sim.dryOut[`${f.srv}/core/`] = '>f.st...... a.ts\n';

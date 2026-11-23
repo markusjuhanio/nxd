@@ -5,12 +5,13 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 // levels) or an account (ports show-domains.sh). Arg parsing and the
 // section printing live here; the listing is
 // core/users/own-domains.ts listOwnDomains (core/commands split step 3).
-import type { OwnTarget, OwnTargetSpec } from '../../core/users/own-domains.ts';
+import type { OwnKey, OwnTargetSpec } from '../../core/users/own-domains.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import {
   listOwnDomains,
+  ownStoreKey,
   requireOwnDomain,
   resolveOwnTarget,
 } from '../../core/users/own-domains.ts';
@@ -26,13 +27,8 @@ const USAGE = 'usage: show-domains <user> [profile|all]  or  @<account>';
 // indented lines. listOwnDomains reads the store: a missing store
 // still prints degraded "· 0"/"  none" sections like the failed
 // gravity read did.
-const show = (
-  ctx: ServerContext,
-  io: Io,
-  title: string,
-  target: OwnTarget,
-): void => {
-  const lines = listOwnDomains(ctx, target);
+const show = (ctx: ServerContext, io: Io, title: string, key: OwnKey): void => {
+  const lines = listOwnDomains(ctx, key);
   io.out.write(`${title} · ${lines.length}\n`);
   if (lines.length > 0) {
     io.out.write(`${lines.map((l) => `  ${l}`).join('\n')}\n`);
@@ -49,26 +45,17 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     // show-domains.sh:23 — first acct= across the rows (head -n1)
     const acct = rows[0]?.acct ?? '';
     io.out.write(`own domains · ${usr}\n`);
-    const base = { acct: '', label: '', prof: '', usr };
-    show(ctx, io, 'user (all profiles)', {
-      ...base,
-      level: 'user',
-    });
+    show(ctx, io, 'user (all profiles)', { level: 'user', target: usr });
     // show-domains.sh:26 — profile names in seq (file) order, empty
     // values dropped like the old luaFields grep (profilePairsOf)
     const profs = profilePairsOf(rows).map(([, p]) => p);
     for (const prof of profs) {
       show(ctx, io, `profile ${prof}`, {
-        ...base,
         level: 'profile',
-        prof,
+        target: `${usr}/${prof}`,
       });
     }
-    show(ctx, io, `account @${acct}`, {
-      ...base,
-      acct,
-      level: 'account',
-    });
+    show(ctx, io, `account @${acct}`, { level: 'account', target: acct });
     return 0;
   }
   // show-domains.sh:32-38 — own_args resolves the target; a domain
@@ -94,7 +81,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   if (rest.length > 1 || domain !== null) {
     throw new NxdError('usage', USAGE);
   }
-  show(ctx, io, `own domains · ${t.label}`, t);
+  show(ctx, io, `own domains · ${t.label}`, ownStoreKey(t));
   return 0;
 };
 

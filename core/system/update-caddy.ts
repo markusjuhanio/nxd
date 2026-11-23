@@ -10,10 +10,9 @@ import { setTimeout } from 'node:timers/promises';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { bin } from '../runtime/bin.ts';
-import { parseEnvFile } from '../runtime/config.ts';
+import { caddyEnv } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
-import { readIfExists } from '../runtime/fsx.ts';
 
 // update-caddy.sh:9,18,35 — echo "...$(cmd)..." masks the substitution's
 // failure entirely (non-zero AND spawn error): try/catch → '' plus
@@ -92,21 +91,10 @@ export const updateCaddy = async (
       emit('build ok, not installed', 'out');
       return 'built';
     }
-    // update-caddy.sh:25 — set -a; . config.env; . ovh.env; set +a; the
-    // inner bash -c has no set -e: a missing file only loses its vars
-    // (validate still runs). Later file wins on duplicate keys.
-    const env: Record<string, string> = {};
-    for (const f of [ctx.configEnv, ctx.caddyOvhEnv]) {
-      for (const [k, v] of Object.entries(
-        parseEnvFile(readIfExists(f) ?? ''),
-      )) {
-        if (v !== undefined) {
-          env[k] = v;
-        }
-      }
-    }
+    // update-caddy.sh:25 — set -a; . config.env; . ovh.env; set +a —
+    // the shared service env (caddyEnv)
     await run([built, 'validate', '--config', ctx.caddyfile], {
-      env,
+      env: caddyEnv(ctx),
       runner: ctx.runner,
       stdout: 'inherit',
     });

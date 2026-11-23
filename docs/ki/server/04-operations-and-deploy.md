@@ -43,7 +43,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
   1. Validates runtime and syntax: Node major matches `NODE_MAJOR` = 26 (`runEntry`/`assertNodeMajor`, pinned with `package.json` engines — conventions.md → Repo checklist), `node --check` on every `.ts` under `server/`, `commands/` and `core/`, sudoers format (`visudo -cf`), and the blocklist line patterns.
   2. Snapshots overwritten and `--delete`-removed targets to `/var/lib/nxd-deploy/prev` (`--backup-dir` for dir rows, `cp -p` for file rows).
   3. Copies files, fixes permissions, and executes linters:
-     - Caddy: `caddy adapt`
+     - Caddy: `caddy adapt` (run with the service env files — `config.env` + `ovh.env` merged via `caddyEnv`, the same set `update-caddy`'s `caddy validate` uses and the unit's `EnvironmentFile` lines load)
      - dnsdist: `dnsdist --check-config`
      - unbound: `unbound-checkconf`
      - SSH: `sshd -t`

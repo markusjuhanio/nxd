@@ -189,12 +189,5 @@ export const deleteAccount = async (
   );
   // del-account.sh:22-24 — the account-level own-domain rows go
   // unconditionally now
-  const t = {
-    acct,
-    label: `@${acct}`,
-    level: 'account' as const,
-    prof: '',
-    usr: '',
-  };
-  await ownStoreDrop(ctx, t);
+  await ownStoreDrop(ctx, { level: 'account', target: acct });
 };

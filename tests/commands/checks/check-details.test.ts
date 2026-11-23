@@ -67,3 +67,18 @@ void test('check-details Lists row from the lists table', async () => {
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.match(stdoutText(out), /^ +Lists · unknown · fetch 0\/0$/m);
 });
+
+// W20 — a failed `ss` probe shows `unknown` open-connections, not a fake 0
+void test('check-details DOT unknown on ss failure', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: () => ({ stdout: '' }),
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
+  });
+  ctx.runner = runner;
+  const { io, out } = makeIo();
+  await runMain(main, ctx, [], io);
+  assert.match(stdoutText(out), /^DOT · 0 conns · unknown/m);
+});

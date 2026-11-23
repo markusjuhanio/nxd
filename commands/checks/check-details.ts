@@ -75,7 +75,7 @@ export const main = async (
   // check-details.sh:129-175 — the report verbatim
   io.out.write(`== ${d.hostname} ${localHm(d.nowMs)} · ${wl} ==\n\n`);
   io.out.write(
-    `DOT · ${d.dot.conns} ${pl(d.dot.conns, 'conn', 'conns')} · ${d.dot.open} active${d.dot.blocked > 0 ? ` · ${d.dot.blocked} blocked` : ''}\n`,
+    `DOT · ${d.dot.conns} ${pl(d.dot.conns, 'conn', 'conns')} · ${d.dot.open === null ? 'unknown' : `${d.dot.open} active`}${d.dot.blocked > 0 ? ` · ${d.dot.blocked} blocked` : ''}\n`,
   );
   if (d.dot.accepted.length > 0) {
     ipl(d.dot.accepted);

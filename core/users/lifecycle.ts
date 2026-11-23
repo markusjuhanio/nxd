@@ -166,14 +166,7 @@ export const deleteUser = async (
   }
   // :29-32 — LEVEL=user own domains: the level's store rows go
   // unconditionally (the Pi-hole group gate is gone since C2-1)
-  const t = {
-    acct: '',
-    label: `${usr} (all profiles)`,
-    level: 'user' as const,
-    prof: '',
-    usr,
-  };
-  await ownStoreDrop(ctx, t);
+  await ownStoreDrop(ctx, { level: 'user', target: usr });
   return { deleted };
 };
 

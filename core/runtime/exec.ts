@@ -642,6 +642,8 @@ export interface StreamOptions {
 }
 
 export interface StreamHandle {
+  // resolves on 'close'; a child 'error' (spawn/kill failure) rejects
+  // ExecError like run()'s spawnMessage
   readonly closed: Promise<{
     code: number | null;
     signal: NodeJS.Signals | null;
@@ -706,7 +708,7 @@ export const stream = (argv: string[], opts: StreamOptions): StreamHandle => {
   const closed = new Promise<{
     code: number | null;
     signal: NodeJS.Signals | null;
-  }>((resolve) => {
+  }>((resolve, reject) => {
     let settled = false;
     const finish = (code: number | null, signal: NodeJS.Signals | null) => {
       if (settled) {
@@ -717,10 +719,28 @@ export const stream = (argv: string[], opts: StreamOptions): StreamHandle => {
       resolve({ code, signal });
     };
     child.on('close', finish);
-    child.on('error', () => {
-      finish(null, null);
+    // a child 'error' (spawn or kill failure) reports like run()'s
+    // spawnMessage instead of an empty {null, null}
+    child.on('error', (err: Error) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      unregister();
+      reject(
+        new ExecError({
+          argv,
+          code: null,
+          signal: null,
+          spawnMessage: err.message,
+        }),
+      );
     });
   });
+  // marks the promise handled — a caller that awaits `closed` later
+  // cannot trip Node's unhandled-rejection crash first; the awaiting
+  // caller still gets the rejection
+  void closed.catch(noop);
 
   if (child.stdout) {
     const rl = createInterface({ crlfDelay: Infinity, input: child.stdout });
@@ -735,7 +755,6 @@ export const stream = (argv: string[], opts: StreamOptions): StreamHandle => {
     child.stderr.on('end', () => opts.onStderr?.(dec.end()));
     child.stderr.on('error', noop);
   }
-  child.on('error', noop);
 
   return { closed, kill, pid: child.pid };
 };

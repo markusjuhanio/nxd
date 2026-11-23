@@ -254,3 +254,23 @@ void test('listeningPorts EXPECTED allowlist', async () => {
   ctx.runner = runner;
   assert.equal(await listeningPorts(ctx), 'tcp/8443 tcp/9999 ');
 });
+
+// a failed `ss` (spawn error, timeout) is "no data", not "0 conns"
+void test('dotOpen is null when ss fails', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  const { runner } = makeRunner({
+    [bin.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
+  });
+  ctx.runner = runner;
+  assert.equal(await dotOpen(ctx), null);
+});
+
+// a failed `ss` must not read as "no unexpected ports"
+void test('listeningPorts is null when ss fails', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  const { runner } = makeRunner({
+    [bin.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
+  });
+  ctx.runner = runner;
+  assert.equal(await listeningPorts(ctx), null);
+});
