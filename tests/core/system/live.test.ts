@@ -77,7 +77,7 @@ void test('liveEvents emits the stream lines', async () => {
 
   assert.equal(
     lines[0],
-    'live: DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT · ctrl-c to quit',
+    'live: DoH, DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT · ctrl-c to quit',
   );
 
   // one journalctl -k stream feeds FW/DoT/OUT (was three followers)

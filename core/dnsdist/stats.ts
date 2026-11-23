@@ -214,3 +214,47 @@ export const statsDrop = (
     writeFileSync(path, kept.length === 0 ? '' : `${kept.join('\n')}\n`);
   }
 };
+
+// `/run/dnsdist/doh` — dnsdist's per-minute DoH request buckets plus the
+// last hit (`last=<epoch>` then one `<minute-epoch>=<count>` line each,
+// 24 h window, maintenance()-written). `last=0` reads as never.
+export const dohDump = (
+  text: string,
+): { buckets: Map<number, number>; lastTs: number | null } => {
+  let lastTs: number | null = null;
+  const buckets = new Map<number, number>();
+  for (const line of text.split('\n')) {
+    const t = line.trim();
+    if (t.startsWith('last=')) {
+      const v = awkNum(t.slice(5));
+      lastTs = v === 0 ? null : v;
+      continue;
+    }
+    const m = /^(\d+)=(\d+)$/.exec(t);
+    if (m !== null) {
+      buckets.set(Number(m[1]), Number(m[2]));
+    }
+  }
+  return { buckets, lastTs };
+};
+
+// the new-request count since `prev` (a bucket only grows while its
+// minute is live; a key dropped by the 24 h rotation is forgotten).
+// A drop while the key stays means a dnsdist restart — `dohb` is
+// in-memory — so the lower count is all new requests, not a negative.
+// `prev` mutates to the new snapshot — live's 2 s poll.
+export const dohDelta = (prev: Map<number, number>, text: string): number => {
+  const { buckets } = dohDump(text);
+  let d = 0;
+  for (const [m, n] of buckets) {
+    const old = prev.get(m) ?? 0;
+    d += n >= old ? n - old : n;
+    prev.set(m, n);
+  }
+  for (const m of prev.keys()) {
+    if (!buckets.has(m)) {
+      prev.delete(m);
+    }
+  }
+  return d;
+};

@@ -18,7 +18,7 @@ import type { DnsProbes, UpdatesStatus } from './probes.ts';
 import { accountRows } from '../accounts/accounts.ts';
 import { currentBundleVersion } from '../cdb/bundle.ts';
 import { readRatelimit } from '../dnsdist/ratelimit.ts';
-import { statsDayFiles } from '../dnsdist/stats.ts';
+import { dohDump, statsDayFiles } from '../dnsdist/stats.ts';
 import { awkNum } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
@@ -492,20 +492,14 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   // query buckets + the last hit (`last=` then one
   // <minute-epoch>=<count> line each). A bucket counts when its minute
   // overlaps the window start; a missing file reads as 0/never.
-  const dohText = readIfExists(ctx.dnsdistDoh) ?? '';
+  const { buckets: dohBuckets, lastTs: dohLastTs } = dohDump(
+    readIfExists(ctx.dnsdistDoh) ?? '',
+  );
   const dohFloor = Math.floor(since.sinceSec / 60) * 60;
-  let dohLastTs: number | null = null;
   let dohReqs = 0;
-  for (const line of dohText.split('\n')) {
-    const t = line.trim();
-    if (t.startsWith('last=')) {
-      const v = awkNum(t.slice(5));
-      dohLastTs = v === 0 ? null : v;
-      continue;
-    }
-    const m = /^(\d+)=(\d+)$/.exec(t);
-    if (m !== null && Number(m[1]) >= dohFloor) {
-      dohReqs += Number(m[2]);
+  for (const [m, n] of dohBuckets) {
+    if (m >= dohFloor) {
+      dohReqs += n;
     }
   }
 

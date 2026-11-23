@@ -452,7 +452,7 @@ Lokit ovat kansiossa `/var/lib/admin-audit/` (vain root), kiertyvät päivittäi
 
 ## Data, lokit ja ajastukset
 
-DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) säilyvät enintään 24 tuntia; ylläpitolokit noin 30 vrk; asetukset ja profiilit pysyvästi. DoH-kyselyjä ei kirjata mihinkään — Caddyn `:443` `/dns-query` -pyynnöt menevät wildcard-sivustolle, jolla ei ole `log`-lohkoa, joten `details` ja `live`-näkymissä DoH-liikenne ei näy erikseen (kaikki Caddy-lokin rivit lasketaan WEB-liikenteeksi, ja DoH:n oma lokisegmentti poistui).
+DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) säilyvät enintään 24 tuntia; ylläpitolokit noin 30 vrk; asetukset ja profiilit pysyvästi. DoH-kyselyjä ei kirjata mihinkään — Caddyn `:443` `/dns-query` -pyynnöt menevät wildcard-sivustolle, jolla ei ole `log`-lohkoa, joten yksittäiset DoH-pyynnöt eivät näy lokissa (kaikki Caddy-lokin rivit lasketaan WEB-liikenteeksi). `live`-näkymä näyttää DoH-aktiviteetin silti `DoH`-tikkeinä (`+N req` kahden sekunnin välein): ne luetaan dnsdistin `/run/dnsdist/doh`-minuuttilaskureista, eivätkä ne sisällä nimiä, IP-osoitteita tai muita pyyntötietoja.
 
 | Data | Paikka | Säilyy | Miten |
 |---|---|---|---|

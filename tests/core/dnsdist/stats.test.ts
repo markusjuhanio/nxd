@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
+  dohDelta,
+  dohDump,
   isStatsDayName,
   isStatsGlobName,
   statsAllTime,
@@ -169,4 +171,41 @@ void test('statsDrop edges', () => {
   const { ctx: ctx2 } = makeCtx({}, NOW);
   rmSync(ctx2.statsDir, { recursive: true });
   statsDrop(ctx2, 'a1x_liisa', NOW);
+});
+
+// /run/dnsdist/doh: `last=` + per-minute `<epoch>=<count>` buckets
+void test('dohDump parses last= and buckets', () => {
+  const { buckets, lastTs } = dohDump(
+    'last=1763128807\n1763128740=3\n1763128800=7\n',
+  );
+  assert.equal(lastTs, 1763128807);
+  assert.deepEqual(Object.fromEntries(buckets), {
+    '1763128740': 3,
+    '1763128800': 7,
+  });
+  // last=0 reads as never; non-bucket lines are ignored
+  const empty = dohDump('last=0\njunk line\n');
+  assert.equal(empty.lastTs, null);
+  assert.equal(empty.buckets.size, 0);
+  assert.equal(dohDump('').lastTs, null);
+});
+
+// live's 2 s tick: delta = buckets' growth since the previous snapshot;
+// a bucket only grows, dropped keys are forgotten (24 h rotation)
+void test('dohDelta counts only new requests', () => {
+  const prev = new Map([[1763128740, 3]]);
+  // same minute grew +2, a new minute arrived with 5 → +7
+  assert.equal(dohDelta(prev, 'last=1\n1763128740=5\n1763128800=5\n'), 7);
+  // next poll with no new requests → 0
+  assert.equal(dohDelta(prev, 'last=1\n1763128740=5\n1763128800=5\n'), 0);
+  // rotation dropped 1763128740 — forgotten, never a negative delta
+  prev.set(1763128740, 9);
+  assert.equal(dohDelta(prev, '1763128800=5\n'), 0);
+  assert.deepEqual([...prev.keys()], [1763128800]);
+  // a same-minute decrease is a dnsdist restart (in-memory buckets):
+  // the lower count is all new requests, never a miss
+  prev.clear();
+  prev.set(1763128800, 9);
+  assert.equal(dohDelta(prev, '1763128800=2\n'), 2);
+  assert.equal(dohDelta(prev, '1763128800=5\n'), 3);
 });

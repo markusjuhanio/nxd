@@ -1,7 +1,7 @@
 // live.ts — real-time view of DoT, VPN, web, firewall and
 // rate-limit events (ports live.sh + live-sec.inc, no set -e). The
 // streams run as stream() children with the awk line-parsers ported to
-// JS; the two polls become intervals. Ctrl-C kills everything like the
+// JS; the polls become intervals. Ctrl-C kills everything like the
 // bash trap — stream()'s killOnExit hooks cover process exit/signals.
 // Step 5b-3 folds: the three kernel-log followers became one journalctl
 // -k stream feeding three matchers, the access-log regexes became
@@ -11,6 +11,7 @@ import type { StreamHandle } from '../runtime/exec.ts';
 
 import { makeIpTagger } from '../checks/iptag.ts';
 import { caddyEntry } from '../checks/probes.ts';
+import { dohDelta, dohDump } from '../dnsdist/stats.ts';
 import { localYmdHms } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { run, stream } from '../runtime/exec.ts';
@@ -65,7 +66,9 @@ export const liveEvents = async (
     runner: ctx.runner,
     stdout: 'inherit',
   });
-  emit(`live: DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT · ctrl-c to quit`);
+  emit(
+    `live: DoH, DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT · ctrl-c to quit`,
+  );
 
   const handles: StreamHandle[] = [];
   const opts = { runner: ctx.runner, stderr: 'ignore' as const }; // 2>/dev/null
@@ -318,6 +321,22 @@ export const liveEvents = async (
   }, 2000);
   limitTimer.unref();
 
+  // DoH ticks: the per-minute buckets dnsdist dumps to /run/dnsdist/doh
+  // (the same file check's DoH row reads — counts only, no new logging)
+  // every 2 s, seeding first so only new requests print.
+  const dohPrev = dohDump(readIfExists(ctx.dnsdistDoh) ?? '').buckets;
+  const dohTimer = setInterval(() => {
+    const text = readIfExists(ctx.dnsdistDoh);
+    if (text === null) {
+      return;
+    }
+    const d = dohDelta(dohPrev, text);
+    if (d > 0) {
+      emit(`${nowHms()}  ${ESC}[36mDoH   +${d} req${ESC}[0m`);
+    }
+  }, 2000);
+  dohTimer.unref();
+
   // live.sh:68-78 — VPN: new WireGuard handshakes every 5 s
   const wgShow = async (what: string): Promise<string> => {
     try {
@@ -367,5 +386,6 @@ export const liveEvents = async (
   // live.sh:81 — `wait`: stay alive until the streams die
   await Promise.all(handles.map((h) => h.closed));
   clearInterval(limitTimer);
+  clearInterval(dohTimer);
   clearInterval(vpnTimer);
 };
