@@ -54,9 +54,41 @@ const rlEntries = (text: string): [string, string][] => {
   return rows;
 };
 
+// DoH window accumulator for live's `N req/Ns` ticks: each call adds the
+// dump's growth since the last call and, once `now - since` reaches the
+// ivSec window, returns the total (0-growth windows return null). A
+// missing dump restarts the window — the file is rewritten every second
+// while dnsdist runs, so a gap means the counters are gone anyway.
+export const dohWindow = (
+  ivSec: number,
+  seedText: string | null,
+  startNow = Date.now(),
+): ((text: string | null, now: number) => number | null) => {
+  const prev = dohDump(seedText ?? '').buckets;
+  const windowMs = ivSec * 1000;
+  let acc = 0;
+  let since = startNow;
+  return (text, now) => {
+    if (text === null) {
+      acc = 0;
+      since = now;
+      return null;
+    }
+    acc += dohDelta(prev, text);
+    if (now - since < windowMs) {
+      return null;
+    }
+    const n = acc;
+    acc = 0;
+    since = now;
+    return n > 0 ? n : null;
+  };
+};
+
 export const liveEvents = async (
   ctx: ServerContext,
   emit: (line: string) => void,
+  ivSec = 30,
 ): Promise<void> => {
   const tagger = await makeIpTagger(ctx);
 
@@ -67,7 +99,7 @@ export const liveEvents = async (
     stdout: 'inherit',
   });
   emit(
-    `live: DoH, DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT · ctrl-c to quit`,
+    `live: DoH per ${ivSec} s, DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT · ctrl-c to quit`,
   );
 
   const handles: StreamHandle[] = [];
@@ -322,19 +354,21 @@ export const liveEvents = async (
   limitTimer.unref();
 
   // DoH ticks: the per-minute buckets dnsdist dumps to /run/dnsdist/doh
-  // (the same file check's DoH row reads — counts only, no new logging)
-  // every 2 s, seeding first so only new requests print.
-  const dohPrev = dohDump(readIfExists(ctx.dnsdistDoh) ?? '').buckets;
-  const dohTimer = setInterval(() => {
-    const text = readIfExists(ctx.dnsdistDoh);
-    if (text === null) {
-      return;
-    }
-    const d = dohDelta(dohPrev, text);
-    if (d > 0) {
-      emit(`${nowHms()}  ${ESC}[36mDoH   +${d} req${ESC}[0m`);
-    }
-  }, 2000);
+  // (the same file check's DoH row reads — counts only, no new logging),
+  // summed over the ivSec window like live.sh's `DoH %d req/%ds`.
+  // The poll IS the window so every tick closes it exactly; the clamp
+  // only guards Node's ~24.8-day (2^31 ms) timer overflow.
+  const dohMs = ivSec * 1000;
+  const dohTick = dohWindow(ivSec, readIfExists(ctx.dnsdistDoh));
+  const dohTimer = setInterval(
+    () => {
+      const n = dohTick(readIfExists(ctx.dnsdistDoh), Date.now());
+      if (n !== null) {
+        emit(`${nowHms()}  ${ESC}[36mDoH   ${n} req/${ivSec}s${ESC}[0m`);
+      }
+    },
+    Math.min(dohMs, 2147483647),
+  );
   dohTimer.unref();
 
   // live.sh:68-78 — VPN: new WireGuard handshakes every 5 s

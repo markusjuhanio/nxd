@@ -192,7 +192,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `inspect <käyttäjä> [profiili]` | näyttää käyttäjän CDB-tietueet (kategoriat, omat säännöt, rajat) |
 | `debug-user <käyttäjä> [min\|off]` | kirjaa käyttäjän kyselyt muistiin (oletus 15 min, enintään 60) |
 | `debug-log <käyttäjä>` | näyttää debug-lokin reaaliajassa |
-| `live` | reaaliaikainen liikenne ja tietoturvatapahtumat |
+| `live [sekuntia]` | reaaliaikainen liikenne ja tietoturvatapahtumat |
 | `check-ports` | pudotetut yhteydet |
 | `reset-logs` | nollaa `check`-komennon laskurit |
 

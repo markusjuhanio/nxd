@@ -1,3 +1,39 @@
+## [2026-11-23 08:10] [nxd] [main] live — DoH activity ticks
+
+**Objective & Rationale**: owner asked whether `live` can show DoH requests again (it dropped them at roadmap 4f when the `*.{$DOMAIN}` site lost its `log` block). Chosen fix: counter ticks from dnsdist's `/run/dnsdist/doh` bucket dump — counts only, no new logging surface.
+
+**Implementation Plan Summary**:
+- `dohDump`/`dohDelta` in `core/dnsdist/stats.ts` — the `/run/dnsdist/doh` parse (was inline in `check.ts`, now shared) + the per-key growth delta for the poll.
+- `check.ts` uses `dohDump` for the `DoH` USAGE row — behavior unchanged.
+- `live` polls the dump (≤30 s cadence, deltas accumulate) and emits `DoH   N req/Ns` per `live [seconds]` window — live.sh's `IV` contract restored (default 30, min 5, usage error otherwise; the TS port had dropped the arg); header `DoH per N s`.
+- Review r1 (ticks): medium — same-minute bucket drop = dnsdist restart, `dohDelta` counts it all-new; low — Finnish `-tikkeinä`. r2 clean.
+- Review r1 (seconds arg): medium — `ivSec*1000` overflowed Node's 32-bit timer for huge args (1 ms hot loop); fixed with capped poll + window accumulator + `Number.isFinite`. Low — stale comment, missing command test (added `tests/commands/system/live.test.ts`).
+
+**Walkthrough Summary**:
+- `npm run check` green (576 tests; `dohDump`/`dohDelta` unit tests incl. rotation + restart; `dohWindow` window/gap tests; command-level arg tests).
+- Change review: ticks r2 clean; seconds-arg r1 (timer overflow) → r2 (window mislabel, gap, untested) → r3 (first-window anchor) — all fixed, r3 residuals closed.
+
+**Evidence**:
+- Verified: `npm run check` green in-repo; change-review report `.agents/reports/verification-findings.md` (round 2 "no findings"); producer format verified against `dnsdist.conf` `maintenance()` dump.
+- Unverified: real `live` output on mini — owner test pending.
+
+**Current Status / TODOs**:
+- [x] implement `DoH` ticks + KI/manual docs
+- [x] `npm run check` green
+- [x] change review — findings fixed through round 3
+- [x] commit + push `ddef075` (ticks); `live [seconds]` delta pending commit
+- [ ] owner: `live` on mini → browse on a DoH profile → `DoH N req/30s` line within ~30 s; `live 5` → `DoH N req/5s` within ~5 s; `live abc` → usage error
+
+**Blockers**: None
+
+**Files Modified**: 18 files — `commands/system/live.ts`, `core/{system/{live,commands}.ts,dnsdist/stats.ts,checks/check.ts}`, `tests/{commands/system/live.test.ts(new),core/system/{live,commands}.test.ts,core/dnsdist/stats.test.ts}`, `docs/ki/{conventions.md,core/01-shared-core.md,server/01-architecture-and-flow.md,server/05-monitoring-and-cli.md}`, `docs/manual/{01-manual.md,02-reference.md,03-troubleshooting.md}`
+**Plan**: None (direct ask in session)
+**Git Context**: previous push `ddef075` (DoH ticks); this delta uncommitted
+**Verification Status**: Verified - No Issues
+**Pushed**: Partial (`ddef075` ticks pushed+deployed; `[seconds]` delta pending)
+**Deployed**: Partial (`ddef075` on mini per owner output)
+**Status**: In progress
+
 ## [2026-11-23 01:24] [nxd] [main] 4d P4 — hidden-error fixes
 
 **Objective & Rationale**: roadmap 4d task P4 (base-check W19/W20/W21/W10/W23): stop `check` from printing healthy values over failed probes — bundle marker only after a real reload, `ss` failure renders `unknown` + `listening` warn, `stream()` reports spawn failures, deploy's `caddy adapt` uses the service env files, own-domain row helpers take the two fields they use.
@@ -19,7 +55,8 @@
 
 **Evidence**:
 - Verified: `npm run check` green in-repo (typecheck, eslint, prettier, 570 tests); change-review report `.agents/reports/verification-findings.md` (round 1 "no findings"); all five fixes cite file:line in the plan.
-- Unverified: dnsdist reload-failure path has no local test (no Lua runner) — owner test steps 1-5 on mini cover the happy path and `check`'s DRIFT signal.
+- Verified (owner, mini): `deploy` → `deployed 0605a2b`; `file-check accept` → `baseline saved: 305 entries`; `check` network OK, `Listening · OK`, `Bundle · v68` no DRIFT; `debug-user nxd_markus 5` publish → `check` `Bundle · v69` (marker moved after the real reload); `debug-user off` → `log deleted`; `show-domains nxd_markus` → same sections/rules; `live` → header printed, Ctrl-C exits (no DoH rows by design since 4f — DoH left the access log).
+- Unverified: dnsdist reload-failure path (no way to force a bad bundle without breaking the service — the DRIFT side is covered by the existing check logic).
 
 **Execution Rules**: server deploy/tests are owner-run; no server/production ops from here.
 
@@ -28,8 +65,8 @@
 - [x] `npm run check` green
 - [x] change review round 1 — no findings
 - [x] commit `f5623b1` + push
-- [ ] owner: `deploy` on mini → `file-check accept` → `check` all OK
-- [ ] owner: plan "Test it yourself" — `debug-user nxd_markus 5` publish → `check` `Bundle · v…` no DRIFT → `debug-user off`; `show-domains nxd_markus` unchanged; `live` header + Ctrl-C
+- [x] owner: `deploy` on mini → `file-check accept` (305) → `check` all OK
+- [x] owner: plan "Test it yourself" all 8 steps — `Bundle` v68→v69 no DRIFT; `show-domains` unchanged; `live` works
 
 **Blockers**: None
 
@@ -38,8 +75,8 @@
 **Git Context**: `f5623b1` stop hiding probe, spawn and reload failures
 **Verification Status**: Verified - No Issues
 **Pushed**: Yes (f5623b1)
-**Deployed**: No
-**Status**: In progress
+**Deployed**: Yes (0605a2b — owner `deploy` output)
+**Status**: Done
 
 ## [2026-11-23 00:10] [nxd] [main] 4d final base check — workaround scan recorded
 

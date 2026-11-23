@@ -78,7 +78,7 @@ CHECKS
    log the user's queries to RAM (default 15, max 60 min)
  debug-log <user>
    show the debug log live
- live
+ live [seconds]
    real-time traffic and security events
  check-ports
    dropped connections

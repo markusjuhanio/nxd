@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import type { SpawnHandler } from '../../helpers.ts';
 
 import { localYmdHms } from '../../../core/pure/format.ts';
-import { liveEvents } from '../../../core/system/live.ts';
+import { dohWindow, liveEvents } from '../../../core/system/live.ts';
 import { bin, fixtureCtx, makeRunner } from '../../helpers.ts';
 
 const ESC = '\u001b';
@@ -77,7 +77,7 @@ void test('liveEvents emits the stream lines', async () => {
 
   assert.equal(
     lines[0],
-    'live: DoH, DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT · ctrl-c to quit',
+    'live: DoH per 30 s, DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT · ctrl-c to quit',
   );
 
   // one journalctl -k stream feeds FW/DoT/OUT (was three followers)
@@ -114,4 +114,22 @@ void test('liveEvents emits the stream lines', async () => {
   }
   // the DPT=443 non-SYN drop is filtered like the other service ports
   assert.ok(!lines.some((l) => l.includes('8.8.4.4')));
+});
+
+void test('dohWindow sums dump growth per ivSec window', () => {
+  const w = dohWindow(5, 'last=1\n100=2\n', 0);
+  // +2 inside the window, +5 more before it closes → 7 at the boundary
+  assert.equal(w('last=1\n100=4\n', 1000), null);
+  assert.equal(w('last=1\n100=9\n', 6000), 7);
+  // a quiet window emits nothing but still resets the clock
+  assert.equal(w('last=1\n100=9\n', 11000), null);
+  assert.equal(w('last=1\n100=12\n', 16000), 3);
+});
+
+void test('dohWindow restarts on a missing dump', () => {
+  const w = dohWindow(5, 'last=1\n100=2\n', 0);
+  assert.equal(w('last=1\n100=5\n', 1000), null); // acc = 3
+  assert.equal(w(null, 2000), null); // gap: acc and window reset
+  assert.equal(w('last=1\n100=5\n', 6000), null); // 4 s into the new window
+  assert.equal(w('last=1\n100=8\n', 7000), 3); // +3 over the gap counted once
 });

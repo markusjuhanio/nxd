@@ -242,7 +242,7 @@ export const dohDump = (
 // minute is live; a key dropped by the 24 h rotation is forgotten).
 // A drop while the key stays means a dnsdist restart — `dohb` is
 // in-memory — so the lower count is all new requests, not a negative.
-// `prev` mutates to the new snapshot — live's 2 s poll.
+// `prev` mutates to the new snapshot — live's per-window poll.
 export const dohDelta = (prev: Map<number, number>, text: string): number => {
   const { buckets } = dohDump(text);
   let d = 0;

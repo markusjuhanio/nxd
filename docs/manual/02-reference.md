@@ -452,7 +452,7 @@ Lokit ovat kansiossa `/var/lib/admin-audit/` (vain root), kiertyvät päivittäi
 
 ## Data, lokit ja ajastukset
 
-DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) säilyvät enintään 24 tuntia; ylläpitolokit noin 30 vrk; asetukset ja profiilit pysyvästi. DoH-kyselyjä ei kirjata mihinkään — Caddyn `:443` `/dns-query` -pyynnöt menevät wildcard-sivustolle, jolla ei ole `log`-lohkoa, joten yksittäiset DoH-pyynnöt eivät näy lokissa (kaikki Caddy-lokin rivit lasketaan WEB-liikenteeksi). `live`-näkymä näyttää DoH-aktiviteetin silti `DoH`-tikkeinä (`+N req` kahden sekunnin välein): ne luetaan dnsdistin `/run/dnsdist/doh`-minuuttilaskureista, eivätkä ne sisällä nimiä, IP-osoitteita tai muita pyyntötietoja.
+DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) säilyvät enintään 24 tuntia; ylläpitolokit noin 30 vrk; asetukset ja profiilit pysyvästi. DoH-kyselyjä ei kirjata mihinkään — Caddyn `:443` `/dns-query` -pyynnöt menevät wildcard-sivustolle, jolla ei ole `log`-lohkoa, joten yksittäiset DoH-pyynnöt eivät näy lokissa (kaikki Caddy-lokin rivit lasketaan WEB-liikenteeksi). `live`-näkymä näyttää DoH-aktiviteetin silti `DoH`-tikkeinä (`N req/Ns`, oletusikkuna 30 s, `live 5` lyhentää; pienin arvo 5): ne luetaan dnsdistin `/run/dnsdist/doh`-minuuttilaskureista, eivätkä ne sisällä nimiä, IP-osoitteita tai muita pyyntötietoja.
 
 | Data | Paikka | Säilyy | Miten |
 |---|---|---|---|
@@ -612,7 +612,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `rotate-dot-name`, `rotate-download-path <user> <profiili>` | uusi salainen arvo; `rotate-dot-name` renderöi iOS-profiilin uudelleen, koska SNI on DoH-osoitteessa — asenna se laitteelle uudelleen |
 | `update-profile <user> <profiili>`, `update-all-profiles` | iOS-profiilien uudelleenrakennus |
 | `rate-limit` | näyttää rajat; `rate-limit <user>\|@<account>\|ip <qps>` asettaa, `0` poistaa |
-| `check`, `details`, `usage [päiviä]`, `live` | valvonta |
+| `check`, `details`, `usage [päiviä]`, `live [sekuntia]` | valvonta |
 | `why <user> <profile> <domain>` | miksi nimi estetään tai sallitaan profiililla (päätös CDB-bundleista, vastaus live-kyselystä) |
 | `inspect <user> [profiili]` | käyttäjän `users.cdb`-tietueet: kategoriat, omat säännöt, tili, qps-rajat, debug-aika ja tilastolippu — kaikki profiilit tai vain annettu |
 | `debug-user <user> [min\|off]`, `debug-log <user>` | käyttäjän kyselyt muistiin rajatuksi ajaksi (oletus 15, enintään 60 min); näkymä reaaliajassa |

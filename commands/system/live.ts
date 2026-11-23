@@ -4,14 +4,22 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { NxdError } from '../../core/runtime/errors.ts';
 import { liveEvents } from '../../core/system/live.ts';
+
+const USAGE = 'usage: live [seconds, min 5]';
 
 export const main = async (
   ctx: ServerContext,
-  _args: string[],
+  args: string[],
   io: Io,
 ): Promise<number> => {
-  await liveEvents(ctx, (line) => io.out.write(`${line}\n`));
+  const raw = args[0] || '30'; // ${1:-30}
+  const iv = Number(raw);
+  if (!/^[0-9]+$/.test(raw) || !Number.isFinite(iv) || iv < 5) {
+    throw new NxdError('usage', USAGE);
+  }
+  await liveEvents(ctx, (line) => io.out.write(`${line}\n`), iv);
   return 0;
 };
 
