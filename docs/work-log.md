@@ -31,37 +31,3 @@
 **Pushed**: Yes (72fef74)
 **Deployed**: Yes (72fef74 — owner `deploy` output)
 **Status**: Done
-
-## [2026-11-23 09:52] [nxd] [main] nxd-kids list — remove dead domains
-
-**Objective & Rationale**: delete the 31 unregistered (NXDOMAIN) entries from `server/lists/nxd-kids.txt` (renamed from `fi-kids.txt` in `e1efac8`); the audit showed ~30% of the list blocks names that do not exist.
-
-**Plan**: `.agents/plans/2026-11-23-fikids-cleanup.md` — approved 2026-11-23 (updated to the nxd-kids name on resume).
-
-**Walkthrough Summary**:
-- Audited all 109 entries (`dig @1.1.1.1` A/NS + `curl` status): no duplicates; 31 NXDOMAIN, 2 SERVFAIL, 5 registered-but-empty; the rest live → `.agents/reports/fi-kids-domain-audit.md`.
-- `Size: small` plan; self PLAN-REVIEW caught one mislisted name (runkkaa.com is live — the dead one is runkkaa.fi); fixed before PLAN-CHAT.
-- Local resolver answers REFUSED for these names (own filter active) — audit ran against 1.1.1.1.
-
-**Evidence**:
-- Verified: per-domain DNS + HTTP results — `dig`/`curl` output this session, recorded in the audit report.
-- Verified: `nxd-kids.txt` deploys via `server/manifest` and feeds the `adult` category — `core/lists/sources.ts:79`; deploy format check described in `docs/manual/02-reference.md:283`.
-- Verified: 31 `||name^` lines deleted, 78 entries remain, every group comment still has entries; `npm run check` green (583 tests).
-- Verified: change review round 1 — no findings (`.agents/reports/verification-findings.md`).
-
-**Current Status / TODOs**:
-- [x] audit all 109 entries (duplicates, DNS, HTTP)
-- [x] plan written, `check-plan.sh` ok, self-reviewed
-- [x] owner approves plan
-- [x] implement deletions (109 → 78 entries)
-- [ ] commit + push
-- [ ] owner: `deploy` → `file-check accept` → `check`
-
-**Blockers**: None
-
-**Files Modified**: `server/lists/nxd-kids.txt` (−31 lines), `docs/work-log.md`
-**Git Context**: None
-**Verification Status**: Verified - No Issues
-**Pushed**: N/A
-**Deployed**: No
-**Status**: In progress
