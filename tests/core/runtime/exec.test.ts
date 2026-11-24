@@ -541,6 +541,54 @@ void test('pipe middle-stage spawn failure rejects even without pipefail', async
   );
 });
 
+void test('pipe destroys upstream stdout when a later stage exits early', async () => {
+  // 'b' exits without reading; 'a' keeps producing until its reader is cut —
+  // the fake dies of SIGPIPE on stdout 'close' like a real program
+  const { calls, runner } = makeRunner((call) => {
+    if (call.argv[0] === 'a') {
+      call.child.stdout.on('close', () => {
+        call.child.exit(null, 'SIGPIPE');
+      });
+    } else {
+      setImmediate(() => {
+        call.child.exit(1);
+      });
+    }
+  });
+  await assert.rejects(pipe([['a'], ['b']], { runner }), (e: unknown) => {
+    assert.ok(e instanceof ExecError);
+    assert.equal(e.stage, 1);
+    assert.equal(e.code, 1);
+    return true;
+  });
+  assert.equal(calls[0].child.stdout.destroyed, true);
+  assert.deepEqual(calls[0].child.signals, []); // stream teardown, not kill()
+});
+
+void test('pipe destroys upstream stdout when a later stage fails to spawn', async () => {
+  // a real spawn failure emits 'error' then 'close'; the cut reader stops 'a'
+  const { calls, runner } = makeRunner((call) => {
+    if (call.argv[0] === 'a') {
+      call.child.stdout.on('close', () => {
+        call.child.exit(null, 'SIGPIPE');
+      });
+    } else {
+      queueMicrotask(() => {
+        call.child.emit('error', new Error('spawn b ENOENT'));
+        call.child.emit('close', null, null);
+      });
+    }
+  });
+  await assert.rejects(pipe([['a'], ['b']], { runner }), (e: unknown) => {
+    assert.ok(e instanceof ExecError);
+    assert.equal(e.stage, 1);
+    assert.equal(e.code, null);
+    assert.equal(e.message, 'b: spawn b ENOENT');
+    return true;
+  });
+  assert.equal(calls[0].child.stdout.destroyed, true);
+});
+
 void test('pipe rejects single-stage lists', async () => {
   await assert.rejects(
     pipe([['only-one']], { runner: makeRunner(() => {}).runner }),

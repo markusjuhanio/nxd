@@ -498,9 +498,11 @@ export const pipe = async (
     const src = all[i].l.child.stdout;
     const dst = all[i + 1].l.child.stdin;
     if (!src || !dst) {
-      // a spawn-failed stage: close the next stdin so the pipeline unwinds
+      // a spawn-failed stage: close the next stdin so the pipeline unwinds,
+      // and cut a started writer's reader so it dies of SIGPIPE, not blocks
       try {
-        all[i + 1].l.child.stdin?.end();
+        src?.destroy();
+        dst?.end();
       } catch {
         /* gone */
       }
@@ -516,6 +518,17 @@ export const pipe = async (
       all[i].l.child.stderr?.on('error', noop);
       src.pipe(dst);
     }
+    // if the destination dies or its stdin fails, cut the feed: the writer
+    // then dies of SIGPIPE like under bash instead of blocking on a dead pipe
+    const mergedErr = stderrMode === 'merge' ? stageErr : null;
+    const dstGone = () => {
+      src.destroy();
+      mergedErr?.destroy();
+    };
+    const next = all[i + 1].l.child;
+    next.on('close', dstGone);
+    next.on('error', dstGone);
+    dst.on('error', dstGone);
     // if the source dies before 'end', don't leave the destination hanging
     all[i].l.child.on('error', () => {
       try {

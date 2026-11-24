@@ -248,6 +248,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
         last: { stdout: 'ignore' },
         pipefail: true,
         runner: ctx.runner,
+        timeoutMs: 600_000,
       },
     );
     mkdirSync(join(mnt, 'admin-audit'), { recursive: true });
