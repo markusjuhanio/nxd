@@ -50,6 +50,10 @@ interface LinkRow {
   t: string;
 }
 
+interface PendingLink extends LinkRow {
+  replacesFile: boolean;
+}
+
 // `IFS='|' read -r r s o m a`: a keeps any further `|`
 // rows with empty or #-leading r are skipped.
 const parseManifest = (text: string): ManifestRow[] => {
@@ -88,6 +92,47 @@ const parseLinks = (text: string): LinkRow[] => {
     );
   }
   return rows;
+};
+
+// server/links rows feed root-run rm + symlink: the link name must sit
+// directly under binDir/sbinDir (the work order's
+// ^/usr/local/s?bin/[^/]+$ — ctx-derived like staleLinkList's prefix)
+// and the target under the deploy root dirname(repoDir) (/opt/nxd/);
+// dot-names and `..` target segments are rejected too. A bad row fails
+// the deploy like a bad manifest post-action (4e scan).
+const validLinkRow = (ctx: ServerContext, l: string, t: string): boolean => {
+  const dir = dirname(l);
+  const name = basename(l);
+  const nameOk =
+    (dir === ctx.binDir || dir === ctx.sbinDir) &&
+    name !== '' &&
+    name !== '.' &&
+    name !== '..';
+  return (
+    nameOk &&
+    t.startsWith(`${dirname(ctx.repoDir)}/`) &&
+    !t.split('/').includes('..')
+  );
+};
+
+// rows whose live link differs — a missing path or a non-symlink file
+// at the link path counts (the apply replaces it); replacesFile marks
+// the destructive case for the pre-prompt list.
+const pendingLinks = (rows: LinkRow[]): PendingLink[] => {
+  const out: PendingLink[] = [];
+  for (const { l, t } of rows) {
+    let cur = '';
+    let replacesFile = false;
+    try {
+      cur = readlinkSync(l);
+    } catch {
+      replacesFile = existsSync(l);
+    }
+    if (cur !== t) {
+      out.push({ l, replacesFile, t });
+    }
+  }
+  return out;
 };
 
 // find <root> -name '<suffix>' parity: every non-directory entry whose name
@@ -426,6 +471,18 @@ export const main = async (
         return 1;
       }
     }
+    const linkRows = parseLinks(
+      readIfExists(`${ctx.repoDir}/server/links`) ?? '',
+    );
+    // a link row outside the allowed shapes fails before the scan and
+    // any copy, in apply, status and dry-run alike (same style as the
+    // manifest post-action check above — 4e scan)
+    for (const r of linkRows) {
+      if (!validLinkRow(ctx, r.l, r.t)) {
+        io.out.write(`invalid link row in server/links:\n${r.l}|${r.t}\n`);
+        return 1;
+      }
+    }
     const ch: ManifestRow[] = [];
     const removals: string[] = [];
     for (const row of manifestRows) {
@@ -439,10 +496,10 @@ export const main = async (
         ch.push(row);
       }
     }
-    const linkRows = parseLinks(
-      readIfExists(`${ctx.repoDir}/server/links`) ?? '',
-    );
     const stale = staleLinkList(ctx, new Set(linkRows.map((r) => r.l)));
+    // links needing work feed the in-sync check, the pre-prompt list
+    // and the apply loop alike — a links-only commit is real work.
+    const linkChanges = pendingLinks(linkRows);
 
     // 4d D4 — post-copy work a failed deploy left behind: the file's
     // lines plus the links step. Present ⇔ there is work to rerun —
@@ -453,7 +510,12 @@ export const main = async (
       .filter((l) => l !== '');
 
     // in-sync exit; apply/<commit> still records `last`.
-    if (ch.length === 0 && stale.length === 0 && !pendingExists) {
+    if (
+      ch.length === 0 &&
+      stale.length === 0 &&
+      linkChanges.length === 0 &&
+      !pendingExists
+    ) {
       io.out.write('server is in sync with the repo\n');
       if (mode !== 'status' && mode !== 'dry-run') {
         atomicWrite(lastPath, `${headId}\n`, 0o644);
@@ -475,6 +537,14 @@ export const main = async (
       }
       for (const p of stale) {
         io.out.write(`  link ${p}\n`);
+      }
+    }
+    if (linkChanges.length > 0) {
+      io.out.write('links to create or repoint:\n');
+      for (const c of linkChanges) {
+        io.out.write(
+          `  ${c.l} -> ${c.t}${c.replacesFile ? ' (replaces an existing file)' : ''}\n`,
+        );
       }
     }
     if (pendingExists) {
@@ -791,16 +861,7 @@ export const main = async (
     }
 
     // create or repoint command links.
-    for (const { l, t } of linkRows) {
-      let cur = '';
-      try {
-        cur = readlinkSync(l);
-      } catch {
-        cur = '';
-      }
-      if (cur === t) {
-        continue;
-      }
+    for (const { l, t } of linkChanges) {
       rmSync(l, { force: true });
       symlinkSync(t, l);
       io.out.write(`link: ${l}\n`);

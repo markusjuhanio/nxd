@@ -1101,6 +1101,116 @@ void test('a # line in server/links creates no symlink', async () => {
   assert.ok(!r.out.includes('link: # comment\n'));
 });
 
+void test('a link name outside bin/sbin fails before copying', async () => {
+  const f = fixture();
+  writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
+  const target = join(f.repo, 'commands', 'x.ts');
+  writeFileSync(join(f.repo, 'server', 'links'), `/etc/evil|${target}\n`);
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 1);
+  // the bad row prints; status fails the same way (4e scan)
+  assert.ok(
+    r.out.includes(`invalid link row in server/links:\n/etc/evil|${target}\n`),
+  );
+  const rs = await runDeploy(f, ['status']);
+  assert.equal(rs.code, 1);
+  assert.ok(rs.out.includes('invalid link row in server/links:'));
+  // the failure lands before any copy — no rsync, no install, no
+  // pending write
+  assert.equal(
+    f.calls.some((c) => c.argv[0] === bin.install || c.argv[0] === bin.rsync),
+    false,
+  );
+  assert.equal(existsSync(pendingPath(f)), false);
+});
+
+void test('a link target outside the deploy root fails', async () => {
+  const f = fixture();
+  const linkPath = join(f.binDir, 'xcmd');
+  writeFileSync(join(f.repo, 'server', 'links'), `${linkPath}|/etc/passwd\n`);
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 1);
+  assert.ok(
+    r.out.includes(
+      `invalid link row in server/links:\n${linkPath}|/etc/passwd\n`,
+    ),
+  );
+});
+
+void test('a .. segment in a link target fails', async () => {
+  const f = fixture();
+  const linkPath = join(f.binDir, 'xcmd');
+  // join() would collapse the '..' — the row is built as a literal
+  const row = `${linkPath}|${f.dir}/../escape`;
+  writeFileSync(join(f.repo, 'server', 'links'), `${row}\n`);
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 1);
+  assert.ok(r.out.includes(`invalid link row in server/links:\n${row}\n`));
+});
+
+void test('link changes list before the prompt; declining links nothing', async () => {
+  const f = fixture();
+  writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
+  const linkPath = join(f.binDir, 'newcmd');
+  const repoint = join(f.sbinDir, 'oldcmd');
+  const oldTarget = join(f.repo, 'core', 'a.ts');
+  const target = join(f.repo, 'commands', 'x.ts');
+  symlinkSync(oldTarget, repoint);
+  writeFileSync(
+    join(f.repo, 'server', 'links'),
+    `${linkPath}|${target}\n${repoint}|${target}\n`,
+  );
+  const r = await runDeploy(f, ['apply'], 'n\n');
+  assert.equal(r.code, 0);
+  // new and repointed links are listed; the prompt itself prints only
+  // on a tty, so 'cancelled' is the proof the list ran before it (4e)
+  assert.ok(
+    r.out.includes(
+      `links to create or repoint:\n  ${linkPath} -> ${target}\n  ${repoint} -> ${target}\n`,
+    ),
+  );
+  assert.ok(r.out.includes('cancelled\n'));
+  assert.equal(existsSync(linkPath), false);
+  assert.equal(readlinkSync(repoint), oldTarget);
+});
+
+void test('a link path holding a real file is marked in the list', async () => {
+  const f = fixture();
+  const linkPath = join(f.binDir, 'realcmd');
+  writeFileSync(linkPath, 'real\n');
+  const target = join(f.repo, 'commands', 'x.ts');
+  writeFileSync(join(f.repo, 'server', 'links'), `${linkPath}|${target}\n`);
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 0);
+  // a links-only change is work: no in-sync exit, the file replace is
+  // flagged before the prompt, then the apply swaps it for the link
+  assert.ok(!r.out.includes('server is in sync with the repo'));
+  assert.ok(
+    r.out.includes(
+      `links to create or repoint:\n  ${linkPath} -> ${target} (replaces an existing file)\n`,
+    ),
+  );
+  assert.equal(readlinkSync(linkPath), target);
+});
+
+void test('a links-only change deploys without a manifest diff', async () => {
+  const f = fixture();
+  const linkPath = join(f.binDir, 'xcmd');
+  const target = join(f.repo, 'commands', 'x.ts');
+  writeFileSync(join(f.repo, 'server', 'links'), `${linkPath}|${target}\n`);
+  const rs = await runDeploy(f, ['status']);
+  assert.equal(rs.code, 0);
+  assert.ok(!rs.out.includes('server is in sync with the repo'));
+  assert.ok(
+    rs.out.includes(
+      `links to create or repoint:\n  ${linkPath} -> ${target}\n`,
+    ),
+  );
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 0);
+  assert.equal(readlinkSync(linkPath), target);
+});
+
 void test('apply re-execs the checked-out deploy.ts once', async () => {
   const f = fixture();
   const tsPath = join(f.repo, 'server', 'deploy.ts');

@@ -228,7 +228,7 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 ### manifest ja links
 
 - **`server/manifest`:** kertoo, minne repon tiedostot menevät palvelimella. Rivi: `repo-polku|palvelimen polku|omistaja:ryhmä|oikeudet|jälkitoimi`. Jälkitoimet: `none`, `reload:<palvelu>`, `restart:<palvelu>`, `ufw-reload`, `daemon-reload`, `apt-install:<paketti>` (esim. nodejs NodeSource-reposta).
-- **`server/links`:** komentolinkit. Rivi: `/usr/local/bin/<komento>|<skriptin polku>`. Deploy luo puuttuvat linkit.
+- **`server/links`:** komentolinkit. Rivi: `/usr/local/bin/<komento>|<skriptin polku>`. Deploy luo puuttuvat linkit. Rivin on oltava täsmällinen: linkin nimen on oltava suoraan `/usr/local/bin`- tai `/usr/local/sbin`-kansiossa ja kohteen `/opt/nxd/`-kansion alla — virheellinen rivi pysäyttää deploy:n ennen kopiointia. Deploy listaa linkkimuutokset ennen vahvistuskysymystä.
 
 ### file-check
 
@@ -245,7 +245,7 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 
 1. Hakee uusimman `main`-haaran (tai annetun commitin).
 2. Tarkistaa ennen kopiointia Node-version (sen on oltava 26) ja TypeScript-tiedostot (`node --check`), sudoers-tiedostot (`visudo -cf`), estolistojen rivit.
-3. Kopioi muuttuneet tiedostot, poistaa repossa poistettuja tiedostoja ja vanhoja linkkejiä (poistot listataan ennen vahvistusta), asettaa oikeudet ja tallentaa korvatut ja poistetut tiedostot kansioon `/var/lib/nxd-deploy/prev`.
+3. Kopioi muuttuneet tiedostot, poistaa repossa poistettuja tiedostoja ja vanhoja linkkejiä (poistot ja linkkimuutokset listataan ennen vahvistusta), asettaa oikeudet ja tallentaa korvatut ja poistetut tiedostot kansioon `/var/lib/nxd-deploy/prev`.
 4. Tarkistaa asetukset: `caddy adapt`, `dnsdist --check-config`, `unbound-checkconf`, `sshd -t`.
 5. Jos tarkistus epäonnistuu: palauttaa vanhat tiedostot, eikä mitään käynnistetä uudelleen.
 6. Muuten: ajaa jälkitoimet (apt-install ajaa apt-get updaten ja apt-get installin), lataa tai käynnistää muuttuneet palvelut uudelleen, päivittää linkit ja kirjaa ajon. Jos jälkitoimi tai linkkivaihe epäonnistuu, se tallennetaan tiedostoon `/var/lib/nxd-deploy/pending`, ja seuraava `deploy` (sekä `deploy status`) listaa sen kohdassa `pending actions from the last failed deploy:` ja suorittaa sen uudelleen.
