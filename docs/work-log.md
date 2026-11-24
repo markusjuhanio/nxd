@@ -20,26 +20,17 @@
 **Current Status / TODOs**:
 - [x] implementation + local checks + docs
 - [x] independent change review (1 round, no findings)
-- [ ] owner commit approval, push
-- [ ] owner "Test it yourself" steps on mini (after push)
-- [ ] finalize: mark S2 done in `docs/plans/roadmap.md`
+- [x] commit + push (`035b38e`), deployed on mini (owner `deploy` output `deployed 035b38e`)
+- [x] owner "Test it yourself" steps on mini — all 6 passed (busy deploy `another deploy is running` + exit 1, `bundle: unchanged`, `check` `Bundle · v82` OK)
+- [x] finalize: S2 marked done in `docs/plans/roadmap.md`
 
 **Blockers**: None
 
-**Files Modified**: `core/runtime/fsx.ts`, `core/cdb/bundle.ts`, `server/dnsdist/dnsdist.conf`, `server/deploy.ts`, `tests/helpers.ts`, `tests/core/cdb/bundle.test.ts`, `tests/server/deploy.test.ts`, `tests/core/runtime/fsx-lock.test.ts` (new), `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/01-architecture-and-flow.md`, `docs/ki/server/04-operations-and-deploy.md`, `docs/manual/02-reference.md`, `docs/work-log.md`
+**Files Modified**: `core/runtime/fsx.ts`, `core/cdb/bundle.ts`, `server/dnsdist/dnsdist.conf`, `server/deploy.ts`, `tests/helpers.ts`, `tests/core/cdb/bundle.test.ts`, `tests/server/deploy.test.ts`, `tests/core/runtime/fsx-lock.test.ts` (new), `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/01-architecture-and-flow.md`, `docs/ki/server/04-operations-and-deploy.md`, `docs/manual/02-reference.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
 **Plan**: `.agents/plans/s2-bundle-fixes.md`
 
 **Verification Status**: Verified - No Issues (`.agents/reports/verification-findings.md`, 1 round)
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-11-24 14:13] [nxd] [main] 4e server/links validation
-
-- Task: roadmap item 4e, second-pass — `server/links` row validation + link changes before the prompt. Plan: `.agents/plans/server-links-validation.md` (complexity 3/10).
-- Changes: `server/deploy.ts` `validLinkRow` rejects a link name outside `binDir`/`sbinDir` (or a `.`/`..` name) and a target outside `dirname(repoDir)` or with a `..` segment — fails before the scan/copy in all modes, printing the row; `pendingLinks` computes link changes once, driving the pre-`(y/n)` `links to create or repoint:` list (` (replaces an existing file)` marker), the in-sync check (a links-only commit is real work) and the apply loop; 6 new deploy tests; KI-04/KI-05 + Finnish owner docs + a Repo-checklist coupling line.
-- Local checks: `npm run check` pass (608 tests).
-- Review: verify-changes, 1 round — no findings (`.agents/reports/verification-findings.md`). Gate marked. The finalize docs marks (this entry + roadmap): reviewer 1 round, no findings (`.agents/reports/review-server-links-finalize.md`).
-- Pushed: yes (`8deee4b` `validate server/links rows and preview link changes`).
-- Deployed: yes — owner `deploy` on mini printed `deployed 8deee4b`; `file-check accept` baseline saved (309 entries); `check` all OK; `deploy status` `repo: 8deee4b · deployed: 8deee4b` + `server is in sync with the repo`.
-- Status: **Done**.
+**Pushed**: Yes (`035b38e`)
+**Deployed**: Yes (`035b38e` — owner `deploy` output `deployed 035b38e`)
+**Status**: Done
+**Git Context**: `035b38e` `serialize publishes and deploys with a pid-file lock`
