@@ -1,3 +1,43 @@
+## [2026-11-24 22:15] [nxd] [main] KI sync: audited f3e65b6..60c75a4 — drift corrected
+
+**Objective & Rationale**: `/sync-kis` audit `f3e65b6`..`60c75a4` (~28 commits, both active domains): KI specs must match code (`docs/ki/` > code > docs > work log). Drift found → corrected in five KI files (+ 3 review-round-1 fixes).
+
+**Implementation Plan Summary**:
+- No plan — sync skill flow; one read-only scout per active domain (`server` + `core`), every cited line re-read firsthand before editing.
+- Minimal edits only: extend the lines the code contradicted, no rewrites.
+
+**Walkthrough Summary**:
+- Scouts returned leads; all verified firsthand. Edits: `usage` `LIMITS` block, `bundle-build` `.publish.lock`, `enableProxyProtocol` Action Guard, `listsUpdate` two-transaction wording, `trimStats` threats-dir sweep, `checkProfileBind` export, exec `stderr:'merge'`/`killAfterMs`, `npm run audit` script.
+- Change review round 1 found 3 gaps (KI-04 `restart:caddy` rationale, `live` `/p-*` URI mask, unknown pending-line throw) — all fixed; round 2 no findings.
+- Judged not-drift: `pihole`/`pihole.toml` guard lines (still valid conditionally), collect-evidence collection list (summary wording), `DELIMITER_RULE` Action Guard (code-enforced), `ServerContext` path callouts (generic phrasing covers), core README Status entries for 4e (history, reported to owner).
+
+**Evidence**:
+- Verified: `usage` prints `LIMITS · none|N refused` + counter rows — `commands/users/usage.ts:87-96`, `core/dnsdist/ratelimit.ts:14-18`.
+- Verified: publishes serialize on `.publish.lock` (~180 s, `bundle publish is busy, try again`) — `core/cdb/bundle.ts:122-129`.
+- Verified: `listsUpdate` runs up to two `writeStore` transactions (`lists-update catalog` + `lists-update`) — `core/lists/fetch.ts:169-175,248-257`.
+- Verified: `trimStats` deletes `/var/lib/nxd-threats` dated `.log` files on the 90-day window — `core/dnsdist/stats.ts:169-188`.
+- Verified: `checkProfileBind` exported and called by `deleteProfile`/`deleteUser` — `core/profiles/lifecycle.ts:286-298,315`, `core/users/lifecycle.ts:145-147`.
+- Verified: `stderr:'merge'` (bash `2>&1`) + `killAfterMs` default 5000 — `core/runtime/exec.ts:17,324,366,456,514-516`.
+- Verified: `restart:caddy` rows (was `reload:`) + `{env.*}` placeholders read only at daemon start — `server/manifest:9-10`, `server/caddy/Caddyfile:2,65-67`, `server/systemd/caddy.service.d/{domain,override}.conf:2`.
+- Verified: `live` masks `/p-*` URIs → `/p-***` — `core/system/events.ts:115`; unknown pending line throws `unknown post-action:` and file survives — `server/deploy.ts:867-874`.
+- Unverified: whether `ratelimit.stats` can emit duplicate counter keys (`usage` prints one row per key) — check `cat /run/dnsdist/ratelimit.stats` on mini for repeated keys.
+
+**Current Status / TODOs**:
+- [x] scout scans both domains
+- [x] verify all leads firsthand + apply KI edits
+- [x] independent change review — 2 rounds, no findings
+- [x] work-log entry
+- [ ] commit + push (waiting on owner approval)
+
+**Blockers**: None
+**Files Modified**: `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/README.md`, `docs/ki/server/04-operations-and-deploy.md`, `docs/ki/server/05-monitoring-and-cli.md`, `docs/work-log.md`
+**Plan**: None
+**Verification Status**: Reviewed (docs) - no open findings (`.agents/reports/review-ki-sync.md`, 2 rounds)
+**Pushed**: With this commit
+**Deployed**: Not needed (docs only, not in `server/manifest`)
+**Status**: Done
+**Git Context**: audited `f3e65b6`..`60c75a4`
+
 ## [2026-11-24 21:29] [nxd] [main] unbound threads per host + expired-answer pin (dns-speed 2b)
 
 **Objective & Rationale**: move unbound's `num-threads` out of the repo into a per-host file (`/etc/unbound/unbound.conf.d/host-threads.conf`, set to each machine's CPU count) and pin `serve-expired-client-timeout: 0`, so a VPS arrives tuned — dns-speed decision step b, pulled forward by the owner 2026-11-24.

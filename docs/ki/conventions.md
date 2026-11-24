@@ -56,7 +56,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 - Commands the agent may run in the workspace: `node --check <file.ts>`, config syntax checks against the repo file (e.g. `unbound-checkconf <file>`), stub tests in a temp directory with stubbed commands.
 - TypeScript checks (repo root, via fnm): `fnm exec --using=.node-version -- npm ci`, `fnm exec --using=.node-version -- npx tsc --noEmit`, `fnm exec --using=.node-version -- node --test tests/`, `fnm exec --using=.node-version -- node --check <file.ts>`. (`node --test` bare also discovers `commands/system/restore-test.ts` via its `*-test.ts` glob — keep the `tests/` argument.)
 - Format/lint (Mac only, repo root, via fnm): `fnm exec --using=.node-version -- npx prettier --check .` / `npx prettier --write .`, `fnm exec --using=.node-version -- npx eslint .` (`npx eslint --fix .` for autofixable). `.prettierignore` excludes `node_modules/`, `dist/`, `package-lock.json`, `docs/`, `server/data/`, `server/**/*.html` and `.devin/` — prettier must never see those.
-- npm script equivalents in `package.json` (`npm test`, `npm run typecheck|lint|lint:fix|format|format:check`, `npm run check` = all four) — same commands, still run via `fnm exec --using=.node-version --`.
+- npm script equivalents in `package.json` (`npm test`, `npm run typecheck|lint|lint:fix|format|format:check`, `npm run check` = all four, `npm run audit` = `npm audit --production`) — same commands, still run via `fnm exec --using=.node-version --`.
 - Never run: `server/deploy.ts`, user/profile scripts, anything with `sudo`, `systemctl`, `ufw` or `pihole`. The local machine's own config (`sshd -t` without `-f`) says nothing about the server.
 
 ## Owner docs
