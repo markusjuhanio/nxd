@@ -1,4 +1,5 @@
-ovh*.env
+*.env
+!server/config.env
 *.key
 *.pem
 *.uuid

@@ -70,7 +70,7 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
 
 ```
 {
-    email markus@nxd.fi                  # Let's Encryptin yhteystieto
+    email {env.CADDY_EMAIL}              # Let's Encryptin yhteystieto (/etc/caddy/ovh.env)
     admin unix//run/caddy/admin.sock    # hallinta vain soketissa
     servers {
         protocols h1 h2 h3               # HTTP/3 (QUIC) UDP 443:ssa
@@ -103,6 +103,7 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
         abort @noprof                    # tuntematon latauspolku: ei 404:ää
         header Content-Type application/x-apple-aspen-config
         header Cache-Control "no-store"
+        header X-Content-Type-Options "nosniff"
         file_server
     }
 
@@ -336,7 +337,7 @@ Kids-profiilissa dnsdist vastaa hakukoneiden nimiin suoraan niiden SafeSearch-pa
 
 | Kysytty nimi | Vastataan osoitteilla |
 |---|---|
-| Google (www.google.* ja google.*, kaikki maat) | forcesafesearch.google.com |
+| Google (google.<tld> ja www.google.<tld>, vain yhden osan maatunnus — esim. google.co.uk ei täsmää) | forcesafesearch.google.com |
 | www.bing.com | strict.bing.com |
 | duckduckgo.com | safe.duckduckgo.com |
 | YouTube (www, m, youtubei-API, nocookie) | restrict.youtube.com |
@@ -418,7 +419,7 @@ DoH:n TLS päättyy Caddyyn: se purkaa `:443`-yhteyden, välittää `/dns-query`
 
 | Tiedosto | Mikä | Oikeus |
 |---|---|---|
-| `/etc/caddy/ovh.env` | API-avain, oikeus vain vyöhykkeeseen nxd.fi (GET, POST, DELETE poluille `/domain/zone/nxd.fi` ja `/domain/zone/nxd.fi/*`); uusi avain: eu.api.ovh.com/createToken | DNS-haaste |
+| `/etc/caddy/ovh.env` | API-avain, oikeus vain vyöhykkeeseen nxd.fi (GET, POST, DELETE poluille `/domain/zone/nxd.fi` ja `/domain/zone/nxd.fi/*`); uusi avain: eu.api.ovh.com/createToken; myös `CADDY_EMAIL` (Let's Encryptin yhteystieto) | DNS-haaste |
 | `/etc/ovh-dynhost.env` | DynHost-tunnus | alinimien IP:n päivitys |
 
 Molemmat ovat root 600 ja tallessa salasananhallinnassa. OVH-tilillä on kaksivaiheinen tunnistautuminen.
@@ -461,6 +462,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) s�
 | debug-tilan loki (vain pyydettäessä) | `/run/nxd-debug/` (muisti) | enintään 60 min | dnsdist poistaa ajan umpeuduttua; `debug-user <user> off` heti |
 | Caddyn pääsyloki (IP, polku; vain web-pyynnöt — DoH:n `:443`-reitti menee lokittamattomalle wildcard-sivustolle) | `/var/log/caddy/` | noin 24 h (enintään 25 h) | Caddy kierrättää lokin tunnin välein (`roll_interval 1h`) ja poistaa yli 24 h vanhat kierretyt tiedostot itse (`roll_keep_for 24h`) |
 | järjestelmä- ja palomuuriloki | journald (muistissa) | nykyinen käynnistys, enintään 1 vrk | `journald.conf.d/size.conf` |
+| cron- ja deploy-lokit (`dnsdist-cert`, `update-profile`, `trim-stats`, `backup`, `nxd-deploy`) | `/var/log/` | 8 viikkoa | logrotate, weekly rotate 8 |
 | ylläpitolokit | `/var/lib/admin-audit/` | 23 vrk + 7 vrk kopioissa | logrotate, rotate 22 |
 | varmuuskopiot | USB-levy `/mnt/backup` | 7 vrk | `backup` |
 | accountit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit, SafeSearch-osoitteet | tietokanta `/var/lib/nxd/data.sqlite` | pysyvä |  |
@@ -481,7 +483,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) s�
 | jatkuvasti | ylläpitolokit (SSH, sudo, kirjautuminen) tiedostoon | rsyslog |
 | ~1 min ja 00:00 | kyselyjen päiväsummat tiedostoon | dnsdist |
 | 00:20 | päiväsummat: profiilirivit yli 90 vrk pois (`_all` jää) | cron: `trim-stats.ts` |
-| ~00–01 | ylläpitolokit kiertyvät | systemd: `logrotate.timer` |
+| ~00–01 | ylläpitolokit ja cron/deploy-lokit kiertyvät | systemd: `logrotate.timer` |
 | ~03:30 | salattu varmuuskopio USB-levylle | cron: `backup.ts` |
 | 05:50, 11:50, 17:50 ja 23:50 | estolistojen erillislataus kansioon `/var/lib/nxd/lists/` + `blocklist.cdb`:n rakentaminen | cron: `lists-update.ts` |
 | ~06–07 | tietoturvapäivitykset (Debianin omat sekä dnsdistin ja nodejsin omat repot) | unattended-upgrades |
@@ -663,9 +665,9 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | Polku | Mitä |
 |---|---|
 | `/etc/caddy/Caddyfile`, `public-root.caddy`, `ovh.env` | Caddy, julkisen sivun reitti, OVH API -avain (root 600) |
-| `/etc/systemd/system/caddy.service.d/` | `domain.conf` (DOMAIN), `override.conf` (ovh.env), admin.conf (admin-soketti) |
+| `/etc/systemd/system/caddy.service.d/` | `domain.conf` (DOMAIN), `override.conf` (ovh.env), `admin.conf` (admin-soketti), `restart.conf` (uudelleenkäynnistys virheestä), `hardening.conf` (sandboxing) |
 | `/etc/dnsdist/dnsdist.conf`, `tls/` | dnsdist, DoH/DoT-varmenteen kopio |
-| `/etc/systemd/system/dnsdist.service.d/override.conf` | dnsdist käyttäjänä `_dnsdist` |
+| `/etc/systemd/system/dnsdist.service.d/` | `override.conf` (käyttäjä `_dnsdist`), `hardening.conf` (sandboxing) |
 | `/etc/unbound/unbound.conf.d/` | unbound, `hardening.conf`, `performance.conf` |
 | `/etc/ufw/before.rules`, `before6.rules` | yhteysrajat, dnsdistin ja Caddyn lähtevän liikenteen rajoitus |
 | `/etc/wireguard/`, `/etc/pivpn/` | VPN |
@@ -674,6 +676,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/etc/sudoers.d/10-timeout` | sudo muistaa salasanan 15 min (muokkaus `visudo -f`) |
 | `/etc/systemd/journald.conf.d/size.conf` | journal vain muistissa, enintään 1 vrk |
 | `/etc/logrotate.d/admin-audit` | ylläpitolokien kierto |
+| `/etc/logrotate.d/nxd` | cron- ja deploy-lokien kierto |
 | `/etc/rsyslog.d/00-nxd.conf` | ylläpitoloki suoraan levylle (auth,authpriv) |
 | `/etc/tmpfiles.d/dnsdist-stats.conf` | luo `/run/dnsdist` ja `/var/lib/nxd-stats` (`_dnsdist`, 0750) |
 | `/etc/apt/` (sources.list.d, preferences.d, keyrings, apt.conf.d) | ulkoiset repot: dnsdist (PowerDNS) ja nodejs (NodeSource); lähteet, avaimet, pinnaus ja automaattiset päivitykset |

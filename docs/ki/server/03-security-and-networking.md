@@ -32,6 +32,8 @@ Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system s
 | **Sudo Retention** | Password cached for 15 minutes. | `/etc/sudoers.d/10-timeout`. |
 | **Profile Generation** | Output directory and mobileconfig owned by root via `install -d/-m`; closes symlink race in `updateProfile` (`core/profiles/mobileconfig.ts`). | `core/profiles/mobileconfig.ts`. |
 | **Profile Download** | Caddy serves mobileconfig with `Cache-Control: no-store` header to prevent browser caching. | `server/caddy/Caddyfile`. |
+| **Access-Log Masking** | The Caddy access log masks secrets in the logged `uri` and `request>headers>Referer` (a client-sent Referer can carry the same values): the `p-<hex>` profile-download token (shows `/p-MASKED/...`) and the `dns` query-param value (`dns=MASKED`) — `regexp` filters inside `format filter` (Caddy's filter encoder cannot mix `regexp` with other filter types; multiple `regexp` lines merge — needs Caddy ≥ 2.11). | `server/caddy/Caddyfile` `format filter`. |
+| **systemd Sandboxing** | Drop-ins harden both daemons: `NoNewPrivileges=yes`, `ProtectHome=yes`, `ProtectSystem=strict` + `ReadWritePaths` (`caddy`: `/var/lib/caddy /var/log/caddy` — ACME state + access log; `dnsdist`: `/run/dnsdist /run/nxd-debug /var/lib/nxd-stats /var/lib/nxd-threats` — its only write paths, all tmpfiles-created; dnsdist adds `PrivateTmp=yes`). | `server/systemd/caddy.service.d/hardening.conf`, `server/systemd/dnsdist.service.d/hardening.conf`. |
 | **Name Validation** | Account ids restricted to `^[a-z][a-z0-9]{1,15}$`, user names to `^[a-z][a-z0-9]{0,15}$` (both letter start, no `_`); full user ids `[a-z0-9_]+`, other names `[a-z0-9]+`. Enforced via `validAccountId`/`validUserName`/`validUserId`/`validName` in `core/pure/validate.ts` (`add-account`, `add-user`, `add-profile`, `del-profile`, `del-account`) to prevent injection attacks. | `core/pure/validate.ts`. |
 
 ## 2. Multi-Tier Rate Limiting Matrix
@@ -46,7 +48,7 @@ DoH: the portless profile URL (`https://<sni>/dns-query`) lands on Caddy `:443` 
 
 | Tier | Enforcer | Scope | Quotas & Limits | Violation Action |
 | --- | --- | --- | --- | --- |
-| **Tier 1** | `ufw` / iptables | Per client IP | Max 200 concurrent TCP connections (:80/:443/:853). Max 120 new conns/min (:443/:853). LAN whitelisted. | Connection drop. |
+| **Tier 1** | `ufw` / iptables | Per client IP | Max 200 concurrent TCP connections (:80/:443/:853). Max 120 new conns/min (:443/:853). LAN whitelisted on IPv4 (`! -s 192.168.0.0/24` in `before.rules`); the `before6.rules` rate-limit block needs no LAN exemption — the LAN has no public IPv6. | Connection drop. |
 | **Tier 2** | Caddy Engine | Per HTTP connection on :443 (web + `*.{$DOMAIN}` `/dns-query` — every DoH client lands here) | `read_header: 10s`, `read_body: 10s`, `write: 30s`, `idle: 2m`. | Connection drop. |
 | **Tier 3** | dnsdist Lua | Per IP (`_ip`) | `config.cdb` `ip` key, read once at config load (set with `rate-limit ip <qps>`; applies on dnsdist restart; 50 qps if unset; current value: `rate-limit`) pooled across all profiles from client IP. DoH via Caddy `:443` counts the real client IP — `addDOHLocal` trusts `X-Forwarded-For` (`trustForwardedForHeader`), which Caddy sets after discarding client-sent values. Capacity fills at QPS, burst up to $2 \times \text{QPS}$. | `DNSAction.Refused` + log to `/run/dnsdist/ratelimit.stats`. |
 | | dnsdist Lua | Per User Profile | Default 50 qps (burst buffer up to 100 qps). | `DNSAction.Refused`. |

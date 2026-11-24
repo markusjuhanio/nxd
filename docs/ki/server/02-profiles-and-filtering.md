@@ -133,7 +133,7 @@ Implemented inside **dnsdist** via `DNSAction.Spoof` to eliminate forwarding lat
 
 | Target Engine / Scope | Canonical Target | Synthesized Spoof Action |
 | --- | --- | --- |
-| Google (`google.*`, `www.google.*`) | `forcesafesearch.google.com` | Resolved A/AAAA destination IPs |
+| Google (`google.<tld>`, `www.google.<tld>` — one label only) | `forcesafesearch.google.com` | Resolved A/AAAA destination IPs |
 | Bing (`www.bing.com`) | `strict.bing.com` | Resolved A/AAAA destination IPs |
 | DuckDuckGo (`duckduckgo.com`) | `safe.duckduckgo.com` | Resolved A/AAAA destination IPs |
 | YouTube (`www`, `m`, `youtubei-api`, `nocookie`) | `restrict.youtube.com` | Resolved A/AAAA destination IPs |

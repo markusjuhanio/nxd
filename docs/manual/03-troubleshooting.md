@@ -120,7 +120,7 @@ Hyödyllisiä tarkistuksia:
 
 - **dnsdist ei käynnisty (Permission denied):** `/var/lib/nxd/bundle`-kansion ja CDB-tiedostojen pitää olla luettavissa käyttäjälle `_dnsdist`, ja yläkansio `/var/lib/nxd` on oltava läpäistävissä hänelle (711); `run`-kansio `/run/dnsdist` kuuluu ryhmälle `_dnsdist` (tmpfiles.conf luo sen).
 
-- **Lokit:** `journalctl -u dnsdist -n 50`, `/var/log/caddy/access.log`, `/var/log/ovh-dyn.log`.
+- **Lokit:** `journalctl -u dnsdist -n 50`, `/var/log/caddy/access.log` (profiililatausten `p-<hex>`-polut peitetään lokissa), `/var/log/ovh-dyn.log`.
 
 - **DoH ulkoa:** selain- tai sovelluskäyttäjä ei saa yhteyttä, mutta kotiverkosta DoH toimii → tarkista reitittimen TCP 443-porttiohjaus (profiiliasiakkaat yhdistävät DoH:hen `:443`-porttiin — osoite on portiton; omistajan askel, ei minin ufw) ja operaattorin palomuuri.
 

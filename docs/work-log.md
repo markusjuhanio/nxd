@@ -1,3 +1,40 @@
+## [2026-11-24 19:19] [nxd] [main] roadmap 4e S4 server config — implemented, review clean, commit + server tests pending
+
+**Objective & Rationale**: roadmap item 4e S4 — the last infra-scan fixes, all server config (plan approved by owner 2026-11-24, 3 plan-review rounds clean; report `.agents/reports/plan-review-s4-server-config.md`).
+
+**Implementation Plan Summary**:
+- Access-log masks the `p-<hex>` token + `dns=` value (regexp filters on `request>uri` and `request>headers>Referer`), `nosniff` on `@prof`, `email {env.CADDY_EMAIL}` (value in `/etc/caddy/ovh.env` on mini).
+- PowerDNS repo http→https, `.gitignore` `*.env` + `!server/config.env`, `before6.rules` no-LAN-IPv6 comment, SafeSearch Google match → one label.
+- New: two `hardening.conf` drop-ins (caddy/dnsdist `ProtectSystem=strict` + `ReadWritePaths`), `server/system/logrotate-nxd` (five cron/deploy logs), three `server/manifest` rows.
+- Docs: KI 02/03/04, two `conventions.md` Repo-checklist lines, Finnish owner docs, two new roadmap open items (sshd hardening, log2ram purge).
+
+**Walkthrough Summary**:
+- Implemented per the plan; deviations recorded in the plan's Deviations section (Referer masks, new owner test step 5 for `dns=`/Caddy ≥ 2.11, `06-technologies.md` filter sentence, `restart.conf` + `nosniff` rows).
+- Independent change review: 2 rounds — round 1 found 4 (mask merge needs Caddy ≥ 2.11, Referer gap, stale `query{delete}` doc, missing `restart.conf`), all fixed; round 2 no findings.
+
+**Evidence**:
+- Verified: `git check-ignore -v test.env` → `*.env` rule; `server/config.env` not ignored (tracked file stays addable) — command output this session.
+- Verified: `npm run check` all green (tsc + eslint + prettier + `node --test`, 635 tests) — command output this session.
+- Verified: change review #2 "no findings" — `.agents/reports/verification-findings.md` this session.
+- Unverified: `caddy adapt` (with `CADDY_EMAIL`) + `dnsdist --check-config` gates and all 10 owner server steps — owner runs them on mini after push.
+
+**Current Status / TODOs**:
+- [x] implementation + local checks + docs
+- [x] independent change review (2 rounds, no open findings)
+- [ ] commit + push
+- [ ] owner "Test it yourself" steps 1–10 on mini (add `CADDY_EMAIL=` to `/etc/caddy/ovh.env` before deploy)
+- [ ] finalize: roadmap S4 marked done with the commit hash
+
+**Blockers**: None
+
+**Files Modified**: `.gitignore`, `server/caddy/Caddyfile`, `server/apt/dnsdist-21.list`, `server/ufw/before6.rules`, `server/dnsdist/dnsdist.conf`, `server/systemd/caddy.service.d/hardening.conf` (new), `server/systemd/dnsdist.service.d/hardening.conf` (new), `server/system/logrotate-nxd` (new), `server/manifest`, `docs/ki/conventions.md`, `docs/ki/server/02-profiles-and-filtering.md`, `docs/ki/server/03-security-and-networking.md`, `docs/ki/server/04-operations-and-deploy.md`, `docs/manual/02-reference.md`, `docs/manual/03-troubleshooting.md`, `docs/manual/06-technologies.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
+**Plan**: `.agents/plans/s4-server-config.md`
+
+**Verification Status**: Verified - No Issues (`.agents/reports/verification-findings.md`, 2 rounds)
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-24 17:53] [nxd] [main] roadmap 4e S3 small code fixes
 
 **Objective & Rationale**: roadmap item 4e S3 — the infra scan's ~15 small findings: loose input checks, control chars reaching output, non-atomic stats writes, a predictable `collect-evidence` output path, an uncapped blocklist download — plus the owner decision that the DoT name must not reach child argv (`dig +tls` carried the SNI). Plan approved by owner 2026-11-24 (3 plan-review rounds, clean).

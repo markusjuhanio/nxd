@@ -1,0 +1,10 @@
+/var/log/dnsdist-cert.log /var/log/update-profile.log /var/log/trim-stats.log /var/log/backup.log /var/log/nxd-deploy.log {
+    weekly
+    rotate 8
+    compress
+    delaycompress
+    missingok
+    notifempty
+    dateext
+    create 644 root root
+}

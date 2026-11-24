@@ -1,5 +1,5 @@
 {
-    email markus@nxd.fi
+    email {env.CADDY_EMAIL}
     admin unix//run/caddy/admin.sock
     servers {
         protocols h1 h2 h3
@@ -32,9 +32,14 @@
         }
         format filter {
             wrap json
-            request>uri query {
-                delete dns
-            }
+            # a field's filters cannot mix types — regexp masks instead of
+            # query{delete}: the dns= value and the p-<hex> token, in the
+            # uri and in a client-sent Referer (a link click could carry
+            # the same secrets there)
+            request>uri regexp "dns=[^&]+" "dns=MASKED"
+            request>uri regexp "/p-[0-9a-f]+/" "/p-MASKED/"
+            request>headers>Referer regexp "dns=[^&]+" "dns=MASKED"
+            request>headers>Referer regexp "/p-[0-9a-f]+/" "/p-MASKED/"
         }
     }
     @prof path_regexp ^/p-[0-9a-f]+/nxd_doh\.mobileconfig$
@@ -45,6 +50,7 @@
         abort @noprof
         header Content-Type application/x-apple-aspen-config
         header Cache-Control "no-store"
+        header X-Content-Type-Options "nosniff"
         file_server
     }
     import /etc/caddy/public-root.caddy
