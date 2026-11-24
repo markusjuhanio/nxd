@@ -1308,6 +1308,52 @@ void test('status never re-execs', async () => {
   );
 });
 
+// 4e S2 — a deploy.lock holding a live pid stops a second deploy
+// before any work; the foreign lock file is left alone. Parent mode:
+// the harness clears NXD_DEPLOY_REEXEC so the acquire gate runs.
+void test('a deploy.lock held by a live pid stops the deploy', async () => {
+  const f = fixture();
+  mkdirSync(f.state, { recursive: true });
+  writeFileSync(join(f.state, 'deploy.lock'), `${process.pid}\n`);
+  await assert.rejects(
+    runDeploy(f, ['apply'], 'y\n', { reexec: true }),
+    (err: unknown) => {
+      assert.ok(err instanceof NxdError);
+      assert.equal(err.message, 'another deploy is running');
+      return true;
+    },
+  );
+  // no fetch, no prompt, no state writes
+  assert.equal(
+    f.calls.some((c) => c.argv.includes('fetch')),
+    false,
+  );
+  assert.equal(
+    readFileSync(join(f.state, 'deploy.lock'), 'utf8'),
+    `${process.pid}\n`,
+  );
+});
+
+// 4e S2 — status is a reader: it never takes or removes the lock
+void test('status ignores a deploy.lock left behind', async () => {
+  const f = fixture();
+  mkdirSync(f.state, { recursive: true });
+  writeFileSync(join(f.state, 'deploy.lock'), `${process.pid}\n`);
+  const r = await runDeploy(f, ['status']);
+  assert.equal(r.code, 0);
+  assert.ok(r.out.includes('server is in sync with the repo\n'));
+  assert.equal(existsSync(join(f.state, 'deploy.lock')), true);
+});
+
+// 4e S2 — a clean run takes the lock and releases it
+void test('apply takes and releases deploy.lock', async () => {
+  const f = fixture();
+  writeFileSync(join(f.repo, 'server', 'deploy.ts'), '// stub\n');
+  const r = await runDeploy(f, ['apply'], 'y\n', { reexec: true });
+  assert.equal(r.code, 0);
+  assert.equal(existsSync(join(f.state, 'deploy.lock')), false);
+});
+
 void test('missing repo clone fails with a message on stderr', async () => {
   const f = fixture();
   f.ctx.repoDir = join(f.dir, 'no-such-repo');

@@ -6,6 +6,7 @@ import type { SpawnOptions } from 'node:child_process';
 // executed.
 import type { Stats } from 'node:fs';
 
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import {
@@ -171,6 +172,11 @@ export const makeRunner = (
     },
   };
 };
+
+// a pid that is certainly dead — a child that already exited (the fsx
+// pid-file lock's reclaim tests)
+export const deadPid = (): number =>
+  spawnSync(process.execPath, ['-e', 'process.exit(0)']).pid;
 
 // ---------- S3 job handlers ----------
 

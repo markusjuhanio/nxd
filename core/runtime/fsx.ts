@@ -15,8 +15,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
-import { errText } from './errors.ts';
+import type { ServerContext } from './context.ts';
+
+import { errText, NxdError } from './errors.ts';
 
 // bash [ -f path ] — exists and is a regular file (symlinks followed).
 export const isFile = (path: string): boolean => {
@@ -114,5 +117,102 @@ export const mtimeSec = (path: string): number => {
     return Math.floor(statSync(path).mtimeMs / 1000);
   } catch {
     return 0;
+  }
+};
+
+// a cross-process mutex as a pid file (4e S2 — the bundle publish and
+// deploy run one at a time): the 'wx' create is the atomic
+// test-and-set, and the holder's pid tells a waiter whether the lock
+// is live or a leftover to reclaim.
+export interface FileLockOpts {
+  // the NxdError('failed') message a timed-out waiter throws
+  busy: string;
+  // how long a live holder is waited on before the waiter gives up
+  waitMs: number;
+}
+
+const LOCK_POLL_MS = 100;
+// a file that never got a pid (its writer died between create and
+// write) is reclaimed once it is this old
+const LOCK_STALE_MS = 5000;
+
+// dead = safe to take over: the file is gone, its pid is a dead
+// process, or it is a pid-less file old enough that its writer must
+// have died mid-create.
+const lockHolderDead = (path: string): boolean => {
+  const text = readIfExists(path);
+  if (text === null) {
+    return true;
+  }
+  const m = /^(\d+)\s*$/.exec(text);
+  const pid = m === null ? 0 : Number(m[1]);
+  if (pid > 0) {
+    try {
+      process.kill(pid, 0);
+    } catch (err) {
+      // ESRCH = no such process; EPERM and friends mean it is alive
+      return (err as NodeJS.ErrnoException).code === 'ESRCH';
+    }
+    return false;
+  }
+  try {
+    return Date.now() - statSync(path).mtimeMs > LOCK_STALE_MS;
+  } catch {
+    return true;
+  }
+};
+
+// unlink only while the file still carries our own pid — after a
+// takeover the file is another holder's and stays.
+const releaseFileLock = (path: string): void => {
+  const text = readIfExists(path);
+  if (text !== null && Number(text) === process.pid) {
+    rmForce(path);
+  }
+};
+
+// take the lock, waiting a live holder out up to opts.waitMs and
+// reclaiming a dead one's file at once; returns the release function.
+export const acquireFileLock = async (
+  ctx: ServerContext,
+  path: string,
+  opts: FileLockOpts,
+): Promise<() => void> => {
+  const nap = ctx.sleep ?? delay;
+  const deadline = Date.now() + opts.waitMs;
+  for (;;) {
+    try {
+      writeFileSync(path, `${process.pid}`, { flag: 'wx' });
+      return () => {
+        releaseFileLock(path);
+      };
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') {
+        throw err;
+      }
+    }
+    // a lost rm race just lands back on EEXIST next round
+    if (lockHolderDead(path) && rmForce(path) === null) {
+      continue;
+    }
+    if (Date.now() >= deadline) {
+      throw new NxdError('failed', opts.busy);
+    }
+    await nap(LOCK_POLL_MS);
+  }
+};
+
+// run fn under the lock, releasing on return and on throw alike.
+export const withFileLock = async <T>(
+  ctx: ServerContext,
+  path: string,
+  opts: FileLockOpts,
+  fn: () => Promise<T> | T,
+): Promise<T> => {
+  const release = await acquireFileLock(ctx, path, opts);
+  try {
+    return await fn();
+  } finally {
+    release();
   }
 };

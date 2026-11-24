@@ -31,6 +31,7 @@ import type { CdbEntry } from './write.ts';
 import { bin } from '../runtime/bin.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
+import { withFileLock } from '../runtime/fsx.ts';
 import { cdbLookup, cdbRecords, openCdb } from './read.ts';
 
 // a freshly built file to install into the version
@@ -118,9 +119,24 @@ export const publishBundle = async (
       ctx.bundleDir,
     ]);
   }
-  // crash leftovers from a previous publish — safe to sweep, only a
-  // live `current` counts (.build-* = staged files, .manifest-* the
-  // written manifest, .current-* the temp symlink)
+  // one publisher at a time (4e S2): without the lock the .build-*
+  // sweep below deletes a concurrent publish's staging mid-flight
+  return await withFileLock(
+    ctx,
+    join(ctx.bundleDir, '.publish.lock'),
+    { busy: 'bundle publish is busy, try again', waitMs: 180_000 },
+    async () => await publishBundleLocked(ctx, files, probes),
+  );
+};
+
+const publishBundleLocked = async (
+  ctx: ServerContext,
+  files: BundleFile[],
+  probes: BundleProbe[],
+): Promise<BundleResult> => {
+  // crash leftovers from a previous publish — safe to sweep under the
+  // lock, only a live `current` counts (.build-* = staged files,
+  // .manifest-* the written manifest, .current-* the temp symlink)
   for (const n of readdirSync(ctx.bundleDir)) {
     if (
       n.startsWith('.build-') ||
@@ -173,20 +189,9 @@ export const publishBundle = async (
       '_dnsdist',
       staging,
     ]);
-    const manifestFiles: ManifestFile[] = [...names].sort().map((name) => {
+    for (const name of [...names].sort()) {
+      const dst = join(staging, name);
       const s = byName.get(name);
-      if (s !== undefined) {
-        return { name, sha: s.sha };
-      }
-      const carried = current?.files.find((f) => f.name === name);
-      if (carried === undefined) {
-        throw new NxdError('failed', `bundle: missing carried file ${name}`);
-      }
-      return { name, sha: carried.sha };
-    });
-    for (const f of manifestFiles) {
-      const dst = join(staging, f.name);
-      const s = byName.get(f.name);
       if (s !== undefined) {
         await install(ctx, [
           '-m',
@@ -200,9 +205,14 @@ export const publishBundle = async (
         ]);
         unlinkSync(s.path); // the caller's build copy is consumed
       } else {
-        linkSync(join(ctx.bundleDir, CURRENT, f.name), dst);
+        linkSync(join(ctx.bundleDir, CURRENT, name), dst);
       }
     }
+    // every member's sha is read off the staged copy — a carried-over
+    // file is re-hashed, the old MANIFEST's word is not trusted (4e S2)
+    const manifestFiles: ManifestFile[] = [...names]
+      .sort()
+      .map((name) => ({ name, sha: sha256(join(staging, name)) }));
     // verify before MANIFEST: read every .cdb back; a probed file must
     // also match its record count and the sampled keys (a carried-over
     // file was verified when it was installed — structure check only)

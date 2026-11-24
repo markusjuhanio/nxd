@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
+  copyFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -21,7 +22,13 @@ import { test } from 'node:test';
 
 import { type BundleFile, publishBundle } from '../../../core/cdb/bundle.ts';
 import { type CdbEntry, writeCdbStream } from '../../../core/cdb/write.ts';
-import { bin, installHandler, makeCtx, makeRunner } from '../../helpers.ts';
+import {
+  bin,
+  deadPid,
+  installHandler,
+  makeCtx,
+  makeRunner,
+} from '../../helpers.ts';
 
 const sha256 = (path: string): string =>
   createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -246,4 +253,74 @@ void test('stale .build-* dirs are swept before a publish', async () => {
     false,
   );
   assert.ok(lstatSync(join(ctx.bundleDir, 'current')).isSymbolicLink());
+});
+
+// 4e S2 — a carried member's MANIFEST sha is re-hashed off the staged
+// copy, not trusted from the old MANIFEST: a `current` file that
+// changed between publishes must get its new sha recorded
+void test('a carried file is re-hashed for the new MANIFEST', async () => {
+  const { ctx, dir } = ctxWithRunner();
+  const tmp = mkdtempSync(join(dir, 'build-'));
+  const u = buildCdbFile(tmp, 'users.cdb', '/dns-a', 'u');
+  const b = buildCdbFile(tmp, 'blocklist.cdb', 'x', 'y');
+  await publishBundle(
+    ctx,
+    [u.file, b.file],
+    [
+      { name: 'users.cdb', records: 1, samples: [u.entry] },
+      { name: 'blocklist.cdb', records: 1, samples: [b.entry] },
+    ],
+  );
+  const oldSha = sha256(join(ctx.bundleDir, 'v1', 'blocklist.cdb'));
+  // the live file changes under `current` — a valid cdb, or the
+  // publisher's verify would reject it
+  const b2 = buildCdbFile(tmp, 'blocklist-new.cdb', 'x2', 'y2');
+  copyFileSync(b2.file.path, join(ctx.bundleDir, 'current', 'blocklist.cdb'));
+  const u2 = buildCdbFile(tmp, 'users.cdb', '/dns-b', 'u2');
+  const r = await publishBundle(
+    ctx,
+    [u2.file],
+    [{ name: 'users.cdb', records: 1, samples: [u2.entry] }],
+  );
+  assert.equal(r.version, 2);
+  const staged = join(ctx.bundleDir, 'v2', 'blocklist.cdb');
+  const manifest = readFileSync(join(ctx.bundleDir, 'v2', 'MANIFEST'), 'utf8');
+  assert.ok(manifest.includes(`${sha256(staged)}  blocklist.cdb\n`));
+  assert.ok(!manifest.includes(`${oldSha}  blocklist.cdb\n`));
+});
+
+// 4e S2 — the .publish.lock serializes concurrent publishes: the
+// loser's own pid reads as a live holder, it waits, then proceeds
+// after the winner's release
+void test('two concurrent publishes serialize and both land', async () => {
+  const { ctx, dir } = ctxWithRunner();
+  const tmp = mkdtempSync(join(dir, 'build-'));
+  const a = buildCdbFile(tmp, 'users-a.cdb', '/dns-a', 'u');
+  const b = buildCdbFile(tmp, 'users-b.cdb', '/dns-b', 'u2');
+  const probe = (e: { entry: CdbEntry }) => [
+    { name: 'users.cdb', records: 1, samples: [e.entry] },
+  ];
+  const [ra, rb] = await Promise.all([
+    publishBundle(ctx, [{ name: 'users.cdb', path: a.file.path }], probe(a)),
+    publishBundle(ctx, [{ name: 'users.cdb', path: b.file.path }], probe(b)),
+  ]);
+  assert.deepEqual([ra.version, rb.version].sort(), [1, 2]);
+  assert.equal(readlinkSync(join(ctx.bundleDir, 'current')), 'v2');
+  assert.equal(existsSync(join(ctx.bundleDir, '.publish.lock')), false);
+});
+
+// 4e S2 — a lock file left by a dead process does not block a publish
+void test('a .publish.lock left by a dead process is reclaimed', async () => {
+  const { ctx, dir } = ctxWithRunner();
+  mkdirSync(ctx.bundleDir, { recursive: true });
+  writeFileSync(join(ctx.bundleDir, '.publish.lock'), `${deadPid()}\n`);
+  const tmp = mkdtempSync(join(dir, 'build-'));
+  const f = buildCdbFile(tmp, 'users.cdb', '/dns-a', 'u');
+  const r = await publishBundle(
+    ctx,
+    [f.file],
+    [{ name: 'users.cdb', records: 1, samples: [f.entry] }],
+  );
+  assert.equal(r.version, 1);
+  assert.equal(existsSync(join(ctx.bundleDir, '.publish.lock')), false);
 });

@@ -35,7 +35,11 @@ import { confirmPartial, isMainModule, runEntry } from '../core/runtime/cli.ts';
 import { caddyEnv } from '../core/runtime/config.ts';
 import { NxdError } from '../core/runtime/errors.ts';
 import { execCode, ExecError, run } from '../core/runtime/exec.ts';
-import { atomicWrite, readIfExists } from '../core/runtime/fsx.ts';
+import {
+  acquireFileLock,
+  atomicWrite,
+  readIfExists,
+} from '../core/runtime/fsx.ts';
 
 interface ManifestRow {
   a: string;
@@ -350,8 +354,19 @@ export const main = async (
   const prevDir = join(ctx.deployStateDir, 'prev');
   const lastPath = join(ctx.deployStateDir, 'last');
   const pendingPath = join(ctx.deployStateDir, 'pending');
+  // 4e S2 — non-status modes hold a pid lock for the whole run; the
+  // re-exec'd child skips it because the parent keeps it across the
+  // child it awaits below
+  let releaseLock: (() => void) | undefined;
   try {
     mkdirSync(ctx.deployStateDir, { recursive: true });
+    if (mode !== 'status' && !process.env.NXD_DEPLOY_REEXEC) {
+      releaseLock = await acquireFileLock(
+        ctx,
+        join(ctx.deployStateDir, 'deploy.lock'),
+        { busy: 'another deploy is running', waitMs: 1000 },
+      );
+    }
     try {
       process.chdir(ctx.repoDir);
     } catch (err) {
@@ -890,6 +905,8 @@ export const main = async (
       return execCode(err);
     }
     throw err;
+  } finally {
+    releaseLock?.();
   }
 };
 
