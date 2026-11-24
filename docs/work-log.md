@@ -17,14 +17,15 @@
 **Evidence**:
 - Verified: `npm run check` all green (tsc + eslint + prettier + `node --test`, 635 tests) — command output this session.
 - Verified: change review #3 "no findings" — `.agents/reports/verification-findings.md` this session.
-- Unverified: the 5 owner "Test it yourself" steps on `mini` (after push) — plan's section, one per message.
+- Verified: `deploy` on mini printed `deployed e998af0` — owner output this session.
+- Verified: owner "Test it yourself" steps 1-5 all passed on mini (`why` safesearch `yes` + `216.239.38.120`; `add-profile` `DoT test: 172.66.147.243`; `del-profile` cleanup; `lists-update` `14/14 ok`; `live` SUDO/LIMIT event lines rendered) — owner output this session.
 
 **Current Status / TODOs**:
 - [x] implementation + local checks + docs
 - [x] independent change review (3 rounds, no open findings)
-- [ ] commit + push
-- [ ] owner "Test it yourself" steps on mini (5, after push)
-- [ ] finalize: roadmap S3 commit hash + work-log done
+- [x] commit + push (`e998af0`), deployed on mini (owner `deploy` output `deployed e998af0`)
+- [x] owner "Test it yourself" steps on mini — all 5 passed
+- [x] finalize: roadmap S3 marked done with `e998af0`
 
 **Blockers**: None
 
@@ -32,44 +33,7 @@
 **Plan**: `.agents/plans/s3-small-code-fixes.md`
 
 **Verification Status**: Verified - No Issues (`.agents/reports/verification-findings.md`, 3 rounds)
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-**Git Context**: None
-
-## [2026-11-24 15:26] [nxd] [main] roadmap 4e S2 bundle fixes
-
-**Objective & Rationale**: roadmap item 4e S2 — the infra scan showed two publishers at once can delete the live bundle version and a failed store reload was never retried.
-
-**Implementation Plan Summary**:
-- Shared pid-file lock in `core/runtime/fsx.ts` (`acquireFileLock`/`withFileLock`, dead-pid reclaim, own-pid release) — `.publish.lock` serializes publishes, `deploy.lock` serializes non-`status` deploy runs.
-- `maintenance()` sets `loadedVersion` only on `v == nil` or three successful reloads → a failed reload retries next tick.
-- Carried bundle members are re-hashed for the MANIFEST from the staged copy, not trusted from the old manifest.
-
-**Walkthrough Summary**:
-- Implemented exactly per the approved plan `.agents/plans/s2-bundle-fixes.md`; a scout confirmed no writer exists outside `bundle.ts`/`deploy.ts` for the two locked dirs.
-- New `tests/core/runtime/fsx-lock.test.ts` (6 tests), 3 bundle + 3 deploy test additions, `deadPid` helper in `tests/helpers.ts`; KI docs + one Finnish owner-doc sentence updated.
-- `npm run check` passes (620 tests); `luac` not installed locally — the one-line Lua change reviewed by the independent review instead.
-
-**Evidence**:
-- Verified: `npm run check` all green (tsc + eslint + prettier + `node --test`, 620 tests) — command output this session.
-- Verified: docs diff read against the new code — file read this session.
-- Unverified: `luac -p server/dnsdist/dnsdist.conf` — `luac` not installed on the Mac; the deploy's `dnsdist --check-config` gate covers it on the server.
-
-**Current Status / TODOs**:
-- [x] implementation + local checks + docs
-- [x] independent change review (1 round, no findings)
-- [x] commit + push (`035b38e`), deployed on mini (owner `deploy` output `deployed 035b38e`)
-- [x] owner "Test it yourself" steps on mini — all 6 passed (busy deploy `another deploy is running` + exit 1, `bundle: unchanged`, `check` `Bundle · v82` OK)
-- [x] finalize: S2 marked done in `docs/plans/roadmap.md`
-
-**Blockers**: None
-
-**Files Modified**: `core/runtime/fsx.ts`, `core/cdb/bundle.ts`, `server/dnsdist/dnsdist.conf`, `server/deploy.ts`, `tests/helpers.ts`, `tests/core/cdb/bundle.test.ts`, `tests/server/deploy.test.ts`, `tests/core/runtime/fsx-lock.test.ts` (new), `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/01-architecture-and-flow.md`, `docs/ki/server/04-operations-and-deploy.md`, `docs/manual/02-reference.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
-**Plan**: `.agents/plans/s2-bundle-fixes.md`
-
-**Verification Status**: Verified - No Issues (`.agents/reports/verification-findings.md`, 1 round)
-**Pushed**: Yes (`035b38e`)
-**Deployed**: Yes (`035b38e` — owner `deploy` output `deployed 035b38e`)
+**Pushed**: Yes (`e998af0`)
+**Deployed**: Yes (`e998af0` — owner `deploy` output `deployed e998af0`)
 **Status**: Done
-**Git Context**: `035b38e` `serialize publishes and deploys with a pid-file lock`
+**Git Context**: `e998af0` `harden inputs and stop leaking the dot sni to child argv`
