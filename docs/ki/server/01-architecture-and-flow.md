@@ -91,6 +91,8 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 - **Resolution**: Iterative root-to-authoritative traversal (no external third-party upstreams like Google/Cloudflare).
 - **DNSSEC**: Strict validation. Invalid signatures return `SERVFAIL`.
 - **Hardening Options**: `hide-identity: yes`, `hide-version: yes`, `qname-minimisation: yes`, `harden-below-nxdomain: yes`.
+- **Threads**: `num-threads` is per-host in `/etc/unbound/unbound.conf.d/host-threads.conf` (the host's CPU count) — outside the repo and manifest; `resolver.conf` deliberately does not set it (it sorts last in the `*.conf` glob and would shadow the host file). A missing file → unbound default `1`.
+- **Expired answers**: `serve-expired` + `serve-expired-client-timeout: 0` (`performance.conf`) — an expired answer is served at once and refreshed in the background; `0` pins the pre-1.23 default so a newer unbound adds no ~1.8 s wait (dns-speed decision 2026-11-24).
 
 ## 4. Query Lifecycle Sequence
 

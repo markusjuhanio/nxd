@@ -68,7 +68,7 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 
 1. dnsdist: `override.conf` (`User=_dnsdist`), ryhmä `_dnsdist` ja oikeudet (`/var/lib/nxd/bundle` luettavissa `_dnsdist`-käyttäjälle; `data`-kansio 750 — generoidut `.lua`-tiedostot on poistettu (`safesearch.lua` viimeisenä 4d D2:ssa)), sitten `sync-dnsdist-cert` ja `sudo bundle-build` paketin rakentamiseksi.
 
-1. Tarkista palomuurisäännöt (`/etc/ufw/before.rules`), sallitut portit (`sudo ufw status`: 80/tcp, 443/tcp, 443/udp, 853/tcp, 51820/udp; puuttuvat `sudo ufw allow <portti>/<tcp|udp>`), ajastukset (/etc/cron.d/nxd) ja `resolv.conf` (127.0.0.1).
+1. Tarkista palomuurisäännöt (`/etc/ufw/before.rules`), sallitut portit (`sudo ufw status`: 80/tcp, 443/tcp, 443/udp, 853/tcp, 51820/udp; puuttuvat `sudo ufw allow <portti>/<tcp|udp>`), ajastukset (/etc/cron.d/nxd) ja `resolv.conf` (127.0.0.1). Aseta unboundin `num-threads` uuden koneen ydinten määräksi tiedostossa `/etc/unbound/unbound.conf.d/host-threads.conf` (`nproc` näyttää määrän) — varmuuskopio toi mukanaan vanhan koneen arvon.
 
 1. USB-levy: luo `/mnt/backup`, lisää fstab-rivi UUID:llä (`lsblk -f`, `noauto,nofail,noatime`) ja testaa `sudo backup`.
 

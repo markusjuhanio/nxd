@@ -203,7 +203,7 @@ setServerPolicy(firstAvailable)                 -- kaikki kyselyt alimmanumerois
 
 ### unbound
 
-unbound on rekursiivinen resolveri, joka kuuntelee vain osoitetta 127.0.0.1:5335 ja jota käyttää vain dnsdist. Se validoi DNSSECin. Välimuisti ja suorituskyky (`/etc/unbound/unbound.conf.d/performance.conf`): välimuistit 100 Mt (viestit) ja 200 Mt (tietueet), vanhentuneen vastauksen tarjoaminen enintään vuorokauden (`serve-expired`), TTL vähintään 5 min, DNSSEC-avainten ennakkohaku (`prefetch-key`). Mitattu 9.11.2026: välimuistista noin 3 ms, täysi rekursio noin 100 ms. Kovennukset (`/etc/unbound/unbound.conf.d/hardening.conf`): `hide-identity` ja `hide-version` (ei paljasta itseään), `qname-minimisation` (kertoo kullekin nimipalvelimelle vain sen osan nimestä, jonka se tarvitsee) ja `harden-below-nxdomain` (olemattoman nimen alinimetäkin pidetään olemattomina). Paikalliset nimet (`mini`, `pi.hole`, `*.lan` ja `192.168.0.99`:n PTR) vastataan tiedostosta `local-names.conf` (`local-zone`/`local-data` + `local-data-ptr`), joka korvasi Pi-holen `dns.reply.host`-asetuksen C1-vaiheessa. ECS:ää ei enää käytetä — profiili tunnistetaan dnsdistin sisällä.
+unbound on rekursiivinen resolveri, joka kuuntelee vain osoitetta 127.0.0.1:5335 ja jota käyttää vain dnsdist. Se validoi DNSSECin. Välimuisti ja suorituskyky (`/etc/unbound/unbound.conf.d/performance.conf`): välimuistit 100 Mt (viestit) ja 200 Mt (tietueet), vanhentuneen vastauksen tarjoaminen enintään vuorokauden (`serve-expired`), TTL vähintään 5 min, DNSSEC-avainten ennakkohaku (`prefetch-key`). Mitattu 9.11.2026: välimuistista noin 3 ms, täysi rekursio noin 100 ms. Kovennukset (`/etc/unbound/unbound.conf.d/hardening.conf`): `hide-identity` ja `hide-version` (ei paljasta itseään), `qname-minimisation` (kertoo kullekin nimipalvelimelle vain sen osan nimestä, jonka se tarvitsee) ja `harden-below-nxdomain` (olemattoman nimen alinimetäkin pidetään olemattomina). Paikalliset nimet (`mini`, `pi.hole`, `*.lan` ja `192.168.0.99`:n PTR) vastataan tiedostosta `local-names.conf` (`local-zone`/`local-data` + `local-data-ptr`), joka korvasi Pi-holen `dns.reply.host`-asetuksen C1-vaiheessa. ECS:ää ei enää käytetä — profiili tunnistetaan dnsdistin sisällä. Työskentelysäikeiden määrä (`num-threads`) on konekohtainen ja luetaan tiedostosta `host-threads.conf` (koneen ydinten määrä, ei repossa — `resolver.conf` ei aseta sitä). Vanhentunut vastaus annetaan heti ja päivitetään taustalla (`serve-expired-client-timeout: 0`; unbound 1.23:sta alkaen oletus olisi 1800 ms:n odotus).
 
 ## Tietomalli
 
@@ -670,7 +670,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/etc/systemd/system/caddy.service.d/` | `domain.conf` (DOMAIN), `override.conf` (ovh.env), `admin.conf` (admin-soketti), `restart.conf` (uudelleenkäynnistys virheestä), `hardening.conf` (sandboxing) |
 | `/etc/dnsdist/dnsdist.conf`, `tls/` | dnsdist, DoH/DoT-varmenteen kopio |
 | `/etc/systemd/system/dnsdist.service.d/` | `override.conf` (käyttäjä `_dnsdist`), `hardening.conf` (sandboxing) |
-| `/etc/unbound/unbound.conf.d/` | unbound, `hardening.conf`, `performance.conf` |
+| `/etc/unbound/unbound.conf.d/` | unbound, `hardening.conf`, `performance.conf`; konekohtainen `host-threads.conf` (ei repossa) |
 | `/etc/ufw/before.rules`, `before6.rules` | yhteysrajat, dnsdistin ja Caddyn lähtevän liikenteen rajoitus |
 | `/etc/wireguard/`, `/etc/pivpn/` | VPN |
 | `/etc/ovh-dynhost.env` | DynHost-tunnus (root 600) |
