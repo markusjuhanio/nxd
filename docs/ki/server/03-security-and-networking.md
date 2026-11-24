@@ -53,6 +53,7 @@ DoH: the portless profile URL (`https://<sni>/dns-query`) lands on Caddy `:443` 
 | **Tier 3** | dnsdist Lua | Per IP (`_ip`) | `config.cdb` `ip` key, read once at config load (set with `rate-limit ip <qps>`; applies on dnsdist restart; 50 qps if unset; current value: `rate-limit`) pooled across all profiles from client IP. DoH via Caddy `:443` counts the real client IP — `addDOHLocal` trusts `X-Forwarded-For` (`trustForwardedForHeader`), which Caddy sets after discarding client-sent values. Capacity fills at QPS, burst up to $2 \times \text{QPS}$. | `DNSAction.Refused` + log to `/run/dnsdist/ratelimit.stats`. |
 | | dnsdist Lua | Per User Profile | Default 50 qps (burst buffer up to 100 qps). | `DNSAction.Refused`. |
 | | dnsdist Lua | Per Account (`@<acct>`) | Default 150 qps pooled across all member user profiles. RULE: an account holding `nxd_public` needs no cap or one above the public cap. | `DNSAction.Refused`. |
+| | dnsdist | Per TCP connection (DoT `:8853`, DoH h2c `:8053`, plain `:53` TCP) | `setTCPRecvTimeout(30)`: 30 s idle between queries (dnsdist default 2 s). | Connection drop. |
 
 ## 3. Dynamic DNS (OVH DynHost)
 

@@ -81,6 +81,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 - `/var/lib/nxd/bundle/current/` (luetaan automaattisesti version vaihtuessa).
 - SafeSearch-osoitteet ovat tietokannan `safesearch`-taulussa ja päätyvät `config.cdb`:hen paketin rakenteen kautta — generoituja `.lua`-data-tiedostoja ei enää ole (C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n; `safesearch.lua` poistui 4d D2:ssa).
 - IP-rajan muutos (`rate-limit ip`) vaatii edelleen uudelleenkäynnistyksen (arvo luetaan `config.cdb`:stä käynnistyksessä).
+- TCP/DoT-yhteyden joutilaraja on 30 s (`setTCPRecvTimeout(30)`, oletus 2 s): tauolla oleva asiakas pitää yhteytensä eikä maksa uutta TCP + TLS -kättelyä.
 
 **Lokit:** `/run/dnsdist/ratelimit.stats` (rajan takia hylättyjen kyselyjen laskurit), `/run/dnsdist/upstream` (resolverien tilat `unbound=up|down` / `dns4eu=up|down` — `check` näyttää niistä `Resolver`-rivin ja `fallback`/`fallback-down`-varoitukset), `/run/dnsdist/doh` (DoH-kyselymäärät minuuteittain — `check` näyttää niistä `DoH`-rivin), kernel-loki `[DNSDIST-OUT]`/`[CADDY-OUT]` (estetyt yhteysyritykset ulos).
 

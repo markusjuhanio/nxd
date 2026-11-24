@@ -170,6 +170,8 @@ addLocal("10.233.34.1:53")                       -- VPN
 BINDS: 127.0.0.0/8 + 192.168.0.0/24 + 10.233.34.0/24 → u/nxd_markus/default
         192.168.0.159/32 (tv-boksi) → u/nxd_tv/default  -- ennen /24:ää
 
+setTCPRecvTimeout(30)                          -- TCP/DoT-yhteys saa olla joutilana
+                                                 -- 30 s (oletus 2 s)
 newServer({address="127.0.0.1:5335", name="unbound", order=1})
                                                  -- unbound (ECS:iä ei enää lisätä)
 newServer({address="86.54.11.1", name="dns4eu", order=2,
@@ -348,7 +350,7 @@ Kids-profiilissa dnsdist vastaa hakukoneiden nimiin suoraan niiden SafeSearch-pa
 
 ## Rajat
 
-Kuormaa rajoitetaan kolmessa kerroksessa: palomuuri rajoittaa yhteyksiä, Caddy katkaisee hitaat :443-yhteydet (web + DoH:n wildcard-polku — DoH kulkee aina tämän reitin kautta; DoT menee näiden aikarajojen ohi) ja dnsdist rajoittaa kyselyjä. Kyselyn pitää mahtua kaikkiin voimassa oleviin rajoihin, muuten dnsdist vastaa REFUSED.
+Kuormaa rajoitetaan kolmessa kerroksessa: palomuuri rajoittaa yhteyksiä, Caddy katkaisee hitaat :443-yhteydet (web + DoH:n wildcard-polku — DoH kulkee aina tämän reitin kautta) ja dnsdist rajoittaa kyselyjä sekä katkaisee TCP/DoT-yhteyden, joka on ollut kyselyttä 30 s (`setTCPRecvTimeout(30)`). Kyselyn pitää mahtua kaikkiin voimassa oleviin rajoihin, muuten dnsdist vastaa REFUSED.
 
 ### Kyselyrajat (dnsdist)
 
@@ -374,9 +376,9 @@ Esimerkki: käyttäjän raja on 40 ja accountin 60. Kumpikin käyttäjän kahdes
 
 Yhdeltä IP:ltä enintään 200 rinnakkaista yhteyttä portteihin 80, 443, 853 ja UDP 443:een ja enintään 120 uutta yhteyttä minuutissa portteihin 443, 853 ja UDP 443:een. HTTP/3:lle (UDP 443) samat rajat: yhteysseuranta käsittelee jokaista QUIC-yhteyttä omana yhteytenään, ja uusi yhteys tunnistetaan tilasta `NEW` (TCP:ssä `--syn`). Kotiverkko on poikkeus. Lähtevää liikennettä rajoittavat owner-match-säännöt: `_dnsdist` ei saa yhteyksiä koneen ulkopuolelle — ainoa sallittu kohde on vararesolveri DNS4EU `86.54.11.1` (UDP ja TCP 53) —, `caddy` TCP 443:een ja TCP 80:een (ACME, OVH DNS-01 ja OCSP-kyselyt — Let's Encryptin OCSP-vastineet ovat vain HTTP). Palveluporttien vastauspaketit (TCP 53, 80, 443, 853 ja UDP 53, 443) hyväksytään, joten vastaus- ja keepalive-kohina ei enää kirjautu; `[CADDY-OUT]` tarkoittaa nyt aitoa uutta ulospäin yritystä. Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä. Säännöt ovat tiedostoissa `/etc/ufw/before.rules` ja `before6.rules`; portin sallinta on ufw-sääntö (`sudo ufw allow 443/udp`).
 
-### Aikarajat (Caddy, :443)
+### Aikarajat (Caddy :443 ja dnsdist)
 
-Otsakkeiden ja rungon luku 10 s, kirjoitus 30 s, tyhjä yhteys 2 min. Ne koskevat Caddyn :443-liikennettä — sivua, profiileja ja DoH:n wildcard `/dns-query` -polkua (kaikki DoH kulkee tämän reitin kautta, joten aikarajat ovat DoH:lle aina voimassa); DoT menee näiden aikarajojen ohi. Hitaasti dataa tiputtava hyökkäys (slowloris) ei siis pysty pitämään :443-yhteyksiä auki.
+Otsakkeiden ja rungon luku 10 s, kirjoitus 30 s, tyhjä yhteys 2 min. Ne koskevat Caddyn :443-liikennettä — sivua, profiileja ja DoH:n wildcard `/dns-query` -polkua (kaikki DoH kulkee tämän reitin kautta, joten aikarajat ovat DoH:lle aina voimassa); DoT saapuu portin :853 kautta, joten ne eivät koske sitä. Hitaasti dataa tiputtava hyökkäys (slowloris) ei siis pysty pitämään :443-yhteyksiä auki. DoT:n ja muun dnsdistin TCP-liikenteen joutilaraja on dnsdistissä: `setTCPRecvTimeout(30)` katkaisee yhteyden, joka on ollut kyselyttä 30 s (oletus 2 s) — tauolla oleva asiakas pitää yhteytensä eikä maksa uutta TCP + TLS -kättelyä.
 
 ## Domain ja varmenteet
 
