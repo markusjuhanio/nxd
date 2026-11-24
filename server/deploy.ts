@@ -22,9 +22,10 @@ import { basename, dirname, join, relative } from 'node:path';
 // link points at the deployed copy
 // /opt/nxd/dns/deploy.ts (its own manifest file row), not this clone path:
 // the entry point must exist in every checkout state, including a parked
-// old rollback. 4d D4: a failed post-copy action leaves
-// /var/lib/nxd-deploy/pending — the next deploy lists it, reruns it and
-// the links step, then deletes the file.
+// old rollback. 4d D4: the merged post-actions are written to
+// /var/lib/nxd-deploy/pending before the copy loop — a mid-copy stop or a
+// failed action leaves it for the next deploy, which lists it, reruns it
+// and the links step, then deletes the file.
 import type { Io } from '../core/runtime/cli.ts';
 import type { ServerContext } from '../core/runtime/context.ts';
 
@@ -32,6 +33,7 @@ import { localYmdHms } from '../core/pure/format.ts';
 import { bin } from '../core/runtime/bin.ts';
 import { confirmPartial, isMainModule, runEntry } from '../core/runtime/cli.ts';
 import { caddyEnv } from '../core/runtime/config.ts';
+import { NxdError } from '../core/runtime/errors.ts';
 import { execCode, ExecError, run } from '../core/runtime/exec.ts';
 import { atomicWrite, readIfExists } from '../core/runtime/fsx.ts';
 
@@ -62,11 +64,17 @@ const parseManifest = (text: string): ManifestRow[] => {
   return rows;
 };
 
-// `IFS='|' read -r l t`: t keeps the rest of the line.
+// the post-action vocabulary (server/manifest's header comment + KI-04
+// §1); an empty field stays tolerated — anything else fails the deploy.
+const VALID_ACTION =
+  /^(none|daemon-reload|ufw-reload|reload:.+|restart:.+|apt-install:.+)$/;
+
+// `IFS='|' read -r l t`: t keeps the rest of the line. Lines starting
+// with # are comments, same as parseManifest.
 const parseLinks = (text: string): LinkRow[] => {
   const rows: LinkRow[] = [];
   for (const line of text.split('\n')) {
-    if (line === '') {
+    if (line === '' || line.startsWith('#')) {
       continue;
     }
     const i = line.indexOf('|');
@@ -243,9 +251,12 @@ const badLines = (text: string, re: RegExp): string[] => {
 // restore(): cp -p each prev file back over '/' + its
 // path relative to prev. --delete can remove whole trees, so parents are
 // recreated; per-file failures are ignored like the bash loop (no set -e).
+// Then the files and dirs this copy added go deepest first — the bash
+// rollback had no counterpart and left them behind (4e S1).
 const restorePrev = async (
   ctx: ServerContext,
   prevDir: string,
+  added: string[],
 ): Promise<void> => {
   for (const f of walkPrevFiles(prevDir)) {
     const target = `/${relative(prevDir, f)}`;
@@ -260,6 +271,11 @@ const restorePrev = async (
       /* bash restore() ignores per-file cp errors */
     }
   }
+  for (const p of [...added].sort(
+    (a, b) => b.split('/').length - a.split('/').length,
+  )) {
+    rmSync(p, { force: true, recursive: true });
+  }
 };
 
 // fail(): echo + restore + daemon-reload + exit 1.
@@ -267,10 +283,11 @@ const failValidation = async (
   ctx: ServerContext,
   io: Io,
   prevDir: string,
+  added: string[],
   name: string,
 ): Promise<number> => {
   io.out.write(`validation failed: ${name} - restoring previous files\n`);
-  await restorePrev(ctx, prevDir);
+  await restorePrev(ctx, prevDir, added);
   await run([bin.systemctl, 'daemon-reload'], {
     allowFail: true,
     runner: ctx.runner,
@@ -399,6 +416,16 @@ export const main = async (
     const manifestRows = parseManifest(
       readIfExists(`${ctx.repoDir}/server/manifest`) ?? '',
     );
+    // a post-action outside the vocabulary fails before any copy, in
+    // apply, status and dry-run alike (same style as `sudoers invalid`)
+    for (const row of manifestRows) {
+      if (row.a !== '' && !VALID_ACTION.test(row.a)) {
+        io.out.write(
+          `invalid post-action in server/manifest:\n${row.r}|${row.s}|${row.o}|${row.m}|${row.a}\n`,
+        );
+        return 1;
+      }
+    }
     const ch: ManifestRow[] = [];
     const removals: string[] = [];
     for (const row of manifestRows) {
@@ -526,12 +553,65 @@ export const main = async (
     rmSync(prevDir, { force: true, recursive: true });
     mkdirSync(prevDir);
 
+    // the merged post-actions — this deploy's rows plus a previous
+    // deploy's pending file (the Set + sort dedupes overlaps) — are
+    // fully known before the copy loop; a mid-copy stop keeps them
+    // queued for the next deploy.
+    const act: string[] = [];
+    for (const row of ch) {
+      // systemd unit drop-in detection, same case order.
+      if (row.s.startsWith('/etc/systemd/system/')) {
+        if (row.s.includes('.service.d/')) {
+          act.push(
+            'daemon-reload',
+            `restart:${basename(dirname(row.s), '.d')}`,
+          );
+        } else if (row.s.endsWith('.timer')) {
+          act.push('daemon-reload', `restart:${basename(row.s)}`);
+        } else {
+          act.push('daemon-reload');
+        }
+      }
+      if (row.a !== 'none' && row.a !== '') {
+        act.push(row.a);
+      }
+    }
+    act.push(...pending);
+    const acts = [...new Set(act)].sort();
+    const actText = acts.join('\n');
+    const has = (needle: string): boolean => actText.includes(needle);
+
+    // 4d D4 — record the merged post-actions before copying: any stop
+    // (copy throw, action failure, kill) leaves the file for the next
+    // deploy. An empty file still marks links-step work.
+    atomicWrite(
+      pendingPath,
+      acts.length === 0 ? '' : `${acts.join('\n')}\n`,
+      0o644,
+    );
+
     // copy loop; --backup moves overwritten AND deleted
     // files into prev/<abs server path>, the layout restorePrev() walks.
-    const act: string[] = [];
+    // `added` records what the copy creates so a linter-gate or
+    // ufw-reload rollback removes it again.
+    const added: string[] = [];
     for (const row of ch) {
       const src = `${ctx.repoDir}/${row.r}`;
       if (row.m === 'dir') {
+        const before = new Set(
+          existsSync(row.s)
+            ? readdirSync(row.s, { encoding: 'utf8', recursive: true })
+            : [],
+        );
+        const target = row.s.replace(/\/+$/, '');
+        const missing: string[] = [];
+        for (
+          let p = target;
+          p !== dirname(p) && !existsSync(p);
+          p = dirname(p)
+        ) {
+          missing.push(p);
+        }
         try {
           mkdirSync(row.s, { recursive: true });
           await run(
@@ -552,6 +632,15 @@ export const main = async (
           );
           return 1;
         }
+        for (const p of readdirSync(row.s, {
+          encoding: 'utf8',
+          recursive: true,
+        })) {
+          if (!before.has(p)) {
+            added.push(join(row.s, p));
+          }
+        }
+        added.push(...missing);
       } else {
         if (existsSync(row.s)) {
           const prevFile = `${prevDir}${row.s}`;
@@ -560,6 +649,15 @@ export const main = async (
             runner: ctx.runner,
             stdout: 'inherit',
           });
+        } else {
+          added.push(row.s);
+          for (
+            let p = dirname(row.s);
+            p !== dirname(p) && !existsSync(p);
+            p = dirname(p)
+          ) {
+            added.push(p);
+          }
         }
         const [owner, group] = row.o.split(':');
         await run(
@@ -578,32 +676,9 @@ export const main = async (
           { runner: ctx.runner, stdout: 'inherit' },
         );
       }
-      // systemd unit drop-in detection, same case order.
-      if (row.s.startsWith('/etc/systemd/system/')) {
-        if (row.s.includes('.service.d/')) {
-          act.push(
-            'daemon-reload',
-            `restart:${basename(dirname(row.s), '.d')}`,
-          );
-        } else if (row.s.endsWith('.timer')) {
-          act.push('daemon-reload', `restart:${basename(row.s)}`);
-        } else {
-          act.push('daemon-reload');
-        }
-      }
-      if (row.a !== 'none' && row.a !== '') {
-        act.push(row.a);
-      }
     }
 
-    // 4d D4 — rerun a previous deploy's unfinished post-actions with
-    // this one's; the Set + sort below dedupes overlaps.
-    act.push(...pending);
-
     // linter gate; any failure restores prev first.
-    const acts = [...new Set(act)].sort();
-    const actText = acts.join('\n');
-    const has = (needle: string): boolean => actText.includes(needle);
     if (has('caddy')) {
       // the service env (config.env + ovh.env, later wins — caddyEnv):
       // adapt must see the files the unit's EnvironmentFile lines load
@@ -616,7 +691,7 @@ export const main = async (
           stdout: 'ignore',
         });
       } catch {
-        return await failValidation(ctx, io, prevDir, 'caddy');
+        return await failValidation(ctx, io, prevDir, added, 'caddy');
       }
     }
     if (has('dnsdist')) {
@@ -627,7 +702,7 @@ export const main = async (
           stdout: 'ignore',
         });
       } catch {
-        return await failValidation(ctx, io, prevDir, 'dnsdist');
+        return await failValidation(ctx, io, prevDir, added, 'dnsdist');
       }
     }
     if (has('unbound')) {
@@ -638,7 +713,7 @@ export const main = async (
           stdout: 'ignore',
         });
       } catch {
-        return await failValidation(ctx, io, prevDir, 'unbound');
+        return await failValidation(ctx, io, prevDir, added, 'unbound');
       }
     }
     if (has('ssh')) {
@@ -649,18 +724,9 @@ export const main = async (
           stdout: 'inherit', // sshd -t 2>/dev/null
         });
       } catch {
-        return await failValidation(ctx, io, prevDir, 'sshd');
+        return await failValidation(ctx, io, prevDir, added, 'sshd');
       }
     }
-
-    // 4d D4 — record the merged post-actions before running them: any
-    // stop (throw, return 1, kill) leaves the file for the next deploy.
-    // An empty file still marks links-step work.
-    atomicWrite(
-      pendingPath,
-      acts.length === 0 ? '' : `${acts.join('\n')}\n`,
-      0o644,
-    );
 
     // post-actions in sorted order.
     try {
@@ -694,7 +760,7 @@ export const main = async (
             stdout: 'ignore',
           });
           if (r.code !== 0) {
-            await restorePrev(ctx, prevDir);
+            await restorePrev(ctx, prevDir, added);
             await run([bin.ufw, 'reload'], {
               allowFail: true,
               runner: ctx.runner,
@@ -713,6 +779,10 @@ export const main = async (
             runner: ctx.runner,
             stdout: 'inherit',
           });
+        } else {
+          // a pending line outside the vocabulary (hand-made or from an
+          // older deploy) fails loudly — the pending file survives
+          throw new NxdError('invalid', `unknown post-action: ${x}`);
         }
       }
     } catch (err) {

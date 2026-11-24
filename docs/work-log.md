@@ -9,10 +9,13 @@
 - Deployed: yes — owner `deploy` on mini printed `deployed 6bcae45`; `file-check accept` baseline saved (309 entries); `check` all OK incl. DoH.
 - Status: **Done**.
 
-## [2026-11-23 22:39] [nxd] [main] 4e S1 deploy fixes
+## [2026-11-24 11:38] [nxd] [main] 4e S1 deploy fixes
 
 - Task: roadmap item 4e S1 — fix four silent-failure bugs in `server/deploy.ts` from the security scan (`.agents/reports/security-scan-findings.md`): unknown `after` fails loudly, `pending` written before the copy loop, rollback removes added files/dirs, `parseLinks` skips `#` comments.
-- Plan: `.agents/plans/4e-s1-deploy-fixes.md` — approved 2026-11-23, not started (plan review 1 round, no findings; complexity 5/10 — owner approved same-session implementation).
-- Decisions recorded in roadmap item 4e: Caddy log mask = yes, LAN IPv6 = no (comment instead), admin-audit USB mirror = keep (agent rec, owner to confirm), three notes accepted-not-fixed.
-- Status: in progress — implementation next.
-- [ ] implement the approved plan `.agents/plans/4e-s1-deploy-fixes.md` (owner test steps on `mini` after push, plan file §Test it yourself)
+- Plan: `.agents/plans/4e-s1-deploy-fixes.md` — approved 2026-11-23 (plan review 1 round, no findings; complexity 5/10 — owner approved same-session implementation).
+- Changes: `server/deploy.ts` — `after` validated against the post-action vocabulary right after `parseManifest` (`invalid post-action in server/manifest:` + the bad row, exit 1, in apply/status/dry-run alike); the merged action list is written to `pending` before the copy loop; `restorePrev`/`failValidation` take an `added` list and remove added files/dirs deepest-first; `parseLinks` skips `#` lines; the action dispatch's final `else` throws `NxdError('invalid', 'unknown post-action: …')`. `tests/server/deploy.test.ts` — six new failure-path cases. `docs/manual/02-reference.md` — Finnish deploy paragraph updated (KI-04 was already updated in `ab6e5c1`).
+- Local checks: `npm run check` pass (600 tests, +6 new).
+- Review: verify-changes, 1 round — no findings (`.agents/reports/verification-findings.md`). Gate marked.
+- Pushed: no. Deployed: no.
+- Status: in progress — commit next, then owner test steps on `mini` after push (plan file §Test it yourself).
+- [ ] commit and push, then owner test steps on `mini` (plan file §Test it yourself)

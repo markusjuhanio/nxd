@@ -24,6 +24,7 @@ import test, { afterEach } from 'node:test';
 import type { ServerContext } from '../../core/runtime/context.ts';
 import type { SpawnCall, SpawnHandler } from '../helpers.ts';
 
+import { NxdError } from '../../core/runtime/errors.ts';
 import { main } from '../../server/deploy.ts';
 import {
   bin,
@@ -624,6 +625,46 @@ void test('linter restore recreates parents for --delete-removed trees', async (
   assert.equal(readFileSync(dst, 'utf8'), 'OLD\n');
 });
 
+void test('rollback removes a file the copy added', async () => {
+  const f = fixture();
+  rmSync(join(f.srv, 'config.env'));
+  writeFileSync(join(f.srv, 'core', 'a.ts'), 'OLD\n');
+  f.sim.dryOut[`${f.srv}/core/`] = '>f.st...... a.ts\n';
+  writeFileSync(
+    join(f.repo, 'server', 'manifest'),
+    manifestText(f.srv, 'reload:caddy'),
+  );
+  f.handlers[bin.caddy] = () => ({ code: 1 });
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 1);
+  assert.ok(
+    r.out.includes('validation failed: caddy - restoring previous files\n'),
+  );
+  // 4e S1 — the added file is gone, the overwritten one restored
+  assert.equal(existsSync(join(f.srv, 'config.env')), false);
+  assert.equal(readFileSync(join(f.srv, 'core', 'a.ts'), 'utf8'), 'OLD\n');
+});
+
+void test('rollback removes entries a dir row added', async () => {
+  const f = fixture();
+  writeFileSync(join(f.repo, 'core', 'new.ts'), 'new\n');
+  mkdirSync(join(f.repo, 'core', 'sub'), { recursive: true });
+  writeFileSync(join(f.repo, 'core', 'sub', 'added.ts'), 's\n');
+  writeFileSync(join(f.srv, 'config.env'), 'OLD\n');
+  f.sim.dryOut[`${f.srv}/core/`] = '>f+++++++++ new.ts\n';
+  writeFileSync(
+    join(f.repo, 'server', 'manifest'),
+    manifestText(f.srv, 'reload:caddy'),
+  );
+  f.handlers[bin.caddy] = () => ({ code: 1 });
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 1);
+  // the file and the directory rsync added are gone after restore
+  assert.equal(existsSync(join(f.srv, 'core', 'new.ts')), false);
+  assert.equal(existsSync(join(f.srv, 'core', 'sub')), false);
+  assert.equal(readFileSync(join(f.srv, 'config.env'), 'utf8'), 'OLD\n');
+});
+
 // W23 — caddy adapt must see the same env the unit loads:
 // config.env + ovh.env merged, ovh values winning (caddyEnv)
 void test('linter caddy adapt gets config.env + ovh.env', async () => {
@@ -718,6 +759,33 @@ void test('invalid list line aborts deploy', async () => {
       'invalid list line in core/lists/custom/bad.txt:\n2:BAD LINE!!\n',
     ),
   );
+});
+
+void test('a manifest post-action outside the vocabulary fails before copying', async () => {
+  const f = fixture();
+  writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
+  writeFileSync(
+    join(f.repo, 'server', 'manifest'),
+    manifestText(f.srv, 'bogus'),
+  );
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 1);
+  // the bad row prints; status fails the same way (4e S1)
+  assert.ok(
+    r.out.includes(
+      `invalid post-action in server/manifest:\nserver/config.env|${f.srv}/config.env|root:root|644|bogus\n`,
+    ),
+  );
+  const rs = await runDeploy(f, ['status']);
+  assert.equal(rs.code, 1);
+  assert.ok(rs.out.includes('invalid post-action in server/manifest:'));
+  // the failure lands before the scan and any copy — no rsync, no
+  // install, no pending write
+  assert.equal(
+    f.calls.some((c) => c.argv[0] === bin.install || c.argv[0] === bin.rsync),
+    false,
+  );
+  assert.equal(existsSync(pendingPath(f)), false);
 });
 
 void test('apt-install action runs update then install', async () => {
@@ -923,6 +991,52 @@ void test('a stray pending directory still blocks the in-sync exit', async () =>
   );
 });
 
+void test('a mid-copy stop leaves the merged actions pending', async () => {
+  const f = fixture();
+  writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
+  writeFileSync(
+    join(f.repo, 'server', 'manifest'),
+    manifestText(f.srv, 'restart:cron'),
+  );
+  f.sim.dryOut[`${f.srv}/core/`] = '>f.st...... a.ts\n';
+  f.sim.rsyncFail = true;
+  const r1 = await runDeploy(f, ['apply']);
+  assert.equal(r1.code, 1);
+  assert.ok(
+    r1.out.includes(
+      'copy failed: core/, deploy stopped (not marked as deployed)\n',
+    ),
+  );
+  // 4e S1 — pending is written before the copy loop, so the queued
+  // actions survive a mid-copy stop
+  assert.equal(readFileSync(pendingPath(f), 'utf8'), 'restart:cron\n');
+  // the next deploy lists it, reruns it and deletes the file
+  f.sim.rsyncFail = false;
+  const r2 = await runDeploy(f, ['apply']);
+  assert.equal(r2.code, 0, r2.out);
+  assert.ok(
+    r2.out.includes(
+      'pending actions from the last failed deploy:\n  restart:cron\n  links\n',
+    ),
+  );
+  assert.equal(existsSync(pendingPath(f)), false);
+  assert.equal(readFileSync(lastPath(f), 'utf8'), 'abc1234\n');
+});
+
+void test('a pending line outside the vocabulary fails loudly', async () => {
+  const f = fixture();
+  mkdirSync(f.state, { recursive: true });
+  writeFileSync(pendingPath(f), 'bogus\n');
+  // the dispatch's final else throws — runMain prints it and exits 1;
+  // the pending file survives for the next run (4e S1)
+  await assert.rejects(runDeploy(f, ['apply']), (err: unknown) => {
+    assert.ok(err instanceof NxdError);
+    assert.equal(err.message, 'unknown post-action: bogus');
+    return true;
+  });
+  assert.equal(readFileSync(pendingPath(f), 'utf8'), 'bogus\n');
+});
+
 void test('links created, correct links kept, stale nxd symlinks removed', async () => {
   const f = fixture();
   const repoX = join(f.repo, 'commands', 'x.ts');
@@ -967,6 +1081,24 @@ void test('links created, correct links kept, stale nxd symlinks removed', async
   assert.equal(existsSync(join(f.sbinDir, 'old-link')), false);
   assert.equal(existsSync(join(f.binDir, 'regular')), true);
   assert.equal(readlinkSync(join(f.binDir, 'foreign')), '/etc/hostname');
+});
+
+void test('a # line in server/links creates no symlink', async () => {
+  const f = fixture();
+  writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
+  const linkPath = join(f.binDir, 'xcmd');
+  const linkTarget = join(f.repo, 'commands', 'x.ts');
+  writeFileSync(
+    join(f.repo, 'server', 'links'),
+    `# comment|${linkTarget}\n${linkPath}|${linkTarget}\n`,
+  );
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 0, r.out);
+  // comment lines are skipped like in server/manifest — no link, no
+  // stray file in the checkout (4e S1)
+  assert.equal(readlinkSync(linkPath), linkTarget);
+  assert.equal(existsSync(join(f.repo, '# comment')), false);
+  assert.ok(!r.out.includes('link: # comment\n'));
 });
 
 void test('apply re-execs the checked-out deploy.ts once', async () => {
