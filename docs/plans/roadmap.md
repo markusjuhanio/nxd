@@ -168,7 +168,7 @@ Owner decisions 2026-11-23:
 
 Tasks — each its own Planned task, in this order (each ships, tests and rolls back on its own):
 
-- **S1 deploy fixes** — `server/deploy.ts`: a manifest `after` value outside the vocabulary fails the deploy loudly, the pending file is written before the copy loop, rollback deletes files/dirs the deploy added, `parseLinks` skips `#` comments, an unknown action in `pending` throws instead of being skipped.
+- **S1 deploy fixes** — `server/deploy.ts`: a manifest `after` value outside the vocabulary fails the deploy loudly, the pending file is written before the copy loop, rollback deletes files/dirs the deploy added, `parseLinks` skips `#` comments, an unknown action in `pending` throws instead of being skipped. **done** 2026-11-24, commit `fix silent-failure bugs in deploy` (`e5ababd`), owner server tests passed.
 - **DoH per-client rate limit** (second pass) — `server/dnsdist/dnsdist.conf` `addDOHLocal` gains `trustForwardedForHeader=true`: the `ip` bucket then counts each real client IP (from Caddy's `X-Forwarded-For`) instead of every DoH user sharing one `127.0.0.1` bucket; KI-03 §2 Tier-3 updated. **done** 2026-11-23, commit `rate-limit doh clients by real ip` (`6bcae45`), owner server tests passed.
 - **`pipe()` early-exit hang** (second pass) — `core/runtime/exec.ts` `pipe()` stops the previous stage when a later stage exits or its stdin fails (SIGPIPE semantics); new test; `backup`'s `tar|age` pipe gets a `timeoutMs`.
 - **`server/links` validation** (second pass) — `server/deploy.ts` `parseLinks` accepts only `^/usr/local/s?bin/[^/]+$` link names and `/opt/nxd/` targets, and the confirm list shows link changes before the `(y/n)` prompt.
