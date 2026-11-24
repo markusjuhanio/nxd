@@ -2,7 +2,7 @@
 // (ts-core migration → core/pure). Pure: no node: imports.
 // Expected outputs are pinned by tests/core/pure/format.test.ts.
 
-import { dohUrl } from './doh.ts';
+import { dohUrl, MOBILECONFIG_FILE } from './doh.ts';
 
 // sed thousands separators:
 //   sed -e :a -e 's/\(.*[0-9]\)\([0-9]\{3\}\)/\1,\2/;ta'
@@ -199,7 +199,7 @@ export const addedProfileLines = (p: {
     `DoT test: ${p.dotResult === '' ? 'FAIL' : p.dotResult}`,
     `DoH:     ${dohUrl(p.sniHost)}`,
     `DoT:     ${p.sniHost}`,
-    `profile: https://${p.domain}/${p.dlPath}/nxd_doh.mobileconfig`,
+    `profile: https://${p.domain}/${p.dlPath}/${MOBILECONFIG_FILE}`,
   ];
 };
 

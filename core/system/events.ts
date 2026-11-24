@@ -20,6 +20,14 @@ import { caddyEntry } from './caddy.ts';
 
 const ESC = '\u001b';
 
+// Control bytes (incl. ESC) smuggled inside a log-derived field die at
+// extraction — the emit templates' own color escapes are added after.
+// Written as a negated class (printable ASCII and the non-ASCII range
+// stay allowed) to keep no-control-regex quiet.
+const stripCtl = (s: string): string => {
+  return s.replace(/[^\x20-\x7e\u0080-\uffff]/g, '');
+};
+
 // Per-stream line serialization: awk's `tag ip | getline` blocks the whole
 // pipeline, so a slow PTR lookup must not let later lines print first.
 const serialized = (
@@ -33,7 +41,7 @@ const serialized = (
 
 // journalctl -o short: "Nov 16 12:34:56 host daemon: …" — $3 is the time.
 const syslogTime = (line: string): string => {
-  return line.trim().split(/\s+/)[2] ?? '';
+  return stripCtl(line.trim().split(/\s+/)[2] ?? '');
 };
 
 // strftime %H:%M:%S of epoch milliseconds (local time like date).
@@ -100,10 +108,10 @@ export const liveEvents = async (
       onLine: serialized(async (line) => {
         const e = caddyEntry(line);
         const ts = e.ts ?? 0;
-        const ip = e.remoteIp ?? '';
+        const ip = stripCtl(e.remoteIp ?? '');
         const code = e.status === null ? '' : String(e.status);
-        const meth = e.method ?? '';
-        let uri = e.uri ?? '';
+        const meth = stripCtl(e.method ?? '');
+        let uri = stripCtl(e.uri ?? '');
         uri = uri.replace(/\/p-[A-Za-z0-9_-]+/g, '/p-***');
         if (uri.length > 28) {
           uri = `${uri.slice(0, 27)}~`;
@@ -113,7 +121,7 @@ export const liveEvents = async (
           : Number(code) === 0
             ? `${ESC}[2m`
             : `${ESC}[32m`;
-        const tg = await tagger.tag(ip);
+        const tg = stripCtl(await tagger.tag(ip)); // PTR-derived — remote-controlled text
         emit(
           `${hms(ts * 1000)}  ${col}WEB   ${code} ${meth} ${uri} · ${ip} · ${tg}${ESC}[0m`,
         );
@@ -138,13 +146,13 @@ export const liveEvents = async (
     let syn = false;
     for (const f of line.split(/\s+/)) {
       if (f.startsWith('SRC=')) {
-        src = f.slice(4);
+        src = stripCtl(f.slice(4));
       }
       if (f.startsWith('DPT=')) {
-        dpt = f.slice(4);
+        dpt = stripCtl(f.slice(4));
       }
       if (f.startsWith('PROTO=')) {
-        pr = f.slice(6);
+        pr = stripCtl(f.slice(6));
       }
       if (f === 'SYN') {
         syn = true;
@@ -154,7 +162,7 @@ export const liveEvents = async (
     if ((dp === 80 || dp === 443 || dp === 853) && !syn) {
       return;
     }
-    const t = /^[0-9.]+$/.test(src) ? await tagger.tag(src) : '-';
+    const t = /^[0-9.]+$/.test(src) ? stripCtl(await tagger.tag(src)) : '-';
     emit(
       `${syslogTime(line)}  ${ESC}[31mFW    ${src} -> ${dpt === '' ? '-' : `:${dpt}`} ${pr} · ${t}${ESC}[0m`,
     );
@@ -168,7 +176,7 @@ export const liveEvents = async (
       let src = '';
       for (const f of line.split(/\s+/)) {
         if (f.startsWith('SRC=')) {
-          src = f.slice(4);
+          src = stripCtl(f.slice(4));
         }
       }
       dotLast = src;
@@ -176,7 +184,7 @@ export const liveEvents = async (
     }
     const ip = dotLast === '' ? 'local' : dotLast;
     dotLast = '';
-    const t = /^[0-9.]+$/.test(ip) ? await tagger.tag(ip) : '-';
+    const t = /^[0-9.]+$/.test(ip) ? stripCtl(await tagger.tag(ip)) : '-';
     emit(`${syslogTime(line)}  ${ESC}[36mDoT   conn · ${ip} · ${t}${ESC}[0m`);
   });
   const outLine = (line: string) => {
@@ -194,10 +202,10 @@ export const liveEvents = async (
     let p = '';
     for (const f of line.split(/\s+/)) {
       if (f.startsWith('DST=')) {
-        d = f.slice(4);
+        d = stripCtl(f.slice(4));
       }
       if (f.startsWith('DPT=')) {
-        p = f.slice(4);
+        p = stripCtl(f.slice(4));
       }
     }
     emit(
@@ -236,7 +244,7 @@ export const liveEvents = async (
         ...opts,
         onLine: serialized(async (line) => {
           if (/sudo/.test(line)) {
-            const u = line.trim().split(/\s+/)[5] ?? '';
+            const u = stripCtl(line.trim().split(/\s+/)[5] ?? '');
             if (/incorrect password attempt/.test(line)) {
               emit(
                 `${syslogTime(line)}  ${ESC}[31mSUDO  wrong password · ${u}${ESC}[0m`,
@@ -247,7 +255,7 @@ export const liveEvents = async (
             if (cm === null) {
               return;
             }
-            let c = cm[0].slice(8);
+            let c = stripCtl(cm[0].slice(8));
             if (/live\.(sh|ts)/.test(c)) {
               return;
             }
@@ -289,7 +297,9 @@ export const liveEvents = async (
           } else {
             return;
           }
-          const t = /^[0-9.]+$/.test(ip) ? await tagger.tag(ip) : '-';
+          u = stripCtl(u);
+          ip = stripCtl(ip);
+          const t = /^[0-9.]+$/.test(ip) ? stripCtl(await tagger.tag(ip)) : '-';
           emit(
             `${syslogTime(line)}  ${col}SSH   ${lab} · ${u} · ${ip} · ${t}${ESC}[0m`,
           );
@@ -304,9 +314,9 @@ export const liveEvents = async (
       ...opts,
       onLine: (line) => {
         // substr($1,12,8) and $0 after the first space
-        const t = (line.trim().split(/\s+/)[0] ?? '').slice(11, 19);
+        const t = stripCtl((line.trim().split(/\s+/)[0] ?? '').slice(11, 19));
         const sp = line.indexOf(' ');
-        let r = sp < 0 ? line : line.slice(sp + 1);
+        let r = stripCtl(sp < 0 ? line : line.slice(sp + 1));
         if (r.length > 36) {
           r = `${r.slice(0, 35)}~`;
         }
@@ -335,7 +345,9 @@ export const liveEvents = async (
       }
       const d = Number(v) - (lp.get(k) ?? 0);
       if (d > 0) {
-        emit(`${nowHms()}  ${ESC}[35mLIMIT +${d} refused · ${k}${ESC}[0m`);
+        emit(
+          `${nowHms()}  ${ESC}[35mLIMIT +${d} refused · ${stripCtl(k)}${ESC}[0m`,
+        );
       }
       lp.set(k, Number(v));
     }
@@ -393,11 +405,13 @@ export const liveEvents = async (
         const [k, t] = f;
         if (t !== '0' && (hs.get(k) ?? '0') !== t) {
           // awk '$1==k{print $2}' prints EVERY match; cut -d/ -f1 per line
-          const vip = (await wgShow('allowed-ips'))
-            .split('\n')
-            .filter((l) => l.trim().split(/\s+/)[0] === k)
-            .map((l) => (l.trim().split(/\s+/)[1] ?? '').split('/')[0])
-            .join('\n');
+          const vip = stripCtl(
+            (await wgShow('allowed-ips'))
+              .split('\n')
+              .filter((l) => l.trim().split(/\s+/)[0] === k)
+              .map((l) => (l.trim().split(/\s+/)[1] ?? '').split('/')[0])
+              .join('\n'),
+          );
           emit(`${nowHms()}  ${ESC}[36mVPN   ${vip} handshake${ESC}[0m`);
         }
         hs.set(k, t);

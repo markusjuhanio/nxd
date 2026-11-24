@@ -13,7 +13,9 @@ export const wireName = (name: string): Buffer => {
   const labels = lower.split('.');
   let len = 1;
   for (const l of labels) {
-    if (l.length === 0 || l.length > 63) {
+    // a non-ASCII label would write multi-byte utf8 under a length
+    // byte that counts chars — reject instead of corrupting the key
+    if (l.length === 0 || l.length > 63 || Buffer.byteLength(l) !== l.length) {
       throw new NxdError('invalid', `bad wire name: ${name}`);
     }
     len += l.length + 1;

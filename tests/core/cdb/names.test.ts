@@ -26,6 +26,9 @@ void test('wireName rejects empty and over-63-byte labels', () => {
   assert.throws(() => wireName('.a'), /bad wire name/);
   assert.throws(() => wireName('a.'), /bad wire name/);
   assert.throws(() => wireName(`${'x'.repeat(64)}.com`), /bad wire name/);
+  // a non-ASCII label would write multi-byte utf8 under a char-count
+  // length byte — reject instead of corrupting the key
+  assert.throws(() => wireName('nä.fi'), /bad wire name/);
 });
 
 void test('unwireName throws on truncated names', () => {

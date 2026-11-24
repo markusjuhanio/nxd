@@ -1,8 +1,8 @@
 // Tests for core/checks/domain.ts — getWhy's typed data + NxdError kinds
 // on the cdb bundle fixtures (output rows live in
 // tests/commands/checks/why.test.ts). No Pi-hole handlers: the bundle
-// decision comes from seeded current/*.cdb, the answer from the dig
-// fake.
+// decision comes from seeded current/*.cdb, the live answer from the
+// ctx.dotQuery fake (the in-process DoT probe since S3).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -14,11 +14,8 @@ import { categoryMask } from '../../../core/cdb/records.ts';
 import { getWhy } from '../../../core/checks/domain.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import {
-  bin,
   blkEntry,
-  digHandler,
   fixtureCtx,
-  makeRunner,
   ownRows,
   seedBundle,
   seedSafesearchRows,
@@ -40,16 +37,16 @@ const ownRow = (
   ...over,
 });
 
-const digOnly = (ctx: ServerContext, answers: Record<string, string>) => {
-  ctx.runner = makeRunner({
-    [bin.dig]: digHandler(answers),
-  }).runner;
+// the DoT answers keyed by query name; a missing key resolves [] like
+// an empty/failed probe (live reads '').
+const dotOnly = (ctx: ServerContext, answers: Record<string, string[]>) => {
+  ctx.dotQuery = ({ name }) => Promise.resolve(answers[name] ?? []);
 };
 
 void test('getWhy typed rows — blocklist decision', async () => {
   const { ctx } = fixtureCtx();
   seedBundle(ctx, { blocklist: [blkEntry('doubleclick.net', ADS)] });
-  digOnly(ctx, { 'doubleclick.net A': '0.0.0.0\n' });
+  dotOnly(ctx, { 'doubleclick.net': ['0.0.0.0'] });
   const d = await getWhy(ctx, {
     domain: 'DoubleClick.NET.',
     profile: 'default',
@@ -70,7 +67,7 @@ void test('getWhy — own deny beats the blocklist', async () => {
   const { ctx } = fixtureCtx();
   ownRows(ctx, [ownRow('profile', 'a1x_liisa/default')]);
   seedBundle(ctx, { blocklist: [blkEntry('doubleclick.net', ADS)] });
-  digOnly(ctx, { 'doubleclick.net A': '0.0.0.0\n' });
+  dotOnly(ctx, { 'doubleclick.net': ['0.0.0.0'] });
   const d = await getWhy(ctx, {
     domain: 'doubleclick.net',
     profile: 'default',
@@ -96,7 +93,7 @@ void test('getWhy — own allow beats deny and blocklist', async () => {
     }),
   ]);
   seedBundle(ctx, { blocklist: [blkEntry('allow.example.com', ADS)] });
-  digOnly(ctx, { 'allow.example.com A': '192.0.2.1\n' });
+  dotOnly(ctx, { 'allow.example.com': ['192.0.2.1'] });
   const d = await getWhy(ctx, {
     domain: 'allow.example.com',
     profile: 'default',
@@ -111,7 +108,7 @@ void test('getWhy — own allow beats deny and blocklist', async () => {
 void test('getWhy — allowed name', async () => {
   const { ctx } = fixtureCtx();
   seedBundle(ctx);
-  digOnly(ctx, { 'example.com A': '192.0.2.1\n' });
+  dotOnly(ctx, { 'example.com': ['192.0.2.1'] });
   const d = await getWhy(ctx, {
     domain: 'example.com',
     profile: 'default',
@@ -129,7 +126,7 @@ void test('getWhy — kids SafeSearch answer', async () => {
     { ips: '146.75.32.157', target: 'forcesafesearch.google.com' },
   ]);
   seedBundle(ctx);
-  digOnly(ctx, { 'www.google.com A': '146.75.32.157\n' });
+  dotOnly(ctx, { 'www.google.com': ['146.75.32.157'] });
   const d = await getWhy(ctx, {
     domain: 'www.google.com',
     profile: 'kids',
@@ -142,7 +139,7 @@ void test('getWhy — kids SafeSearch answer', async () => {
 void test('getWhy — no answer', async () => {
   const { ctx } = fixtureCtx();
   seedBundle(ctx);
-  digOnly(ctx, { 'example.com A': '' });
+  dotOnly(ctx, {});
   const d = await getWhy(ctx, {
     domain: 'example.com',
     profile: 'default',
@@ -154,7 +151,7 @@ void test('getWhy — no answer', async () => {
 
 void test('getWhy — missing bundle file is loud', async () => {
   const { ctx } = fixtureCtx();
-  digOnly(ctx, {});
+  dotOnly(ctx, {});
   await assert.rejects(
     getWhy(ctx, { domain: 'x.com', profile: 'default', user: 'liisa' }),
     (e: unknown) => {
@@ -169,7 +166,7 @@ void test('getWhy — missing bundle file is loud', async () => {
 void test('getWhy — profile missing from users.cdb is loud', async () => {
   const { ctx } = fixtureCtx();
   seedBundle(ctx, { users: [] });
-  digOnly(ctx, {});
+  dotOnly(ctx, {});
   await assert.rejects(
     getWhy(ctx, { domain: 'x.com', profile: 'default', user: 'liisa' }),
     (e: unknown) => {
@@ -183,7 +180,7 @@ void test('getWhy — profile missing from users.cdb is loud', async () => {
 
 void test('getWhy error kinds', async () => {
   const { ctx } = fixtureCtx();
-  digOnly(ctx, {});
+  dotOnly(ctx, {});
   await assert.rejects(
     getWhy(ctx, { domain: 'x.com', profile: 'BAD!', user: 'liisa' }),
     (e: unknown) => {

@@ -10,10 +10,9 @@ import type { ServerContext } from '../runtime/context.ts';
 import { currentCdb } from '../cdb/bundle.ts';
 import { domainDecision, userRecordFor } from '../cdb/decide.ts';
 import { maskCategories } from '../cdb/records.ts';
+import { dotQuery } from '../dnsdist/dot.ts';
 import { ownDomainShown, validDomain, validName } from '../pure/validate.ts';
-import { bin } from '../runtime/bin.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { run } from '../runtime/exec.ts';
 import { listSafesearchRows, readStore } from '../store/db.ts';
 import { resolveStoreUser, storeProfileRow } from '../users/users.ts';
 
@@ -84,29 +83,19 @@ export const getWhy = async (
   const ownDeny = pick(decision.ownDeny.map(shown));
 
   // the live DoT answer with the profile's sni (counts as one
-  // query in the profile's stats)
+  // query in the profile's stats) — in-process since 4e S3 so the sni
+  // never sits in a child's argv; dig's `+time=3 +tries=1` ≈ one 3 s
+  // window. tail -n1 took dig's last answer line; the last A record is
+  // the same pick (a CNAME tail now reads as the resolved IP or '').
   const sni = row.sni;
   let live: string;
   try {
-    const r = await run(
-      [
-        bin.dig,
-        '+tls',
-        `+tls-hostname=${sni}`,
-        '@127.0.0.1',
-        '-p',
-        '853',
-        '+short',
-        '+time=3',
-        '+tries=1',
-        dom,
-        'A',
-      ],
-      { allowFail: true, runner: ctx.runner, stderr: 'ignore' },
-    );
-    // tail -n1 then $( ): drop one trailing newline, take the last line
-    const s = r.stdout.endsWith('\n') ? r.stdout.slice(0, -1) : r.stdout;
-    live = s.split('\n').at(-1) ?? '';
+    const answers = await (ctx.dotQuery ?? dotQuery)({
+      name: dom,
+      servername: sni,
+      timeoutMs: 3000,
+    });
+    live = answers.at(-1) ?? '';
   } catch {
     live = '';
   }

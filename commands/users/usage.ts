@@ -35,8 +35,9 @@ const sortRows = (rows: SortRow[]): SortRow[] => {
 export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   const raw = args[0] || '1'; // ${1:-1}: unset or empty → 1
   const days = /^[0-9]+$/.test(raw) ? Number(raw) : null;
-  if (days === null || days < 1) {
-    throw new NxdError('invalid', 'days must be a number, at least 1');
+  // 3660 stays generous — _all rows outlive the 90-day row trim
+  if (days === null || days < 1 || days > 3660) {
+    throw new NxdError('invalid', 'days must be a number, 1-3660');
   }
   const d = getUsage(ctx, days);
   // window label + "(no data)" / "(data from …)"

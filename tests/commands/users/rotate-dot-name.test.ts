@@ -41,7 +41,7 @@ void test('rotate-dot-name swaps sni and re-renders the profile', async () => {
     );
     assert.equal(
       getProfileRow(db, 'a1x_liisa', 'default')?.sni,
-      'old1.example.com',
+      '1111111111111111.example.com',
     );
   } finally {
     db.close();

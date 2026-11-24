@@ -662,14 +662,18 @@ export const countOwnDomainRows = (
   return num((r as Record<string, unknown> | undefined)?.n);
 };
 
+// Returns the inserted row count (0 = the row was already there).
 export const insertOwnDomainRow = (
   db: DatabaseSync,
   row: OwnDomainRow,
-): void => {
-  db.prepare(
-    'INSERT OR IGNORE INTO own_domains (level, target, name, kind, action, comment) ' +
-      'VALUES (?, ?, ?, ?, ?, ?)',
-  ).run(row.level, row.target, row.name, row.kind, row.action, row.comment);
+): number => {
+  const r = db
+    .prepare(
+      'INSERT OR IGNORE INTO own_domains (level, target, name, kind, action, comment) ' +
+        'VALUES (?, ?, ?, ?, ?, ?)',
+    )
+    .run(row.level, row.target, row.name, row.kind, row.action, row.comment);
+  return Number(r.changes);
 };
 
 // level+target drops every row of one own target (ownStoreDrop's sweep);

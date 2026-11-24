@@ -3,12 +3,12 @@
 // plus "_all"). stats_drop (the writer side) lands with its first caller
 // (del-profile/set-stats). S3 adds the file-name matchers, the all-time
 // _all sum and the 90-day trim (trim-stats).
-import { readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { readdirSync, unlinkSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';
 
 import { awkNum, cmpStr, daysAgoYmd, localYmd } from '../pure/format.ts';
-import { isReadableFile, readIfExists } from '../runtime/fsx.ts';
+import { atomicWrite, isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
 export interface StatDayFile {
   day: number; // days before today (0 = today)
@@ -162,8 +162,9 @@ export const trimStats = (ctx: ServerContext, nowMs: number): void => {
     }
     const kept = lines.filter((l) => l.startsWith('_all '));
     // grep '^_all ' > tmp; cat tmp > f — kept lines each with a newline,
-    // empty result leaves an empty file (grep's || true).
-    writeFileSync(path, kept.length === 0 ? '' : `${kept.join('\n')}\n`);
+    // empty result leaves an empty file (grep's || true). Atomic: a
+    // crash mid-write never leaves a truncated day file.
+    atomicWrite(path, kept.length === 0 ? '' : `${kept.join('\n')}\n`, 0o644);
   }
   // /var/lib/nxd-threats/<date>.log: the queried names expire with the
   // same 90-day window — whole files, nothing kept inside them.
@@ -226,7 +227,7 @@ export const statsDrop = (
       continue; // grep -qE: no matching row → file untouched
     }
     const kept = lines.filter((l) => !re.test(l));
-    writeFileSync(path, kept.length === 0 ? '' : `${kept.join('\n')}\n`);
+    atomicWrite(path, kept.length === 0 ? '' : `${kept.join('\n')}\n`, 0o644);
   }
 };
 

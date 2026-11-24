@@ -31,6 +31,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { PassThrough, Readable } from 'node:stream';
 
 import type { CdbEntry } from '../core/cdb/write.ts';
+import type { DotQuery } from '../core/dnsdist/dot.ts';
 import type { Io } from '../core/runtime/cli.ts';
 import type { ServerContext } from '../core/runtime/context.ts';
 import type { Runner, SpawnedChild } from '../core/runtime/exec.ts';
@@ -629,33 +630,33 @@ export const FIXTURE = {
   profiles: [
     {
       acct: 'a1x',
-      dl: 'd1',
+      dl: 'p-aaaaaaaaaaaaaaaa',
       profile: 'default',
-      sni: 's1.example.com',
+      sni: 'aaaaaaaaaaaaaaaa.example.com',
       statsOff: false,
       user: 'a1x_liisa',
     },
     {
       acct: 'a1x',
-      dl: 'd2',
+      dl: 'p-bbbbbbbbbbbbbbbb',
       profile: 'kids',
-      sni: 's2.example.com',
+      sni: 'bbbbbbbbbbbbbbbb.example.com',
       statsOff: false,
       user: 'a1x_liisa',
     },
     {
       acct: 'a1x',
-      dl: 'd3',
+      dl: 'p-cccccccccccccccc',
       profile: 'default',
-      sni: 's3.example.com',
+      sni: 'cccccccccccccccc.example.com',
       statsOff: true,
       user: 'a1x_matti',
     },
     {
       acct: 'b2y',
-      dl: 'd4',
+      dl: 'p-dddddddddddddddd',
       profile: 'default',
-      sni: 's4.example.com',
+      sni: 'dddddddddddddddd.example.com',
       statsOff: false,
       user: 'b2y_anna',
     },
@@ -667,6 +668,13 @@ export const FIXTURE = {
 // a missing key answers '' like an empty lookup.
 export const digHandler = (answers: Record<string, string>): SpawnHandler => {
   return (argv) => ({ stdout: answers[`${argv.at(-2)} ${argv.at(-1)}`] ?? '' });
+};
+
+// ctx.dotQuery fake (the in-process DoT probe, S3): resolves `ips` —
+// add-profile's dot line reads [0], why's live answer reads the last
+// A record. A rejecting fake reads as '' like a probe failure.
+export const dotIps = (ips: string[]): DotQuery => {
+  return () => Promise.resolve(ips);
 };
 
 // A full-pass restore-test fixture: files.tgz + a zip in the outer root,
@@ -924,7 +932,7 @@ export const LIFE_PROFILES: ProfileRow[] = [
     acct: 'a1x',
     dl: 'p-1111111111111111',
     profile: 'default',
-    sni: 'old1.example.com',
+    sni: '1111111111111111.example.com',
     statsOff: false,
     user: 'a1x_liisa',
   },
@@ -932,7 +940,7 @@ export const LIFE_PROFILES: ProfileRow[] = [
     acct: 'a1x',
     dl: 'p-2222222222222222',
     profile: 'kids',
-    sni: 'old2.example.com',
+    sni: '2222222222222222.example.com',
     statsOff: false,
     user: 'a1x_liisa',
   },
@@ -940,7 +948,7 @@ export const LIFE_PROFILES: ProfileRow[] = [
     acct: 'a1x',
     dl: 'p-3333333333333333',
     profile: 'default',
-    sni: 'old3.example.com',
+    sni: '3333333333333333.example.com',
     statsOff: true,
     user: 'a1x_matti',
   },
@@ -953,14 +961,13 @@ export const opensslSeq = (): SpawnHandler => {
   return () => ({});
 };
 
-// Lifecycle runner: real cp, install ok, openssl silent, dig canned
-// answer (the Pi-hole fakes are gone since C2-1 — own-domain rows are
-// store rows the tests assert directly). Returns the recorded spawn
-// calls.
-export const lifeRunner = (opts: { digOut?: string } = {}) => {
+// Lifecycle runner: real cp, install ok, openssl silent (the Pi-hole
+// fakes are gone since C2-1 — own-domain rows are store rows the tests
+// assert directly; the DoT probe is the ctx.dotQuery hook since S3).
+// Returns the recorded spawn calls.
+export const lifeRunner = () => {
   const { calls, runner } = makeRunner({
     [bin.cp]: cpHandler,
-    [bin.dig]: () => ({ stdout: opts.digOut ?? '192.0.2.1\n' }),
     [bin.install]: installHandler,
     [bin.openssl]: opensslSeq(),
   });
@@ -973,17 +980,17 @@ export const lifeRunner = (opts: { digOut?: string } = {}) => {
 export const PUB_PROFILES: ProfileRow[] = [
   {
     acct: 'pub',
-    dl: 'd1',
+    dl: 'p-eeeeeeeeeeeeeeee',
     profile: 'default',
-    sni: 's1.example.com',
+    sni: 'eeeeeeeeeeeeeeee.example.com',
     statsOff: false,
     user: 'nxd_public',
   },
   {
     acct: 'pub',
-    dl: 'd2',
+    dl: 'p-ffffffffffffffff',
     profile: 'kids',
-    sni: 's2.example.com',
+    sni: 'ffffffffffffffff.example.com',
     statsOff: false,
     user: 'nxd_public',
   },

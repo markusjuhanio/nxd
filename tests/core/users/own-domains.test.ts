@@ -192,7 +192,7 @@ void test('addOwnDomain writes the row and audits', async () => {
     prof: 'kids',
     usr: 'a1x_liisa',
   });
-  await addOwnDomain(ctx, t, 'deny', DOM);
+  assert.equal(await addOwnDomain(ctx, t, 'deny', DOM), true);
   assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
     {
       action: 'deny',
@@ -232,8 +232,9 @@ void test('addOwnDomain writes the row and audits', async () => {
       target: 'a1x_liisa/kids',
     },
   ]);
-  // a re-add collapses on the UNIQUE key — still one row per action
-  await addOwnDomain(ctx, t, 'deny', DOM);
+  // a re-add collapses on the UNIQUE key — still one row per action;
+  // false = already present (the commands print 'already present')
+  assert.equal(await addOwnDomain(ctx, t, 'deny', DOM), false);
   assert.equal(readStore(ctx.dataDb, listOwnDomainRows)?.length, 2);
 });
 

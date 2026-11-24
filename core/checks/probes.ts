@@ -18,7 +18,7 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { CaddyEntry } from '../system/caddy.ts';
 
 import { dohHttpStatus } from '../dnsdist/doh.ts';
-import { DOH_PATH } from '../pure/doh.ts';
+import { DOH_PATH, MOBILECONFIG_FILE } from '../pure/doh.ts';
 import { awkNum, cmpStr } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
@@ -262,7 +262,7 @@ export const profileAgeDays = (
   let oldest = Number.POSITIVE_INFINITY;
   for (const name of names.sort(cmpStr)) {
     // stat prints an error for a missing target but still outputs the rest
-    const mt = mtimeSec(join(ctx.profileRoot, name, 'nxd_doh.mobileconfig'));
+    const mt = mtimeSec(join(ctx.profileRoot, name, MOBILECONFIG_FILE));
     if (mt > 0) {
       oldest = Math.min(oldest, mt);
     }

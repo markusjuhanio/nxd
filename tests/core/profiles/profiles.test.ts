@@ -14,10 +14,10 @@ void test('getProfile returns the install fields', () => {
   const d = getProfile(ctx, 'liisa', 'kids');
   assert.deepEqual(d, {
     account: 'a1x',
-    dlPath: 'd2',
-    dohUrl: 'https://s2.example.com/dns-query',
+    dlPath: 'p-bbbbbbbbbbbbbbbb',
+    dohUrl: 'https://bbbbbbbbbbbbbbbb.example.com/dns-query',
     domain: 'example.com',
-    dotName: 's2.example.com',
+    dotName: 'bbbbbbbbbbbbbbbb.example.com',
     profile: 'kids',
     user: 'a1x_liisa',
   });

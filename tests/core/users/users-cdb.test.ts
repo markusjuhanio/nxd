@@ -82,7 +82,7 @@ void test('each profile lands under its SNI and the u/ alias', () => {
   const { ctx } = fixtureCtx();
   const got = collect(ctx);
   assert.equal(got.size, 8); // 4 profiles × sni + u/ keys
-  const p1 = must(got.get('s1.example.com'));
+  const p1 = must(got.get('aaaaaaaaaaaaaaaa.example.com'));
   assert.equal(p1.user, 'a1x_liisa');
   assert.equal(p1.profile, 'default');
   assert.equal(p1.acct, 'a1x');
@@ -102,9 +102,9 @@ void test('the sni key is lowercased', () => {
       profiles: [
         {
           acct: 'a1x',
-          dl: 'd1',
+          dl: 'p-aaaaaaaaaaaaaaaa',
           profile: 'default',
-          sni: 'S1.Example.COM',
+          sni: 'AAAAAAAAAAAAAAAA.Example.COM',
           statsOff: false,
           user: 'a1x_liisa',
         },
@@ -112,27 +112,27 @@ void test('the sni key is lowercased', () => {
     },
   });
   const got = collect(ctx);
-  assert.equal(got.has('s1.example.com'), true);
-  assert.equal(got.has('S1.Example.COM'), false);
+  assert.equal(got.has('aaaaaaaaaaaaaaaa.example.com'), true);
+  assert.equal(got.has('AAAAAAAAAAAAAAAA.Example.COM'), false);
 });
 
 void test('record fields: categories, limits, debug, stats', () => {
   const { ctx } = fixtureCtx();
   const got = collect(ctx);
-  const liisa = must(got.get('s1.example.com'));
+  const liisa = must(got.get('aaaaaaaaaaaaaaaa.example.com'));
   assert.equal(liisa.profile, 'default');
   assert.deepEqual(maskCategories(liisa.categories).sort(), ['ads', 'threat']);
   assert.equal(liisa.userLimit, 100); // a1x_liisa = 100
   assert.equal(liisa.accountLimit, 500); // @a1x = 500
   assert.equal(liisa.debugUntil, 1893456000); // debug.lua row
   assert.equal(liisa.statsOff, false);
-  const kids = must(got.get('s2.example.com'));
+  const kids = must(got.get('bbbbbbbbbbbbbbbb.example.com'));
   assert.equal(kids.profile, 'kids');
   assert.equal(kids.categories, 0xff); // kids blocks all 8 categories
-  const matti = must(got.get('s3.example.com'));
+  const matti = must(got.get('cccccccccccccccc.example.com'));
   assert.equal(matti.statsOff, true); // the stats=false row
   assert.equal(matti.userLimit, 0); // no a1x_matti limit row
-  const anna = must(got.get('s4.example.com'));
+  const anna = must(got.get('dddddddddddddddd.example.com'));
   assert.equal(anna.accountLimit, 0); // no @b2y limit row
 });
 
@@ -151,13 +151,13 @@ void test('user denies hit every profile; profile rows hit their own', () => {
       ownRow('profile', 'a1x_liisa/kids', { name: 'kids.example.com' }),
     ],
     () => {
-      const kids = rulesOf(ctx, 's2.example.com');
+      const kids = rulesOf(ctx, 'bbbbbbbbbbbbbbbb.example.com');
       assert.deepEqual(kids, [
         { action: 'allow', below: false, name: 'kids.example.com' },
         { action: 'deny', below: false, name: 'svc.example.com' },
       ]);
       // the profile-scoped rule does not leak into liisa's default
-      assert.deepEqual(rulesOf(ctx, 's1.example.com'), [
+      assert.deepEqual(rulesOf(ctx, 'aaaaaaaaaaaaaaaa.example.com'), [
         { action: 'deny', below: false, name: 'svc.example.com' },
       ]);
     },
@@ -178,20 +178,20 @@ void test('parent-level allows reach only default/ads; denies all', () => {
     ],
     () => {
       // liisa/default (profile a1x, default): both rules
-      assert.deepEqual(rulesOf(ctx, 's1.example.com'), [
+      assert.deepEqual(rulesOf(ctx, 'aaaaaaaaaaaaaaaa.example.com'), [
         { action: 'allow', below: false, name: 'allowed.example.com' },
         { action: 'deny', below: false, name: 'denied.example.com' },
       ]);
       // liisa/kids: deny inherited, allow is not
-      assert.deepEqual(rulesOf(ctx, 's2.example.com'), [
+      assert.deepEqual(rulesOf(ctx, 'bbbbbbbbbbbbbbbb.example.com'), [
         { action: 'deny', below: false, name: 'denied.example.com' },
       ]);
       // anna belongs to b2y: the account allow reaches her default
-      assert.deepEqual(rulesOf(ctx, 's4.example.com'), [
+      assert.deepEqual(rulesOf(ctx, 'dddddddddddddddd.example.com'), [
         { action: 'allow', below: false, name: 'acct.example.com' },
       ]);
       // matti sees neither a1x_liisa's nor b2y's rows
-      assert.deepEqual(rulesOf(ctx, 's3.example.com'), []);
+      assert.deepEqual(rulesOf(ctx, 'cccccccccccccccc.example.com'), []);
     },
   );
 });
@@ -219,7 +219,7 @@ void test('regex kind maps to below; allow beats deny on name+kind', () => {
       // kind — a separate rule, not a merge
     ],
     () => {
-      assert.deepEqual(rulesOf(ctx, 's1.example.com'), [
+      assert.deepEqual(rulesOf(ctx, 'aaaaaaaaaaaaaaaa.example.com'), [
         { action: 'allow', below: true, name: 'both.example.com' },
         { action: 'allow', below: false, name: 'wild.example.com' },
         { action: 'deny', below: true, name: 'wild.example.com' },
@@ -235,10 +235,10 @@ void test('globalAllow lands in every profile, kids included', () => {
   ];
   const got = collect(ctx, globalAllow);
   for (const key of [
-    's1.example.com',
-    's2.example.com', // kids — account/user allows never reach it
-    's3.example.com',
-    's4.example.com',
+    'aaaaaaaaaaaaaaaa.example.com',
+    'bbbbbbbbbbbbbbbb.example.com', // kids — account/user allows never reach it
+    'cccccccccccccccc.example.com',
+    'dddddddddddddddd.example.com',
   ]) {
     assert.deepEqual(must(got.get(key)).ownRules, [
       { action: 'allow', below: true, name: 'nxd.fi' },
@@ -261,7 +261,7 @@ void test('a global allow beats a store deny on the same name+kind', () => {
       const got = collect(ctx, [
         { action: 'allow', below: true, name: 'nxd.fi' },
       ]);
-      assert.deepEqual(must(got.get('s1.example.com')).ownRules, [
+      assert.deepEqual(must(got.get('aaaaaaaaaaaaaaaa.example.com')).ownRules, [
         { action: 'allow', below: true, name: 'nxd.fi' },
       ]);
     },
@@ -295,10 +295,10 @@ void test('a stale service-level row never reaches users.cdb', () => {
   }
   // ruleApplies' default: false — no profile's ownRules carry it
   for (const key of [
-    's1.example.com',
-    's2.example.com',
-    's3.example.com',
-    's4.example.com',
+    'aaaaaaaaaaaaaaaa.example.com',
+    'bbbbbbbbbbbbbbbb.example.com',
+    'cccccccccccccccc.example.com',
+    'dddddddddddddddd.example.com',
   ]) {
     assert.deepEqual(rulesOf(ctx, key), []);
   }
@@ -313,7 +313,7 @@ void test('an sni/u-alias key collision keeps the first record', () => {
       profiles: [
         {
           acct: 'a1x',
-          dl: 'd1',
+          dl: 'p-aaaaaaaaaaaaaaaa',
           profile: 'default',
           sni: 'same.example.com',
           statsOff: false,
@@ -321,7 +321,7 @@ void test('an sni/u-alias key collision keeps the first record', () => {
         },
         {
           acct: 'b2y',
-          dl: 'd4',
+          dl: 'p-dddddddddddddddd',
           profile: 'default',
           sni: 'same.example.com',
           statsOff: false,

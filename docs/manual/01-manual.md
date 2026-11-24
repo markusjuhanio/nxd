@@ -187,7 +187,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 |---|---|
 | `check` | yleiskuva: palvelut, testikyselyt, varmenteet, varmuuskopiot, kone |
 | `details` | tarkempi näkymä: päivän käyttö ja tietoturvatiedot |
-| `usage [päiviä]` | kyselyt ja estoprosentit tileittäin ja profiileittain |
+| `usage [päiviä]` | kyselyt ja estoprosentit tileittäin ja profiileittain (enintään 3660 päivää) |
 | `why <käyttäjä> <profiili> <domain>` | kertoo, miksi nimi estetään tai sallitaan |
 | `inspect <käyttäjä> [profiili]` | näyttää käyttäjän CDB-tietueet (kategoriat, omat säännöt, rajat) |
 | `debug-user <käyttäjä> [min\|off]` | kirjaa käyttäjän kyselyt muistiin (oletus 15 min, enintään 60) |
@@ -282,7 +282,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 ### Estolistojen päivitys (lists-update)
 
 - Neljästi päivässä: klo 05.50, 11.50, 17.50 ja 23.50 (`/etc/cron.d/nxd`). Pi-hole itsessään on poistettu C2-vaiheessa.
-- `lists-update` lataa `lists`-taulun listat kansioon `/var/lib/nxd/lists/` (`<urlin tiiviste>.txt`). Latausvirhe, verkosta tyhjänä tullut lista tai yli 50 % pienentynyt tulos säilyttää edellisen toimivan tiedoston (tyhjä oma lista on sallittu — repo hallitsee sen sisällön). Latauksen jälkeen listat käännetään `blocklist.cdb`-tiedostoksi versioidusti kansioon `/var/lib/nxd/bundle/`; jokainen tietokantakirjoitus päivittää `users.cdb`:n ja `config.cdb`:n samassa pakettiversiossa. dnsdist hakee uuden version sekunnin sisällä; `why` ja `inspect` lukevat samaa pakettia (`sudo bundle-build` tekee saman käsin).
+- `lists-update` lataa `lists`-taulun listat kansioon `/var/lib/nxd/lists/` (`<urlin tiiviste>.txt`). Latausvirhe, yli 128 Mt:n lataus (`list too large`), ei-https-uudelleenohjaus (`insecure redirect`), verkosta tyhjänä tullut lista tai yli 50 % pienentynyt tulos säilyttää edellisen toimivan tiedoston (tyhjä oma lista on sallittu — repo hallitsee sen sisällön). Latauksen jälkeen listat käännetään `blocklist.cdb`-tiedostoksi versioidusti kansioon `/var/lib/nxd/bundle/`; jokainen tietokantakirjoitus päivittää `users.cdb`:n ja `config.cdb`:n samassa pakettiversiossa. dnsdist hakee uuden version sekunnin sisällä; `why` ja `inspect` lukevat samaa pakettia (`sudo bundle-build` tekee saman käsin).
 - Ladattujen listojen kirjaus ja tila ovat tietokannan `lists`-taulussa: `lists-update` synkronoi taulun repon `LIST_SOURCES`-luetteloon joka ajalla (puuttuvat lisätään, poistuneet katoavat, kategoriat päivittyvät lataustilaa nollaamatta), joten uusi estolista lisätään vain `LIST_SOURCES`-luetteloon — seuraava ajo ottaa sen käyttöön.
 - `check` varoittaa (`lists`), jos edellisestä päivityksestä on yli 12 tuntia, jonkun listan lataus on epäonnistunut tai lista on vanhentunut; `Lists`-rivillä näkyy `fetch onnistuneet/yhteensä`.
 

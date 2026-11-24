@@ -1,3 +1,4 @@
+import type { DotQuery } from '../dnsdist/dot.ts';
 import type { ListFetch } from '../lists/fetch.ts';
 // core/runtime/context.ts — every server path in one object. Commands take a
 // ServerContext so tests run against a temp-dir copy; entry points never
@@ -39,6 +40,9 @@ export interface ServerContext {
   // test hooks for the lifecycle commands' injected deps (production
   // defaults: fetch / the node:http2 DoH probe / timers setTimeout)
   dohProbe?: (sni: string) => Promise<number>;
+  // test hook: the in-process DoT probe (production default dotQuery in
+  // core/dnsdist/dot.ts — the profile SNI stays out of child argv)
+  dotQuery?: DotQuery;
   // test hook: updateDynHost's OVH fetcher (production default fetch —
   // same pattern as updateFetch)
   dynFetch?: DynFetch;
@@ -46,6 +50,9 @@ export interface ServerContext {
   // test hook: listsUpdate's fetcher (production default fetch —
   // same pattern as dynFetch/updateFetch)
   listFetch?: ListFetch;
+  // test hook: listsUpdate's per-list download cap (production default
+  // MAX_LIST_BYTES in core/lists/fetch.ts)
+  listMaxBytes?: number;
   listsDir: string;
   // test hook: listsUpdate's source catalog (production default
   // LIST_SOURCES in core/lists/sources.ts)

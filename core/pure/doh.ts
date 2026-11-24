@@ -9,3 +9,7 @@ export const DOH_PATH = '/dns-query';
 export const dohUrl = (sni: string): string => {
   return `https://${sni}${DOH_PATH}`;
 };
+
+// the mobileconfig download name — one literal shared by every
+// renderer and the Caddyfile route comment.
+export const MOBILECONFIG_FILE = 'nxd_doh.mobileconfig';

@@ -156,10 +156,10 @@ export const addOwnDomain = async (
   t: OwnTarget,
   action: OwnAction,
   dom: OwnDomain,
-): Promise<void> => {
+): Promise<boolean> => {
   const key = ownStoreKey(t);
   const shown = ownDomainShown(dom.kind, dom.name);
-  await writeStore(
+  return writeStore(
     ctx,
     (db) => {
       const n = countOwnDomainRows(
@@ -177,14 +177,16 @@ export const addOwnDomain = async (
           `rule limit reached (${OWN_MAX}) for ${t.label}`,
         );
       }
-      insertOwnDomainRow(db, {
-        action,
-        comment: 'own',
-        kind: dom.kind,
-        level: key.level,
-        name: dom.name,
-        target: key.target,
-      });
+      return (
+        insertOwnDomainRow(db, {
+          action,
+          comment: 'own',
+          kind: dom.kind,
+          level: key.level,
+          name: dom.name,
+          target: key.target,
+        }) > 0
+      );
     },
     { audit: `own-domain ${action} ${key.level} ${key.target} ${shown}` },
   );

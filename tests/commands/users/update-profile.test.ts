@@ -73,7 +73,7 @@ void test('update-profile kids happy path', async () => {
     'root',
     '-g',
     'root',
-    join(ctx.profileRoot, 'd2'),
+    join(ctx.profileRoot, 'p-bbbbbbbbbbbbbbbb'),
   ]);
   assert.deepEqual(calls[2].argv.slice(0, 7), [
     bin.install,
@@ -87,7 +87,7 @@ void test('update-profile kids happy path', async () => {
   assert.ok(calls[2].argv[7]?.endsWith('/signed.mobileconfig'));
   assert.equal(
     calls[2].argv[8],
-    join(ctx.profileRoot, 'd2', 'nxd_doh.mobileconfig'),
+    join(ctx.profileRoot, 'p-bbbbbbbbbbbbbbbb', 'nxd_doh.mobileconfig'),
   );
   // the cert date comes from certEnddate(crt) in-process: the
   // seeded PEM's validTo printed like `openssl x509 -enddate` did
@@ -156,6 +156,58 @@ void test('update-profile missing sni/dl reports the resurrected diagnostic', as
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 1);
   assert.equal(stderrText(err), 'sni or dl missing for a1x_liisa/kids\n');
+  assert.equal(calls.length, 0);
+});
+
+// a corrupt dl (non-empty but not the generated p-<16hex> shape)
+// fails loudly — it steers join(ctx.profileRoot, dl)
+void test('update-profile bad dl → invalid', async () => {
+  const { ctx } = fixtureCtx({
+    rows: {
+      profiles: [
+        {
+          acct: 'a1x',
+          dl: '../../etc',
+          profile: 'default',
+          sni: 'aaaaaaaaaaaaaaaa.example.com',
+          statsOff: false,
+          user: 'a1x_liisa',
+        },
+      ],
+    },
+  });
+  const { calls, runner } = profileRunner();
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['liisa', 'default'], io), 1);
+  assert.equal(stderrText(err), 'bad dl for a1x_liisa/default\n');
+  assert.equal(stdoutText(out), '');
+  assert.equal(calls.length, 0);
+});
+
+// a corrupt sni (non-empty but not the generated <16hex>.<domain>
+// shape) fails loudly — it lands unescaped in the signed XML
+void test('update-profile bad sni → invalid', async () => {
+  const { ctx } = fixtureCtx({
+    rows: {
+      profiles: [
+        {
+          acct: 'a1x',
+          dl: 'p-aaaaaaaaaaaaaaaa',
+          profile: 'default',
+          sni: 'bad.example.com',
+          statsOff: false,
+          user: 'a1x_liisa',
+        },
+      ],
+    },
+  });
+  const { calls, runner } = profileRunner();
+  ctx.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['liisa', 'default'], io), 1);
+  assert.equal(stderrText(err), 'bad sni for a1x_liisa/default\n');
+  assert.equal(stdoutText(out), '');
   assert.equal(calls.length, 0);
 });
 

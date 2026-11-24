@@ -20,6 +20,7 @@ import { listOwnDomainRows, readStore } from '../../../core/store/db.ts';
 import { storeProfiles } from '../../../core/users/users.ts';
 import {
   doh200,
+  dotIps,
   FIXTURE,
   fixtureCtx,
   fixtureRows,
@@ -49,6 +50,7 @@ const kind = async (
 
 const lifeCtx = (ctx: ServerContext) => {
   ctx.dohProbe = doh200;
+  ctx.dotQuery = dotIps(['192.0.2.1']);
   ctx.runner = lifeRunner().runner;
   ctx.sleep = noSleep;
   seedAcmeCert(ctx); // certEnddate reads a real PEM now

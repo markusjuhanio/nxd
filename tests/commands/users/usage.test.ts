@@ -37,10 +37,17 @@ void test('usage args and windows', async () => {
   const { ctx } = fixtureCtx({ stats: { '2026-11-14': '_all 1 0\n' } });
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, ['abc'], io), 1);
-  assert.equal(stderrText(err), 'days must be a number, at least 1\n');
+  assert.equal(stderrText(err), 'days must be a number, 1-3660\n');
   const { err: err2, io: io2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['0'], io2), 1);
-  assert.equal(stderrText(err2), 'days must be a number, at least 1\n');
+  assert.equal(stderrText(err2), 'days must be a number, 1-3660\n');
+  // over the 3660-day cap — _all rows outlive the 90-day row trim
+  const { err: errCap, io: ioCap } = makeIo();
+  assert.equal(await runMain(main, ctx, ['4000'], ioCap), 1);
+  assert.equal(stderrText(errCap), 'days must be a number, 1-3660\n');
+  const { io: ioCap2, out: outCap2 } = makeIo();
+  assert.equal(await runMain(main, ctx, ['3660'], ioCap2), 0);
+  assert.ok(stdoutText(outCap2).startsWith('USAGE · last 3660 days'));
   // no stats files at all → "(no data)"
   const { ctx: ctx2 } = fixtureCtx();
   const { io: io3, out: out3 } = makeIo();

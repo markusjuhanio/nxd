@@ -17,7 +17,8 @@ import { dirname, join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { dohUrl } from '../pure/doh.ts';
+import { dohUrl, MOBILECONFIG_FILE } from '../pure/doh.ts';
+import { validDlPath, validProfileSni } from '../pure/validate.ts';
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
@@ -79,7 +80,7 @@ const cardHtml = (
   sni: string,
 ): string => {
   return `<section class="card${rec}" id="p-${p}"><h2><span class="en">${t.tEn}</span><span class="fi">${t.tFi}</span></h2><p class="desc"><span class="en">${t.dEn}</span><span class="fi">${t.dFi}</span></p>
-<div class="row"><span class="label">iPhone, iPad, Mac</span><a class="btn" href="/${dl}/nxd_doh.mobileconfig"><span class="en">Download profile</span><span class="fi">Lataa profiili</span></a><p class="hint"><span class="en"><span class="step">iPhone, iPad: open Settings › Profile Downloaded › Install</span><span class="step">Mac: open System Settings › search for Profiles › Install</span></span><span class="fi"><span class="step">iPhone, iPad: avaa Asetukset › Profiili ladattu › Asenna</span><span class="step">Mac: avaa Järjestelmäasetukset › hae Profiilit › Asenna</span></span></p></div>
+<div class="row"><span class="label">iPhone, iPad, Mac</span><a class="btn" href="/${dl}/${MOBILECONFIG_FILE}"><span class="en">Download profile</span><span class="fi">Lataa profiili</span></a><p class="hint"><span class="en"><span class="step">iPhone, iPad: open Settings › Profile Downloaded › Install</span><span class="step">Mac: open System Settings › search for Profiles › Install</span></span><span class="fi"><span class="step">iPhone, iPad: avaa Asetukset › Profiili ladattu › Asenna</span><span class="step">Mac: avaa Järjestelmäasetukset › hae Profiilit › Asenna</span></span></p></div>
 <div class="row"><span class="label">Android 9+ (Private DNS)</span><code>${sni}</code><button data-copy="${sni}"><span class="en">Copy</span><span class="fi">Kopioi</span></button><p class="hint"><span class="en">Copy the name, then open Settings › search for Private DNS › Private DNS provider hostname › paste.</span><span class="fi">Kopioi nimi ja avaa Asetukset › hae Yksityinen DNS › Yksityisen DNS:n palveluntarjoajan isäntänimi › liitä.</span></p></div>
 <div class="row"><span class="label"><span class="en">Browsers and others (DoH)</span><span class="fi">Selaimet ja muut (DoH)</span></span><code>${dohUrl(sni)}</code><button data-copy="${dohUrl(sni)}"><span class="en">Copy</span><span class="fi">Kopioi</span></button><p class="hint"><span class="en">Copy the address, then in the browser settings › search for secure DNS › custom provider › paste.</span><span class="fi">Kopioi osoite ja avaa selaimen asetukset › hae Suojattu DNS › oma palveluntarjoaja › liitä.</span></p></div>
 </section>`;
@@ -123,6 +124,11 @@ export const buildPublicPage = async (
     const t = PROFILE_TEXT[p];
     const dl = row.dl;
     const sni = row.sni;
+    // both land in index.html unescaped — a corrupt store row fails the
+    // build loudly instead of writing a bad path or host into the page
+    if (!validDlPath(dl) || !validProfileSni(sni)) {
+      throw new NxdError('invalid', `bad dl or sni for ${usr}/${p}`);
+    }
     // [ "$P" = default ] && REC=" rec"
     const rec = p === 'default' ? ' rec' : '';
     // the heredoc appends 5 newline-terminated lines; awk prints them

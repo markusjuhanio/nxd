@@ -11,12 +11,18 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { isoLocal } from '../pure/format.ts';
 
+// the log is one event per line — a CR/LF smuggled inside a field
+// would forge extra lines.
+const stripNl = (s: string): string => {
+  return s.replace(/[\r\n]/g, '');
+};
+
 export const appendDataAudit = (ctx: ServerContext, what: string): void => {
   mkdirSync(ctx.adminAuditDir, { recursive: true });
-  const actor = process.env.SUDO_USER || process.env.USER || 'unknown';
+  const actor = stripNl(process.env.SUDO_USER || process.env.USER || 'unknown');
   const stamp = isoLocal(ctx.nowMs ?? Date.now());
   appendFileSync(
     join(ctx.adminAuditDir, 'data.log'),
-    `${stamp} ${actor} ${what}\n`,
+    `${stamp} ${actor} ${stripNl(what)}\n`,
   );
 };

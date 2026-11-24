@@ -25,6 +25,7 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { BlocklistStats } from './blocklist.ts';
 
 import { validDomain } from '../pure/validate.ts';
+import { NxdError } from '../runtime/errors.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
 import {
   listListRows,
@@ -37,12 +38,20 @@ import { publishBlocklistCdb, writeStore } from '../store/publish.ts';
 import { LIST_SOURCES, listFileName } from './sources.ts';
 
 // minimal fetch surface — tests inject a fake; global fetch satisfies
-// it (same pattern as update-check's UpdateFetch)
+// it (same pattern as update-check's UpdateFetch). `url` (undici's
+// final URL after redirects) and `body` (the byte stream) are optional
+// — a fake without them keeps the old text() path.
 export interface ListFetch {
   (
     url: string,
     init?: { signal?: AbortSignal },
-  ): Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
+  ): Promise<{
+    body?: null | ReadableStream<Uint8Array>;
+    ok: boolean;
+    status: number;
+    text(): Promise<string>;
+    url?: string;
+  }>;
 }
 
 export interface ListUpdateRow {
@@ -92,6 +101,46 @@ export const countListNames = (text: string): number => {
 
 const FETCH_TIMEOUT_MS = 120_000;
 
+// one list's download cap — still buffered in memory (plan Limits),
+// but an unbounded response can no longer fill it
+const MAX_LIST_BYTES = 128 * 1024 * 1024;
+
+// The response body, byte-counted against maxBytes: a real fetch
+// streams — count as chunks arrive and cancel past the cap instead of
+// buffering an unbounded body; a fake without `body` keeps the old
+// text() path, counted after download.
+const readListBody = async (
+  res: {
+    body?: null | ReadableStream<Uint8Array>;
+    text(): Promise<string>;
+  },
+  maxBytes: number,
+): Promise<string> => {
+  if (res.body === undefined || res.body === null) {
+    const text = await res.text();
+    if (Buffer.byteLength(text) > maxBytes) {
+      throw new NxdError('failed', 'list too large');
+    }
+    return text;
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new NxdError('failed', 'list too large');
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+};
+
 // file:// reads stay inside ctx.listsSrcDir — the only legitimate
 // local lists are the deployed ones (core/lists/custom/ →
 // /opt/nxd/dns/lists). A url anywhere else is refused.
@@ -130,6 +179,7 @@ export const listsUpdate = async (
     return { bundle: null, rows: [] };
   }
   const fetchFn: ListFetch = ctx.listFetch ?? fetch;
+  const maxBytes = ctx.listMaxBytes ?? MAX_LIST_BYTES;
   const nowSec = Math.floor((ctx.nowMs ?? Date.now()) / 1000);
   mkdirSync(ctx.listsDir, { mode: 0o755, recursive: true });
   const results: ListUpdateRow[] = [];
@@ -153,8 +203,12 @@ export const listsUpdate = async (
         });
         if (!res.ok) {
           error = `http ${res.status}`;
+        } else if (res.url !== undefined && !res.url.startsWith('https:')) {
+          // undici reports the final URL after redirects — a downgrade
+          // off https is refused; a fake without url skips the check
+          error = 'insecure redirect';
         } else {
-          text = await res.text();
+          text = await readListBody(res, maxBytes);
         }
       } catch (err) {
         error = err instanceof Error ? err.message : String(err);

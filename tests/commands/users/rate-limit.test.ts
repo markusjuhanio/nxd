@@ -138,6 +138,10 @@ void test('rate-limit errors and publish failure', async () => {
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'abc'], io), 1);
   assert.equal(stderrText(err), 'limit must be a number\n');
+  // past u32 max — '>>> 0' would wrap the stored qps
+  const { err: errOver, io: ioOver } = makeIo();
+  assert.equal(await runMain(main, ctx, ['liisa', '5000000000'], ioOver), 1);
+  assert.equal(stderrText(errOver), 'limit must be a number\n');
   const { err: err2, io: io2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['@ghost', '5'], io2), 1);
   assert.equal(stderrText(err2), 'no such account: ghost\n');

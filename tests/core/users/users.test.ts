@@ -186,9 +186,9 @@ void test('storeProfileRow returns the row or null', () => {
   const { ctx } = fixtureCtx();
   assert.deepEqual(storeProfileRow(ctx, 'a1x_liisa', 'kids'), {
     acct: 'a1x',
-    dl: 'd2',
+    dl: 'p-bbbbbbbbbbbbbbbb',
     profile: 'kids',
-    sni: 's2.example.com',
+    sni: 'bbbbbbbbbbbbbbbb.example.com',
     statsOff: false,
     user: 'a1x_liisa',
   });

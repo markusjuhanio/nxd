@@ -53,6 +53,27 @@ void test('actor is SUDO_USER, then USER, then unknown', () => {
   }
 });
 
+void test('CR/LF inside actor or what is stripped — the log stays one line', () => {
+  const saved = process.env.SUDO_USER;
+  try {
+    const { ctx } = fixtureCtx();
+    process.env.SUDO_USER = 'su\ndoer';
+    appendDataAudit(ctx, 'add-profile a1x_liisa kids\r\nforged line');
+    const lines = auditLines(ctx);
+    assert.equal(lines.length, 1);
+    assert.match(
+      lines[0],
+      /^2026-11-14T12:00:00[+-]\d{2}:\d{2} sudoer add-profile a1x_liisa kidsforged line$/,
+    );
+  } finally {
+    if (saved === undefined) {
+      Reflect.deleteProperty(process.env, 'SUDO_USER');
+    } else {
+      process.env.SUDO_USER = saved;
+    }
+  }
+});
+
 void test('creates adminAuditDir when missing', () => {
   const { ctx } = fixtureCtx();
   // fixtureCtx's makeCtx does not create adminAuditDir — remove it if a

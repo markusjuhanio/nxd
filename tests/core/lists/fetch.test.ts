@@ -167,6 +167,61 @@ void test('a >50% shrink keeps the last good file', async () => {
   assert.equal(rowOf(ctx, URL_A).lastError, 'list shrunk 3 → 1');
 });
 
+void test('an oversized body errors and keeps the previous file', async () => {
+  const { ctx } = fixtureCtx();
+  useRunner(ctx);
+  seedLists(ctx, [{ category: 'ads', url: URL_A }]);
+  setStatus(ctx, URL_A, { lastError: '', lastOk: '100', nameCount: NAMES });
+  const file = join(ctx.listsDir, listFileName(URL_A));
+  mkdirSync(ctx.listsDir, { recursive: true });
+  writeFileSync(file, BODY);
+  // a streamed body (res.body) is byte-counted as chunks arrive — past
+  // the cap the read aborts and keeps the last good file like every
+  // fetch failure
+  ctx.listMaxBytes = Buffer.byteLength(BODY);
+  ctx.listFetch = () =>
+    Promise.resolve({
+      body: new ReadableStream<Uint8Array>({
+        start: (c) => {
+          c.enqueue(new TextEncoder().encode(BODY));
+          c.enqueue(new TextEncoder().encode('||extra.example.com^\n'));
+          c.close();
+        },
+      }),
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve(''),
+    });
+  const { rows } = await listsUpdate(ctx);
+  assert.deepEqual(rows, [{ error: 'list too large', names: 0, url: URL_A }]);
+  assert.equal(readFileSync(file, 'utf8'), BODY);
+  assert.equal(rowOf(ctx, URL_A).lastError, 'list too large');
+});
+
+void test('a res.url downgrade off https is an insecure redirect', async () => {
+  const { ctx } = fixtureCtx();
+  useRunner(ctx);
+  seedLists(ctx, [{ category: 'ads', url: URL_A }]);
+  const file = join(ctx.listsDir, listFileName(URL_A));
+  mkdirSync(ctx.listsDir, { recursive: true });
+  writeFileSync(file, BODY);
+  // undici reports the final URL after redirects — a fake without url
+  // skips the check, an http: one refuses the body outright
+  ctx.listFetch = () =>
+    Promise.resolve({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve(BODY),
+      url: 'http://lists.example.org/a.txt',
+    });
+  const { rows } = await listsUpdate(ctx);
+  assert.deepEqual(rows, [
+    { error: 'insecure redirect', names: 0, url: URL_A },
+  ]);
+  assert.equal(readFileSync(file, 'utf8'), BODY);
+  assert.equal(rowOf(ctx, URL_A).lastError, 'insecure redirect');
+});
+
 void test('an empty body fails like a fetch error', async () => {
   const { ctx } = fixtureCtx();
   useRunner(ctx);

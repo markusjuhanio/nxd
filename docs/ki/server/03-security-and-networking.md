@@ -63,6 +63,7 @@ Residential dynamic WAN IPv4 tracking via automated daemon:
   - Script: [`commands/system/ovh-dyn.ts`](../../../commands/system/ovh-dyn.ts).
   - Schedule: Runs every 5 minutes via cron (`/etc/cron.d/nxd`).
   - Auth: HTTP Basic Auth against OVH DynHost API via credentials in `/etc/ovh-dynhost.env` (`chmod 600`).
+  - Record name: the DynHost hostname stays a hard-coded literal in `core/system/dyndns.ts` until roadmap item 7's per-host settings (Repo checklist).
   - Log: `/var/log/ovh-dyn.log` (latest response only); responses other than `nochg` written to systemd journal (`journalctl -t ovh-dyn`); failures add a diagnosis on the same line: `fetch <tag> · router ok|fail · internet ok|fail · dns ok|fail` — `<tag>` is `ok` (answer received), `timeout` or a system error code like `ENOTFOUND` (probes: ping default gateway, ping 1.1.1.1, `getent hosts www.ovh.com`).
   - Alert Threshold: `check` flags `CHECK ovh-dyn` if log is older than 15 minutes or contains API errors.
 

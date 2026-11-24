@@ -33,6 +33,10 @@ import { accountRow, accountRows, accountRowStats } from './accounts.ts';
 // ERE ^[^[:space:]"\\]+@[^[^:space:]"\\]+$; POSIX
 // [[:space:]] ≈ JS \s for the admin-typed inputs this sees.
 const CONTACT_RE = /^[^\s"\\]+@[^\s"\\]+$/;
+// C0 controls + DEL — written as a negated class (printable ASCII and
+// the non-ASCII range stay allowed) to keep no-control-regex quiet;
+// \s alone misses e.g. an ESC byte.
+const CTL_RE = /[^\x20-\x7e\u0080-\uffff]/;
 
 export interface AddAccountResult {
   id: string;
@@ -48,7 +52,7 @@ export const addAccount = async (
   opts?: { id?: string; onCreated?: (id: string) => void },
 ): Promise<AddAccountResult> => {
   // contact must be an email address
-  if (!CONTACT_RE.test(contact)) {
+  if (!CONTACT_RE.test(contact) || CTL_RE.test(contact)) {
     throw new NxdError('invalid', 'contact must be an email address');
   }
   // generate a+6hex until the id is unused

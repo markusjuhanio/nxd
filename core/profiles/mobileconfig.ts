@@ -16,7 +16,8 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { certEnddate } from '../dnsdist/certs.ts';
-import { dohUrl } from '../pure/doh.ts';
+import { dohUrl, MOBILECONFIG_FILE } from '../pure/doh.ts';
+import { validDlPath, validProfileSni } from '../pure/validate.ts';
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
@@ -131,6 +132,14 @@ export const updateProfile = async (
   if (row.sni === '' || dl === '') {
     throw new NxdError('failed', `sni or dl missing for ${usr}/${prof}`);
   }
+  // dl steers join(ctx.profileRoot, dl) below and sni lands unescaped
+  // in the signed XML — a corrupt store row fails loudly either way
+  if (!validDlPath(dl)) {
+    throw new NxdError('invalid', `bad dl for ${usr}/${prof}`);
+  }
+  if (!validProfileSni(row.sni)) {
+    throw new NxdError('invalid', `bad sni for ${usr}/${prof}`);
+  }
   // acct defaults to unknown (bash || true)
   const acct = row.acct || 'unknown';
   const id = profileId(acct, usr, prof);
@@ -192,7 +201,7 @@ export const updateProfile = async (
         '-g',
         'root',
         outFile,
-        join(outdir, 'nxd_doh.mobileconfig'),
+        join(outdir, MOBILECONFIG_FILE),
       ],
       { runner: ctx.runner },
     );

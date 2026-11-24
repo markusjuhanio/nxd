@@ -139,6 +139,11 @@ void test('addAccount errors keep their kind', async () => {
     addAccount(ctx, 'notanemail'),
     nxd('invalid', 'contact must be an email address'),
   );
+  // a control byte inside the contact — \s alone misses it
+  await assert.rejects(
+    addAccount(ctx, 'a\x1b@b.com'),
+    nxd('invalid', 'contact must be an email address'),
+  );
   await assert.rejects(
     addAccount(ctx, 'c@e.com', { id: 'A_B' }),
     nxd('invalid', 'invalid id: use a-z and 0-9, 2-16 chars'),

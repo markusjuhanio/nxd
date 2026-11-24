@@ -8,6 +8,7 @@ import {
   parseDebugMinutes,
   parseOwnDomain,
   validAccountId,
+  validDomain,
   validName,
   validQps,
   validRateLimitTarget,
@@ -67,10 +68,37 @@ void test('validUserName', () => {
   assert.equal(validUserName('_liisa'), false);
 });
 
-// digits only.
+// domain labels; the TLD is a full label too — 2–63 chars, no edge
+// hyphen; the whole name ≤ 253 chars.
+void test('validDomain', () => {
+  assert.equal(validDomain('example.com'), true);
+  assert.equal(validDomain('a.bc'), true);
+  assert.equal(validDomain('a-b.example.com'), true);
+  assert.equal(validDomain('example'), false); // no dot → TLD group missing
+  assert.equal(validDomain('a.b'), false); // TLD shorter than 2 chars
+  assert.equal(validDomain('-bad.com'), false);
+  assert.equal(validDomain('bad-.com'), false);
+  assert.equal(validDomain('a.-com'), false); // TLD edge hyphen
+  assert.equal(validDomain('a.c-'), false);
+  assert.equal(
+    validDomain(`${'a'.repeat(63)}.${'b'.repeat(63)}.example.com`),
+    true,
+  );
+  // >253 chars with every label valid — the length cap is what rejects
+  assert.equal(
+    validDomain(
+      `${'a'.repeat(63)}.${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(63)}.example.com`,
+    ),
+    false,
+  );
+});
+
+// digits only, ≤ u32 max — the value lands in a '>>> 0' cdb field.
 void test('validQps', () => {
   assert.equal(validQps('0'), true);
   assert.equal(validQps('150'), true);
+  assert.equal(validQps('4294967295'), true); // u32 max
+  assert.equal(validQps('4294967296'), false); // would wrap
   assert.equal(validQps(''), false);
   assert.equal(validQps('12a'), false);
   assert.equal(validQps('-1'), false);
@@ -144,6 +172,15 @@ void test('parseOwnDomain', () => {
   assert.equal(parseOwnDomain('a.b'), null); // TLD shorter than 2 chars
   assert.equal(parseOwnDomain('-bad.com'), null);
   assert.equal(parseOwnDomain('bad-.com'), null);
+  assert.equal(parseOwnDomain('a.-com'), null); // TLD edge hyphen
+  assert.equal(parseOwnDomain('a.c-'), null);
+  // >253 chars with every label valid — the length cap is what rejects
+  assert.equal(
+    parseOwnDomain(
+      `${'a'.repeat(63)}.${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(63)}.example.com`,
+    ),
+    null,
+  );
   assert.equal(parseOwnDomain('ex_ample.com'), null);
   assert.equal(parseOwnDomain('*.'), null);
   assert.equal(parseOwnDomain('*.example'), null);

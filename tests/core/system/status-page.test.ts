@@ -45,10 +45,10 @@ void test('buildPublicPage builds cards and tabs → {domain, live}', async () =
   assert.ok(html.includes('<section class="card rec" id="p-default">'));
   assert.ok(html.includes('id="p-kids"'));
   assert.ok(!html.includes('id="p-ads"'));
-  assert.ok(html.includes('/d1/nxd_doh.mobileconfig'));
+  assert.ok(html.includes('/p-eeeeeeeeeeeeeeee/nxd_doh.mobileconfig'));
   // the DoH URL is built from the profile's SNI since roadmap 4f
-  assert.ok(html.includes('https://s1.example.com/dns-query'));
-  assert.ok(html.includes('s1.example.com'));
+  assert.ok(html.includes('https://eeeeeeeeeeeeeeee.example.com/dns-query'));
+  assert.ok(html.includes('eeeeeeeeeeeeeeee.example.com'));
   // fonts copied to both build and live dirs, modes applied
   assert.equal(
     readFileSync(join(ctx.publicBuiltDir, 'fonts', 'f.woff2'), 'utf8'),
@@ -101,9 +101,9 @@ void test('buildPublicPage rejects', async () => {
       profiles: [
         {
           acct: 'pub',
-          dl: 'd1',
+          dl: 'p-0000000000000000',
           profile: 'work',
-          sni: 's.example.com',
+          sni: '0000000000000000.example.com',
           statsOff: false,
           user: 'nxd_public',
         },
@@ -144,6 +144,38 @@ void test('buildPublicPage rejects', async () => {
   const { runner } = makeRunner({ [bin.install]: () => ({ code: 1 }) });
   ctx5.runner = runner;
   await assert.rejects(buildPublicPage(ctx5, 'nxd_public'), ExecError);
+});
+
+// a corrupt dl/sni row lands in index.html unescaped — the build
+// fails loudly instead of writing a bad path or host into the page
+void test('buildPublicPage bad dl or sni → invalid', async () => {
+  for (const bad of [
+    { dl: 'd1', sni: 'eeeeeeeeeeeeeeee.example.com' },
+    { dl: 'p-eeeeeeeeeeeeeeee', sni: 's1.example.com' },
+  ]) {
+    const { ctx } = pubCtx();
+    seedStore(
+      ctx,
+      fixtureRows({
+        profiles: [
+          {
+            acct: 'pub',
+            dl: bad.dl,
+            profile: 'default',
+            sni: bad.sni,
+            statsOff: false,
+            user: 'nxd_public',
+          },
+        ],
+      }),
+    );
+    await assert.rejects(buildPublicPage(ctx, 'nxd_public'), (e: unknown) => {
+      assert.ok(e instanceof NxdError);
+      assert.equal(e.kind, 'invalid');
+      assert.equal(e.message, 'bad dl or sni for nxd_public/default');
+      return true;
+    });
+  }
 });
 
 void test('setPublicPage on installs the page, off removes it', async () => {

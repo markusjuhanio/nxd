@@ -116,6 +116,36 @@ void test('liveEvents emits the stream lines', async () => {
   assert.ok(!lines.some((l) => l.includes('8.8.4.4')));
 });
 
+void test('liveEvents strips control bytes smuggled inside log fields', async () => {
+  const { ctx } = fixtureCtx();
+  // an ESC byte inside the sshd 'for <user>' field would inject its own
+  // color escape into the emitted line if it survived extraction
+  const SSH_EVIL =
+    'Nov 16 12:35:00 mini sshd-session[123]: Accepted publickey for ma\x1b[31mrkus from 198.51.100.2 port 22 ssh2';
+  const { runner } = makeRunner({
+    [bin.clear]: () => ({}),
+    [bin.dig]: digHandler,
+    [bin.journalctl]: (argv) =>
+      argv.includes('-k') ? { stdout: '' } : { stdout: `${SSH_EVIL}\n` },
+    [bin.tail]: () => ({ stdout: '' }),
+    [bin.wg]: () => ({ stdout: '' }),
+  });
+  ctx.runner = runner;
+  const lines: string[] = [];
+  await liveEvents(ctx, (line) => lines.push(line));
+  for (let i = 0; i < 10; i++) {
+    await new Promise((r) => setImmediate(r));
+  }
+  const ssh = lines.filter((l) => l.includes('SSH   '));
+  assert.equal(ssh.length, 1);
+  // the ESC died; the bracket text it opened stays as plain text and
+  // the only escapes left are the template's own [33m … [0m
+  assert.equal(
+    ssh[0],
+    `12:35:00  ${ESC}[33mSSH   login · ma[31mrkus · 198.51.100.2 · -${ESC}[0m`,
+  );
+});
+
 void test('dohWindow sums dump growth per ivSec window', () => {
   const w = dohWindow(5, 'last=1\n100=2\n', 0);
   // +2 inside the window, +5 more before it closes → 7 at the boundary

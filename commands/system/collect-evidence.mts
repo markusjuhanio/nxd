@@ -446,14 +446,28 @@ const main = async (): Promise<void> => {
     await waitClose(manifest);
     closeSync(manifestFd);
 
+    // 'wx' — the /dev/shm name is predictable, so a planted symlink or
+    // an existing file fails the run instead of being followed/written
+    // over. tar writes the archive to stdout, redirected into the fd.
     const out = `/dev/shm/${name}.tgz`;
+    const outFd = openSync(out, 'wx', 0o600);
     await waitClose(
-      spawn('tar', ['czf', out, '-C', w, name], {
-        stdio: ['ignore', 'inherit', 'inherit'],
+      spawn('tar', ['czf', '-', '-C', w, name], {
+        stdio: ['ignore', outFd, 'inherit'],
       }),
     );
-    const sha = await capture(['sha256sum', out]);
-    writeFileSync(`${out}.sha256`, sha.stdout.replace('  /dev/shm/', '  '));
+    closeSync(outFd);
+    try {
+      const sha = await capture(['sha256sum', out]);
+      writeFileSync(`${out}.sha256`, sha.stdout.replace('  /dev/shm/', '  '), {
+        flag: 'wx',
+      });
+    } catch (err) {
+      // a pre-existing .sha256 must not orphan the fresh .tgz and have
+      // every later retry trip on the orphan — the conflict stays the error
+      rmSync(out, { force: true });
+      throw err;
+    }
     const user = process.env.SUDO_USER || 'root';
     await waitClose(
       spawn('chown', [`${user}:`, out, `${out}.sha256`], {

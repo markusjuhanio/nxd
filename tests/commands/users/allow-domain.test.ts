@@ -50,6 +50,17 @@ void test('allow-domain profile level', async () => {
       'own-domain allow profile a1x_liisa/default example.com',
     ),
   );
+  // a duplicate insert reports 'already present', not 'allowed'
+  const { err: e2, io: io2, out: out2 } = makeIo();
+  assert.equal(
+    await runMain(main, ctx, ['liisa', 'default', 'example.com'], io2),
+    0,
+  );
+  assert.equal(
+    stdoutText(out2),
+    'already present: example.com for a1x_liisa/default\n',
+  );
+  assert.equal(stderrText(e2), '');
 });
 
 void test('allow-domain user and account levels', async () => {

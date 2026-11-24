@@ -22,6 +22,7 @@ import {
   bin,
   cpHandler,
   doh200,
+  dotIps,
   FIXTURE,
   fixtureCtx,
   fixtureRows,
@@ -38,9 +39,11 @@ import {
 } from '../../helpers.ts';
 
 // lifecycle deps on the ctx hooks (production defaults are fetch /
-// node:http2 / timers setTimeout — tests never reach them)
+// node:http2 / node:tls dotQuery / timers setTimeout — tests never
+// reach them)
 const lifeCtx = (ctx: ServerContext) => {
   ctx.dohProbe = doh200;
+  ctx.dotQuery = dotIps(['192.0.2.1']);
   ctx.sleep = noSleep;
 };
 

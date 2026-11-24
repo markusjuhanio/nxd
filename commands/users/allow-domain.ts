@@ -66,19 +66,15 @@ export const main = async (
   }
   // the own_add store write inside
   // addOwnDomain; a store failure keeps the child's exit code via
-  // runMain
-  await addOwnDomain(ctx, t, 'allow', dom);
-  if (t.level === 'profile') {
-    io.out.write(`allowed: ${domainArg} for ${t.label}\n`);
-  } else if (t.level === 'user') {
-    io.out.write(
-      `allowed: ${domainArg} for ${t.usr} (default and ads profiles)\n`,
-    );
-  } else {
-    io.out.write(
-      `allowed: ${domainArg} for ${t.label} (default and ads profiles)\n`,
-    );
-  }
+  // runMain. A duplicate row reads 'already present', not 'allowed'.
+  const added = await addOwnDomain(ctx, t, 'allow', dom);
+  const where =
+    t.level === 'profile'
+      ? t.label
+      : `${t.level === 'user' ? t.usr : t.label} (default and ads profiles)`;
+  io.out.write(
+    `${!added ? 'already present' : 'allowed'}: ${domainArg} for ${where}\n`,
+  );
   return 0;
 };
 

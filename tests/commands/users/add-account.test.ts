@@ -17,6 +17,10 @@ void test('add-account usage and validation errors', async () => {
   const { err: e2, io: i2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['notanemail'], i2), 1);
   assert.equal(stderrText(e2), 'contact must be an email address\n');
+  // a control byte inside the contact is rejected too (C0 + DEL)
+  const { err: e2b, io: i2b } = makeIo();
+  assert.equal(await runMain(main, ctx, ['a\x1b@b.com'], i2b), 1);
+  assert.equal(stderrText(e2b), 'contact must be an email address\n');
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['c@e.com', 'A_B'], i3), 1);
   assert.equal(stderrText(e3), 'invalid id: use a-z and 0-9, 2-16 chars\n');

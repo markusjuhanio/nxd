@@ -14,16 +14,22 @@ const ACCOUNT_ID_RE = /^[a-z][a-z0-9]{1,15}$/;
 const USER_NAME_RE = /^[a-z][a-z0-9]{0,15}$/;
 // qps limit.
 const QPS_RE = /^[0-9]+$/;
-// domain labels; TLD 2–63 chars.
-const DOMAIN_RE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/;
+// domain labels; the TLD is a full label too — 2–63 chars, no edge hyphen.
+const DOMAIN_RE =
+  /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])$/;
+// the generated profile download-path shape (profiles/lifecycle.ts)
+const DL_PATH_RE = /^p-[0-9a-f]{16}$/;
+// the store's profile SNI shape: <16 hex> + '.' + a domain
+const PROFILE_SNI_PREFIX_RE = /^[0-9a-f]{16}\./;
 
 export const validName = (s: string): boolean => {
   return NAME_RE.test(s);
 };
 
-// the domain argument — same pattern as DOMAIN_RE above.
+// the domain argument — same pattern as DOMAIN_RE above, plus the
+// 253-char wire/text name limit.
 export const validDomain = (s: string): boolean => {
-  return DOMAIN_RE.test(s);
+  return s.length <= 253 && DOMAIN_RE.test(s);
 };
 
 export const validUserId = (s: string): boolean => {
@@ -43,7 +49,16 @@ export const validUserName = (s: string): boolean => {
 };
 
 export const validQps = (s: string): boolean => {
-  return QPS_RE.test(s);
+  // qps lands in a u32 cdb field — reject what '>>> 0' would wrap
+  return QPS_RE.test(s) && Number(s) <= 0xffffffff;
+};
+
+export const validDlPath = (s: string): boolean => {
+  return DL_PATH_RE.test(s);
+};
+
+export const validProfileSni = (s: string): boolean => {
+  return PROFILE_SNI_PREFIX_RE.test(s) && validDomain(s);
 };
 
 // bash `[ ]` integer
@@ -95,7 +110,7 @@ export const parseOwnDomain = (input: string): OwnDomain | null => {
     kind = 'regex';
     d = d.slice(2);
   }
-  if (!DOMAIN_RE.test(d)) {
+  if (!validDomain(d)) {
     return null;
   }
   return {

@@ -21,6 +21,7 @@ import {
   bin,
   cpHandler,
   doh200,
+  dotIps,
   FIXTURE,
   fixtureCtx,
   fixtureRows,
@@ -38,6 +39,7 @@ import {
 
 const lifeCtx = (ctx: ServerContext) => {
   ctx.dohProbe = doh200;
+  ctx.dotQuery = dotIps(['192.0.2.1']);
   ctx.sleep = noSleep;
 };
 
@@ -45,7 +47,6 @@ void test('add-user both arg forms and qps', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   const { runner } = makeRunner({
     [bin.cp]: cpHandler,
-    [bin.dig]: () => ({ stdout: '192.0.2.1\n' }),
     [bin.dnsdist]: () => ({}),
     [bin.install]: installHandler,
     [bin.openssl]: opensslSeq(),

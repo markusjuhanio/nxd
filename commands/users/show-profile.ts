@@ -5,6 +5,7 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { getProfile } from '../../core/profiles/profiles.ts';
+import { MOBILECONFIG_FILE } from '../../core/pure/doh.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { resolveStoreUser } from '../../core/users/users.ts';
@@ -28,7 +29,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   io.out.write(`DoH URL:   ${d.dohUrl}\n`);
   io.out.write(`DoT name:  ${d.dotName}\n`);
   io.out.write(
-    `profile:   https://${d.domain}/${d.dlPath}/nxd_doh.mobileconfig\n`,
+    `profile:   https://${d.domain}/${d.dlPath}/${MOBILECONFIG_FILE}\n`,
   );
   return 0;
 };

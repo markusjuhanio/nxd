@@ -55,7 +55,12 @@ void test('update-all-profiles re-signs every row in order', async () => {
     calls
       .filter((c) => c.argv[0] === bin.install && c.argv[1] === '-d')
       .map((c) => c.argv.at(-1)),
-    ['d1', 'd2', 'd3', 'd4'].map((d) => join(ctx.profileRoot, d)),
+    [
+      'p-aaaaaaaaaaaaaaaa',
+      'p-bbbbbbbbbbbbbbbb',
+      'p-cccccccccccccccc',
+      'p-dddddddddddddddd',
+    ].map((d) => join(ctx.profileRoot, d)),
   );
   for (const f of [
     'a1x_liisa-default.uuid',
@@ -71,11 +76,14 @@ void test('update-all-profiles continues past a failure but exits 1', async () =
   const { ctx } = fixtureCtx();
   seedAcmeCert(ctx);
   const { runner } = makeRunner({
-    // matti's dl=d3 outdir fails; the loop must continue to anna —
-    // but the exit code is 1 now even though the last row succeeded
-    // (was: the LAST profile's status — hidden error #6)
+    // matti's dl=p-cccccccccccccccc outdir fails; the loop must
+    // continue to anna — but the exit code is 1 now even though the
+    // last row succeeded (was: the LAST profile's status — hidden
+    // error #6)
     [bin.install]: (argv) =>
-      argv.at(-1) === join(ctx.profileRoot, 'd3') ? { code: 1 } : {},
+      argv.at(-1) === join(ctx.profileRoot, 'p-cccccccccccccccc')
+        ? { code: 1 }
+        : {},
     [bin.openssl]: () => ({}),
   });
   ctx.runner = runner;

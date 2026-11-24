@@ -50,10 +50,12 @@ export const main = async (
   const dom = requireOwnDomain(domainArg);
   // the own_add store write inside
   // addOwnDomain; a store failure keeps the child's exit code via
-  // runMain
-  await addOwnDomain(ctx, t, 'deny', dom);
+  // runMain. A duplicate row reads 'already present', not 'denied'.
+  const added = await addOwnDomain(ctx, t, 'deny', dom);
   // LABEL is "usr (all profiles)" at user level
-  io.out.write(`denied: ${domainArg} for ${t.label}\n`);
+  io.out.write(
+    `${!added ? 'already present' : 'denied'}: ${domainArg} for ${t.label}\n`,
+  );
   return 0;
 };
 

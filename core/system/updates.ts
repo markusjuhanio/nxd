@@ -37,7 +37,12 @@ const caddyLatest = async (fetchFn: UpdateFetch): Promise<string> => {
       return '';
     }
     const json = (await res.json()) as { tag_name?: unknown };
-    return typeof json.tag_name === 'string' ? json.tag_name : '';
+    // the value lands verbatim in the status file check reads — accept
+    // only a release-tag shape, not arbitrary response text
+    return typeof json.tag_name === 'string' &&
+      /^v?[0-9][0-9A-Za-z.+-]*$/.test(json.tag_name)
+      ? json.tag_name
+      : '';
   } catch {
     return '';
   }

@@ -68,6 +68,16 @@ void test('deny-domain all levels, no confirm', async () => {
       target: 'a1x_liisa',
     },
   ]);
+  // a duplicate insert reports 'already present', not 'denied'
+  const { io: io4, out: out4 } = makeIo();
+  assert.equal(
+    await runMain(main, ctx, ['liisa', 'kids', 'blocked.example'], io4),
+    0,
+  );
+  assert.equal(
+    stdoutText(out4),
+    'already present: blocked.example for a1x_liisa/kids\n',
+  );
 });
 
 void test('deny-domain usage and resolution errors', async () => {

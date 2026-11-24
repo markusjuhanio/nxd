@@ -20,9 +20,9 @@ void test('show-profile', async () => {
     stdoutText(out),
     [
       'name:      a1x_liisa/kids',
-      'DoH URL:   https://s2.example.com/dns-query',
-      'DoT name:  s2.example.com',
-      'profile:   https://example.com/d2/nxd_doh.mobileconfig',
+      'DoH URL:   https://bbbbbbbbbbbbbbbb.example.com/dns-query',
+      'DoT name:  bbbbbbbbbbbbbbbb.example.com',
+      'profile:   https://example.com/p-bbbbbbbbbbbbbbbb/nxd_doh.mobileconfig',
     ].join('\n') + '\n',
   );
 });

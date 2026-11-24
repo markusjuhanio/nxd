@@ -17,13 +17,18 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { dohHttpStatus } from '../dnsdist/doh.ts';
+import { dotQuery } from '../dnsdist/dot.ts';
 import { statsDrop } from '../dnsdist/stats.ts';
 import { DOH_PATH, dohUrl } from '../pure/doh.ts';
-import { bashTestInt, validName, validUserId } from '../pure/validate.ts';
-import { bin } from '../runtime/bin.ts';
+import {
+  bashTestInt,
+  validDlPath,
+  validName,
+  validUserId,
+} from '../pure/validate.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { ExecError, run } from '../runtime/exec.ts';
+import { ExecError } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import {
   deleteProfileRows,
@@ -241,28 +246,21 @@ export const addProfile = async (
   // DoH probe against the profile's SNI (the credential)
   // a transport failure is curl's non-zero exit
   const httpCode = await probe(sniHost).catch(rollback);
-  // DoT probe: `dig … | head -n1 || true` masks every failure
-  // spawn errors and non-zero exits both read as an empty answer
+  // DoT probe: in-process since 4e S3 so the sni (the credential)
+  // never sits in a child's argv. `dig … | head -n1 || true` masked
+  // every failure — any error or an empty answer still reads as ''.
   let dot = '';
   try {
-    const r2 = await run(
-      [
-        bin.dig,
-        '+tls',
-        `+tls-hostname=${sniHost}`,
-        '@127.0.0.1',
-        '-p',
-        '853',
-        '+short',
-        'example.com',
-      ],
-      { allowFail: true, runner: ctx.runner },
-    );
-    dot = r2.stdout.split('\n', 1)[0] ?? '';
-  } catch (err) {
-    if (!(err instanceof ExecError)) {
-      throw err;
-    }
+    dot =
+      (
+        await (ctx.dotQuery ?? dotQuery)({
+          name: 'example.com',
+          servername: sniHost,
+          timeoutMs: 5000,
+        })
+      )[0] ?? '';
+  } catch {
+    /* like dig's `|| true` */
   }
   // the protected section is over, the row stays from here on
   return {
@@ -338,7 +336,7 @@ export const deleteProfile = async (
   // rm -rf "/srv/profile/$DL" "$STATEDIR/$USR-$PROF.uuid". The dl
   // value is guarded: bash would delete /srv/profile itself on an empty
   // or crafted dl in a hand-edited row.
-  if (/^p-[0-9a-f]{16}$/.test(dl)) {
+  if (validDlPath(dl)) {
     rmSync(join(ctx.profileRoot, dl), { force: true, recursive: true });
   }
   rmSync(join(ctx.profileStateDir, `${u}-${prof}.uuid`), {
@@ -461,7 +459,7 @@ export const rotateDownloadPath = async (
   const enddate = res.enddate ?? '';
   onRendered?.(enddate);
   // rm -rf "/srv/profile/$OLD" — same dl guard as del-profile
-  if (/^p-[0-9a-f]{16}$/.test(oldDl)) {
+  if (validDlPath(oldDl)) {
     rmSync(join(ctx.profileRoot, oldDl), { force: true, recursive: true });
   }
   return { enddate };

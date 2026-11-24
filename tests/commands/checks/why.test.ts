@@ -9,12 +9,10 @@ import { main } from '../../../commands/checks/why.ts';
 import { categoryMask } from '../../../core/cdb/records.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  bin,
   blkEntry,
-  digHandler,
+  dotIps,
   fixtureCtx,
   makeIo,
-  makeRunner,
   ownRows,
   seedBundle,
   seedSafesearchRows,
@@ -64,7 +62,7 @@ void test('why usage and validation errors', async () => {
 
 void test('why missing bundle and missing record', async () => {
   const { ctx } = fixtureCtx();
-  ctx.runner = makeRunner({ [bin.dig]: digHandler({}) }).runner;
+  ctx.dotQuery = dotIps([]);
   // no bundle seeded → the users.cdb read reports not-found
   const r1 = makeIo();
   assert.equal(
@@ -98,9 +96,7 @@ void test('why blocked answer with own deny + lists', async () => {
     },
   ]);
   seedBundle(ctx, { blocklist: [blkEntry('doubleclick.net', ADS)] });
-  ctx.runner = makeRunner({
-    [bin.dig]: digHandler({ 'doubleclick.net A': '0.0.0.0\n' }),
-  }).runner;
+  ctx.dotQuery = dotIps(['0.0.0.0']);
   const { err, io, out } = makeIo();
   assert.equal(
     await runMain(main, ctx, ['a1x_liisa', 'default', 'doubleclick.net'], io),
@@ -130,9 +126,7 @@ void test('why kids SafeSearch answer', async () => {
     },
   ]);
   seedBundle(ctx);
-  ctx.runner = makeRunner({
-    [bin.dig]: digHandler({ 'www.google.com A': '146.75.32.157\n' }),
-  }).runner;
+  ctx.dotQuery = dotIps(['146.75.32.157']);
   const { io, out } = makeIo();
   assert.equal(
     await runMain(main, ctx, ['a1x_liisa', 'kids', 'www.google.com'], io),
@@ -147,9 +141,7 @@ void test('why kids SafeSearch answer', async () => {
 void test('why no answer', async () => {
   const { ctx } = fixtureCtx();
   seedBundle(ctx);
-  ctx.runner = makeRunner({
-    [bin.dig]: digHandler({ 'example.com A': '' }),
-  }).runner;
+  ctx.dotQuery = dotIps([]);
   const { io, out } = makeIo();
   assert.equal(
     await runMain(main, ctx, ['a1x_liisa', 'default', 'example.com'], io),

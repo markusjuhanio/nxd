@@ -49,6 +49,39 @@ void test('update-check failures → ERR', async () => {
   );
 });
 
+// a tag_name that is not a release-tag shape reads as '' → ERR —
+// the value would land verbatim in the status file check reads
+void test('update-check bad tag_name → ERR', async () => {
+  const { ctx } = makeCtx({}, NOW);
+  const { runner } = makeRunner({
+    [bin.caddy]: () => ({ stdout: 'v2.11.9 h1:abc123\n' }),
+  });
+  ctx.runner = runner;
+  for (const tag of ['v2.11.10 <script>', 'not a tag', 'x.y.z']) {
+    ctx.updateFetch = () =>
+      Promise.resolve({
+        json: () => Promise.resolve({ tag_name: tag }),
+        ok: true,
+      });
+    await checkUpdates(ctx);
+    assert.equal(
+      readFileSync(join(ctx.nxdUpdatesDir, 'status'), 'utf8'),
+      `TS=${Math.floor(NOW / 1000)}\nUPD=\nERR=caddy\n`,
+    );
+  }
+  // a good tag still works
+  ctx.updateFetch = () =>
+    Promise.resolve({
+      json: () => Promise.resolve({ tag_name: 'v2.11.10' }),
+      ok: true,
+    });
+  await checkUpdates(ctx);
+  assert.equal(
+    readFileSync(join(ctx.nxdUpdatesDir, 'status'), 'utf8'),
+    `TS=${Math.floor(NOW / 1000)}\nUPD=caddy v2.11.9->v2.11.10\nERR=\n`,
+  );
+});
+
 void test('updatesStatus reads the status snapshot', () => {
   const { ctx } = makeCtx({}, NOW);
   assert.equal(updatesStatus(ctx), null); // missing file
