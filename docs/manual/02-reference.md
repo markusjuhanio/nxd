@@ -432,7 +432,7 @@ Palvelu on rakennettu niin, ettei yksi pettävä kohta avaa kaikkea.
 
 - **Pieni hyökkäyspinta.** Internetiin näkyvät Caddy (80, 443, 853) ja WireGuard (51820/udp). Caddy katkaisee kaiken muun web-liikenteen, ja dnsdist vastaa REFUSED:llä kyselyihin, joiden SNI-tunnistetta ei tunneta; WireGuard ei vastaa tuntemattomiin paketteihin lainkaan.
 
-- **Hallinta erillään.** SSH toimii vain kotiverkosta ja VPN:stä. SSH vain avaimella, root-kirjautuminen kielletty (`/etc/ssh/sshd_config.d/00-hardening.conf`). Rootiksi pääsee sudolla ja omalla salasanalla, joka muistetaan 15 min (`/etc/sudoers.d/10-timeout`).
+- **Hallinta erillään.** SSH toimii vain kotiverkosta ja VPN:stä. SSH vain avaimella, root-kirjautuminen kielletty, X11-/TCP-/agenttivälitys pois päältä ja korkeintaan 3 kirjautumisyritystä (`/etc/ssh/sshd_config.d/00-hardening.conf`). Rootiksi pääsee sudolla ja omalla salasanalla, joka muistetaan 15 min (`/etc/sudoers.d/10-timeout`).
 
 - **Vahingon rajaus.** dnsdist ajetaan omana käyttäjänään, ja palomuuri estää sen lähtevän liikenteen koneen ulkopuolelle (owner-match-sääntö; ainoa poikkeus DNS4EU-vararesolveri `86.54.11.1`: UDP/TCP 53); Caddy (`caddy`) saa ulospäin TCP 443:n ja TCP 80:n (ACME, OVH DNS-01 ja OCSP-kyselyt); palveluporttien vastauspaketit hyväksytään, joten `[CADDY-OUT]`-merkintä tarkoittaa nyt aitoa uutta ulospäin yritystä. Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä, ja `check` hälyttää niistä (`dnsdist-out`, `caddy-out`) — odottamaton ulospäin liikenne on aina syytä tutkia.
 
@@ -672,7 +672,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/etc/ufw/before.rules`, `before6.rules` | yhteysrajat, dnsdistin ja Caddyn lähtevän liikenteen rajoitus |
 | `/etc/wireguard/`, `/etc/pivpn/` | VPN |
 | `/etc/ovh-dynhost.env` | DynHost-tunnus (root 600) |
-| `/etc/ssh/sshd_config.d/00-hardening.conf` | SSH vain avaimella, ei rootia |
+| `/etc/ssh/sshd_config.d/00-hardening.conf` | SSH vain avaimella, ei rootia, ei tunneleita, `MaxAuthTries 3` |
 | `/etc/sudoers.d/10-timeout` | sudo muistaa salasanan 15 min (muokkaus `visudo -f`) |
 | `/etc/systemd/journald.conf.d/size.conf` | journal vain muistissa, enintään 1 vrk |
 | `/etc/logrotate.d/admin-audit` | ylläpitolokien kierto |

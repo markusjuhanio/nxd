@@ -257,7 +257,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 - dnsdist lukee datan versioidusta paketista `/var/lib/nxd/bundle/current/`: `blocklist.cdb` (estolistat), `users.cdb` (profiilit, omat säännöt, rajat, debug-ajat) ja `config.cdb` (IP-raja `ip`, SafeSearch-osoitteet `safe/`, debug-ajanavaimet `dbg/`, tilastotunnisteet `statkeys`).
 - Kun versio vaihtuu (`current`-linkki osoittaa uuteen `v<n>`-kansioon), dnsdist lataa kaikki kolme tiedostoa uudelleen noin sekunnin sisällä ja kirjoittaa ladatun version tiedostoon `/run/dnsdist/bundle.version`. `check` näyttää `Bundle`-rivin ja varoittaa (`bundle`), jos ladattu ja levyllä oleva versio eroavat tai merkki puuttuu.
 - Generoituja `.lua`-data-tiedostoja ei enää ole — C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n, ja `safesearch.lua` korvautui tietokannan `safesearch`-taululla 4d D2:ssa (sen sisältö päätyy edelleen `config.cdb`:hen).
-- `dnsdist.conf` vaatii uudelleenkäynnistyksen, siksi manifestissa on `restart:dnsdist`. Caddy osaa ladata asetukset lennossa (`reload:caddy`).
+- `dnsdist.conf` vaatii uudelleenkäynnistyksen, siksi manifestissa on `restart:dnsdist`. Caddykin käynnistetään uudelleen (`restart:caddy`), koska `reload` ei lataa uusia `{env.*}`-arvoja.
 
 ### ovh-dyn.ts (DynHost)
 

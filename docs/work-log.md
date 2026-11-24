@@ -1,3 +1,38 @@
+## [2026-11-24 20:04] [nxd] [main] roadmap 4e leftovers — sshd hardening, log2ram purge, caddy restart
+
+**Objective & Rationale**: close the three open items left by roadmap 4e S4 — sshd forwarding/MaxAuthTries hardening, `apt purge log2ram` on mini, `reload:caddy` → `restart:caddy` in the manifest (plan approved by owner 2026-11-24, complexity 2/10, self-checked plan review).
+
+**Implementation Plan Summary**:
+- `00-hardening.conf` gains `MaxAuthTries 3`, `X11Forwarding`/`AllowTcpForwarding`/`AllowAgentForwarding` `no` (owner confirmed: no ssh tunnels in use).
+- Both Caddy manifest rows `reload:caddy` → `restart:caddy` (owner decision over documenting) — a reload cannot load new `{env.*}` values; `caddy adapt` still validates first.
+- `apt purge log2ram` is an owner-run server step; KI-03 SSH row + Finnish owner docs updated to match.
+
+**Walkthrough Summary**:
+- Implemented per the plan, no deviations.
+- Independent change review: 2 rounds — round 1 found 1 style finding (missing backticks on `MaxAuthTries 3` in the 02-reference file list), fixed; round 2 no findings.
+
+**Evidence**:
+- Verified: `npm run check` all green (tsc + eslint + prettier + `node --test`, 635 tests) — command output this session.
+- Verified: `sshd -t` pre-flight gates the ssh file and `caddy adapt` gates caddy rows before post-actions — `server/deploy.ts:806`, `:767-779` read this session.
+- Verified: change review #2 "no findings" — `.agents/reports/verification-findings.md` this session.
+
+**Current Status / TODOs**:
+- [x] implementation + local checks + docs
+- [x] independent change review (2 rounds, no open findings)
+- [ ] commit + push
+- [ ] owner "Test it yourself" steps 1–6 on mini (deploy, check, `sshd -T`, new ssh login, `apt purge log2ram`, `dpkg -l`)
+- [ ] finalize: roadmap's three 4e open items marked done
+
+**Blockers**: None
+
+**Files Modified**: `server/ssh/00-hardening.conf`, `server/manifest`, `docs/ki/server/03-security-and-networking.md`, `docs/manual/01-manual.md`, `docs/manual/02-reference.md`, `docs/work-log.md`
+**Plan**: `.agents/plans/4e-open-items.md`
+
+**Verification Status**: Verified - No Issues (`.agents/reports/verification-findings.md`, 2 rounds)
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-24 19:52] [nxd] [main] roadmap 4e S4 server config — done
 
 **Objective & Rationale**: roadmap item 4e S4 — the last infra-scan fixes, all server config (plan approved by owner 2026-11-24, 3 plan-review rounds clean; report `.agents/reports/plan-review-s4-server-config.md`).
