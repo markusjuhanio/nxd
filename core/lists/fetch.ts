@@ -3,8 +3,9 @@
 // the source catalog (LIST_SOURCES; C2-1 — the lists-import apply
 // step is gone), then every lists row is downloaded to
 // ctx.listsDir/listFileName(url) — file:// urls read the deployed
-// file under ctx.listsSrcDir only, anything else goes through fetch
-// (120 s timeout, redirects followed). A fetched file replaces the
+// file under ctx.listsSrcDir only (a regular file, not a link),
+// anything else goes through fetch (120 s timeout, redirects followed
+// hop by hop — every hop must stay on https). A fetched file replaces the
 // previous one atomically, and only when content changed. A fetch or
 // read error, a fetched list with zero name-shaped lines (an empty
 // file:// list is legitimate — the repo owns it), or a >50 % shrink
@@ -17,7 +18,7 @@
 // the input files, so the bundle refresh is part of the same command —
 // a failed rebuild exits non-zero but the fetched data stays
 // committed.
-import { mkdirSync, readdirSync, unlinkSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { BundleResult } from '../cdb/bundle.ts';
@@ -39,19 +40,23 @@ import { LIST_SOURCES, listFileName } from './sources.ts';
 
 // minimal fetch surface — tests inject a fake; global fetch satisfies
 // it (same pattern as update-check's UpdateFetch). `url` (undici's
-// final URL after redirects) and `body` (the byte stream) are optional
-// — a fake without them keeps the old text() path.
+// final URL after redirects), `body` (the byte stream) and `headers`
+// (read to walk redirect hops) are optional — a fake without them
+// keeps the old text() path.
+export interface ListFetchResponse {
+  body?: null | ReadableStream<Uint8Array>;
+  headers?: { get(name: string): string | null };
+  ok: boolean;
+  status: number;
+  text(): Promise<string>;
+  url?: string;
+}
+
 export interface ListFetch {
   (
     url: string,
-    init?: { signal?: AbortSignal },
-  ): Promise<{
-    body?: null | ReadableStream<Uint8Array>;
-    ok: boolean;
-    status: number;
-    text(): Promise<string>;
-    url?: string;
-  }>;
+    init?: { redirect?: 'manual'; signal?: AbortSignal },
+  ): Promise<ListFetchResponse>;
 }
 
 export interface ListUpdateRow {
@@ -68,7 +73,8 @@ export interface ListUpdateResult {
 }
 
 // Health signal only — a line counts when it carries a blockable
-// name: an adblock `||name^` entry (@@ exceptions excluded), a hosts
+// name: an adblock `||name^` entry (a `||` line without `^` is
+// dropped like parseListLine does; @@ exceptions excluded), a hosts
 // `ip name` pair, or a bare `name`. Comment/header lines (!, #, ;,
 // [) never count. The strict normalize/merge is A4's job.
 export const countListNames = (text: string): number => {
@@ -84,7 +90,13 @@ export const countListNames = (text: string): number => {
     let name: string;
     if (l.startsWith('||')) {
       const end = l.indexOf('^', 2);
-      name = l.slice(2, end === -1 ? undefined : end);
+      // parseListLine emits no rule for a terminator-less || line —
+      // counting it would pass the health guards while the generator
+      // emits nothing for the feed
+      if (end === -1) {
+        continue;
+      }
+      name = l.slice(2, end);
     } else {
       const f = l.split(/\s+/);
       name =
@@ -141,6 +153,41 @@ const readListBody = async (
   return Buffer.concat(chunks).toString('utf8');
 };
 
+// redirects are walked one hop at a time — res.url only reports the
+// last hop, so a https → http → https chain would pass undetected.
+// Every requested url (the list url and each resolved Location) must
+// stay on https; a 3xx without Location falls through to `http <s>`.
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const MAX_REDIRECT_HOPS = 8;
+
+const fetchList = async (
+  fetchFn: ListFetch,
+  url: string,
+): Promise<ListFetchResponse> => {
+  let u = url;
+  // one signal for the whole chain — a fresh timeout per hop would let
+  // a slow redirector hold a list fetch ~9 × 120 s
+  const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+  for (let hops = 0; ; hops++) {
+    if (!u.startsWith('https:')) {
+      throw new NxdError('failed', 'insecure redirect');
+    }
+    const res = await fetchFn(u, { redirect: 'manual', signal });
+    if (!REDIRECT_STATUSES.has(res.status) || res.headers === undefined) {
+      return res;
+    }
+    const loc = res.headers.get('location');
+    if (typeof loc !== 'string') {
+      return res;
+    }
+    if (hops >= MAX_REDIRECT_HOPS) {
+      throw new NxdError('failed', 'too many redirects');
+    }
+    await res.body?.cancel();
+    u = new URL(loc, u).toString();
+  }
+};
+
 // file:// reads stay inside ctx.listsSrcDir — the only legitimate
 // local lists are the deployed ones (core/lists/custom/ →
 // /opt/nxd/dns/lists). A url anywhere else is refused.
@@ -148,6 +195,15 @@ const readLocalList = (ctx: ServerContext, url: string): string | null => {
   const p = url.slice('file://'.length);
   const dir = `${ctx.listsSrcDir}/`;
   if (!p.startsWith(dir) || p.slice(dir.length).includes('/')) {
+    return null;
+  }
+  // a symlink inside listsSrcDir would read outside it — lstat the
+  // final component and take only a regular file
+  try {
+    if (!lstatSync(p).isFile()) {
+      return null;
+    }
+  } catch {
     return null;
   }
   return readIfExists(p);
@@ -198,14 +254,12 @@ export const listsUpdate = async (
       }
     } else {
       try {
-        const res = await fetchFn(row.url, {
-          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        });
+        const res = await fetchList(fetchFn, row.url);
         if (!res.ok) {
           error = `http ${res.status}`;
         } else if (res.url !== undefined && !res.url.startsWith('https:')) {
-          // undici reports the final URL after redirects — a downgrade
-          // off https is refused; a fake without url skips the check
+          // a fake can still report a url the hop loop never fetched —
+          // same refusal as a plaintext hop
           error = 'insecure redirect';
         } else {
           text = await readListBody(res, maxBytes);

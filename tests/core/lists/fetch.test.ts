@@ -2,7 +2,9 @@
 // fetched content replaces the list file atomically (and only when
 // it changed), an http error / empty body / >50 % shrink keeps the
 // last good file and sets last_error, file:// urls read only inside
-// listsSrcDir, and orphan *.txt files are swept. ctx.listFetch is
+// listsSrcDir (a regular file, not a link), redirects are followed
+// hop by hop with every hop on https, and orphan *.txt files are
+// swept. ctx.listFetch is
 // faked — no network; the store is a real temp-dir sqlite. The run's
 // A4 tail rebuilds blocklist.cdb through publishBundle — install is
 // handled for real so the bundle lands in the temp dir.
@@ -12,6 +14,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -107,6 +110,16 @@ const okFetch =
       text: () => Promise.resolve(b),
     });
   };
+
+// a redirect stub: 3xx status + headers.get('location') — the shape
+// the hop walk reads; a 3xx fake without headers falls into
+// `http <status>`
+const redirectTo = (status: number, location: string) => ({
+  headers: { get: () => location },
+  ok: false,
+  status,
+  text: () => Promise.resolve(''),
+});
 
 void test('ok fetch writes the file and stamps the row', async () => {
   const { ctx } = fixtureCtx();
@@ -380,4 +393,111 @@ void test('countListNames counts adblock, hosts and bare names', () => {
     '*.wild.example.com', // wildcard — not a validDomain
   ].join('\n');
   assert.equal(countListNames(text), 4);
+});
+
+void test('a || line without ^ is not counted', () => {
+  // parseListLine emits no rule for the same line — the count must
+  // agree or a feed of them passes the health guards while producing
+  // zero block rules
+  assert.equal(countListNames('||noend.example.com\n||ok.example.com^\n'), 1);
+});
+
+void test('a fetched list of || lines without ^ fails as empty', async () => {
+  const { ctx } = fixtureCtx();
+  useRunner(ctx);
+  seedLists(ctx, [{ category: 'ads', url: URL_A }]);
+  ctx.listFetch = okFetch({
+    [URL_A]: '||one.example.com\n||two.example.net\n',
+  });
+  const { rows } = await listsUpdate(ctx);
+  assert.deepEqual(rows, [{ error: 'no names in list', names: 0, url: URL_A }]);
+});
+
+void test('a file:// symlink inside listsSrcDir is refused', async () => {
+  const { ctx, dir } = fixtureCtx();
+  useRunner(ctx);
+  mkdirSync(ctx.listsSrcDir, { recursive: true });
+  // a real file outside the dir linked in — the textual confinement
+  // passes, the lstat regular-file check must refuse
+  writeFileSync(join(dir, 'outside.txt'), BODY);
+  symlinkSync(join(dir, 'outside.txt'), join(ctx.listsSrcDir, 'link.txt'));
+  const url = `file://${ctx.listsSrcDir}/link.txt`;
+  seedLists(ctx, [{ category: 'ads', url }]);
+  const { rows } = await listsUpdate(ctx);
+  assert.deepEqual(rows, [{ error: 'local file unreadable', names: 0, url }]);
+});
+
+void test('an https redirect chain is followed hop by hop', async () => {
+  const { ctx } = fixtureCtx();
+  useRunner(ctx);
+  seedLists(ctx, [{ category: 'ads', url: URL_A }]);
+  const seen: string[] = [];
+  ctx.listFetch = (url, init) => {
+    // auto-follow would walk the hops inside undici, unseen by the
+    // https check — the option is load-bearing, assert it
+    assert.equal(init?.redirect, 'manual');
+    seen.push(url);
+    if (url === URL_A) {
+      return Promise.resolve(redirectTo(302, 'https://cdn.example.org/b.txt'));
+    }
+    // a relative Location resolves against the current https url
+    if (url === 'https://cdn.example.org/b.txt') {
+      return Promise.resolve(redirectTo(301, '/final.txt'));
+    }
+    if (url === 'https://cdn.example.org/final.txt') {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve(BODY),
+      });
+    }
+    return Promise.reject(new Error('connection refused'));
+  };
+  const { rows } = await listsUpdate(ctx);
+  assert.deepEqual(rows, [{ error: null, names: NAMES, url: URL_A }]);
+  assert.deepEqual(seen, [
+    URL_A,
+    'https://cdn.example.org/b.txt',
+    'https://cdn.example.org/final.txt',
+  ]);
+});
+
+void test('a plaintext middle hop is refused', async () => {
+  const { ctx } = fixtureCtx();
+  useRunner(ctx);
+  seedLists(ctx, [{ category: 'ads', url: URL_A }]);
+  const file = join(ctx.listsDir, listFileName(URL_A));
+  mkdirSync(ctx.listsDir, { recursive: true });
+  writeFileSync(file, BODY);
+  // https → http → https: the final res.url would look safe — the hop
+  // walk refuses the plaintext hop itself
+  ctx.listFetch = (url) =>
+    url === URL_A
+      ? Promise.resolve(redirectTo(302, 'http://mid.example/x.txt'))
+      : Promise.reject(new Error('connection refused'));
+  const { rows } = await listsUpdate(ctx);
+  assert.deepEqual(rows, [
+    { error: 'insecure redirect', names: 0, url: URL_A },
+  ]);
+  assert.equal(readFileSync(file, 'utf8'), BODY);
+});
+
+void test('a redirect loop past the hop cap errors', async () => {
+  const { ctx } = fixtureCtx();
+  useRunner(ctx);
+  seedLists(ctx, [{ category: 'ads', url: URL_A }]);
+  ctx.listFetch = () => Promise.resolve(redirectTo(301, URL_A));
+  const { rows } = await listsUpdate(ctx);
+  assert.deepEqual(rows, [
+    { error: 'too many redirects', names: 0, url: URL_A },
+  ]);
+});
+
+void test('a redirect without Location falls into http <status>', async () => {
+  const { ctx } = fixtureCtx();
+  useRunner(ctx);
+  seedLists(ctx, [{ category: 'ads', url: URL_A }]);
+  ctx.listFetch = okFetch({ [URL_A]: { status: 301 } });
+  const { rows } = await listsUpdate(ctx);
+  assert.deepEqual(rows, [{ error: 'http 301', names: 0, url: URL_A }]);
 });

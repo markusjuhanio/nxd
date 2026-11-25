@@ -180,6 +180,20 @@ Tasks — each its own Planned task, in this order (each ships, tests and rolls 
 - **purge log2ram leftover conffiles** — **done** 2026-11-24, commit `harden sshd and restart caddy on config changes` (`7da8f78`) — owner ran `apt purge log2ram` on mini; `dpkg -l log2ram` finds nothing.
 - **Caddyfile env vars need restart, not reload** — **done** 2026-11-24, commit `harden sshd and restart caddy on config changes` (`7da8f78`) — decided `restart:caddy` on both Caddy manifest rows (owner decision); a reload cannot load new `{env.*}` values.
 
+**Third pass 2026-11-24** — report `.agents/reports/security-scan-findings.md`: the report's summary says 16 findings but the listing holds 14 (1 medium, 13 low) + 9 informational notes; every file:line cite was verified during the scan. Owner decisions 2026-11-25:
+
+- **Task shape** — split by area like S1–S4: four tasks below, each ships, tests and rolls back on its own.
+- **File-lock reclaim race** — narrow + document: re-check the dead pid inside the unlink precondition; the leftover race is documented in conventions.md.
+- **Optional items — all in scope**: conventions doc lines (`[DOT-REAL]` producer↔consumer, `NXD_DEPLOY_REEXEC`, loopback `:8053` header trust), `collect-evidence` `chown --` + `SUDO_USER` sanitize, work-log archive user-id scrub, unbound `use-caps-for-id: yes`, `randomBytes(16)` for new credentials.
+
+Tasks — each its own Planned task, in this order:
+
+- **F1 lists fetcher** — `core/lists/fetch.ts`: `countListNames` no longer counts `||name` lines missing the `^` terminator (the medium — a feed made of those passes the health guards while `blocklist.cdb` emits zero rules); `readLocalList` refuses non-regular files via `lstatSync` (a planted symlink in the deployed lists dir no longer reads outside it); redirects are walked hop by hop (`redirect: 'manual'`, every `Location` must resolve to `https:`, ~8 hops max) so a plaintext middle hop is refused — verified on Node 26: `manual` returns the real 3xx response and follow-mode `res.url` is final-hop only. Tests + the conventions `countListNames` line updated.
+- **F2 deploy + bundle + lock** — `server/deploy.ts`: manifest `r`/`s` path validation like `validLinkRow`; `core/cdb/bundle.ts`: MANIFEST member names limited to `^[\w.-]+$`; `core/runtime/fsx.ts`: re-check the dead pid inside the unlink precondition + the residual race documented; `NXD_DEPLOY_REEXEC` documented.
+- **F3 misc code hardening** — `collect-evidence.mts`: spawned tools resolved to fixed absolute paths (no PATH trojan) + `chown --` and a `SUDO_USER` shape check; `core/system/restore.ts`: `lstatSync` on extracted entries — symlinked top-level paths flagged, not followed; `core/profiles/mobileconfig.ts`: cached uuid file shape-checked, regenerated on mismatch; `core/system/events.ts`: `serialized()` keeps the line queue alive when a handler rejects.
+- **F4 server config + docs** — `dnsdist.conf`: request-path `parseRec` bounds checks + `pcall` like the response path; `Caddyfile` `@prof`: the full security header set like `public-root`; systemd drop-ins: `PrivateDevices`/`ProtectKernelTunables`/`ProtectKernelModules`/`ProtectControlGroups`/`RestrictAddressFamilies`/`LockPersonality`/`ProtectClock` (+ `PrivateTmp`/`LimitNOFILE` for caddy — verify h3/QUIC still works); unbound `use-caps-for-id: yes`; `randomBytes(16)` for new `sni`/`dl` credentials (validators + Caddyfile `p-` regex + tests — the conventions.md credential coupling); work-log archive user-id scrub; conventions doc lines for `[DOT-REAL]` and the loopback `:8053` trust boundary.
+- **Server checks before F4** — owner runs on mini, results feed F4: `sudo ufw status verbose` (SSH restriction confirm), `sudo unbound-checkconf /etc/unbound/unbound.conf -o module-config` (DNSSEC confirm), `systemctl cat dnsdist | grep -i cap` (where the :53 bind cap comes from — needed for the sandbox flags).
+
 ## 5. explain-project and test-me round on the finished base
 
 **Model: SWE-2 Flash Max.**
