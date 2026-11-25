@@ -18,11 +18,11 @@
 - [x] Verify leads, apply KI edits
 - [x] Apply Finnish owner-docs edits
 - [x] Docs review (#1: 2 low fixed; #2 clean)
-- [ ] Owner commit
+- [x] Owner commit (`bd2c4d8`, `0322066`, `9dd4948` — pushed)
 
 **Blockers**: None
 **Files Modified**: `docs/ki/*` (7 modules + `conventions.md`), `docs/manual/01,02,03,05,06`, `docs/work-log.md`
-**Git Context**: audited `8ee807a`; changes uncommitted
+**Git Context**: audited `8ee807a`; `bd2c4d8` point owner docs at the finnish-style skill; `0322066` sync kis and owner docs to the code state; `9dd4948` fix the ip limit figure to the deployed 200
 
 ## [2026-11-25 10:48] [nxd] [main] G security-scan fixes
 
