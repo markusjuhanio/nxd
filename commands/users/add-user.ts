@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// add-user.ts — create a user (account + name) with its default profile
-// and optional rate limit (core/users/lifecycle.ts addUser). Only the
-// first three add-profile lines print — the URLs stay hidden
-// (decision 2026-11-17 keeps the head cut but not its exit-code
-// masking: a failed add now stops the command).
+// add-user.ts — create a user (account + name) with its default and
+// none profiles and optional rate limit (core/users/lifecycle.ts
+// addUser). Only the first three add-profile lines of each profile
+// print — the URLs stay hidden (decision 2026-11-17 keeps the head cut
+// but not its exit-code masking: a failed add now stops the command).
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
@@ -45,8 +45,10 @@ export const main = async (
   const res = await addUser(ctx, acct, name, qps);
   // the `| head` cut, kept: the URL lines stay hidden (the
   // Pi-hole group line was one of the printed four until C2-1)
-  for (const line of addedProfileLines(res.added).slice(0, 3)) {
-    io.out.write(`${line}\n`);
+  for (const p of res.added) {
+    for (const line of addedProfileLines(p).slice(0, 3)) {
+      io.out.write(`${line}\n`);
+    }
   }
   // rate-limit "$USR" "$QPS" ran when QPS > 0
   if (res.limit !== null) {

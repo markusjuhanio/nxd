@@ -145,11 +145,11 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `show-account <tili>` | tilin tiedot |
 | `set-quota <tili> <käyttäjiä> <profiileja>` | muuttaa tilin käyttäjä- ja profiilimäärän ylärajat |
 | `del-account <tili>` | poistaa tilin (vain jos tilillä ei ole käyttäjiä) |
-| `add-user <tili> <nimi> [qps]` tai `add-user <id> [qps]` | luo käyttäjän ja sille default-profiilin |
+| `add-user <tili> <nimi> [qps]` tai `add-user <id> [qps]` | luo käyttäjän ja sille default- ja none-profiilit (`none` ei suodata mitään) |
 | `show-users` | listaa käyttäjät |
 | `show-user <käyttäjä>` | käyttäjän tiedot |
 | `del-user <id>` | poistaa käyttäjän; profiilien aiempien päivien uhkaestorivit poistuvat samalla |
-| `add-profile <käyttäjä> [profiili] [account]` | lisää profiilin: `default`, `ads`, `security`, `kids` tai `none` (ei suodatusta, vain erikseen) |
+| `add-profile <käyttäjä> [profiili] [account]` | lisää profiilin: `default`, `ads`, `threat`, `kids` tai `none` (ei suodatusta) |
 | `del-profile <käyttäjä> <profiili>` | poistaa profiilin (kysyy vahvistuksen); profiilin aiempien päivien uhkaestorivit poistuvat samalla; kieltäytyy, jos profiilin `u/<käyttäjä>/<profiili>`-tunniste on sidottuna dnsdistin asetuksissa (esim. tv-boksi) — poista ensin sidos `dnsdist.conf`ista |
 | `show-profile <käyttäjä> <profiili>` | näyttää profiilin osoitteet (DoH, DoT, iOS-latauslinkki) |
 | `rotate-sni <käyttäjä> <profiili>` | vaihtaa jaetun DoT/DoH-tunnisteen (SNI) ja renderöi iOS-profiilin uudelleen — asenna se laitteelle uudelleen |
@@ -163,7 +163,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 
 | Komento | Kuvaus |
 |---|---|
-| `allow-domain <kohde> <domain>` | sallii nimen (`*.nimi` = alinimineen); kohde `<käyttäjä> <profiili>`, `<käyttäjä> all` tai `@<tili>`; kids- ja security-profiili kysyy vahvistuksen `(y/n)` |
+| `allow-domain <kohde> <domain>` | sallii nimen (`*.nimi` = alinimineen); kohde `<käyttäjä> <profiili>`, `<käyttäjä> all` tai `@<tili>`; kids- ja threat-profiili kysyy vahvistuksen `(y/n)` |
 | `deny-domain <kohde> <domain>` | estää nimen (kaikki profiilit) |
 | `del-domain <kohde> <domain>` | poistaa kohteen oman sallinnan ja eston |
 | `show-domains <kohde>` | näyttää kohteen omat säännöt (`<käyttäjä>` = kaikki tasot) |
@@ -285,7 +285,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 ### Omat domainit (salli ja estä)
 
 - Sallinta voittaa aina eston, millä tasolla tai listalla esto tahansa on.
-- Tasot: profiili (`<käyttäjä> <profiili>`), käyttäjä (`<käyttäjä> all`) ja tili (`@<tili>`). Käyttäjä- ja tilitason sallinnat koskevat vain default- ja ads-profiileja, eivät kids- eikä security-profiileja.
+- Tasot: profiili (`<käyttäjä> <profiili>`), käyttäjä (`<käyttäjä> all`) ja tili (`@<tili>`). Käyttäjä- ja tilitason sallinnat koskevat vain default- ja ads-profiileja, eivät kids- eikä threat-profiileja.
 - Enintään 200 sääntöä kohdetta kohden (käyttäjä- ja tilitaso laskee sallinnat ja estot erikseen, profiilitaso yhdessä).
 - Komennot: `allow-domain`, `deny-domain`, `del-domain`, `show-domains`.
 - `esimerkki.fi` = vain tämä nimi, `*.esimerkki.fi` = nimi ja kaikki alinimet.

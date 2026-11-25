@@ -10,11 +10,11 @@
 // Own-domain rules merge like the Pi-hole group linking:
 // user/account rows hit every profile of that user/account except
 // that their ALLOWS only reach the default and ads profiles
-// (kids/security never inherit a parent's allow); profile rows hit
+// (kids/threat never inherit a parent's allow); profile rows hit
 // their own profile. Allow beats deny on the same name+kind, like
 // Pi-hole's whitelist group winning over the deny group. The
 // optional globalAllow list (nxd-whitelist, core/lists/whitelist.ts)
-// seeds every record's merge — it reaches kids and security too.
+// seeds every record's merge — it reaches kids and threat too.
 import type { DatabaseSync } from 'node:sqlite';
 
 import type { OwnRule, UserRecord } from '../cdb/records.ts';

@@ -10,7 +10,7 @@ Generated from the work order; do not edit by hand, regenerate after work-order 
 
 ## Filtering and protection
 
-- Filter profiles to choose from: standard, ads-only, security-only and kids — Done
+- Filter profiles to choose from: standard, ads-only, threats-only and kids — Done
 - Blocklists refresh automatically several times a day — Done
 - Scam and malware sites are blocked and counted as threat hits — Done
 - The kids profile also blocks adult content, gambling, piracy and proxy bypasses — Done

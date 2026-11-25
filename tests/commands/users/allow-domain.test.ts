@@ -11,6 +11,7 @@ import { main } from '../../../commands/users/allow-domain.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { listOwnDomainRows, readStore } from '../../../core/store/db.ts';
 import {
+  FIXTURE,
   fixtureCtx,
   inText,
   makeIo,
@@ -101,8 +102,23 @@ void test('allow-domain user and account levels', async () => {
   ]);
 });
 
-void test('allow-domain kids/security confirm', async () => {
-  const { ctx } = fixtureCtx();
+void test('allow-domain kids/threat confirm', async () => {
+  const { ctx } = fixtureCtx({
+    rows: {
+      profiles: [
+        ...FIXTURE.profiles,
+        {
+          acct: 'a1x',
+          dl: 'p-eeeeeeeeeeeeeeee',
+          profile: 'threat',
+          sni: 'eeeeeeeeeeeeeeee.example.com',
+          statsOff: false,
+          threatlogOff: false,
+          user: 'a1x_liisa',
+        },
+      ],
+    },
+  });
   // 'n' → cancelled, no store write
   const { err, io, out } = makeIo();
   io.in = inText('n\n', true);
@@ -121,6 +137,15 @@ void test('allow-domain kids/security confirm', async () => {
     0,
   );
   assert.equal(stdoutText(out2), 'allowed: example.com for a1x_liisa/kids\n');
+  // the renamed threat profile asks the same confirm
+  const { err: errT, io: ioT, out: outT } = makeIo();
+  ioT.in = inText('n\n', true);
+  assert.equal(
+    await runMain(main, ctx, ['liisa', 'threat', 'example.com'], ioT),
+    1,
+  );
+  assert.equal(stdoutText(outT), 'cancelled\n');
+  assert.ok(stderrText(errT).includes('bypasses threat protection'));
   // IFS trim: '  yes  ' still matches ^[yY]([eE][sS])?$
   const { io: io3 } = makeIo();
   io3.in = inText('  yes  \n');

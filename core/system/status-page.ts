@@ -60,13 +60,13 @@ const PROFILE_TEXT: Record<string, ProfileText> = {
     tEn: 'Kids',
     tFi: 'Lapset',
   },
-  security: {
+  threat: {
     dEn: 'Blocks malware, phishing, scams and fake sites only. Ads are not blocked.',
     dFi: 'Estää vain haittaohjelmat, kalastelun, huijaukset ja valesivut. Mainoksia ei estetä.',
-    sEn: 'Security',
-    sFi: 'Tietoturva',
-    tEn: 'Security',
-    tFi: 'Tietoturva',
+    sEn: 'Threats',
+    sFi: 'Uhkien esto',
+    tEn: 'Threats',
+    tFi: 'Uhkien esto',
   },
 };
 
@@ -110,13 +110,13 @@ export const buildPublicPage = async (
   const usr = requireStoreUser(ctx, userArg);
   const outDir = ctx.publicBuiltDir;
   const liveDir = dirname(ctx.publicIndex);
-  // per profile default/ads/security/kids:
+  // per profile default/ads/threat/kids:
   // the user+profile row (the store's profiles table since b3-2; the
   // bash grepped 'user="USR", profile="P"' lines), dl/sni into the
   // card + tab.
   const cardLines: string[] = [];
   const tabLines: string[] = [];
-  for (const p of ['default', 'ads', 'security', 'kids']) {
+  for (const p of ['default', 'ads', 'threat', 'kids']) {
     const row = storeProfileRow(ctx, usr, p);
     if (row === null) {
       continue; // grep || continue

@@ -60,8 +60,10 @@ void test('add-user both arg forms and qps', async () => {
   assert.equal(await runMain(main, ctx, ['a1x', 'newbie', '75'], io), 0);
   assert.equal(stderrText(err), '');
   const text = stdoutText(out);
-  // first 4 add-profile lines only (head -n 4), then rate-limit, then hint
+  // first 3 add-profile lines of EACH profile (head -n 4), then
+  // rate-limit, then hint — add-user creates default + none
   assert.ok(text.includes('profile default added to user a1x_newbie'));
+  assert.ok(text.includes('profile none added to user a1x_newbie'));
   assert.ok(text.includes('DoT test: 192.0.2.1\n'));
   assert.ok(!text.includes('DoH:     '));
   assert.ok(text.includes('limit for a1x_newbie: 75 qps per profile\n'));
@@ -70,6 +72,7 @@ void test('add-user both arg forms and qps', async () => {
   try {
     assert.ok(getUserRow(db, 'a1x_newbie') !== null);
     assert.ok(getProfileRow(db, 'a1x_newbie', 'default') !== null);
+    assert.ok(getProfileRow(db, 'a1x_newbie', 'none') !== null);
     assert.equal(
       listLimitRows(db).find((l) => l.key === 'a1x_newbie')?.value,
       '75',
@@ -85,6 +88,7 @@ void test('add-user both arg forms and qps', async () => {
   assert.equal(await runMain(main, ctx2, ['a1x_quiet', '0'], i2), 0);
   const text2 = stdoutText(o2);
   assert.ok(!text2.includes('limit for'));
+  assert.ok(text2.includes('profile none added to user a1x_quiet\n'));
   assert.ok(text2.includes('show links: show-profile a1x_quiet default\n'));
 });
 
@@ -99,6 +103,9 @@ void test('add-user accepts "service" as a plain name', async () => {
   assert.equal(
     stdoutText(out),
     'profile default added to user a1x_service\n' +
+      'DoH test: HTTP 200 (expected 200)\n' +
+      'DoT test: 192.0.2.1\n' +
+      'profile none added to user a1x_service\n' +
       'DoH test: HTTP 200 (expected 200)\n' +
       'DoT test: 192.0.2.1\n' +
       'limit for a1x_service: 50 qps per profile\n' +

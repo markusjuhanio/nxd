@@ -1,6 +1,6 @@
 // core/users/lifecycle.ts — the user write side of the core/commands
-// split (decision 2026-11-17, step 2): add user (account+name → one
-// 'default' profile + optional limit), delete user (all profiles + limit
+// split (decision 2026-11-17, step 2): add user (account+name → 'default'
+// + 'none' profiles + optional limit), delete user (all profiles + limit
 // + user-level own-domain rows), set stats and threat-log flags. Typed:
 // data out, NxdError / ExecError on failure, no io, no prompts, no exit
 // codes. Roadmap 2 b2-3: addUser's quota/duplicate checks run inside
@@ -31,19 +31,24 @@ import { writeStore } from '../store/publish.ts';
 import { resolveStoreUser, resolveUser, storeProfilePairs } from './users.ts';
 
 export interface AddUserResult {
-  added: AddedProfile;
+  added: AddedProfile[];
   limit: string | null;
   user: string;
 }
 
 // add-user — the account/name form's core: quota + duplicate checks,
-// add-profile for the 'default' profile, then the optional rate limit.
-// No output is captured: the decision keeps only the first three add
-// lines on the command side, and an add-profile failure now propagates
-// (the `| head -n 4` exit-code masking is gone). The user/profile quota
-// and duplicate-user checks moved into addProfile's transaction (b2-3)
-// so user + default profile + checks commit atomically; the account
-// existence pre-check stays outside like deleteAccount's.
+// add-profile for the 'default' then the 'none' profile (none filters
+// no categories — PROFILE_CATEGORY_SETS has no entry for it), then the
+// optional rate limit. No output is captured: the decision keeps only
+// the first three add lines of each profile on the command side, and an
+// add-profile failure now propagates (the `| head -n 4` exit-code
+// masking is gone). The user/profile quota and duplicate-user checks
+// moved into addProfile's transaction (b2-3) so user + profiles +
+// checks commit atomically; the account existence pre-check stays
+// outside like deleteAccount's. The quota pre-check counts both
+// profiles (+2); if the 'none' add fails after 'default' committed the
+// error propagates and the user keeps 'default' only — no rollback of
+// the first profile.
 export const addUser = async (
   ctx: ServerContext,
   acct: string,
@@ -68,10 +73,10 @@ export const addUser = async (
   }
   // the full id; the duplicate check itself is in the txn
   const usr = `${acct}_${name}`;
-  // add-profile "$USR" default "$ACCT" | head -n 4. The head
-  // masked the exit code; now an add-profile failure propagates and
-  // add-user stops before the limit.
-  const added = await addProfile(ctx, usr, 'default', acct, {
+  // add-profile "$USR" default "$ACCT" | head -n 4, then the same for
+  // 'none'. The head masked the exit code; now an add-profile failure
+  // propagates and add-user stops before the limit.
+  const first = await addProfile(ctx, usr, 'default', acct, {
     checks: (db) => {
       const row = getAccountRow(db, acct);
       if (row === null) {
@@ -87,7 +92,7 @@ export const addUser = async (
       }
       const profs = listProfileRows(db).filter((p) => p.acct === acct).length;
       const mpN = bashTestInt(row.maxProfiles);
-      if (mpN === null || BigInt(profs) + 1n > mpN) {
+      if (mpN === null || BigInt(profs) + 2n > mpN) {
         throw new NxdError(
           'limit',
           `profile limit reached for ${acct} (${profs}/${row.maxProfiles})`,
@@ -98,13 +103,21 @@ export const addUser = async (
       }
     },
   });
+  // the second profile: 'none' filters no blocklist categories. No
+  // checks hook — the user exists now and addProfile's own duplicate +
+  // account-quota checks still run inside its transaction.
+  const none = await addProfile(ctx, usr, 'none', acct);
   // `qps ""` or "0" → no limit write (bash's
   // `[ "$QPS" -gt 0 ]` guard; a new user has no limit to remove)
   const qn = bashTestInt(qps);
   if (qn !== null && qn > 0n) {
     await applyLimit(ctx, usr, qps);
   }
-  return { added, limit: qn !== null && qn > 0n ? qps : null, user: usr };
+  return {
+    added: [first, none],
+    limit: qn !== null && qn > 0n ? qps : null,
+    user: usr,
+  };
 };
 
 export interface DeleteUserResult {

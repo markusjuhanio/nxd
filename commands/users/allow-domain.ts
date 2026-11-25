@@ -2,7 +2,7 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 // allow-domain.ts — own allow rules in the store (the gravity.db write
-// is gone since C2-1; ports allow-domain; set -e): kids/security
+// is gone since C2-1; ports allow-domain; set -e): kids/threat
 // profile allows bypass that protection, so they ask first. Arg
 // parsing, the confirm and the output live here; the store write is
 // core/users/own-domains.ts addOwnDomain (core/commands split step 3).
@@ -51,7 +51,7 @@ export const main = async (
   const dom = requireOwnDomain(domainArg);
   // the confirm; 'eof' exits silently like the
   // bash `read` failure under set -e, 'no' prints cancelled
-  if (t.level === 'profile' && (t.prof === 'kids' || t.prof === 'security')) {
+  if (t.level === 'profile' && (t.prof === 'kids' || t.prof === 'threat')) {
     const ans = await confirm(
       io,
       `allowing ${domainArg} bypasses ${t.prof} protection for this name on ${t.usr}/${t.prof}. continue? (y/n) `,

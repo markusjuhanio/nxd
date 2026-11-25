@@ -181,13 +181,13 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 Account commands read and write the `accounts` table in `/var/lib/nxd/data.sqlite` since roadmap 2(b2-2) (`accounts.lua` is retired): each write is one `writeStore` transaction with a single audit line — `add-account <id>` (the shared 150 qps `@id` limit commits in the same transaction), `set-quota <acct> <mu> <mp>`, `del-account <acct>` (row + `@acct` limit + the account-level own-domain rows in one transaction); every commit republishes `users.cdb`+`config.cdb`.
 
 ### User Commands
-- `add-user <account> <name> [qps]` (or `add-user <id> [qps]` — the `<acct>_<name>` form split at the first underscore): Provision user under account (auto-creates the `default` profile only; `add-profile` adds the rest).
+- `add-user <account> <name> [qps]` (or `add-user <id> [qps]` — the `<acct>_<name>` form split at the first underscore): Provision user under account (auto-creates `default` and `none` profiles — `none` filters nothing; `add-profile` adds the rest).
 - `show-users`: List all users — account groups, per-user limits, profile names.
 - `show-user <user>`: Inspect specific user, member profiles, and active QPS caps.
 - `del-user <account_user>`: Delete user, purging profiles, limits, its user-level own-domain rows, and each deleted profile's past-day threat-hit lines.
 
 ### Profile Commands
-- `add-profile <user> [profile_name] [account]`: Provision profile (`default`, `ads`, `security`, `kids`, `none`); `[account]` is required only when the user has no existing row to derive it from.
+- `add-profile <user> [profile_name] [account]`: Provision profile (`default`, `ads`, `threat`, `kids`, `none`); `[account]` is required only when the user has no existing row to derive it from.
 - `del-profile <user> <profile_name>`: Remove profile and its past-day threat-hit lines (no last-profile guard — the users row goes with the last profile via `deleteUserRowIfProfileless`, so `del-user` then reports `user not found`). Refuses when the deployed `dnsdist.conf` binds the profile's `u/<user>/<profile>` alias — `profile <user>/<profile> is bound in dnsdist.conf` (stage C1, the MAC-client guard's replacement; unbind in the conf first).
 - `show-profile <user> <profile_name>`: Print endpoints (iOS mobileconfig URL, Android DoT FQDN, DoH URL).
 - `rotate-sni <user> <profile_name>`: Generate new random DoT/DoH credential — the SNI (re-renders the mobileconfig since the DoH URL embeds it; reinstall the profile).
@@ -198,7 +198,7 @@ Account commands read and write the `accounts` table in `/var/lib/nxd/data.sqlit
 User/profile writes go to the `users`/`profiles` tables in `/var/lib/nxd/data.sqlite` since roadmap 2(b2-3) (readers moved to the store in b3; `users.lua` deleted C2-2): each write is one `writeStore` transaction with a single audit line and the `users.cdb`/`config.cdb` republish every commit does — `add-profile <usr> <prof>` (a post-commit failure compensates with a second transaction and a `… rollback` audit line), `del-profile <usr> <prof>`, `rotate-sni|rotate-download-path <usr> <prof>` (a secret that already changed fails `conflict` instead of silently matching nothing), `set-stats <usr> on|off`, `set-threats <usr> on|off`. `add-user`/`del-user` produce these same per-profile lines — `del-user` stays one transaction per profile and can still stop partway.
 
 ### Own-Domain Commands
-- `allow-domain <user> <profile|all> <domain>` | `@<account> <domain>`: Allow an exact name or `*.name` (`kind='regex'`, `(\.|^)name$` semantics) for the target; kids/security profile allows ask `(y/n)`.
+- `allow-domain <user> <profile|all> <domain>` | `@<account> <domain>`: Allow an exact name or `*.name` (`kind='regex'`, `(\.|^)name$` semantics) for the target; kids/threat profile allows ask `(y/n)`.
 - `deny-domain <user> <profile|all> <domain>` | `@<account> <domain>`: Same syntax, deny rule — never prompts.
 - `del-domain <user> <profile|all> <domain>` | `@<account> <domain>`: Remove the rule (both actions of the name+kind); `not-found` when absent.
 - `show-domains <user>`: List every own rule affecting a user — user, each profile, account levels; reads the `own_domains` table (a missing store fails the target lookup — `user not found:` / `unknown account:` / `profile not found:`).

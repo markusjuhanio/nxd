@@ -40,7 +40,7 @@ User (customer):
 2. Account overview: users, profiles, quotas.
 3. Add / delete user and profile within quotas.
 4. Install view per profile: iPhone download link, Android DoT name, browser DoH address (as `show-profile`); rotate a leaked secret.
-5. Own domains: allow / deny / delete at profile, user and account level (as `allow-domain` etc., same 200-rule limit and kids/security rules).
+5. Own domains: allow / deny / delete at profile, user and account level (as `allow-domain` etc., same 200-rule limit and kids/threat rules).
 6. Usage: queries and block % per profile (as `usage`), stats on/off (`set-stats`).
 
 Owner (CLI only in v1): create account and its login, quotas (`set-quota`). Admin app later.

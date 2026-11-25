@@ -26,7 +26,7 @@ void test('commands LIST equals the bash heredoc', () => {
  set-quota <account> <users> <profiles>
    change user and profile limits
  add-user <account> <name> [qps]
-   new user: default profile, 50 qps (or: add-user <id> [qps])
+   new user: default+none profiles, 50 qps (or: add-user <id> [qps])
  del-user <id>
    delete all profiles of user
  rate-limit [user|@account|ip] [qps]
@@ -40,14 +40,14 @@ PROFILES
  show-profile <user> <profile>
    links, names
  add-profile <user> [profile] [account]
-   profile defaults to "default" (default, ads, security, kids)
+   profile defaults to "default" (default, ads, threat, kids)
  del-profile <user> <profile>
    delete a profile
 
 OWN DOMAINS (*.name = with subdomains)
  target: <user> <profile> | <user> all | @<account>
  allow-domain <target> <domain>
-   allow (user/account: default and ads only; kids/security profile asks first)
+   allow (user/account: default and ads only; kids/threat profile asks first)
  deny-domain <target> <domain>
    block (all profiles)
  del-domain <target> <domain>

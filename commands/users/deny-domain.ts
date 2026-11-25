@@ -3,7 +3,7 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 // deny-domain.ts — own deny rules in the store (the gravity.db write
 // is gone since C2-1; ports deny-domain; set -e). Applies to every
-// profile of the level, kids/security included — no confirm. Arg
+// profile of the level, kids/threat included — no confirm. Arg
 // parsing and output live here; the store write is
 // core/users/own-domains.ts addOwnDomain (core/commands split step 3).
 import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
