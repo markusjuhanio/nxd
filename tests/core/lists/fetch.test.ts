@@ -1,13 +1,14 @@
 // Tests for core/lists/fetch.ts — the blocklist fetcher:
 // fetched content replaces the list file atomically (and only when
-// it changed), an http error / empty body / >50 % shrink keeps the
-// last good file and sets last_error, file:// urls read only inside
-// listsSrcDir (a regular file, not a link), redirects are followed
-// hop by hop with every hop on https, and orphan *.txt files are
-// swept. ctx.listFetch is
-// faked — no network; the store is a real temp-dir sqlite. The run's
-// A4 tail rebuilds blocklist.cdb through publishBundle — install is
-// handled for real so the bundle lands in the temp dir.
+// it changed), an http error / empty body / a fetched list under a
+// third of its stored names keeps the last good file and sets
+// last_error — file:// lists skip the shrink guard — file:// urls
+// read only inside listsSrcDir (a regular file, not a link),
+// redirects are followed hop by hop with every hop on https, and
+// orphan *.txt files are swept. ctx.listFetch is faked — no
+// network; the store is a real temp-dir sqlite. The run's A4 tail
+// rebuilds blocklist.cdb through publishBundle — install is handled
+// for real so the bundle lands in the temp dir.
 import assert from 'node:assert/strict';
 import {
   existsSync,
@@ -164,20 +165,37 @@ void test('http error keeps the old file and sets last_error', async () => {
   assert.equal(row.lastOk, '100'); // untouched
 });
 
-void test('a >50% shrink keeps the last good file', async () => {
+void test('a fetched list under a third keeps the last good file', async () => {
   const { ctx } = fixtureCtx();
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
-  setStatus(ctx, URL_A, { lastError: '', lastOk: '100', nameCount: NAMES });
+  setStatus(ctx, URL_A, { lastError: '', lastOk: '100', nameCount: 30 });
   const file = join(ctx.listsDir, listFileName(URL_A));
   mkdirSync(ctx.listsDir, { recursive: true });
   writeFileSync(file, BODY);
   ctx.listFetch = okFetch({ [URL_A]: '||one.example.com^\n' });
   const { rows } = await listsUpdate(ctx);
   assert.equal(rows[0]?.names, 0);
-  assert.match(rows[0]?.error ?? '', /^list shrunk 3 → 1$/);
+  assert.match(rows[0]?.error ?? '', /^list shrunk 30 → 1$/);
   assert.equal(readFileSync(file, 'utf8'), BODY);
-  assert.equal(rowOf(ctx, URL_A).lastError, 'list shrunk 3 → 1');
+  assert.equal(rowOf(ctx, URL_A).lastError, 'list shrunk 30 → 1');
+});
+
+void test('a fetched list keeping a third is ok', async () => {
+  const { ctx } = fixtureCtx();
+  useRunner(ctx);
+  seedLists(ctx, [{ category: 'ads', url: URL_A }]);
+  setStatus(ctx, URL_A, { lastError: '', lastOk: '100', nameCount: 30 });
+  const body = Array.from(
+    { length: 10 },
+    (_, i) => `||n${i}.example.com^`,
+  ).join('\n');
+  ctx.listFetch = okFetch({ [URL_A]: `${body}\n` });
+  const { rows } = await listsUpdate(ctx);
+  assert.deepEqual(rows, [{ error: null, names: 10, url: URL_A }]);
+  const row = rowOf(ctx, URL_A);
+  assert.equal(row.nameCount, 10);
+  assert.equal(row.lastError, '');
 });
 
 void test('an oversized body errors and keeps the previous file', async () => {
@@ -289,7 +307,7 @@ void test('an empty file:// list is ok — the repo owns it', async () => {
   assert.notEqual(row.lastOk, '0');
 });
 
-void test('a file:// list emptied after names is a shrink, not ok', async () => {
+void test('a file:// list emptied after names is ok', async () => {
   const { ctx } = fixtureCtx();
   useRunner(ctx);
   mkdirSync(ctx.listsSrcDir, { recursive: true });
@@ -298,7 +316,24 @@ void test('a file:// list emptied after names is a shrink, not ok', async () => 
   seedLists(ctx, [{ category: 'ads', url }]);
   setStatus(ctx, url, { lastError: '', lastOk: '100', nameCount: NAMES });
   const { rows } = await listsUpdate(ctx);
-  assert.equal(rows[0]?.error, `list shrunk ${NAMES} → 0`);
+  assert.deepEqual(rows, [{ error: null, names: 0, url }]);
+  const row = rowOf(ctx, url);
+  assert.equal(row.lastError, '');
+  assert.equal(row.nameCount, 0);
+  assert.notEqual(row.lastOk, '0');
+});
+
+void test('a file:// list shrunk at all is ok', async () => {
+  const { ctx } = fixtureCtx();
+  useRunner(ctx);
+  mkdirSync(ctx.listsSrcDir, { recursive: true });
+  writeFileSync(join(ctx.listsSrcDir, 'shrunk.txt'), '||one.example.com^\n');
+  const url = `file://${ctx.listsSrcDir}/shrunk.txt`;
+  seedLists(ctx, [{ category: 'ads', url }]);
+  setStatus(ctx, url, { lastError: '', lastOk: '100', nameCount: NAMES });
+  const { rows } = await listsUpdate(ctx);
+  assert.deepEqual(rows, [{ error: null, names: 1, url }]);
+  assert.equal(rowOf(ctx, url).nameCount, 1);
 });
 
 void test('orphan *.txt files are swept', async () => {

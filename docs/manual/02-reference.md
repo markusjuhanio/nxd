@@ -640,7 +640,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `update-caddy [--build-only]` | Caddyn rakennus ja vaihto |
 | `build-public-page [user]` (muu kuin `nxd_public` vaatii vahvistuksen `(y/n)`), `public-page on\|off` | julkinen sivu |
 | `commands` | komentolista |
-| `lists-update` | synkronoi `lists`-taulun `LIST_SOURCES`-luetteloon ja lataa estolistat kansioon `/var/lib/nxd/lists/` (`<urlin tiiviste>.txt`); virhe, yli 128 Mt:n lataus (`list too large`), ei-https-uudelleenohjaus (`insecure redirect`), verkosta tyhjänä tullut tai yli 50 % pienentynyt lista säilyttää edellisen toimivan tiedoston (tyhjä oma lista on sallittu); ei-tyhjän ajon lopuksi listat käännetään `blocklist.cdb`:ksi ja julkaistaan uusi pakettiversio |
+| `lists-update` | synkronoi `lists`-taulun `LIST_SOURCES`-luetteloon ja lataa estolistat kansioon `/var/lib/nxd/lists/` (`<urlin tiiviste>.txt`); virhe, yli 128 Mt:n lataus (`list too large`), ei-https-uudelleenohjaus (`insecure redirect`), verkosta tyhjänä tullut tai edelliseen nimimäärään verrattuna alle kolmasosan kutistunut lista säilyttää edellisen toimivan tiedoston (omilla `file://`-listoilla ei ole kutistumisrajaa); ei-tyhjän ajon lopuksi listat käännetään `blocklist.cdb`:ksi ja julkaistaan uusi pakettiversio |
 | `bundle-build` | rakentaa `blocklist.cdb`:n ladatuista listoista, `users.cdb`:n ja `config.cdb`:n tietokannasta ja julkaisee ne uutena versiona kansiossa `/var/lib/nxd/bundle/v<n>/` (`current`-linkki vaihtuu atomisesti, 3 uusinta versiota säilyy, muuttumattomat lähteet eivät tuota uutta versiota; dnsdist päättää paketista, `why` ja `inspect` lukevat sitä) |
 | `deploy [status\|dry-run\|<commit>]` | repon muutosten käyttöönotto palvelimelle (ks. Repo ja deploy) |
 

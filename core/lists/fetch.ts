@@ -8,9 +8,10 @@
 // hop by hop — every hop must stay on https). A fetched file replaces the
 // previous one atomically, and only when content changed. A fetch or
 // read error, a fetched list with zero name-shaped lines (an empty
-// file:// list is legitimate — the repo owns it), or a >50 % shrink
-// vs the stored name_count keeps the last good file and records
-// last_error;
+// file:// list is legitimate — the repo owns it), or a fetched list
+// under a third of the stored name_count keeps the last good file
+// and records last_error; file:// lists skip the shrink guard —
+// the repo owns their size;
 // success stamps last_ok/name_count and clears last_error. The
 // status updates land in one writeStore transaction; orphan *.txt
 // files whose url is gone from the table are removed. The run ends
@@ -273,7 +274,7 @@ export const listsUpdate = async (
       names = countListNames(text);
       if (names === 0 && !local) {
         error = 'no names in list';
-      } else if (row.nameCount > 0 && names * 2 < row.nameCount) {
+      } else if (!local && row.nameCount > 0 && names * 3 < row.nameCount) {
         error = `list shrunk ${row.nameCount} → ${names}`;
       }
     }

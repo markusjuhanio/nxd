@@ -1,3 +1,44 @@
+## [2026-11-25 23:21] [nxd] [main] lists-update shrink guard + CTI restore — plans stage
+
+**Objective & Rationale**: owner hit `fail lists-update` on mini — cutting `nxd-ads.txt` from 28 to 13 names tripped the >50% shrink guard (`core/lists/fetch.ts`), which keeps the old file and never updates the stored count. Owner also asked to restore the DNSBunker CTI list (removed 2026-11-23) into threat.
+
+**Implementation Plan Summary**:
+- Plan 1 approved: `.agents/plans/lists-local-shrink.md` — `file://` lists skip the shrink guard entirely; fetched lists fail only when under a third of stored `nameCount` remains (`names * 3 < nameCount`, was `* 2`); tests + 5 doc files.
+- Plan 2 written, NOT yet approved: `.agents/plans/lists-cti-restore.md` — add `https://raw.githubusercontent.com/DNSBunker/CTI/main/adblock.txt` → `threat` in `LIST_SOURCES` (back to 15 urls); test pins size/category counts; docs sync. Run its mini tests after plan 1's deploy (count is 15 only then).
+
+**Walkthrough Summary**:
+- Diagnosed: stored `name_count` 28 vs new 13 → `list shrunk 28 → 13`; the error path keeps the old count so it fails every run; the old 28-name copy stays in the blocklist until fixed.
+- Gave owner manual sqlite reset on mini (`name_count=13` + `lists-update` + `check`); no output pasted — unverified whether run.
+- Owner chose "Both" (reset now + code fix); then refined the gate: fetched lists fail below 1/3 remaining, not half; own `file://` lists exempt either way.
+- CTI url verified live: HTTP 200, adblock `||name^` format, ~611k entries, header `License: CC0-1.0` (repo LICENSE was GPL-2.0-only, checked 2026-11-08). Old url was `.../domains.txt`; owner gave `.../adblock.txt` — both exist.
+
+**Evidence**:
+- Verified: guard code `core/lists/fetch.ts:276` + `file://` handling — file read this session.
+- Verified: catalog/test/doc touchpoints — grep this session (`sources.ts`, `sources.test.ts`, KI core/01 + server/02 + server/05, manual 01 + 02).
+- Verified: CTI feed reachable + format — curl this session (200, `||name^` lines, CC0-1.0 header).
+- Unverified: owner ran the sqlite reset on mini — no pasted output; check the `lists-update`/`check` output next session.
+
+**Execution Rules**: none beyond conventions.md. Owner docs are Finnish (finnish-style skill for edited sentences).
+
+**Current Status / TODOs**:
+- [x] Diagnose the mini `fail lists-update`
+- [x] Plan 1 written, `plan ok`, owner approved 2026-11-25
+- [ ] Implement plan 1 (complexity 2/10 — same session): fetch.ts condition + comment, fetch.test.ts rework, 5 doc files; `npm run check`; change review; HANDOFF
+- [ ] Present plan 2 (CTI) for approval, then implement on approval
+- [ ] Owner mini steps per each plan's "Test it yourself" (deploy → file-check accept → lists-update → check)
+
+**Blockers**: None
+
+**Files Modified**: `.agents/plans/lists-local-shrink.md`, `.agents/plans/lists-cti-restore.md` (scratch), `docs/work-log.md`
+**Plan**: `.agents/plans/lists-local-shrink.md` (approved); `.agents/plans/lists-cti-restore.md` (awaiting approval)
+**Git Context**: none this session (last `2569486`)
+**Cycle**: Started 2026-11-25 23:21; Finished -; Plan rounds -; Change rounds -; Owner steps 0/-
+
+**Verification Status**: Not Verified
+**Pushed**: N/A (no commits yet)
+**Deployed**: Not needed
+**Status**: In progress
+
 ## [2026-11-25 22:52] [nxd] [main] Shorten profile credentials to 16 hex
 
 **Objective & Rationale**: owner call — the SNI (and the download path) go back to 16 hex chars so they are easier to read and type by hand; 64 bits stays hard to guess.
