@@ -29,6 +29,45 @@ import {
 } from 'node:fs';
 import { hostname } from 'node:os';
 
+// tool paths pinned absolute (scan F3): the run premise is a possibly-
+// compromised server, so PATH resolution is untrusted — a planted binary
+// would run as root or forge the evidence. Values owner-verified on mini
+// 2026-11-25 (`command -v`/`ls`); they copy the same Debian merged-/usr
+// locations core/runtime/bin.ts holds (Repo checklist coupling — this
+// file cannot import it, standalone). lastb is absent on mini; a missing
+// binary resolves to an empty capture like a PATH miss did.
+const BIN = {
+  cat: '/usr/bin/cat',
+  chmod: '/usr/bin/chmod',
+  chown: '/usr/bin/chown',
+  crontab: '/usr/bin/crontab',
+  date: '/usr/bin/date',
+  df: '/usr/bin/df',
+  dpkg: '/usr/bin/dpkg',
+  du: '/usr/bin/du',
+  find: '/usr/bin/find',
+  getent: '/usr/bin/getent',
+  ip: '/usr/bin/ip',
+  ip6tablesSave: '/usr/sbin/ip6tables-save',
+  iptablesSave: '/usr/sbin/iptables-save',
+  journalctl: '/usr/bin/journalctl',
+  last: '/usr/bin/last',
+  lastb: '/usr/bin/lastb',
+  ls: '/usr/bin/ls',
+  lsmod: '/usr/bin/lsmod',
+  mount: '/usr/bin/mount',
+  nft: '/usr/sbin/nft',
+  ps: '/usr/bin/ps',
+  sha256sum: '/usr/bin/sha256sum',
+  ss: '/usr/bin/ss',
+  systemctl: '/usr/bin/systemctl',
+  tar: '/usr/bin/tar',
+  ufw: '/usr/sbin/ufw',
+  uptime: '/usr/bin/uptime',
+  w: '/usr/bin/w',
+  who: '/usr/bin/who',
+} as const;
+
 // root only, private umask; cli.ts:151-155 error
 // convention (message on stderr, exit 1)
 if (process.getuid?.() !== 0) {
@@ -88,7 +127,7 @@ const waitClose = (child: ChildProcess): Promise<void> =>
 // `date` keeps the exact GNU formats the bash version printed ($() parity:
 // trailing newlines stripped by trim)
 const dateOut = async (format: string): Promise<string> =>
-  (await capture(['date', format])).stdout.trim();
+  (await capture([BIN.date, format])).stdout.trim();
 
 // `# <argv>` + `# <date -Is>` headers, then the
 // command's stdout+stderr into state/<file>; one shared fd is bash
@@ -175,7 +214,7 @@ const crontabs = async (): Promise<string> => {
   }
   let out = '';
   for (const u of users) {
-    const r = await capture(['crontab', '-l', '-u', u]);
+    const r = await capture([BIN.crontab, '-l', '-u', u]);
     if (r.code === 0) {
       out += `== ${u}\n${r.stdout.replace(/\n+$/, '')}\n`;
     }
@@ -207,7 +246,7 @@ const authorizedKeys = async (): Promise<string> => {
       continue;
     }
     out += `== ${f}\n`;
-    const ls = await capture(['ls', '-l', f]);
+    const ls = await capture([BIN.ls, '-l', f]);
     out += `${ls.stdout}${ls.stderr}`;
     try {
       out += readFileSync(f, 'utf8'); // cat
@@ -221,10 +260,10 @@ const authorizedKeys = async (): Promise<string> => {
 // `tar cf - … | tar xf - -C files` per entry
 // stderr ignored on both sides and exit codes ignored (bash had no set -e)
 const pipeTar = async (args: string[], filesDir: string): Promise<void> => {
-  const pack = spawn('tar', ['cf', '-', ...args], {
+  const pack = spawn(BIN.tar, ['cf', '-', ...args], {
     stdio: ['ignore', 'pipe', 'ignore'],
   });
-  const unpack = spawn('tar', ['xf', '-', '-C', filesDir], {
+  const unpack = spawn(BIN.tar, ['xf', '-', '-C', filesDir], {
     stdio: ['pipe', 'ignore', 'ignore'],
   });
   pack.on('error', () => {
@@ -278,44 +317,44 @@ const main = async (): Promise<void> => {
     mkdirSync(stateDir, { recursive: true });
     mkdirSync(filesDir, { recursive: true });
     log('collecting volatile state first (it is lost on shutdown)...');
-    await run(stateDir, 'date.txt', ['date', '-Is']);
-    await run(stateDir, 'uptime.txt', ['uptime']);
-    await run(stateDir, 'who.txt', ['who', '-a']);
-    await run(stateDir, 'w.txt', ['w']);
-    await run(stateDir, 'last.txt', ['last', '-F', '-n', '100']);
-    await run(stateDir, 'lastb.txt', ['lastb', '-F', '-n', '100']);
-    await run(stateDir, 'ps.txt', ['ps', 'auxwwf']);
-    await run(stateDir, 'ss.txt', ['ss', '-tupanw']);
-    await run(stateDir, 'ip-addr.txt', ['ip', 'addr']);
-    await run(stateDir, 'ip-route.txt', ['ip', 'route']);
-    await run(stateDir, 'ip-neigh.txt', ['ip', 'neigh']);
-    await run(stateDir, 'ufw.txt', ['ufw', 'status', 'verbose']);
-    await run(stateDir, 'iptables.txt', ['iptables-save']);
-    await run(stateDir, 'ip6tables.txt', ['ip6tables-save']);
-    await run(stateDir, 'nft.txt', ['nft', 'list', 'ruleset']);
+    await run(stateDir, 'date.txt', [BIN.date, '-Is']);
+    await run(stateDir, 'uptime.txt', [BIN.uptime]);
+    await run(stateDir, 'who.txt', [BIN.who, '-a']);
+    await run(stateDir, 'w.txt', [BIN.w]);
+    await run(stateDir, 'last.txt', [BIN.last, '-F', '-n', '100']);
+    await run(stateDir, 'lastb.txt', [BIN.lastb, '-F', '-n', '100']);
+    await run(stateDir, 'ps.txt', [BIN.ps, 'auxwwf']);
+    await run(stateDir, 'ss.txt', [BIN.ss, '-tupanw']);
+    await run(stateDir, 'ip-addr.txt', [BIN.ip, 'addr']);
+    await run(stateDir, 'ip-route.txt', [BIN.ip, 'route']);
+    await run(stateDir, 'ip-neigh.txt', [BIN.ip, 'neigh']);
+    await run(stateDir, 'ufw.txt', [BIN.ufw, 'status', 'verbose']);
+    await run(stateDir, 'iptables.txt', [BIN.iptablesSave]);
+    await run(stateDir, 'ip6tables.txt', [BIN.ip6tablesSave]);
+    await run(stateDir, 'nft.txt', [BIN.nft, 'list', 'ruleset']);
     await run(stateDir, 'services.txt', [
-      'systemctl',
+      BIN.systemctl,
       'list-units',
       '--type=service',
       '--all',
       '--no-pager',
     ]);
     await run(stateDir, 'timers.txt', [
-      'systemctl',
+      BIN.systemctl,
       'list-timers',
       '--all',
       '--no-pager',
     ]);
     await run(stateDir, 'unit-files.txt', [
-      'systemctl',
+      BIN.systemctl,
       'list-unit-files',
       '--no-pager',
     ]);
-    await run(stateDir, 'lsmod.txt', ['lsmod']);
-    await run(stateDir, 'mount.txt', ['mount']);
-    await run(stateDir, 'df.txt', ['df', '-h']);
+    await run(stateDir, 'lsmod.txt', [BIN.lsmod]);
+    await run(stateDir, 'mount.txt', [BIN.mount]);
+    await run(stateDir, 'df.txt', [BIN.df, '-h']);
     await run(stateDir, 'tmp.txt', [
-      'ls',
+      BIN.ls,
       '-laR',
       '/tmp',
       '/var/tmp',
@@ -341,18 +380,21 @@ const main = async (): Promise<void> => {
       'authorized_keys under /root and /home/*',
       authorizedKeys,
     );
-    await run(stateDir, 'sudo-users.txt', ['getent', 'group', 'sudo']);
+    await run(stateDir, 'sudo-users.txt', [BIN.getent, 'group', 'sudo']);
 
     log(
       'checking installed packages against their checksums (takes a few minutes)...',
     );
-    await run(stateDir, 'dpkg-verify.txt', ['dpkg', '--verify']);
-    await run(stateDir, 'packages.txt', ['dpkg', '-l']);
-    await run(stateDir, 'apt-history.txt', ['cat', '/var/log/apt/history.log']);
+    await run(stateDir, 'dpkg-verify.txt', [BIN.dpkg, '--verify']);
+    await run(stateDir, 'packages.txt', [BIN.dpkg, '-l']);
+    await run(stateDir, 'apt-history.txt', [
+      BIN.cat,
+      '/var/log/apt/history.log',
+    ]);
 
     log('listing files changed in the last 7 days...');
     await run(stateDir, 'recent-files.txt', [
-      'find',
+      BIN.find,
       '/etc',
       '/usr',
       '/opt',
@@ -373,7 +415,7 @@ const main = async (): Promise<void> => {
       '%TY-%Tm-%Td %TH:%TM %u:%g %m %s %p\\n',
     ]);
     await run(stateDir, 'suid-files.txt', [
-      'find',
+      BIN.find,
       '/',
       '-xdev',
       '-type',
@@ -391,7 +433,7 @@ const main = async (): Promise<void> => {
 
     log('copying logs and configuration...');
     await run(stateDir, 'journal.txt', [
-      'journalctl',
+      BIN.journalctl,
       '--since',
       '-3 days',
       '-o',
@@ -399,7 +441,7 @@ const main = async (): Promise<void> => {
       '--no-pager',
     ]);
     await run(stateDir, 'kernel-log.txt', [
-      'journalctl',
+      BIN.journalctl,
       '_TRANSPORT=kernel',
       '--since',
       '-3 days',
@@ -439,8 +481,8 @@ const main = async (): Promise<void> => {
     // MANIFEST.sha256 over every collected file
     const manifestFd = openSync(`${e}/MANIFEST.sha256`, 'w');
     const manifest = spawn(
-      'find',
-      ['.', '-type', 'f', '-exec', 'sha256sum', '{}', '+'],
+      BIN.find,
+      ['.', '-type', 'f', '-exec', BIN.sha256sum, '{}', '+'],
       { cwd: e, stdio: ['ignore', manifestFd, 'inherit'] },
     );
     await waitClose(manifest);
@@ -452,13 +494,13 @@ const main = async (): Promise<void> => {
     const out = `/dev/shm/${name}.tgz`;
     const outFd = openSync(out, 'wx', 0o600);
     await waitClose(
-      spawn('tar', ['czf', '-', '-C', w, name], {
+      spawn(BIN.tar, ['czf', '-', '-C', w, name], {
         stdio: ['ignore', outFd, 'inherit'],
       }),
     );
     closeSync(outFd);
     try {
-      const sha = await capture(['sha256sum', out]);
+      const sha = await capture([BIN.sha256sum, out]);
       writeFileSync(`${out}.sha256`, sha.stdout.replace('  /dev/shm/', '  '), {
         flag: 'wx',
       });
@@ -468,16 +510,20 @@ const main = async (): Promise<void> => {
       rmSync(out, { force: true });
       throw err;
     }
-    const user = process.env.SUDO_USER || 'root';
+    // SUDO_USER is environment input: a `-`-leading or otherwise odd
+    // value would parse as a flag — shape-check it and `--`-guard the
+    // operands anyway (scan F3)
+    const sudoUser = process.env.SUDO_USER ?? '';
+    const user = /^[a-z_][a-z0-9_-]*$/.test(sudoUser) ? sudoUser : 'root';
     await waitClose(
-      spawn('chown', [`${user}:`, out, `${out}.sha256`], {
+      spawn(BIN.chown, ['--', `${user}:`, out, `${out}.sha256`], {
         stdio: 'inherit',
       }),
     );
     await waitClose(
-      spawn('chmod', ['600', out, `${out}.sha256`], { stdio: 'inherit' }),
+      spawn(BIN.chmod, ['600', out, `${out}.sha256`], { stdio: 'inherit' }),
     );
-    const size = (await capture(['du', '-h', out])).stdout
+    const size = (await capture([BIN.du, '-h', out])).stdout
       .trim()
       .split(/\s+/)[0];
     log(

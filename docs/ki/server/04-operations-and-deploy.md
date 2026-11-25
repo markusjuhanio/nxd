@@ -128,7 +128,7 @@ The archive's `state/` dir also carries `data.sqlite` — a consistent `node:sql
 - Filesystem remains unmounted when idle (blocks ransomware / unauthorized file modifications).
 - `backup` mounts `/mnt/backup`, writes archive, and unmounts in a `finally` plus SIGINT/SIGTERM/SIGHUP handlers (`core/runtime/signals.ts`) — the bash `trap ... EXIT` parity — guaranteeing unmounting even on execution crashes and signals.
 - **Key Isolation**: Server only stores the public key. Private key is kept offline on administrator workstation. Compromise of root on `mini` cannot decrypt existing backups.
-- **Restore test**: `restore-test.ts` runs on the Mac (`fnm exec --using=.node-version -- node ~/nxd/commands/system/restore-test.ts …`) against a local backup copy (`.gpg` via gpg prompt, `.age` via `--key`): decrypts into a temp dir, PASS/FAIL-checks every item the §4 runbook and `manual/05-recovery.md` consume, prints no secrets, deletes the temp copy. Checks contents only — a full restore is still untested until the VPS move.
+- **Restore test**: `restore-test.ts` runs on the Mac (`fnm exec --using=.node-version -- node ~/nxd/commands/system/restore-test.ts …`) against a local backup copy (`.gpg` via gpg prompt, `.age` via `--key`): decrypts into a temp dir, PASS/FAIL-checks every item the §4 runbook and `manual/05-recovery.md` consume, prints no secrets, deletes the temp copy. A symlinked member is flagged, not followed (needed → FAIL `symlinked path in archive`, info → `symlinked (not followed)`). Checks contents only — a full restore is still untested until the VPS move.
 
 ## 4. Disaster Recovery & Node Reconstruction Runbook
 

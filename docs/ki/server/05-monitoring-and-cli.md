@@ -149,7 +149,7 @@ rsync -av '<user>@<server>:/dev/shm/evidence-*' ~/nxd-evidence/ && shasum -a 256
 ssh <user>@<server> 'rm /dev/shm/evidence-* /tmp/collect-evidence.mts'
 ```
 
-Collects volatile state first (who/last/ps/ss/ufw/iptables/nft), `dpkg --verify`, files changed ≤ 7 days, SUID/SGID files, journal (3 d), and copies of `/var/log`, `/etc`, `/opt/nxd`, ssh dirs into `state/` + `files/` with `MANIFEST.sha256`. INVARIANT: package contains secrets (`/etc`, ssh dirs) — keep encrypted, never share. Full procedure: owner manual "Epäilty murto".
+Collects volatile state first (who/last/ps/ss/ufw/iptables/nft — every spawned tool runs by its absolute `BIN` path, no PATH lookup), `dpkg --verify`, files changed ≤ 7 days, SUID/SGID files, journal (3 d), and copies of `/var/log`, `/etc`, `/opt/nxd`, ssh dirs into `state/` + `files/` with `MANIFEST.sha256`. INVARIANT: package contains secrets (`/etc`, ssh dirs) — keep encrypted, never share. Full procedure: owner manual "Epäilty murto".
 
 ### Diagnostic One-Liners
 ```bash

@@ -3,7 +3,13 @@
 // tests/commands/system/restore-test.test.ts.
 
 import assert from 'node:assert/strict';
-import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -219,6 +225,91 @@ void test('checkRestoreTree state/data.sqlite garbage → FAIL', async () => {
       kind: 'fail',
       label: 'state/data.sqlite',
       note: 'core/store/db.ts STORE_SCHEMA',
+    },
+  );
+});
+
+void test('checkRestoreTree symlinked paths are not followed', async () => {
+  const { dir } = makeCtx({}, NOW);
+  const { runner } = makeRunner({});
+
+  // rootfs/etc itself is a symlink → the needDir item FAILs;
+  // a real sibling dir still passes
+  const root1 = join(dir, 'rt-sym1-root');
+  const rootfs1 = join(dir, 'rt-sym1-rootfs');
+  makeBackupFixture(root1, rootfs1);
+  rmSync(join(rootfs1, 'etc'), { recursive: true });
+  symlinkSync('opt', join(rootfs1, 'etc'));
+  const t1 = await checkRestoreTree(root1, rootfs1, runner);
+  assert.deepEqual(
+    t1.items.find((i) => i.label === 'etc/'),
+    {
+      kind: 'fail',
+      label: 'etc/',
+      note: 'symlinked path in archive',
+    },
+  );
+  assert.deepEqual(
+    t1.items.find((i) => i.label === 'opt/'),
+    {
+      kind: 'pass',
+      label: 'opt/',
+    },
+  );
+
+  // root/state is a symlink → the sqlite check FAILs the same way
+  const root2 = join(dir, 'rt-sym2-root');
+  const rootfs2 = join(dir, 'rt-sym2-rootfs');
+  makeBackupFixture(root2, rootfs2);
+  rmSync(join(root2, 'state'), { recursive: true });
+  symlinkSync('rootfs', join(root2, 'state'));
+  const t2 = await checkRestoreTree(root2, rootfs2, runner);
+  assert.deepEqual(
+    t2.items.find((i) => i.label === 'state/data.sqlite'),
+    {
+      kind: 'fail',
+      label: 'state/data.sqlite',
+      note: 'symlinked path in archive',
+    },
+  );
+
+  // a symlink inside a real dir → the infoPath item reports
+  // 'symlinked (not followed)' instead of present/absent
+  const root3 = join(dir, 'rt-sym3-root');
+  const rootfs3 = join(dir, 'rt-sym3-rootfs');
+  makeBackupFixture(root3, rootfs3);
+  rmSync(join(rootfs3, 'etc', 'ssh'), { recursive: true });
+  symlinkSync(join(rootfs3, 'opt'), join(rootfs3, 'etc', 'ssh'));
+  const t3 = await checkRestoreTree(root3, rootfs3, runner);
+  assert.deepEqual(
+    t3.items.find((i) => i.label === 'etc/ssh/'),
+    {
+      kind: 'info',
+      label: 'etc/ssh/',
+      note: 'symlinked (not followed)',
+    },
+  );
+
+  // a symlink at the cert walk root (or an unchecked ancestor) is
+  // flagged too — readdirSync would otherwise follow it onto the host
+  const root4 = join(dir, 'rt-sym4-root');
+  const rootfs4 = join(dir, 'rt-sym4-rootfs');
+  makeBackupFixture(root4, rootfs4);
+  rmSync(join(rootfs4, 'var/lib/caddy/.local/share/caddy/certificates'), {
+    recursive: true,
+  });
+  mkdirSync(join(rootfs4, 'elsewhere/ca1/leaf1'), { recursive: true });
+  symlinkSync(
+    join(rootfs4, 'elsewhere'),
+    join(rootfs4, 'var/lib/caddy/.local/share/caddy/certificates'),
+  );
+  const t4 = await checkRestoreTree(root4, rootfs4, runner);
+  assert.deepEqual(
+    t4.items.find((i) => i.label === 'caddy wildcard certs'),
+    {
+      kind: 'fail',
+      label: 'caddy wildcard certs',
+      note: 'symlinked path in archive',
     },
   );
 });

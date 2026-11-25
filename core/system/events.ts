@@ -30,12 +30,15 @@ const stripCtl = (s: string): string => {
 
 // Per-stream line serialization: awk's `tag ip | getline` blocks the whole
 // pipeline, so a slow PTR lookup must not let later lines print first.
-const serialized = (
+// The .catch keeps the queue alive when a handler ever rejects — without
+// it tail stays rejected and every later line is silently skipped
+// (bash's keep-going semantics, scan F3).
+export const serialized = (
   fn: (line: string) => Promise<void>,
 ): ((line: string) => void) => {
   let tail = Promise.resolve();
   return (line) => {
-    tail = tail.then(() => fn(line));
+    tail = tail.then(() => fn(line)).catch(() => {});
   };
 };
 

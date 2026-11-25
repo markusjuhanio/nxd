@@ -134,12 +134,20 @@ void test('profileUuids rewrites an empty state file', () => {
   assert.equal(readFileSync(state, 'utf8').split('\n').length, 3);
 });
 
-void test('profileUuids keeps existing lines 1-2', () => {
+void test('profileUuids regenerates a malformed state file', () => {
   const { ctx } = makeCtx();
   const state = join(ctx.profileStateDir, 'a1x_liisa-kids.uuid');
-  writeFileSync(state, 'aaa\nbbb\nccc\n');
-  assert.deepEqual(profileUuids(ctx, 'a1x_liisa', 'kids'), ['aaa', 'bbb']);
-  // a one-line file leaves the second uuid empty (sed -n 2p parity)
-  writeFileSync(state, 'onlyone\n');
-  assert.deepEqual(profileUuids(ctx, 'a1x_liisa', 'kids'), ['onlyone', '']);
+  // two valid uuid lines are reused verbatim
+  const u1 = '11111111-2222-3333-4444-555555555555';
+  const u2 = '66666666-7777-8888-9999-000000000000';
+  writeFileSync(state, `${u1}\n${u2}\n`);
+  assert.deepEqual(profileUuids(ctx, 'a1x_liisa', 'kids'), [u1, u2]);
+  // anything else regenerates a fresh pair and rewrites the file
+  for (const bad of ['aaa\nbbb\nccc\n', 'onlyone\n']) {
+    writeFileSync(state, bad);
+    const [v1, v2] = profileUuids(ctx, 'a1x_liisa', 'kids');
+    assert.match(v1, UUID_RE);
+    assert.match(v2, UUID_RE);
+    assert.equal(readFileSync(state, 'utf8'), `${v1}\n${v2}\n`);
+  }
 });

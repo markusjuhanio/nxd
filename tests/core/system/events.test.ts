@@ -7,7 +7,11 @@ import { test } from 'node:test';
 import type { SpawnHandler } from '../../helpers.ts';
 
 import { localYmdHms } from '../../../core/pure/format.ts';
-import { dohWindow, liveEvents } from '../../../core/system/events.ts';
+import {
+  dohWindow,
+  liveEvents,
+  serialized,
+} from '../../../core/system/events.ts';
 import { bin, fixtureCtx, makeRunner } from '../../helpers.ts';
 
 const ESC = '\u001b';
@@ -144,6 +148,25 @@ void test('liveEvents strips control bytes smuggled inside log fields', async ()
     ssh[0],
     `12:35:00  ${ESC}[33mSSH   login · ma[31mrkus · 198.51.100.2 · -${ESC}[0m`,
   );
+});
+
+void test('serialized keeps the queue after a rejecting handler', async () => {
+  const seen: string[] = [];
+  const s = serialized((l) => {
+    if (l === 'bad') {
+      return Promise.reject(new Error('x'));
+    }
+    seen.push(l);
+    return Promise.resolve();
+  });
+  s('a');
+  s('bad');
+  s('b');
+  // same macrotask drain as the liveEvents tests above
+  for (let i = 0; i < 10; i++) {
+    await new Promise((r) => setImmediate(r));
+  }
+  assert.deepEqual(seen, ['a', 'b']);
 });
 
 void test('dohWindow sums dump growth per ivSec window', () => {

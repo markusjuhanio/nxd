@@ -9,6 +9,7 @@
 // inert.
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -46,6 +47,26 @@ const isDir = (path: string): boolean => {
   } catch {
     return false;
   }
+};
+
+// an extracted member that is a symlink — or sits under one — escapes
+// the archive root (`etc -> /etc`), so statSync/existsSync would check
+// the host's files instead of the backup's (scan F3). Walked component
+// by component; a missing part reads as not-linked and the caller's own
+// exists check reports it.
+const isLinked = (base: string, rel: string): boolean => {
+  let cur = base;
+  for (const part of rel.split('/')) {
+    cur = join(cur, part);
+    try {
+      if (lstatSync(cur).isSymbolicLink()) {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return false;
 };
 
 const splitLines = (text: string): string[] => {
@@ -97,25 +118,38 @@ export const checkRestoreTree = async (
   const inf = (label: string, note: string) => {
     items.push({ kind: 'info', label, note });
   };
-  const needDir = (label: string, p: string, consumer: string) => {
-    if (isDir(join(rootfs, p))) {
+  const need = (
+    probe: (path: string) => boolean,
+    label: string,
+    p: string,
+    consumer: string,
+  ) => {
+    if (isLinked(rootfs, p)) {
+      bad(label, 'symlinked path in archive');
+    } else if (probe(join(rootfs, p))) {
       ok(label);
     } else {
       bad(label, consumer);
     }
+  };
+  const needDir = (label: string, p: string, consumer: string) => {
+    need(isDir, label, p, consumer);
   };
   const needFile = (label: string, p: string, consumer: string) => {
-    if (isFile(join(rootfs, p))) {
-      ok(label);
-    } else {
-      bad(label, consumer);
+    need(isFile, label, p, consumer);
+  };
+  const infoAt = (base: string, label: string, p: string, note: string) => {
+    if (isLinked(base, p)) {
+      inf(label, 'symlinked (not followed)');
+      return;
     }
+    inf(label, existsSync(join(base, p)) ? 'present' : `absent (${note})`);
   };
   const infoOuter = (label: string, p: string, note: string) => {
-    inf(label, existsSync(join(root, p)) ? 'present' : `absent (${note})`);
+    infoAt(root, label, p, note);
   };
   const infoPath = (label: string, p: string, note: string) => {
-    inf(label, existsSync(join(rootfs, p)) ? 'present' : `absent (${note})`);
+    infoAt(rootfs, label, p, note);
   };
   const silent = {
     allowFail: true,
@@ -126,21 +160,26 @@ export const checkRestoreTree = async (
   } as const;
 
   // files.tgz exists and reads as a tgz
-  // (consumer: docs/manual/05-recovery.md:42)
+  // (consumer: docs/manual/05-recovery.md:42); a linked member is not
+  // probed or extracted — its target could be a host file
   const filesTgz = join(root, 'files.tgz');
+  const tgzLinked = isLinked(root, 'files.tgz');
   let tgzOk = false;
-  if (isFile(filesTgz)) {
+  if (!tgzLinked && isFile(filesTgz)) {
     const r = await run(['tar', 'tzf', filesTgz], silent);
     tgzOk = r.code === 0;
   }
   if (tgzOk) {
     ok('files.tgz');
   } else {
-    bad('files.tgz', 'manual/05-recovery.md:42');
+    bad(
+      'files.tgz',
+      tgzLinked ? 'symlinked path in archive' : 'manual/05-recovery.md:42',
+    );
   }
 
   // extract files.tgz for the path checks
-  if (isFile(filesTgz)) {
+  if (!tgzLinked && isFile(filesTgz)) {
     await run(['tar', 'xzf', filesTgz, '-C', rootfs], silent);
   }
 
@@ -167,7 +206,9 @@ export const checkRestoreTree = async (
   // roadmap 2b1 — backup's consistent snapshot of the store; a
   // backup predating it simply lacks the file → INFO, not FAIL
   const dataDb = join(root, 'state', 'data.sqlite');
-  if (!isFile(dataDb)) {
+  if (isLinked(root, 'state/data.sqlite')) {
+    bad('state/data.sqlite', 'symlinked path in archive');
+  } else if (!isFile(dataDb)) {
     inf('state/data.sqlite', 'absent (backup predates the store snapshot)');
   } else {
     const tables = new Set<string>();
@@ -219,31 +260,36 @@ export const checkRestoreTree = async (
   needFile('etc/resolv.conf', 'etc/resolv.conf', 'manual/05-recovery.md:71');
 
   // caddy-side wildcard certs consumed by core/dnsdist/dnsdist.ts:51 —
-  // count only, never print names
-  let certs = 0;
-  try {
-    const certRoot = join(
-      rootfs,
-      'var/lib/caddy/.local/share/caddy/certificates',
-    );
-    for (const l1 of readdirSync(certRoot)) {
-      const d1 = join(certRoot, l1);
-      if (!isDir(d1)) {
-        continue;
-      }
-      for (const l2 of readdirSync(d1)) {
-        if (isDir(join(d1, l2))) {
-          certs++;
+  // count only, never print names. The walk root is guarded too:
+  // dirent.isDirectory() below only keeps entries from being followed.
+  const certRel = 'var/lib/caddy/.local/share/caddy/certificates';
+  if (isLinked(rootfs, certRel)) {
+    bad('caddy wildcard certs', 'symlinked path in archive');
+  } else {
+    let certs = 0;
+    try {
+      const certRoot = join(rootfs, certRel);
+      // dirent.isDirectory() is false for a symlink — a linked dir
+      // counts as absent instead of being followed out of the tree
+      for (const l1 of readdirSync(certRoot, { withFileTypes: true })) {
+        if (!l1.isDirectory()) {
+          continue;
+        }
+        const d1 = join(certRoot, l1.name);
+        for (const l2 of readdirSync(d1, { withFileTypes: true })) {
+          if (l2.isDirectory()) {
+            certs++;
+          }
         }
       }
+    } catch {
+      /* missing certificates dir counts as 0 */
     }
-  } catch {
-    /* missing certificates dir counts as 0 */
-  }
-  if (certs > 0) {
-    ok(`caddy wildcard certs (${certs})`);
-  } else {
-    bad('caddy wildcard certs', 'core/dnsdist/dnsdist.ts:51');
+    if (certs > 0) {
+      ok(`caddy wildcard certs (${certs})`);
+    } else {
+      bad('caddy wildcard certs', 'core/dnsdist/dnsdist.ts:51');
+    }
   }
 
   // produced but no restore-step consumer: reported, not failed

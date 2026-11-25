@@ -166,3 +166,4 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - The DynHost record hostname is a hard-coded literal in `core/system/dyndns.ts` (:105-107) — it stays hard-coded until roadmap item 7's per-host settings → a record-name change edits the literal.
 - `server/cron/nxd`'s `>> /var/log/*.log` outputs + `ctx.deployLog` (`/var/log/nxd-deploy.log`) ↔ `server/system/logrotate-nxd`'s file list → change together.
 - `safeTarget`'s SafeSearch name matchers (`server/dnsdist/dnsdist.conf`) ↔ `docs/ki/server/02-profiles-and-filtering.md` §5's engine table → change together.
+- `collect-evidence.mts`'s `BIN` absolute-path table copies the same Debian merged-/usr tool paths `core/runtime/bin.ts` holds → a tool-path change lands in both files.

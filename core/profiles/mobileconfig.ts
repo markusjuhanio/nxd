@@ -83,8 +83,13 @@ ${failover}
 };
 
 // data/profiles/<usr>-<prof>.uuid holds two
-// uuid lines; missing or empty ([ ! -s ]) → (re)generate, else reuse
-// lines 1-2 (sed -n 1p/2p parity).
+// uuid lines; missing, empty ([ ! -s ]) or malformed → (re)generate,
+// else reuse lines 1-2 (sed -n 1p/2p parity). The lines land inside the
+// signed profile verbatim, so a shape mismatch regenerates like an
+// empty file rather than signing corrupt text (scan F3).
+const UUID_LINE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 export const profileUuids = (
   ctx: ServerContext,
   usr: string,
@@ -98,13 +103,17 @@ export const profileUuids = (
   } catch {
     /* missing → regenerate like [ ! -s ] */
   }
-  if (size === 0) {
-    const uuids: [string, string] = [randomUUID(), randomUUID()];
-    writeFileSync(state, `${uuids[0]}\n${uuids[1]}\n`, { mode: 0o600 });
-    return uuids;
+  if (size > 0) {
+    const lines = readFileSync(state, 'utf8').split('\n');
+    const u1 = lines[0] ?? '';
+    const u2 = lines[1] ?? '';
+    if (UUID_LINE.test(u1) && UUID_LINE.test(u2)) {
+      return [u1, u2];
+    }
   }
-  const lines = readFileSync(state, 'utf8').split('\n');
-  return [lines[0] ?? '', lines[1] ?? ''];
+  const uuids: [string, string] = [randomUUID(), randomUUID()];
+  writeFileSync(state, `${uuids[0]}\n${uuids[1]}\n`, { mode: 0o600 });
+  return uuids;
 };
 
 // everything after arg resolution: row lookup
