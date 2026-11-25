@@ -77,6 +77,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 | `docs/plans/legal-checklist.md` | legal checklist: NIS2 duties before opening, licences, connection contract, company, consumer protection, privacy for paying customers |
 
 - Style: read on both phone and Mac; concise but clear, with worked examples; multi-line commands in fenced code blocks so they can be copied whole on a phone.
+- Finnish style: follow `~/agent-setup/skills/finnish-style/SKILL.md` (the `finnish-style` skill) for new and edited owner-docs text.
 - Extra rules (on top of `update-docs`):
   - Details go to `02-reference.md`; `01-manual.md` stays short and changes only when a command, workflow or component summary changes.
   - Every `docs/manual/` file starts with the file list line; keep it in sync if a file is added.
