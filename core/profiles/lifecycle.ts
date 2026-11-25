@@ -146,11 +146,11 @@ export const addProfile = async (
   if (prof === 'all') {
     throw new NxdError('invalid', '"all" is reserved (user-level own domains)');
   }
-  // two random hexes (openssl rand -hex 8 → randomBytes(16);
+  // two random hexes (openssl rand -hex 8 → randomBytes(8);
   // decision fold #7; generated before anything is written). The third
   // one filled `profiles.path`, a column gone since P7.
-  const sniHost = `${randomBytes(16).toString('hex')}.${domain}`;
-  const dl = `p-${randomBytes(16).toString('hex')}`;
+  const sniHost = `${randomBytes(8).toString('hex')}.${domain}`;
+  const dl = `p-${randomBytes(8).toString('hex')}`;
   const added = await writeStore(
     ctx,
     (db) => {
@@ -428,7 +428,7 @@ export const rotateSni = async (
     'sni',
     'rotate-sni',
     oldSni,
-    `${randomBytes(16).toString('hex')}.${domain}`,
+    `${randomBytes(8).toString('hex')}.${domain}`,
     { render: true },
   );
   const enddate = res.enddate ?? '';
@@ -460,7 +460,7 @@ export const rotateDownloadPath = async (
     'dl',
     'rotate-download-path',
     oldDl,
-    `p-${randomBytes(16).toString('hex')}`,
+    `p-${randomBytes(8).toString('hex')}`,
     { render: true },
   );
   const enddate = res.enddate ?? '';

@@ -37,7 +37,12 @@ void test('rotate-sni swaps sni and re-renders the profile', async () => {
   try {
     assert.match(
       getProfileRow(db, 'a1x_liisa', 'kids')?.sni ?? '',
-      /^[0-9a-f]{32}\.example\.com$/,
+      /^[0-9a-f]{16}\.example\.com$/,
+    );
+    // the fixture value is itself 16-hex — prove a NEW value was written
+    assert.notEqual(
+      getProfileRow(db, 'a1x_liisa', 'kids')?.sni,
+      '2222222222222222.example.com',
     );
     assert.equal(
       getProfileRow(db, 'a1x_liisa', 'default')?.sni,

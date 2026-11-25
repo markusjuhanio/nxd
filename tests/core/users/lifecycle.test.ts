@@ -73,7 +73,7 @@ void test('addUser returns {added, limit, user}', async () => {
   const def = res.added[0];
   assert.equal(def.user, 'a1x_newbie');
   assert.equal(def.acct, 'a1x');
-  assert.match(def.sniHost, /^[0-9a-f]{32}\.example\.com$/);
+  assert.match(def.sniHost, /^[0-9a-f]{16}\.example\.com$/);
   const db = openStore(ctx.dataDb);
   try {
     const rows = listProfileRows(db, 'a1x_newbie');

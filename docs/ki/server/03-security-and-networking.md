@@ -72,7 +72,7 @@ Residential dynamic WAN IPv4 tracking via automated daemon:
 
 ## 4. Wildcard TLS Architecture & dnsdist Sync
 
-All DoT hostnames (`<32-hex>.dns.nxd.fi`; profiles created before F4 carry the 16-hex shape — both stay valid) — and since roadmap 4f the DoH endpoints on the same names — are secured via single wildcard certificate (`*.dns.nxd.fi`).
+All DoT hostnames (`<16-hex>.dns.nxd.fi`; profiles created during F4's window carry the 32-hex shape — both stay valid) — and since roadmap 4f the DoH endpoints on the same names — are secured via single wildcard certificate (`*.dns.nxd.fi`).
 
 ### ACME DNS-01 Flow in Caddy
 1. Caddy connects to OVH API using token in `/etc/caddy/ovh.env` (scoped strictly to zone `nxd.fi`).

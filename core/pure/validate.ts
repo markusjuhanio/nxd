@@ -18,7 +18,7 @@ const QPS_RE = /^[0-9]+$/;
 const DOMAIN_RE =
   /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])$/;
 // the generated profile download-path shape (profiles/lifecycle.ts)
-// — 32 hex for new credentials, 16 hex for pre-F4 store rows
+// — 16 hex for new credentials, 32 hex for F4-era store rows
 const DL_PATH_RE = /^p-(?:[0-9a-f]{16}|[0-9a-f]{32})$/;
 // the store's profile SNI shape: <16-or-32 hex> + '.' + a domain
 const PROFILE_SNI_PREFIX_RE = /^(?:[0-9a-f]{16}|[0-9a-f]{32})\./;

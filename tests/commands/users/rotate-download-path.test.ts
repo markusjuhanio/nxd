@@ -41,7 +41,12 @@ void test('rotate-download-path swaps dl and removes old dir', async () => {
   try {
     assert.match(
       getProfileRow(db, 'a1x_liisa', 'kids')?.dl ?? '',
-      /^p-[0-9a-f]{32}$/,
+      /^p-[0-9a-f]{16}$/,
+    );
+    // the fixture value is itself 16-hex — prove a NEW value was written
+    assert.notEqual(
+      getProfileRow(db, 'a1x_liisa', 'kids')?.dl,
+      'p-2222222222222222',
     );
     assert.equal(
       getProfileRow(db, 'a1x_liisa', 'default')?.dl,

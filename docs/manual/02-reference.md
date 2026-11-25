@@ -36,7 +36,7 @@ DNS-kyselyn ketju · 6 kerrosta, 2 hylkäyskohtaa
 
 Kysely hylätään mahdollisimman aikaisin: Caddy katkaisee kaiken muun web-liikenteen, ja dnsdist hylkää tuntemattomat profiilit ja rajojen ylitykset ennen kuin unbound tekee mitään.
 
-1. **Laite** kysyy salatusti: DoH (HTTPS, osoite `https://<nimi>/dns-query` — portiton, joten `:443`) tai DoT (TLS, portti 853). Molemmissa tunniste on sama: palvelimen nimi `<32 hex>.dns.nxd.fi` (ennen tätä luoduilla profiileilla 16 heksamerkkiä — molemmat muodot kelpaavat).
+1. **Laite** kysyy salatusti: DoH (HTTPS, osoite `https://<nimi>/dns-query` — portiton, joten `:443`) tai DoT (TLS, portti 853). Molemmissa tunniste on sama: palvelimen nimi `<16 hex>.dns.nxd.fi` (F4-ajan aikana luodut profiilit käyttävät 32 heksamerkkiä — molemmat muodot kelpaavat).
 
 1. **DNS ja reititin.** `dns.nxd.fi` osoittaa kodin julkiseen IP:hen (OVH DynHost). Reititin ohjaa portit miniin, ja ufw rajoittaa yhteyksien määrää per IP.
 
@@ -148,7 +148,7 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
 }
 ```
 
-Caddy käyttää ensimmäistä `handle`-lohkoa, jonka ehto (matcher) osuu; viimeinen `handle { abort }` ottaa kaiken muun. `abort` sulkee yhteyden vastaamatta mitään, joten skanneri ei näe edes HTTP-virhekoodia. Wildcard-lohko hankkii varmenteen `*.dns.nxd.fi` ja palvelee DoH:n `:443`-reittiä: vain `/dns-query` (GET/POST, runko enintään 64 KB) välitetään dnsdistille poolatulla h2c:llä `127.0.0.1:8053`:een, ja asiakkaan SNI välittyy pyyntökohtaisena `x-nxd-sni`-otsakkeena — profiiliosoite `https://<nimi>/dns-query` on portiton, joten kaikki DoH-asiakkaat saapuvat `:443`-porttiin ja reitti on välttämätön (osoitteeseen ei kirjoiteta porttia, koska Apple-asiakkaat — iOS-profiilit ja macOS `.mobileconfig` — jättävät ServerURL:n portin huomiotta ja soittaisivat silti `:443`-porttiin). Muut wildcard-polut katkaistaan `abort`illa. Sama varmenne palvelee DoT:n :8853-päätöstä; DoH:n polulla varmenne ei ole käytössä. Latauspolun hex-osan pituus on rajattu 16–32 merkkiin (`p-[0-9a-f]{16,32}` — sekä vanhat 16-merkkiset että uudet 32-merkkiset polut reitittyvät). Latauspolku, jota vastaavaa tiedostoa ei ole, katkaistaan samoin kuin muutkin tuntemattomat polut, joten 404-vastauksesta ei voi päätellä polkumuodon olemassaoloa. DoH-kyselyjä ei kirjata mihinkään: Caddyn `:443` `/dns-query` -pyynnöt menevät wildcard-sivustolle, jolla ei ole `log`-lohkoa.
+Caddy käyttää ensimmäistä `handle`-lohkoa, jonka ehto (matcher) osuu; viimeinen `handle { abort }` ottaa kaiken muun. `abort` sulkee yhteyden vastaamatta mitään, joten skanneri ei näe edes HTTP-virhekoodia. Wildcard-lohko hankkii varmenteen `*.dns.nxd.fi` ja palvelee DoH:n `:443`-reittiä: vain `/dns-query` (GET/POST, runko enintään 64 KB) välitetään dnsdistille poolatulla h2c:llä `127.0.0.1:8053`:een, ja asiakkaan SNI välittyy pyyntökohtaisena `x-nxd-sni`-otsakkeena — profiiliosoite `https://<nimi>/dns-query` on portiton, joten kaikki DoH-asiakkaat saapuvat `:443`-porttiin ja reitti on välttämätön (osoitteeseen ei kirjoiteta porttia, koska Apple-asiakkaat — iOS-profiilit ja macOS `.mobileconfig` — jättävät ServerURL:n portin huomiotta ja soittaisivat silti `:443`-porttiin). Muut wildcard-polut katkaistaan `abort`illa. Sama varmenne palvelee DoT:n :8853-päätöstä; DoH:n polulla varmenne ei ole käytössä. Latauspolun hex-osan pituus on rajattu 16–32 merkkiin (`p-[0-9a-f]{16,32}` — nykyiset 16-merkkiset ja F4-ajan 32-merkkiset polut reitittyvät). Latauspolku, jota vastaavaa tiedostoa ei ole, katkaistaan samoin kuin muutkin tuntemattomat polut, joten 404-vastauksesta ei voi päätellä polkumuodon olemassaoloa. DoH-kyselyjä ei kirjata mihinkään: Caddyn `:443` `/dns-query` -pyynnöt menevät wildcard-sivustolle, jolla ei ole `log`-lohkoa.
 
 ### dnsdist
 
@@ -236,9 +236,9 @@ Tietokanta `/var/lib/nxd/data.sqlite` (vain root) on ainoa auktoriteetti. Jokain
 
 | Osa | Muoto | Käyttö |
 |---|---|---|
-| DoH-osoite | https://<32 hex>.dns.nxd.fi/dns-query | iPhone-profiili, selaimet (SNI on tunniste; portiton osoite → `:443`, Caddy välittää `/dns-query`:n dnsdistille) |
-| DoT-nimi | <32 hex>.dns.nxd.fi | Androidin Yksityinen DNS (sama SNI on DoH-tunniste) |
-| Latauspolku | /p-<32 hex>/nxd_doh.mobileconfig | iOS-profiilin asennus |
+| DoH-osoite | https://<16 hex>.dns.nxd.fi/dns-query | iPhone-profiili, selaimet (SNI on tunniste; portiton osoite → `:443`, Caddy välittää `/dns-query`:n dnsdistille) |
+| DoT-nimi | <16 hex>.dns.nxd.fi | Androidin Yksityinen DNS (sama SNI on DoH-tunniste) |
+| Latauspolku | /p-<16 hex>/nxd_doh.mobileconfig | iOS-profiilin asennus |
 | iOS-profiilin UUID | data/profiles/<käyttäjä>-<profiili>.uuid | sama tunniste uusissa versioissa |
 | PayloadScope | System | macOS 26+ vaatii tämän, jotta DoH-profiili asentuu; iOS ohittaa avaimen |
 | AllowFailover | kids: avain jätetty pois, muut: true | iOS/macOS 26+ ("Salli vaihto varajärjestelmään"): kun palvelin ei vastaa, laite saa käyttää verkon tavallista DNS:ää (ei suodatusta). Kids ei, jotta suodatus ei putoa pois huomaamatta (avain jätetään pois, koska iOS 26 näytti eksplisiittisen `false`-arvon kohdalla "Kyllä", puuttuvan avaimen kohdalla "Ei"). Vanhemmat versiot ohittavat avaimen. Muutos tulee laitteelle vasta, kun profiili asennetaan uudelleen |
@@ -247,7 +247,7 @@ dnsdist rakentaa hakunsa `users.cdb`:n tietueista (rakennetaan tietokannasta jok
 
 ### Salaiset tunnisteet
 
-DoH/DoT-nimi (SNI) ja latauspolku ovat profiilin ainoa "salasana": kuka tahansa, jolla on arvo, voi käyttää profiilia. Ne luodaan `crypto.randomBytes`-funktiolla (16 satunnaista tavua = 32 heksamerkkiä = 2^128 vaihtoehtoa; tätä ennen luodut profiilit käyttävät edelleen vanhoja 16 heksamerkin tunnisteita, jotka ovat edelleen kelvollisia). Arvaaminen ei ole realistista, koska IP-raja päästää läpi vain 200 yritystä sekunnissa (palvelimen nykyinen `ip`-arvo; `rate-limit` näyttää sen). Todellinen riski on vuoto (kuvakaappaus, jaettu linkki, lokit), joten vuotanut arvo vaihdetaan `rotate-*`-komennolla ja profiili asennetaan uudelleen.
+DoH/DoT-nimi (SNI) ja latauspolku ovat profiilin ainoa "salasana": kuka tahansa, jolla on arvo, voi käyttää profiilia. Ne luodaan `crypto.randomBytes`-funktiolla (8 satunnaista tavua = 16 heksamerkkiä = 2^64 vaihtoehtoa; F4-ajan aikana luodut profiilit käyttävät edelleen 32 heksamerkin tunnisteita, jotka ovat edelleen kelvollisia). Arvaaminen ei ole realistista, koska IP-raja päästää läpi vain 200 yritystä sekunnissa (palvelimen nykyinen `ip`-arvo; `rate-limit` näyttää sen). Todellinen riski on vuoto (kuvakaappaus, jaettu linkki, lokit), joten vuotanut arvo vaihdetaan `rotate-*`-komennolla ja profiili asennetaan uudelleen.
 
 DoH/DoT-nimi on heikompi salaisuus kuin DoH-polku ennen oli: se kulkee TLS-kättelyssä salaamattomana (SNI), joten esimerkiksi vieraan wifin ylläpitäjä tai reitittimen varrella oleva taho voi nähdä sen — sama pätee nyt molemmille protokollille, koska DoH:n tunniste on myös SNI. Latauspolku kulkee salatun yhteyden sisällä. Caddyn pääsyloki sisältää vain web-polut (enintään 24 h, vain root); DoH-kyselyjä ei enää kirjata mihinkään.
 

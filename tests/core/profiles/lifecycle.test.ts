@@ -64,8 +64,8 @@ void test('addProfile returns the typed AddedProfile fields', async () => {
   assert.equal(res.user, 'a1x_liisa');
   assert.equal(res.profile, 'extra');
   assert.equal(res.acct, 'a1x');
-  assert.match(res.sniHost, /^[0-9a-f]{32}\.example\.com$/);
-  assert.match(res.dlPath, /^p-[0-9a-f]{32}$/);
+  assert.match(res.sniHost, /^[0-9a-f]{16}\.example\.com$/);
+  assert.match(res.dlPath, /^p-[0-9a-f]{16}$/);
   assert.equal(res.httpCode, 200);
   assert.equal(res.dotResult, '192.0.2.1');
   assert.equal(res.domain, 'example.com');

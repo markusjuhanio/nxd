@@ -95,8 +95,8 @@ void test('validDomain', () => {
   );
 });
 
-// p-<16-or-32 hex>: the generated download path — 32 hex since F4,
-// 16-hex store rows keep passing.
+// p-<16-or-32 hex>: the generated download path — 16 hex for new
+// credentials, 32-hex F4-era store rows keep passing.
 void test('validDlPath', () => {
   assert.equal(validDlPath('p-11111111111111111111111111111111'), true);
   assert.equal(validDlPath('p-2222222222222222'), true);
