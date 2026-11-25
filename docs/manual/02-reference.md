@@ -247,7 +247,7 @@ dnsdist rakentaa hakunsa `users.cdb`:n tietueista (rakennetaan tietokannasta jok
 
 ### Salaiset tunnisteet
 
-DoH/DoT-nimi (SNI) ja latauspolku ovat profiilin ainoa "salasana": kuka tahansa, jolla on arvo, voi käyttää profiilia. Ne luodaan `crypto.randomBytes`-funktiolla (16 satunnaista tavua = 32 heksamerkkiä = 2^128 vaihtoehtoa; tätä ennen luodut profiilit käyttävät edelleen vanhoja 16 heksamerkin tunnisteita, jotka ovat edelleen kelvollisia). Arvaaminen ei ole realistista, koska IP-raja päästää läpi vain 200 yritystä sekunnissa. Todellinen riski on vuoto (kuvakaappaus, jaettu linkki, lokit), joten vuotanut arvo vaihdetaan `rotate-*`-komennolla ja profiili asennetaan uudelleen.
+DoH/DoT-nimi (SNI) ja latauspolku ovat profiilin ainoa "salasana": kuka tahansa, jolla on arvo, voi käyttää profiilia. Ne luodaan `crypto.randomBytes`-funktiolla (16 satunnaista tavua = 32 heksamerkkiä = 2^128 vaihtoehtoa; tätä ennen luodut profiilit käyttävät edelleen vanhoja 16 heksamerkin tunnisteita, jotka ovat edelleen kelvollisia). Arvaaminen ei ole realistista, koska IP-raja päästää läpi vain kymmeniä yrityksiä sekunnissa (oletus 50 qps; `rate-limit` näyttää nykyisen arvon). Todellinen riski on vuoto (kuvakaappaus, jaettu linkki, lokit), joten vuotanut arvo vaihdetaan `rotate-*`-komennolla ja profiili asennetaan uudelleen.
 
 DoH/DoT-nimi on heikompi salaisuus kuin DoH-polku ennen oli: se kulkee TLS-kättelyssä salaamattomana (SNI), joten esimerkiksi vieraan wifin ylläpitäjä tai reitittimen varrella oleva taho voi nähdä sen — sama pätee nyt molemmille protokollille, koska DoH:n tunniste on myös SNI. Latauspolku kulkee salatun yhteyden sisällä. Caddyn pääsyloki sisältää vain web-polut (enintään 24 h, vain root); DoH-kyselyjä ei enää kirjata mihinkään.
 
@@ -485,7 +485,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) s�
 
 | Milloin | Mitä | Mekanismi |
 |---|---|---|
-| ~3 s | profiilit, rajat ja SafeSearch-IP:t luetaan, jos muuttuneet | dnsdist |
+| ~1 s | profiilit, rajat ja SafeSearch-IP:t luetaan, jos pakettiversio vaihtui | dnsdist |
 | 5 min | kodin IP päivitetään OVH:lle | cron: `ovh-dyn.ts` |
 | tunneittain | Caddy kierrättää pääsylokin | Caddy (`roll_interval 1h`) |
 | tunneittain :00 | tiedostovalvonta | cron: `file-check` |
@@ -503,7 +503,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) s�
 | su 04:30 | iOS-profiilit rakennetaan uudelleen | cron: `update-all-profiles` |
 | ~30 vrk ennen vanhenemista | varmenne uusiutuu | Caddy |
 
-Omat cron-tehtävät ovat repon tiedostossa server/cron/nxd, joka asennetaan tiedostoksi /etc/cron.d/nxd (`cat /etc/cron.d/nxd`). Neljä niistä (public-stats, safesearch-update, lists-update, trim-stats) kirjoittaa jokaisen ajonsa tilan tiedostoon `/var/lib/admin-audit/jobs/<nimi>`, ja `check` varoittaa `jobs`-merkillä, jos ajo puuttuu, on vanhentunut tai epäonnistui. trim-statsin tuloste ohjataan tiedostoon `/var/log/trim-stats.log`.
+Omat cron-tehtävät ovat repon tiedostossa server/cron/nxd, joka asennetaan tiedostoksi /etc/cron.d/nxd (`cat /etc/cron.d/nxd`). Neljä niistä (public-stats, safesearch-update, lists-update, trim-stats) kirjoittaa jokaisen ajonsa tilan tiedostoon `/var/lib/admin-audit/jobs/<nimi>`, ja `check` varoittaa `jobs`-merkillä, jos ajo puuttuu, on vanhentunut tai epäonnistui. Riville tulee myös johdettu `bundle`-kohta (`fail`, kun dnsdistin lataama pakettiversio poikkeaa levyn `current`-versiosta). trim-statsin tuloste ohjataan tiedostoon `/var/log/trim-stats.log`.
 
 ## Julkinen sivu
 
@@ -627,12 +627,12 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `show-profile <user> <profiili>` | asennuslinkit (salaisia) |
 | `rotate-dot-name`, `rotate-download-path <user> <profiili>` | uusi salainen arvo; `rotate-dot-name` renderöi iOS-profiilin uudelleen, koska SNI on DoH-osoitteessa — asenna se laitteelle uudelleen |
 | `update-profile <user> <profiili>`, `update-all-profiles` | iOS-profiilien uudelleenrakennus |
-| `rate-limit` | näyttää rajat; `rate-limit <user>\|@<account>\|ip <qps>` asettaa, `0` poistaa |
-| `check`, `details`, `usage [päiviä]`, `live [sekuntia]` | valvonta |
+| `rate-limit` | näyttää rajat (`rate-limit <kohde>` yhden); `rate-limit <user>\|@<account>\|ip <qps>` asettaa, `0` poistaa |
+| `check`, `details`, `usage [päiviä]`, `live [sekuntia]` | valvonta (`live`: oletus 30 s, vähintään 5 s) |
 | `why <user> <profile> <domain>` | miksi nimi estetään tai sallitaan profiililla (päätös CDB-bundleista, vastaus live-kyselystä) |
 | `inspect <user> [profiili]` | käyttäjän `users.cdb`-tietueet: kategoriat, omat säännöt, tili, qps-rajat, debug-aika ja tilastolippu — kaikki profiilit tai vain annettu |
 | `debug-user <user> [min\|off]`, `debug-log <user>` | käyttäjän kyselyt muistiin rajatuksi ajaksi (oletus 15, enintään 60 min); näkymä reaaliajassa |
-| `check-ports`, `reset-logs` | avoimet portit; laskurien nollaus |
+| `check-ports`, `reset-logs` | palomuurin pudottamat yhteydet ikkunassa; laskurien nollaus |
 | `file-check [accept]` | muuttuneet tiedostot; hyväksy nykytila |
 | `sudo backup` | varmuuskopio USB-levylle; salattu age-avaimella, yöajastettu |
 | `sync-dnsdist-cert` | tarkistaa varmenneparin (jäsentyy + avaimet täsmäävät), kopio dnsdistille + uudelleenkäynnistys |
@@ -664,7 +664,8 @@ Asetukset ja data (`/opt/nxd/dns/`):
 | Polku | Sisältö |
 |---|---|
 | `config.env` | `DOMAIN` |
-| `public/public-page.template.html` | julkisen sivun pohja |
+| `public/public-page.template.html`, `public/fonts/` | julkisen sivun pohja ja fontit |
+| `lists/` | paikalliset estolistat (`nxd-*`, `file://`-lähteet) |
 | `data/profiles/` | iOS-profiilien UUIDt |
 | `backup-recipient.txt` | age-julkinen avain |
 | `deploy.ts` | deploy-komennon lähde (`/usr/local/bin/deploy` osoittaa tähän) |
@@ -679,17 +680,17 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/etc/systemd/system/caddy.service.d/` | `domain.conf` (DOMAIN), `override.conf` (ovh.env), `admin.conf` (admin-soketti), `restart.conf` (uudelleenkäynnistys virheestä), `hardening.conf` (sandboxing) |
 | `/etc/dnsdist/dnsdist.conf`, `tls/` | dnsdist, DoH/DoT-varmenteen kopio |
 | `/etc/systemd/system/dnsdist.service.d/` | `override.conf` (käyttäjä `_dnsdist`), `hardening.conf` (sandboxing) |
-| `/etc/unbound/unbound.conf.d/` | unbound, `hardening.conf`, `performance.conf`; konekohtainen `host-threads.conf` (ei repossa) |
+| `/etc/unbound/unbound.conf.d/` | unbound, `hardening.conf`, `resolver.conf`, `performance.conf`, `local-names.conf`; konekohtainen `host-threads.conf` (ei repossa) |
 | `/etc/ufw/before.rules`, `before6.rules` | yhteysrajat, dnsdistin ja Caddyn lähtevän liikenteen rajoitus |
 | `/etc/wireguard/`, `/etc/pivpn/` | VPN |
 | `/etc/ovh-dynhost.env` | DynHost-tunnus (root 600) |
-| `/etc/ssh/sshd_config.d/00-hardening.conf` | SSH vain avaimella, ei rootia, ei tunneleita, `MaxAuthTries 3` |
+| `/etc/ssh/sshd_config.d/00-hardening.conf`, `10-no-password.conf` | SSH vain avaimella, ei salasanalla, ei rootia, ei tunneleita, `MaxAuthTries 3` |
 | `/etc/sudoers.d/10-timeout` | sudo muistaa salasanan 15 min (muokkaus `visudo -f`) |
 | `/etc/systemd/journald.conf.d/size.conf` | journal vain muistissa, enintään 1 vrk |
 | `/etc/logrotate.d/admin-audit` | ylläpitolokien kierto |
 | `/etc/logrotate.d/nxd` | cron- ja deploy-lokien kierto |
 | `/etc/rsyslog.d/00-nxd.conf` | ylläpitoloki suoraan levylle (auth,authpriv) |
-| `/etc/tmpfiles.d/dnsdist-stats.conf` | luo `/run/dnsdist` ja `/var/lib/nxd-stats` (`_dnsdist`, 0750) |
+| `/etc/tmpfiles.d/dnsdist-stats.conf` | luo `/run/dnsdist`, `/var/lib/nxd-stats`, `/var/lib/nxd-threats` ja `/run/nxd-debug` (`_dnsdist`, 0750) |
 | `/etc/apt/` (sources.list.d, preferences.d, keyrings, apt.conf.d) | ulkoiset repot: dnsdist (PowerDNS) ja nodejs (NodeSource); lähteet, avaimet, pinnaus ja automaattiset päivitykset |
 
 ### Muut
@@ -706,6 +707,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
 | `/run/dnsdist/doh` | DoH-määrät — `maintenance()` kirjoittama `key=value`-tilatiedosto (`last=` + minuuttikohtaiset DoH-määrät) |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |
+| `/var/lib/nxd-threats/*.log` | uhkaluokan (`threat`) estot (dnsdist kirjoittaa, `trim-stats` siivoaa, 90 vrk) |
 | `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (vain root, 600 — tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit, SafeSearch-osoitteet ja estolistojen kirjaus; ainoa auktoriteetti, josta `users.cdb`+`config.cdb` rakennetaan jokaisella kirjoituksella) |
 | `/var/lib/nxd/lists/` | `lists-update`:n lataamat estolistat (`<urlin tiiviste>.txt`; uudelleenladattavissa, ei varmuuskopiossa) |
 | `/var/lib/nxd/bundle/` | CDB-paketti: `v<n>/`-kansiot (`blocklist.cdb`, `users.cdb`, `MANIFEST`-tarkistussummat) + `current`-linkki; 3 uusinta versiota säilyy, ei varmuuskopiossa — `sudo bundle-build` tai seuraava tallennus rakentaa uudelleen |

@@ -1,3 +1,28 @@
+## [2026-11-25] [nxd] [main] KI + owner-docs sync
+
+**Objective & Rationale**: `sync-kis` + `update-docs` pass against audited `8ee807a`. Three read-only scouts audited server-domain KIs vs `server/`+`commands/`, core-domain KIs vs `core/`, and the Finnish owner docs vs KIs and code; every lead was verified at its cited lines before editing.
+
+**Walkthrough Summary**:
+- KI fixes: admin socket parent dir mode (0700 is `RuntimeDirectory`, not the socket); SafeSearch target lists corrected to `dnsdist.conf`; unbound has no control interface + `_dnsdist` egress exception `86.54.11.1:53`; `rate-limit ip 0` → 1,000,000-qps rule; `getUsage` cap lives in the command wrapper (1–3660); store row-swap helpers described as test seeding; `publishBundle` verify wording; USB mirror is `rsync -a --delete` (the "+7 on backup" claim never existed); `live` is aggregate counts, no per-query stream; del-profile explains `deleteUserRowIfProfileless`; new `rate-limit <target>`/`add-user <id> [qps]` forms; Action Guard for own-allow > own-deny > categories + SafeSearch never bypassed by an allow.
+- Owner-docs (Finnish) fixes: `del-user <id>` and per-user `set-stats` usage; own-domain command table added to 01; `rate-limit <target>` read form + `live` min 5 s; IP-brute-force claim aligned to the 50-qps default; dnsdist reload ~1 s; `check-ports` = dropped connections; warn table additions (`dot-cert` missing copy, `backup` status file, `lists` unreadable store, `files` crash-mid-run); file-table omissions filled (`lists/`, `public/fonts/`, unbound confs, `10-no-password.conf`, tmpfiles dirs, `/var/lib/nxd-threats/`); Jobs `bundle` state; backup content list completed; `_dnsdist` egress exception in 06.
+
+**Evidence**:
+- Verified: every KI/doc lead re-read at its cited file:line before editing (scout reports are leads, not verdicts); "never implemented" claims checked with `git log -p` history.
+- Unverified: live `config.cdb` `ip` value (decides if 02's "200/s" claim needed the deployed value instead); host-side facts not in repo (fstab, `/etc/ufw/user.rules`, `/etc/ovh-dynhost.env` mode); whether `file-check` watches `/opt/nxd/dns/data/profiles` on the server.
+
+**Possible bugs reported to owner** (not "fixed" in docs): `getUsage` lacks the 3660 cap for non-CLI callers; `checkProfileBind` interpolates user/profile into `new RegExp` unescaped; `publishBundle` joins `BundleFile.name` without the `[\w.-]+` validation; stale self-referencing line numbers in `restore.ts` comments.
+
+**Current Status / TODOs**:
+- [x] Audit server + core KIs and owner docs vs code
+- [x] Verify leads, apply KI edits
+- [x] Apply Finnish owner-docs edits
+- [x] Docs review (#1: 2 low fixed; #2 clean)
+- [ ] Owner commit
+
+**Blockers**: None
+**Files Modified**: `docs/ki/*` (7 modules + `conventions.md`), `docs/manual/01,02,03,05,06`, `docs/work-log.md`
+**Git Context**: audited `8ee807a`; changes uncommitted
+
 ## [2026-11-25 10:48] [nxd] [main] G security-scan fixes
 
 **Objective & Rationale**: Fourth infra-scan pass (`.agents/reports/security-scan-findings.md`, verified by `.agents/reports/review-security-scan.md`): 2 medium + 5 low confirmed — orphaned own-domain rules after entity deletes, unbound `private-address` missing loopback, deploy option-shaped payloads + action-text linter gate, dnsdist restart on an unverified cert pair, `build-public-page` accepting any user, `cdb-fixture` /tmp symlinks. Extras owner picked 2026-11-25: sshd `KbdInteractiveAuthentication no`, `restore-test` tar member pre-scan, WireGuard 51820 gap recorded as accepted.

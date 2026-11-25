@@ -52,8 +52,8 @@ Debug-tila kirjaa yhden käyttäjän kyselyt (kaikki profiilit) rajatuksi ajaksi
 1. `debug-log nxd_tv` näyttää kyselyt reaaliajassa:
 
    ```
-   10:21:03 default A api.esimerkki-tv.fi blocked
-   10:21:03 default HTTPS api.esimerkki-tv.fi blocked
+   10:21:03 default A api.esimerkki-tv.fi blocked (ads)
+   10:21:03 default HTTPS api.esimerkki-tv.fi blocked (ads)
    10:21:04 default A cdn.esimerkki-tv.fi ok
    ```
 
@@ -77,20 +77,20 @@ Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuu
 | `fallback-down` | vararesolveri DNS4EU (`86.54.11.1`) ei vastaa: jos unbound nyt kaatuisi, kyselyt jäisivät palvelematta. Tarkista koneen internet-yhteys ja `[DNSDIST-OUT]`-merkinnät (`journalctl -k`) |
 | `update` | Caddylle on uudempi versio (`Updates`-rivi); päivitä `update-caddy`. Tarkistus kerran päivässä (`update-check.ts`), koska Caddy ei päivity aptilla |
 | `update-check` | päivitystarkistusta ei ole ajettu kahteen päivään tai jotain ei voitu tarkistaa |
-| `cert`, `dot-cert` | varmenne alle 30 vrk / dnsdistin kopio alle 21 vrk |
+| `cert`, `dot-cert` | varmenne alle 30 vrk / dnsdistin kopio alle 21 vrk tai puuttuu |
 | `ovh-dyn` | DynHost-päivitys vanha tai epäonnistunut |
-| `backup` | onnistuneesta kopiosta yli 36 h |
-| `lists` | estolistojen lataus (SQLite `lists`-taulu) on yli 12 h vanha tai epäonnistunut, tai `lists`-taulu on tyhjä; `check` ja `details` näyttävät rivin `Lists` (ikä, käytössä olevan `blocklist.cdb`-tiedoston yksilöity nimimäärä ja `fetch onnistuneet/yhteensä`, poikkeustilanteessa ` · N failed`/` · N stale`) — latausongelma korjaantuu `sudo lists-update`-ajolla (tuloste kertoo epäonnistuneen listan ja syyn) |
+| `backup` | onnistuneesta kopiosta yli 36 h tai `backup.status` puuttuu |
+| `lists` | estolistojen lataus (SQLite `lists`-taulu) on yli 12 h vanha tai epäonnistunut, `lists`-taulu on tyhjä tai tietokanta puuttuu (`unknown`); `check` ja `details` näyttävät rivin `Lists` (ikä, käytössä olevan `blocklist.cdb`-tiedoston yksilöity nimimäärä ja `fetch onnistuneet/yhteensä`, poikkeustilanteessa ` · N failed`/` · N stale`) — latausongelma korjaantuu `sudo lists-update`-ajolla (tuloste kertoo epäonnistuneen listan ja syyn) |
 | `jobs` | jokin seurattu ajastettu työ ei ole ajanut, on vanhentunut tai epäonnistui (tilatiedostot `/var/lib/admin-audit/jobs/`; `bundle`-kohdalla kyse on levyn ja dnsdistin pakettiversioiden erosta) — aja tehtävä käsin (`sudo <nimi>`); trim-statsin ajo kirjautuu tiedostoon `/var/log/trim-stats.log` |
 | `reboot` | päivitys (yleensä ydin) odottaa uudelleenkäynnistystä (`/var/run/reboot-required`); `Uptime`-rivillä `REBOOT needed`. Kone ei käynnisty itse (`Automatic-Reboot` ei käytössä), joten aja `sudo reboot` sopivana hetkenä ja sen jälkeen `check` |
-| `files` | valvottu tiedosto muuttui (`file-check accept` hyväksyy) |
+| `files` | valvottu tiedosto muuttui tai `file-check`-ajo kaatui kesken (`file-check accept` hyväksyy muutokset) |
 | `admin-log` | rsyslog ei ole käynnissä; `Admin log`-rivi näyttää tilan. Korjaus: `sudo systemctl restart rsyslog`; toistuessa `journalctl -u rsyslog` |
 | `dnsdist-out` | dnsdist yritti yhteyttä ulos: tutkitaan aina |
 | `caddy-out` | caddy yritti uutta ulospäin yhteyttä (sallitut TCP 443 + TCP 80; palveluporttien vastaukset eivät enää kirjautu): tutkitaan aina |
 | `profile-old` | iOS-profiilit yli 9 vrk vanhoja |
 | `caddy-requests`, `dropped` | yli 500 WEB-pyyntöä / yli 50 pudotettua yhteyttä |
 | `listening` | odottamaton portti auki tai porttianturi (`ss`) epäonnistui (`Listening`-rivi näyttää `unknown`) |
-| `memory`, `disk`, `temp`, `load`, `ssd, cpu-wait, swap` | alle 200 MB muistia, alle 3 GB levyä, yli 80 °C, kuorma ≥ 1, SSD:n kunto (elinikä tai SMART-virheet), CPU odottaa yli 10 % (5 min), swapia yli 100 MB |
+| `memory`, `disk`, `temp`, `load`, `ssd, cpu-wait, swap` | alle 200 MB muistia, alle 3 GB levyä, yli 80 °C, kuorma ≥ 1, SSD:n kunto (elinikä tai SMART-virheet), CPU odottaa vähintään 10 % (5 min), swapia yli 100 MB |
 
 `doh-test` varmistaa vain, että DoH-vastaus (HTTP 200) saadaan dnsdistiltä Caddyn `:443` `/dns-query` -reitin kautta (`https://127.0.0.1:443`, SNI = profiilin tunniste): virheellinen SNI-tunniste voi silti tuottaa HTTP 200 -vastauksen, jonka sisällä on DNS `REFUSED`. Testi todistaa siis kuljetuksen ja TLS-päätöksen Caddyssä, ei tunnisteen kelpoisuutta.
 

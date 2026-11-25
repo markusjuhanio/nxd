@@ -42,6 +42,7 @@ Rules that forbid or limit an action, gathered here because the index is read on
 - Query data: ✗per-query logs; the daily counts are the only query data on purpose (KI-SERVER-05, `docs/ki/conventions.md` → Threat model).
 - Public page stats: service totals only, ✗per user or profile data (KI-SERVER-05).
 - Account rate cap: an account holding `nxd_public` needs no cap or one above the public cap (KI-SERVER-03).
+- Filter decision order is fixed: own allow > own deny > blocklist categories — and SafeSearch is not bypassed by an allow (KI-SERVER-02).
 - Blocklists: ✗adding a list whose license forbids paid use (KI-SERVER-02).
 - Public page fonts: ✗adding a font without shipping its licence text next to it (KI-SERVER-03).
 - Evidence package (`collect-evidence.mts`): contains secrets — ✗sharing or storing it unencrypted (KI-SERVER-05).

@@ -90,7 +90,7 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 | `inspect <user> [profile]` | Troubleshooting | Prints the user's `users.cdb` records — the per-profile data dnsdist will enforce (`core/checks/profile.ts` + `core/cdb/decide.ts` `userRecordFor`): categories, own rules, account, user/account qps limits, debug expiry, stats flag; every profile of the user, or only the named one. A profile missing from the bundle shows `record · missing` — drift is data here, not an error. Never prints DoH paths or DoT names. |
 | `debug-user <user> [min\|off]`, `debug-log <user>` | Troubleshooting | User-started, time-limited query log (default 15, max 60 min): the `debug_expiries` table row (`data/debug.lua` deleted C2-2 — dnsdist reads the `dbg/<user>` key from `config.cdb` since C1); dnsdist `debugLog` writes `HH:MM:SS profile TYPE name result` (`ok`, `blocked`, `safesearch`, `refused (limit)`) to `/run/nxd-debug/<user>.log` (tmpfs, `_dnsdist` 0750), max 5000 lines, closes and deletes it on expiry; `off` deletes it at once. On a tty `debug-log` colors each tailed line by its result — `ok` green, `blocked (…)` red, `safesearch` yellow, `refused (limit)` magenta; non-tty/piped output stays plain. Refused for `nxd_public` (shared public profiles). Only exception to "query names are not stored". |
 | `set-stats <user> on\|off` | Privacy | Toggles stats-off on the user's profile rows (the `stats_off` store column since b2-3; `stats=false` was the `users.lua` field, deleted C2-2); `off` also removes the user's rows from past daily files. |
-| `live [seconds]` | Real-Time Stream | Streaming multiplexer: live DNS queries, firewall packet drops, rate limit triggers, sudo invocations (`[seconds]` = the DoH window, default 30, min 5 — live.sh's `IV`; invalid values → usage error). Header buckets `DoH per N s, DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT` — `DoH` = `N req/Ns` counts diffed from dnsdist's `/run/dnsdist/doh` bucket dump per window (counts only — DoH is not logged per request: the `*.{$DOMAIN}` site carrying the route has no `log` block); WEB = every Caddy access-log line (profile-download `/p-*` URIs re-masked to `/p-***`). Every log-derived field is stripped of control characters (`[\x00-\x1f\x7f]`, incl. ESC) at extraction since S3 — a smuggled byte can't reach the terminal; the template's own color escapes are untouched. |
+| `live [seconds]` | Real-Time Stream | Streaming multiplexer: DoH query counts, DoT connects, firewall packet drops, rate limit triggers, file changes, sudo invocations (`[seconds]` = the DoH window, default 30, min 5 — live.sh's `IV`; invalid values → usage error). Header buckets `DoH per N s, DoT, SSH, SUDO, FILE, VPN, WEB, FW, OUT, LIMIT` — `DoH` = `N req/Ns` counts diffed from dnsdist's `/run/dnsdist/doh` bucket dump per window (counts only — DoH is not logged per request: the `*.{$DOMAIN}` site carrying the route has no `log` block); WEB = every Caddy access-log line (profile-download `/p-*` URIs re-masked to `/p-***`). Every log-derived field is stripped of control characters (`[\x00-\x1f\x7f]`, incl. ESC) at extraction since S3 — a smuggled byte can't reach the terminal; the template's own color escapes are untouched. |
 | `check-ports` | Firewall Drops | UFW-blocked connections in the check window (kernel `UFW BLOCK` journal lines, local subnets and expected ports filtered — the same list `check`/`details` read via `core/checks/ports.ts`). |
 
 ## 2. Alarm Flag Matrix (`check`)
@@ -102,27 +102,27 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 | `dot-test` | Synthetic loopback DoT probe (:853) failed. | Check dnsdist TLS listener (`127.0.0.1:8853`) and cert read permissions. |
 | `adblock` | Test ad domain `ad2.doubleclick.net` failed to block. | `sudo lists-update` rebuilds the blocklist the bundle serves; `check` → `Bundle` shows whether dnsdist loaded it. |
 | `bundle` | dnsdist's loaded bundle version (`/run/dnsdist/bundle.version`) is missing or differs from the disk's `current` (stage C1); a failed bundle reload also leaves the marker at the old version → the same DRIFT warn. | `sudo bundle-build` if `current` is stale; otherwise `sudo systemctl restart dnsdist` then re-check — the maintenance sweep reloads within ~1 s of a publish. |
-| `lists` | A `lists-update` download failed (`last_error`), a fetched list is over 12 h stale, or the `lists` table is empty (roadmap 2b A3; `check`/`details` `Lists` row shows the fetch counts and the oldest fetch age). | `sudo lists-update` and inspect the `fail` lines for fetch problems. |
+| `lists` | A `lists-update` download failed (`last_error`), a fetched list is over 12 h stale, or the `lists` table is empty or the store is missing (the row shows `unknown`; roadmap 2b A3; `check`/`details` `Lists` row shows the fetch counts and the oldest fetch age). | `sudo lists-update` and inspect the `fail` lines for fetch problems. |
 | `dns-test` | Test DNS query failed | `systemctl status dnsdist` (it owns `:53` now); `journalctl -u dnsdist -n 50`. |
 | `fallback` | unbound does not answer — dnsdist is on the DNS4EU fallback path `86.54.11.1` (roadmap 4c — queries answer via dns4eu while it is up, local names don't resolve either way; `Resolver` shows `DOWN` and `fallback-down` fires when dns4eu is down too). | `systemctl status unbound`; check `journalctl -u unbound`. |
 | `fallback-down` | The DNS4EU fallback `86.54.11.1` is unreachable — fires even while unbound serves, since failover would then fail. | Check dnsdist's ufw exception and WAN reachability; `check` → `Resolver` row. |
 | `cert` | Caddy Let's Encrypt certificate < 30 days to expiry. | Check Caddy ACME log and `/etc/caddy/ovh.env` credentials. |
-| `dot-cert` | Synchronized DoT certificate in dnsdist < 21 days to expiry.| Run `sudo sync-dnsdist-cert` to replicate certs. |
+| `dot-cert` | Synchronized DoT certificate in dnsdist < 21 days to expiry, or the cert copy missing/unreadable. | Run `sudo sync-dnsdist-cert` to replicate certs. |
 | `ovh-dyn` | DynHost update log > 15 min old or HTTP failure. | Verify WAN network and check `/var/log/ovh-dyn.log`. |
-| `backup` | Most recent USB backup archive > 36 hours old. | Verify USB media connection and run `sudo backup`. |
+| `backup` | Most recent USB backup archive > 36 hours old, or no `backup.status` record yet. | Verify USB media connection and run `sudo backup`. |
 | `jobs` | A tracked cron job's status file (`/var/lib/admin-audit/jobs/<name>`) is missing, stale (`public-stats` 10 min, `safesearch-update` 3 h, `lists-update` 9 h, `trim-stats` 36 h) or reports a failed run; bundle drift shows as a derived `fail bundle` entry. | Rerun the job (`sudo <name>`); `trim-stats` logs to `/var/log/trim-stats.log`, the other three discard their output. |
 | `admin-log` | `rsyslog` is not active (`systemctl is-active rsyslog` on the `Admin log` row). | `sudo systemctl restart rsyslog`; if it keeps failing check `journalctl -u rsyslog`. |
-| `files` | Monitored system file modified outside `deploy`. | Review `/var/lib/admin-audit/files.log`; accept via `sudo file-check accept`. |
+| `files` | Monitored system file modified outside `deploy`, or file-check crashed mid-run. | Review `/var/lib/admin-audit/files.log`; accept via `sudo file-check accept`. |
 | `dnsdist-out` | `_dnsdist` triggered ufw outbound network drop. | Inspect Lua scripts for malicious external network requests. |
 | `caddy-out` | `caddy` triggered ufw outbound network drop (egress allows TCP 443 + TCP 80 for OCSP; replies on service ports are accepted, so reply/hairpin keepalive noise no longer logs — a `[CADDY-OUT]` line now means a genuine new egress attempt). | Inspect the blocked destination in the kernel log; widen the allowlist in `server/ufw/before.rules` only if it is a legit need. |
 | `profile-old` | Rendered `.mobileconfig` files in `/srv/profile` > 9 days old. | Re-render profiles: `sudo update-all-profiles`. |
-| `caddy-requests` | Excessive HTTP requests (> 500 in 24h — every access-log line is web traffic; DoH is not logged — the `*.{$DOMAIN}` site carrying the route has no `log` block). | Check scanner probing via `details`; tune ufw rate limiting. |
+| `caddy-requests` | Excessive HTTP requests (> 500 in the check window — up to 24 h, shorter after `reset-logs`; every access-log line is web traffic; DoH is not logged — the `*.{$DOMAIN}` site carrying the route has no `log` block). | Check scanner probing via `details`; tune ufw rate limiting. |
 | `dropped` | Firewall dropped > 50 connections in the check window (`core/checks/ports.ts` line count). | Review the drops via `check-ports`, `live` or `details`. |
 | `listening` | Unexpected listening port (not in `EXPECTED` list in `core/checks/probes.ts`), or the `ss` probe itself failed (`Listening` row shows `unknown`). | `sudo ss -tulnp` to identify the process; add to `EXPECTED` only if intended. |
 | `memory` / `swap` | Available RAM < 200 MB, or swap use > 100 MB. | `details` MACHINE → Top shows the largest memory users. |
 | `disk` | Available root disk < 3 GB. | `details` MACHINE → Disk shows largest dirs; `sudo apt clean`. |
 | `temp` / `load` | CPU > 80 °C, or 15-minute load average ≥ 1.0. | Check cooling; `details` MACHINE → Temp (throttle count). |
-| `cpu-wait` | Processes waited for CPU > 10 % (5-minute PSI average, `/proc/pressure/cpu`). | `details` MACHINE → Pressure and Top; `htop`. |
+| `cpu-wait` | Processes waited for CPU ≥ 10 % (5-minute PSI average, `/proc/pressure/cpu`). | `details` MACHINE → Pressure and Top; `htop`. |
 | `ssd` | SMART not PASSED, life < 80 %, SSD > 60 °C, or any reallocation / program / erase failure. | `details` MACHINE → SSD rows; `sudo smartctl -a /dev/sda`; plan replacement and verify backups. |
 
 ## 3. Triage Decision Matrix
@@ -179,14 +179,14 @@ All scripts elevate via `sudo` automatically when privileged access is required.
 Account commands read and write the `accounts` table in `/var/lib/nxd/data.sqlite` since roadmap 2(b2-2) (`accounts.lua` is retired): each write is one `writeStore` transaction with a single audit line — `add-account <id>` (the shared 150 qps `@id` limit commits in the same transaction), `set-quota <acct> <mu> <mp>`, `del-account <acct>` (row + `@acct` limit + the account-level own-domain rows in one transaction); every commit republishes `users.cdb`+`config.cdb`.
 
 ### User Commands
-- `add-user <account> <name> [qps]`: Provision user under account (auto-creates the `default` profile only; `add-profile` adds the rest).
+- `add-user <account> <name> [qps]` (or `add-user <id> [qps]` — the `<acct>_<name>` form split at the first underscore): Provision user under account (auto-creates the `default` profile only; `add-profile` adds the rest).
 - `show-users`: List all users — account groups, per-user limits, profile names.
 - `show-user <user>`: Inspect specific user, member profiles, and active QPS caps.
 - `del-user <account_user>`: Delete user, purging profiles, limits, and its user-level own-domain rows.
 
 ### Profile Commands
 - `add-profile <user> [profile_name] [account]`: Provision profile (`default`, `ads`, `security`, `kids`, `none`); `[account]` is required only when the user has no existing row to derive it from.
-- `del-profile <user> <profile_name>`: Remove profile (no last-profile guard — a user can end with zero profiles). Refuses when the deployed `dnsdist.conf` binds the profile's `u/<user>/<profile>` alias — `profile <user>/<profile> is bound in dnsdist.conf` (stage C1, the MAC-client guard's replacement; unbind in the conf first).
+- `del-profile <user> <profile_name>`: Remove profile (no last-profile guard — the users row goes with the last profile via `deleteUserRowIfProfileless`, so `del-user` then reports `user not found`). Refuses when the deployed `dnsdist.conf` binds the profile's `u/<user>/<profile>` alias — `profile <user>/<profile> is bound in dnsdist.conf` (stage C1, the MAC-client guard's replacement; unbind in the conf first).
 - `show-profile <user> <profile_name>`: Print endpoints (iOS mobileconfig URL, Android DoT FQDN, DoH URL).
 - `rotate-dot-name <user> <profile_name>`: Generate new random DoT/DoH credential — the SNI (re-renders the mobileconfig since the DoH URL embeds it; reinstall the profile).
 - `rotate-download-path <user> <profile_name>`: Generate new random iOS mobileconfig download URL.
@@ -205,6 +205,7 @@ Since C2-1 the commands are store-only: the rule lands in the `own_domains` tabl
 
 ### Rate Limiting Commands
 - `rate-limit`: Display active limits table for client IPs, users, and accounts.
+- `rate-limit <target>`: Show one limit — user, `@account` or `ip` (`no limit` when unset).
 - `rate-limit <user> <qps>`: Set per-profile QPS cap for user (0 = unlimited).
 - `rate-limit @<account> <qps>`: Set pooled QPS cap for account (0 = unlimited).
 - `rate-limit ip <qps>`: Set global per-client-IP QPS cap.
@@ -226,7 +227,7 @@ Read mode reads the `limits` table since roadmap 2(b3-1); write mode goes to the
 
 ## Daily query stats
 
-- dnsdist counts every forwarded/blocked query per profile (`user/profile`) and for the whole service (`_all`); blocked = A `0.0.0.0` or AAAA `::` (the Pi-hole-`NULL` shape dnsdist spoofs/forges since C1), read with `dr:getContent()` + `newDNSPacketOverlay`.
+- dnsdist counts every forwarded/blocked query per profile (`user/profile`) and for the whole service (`_all`); blocked = the request-path spoof-block decision (A `0.0.0.0` / AAAA `::` / NODATA, the Pi-hole-`NULL` shape dnsdist spoofs/forges since C1) plus a response-path uncloak whose `dr:getContent()` + `newDNSPacketOverlay` CNAME scan finds a blocked target and forges the answer.
 - Written every 60 s and at midnight to `/var/lib/nxd-stats/YYYY-MM-DD.stats` (`<key> <queries> <blocked>`); today's file is reloaded on restart. SafeSearch spoofs and refused queries are not counted. No names, times or IPs.
 - `stats=false` users count only into `_all`; rows of removed or stats-off users are dropped from today's file on the next write and from past files by `stats_drop` (`del-profile`, `set-stats off`).
 - Profiles a `dnsdist.conf` `BINDS` entry serves (KI-SERVER-01 §5 — e.g. the TV box's `/32`) are protected by `checkProfileBind`: `del-profile`/`del-user` refuse while the bind text is in the deployed conf.

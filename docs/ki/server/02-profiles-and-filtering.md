@@ -135,7 +135,7 @@ Implemented inside **dnsdist** via `DNSAction.Spoof` to eliminate forwarding lat
 | --- | --- | --- |
 | Google (`google.<tld>`, `www.google.<tld>` — one label only) | `forcesafesearch.google.com` | Resolved A/AAAA destination IPs |
 | Bing (`www.bing.com`) | `strict.bing.com` | Resolved A/AAAA destination IPs |
-| DuckDuckGo (`duckduckgo.com`) | `safe.duckduckgo.com` | Resolved A/AAAA destination IPs |
-| YouTube (`www`, `m`, `youtubei-api`, `nocookie`) | `restrict.youtube.com` | Resolved A/AAAA destination IPs |
+| DuckDuckGo (`duckduckgo.com`, `www.duckduckgo.com`) | `safe.duckduckgo.com` | Resolved A/AAAA destination IPs |
+| YouTube (`www.youtube.com`, `m.youtube.com`, `youtubei.googleapis.com`, `youtube.googleapis.com`, `www.youtube-nocookie.com`) | `restrict.youtube.com` | Resolved A/AAAA destination IPs |
 
 - **Updater Daemon**: [`commands/system/safesearch-update.ts`](../../../commands/system/safesearch-update.ts) runs hourly at `:17` via cron. Queries local unbound instance for target A/AAAA IPs and writes the sorted addresses to the `safesearch` table through `writeStore` (roadmap 4d D2 — one `data.log` audit line, and `users.cdb`+`config.cdb` republish in the same bundle version); the table is rewritten only when the addresses change, so `data.log` stays quiet. Retains existing records if upstream resolution fails; a missing store fails `data store missing`.

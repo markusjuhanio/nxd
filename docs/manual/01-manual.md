@@ -148,7 +148,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `add-user <tili> <nimi> [qps]` tai `add-user <id> [qps]` | luo käyttäjän ja sille default-profiilin |
 | `show-users` | listaa käyttäjät |
 | `show-user <käyttäjä>` | käyttäjän tiedot |
-| `del-user <käyttäjä>` | poistaa käyttäjän |
+| `del-user <id>` | poistaa käyttäjän |
 | `add-profile <käyttäjä> [profiili] [account]` | lisää profiilin: `default`, `ads`, `security`, `kids` tai `none` (ei suodatusta, vain erikseen) |
 | `del-profile <käyttäjä> <profiili>` | poistaa profiilin (kysyy vahvistuksen); kieltäytyy, jos profiilin `u/<käyttäjä>/<profiili>`-tunniste on sidottuna dnsdistin asetuksissa (esim. tv-boksi) — poista ensin sidos `dnsdist.conf`ista |
 | `show-profile <käyttäjä> <profiili>` | näyttää profiilin osoitteet (DoH, DoT, iOS-latauslinkki) |
@@ -156,13 +156,23 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `rotate-download-path <käyttäjä> <profiili>` | vaihtaa iOS-profiilin latauspolun |
 | `update-profile <käyttäjä> <profiili>` | tekee iOS-profiilin uudelleen ja allekirjoittaa sen |
 | `update-all-profiles` | tekee kaikki iOS-profiilit uudelleen |
-| `set-stats <käyttäjä> on\|off` | profiilikohtaiset tilastot päälle tai pois |
+| `set-stats <käyttäjä> on\|off` | käyttäjän päiväsummat päälle tai pois |
+
+### Omat domainit
+
+| Komento | Kuvaus |
+|---|---|
+| `allow-domain <kohde> <domain>` | sallii nimen (`*.nimi` = alinimineen); kohde `<käyttäjä> <profiili>`, `<käyttäjä> all` tai `@<tili>` |
+| `deny-domain <kohde> <domain>` | estää nimen (kaikki profiilit) |
+| `del-domain <kohde> <domain>` | poistaa kohteen oman sallinnan ja eston |
+| `show-domains <kohde>` | näyttää kohteen omat säännöt (`<käyttäjä>` = kaikki tasot) |
 
 ### Rajat
 
 | Komento | Kuvaus |
 |---|---|
 | `rate-limit` | näyttää rajat ja hylättyjen kyselyjen määrät |
+| `rate-limit <kohde>` | näyttää yhden kohteen rajan |
 | `rate-limit <käyttäjä> <qps>` | käyttäjän jokaisen profiilin raja (0 = ei rajaa) |
 | `rate-limit @<tili> <qps>` | tilin yhteinen raja |
 | `rate-limit ip <qps>` | raja IP-osoitetta kohden (vaatii dnsdistin uudelleenkäynnistyksen) |
@@ -193,7 +203,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `inspect <käyttäjä> [profiili]` | näyttää käyttäjän CDB-tietueet (kategoriat, omat säännöt, rajat) |
 | `debug-user <käyttäjä> [min\|off]` | kirjaa käyttäjän kyselyt muistiin (oletus 15 min, enintään 60) |
 | `debug-log <käyttäjä>` | näyttää debug-lokin reaaliajassa |
-| `live [sekuntia]` | reaaliaikainen liikenne ja tietoturvatapahtumat |
+| `live [sekuntia]` | reaaliaikainen liikenne ja tietoturvatapahtumat (oletus 30 s, vähintään 5 s) |
 | `check-ports` | pudotetut yhteydet |
 | `reset-logs` | nollaa `check`-komennon laskurit |
 
