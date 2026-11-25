@@ -8,8 +8,10 @@ import {
   parseDebugMinutes,
   parseOwnDomain,
   validAccountId,
+  validDlPath,
   validDomain,
   validName,
+  validProfileSni,
   validQps,
   validRateLimitTarget,
   validUserId,
@@ -91,6 +93,42 @@ void test('validDomain', () => {
     ),
     false,
   );
+});
+
+// p-<16-or-32 hex>: the generated download path — 32 hex since F4,
+// 16-hex store rows keep passing.
+void test('validDlPath', () => {
+  assert.equal(validDlPath('p-11111111111111111111111111111111'), true);
+  assert.equal(validDlPath('p-2222222222222222'), true);
+  assert.equal(validDlPath('p-222222222222222'), false); // 15 hex
+  assert.equal(validDlPath('p-22222222222222222'), false); // 17 hex
+  assert.equal(validDlPath('p-1111111111111111111111111111111'), false); // 31
+  assert.equal(validDlPath('p-111111111111111111111111111111111'), false); // 33
+  assert.equal(validDlPath('p-gggggggggggggggggggggggggggggggg'), false);
+  assert.equal(validDlPath('2222222222222222'), false); // no p- prefix
+  assert.equal(validDlPath(''), false);
+});
+
+// <16-or-32 hex>.<domain>: the generated profile SNI — same two
+// credential lengths as validDlPath.
+void test('validProfileSni', () => {
+  assert.equal(
+    validProfileSni('11111111111111111111111111111111.example.com'),
+    true,
+  );
+  assert.equal(validProfileSni('1111111111111111.example.com'), true);
+  assert.equal(validProfileSni('111111111111111.example.com'), false); // 15
+  assert.equal(validProfileSni('11111111111111111.example.com'), false); // 17
+  assert.equal(
+    validProfileSni('111111111111111111111111111111111.example.com'),
+    false,
+  ); // 33 hex
+  assert.equal(
+    validProfileSni('11111111111111111111111111111111.bad-.com'),
+    false,
+  ); // prefix ok, bad domain
+  assert.equal(validProfileSni('example.com'), false); // no hex prefix
+  assert.equal(validProfileSni(''), false);
 });
 
 // digits only, ≤ u32 max — the value lands in a '>>> 0' cdb field.

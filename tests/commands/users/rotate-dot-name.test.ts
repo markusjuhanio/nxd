@@ -37,7 +37,7 @@ void test('rotate-dot-name swaps sni and re-renders the profile', async () => {
   try {
     assert.match(
       getProfileRow(db, 'a1x_liisa', 'kids')?.sni ?? '',
-      /^[0-9a-f]{16}\.example\.com$/,
+      /^[0-9a-f]{32}\.example\.com$/,
     );
     assert.equal(
       getProfileRow(db, 'a1x_liisa', 'default')?.sni,

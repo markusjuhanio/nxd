@@ -230,7 +230,7 @@ Allekirjoitus tehdään käytännössä datan tiivisteelle. `file-check` tallent
 
 ## Satunnaiset tunnisteet
 
-Profiilin DoH/DoT-nimi (`<16 hex>.dns.nxd.fi` — sama tunniste molemmille), DoH-osoite ja latauspolku ovat satunnaisia. 16 heksamerkkiä on 64 bittiä eli noin 18 triljoonaa (1,8 × 10¹⁹) vaihtoehtoa. Vaikka hyökkääjä kokeilisi miljoona tunnistetta sekunnissa, oikean osuminen veisi keskimäärin satoja tuhansia vuosia, ja palomuurin ja dnsdistin rajat hidastavat kokeilua paljon enemmän. Siksi tunniste toimii salasanana: sen tietävä käyttää profiilia, muut saavat REFUSED tai yhteys katkaistaan. Jos tunniste vuotaa, se vaihdetaan (`rotate-dot-name`, `rotate-download-path`).
+Profiilin DoH/DoT-nimi (`<32 hex>.dns.nxd.fi` — sama tunniste molemmille; tätä ennen luoduilla profiileilla 16 heksamerkkiä, molemmat kelpaavat), DoH-osoite ja latauspolku ovat satunnaisia. 32 heksamerkkiä on 128 bittiä eli noin 3,4 × 10³⁸ vaihtoehtoa. Vaikka hyökkääjä kokeilisi miljoona tunnistetta sekunnissa, oikean osuminen veisi keskimäärin miljoonia triljoonoja vuosia, ja palomuurin ja dnsdistin rajat hidastavat kokeilua paljon enemmän. Siksi tunniste toimii salasanana: sen tietävä käyttää profiilia, muut saavat REFUSED tai yhteys katkaistaan. Jos tunniste vuotaa, se vaihdetaan (`rotate-dot-name`, `rotate-download-path`).
 
 ## TLS
 
@@ -297,7 +297,7 @@ HTTP-pyynnössä on metodi (GET hakee, POST lähettää dataa), polku (`/dns-que
 ```
 pyyntö                                    vastaus
 POST /dns-query HTTP/2                   HTTP/2 200
-Host: <16hex>.dns.nxd.fi                 Content-Type: application/dns-message
+Host: <32hex>.dns.nxd.fi                 Content-Type: application/dns-message
 Content-Type: application/dns-message
                                           <binäärinen DNS-vastaus>
 <binäärinen DNS-kysely>
@@ -325,7 +325,7 @@ DoH ja DoT ovat sama DNS-viesti salatun yhteyden sisällä. Ero on siinä, miten
 |---|---|---|
 | Portti | `:443` Caddyn wildcard `/dns-query` -reitin kautta (profiiliosoite on portiton) | 853, oma porttinsa |
 | Kuljetus | HTTP-pyyntö, DNS-viesti rungossa | TLS-yhteys, DNS-viesti suoraan (pituus + viesti) |
-| Profiilin tunniste | nimi `<16hex>.dns.nxd.fi`: DoH-osoitteessa ja SNI:ssä | nimi `<16hex>.dns.nxd.fi`, näkyy SNI:ssä |
+| Profiilin tunniste | nimi `<32hex>.dns.nxd.fi`: DoH-osoitteessa ja SNI:ssä | nimi `<32hex>.dns.nxd.fi`, näkyy SNI:ssä |
 | Asiakkaat | iPhone- ja macOS-profiili, selaimet | Androidin Yksityinen DNS |
 | Estettävyys | korkea — profiilien DoH (`:443`) ei erotu web-liikenteestä | helppo, portti 853 on tunnistettava |
 

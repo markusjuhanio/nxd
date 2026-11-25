@@ -59,7 +59,7 @@ void test('addUser returns {added, limit, user}', async () => {
   assert.equal(res.added.user, 'a1x_newbie');
   assert.equal(res.added.profile, 'default');
   assert.equal(res.added.acct, 'a1x');
-  assert.match(res.added.sniHost, /^[0-9a-f]{16}\.example\.com$/);
+  assert.match(res.added.sniHost, /^[0-9a-f]{32}\.example\.com$/);
   // qps '0' → no limit write, null in the result
   const res2 = await addUser(ctx, 'a1x', 'quiet', '0');
   assert.equal(res2.limit, null);

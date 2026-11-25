@@ -41,7 +41,7 @@ void test('rotate-download-path swaps dl and removes old dir', async () => {
   try {
     assert.match(
       getProfileRow(db, 'a1x_liisa', 'kids')?.dl ?? '',
-      /^p-[0-9a-f]{16}$/,
+      /^p-[0-9a-f]{32}$/,
     );
     assert.equal(
       getProfileRow(db, 'a1x_liisa', 'default')?.dl,

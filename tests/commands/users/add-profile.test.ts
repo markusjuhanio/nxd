@@ -60,8 +60,8 @@ void test('add-profile new user happy path', async () => {
   try {
     const row = getProfileRow(db, 'a1x_new', 'vpn');
     assert.ok(row !== null);
-    assert.match(row.dl, /^p-[0-9a-f]{16}$/);
-    assert.match(row.sni, /^[0-9a-f]{16}\.example\.com$/);
+    assert.match(row.dl, /^p-[0-9a-f]{32}$/);
+    assert.match(row.sni, /^[0-9a-f]{32}\.example\.com$/);
     assert.equal(row.acct, 'a1x');
   } finally {
     db.close();
@@ -73,12 +73,12 @@ void test('add-profile new user happy path', async () => {
   // the DoH URL is built from the profile's SNI since roadmap 4f
   assert.match(
     text,
-    /DoH: {5}https:\/\/[0-9a-f]{16}\.example\.com\/dns-query\n/,
+    /DoH: {5}https:\/\/[0-9a-f]{32}\.example\.com\/dns-query\n/,
   );
-  assert.match(text, /DoT: {5}[0-9a-f]{16}\.example\.com\n/);
+  assert.match(text, /DoT: {5}[0-9a-f]{32}\.example\.com\n/);
   assert.match(
     text,
-    /profile: https:\/\/example\.com\/p-[0-9a-f]{16}\/nxd_doh\.mobileconfig\n$/,
+    /profile: https:\/\/example\.com\/p-[0-9a-f]{32}\/nxd_doh\.mobileconfig\n$/,
   );
 });
 

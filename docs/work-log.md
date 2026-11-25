@@ -1,41 +1,41 @@
-## [2026-11-25 08:41] [nxd] [main] scan third pass F3 misc hardening
+## [2026-11-25 09:32] [nxd] [main] F4 server config + docs
 
-**Objective & Rationale**: Security-scan third pass (`.agents/reports/security-scan-findings.md`), task F3 of 4: `collect-evidence.mts` resolves tools via PATH on an untrusted server + `SUDO_USER` unvalidated in `chown`; `restore.ts` follows extracted symlinks; `mobileconfig.ts` reuses a corrupt `.uuid` file; `events.ts` `serialized()` dies on a rejecting handler.
+**Objective & Rationale**: Security-scan third pass (`.agents/reports/security-scan-findings.md`), task F4 of 4 (roadmap 4e): dnsdist request-path `parseRec` unbounded on corrupt `users.cdb`, `@prof` downloads missing the security header set, thin systemd sandboxing on caddy/dnsdist, unbound `use-caps-for-id` off, 16-hex credentials; plus doc updates and a work-log-archive real-name scrub.
 
 **Implementation Plan Summary**:
-- `collect-evidence.mts`: `BIN` table of 30 owner-verified absolute paths; `chown --` + `SUDO_USER` shape check (bad → `root`).
-- `restore.ts`: `isLinked` `lstatSync` component walk — symlinked member → FAIL `symlinked path in archive` / INFO `symlinked (not followed)`; flagged `files.tgz` not extracted; cert walk via `withFileTypes`.
-- `mobileconfig.ts`: `profileUuids` returns cached pair only on uuid shape match, else regenerates.
-- `events.ts`: `serialized` gains `.catch(() => {})`, exported for the test. New tests for all four; docs per plan.
+- `dnsdist.conf`: `lstr()` bounds checks → nil → `DNSAction.Refused`; call wrapped in `pcall` like the response path.
+- `Caddyfile @prof`: public-page `header {}` set; `p-[0-9a-f]{16,32}` regex; systemd drop-ins gain sandbox flags (+`PrivateTmp`/`LimitNOFILE=16384` caddy); unbound `use-caps-for-id: yes`.
+- `randomBytes(16)` → 32-hex sni/dl; validators accept 16|32; tests updated; KIs/manual (Finnish) synced; `minna`/`ilse` scrubbed from the archive → `user2`/`user3`.
 
 **Walkthrough Summary**:
-- Plan approved 2026-11-25 (complexity 3/10, plan review skipped); tool paths verified by owner `command -v`/`ls` on mini before approval — `lsmod` corrected to `/usr/bin/`, `lastb` absent on mini (kept, fails empty like today).
-- Implemented per plan; `npm run check` green (typecheck, eslint, prettier, 646 tests).
-- Change review #1: 1 low (cert walk root itself unguarded — fixed, new fixture case); #2 clean.
+- Plan approved 2026-11-25, not started: [`.agents/plans/f4-server-config-docs.md`](file:///Users/markus/nxd/.agents/plans/f4-server-config-docs.md) — plan review #2 clean; owner "Server checks before F4" passed on mini (`ufw`: SSH LAN/VPN only; `unbound-checkconf -o module-config` → `validator iterator`; `systemctl cat dnsdist` → `AmbientCapabilities=CAP_NET_BIND_SERVICE`).
+- Implemented per plan (three parallel chunks: server config, code+tests, docs); `npm run check` green.
+- Plan deviation: `docs/manual/06-technologies.md` "check" item found stale `<16 hex>` text → updated (plan file updated).
+- Change review #1: 1 low (stale `-hex 8` in `lifecycle.ts:149` comment — fixed); #2 clean.
 
 **Evidence**:
-- Verified: scan findings cites — `.agents/reports/security-scan-findings.md`:75-84, :86-95, :108-117, :119-128, :195-199 (read this session).
-- Verified: tool paths — owner `command -v` + `ls` output on mini this session.
-- Verified: `npm run check` — 646/646 pass, tsc/eslint/prettier clean (this session).
-- Verified: change review #2 clean.
+- Verified: `npm run check` — tsc/eslint/prettier clean, 648/648 tests (this session).
+- Verified: change review #2 clean (`.agents/reports/verification-findings.md`).
+- Verified: `grep -i 'minna\|ilse' docs/work-log-archive/` → zero hits.
+- Unverified: `dnsdist.conf`/`Caddyfile` behavior — no local linters; deploy's config linters + owner test steps verify on mini.
 
-**Execution Rules**: F4 follows; it needs the owner-run "Server checks before F4" first (roadmap item 4e).
+**Execution Rules**: deploy restarts caddy, dnsdist and unbound (short DNS pause); owner test steps 1-13 in the plan, all after push on mini; roadmap F4 line gains the commit ref at finalize.
 
 **Current Status / TODOs**:
 - [x] Plan approved, work-log line written
 - [x] Implement + tests + docs per plan
 - [x] `npm run check` green
 - [x] Change reviews clean (#2 no findings)
-- [x] Commit + push (`b8ea0b4`)
-- [x] Owner server tests after push (`deploy` `deployed b8ea0b4`, `file-check accept` 313, `check` all OK — passed on `b8ea0b4`)
-- [x] Finalize
+- [ ] Commit + push
+- [ ] Owner server tests after push (plan steps 1-13)
+- [ ] Finalize
 
 **Blockers**: None
-**Files Modified**: `commands/system/collect-evidence.mts`, `core/system/restore.ts`, `core/profiles/mobileconfig.ts`, `core/system/events.ts`, `tests/core/system/restore.test.ts`, `tests/core/system/events.test.ts`, `tests/core/profiles/mobileconfig.test.ts`, `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/04-operations-and-deploy.md`, `docs/ki/server/05-monitoring-and-cli.md`, `docs/ki/server/06-conventions.md`, `docs/manual/05-recovery.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
-**Plan**: `.agents/plans/f3-misc-hardening.md`
-**Git Context**: `b8ea0b4` fix silent weak points in evidence, restore, uuid state and live
+**Files Modified**: `core/pure/validate.ts`, `core/profiles/lifecycle.ts`, `server/dnsdist/dnsdist.conf`, `server/caddy/Caddyfile`, `server/systemd/caddy.service.d/hardening.conf`, `server/systemd/dnsdist.service.d/hardening.conf`, `server/unbound/resolver.conf`, `tests/core/pure/validate.test.ts`, `tests/core/profiles/lifecycle.test.ts`, `tests/core/users/lifecycle.test.ts`, `tests/commands/users/add-profile.test.ts`, `tests/commands/users/rotate-dot-name.test.ts`, `tests/commands/users/rotate-download-path.test.ts`, `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/01-architecture-and-flow.md`, `docs/ki/server/02-profiles-and-filtering.md`, `docs/ki/server/03-security-and-networking.md`, `docs/ki/server/04-operations-and-deploy.md`, `docs/manual/01-manual.md`, `docs/manual/02-reference.md`, `docs/manual/06-technologies.md`, `docs/plans/roadmap.md`, `docs/work-log-archive/2026-10.md`, `docs/work-log-archive/2026-11.md`, `docs/work-log.md`
+**Plan**: `.agents/plans/f4-server-config-docs.md`
+**Git Context**: none yet
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (b8ea0b4)
-**Deployed**: Yes (b8ea0b4)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
