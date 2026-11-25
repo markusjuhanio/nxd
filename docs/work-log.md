@@ -25,7 +25,7 @@
 **Deployed**: Yes (`90cbc11` — owner output `deployed 90cbc11`, `bundle: v103`)
 **Status**: Done
 
-## [2026-11-25 15:07] [nxd] [main] Add `set-threats` toggle + privacy-off defaults for new profiles
+## [2026-11-25 15:16] [nxd] [main] Add `set-threats` toggle + privacy-off defaults for new profiles
 
 **Objective & Rationale**: make threat logging (`/var/lib/nxd-threats` lines with user+profile+name) user-configurable; new profiles start with it OFF (stats stays on by default). Existing users keep logging ON via `DEFAULT 0` migration.
 
@@ -40,12 +40,15 @@
 - Fixtures gained the required flag; one wrong `usage` expected-row addition was removed after the full test run exposed it.
 - Docs gained the command, privacy defaults, conditional threat logging, delete cleanup and corrected query-logging wording.
 - Change review round 1 found 5 low documentation findings; all were fixed, round 2 had no findings.
+- The change was deployed as `eaed8fd`; all four owner test steps passed.
 
 **Evidence**:
 - Verified: `npm run check` passed — typecheck, eslint, prettier check and 662/662 tests (command output this session).
-- Verified: round-2 review report says no findings — `.agents/reports/verification-findings.md` read this session.
+- Verified: round-2 review report said no findings — report read this session.
 - Verified: migration default, per-user fan-out, new-profile defaults, threat-file deletion, cdb bit1 round-trip and inspect goldens pass in the test run above.
-- Unverified: deployed dnsdist behavior and the owner-visible `inspect`/`set-threats` output on `mini` — run the plan's four test steps after deploy.
+- Verified: owner deploy output showed `deployed eaed8fd`; `file-check accept` saved the baseline and `check` passed — owner output this session.
+- Verified: owner test outputs showed `threats · on`, `threats for nxd_markus: off`, `threats · off` and `threats for nxd_markus: on` — owner output this session.
+- Unverified: live suppression of a real threat-log line while the flag is off — the approved owner tests did not create a threat block.
 
 **Execution Rules**: deploy only through the repo deploy path; `server/dnsdist/dnsdist.conf` already carries the manifest `restart:dnsdist` post-action.
 
@@ -54,15 +57,15 @@
 - [x] Implementation + docs/KI/manual updates listed in the plan
 - [x] Local `npm run check` green
 - [x] Change review (#1: 5 low findings, fixed; #2: no findings)
-- [ ] Commit + push
-- [ ] Owner deploy on `mini` (deploy restarts dnsdist through the manifest) + the plan's 4 "Test it yourself" steps
+- [x] Commit + push (`eaed8fd add per-user threat logging toggle`)
+- [x] Owner deploy on `mini` + the plan's 4 "Test it yourself" steps
 
 **Blockers**: None
-**Files Modified**: `commands/users/set-threats.ts`, `commands/checks/inspect.ts`, `core/{cdb/records.ts,dnsdist/stats.ts,profiles/lifecycle.ts,store/db.ts,system/command-list.ts,users/lifecycle.ts,users/users-cdb.ts}`, `server/{dnsdist/dnsdist.conf,links}`, `tests/` fixtures and coverage, `docs/ki/`, `docs/manual/`
+**Files Modified**: `commands/users/set-threats.ts`, `commands/checks/inspect.ts`, `core/{cdb/records.ts,dnsdist/stats.ts,profiles/lifecycle.ts,store/db.ts,system/command-list.ts,users/lifecycle.ts,users/users-cdb.ts}`, `server/{dnsdist/dnsdist.conf,links}`, `tests/` fixtures and coverage, `docs/ki/`, `docs/manual/`, `docs/work-log.md`
 **Plan**: `.agents/plans/2026-11-25-set-threats.md`
-**Git Context**: branch `main` synced with `origin/main` before the change; no commit yet
+**Git Context**: `eaed8fd add per-user threat logging toggle`; `main` synced with `origin/main`
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (eaed8fd)
+**Deployed**: Yes (eaed8fd)
+**Status**: Done
