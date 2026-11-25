@@ -2,5 +2,103 @@
 ! Description: names allowed for every profile of every user; use when a blocklist false-flags a site
 ! Format: ||domain^ allows the domain and its subdomains, a plain domain allows only that name
 ! Each entry has a comment line above it: ! YYYY-MM-DD <reason>
+
 ! 2026-11-23 seed — never block the service's own domain
 ||nxd.fi^
+
+! 2026-11-25 finnish public services
+||suomi.fi^
+||vero.fi^
+||kela.fi^
+||kanta.fi^
+||traficom.fi^
+||tulli.fi^
+||poliisi.fi^
+||dvv.fi^
+||tyomarkkinatori.fi^
+||opintopolku.fi^
+||finlex.fi^
+||vaalit.fi^
+||ilmatieteenlaitos.fi^
+||omaolo.fi^
+||terveyskirjasto.fi^
+||terveyskyla.fi^
+
+! 2026-11-25 finnish banks, payment and insurance
+||op.fi^
+||nordea.fi^
+||danskebank.fi^
+||s-pankki.fi^
+||handelsbanken.fi^
+||poppankki.fi^
+||saastopankki.fi^
+||omasp.fi^
+||aktia.fi^
+||mobilepay.fi^
+||nordnet.fi^
+||if.fi^
+||lahitapiola.fi^
+
+! 2026-11-25 finnish media
+||yle.fi^
+||mtv.fi^
+||iltalehti.fi^
+||kauppalehti.fi^
+||aamulehti.fi^
+||kaleva.fi^
+||ts.fi^
+||vauva.fi^
+
+! 2026-11-25 finnish news — exact names only: nxd-ads blocks pongo.* ad hosts below them
+hs.fi
+www.hs.fi
+is.fi
+www.is.fi
+ruutu.fi
+www.ruutu.fi
+
+! 2026-11-25 finnish telecom operators
+||elisa.fi^
+||dna.fi^
+||telia.fi^
+
+! 2026-11-25 finnish travel, post and parcels
+||vr.fi^
+||hsl.fi^
+||finavia.fi^
+||finnair.com^
+||vikingline.fi^
+||tallink.com^
+||eckeroline.fi^
+||posti.fi^
+||matkahuolto.fi^
+
+! 2026-11-25 finnish shops and marketplaces
+||verkkokauppa.com^
+||gigantti.fi^
+||power.fi^
+||tori.fi^
+||huuto.net^
+||oikotie.fi^
+||k-ruoka.fi^
+||s-kaupat.fi^
+||prisma.fi^
+||sokos.fi^
+||stockmann.com^
+||lidl.fi^
+||motonet.fi^
+||tokmanni.fi^
+||puuilo.fi^
+||karkkainen.com^
+||hongkong.fi^
+||jimms.fi^
+||stadium.fi^
+
+! 2026-11-25 finnish everyday services
+||wolt.com^
+||foodora.fi^
+||foreca.fi^
+||duunitori.fi^
+||finnkino.fi^
+||lippu.fi^
+||tiketti.fi^
