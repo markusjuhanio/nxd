@@ -47,7 +47,7 @@ OWN DOMAINS (*.name = with subdomains)
    all levels that affect the user
 
 SECRETS (rotate)
- rotate-dot-name <user> <profile>
+ rotate-sni <user> <profile>
  rotate-download-path <user> <profile>
 
 IOS FILES

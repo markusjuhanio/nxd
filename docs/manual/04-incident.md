@@ -62,7 +62,7 @@ Kun tarkistussumma täsmää Macilla, palvelimen voi sammuttaa (`sudo poweroff`)
 | OVH-tilin salasana | vaihda, jos se on voinut olla koneella (esim. selaimessa tai skriptissä) |
 | WireGuard | uudet avaimet palvelimelle ja kaikille asiakkaille, uudet asetukset laitteisiin |
 | SSH | uusi avainpari Macille; uusi kone saa uudet palvelinavaimet asennuksessa; GitHubin deploy-avain uusiksi |
-| Käyttäjien DoH/DoT-nimet (SNI) ja latauspolut | `rotate-dot-name` ja `rotate-download-path` jokaiselle profiilille; `rotate-dot-name` renderöi iOS-profiilin uudelleen — profiilit asennetaan laitteille uudelleen |
+| Käyttäjien DoH/DoT-nimet (SNI) ja latauspolut | `rotate-sni` ja `rotate-download-path` jokaiselle profiilille; `rotate-sni` renderöi iOS-profiilin uudelleen — profiilit asennetaan laitteille uudelleen |
 | Varmenteet | uusi kone hakee uudet; vanhat voi mitätöidä Let's Encryptillä (tarkista komento ennen käyttöä) |
 
 age-varmuuskopioiden yksityinen avain ei ole palvelimella, joten sitä ei tarvitse vaihtaa. Vanhat kopiot pysyvät turvassa.

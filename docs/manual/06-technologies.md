@@ -230,7 +230,7 @@ Allekirjoitus tehdään käytännössä datan tiivisteelle. `file-check` tallent
 
 ## Satunnaiset tunnisteet
 
-Profiilin DoH/DoT-nimi (`<32 hex>.dns.nxd.fi` — sama tunniste molemmille; tätä ennen luoduilla profiileilla 16 heksamerkkiä, molemmat kelpaavat), DoH-osoite ja latauspolku ovat satunnaisia. 32 heksamerkkiä on 128 bittiä eli noin 3,4 × 10³⁸ vaihtoehtoa. Vaikka hyökkääjä kokeilisi miljoona tunnistetta sekunnissa, oikean osuminen veisi keskimäärin miljoonia triljoonoja vuosia, ja palomuurin ja dnsdistin rajat hidastavat kokeilua paljon enemmän. Siksi tunniste toimii salasanana: sen tietävä käyttää profiilia, muut saavat REFUSED tai yhteys katkaistaan. Jos tunniste vuotaa, se vaihdetaan (`rotate-dot-name`, `rotate-download-path`).
+Profiilin DoH/DoT-nimi (`<32 hex>.dns.nxd.fi` — sama tunniste molemmille; tätä ennen luoduilla profiileilla 16 heksamerkkiä, molemmat kelpaavat), DoH-osoite ja latauspolku ovat satunnaisia. 32 heksamerkkiä on 128 bittiä eli noin 3,4 × 10³⁸ vaihtoehtoa. Vaikka hyökkääjä kokeilisi miljoona tunnistetta sekunnissa, oikean osuminen veisi keskimäärin miljoonia triljoonoja vuosia, ja palomuurin ja dnsdistin rajat hidastavat kokeilua paljon enemmän. Siksi tunniste toimii salasanana: sen tietävä käyttää profiilia, muut saavat REFUSED tai yhteys katkaistaan. Jos tunniste vuotaa, se vaihdetaan (`rotate-sni`, `rotate-download-path`).
 
 ## TLS
 

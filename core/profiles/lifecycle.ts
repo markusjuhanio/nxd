@@ -400,12 +400,12 @@ const rotateField = async (
   return { enddate };
 };
 
-// rotate-dot-name — new random DoT SNI for one profile, re-rendering
+// rotate-sni — new random DoH/DoT SNI for one profile, re-rendering
 // the mobileconfig: the SNI is inside the DoH URL since roadmap 4f, so
 // the profile must be installed again. Returns the cert enddate for
 // the command's two lines; `onRendered` fires right after the
 // re-render.
-export const rotateDotName = async (
+export const rotateSni = async (
   ctx: ServerContext,
   usrArg: string,
   prof: string,
@@ -424,7 +424,7 @@ export const rotateDotName = async (
     usr,
     prof,
     'sni',
-    'rotate-dot-name',
+    'rotate-sni',
     oldSni,
     `${randomBytes(16).toString('hex')}.${domain}`,
     { render: true },
@@ -437,7 +437,7 @@ export const rotateDotName = async (
 // rotate-download-path — new random download path for one profile.
 // NO dnsdist check and NO profile-name validation in bash; the old
 // /srv/profile/<dl> dir is removed after a successful re-render.
-// `onRendered` fires right after the re-render like rotateDotName.
+// `onRendered` fires right after the re-render like rotateSni.
 export const rotateDownloadPath = async (
   ctx: ServerContext,
   usrArg: string,

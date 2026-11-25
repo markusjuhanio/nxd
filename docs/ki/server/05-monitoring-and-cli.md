@@ -44,7 +44,7 @@ related_files:
   - commands/users/add-user.ts
   - commands/users/del-profile.ts
   - commands/users/del-user.ts
-  - commands/users/rotate-dot-name.ts
+  - commands/users/rotate-sni.ts
   - commands/users/rotate-download-path.ts
   - core/dnsdist/stats.ts
   - commands/checks/debug-user.ts
@@ -188,12 +188,12 @@ Account commands read and write the `accounts` table in `/var/lib/nxd/data.sqlit
 - `add-profile <user> [profile_name] [account]`: Provision profile (`default`, `ads`, `security`, `kids`, `none`); `[account]` is required only when the user has no existing row to derive it from.
 - `del-profile <user> <profile_name>`: Remove profile (no last-profile guard — the users row goes with the last profile via `deleteUserRowIfProfileless`, so `del-user` then reports `user not found`). Refuses when the deployed `dnsdist.conf` binds the profile's `u/<user>/<profile>` alias — `profile <user>/<profile> is bound in dnsdist.conf` (stage C1, the MAC-client guard's replacement; unbind in the conf first).
 - `show-profile <user> <profile_name>`: Print endpoints (iOS mobileconfig URL, Android DoT FQDN, DoH URL).
-- `rotate-dot-name <user> <profile_name>`: Generate new random DoT/DoH credential — the SNI (re-renders the mobileconfig since the DoH URL embeds it; reinstall the profile).
+- `rotate-sni <user> <profile_name>`: Generate new random DoT/DoH credential — the SNI (re-renders the mobileconfig since the DoH URL embeds it; reinstall the profile).
 - `rotate-download-path <user> <profile_name>`: Generate new random iOS mobileconfig download URL.
 - `update-profile <user> <profile_name>`: Re-render Apple `.mobileconfig` file for profile.
 - `update-all-profiles`: Re-render all system iOS `.mobileconfig` files.
 
-User/profile writes go to the `users`/`profiles` tables in `/var/lib/nxd/data.sqlite` since roadmap 2(b2-3) (readers moved to the store in b3; `users.lua` deleted C2-2): each write is one `writeStore` transaction with a single audit line and the `users.cdb`/`config.cdb` republish every commit does — `add-profile <usr> <prof>` (a post-commit failure compensates with a second transaction and a `… rollback` audit line), `del-profile <usr> <prof>`, `rotate-dot-name|rotate-download-path <usr> <prof>` (a secret that already changed fails `conflict` instead of silently matching nothing), `set-stats <usr> on|off`. `add-user`/`del-user` produce these same per-profile lines — `del-user` stays one transaction per profile and can still stop partway.
+User/profile writes go to the `users`/`profiles` tables in `/var/lib/nxd/data.sqlite` since roadmap 2(b2-3) (readers moved to the store in b3; `users.lua` deleted C2-2): each write is one `writeStore` transaction with a single audit line and the `users.cdb`/`config.cdb` republish every commit does — `add-profile <usr> <prof>` (a post-commit failure compensates with a second transaction and a `… rollback` audit line), `del-profile <usr> <prof>`, `rotate-sni|rotate-download-path <usr> <prof>` (a secret that already changed fails `conflict` instead of silently matching nothing), `set-stats <usr> on|off`. `add-user`/`del-user` produce these same per-profile lines — `del-user` stays one transaction per profile and can still stop partway.
 
 ### Own-Domain Commands
 - `allow-domain <user> <profile|all> <domain>` | `@<account> <domain>`: Allow an exact name or `*.name` (`kind='regex'`, `(\.|^)name$` semantics) for the target; kids/security profile allows ask `(y/n)`.

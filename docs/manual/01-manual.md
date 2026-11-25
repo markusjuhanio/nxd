@@ -152,7 +152,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `add-profile <käyttäjä> [profiili] [account]` | lisää profiilin: `default`, `ads`, `security`, `kids` tai `none` (ei suodatusta, vain erikseen) |
 | `del-profile <käyttäjä> <profiili>` | poistaa profiilin (kysyy vahvistuksen); kieltäytyy, jos profiilin `u/<käyttäjä>/<profiili>`-tunniste on sidottuna dnsdistin asetuksissa (esim. tv-boksi) — poista ensin sidos `dnsdist.conf`ista |
 | `show-profile <käyttäjä> <profiili>` | näyttää profiilin osoitteet (DoH, DoT, iOS-latauslinkki) |
-| `rotate-dot-name <käyttäjä> <profiili>` | vaihtaa jaetun DoT/DoH-tunnisteen (SNI) ja renderöi iOS-profiilin uudelleen — asenna se laitteelle uudelleen |
+| `rotate-sni <käyttäjä> <profiili>` | vaihtaa jaetun DoT/DoH-tunnisteen (SNI) ja renderöi iOS-profiilin uudelleen — asenna se laitteelle uudelleen |
 | `rotate-download-path <käyttäjä> <profiili>` | vaihtaa iOS-profiilin latauspolun |
 | `update-profile <käyttäjä> <profiili>` | tekee iOS-profiilin uudelleen ja allekirjoittaa sen |
 | `update-all-profiles` | tekee kaikki iOS-profiilit uudelleen |

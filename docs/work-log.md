@@ -1,3 +1,23 @@
+## [2026-11-25 12:20] [nxd] [main] Rename rotate-dot-name → rotate-sni
+
+**Objective & Rationale**: Rename the `rotate-dot-name` command to `rotate-sni` — the SNI has been the credential for both DoH and DoT since roadmap 4f, so the DoT-only name is stale.
+
+**Plan**: `.agents/plans/2026-11-25-rename-rotate-sni.md` — approved by owner 2026-11-25 (complexity 2/10, plan review skipped per Complexity, same-session implementation).
+
+**Walkthrough Summary**:
+- `git mv` command + test file to `rotate-sni`; `rotateDotName` → `rotateSni`, audit tag, `USAGE`, `commands` list, `server/links`, printed line → `SNI rotated for …`; KI + Finnish owner docs renamed (delegated worker).
+
+**Evidence**:
+- Verified: `npm run check` — tsc/eslint/prettier clean, 659/659 tests (this session).
+- Verified: `grep -rn 'rotate-dot-name\|rotateDotName'` hits only history docs + this entry (this session).
+
+**Current Status / TODOs**:
+- [x] Plan approved, work-log line written
+- [x] Implement rename + tests + docs
+- [x] `npm run check` green
+- [x] Change review (#1: no findings)
+- [ ] Commit + push; owner server steps (`commands`, links, `rotate-sni` usage)
+
 ## [2026-11-25] [nxd] [main] KI + owner-docs sync
 
 **Objective & Rationale**: `sync-kis` + `update-docs` pass against audited `8ee807a`. Three read-only scouts audited server-domain KIs vs `server/`+`commands/`, core-domain KIs vs `core/`, and the Finnish owner docs vs KIs and code; every lead was verified at its cited lines before editing.

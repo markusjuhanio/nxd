@@ -625,7 +625,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `del-domain <kohde> <domain>` | poistaa tason oman sallinnan ja eston |
 | `show-domains <kohde>` | tason omat säännöt; pelkkä `<user>` näyttää kaikki käyttäjään vaikuttavat tasot (käyttäjä, jokainen profiili, account) |
 | `show-profile <user> <profiili>` | asennuslinkit (salaisia) |
-| `rotate-dot-name`, `rotate-download-path <user> <profiili>` | uusi salainen arvo; `rotate-dot-name` renderöi iOS-profiilin uudelleen, koska SNI on DoH-osoitteessa — asenna se laitteelle uudelleen |
+| `rotate-sni`, `rotate-download-path <user> <profiili>` | uusi salainen arvo; `rotate-sni` renderöi iOS-profiilin uudelleen, koska SNI on DoH-osoitteessa — asenna se laitteelle uudelleen |
 | `update-profile <user> <profiili>`, `update-all-profiles` | iOS-profiilien uudelleenrakennus |
 | `rate-limit` | näyttää rajat (`rate-limit <kohde>` yhden); `rate-limit <user>\|@<account>\|ip <qps>` asettaa, `0` poistaa |
 | `check`, `details`, `usage [päiviä]`, `live [sekuntia]` | valvonta (`live`: oletus 30 s, vähintään 5 s) |

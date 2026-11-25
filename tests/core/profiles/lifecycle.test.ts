@@ -12,8 +12,8 @@ import type { ServerContext } from '../../../core/runtime/context.ts';
 import {
   addProfile,
   deleteProfile,
-  rotateDotName,
   rotateDownloadPath,
+  rotateSni,
 } from '../../../core/profiles/lifecycle.ts';
 import { errText, NxdError } from '../../../core/runtime/errors.ts';
 import { listOwnDomainRows, readStore } from '../../../core/store/db.ts';
@@ -198,7 +198,7 @@ void test('deleteProfile refuses a profile the conf binds', async () => {
 void test('rotates: kinds and returned enddate', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   lifeCtx(ctx);
-  assert.deepEqual(await kind(() => rotateDotName(ctx, 'liisa', 'nope')), {
+  assert.deepEqual(await kind(() => rotateSni(ctx, 'liisa', 'nope')), {
     kind: 'not-found',
     message: 'profile not found: a1x_liisa/nope',
   });
@@ -208,7 +208,7 @@ void test('rotates: kinds and returned enddate', async () => {
   });
   // both rotates re-render the mobileconfig (the SNI is inside the DoH
   // URL since roadmap 4f) and return the cert enddate
-  const r1 = await rotateDotName(ctx, 'liisa', 'kids');
+  const r1 = await rotateSni(ctx, 'liisa', 'kids');
   assert.equal(r1.enddate, X509_DATE);
   const r2 = await rotateDownloadPath(ctx, 'liisa', 'kids');
   assert.equal(r2.enddate, X509_DATE);
