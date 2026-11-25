@@ -8,34 +8,36 @@
 - `randomBytes(16)` → 32-hex sni/dl; validators accept 16|32; tests updated; KIs/manual (Finnish) synced; `minna`/`ilse` scrubbed from the archive → `user2`/`user3`.
 
 **Walkthrough Summary**:
-- Plan approved 2026-11-25, not started: [`.agents/plans/f4-server-config-docs.md`](file:///Users/markus/nxd/.agents/plans/f4-server-config-docs.md) — plan review #2 clean; owner "Server checks before F4" passed on mini (`ufw`: SSH LAN/VPN only; `unbound-checkconf -o module-config` → `validator iterator`; `systemctl cat dnsdist` → `AmbientCapabilities=CAP_NET_BIND_SERVICE`).
+- Plan approved 2026-11-25, not started: plan review #2 clean; owner "Server checks before F4" passed on mini (`ufw`: SSH LAN/VPN only; `unbound-checkconf -o module-config` → `validator iterator`; `systemctl cat dnsdist` → `AmbientCapabilities=CAP_NET_BIND_SERVICE`).
 - Implemented per plan (three parallel chunks: server config, code+tests, docs); `npm run check` green.
-- Plan deviation: `docs/manual/06-technologies.md` "check" item found stale `<16 hex>` text → updated (plan file updated).
+- Plan deviation: `docs/manual/06-technologies.md` "check" item found stale `<16 hex>` text → updated.
 - Change review #1: 1 low (stale `-hex 8` in `lifecycle.ts:149` comment — fixed); #2 clean.
+- Owner server tests: 12/13 passed as written — step 2 (`file-check` diff) was superseded by the deploy's own "files that differ" list (exact expected set); step 11 expected `42|34`, actual `43|34` (plan miscounted `dns.nxd.fi` = 10 chars — 32 hex + `.` + domain is correct).
 
 **Evidence**:
 - Verified: `npm run check` — tsc/eslint/prettier clean, 648/648 tests (this session).
-- Verified: change review #2 clean (`.agents/reports/verification-findings.md`).
+- Verified: change review #2 clean.
 - Verified: `grep -i 'minna\|ilse' docs/work-log-archive/` → zero hits.
-- Unverified: `dnsdist.conf`/`Caddyfile` behavior — no local linters; deploy's config linters + owner test steps verify on mini.
+- Verified: owner `deploy` output `deployed 0ad0efa`; `file-check accept` → `baseline saved: 313 entries`; `check` all rows OK (this session).
+- Verified: owner server steps — `dig` :53 + :5335 IPs, `systemctl show` flags on both units (dnsdist list merged with the packaged unit's `AF_NETLINK`/`AF_XDP`), caddy UDP :443 bound, `200` + full header set on 16-hex and 32-hex paths, `add-profile` 32-hex sni/dl, sqlite `43|34`, `del-profile` + `check` OK.
 
-**Execution Rules**: deploy restarts caddy, dnsdist and unbound (short DNS pause); owner test steps 1-13 in the plan, all after push on mini; roadmap F4 line gains the commit ref at finalize.
+**Execution Rules**: dnsdist's effective `RestrictAddressFamilies` is the union with the packaged unit (adds `AF_NETLINK`/`AF_XDP`) — our drop-in line is redundant there but harmless.
 
 **Current Status / TODOs**:
 - [x] Plan approved, work-log line written
 - [x] Implement + tests + docs per plan
 - [x] `npm run check` green
 - [x] Change reviews clean (#2 no findings)
-- [ ] Commit + push
-- [ ] Owner server tests after push (plan steps 1-13)
-- [ ] Finalize
+- [x] Commit + push (`0ad0efa`)
+- [x] Owner server tests after push (passed on `0ad0efa`)
+- [x] Finalize
 
 **Blockers**: None
 **Files Modified**: `core/pure/validate.ts`, `core/profiles/lifecycle.ts`, `server/dnsdist/dnsdist.conf`, `server/caddy/Caddyfile`, `server/systemd/caddy.service.d/hardening.conf`, `server/systemd/dnsdist.service.d/hardening.conf`, `server/unbound/resolver.conf`, `tests/core/pure/validate.test.ts`, `tests/core/profiles/lifecycle.test.ts`, `tests/core/users/lifecycle.test.ts`, `tests/commands/users/add-profile.test.ts`, `tests/commands/users/rotate-dot-name.test.ts`, `tests/commands/users/rotate-download-path.test.ts`, `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/01-architecture-and-flow.md`, `docs/ki/server/02-profiles-and-filtering.md`, `docs/ki/server/03-security-and-networking.md`, `docs/ki/server/04-operations-and-deploy.md`, `docs/manual/01-manual.md`, `docs/manual/02-reference.md`, `docs/manual/06-technologies.md`, `docs/plans/roadmap.md`, `docs/work-log-archive/2026-10.md`, `docs/work-log-archive/2026-11.md`, `docs/work-log.md`
 **Plan**: `.agents/plans/f4-server-config-docs.md`
-**Git Context**: none yet
+**Git Context**: `0ad0efa` fix silent weak points in server config and credentials
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (0ad0efa)
+**Deployed**: Yes (0ad0efa)
+**Status**: Done
