@@ -198,7 +198,7 @@ Tasks — each its own Planned task, in this order:
 
 Tasks:
 
-- **G security-scan fixes** — **done** 2026-11-25, commit `<hash>` — own-domain row drops inside the delete transactions + `openStore` orphan sweep; `deploy` payload patterns reject a leading `-` + pending-file lines re-checked + the linter gate keys on changed `/etc/<svc>/` paths; `sync-dnsdist-cert` verifies the cert pair before restart; `build-public-page` confirms a non-`nxd_public` user; `cdb-fixture` refuses symlinked `/tmp` dirs; `restore-test` pre-scans tar member names; unbound `private-address` gains loopback; sshd pins `KbdInteractiveAuthentication no`.
+- **G security-scan fixes** — **done** 2026-11-25, commit `e5cb362` — own-domain row drops inside the delete transactions + `openStore` orphan sweep; `deploy` payload patterns reject a leading `-` + pending-file lines re-checked + the linter gate keys on changed `/etc/<svc>/` paths; `sync-dnsdist-cert` verifies the cert pair before restart; `build-public-page` confirms a non-`nxd_public` user; `cdb-fixture` refuses symlinked `/tmp` dirs; `restore-test` pre-scans tar member names; unbound `private-address` gains loopback; sshd pins `KbdInteractiveAuthentication no`.
 
 ## 5. explain-project and test-me round on the finished base
 
