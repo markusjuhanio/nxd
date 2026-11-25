@@ -75,7 +75,7 @@ CHECKS
  why <user> <profile> <domain>
    why a domain is blocked or allowed
  inspect <user> [profile]
-   the user's users.cdb record dnsdist enforces
+   the user's users.cdb record dnsdist enforces, whitelist split out
  debug-user <user> [minutes|off]
    log the user's queries to RAM (default 15, max 60 min)
  debug-log <user>

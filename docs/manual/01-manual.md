@@ -201,7 +201,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `details` | tarkempi näkymä: päivän käyttö ja tietoturvatiedot |
 | `usage [päiviä]` | kyselyt ja estoprosentit tileittäin ja profiileittain (enintään 3660 päivää) |
 | `why <käyttäjä> <profiili> <domain>` | kertoo, miksi nimi estetään tai sallitaan |
-| `inspect <käyttäjä> [profiili]` | näyttää käyttäjän CDB-tietueet (kategoriat, omat säännöt, rajat) |
+| `inspect <käyttäjä> [profiili]` | näyttää käyttäjän CDB-tietueet (kategoriat, omat säännöt, whitelist-lohko, rajat) |
 | `debug-user <käyttäjä> [min\|off]` | kirjaa käyttäjän kyselyt muistiin (oletus 15 min, enintään 60) |
 | `debug-log <käyttäjä>` | näyttää debug-lokin reaaliajassa |
 | `live [sekuntia]` | reaaliaikainen liikenne ja tietoturvatapahtumat (oletus 30 s, vähintään 5 s) |

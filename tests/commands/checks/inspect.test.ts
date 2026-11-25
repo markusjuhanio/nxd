@@ -3,6 +3,8 @@
 // tests/core/checks/profile.test.ts).
 
 import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/checks/inspect.ts';
@@ -82,7 +84,8 @@ void test('inspect every profile of a user', async () => {
       irow('limits', 'user 100 qps · account 500 qps') +
       irow('debug', debugText) +
       irow('stats', 'on') +
-      irow('threats', 'on'),
+      irow('threats', 'on') +
+      '\nwhitelist · 0\n',
   );
 });
 
@@ -134,6 +137,48 @@ void test('inspect own rules print as indented lines', async () => {
   assert.ok(text.includes(irow('own rules', '2')));
   assert.ok(text.includes('    deny *.bad.example.com\n'));
   assert.ok(text.includes('    allow ok.example.com\n'));
+});
+
+void test('inspect splits whitelist allows into their own block', async () => {
+  const { ctx } = fixtureCtx();
+  mkdirSync(ctx.listsSrcDir, { recursive: true });
+  writeFileSync(
+    join(ctx.listsSrcDir, 'nxd-whitelist.txt'),
+    '||nxd.fi^\nwl-bare.example.com\n',
+  );
+  ownRows(ctx, [
+    {
+      action: 'deny',
+      comment: '',
+      kind: 'regex',
+      level: 'profile',
+      name: 'bad.example.com',
+      target: 'a1x_liisa/default',
+    },
+    {
+      action: 'allow',
+      comment: '',
+      kind: 'exact',
+      level: 'user',
+      name: 'ok.example.com',
+      target: 'a1x_liisa',
+    },
+  ]);
+  seedBundle(ctx);
+  const { io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['a1x_liisa', 'default'], io), 0);
+  const text = stdoutText(out);
+  assert.ok(text.includes(irow('own rules', '2')));
+  assert.ok(text.includes('    deny *.bad.example.com\n'));
+  assert.ok(text.includes('    allow ok.example.com\n'));
+  assert.ok(text.includes('\nwhitelist · 2\n'));
+  assert.ok(text.includes('    allow *.nxd.fi\n'));
+  assert.ok(text.includes('    allow wl-bare.example.com\n'));
+  const wlIdx = text.indexOf('whitelist · 2');
+  assert.ok(!text.slice(0, wlIdx).includes('*.nxd.fi'));
+  assert.ok(!text.slice(0, wlIdx).includes('wl-bare.example.com'));
+  assert.ok(wlIdx < text.indexOf('    allow *.nxd.fi\n'));
+  assert.ok(wlIdx < text.indexOf('    allow wl-bare.example.com\n'));
 });
 
 void test('inspect missing record', async () => {
