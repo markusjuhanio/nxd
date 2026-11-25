@@ -86,7 +86,7 @@ const readManifest = (
     if (line === '') {
       continue;
     }
-    const fm = /^([0-9a-f]{64}) {2}(.+)$/.exec(line);
+    const fm = /^([0-9a-f]{64}) {2}([\w.-]+)$/.exec(line);
     if (fm === null) {
       return null;
     }

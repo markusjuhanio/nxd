@@ -119,6 +119,17 @@ const validLinkRow = (ctx: ServerContext, l: string, t: string): boolean => {
   );
 };
 
+// server/manifest rows feed root-run rsync + install: r is the repo
+// source (must stay inside the checkout — relative, no `..` segment)
+// and s the server target (absolute, no `..` segment — a
+// `/etc/../etc/sudoers.d/x` would slip past the visudo prefix check).
+// A bad row fails the deploy like a bad post-action (4e scan).
+const validManifestRow = (r: string, s: string): boolean =>
+  !r.startsWith('/') &&
+  !r.split('/').includes('..') &&
+  s.startsWith('/') &&
+  !s.split('/').includes('..');
+
 // rows whose live link differs — a missing path or a non-symlink file
 // at the link path counts (the apply replaces it); replacesFile marks
 // the destructive case for the pre-prompt list.
@@ -476,9 +487,16 @@ export const main = async (
     const manifestRows = parseManifest(
       readIfExists(`${ctx.repoDir}/server/manifest`) ?? '',
     );
-    // a post-action outside the vocabulary fails before any copy, in
-    // apply, status and dry-run alike (same style as `sudoers invalid`)
+    // a bad path or a post-action outside the vocabulary fails before
+    // any copy, in apply, status and dry-run alike (same style as
+    // `sudoers invalid`)
     for (const row of manifestRows) {
+      if (!validManifestRow(row.r, row.s)) {
+        io.out.write(
+          `invalid path in server/manifest:\n${row.r}|${row.s}|${row.o}|${row.m}|${row.a}\n`,
+        );
+        return 1;
+      }
       if (row.a !== '' && !VALID_ACTION.test(row.a)) {
         io.out.write(
           `invalid post-action in server/manifest:\n${row.r}|${row.s}|${row.o}|${row.m}|${row.a}\n`,

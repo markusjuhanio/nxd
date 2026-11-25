@@ -138,9 +138,8 @@ const LOCK_STALE_MS = 5000;
 
 // dead = safe to take over: the file is gone, its pid is a dead
 // process, or it is a pid-less file old enough that its writer must
-// have died mid-create.
-const lockHolderDead = (path: string): boolean => {
-  const text = readIfExists(path);
+// have died mid-create. text is the content the caller just read.
+const lockHolderDead = (path: string, text: string | null): boolean => {
   if (text === null) {
     return true;
   }
@@ -191,8 +190,16 @@ export const acquireFileLock = async (
         throw err;
       }
     }
-    // a lost rm race just lands back on EEXIST next round
-    if (lockHolderDead(path) && rmForce(path) === null) {
+    // a lost rm race just lands back on EEXIST next round; unlink only
+    // while the file still holds the dead/stale content just seen — a
+    // concurrent reclaimer's fresh lock would be removed otherwise
+    const seen = readIfExists(path);
+    if (
+      lockHolderDead(path, seen) &&
+      seen !== null &&
+      readIfExists(path) === seen &&
+      rmForce(path) === null
+    ) {
       continue;
     }
     if (Date.now() >= deadline) {

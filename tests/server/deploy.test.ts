@@ -788,6 +788,32 @@ void test('a manifest post-action outside the vocabulary fails before copying', 
   assert.equal(existsSync(pendingPath(f)), false);
 });
 
+void test('a manifest path outside the allowed shapes fails before copying', async () => {
+  const f = fixture();
+  // r absolute or carrying `..`, s relative or carrying `..`
+  const bad = [
+    `../outside|${f.srv}/x|root:root|644|none`,
+    `/etc/passwd|${f.srv}/x|root:root|644|none`,
+    `server/config.env|etc/x|root:root|644|none`,
+    `server/config.env|${f.srv}/../x|root:root|644|none`,
+  ];
+  for (const row of bad) {
+    writeFileSync(join(f.repo, 'server', 'manifest'), `${row}\n`);
+    const r = await runDeploy(f, ['apply']);
+    assert.equal(r.code, 1);
+    assert.ok(r.out.includes(`invalid path in server/manifest:\n${row}\n`));
+    // status fails the same way, before the scan and any copy
+    const rs = await runDeploy(f, ['status']);
+    assert.equal(rs.code, 1);
+    assert.ok(rs.out.includes('invalid path in server/manifest:'));
+    assert.equal(
+      f.calls.some((c) => c.argv[0] === bin.install || c.argv[0] === bin.rsync),
+      false,
+    );
+    assert.equal(existsSync(pendingPath(f)), false);
+  }
+});
+
 void test('apt-install action runs update then install', async () => {
   const f = fixture();
   writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');

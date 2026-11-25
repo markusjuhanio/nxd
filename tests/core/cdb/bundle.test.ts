@@ -15,6 +15,7 @@ import {
   readFileSync,
   readlinkSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -287,6 +288,49 @@ void test('a carried file is re-hashed for the new MANIFEST', async () => {
   const manifest = readFileSync(join(ctx.bundleDir, 'v2', 'MANIFEST'), 'utf8');
   assert.ok(manifest.includes(`${sha256(staged)}  blocklist.cdb\n`));
   assert.ok(!manifest.includes(`${oldSha}  blocklist.cdb\n`));
+});
+
+// a MANIFEST member name with a path separator (`../evil.cdb`) makes
+// the whole manifest read as absent — nothing is linked from outside
+// bundleDir and only the supplied names land in the new MANIFEST
+void test('a traversal member name in MANIFEST is not carried over', async () => {
+  const { ctx, dir } = ctxWithRunner();
+  const tmp = mkdtempSync(join(dir, 'build-'));
+  // seed a v1 whose MANIFEST lists a member outside the member-name
+  // charset — readManifest must reject the whole manifest
+  const v1 = join(ctx.bundleDir, 'v1');
+  mkdirSync(v1, { recursive: true });
+  const b = buildCdbFile(tmp, 'blocklist.cdb', 'x', 'y');
+  copyFileSync(b.file.path, join(v1, 'blocklist.cdb'));
+  writeFileSync(
+    join(v1, 'MANIFEST'),
+    'version 1\n' +
+      `${'a'.repeat(64)}  blocklist.cdb\n` +
+      `${'b'.repeat(64)}  ../evil.cdb\n`,
+  );
+  symlinkSync('v1', join(ctx.bundleDir, 'current'));
+  // a sentinel outside any version dir — a traversal carry would try
+  // to link <bundleDir>/current/../evil.cdb = <bundleDir>/evil.cdb
+  writeFileSync(join(ctx.bundleDir, 'evil.cdb'), 'sentinel');
+  const u = buildCdbFile(tmp, 'users.cdb', '/dns-a', 'u');
+  const r = await publishBundle(
+    ctx,
+    [u.file],
+    [{ name: 'users.cdb', records: 1, samples: [u.entry] }],
+  );
+  assert.equal(r.version, 2);
+  const v2 = join(ctx.bundleDir, 'v2');
+  const manifest = readFileSync(join(v2, 'MANIFEST'), 'utf8');
+  assert.equal(
+    manifest,
+    `version 2\n${sha256(join(v2, 'users.cdb'))}  users.cdb\n`,
+  );
+  // nothing was linked from outside: v2 holds only the supplied member
+  assert.deepEqual(readdirSync(v2).sort(), ['MANIFEST', 'users.cdb']);
+  assert.equal(
+    readFileSync(join(ctx.bundleDir, 'evil.cdb'), 'utf8'),
+    'sentinel',
+  );
 });
 
 // 4e S2 — the .publish.lock serializes concurrent publishes: the
