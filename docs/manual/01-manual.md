@@ -16,7 +16,7 @@ Nopea viite päivittäiseen ylläpitoon. Dokumentissa ei ole salaisia arvoja (Do
 ```
 DoH  :443 *.dns /dns-query    → Caddy ──h2c + x-nxd-sni──→ dnsdist :8053 (profiiliosoite on portiton) ┐
 DoT  :853  <nimi>.dns.nxd.fi  → Caddy (SNI, ei pura) --TLS + PROXY v2--→ dnsdist :8853 ────────┤
-:443  sivu + profiilit + ACME → Caddy (HTTP/3 vain webissä)                                   │
+:443  sivu + profiilit + ACME → Caddy (HTTP/3)                                              │
 Kotiverkko / VPN / loopback :53 ──────────────────────────────────────→ dnsdist :53  ┴→ unbound :5335 → juuripalvelimet → .fi → domainin nimipalvelin
                                                                                   └─ kun unbound ei vastaa → DNS4EU 86.54.11.1
 
@@ -26,7 +26,7 @@ lopullisesti C2-vaiheessa.
 
 **Rajoitukset kerroksittain:**
 
-1. ufw, IP-osoitetta kohden: enintään 200 samanaikaista yhteyttä ja 120 uutta yhteyttä minuutissa (ei koske kotiverkkoa).
+1. ufw, IP-osoitetta kohden (IPv6:ssa /64-lähdeverkkoa kohden): enintään 200 samanaikaista yhteyttä ja 120 uutta yhteyttä minuutissa (ei koske kotiverkkoa).
 2. Caddy, yhteyttä kohden (web + DoH:n `:443` `/dns-query` -polku): aikarajat (otsakkeet 10 s, käyttämätön yhteys 2 min).
 3. dnsdist, kyselyjä sekunnissa: IP-osoite, profiili ja tilin yhteinen raja, tässä järjestyksessä.
 
@@ -113,7 +113,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 
 - Avoimet portit internetiin: 80 ja 443 (TCP), 443 (UDP, HTTP/3), 853 (TCP, DoT) ja 51820 (UDP, WireGuard).
 - Tarkemmat säännöt: `/etc/ufw/before.rules` ja `before6.rules`.
-- Yhteysrajat: enintään 200 samanaikaista yhteyttä IP-osoitetta kohden (TCP 80, 443, 853 ja UDP 443) ja 120 uutta yhteyttä minuutissa (TCP 443 ja 853 sekä UDP 443).
+- Yhteysrajat: enintään 200 samanaikaista yhteyttä IP-osoitetta kohden (TCP 80, 443, 853 ja UDP 443; IPv6:ssa lasketaan /64-lähdeverkkoa kohden) ja 120 uutta yhteyttä minuutissa (TCP 443 ja 853 sekä UDP 443).
 - dnsdistin ja Caddyn eristys: owner-säännöt estävät `_dnsdist`-käyttäjän ulospäin kokonaan lukuun ottamatta DNS4EU-vararesolveria (`86.54.11.1`, UDP ja TCP portti 53) ja sallivat `caddy`-käyttäjälle TCP 443:n ja TCP 80:n (ACME, OVH DNS-01 ja OCSP-kyselyt); palveluporttien vastauspaketit hyväksytään, joten `[CADDY-OUT]`-merkintä tarkoittaa nyt aitoa uutta ulospäin yritystä. Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä.
 
 **Komennot:** `sudo ufw status numbered` listaa säännöt.
@@ -162,7 +162,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 
 | Komento | Kuvaus |
 |---|---|
-| `allow-domain <kohde> <domain>` | sallii nimen (`*.nimi` = alinimineen); kohde `<käyttäjä> <profiili>`, `<käyttäjä> all` tai `@<tili>` |
+| `allow-domain <kohde> <domain>` | sallii nimen (`*.nimi` = alinimineen); kohde `<käyttäjä> <profiili>`, `<käyttäjä> all` tai `@<tili>`; kids- ja security-profiili kysyy vahvistuksen `(y/n)` |
 | `deny-domain <kohde> <domain>` | estää nimen (kaikki profiilit) |
 | `del-domain <kohde> <domain>` | poistaa kohteen oman sallinnan ja eston |
 | `show-domains <kohde>` | näyttää kohteen omat säännöt (`<käyttäjä>` = kaikki tasot) |
@@ -175,7 +175,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `rate-limit <kohde>` | näyttää yhden kohteen rajan |
 | `rate-limit <käyttäjä> <qps>` | käyttäjän jokaisen profiilin raja (0 = ei rajaa) |
 | `rate-limit @<tili> <qps>` | tilin yhteinen raja |
-| `rate-limit ip <qps>` | raja IP-osoitetta kohden (vaatii dnsdistin uudelleenkäynnistyksen) |
+| `rate-limit ip <qps>` | raja IP-osoitetta kohden (`0` tallentuu `ip 0` -arvona = 1 000 000 qps eli käytännössä ei rajaa; vaatii dnsdistin uudelleenkäynnistyksen) |
 
 ### Ylläpito
 
@@ -184,7 +184,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `deploy [status\|dry-run\|<commit>]` | vie repon muutokset palvelimelle; tarkistaa ja palauttaa vanhat tiedostot virheen sattuessa |
 | `file-check [accept]` | näyttää valvottujen tiedostojen muutokset / hyväksyy nykytilan |
 | `sync-dnsdist-cert` | kopioi Let's Encrypt -varmenteen dnsdistille |
-| `update-caddy` | kääntää Caddyn uudelleen (`xcaddy`) |
+| `update-caddy [--build-only]` | kääntää Caddyn uudelleen (`xcaddy`) |
 | `build-public-page [käyttäjä]` | rakentaa julkisen sivun pohjasta (muu käyttäjä kuin `nxd_public` vaatii ensin vahvistuksen `(y/n)`) |
 | `public-page on\|off` | julkaisee julkisen sivun tai poistaa sen näkyvistä |
 | `sudo backup` | varmuuskopio USB-levylle (salattu); yöajastettu, käynnistettävissä myös käsin |
@@ -196,7 +196,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 
 | Komento | Kuvaus |
 |---|---|
-| `check` | yleiskuva: palvelut, testikyselyt, varmenteet, varmuuskopiot, kone |
+| `check` | yleiskuva: palvelut, testikyselyt, varmenteet, varmuuskopiot, Caddy-päivitykset (`Updates`), kone |
 | `details` | tarkempi näkymä: päivän käyttö ja tietoturvatiedot |
 | `usage [päiviä]` | kyselyt ja estoprosentit tileittäin ja profiileittain (enintään 3660 päivää) |
 | `why <käyttäjä> <profiili> <domain>` | kertoo, miksi nimi estetään tai sallitaan |
@@ -211,7 +211,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 
 | Osa | Kun se kaatuu |
 |---|---|
-| **Caddy** | DoT, julkinen sivu, iOS-profiilit ja profiilien DoH (`:443` `/dns-query`) eivät toimi (kotiverkon DNS toimii). `check` → `services`, `dot-test`. |
+| **Caddy** | DoT, julkinen sivu, iOS-profiilit ja profiilien DoH (`:443` `/dns-query`) eivät toimi (kotiverkon DNS toimii). `check` → `services`, `dot-test`, `doh-test`. |
 | **dnsdist** | Kaikki DNS lakkaa (kotiverkko, VPN, DoH ja DoT). `check` → `services`, `doh-test`, `dot-test`, `dns-test`. |
 | **unbound** | Kyselyt siirtyvät DNS4EU-vararesolverille (`86.54.11.1`): paikalliset nimet (`mini`, `*.lan`, PTR) eivät ratkea ja `check` varoittaa `fallback`-merkillä (mahdollisesti myös `dnssec`). Estot toimivat. Jos molemmat backendit ovat alhaalla, kyselyt epäonnistuvat. |
 | **ufw** | Jos säännöt eivät lataudu, deploy palauttaa edelliset. `check-ports` näyttää pudotukset. |
@@ -223,7 +223,7 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 - **dnsdist:** ei tallenna haettuja nimiä. Päiväsummat kyselyistä ja estoista profiileittain (`/var/lib/nxd-stats/VVVV-KK-PP.stats`). Profiilirivit säilyvät 90 päivää, koko palvelun summa (`_all`) pysyvästi. Uhkaluokan (`threat`) estot kirjataan tiedostoon `/var/lib/nxd-threats/<päivä>.log` (säilyvyys 90 päivää — sama siivous kuin tilastoissa). Ei muita nimiä, kellonaikoja eikä IP-osoitteita.
 - **ECS:** ei käytössä enää — profiili tunnistetaan dnsdistin sisällä, joten mikään keksitty tunniste ei lähde kyselyn mukana.
 - **unbound:** `qname-minimisation` lähettää kullekin palvelimelle vain sen osan nimestä, jonka se tarvitsee.
-- **debug-user:** ainoa tilanne, jossa haetut nimet tallennetaan. Ylläpitäjä käynnistää sen itse, enintään 60 minuutiksi, muistiin (`/run/nxd-debug`), enintään 5000 riviä. Ei käytettävissä profiilille `nxd_public`.
+- **debug-user:** ainoa tilanne, jossa haetut nimet tallennetaan. Ylläpitäjä käynnistää sen itse, enintään 60 minuutiksi, muistiin (`/run/nxd-debug`), enintään 5000 riviä. Ei käytettävissä käyttäjälle `nxd_public`.
 
 ## 6. Työkalut ja toiminnot
 
@@ -304,7 +304,8 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 
 ## 7. Tärkeimmät polut
 
-- Skriptit ja asetukset: `/opt/nxd/dns/`
+- Komennot: `/opt/nxd/commands/` (TypeScript-ydin `/opt/nxd/core/`)
+- Asetukset ja data: `/opt/nxd/dns/`
 - Data (käyttäjäprofiilien uuid-tilat): `/opt/nxd/dns/data/`
 - Tietokanta (tilit, käyttäjät, profiilit, rajat, debug-ajat, omat domainit, estolistat, SafeSearch-osoitteet): `/var/lib/nxd/data.sqlite`
 - Ladatut estolistat: `/var/lib/nxd/lists/`

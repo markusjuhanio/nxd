@@ -25,6 +25,7 @@ Esimerkeissä julkiset IP-osoitteet ovat dokumentaatioon varattuja (`203.0.113.x
 | Palomuuri | ufw |
 | WireGuard | ylläpitoyhteys |
 | TypeScript, Node.js | jaettu `core/`-ydin — pohja uudelle server/-toteutukselle |
+| SQLite ja CDB | palvelun data tietokannassa `/var/lib/nxd/data.sqlite`; dnsdistin päätöspaketti `/var/lib/nxd/bundle/` |
 | systemd, journald, oikeudet | koneen palvelut ja lokit |
 
 ## Verkon perusteet: IP, portti, TCP ja UDP
@@ -555,12 +556,13 @@ Repon tiedostoissa oikeudet ja omistajat on kirjattu manifestiin, ja `deploy` as
 
 ## TypeScript-ydin (core/)
 
-Uudessa toteutuksessa server/-skriptit kirjoitetaan TypeScriptiksi ja ajetaan Node.js:llä; kansiossa `core/` on niiden yhteinen koodi, jota API ja web-asiakkaat voivat myöhemmin käyttää. Palvelimelle on asennettu Node.js 26 NodeSource-reposta (ks. Paketit ja ulkopuoliset repot). Kaksi sen tärkeintä osaa:
+Uudessa toteutuksessa server/-skriptit kirjoitetaan TypeScriptiksi ja ajetaan Node.js:llä; kansiossa `core/` on niiden yhteinen koodi, jota API ja web-asiakkaat voivat myöhemmin käyttää. Palvelimelle on asennettu Node.js 26 NodeSource-reposta (ks. Paketit ja ulkopuoliset repot). Kolme sen tärkeintä osaa:
 
 | Tiedosto | Tehtävä |
 |---|---|
 | `core/runtime/exec.ts` | ainoa tapa käynnistää ulkoisia komentoja: argv-taulukko ilman shelliä; salaisuudet menevät lapsiprosessin stdin:iin, eivät argv:iin eivätkä ympäristömuuttujiin |
 | `core/pure/validate.ts` | ainoa paikka syötteen tarkistukselle; samat säännöt kuin alkuperäisissä bash-versioissa, jotta skriptit, API ja asiakkaat eivät pääse eriytymään |
+| `core/store/` | SQLite-tietokanta (`node:sqlite`) `/var/lib/nxd/data.sqlite` on palvelun ainoa auktoriteetti; kirjoitukset julkaisevat `users.cdb`:n ja `config.cdb`:n CDB-pakettiin (`core/cdb/`), josta dnsdist tekee suodatuspäätöksensä |
 
 `commands/users/`-, `system/`- ja `checks/`-kansioiden komentojen varsinainen logiikka on `core/`-kansioissa (`accounts/`, `users/`, `profiles/`, `dnsdist/`, `system/` ja `checks/`); itse skriptitiedostot ovat niihin delegoivia kuoria.
 

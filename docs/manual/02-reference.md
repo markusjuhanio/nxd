@@ -26,7 +26,7 @@ DNS-kyselyn ketju · 6 kerrosta, 2 hylkäyskohtaa
 | ufw | palomuuri: sallitut portit, yhteysrajat per IP, dnsdistin ja Caddyn lähtevän liikenteen rajoitus |
 | OVH | domain nxd.fi, DNS-vyöhyke ja DynHost (kodin vaihtuva IP) |
 
-**Portit internetiin:** TCP 80 (Caddy ohjaa HTTPS:ään), TCP 443 (profiilien lataus, julkinen sivu, ACME, DoH `/dns-query` wildcard-nimissä — profiiliasiakkaat yhdistävät tähän), UDP 443 (HTTP/3 vain webissä), TCP 853 (DoT — Caddy välittää dnsdistille) ja UDP 51820 (WireGuard). Reititin ohjaa nämä miniin; muut portit päättyvät reitittimeen. Palomuuri (ufw) päästää kotiverkosta (192.168.0.0/24) ja VPN-liitännästä (wg0) kaikki portit, joten SSH (22) toimii vain niistä eikä näy internetiin. Portti 53 on auki kotiverkon ja VPN:n liitännöissä (DNS laitteille) — dnsdist kuuntelee niissä C1-vaiheen jälkeen. UDP 67/68 ei enää tarvita minillä, koska reititin jakaa DHCP:n.
+**Portit internetiin:** TCP 80 (Caddy ohjaa HTTPS:ään), TCP 443 (profiilien lataus, julkinen sivu, ACME, DoH `/dns-query` wildcard-nimissä — profiiliasiakkaat yhdistävät tähän), UDP 443 (HTTP/3), TCP 853 (DoT — Caddy välittää dnsdistille) ja UDP 51820 (WireGuard). Reititin ohjaa nämä miniin; muut portit päättyvät reitittimeen. Palomuuri (ufw) päästää kotiverkosta (192.168.0.0/24) ja VPN-liitännästä (wg0) kaikki portit, joten SSH (22) toimii vain niistä eikä näy internetiin. Portti 53 on auki kotiverkon ja VPN:n liitännöissä (DNS laitteille) — dnsdist kuuntelee niissä C1-vaiheen jälkeen. UDP 67/68 ei enää tarvita minillä, koska reititin jakaa DHCP:n.
 
 **Sisäiset portit:** dnsdist 8053 (DoH h2c, Caddyn takana), 8853 (DoT, Caddyn takana) ja 53 (loopback) sekä unbound 5335. dnsdistillä ei ole julkista porttia.
 
@@ -190,7 +190,7 @@ setServerPolicy(firstAvailable)                 -- kaikki kyselyt alimmanumerois
                                                  -- toimivalle backendille
 ```
 
-**Vararesolveri (DNS4EU).** dnsdist ohjaa kaikki kyselyt unboundille niin kauan kuin se vastaa; kun unboundin terveystarkistukset merkitsevät sen alas (DNS4EU:ta kysytään 10 sekunnin välein), kyselyt menevät sen sijaan DNS4EU:lle (`86.54.11.1`, vain kun unbound on alhaalla). dnsdistin suodatus, rajat ja SafeSearch tehdään ennen välitystä, joten estot toimivat myös vararesolverin aikana. Varalla ollessa paikalliset nimet (`mini`, `*.lan`, PTR) eivät ratkea, DNSSEC-tarkistus on DNS4EU:n ja kyselyt ovat näkyvissä DNS4EU:n operaattorille. `check` näyttää `Resolver`-rivin ja varoittaa `fallback`-merkillä, kun vararesolveri on käytössä, ja `fallback-down`-merkillä, jos vararesolveri itse ei vastaa.
+**Vararesolveri (DNS4EU).** dnsdist ohjaa kaikki kyselyt unboundille niin kauan kuin se vastaa; kun unboundin terveystarkistukset merkitsevät sen alas (DNS4EU:ta kysytään 10 sekunnin välein), kyselyt menevät sen sijaan DNS4EU:lle (`86.54.11.1`, vain kun unbound on alhaalla). dnsdistin suodatus, rajat ja SafeSearch tehdään ennen välitystä, joten estot toimivat myös vararesolverin aikana. Varalla ollessa paikalliset nimet (`mini`, `*.lan`, PTR) eivät ratkea, DNSSEC-tarkistus on DNS4EU:n ja kyselyt ovat näkyvissä DNS4EU:n operaattorille. `check` näyttää `Resolver`-rivin (tilatiedosto `/run/dnsdist/upstream`, jonka `maintenance()` kirjoittaa) ja varoittaa `fallback`-merkillä, kun vararesolveri on käytössä, ja `fallback-down`-merkillä, jos vararesolveri itse ei vastaa.
 
 - **Tiedostot ajon aikana:** dnsdist lukee kolmea `newCDBKVStore`-tiedostoa: `/var/lib/nxd/bundle/current/blocklist.cdb`, `users.cdb` ja `config.cdb` (päivitys version vaihtuessa, ei tiedoston ajankohdan perusteella). `.lua`-data-tiedostoja se ei enää lue — C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n kokonaan, ja `safesearch.lua` poistui 4d D2:ssa, kun osoitteet siirtyivät tietokannan `safesearch`-tauluun. Profiilien ja rajojen muutokset toimivat ilman uudelleenkäynnistystä paketin kautta. IP-rajan muutos ja varmenteen vaihto käynnistävät dnsdistin uudelleen.
 
@@ -289,7 +289,7 @@ Profiili määrää estoluokkien joukon (`PROFILE_CATEGORY_SETS`), ja CDB-päät
 | Hagezi DoH/VPN/Proxy Bypass | DNS-, VPN-, Tor- ja proxypalvelut | kids |
 | Hagezi Anti Piracy | piraattisivut | kids |
 
-`lists-update` päivittää listat neljästi päivässä (Pi-hole itsessään on poistettu C2-vaiheessa). Yhteensä noin 2,8 miljoonaa riviä (noin 2,5 miljoonaa eri nimeä, 7.11.2026). Lisenssit (tarkistettu 7.11.2026): Hagezi ja OISD GPL-3.0; molemmat sallivat kaupallisen käytön (GPL:n ehdot koskevat vain listan jakamista eteenpäin). URLhaus poistettiin 7.11.2026, koska abuse.ch:n ehdot (2025) rajoittavat kaupallista käyttöä; siinä oli noin 1 900 nimeä (57 % jo Hagezin TIF- tai Fake-listalla) ja 16 000 IP-osoitetta, joihin DNS-esto ei vaikuta. Uutta listaa lisättäessä tarkistetaan ensin, että sen lisenssi sallii maksullisen käytön.
+`lists-update` päivittää listat neljästi päivässä (Pi-hole itsessään on poistettu C2-vaiheessa). Yhteensä noin 2,8 miljoonaa riviä (noin 2,5 miljoonaa eri nimeä, 7.11.2026). Lisenssit (tarkistettu 7.11.2026): Hagezi ja OISD GPL-3.0; molemmat sallivat kaupallisen käytön (GPL:n ehdot koskevat vain listan jakamista eteenpäin). URLhaus poistettiin 7.11.2026, koska abuse.ch:n ehdot (2025) rajoittavat kaupallista käyttöä; siinä oli noin 1 900 nimeä (57 % jo Hagezin TIF- tai Fake-listalla) ja 16 000 IP-osoitetta, joihin DNS-esto ei vaikuta. DNSBunkerin CTI-lista (xRuffKez) poistettiin 23.11.2026 omistajan päätöksestä (listan lisenssi GPL-2.0, tarkistettu 8.11.2026). Uutta listaa lisättäessä tarkistetaan ensin, että sen lisenssi sallii maksullisen käytön.
 
 Uusi lista lisätään `LIST_SOURCES`-luetteloon repossa ja seuraava `lists-update`-ajo kytkee sen luokkaansa (taulukko synkronoidaan luetteloon). `lists-update` rakentaa `blocklist.cdb`:n.
 
@@ -350,8 +350,8 @@ Kids-profiilissa dnsdist vastaa hakukoneiden nimiin suoraan niiden SafeSearch-pa
 |---|---|
 | Google (google.<tld> ja www.google.<tld>, vain yhden osan maatunnus — esim. google.co.uk ei täsmää) | forcesafesearch.google.com |
 | www.bing.com | strict.bing.com |
-| duckduckgo.com | safe.duckduckgo.com |
-| YouTube (www, m, youtubei-API, nocookie) | restrict.youtube.com |
+| duckduckgo.com ja www.duckduckgo.com | safe.duckduckgo.com |
+| YouTube (www.youtube.com, m.youtube.com, youtubei.googleapis.com, youtube.googleapis.com ja www.youtube-nocookie.com) | restrict.youtube.com |
 
 `safesearch-update.ts` hakee osoitteet (A ja AAAA) unboundilta tunnin välein tietokannan `safesearch`-tauluun ja julkaisee muutoksen `config.cdb`:ssä samassa pakettiversiossa. Jos jokin haku epäonnistuu, vanhat osoitteet jäävät voimaan. Osoitteet järjestetään, ja taulu kirjoitetaan vain, kun ne muuttuvat, joten joka tunti ei synny turhaa lokiriviä. IP-vastaus valittiin CNAME-vastauksen sijaan, koska osa asiakkaista ei seuraa pelkkää CNAME:a. HTTPS-tietueet (tyyppi 65) menevät läpi muuttamattomina, mutta niissä ei ole IP-vihjeitä, joten ne eivät ohita SafeSearchia.
 
@@ -383,7 +383,7 @@ Esimerkki: käyttäjän raja on 40 ja accountin 60. Kumpikin käyttäjän kahdes
 
 ### Yhteysrajat (ufw)
 
-Yhdeltä IP:ltä enintään 200 rinnakkaista yhteyttä portteihin 80, 443, 853 ja UDP 443:een ja enintään 120 uutta yhteyttä minuutissa portteihin 443, 853 ja UDP 443:een. HTTP/3:lle (UDP 443) samat rajat: yhteysseuranta käsittelee jokaista QUIC-yhteyttä omana yhteytenään, ja uusi yhteys tunnistetaan tilasta `NEW` (TCP:ssä `--syn`). Kotiverkko on poikkeus. Lähtevää liikennettä rajoittavat owner-match-säännöt: `_dnsdist` ei saa yhteyksiä koneen ulkopuolelle — ainoa sallittu kohde on vararesolveri DNS4EU `86.54.11.1` (UDP ja TCP 53) —, `caddy` TCP 443:een ja TCP 80:een (ACME, OVH DNS-01 ja OCSP-kyselyt — Let's Encryptin OCSP-vastineet ovat vain HTTP). Palveluporttien vastauspaketit (TCP 53, 80, 443, 853 ja UDP 53, 443) hyväksytään, joten vastaus- ja keepalive-kohina ei enää kirjautu; `[CADDY-OUT]` tarkoittaa nyt aitoa uutta ulospäin yritystä. Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä. Säännöt ovat tiedostoissa `/etc/ufw/before.rules` ja `before6.rules`; portin sallinta on ufw-sääntö (`sudo ufw allow 443/udp`).
+Yhdeltä IPv4-osoitteelta (IPv6:ssa koko /64-lähdeverkolta) enintään 200 rinnakkaista yhteyttä portteihin 80, 443, 853 ja UDP 443:een ja enintään 120 uutta yhteyttä minuutissa portteihin 443, 853 ja UDP 443:een. HTTP/3:lle (UDP 443) samat rajat: yhteysseuranta käsittelee jokaista QUIC-yhteyttä omana yhteytenään, ja uusi yhteys tunnistetaan tilasta `NEW` (TCP:ssä `--syn`). Kotiverkko on poikkeus vain IPv4:ssä — LAN:lla ei ole julkista IPv6-lähdeverkkoa, joten v6-säännöissä ei ole lähdevapautusta. Lähtevää liikennettä rajoittavat owner-match-säännöt: `_dnsdist` ei saa yhteyksiä koneen ulkopuolelle — ainoa sallittu kohde on vararesolveri DNS4EU `86.54.11.1` (UDP ja TCP 53) —, `caddy` TCP 443:een ja TCP 80:een (ACME, OVH DNS-01 ja OCSP-kyselyt — Let's Encryptin OCSP-vastineet ovat vain HTTP). Palveluporttien vastauspaketit (TCP 53, 80, 443, 853 ja UDP 53, 443) hyväksytään, joten vastaus- ja keepalive-kohina ei enää kirjautu; `[CADDY-OUT]` tarkoittaa nyt aitoa uutta ulospäin yritystä. Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä. Säännöt ovat tiedostoissa `/etc/ufw/before.rules` ja `before6.rules`; portin sallinta on ufw-sääntö (`sudo ufw allow 443/udp`).
 
 ### Aikarajat (Caddy :443 ja dnsdist)
 
@@ -441,7 +441,7 @@ Molemmat ovat root 600 ja tallessa salasananhallinnassa. OVH-tilillä on kaksiva
 
 Palvelu on rakennettu niin, ettei yksi pettävä kohta avaa kaikkea.
 
-- **Pieni hyökkäyspinta.** Internetiin näkyvät Caddy (80, 443, 853) ja WireGuard (51820/udp). Caddy katkaisee kaiken muun web-liikenteen, ja dnsdist vastaa REFUSED:llä kyselyihin, joiden SNI-tunnistetta ei tunneta; WireGuard ei vastaa tuntemattomiin paketteihin lainkaan.
+- **Pieni hyökkäyspinta.** Internetiin näkyvät Caddy (TCP 80, 443, 853 ja UDP 443 — HTTP/3) ja WireGuard (51820/udp). Caddy katkaisee kaiken muun web-liikenteen, ja dnsdist vastaa REFUSED:llä kyselyihin, joiden SNI-tunnistetta ei tunneta; WireGuard ei vastaa tuntemattomiin paketteihin lainkaan.
 
 - **Hallinta erillään.** SSH toimii vain kotiverkosta ja VPN:stä. SSH vain avaimella, root-kirjautuminen ja salasana- sekä näppäimistövuorovaikutteinen kirjautuminen kielletty, X11-/TCP-/agenttivälitys pois päältä ja korkeintaan 3 kirjautumisyritystä (`/etc/ssh/sshd_config.d/00-hardening.conf` + `10-no-password.conf`). Rootiksi pääsee sudolla ja omalla salasanalla, joka muistetaan 15 min (`/etc/sudoers.d/10-timeout`).
 
@@ -553,7 +553,7 @@ Palvelimen asetukset ja skriptit versioidaan yksityisessä GitHub-repossa `nxd`.
 
 - `server/systemd/` → `/etc/systemd/system` (palvelujen omat tiedostot)
 
-- `server/system/` → sudoers-, logrotate- ja tmpfiles-tiedostot
+- `server/system/` → sudoers-, logrotate-, tmpfiles-, journald- (`/etc/systemd/journald.conf.d/`) ja rsyslog-tiedostot (`/etc/rsyslog.d/`)
 
 - `server/apt/` → `/etc/apt` (ulkoiset repot: dnsdistin PowerDNS- ja nodejsin NodeSource-lähde, avain, pinnaus ja unattended-sallinta)
 
@@ -617,9 +617,9 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `del-account <account>` | poisto, kun käyttäjät on poistettu |
 | `add-user <account> <nimi> [qps]` tai `add-user <id> [qps]` | uusi käyttäjä + profiili default (muut profiilit `add-profile`-komennolla) |
 | `show-users`, `show-user <user>` | käyttäjät, rajat ja profiilit |
-| `del-user <id>` | poistaa käyttäjän, profiilit ja rajan |
+| `del-user <id>` | poistaa käyttäjän, profiilit ja rajan; kieltäytyy, jos profiili on sidottu `dnsdist.conf`:n `BINDS`-tauluun |
 | `add-profile <user> [profiili] [account]` | uusi profiili (oletus default; `account` vain jos käyttäjällä ei ole vielä profiilia) |
-| `del-profile <user> <profiili>` | poistaa profiilin (myös viimeisen) |
+| `del-profile <user> <profiili>` | poistaa profiilin (myös viimeisen); kieltäytyy, jos profiilin `u/<user>/<profiili>`-tunniste on sidottu `dnsdist.conf`:n `BINDS`-tauluun (esim. tv-boksi) — poista sidos ensin asetuksesta |
 | `allow-domain <kohde> <domain>` | oma sallinta (`*.nimi` = alinimineen); kohde `<user> <profiili>`, `<user> all` tai `@<account>`; käyttäjä- ja account-tasolla vain default- ja ads-profiilit, kids- ja security-profiili kysyy vahvistuksen |
 | `deny-domain <kohde> <domain>` | oma esto (kaikki profiilit) |
 | `del-domain <kohde> <domain>` | poistaa tason oman sallinnan ja eston |
@@ -627,7 +627,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `show-profile <user> <profiili>` | asennuslinkit (salaisia) |
 | `rotate-sni`, `rotate-download-path <user> <profiili>` | uusi salainen arvo; `rotate-sni` renderöi iOS-profiilin uudelleen, koska SNI on DoH-osoitteessa — asenna se laitteelle uudelleen |
 | `update-profile <user> <profiili>`, `update-all-profiles` | iOS-profiilien uudelleenrakennus |
-| `rate-limit` | näyttää rajat (`rate-limit <kohde>` yhden); `rate-limit <user>\|@<account>\|ip <qps>` asettaa, `0` poistaa |
+| `rate-limit` | näyttää rajat (`rate-limit <kohde>` yhden); `rate-limit <user>\|@<account>\|ip <qps>` asettaa; `0` poistaa käyttäjä- ja account-rajan, `ip 0` tallentuu 1 000 000 qps:n rajana (käytännössä ei rajaa) |
 | `check`, `details`, `usage [päiviä]`, `live [sekuntia]` | valvonta (`live`: oletus 30 s, vähintään 5 s) |
 | `why <user> <profile> <domain>` | miksi nimi estetään tai sallitaan profiililla (päätös CDB-bundleista, vastaus live-kyselystä) |
 | `inspect <user> [profiili]` | käyttäjän `users.cdb`-tietueet: kategoriat, omat säännöt, tili, qps-rajat, debug-aika ja tilastolippu — kaikki profiilit tai vain annettu |
@@ -643,7 +643,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `bundle-build` | rakentaa `blocklist.cdb`:n ladatuista listoista, `users.cdb`:n ja `config.cdb`:n tietokannasta ja julkaisee ne uutena versiona kansiossa `/var/lib/nxd/bundle/v<n>/` (`current`-linkki vaihtuu atomisesti, 3 uusinta versiota säilyy, muuttumattomat lähteet eivät tuota uutta versiota; dnsdist päättää paketista, `why` ja `inspect` lukevat sitä) |
 | `deploy [status\|dry-run\|<commit>]` | repon muutosten käyttöönotto palvelimelle (ks. Repo ja deploy) |
 
-Suoraan ajettavat skriptit: `sudo /opt/nxd/commands/system/ovh-dyn.ts` (DynHost heti), `sudo /opt/nxd/commands/system/safesearch-update.ts` (SafeSearch-IP:t heti) ja `node /opt/nxd/commands/system/cdb-fixture.ts /tmp/<hakemisto> <variantti>` (CDB-testin testitiedostot; ei ole komentolistalla).
+Suoraan ajettavat skriptit: `sudo /opt/nxd/commands/system/ovh-dyn.ts` (DynHost heti), `sudo /opt/nxd/commands/system/safesearch-update.ts` (SafeSearch-IP:t heti), `node /opt/nxd/commands/system/cdb-fixture.ts /tmp/<hakemisto> <variantti>` (CDB-testin testitiedostot; ei ole komentolistalla) ja `commands/system/restore-test.ts` (varmuuskopion sisällön tarkistus — ajetaan Macilla repokloonista, ks. `05-recovery.md`; ei komentolistalla).
 
 **Kuukausihuolto:** `sudo apt update && sudo apt upgrade`, `update-caddy` (Caddy on pidossa), lopuksi `check`. SSD:n kunto: `sudo smartctl -A /dev/sda` (Remaining laskee hitaasti, Reallocated pysyy 0:ssa).
 
@@ -656,8 +656,8 @@ Komennot (`/opt/nxd/commands/`):
 | Polku | Sisältö |
 |---|---|
 | `users/` | account-, käyttäjä-, profiili-, rate-limit-, rotate- ja update-skriptit, usage |
-| `checks/` | check, details, check-ports, reset-logs, why, inspect |
-| `system/` | varmuuskopiot, update-caddy, sync-dnsdist-cert, ovh-dyn.ts, file-check, live, ip-tag, commands, julkisen sivun skriptit (build-public-page, public-page, public-stats), safesearch-update, cdb-fixture |
+| `checks/` | check, details, check-ports, reset-logs, why, inspect, debug-user, debug-log |
+| `system/` | varmuuskopio, update-caddy, update-check, sync-dnsdist-cert, ovh-dyn.ts, file-check, live, commands, julkisen sivun skriptit (build-public-page, public-page, public-stats), safesearch-update, lists-update, bundle-build, trim-stats, restore-test, collect-evidence.mts, cdb-fixture |
 
 Asetukset ja data (`/opt/nxd/dns/`):
 
@@ -706,6 +706,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/var/log/caddy/`, `/var/log/ovh-dyn.log`, `/var/log/trim-stats.log` | Caddyn pääsyloki, DynHost-loki, trim-stats-ajon loki |
 | `/run/dnsdist/ratelimit.stats` | rajaylitysten laskurit |
 | `/run/dnsdist/doh` | DoH-määrät — `maintenance()` kirjoittama `key=value`-tilatiedosto (`last=` + minuuttikohtaiset DoH-määrät) |
+| `/run/dnsdist/upstream` | resolverien tilat — `maintenance()` kirjoittaa rivit `unbound=up\|down` ja `dns4eu=up\|down`; `check` lukee ne `Resolver`-riville |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |
 | `/var/lib/nxd-threats/*.log` | uhkaluokan (`threat`) estot (dnsdist kirjoittaa, `trim-stats` siivoaa, 90 vrk) |
 | `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (vain root, 600 — tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit, SafeSearch-osoitteet ja estolistojen kirjaus; ainoa auktoriteetti, josta `users.cdb`+`config.cdb` rakennetaan jokaisella kirjoituksella) |
