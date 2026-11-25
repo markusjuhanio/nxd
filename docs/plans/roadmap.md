@@ -206,6 +206,8 @@ Tasks:
 
 After item 4e: explain project features (regenerate the feature list), onboard me (guided tour of the new architecture), then a test-me round.
 
+**done** 2026-11-25 — feature list regenerated (commit `045c382`), guided tour of the new architecture and a test-me round done (24 questions, avg 7.1/10).
+
 ## 6. Deepen malicious site detection — automatic zero-day scam detection
 
 **Model: SWE-2 Flash Max.** — after item 5 (first onboard tour); the decision report settles what it needs from the later items.
