@@ -3,20 +3,36 @@
 ! Format: ||domain^ blocks the domain and its subdomains, a plain domain blocks only that name
 ! Block only ad/tracking hosts, never a site's main domain
 
-! 29.10.2026 sanoma, hs
+! ads fi
 ||pongo.hs.fi^
 cdn.privacy-mgmt.com
-! 29.10.2026 nelonen-media, ruutu
 ||pongo.ruutu.fi^
 ||sst.ruutu.fi^
 ||nelonenmedia-pmd-ads-manual.nm-stream.nelonenmedia.fi^
 ||nelonenmedia-pmd-ads-spotgate.nm-stream.nelonenmedia.fi^
-! 29.10.2026 mtv katsomo
 ||prism.a2d.tv^
 ||prism-ads-cdn.a2d.tv^
 ||mtv.a2d.tv^
 ||tvm-mtv-freewheel.akamaized.net^
 ||dsct.akamaiedge.net^
-! 1.11.2026 ilta-sanomat
 ||securepubads.g.doubleclick.net^
 ||pongo.is.fi^
+
+!ads international
+||ads.tiktok.com^
+||ads-sg.tiktok.com^
+||doubleclick.net^
+||pagead2.googlesyndication.com^
+||pagead2.googleadservices.com^
+||ads.yahoo.com^
+||adtech.yahooinc.com^
+||api-adservices.apple.com^
+||samsungads.com^
+
+!tracking international
+||analytics.google.com^
+||log.byteoversea.com^
+||analytics.yahoo.com^
+||smetrics.samsung.com^
+||samsung-com.112.2o7.net^
+||nmetrics.samsung.com^
