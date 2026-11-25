@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { bin } from '../runtime/bin.ts';
+import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { wildcardCrt } from './certs.ts';
 
@@ -41,6 +42,44 @@ export const syncDnsdistCert = async (ctx: ServerContext): Promise<void> => {
   // $DOMAIN; an empty DOMAIN leaves the trailing dot, like bash)
   const base = wildcardCrt(ctx).slice(0, -'.crt'.length);
   const dst = ctx.dnsdistTlsDir;
+  // verify the source pair before anything lands in /etc/dnsdist/tls:
+  // both files must parse and the cert's public key must be the key's
+  // (scan 4e — a bad pair plus the restart takes all of DNS down,
+  // not just DoT). allowFail keeps a corrupt file from surfacing as
+  // ExecError; the verify failure is NxdError like the other checks.
+  const quiet = {
+    allowFail: true,
+    runner: ctx.runner,
+    stderr: 'ignore',
+  } as const;
+  const crtOk = await run(
+    [bin.openssl, 'x509', '-in', `${base}.crt`, '-noout'],
+    quiet,
+  );
+  const keyOk = await run(
+    [bin.openssl, 'pkey', '-in', `${base}.key`, '-noout'],
+    quiet,
+  );
+  const crtPub = await run(
+    [bin.openssl, 'x509', '-in', `${base}.crt`, '-pubkey', '-noout'],
+    quiet,
+  );
+  const keyPub = await run(
+    [bin.openssl, 'pkey', '-in', `${base}.key`, '-pubout'],
+    quiet,
+  );
+  if (
+    crtOk.code !== 0 ||
+    keyOk.code !== 0 ||
+    crtPub.code !== 0 ||
+    keyPub.code !== 0 ||
+    crtPub.stdout !== keyPub.stdout
+  ) {
+    throw new NxdError(
+      'failed',
+      'cert/key pair does not verify, dnsdist not restarted',
+    );
+  }
   // mkdir -p, then chown + chmod 750
   mkdirSync(dst, { recursive: true });
   await run([bin.chown, 'root:_dnsdist', dst], { runner: ctx.runner });

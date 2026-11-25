@@ -84,9 +84,9 @@ SYSTEM
  update-caddy
    rebuild Caddy
  sync-dnsdist-cert
-   copy cert, restart dnsdist
+   copy cert, restart dnsdist (verifies the pair first)
  build-public-page
-   rebuild the public page
+   rebuild the public page (user other than nxd_public asks first)
  public-page on|off
    show or hide the public page
  deploy [status|dry-run|<commit>]

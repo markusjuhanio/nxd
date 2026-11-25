@@ -103,6 +103,30 @@ void test('testRestore age failure shows raw head -3 stderr', async () => {
   });
 });
 
+void test('testRestore unsafe outer member names → early, no extract', async () => {
+  for (const stdout of [
+    'state/\n../escape\nfiles.tgz\n',
+    'state/\n/etc/passwd\nfiles.tgz\n',
+  ]) {
+    const { ctx, dir } = makeCtx({}, NOW);
+    const bak = join(dir, 'b.tgz.age');
+    const key = join(dir, 'key.txt');
+    writeFileSync(bak, 'x');
+    writeFileSync(key, 'k');
+    // `tar tf` lists member names one per line — this archive
+    // carries a name that would escape the extract root
+    const { calls, runner } = makeRunner({
+      tar: (argv) => (argv[1] === 'tf' ? { stdout } : {}),
+    });
+    ctx.runner = runner;
+    assert.deepEqual(await testRestore(ctx, { backup: bak, key }), {
+      kind: 'early',
+      lines: ['FAIL extract: outer archive has unsafe member names'],
+    });
+    assert.ok(calls.every((c) => !(c.argv[0] === 'tar' && c.argv[1] === 'xf')));
+  }
+});
+
 void test('testRestore outer extract failure', async () => {
   const { ctx, dir } = makeCtx({}, NOW);
   const bak = join(dir, 'b.tgz.age');
@@ -191,6 +215,32 @@ void test('checkRestoreTree empty dirs', async () => {
     label: 'srv/profile/',
     note: 'absent (covered by srv/ check)',
   });
+});
+
+void test('checkRestoreTree unsafe files.tgz member → FAIL, no extract', async () => {
+  const { dir } = makeCtx({}, NOW);
+  const root = join(dir, 'rt-unsafe-root');
+  const rootfs = join(dir, 'rt-unsafe-rootfs');
+  makeBackupFixture(root, rootfs);
+  rmSync(rootfs, { recursive: true });
+  mkdirSync(rootfs, { recursive: true });
+  // `tar tzf` lists member names one per line — a '..' member flags
+  // the archive and the xzf extract is skipped, so the tree checks
+  // all fail like the symlinked-files.tgz case
+  const { calls, runner } = makeRunner({
+    tar: (argv) =>
+      argv[1] === 'tzf' ? { stdout: 'etc/\n../../escape\n' } : {},
+  });
+  const t = await checkRestoreTree(root, rootfs, runner);
+  assert.deepEqual(
+    t.items.find((i) => i.label === 'files.tgz'),
+    {
+      kind: 'fail',
+      label: 'files.tgz',
+      note: 'unsafe member name in archive',
+    },
+  );
+  assert.ok(calls.every((c) => !(c.argv[0] === 'tar' && c.argv[1] === 'xzf')));
 });
 
 void test('checkRestoreTree state/data.sqlite absent → INFO', async () => {
@@ -321,9 +371,13 @@ void test('testRestore happy path → report', async () => {
   writeFileSync(bak, 'x');
   writeFileSync(key, 'k');
   // untar the fixture into the workdir's root/ and rootfs/ — the fake
-  // tar handler knows the -C destination from argv
+  // tar handler knows the -C destination from argv; `tar tf` returns
+  // the outer archive's member list, one name per line like real tar
   const { runner } = makeRunner({
     tar: (argv) => {
+      if (argv[1] === 'tf') {
+        return { stdout: 'state/\nstate/data.sqlite\nfiles.tgz\n' };
+      }
       if (argv[1] === 'xf' && argv[3] === '-C') {
         makeBackupFixture(argv[4] ?? '', join(argv[4] ?? '', '../rootfs'));
       }

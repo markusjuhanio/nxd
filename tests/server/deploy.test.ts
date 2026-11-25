@@ -220,6 +220,11 @@ const fixture = (): Fixture => {
       const mode = mi >= 0 ? Number.parseInt(argv[mi + 1] ?? '', 8) : 0o644;
       const src = argv.at(-2) ?? '';
       const dst = argv.at(-1) ?? '';
+      // a manifest row targeting real /etc is record-only — the test
+      // host's /etc is never written
+      if (dst.startsWith('/etc/')) {
+        return {};
+      }
       try {
         mkdirSync(dirname(dst), { recursive: true });
         copyFileSync(src, dst);
@@ -581,9 +586,11 @@ void test('linter failure restores prev files and skips last', async () => {
   const f = fixture();
   const dst = join(f.srv, 'config.env');
   writeFileSync(dst, 'OLD\n');
+  // the gate keys off the changed row's server path — an /etc/caddy/
+  // file row fires the caddy check even with `after: none`
   writeFileSync(
     join(f.repo, 'server', 'manifest'),
-    manifestText(f.srv, 'reload:caddy'),
+    `${manifestText(f.srv)}server/caddy.conf|/etc/caddy/Caddyfile|root:root|644|none\n`,
   );
   f.handlers[bin.caddy] = () => ({ code: 1, stderr: 'adapt failed\n' });
   const r = await runDeploy(f, ['apply']);
@@ -611,7 +618,7 @@ void test('linter restore recreates parents for --delete-removed trees', async (
   writeFileSync(dst, 'OLD\n');
   writeFileSync(
     join(f.repo, 'server', 'manifest'),
-    manifestText(f.srv, 'reload:caddy'),
+    `${manifestText(f.srv)}server/caddy.conf|/etc/caddy/Caddyfile|root:root|644|none\n`,
   );
   f.handlers[bin.caddy] = () => ({ code: 1 });
   const r = await runDeploy(f, ['apply']);
@@ -632,7 +639,7 @@ void test('rollback removes a file the copy added', async () => {
   f.sim.dryOut[`${f.srv}/core/`] = '>f.st...... a.ts\n';
   writeFileSync(
     join(f.repo, 'server', 'manifest'),
-    manifestText(f.srv, 'reload:caddy'),
+    `${manifestText(f.srv)}server/caddy.conf|/etc/caddy/Caddyfile|root:root|644|none\n`,
   );
   f.handlers[bin.caddy] = () => ({ code: 1 });
   const r = await runDeploy(f, ['apply']);
@@ -654,7 +661,7 @@ void test('rollback removes entries a dir row added', async () => {
   f.sim.dryOut[`${f.srv}/core/`] = '>f+++++++++ new.ts\n';
   writeFileSync(
     join(f.repo, 'server', 'manifest'),
-    manifestText(f.srv, 'reload:caddy'),
+    `${manifestText(f.srv)}server/caddy.conf|/etc/caddy/Caddyfile|root:root|644|none\n`,
   );
   f.handlers[bin.caddy] = () => ({ code: 1 });
   const r = await runDeploy(f, ['apply']);
@@ -669,12 +676,12 @@ void test('rollback removes entries a dir row added', async () => {
 // config.env + ovh.env merged, ovh values winning (caddyEnv)
 void test('linter caddy adapt gets config.env + ovh.env', async () => {
   const f = fixture();
+  // the gate keys off the changed row's server path — the /etc/caddy/
+  // row fires caddy adapt even though its action is `none`
   writeFileSync(
     join(f.repo, 'server', 'manifest'),
-    manifestText(f.srv, 'reload:caddy'),
+    'server/caddy.conf|/etc/caddy/Caddyfile|root:root|644|none\n',
   );
-  // a pending config.env diff makes the manifest's reload:caddy row run
-  writeFileSync(join(f.srv, 'config.env'), 'OLD\n');
   writeFileSync(f.ctx.configEnv, 'DOMAIN=example.com\nOVH_ENDPOINT=stale\n');
   mkdirSync(dirname(f.ctx.caddyOvhEnv), { recursive: true });
   writeFileSync(
@@ -786,6 +793,105 @@ void test('a manifest post-action outside the vocabulary fails before copying', 
     false,
   );
   assert.equal(existsSync(pendingPath(f)), false);
+});
+
+// 4e scan — a payload's first char can never be '-': an option-shaped
+// action would be read as flags by systemctl/apt-get
+void test('option-shaped manifest payloads fail before copying', async () => {
+  const f = fixture();
+  const bad = [
+    'apt-install:-oDpkg::Options::=--force-confold',
+    'apt-install:--reinstall',
+    'reload:--force',
+    'restart:--force',
+    'restart:-x',
+  ];
+  for (const a of bad) {
+    writeFileSync(join(f.repo, 'server', 'manifest'), manifestText(f.srv, a));
+    const r = await runDeploy(f, ['apply']);
+    assert.equal(r.code, 1, a);
+    assert.ok(
+      r.out.includes(
+        `invalid post-action in server/manifest:\nserver/config.env|${f.srv}/config.env|root:root|644|${a}\n`,
+      ),
+    );
+    // the failure lands before the scan and any copy
+    assert.equal(
+      f.calls.some((c) => c.argv[0] === bin.install || c.argv[0] === bin.rsync),
+      false,
+    );
+    assert.equal(existsSync(pendingPath(f)), false);
+  }
+});
+
+// 4e scan — the post-action loop re-checks each merged action: a
+// hand-made pending line with an option-shaped payload hits the
+// unknown-action throw instead of systemctl/apt-get
+void test('an option-shaped pending line fails loudly', async () => {
+  const f = fixture();
+  mkdirSync(f.state, { recursive: true });
+  writeFileSync(pendingPath(f), 'restart:--force\napt-install:-oX\n');
+  await assert.rejects(runDeploy(f, ['apply']), (err: unknown) => {
+    assert.ok(err instanceof NxdError);
+    // sorted order: apt-install:-oX runs into the check first
+    assert.equal(err.message, 'unknown post-action: apt-install:-oX');
+    return true;
+  });
+  // the file was rewritten sorted before the copy loop and survives
+  // for the next deploy
+  assert.equal(
+    readFileSync(pendingPath(f), 'utf8'),
+    'apt-install:-oX\nrestart:--force\n',
+  );
+  assert.equal(
+    f.calls.some(
+      (c) => c.argv[0] === bin.systemctl || c.argv[0] === bin.aptGet,
+    ),
+    false,
+  );
+});
+
+// 4e scan — the linter gate keys off the changed row's server path, so
+// a config row with `after: none` still gets its syntax check
+void test('the linter gate fires on a changed /etc/ssh row with after: none', async () => {
+  const f = fixture();
+  writeFileSync(
+    join(f.repo, 'server', 'manifest'),
+    'server/sshd.conf|/etc/ssh/sshd_config.d/nxd.conf|root:root|644|none\n',
+  );
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(
+    f.calls.filter((c) => c.argv[0] === bin.sshd).map((c) => c.argv.slice(1)),
+    [['-t']],
+  );
+});
+
+void test('the linter gate fires on a changed /etc/unbound row with after: none', async () => {
+  const f = fixture();
+  writeFileSync(
+    join(f.repo, 'server', 'manifest'),
+    'server/unbound.conf|/etc/unbound/unbound.conf.d/nxd.conf|root:root|644|none\n',
+  );
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 0, r.out);
+  assert.equal(
+    f.calls.some((c) => c.argv[0] === bin.unboundCheckconf),
+    true,
+  );
+});
+
+void test('the linter gate stays quiet for unrelated changes', async () => {
+  const f = fixture();
+  writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 0, r.out);
+  for (const b of [bin.caddy, bin.dnsdist, bin.sshd, bin.unboundCheckconf]) {
+    assert.equal(
+      f.calls.some((c) => c.argv[0] === b),
+      false,
+    );
+  }
 });
 
 void test('a manifest path outside the allowed shapes fails before copying', async () => {
@@ -948,7 +1054,8 @@ void test('pending merges and dedupes into a fresh deploy', async () => {
     ),
   );
   // restart:cron came from the manifest row AND pending — it runs once;
-  // restart:dnsdist also ran the dnsdist linter gate
+  // the linter gate keys off changed file paths now, so the pending
+  // restart:dnsdist does not run the dnsdist check (4e scan)
   const ctl = f.calls
     .filter((c) => c.argv[0] === bin.systemctl)
     .map((c) => c.argv.slice(1));
@@ -958,7 +1065,7 @@ void test('pending merges and dedupes into a fresh deploy', async () => {
   ]);
   assert.equal(
     f.calls.some((c) => c.argv[0] === bin.dnsdist),
-    true,
+    false,
   );
   assert.equal(existsSync(pendingPath(f)), false);
 });

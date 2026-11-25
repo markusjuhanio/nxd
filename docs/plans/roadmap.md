@@ -194,6 +194,12 @@ Tasks — each its own Planned task, in this order:
 - **F4 server config + docs** — `dnsdist.conf`: request-path `parseRec` bounds checks + `pcall` like the response path; `Caddyfile` `@prof`: the full security header set like `public-root`; systemd drop-ins: `PrivateDevices`/`ProtectKernelTunables`/`ProtectKernelModules`/`ProtectControlGroups`/`RestrictAddressFamilies`/`LockPersonality`/`ProtectClock` (+ `PrivateTmp`/`LimitNOFILE` for caddy — verify h3/QUIC still works); unbound `use-caps-for-id: yes`; `randomBytes(16)` for new `sni`/`dl` credentials (validators + Caddyfile `p-` regex + tests — the conventions.md credential coupling); work-log archive user-id scrub; conventions doc lines for `[DOT-REAL]` and the loopback `:8053` trust boundary. **done** 2026-11-25, commit `fix silent weak points in server config and credentials` (`0ad0efa`), owner server tests passed.
 - **Server checks before F4** — owner runs on mini, results feed F4: `sudo ufw status verbose` (SSH restriction confirm), `sudo unbound-checkconf /etc/unbound/unbound.conf -o module-config` (DNSSEC confirm), `systemctl cat dnsdist | grep -i cap` (where the :53 bind cap comes from — needed for the sandbox flags). **done** 2026-11-25 (owner ran on mini; all three passed — SSH LAN/VPN only, `module-config` → `validator iterator`, `AmbientCapabilities=CAP_NET_BIND_SERVICE`).
 
+**Fourth pass 2026-11-25** — report `.agents/reports/security-scan-findings.md` (verified by `.agents/reports/review-security-scan.md`): 7 findings (0 critical / 0 high / 2 medium / 5 low) + 4 informational notes. Owner decisions 2026-11-25: all 7 findings in one task (not a split) plus the sshd `KbdInteractiveAuthentication no` pin and the `restore-test` tar member pre-scan; the WireGuard UDP 51820 missing rate limit is recorded as accepted (KI-03 §1).
+
+Tasks:
+
+- **G security-scan fixes** — **done** 2026-11-25, commit `<hash>` — own-domain row drops inside the delete transactions + `openStore` orphan sweep; `deploy` payload patterns reject a leading `-` + pending-file lines re-checked + the linter gate keys on changed `/etc/<svc>/` paths; `sync-dnsdist-cert` verifies the cert pair before restart; `build-public-page` confirms a non-`nxd_public` user; `cdb-fixture` refuses symlinked `/tmp` dirs; `restore-test` pre-scans tar member names; unbound `private-address` gains loopback; sshd pins `KbdInteractiveAuthentication no`.
+
 ## 5. explain-project and test-me round on the finished base
 
 **Model: SWE-2 Flash Max.**

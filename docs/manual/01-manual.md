@@ -175,7 +175,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `file-check [accept]` | näyttää valvottujen tiedostojen muutokset / hyväksyy nykytilan |
 | `sync-dnsdist-cert` | kopioi Let's Encrypt -varmenteen dnsdistille |
 | `update-caddy` | kääntää Caddyn uudelleen (`xcaddy`) |
-| `build-public-page [käyttäjä]` | rakentaa julkisen sivun pohjasta |
+| `build-public-page [käyttäjä]` | rakentaa julkisen sivun pohjasta (muu käyttäjä kuin `nxd_public` vaatii ensin vahvistuksen `(y/n)`) |
 | `public-page on\|off` | julkaisee julkisen sivun tai poistaa sen näkyvistä |
 | `sudo backup` | varmuuskopio USB-levylle (salattu); yöajastettu, käynnistettävissä myös käsin |
 | `commands` | listaa kaikki komennot |

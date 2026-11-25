@@ -9,7 +9,6 @@
 // parsed domain.
 import type { OwnDomain } from '../pure/validate.ts';
 import type { ServerContext } from '../runtime/context.ts';
-import type { OwnDomainKind, OwnDomainLevel } from '../store/db.ts';
 
 import { accountRow } from '../accounts/accounts.ts';
 import { ownDomainShown, parseOwnDomain, validName } from '../pure/validate.ts';
@@ -195,7 +194,7 @@ export const addOwnDomain = async (
 // own_del store-only: false when the level has no matching rule — a
 // missing store reads as "no rule" exactly like the failed gravity
 // read did. Both actions of the name+kind go in one transaction; the
-// audit writes only when rows actually went (like dropOwnStoreRows).
+// audit writes only when rows actually went.
 export const deleteOwnDomain = async (
   ctx: ServerContext,
   t: OwnTarget,
@@ -216,40 +215,4 @@ export const deleteOwnDomain = async (
     { audit: `own-domain del ${key.level} ${key.target} ${shown}` },
   );
   return removed;
-};
-
-// Count-gated own_domains delete + audit: no matching rows (or no
-// store at all) writes nothing and audits nothing. name/kind narrow to
-// one rule's both actions; omitted → the whole level+target.
-const dropOwnStoreRows = async (
-  ctx: ServerContext,
-  level: OwnDomainLevel,
-  target: string,
-  name?: string,
-  kind?: OwnDomainKind,
-  audit = `own-domain drop ${level} ${target}`,
-): Promise<void> => {
-  const n = readStore(ctx.dataDb, (db) =>
-    countOwnDomainRows(db, level, target, name, kind),
-  );
-  if (n === null || n === 0) {
-    return;
-  }
-  await writeStore(
-    ctx,
-    (db) => {
-      deleteOwnDomainRows(db, level, target, name, kind);
-    },
-    { audit },
-  );
-};
-
-// ownStoreDrop — the level's own_domains rows on account/user/profile
-// deletion. Unconditional since C2-1: the store rows are the rules, no
-// Pi-hole group existence gates the drop any more.
-export const ownStoreDrop = async (
-  ctx: ServerContext,
-  key: OwnKey,
-): Promise<void> => {
-  await dropOwnStoreRows(ctx, key.level, key.target);
 };

@@ -9,6 +9,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -108,6 +109,30 @@ void test('missing deletes blocklist.cdb but still bumps VERSION', async () => {
     assert.equal(existsSync(join(dir, 'blocklist.cdb')), false);
     assert.equal(readFileSync(join(dir, 'VERSION'), 'utf8'), 'missing\n');
     assert.ok(r.out.includes('blocklist.cdb: removed\n'));
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+void test('a dir arg resolving outside /tmp is refused', async () => {
+  const dir = tmpDir();
+  try {
+    // the symlink itself passes DIR_RE but realpaths to /etc → usage,
+    // and nothing is written through it
+    const link = join(dir, 'link');
+    symlinkSync('/etc', link);
+    const r1 = await run(link, 'v1');
+    assert.equal(r1.code, 1);
+    assert.equal(r1.err, `${USAGE}\n`);
+    assert.equal(existsSync('/etc/blocklist.cdb'), false);
+    // a missing tail under a symlinked ancestor resolves outside too
+    const r2 = await run(join(link, 'sub'), 'v1');
+    assert.equal(r2.code, 1);
+    assert.equal(r2.err, `${USAGE}\n`);
+    // a plain /tmp dir still writes
+    const r3 = await run(dir, 'v1');
+    assert.equal(r3.code, 0);
+    assert.ok(existsSync(join(dir, 'blocklist.cdb')));
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }

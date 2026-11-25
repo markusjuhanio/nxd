@@ -1,7 +1,7 @@
 // Data tests for core/users/own-domains.ts — the typed contract the
 // commands call: resolveOwnTarget's NxdError kinds,
 // requireOwnDomain, the store listing (order + "*.name" rendering) and
-// the store-only write side (cap semantics, audit, delete, drops).
+// the store-only write side (cap semantics, audit, delete).
 // Command-level stdout/exit coverage lives in tests/commands/users/.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -22,7 +22,6 @@ import {
   addOwnDomain,
   deleteOwnDomain,
   listOwnDomains,
-  ownStoreDrop,
   requireOwnDomain,
   resolveOwnTarget,
 } from '../../../core/users/own-domains.ts';
@@ -346,29 +345,4 @@ void test('deleteOwnDomain absent rule and missing store → false', async () =>
   // a missing store reads as "no rule" like the failed gravity read
   const { ctx: bare } = makeCtx({});
   assert.equal(await deleteOwnDomain(bare, t, DOM), false);
-});
-
-void test('ownStoreDrop removes the level rows only', async () => {
-  const { ctx } = fixtureCtx();
-  ownRows(ctx, [
-    ownRow('user', 'a1x_liisa'),
-    ownRow('user', 'a1x_liisa', { action: 'deny' }),
-    ownRow('profile', 'a1x_liisa/kids', { name: 'other.com' }),
-    ownRow('account', 'a1x', { name: 'third.com' }),
-  ]);
-  await ownStoreDrop(ctx, { level: 'user', target: 'a1x_liisa' });
-  assert.deepEqual(
-    (readStore(ctx.dataDb, listOwnDomainRows) ?? []).map(
-      (r) => `${r.level}:${r.target}:${r.name}`,
-    ),
-    ['account:a1x:third.com', 'profile:a1x_liisa/kids:other.com'],
-  );
-  assert.ok(auditLog(ctx).includes('own-domain drop user a1x_liisa'));
-  // a level with no rows writes nothing (no audit, no publish)
-  const before = auditLog(ctx);
-  await ownStoreDrop(ctx, { level: 'account', target: 'b2y' });
-  assert.equal(auditLog(ctx), before);
-  // missing store → no-op like the count-0 path
-  const { ctx: bare } = makeCtx({});
-  await ownStoreDrop(bare, { level: 'user', target: 'ghost' });
 });

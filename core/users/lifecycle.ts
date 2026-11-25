@@ -27,7 +27,6 @@ import {
   setProfileStats,
 } from '../store/db.ts';
 import { writeStore } from '../store/publish.ts';
-import { ownStoreDrop } from './own-domains.ts';
 import { resolveStoreUser, resolveUser, storeProfilePairs } from './users.ts';
 
 export interface AddUserResult {
@@ -114,11 +113,12 @@ export interface DeleteUserResult {
 
 // del-user — everything after the confirm (the command owns it): the
 // profiles loop stops at the first failed delete and reports which one;
-// the remaining cleanup (limit removal, user-level own-domain rows) runs only
+// the remaining cleanup (limit removal) runs only
 // after all profiles are gone. The tolerated failures of the old code
 // now propagate (decision: del-user stops swallowing relevant errors).
 // Each deleteProfile is its own audited transaction; the users row
-// disappears with the last profile.
+// disappears with the last profile and that transaction drops the
+// user-level own-domain rows with it.
 export const deleteUser = async (
   ctx: ServerContext,
   usrArg: string,
@@ -163,9 +163,6 @@ export const deleteUser = async (
   if (storeLimits(ctx).has(usr)) {
     await applyLimit(ctx, usr, '0'); // was tolerated; now propagates
   }
-  // LEVEL=user own domains: the level's store rows go
-  // unconditionally (the Pi-hole group gate is gone since C2-1)
-  await ownStoreDrop(ctx, { level: 'user', target: usr });
   return { deleted };
 };
 

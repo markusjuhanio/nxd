@@ -9,7 +9,12 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { errText, NxdError } from '../../../core/runtime/errors.ts';
-import { listProfileRows, openStore } from '../../../core/store/db.ts';
+import {
+  listOwnDomainRows,
+  listProfileRows,
+  openStore,
+  readStore,
+} from '../../../core/store/db.ts';
 import {
   addUser,
   deleteUser,
@@ -23,6 +28,7 @@ import {
   LIFE_PROFILES,
   lifeRunner,
   noSleep,
+  ownRows,
   seedStore,
 } from '../../helpers.ts';
 
@@ -114,9 +120,33 @@ void test('addUser accepts "service" as a plain name', async () => {
 void test('deleteUser returns deleted/stopped and kinds', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx.runner = lifeRunner().runner;
+  // the last profile's delete transaction drops the user-level own
+  // rows with the users row; a surviving user's rows stay
+  ownRows(ctx, [
+    {
+      action: 'deny',
+      comment: 'own',
+      kind: 'exact',
+      level: 'user',
+      name: 'bad.example.com',
+      target: 'a1x_liisa',
+    },
+    {
+      action: 'allow',
+      comment: 'own',
+      kind: 'exact',
+      level: 'user',
+      name: 'ok.example.com',
+      target: 'a1x_matti',
+    },
+  ]);
   const res = await deleteUser(ctx, 'liisa');
   assert.deepEqual(res.deleted, ['default', 'kids']);
   assert.equal(res.stopped, undefined);
+  assert.deepEqual(
+    readStore(ctx.dataDb, listOwnDomainRows)?.map((r) => r.target),
+    ['a1x_matti'],
+  );
   // the command passes the pre-confirm (frozen) list — an explicit list
   // deletes exactly those profiles
   const { ctx: ctx3 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
@@ -135,9 +165,21 @@ void test('deleteUser returns deleted/stopped and kinds', async () => {
     kind: 'not-found',
     message: 'user not found: ghost (use the full id, e.g. nxd_public)',
   });
-  // a mid-loop profile failure returns {stopped} with the inner cause
+  // a mid-loop profile failure returns {stopped} with the inner cause;
+  // the surviving profile keeps the users row, so the user-level own
+  // rows stay too
   const { ctx: ctx2 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx2.runner = lifeRunner().runner;
+  ownRows(ctx2, [
+    {
+      action: 'deny',
+      comment: 'own',
+      kind: 'exact',
+      level: 'user',
+      name: 'bad.example.com',
+      target: 'a1x_liisa',
+    },
+  ]);
   const res2 = await deleteUser(ctx2, 'liisa', {
     profs: ['default', 'gone'],
   });
@@ -146,6 +188,10 @@ void test('deleteUser returns deleted/stopped and kinds', async () => {
     cause: 'profile not found: a1x_liisa/gone',
     profile: 'gone',
   });
+  assert.deepEqual(
+    readStore(ctx2.dataDb, listOwnDomainRows)?.map((r) => r.target),
+    ['a1x_liisa'],
+  );
 });
 
 void test('deleteUser refuses when any profile is conf-bound', async () => {

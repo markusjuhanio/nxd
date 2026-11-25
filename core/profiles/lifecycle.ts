@@ -31,6 +31,7 @@ import { NxdError } from '../runtime/errors.ts';
 import { ExecError } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import {
+  deleteOwnDomainRows,
   deleteProfileRows,
   deleteUserRowIfProfileless,
   getAccountRow,
@@ -44,7 +45,6 @@ import {
   setProfileField,
 } from '../store/db.ts';
 import { writeStore } from '../store/publish.ts';
-import { ownStoreDrop } from '../users/own-domains.ts';
 import { resolveStoreUser, resolveUser } from '../users/users.ts';
 import { updateProfile } from './mobileconfig.ts';
 
@@ -299,10 +299,12 @@ export const checkProfileBind = (
 
 // everything after the confirm (the command owns
 // it): the users/profiles row removal commits in one transaction (the
-// users row goes when its last profile does), then mobileconfig dir +
-// uuid state removal, stats rows drop and the profile-level own-domain
-// row drop run after commit like the old post-check steps. The row is
-// re-checked inside the transaction (the API path has no prior prompt).
+// users row goes when its last profile does) together with the level's
+// own-domain rows — the profile-level rows always, the user-level rows
+// when the users row went too. Then mobileconfig dir + uuid state
+// removal and the stats rows drop run after commit like the old
+// post-check steps. The row is re-checked inside the transaction (the
+// API path has no prior prompt).
 export const deleteProfile = async (
   ctx: ServerContext,
   usrArg: string,
@@ -326,7 +328,13 @@ export const deleteProfile = async (
         throw new NxdError('not-found', `profile not found: ${u}/${prof}`);
       }
       deleteProfileRows(db, u, prof);
-      deleteUserRowIfProfileless(db, u);
+      // the level's own-domain rows drop in the same commit — a crash
+      // can no longer leave the rules of a deleted target behind; the
+      // user-level rows go only when the users row went too
+      deleteOwnDomainRows(db, 'profile', `${u}/${prof}`);
+      if (deleteUserRowIfProfileless(db, u) > 0) {
+        deleteOwnDomainRows(db, 'user', u);
+      }
       return { dl: prow.dl, usr: u };
     },
     { audit: `del-profile ${usr} ${prof}` },
@@ -345,9 +353,6 @@ export const deleteProfile = async (
   });
   // stats_drop "$USR" "$PROF" (past days' files only)
   statsDrop(ctx, u, ctx.nowMs ?? Date.now(), prof);
-  // LEVEL=profile own domains: the level's store rows go
-  // unconditionally (the Pi-hole group gate is gone since C2-1)
-  await ownStoreDrop(ctx, { level: 'profile', target: `${u}/${prof}` });
 };
 
 // The shared rotate shape (rotate-*): one transaction updates the

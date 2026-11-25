@@ -84,13 +84,13 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 - **Filtering Logic** (historical, pre-C1 — the shape dnsdist's `decide.ts` port follows): allow list (exact + regex) -> deny list (exact + regex) -> gravity -> else forward to unbound. RULE: allow always wins. CNAME deep inspection runs on the upstream answer: a CNAME target that is blocked blocks the whole reply.
 - **Own Host Name**: `mini`, `pi.hole` and their `.lan` forms now answer `192.168.0.99` from unbound's `local-names.conf` (`local-zone`/`local-data` + `local-data-ptr`; `dns.reply.host.*` was Pi-hole's equivalent).
 - **Block Response**: `0.0.0.0` (A) or `::` (AAAA) — dnsdist spoofs/forges the same shape (`core/checks/domain.ts` still recognises it).
-- **Own Domains**: the store's `own_domains` table (written by `allow-domain`/`deny-domain`/`del-domain` and the `… drop` cleanups in the delete lifecycles, C2-1 store-only) is the only rule set — encoded into `users.cdb` records where the bundle decides.
+- **Own Domains**: the store's `own_domains` table (written by `allow-domain`/`deny-domain`/`del-domain` and the delete lifecycles' in-transaction `deleteOwnDomainRows` drops, C2-1 store-only; `openStore` sweeps orphan rows on every open) is the only rule set — encoded into `users.cdb` records where the bundle decides.
 
 ### 3.4. unbound (Recursive Validating Resolver)
 - **Interface**: `127.0.0.1:5335` exclusively.
 - **Resolution**: Iterative root-to-authoritative traversal (no external third-party upstreams like Google/Cloudflare).
 - **DNSSEC**: Strict validation. Invalid signatures return `SERVFAIL`.
-- **Hardening Options**: `hide-identity: yes`, `hide-version: yes`, `qname-minimisation: yes`, `harden-below-nxdomain: yes` (`hardening.conf`), `use-caps-for-id: yes` (`resolver.conf` — 0x20 case randomization against off-path spoofing).
+- **Hardening Options**: `hide-identity: yes`, `hide-version: yes`, `qname-minimisation: yes`, `harden-below-nxdomain: yes` (`hardening.conf`), `use-caps-for-id: yes` (`resolver.conf` — 0x20 case randomization against off-path spoofing), `private-address` list including loopback `127.0.0.0/8` + `::1/128` (`resolver.conf` — strips answers pointing at local ranges, DNS-rebinding guard).
 - **Threads**: `num-threads` is per-host in `/etc/unbound/unbound.conf.d/host-threads.conf` (the host's CPU count) — outside the repo and manifest; `resolver.conf` deliberately does not set it (it sorts last in the `*.conf` glob and would shadow the host file). A missing file → unbound default `1`.
 - **Expired answers**: `serve-expired` + `serve-expired-client-timeout: 0` (`performance.conf`) — an expired answer is served at once and refreshed in the background; `0` pins the pre-1.23 default so a newer unbound adds no ~1.8 s wait (dns-speed decision 2026-11-24).
 

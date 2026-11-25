@@ -11,7 +11,11 @@ import { test } from 'node:test';
 import { main } from '../../../commands/users/del-account.ts';
 import { accountRow } from '../../../core/accounts/accounts.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { listLimitRows, openStore } from '../../../core/store/db.ts';
+import {
+  listLimitRows,
+  listOwnDomainRows,
+  openStore,
+} from '../../../core/store/db.ts';
 import {
   ACCTS_C3Z,
   bin,
@@ -96,11 +100,15 @@ void test('del-account happy path', async () => {
   const db = openStore(ctx.dataDb);
   try {
     assert.ok(!listLimitRows(db).some((l) => l.key === '@c3z'));
+    assert.equal(listOwnDomainRows(db).length, 0);
   } finally {
     db.close();
   }
   const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
-  assert.ok(log.includes('own-domain drop account c3z'));
+  // the drop rides the delete's own audit line now — no separate
+  // own-domain drop line exists
+  assert.ok(log.includes('del-account c3z'));
+  assert.ok(!log.includes('own-domain drop'));
 });
 
 // Step-4 delta (plan Limits): a failed post-commit publish exits with

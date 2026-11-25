@@ -204,8 +204,8 @@ void test('setAccountQuota errors keep their kind', async () => {
 void test('deleteAccount removes the row, clears the limit, drops own rows', async () => {
   const { ctx } = fixtureCtx();
   seedStore(ctx, fixtureRows({ accounts: ACCTS_C3Z }));
-  // C2-1: the account's own-domain rows are store rows now — dropped
-  // unconditionally, other levels' rows survive
+  // the account's own-domain rows drop in the same transaction as the
+  // row delete; other targets' rows survive
   ownRows(ctx, [
     {
       action: 'deny',
@@ -236,14 +236,14 @@ void test('deleteAccount removes the row, clears the limit, drops own rows', asy
     ),
     ['account:a1x'],
   );
-  assert.match(auditLog(ctx), / own-domain drop account c3z\n$/);
 });
 
-void test('deleteAccount without own rows writes no drop audit', async () => {
+void test('deleteAccount writes no separate own-domain audit', async () => {
   const { ctx } = fixtureCtx();
   seedStore(ctx, fixtureRows({ accounts: ACCTS_C3Z }));
   await deleteAccount(ctx, 'c3z');
-  assert.equal(auditLog(ctx).includes('own-domain drop'), false);
+  // the drop rides the del-account transaction — one audit line only
+  assert.equal(auditLog(ctx).includes('own-domain'), false);
 });
 
 void test('deleteAccount errors keep their kind', async () => {

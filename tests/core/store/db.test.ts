@@ -762,6 +762,57 @@ void test('openStore migrates a legacy store: profiles.ecs/.path drop, rows stay
   }
 });
 
+void test('openStore sweeps orphaned own_domains rows, keeps live targets', () => {
+  const path = tmpDb();
+  const db = openStore(path);
+  try {
+    replaceStoreRows(db, ROWS);
+    // leftovers of deleted targets (drops before they rode the entity
+    // transaction, or hand SQL) and a row of an unknown level
+    const row = {
+      action: 'deny' as const,
+      comment: 'own',
+      kind: 'exact' as const,
+      name: 'stale.example.com',
+    };
+    insertOwnDomainRow(db, { ...row, level: 'user', target: 'ghost' });
+    insertOwnDomainRow(db, { ...row, level: 'profile', target: 'ghost/x' });
+    insertOwnDomainRow(db, {
+      ...row,
+      level: 'profile',
+      target: 'a1x_liisa/gone',
+    });
+    insertOwnDomainRow(db, { ...row, level: 'account', target: 'z9z' });
+    // 'service' is outside OwnDomainLevel — raw insert like a leftover
+    // from before the level was removed
+    db.prepare(
+      'INSERT INTO own_domains (level, target, name, kind, action, comment) ' +
+        'VALUES (?, ?, ?, ?, ?, ?)',
+    ).run('service', '_', 'old.example.com', 'exact', 'deny', '');
+    // live targets survive: the level's mapped entity row exists
+    insertOwnDomainRow(db, { ...row, level: 'user', target: 'a1x_liisa' });
+    insertOwnDomainRow(db, {
+      ...row,
+      level: 'profile',
+      target: 'a1x_liisa/kids',
+    });
+    insertOwnDomainRow(db, { ...row, level: 'account', target: 'a1x' });
+    assert.equal(listOwnDomainRows(db).length, 8);
+  } finally {
+    db.close();
+  }
+  // the sweep runs on open — a second connection sees the result
+  const db2 = openStore(path);
+  try {
+    assert.deepEqual(
+      listOwnDomainRows(db2).map((r) => `${r.level}:${r.target}`),
+      ['account:a1x', 'profile:a1x_liisa/kids', 'user:a1x_liisa'],
+    );
+  } finally {
+    db2.close();
+  }
+});
+
 void test('safesearch helpers: whole-table swap, ORDER BY target', () => {
   const db = openStore(':memory:');
   try {

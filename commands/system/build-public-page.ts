@@ -5,7 +5,7 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { confirm, isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { buildPublicPage } from '../../core/system/status-page.ts';
 
 export const main = async (
@@ -14,7 +14,21 @@ export const main = async (
   io: Io,
 ): Promise<number> => {
   // USR=${1:-nxd_public} (extra args ignored)
-  const r = await buildPublicPage(ctx, args[0] || 'nxd_public');
+  const usr = args[0] || 'nxd_public';
+  // building for a user other than nxd_public asks first;
+  // 'eof' exits silently like the bash read failure under
+  // set -e, other non-yes prints cancelled
+  if (usr !== 'nxd_public') {
+    const ans = await confirm(io, `build the public page for ${usr}? (y/n) `);
+    if (ans === 'eof') {
+      return 1;
+    }
+    if (ans !== 'yes') {
+      io.out.write('cancelled\n');
+      return 1;
+    }
+  }
+  const r = await buildPublicPage(ctx, usr);
   io.out.write(
     r.live
       ? `built and updated the live page: https://${r.domain}/\n`

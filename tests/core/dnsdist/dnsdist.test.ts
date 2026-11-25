@@ -8,18 +8,26 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { syncDnsdistCert } from '../../../core/dnsdist/dnsdist.ts';
+import { NxdError } from '../../../core/runtime/errors.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
 import { bin, fixtureCtx, makeCtx, makeRunner } from '../../helpers.ts';
+
+// the verify step's openssl calls succeed and both pubkey dumps match
+const okOpenssl = (argv: string[]) =>
+  argv.includes('-pubkey') || argv.includes('-pubout')
+    ? { stdout: 'PUBKEY\n' }
+    : {};
 
 void test('sync-dnsdist-cert copies cert and restarts dnsdist', async () => {
   const { ctx } = fixtureCtx();
   const { calls, runner } = makeRunner({
     [bin.chown]: () => ({}),
     [bin.install]: () => ({}),
+    [bin.openssl]: okOpenssl,
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner;
-  // dir 750 root:_dnsdist, two installs
+  // pair verified first, then dir 750 root:_dnsdist, two installs
   // 640 root:_dnsdist, restart
   await syncDnsdistCert(ctx);
   assert.equal(statSync(ctx.dnsdistTlsDir).mode & 0o777, 0o750);
@@ -31,6 +39,10 @@ void test('sync-dnsdist-cert copies cert and restarts dnsdist', async () => {
   assert.deepEqual(
     calls.map((c) => c.argv),
     [
+      [bin.openssl, 'x509', '-in', `${src}.crt`, '-noout'],
+      [bin.openssl, 'pkey', '-in', `${src}.key`, '-noout'],
+      [bin.openssl, 'x509', '-in', `${src}.crt`, '-pubkey', '-noout'],
+      [bin.openssl, 'pkey', '-in', `${src}.key`, '-pubout'],
       [bin.chown, 'root:_dnsdist', ctx.dnsdistTlsDir],
       [
         bin.install,
@@ -69,11 +81,12 @@ void test('sync-dnsdist-cert install .key failure stops before restart', async (
       argv.at(-1) === join(ctx.dnsdistTlsDir, 'wildcard.key')
         ? { code: 1 }
         : {},
+    [bin.openssl]: okOpenssl,
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner;
   await assert.rejects(syncDnsdistCert(ctx), ExecError);
-  assert.equal(calls.length, 3); // chown + install crt + install key
+  assert.equal(calls.length, 7); // 4 openssl + chown + install crt + install key
   assert.ok(calls.every((c) => c.argv[0] !== bin.systemctl));
 });
 
@@ -83,14 +96,14 @@ void test('sync-dnsdist-cert chown failure stops everything', async () => {
     // chown fails → no install, no restart
     [bin.chown]: () => ({ code: 1 }),
     [bin.install]: () => ({}),
+    [bin.openssl]: okOpenssl,
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner;
   await assert.rejects(syncDnsdistCert(ctx), ExecError);
-  assert.deepEqual(
-    calls.map((c) => c.argv),
-    [[bin.chown, 'root:_dnsdist', ctx.dnsdistTlsDir]],
-  );
+  assert.deepEqual(calls.map((c) => c.argv).slice(4), [
+    [bin.chown, 'root:_dnsdist', ctx.dnsdistTlsDir],
+  ]);
 });
 
 void test('sync-dnsdist-cert restart failure propagates ExecError', async () => {
@@ -98,12 +111,13 @@ void test('sync-dnsdist-cert restart failure propagates ExecError', async () => 
   const { calls, runner } = makeRunner({
     [bin.chown]: () => ({}),
     [bin.install]: () => ({}),
+    [bin.openssl]: okOpenssl,
     // set -e: restart is the last fallible step
     [bin.systemctl]: () => ({ code: 1 }),
   });
   ctx.runner = runner;
   await assert.rejects(syncDnsdistCert(ctx), ExecError);
-  assert.equal(calls.length, 4); // chown + 2 installs + restart
+  assert.equal(calls.length, 8); // 4 openssl + chown + 2 installs + restart
 });
 
 void test('sync-dnsdist-cert missing config.env → wildcard_. paths', async () => {
@@ -111,6 +125,7 @@ void test('sync-dnsdist-cert missing config.env → wildcard_. paths', async () 
   const { calls, runner } = makeRunner({
     [bin.chown]: () => ({}),
     [bin.install]: () => ({}),
+    [bin.openssl]: okOpenssl,
     [bin.systemctl]: () => ({}),
   });
   ctx.runner = runner;
@@ -118,6 +133,55 @@ void test('sync-dnsdist-cert missing config.env → wildcard_. paths', async () 
   // the literal `wildcard_.` prefix keeps its trailing dot
   await syncDnsdistCert(ctx);
   const src = join(ctx.caddyAcmeDir, 'wildcard_.', 'wildcard_.');
-  assert.equal(calls[1]?.argv[7], `${src}.crt`);
-  assert.equal(calls[2]?.argv[7], `${src}.key`);
+  assert.equal(calls[5]?.argv[7], `${src}.crt`);
+  assert.equal(calls[6]?.argv[7], `${src}.key`);
+});
+
+void test('sync-dnsdist-cert corrupt source pair → NxdError, no install, no restart', async () => {
+  for (const ext of ['crt', 'key'] as const) {
+    const { ctx } = fixtureCtx();
+    const src = join(
+      ctx.caddyAcmeDir,
+      'wildcard_.example.com',
+      'wildcard_.example.com',
+    );
+    const { calls, runner } = makeRunner({
+      [bin.chown]: () => ({}),
+      [bin.install]: () => ({}),
+      // the file under <ext> does not parse → its openssl probe fails
+      [bin.openssl]: (argv) =>
+        argv.includes(`${src}.${ext}`) ? { code: 1 } : okOpenssl(argv),
+      [bin.systemctl]: () => ({}),
+    });
+    ctx.runner = runner;
+    await assert.rejects(syncDnsdistCert(ctx), NxdError);
+    assert.ok(
+      calls.every(
+        (c) => c.argv[0] !== bin.install && c.argv[0] !== bin.systemctl,
+      ),
+    );
+  }
+});
+
+void test('sync-dnsdist-cert mismatched pair → NxdError, no install, no restart', async () => {
+  const { ctx } = fixtureCtx();
+  const { calls, runner } = makeRunner({
+    [bin.chown]: () => ({}),
+    [bin.install]: () => ({}),
+    // both files parse but the cert's pubkey is not the key's
+    [bin.openssl]: (argv) =>
+      argv.includes('-pubkey')
+        ? { stdout: 'CRTPUB\n' }
+        : argv.includes('-pubout')
+          ? { stdout: 'KEYPUB\n' }
+          : {},
+    [bin.systemctl]: () => ({}),
+  });
+  ctx.runner = runner;
+  await assert.rejects(syncDnsdistCert(ctx), NxdError);
+  assert.ok(
+    calls.every(
+      (c) => c.argv[0] !== bin.install && c.argv[0] !== bin.systemctl,
+    ),
+  );
 });

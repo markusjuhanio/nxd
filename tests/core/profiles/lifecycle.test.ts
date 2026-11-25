@@ -139,8 +139,9 @@ void test('deleteProfile kinds and happy path', async () => {
     kind: 'invalid',
     message: 'invalid name: Bad',
   });
-  // the profile-level own-domain rows go with the profile; the
-  // user-level rows survive (ownStoreDrop is level-scoped, C2-1)
+  // the profile-level own-domain rows drop in the delete's own
+  // transaction; the user-level rows survive while a second profile
+  // keeps the users row alive
   ownRows(ctx, [
     {
       action: 'deny',
@@ -167,6 +168,10 @@ void test('deleteProfile kinds and happy path', async () => {
     readStore(ctx.dataDb, listOwnDomainRows)?.map((r) => r.target),
     ['a1x_liisa'],
   );
+  // deleting the last profile drops the users row and the user-level
+  // own rows in the same transaction
+  await deleteProfile(ctx, 'liisa', 'default');
+  assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows), []);
 });
 
 void test('deleteProfile refuses a profile the conf binds', async () => {

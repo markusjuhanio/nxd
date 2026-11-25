@@ -74,8 +74,10 @@ const parseManifest = (text: string): ManifestRow[] => {
 
 // the post-action vocabulary (server/manifest's header comment + KI-04
 // §1); an empty field stays tolerated — anything else fails the deploy.
+// Payloads are unit/package-shaped: the first char can never be '-', so
+// an option like `restart:--force` or `apt-install:-oDpkg::…` fails.
 const VALID_ACTION =
-  /^(none|daemon-reload|ufw-reload|reload:.+|restart:.+|apt-install:.+)$/;
+  /^(none|daemon-reload|ufw-reload|reload:[a-zA-Z0-9_.@][a-zA-Z0-9_.@-]*|restart:[a-zA-Z0-9_.@][a-zA-Z0-9_.@-]*|apt-install:[a-z0-9][a-z0-9+.-]*)$/;
 
 // `IFS='|' read -r l t`: t keeps the rest of the line. Lines starting
 // with # are comments, same as parseManifest.
@@ -681,8 +683,11 @@ export const main = async (
     }
     act.push(...pending);
     const acts = [...new Set(act)].sort();
-    const actText = acts.join('\n');
-    const has = (needle: string): boolean => actText.includes(needle);
+    // the linter gate keys off the changed files' server paths, not the
+    // action text — a config row with `after: none` still gets its
+    // syntax check (4e scan)
+    const touched = (prefix: string): boolean =>
+      ch.some((row) => row.s.startsWith(prefix));
 
     // 4d D4 — record the merged post-actions before copying: any stop
     // (copy throw, action failure, kill) leaves the file for the next
@@ -782,7 +787,7 @@ export const main = async (
     }
 
     // linter gate; any failure restores prev first.
-    if (has('caddy')) {
+    if (touched('/etc/caddy/')) {
       // the service env (config.env + ovh.env, later wins — caddyEnv):
       // adapt must see the files the unit's EnvironmentFile lines load
       const env = caddyEnv(ctx);
@@ -797,7 +802,7 @@ export const main = async (
         return await failValidation(ctx, io, prevDir, added, 'caddy');
       }
     }
-    if (has('dnsdist')) {
+    if (touched('/etc/dnsdist/')) {
       try {
         await run([bin.dnsdist, '--check-config', '-C', ctx.dnsdistConf], {
           runner: ctx.runner,
@@ -808,7 +813,7 @@ export const main = async (
         return await failValidation(ctx, io, prevDir, added, 'dnsdist');
       }
     }
-    if (has('unbound')) {
+    if (touched('/etc/unbound/')) {
       try {
         await run([bin.unboundCheckconf], {
           runner: ctx.runner,
@@ -819,7 +824,7 @@ export const main = async (
         return await failValidation(ctx, io, prevDir, added, 'unbound');
       }
     }
-    if (has('ssh')) {
+    if (touched('/etc/ssh/')) {
       try {
         await run([bin.sshd, '-t'], {
           runner: ctx.runner,
@@ -834,6 +839,12 @@ export const main = async (
     // post-actions in sorted order.
     try {
       for (const x of acts) {
+        // a hand-made pending line is not manifest-checked — re-check
+        // the merged action so an option-shaped payload (restart:--force)
+        // lands on the unknown-action throw instead of systemctl/apt-get
+        if (!VALID_ACTION.test(x)) {
+          throw new NxdError('invalid', `unknown post-action: ${x}`);
+        }
         if (x.startsWith('apt-install:')) {
           const pkg = x.slice('apt-install:'.length);
           try {

@@ -8,8 +8,15 @@
 //   garbage 100 zero bytes (unreadable cdb)
 //   missing deletes blocklist.cdb (open failure at reload)
 //   empty   2048 zero bytes (readable header, zero-length tables)
-import { mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  existsSync,
+  mkdirSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 
 import type { CdbEntry } from '../../core/cdb/write.ts';
 import type { Io } from '../../core/runtime/cli.ts';
@@ -24,6 +31,25 @@ const USAGE =
   'usage: cdb-fixture <dir-under-/tmp> <v1|v2|v1old|garbage|missing|empty>';
 const DIR_RE = /^\/tmp\/[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 const VARIANTS = new Set(['v1', 'v2', 'v1old', 'garbage', 'missing', 'empty']);
+// the real /tmp — /private/tmp on the Mac test host
+const TMP_ROOT = realpathSync('/tmp');
+
+// realpath the deepest existing ancestor of dir and re-join the
+// missing tail: a symlinked component (or the dir itself, e.g.
+// /tmp/x -> /etc) resolves outside the real /tmp and is refused
+const resolveTmpDir = (dir: string): string => {
+  const tail: string[] = [];
+  let cur = dir;
+  while (!existsSync(cur)) {
+    tail.unshift(basename(cur));
+    cur = dirname(cur);
+  }
+  const resolved = join(realpathSync(cur), ...tail);
+  if (resolved !== TMP_ROOT && !resolved.startsWith(`${TMP_ROOT}/`)) {
+    throw new NxdError('usage', USAGE);
+  }
+  return resolved;
+};
 
 const V1: CdbEntry[] = [
   { key: wireName('example.com'), value: Buffer.from('192.0.2.10') },
@@ -38,11 +64,15 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   if (args.length !== 2) {
     throw new NxdError('usage', USAGE);
   }
-  const dir = args[0];
   const variant = args[1];
-  if (!DIR_RE.test(dir) || dir.includes('..') || !VARIANTS.has(variant)) {
+  if (
+    !DIR_RE.test(args[0]) ||
+    args[0].includes('..') ||
+    !VARIANTS.has(variant)
+  ) {
     throw new NxdError('usage', USAGE);
   }
+  const dir = resolveTmpDir(args[0]);
   mkdirSync(dir, { recursive: true });
   const cdb = join(dir, 'blocklist.cdb');
   switch (variant) {

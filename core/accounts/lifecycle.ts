@@ -19,6 +19,7 @@ import { NxdError } from '../runtime/errors.ts';
 import {
   deleteAccountRow,
   deleteLimitRow,
+  deleteOwnDomainRows,
   getAccountRow,
   insertAccountRow,
   listAccountRows,
@@ -26,7 +27,6 @@ import {
   setLimitRow,
 } from '../store/db.ts';
 import { writeStore } from '../store/publish.ts';
-import { ownStoreDrop } from '../users/own-domains.ts';
 import { storeAccountUsers, storeProfiles } from '../users/users.ts';
 import { accountRow, accountRows, accountRowStats } from './accounts.ts';
 
@@ -177,9 +177,10 @@ export const deleteAccount = async (
         'delete them first with del-user.',
     );
   }
-  // the row delete and the shared-limit clear
-  // (rate-limit "@ACCT" 0) commit in one transaction; the in-txn
-  // re-check replaces the old fresh file re-read for the confirm window
+  // the row delete, the shared-limit clear
+  // (rate-limit "@ACCT" 0) and the account-level own-domain rows commit
+  // in one transaction; the in-txn re-check replaces the old fresh file
+  // re-read for the confirm window
   await writeStore(
     ctx,
     (db) => {
@@ -188,10 +189,8 @@ export const deleteAccount = async (
       }
       deleteAccountRow(db, acct);
       deleteLimitRow(db, `@${acct}`);
+      deleteOwnDomainRows(db, 'account', acct);
     },
     { audit: `del-account ${acct}` },
   );
-  // the account-level own-domain rows go
-  // unconditionally now
-  await ownStoreDrop(ctx, { level: 'account', target: acct });
 };

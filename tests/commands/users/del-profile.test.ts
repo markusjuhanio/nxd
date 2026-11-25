@@ -140,5 +140,8 @@ void test('del-profile drops the profile own-domain rows', async () => {
     },
   ]);
   const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
-  assert.ok(log.includes('own-domain drop profile a1x_liisa/kids'));
+  // the drop rides the delete's own audit line now — no separate
+  // own-domain drop line exists
+  assert.ok(log.includes('del-profile a1x_liisa kids'));
+  assert.ok(!log.includes('own-domain drop'));
 });

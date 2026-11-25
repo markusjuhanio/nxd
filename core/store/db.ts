@@ -142,6 +142,29 @@ export const openStore = (
       db.exec(`ALTER TABLE profiles DROP COLUMN ${col}`);
     }
   }
+  // Orphan sweep: own_domains rows whose target has no entity row are
+  // dead data too (deletes before the in-transaction drops, hand SQL).
+  // level→target mapping: account → accounts.id, user → users.user,
+  // profile → user+'/'+profile (ownStoreKey's shapes). Unknown levels
+  // go the same way — one-way, on every open. Skipped on a busy store:
+  // the DELETE needs the write lock, and a failed open would break
+  // readStore's WAL reads — the next open retries.
+  try {
+    db.exec(
+      'DELETE FROM own_domains WHERE ' +
+        "level NOT IN ('account', 'user', 'profile') OR " +
+        "(level = 'account' AND NOT EXISTS " +
+        '(SELECT 1 FROM accounts WHERE accounts.id = own_domains.target)) OR ' +
+        "(level = 'user' AND NOT EXISTS " +
+        '(SELECT 1 FROM users WHERE users.user = own_domains.target)) OR ' +
+        "(level = 'profile' AND NOT EXISTS " +
+        "(SELECT 1 FROM profiles WHERE profiles.user || '/' || profiles.profile = own_domains.target))",
+    );
+  } catch (err) {
+    if (!isBusy(err)) {
+      throw err;
+    }
+  }
   if (!memory) {
     // SQLite creates the db and its -wal/-shm side files 0644 & ~umask;
     // the store is root-only business data → 600 on all of them.
@@ -676,8 +699,9 @@ export const insertOwnDomainRow = (
   return Number(r.changes);
 };
 
-// level+target drops every row of one own target (ownStoreDrop's sweep);
-// name+kind narrows to one rule's both actions (del-domain's store half).
+// level+target drops every row of one own target (the delete
+// lifecycles' in-transaction sweep); name+kind narrows to one rule's
+// both actions (del-domain's store half).
 // Returns the deleted row count.
 export const deleteOwnDomainRows = (
   db: DatabaseSync,

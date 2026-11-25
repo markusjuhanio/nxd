@@ -69,6 +69,23 @@ const isLinked = (base: string, rel: string): boolean => {
   return false;
 };
 
+// a member name that would escape the extract root: absolute
+// ('/', a leading '//' or a Windows drive) or holding a '..' path
+// segment. tar's own defaults already refuse these — the pre-scan
+// flags the archive instead of relying on the extractor (scan 4e).
+const unsafeMember = (name: string): boolean => {
+  return (
+    name.startsWith('/') ||
+    /^[a-zA-Z]:[\\/]/.test(name) ||
+    name.split('/').includes('..')
+  );
+};
+
+// member names come one per line from `tar tf`/`tar tzf` stdout.
+const unsafeMembers = (list: string): boolean => {
+  return splitLines(list).some(unsafeMember);
+};
+
 const splitLines = (text: string): string[] => {
   const lines = text.split('\n');
   if (lines.at(-1) === '') {
@@ -165,21 +182,33 @@ export const checkRestoreTree = async (
   const filesTgz = join(root, 'files.tgz');
   const tgzLinked = isLinked(root, 'files.tgz');
   let tgzOk = false;
+  let tgzUnsafe = false;
   if (!tgzLinked && isFile(filesTgz)) {
-    const r = await run(['tar', 'tzf', filesTgz], silent);
+    // the tzf listing doubles as the member pre-scan — stdout is the
+    // member names, one per line
+    const r = await run(['tar', 'tzf', filesTgz], {
+      ...silent,
+      stdout: 'capture',
+    });
     tgzOk = r.code === 0;
+    tgzUnsafe = tgzOk && unsafeMembers(r.stdout);
   }
-  if (tgzOk) {
+  if (tgzOk && !tgzUnsafe) {
     ok('files.tgz');
   } else {
     bad(
       'files.tgz',
-      tgzLinked ? 'symlinked path in archive' : 'manual/05-recovery.md:42',
+      tgzLinked
+        ? 'symlinked path in archive'
+        : tgzUnsafe
+          ? 'unsafe member name in archive'
+          : 'manual/05-recovery.md:42',
     );
   }
 
-  // extract files.tgz for the path checks
-  if (!tgzLinked && isFile(filesTgz)) {
+  // extract files.tgz for the path checks — never one with unsafe
+  // member names
+  if (!tgzLinked && !tgzUnsafe && isFile(filesTgz)) {
     await run(['tar', 'xzf', filesTgz, '-C', rootfs], silent);
   }
 
@@ -437,6 +466,28 @@ export const testRestore = async (
       return {
         kind: 'early',
         lines: ['FAIL decrypt: unknown backup type (expected .gpg or .age)'],
+      };
+    }
+
+    // member pre-scan before extraction (scan 4e): a name that is
+    // absolute or climbs out via '..' flags the archive as unsafe —
+    // tar's defaults would refuse it, the check does not rely on them
+    const list = await run(['tar', 'tf', outer], {
+      allowFail: true,
+      runner: ctx.runner,
+      stderr: 'ignore',
+      stdin: 'ignore',
+    });
+    if (list.code !== 0) {
+      return {
+        kind: 'early',
+        lines: ['FAIL extract: outer archive is not a readable tar'],
+      };
+    }
+    if (unsafeMembers(list.stdout)) {
+      return {
+        kind: 'early',
+        lines: ['FAIL extract: outer archive has unsafe member names'],
       };
     }
 
