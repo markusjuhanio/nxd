@@ -146,6 +146,7 @@ const profRow = (user: string, acct: string) => ({
   profile: 'default',
   sni: 's',
   statsOff: false,
+  threatlogOff: false,
   user,
 });
 
@@ -190,6 +191,7 @@ void test('storeProfileRow returns the row or null', () => {
     profile: 'kids',
     sni: 'bbbbbbbbbbbbbbbb.example.com',
     statsOff: false,
+    threatlogOff: false,
     user: 'a1x_liisa',
   });
   assert.equal(storeProfileRow(ctx, 'a1x_liisa', 'nope'), null);

@@ -18,7 +18,7 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { dohHttpStatus } from '../dnsdist/doh.ts';
 import { dotQuery } from '../dnsdist/dot.ts';
-import { statsDrop } from '../dnsdist/stats.ts';
+import { statsDrop, threatDrop } from '../dnsdist/stats.ts';
 import { DOH_PATH, dohUrl } from '../pure/doh.ts';
 import {
   bashTestInt,
@@ -207,6 +207,7 @@ export const addProfile = async (
         profile: prof,
         sni: sniHost,
         statsOff: false,
+        threatlogOff: true,
         user: u,
       });
       return { acct, user: u };
@@ -353,6 +354,7 @@ export const deleteProfile = async (
   });
   // stats_drop "$USR" "$PROF" (past days' files only)
   statsDrop(ctx, u, ctx.nowMs ?? Date.now(), prof);
+  threatDrop(ctx, u, ctx.nowMs ?? Date.now(), prof);
 };
 
 // The shared rotate shape (rotate-*): one transaction updates the

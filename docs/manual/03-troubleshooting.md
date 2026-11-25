@@ -39,7 +39,7 @@ why nxd_markus/default ib.adnxs.com
   reason     · blocklist
 ```
 
-`inspect <user> [profile]` näyttää käyttäjän `users.cdb`-tietueet — kategoriat, omat säännöt, tilin, qps-rajat, debug-ajan ja tilastolipun, eli sen, mitä dnsdist lukee. Ilman profiilia komento näyttää kaikki käyttäjän profiilit, profiilin nimellä vain sen. Jos profiilille ei ole tietuetta, riville tulee `record · missing`: bundle ja tietokanta ovat eriytyneet, ja `sudo bundle-build` generoi uuden version.
+`inspect <user> [profile]` näyttää käyttäjän `users.cdb`-tietueet — kategoriat, omat säännöt, tilin, qps-rajat, debug-ajan, tilastolipun ja uhkakirjauksen lipun (`threats`), eli sen, mitä dnsdist lukee. Ilman profiilia komento näyttää kaikki käyttäjän profiilit, profiilin nimellä vain sen. Jos profiilille ei ole tietuetta, riville tulee `record · missing`: bundle ja tietokanta ovat eriytyneet, ja `sudo bundle-build` generoi uuden version.
 
 Jos sivu ei toimi mutta syyllistä nimeä ei tiedetä, `why` ei auta: silloin tarvitaan debug-tila.
 

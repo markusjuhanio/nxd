@@ -41,6 +41,7 @@ export interface ProfileRow {
   profile: string;
   sni: string;
   statsOff: boolean;
+  threatlogOff: boolean;
   user: string;
 }
 
@@ -76,7 +77,8 @@ CREATE TABLE IF NOT EXISTS profiles (
   dl TEXT NOT NULL,
   sni TEXT NOT NULL,
   acct TEXT NOT NULL,
-  stats_off INTEGER NOT NULL
+  stats_off INTEGER NOT NULL,
+  threatlog_off INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS profiles_user_profile ON profiles (user, profile);
 CREATE TABLE IF NOT EXISTS limits (
@@ -141,6 +143,14 @@ export const openStore = (
     if (has !== undefined) {
       db.exec(`ALTER TABLE profiles DROP COLUMN ${col}`);
     }
+  }
+  const hasThreatlogOff = db
+    .prepare("SELECT name FROM pragma_table_info('profiles') WHERE name = ?")
+    .get('threatlog_off');
+  if (hasThreatlogOff === undefined) {
+    db.exec(
+      'ALTER TABLE profiles ADD COLUMN threatlog_off INTEGER NOT NULL DEFAULT 0',
+    );
   }
   // Orphan sweep: own_domains rows whose target has no entity row are
   // dead data too (deletes before the in-transaction drops, hand SQL).
@@ -275,11 +285,19 @@ export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
     insUser.run(user, acct);
   }
   const insProf = db.prepare(
-    'INSERT INTO profiles (user, profile, dl, sni, acct, stats_off) ' +
-      'VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT INTO profiles (user, profile, dl, sni, acct, stats_off, threatlog_off) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
   );
   for (const p of rows.profiles) {
-    insProf.run(p.user, p.profile, p.dl, p.sni, p.acct, p.statsOff ? 1 : 0);
+    insProf.run(
+      p.user,
+      p.profile,
+      p.dl,
+      p.sni,
+      p.acct,
+      p.statsOff ? 1 : 0,
+      p.threatlogOff ? 1 : 0,
+    );
   }
   const insLim = db.prepare('INSERT INTO limits (key, value) VALUES (?, ?)');
   for (const l of rows.limits) {
@@ -333,7 +351,7 @@ export const loadStoreRows = (db: DatabaseSync): StoreRows => {
   const debug = listDebugRows(db);
   const profiles = db
     .prepare(
-      'SELECT user, profile, dl, sni, acct, stats_off ' +
+      'SELECT user, profile, dl, sni, acct, stats_off, threatlog_off ' +
         'FROM profiles ORDER BY seq',
     )
     .all()
@@ -454,12 +472,13 @@ const profileRowOf = (r: Record<string, unknown>): ProfileRow => {
     profile: txt(r.profile),
     sni: txt(r.sni),
     statsOff: num(r.stats_off) === 1,
+    threatlogOff: num(r.threatlog_off) === 1,
     user: txt(r.user),
   };
 };
 
 const PROFILE_SELECT =
-  'SELECT user, profile, dl, sni, acct, stats_off FROM profiles';
+  'SELECT user, profile, dl, sni, acct, stats_off, threatlog_off FROM profiles';
 
 export const listUserRows = (db: DatabaseSync): UserRow[] => {
   return db
@@ -521,9 +540,17 @@ export const listProfileRows = (
 
 export const insertProfileRow = (db: DatabaseSync, row: ProfileRow): void => {
   db.prepare(
-    'INSERT INTO profiles (user, profile, dl, sni, acct, stats_off) ' +
-      'VALUES (?, ?, ?, ?, ?, ?)',
-  ).run(row.user, row.profile, row.dl, row.sni, row.acct, row.statsOff ? 1 : 0);
+    'INSERT INTO profiles (user, profile, dl, sni, acct, stats_off, threatlog_off) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+  ).run(
+    row.user,
+    row.profile,
+    row.dl,
+    row.sni,
+    row.acct,
+    row.statsOff ? 1 : 0,
+    row.threatlogOff ? 1 : 0,
+  );
 };
 
 export const deleteProfileRows = (
@@ -572,6 +599,17 @@ export const setProfileStats = (
 ): number => {
   const r = db
     .prepare('UPDATE profiles SET stats_off = ? WHERE user = ?')
+    .run(off ? 1 : 0, user);
+  return Number(r.changes);
+};
+
+export const setProfileThreatlog = (
+  db: DatabaseSync,
+  user: string,
+  off: boolean,
+): number => {
+  const r = db
+    .prepare('UPDATE profiles SET threatlog_off = ? WHERE user = ?')
     .run(off ? 1 : 0, user);
   return Number(r.changes);
 };

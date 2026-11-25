@@ -473,6 +473,7 @@ export interface CtxFiles {
   ovhDynhostEnv?: string;
   ratelimitStats?: string;
   stats?: Record<string, string>; // yyyymmdd → file content
+  threats?: Record<string, string>; // yyyymmdd → file content
 }
 
 export interface TestCtx {
@@ -488,6 +489,11 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
   mkdirSync(statsDir, { recursive: true });
   for (const [ymd, content] of Object.entries(files.stats ?? {})) {
     writeFileSync(join(statsDir, `${ymd}.stats`), content);
+  }
+  const threatsDir = join(dir, 'threats');
+  mkdirSync(threatsDir, { recursive: true });
+  for (const [ymd, content] of Object.entries(files.threats ?? {})) {
+    writeFileSync(join(threatsDir, `${ymd}.log`), content);
   }
   const paths = {
     adminAuditDir: join(dir, 'admin-audit'),
@@ -529,7 +535,7 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     repoDir: join(dir, 'repo'),
     sbinDir: join(dir, 'sbin'),
     statsDir,
-    threatsDir: join(dir, 'threats'),
+    threatsDir,
   };
   mkdirSync(paths.backupRoot, { recursive: true });
   mkdirSync(paths.debugDir, { recursive: true });
@@ -634,6 +640,7 @@ export const FIXTURE = {
       profile: 'default',
       sni: 'aaaaaaaaaaaaaaaa.example.com',
       statsOff: false,
+      threatlogOff: false,
       user: 'a1x_liisa',
     },
     {
@@ -642,6 +649,7 @@ export const FIXTURE = {
       profile: 'kids',
       sni: 'bbbbbbbbbbbbbbbb.example.com',
       statsOff: false,
+      threatlogOff: false,
       user: 'a1x_liisa',
     },
     {
@@ -650,6 +658,7 @@ export const FIXTURE = {
       profile: 'default',
       sni: 'cccccccccccccccc.example.com',
       statsOff: true,
+      threatlogOff: true,
       user: 'a1x_matti',
     },
     {
@@ -658,6 +667,7 @@ export const FIXTURE = {
       profile: 'default',
       sni: 'dddddddddddddddd.example.com',
       statsOff: false,
+      threatlogOff: false,
       user: 'b2y_anna',
     },
   ] satisfies ProfileRow[],
@@ -934,6 +944,7 @@ export const LIFE_PROFILES: ProfileRow[] = [
     profile: 'default',
     sni: '1111111111111111.example.com',
     statsOff: false,
+    threatlogOff: false,
     user: 'a1x_liisa',
   },
   {
@@ -942,6 +953,7 @@ export const LIFE_PROFILES: ProfileRow[] = [
     profile: 'kids',
     sni: '2222222222222222.example.com',
     statsOff: false,
+    threatlogOff: false,
     user: 'a1x_liisa',
   },
   {
@@ -950,6 +962,7 @@ export const LIFE_PROFILES: ProfileRow[] = [
     profile: 'default',
     sni: '3333333333333333.example.com',
     statsOff: true,
+    threatlogOff: false,
     user: 'a1x_matti',
   },
 ];
@@ -984,6 +997,7 @@ export const PUB_PROFILES: ProfileRow[] = [
     profile: 'default',
     sni: 'eeeeeeeeeeeeeeee.example.com',
     statsOff: false,
+    threatlogOff: false,
     user: 'nxd_public',
   },
   {
@@ -992,6 +1006,7 @@ export const PUB_PROFILES: ProfileRow[] = [
     profile: 'kids',
     sni: 'ffffffffffffffff.example.com',
     statsOff: false,
+    threatlogOff: false,
     user: 'nxd_public',
   },
 ];

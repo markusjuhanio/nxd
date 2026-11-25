@@ -4,7 +4,8 @@
 // tests/commands/users/.
 
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { ServerContext } from '../../../core/runtime/context.ts';
@@ -129,7 +130,15 @@ void test('addProfile NxdError kinds', async () => {
 });
 
 void test('deleteProfile kinds and happy path', async () => {
-  const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
+  const { ctx } = fixtureCtx({
+    rows: { profiles: LIFE_PROFILES },
+    threats: {
+      '2026-11-13':
+        '10:00:00 a1x_liisa default default.example.com\n' +
+        '10:00:01 a1x_liisa kids kids.example.com\n' +
+        '10:00:02 a1x_matti default matti.example.com\n',
+    },
+  });
   lifeCtx(ctx);
   assert.deepEqual(await kind(() => deleteProfile(ctx, 'liisa', 'nope')), {
     kind: 'not-found',
@@ -161,6 +170,11 @@ void test('deleteProfile kinds and happy path', async () => {
     },
   ]);
   await deleteProfile(ctx, 'liisa', 'kids');
+  assert.equal(
+    readFileSync(join(ctx.threatsDir, '2026-11-13.log'), 'utf8'),
+    '10:00:00 a1x_liisa default default.example.com\n' +
+      '10:00:02 a1x_matti default matti.example.com\n',
+  );
   const profiles = storeProfiles(ctx).map((p) => `${p.user}/${p.profile}`);
   assert.ok(!profiles.includes('a1x_liisa/kids'));
   assert.ok(profiles.includes('a1x_liisa/default'));
@@ -171,6 +185,10 @@ void test('deleteProfile kinds and happy path', async () => {
   // deleting the last profile drops the users row and the user-level
   // own rows in the same transaction
   await deleteProfile(ctx, 'liisa', 'default');
+  assert.equal(
+    readFileSync(join(ctx.threatsDir, '2026-11-13.log'), 'utf8'),
+    '10:00:02 a1x_matti default matti.example.com\n',
+  );
   assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows), []);
 });
 

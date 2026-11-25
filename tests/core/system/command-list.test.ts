@@ -33,6 +33,8 @@ void test('commands LIST equals the bash heredoc', () => {
    limit per user, @account or IP (0 = none)
  set-stats <user> on|off
    daily usage counts (off deletes them)
+ set-threats <user> on|off
+   threat-hit logging (off deletes them)
 
 PROFILES
  show-profile <user> <profile>

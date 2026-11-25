@@ -46,6 +46,7 @@ void test('build-public-page other user asks first (eof/n/y)', async () => {
           profile: 'default',
           sni: '9999999999999999.example.com',
           statsOff: false,
+          threatlogOff: false,
           user: 'a1x_liisa',
         },
       ],

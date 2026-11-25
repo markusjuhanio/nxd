@@ -42,6 +42,7 @@ import {
   setListStatus,
   setProfileField,
   setProfileStats,
+  setProfileThreatlog,
   snapshotStore,
   syncListRows,
   withStore,
@@ -171,6 +172,7 @@ void test('replaceStoreRows derives users and rejects inconsistent acct', () => 
             profile: 'p1',
             sni: 's',
             statsOff: false,
+            threatlogOff: false,
             user: 'u1',
           },
           {
@@ -179,6 +181,7 @@ void test('replaceStoreRows derives users and rejects inconsistent acct', () => 
             profile: 'p2',
             sni: 's',
             statsOff: false,
+            threatlogOff: false,
             user: 'u1',
           },
         ],
@@ -201,13 +204,18 @@ void test('replaceStoreRows derives users and rejects inconsistent acct', () => 
       .all('a1x_matti')
       .map((r) => ({ stats_off: Number(r.stats_off) }));
     assert.deepEqual(stats, [{ stats_off: 1 }]);
+    const threatlog = db
+      .prepare('SELECT threatlog_off FROM profiles WHERE user = ?')
+      .all('a1x_matti')
+      .map((r) => ({ threatlog_off: Number(r.threatlog_off) }));
+    assert.deepEqual(threatlog, [{ threatlog_off: 1 }]);
     // foreign keys are enforced
     assert.throws(() =>
       db
         .prepare(
-          'INSERT INTO profiles (user, profile, dl, sni, acct, stats_off) VALUES (?, ?, ?, ?, ?, ?)',
+          'INSERT INTO profiles (user, profile, dl, sni, acct, stats_off, threatlog_off) VALUES (?, ?, ?, ?, ?, ?, ?)',
         )
-        .run('ghost', 'p', 'd', 's', 'a', 0),
+        .run('ghost', 'p', 'd', 's', 'a', 0, 0),
     );
   } finally {
     db.close();
@@ -292,6 +300,7 @@ void test('loadStoreRows preserves file order and debug duplicates', () => {
           profile: 'second',
           sni: 's2',
           statsOff: true,
+          threatlogOff: false,
           user: 'u1',
         },
         {
@@ -300,6 +309,7 @@ void test('loadStoreRows preserves file order and debug duplicates', () => {
           profile: 'first',
           sni: 's1',
           statsOff: false,
+          threatlogOff: false,
           user: 'u1',
         },
       ],
@@ -419,9 +429,11 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
       profile: 'vpn',
       sni: 'new.example.com',
       statsOff: true,
+      threatlogOff: true,
       user: 'a1x_new',
     });
     assert.equal(getProfileRow(db, 'a1x_new', 'vpn')?.statsOff, true);
+    assert.equal(getProfileRow(db, 'a1x_new', 'vpn')?.threatlogOff, true);
     // the (user, profile) UNIQUE index rejects a duplicate
     assert.throws(() => {
       insertProfileRow(db, {
@@ -430,6 +442,7 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
         profile: 'vpn',
         sni: 'x',
         statsOff: false,
+        threatlogOff: false,
         user: 'a1x_new',
       });
     });
@@ -459,10 +472,13 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
       // @ts-expect-error — the path column is gone since P7
       setProfileField(db, 'a1x_new', 'vpn', 'path', '/dns-new', '/dns-rot');
     }, /unknown profile field/);
-    // setProfileStats flips every profile row of the user
+    // the per-user flag writers flip every profile row of the user
     assert.equal(setProfileStats(db, 'a1x_liisa', true), 2);
     assert.ok(listProfileRows(db, 'a1x_liisa').every((p) => p.statsOff));
     assert.equal(setProfileStats(db, 'ghost', true), 0);
+    assert.equal(setProfileThreatlog(db, 'a1x_liisa', true), 2);
+    assert.ok(listProfileRows(db, 'a1x_liisa').every((p) => p.threatlogOff));
+    assert.equal(setProfileThreatlog(db, 'ghost', true), 0);
     // deleteProfileRows + deleteUserRowIfProfileless: the users row goes
     // only with its last profile
     deleteProfileRows(db, 'a1x_new', 'vpn');
@@ -729,6 +745,7 @@ void test('openStore migrates a legacy store: profiles.ecs/.path drop, rows stay
       .map((r) => String(r.name));
     assert.equal(cols.includes('ecs'), false);
     assert.equal(cols.includes('path'), false);
+    assert.equal(cols.includes('threatlog_off'), true);
     const rows = listProfileRows(db);
     assert.deepEqual(rows, [
       {
@@ -737,6 +754,7 @@ void test('openStore migrates a legacy store: profiles.ecs/.path drop, rows stay
         profile: 'default',
         sni: 's1',
         statsOff: false,
+        threatlogOff: false,
         user: 'u_old',
       },
     ]);

@@ -106,6 +106,7 @@ void test('the sni key is lowercased', () => {
           profile: 'default',
           sni: 'AAAAAAAAAAAAAAAA.Example.COM',
           statsOff: false,
+          threatlogOff: false,
           user: 'a1x_liisa',
         },
       ],
@@ -116,7 +117,7 @@ void test('the sni key is lowercased', () => {
   assert.equal(got.has('AAAAAAAAAAAAAAAA.Example.COM'), false);
 });
 
-void test('record fields: categories, limits, debug, stats', () => {
+void test('record fields: categories, limits, debug, stats, threats', () => {
   const { ctx } = fixtureCtx();
   const got = collect(ctx);
   const liisa = must(got.get('aaaaaaaaaaaaaaaa.example.com'));
@@ -126,11 +127,13 @@ void test('record fields: categories, limits, debug, stats', () => {
   assert.equal(liisa.accountLimit, 500); // @a1x = 500
   assert.equal(liisa.debugUntil, 1893456000); // debug.lua row
   assert.equal(liisa.statsOff, false);
+  assert.equal(liisa.threatlogOff, false);
   const kids = must(got.get('bbbbbbbbbbbbbbbb.example.com'));
   assert.equal(kids.profile, 'kids');
   assert.equal(kids.categories, 0xff); // kids blocks all 8 categories
   const matti = must(got.get('cccccccccccccccc.example.com'));
   assert.equal(matti.statsOff, true); // the stats=false row
+  assert.equal(matti.threatlogOff, true);
   assert.equal(matti.userLimit, 0); // no a1x_matti limit row
   const anna = must(got.get('dddddddddddddddd.example.com'));
   assert.equal(anna.accountLimit, 0); // no @b2y limit row
@@ -317,6 +320,7 @@ void test('an sni/u-alias key collision keeps the first record', () => {
           profile: 'default',
           sni: 'same.example.com',
           statsOff: false,
+          threatlogOff: false,
           user: 'a1x_liisa',
         },
         {
@@ -325,6 +329,7 @@ void test('an sni/u-alias key collision keeps the first record', () => {
           profile: 'default',
           sni: 'same.example.com',
           statsOff: false,
+          threatlogOff: false,
           user: 'b2y_anna',
         },
       ],

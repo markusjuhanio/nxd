@@ -148,15 +148,16 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `add-user <tili> <nimi> [qps]` tai `add-user <id> [qps]` | luo käyttäjän ja sille default-profiilin |
 | `show-users` | listaa käyttäjät |
 | `show-user <käyttäjä>` | käyttäjän tiedot |
-| `del-user <id>` | poistaa käyttäjän |
+| `del-user <id>` | poistaa käyttäjän; profiilien aiempien päivien uhkaestorivit poistuvat samalla |
 | `add-profile <käyttäjä> [profiili] [account]` | lisää profiilin: `default`, `ads`, `security`, `kids` tai `none` (ei suodatusta, vain erikseen) |
-| `del-profile <käyttäjä> <profiili>` | poistaa profiilin (kysyy vahvistuksen); kieltäytyy, jos profiilin `u/<käyttäjä>/<profiili>`-tunniste on sidottuna dnsdistin asetuksissa (esim. tv-boksi) — poista ensin sidos `dnsdist.conf`ista |
+| `del-profile <käyttäjä> <profiili>` | poistaa profiilin (kysyy vahvistuksen); profiilin aiempien päivien uhkaestorivit poistuvat samalla; kieltäytyy, jos profiilin `u/<käyttäjä>/<profiili>`-tunniste on sidottuna dnsdistin asetuksissa (esim. tv-boksi) — poista ensin sidos `dnsdist.conf`ista |
 | `show-profile <käyttäjä> <profiili>` | näyttää profiilin osoitteet (DoH, DoT, iOS-latauslinkki) |
 | `rotate-sni <käyttäjä> <profiili>` | vaihtaa jaetun DoT/DoH-tunnisteen (SNI) ja renderöi iOS-profiilin uudelleen — asenna se laitteelle uudelleen |
 | `rotate-download-path <käyttäjä> <profiili>` | vaihtaa iOS-profiilin latauspolun |
 | `update-profile <käyttäjä> <profiili>` | tekee iOS-profiilin uudelleen ja allekirjoittaa sen |
 | `update-all-profiles` | tekee kaikki iOS-profiilit uudelleen |
 | `set-stats <käyttäjä> on\|off` | käyttäjän päiväsummat päälle tai pois |
+| `set-threats <käyttäjä> on\|off` | käyttäjän uhkaestojen kirjaus päälle tai pois |
 
 ### Omat domainit
 
@@ -220,7 +221,7 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 
 ## 5. Tietosuoja
 
-- **dnsdist:** ei tallenna haettuja nimiä. Päiväsummat kyselyistä ja estoista profiileittain (`/var/lib/nxd-stats/VVVV-KK-PP.stats`). Profiilirivit säilyvät 90 päivää, koko palvelun summa (`_all`) pysyvästi. Uhkaluokan (`threat`) estot kirjataan tiedostoon `/var/lib/nxd-threats/<päivä>.log` (säilyvyys 90 päivää — sama siivous kuin tilastoissa). Ei muita nimiä, kellonaikoja eikä IP-osoitteita.
+- **dnsdist:** ei pidä täyttä kyselylokia. Päiväsummat kyselyistä ja estoista profiileittain (`/var/lib/nxd-stats/VVVV-KK-PP.stats`). Profiilirivit säilyvät 90 päivää, koko palvelun summa (`_all`) pysyvästi. Jos uhkakirjaus on päällä, uhkaluokan (`threat`) estoista tallennetaan kellonaika, käyttäjä, profiili ja nimi tiedostoon `/var/lib/nxd-threats/<päivä>.log` (säilyvyys 90 päivää — sama siivous kuin tilastoissa). Kirjaus kytketään käyttäjäkohtaisesti komennolla `set-threats`; se on oletusarvoisesti pois uusilla profiileilla. Muita nimiä tai IP-osoitteita ei tallenneta.
 - **ECS:** ei käytössä enää — profiili tunnistetaan dnsdistin sisällä, joten mikään keksitty tunniste ei lähde kyselyn mukana.
 - **unbound:** `qname-minimisation` lähettää kullekin palvelimelle vain sen osan nimestä, jonka se tarvitsee.
 - **debug-user:** ainoa tilanne, jossa haetut nimet tallennetaan. Ylläpitäjä käynnistää sen itse, enintään 60 minuutiksi, muistiin (`/run/nxd-debug`), enintään 5000 riviä. Ei käytettävissä käyttäjälle `nxd_public`.

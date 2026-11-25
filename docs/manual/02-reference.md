@@ -160,7 +160,7 @@ dnsdist on DNS-kuormantasaaja ja -suodatin (PowerDNS). Versio 2.1 asennetaan Pow
 - **Suodatuspäätös CDB:stä:** `blocklist.cdb` etsii nimen tarkasti ja sen ylemmät nimikkeet; `users.cdb` antaa profiilin luokkapeitteen ja omat säännöt. Järjestys: oma sallinta > oma esto > profiilin luokat. Estetty vastaus `0.0.0.0` (A) tai `::` (AAAA). CNAME-kohde tarkistetaan vastauksessa — estetty kohde muuttaa koko vastauksen estomuotoon.
 - **Rajoitukset:** token bucket -rajat järjestyksessä IP-osoite (`config.cdb` `ip`), profiili ja tili. Profiilin raja asetetaan käyttäjälle ja koskee jokaista sen profiilia erikseen. Ylitys → `REFUSED`.
 - **SafeSearch:** Kids-profiilissa vastaa hakukoneiden kyselyihin suoraan SafeSearch-palvelimen IP-osoitteella (`config.cdb` `safe/<kohde>`, dnsdistin `DNSAction.Spoof`).
-- **Päiväsummat ja uhkaestot:** kyselyt ja estot kirjataan profiilikohtaisesti (`/var/lib/nxd-stats/`); threat-luokan osumat lisäksi tiedostoon `/var/lib/nxd-threats/<päivä>.log`.
+- **Päiväsummat ja uhkaestot:** kyselyt ja estot kirjataan profiilikohtaisesti (`/var/lib/nxd-stats/`); threat-luokan osumat lisäksi tiedostoon `/var/lib/nxd-threats/<päivä>.log`. Uhkakirjaus kytketään käyttäjäkohtaisesti komennolla `set-threats`, ja se on oletusarvoisesti pois uusilla profiileilla, kun taas päiväsummat ovat oletuksena päällä.
 - **Pakettivahti:** `maintenance()` vertaa `current/MANIFEST`:in versiota joka sekunti, lataa kaikki kolme CDB:tä uudelleen version vaihtuessa ja kirjoittaa version tiedostoon `/run/dnsdist/bundle.version` (`check` → `Bundle`).
 
 ```
@@ -198,7 +198,7 @@ setServerPolicy(firstAvailable)                 -- kaikki kyselyt alimmanumerois
 
 - **Laskurit:** rajaylitykset kirjoitetaan noin 10 s välein tiedostoon `/run/dnsdist/ratelimit.stats` (ei kyselyjen sisältöä); ne nollautuvat uudelleenkäynnistyksessä.
 
-- **Päiväsummat:** dnsdist laskee jokaisen kyselyn profiilin kyselyihin ja estopäätökset (pyyntöhetken esto tai vastauksen CNAME-kohde) estoiksi. Estetty on A-vastaus `0.0.0.0` tai AAAA-vastaus `::` (sama estomuoto kuin Pi-holen `NULL`-menetelmä); dnsdist lukee vastauksen tavut jäsentimellä (`getContent`, `newDNSPacketOverlay`). Luvut pidetään muistissa ja kirjoitetaan minuutin välein ja keskiyöllä tiedostoon `/var/lib/nxd-stats/VVVV-KK-PP.stats`, rivit muotoa `käyttäjä/profiili kyselyt estetyt`, sekä koko palvelun summa `_all`. Uudelleenkäynnistyksessä päivän luvut luetaan tiedostosta. SafeSearch-vastaukset ja rajan takia hylätyt kyselyt eivät ole mukana. Käyttäjä, jonka `stats=false` (`set-stats <user> off`), lasketaan vain summaan `_all`. Tiedostoissa ei ole domaineja, kellonaikoja eikä IP-osoitteita. Threat-luokan estot kirjataan erikseen `/var/lib/nxd-threats/<päivä>.log`-tiedostoon (`HH:MM:SS käyttäjä profiili nimi`) ja säilyvät 90 vrk.
+- **Päiväsummat:** dnsdist laskee jokaisen kyselyn profiilin kyselyihin ja estopäätökset (pyyntöhetken esto tai vastauksen CNAME-kohde) estoiksi. Estetty on A-vastaus `0.0.0.0` tai AAAA-vastaus `::` (sama estomuoto kuin Pi-holen `NULL`-menetelmä); dnsdist lukee vastauksen tavut jäsentimellä (`getContent`, `newDNSPacketOverlay`). Luvut pidetään muistissa ja kirjoitetaan minuutin välein ja keskiyöllä tiedostoon `/var/lib/nxd-stats/VVVV-KK-PP.stats`, rivit muotoa `käyttäjä/profiili kyselyt estetyt`, sekä koko palvelun summa `_all`. Uudelleenkäynnistyksessä päivän luvut luetaan tiedostosta. SafeSearch-vastaukset ja rajan takia hylätyt kyselyt eivät ole mukana. Käyttäjä, jonka `stats=false` (`set-stats <user> off`), lasketaan vain summaan `_all`. Tiedostoissa ei ole domaineja, kellonaikoja eikä IP-osoitteita. Threat-luokan estot kirjataan erikseen `/var/lib/nxd-threats/<päivä>.log`-tiedostoon (`HH:MM:SS käyttäjä profiili nimi`) ja säilyvät 90 vrk. Kirjaus kytketään käyttäjäkohtaisesti komennolla `set-threats`: se on oletusarvoisesti pois uusilla profiileilla (päiväsummat ovat oletuksena päällä), ja `off` poistaa käyttäjän rivit aiempien päivien tiedostoista.
 
   Esimerkki tiedostosta `2026-11-05.stats`:
 
@@ -614,12 +614,13 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `show-accounts`, `show-account <account>` | accountit: käyttö, rajat, käyttäjät |
 | `set-quota <account> <users> <profiles>` | enimmäismäärät (ei alle nykyisen käytön) |
 | `set-stats <user> on\|off` | käyttäjän päiväsummat päälle tai pois; `off` poistaa myös tallennetut summat |
+| `set-threats <user> on\|off` | käyttäjän uhkaestojen kirjaus päälle tai pois; `off` poistaa myös aiempien päivien rivit |
 | `del-account <account>` | poisto, kun käyttäjät on poistettu |
 | `add-user <account> <nimi> [qps]` tai `add-user <id> [qps]` | uusi käyttäjä + profiili default (muut profiilit `add-profile`-komennolla) |
 | `show-users`, `show-user <user>` | käyttäjät, rajat ja profiilit |
-| `del-user <id>` | poistaa käyttäjän, profiilit ja rajan; kieltäytyy, jos profiili on sidottu `dnsdist.conf`:n `BINDS`-tauluun |
+| `del-user <id>` | poistaa käyttäjän, profiilit ja rajan; profiilien aiempien päivien uhkaestorivit poistuvat samalla; kieltäytyy, jos profiili on sidottu `dnsdist.conf`:n `BINDS`-tauluun |
 | `add-profile <user> [profiili] [account]` | uusi profiili (oletus default; `account` vain jos käyttäjällä ei ole vielä profiilia) |
-| `del-profile <user> <profiili>` | poistaa profiilin (myös viimeisen); kieltäytyy, jos profiilin `u/<user>/<profiili>`-tunniste on sidottu `dnsdist.conf`:n `BINDS`-tauluun (esim. tv-boksi) — poista sidos ensin asetuksesta |
+| `del-profile <user> <profiili>` | poistaa profiilin (myös viimeisen); profiilin aiempien päivien uhkaestorivit poistuvat samalla; kieltäytyy, jos profiilin `u/<user>/<profiili>`-tunniste on sidottu `dnsdist.conf`:n `BINDS`-tauluun (esim. tv-boksi) — poista sidos ensin asetuksesta |
 | `allow-domain <kohde> <domain>` | oma sallinta (`*.nimi` = alinimineen); kohde `<user> <profiili>`, `<user> all` tai `@<account>`; käyttäjä- ja account-tasolla vain default- ja ads-profiilit, kids- ja security-profiili kysyy vahvistuksen |
 | `deny-domain <kohde> <domain>` | oma esto (kaikki profiilit) |
 | `del-domain <kohde> <domain>` | poistaa tason oman sallinnan ja eston |

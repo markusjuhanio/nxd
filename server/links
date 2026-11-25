@@ -26,6 +26,7 @@
 /usr/local/bin/rotate-download-path|/opt/nxd/commands/users/rotate-download-path.ts
 /usr/local/bin/set-quota|/opt/nxd/commands/users/set-quota.ts
 /usr/local/bin/set-stats|/opt/nxd/commands/users/set-stats.ts
+/usr/local/bin/set-threats|/opt/nxd/commands/users/set-threats.ts
 /usr/local/bin/show-account|/opt/nxd/commands/users/show-account.ts
 /usr/local/bin/show-accounts|/opt/nxd/commands/users/show-accounts.ts
 /usr/local/bin/show-profile|/opt/nxd/commands/users/show-profile.ts

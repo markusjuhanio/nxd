@@ -6,7 +6,7 @@
 // The record carries what dnsdist's stage-C lookups need — the
 // profile's blocklist category set (PROFILE_CATEGORY_SETS, the code
 // copy of the Pi-hole feed matrix), per-user/account qps limits, the
-// debug expiry, stats_off and own-domain rules.
+// debug expiry, the stats/threat-log flags and own-domain rules.
 // Own-domain rules merge like the Pi-hole group linking:
 // user/account rows hit every profile of that user/account except
 // that their ALLOWS only reach the default and ads profiles
@@ -122,6 +122,7 @@ export const usersCdbEntries = (
       ownRules: ownRules(p, own, globalAllow),
       profile: p.profile,
       statsOff: p.statsOff,
+      threatlogOff: p.threatlogOff,
       user: p.user,
       userLimit: qps(limits.get(p.user)),
     };

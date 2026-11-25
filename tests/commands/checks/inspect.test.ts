@@ -71,6 +71,7 @@ void test('inspect every profile of a user', async () => {
       irow('limits', 'user 100 qps · account 500 qps') +
       irow('debug', debugText) +
       irow('stats', 'on') +
+      irow('threats', 'on') +
       '\nkids\n' +
       irow(
         'categories',
@@ -80,7 +81,8 @@ void test('inspect every profile of a user', async () => {
       irow('account', 'a1x') +
       irow('limits', 'user 100 qps · account 500 qps') +
       irow('debug', debugText) +
-      irow('stats', 'on'),
+      irow('stats', 'on') +
+      irow('threats', 'on'),
   );
 });
 

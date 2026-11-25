@@ -81,6 +81,7 @@ const rec = (over: Partial<UserRecord> = {}): UserRecord => ({
   ownRules: [],
   profile: 'default',
   statsOff: false,
+  threatlogOff: false,
   user: 'a1x_liisa',
   userLimit: 0,
   ...over,
@@ -172,6 +173,7 @@ const ROW: ProfileRow = {
   profile: 'default',
   sni: 's1.example.com',
   statsOff: false,
+  threatlogOff: false,
   user: 'a1x_liisa',
 };
 

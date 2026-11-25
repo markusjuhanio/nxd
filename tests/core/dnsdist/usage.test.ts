@@ -75,6 +75,7 @@ void test('getUsage maps a missing/empty acct to "unknown"', () => {
     profile: 'default',
     sni: 's',
     statsOff: false,
+    threatlogOff: false,
     user,
   });
   const { ctx } = fixtureCtx({

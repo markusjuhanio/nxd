@@ -87,6 +87,7 @@ void test('debug-user errors', async () => {
           profile: 'default',
           sni: 'pub.example.com',
           statsOff: false,
+          threatlogOff: false,
           user: 'nxd_public',
         },
       ],

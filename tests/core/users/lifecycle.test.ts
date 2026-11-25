@@ -19,6 +19,7 @@ import {
   addUser,
   deleteUser,
   setUserStats,
+  setUserThreatlog,
 } from '../../../core/users/lifecycle.ts';
 import {
   doh200,
@@ -66,6 +67,14 @@ void test('addUser returns {added, limit, user}', async () => {
   assert.equal(res.added.profile, 'default');
   assert.equal(res.added.acct, 'a1x');
   assert.match(res.added.sniHost, /^[0-9a-f]{32}\.example\.com$/);
+  const db = openStore(ctx.dataDb);
+  try {
+    const row = listProfileRows(db, 'a1x_newbie')[0];
+    assert.equal(row.statsOff, false);
+    assert.equal(row.threatlogOff, true);
+  } finally {
+    db.close();
+  }
   // qps '0' → no limit write, null in the result
   const res2 = await addUser(ctx, 'a1x', 'quiet', '0');
   assert.equal(res2.limit, null);
@@ -243,4 +252,30 @@ void test('setUserStats kinds and store write', async () => {
   } finally {
     db.close();
   }
+});
+
+void test('setUserThreatlog kinds, audit and per-user fan-out', async () => {
+  const { ctx } = fixtureCtx();
+  assert.deepEqual(await kind(() => setUserThreatlog(ctx, 'liisa', 'yes')), {
+    kind: 'invalid',
+    message: 'use on or off',
+  });
+  assert.deepEqual(await kind(() => setUserThreatlog(ctx, 'ghost', 'on')), {
+    kind: 'not-found',
+    message: 'user not found: ghost',
+  });
+  await setUserThreatlog(ctx, 'a1x_liisa', 'off');
+  const db = openStore(ctx.dataDb);
+  try {
+    const rows = listProfileRows(db, 'a1x_liisa');
+    assert.equal(rows.length, 2);
+    assert.ok(rows.every((p) => p.threatlogOff));
+    assert.ok(listProfileRows(db, 'b2y_anna').every((p) => !p.threatlogOff));
+    await setUserThreatlog(ctx, 'a1x_liisa', 'on');
+    assert.ok(listProfileRows(db, 'a1x_liisa').every((p) => !p.threatlogOff));
+  } finally {
+    db.close();
+  }
+  const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
+  assert.match(log, / set-threats a1x_liisa off\n/);
 });

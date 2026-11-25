@@ -1,16 +1,16 @@
 // core/users/lifecycle.ts — the user write side of the core/commands
 // split (decision 2026-11-17, step 2): add user (account+name → one
 // 'default' profile + optional limit), delete user (all profiles + limit
-// + user-level own-domain rows), set stats flag. Typed: data out,
-// NxdError / ExecError on failure, no io, no prompts, no exit codes.
-// Roadmap 2 b2-3: addUser's quota/duplicate checks run inside
-// addProfile's transaction via its checks hook; setUserStats writes the
-// profiles.stats_off column through writeStore.
+// + user-level own-domain rows), set stats and threat-log flags. Typed:
+// data out, NxdError / ExecError on failure, no io, no prompts, no exit
+// codes. Roadmap 2 b2-3: addUser's quota/duplicate checks run inside
+// addProfile's transaction via its checks hook; setUserStats and
+// setUserThreatlog write their profiles flag columns through writeStore.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { accountRow } from '../accounts/accounts.ts';
 import { applyLimit, storeLimits } from '../dnsdist/limits.ts';
-import { statsDrop } from '../dnsdist/stats.ts';
+import { statsDrop, threatDrop } from '../dnsdist/stats.ts';
 import {
   type AddedProfile,
   addProfile,
@@ -25,6 +25,7 @@ import {
   listProfileRows,
   listUserRows,
   setProfileStats,
+  setProfileThreatlog,
 } from '../store/db.ts';
 import { writeStore } from '../store/publish.ts';
 import { resolveStoreUser, resolveUser, storeProfilePairs } from './users.ts';
@@ -199,5 +200,35 @@ export const setUserStats = async (
   // stats_drop on 'off' (all profiles of the user)
   if (mode === 'off') {
     statsDrop(ctx, usr, ctx.nowMs ?? Date.now());
+  }
+};
+
+export const setUserThreatlog = async (
+  ctx: ServerContext,
+  usrArg: string,
+  mode: string,
+): Promise<void> => {
+  const usr = resolveStoreUser(ctx, usrArg);
+  if (mode !== 'on' && mode !== 'off') {
+    throw new NxdError('invalid', 'use on or off');
+  }
+  await writeStore(
+    ctx,
+    (db) => {
+      const r = resolveUser(listUserRows(db), usrArg);
+      if (!r.ok) {
+        throw new NxdError('invalid', r.message);
+      }
+      const u = r.user;
+      if (getUserRow(db, u) === null) {
+        throw new NxdError('not-found', `user not found: ${u}`);
+      }
+      setProfileThreatlog(db, u, mode === 'off');
+      return u;
+    },
+    { audit: `set-threats ${usr} ${mode}` },
+  );
+  if (mode === 'off') {
+    threatDrop(ctx, usr, ctx.nowMs ?? Date.now());
   }
 };

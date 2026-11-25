@@ -49,12 +49,14 @@ const REC = {
   ],
   profile: 'kids',
   statsOff: true,
+  threatlogOff: true,
   user: 'a1x_liisa',
   userLimit: 100,
 };
 
 void test('encode/decodeUserRecord round-trips every field', () => {
   const encoded = encodeUserRecord(REC);
+  assert.equal(encoded[2], 3);
   // byte 3 is the reserved former profile-number slot — always 0
   assert.equal(encoded[3], 0);
   const got = decodeUserRecord(encoded);
@@ -77,6 +79,7 @@ void test('encodeUserRecord empty + single-byte fields', () => {
       ownRules: [],
       profile: 'default',
       statsOff: false,
+      threatlogOff: false,
       user: 'u',
       userLimit: 0,
     }),
@@ -85,6 +88,7 @@ void test('encodeUserRecord empty + single-byte fields', () => {
   assert.equal(got.debugUntil, 0);
   assert.deepEqual(got.ownRules, []);
   assert.equal(got.statsOff, false);
+  assert.equal(got.threatlogOff, false);
 });
 
 void test('decodeUserRecord rejects bad version and truncation', () => {

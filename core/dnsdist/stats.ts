@@ -231,6 +231,44 @@ export const statsDrop = (
   }
 };
 
+export const threatDrop = (
+  ctx: ServerContext,
+  user: string,
+  nowMs: number,
+  profileRe = '[a-z0-9]+',
+): void => {
+  let names: string[];
+  try {
+    names = readdirSync(ctx.threatsDir);
+  } catch {
+    return;
+  }
+  const todayName = `${localYmd(nowMs)}.log`;
+  const re = new RegExp(`^\\d\\d:\\d\\d:\\d\\d ${user} ${profileRe} `);
+  const files = names
+    .filter((n) => n.endsWith('.log') && !n.startsWith('.'))
+    .sort(cmpStr);
+  for (const name of files) {
+    if (name === todayName) {
+      continue;
+    }
+    const path = `${ctx.threatsDir}/${name}`;
+    const text = readIfExists(path);
+    if (text === null) {
+      continue;
+    }
+    const lines = text.split('\n');
+    if (lines.at(-1) === '') {
+      lines.pop();
+    }
+    if (!lines.some((l) => re.test(l))) {
+      continue;
+    }
+    const kept = lines.filter((l) => !re.test(l));
+    atomicWrite(path, kept.length === 0 ? '' : `${kept.join('\n')}\n`, 0o644);
+  }
+};
+
 // `/run/dnsdist/doh` — dnsdist's per-minute DoH request buckets plus the
 // last hit (`last=<epoch>` then one `<minute-epoch>=<count>` line each,
 // 24 h window, maintenance()-written). `last=0` reads as never.

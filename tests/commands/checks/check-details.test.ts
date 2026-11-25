@@ -24,6 +24,7 @@ void test('check-details section layout on degraded input', async () => {
           profile: 'default',
           sni: 's1.example.com',
           statsOff: false,
+          threatlogOff: false,
           user: 'a1x_liisa',
         },
       ],

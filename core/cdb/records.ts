@@ -62,7 +62,7 @@ export interface OwnRule {
 // string.byte/string.sub:
 //   0  u8    version (= 1)
 //   1  u8    profile's blocklist category mask (same bits as above)
-//   2  u8    flags — bit0 = stats off
+//   2  u8    flags — bit0 = stats off, bit1 = threat log off
 //   3  u8    reserved — was the ECS profile number; always 0 since C2-2
 //   4  u32be debug expiry epoch seconds (0 = none)
 //   8  u32be per-profile qps limit (0 = none)
@@ -80,6 +80,7 @@ export interface UserRecord {
   ownRules: OwnRule[];
   profile: string;
   statsOff: boolean;
+  threatlogOff: boolean;
   user: string;
   userLimit: number;
 }
@@ -113,7 +114,7 @@ export const encodeUserRecord = (r: UserRecord): Buffer => {
   const out = Buffer.alloc(len);
   out[0] = USER_RECORD_VERSION;
   out[1] = r.categories & 0xff;
-  out[2] = r.statsOff ? 1 : 0;
+  out[2] = (r.statsOff ? 1 : 0) | (r.threatlogOff ? 2 : 0);
   out[3] = 0; // reserved — the ECS profile number left with C2-2
   out.writeUInt32BE(r.debugUntil >>> 0, 4);
   out.writeUInt32BE(r.userLimit >>> 0, 8);
@@ -182,6 +183,7 @@ export const decodeUserRecord = (buf: Uint8Array): UserRecord => {
     ownRules,
     profile,
     statsOff: (b[2] & 1) !== 0,
+    threatlogOff: (b[2] & 2) !== 0,
     user,
     userLimit: b.readUInt32BE(8),
   };
