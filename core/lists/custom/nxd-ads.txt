@@ -17,22 +17,3 @@ cdn.privacy-mgmt.com
 ||dsct.akamaiedge.net^
 ||securepubads.g.doubleclick.net^
 ||pongo.is.fi^
-
-!ads international
-||ads.tiktok.com^
-||ads-sg.tiktok.com^
-||doubleclick.net^
-||pagead2.googlesyndication.com^
-||pagead2.googleadservices.com^
-||ads.yahoo.com^
-||adtech.yahooinc.com^
-||api-adservices.apple.com^
-||samsungads.com^
-
-!tracking international
-||analytics.google.com^
-||log.byteoversea.com^
-||analytics.yahoo.com^
-||smetrics.samsung.com^
-||samsung-com.112.2o7.net^
-||nmetrics.samsung.com^
