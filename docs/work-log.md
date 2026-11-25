@@ -8,7 +8,8 @@
 
 **Evidence**:
 - Verified: every KI/doc lead re-read at its cited file:line before editing (scout reports are leads, not verdicts); "never implemented" claims checked with `git log -p` history.
-- Unverified: live `config.cdb` `ip` value (decides if 02's "200/s" claim needed the deployed value instead); host-side facts not in repo (fstab, `/etc/ufw/user.rules`, `/etc/ovh-dynhost.env` mode); whether `file-check` watches `/opt/nxd/dns/data/profiles` on the server.
+- Verified on `mini` (owner run): `rate-limit` → `ip 200 qps`, so 02's line now names the deployed 200; `files.base` lists `/opt/nxd/dns/data/profiles/*.uuid` — watched on purpose (they are profile state, not bundle-generated data — the KI "no generated data file" line stands).
+- Unverified: host-side facts not in repo (fstab, `/etc/ufw/user.rules`, `/etc/ovh-dynhost.env` mode).
 
 **Possible bugs reported to owner** (not "fixed" in docs): `getUsage` lacks the 3660 cap for non-CLI callers; `checkProfileBind` interpolates user/profile into `new RegExp` unescaped; `publishBundle` joins `BundleFile.name` without the `[\w.-]+` validation; stale self-referencing line numbers in `restore.ts` comments.
 
