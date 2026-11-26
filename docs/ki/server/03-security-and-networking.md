@@ -90,7 +90,7 @@ All DoT hostnames (`<16-hex>.dns.nxd.fi`; profiles created during F4's window ca
 ## 5. Public Static Landing Page Hardening
 
 When enabled (`public-page on`), portal served from `/srv/public-root` enforces strict browser isolation:
-- **Zero Third-Party Assets**: All fonts (Roboto Condensed headings, Open Sans body) locally hosted (source `server/public/fonts/`, copied by `build-public-page` to `/srv/public-root/fonts/`), one `@font-face` per weight. Licence texts ship next to the fonts (Open Sans = OFL-1.1, Roboto Condensed = Apache-2.0); INVARIANT: a new font needs a licence text there too. No external CDN calls.
+- **Zero Third-Party Assets**: All fonts (Roboto Condensed headings, Inter body) locally hosted (source `server/public/fonts/`, copied by `build-public-page` to `/srv/public-root/fonts/`), one `@font-face` per weight. Licence texts ship next to the fonts (Inter = OFL-1.1, Roboto Condensed = Apache-2.0); INVARIANT: a new font needs a licence text there too. No external CDN calls.
 - **Content Security Policy (CSP)**: `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` (`connect-src` for `/stats.json`).
 - **Security Headers**: HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `-Server`.
 - **Stats**: page fetches `/stats.json` every 60 s (service totals only, see KI-SERVER-05); hidden without JavaScript or data.
