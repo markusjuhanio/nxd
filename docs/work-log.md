@@ -1,4 +1,4 @@
-## [2026-11-26 22:21] [nxd] [main] public page redesign
+## [2026-11-26 22:31] [nxd] [main] public page redesign
 
 **Objective & Rationale**: owner asked to re-design the public page — same color palette, more modern.
 
@@ -15,6 +15,9 @@
 - Blocker in the implementation session: no `run_subagent` tool — the independent change review ran in this new session instead.
 - Change review #1: 4 findings (2 medium, 2 low): gray accent instead of the planned blue, no gap between no-JavaScript cards, and two Finnish manual language issues; report `.agents/reports/verification-findings.md`.
 - Verification reruns in clean temp copies: `npm run check` green (665 tests) and a real-template `buildPublicPage` build passed with fonts copied and no placeholders left.
+- Owner preview feedback: blue accent → gray/white ("moonlight" top glow), glow made taller and narrower; Inter font kept.
+- Review fixes: restored `.card` bottom margin for the no-JS stacked layout, corrected two Finnish manual sentences; the gray-accent finding was skipped on purpose — the owner asked for gray/white instead of the planned blue.
+- Committed and pushed `3cbae59`; owner ran `deploy` + `build-public-page` on mini (`deployed 3cbae59`) and confirmed the live page.
 
 **Evidence**:
 - Verified: plan file — read this session; `check-plan.sh` → "plan ok" — implementation-session output.
@@ -31,22 +34,22 @@
 - [x] Implement template + fonts (status-page.ts untouched — deviation: simpler)
 - [x] `npm run check` green
 - [x] Docs: 02-reference.md, KI-03 §5, conventions.md checklist line
-- [ ] Local preview → owner approves look (before commit)
+- [x] Local preview → owner approves look (before commit)
 - [x] Independent change review — round 1 done in this session
-- [ ] Fix review findings before owner preview/commit
-- [ ] Commit approval, deploy + live check (after push)
+- [x] Fix review findings before owner preview/commit
+- [x] Commit approval, deploy + live check (after push)
 
 **Blockers**: None
 
 **Files Modified**: `server/public/public-page.template.html`, `server/public/fonts/LICENSE-inter.txt`, `server/public/fonts/inter-latin-400-normal.woff2`, `server/public/fonts/inter-latin-600-normal.woff2`, deleted `server/public/fonts/LICENSE-open-sans.txt`, deleted `server/public/fonts/open-sans-latin-400-normal.woff2`, deleted `server/public/fonts/open-sans-latin-600-normal.woff2`, `docs/ki/conventions.md`, `docs/ki/server/03-security-and-networking.md`, `docs/manual/02-reference.md`, `docs/work-log.md`; scratch: `.agents/reports/verification-prev.diff`, `.agents/reports/verification-findings.md`
 **Plan**: `~/.devin/plans/plan-47780d74eecb8737.md`
-**Git Context**: nxd `main` — work-log entry uncommitted
-**Cycle**: Started 2026-11-26 21:49; Finished -; Plan rounds 1; Change rounds 1; Owner steps 0/3
+**Git Context**: nxd `main` — `3cbae59` redesign the public page
+**Cycle**: Started 2026-11-26 21:49; Finished 2026-11-26 22:31; Plan rounds 1; Change rounds 1; Owner steps 3/3
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (3cbae59)
+**Deployed**: Yes (3cbae59)
+**Status**: Done
 
 
 ## [2026-11-26 14:28] [nxd] [main] explain-project guided tour detail
