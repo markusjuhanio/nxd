@@ -282,6 +282,7 @@ Profiili määrää estoluokkien joukon (`PROFILE_CATEGORY_SETS`), ja CDB-päät
 | Hagezi Pop-Up Ads | ponnahdusmainokset | Default, ads, kids |
 | Hagezi TIF | haittaohjelmat, kalastelu (uhkatieto) | Default, threat, kids |
 | Hagezi Fake | valekaupat, huijaukset | Default, threat, kids |
+| xRuffKez CTI | uhkatieto: phishing, haittaohjelmat, huijaukset (DNSBunker) | Default, threat, kids |
 | Hagezi DynDNS | kalastelussa käytetyt dynaamisen DNS:n palvelut | threat, kids |
 | Hagezi NSFW | aikuissisältö | kids |
 | Hagezi Gambling | uhkapelit | kids |
@@ -289,7 +290,7 @@ Profiili määrää estoluokkien joukon (`PROFILE_CATEGORY_SETS`), ja CDB-päät
 | Hagezi DoH/VPN/Proxy Bypass | DNS-, VPN-, Tor- ja proxypalvelut | kids |
 | Hagezi Anti Piracy | piraattisivut | kids |
 
-`lists-update` päivittää listat neljästi päivässä (Pi-hole itsessään on poistettu C2-vaiheessa). Yhteensä noin 2,8 miljoonaa riviä (noin 2,5 miljoonaa eri nimeä, 7.11.2026). Lisenssit (tarkistettu 7.11.2026): Hagezi ja OISD GPL-3.0; molemmat sallivat kaupallisen käytön (GPL:n ehdot koskevat vain listan jakamista eteenpäin). URLhaus poistettiin 7.11.2026, koska abuse.ch:n ehdot (2025) rajoittavat kaupallista käyttöä; siinä oli noin 1 900 nimeä (57 % jo Hagezin TIF- tai Fake-listalla) ja 16 000 IP-osoitetta, joihin DNS-esto ei vaikuta. DNSBunkerin CTI-lista (xRuffKez) poistettiin 23.11.2026 omistajan päätöksestä (listan lisenssi GPL-2.0, tarkistettu 8.11.2026). Uutta listaa lisättäessä tarkistetaan ensin, että sen lisenssi sallii maksullisen käytön.
+`lists-update` päivittää listat neljästi päivässä (Pi-hole itsessään on poistettu C2-vaiheessa). Yhteensä noin 2,8 miljoonaa riviä (noin 2,5 miljoonaa eri nimeä, 7.11.2026). Lisenssit (tarkistettu 7.11.2026): Hagezi ja OISD GPL-3.0; molemmat sallivat kaupallisen käytön (GPL:n ehdot koskevat vain listan jakamista eteenpäin). URLhaus poistettiin 7.11.2026, koska abuse.ch:n ehdot (2025) rajoittavat kaupallista käyttöä; siinä oli noin 1 900 nimeä (57 % jo Hagezin TIF- tai Fake-listalla) ja 16 000 IP-osoitetta, joihin DNS-esto ei vaikuta. DNSBunkerin CTI-lista (xRuffKez) palautettiin 25.11.2026 — se oli poistettu 23.11.2026 omistajan päätöksestä, ja uusi adblock.txt-syöte ilmoittaa lisenssikseen CC0-1.0. Uutta listaa lisättäessä tarkistetaan ensin, että sen lisenssi sallii maksullisen käytön.
 
 Uusi lista lisätään `LIST_SOURCES`-luetteloon repossa ja seuraava `lists-update`-ajo kytkee sen luokkaansa (taulukko synkronoidaan luetteloon). `lists-update` rakentaa `blocklist.cdb`:n.
 
@@ -309,7 +310,7 @@ Mukana ovat vain profiilin luokkiin kuuluvat listat ja sen omat säännöt. Ensi
 
 1. Muuten kysytään unboundilta (tai DNS4EU-vararesolverilta, kun unbound on alhaalla); vastauksen CNAME-kohde tarkistetaan vielä samalla päätöksellä.
 
-- **Alinimet** riippuvat listan muodosta: adblock-muoto (`||example.com^`, Hagezi ja OISD) estää myös kaikki alinimet, hosts-muoto (`0.0.0.0 example.com`) vain tarkan nimen.
+- **Alinimet** riippuvat listan muodosta: adblock-muoto (`||example.com^`, Hagezi, OISD ja CTI) estää myös kaikki alinimet, hosts-muoto (`0.0.0.0 example.com`) vain tarkan nimen.
 
 - **CNAME-tarkistus:** jos sallittu nimi osoittaa CNAME:lla estettyyn nimeen, koko vastaus estetään. Näin mainosverkko ei pääse läpi naamioitumalla sivuston alinimeksi.
 
