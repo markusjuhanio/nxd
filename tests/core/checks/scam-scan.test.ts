@@ -54,12 +54,14 @@ const output = (over: Partial<ScanOutput> = {}): ScanOutput => ({
 const session = (
   status: string,
   structuredOutput?: unknown,
+  extra: Record<string, unknown> = {},
 ): Record<string, unknown> => ({
   session_id: SESSION,
   status,
   status_detail: status === 'exit' ? 'finished' : 'working',
   structured_output: structuredOutput ?? null,
   url: SESSION_URL,
+  ...extra,
 });
 
 const fakeDevin = (
@@ -239,12 +241,64 @@ void test('scanDomain rejects terminal sessions and malformed structured output'
     scanDomain(ctx, 'example.com'),
     /devin structured output invalid:/,
   );
+
+  const badUsage = fakeDevin((_url, init) =>
+    init.method === 'POST'
+      ? session('running')
+      : session('exit', output(), { acus_consumed: '3' }),
+  );
+  ctx.devinFetch = badUsage.fetchFn;
+  await assert.rejects(
+    scanDomain(ctx, 'example.com'),
+    /devin api response invalid: acus_consumed/,
+  );
+
+  const capped = fakeDevin((_url, init) =>
+    init.method === 'POST'
+      ? session('running')
+      : session('suspended', undefined, {
+          acus_consumed: 3,
+          on_demand_usage: 0.6,
+          status_detail: 'usage_limit_exceeded',
+        }),
+  );
+  ctx.devinFetch = capped.fetchFn;
+  try {
+    await scanDomain(ctx, 'example.com');
+    assert.fail('expected capped scan failure');
+  } catch (error) {
+    const message = (error as Error).message;
+    assert.match(
+      message,
+      /devin scan ended without complete output: suspended usage_limit_exceeded/,
+    );
+    assert.match(message, /acus: 3/);
+    assert.match(message, /cost: \$0\.6/);
+    const evidence = /evidence: (.+)$/.exec(message)?.[1];
+    assert.ok(evidence);
+    const artifact = JSON.parse(readFileSync(evidence, 'utf8')) as Record<
+      string,
+      unknown
+    >;
+    assert.equal(
+      artifact.error,
+      'devin scan ended without complete output: suspended usage_limit_exceeded',
+    );
+    assert.equal(artifact.acus_consumed, 3);
+    assert.equal(artifact.on_demand_usage, 0.6);
+    assert.equal(artifact.structured_output, null);
+  }
 });
 
-void test('scanDomain creates a fast disposable session and writes root-only evidence', async () => {
+void test('scanDomain creates a lite capped disposable session and writes root-only evidence', async () => {
   const { ctx } = scanCtx();
   const { calls, fetchFn } = fakeDevin((_url, init) =>
-    init.method === 'POST' ? session('running') : session('exit', output()),
+    init.method === 'POST'
+      ? session('running')
+      : session('exit', output(), {
+          acus_consumed: 1.5,
+          on_demand_usage: 0.12,
+        }),
   );
   ctx.devinFetch = fetchFn;
 
@@ -252,6 +306,8 @@ void test('scanDomain creates a fast disposable session and writes root-only evi
   assert.equal(result.domain, 'posti-example.com');
   assert.equal(result.evaluation.verdict, 'candidate');
   assert.equal(result.sessionId, SESSION);
+  assert.equal(result.acusConsumed, 1.5);
+  assert.equal(result.onDemandUsage, 0.12);
   assert.equal(calls.length, 2);
 
   const create = calls[0];
@@ -263,7 +319,8 @@ void test('scanDomain creates a fast disposable session and writes root-only evi
   assert.equal(create.init.headers.authorization, `Bearer ${TOKEN}`);
   assert.equal(create.init.headers['content-type'], 'application/json');
   const body = JSON.parse(create.init.body ?? '{}') as Record<string, unknown>;
-  assert.equal(body.devin_mode, 'fast');
+  assert.equal(body.devin_mode, 'lite');
+  assert.equal(body.max_acu_limit, 3);
   assert.equal(body.memory_enabled, false);
   assert.equal(body.resumable, false);
   assert.equal(body.structured_output_required, true);
@@ -311,6 +368,11 @@ void test('scanDomain creates a fast disposable session and writes root-only evi
   assert.equal(jsonText.includes(TOKEN), false);
   assert.equal(reviewText.includes(TOKEN), false);
   assert.equal(jsonText.includes(ORG), false);
+  const artifact = JSON.parse(jsonText) as Record<string, unknown>;
+  assert.equal(artifact.acus_consumed, 1.5);
+  assert.equal(artifact.on_demand_usage, 0.12);
+  assert.ok(reviewText.includes('acus: 1.5'));
+  assert.ok(reviewText.includes('cost: $0.12'));
   assert.ok(reviewText.includes('! ' + localYmd(NOW) + ' scan-domain posti'));
   assert.ok(reviewText.includes('||posti-example.com^'));
   assert.equal(statSync(ctx.scanDir).mode & 0o777, 0o700);

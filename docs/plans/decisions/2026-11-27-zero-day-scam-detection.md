@@ -2,7 +2,7 @@
 
 Date: 2026-11-27. Report only — nothing was changed in the DNS service. The owner's first-version direction was added later the same day.
 
-**In short:** build nxd's own evidence pipeline. A user report, a newly registered domain or an outside threat feed may start a check, but none of them may block a domain by itself. The system opens the candidate in an isolated browser, collects evidence, compares it with known Finnish brands and login flows, and blocks only when fixed rules and an independent model agree on strong evidence. This meets the funding application's need without letting a competitor block another company by sending reports. For the first version, the owner chose Devin API Fast sessions as the isolated cloud scanner. Mini is only the controller. Devin collects evidence but does not decide alone, and it has no git or DNS write access. Publishing is manual at first; the owner remains the final gate before any block. Automatic publishing is decided separately after accuracy, cost and reliability are measured.
+**In short:** build nxd's own evidence pipeline. A user report, a newly registered domain or an outside threat feed may start a check, but none of them may block a domain by itself. The system opens the candidate in an isolated browser, collects evidence, compares it with known Finnish brands and login flows, and blocks only when fixed rules and an independent model agree on strong evidence. This meets the funding application's need without letting a competitor block another company by sending reports. For the first version, the owner chose Devin API cloud sessions as the isolated scanner. Mini is only the controller. Devin collects evidence but does not decide alone, and it has no git or DNS write access. Publishing is manual at first; the owner remains the final gate before any block. Automatic publishing is decided separately after accuracy, cost and reliability are measured.
 
 Terms used below:
 
@@ -85,7 +85,7 @@ The final normal path is automatic. No human is needed for each block in that fi
 
 ## The Devin API answer
 
-Use Devin API Fast as the first-version cloud scanner. Do not let it make the final block decision alone, and do not give it git or DNS write access.
+Use Devin API cloud sessions as the first-version scanner. Do not let Devin make the final block decision alone, and do not give it git or DNS write access. The manual cost test uses Lite sessions capped at 3 ACU; the final mode remains open until cost and accuracy are measured.
 
 What is verified:
 
@@ -127,10 +127,11 @@ What this needs from later roadmap items:
 ## Decided first version (owner, 2026-11-27)
 
 - **Scanner split:** worker 1 is the fast lane for user reports and strong lookalike candidates. Worker 2 is the background lane for filtered new-domain and threat-feed candidates. Worker 2 runs all the time as a watcher, but scans only when its queue has a candidate and the scan budget allows it.
-- **Cloud scanning:** Devin API Fast sessions open the pages in the cloud. Mini does not run the browser.
+- **Cloud scanning:** Devin API cloud sessions open the pages in the cloud. Mini does not run the browser.
 - **Session use:** the owner reports that two permanent free cloud sessions are available. The plan is one lane per session. The exact meaning and limits are still unverified.
+- **Cost test:** the live API check showed that the dashboard's `free-for-teams` mode is not accepted by the public v3 API, and Fast failed with `billing_restricted` / `out_of_quota` while the organization had no quota. Owner approved Lite with a 3 ACU cap for manual scans as the cost test; the final mode remains open.
 - **Write boundary:** Devin only returns scan results. It does not commit, push or change DNS. A local tool writes the result file.
-- **Manual publish gate:** in the first version the owner inspects proposed entries and manually commits and pushes `nxd-scamwatch.txt`. This is the safety gate while accuracy is unknown. Implemented first slice (2026-11-27): `scan-domain <domain>` is a manual command on mini; it creates one disposable Devin Fast cloud-browser session, stores root-only evidence and a proposed entry under `/var/lib/nxd-scan/`, and never blocks, commits or changes DNS by itself. The two lane workers and candidate queues are not built yet.
+- **Manual publish gate:** in the first version the owner inspects proposed entries and manually commits and pushes `nxd-scamwatch.txt`. This is the safety gate while accuracy is unknown. Implemented first slice (2026-11-27): `scan-domain <domain>` is a manual command on mini; it creates one disposable Devin Lite cloud-browser session capped at 3 ACU, records ACU and on-demand dollar usage, stores root-only evidence and a proposed entry under `/var/lib/nxd-scan/`, and never blocks, commits or changes DNS by itself. The two lane workers and candidate queues are not built yet.
 - **Output content:** the repo file may contain short comments such as date, copied brand and evidence ID. Raw page text, screenshots and possibly sensitive URLs stay outside the repo.
 - **Expected target:** bank-login imitations and OmaPosti/OmaKela-style pages are exactly the target class. The scanner can catch them when a candidate source finds the domain, the page is visible to the scanner and the evidence is strong enough. It will not catch every cloaked or unseen scam.
 - **Automatic triggers:** worker 2 does not wait for user input. Its triggers are machine-readable events: newly registered lookalike domains, new certificates, outside threat-feed entries, customer domain watches and revalidation timers. In the first version a user report scans only the reported address.
@@ -144,7 +145,7 @@ Continuation split recorded 2026-11-27: 6a manual scan (this slice, done first);
 
 1. **Automatic block after validation:** open for the final system. First-version decision: **manual publish** — the owner inspects and commits. Later question: may strong validated evidence publish without that manual commit? Recommendation: **yes** — otherwise the system still depends on a human and does not meet the funding goal.
 2. **Scanner placement:** first-version decision: **mini is only the controller, Devin cloud sessions run the browser**. Long-term production placement stays open until cost, accuracy and reliability are measured.
-3. **AI use:** decided for the first version: **yes** — Devin API Fast may process public page screenshots, visible page text and technical scan data. No customer DNS history or nxd secrets may be sent. The provider/data-processing check is still needed before customer production use.
+3. **AI use:** decided for the first version: **yes** — Devin API cloud sessions may process public page screenshots, visible page text and technical scan data. No customer DNS history or nxd secrets may be sent. The provider/data-processing check is still needed before customer production use.
 4. **phish.fi contact:** unanswered. Should the owner ask the phish.fi maintainer whether cooperation or a validated feed is possible before nxd builds duplicate email-analysis machinery? Recommendation: **yes** — low cost, and it may reduce duplicate work. nxd should still keep its own block decision.
 5. **Block expiry:** unanswered. Start with 7 days for automated entries, extended only by revalidation? Recommendation: **yes** — long enough for fast scams, short enough to limit stale false positives.
 

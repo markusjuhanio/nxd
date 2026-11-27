@@ -81,6 +81,8 @@ void test('scan-domain prints verdict, proposed entry, artifact paths and no tok
             url: `https://app.devin.ai/sessions/${SESSION}`,
           }
         : {
+            acus_consumed: 1.5,
+            on_demand_usage: 0.12,
             session_id: SESSION,
             status: 'exit',
             status_detail: 'finished',
@@ -101,6 +103,8 @@ void test('scan-domain prints verdict, proposed entry, artifact paths and no tok
   assert.ok(text.includes('  verdict    · candidate\n'));
   assert.ok(text.includes('  outcome    · scam\n'));
   assert.ok(text.includes('  confidence · high\n'));
+  assert.ok(text.includes('  acus       · 1.5\n'));
+  assert.ok(text.includes('  cost       · $0.12\n'));
   assert.ok(text.includes('  brand      · posti\n'));
   assert.ok(text.includes('  json       · '));
   assert.ok(text.includes('.json\n'));

@@ -635,7 +635,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `inspect <user> [profiili]` | käyttäjän `users.cdb`-tietueet: kategoriat, omat säännöt, tili, qps-rajat, debug-aika ja tilastolippu — kaikki profiilit tai vain annettu; lopussa `whitelist · N` -lohko, jossa `nxd-whitelist`-sallitut nimet |
 | `debug-user <user> [min\|off]`, `debug-log <user>` | käyttäjän kyselyt muistiin rajatuksi ajaksi (oletus 15, enintään 60 min); näkymä reaaliajassa |
 | `check-ports`, `reset-logs` | palomuurin pudottamat yhteydet ikkunassa; laskurien nollaus |
-| `scan-domain <domain>` | skannaa yhden paljasdomainin Devin Fast -pilviselaimella (`/etc/devin-api.env`), tallentaa todisteet ja ehdotuksen `/var/lib/nxd-scan/`-kansioon; ehdotusrivi `||domain^` syntyy vain vahvasta kopiotodisteesta — komento ei estä mitään eikä muuta repoa tai DNS:ää, vaan omistaja kopioi hyväksytyn rivin `nxd-scamwatch.txt`-listaan, commitoi ja deployaa |
+| `scan-domain <domain>` | skannaa yhden paljasdomainin Devin Lite -pilviselaimella 3 ACU:n käyttörajalla (`/etc/devin-api.env`), tallentaa todisteet, ACU-kulutuksen ja mahdollisen dollarimääräisen lisämaksun `/var/lib/nxd-scan/`-kansioon; keskeytynyt skannauskin tallentaa todisteet ja näyttää kulut virheessä; ehdotusrivi `||domain^` syntyy vain vahvasta kopiotodisteesta — komento ei estä mitään eikä muuta repoa tai DNS:ää, vaan omistaja kopioi hyväksytyn rivin `nxd-scamwatch.txt`-listaan, commitoi ja deployaa |
 | `file-check [accept]` | muuttuneet tiedostot; hyväksy nykytila |
 | `sudo backup` | varmuuskopio USB-levylle; salattu age-avaimella, yöajastettu |
 | `sync-dnsdist-cert` | tarkistaa varmenneparin (jäsentyy + avaimet täsmäävät), kopio dnsdistille + uudelleenkäynnistys |

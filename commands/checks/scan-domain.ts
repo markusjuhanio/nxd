@@ -29,6 +29,8 @@ export const main = async (
   row('reason', result.evaluation.reason);
   row('outcome', result.output.outcome);
   row('confidence', result.output.confidence);
+  row('acus', result.acusConsumed === null ? '-' : String(result.acusConsumed));
+  row('cost', result.onDemandUsage === null ? '-' : `$${result.onDemandUsage}`);
   row('brand', result.evaluation.brandKey ?? '-');
   row('evidence', result.evidenceText || '-');
   row('json', result.jsonPath);

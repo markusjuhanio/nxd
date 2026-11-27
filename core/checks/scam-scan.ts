@@ -1,7 +1,8 @@
 // core/checks/scam-scan.ts — manual one-domain scam scan through the
-// Devin API. The command creates a disposable Fast cloud session, polls
-// its structured output, applies fixed local rules, and writes review
-// artifacts under ctx.scanDir. Nothing here changes DNS or the blocklist.
+// Devin API. The command creates a disposable Lite cloud session with a
+// 3 ACU cap, polls its structured output, applies fixed local rules, and
+// writes review artifacts under ctx.scanDir. Nothing here changes DNS or
+// the blocklist.
 import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -55,10 +56,12 @@ export interface ScanEvaluation {
 }
 
 export interface ScanDomainResult {
+  acusConsumed: null | number;
   domain: string;
   evaluation: ScanEvaluation;
   evidenceText: string;
   jsonPath: string;
+  onDemandUsage: null | number;
   output: ScanOutput;
   reviewPath: string;
   sessionId: string;
@@ -66,6 +69,8 @@ export interface ScanDomainResult {
 }
 
 interface DevinSession {
+  acus_consumed: null | number;
+  on_demand_usage: null | number;
   session_id: string;
   status: string;
   status_detail: string;
@@ -122,6 +127,7 @@ export const SCAM_BRANDS: readonly ScanBrand[] = [
 
 const API_BASE = 'https://api.devin.ai/v3/organizations';
 const API_TIMEOUT_MS = 30_000;
+const MAX_ACU_LIMIT = 3;
 const MAX_POLLS = 90; // 90 × 10 s = the 15 minute scan wait
 const POLL_MS = 10_000;
 const SESSION_ID_RE = /^devin-[A-Za-z0-9_-]{1,80}$/;
@@ -268,7 +274,19 @@ const parseSession = (value: unknown): DevinSession => {
   if (typeof rec.status !== 'string' || !/^[a-z_]+$/.test(rec.status)) {
     bad('status');
   }
+  const usageNumber = (field: string): null | number => {
+    const value = rec[field];
+    if (value === undefined || value === null) {
+      return null;
+    }
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      bad(field);
+    }
+    return value as number;
+  };
   return {
+    acus_consumed: usageNumber('acus_consumed'),
+    on_demand_usage: usageNumber('on_demand_usage'),
     session_id: rec.session_id as string,
     status: rec.status as string,
     status_detail:
@@ -347,16 +365,21 @@ const apiUrls = (
   };
 };
 
+type PollScanResult =
+  | { failure: null; output: ScanOutput; session: DevinSession }
+  | { failure: string; output: null; session: DevinSession };
+
 // A completed poll returns the validated output and final session metadata.
 // Incomplete structured output is ignored while the session is nonterminal;
-// a terminal session without it, malformed output, or 90 polls is a failure.
+// a terminal session without it or 90 polls is a scan failure, and the
+// caller still gets the last session for evidence.
 const pollScan = async (
   ctx: ServerContext,
   fetchFn: DevinFetch,
   org: string,
   token: string,
   created: DevinSession,
-): Promise<{ output: ScanOutput; session: DevinSession }> => {
+): Promise<PollScanResult> => {
   const sleep =
     ctx.sleep ??
     ((ms: number) =>
@@ -364,30 +387,37 @@ const pollScan = async (
         setTimeout(resolve, ms);
       }));
   const urls = apiUrls(org, created.session_id);
+  let lastSession: DevinSession | null = null;
   for (let attempt = 0; attempt < MAX_POLLS; attempt++) {
     await sleep(POLL_MS);
     const session = parseSession(
       await apiJson(fetchFn, 'GET', token, urls.session as string),
     );
+    lastSession = session;
     if (
       session.structured_output !== null &&
       session.structured_output !== undefined
     ) {
       const output = parseScanOutput(session.structured_output);
       if (output.scan_complete) {
-        return { output, session };
+        return { failure: null, output, session };
       }
     }
     if (TERMINAL_STATUSES.has(session.status)) {
       const detail =
         session.status_detail === '' ? '' : ` ${session.status_detail}`;
-      throw new NxdError(
-        'failed',
-        `devin scan ended without complete output: ${session.status}${detail}`,
-      );
+      return {
+        failure: `devin scan ended without complete output: ${session.status}${detail}`,
+        output: null,
+        session,
+      };
     }
   }
-  throw new NxdError('failed', 'devin scan timed out');
+  return {
+    failure: 'devin scan timed out',
+    output: null,
+    session: lastSession ?? created,
+  };
 };
 
 const sameOrBelow = (domain: string, parent: string): boolean =>
@@ -507,7 +537,8 @@ export const scanDomain = async (
 
   const fetchFn = ctx.devinFetch ?? fetch;
   const createBody = {
-    devin_mode: 'fast',
+    devin_mode: 'lite',
+    max_acu_limit: MAX_ACU_LIMIT,
     memory_enabled: false,
     prompt: scanPrompt(domain),
     resumable: false,
@@ -517,17 +548,46 @@ export const scanDomain = async (
   const created = parseSession(
     await apiJson(fetchFn, 'POST', token, apiUrls(org).sessions, createBody),
   );
-  const { output, session } = await pollScan(ctx, fetchFn, org, token, created);
+  const poll = await pollScan(ctx, fetchFn, org, token, created);
   const nowMs = ctx.nowMs ?? Date.now();
-  const evaluation = evaluateScanOutput(domain, output, nowMs);
-  const evidenceText = scanText(output.evidence_summary);
+  const session = poll.session;
 
   mkdirSync(ctx.scanDir, { recursive: true });
   chmodSync(ctx.scanDir, 0o700);
   const jsonPath = join(ctx.scanDir, `${session.session_id}.json`);
   const reviewPath = join(ctx.scanDir, `${session.session_id}.review.txt`);
+
+  if (poll.failure !== null) {
+    const artifact = {
+      acus_consumed: session.acus_consumed,
+      error: poll.failure,
+      input_domain: domain,
+      on_demand_usage: session.on_demand_usage,
+      scanned_at: new Date(nowMs).toISOString(),
+      session_id: session.session_id,
+      session_url: session.url,
+      status: session.status,
+      status_detail: session.status_detail,
+      structured_output: null,
+    };
+    atomicWrite(jsonPath, `${JSON.stringify(artifact, null, 2)}\n`, 0o600);
+    const acus =
+      session.acus_consumed === null ? '-' : String(session.acus_consumed);
+    const cost =
+      session.on_demand_usage === null ? '-' : `$${session.on_demand_usage}`;
+    throw new NxdError(
+      'failed',
+      `${poll.failure}; acus: ${acus}; cost: ${cost}; evidence: ${jsonPath}`,
+    );
+  }
+
+  const output = poll.output;
+  const evaluation = evaluateScanOutput(domain, output, nowMs);
+  const evidenceText = scanText(output.evidence_summary);
   const artifact = {
+    acus_consumed: session.acus_consumed,
     input_domain: domain,
+    on_demand_usage: session.on_demand_usage,
     scanned_at: new Date(nowMs).toISOString(),
     session_id: session.session_id,
     session_url: session.url,
@@ -544,6 +604,8 @@ export const scanDomain = async (
     `reason: ${evaluation.reason}`,
     `outcome: ${output.outcome}`,
     `confidence: ${output.confidence}`,
+    `acus: ${session.acus_consumed === null ? '-' : String(session.acus_consumed)}`,
+    `cost: ${session.on_demand_usage === null ? '-' : `$${session.on_demand_usage}`}`,
     `copied brand: ${evaluation.brandKey ?? '-'}`,
     `final domain: ${scanText(output.final_domain) || '-'}`,
     `evidence: ${evidenceText || '-'}`,
@@ -562,10 +624,12 @@ export const scanDomain = async (
   atomicWrite(reviewPath, `${lines.join('\n')}\n`, 0o600);
 
   return {
+    acusConsumed: session.acus_consumed,
     domain,
     evaluation,
     evidenceText,
     jsonPath,
+    onDemandUsage: session.on_demand_usage,
     output,
     reviewPath,
     sessionId: session.session_id,
