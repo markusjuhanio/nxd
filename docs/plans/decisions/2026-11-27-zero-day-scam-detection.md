@@ -1,8 +1,8 @@
 # Decision: automatic zero-day scam detection and validation
 
-Date: 2026-11-27. Report only — nothing was changed in the DNS service.
+Date: 2026-11-27. Report only — nothing was changed in the DNS service. The owner's first-version direction was added later the same day.
 
-**In short:** build nxd's own evidence pipeline. A user report, a newly registered domain or an outside threat feed may start a check, but none of them may block a domain by itself. The system opens the candidate in an isolated browser, collects evidence, compares it with known Finnish brands and login flows, and blocks only when fixed rules and an independent model agree on strong evidence. This meets the funding application's need without letting a competitor block another company by sending reports. Do not use the Devin API as the production inspector. It can help in a research prototype, but it is a general software agent, not a narrow high-volume scanner.
+**In short:** build nxd's own evidence pipeline. A user report, a newly registered domain or an outside threat feed may start a check, but none of them may block a domain by itself. The system opens the candidate in an isolated browser, collects evidence, compares it with known Finnish brands and login flows, and blocks only when fixed rules and an independent model agree on strong evidence. This meets the funding application's need without letting a competitor block another company by sending reports. For the first version, the owner chose Devin API Fast sessions as the isolated cloud scanner. Mini is only the controller. Devin collects evidence but does not decide alone, and it has no git or DNS write access. Publishing is manual at first; the owner remains the final gate before any block. Automatic publishing is decided separately after accuracy, cost and reliability are measured.
 
 Terms used below:
 
@@ -77,7 +77,7 @@ Build a pipeline with four parts:
 3. **Validation.** Fixed rules compare the evidence with a curated Finnish brand pack. A separate vision/language model gives a structured second opinion. Blocking requires both the fixed evidence rules and the model to agree on strong evidence, for example: the page copies a bank or authority, asks for bank credentials or card data, and the domain is not an official domain for that organization. Weak or conflicting evidence becomes `watch` or `rejected`, not a block.
 4. **Publishing and correction.** Validated rows live in a new SQLite threat table with evidence references, status, scope, first seen, last validated and expiry time. Global scam rows enter the threat category. Customer-specific lookalike rows stay customer-scoped and are not threat-logged unless the evidence shows a general scam. The blocklist generator reads active global rows as threat-category entries. Publishing still uses the verified atomic bundle. Entries expire unless revalidated. Every block has an evidence record and an appeal/recheck path.
 
-The normal path is automatic. No human is needed for each block. Humans still maintain the brand pack, audit samples, handle appeals and change the rules; this is configuration and quality control, not per-site validation.
+The final normal path is automatic. No human is needed for each block in that final path. Humans still maintain the brand pack, audit samples, handle appeals and change the rules; this is configuration and quality control, not per-site validation.
 
 - Cost: medium to high. New scanner service, evidence storage, brand pack, model integration, store schema, blocklist input, admin views and tests. The first prototype can be small, but production-quality validation is real work.
 - Risk: scanner compromise, malicious-page cloaking, false positives, false negatives, model cost and model mistakes. These are controlled by isolation, evidence requirements, expiry, revalidation, appeal handling and by blocking only high-confidence cases. They are not removed completely.
@@ -85,7 +85,7 @@ The normal path is automatic. No human is needed for each block. Humans still ma
 
 ## The Devin API answer
 
-Do not use the Devin API as the production site inspector.
+Use Devin API Fast as the first-version cloud scanner. Do not let it make the final block decision alone, and do not give it git or DNS write access.
 
 What is verified:
 
@@ -93,14 +93,14 @@ What is verified:
 - Structured output can be read back from the session (`https://docs.devin.ai/api-reference/v1/structured-output`).
 - Devin sessions have a full desktop/browser environment and can interact with web pages (`https://docs.devin.ai/work-with-devin/computer-use`).
 
-Why it is still the wrong production tool:
+Limits that remain:
 
 - Devin is a general software agent. A scanner needs a narrow, repeatable instrument. A general agent has more freedom than the task needs.
 - One agent session per candidate is likely slow and costly at scale. Actual cost, latency and rate limits were not verified.
 - The session runs in an outside cloud environment. That can be acceptable for a public scam page, but the pipeline must never send customer DNS history or secrets to it.
 - Safety depends on prompt discipline. A fixed scanner with fixed output fields is easier to test, audit and reproduce.
 
-A Devin API prototype is still useful for research: it can help design the evidence schema and test what a browser agent can see on a small set of known scam and legitimate sites. It should not write to the blocklist.
+The first version accepts these limits because the browser then runs outside mini and outside the home network. Devin must return fixed fields. Local nxd code checks those fields, and the owner reviews the resulting file before commit. The long-term production scanner choice stays open until cost, accuracy and reliability have been measured.
 
 ## Recommendation: option 3
 
@@ -108,12 +108,14 @@ Reason: it is the only option that meets both requirements at the same time. Det
 
 Recommended order:
 
-1. **Prototype first, before production code.** Build a small offline scanner prototype and a test set of Finnish scam pages and legitimate pages. Measure wrong blocks and missed scams. Use urlscan.io or a Devin API session only as prototype inputs if they help.
-2. **Define the evidence schema and brand pack.** Start with Finnish banks, authorities, Posti-like delivery scams, Kela, tax authority and large telecom/payment brands. Every official-domain claim needs evidence.
-3. **Build the store and publish path before the public report form.** Add the threat tables, validation states, expiry and blocklist generator input first. Test the publish path with hand-entered candidates.
-4. **Only then connect automatic intake.** Add the API report endpoint after API v1, and add lookalike/NRD candidate sources after the validator has measured accuracy.
-5. **Run the scanner isolated.** Do not run it on mini or on a production DNS node. Prefer a separate small VPS or sandboxed cloud worker with no secrets and no access to the home network. It sends only structured verdicts and evidence references back.
-6. **Keep the privacy boundary.** Do not mine customer DNS queries. User reports are voluntary input. Customer-specific lookalike monitoring uses the customer's own domain because the customer asked for it.
+1. **Build the first version small.** Mini is the controller: it queues candidates, calls the Devin API, stores results and writes the output file. No browser runs on mini.
+2. **Use two scan lanes.** Lane 1 is the fast lane for user reports and strong lookalike candidates. Lane 2 is the background lane for filtered new domains and outside feed candidates. Both lanes use the same scanning method; only priority and candidate source differ.
+3. **Define the evidence schema and brand pack.** Start with Finnish banks, authorities, Posti/OmaPosti-like delivery scams, Kela/OmaKela, tax authority and large telecom/payment brands. These imitation pages are the main target. Every official-domain claim needs evidence.
+4. **Publish the first version through a reviewed file.** Add `core/lists/custom/nxd-automatic-threats.txt` as a threat source. It contains only domain entries and short date/source comments. Raw scan output, screenshots and long evidence stay outside the repo. The owner inspects the file, edits it when needed, commits, pushes and deploys.
+5. **Measure before automation.** Measure wrong blocks, missed scams, scan time, scan cost and session reliability on Finnish scam pages and legitimate pages.
+6. **Build the database publish path before automatic publishing.** Add the threat tables, validation states, expiry and blocklist generator input before strong cases can publish without the owner's manual commit.
+7. **Only then connect wider intake.** Add the API report endpoint after API v1, and widen lookalike/NRD candidate sources after the validator has measured accuracy.
+8. **Keep the privacy boundary.** Do not mine customer DNS queries. User reports are voluntary input. Customer-specific lookalike monitoring uses the customer's own domain because the customer asked for it.
 
 What this needs from later roadmap items:
 
@@ -122,20 +124,32 @@ What this needs from later roadmap items:
 - **B2B Phase 2:** the report-site pipeline changes shape from "manual review queue" to "evidence queue". The rule "never auto-block" should mean: a report never auto-blocks. A validated high-confidence detection may auto-block. This wording needs owner approval because the current roadmap text is stricter (`docs/plans/roadmap.md:232,275`).
 - **Legal/privacy work:** report form privacy text, retention times for reporter data and evidence, customer contract text for automated blocking and an appeal process.
 
+## Decided first version (owner, 2026-11-27)
+
+- **Scanner split:** worker 1 is the fast lane for user reports and strong lookalike candidates. Worker 2 is the background lane for filtered new-domain and threat-feed candidates. Worker 2 runs all the time as a watcher, but scans only when its queue has a candidate and the scan budget allows it.
+- **Cloud scanning:** Devin API Fast sessions open the pages in the cloud. Mini does not run the browser.
+- **Session use:** the owner reports that two permanent free cloud sessions are available. The plan is one lane per session. The exact meaning and limits are still unverified.
+- **Write boundary:** Devin only returns scan results. It does not commit, push or change DNS. A local tool writes the result file.
+- **Manual publish gate:** in the first version the owner inspects `nxd-automatic-threats.txt` and manually commits and pushes it. This is the safety gate while accuracy is unknown.
+- **Output content:** the repo file may contain short comments such as date, copied brand and evidence ID. Raw page text, screenshots and possibly sensitive URLs stay outside the repo.
+- **Expected target:** bank-login imitations and OmaPosti/OmaKela-style pages are exactly the target class. The scanner can catch them when a candidate source finds the domain, the page is visible to the scanner and the evidence is strong enough. It will not catch every cloaked or unseen scam.
+- **Automatic triggers:** worker 2 does not wait for user input. Its triggers are machine-readable events: newly registered lookalike domains, new certificates, outside threat-feed entries, customer domain watches and revalidation timers. In the first version a user report scans only the reported address.
+- **Similarity watching:** after a scam is validated, a later version may search for related sites through the copied brand, server, certificate pattern, page copy or similar domain names. This expansion must start only after validation, so one false report cannot waste scan budget. A campaign watch lasts 14 days after the last confirmed hit; a new hit restarts the clock. Brand watching for banks, Posti, Kela, Yle and other often-copied Finnish organizations is permanent.
+
 ## Open questions for the owner
 
-1. **Automatic block after validation:** approve changing the meaning of "never auto-block" to "a report alone never blocks; strong validated evidence may block automatically"? Recommendation: **yes** — otherwise the system still depends on a human and does not meet the funding goal.
-2. **Scanner placement:** run the production scanner on a separate small VPS or sandboxed cloud worker, never on mini or the DNS nodes? Recommendation: **yes**.
-3. **AI use:** may page screenshots, visible page text and technical scan data be sent to a commercial AI/vision model for classification? No customer DNS history would be sent. Recommendation: **yes, after a provider/data-processing check**; the model is a second opinion, never the only evidence.
-4. **phish.fi contact:** should the owner ask the phish.fi maintainer whether cooperation or a validated feed is possible before nxd builds duplicate email-analysis machinery? Recommendation: **yes** — low cost, and it may reduce duplicate work. nxd should still keep its own block decision.
-5. **Block expiry:** start with 7 days for automated entries, extended only by revalidation? Recommendation: **yes** — long enough for fast scams, short enough to limit stale false positives.
+1. **Automatic block after validation:** open for the final system. First-version decision: **manual publish** — the owner inspects and commits. Later question: may strong validated evidence publish without that manual commit? Recommendation: **yes** — otherwise the system still depends on a human and does not meet the funding goal.
+2. **Scanner placement:** first-version decision: **mini is only the controller, Devin cloud sessions run the browser**. Long-term production placement stays open until cost, accuracy and reliability are measured.
+3. **AI use:** decided for the first version: **yes** — Devin API Fast may process public page screenshots, visible page text and technical scan data. No customer DNS history or nxd secrets may be sent. The provider/data-processing check is still needed before customer production use.
+4. **phish.fi contact:** unanswered. Should the owner ask the phish.fi maintainer whether cooperation or a validated feed is possible before nxd builds duplicate email-analysis machinery? Recommendation: **yes** — low cost, and it may reduce duplicate work. nxd should still keep its own block decision.
+5. **Block expiry:** unanswered. Start with 7 days for automated entries, extended only by revalidation? Recommendation: **yes** — long enough for fast scams, short enough to limit stale false positives.
 
 ## Could not be verified
 
 - Detection accuracy, false-positive rate, scan cost and scan volume. These need the prototype and a measured test set.
 - How often scam pages hide content from scanners by location, network, browser type or repeated visits.
 - Whether certificate-transparency and newly registered domain sources give enough useful Finnish lookalike candidates.
-- Devin API cost, latency and practical rate limits for one session per candidate.
+- Devin API cost, latency and practical rate limits for one session per candidate. The owner-reported two permanent free cloud sessions were not verified; exact concurrency, monthly time, API rate limits and terms need an account/API check.
 - Whether urlscan.io's terms and scan visibility fit commercial use in nxd. The API shape was verified; the business terms were not.
 - Whether phish.fi can or will share validated results, and under what license or contract. Its public API and public statistics do not currently provide a blocklist verdict feed.
 - The exact browser sandbox stack. Playwright, a container, a separate VM and urlscan-style remote scanning were not compared in detail.
@@ -158,4 +172,4 @@ What this needs from later roadmap items:
 
 ## Roadmap follow-up
 
-Done when this file was written: roadmap item 6 links this decision. Implementation items should be added to `docs/plans/roadmap.md` only after the owner answers the open questions.
+Done 2026-11-27: roadmap item 6 links this decision and records the first-version direction. Implementation planning can start for the first version. Database publishing, automatic publishing and expiry wait for the remaining owner answers.

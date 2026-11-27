@@ -210,11 +210,11 @@ After item 4e: explain project features (regenerate the feature list), onboard m
 
 ## 6. Deepen malicious site detection — automatic zero-day scam detection
 
-Decision: `docs/plans/decisions/2026-11-27-zero-day-scam-detection.md` (report written 2026-11-27; owner answers pending).
+Decision: `docs/plans/decisions/2026-11-27-zero-day-scam-detection.md` (first-version direction decided 2026-11-27; final automation questions open).
 
 **Model: SWE-2 Flash Max.** — after item 5 (first onboard tour); the decision report settles what it needs from the later items.
 
-For an actual R&D funding application: the development plan must show how the system automatically detects and validates zero-day scam sites (e.g. banking scams) without human effort, and the reporting channel must not let competitors use it to block each other's sites — a report needs validation before it reaches a blocklist. Possibly via the Devin API (agent-driven site inspection) — open question. Extends the report-site pipeline (item 7 notes, B2B Phase 2). First step is a decision report on the detection/validation mechanism.
+For an actual R&D funding application: the development plan must show how the system automatically detects and validates zero-day scam sites (e.g. banking scams) without human effort, and the reporting channel must not let competitors use it to block each other's sites — a report needs validation before it reaches a blocklist. First-version direction decided 2026-11-27: mini is only the controller; Devin API Fast scans in the cloud in two lanes (fast user/lookalike lane, background filtered new-domain/feed lane); Devin returns fixed fields and has no git/DNS writes; the owner inspects and manually commits `nxd-automatic-threats.txt`. Final automatic publishing, expiry, phish.fi cooperation and the long-term scanner choice remain open. Extends the report-site pipeline (item 7 notes, B2B Phase 2).
 
 ## 7. API v1 + Angular frontend
 
