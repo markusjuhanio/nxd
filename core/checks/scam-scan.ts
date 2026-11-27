@@ -130,7 +130,7 @@ const API_TIMEOUT_MS = 30_000;
 const MAX_ACU_LIMIT = 3;
 const MAX_POLLS = 90; // 90 × 10 s = the 15 minute scan wait
 const POLL_MS = 10_000;
-const SESSION_ID_RE = /^devin-[A-Za-z0-9_-]{1,80}$/;
+const SESSION_ID_RE = /^(?:devin-)?[A-Za-z0-9_-]{1,80}$/;
 const TERMINAL_STATUSES = new Set(['error', 'exit', 'suspended']);
 
 const SCAN_OUTPUT_SCHEMA = {
@@ -351,6 +351,9 @@ ${brands}
 Return only the required structured output. Set scan_complete true only when the inspection is finished. Use outcome scam only for positive scam evidence, legitimate only for a clearly legitimate page, unclear when evidence is insufficient, and error when the scan could not run. final_domain is the lowercase bare final domain after redirects, or an empty string if unknown. copied_brand is one known brand key or an empty string. official_domain is the official domain you identified, or an empty string. evidence_summary must be one short plain-text sentence.`;
 };
 
+const devinApiId = (sessionId: string): string =>
+  sessionId.startsWith('devin-') ? sessionId : `devin-${sessionId}`;
+
 const apiUrls = (
   org: string,
   sessionId?: string,
@@ -360,7 +363,7 @@ const apiUrls = (
     session:
       sessionId === undefined
         ? undefined
-        : `${sessions}/${encodeURIComponent(sessionId)}`,
+        : `${sessions}/${encodeURIComponent(devinApiId(sessionId))}`,
     sessions,
   };
 };

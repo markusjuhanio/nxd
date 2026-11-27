@@ -17,8 +17,8 @@ import { makeCtx } from '../../helpers.ts';
 
 const NOW = Date.parse('2026-11-27T12:00:00Z');
 const ORG = 'org-test123';
-const SESSION = 'devin-scan123';
-const SESSION_URL = `https://app.devin.ai/sessions/${SESSION}`;
+const SESSION = '0123456789abcdef0123456789abcdef';
+const SESSION_URL = `https://app.devin.ai/sessions/devin-${SESSION}`;
 const TOKEN = 'cog_test_secret';
 
 type FetchInit = NonNullable<Parameters<DevinFetch>[1]>;
@@ -358,7 +358,7 @@ void test('scanDomain creates a lite capped disposable session and writes root-o
   const get = calls[1];
   assert.equal(
     get.url,
-    `https://api.devin.ai/v3/organizations/${ORG}/sessions/${SESSION}`,
+    `https://api.devin.ai/v3/organizations/${ORG}/sessions/devin-${SESSION}`,
   );
   assert.equal(get.init.method, 'GET');
   assert.equal(get.init.body, undefined);
