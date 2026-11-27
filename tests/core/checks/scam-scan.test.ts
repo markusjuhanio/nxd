@@ -388,15 +388,26 @@ void test('scanDomain creates a lite capped disposable session and writes root-o
   const artifact = JSON.parse(jsonText) as Record<string, unknown>;
   assert.equal(artifact.acus_consumed, 1.5);
   assert.equal(artifact.on_demand_usage, 0.12);
-  assert.ok(reviewText.includes('acus: 1.5'));
-  assert.ok(reviewText.includes('cost: $0.12'));
-  assert.ok(
-    reviewText.includes(
-      'summary: strong scam signs found; review the proposed block line',
-    ),
+  assert.equal(
+    reviewText,
+    'scan-domain review\n\n' +
+      'input: posti-example.com\n' +
+      'final domain: posti-example.com\n\n' +
+      'outcome: scam\n' +
+      'confidence: high\n' +
+      'copied brand: posti\n' +
+      'evidence: fake posti login asks for bank credentials\n\n' +
+      'verdict: candidate\n' +
+      'reason: strong scam evidence\n\n' +
+      'copy these lines into core/lists/custom/nxd-scamwatch.txt only after review:\n' +
+      `! ${localYmd(NOW)} scan-domain posti\n` +
+      '||posti-example.com^\n\n' +
+      'nothing was blocked by scan-domain\n\n' +
+      'acus: 1.5\n' +
+      'cost: $0.12\n' +
+      `session: ${SESSION_URL}\n\n` +
+      'summary: strong scam signs found; review the proposed block line\n',
   );
-  assert.ok(reviewText.includes('! ' + localYmd(NOW) + ' scan-domain posti'));
-  assert.ok(reviewText.includes('||posti-example.com^'));
   assert.equal(statSync(ctx.scanDir).mode & 0o777, 0o700);
   assert.equal(statSync(result.jsonPath).mode & 0o777, 0o600);
   assert.equal(statSync(result.reviewPath).mode & 0o777, 0o600);

@@ -17,6 +17,25 @@ const LIST_LIMIT = 20;
 const usageText = (value: null | number, prefix = ''): string =>
   value === null ? '-' : `${prefix}${value}`;
 
+const splitReviewSummary = (text: string) => {
+  const lines = text.split('\n');
+  let index = lines.length - 1;
+  while (index >= 0 && lines[index] === '') {
+    index--;
+  }
+  if (index < 0 || !lines[index].startsWith('summary:')) {
+    return { body: text, summary: null };
+  }
+  const bodyLines = lines.slice(0, index);
+  while (bodyLines.length > 0 && bodyLines[bodyLines.length - 1] === '') {
+    bodyLines.pop();
+  }
+  return {
+    body: `${bodyLines.join('\n')}\n`,
+    summary: `${lines[index]}\n`,
+  };
+};
+
 export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   if (
     args.length > 1 ||
@@ -47,11 +66,11 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   const detail = readScanReport(ctx, args[0]);
   const report = detail.report;
   if (detail.reviewText !== null) {
-    io.out.write(detail.reviewText);
-    if (!detail.reviewText.includes('\nsummary:')) {
-      io.out.write(`summary: ${report.summary}\n`);
-    }
-    io.out.write(`json: ${report.jsonPath}\n`);
+    const split = splitReviewSummary(detail.reviewText);
+    const body = split.body.endsWith('\n') ? split.body : `${split.body}\n`;
+    io.out.write(body);
+    io.out.write(`json: ${report.jsonPath}\n\n`);
+    io.out.write(split.summary ?? `summary: ${report.summary}\n`);
     return 0;
   }
 

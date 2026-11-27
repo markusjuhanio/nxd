@@ -764,17 +764,17 @@ export const scanDomain = async (
 
   const lines = [
     'scan-domain review',
+    '',
     `input: ${domain}`,
-    `verdict: ${evaluation.verdict}`,
-    `reason: ${evaluation.reason}`,
+    `final domain: ${scanText(output.final_domain) || '-'}`,
+    '',
     `outcome: ${output.outcome}`,
     `confidence: ${output.confidence}`,
-    `acus: ${session.acus_consumed === null ? '-' : String(session.acus_consumed)}`,
-    `cost: ${session.on_demand_usage === null ? '-' : `$${session.on_demand_usage}`}`,
     `copied brand: ${evaluation.brandKey ?? '-'}`,
-    `final domain: ${scanText(output.final_domain) || '-'}`,
     `evidence: ${evidenceText || '-'}`,
-    `session: ${session.url}`,
+    '',
+    `verdict: ${evaluation.verdict}`,
+    `reason: ${evaluation.reason}`,
     '',
   ];
   if (evaluation.proposedLines.length > 0) {
@@ -788,6 +788,11 @@ export const scanDomain = async (
   lines.push(
     '',
     'nothing was blocked by scan-domain',
+    '',
+    `acus: ${session.acus_consumed === null ? '-' : String(session.acus_consumed)}`,
+    `cost: ${session.on_demand_usage === null ? '-' : `$${session.on_demand_usage}`}`,
+    `session: ${session.url}`,
+    '',
     `summary: ${scanReviewSummary(evaluation.verdict, output.outcome)}`,
   );
   atomicWrite(reviewPath, `${lines.join('\n')}\n`, 0o600);

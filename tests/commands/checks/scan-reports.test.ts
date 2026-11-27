@@ -56,8 +56,11 @@ const artifact = (
     2,
   )}\n`;
 
-const review = (domain: string, id: string): string =>
+const legacyReview = (domain: string, id: string): string =>
   `scan-domain review\ninput: ${domain}\nverdict: rejected\nreason: reported legitimate\noutcome: legitimate\nconfidence: high\nacus: 0\ncost: -\ncopied brand: -\nfinal domain: ${domain}\nevidence: legitimate page\nsession: https://app.devin.ai/sessions/${id}\n\nno block entry proposed\n\nnothing was blocked by scan-domain\n`;
+
+const currentReview = (domain: string, id: string): string =>
+  `scan-domain review\n\ninput: ${domain}\nfinal domain: ${domain}\n\noutcome: legitimate\nconfidence: high\ncopied brand: -\nevidence: legitimate page\n\nverdict: rejected\nreason: reported legitimate\n\nno block entry proposed\n\nnothing was blocked by scan-domain\n\nacus: 0\ncost: -\nsession: https://app.devin.ai/sessions/${id}\n\nsummary: no scam signs found; no block proposed\n`;
 
 const writeReport = (
   ctx: { scanDir: string },
@@ -65,7 +68,7 @@ const writeReport = (
   domain: string,
   scannedAt: string,
   over: Record<string, unknown> = {},
-  reviewText: null | string = review(domain, id),
+  reviewText: null | string = legacyReview(domain, id),
 ): void => {
   mkdirSync(ctx.scanDir, { recursive: true });
   writeFileSync(
@@ -112,7 +115,7 @@ void test('scan-reports lists newest first and latest prints the review', async 
   assert.equal(await runMain(main, ctx, ['latest'], latest.io), 0);
   assert.equal(
     stdoutText(latest.out),
-    `${review('example.org', ID_NEW)}summary: no scam signs found; no block proposed\njson: ${join(ctx.scanDir, `${ID_NEW}.json`)}\n`,
+    `${legacyReview('example.org', ID_NEW)}json: ${join(ctx.scanDir, `${ID_NEW}.json`)}\n\nsummary: no scam signs found; no block proposed\n`,
   );
 
   const detail = makeIo();
@@ -121,11 +124,16 @@ void test('scan-reports lists newest first and latest prints the review', async 
 
   writeFileSync(
     join(ctx.scanDir, `${ID_NEW}.review.txt`),
-    `${review('example.org', ID_NEW)}summary: no scam signs found; no block proposed\n`,
+    currentReview('example.org', ID_NEW),
   );
   const current = makeIo();
   assert.equal(await runMain(main, ctx, ['latest'], current.io), 0);
-  assert.equal(stdoutText(current.out).match(/^summary:/gm)?.length, 1);
+  const currentText = stdoutText(current.out);
+  assert.equal(currentText.match(/^summary:/gm)?.length, 1);
+  assert.ok(currentText.indexOf('json:') < currentText.indexOf('summary:'));
+  assert.ok(
+    currentText.endsWith('summary: no scam signs found; no block proposed\n'),
+  );
 });
 
 void test('scan-reports not-found and ambiguous id errors', async () => {
