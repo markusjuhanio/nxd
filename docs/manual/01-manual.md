@@ -207,6 +207,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `live [sekuntia]` | reaaliaikainen liikenne ja tietoturvatapahtumat (oletus 30 s, vähintään 5 s) |
 | `check-ports` | pudotetut yhteydet |
 | `scan-domain <domain>` | skannaa yhden epäillyn huijausdomainin Devin-pilviselaimella ja kirjoittaa vain todisteet sekä ehdotuksen `/var/lib/nxd-scan/` alle — ei estä mitään automaattisesti |
+| `scan-reports [id\|latest]` | listaa skannit tai näyttää yhden raportin — lukee vain `/var/lib/nxd-scan/`-kansion tiedostoja eikä muuta mitään |
 | `reset-logs` | nollaa `check`-komennon laskurit |
 
 ## 4. Vikatilanteet

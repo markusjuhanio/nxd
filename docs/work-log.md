@@ -1,3 +1,43 @@
+## [2026-11-27 21:59] [nxd] [main] scan report inspection command
+
+**Objective & Rationale**: add a read-only way to inspect scan evidence under `/var/lib/nxd-scan/` without reading root-only files by hand.
+
+**Implementation Plan Summary**:
+- Plan `.agents/plans/scan-reports.md`; Medium mode, complexity 3/10, `check-plan.sh` passes, owner-approved.
+
+**Walkthrough Summary**:
+- Implemented artifact reading in `core/checks/scam-scan.ts` next to the artifact writer, plus the read-only `scan-reports` command.
+- `scan-reports` lists the newest 20 scans; `latest`, a full id or a unique id prefix prints one completed review or a failed scan's saved error and cost data.
+- Registered the command and updated command tests, KIs and Finnish owner docs.
+- Review round 1 found an unvalidated selector and a stale checks-command count; both were fixed, and round 2 found no issues.
+
+**Evidence**:
+- Verified: owner approved `.agents/plans/scan-reports.md` — owner confirmation this session.
+- Verified: `fnm exec --using=.node-version -- npm run check` passed: typecheck, ESLint, Prettier and 681/681 tests — command output this session (the unrelated scratch file `.agents/public-page-preview-build.ts` was temporarily moved aside only for ESLint and restored).
+- Verified: after the review fixes, targeted typecheck, ESLint, Prettier, scan-reports tests (5/5) and executable-bit tests (2/2) passed — command output this session.
+- Verified: change review round 2 reports no findings — `.agents/reports/verification-findings.md` read this session.
+- Unverified: real output on mini against the existing scan artifacts — owner runs the two planned steps after deploy.
+
+**Execution Rules**: read-only command; no DNS, repo, scan-file or deploy-behavior changes beyond installing the new command.
+
+**Current Status / TODOs**:
+- [x] Implement `scan-reports` and tests/docs
+- [x] Run local checks
+- [x] Run independent change review
+- [ ] Run owner verification after deploy
+
+**Blockers**: None
+
+**Files Modified**: `commands/checks/scan-reports.ts`, `core/checks/scam-scan.ts`, `core/system/command-list.ts`, `server/links`, `tests/commands/checks/scan-reports.test.ts`, `tests/core/system/command-list.test.ts`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/05-monitoring-and-cli.md`, `docs/ki/server/06-conventions.md`, `docs/manual/01-manual.md`, `docs/manual/02-reference.md`, `docs/work-log.md`
+**Plan**: `.agents/plans/scan-reports.md` — approved, implemented
+**Git Context**: None
+**Cycle**: Started 2026-11-27 21:30; Finished -; Plan rounds -; Change rounds 2; Owner steps 0/2
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-27 21:15] [nxd] [main] manual scam-domain scan implementation
 
 **Objective & Rationale**: implement the first approved slice of roadmap item 6: scan one suspected scam domain manually, keep evidence reviewable, and block nothing automatically.

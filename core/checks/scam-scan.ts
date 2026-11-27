@@ -3,7 +3,7 @@
 // 3 ACU cap, polls its structured output, applies fixed local rules, and
 // writes review artifacts under ctx.scanDir. Nothing here changes DNS or
 // the blocklist.
-import { chmodSync, mkdirSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
@@ -507,6 +507,143 @@ export const evaluateScanOutput = (
     reason: 'strong scam evidence',
     verdict: 'candidate',
   };
+};
+
+const invalidReport = (name: string, field: string): never => {
+  throw new NxdError('invalid', `scan report invalid: ${name}: ${field}`);
+};
+
+const parseReportArtifact = (name: string, text: string, scanDir: string) => {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    invalidReport(name, 'json');
+  }
+  const obj = asRecord(value);
+  if (obj === null) {
+    invalidReport(name, 'object');
+  }
+  const rec = obj as Record<string, unknown>;
+  const str = (field: string): string => {
+    const fieldValue = rec[field];
+    if (typeof fieldValue !== 'string') {
+      invalidReport(name, field);
+    }
+    return fieldValue as string;
+  };
+  const domain = str('input_domain');
+  if (!validDomain(domain)) {
+    invalidReport(name, 'input_domain');
+  }
+  const scannedAtMs = Date.parse(str('scanned_at'));
+  if (!Number.isFinite(scannedAtMs)) {
+    invalidReport(name, 'scanned_at');
+  }
+  let session: DevinSession;
+  try {
+    session = parseSession({ ...rec, url: rec.session_url });
+  } catch {
+    throw new NxdError('invalid', `scan report invalid: ${name}: session`);
+  }
+  if (`${session.session_id}.json` !== name) {
+    invalidReport(name, 'session_id');
+  }
+  const base = {
+    acusConsumed: session.acus_consumed,
+    domain,
+    id: session.session_id,
+    jsonPath: join(scanDir, name),
+    onDemandUsage: session.on_demand_usage,
+    reviewPath: join(scanDir, `${session.session_id}.review.txt`),
+    scannedAtMs,
+    status:
+      session.status_detail === ''
+        ? session.status
+        : `${session.status} ${session.status_detail}`,
+  };
+  if (rec.structured_output === null) {
+    const error = scanText(str('error'));
+    if (error === '') {
+      invalidReport(name, 'error');
+    }
+    return { ...base, error, outcome: 'error', verdict: 'failed' };
+  }
+  let output: ScanOutput;
+  try {
+    output = parseScanOutput(rec.structured_output);
+  } catch {
+    throw new NxdError(
+      'invalid',
+      `scan report invalid: ${name}: structured_output`,
+    );
+  }
+  if (!output.scan_complete) {
+    invalidReport(name, 'structured_output.scan_complete');
+  }
+  const evaluation = evaluateScanOutput(domain, output, scannedAtMs);
+  return {
+    ...base,
+    error: null,
+    outcome: output.outcome,
+    verdict: evaluation.verdict,
+  };
+};
+
+export const listScanReports = (ctx: ServerContext) => {
+  let names: string[];
+  try {
+    names = readdirSync(ctx.scanDir);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+      return [];
+    }
+    throw err;
+  }
+  const reports = names
+    .filter(
+      (name) => name.endsWith('.json') && SESSION_ID_RE.test(name.slice(0, -5)),
+    )
+    .map((name) => {
+      const text = readIfExists(join(ctx.scanDir, name));
+      if (text === null) {
+        throw new NxdError('invalid', `scan report invalid: ${name}: json`);
+      }
+      return parseReportArtifact(name, text, ctx.scanDir);
+    });
+  reports.sort(
+    (a, b) => b.scannedAtMs - a.scannedAtMs || b.id.localeCompare(a.id),
+  );
+  return reports;
+};
+
+export const validScanReportSelector = (selector: string): boolean =>
+  selector === 'latest' || SESSION_ID_RE.test(selector);
+
+export const readScanReport = (ctx: ServerContext, selector: string) => {
+  const reports = listScanReports(ctx);
+  if (selector === 'latest' && reports.length === 0) {
+    throw new NxdError('not-found', 'no scan reports');
+  }
+  const matches =
+    selector === 'latest'
+      ? reports.slice(0, 1)
+      : reports.filter((report) => report.id.startsWith(selector));
+  if (matches.length === 0) {
+    throw new NxdError('not-found', `scan report not found: ${selector}`);
+  }
+  if (matches.length > 1) {
+    throw new NxdError('invalid', `scan report id is ambiguous: ${selector}`);
+  }
+  const report = matches[0];
+  if (report.error !== null) {
+    return { report, reviewText: null };
+  }
+  const reviewText = readIfExists(report.reviewPath);
+  if (reviewText === null) {
+    throw new NxdError('failed', `scan review missing: ${report.id}`);
+  }
+  return { report, reviewText };
 };
 
 // Scan one bare domain and write the two review artifacts. The Devin token

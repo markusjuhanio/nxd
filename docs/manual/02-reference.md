@@ -636,6 +636,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `debug-user <user> [min\|off]`, `debug-log <user>` | käyttäjän kyselyt muistiin rajatuksi ajaksi (oletus 15, enintään 60 min); näkymä reaaliajassa |
 | `check-ports`, `reset-logs` | palomuurin pudottamat yhteydet ikkunassa; laskurien nollaus |
 | `scan-domain <domain>` | skannaa yhden paljasdomainin Devin Lite -pilviselaimella 3 ACU:n käyttörajalla (`/etc/devin-api.env`), tallentaa todisteet, ACU-kulutuksen ja mahdollisen dollarimääräisen lisämaksun `/var/lib/nxd-scan/`-kansioon; keskeytynyt skannauskin tallentaa todisteet ja näyttää kulut virheessä; ehdotusrivi `||domain^` syntyy vain vahvasta kopiotodisteesta — komento ei estä mitään eikä muuta repoa tai DNS:ää, vaan omistaja kopioi hyväksytyn rivin `nxd-scamwatch.txt`-listaan, commitoi ja deployaa |
+| `scan-reports [id\|latest]` | listaa enintään 20 uusinta skannausta uusimmasta alkaen (aika, domain, arvio, tulos ja lyhyt id); `latest`, koko id tai id:n yksikäsitteinen alku näyttää valmiin skannin raportin tai epäonnistuneen skannin virheen sekä ACU- ja kustannustiedot — komento lukee vain `/var/lib/nxd-scan/`-kansion tiedostoja eikä muuta DNS:ää, repoa tai skannitiedostoja |
 | `file-check [accept]` | muuttuneet tiedostot; hyväksy nykytila |
 | `sudo backup` | varmuuskopio USB-levylle; salattu age-avaimella, yöajastettu |
 | `sync-dnsdist-cert` | tarkistaa varmenneparin (jäsentyy + avaimet täsmäävät), kopio dnsdistille + uudelleenkäynnistys |
@@ -659,7 +660,7 @@ Komennot (`/opt/nxd/commands/`):
 | Polku | Sisältö |
 |---|---|
 | `users/` | account-, käyttäjä-, profiili-, rate-limit-, rotate- ja update-skriptit, usage |
-| `checks/` | check, details, check-ports, reset-logs, why, inspect, debug-user, debug-log, scan-domain |
+| `checks/` | check, details, check-ports, reset-logs, why, inspect, debug-user, debug-log, scan-domain, scan-reports |
 | `system/` | varmuuskopio, update-caddy, update-check, sync-dnsdist-cert, ovh-dyn.ts, file-check, live, commands, julkisen sivun skriptit (build-public-page, public-page, public-stats), safesearch-update, lists-update, bundle-build, trim-stats, restore-test, collect-evidence.mts, cdb-fixture |
 
 Asetukset ja data (`/opt/nxd/dns/`):
@@ -713,7 +714,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/run/dnsdist/upstream` | resolverien tilat — `maintenance()` kirjoittaa rivit `unbound=up\|down` ja `dns4eu=up\|down`; `check` lukee ne `Resolver`-riville |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |
 | `/var/lib/nxd-threats/*.log` | uhkaluokan (`threat`) estot (dnsdist kirjoittaa, `trim-stats` siivoaa, 90 vrk) |
-| `/var/lib/nxd-scan/` | `scan-domain`-komennon root-only todisteet (`<session-id>.json`) ja ehdotustiedostot (`<session-id>.review.txt`); ei varmuuskopiossa eikä automaattista siivousta tässä vaiheessa |
+| `/var/lib/nxd-scan/` | `scan-domain`-komennon root-only todisteet (`<session-id>.json`) ja ehdotustiedostot (`<session-id>.review.txt`), joita `scan-reports` lukee; ei varmuuskopiossa eikä automaattista siivousta tässä vaiheessa |
 | `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (vain root, 600 — tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit, SafeSearch-osoitteet ja estolistojen kirjaus; ainoa auktoriteetti, josta `users.cdb`+`config.cdb` rakennetaan jokaisella kirjoituksella) |
 | `/var/lib/nxd/lists/` | `lists-update`:n lataamat estolistat (`<urlin tiiviste>.txt`; uudelleenladattavissa, ei varmuuskopiossa) |
 | `/var/lib/nxd/bundle/` | CDB-paketti: `v<n>/`-kansiot (`blocklist.cdb`, `users.cdb`, `MANIFEST`-tarkistussummat) + `current`-linkki; 3 uusinta versiota säilyy, ei varmuuskopiossa — `sudo bundle-build` tai seuraava tallennus rakentaa uudelleen |

@@ -79,6 +79,8 @@ CHECKS
    reset check counters
  scan-domain <domain>
    scan one domain for scam signs; writes a review proposal only
+ scan-reports [id|latest]
+   list scan reports or show one
 
 SYSTEM
  sudo backup
