@@ -11,6 +11,7 @@ import {
   evaluateScanOutput,
   parseScanOutput,
   scanDomain,
+  scanReviewSummary,
 } from '../../../core/checks/scam-scan.ts';
 import { localYmd } from '../../../core/pure/format.ts';
 import { makeCtx } from '../../helpers.ts';
@@ -139,6 +140,22 @@ void test('evaluateScanOutput candidate, clean, unclear, redirect and official c
   );
   assert.equal(unclear.verdict, 'review');
   assert.equal(unclear.reason, 'scan did not confirm scam');
+  assert.equal(
+    scanReviewSummary(unclear.verdict, 'unclear'),
+    'scan was unsure; manual review needed',
+  );
+
+  const unknownBrand = evaluateScanOutput(
+    'scam-example.com',
+    output({ copied_brand: 'unknown-brand', final_domain: 'scam-example.com' }),
+    NOW,
+  );
+  assert.equal(unknownBrand.verdict, 'review');
+  assert.equal(unknownBrand.reason, 'copied brand is not in the seed table');
+  assert.equal(
+    scanReviewSummary(unknownBrand.verdict, 'scam'),
+    'possible scam signs found; manual review needed',
+  );
 
   const redirect = evaluateScanOutput(
     'posti-example.com',
@@ -373,6 +390,11 @@ void test('scanDomain creates a lite capped disposable session and writes root-o
   assert.equal(artifact.on_demand_usage, 0.12);
   assert.ok(reviewText.includes('acus: 1.5'));
   assert.ok(reviewText.includes('cost: $0.12'));
+  assert.ok(
+    reviewText.includes(
+      'summary: strong scam signs found; review the proposed block line',
+    ),
+  );
   assert.ok(reviewText.includes('! ' + localYmd(NOW) + ' scan-domain posti'));
   assert.ok(reviewText.includes('||posti-example.com^'));
   assert.equal(statSync(ctx.scanDir).mode & 0o777, 0o700);

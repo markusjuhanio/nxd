@@ -48,6 +48,9 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   const report = detail.report;
   if (detail.reviewText !== null) {
     io.out.write(detail.reviewText);
+    if (!detail.reviewText.includes('\nsummary:')) {
+      io.out.write(`summary: ${report.summary}\n`);
+    }
     io.out.write(`json: ${report.jsonPath}\n`);
     return 0;
   }
@@ -62,6 +65,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   row('status', report.status);
   row('acus', usageText(report.acusConsumed));
   row('cost', usageText(report.onDemandUsage, '$'));
+  row('summary', report.summary);
   row('json', report.jsonPath);
   return 0;
 };

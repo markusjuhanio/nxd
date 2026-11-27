@@ -509,6 +509,24 @@ export const evaluateScanOutput = (
   };
 };
 
+export const scanReviewSummary = (
+  verdict: ScanEvaluation['verdict'],
+  outcome: ScanOutput['outcome'],
+): string => {
+  if (verdict === 'candidate') {
+    return 'strong scam signs found; review the proposed block line';
+  }
+  if (verdict === 'review') {
+    return outcome === 'scam'
+      ? 'possible scam signs found; manual review needed'
+      : 'scan was unsure; manual review needed';
+  }
+  if (outcome === 'legitimate') {
+    return 'no scam signs found; no block proposed';
+  }
+  return 'scan did not confirm a scam; no block proposed';
+};
+
 const invalidReport = (name: string, field: string): never => {
   throw new NxdError('invalid', `scan report invalid: ${name}: ${field}`);
 };
@@ -567,7 +585,13 @@ const parseReportArtifact = (name: string, text: string, scanDir: string) => {
     if (error === '') {
       invalidReport(name, 'error');
     }
-    return { ...base, error, outcome: 'error', verdict: 'failed' };
+    return {
+      ...base,
+      error,
+      outcome: 'error',
+      summary: 'scan failed; nothing was blocked',
+      verdict: 'failed',
+    };
   }
   let output: ScanOutput;
   try {
@@ -586,6 +610,7 @@ const parseReportArtifact = (name: string, text: string, scanDir: string) => {
     ...base,
     error: null,
     outcome: output.outcome,
+    summary: scanReviewSummary(evaluation.verdict, output.outcome),
     verdict: evaluation.verdict,
   };
 };
@@ -760,7 +785,11 @@ export const scanDomain = async (
   } else {
     lines.push('no block entry proposed');
   }
-  lines.push('', 'nothing was blocked by scan-domain');
+  lines.push(
+    '',
+    'nothing was blocked by scan-domain',
+    `summary: ${scanReviewSummary(evaluation.verdict, output.outcome)}`,
+  );
   atomicWrite(reviewPath, `${lines.join('\n')}\n`, 0o600);
 
   return {

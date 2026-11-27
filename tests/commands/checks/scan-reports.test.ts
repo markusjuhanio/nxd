@@ -112,12 +112,20 @@ void test('scan-reports lists newest first and latest prints the review', async 
   assert.equal(await runMain(main, ctx, ['latest'], latest.io), 0);
   assert.equal(
     stdoutText(latest.out),
-    `${review('example.org', ID_NEW)}json: ${join(ctx.scanDir, `${ID_NEW}.json`)}\n`,
+    `${review('example.org', ID_NEW)}summary: no scam signs found; no block proposed\njson: ${join(ctx.scanDir, `${ID_NEW}.json`)}\n`,
   );
 
   const detail = makeIo();
   assert.equal(await runMain(main, ctx, [ID_OLD.slice(0, 8)], detail.io), 0);
   assert.ok(stdoutText(detail.out).includes('input: example.com\n'));
+
+  writeFileSync(
+    join(ctx.scanDir, `${ID_NEW}.review.txt`),
+    `${review('example.org', ID_NEW)}summary: no scam signs found; no block proposed\n`,
+  );
+  const current = makeIo();
+  assert.equal(await runMain(main, ctx, ['latest'], current.io), 0);
+  assert.equal(stdoutText(current.out).match(/^summary:/gm)?.length, 1);
 });
 
 void test('scan-reports not-found and ambiguous id errors', async () => {
@@ -164,6 +172,7 @@ void test('scan-reports prints failed scan details without control characters or
       '  status     · suspended inactivity\n' +
       '  acus       · 1.5\n' +
       '  cost       · $0.12\n' +
+      '  summary    · scan failed; nothing was blocked\n' +
       `  json       · ${join(ctx.scanDir, `${ID_OLD}.json`)}\n`,
   );
 });
