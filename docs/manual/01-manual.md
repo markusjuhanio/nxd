@@ -206,6 +206,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `debug-log <käyttäjä>` | näyttää debug-lokin reaaliajassa |
 | `live [sekuntia]` | reaaliaikainen liikenne ja tietoturvatapahtumat (oletus 30 s, vähintään 5 s) |
 | `check-ports` | pudotetut yhteydet |
+| `scan-domain <domain>` | skannaa yhden epäillyn huijausdomainin Devin-pilviselaimella ja kirjoittaa vain todisteet sekä ehdotuksen `/var/lib/nxd-scan/` alle — ei estä mitään automaattisesti |
 | `reset-logs` | nollaa `check`-komennon laskurit |
 
 ## 4. Vikatilanteet
@@ -310,6 +311,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 - Data (käyttäjäprofiilien uuid-tilat): `/opt/nxd/dns/data/`
 - Tietokanta (tilit, käyttäjät, profiilit, rajat, debug-ajat, omat domainit, estolistat, SafeSearch-osoitteet): `/var/lib/nxd/data.sqlite`
 - Ladatut estolistat: `/var/lib/nxd/lists/`
+- Huijausskannausten todisteet ja ehdotukset: `/var/lib/nxd-scan/` (vain root, ei varmuuskopiossa eikä automaattista siivousta tässä vaiheessa)
 - Deployn tila (viimeisin commit, edelliset tiedostot, kesken jääneet jälkitoimet `pending`): `/var/lib/nxd-deploy/`
 - Ylläpitäjän loki: `/var/lib/admin-audit/`
 - Tilastot: `/var/lib/nxd-stats/`, uhkaestot `/var/lib/nxd-threats/`
@@ -317,6 +319,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 - Caddy: `/etc/caddy/`, `/var/lib/caddy/`
 - dnsdist: `/etc/dnsdist/`, `/run/dnsdist/`
 - unbound: `/etc/unbound/`
+- Devin API -tunnus `scan-domain`-komentoa varten: `/etc/devin-api.env` (root 600, ei repossa eikä varmuuskopiossa)
 
 ### Lokit
 

@@ -22,10 +22,11 @@ export const LIST_CATEGORIES: readonly ListCategory[] = [
   'threat',
 ];
 
-// url → category. The 15 lists of the owner's adlist dump
+// url → category. The owner's 15 adlist-dump urls
 // (2026-11-20, all enabled=1; DNSBunker CTI restored
-// 2026-11-25): oisd/popupads/pro/nxd-ads → ads;
-// tif/fake/DNSBunker CTI/nxd-threat → threat; dyndns → dyndns;
+// 2026-11-25) plus nxd-scamwatch (added 2026-11-27):
+// oisd/popupads/pro/nxd-ads → ads;
+// tif/fake/DNSBunker CTI/nxd-threat/nxd-scamwatch → threat; dyndns → dyndns;
 // nsfw/nxd-kids → adult; gambling → gambling; nosafesearch →
 // nosafesearch; doh-vpn-proxy-bypass → bypass; anti.piracy → piracy.
 export const LIST_SOURCES: ReadonlyMap<string, ListCategory> = new Map<
@@ -79,6 +80,7 @@ export const LIST_SOURCES: ReadonlyMap<string, ListCategory> = new Map<
   ],
   ['file:///opt/nxd/dns/lists/nxd-ads.txt', 'ads'],
   ['file:///opt/nxd/dns/lists/nxd-kids.txt', 'adult'],
+  ['file:///opt/nxd/dns/lists/nxd-scamwatch.txt', 'threat'],
   ['file:///opt/nxd/dns/lists/nxd-threat.txt', 'threat'],
 ]);
 

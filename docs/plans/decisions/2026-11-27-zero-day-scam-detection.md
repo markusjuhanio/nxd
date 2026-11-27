@@ -111,7 +111,7 @@ Recommended order:
 1. **Build the first version small.** Mini is the controller: it queues candidates, calls the Devin API, stores results and writes the output file. No browser runs on mini.
 2. **Use two scan lanes.** Lane 1 is the fast lane for user reports and strong lookalike candidates. Lane 2 is the background lane for filtered new domains and outside feed candidates. Both lanes use the same scanning method; only priority and candidate source differ.
 3. **Define the evidence schema and brand pack.** Start with Finnish banks, authorities, Posti/OmaPosti-like delivery scams, Kela/OmaKela, tax authority and large telecom/payment brands. These imitation pages are the main target. Every official-domain claim needs evidence.
-4. **Publish the first version through a reviewed file.** Add `core/lists/custom/nxd-automatic-threats.txt` as a threat source. It contains only domain entries and short date/source comments. Raw scan output, screenshots and long evidence stay outside the repo. The owner inspects the file, edits it when needed, commits, pushes and deploys.
+4. **Publish the first version through a reviewed file.** Add `core/lists/custom/nxd-scamwatch.txt` as a threat source (renamed during the manual-scan implementation from the earlier `nxd-automatic-threats.txt` working name). It contains only owner-approved domain entries and short date/source comments. Raw scan output, screenshots and long evidence stay outside the repo. The owner inspects the file, edits it when needed, commits, pushes and deploys.
 5. **Measure before automation.** Measure wrong blocks, missed scams, scan time, scan cost and session reliability on Finnish scam pages and legitimate pages.
 6. **Build the database publish path before automatic publishing.** Add the threat tables, validation states, expiry and blocklist generator input before strong cases can publish without the owner's manual commit.
 7. **Only then connect wider intake.** Add the API report endpoint after API v1, and widen lookalike/NRD candidate sources after the validator has measured accuracy.
@@ -130,11 +130,15 @@ What this needs from later roadmap items:
 - **Cloud scanning:** Devin API Fast sessions open the pages in the cloud. Mini does not run the browser.
 - **Session use:** the owner reports that two permanent free cloud sessions are available. The plan is one lane per session. The exact meaning and limits are still unverified.
 - **Write boundary:** Devin only returns scan results. It does not commit, push or change DNS. A local tool writes the result file.
-- **Manual publish gate:** in the first version the owner inspects `nxd-automatic-threats.txt` and manually commits and pushes it. This is the safety gate while accuracy is unknown.
+- **Manual publish gate:** in the first version the owner inspects proposed entries and manually commits and pushes `nxd-scamwatch.txt`. This is the safety gate while accuracy is unknown. Implemented first slice (2026-11-27): `scan-domain <domain>` is a manual command on mini; it creates one disposable Devin Fast cloud-browser session, stores root-only evidence and a proposed entry under `/var/lib/nxd-scan/`, and never blocks, commits or changes DNS by itself. The two lane workers and candidate queues are not built yet.
 - **Output content:** the repo file may contain short comments such as date, copied brand and evidence ID. Raw page text, screenshots and possibly sensitive URLs stay outside the repo.
 - **Expected target:** bank-login imitations and OmaPosti/OmaKela-style pages are exactly the target class. The scanner can catch them when a candidate source finds the domain, the page is visible to the scanner and the evidence is strong enough. It will not catch every cloaked or unseen scam.
 - **Automatic triggers:** worker 2 does not wait for user input. Its triggers are machine-readable events: newly registered lookalike domains, new certificates, outside threat-feed entries, customer domain watches and revalidation timers. In the first version a user report scans only the reported address.
 - **Similarity watching:** after a scam is validated, a later version may search for related sites through the copied brand, server, certificate pattern, page copy or similar domain names. This expansion must start only after validation, so one false report cannot waste scan budget. A campaign watch lasts 7 days after the last confirmed hit; a new hit restarts the clock. Brand watching for banks, Posti, Kela, Yle and other often-copied Finnish organizations is permanent.
+
+## Implementation continuation (approved plan, 2026-11-27)
+
+Continuation split recorded 2026-11-27: 6a manual scan (this slice, done first); 6b background discovery and reporting, using certificate transparency, outside threat feeds and the Traficom RSS feed as candidate sources; 6c `scan-reports` plus a larger `core/scamwatch` brand-data module when scan volume justifies them; 6d automatic scan orchestration, database publishing and expiry. Preferred background direction: two Devin cloud sessions split into fast and background lanes, with GitHub Actions filtering kept only as a fallback if Devin limits or cost make that necessary; the real free-session and monthly-use limits must be verified before depending on them, and the final choice is confirmed after real scan volume, cost and accuracy are known. Background automation may report and propose entries but must not commit directly to the blocklist. The reviewed list was renamed from `nxd-automatic-threats.txt` to `nxd-scamwatch.txt`; automatic publishing may not start before the owner answers the remaining decision questions.
 
 ## Open questions for the owner
 
@@ -172,4 +176,4 @@ What this needs from later roadmap items:
 
 ## Roadmap follow-up
 
-Done 2026-11-27: roadmap item 6 links this decision and records the first-version direction. Implementation planning can start for the first version. Database publishing, automatic publishing and expiry wait for the remaining owner answers.
+Done 2026-11-27: roadmap item 6 links this decision and records the first-version direction. Updated 2026-11-27: the manual `scan-domain` first slice is implemented with the reviewed file named `nxd-scamwatch.txt`; lane workers, database publishing, automatic publishing and expiry wait for the remaining owner answers.

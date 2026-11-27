@@ -77,6 +77,8 @@ CHECKS
    dropped connections
  reset-logs
    reset check counters
+ scan-domain <domain>
+   scan one domain for scam signs; writes a review proposal only
 
 SYSTEM
  sudo backup

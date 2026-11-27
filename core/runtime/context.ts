@@ -1,3 +1,4 @@
+import type { DevinFetch } from '../checks/scam-scan.ts';
 import type { DotQuery } from '../dnsdist/dot.ts';
 import type { ListFetch } from '../lists/fetch.ts';
 // core/runtime/context.ts — every server path in one object. Commands take a
@@ -28,6 +29,10 @@ export interface ServerContext {
   debugDir: string;
   deployLog: string;
   deployStateDir: string;
+  devinApiEnv: string;
+  // test hook: scanDomain's Devin API fetcher (production default fetch —
+  // same pattern as dynFetch/listFetch)
+  devinFetch?: DevinFetch;
   // stage C1 — the bundle version dnsdist's maintenance() reports it
   // loaded (check's Bundle row compares it with currentBundleVersion)
   dnsdistBundleVersion: string;
@@ -74,6 +79,7 @@ export interface ServerContext {
   repoDir: string;
   runner?: Runner; // test hook: fake child_process for exec.run/pipe/stream
   sbinDir: string;
+  scanDir: string;
   sleep?: (ms: number) => Promise<void>;
   statsDir: string;
   threatsDir: string;
@@ -100,6 +106,7 @@ export const serverContext: ServerContext = {
   debugDir: '/run/nxd-debug',
   deployLog: '/var/log/nxd-deploy.log',
   deployStateDir: '/var/lib/nxd-deploy',
+  devinApiEnv: '/etc/devin-api.env',
   dnsdistBundleVersion: '/run/dnsdist/bundle.version',
   dnsdistConf: '/etc/dnsdist/dnsdist.conf',
   dnsdistDoh: '/run/dnsdist/doh',
@@ -144,6 +151,7 @@ export const serverContext: ServerContext = {
   rebootRequired: '/var/run/reboot-required',
   repoDir: '/opt/nxd/repo',
   sbinDir: '/usr/local/sbin',
+  scanDir: '/var/lib/nxd-scan',
   statsDir: '/var/lib/nxd-stats',
   threatsDir: '/var/lib/nxd-threats',
 };

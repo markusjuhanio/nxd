@@ -1,0 +1,319 @@
+// Tests for core/checks/scam-scan.ts — validation, the fixed candidate
+// rule, Devin request shape, failure handling, timeout and artifact writes.
+// ctx.devinFetch is faked; no network call or child program runs.
+import assert from 'node:assert/strict';
+import { readFileSync, statSync } from 'node:fs';
+import { test } from 'node:test';
+
+import type { DevinFetch, ScanOutput } from '../../../core/checks/scam-scan.ts';
+
+import {
+  evaluateScanOutput,
+  parseScanOutput,
+  scanDomain,
+} from '../../../core/checks/scam-scan.ts';
+import { localYmd } from '../../../core/pure/format.ts';
+import { makeCtx } from '../../helpers.ts';
+
+const NOW = Date.parse('2026-11-27T12:00:00Z');
+const ORG = 'org-test123';
+const SESSION = 'devin-scan123';
+const SESSION_URL = `https://app.devin.ai/sessions/${SESSION}`;
+const TOKEN = 'cog_test_secret';
+
+type FetchInit = NonNullable<Parameters<DevinFetch>[1]>;
+
+interface FakeCall {
+  init: FetchInit;
+  url: string;
+}
+
+const jsonRes = (
+  body: unknown,
+  status = 200,
+): { json(): Promise<unknown>; ok: boolean; status: number } => ({
+  json: () => Promise.resolve(body),
+  ok: status >= 200 && status < 300,
+  status,
+});
+
+const output = (over: Partial<ScanOutput> = {}): ScanOutput => ({
+  asks_credentials: true,
+  asks_payment: false,
+  confidence: 'high',
+  copied_brand: 'posti',
+  evidence_summary: 'fake posti login asks for bank credentials',
+  final_domain: 'posti-example.com',
+  official_domain: 'posti.fi',
+  outcome: 'scam',
+  scan_complete: true,
+  uses_brand_identity: true,
+  ...over,
+});
+
+const session = (
+  status: string,
+  structuredOutput?: unknown,
+): Record<string, unknown> => ({
+  session_id: SESSION,
+  status,
+  status_detail: status === 'exit' ? 'finished' : 'working',
+  structured_output: structuredOutput ?? null,
+  url: SESSION_URL,
+});
+
+const fakeDevin = (
+  handler: (url: string, init: FetchInit, callCount: number) => unknown,
+): { calls: FakeCall[]; fetchFn: DevinFetch } => {
+  const calls: FakeCall[] = [];
+  const fetchFn: DevinFetch = (url, init) => {
+    const fixedInit = init ?? { headers: {} };
+    calls.push({ init: fixedInit, url });
+    return Promise.resolve(handler(url, fixedInit, calls.length)).then((body) =>
+      jsonRes(body),
+    );
+  };
+  return { calls, fetchFn };
+};
+
+const scanCtx = () => {
+  const { ctx, dir } = makeCtx(
+    { devinApiEnv: `DEVIN_API_KEY=${TOKEN}\nDEVIN_ORG_ID=${ORG}\n` },
+    NOW,
+  );
+  ctx.sleep = () => Promise.resolve();
+  return { ctx, dir };
+};
+
+void test('parseScanOutput accepts a complete object and rejects wrong types', () => {
+  assert.deepEqual(parseScanOutput(output()), output());
+  assert.throws(
+    () => parseScanOutput({ ...output(), asks_payment: 'yes' }),
+    /devin structured output invalid: asks_payment/,
+  );
+  assert.throws(
+    () => parseScanOutput({ ...output(), confidence: 'sure' }),
+    /devin structured output invalid: confidence/,
+  );
+  assert.throws(
+    () => parseScanOutput(null),
+    /devin structured output invalid: object/,
+  );
+});
+
+void test('evaluateScanOutput candidate, clean, unclear, redirect and official cases', () => {
+  const candidate = evaluateScanOutput('posti-example.com', output(), NOW);
+  assert.equal(candidate.verdict, 'candidate');
+  assert.deepEqual(candidate.proposedLines, [
+    '! ' + localYmd(NOW) + ' scan-domain posti',
+    '||posti-example.com^',
+  ]);
+
+  const clean = evaluateScanOutput(
+    'example.com',
+    output({
+      asks_credentials: false,
+      confidence: 'high',
+      copied_brand: '',
+      evidence_summary: 'ordinary website',
+      final_domain: 'example.com',
+      official_domain: '',
+      outcome: 'legitimate',
+      uses_brand_identity: false,
+    }),
+    NOW,
+  );
+  assert.equal(clean.verdict, 'rejected');
+  assert.equal(clean.reason, 'reported legitimate');
+
+  const unclear = evaluateScanOutput(
+    'example.com',
+    output({
+      confidence: 'low',
+      final_domain: 'example.com',
+      outcome: 'unclear',
+    }),
+    NOW,
+  );
+  assert.equal(unclear.verdict, 'review');
+  assert.equal(unclear.reason, 'scan did not confirm scam');
+
+  const redirect = evaluateScanOutput(
+    'posti-example.com',
+    output({ final_domain: 'other-example.net' }),
+    NOW,
+  );
+  assert.equal(redirect.verdict, 'rejected');
+  assert.equal(redirect.reason, 'redirected away from the input domain');
+
+  const official = evaluateScanOutput(
+    'secure.posti.fi',
+    output({ final_domain: 'secure.posti.fi' }),
+    NOW,
+  );
+  assert.equal(official.verdict, 'rejected');
+  assert.equal(official.reason, 'final domain is an official domain');
+});
+
+void test('scanDomain rejects missing config and a malformed organization id', async () => {
+  const missing = makeCtx({}, NOW).ctx;
+  await assert.rejects(
+    scanDomain(missing, 'example.com'),
+    /devin api config missing or incomplete/,
+  );
+
+  const badOrg = makeCtx(
+    { devinApiEnv: `DEVIN_API_KEY=${TOKEN}\nDEVIN_ORG_ID=bad_org\n` },
+    NOW,
+  ).ctx;
+  await assert.rejects(
+    scanDomain(badOrg, 'example.com'),
+    /invalid devin organization id/,
+  );
+});
+
+void test('scanDomain rejects invalid domains before reading config', async () => {
+  const { ctx } = scanCtx();
+  await assert.rejects(
+    scanDomain(ctx, 'https://example.com/path'),
+    /invalid domain: https:\/\/example.com\/path/,
+  );
+});
+
+void test('scanDomain reports API failure and request failure without the token', async () => {
+  const { ctx } = scanCtx();
+  ctx.devinFetch = () => Promise.resolve(jsonRes({ error: 'broken' }, 500));
+  try {
+    await scanDomain(ctx, 'example.com');
+    assert.fail('expected api failure');
+  } catch (error) {
+    const message = (error as Error).message;
+    assert.match(message, /devin api error: http 500/);
+    assert.equal(message.includes(TOKEN), false);
+  }
+
+  ctx.devinFetch = () => Promise.reject(new Error('network down'));
+  try {
+    await scanDomain(ctx, 'example.com');
+    assert.fail('expected request failure');
+  } catch (error) {
+    const message = (error as Error).message;
+    assert.match(message, /devin api request failed/);
+    assert.equal(message.includes(TOKEN), false);
+  }
+});
+
+void test('scanDomain times out after 90 incomplete polls', async () => {
+  const { ctx } = scanCtx();
+  let gets = 0;
+  const { fetchFn } = fakeDevin((_url, init) => {
+    if (init.method === 'POST') {
+      return session('running');
+    }
+    gets++;
+    return session('running');
+  });
+  ctx.devinFetch = fetchFn;
+  await assert.rejects(scanDomain(ctx, 'example.com'), /devin scan timed out/);
+  assert.equal(gets, 90);
+});
+
+void test('scanDomain rejects terminal sessions and malformed structured output', async () => {
+  const { ctx } = scanCtx();
+  const terminal = fakeDevin((_url, init) =>
+    init.method === 'POST' ? session('running') : session('error'),
+  );
+  ctx.devinFetch = terminal.fetchFn;
+  await assert.rejects(
+    scanDomain(ctx, 'example.com'),
+    /devin scan ended without complete output: error/,
+  );
+
+  const malformed = fakeDevin((_url, init) =>
+    init.method === 'POST'
+      ? session('running')
+      : session('exit', { scan_complete: true }),
+  );
+  ctx.devinFetch = malformed.fetchFn;
+  await assert.rejects(
+    scanDomain(ctx, 'example.com'),
+    /devin structured output invalid:/,
+  );
+});
+
+void test('scanDomain creates a fast disposable session and writes root-only evidence', async () => {
+  const { ctx } = scanCtx();
+  const { calls, fetchFn } = fakeDevin((_url, init) =>
+    init.method === 'POST' ? session('running') : session('exit', output()),
+  );
+  ctx.devinFetch = fetchFn;
+
+  const result = await scanDomain(ctx, 'POSTI-EXAMPLE.COM.');
+  assert.equal(result.domain, 'posti-example.com');
+  assert.equal(result.evaluation.verdict, 'candidate');
+  assert.equal(result.sessionId, SESSION);
+  assert.equal(calls.length, 2);
+
+  const create = calls[0];
+  assert.equal(
+    create.url,
+    `https://api.devin.ai/v3/organizations/${ORG}/sessions`,
+  );
+  assert.equal(create.init.method, 'POST');
+  assert.equal(create.init.headers.authorization, `Bearer ${TOKEN}`);
+  assert.equal(create.init.headers['content-type'], 'application/json');
+  const body = JSON.parse(create.init.body ?? '{}') as Record<string, unknown>;
+  assert.equal(body.devin_mode, 'fast');
+  assert.equal(body.memory_enabled, false);
+  assert.equal(body.resumable, false);
+  assert.equal(body.structured_output_required, true);
+  const schema = body.structured_output_schema as {
+    additionalProperties?: unknown;
+    properties?: Record<string, unknown>;
+    required?: string[];
+    type?: unknown;
+  };
+  assert.equal(schema.type, 'object');
+  assert.equal(schema.additionalProperties, false);
+  assert.deepEqual(schema.required, [
+    'scan_complete',
+    'outcome',
+    'final_domain',
+    'copied_brand',
+    'asks_credentials',
+    'asks_payment',
+    'uses_brand_identity',
+    'official_domain',
+    'confidence',
+    'evidence_summary',
+  ]);
+  for (const field of schema.required ?? []) {
+    assert.ok(field in (schema.properties ?? {}));
+  }
+  assert.equal('repos' in body, false);
+  assert.equal('secret_ids' in body, false);
+  assert.match(
+    String(body.prompt),
+    /open only https:\/\/posti-example\.com\//i,
+  );
+  assert.match(String(body.prompt), /untrusted data/i);
+
+  const get = calls[1];
+  assert.equal(
+    get.url,
+    `https://api.devin.ai/v3/organizations/${ORG}/sessions/${SESSION}`,
+  );
+  assert.equal(get.init.method, 'GET');
+  assert.equal(get.init.body, undefined);
+
+  const jsonText = readFileSync(result.jsonPath, 'utf8');
+  const reviewText = readFileSync(result.reviewPath, 'utf8');
+  assert.equal(jsonText.includes(TOKEN), false);
+  assert.equal(reviewText.includes(TOKEN), false);
+  assert.equal(jsonText.includes(ORG), false);
+  assert.ok(reviewText.includes('! ' + localYmd(NOW) + ' scan-domain posti'));
+  assert.ok(reviewText.includes('||posti-example.com^'));
+  assert.equal(statSync(ctx.scanDir).mode & 0o777, 0o700);
+  assert.equal(statSync(result.jsonPath).mode & 0o777, 0o600);
+  assert.equal(statSync(result.reviewPath).mode & 0o777, 0o600);
+});

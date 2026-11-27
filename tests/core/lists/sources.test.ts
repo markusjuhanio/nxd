@@ -24,10 +24,11 @@ void test('listFileName is the first 16 sha256-hex chars + .txt', () => {
   }
 });
 
-void test('LIST_SOURCES is exactly the owner 15-url set with categories', () => {
+void test('LIST_SOURCES is exactly the owner 16-url set with categories', () => {
   const expected: Record<string, string> = {
     'file:///opt/nxd/dns/lists/nxd-ads.txt': 'ads',
     'file:///opt/nxd/dns/lists/nxd-kids.txt': 'adult',
+    'file:///opt/nxd/dns/lists/nxd-scamwatch.txt': 'threat',
     'file:///opt/nxd/dns/lists/nxd-threat.txt': 'threat',
     'https://big.oisd.nl': 'ads',
     'https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/anti.piracy.txt':
@@ -54,7 +55,7 @@ void test('LIST_SOURCES is exactly the owner 15-url set with categories', () => 
       'ads',
   };
   assert.deepEqual(Object.fromEntries(LIST_SOURCES), expected);
-  assert.equal(LIST_SOURCES.size, 15);
+  assert.equal(LIST_SOURCES.size, 16);
   // every category used is a declared category
   for (const c of LIST_SOURCES.values()) {
     assert.ok(LIST_CATEGORIES.includes(c));
@@ -72,6 +73,6 @@ void test('LIST_SOURCES is exactly the owner 15-url set with categories', () => 
     gambling: 1,
     nosafesearch: 1,
     piracy: 1,
-    threat: 4,
+    threat: 5,
   });
 });
