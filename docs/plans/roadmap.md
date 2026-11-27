@@ -210,6 +210,8 @@ After item 4e: explain project features (regenerate the feature list), onboard m
 
 ## 6. Deepen malicious site detection — automatic zero-day scam detection
 
+Decision: `docs/plans/decisions/2026-11-27-zero-day-scam-detection.md` (report written 2026-11-27; owner answers pending).
+
 **Model: SWE-2 Flash Max.** — after item 5 (first onboard tour); the decision report settles what it needs from the later items.
 
 For an actual R&D funding application: the development plan must show how the system automatically detects and validates zero-day scam sites (e.g. banking scams) without human effort, and the reporting channel must not let competitors use it to block each other's sites — a report needs validation before it reaches a blocklist. Possibly via the Devin API (agent-driven site inspection) — open question. Extends the report-site pipeline (item 7 notes, B2B Phase 2). First step is a decision report on the detection/validation mechanism.
