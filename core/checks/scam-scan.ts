@@ -1,6 +1,6 @@
 // core/checks/scam-scan.ts — manual one-domain scam scan through the
-// Devin API. The command creates a disposable Lite cloud session with a
-// 3 ACU cap, polls its structured output, applies fixed local rules, and
+// Devin API. The command creates a disposable cloud session with a 3 ACU
+// cap, polls its structured output, applies fixed local rules, and
 // writes review artifacts under ctx.scanDir. Nothing here changes DNS or
 // the blocklist.
 import { chmodSync, mkdirSync, readdirSync } from 'node:fs';
@@ -127,6 +127,15 @@ export const SCAM_BRANDS: readonly ScanBrand[] = [
 
 const API_BASE = 'https://api.devin.ai/v3/organizations';
 const API_TIMEOUT_MS = 30_000;
+const DEVIN_MODE_VALUES = [
+  'fast',
+  'fast-ultra',
+  'fusion',
+  'lite',
+  'normal',
+  'ultra',
+];
+const DEVIN_MODES = new Set<string>(DEVIN_MODE_VALUES);
 const MAX_ACU_LIMIT = 3;
 const MAX_POLLS = 90; // 90 × 10 s = the 15 minute scan wait
 const POLL_MS = 10_000;
@@ -699,10 +708,18 @@ export const scanDomain = async (
       `invalid devin organization id in ${ctx.devinApiEnv}`,
     );
   }
+  const configuredMode = env.DEVIN_MODE ?? '';
+  const devinMode = configuredMode === '' ? 'lite' : configuredMode;
+  if (!DEVIN_MODES.has(devinMode)) {
+    throw new NxdError(
+      'invalid',
+      `invalid devin mode in ${ctx.devinApiEnv}; use one of: ${DEVIN_MODE_VALUES.join(', ')}`,
+    );
+  }
 
   const fetchFn = ctx.devinFetch ?? fetch;
   const createBody = {
-    devin_mode: 'lite',
+    devin_mode: devinMode,
     max_acu_limit: MAX_ACU_LIMIT,
     memory_enabled: false,
     prompt: scanPrompt(domain),

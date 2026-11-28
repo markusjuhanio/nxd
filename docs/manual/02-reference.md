@@ -635,7 +635,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `inspect <user> [profiili]` | käyttäjän `users.cdb`-tietueet: kategoriat, omat säännöt, tili, qps-rajat, debug-aika ja tilastolippu — kaikki profiilit tai vain annettu; lopussa `whitelist · N` -lohko, jossa `nxd-whitelist`-sallitut nimet |
 | `debug-user <user> [min\|off]`, `debug-log <user>` | käyttäjän kyselyt muistiin rajatuksi ajaksi (oletus 15, enintään 60 min); näkymä reaaliajassa |
 | `check-ports`, `reset-logs` | palomuurin pudottamat yhteydet ikkunassa; laskurien nollaus |
-| `scan-domain <domain>` | skannaa yhden paljasdomainin Devin Lite -pilviselaimella 3 ACU:n käyttörajalla (`/etc/devin-api.env`), tallentaa todisteet, ACU-kulutuksen ja mahdollisen dollarimääräisen lisämaksun `/var/lib/nxd-scan/`-kansioon; keskeytynyt skannauskin tallentaa todisteet ja näyttää kulut virheessä; ehdotusrivi `||domain^` syntyy vain vahvasta kopiotodisteesta — komento ei estä mitään eikä muuta repoa tai DNS:ää, vaan omistaja kopioi hyväksytyn rivin `nxd-scamwatch.txt`-listaan, commitoi ja deployaa |
+| `scan-domain <domain>` | skannaa yhden paljasdomainin Devin-pilviselaimella 3 ACU:n käyttörajalla (`/etc/devin-api.env`, valinnainen `DEVIN_MODE`; oletus `lite`), tallentaa todisteet, ACU-kulutuksen ja mahdollisen dollarimääräisen lisämaksun `/var/lib/nxd-scan/`-kansioon; keskeytynyt skannauskin tallentaa todisteet ja näyttää kulut virheessä; ehdotusrivi `||domain^` syntyy vain vahvasta kopiotodisteesta — komento ei estä mitään eikä muuta repoa tai DNS:ää, vaan omistaja kopioi hyväksytyn rivin `nxd-scamwatch.txt`-listaan, commitoi ja deployaa |
 | `scan-reports [id\|latest]` | listaa enintään 20 uusinta skannausta uusimmasta alkaen (aika, domain, arvio, tulos ja lyhyt id); `latest`, koko id tai id:n yksikäsitteinen alku näyttää valmiin skannin raportin tai epäonnistuneen skannin virheen sekä ACU- ja kustannustiedot — komento lukee vain `/var/lib/nxd-scan/`-kansion tiedostoja eikä muuta DNS:ää, repoa tai skannitiedostoja |
 | `file-check [accept]` | muuttuneet tiedostot; hyväksy nykytila |
 | `sudo backup` | varmuuskopio USB-levylle; salattu age-avaimella, yöajastettu |
@@ -688,7 +688,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/etc/ufw/before.rules`, `before6.rules` | yhteysrajat, dnsdistin ja Caddyn lähtevän liikenteen rajoitus |
 | `/etc/wireguard/`, `/etc/pivpn/` | VPN |
 | `/etc/ovh-dynhost.env` | DynHost-tunnus (root 600) |
-| `/etc/devin-api.env` | `DEVIN_API_KEY` ja `DEVIN_ORG_ID` `scan-domain`-komentoa varten (root 600, ei repossa eikä varmuuskopiossa) |
+| `/etc/devin-api.env` | `DEVIN_API_KEY` ja `DEVIN_ORG_ID` `scan-domain`-komentoa varten; valinnainen `DEVIN_MODE` hyväksyy arvot `fast`, `fast-ultra`, `fusion`, `lite`, `normal` tai `ultra` (oletus `lite`; tiedosto root 600, ei repossa eikä varmuuskopiossa) |
 | `/etc/ssh/sshd_config.d/00-hardening.conf`, `10-no-password.conf` | SSH vain avaimella, ei salasanalla, ei rootia, ei tunneleita, `MaxAuthTries 3` |
 | `/etc/sudoers.d/10-timeout` | sudo muistaa salasanan 15 min (muokkaus `visudo -f`) |
 | `/etc/systemd/journald.conf.d/size.conf` | journal vain muistissa, enintään 1 vrk |

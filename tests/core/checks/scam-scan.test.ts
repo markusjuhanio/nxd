@@ -2,7 +2,7 @@
 // rule, Devin request shape, failure handling, timeout and artifact writes.
 // ctx.devinFetch is faked; no network call or child program runs.
 import assert from 'node:assert/strict';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import type { DevinFetch, ScanOutput } from '../../../core/checks/scam-scan.ts';
@@ -189,6 +189,51 @@ void test('scanDomain rejects missing config and a malformed organization id', a
     scanDomain(badOrg, 'example.com'),
     /invalid devin organization id/,
   );
+});
+
+void test('scanDomain rejects an invalid mode before any API request', async () => {
+  const { ctx } = scanCtx();
+  writeFileSync(
+    ctx.devinApiEnv,
+    `DEVIN_API_KEY=${TOKEN}\nDEVIN_ORG_ID=${ORG}\nDEVIN_MODE=free\n`,
+  );
+  const { calls, fetchFn } = fakeDevin(() => session('running'));
+  ctx.devinFetch = fetchFn;
+
+  await assert.rejects(scanDomain(ctx, 'example.com'), (error) => {
+    const message = (error as Error).message;
+    assert.match(message, /invalid devin mode in /);
+    assert.match(message, /fast, fast-ultra, fusion, lite, normal, ultra/);
+    assert.equal(message.includes(TOKEN), false);
+    assert.equal(message.includes(ORG), false);
+    assert.equal(message.includes('free'), false);
+    return true;
+  });
+  assert.equal(calls.length, 0);
+});
+
+void test('scanDomain uses a configured mode and an empty mode keeps lite', async () => {
+  for (const [modeLine, expected] of [
+    ['DEVIN_MODE=fast\n', 'fast'],
+    ['DEVIN_MODE=\n', 'lite'],
+  ] as const) {
+    const { ctx } = scanCtx();
+    writeFileSync(
+      ctx.devinApiEnv,
+      `DEVIN_API_KEY=${TOKEN}\nDEVIN_ORG_ID=${ORG}\n${modeLine}`,
+    );
+    const { calls, fetchFn } = fakeDevin((_url, init) =>
+      init.method === 'POST' ? session('running') : session('exit', output()),
+    );
+    ctx.devinFetch = fetchFn;
+
+    await scanDomain(ctx, 'example.com');
+    const body = JSON.parse(calls[0]?.init.body ?? '{}') as Record<
+      string,
+      unknown
+    >;
+    assert.equal(body.devin_mode, expected);
+  }
 });
 
 void test('scanDomain rejects invalid domains before reading config', async () => {
