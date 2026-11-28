@@ -210,7 +210,7 @@ After item 4e: explain project features (regenerate the feature list), onboard m
 
 ## 6. Deepen malicious site detection — automatic zero-day scam detection
 
-Decision: `docs/plans/decisions/2026-11-27-zero-day-scam-detection.md` (first-version direction decided 2026-11-27; final automation questions open).
+Decision: `docs/plans/decisions/2026-11-27-zero-day-scam-detection.md` (first-version direction decided 2026-11-27; final automation questions open). Cost-safe public intake decision report: `docs/plans/decisions/2026-11-28-cost-safe-public-scanner.md` (written 2026-11-28; owner budget and launch-order questions open).
 
 **Model: SWE-2 Flash Max.** — after item 5 (first onboard tour); the decision report settles what it needs from the later items.
 
