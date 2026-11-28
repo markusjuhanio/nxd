@@ -418,10 +418,10 @@ void test('check-all Jobs row + jobs warn', async () => {
   assert.match(mixedText, /^ +Jobs +· fail lists-update · never trim-stats$/m);
 });
 
-// roadmap 6b — the SECURITY section's `Scam review` row: unknown when the
+// roadmap 6b — the SECURITY section's `Review` row: unknown when the
 // queue DB is missing, none with no unreviewed candidates, `N to review`
 // when they exist
-void test('check-all Scam review row: unknown / none / N to review', async () => {
+void test('check-all Review row: unknown / none / N to review', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
@@ -434,12 +434,12 @@ void test('check-all Scam review row: unknown / none / N to review', async () =>
   // no queue DB → unknown
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
-  assert.match(stdoutText(none.out), /^ +Scam review +· unknown$/m);
+  assert.match(stdoutText(none.out), /^ +Review +· unknown$/m);
   // empty queue → none
   scanQueueStatus(ctx);
   const empty = makeIo();
   await runMain(main, ctx, [], empty.io);
-  assert.match(stdoutText(empty.out), /^ +Scam review +· none$/m);
+  assert.match(stdoutText(empty.out), /^ +Review +· none$/m);
   // two unreviewed candidates → the count row + the scan-review warn
   const db = new DatabaseSync(scanQueueDbPath(ctx));
   try {
@@ -457,7 +457,7 @@ void test('check-all Scam review row: unknown / none / N to review', async () =>
   const found = makeIo();
   await runMain(main, ctx, [], found.io);
   const foundText = stdoutText(found.out);
-  assert.match(foundText, /^ +Scam review +· 2 to review · scan-queue$/m);
+  assert.match(foundText, /^ +Review +· 2 to review · scan-queue$/m);
   assert.match(foundText.split('\n')[0], /scan-review/);
 });
 

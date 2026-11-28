@@ -143,8 +143,10 @@ export const main = async (
   );
   row('Files', files);
   row('Admin log', d.rsyslog === 'active' ? 'OK' : `rsyslog ${d.rsyslog}`);
+  io.out.write('\n');
+  io.out.write(`DOMAIN SCAN · ${wl}\n`);
   row(
-    'Scam review',
+    'Review',
     d.scanReview === null
       ? 'unknown'
       : d.scanReview.candidates > 0
