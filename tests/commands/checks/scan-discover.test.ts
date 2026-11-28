@@ -94,7 +94,7 @@ void test('scan-discover one-source selection and the skipped interval line', as
   const text = stdoutText(first.out);
   assert.match(text, /^ {2}ct +· ok/m);
   assert.equal(text.includes('traficom'), false);
-  // a second ct run inside 20 h prints the skipped line
+  // a second ct run inside 3 h prints the skipped line
   const second = makeIo();
   assert.equal(await runMain(main, ctx, ['ct'], second.io), 0);
   assert.match(stdoutText(second.out), /^ {2}ct +· skipped\n/m);

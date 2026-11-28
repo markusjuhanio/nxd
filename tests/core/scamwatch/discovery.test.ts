@@ -522,7 +522,7 @@ void test('ct issues one query per uncovered brand keyword', async () => {
 
 // --- runDiscovery orchestration ----------------------------------------
 
-void test('the ct source interval skips a run inside 20 hours', async () => {
+void test('the ct source interval skips a run inside 3 hours', async () => {
   const { ctx } = discCtx();
   discoveryMark(ctx, 'source', 'ct', '', 'ct');
   const rssFake = fakeFetch((url) =>
