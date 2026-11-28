@@ -54,21 +54,16 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     io.out.write('  -\n');
   }
   for (const scan of status.rows) {
-    io.out.write(`  ${scan.host}\n`);
-    row('state', scan.state);
-    row('outcome', scan.outcome || '-');
-    row('verdict', scan.verdict || '-');
-    row('source', scan.source === '' ? '-' : scan.source);
-    row('reports', String(scan.reportCount));
-    row('scan time', timeOrDash(scan.scanFinishedMs));
-    row('cache until', timeOrDash(scan.cacheUntilMs));
-    row(
-      'session',
-      scan.sessionId === '' ? '-' : `${scan.sessionId.slice(0, 12)}…`,
+    io.out.write(
+      `  ${scan.host} · ${scan.state} · ` +
+        `${scan.outcome === '' ? '-' : scan.outcome} · ` +
+        `${scan.verdict === '' ? '-' : scan.verdict} · ` +
+        `${scan.source === '' ? '-' : scan.source} · ` +
+        `${timeOrDash(scan.scanFinishedMs)}\n`,
     );
-    row('acu', scan.acus === null ? '-' : fmtF(scan.acus, 2));
-    row('cost', scan.cost === null ? '-' : `$${fmtF(scan.cost, 2)}`);
-    row('error', scan.error || '-');
+    if (scan.state === 'error' && scan.error !== '') {
+      io.out.write(`    ${scan.error}\n`);
+    }
   }
   if (status.sources.length > 0 || status.flags.length > 0) {
     io.out.write('discovery:\n');

@@ -109,14 +109,30 @@ void test('scan-queue shows scan cost rows without secrets or full session URLs'
   assert.ok(text.includes('  scans 30d    · 1/120\n'));
   assert.ok(text.includes('  acu 30d      · 1.50/30.00\n'));
   assert.ok(text.includes('  cost 30d     · $0.12 measured · unknown 0\n'));
-  assert.ok(text.includes('  example.net\n'));
-  assert.ok(text.includes('  state        · done\n'));
-  assert.ok(text.includes('  outcome      · legitimate\n'));
-  assert.ok(text.includes('  session      · devin-scan12…\n'));
+  assert.ok(
+    text.includes('  example.net · done · legitimate · rejected · - ·'),
+  );
   assert.equal(text.includes(TOKEN), false);
   assert.equal(text.includes(ORG), false);
   assert.equal(text.includes('https://app.devin.ai'), false);
   assert.equal(text.includes(SESSION), false);
+});
+
+void test('scan-queue shows an error row with its message indented', async () => {
+  const { ctx } = queueCtx();
+  ctx.devinFetch = () =>
+    Promise.resolve({
+      json: () => Promise.resolve({ error: 'failed' }),
+      ok: false,
+      status: 500,
+    });
+  await submitScan(ctx, 'err.example.net');
+  await processScanQueue(ctx);
+  const { io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, [], io), 0);
+  const text = stdoutText(out);
+  assert.ok(text.includes('  err.example.net · error · - · - · - ·'));
+  assert.ok(text.includes('\n    devin api error: http 500\n'));
 });
 
 // --- roadmap 6b: source rows, discovery block, review subcommand ------
@@ -166,13 +182,8 @@ void test('scan-queue shows the source row per queue row', async () => {
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   const text = stdoutText(out);
-  // rows print newest first (same updated_ms → host asc): found before manual
-  const found = text.indexOf('  found.example.net\n');
-  const manual = text.indexOf('  manual.example.net\n');
-  assert.ok(found >= 0 && manual >= 0);
-  const foundBlock = text.slice(found, manual);
-  assert.ok(foundBlock.includes('  source       · ct\n'));
-  assert.ok(text.slice(manual).includes('  source       · -\n'));
+  assert.ok(text.includes('  found.example.net · queued · - · - · ct · -\n'));
+  assert.ok(text.includes('  manual.example.net · queued · - · - · - · -\n'));
 });
 
 void test('scan-queue discovery block shows per-source counts and flag links', async () => {

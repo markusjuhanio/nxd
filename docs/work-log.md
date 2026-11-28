@@ -12,6 +12,7 @@
 - Implemented in self + worker chunks: core (verdicts/intake/queue/discovery/context), commands (scan-discover, scan-queue), check/jobs/command-list, server wiring (links + cron), docs (KI + Finnish manual), tests.
 - Owner mid-task requests folded in: Tori brand (`tori.fi`), CT queries derived from `SCAM_BRANDS` with substring-cover filtering (16 queries), Traficom English feed question answered (Finnish feed kept).
 - Change review round 1: 11 findings (6 medium, 5 low) — all fixed (fetch-attempt cap, multi-word brand matching, title sanitizing, usage-before-runJob, error conventions, Finnish sentences, command-list row, plan notes for owner deviations). Round 2: no findings.
+- Post-deploy tweak (owner request): `scan-queue` newest rows are now one compact line per host (state · outcome · verdict · source · time, error text indented below); fast-review round 2 clean.
 
 **Evidence**:
 - Verified: `npm run check` green — typecheck + lint + prettier + 761 tests, 0 failures — command output this session.
