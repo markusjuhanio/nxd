@@ -27,17 +27,17 @@
 - [x] npm run check green
 - [x] change review (code-reviewer) — round 2 clean
 - [x] docs updates per plan
-- [ ] commit + push (owner approves commit message)
-- [ ] deploy to mini, then owner manual verification steps (scan-discover, scan-queue, check, cron grep)
+- [x] commit + push — 878730a
+- [x] deploy to mini + owner manual verification — `deploy status` repo=deployed=878730a; scan-discover/scan-queue/check all OK, cron line installed
 
 **Blockers**: None
 
 **Files Modified**: core/scamwatch/{verdicts,intake,queue,discovery}.ts, core/runtime/context.ts, core/checks/check.ts, core/system/{jobs,command-list}.ts, commands/checks/{scan-discover,scan-queue,check-all}.ts, server/{links,cron/nxd}, tests (7 files), docs/ki (5 files), docs/manual (3 files)
 **Plan**: .agents/plans/background-discovery.md
-**Git Context**: df71087 cache legitimate scan results for 72 hours (HEAD); changes uncommitted
-**Cycle**: Started 2026-11-28 14:23; Finished -; Plan rounds 9; Change rounds 2; Owner steps 0/4
+**Git Context**: 878730a add background discovery and reporting for scam scans
+**Cycle**: Started 2026-11-28 14:23; Finished 2026-11-28 15:17; Plan rounds 9; Change rounds 2; Owner steps 4/4
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (878730a)
+**Deployed**: Yes (878730a — `deploy status` repo=deployed)
+**Status**: Done
