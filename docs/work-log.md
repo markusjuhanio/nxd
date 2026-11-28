@@ -1,49 +1,44 @@
-## [2026-11-28 09:11] [nxd] [main] private scan queue pilot
+## [2026-11-28 09:43] [nxd] [main] scan-domain whitelist precheck
 
-**Objective & Rationale**: build the private scanner core first: safe URL intake, shared cache, one queue, a worker, and hard cost limits. This prepares the later public scanner without opening it yet.
+**Objective & Rationale**: `scan-domain` should treat `nxd-whitelist` names as protected — a free "host is whitelisted" answer instead of a paid Devin scan or a pointless block proposal (allow already beats deny for those names).
 
 **Implementation Plan Summary**:
-- Plan `.agents/plans/scan-queue-private-pilot.md`; Planned mode, complexity 8/10, `check-plan.sh` passes, owner-approved.
-- Submitted links are reduced to canonical hosts; query strings, fragments, paths and userinfo are never stored or scanned.
-- Clear cases use local prechecks; unclear cases use exact-host cache, dedupe, one-worker scanning and rolling scan/ACU budgets.
-- No public endpoint, automatic blocking, background discovery or publishing automation is included in this slice.
+- Plan `.agents/plans/scan-whitelist-precheck.md`; Medium mode, complexity 3/10, `check-plan.sh` passes, owner-approved.
+- New `whitelisted` kind in `scanPrecheck` (`core/checks/scan-queue.ts`), checked before the blocklist/official/NXDOMAIN answers via `whitelistRules` (`||name^` = name+subdomains, bare name = exact).
+- `scan-domain` prints `answer · host is whitelisted`; the worker drops queued rows that become whitelisted.
+- Docs: KI core + server monitoring rows, whitelist Repo-checklist line, Finnish `02-reference.md` precheck sentence.
 
 **Walkthrough Summary**:
-- Wrote and owner-approved the implementation plan after two independent plan-review rounds.
-- Implemented canonical intake, exact-host cache, the SQLite queue, one-worker scanning, budgets, cron registration, tests, KI docs and Finnish owner docs.
-- Fixed the first change-review findings: budget-limited rows no longer starve later eligible rows, outcome-error scans get the retry backoff, and scan-domain output columns align.
-- Local checks and the second independent change review pass.
+- Answered two Direct questions first: unify whitelist vs scan "official" domains (keep the lists separate; the scan should respect the whitelist) and how a brand missing from `SCAM_BRANDS` gets added (manual verified code edit; roadmap 6c plans a bigger brand module).
+- Surveyed the code/test/doc surface with two scout subagents, then wrote and got approval for the Medium plan.
+- Implemented the approved plan as written: whitelist check first in `scanPrecheck`, `whitelisted` in both type unions, print branch + kind check in `scan-domain`, 4 new test cases, 4 doc files — no deviations.
+- `npm run check` green after one prettier format fix; change review #1 (full-review): no findings.
 
 **Evidence**:
-- Verified: owner approved `.agents/plans/scan-queue-private-pilot.md` — owner confirmation in the planning session.
-- Verified: `check-plan.sh` prints `plan ok` — command output in the planning session.
-- Verified: `npm run check` passed typecheck, ESLint, Prettier and 707/707 tests — command output this session.
-- Verified: change review round 2 reports no findings — `.agents/reports/verification-findings.md` and reviewer output this session.
-- Verified: deploy installed `923d9a7`; `file-check accept` saved the baseline and `check` passed except the not-yet-run scan-worker job — owner-pasted output this session.
-- Verified: cron contains the every-minute root `scan-worker` row — owner-pasted output this session.
-- Verified: URL input was reduced to `www.posti.fi`, the answer was official, and no URL parts or scan artifacts were printed — owner-pasted output this session.
-- Verified: one real `example.net` scan completed as legitimate/high confidence, wrote evidence files, blocked nothing, and printed no API token or organization id — owner-pasted output this session.
-- Verified: the repeated `example.net` submission reused the cached scan result and did not start a second scan — owner-pasted output this session.
-- Verified: `scan-queue` showed one `example.net` row, one scan in 24h and 30d, no queue or error rows, correct cache expiry, and no secret or full session URL — owner-pasted output this session.
-- Verified: the cron worker recorded a recent successful run with no error — owner-pasted `/var/lib/admin-audit/jobs/scan-worker` output this session.
+- Verified: plan approved by owner — owner confirmation ("approved. save progress, continue in new session.").
+- Verified: `npm run check` passes — typecheck, lint, prettier, 711/711 tests — command output this session.
+- Verified: new tests pass — `node --test` on the two touched test files, 23/23 — command output this session.
+- Verified: change review #1 no findings — `.agents/reports/verification-findings.md` this session.
+- Unverified: owner test after deploy pending — `sudo scan-domain nxd.fi` on mini → `answer · host is whitelisted`.
 
-**Execution Rules**: do not open the public endpoint; do not store query strings, fragments, paths, userinfo or secrets; scan results stay evidence only and never block automatically.
+**Execution Rules**: the whitelist check runs before the blocklist check (allow beats deny); a missing whitelist file changes nothing.
 
 **Current Status / TODOs**:
-- [x] Write, check, review and approve the implementation plan
-- [x] Implement the private scan queue, cache, worker, budgets, tests and docs
-- [x] Run local checks and the independent change review
-- [x] Commit and push the implementation after owner approval
-- [x] Deploy and run the planned owner verification steps
+- [x] Write, check and get owner approval for the implementation plan
+- [x] Implement the whitelist precheck in `core/checks/scan-queue.ts` + `commands/checks/scan-domain.ts`
+- [x] Add the new test cases (`tests/core/checks/scan-queue.test.ts`, `tests/commands/checks/scan-domain.test.ts`)
+- [x] Update KI docs, the whitelist Repo-checklist line and the Finnish owner docs
+- [x] Run local checks (`npm run check`) and the change review
+- [ ] Commit/push after owner approval; owner test after deploy: `sudo scan-domain nxd.fi` on mini → `answer · host is whitelisted`
 
-**Blockers**: None
+**Blockers**: None — awaiting commit approval
 
-**Files Modified**: `commands/checks/scan-domain.ts`, `commands/checks/scan-queue.ts`, `commands/checks/scan-worker.ts`, `core/checks/probes.ts`, `core/checks/scam-scan.ts`, `core/checks/scan-queue.ts`, `core/system/command-list.ts`, `core/system/jobs.ts`, `server/cron/nxd`, `server/links`, related tests, KI docs, Finnish owner docs and work-log files
-**Plan**: `.agents/plans/scan-queue-private-pilot.md` — approved, implemented, owner-verified
-**Git Context**: `923d9a7 add private scan queue pilot`; pushed with `9695afb add cost-safe public scanner decision`
-**Cycle**: Started 2026-11-28 07:30; Finished 2026-11-28 09:11; Plan rounds 2; Change rounds 2; Owner steps 5/5
+**Files Modified**: `core/checks/scan-queue.ts`, `commands/checks/scan-domain.ts`, `tests/core/checks/scan-queue.test.ts`, `tests/commands/checks/scan-domain.test.ts`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/05-monitoring-and-cli.md`, `docs/ki/conventions.md`, `docs/manual/02-reference.md`, `docs/work-log.md` (this entry); `.agents/plans/scan-whitelist-precheck.md` (plan, scratch)
+**Plan**: `.agents/plans/scan-whitelist-precheck.md` — approved, implemented, reviewed
+**Git Context**: none — no commits this session
+**Cycle**: Started 2026-11-28 09:25; Finished -; Plan rounds -; Change rounds 1; Owner steps 0/1
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (923d9a7)
-**Deployed**: Yes (923d9a7)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress

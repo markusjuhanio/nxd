@@ -45,6 +45,8 @@ export const main = async (
       row('answer', 'host is official');
     } else if (kind === 'nonexistent') {
       row('answer', 'host does not exist');
+    } else if (kind === 'whitelisted') {
+      row('answer', 'host is whitelisted');
     }
   };
   const scanRows = (result: ScanAttemptSuccess) => {
@@ -82,7 +84,8 @@ export const main = async (
   if (
     submission.kind === 'blocked' ||
     submission.kind === 'official' ||
-    submission.kind === 'nonexistent'
+    submission.kind === 'nonexistent' ||
+    submission.kind === 'whitelisted'
   ) {
     precheck(submission.kind);
   } else if (submission.kind === 'cached') {

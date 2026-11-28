@@ -16,6 +16,7 @@ import type {
 
 import { currentCdb } from '../cdb/bundle.ts';
 import { blocklistMask } from '../cdb/decide.ts';
+import { whitelistRules } from '../lists/whitelist.ts';
 import { validDomain } from '../pure/validate.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { errText, NxdError } from '../runtime/errors.ts';
@@ -93,7 +94,8 @@ const SCAN_ROW_FIELDS =
 
 export type ScanLane = 'background' | 'user';
 export type ScanQueueState = 'done' | 'error' | 'queued' | 'scanning';
-export type ScanPrecheck = 'blocked' | 'none' | 'nonexistent' | 'official';
+export type ScanPrecheck =
+  'blocked' | 'none' | 'nonexistent' | 'official' | 'whitelisted';
 
 export interface ScanQueueRow {
   acus: null | number;
@@ -122,7 +124,10 @@ export interface ScanBudgets {
 }
 
 export type ScanSubmitResult =
-  | { host: string; kind: 'blocked' | 'nonexistent' | 'official' }
+  | {
+      host: string;
+      kind: 'blocked' | 'nonexistent' | 'official' | 'whitelisted';
+    }
   | { host: string; kind: 'active' | 'backoff' | 'cached'; row: ScanQueueRow }
   | { host: string; kind: 'queue-full' }
   | { host: string; inserted: boolean; kind: 'queued'; row: ScanQueueRow };
@@ -301,12 +306,20 @@ export const scanBudgetHost = (host: string): string => {
   return labels.slice(-count).join('.');
 };
 
-// Cheap local answers in the plan's fixed order. Only a clear NXDOMAIN is
-// conclusive; every resolver failure or parse miss is inconclusive.
+// Cheap local answers in the plan's fixed order — a whitelist allow beats
+// every deny and scan. Only a clear NXDOMAIN is conclusive; every resolver
+// failure or parse miss is inconclusive.
 export const scanPrecheck = async (
   ctx: ServerContext,
   host: string,
 ): Promise<ScanPrecheck> => {
+  if (
+    whitelistRules(ctx).some((rule) =>
+      rule.below ? sameOrBelow(host, rule.name) : host === rule.name,
+    )
+  ) {
+    return 'whitelisted';
+  }
   try {
     const cdb = currentCdb(ctx, 'blocklist.cdb');
     if (blocklistMask(cdb, host) !== 0) {

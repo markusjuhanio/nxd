@@ -2,7 +2,8 @@
 // cache/queue output and one fake successful scan. Devin and dig are faked;
 // no network or real DNS runs.
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { ScanOutput } from '../../../core/checks/scam-scan.ts';
@@ -147,6 +148,25 @@ void test('scan-domain accepts a URL, answers official precheck and drops link p
   assert.equal(text.includes('user:pass'), false);
   assert.equal(text.includes('.json'), false);
   assert.equal(text.includes(SESSION), false);
+  assert.equal(count.posts(), 0);
+});
+
+void test('scan-domain answers whitelisted without a paid scan', async () => {
+  const { ctx } = scanCtx();
+  mkdirSync(ctx.listsSrcDir, { recursive: true });
+  writeFileSync(
+    join(ctx.listsSrcDir, 'nxd-whitelist.txt'),
+    '||white.example^\n',
+  );
+  const count = fakeScan(ctx);
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['sub.white.example'], io), 0);
+  assert.equal(stderrText(err), '');
+  const text = stdoutText(out);
+  assert.ok(text.startsWith('scan-domain sub.white.example\n'));
+  assert.ok(text.includes('  answer       · host is whitelisted\n'));
+  assert.equal(text.includes('.json'), false);
+  assert.ok(text.endsWith('nothing was blocked yet\n'));
   assert.equal(count.posts(), 0);
 });
 

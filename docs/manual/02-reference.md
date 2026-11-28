@@ -653,7 +653,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 
 ### Yksityinen huijausskanneri (pilotti)
 
-- Maksullista skannausta ei käynnistetä, kun ilmainen esitarkistus antaa selvän vastauksen: nimi on jo estolistalla, se on tunnetun brändin virallinen domain tai nimihaku palauttaa selvän NXDOMAIN-vastauksen. Muut nimihakuvirheet eivät ole selvä vastaus.
+- Maksullista skannausta ei käynnistetä, kun ilmainen esitarkistus antaa selvän vastauksen: nimi on `nxd-whitelist`-sallintalistalla, se on jo estolistalla, se on tunnetun brändin virallinen domain tai nimihaku palauttaa selvän NXDOMAIN-vastauksen. Muut nimihakuvirheet eivät ole selvä vastaus.
 - Tarkan isäntänimen skannitulos säilyy välimuistissa: `legitimate` 24 h ja `scam` tai `unclear` 6 h. Skannausvirheen jälkeen samaa nimeä voi yrittää uudelleen 15 minuutin kuluttua.
 - Uusi skannaus tallennetaan yksityiseen, vain rootin käytössä olevaan SQLite-jonoon `/var/lib/nxd-scan/queue.sqlite`. `scan-domain` yrittää käsitellä jonon heti, ja `/etc/cron.d/nxd` ajaa `scan-worker`-komennon rootina joka minuutti. Lukitus sallii vain yhden jononkäsittelyn kerrallaan, ja yksi ajo käsittelee korkeintaan yhden jonossa olevan skannauksen. Jonossa odottaneet rivit poistetaan 7 vrk:n jälkeen.
 - Skannaustuotokset kansiossa `/var/lib/nxd-scan/` ovat operatiivista näyttöä. Ne eivät ole osa account-tilaa eivätkä kuulu varmuuskopiointiin tai palautukseen. Niillä ei ole automaattista siivousta tässä vaiheessa.

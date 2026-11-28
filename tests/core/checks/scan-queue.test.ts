@@ -171,6 +171,52 @@ void test('prechecks answer blocked, official and clear NXDOMAIN only', async ()
   assert.equal(await scanPrecheck(ctx, 'unclear.example'), 'none');
 });
 
+void test('prechecks answer whitelisted before any deny or scan', async () => {
+  const { ctx } = scanCtx();
+  seedBundle(ctx, { blocklist: [blkEntry('both.example', 1, 1)] });
+  mkdirSync(ctx.listsSrcDir, { recursive: true });
+  writeFileSync(
+    join(ctx.listsSrcDir, 'nxd-whitelist.txt'),
+    '||white.example^\nexact.example.com\nboth.example\n',
+  );
+  assert.equal(await scanPrecheck(ctx, 'sub.white.example'), 'whitelisted');
+  assert.equal(await scanPrecheck(ctx, 'white.example'), 'whitelisted');
+  assert.equal(await scanPrecheck(ctx, 'exact.example.com'), 'whitelisted');
+  assert.equal(await scanPrecheck(ctx, 'sub.exact.example.com'), 'none');
+  assert.equal(await scanPrecheck(ctx, 'both.example'), 'whitelisted');
+});
+
+void test('submitScan answers whitelisted without storing a queue row', async () => {
+  const { ctx } = scanCtx();
+  mkdirSync(ctx.listsSrcDir, { recursive: true });
+  writeFileSync(
+    join(ctx.listsSrcDir, 'nxd-whitelist.txt'),
+    '||white.example^\n',
+  );
+  const result = await submitScan(ctx, 'https://sub.white.example/path');
+  assert.equal(result.kind, 'whitelisted');
+  assert.equal(result.host, 'sub.white.example');
+  assert.equal(existsSync(scanQueueDbPath(ctx)), false);
+});
+
+void test('the worker drops a queued row whose host became whitelisted', async () => {
+  const { ctx } = scanCtx();
+  const calls = successfulDevin(ctx);
+  assert.equal((await submitScan(ctx, 'white.example')).kind, 'queued');
+  mkdirSync(ctx.listsSrcDir, { recursive: true });
+  writeFileSync(
+    join(ctx.listsSrcDir, 'nxd-whitelist.txt'),
+    '||white.example^\n',
+  );
+  const worker = await processScanQueue(ctx);
+  assert.equal(worker.kind, 'precheck');
+  assert.equal(worker.host, 'white.example');
+  assert.equal(worker.precheck, 'whitelisted');
+  assert.equal(queueRow(ctx, 'white.example'), undefined);
+  assert.equal(attemptRows(ctx).length, 0);
+  assert.equal(calls.length, 0);
+});
+
 void test('submitScan stores only the canonical host and dedupes active rows', async () => {
   const { ctx } = scanCtx();
   const first = await submitScan(
