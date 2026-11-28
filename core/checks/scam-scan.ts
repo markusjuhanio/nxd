@@ -123,6 +123,12 @@ export const SCAM_BRANDS: readonly ScanBrand[] = [
   { key: 'traficom', label: 'Traficom', officialDomains: ['traficom.fi'] },
   { key: 'vero', label: 'Vero', officialDomains: ['vero.fi'] },
   { key: 'yle', label: 'Yle', officialDomains: ['yle.fi'] },
+  { key: 'kanta', label: 'Kanta', officialDomains: ['kanta.fi'] },
+  {
+    key: 'omakanta',
+    label: 'Oma Kanta',
+    officialDomains: ['omakanta.kanta.fi'],
+  },
 ];
 
 const API_BASE = 'https://api.devin.ai/v3/organizations';
