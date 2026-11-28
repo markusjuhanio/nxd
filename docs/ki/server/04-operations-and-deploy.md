@@ -13,7 +13,7 @@ related_files:
   - core/system/restore.ts
   - server/cron/nxd
   - commands/checks/scan-worker.ts
-  - core/checks/scan-queue.ts
+  - core/scamwatch/queue.ts
   - core/system/jobs.ts
   - server/apt/dnsdist-21.list
   - server/apt/dnsdist-21.pref

@@ -4,11 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/checks/scan-queue.ts';
-import {
-  processScanQueue,
-  submitScan,
-} from '../../../core/checks/scan-queue.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
+import { processScanQueue, submitScan } from '../../../core/scamwatch/queue.ts';
 import {
   bin,
   makeCtx,

@@ -4,8 +4,8 @@
 // errors still fail the cron job through runJob.
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { processScanQueue } from '../../core/checks/scan-queue.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { processScanQueue } from '../../core/scamwatch/queue.ts';
 import { runJob } from '../../core/system/jobs.ts';
 
 export const main = async (ctx: ServerContext): Promise<number> => {

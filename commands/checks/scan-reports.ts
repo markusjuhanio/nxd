@@ -2,14 +2,14 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
+import { localYmdHms, padRight } from '../../core/pure/format.ts';
+import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { NxdError } from '../../core/runtime/errors.ts';
 import {
   listScanReports,
   readScanReport,
   validScanReportSelector,
-} from '../../core/checks/scam-scan.ts';
-import { localYmdHms, padRight } from '../../core/pure/format.ts';
-import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
-import { NxdError } from '../../core/runtime/errors.ts';
+} from '../../core/scamwatch/reports.ts';
 
 const USAGE = 'usage: scan-reports [id|latest]';
 const LIST_LIMIT = 20;

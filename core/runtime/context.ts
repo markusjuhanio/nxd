@@ -1,6 +1,6 @@
-import type { DevinFetch } from '../checks/scam-scan.ts';
 import type { DotQuery } from '../dnsdist/dot.ts';
 import type { ListFetch } from '../lists/fetch.ts';
+import type { DevinFetch } from '../scamwatch/scanner.ts';
 // core/runtime/context.ts — every server path in one object. Commands take a
 // ServerContext so tests run against a temp-dir copy; entry points never
 // construct one, they get serverContext from runEntry (core/runtime/cli.ts).

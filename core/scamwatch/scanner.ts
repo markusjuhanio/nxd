@@ -1,18 +1,30 @@
-// core/checks/scam-scan.ts — manual one-domain scam scan through the
-// Devin API. The command creates a disposable cloud session with a 3 ACU
-// cap, polls its structured output, applies fixed local rules, and
-// writes review artifacts under ctx.scanDir. Nothing here changes DNS or
-// the blocklist.
-import { chmodSync, mkdirSync, readdirSync } from 'node:fs';
+// core/scamwatch/scanner.ts — one Devin cloud-browser scam scan: config
+// from /etc/devin-api.env, session create/poll capped at 3 ACU and
+// 15 minutes, strict structured-output validation, fixed local verdict,
+// and root-only JSON/review artifacts under ctx.scanDir. The Devin token
+// is only an in-process Authorization header; it is never written to the
+// artifacts or passed to a child process. Nothing here changes DNS or the
+// blocklist.
+import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { localYmd } from '../pure/format.ts';
 import { validDomain } from '../pure/validate.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
+import {
+  asRecord,
+  evaluateScanOutput,
+  parseScanOutput,
+  SCAM_BRANDS,
+  type ScanEvaluation,
+  type ScanOutput,
+  scanReviewSummary,
+  type ScanStoredResult,
+  scanText,
+} from './verdicts.ts';
 
 // minimal fetch surface — tests inject a fake; global fetch satisfies it
 // (same pattern as dynFetch/listFetch). JSON only: error bodies are not
@@ -29,32 +41,6 @@ export interface DevinFetch {
   ): Promise<{ json(): Promise<unknown>; ok: boolean; status: number }>;
 }
 
-export interface ScanBrand {
-  key: string;
-  label: string;
-  officialDomains: readonly string[];
-}
-
-export interface ScanOutput {
-  asks_credentials: boolean;
-  asks_payment: boolean;
-  confidence: 'high' | 'low' | 'medium';
-  copied_brand: string;
-  evidence_summary: string;
-  final_domain: string;
-  official_domain: string;
-  outcome: 'error' | 'legitimate' | 'scam' | 'unclear';
-  scan_complete: boolean;
-  uses_brand_identity: boolean;
-}
-
-export interface ScanEvaluation {
-  brandKey: null | string;
-  proposedLines: string[];
-  reason: string;
-  verdict: 'candidate' | 'rejected' | 'review';
-}
-
 export interface ScanDomainResult {
   acusConsumed: null | number;
   domain: string;
@@ -68,7 +54,7 @@ export interface ScanDomainResult {
   sessionUrl: string;
 }
 
-interface DevinSession {
+export interface DevinSession {
   acus_consumed: null | number;
   on_demand_usage: null | number;
   session_id: string;
@@ -77,59 +63,6 @@ interface DevinSession {
   structured_output: unknown;
   url: string;
 }
-
-// Seed table for the first manual scanner. Official domains were verified
-// from the brands' own pages during implementation; matching includes
-// subdomains of these parent domains.
-export const SCAM_BRANDS: readonly ScanBrand[] = [
-  { key: 'aktia', label: 'Aktia', officialDomains: ['aktia.com', 'aktia.fi'] },
-  {
-    key: 'alandsbanken',
-    label: 'Ålandsbanken',
-    officialDomains: ['alandsbanken.fi'],
-  },
-  {
-    key: 'danskebank',
-    label: 'Danske Bank',
-    officialDomains: ['danskebank.com', 'danskebank.fi'],
-  },
-  {
-    key: 'dna',
-    label: 'DNA',
-    officialDomains: ['corporate.dna.fi', 'dna.fi'],
-  },
-  {
-    key: 'elisa',
-    label: 'Elisa',
-    officialDomains: ['elisa.com', 'elisa.fi'],
-  },
-  { key: 'kela', label: 'Kela', officialDomains: ['kela.fi'] },
-  {
-    key: 'mobilepay',
-    label: 'Vipps MobilePay',
-    officialDomains: ['mobilepay.fi', 'vippsmobilepay.com'],
-  },
-  {
-    key: 'nordea',
-    label: 'Nordea',
-    officialDomains: ['nordea.com', 'nordea.fi'],
-  },
-  { key: 'omasp', label: 'OmaSp', officialDomains: ['omasp.fi'] },
-  { key: 'op', label: 'OP', officialDomains: ['op.fi'] },
-  { key: 'poppankki', label: 'POP Pankki', officialDomains: ['poppankki.fi'] },
-  { key: 'posti', label: 'Posti', officialDomains: ['posti.fi'] },
-  { key: 'spankki', label: 'S-Pankki', officialDomains: ['s-pankki.fi'] },
-  { key: 'telia', label: 'Telia', officialDomains: ['telia.fi'] },
-  { key: 'traficom', label: 'Traficom', officialDomains: ['traficom.fi'] },
-  { key: 'vero', label: 'Vero', officialDomains: ['vero.fi'] },
-  { key: 'yle', label: 'Yle', officialDomains: ['yle.fi'] },
-  { key: 'kanta', label: 'Kanta', officialDomains: ['kanta.fi'] },
-  {
-    key: 'omakanta',
-    label: 'Oma Kanta',
-    officialDomains: ['omakanta.kanta.fi'],
-  },
-];
 
 const API_BASE = 'https://api.devin.ai/v3/organizations';
 const API_TIMEOUT_MS = 30_000;
@@ -146,7 +79,7 @@ const DEVIN_MODES = new Set<string>(DEVIN_MODE_VALUES);
 const MAX_ACU_LIMIT = 3;
 const MAX_POLLS = 90; // 90 × 10 s = the 15 minute scan wait
 const POLL_MS = 10_000;
-const SESSION_ID_RE = /^(?:devin-)?[A-Za-z0-9_-]{1,80}$/;
+export const SESSION_ID_RE = /^(?:devin-)?[A-Za-z0-9_-]{1,80}$/;
 const TERMINAL_STATUSES = new Set(['error', 'exit', 'suspended']);
 
 const SCAN_OUTPUT_SCHEMA = {
@@ -181,28 +114,6 @@ const SCAN_OUTPUT_SCHEMA = {
   type: 'object',
 } as const;
 
-const asRecord = (value: unknown): null | Record<string, unknown> => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return null;
-  }
-  return value as Record<string, unknown>;
-};
-
-const canonBrand = (value: string): string =>
-  value
-    .normalize('NFD')
-    .toLowerCase()
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]/g, '');
-
-const scanText = (value: string): string =>
-  Array.from(value, (ch) => {
-    const code = ch.codePointAt(0) ?? 0;
-    return code < 32 || code === 127 ? ' ' : ch;
-  })
-    .join('')
-    .trim();
-
 const validSessionUrl = (value: string): boolean =>
   value.startsWith('https://') &&
   Array.from(value).every((ch) => {
@@ -210,66 +121,7 @@ const validSessionUrl = (value: string): boolean =>
     return code > 32 && code !== 127;
   });
 
-const invalidOutput = (field: string): never => {
-  throw new NxdError('invalid', `devin structured output invalid: ${field}`);
-};
-
-const stringField = (obj: Record<string, unknown>, field: string): string => {
-  const value = obj[field];
-  if (typeof value !== 'string') {
-    invalidOutput(field);
-  }
-  return value as string;
-};
-
-const boolField = (obj: Record<string, unknown>, field: string): boolean => {
-  const value = obj[field];
-  if (typeof value !== 'boolean') {
-    invalidOutput(field);
-  }
-  return value as boolean;
-};
-
-const enumField = <T extends string>(
-  obj: Record<string, unknown>,
-  field: string,
-  allowed: readonly T[],
-): T => {
-  const value = obj[field];
-  if (typeof value !== 'string' || !allowed.includes(value as T)) {
-    invalidOutput(field);
-  }
-  return value as T;
-};
-
-// Validate the whole structured object before any local rule consumes it.
-// Wrong types are rejected; the scanner never guesses a missing value.
-export const parseScanOutput = (value: unknown): ScanOutput => {
-  const obj = asRecord(value);
-  if (obj === null) {
-    invalidOutput('object');
-  }
-  const rec = obj as Record<string, unknown>;
-  return {
-    asks_credentials: boolField(rec, 'asks_credentials'),
-    asks_payment: boolField(rec, 'asks_payment'),
-    confidence: enumField(rec, 'confidence', ['high', 'medium', 'low']),
-    copied_brand: stringField(rec, 'copied_brand'),
-    evidence_summary: stringField(rec, 'evidence_summary'),
-    final_domain: stringField(rec, 'final_domain'),
-    official_domain: stringField(rec, 'official_domain'),
-    outcome: enumField(rec, 'outcome', [
-      'scam',
-      'legitimate',
-      'unclear',
-      'error',
-    ]),
-    scan_complete: boolField(rec, 'scan_complete'),
-    uses_brand_identity: boolField(rec, 'uses_brand_identity'),
-  };
-};
-
-const parseSession = (value: unknown): DevinSession => {
+export const parseSession = (value: unknown): DevinSession => {
   const obj = asRecord(value);
   const bad = (field: string): never => {
     throw new NxdError('failed', `devin api response invalid: ${field}`);
@@ -439,258 +291,8 @@ const pollScan = async (
   };
 };
 
-export const sameOrBelow = (domain: string, parent: string): boolean =>
-  domain === parent || domain.endsWith(`.${parent}`);
-
-// The candidate rule is deliberately fixed and local. Devin's output is
-// evidence only; a proposed block needs high-confidence scam evidence for a
-// known copied brand, a credential or payment ask, and a final domain that
-// stayed inside the scanned domain and is not that brand's official domain.
-export const evaluateScanOutput = (
-  domain: string,
-  output: ScanOutput,
-  nowMs: number,
-): ScanEvaluation => {
-  const copied = canonBrand(output.copied_brand);
-  const brand =
-    SCAM_BRANDS.find(
-      (b) => canonBrand(b.key) === copied || canonBrand(b.label) === copied,
-    ) ?? null;
-  const finalDomain = output.final_domain
-    .trim()
-    .toLowerCase()
-    .replace(/\.$/, '');
-  const finalValid = validDomain(finalDomain);
-
-  if (finalValid && !sameOrBelow(finalDomain, domain)) {
-    return {
-      brandKey: brand?.key ?? null,
-      proposedLines: [],
-      reason: 'redirected away from the input domain',
-      verdict: 'rejected',
-    };
-  }
-  if (
-    brand !== null &&
-    finalValid &&
-    brand.officialDomains.some((official) => sameOrBelow(finalDomain, official))
-  ) {
-    return {
-      brandKey: brand.key,
-      proposedLines: [],
-      reason: 'final domain is an official domain',
-      verdict: 'rejected',
-    };
-  }
-  if (output.outcome === 'legitimate') {
-    return {
-      brandKey: brand?.key ?? null,
-      proposedLines: [],
-      reason: 'reported legitimate',
-      verdict: 'rejected',
-    };
-  }
-  const review = (reason: string): ScanEvaluation => ({
-    brandKey: brand?.key ?? null,
-    proposedLines: [],
-    reason,
-    verdict: 'review',
-  });
-  if (output.outcome !== 'scam') {
-    return review('scan did not confirm scam');
-  }
-  if (output.confidence !== 'high') {
-    return review('confidence is not high');
-  }
-  if (brand === null) {
-    return review('copied brand is not in the seed table');
-  }
-  if (!output.uses_brand_identity) {
-    return review('brand identity is not used');
-  }
-  if (!output.asks_credentials && !output.asks_payment) {
-    return review('no credential or payment ask');
-  }
-  if (!finalValid) {
-    return review('final domain is missing or invalid');
-  }
-  return {
-    brandKey: brand.key,
-    proposedLines: [
-      `! ${localYmd(nowMs)} scan-domain ${brand.key}`,
-      `||${domain}^`,
-    ],
-    reason: 'strong scam evidence',
-    verdict: 'candidate',
-  };
-};
-
-export const scanReviewSummary = (
-  verdict: ScanEvaluation['verdict'],
-  outcome: ScanOutput['outcome'],
-): string => {
-  if (verdict === 'candidate') {
-    return 'strong scam signs found; review the proposed block line';
-  }
-  if (verdict === 'review') {
-    return outcome === 'scam'
-      ? 'possible scam signs found; manual review needed'
-      : 'scan was unsure; manual review needed';
-  }
-  if (outcome === 'legitimate') {
-    return 'no scam signs found; no block proposed';
-  }
-  return 'scan did not confirm a scam; no block proposed';
-};
-
-const invalidReport = (name: string, field: string): never => {
-  throw new NxdError('invalid', `scan report invalid: ${name}: ${field}`);
-};
-
-const parseReportArtifact = (name: string, text: string, scanDir: string) => {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    invalidReport(name, 'json');
-  }
-  const obj = asRecord(value);
-  if (obj === null) {
-    invalidReport(name, 'object');
-  }
-  const rec = obj as Record<string, unknown>;
-  const str = (field: string): string => {
-    const fieldValue = rec[field];
-    if (typeof fieldValue !== 'string') {
-      invalidReport(name, field);
-    }
-    return fieldValue as string;
-  };
-  const domain = str('input_domain');
-  if (!validDomain(domain)) {
-    invalidReport(name, 'input_domain');
-  }
-  const scannedAtMs = Date.parse(str('scanned_at'));
-  if (!Number.isFinite(scannedAtMs)) {
-    invalidReport(name, 'scanned_at');
-  }
-  let session: DevinSession;
-  try {
-    session = parseSession({ ...rec, url: rec.session_url });
-  } catch {
-    throw new NxdError('invalid', `scan report invalid: ${name}: session`);
-  }
-  if (`${session.session_id}.json` !== name) {
-    invalidReport(name, 'session_id');
-  }
-  const base = {
-    acusConsumed: session.acus_consumed,
-    domain,
-    id: session.session_id,
-    jsonPath: join(scanDir, name),
-    onDemandUsage: session.on_demand_usage,
-    reviewPath: join(scanDir, `${session.session_id}.review.txt`),
-    scannedAtMs,
-    status:
-      session.status_detail === ''
-        ? session.status
-        : `${session.status} ${session.status_detail}`,
-  };
-  if (rec.structured_output === null) {
-    const error = scanText(str('error'));
-    if (error === '') {
-      invalidReport(name, 'error');
-    }
-    return {
-      ...base,
-      error,
-      outcome: 'error',
-      summary: 'scan failed; nothing was blocked',
-      verdict: 'failed',
-    };
-  }
-  let output: ScanOutput;
-  try {
-    output = parseScanOutput(rec.structured_output);
-  } catch {
-    throw new NxdError(
-      'invalid',
-      `scan report invalid: ${name}: structured_output`,
-    );
-  }
-  if (!output.scan_complete) {
-    invalidReport(name, 'structured_output.scan_complete');
-  }
-  const evaluation = evaluateScanOutput(domain, output, scannedAtMs);
-  return {
-    ...base,
-    error: null,
-    outcome: output.outcome,
-    summary: scanReviewSummary(evaluation.verdict, output.outcome),
-    verdict: evaluation.verdict,
-  };
-};
-
-export const listScanReports = (ctx: ServerContext) => {
-  let names: string[];
-  try {
-    names = readdirSync(ctx.scanDir);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
-      return [];
-    }
-    throw err;
-  }
-  const reports = names
-    .filter(
-      (name) => name.endsWith('.json') && SESSION_ID_RE.test(name.slice(0, -5)),
-    )
-    .map((name) => {
-      const text = readIfExists(join(ctx.scanDir, name));
-      if (text === null) {
-        throw new NxdError('invalid', `scan report invalid: ${name}: json`);
-      }
-      return parseReportArtifact(name, text, ctx.scanDir);
-    });
-  reports.sort(
-    (a, b) => b.scannedAtMs - a.scannedAtMs || b.id.localeCompare(a.id),
-  );
-  return reports;
-};
-
-export const validScanReportSelector = (selector: string): boolean =>
-  selector === 'latest' || SESSION_ID_RE.test(selector);
-
-export const readScanReport = (ctx: ServerContext, selector: string) => {
-  const reports = listScanReports(ctx);
-  if (selector === 'latest' && reports.length === 0) {
-    throw new NxdError('not-found', 'no scan reports');
-  }
-  const matches =
-    selector === 'latest'
-      ? reports.slice(0, 1)
-      : reports.filter((report) => report.id.startsWith(selector));
-  if (matches.length === 0) {
-    throw new NxdError('not-found', `scan report not found: ${selector}`);
-  }
-  if (matches.length > 1) {
-    throw new NxdError('invalid', `scan report id is ambiguous: ${selector}`);
-  }
-  const report = matches[0];
-  if (report.error !== null) {
-    return { report, reviewText: null };
-  }
-  const reviewText = readIfExists(report.reviewPath);
-  if (reviewText === null) {
-    throw new NxdError('failed', `scan review missing: ${report.id}`);
-  }
-  return { report, reviewText };
-};
-
 // One scan attempt, split from the throwing command-facing wrapper so the
-// queue worker can record poll failures as scan data. The Devin token is
-// only an in-process Authorization header; it is never written to the
-// artifacts or passed to a child process.
+// queue worker can record poll failures as scan data.
 export interface ScanAttemptSuccess extends ScanDomainResult {
   ok: true;
 }
@@ -707,6 +309,23 @@ export interface ScanAttemptFailure {
 }
 
 export type ScanAttemptResult = ScanAttemptFailure | ScanAttemptSuccess;
+
+const storedResult = (
+  output: ScanOutput,
+  evaluation: ScanEvaluation,
+): ScanStoredResult => ({
+  outcome: output.outcome,
+  reason: evaluation.reason,
+  summary: scanReviewSummary(evaluation.verdict, output.outcome),
+  verdict: evaluation.verdict,
+});
+
+const failedResult = (error: string): ScanStoredResult => ({
+  outcome: 'error',
+  reason: error,
+  summary: 'scan failed; nothing was blocked',
+  verdict: 'failed',
+});
 
 export const scanDomainAttempt = async (
   ctx: ServerContext,
@@ -770,6 +389,7 @@ export const scanDomainAttempt = async (
       error: poll.failure,
       input_domain: domain,
       on_demand_usage: session.on_demand_usage,
+      result: failedResult(poll.failure),
       scanned_at: new Date(nowMs).toISOString(),
       session_id: session.session_id,
       session_url: session.url,
@@ -797,6 +417,7 @@ export const scanDomainAttempt = async (
     acus_consumed: session.acus_consumed,
     input_domain: domain,
     on_demand_usage: session.on_demand_usage,
+    result: storedResult(output, evaluation),
     scanned_at: new Date(nowMs).toISOString(),
     session_id: session.session_id,
     session_url: session.url,

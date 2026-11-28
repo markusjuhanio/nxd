@@ -5,18 +5,16 @@
 // evidence and never block anything automatically.
 import { join } from 'node:path';
 
-import type { ScanAttemptSuccess } from '../../core/checks/scam-scan.ts';
-import type {
-  ScanPrecheck,
-  ScanQueueRow,
-} from '../../core/checks/scan-queue.ts';
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
+import type { ScanPrecheck } from '../../core/scamwatch/intake.ts';
+import type { ScanQueueRow } from '../../core/scamwatch/queue.ts';
+import type { ScanAttemptSuccess } from '../../core/scamwatch/scanner.ts';
 
-import { processScanQueue, submitScan } from '../../core/checks/scan-queue.ts';
 import { localYmdHms, padRight } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
+import { processScanQueue, submitScan } from '../../core/scamwatch/queue.ts';
 
 const USAGE = 'usage: scan-domain <domain-or-url>';
 

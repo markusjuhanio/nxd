@@ -1,5 +1,6 @@
-// Tests for core/checks/scan-queue.ts — canonical intake, free prechecks,
-// exact-host cache, dedupe, budget gates, expiry, locking and worker recording.
+// Tests for core/scamwatch/intake.ts and core/scamwatch/queue.ts —
+// canonical intake, free prechecks, exact-host cache, dedupe, budget gates,
+// expiry, locking and worker recording.
 // Devin and dig are faked; no network or real DNS runs.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
@@ -7,18 +8,21 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
-import type { DevinFetch, ScanOutput } from '../../../core/checks/scam-scan.ts';
+import type { DevinFetch } from '../../../core/scamwatch/scanner.ts';
+import type { ScanOutput } from '../../../core/scamwatch/verdicts.ts';
 
+import { NxdError } from '../../../core/runtime/errors.ts';
 import {
   canonicalScanHost,
-  processScanQueue,
   scanBudgetHost,
   scanPrecheck,
+} from '../../../core/scamwatch/intake.ts';
+import {
+  processScanQueue,
   scanQueueDbPath,
   scanQueueStatus,
   submitScan,
-} from '../../../core/checks/scan-queue.ts';
-import { NxdError } from '../../../core/runtime/errors.ts';
+} from '../../../core/scamwatch/queue.ts';
 import {
   bin,
   blkEntry,

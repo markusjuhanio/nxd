@@ -1,28 +1,26 @@
-// core/checks/scan-queue.ts — private scan intake, exact-host cache,
-// SQLite queue, one-worker scan selection, and local cost budgets. The
-// queue stores canonical hosts only; submitted URL paths, query strings,
-// fragments, and userinfo never reach the database or the scanner.
+// core/scamwatch/queue.ts — private scan queue: canonical-host intake
+// hand-off, exact-host cache, SQLite queue at queue.sqlite, one-worker
+// scan selection, and local cost budgets. The queue stores canonical
+// hosts only; submitted URL paths, query strings, fragments, and userinfo
+// never reach the database or the scanner.
 import { chmodSync, existsSync, mkdirSync } from 'node:fs';
-import { isIP } from 'node:net';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import type { ServerContext } from '../runtime/context.ts';
-import type {
-  ScanAttemptSuccess,
-  ScanEvaluation,
-  ScanOutput,
-} from './scam-scan.ts';
+import type { ScanAttemptSuccess } from './scanner.ts';
+import type { ScanEvaluation, ScanOutput } from './verdicts.ts';
 
-import { currentCdb } from '../cdb/bundle.ts';
-import { blocklistMask } from '../cdb/decide.ts';
-import { whitelistRules } from '../lists/whitelist.ts';
-import { validDomain } from '../pure/validate.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { errText, NxdError } from '../runtime/errors.ts';
 import { readIfExists, withFileLock } from '../runtime/fsx.ts';
-import { digOut } from './probes.ts';
-import { sameOrBelow, SCAM_BRANDS, scanDomainAttempt } from './scam-scan.ts';
+import {
+  canonicalScanHost,
+  scanBudgetHost,
+  scanPrecheck,
+  type ScanPrecheck,
+} from './intake.ts';
+import { scanDomainAttempt } from './scanner.ts';
 
 const DAY_MS = 24 * 3600 * 1000;
 const ERROR_BACKOFF_MS = 15 * 60 * 1000;
@@ -33,69 +31,8 @@ const MONTH_MS = 30 * DAY_MS;
 const QUEUED_EXPIRY_MS = 7 * DAY_MS;
 const STALE_SCANNING_MS = 20 * 60 * 1000;
 
-const TWO_PART_SUFFIXES = new Set([
-  'ac.uk',
-  'co.jp',
-  'co.nz',
-  'co.uk',
-  'com.au',
-  'com.br',
-  'com.mx',
-  'gov.uk',
-  'net.au',
-  'org.au',
-  'org.uk',
-]);
-
-const SCAN_QUEUE_SCHEMA = `
-CREATE TABLE IF NOT EXISTS scan_queue (
-  host TEXT PRIMARY KEY,
-  budget_host TEXT NOT NULL,
-  lane TEXT NOT NULL,
-  state TEXT NOT NULL,
-  outcome TEXT NOT NULL,
-  verdict TEXT NOT NULL,
-  report_count INTEGER NOT NULL,
-  scan_started_ms INTEGER NOT NULL,
-  scan_finished_ms INTEGER NOT NULL,
-  cache_until_ms INTEGER NOT NULL,
-  session_id TEXT NOT NULL,
-  acus REAL,
-  cost REAL,
-  error TEXT NOT NULL,
-  created_ms INTEGER NOT NULL,
-  updated_ms INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS scan_queue_state_lane_created
-  ON scan_queue (state, lane, created_ms);
-CREATE INDEX IF NOT EXISTS scan_queue_started
-  ON scan_queue (scan_started_ms);
-CREATE INDEX IF NOT EXISTS scan_queue_budget_started
-  ON scan_queue (budget_host, scan_started_ms);
-CREATE TABLE IF NOT EXISTS scan_attempts (
-  id INTEGER PRIMARY KEY,
-  host TEXT NOT NULL,
-  budget_host TEXT NOT NULL,
-  lane TEXT NOT NULL,
-  started_ms INTEGER NOT NULL,
-  acus REAL,
-  cost REAL
-);
-CREATE INDEX IF NOT EXISTS scan_attempts_started
-  ON scan_attempts (started_ms);
-CREATE INDEX IF NOT EXISTS scan_attempts_budget_started
-  ON scan_attempts (budget_host, started_ms);
-`;
-
-const SCAN_ROW_FIELDS =
-  'host, budget_host, lane, state, outcome, verdict, report_count, ' +
-  'scan_started_ms, scan_finished_ms, cache_until_ms, session_id, acus, ' +
-  'cost, error, created_ms, updated_ms';
-
 export type ScanLane = 'background' | 'user';
 export type ScanQueueState = 'done' | 'error' | 'queued' | 'scanning';
-export type ScanPrecheck =
-  'blocked' | 'none' | 'nonexistent' | 'official' | 'whitelisted';
 
 export interface ScanQueueRow {
   acus: null | number;
@@ -154,6 +91,51 @@ export interface ScanQueueStatus {
   rows: ScanQueueRow[];
   unknownUsage: number;
 }
+
+const SCAN_QUEUE_SCHEMA = `
+CREATE TABLE IF NOT EXISTS scan_queue (
+  host TEXT PRIMARY KEY,
+  budget_host TEXT NOT NULL,
+  lane TEXT NOT NULL,
+  state TEXT NOT NULL,
+  outcome TEXT NOT NULL,
+  verdict TEXT NOT NULL,
+  report_count INTEGER NOT NULL,
+  scan_started_ms INTEGER NOT NULL,
+  scan_finished_ms INTEGER NOT NULL,
+  cache_until_ms INTEGER NOT NULL,
+  session_id TEXT NOT NULL,
+  acus REAL,
+  cost REAL,
+  error TEXT NOT NULL,
+  created_ms INTEGER NOT NULL,
+  updated_ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS scan_queue_state_lane_created
+  ON scan_queue (state, lane, created_ms);
+CREATE INDEX IF NOT EXISTS scan_queue_started
+  ON scan_queue (scan_started_ms);
+CREATE INDEX IF NOT EXISTS scan_queue_budget_started
+  ON scan_queue (budget_host, scan_started_ms);
+CREATE TABLE IF NOT EXISTS scan_attempts (
+  id INTEGER PRIMARY KEY,
+  host TEXT NOT NULL,
+  budget_host TEXT NOT NULL,
+  lane TEXT NOT NULL,
+  started_ms INTEGER NOT NULL,
+  acus REAL,
+  cost REAL
+);
+CREATE INDEX IF NOT EXISTS scan_attempts_started
+  ON scan_attempts (started_ms);
+CREATE INDEX IF NOT EXISTS scan_attempts_budget_started
+  ON scan_attempts (budget_host, started_ms);
+`;
+
+const SCAN_ROW_FIELDS =
+  'host, budget_host, lane, state, outcome, verdict, report_count, ' +
+  'scan_started_ms, scan_finished_ms, cache_until_ms, session_id, acus, ' +
+  'cost, error, created_ms, updated_ms';
 
 const scanErr = (message: string): never => {
   throw new NxdError('failed', `scan queue invalid: ${message}`);
@@ -268,78 +250,6 @@ const listRows = (db: DatabaseSync, limit: number): ScanQueueRow[] => {
     )
     .all(limit)
     .map(rowOf);
-};
-
-// Canonical intake happens before every other step. A URL contributes only
-// its hostname; bare input must already be a plain host. The fixed error
-// text deliberately does not echo the submitted string.
-export const canonicalScanHost = (input: string): string => {
-  const trimmed = input.trim();
-  let host: string;
-  if (trimmed === '') {
-    throw new NxdError('invalid', 'invalid domain or url');
-  }
-  if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(trimmed)) {
-    try {
-      host = new URL(trimmed).hostname;
-    } catch {
-      throw new NxdError('invalid', 'invalid domain or url');
-    }
-  } else {
-    host = trimmed;
-  }
-  host = host.toLowerCase().replace(/\.$/, '');
-  const ipText =
-    host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
-  if (isIP(ipText) !== 0 || !validDomain(host)) {
-    throw new NxdError('invalid', 'invalid domain or url');
-  }
-  return host;
-};
-
-// Pilot approximation of a registrable domain: the last two labels, or the
-// last three for a small explicit list of common two-part public suffixes.
-export const scanBudgetHost = (host: string): string => {
-  const labels = host.split('.');
-  const lastTwo = labels.slice(-2).join('.');
-  const count = TWO_PART_SUFFIXES.has(lastTwo) ? 3 : 2;
-  return labels.slice(-count).join('.');
-};
-
-// Cheap local answers in the plan's fixed order — a whitelist allow beats
-// every deny and scan. Only a clear NXDOMAIN is conclusive; every resolver
-// failure or parse miss is inconclusive.
-export const scanPrecheck = async (
-  ctx: ServerContext,
-  host: string,
-): Promise<ScanPrecheck> => {
-  if (
-    whitelistRules(ctx).some((rule) =>
-      rule.below ? sameOrBelow(host, rule.name) : host === rule.name,
-    )
-  ) {
-    return 'whitelisted';
-  }
-  try {
-    const cdb = currentCdb(ctx, 'blocklist.cdb');
-    if (blocklistMask(cdb, host) !== 0) {
-      return 'blocked';
-    }
-  } catch {
-    // A missing or unreadable bundle disables only this cost-saving precheck.
-  }
-  if (
-    SCAM_BRANDS.some((brand) =>
-      brand.officialDomains.some((official) => sameOrBelow(host, official)),
-    )
-  ) {
-    return 'official';
-  }
-  const out = await digOut(ctx, ['+time=3', '+tries=1', '@127.0.0.1', host]);
-  if (/status: NXDOMAIN\b/.test(out)) {
-    return 'nonexistent';
-  }
-  return 'none';
 };
 
 const budgetValue = (

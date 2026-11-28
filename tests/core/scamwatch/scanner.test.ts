@@ -1,20 +1,26 @@
-// Tests for core/checks/scam-scan.ts — validation, the fixed candidate
-// rule, Devin request shape, failure handling, timeout and artifact writes.
+// Tests for core/scamwatch/scanner.ts and core/scamwatch/verdicts.ts —
+// validation, the fixed candidate rule, Devin request shape, failure
+// handling, timeout and artifact writes.
 // ctx.devinFetch is faked; no network call or child program runs.
 import assert from 'node:assert/strict';
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
-import type { DevinFetch, ScanOutput } from '../../../core/checks/scam-scan.ts';
+import type { DevinFetch } from '../../../core/scamwatch/scanner.ts';
+import type { ScanOutput } from '../../../core/scamwatch/verdicts.ts';
 
+import { localYmd } from '../../../core/pure/format.ts';
+import { readScanReport } from '../../../core/scamwatch/reports.ts';
+import {
+  scanDomain,
+  scanDomainAttempt,
+} from '../../../core/scamwatch/scanner.ts';
 import {
   evaluateScanOutput,
   parseScanOutput,
-  scanDomain,
-  scanDomainAttempt,
   scanReviewSummary,
-} from '../../../core/checks/scam-scan.ts';
-import { localYmd } from '../../../core/pure/format.ts';
+} from '../../../core/scamwatch/verdicts.ts';
 import { makeCtx } from '../../helpers.ts';
 
 const NOW = Date.parse('2026-11-27T12:00:00Z');
@@ -196,7 +202,7 @@ void test('scanDomain rejects an invalid mode before any API request', async () 
   const { ctx } = scanCtx();
   writeFileSync(
     ctx.devinApiEnv,
-    `DEVIN_API_KEY=${TOKEN}\nDEVIN_ORG_ID=${ORG}\nDEVIN_MODE=free\n`,
+    `DEVIN_API_KEY=${TOKEN}\nDEVIN_ORG_ID=${ORG}\nDEVIN_MODE=bogus\n`,
   );
   const { calls, fetchFn } = fakeDevin(() => session('running'));
   ctx.devinFetch = fetchFn;
@@ -207,7 +213,7 @@ void test('scanDomain rejects an invalid mode before any API request', async () 
     assert.match(message, /fast, fast-ultra, fusion, lite, normal, ultra/);
     assert.equal(message.includes(TOKEN), false);
     assert.equal(message.includes(ORG), false);
-    assert.equal(message.includes('free'), false);
+    assert.equal(message.includes('bogus'), false);
     return true;
   });
   assert.equal(calls.length, 0);
@@ -350,6 +356,13 @@ void test('scanDomain rejects terminal sessions and malformed structured output'
     assert.equal(artifact.acus_consumed, 3);
     assert.equal(artifact.on_demand_usage, 0.6);
     assert.equal(artifact.structured_output, null);
+    assert.deepEqual(artifact.result, {
+      outcome: 'error',
+      reason:
+        'devin scan ended without complete output: suspended usage_limit_exceeded',
+      summary: 'scan failed; nothing was blocked',
+      verdict: 'failed',
+    });
   }
 });
 
@@ -434,6 +447,12 @@ void test('scanDomain creates a lite capped disposable session and writes root-o
   const artifact = JSON.parse(jsonText) as Record<string, unknown>;
   assert.equal(artifact.acus_consumed, 1.5);
   assert.equal(artifact.on_demand_usage, 0.12);
+  assert.deepEqual(artifact.result, {
+    outcome: 'scam',
+    reason: 'strong scam evidence',
+    summary: scanReviewSummary('candidate', 'scam'),
+    verdict: 'candidate',
+  });
   assert.equal(
     reviewText,
     'scan-domain review\n\n' +
@@ -488,4 +507,77 @@ void test('scanDomainAttempt returns structured poll failure data and evidence',
   assert.equal(artifact.structured_output, null);
   assert.equal(artifact.acus_consumed, 0.5);
   assert.equal(artifact.on_demand_usage, 0.04);
+  assert.deepEqual(artifact.result, {
+    outcome: 'error',
+    reason: 'devin scan ended without complete output: exit finished',
+    summary: 'scan failed; nothing was blocked',
+    verdict: 'failed',
+  });
+});
+
+const REPORT_ID = '33333333333333333333333333333333';
+
+const reportArtifact = (over: Record<string, unknown> = {}): string =>
+  `${JSON.stringify(
+    {
+      acus_consumed: 0,
+      input_domain: 'example.com',
+      on_demand_usage: null,
+      scanned_at: '2026-11-27T21:00:00.000Z',
+      session_id: REPORT_ID,
+      session_url: `https://app.devin.ai/sessions/${REPORT_ID}`,
+      status: 'exit',
+      status_detail: 'finished',
+      structured_output: output({
+        asks_credentials: false,
+        copied_brand: '',
+        evidence_summary: 'legitimate page',
+        final_domain: 'example.com',
+        official_domain: '',
+        outcome: 'legitimate',
+        uses_brand_identity: false,
+      }),
+      ...over,
+    },
+    null,
+    2,
+  )}\n`;
+
+const writeReportFiles = (
+  ctx: { scanDir: string },
+  artifactText: string,
+): void => {
+  mkdirSync(ctx.scanDir, { recursive: true });
+  writeFileSync(join(ctx.scanDir, `${REPORT_ID}.json`), artifactText);
+  writeFileSync(join(ctx.scanDir, `${REPORT_ID}.review.txt`), 'review\n');
+};
+
+void test('readScanReport prefers a stored result over recomputation', () => {
+  const { ctx } = scanCtx();
+  writeReportFiles(
+    ctx,
+    reportArtifact({
+      result: {
+        outcome: 'scam',
+        reason: 'stored reason wins',
+        summary: 'stored summary wins',
+        verdict: 'candidate',
+      },
+    }),
+  );
+  const { report } = readScanReport(ctx, 'latest');
+  assert.equal(report.error, null);
+  assert.equal(report.outcome, 'scam');
+  assert.equal(report.verdict, 'candidate');
+  assert.equal(report.summary, 'stored summary wins');
+});
+
+void test('readScanReport recomputes verdict and summary for a legacy artifact without result', () => {
+  const { ctx } = scanCtx();
+  writeReportFiles(ctx, reportArtifact());
+  const { report } = readScanReport(ctx, 'latest');
+  assert.equal(report.error, null);
+  assert.equal(report.outcome, 'legitimate');
+  assert.equal(report.verdict, 'rejected');
+  assert.equal(report.summary, 'no scam signs found; no block proposed');
 });

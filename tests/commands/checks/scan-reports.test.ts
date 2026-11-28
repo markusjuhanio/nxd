@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import type { ScanOutput } from '../../../core/checks/scam-scan.ts';
+import type { ScanOutput } from '../../../core/scamwatch/verdicts.ts';
 
 import { main } from '../../../commands/checks/scan-reports.ts';
 import { localYmdHms } from '../../../core/pure/format.ts';

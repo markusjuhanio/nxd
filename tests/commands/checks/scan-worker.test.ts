@@ -6,11 +6,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import type { ScanOutput } from '../../../core/checks/scam-scan.ts';
+import type { ScanOutput } from '../../../core/scamwatch/verdicts.ts';
 
 import { main } from '../../../commands/checks/scan-worker.ts';
-import { submitScan } from '../../../core/checks/scan-queue.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
+import { submitScan } from '../../../core/scamwatch/queue.ts';
 import {
   bin,
   makeCtx,
