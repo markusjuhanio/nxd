@@ -97,7 +97,7 @@ export const SCAM_BRANDS: readonly ScanBrand[] = [
 
 // True when the host is one of the seed brands' official domains (or a
 // subdomain of one). Shared by scanPrecheck, background discovery and
-// the block-entries add guard.
+// the scan-entries add guard.
 export const officialScanHost = (host: string): boolean =>
   SCAM_BRANDS.some((brand) =>
     brand.officialDomains.some((official) => sameOrBelow(host, official)),

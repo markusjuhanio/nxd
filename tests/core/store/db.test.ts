@@ -12,16 +12,15 @@ import type { StoreRows } from '../../../core/store/db.ts';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
 import {
-  type BlockEntryRow,
-  closeBlockEntryRow,
-  countExpiredBlockEntries,
+  closeScanEntryRow,
+  countExpiredScanEntries,
   countOwnDomainRows,
   deleteAccountRow,
   deleteDebugRows,
   deleteOwnDomainRows,
   deleteProfileRows,
   deleteUserRowIfProfileless,
-  expireBlockEntryRows,
+  expireScanEntryRows,
   getAccountRow,
   getProfileRow,
   getUserRow,
@@ -31,12 +30,12 @@ import {
   insertProfileRow,
   insertUserRow,
   listAccountRows,
-  listActiveBlockEntryRows,
-  listBlockEntryRows,
+  listActiveScanEntryRows,
   listListRows,
   listOwnDomainRows,
   listProfileRows,
   listSafesearchRows,
+  listScanEntryRows,
   listUserRows,
   loadStoreRows,
   openStore,
@@ -44,6 +43,7 @@ import {
   replaceListRows,
   replaceSafesearchRows,
   replaceStoreRows,
+  type ScanEntryRow,
   setAccountQuotaRow,
   setListStatus,
   setProfileField,
@@ -51,7 +51,7 @@ import {
   setProfileThreatlog,
   snapshotStore,
   syncListRows,
-  upsertBlockEntryRow,
+  upsertScanEntryRow,
   withStore,
 } from '../../../core/store/db.ts';
 import { fixtureRows } from '../../helpers.ts';
@@ -74,13 +74,13 @@ void test('openStore creates schema, WAL and 600 files under a traverse-only dir
       .map((r) => r.name);
     assert.deepEqual(tables, [
       'accounts',
-      'block_entries',
       'debug_expiries',
       'limits',
       'lists',
       'own_domains',
       'profiles',
       'safesearch',
+      'scan_entries',
       'users',
     ]);
     const journal = db.prepare('PRAGMA journal_mode').get();
@@ -252,13 +252,13 @@ void test('snapshotStore copies a consistent readOnly-openable snapshot', async 
       .map((r) => r.name);
     assert.deepEqual(tables, [
       'accounts',
-      'block_entries',
       'debug_expiries',
       'limits',
       'lists',
       'own_domains',
       'profiles',
       'safesearch',
+      'scan_entries',
       'users',
     ]);
     const rows = loadStoreRows(db);
@@ -776,13 +776,13 @@ void test('openStore migrates a legacy store: profiles.ecs/.path drop, rows stay
       .map((r) => String(r.name));
     assert.deepEqual(tables, [
       'accounts',
-      'block_entries',
       'debug_expiries',
       'limits',
       'lists',
       'own_domains',
       'profiles',
       'safesearch',
+      'scan_entries',
       'users',
     ]);
   } finally {
@@ -876,10 +876,10 @@ void test('safesearch helpers: whole-table swap, ORDER BY target', () => {
   }
 });
 
-void test('block_entries helpers: upsert re-arms, close and expire flip state', () => {
+void test('scan_entries helpers: upsert re-arms, close and expire flip state', () => {
   const db = openStore(':memory:');
   try {
-    const row: BlockEntryRow = {
+    const row: ScanEntryRow = {
       brandKey: 'nordea',
       expiresMs: 2000,
       firstSeenMs: 1000,
@@ -889,17 +889,17 @@ void test('block_entries helpers: upsert re-arms, close and expire flip state', 
       state: 'active',
       validatedMs: 1500,
     };
-    upsertBlockEntryRow(db, row);
-    assert.deepEqual(listBlockEntryRows(db), [row]);
+    upsertScanEntryRow(db, row);
+    assert.deepEqual(listScanEntryRows(db), [row]);
     // active + unexpired at now=1500, expired at now=2000 (expires_ms <= now)
     assert.deepEqual(
-      listActiveBlockEntryRows(db, 1500).map((r) => r.host),
+      listActiveScanEntryRows(db, 1500).map((r) => r.host),
       ['scam.example.com'],
     );
-    assert.equal(listActiveBlockEntryRows(db, 2000).length, 0);
+    assert.equal(listActiveScanEntryRows(db, 2000).length, 0);
     // a re-add keeps the original first_seen_ms but resets state,
     // validated/expires and the other mutable fields
-    upsertBlockEntryRow(db, {
+    upsertScanEntryRow(db, {
       ...row,
       expiresMs: 9000,
       firstSeenMs: 8000, // ignored on conflict
@@ -908,7 +908,7 @@ void test('block_entries helpers: upsert re-arms, close and expire flip state', 
       state: 'active',
       validatedMs: 7000,
     });
-    assert.deepEqual(listBlockEntryRows(db), [
+    assert.deepEqual(listScanEntryRows(db), [
       {
         ...row,
         expiresMs: 9000,
@@ -918,26 +918,26 @@ void test('block_entries helpers: upsert re-arms, close and expire flip state', 
       },
     ]);
     // close returns the affected count; a second close or a ghost is 0
-    assert.equal(closeBlockEntryRow(db, 'scam.example.com'), 1);
-    assert.equal(listBlockEntryRows(db)[0]?.state, 'closed');
-    assert.equal(closeBlockEntryRow(db, 'scam.example.com'), 0);
-    assert.equal(closeBlockEntryRow(db, 'ghost.example.com'), 0);
+    assert.equal(closeScanEntryRow(db, 'scam.example.com'), 1);
+    assert.equal(listScanEntryRows(db)[0]?.state, 'closed');
+    assert.equal(closeScanEntryRow(db, 'scam.example.com'), 0);
+    assert.equal(closeScanEntryRow(db, 'ghost.example.com'), 0);
     // a closed row is never active and never expires
-    assert.equal(listActiveBlockEntryRows(db, 100).length, 0);
-    assert.equal(countExpiredBlockEntries(db, 99999), 0);
-    assert.equal(expireBlockEntryRows(db, 99999), 0);
+    assert.equal(listActiveScanEntryRows(db, 100).length, 0);
+    assert.equal(countExpiredScanEntries(db, 99999), 0);
+    assert.equal(expireScanEntryRows(db, 99999), 0);
     // a re-add re-arms a closed row to active
-    upsertBlockEntryRow(db, { ...row, expiresMs: 3000 });
-    assert.equal(listBlockEntryRows(db)[0]?.state, 'active');
+    upsertScanEntryRow(db, { ...row, expiresMs: 3000 });
+    assert.equal(listScanEntryRows(db)[0]?.state, 'active');
   } finally {
     db.close();
   }
 });
 
-void test('expireBlockEntryRows flips only active rows past expiry', () => {
+void test('expireScanEntryRows flips only active rows past expiry', () => {
   const db = openStore(':memory:');
   try {
-    const base: BlockEntryRow = {
+    const base: ScanEntryRow = {
       brandKey: '',
       expiresMs: 1000,
       firstSeenMs: 100,
@@ -947,26 +947,26 @@ void test('expireBlockEntryRows flips only active rows past expiry', () => {
       state: 'active',
       validatedMs: 100,
     };
-    upsertBlockEntryRow(db, {
+    upsertScanEntryRow(db, {
       ...base,
       expiresMs: 500,
       host: 'old.example.com',
     });
-    upsertBlockEntryRow(db, {
+    upsertScanEntryRow(db, {
       ...base,
       expiresMs: 1000,
       host: 'edge.example.com',
     });
-    upsertBlockEntryRow(db, {
+    upsertScanEntryRow(db, {
       ...base,
       expiresMs: 5000,
       host: 'live.example.com',
     });
-    closeBlockEntryRow(db, 'edge.example.com');
-    assert.equal(countExpiredBlockEntries(db, 1000), 1); // only old
-    assert.equal(expireBlockEntryRows(db, 1000), 1);
+    closeScanEntryRow(db, 'edge.example.com');
+    assert.equal(countExpiredScanEntries(db, 1000), 1); // only old
+    assert.equal(expireScanEntryRows(db, 1000), 1);
     assert.deepEqual(
-      listBlockEntryRows(db).map((r) => `${r.host}:${r.state}`),
+      listScanEntryRows(db).map((r) => `${r.host}:${r.state}`),
       [
         'edge.example.com:closed',
         'live.example.com:active',
@@ -974,23 +974,23 @@ void test('expireBlockEntryRows flips only active rows past expiry', () => {
       ],
     );
     // the edge row at exactly now is expired too once active
-    upsertBlockEntryRow(db, {
+    upsertScanEntryRow(db, {
       ...base,
       expiresMs: 1000,
       host: 'exact.example.com',
     });
-    assert.equal(countExpiredBlockEntries(db, 1000), 1);
-    assert.equal(expireBlockEntryRows(db, 1000), 1);
+    assert.equal(countExpiredScanEntries(db, 1000), 1);
+    assert.equal(expireScanEntryRows(db, 1000), 1);
     assert.equal(
-      listBlockEntryRows(db).find((r) => r.host === 'exact.example.com')?.state,
+      listScanEntryRows(db).find((r) => r.host === 'exact.example.com')?.state,
       'expired',
     );
     // nothing left to flip
-    assert.equal(countExpiredBlockEntries(db, 1000), 0);
-    assert.equal(expireBlockEntryRows(db, 1000), 0);
-    // listBlockEntryRows returns host order
+    assert.equal(countExpiredScanEntries(db, 1000), 0);
+    assert.equal(expireScanEntryRows(db, 1000), 0);
+    // listScanEntryRows returns host order
     assert.deepEqual(
-      listBlockEntryRows(db).map((r) => r.host),
+      listScanEntryRows(db).map((r) => r.host),
       [
         'edge.example.com',
         'exact.example.com',
@@ -1003,57 +1003,60 @@ void test('expireBlockEntryRows flips only active rows past expiry', () => {
   }
 });
 
-void test('openStore migrates a legacy scam_entries table into block_entries', () => {
-  const path = tmpDb();
-  // a store from before the 2026-11-28 rename: the old table with a row
-  const raw = new DatabaseSync(path);
-  raw.exec(`CREATE TABLE scam_entries (
-    host TEXT PRIMARY KEY,
-    brand_key TEXT NOT NULL,
-    state TEXT NOT NULL,
-    source TEXT NOT NULL,
-    first_seen_ms INTEGER NOT NULL,
-    validated_ms INTEGER NOT NULL,
-    expires_ms INTEGER NOT NULL,
-    session_id TEXT NOT NULL
-  );`);
-  raw
-    .prepare(
-      'INSERT INTO scam_entries (host, brand_key, state, source, ' +
-        'first_seen_ms, validated_ms, expires_ms, session_id) ' +
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    )
-    .run('kept.example.com', '', 'active', 'manual', 1000, 1000, 9000, '');
-  raw.close();
-  const db = openStore(path);
-  try {
-    const names = db
+void test('openStore migrates legacy entries tables into scan_entries', () => {
+  // stores from before the 2026-11-28 renames: scam_entries (first
+  // ship) and block_entries (the intermediate name on mini)
+  for (const old of ['block_entries', 'scam_entries']) {
+    const path = tmpDb();
+    const raw = new DatabaseSync(path);
+    raw.exec(`CREATE TABLE ${old} (
+      host TEXT PRIMARY KEY,
+      brand_key TEXT NOT NULL,
+      state TEXT NOT NULL,
+      source TEXT NOT NULL,
+      first_seen_ms INTEGER NOT NULL,
+      validated_ms INTEGER NOT NULL,
+      expires_ms INTEGER NOT NULL,
+      session_id TEXT NOT NULL
+    );`);
+    raw
       .prepare(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE '%entries'",
+        `INSERT INTO ${old} (host, brand_key, state, source, ` +
+          'first_seen_ms, validated_ms, expires_ms, session_id) ' +
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       )
-      .all()
-      .map((r) => r.name);
-    assert.deepEqual(names, ['block_entries']);
-    assert.deepEqual(listBlockEntryRows(db), [
-      {
-        brandKey: '',
-        expiresMs: 9000,
-        firstSeenMs: 1000,
-        host: 'kept.example.com',
-        sessionId: '',
-        source: 'manual',
-        state: 'active',
-        validatedMs: 1000,
-      },
-    ]);
-  } finally {
-    db.close();
-  }
-  // a second open is a no-op — the migration already ran
-  const again = openStore(path);
-  try {
-    assert.equal(listBlockEntryRows(again).length, 1);
-  } finally {
-    again.close();
+      .run('kept.example.com', '', 'active', 'manual', 1000, 1000, 9000, '');
+    raw.close();
+    const db = openStore(path);
+    try {
+      const names = db
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE '%entries'",
+        )
+        .all()
+        .map((r) => r.name);
+      assert.deepEqual(names, ['scan_entries']);
+      assert.deepEqual(listScanEntryRows(db), [
+        {
+          brandKey: '',
+          expiresMs: 9000,
+          firstSeenMs: 1000,
+          host: 'kept.example.com',
+          sessionId: '',
+          source: 'manual',
+          state: 'active',
+          validatedMs: 1000,
+        },
+      ]);
+    } finally {
+      db.close();
+    }
+    // a second open is a no-op — the migration already ran
+    const again = openStore(path);
+    try {
+      assert.equal(listScanEntryRows(again).length, 1);
+    } finally {
+      again.close();
+    }
   }
 });

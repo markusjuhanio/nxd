@@ -10,7 +10,7 @@ nxd serves DNS to a household today and is designed as the foundation of a comme
 - **Profile-based filtering** — `default`, `ads`, `threat`, `kids` profiles over 8 blocklist categories fed by 12 remote feeds and 3 local lists (HaGeZi, OISD and CTI feeds, plus local Finnish ad/threat/kids lists); `add-user` also creates an unfiltered `none` profile.
 - **Own-domain rules** — allow/deny entries at account, user and profile level, with allow-beats-deny resolution.
 - **Kids profile** — SafeSearch spoofing for Google/Bing/DuckDuckGo/YouTube, adult/gambling/piracy/DoH-bypass lists, iCloud Private Relay blocking.
-- **Zero-day scam scanning** — suspicious hosts go through free local prechecks before a budget-capped Devin cloud-browser scan. crt.sh certificate transparency and Traficom RSS discovery feed a private queue; scan evidence stays root-only, and owner-approved entries become expiring threat blocks managed by `block-entries`.
+- **Zero-day scam scanning** — suspicious hosts go through free local prechecks before a budget-capped Devin cloud-browser scan. crt.sh certificate transparency and Traficom RSS discovery feed a private queue; scan evidence stays root-only, and owner-approved entries become expiring threat blocks managed by `scan-entries`.
 - **Privacy by design** — no per-query logs anywhere; daily per-profile counters are the only query data. The public stats page shows service totals only.
 - **Full CLI lifecycle** — 48 documented commands for provisioning, secret rotation, usage stats, backups, health checks, scam scanning and live debugging.
 

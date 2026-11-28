@@ -25,7 +25,7 @@ export const LIST_CATEGORIES: readonly ListCategory[] = [
 // url → category. The owner's 15 adlist-dump urls
 // (2026-11-20, all enabled=1; DNSBunker CTI restored
 // 2026-11-25; nxd-scamwatch removed 2026-11-28 — expiring
-// entries moved to the block_entries table):
+// entries moved to the scan_entries table):
 // oisd/popupads/pro/nxd-ads → ads;
 // tif/fake/DNSBunker CTI/nxd-threat → threat; dyndns → dyndns;
 // nsfw/nxd-kids → adult; gambling → gambling; nosafesearch →

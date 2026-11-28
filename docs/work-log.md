@@ -1,3 +1,42 @@
+## [2026-11-28 23:40] [nxd] [main] rename block-entries to scan-entries
+
+**Objective & Rationale**: owner picked the scan-* command family name over the generic block-entries — `scan-entries` sorts inside the SCAN section and describes where the entries come from; semantics unchanged.
+
+**Implementation Plan Summary**:
+- Same rename shape as the morning's scam→block pass: `block_entries`→`scan_entries` (openStore migration now copies rows from BOTH legacy names `scam_entries` and `block_entries`), command → `scan-entries` between scan-domain and scan-queue, module stays `core/lists/entries.ts` with `scanEntry*`/`sweepScanEntries`/`SCAN_ENTRY_*`/`ScanEntry*` names.
+
+**Walkthrough Summary**:
+- Code: db.ts table + helpers renamed, migration rewritten as a loop over both legacy table names; entries.ts/blocklist.ts/scan-worker/command-list/restore/links/whitelist/sources comments + hints renamed; error text `no scan entry:`; audit strings `scan-entries *`.
+- Tests: all renamed via sed + manual fixes (sorted table lists, command-list golden moved to alphabetical spot, migration test now loops both legacy names); `npm run check` green — 778 tests.
+- Docs worker: KI + Finnish manual + README + roadmap renamed to scan_entries/scan-entries with the full scam→block→scan history chain.
+
+**Evidence**:
+- Verified: `npm run check` green — 778 tests — command output this session.
+- Verified: exec bit kept on scan-entries.ts (`git mv`); no stale block_* references outside intentional history/migration literals.
+- Verified: change review round 1 clean — `Change review #1: no findings`.
+- Unverified: live migration on mini (block_entries → scan_entries keeps the example.com row) — owner deploys and runs `sudo scan-entries`.
+
+**Execution Rules**: owner docs in Finnish per conventions.md.
+
+**Current Status / TODOs**:
+- [x] rename block_entries/block-entries → scan_entries/scan-entries (code + tests + docs)
+- [x] npm run check (778 tests green)
+- [x] change review + review-gate (round 1: no findings)
+- [ ] commit + push
+- [ ] owner deploy + `sudo scan-entries` shows the migrated example.com row
+
+**Blockers**: None
+
+**Files Modified**: core/store/db.ts, core/lists/{entries,blocklist,sources,whitelist}.ts, core/scamwatch/{intake,scanner,verdicts}.ts, commands/checks/{scan-entries.ts (renamed),scan-domain.ts,scan-worker.ts}, core/system/{command-list,restore}.ts, server/links, tests (db/blocklist/entries/scan-entries/scan-domain/scanner/command-list), docs/ki (conventions, 01-shared-core, 02/04/05), docs/manual (01, 02), README.md, docs/plans/roadmap.md
+**Plan**: None (direct owner request)
+**Git Context**: 82328b1 finalize block-entries rename; 08238b1 rename scam entries to generic block entries
+**Cycle**: Started 2026-11-28 23:40; Finished -; Plan rounds -; Change rounds -; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-28 22:41] [nxd] [main] drop empty nxd-scamwatch list, rename to block-entries
 
 **Objective & Rationale**: owner review of the deployed 6d-1 work — the `nxd-scamwatch.txt` placeholder never held entries and the expiring-block mechanism should be generic, not scam-only.

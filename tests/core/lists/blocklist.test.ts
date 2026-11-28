@@ -19,10 +19,10 @@ import {
 } from '../../../core/lists/blocklist.ts';
 import { listFileName } from '../../../core/lists/sources.ts';
 import {
-  type BlockEntryRow,
   openStore,
   replaceListRows,
-  upsertBlockEntryRow,
+  type ScanEntryRow,
+  upsertScanEntryRow,
 } from '../../../core/store/db.ts';
 import { FIXTURE_NOW, fixtureCtx } from '../../helpers.ts';
 
@@ -246,14 +246,14 @@ void test('an unknown category is a loud error, not a silent skip', () => {
 // fixtureCtx pins ctx.nowMs at FIXTURE_NOW — row times hang off it
 const NOW = FIXTURE_NOW;
 
-// insert a block_entries row straight into the fixture store
+// insert a scan_entries row straight into the fixture store
 const seedBlock = (
   ctx: ServerContext,
-  row: Partial<BlockEntryRow> & { host: string },
+  row: Partial<ScanEntryRow> & { host: string },
 ): void => {
   const db = openStore(ctx.dataDb);
   try {
-    upsertBlockEntryRow(db, {
+    upsertScanEntryRow(db, {
       brandKey: '',
       expiresMs: NOW + 7 * 24 * 3600 * 1000,
       firstSeenMs: NOW,
@@ -268,7 +268,7 @@ const seedBlock = (
   }
 };
 
-void test('an active unexpired block_entries row is a threat below-record', () => {
+void test('an active unexpired scan_entries row is a threat below-record', () => {
   const { ctx } = fixtureCtx();
   seedLists(ctx, [
     {
@@ -305,7 +305,7 @@ void test('an active unexpired block_entries row is a threat below-record', () =
   );
 });
 
-void test('expired and closed block_entries rows contribute nothing', () => {
+void test('expired and closed scan_entries rows contribute nothing', () => {
   const { ctx } = fixtureCtx();
   seedBlock(ctx, { host: 'gone.example.com', state: 'closed' });
   seedBlock(ctx, {

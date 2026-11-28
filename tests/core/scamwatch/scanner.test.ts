@@ -464,7 +464,7 @@ void test('scanDomain creates a lite capped disposable session and writes root-o
       'evidence: fake posti login asks for bank credentials\n\n' +
       'verdict: candidate\n' +
       'reason: strong scam evidence\n\n' +
-      'approve these hosts with block-entries add <domain> (expiring) ' +
+      'approve these hosts with scan-entries add <domain> (expiring) ' +
       'or a ||domain^ line in core/lists/custom/nxd-threat.txt (permanent):\n' +
       `! ${localYmd(NOW)} scan-domain posti\n` +
       '||posti-example.com^\n\n' +

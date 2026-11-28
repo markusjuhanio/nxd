@@ -1,6 +1,6 @@
 // core/scamwatch/intake.ts — scan intake: the free local prechecks
 // that answer without a paid Devin scan (canonicalScanHost lives in
-// core/lists/host.ts — shared with the block entries). Only a clear
+// core/lists/host.ts — shared with the scan entries). Only a clear
 // answer returns early; every resolver failure or parse miss is
 // inconclusive ('none').
 import type { ServerContext } from '../runtime/context.ts';

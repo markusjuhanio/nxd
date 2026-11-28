@@ -32,13 +32,13 @@ import { trapSignals } from '../runtime/signals.ts';
 // coupling: schema change → update this list).
 const STORE_TABLES = [
   'accounts',
-  'block_entries',
   'debug_expiries',
   'limits',
   'lists',
   'own_domains',
   'profiles',
   'safesearch',
+  'scan_entries',
   'users',
 ];
 

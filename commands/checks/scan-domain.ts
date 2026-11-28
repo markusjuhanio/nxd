@@ -64,7 +64,7 @@ export const main = async (
         io.out.write(`${line}\n`);
       }
       io.out.write(
-        'approve with block-entries add <domain> (expiring) or a ' +
+        'approve with scan-entries add <domain> (expiring) or a ' +
           '||domain^ line in core/lists/custom/nxd-threat.txt (permanent)\n',
       );
     }

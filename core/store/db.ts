@@ -110,7 +110,7 @@ CREATE TABLE IF NOT EXISTS safesearch (
   target TEXT PRIMARY KEY,
   ips TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS block_entries (
+CREATE TABLE IF NOT EXISTS scan_entries (
   host TEXT PRIMARY KEY,
   brand_key TEXT NOT NULL,
   state TEXT NOT NULL,
@@ -162,19 +162,23 @@ export const openStore = (
       'ALTER TABLE profiles ADD COLUMN threatlog_off INTEGER NOT NULL DEFAULT 0',
     );
   }
-  // 6d-1 rename: scam_entries → block_entries. CREATE TABLE IF NOT
-  // EXISTS above already made the new (empty) table, so copy the old
-  // rows across and drop it — rows (the owner's example.com test
-  // entry) survive; INSERT OR IGNORE keeps a same-host row already in
-  // block_entries.
-  const hasOldEntries = db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?")
-    .get('scam_entries');
-  if (hasOldEntries !== undefined) {
-    db.exec(
-      'INSERT OR IGNORE INTO block_entries SELECT * FROM scam_entries; ' +
-        'DROP TABLE scam_entries;',
-    );
+  // 6d-1 renames: the entries table shipped as scam_entries, became
+  // block_entries, now scan_entries. CREATE TABLE IF NOT EXISTS above
+  // already made the new (empty) table, so copy legacy rows across and
+  // drop the old tables — rows (the owner's example.com test entry)
+  // survive; INSERT OR IGNORE keeps a same-host row already present.
+  for (const old of ['block_entries', 'scam_entries']) {
+    const hasOld = db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+      )
+      .get(old);
+    if (hasOld !== undefined) {
+      db.exec(
+        `INSERT OR IGNORE INTO scan_entries SELECT * FROM ${old}; ` +
+          `DROP TABLE ${old};`,
+      );
+    }
   }
   // Orphan sweep: own_domains rows whose target has no entity row are
   // dead data too (deletes before the in-transaction drops, hand SQL).
@@ -918,74 +922,75 @@ export const replaceSafesearchRows = (
   }
 };
 
-// block_entries table (roadmap 6d-1, renamed from scam_entries
-// 2026-11-28 for generic reuse): validated temporary blocks the
-// blocklistEntries generator emits as threat-category records. state
+// scan_entries table (roadmap 6d-1; shipped as scam_entries, renamed
+// block_entries then scan_entries 2026-11-28): validated temporary
+// blocks the blocklistEntries generator emits as threat-category
+// records. state
 // 'active' rows with expires_ms in the future block; 'expired' is the
 // sweep's mark, 'closed' the remove/revalidation-reject end state.
 // Times are epoch milliseconds as INTEGER — the scamwatch queue's
 // _ms convention, not debug_expiries' epoch-seconds text.
-export type BlockEntrySource = 'manual' | 'scan';
-export type BlockEntryState = 'active' | 'closed' | 'expired';
+export type ScanEntrySource = 'manual' | 'scan';
+export type ScanEntryState = 'active' | 'closed' | 'expired';
 
-export interface BlockEntryRow {
+export interface ScanEntryRow {
   brandKey: string;
   expiresMs: number;
   firstSeenMs: number;
   host: string;
   sessionId: string;
-  source: BlockEntrySource;
-  state: BlockEntryState;
+  source: ScanEntrySource;
+  state: ScanEntryState;
   validatedMs: number;
 }
 
-const blockEntryRowOf = (r: Record<string, unknown>): BlockEntryRow => {
+const scanEntryRowOf = (r: Record<string, unknown>): ScanEntryRow => {
   return {
     brandKey: txt(r.brand_key),
     expiresMs: num(r.expires_ms),
     firstSeenMs: num(r.first_seen_ms),
     host: txt(r.host),
     sessionId: txt(r.session_id),
-    source: txt(r.source) as BlockEntrySource,
-    state: txt(r.state) as BlockEntryState,
+    source: txt(r.source) as ScanEntrySource,
+    state: txt(r.state) as ScanEntryState,
     validatedMs: num(r.validated_ms),
   };
 };
 
-const BLOCK_ENTRY_SELECT =
+const SCAN_ENTRY_SELECT =
   'SELECT host, brand_key, state, source, first_seen_ms, validated_ms, ' +
-  'expires_ms, session_id FROM block_entries';
+  'expires_ms, session_id FROM scan_entries';
 
-export const listBlockEntryRows = (db: DatabaseSync): BlockEntryRow[] => {
+export const listScanEntryRows = (db: DatabaseSync): ScanEntryRow[] => {
   return db
-    .prepare(`${BLOCK_ENTRY_SELECT} ORDER BY host`)
+    .prepare(`${SCAN_ENTRY_SELECT} ORDER BY host`)
     .all()
-    .map(blockEntryRowOf);
+    .map(scanEntryRowOf);
 };
 
 // The generator's read: only rows that may block right now.
-export const listActiveBlockEntryRows = (
+export const listActiveScanEntryRows = (
   db: DatabaseSync,
   nowMs: number,
-): BlockEntryRow[] => {
+): ScanEntryRow[] => {
   return db
     .prepare(
-      `${BLOCK_ENTRY_SELECT} WHERE state = 'active' AND expires_ms > ? ` +
+      `${SCAN_ENTRY_SELECT} WHERE state = 'active' AND expires_ms > ? ` +
         'ORDER BY host',
     )
     .all(nowMs)
-    .map(blockEntryRowOf);
+    .map(scanEntryRowOf);
 };
 
 // Add/extend: a fresh validation always lands state='active' with the
 // new expiry; first_seen_ms survives a re-add (ON CONFLICT keeps the
 // original sighting, like a first report).
-export const upsertBlockEntryRow = (
+export const upsertScanEntryRow = (
   db: DatabaseSync,
-  row: BlockEntryRow,
+  row: ScanEntryRow,
 ): void => {
   db.prepare(
-    'INSERT INTO block_entries (host, brand_key, state, source, ' +
+    'INSERT INTO scan_entries (host, brand_key, state, source, ' +
       'first_seen_ms, validated_ms, expires_ms, session_id) ' +
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?) ' +
       'ON CONFLICT(host) DO UPDATE SET brand_key = excluded.brand_key, ' +
@@ -1005,10 +1010,10 @@ export const upsertBlockEntryRow = (
 };
 
 // Returns the affected row count (0 = no live entry to close).
-export const closeBlockEntryRow = (db: DatabaseSync, host: string): number => {
+export const closeScanEntryRow = (db: DatabaseSync, host: string): number => {
   const r = db
     .prepare(
-      "UPDATE block_entries SET state = 'closed' WHERE host = ? " +
+      "UPDATE scan_entries SET state = 'closed' WHERE host = ? " +
         "AND state != 'closed'",
     )
     .run(host);
@@ -1017,13 +1022,13 @@ export const closeBlockEntryRow = (db: DatabaseSync, host: string): number => {
 
 // The sweep's write half: active rows past expiry become 'expired'.
 // Returns the flipped row count.
-export const expireBlockEntryRows = (
+export const expireScanEntryRows = (
   db: DatabaseSync,
   nowMs: number,
 ): number => {
   const r = db
     .prepare(
-      "UPDATE block_entries SET state = 'expired' WHERE state = 'active' " +
+      "UPDATE scan_entries SET state = 'expired' WHERE state = 'active' " +
         'AND expires_ms <= ?',
     )
     .run(nowMs);
@@ -1031,13 +1036,13 @@ export const expireBlockEntryRows = (
 };
 
 // The sweep's cheap read: how many active rows are already past expiry.
-export const countExpiredBlockEntries = (
+export const countExpiredScanEntries = (
   db: DatabaseSync,
   nowMs: number,
 ): number => {
   const r = db
     .prepare(
-      "SELECT count(*) AS n FROM block_entries WHERE state = 'active' " +
+      "SELECT count(*) AS n FROM scan_entries WHERE state = 'active' " +
         'AND expires_ms <= ?',
     )
     .get(nowMs);

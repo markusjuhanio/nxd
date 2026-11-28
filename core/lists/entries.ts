@@ -1,10 +1,11 @@
-// core/lists/entries.ts — block_entries rows: expiring threat blocks
+// core/lists/entries.ts — scan_entries rows: expiring threat blocks
 // the blocklistEntries generator emits (roadmap 6d-1, decision
-// docs/plans/decisions/2026-11-27-zero-day-scam-detection.md; renamed
-// from scam_entries/scam-entries to the generic block_entries/
-// block-entries 2026-11-28 so other temporary blocks can reuse it).
+// docs/plans/decisions/2026-11-27-zero-day-scam-detection.md; shipped
+// as scam_entries/scam-entries, renamed block_entries/block-entries,
+// then scan_entries/scan-entries 2026-11-28 — the scan-* command
+// family name won).
 // add/remove are writeStore + publishBlocklistCdb like lists-update's
-// tail; sweepBlockEntries is the scan-worker cron's expiry pass — it
+// tail; sweepScanEntries is the scan-worker cron's expiry pass — it
 // only writes and republishes when an active row just went past expiry.
 // The official-brand guard reads the scam brand table — the only
 // lists → scamwatch edge, kept because "never block a real company's
@@ -14,30 +15,30 @@ import type { ServerContext } from '../runtime/context.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { officialScanHost, SCAM_BRANDS } from '../scamwatch/verdicts.ts';
 import {
-  type BlockEntryRow,
-  closeBlockEntryRow,
-  countExpiredBlockEntries,
-  expireBlockEntryRows,
-  listBlockEntryRows,
+  closeScanEntryRow,
+  countExpiredScanEntries,
+  expireScanEntryRows,
+  listScanEntryRows,
   openStore,
   readStore,
-  upsertBlockEntryRow,
+  type ScanEntryRow,
+  upsertScanEntryRow,
 } from '../store/db.ts';
 import { publishBlocklistCdb, writeStore } from '../store/publish.ts';
 import { canonicalScanHost } from './host.ts';
 import { whitelistHit, whitelistRules } from './whitelist.ts';
 
 const DAY_MS = 24 * 3600 * 1000;
-export const BLOCK_ENTRY_DEFAULT_DAYS = 7;
-export const BLOCK_ENTRY_MAX_DAYS = 365;
+export const SCAN_ENTRY_DEFAULT_DAYS = 7;
+export const SCAN_ENTRY_MAX_DAYS = 365;
 
-export interface BlockEntryAddResult {
+export interface ScanEntryAddResult {
   existed: boolean;
-  row: BlockEntryRow;
+  row: ScanEntryRow;
 }
 
-export const blockEntryList = (ctx: ServerContext): BlockEntryRow[] => {
-  return readStore(ctx.dataDb, listBlockEntryRows) ?? [];
+export const scanEntryList = (ctx: ServerContext): ScanEntryRow[] => {
+  return readStore(ctx.dataDb, listScanEntryRows) ?? [];
 };
 
 const publishBlocklist = async (ctx: ServerContext): Promise<void> => {
@@ -53,12 +54,12 @@ const publishBlocklist = async (ctx: ServerContext): Promise<void> => {
 // writes the same row shape with source 'scan'). Refuses the two names
 // a block must never hit: a seed brand's official domain and a
 // whitelisted name.
-export const blockEntryAdd = async (
+export const scanEntryAdd = async (
   ctx: ServerContext,
   input: string,
   brandKey: string,
   days: number,
-): Promise<BlockEntryAddResult> => {
+): Promise<ScanEntryAddResult> => {
   const host = canonicalScanHost(input);
   if (officialScanHost(host)) {
     throw new NxdError('invalid', 'official brand domain');
@@ -69,10 +70,10 @@ export const blockEntryAdd = async (
   if (brandKey !== '' && !SCAM_BRANDS.some((brand) => brand.key === brandKey)) {
     throw new NxdError('invalid', `unknown brand key: ${brandKey}`);
   }
-  if (!Number.isInteger(days) || days < 1 || days > BLOCK_ENTRY_MAX_DAYS) {
+  if (!Number.isInteger(days) || days < 1 || days > SCAN_ENTRY_MAX_DAYS) {
     throw new NxdError(
       'invalid',
-      `days must be a whole number 1-${BLOCK_ENTRY_MAX_DAYS}`,
+      `days must be a whole number 1-${SCAN_ENTRY_MAX_DAYS}`,
     );
   }
   const nowMs = ctx.nowMs ?? Date.now();
@@ -81,9 +82,9 @@ export const blockEntryAdd = async (
     (db) => {
       const existed =
         db
-          .prepare('SELECT 1 AS x FROM block_entries WHERE host = ?')
+          .prepare('SELECT 1 AS x FROM scan_entries WHERE host = ?')
           .get(host) !== undefined;
-      const row: BlockEntryRow = {
+      const row: ScanEntryRow = {
         brandKey,
         expiresMs: nowMs + days * DAY_MS,
         firstSeenMs: nowMs,
@@ -93,16 +94,16 @@ export const blockEntryAdd = async (
         state: 'active',
         validatedMs: nowMs,
       };
-      upsertBlockEntryRow(db, row);
+      upsertScanEntryRow(db, row);
       return { existed, row };
     },
-    { audit: `block-entries add ${host}` },
+    { audit: `scan-entries add ${host}` },
   );
   await publishBlocklist(ctx);
   return result;
 };
 
-export const blockEntryRemove = async (
+export const scanEntryRemove = async (
   ctx: ServerContext,
   input: string,
 ): Promise<string> => {
@@ -110,11 +111,11 @@ export const blockEntryRemove = async (
   await writeStore(
     ctx,
     (db) => {
-      if (closeBlockEntryRow(db, host) === 0) {
-        throw new NxdError('not-found', `no block entry: ${host}`);
+      if (closeScanEntryRow(db, host) === 0) {
+        throw new NxdError('not-found', `no scan entry: ${host}`);
       }
     },
-    { audit: `block-entries remove ${host}` },
+    { audit: `scan-entries remove ${host}` },
   );
   await publishBlocklist(ctx);
   return host;
@@ -124,19 +125,19 @@ export const blockEntryRemove = async (
 // republish blocklist.cdb only when something actually flipped. The
 // generator's own expires_ms filter already excludes them, so a failed
 // publish self-heals at the next lists-update.
-export const sweepBlockEntries = async (
+export const sweepScanEntries = async (
   ctx: ServerContext,
 ): Promise<{ expired: number }> => {
   const nowMs = ctx.nowMs ?? Date.now();
   const pending =
-    readStore(ctx.dataDb, (db) => countExpiredBlockEntries(db, nowMs)) ?? 0;
+    readStore(ctx.dataDb, (db) => countExpiredScanEntries(db, nowMs)) ?? 0;
   if (pending === 0) {
     return { expired: 0 };
   }
   const expired = await writeStore(
     ctx,
-    (db) => expireBlockEntryRows(db, nowMs),
-    { audit: 'block-entries expire' },
+    (db) => expireScanEntryRows(db, nowMs),
+    { audit: 'scan-entries expire' },
   );
   await publishBlocklist(ctx);
   return { expired };

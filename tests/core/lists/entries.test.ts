@@ -1,4 +1,4 @@
-// Tests for core/lists/entries.ts — blockEntryAdd guards, the
+// Tests for core/lists/entries.ts — scanEntryAdd guards, the
 // add/list/remove round trip, and the sweep's expire + republish.
 // fixtureCtx supplies the store and the install/cp runner the bundle
 // publish on every write needs; no real program runs.
@@ -8,15 +8,15 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
-  blockEntryAdd,
-  blockEntryList,
-  blockEntryRemove,
-  sweepBlockEntries,
+  scanEntryAdd,
+  scanEntryList,
+  scanEntryRemove,
+  sweepScanEntries,
 } from '../../../core/lists/entries.ts';
 import {
-  type BlockEntryRow,
   openStore,
-  upsertBlockEntryRow,
+  type ScanEntryRow,
+  upsertScanEntryRow,
 } from '../../../core/store/db.ts';
 import { FIXTURE_NOW, fixtureCtx } from '../../helpers.ts';
 
@@ -24,11 +24,11 @@ const NOW = FIXTURE_NOW;
 
 const seedBlock = (
   ctx: { dataDb: string },
-  row: Partial<BlockEntryRow> & { host: string },
+  row: Partial<ScanEntryRow> & { host: string },
 ): void => {
   const db = openStore(ctx.dataDb);
   try {
-    upsertBlockEntryRow(db, {
+    upsertScanEntryRow(db, {
       brandKey: '',
       expiresMs: NOW + 7 * 24 * 3600 * 1000,
       firstSeenMs: NOW,
@@ -51,14 +51,14 @@ const auditLines = (ctx: { adminAuditDir: string }): string[] => {
   return readFileSync(path, 'utf8').trimEnd().split('\n');
 };
 
-void test('blockEntryAdd rejects official, whitelisted, bad brand and bad days', async () => {
+void test('scanEntryAdd rejects official, whitelisted, bad brand and bad days', async () => {
   const { ctx } = fixtureCtx();
   // an official brand domain (and a host below one) must never be blocked
-  await assert.rejects(blockEntryAdd(ctx, 'nordea.fi', '', 7), {
+  await assert.rejects(scanEntryAdd(ctx, 'nordea.fi', '', 7), {
     kind: 'invalid',
     message: 'official brand domain',
   });
-  await assert.rejects(blockEntryAdd(ctx, 'www.nordea.fi', '', 7), {
+  await assert.rejects(scanEntryAdd(ctx, 'www.nordea.fi', '', 7), {
     kind: 'invalid',
     message: 'official brand domain',
   });
@@ -68,28 +68,28 @@ void test('blockEntryAdd rejects official, whitelisted, bad brand and bad days',
     join(ctx.listsSrcDir, 'nxd-whitelist.txt'),
     '||white.example.com^\n',
   );
-  await assert.rejects(blockEntryAdd(ctx, 'sub.white.example.com', '', 7), {
+  await assert.rejects(scanEntryAdd(ctx, 'sub.white.example.com', '', 7), {
     kind: 'invalid',
     message: 'whitelisted domain',
   });
-  await assert.rejects(blockEntryAdd(ctx, 'ok.example.com', 'bogus', 7), {
+  await assert.rejects(scanEntryAdd(ctx, 'ok.example.com', 'bogus', 7), {
     kind: 'invalid',
     message: 'unknown brand key: bogus',
   });
   for (const days of [0, 366, 1.5, Number.NaN]) {
-    await assert.rejects(blockEntryAdd(ctx, 'ok.example.com', '', days), {
+    await assert.rejects(scanEntryAdd(ctx, 'ok.example.com', '', days), {
       kind: 'invalid',
       message: 'days must be a whole number 1-365',
     });
   }
   // none of the rejected adds wrote a row or an audit line
-  assert.deepEqual(blockEntryList(ctx), []);
+  assert.deepEqual(scanEntryList(ctx), []);
   assert.deepEqual(auditLines(ctx), []);
 });
 
-void test('blockEntryAdd writes the row, audits and republishes; re-add updates', async () => {
+void test('scanEntryAdd writes the row, audits and republishes; re-add updates', async () => {
   const { ctx } = fixtureCtx();
-  const first = await blockEntryAdd(ctx, 'Scam.Example.COM.', 'nordea', 10);
+  const first = await scanEntryAdd(ctx, 'Scam.Example.COM.', 'nordea', 10);
   assert.equal(first.existed, false);
   // canonicalized: lowercase, no trailing dot
   assert.equal(first.row.host, 'scam.example.com');
@@ -100,54 +100,54 @@ void test('blockEntryAdd writes the row, audits and republishes; re-add updates'
   assert.equal(first.row.expiresMs, NOW + 10 * 24 * 3600 * 1000);
   assert.match(
     auditLines(ctx).at(-1) ?? '',
-    / block-entries add scam\.example\.com$/,
+    / scan-entries add scam\.example\.com$/,
   );
   // the add republished the bundle with blocklist.cdb
   assert.ok(existsSync(join(ctx.bundleDir, 'current', 'blocklist.cdb')));
   // a re-add of the same host reports existed and re-arms the row
-  const second = await blockEntryAdd(ctx, 'scam.example.com', '', 30);
+  const second = await scanEntryAdd(ctx, 'scam.example.com', '', 30);
   assert.equal(second.existed, true);
   assert.equal(second.row.expiresMs, NOW + 30 * 24 * 3600 * 1000);
-  const rows = blockEntryList(ctx);
+  const rows = scanEntryList(ctx);
   assert.equal(rows.length, 1);
   assert.equal(rows[0]?.brandKey, '');
   // first_seen survived the re-add
   assert.equal(rows[0]?.firstSeenMs, NOW);
 });
 
-void test('blockEntryRemove closes the row and audits; a ghost is not-found', async () => {
+void test('scanEntryRemove closes the row and audits; a ghost is not-found', async () => {
   const { ctx } = fixtureCtx();
-  await blockEntryAdd(ctx, 'scam.example.com', '', 7);
-  const host = await blockEntryRemove(ctx, 'SCAM.example.com');
+  await scanEntryAdd(ctx, 'scam.example.com', '', 7);
+  const host = await scanEntryRemove(ctx, 'SCAM.example.com');
   assert.equal(host, 'scam.example.com');
-  const rows = blockEntryList(ctx);
+  const rows = scanEntryList(ctx);
   assert.equal(rows[0]?.state, 'closed');
   assert.match(
     auditLines(ctx).at(-1) ?? '',
-    / block-entries remove scam\.example\.com$/,
+    / scan-entries remove scam\.example\.com$/,
   );
   // removing again hits no live entry
-  await assert.rejects(blockEntryRemove(ctx, 'scam.example.com'), {
+  await assert.rejects(scanEntryRemove(ctx, 'scam.example.com'), {
     kind: 'not-found',
-    message: 'no block entry: scam.example.com',
+    message: 'no scan entry: scam.example.com',
   });
-  await assert.rejects(blockEntryRemove(ctx, 'never.example.com'), {
+  await assert.rejects(scanEntryRemove(ctx, 'never.example.com'), {
     kind: 'not-found',
-    message: 'no block entry: never.example.com',
+    message: 'no scan entry: never.example.com',
   });
 });
 
-void test('sweepBlockEntries expires due rows and republishes; no-op otherwise', async () => {
+void test('sweepScanEntries expires due rows and republishes; no-op otherwise', async () => {
   const { ctx } = fixtureCtx();
   // nothing in the store → no write, no publish, no audit
-  assert.deepEqual(await sweepBlockEntries(ctx), { expired: 0 });
+  assert.deepEqual(await sweepScanEntries(ctx), { expired: 0 });
   assert.deepEqual(auditLines(ctx), []);
   assert.equal(existsSync(join(ctx.bundleDir, 'current')), false);
   // one active row already past expiry, one still live
   seedBlock(ctx, { expiresMs: NOW - 1000, host: 'old.example.com' });
   seedBlock(ctx, { expiresMs: NOW + 1000, host: 'live.example.com' });
-  assert.deepEqual(await sweepBlockEntries(ctx), { expired: 1 });
-  const rows = blockEntryList(ctx);
+  assert.deepEqual(await sweepScanEntries(ctx), { expired: 1 });
+  const rows = scanEntryList(ctx);
   assert.equal(
     rows.find((r) => r.host === 'old.example.com')?.state,
     'expired',
@@ -156,10 +156,10 @@ void test('sweepBlockEntries expires due rows and republishes; no-op otherwise',
     rows.find((r) => r.host === 'live.example.com')?.state,
     'active',
   );
-  assert.match(auditLines(ctx).at(-1) ?? '', / block-entries expire$/);
+  assert.match(auditLines(ctx).at(-1) ?? '', / scan-entries expire$/);
   assert.ok(existsSync(join(ctx.bundleDir, 'current', 'blocklist.cdb')));
   // a second sweep finds nothing due — no new audit line
   const before = auditLines(ctx).length;
-  assert.deepEqual(await sweepBlockEntries(ctx), { expired: 0 });
+  assert.deepEqual(await sweepScanEntries(ctx), { expired: 0 });
   assert.equal(auditLines(ctx).length, before);
 });

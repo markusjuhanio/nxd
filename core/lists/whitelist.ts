@@ -42,7 +42,7 @@ export const whitelistRules = (ctx: ServerContext): OwnRule[] => {
 };
 
 // The whitelist-hit predicate shared by scanPrecheck and
-// blockEntryAdd: a 'below' rule covers the name and everything under
+// scanEntryAdd: a 'below' rule covers the name and everything under
 // it, an exact rule only the name itself.
 export const whitelistHit = (rules: OwnRule[], host: string): boolean =>
   rules.some((rule) =>

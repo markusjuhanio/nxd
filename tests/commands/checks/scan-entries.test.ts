@@ -1,10 +1,10 @@
-// Tests for commands/checks/block-entries.ts — arg validation and the
+// Tests for commands/checks/scan-entries.ts — arg validation and the
 // list/add/remove output shapes. fixtureCtx supplies the store and the
 // install/cp runner the publish on every write needs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { main } from '../../../commands/checks/block-entries.ts';
+import { main } from '../../../commands/checks/scan-entries.ts';
 import { localYmd } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
@@ -17,7 +17,7 @@ import {
 
 const DAY = 24 * 3600 * 1000;
 
-void test('block-entries usage errors', async () => {
+void test('scan-entries usage errors', async () => {
   const { ctx } = fixtureCtx();
   for (const args of [
     ['add'],
@@ -30,18 +30,18 @@ void test('block-entries usage errors', async () => {
     assert.equal(await runMain(main, ctx, args, io), 1);
     assert.equal(
       stderrText(err),
-      'usage: block-entries [add <domain> [brand-key] [days] | remove <domain>]\n',
+      'usage: scan-entries [add <domain> [brand-key] [days] | remove <domain>]\n',
     );
     assert.equal(stdoutText(out), '');
   }
 });
 
-void test('block-entries with no rows prints the empty marker', async () => {
+void test('scan-entries with no rows prints the empty marker', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(stderrText(err), '');
-  assert.equal(stdoutText(out), 'block-entries\n  -\n');
+  assert.equal(stdoutText(out), 'scan-entries\n  -\n');
 });
 
 void test('add prints added/updated with the expiry date; list shows the row', async () => {
@@ -73,7 +73,7 @@ void test('add prints added/updated with the expiry date; list shows the row', a
   const list = makeIo();
   assert.equal(await runMain(main, ctx, [], list.io), 0);
   const text = stdoutText(list.out);
-  assert.ok(text.startsWith('block-entries\n'));
+  assert.ok(text.startsWith('scan-entries\n'));
   assert.ok(
     text.includes(
       `  scam.example.com · - · active · expires ${localYmd(FIXTURE_NOW + 7 * DAY)} · manual\n`,
@@ -98,5 +98,5 @@ void test('remove prints removed; a ghost row exits 1 with the not-found text', 
     await runMain(main, ctx, ['remove', 'scam.example.com'], ghost.io),
     1,
   );
-  assert.equal(stderrText(ghost.err), 'no block entry: scam.example.com\n');
+  assert.equal(stderrText(ghost.err), 'no scan entry: scam.example.com\n');
 });
