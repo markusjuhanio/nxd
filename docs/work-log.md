@@ -36,10 +36,10 @@
 
 **Files Modified**: core/scamwatch/{verdicts,intake,queue,discovery}.ts, core/runtime/context.ts, core/checks/check.ts, core/system/{jobs,command-list}.ts, commands/checks/{scan-discover,scan-queue,check-all}.ts, server/{links,cron/nxd}, tests (7 files), docs/ki (5 files), docs/manual (3 files)
 **Plan**: .agents/plans/background-discovery.md
-**Git Context**: 878730a add background discovery and reporting for scam scans
-**Cycle**: Started 2026-11-28 14:23; Finished 2026-11-28 15:17; Plan rounds 9; Change rounds 2; Owner steps 4/4
+**Git Context**: 878730a add background discovery and reporting for scam scans; 3a6186e finalize; 0bdfbb1 compact scan-queue newest rows; 3b940e5 add discovery last-run row to check
+**Cycle**: Started 2026-11-28 14:23; Finished 2026-11-28 15:17; Plan rounds 9; Change rounds 6; Owner steps 4/4
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (878730a)
-**Deployed**: Yes (878730a — `deploy status` repo=deployed)
+**Pushed**: Yes (3b940e5)
+**Deployed**: Yes (3b940e5 — owner `deploy` output: deployed 3b940e5, `check` shows `Discovery · ct 41m ago · traficom 33m ago`)
 **Status**: Done
