@@ -18,8 +18,13 @@ import {
   type BlocklistStats,
 } from '../../../core/lists/blocklist.ts';
 import { listFileName } from '../../../core/lists/sources.ts';
-import { openStore, replaceListRows } from '../../../core/store/db.ts';
-import { fixtureCtx } from '../../helpers.ts';
+import {
+  openStore,
+  replaceListRows,
+  type ScamEntryRow,
+  upsertScamEntryRow,
+} from '../../../core/store/db.ts';
+import { FIXTURE_NOW, fixtureCtx } from '../../helpers.ts';
 
 interface Seed {
   category: ListCategory;
@@ -53,7 +58,9 @@ const entries = (ctx: ServerContext) => {
   };
   const db = openStore(ctx.dataDb);
   try {
-    const out = [...blocklistEntries(db, ctx.listsDir, stats)].map((e) => ({
+    const out = [
+      ...blocklistEntries(db, ctx.listsDir, stats, ctx.nowMs ?? Date.now()),
+    ].map((e) => ({
       name: unwireName(e.key),
       ...decodeBlockValue(e.value),
     }));
@@ -226,10 +233,96 @@ void test('an unknown category is a loud error, not a silent skip', () => {
   const db2 = openStore(ctx.dataDb);
   try {
     assert.throws(
-      () => [...blocklistEntries(db2, ctx.listsDir, stats)],
+      () => [
+        ...blocklistEntries(db2, ctx.listsDir, stats, ctx.nowMs ?? Date.now()),
+      ],
       /unknown category bogus/,
     );
   } finally {
     db2.close();
   }
+});
+
+// fixtureCtx pins ctx.nowMs at FIXTURE_NOW — row times hang off it
+const NOW = FIXTURE_NOW;
+
+// insert a scam_entries row straight into the fixture store
+const seedScam = (
+  ctx: ServerContext,
+  row: Partial<ScamEntryRow> & { host: string },
+): void => {
+  const db = openStore(ctx.dataDb);
+  try {
+    upsertScamEntryRow(db, {
+      brandKey: '',
+      expiresMs: NOW + 7 * 24 * 3600 * 1000,
+      firstSeenMs: NOW,
+      sessionId: '',
+      source: 'manual',
+      state: 'active',
+      validatedMs: NOW,
+      ...row,
+    });
+  } finally {
+    db.close();
+  }
+};
+
+void test('an active unexpired scam_entries row is a threat below-record', () => {
+  const { ctx } = fixtureCtx();
+  seedLists(ctx, [
+    {
+      category: 'ads',
+      text: '||ads.example.com^\n',
+      url: 'https://lists.example.org/a.txt',
+    },
+  ]);
+  seedScam(ctx, { host: 'scam.example.com' });
+  const { out, stats } = entries(ctx);
+  const byName = new Map(out.map((r) => [r.name, r]));
+  assert.deepEqual(byName.get('scam.example.com'), {
+    below: bit('threat'),
+    exact: 0,
+    name: 'scam.example.com',
+  });
+  // merged with the file entries, not replacing them
+  assert.deepEqual(byName.get('ads.example.com'), {
+    below: bit('ads'),
+    exact: 0,
+    name: 'ads.example.com',
+  });
+  assert.equal(stats.skipped, 0);
+  // a scam host already listed in a file ORs the threat bit in
+  seedScam(ctx, { host: 'ads.example.com' });
+  const again = entries(ctx);
+  assert.deepEqual(
+    new Map(again.out.map((r) => [r.name, r])).get('ads.example.com'),
+    {
+      below: bit('ads') | bit('threat'),
+      exact: 0,
+      name: 'ads.example.com',
+    },
+  );
+});
+
+void test('expired and closed scam_entries rows contribute nothing', () => {
+  const { ctx } = fixtureCtx();
+  seedScam(ctx, { host: 'gone.example.com', state: 'closed' });
+  seedScam(ctx, {
+    expiresMs: NOW - 1000, // already past at ctx.nowMs
+    host: 'old.example.com',
+  });
+  seedScam(ctx, { host: 'dead.example.com', state: 'expired' });
+  const { out } = entries(ctx);
+  assert.deepEqual(out, []);
+});
+
+void test('an invalid stored scam host counts as skipped', () => {
+  const { ctx } = fixtureCtx();
+  // upsert writes the row verbatim — a host that fails validDomain
+  // (e.g. a hand-edited or pre-validation row) must not reach the cdb
+  seedScam(ctx, { host: 'bad_host.example' });
+  const { out, stats } = entries(ctx);
+  assert.deepEqual(out, []);
+  assert.equal(stats.skipped, 1);
 });

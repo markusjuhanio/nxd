@@ -33,6 +33,11 @@ export const validDomain = (s: string): boolean => {
   return s.length <= 253 && DOMAIN_RE.test(s);
 };
 
+// host equals the domain or sits below it (`a.b.example.com` is below
+// `example.com`) — the match rule for "and below" list entries.
+export const sameOrBelow = (domain: string, parent: string): boolean =>
+  domain === parent || domain.endsWith(`.${parent}`);
+
 export const validUserId = (s: string): boolean => {
   return USER_ID_RE.test(s);
 };

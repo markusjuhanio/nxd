@@ -110,6 +110,16 @@ CREATE TABLE IF NOT EXISTS safesearch (
   target TEXT PRIMARY KEY,
   ips TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS scam_entries (
+  host TEXT PRIMARY KEY,
+  brand_key TEXT NOT NULL,
+  state TEXT NOT NULL,
+  source TEXT NOT NULL,
+  first_seen_ms INTEGER NOT NULL,
+  validated_ms INTEGER NOT NULL,
+  expires_ms INTEGER NOT NULL,
+  session_id TEXT NOT NULL
+);
 `;
 
 const BUSY_TIMEOUT_MS = 5000;
@@ -892,4 +902,129 @@ export const replaceSafesearchRows = (
   for (const row of rows) {
     ins.run(row.target, row.ips);
   }
+};
+
+// scam_entries table (roadmap 6d-1): validated scam blocks the
+// blocklistEntries generator emits as threat-category records. state
+// 'active' rows with expires_ms in the future block; 'expired' is the
+// sweep's mark, 'closed' the remove/revalidation-reject end state.
+// Times are epoch milliseconds as INTEGER — the scamwatch queue's
+// _ms convention, not debug_expiries' epoch-seconds text.
+export type ScamEntrySource = 'manual' | 'scan';
+export type ScamEntryState = 'active' | 'closed' | 'expired';
+
+export interface ScamEntryRow {
+  brandKey: string;
+  expiresMs: number;
+  firstSeenMs: number;
+  host: string;
+  sessionId: string;
+  source: ScamEntrySource;
+  state: ScamEntryState;
+  validatedMs: number;
+}
+
+const scamEntryRowOf = (r: Record<string, unknown>): ScamEntryRow => {
+  return {
+    brandKey: txt(r.brand_key),
+    expiresMs: num(r.expires_ms),
+    firstSeenMs: num(r.first_seen_ms),
+    host: txt(r.host),
+    sessionId: txt(r.session_id),
+    source: txt(r.source) as ScamEntrySource,
+    state: txt(r.state) as ScamEntryState,
+    validatedMs: num(r.validated_ms),
+  };
+};
+
+const SCAM_ENTRY_SELECT =
+  'SELECT host, brand_key, state, source, first_seen_ms, validated_ms, ' +
+  'expires_ms, session_id FROM scam_entries';
+
+export const listScamEntryRows = (db: DatabaseSync): ScamEntryRow[] => {
+  return db
+    .prepare(`${SCAM_ENTRY_SELECT} ORDER BY host`)
+    .all()
+    .map(scamEntryRowOf);
+};
+
+// The generator's read: only rows that may block right now.
+export const listActiveScamEntryRows = (
+  db: DatabaseSync,
+  nowMs: number,
+): ScamEntryRow[] => {
+  return db
+    .prepare(
+      `${SCAM_ENTRY_SELECT} WHERE state = 'active' AND expires_ms > ? ` +
+        'ORDER BY host',
+    )
+    .all(nowMs)
+    .map(scamEntryRowOf);
+};
+
+// Add/extend: a fresh validation always lands state='active' with the
+// new expiry; first_seen_ms survives a re-add (ON CONFLICT keeps the
+// original sighting, like a first report).
+export const upsertScamEntryRow = (
+  db: DatabaseSync,
+  row: ScamEntryRow,
+): void => {
+  db.prepare(
+    'INSERT INTO scam_entries (host, brand_key, state, source, ' +
+      'first_seen_ms, validated_ms, expires_ms, session_id) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?) ' +
+      'ON CONFLICT(host) DO UPDATE SET brand_key = excluded.brand_key, ' +
+      "state = 'active', source = excluded.source, " +
+      'validated_ms = excluded.validated_ms, expires_ms = excluded.expires_ms, ' +
+      'session_id = excluded.session_id',
+  ).run(
+    row.host,
+    row.brandKey,
+    row.state,
+    row.source,
+    row.firstSeenMs,
+    row.validatedMs,
+    row.expiresMs,
+    row.sessionId,
+  );
+};
+
+// Returns the affected row count (0 = no live entry to close).
+export const closeScamEntryRow = (db: DatabaseSync, host: string): number => {
+  const r = db
+    .prepare(
+      "UPDATE scam_entries SET state = 'closed' WHERE host = ? " +
+        "AND state != 'closed'",
+    )
+    .run(host);
+  return Number(r.changes);
+};
+
+// The sweep's write half: active rows past expiry become 'expired'.
+// Returns the flipped row count.
+export const expireScamEntryRows = (
+  db: DatabaseSync,
+  nowMs: number,
+): number => {
+  const r = db
+    .prepare(
+      "UPDATE scam_entries SET state = 'expired' WHERE state = 'active' " +
+        'AND expires_ms <= ?',
+    )
+    .run(nowMs);
+  return Number(r.changes);
+};
+
+// The sweep's cheap read: how many active rows are already past expiry.
+export const countExpiredScamEntries = (
+  db: DatabaseSync,
+  nowMs: number,
+): number => {
+  const r = db
+    .prepare(
+      "SELECT count(*) AS n FROM scam_entries WHERE state = 'active' " +
+        'AND expires_ms <= ?',
+    )
+    .get(nowMs);
+  return num((r as Record<string, unknown> | undefined)?.n);
 };

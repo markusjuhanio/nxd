@@ -9,10 +9,10 @@ import type { ServerContext } from '../runtime/context.ts';
 import { currentCdb } from '../cdb/bundle.ts';
 import { blocklistMask } from '../cdb/decide.ts';
 import { digOut } from '../checks/probes.ts';
-import { whitelistRules } from '../lists/whitelist.ts';
-import { validDomain } from '../pure/validate.ts';
+import { whitelistHit, whitelistRules } from '../lists/whitelist.ts';
+import { sameOrBelow, validDomain } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { sameOrBelow, SCAM_BRANDS } from './verdicts.ts';
+import { SCAM_BRANDS } from './verdicts.ts';
 
 export type ScanPrecheck =
   'blocked' | 'none' | 'nonexistent' | 'official' | 'whitelisted';
@@ -81,11 +81,7 @@ export const scanPrecheck = async (
   ctx: ServerContext,
   host: string,
 ): Promise<ScanPrecheck> => {
-  if (
-    whitelistRules(ctx).some((rule) =>
-      rule.below ? sameOrBelow(host, rule.name) : host === rule.name,
-    )
-  ) {
+  if (whitelistHit(whitelistRules(ctx), host)) {
     return 'whitelisted';
   }
   try {

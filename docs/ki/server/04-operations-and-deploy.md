@@ -13,7 +13,9 @@ related_files:
   - core/system/restore.ts
   - server/cron/nxd
   - commands/checks/scan-worker.ts
+  - commands/checks/scam-entries.ts
   - core/scamwatch/queue.ts
+  - core/scamwatch/entries.ts
   - core/system/jobs.ts
   - server/apt/dnsdist-21.list
   - server/apt/dnsdist-21.pref
@@ -85,9 +87,10 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | SafeSearch addresses | `/var/lib/nxd/data.sqlite` (`safesearch` table since roadmap 4d D2 — `target`, comma-joined `ips`) | Derived — refills on the next `:17` cron run | `safesearch-update` (cron) |
 | Blocklist catalog + fetch status | `/var/lib/nxd/data.sqlite` (`lists` table since roadmap 2b A3: url, category, `last_ok`/`name_count`/`last_error`) | Persistent | `LIST_SOURCES` catalog + `lists-update` (cron) |
 | Downloaded blocklist copies | `/var/lib/nxd/lists/` (`<sha256(url)[:16]>.txt`, roadmap 2b A3) | Re-downloadable — not backed up; refetch with `sudo lists-update` | `lists-update` overwrites on change, sweeps orphans |
-| CDB bundle versions | `/var/lib/nxd/bundle/v<n>/` + `current` symlink (`blocklist.cdb`, `users.cdb`, `config.cdb`, `MANIFEST`, roadmap 2b A4 + stage C1) | Regenerated, not backed up — the newest 3 versions kept; rebuild with `sudo bundle-build` | every `writeStore` commit refreshes `users.cdb`+`config.cdb` together (`safesearch-update` writes the `safesearch` table through `writeStore` since roadmap 4d D2), every non-empty `lists-update` refreshes `blocklist.cdb` |
+| CDB bundle versions | `/var/lib/nxd/bundle/v<n>/` + `current` symlink (`blocklist.cdb`, `users.cdb`, `config.cdb`, `MANIFEST`, roadmap 2b A4 + stage C1) | Regenerated, not backed up — the newest 3 versions kept; rebuild with `sudo bundle-build` | every `writeStore` commit refreshes `users.cdb`+`config.cdb` together (`safesearch-update` writes the `safesearch` table through `writeStore` since roadmap 4d D2), every non-empty `lists-update` refreshes `blocklist.cdb` — as does every `scam-entries` add/remove and the scan-worker's expiry sweep (roadmap 6d-1) |
 | Limits | `/var/lib/nxd/data.sqlite` (`limits` table since b2-1; `data/limits.lua` deleted C2-2) | Persistent | Explicit admin CLI command only |
 | Rate Limit Counters | `/run/dnsdist/` | Process lifetime | In-memory RAM runtime |
+| Scam block entries | `/var/lib/nxd/data.sqlite` (`scam_entries` table since roadmap 6d-1 — host, brand key, state `active`/`expired`/`closed`, epoch-ms expiry) | Persistent — expiry is a state flip, not a delete; expired rows lift the block at the next republish | `scam-entries` add/remove + the `scan-worker` every-minute sweep |
 | Scan queue + scan evidence | `/var/lib/nxd-scan/` (`queue.sqlite` — the `scan_queue` rows + the `scan_discovery` seen table since roadmap 6b — scan JSON/review files) | Operational evidence — not account state and not backed up; queued rows older than 7 days are removed, completed/error rows and artifacts have no automatic cleanup yet; `scan_discovery` entries are pruned after 90 days by `scan-discover` | `scan-worker.ts` (cron every minute) |
 
 ### Scheduled Automation Matrix
@@ -97,7 +100,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Continuous (~1s) | bundle MANIFEST poll | dnsdist internal loop | Reloads the cdb stores on a bundle version change (stage C1). |
 | Continuous | `rsyslog` | Daemon | Writes `auth,authpriv.*` events (ssh, sudo, login) to `/var/lib/admin-audit/auth.log` as they happen; fed by journald `ForwardToSyslog` |
 | Every minute | `public-stats.ts` | Cron (`/etc/cron.d/nxd`) | Writes `_all` totals (today, 7 d, 30 d, all time) to `/run/nxd-public/stats.json` while the public page is on; removes it when off. |
-| Every minute | `scan-worker.ts` | Cron (`/etc/cron.d/nxd`) | Takes the private scan worker lock, expires old queued rows, recovers crashed `scanning` rows and scans at most one queued host when the scan budgets allow it. Silent on success; scan failures are queue data, not cron failures. |
+| Every minute | `scan-worker.ts` | Cron (`/etc/cron.d/nxd`) | Takes the private scan worker lock, flips expired `scam_entries` rows and republishes `blocklist.cdb` when any flipped (roadmap 6d-1), expires old queued rows, recovers crashed `scanning` rows and scans at most one queued host when the scan budgets allow it. Silent on success; scan failures are queue data, not cron failures. |
 | Every 5 min | `ovh-dyn.ts` | Cron (`/etc/cron.d/nxd`) | Tracks dynamic WAN IP and updates OVH DynHost `A` record. |
 | Hourly at `:00` | `file-check` | Cron (`/etc/cron.d/nxd`) | Snapshots watched config paths and diffs them against the baseline (`files.log`); no generated `.lua` data file is left in the watched set — the store-generated `data/*.lua` set was deleted with C2-2 (`lua-drift` verify with it) and cron-made `safesearch.lua` left at roadmap 4d D2. |
 | Hourly at `:17` | `safesearch-update.ts` | Cron | Resolves SafeSearch A/AAAA targets via local unbound; rewrites the store's `safesearch` table via `writeStore` only when the sorted addresses change (keeps `data.log` quiet; the republish refreshes `config.cdb`'s `safe/` keys). |

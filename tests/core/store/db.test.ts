@@ -12,12 +12,15 @@ import type { StoreRows } from '../../../core/store/db.ts';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
 import {
+  closeScamEntryRow,
+  countExpiredScamEntries,
   countOwnDomainRows,
   deleteAccountRow,
   deleteDebugRows,
   deleteOwnDomainRows,
   deleteProfileRows,
   deleteUserRowIfProfileless,
+  expireScamEntryRows,
   getAccountRow,
   getProfileRow,
   getUserRow,
@@ -27,10 +30,12 @@ import {
   insertProfileRow,
   insertUserRow,
   listAccountRows,
+  listActiveScamEntryRows,
   listListRows,
   listOwnDomainRows,
   listProfileRows,
   listSafesearchRows,
+  listScamEntryRows,
   listUserRows,
   loadStoreRows,
   openStore,
@@ -38,6 +43,7 @@ import {
   replaceListRows,
   replaceSafesearchRows,
   replaceStoreRows,
+  type ScamEntryRow,
   setAccountQuotaRow,
   setListStatus,
   setProfileField,
@@ -45,6 +51,7 @@ import {
   setProfileThreatlog,
   snapshotStore,
   syncListRows,
+  upsertScamEntryRow,
   withStore,
 } from '../../../core/store/db.ts';
 import { fixtureRows } from '../../helpers.ts';
@@ -73,6 +80,7 @@ void test('openStore creates schema, WAL and 600 files under a traverse-only dir
       'own_domains',
       'profiles',
       'safesearch',
+      'scam_entries',
       'users',
     ]);
     const journal = db.prepare('PRAGMA journal_mode').get();
@@ -250,6 +258,7 @@ void test('snapshotStore copies a consistent readOnly-openable snapshot', async 
       'own_domains',
       'profiles',
       'safesearch',
+      'scam_entries',
       'users',
     ]);
     const rows = loadStoreRows(db);
@@ -773,6 +782,7 @@ void test('openStore migrates a legacy store: profiles.ecs/.path drop, rows stay
       'own_domains',
       'profiles',
       'safesearch',
+      'scam_entries',
       'users',
     ]);
   } finally {
@@ -861,6 +871,133 @@ void test('safesearch helpers: whole-table swap, ORDER BY target', () => {
     // replace with [] clears the table
     replaceSafesearchRows(db, []);
     assert.deepEqual(listSafesearchRows(db), []);
+  } finally {
+    db.close();
+  }
+});
+
+void test('scam_entries helpers: upsert re-arms, close and expire flip state', () => {
+  const db = openStore(':memory:');
+  try {
+    const row: ScamEntryRow = {
+      brandKey: 'nordea',
+      expiresMs: 2000,
+      firstSeenMs: 1000,
+      host: 'scam.example.com',
+      sessionId: 'sess1',
+      source: 'scan',
+      state: 'active',
+      validatedMs: 1500,
+    };
+    upsertScamEntryRow(db, row);
+    assert.deepEqual(listScamEntryRows(db), [row]);
+    // active + unexpired at now=1500, expired at now=2000 (expires_ms <= now)
+    assert.deepEqual(
+      listActiveScamEntryRows(db, 1500).map((r) => r.host),
+      ['scam.example.com'],
+    );
+    assert.equal(listActiveScamEntryRows(db, 2000).length, 0);
+    // a re-add keeps the original first_seen_ms but resets state,
+    // validated/expires and the other mutable fields
+    upsertScamEntryRow(db, {
+      ...row,
+      expiresMs: 9000,
+      firstSeenMs: 8000, // ignored on conflict
+      sessionId: 'sess2',
+      source: 'manual',
+      state: 'active',
+      validatedMs: 7000,
+    });
+    assert.deepEqual(listScamEntryRows(db), [
+      {
+        ...row,
+        expiresMs: 9000,
+        sessionId: 'sess2',
+        source: 'manual',
+        validatedMs: 7000,
+      },
+    ]);
+    // close returns the affected count; a second close or a ghost is 0
+    assert.equal(closeScamEntryRow(db, 'scam.example.com'), 1);
+    assert.equal(listScamEntryRows(db)[0]?.state, 'closed');
+    assert.equal(closeScamEntryRow(db, 'scam.example.com'), 0);
+    assert.equal(closeScamEntryRow(db, 'ghost.example.com'), 0);
+    // a closed row is never active and never expires
+    assert.equal(listActiveScamEntryRows(db, 100).length, 0);
+    assert.equal(countExpiredScamEntries(db, 99999), 0);
+    assert.equal(expireScamEntryRows(db, 99999), 0);
+    // a re-add re-arms a closed row to active
+    upsertScamEntryRow(db, { ...row, expiresMs: 3000 });
+    assert.equal(listScamEntryRows(db)[0]?.state, 'active');
+  } finally {
+    db.close();
+  }
+});
+
+void test('expireScamEntryRows flips only active rows past expiry', () => {
+  const db = openStore(':memory:');
+  try {
+    const base: ScamEntryRow = {
+      brandKey: '',
+      expiresMs: 1000,
+      firstSeenMs: 100,
+      host: 'x',
+      sessionId: '',
+      source: 'manual',
+      state: 'active',
+      validatedMs: 100,
+    };
+    upsertScamEntryRow(db, {
+      ...base,
+      expiresMs: 500,
+      host: 'old.example.com',
+    });
+    upsertScamEntryRow(db, {
+      ...base,
+      expiresMs: 1000,
+      host: 'edge.example.com',
+    });
+    upsertScamEntryRow(db, {
+      ...base,
+      expiresMs: 5000,
+      host: 'live.example.com',
+    });
+    closeScamEntryRow(db, 'edge.example.com');
+    assert.equal(countExpiredScamEntries(db, 1000), 1); // only old
+    assert.equal(expireScamEntryRows(db, 1000), 1);
+    assert.deepEqual(
+      listScamEntryRows(db).map((r) => `${r.host}:${r.state}`),
+      [
+        'edge.example.com:closed',
+        'live.example.com:active',
+        'old.example.com:expired',
+      ],
+    );
+    // the edge row at exactly now is expired too once active
+    upsertScamEntryRow(db, {
+      ...base,
+      expiresMs: 1000,
+      host: 'exact.example.com',
+    });
+    assert.equal(countExpiredScamEntries(db, 1000), 1);
+    assert.equal(expireScamEntryRows(db, 1000), 1);
+    assert.equal(
+      listScamEntryRows(db).find((r) => r.host === 'exact.example.com')?.state,
+      'expired',
+    );
+    // nothing left to flip
+    assert.equal(countExpiredScamEntries(db, 1000), 0);
+    assert.equal(expireScamEntryRows(db, 1000), 0);
+    // listScamEntryRows returns host order
+    assert.deepEqual(
+      listScamEntryRows(db).map((r) => r.host),
+      [
+        'edge.example.com',
+        'exact.example.com',
+        'live.example.com',
+        'old.example.com',
+      ],
+    );
   } finally {
     db.close();
   }

@@ -23,7 +23,7 @@ import { revName, wireName } from '../cdb/names.ts';
 import { CATEGORY_BITS, encodeBlockValue } from '../cdb/records.ts';
 import { validDomain } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { listListRows } from '../store/db.ts';
+import { listActiveScamEntryRows, listListRows } from '../store/db.ts';
 import { listFileName } from './sources.ts';
 
 export interface BlocklistStats {
@@ -85,11 +85,14 @@ const isAncestor = (ancRev: string, rev: string): boolean =>
 // The streaming generator: parses every list into the temp sort table,
 // then emits one record per unique name in parent-first order. The
 // ancestor stack carries effective "and below" masks so a listed child
-// inherits them transitively.
+// inherits them transitively. Active unexpired scam_entries rows join
+// the same table as threat-category "and below" records (roadmap
+// 6d-1) — the merge/dedup/ancestor logic treats them like a list line.
 export const blocklistEntries = (
   db: DatabaseSync,
   listsDir: string,
   stats: BlocklistStats,
+  nowMs: number,
 ): Iterable<CdbEntry> => {
   const gen = function* (): Generator<CdbEntry> {
     const tmp = mkdtempSync(join(tmpdir(), 'nxd-blocklist-'));
@@ -130,6 +133,18 @@ export const blocklistEntries = (
             }
             ins.run(parsed.name, revName(parsed.name), bit, parsed.kind);
           }
+        }
+        const threatBit = CATEGORY_BITS.get('threat');
+        if (threatBit === undefined) {
+          throw new NxdError('invalid', 'blocklist: unknown category threat');
+        }
+        for (const row of listActiveScamEntryRows(db, nowMs)) {
+          const name = normName(row.host);
+          if (name === null) {
+            stats.skipped++;
+            continue;
+          }
+          ins.run(name, revName(name), threatBit, KIND_BELOW);
         }
         sdb.exec('COMMIT');
       } catch (err) {

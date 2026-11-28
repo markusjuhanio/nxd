@@ -2,7 +2,7 @@
 // table, the Devin structured-output contract, the fixed local candidate
 // rule and the one-line summary. Pure data and rules; no I/O.
 import { localYmd } from '../pure/format.ts';
-import { validDomain } from '../pure/validate.ts';
+import { sameOrBelow, validDomain } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 
 export interface ScanBrand {
@@ -175,9 +175,6 @@ export const parseScanOutput = (value: unknown): ScanOutput => {
     uses_brand_identity: boolField(rec, 'uses_brand_identity'),
   };
 };
-
-export const sameOrBelow = (domain: string, parent: string): boolean =>
-  domain === parent || domain.endsWith(`.${parent}`);
 
 // The candidate rule is deliberately fixed and local. Devin's output is
 // evidence only; a proposed block needs high-confidence scam evidence for a

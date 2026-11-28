@@ -38,6 +38,7 @@ const STORE_TABLES = [
   'own_domains',
   'profiles',
   'safesearch',
+  'scam_entries',
   'users',
 ];
 

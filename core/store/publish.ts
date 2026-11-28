@@ -164,7 +164,10 @@ export const publishBlocklistCdb = async (
     const path = join(dir, 'blocklist.cdb');
     writeCdbStream(
       path,
-      sampled(blocklistEntries(db, ctx.listsDir, stats), samples),
+      sampled(
+        blocklistEntries(db, ctx.listsDir, stats, ctx.nowMs ?? Date.now()),
+        samples,
+      ),
       0o644,
     );
     const result = await publishBundle(
@@ -212,7 +215,15 @@ export const bundleBuild = async (
       const blockPath = join(dir, 'blocklist.cdb');
       writeCdbStream(
         blockPath,
-        sampled(blocklistEntries(db, ctx.listsDir, blocklist), blockSamples),
+        sampled(
+          blocklistEntries(
+            db,
+            ctx.listsDir,
+            blocklist,
+            ctx.nowMs ?? Date.now(),
+          ),
+          blockSamples,
+        ),
         0o644,
       );
       const userPath = join(dir, 'users.cdb');
