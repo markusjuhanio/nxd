@@ -11,15 +11,11 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { ScanAttemptSuccess } from './scanner.ts';
 import type { ScanEvaluation, ScanOutput } from './verdicts.ts';
 
+import { canonicalScanHost } from '../lists/host.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { errText, NxdError } from '../runtime/errors.ts';
 import { readIfExists, withFileLock } from '../runtime/fsx.ts';
-import {
-  canonicalScanHost,
-  scanBudgetHost,
-  scanPrecheck,
-  type ScanPrecheck,
-} from './intake.ts';
+import { scanBudgetHost, scanPrecheck, type ScanPrecheck } from './intake.ts';
 import { scanDomainAttempt } from './scanner.ts';
 
 const DAY_MS = 24 * 3600 * 1000;

@@ -23,7 +23,7 @@ import { revName, wireName } from '../cdb/names.ts';
 import { CATEGORY_BITS, encodeBlockValue } from '../cdb/records.ts';
 import { validDomain } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { listActiveScamEntryRows, listListRows } from '../store/db.ts';
+import { listActiveBlockEntryRows, listListRows } from '../store/db.ts';
 import { listFileName } from './sources.ts';
 
 export interface BlocklistStats {
@@ -85,7 +85,7 @@ const isAncestor = (ancRev: string, rev: string): boolean =>
 // The streaming generator: parses every list into the temp sort table,
 // then emits one record per unique name in parent-first order. The
 // ancestor stack carries effective "and below" masks so a listed child
-// inherits them transitively. Active unexpired scam_entries rows join
+// inherits them transitively. Active unexpired block_entries rows join
 // the same table as threat-category "and below" records (roadmap
 // 6d-1) — the merge/dedup/ancestor logic treats them like a list line.
 export const blocklistEntries = (
@@ -138,7 +138,7 @@ export const blocklistEntries = (
         if (threatBit === undefined) {
           throw new NxdError('invalid', 'blocklist: unknown category threat');
         }
-        for (const row of listActiveScamEntryRows(db, nowMs)) {
+        for (const row of listActiveBlockEntryRows(db, nowMs)) {
           const name = normName(row.host);
           if (name === null) {
             stats.skipped++;

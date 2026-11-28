@@ -110,7 +110,7 @@ CREATE TABLE IF NOT EXISTS safesearch (
   target TEXT PRIMARY KEY,
   ips TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS scam_entries (
+CREATE TABLE IF NOT EXISTS block_entries (
   host TEXT PRIMARY KEY,
   brand_key TEXT NOT NULL,
   state TEXT NOT NULL,
@@ -160,6 +160,20 @@ export const openStore = (
   if (hasThreatlogOff === undefined) {
     db.exec(
       'ALTER TABLE profiles ADD COLUMN threatlog_off INTEGER NOT NULL DEFAULT 0',
+    );
+  }
+  // 6d-1 rename: scam_entries → block_entries. CREATE TABLE IF NOT
+  // EXISTS above already made the new (empty) table, so copy the old
+  // rows across and drop it — rows (the owner's example.com test
+  // entry) survive; INSERT OR IGNORE keeps a same-host row already in
+  // block_entries.
+  const hasOldEntries = db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?")
+    .get('scam_entries');
+  if (hasOldEntries !== undefined) {
+    db.exec(
+      'INSERT OR IGNORE INTO block_entries SELECT * FROM scam_entries; ' +
+        'DROP TABLE scam_entries;',
     );
   }
   // Orphan sweep: own_domains rows whose target has no entity row are
@@ -904,73 +918,74 @@ export const replaceSafesearchRows = (
   }
 };
 
-// scam_entries table (roadmap 6d-1): validated scam blocks the
+// block_entries table (roadmap 6d-1, renamed from scam_entries
+// 2026-11-28 for generic reuse): validated temporary blocks the
 // blocklistEntries generator emits as threat-category records. state
 // 'active' rows with expires_ms in the future block; 'expired' is the
 // sweep's mark, 'closed' the remove/revalidation-reject end state.
 // Times are epoch milliseconds as INTEGER — the scamwatch queue's
 // _ms convention, not debug_expiries' epoch-seconds text.
-export type ScamEntrySource = 'manual' | 'scan';
-export type ScamEntryState = 'active' | 'closed' | 'expired';
+export type BlockEntrySource = 'manual' | 'scan';
+export type BlockEntryState = 'active' | 'closed' | 'expired';
 
-export interface ScamEntryRow {
+export interface BlockEntryRow {
   brandKey: string;
   expiresMs: number;
   firstSeenMs: number;
   host: string;
   sessionId: string;
-  source: ScamEntrySource;
-  state: ScamEntryState;
+  source: BlockEntrySource;
+  state: BlockEntryState;
   validatedMs: number;
 }
 
-const scamEntryRowOf = (r: Record<string, unknown>): ScamEntryRow => {
+const blockEntryRowOf = (r: Record<string, unknown>): BlockEntryRow => {
   return {
     brandKey: txt(r.brand_key),
     expiresMs: num(r.expires_ms),
     firstSeenMs: num(r.first_seen_ms),
     host: txt(r.host),
     sessionId: txt(r.session_id),
-    source: txt(r.source) as ScamEntrySource,
-    state: txt(r.state) as ScamEntryState,
+    source: txt(r.source) as BlockEntrySource,
+    state: txt(r.state) as BlockEntryState,
     validatedMs: num(r.validated_ms),
   };
 };
 
-const SCAM_ENTRY_SELECT =
+const BLOCK_ENTRY_SELECT =
   'SELECT host, brand_key, state, source, first_seen_ms, validated_ms, ' +
-  'expires_ms, session_id FROM scam_entries';
+  'expires_ms, session_id FROM block_entries';
 
-export const listScamEntryRows = (db: DatabaseSync): ScamEntryRow[] => {
+export const listBlockEntryRows = (db: DatabaseSync): BlockEntryRow[] => {
   return db
-    .prepare(`${SCAM_ENTRY_SELECT} ORDER BY host`)
+    .prepare(`${BLOCK_ENTRY_SELECT} ORDER BY host`)
     .all()
-    .map(scamEntryRowOf);
+    .map(blockEntryRowOf);
 };
 
 // The generator's read: only rows that may block right now.
-export const listActiveScamEntryRows = (
+export const listActiveBlockEntryRows = (
   db: DatabaseSync,
   nowMs: number,
-): ScamEntryRow[] => {
+): BlockEntryRow[] => {
   return db
     .prepare(
-      `${SCAM_ENTRY_SELECT} WHERE state = 'active' AND expires_ms > ? ` +
+      `${BLOCK_ENTRY_SELECT} WHERE state = 'active' AND expires_ms > ? ` +
         'ORDER BY host',
     )
     .all(nowMs)
-    .map(scamEntryRowOf);
+    .map(blockEntryRowOf);
 };
 
 // Add/extend: a fresh validation always lands state='active' with the
 // new expiry; first_seen_ms survives a re-add (ON CONFLICT keeps the
 // original sighting, like a first report).
-export const upsertScamEntryRow = (
+export const upsertBlockEntryRow = (
   db: DatabaseSync,
-  row: ScamEntryRow,
+  row: BlockEntryRow,
 ): void => {
   db.prepare(
-    'INSERT INTO scam_entries (host, brand_key, state, source, ' +
+    'INSERT INTO block_entries (host, brand_key, state, source, ' +
       'first_seen_ms, validated_ms, expires_ms, session_id) ' +
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?) ' +
       'ON CONFLICT(host) DO UPDATE SET brand_key = excluded.brand_key, ' +
@@ -990,10 +1005,10 @@ export const upsertScamEntryRow = (
 };
 
 // Returns the affected row count (0 = no live entry to close).
-export const closeScamEntryRow = (db: DatabaseSync, host: string): number => {
+export const closeBlockEntryRow = (db: DatabaseSync, host: string): number => {
   const r = db
     .prepare(
-      "UPDATE scam_entries SET state = 'closed' WHERE host = ? " +
+      "UPDATE block_entries SET state = 'closed' WHERE host = ? " +
         "AND state != 'closed'",
     )
     .run(host);
@@ -1002,13 +1017,13 @@ export const closeScamEntryRow = (db: DatabaseSync, host: string): number => {
 
 // The sweep's write half: active rows past expiry become 'expired'.
 // Returns the flipped row count.
-export const expireScamEntryRows = (
+export const expireBlockEntryRows = (
   db: DatabaseSync,
   nowMs: number,
 ): number => {
   const r = db
     .prepare(
-      "UPDATE scam_entries SET state = 'expired' WHERE state = 'active' " +
+      "UPDATE block_entries SET state = 'expired' WHERE state = 'active' " +
         'AND expires_ms <= ?',
     )
     .run(nowMs);
@@ -1016,13 +1031,13 @@ export const expireScamEntryRows = (
 };
 
 // The sweep's cheap read: how many active rows are already past expiry.
-export const countExpiredScamEntries = (
+export const countExpiredBlockEntries = (
   db: DatabaseSync,
   nowMs: number,
 ): number => {
   const r = db
     .prepare(
-      "SELECT count(*) AS n FROM scam_entries WHERE state = 'active' " +
+      "SELECT count(*) AS n FROM block_entries WHERE state = 'active' " +
         'AND expires_ms <= ?',
     )
     .get(nowMs);

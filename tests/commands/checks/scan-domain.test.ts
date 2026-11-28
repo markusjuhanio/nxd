@@ -197,7 +197,7 @@ void test('scan-domain prints scan verdict, proposed entry, artifact paths and n
   );
   assert.ok(
     text.includes(
-      'approve with scam-entries add <domain> (expiring) or a ' +
+      'approve with block-entries add <domain> (expiring) or a ' +
         '||domain^ line in core/lists/custom/nxd-threat.txt (permanent)\n',
     ),
   );

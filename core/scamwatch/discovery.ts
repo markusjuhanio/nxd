@@ -8,16 +8,21 @@
 // can never steer the job to an arbitrary host.
 import type { ServerContext } from '../runtime/context.ts';
 
+import { canonicalScanHost } from '../lists/host.ts';
 import { validDomain } from '../pure/validate.ts';
 import { errText, NxdError } from '../runtime/errors.ts';
-import { canonicalScanHost, officialScanHost } from './intake.ts';
 import {
   discoveryGet,
   discoveryMark,
   discoveryPrune,
   submitBackgroundScan,
 } from './queue.ts';
-import { canonBrand, SCAM_BRANDS, scanText } from './verdicts.ts';
+import {
+  canonBrand,
+  officialScanHost,
+  SCAM_BRANDS,
+  scanText,
+} from './verdicts.ts';
 
 // minimal fetch surface — tests inject a fake; global fetch satisfies
 // it (same pattern as lists/fetch.ts ListFetch). `body` (the byte

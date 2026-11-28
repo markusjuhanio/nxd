@@ -5,10 +5,10 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
+import { canonicalScanHost } from '../../core/lists/host.ts';
 import { fmtF, localYmdHms, padRight } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { canonicalScanHost } from '../../core/scamwatch/intake.ts';
 import {
   markScanReviewed,
   scanQueueStatus,

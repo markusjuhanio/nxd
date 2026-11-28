@@ -1,4 +1,4 @@
-## [2026-11-28 22:21] [nxd] [main] drop empty nxd-scamwatch list, rename to block-entries
+## [2026-11-28 22:41] [nxd] [main] drop empty nxd-scamwatch list, rename to block-entries
 
 **Objective & Rationale**: owner review of the deployed 6d-1 work — the `nxd-scamwatch.txt` placeholder never held entries and the expiring-block mechanism should be generic, not scam-only.
 
@@ -7,28 +7,32 @@
 - Rename `scam_entries`/`scam-entries` → `block_entries`/`block-entries` (owner-picked name) so the mechanism serves other temporary blocks later; table-rename migration in `openStore`.
 
 **Walkthrough Summary**:
-- Removal: file deleted (4 comment lines, zero entries), catalog 16→15 urls, scan-domain/scanner approval hints now point at `scam-entries add` or `nxd-threat.txt`, docs/KI/README/roadmap updated. Change review round 1: 1 low (Finnish phrasing — fixed); round 2: no findings.
-- Rename: pending — module moves to `core/lists/entries.ts`, `canonicalScanHost` → `core/lists/host.ts`, `officialScanHost` → `verdicts.ts` (keeps layering clean); all guards unchanged.
+- Removal (pushed `cafe10b`): file deleted (4 comment lines, zero entries), catalog 16→15 urls, scan-domain/scanner approval hints now point at the entries command or `nxd-threat.txt`, docs/KI/README/roadmap updated. Change review round 1: 1 low (Finnish phrasing — fixed); round 2: no findings.
+- Rename (uncommitted): `scam_entries`→`block_entries` with a copy-and-drop migration in `openStore` (INSERT OR IGNORE + DROP — the schema-created new table would have blocked a RENAME); module → `core/lists/entries.ts` (`blockEntry*`/`sweepBlockEntries`/`BLOCK_ENTRY_*`); `canonicalScanHost` → new `core/lists/host.ts`; `officialScanHost` → `verdicts.ts`; command → `block-entries.ts` (exec bit kept); all guards identical. One accepted new edge: `core/lists/entries.ts` imports `officialScanHost`/`SCAM_BRANDS` from `core/scamwatch/verdicts.ts` (pure module — acyclic; documented in the file header).
+- Tests: all renamed + one new migration test (legacy `scam_entries` table + row → `block_entries`, row preserved, second open no-op). `npm run check` green — 778 tests.
+- Change review round 1: 2 low — plan Manual Verification could not prove the live `example.com` row survives (rewrote steps: `block-entries` list first, add/dig/remove on `wikipedia.org`) and a KI line claiming intake imports `canonicalScanHost` (fixed). Round 2: no findings.
 
 **Evidence**:
-- Verified: `npm run check` green — 777 tests — command output this session.
-- Verified: change review round 2 clean for the removal — `Change review #2: no findings`.
-- Unverified: rename not started.
+- Verified: `npm run check` green — 778 tests — command output this session.
+- Verified: change review round 2 clean for both parts — `Change review #2: no findings` (rename) and earlier for the removal; report `.agents/reports/verification-findings.md`.
+- Verified: migration preserves rows — `openStore migrates a legacy scam_entries table into block_entries` test passes.
+- Unverified: live migration on mini — owner runs the plan's Manual Verification after push (`sudo block-entries` must list the migrated `example.com` row first).
 
 **Execution Rules**: owner docs in Finnish per conventions.md.
 
 **Current Status / TODOs**:
-- [x] remove nxd-scamwatch.txt + wiring + docs
-- [ ] rename scam_entries/scam-entries → block_entries/block-entries (table migration, module move, command, tests, docs)
-- [ ] npm run check + change review for the rename
-- [ ] owner manual verification after push
+- [x] remove nxd-scamwatch.txt + wiring + docs (pushed cafe10b)
+- [x] rename scam_entries/scam-entries → block_entries/block-entries (table migration, module move, command, tests, docs)
+- [x] npm run check + change review for the rename (778 tests, review clean)
+- [ ] commit + push the rename
+- [ ] owner manual verification after push (plan steps now use block-entries + wikipedia.org)
 
 **Blockers**: None
 
-**Files Modified**: core/lists/{custom/nxd-scamwatch.txt (deleted),sources.ts}, commands/checks/scan-domain.ts, core/scamwatch/scanner.ts, tests (sources/scan-domain/scanner), README.md, docs/ki (01-shared-core, 05-monitoring-and-cli), docs/manual (01, 02), docs/plans/roadmap.md
-**Plan**: None (direct owner request)
-**Git Context**: d0fbd84 add scam block entries with expiry
-**Cycle**: Started 2026-11-28 22:21; Finished -; Plan rounds -; Change rounds 2; Owner steps -/-
+**Files Modified**: core/store/db.ts, core/lists/{entries.ts (moved from core/scamwatch/),host.ts (new),blocklist.ts,sources.ts,whitelist.ts}, core/scamwatch/{intake.ts,verdicts.ts,queue.ts,discovery.ts,scanner.ts}, commands/checks/{block-entries.ts (renamed),scan-worker.ts,scan-queue.ts,scan-domain.ts}, core/system/{command-list.ts,restore.ts}, server/links, tests (db/blocklist/entries/block-entries/queue/scanner/scan-domain/command-list), docs/ki (conventions, 01-shared-core, 02/04/05/06), docs/manual (01, 02), README.md, docs/plans/roadmap.md, .agents/plans/scam-entries.md
+**Plan**: .agents/plans/scam-entries.md (follow-up note added — read scam-* names as block-*)
+**Git Context**: cafe10b remove empty nxd-scamwatch list file; d0fbd84 add scam block entries with expiry
+**Cycle**: Started 2026-11-28 22:21; Finished -; Plan rounds -; Change rounds 2+2; Owner steps -/-
 
 **Verification Status**: Verified - No Issues
 **Pushed**: No
