@@ -1,4 +1,0 @@
-! Title: nxd.fi – reviewed scam scans
-! Description: owner-reviewed phishing and scam domains found by scan-domain
-! Format: ||domain^ blocks the domain and its subdomains, a plain domain blocks only that name
-! Each entry has a comment line above it: ! YYYY-MM-DD scan-domain <brand>

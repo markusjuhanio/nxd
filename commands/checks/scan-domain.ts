@@ -64,7 +64,8 @@ export const main = async (
         io.out.write(`${line}\n`);
       }
       io.out.write(
-        'copy approved lines into core/lists/custom/nxd-scamwatch.txt\n',
+        'approve with scam-entries add <domain> (expiring) or a ' +
+          '||domain^ line in core/lists/custom/nxd-threat.txt (permanent)\n',
       );
     }
   };

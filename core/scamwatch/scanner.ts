@@ -444,7 +444,8 @@ export const scanDomainAttempt = async (
   ];
   if (evaluation.proposedLines.length > 0) {
     lines.push(
-      'copy these lines into core/lists/custom/nxd-scamwatch.txt only after review:',
+      'approve these hosts with scam-entries add <domain> (expiring) ' +
+        'or a ||domain^ line in core/lists/custom/nxd-threat.txt (permanent):',
     );
     lines.push(...evaluation.proposedLines);
   } else {

@@ -1,3 +1,40 @@
+## [2026-11-28 22:21] [nxd] [main] drop empty nxd-scamwatch list, rename to block-entries
+
+**Objective & Rationale**: owner review of the deployed 6d-1 work — the `nxd-scamwatch.txt` placeholder never held entries and the expiring-block mechanism should be generic, not scam-only.
+
+**Implementation Plan Summary**:
+- Remove `core/lists/custom/nxd-scamwatch.txt` + its `LIST_SOURCES` row; permanent picks go to `nxd-threat.txt`, expiring ones to the store table.
+- Rename `scam_entries`/`scam-entries` → `block_entries`/`block-entries` (owner-picked name) so the mechanism serves other temporary blocks later; table-rename migration in `openStore`.
+
+**Walkthrough Summary**:
+- Removal: file deleted (4 comment lines, zero entries), catalog 16→15 urls, scan-domain/scanner approval hints now point at `scam-entries add` or `nxd-threat.txt`, docs/KI/README/roadmap updated. Change review round 1: 1 low (Finnish phrasing — fixed); round 2: no findings.
+- Rename: pending — module moves to `core/lists/entries.ts`, `canonicalScanHost` → `core/lists/host.ts`, `officialScanHost` → `verdicts.ts` (keeps layering clean); all guards unchanged.
+
+**Evidence**:
+- Verified: `npm run check` green — 777 tests — command output this session.
+- Verified: change review round 2 clean for the removal — `Change review #2: no findings`.
+- Unverified: rename not started.
+
+**Execution Rules**: owner docs in Finnish per conventions.md.
+
+**Current Status / TODOs**:
+- [x] remove nxd-scamwatch.txt + wiring + docs
+- [ ] rename scam_entries/scam-entries → block_entries/block-entries (table migration, module move, command, tests, docs)
+- [ ] npm run check + change review for the rename
+- [ ] owner manual verification after push
+
+**Blockers**: None
+
+**Files Modified**: core/lists/{custom/nxd-scamwatch.txt (deleted),sources.ts}, commands/checks/scan-domain.ts, core/scamwatch/scanner.ts, tests (sources/scan-domain/scanner), README.md, docs/ki (01-shared-core, 05-monitoring-and-cli), docs/manual (01, 02), docs/plans/roadmap.md
+**Plan**: None (direct owner request)
+**Git Context**: d0fbd84 add scam block entries with expiry
+**Cycle**: Started 2026-11-28 22:21; Finished -; Plan rounds -; Change rounds 2; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-28 21:10] [nxd] [main] scam entries with expiry (roadmap 6d task 1 of 2)
 
 **Objective & Rationale**: roadmap item 6d — auto-publish validated scam scans and expire them. Owner approved a two-task split 2026-11-28: task 1 (this) = `scam_entries` store table → blocklist threat records + expiry sweep + `scam-entries` list/add/remove commands; task 2 = auto-publish on `candidate` verdicts + revalidation rescan + check/scan-queue visibility. Expiry 7 days; manual `scan-domain` candidates also auto-publish (task 2); no public scanner.
