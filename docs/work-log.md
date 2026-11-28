@@ -1,4 +1,4 @@
-## [2026-11-28 09:43] [nxd] [main] scan-domain whitelist precheck
+## [2026-11-28 09:51] [nxd] [main] scan-domain whitelist precheck
 
 **Objective & Rationale**: `scan-domain` should treat `nxd-whitelist` names as protected — a free "host is whitelisted" answer instead of a paid Devin scan or a pointless block proposal (allow already beats deny for those names).
 
@@ -19,7 +19,7 @@
 - Verified: `npm run check` passes — typecheck, lint, prettier, 711/711 tests — command output this session.
 - Verified: new tests pass — `node --test` on the two touched test files, 23/23 — command output this session.
 - Verified: change review #1 no findings — `.agents/reports/verification-findings.md` this session.
-- Unverified: owner test after deploy pending — `sudo scan-domain nxd.fi` on mini → `answer · host is whitelisted`.
+- Verified: owner test after deploy — `sudo scan-domain nxd.fi` on mini printed `answer · host is whitelisted`, no json/review lines — owner-pasted output this session; deploy showed `deployed 6c9a3ec`.
 
 **Execution Rules**: the whitelist check runs before the blocklist check (allow beats deny); a missing whitelist file changes nothing.
 
@@ -29,16 +29,16 @@
 - [x] Add the new test cases (`tests/core/checks/scan-queue.test.ts`, `tests/commands/checks/scan-domain.test.ts`)
 - [x] Update KI docs, the whitelist Repo-checklist line and the Finnish owner docs
 - [x] Run local checks (`npm run check`) and the change review
-- [ ] Commit/push after owner approval; owner test after deploy: `sudo scan-domain nxd.fi` on mini → `answer · host is whitelisted`
+- [x] Commit/push after owner approval; owner test after deploy: `sudo scan-domain nxd.fi` on mini → `answer · host is whitelisted`
 
-**Blockers**: None — awaiting commit approval
+**Blockers**: None
 
 **Files Modified**: `core/checks/scan-queue.ts`, `commands/checks/scan-domain.ts`, `tests/core/checks/scan-queue.test.ts`, `tests/commands/checks/scan-domain.test.ts`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/05-monitoring-and-cli.md`, `docs/ki/conventions.md`, `docs/manual/02-reference.md`, `docs/work-log.md` (this entry); `.agents/plans/scan-whitelist-precheck.md` (plan, scratch)
 **Plan**: `.agents/plans/scan-whitelist-precheck.md` — approved, implemented, reviewed
-**Git Context**: none — no commits this session
-**Cycle**: Started 2026-11-28 09:25; Finished -; Plan rounds -; Change rounds 1; Owner steps 0/1
+**Git Context**: `6c9a3ec add whitelisted answer to scan-domain precheck`
+**Cycle**: Started 2026-11-28 09:25; Finished 2026-11-28 09:51; Plan rounds -; Change rounds 1; Owner steps 1/1
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (6c9a3ec)
+**Deployed**: Yes (6c9a3ec)
+**Status**: Done
