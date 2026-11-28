@@ -7,11 +7,12 @@ A self-hosted, multi-tenant encrypted DNS service — DNS-over-HTTPS and DNS-ove
 nxd serves DNS to a household today and is designed as the foundation of a commercial DNS service: every device gets encrypted DNS with its own credentials, every user gets filter profiles, and every account gets quotas and rate limits.
 
 - **Encrypted DNS everywhere** — one secret name per profile is the credential for both DoH (`https://<sni>/dns-query`, iOS `.mobileconfig` profiles, browsers) and DoT (`<sni>` FQDN, Android Private DNS); plain DNS on LAN/VPN source ranges. The DoH URL is portless, so every client dials `:443` — Caddy's wildcard `/dns-query` route proxies pooled h2c to dnsdist `127.0.0.1:8053` with the client SNI in the `x-nxd-sni` header.
-- **Profile-based filtering** — `default`, `ads`, `threat`, `kids` profiles over 8 blocklist categories fed by 15 lists (HaGeZi, OISD, CTI feeds, plus local Finnish ad/scam/kids lists); `add-user` also creates an unfiltered `none` profile.
+- **Profile-based filtering** — `default`, `ads`, `threat`, `kids` profiles over 8 blocklist categories fed by 12 remote feeds and 4 local lists (HaGeZi, OISD and CTI feeds, plus local Finnish ad/threat/kids lists and the reviewed scamwatch list); `add-user` also creates an unfiltered `none` profile.
 - **Own-domain rules** — allow/deny entries at account, user and profile level, with allow-beats-deny resolution.
 - **Kids profile** — SafeSearch spoofing for Google/Bing/DuckDuckGo/YouTube, adult/gambling/piracy/DoH-bypass lists, iCloud Private Relay blocking.
+- **Zero-day scam scanning** — suspicious hosts go through free local prechecks before a budget-capped Devin cloud-browser scan. crt.sh certificate transparency and Traficom RSS discovery feed a private queue; scan evidence stays root-only, and only owner-reviewed entries reach the `nxd-scamwatch` blocklist.
 - **Privacy by design** — no per-query logs anywhere; daily per-profile counters are the only query data. The public stats page shows service totals only.
-- **Full CLI lifecycle** — ~45 commands for provisioning, secret rotation, usage stats, backups, health checks and live debugging.
+- **Full CLI lifecycle** — 48 documented commands for provisioning, secret rotation, usage stats, backups, health checks, scam scanning and live debugging.
 
 ## History
 
