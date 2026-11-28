@@ -140,6 +140,7 @@ const DEVIN_MODE_VALUES = [
   'lite',
   'normal',
   'ultra',
+  'free-for-teams',
 ];
 const DEVIN_MODES = new Set<string>(DEVIN_MODE_VALUES);
 const MAX_ACU_LIMIT = 3;
