@@ -12,6 +12,9 @@ related_files:
   - commands/system/restore-test.ts
   - core/system/restore.ts
   - server/cron/nxd
+  - commands/checks/scan-worker.ts
+  - core/checks/scan-queue.ts
+  - core/system/jobs.ts
   - server/apt/dnsdist-21.list
   - server/apt/dnsdist-21.pref
   - server/apt/dnsdist-21-pub.asc
@@ -85,6 +88,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | CDB bundle versions | `/var/lib/nxd/bundle/v<n>/` + `current` symlink (`blocklist.cdb`, `users.cdb`, `config.cdb`, `MANIFEST`, roadmap 2b A4 + stage C1) | Regenerated, not backed up — the newest 3 versions kept; rebuild with `sudo bundle-build` | every `writeStore` commit refreshes `users.cdb`+`config.cdb` together (`safesearch-update` writes the `safesearch` table through `writeStore` since roadmap 4d D2), every non-empty `lists-update` refreshes `blocklist.cdb` |
 | Limits | `/var/lib/nxd/data.sqlite` (`limits` table since b2-1; `data/limits.lua` deleted C2-2) | Persistent | Explicit admin CLI command only |
 | Rate Limit Counters | `/run/dnsdist/` | Process lifetime | In-memory RAM runtime |
+| Scan queue + scan evidence | `/var/lib/nxd-scan/` (`queue.sqlite`, scan JSON/review files) | Operational evidence — not account state and not backed up; queued rows older than 7 days are removed, completed/error rows and artifacts have no automatic cleanup yet | `scan-worker.ts` (cron every minute) |
 
 ### Scheduled Automation Matrix
 
@@ -93,6 +97,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Continuous (~1s) | bundle MANIFEST poll | dnsdist internal loop | Reloads the cdb stores on a bundle version change (stage C1). |
 | Continuous | `rsyslog` | Daemon | Writes `auth,authpriv.*` events (ssh, sudo, login) to `/var/lib/admin-audit/auth.log` as they happen; fed by journald `ForwardToSyslog` |
 | Every minute | `public-stats.ts` | Cron (`/etc/cron.d/nxd`) | Writes `_all` totals (today, 7 d, 30 d, all time) to `/run/nxd-public/stats.json` while the public page is on; removes it when off. |
+| Every minute | `scan-worker.ts` | Cron (`/etc/cron.d/nxd`) | Takes the private scan worker lock, expires old queued rows, recovers crashed `scanning` rows and scans at most one queued host when the scan budgets allow it. Silent on success; scan failures are queue data, not cron failures. |
 | Every 5 min | `ovh-dyn.ts` | Cron (`/etc/cron.d/nxd`) | Tracks dynamic WAN IP and updates OVH DynHost `A` record. |
 | Hourly at `:00` | `file-check` | Cron (`/etc/cron.d/nxd`) | Snapshots watched config paths and diffs them against the baseline (`files.log`); no generated `.lua` data file is left in the watched set — the store-generated `data/*.lua` set was deleted with C2-2 (`lua-drift` verify with it) and cron-made `safesearch.lua` left at roadmap 4d D2. |
 | Hourly at `:17` | `safesearch-update.ts` | Cron | Resolves SafeSearch A/AAAA targets via local unbound; rewrites the store's `safesearch` table via `writeStore` only when the sorted addresses change (keeps `data.log` quiet; the republish refreshes `config.cdb`'s `safe/` keys). |
@@ -106,7 +111,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Sunday 04:30 | `update-all-profiles.ts` | Cron | Re-renders all iOS `.mobileconfig` profiles. |
 | ~30d to expiry | ACME DNS-01 | Caddy daemon | Renews wildcard certificate via OVH API. |
 
-Four of the cron jobs — `public-stats`, `safesearch-update`, `lists-update`, `trim-stats` — wrap their run in `runJob` (`core/system/jobs.ts`) and write `/var/lib/admin-audit/jobs/<name>` (`OK=`/`ERR=`/`MSG=`); `check`'s `Jobs` row reads them (KI-SERVER-05). The other cron jobs keep their own signals.
+Five of the cron jobs — `public-stats`, `scan-worker`, `safesearch-update`, `lists-update`, `trim-stats` — wrap their run in `runJob` (`core/system/jobs.ts`) and write `/var/lib/admin-audit/jobs/<name>` (`OK=`/`ERR=`/`MSG=`); `check`'s `Jobs` row reads them (KI-SERVER-05). The other cron jobs keep their own signals.
 
 ## 3. Encrypted Backup Architecture
 
@@ -118,7 +123,7 @@ Four of the cron jobs — `public-stats`, `safesearch-update`, `lists-update`, `
 | **Filename** | `infra-backup-YYYY-MM-DD.tgz.age` |
 | **Retention** | Rolling 7-day retention on media. |
 
-A successful run writes `TS=<epoch>` to `/var/lib/admin-audit/backup.status`; `check` warns `backup` when the last archive is over 36 hours old or the status file is missing (see KI-SERVER-05). Four cron jobs (`public-stats`, `safesearch-update`, `lists-update`, `trim-stats`) write the same-convention record to `/var/lib/admin-audit/jobs/<name>` (`OK=`/`ERR=`/`MSG=`) via `runJob`; `check` warns `jobs` when a status file is missing, stale (public-stats 10 min, safesearch-update 3 h, lists-update 9 h, trim-stats 36 h) or reports a failed run, and shows a derived `fail bundle` entry on bundle drift. Older `.gpg` backups taken before the merge stay decryptable — `restore-test` still reads them.
+A successful run writes `TS=<epoch>` to `/var/lib/admin-audit/backup.status`; `check` warns `backup` when the last archive is over 36 hours old or the status file is missing (see KI-SERVER-05). Five cron jobs (`public-stats`, `scan-worker`, `safesearch-update`, `lists-update`, `trim-stats`) write the same-convention record to `/var/lib/admin-audit/jobs/<name>` (`OK=`/`ERR=`/`MSG=`) via `runJob`; `check` warns `jobs` when a status file is missing, stale (public-stats 10 min, scan-worker 10 min, safesearch-update 3 h, lists-update 9 h, trim-stats 36 h) or reports a failed run, and shows a derived `fail bundle` entry on bundle drift. Older `.gpg` backups taken before the merge stay decryptable — `restore-test` still reads them.
 
 The file list in `backups.ts` (`LIST_PATHS`) includes the apt repo config — `etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings` — so a restore can reinstall dnsdist (and Node) without fetching keys by hand; older backups lack these dirs.
 
@@ -150,7 +155,7 @@ sudo cp -a etc home opt srv usr var /
 sudo systemctl daemon-reload
 ```
 
-Backups taken since roadmap 2(b1) also carry `state/data.sqlite` — the consistent snapshot of the store, at the extracted archive root next to `files.tgz` (`../state/` from inside `files/`). Restore it with `sudo install -m 600 -o root -g root ../state/data.sqlite /var/lib/nxd/data.sqlite` (create `/var/lib/nxd` traverse-only 711 first if needed; backups predating 2b1 (or with a `failed` snapshot) lack the file — recreate accounts/users/profiles/limits with the commands, there is no import path since C2-2). The CDB bundle (`/var/lib/nxd/bundle/`) is not backed up either: it regenerates itself — `users.cdb`+`config.cdb` on the first store write, `blocklist.cdb` on the next `lists-update`, or all at once with `sudo bundle-build`. The restore also brings `/etc/unbound/unbound.conf.d/host-threads.conf` with the old machine's `num-threads` — set it to the new host's CPU count (`nproc`).
+Backups taken since roadmap 2(b1) also carry `state/data.sqlite` — the consistent snapshot of the store, at the extracted archive root next to `files.tgz` (`../state/` from inside `files/`). Restore it with `sudo install -m 600 -o root -g root ../state/data.sqlite /var/lib/nxd/data.sqlite` (create `/var/lib/nxd` traverse-only 711 first if needed; backups predating 2b1 (or with a `failed` snapshot) lack the file — recreate accounts/users/profiles/limits with the commands, there is no import path since C2-2). The CDB bundle (`/var/lib/nxd/bundle/`) is not backed up either: it regenerates itself — `users.cdb`+`config.cdb` on the first store write, `blocklist.cdb` on the next `lists-update`, or all at once with `sudo bundle-build`. `/var/lib/nxd-scan/` (the scan queue and scan evidence) is operational evidence outside backup and restore; a rebuilt node starts with an empty private scan queue. The restore also brings `/etc/unbound/unbound.conf.d/host-threads.conf` with the old machine's `num-threads` — set it to the new host's CPU count (`nproc`).
 
 ### 3. Install Node.js
 Backups taken after Node was added carry the NodeSource repo in `etc/apt` (list, pin, key), so `sudo apt-get update && sudo apt-get install -y nodejs` installs Node 26 (`node --version` → v26.x). Older backups lack it: copy `server/apt/nodejs.list`, `nodejs.pref` and `nodesource-pub.asc` from the repo clone to `/etc/apt/sources.list.d/`, `/etc/apt/preferences.d/` and `/etc/apt/keyrings/` first and check the key fingerprint `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`. Node is needed before `deploy` can run the TS checks (S1b on).

@@ -477,6 +477,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) s�
 | cron- ja deploy-lokit (`dnsdist-cert`, `update-profile`, `trim-stats`, `backup`, `nxd-deploy`) | `/var/log/` | 8 viikkoa | logrotate, weekly rotate 8 |
 | ylläpitolokit | `/var/lib/admin-audit/` | 23 vrk + 7 vrk kopioissa | logrotate, rotate 22 |
 | varmuuskopiot | USB-levy `/mnt/backup` | 7 vrk | `backup` |
+| yksityisen huijausskannerin jono ja todisteet | `/var/lib/nxd-scan/` | jonossa odottavat rivit enintään 7 vrk; valmiit todisteet ja ehdotukset säilyvät ilman automaattista siivousta tässä vaiheessa | `scan-worker` poistaa vain vanhat jonossa odottavat rivit |
 | accountit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit, SafeSearch-osoitteet | tietokanta `/var/lib/nxd/data.sqlite` | pysyvä |  |
 | rajaylitysten laskurit ja DoH-määrät | `/run/dnsdist/` | laskurit uudelleenkäynnistykseen; `doh`-tiedosto typistetään viimeisiin 1440 minuuttiin | muistissa |
 | kyselyjen päiväsummat profiileittain (vain numerot) | `/var/lib/nxd-stats/` | 90 vrk | `trim-stats` päivittäin 00:20 |
@@ -491,6 +492,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) s�
 | tunneittain | Caddy kierrättää pääsylokin | Caddy (`roll_interval 1h`) |
 | tunneittain :00 | tiedostovalvonta | cron: `file-check` |
 | minuutin välein | julkisen sivun tilastot `/run/nxd-public/stats.json` (vain kun sivu on päällä) | cron: `public-stats.ts` |
+| joka minuutti | korkeintaan yksi jonossa oleva yksityinen huijausskannaus | cron: `scan-worker.ts` |
 | tunneittain :17 | SafeSearch-osoitteet | cron: `safesearch-update.ts` |
 | jatkuvasti | ylläpitolokit (SSH, sudo, kirjautuminen) tiedostoon | rsyslog |
 | ~1 min ja 00:00 | kyselyjen päiväsummat tiedostoon | dnsdist |
@@ -504,7 +506,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) s�
 | su 04:30 | iOS-profiilit rakennetaan uudelleen | cron: `update-all-profiles` |
 | ~30 vrk ennen vanhenemista | varmenne uusiutuu | Caddy |
 
-Omat cron-tehtävät ovat repon tiedostossa server/cron/nxd, joka asennetaan tiedostoksi /etc/cron.d/nxd (`cat /etc/cron.d/nxd`). Neljä niistä (public-stats, safesearch-update, lists-update, trim-stats) kirjoittaa jokaisen ajonsa tilan tiedostoon `/var/lib/admin-audit/jobs/<nimi>`, ja `check` varoittaa `jobs`-merkillä, jos ajo puuttuu, on vanhentunut tai epäonnistui. Riville tulee myös johdettu `bundle`-kohta (`fail`, kun dnsdistin lataama pakettiversio poikkeaa levyn `current`-versiosta). trim-statsin tuloste ohjataan tiedostoon `/var/log/trim-stats.log`.
+Omat cron-tehtävät ovat repon tiedostossa server/cron/nxd, joka asennetaan tiedostoksi /etc/cron.d/nxd (`cat /etc/cron.d/nxd`). Viisi niistä (public-stats, scan-worker, safesearch-update, lists-update, trim-stats) kirjoittaa jokaisen ajonsa tilan tiedostoon `/var/lib/admin-audit/jobs/<nimi>`, ja `check` varoittaa `jobs`-merkillä, jos ajo puuttuu, on vanhentunut tai epäonnistui. `scan-worker`-komennon vanhenemiskynnys on 10 minuuttia. Riville tulee myös johdettu `bundle`-kohta (`fail`, kun dnsdistin lataama pakettiversio poikkeaa levyn `current`-versiosta). trim-statsin tuloste ohjataan tiedostoon `/var/log/trim-stats.log`.
 
 ## Julkinen sivu
 
@@ -635,7 +637,9 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `inspect <user> [profiili]` | käyttäjän `users.cdb`-tietueet: kategoriat, omat säännöt, tili, qps-rajat, debug-aika ja tilastolippu — kaikki profiilit tai vain annettu; lopussa `whitelist · N` -lohko, jossa `nxd-whitelist`-sallitut nimet |
 | `debug-user <user> [min\|off]`, `debug-log <user>` | käyttäjän kyselyt muistiin rajatuksi ajaksi (oletus 15, enintään 60 min); näkymä reaaliajassa |
 | `check-ports`, `reset-logs` | palomuurin pudottamat yhteydet ikkunassa; laskurien nollaus |
-| `scan-domain <domain>` | skannaa yhden paljasdomainin Devin-pilviselaimella 3 ACU:n käyttörajalla (`/etc/devin-api.env`, valinnainen `DEVIN_MODE`; oletus `lite`), tallentaa todisteet, ACU-kulutuksen ja mahdollisen dollarimääräisen lisämaksun `/var/lib/nxd-scan/`-kansioon; keskeytynyt skannauskin tallentaa todisteet ja näyttää kulut virheessä; ehdotusrivi `||domain^` syntyy vain vahvasta kopiotodisteesta — komento ei estä mitään eikä muuta repoa tai DNS:ää, vaan omistaja kopioi hyväksytyn rivin `nxd-scamwatch.txt`-listaan, commitoi ja deployaa |
+| `scan-domain <domain-or-url>` | yksityinen ja vain rootin käytössä oleva huijausskannaus: hyväksyy pelkän isäntänimen tai koko URL:n, mutta tallentaa ja skannaa vain kanonisen isäntänimen pienillä kirjaimilla (URL:n käyttäjätieto eli `userinfo`, polku, kyselymerkkijono ja fragmentti jätetään pois). Maksullinen Devin-pilviselain käynnistyy vain, jos ilmainen esitarkistus ei ratkaise nimeä; rajana on enintään 3 ACU:ta skannausta kohden. Todisteet ja kustannustiedot tallennetaan `/var/lib/nxd-scan/`-kansioon, myös keskeytyneestä skannauksesta. Ehdotusrivi syntyy vain vahvasta kopiotodisteesta, eikä tulos estä mitään automaattisesti — omistaja kopioi hyväksytyn rivin tiedostoon `core/lists/custom/nxd-scamwatch.txt`, commitoi ja deployaa |
+| `scan-queue` | näyttää yksityisen skannerin budjetin käytön, jonon tilan, mitatun ACU- ja dollarikulutuksen sekä tapausten määrän, joiden kulutus on tuntematon; vain rootin käytössä eikä tulosta API-salaisuksia tai istuntojen täysiä URL-osoitteita |
+| `scan-worker` | käsittelee korkeintaan yhden jonossa olevan yksityisen skannauksen; cron suorittaa sen joka minuutti, ja onnistunut ajo on äänetön |
 | `scan-reports [id\|latest]` | listaa enintään 20 uusinta skannausta uusimmasta alkaen (aika, domain, arvio, tulos ja lyhyt id); `latest`, koko id tai id:n yksikäsitteinen alku näyttää valmiin skannin raportin tai epäonnistuneen skannin virheen sekä ACU- ja kustannustiedot — komento lukee vain `/var/lib/nxd-scan/`-kansion tiedostoja eikä muuta DNS:ää, repoa tai skannitiedostoja |
 | `file-check [accept]` | muuttuneet tiedostot; hyväksy nykytila |
 | `sudo backup` | varmuuskopio USB-levylle; salattu age-avaimella, yöajastettu |
@@ -646,6 +650,16 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `lists-update` | synkronoi `lists`-taulun `LIST_SOURCES`-luetteloon ja lataa estolistat kansioon `/var/lib/nxd/lists/` (`<urlin tiiviste>.txt`); virhe, yli 128 Mt:n lataus (`list too large`), ei-https-uudelleenohjaus (`insecure redirect`), verkosta tyhjänä tullut tai edelliseen nimimäärään verrattuna alle kolmasosan kutistunut lista säilyttää edellisen toimivan tiedoston (omilla `file://`-listoilla ei ole kutistumisrajaa); ei-tyhjän ajon lopuksi listat käännetään `blocklist.cdb`:ksi ja julkaistaan uusi pakettiversio |
 | `bundle-build` | rakentaa `blocklist.cdb`:n ladatuista listoista, `users.cdb`:n ja `config.cdb`:n tietokannasta ja julkaisee ne uutena versiona kansiossa `/var/lib/nxd/bundle/v<n>/` (`current`-linkki vaihtuu atomisesti, 3 uusinta versiota säilyy, muuttumattomat lähteet eivät tuota uutta versiota; dnsdist päättää paketista, `why` ja `inspect` lukevat sitä) |
 | `deploy [status\|dry-run\|<commit>]` | repon muutosten käyttöönotto palvelimelle (ks. Repo ja deploy) |
+
+### Yksityinen huijausskanneri (pilotti)
+
+- Maksullista skannausta ei käynnistetä, kun ilmainen esitarkistus antaa selvän vastauksen: nimi on jo estolistalla, se on tunnetun brändin virallinen domain tai nimihaku palauttaa selvän NXDOMAIN-vastauksen. Muut nimihakuvirheet eivät ole selvä vastaus.
+- Tarkan isäntänimen skannitulos säilyy välimuistissa: `legitimate` 24 h ja `scam` tai `unclear` 6 h. Skannausvirheen jälkeen samaa nimeä voi yrittää uudelleen 15 minuutin kuluttua.
+- Uusi skannaus tallennetaan yksityiseen, vain rootin käytössä olevaan SQLite-jonoon `/var/lib/nxd-scan/queue.sqlite`. `scan-domain` yrittää käsitellä jonon heti, ja `/etc/cron.d/nxd` ajaa `scan-worker`-komennon rootina joka minuutti. Lukitus sallii vain yhden jononkäsittelyn kerrallaan, ja yksi ajo käsittelee korkeintaan yhden jonossa olevan skannauksen. Jonossa odottaneet rivit poistetaan 7 vrk:n jälkeen.
+- Skannaustuotokset kansiossa `/var/lib/nxd-scan/` ovat operatiivista näyttöä. Ne eivät ole osa account-tilaa eivätkä kuulu varmuuskopiointiin tai palautukseen. Niillä ei ole automaattista siivousta tässä vaiheessa.
+- `scan-worker` kirjoittaa ajotilansa tiedostoon `/var/lib/admin-audit/jobs/scan-worker`; `check`-komennon `Jobs`-rivi pitää sitä vanhentuneena 10 minuutin jälkeen. Onnistunut ajo on äänetön. Yksittäisen skannauksen virhe on jonon dataa eikä kaada työtä. Sen sijaan jonon tai tietokannan virheestä tai virheellisestä budjettiasetuksesta `scan-worker`-ajo voi epäonnistua.
+- `/etc/devin-api.env` sisältää edelleen `DEVIN_API_KEY`- ja `DEVIN_ORG_ID`-avaimet sekä valinnaisen `DEVIN_MODE`-avaimen. Skannausbudjetin valinnaiset numeeriset avaimet ja oletukset ovat `SCAN_MAX_SCANS_PER_DAY=4`, `SCAN_MAX_SCANS_PER_MONTH=120`, `SCAN_MAX_ACU_PER_MONTH=30` ja `SCAN_MAX_DOMAIN_SCANS_PER_DAY=1`. Päivä tarkoittaa liukuvaa 24 h:n jaksoa ja kuukausi liukuvaa 30 vrk:n jaksoa. ACU on Devinin käyttöyksikkö. Tarkkaa dollarimääräistä laskutusta ei taata, joten skannausten lukumäärärajat ovat pilotin ensisijainen suoja.
+- Julkinen skanneri ei ole avoinna: julkista rajapintapistettä ei ole. Nimiä ei estetä automaattisesti, uusia nimiä ei etsitä taustalla eikä tuloksia julkaista automaattisesti.
 
 Suoraan ajettavat skriptit: `sudo /opt/nxd/commands/system/ovh-dyn.ts` (DynHost heti), `sudo /opt/nxd/commands/system/safesearch-update.ts` (SafeSearch-IP:t heti), `node /opt/nxd/commands/system/cdb-fixture.ts /tmp/<hakemisto> <variantti>` (CDB-testin testitiedostot; ei ole komentolistalla) ja `commands/system/restore-test.ts` (varmuuskopion sisällön tarkistus — ajetaan Macilla repokloonista, ks. `05-recovery.md`; ei komentolistalla).
 
@@ -660,7 +674,7 @@ Komennot (`/opt/nxd/commands/`):
 | Polku | Sisältö |
 |---|---|
 | `users/` | account-, käyttäjä-, profiili-, rate-limit-, rotate- ja update-skriptit, usage |
-| `checks/` | check, details, check-ports, reset-logs, why, inspect, debug-user, debug-log, scan-domain, scan-reports |
+| `checks/` | check, details, check-ports, reset-logs, why, inspect, debug-user, debug-log, scan-domain, scan-queue, scan-reports, scan-worker |
 | `system/` | varmuuskopio, update-caddy, update-check, sync-dnsdist-cert, ovh-dyn.ts, file-check, live, commands, julkisen sivun skriptit (build-public-page, public-page, public-stats), safesearch-update, lists-update, bundle-build, trim-stats, restore-test, collect-evidence.mts, cdb-fixture |
 
 Asetukset ja data (`/opt/nxd/dns/`):
@@ -688,7 +702,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/etc/ufw/before.rules`, `before6.rules` | yhteysrajat, dnsdistin ja Caddyn lähtevän liikenteen rajoitus |
 | `/etc/wireguard/`, `/etc/pivpn/` | VPN |
 | `/etc/ovh-dynhost.env` | DynHost-tunnus (root 600) |
-| `/etc/devin-api.env` | `DEVIN_API_KEY` ja `DEVIN_ORG_ID` `scan-domain`-komentoa varten; valinnainen `DEVIN_MODE` hyväksyy arvot `fast`, `fast-ultra`, `fusion`, `lite`, `normal` tai `ultra` (oletus `lite`; tiedosto root 600, ei repossa eikä varmuuskopiossa) |
+| `/etc/devin-api.env` | `DEVIN_API_KEY` ja `DEVIN_ORG_ID` yksityistä skanneria varten; valinnainen `DEVIN_MODE` hyväksyy arvot `fast`, `fast-ultra`, `fusion`, `lite`, `normal` tai `ultra` (oletus `lite`). Valinnaiset numeeriset budjettiavaimet ovat `SCAN_MAX_SCANS_PER_DAY` (4), `SCAN_MAX_SCANS_PER_MONTH` (120), `SCAN_MAX_ACU_PER_MONTH` (30) ja `SCAN_MAX_DOMAIN_SCANS_PER_DAY` (1). Tiedosto on root 600, ei repossa eikä varmuuskopiossa |
 | `/etc/ssh/sshd_config.d/00-hardening.conf`, `10-no-password.conf` | SSH vain avaimella, ei salasanalla, ei rootia, ei tunneleita, `MaxAuthTries 3` |
 | `/etc/sudoers.d/10-timeout` | sudo muistaa salasanan 15 min (muokkaus `visudo -f`) |
 | `/etc/systemd/journald.conf.d/size.conf` | journal vain muistissa, enintään 1 vrk |
@@ -714,7 +728,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/run/dnsdist/upstream` | resolverien tilat — `maintenance()` kirjoittaa rivit `unbound=up\|down` ja `dns4eu=up\|down`; `check` lukee ne `Resolver`-riville |
 | `/var/lib/nxd-stats/*.stats` | kyselyjen päiväsummat (dnsdist kirjoittaa, `trim-stats` siivoaa) |
 | `/var/lib/nxd-threats/*.log` | uhkaluokan (`threat`) estot (dnsdist kirjoittaa, `trim-stats` siivoaa, 90 vrk) |
-| `/var/lib/nxd-scan/` | `scan-domain`-komennon root-only todisteet (`<session-id>.json`) ja ehdotustiedostot (`<session-id>.review.txt`), joita `scan-reports` lukee; ei varmuuskopiossa eikä automaattista siivousta tässä vaiheessa |
+| `/var/lib/nxd-scan/` | yksityisen skannerin vain rootin käytössä oleva SQLite-jono (`queue.sqlite`), jota `scan-queue` lukee, sekä todisteet (`<session-id>.json`) ja ehdotustiedostot (`<session-id>.review.txt`), joita `scan-reports` lukee; kansio on operatiivista näyttöä, ei osa account-tilaa; se ei kuulu varmuuskopiointiin tai palautukseen. Jonossa odottaneet rivit poistetaan 7 vrk:n jälkeen, mutta skannaustuotoksilla ei ole automaattista siivousta tässä vaiheessa |
 | `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (vain root, 600 — tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit, SafeSearch-osoitteet ja estolistojen kirjaus; ainoa auktoriteetti, josta `users.cdb`+`config.cdb` rakennetaan jokaisella kirjoituksella) |
 | `/var/lib/nxd/lists/` | `lists-update`:n lataamat estolistat (`<urlin tiiviste>.txt`; uudelleenladattavissa, ei varmuuskopiossa) |
 | `/var/lib/nxd/bundle/` | CDB-paketti: `v<n>/`-kansiot (`blocklist.cdb`, `users.cdb`, `MANIFEST`-tarkistussummat) + `current`-linkki; 3 uusinta versiota säilyy, ei varmuuskopiossa — `sudo bundle-build` tai seuraava tallennus rakentaa uudelleen |

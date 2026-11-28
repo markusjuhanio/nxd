@@ -144,7 +144,10 @@ export interface DnsProbes {
 
 // bash $(...) parity: stdout is used whatever the exit code; a spawn
 // failure reads as empty output (stderr passes through like the scripts).
-const digOut = async (ctx: ServerContext, args: string[]): Promise<string> => {
+export const digOut = async (
+  ctx: ServerContext,
+  args: string[],
+): Promise<string> => {
   try {
     const r = await run([bin.dig, ...args], {
       allowFail: true,

@@ -84,6 +84,7 @@ void test('jobsStatus never/stale/fail/ok + the derived bundle entry', () => {
   // trim-stats file absent → 'never'
   assert.deepEqual(jobsStatus(ctx, NOW_SEC, { current: 3, loaded: 3 }), [
     { msg: '', name: 'public-stats', state: 'stale' },
+    { msg: '', name: 'scan-worker', state: 'never' },
     { msg: '', name: 'safesearch-update', state: 'ok' },
     { msg: 'exit 1', name: 'lists-update', state: 'fail' },
     { msg: '', name: 'trim-stats', state: 'never' },

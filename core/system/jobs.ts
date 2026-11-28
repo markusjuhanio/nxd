@@ -18,6 +18,7 @@ import { atomicWrite, isReadableFile, readIfExists } from '../runtime/fsx.ts';
 // server/cron/nxd (Repo checklist: a cron change lands in both).
 const EXPECTED: { name: string; staleSec: number }[] = [
   { name: 'public-stats', staleSec: 600 },
+  { name: 'scan-worker', staleSec: 600 },
   { name: 'safesearch-update', staleSec: 3 * 3600 },
   { name: 'lists-update', staleSec: 9 * 3600 },
   { name: 'trim-stats', staleSec: 36 * 3600 },

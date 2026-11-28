@@ -1,14 +1,24 @@
-// Tests for commands/checks/scan-domain.ts — usage/errors through runMain
-// and one fake successful scan. ctx.devinFetch is faked; no network runs.
+// Tests for commands/checks/scan-domain.ts — URL intake, precheck answers,
+// cache/queue output and one fake successful scan. Devin and dig are faked;
+// no network or real DNS runs.
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import type { ScanOutput } from '../../../core/checks/scam-scan.ts';
 
 import { main } from '../../../commands/checks/scan-domain.ts';
+import { submitScan } from '../../../core/checks/scan-queue.ts';
 import { localYmd } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { makeCtx, makeIo, stderrText, stdoutText } from '../../helpers.ts';
+import {
+  bin,
+  makeCtx,
+  makeIo,
+  makeRunner,
+  stderrText,
+  stdoutText,
+} from '../../helpers.ts';
 
 const NOW = Date.parse('2026-11-27T12:00:00Z');
 const ORG = 'org-test123';
@@ -29,57 +39,37 @@ const scanOutput = (over: Partial<ScanOutput> = {}): ScanOutput => ({
   ...over,
 });
 
-const scanCtx = () => {
+const scanCtx = (extraEnv = '') => {
   const { ctx, dir } = makeCtx(
-    { devinApiEnv: `DEVIN_API_KEY=${TOKEN}\nDEVIN_ORG_ID=${ORG}\n` },
+    {
+      devinApiEnv: `DEVIN_API_KEY=${TOKEN}\nDEVIN_ORG_ID=${ORG}\n` + extraEnv,
+    },
     NOW,
   );
+  const dig = makeRunner({
+    [bin.dig]: () => ({
+      stdout: ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n',
+    }),
+  });
+  ctx.runner = dig.runner;
   ctx.sleep = () => Promise.resolve();
-  return { ctx, dir };
+  return { ctx, dig, dir };
 };
 
-void test('scan-domain usage and invalid domain errors', async () => {
-  const { ctx } = scanCtx();
-  const first = makeIo();
-  assert.equal(await runMain(main, ctx, [], first.io), 1);
-  assert.equal(stderrText(first.err), 'usage: scan-domain <domain>\n');
-
-  const extra = makeIo();
-  assert.equal(await runMain(main, ctx, ['example.com', 'extra'], extra.io), 1);
-  assert.equal(stderrText(extra.err), 'usage: scan-domain <domain>\n');
-
-  const invalid = makeIo();
-  assert.equal(
-    await runMain(main, ctx, ['https://example.com/path'], invalid.io),
-    1,
-  );
-  assert.equal(
-    stderrText(invalid.err),
-    'invalid domain: https://example.com/path\n',
-  );
-  assert.equal(stdoutText(invalid.out), '');
-});
-
-void test('scan-domain missing API config error', async () => {
-  const { ctx } = makeCtx({ devinApiEnv: `DEVIN_API_KEY=${TOKEN}\n` }, NOW);
-  const { err, io, out } = makeIo();
-  assert.equal(await runMain(main, ctx, ['example.com'], io), 1);
-  assert.match(stderrText(err), /devin api config missing or incomplete/);
-  assert.equal(stderrText(err).includes(TOKEN), false);
-  assert.equal(stdoutText(out), '');
-});
-
-void test('scan-domain prints verdict, proposed entry, artifact paths and no token', async () => {
-  const { ctx } = scanCtx();
-  ctx.devinFetch = (_url, init) => {
+const fakeScan = (ctx: { devinFetch?: unknown }) => {
+  let posts = 0;
+  ctx.devinFetch = (_url: string, init?: { method?: string }) => {
     const body =
       init?.method === 'POST'
-        ? {
-            session_id: SESSION,
-            status: 'running',
-            status_detail: 'working',
-            url: `https://app.devin.ai/sessions/${SESSION}`,
-          }
+        ? (() => {
+            posts += 1;
+            return {
+              session_id: SESSION,
+              status: 'running',
+              status_detail: 'working',
+              url: `https://app.devin.ai/sessions/${SESSION}`,
+            };
+          })()
         : {
             acus_consumed: 1.5,
             on_demand_usage: 0.12,
@@ -95,20 +85,88 @@ void test('scan-domain prints verdict, proposed entry, artifact paths and no tok
       status: 200,
     });
   };
+  return {
+    posts: () => posts,
+  };
+};
+
+void test('scan-domain usage and invalid input errors', async () => {
+  const { ctx } = scanCtx();
+  const first = makeIo();
+  assert.equal(await runMain(main, ctx, [], first.io), 1);
+  assert.equal(stderrText(first.err), 'usage: scan-domain <domain-or-url>\n');
+
+  const extra = makeIo();
+  assert.equal(await runMain(main, ctx, ['example.com', 'extra'], extra.io), 1);
+  assert.equal(stderrText(extra.err), 'usage: scan-domain <domain-or-url>\n');
+
+  const invalid = makeIo();
+  assert.equal(await runMain(main, ctx, ['not a domain'], invalid.io), 1);
+  assert.equal(stderrText(invalid.err), 'invalid domain or url\n');
+  assert.equal(stdoutText(invalid.out), '');
+});
+
+void test('scan-domain missing API config prints a scan error without secrets', async () => {
+  const { ctx } = makeCtx({ devinApiEnv: `DEVIN_API_KEY=${TOKEN}\n` }, NOW);
+  const dig = makeRunner({
+    [bin.dig]: () => ({
+      stdout: ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n',
+    }),
+  });
+  ctx.runner = dig.runner;
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['example.net'], io), 0);
+  assert.equal(stderrText(err), '');
+  const text = stdoutText(out);
+  assert.ok(text.includes('  answer       · scan error\n'));
+  assert.ok(text.includes('devin api config missing or incomplete'));
+  assert.equal(text.includes(TOKEN), false);
+  assert.equal(text.includes(ORG), false);
+});
+
+void test('scan-domain accepts a URL, answers official precheck and drops link parts', async () => {
+  const { ctx } = scanCtx();
+  const count = fakeScan(ctx);
+  const { err, io, out } = makeIo();
+  assert.equal(
+    await runMain(
+      main,
+      ctx,
+      ['https://user:pass@www.posti.fi/path?token=abc#frag'],
+      io,
+    ),
+    0,
+  );
+  assert.equal(stderrText(err), '');
+  const text = stdoutText(out);
+  assert.ok(text.startsWith('scan-domain www.posti.fi\n'));
+  assert.ok(text.includes('  answer       · host is official\n'));
+  assert.equal(text.includes('token'), false);
+  assert.equal(text.includes('abc'), false);
+  assert.equal(text.includes('frag'), false);
+  assert.equal(text.includes('user:pass'), false);
+  assert.equal(text.includes('.json'), false);
+  assert.equal(text.includes(SESSION), false);
+  assert.equal(count.posts(), 0);
+});
+
+void test('scan-domain prints scan verdict, proposed entry, artifact paths and no token', async () => {
+  const { ctx } = scanCtx();
+  fakeScan(ctx);
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['posti-example.com'], io), 0);
   assert.equal(stderrText(err), '');
   const text = stdoutText(out);
   assert.ok(text.startsWith('scan-domain posti-example.com\n'));
-  assert.ok(text.includes('  verdict    · candidate\n'));
-  assert.ok(text.includes('  outcome    · scam\n'));
-  assert.ok(text.includes('  confidence · high\n'));
-  assert.ok(text.includes('  acus       · 1.5\n'));
-  assert.ok(text.includes('  cost       · $0.12\n'));
-  assert.ok(text.includes('  brand      · posti\n'));
-  assert.ok(text.includes('  json       · '));
+  assert.ok(text.includes('  verdict      · candidate\n'));
+  assert.ok(text.includes('  outcome      · scam\n'));
+  assert.ok(text.includes('  confidence   · high\n'));
+  assert.ok(text.includes('  acus         · 1.5\n'));
+  assert.ok(text.includes('  cost         · $0.12\n'));
+  assert.ok(text.includes('  brand        · posti\n'));
+  assert.ok(text.includes('  json         · '));
   assert.ok(text.includes('.json\n'));
-  assert.ok(text.includes('  review     · '));
+  assert.ok(text.includes('  review       · '));
   assert.ok(text.includes('.review.txt\n'));
   assert.ok(
     text.includes(
@@ -125,4 +183,67 @@ void test('scan-domain prints verdict, proposed entry, artifact paths and no tok
   assert.ok(text.endsWith('nothing was blocked yet\n'));
   assert.equal(text.includes(TOKEN), false);
   assert.equal(text.includes(ORG), false);
+});
+
+void test('scan-domain reuses the exact-host cache on a repeated submission', async () => {
+  const { ctx } = scanCtx();
+  const count = fakeScan(ctx);
+  const first = makeIo();
+  assert.equal(await runMain(main, ctx, ['posti-example.com'], first.io), 0);
+  const second = makeIo();
+  assert.equal(
+    await runMain(
+      main,
+      ctx,
+      ['https://posti-example.com/again?token=x'],
+      second.io,
+    ),
+    0,
+  );
+  const text = stdoutText(second.out);
+  assert.ok(text.startsWith('scan-domain posti-example.com\n'));
+  assert.ok(text.includes('  answer       · reused cached scan result\n'));
+  assert.ok(text.includes('  outcome      · scam\n'));
+  assert.ok(text.includes('  verdict      · candidate\n'));
+  assert.equal(text.includes('token'), false);
+  assert.equal(count.posts(), 1);
+});
+
+void test('scan-domain stays queued when an older queued scan runs first', async () => {
+  const { ctx } = scanCtx('\nSCAN_MAX_SCANS_PER_DAY=0\n');
+  const first = await submitScan(ctx, 'older.example');
+  assert.equal(first.kind, 'queued');
+  writeFileSync(
+    ctx.devinApiEnv,
+    `DEVIN_API_KEY=${TOKEN}\nDEVIN_ORG_ID=${ORG}\n`,
+  );
+  fakeScan(ctx);
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['newer.example'], io), 0);
+  assert.equal(stderrText(err), '');
+  const text = stdoutText(out);
+  assert.ok(text.startsWith('scan-domain newer.example\n'));
+  assert.ok(text.includes('  answer       · scan is queued\n'));
+  assert.ok(
+    text.includes(
+      '  detail       · an older queued scan was processed first\n',
+    ),
+  );
+  assert.equal(text.includes('  verdict'), false);
+});
+
+void test('scan-domain leaves the row queued when the scan budget is exhausted', async () => {
+  const { ctx } = scanCtx('\nSCAN_MAX_SCANS_PER_DAY=0\n');
+  const count = fakeScan(ctx);
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['budget.example'], io), 0);
+  assert.equal(stderrText(err), '');
+  const text = stdoutText(out);
+  assert.ok(text.includes('  answer       · scan is queued\n'));
+  assert.ok(
+    text.includes(
+      '  detail       · scan budget is exhausted; the row stays queued\n',
+    ),
+  );
+  assert.equal(count.posts(), 0);
 });

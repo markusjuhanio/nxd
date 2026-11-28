@@ -206,7 +206,8 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `debug-log <käyttäjä>` | näyttää debug-lokin reaaliajassa |
 | `live [sekuntia]` | reaaliaikainen liikenne ja tietoturvatapahtumat (oletus 30 s, vähintään 5 s) |
 | `check-ports` | pudotetut yhteydet |
-| `scan-domain <domain>` | skannaa yhden epäillyn huijausdomainin Devin-pilviselaimella ja kirjoittaa vain todisteet sekä ehdotuksen `/var/lib/nxd-scan/` alle — ei estä mitään automaattisesti |
+| `scan-domain <domain-or-url>` | yksityinen, vain rootin käyttämä huijausskannaus: hyväksyy pelkän isäntänimen tai koko URL:n, mutta tallentaa ja skannaa vain kanonisen isäntänimen pienillä kirjaimilla; URL:n käyttäjätieto (`userinfo`), polku, kyselymerkkijono ja fragmentti jätetään pois. Ei estä mitään automaattisesti; hyväksytty rivi kopioidaan käsin tiedostoon `core/lists/custom/nxd-scamwatch.txt` |
+| `scan-queue` | näyttää yksityisen skannerin budjetin käytön, jonon tilan, mitatun ACU- ja dollarikulutuksen sekä tapausten määrän, joiden kulutus on tuntematon — ei tulosta API-salaisuksia tai istuntojen täysiä URL-osoitteita |
 | `scan-reports [id\|latest]` | listaa skannit tai näyttää yhden raportin — lukee vain `/var/lib/nxd-scan/`-kansion tiedostoja eikä muuta mitään |
 | `reset-logs` | nollaa `check`-komennon laskurit |
 
@@ -312,7 +313,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 - Data (käyttäjäprofiilien uuid-tilat): `/opt/nxd/dns/data/`
 - Tietokanta (tilit, käyttäjät, profiilit, rajat, debug-ajat, omat domainit, estolistat, SafeSearch-osoitteet): `/var/lib/nxd/data.sqlite`
 - Ladatut estolistat: `/var/lib/nxd/lists/`
-- Huijausskannausten todisteet ja ehdotukset: `/var/lib/nxd-scan/` (vain root, ei varmuuskopiossa eikä automaattista siivousta tässä vaiheessa)
+- Huijausskannausten jono, todisteet ja ehdotukset: `/var/lib/nxd-scan/` (vain root; operatiivista näyttöä, ei osa account-tilaa; ei kuulu varmuuskopiointiin tai palautukseen; jonossa odottavat rivit poistetaan 7 vrk:n jälkeen, mutta skannaustuotoksilla ei ole automaattista siivousta tässä vaiheessa)
 - Deployn tila (viimeisin commit, edelliset tiedostot, kesken jääneet jälkitoimet `pending`): `/var/lib/nxd-deploy/`
 - Ylläpitäjän loki: `/var/lib/admin-audit/`
 - Tilastot: `/var/lib/nxd-stats/`, uhkaestot `/var/lib/nxd-threats/`
@@ -320,7 +321,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 - Caddy: `/etc/caddy/`, `/var/lib/caddy/`
 - dnsdist: `/etc/dnsdist/`, `/run/dnsdist/`
 - unbound: `/etc/unbound/`
-- Devin API -tunnus `scan-domain`-komentoa varten: `/etc/devin-api.env` (root 600, ei repossa eikä varmuuskopiossa)
+- Devin API -tunnus ja yksityisen skannerin valinnaiset `SCAN_MAX_*`-budjettiavaimet: `/etc/devin-api.env` (root 600, ei repossa eikä varmuuskopiossa)
 
 ### Lokit
 

@@ -1,0 +1,20 @@
+#!/usr/bin/env node
+// scan-worker.ts — process at most one queued private scan every minute.
+// Silent on success; scan errors are queue data, while queue infrastructure
+// errors still fail the cron job through runJob.
+import type { ServerContext } from '../../core/runtime/context.ts';
+
+import { processScanQueue } from '../../core/checks/scan-queue.ts';
+import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { runJob } from '../../core/system/jobs.ts';
+
+export const main = async (ctx: ServerContext): Promise<number> => {
+  return runJob(ctx, 'scan-worker', async () => {
+    await processScanQueue(ctx);
+    return 0;
+  });
+};
+
+if (isMainModule(import.meta.url)) {
+  await runEntry({ main, needsRoot: true });
+}

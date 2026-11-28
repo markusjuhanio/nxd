@@ -438,7 +438,7 @@ const pollScan = async (
   };
 };
 
-const sameOrBelow = (domain: string, parent: string): boolean =>
+export const sameOrBelow = (domain: string, parent: string): boolean =>
   domain === parent || domain.endsWith(`.${parent}`);
 
 // The candidate rule is deliberately fixed and local. Devin's output is
@@ -686,13 +686,31 @@ export const readScanReport = (ctx: ServerContext, selector: string) => {
   return { report, reviewText };
 };
 
-// Scan one bare domain and write the two review artifacts. The Devin token
-// is only an in-process Authorization header; it is never written to the
+// One scan attempt, split from the throwing command-facing wrapper so the
+// queue worker can record poll failures as scan data. The Devin token is
+// only an in-process Authorization header; it is never written to the
 // artifacts or passed to a child process.
-export const scanDomain = async (
+export interface ScanAttemptSuccess extends ScanDomainResult {
+  ok: true;
+}
+
+export interface ScanAttemptFailure {
+  acusConsumed: null | number;
+  domain: string;
+  error: string;
+  jsonPath: string;
+  ok: false;
+  onDemandUsage: null | number;
+  sessionId: string;
+  sessionUrl: string;
+}
+
+export type ScanAttemptResult = ScanAttemptFailure | ScanAttemptSuccess;
+
+export const scanDomainAttempt = async (
   ctx: ServerContext,
   input: string,
-): Promise<ScanDomainResult> => {
+): Promise<ScanAttemptResult> => {
   const domain = input.toLowerCase().replace(/\.$/, '');
   if (!validDomain(domain)) {
     throw new NxdError('invalid', `invalid domain: ${input}`);
@@ -759,14 +777,16 @@ export const scanDomain = async (
       structured_output: null,
     };
     atomicWrite(jsonPath, `${JSON.stringify(artifact, null, 2)}\n`, 0o600);
-    const acus =
-      session.acus_consumed === null ? '-' : String(session.acus_consumed);
-    const cost =
-      session.on_demand_usage === null ? '-' : `$${session.on_demand_usage}`;
-    throw new NxdError(
-      'failed',
-      `${poll.failure}; acus: ${acus}; cost: ${cost}; evidence: ${jsonPath}`,
-    );
+    return {
+      acusConsumed: session.acus_consumed,
+      domain,
+      error: poll.failure,
+      jsonPath,
+      ok: false,
+      onDemandUsage: session.on_demand_usage,
+      sessionId: session.session_id,
+      sessionUrl: session.url,
+    };
   }
 
   const output = poll.output;
@@ -826,10 +846,32 @@ export const scanDomain = async (
     evaluation,
     evidenceText,
     jsonPath,
+    ok: true,
     onDemandUsage: session.on_demand_usage,
     output,
     reviewPath,
     sessionId: session.session_id,
     sessionUrl: session.url,
   };
+};
+
+// Scan one bare domain and write the two review artifacts. This wrapper keeps
+// the original throwing behavior for existing callers; the queue worker uses
+// scanDomainAttempt so a completed failed attempt can be recorded as data.
+export const scanDomain = async (
+  ctx: ServerContext,
+  input: string,
+): Promise<ScanDomainResult> => {
+  const attempt = await scanDomainAttempt(ctx, input);
+  if (attempt.ok) {
+    return attempt;
+  }
+  const acus =
+    attempt.acusConsumed === null ? '-' : String(attempt.acusConsumed);
+  const cost =
+    attempt.onDemandUsage === null ? '-' : `$${attempt.onDemandUsage}`;
+  throw new NxdError(
+    'failed',
+    `${attempt.error}; acus: ${acus}; cost: ${cost}; evidence: ${attempt.jsonPath}`,
+  );
 };

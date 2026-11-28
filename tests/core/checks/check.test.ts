@@ -278,7 +278,7 @@ void test('getCheck DoH dump → doh reqs + lastTs', async () => {
   assert.deepEqual(d.doh, { lastTs: null, reqs: 0 });
 });
 
-// roadmap 4d D1 — the job-status record: the four cron jobs' files
+// roadmap 4d D1 — the job-status record: the five cron jobs' files
 // under adminAuditDir/jobs classify never/stale/fail/ok, the bundle
 // drift pair joins as a derived entry, and any non-ok state warns 'jobs'
 void test('getCheck jobs record → CheckData.jobs + jobs warn', async () => {
@@ -295,10 +295,11 @@ void test('getCheck jobs record → CheckData.jobs + jobs warn', async () => {
       ok: true,
     });
   const nowSec = Math.floor(NOW / 1000);
-  // no files → all four 'never', the warn fires
+  // no files → all five 'never', the warn fires
   let d = await getCheck(ctx);
   assert.deepEqual(d.jobs, [
     { msg: '', name: 'public-stats', state: 'never' },
+    { msg: '', name: 'scan-worker', state: 'never' },
     { msg: '', name: 'safesearch-update', state: 'never' },
     { msg: '', name: 'lists-update', state: 'never' },
     { msg: '', name: 'trim-stats', state: 'never' },
@@ -310,6 +311,7 @@ void test('getCheck jobs record → CheckData.jobs + jobs warn', async () => {
   mkdirSync(dir, { recursive: true });
   for (const n of [
     'public-stats',
+    'scan-worker',
     'safesearch-update',
     'lists-update',
     'trim-stats',
@@ -325,7 +327,7 @@ void test('getCheck jobs record → CheckData.jobs + jobs warn', async () => {
     `OK=${nowSec - 100}\nERR=${nowSec}\nMSG=exit 1\n`,
   );
   d = await getCheck(ctx);
-  assert.deepEqual(d.jobs.at(2), {
+  assert.deepEqual(d.jobs.at(3), {
     msg: 'exit 1',
     name: 'lists-update',
     state: 'fail',

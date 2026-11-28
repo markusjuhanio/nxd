@@ -11,6 +11,7 @@ import {
   evaluateScanOutput,
   parseScanOutput,
   scanDomain,
+  scanDomainAttempt,
   scanReviewSummary,
 } from '../../../core/checks/scam-scan.ts';
 import { localYmd } from '../../../core/pure/format.ts';
@@ -456,4 +457,35 @@ void test('scanDomain creates a lite capped disposable session and writes root-o
   assert.equal(statSync(ctx.scanDir).mode & 0o777, 0o700);
   assert.equal(statSync(result.jsonPath).mode & 0o777, 0o600);
   assert.equal(statSync(result.reviewPath).mode & 0o777, 0o600);
+});
+
+void test('scanDomainAttempt returns structured poll failure data and evidence', async () => {
+  const { ctx } = scanCtx();
+  const { fetchFn } = fakeDevin((_url, init) =>
+    init.method === 'POST'
+      ? session('running')
+      : session('exit', null, {
+          acus_consumed: 0.5,
+          on_demand_usage: 0.04,
+        }),
+  );
+  ctx.devinFetch = fetchFn;
+
+  const attempt = await scanDomainAttempt(ctx, 'failure-example.com');
+  assert.equal(attempt.ok, false);
+  assert.equal(attempt.domain, 'failure-example.com');
+  assert.match(
+    attempt.error,
+    /devin scan ended without complete output: exit finished/,
+  );
+  assert.equal(attempt.sessionId, SESSION);
+  assert.equal(attempt.acusConsumed, 0.5);
+  assert.equal(attempt.onDemandUsage, 0.04);
+  const artifact = JSON.parse(readFileSync(attempt.jsonPath, 'utf8')) as Record<
+    string,
+    unknown
+  >;
+  assert.equal(artifact.structured_output, null);
+  assert.equal(artifact.acus_consumed, 0.5);
+  assert.equal(artifact.on_demand_usage, 0.04);
 });

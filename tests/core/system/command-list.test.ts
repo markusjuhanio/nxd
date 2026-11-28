@@ -86,10 +86,14 @@ CHECKS
    dropped connections
  reset-logs
    reset check counters
- scan-domain <domain>
-   scan one domain for scam signs; writes a review proposal only
+ scan-domain <domain-or-url>
+   queue one link host for a private scam scan; writes review evidence only
+ scan-queue
+   show private scan queue, cache and cost use
  scan-reports [id|latest]
    list scan reports or show one
+ scan-worker
+   process one queued scan; cron runs this every minute
 
 SYSTEM
  sudo backup

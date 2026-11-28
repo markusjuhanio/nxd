@@ -92,6 +92,8 @@ Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuu
 | `listening` | odottamaton portti auki tai porttianturi (`ss`) epäonnistui (`Listening`-rivi näyttää `unknown`) |
 | `memory`, `disk`, `temp`, `load`, `ssd, cpu-wait, swap` | alle 200 MB muistia, alle 3 GB levyä, yli 80 °C, kuorma ≥ 1, SSD:n kunto (elinikä tai SMART-virheet), CPU odottaa vähintään 10 % (5 min), swapia yli 100 MB |
 
+Jos `jobs` koskee `scan-worker`-komentoa, aja ensin `scan-queue` ja tarkista tiedosto `/var/lib/admin-audit/jobs/scan-worker` (`MSG` näyttää viimeisimmän epäonnistumisen). Jos `scan-queue` tulostaa jonon tilan, sen `error`-rivit ovat yksittäisten skannausten virhetietoa — ne eivät itsessään kaada cron-työtä, ja uusi yritys on mahdollinen 15 minuutin kuluttua. Jos `scan-queue` ei saa `/var/lib/nxd-scan/queue.sqlite`-tietokantaa auki tai ilmoittaa virheellisestä budjettiavaimesta, kyse on infrastruktuurista tai asetuksista: tarkista jonotietokannan tiedostot ja `/etc/devin-api.env`-tiedoston numeeriset `SCAN_MAX_*`-arvot. Tällaisesta virheestä `scan-worker`-ajo voi epäonnistua.
+
 `doh-test` varmistaa vain, että DoH-vastaus (HTTP 200) saadaan dnsdistiltä Caddyn `:443` `/dns-query` -reitin kautta (`https://127.0.0.1:443`, SNI = profiilin tunniste): virheellinen SNI-tunniste voi silti tuottaa HTTP 200 -vastauksen, jonka sisällä on DNS `REFUSED`. Testi todistaa siis kuljetuksen ja TLS-päätöksen Caddyssä, ei tunnisteen kelpoisuutta.
 
 ## Kun jokin osa kaatuu

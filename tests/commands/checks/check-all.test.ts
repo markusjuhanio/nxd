@@ -373,13 +373,13 @@ void test('check-all Jobs row + jobs warn', async () => {
   ctx.updateFetch = okFetch;
   const headTokens = (text: string): string[] =>
     (text.split('\n')[0] ?? '').split(/\s+/);
-  // no files → the four 'never' entries (bundle is 'ok': both null)
+  // no files → the five 'never' entries (bundle is 'ok': both null)
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
   const noneText = stdoutText(none.out);
   assert.match(
     noneText,
-    /^ +Jobs +· never public-stats · never safesearch-update · never lists-update · never trim-stats$/m,
+    /^ +Jobs +· never public-stats · never scan-worker · never safesearch-update · never lists-update · never trim-stats$/m,
   );
   assert.ok(headTokens(noneText).includes('jobs'));
   // fresh OK files → the bare OK, warn gone
@@ -388,6 +388,7 @@ void test('check-all Jobs row + jobs warn', async () => {
   const nowSec = Math.floor(NOW / 1000);
   for (const n of [
     'public-stats',
+    'scan-worker',
     'safesearch-update',
     'lists-update',
     'trim-stats',

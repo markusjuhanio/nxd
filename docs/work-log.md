@@ -1,40 +1,43 @@
-## [2026-11-28 06:32] [nxd] [main] configurable scan model
+## [2026-11-28 08:56] [nxd] [main] private scan queue pilot
 
-**Objective & Rationale**: let the owner choose which Devin mode `scan-domain` uses without editing code, while keeping Lite as the safe default.
+**Objective & Rationale**: build the private scanner core first: safe URL intake, shared cache, one queue, a worker, and hard cost limits. This prepares the later public scanner without opening it yet.
 
 **Implementation Plan Summary**:
-- Plan `.agents/plans/scan-model-config.md`; Medium mode, complexity 3/10, `check-plan.sh` passes, owner-approved.
-- Missing or empty `DEVIN_MODE` keeps `lite`; accepted values are limited to the modes this organization currently accepts.
+- Plan `.agents/plans/scan-queue-private-pilot.md`; Planned mode, complexity 8/10, `check-plan.sh` passes, owner-approved.
+- Submitted links are reduced to canonical hosts; query strings, fragments, paths and userinfo are never stored or scanned.
+- Clear cases use local prechecks; unclear cases use exact-host cache, dedupe, one-worker scanning and rolling scan/ACU budgets.
+- No public endpoint, automatic blocking, background discovery or publishing automation is included in this slice.
 
 **Walkthrough Summary**:
-- Added optional `DEVIN_MODE` validation to `scan-domain`; missing or empty keeps `lite`, and unsupported values fail before any Devin API request.
-- Updated focused tests plus the KI and Finnish owner/recovery docs.
-- Local checks and the independent change review pass.
+- Wrote and owner-approved the implementation plan after two independent plan-review rounds.
+- Implemented canonical intake, exact-host cache, the SQLite queue, one-worker scanning, budgets, cron registration, tests, KI docs and Finnish owner docs.
+- Fixed the first change-review findings: budget-limited rows no longer starve later eligible rows, outcome-error scans get the retry backoff, and scan-domain output columns align.
+- Local checks and the second independent change review pass.
 
 **Evidence**:
-- Verified: owner approved `.agents/plans/scan-model-config.md` — owner confirmation this session.
-- Verified: `check-plan.sh` prints `plan ok` for the plan — command output this session.
-- Verified: `fnm exec --using=.node-version -- npm run check` passed: typecheck, ESLint, Prettier and 683/683 tests — command output this session (the unrelated scratch file `.agents/public-page-preview-build.ts` was temporarily moved aside only for ESLint and restored).
-- Verified: change review round 1 reports no findings — `.agents/reports/verification-findings.md` read this session.
-- Verified: `4a842dc make scan-domain model configurable` was pushed and deployed on mini; `file-check accept` and `check` passed — owner-pasted output this session.
-- Verified: `sudo scan-domain example.net` on mini finished with a legitimate verdict, ACU/cost fields and scan file paths, without printing the API key or organization id — owner-pasted output this session.
+- Verified: owner approved `.agents/plans/scan-queue-private-pilot.md` — owner confirmation in the planning session.
+- Verified: `check-plan.sh` prints `plan ok` — command output in the planning session.
+- Verified: `npm run check` passed typecheck, ESLint, Prettier and 707/707 tests — command output this session.
+- Verified: change review round 2 reports no findings — `.agents/reports/verification-findings.md` and reviewer output this session.
+- Unverified: installed cron behavior, real server prechecks, one real scan, duplicate reuse, and server queue/cost totals — run the five after-push owner verification steps in the plan.
 
-**Execution Rules**: validate the mode before any Devin API request; never print the API key, organization id or configured value in errors.
+**Execution Rules**: do not open the public endpoint; do not store query strings, fragments, paths, userinfo or secrets; scan results stay evidence only and never block automatically.
 
 **Current Status / TODOs**:
-- [x] Implement configurable scan model
-- [x] Run local checks
-- [x] Run independent change review
-- [x] Run owner verification after deploy
+- [x] Write, check, review and approve the implementation plan
+- [x] Implement the private scan queue, cache, worker, budgets, tests and docs
+- [x] Run local checks and the independent change review
+- [ ] Commit and push the implementation after owner approval
+- [ ] Deploy and run the planned owner verification steps
 
 **Blockers**: None
 
-**Files Modified**: `core/checks/scam-scan.ts`, `tests/core/checks/scam-scan.test.ts`, `docs/ki/server/05-monitoring-and-cli.md`, `docs/manual/02-reference.md`, `docs/manual/05-recovery.md`, `docs/work-log.md`
-**Plan**: `.agents/plans/scan-model-config.md` — approved, implemented, owner-verified
-**Git Context**: `4a842dc make scan-domain model configurable`
-**Cycle**: Started 2026-11-27 22:55; Finished 2026-11-28 06:32; Plan rounds -; Change rounds 1; Owner steps 1/1
+**Files Modified**: `commands/checks/scan-domain.ts`, `commands/checks/scan-queue.ts`, `commands/checks/scan-worker.ts`, `core/checks/probes.ts`, `core/checks/scam-scan.ts`, `core/checks/scan-queue.ts`, `core/system/command-list.ts`, `core/system/jobs.ts`, `server/cron/nxd`, `server/links`, related tests, KI docs, Finnish owner docs and work-log files
+**Plan**: `.agents/plans/scan-queue-private-pilot.md` — approved, implemented, owner verification pending
+**Git Context**: local `9695afb add cost-safe public scanner decision` is still unpushed; implementation not committed
+**Cycle**: Started 2026-11-28 07:30; Finished -; Plan rounds 2; Change rounds 2; Owner steps 0/5
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (4a842dc)
-**Deployed**: Yes (4a842dc)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
