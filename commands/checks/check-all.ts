@@ -144,7 +144,7 @@ export const main = async (
   row('Files', files);
   row('Admin log', d.rsyslog === 'active' ? 'OK' : `rsyslog ${d.rsyslog}`);
   io.out.write('\n');
-  io.out.write(`DOMAIN SCAN · ${wl}\n`);
+  io.out.write(`DOMAIN SCAN\n`);
   row(
     'Review',
     d.scanReview === null
