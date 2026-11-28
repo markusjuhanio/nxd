@@ -5,7 +5,7 @@
 **Implementation Plan Summary**:
 - Plan `.agents/plans/background-discovery.md` — approved by owner.
 - New `scan-discover` cron command (hourly, `23 * * * *`) → `core/scamwatch/discovery.ts` adapters → `submitBackgroundScan` into the `background` lane; `scan_discovery` seen/flag table + `source`/`reviewed_ms` columns in queue.sqlite.
-- Reporting: `scan-queue` gains source lines, discovery block, REVIEW block and `review <host>`; `check` warns `scan-review` + `Scam scan` row.
+- Reporting: `scan-queue` gains source lines, discovery block, REVIEW block and `review <host>`; `check` warns `scan-review` + `Scam review` row + `Discovery` last-run row.
 - Owner decisions: ScanMalware and OpenPhish dropped; hourly interval; count-only check warning; Traficom unknown-brand article flags; Tori added to `SCAM_BRANDS`; CT query list derived from the brand table.
 
 **Walkthrough Summary**:
@@ -13,6 +13,7 @@
 - Owner mid-task requests folded in: Tori brand (`tori.fi`), CT queries derived from `SCAM_BRANDS` with substring-cover filtering (16 queries), Traficom English feed question answered (Finnish feed kept).
 - Change review round 1: 11 findings (6 medium, 5 low) — all fixed (fetch-attempt cap, multi-word brand matching, title sanitizing, usage-before-runJob, error conventions, Finnish sentences, command-list row, plan notes for owner deviations). Round 2: no findings.
 - Post-deploy tweak (owner request): `scan-queue` newest rows are now one compact line per host (state · outcome · verdict · source · time, error text indented below); fast-review round 2 clean.
+- Post-deploy tweaks round 2 (owner requests): source `-` → `manual` for owner-submitted scans; `Scam scan` row renamed `Scam review` (label field widened to 11 chars to keep the `·` column aligned); new `Discovery` row in `check` shows each source's last successful run age via `scanQueueStatus.discoveryRuns` (`scan_discovery` kind='source' rows). Change review round 1: 1 style finding (label overflow — fixed); round 2: no findings.
 
 **Evidence**:
 - Verified: `npm run check` green — typecheck + lint + prettier + 761 tests, 0 failures — command output this session.

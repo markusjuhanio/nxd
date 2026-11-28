@@ -103,11 +103,18 @@ export interface ScanSourceStat {
   source: string;
 }
 
+// kind='source' discovery rows: the last successful run per source.
+export interface ScanDiscoveryRun {
+  lastMs: number;
+  source: string;
+}
+
 export interface ScanQueueStatus {
   budgets: ScanBudgets;
   candidates: number;
   counts: Record<ScanQueueState, number>;
   dayScans: number;
+  discoveryRuns: ScanDiscoveryRun[];
   flags: ScanDiscoveryFlag[];
   monthAcu: number;
   monthCost: number;
@@ -1027,11 +1034,21 @@ export const scanQueueStatus = (ctx: ServerContext): ScanQueueStatus => {
       )
       .all()
       .map(discoveryRowOf);
+    const runs = db
+      .prepare(
+        "SELECT key, seen_ms FROM scan_discovery WHERE kind = 'source' " +
+          'ORDER BY key',
+      )
+      .all() as Record<string, unknown>[];
     return {
       budgets: readScanBudgets(ctx),
       candidates: num(countRow.count, 'count'),
       counts,
       dayScans: scanCountSince(db, nowMs - DAY_MS),
+      discoveryRuns: runs.map((r) => ({
+        lastMs: num(r.seen_ms, 'seen_ms'),
+        source: txt(r.key, 'key'),
+      })),
       flags,
       monthAcu: month.acu,
       monthCost: month.cost,

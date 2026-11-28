@@ -11,6 +11,7 @@ import {
 } from '../../core/checks/check.ts';
 import { filesStatusText } from '../../core/checks/files.ts';
 import {
+  ago,
   fmtF,
   listsRowText,
   localHm,
@@ -28,8 +29,8 @@ export const main = async (
   const d = await getCheck(ctx);
   const nowSec = Math.floor(d.nowMs / 1000);
   const row = (label: string, value: string): void => {
-    // printf "  %-10s · %s\n"
-    io.out.write(`  ${padRight(label, 10)} · ${value}\n`);
+    // printf "  %-11s · %s\n" — 11 fits the longest label ('Scam review')
+    io.out.write(`  ${padRight(label, 11)} · ${value}\n`);
   };
 
   // file-check's stderr was never captured — the diagnostics and a
@@ -143,12 +144,22 @@ export const main = async (
   row('Files', files);
   row('Admin log', d.rsyslog === 'active' ? 'OK' : `rsyslog ${d.rsyslog}`);
   row(
-    'Scam scan',
+    'Scam review',
     d.scanReview === null
       ? 'unknown'
       : d.scanReview.candidates > 0
         ? `${d.scanReview.candidates} to review · scan-queue`
         : 'none',
+  );
+  row(
+    'Discovery',
+    d.scanDiscovery === null
+      ? 'unknown'
+      : d.scanDiscovery.length === 0
+        ? '-'
+        : d.scanDiscovery
+            .map((r) => `${r.source} ${ago((d.nowMs - r.lastMs) / 1000)} ago`)
+            .join(' · '),
   );
   io.out.write('\n');
   io.out.write('UPKEEP\n');

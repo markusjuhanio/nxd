@@ -58,7 +58,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
       `  ${scan.host} · ${scan.state} · ` +
         `${scan.outcome === '' ? '-' : scan.outcome} · ` +
         `${scan.verdict === '' ? '-' : scan.verdict} · ` +
-        `${scan.source === '' ? '-' : scan.source} · ` +
+        `${scan.source === '' ? 'manual' : scan.source} · ` +
         `${timeOrDash(scan.scanFinishedMs)}\n`,
     );
     if (scan.state === 'error' && scan.error !== '') {
@@ -85,7 +85,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     io.out.write('review:\n');
     for (const scan of status.reviewCandidates) {
       io.out.write(
-        `  ${scan.host} · ${scan.source === '' ? 'user' : scan.source} · ` +
+        `  ${scan.host} · ${scan.source === '' ? 'manual' : scan.source} · ` +
           `${timeOrDash(scan.scanFinishedMs)}\n`,
       );
     }

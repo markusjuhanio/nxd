@@ -604,6 +604,13 @@ void test('scanQueueStatus aggregates sources, candidates and reviewCandidates',
     after.sources.find((s) => s.source === scanned.source)?.proposals,
     1,
   );
+  // kind='source' rows surface as per-source last-run times
+  discoveryMark(ctx, 'source', 'ct', '', 'ct');
+  discoveryMark(ctx, 'source', 'traficom', '', 'traficom');
+  assert.deepEqual(scanQueueStatus(ctx).discoveryRuns, [
+    { lastMs: NOW, source: 'ct' },
+    { lastMs: NOW, source: 'traficom' },
+  ]);
 });
 
 void test('markScanReviewed only touches done candidate rows', async () => {

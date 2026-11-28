@@ -418,10 +418,10 @@ void test('check-all Jobs row + jobs warn', async () => {
   assert.match(mixedText, /^ +Jobs +· fail lists-update · never trim-stats$/m);
 });
 
-// roadmap 6b — the SECURITY section's `Scam scan` row: unknown when the
+// roadmap 6b — the SECURITY section's `Scam review` row: unknown when the
 // queue DB is missing, none with no unreviewed candidates, `N to review`
 // when they exist
-void test('check-all Scam scan row: unknown / none / N to review', async () => {
+void test('check-all Scam review row: unknown / none / N to review', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
@@ -434,12 +434,12 @@ void test('check-all Scam scan row: unknown / none / N to review', async () => {
   // no queue DB → unknown
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
-  assert.match(stdoutText(none.out), /^ +Scam scan +· unknown$/m);
+  assert.match(stdoutText(none.out), /^ +Scam review +· unknown$/m);
   // empty queue → none
   scanQueueStatus(ctx);
   const empty = makeIo();
   await runMain(main, ctx, [], empty.io);
-  assert.match(stdoutText(empty.out), /^ +Scam scan +· none$/m);
+  assert.match(stdoutText(empty.out), /^ +Scam review +· none$/m);
   // two unreviewed candidates → the count row + the scan-review warn
   const db = new DatabaseSync(scanQueueDbPath(ctx));
   try {
@@ -457,6 +457,47 @@ void test('check-all Scam scan row: unknown / none / N to review', async () => {
   const found = makeIo();
   await runMain(main, ctx, [], found.io);
   const foundText = stdoutText(found.out);
-  assert.match(foundText, /^ +Scam scan +· 2 to review · scan-queue$/m);
+  assert.match(foundText, /^ +Scam review +· 2 to review · scan-queue$/m);
   assert.match(foundText.split('\n')[0], /scan-review/);
+});
+
+// roadmap 6b — the SECURITY section's `Discovery` row: unknown when the
+// queue DB is missing, `-` before the first run, then per-source ages
+void test('check-all Discovery row: unknown / - / per-source ages', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: digHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  ctx.updateFetch = okFetch;
+  const none = makeIo();
+  await runMain(main, ctx, [], none.io);
+  assert.match(stdoutText(none.out), /^ +Discovery +· unknown$/m);
+  scanQueueStatus(ctx);
+  const empty = makeIo();
+  await runMain(main, ctx, [], empty.io);
+  assert.match(stdoutText(empty.out), /^ +Discovery +· -$/m);
+  const db = new DatabaseSync(scanQueueDbPath(ctx));
+  try {
+    for (const [key, ageMs] of [
+      ['ct', 3600_000],
+      ['traficom', 7200_000],
+    ] as const) {
+      db.prepare(
+        'INSERT INTO scan_discovery (kind, key, detail, source, seen_ms) ' +
+          "VALUES ('source', ?, '', ?, ?)",
+      ).run(key, key, NOW - ageMs);
+    }
+  } finally {
+    db.close();
+  }
+  const found = makeIo();
+  await runMain(main, ctx, [], found.io);
+  assert.match(
+    stdoutText(found.out),
+    /^ +Discovery +· ct 60m ago · traficom 2h ago$/m,
+  );
 });

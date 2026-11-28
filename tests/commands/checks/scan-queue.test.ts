@@ -110,7 +110,7 @@ void test('scan-queue shows scan cost rows without secrets or full session URLs'
   assert.ok(text.includes('  acu 30d      · 1.50/30.00\n'));
   assert.ok(text.includes('  cost 30d     · $0.12 measured · unknown 0\n'));
   assert.ok(
-    text.includes('  example.net · done · legitimate · rejected · - ·'),
+    text.includes('  example.net · done · legitimate · rejected · manual ·'),
   );
   assert.equal(text.includes(TOKEN), false);
   assert.equal(text.includes(ORG), false);
@@ -131,7 +131,7 @@ void test('scan-queue shows an error row with its message indented', async () =>
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   const text = stdoutText(out);
-  assert.ok(text.includes('  err.example.net · error · - · - · - ·'));
+  assert.ok(text.includes('  err.example.net · error · - · - · manual ·'));
   assert.ok(text.includes('\n    devin api error: http 500\n'));
 });
 
@@ -183,7 +183,9 @@ void test('scan-queue shows the source row per queue row', async () => {
   assert.equal(await runMain(main, ctx, [], io), 0);
   const text = stdoutText(out);
   assert.ok(text.includes('  found.example.net · queued · - · - · ct · -\n'));
-  assert.ok(text.includes('  manual.example.net · queued · - · - · - · -\n'));
+  assert.ok(
+    text.includes('  manual.example.net · queued · - · - · manual · -\n'),
+  );
 });
 
 void test('scan-queue discovery block shows per-source counts and flag links', async () => {
@@ -217,7 +219,7 @@ void test('scan-queue review block lists unreviewed candidates', async () => {
   assert.equal(await runMain(main, ctx, [], io), 0);
   const text = stdoutText(out);
   assert.ok(text.includes('review:\n'));
-  assert.ok(text.includes(`  posti-scam.example.net · user · `));
+  assert.ok(text.includes(`  posti-scam.example.net · manual · `));
 });
 
 void test('scan-queue review subcommand: usage, success, refusal, canonicalization', async () => {

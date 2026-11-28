@@ -9,6 +9,7 @@ import { test } from 'node:test';
 
 import { getCheck } from '../../../core/checks/check.ts';
 import {
+  discoveryMark,
   scanQueueDbPath,
   scanQueueStatus,
 } from '../../../core/scamwatch/queue.ts';
@@ -402,5 +403,27 @@ void test('getCheck unreadable queue DB → null scanReview, no warn', async () 
   writeFileSync(scanQueueDbPath(ctx), 'not a sqlite database\n');
   const d = await getCheck(ctx);
   assert.equal(d.scanReview, null);
+  assert.equal(d.scanDiscovery, null);
   assert.ok(!d.warn.includes('scan-review'));
+});
+
+void test('getCheck scanDiscovery lists per-source last runs', async () => {
+  const { ctx } = fixtureCtx();
+  ctx.runner = checkRunner();
+  // no queue DB → null, like scanReview, and no db is created
+  let d = await getCheck(ctx);
+  assert.equal(d.scanDiscovery, null);
+  assert.equal(existsSync(scanQueueDbPath(ctx)), false);
+  // db exists but discovery never ran → empty list
+  scanQueueStatus(ctx);
+  d = await getCheck(ctx);
+  assert.deepEqual(d.scanDiscovery, []);
+  // kind='source' rows become {source, lastMs} entries
+  discoveryMark(ctx, 'source', 'ct', '', 'ct');
+  discoveryMark(ctx, 'source', 'traficom', '', 'traficom');
+  d = await getCheck(ctx);
+  assert.deepEqual(d.scanDiscovery, [
+    { lastMs: NOW, source: 'ct' },
+    { lastMs: NOW, source: 'traficom' },
+  ]);
 });
