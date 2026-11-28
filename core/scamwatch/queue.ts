@@ -538,7 +538,7 @@ const markDone = (
 ): ScanQueueRow => {
   const cacheHours =
     result.output.outcome === 'legitimate'
-      ? 24
+      ? 72
       : result.output.outcome === 'scam' || result.output.outcome === 'unclear'
         ? 6
         : 0;
