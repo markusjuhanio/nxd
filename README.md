@@ -59,8 +59,8 @@ Pi-hole was the previous filter engine and has been fully migrated off and unins
 ## Engineering highlights
 
 - **Production-hardened** — one secret name per profile is the credential for both DoH and DoT (plus a separate download path); Caddy silently aborts unknown web paths and dnsdist refuses unknown DNS credentials; dnsdist runs unprivileged with its outbound network blocked; Caddy egress is limited to TCP 443 (ACME + DNS API) via ufw owner-match rules.
-- **Tested** — 552 automated tests (`node --test`) covering core, commands and server assets; strict TypeScript (erasable syntax only) enforced by `tsc --noEmit`, ESLint `strictTypeChecked` + `perfectionist`, Prettier.
-- **Observability without surveillance** — `check`/`details` health checks, `usage` per-profile counters, `live` real-time traffic view, `why` explaining any block/allow decision by reading the same CDB files dnsdist enforces, `inspect` dumping a user's live record, `file-check` drift detection on deployed files.
+- **Tested** — 764 automated tests (`node --test`) covering core, commands and server assets; strict TypeScript (erasable syntax only) enforced by `tsc --noEmit`, ESLint `strictTypeChecked` + `perfectionist`, Prettier.
+- **Observability without surveillance** — `check`/`details` health checks (including domain-scan review and discovery status), `usage` per-profile counters, `live` real-time traffic view, `why` explaining any block/allow decision by reading the same CDB files dnsdist enforces, `inspect` dumping a user's live record, `scan-queue`/`scan-reports` scan cost and evidence views, `file-check` drift detection on deployed files.
 - **Atomic everything** — versioned bundle publishing (stage → verify → rename → flip `current`, keep-3), atomic Lua/file writes, deploy rollback to any commit.
 - **Documented decisions** — every architectural choice has a decision record in `docs/plans/decisions/`; the work order lives in `docs/plans/roadmap.md`.
 
@@ -68,10 +68,10 @@ Pi-hole was the previous filter engine and has been fully migrated off and unins
 
 | Path        | Contents                                                                                                                  |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `core/`     | Shared TypeScript core: store, CDB, blocklists, profiles, checks, runtime exec wrapper                                    |
+| `core/`     | Shared TypeScript core: store, CDB, blocklists, profiles, scam scanning, checks, runtime exec wrapper                     |
 | `commands/` | CLI entry points (`users/`, `checks/`, `system/`), run directly as `.ts` via Node type stripping                          |
 | `server/`   | Server assets: Caddyfile, `dnsdist.conf`, `server/unbound/*.conf`, ufw rules, systemd units, cron, `deploy.ts` + manifest |
-| `tests/`    | 552 tests across core, commands and server                                                                                |
+| `tests/`    | 764 tests across core, commands and server                                                                                |
 | `docs/`     | Knowledge base (`ki/`), Finnish owner manuals (`manual/`), plans and decision records (`plans/`), work log                |
 
 ## Development
@@ -87,4 +87,4 @@ Local checks only run on the dev machine. Deploy is a separate owner-run step on
 
 ## Status & roadmap
 
-Live in production at home. Next on the roadmap: a self-service API (Fastify) and web app for customers, then redundant VPS nodes with bundle pull over WireGuard for a commercial multi-tenant offering.
+Live in production at home. The current roadmap work finishes the zero-day scam scanner's automation and publishing decisions. Next after that: a self-service API (Fastify) and web app for customers, then redundant VPS nodes with bundle pull over WireGuard for a commercial multi-tenant offering.
