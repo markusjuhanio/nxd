@@ -142,6 +142,14 @@ export const main = async (
   );
   row('Files', files);
   row('Admin log', d.rsyslog === 'active' ? 'OK' : `rsyslog ${d.rsyslog}`);
+  row(
+    'Scam scan',
+    d.scanReview === null
+      ? 'unknown'
+      : d.scanReview.candidates > 0
+        ? `${d.scanReview.candidates} to review · scan-queue`
+        : 'none',
+  );
   io.out.write('\n');
   io.out.write('UPKEEP\n');
   row('Cert', cert);

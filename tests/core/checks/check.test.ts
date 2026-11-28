@@ -4,9 +4,14 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
 import { getCheck } from '../../../core/checks/check.ts';
+import {
+  scanQueueDbPath,
+  scanQueueStatus,
+} from '../../../core/scamwatch/queue.ts';
 import {
   openStore,
   replaceListRows,
@@ -300,6 +305,7 @@ void test('getCheck jobs record → CheckData.jobs + jobs warn', async () => {
   assert.deepEqual(d.jobs, [
     { msg: '', name: 'public-stats', state: 'never' },
     { msg: '', name: 'scan-worker', state: 'never' },
+    { msg: '', name: 'scan-discover', state: 'never' },
     { msg: '', name: 'safesearch-update', state: 'never' },
     { msg: '', name: 'lists-update', state: 'never' },
     { msg: '', name: 'trim-stats', state: 'never' },
@@ -312,6 +318,7 @@ void test('getCheck jobs record → CheckData.jobs + jobs warn', async () => {
   for (const n of [
     'public-stats',
     'scan-worker',
+    'scan-discover',
     'safesearch-update',
     'lists-update',
     'trim-stats',
@@ -327,10 +334,73 @@ void test('getCheck jobs record → CheckData.jobs + jobs warn', async () => {
     `OK=${nowSec - 100}\nERR=${nowSec}\nMSG=exit 1\n`,
   );
   d = await getCheck(ctx);
-  assert.deepEqual(d.jobs.at(3), {
+  assert.deepEqual(d.jobs.at(4), {
     msg: 'exit 1',
     name: 'lists-update',
     state: 'fail',
   });
   assert.ok(d.warn.includes('jobs'));
+});
+
+// roadmap 6b — the scan-review warn: done scan rows with verdict
+// 'candidate' and reviewed_ms = 0 are the count; a missing queue DB
+// reads null (no warn) and getCheck must not create it
+const checkRunner = () =>
+  makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  }).runner;
+
+const insertCandidate = (
+  ctx: Parameters<typeof scanQueueDbPath>[0],
+  host: string,
+  reviewedMs = 0,
+) => {
+  // scanQueueStatus opens (and so creates) the queue DB with the full schema
+  scanQueueStatus(ctx);
+  const db = new DatabaseSync(scanQueueDbPath(ctx));
+  try {
+    db.prepare(
+      'INSERT INTO scan_queue (host, budget_host, lane, state, outcome, verdict, ' +
+        'report_count, scan_started_ms, scan_finished_ms, cache_until_ms, session_id, ' +
+        'acus, cost, error, source, reviewed_ms, created_ms, updated_ms) ' +
+        "VALUES (?, ?, 'user', 'done', 'scam', 'candidate', 1, 0, ?, 0, '', NULL, NULL, '', ?, ?, ?, ?)",
+    ).run(host, host, NOW, reviewedMs === 0 ? 'ct' : '', reviewedMs, NOW, NOW);
+  } finally {
+    db.close();
+  }
+};
+
+void test('getCheck scan-review warn follows unreviewed candidates', async () => {
+  const { ctx } = fixtureCtx();
+  ctx.runner = checkRunner();
+  // no queue DB at all → null scanReview, no warn, and the check must
+  // not create queue.sqlite as a side effect
+  let d = await getCheck(ctx);
+  assert.equal(d.scanReview, null);
+  assert.ok(!d.warn.includes('scan-review'));
+  assert.equal(existsSync(scanQueueDbPath(ctx)), false);
+  // an empty queue → 0 candidates, still no warn
+  scanQueueStatus(ctx);
+  assert.equal(existsSync(scanQueueDbPath(ctx)), true);
+  d = await getCheck(ctx);
+  assert.deepEqual(d.scanReview, { candidates: 0 });
+  assert.ok(!d.warn.includes('scan-review'));
+  // one unreviewed candidate → the count + the warn; a reviewed row is excluded
+  insertCandidate(ctx, 'posti-scam.example');
+  insertCandidate(ctx, 'reviewed.example', NOW - 3600 * 1000);
+  d = await getCheck(ctx);
+  assert.deepEqual(d.scanReview, { candidates: 1 });
+  assert.ok(d.warn.includes('scan-review'));
+});
+
+void test('getCheck unreadable queue DB → null scanReview, no warn', async () => {
+  const { ctx } = fixtureCtx();
+  ctx.runner = checkRunner();
+  mkdirSync(ctx.scanDir, { recursive: true });
+  writeFileSync(scanQueueDbPath(ctx), 'not a sqlite database\n');
+  const d = await getCheck(ctx);
+  assert.equal(d.scanReview, null);
+  assert.ok(!d.warn.includes('scan-review'));
 });

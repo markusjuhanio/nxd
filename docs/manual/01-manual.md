@@ -206,8 +206,9 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `debug-log <käyttäjä>` | näyttää debug-lokin reaaliajassa |
 | `live [sekuntia]` | reaaliaikainen liikenne ja tietoturvatapahtumat (oletus 30 s, vähintään 5 s) |
 | `check-ports` | pudotetut yhteydet |
+| `scan-discover [ct\|traficom]` | hakee huijausnimiehdokkaita taustalla crt.sh-varmennetietokannasta ja Traficomin RSS-syötteestä ja lisää brändinimeä sisältävät nimet skannausjonoon (background-ryhmä); cron ajaa sitä tunneittain. Ei estä mitään automaattisesti |
 | `scan-domain <domain-or-url>` | yksityinen, vain rootin käyttämä huijausskannaus: hyväksyy pelkän isäntänimen tai koko URL:n, mutta tallentaa ja skannaa vain kanonisen isäntänimen pienillä kirjaimilla; URL:n käyttäjätieto (`userinfo`), polku, kyselymerkkijono ja fragmentti jätetään pois. Ei estä mitään automaattisesti; hyväksytty rivi kopioidaan käsin tiedostoon `core/lists/custom/nxd-scamwatch.txt` |
-| `scan-queue` | näyttää yksityisen skannerin budjetin käytön, jonon tilan, mitatun ACU- ja dollarikulutuksen sekä tapausten määrän, joiden kulutus on tuntematon — ei tulosta API-salaisuksia tai istuntojen täysiä URL-osoitteita |
+| `scan-queue [review <nimi>]` | näyttää yksityisen skannerin budjetin käytön, jonon tilan, mitatun ACU- ja dollarikulutuksen, tapausten määrän, joiden kulutus on tuntematon, sekä lähteistä löytyneet ehdokkaat ja arvioimattomat candidate-arviot — ei tulosta API-salaisuksia tai istuntojen täysiä URL-osoitteita; `review <nimi>` merkitsee candidate-arvion käsitellyksi |
 | `scan-reports [id\|latest]` | listaa skannit tai näyttää yhden raportin — lukee vain `/var/lib/nxd-scan/`-kansion tiedostoja eikä muuta mitään |
 | `reset-logs` | nollaa `check`-komennon laskurit |
 

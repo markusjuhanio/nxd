@@ -1,5 +1,6 @@
 import type { DotQuery } from '../dnsdist/dot.ts';
 import type { ListFetch } from '../lists/fetch.ts';
+import type { DiscoverFetch } from '../scamwatch/discovery.ts';
 import type { DevinFetch } from '../scamwatch/scanner.ts';
 // core/runtime/context.ts — every server path in one object. Commands take a
 // ServerContext so tests run against a temp-dir copy; entry points never
@@ -33,6 +34,9 @@ export interface ServerContext {
   // test hook: scanDomain's Devin API fetcher (production default fetch —
   // same pattern as dynFetch/listFetch)
   devinFetch?: DevinFetch;
+  // test hook: scan-discover's source fetcher (production default fetch —
+  // same pattern as listFetch/devinFetch)
+  discoverFetch?: DiscoverFetch;
   // stage C1 — the bundle version dnsdist's maintenance() reports it
   // loaded (check's Bundle row compares it with currentBundleVersion)
   dnsdistBundleVersion: string;

@@ -88,7 +88,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | CDB bundle versions | `/var/lib/nxd/bundle/v<n>/` + `current` symlink (`blocklist.cdb`, `users.cdb`, `config.cdb`, `MANIFEST`, roadmap 2b A4 + stage C1) | Regenerated, not backed up — the newest 3 versions kept; rebuild with `sudo bundle-build` | every `writeStore` commit refreshes `users.cdb`+`config.cdb` together (`safesearch-update` writes the `safesearch` table through `writeStore` since roadmap 4d D2), every non-empty `lists-update` refreshes `blocklist.cdb` |
 | Limits | `/var/lib/nxd/data.sqlite` (`limits` table since b2-1; `data/limits.lua` deleted C2-2) | Persistent | Explicit admin CLI command only |
 | Rate Limit Counters | `/run/dnsdist/` | Process lifetime | In-memory RAM runtime |
-| Scan queue + scan evidence | `/var/lib/nxd-scan/` (`queue.sqlite`, scan JSON/review files) | Operational evidence — not account state and not backed up; queued rows older than 7 days are removed, completed/error rows and artifacts have no automatic cleanup yet | `scan-worker.ts` (cron every minute) |
+| Scan queue + scan evidence | `/var/lib/nxd-scan/` (`queue.sqlite` — the `scan_queue` rows + the `scan_discovery` seen table since roadmap 6b — scan JSON/review files) | Operational evidence — not account state and not backed up; queued rows older than 7 days are removed, completed/error rows and artifacts have no automatic cleanup yet; `scan_discovery` entries are pruned after 90 days by `scan-discover` | `scan-worker.ts` (cron every minute) |
 
 ### Scheduled Automation Matrix
 
@@ -101,6 +101,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Every 5 min | `ovh-dyn.ts` | Cron (`/etc/cron.d/nxd`) | Tracks dynamic WAN IP and updates OVH DynHost `A` record. |
 | Hourly at `:00` | `file-check` | Cron (`/etc/cron.d/nxd`) | Snapshots watched config paths and diffs them against the baseline (`files.log`); no generated `.lua` data file is left in the watched set — the store-generated `data/*.lua` set was deleted with C2-2 (`lua-drift` verify with it) and cron-made `safesearch.lua` left at roadmap 4d D2. |
 | Hourly at `:17` | `safesearch-update.ts` | Cron | Resolves SafeSearch A/AAAA targets via local unbound; rewrites the store's `safesearch` table via `writeStore` only when the sorted addresses change (keeps `data.log` quiet; the republish refreshes `config.cdb`'s `safe/` keys). |
+| Hourly at `:23` | `scan-discover.ts` | Cron (`/etc/cron.d/nxd`) | Fetches the crt.sh CT log queries and the Traficom RSS feed, keeps hosts containing a Finnish brand keyword and queues them as `background` lane scan rows (cap 50); a failing source does not fail the job unless every source fails (roadmap 6b). Output discarded (`>/dev/null`). |
 | Daily 00:20 | `trim-stats.ts` | Cron (`/etc/cron.d/nxd`) | Drops `/var/lib/nxd-stats` profile rows older than 90 days (keeps `_all`) — the retention sweep; output → `/var/log/trim-stats.log`. |
 | Daily 07:15 | `update-check.ts` | Cron (`/etc/cron.d/nxd`) | Fetches the newest Caddy release (GitHub API) and writes `/var/lib/nxd-updates/status` (`TS`/`UPD`/`ERR`) — `check`'s `Updates` row and `update`/`update-check` warns read it (KI-SERVER-05); Caddy only. |
 | Nightly (~00:00–01:00) | `logrotate` | Systemd timer (`logrotate.timer`) | Runs system logrotate (admin-audit logs, `/etc/logrotate.d/nxd` cron/deploy logs etc.); Debian's timer spreads the run across the first hour. |
@@ -111,7 +112,7 @@ Version-controlled declarative deployment, automated asymmetric encrypted backup
 | Sunday 04:30 | `update-all-profiles.ts` | Cron | Re-renders all iOS `.mobileconfig` profiles. |
 | ~30d to expiry | ACME DNS-01 | Caddy daemon | Renews wildcard certificate via OVH API. |
 
-Five of the cron jobs — `public-stats`, `scan-worker`, `safesearch-update`, `lists-update`, `trim-stats` — wrap their run in `runJob` (`core/system/jobs.ts`) and write `/var/lib/admin-audit/jobs/<name>` (`OK=`/`ERR=`/`MSG=`); `check`'s `Jobs` row reads them (KI-SERVER-05). The other cron jobs keep their own signals.
+Six of the cron jobs — `public-stats`, `scan-worker`, `scan-discover`, `safesearch-update`, `lists-update`, `trim-stats` — wrap their run in `runJob` (`core/system/jobs.ts`) and write `/var/lib/admin-audit/jobs/<name>` (`OK=`/`ERR=`/`MSG=`); `check`'s `Jobs` row reads them (KI-SERVER-05). The other cron jobs keep their own signals.
 
 ## 3. Encrypted Backup Architecture
 
@@ -123,7 +124,7 @@ Five of the cron jobs — `public-stats`, `scan-worker`, `safesearch-update`, `l
 | **Filename** | `infra-backup-YYYY-MM-DD.tgz.age` |
 | **Retention** | Rolling 7-day retention on media. |
 
-A successful run writes `TS=<epoch>` to `/var/lib/admin-audit/backup.status`; `check` warns `backup` when the last archive is over 36 hours old or the status file is missing (see KI-SERVER-05). Five cron jobs (`public-stats`, `scan-worker`, `safesearch-update`, `lists-update`, `trim-stats`) write the same-convention record to `/var/lib/admin-audit/jobs/<name>` (`OK=`/`ERR=`/`MSG=`) via `runJob`; `check` warns `jobs` when a status file is missing, stale (public-stats 10 min, scan-worker 10 min, safesearch-update 3 h, lists-update 9 h, trim-stats 36 h) or reports a failed run, and shows a derived `fail bundle` entry on bundle drift. Older `.gpg` backups taken before the merge stay decryptable — `restore-test` still reads them.
+A successful run writes `TS=<epoch>` to `/var/lib/admin-audit/backup.status`; `check` warns `backup` when the last archive is over 36 hours old or the status file is missing (see KI-SERVER-05). Six cron jobs (`public-stats`, `scan-worker`, `scan-discover`, `safesearch-update`, `lists-update`, `trim-stats`) write the same-convention record to `/var/lib/admin-audit/jobs/<name>` (`OK=`/`ERR=`/`MSG=`) via `runJob`; `check` warns `jobs` when a status file is missing, stale (public-stats 10 min, scan-worker 10 min, scan-discover 3 h, safesearch-update 3 h, lists-update 9 h, trim-stats 36 h) or reports a failed run, and shows a derived `fail bundle` entry on bundle drift. Older `.gpg` backups taken before the merge stay decryptable — `restore-test` still reads them.
 
 The file list in `backups.ts` (`LIST_PATHS`) includes the apt repo config — `etc/apt/sources.list.d`, `etc/apt/preferences.d`, `etc/apt/keyrings` — so a restore can reinstall dnsdist (and Node) without fetching keys by hand; older backups lack these dirs.
 

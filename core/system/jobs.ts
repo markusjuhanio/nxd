@@ -19,6 +19,7 @@ import { atomicWrite, isReadableFile, readIfExists } from '../runtime/fsx.ts';
 const EXPECTED: { name: string; staleSec: number }[] = [
   { name: 'public-stats', staleSec: 600 },
   { name: 'scan-worker', staleSec: 600 },
+  { name: 'scan-discover', staleSec: 3 * 3600 },
   { name: 'safesearch-update', staleSec: 3 * 3600 },
   { name: 'lists-update', staleSec: 9 * 3600 },
   { name: 'trim-stats', staleSec: 36 * 3600 },

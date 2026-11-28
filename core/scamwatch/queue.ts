@@ -25,11 +25,17 @@ import { scanDomainAttempt } from './scanner.ts';
 const DAY_MS = 24 * 3600 * 1000;
 const ERROR_BACKOFF_MS = 15 * 60 * 1000;
 const LOCK_BUSY = 'scan worker is busy';
+const MAX_BACKGROUND_QUEUED = 50;
 const MAX_QUEUED_ROWS = 100;
 const MAX_SCAN_ACU = 3;
 const MONTH_MS = 30 * DAY_MS;
 const QUEUED_EXPIRY_MS = 7 * DAY_MS;
 const STALE_SCANNING_MS = 20 * 60 * 1000;
+// background discovery (roadmap 6b): a host stays "seen" for 30 days so
+// cumulative feeds do not resubmit it; RSS items re-check after 7 days;
+// discovery rows older than 90 days are pruned by runDiscovery.
+const DISCOVERY_HOST_SEEN_MS = 30 * DAY_MS;
+const DISCOVERY_PRUNE_MS = 90 * DAY_MS;
 
 export type ScanLane = 'background' | 'user';
 export type ScanQueueState = 'done' | 'error' | 'queued' | 'scanning';
@@ -45,9 +51,11 @@ export interface ScanQueueRow {
   lane: ScanLane;
   outcome: '' | ScanOutput['outcome'];
   reportCount: number;
+  reviewedMs: number;
   scanFinishedMs: number;
   scanStartedMs: number;
   sessionId: string;
+  source: string;
   state: ScanQueueState;
   updatedMs: number;
   verdict: '' | ScanEvaluation['verdict'];
@@ -66,7 +74,7 @@ export type ScanSubmitResult =
       kind: 'blocked' | 'nonexistent' | 'official' | 'whitelisted';
     }
   | { host: string; kind: 'active' | 'backoff' | 'cached'; row: ScanQueueRow }
-  | { host: string; kind: 'queue-full' }
+  | { host: string; kind: 'queue-full' | 'seen' }
   | { host: string; inserted: boolean; kind: 'queued'; row: ScanQueueRow };
 
 export type ScanWorkerResult =
@@ -81,14 +89,32 @@ export type ScanWorkerResult =
       row: ScanQueueRow;
     };
 
+export interface ScanDiscoveryFlag {
+  detail: string;
+  key: string;
+  seenMs: number;
+  source: string;
+}
+
+export interface ScanSourceStat {
+  proposals: number;
+  queued: number;
+  seen: number;
+  source: string;
+}
+
 export interface ScanQueueStatus {
   budgets: ScanBudgets;
+  candidates: number;
   counts: Record<ScanQueueState, number>;
   dayScans: number;
+  flags: ScanDiscoveryFlag[];
   monthAcu: number;
   monthCost: number;
   monthScans: number;
+  reviewCandidates: ScanQueueRow[];
   rows: ScanQueueRow[];
+  sources: ScanSourceStat[];
   unknownUsage: number;
 }
 
@@ -108,6 +134,8 @@ CREATE TABLE IF NOT EXISTS scan_queue (
   acus REAL,
   cost REAL,
   error TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT '',
+  reviewed_ms INTEGER NOT NULL DEFAULT 0,
   created_ms INTEGER NOT NULL,
   updated_ms INTEGER NOT NULL
 );
@@ -117,6 +145,17 @@ CREATE INDEX IF NOT EXISTS scan_queue_started
   ON scan_queue (scan_started_ms);
 CREATE INDEX IF NOT EXISTS scan_queue_budget_started
   ON scan_queue (budget_host, scan_started_ms);
+-- roadmap 6b — discovery bookkeeping: kind 'host'/'item'/'source' rows
+-- are the seen-suppression store, kind 'flag' rows carry unknown-brand
+-- Traficom articles (detail = title, key = article link) for the owner.
+CREATE TABLE IF NOT EXISTS scan_discovery (
+  kind TEXT NOT NULL,
+  key TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL,
+  seen_ms INTEGER NOT NULL,
+  PRIMARY KEY (kind, key)
+);
 CREATE TABLE IF NOT EXISTS scan_attempts (
   id INTEGER PRIMARY KEY,
   host TEXT NOT NULL,
@@ -135,7 +174,7 @@ CREATE INDEX IF NOT EXISTS scan_attempts_budget_started
 const SCAN_ROW_FIELDS =
   'host, budget_host, lane, state, outcome, verdict, report_count, ' +
   'scan_started_ms, scan_finished_ms, cache_until_ms, session_id, acus, ' +
-  'cost, error, created_ms, updated_ms';
+  'cost, error, source, reviewed_ms, created_ms, updated_ms';
 
 const scanErr = (message: string): never => {
   throw new NxdError('failed', `scan queue invalid: ${message}`);
@@ -204,9 +243,11 @@ const rowOf = (value: unknown): ScanQueueRow => {
       'unclear',
     ]),
     reportCount: num(r.report_count, 'report_count'),
+    reviewedMs: num(r.reviewed_ms, 'reviewed_ms'),
     scanFinishedMs: num(r.scan_finished_ms, 'scan_finished_ms'),
     scanStartedMs: num(r.scan_started_ms, 'scan_started_ms'),
     sessionId: txt(r.session_id, 'session_id'),
+    source: txt(r.source, 'source'),
     state: oneOf(r.state, 'state', ['done', 'error', 'queued', 'scanning']),
     updatedMs: num(r.updated_ms, 'updated_ms'),
     verdict: emptyOrOneOf(r.verdict, 'verdict', [
@@ -227,6 +268,25 @@ const openScanQueue = (ctx: ServerContext): DatabaseSync => {
   const db = new DatabaseSync(path, { timeout: 5000 });
   db.exec('PRAGMA journal_mode=WAL');
   db.exec(SCAN_QUEUE_SCHEMA);
+  // columns added after the first release — CREATE TABLE IF NOT EXISTS
+  // does not touch existing tables, so add them one by one
+  const columns = new Set(
+    (
+      db.prepare('PRAGMA table_info(scan_queue)').all() as {
+        name: string;
+      }[]
+    ).map((c) => c.name),
+  );
+  if (!columns.has('source')) {
+    db.exec(
+      "ALTER TABLE scan_queue ADD COLUMN source TEXT NOT NULL DEFAULT ''",
+    );
+  }
+  if (!columns.has('reviewed_ms')) {
+    db.exec(
+      'ALTER TABLE scan_queue ADD COLUMN reviewed_ms INTEGER NOT NULL DEFAULT 0',
+    );
+  }
   for (const suffix of ['', '-shm', '-wal']) {
     const file = `${path}${suffix}`;
     if (existsSync(file)) {
@@ -410,14 +470,153 @@ const budgetAllows = (
   );
 };
 
+const queuedCount = (db: DatabaseSync, lane?: ScanLane): number => {
+  const row = (
+    lane === undefined
+      ? db
+          .prepare(
+            "SELECT COUNT(*) AS count FROM scan_queue WHERE state = 'queued'",
+          )
+          .get()
+      : db
+          .prepare(
+            "SELECT COUNT(*) AS count FROM scan_queue WHERE state = 'queued' AND lane = ?",
+          )
+          .get(lane)
+  ) as Record<string, unknown>;
+  return num(row.count, 'count');
+};
+
+// --- background discovery bookkeeping (roadmap 6b) ---
+// scan_discovery rows: kind 'host' = seen-suppressed candidate host,
+// kind 'item' = seen RSS article, kind 'source' = per-source last run,
+// kind 'flag' = unknown-brand Traficom article for the owner.
+
+export interface DiscoveryRow {
+  detail: string;
+  key: string;
+  seenMs: number;
+  source: string;
+}
+
+const discoveryRowOf = (value: unknown): DiscoveryRow => {
+  const r = value as Record<string, unknown>;
+  return {
+    detail: txt(r.detail, 'detail'),
+    key: txt(r.key, 'key'),
+    seenMs: num(r.seen_ms, 'seen_ms'),
+    source: txt(r.source, 'source'),
+  };
+};
+
+const markDiscoveryRow = (
+  db: DatabaseSync,
+  kind: string,
+  key: string,
+  detail: string,
+  source: string,
+  seenMs: number,
+): void => {
+  db.prepare(
+    'INSERT INTO scan_discovery (kind, key, detail, source, seen_ms) ' +
+      'VALUES (?, ?, ?, ?, ?) ' +
+      'ON CONFLICT(kind, key) DO UPDATE SET detail = excluded.detail, ' +
+      'source = excluded.source, seen_ms = excluded.seen_ms',
+  ).run(kind, key, detail, source, seenMs);
+};
+
+export const discoveryGet = (
+  ctx: ServerContext,
+  kind: string,
+  key: string,
+): DiscoveryRow | undefined => {
+  const db = openScanQueue(ctx);
+  try {
+    const row = db
+      .prepare(
+        'SELECT key, detail, source, seen_ms FROM scan_discovery ' +
+          'WHERE kind = ? AND key = ?',
+      )
+      .get(kind, key);
+    return row === undefined ? undefined : discoveryRowOf(row);
+  } finally {
+    db.close();
+  }
+};
+
+export const discoveryMark = (
+  ctx: ServerContext,
+  kind: string,
+  key: string,
+  detail: string,
+  source: string,
+): void => {
+  const db = openScanQueue(ctx);
+  try {
+    markDiscoveryRow(db, kind, key, detail, source, ctx.nowMs ?? Date.now());
+  } finally {
+    db.close();
+  }
+};
+
+export const discoveryList = (
+  ctx: ServerContext,
+  kind: string,
+): DiscoveryRow[] => {
+  const db = openScanQueue(ctx);
+  try {
+    return db
+      .prepare(
+        'SELECT key, detail, source, seen_ms FROM scan_discovery ' +
+          'WHERE kind = ? ORDER BY seen_ms DESC',
+      )
+      .all(kind)
+      .map(discoveryRowOf);
+  } finally {
+    db.close();
+  }
+};
+
+export const discoveryPrune = (ctx: ServerContext): void => {
+  const db = openScanQueue(ctx);
+  try {
+    db.prepare('DELETE FROM scan_discovery WHERE seen_ms < ?').run(
+      (ctx.nowMs ?? Date.now()) - DISCOVERY_PRUNE_MS,
+    );
+  } finally {
+    db.close();
+  }
+};
+
+// Owner review action behind `scan-queue review <host>`: stamps
+// reviewed_ms on a done candidate row so the check warning clears.
+// Returns false when no unreviewed candidate row matched.
+export const markScanReviewed = (ctx: ServerContext, host: string): boolean => {
+  const db = openScanQueue(ctx);
+  try {
+    const nowMs = ctx.nowMs ?? Date.now();
+    const result = db
+      .prepare(
+        'UPDATE scan_queue SET reviewed_ms = ?, updated_ms = ? WHERE host = ? ' +
+          "AND state = 'done' AND verdict = 'candidate' AND reviewed_ms = 0",
+      )
+      .run(nowMs, nowMs, host);
+    return Number(result.changes) > 0;
+  } finally {
+    db.close();
+  }
+};
+
 // Submit one canonical host after free answers, exact-host cache reuse,
 // active-row dedupe, and same-host error backoff. A full queue is reported
-// without storing the host.
-export const submitScan = async (
+// without storing the host. `lane` picks the budget lane and `source` the
+// discovery source tag ('user' submits pass '').
+const submitCore = async (
   ctx: ServerContext,
-  input: string,
+  host: string,
+  lane: ScanLane,
+  source: string,
 ): Promise<ScanSubmitResult> => {
-  const host = canonicalScanHost(input);
   const precheck = await scanPrecheck(ctx, host);
   if (precheck !== 'none') {
     return { host, kind: precheck };
@@ -438,9 +637,22 @@ export const submitScan = async (
       existing !== undefined &&
       (existing.state === 'queued' || existing.state === 'scanning')
     ) {
-      db.prepare(
-        'UPDATE scan_queue SET report_count = report_count + 1, updated_ms = ? WHERE host = ?',
-      ).run(nowMs, host);
+      // a manual submit of a discovered host promotes a still-queued
+      // background row to the user lane; a scanning row keeps its lane —
+      // the run already consumed background budget
+      if (
+        lane === 'user' &&
+        existing.state === 'queued' &&
+        existing.lane === 'background'
+      ) {
+        db.prepare(
+          "UPDATE scan_queue SET lane = 'user', report_count = report_count + 1, updated_ms = ? WHERE host = ?",
+        ).run(nowMs, host);
+      } else {
+        db.prepare(
+          'UPDATE scan_queue SET report_count = report_count + 1, updated_ms = ? WHERE host = ?',
+        ).run(nowMs, host);
+      }
       return { host, kind: 'active', row: getRow(db, host) as ScanQueueRow };
     }
     if (existing !== undefined && existing.state === 'error') {
@@ -450,12 +662,13 @@ export const submitScan = async (
       }
     }
     if (existing === undefined || existing.state !== 'queued') {
-      const countRow = db
-        .prepare(
-          "SELECT COUNT(*) AS count FROM scan_queue WHERE state = 'queued'",
-        )
-        .get() as Record<string, unknown>;
-      if (num(countRow.count, 'count') >= MAX_QUEUED_ROWS) {
+      if (queuedCount(db) >= MAX_QUEUED_ROWS) {
+        return { host, kind: 'queue-full' };
+      }
+      if (
+        lane === 'background' &&
+        queuedCount(db, 'background') >= MAX_BACKGROUND_QUEUED
+      ) {
         return { host, kind: 'queue-full' };
       }
     }
@@ -464,16 +677,29 @@ export const submitScan = async (
         'INSERT INTO scan_queue (' +
           'host, budget_host, lane, state, outcome, verdict, report_count, ' +
           'scan_started_ms, scan_finished_ms, cache_until_ms, session_id, acus, ' +
-          'cost, error, created_ms, updated_ms' +
-          ") VALUES (?, ?, 'user', 'queued', '', '', 1, 0, 0, 0, '', NULL, NULL, '', ?, ?)",
-      ).run(host, budgetHost, nowMs, nowMs);
+          'cost, error, source, created_ms, updated_ms' +
+          ") VALUES (?, ?, ?, 'queued', '', '', 1, 0, 0, 0, '', NULL, NULL, '', ?, ?, ?)",
+      ).run(host, budgetHost, lane, source, nowMs, nowMs);
     } else {
       db.prepare(
         'UPDATE scan_queue SET budget_host = ?, lane = ?, state = ?, outcome = ?, ' +
           'verdict = ?, report_count = report_count + 1, scan_started_ms = 0, ' +
           'scan_finished_ms = 0, cache_until_ms = 0, session_id = ?, acus = NULL, ' +
-          'cost = NULL, error = ?, created_ms = ?, updated_ms = ? WHERE host = ?',
-      ).run(budgetHost, 'user', 'queued', '', '', '', '', nowMs, nowMs, host);
+          'cost = NULL, error = ?, source = ?, reviewed_ms = 0, created_ms = ?, ' +
+          'updated_ms = ? WHERE host = ?',
+      ).run(
+        budgetHost,
+        lane,
+        'queued',
+        '',
+        '',
+        '',
+        '',
+        source,
+        nowMs,
+        nowMs,
+        host,
+      );
     }
     return {
       host,
@@ -484,6 +710,67 @@ export const submitScan = async (
   } finally {
     db.close();
   }
+};
+
+// Manual/CLI submission — always the user lane with no discovery source.
+export const submitScan = async (
+  ctx: ServerContext,
+  input: string,
+): Promise<ScanSubmitResult> => {
+  const host = canonicalScanHost(input);
+  return submitCore(ctx, host, 'user', '');
+};
+
+// Background discovery submission (roadmap 6b). The seen check and the
+// background lane cap run before the precheck dig so a full lane costs
+// nothing per run; terminal outcomes mark the host seen for 30 days while
+// queue-full/backoff stay unstored — cumulative feeds retry next run.
+const BACKGROUND_SEEN_KINDS = new Set([
+  'active',
+  'blocked',
+  'cached',
+  'nonexistent',
+  'official',
+  'queued',
+  'whitelisted',
+]);
+
+export const submitBackgroundScan = async (
+  ctx: ServerContext,
+  input: string,
+  source: string,
+): Promise<ScanSubmitResult> => {
+  const host = canonicalScanHost(input);
+  const nowMs = ctx.nowMs ?? Date.now();
+  const db = openScanQueue(ctx);
+  try {
+    const seen = db
+      .prepare(
+        "SELECT seen_ms FROM scan_discovery WHERE kind = 'host' AND key = ?",
+      )
+      .get(host) as Record<string, unknown> | undefined;
+    if (
+      seen !== undefined &&
+      num(seen.seen_ms, 'seen_ms') > nowMs - DISCOVERY_HOST_SEEN_MS
+    ) {
+      return { host, kind: 'seen' };
+    }
+    if (queuedCount(db, 'background') >= MAX_BACKGROUND_QUEUED) {
+      return { host, kind: 'queue-full' };
+    }
+  } finally {
+    db.close();
+  }
+  const result = await submitCore(ctx, host, 'background', source);
+  if (BACKGROUND_SEEN_KINDS.has(result.kind)) {
+    const mark = openScanQueue(ctx);
+    try {
+      markDiscoveryRow(mark, 'host', host, '', source, nowMs);
+    } finally {
+      mark.close();
+    }
+  }
+  return result;
 };
 
 const shortError = (ctx: ServerContext, err: unknown): string => {
@@ -719,17 +1006,77 @@ export const scanQueueStatus = (ctx: ServerContext): ScanQueueStatus => {
       counts[state] = num(r.count, 'count');
     }
     const month = usageSince(db, nowMs - MONTH_MS);
+    const countRow = db
+      .prepare(
+        "SELECT COUNT(*) AS count FROM scan_queue WHERE state = 'done' " +
+          "AND verdict = 'candidate' AND reviewed_ms = 0",
+      )
+      .get() as Record<string, unknown>;
+    const reviewCandidates = db
+      .prepare(
+        `SELECT ${SCAN_ROW_FIELDS} FROM scan_queue WHERE state = 'done' ` +
+          "AND verdict = 'candidate' AND reviewed_ms = 0 " +
+          'ORDER BY scan_finished_ms DESC LIMIT 50',
+      )
+      .all()
+      .map(rowOf);
+    const flags = db
+      .prepare(
+        'SELECT key, detail, source, seen_ms FROM scan_discovery ' +
+          "WHERE kind = 'flag' ORDER BY seen_ms DESC LIMIT 20",
+      )
+      .all()
+      .map(discoveryRowOf);
     return {
       budgets: readScanBudgets(ctx),
+      candidates: num(countRow.count, 'count'),
       counts,
       dayScans: scanCountSince(db, nowMs - DAY_MS),
+      flags,
       monthAcu: month.acu,
       monthCost: month.cost,
       monthScans: scanCountSince(db, nowMs - MONTH_MS),
+      reviewCandidates,
       rows: listRows(db, 10),
+      sources: sourceStats(db, nowMs),
       unknownUsage: month.unknown,
     };
   } finally {
     db.close();
   }
+};
+
+// Per-source discovery stats: hosts seen in the last 30 days, currently
+// queued rows and done rows whose verdict is 'candidate'.
+const sourceStats = (db: DatabaseSync, nowMs: number): ScanSourceStat[] => {
+  const map = new Map<string, ScanSourceStat>();
+  const stat = (source: string): ScanSourceStat => {
+    let s = map.get(source);
+    if (s === undefined) {
+      s = { proposals: 0, queued: 0, seen: 0, source };
+      map.set(source, s);
+    }
+    return s;
+  };
+  for (const r of db
+    .prepare(
+      'SELECT source, ' +
+        "SUM(CASE WHEN state = 'queued' THEN 1 ELSE 0 END) AS queued, " +
+        "SUM(CASE WHEN state = 'done' AND verdict = 'candidate' THEN 1 ELSE 0 END) AS proposals " +
+        "FROM scan_queue WHERE source != '' GROUP BY source",
+    )
+    .all() as Record<string, unknown>[]) {
+    const s = stat(txt(r.source, 'source'));
+    s.queued = num(r.queued, 'queued');
+    s.proposals = num(r.proposals, 'proposals');
+  }
+  for (const r of db
+    .prepare(
+      'SELECT source, COUNT(*) AS seen FROM scan_discovery ' +
+        "WHERE kind = 'host' AND seen_ms >= ? GROUP BY source",
+    )
+    .all(nowMs - DISCOVERY_HOST_SEEN_MS) as Record<string, unknown>[]) {
+    stat(txt(r.source, 'source')).seen = num(r.seen, 'seen');
+  }
+  return [...map.values()].sort((a, b) => a.source.localeCompare(b.source));
 };

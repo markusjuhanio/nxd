@@ -27,6 +27,7 @@ import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
 import { mtimeSec, readIfExists } from '../runtime/fsx.ts';
+import { scanQueueDbPath, scanQueueStatus } from '../scamwatch/queue.ts';
 import { jobsStatus } from '../system/jobs.ts';
 import { checkUpdates, updatesStatus } from '../system/updates.ts';
 import { storeProfiles } from '../users/users.ts';
@@ -113,6 +114,7 @@ export interface CheckData {
   queriesToday: { blocked: number; queries: number };
   reboot: boolean;
   rsyslog: string;
+  scanReview: { candidates: number } | null;
   servicesDown: string[];
   sinceSec: number;
   ssd: { life: string | undefined; ok: boolean; tempC: string | undefined };
@@ -504,6 +506,22 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   const profiles = profRows.length;
   const accounts = accountRows(ctx).length;
 
+  // scam candidates awaiting review; null when the queue DB is absent —
+  // scanQueueStatus's openScanQueue would create it — or unreadable.
+  // The check must never break on the scan queue.
+  let scanReview: CheckData['scanReview'] = null;
+  if (existsSync(scanQueueDbPath(ctx))) {
+    try {
+      const status = scanQueueStatus(ctx);
+      scanReview = { candidates: status.candidates };
+    } catch {
+      scanReview = null;
+    }
+  }
+  if (scanReview !== null && scanReview.candidates > 0) {
+    warn.push('scan-review');
+  }
+
   return {
     backup: bk,
     bundle,
@@ -536,6 +554,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     queriesToday: { blocked: today.blocked, queries: today.queries },
     reboot,
     rsyslog,
+    scanReview,
     servicesDown,
     sinceSec: since.sinceSec,
     ssd: { life: ssdl, ok: ssdOk, tempC: ssdt },

@@ -10,12 +10,17 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
 import type { UpdateFetch } from '../../../core/system/updates.ts';
 
 import { main } from '../../../commands/checks/check-all.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
+import {
+  scanQueueDbPath,
+  scanQueueStatus,
+} from '../../../core/scamwatch/queue.ts';
 import {
   openStore,
   replaceListRows,
@@ -379,7 +384,7 @@ void test('check-all Jobs row + jobs warn', async () => {
   const noneText = stdoutText(none.out);
   assert.match(
     noneText,
-    /^ +Jobs +· never public-stats · never scan-worker · never safesearch-update · never lists-update · never trim-stats$/m,
+    /^ +Jobs +· never public-stats · never scan-worker · never scan-discover · never safesearch-update · never lists-update · never trim-stats$/m,
   );
   assert.ok(headTokens(noneText).includes('jobs'));
   // fresh OK files → the bare OK, warn gone
@@ -389,6 +394,7 @@ void test('check-all Jobs row + jobs warn', async () => {
   for (const n of [
     'public-stats',
     'scan-worker',
+    'scan-discover',
     'safesearch-update',
     'lists-update',
     'trim-stats',
@@ -410,4 +416,47 @@ void test('check-all Jobs row + jobs warn', async () => {
   await runMain(main, ctx, [], mixed.io);
   const mixedText = stdoutText(mixed.out);
   assert.match(mixedText, /^ +Jobs +· fail lists-update · never trim-stats$/m);
+});
+
+// roadmap 6b — the SECURITY section's `Scam scan` row: unknown when the
+// queue DB is missing, none with no unreviewed candidates, `N to review`
+// when they exist
+void test('check-all Scam scan row: unknown / none / N to review', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: digHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  ctx.updateFetch = okFetch;
+  // no queue DB → unknown
+  const none = makeIo();
+  await runMain(main, ctx, [], none.io);
+  assert.match(stdoutText(none.out), /^ +Scam scan +· unknown$/m);
+  // empty queue → none
+  scanQueueStatus(ctx);
+  const empty = makeIo();
+  await runMain(main, ctx, [], empty.io);
+  assert.match(stdoutText(empty.out), /^ +Scam scan +· none$/m);
+  // two unreviewed candidates → the count row + the scan-review warn
+  const db = new DatabaseSync(scanQueueDbPath(ctx));
+  try {
+    for (const host of ['posti-scam.example', 'vero-scam.example']) {
+      db.prepare(
+        'INSERT INTO scan_queue (host, budget_host, lane, state, outcome, verdict, ' +
+          'report_count, scan_started_ms, scan_finished_ms, cache_until_ms, session_id, ' +
+          'acus, cost, error, source, reviewed_ms, created_ms, updated_ms) ' +
+          "VALUES (?, ?, 'user', 'done', 'scam', 'candidate', 1, 0, ?, 0, '', NULL, NULL, '', 'ct', 0, ?, ?)",
+      ).run(host, host, NOW, NOW, NOW);
+    }
+  } finally {
+    db.close();
+  }
+  const found = makeIo();
+  await runMain(main, ctx, [], found.io);
+  const foundText = stdoutText(found.out);
+  assert.match(foundText, /^ +Scam scan +· 2 to review · scan-queue$/m);
+  assert.match(foundText.split('\n')[0], /scan-review/);
 });

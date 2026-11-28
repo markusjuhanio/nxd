@@ -67,6 +67,13 @@ export const scanBudgetHost = (host: string): string => {
   return labels.slice(-count).join('.');
 };
 
+// True when the host is one of the seed brands' official domains (or a
+// subdomain of one). Shared by scanPrecheck and background discovery.
+export const officialScanHost = (host: string): boolean =>
+  SCAM_BRANDS.some((brand) =>
+    brand.officialDomains.some((official) => sameOrBelow(host, official)),
+  );
+
 // Cheap local answers in the plan's fixed order — a whitelist allow beats
 // every deny and scan. Only a clear NXDOMAIN is conclusive; every resolver
 // failure or parse miss is inconclusive.
@@ -89,11 +96,7 @@ export const scanPrecheck = async (
   } catch {
     // A missing or unreadable bundle disables only this cost-saving precheck.
   }
-  if (
-    SCAM_BRANDS.some((brand) =>
-      brand.officialDomains.some((official) => sameOrBelow(host, official)),
-    )
-  ) {
+  if (officialScanHost(host)) {
     return 'official';
   }
   const out = await digOut(ctx, ['+time=3', '+tries=1', '@127.0.0.1', host]);

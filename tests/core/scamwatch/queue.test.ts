@@ -18,9 +18,14 @@ import {
   scanPrecheck,
 } from '../../../core/scamwatch/intake.ts';
 import {
+  discoveryGet,
+  discoveryList,
+  discoveryMark,
+  markScanReviewed,
   processScanQueue,
   scanQueueDbPath,
   scanQueueStatus,
+  submitBackgroundScan,
   submitScan,
 } from '../../../core/scamwatch/queue.ts';
 import {
@@ -407,4 +412,252 @@ void test('readScanBudgets rejects negative values through the worker', async ()
   const { ctx } = scanCtx('\nSCAN_MAX_ACU_PER_MONTH=-1\n');
   await submitScan(ctx, 'negative.example');
   await assert.rejects(processScanQueue(ctx), NxdError);
+});
+
+// --- roadmap 6b: background lane, discovery bookkeeping, review -------
+
+const fillBackgroundLane = (
+  ctx: Parameters<typeof scanQueueDbPath>[0],
+  count: number,
+) => {
+  scanQueueStatus(ctx); // creates the DB with the full schema
+  const db = new DatabaseSync(scanQueueDbPath(ctx));
+  try {
+    for (let i = 0; i < count; i++) {
+      db.prepare(
+        'INSERT INTO scan_queue (host, budget_host, lane, state, outcome, verdict, ' +
+          'report_count, scan_started_ms, scan_finished_ms, cache_until_ms, session_id, ' +
+          'acus, cost, error, source, reviewed_ms, created_ms, updated_ms) ' +
+          "VALUES (?, ?, 'background', 'queued', '', '', 1, 0, 0, 0, '', NULL, NULL, '', 'ct', 0, ?, ?)",
+      ).run(`fill-${i}.example.com`, `fill-${i}.example.com`, NOW, NOW);
+    }
+  } finally {
+    db.close();
+  }
+};
+
+void test('submitBackgroundScan persists the background lane and source, then suppresses seen hosts', async () => {
+  const { ctx } = scanCtx();
+  const first = await submitBackgroundScan(
+    ctx,
+    'https://found.example.net/x',
+    'ct',
+  );
+  assert.equal(first.kind, 'queued');
+  const row = queueRow(ctx, 'found.example.net');
+  assert.equal(row.lane, 'background');
+  assert.equal(row.source, 'ct');
+  // the host seen-row carries the source and the test clock
+  const seen = discoveryGet(ctx, 'host', 'found.example.net');
+  assert.equal(seen?.source, 'ct');
+  assert.equal(seen.seenMs, NOW);
+  // a repeat inside the 30-day window never reaches the queue
+  const again = await submitBackgroundScan(ctx, 'found.example.net', 'ct');
+  assert.equal(again.kind, 'seen');
+  assert.equal(queueRow(ctx, 'found.example.net').report_count, 1);
+});
+
+void test('the background lane cap leaves user capacity free', async () => {
+  const { ctx } = scanCtx();
+  fillBackgroundLane(ctx, 50);
+  const blocked = await submitBackgroundScan(ctx, 'extra.example.com', 'ct');
+  assert.equal(blocked.kind, 'queue-full');
+  // queue-full is not terminal: the host is not seen-suppressed
+  assert.equal(discoveryGet(ctx, 'host', 'extra.example.com'), undefined);
+  // a user submission still queues — the cap counts lanes separately
+  const user = await submitScan(ctx, 'manual.example.com');
+  assert.equal(user.kind, 'queued');
+  assert.equal(queueRow(ctx, 'manual.example.com').lane, 'user');
+});
+
+void test('backoff is not terminal for background seen-marking', async () => {
+  const { ctx } = scanCtx();
+  ctx.devinFetch = () => Promise.resolve(jsonRes({ error: 'failed' }, 500));
+  await submitScan(ctx, 'flaky.example.com');
+  await processScanQueue(ctx);
+  assert.equal(queueRow(ctx, 'flaky.example.com').state, 'error');
+  const again = await submitBackgroundScan(
+    ctx,
+    'flaky.example.com',
+    'traficom',
+  );
+  assert.equal(again.kind, 'backoff');
+  assert.equal(discoveryGet(ctx, 'host', 'flaky.example.com'), undefined);
+});
+
+void test('a user re-submit promotes a queued background row to the user lane', async () => {
+  const { ctx } = scanCtx();
+  await submitBackgroundScan(ctx, 'promo.example.com', 'ct');
+  assert.equal(queueRow(ctx, 'promo.example.com').lane, 'background');
+  const resubmit = await submitScan(ctx, 'promo.example.com');
+  assert.equal(resubmit.kind, 'active');
+  const row = queueRow(ctx, 'promo.example.com');
+  assert.equal(row.lane, 'user');
+  assert.equal(row.report_count, 2);
+});
+
+// the pre-6b schema: no source/reviewed_ms columns, no scan_discovery
+// table — openScanQueue must migrate it in place
+const OLD_SCHEMA = `
+CREATE TABLE scan_queue (
+  host TEXT PRIMARY KEY,
+  budget_host TEXT NOT NULL,
+  lane TEXT NOT NULL,
+  state TEXT NOT NULL,
+  outcome TEXT NOT NULL,
+  verdict TEXT NOT NULL,
+  report_count INTEGER NOT NULL,
+  scan_started_ms INTEGER NOT NULL,
+  scan_finished_ms INTEGER NOT NULL,
+  cache_until_ms INTEGER NOT NULL,
+  session_id TEXT NOT NULL,
+  acus REAL,
+  cost REAL,
+  error TEXT NOT NULL,
+  created_ms INTEGER NOT NULL,
+  updated_ms INTEGER NOT NULL
+);
+CREATE TABLE scan_attempts (
+  id INTEGER PRIMARY KEY,
+  host TEXT NOT NULL,
+  budget_host TEXT NOT NULL,
+  lane TEXT NOT NULL,
+  started_ms INTEGER NOT NULL,
+  acus REAL,
+  cost REAL
+);
+`;
+
+void test('a pre-6b queue.sqlite migrates: source/reviewed_ms columns and scan_discovery appear', () => {
+  const { ctx } = scanCtx();
+  mkdirSync(ctx.scanDir, { recursive: true });
+  const db = new DatabaseSync(scanQueueDbPath(ctx));
+  db.exec(OLD_SCHEMA);
+  db.prepare(
+    'INSERT INTO scan_queue (host, budget_host, lane, state, outcome, verdict, ' +
+      'report_count, scan_started_ms, scan_finished_ms, cache_until_ms, session_id, ' +
+      'acus, cost, error, created_ms, updated_ms) ' +
+      "VALUES ('old.example.com', 'old.example.com', 'user', 'done', 'scam', 'candidate', 1, 0, ?, 0, '', NULL, NULL, '', ?, ?)",
+  ).run(NOW, NOW, NOW);
+  db.close();
+  // the command path (scanQueueStatus) opens the DB and migrates it
+  const status = scanQueueStatus(ctx);
+  assert.equal(status.rows.length, 1);
+  assert.equal(status.rows[0].source, '');
+  assert.equal(status.rows[0].reviewedMs, 0);
+  assert.equal(status.candidates, 1);
+  const check = new DatabaseSync(scanQueueDbPath(ctx));
+  try {
+    const cols = (
+      check.prepare('PRAGMA table_info(scan_queue)').all() as { name: string }[]
+    ).map((c) => c.name);
+    assert.ok(cols.includes('source'));
+    assert.ok(cols.includes('reviewed_ms'));
+    check.prepare('SELECT * FROM scan_discovery').all();
+  } finally {
+    check.close();
+  }
+});
+
+void test('scanQueueStatus aggregates sources, candidates and reviewCandidates', async () => {
+  const { ctx } = scanCtx();
+  const calls = successfulDevin(ctx);
+  await submitBackgroundScan(ctx, 'posti-example.com', 'ct');
+  await submitBackgroundScan(ctx, 'traf-host.example.com', 'traficom');
+  // stagger created_ms so the ct row scans first (same-ms ties are
+  // unspecified), and scan it into a done candidate row — the user lane
+  // would scan first, so the manual submission happens only after
+  const order = new DatabaseSync(scanQueueDbPath(ctx));
+  order
+    .prepare('UPDATE scan_queue SET created_ms = ? WHERE host = ?')
+    .run(NOW - 1000, 'posti-example.com');
+  order.close();
+  const done = await processScanQueue(ctx);
+  assert.equal(done.kind, 'scanned');
+  assert.equal(calls.length > 0, true);
+  await submitScan(ctx, 'user-host.example.com');
+  const status = scanQueueStatus(ctx);
+  const bySource = new Map(status.sources.map((s) => [s.source, s]));
+  // both hosts are seen-marked; the scanned one left the queued count,
+  // the user lane never appears as a source
+  assert.equal(bySource.get('ct')?.seen, 1);
+  assert.equal(bySource.get('traficom')?.seen, 1);
+  assert.equal(bySource.has(''), false);
+  const scanned = status.rows.find((r) => r.state === 'done');
+  assert.ok(scanned !== undefined);
+  assert.equal(scanned.verdict, 'candidate');
+  const scannedStat = bySource.get(scanned.source);
+  assert.equal(scannedStat?.proposals, 1);
+  // the unreviewed candidate appears in both aggregations
+  assert.equal(status.candidates, 1);
+  assert.deepEqual(
+    status.reviewCandidates.map((r) => r.host),
+    [scanned.host],
+  );
+  // after review both clear
+  assert.equal(markScanReviewed(ctx, scanned.host), true);
+  const after = scanQueueStatus(ctx);
+  assert.equal(after.candidates, 0);
+  assert.equal(after.reviewCandidates.length, 0);
+  // … but the proposals count keeps the row — it is still a candidate verdict
+  assert.equal(
+    after.sources.find((s) => s.source === scanned.source)?.proposals,
+    1,
+  );
+});
+
+void test('markScanReviewed only touches done candidate rows', async () => {
+  const { ctx } = scanCtx();
+  successfulDevin(ctx);
+  await submitScan(ctx, 'posti-example.com');
+  assert.equal(markScanReviewed(ctx, 'posti-example.com'), false);
+  assert.equal(markScanReviewed(ctx, 'missing.example.com'), false);
+  await processScanQueue(ctx);
+  assert.equal(markScanReviewed(ctx, 'posti-example.com'), true);
+  assert.equal(queueRow(ctx, 'posti-example.com').reviewed_ms, NOW);
+  // already reviewed → no second stamp
+  assert.equal(markScanReviewed(ctx, 'posti-example.com'), false);
+});
+
+void test('a fresh rescan resets reviewed_ms to zero', async () => {
+  const { ctx } = scanCtx();
+  successfulDevin(ctx);
+  await submitScan(ctx, 'posti-example.com');
+  await processScanQueue(ctx);
+  assert.equal(markScanReviewed(ctx, 'posti-example.com'), true);
+  assert.equal(queueRow(ctx, 'posti-example.com').reviewed_ms, NOW);
+  // expire the cache so the next submit re-queues the host
+  const db = new DatabaseSync(scanQueueDbPath(ctx));
+  db.prepare('UPDATE scan_queue SET cache_until_ms = 1 WHERE host = ?').run(
+    'posti-example.com',
+  );
+  db.close();
+  const again = await submitScan(ctx, 'posti-example.com');
+  assert.equal(again.kind, 'queued');
+  assert.equal(queueRow(ctx, 'posti-example.com').reviewed_ms, 0);
+});
+
+void test("kind='flag' discovery rows store and retrieve the detail text", () => {
+  const { ctx } = scanCtx();
+  discoveryMark(
+    ctx,
+    'flag',
+    'https://www.kyberturvallisuuskeskus.fi/a/1',
+    'Uusi huijaus liikkeellä',
+    'traficom',
+  );
+  const got = discoveryGet(
+    ctx,
+    'flag',
+    'https://www.kyberturvallisuuskeskus.fi/a/1',
+  );
+  assert.equal(got?.detail, 'Uusi huijaus liikkeellä');
+  assert.equal(got.source, 'traficom');
+  assert.equal(got.seenMs, NOW);
+  const list = discoveryList(ctx, 'flag');
+  assert.equal(list.length, 1);
+  assert.equal(list[0].detail, 'Uusi huijaus liikkeellä');
+  // non-flag kinds keep an empty detail
+  discoveryMark(ctx, 'host', 'plain.example.com', '', 'ct');
+  assert.equal(discoveryGet(ctx, 'host', 'plain.example.com')?.detail, '');
 });

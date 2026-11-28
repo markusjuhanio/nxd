@@ -83,6 +83,7 @@ export const SCAM_BRANDS: readonly ScanBrand[] = [
   { key: 'posti', label: 'Posti', officialDomains: ['posti.fi'] },
   { key: 'spankki', label: 'S-Pankki', officialDomains: ['s-pankki.fi'] },
   { key: 'telia', label: 'Telia', officialDomains: ['telia.fi'] },
+  { key: 'tori', label: 'Tori', officialDomains: ['tori.fi'] },
   { key: 'traficom', label: 'Traficom', officialDomains: ['traficom.fi'] },
   { key: 'vero', label: 'Vero', officialDomains: ['vero.fi'] },
   { key: 'yle', label: 'Yle', officialDomains: ['yle.fi'] },
@@ -109,7 +110,7 @@ export const scanText = (value: string): string =>
     .join('')
     .trim();
 
-const canonBrand = (value: string): string =>
+export const canonBrand = (value: string): string =>
   value
     .normalize('NFD')
     .toLowerCase()
