@@ -24,21 +24,21 @@
 - [x] implement plan steps 1–10
 - [x] npm run check green
 - [x] change review (3 rounds, clean) + review-gate
-- [ ] commit (awaiting owner approval)
-- [ ] mark roadmap 6d-2 done after commit
-- [ ] owner manual verification after push (deploy → file-check accept → check → scan-queue/scan-entries → scan-domain example.com)
+- [x] commit + push (71cd868)
+- [x] mark roadmap 6d-2 done
+- [x] owner manual verification after push — all 6 steps passed on mini (deploy 71cd868, file-check accept, check Entries row, scan-queue entries block via test.invalid probe, scan-entries list, scan-domain example.com → rejected + "nothing was blocked")
 
 **Blockers**: None
 
-**Files Modified**: core/lists/entries.ts, core/scamwatch/{queue,scanner,verdicts}.ts, core/checks/check.ts, core/system/command-list.ts, commands/checks/{check-all,scan-domain,scan-queue,scan-worker}.ts, tests (queue/entries/check/check-all/scan-queue/scan-domain/scanner/command-list), docs/ki (conventions, 01-shared-core, 04, 05), docs/manual (01, 02, 03), README.md, docs/plans/roadmap.md (mark pending commit)
+**Files Modified**: core/lists/entries.ts, core/scamwatch/{queue,scanner,verdicts}.ts, core/checks/check.ts, core/system/command-list.ts, commands/checks/{check-all,scan-domain,scan-queue,scan-worker}.ts, tests (queue/entries/check/check-all/scan-queue/scan-domain/scanner/command-list), docs/ki (conventions, 01-shared-core, 04, 05), docs/manual (01, 02, 03), README.md, docs/plans/roadmap.md
 **Plan**: .agents/plans/scan-auto-publish.md
-**Git Context**: a64d424 finalize scan-entries rename (HEAD; this work uncommitted)
-**Cycle**: Started 2026-11-29 00:20; Finished -; Plan rounds 2; Change rounds 3; Owner steps -/-
+**Git Context**: 71cd868 auto-publish candidate scans and revalidate entries
+**Cycle**: Started 2026-11-29 00:20; Finished 2026-11-29 10:51; Plan rounds 2; Change rounds 3; Owner steps 6/6
 
 **Verification Status**: Verified - No Issues
-**Pushed**: With this commit
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (71cd868)
+**Deployed**: Yes (71cd868)
+**Status**: Done
 
 ## [2026-11-28 21:10] [nxd] [main] scam entries with expiry (roadmap 6d task 1 of 2)
 
