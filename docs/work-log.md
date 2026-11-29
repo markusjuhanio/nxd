@@ -1,46 +1,96 @@
-## [2026-11-29 22:11] [nxd] [main] api error handlers and system check route
+## [2026-11-29 23:36] [nxd] [main] international scam brands (plan approved, not started)
 
-**Objective & Rationale**: prepare the api service for later api-v1 phases — one place for error replies, one list where routes register, and the first privileged system-check action through `api-ctl`.
+**Objective & Rationale**: the scam scanner's brand table held Finnish brands only, so a real Apple support scam scanned 2026-11-29 came out `review` — "copied brand is not in the seed table" — and no block was proposed. Owner approved adding all international brands from the agreed list on 2026-11-29.
 
 **Implementation Plan Summary**:
-- Shared `errorHandler`/`notFoundHandler` in `api/handlers.ts` (NxdError kind → status, sanitized 500 log); routes register from `api/routes/system.ts`.
-- `GET /health` moved beside `GET /check`; `/check` calls root-only `commands/api/api-ctl.ts` through `api/ctl.ts` and JSON output.
-- `Config` type annotation removed; `NxdErrorKind` changed to a type union with `unauthorized`/`forbidden`; `api-ctl` added to `server/links`.
+- Plan `.agents/plans/scam-brands-international.md` — approved by owner 2026-11-29 (Medium mode, Complexity 2/10, plan review skipped per mode).
+- `core/scamwatch/verdicts.ts`: `SCAM_BRANDS` `// international` section grows to 29 brands (owner's uncommitted `apple`/`microsoft` + 27 more); official domains verified via scout this session.
+- `core/scamwatch/scanner.ts`: prompt line "Known Finnish brands" → "Known brands".
+- `tests/core/scamwatch/discovery.test.ts`: ct query count 16 → 43 + comment.
+- KI wording "Finnish brand" → "brand" in `docs/ki/core/01-shared-core.md`, `docs/ki/server/05-monitoring-and-cli.md` (×2), `docs/ki/server/04-operations-and-deploy.md`.
 
 **Walkthrough Summary**:
-- Staged, uncommitted on top of f43b827. Earlier review rounds are superseded by the current staged diff.
-- Independent staged-change review this session found 3 high and 4 low findings: raw root stderr exposure, missing sudoers rule, bad `server/links` path, plus smaller contract/input/test issues.
-- Fixes implemented per `.agents/plans/fix-api-v1-review.md`: `api/ctl.ts` uses the allowed sudo argv and hides child stderr, `/health` returns `{ ok: true }`, `api-ctl` validates args/actions, `server/system/sudoers-20-nxd-api` + manifest row added, `api-ctl` registered in `server/links` and `command-list.ts`, and KI/owner docs updated.
+- Owner ran `scan-domain 1amk1amna.pages.dev` (real Apple support scam): verdict `review`, outcome `scam`, confidence `high`, reason "copied brand is not in the seed table" — worked as designed; Apple was not in `SCAM_BRANDS` so no candidate/block.
+- Explained the mechanism (`evaluateScanOutput` requires a seed-table brand for `candidate`); owner picked "all of them" from the suggested international brand list.
+- Scout verified official domains for all 27 new brands (postnord.fi/.com, trezor.io, amazon .com/.de/.co.uk, dhl .com/.de, ebay .com/.co.uk/.de, google .com/.fi, steam steampowered.com+steamcommunity.com; ledger.com kept per note).
+- Implemented: `SCAM_BRANDS` international section now 29 brands alphabetical; scanner prompt "Known brands"; ct test count 16→43; "Finnish brand" wording removed in 3 KI files + `discovery.ts` header comment + owner manual `docs/manual/02-reference.md` (two Finnish phrases → known-brand wording).
+- Change review 2 rounds (fast-review): round 1 found 2 low (owner manual still said "suomalainen brändi", stale discovery.ts header comment) — both fixed; round 2 no findings.
 
 **Evidence**:
-- Verified: change review this session — 3 high and 4 low findings; report `.agents/reports/verification-findings.md`.
-- Verified: review-session checks passed — `npm run typecheck`, ESLint on changed TypeScript files, Prettier check on changed TypeScript files, and `npm test` (801 tests).
-- Verified: `npm run check` green after the fixes — typecheck + lint + prettier + 806 tests, 0 failures — command output this session.
-- Verified: change reviews clean — `Change review #2: no findings` (full staged diff) and `Change review #3: no findings` (the three new test files); report `.agents/reports/verification-findings.md`.
-- Verified: `deploy status` on mini — `repo: eeb0ef7 · deployed: eeb0ef7`, in sync — owner output this session.
+- Verified: owner approval — "y" this session after PLAN-CHAT.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: owner's uncommitted `apple`/`microsoft` edit present in `core/scamwatch/verdicts.ts` — `git diff` this session; also noted in the previous work-log entry ("do not revert").
+- Verified: official domains — scout report this session (postnord.fi, trezor.io verified; rest well-established, ledger.com noted not re-fetched).
+- Verified: `npm run check` green — 806 tests pass, 0 fail — command output this session.
+- Verified: ct keyword count 43 — independent recompute by the review subagent + the updated test.
+- Verified: change review round 2 clean — `Change review #2: no findings`; report `.agents/reports/verification-findings.md`.
 
 **Execution Rules**:
-- Owner docs in Finnish per `conventions.md`; the API binds loopback only until the plan's legal gates are done.
+- Follow the plan file; owner docs (manual) in Finnish per conventions.md; change review before HANDOFF.
+- Do not revert the owner's `apple`/`microsoft` lines — this task extends them.
 
 **Current Status / TODOs**:
-- [x] error handlers + route registry + healthcheck route (staged)
-- [x] staged-change review (issues found)
-- [x] fix review findings (3 high, 4 low) — implemented, `npm run check` green
-- [x] change review on the fixes — clean
-- [x] commit + push — `eeb0ef7`, owner server checks passed (`sudo -l -U nxd-api`, `/health`, `/check`)
-- [x] deploy confirm — `deploy status`: repo = deployed (`eeb0ef7`); later api-v1 phases stay tracked in `docs/plans/api-v1.md`
+- [x] plan written, approved by owner
+- [x] implement plan steps 1–5 (verdicts.ts brands, scanner.ts wording, test count, KI wording)
+- [x] `npm run check` green
+- [x] change review (2 rounds, round 2 clean)
+- [ ] owner manual verification after push (`scan-domain apple.com` → `answer · host is official`, no scan spent)
 
 **Blockers**: None
 
-**Files Modified**: api/{config.ts,ctl.ts,handlers.ts,server.ts,routes/system.ts}, api/enums/path.enum.ts, api/routes/{index.ts,system/healthcheck.ts}, commands/api/api-ctl.ts, core/runtime/errors.ts, core/system/command-list.ts, server/{links,manifest,system/sudoers-20-nxd-api}, tests/{api,commands/api,core/system/command-list.test.ts}, docs/ki/{conventions.md,core/01-shared-core.md,server/03-security-and-networking.md,server/05-monitoring-and-cli.md,server/06-conventions.md}, docs/manual/{01-manual.md,02-reference.md} (committed eeb0ef7)
-**Plan**: .agents/plans/fix-api-v1-review.md
-**Git Context**: eeb0ef7 add api system check route via api-ctl (HEAD, pushed)
-**Cycle**: Started -; Finished 2026-11-29 22:52; Plan rounds 3; Change rounds 7; Owner steps 3/3
+**Files Modified**: `core/scamwatch/verdicts.ts` (incl. owner's pre-existing apple/microsoft lines), `core/scamwatch/scanner.ts`, `core/scamwatch/discovery.ts` (comment), `tests/core/scamwatch/discovery.test.ts`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/04-operations-and-deploy.md`, `docs/ki/server/05-monitoring-and-cli.md`, `docs/manual/02-reference.md`
+**Plan**: .agents/plans/scam-brands-international.md
+**Git Context**: f1d32b4 finalize api system check route (HEAD, pushed); uncommitted owner edit in core/scamwatch/verdicts.ts + this work-log edit
+**Cycle**: Started 2026-11-29 23:36; Finished -; Plan rounds - (Medium: self-checklist); Change rounds 2; Owner steps -/1
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (eeb0ef7)
-**Deployed**: Yes (eeb0ef7 — `deploy status`: repo = deployed, in sync)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
+## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
+
+**Objective & Rationale**: Finnish scam pages cloak content — they show the scam only to Finnish mobile visitors and a blank/403 page to foreign datacenter IPs. The scan pipeline's only page view is the paid Devin cloud browser (foreign IP, desktop UA) and the free precheck is DNS-only, so a cloaked scam can be reported `legitimate` and silently dropped. Owner approved a plan for a local Finnish-IP probe plus wider threat signals (scareware, software pushes, generic phishing) on 2026-11-29.
+
+**Implementation Plan Summary**:
+- Plan `.agents/plans/scan-cloak-probe.md` — approved by owner 2026-11-29.
+- New `core/scamwatch/probe.ts`: before each paid scan, mini fetches the homepage twice (Finnish iPhone UA + desktop UA) over `node:https` with per-hop public-IP validation and a pinned `lookup` (`agent: false`, no keep-alive); evidence + ~2000-char excerpt go into the Devin prompt, the scan artifact JSON and `probe:` lines in the review file.
+- `pushes_software` added to the Devin structured output + prompt (scareware/fake warnings, install/download pushes, generic phishing); verdict rule stays conservative — it can only turn `legitimate` into `review`, never auto-block.
+- Shared `core/runtime/http.ts` (`readBodyCapped` + `stripHtmlTags`) replaces the private copies in `lists/fetch.ts` and `scamwatch/discovery.ts`.
+
+**Walkthrough Summary**:
+- Verified the gap in code: `scanPrecheck` (`core/scamwatch/intake.ts`) is whitelist/blocklist/official/NXDOMAIN only — no HTTP; `scanDomainAttempt` (`core/scamwatch/scanner.ts`) sends the domain to a Devin cloud session; `evaluateScanOutput` (`core/scamwatch/verdicts.ts`) rejects `legitimate` outcomes with no review.
+- Options presented: prompt-only fix, local probe on mini (chosen — mini is a Finnish home server, no paid proxy needed), paid Finnish proxy (rejected as unnecessary).
+- Plan review ran 4 rounds (full-review): 8 + 6 + 1 findings fixed, final round clean. Key fixes: SSRF guard (public-IP check + pinned connect per hop), keep-alive bypass (`agent: false`), IANA-derived IP table, `scanText` sanitization of probe strings, non-2xx kept as evidence, all test fixtures/fakes listed, deterministic manual verification.
+- Reports: `.agents/reports/plan-review-scan-cloak-probe{,-r2,-r3}.md` + delta files.
+
+**Evidence**:
+- Verified: plan approved — owner "approved. save progress, do not continue yet." this session.
+- Verified: plan review round 4 clean — `Plan review #4: no findings`; reports in `.agents/reports/`.
+- Verified: `check-plan.sh` prints `plan ok` on the current plan file — command output this session.
+- Unverified: implementation not started; `isPublicIp` IANA table, probe behavior and the new verdict rule are plan text only.
+
+**Execution Rules**:
+- Follow the plan file; owner docs (manual) in Finnish per conventions.md; change review before HANDOFF.
+
+**Current Status / TODOs**:
+- [x] plan written, reviewed (4 rounds), approved by owner
+- [ ] implement plan steps 1–9 (probe.ts, http.ts, scanner/verdicts/context changes, tests, docs, roadmap line)
+- [ ] `npm run check` green
+- [ ] change review
+- [ ] owner manual verification after push (deploy → file-check accept → check → scan-domain → scan-reports)
+
+**Blockers**: None — note: owner has an uncommitted edit in `core/scamwatch/verdicts.ts` (adds `apple`/`microsoft` to `SCAM_BRANDS`); implementation builds on it, do not revert.
+
+**Files Modified**: none (plan + review reports live in git-ignored `.agents/`)
+**Plan**: .agents/plans/scan-cloak-probe.md
+**Git Context**: f1d32b4 finalize api system check route (HEAD, pushed); uncommitted owner edit in core/scamwatch/verdicts.ts
+**Cycle**: Started -; Finished -; Plan rounds 4; Change rounds -; Owner steps -/-
+
+**Verification Status**: Not Verified
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-11-28 21:10] [nxd] [main] scam entries with expiry (roadmap 6d task 1 of 2)
 

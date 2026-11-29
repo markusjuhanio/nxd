@@ -93,6 +93,84 @@ export const SCAM_BRANDS: readonly ScanBrand[] = [
     label: 'Oma Kanta',
     officialDomains: ['omakanta.kanta.fi'],
   },
+  // international
+  {
+    key: 'aliexpress',
+    label: 'AliExpress',
+    officialDomains: ['aliexpress.com'],
+  },
+  {
+    key: 'amazon',
+    label: 'Amazon',
+    officialDomains: ['amazon.com', 'amazon.de', 'amazon.co.uk'],
+  },
+  { key: 'apple', label: 'Apple', officialDomains: ['apple.com'] },
+  { key: 'binance', label: 'Binance', officialDomains: ['binance.com'] },
+  {
+    key: 'coinbase',
+    label: 'Coinbase',
+    officialDomains: ['coinbase.com'],
+  },
+  { key: 'dhl', label: 'DHL', officialDomains: ['dhl.com', 'dhl.de'] },
+  { key: 'dropbox', label: 'Dropbox', officialDomains: ['dropbox.com'] },
+  {
+    key: 'ebay',
+    label: 'eBay',
+    officialDomains: ['ebay.com', 'ebay.co.uk', 'ebay.de'],
+  },
+  {
+    key: 'facebook',
+    label: 'Facebook',
+    officialDomains: ['facebook.com'],
+  },
+  { key: 'fedex', label: 'FedEx', officialDomains: ['fedex.com'] },
+  { key: 'finnair', label: 'Finnair', officialDomains: ['finnair.com'] },
+  {
+    key: 'google',
+    label: 'Google',
+    officialDomains: ['google.com', 'google.fi'],
+  },
+  {
+    key: 'instagram',
+    label: 'Instagram',
+    officialDomains: ['instagram.com'],
+  },
+  { key: 'kraken', label: 'Kraken', officialDomains: ['kraken.com'] },
+  { key: 'ledger', label: 'Ledger', officialDomains: ['ledger.com'] },
+  {
+    key: 'linkedin',
+    label: 'LinkedIn',
+    officialDomains: ['linkedin.com'],
+  },
+  { key: 'mcafee', label: 'McAfee', officialDomains: ['mcafee.com'] },
+  {
+    key: 'microsoft',
+    label: 'Microsoft',
+    officialDomains: ['microsoft.com'],
+  },
+  { key: 'netflix', label: 'Netflix', officialDomains: ['netflix.com'] },
+  { key: 'norton', label: 'Norton', officialDomains: ['norton.com'] },
+  { key: 'paypal', label: 'PayPal', officialDomains: ['paypal.com'] },
+  {
+    key: 'postnord',
+    label: 'PostNord',
+    officialDomains: ['postnord.fi', 'postnord.com'],
+  },
+  { key: 'samsung', label: 'Samsung', officialDomains: ['samsung.com'] },
+  { key: 'spotify', label: 'Spotify', officialDomains: ['spotify.com'] },
+  {
+    key: 'steam',
+    label: 'Steam',
+    officialDomains: ['steampowered.com', 'steamcommunity.com'],
+  },
+  { key: 'temu', label: 'Temu', officialDomains: ['temu.com'] },
+  { key: 'trezor', label: 'Trezor', officialDomains: ['trezor.io'] },
+  { key: 'ups', label: 'UPS', officialDomains: ['ups.com'] },
+  {
+    key: 'whatsapp',
+    label: 'WhatsApp',
+    officialDomains: ['whatsapp.com'],
+  },
 ];
 
 // True when the host is one of the seed brands' official domains (or a

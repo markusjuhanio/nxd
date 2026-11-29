@@ -1,7 +1,7 @@
 // core/scamwatch/discovery.ts — background candidate discovery
 // (roadmap 6b): hourly cron fetches crt.sh certificate transparency and
-// the Traficom/NCSC-FI RSS feed, keeps only hosts containing a Finnish
-// brand keyword, and submits them to the private scan queue in the
+// the Traficom/NCSC-FI RSS feed, keeps only hosts containing a brand
+// keyword, and submits them to the private scan queue in the
 // background lane. Traficom articles about scams that name no known
 // brand are flagged for the owner — never queued, never scanned.
 // All fetches are https-only, hop-checked and byte-capped; feed content
