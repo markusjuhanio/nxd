@@ -1,4 +1,4 @@
-## [2026-11-29 23:36] [nxd] [main] international scam brands (plan approved, not started)
+## [2026-11-29 23:36] [nxd] [main] international scam brands
 
 **Objective & Rationale**: the scam scanner's brand table held Finnish brands only, so a real Apple support scam scanned 2026-11-29 came out `review` — "copied brand is not in the seed table" — and no block was proposed. Owner approved adding all international brands from the agreed list on 2026-11-29.
 
@@ -34,19 +34,19 @@
 - [x] implement plan steps 1–5 (verdicts.ts brands, scanner.ts wording, test count, KI wording)
 - [x] `npm run check` green
 - [x] change review (2 rounds, round 2 clean)
-- [ ] owner manual verification after push (`scan-domain apple.com` → `answer · host is official`, no scan spent)
+- [x] owner manual verification after push (`scan-domain apple.com` → `answer · host is official`, no scan spent) — owner output this session, deployed 035b78b
 
 **Blockers**: None
 
 **Files Modified**: `core/scamwatch/verdicts.ts` (incl. owner's pre-existing apple/microsoft lines), `core/scamwatch/scanner.ts`, `core/scamwatch/discovery.ts` (comment), `tests/core/scamwatch/discovery.test.ts`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/04-operations-and-deploy.md`, `docs/ki/server/05-monitoring-and-cli.md`, `docs/manual/02-reference.md`
 **Plan**: .agents/plans/scam-brands-international.md
-**Git Context**: f1d32b4 finalize api system check route (HEAD, pushed); uncommitted owner edit in core/scamwatch/verdicts.ts + this work-log edit
-**Cycle**: Started 2026-11-29 23:36; Finished -; Plan rounds - (Medium: self-checklist); Change rounds 2; Owner steps -/1
+**Git Context**: 035b78b add international brands to scam scanner (HEAD, pushed); f1d32b4 finalize api system check route
+**Cycle**: Started 2026-11-29 23:36; Finished 2026-11-29; Plan rounds - (Medium: self-checklist); Change rounds 2; Owner steps 1/1
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (035b78b)
+**Deployed**: Yes (035b78b — owner `deploy` output: `deployed 035b78b`)
+**Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
 
