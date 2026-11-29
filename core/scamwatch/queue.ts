@@ -11,10 +11,15 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { ScanAttemptSuccess } from './scanner.ts';
 import type { ScanEvaluation, ScanOutput } from './verdicts.ts';
 
+import {
+  scanEntryPublish,
+  scanEntryRevalidationClose,
+} from '../lists/entries.ts';
 import { canonicalScanHost } from '../lists/host.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { errText, NxdError } from '../runtime/errors.ts';
 import { readIfExists, withFileLock } from '../runtime/fsx.ts';
+import { listActiveScanEntryRows, readStore } from '../store/db.ts';
 import { scanBudgetHost, scanPrecheck, type ScanPrecheck } from './intake.ts';
 import { scanDomainAttempt } from './scanner.ts';
 
@@ -26,6 +31,7 @@ const MAX_QUEUED_ROWS = 100;
 const MAX_SCAN_ACU = 3;
 const MONTH_MS = 30 * DAY_MS;
 const QUEUED_EXPIRY_MS = 7 * DAY_MS;
+const REVALIDATE_AHEAD_MS = DAY_MS;
 const STALE_SCANNING_MS = 20 * 60 * 1000;
 // background discovery (roadmap 6b): a host stays "seen" for 30 days so
 // cumulative feeds do not resubmit it; RSS items re-check after 7 days;
@@ -47,6 +53,7 @@ export interface ScanQueueRow {
   lane: ScanLane;
   outcome: '' | ScanOutput['outcome'];
   reportCount: number;
+  revalidateMs: number;
   reviewedMs: number;
   scanFinishedMs: number;
   scanStartedMs: number;
@@ -139,6 +146,7 @@ CREATE TABLE IF NOT EXISTS scan_queue (
   error TEXT NOT NULL,
   source TEXT NOT NULL DEFAULT '',
   reviewed_ms INTEGER NOT NULL DEFAULT 0,
+  revalidate_ms INTEGER NOT NULL DEFAULT 0,
   created_ms INTEGER NOT NULL,
   updated_ms INTEGER NOT NULL
 );
@@ -177,7 +185,7 @@ CREATE INDEX IF NOT EXISTS scan_attempts_budget_started
 const SCAN_ROW_FIELDS =
   'host, budget_host, lane, state, outcome, verdict, report_count, ' +
   'scan_started_ms, scan_finished_ms, cache_until_ms, session_id, acus, ' +
-  'cost, error, source, reviewed_ms, created_ms, updated_ms';
+  'cost, error, source, reviewed_ms, revalidate_ms, created_ms, updated_ms';
 
 const scanErr = (message: string): never => {
   throw new NxdError('failed', `scan queue invalid: ${message}`);
@@ -246,6 +254,7 @@ const rowOf = (value: unknown): ScanQueueRow => {
       'unclear',
     ]),
     reportCount: num(r.report_count, 'report_count'),
+    revalidateMs: num(r.revalidate_ms, 'revalidate_ms'),
     reviewedMs: num(r.reviewed_ms, 'reviewed_ms'),
     scanFinishedMs: num(r.scan_finished_ms, 'scan_finished_ms'),
     scanStartedMs: num(r.scan_started_ms, 'scan_started_ms'),
@@ -288,6 +297,11 @@ const openScanQueue = (ctx: ServerContext): DatabaseSync => {
   if (!columns.has('reviewed_ms')) {
     db.exec(
       'ALTER TABLE scan_queue ADD COLUMN reviewed_ms INTEGER NOT NULL DEFAULT 0',
+    );
+  }
+  if (!columns.has('revalidate_ms')) {
+    db.exec(
+      'ALTER TABLE scan_queue ADD COLUMN revalidate_ms INTEGER NOT NULL DEFAULT 0',
     );
   }
   for (const suffix of ['', '-shm', '-wal']) {
@@ -592,8 +606,8 @@ export const discoveryPrune = (ctx: ServerContext): void => {
 };
 
 // Owner review action behind `scan-queue review <host>`: stamps
-// reviewed_ms on a done candidate row so the check warning clears.
-// Returns false when no unreviewed candidate row matched.
+// reviewed_ms on a done candidate/review row so the check warning
+// clears. Returns false when no unreviewed row matched.
 export const markScanReviewed = (ctx: ServerContext, host: string): boolean => {
   const db = openScanQueue(ctx);
   try {
@@ -601,7 +615,8 @@ export const markScanReviewed = (ctx: ServerContext, host: string): boolean => {
     const result = db
       .prepare(
         'UPDATE scan_queue SET reviewed_ms = ?, updated_ms = ? WHERE host = ? ' +
-          "AND state = 'done' AND verdict = 'candidate' AND reviewed_ms = 0",
+          "AND state = 'done' AND verdict IN ('candidate', 'review') " +
+          'AND reviewed_ms = 0',
       )
       .run(nowMs, nowMs, host);
     return Number(result.changes) > 0;
@@ -688,8 +703,8 @@ const submitCore = async (
         'UPDATE scan_queue SET budget_host = ?, lane = ?, state = ?, outcome = ?, ' +
           'verdict = ?, report_count = report_count + 1, scan_started_ms = 0, ' +
           'scan_finished_ms = 0, cache_until_ms = 0, session_id = ?, acus = NULL, ' +
-          'cost = NULL, error = ?, source = ?, reviewed_ms = 0, created_ms = ?, ' +
-          'updated_ms = ? WHERE host = ?',
+          'cost = NULL, error = ?, source = ?, reviewed_ms = 0, revalidate_ms = 0, ' +
+          'created_ms = ?, updated_ms = ? WHERE host = ?',
       ).run(
         budgetHost,
         lane,
@@ -774,6 +789,84 @@ export const submitBackgroundScan = async (
     }
   }
   return result;
+};
+
+// Roadmap 6d-2 revalidation: a scan-published entry inside its last
+// REVALIDATE_AHEAD_MS gets one background rescan per expiry. The row's
+// revalidate_ms stores the expires_ms it serves, so a failed attempt is
+// not retried until the entry extends. Manual entries keep their
+// owner-set expiry and are never requeued. The bypass of
+// submitCore's cache/seen/backoff rules is the point: the host is
+// probably still blocked, and a fresh scan is what revalidation is.
+export const requestScanRevalidation = (
+  ctx: ServerContext,
+  host: string,
+  expiresMs: number,
+): boolean => {
+  const nowMs = ctx.nowMs ?? Date.now();
+  const db = openScanQueue(ctx);
+  try {
+    const existing = getRow(db, host);
+    if (existing !== undefined) {
+      if (
+        existing.state === 'queued' ||
+        existing.state === 'scanning' ||
+        existing.revalidateMs === expiresMs
+      ) {
+        return false;
+      }
+    }
+    // Same caps as submitCore: a full queue retries next minute via
+    // queueScanRevalidations, so a false here is not an error.
+    if (
+      queuedCount(db) >= MAX_QUEUED_ROWS ||
+      queuedCount(db, 'background') >= MAX_BACKGROUND_QUEUED
+    ) {
+      return false;
+    }
+    if (existing !== undefined) {
+      // created_ms refreshes: the queued-row purge measures it, and
+      // first-seen already lives in scan_entries.first_seen_ms
+      db.prepare(
+        "UPDATE scan_queue SET budget_host = ?, lane = 'background', state = 'queued', " +
+          "outcome = '', verdict = '', scan_started_ms = 0, scan_finished_ms = 0, " +
+          'cache_until_ms = 0, session_id = ?, acus = NULL, cost = NULL, error = ?, ' +
+          'revalidate_ms = ?, reviewed_ms = 0, created_ms = ?, updated_ms = ? WHERE host = ?',
+      ).run(scanBudgetHost(host), '', '', expiresMs, nowMs, nowMs, host);
+      return true;
+    }
+    db.prepare(
+      'INSERT INTO scan_queue (' +
+        'host, budget_host, lane, state, outcome, verdict, report_count, ' +
+        'scan_started_ms, scan_finished_ms, cache_until_ms, session_id, acus, ' +
+        'cost, error, source, reviewed_ms, revalidate_ms, created_ms, updated_ms' +
+        ") VALUES (?, ?, 'background', 'queued', '', '', 1, 0, 0, 0, '', NULL, NULL, '', '', 0, ?, ?, ?)",
+    ).run(host, scanBudgetHost(host), expiresMs, nowMs, nowMs);
+    return true;
+  } finally {
+    db.close();
+  }
+};
+
+// The every-minute revalidation pass (scan-worker runs it between the
+// entry sweep and the scan): scan-published entries inside their last
+// REVALIDATE_AHEAD_MS get one background rescan per expiry.
+export const queueScanRevalidations = (ctx: ServerContext): number => {
+  const nowMs = ctx.nowMs ?? Date.now();
+  const due =
+    readStore(ctx.dataDb, (db) =>
+      listActiveScanEntryRows(db, nowMs).filter(
+        (row) =>
+          row.source === 'scan' && row.expiresMs <= nowMs + REVALIDATE_AHEAD_MS,
+      ),
+    ) ?? [];
+  let queued = 0;
+  for (const row of due) {
+    if (requestScanRevalidation(ctx, row.host, row.expiresMs)) {
+      queued++;
+    }
+  }
+  return queued;
 };
 
 const shortError = (ctx: ServerContext, err: unknown): string => {
@@ -889,7 +982,26 @@ export const processScanQueue = async (
           let budgetRow: ScanQueueRow | undefined;
           let precheckHit: { host: string; precheck: ScanPrecheck } | undefined;
           for (const row of rows) {
-            const precheck = await scanPrecheck(ctx, row.host);
+            let precheck = await scanPrecheck(ctx, row.host);
+            if (row.revalidateMs > 0) {
+              if (precheck === 'blocked') {
+                // the block is the scan entry being revalidated — scan anyway
+                precheck = 'none';
+              } else if (precheck !== 'none') {
+                // official/whitelisted/nonexistent → the entry has no
+                // reason to block
+                db.prepare('DELETE FROM scan_queue WHERE host = ?').run(
+                  row.host,
+                );
+                try {
+                  await scanEntryRevalidationClose(ctx, row.host);
+                } catch {
+                  // close failure → the entry expires on schedule
+                }
+                precheckHit ??= { host: row.host, precheck };
+                continue;
+              }
+            }
             if (precheck !== 'none') {
               db.prepare('DELETE FROM scan_queue WHERE host = ?').run(row.host);
               precheckHit ??= { host: row.host, precheck };
@@ -935,6 +1047,32 @@ export const processScanQueue = async (
                   };
                 }
                 const done = markDone(db, row.host, finishMs, attempt);
+                // 6d-2: a candidate verdict publishes itself; a
+                // revalidation reject closes the entry early. Either
+                // failure leaves the queue row done — the scan-review
+                // warn covers a missed publish, an unclosed entry just
+                // expires on schedule.
+                if (attempt.evaluation.verdict === 'candidate') {
+                  try {
+                    await scanEntryPublish(ctx, {
+                      brandKey: attempt.evaluation.brandKey ?? '',
+                      firstSeenMs: row.createdMs,
+                      host: row.host,
+                      sessionId: attempt.sessionId,
+                    });
+                  } catch {
+                    // publish failure → the row stays an unreviewed candidate
+                  }
+                } else if (
+                  done.revalidateMs > 0 &&
+                  attempt.evaluation.verdict === 'rejected'
+                ) {
+                  try {
+                    await scanEntryRevalidationClose(ctx, row.host);
+                  } catch {
+                    // close failure → the entry expires on schedule
+                  }
+                }
                 return {
                   host: row.host,
                   kind: 'scanned',
@@ -1012,13 +1150,13 @@ export const scanQueueStatus = (ctx: ServerContext): ScanQueueStatus => {
     const countRow = db
       .prepare(
         "SELECT COUNT(*) AS count FROM scan_queue WHERE state = 'done' " +
-          "AND verdict = 'candidate' AND reviewed_ms = 0",
+          "AND verdict IN ('candidate', 'review') AND reviewed_ms = 0",
       )
       .get() as Record<string, unknown>;
     const reviewCandidates = db
       .prepare(
         `SELECT ${SCAN_ROW_FIELDS} FROM scan_queue WHERE state = 'done' ` +
-          "AND verdict = 'candidate' AND reviewed_ms = 0 " +
+          "AND verdict IN ('candidate', 'review') AND reviewed_ms = 0 " +
           'ORDER BY scan_finished_ms DESC LIMIT 50',
       )
       .all()

@@ -16,6 +16,7 @@ import { test } from 'node:test';
 import type { UpdateFetch } from '../../../core/system/updates.ts';
 
 import { main } from '../../../commands/checks/check-all.ts';
+import { localYmd } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   scanQueueDbPath,
@@ -25,10 +26,12 @@ import {
   openStore,
   replaceListRows,
   setListStatus,
+  upsertScanEntryRow,
 } from '../../../core/store/db.ts';
 import {
   bin,
   blkEntry,
+  dropStore,
   FIXTURE_NOW,
   fixtureCtx,
   makeIo,
@@ -499,5 +502,51 @@ void test('check-all Discovery row: unknown / - / per-source ages', async () => 
   assert.match(
     stdoutText(found.out),
     /^ +Discovery +· ct 60m ago · traficom 2h ago$/m,
+  );
+});
+
+// roadmap 6d-2 — the DOMAIN SCAN section's `Entries` row: `none` with no
+// active scan entries, otherwise the count and the soonest expiry date
+void test('check-all Entries row: none / N active with next expiry', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: digHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.runner = runner;
+  ctx.updateFetch = okFetch;
+  const none = makeIo();
+  await runMain(main, ctx, [], none.io);
+  assert.match(stdoutText(none.out), /^ +Entries +· none$/m);
+  // a missing store renders unknown — the row never breaks the report
+  dropStore(ctx);
+  const unknown = makeIo();
+  await runMain(main, ctx, [], unknown.io);
+  assert.match(stdoutText(unknown.out), /^ +Entries +· unknown$/m);
+  const db = openStore(ctx.dataDb);
+  try {
+    upsertScanEntryRow(db, {
+      brandKey: 'posti',
+      expiresMs: NOW + 2 * 24 * 3600 * 1000,
+      firstSeenMs: NOW,
+      host: 'scan-scam.example.com',
+      sessionId: '',
+      source: 'scan',
+      state: 'active',
+      validatedMs: NOW,
+    });
+  } finally {
+    db.close();
+  }
+  const found = makeIo();
+  await runMain(main, ctx, [], found.io);
+  assert.match(
+    stdoutText(found.out),
+    new RegExp(
+      `^ +Entries +· 1 active · next expiry ${localYmd(NOW + 2 * 24 * 3600 * 1000)}$`,
+      'm',
+    ),
   );
 });

@@ -10,7 +10,9 @@ import { test } from 'node:test';
 import {
   scanEntryAdd,
   scanEntryList,
+  scanEntryPublish,
   scanEntryRemove,
+  scanEntryRevalidationClose,
   sweepScanEntries,
 } from '../../../core/lists/entries.ts';
 import {
@@ -162,4 +164,169 @@ void test('sweepScanEntries expires due rows and republishes; no-op otherwise', 
   const before = auditLines(ctx).length;
   assert.deepEqual(await sweepScanEntries(ctx), { expired: 0 });
   assert.equal(auditLines(ctx).length, before);
+});
+
+// roadmap 6d-2 — scanEntryPublish: the pipeline's auto-publish shares
+// scanEntryAdd's guards but writes source 'scan' with the 7-day default
+// expiry, and never resurrects a 'closed' row
+void test('scanEntryPublish writes a source scan row with the default expiry', async () => {
+  const { ctx } = fixtureCtx();
+  const result = await scanEntryPublish(ctx, {
+    brandKey: 'posti',
+    firstSeenMs: NOW - 3600 * 1000,
+    host: 'Posti-Scam.Example.COM.',
+    sessionId: 'devin-session1',
+  });
+  assert.equal(result.published, true);
+  // canonicalized host, source 'scan', the session id and the scan-time
+  // first_seen survive; expiry is the 7-day default, owner-overridable
+  assert.equal(result.row.host, 'posti-scam.example.com');
+  assert.equal(result.row.source, 'scan');
+  assert.equal(result.row.state, 'active');
+  assert.equal(result.row.brandKey, 'posti');
+  assert.equal(result.row.sessionId, 'devin-session1');
+  assert.equal(result.row.firstSeenMs, NOW - 3600 * 1000);
+  assert.equal(result.row.expiresMs, NOW + 7 * 24 * 3600 * 1000);
+  assert.equal(result.row.validatedMs, NOW);
+  assert.match(
+    auditLines(ctx).at(-1) ?? '',
+    / scan-entries publish posti-scam\.example\.com$/,
+  );
+  assert.ok(existsSync(join(ctx.bundleDir, 'current', 'blocklist.cdb')));
+});
+
+void test('scanEntryPublish never resurrects a closed row', async () => {
+  const { ctx } = fixtureCtx();
+  seedBlock(ctx, { host: 'gone.example.com', state: 'closed' });
+  const result = await scanEntryPublish(ctx, {
+    brandKey: 'posti',
+    firstSeenMs: NOW,
+    host: 'gone.example.com',
+    sessionId: 'devin-session1',
+  });
+  assert.equal(result.published, false);
+  assert.equal(result.row.state, 'closed');
+  // no write, no audit line, no publish
+  assert.deepEqual(auditLines(ctx), []);
+  assert.equal(existsSync(join(ctx.bundleDir, 'current')), false);
+  // an expired or active row is no veto — the publish re-arms it
+  seedBlock(ctx, { host: 'expired.example.com', state: 'expired' });
+  const rearmed = await scanEntryPublish(ctx, {
+    brandKey: 'posti',
+    firstSeenMs: NOW,
+    host: 'expired.example.com',
+    sessionId: 'devin-session1',
+  });
+  assert.equal(rearmed.published, true);
+  assert.equal(rearmed.row.state, 'active');
+});
+
+void test('scanEntryPublish never overwrites an active manual row', async () => {
+  const { ctx } = fixtureCtx();
+  // the owner added this host by hand with a 30-day expiry; an in-flight
+  // scan finishing with a candidate verdict must not shrink it to 7 days
+  // or re-tag it as scan-sourced
+  seedBlock(ctx, {
+    expiresMs: NOW + 30 * 24 * 3600 * 1000,
+    host: 'manual.example.com',
+    source: 'manual',
+  });
+  const result = await scanEntryPublish(ctx, {
+    brandKey: 'posti',
+    firstSeenMs: NOW,
+    host: 'manual.example.com',
+    sessionId: 'devin-session1',
+  });
+  assert.equal(result.published, false);
+  assert.equal(result.row.source, 'manual');
+  assert.equal(result.row.expiresMs, NOW + 30 * 24 * 3600 * 1000);
+  // no write, no audit line, no publish
+  assert.deepEqual(auditLines(ctx), []);
+  assert.equal(existsSync(join(ctx.bundleDir, 'current')), false);
+});
+
+void test('scanEntryPublish shares the scanEntryAdd guards', async () => {
+  const { ctx } = fixtureCtx();
+  const input = {
+    brandKey: 'posti',
+    firstSeenMs: NOW,
+    host: 'nordea.fi',
+    sessionId: 'devin-session1',
+  };
+  await assert.rejects(scanEntryPublish(ctx, input), {
+    kind: 'invalid',
+    message: 'official brand domain',
+  });
+  mkdirSync(ctx.listsSrcDir, { recursive: true });
+  writeFileSync(
+    join(ctx.listsSrcDir, 'nxd-whitelist.txt'),
+    '||white.example.com^\n',
+  );
+  await assert.rejects(
+    scanEntryPublish(ctx, { ...input, host: 'sub.white.example.com' }),
+    { kind: 'invalid', message: 'whitelisted domain' },
+  );
+  await assert.rejects(
+    scanEntryPublish(ctx, {
+      ...input,
+      brandKey: 'bogus',
+      host: 'ok.example.com',
+    }),
+    { kind: 'invalid', message: 'unknown brand key: bogus' },
+  );
+  assert.deepEqual(scanEntryList(ctx), []);
+  assert.deepEqual(auditLines(ctx), []);
+});
+
+// roadmap 6d-2 — scanEntryRevalidationClose: a rejected rescan closes the
+// active entry early; a missing, closed or expired row is a no-op
+void test('scanEntryRevalidationClose closes an active row and republishes', async () => {
+  const { ctx } = fixtureCtx();
+  seedBlock(ctx, { host: 'scan.example.com', source: 'scan' });
+  await scanEntryRevalidationClose(ctx, 'SCAN.example.com');
+  assert.equal(scanEntryList(ctx)[0]?.state, 'closed');
+  assert.match(
+    auditLines(ctx).at(-1) ?? '',
+    / scan-entries close scan\.example\.com$/,
+  );
+  assert.ok(existsSync(join(ctx.bundleDir, 'current', 'blocklist.cdb')));
+});
+
+void test('scanEntryRevalidationClose never closes a manual row', async () => {
+  const { ctx } = fixtureCtx();
+  // an owner re-add after the scan row was removed converts the host to
+  // manual; a stale revalidation verdict must leave it alone
+  seedBlock(ctx, {
+    expiresMs: NOW + 30 * 24 * 3600 * 1000,
+    host: 'manual.example.com',
+    source: 'manual',
+  });
+  await scanEntryRevalidationClose(ctx, 'manual.example.com');
+  const rows = scanEntryList(ctx);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]?.state, 'active');
+  assert.equal(rows[0]?.source, 'manual');
+  assert.deepEqual(auditLines(ctx), []);
+  assert.equal(existsSync(join(ctx.bundleDir, 'current')), false);
+});
+
+void test('scanEntryRevalidationClose is a no-op for missing, closed or expired rows', async () => {
+  const { ctx } = fixtureCtx();
+  seedBlock(ctx, { host: 'closed.example.com', state: 'closed' });
+  seedBlock(ctx, { host: 'expired.example.com', state: 'expired' });
+  await scanEntryRevalidationClose(ctx, 'missing.example.com');
+  await scanEntryRevalidationClose(ctx, 'closed.example.com');
+  await scanEntryRevalidationClose(ctx, 'expired.example.com');
+  const rows = scanEntryList(ctx);
+  assert.equal(
+    rows.find((r) => r.host === 'closed.example.com')?.state,
+    'closed',
+  );
+  assert.equal(
+    rows.find((r) => r.host === 'expired.example.com')?.state,
+    'expired',
+  );
+  // no write happened: no audit line, no publish
+  assert.deepEqual(auditLines(ctx), []);
+  assert.equal(existsSync(join(ctx.bundleDir, 'current')), false);
 });

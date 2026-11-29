@@ -17,6 +17,7 @@ import {
   openStore,
   replaceListRows,
   setListStatus,
+  upsertScanEntryRow,
 } from '../../../core/store/db.ts';
 import {
   bin,
@@ -106,6 +107,8 @@ void test('getCheck missing store → degraded counts', async () => {
   ctx.runner = runner;
   const d = await getCheck(ctx);
   assert.deepEqual(d.counts, { accounts: 0, profiles: 0, users: 0 });
+  // a missing store reads unknown for the Entries row too
+  assert.equal(d.scanEntries, null);
 });
 
 // roadmap 2b — the lists table alone drives the 'lists' warn since
@@ -426,4 +429,54 @@ void test('getCheck scanDiscovery lists per-source last runs', async () => {
     { lastMs: NOW, source: 'ct' },
     { lastMs: NOW, source: 'traficom' },
   ]);
+});
+
+// roadmap 6d-2 — CheckData.scanEntries: active scan_entries count and the
+// soonest expiry behind the DOMAIN SCAN section's Entries row
+void test('getCheck scanEntries counts active rows and the soonest expiry', async () => {
+  const { ctx } = fixtureCtx();
+  ctx.runner = checkRunner();
+  let d = await getCheck(ctx);
+  assert.deepEqual(d.scanEntries, { active: 0, soonestMs: null });
+  const db = openStore(ctx.dataDb);
+  try {
+    upsertScanEntryRow(db, {
+      brandKey: 'posti',
+      expiresMs: NOW + 3 * 24 * 3600 * 1000,
+      firstSeenMs: NOW,
+      host: 'later.example.com',
+      sessionId: '',
+      source: 'scan',
+      state: 'active',
+      validatedMs: NOW,
+    });
+    upsertScanEntryRow(db, {
+      brandKey: 'posti',
+      expiresMs: NOW + 24 * 3600 * 1000,
+      firstSeenMs: NOW,
+      host: 'sooner.example.com',
+      sessionId: '',
+      source: 'scan',
+      state: 'active',
+      validatedMs: NOW,
+    });
+    // closed and expired rows never count
+    upsertScanEntryRow(db, {
+      brandKey: '',
+      expiresMs: NOW + 3600 * 1000,
+      firstSeenMs: NOW,
+      host: 'closed.example.com',
+      sessionId: '',
+      source: 'manual',
+      state: 'closed',
+      validatedMs: NOW,
+    });
+  } finally {
+    db.close();
+  }
+  d = await getCheck(ctx);
+  assert.deepEqual(d.scanEntries, {
+    active: 2,
+    soonestMs: NOW + 24 * 3600 * 1000,
+  });
 });

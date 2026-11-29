@@ -57,7 +57,10 @@ const scanCtx = (extraEnv = '') => {
   return { ctx, dig, dir };
 };
 
-const fakeScan = (ctx: { devinFetch?: unknown }) => {
+const fakeScan = (
+  ctx: { devinFetch?: unknown },
+  over: Partial<ScanOutput> = {},
+) => {
   let posts = 0;
   ctx.devinFetch = (_url: string, init?: { method?: string }) => {
     const body =
@@ -77,7 +80,7 @@ const fakeScan = (ctx: { devinFetch?: unknown }) => {
             session_id: SESSION,
             status: 'exit',
             status_detail: 'finished',
-            structured_output: scanOutput(),
+            structured_output: scanOutput(over),
             url: `https://app.devin.ai/sessions/${SESSION}`,
           };
     return Promise.resolve({
@@ -166,7 +169,7 @@ void test('scan-domain answers whitelisted without a paid scan', async () => {
   assert.ok(text.startsWith('scan-domain sub.white.example\n'));
   assert.ok(text.includes('  answer       · host is whitelisted\n'));
   assert.equal(text.includes('.json'), false);
-  assert.ok(text.endsWith('nothing was blocked yet\n'));
+  assert.ok(text.endsWith('nothing was blocked\n'));
   assert.equal(count.posts(), 0);
 });
 
@@ -197,11 +200,14 @@ void test('scan-domain prints scan verdict, proposed entry, artifact paths and n
   );
   assert.ok(
     text.includes(
-      'approve with scan-entries add <domain> (expiring) or a ' +
-        '||domain^ line in core/lists/custom/nxd-threat.txt (permanent)\n',
+      'candidate verdicts publish a 7-day scan_entries block ' +
+        'automatically; make it permanent with a ||domain^ line in ' +
+        'core/lists/custom/nxd-threat.txt\n',
     ),
   );
-  assert.ok(text.endsWith('nothing was blocked yet\n'));
+  assert.ok(
+    text.endsWith('candidate verdict published a 7-day scan_entries block\n'),
+  );
   assert.equal(text.includes(TOKEN), false);
   assert.equal(text.includes(ORG), false);
 });
@@ -223,9 +229,12 @@ void test('scan-domain reuses the exact-host cache on a repeated submission', as
   );
   const text = stdoutText(second.out);
   assert.ok(text.startsWith('scan-domain posti-example.com\n'));
-  assert.ok(text.includes('  answer       · reused cached scan result\n'));
-  assert.ok(text.includes('  outcome      · scam\n'));
-  assert.ok(text.includes('  verdict      · candidate\n'));
+  // the candidate verdict auto-published a scan_entries block on the
+  // first scan, so the repeated submission hits the blocked precheck
+  // before the cache — still no second paid scan
+  assert.ok(text.includes('  answer       · host is already blocked\n'));
+  // the closing line agrees: the existing block stays, nothing new blocked
+  assert.ok(text.endsWith('the existing block stays\n'));
   assert.equal(text.includes('token'), false);
   assert.equal(count.posts(), 1);
 });
@@ -267,4 +276,20 @@ void test('scan-domain leaves the row queued when the scan budget is exhausted',
     ),
   );
   assert.equal(count.posts(), 0);
+});
+
+void test('scan-domain prints the review-list line for a review verdict and blocks nothing', async () => {
+  const { ctx } = scanCtx();
+  // medium confidence → verdict 'review': no auto-publish, but the row
+  // joins the scan-queue review list
+  fakeScan(ctx, { confidence: 'medium' });
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['posti-example.com'], io), 0);
+  assert.equal(stderrText(err), '');
+  const text = stdoutText(out);
+  assert.ok(text.includes('  verdict      · review\n'));
+  assert.ok(
+    text.includes('review verdict: joins the scan-queue review list\n'),
+  );
+  assert.ok(text.endsWith('nothing was blocked\n'));
 });

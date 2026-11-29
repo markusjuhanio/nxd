@@ -444,8 +444,9 @@ export const scanDomainAttempt = async (
   ];
   if (evaluation.proposedLines.length > 0) {
     lines.push(
-      'approve these hosts with scan-entries add <domain> (expiring) ' +
-        'or a ||domain^ line in core/lists/custom/nxd-threat.txt (permanent):',
+      'candidate verdict auto-publishes these hosts as 7-day ' +
+        'scan_entries blocks; make one permanent with a ||domain^ ' +
+        'line in core/lists/custom/nxd-threat.txt:',
     );
     lines.push(...evaluation.proposedLines);
   } else {
@@ -453,7 +454,9 @@ export const scanDomainAttempt = async (
   }
   lines.push(
     '',
-    'nothing was blocked by scan-domain',
+    evaluation.verdict === 'candidate'
+      ? 'candidate verdict auto-publishes a 7-day scan_entries block'
+      : 'nothing was blocked by scan-domain',
     '',
     `acus: ${session.acus_consumed === null ? '-' : String(session.acus_consumed)}`,
     `cost: ${session.on_demand_usage === null ? '-' : `$${session.on_demand_usage}`}`,

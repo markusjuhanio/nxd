@@ -272,7 +272,7 @@ export const scanReviewSummary = (
   outcome: ScanOutput['outcome'],
 ): string => {
   if (verdict === 'candidate') {
-    return 'strong scam signs found; review the proposed block line';
+    return 'strong scam signs found; auto-publishes a 7-day scan_entries block';
   }
   if (verdict === 'review') {
     return outcome === 'scam'

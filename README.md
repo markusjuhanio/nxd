@@ -10,7 +10,7 @@ nxd serves DNS to a household today and is designed as the foundation of a comme
 - **Profile-based filtering** — `default`, `ads`, `threat`, `kids` profiles over 8 blocklist categories fed by 12 remote feeds and 3 local lists (HaGeZi, OISD and CTI feeds, plus local Finnish ad/threat/kids lists); `add-user` also creates an unfiltered `none` profile.
 - **Own-domain rules** — allow/deny entries at account, user and profile level, with allow-beats-deny resolution.
 - **Kids profile** — SafeSearch spoofing for Google/Bing/DuckDuckGo/YouTube, adult/gambling/piracy/DoH-bypass lists, iCloud Private Relay blocking.
-- **Zero-day scam scanning** — suspicious hosts go through free local prechecks before a budget-capped Devin cloud-browser scan. crt.sh certificate transparency and Traficom RSS discovery feed a private queue; scan evidence stays root-only, and owner-approved entries become expiring threat blocks managed by `scan-entries`.
+- **Zero-day scam scanning** — suspicious hosts go through free local prechecks before a budget-capped Devin cloud-browser scan. crt.sh certificate transparency and Traficom RSS discovery feed a private queue; candidate verdicts auto-publish expiring threat blocks (re-scanned near expiry) managed by `scan-entries`, and scan evidence stays root-only.
 - **Privacy by design** — no per-query logs anywhere; daily per-profile counters are the only query data. The public stats page shows service totals only.
 - **Full CLI lifecycle** — 48 documented commands for provisioning, secret rotation, usage stats, backups, health checks, scam scanning and live debugging.
 
@@ -60,7 +60,7 @@ Pi-hole was the previous filter engine and has been fully migrated off and unins
 
 - **Production-hardened** — one secret name per profile is the credential for both DoH and DoT (plus a separate download path); Caddy silently aborts unknown web paths and dnsdist refuses unknown DNS credentials; dnsdist runs unprivileged with its outbound network blocked; Caddy egress is limited to TCP 443 (ACME + DNS API) via ufw owner-match rules.
 - **Tested** — 764 automated tests (`node --test`) covering core, commands and server assets; strict TypeScript (erasable syntax only) enforced by `tsc --noEmit`, ESLint `strictTypeChecked` + `perfectionist`, Prettier.
-- **Observability without surveillance** — `check`/`details` health checks (including domain-scan review and discovery status), `usage` per-profile counters, `live` real-time traffic view, `why` explaining any block/allow decision by reading the same CDB files dnsdist enforces, `inspect` dumping a user's live record, `scan-queue`/`scan-reports` scan cost and evidence views, `file-check` drift detection on deployed files.
+- **Observability without surveillance** — `check`/`details` health checks (including domain-scan entries, review and discovery status), `usage` per-profile counters, `live` real-time traffic view, `why` explaining any block/allow decision by reading the same CDB files dnsdist enforces, `inspect` dumping a user's live record, `scan-queue`/`scan-reports` scan cost and evidence views, `file-check` drift detection on deployed files.
 - **Atomic everything** — versioned bundle publishing (stage → verify → rename → flip `current`, keep-3), atomic Lua/file writes, deploy rollback to any commit.
 - **Documented decisions** — every architectural choice has a decision record in `docs/plans/decisions/`; the work order lives in `docs/plans/roadmap.md`.
 

@@ -22,6 +22,7 @@ import { currentBundleVersion } from '../cdb/bundle.ts';
 import { certDays, certEnddate, wildcardCrt } from '../dnsdist/certs.ts';
 import { readRatelimit } from '../dnsdist/ratelimit.ts';
 import { dohDump, todayTotals } from '../dnsdist/stats.ts';
+import { scanEntryList } from '../lists/entries.ts';
 import { awkNum } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
@@ -119,6 +120,7 @@ export interface CheckData {
   reboot: boolean;
   rsyslog: string;
   scanDiscovery: ScanDiscoveryRun[] | null;
+  scanEntries: { active: number; soonestMs: null | number } | null;
   scanReview: { candidates: number } | null;
   servicesDown: string[];
   sinceSec: number;
@@ -531,6 +533,27 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('scan-review');
   }
 
+  // roadmap 6d-2 — the DOMAIN SCAN Entries row: active scan_entries
+  // (manual and scan-published) with the soonest expiry. Null when the
+  // store cannot be read, like the scan queue fields above.
+  let scanEntries: CheckData['scanEntries'] = null;
+  if (existsSync(ctx.dataDb)) {
+    try {
+      const scanEntryRows = scanEntryList(ctx).filter(
+        (row) => row.state === 'active',
+      );
+      scanEntries = {
+        active: scanEntryRows.length,
+        soonestMs:
+          scanEntryRows.length === 0
+            ? null
+            : Math.min(...scanEntryRows.map((row) => row.expiresMs)),
+      };
+    } catch {
+      scanEntries = null;
+    }
+  }
+
   return {
     backup: bk,
     bundle,
@@ -564,6 +587,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     reboot,
     rsyslog,
     scanDiscovery,
+    scanEntries,
     scanReview,
     servicesDown,
     sinceSec: since.sinceSec,

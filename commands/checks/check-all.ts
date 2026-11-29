@@ -15,6 +15,7 @@ import {
   fmtF,
   listsRowText,
   localHm,
+  localYmd,
   padRight,
   pl,
   windowLabel,
@@ -145,6 +146,15 @@ export const main = async (
   row('Admin log', d.rsyslog === 'active' ? 'OK' : `rsyslog ${d.rsyslog}`);
   io.out.write('\n');
   io.out.write(`DOMAIN SCAN\n`);
+  row(
+    'Entries',
+    d.scanEntries === null
+      ? 'unknown'
+      : d.scanEntries.active === 0
+        ? 'none'
+        : `${d.scanEntries.active} active · next expiry ` +
+          localYmd(d.scanEntries.soonestMs ?? d.nowMs),
+  );
   row(
     'Review',
     d.scanReview === null

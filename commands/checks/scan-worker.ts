@@ -6,12 +6,16 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { sweepScanEntries } from '../../core/lists/entries.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
-import { processScanQueue } from '../../core/scamwatch/queue.ts';
+import {
+  processScanQueue,
+  queueScanRevalidations,
+} from '../../core/scamwatch/queue.ts';
 import { runJob } from '../../core/system/jobs.ts';
 
 export const main = async (ctx: ServerContext): Promise<number> => {
   return runJob(ctx, 'scan-worker', async () => {
     await sweepScanEntries(ctx);
+    queueScanRevalidations(ctx);
     await processScanQueue(ctx);
     return 0;
   });

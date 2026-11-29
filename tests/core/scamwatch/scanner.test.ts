@@ -464,15 +464,16 @@ void test('scanDomain creates a lite capped disposable session and writes root-o
       'evidence: fake posti login asks for bank credentials\n\n' +
       'verdict: candidate\n' +
       'reason: strong scam evidence\n\n' +
-      'approve these hosts with scan-entries add <domain> (expiring) ' +
-      'or a ||domain^ line in core/lists/custom/nxd-threat.txt (permanent):\n' +
+      'candidate verdict auto-publishes these hosts as 7-day ' +
+      'scan_entries blocks; make one permanent with a ||domain^ ' +
+      'line in core/lists/custom/nxd-threat.txt:\n' +
       `! ${localYmd(NOW)} scan-domain posti\n` +
       '||posti-example.com^\n\n' +
-      'nothing was blocked by scan-domain\n\n' +
+      'candidate verdict auto-publishes a 7-day scan_entries block\n\n' +
       'acus: 1.5\n' +
       'cost: $0.12\n' +
       `session: ${SESSION_URL}\n\n` +
-      'summary: strong scam signs found; review the proposed block line\n',
+      'summary: strong scam signs found; auto-publishes a 7-day scan_entries block\n',
   );
   assert.equal(statSync(ctx.scanDir).mode & 0o777, 0o700);
   assert.equal(statSync(result.jsonPath).mode & 0o777, 0o600);

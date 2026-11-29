@@ -12,6 +12,11 @@ import { test } from 'node:test';
 import type { DevinFetch } from '../../../core/scamwatch/scanner.ts';
 import type { ScanOutput } from '../../../core/scamwatch/verdicts.ts';
 
+import {
+  scanEntryList,
+  scanEntryPublish,
+  scanEntryRemove,
+} from '../../../core/lists/entries.ts';
 import { canonicalScanHost } from '../../../core/lists/host.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import {
@@ -24,11 +29,18 @@ import {
   discoveryMark,
   markScanReviewed,
   processScanQueue,
+  queueScanRevalidations,
+  requestScanRevalidation,
   scanQueueDbPath,
   scanQueueStatus,
   submitBackgroundScan,
   submitScan,
 } from '../../../core/scamwatch/queue.ts';
+import {
+  openStore,
+  type ScanEntryRow,
+  upsertScanEntryRow,
+} from '../../../core/store/db.ts';
 import {
   bin,
   blkEntry,
@@ -274,6 +286,12 @@ void test('worker records one scan, cache reuse, cost and artifact usage', async
     [['posti-example.com', 1.5, 0.12]],
   );
 
+  // the candidate verdict auto-published a scan_entries block, so a
+  // repeat submission answers blocked before the cache gets a chance
+  const blockedAgain = await submitScan(ctx, 'posti-example.com');
+  assert.equal(blockedAgain.kind, 'blocked');
+  // remove the entry and the exact-host cache answers instead
+  await scanEntryRemove(ctx, 'posti-example.com');
   const again = await submitScan(ctx, 'https://posti-example.com/reused?x=1');
   assert.equal(again.kind, 'cached');
   assert.equal(calls.length, 2);
@@ -634,7 +652,10 @@ void test('a fresh rescan resets reviewed_ms to zero', async () => {
   await processScanQueue(ctx);
   assert.equal(markScanReviewed(ctx, 'posti-example.com'), true);
   assert.equal(queueRow(ctx, 'posti-example.com').reviewed_ms, NOW);
-  // expire the cache so the next submit re-queues the host
+  // the candidate verdict published a scan_entries block; remove it so
+  // the resubmit passes the blocked precheck, and expire the cache so
+  // the next submit re-queues the host
+  await scanEntryRemove(ctx, 'posti-example.com');
   const db = new DatabaseSync(scanQueueDbPath(ctx));
   db.prepare('UPDATE scan_queue SET cache_until_ms = 1 WHERE host = ?').run(
     'posti-example.com',
@@ -668,4 +689,341 @@ void test("kind='flag' discovery rows store and retrieve the detail text", () =>
   // non-flag kinds keep an empty detail
   discoveryMark(ctx, 'host', 'plain.example.com', '', 'ct');
   assert.equal(discoveryGet(ctx, 'host', 'plain.example.com')?.detail, '');
+});
+
+// --- roadmap 6d-2: revalidation, auto-publish, review verdicts ---------
+
+const DAY_MS = 24 * 3600 * 1000;
+
+const seedScanEntry = (
+  ctx: Parameters<typeof scanQueueDbPath>[0],
+  row: Partial<ScanEntryRow> & { host: string },
+): void => {
+  const db = openStore(ctx.dataDb);
+  try {
+    upsertScanEntryRow(db, {
+      brandKey: 'posti',
+      expiresMs: NOW + 7 * DAY_MS,
+      firstSeenMs: NOW,
+      sessionId: '',
+      source: 'scan',
+      state: 'active',
+      validatedMs: NOW,
+      ...row,
+    });
+  } finally {
+    db.close();
+  }
+};
+
+// a finished scan whose output reads legitimate → verdict 'rejected',
+// never a publish
+const legitDevin = (ctx: { devinFetch?: DevinFetch }) => {
+  ctx.devinFetch = (url, init) => {
+    const body =
+      init?.method === 'POST'
+        ? {
+            session_id: SESSION,
+            status: 'running',
+            status_detail: 'working',
+            url: `https://app.devin.ai/sessions/${SESSION}`,
+          }
+        : {
+            acus_consumed: 1.5,
+            on_demand_usage: 0.12,
+            session_id: SESSION,
+            status: 'exit',
+            status_detail: 'finished',
+            structured_output: scanOutput({
+              asks_credentials: false,
+              copied_brand: '',
+              evidence_summary: 'ordinary business page',
+              outcome: 'legitimate',
+              uses_brand_identity: false,
+            }),
+            url: `https://app.devin.ai/sessions/${SESSION}`,
+          };
+    return Promise.resolve(jsonRes(body));
+  };
+};
+
+void test('requestScanRevalidation inserts a background row for a new host', () => {
+  const { ctx } = scanCtx();
+  const expiresMs = NOW + 20 * 3600 * 1000;
+  assert.equal(
+    requestScanRevalidation(ctx, 'reval.example.com', expiresMs),
+    true,
+  );
+  const row = queueRow(ctx, 'reval.example.com');
+  assert.equal(row.state, 'queued');
+  assert.equal(row.lane, 'background');
+  assert.equal(row.revalidate_ms, expiresMs);
+  assert.equal(row.report_count, 1);
+  assert.equal(row.source, '');
+  assert.equal(row.reviewed_ms, 0);
+  assert.equal(row.created_ms, NOW);
+});
+
+void test('requestScanRevalidation requeues a done row and skips active/same-expiry rows', async () => {
+  const { ctx } = scanCtx();
+  successfulDevin(ctx);
+  await submitScan(ctx, 'posti-example.com');
+  await processScanQueue(ctx);
+  assert.equal(queueRow(ctx, 'posti-example.com').state, 'done');
+  // a first revalidation request requeues the done row: fields reset,
+  // revalidate_ms carries the entry expiry it serves
+  const expiresMs = NOW + 20 * 3600 * 1000;
+  assert.equal(
+    requestScanRevalidation(ctx, 'posti-example.com', expiresMs),
+    true,
+  );
+  const row = queueRow(ctx, 'posti-example.com');
+  assert.equal(row.state, 'queued');
+  assert.equal(row.lane, 'background');
+  assert.equal(row.revalidate_ms, expiresMs);
+  assert.equal(row.outcome, '');
+  assert.equal(row.verdict, '');
+  assert.equal(row.cache_until_ms, 0);
+  assert.equal(row.session_id, '');
+  assert.equal(row.reviewed_ms, 0);
+  assert.equal(row.created_ms, NOW);
+  // a queued row is never double-queued
+  assert.equal(
+    requestScanRevalidation(ctx, 'posti-example.com', expiresMs),
+    false,
+  );
+  // a done row already serving this exact expiry is not requeued either —
+  // one rescan per expiry, even after the attempt failed
+  const db = new DatabaseSync(scanQueueDbPath(ctx));
+  db.prepare("UPDATE scan_queue SET state = 'error' WHERE host = ?").run(
+    'posti-example.com',
+  );
+  db.close();
+  assert.equal(
+    requestScanRevalidation(ctx, 'posti-example.com', expiresMs),
+    false,
+  );
+  // … but an extended expiry requeues it
+  assert.equal(
+    requestScanRevalidation(ctx, 'posti-example.com', expiresMs + DAY_MS),
+    true,
+  );
+  // a scanning row is out of reach too
+  const scanning = new DatabaseSync(scanQueueDbPath(ctx));
+  scanning
+    .prepare("UPDATE scan_queue SET state = 'scanning' WHERE host = ?")
+    .run('posti-example.com');
+  scanning.close();
+  assert.equal(
+    requestScanRevalidation(ctx, 'posti-example.com', expiresMs + 2 * DAY_MS),
+    false,
+  );
+});
+
+void test('queueScanRevalidations queues only scan entries inside their last 24h', () => {
+  const { ctx } = scanCtx();
+  // scan-sourced, expiry 20h out → due
+  seedScanEntry(ctx, {
+    expiresMs: NOW + 20 * 3600 * 1000,
+    host: 'due.example.com',
+  });
+  // scan-sourced but 3 days out → not due yet
+  seedScanEntry(ctx, {
+    expiresMs: NOW + 3 * DAY_MS,
+    host: 'later.example.com',
+  });
+  // manual entries keep their owner-set expiry — never revalidated
+  seedScanEntry(ctx, {
+    expiresMs: NOW + 20 * 3600 * 1000,
+    host: 'manual.example.com',
+    source: 'manual',
+  });
+  // an expired row is not active
+  seedScanEntry(ctx, {
+    expiresMs: NOW - 1000,
+    host: 'expired.example.com',
+    state: 'expired',
+  });
+  assert.equal(queueScanRevalidations(ctx), 1);
+  const due = queueRow(ctx, 'due.example.com');
+  assert.equal(due.state, 'queued');
+  assert.equal(due.revalidate_ms, NOW + 20 * 3600 * 1000);
+  assert.equal(queueRow(ctx, 'later.example.com'), undefined);
+  assert.equal(queueRow(ctx, 'manual.example.com'), undefined);
+  assert.equal(queueRow(ctx, 'expired.example.com'), undefined);
+  // a second pass finds the row already queued → nothing new
+  assert.equal(queueScanRevalidations(ctx), 0);
+});
+
+void test('requestScanRevalidation respects the queued-row caps', () => {
+  const { ctx } = scanCtx();
+  scanQueueStatus(ctx);
+  // fill the background lane — a revalidation request then returns
+  // false and queueScanRevalidations retries once rows drain
+  const db = new DatabaseSync(scanQueueDbPath(ctx));
+  const insert = db.prepare(
+    'INSERT INTO scan_queue (host, budget_host, lane, state, outcome, ' +
+      'verdict, report_count, scan_started_ms, scan_finished_ms, ' +
+      'cache_until_ms, session_id, error, created_ms, updated_ms) ' +
+      "VALUES (?, ?, 'background', 'queued', '', '', 1, 0, 0, 0, '', '', ?, ?)",
+  );
+  for (let i = 0; i < 50; i += 1) {
+    insert.run(`fill-${i}.example.com`, `fill-${i}.example.com`, NOW, NOW);
+  }
+  db.close();
+  assert.equal(
+    requestScanRevalidation(ctx, 'reval.example.com', NOW + 20 * 3600 * 1000),
+    false,
+  );
+  assert.equal(queueRow(ctx, 'reval.example.com'), undefined);
+});
+
+void test('a user resubmit clears revalidate_ms with the other scan fields', async () => {
+  const { ctx } = scanCtx();
+  legitDevin(ctx);
+  await submitScan(ctx, 'plain.example.net');
+  await processScanQueue(ctx);
+  assert.equal(queueRow(ctx, 'plain.example.net').verdict, 'rejected');
+  // pretend the row once served a revalidation, and expire the cache so
+  // the resubmit re-queues instead of answering cached
+  const db = new DatabaseSync(scanQueueDbPath(ctx));
+  db.prepare(
+    'UPDATE scan_queue SET revalidate_ms = ?, cache_until_ms = 1 WHERE host = ?',
+  ).run(NOW + DAY_MS, 'plain.example.net');
+  db.close();
+  const again = await submitScan(ctx, 'plain.example.net');
+  assert.equal(again.kind, 'queued');
+  const row = queueRow(ctx, 'plain.example.net');
+  assert.equal(row.revalidate_ms, 0);
+  assert.equal(row.reviewed_ms, 0);
+  assert.equal(row.lane, 'user');
+});
+
+void test('a review verdict joins the review queue like a candidate', async () => {
+  const { ctx } = scanCtx();
+  ctx.devinFetch = (url, init) => {
+    if (init?.method !== 'POST') {
+      return Promise.resolve(
+        jsonRes({
+          acus_consumed: 1.5,
+          on_demand_usage: 0.12,
+          session_id: SESSION,
+          status: 'exit',
+          status_detail: 'finished',
+          // medium confidence → verdict 'review', never a publish
+          structured_output: scanOutput({ confidence: 'medium' }),
+          url: `https://app.devin.ai/sessions/${SESSION}`,
+        }),
+      );
+    }
+    return Promise.resolve(
+      jsonRes({
+        session_id: SESSION,
+        status: 'running',
+        status_detail: 'working',
+        url: `https://app.devin.ai/sessions/${SESSION}`,
+      }),
+    );
+  };
+  await submitScan(ctx, 'posti-example.com');
+  const worker = await processScanQueue(ctx);
+  assert.equal(worker.kind, 'scanned');
+  assert.equal(worker.row.verdict, 'review');
+  // no scan entry published — only candidates auto-publish
+  assert.deepEqual(scanEntryList(ctx), []);
+  // the review row shows in the status review list and counts
+  const status = scanQueueStatus(ctx);
+  assert.deepEqual(
+    status.reviewCandidates.map((r) => r.host),
+    ['posti-example.com'],
+  );
+  assert.equal(status.candidates, 1);
+  assert.equal(markScanReviewed(ctx, 'posti-example.com'), true);
+  assert.equal(scanQueueStatus(ctx).reviewCandidates.length, 0);
+});
+
+void test('a candidate verdict publishes a 7-day scan entry from the worker', async () => {
+  const { ctx } = scanCtx();
+  successfulDevin(ctx);
+  await submitScan(ctx, 'posti-example.com');
+  const worker = await processScanQueue(ctx);
+  assert.equal(worker.kind, 'scanned');
+  assert.equal(worker.row.verdict, 'candidate');
+  const entries = scanEntryList(ctx);
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0]?.host, 'posti-example.com');
+  assert.equal(entries[0]?.source, 'scan');
+  assert.equal(entries[0]?.state, 'active');
+  assert.equal(entries[0]?.brandKey, 'posti');
+  assert.equal(entries[0]?.sessionId, SESSION);
+  assert.equal(entries[0]?.expiresMs, NOW + 7 * DAY_MS);
+});
+
+void test('a revalidation scan bypasses the blocked precheck and a reject closes the entry', async () => {
+  const { ctx } = scanCtx();
+  legitDevin(ctx);
+  // scanEntryPublish republishes blocklist.cdb, so the host is genuinely
+  // blocked — the rescan must still run: the block is the entry being
+  // revalidated
+  const published = await scanEntryPublish(ctx, {
+    brandKey: 'posti',
+    firstSeenMs: NOW,
+    host: 'reval.example.com',
+    sessionId: SESSION,
+  });
+  assert.equal(published.published, true);
+  assert.equal(await scanPrecheck(ctx, 'reval.example.com'), 'blocked');
+  const calls = (() => {
+    let n = 0;
+    const wrap = ctx.devinFetch as DevinFetch;
+    ctx.devinFetch = (url, init) => {
+      n += 1;
+      return wrap(url, init);
+    };
+    return () => n;
+  })();
+  assert.equal(
+    requestScanRevalidation(ctx, 'reval.example.com', NOW + 20 * 3600 * 1000),
+    true,
+  );
+  const worker = await processScanQueue(ctx);
+  assert.equal(worker.kind, 'scanned');
+  assert.equal(worker.host, 'reval.example.com');
+  assert.equal(worker.row.verdict, 'rejected');
+  assert.equal(calls() > 0, true);
+  // the reject closed the entry early instead of waiting for expiry
+  assert.equal(
+    scanEntryList(ctx).find((e) => e.host === 'reval.example.com')?.state,
+    'closed',
+  );
+});
+
+void test('a revalidation row hitting a nonexistent precheck is dropped and closes the entry', async () => {
+  const { ctx } = scanCtx();
+  const calls = successfulDevin(ctx);
+  seedScanEntry(ctx, {
+    expiresMs: NOW + 20 * 3600 * 1000,
+    host: 'gone.example.com',
+  });
+  const nx = makeRunner({
+    [bin.dig]: () => ({
+      stdout: ';; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 1\n',
+    }),
+  });
+  ctx.runner = nx.runner;
+  assert.equal(
+    requestScanRevalidation(ctx, 'gone.example.com', NOW + 20 * 3600 * 1000),
+    true,
+  );
+  const worker = await processScanQueue(ctx);
+  assert.equal(worker.kind, 'precheck');
+  assert.equal(worker.host, 'gone.example.com');
+  assert.equal(worker.precheck, 'nonexistent');
+  // the queue row is gone, the entry closed, and no scan ran
+  assert.equal(queueRow(ctx, 'gone.example.com'), undefined);
+  assert.equal(
+    scanEntryList(ctx).find((e) => e.host === 'gone.example.com')?.state,
+    'closed',
+  );
+  assert.equal(calls.length, 0);
 });

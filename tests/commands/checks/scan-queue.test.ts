@@ -4,13 +4,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/checks/scan-queue.ts';
+import { localYmd } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   discoveryMark,
   processScanQueue,
+  requestScanRevalidation,
   submitBackgroundScan,
   submitScan,
 } from '../../../core/scamwatch/queue.ts';
+import { openStore, upsertScanEntryRow } from '../../../core/store/db.ts';
 import {
   bin,
   makeCtx,
@@ -249,7 +252,7 @@ void test('scan-queue review subcommand: usage, success, refusal, canonicalizati
   assert.equal(stdoutText(unknown.out), '');
   assert.equal(
     stderrText(unknown.err),
-    'not an unreviewed candidate: missing.example\n',
+    'not an unreviewed scan: missing.example\n',
   );
   // success — with the input canonicalized from a full URL
   const ok = makeIo();
@@ -286,7 +289,7 @@ void test('scan-queue review refuses non-candidate and non-done rows', async () 
   assert.equal(stdoutText(queued.out), '');
   assert.equal(
     stderrText(queued.err),
-    'not an unreviewed candidate: queued.example.net\n',
+    'not an unreviewed scan: queued.example.net\n',
   );
   // a done legitimate row (verdict rejected) is not reviewable either
   ctx.devinFetch = (_url: string, init?: { method?: string }) => {
@@ -333,6 +336,67 @@ void test('scan-queue review refuses non-candidate and non-done rows', async () 
   assert.equal(stdoutText(legit.out), '');
   assert.equal(
     stderrText(legit.err),
-    'not an unreviewed candidate: queued.example.net\n',
+    'not an unreviewed scan: queued.example.net\n',
   );
+});
+
+// --- roadmap 6d-2: entries block and the revalidates mark --------------
+
+void test('scan-queue lists active scan entries and the revalidates mark', async () => {
+  const { ctx } = queueCtx();
+  const db = openStore(ctx.dataDb);
+  try {
+    upsertScanEntryRow(db, {
+      brandKey: 'posti',
+      expiresMs: NOW + 5 * 24 * 3600 * 1000,
+      firstSeenMs: NOW,
+      host: 'scan-scam.example.net',
+      sessionId: '',
+      source: 'scan',
+      state: 'active',
+      validatedMs: NOW,
+    });
+    upsertScanEntryRow(db, {
+      brandKey: '',
+      expiresMs: NOW + 5 * 24 * 3600 * 1000,
+      firstSeenMs: NOW,
+      host: 'closed.example.net',
+      sessionId: '',
+      source: 'manual',
+      state: 'closed',
+      validatedMs: NOW,
+    });
+  } finally {
+    db.close();
+  }
+  // a revalidation queue row carries the expiry it serves
+  const expiresMs = NOW + 20 * 3600 * 1000;
+  assert.equal(
+    requestScanRevalidation(ctx, 'scan-scam.example.net', expiresMs),
+    true,
+  );
+  const { io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, [], io), 0);
+  const text = stdoutText(out);
+  assert.ok(text.includes('entries:\n'));
+  assert.ok(
+    text.includes(
+      `  scan-scam.example.net · posti · scan · expires ${localYmd(NOW + 5 * 24 * 3600 * 1000)}\n`,
+    ),
+  );
+  // closed rows never list
+  assert.equal(text.includes('closed.example.net'), false);
+  // the queue row shows the revalidation date after the finish time
+  assert.ok(
+    text.includes(
+      `  scan-scam.example.net · queued · - · - · manual · - · revalidates ${localYmd(expiresMs)}\n`,
+    ),
+  );
+});
+
+void test('scan-queue without active entries prints no entries block', async () => {
+  const { ctx } = queueCtx();
+  const { io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, [], io), 0);
+  assert.equal(stdoutText(out).includes('entries:\n'), false);
 });

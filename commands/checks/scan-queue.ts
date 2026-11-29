@@ -5,8 +5,14 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
+import { scanEntryList } from '../../core/lists/entries.ts';
 import { canonicalScanHost } from '../../core/lists/host.ts';
-import { fmtF, localYmdHms, padRight } from '../../core/pure/format.ts';
+import {
+  fmtF,
+  localYmd,
+  localYmdHms,
+  padRight,
+} from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import {
@@ -25,7 +31,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
       io.out.write(`reviewed ${host}\n`);
       return 0;
     }
-    throw new NxdError('not-found', `not an unreviewed candidate: ${host}`);
+    throw new NxdError('not-found', `not an unreviewed scan: ${host}`);
   }
   if (args.length !== 0) {
     throw new NxdError('usage', USAGE);
@@ -49,6 +55,18 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   row('scanning', String(status.counts.scanning));
   row('done', String(status.counts.done));
   row('errors', String(status.counts.error));
+  const entries = scanEntryList(ctx).filter(
+    (entry) => entry.state === 'active',
+  );
+  if (entries.length > 0) {
+    io.out.write('entries:\n');
+    for (const entry of entries) {
+      io.out.write(
+        `  ${entry.host} · ${entry.brandKey === '' ? '-' : entry.brandKey} · ` +
+          `${entry.source} · expires ${localYmd(entry.expiresMs)}\n`,
+      );
+    }
+  }
   io.out.write('newest rows:\n');
   if (status.rows.length === 0) {
     io.out.write('  -\n');
@@ -59,7 +77,11 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
         `${scan.outcome === '' ? '-' : scan.outcome} · ` +
         `${scan.verdict === '' ? '-' : scan.verdict} · ` +
         `${scan.source === '' ? 'manual' : scan.source} · ` +
-        `${timeOrDash(scan.scanFinishedMs)}\n`,
+        timeOrDash(scan.scanFinishedMs) +
+        (scan.revalidateMs > 0
+          ? ` · revalidates ${localYmd(scan.revalidateMs)}`
+          : '') +
+        `\n`,
     );
     if (scan.state === 'error' && scan.error !== '') {
       io.out.write(`    ${scan.error}\n`);

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // scan-domain.ts — intake one bare host or URL for the private scanner.
 // Only the canonical host is kept. The command uses free prechecks, the
-// exact-host cache and the root-only queue; scan results only write review
-// evidence and never block anything automatically.
+// exact-host cache and the root-only queue; scan results write review
+// evidence, and a candidate verdict publishes an expiring scan_entries
+// block automatically (roadmap 6d-2).
 import { join } from 'node:path';
 
 import type { Io } from '../../core/runtime/cli.ts';
@@ -11,6 +12,7 @@ import type { ScanPrecheck } from '../../core/scamwatch/intake.ts';
 import type { ScanQueueRow } from '../../core/scamwatch/queue.ts';
 import type { ScanAttemptSuccess } from '../../core/scamwatch/scanner.ts';
 
+import { scanEntryList } from '../../core/lists/entries.ts';
 import { localYmdHms, padRight } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
@@ -47,6 +49,8 @@ export const main = async (
       row('answer', 'host is whitelisted');
     }
   };
+  let published = false;
+  let alreadyBlocked = false;
   const scanRows = (result: ScanAttemptSuccess) => {
     row('verdict', result.evaluation.verdict);
     row('reason', result.evaluation.reason);
@@ -58,14 +62,18 @@ export const main = async (
     row('evidence', result.evidenceText || '-');
     row('json', result.jsonPath);
     row('review', result.reviewPath);
+    if (result.evaluation.verdict === 'review') {
+      io.out.write('review verdict: joins the scan-queue review list\n');
+    }
     if (result.evaluation.proposedLines.length > 0) {
       io.out.write('proposed entry:\n');
       for (const line of result.evaluation.proposedLines) {
         io.out.write(`${line}\n`);
       }
       io.out.write(
-        'approve with scan-entries add <domain> (expiring) or a ' +
-          '||domain^ line in core/lists/custom/nxd-threat.txt (permanent)\n',
+        'candidate verdicts publish a 7-day scan_entries block ' +
+          'automatically; make it permanent with a ||domain^ line in ' +
+          'core/lists/custom/nxd-threat.txt\n',
       );
     }
   };
@@ -86,6 +94,7 @@ export const main = async (
     submission.kind === 'nonexistent' ||
     submission.kind === 'whitelisted'
   ) {
+    alreadyBlocked = submission.kind === 'blocked';
     precheck(submission.kind);
   } else if (submission.kind === 'cached') {
     row('answer', 'reused cached scan result');
@@ -109,12 +118,21 @@ export const main = async (
     const worker = await processScanQueue(ctx);
     if (worker.kind === 'scanned' && worker.host === submission.host) {
       scanRows(worker.result);
+      // the publish ran inside the worker; read the entry back so the
+      // closing line tells the truth even when it was skipped or failed
+      published = scanEntryList(ctx).some(
+        (entry) =>
+          entry.host === submission.host &&
+          entry.state === 'active' &&
+          entry.source === 'scan',
+      );
     } else if (
       worker.kind === 'scan-error' &&
       worker.host === submission.host
     ) {
       errorRows(worker.row);
     } else if (worker.kind === 'precheck' && worker.host === submission.host) {
+      alreadyBlocked = worker.precheck === 'blocked';
       precheck(worker.precheck);
     } else {
       row('answer', 'scan is queued');
@@ -131,7 +149,13 @@ export const main = async (
       }
     }
   }
-  io.out.write('nothing was blocked yet\n');
+  io.out.write(
+    published
+      ? 'candidate verdict published a 7-day scan_entries block\n'
+      : alreadyBlocked
+        ? 'the existing block stays\n'
+        : 'nothing was blocked\n',
+  );
   return 0;
 };
 

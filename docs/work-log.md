@@ -1,41 +1,44 @@
-## [2026-11-28 23:40] [nxd] [main] rename block-entries to scan-entries
+## [2026-11-29 01:07] [nxd] [main] scan auto-publish + revalidation (roadmap 6d task 2)
 
-**Objective & Rationale**: owner picked the scan-* command family name over the generic block-entries — `scan-entries` sorts inside the SCAN section and describes where the entries come from; semantics unchanged.
+**Objective & Rationale**: roadmap item 6d task 2 — `candidate` scan verdicts auto-publish into `scan_entries`, expiring entries revalidate by rescan, `check`/`scan-queue` show the state. Owner decisions on record: expiry 7 days, manual `scan-domain` candidates auto-publish too, the publish decision is the fixed `candidate` rule, no public scanner.
 
 **Implementation Plan Summary**:
-- Same rename shape as the morning's scam→block pass: `block_entries`→`scan_entries` (openStore migration now copies rows from BOTH legacy names `scam_entries` and `block_entries`), command → `scan-entries` between scan-domain and scan-queue, module stays `core/lists/entries.ts` with `scanEntry*`/`sweepScanEntries`/`SCAN_ENTRY_*`/`ScanEntry*` names.
+- Plan `.agents/plans/scan-auto-publish.md` — approved by owner 2026-11-29 (plan review: 2 rounds, 7 findings fixed, round 2 clean).
+- Auto-publish on `candidate` inside `processScanQueue` (covers cron + inline `scan-domain`) via new `scanEntryPublish` (source `scan`, 7-day expiry, skips `closed` rows and active `manual` rows, audit `scan-entries publish`); revalidation queues `source='scan'` entries inside their last 24 h via a `revalidate_ms` queue column — `candidate` extends, `rejected`/terminal precheck closes the scan-sourced row, errors expire on schedule; manual entries never revalidate; revalidation requests honor the queue caps.
+- Visibility: `check` DOMAIN SCAN Entries row (`unknown` when the store is unreadable), `scan-queue` entries block + revalidate marks, `review` verdicts join the review queue, verdict-aware `scan-domain` closing line, stale "blocks nothing" texts updated.
 
 **Walkthrough Summary**:
-- Code: db.ts table + helpers renamed, migration rewritten as a loop over both legacy table names; entries.ts/blocklist.ts/scan-worker/command-list/restore/links/whitelist/sources comments + hints renamed; error text `no scan entry:`; audit strings `scan-entries *`.
-- Tests: all renamed via sed + manual fixes (sorted table lists, command-list golden moved to alphabetical spot, migration test now loops both legacy names); `npm run check` green — 778 tests.
-- Docs worker: KI + Finnish manual + README + roadmap renamed to scan_entries/scan-entries with the full scam→block→scan history chain.
+- Implemented in self + 2 worker chunks (tests, KI docs); Finnish owner docs + README by main agent.
+- Change review round 1: 5 findings (3 medium, 2 low) — in-flight scan could overwrite/close a manual entry (fixed: publish skips active `manual` rows, revalidation close is `source='scan'`-only), revalidation bypassed queue caps (fixed: same caps, retry next minute), scan-domain closing line contradicted a blocked precheck (fixed: `the existing block stays`; publish outcome kept as entry read-back — equivalent signal, cdb publish self-heals), `scanEntries` made nullable per plan (`unknown` render), review error text neutralized. Round 2: 1 low (KI docs missed the new skips/`unknown`) — docs updated. Round 3: no findings.
+- `npm run check` green — typecheck + lint + prettier + 799 tests.
 
 **Evidence**:
-- Verified: `npm run check` green — 778 tests — command output this session.
-- Verified: exec bit kept on scan-entries.ts (`git mv`); no stale block_* references outside intentional history/migration literals.
-- Verified: change review round 1 clean — `Change review #1: no findings`.
-- Verified: live deploy + second migration on mini — owner output this session: `deployed 26ded10`, `check` all OK, `sudo scan-entries` listed the migrated `example.com` row (from `block_entries`).
+- Verified: `npm run check` green — 799 tests, 0 failures — command output this session (after all review fixes).
+- Verified: change review round 3 `no findings` — `.agents/reports/verification-findings.md`; review-gate marked.
+- Verified: plan approved — owner "sy" this session.
 
-**Execution Rules**: owner docs in Finnish per conventions.md.
+**Execution Rules**:
+- Follow the plan file; owner docs in Finnish per conventions.md.
 
 **Current Status / TODOs**:
-- [x] rename block_entries/block-entries → scan_entries/scan-entries (code + tests + docs)
-- [x] npm run check (778 tests green)
-- [x] change review + review-gate (round 1: no findings)
-- [x] commit + push (26ded10)
-- [x] owner deploy + `sudo scan-entries` shows the migrated rows — deployed 26ded10, check all OK, example.com + wikipedia.org listed (both closed — removed in testing)
+- [x] implement plan steps 1–10
+- [x] npm run check green
+- [x] change review (3 rounds, clean) + review-gate
+- [ ] commit (awaiting owner approval)
+- [ ] mark roadmap 6d-2 done after commit
+- [ ] owner manual verification after push (deploy → file-check accept → check → scan-queue/scan-entries → scan-domain example.com)
 
 **Blockers**: None
 
-**Files Modified**: core/store/db.ts, core/lists/{entries,blocklist,sources,whitelist}.ts, core/scamwatch/{intake,scanner,verdicts}.ts, commands/checks/{scan-entries.ts (renamed),scan-domain.ts,scan-worker.ts}, core/system/{command-list,restore}.ts, server/links, tests (db/blocklist/entries/scan-entries/scan-domain/scanner/command-list), docs/ki (conventions, 01-shared-core, 02/04/05), docs/manual (01, 02), README.md, docs/plans/roadmap.md
-**Plan**: None (direct owner request)
-**Git Context**: 26ded10 rename block entries to scan entries; 82328b1 finalize block-entries rename; 08238b1 rename scam entries to generic block entries
-**Cycle**: Started 2026-11-28 23:40; Finished 2026-11-28 23:50; Plan rounds -; Change rounds 1; Owner steps 3/3
+**Files Modified**: core/lists/entries.ts, core/scamwatch/{queue,scanner,verdicts}.ts, core/checks/check.ts, core/system/command-list.ts, commands/checks/{check-all,scan-domain,scan-queue,scan-worker}.ts, tests (queue/entries/check/check-all/scan-queue/scan-domain/scanner/command-list), docs/ki (conventions, 01-shared-core, 04, 05), docs/manual (01, 02, 03), README.md, docs/plans/roadmap.md (mark pending commit)
+**Plan**: .agents/plans/scan-auto-publish.md
+**Git Context**: a64d424 finalize scan-entries rename (HEAD; this work uncommitted)
+**Cycle**: Started 2026-11-29 00:20; Finished -; Plan rounds 2; Change rounds 3; Owner steps -/-
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (26ded10)
-**Deployed**: Yes (26ded10)
-**Status**: Done
+**Pushed**: With this commit
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-11-28 21:10] [nxd] [main] scam entries with expiry (roadmap 6d task 1 of 2)
 

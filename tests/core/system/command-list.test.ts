@@ -57,9 +57,9 @@ DEBUG
 
 SCAN
   scan-discover [ct|traficom] · fetch scam candidate sources into the background scan queue; cron runs this hourly
-  scan-domain <domain-or-url> · queue one link host for a private scam scan; writes review evidence only
-  scan-entries [add|remove] · manage expiring block entries: list, add with expiry, remove
-  scan-queue [review <host>] · show private scan queue, cache and cost use; review marks a candidate scan handled
+  scan-domain <domain-or-url> · queue one link host for a private scam scan; candidate verdicts publish a 7-day block
+  scan-entries [add|remove] · manage expiring block entries (scan candidates auto-publish): list, add with expiry, remove
+  scan-queue [review <host>] · show private scan queue, entries, cache and cost use; review marks a scan handled
   scan-reports [id|latest] · list scan reports or show one
   scan-worker · process one queued scan; cron runs this every minute
 
