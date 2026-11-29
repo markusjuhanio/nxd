@@ -956,6 +956,45 @@ void test('apt failure records pending and aborts', async () => {
   assert.equal(existsSync(lastPath(f)), false);
 });
 
+void test('npm-ci action runs npm ci --omit=dev in the deploy root', async () => {
+  const f = fixture();
+  writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
+  writeFileSync(
+    join(f.repo, 'server', 'manifest'),
+    manifestText(f.srv, 'npm-ci'),
+  );
+  const r = await runDeploy(f, ['apply']);
+  assert.equal(r.code, 0);
+  const calls = f.calls.filter((c) => c.argv[0] === bin.npm);
+  assert.deepEqual(
+    calls.map((c) => c.argv.slice(1)),
+    [['ci', '--omit=dev']],
+  );
+  // the deploy root (dirname(repoDir) = /opt/nxd on mini), not the clone
+  assert.equal(calls[0]?.options.cwd, dirname(f.ctx.repoDir));
+});
+
+// the action vocabulary is anchored at both ends: trailing garbage and
+// payloads that merely end in a valid name must fail like any bad action
+void test('trailing-garbage and suffix-shaped actions fail validation', async () => {
+  const f = fixture();
+  const bad = [
+    'restart:x trailing garbage',
+    'daemon-reloadjunk',
+    'none evil',
+    'apt-install:z --option',
+    'xnpm-ci',
+    'apt-install:-onpm-ci',
+  ];
+  for (const a of bad) {
+    writeFileSync(join(f.repo, 'server', 'manifest'), manifestText(f.srv, a));
+    const r = await runDeploy(f, ['apply']);
+    assert.equal(r.code, 1, a);
+    assert.ok(r.out.includes('invalid post-action in server/manifest:'));
+    assert.equal(existsSync(pendingPath(f)), false);
+  }
+});
+
 void test('ufw-reload failure restores prev, retries, keeps pending', async () => {
   const f = fixture();
   const dst = join(f.srv, 'config.env');

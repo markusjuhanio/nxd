@@ -1,0 +1,11 @@
+{
+  "name": "nxd-api",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.ts --watch"
+  },
+  "dependencies": {
+    "fastify": "^5.12.8"
+  }
+}

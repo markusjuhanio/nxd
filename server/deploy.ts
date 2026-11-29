@@ -77,7 +77,7 @@ const parseManifest = (text: string): ManifestRow[] => {
 // Payloads are unit/package-shaped: the first char can never be '-', so
 // an option like `restart:--force` or `apt-install:-oDpkg::…` fails.
 const VALID_ACTION =
-  /^(none|daemon-reload|ufw-reload|reload:[a-zA-Z0-9_.@][a-zA-Z0-9_.@-]*|restart:[a-zA-Z0-9_.@][a-zA-Z0-9_.@-]*|apt-install:[a-z0-9][a-z0-9+.-]*)$/;
+  /^(none|daemon-reload|ufw-reload|reload:[a-zA-Z0-9_.@][a-zA-Z0-9_.@-]*|restart:[a-zA-Z0-9_.@][a-zA-Z0-9_.@-]*|apt-install:[a-z0-9][a-z0-9+.-]*|npm-ci)$/;
 
 // `IFS='|' read -r l t`: t keeps the rest of the line. Lines starting
 // with # are comments, same as parseManifest.
@@ -890,6 +890,12 @@ export const main = async (
           });
         } else if (x.startsWith('restart:')) {
           await run([bin.systemctl, 'restart', x.slice('restart:'.length)], {
+            runner: ctx.runner,
+            stdout: 'inherit',
+          });
+        } else if (x === 'npm-ci') {
+          await run([bin.npm, 'ci', '--omit=dev'], {
+            cwd: dirname(ctx.repoDir),
             runner: ctx.runner,
             stdout: 'inherit',
           });

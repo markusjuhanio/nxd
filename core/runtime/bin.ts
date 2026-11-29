@@ -23,7 +23,9 @@
 // apt-get/git/sshd/stat/unbound-checkconf/visudo are the S11
 // deploy.ts tools (deploy fetch/checkout, node --check,
 // visudo/stat, linter + action binaries — Debian standard locations,
-// same merged-/usr class as the rest).
+// same merged-/usr class as the rest); npm is the npm-ci
+// post-action (owner `command -v` on mini 2026-11-28: /usr/bin/npm,
+// the NodeSource symlink).
 
 export const bin = {
   age: '/usr/bin/age',
@@ -50,6 +52,7 @@ export const bin = {
   mount: '/usr/bin/mount',
   mountpoint: '/usr/bin/mountpoint',
   nmcli: '/usr/bin/nmcli',
+  npm: '/usr/bin/npm',
   openssl: '/usr/bin/openssl',
   ping: '/usr/bin/ping',
   ps: '/usr/bin/ps',

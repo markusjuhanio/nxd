@@ -1,4 +1,4 @@
-# repo|server|owner:group|mode|after (none, daemon-reload, ufw-reload, reload:svc, restart:svc, apt-install:pkg)
+# repo|server|owner:group|mode|after (none, daemon-reload, ufw-reload, reload:svc, restart:svc, apt-install:pkg, npm-ci)
 # dir entries mirror the repo tree: files that left the repo are deleted on the server, each backed up under /var/lib/nxd-deploy/prev first (deploy.ts, S11)
 commands/|/opt/nxd/commands/|root:root|dir|none
 core/|/opt/nxd/core/|root:root|dir|none
@@ -42,3 +42,9 @@ server/apt/nodejs.list|/etc/apt/sources.list.d/nodejs.list|root:root|644|apt-ins
 server/apt/nodejs.pref|/etc/apt/preferences.d/nodejs|root:root|644|apt-install:nodejs
 server/apt/nodesource-pub.asc|/etc/apt/keyrings/nodesource-pub.asc|root:root|644|apt-install:nodejs
 server/apt/53unattended-nodejs|/etc/apt/apt.conf.d/53unattended-nodejs|root:root|644|apt-install:nodejs
+
+api/|/opt/nxd/api/|root:root|dir|restart:api.service
+package-lock.json|/opt/nxd/package-lock.json|root:root|644|npm-ci
+server/systemd/api.service|/etc/systemd/system/api.service|root:root|644|daemon-reload
+server/systemd/api.service.d/api.conf|/etc/systemd/system/api.service.d/api.conf|root:root|644|daemon-reload
+

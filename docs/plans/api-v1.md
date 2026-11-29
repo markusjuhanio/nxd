@@ -64,7 +64,7 @@ Owner (CLI only in v1): create account and its login, quotas (`set-quota`). Admi
 
 | Phase | Content | Done when |
 |---|---|---|
-| 0 | Node install, `nxd-api` user, systemd service, Caddy routes (closed), `/health`, deploy integration | `curl` over WireGuard returns `{"ok":true}`; `check` shows API OK |
+| 0 | Node install, `nxd-api` user, systemd service, Caddy routes (closed), `/health`, deploy integration | `curl` over WireGuard returns `{"ok":true}`; `check` shows API OK. One-time owner steps on mini before the first deploy: `sudo useradd --system --no-create-home --shell /usr/sbin/nologin nxd-api` and after it `sudo systemctl enable api` (deploy's `restart:api.service` starts it; enable makes it survive reboot) |
 | 1 | `api-ctl.ts` with read actions (account, users, profiles, usage) + ownership checks | CLI test: api-ctl prints JSON, refuses other accounts' ids |
 | 2 | Login and sessions | sign in/out works, wrong password limited, session cookie flags verified |
 | 3 | Read views in the app (overview, install view, usage) | owner sees own account in the app over WireGuard |
