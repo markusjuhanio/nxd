@@ -84,7 +84,7 @@ export const machineWarns = new Set([
 ]);
 
 // the watched services (pihole-FTL gone at C2-3)
-export const CHECK_SERVICES = ['caddy', 'dnsdist', 'unbound'] as const;
+export const CHECK_SERVICES = ['caddy', 'dnsdist', 'unbound', 'api'] as const;
 
 export interface CheckData {
   backup: { count: string; ts: number } | null;

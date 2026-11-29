@@ -44,8 +44,8 @@ void test('getCheck degraded run → typed data', async () => {
       ok: true,
     });
   const d = await getCheck(ctx);
-  // the three services all down under the empty catch-all
-  assert.deepEqual(d.servicesDown, ['caddy', 'dnsdist', 'unbound']);
+  // the four services all down under the empty catch-all
+  assert.deepEqual(d.servicesDown, ['caddy', 'dnsdist', 'unbound', 'api']);
   assert.ok(d.warn.includes('services'));
   // no cert files → 'cert' + 'dot-cert'; empty meminfo/journal paths ok
   assert.ok(d.warn.includes('cert'));

@@ -313,9 +313,10 @@ export const caddyEntries = (
 // ---------- listening ports ----------
 
 // The allowlist = the ports that really listen on mini (owner `ss
-// -tulnH` 2026-11-23, roadmap 4d server checks).
+// -tulnH` 2026-11-23, roadmap 4d server checks; tcp/8080 added with the
+// api service — verified on mini 2026-11-29).
 const EXPECTED =
-  ' tcp/22 tcp/53 tcp/80 tcp/443 tcp/853 tcp/5335 tcp/8053 tcp/8853 udp/53 udp/443 udp/5335 udp/51820 ';
+  ' tcp/22 tcp/53 tcp/80 tcp/443 tcp/853 tcp/5335 tcp/8053 tcp/8080 tcp/8853 udp/53 udp/443 udp/5335 udp/51820 ';
 
 // ss -tulnH | awk '{n=split($5,a,":"); p=a[n]; if (p+0<32768) print $1"/"p}'
 // | sort -u | filter EXPECTED → the UNEXPECTED value verbatim ("k " per

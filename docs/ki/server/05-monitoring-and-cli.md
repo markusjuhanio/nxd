@@ -116,7 +116,7 @@ Non-intrusive observability utilities symlinked into `/usr/local/bin`. Telemetry
 
 | Alarm Flag | Trigger Condition | Immediate Remediation Action |
 | --- | --- | --- |
-| `services` | Core service down (`caddy`, `dnsdist`, `unbound`). | `systemctl status <service>` and `journalctl -u <service> -n 50`. |
+| `services` | Core service down (`caddy`, `dnsdist`, `unbound`, `api`). | `systemctl status <service>` and `journalctl -u <service> -n 50`. |
 | `doh-test` | Synthetic loopback DoH probe through the client path — TLS to `127.0.0.1:443` (Caddy's `*.{$DOMAIN}` `/dns-query` route → h2c to dnsdist `:8053`) with the profile SNI as servername/`:authority` — failed. CAVEAT: the probe checks HTTP status only — an unknown credential still returns HTTP 200 with a REFUSED DNS answer inside, so it proves transport through both hops and TLS on the Caddy hop, not credential resolution. | Check Caddy and dnsdist (`systemctl status caddy dnsdist`; `dot-cert` covers the cert window). |
 | `dot-test` | Synthetic loopback DoT probe (:853) failed. | Check dnsdist TLS listener (`127.0.0.1:8853`) and cert read permissions. |
 | `adblock` | Test ad domain `ad2.doubleclick.net` failed to block. | `sudo lists-update` rebuilds the blocklist the bundle serves; `check` → `Bundle` shows whether dnsdist loaded it. |

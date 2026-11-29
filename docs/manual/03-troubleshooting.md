@@ -14,7 +14,7 @@ Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), 
 | miksi nimi estettiin tai sallittiin | `why <käyttäjä> <profiili> <domain>` |
 | käyttäjän tietueet | `inspect <käyttäjä> [profiili]` |
 | yhden käyttäjän kyselyjen debug | `debug-user <käyttäjä> 15`, sitten `debug-log <käyttäjä>`, lopuksi `debug-user <käyttäjä> off` |
-| palvelujen tila | `systemctl status caddy dnsdist unbound` |
+| palvelujen tila | `systemctl status caddy dnsdist unbound api` |
 | palvelun loki | `journalctl -u dnsdist -n 50` |
 | estolistan paketti | `sudo bundle-build` |
 | estolistojen lataus | `sudo lists-update` |
@@ -92,7 +92,7 @@ Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuu
 
 | Varoitus | Merkitys |
 |---|---|
-| `services` | jokin palveluista (caddy, dnsdist, unbound) ei käy |
+| `services` | jokin palveluista (caddy, dnsdist, unbound, api) ei käy |
 | `doh-test`, `dot-test`, `dns-test` | koneen oma testikysely epäonnistui |
 | `adblock` | testimainosta ei estetty |
 | `bundle` | dnsdistin lataaman paketin versio (`/run/dnsdist/bundle.version`) puuttuu tai poikkeaa levyn `current`-versiosta; aja `sudo bundle-build` jos `current` on vanha, muuten `sudo systemctl restart dnsdist` — pakettivahti lataa uuden version sekunnin sisällä julkaisusta; epäonnistunut lataus jättää merkin vanhaan versioon → sama DRIFT |
