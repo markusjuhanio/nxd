@@ -17,6 +17,7 @@ server/ufw/before6.rules|/etc/ufw/before6.rules|root:root|640|ufw-reload
 server/ssh/00-hardening.conf|/etc/ssh/sshd_config.d/00-hardening.conf|root:root|644|reload:ssh
 server/ssh/10-no-password.conf|/etc/ssh/sshd_config.d/10-no-password.conf|root:root|644|reload:ssh
 server/system/sudoers-10-timeout|/etc/sudoers.d/10-timeout|root:root|640|none
+server/system/sudoers-20-nxd-api|/etc/sudoers.d/20-nxd-api|root:root|640|none
 server/system/logrotate-admin-audit|/etc/logrotate.d/admin-audit|root:root|644|none
 server/system/logrotate-nxd|/etc/logrotate.d/nxd|root:root|644|none
 server/system/tmpfiles-dnsdist-stats.conf|/etc/tmpfiles.d/dnsdist-stats.conf|root:root|644|none

@@ -1,0 +1,1 @@
+nxd-api ALL=(root) NOPASSWD: /usr/bin/node /opt/nxd/commands/api/api-ctl.ts *

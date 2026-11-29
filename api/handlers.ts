@@ -1,6 +1,6 @@
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 
-import { NxdError, NxdErrorKind } from '../core/runtime/errors.ts';
+import { NxdError } from '../core/runtime/errors.ts';
 
 export const errorHandler = (
   error: Error | NxdError,
@@ -18,23 +18,29 @@ export const errorHandler = (
 
   if (isNxdError) {
     switch (error.kind) {
-      case NxdErrorKind.conflict:
+      case 'conflict':
         reply.code(409).send({ error: error.message });
         break;
-      case NxdErrorKind.failed:
+      case 'failed':
         reply.code(500).send({ error: error.message });
         break;
-      case NxdErrorKind.invalid:
+      case 'invalid':
         reply.code(400).send({ error: error.message });
         break;
-      case NxdErrorKind.limit:
+      case 'limit':
         reply.code(409).send({ error: error.message });
         break;
-      case NxdErrorKind.notFound:
+      case 'not-found':
         reply.code(404).send({ error: error.message });
         break;
-      case NxdErrorKind.usage:
+      case 'usage':
         reply.code(400).send({ error: error.message });
+        break;
+      case 'unauthorized':
+        reply.code(401).send({ error: error.message });
+        break;
+      case 'forbidden':
+        reply.code(403).send({ error: error.message });
         break;
       default:
         reply.code(500).send({ error: 'unexpected nxd error' });

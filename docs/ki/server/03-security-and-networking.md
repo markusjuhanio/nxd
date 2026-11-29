@@ -8,6 +8,9 @@ related_files:
   - server/ufw/before6.rules
   - server/ssh/00-hardening.conf
   - server/ssh/10-no-password.conf
+  - server/system/sudoers-20-nxd-api
+  - commands/api/api-ctl.ts
+  - api/ctl.ts
   - commands/system/ovh-dyn.ts
   - core/system/dyndns.ts
   - commands/system/sync-dnsdist-cert.ts
@@ -30,6 +33,7 @@ Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system s
 | **Caddy Egress** | Runs as the `caddy` user. Outbound network traffic is limited via iptables `owner-match` to TCP 443 (ACME + OVH DNS-01 API) and TCP 80 (OCSP staple fetches — Let's Encrypt responders are HTTP-only); replies on service ports are accepted (`! --syn`/`ctstate` guards keep the accepts off new outbound connections), so `[CADDY-OUT]` marks a genuine new egress attempt — the old reply/hairpin keepalive noise no longer logs. | `/etc/ufw/before.rules`. |
 | **SSH Hardening** | `PermitRootLogin no`, `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, public-key auth only; `MaxAuthTries 3`, `X11Forwarding`/`AllowTcpForwarding`/`AllowAgentForwarding` all `no` (no ssh tunnels in use). | `/etc/ssh/sshd_config.d/00-hardening.conf` + `10-no-password.conf`. |
 | **Sudo Retention** | Password cached for 15 minutes. | `/etc/sudoers.d/10-timeout`. |
+| **API Sudo** | `nxd-api` may run only `/usr/bin/node /opt/nxd/commands/api/api-ctl.ts *` without a password; the command whitelists actions and prints JSON. | `/etc/sudoers.d/20-nxd-api`. |
 | **Profile Generation** | Output directory and mobileconfig owned by root via `install -d/-m`; closes symlink race in `updateProfile` (`core/profiles/mobileconfig.ts`). | `core/profiles/mobileconfig.ts`. |
 | **Profile Download** | Caddy serves mobileconfig with `Cache-Control: no-store` to prevent browser caching plus the same security `header {}` set the public page carries (§5: `X-Robots-Tag`, `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, `Content-Security-Policy`, `-Server` — conventions.md → Repo checklist). | `server/caddy/Caddyfile`. |
 | **Access-Log Masking** | The Caddy access log masks secrets in the logged `uri` and `request>headers>Referer` (a client-sent Referer can carry the same values): the `p-<hex>` profile-download token (shows `/p-MASKED/...`) and the `dns` query-param value (`dns=MASKED`) — `regexp` filters inside `format filter` (Caddy's filter encoder cannot mix `regexp` with other filter types; multiple `regexp` lines merge — needs Caddy ≥ 2.11). | `server/caddy/Caddyfile` `format filter`. |

@@ -2,7 +2,7 @@ import Fastify from 'fastify';
 
 import { config } from './config.ts';
 import { errorHandler, notFoundHandler } from './handlers.ts';
-import { index } from './routes/index.ts';
+import { system } from './routes/system.ts';
 
 const fastify = Fastify({
   logger: true,
@@ -11,8 +11,9 @@ const fastify = Fastify({
 fastify.setErrorHandler(errorHandler);
 fastify.setNotFoundHandler(notFoundHandler);
 
-index.forEach((i) => {
-  fastify.register(i);
+// register routes
+system.forEach((s) => {
+  fastify.register(s);
 });
 
 fastify.listen({ host: config.host, port: config.port }, (err) => {

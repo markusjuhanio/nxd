@@ -444,7 +444,7 @@ Palvelu on rakennettu niin, ettei yksi pettävä kohta avaa kaikkea.
 
 - **Pieni hyökkäyspinta.** Internetiin näkyvät Caddy (TCP 80, 443, 853 ja UDP 443 — HTTP/3) ja WireGuard (51820/udp). Caddy katkaisee kaiken muun web-liikenteen, ja dnsdist vastaa REFUSED:llä kyselyihin, joiden SNI-tunnistetta ei tunneta; WireGuard ei vastaa tuntemattomiin paketteihin lainkaan.
 
-- **Hallinta erillään.** SSH toimii vain kotiverkosta ja VPN:stä. SSH vain avaimella, root-kirjautuminen ja salasana- sekä näppäimistövuorovaikutteinen kirjautuminen kielletty, X11-/TCP-/agenttivälitys pois päältä ja korkeintaan 3 kirjautumisyritystä (`/etc/ssh/sshd_config.d/00-hardening.conf` + `10-no-password.conf`). Rootiksi pääsee sudolla ja omalla salasanalla, joka muistetaan 15 min (`/etc/sudoers.d/10-timeout`).
+- **Hallinta erillään.** SSH toimii vain kotiverkosta ja VPN:stä. SSH vain avaimella, root-kirjautuminen ja salasana- sekä näppäimistövuorovaikutteinen kirjautuminen kielletty, X11-/TCP-/agenttivälitys pois päältä ja korkeintaan 3 kirjautumisyritystä (`/etc/ssh/sshd_config.d/00-hardening.conf` + `10-no-password.conf`). Rootiksi pääsee sudolla ja omalla salasanalla, joka muistetaan 15 min (`/etc/sudoers.d/10-timeout`). API-palvelu (`nxd-api`) voi kutsua sudoa ilman salasanaa vain `api-ctl`-komennolle (`/etc/sudoers.d/20-nxd-api`).
 
 - **Vahingon rajaus.** dnsdist ajetaan omana käyttäjänään, ja palomuuri estää sen lähtevän liikenteen koneen ulkopuolelle (owner-match-sääntö; ainoa poikkeus DNS4EU-vararesolveri `86.54.11.1`: UDP/TCP 53); Caddy (`caddy`) saa ulospäin TCP 443:n ja TCP 80:n (ACME, OVH DNS-01 ja OCSP-kyselyt); palveluporttien vastauspaketit hyväksytään, joten `[CADDY-OUT]`-merkintä tarkoittaa nyt aitoa uutta ulospäin yritystä. Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä, ja `check` hälyttää niistä (`dnsdist-out`, `caddy-out`) — odottamaton ulospäin liikenne on aina syytä tutkia.
 
@@ -553,6 +553,8 @@ Palvelimen asetukset ja skriptit versioidaan yksityisessä GitHub-repossa `nxd`.
 
 - `core/` → `/opt/nxd/core` ja `package.json` → `/opt/nxd/package.json` (TypeScript-ydin; `package.json` kertoo moduulityypin ja Node-pääversion)
 
+- `api/` → `/opt/nxd/api` (API-palvelu)
+
 - `server/caddy/`, `server/dnsdist/`, `server/unbound/`, `server/ufw/`, `server/ssh/` → vastaavat asetukset kansiossa `/etc`
 
 - `server/systemd/` → `/etc/systemd/system` (palvelujen omat tiedostot)
@@ -650,6 +652,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `update-caddy [--build-only]` | Caddyn rakennus ja vaihto |
 | `build-public-page [user]` (muu kuin `nxd_public` vaatii vahvistuksen `(y/n)`), `public-page on\|off` | julkinen sivu |
 | `commands` | komentolista |
+| `api-ctl check` | API:n käyttämä JSON-toiminto; muut toiminnot kielletty |
 | `lists-update` | synkronoi `lists`-taulun `LIST_SOURCES`-luetteloon ja lataa estolistat kansioon `/var/lib/nxd/lists/` (`<urlin tiiviste>.txt`); virhe, yli 128 Mt:n lataus (`list too large`), ei-https-uudelleenohjaus (`insecure redirect`), verkosta tyhjänä tullut tai edelliseen nimimäärään verrattuna alle kolmasosan kutistunut lista säilyttää edellisen toimivan tiedoston (omilla `file://`-listoilla ei ole kutistumisrajaa); ei-tyhjän ajon lopuksi listat käännetään `blocklist.cdb`:ksi ja julkaistaan uusi pakettiversio |
 | `bundle-build` | rakentaa `blocklist.cdb`:n ladatuista listoista, `users.cdb`:n ja `config.cdb`:n tietokannasta ja julkaisee ne uutena versiona kansiossa `/var/lib/nxd/bundle/v<n>/` (`current`-linkki vaihtuu atomisesti, 3 uusinta versiota säilyy, muuttumattomat lähteet eivät tuota uutta versiota; dnsdist päättää paketista, `why` ja `inspect` lukevat sitä) |
 | `deploy [status\|dry-run\|<commit>]` | repon muutosten käyttöönotto palvelimelle (ks. Repo ja deploy) |
@@ -680,6 +683,7 @@ Komennot (`/opt/nxd/commands/`):
 
 | Polku | Sisältö |
 |---|---|
+| `api/` | api-ctl (API:n JSON-toiminto) |
 | `users/` | account-, käyttäjä-, profiili-, rate-limit-, rotate- ja update-skriptit, usage |
 | `checks/` | check, details, check-ports, reset-logs, why, inspect, debug-user, debug-log, scan-discover, scan-domain, scan-entries, scan-queue, scan-reports, scan-worker |
 | `system/` | varmuuskopio, update-caddy, update-check, sync-dnsdist-cert, ovh-dyn.ts, file-check, live, commands, julkisen sivun skriptit (build-public-page, public-page, public-stats), safesearch-update, lists-update, bundle-build, trim-stats, restore-test, collect-evidence.mts, cdb-fixture |
@@ -712,6 +716,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/etc/devin-api.env` | `DEVIN_API_KEY` ja `DEVIN_ORG_ID` yksityistä skanneria varten; valinnainen `DEVIN_MODE` hyväksyy arvot `fast`, `fast-ultra`, `fusion`, `lite`, `normal` tai `ultra` (oletus `lite`). Valinnaiset numeeriset budjettiavaimet ovat `SCAN_MAX_SCANS_PER_DAY` (4), `SCAN_MAX_SCANS_PER_MONTH` (120), `SCAN_MAX_ACU_PER_MONTH` (30) ja `SCAN_MAX_DOMAIN_SCANS_PER_DAY` (1). Tiedosto on root 600, ei repossa eikä varmuuskopiossa |
 | `/etc/ssh/sshd_config.d/00-hardening.conf`, `10-no-password.conf` | SSH vain avaimella, ei salasanalla, ei rootia, ei tunneleita, `MaxAuthTries 3` |
 | `/etc/sudoers.d/10-timeout` | sudo muistaa salasanan 15 min (muokkaus `visudo -f`) |
+| `/etc/sudoers.d/20-nxd-api` | `nxd-api` voi ajaa vain `api-ctl`-komennon ilman salasanaa (muokkaus `visudo -f`) |
 | `/etc/systemd/journald.conf.d/size.conf` | journal vain muistissa, enintään 1 vrk |
 | `/etc/logrotate.d/admin-audit` | ylläpitolokien kierto |
 | `/etc/logrotate.d/nxd` | cron- ja deploy-lokien kierto |
@@ -739,6 +744,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `
 | `/var/lib/nxd/data.sqlite` | DNS-datan SQLite-tietokanta (vain root, 600 — tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit, SafeSearch-osoitteet ja estolistojen kirjaus; ainoa auktoriteetti, josta `users.cdb`+`config.cdb` rakennetaan jokaisella kirjoituksella) |
 | `/var/lib/nxd/lists/` | `lists-update`:n lataamat estolistat (`<urlin tiiviste>.txt`; uudelleenladattavissa, ei varmuuskopiossa) |
 | `/var/lib/nxd/bundle/` | CDB-paketti: `v<n>/`-kansiot (`blocklist.cdb`, `users.cdb`, `MANIFEST`-tarkistussummat) + `current`-linkki; 3 uusinta versiota säilyy, ei varmuuskopiossa — `sudo bundle-build` tai seuraava tallennus rakentaa uudelleen |
+| `/opt/nxd/api/` | API-palvelun workspace (deploy kopioi reposta) |
 | `/run/nxd-public/stats.json` | julkisen sivun tilastot (`public-stats.ts` minuutin välein, muistissa) |
 | `/usr/local/src/pivpn` | PiVPN:n skriptit (git-klooni; `/opt/pivpn` ja `/usr/local/bin/pivpn` ovat linkkejä tänne) |
 | `/mnt/backup` | USB-levyn liitoskohta varmuuskopion ajaksi |

@@ -101,6 +101,7 @@ Mistakes that have happened in this repo. `verify-changes` checks each line. Add
 - New command → `server/links` and the `commands` list (`core/system/command-list.ts`); behavior change → `commands` text updated.
 - Command messages lowercase with correct punctuation, prompts `(y/n)` (`docs/ki/server/06-conventions.md`).
 - `api/`: an account reaches only its own users and profiles; arguments passed to root scripts are validated (command injection).
+- The deployed `api-ctl` path is repeated in `api/ctl.ts` argv, `server/system/sudoers-20-nxd-api` and `server/links` → a path or Node-location change lands in all three.
 - `api/` or `clients/` change: lock file updated in the same change; no `node_modules/` or `dist/` in the diff.
 - Backup contents (`backups.ts` `LIST_PATHS`/`state/`) or restore steps (`docs/ki/server/04-operations-and-deploy.md` §4, `docs/manual/05-recovery.md`) change → update `restore.ts` expectations together; the `infra-backup-*.tgz.age` name pattern lives in `backups.ts` (write + prune + count in one file — was split across `backup-infra.ts`/`backup-disk.ts`; `restore-test` still accepts old `.gpg` archives).
 - Status files in `/var/lib/admin-audit/` shared between a writer and `check`/`details` readers (`backup.status`) → writer and readers change together.

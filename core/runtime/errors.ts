@@ -5,17 +5,15 @@
 // errText is the shared `err instanceof Error ? err.message : String(err)`
 // helper (workarounds report #13, 4th bullet).
 
-export const NxdErrorKind = {
-  conflict: 'conflict', // exists already
-  failed: 'failed', // a step failed or was only partly done (message says what was done)
-  invalid: 'invalid', // a value does not pass validation
-  limit: 'limit', // quota or rule limit reached
-  notFound: 'not-found',
-  usage: 'usage', // wrong argument shape — thrown only by commands/
-} as const;
-
-export type NxdErrorKind = (typeof NxdErrorKind)[keyof typeof NxdErrorKind];
-
+export type NxdErrorKind =
+  | 'conflict'
+  | 'failed'
+  | 'forbidden'
+  | 'invalid'
+  | 'limit'
+  | 'not-found'
+  | 'unauthorized'
+  | 'usage';
 export class NxdError extends Error {
   constructor(kind: NxdErrorKind, message: string) {
     super(message);

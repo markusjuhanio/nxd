@@ -1,31 +1,41 @@
-## [2026-11-29 15:34] [nxd] [main] api error handlers and route registry
+## [2026-11-29 22:11] [nxd] [main] api error handlers and system check route
 
-**Objective & Rationale**: prepare the api service for later api-v1 phases — one place for error replies and one list where routes register.
+**Objective & Rationale**: prepare the api service for later api-v1 phases — one place for error replies, one list where routes register, and the first privileged system-check action through `api-ctl`.
 
 **Implementation Plan Summary**:
-- Shared `errorHandler`/`notFoundHandler` in `api/handlers.ts` (NxdError kind → status, sanitized 500 log); routes register from `api/routes/index.ts`; `GET /health` moved to `api/routes/system/healthcheck.ts` via `api/enums/path.enum.ts`; `Config` renamed `APIConfig`; start script fixed to `node --watch server.ts`.
+- Shared `errorHandler`/`notFoundHandler` in `api/handlers.ts` (NxdError kind → status, sanitized 500 log); routes register from `api/routes/system.ts`.
+- `GET /health` moved beside `GET /check`; `/check` calls root-only `commands/api/api-ctl.ts` through `api/ctl.ts` and JSON output.
+- `Config` type annotation removed; `NxdErrorKind` changed to a type union with `unauthorized`/`forbidden`; `api-ctl` added to `server/links`.
 
 **Walkthrough Summary**:
-- Staged, uncommitted on top of f1e2dc3. Four change-review rounds: round 1 found a raw-error leak to the log (fixed), rounds 2–4 clean; round 2 verified live on port 8099.
+- Staged, uncommitted on top of f43b827. Earlier review rounds are superseded by the current staged diff.
+- Independent staged-change review this session found 3 high and 4 low findings: raw root stderr exposure, missing sudoers rule, bad `server/links` path, plus smaller contract/input/test issues.
+- Fixes implemented per `.agents/plans/fix-api-v1-review.md`: `api/ctl.ts` uses the allowed sudo argv and hides child stderr, `/health` returns `{ ok: true }`, `api-ctl` validates args/actions, `server/system/sudoers-20-nxd-api` + manifest row added, `api-ctl` registered in `server/links` and `command-list.ts`, and KI/owner docs updated.
 
 **Evidence**:
-- Verified: change review round 4 — no findings; report `.agents/reports/verification-findings.md` (round 4 also re-verified live on port 8099 after the `NxdErrorKind` const-object change; `npm run check` green, 801 tests).
-- Verified: staged diff re-read this session — the only delta since round 2 is one client-facing reply string (`'unexpected nxd error'`); no test or doc references it.
+- Verified: change review this session — 3 high and 4 low findings; report `.agents/reports/verification-findings.md`.
+- Verified: review-session checks passed — `npm run typecheck`, ESLint on changed TypeScript files, Prettier check on changed TypeScript files, and `npm test` (801 tests).
+- Verified: `npm run check` green after the fixes — typecheck + lint + prettier + 806 tests, 0 failures — command output this session.
+- Verified: change reviews clean — `Change review #2: no findings` (full staged diff) and `Change review #3: no findings` (the three new test files); report `.agents/reports/verification-findings.md`.
+- Unverified: live `/check` behavior on mini — check only after the findings are fixed, deployed and the owner runs the server check.
 
 **Execution Rules**:
 - Owner docs in Finnish per `conventions.md`; the API binds loopback only until the plan's legal gates are done.
 
 **Current Status / TODOs**:
 - [x] error handlers + route registry + healthcheck route (staged)
-- [ ] commit + push (awaiting owner approval)
+- [x] staged-change review (issues found)
+- [x] fix review findings (3 high, 4 low) — implemented, `npm run check` green
+- [x] change review on the fixes — clean
+- [ ] commit + push after owner approval, then owner server checks after deploy (`sudo -l -U nxd-api`, live `/health`/`/check`)
 - [ ] later api-v1 phases per `docs/plans/api-v1.md`
 
 **Blockers**: None
 
-**Files Modified**: api/{config.ts,handlers.ts,package.json,server.ts}, api/enums/path.enum.ts, api/routes/{index.ts,system/healthcheck.ts}, core/runtime/errors.ts (staged, uncommitted)
-**Plan**: None
-**Git Context**: f1e2dc3 finalize api skeleton service (HEAD, pushed); staged on top
-**Cycle**: Started -; Finished -; Plan rounds -; Change rounds 4; Owner steps -/-
+**Files Modified**: api/{config.ts,ctl.ts,handlers.ts,server.ts,routes/system.ts}, api/enums/path.enum.ts, api/routes/{index.ts,system/healthcheck.ts}, commands/api/api-ctl.ts, core/runtime/errors.ts, core/system/command-list.ts, server/{links,manifest,system/sudoers-20-nxd-api}, tests/{api,commands/api,core/system/command-list.test.ts}, docs/ki/{conventions.md,core/01-shared-core.md,server/03-security-and-networking.md,server/05-monitoring-and-cli.md,server/06-conventions.md}, docs/manual/{01-manual.md,02-reference.md} (staged + working tree, uncommitted)
+**Plan**: .agents/plans/fix-api-v1-review.md
+**Git Context**: f43b827 add export type to path (HEAD, pushed); staged on top
+**Cycle**: Started -; Finished -; Plan rounds 3; Change rounds 7; Owner steps -/-
 
 **Verification Status**: Verified - No Issues
 **Pushed**: No

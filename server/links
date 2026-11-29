@@ -47,3 +47,4 @@
 /usr/local/bin/debug-user|/opt/nxd/commands/checks/debug-user.ts
 /usr/local/bin/debug-log|/opt/nxd/commands/checks/debug-log.ts
 /usr/local/bin/deploy|/opt/nxd/dns/deploy.ts
+/usr/local/bin/api-ctl|/opt/nxd/commands/api/api-ctl.ts
