@@ -4,6 +4,40 @@ Toimi tämän ohjeen mukaan, jos epäilet, että palvelimelle on murtauduttu.
 
 Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), `03-troubleshooting.md` (vianetsintä), `04-incident.md` (epäilty murto), `05-recovery.md` (varmuuskopiot ja siirto), `06-technologies.md` (tekniikat).
 
+## Nopeat komennot
+
+Tarkistus ensin (etsi ensin viatonta selitystä):
+
+| Mitä | Komento |
+|---|---|
+| muuttuneet tiedostot | `file-check` |
+| ulospäin yhteysyritykset | `journalctl _TRANSPORT=kernel \| grep -E 'DNSDIST-OUT\|CADDY-OUT'` |
+| kuka teki mitä | `sudo grep -E 'sudo\|sshd' /var/lib/admin-audit/auth.log` |
+
+Todisteiden keruu (ajetaan Macilla, repon kansiossa):
+
+```
+scp commands/system/collect-evidence.mts <käyttäjä>@<palvelimen IP>:/tmp/
+```
+
+```
+ssh -t <käyttäjä>@<palvelimen IP> sudo node /tmp/collect-evidence.mts
+```
+
+```
+rsync -av '<käyttäjä>@<palvelimen IP>:/dev/shm/evidence-*' ~/nxd-evidence/
+```
+
+```
+cd ~/nxd-evidence && shasum -a 256 -c evidence-*.tgz.sha256
+```
+
+```
+ssh <käyttäjä>@<palvelimen IP> 'rm /dev/shm/evidence-* /tmp/collect-evidence.mts'
+```
+
+Tarkemmat ohjeet ja vaiheet ovat alla.
+
 Merkkejä: `check` hälyttää `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-yrityksistä, `CHECK files` näyttää muutoksia, joita et tehnyt, `auth.log`issa on sudo-komentoja tai kirjautumisia, joita et tunnista, tai koneella on prosesseja, käyttäjiä tai SSH-avaimia, joita et tunne.
 
 **1. Selvitä ensin, onko selitys viaton.** Älä aja `file-check accept` -komentoa, äläkä poista mitään.

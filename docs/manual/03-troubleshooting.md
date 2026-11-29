@@ -4,6 +4,30 @@
 
 Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), `03-troubleshooting.md` (vianetsintä), `04-incident.md` (epäilty murto), `05-recovery.md` (varmuuskopiot ja siirto), `06-technologies.md` (tekniikat).
 
+## Nopeat komennot
+
+| Tarve | Komento |
+|---|---|
+| yleiskuva | `check` |
+| tarkempi tila | `details` |
+| reaaliaikainen liikenne | `live` (esim. `live 60`) |
+| miksi nimi estettiin tai sallittiin | `why <käyttäjä> <profiili> <domain>` |
+| käyttäjän tietueet | `inspect <käyttäjä> [profiili]` |
+| yhden käyttäjän kyselyjen debug | `debug-user <käyttäjä> 15`, sitten `debug-log <käyttäjä>`, lopuksi `debug-user <käyttäjä> off` |
+| palvelujen tila | `systemctl status caddy dnsdist unbound` |
+| palvelun loki | `journalctl -u dnsdist -n 50` |
+| estolistan paketti | `sudo bundle-build` |
+| estolistojen lataus | `sudo lists-update` |
+| rajojen tila | `rate-limit` |
+| valvottujen tiedostojen tila | `file-check` |
+
+Asetusten tarkistus ennen uudelleenkäynnistystä:
+
+```
+sudo -u _dnsdist dnsdist --check-config -C /etc/dnsdist/dnsdist.conf
+sudo sh -c 'set -a; . /opt/nxd/dns/config.env; caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile'
+```
+
 Tilannekuva saadaan neljällä näkymällä. Ne vain lukevat olemassa olevia lokeja ja laskureita eivätkä tallenna mitään uutta. DNS-kyselyjen määrät tulevat dnsdistin päiväsummista ja koskevat kuluvaa päivää; muut luvut lasketaan 24 tunnin ajalta tai viimeisestä `reset-logs`-nollauksesta (otsikossa `since HH:MM`).
 
 | Näkymä | Mitä näyttää |

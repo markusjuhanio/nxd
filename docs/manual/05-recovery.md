@@ -4,6 +4,31 @@ Mitä varmuuskopioidaan, miten kopio puretaan ja miten palvelu siirretään uude
 
 Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), `03-troubleshooting.md` (vianetsintä), `04-incident.md` (epäilty murto), `05-recovery.md` (varmuuskopiot ja siirto), `06-technologies.md` (tekniikat).
 
+## Nopeat komennot
+
+- Varmuuskopio käsin: `sudo backup`
+- Uusimman kopion haku Macille (komennot liittävät levyn ja irrottavat sen):
+
+```
+ssh -t <käyttäjä>@<palvelin> 'sudo mount /mnt/backup'
+rsync -av --rsync-path='sudo rsync' <käyttäjä>@<palvelin>:/mnt/backup/infra/infra-backup-PVM.tgz.age ~/infra-backup/
+ssh -t <käyttäjä>@<palvelin> 'sudo umount /mnt/backup'
+```
+
+- Kopion tarkistus ilman palautusta:
+
+```
+fnm exec --using=.node-version -- node ~/nxd/commands/system/restore-test.ts --key <avaintiedosto> ~/infra-backup/infra-backup-PVM.tgz.age
+```
+
+- Kopion purku (koneella, jolla yksityinen avain):
+
+```
+age -d -i <avaintiedosto> infra-backup-PVM.tgz.age | tar xz
+```
+
+- Siirron tai korjauksen jälkeinen tarkistus: `check`
+
 Varmuuskopio on yksi: `backup`-komennolla otettu USB-levyarkisto (yössä ajastimella, tarvittaessa myös käsin). Sen sisältö on sama: asetukset (`/etc`), `/opt/nxd/dns`, `/srv/profile`, `/usr/local/bin` ja `/usr/local/sbin`, rootin crontab (`var/spool/cron/crontabs/root`), kotikansion valitut tiedostot (`home/markus/`: `configs`, `test-dot.sh`, `.ssh`, `.bashrc`, `.hushlogin`, `.tmux.conf`), Caddyn varmenteet, ylläpitolokit ja DNS-datan tietokantakopio `state/data.sqlite` (tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit, SafeSearch-osoitteet ja estolistojen kirjaus). Mukana ei ole ladattuja estolistoja (`/var/lib/nxd/lists/`; `lists-update` hakee ne uudelleen), CDB-pakettia (`/var/lib/nxd/bundle/`; rakentuu itsestään — `users.cdb`+`config.cdb` seuraavasta tietokantakirjoituksesta ja `blocklist.cdb` seuraavasta `lists-update`-ajosta tai kaikki heti `sudo bundle-build`-komennolla) eikä kyselyhistoriaa. Kansio `/var/lib/nxd-scan/` (skannausjono `queue.sqlite` ja skannausten todisteet) on operatiivista näyttöä, ei osa account-tilaa, eikä kuulu varmuuskopiointiin tai palautukseen. Pi-hole on poistettu C2-vaiheessa, joten sen tietoja ei ole kopiossa eikä niiden palautusta tarvita.
 
 | | `backup` |
