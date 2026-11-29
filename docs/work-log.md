@@ -17,7 +17,7 @@
 - Verified: review-session checks passed — `npm run typecheck`, ESLint on changed TypeScript files, Prettier check on changed TypeScript files, and `npm test` (801 tests).
 - Verified: `npm run check` green after the fixes — typecheck + lint + prettier + 806 tests, 0 failures — command output this session.
 - Verified: change reviews clean — `Change review #2: no findings` (full staged diff) and `Change review #3: no findings` (the three new test files); report `.agents/reports/verification-findings.md`.
-- Unverified: live `/check` behavior on mini — check only after the findings are fixed, deployed and the owner runs the server check.
+- Verified: `deploy status` on mini — `repo: eeb0ef7 · deployed: eeb0ef7`, in sync — owner output this session.
 
 **Execution Rules**:
 - Owner docs in Finnish per `conventions.md`; the API binds loopback only until the plan's legal gates are done.
@@ -27,20 +27,20 @@
 - [x] staged-change review (issues found)
 - [x] fix review findings (3 high, 4 low) — implemented, `npm run check` green
 - [x] change review on the fixes — clean
-- [ ] commit + push after owner approval, then owner server checks after deploy (`sudo -l -U nxd-api`, live `/health`/`/check`)
-- [ ] later api-v1 phases per `docs/plans/api-v1.md`
+- [x] commit + push — `eeb0ef7`, owner server checks passed (`sudo -l -U nxd-api`, `/health`, `/check`)
+- [x] deploy confirm — `deploy status`: repo = deployed (`eeb0ef7`); later api-v1 phases stay tracked in `docs/plans/api-v1.md`
 
 **Blockers**: None
 
-**Files Modified**: api/{config.ts,ctl.ts,handlers.ts,server.ts,routes/system.ts}, api/enums/path.enum.ts, api/routes/{index.ts,system/healthcheck.ts}, commands/api/api-ctl.ts, core/runtime/errors.ts, core/system/command-list.ts, server/{links,manifest,system/sudoers-20-nxd-api}, tests/{api,commands/api,core/system/command-list.test.ts}, docs/ki/{conventions.md,core/01-shared-core.md,server/03-security-and-networking.md,server/05-monitoring-and-cli.md,server/06-conventions.md}, docs/manual/{01-manual.md,02-reference.md} (staged + working tree, uncommitted)
+**Files Modified**: api/{config.ts,ctl.ts,handlers.ts,server.ts,routes/system.ts}, api/enums/path.enum.ts, api/routes/{index.ts,system/healthcheck.ts}, commands/api/api-ctl.ts, core/runtime/errors.ts, core/system/command-list.ts, server/{links,manifest,system/sudoers-20-nxd-api}, tests/{api,commands/api,core/system/command-list.test.ts}, docs/ki/{conventions.md,core/01-shared-core.md,server/03-security-and-networking.md,server/05-monitoring-and-cli.md,server/06-conventions.md}, docs/manual/{01-manual.md,02-reference.md} (committed eeb0ef7)
 **Plan**: .agents/plans/fix-api-v1-review.md
-**Git Context**: f43b827 add export type to path (HEAD, pushed); staged on top
-**Cycle**: Started -; Finished -; Plan rounds 3; Change rounds 7; Owner steps -/-
+**Git Context**: eeb0ef7 add api system check route via api-ctl (HEAD, pushed)
+**Cycle**: Started -; Finished 2026-11-29 22:52; Plan rounds 3; Change rounds 7; Owner steps 3/3
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (eeb0ef7)
+**Deployed**: Yes (eeb0ef7 — `deploy status`: repo = deployed, in sync)
+**Status**: Done
 
 ## [2026-11-28 21:10] [nxd] [main] scam entries with expiry (roadmap 6d task 1 of 2)
 
