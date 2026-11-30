@@ -29,7 +29,7 @@ void test('debug-log', async () => {
     rows: { debug: [{ epoch: String(exp), user: 'a1x_liisa' }] },
   });
   const { runner } = makeRunner({ [bin.tail]: () => ({ stdout: TAIL_LINES }) });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa'], io), 0);
   assert.equal(stderrText(err), '');
@@ -46,7 +46,7 @@ void test('debug-log tty colors results', async () => {
     rows: { debug: [{ epoch: String(exp), user: 'a1x_liisa' }] },
   });
   const { runner } = makeRunner({ [bin.tail]: () => ({ stdout: TAIL_LINES }) });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo(true);
   assert.equal(await runMain(main, ctx, ['liisa'], io), 0);
   assert.equal(stderrText(err), '');
@@ -75,7 +75,7 @@ void test('debug-log tty colors every result', async () => {
         'garbage line\n',
     }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo(true);
   assert.equal(await runMain(main, ctx, ['liisa'], io), 0);
   assert.equal(stderrText(err), '');

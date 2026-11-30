@@ -59,7 +59,7 @@ void test('backup', async () => {
     [bin.find]: findHandler,
     [bin.mountpoint]: () => ({ code: 1 }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const out = join(infra, 'infra-backup-2026-11-14.tgz.age');
   const r = await backup(ctx);
   assert.equal(r.kind, 'ok');
@@ -175,7 +175,7 @@ void test('backup already mounted', async () => {
     [bin.find]: findHandler,
     [bin.mountpoint]: () => ({ code: 0 }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const r = await backup(ctx);
   assert.equal(r.kind, 'ok');
   assert.equal(
@@ -196,7 +196,7 @@ void test('backup empty infra dir', async () => {
     [bin.find]: findHandler,
     [bin.mountpoint]: () => ({ code: 0 }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const r = await backup(ctx);
   // the ls glob finds nothing → diagnostic + pipefail
   assert.equal(r.kind, 'empty');
@@ -215,7 +215,7 @@ void test('backup mount failure throws before the trap', async () => {
     [bin.mount]: () => ({ code: 1 }),
     [bin.mountpoint]: () => ({ code: 1 }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await assert.rejects(backup(ctx), (err: unknown) => {
     assert.ok(err instanceof ExecError);
     assert.deepEqual(err.argv, [bin.mount, ctx.backupMountDir]);
@@ -243,7 +243,7 @@ void test('backup encrypt failure still umounts', async () => {
     [bin.find]: findHandler,
     [bin.mountpoint]: () => ({ code: 0 }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await assert.rejects(backup(ctx), (err: unknown) => {
     assert.ok(err instanceof ExecError);
     assert.equal(err.argv[0], bin.age);
@@ -269,7 +269,7 @@ void test('backup signalled encrypt still umounts', async () => {
     [bin.find]: findHandler,
     [bin.mountpoint]: () => ({ code: 0 }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await assert.rejects(backup(ctx), (err: unknown) => {
     assert.ok(err instanceof ExecError);
     assert.equal(err.signal, 'SIGTERM');
@@ -290,7 +290,7 @@ void test('backup umount failure still removes the workdir', async () => {
     [bin.mountpoint]: () => ({ code: 0 }),
     [bin.umount]: () => ({ code: 1 }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await assert.rejects(backup(ctx), (err: unknown) => {
     assert.ok(err instanceof ExecError);
     assert.deepEqual(err.argv, [bin.umount, ctx.backupMountDir]);
@@ -313,7 +313,7 @@ void test('backup collectState writes the state files', async () => {
     [bin.ufw]: () => ({ stdout: 'Status: active\n' }),
     [bin.unbound]: () => ({ stdout: 'Version 1.2\nmore\n' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await collectState(ctx, work);
   const s = join(work, 'state');
   assert.equal(readFileSync(join(s, 'ufw.txt'), 'utf8'), 'Status: active\n');

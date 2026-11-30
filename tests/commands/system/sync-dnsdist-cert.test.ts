@@ -23,7 +23,7 @@ void test('sync-dnsdist-cert prints the synced line, exit 0', async () => {
     [bin.install]: () => ({}),
     [bin.systemctl]: () => ({}),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(
@@ -42,7 +42,7 @@ void test('sync-dnsdist-cert child failure exits with the child code', async () 
     [bin.install]: () => ({}),
     [bin.systemctl]: () => ({}),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 3);
   assert.equal(

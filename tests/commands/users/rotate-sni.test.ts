@@ -30,7 +30,7 @@ void test('rotate-sni swaps sni and re-renders the profile', async () => {
     [bin.install]: installHandler,
     [bin.openssl]: opensslSeq(),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
   const db = openStore(ctx.dataDb);

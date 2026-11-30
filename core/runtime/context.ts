@@ -10,6 +10,42 @@ import type { DynFetch } from '../system/dyndns.ts';
 import type { UpdateFetch } from '../system/updates.ts';
 import type { Runner } from './exec.ts';
 
+// Test-only overrides — production (serverContext) sets none; each use
+// site falls back to its real default with `??`, so the fallback stays
+// next to the code that owns it.
+export interface ServerDeps {
+  // test hook: scanDomain's Devin API fetcher (production default fetch —
+  // same pattern as dynFetch/listFetch)
+  devinFetch?: DevinFetch;
+  // test hook: scan-discover's source fetcher (production default fetch —
+  // same pattern as listFetch/devinFetch)
+  discoverFetch?: DiscoverFetch;
+  // test hooks for the lifecycle commands' injected deps (production
+  // defaults: fetch / the node:http2 DoH probe / timers setTimeout)
+  dohProbe?: (sni: string) => Promise<number>;
+  // test hook: the in-process DoT probe (production default dotQuery in
+  // core/dnsdist/dot.ts — the profile SNI stays out of child argv)
+  dotQuery?: DotQuery;
+  // test hook: updateDynHost's OVH fetcher (production default fetch —
+  // same pattern as updateFetch)
+  dynFetch?: DynFetch;
+  // test hook: listsUpdate's fetcher (production default fetch —
+  // same pattern as dynFetch/updateFetch)
+  listFetch?: ListFetch;
+  // test hook: listsUpdate's per-list download cap (production default
+  // MAX_LIST_BYTES in core/lists/fetch.ts)
+  listMaxBytes?: number;
+  // test hook: listsUpdate's source catalog (production default
+  // LIST_SOURCES in core/lists/sources.ts)
+  listSources?: ReadonlyMap<string, ListCategory>;
+  nowMs?: number; // test hook: fixes "now" for date-dependent commands
+  runner?: Runner; // test hook: fake child_process for exec.run/pipe/stream
+  sleep?: (ms: number) => Promise<void>;
+  // test hook: checkUpdates' GitHub/versions fetcher (production default
+  // fetch — same pattern as dynFetch/dohProbe)
+  updateFetch?: UpdateFetch;
+}
+
 export interface ServerContext {
   adminAuditDir: string;
   backupMountDir: string;
@@ -30,13 +66,8 @@ export interface ServerContext {
   debugDir: string;
   deployLog: string;
   deployStateDir: string;
+  deps: ServerDeps;
   devinApiEnv: string;
-  // test hook: scanDomain's Devin API fetcher (production default fetch —
-  // same pattern as dynFetch/listFetch)
-  devinFetch?: DevinFetch;
-  // test hook: scan-discover's source fetcher (production default fetch —
-  // same pattern as listFetch/devinFetch)
-  discoverFetch?: DiscoverFetch;
   // the bundle version dnsdist's maintenance() reports it loaded
   // (check's Bundle row compares it with currentBundleVersion)
   dnsdistBundleVersion: string;
@@ -46,28 +77,9 @@ export interface ServerContext {
   dnsdistDoh: string;
   dnsdistTlsDir: string;
   dnsdistUpstream: string;
-  // test hooks for the lifecycle commands' injected deps (production
-  // defaults: fetch / the node:http2 DoH probe / timers setTimeout)
-  dohProbe?: (sni: string) => Promise<number>;
-  // test hook: the in-process DoT probe (production default dotQuery in
-  // core/dnsdist/dot.ts — the profile SNI stays out of child argv)
-  dotQuery?: DotQuery;
-  // test hook: updateDynHost's OVH fetcher (production default fetch —
-  // same pattern as updateFetch)
-  dynFetch?: DynFetch;
   fileCheckPaths: string[];
-  // test hook: listsUpdate's fetcher (production default fetch —
-  // same pattern as dynFetch/updateFetch)
-  listFetch?: ListFetch;
-  // test hook: listsUpdate's per-list download cap (production default
-  // MAX_LIST_BYTES in core/lists/fetch.ts)
-  listMaxBytes?: number;
   listsDir: string;
-  // test hook: listsUpdate's source catalog (production default
-  // LIST_SOURCES in core/lists/sources.ts)
-  listSources?: ReadonlyMap<string, ListCategory>;
   listsSrcDir: string;
-  nowMs?: number; // test hook: fixes "now" for date-dependent commands
   nxdPublicDir: string;
   nxdUpdatesDir: string;
   ovhDynhostEnv: string;
@@ -81,15 +93,10 @@ export interface ServerContext {
   ratelimitStats: string;
   rebootRequired: string;
   repoDir: string;
-  runner?: Runner; // test hook: fake child_process for exec.run/pipe/stream
   sbinDir: string;
   scanDir: string;
-  sleep?: (ms: number) => Promise<void>;
   statsDir: string;
   threatsDir: string;
-  // test hook: checkUpdates' GitHub/versions fetcher (production default
-  // fetch — same pattern as dynFetch/dohProbe)
-  updateFetch?: UpdateFetch;
 }
 
 export const serverContext: ServerContext = {
@@ -110,6 +117,7 @@ export const serverContext: ServerContext = {
   debugDir: '/run/nxd-debug',
   deployLog: '/var/log/nxd-deploy.log',
   deployStateDir: '/var/lib/nxd-deploy',
+  deps: {},
   devinApiEnv: '/etc/devin-api.env',
   dnsdistBundleVersion: '/run/dnsdist/bundle.version',
   dnsdistConf: '/etc/dnsdist/dnsdist.conf',

@@ -188,13 +188,13 @@ export const updateProfile = async (
         '-out',
         outFile,
       ],
-      { runner: ctx.runner },
+      { runner: ctx.deps.runner },
     );
     // install -d 755 + install -m 644
     const outdir = join(ctx.profileRoot, dl);
     await run(
       [bin.install, '-d', '-m', '755', '-o', 'root', '-g', 'root', outdir],
-      { runner: ctx.runner },
+      { runner: ctx.deps.runner },
     );
     await run(
       [
@@ -208,7 +208,7 @@ export const updateProfile = async (
         outFile,
         join(outdir, MOBILECONFIG_FILE),
       ],
-      { runner: ctx.runner },
+      { runner: ctx.deps.runner },
     );
   } finally {
     rmSync(tmp, { force: true, recursive: true });

@@ -45,17 +45,17 @@ const workerCtx = (extraEnv = '') => {
     },
     NOW,
   );
-  ctx.runner = makeRunner({
+  ctx.deps.runner = makeRunner({
     [bin.dig]: () => ({
       stdout: ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n',
     }),
   }).runner;
-  ctx.sleep = () => Promise.resolve();
+  ctx.deps.sleep = () => Promise.resolve();
   return { ctx, dir };
 };
 
-const fakeSuccess = (ctx: { devinFetch?: unknown }) => {
-  ctx.devinFetch = (_url: string, init?: { method?: string }) => {
+const fakeSuccess = (ctx: { deps: { devinFetch?: unknown } }) => {
+  ctx.deps.devinFetch = (_url: string, init?: { method?: string }) => {
     const body =
       init?.method === 'POST'
         ? {
@@ -108,7 +108,7 @@ void test('scan-worker lock busy is a silent successful no-op', async () => {
 
 void test('scan-worker treats a scan failure as scan data, not cron failure', async () => {
   const { ctx, dir } = workerCtx();
-  ctx.devinFetch = () =>
+  ctx.deps.devinFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ error: 'failed' }),
       ok: false,

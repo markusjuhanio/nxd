@@ -49,7 +49,7 @@ void test('backup prints backup: + df line, exits 0', async () => {
     [bin.find]: findHandler,
     [bin.mountpoint]: () => ({ code: 0 }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(
@@ -66,7 +66,7 @@ void test('backup empty infra dir → diagnostic on stderr, exits 1', async () =
     [bin.find]: findHandler,
     [bin.mountpoint]: () => ({ code: 0 }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(
@@ -85,7 +85,7 @@ void test('backup mount failure → ExecError through runMain', async () => {
     [bin.mount]: () => ({ code: 1 }),
     [bin.mountpoint]: () => ({ code: 1 }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(
@@ -107,7 +107,7 @@ void test('backup encrypt failure → ExecError through runMain', async () => {
     [bin.find]: findHandler,
     [bin.mountpoint]: () => ({ code: 0 }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out: outIo } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(

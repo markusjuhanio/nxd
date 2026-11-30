@@ -32,7 +32,7 @@ void test('debug-user on/off lifecycle', async () => {
     },
   });
   const { runner } = makeRunner({});
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   // 'b2y_anna' = 1 is long expired → dropped; liisa's own entry replaced
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', '5'], io), 0);
@@ -60,7 +60,7 @@ void test('debug-user keeps other running entries + decimal minutes', async () =
     rows: { debug: [{ epoch: String(future), user: 'b2y_anna' }] },
   });
   const { runner } = makeRunner({});
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   // '010' is DECIMAL now (Q3 dropped the $(( )) octal quirk): 10 minutes
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', '010'], io), 0);
@@ -94,7 +94,7 @@ void test('debug-user errors', async () => {
     },
   });
   const { runner } = makeRunner({});
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(stderrText(err), 'usage: debug-user <user> [minutes|off]\n');

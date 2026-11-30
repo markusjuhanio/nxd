@@ -95,7 +95,7 @@ const readManifest = (
 };
 
 const install = async (ctx: ServerContext, argv: string[]): Promise<void> => {
-  await run([bin.install, ...argv], { runner: ctx.runner });
+  await run([bin.install, ...argv], { runner: ctx.deps.runner });
 };
 
 export const publishBundle = async (

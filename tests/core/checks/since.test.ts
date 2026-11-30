@@ -39,7 +39,7 @@ void test('kernelJournal — argv, line split, ExecError on failure', async () =
   const { calls, runner } = makeRunner({
     [bin.journalctl]: () => ({ stdout: 'l1\nl2\n' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const since = checkSince(ctx, Math.floor(NOW / 1000));
   assert.deepEqual(await kernelJournal(ctx, since), ['l1', 'l2']);
   // argv: journalctl _TRANSPORT=kernel --since '<local Y-m-d H:M:S>'
@@ -54,7 +54,7 @@ void test('kernelJournal — argv, line split, ExecError on failure', async () =
   const { runner: r2 } = makeRunner({
     [bin.journalctl]: () => ({ code: 1, stderr: 'boom\n' }),
   });
-  ctx2.runner = r2;
+  ctx2.deps.runner = r2;
   await assert.rejects(kernelJournal(ctx2, since), ExecError);
 });
 

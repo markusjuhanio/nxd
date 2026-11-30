@@ -86,7 +86,7 @@ void test('build-public-page live update → live line, exit 0', async () => {
   mkdirSync(dirname(ctx.publicIndex), { recursive: true });
   writeFileSync(ctx.publicIndex, 'old');
   const { runner } = makeRunner({ [bin.install]: installHandler });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(
@@ -101,7 +101,7 @@ void test('build-public-page install failure → child code, no success line', a
   mkdirSync(dirname(ctx.publicIndex), { recursive: true });
   writeFileSync(ctx.publicIndex, 'old');
   const { runner } = makeRunner({ [bin.install]: () => ({ code: 1 }) });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.match(stderrText(err), /exited with code 1\n$/);

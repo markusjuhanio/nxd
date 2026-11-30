@@ -91,7 +91,7 @@ export const liveEvents = async (
   // clear the screen, then the header
   await run([bin.clear], {
     allowFail: true,
-    runner: ctx.runner,
+    runner: ctx.deps.runner,
     stdout: 'inherit',
   });
   emit(
@@ -99,7 +99,7 @@ export const liveEvents = async (
   );
 
   const handles: StreamHandle[] = [];
-  const opts = { runner: ctx.runner, stderr: 'ignore' as const }; // silent probes
+  const opts = { runner: ctx.deps.runner, stderr: 'ignore' as const }; // silent probes
 
   // access.log: every line is WEB (DoH no longer logs there)
   handles.push(
@@ -379,7 +379,7 @@ export const liveEvents = async (
       return (
         await run([bin.wg, 'show', 'wg0', what], {
           allowFail: true,
-          runner: ctx.runner,
+          runner: ctx.deps.runner,
           stderr: 'ignore', // silent probe
         })
       ).stdout;

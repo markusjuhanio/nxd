@@ -62,7 +62,7 @@ void test('why usage and validation errors', async () => {
 
 void test('why missing bundle and missing record', async () => {
   const { ctx } = fixtureCtx();
-  ctx.dotQuery = dotIps([]);
+  ctx.deps.dotQuery = dotIps([]);
   // no bundle seeded → the users.cdb read reports not-found
   const r1 = makeIo();
   assert.equal(
@@ -96,7 +96,7 @@ void test('why blocked answer with own deny + lists', async () => {
     },
   ]);
   seedBundle(ctx, { blocklist: [blkEntry('doubleclick.net', ADS)] });
-  ctx.dotQuery = dotIps(['0.0.0.0']);
+  ctx.deps.dotQuery = dotIps(['0.0.0.0']);
   const { err, io, out } = makeIo();
   assert.equal(
     await runMain(main, ctx, ['a1x_liisa', 'default', 'doubleclick.net'], io),
@@ -126,7 +126,7 @@ void test('why kids SafeSearch answer', async () => {
     },
   ]);
   seedBundle(ctx);
-  ctx.dotQuery = dotIps(['146.75.32.157']);
+  ctx.deps.dotQuery = dotIps(['146.75.32.157']);
   const { io, out } = makeIo();
   assert.equal(
     await runMain(main, ctx, ['a1x_liisa', 'kids', 'www.google.com'], io),
@@ -141,7 +141,7 @@ void test('why kids SafeSearch answer', async () => {
 void test('why no answer', async () => {
   const { ctx } = fixtureCtx();
   seedBundle(ctx);
-  ctx.dotQuery = dotIps([]);
+  ctx.deps.dotQuery = dotIps([]);
   const { io, out } = makeIo();
   assert.equal(
     await runMain(main, ctx, ['a1x_liisa', 'default', 'example.com'], io),

@@ -13,7 +13,7 @@ import { wildcardCrt } from './certs.ts';
 
 // `systemctl restart dnsdist` — a non-zero exit throws ExecError.
 export const restartDnsdist = async (ctx: ServerContext): Promise<void> => {
-  await run([bin.systemctl, 'restart', 'dnsdist'], { runner: ctx.runner });
+  await run([bin.systemctl, 'restart', 'dnsdist'], { runner: ctx.deps.runner });
 };
 
 // The `install -m 640 -o root -g _dnsdist SRC DST` run the dnsdist-owned
@@ -26,7 +26,7 @@ export const installOwned = async (
 ): Promise<void> => {
   await run(
     [bin.install, '-m', '640', '-o', 'root', '-g', '_dnsdist', src, dst],
-    { runner: ctx.runner },
+    { runner: ctx.deps.runner },
   );
 };
 
@@ -48,7 +48,7 @@ export const syncDnsdistCert = async (ctx: ServerContext): Promise<void> => {
   // ExecError; the verify failure is NxdError like the other checks.
   const quiet = {
     allowFail: true,
-    runner: ctx.runner,
+    runner: ctx.deps.runner,
     stderr: 'ignore',
   } as const;
   const crtOk = await run(
@@ -81,7 +81,7 @@ export const syncDnsdistCert = async (ctx: ServerContext): Promise<void> => {
   }
   // mkdir -p, then chown + chmod 750
   mkdirSync(dst, { recursive: true });
-  await run([bin.chown, 'root:_dnsdist', dst], { runner: ctx.runner });
+  await run([bin.chown, 'root:_dnsdist', dst], { runner: ctx.deps.runner });
   chmodSync(dst, 0o750);
   // installOwned, sequential: a
   // .key failure leaves .crt copied, no restart

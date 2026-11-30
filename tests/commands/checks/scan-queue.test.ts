@@ -33,12 +33,12 @@ const queueCtx = () => {
     { devinApiEnv: `DEVIN_API_KEY=${TOKEN}\nDEVIN_ORG_ID=${ORG}\n` },
     NOW,
   );
-  ctx.runner = makeRunner({
+  ctx.deps.runner = makeRunner({
     [bin.dig]: () => ({
       stdout: ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n',
     }),
   }).runner;
-  ctx.sleep = () => Promise.resolve();
+  ctx.deps.sleep = () => Promise.resolve();
   return { ctx, dir };
 };
 
@@ -66,7 +66,7 @@ void test('scan-queue shows an empty queue and default budgets', async () => {
 
 void test('scan-queue shows scan cost rows without secrets or full session URLs', async () => {
   const { ctx } = queueCtx();
-  ctx.devinFetch = (_url: string, init?: { method?: string }) => {
+  ctx.deps.devinFetch = (_url: string, init?: { method?: string }) => {
     const body =
       init?.method === 'POST'
         ? {
@@ -123,7 +123,7 @@ void test('scan-queue shows scan cost rows without secrets or full session URLs'
 
 void test('scan-queue shows an error row with its message indented', async () => {
   const { ctx } = queueCtx();
-  ctx.devinFetch = () =>
+  ctx.deps.devinFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ error: 'failed' }),
       ok: false,
@@ -140,8 +140,8 @@ void test('scan-queue shows an error row with its message indented', async () =>
 
 // --- roadmap 6b: source rows, discovery block, review subcommand ------
 
-const scamDevin = (ctx: { devinFetch?: unknown }) => {
-  ctx.devinFetch = (_url: string, init?: { method?: string }) => {
+const scamDevin = (ctx: { deps: { devinFetch?: unknown } }) => {
+  ctx.deps.devinFetch = (_url: string, init?: { method?: string }) => {
     const body =
       init?.method === 'POST'
         ? {
@@ -292,7 +292,7 @@ void test('scan-queue review refuses non-candidate and non-done rows', async () 
     'not an unreviewed scan: queued.example.net\n',
   );
   // a done legitimate row (verdict rejected) is not reviewable either
-  ctx.devinFetch = (_url: string, init?: { method?: string }) => {
+  ctx.deps.devinFetch = (_url: string, init?: { method?: string }) => {
     const body =
       init?.method === 'POST'
         ? {

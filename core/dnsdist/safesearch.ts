@@ -42,7 +42,7 @@ export const resolveSafeSearchIps = async (
           target,
           type,
         ],
-        { allowFail: true, runner: ctx.runner },
+        { allowFail: true, runner: ctx.deps.runner },
       );
       lines.push(...r.stdout.split('\n'));
     } catch {

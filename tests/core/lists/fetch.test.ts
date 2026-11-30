@@ -5,7 +5,7 @@
 // last_error — file:// lists skip the shrink guard — file:// urls
 // read only inside listsSrcDir (a regular file, not a link),
 // redirects are followed hop by hop with every hop on https, and
-// orphan *.txt files are swept. ctx.listFetch is faked — no
+// orphan *.txt files are swept. ctx.deps.listFetch is faked — no
 // network; the store is a real temp-dir sqlite. The run's A4 tail
 // rebuilds blocklist.cdb through publishBundle — install is handled
 // for real so the bundle lands in the temp dir.
@@ -44,7 +44,7 @@ const URL_B = 'https://lists.example.org/b.txt';
 // install for real — the A4 publish path creates the bundle dirs and
 // installs the cdb/MANIFEST into the temp dir
 const useRunner = (ctx: ServerContext): void => {
-  ctx.runner = makeRunner({ [bin.install]: installHandler }).runner;
+  ctx.deps.runner = makeRunner({ [bin.install]: installHandler }).runner;
 };
 
 const BODY =
@@ -64,7 +64,7 @@ const seedLists = (
   } finally {
     db.close();
   }
-  ctx.listSources = new Map(rows.map((r) => [r.url, r.category]));
+  ctx.deps.listSources = new Map(rows.map((r) => [r.url, r.category]));
 };
 
 const setStatus = (
@@ -129,7 +129,7 @@ void test('ok fetch writes the file and stamps the row', async () => {
     { category: 'ads', url: URL_A },
     { category: 'ads', url: URL_B },
   ]);
-  ctx.listFetch = okFetch({ [URL_A]: BODY, [URL_B]: BODY });
+  ctx.deps.listFetch = okFetch({ [URL_A]: BODY, [URL_B]: BODY });
   const { bundle, rows } = await listsUpdate(ctx);
   assert.deepEqual(rows, [
     { error: null, names: NAMES, url: URL_A },
@@ -156,7 +156,7 @@ void test('http error keeps the old file and sets last_error', async () => {
   const file = join(ctx.listsDir, listFileName(URL_A));
   mkdirSync(ctx.listsDir, { recursive: true });
   writeFileSync(file, BODY);
-  ctx.listFetch = okFetch({ [URL_A]: { status: 503 } });
+  ctx.deps.listFetch = okFetch({ [URL_A]: { status: 503 } });
   const { rows } = await listsUpdate(ctx);
   assert.deepEqual(rows, [{ error: 'http 503', names: 0, url: URL_A }]);
   assert.equal(readFileSync(file, 'utf8'), BODY);
@@ -173,7 +173,7 @@ void test('a fetched list under a third keeps the last good file', async () => {
   const file = join(ctx.listsDir, listFileName(URL_A));
   mkdirSync(ctx.listsDir, { recursive: true });
   writeFileSync(file, BODY);
-  ctx.listFetch = okFetch({ [URL_A]: '||one.example.com^\n' });
+  ctx.deps.listFetch = okFetch({ [URL_A]: '||one.example.com^\n' });
   const { rows } = await listsUpdate(ctx);
   assert.equal(rows[0]?.names, 0);
   assert.match(rows[0]?.error ?? '', /^list shrunk 30 → 1$/);
@@ -190,7 +190,7 @@ void test('a fetched list keeping a third is ok', async () => {
     { length: 10 },
     (_, i) => `||n${i}.example.com^`,
   ).join('\n');
-  ctx.listFetch = okFetch({ [URL_A]: `${body}\n` });
+  ctx.deps.listFetch = okFetch({ [URL_A]: `${body}\n` });
   const { rows } = await listsUpdate(ctx);
   assert.deepEqual(rows, [{ error: null, names: 10, url: URL_A }]);
   const row = rowOf(ctx, URL_A);
@@ -209,8 +209,8 @@ void test('an oversized body errors and keeps the previous file', async () => {
   // a streamed body (res.body) is byte-counted as chunks arrive — past
   // the cap the read aborts and keeps the last good file like every
   // fetch failure
-  ctx.listMaxBytes = Buffer.byteLength(BODY);
-  ctx.listFetch = () =>
+  ctx.deps.listMaxBytes = Buffer.byteLength(BODY);
+  ctx.deps.listFetch = () =>
     Promise.resolve({
       body: new ReadableStream<Uint8Array>({
         start: (c) => {
@@ -238,7 +238,7 @@ void test('a res.url downgrade off https is an insecure redirect', async () => {
   writeFileSync(file, BODY);
   // undici reports the final URL after redirects — a fake without url
   // skips the check, an http: one refuses the body outright
-  ctx.listFetch = () =>
+  ctx.deps.listFetch = () =>
     Promise.resolve({
       ok: true,
       status: 200,
@@ -257,7 +257,7 @@ void test('an empty body fails like a fetch error', async () => {
   const { ctx } = fixtureCtx();
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
-  ctx.listFetch = okFetch({ [URL_A]: '# only comments\n! header\n' });
+  ctx.deps.listFetch = okFetch({ [URL_A]: '# only comments\n! header\n' });
   const { rows } = await listsUpdate(ctx);
   assert.equal(rows[0]?.error, 'no names in list');
   assert.equal(existsSync(join(ctx.listsDir, listFileName(URL_A))), false);
@@ -343,7 +343,7 @@ void test('orphan *.txt files are swept', async () => {
   mkdirSync(ctx.listsDir, { recursive: true });
   writeFileSync(join(ctx.listsDir, 'deadbeefdeadbeef.txt'), 'old');
   writeFileSync(join(ctx.listsDir, 'keep.md'), 'not a list');
-  ctx.listFetch = okFetch({ [URL_A]: BODY });
+  ctx.deps.listFetch = okFetch({ [URL_A]: BODY });
   await listsUpdate(ctx);
   const files = readdirSync(ctx.listsDir).sort();
   assert.deepEqual(files, [listFileName(URL_A), 'keep.md'].sort());
@@ -353,7 +353,7 @@ void test('unchanged content is not rewritten; status still stamps', async () =>
   const { ctx } = fixtureCtx();
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
-  ctx.listFetch = okFetch({ [URL_A]: BODY });
+  ctx.deps.listFetch = okFetch({ [URL_A]: BODY });
   await listsUpdate(ctx);
   const first = readFileSync(join(ctx.listsDir, listFileName(URL_A)), 'utf8');
   assert.equal(first, BODY);
@@ -379,11 +379,11 @@ void test('the store syncs to the catalog before fetching', async () => {
     { category: 'ads', url: 'https://gone.example/x.txt' },
   ]);
   setStatus(ctx, URL_A, { lastError: 'err', lastOk: '100', nameCount: 7 });
-  ctx.listSources = new Map([
+  ctx.deps.listSources = new Map([
     [URL_A, 'threat'], // category change — the row is kept
     [URL_B, 'ads'], // new — the sync inserts it before the fetch
   ]);
-  ctx.listFetch = okFetch({ [URL_A]: { status: 503 }, [URL_B]: BODY });
+  ctx.deps.listFetch = okFetch({ [URL_A]: { status: 503 }, [URL_B]: BODY });
   const { rows } = await listsUpdate(ctx);
   assert.deepEqual(rows, [
     { error: 'http 503', names: 0, url: URL_A },
@@ -408,7 +408,7 @@ void test('an unchanged catalog writes no sync audit', async () => {
   const { ctx } = fixtureCtx();
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
-  ctx.listFetch = okFetch({ [URL_A]: BODY });
+  ctx.deps.listFetch = okFetch({ [URL_A]: BODY });
   await listsUpdate(ctx);
   const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
   assert.equal(log.includes('lists-update catalog'), false);
@@ -441,7 +441,7 @@ void test('a fetched list of || lines without ^ fails as empty', async () => {
   const { ctx } = fixtureCtx();
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
-  ctx.listFetch = okFetch({
+  ctx.deps.listFetch = okFetch({
     [URL_A]: '||one.example.com\n||two.example.net\n',
   });
   const { rows } = await listsUpdate(ctx);
@@ -467,7 +467,7 @@ void test('an https redirect chain is followed hop by hop', async () => {
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
   const seen: string[] = [];
-  ctx.listFetch = (url, init) => {
+  ctx.deps.listFetch = (url, init) => {
     // auto-follow would walk the hops inside undici, unseen by the
     // https check — the option is load-bearing, assert it
     assert.equal(init?.redirect, 'manual');
@@ -506,7 +506,7 @@ void test('a plaintext middle hop is refused', async () => {
   writeFileSync(file, BODY);
   // https → http → https: the final res.url would look safe — the hop
   // walk refuses the plaintext hop itself
-  ctx.listFetch = (url) =>
+  ctx.deps.listFetch = (url) =>
     url === URL_A
       ? Promise.resolve(redirectTo(302, 'http://mid.example/x.txt'))
       : Promise.reject(new Error('connection refused'));
@@ -521,7 +521,7 @@ void test('a redirect loop past the hop cap errors', async () => {
   const { ctx } = fixtureCtx();
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
-  ctx.listFetch = () => Promise.resolve(redirectTo(301, URL_A));
+  ctx.deps.listFetch = () => Promise.resolve(redirectTo(301, URL_A));
   const { rows } = await listsUpdate(ctx);
   assert.deepEqual(rows, [
     { error: 'too many redirects', names: 0, url: URL_A },
@@ -532,7 +532,7 @@ void test('a redirect without Location falls into http <status>', async () => {
   const { ctx } = fixtureCtx();
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
-  ctx.listFetch = okFetch({ [URL_A]: { status: 301 } });
+  ctx.deps.listFetch = okFetch({ [URL_A]: { status: 301 } });
   const { rows } = await listsUpdate(ctx);
   assert.deepEqual(rows, [{ error: 'http 301', names: 0, url: URL_A }]);
 });

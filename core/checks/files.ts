@@ -39,13 +39,13 @@ const snapshot = async (ctx: ServerContext): Promise<Snapshot> => {
       [bin.xargs, '-0', '-r', bin.sha256sum],
       [bin.awk, HASH_AWK],
     ],
-    { runner: ctx.runner, stderr: 'capture' },
+    { runner: ctx.deps.runner, stderr: 'capture' },
   );
   const links = await run(
     [bin.find, ...paths, '-xdev', '-type', 'l', '-printf', '%p\\tlink:%l\\n'],
     // allowFail: a missing/unreadable root makes find exit 1 while still
     // printing the rest — the partial output is kept
-    { allowFail: true, runner: ctx.runner, stderr: 'ignore' },
+    { allowFail: true, runner: ctx.deps.runner, stderr: 'ignore' },
   );
   const lines = `${files.last.stdout}${links.stdout}`.split('\n');
   if (lines.at(-1) === '') {
@@ -174,7 +174,7 @@ const checkFilesInto = async (
   const now = join(dir, 'files.now');
   const reported = join(dir, 'files.reported');
   const log = join(dir, 'files.log');
-  const nowMs = ctx.nowMs ?? Date.now();
+  const nowMs = ctx.deps.nowMs ?? Date.now();
 
   if (opts.accept) {
     const snap = await snapshot(ctx);

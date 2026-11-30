@@ -94,7 +94,7 @@ const caddyRunner = (
 void test('update-caddy --build-only stops before the swap', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { calls, runner } = caddyRunner();
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { emit, err, out } = collectEmit();
   // version, build, module checks, version
   // --build-only exit; the swap never runs
@@ -131,7 +131,7 @@ void test('update-caddy --build-only stops before the swap', async () => {
 void test('update-caddy swaps the binary and reports the new version', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { calls, runner } = caddyRunner();
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { emit, err, out } = collectEmit();
   // validate(env) → chown → cp prev → stop →
   // install → start → is-active → final version
@@ -183,7 +183,7 @@ void test('update-caddy missing ovh module stops before new version', async () =
   const { calls, runner } = caddyRunner({
     listModules: 'http.handlers.layer4\n',
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { emit, err, out } = collectEmit();
   // grep -q ovh fails → NxdError before 'new version'
   await assert.rejects(
@@ -205,7 +205,7 @@ void test('update-caddy missing layer4 module stops before new version', async (
   const { calls, runner } = caddyRunner({
     listModules: 'http.handlers.ovh\nhttp.handlers.foo\n',
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { emit, err, out } = collectEmit();
   // ovh passed, layer4 fails
   await assert.rejects(
@@ -225,7 +225,7 @@ void test('update-caddy missing layer4 module stops before new version', async (
 void test('update-caddy xcaddy build failure propagates ExecError', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { calls, runner } = caddyRunner({ buildCode: 1 });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { emit, out } = collectEmit();
   // set -e: build failure exits with its code
   await assert.rejects(updateCaddy(ctx, { buildOnly: false, emit }), ExecError);
@@ -236,7 +236,7 @@ void test('update-caddy xcaddy build failure propagates ExecError', async () => 
 void test('update-caddy validate failure stops before the swap', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { calls, runner } = caddyRunner({ validateCode: 1 });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { emit, out } = collectEmit();
   // the inner bash -c's last-command status feeds
   // set -e → ExecError, the swap never runs
@@ -263,7 +263,7 @@ void test('update-caddy inactive caddy restores caddy.prev', async () => {
   // interleaved event log: the restore notice must emit before the
   // restore argv, in order
   const events: string[] = [];
-  ctx.runner = {
+  ctx.deps.runner = {
     spawn(argv, options) {
       events.push(`spawn ${argv.join(' ')}`);
       return runner.spawn(argv, options);
@@ -304,7 +304,7 @@ void test('update-caddy inactive caddy restores caddy.prev', async () => {
 void test('update-caddy masked version failures print empty versions', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { runner } = caddyRunner({ versionCode: 1 });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { emit, out } = collectEmit();
   // $(caddy version) failure is masked by echo
   // the built binary's version probe still answers
@@ -319,7 +319,7 @@ void test('update-caddy masked version failures print empty versions', async () 
 void test('update-caddy missing env files → validate env lacks the keys', async () => {
   const { ctx } = makeCtx(); // no configEnv/caddyOvhEnv presets
   const { calls, runner } = caddyRunner();
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { emit } = collectEmit();
   // the inner bash -c has no set -e: validate runs
   // anyway with whatever the files provided (nothing here)

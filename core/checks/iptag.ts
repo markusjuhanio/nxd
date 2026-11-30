@@ -69,7 +69,7 @@ export const makeIpTagger = async (ctx: ServerContext): Promise<IpTagger> => {
           '+time=1',
           '+tries=1',
         ],
-        { allowFail: true, runner: ctx.runner, stderr: 'ignore' },
+        { allowFail: true, runner: ctx.deps.runner, stderr: 'ignore' },
       );
       // the literal first line, empty included
       homeIp = r.stdout.split('\n')[0] ?? '';
@@ -92,7 +92,7 @@ export const makeIpTagger = async (ctx: ServerContext): Promise<IpTagger> => {
         [bin.dig, '-x', ip, '+short', '+time=1', '+tries=1'],
         {
           allowFail: true,
-          runner: ctx.runner,
+          runner: ctx.deps.runner,
           stderr: 'ignore',
           timeoutMs: 2000,
         },

@@ -74,7 +74,7 @@ void test('droppedPorts returns filtered lines; --since from reset', async () =>
   const { calls, runner } = makeRunner({
     [bin.journalctl]: () => ({ stdout: `${journal}\n` }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   assert.deepEqual(await droppedPorts(ctx), [
     'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1111 DPT=53 LEN=60',
   ]);
@@ -89,7 +89,7 @@ void test('droppedPorts empty journal → empty list', async () => {
   const { runner } = makeRunner({
     [bin.journalctl]: () => ({ stdout: '' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   assert.deepEqual(await droppedPorts(ctx), []);
 });
 
@@ -98,6 +98,6 @@ void test('droppedPorts journalctl failure → ExecError propagates', async () =
   const { runner } = makeRunner({
     [bin.journalctl]: () => ({ code: 3, stderr: 'no journal\n' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await assert.rejects(droppedPorts(ctx), ExecError);
 });

@@ -30,7 +30,7 @@ void test('update-profile kids happy path', async () => {
   const { ctx } = fixtureCtx();
   seedAcmeCert(ctx); // certEnddate reads a real PEM now
   const { calls, runner } = profileRunner();
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   // arg order, row+fields, uuids
   // kids failover, sign+install, echoes
@@ -96,7 +96,7 @@ void test('update-profile kids happy path', async () => {
 
 void test('update-profile usage and name errors', async () => {
   const { ctx } = fixtureCtx();
-  ctx.runner = profileRunner().runner;
+  ctx.deps.runner = profileRunner().runner;
   const { err, io, out } = makeIo();
   // missing user → usage before anything else
   assert.equal(await runMain(main, ctx, [], io), 1);
@@ -146,7 +146,7 @@ void test('update-profile missing sni/dl reports the resurrected diagnostic', as
     },
   });
   const { calls, runner } = profileRunner();
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   // the $(grep) assignment failed silently in bash; the typed
   // core reports 'sni or dl missing' instead (resurrected text)
@@ -180,7 +180,7 @@ void test('update-profile bad dl → invalid', async () => {
     },
   });
   const { calls, runner } = profileRunner();
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'default'], io), 1);
   assert.equal(stderrText(err), 'bad dl for a1x_liisa/default\n');
@@ -207,7 +207,7 @@ void test('update-profile bad sni → invalid', async () => {
     },
   });
   const { calls, runner } = profileRunner();
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'default'], io), 1);
   assert.equal(stderrText(err), 'bad sni for a1x_liisa/default\n');
@@ -221,7 +221,7 @@ void test('update-profile openssl sign failure returns its code', async () => {
     [bin.install]: () => ({}),
     [bin.openssl]: () => ({ code: 1 }), // smime fails; x509 never reached
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 1);
   assert.equal(stdoutText(out), '');
@@ -237,7 +237,7 @@ void test('update-profile install -d failure stops before file install', async (
     [bin.install]: (argv) => (argv.includes('-d') ? { code: 1 } : {}),
     [bin.openssl]: () => ({}),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { io, out } = makeIo();
   // install -d fails → set -e exit before the file install and the echoes
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 1);
@@ -251,7 +251,7 @@ void test('update-profile missing cert file prints empty date', async () => {
     [bin.install]: () => ({}),
     [bin.openssl]: () => ({}),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { io, out } = makeIo();
   // the $(openssl x509 …) failure was masked by echo; certEnddate
   // returns '' the same way for an unreadable file

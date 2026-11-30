@@ -38,9 +38,9 @@ import {
 } from '../../helpers.ts';
 
 const lifeCtx = (ctx: ServerContext) => {
-  ctx.dohProbe = doh200;
-  ctx.dotQuery = dotIps(['192.0.2.1']);
-  ctx.sleep = noSleep;
+  ctx.deps.dohProbe = doh200;
+  ctx.deps.dotQuery = dotIps(['192.0.2.1']);
+  ctx.deps.sleep = noSleep;
 };
 
 void test('add-user both arg forms and qps', async () => {
@@ -53,7 +53,7 @@ void test('add-user both arg forms and qps', async () => {
     [bin.sudo]: () => ({}),
     [bin.systemctl]: () => ({}),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   lifeCtx(ctx);
   // <account> <name> [qps] → a1x_newbie, qps 75 → rate limit applied
   const { err, io, out } = makeIo();
@@ -82,7 +82,7 @@ void test('add-user both arg forms and qps', async () => {
   }
   // <acct_name> [qps] form, qps 0 → no rate-limit call
   const { ctx: ctx2 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx2.runner = runner;
+  ctx2.deps.runner = runner;
   lifeCtx(ctx2);
   const { io: i2, out: o2 } = makeIo();
   assert.equal(await runMain(main, ctx2, ['a1x_quiet', '0'], i2), 0);
@@ -94,7 +94,7 @@ void test('add-user both arg forms and qps', async () => {
 
 void test('add-user accepts "service" as a plain name', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.runner = lifeRunner().runner;
+  ctx.deps.runner = lifeRunner().runner;
   lifeCtx(ctx);
   const { err, io, out } = makeIo();
   // the service own-domain level is gone — 'service' is a valid name
@@ -115,7 +115,7 @@ void test('add-user accepts "service" as a plain name', async () => {
 
 void test('add-user validation and quota errors', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.runner = lifeRunner().runner;
+  ctx.deps.runner = lifeRunner().runner;
   lifeCtx(ctx);
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
@@ -148,7 +148,7 @@ void test('add-user validation and quota errors', async () => {
   });
   const { ctx: ctx2 } = fixtureCtx();
   seedStore(ctx2, tight);
-  ctx2.runner = lifeRunner().runner;
+  ctx2.deps.runner = lifeRunner().runner;
   lifeCtx(ctx2);
   const { err: e2, io: i2 } = makeIo();
   assert.equal(await runMain(main, ctx2, ['b2y', 'new'], i2), 1);
@@ -165,10 +165,10 @@ void test('add-user propagates the add-profile failure (no more masking)', async
     [bin.sudo]: () => ({}),
     [bin.systemctl]: () => ({}),
   });
-  ctx.runner = runner;
-  ctx.dohProbe = () =>
+  ctx.deps.runner = runner;
+  ctx.deps.dohProbe = () =>
     Promise.reject(new ExecError({ argv: ['curl'], code: 7, signal: null }));
-  ctx.sleep = noSleep;
+  ctx.deps.sleep = noSleep;
   const { err, io, out } = makeIo();
   // dohProbe throws → addProfile restores the store rows and throws;
   // add-user STOPS: no rate-limit attempt (the old 'no such user'

@@ -52,7 +52,7 @@ void test('safesearch-update writes on change, exit 0', async () => {
   const { runner } = makeRunner({
     [bin.dig]: digHandler(SAFE_ANSWERS),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(stdoutText(out), 'updated\n');
@@ -71,7 +71,7 @@ void test('safesearch-update no change, exit 0', async () => {
   const { runner } = makeRunner({
     [bin.dig]: digHandler(SAFE_ANSWERS),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(stdoutText(out), 'no change\n');
@@ -88,7 +88,7 @@ void test('safesearch-update resolve failure prints to stderr, exit 1', async ()
   const { runner } = makeRunner({
     [bin.dig]: digHandler(answers),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   // the failure line moved stdout → stderr with the core/commands split
   assert.equal(await runMain(main, ctx, [], io), 1);

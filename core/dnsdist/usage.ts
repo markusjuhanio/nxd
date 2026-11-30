@@ -42,7 +42,7 @@ export const getUsage = (ctx: ServerContext, days: number): UsageData => {
   if (!Number.isInteger(days) || days < 1) {
     throw new NxdError('invalid', 'days must be a number, at least 1');
   }
-  const nowMs = ctx.nowMs ?? Date.now();
+  const nowMs = ctx.deps.nowMs ?? Date.now();
   // the window's oldest existing day (null = no data)
   const files = statsDayFiles(ctx, days, nowMs);
   const firstDay = files.length === 0 ? null : files[files.length - 1].ymd;

@@ -128,8 +128,8 @@ export const addProfile = async (
   acctArg: string,
   opts?: { checks?: (db: DatabaseSync) => void },
 ): Promise<AddedProfile> => {
-  const probe = ctx.dohProbe ?? dohProbeHttps;
-  const nap = ctx.sleep ?? delay;
+  const probe = ctx.deps.dohProbe ?? dohProbeHttps;
+  const nap = ctx.deps.sleep ?? delay;
   // DOMAIN from config.env, used for sni + URLs
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
   // resolve the user; the audit line needs the resolved id before
@@ -248,7 +248,7 @@ export const addProfile = async (
   try {
     dot =
       (
-        await (ctx.dotQuery ?? dotQuery)({
+        await (ctx.deps.dotQuery ?? dotQuery)({
           name: 'example.com',
           servername: sniHost,
           timeoutMs: 5000,
@@ -346,8 +346,8 @@ export const deleteProfile = async (
     recursive: true,
   });
   // stats drop for user/profile (past days' files only)
-  statsDrop(ctx, u, ctx.nowMs ?? Date.now(), prof);
-  threatDrop(ctx, u, ctx.nowMs ?? Date.now(), prof);
+  statsDrop(ctx, u, ctx.deps.nowMs ?? Date.now(), prof);
+  threatDrop(ctx, u, ctx.deps.nowMs ?? Date.now(), prof);
 };
 
 // The shared rotate shape (rotate-*): one transaction updates the

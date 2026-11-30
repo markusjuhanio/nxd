@@ -53,7 +53,7 @@ export const main = async (
   const h = stream([bin.tail, '-n', '50', '-F', st.logPath], {
     onLine: (line) =>
       io.out.write(`${io.tty === true ? colorDebugLine(line) : line}\n`),
-    runner: ctx.runner,
+    runner: ctx.deps.runner,
     stderr: 'ignore',
   });
   const { code } = await h.closed;

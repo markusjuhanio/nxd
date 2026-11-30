@@ -55,7 +55,7 @@ void test('safesearch-update writes on change', async () => {
   const { calls, runner } = makeRunner({
     [bin.dig]: digHandler(SAFE_ANSWERS),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   assert.deepEqual(await safesearchUpdate(ctx), { changed: true });
   assert.deepEqual(readStore(ctx.dataDb, listSafesearchRows), SAFE_ROWS);
   // 4 targets × A+AAAA (the bundle publish's install/cp calls ride along)
@@ -78,7 +78,7 @@ void test('safesearch-update no change', async () => {
   const { runner } = makeRunner({
     [bin.dig]: digHandler(SAFE_ANSWERS),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   assert.deepEqual(await safesearchUpdate(ctx), { changed: false });
   assert.deepEqual(readStore(ctx.dataDb, listSafesearchRows), SAFE_ROWS);
   // identical addresses → no write, no new bundle version
@@ -95,7 +95,7 @@ void test('safesearch-update resolve failure keeps the stored rows', async () =>
   const { calls, runner } = makeRunner({
     [bin.dig]: digHandler(answers),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   // first empty target stops the run
   await assert.rejects(safesearchUpdate(ctx), (e: unknown) => {
     assert.ok(e instanceof NxdError);
@@ -115,7 +115,7 @@ void test('safesearch-update refuses a missing store without creating it', async
   const { runner } = makeRunner({
     [bin.dig]: digHandler(SAFE_ANSWERS),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await assert.rejects(safesearchUpdate(ctx), (e: unknown) => {
     assert.ok(e instanceof NxdError);
     assert.equal(e.kind, 'not-found');

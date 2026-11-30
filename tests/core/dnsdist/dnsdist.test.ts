@@ -26,7 +26,7 @@ void test('sync-dnsdist-cert copies cert and restarts dnsdist', async () => {
     [bin.openssl]: okOpenssl,
     [bin.systemctl]: () => ({}),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   // pair verified first, then dir 750 root:_dnsdist, two installs
   // 640 root:_dnsdist, restart
   await syncDnsdistCert(ctx);
@@ -84,7 +84,7 @@ void test('sync-dnsdist-cert install .key failure stops before restart', async (
     [bin.openssl]: okOpenssl,
     [bin.systemctl]: () => ({}),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await assert.rejects(syncDnsdistCert(ctx), ExecError);
   assert.equal(calls.length, 7); // 4 openssl + chown + install crt + install key
   assert.ok(calls.every((c) => c.argv[0] !== bin.systemctl));
@@ -99,7 +99,7 @@ void test('sync-dnsdist-cert chown failure stops everything', async () => {
     [bin.openssl]: okOpenssl,
     [bin.systemctl]: () => ({}),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await assert.rejects(syncDnsdistCert(ctx), ExecError);
   assert.deepEqual(calls.map((c) => c.argv).slice(4), [
     [bin.chown, 'root:_dnsdist', ctx.dnsdistTlsDir],
@@ -115,7 +115,7 @@ void test('sync-dnsdist-cert restart failure propagates ExecError', async () => 
     // set -e: restart is the last fallible step
     [bin.systemctl]: () => ({ code: 1 }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await assert.rejects(syncDnsdistCert(ctx), ExecError);
   assert.equal(calls.length, 8); // 4 openssl + chown + 2 installs + restart
 });
@@ -128,7 +128,7 @@ void test('sync-dnsdist-cert missing config.env → wildcard_. paths', async () 
     [bin.openssl]: okOpenssl,
     [bin.systemctl]: () => ({}),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   // bash's failed `.` leaves DOMAIN unset →
   // the literal `wildcard_.` prefix keeps its trailing dot
   await syncDnsdistCert(ctx);
@@ -153,7 +153,7 @@ void test('sync-dnsdist-cert corrupt source pair → NxdError, no install, no re
         argv.includes(`${src}.${ext}`) ? { code: 1 } : okOpenssl(argv),
       [bin.systemctl]: () => ({}),
     });
-    ctx.runner = runner;
+    ctx.deps.runner = runner;
     await assert.rejects(syncDnsdistCert(ctx), NxdError);
     assert.ok(
       calls.every(
@@ -177,7 +177,7 @@ void test('sync-dnsdist-cert mismatched pair → NxdError, no install, no restar
           : {},
     [bin.systemctl]: () => ({}),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await assert.rejects(syncDnsdistCert(ctx), NxdError);
   assert.ok(
     calls.every(

@@ -51,6 +51,6 @@ export const dotBlockedLines = (lines: string[]): string[] => {
 // window. Throws ExecError when the journal cannot be read — the command
 // maps that to the child's exit code (nonzero only means "log unreadable").
 export const droppedPorts = async (ctx: ServerContext): Promise<string[]> => {
-  const nowSec = Math.floor((ctx.nowMs ?? Date.now()) / 1000);
+  const nowSec = Math.floor((ctx.deps.nowMs ?? Date.now()) / 1000);
   return droppedLines(await kernelJournal(ctx, checkSince(ctx, nowSec)));
 };

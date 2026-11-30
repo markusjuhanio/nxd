@@ -108,7 +108,7 @@ export const collectState = async (
   ): Promise<void> => {
     const r = await run(argv, {
       allowFail,
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
       stderr: allowFail ? 'ignore' : 'inherit',
     });
     writeFileSync(join(stateDir, name), r.stdout);
@@ -135,7 +135,7 @@ export const collectState = async (
   const v = async (argv: string[]): Promise<string> => {
     const r = await run(argv, {
       allowFail: true,
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
       stderr: 'merge',
     });
     return r.stdout;
@@ -145,7 +145,7 @@ export const collectState = async (
   const ub = async (): Promise<string> => {
     const r = await run([bin.unbound, '-V'], {
       allowFail: true,
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
       stderr: 'capture',
     });
     return head1(r.stdout) + r.stderr;
@@ -194,12 +194,12 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
   // a mount failure exits before the trap exists
   const mp = await run([bin.mountpoint, '-q', mnt], {
     allowFail: true,
-    runner: ctx.runner,
+    runner: ctx.deps.runner,
   });
   if (mp.code !== 0) {
-    await run([bin.mount, mnt], { runner: ctx.runner });
+    await run([bin.mount, mnt], { runner: ctx.deps.runner });
   }
-  const nowMs = ctx.nowMs ?? Date.now();
+  const nowMs = ctx.deps.nowMs ?? Date.now();
   const d = localYmd(nowMs);
   const w = mkdtempSync(join(tmpdir(), 'backup-'));
   let umounted = false;
@@ -211,7 +211,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
     // a failing umount becomes the run's failure (exit 1);
     // trapSignals still swallows it on the signal path where 128+n
     // must win
-    await run([bin.umount, mnt], { runner: ctx.runner });
+    await run([bin.umount, mnt], { runner: ctx.deps.runner });
   };
   const cleanup = async () => {
     // the workdir goes even when umount fails — it holds state/* +
@@ -230,7 +230,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
     const list = infraList(ctx.backupRoot);
     await run(
       [bin.tar, 'czf', join(w, 'files.tgz'), '-C', ctx.backupRoot, ...list],
-      { runner: ctx.runner },
+      { runner: ctx.deps.runner },
     );
     // mkdir -p + tar | age -R into <mnt>/infra
     mkdirSync(join(mnt, 'infra'), { recursive: true });
@@ -244,7 +244,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
         cwd: w,
         last: { stdout: 'ignore' },
         pipefail: true,
-        runner: ctx.runner,
+        runner: ctx.deps.runner,
         timeoutMs: 600_000,
       },
     );
@@ -257,7 +257,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
         `${ctx.adminAuditDir}/`,
         `${join(mnt, 'admin-audit')}/`,
       ],
-      { runner: ctx.runner },
+      { runner: ctx.deps.runner },
     );
     await run(
       [
@@ -269,9 +269,9 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
         '+7',
         '-delete',
       ],
-      { runner: ctx.runner },
+      { runner: ctx.deps.runner },
     );
-    const df = await run([bin.df, '-h', mnt], { runner: ctx.runner });
+    const df = await run([bin.df, '-h', mnt], { runner: ctx.deps.runner });
     const dfLine =
       df.stdout
         .split('\n')
@@ -294,7 +294,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
     const last = names.at(-1) ?? '';
     const size = statSync(join(mnt, 'infra', last)).size;
     const dfFree = await run([bin.df, '-h', '--output=avail', mnt], {
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
     });
     const free = (
       dfFree.stdout

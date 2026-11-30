@@ -52,17 +52,17 @@ const scanCtx = (extraEnv = '') => {
       stdout: ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n',
     }),
   });
-  ctx.runner = dig.runner;
-  ctx.sleep = () => Promise.resolve();
+  ctx.deps.runner = dig.runner;
+  ctx.deps.sleep = () => Promise.resolve();
   return { ctx, dig, dir };
 };
 
 const fakeScan = (
-  ctx: { devinFetch?: unknown },
+  ctx: { deps: { devinFetch?: unknown } },
   over: Partial<ScanOutput> = {},
 ) => {
   let posts = 0;
-  ctx.devinFetch = (_url: string, init?: { method?: string }) => {
+  ctx.deps.devinFetch = (_url: string, init?: { method?: string }) => {
     const body =
       init?.method === 'POST'
         ? (() => {
@@ -117,7 +117,7 @@ void test('scan-domain missing API config prints a scan error without secrets', 
       stdout: ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n',
     }),
   });
-  ctx.runner = dig.runner;
+  ctx.deps.runner = dig.runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['example.net'], io), 0);
   assert.equal(stderrText(err), '');

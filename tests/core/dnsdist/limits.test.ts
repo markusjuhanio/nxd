@@ -57,7 +57,7 @@ const auditLog = (ctx: { adminAuditDir: string }): string => {
 void test('applyLimit sets the store row, audits and republishes the bundle', async () => {
   const { ctx } = fixtureCtx();
   const { calls, runner } = makeRunner({ [bin.systemctl]: () => ({}) });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await applyLimit(ctx, 'a1x_matti', '75');
   // the row is committed in the store — the only data source now
   assert.equal(storeLimits(ctx).get('a1x_matti'), '75');
@@ -81,7 +81,7 @@ void test('applyLimit bundle-publish failure: error surfaces, audit+DB committed
     [bin.install]: () => ({ code: 1 }),
     [bin.systemctl]: () => ({}),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await assert.rejects(
     () => applyLimit(ctx, 'a1x_matti', '75'),
     /exited with code 1/,
@@ -95,7 +95,7 @@ void test('applyLimit bundle-publish failure: error surfaces, audit+DB committed
 void test('applyLimit delete / _ip-zero / dnsdist restart', async () => {
   const { ctx } = fixtureCtx();
   const { calls, runner } = makeRunner({ [bin.systemctl]: () => ({}) });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   // qps '0' deletes a user key; '00' deletes too (decimal [ ] compare)
   await applyLimit(ctx, 'a1x_liisa', '0');
   assert.equal(storeLimits(ctx).has('a1x_liisa'), false);
@@ -115,7 +115,7 @@ void test('applyLimit delete / _ip-zero / dnsdist restart', async () => {
 void test('applyLimit failures: unknown user/account write nothing', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({ [bin.systemctl]: () => ({}) });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await assert.rejects(
     () => applyLimit(ctx, 'ghost_user', '5'),
     /no such user: ghost_user/,

@@ -198,7 +198,7 @@ export const buildPublicPage = async (
   if (live) {
     await run(
       [bin.install, '-m', '644', join(outDir, 'index.html'), ctx.publicIndex],
-      { runner: ctx.runner },
+      { runner: ctx.deps.runner },
     );
   }
   return { domain, live };
@@ -224,7 +224,7 @@ export const setPublicPage = async (
     // create the live dir, install the page 644, dir stays 755
     mkdirSync(dir, { recursive: true });
     await run([bin.install, '-m', '644', built, join(dir, 'index.html')], {
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
     });
     chmodSync(dir, 0o755);
     return { domain };

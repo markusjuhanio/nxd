@@ -16,7 +16,7 @@ import {
 
 void test('live [seconds] usage errors', async () => {
   const { ctx } = fixtureCtx();
-  ctx.runner = makeRunner({}).runner;
+  ctx.deps.runner = makeRunner({}).runner;
   for (const arg of ['abc', '4', '5x', '-5', '9'.repeat(400)]) {
     const { err, io } = makeIo();
     assert.equal(await runMain(main, ctx, [arg], io), 1, arg);
@@ -26,7 +26,7 @@ void test('live [seconds] usage errors', async () => {
 
 void test('live [seconds] forwards the window to the header', async () => {
   const { ctx } = fixtureCtx();
-  ctx.runner = makeRunner({}).runner;
+  ctx.deps.runner = makeRunner({}).runner;
   for (const [args, iv] of [
     [[], '30'],
     [['5'], '5'],

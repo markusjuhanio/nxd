@@ -513,6 +513,7 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     debugDir: join(dir, 'debug'),
     deployLog: join(dir, 'nxd-deploy.log'),
     deployStateDir: join(dir, 'deploy-state'),
+    deps: {},
     devinApiEnv: join(dir, 'devin-api.env'),
     dnsdistBundleVersion: join(dir, 'bundle.version'),
     dnsdistConf: join(dir, 'dnsdist.conf'),
@@ -559,7 +560,7 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
   write(paths.ratelimitStats, files.ratelimitStats);
   const ctx: ServerContext = { ...paths };
   if (nowMs !== undefined) {
-    ctx.nowMs = nowMs;
+    ctx.deps.nowMs = nowMs;
   }
   return { ctx, dir };
 };
@@ -684,7 +685,7 @@ export const digHandler = (answers: Record<string, string>): SpawnHandler => {
   return (argv) => ({ stdout: answers[`${argv.at(-2)} ${argv.at(-1)}`] ?? '' });
 };
 
-// ctx.dotQuery fake (the in-process DoT probe, S3): resolves `ips` —
+// ctx.deps.dotQuery fake (the in-process DoT probe, S3): resolves `ips` —
 // add-profile's dot line reads [0], why's live answer reads the last
 // A record. A rejecting fake reads as '' like a probe failure.
 export const dotIps = (ips: string[]): DotQuery => {
@@ -882,7 +883,7 @@ export const fixtureCtx = (
   // writeStore publishes the cdb bundle on every write — a runner-less
   // test needs real install/cp behaviour or the bundle publish spawns
   // the real /usr/bin/install (-g _dnsdist fails off-server)
-  t.ctx.runner = makeRunner({
+  t.ctx.deps.runner = makeRunner({
     [bin.cp]: cpHandler,
     [bin.install]: installHandler,
   }).runner;
@@ -980,7 +981,7 @@ export const opensslSeq = (): SpawnHandler => {
 
 // Lifecycle runner: real cp, install ok, openssl silent (the Pi-hole
 // fakes are gone since C2-1 — own-domain rows are store rows the tests
-// assert directly; the DoT probe is the ctx.dotQuery hook since S3).
+// assert directly; the DoT probe is the ctx.deps.dotQuery hook since S3).
 // Returns the recorded spawn calls.
 export const lifeRunner = () => {
   const { calls, runner } = makeRunner({

@@ -1,5 +1,5 @@
 // Tests for core/scamwatch/discovery.ts — brand matching, the crt.sh and
-// Traficom adapters, and runDiscovery orchestration. ctx.discoverFetch is
+// Traficom adapters, and runDiscovery orchestration. ctx.deps.discoverFetch is
 // a fake (text-only and streaming-body variants); dig answers NOERROR so
 // every precheck falls through to the queue. No network runs.
 import assert from 'node:assert/strict';
@@ -27,12 +27,12 @@ const RSS_URL = `https://${TRAFICOM}/feed/rss/fi`;
 
 const discCtx = () => {
   const { ctx, dir } = makeCtx({}, NOW);
-  ctx.runner = makeRunner({
+  ctx.deps.runner = makeRunner({
     [bin.dig]: () => ({
       stdout: ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n',
     }),
   }).runner;
-  ctx.sleep = () => Promise.resolve();
+  ctx.deps.sleep = () => Promise.resolve();
   return { ctx, dir };
 };
 
@@ -176,7 +176,7 @@ void test('ct discovery queues fresh brand certs and drops old ones', async () =
       ],
     }),
   );
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   const result = await runDiscovery(ctx, ['ct']);
   const ct = result.sources[0];
   assert.equal(ct.error, '');
@@ -201,7 +201,7 @@ void test('ct official domains are filtered before submission', async () => {
       ],
     }),
   );
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   const result = await runDiscovery(ctx, ['ct']);
   const ct = result.sources[0];
   assert.equal(ct.results['official'], 1);
@@ -211,7 +211,7 @@ void test('ct official domains are filtered before submission', async () => {
 
 void test('ct all-queries-fail is one source error, others still run', async () => {
   const { ctx } = discCtx();
-  ctx.discoverFetch = () => Promise.reject(new Error('crt.sh down'));
+  ctx.deps.discoverFetch = () => Promise.reject(new Error('crt.sh down'));
   const result = await runDiscovery(ctx, ['ct']);
   assert.equal(result.sources[0].error, 'all crt.sh queries failed');
 });
@@ -237,7 +237,7 @@ void test('traficom discovery extracts article candidates into the queue', async
     }
     return undefined;
   });
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   const result = await runDiscovery(ctx, ['traficom']);
   const traf = result.sources[0];
   assert.equal(traf.error, '');
@@ -266,7 +266,7 @@ void test('traficom items off-host or non-https are never fetched', async () => 
   const fake = fakeFetch((url) =>
     url === RSS_URL ? { text: rssXml([offHost, plain]) } : undefined,
   );
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   const result = await runDiscovery(ctx, ['traficom']);
   assert.equal(result.sources[0].error, '');
   assert.deepEqual(fake.calls, [RSS_URL]);
@@ -288,7 +288,7 @@ void test('traficom article redirects off the host are refused', async () => {
     }
     return undefined;
   });
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   const result = await runDiscovery(ctx, ['traficom']);
   assert.equal(result.sources[0].error, '');
   // the failed fetch leaves the item unseen — retried on a later run
@@ -297,7 +297,7 @@ void test('traficom article redirects off the host are refused', async () => {
 
 void test('an oversized response is a per-source error', async () => {
   const { ctx } = discCtx();
-  ctx.discoverFetch = () =>
+  ctx.deps.discoverFetch = () =>
     Promise.resolve(toResponse({ text: 'x'.repeat(4 * 1024 * 1024 + 1) }));
   const result = await runDiscovery(ctx, ['traficom']);
   assert.match(result.sources[0].error, /response too large/);
@@ -316,7 +316,7 @@ void test('the streaming body path reads chunked responses', async () => {
       kw === 'nordea' ? [ctCert('nordea-stream.example.com', recent)] : [];
     return streamRes(JSON.stringify(certs));
   });
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   const result = await runDiscovery(ctx, ['ct']);
   assert.equal(result.sources[0].error, '');
   assert.ok(queueRow(ctx, 'nordea-stream.example.com') !== undefined);
@@ -335,7 +335,7 @@ void test('traficom item dedupe: a seen item is not refetched within 7 days', as
     }
     return undefined;
   });
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   await runDiscovery(ctx, ['traficom']);
   const firstCalls = fake.calls.length;
   await runDiscovery(ctx, ['traficom']);
@@ -365,7 +365,7 @@ void test('traficom pubDate window drops items older than 14 days', async () => 
     }
     return undefined;
   });
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   await runDiscovery(ctx, ['traficom']);
   assert.equal(fake.calls.includes(old.link), false);
   assert.equal(fake.calls.includes(fresh.link), true);
@@ -389,7 +389,7 @@ void test('traficom fetches at most 10 articles per run', async () => {
     }
     return undefined;
   });
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   await runDiscovery(ctx, ['traficom']);
   assert.equal(fake.calls.filter((u) => u !== RSS_URL).length, 10);
 });
@@ -419,7 +419,7 @@ void test('unknown-brand phishing articles become flag rows, brand articles do n
     }
     return undefined;
   });
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   const result = await runDiscovery(ctx, ['traficom']);
   assert.equal(result.sources[0].flagged, 1);
   const flag = discoveryGet(ctx, 'flag', unknownLink);
@@ -446,7 +446,7 @@ void test('the unknown-brand flag cap stops at five per run', async () => {
     }
     return undefined;
   });
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   const result = await runDiscovery(ctx, ['traficom']);
   assert.equal(result.sources[0].flagged, 5);
 });
@@ -466,7 +466,7 @@ void test('multi-word brand names in article text are not flagged', async () => 
     }
     return undefined;
   });
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   const result = await runDiscovery(ctx, ['traficom']);
   assert.equal(result.sources[0].flagged, 0);
   assert.equal(discoveryGet(ctx, 'flag', link), undefined);
@@ -484,7 +484,7 @@ void test('failed article fetches count toward the 10-fetch cap', async () => {
   const fake = fakeFetch((url) =>
     url === RSS_URL ? { text: rssXml(items) } : undefined,
   );
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   await runDiscovery(ctx, ['traficom']);
   assert.equal(fake.calls.filter((u) => u !== RSS_URL).length, 10);
 });
@@ -502,7 +502,7 @@ void test('flag titles are stripped of control characters', async () => {
     }
     return undefined;
   });
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   await runDiscovery(ctx, ['traficom']);
   const flag = discoveryGet(ctx, 'flag', link);
   assert.equal(flag?.detail, 'Huijaus [2J .fake');
@@ -511,7 +511,7 @@ void test('flag titles are stripped of control characters', async () => {
 void test('ct issues one query per uncovered brand keyword', async () => {
   const { ctx } = discCtx();
   const fake = fakeFetch(() => ({ text: '[]' }));
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   const result = await runDiscovery(ctx, ['ct']);
   assert.equal(result.sources[0].error, '');
   // 41 uncovered brand keys + 2 generic terms; covered keys
@@ -525,7 +525,7 @@ void test('a failed source never stops the other source', async () => {
   const { ctx } = discCtx();
   const link = `https://${TRAFICOM}/a/ok`;
   const items = [article(link, 'Traficom ok', NOW - 3600 * 1000)];
-  ctx.discoverFetch = (url) => {
+  ctx.deps.discoverFetch = (url) => {
     if (url === RSS_URL) {
       return Promise.resolve(toResponse({ text: rssXml(items) }));
     }
@@ -557,7 +557,7 @@ void test('invalid candidates are counted, never thrown', async () => {
     }
     return undefined;
   });
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   const result = await runDiscovery(ctx, ['traficom']);
   assert.equal(result.sources[0].invalid, 1);
 });
@@ -567,7 +567,7 @@ void test('a successful run marks the source row with the test clock', async () 
   const fake = fakeFetch((url) =>
     url === RSS_URL ? { text: rssXml([]) } : undefined,
   );
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   await runDiscovery(ctx, ['traficom']);
   const mark = discoveryGet(ctx, 'source', 'traficom');
   assert.equal(mark?.seenMs, NOW);
@@ -589,7 +589,7 @@ void test('seen suppression: a re-discovered host inside 30 days is not resubmit
     }
     return undefined;
   });
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   const result = await runDiscovery(ctx, ['traficom']);
   assert.equal(result.sources[0].results['seen'], 1);
   assert.equal(result.sources[0].submitted, 0);
@@ -626,7 +626,7 @@ void test('the background lane cap shows as queue-full results without seen-mark
     }
     return undefined;
   });
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   const result = await runDiscovery(ctx, ['traficom']);
   assert.equal(result.sources[0].results['queue-full'], 1);
   assert.equal(result.sources[0].submitted, 0);
@@ -640,7 +640,7 @@ void test('runDiscovery writes the queue database inside ctx.scanDir', async () 
   const fake = fakeFetch((url) =>
     url === RSS_URL ? { text: rssXml([]) } : undefined,
   );
-  ctx.discoverFetch = fake.fetch;
+  ctx.deps.discoverFetch = fake.fetch;
   await runDiscovery(ctx, ['traficom']);
   assert.equal(scanQueueDbPath(ctx), join(dir, 'scan', 'queue.sqlite'));
 });

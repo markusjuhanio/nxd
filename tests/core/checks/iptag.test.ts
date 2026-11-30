@@ -21,7 +21,7 @@ const tagger = async (
     return { stdout: domainAnswer };
   };
   const { runner } = makeRunner({ [bin.dig]: dig });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   return makeIpTagger(ctx);
 };
 
@@ -77,7 +77,7 @@ void test('single-label host prints whole (cut 10), cache dedups digs', async ()
       return { stdout: '93.184.216.34\n' };
     },
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const t = await makeIpTagger(ctx);
   assert.equal(await t.tag('2.2.2.2'), 'singlelabe'); // 'singlelabel' cut to 10
   assert.equal(await t.tag('2.2.2.2'), 'singlelabe');

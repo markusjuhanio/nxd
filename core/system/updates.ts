@@ -53,7 +53,7 @@ const caddyCur = async (ctx: ServerContext): Promise<string> => {
   try {
     const r = await run([bin.caddy, 'version'], {
       allowFail: true,
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
       stderr: 'ignore',
     });
     return r.stdout
@@ -67,13 +67,13 @@ const caddyCur = async (ctx: ServerContext): Promise<string> => {
 };
 
 export const checkUpdates = async (ctx: ServerContext): Promise<void> => {
-  const fetchFn = ctx.updateFetch ?? fetch;
+  const fetchFn = ctx.deps.updateFetch ?? fetch;
   const outDir = ctx.nxdUpdatesDir;
   mkdirSync(outDir, { recursive: true });
   chmodSync(outDir, 0o755);
   const upd: string[] = [];
   const errs: string[] = [];
-  const nowMs = ctx.nowMs ?? Date.now();
+  const nowMs = ctx.deps.nowMs ?? Date.now();
 
   const cur = await caddyCur(ctx);
   const latest = await caddyLatest(fetchFn);

@@ -172,7 +172,7 @@ export const acquireFileLock = async (
   path: string,
   opts: FileLockOpts,
 ): Promise<() => void> => {
-  const nap = ctx.sleep ?? delay;
+  const nap = ctx.deps.sleep ?? delay;
   const deadline = Date.now() + opts.waitMs;
   for (;;) {
     try {

@@ -38,7 +38,7 @@ void test('check-details section layout on degraded input', async () => {
     [bin.dig]: () => ({ stdout: '' }),
     [bin.journalctl]: () => ({ stdout: '' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   const text = stdoutText(out);
@@ -72,7 +72,7 @@ void test('check-details Lists row from the lists table', async () => {
     [bin.dig]: () => ({ stdout: '' }),
     [bin.journalctl]: () => ({ stdout: '' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.match(stdoutText(out), /^ {2}Lists · unknown · fetch 0\/0$/m);
@@ -87,7 +87,7 @@ void test('check-details DOT unknown on ss failure', async () => {
     [bin.journalctl]: () => ({ stdout: '' }),
     [bin.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { io, out } = makeIo();
   await runMain(main, ctx, [], io);
   assert.match(stdoutText(out), /^DOT · 0 conns · unknown/m);
@@ -108,7 +108,7 @@ void test('check-details Status row from the caddy access log', async () => {
     [bin.dig]: () => ({ stdout: '' }),
     [bin.journalctl]: () => ({ stdout: '' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.match(stdoutText(out), /^ {2}Status · 200×1$/m);

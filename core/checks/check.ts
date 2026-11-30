@@ -144,7 +144,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   // the store's profile rows feed every scan below
   // (a missing store reads as empty)
   const profRows = storeProfiles(ctx);
-  const nowMs = ctx.nowMs ?? Date.now();
+  const nowMs = ctx.deps.nowMs ?? Date.now();
   const nowSec = Math.floor(nowMs / 1000);
   const selfPids = ownPidChain();
   const warn: string[] = [];
@@ -154,7 +154,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   for (const s of CHECK_SERVICES) {
     const r = await run([bin.systemctl, 'is-active', s], {
       allowFail: true,
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
     });
     if (r.stdout.trim() !== 'active') {
       servicesDown.push(s);
@@ -394,7 +394,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   const rsyslog = (
     await run([bin.systemctl, 'is-active', 'rsyslog'], {
       allowFail: true,
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
     })
   ).stdout.trim();
   if (rsyslog !== 'active') {

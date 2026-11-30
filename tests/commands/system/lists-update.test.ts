@@ -24,7 +24,7 @@ const URL_B = 'https://lists.example.org/b.txt';
 const BODY = '||ads.example.com^\n||track.example.net^\n';
 
 // seeding the rows means declaring the catalog too — the run syncs the
-// store to ctx.listSources before fetching (C2-1)
+// store to ctx.deps.listSources before fetching (C2-1)
 const seedLists = (ctx: ServerContext) => {
   const db = openStore(ctx.dataDb);
   try {
@@ -35,7 +35,7 @@ const seedLists = (ctx: ServerContext) => {
   } finally {
     db.close();
   }
-  ctx.listSources = new Map([
+  ctx.deps.listSources = new Map([
     [URL_A, 'ads'],
     [URL_B, 'ads'],
   ]);
@@ -44,7 +44,7 @@ const seedLists = (ctx: ServerContext) => {
 void test('all lists ok → per-list lines, summary, exit 0', async () => {
   const { ctx } = fixtureCtx();
   seedLists(ctx);
-  ctx.listFetch = (url) =>
+  ctx.deps.listFetch = (url) =>
     Promise.resolve({
       ok: true,
       status: 200,
@@ -77,7 +77,7 @@ void test('all lists ok → per-list lines, summary, exit 0', async () => {
 void test('a failed list exits 1 and still prints its line', async () => {
   const { ctx } = fixtureCtx();
   seedLists(ctx);
-  ctx.listFetch = (url) =>
+  ctx.deps.listFetch = (url) =>
     url === URL_A
       ? Promise.resolve({
           ok: false,
@@ -108,7 +108,7 @@ void test('a failed list exits 1 and still prints its line', async () => {
 
 void test('an empty catalog errors without touching the network', async () => {
   const { ctx } = fixtureCtx(); // seeded store, empty lists
-  ctx.listSources = new Map(); // the sync can only empty it further
+  ctx.deps.listSources = new Map(); // the sync can only empty it further
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(stderrText(err), 'no lists configured\n');
@@ -118,7 +118,7 @@ void test('an empty catalog errors without touching the network', async () => {
 void test('a missing store with an empty catalog is the same error', async () => {
   const { ctx } = fixtureCtx();
   dropStore(ctx);
-  ctx.listSources = new Map();
+  ctx.deps.listSources = new Map();
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(stderrText(err), 'no lists configured\n');

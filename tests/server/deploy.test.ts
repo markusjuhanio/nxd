@@ -274,7 +274,7 @@ const fixture = (): Fixture => {
     },
   };
   const { calls, runner } = makeRunner(handlers);
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   return {
     binDir,
     calls,

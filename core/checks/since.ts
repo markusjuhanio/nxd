@@ -46,7 +46,7 @@ export const kernelJournal = async (
   const out = (
     await run(
       [bin.journalctl, '_TRANSPORT=kernel', '--since', since.sinceDate],
-      { runner: ctx.runner },
+      { runner: ctx.deps.runner },
     )
   ).stdout;
   const lines = out.split('\n');
@@ -70,7 +70,7 @@ export const checkWindow = async (
 // writes the epoch second to /etc/check-reset; the 'counters reset:'
 // message is rendered by the command.
 export const resetCheckWindow = (ctx: ServerContext): number => {
-  const nowSec = Math.floor((ctx.nowMs ?? Date.now()) / 1000);
+  const nowSec = Math.floor((ctx.deps.nowMs ?? Date.now()) / 1000);
   writeFileSync(ctx.checkReset, `${nowSec}\n`);
   return nowSec;
 };

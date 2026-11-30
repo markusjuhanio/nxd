@@ -27,7 +27,7 @@ import {
 
 void test('del-profile happy path cleans everything', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.runner = lifeRunner().runner;
+  ctx.deps.runner = lifeRunner().runner;
   // profile dir + uuid state exist before deletion
   mkdirSync(join(ctx.profileRoot, 'p-2222222222222222'), { recursive: true });
   writeFileSync(join(ctx.profileStateDir, 'a1x_liisa-kids.uuid'), 'u1\nu2\n');
@@ -53,7 +53,7 @@ void test('del-profile happy path cleans everything', async () => {
 
 void test('del-profile confirm outcomes and errors', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.runner = lifeRunner().runner;
+  ctx.deps.runner = lifeRunner().runner;
   // 'n' → cancelled, row kept
   const { io: i1, out: o1 } = makeIo();
   i1.in = inText('n\n', true);
@@ -86,7 +86,7 @@ void test('del-profile post-commit failure keeps the deletion', async () => {
   const { runner } = makeRunner({
     [bin.install]: () => ({ code: 9 }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   io.in = inText('y\n');
   // an ExecError propagates the child's own exit code (runMain's
@@ -125,7 +125,7 @@ void test('del-profile drops the profile own-domain rows', async () => {
       target: 'a1x_liisa',
     },
   ]);
-  ctx.runner = lifeRunner().runner;
+  ctx.deps.runner = lifeRunner().runner;
   const { io } = makeIo();
   io.in = inText('yes\n');
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);

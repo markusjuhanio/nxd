@@ -50,7 +50,7 @@ void test('setDebug on → store row + audit', async () => {
     },
   });
   const { calls, runner } = makeRunner({ [bin.install]: installHandler });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const r = await setDebug(ctx, 'liisa', '10');
   const exp = Math.floor(NOW / 1000) + 600;
   assert.deepEqual(r, { expiresAt: exp, user: 'a1x_liisa' });
@@ -70,7 +70,7 @@ void test('setDebug off → rows gone + RAM log removed', async () => {
     rows: { debug: [{ epoch: String(exp), user: 'a1x_liisa' }] },
   });
   const { runner } = makeRunner({ [bin.install]: installHandler });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const log = join(dir, 'debug', 'a1x_liisa.log');
   writeFileSync(log, 'query log\n');
   const r = await setDebug(ctx, 'liisa', 'off');
@@ -83,7 +83,7 @@ void test('setDebug off → rows gone + RAM log removed', async () => {
 void test('setDebug publish failure: error surfaces, audit+DB committed', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({ [bin.install]: () => ({ code: 1 }) });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await assert.rejects(
     () => setDebug(ctx, 'liisa', '10'),
     /exited with code 1/,
@@ -100,7 +100,7 @@ void test('setDebug publish failure: error surfaces, audit+DB committed', async 
 void test('setDebug validation errors', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({ [bin.install]: installHandler });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await assert.rejects(setDebug(ctx, 'ghost', '5'), (e: unknown) => {
     assert.ok(e instanceof NxdError);
     assert.equal(e.message, 'user not found: ghost');

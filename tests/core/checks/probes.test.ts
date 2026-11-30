@@ -72,7 +72,7 @@ void test('dnsProbes blocked/dnsok/dnssec', async () => {
     return { stdout: '' };
   };
   const { runner } = makeRunner({ [bin.dig]: dig });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   assert.deepEqual(await dnsProbes(ctx), {
     adblock: 'blocked',
     dnsok: '192.0.2.1',
@@ -94,7 +94,7 @@ void test('dnsProbes NOT blocked / FAIL paths', async () => {
       return { stdout: '' };
     },
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const r = await dnsProbes(ctx);
   assert.equal(r.adblock, 'NOT blocked');
   assert.equal(r.dnssec, 'FAIL');
@@ -128,7 +128,7 @@ void test('dotOpen counts non-loopback :853 conns', async () => {
         'ESTAB 0 0 127.0.0.1:853 5.6.7.8:853\n',
     }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   assert.equal(await dotOpen(ctx), 1);
 });
 
@@ -146,7 +146,7 @@ void test('listeningPorts EXPECTED allowlist', async () => {
         'udp   UNCONN 0 0    *:99999      *:*\n', // >=32768 → skipped
     }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   assert.equal(await listeningPorts(ctx), 'tcp/8443 tcp/9999 ');
 });
 
@@ -156,7 +156,7 @@ void test('dotOpen is null when ss fails', async () => {
   const { runner } = makeRunner({
     [bin.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   assert.equal(await dotOpen(ctx), null);
 });
 
@@ -166,6 +166,6 @@ void test('listeningPorts is null when ss fails', async () => {
   const { runner } = makeRunner({
     [bin.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   assert.equal(await listeningPorts(ctx), null);
 });

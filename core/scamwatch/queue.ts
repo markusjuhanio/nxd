@@ -570,7 +570,14 @@ export const discoveryMark = (
 ): void => {
   const db = openScanQueue(ctx);
   try {
-    markDiscoveryRow(db, kind, key, detail, source, ctx.nowMs ?? Date.now());
+    markDiscoveryRow(
+      db,
+      kind,
+      key,
+      detail,
+      source,
+      ctx.deps.nowMs ?? Date.now(),
+    );
   } finally {
     db.close();
   }
@@ -598,7 +605,7 @@ export const discoveryPrune = (ctx: ServerContext): void => {
   const db = openScanQueue(ctx);
   try {
     db.prepare('DELETE FROM scan_discovery WHERE seen_ms < ?').run(
-      (ctx.nowMs ?? Date.now()) - DISCOVERY_PRUNE_MS,
+      (ctx.deps.nowMs ?? Date.now()) - DISCOVERY_PRUNE_MS,
     );
   } finally {
     db.close();
@@ -611,7 +618,7 @@ export const discoveryPrune = (ctx: ServerContext): void => {
 export const markScanReviewed = (ctx: ServerContext, host: string): boolean => {
   const db = openScanQueue(ctx);
   try {
-    const nowMs = ctx.nowMs ?? Date.now();
+    const nowMs = ctx.deps.nowMs ?? Date.now();
     const result = db
       .prepare(
         'UPDATE scan_queue SET reviewed_ms = ?, updated_ms = ? WHERE host = ? ' +
@@ -639,7 +646,7 @@ const submitCore = async (
   if (precheck !== 'none') {
     return { host, kind: precheck };
   }
-  const nowMs = ctx.nowMs ?? Date.now();
+  const nowMs = ctx.deps.nowMs ?? Date.now();
   const budgetHost = scanBudgetHost(host);
   const db = openScanQueue(ctx);
   try {
@@ -759,7 +766,7 @@ export const submitBackgroundScan = async (
   source: string,
 ): Promise<ScanSubmitResult> => {
   const host = canonicalScanHost(input);
-  const nowMs = ctx.nowMs ?? Date.now();
+  const nowMs = ctx.deps.nowMs ?? Date.now();
   const db = openScanQueue(ctx);
   try {
     const seen = db
@@ -803,7 +810,7 @@ export const requestScanRevalidation = (
   host: string,
   expiresMs: number,
 ): boolean => {
-  const nowMs = ctx.nowMs ?? Date.now();
+  const nowMs = ctx.deps.nowMs ?? Date.now();
   const db = openScanQueue(ctx);
   try {
     const existing = getRow(db, host);
@@ -852,7 +859,7 @@ export const requestScanRevalidation = (
 // entry sweep and the scan): scan-published entries inside their last
 // REVALIDATE_AHEAD_MS get one background rescan per expiry.
 export const queueScanRevalidations = (ctx: ServerContext): number => {
-  const nowMs = ctx.nowMs ?? Date.now();
+  const nowMs = ctx.deps.nowMs ?? Date.now();
   const due =
     readStore(ctx.dataDb, (db) =>
       listActiveScanEntryRows(db, nowMs).filter(
@@ -959,7 +966,7 @@ export const processScanQueue = async (
       async () => {
         const db = openScanQueue(ctx);
         try {
-          const nowMs = ctx.nowMs ?? Date.now();
+          const nowMs = ctx.deps.nowMs ?? Date.now();
           db.prepare(
             "UPDATE scan_queue SET state = 'error', scan_finished_ms = ?, " +
               "cache_until_ms = 0, error = 'scan worker timed out', updated_ms = ? " +
@@ -1019,7 +1026,7 @@ export const processScanQueue = async (
             ).run(nowMs, '', nowMs, row.host);
             try {
               const attempt = await scanDomainAttempt(ctx, row.host);
-              const finishMs = ctx.nowMs ?? Date.now();
+              const finishMs = ctx.deps.nowMs ?? Date.now();
               recordScanUsage(
                 db,
                 attemptId,
@@ -1087,7 +1094,7 @@ export const processScanQueue = async (
               });
               return { host: row.host, kind: 'scan-error', row: failed };
             } catch (err) {
-              const finishMs = ctx.nowMs ?? Date.now();
+              const finishMs = ctx.deps.nowMs ?? Date.now();
               const failed = markError(
                 db,
                 row.host,
@@ -1125,7 +1132,7 @@ export const processScanQueue = async (
 // command stays readable; budget values come from the same reader the worker
 // uses, so invalid budget config fails both paths alike.
 export const scanQueueStatus = (ctx: ServerContext): ScanQueueStatus => {
-  const nowMs = ctx.nowMs ?? Date.now();
+  const nowMs = ctx.deps.nowMs ?? Date.now();
   const db = openScanQueue(ctx);
   try {
     const counts: Record<ScanQueueState, number> = {

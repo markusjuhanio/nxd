@@ -33,7 +33,7 @@ void test('getDetails log window → typed rows', async () => {
         'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1 DPT=853 LEN=60\n',
     }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const d = await getDetails(ctx);
   // the whole window is `other`: 5 reqs, count-desc with the
   // sortNumDesc whole-line tiebreak (statuses 500 before 404, the

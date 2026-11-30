@@ -117,7 +117,7 @@ void test('del-account publish failure prints the stderrText line', async () => 
   const { ctx } = c3zCtx();
   // the cdb install fails → the committed account delete stays in
   // place while the publish error propagates
-  ctx.runner = makeRunner({
+  ctx.deps.runner = makeRunner({
     [bin.cp]: cpHandler,
     [bin.install]: (argv) =>
       argv.some((a) => a.endsWith('.cdb')) ? { code: 9 } : installHandler(argv),

@@ -45,7 +45,7 @@ export const setDebug = async (
     );
   }
   // off → no expiry, else 1-60 minutes → now + minutes*60
-  const nowSec = Math.floor((ctx.nowMs ?? Date.now()) / 1000);
+  const nowSec = Math.floor((ctx.deps.nowMs ?? Date.now()) / 1000);
   const parsed = parseDebugMinutes(minutesArg);
   if (parsed === null) {
     throw new NxdError('invalid', 'minutes must be 1-60, or off');
@@ -82,7 +82,7 @@ export const getDebugState = (
   arg: string,
 ): { expiresAt: number; logPath: string; user: string } => {
   const usr = resolveStoreUser(ctx, arg);
-  const nowSec = Math.floor((ctx.nowMs ?? Date.now()) / 1000);
+  const nowSec = Math.floor((ctx.deps.nowMs ?? Date.now()) / 1000);
   // last-in-seq-wins
   const expiries = new Map<string, number>();
   for (const d of readStore(ctx.dataDb, listDebugRows) ?? []) {

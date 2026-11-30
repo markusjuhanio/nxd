@@ -66,7 +66,7 @@ void test('buildPublicPage builds cards and tabs → {domain, live}', async () =
   assert.equal(statSync(dirname(ctx.publicIndex)).mode & 0o777, 0o755);
   // live update: publish, then rebuild → live:true, the page reinstalled
   const { calls, runner } = makeRunner({ [bin.install]: installHandler });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await setPublicPage(ctx, true);
   const r2 = await buildPublicPage(ctx, 'nxd_public');
   assert.deepEqual(r2, { domain: 'example.com', live: true });
@@ -143,7 +143,7 @@ void test('buildPublicPage rejects', async () => {
   mkdirSync(dirname(ctx5.publicIndex), { recursive: true });
   writeFileSync(ctx5.publicIndex, 'x');
   const { runner } = makeRunner({ [bin.install]: () => ({ code: 1 }) });
-  ctx5.runner = runner;
+  ctx5.deps.runner = runner;
   await assert.rejects(buildPublicPage(ctx5, 'nxd_public'), ExecError);
 });
 
@@ -185,7 +185,7 @@ void test('setPublicPage on installs the page, off removes it', async () => {
   mkdirSync(ctx.publicBuiltDir, { recursive: true });
   writeFileSync(join(ctx.publicBuiltDir, 'index.html'), '<html>built</html>\n');
   const { runner } = makeRunner({ [bin.install]: installHandler });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   // 'on' without a built page fails first
   const { ctx: ctx2 } = fixtureCtx();
   await assert.rejects(setPublicPage(ctx2, true), (e: unknown) => {

@@ -89,7 +89,7 @@ void test('writeStore keeps the audit line when publish fails', async () => {
   const { runner } = makeRunner({
     [bin.install]: () => ({ code: 1, stderr: 'install: denied\n' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   await assert.rejects(
     writeStore(
       ctx,

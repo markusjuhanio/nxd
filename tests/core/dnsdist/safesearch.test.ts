@@ -36,7 +36,7 @@ void test('resolveSafeSearchIps argv, filter, sort, dedupe', async () => {
       'forcesafesearch.google.com AAAA': '2001:db8::9\n2001:db8::1\n',
     }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   assert.deepEqual(
     await resolveSafeSearchIps(ctx, 'forcesafesearch.google.com'),
     ['192.0.2.9', '2001:db8::1', '2001:db8::9'],
@@ -66,7 +66,7 @@ void test('resolveSafeSearchIps non-zero exit keeps stdout', async () => {
       stdout: argv.at(-1) === 'A' ? '192.0.2.5\n' : '2001:db8::5\n',
     }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   assert.deepEqual(await resolveSafeSearchIps(ctx, 'x'), [
     '192.0.2.5',
     '2001:db8::5',
@@ -75,7 +75,7 @@ void test('resolveSafeSearchIps non-zero exit keeps stdout', async () => {
 
 void test('resolveSafeSearchIps spawn error → empty', async () => {
   const { ctx } = makeCtx();
-  ctx.runner = {
+  ctx.deps.runner = {
     spawn: () => {
       const child = new FakeChild();
       setImmediate(() => child.emit('error', new Error('spawn ENOENT')));

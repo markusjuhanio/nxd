@@ -177,7 +177,7 @@ const fetchText = async (
   url: string,
   opts: { allowedHost?: string; maxBytes?: number; timeoutMs?: number },
 ): Promise<string> => {
-  const fetchFn: DiscoverFetch = ctx.discoverFetch ?? fetch;
+  const fetchFn: DiscoverFetch = ctx.deps.discoverFetch ?? fetch;
   const signal = AbortSignal.timeout(opts.timeoutMs ?? FETCH_TIMEOUT_MS);
   const maxBytes = opts.maxBytes ?? MAX_BYTES_DEFAULT;
   let u = url;
@@ -228,7 +228,7 @@ export interface DiscoveryAdapterOut {
 // in the last 30 days produce candidates — crt.sh returns oldest first,
 // so without the recency filter historical noise would eat the cap.
 const ctSource = async (ctx: ServerContext): Promise<DiscoveryAdapterOut> => {
-  const nowMs = ctx.nowMs ?? Date.now();
+  const nowMs = ctx.deps.nowMs ?? Date.now();
   const raws: string[] = [];
   let failures = 0;
   for (const kw of CT_QUERY_KEYWORDS) {
@@ -328,7 +328,7 @@ const extractCandidates = (text: string): string[] => {
 const traficomSource = async (
   ctx: ServerContext,
 ): Promise<DiscoveryAdapterOut> => {
-  const nowMs = ctx.nowMs ?? Date.now();
+  const nowMs = ctx.deps.nowMs ?? Date.now();
   const xml = await fetchText(ctx, TRAFICOM_RSS_URL, {});
   const items = parseRssItems(xml)
     .filter(
@@ -459,7 +459,7 @@ export const runDiscovery = async (
   ctx: ServerContext,
   sources: readonly DiscoverySource[] = DISCOVERY_SOURCES,
 ): Promise<DiscoveryResult> => {
-  const nowMs = ctx.nowMs ?? Date.now();
+  const nowMs = ctx.deps.nowMs ?? Date.now();
   const summaries: DiscoverySourceSummary[] = [];
   for (const source of sources) {
     const empty: DiscoverySourceSummary = {

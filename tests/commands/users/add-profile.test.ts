@@ -42,15 +42,15 @@ import {
 // node:http2 / node:tls dotQuery / timers setTimeout — tests never
 // reach them)
 const lifeCtx = (ctx: ServerContext) => {
-  ctx.dohProbe = doh200;
-  ctx.dotQuery = dotIps(['192.0.2.1']);
-  ctx.sleep = noSleep;
+  ctx.deps.dohProbe = doh200;
+  ctx.deps.dotQuery = dotIps(['192.0.2.1']);
+  ctx.deps.sleep = noSleep;
 };
 
 void test('add-profile new user happy path', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   const { runner } = lifeRunner();
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   lifeCtx(ctx);
   const { err, io, out } = makeIo();
   // a1x_new has no rows → acct from arg3
@@ -84,7 +84,7 @@ void test('add-profile new user happy path', async () => {
 
 void test('add-profile existing user reuses acct', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.runner = lifeRunner().runner;
+  ctx.deps.runner = lifeRunner().runner;
   lifeCtx(ctx);
   const { err, io } = makeIo();
   // 'liisa' resolves to a1x_liisa; acct comes from her rows
@@ -104,7 +104,7 @@ void test('add-profile existing user reuses acct', async () => {
 
 void test('add-profile validation errors', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.runner = lifeRunner().runner;
+  ctx.deps.runner = lifeRunner().runner;
   lifeCtx(ctx);
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
@@ -138,7 +138,7 @@ void test('add-profile validation errors', async () => {
 
 void test('add-profile accepts a service-shadowing user id', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.runner = lifeRunner().runner;
+  ctx.deps.runner = lifeRunner().runner;
   lifeCtx(ctx);
   const { err, io, out } = makeIo();
   // 'service'/'*_service' are plain user names again — the service
@@ -159,7 +159,7 @@ void test('add-profile quota errors', async () => {
   });
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   seedStore(ctx, tight);
-  ctx.runner = lifeRunner().runner;
+  ctx.deps.runner = lifeRunner().runner;
   lifeCtx(ctx);
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'vpn'], io), 1);
@@ -170,7 +170,7 @@ void test('add-profile post-commit failure rolls back the row', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   // updateProfile failure → compensating delete + 'failed, restoring
   // old files' + 1 (the old ERR trap's restore, now a second txn)
-  ctx.runner = makeRunner({
+  ctx.deps.runner = makeRunner({
     [bin.cp]: cpHandler,
     [bin.dnsdist]: () => ({}),
     // updateProfile's -d mkdir fails; the bundle's own -d steps under
@@ -200,10 +200,10 @@ void test('add-profile post-commit failure rolls back the row', async () => {
   // dohProbe transport failure → the secret-bearing ExecError argv is
   // wrapped too: 'failed, restoring old files' + exit 1 (was curl's 7)
   const { ctx: ctx3 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx3.runner = lifeRunner().runner;
-  ctx3.dohProbe = () =>
+  ctx3.deps.runner = lifeRunner().runner;
+  ctx3.deps.dohProbe = () =>
     Promise.reject(new ExecError({ argv: ['curl'], code: 7, signal: null }));
-  ctx3.sleep = noSleep;
+  ctx3.deps.sleep = noSleep;
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx3, ['a1x_new', 'vpn', 'a1x'], i3), 1);
   assert.equal(stderrText(e3), 'failed, restoring old files\n');

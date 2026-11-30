@@ -33,7 +33,7 @@ void test('rotate-download-path swaps dl and removes old dir', async () => {
     [bin.install]: installHandler,
     [bin.openssl]: opensslSeq(),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   mkdirSync(join(ctx.profileRoot, 'p-2222222222222222'), { recursive: true });
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);

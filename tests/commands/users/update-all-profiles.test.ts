@@ -27,7 +27,7 @@ void test('update-all-profiles re-signs every row in order', async () => {
   const { ctx } = fixtureCtx();
   seedAcmeCert(ctx); // certEnddate reads a real PEM now
   const { calls, runner } = profileRunner();
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(stderrText(err), '');
@@ -86,7 +86,7 @@ void test('update-all-profiles continues past a failure but exits 1', async () =
         : {},
     [bin.openssl]: () => ({}),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   const text = stdoutText(out);
@@ -103,7 +103,7 @@ void test('update-all-profiles continues past a failure but exits 1', async () =
 void test('update-all-profiles missing store → 0, no spawns', async () => {
   const { ctx } = makeCtx();
   const { calls, runner } = profileRunner();
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(stdoutText(out), '');

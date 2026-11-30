@@ -200,7 +200,7 @@ export const smartctlText = async (ctx: ServerContext): Promise<string> => {
     return (
       await run([bin.smartctl, '-H', '-A', '/dev/sda'], {
         allowFail: true,
-        runner: ctx.runner,
+        runner: ctx.deps.runner,
         stderr: 'ignore',
       })
     ).stdout;
@@ -222,7 +222,7 @@ export const sensorsText = async (ctx: ServerContext): Promise<string> => {
     return (
       await run([bin.sensors], {
         allowFail: true,
-        runner: ctx.runner,
+        runner: ctx.deps.runner,
         stderr: 'ignore',
       })
     ).stdout;
@@ -260,7 +260,7 @@ export const dfText = async (
     return (
       await run([bin.df, ...args], {
         allowFail: true,
-        runner: ctx.runner,
+        runner: ctx.deps.runner,
       })
     ).stdout;
   } catch {
@@ -307,7 +307,7 @@ export const topText = async (ctx: ServerContext): Promise<string> => {
     return (
       await run([bin.top, '-bn2', '-d1'], {
         allowFail: true,
-        runner: ctx.runner,
+        runner: ctx.deps.runner,
       })
     ).stdout;
   } catch {
@@ -362,7 +362,7 @@ export const psText = async (ctx: ServerContext): Promise<string> => {
     return (
       await run([bin.ps, '-eo', 'pid,comm,rss,args'], {
         allowFail: true,
-        runner: ctx.runner,
+        runner: ctx.deps.runner,
       })
     ).stdout;
   } catch {
@@ -394,7 +394,7 @@ export const duText = async (ctx: ServerContext): Promise<string> => {
     return (
       await run([bin.du, '-xsm', '/var/log', '/var/lib', '/opt', '/home'], {
         allowFail: true,
-        runner: ctx.runner,
+        runner: ctx.deps.runner,
         stderr: 'ignore',
       })
     ).stdout;

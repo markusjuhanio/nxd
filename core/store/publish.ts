@@ -162,7 +162,7 @@ export const publishBlocklistCdb = async (
     writeCdbStream(
       path,
       sampled(
-        blocklistEntries(db, ctx.listsDir, stats, ctx.nowMs ?? Date.now()),
+        blocklistEntries(db, ctx.listsDir, stats, ctx.deps.nowMs ?? Date.now()),
         samples,
       ),
       0o644,
@@ -217,7 +217,7 @@ export const bundleBuild = async (
             db,
             ctx.listsDir,
             blocklist,
-            ctx.nowMs ?? Date.now(),
+            ctx.deps.nowMs ?? Date.now(),
           ),
           blockSamples,
         ),

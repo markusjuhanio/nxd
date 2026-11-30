@@ -19,7 +19,7 @@ const stripNl = (s: string): string => {
 export const appendDataAudit = (ctx: ServerContext, what: string): void => {
   mkdirSync(ctx.adminAuditDir, { recursive: true });
   const actor = stripNl(process.env.SUDO_USER || process.env.USER || 'unknown');
-  const stamp = isoLocal(ctx.nowMs ?? Date.now());
+  const stamp = isoLocal(ctx.deps.nowMs ?? Date.now());
   appendFileSync(
     join(ctx.adminAuditDir, 'data.log'),
     `${stamp} ${actor} ${stripNl(what)}\n`,

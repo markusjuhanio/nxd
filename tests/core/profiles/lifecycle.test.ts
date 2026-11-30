@@ -50,10 +50,10 @@ const kind = async (
 };
 
 const lifeCtx = (ctx: ServerContext) => {
-  ctx.dohProbe = doh200;
-  ctx.dotQuery = dotIps(['192.0.2.1']);
-  ctx.runner = lifeRunner().runner;
-  ctx.sleep = noSleep;
+  ctx.deps.dohProbe = doh200;
+  ctx.deps.dotQuery = dotIps(['192.0.2.1']);
+  ctx.deps.runner = lifeRunner().runner;
+  ctx.deps.sleep = noSleep;
   seedAcmeCert(ctx); // certEnddate reads a real PEM now
 };
 

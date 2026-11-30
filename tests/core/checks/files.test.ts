@@ -53,7 +53,7 @@ void test('checkFiles typed result', async () => {
     [bin.find]: findHandler,
     [bin.xargs]: xargsHandler,
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   // no baseline → the only nonzero-exit kind
   const none = await checkFiles(ctx, { accept: false });
   assert.equal(none.kind, 'no-baseline');
@@ -96,7 +96,7 @@ void test('snapshot watches every file under the roots', async () => {
     [bin.find]: findHandler,
     [bin.xargs]: xargsHandler,
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const acc = await checkFiles(ctx, { accept: true });
   assert.equal(acc.kind, 'accept');
   assert.equal(acc.text, 'baseline saved: 1 entries\n');

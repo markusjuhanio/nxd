@@ -49,7 +49,7 @@ const writeJob = (
 ): void => {
   const path = jobPath(ctx, name);
   const prev = readIfExists(path) ?? '';
-  const now = String(Math.floor((ctx.nowMs ?? Date.now()) / 1000));
+  const now = String(Math.floor((ctx.deps.nowMs ?? Date.now()) / 1000));
   mkdirSync(join(ctx.adminAuditDir, 'jobs'), { recursive: true });
   atomicWrite(
     path,

@@ -69,7 +69,7 @@ void test('liveEvents emits the stream lines', async () => {
         : { stdout: FILES_LINE },
     [bin.wg]: () => ({ stdout: '' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
 
   const lines: string[] = [];
   await liveEvents(ctx, (line) => lines.push(line));
@@ -134,7 +134,7 @@ void test('liveEvents strips control bytes smuggled inside log fields', async ()
     [bin.tail]: () => ({ stdout: '' }),
     [bin.wg]: () => ({ stdout: '' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const lines: string[] = [];
   await liveEvents(ctx, (line) => lines.push(line));
   for (let i = 0; i < 10; i++) {

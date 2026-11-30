@@ -216,7 +216,7 @@ export const listsUpdate = async (
   // the lists table mirrors the catalog: sync first (audited,
   // only when the url→category map differs) so a new LIST_SOURCES
   // entry is fetched in this same run
-  const sources = ctx.listSources ?? LIST_SOURCES;
+  const sources = ctx.deps.listSources ?? LIST_SOURCES;
   const current = readStore(ctx.dataDb, (db) => listListRows(db));
   if (
     current === null ||
@@ -235,9 +235,9 @@ export const listsUpdate = async (
   if (rows === null || rows.length === 0) {
     return { bundle: null, rows: [] };
   }
-  const fetchFn: ListFetch = ctx.listFetch ?? fetch;
-  const maxBytes = ctx.listMaxBytes ?? MAX_LIST_BYTES;
-  const nowSec = Math.floor((ctx.nowMs ?? Date.now()) / 1000);
+  const fetchFn: ListFetch = ctx.deps.listFetch ?? fetch;
+  const maxBytes = ctx.deps.listMaxBytes ?? MAX_LIST_BYTES;
+  const nowSec = Math.floor((ctx.deps.nowMs ?? Date.now()) / 1000);
   mkdirSync(ctx.listsDir, { mode: 0o755, recursive: true });
   const results: ListUpdateRow[] = [];
   const status = new Map<

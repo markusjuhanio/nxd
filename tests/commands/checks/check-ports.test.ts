@@ -38,7 +38,7 @@ void test('check-ports prints dropped lines, exit 0', async () => {
   const { calls, runner } = makeRunner({
     [bin.journalctl]: () => ({ stdout: `${journal}\n` }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   // only the first line and the DPT=4430 line survive every filter
@@ -60,7 +60,7 @@ void test('check-ports empty → exit 0 (Q7)', async () => {
   const { runner } = makeRunner({
     [bin.journalctl]: () => ({ stdout: '' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(stdoutText(out), '');
@@ -71,7 +71,7 @@ void test('check-ports journalctl failure → the child code + stderr', async ()
   const { runner } = makeRunner({
     [bin.journalctl]: () => ({ code: 3, stderr: 'no journal\n' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io } = makeIo();
   // ExecError propagates through runMain: exit = journalctl's own code
   assert.equal(await runMain(main, ctx, [], io), 3);

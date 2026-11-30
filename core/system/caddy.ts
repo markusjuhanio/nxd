@@ -27,7 +27,7 @@ const versionProbe = async (
   try {
     const r = await run([path, 'version'], {
       allowFail: true,
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
     });
     return r.stdout.replace(/\n+$/, '');
   } catch {
@@ -72,14 +72,15 @@ export const updateCaddy = async (
           GOMAXPROCS: '2',
           PATH: `${process.env.PATH ?? ''}:/usr/local/go/bin:/home/markus/go/bin`,
         },
-        runner: ctx.runner,
+        runner: ctx.deps.runner,
         stdout: 'inherit',
       },
     );
     // a failing list-modules is fatal (no allowFail); the module
     // check is a substring match
-    const mods = (await run([built, 'list-modules'], { runner: ctx.runner }))
-      .stdout;
+    const mods = (
+      await run([built, 'list-modules'], { runner: ctx.deps.runner })
+    ).stdout;
     if (!mods.includes('ovh')) {
       throw new NxdError('failed', 'ovh module missing');
     }
@@ -95,19 +96,21 @@ export const updateCaddy = async (
     // validate with the shared service env (caddyEnv)
     await run([built, 'validate', '--config', ctx.caddyfile], {
       env: caddyEnv(ctx),
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
       stdout: 'inherit',
     });
     // chown logs, back up, stop, install, start
     await run([bin.chown, '-R', 'caddy:caddy', ctx.caddyLogDir], {
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
     });
-    await run([bin.cp, bin.caddy, `${bin.caddy}.prev`], { runner: ctx.runner });
-    await run([bin.systemctl, 'stop', 'caddy'], { runner: ctx.runner });
+    await run([bin.cp, bin.caddy, `${bin.caddy}.prev`], {
+      runner: ctx.deps.runner,
+    });
+    await run([bin.systemctl, 'stop', 'caddy'], { runner: ctx.deps.runner });
     await run([bin.install, '-m', '755', built, bin.caddy], {
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
     });
-    await run([bin.systemctl, 'start', 'caddy'], { runner: ctx.runner });
+    await run([bin.systemctl, 'start', 'caddy'], { runner: ctx.deps.runner });
     // sleep 3
     await setTimeout(3000);
     // is-active --quiet; a spawn failure counts as inactive → the
@@ -116,7 +119,7 @@ export const updateCaddy = async (
     try {
       const r = await run([bin.systemctl, 'is-active', '--quiet', 'caddy'], {
         allowFail: true,
-        runner: ctx.runner,
+        runner: ctx.deps.runner,
       });
       active = r.code === 0;
     } catch {
@@ -133,9 +136,9 @@ export const updateCaddy = async (
     // → its own exit code via runMain
     emit('Caddy failed to start, restoring previous binary', 'err');
     await run([bin.install, '-m', '755', `${bin.caddy}.prev`, bin.caddy], {
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
     });
-    await run([bin.systemctl, 'start', 'caddy'], { runner: ctx.runner });
+    await run([bin.systemctl, 'start', 'caddy'], { runner: ctx.deps.runner });
     return 'failed';
   } finally {
     rmSync(work, { force: true, recursive: true });

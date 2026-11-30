@@ -64,7 +64,7 @@ void test('rate-limit write modes', async () => {
   const { calls, runner } = makeRunner({
     [bin.systemctl]: () => ({}),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', '75'], io), 0);
   assert.equal(stdoutText(out), 'limit for a1x_liisa: 75 qps per profile\n');
@@ -110,7 +110,7 @@ void test('rate-limit bashTestInt decimal semantics', async () => {
   const { runner } = makeRunner({
     [bin.systemctl]: () => ({}),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   // '08'/'010' are DECIMAL in [ ] compares: 8 and 10, stored verbatim
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', '08'], io), 0);
@@ -134,7 +134,7 @@ void test('rate-limit errors and publish failure', async () => {
   const { runner } = makeRunner({
     [bin.systemctl]: () => ({}),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', 'abc'], io), 1);
   assert.equal(stderrText(err), 'limit must be a number\n');
@@ -158,7 +158,7 @@ void test('rate-limit errors and publish failure', async () => {
         : installHandler(argv),
     [bin.systemctl]: () => ({}),
   });
-  ctx.runner = runner2;
+  ctx.deps.runner = runner2;
   const { err: err4, io: io4, out: out4 } = makeIo();
   assert.equal(await runMain(main, ctx, ['liisa', '9'], io4), 1);
   assert.equal(stdoutText(out4), '');

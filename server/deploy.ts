@@ -219,7 +219,7 @@ const scanDirRow = async (
     ],
     // the bash scan had 2>/dev/null, but the TS aborts on a failed scan
     // inherit so rsync's own error reaches the user instead of a silent exit
-    { runner: ctx.runner, stderr: 'inherit' },
+    { runner: ctx.deps.runner, stderr: 'inherit' },
   );
   const removals: string[] = [];
   let changed = false;
@@ -258,7 +258,7 @@ const scanFileRow = async (
   }
   const st = await run([bin.stat, '-c', '%a|%U:%G', row.s], {
     allowFail: true, // a failed stat gave '' → row differs
-    runner: ctx.runner,
+    runner: ctx.deps.runner,
     stderr: 'ignore', // stat ... 2>/dev/null
   });
   return st.stdout.trim() !== `${row.m}|${row.o}`;
@@ -326,7 +326,7 @@ const restorePrev = async (
       mkdirSync(dirname(target), { recursive: true });
       await run([bin.cp, '-p', f, target], {
         allowFail: true,
-        runner: ctx.runner,
+        runner: ctx.deps.runner,
         stdout: 'inherit',
       });
     } catch {
@@ -352,7 +352,7 @@ const failValidation = async (
   await restorePrev(ctx, prevDir, added);
   await run([bin.systemctl, 'daemon-reload'], {
     allowFail: true,
-    runner: ctx.runner,
+    runner: ctx.deps.runner,
     stdout: 'inherit',
   });
   return 1;
@@ -392,7 +392,7 @@ export const main = async (
     if (mode !== 'status') {
       try {
         await run([bin.git, 'fetch', '-q'], {
-          runner: ctx.runner,
+          runner: ctx.deps.runner,
           stdout: 'inherit',
         });
       } catch {
@@ -402,11 +402,11 @@ export const main = async (
       if (mode === 'apply' || mode === 'dry-run') {
         try {
           await run([bin.git, 'checkout', '-q', 'main'], {
-            runner: ctx.runner,
+            runner: ctx.deps.runner,
             stdout: 'inherit',
           });
           await run([bin.git, 'merge', '-q', '--ff-only', 'origin/main'], {
-            runner: ctx.runner,
+            runner: ctx.deps.runner,
             stdout: 'inherit',
           });
         } catch {
@@ -422,7 +422,7 @@ export const main = async (
         }
         try {
           await run([bin.git, 'checkout', '-q', mode], {
-            runner: ctx.runner,
+            runner: ctx.deps.runner,
             stdout: 'inherit',
           });
         } catch {
@@ -453,7 +453,7 @@ export const main = async (
       const r = await run(argv, {
         allowFail: true,
         env: { NXD_DEPLOY_REEXEC: '1' },
-        runner: ctx.runner,
+        runner: ctx.deps.runner,
         stderr: 'inherit',
         stdin: 'inherit',
         stdout: 'inherit',
@@ -463,7 +463,7 @@ export const main = async (
 
     // status header + pending-commit list.
     const head = await run([bin.git, 'rev-parse', '--short', 'HEAD'], {
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
     });
     const headId = head.stdout.trim();
     const last = (readIfExists(lastPath) ?? '').replace(/\n+$/, '');
@@ -473,7 +473,7 @@ export const main = async (
     if (last !== '' && last !== headId) {
       const log = await run(
         [bin.git, 'log', '--oneline', `${last}..${headId}`],
-        { allowFail: true, runner: ctx.runner, stderr: 'ignore' },
+        { allowFail: true, runner: ctx.deps.runner, stderr: 'ignore' },
       );
       const lines = log.stdout.split('\n');
       if (lines.at(-1) === '') {
@@ -612,7 +612,7 @@ export const main = async (
     ]) {
       try {
         await run([process.execPath, '--check', f], {
-          runner: ctx.runner,
+          runner: ctx.deps.runner,
           stdout: 'inherit',
         });
       } catch {
@@ -624,7 +624,7 @@ export const main = async (
       if (row.s.startsWith('/etc/sudoers.d/')) {
         try {
           await run([bin.visudo, '-cf', `${ctx.repoDir}/${row.r}`], {
-            runner: ctx.runner,
+            runner: ctx.deps.runner,
             stdout: 'ignore',
           });
         } catch {
@@ -732,7 +732,7 @@ export const main = async (
               src,
               row.s,
             ],
-            { runner: ctx.runner, stdout: 'inherit' },
+            { runner: ctx.deps.runner, stdout: 'inherit' },
           );
         } catch {
           io.out.write(
@@ -754,7 +754,7 @@ export const main = async (
           const prevFile = `${prevDir}${row.s}`;
           mkdirSync(dirname(prevFile), { recursive: true });
           await run([bin.cp, '-p', row.s, prevFile], {
-            runner: ctx.runner,
+            runner: ctx.deps.runner,
             stdout: 'inherit',
           });
         } else {
@@ -781,7 +781,7 @@ export const main = async (
             src,
             row.s,
           ],
-          { runner: ctx.runner, stdout: 'inherit' },
+          { runner: ctx.deps.runner, stdout: 'inherit' },
         );
       }
     }
@@ -794,7 +794,7 @@ export const main = async (
       try {
         await run([bin.caddy, 'adapt', '--config', ctx.caddyfile], {
           env,
-          runner: ctx.runner,
+          runner: ctx.deps.runner,
           stderr: 'ignore',
           stdout: 'ignore',
         });
@@ -805,7 +805,7 @@ export const main = async (
     if (touched('/etc/dnsdist/')) {
       try {
         await run([bin.dnsdist, '--check-config', '-C', ctx.dnsdistConf], {
-          runner: ctx.runner,
+          runner: ctx.deps.runner,
           stderr: 'ignore',
           stdout: 'ignore',
         });
@@ -816,7 +816,7 @@ export const main = async (
     if (touched('/etc/unbound/')) {
       try {
         await run([bin.unboundCheckconf], {
-          runner: ctx.runner,
+          runner: ctx.deps.runner,
           stderr: 'ignore',
           stdout: 'ignore',
         });
@@ -827,7 +827,7 @@ export const main = async (
     if (touched('/etc/ssh/')) {
       try {
         await run([bin.sshd, '-t'], {
-          runner: ctx.runner,
+          runner: ctx.deps.runner,
           stderr: 'ignore',
           stdout: 'inherit', // sshd -t 2>/dev/null
         });
@@ -849,11 +849,11 @@ export const main = async (
           const pkg = x.slice('apt-install:'.length);
           try {
             await run([bin.aptGet, 'update'], {
-              runner: ctx.runner,
+              runner: ctx.deps.runner,
               stdout: 'inherit',
             });
             await run([bin.aptGet, 'install', '-y', pkg], {
-              runner: ctx.runner,
+              runner: ctx.deps.runner,
               stdout: 'inherit',
             });
           } catch {
@@ -864,20 +864,20 @@ export const main = async (
           }
         } else if (x === 'daemon-reload') {
           await run([bin.systemctl, 'daemon-reload'], {
-            runner: ctx.runner,
+            runner: ctx.deps.runner,
             stdout: 'inherit',
           });
         } else if (x === 'ufw-reload') {
           const r = await run([bin.ufw, 'reload'], {
             allowFail: true,
-            runner: ctx.runner,
+            runner: ctx.deps.runner,
             stdout: 'ignore',
           });
           if (r.code !== 0) {
             await restorePrev(ctx, prevDir, added);
             await run([bin.ufw, 'reload'], {
               allowFail: true,
-              runner: ctx.runner,
+              runner: ctx.deps.runner,
               stdout: 'ignore',
             });
             io.out.write('ufw reload failed, previous rules restored\n');
@@ -885,18 +885,18 @@ export const main = async (
           }
         } else if (x.startsWith('reload:')) {
           await run([bin.systemctl, 'reload', x.slice('reload:'.length)], {
-            runner: ctx.runner,
+            runner: ctx.deps.runner,
             stdout: 'inherit',
           });
         } else if (x.startsWith('restart:')) {
           await run([bin.systemctl, 'restart', x.slice('restart:'.length)], {
-            runner: ctx.runner,
+            runner: ctx.deps.runner,
             stdout: 'inherit',
           });
         } else if (x === 'npm-ci') {
           await run([bin.npm, 'ci', '--omit=dev'], {
             cwd: dirname(ctx.repoDir),
-            runner: ctx.runner,
+            runner: ctx.deps.runner,
             stdout: 'inherit',
           });
         } else {
@@ -929,7 +929,7 @@ export const main = async (
     atomicWrite(lastPath, `${headId}\n`, 0o644);
     appendFileSync(
       ctx.deployLog,
-      `${localYmdHms(ctx.nowMs ?? Date.now())} deployed ${headId}: ${ch.length} changed\n`,
+      `${localYmdHms(ctx.deps.nowMs ?? Date.now())} deployed ${headId}: ${ch.length} changed\n`,
     );
     io.out.write(`deployed ${headId}. run file-check accept, then check\n`);
     return 0;

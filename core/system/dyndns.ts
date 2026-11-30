@@ -45,7 +45,7 @@ const defaultGateway = async (ctx: ServerContext): Promise<string> => {
   try {
     const r = await run([bin.ip, 'route'], {
       allowFail: true,
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
     });
     for (const line of r.stdout.split('\n')) {
       if (line.startsWith('default')) {
@@ -64,7 +64,7 @@ const probe = async (ctx: ServerContext, argv: string[]): Promise<string> => {
   try {
     const r = await run(argv, {
       allowFail: true,
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
       stderr: 'ignore',
       stdout: 'ignore',
     });
@@ -79,7 +79,7 @@ const journal = async (ctx: ServerContext, msg: string): Promise<void> => {
   try {
     await run([bin.logger, '-t', 'ovh-dyn', msg], {
       allowFail: true,
-      runner: ctx.runner,
+      runner: ctx.deps.runner,
     });
   } catch {
     /* unchecked command */
@@ -101,7 +101,7 @@ export const updateDynHost = async (ctx: ServerContext): Promise<string> => {
   // redirects are not followed, any HTTP status still yields the body.
   const url =
     'https://www.ovh.com/nic/update?system=dyndns&hostname=dns.nxd.fi';
-  const fetchFn = ctx.dynFetch ?? fetch;
+  const fetchFn = ctx.deps.dynFetch ?? fetch;
   let resText = '';
   let tag = 'ok';
   try {

@@ -23,12 +23,12 @@ const RSS_URL = `https://${TRAFICOM}/feed/rss/fi`;
 
 const discoverCtx = () => {
   const { ctx, dir } = makeCtx({}, NOW);
-  ctx.runner = makeRunner({
+  ctx.deps.runner = makeRunner({
     [bin.dig]: () => ({
       stdout: ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n',
     }),
   }).runner;
-  ctx.sleep = () => Promise.resolve();
+  ctx.deps.sleep = () => Promise.resolve();
   return { ctx, dir };
 };
 
@@ -55,7 +55,7 @@ void test('scan-discover usage error on an unknown source', async () => {
 
 void test('scan-discover prints per-source summaries and records job success', async () => {
   const { ctx, dir } = discoverCtx();
-  ctx.discoverFetch = (url) => {
+  ctx.deps.discoverFetch = (url) => {
     if (url === RSS_URL) {
       return Promise.resolve(
         textRes('<?xml version="1.0"?><rss><channel></channel></rss>'),
@@ -80,7 +80,7 @@ void test('scan-discover prints per-source summaries and records job success', a
 void test('scan-discover one-source selection', async () => {
   const { ctx } = discoverCtx();
   const calls: string[] = [];
-  ctx.discoverFetch = (url) => {
+  ctx.deps.discoverFetch = (url) => {
     calls.push(url);
     if (url === RSS_URL) {
       return Promise.resolve(
@@ -98,7 +98,7 @@ void test('scan-discover one-source selection', async () => {
 
 void test('scan-discover exits non-zero when every selected source fails', async () => {
   const { ctx, dir } = discoverCtx();
-  ctx.discoverFetch = () => Promise.reject(new Error('network down'));
+  ctx.deps.discoverFetch = () => Promise.reject(new Error('network down'));
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   const text = stdoutText(out);
@@ -113,7 +113,7 @@ void test('scan-discover exits non-zero when every selected source fails', async
 
 void test('scan-discover one failing source still exits zero', async () => {
   const { ctx } = discoverCtx();
-  ctx.discoverFetch = (url) => {
+  ctx.deps.discoverFetch = (url) => {
     if (url === RSS_URL) {
       return Promise.resolve(
         textRes('<?xml version="1.0"?><rss><channel></channel></rss>'),

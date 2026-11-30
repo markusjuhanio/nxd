@@ -37,7 +37,7 @@ void test('file-check no baseline', async () => {
     [bin.find]: findHandler,
     [bin.xargs]: xargsHandler,
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(fileCheckMain, ctx, [], io), 1);
   assert.equal(stdoutText(out), '');
@@ -56,7 +56,7 @@ void test('file-check accept/check/diff cycle', async () => {
     [bin.find]: findHandler,
     [bin.xargs]: xargsHandler,
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
 
   // accept → files.base with sorted "path\thash" + "path\tlink:target"
   const io1 = makeIo();

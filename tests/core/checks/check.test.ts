@@ -37,8 +37,8 @@ void test('getCheck degraded run → typed data', async () => {
     [bin.systemctl]: (argv) =>
       argv.includes('rsyslog') ? { stdout: 'active\n' } : { stdout: '' },
   });
-  ctx.runner = runner;
-  ctx.updateFetch = () =>
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ tag_name: 'v9.9.9' }),
       ok: true,
@@ -55,7 +55,7 @@ void test('getCheck degraded run → typed data', async () => {
   // no baseline → no-baseline result, 'files' warn
   assert.equal(d.files.kind, 'no-baseline');
   assert.ok(d.warn.includes('files'));
-  // the missing update snapshot was refreshed through ctx.updateFetch
+  // the missing update snapshot was refreshed through ctx.deps.updateFetch
   const statusFile = join(ctx.nxdUpdatesDir, 'status');
   assert.ok(existsSync(statusFile));
   const text = readFileSync(statusFile, 'utf8');
@@ -82,8 +82,8 @@ void test('getCheck warns listening when the ss probe fails', async () => {
     [bin.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.runner = runner;
-  ctx.updateFetch = () =>
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ tag_name: 'v9.9.9' }),
       ok: true,
@@ -104,7 +104,7 @@ void test('getCheck missing store → degraded counts', async () => {
     [bin.journalctl]: () => ({ stdout: '' }),
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const d = await getCheck(ctx);
   assert.deepEqual(d.counts, { accounts: 0, profiles: 0, users: 0 });
   // a missing store reads unknown for the Entries row too
@@ -121,7 +121,7 @@ void test('getCheck lists fetch status → CheckData.lists + lists warn', async 
     [bin.journalctl]: () => ({ stdout: '' }),
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const nowSec = Math.floor(NOW / 1000);
   // fixtureCtx's seeded store has an empty lists table → warn
   const d = await getCheck(ctx);
@@ -193,7 +193,7 @@ void test('getCheck CADDY-OUT kernel line → caddy-out warn', async () => {
         : { stdout: '' },
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const d = await getCheck(ctx);
   assert.ok(d.warn.includes('caddy-out'));
 });
@@ -208,8 +208,8 @@ void test('getCheck upstream states → upstream data + fallback warns', async (
     [bin.journalctl]: () => ({ stdout: '' }),
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.runner = runner;
-  ctx.updateFetch = () =>
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ tag_name: 'v9.9.9' }),
       ok: true,
@@ -267,7 +267,7 @@ void test('getCheck DoH dump → doh reqs + lastTs', async () => {
     [bin.journalctl]: () => ({ stdout: '' }),
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   // no file → 0/never
   let d = await getCheck(ctx);
   assert.deepEqual(d.doh, { lastTs: null, reqs: 0 });
@@ -297,8 +297,8 @@ void test('getCheck jobs record → CheckData.jobs + jobs warn', async () => {
     [bin.journalctl]: () => ({ stdout: '' }),
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.runner = runner;
-  ctx.updateFetch = () =>
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ tag_name: 'v9.9.9' }),
       ok: true,
@@ -378,7 +378,7 @@ const insertCandidate = (
 
 void test('getCheck scan-review warn follows unreviewed candidates', async () => {
   const { ctx } = fixtureCtx();
-  ctx.runner = checkRunner();
+  ctx.deps.runner = checkRunner();
   // no queue DB at all → null scanReview, no warn, and the check must
   // not create queue.sqlite as a side effect
   let d = await getCheck(ctx);
@@ -401,7 +401,7 @@ void test('getCheck scan-review warn follows unreviewed candidates', async () =>
 
 void test('getCheck unreadable queue DB → null scanReview, no warn', async () => {
   const { ctx } = fixtureCtx();
-  ctx.runner = checkRunner();
+  ctx.deps.runner = checkRunner();
   mkdirSync(ctx.scanDir, { recursive: true });
   writeFileSync(scanQueueDbPath(ctx), 'not a sqlite database\n');
   const d = await getCheck(ctx);
@@ -412,7 +412,7 @@ void test('getCheck unreadable queue DB → null scanReview, no warn', async () 
 
 void test('getCheck scanDiscovery lists per-source last runs', async () => {
   const { ctx } = fixtureCtx();
-  ctx.runner = checkRunner();
+  ctx.deps.runner = checkRunner();
   // no queue DB → null, like scanReview, and no db is created
   let d = await getCheck(ctx);
   assert.equal(d.scanDiscovery, null);
@@ -435,7 +435,7 @@ void test('getCheck scanDiscovery lists per-source last runs', async () => {
 // soonest expiry behind the DOMAIN SCAN section's Entries row
 void test('getCheck scanEntries counts active rows and the soonest expiry', async () => {
   const { ctx } = fixtureCtx();
-  ctx.runner = checkRunner();
+  ctx.deps.runner = checkRunner();
   let d = await getCheck(ctx);
   assert.deepEqual(d.scanEntries, { active: 0, soonestMs: null });
   const db = openStore(ctx.dataDb);

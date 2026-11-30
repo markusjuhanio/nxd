@@ -34,7 +34,7 @@ void test('del-user confirm and full delete', async () => {
         'a1x_liisa/default 5\na1x_liisa/kids 3\na1x_matti/default 9\n',
     },
   });
-  ctx.runner = lifeRunner().runner;
+  ctx.deps.runner = lifeRunner().runner;
   const { io, out } = makeIo();
   // empty stdin → eof → SILENT exit 1 (no 'cancelled'); the 'profiles
   // in' line precedes the prompt
@@ -83,7 +83,7 @@ void test('del-user confirm and full delete', async () => {
 
 void test('del-user not found and mid-loop stop', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.runner = lifeRunner().runner;
+  ctx.deps.runner = lifeRunner().runner;
   const { err, io, out } = makeIo();
   // 'user not found' is stderr now (was stdout)
   assert.equal(await runMain(main, ctx, ['ghost'], io), 1);
@@ -97,7 +97,7 @@ void test('del-user not found and mid-loop stop', async () => {
   // before the 'stopped' line (stdout+stderr in bash, both stderr now)
   const { ctx: ctx2 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   let usersCdbInstalls = 0;
-  ctx2.runner = makeRunner({
+  ctx2.deps.runner = makeRunner({
     // each profile delete publishes users.cdb once — the kids txn
     // install is the second one
     [bin.install]: (argv) =>

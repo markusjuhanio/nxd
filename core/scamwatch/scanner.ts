@@ -252,7 +252,7 @@ const pollScan = async (
   created: DevinSession,
 ): Promise<PollScanResult> => {
   const sleep =
-    ctx.sleep ??
+    ctx.deps.sleep ??
     ((ms: number) =>
       new Promise<void>((resolve) => {
         setTimeout(resolve, ms);
@@ -361,7 +361,7 @@ export const scanDomainAttempt = async (
     );
   }
 
-  const fetchFn = ctx.devinFetch ?? fetch;
+  const fetchFn = ctx.deps.devinFetch ?? fetch;
   const createBody = {
     devin_mode: devinMode,
     max_acu_limit: MAX_ACU_LIMIT,
@@ -375,7 +375,7 @@ export const scanDomainAttempt = async (
     await apiJson(fetchFn, 'POST', token, apiUrls(org).sessions, createBody),
   );
   const poll = await pollScan(ctx, fetchFn, org, token, created);
-  const nowMs = ctx.nowMs ?? Date.now();
+  const nowMs = ctx.deps.nowMs ?? Date.now();
   const session = poll.session;
 
   mkdirSync(ctx.scanDir, { recursive: true });

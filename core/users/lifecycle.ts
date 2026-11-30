@@ -207,7 +207,7 @@ export const setUserStats = async (
   );
   // stats drop on 'off' (all profiles of the user)
   if (mode === 'off') {
-    statsDrop(ctx, usr, ctx.nowMs ?? Date.now());
+    statsDrop(ctx, usr, ctx.deps.nowMs ?? Date.now());
   }
 };
 
@@ -237,6 +237,6 @@ export const setUserThreatlog = async (
     { audit: `set-threats ${usr} ${mode}` },
   );
   if (mode === 'off') {
-    threatDrop(ctx, usr, ctx.nowMs ?? Date.now());
+    threatDrop(ctx, usr, ctx.deps.nowMs ?? Date.now());
   }
 };

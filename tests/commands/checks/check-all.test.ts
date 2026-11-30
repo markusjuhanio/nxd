@@ -77,8 +77,8 @@ void test('check-all degraded run + updates refresh', async () => {
     [bin.systemctl]: (argv) =>
       argv.includes('rsyslog') ? { stdout: 'active\n' } : { stdout: '' },
   });
-  ctx.runner = runner;
-  ctx.updateFetch = okFetch;
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = okFetch;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   const text = stdoutText(out);
@@ -109,8 +109,8 @@ void test('check-all updates ERR snapshot display', async () => {
     [bin.systemctl]: (argv) =>
       argv.includes('rsyslog') ? { stdout: 'active\n' } : { stdout: '' },
   });
-  ctx.runner = runner;
-  ctx.updateFetch = () => Promise.reject(new Error('net down'));
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = () => Promise.reject(new Error('net down'));
   const { io, out } = makeIo();
   await runMain(main, ctx, [], io);
   const text = stdoutText(out);
@@ -132,14 +132,14 @@ void test('check-all admin-log row follows rsyslog is-active', async () => {
     });
     return runner;
   };
-  ctx.updateFetch = okFetch;
-  ctx.runner = runnerFor('active');
+  ctx.deps.updateFetch = okFetch;
+  ctx.deps.runner = runnerFor('active');
   const first = makeIo();
   await runMain(main, ctx, [], first.io);
   const text = stdoutText(first.out);
   assert.match(text, /Admin log {3}· OK/);
   assert.ok(!text.includes('admin-log'));
-  ctx.runner = runnerFor('failed');
+  ctx.deps.runner = runnerFor('failed');
   const second = makeIo();
   await runMain(main, ctx, [], second.io);
   const text2 = stdoutText(second.out);
@@ -158,8 +158,8 @@ void test('check-all ss probe failure → unknown rows + listening warn', async 
     [bin.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.runner = runner;
-  ctx.updateFetch = okFetch;
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = okFetch;
   const { io, out } = makeIo();
   await runMain(main, ctx, [], io);
   const text = stdoutText(out);
@@ -179,8 +179,8 @@ void test('check-all Bundle row match, drift and none', async () => {
     [bin.journalctl]: () => ({ stdout: '' }),
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.runner = runner;
-  ctx.updateFetch = okFetch;
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = okFetch;
   // no bundle at all → 'none', no warn
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
@@ -217,8 +217,8 @@ void test('check-all Lists row from the lists table', async () => {
     [bin.journalctl]: () => ({ stdout: '' }),
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.runner = runner;
-  ctx.updateFetch = okFetch;
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = okFetch;
   const { io, out } = makeIo();
   await runMain(main, ctx, [], io);
   const text = stdoutText(out);
@@ -293,8 +293,8 @@ void test('check-all Resolver row + fallback warns', async () => {
     [bin.journalctl]: () => ({ stdout: '' }),
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.runner = runner;
-  ctx.updateFetch = okFetch;
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = okFetch;
   // header tokens: warn names are space-separated words, so a plain
   // split keeps 'fallback' and 'fallback-down' distinct
   const headTokens = (text: string): string[] =>
@@ -350,8 +350,8 @@ void test('check-all DoH row from the dnsdist dump', async () => {
     [bin.journalctl]: () => ({ stdout: '' }),
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.runner = runner;
-  ctx.updateFetch = okFetch;
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = okFetch;
   // no file → never
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
@@ -379,8 +379,8 @@ void test('check-all Jobs row + jobs warn', async () => {
     [bin.journalctl]: () => ({ stdout: '' }),
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.runner = runner;
-  ctx.updateFetch = okFetch;
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = okFetch;
   const headTokens = (text: string): string[] =>
     (text.split('\n')[0] ?? '').split(/\s+/);
   // no files → the five 'never' entries (bundle is 'ok': both null)
@@ -437,8 +437,8 @@ void test('check-all Review row: unknown / none / N to review', async () => {
     [bin.journalctl]: () => ({ stdout: '' }),
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.runner = runner;
-  ctx.updateFetch = okFetch;
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = okFetch;
   // no queue DB → unknown
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
@@ -479,8 +479,8 @@ void test('check-all Discovery row: unknown / - / per-source ages', async () => 
     [bin.journalctl]: () => ({ stdout: '' }),
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.runner = runner;
-  ctx.updateFetch = okFetch;
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = okFetch;
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
   assert.match(stdoutText(none.out), /^ {2}Discovery {3}· unknown$/m);
@@ -520,8 +520,8 @@ void test('check-all Entries row: none / N active with next expiry', async () =>
     [bin.journalctl]: () => ({ stdout: '' }),
     [bin.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.runner = runner;
-  ctx.updateFetch = okFetch;
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = okFetch;
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
   assert.match(stdoutText(none.out), /^ {2}Entries {5}· none$/m);

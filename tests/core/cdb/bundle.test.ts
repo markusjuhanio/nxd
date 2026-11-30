@@ -49,7 +49,7 @@ const buildCdbFile = (
 
 const ctxWithRunner = () => {
   const { ctx, dir } = makeCtx();
-  ctx.runner = makeRunner({ [bin.install]: installHandler }).runner;
+  ctx.deps.runner = makeRunner({ [bin.install]: installHandler }).runner;
   return { ctx, dir };
 };
 

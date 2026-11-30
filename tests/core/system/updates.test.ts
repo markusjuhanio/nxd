@@ -15,8 +15,8 @@ void test('update-check', async () => {
   const { calls, runner } = makeRunner({
     [bin.caddy]: () => ({ stdout: 'v2.11.9 h1:abc123\n' }),
   });
-  ctx.runner = runner;
-  ctx.updateFetch = () =>
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ tag_name: 'v2.11.10' }),
       ok: true,
@@ -35,9 +35,9 @@ void test('update-check failures → ERR', async () => {
   const { runner } = makeRunner({
     [bin.caddy]: () => ({ code: 1, stderr: 'boom\n' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   // GitHub returns HTTP error (curl -f parity)
-  ctx.updateFetch = () =>
+  ctx.deps.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({}),
       ok: false,
@@ -56,9 +56,9 @@ void test('update-check bad tag_name → ERR', async () => {
   const { runner } = makeRunner({
     [bin.caddy]: () => ({ stdout: 'v2.11.9 h1:abc123\n' }),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   for (const tag of ['v2.11.10 <script>', 'not a tag', 'x.y.z']) {
-    ctx.updateFetch = () =>
+    ctx.deps.updateFetch = () =>
       Promise.resolve({
         json: () => Promise.resolve({ tag_name: tag }),
         ok: true,
@@ -70,7 +70,7 @@ void test('update-check bad tag_name → ERR', async () => {
     );
   }
   // a good tag still works
-  ctx.updateFetch = () =>
+  ctx.deps.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ tag_name: 'v2.11.10' }),
       ok: true,

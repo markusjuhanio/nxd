@@ -96,7 +96,7 @@ void test('addAccount creates the store on first write', async () => {
     [bin.cp]: cpHandler,
     [bin.install]: installHandler,
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const res = await addAccount(ctx, 'first@example.com', { id: 'f5t01' });
   assert.equal(res.id, 'f5t01');
   const st = statSync(ctx.dataDb);
@@ -112,7 +112,7 @@ void test('addAccount publish failure leaves the committed row and audit', async
     [bin.install]: () => ({ code: 1, stderr: 'install: denied\n' }),
     [bin.systemctl]: () => ({}),
   });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const seen: string[] = [];
   await assert.rejects(
     addAccount(ctx, 'fail@example.com', {

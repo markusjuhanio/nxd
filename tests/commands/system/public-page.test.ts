@@ -40,7 +40,7 @@ void test('public-page on → public page on line, exit 0', async () => {
   mkdirSync(ctx.publicBuiltDir, { recursive: true });
   writeFileSync(join(ctx.publicBuiltDir, 'index.html'), '<html>built</html>\n');
   const { runner } = makeRunner({ [bin.install]: installHandler });
-  ctx.runner = runner;
+  ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['on'], io), 0);
   assert.equal(stdoutText(out), 'public page on: https://example.com/\n');

@@ -21,8 +21,8 @@ void test('api-ctl check prints JSON', async () => {
     [bin.systemctl]: (argv) =>
       argv.includes('rsyslog') ? { stdout: 'active\n' } : { stdout: '' },
   });
-  ctx.runner = runner;
-  ctx.updateFetch = () =>
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ tag_name: 'v9.9.9' }),
       ok: true,
