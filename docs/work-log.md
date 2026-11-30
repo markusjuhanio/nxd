@@ -1,3 +1,42 @@
+## [2026-11-30 19:41] [nxd] [main] readability R6 giant-file splits (plan approved, not started)
+
+**Objective & Rationale**: roadmap item 9 continues with R6: split the four giant files (`queue.ts` 1240, `db.ts` 1031, `deploy.ts` 953, `exec.ts` 772 lines) into smaller concern-based modules — readability, no behavior change.
+
+**Implementation Plan Summary**:
+- Plan `.agents/plans/readability-r6.md` — approved by owner 2026-11-30; one design plan, four sub-tasks each its own session/commit: R6a exec→`exec-pipe`/`exec-stream`, R6b queue→store+`submit`/`worker`/`status`, R6c db→engine+`entities`/`catalog`, R6d deploy→`deploy-scan`/`deploy-apply` + named phase functions (owner-approved refactor).
+- exec/queue/db are pure moves; `db.ts` keeps all row types so type-only imports stay; ~65 import-line updates total.
+- deploy: two new `server/manifest` rows before the `deploy.ts` row so a partial copy never strands the deployed engine.
+
+**Walkthrough Summary**:
+- Three scout surveys mapped every top-level declaration and internal call graph — clean one-way dependency per file verified by the plan review.
+- Plan review: 3 rounds (full-review) — round 1 found 7 (verification never exercised the deployed split copy — reordered deploy→status; wrong importer counts; internal names in owner part; missing `file-check accept` step; wrong KI path; wrong replaceStoreRows reason), round 2 found 1 (stale step reference), round 3 clean. Report `.agents/reports/plan-review-readability-r6.md`.
+
+**Evidence**:
+- Verified: plan approved by owner — "y" in chat this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: file line counts 1240/1031/953/772 — `wc -l` this session; internal call graphs — scout surveys + spot-check reads this session.
+
+**Execution Rules**:
+- One sub-task per session, order R6a→R6b→R6c→R6d; pure moves except deploy phase extraction; `npm run check` green per sub-task; owner deploy steps after each push.
+
+**Current Status / TODOs**:
+- [ ] R6a exec.ts split (pure moves)
+- [ ] R6b queue.ts split (pure moves)
+- [ ] R6c db.ts split (pure moves)
+- [ ] R6d deploy.ts split (moves + phase extraction)
+
+**Blockers**: None
+
+**Files Modified**: docs/work-log.md
+**Plan**: .agents/plans/readability-r6.md
+**Git Context**: 4ae36bc finalize readability r5 task record (head)
+**Cycle**: Started 2026-11-30 19:41; Finished -; Plan rounds 3; Change rounds -; Owner steps -
+
+**Verification Status**: N/A
+**Pushed**: Yes (4ae36bc)
+**Deployed**: Yes (b024f7f) — server runs R5 commit; nothing new to deploy yet
+**Status**: In progress
+
 ## [2026-11-30 18:28] [nxd] [main] readability R5 per-quirk behavior review (plan approved, not started)
 
 **Objective & Rationale**: roadmap item 9 continues with R5: every runtime quirk/edge behavior kept from the bash scripts is documented as a plain spec; default is keep-behavior-fix-docs, behavior changes only where the owner approves item by item.
