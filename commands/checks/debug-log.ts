@@ -19,20 +19,19 @@ const ESC = '\u001b';
 // debug-log output lines end with the result field — dnsdist.conf's
 // debugLog writes `HH:MM:SS profile TYPE name result` and the
 // last readFields var keeps `blocked (<reason>)` whole. Map the result
-// to the live palette; anything unlisted returns the line unchanged.
+// to the live palette; first match wins and anything unlisted returns
+// the line unchanged.
+const DEBUG_COLORS: [(result: string) => boolean, string][] = [
+  [(r) => r === 'ok', '32'],
+  [(r) => r.startsWith('blocked ('), '31'],
+  [(r) => r === 'safesearch', '33'],
+  [(r) => r === 'refused (limit)', '35'],
+];
+
 const colorDebugLine = (line: string): string => {
   const result = readFields(line, 5)[4];
-  const col =
-    result === 'ok'
-      ? '32'
-      : result.startsWith('blocked (')
-        ? '31'
-        : result === 'safesearch'
-          ? '33'
-          : result === 'refused (limit)'
-            ? '35'
-            : null;
-  return col === null ? line : `${ESC}[${col}m${line}${ESC}[0m`;
+  const col = DEBUG_COLORS.find(([test]) => test(result))?.[1];
+  return col === undefined ? line : `${ESC}[${col}m${line}${ESC}[0m`;
 };
 
 export const main = async (

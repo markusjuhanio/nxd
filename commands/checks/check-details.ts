@@ -32,9 +32,11 @@ export const main = async (
   const nowSec = Math.floor(d.nowMs / 1000);
   const wl = windowLabel(d.sinceSec, nowSec);
 
-  // helpers: row writes a `label · value` line at the current
-  // section's width; ipl prints the tag-resolved IP rows.
-  let row: (label: string, value: string) => void;
+  // helpers: the row writers fix each section's label width; ipl
+  // prints the tag-resolved IP rows.
+  const webRow = rowWriter(io, 6);
+  const upkeepRow = rowWriter(io, 4);
+  const machineRow = rowWriter(io, 10);
   const ipl = (items: IpRow[]): void => {
     for (const { n, tag, v } of items) {
       io.out.write(`  ${padLeft(fmt(n), 6)} · ${v.slice(0, 19)} · ${tag}\n`);
@@ -54,10 +56,12 @@ export const main = async (
       : `${d.limits.ip + d.limits.user} refused`;
   const drp = d.dropped.reduce((s, x) => s + x.n, 0);
 
-  const bkText =
-    d.backup === null
-      ? 'backup none'
-      : `backup ${Math.trunc((nowSec - d.backup.ts) / 3600)}h ago · ${d.backup.count === '' ? '0' : d.backup.count} ${(d.backup.count === '' ? '0' : d.backup.count) === '1' ? 'copy' : 'copies'} · ${d.backup.free === '' ? '?' : d.backup.free} free`;
+  let bkText = 'backup none';
+  if (d.backup !== null) {
+    const count = d.backup.count === '' ? '0' : d.backup.count;
+    const free = d.backup.free === '' ? '?' : d.backup.free;
+    bkText = `backup ${Math.trunc((nowSec - d.backup.ts) / 3600)}h ago · ${count} ${count === '1' ? 'copy' : 'copies'} · ${free} free`;
+  }
   const largest = joinOrDash(
     d.dirs.map(
       (x) =>
@@ -84,9 +88,8 @@ export const main = async (
   io.out.write(
     `WEB · ${d.other.reqs} req · ${d.other.ipCount} ${pl(d.other.ipCount, 'IP', 'IPs')}\n`,
   );
-  row = rowWriter(io, 6);
   if (d.other.statuses.length > 0) {
-    row('Status', d.other.statuses.map((s) => `${s.v}×${s.n}`).join(' · '));
+    webRow('Status', d.other.statuses.map((s) => `${s.v}×${s.n}`).join(' · '));
   }
   for (const { n, v } of d.other.paths) {
     // right-aligned count, then the uri's first field
@@ -130,36 +133,37 @@ export const main = async (
   }
   io.out.write('\n');
   io.out.write(`UPKEEP · ${bkText}\n`);
-  row = rowWriter(io, 4);
-  row(
+  upkeepRow(
     'Cert',
     `${d.cert.main === null ? '-' : `${d.cert.main}d`} left · DoT ${d.cert.dot === null ? '-' : `${d.cert.dot}d`}`,
   );
   // the same lists-table row check shows
-  row('Lists', listsRowText(d.lists));
+  upkeepRow('Lists', listsRowText(d.lists));
   io.out.write('\n');
   io.out.write('MACHINE\n');
-  row = rowWriter(io, 10);
-  row(
+  machineRow(
     'Memory',
     `${d.mem.usedMb}/${d.mem.totalMb}MB · swap ${d.mem.swapMb ?? 0}MB`,
   );
-  row('Top', joinOrDash(d.top, ' · '));
-  row('Pressure', `cpu ${d.psi.cpu} · mem ${d.psi.memory} · io ${d.psi.io}%`);
+  machineRow('Top', joinOrDash(d.top, ' · '));
+  machineRow(
+    'Pressure',
+    `cpu ${d.psi.cpu} · mem ${d.psi.memory} · io ${d.psi.io}%`,
+  );
   if (d.ssd !== null) {
-    row('SSD', `${d.ssd.life ?? '-'}% life · ${d.ssd.tempC ?? '-'}°C`);
-    row(
+    machineRow('SSD', `${d.ssd.life ?? '-'}% life · ${d.ssd.tempC ?? '-'}°C`);
+    machineRow(
       'SSD wear',
       `${d.ssd.writes32MiB === undefined ? '-' : fmtF((awkNum(d.ssd.writes32MiB) * 32) / 1024, 0)}GiB written · ${d.ssd.erases ?? '-'} erases`,
     );
-    row(
+    machineRow(
       'SSD errors',
       `bad ${d.ssd.bad} · fails ${d.ssd.fails} · realloc ${d.ssd.realloc}`,
     );
   }
-  row('Disk', `${d.disk.used}/${d.disk.size}GB`);
-  row('Largest', largest);
-  row('Temp', `${d.tempC ?? '?'}°C · throttled ${d.throttled}`);
+  machineRow('Disk', `${d.disk.used}/${d.disk.size}GB`);
+  machineRow('Largest', largest);
+  machineRow('Temp', `${d.tempC ?? '?'}°C · throttled ${d.throttled}`);
   return 0;
 };
 

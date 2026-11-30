@@ -4,14 +4,20 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
 import type { ScanOutput } from '../../../core/scamwatch/verdicts.ts';
 
 import { main } from '../../../commands/checks/scan-domain.ts';
-import { localYmd } from '../../../core/pure/format.ts';
+import { scanEntryRemove } from '../../../core/lists/entries.ts';
+import { localYmd, localYmdHms } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { submitScan } from '../../../core/scamwatch/queue.ts';
+import {
+  scanQueueDbPath,
+  scanQueueStatus,
+  submitScan,
+} from '../../../core/scamwatch/queue.ts';
 import {
   bin,
   makeCtx,
@@ -290,6 +296,156 @@ void test('scan-domain prints the review-list line for a review verdict and bloc
   assert.ok(text.includes('  verdict      · review\n'));
   assert.ok(
     text.includes('review verdict: joins the scan-queue review list\n'),
+  );
+  assert.ok(text.endsWith('nothing was blocked\n'));
+});
+
+// submit kinds with no coverage before the dispatch restructure:
+// cached / active / backoff / queue-full and the nonexistent precheck
+void test('scan-domain reuses the cached result once the block is lifted', async () => {
+  const { ctx } = scanCtx();
+  fakeScan(ctx);
+  const first = makeIo();
+  assert.equal(await runMain(main, ctx, ['posti-example.com'], first.io), 0);
+  // the candidate verdict auto-published a scan_entries block; lifting
+  // it lets the resubmit reach the cache instead of the blocked precheck
+  await scanEntryRemove(ctx, 'posti-example.com');
+  const second = makeIo();
+  assert.equal(await runMain(main, ctx, ['posti-example.com'], second.io), 0);
+  const text = stdoutText(second.out);
+  assert.ok(text.includes('  answer       · reused cached scan result\n'));
+  assert.ok(text.includes('  outcome      · scam\n'));
+  assert.ok(text.includes('  verdict      · candidate\n'));
+  // scam outcomes cache for 6h (markDone, core/scamwatch/queue.ts)
+  assert.ok(
+    text.includes(`  cache until  · ${localYmdHms(NOW + 6 * 3600 * 1000)}\n`),
+  );
+  assert.ok(text.endsWith('nothing was blocked\n'));
+});
+
+void test('scan-domain reports an already queued host as active', async () => {
+  const { ctx } = scanCtx();
+  const sub = await submitScan(ctx, 'queued.example');
+  assert.equal(sub.kind, 'queued');
+  const { io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['queued.example'], io), 0);
+  const text = stdoutText(out);
+  assert.ok(text.includes('  answer       · scan is already queued\n'));
+  // the direct submit stored report_count 1; the resubmit bumps it to 2
+  assert.ok(text.includes('  reports      · 2\n'));
+  assert.ok(text.endsWith('nothing was blocked\n'));
+});
+
+void test('scan-domain answers backoff for a recently failed host', async () => {
+  const { ctx } = scanCtx();
+  scanQueueStatus(ctx);
+  const db = new DatabaseSync(scanQueueDbPath(ctx));
+  try {
+    db.prepare(
+      'INSERT INTO scan_queue (host, budget_host, lane, state, outcome, verdict, ' +
+        'report_count, scan_started_ms, scan_finished_ms, cache_until_ms, session_id, ' +
+        'acus, cost, error, source, reviewed_ms, created_ms, updated_ms) ' +
+        "VALUES (?, ?, 'user', 'error', '', '', 1, 0, ?, 0, 'sess-err1', 0.5, 0.02, " +
+        "'devin api 500', '', 0, ?, ?)",
+    ).run('failed.example', 'failed.example', NOW, NOW, NOW);
+  } finally {
+    db.close();
+  }
+  const { io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['failed.example'], io), 0);
+  const text = stdoutText(out);
+  assert.ok(
+    text.includes('  answer       · scan failed recently; retry later\n'),
+  );
+  assert.ok(text.includes('  error        · devin api 500\n'));
+  assert.ok(text.endsWith('nothing was blocked\n'));
+});
+
+void test('scan-domain reports a full queue without storing the host', async () => {
+  const { ctx } = scanCtx();
+  scanQueueStatus(ctx);
+  const db = new DatabaseSync(scanQueueDbPath(ctx));
+  try {
+    const ins = db.prepare(
+      'INSERT INTO scan_queue (host, budget_host, lane, state, outcome, verdict, ' +
+        'report_count, scan_started_ms, scan_finished_ms, cache_until_ms, session_id, ' +
+        'acus, cost, error, source, reviewed_ms, created_ms, updated_ms) ' +
+        "VALUES (?, ?, 'user', 'queued', '', '', 1, 0, 0, 0, '', NULL, NULL, '', '', 0, ?, ?)",
+    );
+    for (let i = 0; i < 100; i++) {
+      ins.run(`fill${i}.example`, `fill${i}.example`, NOW, NOW);
+    }
+  } finally {
+    db.close();
+  }
+  const { io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['newdomain.example'], io), 0);
+  const text = stdoutText(out);
+  assert.ok(
+    text.includes('  answer       · queue is full; scan was not stored\n'),
+  );
+  assert.ok(text.endsWith('nothing was blocked\n'));
+});
+
+void test('scan-domain answers nonexistent on NXDOMAIN', async () => {
+  const { ctx } = scanCtx();
+  const nx = makeRunner({
+    [bin.dig]: () => ({
+      stdout: ';; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 1\n',
+    }),
+  });
+  ctx.deps.runner = nx.runner;
+  const { io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['ghost.example'], io), 0);
+  const text = stdoutText(out);
+  assert.ok(text.startsWith('scan-domain ghost.example\n'));
+  assert.ok(text.includes('  answer       · host does not exist\n'));
+  assert.ok(text.endsWith('nothing was blocked\n'));
+});
+
+// worker states with no coverage: the pid lock reports 'busy', and a
+// scan-error on an older queued row prints the shared detail
+void test('scan-domain reports a busy scan worker', async () => {
+  const { ctx } = scanCtx();
+  mkdirSync(ctx.scanDir, { recursive: true });
+  writeFileSync(join(ctx.scanDir, '.worker.lock'), String(process.pid));
+  const { io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['fresh.example'], io), 0);
+  const text = stdoutText(out);
+  assert.ok(text.includes('  answer       · scan is queued\n'));
+  assert.ok(text.includes('  detail       · another scan worker is active\n'));
+  assert.ok(text.endsWith('nothing was blocked\n'));
+});
+
+void test('scan-domain reports an older queued scan error processed first', async () => {
+  const { ctx } = scanCtx();
+  const first = await submitScan(ctx, 'older-fail.example');
+  assert.equal(first.kind, 'queued');
+  // the older row scans first; the devin api failure makes it a
+  // scan-error for a different host while the new one stays queued
+  const db = new DatabaseSync(scanQueueDbPath(ctx));
+  try {
+    db.prepare('UPDATE scan_queue SET created_ms = ? WHERE host = ?').run(
+      NOW - 1000,
+      'older-fail.example',
+    );
+  } finally {
+    db.close();
+  }
+  ctx.deps.devinFetch = () =>
+    Promise.resolve({
+      json: () => Promise.resolve({ error: 'boom' }),
+      ok: false,
+      status: 500,
+    });
+  const { io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['newer-ok.example'], io), 0);
+  const text = stdoutText(out);
+  assert.ok(text.includes('  answer       · scan is queued\n'));
+  assert.ok(
+    text.includes(
+      '  detail       · an older queued scan was processed first\n',
+    ),
   );
   assert.ok(text.endsWith('nothing was blocked\n'));
 });

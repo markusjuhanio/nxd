@@ -40,14 +40,16 @@ export const main = async (
     reason = 'SafeSearch';
   } else {
     answer = d.live === '0.0.0.0' ? '0.0.0.0 (blocked)' : d.live;
+    // first matching rule wins; each if overrides the last
+    reason = 'allowed (no rule matches)';
+    if (d.lists !== '-') {
+      reason = 'blocklist';
+    }
+    if (d.ownDeny !== '-') {
+      reason = 'own deny rule';
+    }
     if (d.ownAllow !== '-') {
       reason = 'own allow rule';
-    } else if (d.ownDeny !== '-') {
-      reason = 'own deny rule';
-    } else if (d.lists !== '-') {
-      reason = 'blocklist';
-    } else {
-      reason = 'allowed (no rule matches)';
     }
   }
 

@@ -44,27 +44,30 @@ export const main = async (
   const stLine = `network ${nw.length === 0 ? 'OK' : `CHECK ${nw.join(' ')}`} · machine ${mw.length === 0 ? 'OK' : `CHECK ${mw.join(' ')}`}`;
 
   const wl = windowLabel(d.sinceSec, nowSec);
-  const cert =
-    `${d.cert.mainDays}d left${d.cert.mainDays < 30 ? ' LOW' : ''}` +
-    (d.cert.dotDays === null
-      ? d.cert.dotSame
-        ? ''
-        : ' · DoT missing'
-      : ` · DoT ${d.cert.dotDays}d`);
+  let cert = `${d.cert.mainDays}d left${d.cert.mainDays < 30 ? ' LOW' : ''}`;
+  if (d.cert.dotDays === null) {
+    if (!d.cert.dotSame) {
+      cert += ' · DoT missing';
+    }
+  } else {
+    cert += ` · DoT ${d.cert.dotDays}d`;
+  }
   const svc =
     d.servicesDown.length === 0
       ? `OK (${CHECK_SERVICES.length}/${CHECK_SERVICES.length})`
       : `DOWN:${d.servicesDown.map((s) => ` ${s}`).join('')}`;
   // the Resolver row: which backend dnsdist reports as
   // serving, plus the fallback's health as a suffix
-  const resolver =
-    d.upstream === null
-      ? 'unknown'
-      : d.upstream.active === 'unbound'
-        ? `unbound${d.upstream.fallback === 'down' ? ' · fallback down' : ''}`
-        : d.upstream.active === 'fallback'
-          ? 'FALLBACK dns4eu'
-          : 'DOWN';
+  let resolver: string;
+  if (d.upstream === null) {
+    resolver = 'unknown';
+  } else if (d.upstream.active === 'unbound') {
+    resolver = `unbound${d.upstream.fallback === 'down' ? ' · fallback down' : ''}`;
+  } else if (d.upstream.active === 'fallback') {
+    resolver = 'FALLBACK dns4eu';
+  } else {
+    resolver = 'DOWN';
+  }
   const dohAge =
     d.doh.lastTs === null
       ? 'never'
@@ -84,10 +87,14 @@ export const main = async (
     updates += ` · could not check ${d.updates.err}`;
   }
   const bkn = d.backup === null || d.backup.count === '' ? '0' : d.backup.count;
-  const backup =
-    d.backup === null
-      ? 'none'
-      : `${Math.trunc((nowSec - d.backup.ts) / 3600)}h ago · ${bkn} ${bkn === '1' ? 'copy' : 'copies'}${Math.trunc((nowSec - d.backup.ts) / 3600) > 36 ? ' · LATE' : ''}`;
+  let backup = 'none';
+  if (d.backup !== null) {
+    const hours = Math.trunc((nowSec - d.backup.ts) / 3600);
+    backup = `${hours}h ago · ${bkn} ${bkn === '1' ? 'copy' : 'copies'}`;
+    if (hours > 36) {
+      backup += ' · LATE';
+    }
+  }
   const limits =
     d.limits.ip + d.limits.user === 0
       ? 'none'
@@ -100,6 +107,46 @@ export const main = async (
         .filter((j) => j.state !== 'ok')
         .map((j) => `${j.state} ${j.name}`)
         .join(' · ');
+  let listening = 'unknown';
+  if (d.listening === '') {
+    listening = 'OK';
+  } else if (d.listening !== null) {
+    listening = `NEW ${d.listening}`;
+  }
+  let entries = 'unknown';
+  if (d.scanEntries !== null) {
+    entries =
+      d.scanEntries.active === 0
+        ? 'none'
+        : `${d.scanEntries.active} active · next expiry ` +
+          localYmd(d.scanEntries.soonestMs ?? d.nowMs);
+  }
+  let review = 'unknown';
+  if (d.scanReview !== null) {
+    review =
+      d.scanReview.candidates > 0
+        ? `${d.scanReview.candidates} to review · scan-queue`
+        : 'none';
+  }
+  let discovery = 'unknown';
+  if (d.scanDiscovery !== null) {
+    discovery = joinOrDash(
+      d.scanDiscovery.map(
+        (r) => `${r.source} ${ago((d.nowMs - r.lastMs) / 1000)} ago`,
+      ),
+      ' · ',
+    );
+  }
+  // the bundle version dnsdist loaded vs the disk's
+  // `current`; drift also fires the `bundle` warn
+  let bundle: string;
+  if (d.bundle.loaded !== d.bundle.current) {
+    bundle = `v${d.bundle.current ?? '-'} · loaded ${d.bundle.loaded ?? '-'} DRIFT`;
+  } else if (d.bundle.current === null) {
+    bundle = 'none';
+  } else {
+    bundle = `v${d.bundle.current}`;
+  }
 
   // the report verbatim
   io.out.write(`== ${d.hostname} ${localHm(d.nowMs)} == ${stLine}\n\n`);
@@ -132,46 +179,14 @@ export const main = async (
     `${d.other.reqs} req · ${d.other.ips} ${pl(d.other.ips, 'IP', 'IPs')}`,
   );
   row('Dropped', String(d.dropped));
-  row(
-    'Listening',
-    d.listening === null
-      ? 'unknown'
-      : d.listening === ''
-        ? 'OK'
-        : `NEW ${d.listening}`,
-  );
+  row('Listening', listening);
   row('Files', files);
   row('Admin log', d.rsyslog === 'active' ? 'OK' : `rsyslog ${d.rsyslog}`);
   io.out.write('\n');
   io.out.write(`DOMAIN SCAN\n`);
-  row(
-    'Entries',
-    d.scanEntries === null
-      ? 'unknown'
-      : d.scanEntries.active === 0
-        ? 'none'
-        : `${d.scanEntries.active} active · next expiry ` +
-          localYmd(d.scanEntries.soonestMs ?? d.nowMs),
-  );
-  row(
-    'Review',
-    d.scanReview === null
-      ? 'unknown'
-      : d.scanReview.candidates > 0
-        ? `${d.scanReview.candidates} to review · scan-queue`
-        : 'none',
-  );
-  row(
-    'Discovery',
-    d.scanDiscovery === null
-      ? 'unknown'
-      : joinOrDash(
-          d.scanDiscovery.map(
-            (r) => `${r.source} ${ago((d.nowMs - r.lastMs) / 1000)} ago`,
-          ),
-          ' · ',
-        ),
-  );
+  row('Entries', entries);
+  row('Review', review);
+  row('Discovery', discovery);
   io.out.write('\n');
   io.out.write('UPKEEP\n');
   row('Cert', cert);
@@ -179,14 +194,6 @@ export const main = async (
   row('Backup', backup);
   // the whole Lists row comes from the lists table
   row('Lists', listsRowText(d.lists));
-  // the bundle version dnsdist loaded vs the disk's
-  // `current`; drift also fires the `bundle` warn
-  const bundle =
-    d.bundle.loaded === d.bundle.current
-      ? d.bundle.current === null
-        ? 'none'
-        : `v${d.bundle.current}`
-      : `v${d.bundle.current ?? '-'} · loaded ${d.bundle.loaded ?? '-'} DRIFT`;
   row('Bundle', bundle);
   row('Updates', updates);
   row('Limits', limits);

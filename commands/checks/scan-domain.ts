@@ -20,6 +20,14 @@ import { processScanQueue, submitScan } from '../../core/scamwatch/queue.ts';
 
 const USAGE = 'usage: scan-domain <domain-or-url>';
 
+// the answer text per precheck kind; 'none' prints nothing
+const PRECHECK_TEXT: Record<Exclude<ScanPrecheck, 'none'>, string> = {
+  blocked: 'host is already blocked',
+  nonexistent: 'host does not exist',
+  official: 'host is official',
+  whitelisted: 'host is whitelisted',
+};
+
 export const main = async (
   ctx: ServerContext,
   args: string[],
@@ -31,14 +39,8 @@ export const main = async (
   const submission = await submitScan(ctx, args[0]);
   const row = rowWriter(io, 12);
   const precheck = (kind: ScanPrecheck) => {
-    if (kind === 'blocked') {
-      row('answer', 'host is already blocked');
-    } else if (kind === 'official') {
-      row('answer', 'host is official');
-    } else if (kind === 'nonexistent') {
-      row('answer', 'host does not exist');
-    } else if (kind === 'whitelisted') {
-      row('answer', 'host is whitelisted');
+    if (kind !== 'none') {
+      row('answer', PRECHECK_TEXT[kind]);
     }
   };
   let published = false;
@@ -80,74 +82,101 @@ export const main = async (
   };
 
   io.out.write(`scan-domain ${submission.host}\n`);
-  if (
-    submission.kind === 'blocked' ||
-    submission.kind === 'official' ||
-    submission.kind === 'nonexistent' ||
-    submission.kind === 'whitelisted'
-  ) {
-    alreadyBlocked = submission.kind === 'blocked';
-    precheck(submission.kind);
-  } else if (submission.kind === 'cached') {
-    row('answer', 'reused cached scan result');
-    row('outcome', strOrDash(submission.row.outcome));
-    row('verdict', strOrDash(submission.row.verdict));
-    row('cache until', localYmdHms(submission.row.cacheUntilMs));
-  } else if (submission.kind === 'active') {
-    row(
-      'answer',
-      submission.row.state === 'scanning'
-        ? 'scan is already running'
-        : 'scan is already queued',
-    );
-    row('reports', String(submission.row.reportCount));
-  } else if (submission.kind === 'backoff') {
-    row('answer', 'scan failed recently; retry later');
-    row('error', strOrDash(submission.row.error));
-  } else if (submission.kind === 'queue-full') {
-    row('answer', 'queue is full; scan was not stored');
-  } else {
-    const worker = await processScanQueue(ctx);
-    if (worker.kind === 'scanned' && worker.host === submission.host) {
-      scanRows(worker.result);
-      // the publish ran inside the worker; read the entry back so the
-      // closing line tells the truth even when it was skipped or failed
-      published = scanEntryList(ctx).some(
-        (entry) =>
-          entry.host === submission.host &&
-          entry.state === 'active' &&
-          entry.source === 'scan',
+  switch (submission.kind) {
+    case 'blocked':
+    case 'nonexistent':
+    case 'official':
+    case 'whitelisted':
+      alreadyBlocked = submission.kind === 'blocked';
+      precheck(submission.kind);
+      break;
+    case 'cached':
+      row('answer', 'reused cached scan result');
+      row('outcome', strOrDash(submission.row.outcome));
+      row('verdict', strOrDash(submission.row.verdict));
+      row('cache until', localYmdHms(submission.row.cacheUntilMs));
+      break;
+    case 'active':
+      row(
+        'answer',
+        submission.row.state === 'scanning'
+          ? 'scan is already running'
+          : 'scan is already queued',
       );
-    } else if (
-      worker.kind === 'scan-error' &&
-      worker.host === submission.host
-    ) {
-      errorRows(worker.row);
-    } else if (worker.kind === 'precheck' && worker.host === submission.host) {
-      alreadyBlocked = worker.precheck === 'blocked';
-      precheck(worker.precheck);
-    } else {
-      row('answer', 'scan is queued');
-      if (worker.kind === 'busy') {
-        row('detail', 'another scan worker is active');
-      } else if (worker.kind === 'budget') {
-        row('detail', 'scan budget is exhausted; the row stays queued');
-      } else if (
-        worker.kind === 'precheck' ||
-        worker.kind === 'scan-error' ||
-        worker.kind === 'scanned'
-      ) {
-        row('detail', 'an older queued scan was processed first');
+      row('reports', String(submission.row.reportCount));
+      break;
+    case 'backoff':
+      row('answer', 'scan failed recently; retry later');
+      row('error', strOrDash(submission.row.error));
+      break;
+    case 'queue-full':
+      row('answer', 'queue is full; scan was not stored');
+      break;
+    case 'seen':
+    case 'queued': {
+      const worker = await processScanQueue(ctx);
+      // the worker's result for this host prints its own rows;
+      // every other outcome reports the scan is queued, with a
+      // detail row when the worker explains why
+      const queued = (detail?: string) => {
+        row('answer', 'scan is queued');
+        if (detail !== undefined) {
+          row('detail', detail);
+        }
+      };
+      switch (worker.kind) {
+        case 'scanned':
+          if (worker.host === submission.host) {
+            scanRows(worker.result);
+            // the publish ran inside the worker; read the entry back so the
+            // closing line tells the truth even when it was skipped or failed
+            published = scanEntryList(ctx).some(
+              (entry) =>
+                entry.host === submission.host &&
+                entry.state === 'active' &&
+                entry.source === 'scan',
+            );
+          } else {
+            queued('an older queued scan was processed first');
+          }
+          break;
+        case 'scan-error':
+          if (worker.host === submission.host) {
+            errorRows(worker.row);
+          } else {
+            queued('an older queued scan was processed first');
+          }
+          break;
+        case 'precheck':
+          if (worker.host === submission.host) {
+            alreadyBlocked = worker.precheck === 'blocked';
+            precheck(worker.precheck);
+          } else {
+            queued('an older queued scan was processed first');
+          }
+          break;
+        case 'busy':
+          queued('another scan worker is active');
+          break;
+        case 'budget':
+          queued('scan budget is exhausted; the row stays queued');
+          break;
+        case 'none':
+          queued();
+          break;
       }
+      break;
     }
   }
-  io.out.write(
-    published
-      ? 'candidate verdict published a 7-day scan_entries block\n'
-      : alreadyBlocked
-        ? 'the existing block stays\n'
-        : 'nothing was blocked\n',
-  );
+  let closing: string;
+  if (published) {
+    closing = 'candidate verdict published a 7-day scan_entries block\n';
+  } else if (alreadyBlocked) {
+    closing = 'the existing block stays\n';
+  } else {
+    closing = 'nothing was blocked\n';
+  }
+  io.out.write(closing);
   return 0;
 };
 

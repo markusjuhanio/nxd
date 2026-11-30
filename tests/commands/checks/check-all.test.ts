@@ -39,6 +39,8 @@ import {
   seedBundle,
   stderrText,
   stdoutText,
+  TEST_CRT_PEM,
+  X509_DATE,
 } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
@@ -553,5 +555,108 @@ void test('check-all Entries row: none / N active with next expiry', async () =>
       `^  Entries     · 1 active · next expiry ${localYmd(NOW + 2 * 24 * 3600 * 1000)}$`,
       'm',
     ),
+  );
+});
+
+// R4 pinning — the Cert/Backup/Listening rows the restructure hoists:
+// the cert's DoT variants, the backup age/copy/LATE states and the
+// Listening OK/NEW states (only `unknown` was pinned before)
+void test('check-all Cert, Backup and Listening row variants', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: digHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  });
+  ctx.deps.runner = runner;
+  ctx.deps.updateFetch = okFetch;
+  const nowSec = Math.floor(FIXTURE_NOW / 1000);
+  const negDays = Math.trunc(-nowSec / 86400);
+  const certDaysLeft = Math.trunc(
+    (Math.floor(Date.parse(X509_DATE) / 1000) - nowSec) / 86400,
+  );
+
+  // no certs and no backup.status → negative days + LOW + DoT missing,
+  // Backup none, Listening OK (the '*' catch-all empties `ss`)
+  const first = makeIo();
+  await runMain(main, ctx, [], first.io);
+  const text = stdoutText(first.out);
+  assert.match(
+    text,
+    new RegExp(`^ {2}Cert {8}· ${negDays}d left LOW · DoT missing$`, 'm'),
+  );
+  assert.match(text, /^ {2}Backup {6}· none$/m);
+  assert.match(text, /^ {2}Listening {3}· OK$/m);
+
+  // the main cert only → real days left, no LOW, DoT still missing
+  const mainDir = join(ctx.caddyAcmeDir, 'wildcard_.example.com');
+  mkdirSync(mainDir, { recursive: true });
+  const mainCrt = join(mainDir, 'wildcard_.example.com.crt');
+  writeFileSync(mainCrt, TEST_CRT_PEM);
+  const second = makeIo();
+  await runMain(main, ctx, [], second.io);
+  assert.match(
+    stdoutText(second.out),
+    new RegExp(`^ {2}Cert {8}· ${certDaysLeft}d left · DoT missing$`, 'm'),
+  );
+
+  // the same PEM at the dnsdist path → dotSame → no DoT suffix
+  mkdirSync(ctx.dnsdistTlsDir, { recursive: true });
+  writeFileSync(join(ctx.dnsdistTlsDir, 'wildcard.crt'), TEST_CRT_PEM);
+  const third = makeIo();
+  await runMain(main, ctx, [], third.io);
+  assert.match(
+    stdoutText(third.out),
+    new RegExp(`^ {2}Cert {8}· ${certDaysLeft}d left$`, 'm'),
+  );
+
+  // the dnsdist cert alone → the DoT-days branch
+  unlinkSync(mainCrt);
+  const fourth = makeIo();
+  await runMain(main, ctx, [], fourth.io);
+  assert.match(
+    stdoutText(fourth.out),
+    new RegExp(
+      `^ {2}Cert {8}· ${negDays}d left LOW · DoT ${certDaysLeft}d$`,
+      'm',
+    ),
+  );
+
+  // backup.status: a fresh multi-copy, then an old single copy → LATE
+  mkdirSync(ctx.adminAuditDir, { recursive: true });
+  writeFileSync(
+    join(ctx.adminAuditDir, 'backup.status'),
+    `TS=${nowSec - 2 * 3600}\nCOUNT=3\nFREE=87\n`,
+  );
+  const fifth = makeIo();
+  await runMain(main, ctx, [], fifth.io);
+  assert.match(stdoutText(fifth.out), /^ {2}Backup {6}· 2h ago · 3 copies$/m);
+  writeFileSync(
+    join(ctx.adminAuditDir, 'backup.status'),
+    `TS=${nowSec - 40 * 3600}\nCOUNT=1\n`,
+  );
+  const sixth = makeIo();
+  await runMain(main, ctx, [], sixth.io);
+  assert.match(
+    stdoutText(sixth.out),
+    /^ {2}Backup {6}· 40h ago · 1 copy · LATE$/m,
+  );
+
+  // an unexpected listening port → NEW <proto>/<port> (trailing space)
+  ctx.deps.runner = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: digHandler,
+    [bin.journalctl]: () => ({ stdout: '' }),
+    [bin.ss]: () => ({
+      stdout: 'tcp   LISTEN 0      128          0.0.0.0:12345      0.0.0.0:*\n',
+    }),
+    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+  }).runner;
+  const seventh = makeIo();
+  await runMain(main, ctx, [], seventh.io);
+  assert.match(
+    stdoutText(seventh.out),
+    /^ {2}Listening {3}· NEW tcp\/12345 $/m,
   );
 });

@@ -113,3 +113,43 @@ void test('check-details Status row from the caddy access log', async () => {
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.match(stdoutText(out), /^ {2}Status · 200×1$/m);
 });
+
+// R4 pinning — the UPKEEP backup text the restructure rewrites:
+// none / fresh multi-copy / count-and-free fallbacks
+void test('check-details UPKEEP backup text variants', async () => {
+  const { ctx } = fixtureCtx();
+  const { runner } = makeRunner({
+    '*': () => ({ stdout: '' }),
+    [bin.dig]: () => ({ stdout: '' }),
+    [bin.journalctl]: () => ({ stdout: '' }),
+  });
+  ctx.deps.runner = runner;
+  const nowSec = Math.floor(FIXTURE_NOW / 1000);
+  // no backup.status → 'backup none'
+  const none = makeIo();
+  await runMain(main, ctx, [], none.io);
+  assert.match(stdoutText(none.out), /^UPKEEP · backup none$/m);
+  // a fresh multi-copy with free space
+  mkdirSync(ctx.adminAuditDir, { recursive: true });
+  writeFileSync(
+    join(ctx.adminAuditDir, 'backup.status'),
+    `TS=${nowSec - 2 * 3600}\nCOUNT=3\nFREE=9G\n`,
+  );
+  const fresh = makeIo();
+  await runMain(main, ctx, [], fresh.io);
+  assert.match(
+    stdoutText(fresh.out),
+    /^UPKEEP · backup 2h ago · 3 copies · 9G free$/m,
+  );
+  // missing COUNT/FREE → the 0-copies and ?-free fallbacks
+  writeFileSync(
+    join(ctx.adminAuditDir, 'backup.status'),
+    `TS=${nowSec - 5 * 3600}\n`,
+  );
+  const bare = makeIo();
+  await runMain(main, ctx, [], bare.io);
+  assert.match(
+    stdoutText(bare.out),
+    /^UPKEEP · backup 5h ago · 0 copies · \? free$/m,
+  );
+});
