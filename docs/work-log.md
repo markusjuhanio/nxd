@@ -29,65 +29,18 @@
 - [x] R6a exec.ts split (pure moves) — pushed 06ab3f9; deployed + verified on mini
 - [x] R6b queue.ts split (pure moves) — pushed f89c9d3; deployed + verified on mini
 - [x] R6c db.ts split (pure moves) — pushed 932eee2; deployed + verified on mini
-- [ ] R6d deploy.ts split (moves + phase extraction) — implemented + change review clean; commit/push + owner deploy steps pending
+- [x] R6d deploy.ts split (moves + phase extraction) — pushed 8863f6b; deployed + verified on mini
 
 **Blockers**: None
 
-**Files Modified**: R6a committed (06ab3f9): core/runtime/{exec,exec-pipe,exec-stream}.ts + 4 importers + exec.test.ts + docs. R6b committed (f89c9d3). R6c committed (932eee2): core/store/{db,entities,catalog}.ts + 17 core importers + 33 test files + tests/helpers.ts + docs/ki/{core/01-shared-core,server/02-profiles-and-filtering,server/05-monitoring-and-cli}.md, docs/work-log.md. R6d uncommitted (this session): server/{deploy,deploy-scan,deploy-apply}.ts + server/manifest + docs/ki/{conventions,core/01-shared-core,server/04-operations-and-deploy,server/06-conventions}.md + docs/manual/02-reference.md
+**Files Modified**: R6a committed (06ab3f9): core/runtime/{exec,exec-pipe,exec-stream}.ts + 4 importers + exec.test.ts + docs. R6b committed (f89c9d3). R6c committed (932eee2): core/store/{db,entities,catalog}.ts + 17 core importers + 33 test files + tests/helpers.ts + docs/ki/{core/01-shared-core,server/02-profiles-and-filtering,server/05-monitoring-and-cli}.md, docs/work-log.md. R6d committed (8863f6b): server/{deploy,deploy-scan,deploy-apply}.ts + server/manifest + docs/ki/{conventions,core/01-shared-core,server/04-operations-and-deploy,server/06-conventions}.md + docs/manual/02-reference.md + docs/work-log.md
 **Plan**: .agents/plans/readability-r6.md
-**Git Context**: ed3f25b add amazon-adsystem to nxd-ads list (head, pushed; owner commits on top of f3790e5); R6d changes uncommitted
-**Cycle**: Started 2026-11-30 19:41; Finished -; Plan rounds 3; Change rounds 2 (R6d); Owner steps 0/3
+**Git Context**: 8863f6b split scan and apply phases out of deploy.ts (head, pushed)
+**Cycle**: Started 2026-11-30 19:41; Finished 2026-11-30 23:47; Plan rounds 3; Change rounds 5 (R6a-d); Owner steps 3/3
 
-**Verification Status**: R6a: npm run check green + change review no findings + owner deploy verified. R6b: npm run check green (821/821) + change review no findings (.agents/reports/verification-findings.md — all 60 moved blocks byte-identical). R6c: npm run check green (821/821) + change review #1 no findings + owner deploy verified. R6d: npm run check green (821/821) + change review round 2 no findings (.agents/reports/verification-findings.md — all 15 moved helpers byte-identical, phase diffs wrapper-only)
-**Pushed**: No (R6d commit pending; HEAD ed3f25b is on origin)
-**Deployed**: Yes (932eee2) — owner ran deploy + file-check accept + check on mini 2026-11-30; WORKS, Files OK
-**Status**: In progress — R6a+R6b+R6c done + verified; R6d implemented + reviewed, commit/push/deploy pending
-
-## [2026-11-30 18:28] [nxd] [main] readability R5 per-quirk behavior review (plan approved, not started)
-
-**Objective & Rationale**: roadmap item 9 continues with R5: every runtime quirk/edge behavior kept from the bash scripts is documented as a plain spec; default is keep-behavior-fix-docs, behavior changes only where the owner approves item by item.
-
-**Implementation Plan Summary**:
-- Plan `.agents/plans/readability-r5.md` — approved by owner 2026-11-30.
-- ~55-row quirk decision table is the review artifact; KEEP rows get missing one-line spec comments (backups umount, del-account message, validUserId, usage raw-arg label, parseEnvFile rules, dyndns empty gateway).
-- Two mechanical merges with identical behavior: `bashTestInt` → `parseInt64`; `confirmPartial` folded into `confirm` via `{ eofPartial: true }` (deploy caller only).
-- KI docs updated to match; `npm run check` must stay green.
-
-**Walkthrough Summary**:
-- Scout inventory: 73 quirk/edge items across core/, commands/, tests/; ~50 deliberate oddities.
-- Plan review: 3 rounds (full-review) — round 1 found 5 (quirk table missed 4 rows incl. add-user head-cut and probes digOut; missing echo-$? step; missing file entries; overstated deploy stdout claim; two comment-ok mismatches), round 2 found 1 (parseEnvFile wording), round 3 clean. Report `.agents/reports/plan-review-readability-r5.md`.
-
-**Evidence**:
-- Verified: plan approved by owner — "y" in chat this session.
-- Verified: `check-plan.sh` prints `plan ok` — command output this session.
-- Verified: `npm run check` green — typecheck + lint + prettier + 821 tests, 0 failures — command output this session.
-- Verified: change review #1 clean (full-review, no findings) — `.agents/reports/verification-findings.md` this session.
-- Verified: owner manual verification on mini — `deploy` accepted `y` and deployed `b024f7f`, `check` printed WORKS; `set-quota fakeacct 08 08` printed `unknown account: fakeacct` with `echo $?` → `1` — owner output this session.
-
-**Execution Rules**:
-- Default is keep the behavior, fix the docs; no behavior change without per-item owner approval.
-
-**Current Status / TODOs**:
-- [x] step 1: quirk audit — spec comments verified; 6 gaps found and filled
-- [x] step 2: `bashTestInt` → `parseInt64` (8 code/test files)
-- [x] step 3: `confirmPartial` merged into `confirm` `{ eofPartial }` + cli.test.ts case + del-user.test.ts comment
-- [x] step 4: spec comments added (backups umount, del-account message, validUserId, usage raw-arg, parseEnvFile, dyndns empty gateway)
-- [x] step 5: KI docs (01-shared-core.md cli/validate rows, 04-operations-and-deploy.md backup note)
-- [x] step 6: `npm run check` green — 821 tests
-- [x] change review #1 clean (full-review)
-- [x] HANDOFF → commit b024f7f → push
-- [x] owner manual verification after push (deploy → file-check accept → check → set-quota)
-
-**Blockers**: None
-
-**Files Modified**: commands/users/{rate-limit,usage}.ts, core/{accounts,profiles,users}/lifecycle.ts, core/dnsdist/limits.ts, core/pure/validate.ts, core/runtime/{cli,config}.ts, core/system/{backups,dyndns}.ts, server/deploy.ts, tests/{commands/users/del-user,commands/users/rate-limit,core/pure/validate,core/runtime/cli}.test.ts, docs/ki/{core/01-shared-core,server/04-operations-and-deploy}.md, docs/plans/roadmap.md, docs/work-log.md
-**Plan**: .agents/plans/readability-r5.md
-**Git Context**: b024f7f document kept quirks and tidy shared helpers (pushed); owner commit 8b50fe5 on top
-**Cycle**: Started 2026-11-30 18:28; Finished 2026-11-30 18:52; Plan rounds 3; Change rounds 1; Owner steps 3/3
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (b024f7f)
-**Deployed**: Yes (b024f7f)
+**Verification Status**: R6a: npm run check green + change review no findings + owner deploy verified. R6b: npm run check green (821/821) + change review no findings (.agents/reports/verification-findings.md — all 60 moved blocks byte-identical). R6c: npm run check green (821/821) + change review #1 no findings + owner deploy verified. R6d: npm run check green (821/821) + change review round 2 no findings (.agents/reports/verification-findings.md — all 15 moved helpers byte-identical, phase diffs wrapper-only) + owner deploy verified
+**Pushed**: Yes (8863f6b)
+**Deployed**: Yes (8863f6b) — owner ran deploy + deploy status + file-check accept + check on mini 2026-11-30; WORKS, Files OK, repo/deployed hashes match
 **Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
