@@ -23,63 +23,18 @@
 - [x] implement plan steps 1–7 (three merges, test moves, doc path updates)
 - [x] `npm run check` green (821/821)
 - [x] change review — round 1 no findings (.agents/reports/verification-findings.md)
-- [ ] owner manual verification after push (deploy → deploy status → file-check accept → check)
+- [x] owner manual verification after push (deploy → deploy status → file-check accept → check) — owner ran on mini 2026-12-01: deployed a8a6c9b (deploy removed the 3 deleted files), in sync, WORKS, Files OK
 
 **Blockers**: None
 
 **Files Modified**: core/runtime/{cli,elevate}.ts, core/store/{publish,audit}.ts, core/users/users.ts, core/profiles/profiles.ts, commands/users/show-profile.ts, tests/core/store/{publish,audit}.test.ts, tests/core/users/users.test.ts, tests/core/profiles/profiles.test.ts, docs/ki/{conventions,core/01-shared-core,server/06-conventions}.md, docs/work-log.md
 **Plan**: .agents/plans/readability-r7.md
-**Git Context**: 6171775 record r6 deploy verification (head, pushed)
-**Cycle**: Started 2026-12-01 00:01; Finished -; Plan rounds 0 (skipped — Complexity 1-3); Change rounds 1; Owner steps 0/1
+**Git Context**: a8a6c9b merge single-use helpers into their callers (head, pushed)
+**Cycle**: Started 2026-12-01 00:01; Finished 2026-12-01 00:22; Plan rounds 0 (skipped — Complexity 1-3); Change rounds 1; Owner steps 1/1
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (6171775)
-**Deployed**: No
-**Status**: In progress
-
-## [2026-11-30 21:13] [nxd] [main] readability R6 giant-file splits
-
-**Objective & Rationale**: roadmap item 9 continues with R6: split the four giant files (`queue.ts` 1240, `db.ts` 1031, `deploy.ts` 953, `exec.ts` 772 lines) into smaller concern-based modules — readability, no behavior change.
-
-**Implementation Plan Summary**:
-- Plan `.agents/plans/readability-r6.md` — approved by owner 2026-11-30; one design plan, four sub-tasks each its own session/commit: R6a exec→`exec-pipe`/`exec-stream`, R6b queue→store+`submit`/`worker`/`status`, R6c db→engine+`entities`/`catalog`, R6d deploy→`deploy-scan`/`deploy-apply` + named phase functions (owner-approved refactor).
-- exec/queue/db are pure moves; `db.ts` keeps all row types so type-only imports stay; ~65 import-line updates total.
-- deploy: two new `server/manifest` rows before the `deploy.ts` row so a partial copy never strands the deployed engine.
-
-**Walkthrough Summary**:
-- Three scout surveys mapped every top-level declaration and internal call graph — clean one-way dependency per file verified by the plan review.
-- Plan review: 3 rounds (full-review) — round 1 found 7 (verification never exercised the deployed split copy — reordered deploy→status; wrong importer counts; internal names in owner part; missing `file-check accept` step; wrong KI path; wrong replaceStoreRows reason), round 2 found 1 (stale step reference), round 3 clean. Report `.agents/reports/plan-review-readability-r6.md`.
-- R6c: `db.ts` 1031 → engine `db.ts` (363 lines: schema + all row types + `openStore`/`withStore`/`readStore`/`snapshotStore`/`txt`/`num`) + `entities.ts` (477: accounts/users/profiles/limits/debug_expiries/own_domains helpers + `replaceStoreRows`/`loadStoreRows`) + `catalog.ts` (230: lists/safesearch/scan_entries helpers); ~50 importer files repointed, type-only imports unchanged (all types stayed in `db.ts`).
-- R6d: `deploy.ts` 953 → orchestrator `deploy.ts` (168: mode parse, pid lock, chdir, phase calls) + `deploy-scan.ts` (543: manifest/links parse+validate, change scan, read-side phases) + `deploy-apply.ts` (467: preflight, snapshot, pending record, copy loop, linter gate, post-actions, links, record); two `server/manifest` rows before the `deploy.ts` row; phase functions take explicit params, `number | null`/`number | data` returns (number = exit code); KI + Finnish manual updated.
-
-**Evidence**:
-- Verified: plan approved by owner — "y" in chat this session.
-- Verified: `check-plan.sh` prints `plan ok` — command output this session.
-- Verified: file line counts 1240/1031/953/772 — `wc -l` this session; internal call graphs — scout surveys + spot-check reads this session.
-- Verified: R6c `npm run check` green (typecheck + lint + format + 821/821 tests) — command output this session.
-- Verified: R6c change review #1 no findings — `.agents/reports/verification-findings.md`.
-- Verified: R6d `npm run check` green (typecheck + lint + format + 821/821 tests) — command output this session.
-- Verified: R6d change review round 2 no findings (round 1: 1 low — unnatural Finnish "orkesteri" in manual, fixed) — `.agents/reports/verification-findings.md`.
-
-**Execution Rules**:
-- One sub-task per session, order R6a→R6b→R6c→R6d; pure moves except deploy phase extraction; `npm run check` green per sub-task; owner deploy steps after each push.
-
-**Current Status / TODOs**:
-- [x] R6a exec.ts split (pure moves) — pushed 06ab3f9; deployed + verified on mini
-- [x] R6b queue.ts split (pure moves) — pushed f89c9d3; deployed + verified on mini
-- [x] R6c db.ts split (pure moves) — pushed 932eee2; deployed + verified on mini
-- [x] R6d deploy.ts split (moves + phase extraction) — pushed 8863f6b; deployed + verified on mini
-
-**Blockers**: None
-
-**Files Modified**: R6a committed (06ab3f9): core/runtime/{exec,exec-pipe,exec-stream}.ts + 4 importers + exec.test.ts + docs. R6b committed (f89c9d3). R6c committed (932eee2): core/store/{db,entities,catalog}.ts + 17 core importers + 33 test files + tests/helpers.ts + docs/ki/{core/01-shared-core,server/02-profiles-and-filtering,server/05-monitoring-and-cli}.md, docs/work-log.md. R6d committed (8863f6b): server/{deploy,deploy-scan,deploy-apply}.ts + server/manifest + docs/ki/{conventions,core/01-shared-core,server/04-operations-and-deploy,server/06-conventions}.md + docs/manual/02-reference.md + docs/work-log.md
-**Plan**: .agents/plans/readability-r6.md
-**Git Context**: 8863f6b split scan and apply phases out of deploy.ts (head, pushed)
-**Cycle**: Started 2026-11-30 19:41; Finished 2026-11-30 23:47; Plan rounds 3; Change rounds 5 (R6a-d); Owner steps 3/3
-
-**Verification Status**: R6a: npm run check green + change review no findings + owner deploy verified. R6b: npm run check green (821/821) + change review no findings (.agents/reports/verification-findings.md — all 60 moved blocks byte-identical). R6c: npm run check green (821/821) + change review #1 no findings + owner deploy verified. R6d: npm run check green (821/821) + change review round 2 no findings (.agents/reports/verification-findings.md — all 15 moved helpers byte-identical, phase diffs wrapper-only) + owner deploy verified
-**Pushed**: Yes (8863f6b)
-**Deployed**: Yes (8863f6b) — owner ran deploy + deploy status + file-check accept + check on mini 2026-11-30; WORKS, Files OK, repo/deployed hashes match
+**Pushed**: Yes (a8a6c9b)
+**Deployed**: Yes (a8a6c9b) — owner ran deploy + deploy status + file-check accept + check on mini 2026-12-01; WORKS, Files OK, repo/deployed hashes match, deploy removed the three deleted files
 **Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
