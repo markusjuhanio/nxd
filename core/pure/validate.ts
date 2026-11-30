@@ -3,7 +3,7 @@
 
 // profile and account-name style.
 const NAME_RE = /^[a-z0-9]+$/;
-// full user id argument.
+// full user id argument — no letter-start rule (unlike USER_NAME_RE).
 const USER_ID_RE = /^[a-z0-9_]+$/;
 // rate-limit target: user id, "@account" or "ip"-style bare word.
 const RATE_LIMIT_TARGET_RE = /^@?[a-z0-9_]+$/;
@@ -70,7 +70,7 @@ export const validProfileSni = (s: string): boolean => {
 // are decimal — '010' is 10 and '08' is 8. A value past int64 returns null.
 // Returns the value as bigint so compares stay exact.
 const INT64_MAX = 9223372036854775807n;
-export const bashTestInt = (s: string): bigint | null => {
+export const parseInt64 = (s: string): bigint | null => {
   if (!/^[0-9]+$/.test(s)) {
     return null;
   }

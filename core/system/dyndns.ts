@@ -40,7 +40,9 @@ const fetchTag = (err: unknown): string => {
   return 'error';
 };
 
-// the default gateway from `ip route`
+// the default gateway from `ip route`; '' when there is no default
+// route or the probe fails — the caller passes it to ping as an
+// empty argument, like the bash version did
 const defaultGateway = async (ctx: ServerContext): Promise<string> => {
   try {
     const r = await run([bin.ip, 'route'], {

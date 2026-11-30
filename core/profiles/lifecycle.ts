@@ -19,7 +19,7 @@ import { dotQuery } from '../dnsdist/dot.ts';
 import { statsDrop, threatDrop } from '../dnsdist/stats.ts';
 import { DOH_PATH, dohUrl } from '../pure/doh.ts';
 import {
-  bashTestInt,
+  parseInt64,
   validDlPath,
   validName,
   validUserId,
@@ -186,7 +186,7 @@ export const addProfile = async (
       const profRows = listProfileRows(db);
       const np = profRows.filter((p) => p.acct === acct).length;
       const mp = acctRow.maxProfiles;
-      const mpN = bashTestInt(mp);
+      const mpN = parseInt64(mp);
       if (mpN === null || BigInt(np) >= mpN) {
         throw new NxdError(
           'limit',

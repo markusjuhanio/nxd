@@ -1,7 +1,7 @@
 // Tests for commands/users/del-user.ts — exact stdout/stderr/exit code
-// via runMain. `confirm` (not confirmPartial) per the split decision:
-// EOF without a newline exits silently — empty stdin and a bare 'y'
-// alike. 'user not found' and 'stopped' are stderr now (stdout in bash).
+// via runMain. `confirm` without the `eofPartial` option per the split
+// decision: EOF without a newline exits silently — empty stdin and a
+// bare 'y' alike. 'user not found' and 'stopped' are stderr now (stdout in bash).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

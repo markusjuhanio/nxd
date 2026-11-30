@@ -17,7 +17,7 @@ import {
   checkProfileBind,
   deleteProfile,
 } from '../profiles/lifecycle.ts';
-import { bashTestInt, validQps, validUserName } from '../pure/validate.ts';
+import { parseInt64, validQps, validUserName } from '../pure/validate.ts';
 import { errText, NxdError } from '../runtime/errors.ts';
 import {
   getAccountRow,
@@ -81,7 +81,7 @@ export const addUser = async (
         throw new NxdError('not-found', `unknown account: ${acct}`);
       }
       const users = listUserRows(db).filter((r) => r.acct === acct).length;
-      const muN = bashTestInt(row.maxUsers);
+      const muN = parseInt64(row.maxUsers);
       if (muN === null || BigInt(users) >= muN) {
         throw new NxdError(
           'limit',
@@ -89,7 +89,7 @@ export const addUser = async (
         );
       }
       const profs = listProfileRows(db).filter((p) => p.acct === acct).length;
-      const mpN = bashTestInt(row.maxProfiles);
+      const mpN = parseInt64(row.maxProfiles);
       if (mpN === null || BigInt(profs) + 2n > mpN) {
         throw new NxdError(
           'limit',
@@ -107,7 +107,7 @@ export const addUser = async (
   const none = await addProfile(ctx, usr, 'none', acct);
   // qps "" or "0" → no limit write (a new user has no limit to
   // remove)
-  const qn = bashTestInt(qps);
+  const qn = parseInt64(qps);
   if (qn !== null && qn > 0n) {
     await applyLimit(ctx, usr, qps);
   }

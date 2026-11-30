@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  bashTestInt,
   parseDebugMinutes,
+  parseInt64,
   parseOwnDomain,
   validAccountId,
   validDlPath,
@@ -146,20 +146,20 @@ void test('validQps', () => {
 // bash [ ] integer
 // compares are DECIMAL strtoimax(…,10): '010' is 10, '08' is 8; only a
 // value past int64 makes the test error (exit 2 → false).
-void test('bashTestInt', () => {
-  assert.equal(bashTestInt('0'), 0n);
-  assert.equal(bashTestInt('00'), 0n);
-  assert.equal(bashTestInt('007'), 7n);
-  assert.equal(bashTestInt('08'), 8n); // decimal, NOT invalid octal
-  assert.equal(bashTestInt('09'), 9n);
-  assert.equal(bashTestInt('010'), 10n); // decimal 10, not octal 8
-  assert.equal(bashTestInt('150'), 150n);
-  assert.equal(bashTestInt('9223372036854775807'), 9223372036854775807n);
-  assert.equal(bashTestInt('9223372036854775808'), null); // int64 overflow
-  assert.equal(bashTestInt('99999999999999999999'), null);
-  assert.equal(bashTestInt(''), null);
-  assert.equal(bashTestInt('12a'), null);
-  assert.equal(bashTestInt('-1'), null);
+void test('parseInt64', () => {
+  assert.equal(parseInt64('0'), 0n);
+  assert.equal(parseInt64('00'), 0n);
+  assert.equal(parseInt64('007'), 7n);
+  assert.equal(parseInt64('08'), 8n); // decimal, NOT invalid octal
+  assert.equal(parseInt64('09'), 9n);
+  assert.equal(parseInt64('010'), 10n); // decimal 10, not octal 8
+  assert.equal(parseInt64('150'), 150n);
+  assert.equal(parseInt64('9223372036854775807'), 9223372036854775807n);
+  assert.equal(parseInt64('9223372036854775808'), null); // int64 overflow
+  assert.equal(parseInt64('99999999999999999999'), null);
+  assert.equal(parseInt64(''), null);
+  assert.equal(parseInt64('12a'), null);
+  assert.equal(parseInt64('-1'), null);
 });
 
 // "off" or digits in 1–60.

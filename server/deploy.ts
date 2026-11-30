@@ -31,7 +31,7 @@ import type { ServerContext } from '../core/runtime/context.ts';
 
 import { localYmdHms } from '../core/pure/format.ts';
 import { bin } from '../core/runtime/bin.ts';
-import { confirmPartial, isMainModule, runEntry } from '../core/runtime/cli.ts';
+import { confirm, isMainModule, runEntry } from '../core/runtime/cli.ts';
 import { caddyEnv } from '../core/runtime/config.ts';
 import { NxdError } from '../core/runtime/errors.ts';
 import { execCode, ExecError, run } from '../core/runtime/exec.ts';
@@ -595,9 +595,12 @@ export const main = async (
 
     // the (y/n) gate; deploy has no `set -e`, so a
     // `read` that fails on EOF still evaluates the partial line — an
-    // unterminated 'y' confirms. confirmPartial matches exactly (and
-    // accepts yes/YES like every other command — input-side relaxation).
-    const ans = await confirmPartial(io, 'apply these changes? (y/n) ');
+    // unterminated 'y' confirms. confirm's eofPartial option matches
+    // exactly (and accepts yes/YES like every other command —
+    // input-side relaxation).
+    const ans = await confirm(io, 'apply these changes? (y/n) ', {
+      eofPartial: true,
+    });
     if (ans !== 'yes') {
       io.out.write('cancelled\n');
       return 0;

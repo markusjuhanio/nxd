@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
+  confirm,
   confirmOrCancel,
   isMainModule,
   rowWriter,
@@ -138,6 +139,27 @@ void test('confirmOrCancel outcomes', async () => {
   partial.io.in = inText('y');
   assert.equal(await confirmOrCancel(partial.io, 'proceed? '), false);
   assert.equal(stdoutText(partial.out), '');
+});
+
+// confirm { eofPartial } — deploy's apply prompt: EOF keeps the
+// partial line and the yes regex still runs, so 'eof' never returns
+void test('confirm eofPartial outcomes', async () => {
+  const yes = makeIo();
+  yes.io.in = inText('y');
+  assert.equal(await confirm(yes.io, 'apply? ', { eofPartial: true }), 'yes');
+
+  const empty = makeIo();
+  empty.io.in = inText('');
+  assert.equal(await confirm(empty.io, 'apply? ', { eofPartial: true }), 'no');
+
+  const near = makeIo();
+  near.io.in = inText('ye');
+  assert.equal(await confirm(near.io, 'apply? ', { eofPartial: true }), 'no');
+
+  // without the option the same unterminated 'y' stays 'eof'
+  const plain = makeIo();
+  plain.io.in = inText('y');
+  assert.equal(await confirm(plain.io, 'apply? '), 'eof');
 });
 
 // rowWriter — the shared '  label · value' row: padRight to the width,

@@ -105,7 +105,7 @@ void test('rate-limit write modes', async () => {
   }
 });
 
-void test('rate-limit bashTestInt decimal semantics', async () => {
+void test('rate-limit parseInt64 decimal semantics', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     [bin.systemctl]: () => ({}),

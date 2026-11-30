@@ -199,6 +199,8 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
   if (mp.code !== 0) {
     await run([bin.mount, mnt], { runner: ctx.deps.runner });
   }
+  // the umount below is unconditional: a disk that was already
+  // mounted before the run is unmounted too
   const nowMs = ctx.deps.nowMs ?? Date.now();
   const d = localYmd(nowMs);
   const w = mkdtempSync(join(tmpdir(), 'backup-'));

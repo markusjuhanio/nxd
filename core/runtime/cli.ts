@@ -55,7 +55,7 @@ export type Main = (
 
 export type ConfirmResult = 'eof' | 'no' | 'yes';
 
-// Raw-byte read shared by confirm/confirmPartial: collects chunks to the
+// Raw-byte read shared by confirm: collects chunks to the
 // first '\n' or stream end, then returns the first line trimmed of leading
 // and trailing [ \t] only (\r is not trimmed and still fails the yes regex)
 // plus whether a newline was seen. Reads raw bytes — NOT node:readline,
@@ -99,35 +99,25 @@ const YES_RE = /^[yY]([eE][sS])?$/;
 // before a newline — even after partial data — returns 'eof', so callers
 // can exit silently with no 'cancelled' line; otherwise the trimmed line
 // is 'yes' when it matches /^[yY]([eE][sS])?$/ and 'no' when it does not.
+// { eofPartial: true } keeps the partial line on EOF instead: the yes
+// regex still runs (empty → 'no', bare 'y' → 'yes') and 'eof' is never
+// returned — deploy's apply prompt is the only caller that passes it.
 export const confirm = async (
   io: Io,
   prompt: string,
+  opts?: { eofPartial?: boolean },
 ): Promise<ConfirmResult> => {
   const { line, sawNl } = await readAnswer(io, prompt);
-  if (!sawNl) {
+  if (!sawNl && opts?.eofPartial !== true) {
     return 'eof';
   }
-  return YES_RE.test(line) ? 'yes' : 'no';
-};
-
-// Same read+regex as confirm, but EOF keeps the partial line and the
-// regex still runs, so empty input answers 'no' and a trailing 'y'
-// without newline confirms. There is no 'eof' outcome. The only caller
-// is server/deploy.ts's apply prompt.
-export const confirmPartial = async (
-  io: Io,
-  prompt: string,
-): Promise<'no' | 'yes'> => {
-  const { line } = await readAnswer(io, prompt);
   return YES_RE.test(line) ? 'yes' : 'no';
 };
 
 // The shared tail of the yes/no command prompts: 'yes' → true, 'no'
 // prints 'cancelled' and returns false, 'eof' (input ended before a
 // newline, even after partial data) returns false silently — piped or
-// closed input prints no 'cancelled' line. deploy.ts's apply prompt is
-// the exception: it keeps confirmPartial (EOF keeps partial input) and
-// exits 0 on cancel.
+// closed input prints no 'cancelled' line.
 export const confirmOrCancel = async (
   io: Io,
   prompt: string,

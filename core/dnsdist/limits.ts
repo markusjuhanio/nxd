@@ -5,7 +5,7 @@
 // audit → bundle republish).
 import type { ServerContext } from '../runtime/context.ts';
 
-import { bashTestInt } from '../pure/validate.ts';
+import { parseInt64 } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import {
   deleteLimitRow,
@@ -45,7 +45,7 @@ export const applyLimit = async (
   usr: string,
   qps: string,
 ): Promise<void> => {
-  const qn = bashTestInt(qps);
+  const qn = parseInt64(qps);
   // existence check only for positive limits on
   // real targets (never _ip): @[account] and user both look the id up
   // in the store (a missing/corrupt store reads as absent), else the

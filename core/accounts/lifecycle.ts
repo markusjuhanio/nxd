@@ -9,7 +9,7 @@ import { randomBytes } from 'node:crypto';
 import type { ServerContext } from '../runtime/context.ts';
 
 import {
-  bashTestInt,
+  parseInt64,
   validAccountId,
   validName,
   validQps,
@@ -101,15 +101,15 @@ export const setAccountQuota = async (
   maxProfiles: string,
 ): Promise<void> => {
   // name, then both numbers, then >= 1 (decimal compares via
-  // bashTestInt; null = >int64 → same || branch)
+  // parseInt64; null = >int64 → same || branch)
   if (!validName(acct)) {
     throw new NxdError('invalid', 'account must be a-z0-9');
   }
   if (!validQps(maxUsers) || !validQps(maxProfiles)) {
     throw new NxdError('invalid', 'limits must be numbers');
   }
-  const muN = bashTestInt(maxUsers);
-  const mpN = bashTestInt(maxProfiles);
+  const muN = parseInt64(maxUsers);
+  const mpN = parseInt64(maxProfiles);
   if (muN === null || muN < 1n || mpN === null || mpN < 1n) {
     throw new NxdError('invalid', 'limits must be at least 1');
   }
@@ -164,6 +164,8 @@ export const deleteAccount = async (
   // same check before the confirm; this re-check guards API callers
   const users = storeAccountUsers(ctx, acct);
   if (users.length > 0) {
+    // the message keeps the bash shape: a space after every user
+    // name, then the line break before "delete them first"
     throw new NxdError(
       'conflict',
       `account ${acct} still has users: ${users.map((u) => `${u} `).join('')}\n` +

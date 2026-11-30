@@ -42,6 +42,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   const d = getUsage(ctx, days);
   // window label + "(no data)" / "(data from …)"
   // windowStart comes from the same clock read as the stats window
+  // the days label echoes the raw arg — '007' prints "last 007 days"
   let wl = days === 1 ? 'today' : `last ${raw} days`;
   if (d.firstDay === null) {
     wl += ' (no data)';

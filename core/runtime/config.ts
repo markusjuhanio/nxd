@@ -16,6 +16,9 @@ export const sedValues = (text: string, key: string): string => {
     .replace(/\n+$/, '');
 };
 
+// "KEY=value" / "export KEY=value" lines; non-matching lines are
+// skipped. The value is trimmed, extra `=` stay in it, a matched
+// quote pair strips, else a trailing ` #` comment is cut.
 export const parseEnvFile = (
   text: string,
 ): Record<string, string | undefined> => {

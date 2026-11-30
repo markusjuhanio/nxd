@@ -12,7 +12,7 @@ import {
 } from '../../core/dnsdist/limits.ts';
 import { cmpStr, limitLine } from '../../core/pure/format.ts';
 import {
-  bashTestInt,
+  parseInt64,
   validQps,
   validRateLimitTarget,
 } from '../../core/pure/validate.ts';
@@ -67,7 +67,7 @@ export const main = async (
   }
   // write mode (applyLimit owns the store write and throws)
   await applyLimit(ctx, usr, qps);
-  const qn = bashTestInt(qps);
+  const qn = parseInt64(qps);
   if (usr === '_ip') {
     io.out.write(`per-IP limit: ${qps} qps (0 = off)\n`);
   } else if (qn === 0n) {
