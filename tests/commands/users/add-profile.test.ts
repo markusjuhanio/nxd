@@ -13,11 +13,8 @@ import type { ServerContext } from '../../../core/runtime/context.ts';
 import { main } from '../../../commands/users/add-profile.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
-import {
-  getProfileRow,
-  getUserRow,
-  openStore,
-} from '../../../core/store/db.ts';
+import { openStore } from '../../../core/store/db.ts';
+import { getProfileRow, getUserRow } from '../../../core/store/entities.ts';
 import {
   bin,
   cpHandler,

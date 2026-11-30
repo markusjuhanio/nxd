@@ -11,12 +11,9 @@ import { cdbLookup, openCdb } from '../../../core/cdb/read.ts';
 import { decodeUserRecord } from '../../../core/cdb/records.ts';
 import { bin } from '../../../core/runtime/bin.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
-import {
-  loadStoreRows,
-  openStore,
-  replaceSafesearchRows,
-  setLimitRow,
-} from '../../../core/store/db.ts';
+import { replaceSafesearchRows } from '../../../core/store/catalog.ts';
+import { openStore } from '../../../core/store/db.ts';
+import { loadStoreRows, setLimitRow } from '../../../core/store/entities.ts';
 import {
   bundleBuild,
   configCdbEntries,

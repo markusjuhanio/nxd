@@ -26,7 +26,7 @@ import {
   listUserRows,
   setProfileStats,
   setProfileThreatlog,
-} from '../store/db.ts';
+} from '../store/entities.ts';
 import { writeStore } from '../store/publish.ts';
 import { resolveStoreUser, resolveUser, storeProfilePairs } from './users.ts';
 

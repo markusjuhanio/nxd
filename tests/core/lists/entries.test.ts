@@ -15,11 +15,8 @@ import {
   scanEntryRevalidationClose,
   sweepScanEntries,
 } from '../../../core/lists/entries.ts';
-import {
-  openStore,
-  type ScanEntryRow,
-  upsertScanEntryRow,
-} from '../../../core/store/db.ts';
+import { upsertScanEntryRow } from '../../../core/store/catalog.ts';
+import { openStore, type ScanEntryRow } from '../../../core/store/db.ts';
 import { FIXTURE_NOW, fixtureCtx } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;

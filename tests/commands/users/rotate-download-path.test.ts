@@ -10,7 +10,8 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/users/rotate-download-path.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { getProfileRow, openStore } from '../../../core/store/db.ts';
+import { openStore } from '../../../core/store/db.ts';
+import { getProfileRow } from '../../../core/store/entities.ts';
 import {
   bin,
   cpHandler,

@@ -14,7 +14,8 @@ import { currentBundleVersion } from '../../../core/cdb/bundle.ts';
 import { cdbLookup, openCdb } from '../../../core/cdb/read.ts';
 import { SAFE_TARGETS } from '../../../core/dnsdist/safesearch.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { listSafesearchRows, readStore } from '../../../core/store/db.ts';
+import { listSafesearchRows } from '../../../core/store/catalog.ts';
+import { readStore } from '../../../core/store/db.ts';
 import { safesearchUpdate } from '../../../core/system/safesearch.ts';
 import {
   bin,

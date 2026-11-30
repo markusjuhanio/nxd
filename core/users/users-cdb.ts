@@ -26,7 +26,7 @@ import {
   listLimitRows,
   listOwnDomainRows,
   listProfileRows,
-} from '../store/db.ts';
+} from '../store/entities.ts';
 
 // allow-bearing levels only reach these profiles
 const INHERIT_ALLOW_PROFILES = new Set(['ads', 'default']);

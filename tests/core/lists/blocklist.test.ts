@@ -19,11 +19,10 @@ import {
 } from '../../../core/lists/blocklist.ts';
 import { listFileName } from '../../../core/lists/sources.ts';
 import {
-  openStore,
   replaceListRows,
-  type ScanEntryRow,
   upsertScanEntryRow,
-} from '../../../core/store/db.ts';
+} from '../../../core/store/catalog.ts';
+import { openStore, type ScanEntryRow } from '../../../core/store/db.ts';
 import { FIXTURE_NOW, fixtureCtx } from '../../helpers.ts';
 
 interface Seed {

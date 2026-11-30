@@ -17,7 +17,8 @@ import {
   rotateSni,
 } from '../../../core/profiles/lifecycle.ts';
 import { errText, NxdError } from '../../../core/runtime/errors.ts';
-import { listOwnDomainRows, readStore } from '../../../core/store/db.ts';
+import { readStore } from '../../../core/store/db.ts';
+import { listOwnDomainRows } from '../../../core/store/entities.ts';
 import { storeProfiles } from '../../../core/users/users.ts';
 import {
   doh200,

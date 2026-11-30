@@ -10,8 +10,11 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/users/del-profile.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { listOwnDomainRows, readStore } from '../../../core/store/db.ts';
-import { getProfileRow, openStore } from '../../../core/store/db.ts';
+import { openStore, readStore } from '../../../core/store/db.ts';
+import {
+  getProfileRow,
+  listOwnDomainRows,
+} from '../../../core/store/entities.ts';
 import {
   bin,
   fixtureCtx,

@@ -7,14 +7,14 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { parseInt64 } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
+import { readStore } from '../store/db.ts';
 import {
   deleteLimitRow,
   getAccountRow,
   getUserRow,
   listLimitRows,
-  readStore,
   setLimitRow,
-} from '../store/db.ts';
+} from '../store/entities.ts';
 import { writeStore } from '../store/publish.ts';
 import { restartDnsdist } from './dnsdist.ts';
 

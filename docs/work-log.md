@@ -1,4 +1,4 @@
-## [2026-11-30 19:41] [nxd] [main] readability R6 giant-file splits (plan approved, not started)
+## [2026-11-30 21:13] [nxd] [main] readability R6 giant-file splits
 
 **Objective & Rationale**: roadmap item 9 continues with R6: split the four giant files (`queue.ts` 1240, `db.ts` 1031, `deploy.ts` 953, `exec.ts` 772 lines) into smaller concern-based modules — readability, no behavior change.
 
@@ -10,11 +10,14 @@
 **Walkthrough Summary**:
 - Three scout surveys mapped every top-level declaration and internal call graph — clean one-way dependency per file verified by the plan review.
 - Plan review: 3 rounds (full-review) — round 1 found 7 (verification never exercised the deployed split copy — reordered deploy→status; wrong importer counts; internal names in owner part; missing `file-check accept` step; wrong KI path; wrong replaceStoreRows reason), round 2 found 1 (stale step reference), round 3 clean. Report `.agents/reports/plan-review-readability-r6.md`.
+- R6c: `db.ts` 1031 → engine `db.ts` (363 lines: schema + all row types + `openStore`/`withStore`/`readStore`/`snapshotStore`/`txt`/`num`) + `entities.ts` (477: accounts/users/profiles/limits/debug_expiries/own_domains helpers + `replaceStoreRows`/`loadStoreRows`) + `catalog.ts` (230: lists/safesearch/scan_entries helpers); ~50 importer files repointed, type-only imports unchanged (all types stayed in `db.ts`).
 
 **Evidence**:
 - Verified: plan approved by owner — "y" in chat this session.
 - Verified: `check-plan.sh` prints `plan ok` — command output this session.
 - Verified: file line counts 1240/1031/953/772 — `wc -l` this session; internal call graphs — scout surveys + spot-check reads this session.
+- Verified: R6c `npm run check` green (typecheck + lint + format + 821/821 tests) — command output this session.
+- Verified: R6c change review #1 no findings — `.agents/reports/verification-findings.md`.
 
 **Execution Rules**:
 - One sub-task per session, order R6a→R6b→R6c→R6d; pure moves except deploy phase extraction; `npm run check` green per sub-task; owner deploy steps after each push.
@@ -22,20 +25,20 @@
 **Current Status / TODOs**:
 - [x] R6a exec.ts split (pure moves) — pushed 06ab3f9; deployed + verified on mini
 - [x] R6b queue.ts split (pure moves) — pushed f89c9d3; deployed + verified on mini
-- [ ] R6c db.ts split (pure moves)
+- [ ] R6c db.ts split (pure moves) — implemented + reviewed; commit + owner deploy pending
 - [ ] R6d deploy.ts split (moves + phase extraction)
 
 **Blockers**: None
 
-**Files Modified**: R6a committed (06ab3f9): core/runtime/{exec,exec-pipe,exec-stream}.ts + 4 importers + exec.test.ts + docs. R6b pending: core/scamwatch/{queue,submit,worker,status,discovery}.ts, core/checks/check.ts, commands/checks/{scan-domain,scan-queue,scan-worker}.ts, 7 test files, docs/ki/{conventions,core/01-shared-core,server/04-operations-and-deploy,server/05-monitoring-and-cli,server/06-conventions}.md, docs/work-log.md
+**Files Modified**: R6a committed (06ab3f9): core/runtime/{exec,exec-pipe,exec-stream}.ts + 4 importers + exec.test.ts + docs. R6b committed (f89c9d3). R6c uncommitted: core/store/{db,entities,catalog}.ts + 17 core importers + 33 test files + tests/helpers.ts + docs/ki/{core/01-shared-core,server/02-profiles-and-filtering,server/05-monitoring-and-cli}.md, docs/work-log.md
 **Plan**: .agents/plans/readability-r6.md
-**Git Context**: 23026c3 record r6a deploy verification (head)
+**Git Context**: 88b3d62 record r6b deploy verification (head)
 **Cycle**: Started 2026-11-30 19:41; Finished -; Plan rounds 3; Change rounds 1; Owner steps -
 
-**Verification Status**: R6a: npm run check green + change review no findings + owner deploy verified. R6b: npm run check green (821/821) + change review no findings (.agents/reports/verification-findings.md — all 60 moved blocks byte-identical)
-**Pushed**: Yes (f89c9d3)
-**Deployed**: Yes (f89c9d3) — owner ran deploy + file-check accept + check on mini 2026-11-30; WORKS, Files OK
-**Status**: In progress — R6a+R6b done + verified; R6c next session
+**Verification Status**: R6a: npm run check green + change review no findings + owner deploy verified. R6b: npm run check green (821/821) + change review no findings (.agents/reports/verification-findings.md — all 60 moved blocks byte-identical). R6c: npm run check green (821/821) + change review #1 no findings — owner deploy pending
+**Pushed**: Yes (88b3d62) — R6c changes uncommitted
+**Deployed**: Yes (f89c9d3) — owner ran deploy + file-check accept + check on mini 2026-11-30 for R6b; R6c pending
+**Status**: In progress — R6a+R6b done + verified; R6c implemented + reviewed, commit/deploy pending
 
 ## [2026-11-30 18:28] [nxd] [main] readability R5 per-quirk behavior review (plan approved, not started)
 

@@ -12,12 +12,11 @@ import type { OwnDomainRow } from '../../../core/store/db.ts';
 import type { OwnTarget } from '../../../core/users/own-domains.ts';
 
 import { errText, NxdError } from '../../../core/runtime/errors.ts';
+import { openStore, readStore } from '../../../core/store/db.ts';
 import {
   insertOwnDomainRow,
   listOwnDomainRows,
-  openStore,
-  readStore,
-} from '../../../core/store/db.ts';
+} from '../../../core/store/entities.ts';
 import {
   addOwnDomain,
   deleteOwnDomain,

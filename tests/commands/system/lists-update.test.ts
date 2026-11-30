@@ -10,7 +10,8 @@ import type { ServerContext } from '../../../core/runtime/context.ts';
 
 import { main } from '../../../commands/system/lists-update.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { openStore, replaceListRows } from '../../../core/store/db.ts';
+import { replaceListRows } from '../../../core/store/catalog.ts';
+import { openStore } from '../../../core/store/db.ts';
 import {
   dropStore,
   fixtureCtx,

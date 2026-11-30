@@ -32,10 +32,10 @@ import {
 import { listFileName } from '../../../core/lists/sources.ts';
 import {
   listListRows,
-  openStore,
   replaceListRows,
   setListStatus,
-} from '../../../core/store/db.ts';
+} from '../../../core/store/catalog.ts';
+import { openStore } from '../../../core/store/db.ts';
 import { bin, fixtureCtx, installHandler, makeRunner } from '../../helpers.ts';
 
 const URL_A = 'https://lists.example.org/a.txt';

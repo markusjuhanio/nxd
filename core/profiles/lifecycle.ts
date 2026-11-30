@@ -28,6 +28,7 @@ import { parseEnvFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { ExecError } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
+import { readStore } from '../store/db.ts';
 import {
   deleteOwnDomainRows,
   deleteProfileRows,
@@ -39,9 +40,8 @@ import {
   insertUserRow,
   listProfileRows,
   listUserRows,
-  readStore,
   setProfileField,
-} from '../store/db.ts';
+} from '../store/entities.ts';
 import { writeStore } from '../store/publish.ts';
 import { resolveStoreUser, resolveUser } from '../users/users.ts';
 import { updateProfile } from './mobileconfig.ts';

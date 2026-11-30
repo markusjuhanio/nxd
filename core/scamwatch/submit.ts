@@ -3,7 +3,8 @@
 import type { ServerContext } from '../runtime/context.ts';
 
 import { canonicalScanHost } from '../lists/host.ts';
-import { listActiveScanEntryRows, readStore } from '../store/db.ts';
+import { listActiveScanEntryRows } from '../store/catalog.ts';
+import { readStore } from '../store/db.ts';
 import { scanBudgetHost, scanPrecheck } from './intake.ts';
 import {
   DISCOVERY_HOST_SEEN_MS,

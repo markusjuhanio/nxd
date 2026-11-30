@@ -14,11 +14,11 @@ import {
 } from '../../../core/scamwatch/queue.ts';
 import { scanQueueStatus } from '../../../core/scamwatch/status.ts';
 import {
-  openStore,
   replaceListRows,
   setListStatus,
   upsertScanEntryRow,
-} from '../../../core/store/db.ts';
+} from '../../../core/store/catalog.ts';
+import { openStore } from '../../../core/store/db.ts';
 import {
   bin,
   dropStore,

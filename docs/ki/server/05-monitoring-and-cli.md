@@ -45,6 +45,8 @@ related_files:
   - commands/api/api-ctl.ts
   - api/ctl.ts
   - core/store/db.ts
+  - core/store/entities.ts
+  - core/store/catalog.ts
   - core/store/publish.ts
   - commands/users/usage.ts
   - core/dnsdist/usage.ts

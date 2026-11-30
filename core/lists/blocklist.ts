@@ -23,7 +23,7 @@ import { revName, wireName } from '../cdb/names.ts';
 import { CATEGORY_BITS, encodeBlockValue } from '../cdb/records.ts';
 import { validDomain } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { listActiveScanEntryRows, listListRows } from '../store/db.ts';
+import { listActiveScanEntryRows, listListRows } from '../store/catalog.ts';
 import { listFileName } from './sources.ts';
 
 export interface BlocklistStats {

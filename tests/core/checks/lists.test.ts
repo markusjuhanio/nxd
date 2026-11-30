@@ -10,11 +10,8 @@ import { test } from 'node:test';
 import type { ServerContext } from '../../../core/runtime/context.ts';
 
 import { listsStatus } from '../../../core/checks/lists.ts';
-import {
-  openStore,
-  replaceListRows,
-  setListStatus,
-} from '../../../core/store/db.ts';
+import { replaceListRows, setListStatus } from '../../../core/store/catalog.ts';
+import { openStore } from '../../../core/store/db.ts';
 import { blkEntry, dropStore, fixtureCtx, seedBundle } from '../../helpers.ts';
 
 const NOW = Math.floor(new Date(2026, 10, 20, 12, 0, 0).getTime() / 1000);

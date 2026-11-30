@@ -38,11 +38,8 @@ import {
   submitScan,
 } from '../../../core/scamwatch/submit.ts';
 import { processScanQueue } from '../../../core/scamwatch/worker.ts';
-import {
-  openStore,
-  type ScanEntryRow,
-  upsertScanEntryRow,
-} from '../../../core/store/db.ts';
+import { upsertScanEntryRow } from '../../../core/store/catalog.ts';
+import { openStore, type ScanEntryRow } from '../../../core/store/db.ts';
 import {
   bin,
   blkEntry,

@@ -24,7 +24,7 @@ import {
   listAccountRows,
   setAccountQuotaRow,
   setLimitRow,
-} from '../store/db.ts';
+} from '../store/entities.ts';
 import { writeStore } from '../store/publish.ts';
 import { storeAccountUsers, storeProfiles } from '../users/users.ts';
 import { accountRow, accountRows, accountRowStats } from './accounts.ts';

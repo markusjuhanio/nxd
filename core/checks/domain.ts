@@ -13,7 +13,8 @@ import { maskCategories } from '../cdb/records.ts';
 import { dotQuery } from '../dnsdist/dot.ts';
 import { ownDomainShown, validDomain, validName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { listSafesearchRows, readStore } from '../store/db.ts';
+import { listSafesearchRows } from '../store/catalog.ts';
+import { readStore } from '../store/db.ts';
 import { resolveStoreUser, storeProfileRow } from '../users/users.ts';
 
 // first 2 joined ", ", " (+N-2)" past that, "-" when

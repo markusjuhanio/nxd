@@ -5,14 +5,13 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { limitValue, storeLimits } from '../dnsdist/limits.ts';
 import { NxdError } from '../runtime/errors.ts';
+import { type ProfileRow, readStore } from '../store/db.ts';
 import {
   getProfileRow,
   getUserRow,
   listProfileRows,
   listUserRows,
-  type ProfileRow,
-  readStore,
-} from '../store/db.ts';
+} from '../store/entities.ts';
 
 export type ResolveUserResult =
   { message: string; ok: false } | { ok: true; user: string };

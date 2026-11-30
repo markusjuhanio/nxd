@@ -10,13 +10,13 @@ import type { ServerContext } from '../runtime/context.ts';
 import { parseDebugMinutes } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { rmForce } from '../runtime/fsx.ts';
+import { readStore } from '../store/db.ts';
 import {
   deleteDebugRows,
   getUserRow,
   insertDebugRow,
   listDebugRows,
-  readStore,
-} from '../store/db.ts';
+} from '../store/entities.ts';
 import { writeStore } from '../store/publish.ts';
 import { resolveStoreUser } from '../users/users.ts';
 

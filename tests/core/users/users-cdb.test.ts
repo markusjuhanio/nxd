@@ -18,12 +18,11 @@ import {
   maskCategories,
   type OwnRule,
 } from '../../../core/cdb/records.ts';
+import { openStore, type OwnDomainRow } from '../../../core/store/db.ts';
 import {
   insertOwnDomainRow,
   listOwnDomainRows,
-  openStore,
-  type OwnDomainRow,
-} from '../../../core/store/db.ts';
+} from '../../../core/store/entities.ts';
 import { usersCdbEntries } from '../../../core/users/users-cdb.ts';
 import { fixtureCtx } from '../../helpers.ts';
 

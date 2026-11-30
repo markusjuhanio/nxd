@@ -17,12 +17,11 @@ import {
   setAccountQuota,
 } from '../../../core/accounts/lifecycle.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
+import { openStore, readStore } from '../../../core/store/db.ts';
 import {
   listOwnDomainRows,
   loadStoreRows,
-  openStore,
-  readStore,
-} from '../../../core/store/db.ts';
+} from '../../../core/store/entities.ts';
 import {
   ACCTS_C3Z,
   bin,

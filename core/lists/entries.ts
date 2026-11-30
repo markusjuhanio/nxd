@@ -17,11 +17,9 @@ import {
   countExpiredScanEntries,
   expireScanEntryRows,
   listScanEntryRows,
-  openStore,
-  readStore,
-  type ScanEntryRow,
   upsertScanEntryRow,
-} from '../store/db.ts';
+} from '../store/catalog.ts';
+import { openStore, readStore, type ScanEntryRow } from '../store/db.ts';
 import { publishBlocklistCdb, writeStore } from '../store/publish.ts';
 import { canonicalScanHost } from './host.ts';
 import { whitelistHit, whitelistRules } from './whitelist.ts';

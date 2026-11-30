@@ -11,11 +11,8 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { resolveSafeSearchIps, SAFE_TARGETS } from '../dnsdist/safesearch.ts';
 import { NxdError } from '../runtime/errors.ts';
-import {
-  listSafesearchRows,
-  readStore,
-  replaceSafesearchRows,
-} from '../store/db.ts';
+import { listSafesearchRows, replaceSafesearchRows } from '../store/catalog.ts';
+import { readStore } from '../store/db.ts';
 import { writeStore } from '../store/publish.ts';
 
 // { changed } tells the command which line to print; a failed resolve

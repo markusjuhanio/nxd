@@ -7,7 +7,8 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/users/rate-limit.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { listLimitRows, openStore } from '../../../core/store/db.ts';
+import { openStore } from '../../../core/store/db.ts';
+import { listLimitRows } from '../../../core/store/entities.ts';
 import {
   bin,
   cpHandler,

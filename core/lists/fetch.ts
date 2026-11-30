@@ -29,13 +29,8 @@ import type { BlocklistStats } from './blocklist.ts';
 import { validDomain } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
-import {
-  listListRows,
-  openStore,
-  readStore,
-  setListStatus,
-  syncListRows,
-} from '../store/db.ts';
+import { listListRows, setListStatus, syncListRows } from '../store/catalog.ts';
+import { openStore, readStore } from '../store/db.ts';
 import { publishBlocklistCdb, writeStore } from '../store/publish.ts';
 import { LIST_SOURCES, listFileName } from './sources.ts';
 

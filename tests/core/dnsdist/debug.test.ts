@@ -9,7 +9,8 @@ import { test } from 'node:test';
 
 import { getDebugState, setDebug } from '../../../core/dnsdist/debug.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { loadStoreRows, openStore } from '../../../core/store/db.ts';
+import { openStore } from '../../../core/store/db.ts';
+import { loadStoreRows } from '../../../core/store/entities.ts';
 import {
   bin,
   FIXTURE_NOW,

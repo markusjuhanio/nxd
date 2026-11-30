@@ -8,11 +8,8 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/users/del-user.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import {
-  getUserRow,
-  listLimitRows,
-  openStore,
-} from '../../../core/store/db.ts';
+import { openStore } from '../../../core/store/db.ts';
+import { getUserRow, listLimitRows } from '../../../core/store/entities.ts';
 import {
   bin,
   fixtureCtx,

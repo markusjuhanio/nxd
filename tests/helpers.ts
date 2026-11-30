@@ -50,15 +50,13 @@ import { encodeBlockValue } from '../core/cdb/records.ts';
 import { writeCdb } from '../core/cdb/write.ts';
 import { whitelistRules } from '../core/lists/whitelist.ts';
 import { bin } from '../core/runtime/bin.ts';
+import { replaceSafesearchRows } from '../core/store/catalog.ts';
+import { openStore, readStore, STORE_SCHEMA } from '../core/store/db.ts';
 import {
   insertOwnDomainRow,
   listDebugRows,
-  openStore,
-  readStore,
-  replaceSafesearchRows,
   replaceStoreRows,
-  STORE_SCHEMA,
-} from '../core/store/db.ts';
+} from '../core/store/entities.ts';
 import { configCdbEntries } from '../core/store/publish.ts';
 import { usersCdbEntries } from '../core/users/users-cdb.ts';
 

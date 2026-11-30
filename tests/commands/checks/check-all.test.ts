@@ -21,11 +21,11 @@ import { runMain } from '../../../core/runtime/cli.ts';
 import { scanQueueDbPath } from '../../../core/scamwatch/queue.ts';
 import { scanQueueStatus } from '../../../core/scamwatch/status.ts';
 import {
-  openStore,
   replaceListRows,
   setListStatus,
   upsertScanEntryRow,
-} from '../../../core/store/db.ts';
+} from '../../../core/store/catalog.ts';
+import { openStore } from '../../../core/store/db.ts';
 import {
   bin,
   blkEntry,

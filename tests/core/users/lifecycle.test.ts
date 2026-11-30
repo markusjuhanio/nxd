@@ -10,12 +10,11 @@ import { test } from 'node:test';
 
 import { decodeUserRecord } from '../../../core/cdb/records.ts';
 import { errText, NxdError } from '../../../core/runtime/errors.ts';
+import { openStore, readStore } from '../../../core/store/db.ts';
 import {
   listOwnDomainRows,
   listProfileRows,
-  openStore,
-  readStore,
-} from '../../../core/store/db.ts';
+} from '../../../core/store/entities.ts';
 import {
   addUser,
   deleteUser,

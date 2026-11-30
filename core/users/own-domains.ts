@@ -10,13 +10,13 @@ import type { ServerContext } from '../runtime/context.ts';
 import { accountRow } from '../accounts/accounts.ts';
 import { ownDomainShown, parseOwnDomain, validName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
+import { readStore } from '../store/db.ts';
 import {
   countOwnDomainRows,
   deleteOwnDomainRows,
   insertOwnDomainRow,
   listOwnDomainRows,
-  readStore,
-} from '../store/db.ts';
+} from '../store/entities.ts';
 import { writeStore } from '../store/publish.ts';
 import { requireStoreUser, storeProfileRow } from './users.ts';
 

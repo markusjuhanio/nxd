@@ -11,11 +11,11 @@ import { test } from 'node:test';
 import { main } from '../../../commands/users/del-account.ts';
 import { accountRow } from '../../../core/accounts/accounts.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
+import { openStore } from '../../../core/store/db.ts';
 import {
   listLimitRows,
   listOwnDomainRows,
-  openStore,
-} from '../../../core/store/db.ts';
+} from '../../../core/store/entities.ts';
 import {
   ACCTS_C3Z,
   bin,

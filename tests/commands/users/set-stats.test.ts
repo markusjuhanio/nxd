@@ -8,7 +8,8 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/users/set-stats.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { getProfileRow, openStore } from '../../../core/store/db.ts';
+import { openStore } from '../../../core/store/db.ts';
+import { getProfileRow } from '../../../core/store/entities.ts';
 import { fixtureCtx, makeIo, stderrText, stdoutText } from '../../helpers.ts';
 
 void test('set-stats on/off with statsDrop', async () => {

@@ -29,14 +29,9 @@ import { whitelistRules } from '../lists/whitelist.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { usersCdbEntries } from '../users/users-cdb.ts';
 import { appendDataAudit } from './audit.ts';
-import {
-  listDebugRows,
-  listLimitRows,
-  listProfileRows,
-  listSafesearchRows,
-  openStore,
-  withStore,
-} from './db.ts';
+import { listSafesearchRows } from './catalog.ts';
+import { openStore, withStore } from './db.ts';
+import { listDebugRows, listLimitRows, listProfileRows } from './entities.ts';
 
 // how many key→value round-trips a newly installed .cdb must pass
 const SAMPLES = 8;
