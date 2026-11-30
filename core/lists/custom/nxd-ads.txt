@@ -19,3 +19,5 @@
 ||dsct.akamaiedge.net^
 ||securepubads.g.doubleclick.net^
 ||pongo.is.fi^
+
+||amazon-adsystem.com^
