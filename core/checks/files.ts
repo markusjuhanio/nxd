@@ -1,11 +1,11 @@
-// core/checks/files.ts — port of file-check: sha256 drift detection
-// over the watched paths (FC_PATHS → ctx.fileCheckPaths). snapshot()
-// runs the same find|xargs|sha256sum|awk and find -printf pipelines as
-// the bash; diff() ports the awk -F'\t' compare; checkFiles() drives
+// core/checks/files.ts — sha256 drift detection
+// over the watched paths (ctx.fileCheckPaths). snapshot()
+// runs the find|xargs|sha256sum|awk and find -printf pipelines;
+// diffSnapshots() compares base vs now; checkFiles() drives
 // accept/check/report. check-all.ts and check-details.ts call
 // checkFiles() for their Files/security rows — the status via
 // filesStatusText() and the change rows via `changes`; the diagnostics
-// and a mid-run crash go to their stderr like bash's `2>&1` did.
+// and a mid-run crash go to their stderr.
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,15 +22,15 @@ import { isFile, readIfExists, rmForce } from '../runtime/fsx.ts';
 const HASH_AWK = '{h=$1; $1=""; sub(/^ /,""); print $0 "\\t" h}';
 
 interface Snapshot {
-  diagnostics: string; // stderr of the non-find stages (find's is /dev/null'd)
+  diagnostics: string; // stderr of the non-find stages (find's own is dropped)
   text: string; // sorted "path\thash" + "path\tlink:target" lines, \n-terminated
 }
 
 // the snapshot: regular files hashed via
 // find -print0 | xargs -0 -r sha256sum | awk, symlinks via find -printf,
-// everything sorted together. find's own stderr goes to /dev/null in the
-// bash; the xargs/awk stages' stderr is returned for the caller to
-// forward (live in bash, buffered here).
+// everything sorted together. find's own stderr is dropped; the
+// xargs/awk stages' stderr is returned for the caller to forward
+// (buffered, not live).
 const snapshot = async (ctx: ServerContext): Promise<Snapshot> => {
   const paths = ctx.fileCheckPaths;
   const files = await pipe(
@@ -44,7 +44,7 @@ const snapshot = async (ctx: ServerContext): Promise<Snapshot> => {
   const links = await run(
     [bin.find, ...paths, '-xdev', '-type', 'l', '-printf', '%p\\tlink:%l\\n'],
     // allowFail: a missing/unreadable root makes find exit 1 while still
-    // printing the rest — bash's no-set-e script keeps that partial output
+    // printing the rest — the partial output is kept
     { allowFail: true, runner: ctx.runner, stderr: 'ignore' },
   );
   const lines = `${files.last.stdout}${links.stdout}`.split('\n');
@@ -61,10 +61,10 @@ const snapshot = async (ctx: ServerContext): Promise<Snapshot> => {
   };
 };
 
-// awk -F'\t' compare of base vs now: $1 is the key
-// (path up to the first tab), $2 the value (up to the second tab or EOL);
-// a later duplicate overwrites; the printed "added|changed|removed <key>"
-// lines then go through `| sort`.
+// the compare of base vs now: the key is the path
+// up to the first tab, the value up to the second tab or EOL;
+// a later duplicate overwrites; the "added|changed|removed <key>"
+// lines come back sorted.
 export const diffSnapshots = (base: string, now: string): string[] => {
   const parse = (text: string): Map<string, string> => {
     const map = new Map<string, string>();
@@ -107,11 +107,10 @@ export const diffSnapshots = (base: string, now: string): string[] => {
 // it and reports/logs. The result carries the stdout-equivalent `text`
 // ('Files · …' block — the single writer every consumer reads), the
 // stderr-equivalent `diagnostics` in write order, and `crash` for a
-// mid-run exception — file-check has no set -e, so a crash only ever
-// truncated the report; callers write diagnostics/crash to stderr like
-// the bash's own stderr noise. `text` is consumed by the file-check
-// command alone; the checks commands read `kind`/`changes` and render
-// the status through filesStatusText — keep both in sync.
+// mid-run exception — a crash only ever truncates the report; callers
+// write diagnostics/crash to stderr. `text` is consumed by the
+// file-check command alone; the checks commands read `kind`/`changes`
+// and render the status through filesStatusText — keep both in sync.
 export interface FileCheckResult {
   changes: string[]; // 'added|changed|removed <path>' rows, diff order
   crash: string | null; // exception message when the run died mid-way
@@ -159,10 +158,10 @@ const checkFilesInto = async (
   r: FileCheckResult,
 ): Promise<void> => {
   const dir = ctx.adminAuditDir;
-  // file-check has no set -e: failures print stderr noise and the script
+  // failures print stderr noise and the run
   // continues — a mkdir failure falls into the baseline check, a dead
   // snapshot leaves files.now truncated so every baseline entry diffs as
-  // "removed". Keep the same degraded output for the check/details callers.
+  // "removed". The check/details callers get the same degraded output.
   const noise = (e: unknown): void => {
     r.diagnostics += `${e instanceof Error ? e.message : String(e)}\n`;
   };
@@ -182,7 +181,7 @@ const checkFilesInto = async (
     r.diagnostics += snap.diagnostics;
     writeFileSync(base, snap.text);
     rmForce(reported);
-    // wc -l < files.base — newline count of the snapshot text
+    // newline count of the snapshot text
     const n = (snap.text.match(/\n/g) ?? []).length;
     r.text = `baseline saved: ${n} entries\n`;
     r.kind = 'accept';
@@ -200,8 +199,8 @@ const checkFilesInto = async (
     r.diagnostics += snap.diagnostics;
     snapText = snap.text;
   } catch (e) {
-    // both finds are 2>/dev/null'd: a dead find is
-    // silent in bash; other stage failures keep their stderr noise
+    // a dead find stays silent — its stderr never
+    // surfaces; failures in the other pipe stages keep their stderr noise
     if (!(e instanceof ExecError) || e.argv[0] !== bin.find) {
       noise(e);
     }
@@ -213,11 +212,10 @@ const checkFilesInto = async (
     nowWriteFailed = true;
     noise(e);
   }
-  // bash `snapshot > "$NOW"` redirect failure leaves no files.now → the awk
-  // diff dies "can't open file" → CH empty → Files · OK. Mirror that only
-  // when the file is truly absent (a non-regular files.now reads as empty →
-  // all-removed, the BWK-awk result; a stale regular file diffs with its
-  // old content).
+  // a failed files.now write that leaves no file behind reads as an
+  // empty diff → Files · OK. That only when the file is truly absent (a
+  // non-regular files.now reads as empty → all-removed; a stale regular
+  // file diffs with its old content).
   const ch =
     nowWriteFailed && !existsSync(now)
       ? []
@@ -230,7 +228,7 @@ const checkFilesInto = async (
   r.changes = ch;
   r.kind = 'changed';
   r.text = `Files · ${ch.length} changed\n${ch.map((l) => `  ${l}`).join('\n')}\n`;
-  // echo "$CH" | sha256sum — stdin form prints "<hash>  -"
+  // the change-set hash in sha256sum's stdin form: "<hash>  -"
   const sum = `${createHash('sha256')
     .update(`${ch.join('\n')}\n`)
     .digest('hex')}  -`;

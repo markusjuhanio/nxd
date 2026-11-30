@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // check-ports.ts — dropped firewall connections in the reporting window.
-// Exit 0 either way (decision Q7): a journalctl failure propagates
+// Exit 0 either way: a journalctl failure propagates
 // through runMain as the child's own code — nonzero only means "the
 // kernel log could not be read".
 import type { Io } from '../../core/runtime/cli.ts';

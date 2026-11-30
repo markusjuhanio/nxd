@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // rotate-sni.ts — replace one profile's DoH/DoT SNI with a new random
 // name and re-render its mobileconfig: the SNI is the credential for
-// both since roadmap 4f, so the profile must be installed again
+// both, so the profile must be installed again
 // (core/profiles/lifecycle.ts rotateSni).
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
@@ -19,8 +19,8 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // ${1:?usage}; resolve_user; ${2:?usage} is
-  // checked AFTER resolve_user (no profile-name validation in bash)
+  // missing user → usage; the profile usage check comes AFTER the
+  // user resolves; the profile name is not validated
   const usrArg = args[0] ?? '';
   if (usrArg === '') {
     throw new NxdError('usage', USAGE);

@@ -28,7 +28,7 @@ const TWO_PART_SUFFIXES = new Set([
   'org.uk',
 ]);
 
-// Pilot approximation of a registrable domain: the last two labels, or the
+// Approximation of a registrable domain: the last two labels, or the
 // last three for a small explicit list of common two-part public suffixes.
 export const scanBudgetHost = (host: string): string => {
   const labels = host.split('.');
@@ -37,7 +37,7 @@ export const scanBudgetHost = (host: string): string => {
   return labels.slice(-count).join('.');
 };
 
-// Cheap local answers in the plan's fixed order — a whitelist allow beats
+// Cheap local answers in a fixed order — a whitelist allow beats
 // every deny and scan. Only a clear NXDOMAIN is conclusive; every resolver
 // failure or parse miss is inconclusive.
 export const scanPrecheck = async (

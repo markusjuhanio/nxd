@@ -1,52 +1,48 @@
-## [2026-11-29 23:36] [nxd] [main] international scam brands
+## [2026-11-30 12:10] [nxd] [main] readability R1 comments cleanup
 
-**Objective & Rationale**: the scam scanner's brand table held Finnish brands only, so a real Apple support scam scanned 2026-11-29 came out `review` — "copied brand is not in the seed table" — and no block was proposed. Owner approved adding all international brands from the agreed list on 2026-11-29.
+**Objective & Rationale**: roadmap item 9 starts with R1: add the approved readability-style rule and remove bash/migration-history comments from `core/` and `commands/` with zero behavior change. Owner approved the R1 plan on 2026-11-30 and asked to continue later.
 
 **Implementation Plan Summary**:
-- Plan `.agents/plans/scam-brands-international.md` — approved by owner 2026-11-29 (Medium mode, Complexity 2/10, plan review skipped per mode).
-- `core/scamwatch/verdicts.ts`: `SCAM_BRANDS` `// international` section grows to 29 brands (owner's uncommitted `apple`/`microsoft` + 27 more); official domains verified via scout this session.
-- `core/scamwatch/scanner.ts`: prompt line "Known Finnish brands" → "Known brands".
-- `tests/core/scamwatch/discovery.test.ts`: ct query count 16 → 43 + comment.
-- KI wording "Finnish brand" → "brand" in `docs/ki/core/01-shared-core.md`, `docs/ki/server/05-monitoring-and-cli.md` (×2), `docs/ki/server/04-operations-and-deploy.md`.
+- Plan `.agents/plans/readability-r1.md` — approved by owner 2026-11-30.
+- Add the approved readability-style rule to `docs/ki/conventions.md`; delete dead provenance comments and rewrite behavior-bearing parity comments as plain current specifications.
+- Inventory covers 72 files in `core/` and 43 files in `commands/`; tests, code, imports, output and formatting stay unchanged.
+- Update `docs/plans/roadmap.md` item 9 and run the marker scan, whitespace check and `npm run check`.
 
 **Walkthrough Summary**:
-- Owner ran `scan-domain 1amk1amna.pages.dev` (real Apple support scam): verdict `review`, outcome `scam`, confidence `high`, reason "copied brand is not in the seed table" — worked as designed; Apple was not in `SCAM_BRANDS` so no candidate/block.
-- Explained the mechanism (`evaluateScanOutput` requires a seed-table brand for `candidate`); owner picked "all of them" from the suggested international brand list.
-- Scout verified official domains for all 27 new brands (postnord.fi/.com, trezor.io, amazon .com/.de/.co.uk, dhl .com/.de, ebay .com/.co.uk/.de, google .com/.fi, steam steampowered.com+steamcommunity.com; ledger.com kept per note).
-- Implemented: `SCAM_BRANDS` international section now 29 brands alphabetical; scanner prompt "Known brands"; ct test count 16→43; "Finnish brand" wording removed in 3 KI files + `discovery.ts` header comment + owner manual `docs/manual/02-reference.md` (two Finnish phrases → known-brand wording).
-- Change review 2 rounds (fast-review): round 1 found 2 low (owner manual still said "suomalainen brändi", stale discovery.ts header comment) — both fixed; round 2 no findings.
+- Added the approved readability-style rule under the TypeScript rules in `docs/ki/conventions.md`.
+- Cleaned comments across the 115-file `core/`/`commands/` inventory in domain batches; migration and bash-parity notes became plain current specs, while real current names stayed.
+- Recorded R1 as done in `docs/plans/roadmap.md` item 9 with the proposed commit subject.
+- Change review round 1 found two low comment-accuracy issues; both were fixed and round 2 reported no findings.
 
 **Evidence**:
-- Verified: owner approval — "y" this session after PLAN-CHAT.
-- Verified: `check-plan.sh` prints `plan ok` — command output this session.
-- Verified: owner's uncommitted `apple`/`microsoft` edit present in `core/scamwatch/verdicts.ts` — `git diff` this session; also noted in the previous work-log entry ("do not revert").
-- Verified: official domains — scout report this session (postnord.fi, trezor.io verified; rest well-established, ledger.com noted not re-fetched).
-- Verified: `npm run check` green — 806 tests pass, 0 fail — command output this session.
-- Verified: ct keyword count 43 — independent recompute by the review subagent + the updated test.
-- Verified: change review round 2 clean — `Change review #2: no findings`; report `.agents/reports/verification-findings.md`.
+- Verified: `npm run check` green — typecheck, ESLint, Prettier and 806 tests passed, 0 failed — command output this session.
+- Verified: history-marker scan prints `no migration-history comment markers`; `git diff --check` exits 0; comment-only AST comparison covers all 115 target files — command outputs this session.
+- Verified: change review round 2 clean — `Change review #2: no findings`; report `.agents/reports/verification-findings.md` read this session.
+- Verified: `docs/ki/conventions.md` readability rule matches the approved plan text and `docs/plans/roadmap.md` item 9 has the R1 done entry — file reads/diffs this session.
+- Unverified: none for the local change; the diff is comments and docs only.
 
 **Execution Rules**:
-- Follow the plan file; owner docs (manual) in Finnish per conventions.md; change review before HANDOFF.
-- Do not revert the owner's `apple`/`microsoft` lines — this task extends them.
+- Follow the plan file; zero behavior change; do not edit tests, code, imports, command output or formatting outside comment text.
+- `api/` is out of scope; keep real current-subject names such as `crt.sh` and `.bash_history` when they are not history narration.
 
 **Current Status / TODOs**:
-- [x] plan written, approved by owner
-- [x] implement plan steps 1–5 (verdicts.ts brands, scanner.ts wording, test count, KI wording)
-- [x] `npm run check` green
+- [x] plan written, reviewed (3 rounds), approved by owner
+- [x] implement plan steps 1–9 (style rule, comment cleanup, roadmap line)
+- [x] marker scan, whitespace check and `npm run check` green
 - [x] change review (2 rounds, round 2 clean)
-- [x] owner manual verification after push (`scan-domain apple.com` → `answer · host is official`, no scan spent) — owner output this session, deployed 035b78b
+- [ ] owner commit approval and push
 
 **Blockers**: None
 
-**Files Modified**: `core/scamwatch/verdicts.ts` (incl. owner's pre-existing apple/microsoft lines), `core/scamwatch/scanner.ts`, `core/scamwatch/discovery.ts` (comment), `tests/core/scamwatch/discovery.test.ts`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/04-operations-and-deploy.md`, `docs/ki/server/05-monitoring-and-cli.md`, `docs/manual/02-reference.md`
-**Plan**: .agents/plans/scam-brands-international.md
-**Git Context**: 035b78b add international brands to scam scanner (HEAD, pushed); f1d32b4 finalize api system check route
-**Cycle**: Started 2026-11-29 23:36; Finished 2026-11-29; Plan rounds - (Medium: self-checklist); Change rounds 2; Owner steps 1/1
+**Files Modified**: 115 files under `core/` and `commands/` (comment-only), `docs/ki/conventions.md`, `docs/plans/roadmap.md`, `docs/work-log.md`, `docs/work-log-archive/2026-11.md`
+**Plan**: .agents/plans/readability-r1.md
+**Git Context**: ace9bd2 type apiCtl return data (HEAD, branch ahead 1); no task commits yet
+**Cycle**: Started 2026-11-30 01:02; Finished -; Plan rounds 3; Change rounds 2; Owner steps -/-
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (035b78b)
-**Deployed**: Yes (035b78b — owner `deploy` output: `deployed 035b78b`)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
 

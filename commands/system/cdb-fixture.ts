@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // cdb-fixture.ts — write the blocklist.cdb variants + VERSION marker that
-// server/dnsdist/test-cdb.conf's maintenance() reloads (roadmap 2b A1).
+// server/dnsdist/test-cdb.conf's maintenance() reloads.
 // Run on mini: node /opt/nxd/commands/system/cdb-fixture.ts <dir> <variant>
 //   v1      example.com→192.0.2.10, ads.example.com→192.0.2.20
 //   v2      same keys, values .11/.21

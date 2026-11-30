@@ -1,13 +1,12 @@
 import { existsSync } from 'node:fs';
 
-// core/system/safesearch.ts — hourly SafeSearch address refresh (ports
-// safesearch-update): resolves the kids engines' safe addresses via
-// local unbound and rewrites the store's safesearch table only when
-// the sorted addresses change, so data.log stays quiet; a failed
-// lookup keeps the old rows. The write rides writeStore, so the new
-// addresses reach config.cdb's `safe/<target>` keys in the same
-// commit's bundle republish (roadmap 4d D2 — the safesearch.lua file
-// and its render/parse pair are gone).
+// core/system/safesearch.ts — hourly SafeSearch address refresh:
+// resolves the kids engines' safe addresses via local unbound and
+// rewrites the store's safesearch table only when the sorted
+// addresses change, so data.log stays quiet; a failed lookup keeps
+// the old rows. The write rides writeStore, so the new addresses
+// reach config.cdb's `safe/<target>` keys in the same commit's bundle
+// republish.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { resolveSafeSearchIps, SAFE_TARGETS } from '../dnsdist/safesearch.ts';
@@ -45,8 +44,7 @@ export const safesearchUpdate = async (
     ips: ips.join(','),
     target,
   }));
-  // cmp -s: identical addresses → keep
-  // the rows (no write, no audit line)
+  // identical addresses → keep the rows (no write, no audit line)
   const stored = new Map(
     (readStore(ctx.dataDb, listSafesearchRows) ?? []).map((r) => [
       r.target,

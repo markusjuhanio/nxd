@@ -1,23 +1,18 @@
-// core/store/db.ts — the SQLite store for the DNS business data
-// (roadmap item 2 task a, decision
-// docs/plans/decisions/2026-11-19-data-source.md). openStore creates the
+// The SQLite store for the DNS business data. openStore creates the
 // data dir (711, traverse-only — dnsdist reads bundle/ below), opens the
 // database WAL + foreign keys with a busy
 // timeout, applies the schema and locks the files to 600 — ':memory:'
 // skips every filesystem touch for tests. withStore wraps a callback in
-// BEGIN IMMEDIATE … COMMIT/ROLLBACK: the cross-process write lock the
-// old file writers never had. Busy errors surface as a clean NxdError.
+// BEGIN IMMEDIATE … COMMIT/ROLLBACK: the cross-process write lock.
+// Busy errors surface as a clean NxdError.
 import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
 
 import { NxdError } from '../runtime/errors.ts';
 
-// The store's row shapes (moved here from the deleted Lua-file parsers
-// in C2-2 — they describe store rows, not file text). ProfileRow lost
-// its ecs field with the ECS scheme and its path field at P7; StoreRows
-// is the set replaceStoreRows/loadStoreRows swap wholesale (test
-// seeding).
+// The store's row shapes. StoreRows is the set
+// replaceStoreRows/loadStoreRows swap wholesale (test seeding).
 export interface AccountRow {
   contact: string;
   id: string;
@@ -143,9 +138,8 @@ export const openStore = (
   db.exec('PRAGMA journal_mode=WAL');
   db.exec('PRAGMA foreign_keys=ON');
   db.exec(STORE_SCHEMA);
-  // C2-2 + P7: profiles.ecs and profiles.path are gone. CREATE TABLE
-  // IF NOT EXISTS leaves the columns in stores created before the
-  // schema change, so drop them explicitly — one-way, dead data.
+  // If profiles.ecs or profiles.path exists, drop it explicitly —
+  // one-way, dead data.
   for (const col of ['ecs', 'path']) {
     const has = db
       .prepare("SELECT name FROM pragma_table_info('profiles') WHERE name = ?")
@@ -162,11 +156,9 @@ export const openStore = (
       'ALTER TABLE profiles ADD COLUMN threatlog_off INTEGER NOT NULL DEFAULT 0',
     );
   }
-  // 6d-1 renames: the entries table shipped as scam_entries, became
-  // block_entries, now scan_entries. CREATE TABLE IF NOT EXISTS above
-  // already made the new (empty) table, so copy legacy rows across and
-  // drop the old tables — rows (the owner's example.com test entry)
-  // survive; INSERT OR IGNORE keeps a same-host row already present.
+  // If block_entries or scam_entries exists, copy its rows into
+  // scan_entries and drop that table. INSERT OR IGNORE keeps a
+  // same-host row already present.
   for (const old of ['block_entries', 'scam_entries']) {
     const hasOld = db
       .prepare(
@@ -181,7 +173,7 @@ export const openStore = (
     }
   }
   // Orphan sweep: own_domains rows whose target has no entity row are
-  // dead data too (deletes before the in-transaction drops, hand SQL).
+  // dead data.
   // level→target mapping: account → accounts.id, user → users.user,
   // profile → user+'/'+profile (ownStoreKey's shapes). Unknown levels
   // go the same way — one-way, on every open. Skipped on a busy store:
@@ -216,7 +208,7 @@ export const openStore = (
   return db;
 };
 
-// A consistent snapshot of the store for backups (roadmap 2b1):
+// A consistent snapshot of the store for backups:
 // node:sqlite's online backup API produces a single clean file even
 // while the source is WAL. A missing source is an error — the caller
 // decides absent vs failed; a missing dest parent is the caller's job
@@ -343,8 +335,8 @@ const limitRowOf = (r: Record<string, unknown>): LimitRow => {
   return { key: txt(r.key), value: txt(r.value) };
 };
 
-// limits table helper (roadmap 2 b3-1): key order like loadStoreRows —
-// the rate-limit read mode prints sorted keys anyway.
+// limits table helper: key order like loadStoreRows — the rate-limit
+// read mode prints sorted keys anyway.
 export const listLimitRows = (db: DatabaseSync): LimitRow[] => {
   return db
     .prepare('SELECT key, value FROM limits ORDER BY key')
@@ -357,8 +349,7 @@ const debugRowOf = (r: Record<string, unknown>): DebugRow => {
 };
 
 // debug_expiries rows in seq order; duplicate users keep every row so a
-// last-in-seq-wins reader matches the old file's Lua-table semantics
-// (roadmap 2 b3-2).
+// last-in-seq-wins reader sees the newest row last.
 export const listDebugRows = (db: DatabaseSync): DebugRow[] => {
   return db
     .prepare('SELECT user, epoch FROM debug_expiries ORDER BY seq')
@@ -366,9 +357,8 @@ export const listDebugRows = (db: DatabaseSync): DebugRow[] => {
     .map(debugRowOf);
 };
 
-// Read the store back as the same row sets the parsers produce — seq
-// order for the file-ordered tables, key order for limits (the renderer
-// sorts anyway; this keeps the validation compare deterministic).
+// Read the store back in deterministic row order — seq order for the
+// insertion-ordered tables, key order for limits.
 export const loadStoreRows = (db: DatabaseSync): StoreRows => {
   const accounts = db
     .prepare(
@@ -387,8 +377,8 @@ export const loadStoreRows = (db: DatabaseSync): StoreRows => {
   return { accounts, debug, limits: listLimitRows(db), profiles };
 };
 
-// Single-key limit writes for applyLimit (roadmap 2b2): the value is
-// stored verbatim so '08' keeps its leading zero like the file did.
+// Single-key limit writes for applyLimit: the value is stored verbatim
+// so '08' keeps its leading zero.
 export const setLimitRow = (
   db: DatabaseSync,
   key: string,
@@ -404,10 +394,9 @@ export const deleteLimitRow = (db: DatabaseSync, key: string): void => {
   db.prepare('DELETE FROM limits WHERE key = ?').run(key);
 };
 
-// Read helper for the store's readers (roadmap 2 b2-2): opens the db,
-// runs fn, closes. A missing file returns null so callers degrade like
-// a missing Lua data file did (an empty set) — openStore is never
-// reached, so a read never creates the database.
+// Read helper for the store's readers: opens the db, runs fn, closes.
+// A missing file returns null so callers degrade to an empty set —
+// openStore is never reached, so a read never creates the database.
 export const readStore = <T>(
   path: string,
   fn: (db: DatabaseSync) => T,
@@ -432,9 +421,8 @@ const accountRowOf = (r: Record<string, unknown>): AccountRow => {
   };
 };
 
-// accounts table helpers (roadmap 2 b2-2): the account row shape reuses
-// AccountRow; quota values stay verbatim text so '08' keeps its leading
-// zero like the Lua field did.
+// accounts table helpers: the account row shape reuses AccountRow;
+// quota values stay verbatim text so '08' keeps its leading zero.
 export const listAccountRows = (db: DatabaseSync): AccountRow[] => {
   return db
     .prepare(
@@ -481,9 +469,9 @@ export const deleteAccountRow = (db: DatabaseSync, id: string): void => {
   db.prepare('DELETE FROM accounts WHERE id = ?').run(id);
 };
 
-// users + profiles table helpers (roadmap 2 b2-3): the writers' row
-// access inside BEGIN IMMEDIATE transactions. UserRow is the users
-// table's {user, acct} pair — the shape resolveUser consumes.
+// users + profiles table helpers: the writers' row access inside
+// BEGIN IMMEDIATE transactions. UserRow is the users table's
+// {user, acct} pair — the shape resolveUser consumes.
 export interface UserRow {
   acct: string;
   user: string;
@@ -553,7 +541,7 @@ export const getProfileRow = (
   return r === undefined ? null : profileRowOf(r);
 };
 
-// All profile rows in seq (file) order, or one user's when user is given.
+// All profile rows in seq order, or one user's when user is given.
 export const listProfileRows = (
   db: DatabaseSync,
   user?: string,
@@ -592,10 +580,9 @@ export const deleteProfileRows = (
   return Number(r.changes);
 };
 
-// Single-field rotate (dl/sni — the path column is gone since P7): the
-// UPDATE only lands while the stored secret still
-// equals expected — 0 changes means the row is gone or the secret
-// already rotated, and the caller disambiguates.
+// Single-field rotate (dl/sni): the UPDATE only lands while the stored
+// secret still equals expected — 0 changes means the row is gone or the
+// secret already rotated, and the caller disambiguates.
 export const setProfileField = (
   db: DatabaseSync,
   user: string,
@@ -619,7 +606,7 @@ export const setProfileField = (
 };
 
 // stats_off on every profile row of the user — 'on' clears the flag,
-// 'off' sets it (the old users.lua gained/lost stats=false).
+// 'off' sets it.
 export const setProfileStats = (
   db: DatabaseSync,
   user: string,
@@ -642,11 +629,10 @@ export const setProfileThreatlog = (
   return Number(r.changes);
 };
 
-// debug_expiries table helpers (roadmap 2 b2-4): setDebug's row access
-// inside BEGIN IMMEDIATE. epoch stays verbatim text like the Lua field;
-// the CAST keeps the expired-row sweep numeric like bash's [ ] compare —
-// drops the target user's rows (duplicates collapse like the old file
-// rewrite) and every expired row, the old keep-filter's complement.
+// debug_expiries table helpers: setDebug's row access inside BEGIN
+// IMMEDIATE. epoch stays verbatim text; the CAST keeps the expired-row
+// sweep numeric — drops the target user's rows (duplicates collapse)
+// and every expired row.
 export const deleteDebugRows = (
   db: DatabaseSync,
   user: string,
@@ -668,13 +654,10 @@ export const insertDebugRow = (
   );
 };
 
-// own_domains table (roadmap 2b A2): the own-domain rule set — the
-// Pi-hole group scheme's replacement, the only rule store since C2-1.
-// level/target mirror the old own-group scheme — profile 'user/profile',
-// user 'user', account 'account'. kind 'regex' is the canonical
-// own_parse shape (\\.|^)name$ — name and below. The UNIQUE index
-// allows an allow+deny pair on the same name/kind but collapses exact
-// duplicates.
+// own_domains table: the own-domain rule set. level is profile
+// 'user/profile', user 'user' or account 'account'. kind 'regex' is the
+// (\\.|^)name$ shape — name and below. The UNIQUE index allows an
+// allow+deny pair on the same name/kind but collapses exact duplicates.
 export type OwnDomainAction = 'allow' | 'deny';
 export type OwnDomainKind = 'exact' | 'regex';
 export type OwnDomainLevel = 'account' | 'profile' | 'user';
@@ -703,7 +686,7 @@ const OWN_DOMAIN_SELECT =
   'SELECT level, target, name, kind, action, comment FROM own_domains';
 
 // own_domains rows in the UNIQUE key's order — the deterministic view
-// the importer, the dual-write tests and later readers share.
+// the tests and readers share.
 export const listOwnDomainRows = (db: DatabaseSync): OwnDomainRow[] => {
   return db
     .prepare(`${OWN_DOMAIN_SELECT} ORDER BY level, target, name, kind, action`)
@@ -790,7 +773,7 @@ export const deleteOwnDomainRows = (
   return Number(r.changes);
 };
 
-// lists table (roadmap 2b A3): the blocklist catalog the fetcher
+// lists table: the blocklist catalog the fetcher
 // maintains — url + category synced from LIST_SOURCES by lists-update,
 // last_ok (epoch seconds as text, '0' = never fetched), name_count and
 // last_error from the same run. check's listsStatus reads the same
@@ -898,7 +881,7 @@ const safesearchRowOf = (r: Record<string, unknown>): SafesearchRow => {
   return { ips: txt(r.ips), target: txt(r.target) };
 };
 
-// safesearch table helpers (roadmap 4d D2): the resolved SafeSearch
+// safesearch table helpers: the resolved SafeSearch
 // addresses safesearch-update writes and configCdbEntries/getWhy read.
 // The ips column is the comma-joined sorted address list verbatim — the
 // same string the `safe/<target>` cdb value carries.
@@ -922,10 +905,8 @@ export const replaceSafesearchRows = (
   }
 };
 
-// scan_entries table (roadmap 6d-1; shipped as scam_entries, renamed
-// block_entries then scan_entries 2026-11-28): validated temporary
-// blocks the blocklistEntries generator emits as threat-category
-// records. state
+// scan_entries table: validated temporary blocks the blocklistEntries
+// generator emits as threat-category records. state
 // 'active' rows with expires_ms in the future block; 'expired' is the
 // sweep's mark, 'closed' the remove/revalidation-reject end state.
 // Times are epoch milliseconds as INTEGER — the scamwatch queue's

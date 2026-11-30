@@ -31,8 +31,8 @@ export const main = async (
   const nowSec = Math.floor(d.nowMs / 1000);
   const wl = windowLabel(d.sinceSec, nowSec);
 
-  // helpers: row carries the current width like
-  // the bash LW variable; ipl prints the tag-resolved IP rows.
+  // helpers: row carries the current width in lw;
+  // ipl prints the tag-resolved IP rows.
   let lw = 10;
   const row = (label: string, value: string) => {
     io.out.write(`  ${padRight(label, lw)} · ${value}\n`);
@@ -43,8 +43,8 @@ export const main = async (
     }
   };
 
-  // file-check's stderr was never captured in bash's merged buffer —
-  // the diagnostics and a mid-run crash go to ours like check-all
+  // file-check's diagnostics and a mid-run crash go to our stderr,
+  // like check-all
   io.err.write(
     d.files.diagnostics + (d.files.crash === null ? '' : `${d.files.crash}\n`),
   );
@@ -93,7 +93,7 @@ export const main = async (
     row('Status', d.other.statuses.map((s) => `${s.v}×${s.n}`).join(' · '));
   }
   for (const { n, v } of d.other.paths) {
-    // %6s of the count, %s of the uri's first field
+    // right-aligned count, then the uri's first field
     io.out.write(
       `  ${padLeft(String(n), 6)} · ${v.trim().split(/\s+/)[0] ?? ''}\n`,
     );
@@ -120,8 +120,7 @@ export const main = async (
     for (const line of rest.slice(0, 3)) {
       const clean = line.replace(/^ +/, '');
       const s = clean.split(/\s+/)[0] ?? '';
-      // awk $1=""; sub(/^ /,"") rebuilds $0 with single OFS — the path
-      // is fields 2+ joined by single spaces
+      // the path is fields 2+ joined by single spaces
       let p = clean.split(/\s+/).slice(1).join(' ');
       if (p.length > 35) {
         p = `..${p.slice(p.length - 35)}`;
@@ -140,7 +139,7 @@ export const main = async (
     'Cert',
     `${d.cert.main === null ? '-' : `${d.cert.main}d`} left · DoT ${d.cert.dot === null ? '-' : `${d.cert.dot}d`}`,
   );
-  // roadmap 2b — the same lists-table row check shows (C2-3)
+  // the same lists-table row check shows
   row('Lists', listsRowText(d.lists));
   io.out.write('\n');
   io.out.write('MACHINE\n');

@@ -1,10 +1,8 @@
 // core/dnsdist/limits.ts — the limits table's read helpers and the
 // apply path shared by rate-limit, add-user, del-user and add-account.
-// Since roadmap 2(b2-1) the limits
-// table in /var/lib/nxd/data.sqlite is authoritative: applyLimit writes
-// the row through writeStore (BEGIN IMMEDIATE → audit → bundle
-// republish). C2-2 deleted limits.lua and its render — the store is
-// the only data source.
+// The limits table in /var/lib/nxd/data.sqlite is authoritative:
+// applyLimit writes the row through writeStore (BEGIN IMMEDIATE →
+// audit → bundle republish).
 import type { ServerContext } from '../runtime/context.ts';
 
 import { bashTestInt } from '../pure/validate.ts';
@@ -20,7 +18,7 @@ import {
 import { writeStore } from '../store/publish.ts';
 import { restartDnsdist } from './dnsdist.ts';
 
-// `${L[$k]:-no limit}`: absent or empty value = no limit.
+// absent or empty value = no limit.
 export const limitValue = (
   limits: ReadonlyMap<string, string>,
   key: string,
@@ -29,17 +27,15 @@ export const limitValue = (
   return v === undefined || v === '' ? undefined : v;
 };
 
-// Context reader over the limits table (roadmap 2 b3-1): same Map shape
-// the deleted parseLimitsLua produced — values stay verbatim strings
-// ('0' included), a missing store degrades to an empty set like a
-// missing limits.lua.
+// Context reader over the limits table: values stay verbatim strings
+// ('0' included); a missing store degrades to an empty set.
 export const storeLimits = (ctx: ServerContext): Map<string, string> => {
   const rows = readStore(ctx.dataDb, listLimitRows) ?? [];
   return new Map(rows.map((r) => [r.key, r.value]));
 };
 
-// the write path: existence check (@account via
-// the store since b2-2, user via the users table since b2-3), store row
+// the write path: existence check (@account and user
+// both look the id up in the store), store row
 // set/delete, bundle republish, _ip restart.
 // Throws NxdError for the reported failures and lets ExecError
 // propagate — a publish failure leaves the DB committed and the audit
@@ -52,8 +48,8 @@ export const applyLimit = async (
   const qn = bashTestInt(qps);
   // existence check only for positive limits on
   // real targets (never _ip): @[account] and user both look the id up
-  // in the store now (b2-2/b2-3; a missing/corrupt store fails like
-  // the old grep), else the check exits before any write.
+  // in the store (a missing/corrupt store reads as absent), else the
+  // check exits before any write.
   if (qn !== null && qn > 0n && usr !== '_ip') {
     if (usr.startsWith('@')) {
       const acct = usr.slice(1);
@@ -71,7 +67,7 @@ export const applyLimit = async (
       }
     }
   }
-  // `[ "$Q" -eq 0 ] && [ "$USR" != _ip ]` deletes the
+  // a 0 limit on a real target deletes the
   // key; _ip keeps an explicit 0 (it disables the per-IP limit).
   await writeStore(
     ctx,

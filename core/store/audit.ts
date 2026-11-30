@@ -1,9 +1,8 @@
-// core/store/audit.ts — the data-write audit log (roadmap 2b2, owner
-// decision report Q4): every store write appends one line to
+// The data-write audit log: every store write appends one line to
 // /var/lib/admin-audit/data.log — '<isoLocal> <actor> <what>' — so who
 // changed the business data is answerable even though the generated
-// .lua files carry no history. The actor is the sudo caller when the
-// command ran under sudo, else the process user. No reader yet.
+// files carry no history. The actor is the sudo caller when the command
+// ran under sudo, else the process user. No reader yet.
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 

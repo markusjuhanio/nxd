@@ -1,12 +1,11 @@
-// core/cdb/decide.ts — the bundle's domain decision, defined once for
-// every consumer (roadmap 2b A5): why reads it now, the one-off
-// compare script before stage C and the stage-C dnsdist Lua step all
-// answer "would the bundle block this name for this profile" with the
-// same code, so they cannot disagree. The lookups mirror what dnsdist
-// will do: an exact-name blocklist hit unions both mask bytes, else
-// the nearest listed ancestor's "and below" byte decides; own rules
-// match verbatim (the writers store canonical lowercase names) with
-// allow beating deny beating the blocklist.
+// The bundle's domain decision, defined once for every consumer: the
+// why command and the dnsdist lookup step both answer "would the bundle
+// block this name for this profile" with the same logic, so they cannot
+// disagree. The lookups mirror what dnsdist does: an exact-name
+// blocklist hit unions both mask bytes, else the nearest listed
+// ancestor's "and below" byte decides; own rules match verbatim (the
+// writers store canonical lowercase names) with allow beating deny
+// beating the blocklist.
 import type { ListCategory, ProfileRow } from '../store/db.ts';
 import type { CdbImage } from './read.ts';
 import type { OwnRule, UserRecord } from './records.ts';
@@ -105,11 +104,11 @@ export const domainDecision = (
   };
 };
 
-// The users.cdb record for one store profile row: the SNI key — the
-// DoH credential since roadmap 4f (the path key is gone). The decoded
-// record must name the same user+profile — a key collision keeps the
-// first record, so a mismatch means this row's key was taken. No
-// usable record → null (the caller decides how loud that is).
+// The users.cdb record for one store profile row, looked up by the SNI
+// key — the DoH credential. The decoded record must name the same
+// user+profile — a key collision keeps the first record, so a mismatch
+// means this row's key was taken. No usable record → null (the caller
+// decides how loud that is).
 export const userRecordFor = (
   usersCdb: CdbImage,
   row: ProfileRow,

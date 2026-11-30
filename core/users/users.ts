@@ -1,10 +1,6 @@
 // core/users/users.ts — the store's users/profiles readers and
-// user-name resolution. resolveUser ports resolve-user
-// (resolve_user): rows are the lines containing "user="; fields are the
-// first key="value" match per line — duplicate keys in a hand-edited row
-// collapse to the first value (bash would print all). The read side
-// queries the store (storeProfiles & co below); since C2-2 the store is
-// the only data source — the generated users.lua is gone.
+// user-name resolution. The read side queries the store
+// (storeProfiles & co below); the store is the only data source.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { limitValue, storeLimits } from '../dnsdist/limits.ts';
@@ -53,7 +49,7 @@ export const resolveUser = (
 };
 
 // resolveUser over the store's users table — the writers' pre-transaction
-// resolution (audit strings and early errors, roadmap 2 b2-3); each
+// resolution (audit strings and early errors); each
 // writeStore transaction re-resolves over its own rows before touching
 // data, so this snapshot is never authoritative.
 export const resolveStoreUser = (ctx: ServerContext, arg: string): string => {
@@ -64,10 +60,10 @@ export const resolveStoreUser = (ctx: ServerContext, arg: string): string => {
   return r.user;
 };
 
-// ---------- store readers (roadmap 2 b3-1) ----------
+// ---------- store readers ----------
 // The users/profiles read side queries the store's profiles/users tables;
-// a missing store degrades to an empty set, and seq order keeps the old
-// file order.
+// a missing store degrades to an empty set, and seq order keeps the row
+// order.
 
 // listProfileRows over ctx.dataDb — all profile rows in seq (file)
 // order, or one user's when user is given.
@@ -79,7 +75,7 @@ export const storeProfiles = (
 };
 
 // getProfileRow over ctx.dataDb — null when the store or the row is
-// missing (the old firstProfileRowLine miss).
+// missing.
 export const storeProfileRow = (
   ctx: ServerContext,
   usr: string,
@@ -89,9 +85,8 @@ export const storeProfileRow = (
 };
 
 // userProfilePairs over store rows — (user, profile) pairs in seq
-// order with BOTH fields non-empty: the old grep's [^"]+ dropped a row
-// whose user=/profile= was "" (the writers validate non-empty,
-// canonical stores never carry it).
+// order with BOTH fields non-empty (the writers validate non-empty,
+// canonical stores never carry an empty one).
 export const profilePairsOf = (
   rows: readonly ProfileRow[],
 ): [string, string][] => {
@@ -100,15 +95,13 @@ export const profilePairsOf = (
     .map((p): [string, string] => [p.user, p.profile]);
 };
 
-// profilePairsOf over ctx.dataDb — the store form of the deleted
-// userProfilePairs text helper.
+// profilePairsOf over ctx.dataDb.
 export const storeProfilePairs = (ctx: ServerContext): [string, string][] => {
   return profilePairsOf(storeProfiles(ctx));
 };
 
 // accountUsers over the users table — the account's users in id order
-// (ORDER BY user is byte order, the cmpStr sort accountUsers ran); a
-// user="" row drops like the old luaFields [^"]+ did (import-only).
+// (ORDER BY user is byte order); a user="" row drops out (import-only).
 export const storeAccountUsers = (
   ctx: ServerContext,
   acct: string,
@@ -119,10 +112,9 @@ export const storeAccountUsers = (
 };
 
 // resolveStoreUser + the users-table existence check its callers pair
-// it with (set-stats, own_args — workarounds
-// report #13, 2nd bullet): an invalid or ambiguous name throws
-// 'invalid', a resolved name with no users row throws 'not-found'.
-// Returns the resolved user id.
+// it with: an invalid or ambiguous name throws 'invalid', a resolved
+// name with no users row throws 'not-found'. Returns the resolved user
+// id.
 export const requireStoreUser = (ctx: ServerContext, arg: string): string => {
   const usr = resolveStoreUser(ctx, arg);
   const exists =
@@ -133,11 +125,10 @@ export const requireStoreUser = (ctx: ServerContext, arg: string): string => {
   return usr;
 };
 
-// ---------- typed read functions (core/commands split, step 1) ----------
+// ---------- typed read functions ----------
 // The show-* commands' data as plain objects: no io, no exit codes;
-// failures are NxdError/ExecError (docs/plans/decisions/2026-11-17-core-commands.md).
-// Since roadmap 2 b3-1 the data comes from the store's profiles table +
-// limits table — the only data source since C2-2.
+// failures are NxdError/ExecError. The data comes from the store's
+// profiles table + limits table.
 
 export interface ListedRow {
   account: string;
@@ -172,8 +163,7 @@ export interface UserDetails {
 }
 
 // show-user's data: the resolved user's account (first acct= across
-// its profile rows), the two limits and one row per profile. The
-// Pi-hole group column is gone since C2-1.
+// its profile rows), the two limits and one row per profile.
 export const getUser = (ctx: ServerContext, arg: string): UserDetails => {
   const usr = requireStoreUser(ctx, arg);
   const rows = storeProfiles(ctx, usr);
@@ -182,7 +172,7 @@ export const getUser = (ctx: ServerContext, arg: string): UserDetails => {
   for (const p of rows) {
     profiles.push({ profile: p.profile });
   }
-  // first acct= across the rows (head -n1)
+  // first acct= across the rows
   const account = rows[0]?.acct ?? '';
   return {
     account,

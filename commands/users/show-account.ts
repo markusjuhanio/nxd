@@ -23,8 +23,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     io.out.write(out);
     return 0;
   }
-  // sort -k1,1 (user; the -k3,3V ECS key left
-  // with C2-2; last resort = whole line)
+  // sort by user; ties fall to the whole line
   const rows = d.rows.map((r) => ({
     ...r,
     line: `${r.user} ${r.profile}`,

@@ -1,15 +1,14 @@
-// core/cdb/bundle.ts — versioned bundle publishing (roadmap 2b A4):
-// every store write rebuilds users.cdb, every non-empty lists-update
-// rebuilds blocklist.cdb, and the bundle-build command rebuilds both —
-// all three funnel through publishBundle, which lands a new
-// <bundleDir>/v<n>/ atomically: files install into a staging dir, each
-// .cdb is verified by reading it back (structure, record count,
-// sampled keys), MANIFEST lists the sha256s, the staging dir renames
-// to v<n>, and `current` flips via a temp symlink rename. Unchanged
-// inputs produce no version; a changed file takes the unchanged
-// siblings with it as hard links; only the newest three versions are
-// kept. A5's why/inspect read the live files through currentCdb; the
-// dnsdist stage consumes the bundle and decides since C1.
+// Versioned bundle publishing: every store write rebuilds users.cdb,
+// every non-empty lists-update rebuilds blocklist.cdb, and the
+// bundle-build command rebuilds both — all three funnel through
+// publishBundle, which lands a new <bundleDir>/v<n>/ atomically: files
+// install into a staging dir, each .cdb is verified by reading it back
+// (structure, record count, sampled keys), MANIFEST lists the sha256s,
+// the staging dir renames to v<n>, and `current` flips via a temp
+// symlink rename. Unchanged inputs produce no version; a changed file
+// takes the unchanged siblings with it as hard links; only the newest
+// three versions are kept. Readers open the live files through
+// currentCdb.
 import { createHash, randomBytes } from 'node:crypto';
 import {
   existsSync,
@@ -65,8 +64,8 @@ interface ManifestFile {
   sha: string;
 }
 
-// `version <n>` on line 1, then sha256sum-format `<sha>  <name>` lines
-// — `sha256sum -c <(tail -n +2 MANIFEST)` verifies it directly.
+// `version <n>` on line 1, then `<sha>  <name>` lines in sha256sum format,
+// so everything after line 1 can be verified as checksums directly.
 const readManifest = (
   bundleDir: string,
 ): { files: ManifestFile[]; version: number } | null => {
@@ -119,7 +118,7 @@ export const publishBundle = async (
       ctx.bundleDir,
     ]);
   }
-  // one publisher at a time (4e S2): without the lock the .build-*
+  // one publisher at a time: without the lock the .build-*
   // sweep below deletes a concurrent publish's staging mid-flight
   return await withFileLock(
     ctx,
@@ -209,7 +208,7 @@ const publishBundleLocked = async (
       }
     }
     // every member's sha is read off the staged copy — a carried-over
-    // file is re-hashed, the old MANIFEST's word is not trusted (4e S2)
+    // file is re-hashed, the old MANIFEST's word is not trusted
     const manifestFiles: ManifestFile[] = [...names]
       .sort()
       .map((name) => ({ name, sha: sha256(join(staging, name)) }));
@@ -288,11 +287,10 @@ const publishBundleLocked = async (
   return { status: 'published', version };
 };
 
-// The read side (roadmap 2b A5): open the live <name> under `current`
-// for the why/inspect commands and the stage-C dnsdist lookups. A
-// missing file or a dangling `current` is 'not-found' — the bundle
-// was never published or was removed; a corrupt image still throws
-// openCdb's 'invalid'.
+// The read side: open the live <name> under `current` for the
+// why/inspect commands and the dnsdist lookups. A missing file or a
+// dangling `current` is 'not-found' — the bundle was never published or
+// was removed; a corrupt image still throws openCdb's 'invalid'.
 export const currentCdb = (ctx: ServerContext, name: string): CdbImage => {
   const path = join(ctx.bundleDir, CURRENT, name);
   let image: Buffer;

@@ -1,6 +1,5 @@
-// core/system/updates.ts — daily Caddy version check (ports
-// update-check): compares the installed version with the latest
-// release and writes /var/lib/nxd-updates/status for check:
+// core/system/updates.ts — daily Caddy version check: compares the
+// installed version with the latest release and writes /var/lib/nxd-updates/status for check:
 // TS=<epoch>  UPD=<what has a newer version>  ERR=<what could not be checked>
 import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,13 +22,13 @@ export interface UpdateFetch {
   ): Promise<{ json(): Promise<unknown>; ok: boolean }>;
 }
 
-// curl -fsS -m 20 … | grep -oP '"tag_name":\s*"\K[^"]+' — any failure
-// (network, HTTP error, timeout, missing tag_name) yields '' → ERR.
+// the latest release tag — any failure (network, HTTP error,
+// timeout, missing tag_name) yields '' → ERR.
 const caddyLatest = async (fetchFn: UpdateFetch): Promise<string> => {
   try {
     const res = await fetchFn(GITHUB_LATEST, {
-      // curl has no -L: a redirect body carries no tag_name → ERR,
-      // redirect:'manual' reproduces that instead of following it
+      // redirects are not followed: a redirect body carries no
+      // tag_name → ERR
       redirect: 'manual',
       signal: AbortSignal.timeout(20000),
     });
@@ -48,8 +47,8 @@ const caddyLatest = async (fetchFn: UpdateFetch): Promise<string> => {
   }
 };
 
-// caddy version | awk '{print $1}' per line
-// a spawn failure yields '' like the bash's 2>/dev/null
+// the first field of the `caddy version` output line;
+// a spawn failure yields ''
 const caddyCur = async (ctx: ServerContext): Promise<string> => {
   try {
     const r = await run([bin.caddy, 'version'], {
@@ -86,7 +85,7 @@ export const checkUpdates = async (ctx: ServerContext): Promise<void> => {
     errs.push('caddy');
   }
 
-  // mktemp + chmod 644 + mv
+  // write to a temp file, chmod 644, rename into place
   atomicWrite(
     join(outDir, 'status'),
     `TS=${Math.floor(nowMs / 1000)}\nUPD=${upd.join(' ')}\nERR=${errs.join(' ')}\n`,
@@ -98,22 +97,19 @@ export const checkUpdates = async (ctx: ServerContext): Promise<void> => {
 
 export interface UpdatesStatus {
   err: string;
-  ts: number | null; // null = bash arithmetic error → the [ -gt ] test fails
+  ts: number | null; // null = unparseable TS → the staleness test fails
   upd: string;
 }
 
-// $(( NOW - ${UPTS:-0} )): an empty TS= is the ${…:-0}
-// default; a signed decimal epoch parses; anything else fails the [ -gt ]
-// test → the stored UPD shows. The bash arithmetic also accepted hex/octal/
-// bare identifiers — that emulation is dropped (hand-corruption only, plan
-// Limits).
+// an empty TS= counts as 0; a signed decimal epoch parses; anything
+// else is null → the staleness test fails and the stored UPD shows.
 const epochOrNull = (w: string): number | null => {
   const s = (w === '' ? '0' : w).trim();
   return /^[+-]?[0-9]+$/.test(s) ? Number(s) : null;
 };
 
 export const updatesStatus = (ctx: ServerContext): UpdatesStatus | null => {
-  // [ -r "$UPF" ] guard
+  // an unreadable status file counts as no snapshot
   const text = readIfExists(join(ctx.nxdUpdatesDir, 'status'));
   if (text === null) {
     return null;

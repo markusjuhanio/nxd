@@ -26,16 +26,16 @@ interface SortRow {
   p: string;
 }
 
-// sort -t'|' -k1,1nr: numeric desc on field 1; ties fall to
-// the last-resort whole-line compare, which honors no global -r → ascending.
+// sort numeric descending on the query count; ties fall to the
+// whole-line compare, ascending.
 const sortRows = (rows: SortRow[]): SortRow[] => {
   return rows.sort((a, b) => b.n - a.n || cmpStr(a.line, b.line));
 };
 
 export const main = (ctx: ServerContext, args: string[], io: Io): number => {
-  const raw = args[0] || '1'; // ${1:-1}: unset or empty → 1
+  const raw = args[0] || '1'; // unset or empty → 1
   const days = /^[0-9]+$/.test(raw) ? Number(raw) : null;
-  // 3660 stays generous — _all rows outlive the 90-day row trim
+  // 3660 is generous — _all rows outlive the 90-day row trim
   if (days === null || days < 1 || days > 3660) {
     throw new NxdError('invalid', 'days must be a number, 1-3660');
   }
@@ -75,8 +75,9 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
       };
     });
     for (const u of sortRows(urows)) {
-      // stats-off rows print dashes, not numbers; the name
-      // already carries the two-space indent ("  $l (stats off)")
+      // stats-off rows print dashes, not numbers; the name already
+      // carries the two-space indent and the '(stats off)' suffix is
+      // appended here
       out +=
         u.p === 'off'
           ? `  ${padLeft('-', 7)} · ${padLeft('-', 5)} · ${u.name} (stats off)\n`

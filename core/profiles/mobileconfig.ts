@@ -1,6 +1,5 @@
-// core/profiles/mobileconfig.ts — the iOS DoH .mobileconfig render + S/MIME sign +
-// install (ports update-profile). First consumers are the S4d
-// entries update-profile.ts / update-all-profiles.ts; S7 callers reuse it.
+// core/profiles/mobileconfig.ts — the iOS DoH .mobileconfig render +
+// S/MIME sign + install.
 import { randomUUID } from 'node:crypto';
 import {
   mkdirSync,
@@ -30,9 +29,9 @@ export const profileId = (acct: string, usr: string, prof: string): string => {
   return `fi.nxd.dns.${acct}.${usr}.${prof}`;
 };
 
-// "nxd.fi – <Name> (<Recommended|Prof>)":
-// ${USR#${ACCT}_} strips the "<acct>_" prefix, ${var^} uppercases the
-// first char, 'default' displays as Recommended.
+// "nxd.fi – <Name> (<Recommended|Prof>)": strips the "<acct>_"
+// prefix, uppercases the first char, 'default' displays as
+// Recommended.
 export const profileTitle = (
   usr: string,
   acct: string,
@@ -44,9 +43,9 @@ export const profileTitle = (
   return `nxd.fi – ${cap(name)} (${kind})`;
 };
 
-// the heredoc, byte-identical. ServerURL is
-// the full DoH URL (https://<sni>/dns-query since roadmap 4f —
-// the SNI is the credential). kids leaves the $FAILOVER line blank.
+// the profile XML. ServerURL is the full DoH URL
+// (https://<sni>/dns-query — the SNI is the credential). kids leaves
+// the failover line blank.
 export const renderMobileconfig = (o: {
   dohUrl: string;
   id: string;
@@ -82,11 +81,10 @@ ${failover}
 `;
 };
 
-// data/profiles/<usr>-<prof>.uuid holds two
-// uuid lines; missing, empty ([ ! -s ]) or malformed → (re)generate,
-// else reuse lines 1-2 (sed -n 1p/2p parity). The lines land inside the
-// signed profile verbatim, so a shape mismatch regenerates like an
-// empty file rather than signing corrupt text (scan F3).
+// data/profiles/<usr>-<prof>.uuid holds two uuid lines; missing,
+// empty or malformed → (re)generate, else reuse lines 1-2. The lines
+// land inside the signed profile verbatim, so a shape mismatch
+// regenerates like an empty file rather than signing corrupt text.
 const UUID_LINE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -101,7 +99,7 @@ export const profileUuids = (
   try {
     size = statSync(state).size;
   } catch {
-    /* missing → regenerate like [ ! -s ] */
+    /* missing → regenerate */
   }
   if (size > 0) {
     const lines = readFileSync(state, 'utf8').split('\n');
@@ -118,25 +116,23 @@ export const profileUuids = (
 
 // everything after arg resolution: row lookup
 // field extraction, uuid state, render, openssl smime sign, install.
-// Typed (core/commands split step 2): returns the cert enddate for the
-// caller's 'certificate valid until: …' line, throws NxdError/ExecError.
+// Typed: returns the cert enddate for the caller's 'certificate valid
+// until: …' line, throws NxdError/ExecError.
 export const updateProfile = async (
   ctx: ServerContext,
   usr: string,
   prof: string,
 ): Promise<{ enddate: string }> => {
-  // . config.env; export DOMAIN
+  // DOMAIN from config.env
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
-  // the store's profile row (the bash grepped
-  // the generated users.lua; 'profile not found' covers both a missing
-  // profile and an unknown user like the other commands)
+  // the store's profile row; 'profile not found' covers both a
+  // missing profile and an unknown user like the other commands
   const row = storeProfileRow(ctx, usr, prof);
   if (row === null) {
     throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
   }
-  // dl= is the verbatim field; since roadmap
-  // 4f the DoH URL is built from sni= (the credential — path= was a
-  // vestige then, the column is gone since P7).
+  // dl= is the verbatim field; the DoH URL is built from sni=
+  // (the credential).
   const dl = row.dl;
   if (row.sni === '' || dl === '') {
     throw new NxdError('failed', `sni or dl missing for ${usr}/${prof}`);
@@ -149,7 +145,7 @@ export const updateProfile = async (
   if (!validProfileSni(row.sni)) {
     throw new NxdError('invalid', `bad sni for ${usr}/${prof}`);
   }
-  // acct defaults to unknown (bash || true)
+  // acct defaults to unknown
   const acct = row.acct || 'unknown';
   const id = profileId(acct, usr, prof);
   const title = profileTitle(usr, acct, prof);
@@ -166,7 +162,7 @@ export const updateProfile = async (
   const certDir = join(ctx.caddyAcmeDir, domain);
   const crt = join(certDir, `${domain}.crt`);
   const key = join(certDir, `${domain}.key`);
-  // mktemp -d + EXIT trap
+  // temp workdir, removed on every exit path
   const tmp = mkdtempSync(join(tmpdir(), 'nxd-profile-'));
   try {
     const inFile = join(tmp, 'profile.mobileconfig');
@@ -217,8 +213,7 @@ export const updateProfile = async (
   } finally {
     rmSync(tmp, { force: true, recursive: true });
   }
-  // the cert probe inside the second echo's $()
-  // (fully failure-tolerant like bash)
+  // the cert enddate probe (fully failure-tolerant)
   const enddate = certEnddate(crt);
   return { enddate };
 };

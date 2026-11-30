@@ -41,9 +41,7 @@ export interface ScanStoredResult {
   verdict: ScanEvaluation['verdict'] | 'failed';
 }
 
-// Seed table for the first manual scanner. Official domains were verified
-// from the brands' own pages during implementation; matching includes
-// subdomains of these parent domains.
+// Brand seed table. Matching includes subdomains of these parent domains.
 export const SCAM_BRANDS: readonly ScanBrand[] = [
   { key: 'aktia', label: 'Aktia', officialDomains: ['aktia.com', 'aktia.fi'] },
   {

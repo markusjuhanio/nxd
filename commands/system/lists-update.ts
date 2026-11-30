@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // lists-update.ts — sync the lists table from the source catalog,
-// then download every row to ctx.listsDir (roadmap 2b stage A task A3;
-// also cron 4×/day). One line per list — `ok <names> <url>` or
+// then download every row to ctx.listsDir; also cron 4×/day.
+// One line per list — `ok <names> <url>` or
 // `fail <reason> <url>` — then `lists: <ok>/<total> ok`. Throws when
 // any list failed or the catalog is empty (exit 1 via runMain). A
-// non-empty run ends with the A4 blocklist.cdb rebuild — the
+// non-empty run ends with the blocklist.cdb rebuild — the
 // `blocklist.cdb: … names` and `bundle: v<n>`/`unchanged` lines
 // follow the summary.
 import type { Io } from '../../core/runtime/cli.ts';

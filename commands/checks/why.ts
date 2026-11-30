@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // why.ts — explains a profile's answer for a domain; getWhy collects,
 // this prints the rows. `categories`/`lists` are the bundle's
-// blocklist categories (roadmap 2b A5), `reason` its decision.
+// blocklist categories, `reason` its decision.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
@@ -17,7 +17,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // ${1:?}/…/:? each arg must be present and non-empty
+  // each arg must be present and non-empty
   if (args.length < 3 || args[0] === '' || args[1] === '' || args[2] === '') {
     throw new NxdError('usage', USAGE);
   }

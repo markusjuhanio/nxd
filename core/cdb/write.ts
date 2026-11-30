@@ -1,9 +1,9 @@
-// core/cdb/write.ts — build a constant cdb database image
+// Build a constant cdb database image
 // (https://cdb.cr.yp.to/format.html): a 2048-byte header of 256
 // position/length pairs, sequential records, then 256 linear-probed
 // hash tables. dnsdist reads these via newCDBKVStore (its cdb.cc wraps
-// tinycdb). commands/system/cdb-fixture.ts and the roadmap-2b-A4
-// generator share this writer so their bytes can never disagree.
+// tinycdb). commands/system/cdb-fixture.ts and the bundle generator
+// share this writer so their bytes can never disagree.
 import { randomBytes } from 'node:crypto';
 import {
   chmodSync,
@@ -37,10 +37,9 @@ interface Slot {
 
 const HEADER_SIZE = 2048;
 const TABLES = 256;
-// table length is twice the record count (~50% load, cdbmake parity) so
-// every probe terminates at an empty slot; empty tables still get one
-// slot — a zero-length table would make the reader's (h >> 8) % len
-// divide by zero
+// table length is twice the record count (~50% load) so every probe
+// terminates at an empty slot; empty tables still get one slot — a
+// zero-length table would make the reader's (h >> 8) % len divide by zero
 const SLOTS_PER_RECORD = 2;
 const MIN_TABLE_SLOTS = 1;
 
@@ -131,9 +130,10 @@ export const buildCdb = (entries: readonly CdbEntry[]): Buffer => {
   return out;
 };
 
-// writeCdb's streaming twin for the A4 generator (blocklist.cdb holds
-// ~3 M records — the Buffer image of buildCdb plus the entry copies
-// would peak far too high). Records stream to the file in chunks while
+// writeCdb's streaming twin for the bundle generator (blocklist.cdb
+// holds ~3 M records — the Buffer image of buildCdb plus the entry
+// copies would peak far too high). Records stream to the file in chunks
+// while
 // (hash,pos) pairs collect in typed arrays (~24 MB at 3 M records);
 // the 256 tables follow, then the header seeks back over the reserved
 // 2048 bytes. The image is byte-identical to buildCdb's for the same

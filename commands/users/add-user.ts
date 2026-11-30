@@ -2,8 +2,7 @@
 // add-user.ts — create a user (account + name) with its default and
 // none profiles and optional rate limit (core/users/lifecycle.ts
 // addUser). Only the first three add-profile lines of each profile
-// print — the URLs stay hidden (decision 2026-11-17 keeps the head cut
-// but not its exit-code masking: a failed add now stops the command).
+// print — the URLs stay hidden; a failed add stops the command.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
@@ -19,9 +18,9 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // ${1:?usage}; an arg containing '_' is the
+  // missing first arg → usage; an arg containing '_' is the
   // <acct>_<name> form split at the FIRST underscore, else the
-  // <account> <name> form; ${N:-50} treats unset AND empty as 50
+  // <account> <name> form; unset or empty qps → 50
   const arg0 = args[0] ?? '';
   if (arg0 === '') {
     throw new NxdError('usage', USAGE);
@@ -43,14 +42,14 @@ export const main = async (
     qps = args[2] || '50';
   }
   const res = await addUser(ctx, acct, name, qps);
-  // the `| head` cut, kept: the URL lines stay hidden (the
-  // Pi-hole group line was one of the printed four until C2-1)
+  // only the first three lines of each profile print — the URL lines
+  // stay hidden
   for (const p of res.added) {
     for (const line of addedProfileLines(p).slice(0, 3)) {
       io.out.write(`${line}\n`);
     }
   }
-  // rate-limit "$USR" "$QPS" ran when QPS > 0
+  // a rate-limit line prints when a limit was applied
   if (res.limit !== null) {
     io.out.write(`${limitLine(res.user, res.limit)}\n`);
   }

@@ -1,6 +1,6 @@
 // core/checks/status.ts — the /var/lib/admin-audit/*.status readers
-// shared by check-all and check-details: [ -r ]
-// guard + sed -n 's/^KEY=//p' per key. The age math and LATE flags stay
+// shared by check-all and check-details: readable-file
+// guard + KEY=value extraction per key. The age math and LATE flags stay
 // in the entries.
 import { join } from 'node:path';
 
@@ -34,6 +34,6 @@ export const backupStatus = (
   return {
     count: sedValues(text, 'COUNT'),
     free: sedValues(text, 'FREE'),
-    ts: /^[0-9]+$/.test(ts) ? Number(ts) : 0, // ${BKTS:-0} arithmetic → 0
+    ts: /^[0-9]+$/.test(ts) ? Number(ts) : 0, // non-decimal or missing → 0
   };
 };

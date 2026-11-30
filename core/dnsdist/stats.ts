@@ -1,8 +1,7 @@
-// core/dnsdist/stats.ts — port of stats: the daily query counts dnsdist writes
+// core/dnsdist/stats.ts — the daily query counts dnsdist writes
 // to /var/lib/nxd-stats/YYYY-MM-DD.stats (lines "<user>/<profile> <q> <b>",
-// plus "_all"). stats_drop (the writer side) lands with its first caller
-// (del-profile/set-stats). S3 adds the file-name matchers, the all-time
-// _all sum and the 90-day trim (trim-stats).
+// plus "_all"): the readers, the file-name matchers, the all-time
+// _all sum, the row drops and the 90-day trim.
 import { readdirSync, unlinkSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';
@@ -35,8 +34,8 @@ export const statsDayFiles = (
 };
 
 // today's dnsdist
-// totals: today's stats file's `_all` row, fields $2/$3 through the
-// ${SQ:-0}/awk numeric coercion (missing file or row → 0/0).
+// totals: today's stats file's `_all` row, fields 2/3 numerically
+// coerced (missing file or row → 0/0).
 export const todayTotals = (ctx: ServerContext, nowMs: number): StatTotals => {
   const todayFiles = statsDayFiles(ctx, 1, nowMs);
   const todayFile = todayFiles.length === 0 ? undefined : todayFiles[0];
@@ -49,9 +48,9 @@ export const todayTotals = (ctx: ServerContext, nowMs: number): StatTotals => {
   return { blocked: awkNum(statF[2] ?? ''), queries: awkNum(statF[1] ?? '') };
 };
 
-// awk 'NF == 3 { q[$1] += $2; b[$1] += $3 }'. awk splits
-// fields on whitespace runs and coerces numbers from the leading numeric
-// prefix; both are mirrored (awkNum).
+// per-key query/blocked sums over the day files' 3-field rows:
+// fields split on whitespace runs, numbers coerce from the leading
+// numeric prefix (awkNum).
 export const statsSum = (
   ctx: ServerContext,
   days: number,
@@ -77,16 +76,15 @@ export const statsSum = (
   return sums;
 };
 
-// grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.stats$':
-// strict digit shape (FIRST-day detection; ls output is name-only, dirs
-// count too).
+// strict YYYY-MM-DD.stats digit shape;
+// the listing is name-only, so dirs count too.
 export const isStatsDayName = (name: string): boolean => {
   return /^\d{4}-\d{2}-\d{2}\.stats$/.test(name);
 };
 
-// The bash glob ????-??-??.stats:
-// exactly 16 chars, '-' at index 4 and 7, '.stats' tail; '?' matches any
-// char — a dirent name cannot contain '/'.
+// the looser day-file match:
+// exactly 16 chars, '-' at index 4 and 7, '.stats' tail; the other
+// positions accept any character.
 export const isStatsGlobName = (name: string): boolean => {
   return (
     name.length === 16 &&
@@ -101,19 +99,18 @@ export interface StatTotals {
   queries: number;
 }
 
-// cat <glob> | awk '$1 == "_all" { q += $2; b += $3 }
-// END { print q + 0, b + 0 }'. Differences from statsSum: no NF==3 check
-// (any line whose first field is _all counts $2/$3), all glob-matched
-// files concatenated as ONE awk stream (a missing trailing newline merges
-// the last record of one file with the first of the next), glob order is
-// the shell's sorted order.
+// the all-time _all sums. Differences from statsSum: no 3-field check
+// (any line whose first field is _all counts fields 2/3), all matched
+// files concatenated as ONE stream (a missing trailing newline merges
+// the last record of one file with the first of the next), files in
+// sorted order.
 export const statsAllTime = (ctx: ServerContext): StatTotals => {
   const out: StatTotals = { blocked: 0, queries: 0 };
   let names: string[];
   try {
     names = readdirSync(ctx.statsDir);
   } catch {
-    return out; // cat on a missing dir: error suppressed, awk prints 0 0
+    return out; // missing dir → zeros
   }
   let text = '';
   for (const name of names.filter(isStatsGlobName).sort(cmpStr)) {
@@ -141,7 +138,7 @@ export const trimStats = (ctx: ServerContext, nowMs: number): void => {
   try {
     names = readdirSync(ctx.statsDir);
   } catch {
-    return; // empty glob → the [ -e "$f" ] guard skips everything
+    return; // unreadable dir → nothing to trim
   }
   for (const name of names.filter(isStatsGlobName).sort(cmpStr)) {
     if (cmpStr(name.slice(0, 10), keepRows) >= 0) {
@@ -150,20 +147,19 @@ export const trimStats = (ctx: ServerContext, nowMs: number): void => {
     const path = `${ctx.statsDir}/${name}`;
     const text = readIfExists(path);
     if (text === null) {
-      continue; // grep exit 2 on unreadable/dir → the if guard skips it
+      continue; // unreadable entry → skipped
     }
     const lines = text.split('\n');
     if (lines.at(-1) === '') {
       lines.pop();
     }
-    // grep -qv '^_all ' — any record not starting "_all " rewrites the file
+    // any record not starting "_all " rewrites the file
     if (!lines.some((l) => !l.startsWith('_all '))) {
       continue;
     }
     const kept = lines.filter((l) => l.startsWith('_all '));
-    // grep '^_all ' > tmp; cat tmp > f — kept lines each with a newline,
-    // empty result leaves an empty file (grep's || true). Atomic: a
-    // crash mid-write never leaves a truncated day file.
+    // kept lines each with a newline, empty result leaves an empty
+    // file. Atomic: a crash mid-write never leaves a truncated day file.
     atomicWrite(path, kept.length === 0 ? '' : `${kept.join('\n')}\n`, 0o644);
   }
   // /var/lib/nxd-threats/<date>.log: the queried names expire with the
@@ -188,11 +184,11 @@ export const trimStats = (ctx: ServerContext, nowMs: number): void => {
   }
 };
 
-// stats_drop <user> [profile]: remove the user's rows
+// remove the user's rows
 // from PAST days' files (today's is left for dnsdist to update itself).
-// The glob is "$STATS_DIR"/*.stats — ends .stats, never a leading dot,
-// shell-sorted; [ -e ] + today guards, grep -qE decides, grep -vE > tmp;
-// cat tmp > f rewrites (kept lines newline-terminated, empty → empty file).
+// Only *.stats names without a leading dot, sorted; a file with no
+// matching row is untouched; the rewrite keeps rows newline-terminated
+// (empty → empty file).
 export const statsDrop = (
   ctx: ServerContext,
   user: string,
@@ -203,7 +199,7 @@ export const statsDrop = (
   try {
     names = readdirSync(ctx.statsDir);
   } catch {
-    return; // empty glob → the [ -e "$f" ] guard never fires
+    return; // unreadable dir → nothing to do
   }
   const todayName = `${localYmd(nowMs)}.stats`;
   const re = new RegExp(`^${user}/${profileRe} `);
@@ -212,19 +208,19 @@ export const statsDrop = (
     .sort(cmpStr);
   for (const name of files) {
     if (name === todayName) {
-      continue; // [ "$f" != "$STATS_TODAY" ]
+      continue; // today's file is never rewritten
     }
     const path = `${ctx.statsDir}/${name}`;
     const text = readIfExists(path);
     if (text === null) {
-      continue; // grep exit 2 (missing/unreadable/dir) → -q fails → skip
+      continue; // missing/unreadable → skipped
     }
     const lines = text.split('\n');
     if (lines.at(-1) === '') {
       lines.pop(); // a trailing newline is not an empty record
     }
     if (!lines.some((l) => re.test(l))) {
-      continue; // grep -qE: no matching row → file untouched
+      continue; // no matching row → file untouched
     }
     const kept = lines.filter((l) => !re.test(l));
     atomicWrite(path, kept.length === 0 ? '' : `${kept.join('\n')}\n`, 0o644);

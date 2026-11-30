@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // show-user.ts — prints one user's account, limits and profiles from
-// core/users/users.ts getUser (the Pi-hole group column is gone since
-// C2-1).
+// core/users/users.ts getUser.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 

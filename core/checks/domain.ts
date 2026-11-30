@@ -17,7 +17,7 @@ import { listSafesearchRows, readStore } from '../store/db.ts';
 import { resolveStoreUser, storeProfileRow } from '../users/users.ts';
 
 // first 2 joined ", ", " (+N-2)" past that, "-" when
-// empty. awk NF skips blank/whitespace-only records.
+// empty. Blank/whitespace-only items are skipped.
 const pick = (items: string[]): string => {
   const kept = items.filter((i) => i.trim() !== '');
   if (kept.length === 0) {
@@ -48,7 +48,7 @@ export const getWhy = async (
 ): Promise<WhyData> => {
   // resolveUser only; unknown names fall through to the row
   // lookup's 'profile not found' (no existence check). The store's
-  // users table feeds the resolution since b3-2.
+  // users table feeds the resolution.
   const usr = resolveStoreUser(ctx, spec.user);
   const prof = spec.profile;
   if (!validName(prof)) {
@@ -59,14 +59,13 @@ export const getWhy = async (
   if (!validDomain(dom)) {
     throw new NxdError('invalid', `invalid domain: ${dom}`);
   }
-  // the users.lua row for this user+profile pair, now
-  // the store's profiles row (roadmap 2 b3-2)
+  // the store's profiles row for this user+profile pair
   const row = storeProfileRow(ctx, usr, prof);
   if (row === null) {
     throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
   }
 
-  // A5 — the bundle's view: the profile's users.cdb record (own rules
+  // the bundle's view: the profile's users.cdb record (own rules
   // already merged per profile) and the blocklist.cdb decision dnsdist
   // will compute. A profile row with no record is drift — loud, never
   // degraded to a guess.
@@ -83,10 +82,9 @@ export const getWhy = async (
   const ownDeny = pick(decision.ownDeny.map(shown));
 
   // the live DoT answer with the profile's sni (counts as one
-  // query in the profile's stats) — in-process since 4e S3 so the sni
-  // never sits in a child's argv; dig's `+time=3 +tries=1` ≈ one 3 s
-  // window. tail -n1 took dig's last answer line; the last A record is
-  // the same pick (a CNAME tail now reads as the resolved IP or '').
+  // query in the profile's stats) — in-process so the sni
+  // never sits in a child's argv; one 3 s window. The last A record is
+  // the pick (a CNAME tail reads as the resolved IP or '').
   const sni = row.sni;
   let live: string;
   try {
@@ -102,8 +100,8 @@ export const getWhy = async (
 
   // SafeSearch answers come from dnsdist for the kids
   // profile; LIVE must equal one stored SafeSearch address (the
-  // safesearch table — stricter than the old file-text token scan:
-  // real addresses only, not every address-shaped word)
+  // safesearch table — real addresses only, not every
+  // address-shaped word)
   let safeSearch = false;
   if (prof === 'kids' && live !== '') {
     const addrs = new Set(

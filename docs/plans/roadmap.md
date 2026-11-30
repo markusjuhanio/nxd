@@ -295,6 +295,8 @@ Decisions to take when the phase is reached (recommendation in short):
 
 Approved 2026-11-30 — definition, evidence base and target style: `.agents/plans/readability-series.md` (scratch; style target extracted from the owner's own `~/lemmikkihaku-ts/api` code). Runs BEFORE the scan-cloak-probe implementation (item 6 continuation) — that approved plan may go stale during the series and is re-planned when picked up. Tasks R1–R7, each its own Planned task, safe-first order: R1 style rules in `docs/ki/conventions.md` + bash-comment/migration-reference cleanup; R2 shared output/confirm helpers; R3 ServerContext test-hook grouping; R4 commands readability (`check-all` ternaries, `scan-*` dispatch); R5 per-quirk behavior review (default: keep behavior, fix docs); R6 giant-file splits (only if still needed); R7 small-file merges (low value, may be dropped).
 
+- **R1 comments cleanup** — **done** 2026-11-30, commit `clean readability comments across core and commands` — readability style rule added to `docs/ki/conventions.md`; bash/migration-history comments removed or rewritten across the 115-file `core/`/`commands/` inventory with zero behavior change.
+
 ## Parked — no slot in the order
 
 - **Legal gates before opening to anyone outside the family** (`docs/plans/legal-checklist.md`): NIS2 duties — ask Kyberturvallisuuskeskus whether a small private free resolver is in scope, operator register, risk model (§1); terms of use before opening or charging (§5); ISP contract check (§3); business setup — toiminimi, payments, account privacy text, Pro "coming soon" page, DPA at the first business customer (§4, §6).

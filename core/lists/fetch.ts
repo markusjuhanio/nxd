@@ -1,7 +1,7 @@
-// core/lists/fetch.ts — the blocklist fetcher (roadmap 2b
-// stage A task A3): the run starts by syncing the lists table from
-// the source catalog (LIST_SOURCES; C2-1 — the lists-import apply
-// step is gone), then every lists row is downloaded to
+// core/lists/fetch.ts — the blocklist fetcher: the run
+// starts by syncing the lists table from
+// the source catalog (LIST_SOURCES), then every lists row is
+// downloaded to
 // ctx.listsDir/listFileName(url) — file:// urls read the deployed
 // file under ctx.listsSrcDir only (a regular file, not a link),
 // anything else goes through fetch (120 s timeout, redirects followed
@@ -15,7 +15,7 @@
 // success stamps last_ok/name_count and clears last_error. The
 // status updates land in one writeStore transaction; orphan *.txt
 // files whose url is gone from the table are removed. The run ends
-// with a blocklist.cdb rebuild (roadmap 2b A4): the fetch just changed
+// with a blocklist.cdb rebuild: the fetch just changed
 // the input files, so the bundle refresh is part of the same command —
 // a failed rebuild exits non-zero but the fetched data stays
 // committed.
@@ -43,7 +43,7 @@ import { LIST_SOURCES, listFileName } from './sources.ts';
 // it (same pattern as update-check's UpdateFetch). `url` (undici's
 // final URL after redirects), `body` (the byte stream) and `headers`
 // (read to walk redirect hops) are optional — a fake without them
-// keeps the old text() path.
+// uses the text() fallback.
 export interface ListFetchResponse {
   body?: null | ReadableStream<Uint8Array>;
   headers?: { get(name: string): string | null };
@@ -67,7 +67,7 @@ export interface ListUpdateRow {
 }
 
 export interface ListUpdateResult {
-  // the A4 blocklist refresh — null only when the lists table is empty
+  // the blocklist refresh — null only when the lists table is empty
   // (nothing fetched, nothing rebuilt)
   bundle: (BlocklistStats & BundleResult) | null;
   rows: ListUpdateRow[];
@@ -77,7 +77,7 @@ export interface ListUpdateResult {
 // name: an adblock `||name^` entry (a `||` line without `^` is
 // dropped like parseListLine does; @@ exceptions excluded), a hosts
 // `ip name` pair, or a bare `name`. Comment/header lines (!, #, ;,
-// [) never count. The strict normalize/merge is A4's job.
+// [) never count. The strict normalize/merge is the generator's job.
 export const countListNames = (text: string): number => {
   let n = 0;
   for (const raw of text.split('\n')) {
@@ -114,14 +114,14 @@ export const countListNames = (text: string): number => {
 
 const FETCH_TIMEOUT_MS = 120_000;
 
-// one list's download cap — still buffered in memory (plan Limits),
+// one list's download cap — still buffered in memory,
 // but an unbounded response can no longer fill it
 const MAX_LIST_BYTES = 128 * 1024 * 1024;
 
 // The response body, byte-counted against maxBytes: a real fetch
 // streams — count as chunks arrive and cancel past the cap instead of
-// buffering an unbounded body; a fake without `body` keeps the old
-// text() path, counted after download.
+// buffering an unbounded body; a fake without `body` uses the
+// text() fallback, counted after download.
 const readListBody = async (
   res: {
     body?: null | ReadableStream<Uint8Array>;
@@ -213,7 +213,7 @@ const readLocalList = (ctx: ServerContext, url: string): string | null => {
 export const listsUpdate = async (
   ctx: ServerContext,
 ): Promise<ListUpdateResult> => {
-  // C2-1 — the lists table mirrors the catalog: sync first (audited,
+  // the lists table mirrors the catalog: sync first (audited,
   // only when the url→category map differs) so a new LIST_SOURCES
   // entry is fetched in this same run
   const sources = ctx.listSources ?? LIST_SOURCES;
@@ -322,7 +322,7 @@ export const listsUpdate = async (
       }
     }
   }
-  // A4: the fetched files are blocklist.cdb's input — rebuild it on
+  // the fetched files are blocklist.cdb's input — rebuild it on
   // every non-empty run; identical input comes back `unchanged`
   const db = openStore(ctx.dataDb);
   try {

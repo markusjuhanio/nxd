@@ -10,8 +10,8 @@ import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { isFile } from '../../core/runtime/fsx.ts';
 
 export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
-  // [ -f "$A" ] || "no accounts"; the store file is
-  // the gate since b2-2 (an existing but empty store prints the header)
+  // the store file is the gate (an existing but empty store prints
+  // the header)
   if (!isFile(ctx.dataDb)) {
     io.out.write('no accounts\n');
     return 0;

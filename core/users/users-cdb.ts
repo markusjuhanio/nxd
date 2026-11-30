@@ -1,20 +1,18 @@
-// core/users/users-cdb.ts — build users.cdb entries from the store
-// (roadmap 2b A4): one v1 user record per profile, keyed by the SNI
-// name — the credential for both DoH and DoT since roadmap 4f — and
-// the `u/<user>/<profile>` alias dnsdist.conf's BINDS table uses for
-// plain-DNS subnet binds (stage C1) so any endpoint resolves to it.
-// The record carries what dnsdist's stage-C lookups need — the
-// profile's blocklist category set (PROFILE_CATEGORY_SETS, the code
-// copy of the Pi-hole feed matrix), per-user/account qps limits, the
-// debug expiry, the stats/threat-log flags and own-domain rules.
-// Own-domain rules merge like the Pi-hole group linking:
-// user/account rows hit every profile of that user/account except
-// that their ALLOWS only reach the default and ads profiles
-// (kids/threat never inherit a parent's allow); profile rows hit
-// their own profile. Allow beats deny on the same name+kind, like
-// Pi-hole's whitelist group winning over the deny group. The
-// optional globalAllow list (nxd-whitelist, core/lists/whitelist.ts)
-// seeds every record's merge — it reaches kids and threat too.
+// core/users/users-cdb.ts — build users.cdb entries from the store:
+// one v1 user record per profile, keyed by the SNI name — the
+// credential for both DoH and DoT — and the `u/<user>/<profile>`
+// alias dnsdist.conf's BINDS table uses for plain-DNS subnet binds,
+// so any endpoint resolves to it. The record carries what dnsdist's
+// lookups need — the profile's blocklist category set
+// (PROFILE_CATEGORY_SETS), per-user/account qps limits, the debug
+// expiry, the stats/threat-log flags and own-domain rules.
+// Own-domain rules merge: user/account rows hit every profile of
+// that user/account except that their ALLOWS only reach the default
+// and ads profiles (kids/threat never inherit a parent's allow);
+// profile rows hit their own profile. Allow beats deny on the same
+// name+kind. The optional globalAllow list (nxd-whitelist,
+// core/lists/whitelist.ts) seeds every record's merge — it reaches
+// kids and threat too.
 import type { DatabaseSync } from 'node:sqlite';
 
 import type { OwnRule, UserRecord } from '../cdb/records.ts';
@@ -30,8 +28,7 @@ import {
   listProfileRows,
 } from '../store/db.ts';
 
-// allow-bearing levels only reach these profiles (Pi-hole ua_/aa_
-// groups link only to the default+ads clients)
+// allow-bearing levels only reach these profiles
 const INHERIT_ALLOW_PROFILES = new Set(['ads', 'default']);
 
 const ruleApplies = (p: ProfileRow, r: OwnDomainRow): boolean => {
@@ -49,8 +46,7 @@ const ruleApplies = (p: ProfileRow, r: OwnDomainRow): boolean => {
     case 'profile':
       return r.target === `${p.user}/${p.profile}`;
     default:
-      // a level the code no longer knows (a stale row, e.g. the
-      // removed 'service' level) never applies
+      // a level the code does not know (a stale row) never applies
       return false;
   }
   // account/user level: denies hit every profile of the target, allows
@@ -99,7 +95,7 @@ export const usersCdbEntries = (
   const limits = new Map(listLimitRows(db).map((r) => [r.key, r.value]));
   const debug = new Map<string, number>();
   for (const r of listDebugRows(db)) {
-    // rows come in seq order — last-in-seq-wins like the Lua table
+    // rows come in seq order — last-in-seq wins
     debug.set(r.user, Number(r.epoch) || 0);
   }
   const own = listOwnDomainRows(db);

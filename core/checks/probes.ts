@@ -1,15 +1,13 @@
-// core/checks/probes.ts — port of check-extra:
-// the network probes and small file probes the
-// health report runs, shared by check-all.ts (all of them) and
-// check-details.ts (the caddy log window). The `curl --resolve` DoH probe
-// becomes node:http2 (dnsdist's DoH is h2-only since 2.1) and the
-// `openssl s_client | od` DoT wire probe
-// node:tls — the wrappers have no "hold stdin open, read later" form;
-// both are injectable for tests. Everything else stays spawn/file reads.
-// The helpers used outside checks live elsewhere: the cert readers in
-// core/dnsdist/certs.ts, the DoH transport in core/dnsdist/doh.ts, the
-// caddy log window in core/system/caddy.ts, the updates-status reader in
-// core/system/updates.ts, mtimeSec in core/runtime/fsx.ts.
+// core/checks/probes.ts — the network probes and small
+// file probes the health report runs, shared by check-all.ts (all of
+// them) and check-details.ts (the caddy log window). The DoH probe runs
+// over node:http2 (dnsdist's DoH is h2-only) and the DoT wire probe
+// over node:tls; both are injectable for tests. Everything else stays
+// spawn/file reads. The helpers used outside checks live elsewhere:
+// the cert readers in core/dnsdist/certs.ts, the DoH transport in
+// core/dnsdist/doh.ts, the caddy log window in core/system/caddy.ts,
+// the updates-status reader in core/system/updates.ts, mtimeSec in
+// core/runtime/fsx.ts.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';
@@ -27,13 +25,13 @@ import { caddyEntry, caddyLogSince } from '../system/caddy.ts';
 // DoH probe
 
 // the fixed 'example.com A' wire query, base64url'd
-// like the bash variable (it is appended to ?dns= verbatim).
+// (it is appended to ?dns= verbatim).
 const DOH_QUERY = 'AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE';
 
 // Minimal https surface — tests inject a fake; the real one wraps
-// node:http2 like curl --http2 --resolve <sni>:443:127.0.0.1 (TCP to
-// loopback :443 — Caddy's DoH route, the path clients actually use —
-// SNI and :authority for the profile's DoT name, the credential).
+// node:http2: TCP to loopback :443 — Caddy's DoH route, the path
+// clients actually use — SNI and :authority for the profile's DoT
+// name, the credential.
 export interface DohRequest {
   (opts: {
     path: string;
@@ -46,7 +44,7 @@ const nodeDohRequest: DohRequest = async (opts) => {
   return { statusCode: await dohHttpStatus(opts) };
 };
 
-// curl -m 5 -w %{http_code}; any failure is '000'.
+// the HTTP status code as a string; any failure is '000'.
 export const dohProbe = async (opts: {
   get?: DohRequest;
   sni: string; // the profile's DoT name — the DoH credential
@@ -66,19 +64,18 @@ export const dohProbe = async (opts: {
 
 // DoT wire probe
 
-// the 29-byte query printf wrote verbatim; now the
-// same id 0x1234 / example.com A shape but with an EDNS OPT like a real
-// client (AR=1): the DNS4EU fallback drops EDNS-less TCP queries, so a
-// bare query would false-fail while unbound is down (roadmap 4c —
-// TCP length 0x0028 / message 40 bytes).
+// the wire query: id 0x1234 / example.com A with an
+// EDNS OPT like a real client (AR=1) — the DNS4EU fallback drops
+// EDNS-less TCP queries, so a bare query would false-fail while
+// unbound is down.
 const DOT_QUERY = Buffer.from(
   '0028123401000001000000000001076578616d706c6503636f6d0000010001' +
     '00002904d0000000000000',
   'hex',
 );
 
-// Returns the first reply bytes (openssl's stdout, od reads 6 of them)
-// or null when nothing arrives inside the bash's 2 s window.
+// Returns the first reply bytes (only the first 6 are read)
+// or null when nothing arrives inside the 2 s window.
 export type DotWire = (servername: string) => Promise<Buffer | null>;
 
 const nodeDotWire: DotWire = (servername) => {
@@ -87,7 +84,7 @@ const nodeDotWire: DotWire = (servername) => {
     const sock = tlsConnect({
       host: '127.0.0.1',
       port: 853,
-      rejectUnauthorized: false, // openssl s_client does not abort on verify
+      rejectUnauthorized: false, // the probe does not verify the server cert
       servername,
     });
     const finish = (reply: Buffer | null) => {
@@ -101,7 +98,7 @@ const nodeDotWire: DotWire = (servername) => {
     };
     const timer = setTimeout(() => {
       finish(null);
-    }, 2000); // (printf …; sleep 2) keeps the socket 2 s
+    }, 2000); // the socket stays open for a 2 s reply window
     sock.once('secureConnect', () => {
       sock.write(DOT_QUERY);
     });
@@ -142,8 +139,8 @@ export interface DnsProbes {
   dnssec: string; // 'OK' | 'FAIL'
 }
 
-// bash $(...) parity: stdout is used whatever the exit code; a spawn
-// failure reads as empty output (stderr passes through like the scripts).
+// stdout is used whatever the exit code; a spawn
+// failure reads as empty output (stderr passes through).
 export const digOut = async (
   ctx: ServerContext,
   args: string[],
@@ -160,8 +157,7 @@ export const digOut = async (
 };
 
 export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
-  // dig +short | head -n1 (the literal first line
-  // empty first line included)
+  // the literal first line, empty first line included
   const dnsok =
     (
       await digOut(ctx, [
@@ -184,8 +180,8 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
     ).split('\n')[0] ?? '';
   const adblock =
     ads === '' || ads === '0.0.0.0' || ads === '::' ? 'blocked' : 'NOT blocked';
-  // status: word of the broken name, ' ad' flag on
-  // the signed one (grep -oP first match / grep -c count)
+  // the first status: word of the broken name; count of
+  // ' ad'-flagged lines on the signed one
   const badsigOut = await digOut(ctx, [
     '+time=3',
     '+tries=1',
@@ -249,9 +245,8 @@ export const wgPeers = async (
 // profile signing age
 
 // Oldest /srv/profile/*/nxd_doh.mobileconfig mtime in days, or null when
-// the glob is empty — bash then leaves PROFAGE unset: stat/arithmetic
-// errors on stderr (not reproduced, plan Limits), no profile-old warn,
-// and the row prints `oldest signed d ago`.
+// the glob is empty — null means no profile-old warn, and the row
+// prints `oldest signed d ago` with an empty age.
 export const profileAgeDays = (
   ctx: ServerContext,
   nowSec: number,
@@ -264,30 +259,30 @@ export const profileAgeDays = (
   }
   let oldest = Number.POSITIVE_INFINITY;
   for (const name of names.sort(cmpStr)) {
-    // stat prints an error for a missing target but still outputs the rest
+    // a missing target is skipped — the rest still count
     const mt = mtimeSec(join(ctx.profileRoot, name, MOBILECONFIG_FILE));
     if (mt > 0) {
       oldest = Math.min(oldest, mt);
     }
   }
   if (oldest === Number.POSITIVE_INFINITY) {
-    return null; // empty glob / all stat failures → PROFAGE unset
+    return null; // empty glob / all stat failures
   }
   return Math.trunc((nowSec - oldest) / 86400);
 };
 
 // DoT open sockets
 
-// ss -tnH state established '( sport = :853 )' | awk '$4 !~ /^127\.0\.0\.1:/' | wc -l
-// $4 is the local address column.
+// count of the established sport-853 sockets whose local address
+// is not loopback. $4 is the local address column.
 export const dotOpen = async (ctx: ServerContext): Promise<number | null> => {
   try {
     const r = await run(
       [bin.ss, '-tnH', 'state', 'established', '( sport = :853 )'],
       { allowFail: true, runner: ctx.runner },
     );
-    // awk records: drop only the phantom element after a trailing newline;
-    // a genuinely empty line still counts ($4='' !~ /^127/ is true).
+    // drop only the phantom element after a trailing newline;
+    // a genuinely empty line still counts.
     const lines = r.stdout.split('\n');
     if (lines.at(-1) === '') {
       lines.pop();
@@ -310,17 +305,15 @@ export const caddyEntries = (
   return caddyLogSince(ctx, sinceSec).map((l) => caddyEntry(l));
 };
 
-// ---------- listening ports ----------
+// listening ports
 
-// The allowlist = the ports that really listen on mini (owner `ss
-// -tulnH` 2026-11-23, roadmap 4d server checks; tcp/8080 added with the
-// api service — verified on mini 2026-11-29).
+// The allowlist names the sockets expected to listen on the server.
 const EXPECTED =
   ' tcp/22 tcp/53 tcp/80 tcp/443 tcp/853 tcp/5335 tcp/8053 tcp/8080 tcp/8853 udp/53 udp/443 udp/5335 udp/51820 ';
 
-// ss -tulnH | awk '{n=split($5,a,":"); p=a[n]; if (p+0<32768) print $1"/"p}'
-// | sort -u | filter EXPECTED → the UNEXPECTED value verbatim ("k " per
-// hit, trailing space included) — check-all prints "NEW $UNEXPECTED".
+// the listening sockets below port 32768 outside EXPECTED, sorted
+// unique — the UNEXPECTED value verbatim ("k " per hit, trailing
+// space included); check-all prints "NEW $UNEXPECTED".
 // null when `ss` itself failed (spawn error, timeout) — "no data" is
 // not "no unexpected ports"
 export const listeningPorts = async (
@@ -341,7 +334,8 @@ export const listeningPorts = async (
     }
     const f = line.trim().split(/\s+/);
     const local = f[4] ?? '';
-    // awk: p = last :-field, kept raw for output; the check is p+0<32768
+    // the port is the last :-field, kept raw for output;
+    // only the compare coerces to a number
     const p = local.split(':').at(-1) ?? '';
     if (awkNum(p) >= 32768) {
       continue;

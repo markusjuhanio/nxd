@@ -3,7 +3,7 @@
 // Only the canonical host is kept. The command uses free prechecks, the
 // exact-host cache and the root-only queue; scan results write review
 // evidence, and a candidate verdict publishes an expiring scan_entries
-// block automatically (roadmap 6d-2).
+// block automatically.
 import { join } from 'node:path';
 
 import type { Io } from '../../core/runtime/cli.ts';

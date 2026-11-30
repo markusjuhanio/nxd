@@ -1,10 +1,7 @@
 #!/usr/bin/env node
 // update-all-profiles.ts — re-sign every profile row's iOS DoH profile
-// in the store (core/profiles/mobileconfig.ts updateProfile).
-// Bash ran each row in a child without set -e: a failure shows in output
-// and the loop continues; the split additionally fixes the exit code —
-// bash took the LAST profile's status, now any failure exits 1
-// (decision 2026-11-17 hidden error #6).
+// in the store (core/profiles/mobileconfig.ts updateProfile). A
+// failure shows in output and the loop continues; any failure exits 1.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
@@ -24,15 +21,15 @@ export const main = async (
   _args: string[],
   io: Io,
 ): Promise<number> => {
-  // one store read (seq/file order since b3-1); the pairs are the rows'
-  // (user, profile) — the old userProfilePairs grep's output shape
+  // one store read (seq/file order); the pairs are the rows'
+  // (user, profile)
   const rows = storeProfiles(ctx);
   const pairs = profilePairsOf(rows);
   let failed = 0;
   for (const [usrArg, prof] of pairs) {
     try {
-      // the old loop ran the update-profile command per row, so its
-      // arg checks apply to store rows exactly like before
+      // each row's user and profile go through the same checks
+      // update-profile applies
       const r = resolveUser(rows, usrArg);
       if (!r.ok) {
         throw new Error(r.message);
@@ -45,7 +42,7 @@ export const main = async (
         io.out.write(`${line}\n`);
       }
     } catch (err) {
-      // a per-row failure printed its own error and the loop continued
+      // a per-row failure prints its own error and the loop continues
       io.err.write(`${errText(err)}\n`);
       failed++;
     }

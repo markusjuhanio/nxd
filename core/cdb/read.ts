@@ -1,8 +1,8 @@
-// core/cdb/read.ts — read and verify cdb images (roadmap 2b A4):
-// openCdb validates the header's 256 table pointers, cdbLookup probes
-// one key like tinycdb does, cdbRecords walks the record area. Used to
-// verify a bundle version before it goes live and by the tests; the
-// dnsdist reader stays tinycdb — this side never needs to be fast.
+// Read and verify cdb images: openCdb validates the header's 256 table
+// pointers, cdbLookup probes one key like tinycdb does, cdbRecords walks
+// the record area. Used to verify a bundle version before it goes live
+// and by the tests; the dnsdist reader stays tinycdb — this side never
+// needs to be fast.
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
 
 import { NxdError } from '../runtime/errors.ts';

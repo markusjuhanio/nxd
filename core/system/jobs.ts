@@ -1,4 +1,4 @@
-// core/system/jobs.ts — the shared job-status record (roadmap 4d D1):
+// core/system/jobs.ts — the shared job-status record:
 // each cron-job command wraps its body in runJob, which records the run
 // in /var/lib/admin-audit/jobs/<name> (the backup.status KEY= shape:
 // OK=<epoch> / ERR=<epoch> / MSG=<first failure line>). A success write

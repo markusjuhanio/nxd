@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// collect-evidence.mts — port of collect-evidence: evidence collection
-// after a suspected break-in, without changing anything being examined.
+// collect-evidence.mts — evidence collection after a suspected
+// break-in, without changing anything being examined.
 // Run a copy from the Mac, not the server's own copy (an intruder may have
 // changed it):
 //   scp collect-evidence.mts mini:/tmp/  &&  ssh -t mini sudo node /tmp/collect-evidence.mts
 // Writes /dev/shm/evidence-<host>-<time>.tgz (RAM, owned by the sudo user,
 // 600) and a .sha256 next to it. The package holds secrets (/etc,
 // /opt/nxd/dns/data): keep it encrypted, never share.
-// Standalone by design (ts-core Q18): only node: builtins — the run
+// Standalone by design: only node: builtins — the run
 // copy lives in /tmp and the server's repo copy cannot be trusted, so
 // nothing from core/ may be imported.
 import type { ChildProcess } from 'node:child_process';
@@ -29,13 +29,12 @@ import {
 } from 'node:fs';
 import { hostname } from 'node:os';
 
-// tool paths pinned absolute (scan F3): the run premise is a possibly-
+// tool paths pinned absolute: the run premise is a possibly-
 // compromised server, so PATH resolution is untrusted — a planted binary
-// would run as root or forge the evidence. Values owner-verified on mini
-// 2026-11-25 (`command -v`/`ls`); they copy the same Debian merged-/usr
-// locations core/runtime/bin.ts holds (Repo checklist coupling — this
-// file cannot import it, standalone). lastb is absent on mini; a missing
-// binary resolves to an empty capture like a PATH miss did.
+// would run as root or forge the evidence. They mirror the Debian
+// merged-/usr locations core/runtime/bin.ts holds — this file cannot
+// import it, standalone. lastb is absent on mini; a missing binary
+// resolves to an empty capture.
 const BIN = {
   cat: '/usr/bin/cat',
   chmod: '/usr/bin/chmod',
@@ -76,7 +75,7 @@ if (process.getuid?.() !== 0) {
 }
 process.umask(0o077);
 
-// log lines go to stderr like bash `echo "$*" >&2`
+// log lines go to stderr
 const log = (msg: string): void => {
   console.error(msg);
 };
@@ -124,14 +123,13 @@ const waitClose = (child: ChildProcess): Promise<void> =>
     });
   });
 
-// `date` keeps the exact GNU formats the bash version printed ($() parity:
-// trailing newlines stripped by trim)
+// trailing newlines stripped by trim
 const dateOut = async (format: string): Promise<string> =>
   (await capture([BIN.date, format])).stdout.trim();
 
 // `# <argv>` + `# <date -Is>` headers, then the
-// command's stdout+stderr into state/<file>; one shared fd is bash
-// `> file 2>&1` (interleaved, streamed — no output cap)
+// command's stdout+stderr into state/<file>; one shared fd
+// (interleaved, streamed — no output cap)
 const run = async (
   stateDir: string,
   file: string,
@@ -164,7 +162,7 @@ const run = async (
 };
 
 // same two `#` header lines for the built-in collectors; collect() runs
-// after the timestamp like the bash command substitution did
+// after the timestamp is written
 const writeState = async (
   stateDir: string,
   file: string,
@@ -182,7 +180,7 @@ const writeState = async (
 };
 
 // /proc/[0-9]*/exe readlinks; "(deleted)" marks a
-// removed-but-running program. Glob sort = lexical, same as bash.
+// removed-but-running program. Sorted lexically.
 const procExe = (): string => {
   let out = '';
   const pids = readdirSync('/proc')
@@ -193,7 +191,7 @@ const procExe = (): string => {
     try {
       link = readlinkSync(`/proc/${pid}/exe`);
     } catch {
-      // kernel thread or exited process — bash printed an empty field
+      // kernel thread or exited process — the field stays empty
     }
     out += `${pid} ${link}\n`;
   }
@@ -201,7 +199,7 @@ const procExe = (): string => {
 };
 
 // `crontab -l -u` per /etc/passwd user, printed
-// only on exit 0; $( ) strips trailing newlines before printf's \n
+// only on exit 0; trailing newlines stripped
 const crontabs = async (): Promise<string> => {
   let users: string[] = [];
   try {
@@ -210,7 +208,7 @@ const crontabs = async (): Promise<string> => {
       .map((line) => line.split(':')[0])
       .filter((u) => u !== '');
   } catch {
-    // unreadable passwd — bash's cut produced an empty list the same way
+    // unreadable passwd — empty list
   }
   let out = '';
   for (const u of users) {
@@ -222,8 +220,8 @@ const crontabs = async (): Promise<string> => {
   return out;
 };
 
-// /home/* glob entries: sorted, dot entries skipped (bash glob never
-// matches them), missing /home = empty list
+// /home/* entries: sorted, dot entries skipped,
+// missing /home = empty list
 const homeEntries = (): string[] => {
   if (!existsSync('/home')) {
     return [];
@@ -257,8 +255,8 @@ const authorizedKeys = async (): Promise<string> => {
   return out;
 };
 
-// `tar cf - … | tar xf - -C files` per entry
-// stderr ignored on both sides and exit codes ignored (bash had no set -e)
+// `tar cf - … | tar xf - -C files` per entry;
+// stderr ignored on both sides and exit codes ignored
 const pipeTar = async (args: string[], filesDir: string): Promise<void> => {
   const pack = spawn(BIN.tar, ['cf', '-', ...args], {
     stdio: ['ignore', 'pipe', 'ignore'],
@@ -275,11 +273,11 @@ const pipeTar = async (args: string[], filesDir: string): Promise<void> => {
   });
   unpack.on('close', () => {
     // tar xf gone (early exit included) — close tar cf's stdout so it dies
-    // like bash's SIGPIPE instead of blocking on a readerless pipe
+    // of SIGPIPE instead of blocking on a readerless pipe
     pack.stdout.destroy();
   });
-  // an early tar xf exit gives EPIPE on the pipe — bash let tar cf die of
-  // SIGPIPE and continued to the next dir; swallow it the same way
+  // an early tar xf exit gives EPIPE on the pipe — tar cf dies of
+  // SIGPIPE and the run continues to the next dir; swallow it
   const ignoreStreamError = (): void => {
     // stream 'error' events carry no information we act on
   };
@@ -299,8 +297,8 @@ const main = async (): Promise<void> => {
   const cleanup = (): void => {
     rmSync(w, { force: true, recursive: true });
   };
-  // trap 'rm -rf "$W"' EXIT incl. signals — signals.ts parity
-  // inlined: cleanup once, exit 128+signo
+  // cleanup on every exit incl. signals:
+  // cleanup once, exit 128+signo
   process.on('SIGHUP', () => {
     cleanup();
     process.exit(129);
@@ -512,7 +510,7 @@ const main = async (): Promise<void> => {
     }
     // SUDO_USER is environment input: a `-`-leading or otherwise odd
     // value would parse as a flag — shape-check it and `--`-guard the
-    // operands anyway (scan F3)
+    // operands anyway
     const sudoUser = process.env.SUDO_USER ?? '';
     const user = /^[a-z_][a-z0-9_-]*$/.test(sudoUser) ? sudoUser : 'root';
     await waitClose(

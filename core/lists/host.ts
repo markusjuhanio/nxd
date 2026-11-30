@@ -1,8 +1,6 @@
-// core/lists/host.ts — canonical host reduction shared by the block
-// entries add path and the scam-scan intake (moved out of
-// core/scamwatch/intake.ts when entries went generic, roadmap 6d-1
-// follow-up). A URL contributes only its hostname; bare input must
-// already be a plain host.
+// core/lists/host.ts — canonical host reduction shared by the scan
+// entries add path and the scam-scan intake. A URL contributes only
+// its hostname; bare input must already be a plain host.
 import { isIP } from 'node:net';
 
 import { validDomain } from '../pure/validate.ts';

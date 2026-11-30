@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
-// deny-domain.ts — own deny rules in the store (the gravity.db write
-// is gone since C2-1; ports deny-domain; set -e). Applies to every
+// deny-domain.ts — own deny rules in the store. Applies to every
 // profile of the level, kids/threat included — no confirm. Arg
 // parsing and output live here; the store write is
-// core/users/own-domains.ts addOwnDomain (core/commands split step 3).
+// core/users/own-domains.ts addOwnDomain.
 import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
@@ -24,8 +23,8 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // deny-domain + own_args arg order: usage on the missing target
-  // args first, then target resolution, then the domain count/parse
+  // arg order: usage on the missing target args first, then target
+  // resolution, then the domain count/parse
   if (args.length === 0) {
     throw new NxdError('usage', USAGE);
   }
@@ -48,9 +47,9 @@ export const main = async (
   }
   const domainArg = rest[0];
   const dom = requireOwnDomain(domainArg);
-  // the own_add store write inside
-  // addOwnDomain; a store failure keeps the child's exit code via
-  // runMain. A duplicate row reads 'already present', not 'denied'.
+  // the store write is inside addOwnDomain; a store failure
+  // propagates through runMain — a failed child keeps its own exit
+  // code. A duplicate row reads 'already present', not 'denied'.
   const added = await addOwnDomain(ctx, t, 'deny', dom);
   // LABEL is "usr (all profiles)" at user level
   io.out.write(

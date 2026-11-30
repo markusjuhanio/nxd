@@ -1,10 +1,8 @@
 // core/dnsdist/debug.ts — the debug_expiries write path (debug-user)
-// and the expiry read behind debug-log (ports debug-user /
-// debug-log). setDebug commits one writeStore transaction — the
-// target user's rows and every expired row deleted, the new expiry
-// inserted — and republishes the bundle; C2-2 deleted debug.lua and
-// renderDebugLua. getDebugState reads the store's debug_expiries
-// (last-in-seq-wins like the old file's Lua table).
+// and the expiry read behind debug-log. setDebug commits one
+// writeStore transaction — the target user's rows and every expired
+// row deleted, the new expiry inserted — and republishes the bundle.
+// getDebugState reads the store's debug_expiries (last-in-seq-wins).
 import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
@@ -46,8 +44,7 @@ export const setDebug = async (
       'debug mode is not allowed for nxd_public (shared public profiles)',
     );
   }
-  // NOW=$(date +%s); ARG=off → EXP empty, else
-  // 1-60 minutes → EXP = NOW + ARG*60
+  // off → no expiry, else 1-60 minutes → now + minutes*60
   const nowSec = Math.floor((ctx.nowMs ?? Date.now()) / 1000);
   const parsed = parseDebugMinutes(minutesArg);
   if (parsed === null) {
@@ -55,8 +52,7 @@ export const setDebug = async (
   }
   const exp = parsed === 'off' ? null : nowSec + parsed * 60;
   // the keep-filter as a delete: the target user's
-  // rows and every expired row go (the bash kept u != USR && [ e -gt
-  // NOW ]), the new expiry appends in seq (file) order.
+  // rows and every expired row go, the new expiry appends in seq order.
   await writeStore(
     ctx,
     (db) => {
@@ -67,8 +63,8 @@ export const setDebug = async (
     },
     { audit: `debug-user ${usr} ${minutesArg}` },
   );
-  // off deletes the RAM log (set -e: an rm
-  // failure exits before the echo); on prints the expiry
+  // off deletes the RAM log (an rm failure throws);
+  // on prints the expiry
   if (exp === null) {
     const logPath = join(ctx.debugDir, `${usr}.log`);
     const reason = rmForce(logPath);
@@ -79,8 +75,7 @@ export const setDebug = async (
   return { expiresAt: exp, user: usr };
 };
 
-// resolve (no existence check — the same read the
-// bash's resolve_user does), then the expiry out of debug_expiries.
+// resolve (no existence check), then the expiry out of debug_expiries.
 // Returns the expiry + the log path; off/expired throws not-found.
 export const getDebugState = (
   ctx: ServerContext,
@@ -88,7 +83,7 @@ export const getDebugState = (
 ): { expiresAt: number; logPath: string; user: string } => {
   const usr = resolveStoreUser(ctx, arg);
   const nowSec = Math.floor((ctx.nowMs ?? Date.now()) / 1000);
-  // last-in-seq-wins like the old parseDebugLua Map.set (b3-2)
+  // last-in-seq-wins
   const expiries = new Map<string, number>();
   for (const d of readStore(ctx.dataDb, listDebugRows) ?? []) {
     expiries.set(d.user, Number(d.epoch));

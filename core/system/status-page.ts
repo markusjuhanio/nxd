@@ -1,10 +1,8 @@
 // core/system/status-page.ts — the public info page: buildPublicPage
-// generates it for a user (ports build-public-page) and setPublicPage
-// publishes/removes it at the domain root (ports public-page; no
-// set -e — the file errors the bash flow tolerated now throw instead of
-// reaching the final message, hidden error #3). The built page is served
-// only after `public-page on`. Typed: results out, NxdError/ExecError on
-// failure.
+// generates it for a user and setPublicPage publishes/removes it at
+// the domain root. File errors throw instead of reaching the final
+// message. The built page is served only after `public-page on`.
+// Typed: results out, NxdError/ExecError on failure.
 import {
   chmodSync,
   cpSync,
@@ -70,8 +68,7 @@ const PROFILE_TEXT: Record<string, ProfileText> = {
   },
 };
 
-// the card heredoc, verbatim substitutions.
-// The DoH URL is the profile's SNI since roadmap 4f.
+// the card HTML. The DoH URL is built from the profile's SNI.
 const cardHtml = (
   p: string,
   rec: string,
@@ -86,8 +83,7 @@ const cardHtml = (
 </section>`;
 };
 
-// the tab line appended to TABS (the awk
-// getline strips the newline, so tabs concatenate with NO separator).
+// the tab line; the tabs concatenate with NO separator.
 const tabHtml = (p: string, sEn: string, sFi: string): string => {
   return `<button type="button" role="tab" data-tab="${p}"><span class="en">${sEn}</span><span class="fi">${sFi}</span></button>`;
 };
@@ -101,25 +97,22 @@ export const buildPublicPage = async (
   ctx: ServerContext,
   userArg: string,
 ): Promise<BuildPublicPageResult> => {
-  // . config.env; the command passes
-  // USR=${1:-nxd_public}
+  // DOMAIN from config.env; the command passes the user argument
+  // (default nxd_public)
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
-  // resolve-user + the user="USR"
-  // existence check; both read the store since roadmap 2 b3-2 (a
-  // missing store resolves to no users → user not found)
+  // resolve the user + the existence check; a missing store resolves
+  // to no users → user not found
   const usr = requireStoreUser(ctx, userArg);
   const outDir = ctx.publicBuiltDir;
   const liveDir = dirname(ctx.publicIndex);
-  // per profile default/ads/threat/kids:
-  // the user+profile row (the store's profiles table since b3-2; the
-  // bash grepped 'user="USR", profile="P"' lines), dl/sni into the
-  // card + tab.
+  // per profile default/ads/threat/kids: the user+profile row's
+  // dl/sni go into the card + tab.
   const cardLines: string[] = [];
   const tabLines: string[] = [];
   for (const p of ['default', 'ads', 'threat', 'kids']) {
     const row = storeProfileRow(ctx, usr, p);
     if (row === null) {
-      continue; // grep || continue
+      continue; // no row → skip the profile
     }
     const t = PROFILE_TEXT[p];
     const dl = row.dl;
@@ -129,27 +122,25 @@ export const buildPublicPage = async (
     if (!validDlPath(dl) || !validProfileSni(sni)) {
       throw new NxdError('invalid', `bad dl or sni for ${usr}/${p}`);
     }
-    // [ "$P" = default ] && REC=" rec"
+    // the default profile gets the ' rec' card class
     const rec = p === 'default' ? ' rec' : '';
-    // the heredoc appends 5 newline-terminated lines; awk prints them
-    // back one record each — keep cardLines as individual lines
+    // the card splices in as individual lines, so keep cardLines
+    // split per line
     cardLines.push(...cardHtml(p, rec, t, dl, sni).split('\n'));
     tabLines.push(tabHtml(p, t.sEn, t.sFi));
   }
-  // [ -s "$CARDS" ]
+  // no cards → the user has none of the four profiles
   if (cardLines.length === 0) {
     throw new NxdError('not-found', `no profiles found for ${usr}`);
   }
-  // mkdir -p "$OUT"
   mkdirSync(outDir, { recursive: true });
-  // ls "$FONTS"/*.woff2: any non-dot .woff2
-  // (a missing dir globs empty and drives the explicit no-fonts error —
-  // a glob fallback, not a tolerated write failure)
+  // any non-dot .woff2 — a missing dir reads empty and drives the
+  // explicit no-fonts error
   let fontNames: string[] = [];
   try {
     fontNames = readdirSync(ctx.publicFontsDir);
   } catch {
-    /* missing dir → empty glob */
+    /* missing dir → empty */
   }
   if (!fontNames.some((n) => n.endsWith('.woff2') && !n.startsWith('.'))) {
     throw new NxdError(
@@ -157,18 +148,14 @@ export const buildPublicPage = async (
       `no fonts in ${ctx.publicFontsDir}, run deploy first`,
     );
   }
-  // rm -rf OUT/fonts; cp -r FONTS OUT/
   rmSync(join(outDir, 'fonts'), { force: true, recursive: true });
   cpSync(ctx.publicFontsDir, join(outDir, 'fonts'), { recursive: true });
-  // mkdir -p LIVE; chmod 755 LIVE
   mkdirSync(liveDir, { recursive: true });
   chmodSync(liveDir, 0o755);
-  // rm -rf LIVE/fonts; cp -r FONTS LIVE/
   rmSync(join(liveDir, 'fonts'), { force: true, recursive: true });
   cpSync(ctx.publicFontsDir, join(liveDir, 'fonts'), { recursive: true });
-  // chmod 755 both fonts dirs, 644 every
-  // immediate child (the * glob never matches dotfiles; readdirSync
-  // does, so they are skipped explicitly)
+  // chmod 755 both fonts dirs, 644 every immediate child;
+  // dotfiles are skipped
   for (const d of [join(outDir, 'fonts'), join(liveDir, 'fonts')]) {
     chmodSync(d, 0o755);
     for (const n of readdirSync(d)) {
@@ -178,17 +165,16 @@ export const buildPublicPage = async (
       chmodSync(join(d, n), 0o644);
     }
   }
-  // the awk splice: @@TABS@@ → first
-  // occurrence replaced by the tabs concatenated with NO separator
-  // (tabs=tabs l), @@CARDS@@ → the template line is replaced by the card
-  // lines; awk print terminates every record, so output ends with \n.
+  // the template splice: @@TABS@@ → first occurrence replaced by the
+  // tabs concatenated with NO separator, @@CARDS@@ → the template line
+  // is replaced by the card lines; output ends with \n.
   const tplText = readIfExists(ctx.publicPageTemplate);
   if (tplText === null) {
     throw new NxdError('failed', `cannot read ${ctx.publicPageTemplate}`);
   }
   const tplLines = tplText.split('\n');
   if (tplLines.at(-1) === '') {
-    tplLines.pop(); // a trailing newline is not an awk record
+    tplLines.pop(); // a trailing newline is not a line
   }
   const tabsBlob = tabLines.join('');
   const outLines: string[] = [];
@@ -204,12 +190,10 @@ export const buildPublicPage = async (
   }
   const indexHtml = outLines.length === 0 ? '' : `${outLines.join('\n')}\n`;
   writeFileSync(join(outDir, 'index.html'), indexHtml);
-  // chmod 755 OUT, 644 index.html
   chmodSync(outDir, 0o755);
   chmodSync(join(outDir, 'index.html'), 0o644);
-  // a live index.html gets updated via
-  // install -m 644 (ExecError propagates — no more "built" after a
-  // failed copy), otherwise publish stays manual
+  // a live index.html gets updated in place (ExecError propagates —
+  // no success after a failed copy), otherwise publish stays manual
   const live = isFile(ctx.publicIndex);
   if (live) {
     await run(
@@ -228,7 +212,7 @@ export const setPublicPage = async (
   ctx: ServerContext,
   on: boolean,
 ): Promise<PublicPageResult> => {
-  // . config.env; only DOMAIN is used
+  // DOMAIN from config.env
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
   const dir = dirname(ctx.publicIndex);
   if (on) {
@@ -237,7 +221,7 @@ export const setPublicPage = async (
     if (!isFile(built)) {
       throw new NxdError('failed', 'build the page first: build-public-page');
     }
-    // mkdir -p, install -m 644, chmod 755
+    // create the live dir, install the page 644, dir stays 755
     mkdirSync(dir, { recursive: true });
     await run([bin.install, '-m', '644', built, join(dir, 'index.html')], {
       runner: ctx.runner,
@@ -245,9 +229,8 @@ export const setPublicPage = async (
     chmodSync(dir, 0o755);
     return { domain };
   }
-  // rm -f the live page; a real rm failure now
-  // exits non-zero like every other step (bash printed the diagnostic
-  // but still ran the echo and exited 0)
+  // remove the live page; a real rm failure exits non-zero like
+  // every other step
   const target = join(dir, 'index.html');
   const reason = rmForce(target);
   if (reason !== null) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // show-users.ts — prints the account/user/profile rows that
-// core/users/users.ts listUsers returns, sorted and grouped
-// (sort -k1,1 -k2,2 + whole-line; no secrets shown).
+// core/users/users.ts listUsers returns, sorted and grouped (no
+// secrets shown).
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
@@ -14,8 +14,7 @@ export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
     ...r,
     line: `${r.account} ${r.user} ${r.profile}`,
   }));
-  // sort -k1,1 -k2,2 (the -k4,4V ECS key left with
-  // C2-2); last resort = whole line
+  // sort by account, then user; ties fall to the whole line
   rows.sort(
     (a, b) =>
       cmpStr(a.account, b.account) ||

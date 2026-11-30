@@ -1,5 +1,5 @@
-// core/system/restore.ts — port of restore-test: decrypt a backup into a
-// temp dir and check that a restore has everything it needs. The
+// core/system/restore.ts — decrypt a backup into a temp dir and check
+// that a restore has everything it needs. The
 // command owns the usage/arg parsing and renders the outcome.
 // mac-side only: .gpg decrypts via gpg's own passphrase prompt, .age
 // needs --key. The check items never carry file contents or secrets,
@@ -52,7 +52,7 @@ const isDir = (path: string): boolean => {
 
 // an extracted member that is a symlink — or sits under one — escapes
 // the archive root (`etc -> /etc`), so statSync/existsSync would check
-// the host's files instead of the backup's (scan F3). Walked component
+// the host's files instead of the backup's. Walked component
 // by component; a missing part reads as not-linked and the caller's own
 // exists check reports it.
 const isLinked = (base: string, rel: string): boolean => {
@@ -73,7 +73,7 @@ const isLinked = (base: string, rel: string): boolean => {
 // a member name that would escape the extract root: absolute
 // ('/', a leading '//' or a Windows drive) or holding a '..' path
 // segment. tar's own defaults already refuse these — the pre-scan
-// flags the archive instead of relying on the extractor (scan 4e).
+// flags the archive instead of relying on the extractor.
 const unsafeMember = (name: string): boolean => {
   return (
     name.startsWith('/') ||
@@ -233,8 +233,8 @@ export const checkRestoreTree = async (
     'opt/nxd/dns/data',
     '04-operations-and-deploy.md:149-153',
   );
-  // roadmap 2b1 — backup's consistent snapshot of the store; a
-  // backup predating it simply lacks the file → INFO, not FAIL
+  // backup's consistent snapshot of the store; a backup without it
+  // simply lacks the file → INFO, not FAIL
   const dataDb = join(root, 'state', 'data.sqlite');
   if (isLinked(root, 'state/data.sqlite')) {
     bad('state/data.sqlite', 'symlinked path in archive');
@@ -422,9 +422,9 @@ export const testRestore = async (
     mkdirSync(rootfs, { recursive: true });
     const outer = join(w, 'outer.tar');
 
-    // decrypt the outer tar (the tool writes
-    // the plaintext tar itself: binary output cannot pass through a
-    // utf8 capture — bash's `>` redirect becomes `-o`)
+    // decrypt the outer tar (the tool writes the plaintext tar
+    // itself: binary output cannot pass through a utf8 capture, so
+    // the output goes to a file with `-o`)
     if (backup.endsWith('.gpg')) {
       const r = await run(['gpg', '-d', '-o', outer, backup], {
         allowFail: true,
@@ -433,7 +433,8 @@ export const testRestore = async (
         stdin: 'inherit',
       });
       if (r.code !== 0) {
-        // bash: sed 's/^/  /' gpg.err | grep -v 'passphrase\|Pinentry' | head -5
+        // gpg stderr indented two spaces, passphrase/Pinentry lines
+        // dropped, at most 5 lines
         const lines = [`FAIL decrypt: gpg could not decrypt ${backup}`];
         for (const l of splitLines(r.stderr)
           .filter((l) => !/passphrase|Pinentry/.test(l))
@@ -456,7 +457,7 @@ export const testRestore = async (
         stdin: 'ignore',
       });
       if (r.code !== 0) {
-        // bash: head -3 age.err (raw, unfiltered)
+        // the first 3 age stderr lines, raw and unfiltered
         const lines = [`FAIL decrypt: age could not decrypt ${backup}`];
         for (const l of splitLines(r.stderr).slice(0, 3)) {
           lines.push(l);
@@ -470,9 +471,9 @@ export const testRestore = async (
       };
     }
 
-    // member pre-scan before extraction (scan 4e): a name that is
-    // absolute or climbs out via '..' flags the archive as unsafe —
-    // tar's defaults would refuse it, the check does not rely on them
+    // member pre-scan before extraction: a name that is absolute or
+    // climbs out via '..' flags the archive as unsafe — tar's defaults
+    // would refuse it, the check does not rely on them
     const list = await run(['tar', 'tf', outer], {
       allowFail: true,
       runner: ctx.runner,

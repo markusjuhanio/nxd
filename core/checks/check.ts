@@ -1,10 +1,9 @@
-// core/checks/check.ts — the fast health overview (ports check-all, no
-// set -e): services, cert, DoH/DoT/DNS/DNSSEC probes, the 24 h network
-// numbers, machine gauges, admin status files, update snapshot and the
-// warn list. getCheck returns all of it typed; the
-// command renders the report verbatim. The Updates
-// row differs on purpose (S8): a stale or missing snapshot is refreshed
-// through checkUpdates before the display logic runs.
+// core/checks/check.ts — the fast health overview: services, cert,
+// DoH/DoT/DNS/DNSSEC probes, the 24 h network numbers, machine gauges,
+// admin status files, update snapshot and the warn list. getCheck
+// returns all of it typed; the command renders the report verbatim. A
+// stale or missing Updates snapshot is refreshed through checkUpdates
+// before the display logic runs.
 import { existsSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
@@ -83,12 +82,12 @@ export const machineWarns = new Set([
   'reboot',
 ]);
 
-// the watched services (pihole-FTL gone at C2-3)
+// the watched services
 export const CHECK_SERVICES = ['caddy', 'dnsdist', 'unbound', 'api'] as const;
 
 export interface CheckData {
   backup: { count: string; ts: number } | null;
-  // stage C1 — dnsdist's loaded bundle version vs the on-disk `current`
+  // dnsdist's loaded bundle version vs the on-disk `current`
   bundle: { current: number | null; loaded: number | null };
   cert: { dotDays: number | null; dotSame: boolean; mainDays: number };
   counts: { accounts: number; profiles: number; users: number };
@@ -128,7 +127,7 @@ export interface CheckData {
   tempC: number | null;
   top: string;
   updates: UpdatesStatus | null;
-  // roadmap 4c — dnsdist's backend states from /run/dnsdist/upstream;
+  // dnsdist's backend states from /run/dnsdist/upstream;
   // null when the file is missing/empty or holds no usable lines
   upstream: {
     active: 'unbound' | 'fallback' | 'none';
@@ -142,8 +141,8 @@ export interface CheckData {
 export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
   const crt = wildcardCrt(ctx);
-  // the store's profile rows feed every scan below (the generated
-  // users.lua is gone since C2-2 — a missing store reads as empty)
+  // the store's profile rows feed every scan below
+  // (a missing store reads as empty)
   const profRows = storeProfiles(ctx);
   const nowMs = ctx.nowMs ?? Date.now();
   const nowSec = Math.floor(nowMs / 1000);
@@ -166,9 +165,8 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   }
 
   // cert days + the DoT cert alongside. A
-  // missing/unparsable enddate reads as epoch 0 like the bash
-  // arithmetic — certDays' null falls back to that (huge negative) so
-  // mainDays stays a number.
+  // missing/unparsable enddate reads as epoch 0 — certDays' null falls
+  // back to that (huge negative) so mainDays stays a number.
   const end = certEnddate(crt);
   const mainDays = certDays(crt, nowSec) ?? Math.trunc(-nowSec / 86400);
   if (mainDays < 30) {
@@ -196,8 +194,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
 
   // the kernel window once: dropped conns, DoT
   // accepts, the services' outbound blocks. A dead journalctl tolerates
-  // to zeros like the invisible mid-pipe stage did (spawn-level delta in
-  // the plan's Limits).
+  // to zeros.
   const { kernel, since } = await checkWindow(ctx, nowMs);
   const dropped = droppedLines(kernel).length;
   if (dropped > 50) {
@@ -224,7 +221,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
 
   // memory: MemAvailable + meminfo used/total. A
   // missing MemAvailable reads as null — `null < 200` would be true, so
-  // the guard is explicit like the [ -lt ] error→false it mirrors.
+  // the guard is explicit.
   const mi = memInfo();
   if (mi.memAvailMb !== null && mi.memAvailMb < 200) {
     warn.push('memory');
@@ -246,9 +243,9 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('temp');
   }
 
-  // SSD health. The bash keeps the $10 fields raw:
-  // `[ "$X" -lt N ]` errors (false) on non-integers, `${X:-0}` only
-  // defaults on empty — so attrs stay strings and compares use intAttr.
+  // SSD health. Attrs stay raw strings: numeric compares treat a
+  // non-integer as no-match instead of coercing, and empty does not
+  // default to 0 — so compares use intAttr.
   const sm = parseSmartctl(await smartctlText(ctx));
   const ssdl = sm.attrs.get('Remaining_Lifetime_Perc');
   const ssdt = sm.attrs.get('Temperature_Celsius');
@@ -287,7 +284,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('cpu-wait');
   }
 
-  // swap (${SWAP:-0} → missing reads as 0)
+  // swap (a missing meminfo value never warns)
   if (mi.swapUsedMb !== null && mi.swapUsedMb > 100) {
     warn.push('swap');
   }
@@ -299,8 +296,8 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
 
   // the DoH self-check through the client path
   // (Caddy's :443 wildcard route → dnsdist); the first profile's sni
-  // is the credential (the same
-  // ${DOTNAME:-test.$DOMAIN} fallback shape as the DoT probe below)
+  // is the credential, falling back to test.<domain> like the DoT
+  // probe below
   const dohCode = await dohProbe({
     sni: profRows[0]?.sni || `test.${domain}`,
   });
@@ -309,7 +306,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   }
 
   // the DoT wire probe with the first sni name
-  // (${DOTNAME:-test.$DOMAIN} defaults on empty too)
+  // (empty falls back to test.<domain> here too)
   const sni = profRows[0]?.sni || `test.${domain}`;
   const dotOk = await dotProbe({ sni });
   if (!dotOk) {
@@ -328,7 +325,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('dnssec');
   }
 
-  // the update snapshot; S8 addition: refresh it
+  // the update snapshot: refresh it
   // when the caddy binary is newer than its TS= (or the file is
   // missing), then read the fresh one.
   let st = updatesStatus(ctx);
@@ -361,8 +358,8 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   // DoT sockets held open
   const dotOpenN = await dotOpen(ctx);
 
-  // the caddy log window. DoH left the log at
-  // roadmap 4f, so every line is web traffic now.
+  // the caddy log window — every line is web traffic
+  // (DoH does not log here).
   const entries = caddyEntries(ctx, since.sinceSec);
   const otherIps = new Set(
     entries.map((e) => e.remoteIp).filter((ip): ip is string => ip !== null),
@@ -412,7 +409,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('lists');
   }
 
-  // stage C1 — the Bundle row's data: the version dnsdist reports it
+  // the Bundle row's data: the version dnsdist reports it
   // loaded (/run/dnsdist/bundle.version, written by maintenance()) vs
   // the on-disk `current` MANIFEST. Any drift — missing, behind or
   // ahead — means dnsdist is not running the bundle on disk.
@@ -425,7 +422,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('bundle');
   }
 
-  // roadmap 4d D1 — the job-status record: one file per cron job under
+  // the job-status record: one file per cron job under
   // adminAuditDir/jobs, plus the bundle pair above as a derived entry;
   // any non-ok state warns on the network half like 'backup'/'lists'
   const jobs = jobsStatus(ctx, nowSec, bundle);
@@ -433,7 +430,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('jobs');
   }
 
-  // roadmap 4c — the Resolver row's data: dnsdist's maintenance()
+  // the Resolver row's data: dnsdist's maintenance()
   // dumps getServers() as name=up|down lines. A missing/empty file or
   // any unrecognized line reads as null (the row shows 'unknown', no
   // warn); unbound down means traffic sits on the fallback path and
@@ -507,8 +504,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   }
 
   // users/profiles from the store's profile
-  // rows, accounts from the store since b2-2 (a missing store counts 0
-  // like a missing file)
+  // rows, accounts from the store (a missing store counts 0)
   const users = new Set(profRows.map((p) => p.user)).size;
   const profiles = profRows.length;
   const accounts = accountRows(ctx).length;
@@ -533,7 +529,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('scan-review');
   }
 
-  // roadmap 6d-2 — the DOMAIN SCAN Entries row: active scan_entries
+  // the DOMAIN SCAN Entries row: active scan_entries
   // (manual and scan-published) with the soonest expiry. Null when the
   // store cannot be read, like the scan queue fields above.
   let scanEntries: CheckData['scanEntries'] = null;

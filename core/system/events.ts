@@ -1,11 +1,9 @@
-// core/system/events.ts — real-time view of DoT, VPN, web, firewall and
-// rate-limit events (ports live + live-sec, no set -e). The
-// streams run as stream() children with the awk line-parsers ported to
-// JS; the polls become intervals. Ctrl-C kills everything like the
-// bash trap — stream()'s killOnExit hooks cover process exit/signals.
-// Step 5b-3 folds: the three kernel-log followers became one journalctl
-// -k stream feeding three matchers, the access-log regexes became
-// caddyEntry (JSON.parse), and the hms helper uses localYmdHms.
+// core/system/events.ts — real-time view of DoT, VPN, web, firewall
+// and rate-limit events. The streams run as stream() children with
+// line parsers in JS; the polls run as intervals. Ctrl-C kills
+// everything — stream()'s killOnExit hooks cover process exit/signals.
+// One journalctl -k stream feeds the three kernel-log matchers; the
+// access-log lines parse through caddyEntry (JSON.parse).
 import type { ServerContext } from '../runtime/context.ts';
 import type { StreamHandle } from '../runtime/exec.ts';
 
@@ -28,11 +26,10 @@ const stripCtl = (s: string): string => {
   return s.replace(/[^\x20-\x7e\u0080-\uffff]/g, '');
 };
 
-// Per-stream line serialization: awk's `tag ip | getline` blocks the whole
-// pipeline, so a slow PTR lookup must not let later lines print first.
-// The .catch keeps the queue alive when a handler ever rejects — without
-// it tail stays rejected and every later line is silently skipped
-// (bash's keep-going semantics, scan F3).
+// Per-stream line serialization: a slow PTR lookup must not let later
+// lines print first. The .catch keeps the queue alive when a handler
+// ever rejects — without it tail stays rejected and every later line
+// is silently skipped.
 export const serialized = (
   fn: (line: string) => Promise<void>,
 ): ((line: string) => void) => {
@@ -42,12 +39,13 @@ export const serialized = (
   };
 };
 
-// journalctl -o short: "Nov 16 12:34:56 host daemon: …" — $3 is the time.
+// journalctl -o short: "Nov 16 12:34:56 host daemon: …" — the third
+// field is the time.
 const syslogTime = (line: string): string => {
   return stripCtl(line.trim().split(/\s+/)[2] ?? '');
 };
 
-// strftime %H:%M:%S of epoch milliseconds (local time like date).
+// %H:%M:%S of epoch milliseconds, local time.
 const hms = (ms: number): string => localYmdHms(ms).slice(11);
 
 const nowHms = (): string => hms(Date.now());
@@ -101,10 +99,9 @@ export const liveEvents = async (
   );
 
   const handles: StreamHandle[] = [];
-  const opts = { runner: ctx.runner, stderr: 'ignore' as const }; // 2>/dev/null
+  const opts = { runner: ctx.runner, stderr: 'ignore' as const }; // silent probes
 
-  // access.log: every line is WEB now (DoH left the
-  // log at roadmap 4f)
+  // access.log: every line is WEB (DoH no longer logs there)
   handles.push(
     stream([bin.tail, '-n0', '-F', `${ctx.caddyLogDir}/access.log`], {
       ...opts,
@@ -200,7 +197,7 @@ export const liveEvents = async (
     if (who === '') {
       return;
     }
-    // $i ~ /^DST=/ and /^DPT=/ per field
+    // extract the DST= and DPT= fields
     let d = '';
     let p = '';
     for (const f of line.split(/\s+/)) {
@@ -316,7 +313,8 @@ export const liveEvents = async (
     stream([bin.tail, '-n0', '-F', `${ctx.adminAuditDir}/files.log`], {
       ...opts,
       onLine: (line) => {
-        // substr($1,12,8) and $0 after the first space
+        // the time chars of the first field, and the rest of the line
+        // after the first space
         const t = stripCtl((line.trim().split(/\s+/)[0] ?? '').slice(11, 19));
         const sp = line.indexOf(' ');
         let r = stripCtl(sp < 0 ? line : line.slice(sp + 1));
@@ -340,7 +338,7 @@ export const liveEvents = async (
   const limitTimer = setInterval(() => {
     const text = readIfExists(ctx.ratelimitStats);
     if (text === null) {
-      return; // [ -r "$STATS" ] || continue
+      return; // unreadable stats file → skip this tick
     }
     for (const { key: k, value: v } of parseRatelimitEntries(text)) {
       if (!/^[0-9]+$/.test(v)) {
@@ -382,15 +380,14 @@ export const liveEvents = async (
         await run([bin.wg, 'show', 'wg0', what], {
           allowFail: true,
           runner: ctx.runner,
-          stderr: 'ignore', // 2>/dev/null
+          stderr: 'ignore', // silent probe
         })
       ).stdout;
     } catch {
       return '';
     }
   };
-  // HS keeps the raw timestamp strings (bash `[ != 0 ]`
-  // and `!= "$t"` are string compares: '00' counts as a handshake)
+  // HS compares the raw timestamp strings: '00' counts as a handshake
   const hs = new Map<string, string>();
   for (const line of (await wgShow('latest-handshakes')).split('\n')) {
     const f = line.trim().split(/\s+/);
@@ -407,7 +404,7 @@ export const liveEvents = async (
         }
         const [k, t] = f;
         if (t !== '0' && (hs.get(k) ?? '0') !== t) {
-          // awk '$1==k{print $2}' prints EVERY match; cut -d/ -f1 per line
+          // every matching line prints; the part before / is the ip
           const vip = stripCtl(
             (await wgShow('allowed-ips'))
               .split('\n')
@@ -423,7 +420,7 @@ export const liveEvents = async (
   }, 5000);
   vpnTimer.unref();
 
-  // `wait`: stay alive until the streams die
+  // stay alive until the streams die
   await Promise.all(handles.map((h) => h.closed));
   clearInterval(limitTimer);
   clearInterval(dohTimer);

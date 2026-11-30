@@ -1,4 +1,4 @@
-// core/system/dyndns.ts — 5-minute DynHost updater (ports ovh-dyn): reports the
+// core/system/dyndns.ts — 5-minute DynHost updater: reports the
 // current public IP to OVH DynHost for dns.nxd.fi, writes the bare
 // response to /var/log/ovh-dyn.log (check-all reads it) and logs
 // changes plus failures to the journal with router/internet/dns probes.
@@ -24,10 +24,9 @@ export interface DynFetch {
   ): Promise<{ text(): Promise<string> }>;
 }
 
-// the curl exit code becomes a fetch tag: 'ok' got a
-// response (any HTTP status, curl -s parity), 'timeout' the 20 s abort
-// fired, else the system error code (ENOTFOUND, ECONNREFUSED, …) or
-// 'error'.
+// failure classification as a fetch tag: 'ok' got a response (any
+// HTTP status), 'timeout' the 20 s abort fired, else the system error
+// code (ENOTFOUND, ECONNREFUSED, …) or 'error'.
 const fetchTag = (err: unknown): string => {
   if (typeof err === 'object' && err !== null) {
     const e = err as { cause?: { code?: unknown }; name?: unknown };
@@ -41,7 +40,7 @@ const fetchTag = (err: unknown): string => {
   return 'error';
 };
 
-// ip route | awk '/^default/ { print $3; exit }'
+// the default gateway from `ip route`
 const defaultGateway = async (ctx: ServerContext): Promise<string> => {
   try {
     const r = await run([bin.ip, 'route'], {
@@ -54,7 +53,7 @@ const defaultGateway = async (ctx: ServerContext): Promise<string> => {
       }
     }
   } catch {
-    /* spawn failure → '' like bash's empty GW */
+    /* spawn failure → '' */
   }
   return '';
 };
@@ -75,8 +74,7 @@ const probe = async (ctx: ServerContext, argv: string[]): Promise<string> => {
   }
 };
 
-// logger -t ovh-dyn <msg>: unchecked in bash, any
-// failure is ignored.
+// logger -t ovh-dyn <msg>: unchecked, any failure is ignored.
 const journal = async (ctx: ServerContext, msg: string): Promise<void> => {
   try {
     await run([bin.logger, '-t', 'ovh-dyn', msg], {
@@ -84,7 +82,7 @@ const journal = async (ctx: ServerContext, msg: string): Promise<void> => {
       runner: ctx.runner,
     });
   } catch {
-    /* bash parity: unchecked command */
+    /* unchecked command */
   }
 };
 
@@ -92,17 +90,15 @@ const journal = async (ctx: ServerContext, msg: string): Promise<void> => {
 // A non-good/nochg answer throws NxdError after the journal/probe work —
 // runMain prints `ovh dynhost failed: …` to stderr and exits 1.
 export const updateDynHost = async (ctx: ServerContext): Promise<string> => {
-  // . /etc/ovh-dynhost.env; a missing file leaves the
-  // credentials empty like bash's unset vars (the OVH call then fails).
+  // /etc/ovh-dynhost.env; a missing file leaves the credentials
+  // empty (the OVH call then fails).
   const env = parseEnvFile(readIfExists(ctx.ovhDynhostEnv) ?? '');
   const login = env.DYNHOST_LOGIN ?? '';
   const password = env.DYNHOST_PASSWORD ?? '';
 
-  // curl -s -m 20 -K - with `user = "login:password"` on
-  // stdin becomes an Authorization header here: credentials never reach
-  // argv or env (there is no child at all). -m 20 → AbortSignal.timeout,
-  // no -L → redirect 'manual', -s → any HTTP status still yields the body.
-  // HOST stays hard-coded until the per-host settings (docs/plans/roadmap.md → item 7 #2).
+  // the credentials go in an in-process Authorization header: they
+  // never reach argv or env (there is no child at all). 20 s timeout,
+  // redirects are not followed, any HTTP status still yields the body.
   const url =
     'https://www.ovh.com/nic/update?system=dyndns&hostname=dns.nxd.fi';
   const fetchFn = ctx.dynFetch ?? fetch;
@@ -116,18 +112,17 @@ export const updateDynHost = async (ctx: ServerContext): Promise<string> => {
       redirect: 'manual',
       signal: AbortSignal.timeout(20000),
     });
-    // $( ) parity: trailing newlines stripped, interior kept
+    // trailing newlines stripped, interior kept
     resText = (await res.text()).replace(/\n+$/, '');
   } catch (err) {
     tag = fetchTag(err);
   }
 
-  // unchecked `>` redirect: a write failure is ignored
-  // and the run continues.
+  // a write failure is ignored and the run continues.
   try {
     writeFileSync(ctx.ovhDynLog, `${resText}\n`);
   } catch {
-    /* bash parity */
+    /* unchecked write */
   }
 
   // nochg: silent; good: journal the response; anything
@@ -145,9 +140,8 @@ export const updateDynHost = async (ctx: ServerContext): Promise<string> => {
     );
   }
 
-  // good/nochg succeed (the command prints the ok
-  // line on a tty, [ -t 1 ]; cron has none and stays silent); anything
-  // else fails with exit 1.
+  // good/nochg succeed (the command prints the ok line on a tty; cron
+  // has none and stays silent); anything else fails with exit 1.
   if (resText.startsWith('good') || resText.startsWith('nochg')) {
     return resText;
   }

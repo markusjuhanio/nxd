@@ -13,11 +13,10 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // USR=${1:-nxd_public} (extra args ignored)
+  // default user nxd_public; extra args ignored
   const usr = args[0] || 'nxd_public';
   // building for a user other than nxd_public asks first;
-  // 'eof' exits silently like the bash read failure under
-  // set -e, other non-yes prints cancelled
+  // 'eof' exits silently, other non-yes prints cancelled
   if (usr !== 'nxd_public') {
     const ans = await confirm(io, `build the public page for ${usr}? (y/n) `);
     if (ans === 'eof') {

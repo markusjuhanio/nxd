@@ -30,12 +30,11 @@ export const main = async (
   const d = await getCheck(ctx);
   const nowSec = Math.floor(d.nowMs / 1000);
   const row = (label: string, value: string): void => {
-    // printf "  %-11s · %s\n" — 11 fits the longest label ('Scam review')
+    // 11 fits the longest label ('Scam review')
     io.out.write(`  ${padRight(label, 11)} · ${value}\n`);
   };
 
-  // file-check's stderr was never captured — the diagnostics and a
-  // mid-run crash go to ours like bash
+  // file-check's diagnostics and a mid-run crash go to our stderr
   io.err.write(
     d.files.diagnostics + (d.files.crash === null ? '' : `${d.files.crash}\n`),
   );
@@ -57,7 +56,7 @@ export const main = async (
     d.servicesDown.length === 0
       ? `OK (${CHECK_SERVICES.length}/${CHECK_SERVICES.length})`
       : `DOWN:${d.servicesDown.map((s) => ` ${s}`).join('')}`;
-  // roadmap 4c — the Resolver row: which backend dnsdist reports as
+  // the Resolver row: which backend dnsdist reports as
   // serving, plus the fallback's health as a suffix
   const resolver =
     d.upstream === null
@@ -94,7 +93,7 @@ export const main = async (
     d.limits.ip + d.limits.user === 0
       ? 'none'
       : `ip ${d.limits.ip} · users ${d.limits.user}`;
-  // roadmap 4d D1 — OK or the non-ok jobs as `<state> <name>` in the
+  // OK or the non-ok jobs as `<state> <name>` in the
   // jobsStatus table order
   const jobs = d.jobs.every((j) => j.state === 'ok')
     ? 'OK'
@@ -178,10 +177,9 @@ export const main = async (
   row('Cert', cert);
   row('Profiles', `oldest signed ${d.profAgeDays ?? ''}d ago`);
   row('Backup', backup);
-  // roadmap 2b — the whole Lists row comes from the lists table
-  // (C2-3: no more gravity.db age)
+  // the whole Lists row comes from the lists table
   row('Lists', listsRowText(d.lists));
-  // stage C1 — the bundle version dnsdist loaded vs the disk's
+  // the bundle version dnsdist loaded vs the disk's
   // `current`; drift also fires the `bundle` warn
   const bundle =
     d.bundle.loaded === d.bundle.current

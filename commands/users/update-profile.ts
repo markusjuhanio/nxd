@@ -18,21 +18,20 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // ${1:?…} usage check comes first
+  // usage check on the user arg comes first
   const usrArg = args[0];
   if (!usrArg) {
     throw new NxdError('usage', USAGE);
   }
-  // resolve_user <arg> (full id or unique short)
+  // resolve the user (full id or unique short)
   const usr = resolveStoreUser(ctx, usrArg);
-  // ${2:?…} is checked AFTER resolve_user
+  // the profile usage check comes AFTER the user resolves
   const prof = args[1];
   if (!prof) {
     throw new NxdError('usage', USAGE);
   }
-  // PROF fed the grep pattern, the state-file path and the signed XML
-  // unchecked in bash; add-profile already enforces [a-z0-9]+ for
-  // every real profile, so only hand-invocations change behavior.
+  // add-profile already enforces [a-z0-9]+ for every real profile, so
+  // only hand-invocations hit this check
   if (!validName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
   }

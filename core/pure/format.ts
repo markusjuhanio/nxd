@@ -1,22 +1,18 @@
-// Output formatting helpers ported from the duplicated bash definitions
-// (ts-core migration → core/pure). Pure: no node: imports.
+// Output formatting helpers shared by the commands. Pure: no node: imports.
 // Expected outputs are pinned by tests/core/pure/format.test.ts.
 
 import { dohUrl, MOBILECONFIG_FILE } from './doh.ts';
 
-// sed thousands separators:
-//   sed -e :a -e 's/\(.*[0-9]\)\([0-9]\{3\}\)/\1,\2/;ta'
-// One regex instead of the loop: insert a comma wherever a digit is
-// followed by whole groups of three digits to the run's end. The (?<=\d)
-// lookbehind keeps the sed "prefix ends in a digit" rule — a letter
-// before the run (abc123) gets no comma — and multi-run strings behave
-// identically to the loop.
+// thousands separators: insert a comma wherever a digit is followed by
+// whole groups of three digits to the run's end. The (?<=\d) lookbehind
+// keeps the "prefix ends in a digit" rule — a letter before the run
+// (abc123) gets no comma.
 export const fmt = (value: number | string): string => {
   return String(value).replace(/(?<=\d)(?=(\d{3})+(?!\d))/g, ',');
 };
 
-// awk: n>=1000 → "%.1fk" of n/1000, else "%d".
-// awk prints 0 for non-numeric input; mirrored for safety.
+// n>=1000 → one decimal of n/1000 with a 'k' suffix, else the truncated
+// integer. Non-finite input renders '0'.
 export const kfmt = (n: number): string => {
   if (!Number.isFinite(n)) {
     return '0';
@@ -27,10 +23,9 @@ export const kfmt = (n: number): string => {
   return String(Math.trunc(n));
 };
 
-// printf %.*f rounding (awk printf, C printf): round half to EVEN on exact
-// .5 ties — glibc uses the IEEE roundTiesToEven mode, so %.0f of 12.5 is
-// "12" but of 13.5 is "14". Math.round and toFixed break ties away from
-// zero, which disagrees on exact-tie inputs (12.5, 1.25 …).
+// fixed-decimal rounding: round half to EVEN on exact .5 ties — 12.5 at
+// zero digits is "12" but 13.5 is "14". Math.round and toFixed break ties
+// away from zero, which disagrees on exact-tie inputs (12.5, 1.25 …).
 export const fmtF = (x: number, digits: number): string => {
   const scale = 10 ** digits;
   const scaled = Math.abs(x) * scale;
@@ -40,20 +35,18 @@ export const fmtF = (x: number, digits: number): string => {
   return `${x < 0 ? '-' : ''}${(r / scale).toFixed(digits)}`;
 };
 
-// [ "$1" = 1 ] && "$2" || "$3".
 export const pl = (count: number, one: string, many: string): string => {
   return count === 1 ? one : many;
 };
 
-// The "no limit" rendering shared by the show-* commands
-// (lim(), show-user, show-account): ${L[$k]:-none}
-// → 'none' or 'N qps'.
+// The "no limit" rendering shared by the show-* commands:
+// undefined → 'none', else 'N qps'.
 export const qpsText = (limit: string | undefined): string => {
   return limit === undefined ? 'none' : `${limit} qps`;
 };
 
-// compact age: <120 s, <2 h minutes, <2 d hours, else days.
-// Bash $((s/N)) truncates toward zero; Math.trunc matches.
+// compact age: <120 s, <2 h minutes, <2 d hours, else days; division
+// truncates toward zero.
 export const ago = (seconds: number): string => {
   const s = Math.trunc(seconds);
   if (s < 120) {
@@ -68,9 +61,8 @@ export const ago = (seconds: number): string => {
   return `${Math.trunc(s / 86400)}d`;
 };
 
-// printf "%Ns" / "%-Ns" field widths used by the row helpers
-// ("%-10s", "%6s", "%7s %5s").
-// printf pads to a minimum width and never truncates — padStart/padEnd match.
+// fixed-width fields used by the row helpers: pad to a minimum width,
+// never truncate.
 export const padLeft = (value: string | number, width: number): string => {
   return String(value).padStart(width, ' ');
 };
@@ -79,37 +71,36 @@ export const padRight = (value: string | number, width: number): string => {
   return String(value).padEnd(width, ' ');
 };
 
-// Local-time date formats ported from the date(1) invocations in the
-// scripts. JS Date uses the same system TZ as date(1); %Y is padded to 4.
+// Local-time date formats. JS Date uses the system TZ; the year is padded
+// to 4 digits.
 const pad2 = (n: number): string => {
   return String(n).padStart(2, '0');
 };
 
-// date '+%F' / strftime %Y-%m-%d
+// local date as YYYY-MM-DD
 export const localYmd = (ms: number): string => {
   const d = new Date(ms);
   return `${String(d.getFullYear()).padStart(4, '0')}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 };
 
-// date '+%H:%M'
+// local time as HH:MM
 export const localHm = (ms: number): string => {
   const d = new Date(ms);
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 };
 
-// date '+%F %T' / '+%Y-%m-%d %H:%M:%S'
+// local datetime as YYYY-MM-DD HH:MM:SS
 export const localYmdHms = (ms: number): string => {
   const d = new Date(ms);
   return `${localYmd(ms)} ${localHm(ms)}:${pad2(d.getSeconds())}`;
 };
 
-// date -d "N days ago" +%F — GNU date computes now minus N*86400 s and
-// formats the local date of that instant.
+// now minus N*86400 s, formatted as the local date of that instant.
 export const daysAgoYmd = (days: number, nowMs: number): string => {
   return localYmd(nowMs - days * 86400000);
 };
 
-// date -Is — ISO 8601 local time, seconds precision, numeric zone offset:
+// ISO 8601 local time, seconds precision, numeric zone offset:
 // 2026-11-14T15:04:05+03:00.
 export const isoLocal = (ms: number): string => {
   const d = new Date(ms);
@@ -121,31 +112,29 @@ export const isoLocal = (ms: number): string => {
   return `${localYmd(ms)}T${localHm(ms)}:${pad2(d.getSeconds())}${sign}${oh}:${om}`;
 };
 
-// awk numeric coercion of a field: leading numeric prefix, else 0.
-// Shared by the stats parsers and the
-// check readers (workarounds report #1/#8).
+// numeric coercion of a field: leading numeric prefix, else 0.
+// Shared by the stats parsers and the check readers.
 export const awkNum = (s: string): number => {
   const m =
     /^[ \t]*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)/.exec(s);
   return m ? Number(m[1]) : 0;
 };
 
-// Byte-order string compare — what the scripts' sort(1) calls do under the
-// server's C locale for the [a-z0-9_/] id charset (S2 plan → Limits).
+// Byte-order (C locale) string compare for the [a-z0-9_/] id charset.
 export const cmpStr = (a: string, b: string): number => {
   return a < b ? -1 : a > b ? 1 : 0;
 };
 
-// sort -rn on "num rest" lines: numeric desc on the leading number, ties
-// fall to the last-resort whole-line compare which honors -r (desc).
+// numeric-descending sort on the leading number of "num rest" lines; ties
+// fall to a whole-line compare, also descending.
 export const sortNumDesc = (rows: { line: string; num: number }[]): void => {
   rows.sort(
     (a, b) => b.num - a.num || (a.line < b.line ? 1 : a.line > b.line ? -1 : 0),
   );
 };
 
-// `sort | uniq -c | sort -rn` (check-details): count each value, then
-// order count-desc with the same whole-line-desc tiebreak sortNumDesc gives.
+// count each value, then order count-descending with the same
+// whole-line-descending tiebreak sortNumDesc gives (check-details).
 export const countList = (values: string[]): { n: number; v: string }[] => {
   const counts = new Map<string, number>();
   for (const v of values) {
@@ -161,10 +150,9 @@ export const countList = (values: string[]): { n: number; v: string }[] => {
   return rows.map(({ n, v }) => ({ n, v }));
 };
 
-// bash `read -r a b c …` field splitting: IFS whitespace runs collapse,
-// leading/trailing blanks are ignored, and the LAST variable receives the
-// rest of the line (internal blanks kept). Used wherever a script pipes
-// emitted "f1 f2 f3 f4" lines through read(1).
+// whitespace field splitting for space-separated output lines: whitespace
+// runs collapse, leading/trailing blanks are ignored, and the LAST variable
+// receives the rest of the line (internal blanks kept).
 export const readFields = (line: string, vars: number): string[] => {
   const trimmed = line.trim();
   const parts = trimmed === '' ? [] : trimmed.split(/\s+/);
@@ -179,11 +167,10 @@ export const readFields = (line: string, vars: number): string[] => {
   return out;
 };
 
-// the six output lines after a successful add
-// (the Pi-hole group line is gone since C2-1). add-profile prints all
+// the six output lines after a successful add. add-profile prints all
 // of them; add-user prints only the first three — the DoH/DoT/download
-// URLs stay hidden and `show links` points at show-profile like
-// `| head -n 4` did. The DoH URL is the profile's SNI since roadmap 4f.
+// URLs stay hidden and `show links` points at show-profile. The DoH URL
+// is the profile's SNI.
 export const addedProfileLines = (p: {
   dlPath: string;
   domain: string;

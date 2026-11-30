@@ -1,9 +1,8 @@
-// core/checks/details.ts — the deep diagnostic view (ports
-// check-details, no set -e): DoH/DoT/DNS/VPN/other-traffic stats for
-// the window, rate limits and dropped packets, file drift, upkeep and
-// the machine block. getDetails returns all of it typed — client/IP rows
-// arrive already tag-resolved — and the command renders the report
-// verbatim.
+// core/checks/details.ts — the deep diagnostic view: DoH/DoT/DNS/VPN/
+// other-traffic stats for the window, rate limits and dropped packets,
+// file drift, upkeep and the machine block. getDetails returns all of
+// it typed — client/IP rows arrive already tag-resolved — and the
+// command renders the report verbatim.
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 
@@ -106,8 +105,8 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   const tagger = await makeIpTagger(ctx);
   const { kernel, since } = await checkWindow(ctx, nowMs);
 
-  // the log window. DoH left Caddy's log at
-  // roadmap 4f, so every access-log line is web traffic now.
+  // the log window — every access-log line is web traffic
+  // (DoH does not log here).
   const other = caddyEntries(ctx, since.sinceSec);
 
   const tagRows = async (rows: CountRow[]): Promise<IpRow[]> => {
@@ -122,7 +121,7 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   };
 
   // the kernel window once: DoT accepts, DoT
-  // outbound blocks, dropped lines (spawn-failure tolerance: plan Limits)
+  // outbound blocks, dropped lines (a spawn failure tolerates to zeros)
   const dotl = dotAcceptedLines(kernel);
   const dotips = await tagRows(countList(dotSrcIps(dotl)).slice(0, 2));
   const dotOpenN = await dotOpen(ctx);
@@ -167,7 +166,7 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   // upkeep rows
   const bk = backupStatus(ctx);
   const wcrt = wildcardCrt(ctx);
-  // the same fetcher status check's `Lists` row shows (roadmap 2b A3)
+  // the same fetcher status the check's `Lists` row shows
   const lists = listsStatus(ctx, nowSec);
 
   // machine values
@@ -175,13 +174,13 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   const topm = psTop(await psText(ctx), ownPidChain());
   const psi = (name: string): string => {
     const v = psiAvg300(`/proc/pressure/${name}`);
-    // psi(): printf "%.1f" of the avg300 value, '' when absent
+    // one decimal of the avg300 value, '' when absent
     return v === null ? '' : fmtF(Number(v), 1);
   };
   const smText = await smartctlText(ctx);
   const sm = parseSmartctl(smText);
-  // the bash keeps the $10 fields raw: ${X:-0}/${X:-?} defaults and the
-  // printf arithmetic coerce at use time
+  // the smartctl fields stay raw strings: missing values default at
+  // use time and numeric fields coerce there
   const ssd =
     smText === ''
       ? null

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // set-quota.ts — user/profile limits of an account
-// (core/accounts/lifecycle.ts setAccountQuota, core/commands split
-// step 4). The usage check and the echo live here.
+// (core/accounts/lifecycle.ts setAccountQuota). The usage check and
+// the echo live here.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
@@ -16,7 +16,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // ${N:?usage}: unset or empty arg → usage error
+  // unset or empty arg → usage error
   const acct = args[0] ?? '';
   const mu = args[1] ?? '';
   const mp = args[2] ?? '';

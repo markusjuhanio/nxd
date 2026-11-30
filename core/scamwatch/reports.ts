@@ -1,7 +1,7 @@
 // core/scamwatch/reports.ts — read-only scan evidence views: list and
 // inspect the JSON/review artifacts under ctx.scanDir. Each artifact
-// stores its verdict once in a `result` block; artifacts written before
-// that block existed are recalculated on every read, as before.
+// stores its verdict once in a `result` block; artifacts without that
+// block are recalculated on every read.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 

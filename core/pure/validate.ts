@@ -1,10 +1,9 @@
 // Name and value validation shared by commands/, the API and the clients.
-// Every pattern names the bash helper it ports (ts-core migration → core/pure).
 // Pure: no node: imports — safe for the browser clients and the API.
 
-// (valid_name) — profile and account-name style.
+// profile and account-name style.
 const NAME_RE = /^[a-z0-9]+$/;
-// full user id argument (acct_name).
+// full user id argument.
 const USER_ID_RE = /^[a-z0-9_]+$/;
 // rate-limit target: user id, "@account" or "ip"-style bare word.
 const RATE_LIMIT_TARGET_RE = /^@?[a-z0-9_]+$/;
@@ -18,7 +17,7 @@ const QPS_RE = /^[0-9]+$/;
 const DOMAIN_RE =
   /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])$/;
 // the generated profile download-path shape (profiles/lifecycle.ts)
-// — 16 hex for new credentials, 32 hex for F4-era store rows
+// — 16 or 32 hex
 const DL_PATH_RE = /^p-(?:[0-9a-f]{16}|[0-9a-f]{32})$/;
 // the store's profile SNI shape: <16-or-32 hex> + '.' + a domain
 const PROFILE_SNI_PREFIX_RE = /^(?:[0-9a-f]{16}|[0-9a-f]{32})\./;
@@ -67,11 +66,9 @@ export const validProfileSni = (s: string): boolean => {
   return PROFILE_SNI_PREFIX_RE.test(s) && validDomain(s);
 };
 
-// bash `[ ]` integer
-// compares (-eq -gt -ge …) are DECIMAL strtoimax(…,10), not $(( ))
-// arithmetic: '010' is 10 and '08' is 8 (verified on bash 3.2). A value
-// past int64 makes the test error (exit 2 → false in &&/||/if), mirrored
-// by null. Returns the value as bigint so compares stay exact.
+// Decimal integer parse for integer compares: digits only, leading zeros
+// are decimal — '010' is 10 and '08' is 8. A value past int64 returns null.
+// Returns the value as bigint so compares stay exact.
 const INT64_MAX = 9223372036854775807n;
 export const bashTestInt = (s: string): bigint | null => {
   if (!/^[0-9]+$/.test(s)) {
@@ -81,10 +78,8 @@ export const bashTestInt = (s: string): bigint | null => {
   return v > INT64_MAX ? null : v;
 };
 
-// "off" or a minute count
-// 1–60 (decimal like the [ -ge/-le ] range check). The bash $(( ARG * 60 ))
-// octal quirk is dropped on purpose (decision 2026-11-17 Q3): a leading-zero
-// value is decimal — '010' is 10 minutes, '08'/'09' are plain 8/9.
+// "off" or a minute count 1–60, decimal: a leading-zero value is decimal —
+// '010' is 10 minutes, '08'/'09' are plain 8/9.
 export const parseDebugMinutes = (s: string): number | 'off' | null => {
   if (s === 'off') {
     return 'off';
@@ -96,7 +91,7 @@ export const parseDebugMinutes = (s: string): number | 'off' | null => {
   return n < 1 || n > 60 ? null : n;
 };
 
-// (own_parse) — lowercases, strips one trailing dot
+// lowercases, strips one trailing dot;
 // "*." prefix means the regex kind stored in own_domains.
 export interface OwnDomain {
   kind: 'exact' | 'regex';
@@ -128,7 +123,7 @@ export const parseOwnDomain = (input: string): OwnDomain | null => {
 
 // The (kind, name) → display form the own-domain audit lines and
 // show-domains share: regex-kind rows print as "*.name",
-// exact rows as the bare name (own_show_name's inverse on parsed data).
+// exact rows as the bare name.
 export const ownDomainShown = (
   kind: OwnDomain['kind'],
   name: string,

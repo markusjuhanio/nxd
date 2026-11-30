@@ -2,9 +2,9 @@ import type { DotQuery } from '../dnsdist/dot.ts';
 import type { ListFetch } from '../lists/fetch.ts';
 import type { DiscoverFetch } from '../scamwatch/discovery.ts';
 import type { DevinFetch } from '../scamwatch/scanner.ts';
-// core/runtime/context.ts — every server path in one object. Commands take a
-// ServerContext so tests run against a temp-dir copy; entry points never
-// construct one, they get serverContext from runEntry (core/runtime/cli.ts).
+// Every server path in one object. Commands take a ServerContext so tests
+// run against a temp-dir copy; entry points never construct one, they get
+// serverContext from runEntry (core/runtime/cli.ts).
 import type { ListCategory } from '../store/db.ts';
 import type { DynFetch } from '../system/dyndns.ts';
 import type { UpdateFetch } from '../system/updates.ts';
@@ -14,11 +14,11 @@ export interface ServerContext {
   adminAuditDir: string;
   backupMountDir: string;
   backupRecipient: string;
-  // the `[ -e "/$p" ]` filter and `tar -C /` share
-  // one root; tests point it at a temp-dir fixture tree
+  // the backup-path existence filter and the tar extraction share one
+  // root; tests point it at a temp-dir fixture tree
   backupRoot: string;
   binDir: string;
-  // roadmap 2b A4 — the versioned cdb bundle (v<n>/ dirs + `current`)
+  // the versioned cdb bundle (v<n>/ dirs + `current`)
   bundleDir: string;
   caddyAcmeDir: string;
   caddyfile: string;
@@ -37,8 +37,8 @@ export interface ServerContext {
   // test hook: scan-discover's source fetcher (production default fetch —
   // same pattern as listFetch/devinFetch)
   discoverFetch?: DiscoverFetch;
-  // stage C1 — the bundle version dnsdist's maintenance() reports it
-  // loaded (check's Bundle row compares it with currentBundleVersion)
+  // the bundle version dnsdist's maintenance() reports it loaded
+  // (check's Bundle row compares it with currentBundleVersion)
   dnsdistBundleVersion: string;
   dnsdistConf: string;
   // dnsdist's DoH usage dump (`last=` + per-minute req buckets),
@@ -116,8 +116,8 @@ export const serverContext: ServerContext = {
   dnsdistDoh: '/run/dnsdist/doh',
   dnsdistTlsDir: '/etc/dnsdist/tls',
   dnsdistUpstream: '/run/dnsdist/upstream',
-  // FC_PATHS default — env overrides are not ported (the
-  // root tool must not be steered by env); tests set ctx.fileCheckPaths.
+  // fixed list — no env override (the root tool must not be steered by
+  // env); tests set ctx.fileCheckPaths.
   fileCheckPaths: [
     '/etc/ssh',
     '/etc/caddy',

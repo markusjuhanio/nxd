@@ -2,9 +2,8 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 // show-domains.ts — own allow/deny domains of a profile, a user (all
-// levels) or an account (ports show-domains). Arg parsing and the
-// section printing live here; the listing is
-// core/users/own-domains.ts listOwnDomains (core/commands split step 3).
+// levels) or an account. Arg parsing and the section printing live
+// here; the listing is core/users/own-domains.ts listOwnDomains.
 import type { OwnKey, OwnTargetSpec } from '../../core/users/own-domains.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
@@ -42,12 +41,12 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   if (args.length === 1 && !args[0].startsWith('@')) {
     const usr = requireStoreUser(ctx, args[0]);
     const rows = storeProfiles(ctx, usr);
-    // first acct= across the rows (head -n1)
+    // first acct= across the rows
     const acct = rows[0]?.acct ?? '';
     io.out.write(`own domains · ${usr}\n`);
     show(ctx, io, 'user (all profiles)', { level: 'user', target: usr });
-    // profile names in seq (file) order, empty
-    // values dropped like the old luaFields grep (profilePairsOf)
+    // profile names in seq (file) order, empty values dropped
+    // (profilePairsOf)
     const profs = profilePairsOf(rows).map(([, p]) => p);
     for (const prof of profs) {
       show(ctx, io, `profile ${prof}`, {
@@ -58,8 +57,8 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     show(ctx, io, `account @${acct}`, { level: 'account', target: acct });
     return 0;
   }
-  // own_args resolves the target; a domain
-  // argument parses first (invalid domain beats usage) then is refused
+  // a domain argument parses first (invalid domain beats usage),
+  // then is refused
   const first = args[0];
   let spec: OwnTargetSpec;
   let rest: string[];
@@ -74,8 +73,8 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     rest = args.slice(2);
   }
   const t = resolveOwnTarget(ctx, spec);
-  // own_args parses a single extra arg as a domain — an invalid domain
-  // beats the usage refusal — then any extra arg is refused
+  // a single extra arg parses as a domain — an invalid domain beats
+  // the usage refusal — then any extra arg is refused
   const domain = rest.length === 1 ? requireOwnDomain(rest[0]) : null;
   if (rest.length > 1 || domain !== null) {
     throw new NxdError('usage', USAGE);

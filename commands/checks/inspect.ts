@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // inspect.ts — prints one user's users.cdb records: the per-profile
-// data dnsdist will enforce (roadmap 2b A5). getInspect collects, this
+// data dnsdist will enforce. getInspect collects, this
 // renders the blocks; secrets (DoH paths, DoT names) are never shown.
 import type { OwnRule, UserRecord } from '../../core/cdb/records.ts';
 import type { Io } from '../../core/runtime/cli.ts';
@@ -57,7 +57,7 @@ const profileBlock = (
 };
 
 export const main = (ctx: ServerContext, args: string[], io: Io): number => {
-  // ${1:?} style: user required, profile optional but non-empty when given
+  // user required, profile optional but non-empty when given
   if (args.length < 1 || args.length > 2 || args[0] === '' || args[1] === '') {
     throw new NxdError('usage', USAGE);
   }

@@ -1,7 +1,6 @@
 import type { Readable } from 'node:stream';
 
-// core/runtime/cli.ts — the entry-point convention every commands/**/*.ts
-// file copies (docs/ki/server/06-conventions.md → TypeScript entry points):
+// The entry-point convention every commands/**/*.ts file copies:
 //
 //   if (isMainModule(import.meta.url)) {
 //     await runEntry({ needsRoot: true, main });
@@ -23,9 +22,9 @@ import { assertNodeMajor } from './node.ts';
 
 export interface Io {
   err: { write(chunk: string): unknown };
-  in?: Readable; // bash stdin for `read` prompts (confirm)
+  in?: Readable; // stdin for the confirm prompts
   out: { write(chunk: string): unknown };
-  tty?: boolean; // bash [ -t 1 ] — true when stdout is a terminal
+  tty?: boolean; // true when stdout is a terminal
 }
 
 export const stdio: Io = {
@@ -44,12 +43,12 @@ export type Main = (
 export type ConfirmResult = 'eof' | 'no' | 'yes';
 
 // Raw-byte read shared by confirm/confirmPartial: collects chunks to the
-// first '\n' or stream end, then returns the first line IFS-trimmed of
-// [ \t] only (\r is not IFS and still fails the regex) plus whether a
-// newline was seen. Reads raw bytes — NOT node:readline, which emits a
-// 'line' event for unterminated trailing data and would diverge on
-// `printf y | …`. The prompt prints only when input is a terminal, like
-// bash -p.
+// first '\n' or stream end, then returns the first line trimmed of leading
+// and trailing [ \t] only (\r is not trimmed and still fails the yes regex)
+// plus whether a newline was seen. Reads raw bytes — NOT node:readline,
+// which emits a 'line' event for unterminated trailing data and would
+// diverge on `printf y | …` input. The prompt prints only when input is a
+// terminal.
 const readAnswer = async (
   io: Io,
   prompt: string,
@@ -83,11 +82,10 @@ const readAnswer = async (
 
 const YES_RE = /^[yY]([eE][sS])?$/;
 
-// bash `read -r -p "<prompt>" ANS` + [[ "$ANS" =~ ^[yY]([eE][sS])?$ ]]
-// Three outcomes because
-// `read` returns non-zero when the stream ends before a newline — even
-// after partial data — and the callers' set -e then exits silently with
-// no 'cancelled' line.
+// Answers a yes/no prompt. Three outcomes because a stream that ends
+// before a newline — even after partial data — returns 'eof', so callers
+// can exit silently with no 'cancelled' line; otherwise the trimmed line
+// is 'yes' when it matches /^[yY]([eE][sS])?$/ and 'no' when it does not.
 export const confirm = async (
   io: Io,
   prompt: string,
@@ -99,12 +97,10 @@ export const confirm = async (
   return YES_RE.test(line) ? 'yes' : 'no';
 };
 
-// Same read+regex as confirm but for a bash `read` in a script WITHOUT
-// set -e: EOF keeps the partial line and the [[ =~ ]] check still runs,
-// so empty input reaches 'cancelled' and a trailing 'y' without newline
-// confirms. There is no 'eof' outcome. The only caller is
-// server/deploy.ts's apply prompt — del-user switched to confirm at
-// split step 2.
+// Same read+regex as confirm, but EOF keeps the partial line and the
+// regex still runs, so empty input answers 'no' and a trailing 'y'
+// without newline confirms. There is no 'eof' outcome. The only caller
+// is server/deploy.ts's apply prompt.
 export const confirmPartial = async (
   io: Io,
   prompt: string,
@@ -127,10 +123,9 @@ export const isMainModule = (moduleUrl: string): boolean => {
   }
 };
 
-// The one error → exit-code + stderr mapping every command goes through
-// (docs/plans/decisions/2026-11-17-core-commands.md): a thrown NxdError or
-// any other value prints errText and exits 1; a failed child program
-// (ExecError) exits with the child's own code — the bash set -e status.
+// The one error → exit-code + stderr mapping every command goes through:
+// a thrown NxdError or any other value prints errText and exits 1; a
+// failed child program (ExecError) exits with the child's own exit code.
 // runEntry uses it, and command tests call it directly.
 export const runMain = async (
   main: Main,
@@ -151,9 +146,9 @@ export const runEntry = async (opts: {
   needsRoot: boolean;
 }): Promise<void> => {
   assertNodeMajor();
-  // bash parity: a closed pipe (`file-check | head -n1` in check-all)
-  // kills the writer with SIGPIPE silently; Node reports it as an async
-  // 'error' on stdout → exit quietly instead of an uncaught stack trace
+  // a closed pipe (`file-check | head -n1` in check-all) kills the writer
+  // silently; Node reports it as an async 'error' on stdout → exit quietly
+  // instead of an uncaught stack trace
   process.stdout.on('error', (err: NodeJS.ErrnoException) => {
     if (err.code === 'EPIPE') {
       process.exit(0);

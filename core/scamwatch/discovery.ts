@@ -1,5 +1,5 @@
-// core/scamwatch/discovery.ts — background candidate discovery
-// (roadmap 6b): hourly cron fetches crt.sh certificate transparency and
+// core/scamwatch/discovery.ts — background candidate discovery:
+// hourly cron fetches crt.sh certificate transparency and
 // the Traficom/NCSC-FI RSS feed, keeps only hosts containing a brand
 // keyword, and submits them to the private scan queue in the
 // background lane. Traficom articles about scams that name no known
@@ -27,7 +27,7 @@ import {
 // minimal fetch surface — tests inject a fake; global fetch satisfies
 // it (same pattern as lists/fetch.ts ListFetch). `body` (the byte
 // stream) and `headers` (read to walk redirect hops) are optional — a
-// fake without them keeps the old text() path.
+// fake without them falls back to the text() path.
 export interface DiscoverFetchResponse {
   body?: null | ReadableStream<Uint8Array>;
   headers?: { get(name: string): string | null };

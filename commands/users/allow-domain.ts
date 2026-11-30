@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
-// allow-domain.ts — own allow rules in the store (the gravity.db write
-// is gone since C2-1; ports allow-domain; set -e): kids/threat
+// allow-domain.ts — own allow rules in the store: kids/threat
 // profile allows bypass that protection, so they ask first. Arg
 // parsing, the confirm and the output live here; the store write is
-// core/users/own-domains.ts addOwnDomain (core/commands split step 3).
+// core/users/own-domains.ts addOwnDomain.
 import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
 
 import { confirm, isMainModule, runEntry } from '../../core/runtime/cli.ts';
@@ -24,9 +23,9 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // allow-domain + own_args arg order: usage on the missing target
-  // args first, then target resolution, then the domain count/parse —
-  // a bad target beats a bad domain, extra args are usage
+  // arg order: usage on the missing target args first, then target
+  // resolution, then the domain count/parse — a bad target beats a
+  // bad domain, extra args are usage
   if (args.length === 0) {
     throw new NxdError('usage', USAGE);
   }
@@ -49,8 +48,7 @@ export const main = async (
   }
   const domainArg = rest[0];
   const dom = requireOwnDomain(domainArg);
-  // the confirm; 'eof' exits silently like the
-  // bash `read` failure under set -e, 'no' prints cancelled
+  // the confirm; 'eof' exits silently, 'no' prints cancelled
   if (t.level === 'profile' && (t.prof === 'kids' || t.prof === 'threat')) {
     const ans = await confirm(
       io,
@@ -64,9 +62,9 @@ export const main = async (
       return 1;
     }
   }
-  // the own_add store write inside
-  // addOwnDomain; a store failure keeps the child's exit code via
-  // runMain. A duplicate row reads 'already present', not 'allowed'.
+  // the store write is inside addOwnDomain; a store failure
+  // propagates through runMain — a failed child keeps its own exit
+  // code. A duplicate row reads 'already present', not 'allowed'.
   const added = await addOwnDomain(ctx, t, 'allow', dom);
   const where =
     t.level === 'profile'

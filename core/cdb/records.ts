@@ -1,17 +1,17 @@
 import type { ListCategory } from '../store/db.ts';
 
 import { LIST_CATEGORIES } from '../lists/sources.ts';
-// core/cdb/records.ts — the bundle's key/value layouts, both
-// directions (roadmap 2b A4). blocklist.cdb keys are DNS wire names
-// (core/cdb/names.ts) and 2-byte category-mask values; users.cdb keys
-// are the raw DoH path and DoT SNI strings and v1 binary user
+// The bundle's key/value layouts, both directions. blocklist.cdb keys
+// are DNS wire names (core/cdb/names.ts) and 2-byte category-mask
+// values; users.cdb keys are profile SNI strings and
+// `u/<user>/<profile>` aliases, and values are v1 binary user
 // records. The dnsdist Lua readers parse the same layouts — encode
 // and decode change together.
 import { NxdError } from '../runtime/errors.ts';
 
-// category → bit position, fixed by LIST_CATEGORIES order. A4 ships
-// eight categories so a mask fits one byte; a ninth would need the
-// record format bumped, so the map throws instead of wrapping.
+// category → bit position, fixed by LIST_CATEGORIES order. Eight
+// categories fit one byte; a ninth would need the record format bumped,
+// so the map throws instead of wrapping.
 export const CATEGORY_BITS: ReadonlyMap<ListCategory, number> = new Map(
   LIST_CATEGORIES.map((c, i) => [c, i]),
 );
@@ -49,8 +49,8 @@ export const decodeBlockValue = (
 };
 
 // One own-domain rule inside the user record: allow/deny plus below =
-// the Pi-hole 'regex' kind ((\.|^)name$ — name and everything under
-// it); below = false is the 'exact' kind.
+// the regex kind ((\.|^)name$ — name and everything under it);
+// below = false is the exact kind.
 export interface OwnRule {
   action: 'allow' | 'deny';
   below: boolean;
@@ -63,7 +63,7 @@ export interface OwnRule {
 //   0  u8    version (= 1)
 //   1  u8    profile's blocklist category mask (same bits as above)
 //   2  u8    flags — bit0 = stats off, bit1 = threat log off
-//   3  u8    reserved — was the ECS profile number; always 0 since C2-2
+//   3  u8    reserved — always 0; reusing it needs a record-version bump
 //   4  u32be debug expiry epoch seconds (0 = none)
 //   8  u32be per-profile qps limit (0 = none)
 //   12 u32be account-wide qps limit (0 = none)
@@ -115,7 +115,7 @@ export const encodeUserRecord = (r: UserRecord): Buffer => {
   out[0] = USER_RECORD_VERSION;
   out[1] = r.categories & 0xff;
   out[2] = (r.statsOff ? 1 : 0) | (r.threatlogOff ? 2 : 0);
-  out[3] = 0; // reserved — the ECS profile number left with C2-2
+  out[3] = 0; // reserved zero — reusing this byte needs a record-version bump
   out.writeUInt32BE(r.debugUntil >>> 0, 4);
   out.writeUInt32BE(r.userLimit >>> 0, 8);
   out.writeUInt32BE(r.accountLimit >>> 0, 12);

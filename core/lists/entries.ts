@@ -1,11 +1,7 @@
 // core/lists/entries.ts — scan_entries rows: expiring threat blocks
-// the blocklistEntries generator emits (roadmap 6d-1, decision
-// docs/plans/decisions/2026-11-27-zero-day-scam-detection.md; shipped
-// as scam_entries/scam-entries, renamed block_entries/block-entries,
-// then scan_entries/scan-entries 2026-11-28 — the scan-* command
-// family name won). 6d-2 adds the pipeline writers: scanEntryPublish
-// (a candidate verdict auto-publishes, source 'scan') and
-// scanEntryRevalidationClose (a rejected rescan closes early).
+// the blocklistEntries generator emits, plus the pipeline writers:
+// scanEntryPublish (a candidate verdict auto-publishes, source 'scan')
+// and scanEntryRevalidationClose (a rejected rescan closes early).
 // add/remove are writeStore + publishBlocklistCdb like lists-update's
 // tail; sweepScanEntries is the scan-worker cron's expiry pass — it
 // only writes and republishes when an active row just went past expiry.
@@ -167,7 +163,7 @@ export interface ScanEntryPublishResult {
   row: ScanEntryRow;
 }
 
-// The scan pipeline's auto-publish (roadmap 6d-2): a candidate verdict
+// The scan pipeline's auto-publish: a candidate verdict
 // writes the same row shape as a manual add with source 'scan' and the
 // default expiry. A 'closed' row is never resurrected and an active
 // 'manual' row is never overwritten — both are the owner's explicit
@@ -225,7 +221,7 @@ export const scanEntryPublish = async (
   return result;
 };
 
-// Revalidation reject (roadmap 6d-2): a rescan that cleared the host
+// Revalidation reject: a rescan that cleared the host
 // closes the entry early instead of waiting for expiry. Only an
 // active 'scan' row flips — 'manual' rows are the owner's own expiry
 // management, an already-'expired' row keeps its mark, and a

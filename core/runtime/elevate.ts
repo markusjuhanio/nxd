@@ -1,7 +1,6 @@
-// core/runtime/elevate.ts — re-exec this entry point under sudo when not root,
-// replacing the bash `exec sudo "$0" "$@"` first line of every script.
-// sudo gets the resolved .ts path + node binary explicitly so PATH and the
-// symlinked /usr/local/bin name do not matter.
+// Re-exec this entry point under sudo when not root. sudo gets the
+// resolved .ts path + node binary explicitly so PATH and the symlinked
+// /usr/local/bin name do not matter.
 import { realpathSync } from 'node:fs';
 
 import { bin } from './bin.ts';

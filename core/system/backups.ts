@@ -5,8 +5,7 @@
 // <mnt>/infra/infra-backup-<D>.tgz.age, mirror admin-audit, prune
 // archives older than 7 days, refresh backup.status
 // (TS/SIZE/COUNT/FREE — the format `check` reads). The disk is
-// unmounted on every exit like the bash EXIT trap: success, failure
-// or signal.
+// unmounted on every exit path: success, failure or signal.
 import {
   existsSync,
   mkdirSync,
@@ -80,29 +79,28 @@ const LIST_PATHS = [
   'var/lib/admin-audit',
 ];
 
-// `[ -e "/$p" ] && LIST="$LIST $p"` (bash -e
-// follows symlinks; existsSync does too)
+// only paths that exist are collected (symlinks are followed)
 export const infraList = (root: string): string[] => {
   return LIST_PATHS.filter((p) => existsSync(join(root, p)));
 };
 
-// `head -n1` of merged output — first line with its newline
+// first line with its newline
 const head1 = (s: string): string => {
   const i = s.indexOf('\n');
   return i < 0 ? s : s.slice(0, i + 1);
 };
 
-// the state/* writers in bash order. dir is the
-// mktemp workdir (bash cd'd into it); state/ is created inside it.
+// the state/* writers. dir is the temp workdir; state/ is created
+// inside it.
 export const collectState = async (
   ctx: ServerContext,
   dir: string,
 ): Promise<void> => {
   const stateDir = join(dir, 'state');
   mkdirSync(stateDir, { recursive: true });
-  // `cmd > state/<name> [2>/dev/null] [|| true]`: stdout lands in the
-  // file even when a `|| true` command exits non-zero; the bash
-  // 2>/dev/null lines become stderr 'ignore', the rest inherit.
+  // stdout lands in the file even when an allow-fail command exits
+  // non-zero; allow-fail commands get stderr 'ignore', the rest
+  // inherit.
   const put = async (
     name: string,
     argv: string[],
@@ -132,9 +130,8 @@ export const collectState = async (
     true,
   );
   writeFileSync(join(stateDir, 'hostname.txt'), `${hostname()}\n`);
-  // the brace group: every command's stderr
-  // joins the file too (group 2>&1); dnsdist/unbound keep only their
-  // first line like `| head -n1`
+  // every command's stderr joins the file too (stderr 'merge');
+  // dnsdist/unbound keep only their first stdout line
   const v = async (argv: string[]): Promise<string> => {
     const r = await run(argv, {
       allowFail: true,
@@ -143,8 +140,8 @@ export const collectState = async (
     });
     return r.stdout;
   };
-  // `unbound -V | head -n1` — stdout through head, but its stderr
-  // bypasses head and lands in the file unfiltered (group 2>&1)
+  // unbound: first stdout line, but its stderr lands in the file
+  // unfiltered
   const ub = async (): Promise<string> => {
     const r = await run([bin.unbound, '-V'], {
       allowFail: true,
@@ -161,9 +158,9 @@ export const collectState = async (
   writeFileSync(join(stateDir, 'versions.txt'), versions);
 };
 
-// Roadmap 2b1 — a consistent node:sqlite snapshot of the store lands in
-// state/ next to the .lua files. Degrades on its own: the note records
-// snapshot/absent/failed and the backup continues either way.
+// a consistent node:sqlite snapshot of the store lands in state/.
+// Degrades on its own: the note records snapshot/absent/failed and
+// the backup continues either way.
 export const snapshotDataDb = async (
   ctx: ServerContext,
   stateDir: string,
@@ -211,9 +208,9 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
       return;
     }
     umounted = true;
-    // a failing EXIT-trap umount replaces the
-    // script's status (exit 1); trapSignals still swallows it on the
-    // signal path where 128+n must win
+    // a failing umount becomes the run's failure (exit 1);
+    // trapSignals still swallows it on the signal path where 128+n
+    // must win
     await run([bin.umount, mnt], { runner: ctx.runner });
   };
   const cleanup = async () => {
@@ -280,8 +277,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
         .split('\n')
         .filter((l) => l !== '')
         .at(-1) ?? '';
-    // `ls -1 <glob> | tail -n 1` under pipefail: no
-    // match prints the ls diagnostic and fails the whole script
+    // no match reports the ls-shaped diagnostic and the run fails
     const names = readdirSync(join(mnt, 'infra'))
       .filter((n) => /^infra-backup-.*\.tgz\.age$/.test(n))
       .sort(cmpStr);
@@ -293,8 +289,8 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
         out,
       };
     }
-    // SIZE from the newest archive, COUNT the
-    // glob, FREE the df --output=avail last line with spaces stripped
+    // SIZE from the newest archive, COUNT the archives, FREE the
+    // df --output=avail last line with spaces stripped
     const last = names.at(-1) ?? '';
     const size = statSync(join(mnt, 'infra', last)).size;
     const dfFree = await run([bin.df, '-h', '--output=avail', mnt], {

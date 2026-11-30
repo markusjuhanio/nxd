@@ -1,5 +1,5 @@
 // core/lists/blocklist.ts — build blocklist.cdb entries from the
-// downloaded lists (roadmap 2b A4). Every lists row contributes its
+// downloaded lists. Every lists row contributes its
 // file ctx.listsDir/listFileName(url); a missing file just counts in
 // the stats — a persistently failing list contributes its last good
 // (or no) file and the `lists` check row already flags it. Lines are
@@ -86,8 +86,8 @@ const isAncestor = (ancRev: string, rev: string): boolean =>
 // then emits one record per unique name in parent-first order. The
 // ancestor stack carries effective "and below" masks so a listed child
 // inherits them transitively. Active unexpired scan_entries rows join
-// the same table as threat-category "and below" records (roadmap
-// 6d-1) — the merge/dedup/ancestor logic treats them like a list line.
+// the same table as threat-category "and below" records — the
+// merge/dedup/ancestor logic treats them like a list line.
 export const blocklistEntries = (
   db: DatabaseSync,
   listsDir: string,

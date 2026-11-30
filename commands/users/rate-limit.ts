@@ -20,7 +20,7 @@ import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { resolveStoreUser } from '../../core/users/users.ts';
 
-// ${k/#_ip/ip}: prefix substitution, so _ip → ip
+// ipDisplay swaps the leading '_ip' prefix for 'ip', so _ip → ip
 // and _ipx → ipx alike.
 const ipDisplay = (k: string): string => {
   return k.startsWith('_ip') ? `ip${k.slice(3)}` : k;

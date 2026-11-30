@@ -1,7 +1,6 @@
-// core/checks/iptag.ts — port of ip-tag and the identical tag()
-// inline in check-details: a short name for an IP — "home", the
+// core/checks/iptag.ts — a short name for an IP: "home", the
 // PTR-derived operator label, or the last two host labels cut to 10.
-// In-process cache replaces the per-IP `tag ip | getline` subprocesses.
+// Results are cached per IP in-process.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { bin } from '../runtime/bin.ts';
@@ -9,7 +8,7 @@ import { parseEnvFile } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 
-// the suffix table in bash case order (first match wins).
+// the suffix table — first match wins.
 const tagFromHost = (h: string): string => {
   if (h === '') {
     return '-';
@@ -39,7 +38,6 @@ const tagFromHost = (h: string): string => {
   if (h.includes('shodan')) {
     return 'Shodan';
   }
-  // awk -F. '{ if (NF>=2) print $(NF-1)"."$NF; else print $0 }' | cut -c1-10
   const labels = h.split('.');
   const last2 =
     labels.length >= 2
@@ -53,7 +51,7 @@ export interface IpTagger {
 }
 
 // The DOMAIN→homeip dig runs once (reads config.env); each
-// tag() is cached per IP like the awk `if (ip in C)` maps.
+// tag() is cached per IP.
 export const makeIpTagger = async (ctx: ServerContext): Promise<IpTagger> => {
   const env = parseEnvFile(readIfExists(ctx.configEnv) ?? '');
   const domain = env.DOMAIN ?? '';
@@ -73,7 +71,7 @@ export const makeIpTagger = async (ctx: ServerContext): Promise<IpTagger> => {
         ],
         { allowFail: true, runner: ctx.runner, stderr: 'ignore' },
       );
-      // head -n1 takes the literal first line, empty included
+      // the literal first line, empty included
       homeIp = r.stdout.split('\n')[0] ?? '';
     } catch {
       homeIp = '';
@@ -95,12 +93,11 @@ export const makeIpTagger = async (ctx: ServerContext): Promise<IpTagger> => {
         {
           allowFail: true,
           runner: ctx.runner,
-          stderr: 'ignore', // 2>/dev/null
-          timeoutMs: 2000, // timeout 2
+          stderr: 'ignore',
+          timeoutMs: 2000,
         },
       );
-      // grep -v '^;' then head -n1: the first non-; line
-      // empty lines count (no skip-empty)
+      // the first non-; line; empty lines count (no skip-empty)
       host = (r.stdout.split('\n').find((l) => !l.startsWith(';')) ?? '')
         .replace(/\.$/, '')
         .toLowerCase();

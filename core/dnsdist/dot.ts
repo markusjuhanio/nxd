@@ -1,9 +1,8 @@
 // core/dnsdist/dot.ts — an in-process DoT A query against dnsdist's
-// loopback :853 listener (roadmap 4e S3). It replaces the dig
-// `+tls +tls-hostname` probes so the profile's DoT name never reaches a
-// child's argv. Wire shape mirrors DOT_QUERY in core/checks/probes.ts:
-// id 0x1234, RD, one A question, an EDNS OPT trailer (the DNS4EU
-// fallback drops EDNS-less TCP queries — roadmap 4c).
+// loopback :853 listener. In-process so the profile's DoT name never
+// reaches a child's argv. Wire shape mirrors DOT_QUERY in
+// core/checks/probes.ts: id 0x1234, RD, one A question, an EDNS OPT
+// trailer (the DNS4EU fallback drops EDNS-less TCP queries).
 import { connect as tlsConnect } from 'node:tls';
 
 import { wireName } from '../cdb/names.ts';
@@ -108,8 +107,8 @@ export const parseARecords = (msg: Buffer): string[] => {
 
 // One A query for `name` over TLS to 127.0.0.1:853 with `servername`
 // as SNI; resolves the answer's A records ([] on any failure — connect
-// error, timeout, short or malformed reply). The cert is not verified:
-// dig +tls did not either — the check is the DNS answer, not the chain.
+// error, timeout, short or malformed reply). The cert is not verified —
+// the check is the DNS answer, not the chain.
 export const dotQuery: DotQuery = ({ name, servername, timeoutMs }) => {
   return new Promise((resolve) => {
     // built up front: a name wireName rejects rejects the promise

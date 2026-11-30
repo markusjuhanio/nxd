@@ -8,21 +8,20 @@ import { isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
 export interface RatelimitEntry {
   key: string; // the raw second field of the sorted "value key" line
-  value: string; // the raw first field (not numeric-normalized, like awk %s)
+  value: string; // the raw first field (not numeric-normalized)
 }
 
 export interface RatelimitStats {
   entries: RatelimitEntry[];
-  ip: number; // RLIP — awk -F= '$1=="ip"{s+=$2}'
-  user: number; // RLUSR — awk -F= '$1!="ip"{s+=$2}'
+  ip: number; // sum of the values keyed 'ip'
+  user: number; // sum of the values keyed anything else
 }
 
 // the shared key=value parser both readers
-// (readRatelimit, live's LIMIT poll) use. awk -F= '{print $2" "$1}'
-// fields: the key is up to the first '=', the value up to the second;
-// lines without '=' give an empty value. awk reads records, not split
-// artifacts: a trailing newline does not create an empty record (middle
-// empty lines DO produce ''/'' rows, like awk on an empty line).
+// (readRatelimit, live's LIMIT poll) use. The key is up to the first
+// '=', the value up to the second; lines without '=' give an empty
+// value. Records, not split artifacts: a trailing newline does not
+// create an empty record (middle empty lines DO produce ''/'' rows).
 export const parseRatelimitEntries = (text: string): RatelimitEntry[] => {
   const lines = text.split('\n');
   if (lines.at(-1) === '') {
@@ -41,8 +40,7 @@ export const parseRatelimitEntries = (text: string): RatelimitEntry[] => {
   });
 };
 
-// Unreadable file → all zeros and no rows, like the
-// bash [ -r "$RLF" ] guard.
+// Unreadable file → all zeros and no rows.
 export const readRatelimit = (ctx: ServerContext): RatelimitStats => {
   const out: RatelimitStats = { entries: [], ip: 0, user: 0 };
   if (!isReadableFile(ctx.ratelimitStats)) {
@@ -54,7 +52,7 @@ export const readRatelimit = (ctx: ServerContext): RatelimitStats => {
   }
   const rows: { line: string; num: number }[] = [];
   for (const { key, value } of parseRatelimitEntries(text)) {
-    // the sum awks read the same $1/$2 fields directly
+    // the sums use the parsed key/value directly
     if (key === 'ip') {
       out.ip += awkNum(value);
     } else {
@@ -62,7 +60,7 @@ export const readRatelimit = (ctx: ServerContext): RatelimitStats => {
     }
     rows.push({ line: `${value} ${key}`, num: awkNum(`${value} ${key}`) });
   }
-  // sort -rn on the "value key" lines
+  // numeric descending sort on the "value key" lines
   sortNumDesc(rows);
   out.entries = rows.map((r) => {
     const f: (string | undefined)[] = r.line.trim().split(/\s+/);

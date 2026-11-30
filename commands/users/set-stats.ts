@@ -17,8 +17,8 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // ${1:?usage}; ${2:?usage}; resolve_user — usage
-  // checks come BEFORE resolve here (unlike the del/rotate commands)
+  // usage checks come BEFORE the user resolves here (unlike the
+  // del/rotate commands)
   const usrArg = args[0] ?? '';
   const mode = args[1] ?? '';
   if (usrArg === '' || mode === '') {

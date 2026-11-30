@@ -1,6 +1,6 @@
-// core/cdb/names.ts — the DNS wire-name encoding shared by the cdb
-// generator, commands/system/cdb-fixture.ts and the future dnsdist
-// lookups (roadmap 2b A4): one format so the three can never drift.
+// The DNS wire-name encoding shared by the cdb generator,
+// commands/system/cdb-fixture.ts and the dnsdist lookups: one format so
+// the three can never drift.
 // Keys are lowercase — dnsdist lowercases the query name before
 // lookup, so the stored form must match.
 import { NxdError } from '../runtime/errors.ts';

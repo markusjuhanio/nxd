@@ -1,10 +1,9 @@
-// core/accounts/lifecycle.ts — the account write side of the
-// core/commands split (decision 2026-11-17, step 4), on the SQLite
-// store since roadmap 2 b2-2: add account (row + shared 150 qps limit
-// in one transaction), set user/profile quotas, delete account (row +
-// limit + own-domain rows). Every write goes through writeStore: BEGIN
-// IMMEDIATE → audit → scoped publish. Typed: data out, NxdError /
-// ExecError on failure, no io, no prompts, no exit codes.
+// core/accounts/lifecycle.ts — the account write side on the SQLite
+// store: add account (row + shared 150 qps limit in one transaction),
+// set user/profile quotas, delete account (row + limit + own-domain
+// rows). Every write goes through writeStore: BEGIN IMMEDIATE → audit
+// → scoped publish. Typed: data out, NxdError / ExecError on failure,
+// no io, no prompts, no exit codes.
 import { randomBytes } from 'node:crypto';
 
 import type { ServerContext } from '../runtime/context.ts';
@@ -30,8 +29,8 @@ import { writeStore } from '../store/publish.ts';
 import { storeAccountUsers, storeProfiles } from '../users/users.ts';
 import { accountRow, accountRows, accountRowStats } from './accounts.ts';
 
-// ERE ^[^[:space:]"\\]+@[^[^:space:]"\\]+$; POSIX
-// [[:space:]] ≈ JS \s for the admin-typed inputs this sees.
+// contact shape: non-space, non-quote, non-backslash chars on both
+// sides of @; JS \s covers the whitespace these admin-typed inputs see.
 const CONTACT_RE = /^[^\s"\\]+@[^\s"\\]+$/;
 // C0 controls + DEL — written as a negated class (printable ASCII and
 // the non-ASCII range stay allowed) to keep no-control-regex quiet;
@@ -42,10 +41,9 @@ export interface AddAccountResult {
   id: string;
 }
 
-// add-account — the account row plus the shared 150 qps limit now
-// commit in ONE writeStore transaction (they were two writes before);
-// opts.onCreated fires after the commit+publish like the command's
-// 'account created:' line.
+// add-account — the account row plus the shared 150 qps limit commit
+// in one writeStore transaction; opts.onCreated fires after the
+// commit+publish, matching where the command prints 'account created:'.
 export const addAccount = async (
   ctx: ServerContext,
   contact: string,
@@ -56,7 +54,6 @@ export const addAccount = async (
     throw new NxdError('invalid', 'contact must be an email address');
   }
   // generate a+6hex until the id is unused
-  // (od -An -N3 -tx1 /dev/urandom | tr -d → 3 bytes = 6 hex chars)
   const ids = new Set(accountRows(ctx).map((r) => r.id));
   let id = opts?.id ?? '';
   if (id === '') {
@@ -78,7 +75,7 @@ export const addAccount = async (
       if (listAccountRows(db).some((r) => r.contact === contact)) {
         throw new NxdError('conflict', 'contact already has an account');
       }
-      // the bash row's defaults: max_users=5, max_profiles=20
+      // new-account defaults: max_users=5, max_profiles=20
       insertAccountRow(db, {
         contact,
         id,
@@ -103,8 +100,8 @@ export const setAccountQuota = async (
   maxUsers: string,
   maxProfiles: string,
 ): Promise<void> => {
-  // name, then both numbers, then >= 1 (bash [ ]
-  // decimal compares via bashTestInt; null = >int64 → same || branch)
+  // name, then both numbers, then >= 1 (decimal compares via
+  // bashTestInt; null = >int64 → same || branch)
   if (!validName(acct)) {
     throw new NxdError('invalid', 'account must be a-z0-9');
   }
@@ -116,15 +113,13 @@ export const setAccountQuota = async (
   if (muN === null || muN < 1n || mpN === null || mpN < 1n) {
     throw new NxdError('invalid', 'limits must be at least 1');
   }
-  // unknown account (the store read degrades like the
-  // missing-file grep did: no row → not-found)
+  // unknown account: a missing store degrades to no row → not-found
   if (accountRow(ctx, acct) === null) {
     throw new NxdError('not-found', `unknown account: ${acct}`);
   }
-  // NU unique users / NP matching lines, now the
-  // store's profile rows (roadmap 2 b3-2); a missing store already
-  // failed at the accountRow check above, so stats is never null —
-  // the old missing-users.lua 'account uses  profiles' branch is gone.
+  // current usage from the store's profile rows; a missing store
+  // already failed at the accountRow check above, so stats is never
+  // null.
   const stats = accountRowStats(storeProfiles(ctx), acct);
   const nu = stats.users;
   if (muN < BigInt(nu)) {
@@ -151,19 +146,17 @@ export const setAccountQuota = async (
 
 // del-account — everything after the confirm (the command owns it,
 // checks included: it runs the same name/existence/has-users checks
-// before the prompt like today). Deletes the row, clears the shared
-// rate limit and drops the account-level own-domain rows — the drop
-// is unconditional since C2-1 (the Pi-hole group gate is gone).
+// before the prompt). Deletes the row, clears the shared rate limit
+// and drops the account-level own-domain rows unconditionally.
 export const deleteAccount = async (
   ctx: ServerContext,
   acct: string,
 ): Promise<void> => {
-  // valid_name ^[a-z0-9]+$
+  // valid account name ^[a-z0-9]+$
   if (!validName(acct)) {
     throw new NxdError('invalid', `invalid name: ${acct}`);
   }
-  // unknown account (store read, missing store = no
-  // row like the missing-file grep)
+  // unknown account: a missing store degrades to no row → not-found
   if (accountRow(ctx, acct) === null) {
     throw new NxdError('not-found', `unknown account: ${acct}`);
   }
@@ -179,8 +172,8 @@ export const deleteAccount = async (
   }
   // the row delete, the shared-limit clear
   // (rate-limit "@ACCT" 0) and the account-level own-domain rows commit
-  // in one transaction; the in-txn re-check replaces the old fresh file
-  // re-read for the confirm window
+  // in one transaction; the in-transaction re-check covers deletion in
+  // the confirm window
   await writeStore(
     ctx,
     (db) => {

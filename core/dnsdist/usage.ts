@@ -1,9 +1,8 @@
 // usage.ts — query/block usage data: the typed read behind the usage
-// command (ports usage), later consumed by the API. Aggregation is
+// command, later consumed by the API. Aggregation is
 // stats's per-day sums over the store's user/profile → acct map
-// (the users.lua rows since b3-2) plus the ratelimit refusal
-// counters; stats-off rows keep their totals and flag so the printer
-// can dash them (core/commands split, step 1).
+// plus the ratelimit refusal counters; stats-off rows keep their
+// totals and flag so the printer can dash them.
 import type { ServerContext } from '../runtime/context.ts';
 import type { RatelimitStats } from './ratelimit.ts';
 import type { StatTotals } from './stats.ts';
@@ -29,7 +28,7 @@ export interface UsageAccount {
 }
 
 export interface UsageData {
-  accounts: UsageAccount[]; // first-seen users.lua order — callers sort
+  accounts: UsageAccount[]; // first-seen store-row order — callers sort
   days: number;
   firstDay: string | null; // oldest existing stats ymd; null = no data
   limits: RatelimitStats;
@@ -47,8 +46,8 @@ export const getUsage = (ctx: ServerContext, days: number): UsageData => {
   // the window's oldest existing day (null = no data)
   const files = statsDayFiles(ctx, days, nowMs);
   const firstDay = files.length === 0 ? null : files[files.length - 1].ymd;
-  // ACC (user/profile → acct) and OFF (stats=false)
-  // maps over the store's profile rows in seq (file) order (b3-2)
+  // the user/profile → acct map and the stats-off set
+  // over the store's profile rows in seq order
   const acc = new Map<string, string>();
   const off = new Set<string>();
   for (const r of storeProfiles(ctx)) {

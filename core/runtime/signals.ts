@@ -1,10 +1,8 @@
-// core/runtime/signals.ts — bash `trap … EXIT` parity for the exits a
-// try/finally cannot reach: SIGINT/SIGTERM/SIGHUP run the cleanup once,
-// then exit 128+signo (bash verified locally: EXIT trap on SIGTERM →
-// status 143). Normal and error exits stay in the caller's try/finally —
-// call unhook() there first so a late signal cannot run the cleanup a
-// second time. A second signal during the cleanup exits immediately
-// (128+its signo) like a bash trap interrupted mid-run.
+// Cleanup on the exits a try/finally cannot reach: SIGINT/SIGTERM/SIGHUP
+// run the cleanup once, then exit 128+signo. Normal and error exits stay
+// in the caller's try/finally — call unhook() there first so a late signal
+// cannot run the cleanup a second time. A second signal during the cleanup
+// exits immediately with 128+its signo.
 export interface SignalSource {
   on(signal: NodeJS.Signals, listener: () => void): unknown;
   removeListener(signal: NodeJS.Signals, listener: () => void): unknown;

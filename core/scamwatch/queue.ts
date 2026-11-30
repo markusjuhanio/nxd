@@ -33,7 +33,7 @@ const MONTH_MS = 30 * DAY_MS;
 const QUEUED_EXPIRY_MS = 7 * DAY_MS;
 const REVALIDATE_AHEAD_MS = DAY_MS;
 const STALE_SCANNING_MS = 20 * 60 * 1000;
-// background discovery (roadmap 6b): a host stays "seen" for 30 days so
+// background discovery: a host stays "seen" for 30 days so
 // cumulative feeds do not resubmit it; RSS items re-check after 7 days;
 // discovery rows older than 90 days are pruned by runDiscovery.
 const DISCOVERY_HOST_SEEN_MS = 30 * DAY_MS;
@@ -280,8 +280,8 @@ const openScanQueue = (ctx: ServerContext): DatabaseSync => {
   const db = new DatabaseSync(path, { timeout: 5000 });
   db.exec('PRAGMA journal_mode=WAL');
   db.exec(SCAN_QUEUE_SCHEMA);
-  // columns added after the first release — CREATE TABLE IF NOT EXISTS
-  // does not touch existing tables, so add them one by one
+  // CREATE TABLE IF NOT EXISTS does not touch existing tables, so
+  // later columns are added one by one
   const columns = new Set(
     (
       db.prepare('PRAGMA table_info(scan_queue)').all() as {
@@ -504,7 +504,7 @@ const queuedCount = (db: DatabaseSync, lane?: ScanLane): number => {
   return num(row.count, 'count');
 };
 
-// --- background discovery bookkeeping (roadmap 6b) ---
+// --- background discovery bookkeeping ---
 // scan_discovery rows: kind 'host' = seen-suppressed candidate host,
 // kind 'item' = seen RSS article, kind 'source' = per-source last run,
 // kind 'flag' = unknown-brand Traficom article for the owner.
@@ -739,7 +739,7 @@ export const submitScan = async (
   return submitCore(ctx, host, 'user', '');
 };
 
-// Background discovery submission (roadmap 6b). The seen check and the
+// Background discovery submission. The seen check and the
 // background lane cap run before the precheck dig so a full lane costs
 // nothing per run; terminal outcomes mark the host seen for 30 days while
 // queue-full/backoff stay unstored — cumulative feeds retry next run.
@@ -791,7 +791,7 @@ export const submitBackgroundScan = async (
   return result;
 };
 
-// Roadmap 6d-2 revalidation: a scan-published entry inside its last
+// Revalidation: a scan-published entry inside its last
 // REVALIDATE_AHEAD_MS gets one background rescan per expiry. The row's
 // revalidate_ms stores the expires_ms it serves, so a failed attempt is
 // not retried until the entry extends. Manual entries keep their
@@ -1047,7 +1047,7 @@ export const processScanQueue = async (
                   };
                 }
                 const done = markDone(db, row.host, finishMs, attempt);
-                // 6d-2: a candidate verdict publishes itself; a
+                // a candidate verdict publishes itself; a
                 // revalidation reject closes the entry early. Either
                 // failure leaves the queue row done — the scan-review
                 // warn covers a missed publish, an unclosed entry just

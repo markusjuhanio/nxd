@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// file-check.ts — monitored-file drift check (ports file-check):
+// file-check.ts — monitored-file drift check:
 // `file-check accept` saves the sha256/symlink baseline, plain
 // `file-check` diffs the live tree against it and reports changes.
 // check/details call the same checkFiles for their Files/security rows.
@@ -18,8 +18,7 @@ export const main = async (
   const r = await checkFiles(ctx, { accept: args[0] === 'accept' });
   io.err.write(r.diagnostics + (r.crash === null ? '' : `${r.crash}\n`));
   // the only nonzero exit is a missing baseline; a
-  // mid-run crash kept bash's exit code but checkFiles now reports it
-  // through `crash` instead (plan Limits)
+  // mid-run crash is reported through `crash`
   if (r.kind === 'no-baseline') {
     throw new NxdError('failed', filesStatusText(r));
   }

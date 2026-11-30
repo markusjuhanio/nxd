@@ -1,12 +1,9 @@
 // core/users/own-domains.ts — the own-domain rules: resolving a
 // <user> <profile> | <user> all | @<account> target,
-// listing a level's rules and the write side. Store-only since C2-1
-// (was core/pihole/own-domains.ts): the Pi-hole group machinery,
-// gravity.db SQL and `pihole reloadlists` are gone — an own_domains
-// row IS the rule and the publish path rebuilds users.cdb ~1 s after
-// each write. Typed like the port was: resolveOwnTarget takes an
-// OwnTargetSpec and throws NxdError, the write functions take the
-// parsed domain.
+// listing a level's rules and the write side. An own_domains row IS
+// the rule and the publish path rebuilds users.cdb ~1 s after each
+// write. Typed: resolveOwnTarget takes an OwnTargetSpec and throws
+// NxdError, the write functions take the parsed domain.
 import type { OwnDomain } from '../pure/validate.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
@@ -39,7 +36,7 @@ export interface OwnTarget {
 export type OwnTargetSpec =
   { acct: string } | { profile: string; user: string };
 
-// The old own_args checks as NxdError — 'invalid' for bad/ambiguous
+// The target argument checks as NxdError — 'invalid' for bad/ambiguous
 // names, 'not-found' for an unknown account, user or profile. The
 // argument-count usage checks stay in the commands (they own 'usage').
 export const resolveOwnTarget = (
@@ -66,7 +63,7 @@ export const resolveOwnTarget = (
     target.label = `@${acct}`;
     return target;
   }
-  // the resolve_user + row existence pair (store readers since b3-1)
+  // the name resolution + row existence pair
   const usr = requireStoreUser(ctx, spec.user);
   const prof = spec.profile;
   if (prof === 'all') {
@@ -117,11 +114,10 @@ export const ownStoreKey = (t: OwnTarget): OwnKey => {
 };
 
 // The level's allow/deny rows as "action domain" lines — regex-kind
-// rows print the stored bare name as "*.name" like own_show_name did.
-// The old gravity ORDER BY (type % 2, domain) maps to: allow before
-// deny, regex before exact (the '(\.|^)name$' pattern text sorted
-// before every bare name), then name. A missing store reads as an
-// empty list — the commands print `· 0` / `  none` either way.
+// rows print the stored bare name as "*.name". Sort order: allow
+// before deny, regex before exact (the '(\.|^)name$' pattern text
+// sorts before every bare name), then name. A missing store reads as
+// an empty list — the commands print `· 0` / `  none` either way.
 export const listOwnDomains = (ctx: ServerContext, key: OwnKey): string[] => {
   const rows = (
     readStore(ctx.dataDb, (db) => listOwnDomainRows(db)) ?? []
@@ -139,17 +135,15 @@ export const listOwnDomains = (ctx: ServerContext, key: OwnKey): string[] => {
 
 export type OwnAction = 'allow' | 'deny';
 
-// The old OWN_MAX. The cap keeps the group
-// semantics it had in gravity: profile rules count both actions
-// together (the p_ group was shared), user and account count per
-// action (ua_/ud_, aa_/ad_ were separate groups).
+// The cap counts: profile rules count both actions together, user
+// and account count per action.
 const OWN_MAX = 200;
 const PER_ACTION: ReadonlySet<OwnLevel> = new Set(['account', 'user']);
 
-// own_add store-only: the cap check and the insert run in the same
-// writeStore transaction — a limit hit rolls back before audit or
-// publish, a store failure exits non-zero like before. comment 'own'
-// marks CLI-made rules (imported admin rules keep their reason).
+// own_add: the cap check and the insert run in the same writeStore
+// transaction — a limit hit rolls back before audit or publish, a
+// store failure exits non-zero. comment 'own' marks CLI-made rules
+// (imported admin rules keep their reason).
 export const addOwnDomain = async (
   ctx: ServerContext,
   t: OwnTarget,
@@ -169,7 +163,7 @@ export const addOwnDomain = async (
         undefined,
         PER_ACTION.has(key.level) ? action : undefined,
       );
-      // the `n -lt 200` test — a limit breach reads as 'limit'
+      // a limit breach reads as 'limit'
       if (!(n < OWN_MAX)) {
         throw new NxdError(
           'limit',
@@ -191,10 +185,9 @@ export const addOwnDomain = async (
   );
 };
 
-// own_del store-only: false when the level has no matching rule — a
-// missing store reads as "no rule" exactly like the failed gravity
-// read did. Both actions of the name+kind go in one transaction; the
-// audit writes only when rows actually went.
+// own_del: false when the level has no matching rule — a missing
+// store reads as "no rule". Both actions of the name+kind go in one
+// transaction; the audit writes only when rows actually went.
 export const deleteOwnDomain = async (
   ctx: ServerContext,
   t: OwnTarget,

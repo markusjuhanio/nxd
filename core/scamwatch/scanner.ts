@@ -481,9 +481,9 @@ export const scanDomainAttempt = async (
   };
 };
 
-// Scan one bare domain and write the two review artifacts. This wrapper keeps
-// the original throwing behavior for existing callers; the queue worker uses
-// scanDomainAttempt so a completed failed attempt can be recorded as data.
+// Scan one bare domain and write the two review artifacts. This wrapper
+// throws on failure; the queue worker uses scanDomainAttempt so a completed
+// failed attempt can be recorded as data.
 export const scanDomain = async (
   ctx: ServerContext,
   input: string,

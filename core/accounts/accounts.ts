@@ -1,8 +1,6 @@
-// core/accounts/accounts.ts — account reads from the SQLite store
-// (roadmap 2 b2-2): the accounts table is authoritative, accounts.lua
-// is gone. User/profile counts and the per-account rows come from the
-// profiles table and the shared limit from the limits table since
-// roadmap 2 b3-2 — the last users.lua/limits.lua readers are gone.
+// core/accounts/accounts.ts — account reads from the SQLite store:
+// user/profile counts and the per-account rows come from the profiles
+// table, the shared limit from the limits table.
 import type { ServerContext } from '../runtime/context.ts';
 import type { AccountRow, ProfileRow } from '../store/db.ts';
 
@@ -13,7 +11,7 @@ import { getAccountRow, listAccountRows, readStore } from '../store/db.ts';
 import { storeProfiles } from '../users/users.ts';
 
 // ctx-level readers so callers do not each wire readStore: a missing
-// store degrades to an empty set like a missing accounts.lua did.
+// store degrades to an empty set.
 export const accountRows = (ctx: ServerContext): AccountRow[] => {
   return readStore(ctx.dataDb, listAccountRows) ?? [];
 };
@@ -25,7 +23,7 @@ export const accountRow = (
   return readStore(ctx.dataDb, (db) => getAccountRow(db, id)) ?? null;
 };
 
-// ---------- typed read functions (core/commands split, step 1) ----------
+// ---------- typed read functions ----------
 
 export interface AccountSummary {
   account: string;
@@ -37,10 +35,9 @@ export interface AccountSummary {
   userCount: number;
 }
 
-// over store profile
-// rows — the accountRowStats semantics: profiles = the rows whose acct
-// is the account (a user="" row still counts as a profile), users =
-// distinct non-empty user ids (the old luaFields [^"]+ grep parity).
+// Counts over store profile rows: profiles = the rows whose acct is
+// the account (a user="" row still counts as a profile), users =
+// distinct non-empty user ids.
 export const accountRowStats = (
   rows: readonly ProfileRow[],
   acct: string,
@@ -93,7 +90,6 @@ export const getAccount = (
   ctx: ServerContext,
   acct: string,
 ): AccountDetails => {
-  // [[ "$ACCT" =~ ^[a-z0-9]+$ ]]
   if (!validName(acct)) {
     throw new NxdError('invalid', 'account must be a-z0-9');
   }

@@ -1,9 +1,8 @@
-// core/runtime/errors.ts — the typed error every core function throws on
-// failure (docs/plans/decisions/2026-11-17-core-commands.md): commands and
-// the API map `kind` to an exit code / JSON error; the message is the exact
-// lowercase text printed today.
+// The typed error every core function throws on failure: commands and the
+// API map `kind` to an exit code / JSON error; the message is the exact
+// lowercase text printed to the user.
 // errText is the shared `err instanceof Error ? err.message : String(err)`
-// helper (workarounds report #13, 4th bullet).
+// helper.
 
 export type NxdErrorKind =
   | 'conflict'

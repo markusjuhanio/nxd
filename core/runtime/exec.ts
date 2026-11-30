@@ -1,5 +1,5 @@
-// core/runtime/exec.ts — the only way root code starts external programs.
-// Contract: "exec.ts API" — docs/ki/core/01-shared-core.md (origin: ts-core migration).
+// The only way root code starts external programs.
+// Contract: "exec.ts API" — docs/ki/core/01-shared-core.md.
 // argv arrays only, shell never involved; secrets reach a child via `input`
 // (stdin, then EOF) or a fetch body — never argv or env. Config values are
 // never written into process.env: each call merges opts.env ephemerally.
@@ -14,7 +14,7 @@ import { createInterface } from 'node:readline';
 import { StringDecoder } from 'node:string_decoder';
 
 export type StdioOpt = 'capture' | 'inherit' | 'ignore';
-export type StderrOpt = StdioOpt | 'merge'; // 'merge' = bash 2>&1 (stderr joins stdout)
+export type StderrOpt = StdioOpt | 'merge'; // 'merge' = stderr joins stdout (2>&1)
 
 export interface RunResult {
   code: number | null; // exit code; null on signal/timeout/spawn failure
@@ -91,9 +91,9 @@ const execMessage = (i: {
   return `${cmd} exited with code ${i.code}`;
 };
 
-// The exit status bash's set -e would propagate for a failed child: the
-// child's code, else 128+signo for a signal death, else 1. The parameter is
-// the minimal spawn-result shape — ExecError and RunResult both satisfy it.
+// The exit status for a failed child: the child's code, else 128+signo for
+// a signal death, else 1. The parameter is the minimal spawn-result shape —
+// ExecError and RunResult both satisfy it.
 export const execCode = (err: {
   code: number | null;
   signal: NodeJS.Signals | null;
@@ -142,12 +142,11 @@ const SHELLS = new Set([
 ]);
 
 // Any shell as argv[0] is refused, whatever the args: a script operand, -c,
-// stdin-fed commands (`bash`, `bash -s`, `bash -`) and option tricks all run
-// strings the same way. basename is lowercased — case-insensitive filesystems
-// resolve BASH → bash. allowShell:true is the explicit escape hatch; no
-// current caller needs it (deploy.ts's `bash -n` loop was removed at S12).
-// A pre-TS deploy rollback execs the script directly — no allowShell.
-// Launcher-wrapped forms (`env bash`, `sudo bash`) are not unwrapped —
+// stdin-fed commands (a bare shell name, `-s`, `-`) and option tricks all
+// run strings the same way. basename is lowercased so a case-insensitive
+// filesystem cannot sneak an uppercase shell name past the check.
+// allowShell:true is the explicit escape hatch; no current caller needs it.
+// Launcher-wrapped forms (`env sh`, `sudo sh`) are not unwrapped —
 // convention + review covers them.
 const isShellArgv0 = (argv: readonly string[]): boolean => {
   return argv.length > 0 && SHELLS.has(basename(argv[0]).toLowerCase());
@@ -253,7 +252,7 @@ const launch = (cfg: LaunchConfig): Launched => {
     child.stdin?.on('error', noop); // EPIPE when the child exits before reading
     if (cfg.input !== undefined) {
       // exec.ts owns this stdin: write the data, then EOF. A 'pipe' stdin with
-      // no input is left open — a pipe() stage feeds it via stream wiring.
+      // no input is left open — pipe() stream wiring feeds it.
       child.stdin?.write(cfg.input);
       child.stdin?.end();
     }
@@ -316,7 +315,7 @@ const launch = (cfg: LaunchConfig): Launched => {
 };
 
 export interface RunOptions {
-  allowFail?: boolean; // non-zero/signal → resolve instead of throwing (bash || true)
+  allowFail?: boolean; // non-zero/signal → resolve instead of throwing
   allowShell?: boolean; // permit a shell argv[0]; default false = reject (see isShellArgv0)
   cwd?: string;
   env?: Record<string, string>; // merged over process.env, ephemeral per call
@@ -324,10 +323,10 @@ export interface RunOptions {
   killAfterMs?: number; // TERM→KILL grace after a timeout, default 5000
   maxBufferBytes?: number; // per captured stream; unset = no cap
   runner?: Runner; // test injection; entry points never pass it
-  stderr?: StderrOpt; // default 'inherit' (bash parity)
+  stderr?: StderrOpt; // default 'inherit'
   stdin?: 'ignore' | 'inherit'; // default 'ignore'
   stdout?: StdioOpt; // default 'capture'
-  timeoutMs?: number; // per child; default 0 = no timeout (bash parity)
+  timeoutMs?: number; // per child; default 0 = no timeout
 }
 
 // 'capture' and 'merge' both need the stream piped so exec.ts can route it
@@ -373,8 +372,8 @@ export const run = async (
   });
 
   if (stderrMode === 'merge' && l.child.stderr) {
-    // 2>&1: route the child's stderr into its stdout destination, in arrival
-    // order (best-effort interleave, same as execa's `all`)
+    // stderr 'merge': route the child's stderr into its stdout destination,
+    // in arrival order (best-effort interleave)
     l.child.stderr.on('error', noop);
     l.child.stderr.on('data', (chunk: Buffer) => {
       if (collectStdout) {
@@ -396,8 +395,8 @@ export const run = async (
     stderr: stderrMode === 'capture' ? text(l.stderrBuf) : '',
     stdout: collectStdout ? text(l.stdoutBuf) : '',
   };
-  // allowFail mirrors `|| true`: it covers non-zero exit and signals only.
-  // Spawn errors, timeouts and output-limit kills always reject.
+  // allowFail covers non-zero exit and signals only. Spawn errors, timeouts
+  // and output-limit kills always reject.
   const operational = l.spawnError !== null || l.timedOut || l.outputLimit;
   const exitFailed = signal !== null || code !== 0;
   if (operational || (exitFailed && !opts.allowFail)) {
@@ -432,7 +431,7 @@ export interface PipeOptions {
   killAfterMs?: number;
   last?: { stdout?: StdioOpt }; // default 'capture'
   maxBufferBytes?: number; // per captured stream (last stdout, captured stderrs)
-  pipefail?: boolean; // default false = bash default: last stage's status only
+  pipefail?: boolean; // default false: only the last stage's exit status decides
   runner?: Runner;
   stderr?: StderrOpt; // applies to EVERY stage; default 'inherit'
   timeoutMs?: number; // per stage; default 0
@@ -493,7 +492,7 @@ export const pipe = async (
     });
   }
 
-  // wire stage i stdout → stage i+1 stdin
+  // wire stage[i] stdout → stage[i+1] stdin
   for (let i = 0; i < lastIdx; i++) {
     const src = all[i].l.child.stdout;
     const dst = all[i + 1].l.child.stdin;
@@ -512,14 +511,14 @@ export const pipe = async (
     dst.on('error', noop);
     const stageErr = all[i].l.child.stderr;
     if (stderrMode === 'merge' && stageErr) {
-      // this stage's stderr joins the stream going downstream (bash 2>&1 |)
+      // stderr 'merge': this stage's stderr joins the stream going downstream
       pipeTwoTo(src, stageErr, dst);
     } else {
       all[i].l.child.stderr?.on('error', noop);
       src.pipe(dst);
     }
     // if the destination dies or its stdin fails, cut the feed: the writer
-    // then dies of SIGPIPE like under bash instead of blocking on a dead pipe
+    // then dies of SIGPIPE instead of blocking on a dead pipe
     const mergedErr = stderrMode === 'merge' ? stageErr : null;
     const dstGone = () => {
       src.destroy();
@@ -569,12 +568,12 @@ export const pipe = async (
     stdout: collectLastStdout ? text(last.stdoutBuf) : '',
   };
 
-  // Bash parity for exit statuses: without pipefail only the LAST stage
-  // decides; with pipefail the rightmost failing stage does. But operational
-  // failures (spawn error, timeout, output-limit kill) are not command results
-  // — a dead middle stage would let the last stage "succeed" on truncated
-  // input (e.g. tar|gpg writing an empty archive), so they reject wherever
-  // they happen. allowFail covers exit codes/signals only.
+  // Exit statuses: without pipefail only the LAST stage's status decides;
+  // with pipefail the rightmost failing stage's does. But operational
+  // failures (spawn error, timeout, output-limit kill) are not command
+  // results — with a dead middle stage, the last one would "succeed" on
+  // truncated input (e.g. tar|gpg writing an empty archive), so they
+  // reject wherever they happen. allowFail covers exit codes/signals only.
   const stageOperational = (i: number): boolean => {
     const e = all[i].l;
     return e.spawnError !== null || e.timedOut || e.outputLimit;

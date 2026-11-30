@@ -1,19 +1,17 @@
 // core/checks/ports.ts — the UFW/kernel-journal line filters shared by the
 // checks: dropped connections (check-ports), the accepted/blocked
 // DoT counts and dnsdist's outbound blocks (check-all, check-details).
-// The journalctl + grep pipelines are now one
-// kernelJournal fetch filtered in place — a journalctl failure propagates
-// to the caller instead of hiding behind a mid-pipe grep's exit code like
-// it did in bash (hidden error #2).
+// The journal is one kernelJournal fetch filtered in
+// place — a journalctl failure propagates to the caller instead of
+// reading as empty output.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { checkSince, kernelJournal } from './since.ts';
 
-// the grep chain verbatim: 'UFW BLOCK' minus the
-// private-source/SPT/DPT/ICMP exclusions. The -vE patterns become regexes;
-// their trailing space is kept ('SPT=(80|443|853) '); the SRC= exclusion's
-// `.` was any-char in the grep pattern, literal here — a dead corner for
-// real IP fields.
+// 'UFW BLOCK' lines minus the
+// private-source/SPT/DPT/ICMP exclusions. The exclusion patterns keep
+// their trailing space ('SPT=(80|443|853) '); the SRC= exclusion's
+// dots match literally — a dead corner either way for real IP fields.
 export const droppedLines = (lines: string[]): string[] => {
   return lines.filter(
     (l) =>
@@ -28,8 +26,8 @@ export const droppedLines = (lines: string[]): string[] => {
 };
 
 // accepted DoT connections in
-// the window. `DPT=853` has NO trailing space: the grep substring also
-// matched DPT=8530 — the quirk is kept.
+// the window. `DPT=853` has NO trailing space — the substring match
+// also catches DPT=8530.
 export const dotAcceptedLines = (lines: string[]): string[] => {
   return lines.filter(
     (l) =>
@@ -39,8 +37,7 @@ export const dotAcceptedLines = (lines: string[]): string[] => {
   );
 };
 
-// the SRC= values of the
-// accepted DoT lines (grep -oP 'SRC=\K\S+' over the window).
+// the SRC= values of the accepted DoT lines.
 export const dotSrcIps = (lines: string[]): string[] => {
   return [...lines.join('\n').matchAll(/SRC=(\S+)/g)].map((m) => m[1]);
 };

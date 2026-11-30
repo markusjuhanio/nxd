@@ -18,17 +18,17 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // ${1:?usage} then resolve_user; the profile and
-  // account args resolve inside addProfile (it resolves again itself,
-  // the command resolves first so a bad user fails before anything else)
+  // missing user arg → usage; the user resolves here first so a bad
+  // user fails before anything else; the profile and account args
+  // resolve inside addProfile
   const usrArg = args[0];
   if (!usrArg) {
     throw new NxdError('usage', USAGE);
   }
   const usr = resolveStoreUser(ctx, usrArg);
-  // PROF=${2:-default}; acctArg '' means "derive" like a missing $3
+  // missing or empty profile arg → 'default'; an empty account arg
+  // means "derive" like a missing one
   const added = await addProfile(ctx, usr, args[1] || 'default', args[2] ?? '');
-  // all seven lines
   for (const line of addedProfileLines(added)) {
     io.out.write(`${line}\n`);
   }

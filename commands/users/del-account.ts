@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // del-account.ts — confirm, then delete an account: its row, the shared
 // rate limit and the account-level own-domain rows
-// (core/accounts/lifecycle.ts deleteAccount, core/commands split step
-// 4). The checks run before the prompt like today; the core re-checks.
+// (core/accounts/lifecycle.ts deleteAccount). The checks run before
+// the prompt; the core re-checks.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
@@ -29,8 +29,8 @@ export const main = async (
   if (!validName(acct)) {
     throw new NxdError('invalid', `invalid name: ${acct}`);
   }
-  // unknown account; the store row is the source
-  // since b2-2 (a missing store reads as no accounts)
+  // unknown account; the store row is the source (a missing store
+  // reads as no accounts)
   if (accountRow(ctx, acct) === null) {
     throw new NxdError('not-found', `unknown account: ${acct}`);
   }
@@ -42,8 +42,7 @@ export const main = async (
         'delete them first with del-user.',
     );
   }
-  // the confirm; 'eof' exits silently like the
-  // bash `read` failure under set -e, 'no' prints cancelled
+  // the confirm; 'eof' exits silently, 'no' prints cancelled
   const ans = await confirm(io, `delete account ${acct}? (y/n) `);
   if (ans === 'eof') {
     return 1;

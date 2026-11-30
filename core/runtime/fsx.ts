@@ -1,7 +1,6 @@
-// core/runtime/fsx.ts — small filesystem helpers mirroring the bash [ -f ] / [ -r ]
-// tests, the tolerant reads the grep-based scripts get for free
-// (a missing file greps to empty, it does not crash), and the
-// mktemp+chmod+mv / rm -f idioms the cron jobs use.
+// Small filesystem helpers: existence/readability tests, tolerant reads
+// (a missing file reads as empty, it does not crash), and atomic-write /
+// force-remove idioms.
 import { randomBytes } from 'node:crypto';
 import {
   accessSync,
@@ -21,7 +20,7 @@ import type { ServerContext } from './context.ts';
 
 import { errText, NxdError } from './errors.ts';
 
-// bash [ -f path ] — exists and is a regular file (symlinks followed).
+// exists and is a regular file (symlinks followed).
 export const isFile = (path: string): boolean => {
   try {
     return statSync(path).isFile();
@@ -30,8 +29,7 @@ export const isFile = (path: string): boolean => {
   }
 };
 
-// bash [ -r path ] — access(R_OK); as root this is true for any existing
-// file, matching the bash test under the same euid.
+// access(R_OK); as root this is true for any existing file.
 export const isReadableFile = (path: string): boolean => {
   try {
     accessSync(path, constants.R_OK);
@@ -41,7 +39,7 @@ export const isReadableFile = (path: string): boolean => {
   }
 };
 
-// read a file as utf8; missing/unreadable → null (empty grep result).
+// read a file as utf8; missing/unreadable → null.
 export const readIfExists = (path: string): string | null => {
   try {
     return readFileSync(path, 'utf8');
@@ -50,9 +48,8 @@ export const readIfExists = (path: string): string | null => {
   }
 };
 
-// mktemp + chmod + mv parity (public-stats, update-check):
-// a hidden temp file in the same directory, mode applied, then rename —
-// readers never see a partial file.
+// atomic write: a hidden temp file in the same directory, mode applied,
+// then rename — readers never see a partial file.
 export const atomicWrite = (path: string, data: string, mode: number): void => {
   const tmp = join(
     dirname(path),
@@ -72,10 +69,9 @@ export const atomicWrite = (path: string, data: string, mode: number): void => {
   }
 };
 
-// rm -f parity (trim-caddy-log, public-stats): a missing path
-// is silent; a directory fails like rm without -r; anything else —
-// including a symlink to a dir — is unlinked. Returns the failure reason
-// for the caller's `rm: cannot remove` line, null on success.
+// force-remove: a missing path is silent; a directory fails; anything
+// else — including a symlink to a dir — is unlinked. Returns the failure
+// reason for the caller's error line, null on success.
 export const rmForce = (path: string): string | null => {
   let st;
   try {
@@ -110,8 +106,7 @@ const rmReason = (err: unknown): string => {
   }
 };
 
-// stat -c %Y as integer seconds; a missing/unreadable file is 0 like
-// `stat … 2>/dev/null || echo 0`.
+// file mtime as integer seconds; a missing/unreadable file is 0.
 export const mtimeSec = (path: string): number => {
   try {
     return Math.floor(statSync(path).mtimeMs / 1000);
@@ -120,7 +115,7 @@ export const mtimeSec = (path: string): number => {
   }
 };
 
-// a cross-process mutex as a pid file (4e S2 — the bundle publish and
+// a cross-process mutex as a pid file (the bundle publish and
 // deploy run one at a time): the 'wx' create is the atomic
 // test-and-set, and the holder's pid tells a waiter whether the lock
 // is live or a leftover to reclaim.

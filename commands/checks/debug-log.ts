@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// debug-log.ts — a user's debug log live (ports debug-log; ctrl+c
-// stops). The header is rendered here; the tail itself is output
-// plumbing and stays in the command.
+// debug-log.ts — a user's debug log live; ctrl+c stops. The header
+// is rendered here; the tail itself is output plumbing and stays in
+// the command.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
@@ -48,8 +48,8 @@ export const main = async (
   io.out.write(
     `debug log · ${st.user} · until ${localHm(st.expiresAt * 1000)} · ctrl+c to stop\n`,
   );
-  // exec tail -n 50 -F <log> 2>/dev/null; lines are
-  // colored by result on a tty only — pipes stay plain
+  // tail the log; lines are colored by result on a tty
+  // only — pipes stay plain
   const h = stream([bin.tail, '-n', '50', '-F', st.logPath], {
     onLine: (line) =>
       io.out.write(`${io.tty === true ? colorDebugLine(line) : line}\n`),

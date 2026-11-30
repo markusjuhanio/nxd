@@ -1,13 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-// core/store/publish.ts — the write path and the bundle publishers.
+// The write path and the bundle publishers.
 // writeStore is the one entry point every store writer uses: commit the
 // store mutation in BEGIN IMMEDIATE, append the data.log audit line,
-// then republish the cdb bundle. Since C2-2 the generated .lua data
-// files are gone; the bundle is the only publish left. The audit line
-// lands even when the publish fails, so a committed write is never
-// untracked.
-// The publishers (roadmap 2b A4 + stage C1): publishUsersConfigCdb
+// then republish the cdb bundle. The audit line lands even when the
+// publish fails, so a committed write is never untracked.
+// The publishers: publishUsersConfigCdb
 // rebuilds users.cdb + config.cdb from the store and rides every
 // writeStore commit (one bundle version per commit, not two),
 // publishBlocklistCdb rebuilds blocklist.cdb from the downloaded lists
@@ -59,11 +57,10 @@ const sampled = (
   return gen();
 };
 
-// config.cdb (stage C1) — the dnsdist readers' non-record keys:
+// config.cdb — the dnsdist readers' non-record keys:
 // `ip` = the `_ip` rate limit verbatim (dnsdist reads it once at
 // config load, so rate-limit's restart semantics keep working);
-// `safe/<target>` = the safesearch table's comma-joined addresses
-// (roadmap 4d D2 — the safesearch.lua read-back is gone);
+// `safe/<target>` = the safesearch table's comma-joined addresses;
 // `dbg/<user>` = the debug expiry the maintenance sweep watches
 // (last-in-seq-wins like usersCdbEntries); `statkeys` = the
 // comma-separated keep-set the stats sweep retains (`_all` plus every
@@ -283,7 +280,7 @@ export const writeStore = async <T>(
   try {
     const value = await withStore(db, mutate);
     appendDataAudit(ctx, opts.audit);
-    // A4/C1: users.cdb + config.cdb ride every commit in one bundle
+    // users.cdb + config.cdb ride every commit in one bundle
     // version — `unchanged` when the write didn't touch the record
     // inputs (e.g. a lists status update)
     await publishUsersConfigCdb(ctx, db);

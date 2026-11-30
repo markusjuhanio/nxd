@@ -13,7 +13,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // ${1:-} checks only the first arg
+  // only the first arg is checked
   const r = await updateCaddy(ctx, {
     buildOnly: args[0] === '--build-only',
     emit: (line, stream) => {

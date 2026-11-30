@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 // scan-entries.ts — manage scan_entries: the expiring threat blocks
-// the blocklist generator emits (roadmap 6d-1; shipped as
-// scam-entries, renamed block-entries, then scan-entries
-// 2026-11-28). Root-only; add/remove rebuild blocklist.cdb
-// immediately. Entries never print secrets — hosts and dates only.
+// the blocklist generator emits. Root-only; add/remove rebuild
+// blocklist.cdb immediately. Entries never print secrets — hosts and
+// dates only.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 

@@ -1,6 +1,5 @@
-// core/profiles/profiles.ts — profile record reads: the typed data behind
-// show-profile's install view (core/commands split, step 1; profile logic
-// lives in core/profiles/ per the decision's naming rules).
+// core/profiles/profiles.ts — profile record reads: the typed data
+// behind show-profile's install view.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { dohUrl } from '../pure/doh.ts';
@@ -20,18 +19,16 @@ export interface ProfileInstall {
 }
 
 // show-profile's data: the resolved <user>/<profile> row's fields
-// plus the domain (the Pi-hole group of the row's ECS ip is gone since
-// C2-1, the ECS address itself since C2-2). 'profile not found' also
-// covers an unknown user (the bash row grep).
+// plus the domain. 'profile not found' also covers an unknown user.
 export const getProfile = (
   ctx: ServerContext,
   userArg: string,
   profArg: string,
 ): ProfileInstall => {
-  // . config.env; export DOMAIN (only DOMAIN is used)
+  // DOMAIN from config.env
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
   const usr = resolveStoreUser(ctx, userArg);
-  // the user+profile row (store since b3-1)
+  // the user+profile row
   const row = storeProfileRow(ctx, usr, profArg);
   if (row === null) {
     throw new NxdError('not-found', `profile not found: ${usr}/${profArg}`);

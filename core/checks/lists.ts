@@ -1,13 +1,11 @@
-// core/checks/lists.ts — the Lists row value for check/details
-// (roadmap 2b stage C2-3): the lists table's per-row
-// last_ok/name_count/last_error, classified like the old gravity-age
-// check — failed when last_error is set, stale when last_ok is
+// core/checks/lists.ts — the Lists row value for check/details:
+// the lists table's per-row last_ok/name_count/last_error,
+// classified — failed when last_error is set, stale when last_ok is
 // missing ('0') or older than 12 h; `domains` is the live
 // current/blocklist.cdb's unique record count (cdbRecordCount — the
-// raw per-list sum double-counted overlap, owner 2026-11-22). A
-// missing store reads as null (renders 'unknown') like the other
-// store readers; an empty table is bad (the post-import expectation
-// is rows).
+// raw per-list sum would double-count overlap). A missing store
+// reads as null (renders 'unknown') like the other store readers;
+// an empty table is bad (rows are expected).
 import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
