@@ -21,7 +21,7 @@
 
 **Current Status / TODOs**:
 - [x] R6a exec.ts split (pure moves) — pushed 06ab3f9; deployed + verified on mini
-- [~] R6b queue.ts split (pure moves) — implemented, checks green, review clean; commit pending
+- [x] R6b queue.ts split (pure moves) — pushed f89c9d3; deployed + verified on mini
 - [ ] R6c db.ts split (pure moves)
 - [ ] R6d deploy.ts split (moves + phase extraction)
 
@@ -33,9 +33,9 @@
 **Cycle**: Started 2026-11-30 19:41; Finished -; Plan rounds 3; Change rounds 1; Owner steps -
 
 **Verification Status**: R6a: npm run check green + change review no findings + owner deploy verified. R6b: npm run check green (821/821) + change review no findings (.agents/reports/verification-findings.md — all 60 moved blocks byte-identical)
-**Pushed**: Yes (06ab3f9)
-**Deployed**: Yes (06ab3f9) — owner ran deploy + file-check accept + check on mini 2026-11-30; WORKS, Files OK
-**Status**: In progress — R6a done + verified; R6b reviewed clean, commit pending
+**Pushed**: Yes (f89c9d3)
+**Deployed**: Yes (f89c9d3) — owner ran deploy + file-check accept + check on mini 2026-11-30; WORKS, Files OK
+**Status**: In progress — R6a+R6b done + verified; R6c next session
 
 ## [2026-11-30 18:28] [nxd] [main] readability R5 per-quirk behavior review (plan approved, not started)
 
