@@ -68,5 +68,5 @@ SYSTEM
   update-caddy · rebuild Caddy
 
 API
-  api-ctl check · system check through the API
+  api-ctl check · system check through the API · prints JSON
 `;
