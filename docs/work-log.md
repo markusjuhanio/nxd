@@ -1,4 +1,4 @@
-## [2026-11-30 12:10] [nxd] [main] readability R1 comments cleanup
+## [2026-11-30 12:20] [nxd] [main] readability R1 comments cleanup
 
 **Objective & Rationale**: roadmap item 9 starts with R1: add the approved readability-style rule and remove bash/migration-history comments from `core/` and `commands/` with zero behavior change. Owner approved the R1 plan on 2026-11-30 and asked to continue later.
 
@@ -19,7 +19,9 @@
 - Verified: history-marker scan prints `no migration-history comment markers`; `git diff --check` exits 0; comment-only AST comparison covers all 115 target files — command outputs this session.
 - Verified: change review round 2 clean — `Change review #2: no findings`; report `.agents/reports/verification-findings.md` read this session.
 - Verified: `docs/ki/conventions.md` readability rule matches the approved plan text and `docs/plans/roadmap.md` item 9 has the R1 done entry — file reads/diffs this session.
-- Unverified: none for the local change; the diff is comments and docs only.
+- Verified: commit `caacf56` pushed to `origin/main` — `git push` output this session.
+- Verified: owner deploy confirm — `deploy status` shows `repo: caacf56 · deployed: caacf56`; `file-check accept` saved 343 entries and `check` printed WORKS — owner output this session.
+- Unverified: none.
 
 **Execution Rules**:
 - Follow the plan file; zero behavior change; do not edit tests, code, imports, command output or formatting outside comment text.
@@ -30,19 +32,20 @@
 - [x] implement plan steps 1–9 (style rule, comment cleanup, roadmap line)
 - [x] marker scan, whitespace check and `npm run check` green
 - [x] change review (2 rounds, round 2 clean)
-- [ ] owner commit approval and push
+- [x] owner commit approval and push — commit `caacf56` pushed
+- [x] owner deploy confirm — `deploy status`: repo = deployed `caacf56`; `file-check accept` + `check` WORKS — owner output this session
 
 **Blockers**: None
 
 **Files Modified**: 115 files under `core/` and `commands/` (comment-only), `docs/ki/conventions.md`, `docs/plans/roadmap.md`, `docs/work-log.md`, `docs/work-log-archive/2026-11.md`
 **Plan**: .agents/plans/readability-r1.md
-**Git Context**: ace9bd2 type apiCtl return data (HEAD, branch ahead 1); no task commits yet
-**Cycle**: Started 2026-11-30 01:02; Finished -; Plan rounds 3; Change rounds 2; Owner steps -/-
+**Git Context**: caacf56 clean readability comments across core and commands (HEAD, pushed); ace9bd2 type apiCtl return data
+**Cycle**: Started 2026-11-30 01:02; Finished 2026-11-30 12:20; Plan rounds 3; Change rounds 2; Owner steps 1/1
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (caacf56)
+**Deployed**: Yes (caacf56 — owner `deploy status`: repo = deployed, in sync; `check` WORKS)
+**Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
 
