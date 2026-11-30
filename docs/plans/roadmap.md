@@ -299,6 +299,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **R2 shared output/confirm helpers** — **done** 2026-11-30, commit `share output and confirm helpers across commands` — `rowWriter`/`confirmOrCancel` in `core/runtime/cli.ts` and `numOrDash`/`strOrDash`/`joinOrDash` in `core/pure/format.ts` replaced the per-command copies in 13 command files with zero output change.
 - **R3 ServerContext test-hook grouping** — **done** 2026-11-30, commit `group server context test hooks under ctx.deps` — the 12 optional test-hook fields moved from flat `ServerContext` fields into the required `deps: ServerDeps` group; ~506 `ctx.<hook>` sites across 102 files renamed to `ctx.deps.<hook>` with zero behavior change.
 - **R4 commands readability** — **done** 2026-11-30, commit `flatten nested chains in check commands` — nested ternary walls in `check-all`/`check-details` became named per-row steps, `scan-domain` kind dispatch became `switch`es plus a `PRECHECK_TEXT` table, `debug-log` colors and `why`'s reason chain became a table and flat ifs; new pinning tests cover the previously untested output branches; output byte-identical.
+- **R5 per-quirk behavior review** — **done** 2026-11-30, commit `document kept quirks and tidy shared helpers` — ~55 kept bash-era quirks audited and written down as plain spec comments (six gaps filled); `bashTestInt` renamed `parseInt64` and `confirmPartial` folded into `confirm` via `{ eofPartial }` — zero behavior change.
 
 ## Parked — no slot in the order
 

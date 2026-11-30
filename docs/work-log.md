@@ -17,7 +17,7 @@
 - Verified: `check-plan.sh` prints `plan ok` — command output this session.
 - Verified: `npm run check` green — typecheck + lint + prettier + 821 tests, 0 failures — command output this session.
 - Verified: change review #1 clean (full-review, no findings) — `.agents/reports/verification-findings.md` this session.
-- Unverified: owner manual verification on mini (deploy prompt + set-quota) — pending after push.
+- Verified: owner manual verification on mini — `deploy` accepted `y` and deployed `b024f7f`, `check` printed WORKS; `set-quota fakeacct 08 08` printed `unknown account: fakeacct` with `echo $?` → `1` — owner output this session.
 
 **Execution Rules**:
 - Default is keep the behavior, fix the docs; no behavior change without per-item owner approval.
@@ -30,67 +30,19 @@
 - [x] step 5: KI docs (01-shared-core.md cli/validate rows, 04-operations-and-deploy.md backup note)
 - [x] step 6: `npm run check` green — 821 tests
 - [x] change review #1 clean (full-review)
-- [ ] HANDOFF → commit → owner manual verification after push
+- [x] HANDOFF → commit b024f7f → push
+- [x] owner manual verification after push (deploy → file-check accept → check → set-quota)
 
 **Blockers**: None
 
-**Files Modified**: commands/users/{rate-limit,usage}.ts, core/{accounts,profiles,users}/lifecycle.ts, core/dnsdist/limits.ts, core/pure/validate.ts, core/runtime/{cli,config}.ts, core/system/{backups,dyndns}.ts, server/deploy.ts, tests/{commands/users/del-user,commands/users/rate-limit,core/pure/validate,core/runtime/cli}.test.ts, docs/ki/{core/01-shared-core,server/04-operations-and-deploy}.md, docs/work-log.md
+**Files Modified**: commands/users/{rate-limit,usage}.ts, core/{accounts,profiles,users}/lifecycle.ts, core/dnsdist/limits.ts, core/pure/validate.ts, core/runtime/{cli,config}.ts, core/system/{backups,dyndns}.ts, server/deploy.ts, tests/{commands/users/del-user,commands/users/rate-limit,core/pure/validate,core/runtime/cli}.test.ts, docs/ki/{core/01-shared-core,server/04-operations-and-deploy}.md, docs/plans/roadmap.md, docs/work-log.md
 **Plan**: .agents/plans/readability-r5.md
-**Git Context**: HEAD 8cf3820 (R4, pushed)
-**Cycle**: Started 2026-11-30 18:28; Finished -; Plan rounds 3; Change rounds 1; Owner steps -/3
+**Git Context**: b024f7f document kept quirks and tidy shared helpers (pushed); owner commit 8b50fe5 on top
+**Cycle**: Started 2026-11-30 18:28; Finished 2026-11-30 18:52; Plan rounds 3; Change rounds 1; Owner steps 3/3
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: Not needed
-**Status**: In progress
-
-## [2026-11-30 16:28] [nxd] [main] readability R4 commands readability
-
-**Objective & Rationale**: roadmap item 9 continues with R4: the five check commands' nested ternary walls and if/else dispatch ladders become named steps, `switch`es and small tables — output byte-identical, zero behavior change.
-
-**Implementation Plan Summary**:
-- Plan `.agents/plans/readability-r4.md` — approved by owner 2026-11-30.
-- `check-all.ts`/`check-details.ts`: multi-branch row values hoisted to named `let`+if/else steps above the report; `check-details`' `let row` rebinding became three named `rowWriter`s.
-- `scan-domain.ts`: `submission.kind`/`worker.kind` if/else chains became exhaustive `switch`es with host guards; precheck ladder became `PRECHECK_TEXT`; closing ternary flattened.
-- `debug-log.ts` color chain → `DEBUG_COLORS` predicate table; `why.ts` reason chain → override ifs.
-- Pinning tests written first for the untested output branches (Cert/Backup/Listening variants; scan-domain cached/active/backoff/queue-full/busy/older-first/nonexistent).
-
-**Walkthrough Summary**:
-- Plan review ran 2 rounds (full-review): round 1 found 2 material (test coverage overstated — step 0 added; worker dispatch could not switch on a computed kind without breaking union narrowing — specified `switch (worker.kind)` with host guards) + 2 minor; round 2 clean after fixes. Report `.agents/reports/plan-review-readability-r4.md`.
-- Series-plan suspects `scan-queue`/`scan-reports`/`scan-discover` had no dispatch chains on survey — excluded; `debug-log`/`why` joined instead (scout inventory).
-- Pinning tests exposed one bad assertion of mine (`?` unescaped in a regex) — fixed; all green before any restructure.
-- Implemented all five files; `npm run check` green — 820 tests.
-- Change review: independent full-review PASS (zero material; one plan miss — closing ternary — fixed after), then code-reviewer round 1 clean. Reports `.agents/reports/readability-r4-review.md`, `.agents/reports/verification-findings.md`.
-- Deviation: worker `none` result is unreachable via the command (submitScan always leaves a queued row) — kept as an exhaustive switch case, untested.
-
-**Evidence**:
-- Verified: `npm run check` green — typecheck + lint + prettier + 820 tests, 0 failures — command output this session.
-- Verified: byte-identical output — verifier ran the new pinning tests against the pre-change files in a temp copy, all passed; branch-by-branch diff audit — `.agents/reports/verification-findings.md` this session.
-- Verified: owner manual verification on mini — `deploy` reported `deployed 8cf3820`, `file-check accept` saved 343 entries, `check` printed `WORKS` — owner output this session.
-- Unverified: none.
-
-**Execution Rules**:
-- Follow the plan file; zero behavior change — every output branch must stay byte-identical.
-
-**Current Status / TODOs**:
-- [x] plan written, reviewed (2 rounds), approved by owner
-- [x] pinning tests for untested branches
-- [x] implement plan steps 1–5 (five command files)
-- [x] `npm run check` green
-- [x] change review (clean)
-- [x] commit + push (8cf3820)
-- [x] owner manual verification after push (deploy → file-check accept → check)
-
-**Blockers**: None
-
-**Files Modified**: commands/checks/{check-all,check-details,debug-log,scan-domain,why}.ts, tests/commands/checks/{check-all,check-details,scan-domain}.test.ts, docs/plans/roadmap.md
-**Plan**: .agents/plans/readability-r4.md
-**Git Context**: 8cf3820 flatten nested chains in check commands (HEAD, pushed)
-**Cycle**: Started 2026-11-30 16:28; Finished 2026-11-30 17:25; Plan rounds 2; Change rounds 1; Owner steps 3/3
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (8cf3820)
-**Deployed**: Yes (8cf3820)
+**Pushed**: Yes (b024f7f)
+**Deployed**: Yes (b024f7f)
 **Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
