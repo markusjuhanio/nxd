@@ -1,50 +1,50 @@
-## [2026-11-30 15:01] [nxd] [main] readability R3 ServerContext test-hook grouping
+## [2026-11-30 16:28] [nxd] [main] readability R4 commands readability
 
-**Objective & Rationale**: roadmap item 9 continues with R3: `ServerContext`'s 12 optional test-hook fields moved into a required `deps: ServerDeps` group so the flat object holds only real fields — a mechanical rename of ~506 `ctx.<hook>` sites across ~102 files, zero behavior change.
+**Objective & Rationale**: roadmap item 9 continues with R4: the five check commands' nested ternary walls and if/else dispatch ladders become named steps, `switch`es and small tables — output byte-identical, zero behavior change.
 
 **Implementation Plan Summary**:
-- Plan `.agents/plans/readability-r3.md` — approved by owner 2026-11-30.
-- New `ServerDeps` interface in `core/runtime/context.ts` holds the 12 hooks (same names, types, optionality); `ServerContext.deps` required, `serverContext` sets `deps: {}`.
-- Every `ctx.<hook>` read/write became `ctx.deps.<hook>` (receivers `ctx`/`ctxN`/`t.ctx`); `npx tsc --noEmit` was the exhaustive oracle — the flat fields are gone, so any missed site is a compile error.
-- Per-site `??` fallbacks stayed (defaults belong to the business modules); `exec.ts`'s `opts.runner ?? nodeRunner` sink unchanged.
+- Plan `.agents/plans/readability-r4.md` — approved by owner 2026-11-30.
+- `check-all.ts`/`check-details.ts`: multi-branch row values hoisted to named `let`+if/else steps above the report; `check-details`' `let row` rebinding became three named `rowWriter`s.
+- `scan-domain.ts`: `submission.kind`/`worker.kind` if/else chains became exhaustive `switch`es with host guards; precheck ladder became `PRECHECK_TEXT`; closing ternary flattened.
+- `debug-log.ts` color chain → `DEBUG_COLORS` predicate table; `why.ts` reason chain → override ifs.
+- Pinning tests written first for the untested output branches (Cert/Backup/Listening variants; scan-domain cached/active/backoff/queue-full/busy/older-first/nonexistent).
 
 **Walkthrough Summary**:
-- Surveyed every hook use site with a scout inventory (~506 ctx-rooted accesses: 92 `runner:` pass-throughs, ~40 `nowMs`, fetches/sleep/probes already resolved once per function; only 2 ServerContext literal sites — `serverContext` and `makeCtx`).
-- Chose grouped-optional `deps` over production-filled deps: the latter needs `runtime/` → business-module value imports and turns `nowMs` into a function.
-- Plan review ran 3 rounds (full-review): round 1 found 3 (a missed `ctx.dynFetch` doc hit at 01-shared-core.md:48, owner-part identifiers, understated counts 506/92/42); round 2 found 1 (grep audit over `docs/` would hit immutable work-log archive — rescoped); round 3 clean. Report `.agents/reports/plan-review-readability-r3.md`.
-- Implemented steps 1–7: `ServerDeps` added, `deps: {}` on `serverContext` + `makeCtx`, ~506-site rename across 102 files, KI rows + roadmap R3 line updated; prettier rewrapped 6 files where the rename lengthened lines.
-- Change review ran 2 rounds (full-review): round 1 found 1 low (roadmap said 104 files, real count is 102 — fixed); round 2 clean. Report `.agents/reports/verification-findings.md`.
-- Deviation recorded in the plan: 5 test helpers with minimal structural ctx types (`ctx: { devinFetch?: … }`) needed `{ deps: { devinFetch?: … } }` inside the declared type — scan-{domain,queue,worker}.test.ts and queue.test.ts (two helpers).
+- Plan review ran 2 rounds (full-review): round 1 found 2 material (test coverage overstated — step 0 added; worker dispatch could not switch on a computed kind without breaking union narrowing — specified `switch (worker.kind)` with host guards) + 2 minor; round 2 clean after fixes. Report `.agents/reports/plan-review-readability-r4.md`.
+- Series-plan suspects `scan-queue`/`scan-reports`/`scan-discover` had no dispatch chains on survey — excluded; `debug-log`/`why` joined instead (scout inventory).
+- Pinning tests exposed one bad assertion of mine (`?` unescaped in a regex) — fixed; all green before any restructure.
+- Implemented all five files; `npm run check` green — 820 tests.
+- Change review: independent full-review PASS (zero material; one plan miss — closing ternary — fixed after), then code-reviewer round 1 clean. Reports `.agents/reports/readability-r4-review.md`, `.agents/reports/verification-findings.md`.
+- Deviation: worker `none` result is unreachable via the command (submitScan always leaves a queued row) — kept as an exhaustive switch case, untested.
 
 **Evidence**:
-- Verified: `npm run check` green — typecheck + lint + prettier + 811 tests, 0 failures — command output this session.
-- Verified: audit grep finds zero bare `ctx.<hook>` outside `ctx.deps` — command output this session.
-- Verified: change review round 2 clean — `Change review #2: no findings`; report `.agents/reports/verification-findings.md` this session.
-- Verified: plan approved — owner "y" this session.
-- Verified: owner manual verification on mini — `deploy` reported `deployed 1004f7a`, `file-check accept` saved 343 entries, `check` printed `WORKS` — owner output this session.
+- Verified: `npm run check` green — typecheck + lint + prettier + 820 tests, 0 failures — command output this session.
+- Verified: byte-identical output — verifier ran the new pinning tests against the pre-change files in a temp copy, all passed; branch-by-branch diff audit — `.agents/reports/verification-findings.md` this session.
+- Verified: owner manual verification on mini — `deploy` reported `deployed 8cf3820`, `file-check accept` saved 343 entries, `check` printed `WORKS` — owner output this session.
 - Unverified: none.
 
 **Execution Rules**:
-- Follow the plan file; behavior identical — tests keep passing unchanged in meaning; do NOT rename the non-ctx collisions listed in plan step 4.
+- Follow the plan file; zero behavior change — every output branch must stay byte-identical.
 
 **Current Status / TODOs**:
-- [x] plan written, reviewed (3 rounds), approved by owner
-- [x] implement plan steps 1–7 (context.ts `ServerDeps`, helpers.ts, ~102-file rename, tsc oracle, doc updates, roadmap R3 line)
+- [x] plan written, reviewed (2 rounds), approved by owner
+- [x] pinning tests for untested branches
+- [x] implement plan steps 1–5 (five command files)
 - [x] `npm run check` green
-- [x] change review (2 rounds, clean)
-- [x] commit + push
+- [x] change review (clean)
+- [x] commit + push (8cf3820)
 - [x] owner manual verification after push (deploy → file-check accept → check)
 
 **Blockers**: None
 
-**Files Modified**: core/runtime/context.ts, tests/helpers.ts, ~100 renamed files across core/, commands/, server/, tests/ (full list in commit 1004f7a), docs/ki/core/01-shared-core.md, docs/ki/server/{02-profiles-and-filtering,06-conventions}.md, docs/plans/roadmap.md
-**Plan**: .agents/plans/readability-r3.md
-**Git Context**: 1004f7a group server context test hooks under ctx.deps (HEAD, pushed)
-**Cycle**: Started 2026-11-30 14:32; Finished 2026-11-30 15:01; Plan rounds 3; Change rounds 2; Owner steps 3/3
+**Files Modified**: commands/checks/{check-all,check-details,debug-log,scan-domain,why}.ts, tests/commands/checks/{check-all,check-details,scan-domain}.test.ts, docs/plans/roadmap.md
+**Plan**: .agents/plans/readability-r4.md
+**Git Context**: 8cf3820 flatten nested chains in check commands (HEAD, pushed)
+**Cycle**: Started 2026-11-30 16:28; Finished 2026-11-30 17:25; Plan rounds 2; Change rounds 1; Owner steps 3/3
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (1004f7a)
-**Deployed**: Yes (1004f7a)
+**Pushed**: Yes (8cf3820)
+**Deployed**: Yes (8cf3820)
 **Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
