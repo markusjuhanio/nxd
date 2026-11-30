@@ -1,4 +1,4 @@
-## [2026-11-30 13:47] [nxd] [main] readability R2 shared output/confirm helpers
+## [2026-11-30 13:57] [nxd] [main] readability R2 shared output/confirm helpers
 
 **Objective & Rationale**: roadmap item 9 continues with R2: the check/scan/delete commands' duplicated printing pieces — the `label · value` row (7 copies), the yes/no confirm tail (5 copies) and the empty→dash formatters — move into shared helpers in `core/pure/format.ts` / `core/runtime/cli.ts`. Output stays byte-identical; series rule: no behavior change.
 
@@ -19,7 +19,8 @@
 - Verified: `npm run check` green — typecheck + lint + prettier + 811 tests, 0 failures — command output this session (final run after lint/prettier fixes).
 - Verified: change review round 2 clean — `Change review #2: no findings`; report `.agents/reports/verification-findings.md` this session.
 - Verified: plan approved — owner "approved. save progress, then continue in another session." prior session.
-- Unverified: printed output on mini — owner runs the plan's Manual Verification after push (deploy → file-check accept → check → scan-queue → details).
+- Verified: owner manual verification on mini — `deploy` reported `deployed 048b955`, `file-check accept` saved 343 entries, `check` printed `WORKS` with aligned rows, `scan-queue` and `details` printed aligned rows at every width — owner output this session.
+- Unverified: none.
 
 **Execution Rules**:
 - Follow the plan file; output bytes unchanged — every `?? '-'` site listed stays untouched; owner docs unchanged (no visible change).
@@ -29,20 +30,20 @@
 - [x] implement plan steps 1–7 (format.ts + cli.ts helpers, 13 command files, test assertions, KI/roadmap docs)
 - [x] `npm run check` green
 - [x] change review (2 rounds, clean)
-- [ ] commit + push
-- [ ] owner manual verification after push (deploy → file-check accept → check → scan-queue → details)
+- [x] commit + push
+- [x] owner manual verification after push (deploy → file-check accept → check → scan-queue → details)
 
 **Blockers**: None
 
 **Files Modified**: core/pure/format.ts, core/runtime/cli.ts, commands/checks/{check-all,check-details,inspect,scan-domain,scan-entries,scan-queue,scan-reports,why}.ts, commands/system/build-public-page.ts, commands/users/{allow-domain,del-account,del-profile,del-user}.ts, tests/core/pure/format.test.ts, tests/core/runtime/cli.test.ts, tests/commands/checks/{check-all,check-details}.test.ts, docs/ki/core/01-shared-core.md, docs/ki/server/05-monitoring-and-cli.md, docs/plans/roadmap.md
 **Plan**: .agents/plans/readability-r2.md
-**Git Context**: ef23b15 in inspect, print only whitelist length + fix tests (HEAD, pushed); change uncommitted
-**Cycle**: Started 2026-11-30 12:30; Finished -; Plan rounds 3; Change rounds 2; Owner steps -/-
+**Git Context**: 048b955 record readability r2 task progress (HEAD, pushed); 3c286d4 share output and confirm helpers across commands (pushed)
+**Cycle**: Started 2026-11-30 12:30; Finished 2026-11-30 13:57; Plan rounds 3; Change rounds 2; Owner steps 5/5
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (048b955)
+**Deployed**: Yes (048b955)
+**Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
 
