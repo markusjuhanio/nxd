@@ -25,20 +25,20 @@
 **Current Status / TODOs**:
 - [x] R6a exec.ts split (pure moves) — pushed 06ab3f9; deployed + verified on mini
 - [x] R6b queue.ts split (pure moves) — pushed f89c9d3; deployed + verified on mini
-- [ ] R6c db.ts split (pure moves) — implemented + reviewed; commit + owner deploy pending
+- [x] R6c db.ts split (pure moves) — pushed 932eee2; deployed + verified on mini
 - [ ] R6d deploy.ts split (moves + phase extraction)
 
 **Blockers**: None
 
-**Files Modified**: R6a committed (06ab3f9): core/runtime/{exec,exec-pipe,exec-stream}.ts + 4 importers + exec.test.ts + docs. R6b committed (f89c9d3). R6c uncommitted: core/store/{db,entities,catalog}.ts + 17 core importers + 33 test files + tests/helpers.ts + docs/ki/{core/01-shared-core,server/02-profiles-and-filtering,server/05-monitoring-and-cli}.md, docs/work-log.md
+**Files Modified**: R6a committed (06ab3f9): core/runtime/{exec,exec-pipe,exec-stream}.ts + 4 importers + exec.test.ts + docs. R6b committed (f89c9d3). R6c committed (932eee2): core/store/{db,entities,catalog}.ts + 17 core importers + 33 test files + tests/helpers.ts + docs/ki/{core/01-shared-core,server/02-profiles-and-filtering,server/05-monitoring-and-cli}.md, docs/work-log.md
 **Plan**: .agents/plans/readability-r6.md
-**Git Context**: 88b3d62 record r6b deploy verification (head)
+**Git Context**: 932eee2 split entity and catalog helpers out of db.ts (head)
 **Cycle**: Started 2026-11-30 19:41; Finished -; Plan rounds 3; Change rounds 1; Owner steps -
 
-**Verification Status**: R6a: npm run check green + change review no findings + owner deploy verified. R6b: npm run check green (821/821) + change review no findings (.agents/reports/verification-findings.md — all 60 moved blocks byte-identical). R6c: npm run check green (821/821) + change review #1 no findings — owner deploy pending
-**Pushed**: Yes (88b3d62) — R6c changes uncommitted
-**Deployed**: Yes (f89c9d3) — owner ran deploy + file-check accept + check on mini 2026-11-30 for R6b; R6c pending
-**Status**: In progress — R6a+R6b done + verified; R6c implemented + reviewed, commit/deploy pending
+**Verification Status**: R6a: npm run check green + change review no findings + owner deploy verified. R6b: npm run check green (821/821) + change review no findings (.agents/reports/verification-findings.md — all 60 moved blocks byte-identical). R6c: npm run check green (821/821) + change review #1 no findings + owner deploy verified
+**Pushed**: Yes (932eee2)
+**Deployed**: Yes (932eee2) — owner ran deploy + file-check accept + check on mini 2026-11-30; WORKS, Files OK
+**Status**: In progress — R6a+R6b+R6c done + verified; R6d next session
 
 ## [2026-11-30 18:28] [nxd] [main] readability R5 per-quirk behavior review (plan approved, not started)
 
