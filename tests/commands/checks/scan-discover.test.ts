@@ -77,7 +77,7 @@ void test('scan-discover prints per-source summaries and records job success', a
   assert.match(jobText(dir), /^OK=\d+\n/m);
 });
 
-void test('scan-discover one-source selection and the skipped interval line', async () => {
+void test('scan-discover one-source selection', async () => {
   const { ctx } = discoverCtx();
   const calls: string[] = [];
   ctx.discoverFetch = (url) => {
@@ -94,10 +94,6 @@ void test('scan-discover one-source selection and the skipped interval line', as
   const text = stdoutText(first.out);
   assert.match(text, /^ {2}ct +· ok/m);
   assert.equal(text.includes('traficom'), false);
-  // a second ct run inside 3 h prints the skipped line
-  const second = makeIo();
-  assert.equal(await runMain(main, ctx, ['ct'], second.io), 0);
-  assert.match(stdoutText(second.out), /^ {2}ct +· skipped\n/m);
 });
 
 void test('scan-discover exits non-zero when every selected source fails', async () => {

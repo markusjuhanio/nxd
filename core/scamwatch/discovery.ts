@@ -45,10 +45,8 @@ export type DiscoverFetch = (
 export const DISCOVERY_SOURCES = ['ct', 'traficom'] as const;
 export type DiscoverySource = (typeof DISCOVERY_SOURCES)[number];
 
-// crt.sh is heavy and often down — it runs at most once per 3 h; the
-// Traficom RSS is cheap and runs every cron tick.
 const SOURCE_MIN_INTERVAL_MS: Record<DiscoverySource, number> = {
-  ct: 3 * 3600 * 1000,
+  ct: 0,
   traficom: 0,
 };
 

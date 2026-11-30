@@ -15,7 +15,6 @@ import {
 } from '../../../core/scamwatch/discovery.ts';
 import {
   discoveryGet,
-  discoveryMark,
   scanQueueDbPath,
   scanQueueStatus,
   submitBackgroundScan,
@@ -521,26 +520,6 @@ void test('ct issues one query per uncovered brand keyword', async () => {
 });
 
 // --- runDiscovery orchestration ----------------------------------------
-
-void test('the ct source interval skips a run inside 3 hours', async () => {
-  const { ctx } = discCtx();
-  discoveryMark(ctx, 'source', 'ct', '', 'ct');
-  const rssFake = fakeFetch((url) =>
-    url === RSS_URL ? { text: rssXml([]) } : undefined,
-  );
-  ctx.discoverFetch = rssFake.fetch;
-  const result = await runDiscovery(ctx);
-  const ct = result.sources.find((s) => s.source === 'ct');
-  assert.equal(ct?.skipped, true);
-  // crt.sh was never called
-  assert.equal(
-    rssFake.calls.some((u) => u.includes('crt.sh')),
-    false,
-  );
-  const traf = result.sources.find((s) => s.source === 'traficom');
-  assert.equal(traf?.skipped, false);
-  assert.equal(traf.error, '');
-});
 
 void test('a failed source never stops the other source', async () => {
   const { ctx } = discCtx();
