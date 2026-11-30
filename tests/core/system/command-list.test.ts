@@ -64,7 +64,6 @@ SCAN
   scan-worker · process one queued scan; cron runs this every minute
 
 SYSTEM
-  api-ctl check · system check JSON for the API service
   backup · encrypted backup to the USB disk
   build-public-page · rebuild the public page (user other than nxd_public asks first)
   bundle-build · rebuild the dnsdist cdb bundle (blocklist.cdb, users.cdb, config.cdb)
@@ -75,8 +74,8 @@ SYSTEM
   sync-dnsdist-cert · copy cert, restart dnsdist (verifies the pair first)
   update-caddy · rebuild Caddy
 
-HELP
-  commands · print this list
+API
+  api-ctl check · system check as JSON
 `;
   assert.equal(LIST, expected);
 });

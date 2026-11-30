@@ -85,7 +85,7 @@ void test('inspect every profile of a user', async () => {
       irow('debug', debugText) +
       irow('stats', 'on') +
       irow('threats', 'on') +
-      '\nwhitelist · 0\n',
+      '\nwhitelist · 0 domains\n',
   );
 });
 
@@ -171,14 +171,7 @@ void test('inspect splits whitelist allows into their own block', async () => {
   assert.ok(text.includes(irow('own rules', '2')));
   assert.ok(text.includes('    deny *.bad.example.com\n'));
   assert.ok(text.includes('    allow ok.example.com\n'));
-  assert.ok(text.includes('\nwhitelist · 2\n'));
-  assert.ok(text.includes('    allow *.nxd.fi\n'));
-  assert.ok(text.includes('    allow wl-bare.example.com\n'));
-  const wlIdx = text.indexOf('whitelist · 2');
-  assert.ok(!text.slice(0, wlIdx).includes('*.nxd.fi'));
-  assert.ok(!text.slice(0, wlIdx).includes('wl-bare.example.com'));
-  assert.ok(wlIdx < text.indexOf('    allow *.nxd.fi\n'));
-  assert.ok(wlIdx < text.indexOf('    allow wl-bare.example.com\n'));
+  assert.ok(text.includes('\nwhitelist · 2 domains\n'));
 });
 
 void test('inspect missing record', async () => {

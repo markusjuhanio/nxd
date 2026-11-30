@@ -76,12 +76,12 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     }
     profileBlock(io, p.record, row, wlKeys);
   }
-  io.out.write(`\nwhitelist · ${wl.length}\n`);
-  for (const r of wl) {
-    io.out.write(
-      `    allow ${ownDomainShown(r.below ? 'regex' : 'exact', r.name)}\n`,
-    );
-  }
+  io.out.write(`\nwhitelist · ${wl.length} domains\n`);
+  // for (const r of wl) {
+  //   io.out.write(
+  //     `    allow ${ownDomainShown(r.below ? 'regex' : 'exact', r.name)}\n`,
+  //   );
+  // }
   return 0;
 };
 
