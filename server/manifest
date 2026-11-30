@@ -5,6 +5,8 @@ core/|/opt/nxd/core/|root:root|dir|none
 package.json|/opt/nxd/package.json|root:root|644|none
 server/config.env|/opt/nxd/dns/config.env|root:root|644|none
 server/backup-recipient.txt|/opt/nxd/dns/backup-recipient.txt|root:root|644|none
+server/deploy-scan.ts|/opt/nxd/dns/deploy-scan.ts|root:root|644|none
+server/deploy-apply.ts|/opt/nxd/dns/deploy-apply.ts|root:root|644|none
 server/deploy.ts|/opt/nxd/dns/deploy.ts|root:root|755|none
 server/caddy/Caddyfile|/etc/caddy/Caddyfile|root:root|644|restart:caddy
 server/caddy/public-root.caddy|/etc/caddy/public-root.caddy|root:root|644|restart:caddy

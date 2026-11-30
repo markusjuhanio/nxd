@@ -565,11 +565,11 @@ Palvelimen asetukset ja skriptit versioidaan yksityisessä GitHub-repossa `nxd`.
 
 - `server/cron/nxd` → `/etc/cron.d/nxd` (ajastukset; ne eivät ole enää rootin crontabissa)
 
-- `server/config.env`, `server/backup-recipient.txt`, `server/deploy.ts` → `/opt/nxd/dns/` (domain, varmuuskopion julkinen avain ja deploy-komennon lähde)
+- `server/config.env`, `server/backup-recipient.txt`, `server/deploy.ts`, `server/deploy-scan.ts`, `server/deploy-apply.ts` → `/opt/nxd/dns/` (domain, varmuuskopion julkinen avain ja deploy-komennon lähde)
 
 - `server/manifest` ja `server/links` kertovat, minne tiedostot menevät ja mitkä komentolinkit luodaan
 
-- `server/deploy.ts` on `deploy`-komennon lähde (bash-versio `dns/deploy.sh` on poistettu; sitä ei voi enää ajaa edes palautuksessa)
+- `server/deploy.ts` on `deploy`-komennon käynnistystiedosto, joka ohjaa käyttöönoton vaiheet; `server/deploy-scan.ts` ja `server/deploy-apply.ts` ovat sen aputiedostoja samassa kansiossa (bash-versio `dns/deploy.sh` on poistettu; sitä ei voi enää ajaa edes palautuksessa)
 
 ### Manifest ja linkit
 
@@ -697,7 +697,9 @@ Asetukset ja data (`/opt/nxd/dns/`):
 | `lists/` | paikalliset estolistat (`nxd-*`, `file://`-lähteet) |
 | `data/profiles/` | iOS-profiilien UUIDt |
 | `backup-recipient.txt` | age-julkinen avain |
-| `deploy.ts` | deploy-komennon lähde (`/usr/local/bin/deploy` osoittaa tähän) |
+| `deploy.ts` | deploy-komennon käynnistystiedosto (`/usr/local/bin/deploy` osoittaa tähän) |
+| `deploy-scan.ts` | deploy-komennon aputiedosto (skannausvaihe) |
+| `deploy-apply.ts` | deploy-komennon aputiedosto (käyttöönottovaihe) |
 
 Kaikki skriptit on siirretty TypeScriptiin ja bash-versiot on poistettu (S12); `/usr/local/bin/<komento>` -linkit osoittavat `.ts`-tiedostoihin.
 

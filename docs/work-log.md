@@ -11,6 +11,7 @@
 - Three scout surveys mapped every top-level declaration and internal call graph — clean one-way dependency per file verified by the plan review.
 - Plan review: 3 rounds (full-review) — round 1 found 7 (verification never exercised the deployed split copy — reordered deploy→status; wrong importer counts; internal names in owner part; missing `file-check accept` step; wrong KI path; wrong replaceStoreRows reason), round 2 found 1 (stale step reference), round 3 clean. Report `.agents/reports/plan-review-readability-r6.md`.
 - R6c: `db.ts` 1031 → engine `db.ts` (363 lines: schema + all row types + `openStore`/`withStore`/`readStore`/`snapshotStore`/`txt`/`num`) + `entities.ts` (477: accounts/users/profiles/limits/debug_expiries/own_domains helpers + `replaceStoreRows`/`loadStoreRows`) + `catalog.ts` (230: lists/safesearch/scan_entries helpers); ~50 importer files repointed, type-only imports unchanged (all types stayed in `db.ts`).
+- R6d: `deploy.ts` 953 → orchestrator `deploy.ts` (168: mode parse, pid lock, chdir, phase calls) + `deploy-scan.ts` (543: manifest/links parse+validate, change scan, read-side phases) + `deploy-apply.ts` (467: preflight, snapshot, pending record, copy loop, linter gate, post-actions, links, record); two `server/manifest` rows before the `deploy.ts` row; phase functions take explicit params, `number | null`/`number | data` returns (number = exit code); KI + Finnish manual updated.
 
 **Evidence**:
 - Verified: plan approved by owner — "y" in chat this session.
@@ -18,6 +19,8 @@
 - Verified: file line counts 1240/1031/953/772 — `wc -l` this session; internal call graphs — scout surveys + spot-check reads this session.
 - Verified: R6c `npm run check` green (typecheck + lint + format + 821/821 tests) — command output this session.
 - Verified: R6c change review #1 no findings — `.agents/reports/verification-findings.md`.
+- Verified: R6d `npm run check` green (typecheck + lint + format + 821/821 tests) — command output this session.
+- Verified: R6d change review round 2 no findings (round 1: 1 low — unnatural Finnish "orkesteri" in manual, fixed) — `.agents/reports/verification-findings.md`.
 
 **Execution Rules**:
 - One sub-task per session, order R6a→R6b→R6c→R6d; pure moves except deploy phase extraction; `npm run check` green per sub-task; owner deploy steps after each push.
@@ -26,19 +29,19 @@
 - [x] R6a exec.ts split (pure moves) — pushed 06ab3f9; deployed + verified on mini
 - [x] R6b queue.ts split (pure moves) — pushed f89c9d3; deployed + verified on mini
 - [x] R6c db.ts split (pure moves) — pushed 932eee2; deployed + verified on mini
-- [ ] R6d deploy.ts split (moves + phase extraction)
+- [ ] R6d deploy.ts split (moves + phase extraction) — implemented + change review clean; commit/push + owner deploy steps pending
 
 **Blockers**: None
 
-**Files Modified**: R6a committed (06ab3f9): core/runtime/{exec,exec-pipe,exec-stream}.ts + 4 importers + exec.test.ts + docs. R6b committed (f89c9d3). R6c committed (932eee2): core/store/{db,entities,catalog}.ts + 17 core importers + 33 test files + tests/helpers.ts + docs/ki/{core/01-shared-core,server/02-profiles-and-filtering,server/05-monitoring-and-cli}.md, docs/work-log.md
+**Files Modified**: R6a committed (06ab3f9): core/runtime/{exec,exec-pipe,exec-stream}.ts + 4 importers + exec.test.ts + docs. R6b committed (f89c9d3). R6c committed (932eee2): core/store/{db,entities,catalog}.ts + 17 core importers + 33 test files + tests/helpers.ts + docs/ki/{core/01-shared-core,server/02-profiles-and-filtering,server/05-monitoring-and-cli}.md, docs/work-log.md. R6d uncommitted (this session): server/{deploy,deploy-scan,deploy-apply}.ts + server/manifest + docs/ki/{conventions,core/01-shared-core,server/04-operations-and-deploy,server/06-conventions}.md + docs/manual/02-reference.md
 **Plan**: .agents/plans/readability-r6.md
-**Git Context**: 932eee2 split entity and catalog helpers out of db.ts (head)
-**Cycle**: Started 2026-11-30 19:41; Finished -; Plan rounds 3; Change rounds 1; Owner steps -
+**Git Context**: ed3f25b add amazon-adsystem to nxd-ads list (head, pushed; owner commits on top of f3790e5); R6d changes uncommitted
+**Cycle**: Started 2026-11-30 19:41; Finished -; Plan rounds 3; Change rounds 2 (R6d); Owner steps 0/3
 
-**Verification Status**: R6a: npm run check green + change review no findings + owner deploy verified. R6b: npm run check green (821/821) + change review no findings (.agents/reports/verification-findings.md — all 60 moved blocks byte-identical). R6c: npm run check green (821/821) + change review #1 no findings + owner deploy verified
-**Pushed**: Yes (932eee2)
+**Verification Status**: R6a: npm run check green + change review no findings + owner deploy verified. R6b: npm run check green (821/821) + change review no findings (.agents/reports/verification-findings.md — all 60 moved blocks byte-identical). R6c: npm run check green (821/821) + change review #1 no findings + owner deploy verified. R6d: npm run check green (821/821) + change review round 2 no findings (.agents/reports/verification-findings.md — all 15 moved helpers byte-identical, phase diffs wrapper-only)
+**Pushed**: No (R6d commit pending; HEAD ed3f25b is on origin)
 **Deployed**: Yes (932eee2) — owner ran deploy + file-check accept + check on mini 2026-11-30; WORKS, Files OK
-**Status**: In progress — R6a+R6b+R6c done + verified; R6d next session
+**Status**: In progress — R6a+R6b+R6c done + verified; R6d implemented + reviewed, commit/push/deploy pending
 
 ## [2026-11-30 18:28] [nxd] [main] readability R5 per-quirk behavior review (plan approved, not started)
 

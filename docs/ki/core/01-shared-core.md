@@ -56,7 +56,7 @@ Extends `docs/ki/conventions.md` → Rules (the TS rule) and → Repo checklist 
   ```
 
   `runEntry` (`core/runtime/cli.ts`) runs `assertNodeMajor()`, sudo re-exec via `core/runtime/elevate.ts` when `needsRoot` and euid ≠ 0, then `runMain(main, serverContext, argv.slice(2), stdio)` → `process.exit(code)`. `runMain` is the one error → exit-code mapping every command goes through: a thrown `NxdError` or other value prints `errText` to stderr and exits 1; a thrown `ExecError` exits the child's own code (the bash `set -e` status; messages stay lowercase). Command tests call `runMain` directly. `isMainModule` compares realpaths so the `/usr/local/bin` symlink form counts; the guard keeps `main` importable by tests without running the command. `needsRoot: false` commands: `commands`, `restore-test` (Mac-side) and `cdb-fixture`.
-- Deployment (S1b): `server/manifest` copies `core/` → `/opt/nxd/core/` and `package.json` → `/opt/nxd/package.json`; the `"type": "module"` marker must sit at `/opt/nxd/` so deployed `.ts` files resolve as ESM. `deploy.ts` pre-flight runs `node --check` on `.ts` under `server/`+`commands/`+`core/` and `runEntry` checks the Node major against `NODE_MAJOR` (26, pinned with `engines` — Repo checklist).
+- Deployment (S1b): `server/manifest` copies `core/` → `/opt/nxd/core/` and `package.json` → `/opt/nxd/package.json`; the `"type": "module"` marker must sit at `/opt/nxd/` so deployed `.ts` files resolve as ESM. `deploy-apply.ts` `preflight` runs `node --check` on `.ts` under `server/`+`commands/`+`core/` and `runEntry` checks the Node major against `NODE_MAJOR` (26, pinned with `engines` — Repo checklist).
 - `core/pure/` has no `node:` imports — safe for the browser clients and the API.
 
 ## Layout
