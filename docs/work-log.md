@@ -1,48 +1,50 @@
-## [2026-11-30 13:57] [nxd] [main] readability R2 shared output/confirm helpers
+## [2026-11-30 15:01] [nxd] [main] readability R3 ServerContext test-hook grouping
 
-**Objective & Rationale**: roadmap item 9 continues with R2: the check/scan/delete commands' duplicated printing pieces — the `label · value` row (7 copies), the yes/no confirm tail (5 copies) and the empty→dash formatters — move into shared helpers in `core/pure/format.ts` / `core/runtime/cli.ts`. Output stays byte-identical; series rule: no behavior change.
+**Objective & Rationale**: roadmap item 9 continues with R3: `ServerContext`'s 12 optional test-hook fields moved into a required `deps: ServerDeps` group so the flat object holds only real fields — a mechanical rename of ~506 `ctx.<hook>` sites across ~102 files, zero behavior change.
 
 **Implementation Plan Summary**:
-- Plan `.agents/plans/readability-r2.md` — approved by owner 2026-11-30.
-- New helpers: `numOrDash`/`strOrDash`/`joinOrDash` in `core/pure/format.ts`; `rowWriter(io, width)` + `confirmOrCancel(io, prompt)` in `core/runtime/cli.ts`.
-- `?? '-'` sites keep `??` semantics (empty string passes through); only `|| '-'`/`=== '' ? '-'` sites use `strOrDash`; `server/deploy.ts` keeps `confirmPartial` (different read rule, cancel exits 0).
-- Byte-exactness: padding-tolerant regexes in `check-all.test.ts`/`check-details.test.ts` get exact-space row assertions; a Caddy-log fixture makes the width-6 `Status` row printable.
+- Plan `.agents/plans/readability-r3.md` — approved by owner 2026-11-30.
+- New `ServerDeps` interface in `core/runtime/context.ts` holds the 12 hooks (same names, types, optionality); `ServerContext.deps` required, `serverContext` sets `deps: {}`.
+- Every `ctx.<hook>` read/write became `ctx.deps.<hook>` (receivers `ctx`/`ctxN`/`t.ctx`); `npx tsc --noEmit` was the exhaustive oracle — the flat fields are gone, so any missed site is a compile error.
+- Per-site `??` fallbacks stayed (defaults belong to the business modules); `exec.ts`'s `opts.runner ?? nodeRunner` sink unchanged.
 
 **Walkthrough Summary**:
-- Surveyed all duplication sites with file:line evidence; wrote the plan from `.agents/plans/readability-series.md` task R2.
-- Plan review ran 3 rounds (full-review): round 1 found 4 (byte-pin claim overstated for check/check-details, owner wording, missing citations, unfenced verification steps); round 2 found 3 (width-6 Status row unpinned without a Caddy fixture, inaccurate dash-scope wording, deploy step still prose); round 3 clean.
-- Implemented steps 1–7: helpers added, 13 command files swapped to them, new helper tests + exact-row assertions (a test worker did the test edits), KI rows + roadmap R2 line updated.
-- Change review ran 2 rounds (full-review): round 1 found 1 low (roadmap said 12 command files, real count is 13 — fixed); round 2 clean. Report `.agents/reports/verification-findings.md`.
-- Deviations recorded in the plan: `check-details` `let row` carries no dead initial writer (lint); test regexes use `{N}` space counts (lint).
+- Surveyed every hook use site with a scout inventory (~506 ctx-rooted accesses: 92 `runner:` pass-throughs, ~40 `nowMs`, fetches/sleep/probes already resolved once per function; only 2 ServerContext literal sites — `serverContext` and `makeCtx`).
+- Chose grouped-optional `deps` over production-filled deps: the latter needs `runtime/` → business-module value imports and turns `nowMs` into a function.
+- Plan review ran 3 rounds (full-review): round 1 found 3 (a missed `ctx.dynFetch` doc hit at 01-shared-core.md:48, owner-part identifiers, understated counts 506/92/42); round 2 found 1 (grep audit over `docs/` would hit immutable work-log archive — rescoped); round 3 clean. Report `.agents/reports/plan-review-readability-r3.md`.
+- Implemented steps 1–7: `ServerDeps` added, `deps: {}` on `serverContext` + `makeCtx`, ~506-site rename across 102 files, KI rows + roadmap R3 line updated; prettier rewrapped 6 files where the rename lengthened lines.
+- Change review ran 2 rounds (full-review): round 1 found 1 low (roadmap said 104 files, real count is 102 — fixed); round 2 clean. Report `.agents/reports/verification-findings.md`.
+- Deviation recorded in the plan: 5 test helpers with minimal structural ctx types (`ctx: { devinFetch?: … }`) needed `{ deps: { devinFetch?: … } }` inside the declared type — scan-{domain,queue,worker}.test.ts and queue.test.ts (two helpers).
 
 **Evidence**:
-- Verified: `npm run check` green — typecheck + lint + prettier + 811 tests, 0 failures — command output this session (final run after lint/prettier fixes).
+- Verified: `npm run check` green — typecheck + lint + prettier + 811 tests, 0 failures — command output this session.
+- Verified: audit grep finds zero bare `ctx.<hook>` outside `ctx.deps` — command output this session.
 - Verified: change review round 2 clean — `Change review #2: no findings`; report `.agents/reports/verification-findings.md` this session.
-- Verified: plan approved — owner "approved. save progress, then continue in another session." prior session.
-- Verified: owner manual verification on mini — `deploy` reported `deployed 048b955`, `file-check accept` saved 343 entries, `check` printed `WORKS` with aligned rows, `scan-queue` and `details` printed aligned rows at every width — owner output this session.
+- Verified: plan approved — owner "y" this session.
+- Verified: owner manual verification on mini — `deploy` reported `deployed 1004f7a`, `file-check accept` saved 343 entries, `check` printed `WORKS` — owner output this session.
 - Unverified: none.
 
 **Execution Rules**:
-- Follow the plan file; output bytes unchanged — every `?? '-'` site listed stays untouched; owner docs unchanged (no visible change).
+- Follow the plan file; behavior identical — tests keep passing unchanged in meaning; do NOT rename the non-ctx collisions listed in plan step 4.
 
 **Current Status / TODOs**:
 - [x] plan written, reviewed (3 rounds), approved by owner
-- [x] implement plan steps 1–7 (format.ts + cli.ts helpers, 13 command files, test assertions, KI/roadmap docs)
+- [x] implement plan steps 1–7 (context.ts `ServerDeps`, helpers.ts, ~102-file rename, tsc oracle, doc updates, roadmap R3 line)
 - [x] `npm run check` green
 - [x] change review (2 rounds, clean)
 - [x] commit + push
-- [x] owner manual verification after push (deploy → file-check accept → check → scan-queue → details)
+- [x] owner manual verification after push (deploy → file-check accept → check)
 
 **Blockers**: None
 
-**Files Modified**: core/pure/format.ts, core/runtime/cli.ts, commands/checks/{check-all,check-details,inspect,scan-domain,scan-entries,scan-queue,scan-reports,why}.ts, commands/system/build-public-page.ts, commands/users/{allow-domain,del-account,del-profile,del-user}.ts, tests/core/pure/format.test.ts, tests/core/runtime/cli.test.ts, tests/commands/checks/{check-all,check-details}.test.ts, docs/ki/core/01-shared-core.md, docs/ki/server/05-monitoring-and-cli.md, docs/plans/roadmap.md
-**Plan**: .agents/plans/readability-r2.md
-**Git Context**: 048b955 record readability r2 task progress (HEAD, pushed); 3c286d4 share output and confirm helpers across commands (pushed)
-**Cycle**: Started 2026-11-30 12:30; Finished 2026-11-30 13:57; Plan rounds 3; Change rounds 2; Owner steps 5/5
+**Files Modified**: core/runtime/context.ts, tests/helpers.ts, ~100 renamed files across core/, commands/, server/, tests/ (full list in commit 1004f7a), docs/ki/core/01-shared-core.md, docs/ki/server/{02-profiles-and-filtering,06-conventions}.md, docs/plans/roadmap.md
+**Plan**: .agents/plans/readability-r3.md
+**Git Context**: 1004f7a group server context test hooks under ctx.deps (HEAD, pushed)
+**Cycle**: Started 2026-11-30 14:32; Finished 2026-11-30 15:01; Plan rounds 3; Change rounds 2; Owner steps 3/3
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (048b955)
-**Deployed**: Yes (048b955)
+**Pushed**: Yes (1004f7a)
+**Deployed**: Yes (1004f7a)
 **Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
