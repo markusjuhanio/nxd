@@ -13,11 +13,9 @@ import { main } from '../../../commands/checks/scan-domain.ts';
 import { scanEntryRemove } from '../../../core/lists/entries.ts';
 import { localYmd, localYmdHms } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import {
-  scanQueueDbPath,
-  scanQueueStatus,
-  submitScan,
-} from '../../../core/scamwatch/queue.ts';
+import { scanQueueDbPath } from '../../../core/scamwatch/queue.ts';
+import { scanQueueStatus } from '../../../core/scamwatch/status.ts';
+import { submitScan } from '../../../core/scamwatch/submit.ts';
 import {
   bin,
   makeCtx,

@@ -18,10 +18,8 @@ import type { UpdateFetch } from '../../../core/system/updates.ts';
 import { main } from '../../../commands/checks/check-all.ts';
 import { localYmd } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import {
-  scanQueueDbPath,
-  scanQueueStatus,
-} from '../../../core/scamwatch/queue.ts';
+import { scanQueueDbPath } from '../../../core/scamwatch/queue.ts';
+import { scanQueueStatus } from '../../../core/scamwatch/status.ts';
 import {
   openStore,
   replaceListRows,

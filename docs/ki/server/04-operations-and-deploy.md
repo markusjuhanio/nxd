@@ -15,6 +15,9 @@ related_files:
   - commands/checks/scan-worker.ts
   - commands/checks/scan-entries.ts
   - core/scamwatch/queue.ts
+  - core/scamwatch/submit.ts
+  - core/scamwatch/worker.ts
+  - core/scamwatch/status.ts
   - core/lists/entries.ts
   - core/system/jobs.ts
   - server/apt/dnsdist-21.list

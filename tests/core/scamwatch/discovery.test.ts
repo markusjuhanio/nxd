@@ -16,9 +16,9 @@ import {
 import {
   discoveryGet,
   scanQueueDbPath,
-  scanQueueStatus,
-  submitBackgroundScan,
 } from '../../../core/scamwatch/queue.ts';
+import { scanQueueStatus } from '../../../core/scamwatch/status.ts';
+import { submitBackgroundScan } from '../../../core/scamwatch/submit.ts';
 import { bin, makeCtx, makeRunner } from '../../helpers.ts';
 
 const NOW = Date.parse('2026-11-28T12:00:00Z');

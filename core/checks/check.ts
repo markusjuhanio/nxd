@@ -27,11 +27,8 @@ import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
 import { mtimeSec, readIfExists } from '../runtime/fsx.ts';
-import {
-  type ScanDiscoveryRun,
-  scanQueueDbPath,
-  scanQueueStatus,
-} from '../scamwatch/queue.ts';
+import { type ScanDiscoveryRun, scanQueueDbPath } from '../scamwatch/queue.ts';
+import { scanQueueStatus } from '../scamwatch/status.ts';
 import { jobsStatus } from '../system/jobs.ts';
 import { checkUpdates, updatesStatus } from '../system/updates.ts';
 import { storeProfiles } from '../users/users.ts';

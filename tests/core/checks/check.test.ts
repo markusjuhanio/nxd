@@ -11,8 +11,8 @@ import { getCheck } from '../../../core/checks/check.ts';
 import {
   discoveryMark,
   scanQueueDbPath,
-  scanQueueStatus,
 } from '../../../core/scamwatch/queue.ts';
+import { scanQueueStatus } from '../../../core/scamwatch/status.ts';
 import {
   openStore,
   replaceListRows,

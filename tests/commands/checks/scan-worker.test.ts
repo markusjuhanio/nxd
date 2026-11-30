@@ -10,7 +10,7 @@ import type { ScanOutput } from '../../../core/scamwatch/verdicts.ts';
 
 import { main } from '../../../commands/checks/scan-worker.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { submitScan } from '../../../core/scamwatch/queue.ts';
+import { submitScan } from '../../../core/scamwatch/submit.ts';
 import {
   bin,
   makeCtx,

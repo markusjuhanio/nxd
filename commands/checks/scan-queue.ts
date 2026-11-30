@@ -15,10 +15,8 @@ import {
 } from '../../core/pure/format.ts';
 import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import {
-  markScanReviewed,
-  scanQueueStatus,
-} from '../../core/scamwatch/queue.ts';
+import { markScanReviewed } from '../../core/scamwatch/queue.ts';
+import { scanQueueStatus } from '../../core/scamwatch/status.ts';
 
 const USAGE = 'usage: scan-queue [review <host>]';
 

@@ -11,12 +11,8 @@ import type { ServerContext } from '../runtime/context.ts';
 import { canonicalScanHost } from '../lists/host.ts';
 import { validDomain } from '../pure/validate.ts';
 import { errText, NxdError } from '../runtime/errors.ts';
-import {
-  discoveryGet,
-  discoveryMark,
-  discoveryPrune,
-  submitBackgroundScan,
-} from './queue.ts';
+import { discoveryGet, discoveryMark, discoveryPrune } from './queue.ts';
+import { submitBackgroundScan } from './submit.ts';
 import {
   canonBrand,
   officialScanHost,

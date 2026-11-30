@@ -6,13 +6,13 @@ import { test } from 'node:test';
 import { main } from '../../../commands/checks/scan-queue.ts';
 import { localYmd } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
+import { discoveryMark } from '../../../core/scamwatch/queue.ts';
 import {
-  discoveryMark,
-  processScanQueue,
   requestScanRevalidation,
   submitBackgroundScan,
   submitScan,
-} from '../../../core/scamwatch/queue.ts';
+} from '../../../core/scamwatch/submit.ts';
+import { processScanQueue } from '../../../core/scamwatch/worker.ts';
 import { openStore, upsertScanEntryRow } from '../../../core/store/db.ts';
 import {
   bin,

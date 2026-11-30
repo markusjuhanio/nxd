@@ -20,22 +20,22 @@
 - One sub-task per session, order R6a→R6b→R6c→R6d; pure moves except deploy phase extraction; `npm run check` green per sub-task; owner deploy steps after each push.
 
 **Current Status / TODOs**:
-- [x] R6a exec.ts split (pure moves) — pushed 06ab3f9; owner deploy steps pending
-- [ ] R6b queue.ts split (pure moves)
+- [x] R6a exec.ts split (pure moves) — pushed 06ab3f9; deployed + verified on mini
+- [~] R6b queue.ts split (pure moves) — implemented, checks green, review clean; commit pending
 - [ ] R6c db.ts split (pure moves)
 - [ ] R6d deploy.ts split (moves + phase extraction)
 
 **Blockers**: None
 
-**Files Modified**: core/runtime/{exec,exec-pipe,exec-stream}.ts, core/{checks/files,system/{backups,events}}.ts, commands/checks/debug-log.ts, tests/core/runtime/exec.test.ts, docs/ki/{conventions,core/README,core/01-shared-core,server/06-conventions}.md, docs/manual/06-technologies.md, docs/work-log.md
+**Files Modified**: R6a committed (06ab3f9): core/runtime/{exec,exec-pipe,exec-stream}.ts + 4 importers + exec.test.ts + docs. R6b pending: core/scamwatch/{queue,submit,worker,status,discovery}.ts, core/checks/check.ts, commands/checks/{scan-domain,scan-queue,scan-worker}.ts, 7 test files, docs/ki/{conventions,core/01-shared-core,server/04-operations-and-deploy,server/05-monitoring-and-cli,server/06-conventions}.md, docs/work-log.md
 **Plan**: .agents/plans/readability-r6.md
-**Git Context**: 4ae36bc finalize readability r5 task record (head)
+**Git Context**: 23026c3 record r6a deploy verification (head)
 **Cycle**: Started 2026-11-30 19:41; Finished -; Plan rounds 3; Change rounds 1; Owner steps -
 
-**Verification Status**: npm run check green (821/821); change review #1 no findings (.agents/reports/verification-findings.md)
+**Verification Status**: R6a: npm run check green + change review no findings + owner deploy verified. R6b: npm run check green (821/821) + change review no findings (.agents/reports/verification-findings.md — all 60 moved blocks byte-identical)
 **Pushed**: Yes (06ab3f9)
 **Deployed**: Yes (06ab3f9) — owner ran deploy + file-check accept + check on mini 2026-11-30; WORKS, Files OK
-**Status**: In progress — R6a done; R6b next session
+**Status**: In progress — R6a done + verified; R6b reviewed clean, commit pending
 
 ## [2026-11-30 18:28] [nxd] [main] readability R5 per-quirk behavior review (plan approved, not started)
 

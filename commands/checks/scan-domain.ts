@@ -16,7 +16,8 @@ import { scanEntryList } from '../../core/lists/entries.ts';
 import { localYmdHms, numOrDash, strOrDash } from '../../core/pure/format.ts';
 import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { processScanQueue, submitScan } from '../../core/scamwatch/queue.ts';
+import { submitScan } from '../../core/scamwatch/submit.ts';
+import { processScanQueue } from '../../core/scamwatch/worker.ts';
 
 const USAGE = 'usage: scan-domain <domain-or-url>';
 

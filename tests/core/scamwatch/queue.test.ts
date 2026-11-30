@@ -28,14 +28,16 @@ import {
   discoveryList,
   discoveryMark,
   markScanReviewed,
-  processScanQueue,
+  scanQueueDbPath,
+} from '../../../core/scamwatch/queue.ts';
+import { scanQueueStatus } from '../../../core/scamwatch/status.ts';
+import {
   queueScanRevalidations,
   requestScanRevalidation,
-  scanQueueDbPath,
-  scanQueueStatus,
   submitBackgroundScan,
   submitScan,
-} from '../../../core/scamwatch/queue.ts';
+} from '../../../core/scamwatch/submit.ts';
+import { processScanQueue } from '../../../core/scamwatch/worker.ts';
 import {
   openStore,
   type ScanEntryRow,
