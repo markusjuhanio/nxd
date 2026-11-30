@@ -4,8 +4,10 @@
 ! Block only ad/tracking hosts, never a site's main domain
 
 ! ads fi
+
+!cdn.privacy-mgmt.com
+
 ||pongo.hs.fi^
-cdn.privacy-mgmt.com
 ||pongo.ruutu.fi^
 ||sst.ruutu.fi^
 ||nelonenmedia-pmd-ads-manual.nm-stream.nelonenmedia.fi^
