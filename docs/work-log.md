@@ -1,51 +1,48 @@
-## [2026-11-30 12:20] [nxd] [main] readability R1 comments cleanup
+## [2026-11-30 13:47] [nxd] [main] readability R2 shared output/confirm helpers
 
-**Objective & Rationale**: roadmap item 9 starts with R1: add the approved readability-style rule and remove bash/migration-history comments from `core/` and `commands/` with zero behavior change. Owner approved the R1 plan on 2026-11-30 and asked to continue later.
+**Objective & Rationale**: roadmap item 9 continues with R2: the check/scan/delete commands' duplicated printing pieces — the `label · value` row (7 copies), the yes/no confirm tail (5 copies) and the empty→dash formatters — move into shared helpers in `core/pure/format.ts` / `core/runtime/cli.ts`. Output stays byte-identical; series rule: no behavior change.
 
 **Implementation Plan Summary**:
-- Plan `.agents/plans/readability-r1.md` — approved by owner 2026-11-30.
-- Add the approved readability-style rule to `docs/ki/conventions.md`; delete dead provenance comments and rewrite behavior-bearing parity comments as plain current specifications.
-- Inventory covers 72 files in `core/` and 43 files in `commands/`; tests, code, imports, output and formatting stay unchanged.
-- Update `docs/plans/roadmap.md` item 9 and run the marker scan, whitespace check and `npm run check`.
+- Plan `.agents/plans/readability-r2.md` — approved by owner 2026-11-30.
+- New helpers: `numOrDash`/`strOrDash`/`joinOrDash` in `core/pure/format.ts`; `rowWriter(io, width)` + `confirmOrCancel(io, prompt)` in `core/runtime/cli.ts`.
+- `?? '-'` sites keep `??` semantics (empty string passes through); only `|| '-'`/`=== '' ? '-'` sites use `strOrDash`; `server/deploy.ts` keeps `confirmPartial` (different read rule, cancel exits 0).
+- Byte-exactness: padding-tolerant regexes in `check-all.test.ts`/`check-details.test.ts` get exact-space row assertions; a Caddy-log fixture makes the width-6 `Status` row printable.
 
 **Walkthrough Summary**:
-- Added the approved readability-style rule under the TypeScript rules in `docs/ki/conventions.md`.
-- Cleaned comments across the 115-file `core/`/`commands/` inventory in domain batches; migration and bash-parity notes became plain current specs, while real current names stayed.
-- Recorded R1 as done in `docs/plans/roadmap.md` item 9 with the proposed commit subject.
-- Change review round 1 found two low comment-accuracy issues; both were fixed and round 2 reported no findings.
+- Surveyed all duplication sites with file:line evidence; wrote the plan from `.agents/plans/readability-series.md` task R2.
+- Plan review ran 3 rounds (full-review): round 1 found 4 (byte-pin claim overstated for check/check-details, owner wording, missing citations, unfenced verification steps); round 2 found 3 (width-6 Status row unpinned without a Caddy fixture, inaccurate dash-scope wording, deploy step still prose); round 3 clean.
+- Implemented steps 1–7: helpers added, 13 command files swapped to them, new helper tests + exact-row assertions (a test worker did the test edits), KI rows + roadmap R2 line updated.
+- Change review ran 2 rounds (full-review): round 1 found 1 low (roadmap said 12 command files, real count is 13 — fixed); round 2 clean. Report `.agents/reports/verification-findings.md`.
+- Deviations recorded in the plan: `check-details` `let row` carries no dead initial writer (lint); test regexes use `{N}` space counts (lint).
 
 **Evidence**:
-- Verified: `npm run check` green — typecheck, ESLint, Prettier and 806 tests passed, 0 failed — command output this session.
-- Verified: history-marker scan prints `no migration-history comment markers`; `git diff --check` exits 0; comment-only AST comparison covers all 115 target files — command outputs this session.
-- Verified: change review round 2 clean — `Change review #2: no findings`; report `.agents/reports/verification-findings.md` read this session.
-- Verified: `docs/ki/conventions.md` readability rule matches the approved plan text and `docs/plans/roadmap.md` item 9 has the R1 done entry — file reads/diffs this session.
-- Verified: commit `caacf56` pushed to `origin/main` — `git push` output this session.
-- Verified: owner deploy confirm — `deploy status` shows `repo: caacf56 · deployed: caacf56`; `file-check accept` saved 343 entries and `check` printed WORKS — owner output this session.
-- Unverified: none.
+- Verified: `npm run check` green — typecheck + lint + prettier + 811 tests, 0 failures — command output this session (final run after lint/prettier fixes).
+- Verified: change review round 2 clean — `Change review #2: no findings`; report `.agents/reports/verification-findings.md` this session.
+- Verified: plan approved — owner "approved. save progress, then continue in another session." prior session.
+- Unverified: printed output on mini — owner runs the plan's Manual Verification after push (deploy → file-check accept → check → scan-queue → details).
 
 **Execution Rules**:
-- Follow the plan file; zero behavior change; do not edit tests, code, imports, command output or formatting outside comment text.
-- `api/` is out of scope; keep real current-subject names such as `crt.sh` and `.bash_history` when they are not history narration.
+- Follow the plan file; output bytes unchanged — every `?? '-'` site listed stays untouched; owner docs unchanged (no visible change).
 
 **Current Status / TODOs**:
 - [x] plan written, reviewed (3 rounds), approved by owner
-- [x] implement plan steps 1–9 (style rule, comment cleanup, roadmap line)
-- [x] marker scan, whitespace check and `npm run check` green
-- [x] change review (2 rounds, round 2 clean)
-- [x] owner commit approval and push — commit `caacf56` pushed
-- [x] owner deploy confirm — `deploy status`: repo = deployed `caacf56`; `file-check accept` + `check` WORKS — owner output this session
+- [x] implement plan steps 1–7 (format.ts + cli.ts helpers, 13 command files, test assertions, KI/roadmap docs)
+- [x] `npm run check` green
+- [x] change review (2 rounds, clean)
+- [ ] commit + push
+- [ ] owner manual verification after push (deploy → file-check accept → check → scan-queue → details)
 
 **Blockers**: None
 
-**Files Modified**: 115 files under `core/` and `commands/` (comment-only), `docs/ki/conventions.md`, `docs/plans/roadmap.md`, `docs/work-log.md`, `docs/work-log-archive/2026-11.md`
-**Plan**: .agents/plans/readability-r1.md
-**Git Context**: caacf56 clean readability comments across core and commands (HEAD, pushed); ace9bd2 type apiCtl return data
-**Cycle**: Started 2026-11-30 01:02; Finished 2026-11-30 12:20; Plan rounds 3; Change rounds 2; Owner steps 1/1
+**Files Modified**: core/pure/format.ts, core/runtime/cli.ts, commands/checks/{check-all,check-details,inspect,scan-domain,scan-entries,scan-queue,scan-reports,why}.ts, commands/system/build-public-page.ts, commands/users/{allow-domain,del-account,del-profile,del-user}.ts, tests/core/pure/format.test.ts, tests/core/runtime/cli.test.ts, tests/commands/checks/{check-all,check-details}.test.ts, docs/ki/core/01-shared-core.md, docs/ki/server/05-monitoring-and-cli.md, docs/plans/roadmap.md
+**Plan**: .agents/plans/readability-r2.md
+**Git Context**: ef23b15 in inspect, print only whitelist length + fix tests (HEAD, pushed); change uncommitted
+**Cycle**: Started 2026-11-30 12:30; Finished -; Plan rounds 3; Change rounds 2; Owner steps -/-
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (caacf56)
-**Deployed**: Yes (caacf56 — owner `deploy status`: repo = deployed, in sync; `check` WORKS)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
 
