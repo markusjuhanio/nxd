@@ -20,7 +20,7 @@
 - One sub-task per session, order R6a→R6b→R6c→R6d; pure moves except deploy phase extraction; `npm run check` green per sub-task; owner deploy steps after each push.
 
 **Current Status / TODOs**:
-- [~] R6a exec.ts split (pure moves) — implemented + reviewed clean; commit pending
+- [x] R6a exec.ts split (pure moves) — pushed 06ab3f9; owner deploy steps pending
 - [ ] R6b queue.ts split (pure moves)
 - [ ] R6c db.ts split (pure moves)
 - [ ] R6d deploy.ts split (moves + phase extraction)
@@ -33,9 +33,9 @@
 **Cycle**: Started 2026-11-30 19:41; Finished -; Plan rounds 3; Change rounds 1; Owner steps -
 
 **Verification Status**: npm run check green (821/821); change review #1 no findings (.agents/reports/verification-findings.md)
-**Pushed**: Yes (4ae36bc)
-**Deployed**: Yes (b024f7f) — server runs R5 commit; nothing new to deploy yet
-**Status**: In progress
+**Pushed**: Yes (06ab3f9)
+**Deployed**: Yes (06ab3f9) — owner ran deploy + file-check accept + check on mini 2026-11-30; WORKS, Files OK
+**Status**: In progress — R6a done; R6b next session
 
 ## [2026-11-30 18:28] [nxd] [main] readability R5 per-quirk behavior review (plan approved, not started)
 
