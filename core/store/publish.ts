@@ -13,7 +13,13 @@ import type { DatabaseSync } from 'node:sqlite';
 // bundle-build command) rebuilds all three into one version. Each
 // builds the .cdb into a temp dir, then hands it to publishBundle —
 // identical inputs come back `unchanged` and no new version lands.
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -26,9 +32,9 @@ import { publishBundle } from '../cdb/bundle.ts';
 import { writeCdbStream } from '../cdb/write.ts';
 import { blocklistEntries } from '../lists/blocklist.ts';
 import { whitelistRules } from '../lists/whitelist.ts';
+import { isoLocal } from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { usersCdbEntries } from '../users/users-cdb.ts';
-import { appendDataAudit } from './audit.ts';
 import { listSafesearchRows } from './catalog.ts';
 import { openStore, withStore } from './db.ts';
 import { listDebugRows, listLimitRows, listProfileRows } from './entities.ts';
@@ -259,6 +265,27 @@ export const bundleBuild = async (
   } finally {
     db.close();
   }
+};
+
+// The data-write audit log: every store write appends one line to
+// /var/lib/admin-audit/data.log — '<isoLocal> <actor> <what>' — so who
+// changed the business data is answerable even though the generated
+// files carry no history. The actor is the sudo caller when the command
+// ran under sudo, else the process user. No reader yet.
+// the log is one event per line — a CR/LF smuggled inside a field
+// would forge extra lines.
+const stripNl = (s: string): string => {
+  return s.replace(/[\r\n]/g, '');
+};
+
+export const appendDataAudit = (ctx: ServerContext, what: string): void => {
+  mkdirSync(ctx.adminAuditDir, { recursive: true });
+  const actor = stripNl(process.env.SUDO_USER || process.env.USER || 'unknown');
+  const stamp = isoLocal(ctx.deps.nowMs ?? Date.now());
+  appendFileSync(
+    join(ctx.adminAuditDir, 'data.log'),
+    `${stamp} ${actor} ${stripNl(what)}\n`,
+  );
 };
 
 // One store write end to end: open → mutate inside BEGIN IMMEDIATE →

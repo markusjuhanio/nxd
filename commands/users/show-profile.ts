@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 // show-profile.ts — prints one profile's install links and names from
-// core/profiles/profiles.ts getProfile (secrets — keep local).
+// core/users/users.ts getProfile (secrets — keep local).
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { getProfile } from '../../core/profiles/profiles.ts';
 import { MOBILECONFIG_FILE } from '../../core/pure/doh.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { resolveStoreUser } from '../../core/users/users.ts';
+import { getProfile, resolveStoreUser } from '../../core/users/users.ts';
 
 const USAGE = 'usage: show-profile <user> <profile>';
 

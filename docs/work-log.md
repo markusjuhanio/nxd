@@ -1,3 +1,42 @@
+## [2026-12-01 00:01] [nxd] [main] readability R7 small-file merges (plan approved, not started)
+
+**Objective & Rationale**: roadmap item 9 R7 — fold trivially mergeable small files into their natural homes. Survey of all non-command `.ts` files ≤50 lines + importer grep found three single-caller merges; every other small file is a shared leaf or already home (series plan predicted "a few moves or dropped").
+
+**Implementation Plan Summary**:
+- Plan `.agents/plans/readability-r7.md` — approved by owner 2026-12-01; Complexity 3, plan review skipped.
+- `core/runtime/elevate.ts` → `cli.ts` (only caller `runEntry`); `core/store/audit.ts` → `publish.ts` (only caller `writeStore`); `core/profiles/profiles.ts` → `core/users/users.ts` (store readers home).
+- Tests move with the code (audit→publish.test, profiles→users.test); KI docs naming the deleted paths updated. Kept: doh.ts, checks/status.ts, node.ts, errors.ts, host.ts, whitelist.ts, certs.ts — shared leaves.
+
+**Walkthrough Summary**:
+- Surveyed file sizes (`wc -l` on core/commands/server) and symbol-level importer greps for all candidates ≤50 lines; verified each merge target has exactly one caller.
+- Verified `core/users/users.ts` header scope ("users/profiles readers") fits `getProfile`; verified `format.ts` scope is formatting only → `doh.ts` stays.
+
+**Evidence**:
+- Verified: single-caller claims — symbol greps this session: `elevate` only `cli.ts:184`; `appendDataAudit` only `publish.ts:277` + audit.test; `getProfile` only `show-profile.ts` + profiles.test.
+- Verified: plan approved — owner "y" this session.
+- Unverified: live behavior on mini — owner runs the plan's Manual Verification after push.
+
+**Execution Rules**:
+- Follow the plan file; pure code motion, no behavior change; owner docs untouched (internal refactor).
+
+**Current Status / TODOs**:
+- [x] implement plan steps 1–7 (three merges, test moves, doc path updates)
+- [x] `npm run check` green (821/821)
+- [x] change review — round 1 no findings (.agents/reports/verification-findings.md)
+- [ ] owner manual verification after push (deploy → deploy status → file-check accept → check)
+
+**Blockers**: None
+
+**Files Modified**: core/runtime/{cli,elevate}.ts, core/store/{publish,audit}.ts, core/users/users.ts, core/profiles/profiles.ts, commands/users/show-profile.ts, tests/core/store/{publish,audit}.test.ts, tests/core/users/users.test.ts, tests/core/profiles/profiles.test.ts, docs/ki/{conventions,core/01-shared-core,server/06-conventions}.md, docs/work-log.md
+**Plan**: .agents/plans/readability-r7.md
+**Git Context**: 6171775 record r6 deploy verification (head, pushed)
+**Cycle**: Started 2026-12-01 00:01; Finished -; Plan rounds 0 (skipped — Complexity 1-3); Change rounds 1; Owner steps 0/1
+
+**Verification Status**: Verified - No Issues
+**Pushed**: Yes (6171775)
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-11-30 21:13] [nxd] [main] readability R6 giant-file splits
 
 **Objective & Rationale**: roadmap item 9 continues with R6: split the four giant files (`queue.ts` 1240, `db.ts` 1031, `deploy.ts` 953, `exec.ts` 772 lines) into smaller concern-based modules — readability, no behavior change.

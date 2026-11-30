@@ -15,10 +15,10 @@ import { fileURLToPath } from 'node:url';
 import type { ServerContext } from './context.ts';
 
 import { padRight } from '../pure/format.ts';
+import { bin } from './bin.ts';
 import { serverContext } from './context.ts';
-import { elevate } from './elevate.ts';
 import { errText } from './errors.ts';
-import { execCode, ExecError } from './exec.ts';
+import { execCode, ExecError, run } from './exec.ts';
 import { assertNodeMajor } from './node.ts';
 
 export interface Io {
@@ -159,6 +159,19 @@ export const runMain = async (
     io.err.write(`${errText(err)}\n`);
     return err instanceof ExecError ? execCode(err) : 1;
   }
+};
+
+// Re-exec this entry point under sudo when not root. sudo gets the
+// resolved .ts path + node binary explicitly so PATH and the symlinked
+// /usr/local/bin name do not matter.
+// Never returns: exits with the elevated child's status.
+const elevate = async (): Promise<never> => {
+  const script = realpathSync(process.argv[1] ?? '');
+  const r = await run(
+    [bin.sudo, process.execPath, script, ...process.argv.slice(2)],
+    { allowFail: true, stderr: 'inherit', stdin: 'inherit', stdout: 'inherit' },
+  );
+  process.exit(execCode(r));
 };
 
 export const runEntry = async (opts: {

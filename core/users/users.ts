@@ -4,7 +4,10 @@
 import type { ServerContext } from '../runtime/context.ts';
 
 import { limitValue, storeLimits } from '../dnsdist/limits.ts';
+import { dohUrl } from '../pure/doh.ts';
+import { parseEnvFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
+import { readIfExists } from '../runtime/fsx.ts';
 import { type ProfileRow, readStore } from '../store/db.ts';
 import {
   getProfileRow,
@@ -179,5 +182,41 @@ export const getUser = (ctx: ServerContext, arg: string): UserDetails => {
     profiles,
     user: usr,
     userLimit: limitValue(limits, usr),
+  };
+};
+
+export interface ProfileInstall {
+  account: string;
+  dlPath: string; // dl= field — the mobileconfig download path element
+  dohUrl: string; // https://<sni>/dns-query — sni= is the credential
+  domain: string; // DOMAIN from config.env
+  dotName: string; // sni= field
+  profile: string;
+  user: string;
+}
+
+// show-profile's data: the resolved <user>/<profile> row's fields
+// plus the domain. 'profile not found' also covers an unknown user.
+export const getProfile = (
+  ctx: ServerContext,
+  userArg: string,
+  profArg: string,
+): ProfileInstall => {
+  // DOMAIN from config.env
+  const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
+  const usr = resolveStoreUser(ctx, userArg);
+  // the user+profile row
+  const row = storeProfileRow(ctx, usr, profArg);
+  if (row === null) {
+    throw new NxdError('not-found', `profile not found: ${usr}/${profArg}`);
+  }
+  return {
+    account: row.acct,
+    dlPath: row.dl,
+    dohUrl: dohUrl(row.sni),
+    domain,
+    dotName: row.sni,
+    profile: profArg,
+    user: usr,
   };
 };
