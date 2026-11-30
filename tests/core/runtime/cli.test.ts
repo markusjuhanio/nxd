@@ -4,10 +4,21 @@ import { constants } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { isMainModule, runMain } from '../../../core/runtime/cli.ts';
+import {
+  confirmOrCancel,
+  isMainModule,
+  rowWriter,
+  runMain,
+} from '../../../core/runtime/cli.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
-import { makeCtx, makeIo, stderrText, stdoutText } from '../../helpers.ts';
+import {
+  inText,
+  makeCtx,
+  makeIo,
+  stderrText,
+  stdoutText,
+} from '../../helpers.ts';
 
 void test('isMainModule', () => {
   const argv1 = process.argv[1];
@@ -101,4 +112,43 @@ void test('runMain error mapping', async () => {
     1,
   );
   assert.equal(stderrText(boom.err), 'boom\n');
+});
+
+// confirmOrCancel — the shared yes/no tail: 'yes' proceeds, 'no' writes
+// 'cancelled', eof (empty input or a line without a newline) exits silently
+void test('confirmOrCancel outcomes', async () => {
+  const yes = makeIo();
+  yes.io.in = inText('y\n');
+  assert.equal(await confirmOrCancel(yes.io, 'proceed? '), true);
+  assert.equal(stdoutText(yes.out), '');
+
+  const no = makeIo();
+  no.io.in = inText('n\n');
+  assert.equal(await confirmOrCancel(no.io, 'proceed? '), false);
+  assert.equal(stdoutText(no.out), 'cancelled\n');
+
+  // empty stdin → eof → false, silent
+  const eof = makeIo();
+  eof.io.in = inText('');
+  assert.equal(await confirmOrCancel(eof.io, 'proceed? '), false);
+  assert.equal(stdoutText(eof.out), '');
+
+  // a bare 'y' without newline is still eof → false, silent
+  const partial = makeIo();
+  partial.io.in = inText('y');
+  assert.equal(await confirmOrCancel(partial.io, 'proceed? '), false);
+  assert.equal(stdoutText(partial.out), '');
+});
+
+// rowWriter — the shared '  label · value' row: padRight to the width,
+// a longer label passes through untruncated
+void test('rowWriter padding and overflow', () => {
+  const { io, out } = makeIo();
+  const row = rowWriter(io, 10);
+  row('Top', 'x');
+  assert.equal(stdoutText(out), '  Top        · x\n');
+  const wide = makeIo();
+  const row2 = rowWriter(wide.io, 4);
+  row2('Pressure', 'y');
+  assert.equal(stdoutText(wide.out), '  Pressure · y\n');
 });

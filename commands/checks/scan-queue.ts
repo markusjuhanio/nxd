@@ -11,9 +11,9 @@ import {
   fmtF,
   localYmd,
   localYmdHms,
-  padRight,
+  strOrDash,
 } from '../../core/pure/format.ts';
-import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import {
   markScanReviewed,
@@ -37,9 +37,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     throw new NxdError('usage', USAGE);
   }
   const status = scanQueueStatus(ctx);
-  const row = (label: string, value: string) => {
-    io.out.write(`  ${padRight(label, 12)} · ${value}\n`);
-  };
+  const row = rowWriter(io, 12);
   io.out.write('scan-queue\n');
   row('scans 24h', `${status.dayScans}/${status.budgets.maxScansPerDay}`);
   row('scans 30d', `${status.monthScans}/${status.budgets.maxScansPerMonth}`);
@@ -62,7 +60,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     io.out.write('entries:\n');
     for (const entry of entries) {
       io.out.write(
-        `  ${entry.host} · ${entry.brandKey === '' ? '-' : entry.brandKey} · ` +
+        `  ${entry.host} · ${strOrDash(entry.brandKey)} · ` +
           `${entry.source} · expires ${localYmd(entry.expiresMs)}\n`,
       );
     }
@@ -74,8 +72,8 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   for (const scan of status.rows) {
     io.out.write(
       `  ${scan.host} · ${scan.state} · ` +
-        `${scan.outcome === '' ? '-' : scan.outcome} · ` +
-        `${scan.verdict === '' ? '-' : scan.verdict} · ` +
+        `${strOrDash(scan.outcome)} · ` +
+        `${strOrDash(scan.verdict)} · ` +
         `${scan.source === '' ? 'manual' : scan.source} · ` +
         timeOrDash(scan.scanFinishedMs) +
         (scan.revalidateMs > 0

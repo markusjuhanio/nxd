@@ -71,6 +71,20 @@ export const padRight = (value: string | number, width: number): string => {
   return String(value).padEnd(width, ' ');
 };
 
+// the "no data" dash renderers the check/scan commands share. strOrDash
+// maps '' to '-' too — sites that must let '' through keep `?? '-'`.
+export const numOrDash = (value: null | number, prefix = ''): string => {
+  return value === null ? '-' : `${prefix}${value}`;
+};
+
+export const strOrDash = (value: null | string | undefined): string => {
+  return value === null || value === undefined || value === '' ? '-' : value;
+};
+
+export const joinOrDash = (items: string[], sep: string): string => {
+  return items.length === 0 ? '-' : items.join(sep);
+};
+
 // Local-time date formats. JS Date uses the system TZ; the year is padded
 // to 4 digits.
 const pad2 = (n: number): string => {

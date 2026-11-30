@@ -12,17 +12,20 @@ import {
   daysAgoYmd,
   fmt,
   isoLocal,
+  joinOrDash,
   kfmt,
   listsRowText,
   localHm,
   localYmd,
   localYmdHms,
+  numOrDash,
   padLeft,
   padRight,
   pl,
   qpsText,
   readFields,
   sortNumDesc,
+  strOrDash,
   windowLabel,
 } from '../../../core/pure/format.ts';
 
@@ -211,4 +214,25 @@ void test('blocklistSummary', () => {
     blocklistSummary({ files: 2, missing: 1, names: 1550, skipped: 2 }),
     'blocklist.cdb: 1550 names (2 files, 1 missing, 2 skipped)',
   );
+});
+
+void test('numOrDash', () => {
+  assert.equal(numOrDash(null), '-');
+  assert.equal(numOrDash(null, '$'), '-');
+  assert.equal(numOrDash(42), '42');
+  assert.equal(numOrDash(0), '0'); // 0 is a number, not 'no data'
+  assert.equal(numOrDash(5, '$'), '$5');
+});
+
+void test('strOrDash', () => {
+  assert.equal(strOrDash(null), '-');
+  assert.equal(strOrDash(undefined), '-');
+  assert.equal(strOrDash(''), '-');
+  assert.equal(strOrDash('text'), 'text');
+});
+
+void test('joinOrDash', () => {
+  assert.equal(joinOrDash([], ' · '), '-');
+  assert.equal(joinOrDash(['a'], ' · '), 'a');
+  assert.equal(joinOrDash(['a', 'b', 'c'], ' · '), 'a · b · c');
 });

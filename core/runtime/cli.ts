@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { ServerContext } from './context.ts';
 
+import { padRight } from '../pure/format.ts';
 import { serverContext } from './context.ts';
 import { elevate } from './elevate.ts';
 import { errText } from './errors.ts';
@@ -32,6 +33,18 @@ export const stdio: Io = {
   in: process.stdin,
   out: process.stdout,
   tty: process.stdout.isTTY,
+};
+
+// The `  <label> · <value>` row the check/scan commands print. The
+// factory fixes each command's column width once; a label longer than
+// width is never truncated (padRight only pads).
+export const rowWriter = (
+  io: Io,
+  width: number,
+): ((label: string, value: string) => void) => {
+  return (label: string, value: string): void => {
+    io.out.write(`  ${padRight(label, width)} · ${value}\n`);
+  };
 };
 
 export type Main = (
@@ -107,6 +120,23 @@ export const confirmPartial = async (
 ): Promise<'no' | 'yes'> => {
   const { line } = await readAnswer(io, prompt);
   return YES_RE.test(line) ? 'yes' : 'no';
+};
+
+// The shared tail of the yes/no command prompts: 'yes' → true, 'no'
+// prints 'cancelled' and returns false, 'eof' (input ended before a
+// newline, even after partial data) returns false silently — piped or
+// closed input prints no 'cancelled' line. deploy.ts's apply prompt is
+// the exception: it keeps confirmPartial (EOF keeps partial input) and
+// exits 0 on cancel.
+export const confirmOrCancel = async (
+  io: Io,
+  prompt: string,
+): Promise<boolean> => {
+  const ans = await confirm(io, prompt);
+  if (ans === 'no') {
+    io.out.write('cancelled\n');
+  }
+  return ans === 'yes';
 };
 
 // argv[1] may be a symlink (/usr/local/bin/x → /opt/nxd/commands/…/x.ts);

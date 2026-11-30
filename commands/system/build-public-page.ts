@@ -5,7 +5,11 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { confirm, isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import {
+  confirmOrCancel,
+  isMainModule,
+  runEntry,
+} from '../../core/runtime/cli.ts';
 import { buildPublicPage } from '../../core/system/status-page.ts';
 
 export const main = async (
@@ -15,17 +19,12 @@ export const main = async (
 ): Promise<number> => {
   // default user nxd_public; extra args ignored
   const usr = args[0] || 'nxd_public';
-  // building for a user other than nxd_public asks first;
-  // 'eof' exits silently, other non-yes prints cancelled
-  if (usr !== 'nxd_public') {
-    const ans = await confirm(io, `build the public page for ${usr}? (y/n) `);
-    if (ans === 'eof') {
-      return 1;
-    }
-    if (ans !== 'yes') {
-      io.out.write('cancelled\n');
-      return 1;
-    }
+  // building for a user other than nxd_public asks first
+  if (
+    usr !== 'nxd_public' &&
+    !(await confirmOrCancel(io, `build the public page for ${usr}? (y/n) `))
+  ) {
+    return 1;
   }
   const r = await buildPublicPage(ctx, usr);
   io.out.write(

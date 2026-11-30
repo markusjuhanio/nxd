@@ -12,7 +12,7 @@ import {
   scanEntryList,
   scanEntryRemove,
 } from '../../core/lists/entries.ts';
-import { localYmd } from '../../core/pure/format.ts';
+import { localYmd, strOrDash } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
@@ -33,7 +33,7 @@ export const main = async (
     }
     for (const row of rows) {
       io.out.write(
-        `  ${row.host} · ${row.brandKey === '' ? '-' : row.brandKey} · ` +
+        `  ${row.host} · ${strOrDash(row.brandKey)} · ` +
           `${row.state} · expires ${localYmd(row.expiresMs)} · ` +
           `${row.source}\n`,
       );

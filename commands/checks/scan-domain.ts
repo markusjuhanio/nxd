@@ -13,18 +13,12 @@ import type { ScanQueueRow } from '../../core/scamwatch/queue.ts';
 import type { ScanAttemptSuccess } from '../../core/scamwatch/scanner.ts';
 
 import { scanEntryList } from '../../core/lists/entries.ts';
-import { localYmdHms, padRight } from '../../core/pure/format.ts';
-import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { localYmdHms, numOrDash, strOrDash } from '../../core/pure/format.ts';
+import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { processScanQueue, submitScan } from '../../core/scamwatch/queue.ts';
 
 const USAGE = 'usage: scan-domain <domain-or-url>';
-
-const money = (value: null | number): string =>
-  value === null ? '-' : `$${value}`;
-
-const numberText = (value: null | number): string =>
-  value === null ? '-' : String(value);
 
 export const main = async (
   ctx: ServerContext,
@@ -35,9 +29,7 @@ export const main = async (
     throw new NxdError('usage', USAGE);
   }
   const submission = await submitScan(ctx, args[0]);
-  const row = (label: string, value: string) => {
-    io.out.write(`  ${padRight(label, 12)} · ${value}\n`);
-  };
+  const row = rowWriter(io, 12);
   const precheck = (kind: ScanPrecheck) => {
     if (kind === 'blocked') {
       row('answer', 'host is already blocked');
@@ -56,10 +48,10 @@ export const main = async (
     row('reason', result.evaluation.reason);
     row('outcome', result.output.outcome);
     row('confidence', result.output.confidence);
-    row('acus', numberText(result.acusConsumed));
-    row('cost', money(result.onDemandUsage));
+    row('acus', numOrDash(result.acusConsumed));
+    row('cost', numOrDash(result.onDemandUsage, '$'));
     row('brand', result.evaluation.brandKey ?? '-');
-    row('evidence', result.evidenceText || '-');
+    row('evidence', strOrDash(result.evidenceText));
     row('json', result.jsonPath);
     row('review', result.reviewPath);
     if (result.evaluation.verdict === 'review') {
@@ -79,9 +71,9 @@ export const main = async (
   };
   const errorRows = (queueRow: ScanQueueRow) => {
     row('answer', 'scan error');
-    row('error', queueRow.error || '-');
-    row('acus', numberText(queueRow.acus));
-    row('cost', money(queueRow.cost));
+    row('error', strOrDash(queueRow.error));
+    row('acus', numOrDash(queueRow.acus));
+    row('cost', numOrDash(queueRow.cost, '$'));
     if (queueRow.sessionId !== '') {
       row('json', join(ctx.scanDir, `${queueRow.sessionId}.json`));
     }
@@ -98,8 +90,8 @@ export const main = async (
     precheck(submission.kind);
   } else if (submission.kind === 'cached') {
     row('answer', 'reused cached scan result');
-    row('outcome', submission.row.outcome || '-');
-    row('verdict', submission.row.verdict || '-');
+    row('outcome', strOrDash(submission.row.outcome));
+    row('verdict', strOrDash(submission.row.verdict));
     row('cache until', localYmdHms(submission.row.cacheUntilMs));
   } else if (submission.kind === 'active') {
     row(
@@ -111,7 +103,7 @@ export const main = async (
     row('reports', String(submission.row.reportCount));
   } else if (submission.kind === 'backoff') {
     row('answer', 'scan failed recently; retry later');
-    row('error', submission.row.error || '-');
+    row('error', strOrDash(submission.row.error));
   } else if (submission.kind === 'queue-full') {
     row('answer', 'queue is full; scan was not stored');
   } else {

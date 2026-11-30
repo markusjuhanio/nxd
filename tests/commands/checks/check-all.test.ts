@@ -84,6 +84,8 @@ void test('check-all degraded run + updates refresh', async () => {
   const text = stdoutText(out);
   // services all down under the empty catch-all → DOWN list + CHECK flags
   assert.ok(text.includes('DOWN:'));
+  // width 11 pinned byte-exact: 'Services' (8 chars) + 3 pad + 1 sep space
+  assert.ok(text.includes('  Services    · '));
   assert.ok(/network (OK|CHECK)/.test(text));
   assert.ok(/machine (OK|CHECK)/.test(text));
   // the missing snapshot was refreshed: status file exists with a fresh TS
@@ -135,13 +137,13 @@ void test('check-all admin-log row follows rsyslog is-active', async () => {
   const first = makeIo();
   await runMain(main, ctx, [], first.io);
   const text = stdoutText(first.out);
-  assert.match(text, /Admin log +· OK/);
+  assert.match(text, /Admin log {3}· OK/);
   assert.ok(!text.includes('admin-log'));
   ctx.runner = runnerFor('failed');
   const second = makeIo();
   await runMain(main, ctx, [], second.io);
   const text2 = stdoutText(second.out);
-  assert.match(text2, /Admin log +· rsyslog failed/);
+  assert.match(text2, /Admin log {3}· rsyslog failed/);
   assert.match(text2.split('\n')[0], /admin-log/);
 });
 
@@ -161,8 +163,8 @@ void test('check-all ss probe failure → unknown rows + listening warn', async 
   const { io, out } = makeIo();
   await runMain(main, ctx, [], io);
   const text = stdoutText(out);
-  assert.match(text, /^ +Listening +· unknown$/m);
-  assert.match(text, /^ +DoT +· 0 conns · 0 IPs · unknown$/m);
+  assert.match(text, /^ {2}Listening {3}· unknown$/m);
+  assert.match(text, /^ {2}DoT {9}· 0 conns · 0 IPs · unknown$/m);
   assert.match(text.split('\n')[0], /listening/);
 });
 
@@ -183,7 +185,7 @@ void test('check-all Bundle row match, drift and none', async () => {
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
   const noneText = stdoutText(none.out);
-  assert.match(noneText, /^ +Bundle +· none$/m);
+  assert.match(noneText, /^ {2}Bundle {6}· none$/m);
   assert.ok(!noneText.split('\n')[0].includes('bundle'));
   // loaded version matches the MANIFEST → the bare `v<n>`
   mkdirSync(join(ctx.bundleDir, 'current'), { recursive: true });
@@ -192,14 +194,14 @@ void test('check-all Bundle row match, drift and none', async () => {
   const match = makeIo();
   await runMain(main, ctx, [], match.io);
   const matchText = stdoutText(match.out);
-  assert.match(matchText, /^ +Bundle +· v7$/m);
+  assert.match(matchText, /^ {2}Bundle {6}· v7$/m);
   assert.ok(!matchText.split('\n')[0].includes('bundle'));
   // dnsdist behind (or ahead of) the disk → DRIFT row + `bundle` warn
   writeFileSync(ctx.dnsdistBundleVersion, '6\n');
   const drift = makeIo();
   await runMain(main, ctx, [], drift.io);
   const driftText = stdoutText(drift.out);
-  assert.match(driftText, /^ +Bundle +· v7 · loaded 6 DRIFT$/m);
+  assert.match(driftText, /^ {2}Bundle {6}· v7 · loaded 6 DRIFT$/m);
   assert.match(driftText.split('\n')[0], /network CHECK [^\n]*bundle/);
 });
 
@@ -220,7 +222,7 @@ void test('check-all Lists row from the lists table', async () => {
   const { io, out } = makeIo();
   await runMain(main, ctx, [], io);
   const text = stdoutText(out);
-  assert.match(text, /^ +Lists +· unknown · fetch 0\/0$/m);
+  assert.match(text, /^ {2}Lists {7}· unknown · fetch 0\/0$/m);
   // two fresh ok rows → age + fetch 2/2, no counters; no bundle yet,
   // so no `M domains` segment
   const db = openStore(ctx.dataDb);
@@ -242,7 +244,7 @@ void test('check-all Lists row from the lists table', async () => {
   }
   const second = makeIo();
   await runMain(main, ctx, [], second.io);
-  assert.match(stdoutText(second.out), /^ +Lists +· 5h ago · fetch 2\/2$/m);
+  assert.match(stdoutText(second.out), /^ {2}Lists {7}· 5h ago · fetch 2\/2$/m);
   // a live blocklist.cdb → its unique record count joins the row
   seedBundle(ctx, {
     blocklist: [
@@ -254,7 +256,7 @@ void test('check-all Lists row from the lists table', async () => {
   await runMain(main, ctx, [], seeded.io);
   assert.match(
     stdoutText(seeded.out),
-    /^ +Lists +· 5h ago · 0\.0M domains · fetch 2\/2$/m,
+    /^ {2}Lists {7}· 5h ago · 0\.0M domains · fetch 2\/2$/m,
   );
   // one failed + one stale → the counters append
   const db2 = openStore(ctx.dataDb);
@@ -276,7 +278,7 @@ void test('check-all Lists row from the lists table', async () => {
   await runMain(main, ctx, [], third.io);
   assert.match(
     stdoutText(third.out),
-    /^ +Lists +· 20h ago · 0\.0M domains · fetch 0\/2 · 1 failed · 1 stale$/m,
+    /^ {2}Lists {7}· 20h ago · 0\.0M domains · fetch 0\/2 · 1 failed · 1 stale$/m,
   );
 });
 
@@ -301,7 +303,7 @@ void test('check-all Resolver row + fallback warns', async () => {
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
   const noneText = stdoutText(none.out);
-  assert.match(noneText, /^ +Resolver +· unknown$/m);
+  assert.match(noneText, /^ {2}Resolver {4}· unknown$/m);
   assert.ok(!headTokens(noneText).includes('fallback'));
   assert.ok(!headTokens(noneText).includes('fallback-down'));
   // both up → 'unbound'
@@ -309,7 +311,7 @@ void test('check-all Resolver row + fallback warns', async () => {
   const up = makeIo();
   await runMain(main, ctx, [], up.io);
   const upText = stdoutText(up.out);
-  assert.match(upText, /^ +Resolver +· unbound$/m);
+  assert.match(upText, /^ {2}Resolver {4}· unbound$/m);
   assert.ok(!headTokens(upText).includes('fallback'));
   assert.ok(!headTokens(upText).includes('fallback-down'));
   // unbound down → FALLBACK dns4eu + `fallback` on the header
@@ -317,7 +319,7 @@ void test('check-all Resolver row + fallback warns', async () => {
   const fb = makeIo();
   await runMain(main, ctx, [], fb.io);
   const fbText = stdoutText(fb.out);
-  assert.match(fbText, /^ +Resolver +· FALLBACK dns4eu$/m);
+  assert.match(fbText, /^ {2}Resolver {4}· FALLBACK dns4eu$/m);
   assert.ok(headTokens(fbText).includes('fallback'));
   assert.ok(!headTokens(fbText).includes('fallback-down'));
   // dns4eu down while unbound serves → 'unbound · fallback down' warn
@@ -325,7 +327,7 @@ void test('check-all Resolver row + fallback warns', async () => {
   const fbd = makeIo();
   await runMain(main, ctx, [], fbd.io);
   const fbdText = stdoutText(fbd.out);
-  assert.match(fbdText, /^ +Resolver +· unbound · fallback down$/m);
+  assert.match(fbdText, /^ {2}Resolver {4}· unbound · fallback down$/m);
   assert.ok(headTokens(fbdText).includes('fallback-down'));
   assert.ok(!headTokens(fbdText).includes('fallback'));
   // both down → DOWN + both warns
@@ -333,7 +335,7 @@ void test('check-all Resolver row + fallback warns', async () => {
   const both = makeIo();
   await runMain(main, ctx, [], both.io);
   const bothText = stdoutText(both.out);
-  assert.match(bothText, /^ +Resolver +· DOWN$/m);
+  assert.match(bothText, /^ {2}Resolver {4}· DOWN$/m);
   assert.ok(headTokens(bothText).includes('fallback'));
   assert.ok(headTokens(bothText).includes('fallback-down'));
 });
@@ -353,7 +355,7 @@ void test('check-all DoH row from the dnsdist dump', async () => {
   // no file → never
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
-  assert.match(stdoutText(none.out), /^ +DoH +· 0 req · last never$/m);
+  assert.match(stdoutText(none.out), /^ {2}DoH {9}· 0 req · last never$/m);
   // three in-window requests, last hit 2min ago
   const nowSec = Math.floor(NOW / 1000);
   const floor = Math.floor((nowSec - 86400) / 60) * 60;
@@ -363,7 +365,7 @@ void test('check-all DoH row from the dnsdist dump', async () => {
   );
   const hit = makeIo();
   await runMain(main, ctx, [], hit.io);
-  assert.match(stdoutText(hit.out), /^ +DoH +· 3 req · last 2min ago$/m);
+  assert.match(stdoutText(hit.out), /^ {2}DoH {9}· 3 req · last 2min ago$/m);
 });
 
 // roadmap 4d D1 — the Jobs row ends UPKEEP: OK, or `<state> <name>`
@@ -387,7 +389,7 @@ void test('check-all Jobs row + jobs warn', async () => {
   const noneText = stdoutText(none.out);
   assert.match(
     noneText,
-    /^ +Jobs +· never public-stats · never scan-worker · never scan-discover · never safesearch-update · never lists-update · never trim-stats$/m,
+    /^ {2}Jobs {8}· never public-stats · never scan-worker · never scan-discover · never safesearch-update · never lists-update · never trim-stats$/m,
   );
   assert.ok(headTokens(noneText).includes('jobs'));
   // fresh OK files → the bare OK, warn gone
@@ -407,7 +409,7 @@ void test('check-all Jobs row + jobs warn', async () => {
   const ok = makeIo();
   await runMain(main, ctx, [], ok.io);
   const okText = stdoutText(ok.out);
-  assert.match(okText, /^ +Jobs +· OK$/m);
+  assert.match(okText, /^ {2}Jobs {8}· OK$/m);
   assert.ok(!headTokens(okText).includes('jobs'));
   // one failed + one missing → only the non-ok entries show
   writeFileSync(
@@ -418,7 +420,10 @@ void test('check-all Jobs row + jobs warn', async () => {
   const mixed = makeIo();
   await runMain(main, ctx, [], mixed.io);
   const mixedText = stdoutText(mixed.out);
-  assert.match(mixedText, /^ +Jobs +· fail lists-update · never trim-stats$/m);
+  assert.match(
+    mixedText,
+    /^ {2}Jobs {8}· fail lists-update · never trim-stats$/m,
+  );
 });
 
 // roadmap 6b — the SECURITY section's `Review` row: unknown when the
@@ -437,12 +442,12 @@ void test('check-all Review row: unknown / none / N to review', async () => {
   // no queue DB → unknown
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
-  assert.match(stdoutText(none.out), /^ +Review +· unknown$/m);
+  assert.match(stdoutText(none.out), /^ {2}Review {6}· unknown$/m);
   // empty queue → none
   scanQueueStatus(ctx);
   const empty = makeIo();
   await runMain(main, ctx, [], empty.io);
-  assert.match(stdoutText(empty.out), /^ +Review +· none$/m);
+  assert.match(stdoutText(empty.out), /^ {2}Review {6}· none$/m);
   // two unreviewed candidates → the count row + the scan-review warn
   const db = new DatabaseSync(scanQueueDbPath(ctx));
   try {
@@ -460,7 +465,7 @@ void test('check-all Review row: unknown / none / N to review', async () => {
   const found = makeIo();
   await runMain(main, ctx, [], found.io);
   const foundText = stdoutText(found.out);
-  assert.match(foundText, /^ +Review +· 2 to review · scan-queue$/m);
+  assert.match(foundText, /^ {2}Review {6}· 2 to review · scan-queue$/m);
   assert.match(foundText.split('\n')[0], /scan-review/);
 });
 
@@ -478,11 +483,11 @@ void test('check-all Discovery row: unknown / - / per-source ages', async () => 
   ctx.updateFetch = okFetch;
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
-  assert.match(stdoutText(none.out), /^ +Discovery +· unknown$/m);
+  assert.match(stdoutText(none.out), /^ {2}Discovery {3}· unknown$/m);
   scanQueueStatus(ctx);
   const empty = makeIo();
   await runMain(main, ctx, [], empty.io);
-  assert.match(stdoutText(empty.out), /^ +Discovery +· -$/m);
+  assert.match(stdoutText(empty.out), /^ {2}Discovery {3}· -$/m);
   const db = new DatabaseSync(scanQueueDbPath(ctx));
   try {
     for (const [key, ageMs] of [
@@ -501,7 +506,7 @@ void test('check-all Discovery row: unknown / - / per-source ages', async () => 
   await runMain(main, ctx, [], found.io);
   assert.match(
     stdoutText(found.out),
-    /^ +Discovery +· ct 60m ago · traficom 2h ago$/m,
+    /^ {2}Discovery {3}· ct 60m ago · traficom 2h ago$/m,
   );
 });
 
@@ -519,12 +524,12 @@ void test('check-all Entries row: none / N active with next expiry', async () =>
   ctx.updateFetch = okFetch;
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
-  assert.match(stdoutText(none.out), /^ +Entries +· none$/m);
+  assert.match(stdoutText(none.out), /^ {2}Entries {5}· none$/m);
   // a missing store renders unknown — the row never breaks the report
   dropStore(ctx);
   const unknown = makeIo();
   await runMain(main, ctx, [], unknown.io);
-  assert.match(stdoutText(unknown.out), /^ +Entries +· unknown$/m);
+  assert.match(stdoutText(unknown.out), /^ {2}Entries {5}· unknown$/m);
   const db = openStore(ctx.dataDb);
   try {
     upsertScanEntryRow(db, {
@@ -545,7 +550,7 @@ void test('check-all Entries row: none / N active with next expiry', async () =>
   assert.match(
     stdoutText(found.out),
     new RegExp(
-      `^ +Entries +· 1 active · next expiry ${localYmd(NOW + 2 * 24 * 3600 * 1000)}$`,
+      `^  Entries     · 1 active · next expiry ${localYmd(NOW + 2 * 24 * 3600 * 1000)}$`,
       'm',
     ),
   );

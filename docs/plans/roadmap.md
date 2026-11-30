@@ -296,6 +296,7 @@ Decisions to take when the phase is reached (recommendation in short):
 Approved 2026-11-30 — definition, evidence base and target style: `.agents/plans/readability-series.md` (scratch; style target extracted from the owner's own `~/lemmikkihaku-ts/api` code). Runs BEFORE the scan-cloak-probe implementation (item 6 continuation) — that approved plan may go stale during the series and is re-planned when picked up. Tasks R1–R7, each its own Planned task, safe-first order: R1 style rules in `docs/ki/conventions.md` + bash-comment/migration-reference cleanup; R2 shared output/confirm helpers; R3 ServerContext test-hook grouping; R4 commands readability (`check-all` ternaries, `scan-*` dispatch); R5 per-quirk behavior review (default: keep behavior, fix docs); R6 giant-file splits (only if still needed); R7 small-file merges (low value, may be dropped).
 
 - **R1 comments cleanup** — **done** 2026-11-30, commit `clean readability comments across core and commands` — readability style rule added to `docs/ki/conventions.md`; bash/migration-history comments removed or rewritten across the 115-file `core/`/`commands/` inventory with zero behavior change.
+- **R2 shared output/confirm helpers** — **done** 2026-11-30, commit `share output and confirm helpers across commands` — `rowWriter`/`confirmOrCancel` in `core/runtime/cli.ts` and `numOrDash`/`strOrDash`/`joinOrDash` in `core/pure/format.ts` replaced the per-command copies in 13 command files with zero output change.
 
 ## Parked — no slot in the order
 

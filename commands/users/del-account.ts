@@ -9,7 +9,11 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 import { accountRow } from '../../core/accounts/accounts.ts';
 import { deleteAccount } from '../../core/accounts/lifecycle.ts';
 import { validName } from '../../core/pure/validate.ts';
-import { confirm, isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import {
+  confirmOrCancel,
+  isMainModule,
+  runEntry,
+} from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { storeAccountUsers } from '../../core/users/users.ts';
 
@@ -42,13 +46,7 @@ export const main = async (
         'delete them first with del-user.',
     );
   }
-  // the confirm; 'eof' exits silently, 'no' prints cancelled
-  const ans = await confirm(io, `delete account ${acct}? (y/n) `);
-  if (ans === 'eof') {
-    return 1;
-  }
-  if (ans !== 'yes') {
-    io.out.write('cancelled\n');
+  if (!(await confirmOrCancel(io, `delete account ${acct}? (y/n) `))) {
     return 1;
   }
   // row delete + limit clear + own groups (core)

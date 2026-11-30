@@ -6,8 +6,7 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { getWhy } from '../../core/checks/domain.ts';
-import { padRight } from '../../core/pure/format.ts';
-import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
 const USAGE = 'usage: why <user> <profile> <domain>';
@@ -52,9 +51,7 @@ export const main = async (
     }
   }
 
-  const row = (label: string, value: string) => {
-    io.out.write(`  ${padRight(label, 10)} · ${value}\n`);
-  };
+  const row = rowWriter(io, 10);
   io.out.write(`why ${d.usr}/${d.prof} ${d.dom}\n`);
   row('categories', d.categories);
   row('own allow', d.ownAllow);

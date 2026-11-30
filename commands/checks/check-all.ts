@@ -13,14 +13,14 @@ import { filesStatusText } from '../../core/checks/files.ts';
 import {
   ago,
   fmtF,
+  joinOrDash,
   listsRowText,
   localHm,
   localYmd,
-  padRight,
   pl,
   windowLabel,
 } from '../../core/pure/format.ts';
-import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
 
 export const main = async (
   ctx: ServerContext,
@@ -29,10 +29,9 @@ export const main = async (
 ): Promise<number> => {
   const d = await getCheck(ctx);
   const nowSec = Math.floor(d.nowMs / 1000);
-  const row = (label: string, value: string): void => {
-    // 11 fits the longest label ('Scam review')
-    io.out.write(`  ${padRight(label, 11)} · ${value}\n`);
-  };
+  // 11 chars — wider than the longest labels ('Listening', 'Admin
+  // log', 'Discovery', 9)
+  const row = rowWriter(io, 11);
 
   // file-check's diagnostics and a mid-run crash go to our stderr
   io.err.write(
@@ -166,11 +165,12 @@ export const main = async (
     'Discovery',
     d.scanDiscovery === null
       ? 'unknown'
-      : d.scanDiscovery.length === 0
-        ? '-'
-        : d.scanDiscovery
-            .map((r) => `${r.source} ${ago((d.nowMs - r.lastMs) / 1000)} ago`)
-            .join(' · '),
+      : joinOrDash(
+          d.scanDiscovery.map(
+            (r) => `${r.source} ${ago((d.nowMs - r.lastMs) / 1000)} ago`,
+          ),
+          ' · ',
+        ),
   );
   io.out.write('\n');
   io.out.write('UPKEEP\n');

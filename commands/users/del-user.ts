@@ -5,7 +5,11 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { confirm, isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import {
+  confirmOrCancel,
+  isMainModule,
+  runEntry,
+} from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { deleteUser } from '../../core/users/lifecycle.ts';
 import { resolveStoreUser, storeProfilePairs } from '../../core/users/users.ts';
@@ -35,13 +39,7 @@ export const main = async (
     );
   }
   io.out.write(`profiles in ${usr}: ${profs.join(' ')}\n`);
-  // EOF without a newline (even a bare 'y') exits silently
-  const ans = await confirm(io, `delete the whole user ${usr}? (y/n) `);
-  if (ans === 'eof') {
-    return 1;
-  }
-  if (ans !== 'yes') {
-    io.out.write('cancelled\n');
+  if (!(await confirmOrCancel(io, `delete the whole user ${usr}? (y/n) `))) {
     return 1;
   }
   // each successful delete prints live via onDeleted (a later

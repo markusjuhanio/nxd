@@ -7,7 +7,11 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { deleteProfile } from '../../core/profiles/lifecycle.ts';
 import { validName } from '../../core/pure/validate.ts';
-import { confirm, isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import {
+  confirmOrCancel,
+  isMainModule,
+  runEntry,
+} from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { resolveStoreUser, storeProfileRow } from '../../core/users/users.ts';
 
@@ -39,13 +43,7 @@ export const main = async (
   if (row === null) {
     throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
   }
-  // 'eof' exits silently, 'no' prints cancelled
-  const ans = await confirm(io, `delete ${usr}/${prof}? (y/n) `);
-  if (ans === 'eof') {
-    return 1;
-  }
-  if (ans !== 'yes') {
-    io.out.write('cancelled\n');
+  if (!(await confirmOrCancel(io, `delete ${usr}/${prof}? (y/n) `))) {
     return 1;
   }
   await deleteProfile(ctx, usr, prof);

@@ -9,16 +9,15 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 import { maskCategories } from '../../core/cdb/records.ts';
 import { getInspect } from '../../core/checks/profile.ts';
 import { whitelistRules } from '../../core/lists/whitelist.ts';
-import { localHm, padRight, qpsText } from '../../core/pure/format.ts';
+import { joinOrDash, localHm, qpsText } from '../../core/pure/format.ts';
 import { ownDomainShown } from '../../core/pure/validate.ts';
-import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
 const USAGE = 'usage: inspect <user> [profile]';
 
 const catsText = (mask: number): string => {
-  const cats = maskCategories(mask);
-  return cats.length === 0 ? '-' : cats.join(', ');
+  return joinOrDash(maskCategories(mask), ', ');
 };
 
 const qps = (n: number): string => qpsText(n === 0 ? undefined : String(n));
@@ -64,9 +63,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   const d = getInspect(ctx, { profile: args[1], user: args[0] });
   const wl = whitelistRules(ctx);
   const wlKeys = new Set(wl.map(ruleKey));
-  const row = (label: string, value: string) => {
-    io.out.write(`  ${padRight(label, 10)} · ${value}\n`);
-  };
+  const row = rowWriter(io, 10);
   io.out.write(`inspect ${d.user}\n`);
   for (const p of d.profiles) {
     io.out.write(`\n${p.profile}\n`);

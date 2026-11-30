@@ -12,6 +12,7 @@ import {
   awkNum,
   fmt,
   fmtF,
+  joinOrDash,
   kfmt,
   listsRowText,
   localHm,
@@ -20,7 +21,7 @@ import {
   pl,
   windowLabel,
 } from '../../core/pure/format.ts';
-import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
 
 export const main = async (
   ctx: ServerContext,
@@ -31,12 +32,9 @@ export const main = async (
   const nowSec = Math.floor(d.nowMs / 1000);
   const wl = windowLabel(d.sinceSec, nowSec);
 
-  // helpers: row carries the current width in lw;
-  // ipl prints the tag-resolved IP rows.
-  let lw = 10;
-  const row = (label: string, value: string) => {
-    io.out.write(`  ${padRight(label, lw)} · ${value}\n`);
-  };
+  // helpers: row writes a `label · value` line at the current
+  // section's width; ipl prints the tag-resolved IP rows.
+  let row: (label: string, value: string) => void;
   const ipl = (items: IpRow[]): void => {
     for (const { n, tag, v } of items) {
       io.out.write(`  ${padLeft(fmt(n), 6)} · ${v.slice(0, 19)} · ${tag}\n`);
@@ -60,15 +58,13 @@ export const main = async (
     d.backup === null
       ? 'backup none'
       : `backup ${Math.trunc((nowSec - d.backup.ts) / 3600)}h ago · ${d.backup.count === '' ? '0' : d.backup.count} ${(d.backup.count === '' ? '0' : d.backup.count) === '1' ? 'copy' : 'copies'} · ${d.backup.free === '' ? '?' : d.backup.free} free`;
-  const largest =
-    d.dirs.length === 0
-      ? '-'
-      : d.dirs
-          .map(
-            (x) =>
-              `${x.path} ${x.size >= 1024 ? `${fmtF(x.size / 1024, 1)}G` : `${x.size}M`}`,
-          )
-          .join(' · ');
+  const largest = joinOrDash(
+    d.dirs.map(
+      (x) =>
+        `${x.path} ${x.size >= 1024 ? `${fmtF(x.size / 1024, 1)}G` : `${x.size}M`}`,
+    ),
+    ' · ',
+  );
 
   // the report verbatim
   io.out.write(`== ${d.hostname} ${localHm(d.nowMs)} · ${wl} ==\n\n`);
@@ -88,7 +84,7 @@ export const main = async (
   io.out.write(
     `WEB · ${d.other.reqs} req · ${d.other.ipCount} ${pl(d.other.ipCount, 'IP', 'IPs')}\n`,
   );
-  lw = 6;
+  row = rowWriter(io, 6);
   if (d.other.statuses.length > 0) {
     row('Status', d.other.statuses.map((s) => `${s.v}×${s.n}`).join(' · '));
   }
@@ -134,7 +130,7 @@ export const main = async (
   }
   io.out.write('\n');
   io.out.write(`UPKEEP · ${bkText}\n`);
-  lw = 4;
+  row = rowWriter(io, 4);
   row(
     'Cert',
     `${d.cert.main === null ? '-' : `${d.cert.main}d`} left · DoT ${d.cert.dot === null ? '-' : `${d.cert.dot}d`}`,
@@ -143,12 +139,12 @@ export const main = async (
   row('Lists', listsRowText(d.lists));
   io.out.write('\n');
   io.out.write('MACHINE\n');
-  lw = 10;
+  row = rowWriter(io, 10);
   row(
     'Memory',
     `${d.mem.usedMb}/${d.mem.totalMb}MB · swap ${d.mem.swapMb ?? 0}MB`,
   );
-  row('Top', d.top.length === 0 ? '-' : d.top.join(' · '));
+  row('Top', joinOrDash(d.top, ' · '));
   row('Pressure', `cpu ${d.psi.cpu} · mem ${d.psi.memory} · io ${d.psi.io}%`);
   if (d.ssd !== null) {
     row('SSD', `${d.ssd.life ?? '-'}% life · ${d.ssd.tempC ?? '-'}°C`);

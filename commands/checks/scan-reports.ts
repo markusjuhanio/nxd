@@ -2,8 +2,8 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { localYmdHms, padRight } from '../../core/pure/format.ts';
-import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import { localYmdHms, numOrDash } from '../../core/pure/format.ts';
+import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import {
   listScanReports,
@@ -13,9 +13,6 @@ import {
 
 const USAGE = 'usage: scan-reports [id|latest]';
 const LIST_LIMIT = 20;
-
-const usageText = (value: null | number, prefix = ''): string =>
-  value === null ? '-' : `${prefix}${value}`;
 
 const splitReviewSummary = (text: string) => {
   const lines = text.split('\n');
@@ -74,16 +71,14 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     return 0;
   }
 
-  const row = (label: string, value: string) => {
-    io.out.write(`  ${padRight(label, 10)} · ${value}\n`);
-  };
+  const row = rowWriter(io, 10);
   io.out.write(`scan-reports ${report.id}\n`);
   row('error', report.error ?? '-');
   row('domain', report.domain);
   row('time', localYmdHms(report.scannedAtMs));
   row('status', report.status);
-  row('acus', usageText(report.acusConsumed));
-  row('cost', usageText(report.onDemandUsage, '$'));
+  row('acus', numOrDash(report.acusConsumed));
+  row('cost', numOrDash(report.onDemandUsage, '$'));
   row('summary', report.summary);
   row('json', report.jsonPath);
   return 0;

@@ -7,7 +7,11 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 // core/users/own-domains.ts addOwnDomain.
 import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
 
-import { confirm, isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import {
+  confirmOrCancel,
+  isMainModule,
+  runEntry,
+} from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import {
   addOwnDomain,
@@ -48,17 +52,13 @@ export const main = async (
   }
   const domainArg = rest[0];
   const dom = requireOwnDomain(domainArg);
-  // the confirm; 'eof' exits silently, 'no' prints cancelled
   if (t.level === 'profile' && (t.prof === 'kids' || t.prof === 'threat')) {
-    const ans = await confirm(
-      io,
-      `allowing ${domainArg} bypasses ${t.prof} protection for this name on ${t.usr}/${t.prof}. continue? (y/n) `,
-    );
-    if (ans === 'eof') {
-      return 1;
-    }
-    if (ans !== 'yes') {
-      io.out.write('cancelled\n');
+    if (
+      !(await confirmOrCancel(
+        io,
+        `allowing ${domainArg} bypasses ${t.prof} protection for this name on ${t.usr}/${t.prof}. continue? (y/n) `,
+      ))
+    ) {
       return 1;
     }
   }
