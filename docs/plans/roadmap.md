@@ -301,6 +301,18 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **R4 commands readability** — **done** 2026-11-30, commit `flatten nested chains in check commands` — nested ternary walls in `check-all`/`check-details` became named per-row steps, `scan-domain` kind dispatch became `switch`es plus a `PRECHECK_TEXT` table, `debug-log` colors and `why`'s reason chain became a table and flat ifs; new pinning tests cover the previously untested output branches; output byte-identical.
 - **R5 per-quirk behavior review** — **done** 2026-11-30, commit `document kept quirks and tidy shared helpers` — ~55 kept bash-era quirks audited and written down as plain spec comments (six gaps filled); `bashTestInt` renamed `parseInt64` and `confirmPartial` folded into `confirm` via `{ eofPartial }` — zero behavior change.
 
+## 10. `why`: show the source list behind a blocked domain
+
+**Model: SWE-2 Flash Max.**
+
+Approved by owner 2026-11-30 — placed right after the readability series (item 9). Today `why <user> <profile> <domain>` reports only the matched blocklist *categories*; `blocklist.cdb` keeps no per-list provenance by design. Extend `why` (or a sibling command — the task's plan decides) to also name the source list URL(s): search the deployed list files in `/var/lib/nxd/lists/` with the same line-matching rules `parseListLine` (`core/lists/blocklist.ts`) uses, and map hits back to URLs via the `lists` table / `listFileName` (`core/lists/sources.ts`). Provenance inside the CDB was considered and rejected — record size. Own-rule (allow/deny) matches already show in `why` — no change needed there.
+
+## 11. `deploy status`: print the tag name when HEAD is on one
+
+**Model: SWE-2 Flash Max.**
+
+Owner request 2026-11-30, small change: `deploy status` prints the tag name when HEAD sits exactly on a tag — nicer output for the "which version is deployed" check. Tag listing/reachability details are the task's plan's call.
+
 ## Parked — no slot in the order
 
 - **Legal gates before opening to anyone outside the family** (`docs/plans/legal-checklist.md`): NIS2 duties — ask Kyberturvallisuuskeskus whether a small private free resolver is in scope, operator register, risk model (§1); terms of use before opening or charging (§5); ISP contract check (§3); business setup — toiminimi, payments, account privacy text, Pro "coming soon" page, DPA at the first business customer (§4, §6).
