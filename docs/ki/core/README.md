@@ -5,6 +5,8 @@ category: overview
 tags: [typescript, node, core, exec]
 related_files:
   - core/runtime/exec.ts
+  - core/runtime/exec-pipe.ts
+  - core/runtime/exec-stream.ts
   - core/runtime/node.ts
   - core/pure/validate.ts
   - core/pure/format.ts
@@ -23,7 +25,7 @@ Shared TypeScript core (`core/`, repo root) used by `commands/` scripts, the pla
 
 | KI ID | File | Core Scope |
 | --- | --- | --- |
-| `KI-CORE-01` | [`01-shared-core.md`](01-shared-core.md) | Runtime model (Node 26 type stripping, `node:` built-ins only), module map, `core/runtime/exec.ts` contract, tests. |
+| `KI-CORE-01` | [`01-shared-core.md`](01-shared-core.md) | Runtime model (Node 26 type stripping, `node:` built-ins only), module map, `core/runtime/exec*.ts` contract, tests. |
 
 ## Action Guards
 
@@ -32,7 +34,7 @@ Rules that forbid or limit an action, gathered here because the index is read on
 - Run time: ✗runtime deps/`node_modules` on the server — `node:` built-ins only (KI-CORE-01).
 - Syntax: ✗non-erasable TypeScript (`enum`, runtime `namespace`, parameter properties, import aliases) (KI-CORE-01).
 - `core/pure/`: ✗`node:` imports — must stay browser/API-safe (KI-CORE-01).
-- External programs: only via `core/runtime/exec.ts` argv arrays; ✗shell `argv[0]` basenames (rejected unless `allowShell: true`) (KI-CORE-01).
+- External programs: only via `core/runtime/exec*.ts` argv arrays; ✗shell `argv[0]` basenames (rejected unless `allowShell: true`) (KI-CORE-01).
 - Secrets/config: ✗secrets in child argv or env (stdin or fetch body only); ✗config values into `process.env` (KI-CORE-01).
 - `collect-evidence.mts`: standalone — ✗imports outside `node:` builtins, never `core/` or `server/` (KI-CORE-01; conventions.md → Repo checklist).
 

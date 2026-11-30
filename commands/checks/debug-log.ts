@@ -10,7 +10,7 @@ import { localHm, readFields } from '../../core/pure/format.ts';
 import { bin } from '../../core/runtime/bin.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { stream } from '../../core/runtime/exec.ts';
+import { stream } from '../../core/runtime/exec-stream.ts';
 
 const USAGE = 'usage: debug-log <user>';
 

@@ -3,6 +3,8 @@
 // argv arrays only, shell never involved; secrets reach a child via `input`
 // (stdin, then EOF) or a fetch body — never argv or env. Config values are
 // never written into process.env: each call merges opts.env ephemerally.
+// run() and the shared child-launch internals live here; pipe() lives in
+// exec-pipe.ts and stream() in exec-stream.ts.
 
 import type { SpawnOptions } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
@@ -10,8 +12,6 @@ import type { Readable, Writable } from 'node:stream';
 import { spawn } from 'node:child_process';
 import { constants } from 'node:os';
 import { basename } from 'node:path';
-import { createInterface } from 'node:readline';
-import { StringDecoder } from 'node:string_decoder';
 
 export type StdioOpt = 'capture' | 'inherit' | 'ignore';
 export type StderrOpt = StdioOpt | 'merge'; // 'merge' = stderr joins stdout (2>&1)
@@ -21,17 +21,6 @@ export interface RunResult {
   signal: NodeJS.Signals | null;
   stderr: string; // '' unless stderr: 'capture'
   stdout: string; // '' unless stdout: 'capture'
-}
-
-export interface PipeStageResult {
-  code: number | null;
-  signal: NodeJS.Signals | null;
-  stderr: string; // that stage's stderr when opts.stderr === 'capture', else ''
-}
-
-export interface PipeResult {
-  last: RunResult; // last stage's stdout/stderr/code
-  stages: PipeStageResult[]; // every stage, in order
 }
 
 export class ExecError extends Error {
@@ -122,7 +111,7 @@ export interface Runner {
   spawn(argv: string[], options: SpawnOptions): SpawnedChild;
 }
 
-const nodeRunner: Runner = {
+export const nodeRunner: Runner = {
   spawn(argv, options) {
     const [file, ...args] = argv;
     return spawn(file, args, options);
@@ -152,7 +141,10 @@ const isShellArgv0 = (argv: readonly string[]): boolean => {
   return argv.length > 0 && SHELLS.has(basename(argv[0]).toLowerCase());
 };
 
-const assertArgv = (argv: readonly string[], allowShell: boolean): void => {
+export const assertArgv = (
+  argv: readonly string[],
+  allowShell: boolean,
+): void => {
   if (argv.length === 0 || argv.some((a) => typeof a !== 'string')) {
     throw new Error('argv must be a non-empty string array');
   }
@@ -163,7 +155,7 @@ const assertArgv = (argv: readonly string[], allowShell: boolean): void => {
   }
 };
 
-const noop = (): void => {};
+export const noop = (): void => {};
 
 interface CollectBuf {
   bytes: number;
@@ -176,7 +168,7 @@ const newBuf = (limit: number | undefined): CollectBuf => {
   return { bytes: 0, chunks: [], exceeded: false, limit: limit ?? 0 };
 };
 
-const push = (buf: CollectBuf, chunk: Buffer): void => {
+export const push = (buf: CollectBuf, chunk: Buffer): void => {
   buf.chunks.push(chunk);
   buf.bytes += chunk.length;
   if (buf.limit > 0 && buf.bytes > buf.limit) {
@@ -184,7 +176,7 @@ const push = (buf: CollectBuf, chunk: Buffer): void => {
   }
 };
 
-const text = (buf: CollectBuf): string => {
+export const text = (buf: CollectBuf): string => {
   return buf.chunks.length === 0
     ? ''
     : Buffer.concat(buf.chunks).toString('utf8');
@@ -206,7 +198,7 @@ interface LaunchConfig {
   timeoutMs: number;
 }
 
-interface Launched {
+export interface Launched {
   child: SpawnedChild;
   done: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
   kill(): void;
@@ -217,7 +209,7 @@ interface Launched {
   timedOut: boolean;
 }
 
-const launch = (cfg: LaunchConfig): Launched => {
+export const launch = (cfg: LaunchConfig): Launched => {
   const l = {} as Launched;
   l.timedOut = false;
   l.outputLimit = false;
@@ -330,7 +322,7 @@ export interface RunOptions {
 }
 
 // 'capture' and 'merge' both need the stream piped so exec.ts can route it
-const stderrStdio = (
+export const stderrStdio = (
   mode: StderrOpt | undefined,
 ): 'pipe' | 'inherit' | 'ignore' => {
   if (mode === 'capture' || mode === 'merge') {
@@ -339,7 +331,7 @@ const stderrStdio = (
   return mode ?? 'inherit';
 };
 
-const mergedEnv = (
+export const mergedEnv = (
   extra: Record<string, string> | undefined,
 ): NodeJS.ProcessEnv => {
   return extra === undefined
@@ -414,359 +406,9 @@ export const run = async (
   return result;
 };
 
-const overflow = (l: Launched): void => {
+export const overflow = (l: Launched): void => {
   if (!l.outputLimit) {
     l.outputLimit = true;
     l.kill();
   }
-};
-
-export interface PipeOptions {
-  allowFail?: boolean;
-  allowShell?: boolean; // applies to EVERY stage; default false = reject
-  cwd?: string; // all stages
-  env?: Record<string, string>; // all stages
-  first?: { stdin?: 'ignore' | 'inherit' };
-  input?: string | Uint8Array; // → FIRST stage's stdin
-  killAfterMs?: number;
-  last?: { stdout?: StdioOpt }; // default 'capture'
-  maxBufferBytes?: number; // per captured stream (last stdout, captured stderrs)
-  pipefail?: boolean; // default false: only the last stage's exit status decides
-  runner?: Runner;
-  stderr?: StderrOpt; // applies to EVERY stage; default 'inherit'
-  timeoutMs?: number; // per stage; default 0
-}
-
-// stage[i].stdout feeds stage[i+1].stdin; middle stages are pipe-in/pipe-out only.
-export const pipe = async (
-  stages: readonly string[][],
-  opts: PipeOptions = {},
-): Promise<PipeResult> => {
-  if (stages.length < 2) {
-    throw new Error('pipe needs at least 2 stages (use run for one)');
-  }
-  const allowShell = opts.allowShell === true;
-  for (const s of stages) {
-    assertArgv(s, allowShell);
-  }
-
-  const env = mergedEnv(opts.env);
-  const timeoutMs = opts.timeoutMs ?? 0;
-  const killAfterMs = opts.killAfterMs ?? 5000;
-  const stderrMode = opts.stderr ?? 'inherit';
-  const lastStdoutMode = opts.last?.stdout ?? 'capture';
-  const lastIdx = stages.length - 1;
-  const collectLastStdout = lastStdoutMode === 'capture';
-
-  interface Entry {
-    argv: string[];
-    l: Launched;
-  }
-  const all: Entry[] = [];
-
-  for (let i = 0; i < stages.length; i++) {
-    const isFirst = i === 0;
-    const isLast = i === lastIdx;
-    const stdinKind: 'ignore' | 'inherit' | 'pipe' = isFirst
-      ? opts.input !== undefined
-        ? 'pipe'
-        : (opts.first?.stdin ?? 'ignore')
-      : 'pipe'; // fed by the previous stage
-    all.push({
-      argv: stages[i],
-      l: launch({
-        argv: stages[i],
-        collectStderr: stderrMode === 'capture',
-        collectStdout: isLast && collectLastStdout,
-        cwd: opts.cwd,
-        env,
-        input: isFirst ? opts.input : undefined,
-        killAfterMs,
-        maxBufferBytes: opts.maxBufferBytes,
-        runner: opts.runner ?? nodeRunner,
-        stderr: stderrStdio(stderrMode),
-        stdin: stdinKind,
-        stdout: isLast ? (collectLastStdout ? 'pipe' : lastStdoutMode) : 'pipe',
-        timeoutMs,
-      }),
-    });
-  }
-
-  // wire stage[i] stdout → stage[i+1] stdin
-  for (let i = 0; i < lastIdx; i++) {
-    const src = all[i].l.child.stdout;
-    const dst = all[i + 1].l.child.stdin;
-    if (!src || !dst) {
-      // a spawn-failed stage: close the next stdin so the pipeline unwinds,
-      // and cut a started writer's reader so it dies of SIGPIPE, not blocks
-      try {
-        src?.destroy();
-        dst?.end();
-      } catch {
-        /* gone */
-      }
-      continue;
-    }
-    src.on('error', noop);
-    dst.on('error', noop);
-    const stageErr = all[i].l.child.stderr;
-    if (stderrMode === 'merge' && stageErr) {
-      // stderr 'merge': this stage's stderr joins the stream going downstream
-      pipeTwoTo(src, stageErr, dst);
-    } else {
-      all[i].l.child.stderr?.on('error', noop);
-      src.pipe(dst);
-    }
-    // if the destination dies or its stdin fails, cut the feed: the writer
-    // then dies of SIGPIPE instead of blocking on a dead pipe
-    const mergedErr = stderrMode === 'merge' ? stageErr : null;
-    const dstGone = () => {
-      src.destroy();
-      mergedErr?.destroy();
-    };
-    const next = all[i + 1].l.child;
-    next.on('close', dstGone);
-    next.on('error', dstGone);
-    dst.on('error', dstGone);
-    // if the source dies before 'end', don't leave the destination hanging
-    all[i].l.child.on('error', () => {
-      try {
-        dst.end();
-      } catch {
-        /* gone */
-      }
-    });
-  }
-
-  // last stage 'merge': its stderr joins its own stdout destination
-  const last = all[lastIdx].l;
-  if (stderrMode === 'merge' && last.child.stderr) {
-    last.child.stderr.on('error', noop);
-    last.child.stderr.on('data', (chunk: Buffer) => {
-      if (collectLastStdout) {
-        push(last.stdoutBuf, chunk);
-        if (last.stdoutBuf.exceeded) {
-          overflow(last);
-        }
-      } else if (lastStdoutMode === 'inherit') {
-        process.stdout.write(chunk);
-      }
-    });
-  }
-
-  const settled = await Promise.all(all.map((e) => e.l.done));
-
-  const stageResults: PipeStageResult[] = all.map((e, i) => ({
-    code: settled[i].code,
-    signal: settled[i].signal,
-    stderr: stderrMode === 'capture' ? text(e.l.stderrBuf) : '',
-  }));
-  const lastResult: RunResult = {
-    code: settled[lastIdx].code,
-    signal: settled[lastIdx].signal,
-    stderr: stderrMode === 'capture' ? text(last.stderrBuf) : '',
-    stdout: collectLastStdout ? text(last.stdoutBuf) : '',
-  };
-
-  // Exit statuses: without pipefail only the LAST stage's status decides;
-  // with pipefail the rightmost failing stage's does. But operational
-  // failures (spawn error, timeout, output-limit kill) are not command
-  // results — with a dead middle stage, the last one would "succeed" on
-  // truncated input (e.g. tar|gpg writing an empty archive), so they
-  // reject wherever they happen. allowFail covers exit codes/signals only.
-  const stageOperational = (i: number): boolean => {
-    const e = all[i].l;
-    return e.spawnError !== null || e.timedOut || e.outputLimit;
-  };
-  const stageExitFailed = (i: number): boolean => {
-    return settled[i].signal !== null || settled[i].code !== 0;
-  };
-
-  const opIdx = all.findIndex((_, i) => stageOperational(i));
-  let failIdx = opIdx;
-  if (failIdx < 0) {
-    if (opts.pipefail) {
-      failIdx = all.findLastIndex((_, i) => stageExitFailed(i));
-    } else if (stageExitFailed(lastIdx)) {
-      failIdx = lastIdx;
-    }
-  }
-
-  if (failIdx >= 0 && (stageOperational(failIdx) || !opts.allowFail)) {
-    const e = all[failIdx];
-    throw new ExecError({
-      argv: e.argv,
-      code: settled[failIdx].code,
-      outputLimit: e.l.outputLimit,
-      signal: settled[failIdx].signal,
-      spawnMessage: e.l.spawnError?.message,
-      stage: failIdx,
-      stderr:
-        failIdx === lastIdx ? lastResult.stderr : stageResults[failIdx].stderr,
-      stdout: failIdx === lastIdx ? lastResult.stdout : '',
-      timedOut: e.l.timedOut,
-    });
-  }
-
-  return { last: lastResult, stages: stageResults };
-};
-
-// Two readable streams into one writable; the destination ends only when BOTH
-// sources ended (used for stderr:'merge' feeding the next pipe stage).
-const pipeTwoTo = (a: Readable, b: Readable, dest: Writable): void => {
-  let pending = 2;
-  const markEnded = (s: Readable) => {
-    let done = false;
-    const fin = () => {
-      if (done) {
-        return;
-      }
-      done = true;
-      if (--pending === 0) {
-        try {
-          dest.end();
-        } catch {
-          /* gone */
-        }
-      }
-    };
-    s.on('end', fin);
-    s.on('close', fin);
-    s.on('error', fin);
-  };
-  markEnded(a);
-  markEnded(b);
-  a.on('error', noop);
-  b.on('error', noop);
-  a.pipe(dest, { end: false });
-  b.pipe(dest, { end: false });
-};
-
-export interface StreamOptions {
-  allowShell?: boolean; // default false = reject a shell argv[0]
-  cwd?: string;
-  env?: Record<string, string>;
-  killOnExit?: boolean; // default true: SIGTERM children on process exit/signals
-  onLine: (line: string) => void; // child stdout split into lines
-  onStderr?: (chunk: string) => void; // if set, stderr is piped to this callback
-  runner?: Runner;
-  stderr?: 'inherit' | 'ignore'; // default 'inherit'; ignored when onStderr set
-}
-
-export interface StreamHandle {
-  // resolves on 'close'; a child 'error' (spawn/kill failure) rejects
-  // ExecError like run()'s spawnMessage
-  readonly closed: Promise<{
-    code: number | null;
-    signal: NodeJS.Signals | null;
-  }>;
-  kill(signal?: NodeJS.Signals): void;
-  readonly pid: number | undefined;
-}
-
-// Registry so many stream() children share one set of process hooks; installed
-// once and left in place (killAllStreams over an empty set is a no-op).
-const streamKillers = new Set<() => void>();
-let streamHooksInstalled = false;
-
-const killAllStreams = (): void => {
-  for (const kill of [...streamKillers]) {
-    kill();
-  }
-};
-
-const installStreamHooks = (): void => {
-  if (streamHooksInstalled) {
-    return;
-  }
-  streamHooksInstalled = true;
-  process.on('exit', killAllStreams);
-  const onSignal = (sig: NodeJS.Signals) => {
-    process.removeListener(sig, onSignal);
-    killAllStreams();
-    process.kill(process.pid, sig); // re-raise with no listener → default action
-  };
-  process.on('SIGINT', onSignal);
-  process.on('SIGTERM', onSignal);
-};
-
-export const stream = (argv: string[], opts: StreamOptions): StreamHandle => {
-  assertArgv(argv, opts.allowShell === true);
-  const runner = opts.runner ?? nodeRunner;
-  const stderrMode = opts.onStderr ? 'pipe' : (opts.stderr ?? 'inherit');
-  const child = runner.spawn(argv, {
-    cwd: opts.cwd,
-    env: mergedEnv(opts.env),
-    stdio: ['ignore', 'pipe', stderrMode],
-  });
-
-  const kill = (signal: NodeJS.Signals = 'SIGTERM') => {
-    try {
-      child.kill(signal);
-    } catch {
-      /* already gone */
-    }
-  };
-
-  if (opts.killOnExit !== false) {
-    streamKillers.add(kill);
-    installStreamHooks();
-  }
-
-  const unregister = () => {
-    streamKillers.delete(kill);
-  };
-
-  const closed = new Promise<{
-    code: number | null;
-    signal: NodeJS.Signals | null;
-  }>((resolve, reject) => {
-    let settled = false;
-    const finish = (code: number | null, signal: NodeJS.Signals | null) => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      unregister();
-      resolve({ code, signal });
-    };
-    child.on('close', finish);
-    // a child 'error' (spawn or kill failure) reports like run()'s
-    // spawnMessage instead of an empty {null, null}
-    child.on('error', (err: Error) => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      unregister();
-      reject(
-        new ExecError({
-          argv,
-          code: null,
-          signal: null,
-          spawnMessage: err.message,
-        }),
-      );
-    });
-  });
-  // marks the promise handled — a caller that awaits `closed` later
-  // cannot trip Node's unhandled-rejection crash first; the awaiting
-  // caller still gets the rejection
-  void closed.catch(noop);
-
-  if (child.stdout) {
-    const rl = createInterface({ crlfDelay: Infinity, input: child.stdout });
-    rl.on('line', opts.onLine);
-    child.stdout.on('error', noop);
-  }
-  if (opts.onStderr && child.stderr) {
-    const dec = new StringDecoder('utf8');
-    child.stderr.on('data', (chunk: Buffer) =>
-      opts.onStderr?.(dec.write(chunk)),
-    );
-    child.stderr.on('end', () => opts.onStderr?.(dec.end()));
-    child.stderr.on('error', noop);
-  }
-
-  return { closed, kill, pid: child.pid };
 };

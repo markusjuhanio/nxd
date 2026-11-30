@@ -22,7 +22,8 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { cmpStr, localYmd } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
-import { pipe, run } from '../runtime/exec.ts';
+import { pipe } from '../runtime/exec-pipe.ts';
+import { run } from '../runtime/exec.ts';
 import { atomicWrite } from '../runtime/fsx.ts';
 import { trapSignals } from '../runtime/signals.ts';
 import { snapshotStore } from '../store/db.ts';

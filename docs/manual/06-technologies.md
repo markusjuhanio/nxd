@@ -560,7 +560,7 @@ Uudessa toteutuksessa server/-skriptit kirjoitetaan TypeScriptiksi ja ajetaan No
 
 | Tiedosto | Tehtävä |
 |---|---|
-| `core/runtime/exec.ts` | ainoa tapa käynnistää ulkoisia komentoja: argv-taulukko ilman shelliä; salaisuudet menevät lapsiprosessin stdin:iin, eivät argv:iin eivätkä ympäristömuuttujiin |
+| `core/runtime/exec.ts` | ainoa tapa käynnistää ulkoisia komentoja: argv-taulukko ilman shelliä; salaisuudet menevät lapsiprosessin stdin:iin, eivät argv:iin eivätkä ympäristömuuttujiin (`pipe` ja `stream` asuvat omissa tiedostoissaan `exec-pipe.ts` ja `exec-stream.ts`) |
 | `core/pure/validate.ts` | ainoa paikka syötteen tarkistukselle; samat säännöt kuin alkuperäisissä bash-versioissa, jotta skriptit, API ja asiakkaat eivät pääse eriytymään |
 | `core/store/` | SQLite-tietokanta (`node:sqlite`) `/var/lib/nxd/data.sqlite` on palvelun ainoa auktoriteetti; kirjoitukset julkaisevat `users.cdb`:n ja `config.cdb`:n CDB-pakettiin (`core/cdb/`), josta dnsdist tekee suodatuspäätöksensä |
 

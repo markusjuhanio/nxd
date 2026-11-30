@@ -5,14 +5,15 @@
 // One journalctl -k stream feeds the three kernel-log matchers; the
 // access-log lines parse through caddyEntry (JSON.parse).
 import type { ServerContext } from '../runtime/context.ts';
-import type { StreamHandle } from '../runtime/exec.ts';
+import type { StreamHandle } from '../runtime/exec-stream.ts';
 
 import { makeIpTagger } from '../checks/iptag.ts';
 import { parseRatelimitEntries } from '../dnsdist/ratelimit.ts';
 import { dohDelta, dohDump } from '../dnsdist/stats.ts';
 import { localYmdHms } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
-import { run, stream } from '../runtime/exec.ts';
+import { stream } from '../runtime/exec-stream.ts';
+import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { caddyEntry } from './caddy.ts';
 

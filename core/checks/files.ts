@@ -14,7 +14,8 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { cmpStr, isoLocal } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
-import { ExecError, pipe, run } from '../runtime/exec.ts';
+import { pipe } from '../runtime/exec-pipe.ts';
+import { ExecError, run } from '../runtime/exec.ts';
 import { isFile, readIfExists, rmForce } from '../runtime/fsx.ts';
 
 // awk '{h=$1; $1=""; sub(/^ /,""); print $0 "\t" h}'

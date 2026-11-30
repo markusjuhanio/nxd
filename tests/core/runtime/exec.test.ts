@@ -1,4 +1,4 @@
-// Tests for core/runtime/exec.ts — all children are fakes injected via Runner, so no
+// Tests for core/runtime/exec*.ts — all children are fakes injected via Runner, so no
 // real program is spawned. Contract: "exec.ts API" — docs/ki/core/01-shared-core.md.
 // Pipe stages exit only on stdin 'end' (real pipeline semantics) so data-flow
 // assertions are deterministic.
@@ -12,13 +12,9 @@ import { test } from 'node:test';
 
 import type { Runner, SpawnedChild } from '../../../core/runtime/exec.ts';
 
-import {
-  execCode,
-  ExecError,
-  pipe,
-  run,
-  stream,
-} from '../../../core/runtime/exec.ts';
+import { pipe } from '../../../core/runtime/exec-pipe.ts';
+import { stream } from '../../../core/runtime/exec-stream.ts';
+import { execCode, ExecError, run } from '../../../core/runtime/exec.ts';
 
 class FakeChild extends EventEmitter {
   exit(code: number | null, signal: NodeJS.Signals | null = null): void {
