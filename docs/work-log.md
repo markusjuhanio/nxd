@@ -1,4 +1,4 @@
-## [2026-12-01 11:20] [nxd] [main] readability R8b blank lines + plain-English comments in core/cdb + core/store (review clean, commit pending)
+## [2026-12-01 11:28] [nxd] [main] readability R8b blank lines + plain-English comments in core/cdb + core/store (done)
 
 **Objective & Rationale**: roadmap item 9 R8 series, chunk 2 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `core/cdb` and `core/store`; zero behavior change.
 
@@ -18,7 +18,8 @@
 - Verified: `git diff --ignore-blank-lines -- core/cdb core/store` shows comment-text changes only — command output this session
 - Verified: change review round 2 no findings; report `.agents/reports/verification-findings.md` read this session
 - Verified: plan approved — owner "y, implement." this session
-- Unverified: live deploy and server health after push — owner runs the plan's Manual Verification
+- Verified: commit `001b528` pushed — `8b175c0..001b528 main -> main` command output this session
+- Verified: owner output `deployed 001b528`, `baseline saved: 349 entries`, `check` all OK — owner paste this session
 
 **Execution Rules**: whitespace/comment edits only — any non-comment line in `git diff --ignore-blank-lines` is a mistake
 
@@ -26,20 +27,20 @@
 - [x] plan written, checked, approved by owner
 - [x] implement R8b per plan
 - [x] local checks + change review
-- [ ] commit + push
-- [ ] owner server steps after push: deploy → file-check accept → check
+- [x] commit + push (`001b528`)
+- [x] owner server steps after push: deploy → file-check accept → check — all passed
 
 **Blockers**: None
 
 **Files Modified**: core/cdb/{bundle,decide,names,read,records,write}.ts, core/store/{catalog,db,entities,publish}.ts, docs/plans/roadmap.md, docs/work-log-archive/2026-12.md, docs/work-log.md
 **Plan**: `.agents/plans/readability-r8b.md`
-**Git Context**: `8b175c0` record r8a deploy verification; R8b changes uncommitted
-**Cycle**: Started 2026-12-01 08:14; Finished -; Plan rounds -; Change rounds 2; Owner steps 0/3
+**Git Context**: `001b528` separate logical steps and simplify comments in cdb and store
+**Cycle**: Started 2026-12-01 08:14; Finished 2026-12-01 11:28; Plan rounds -; Change rounds 2; Owner steps 3/3
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (`001b528`)
+**Deployed**: Yes (`001b528`)
+**Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
 
