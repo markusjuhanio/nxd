@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-import type { Io } from '../../core/runtime/cli.ts';
-import type { ServerContext } from '../../core/runtime/context.ts';
 // deny-domain.ts — own deny rules in the store. Applies to every
 // profile of the level, kids/threat included — no confirm. Arg
 // parsing and output live here; the store write is
 // core/users/own-domains.ts addOwnDomain.
+import type { Io } from '../../core/runtime/cli.ts';
+import type { ServerContext } from '../../core/runtime/context.ts';
 import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
@@ -41,17 +41,17 @@ export const main = async (
     spec = { profile: args[1], user: first };
     rest = args.slice(2);
   }
+
   const t = resolveOwnTarget(ctx, spec);
   if (rest.length !== 1) {
     throw new NxdError('usage', USAGE);
   }
   const domainArg = rest[0];
   const dom = requireOwnDomain(domainArg);
-  // the store write is inside addOwnDomain; a store failure
-  // propagates through runMain — a failed child keeps its own exit
-  // code. A duplicate row reads 'already present', not 'denied'.
+
+  // a duplicate row reads 'already present', not 'denied'
   const added = await addOwnDomain(ctx, t, 'deny', dom);
-  // LABEL is "usr (all profiles)" at user level
+
   io.out.write(
     `${!added ? 'already present' : 'denied'}: ${domainArg} for ${t.label}\n`,
   );

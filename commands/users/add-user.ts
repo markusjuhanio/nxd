@@ -18,9 +18,9 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // missing first arg → usage; an arg containing '_' is the
-  // <acct>_<name> form split at the FIRST underscore, else the
-  // <account> <name> form; unset or empty qps → 50
+  // a missing first arg is a usage error. An arg containing '_' is
+  // the <acct>_<name> form, split at the first underscore. Otherwise
+  // it is the <account> <name> form. An unset or empty qps means 50.
   const arg0 = args[0] ?? '';
   if (arg0 === '') {
     throw new NxdError('usage', USAGE);
@@ -41,9 +41,9 @@ export const main = async (
     }
     qps = args[2] || '50';
   }
+
   const res = await addUser(ctx, acct, name, qps);
-  // only the first three lines of each profile print — the URL lines
-  // stay hidden
+
   for (const p of res.added) {
     for (const line of addedProfileLines(p).slice(0, 3)) {
       io.out.write(`${line}\n`);

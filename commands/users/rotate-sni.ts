@@ -19,24 +19,27 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // missing user → usage; the profile usage check comes AFTER the
-  // user resolves; the profile name is not validated
+  // a missing user arg is a usage error. The profile usage check
+  // comes after the user resolves. The profile name is not validated.
   const usrArg = args[0] ?? '';
   if (usrArg === '') {
     throw new NxdError('usage', USAGE);
   }
+
   const usr = resolveStoreUser(ctx, usrArg);
   const prof = args[1] ?? '';
   if (prof === '') {
     throw new NxdError('usage', USAGE);
   }
-  // the re-render's two lines print via the onRendered hook, before
-  // the rotated line below
+
+  // the re-render's two lines print through the onRendered hook,
+  // before the rotated line below
   await rotateSni(ctx, usr, prof, (enddate) => {
     for (const line of updatedProfileLines(prof, enddate)) {
       io.out.write(`${line}\n`);
     }
   });
+
   io.out.write(`SNI rotated for ${usr}/${prof}. install the profile again.\n`);
   return 0;
 };

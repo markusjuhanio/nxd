@@ -14,7 +14,7 @@ export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
     ...r,
     line: `${r.account} ${r.user} ${r.profile}`,
   }));
-  // sort by account, then user; ties fall to the whole line
+  // sort by account, then user; equal rows sort by the whole line
   rows.sort(
     (a, b) =>
       cmpStr(a.account, b.account) ||
@@ -24,6 +24,7 @@ export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
   let out = '';
   let pa = '';
   let pu = '';
+
   for (const r of rows) {
     if (r.account !== pa) {
       if (pa !== '') {

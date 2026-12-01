@@ -22,8 +22,11 @@ export const main = async (
   if (usrArg === '' || mode === '') {
     throw new NxdError('usage', USAGE);
   }
+
   const usr = resolveStoreUser(ctx, usrArg);
+
   await setUserThreatlog(ctx, usr, mode);
+
   io.out.write(`threats for ${usr}: ${mode}\n`);
   return 0;
 };

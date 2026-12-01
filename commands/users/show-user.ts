@@ -14,6 +14,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   if (!arg) {
     throw new NxdError('usage', 'usage: show-user <user>');
   }
+
   const d = getUser(ctx, arg);
   let out = `account: ${d.account} (shared limit: ${qpsText(d.accountLimit)})\n`;
   out += `user limit (per profile): ${qpsText(d.userLimit)}\n\n`;

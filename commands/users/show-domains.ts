@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import type { Io } from '../../core/runtime/cli.ts';
-import type { ServerContext } from '../../core/runtime/context.ts';
 // show-domains.ts — own allow/deny domains of a profile, a user (all
 // levels) or an account. Arg parsing and the section printing live
 // here; the listing is core/users/own-domains.ts listOwnDomains.
+import type { Io } from '../../core/runtime/cli.ts';
+import type { ServerContext } from '../../core/runtime/context.ts';
 import type { OwnKey, OwnTargetSpec } from '../../core/users/own-domains.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
@@ -22,10 +22,7 @@ import {
 
 const USAGE = 'usage: show-domains <user> [profile|all]  or  @<account>';
 
-// list first, then "title · count" and the
-// indented lines. listOwnDomains reads the store; a missing store
-// never reaches here — the target lookup (requireStoreUser /
-// resolveOwnTarget) throws 'not-found' first.
+// print one section: title with count, then the domain lines indented
 const show = (ctx: ServerContext, io: Io, title: string, key: OwnKey): void => {
   const lines = listOwnDomains(ctx, key);
   io.out.write(`${title} · ${lines.length}\n`);
@@ -41,24 +38,24 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   if (args.length === 1 && !args[0].startsWith('@')) {
     const usr = requireStoreUser(ctx, args[0]);
     const rows = storeProfiles(ctx, usr);
-    // first acct= across the rows
+    // every row carries the same account name, so the first row has it
     const acct = rows[0]?.acct ?? '';
     io.out.write(`own domains · ${usr}\n`);
+
     show(ctx, io, 'user (all profiles)', { level: 'user', target: usr });
-    // profile names in seq (file) order, empty values dropped
-    // (profilePairsOf)
+    // profile names in the order they appear in the file
     const profs = profilePairsOf(rows).map(([, p]) => p);
+
     for (const prof of profs) {
       show(ctx, io, `profile ${prof}`, {
         level: 'profile',
         target: `${usr}/${prof}`,
       });
     }
+
     show(ctx, io, `account @${acct}`, { level: 'account', target: acct });
     return 0;
   }
-  // a domain argument parses first (invalid domain beats usage),
-  // then is refused
   const first = args[0];
   let spec: OwnTargetSpec;
   let rest: string[];
@@ -72,9 +69,9 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     spec = { profile: args[1], user: first };
     rest = args.slice(2);
   }
+
   const t = resolveOwnTarget(ctx, spec);
-  // a single extra arg parses as a domain — an invalid domain beats
-  // the usage refusal — then any extra arg is refused
+  // an extra arg must be a valid domain; either way, extra args are usage
   const domain = rest.length === 1 ? requireOwnDomain(rest[0]) : null;
   if (rest.length > 1 || domain !== null) {
     throw new NxdError('usage', USAGE);

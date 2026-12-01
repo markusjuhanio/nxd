@@ -21,14 +21,15 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // missing user arg → usage
   const usrArg = args[0] ?? '';
   if (usrArg === '') {
     throw new NxdError('usage', USAGE);
   }
+
   const usr = resolveStoreUser(ctx, usrArg);
-  // the user's profiles in seq (file) order; 'user not found'
-  // fails on stderr like every other error
+
+  // the user's profiles in file order; 'user not found' fails on
+  // stderr like every other error
   const profs = storeProfilePairs(ctx)
     .filter(([u]) => u === usr)
     .map(([, p]) => p);
@@ -39,13 +40,15 @@ export const main = async (
     );
   }
   io.out.write(`profiles in ${usr}: ${profs.join(' ')}\n`);
+
   if (!(await confirmOrCancel(io, `delete the whole user ${usr}? (y/n) `))) {
     return 1;
   }
-  // each successful delete prints live via onDeleted (a later
-  // cleanup failure must not swallow them); the first failed delete
-  // prints 'stopped' on stderr after the inner error the delete itself
-  // reported
+
+  // each successful delete prints right away through onDeleted, so a
+  // later cleanup failure cannot swallow those lines. The first failed
+  // delete prints 'stopped' on stderr after the error the delete itself
+  // reported.
   const res = await deleteUser(ctx, usr, {
     onDeleted: (prof) => io.out.write(`deleted ${usr}/${prof}.\n`),
     profs,

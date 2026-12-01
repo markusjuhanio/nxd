@@ -20,8 +20,8 @@ import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { resolveStoreUser } from '../../core/users/users.ts';
 
-// ipDisplay swaps the leading '_ip' prefix for 'ip', so _ip → ip
-// and _ipx → ipx alike.
+// ipDisplay swaps the leading '_ip' prefix for 'ip', so '_ip' prints
+// as 'ip' and '_ipx' as 'ipx'.
 const ipDisplay = (k: string): string => {
   return k.startsWith('_ip') ? `ip${k.slice(3)}` : k;
 };
@@ -31,8 +31,8 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // resolve non-ip/non-@ targets first, then
-  // validate the name, then the qps, THEN ip → _ip.
+  // resolve non-ip/non-@ targets first, then validate the name, then
+  // the qps, and last rewrite 'ip' to '_ip'.
   let usr = args[0] ?? '';
   const qps = args[1] ?? '';
   if (usr !== '' && usr !== 'ip' && !usr.startsWith('@')) {
@@ -47,7 +47,9 @@ export const main = async (
   if (usr === 'ip') {
     usr = '_ip';
   }
+
   const limits = storeLimits(ctx);
+
   // read mode
   if (qps === '') {
     if (usr === '') {
@@ -65,7 +67,8 @@ export const main = async (
     );
     return 0;
   }
-  // write mode (applyLimit owns the store write and throws)
+
+  // write mode — applyLimit owns the store write and throws on failure
   await applyLimit(ctx, usr, qps);
   const qn = parseInt64(qps);
   if (usr === '_ip') {

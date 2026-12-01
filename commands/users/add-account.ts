@@ -16,13 +16,13 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // missing or empty contact → usage; unset or empty id → generated
+  // a missing or empty contact is a usage error
   const contact = args[0] ?? '';
   if (contact === '') {
     throw new NxdError('usage', USAGE);
   }
-  // onCreated fires after the committed writeStore — a publish failure
-  // means no 'account created:' line
+  // the hook fires after the store write — if the write fails, no
+  // 'account created:' line prints
   await addAccount(ctx, contact, {
     id: args[1],
     onCreated: (id) => io.out.write(`account created: ${id}\n`),

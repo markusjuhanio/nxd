@@ -18,17 +18,18 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // missing user arg → usage; the user resolves here first so a bad
-  // user fails before anything else; the profile and account args
-  // resolve inside addProfile
+  // a missing user arg is a usage error. The user resolves here first
+  // so a bad user fails before anything else. The profile and account
+  // args resolve inside addProfile.
   const usrArg = args[0];
   if (!usrArg) {
     throw new NxdError('usage', USAGE);
   }
   const usr = resolveStoreUser(ctx, usrArg);
-  // missing or empty profile arg → 'default'; an empty account arg
-  // means "derive" like a missing one
+  // a missing or empty profile arg means 'default'; an empty account
+  // arg uses the user's stored account — a new user must give one
   const added = await addProfile(ctx, usr, args[1] || 'default', args[2] ?? '');
+
   for (const line of addedProfileLines(added)) {
     io.out.write(`${line}\n`);
   }

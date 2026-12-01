@@ -21,10 +21,11 @@ export const main = async (
   _args: string[],
   io: Io,
 ): Promise<number> => {
-  // one store read (seq/file order); the pairs are the rows'
-  // (user, profile)
+  // one store read, in file order; the pairs are each row's user and
+  // profile names
   const rows = storeProfiles(ctx);
   const pairs = profilePairsOf(rows);
+
   let failed = 0;
   for (const [usrArg, prof] of pairs) {
     try {
@@ -47,6 +48,7 @@ export const main = async (
       failed++;
     }
   }
+
   if (failed > 0) {
     throw new NxdError(
       'failed',

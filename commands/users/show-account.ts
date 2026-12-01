@@ -23,12 +23,14 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     io.out.write(out);
     return 0;
   }
-  // sort by user; ties fall to the whole line
+
+  // sort by user; equal users sort by the whole line
   const rows = d.rows.map((r) => ({
     ...r,
     line: `${r.user} ${r.profile}`,
   }));
   rows.sort((a, b) => cmpStr(a.user, b.user) || cmpStr(a.line, b.line));
+
   let pu = '';
   for (const r of rows) {
     if (r.user !== pu) {
@@ -38,6 +40,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     }
     out += `  ${r.profile}\n`;
   }
+
   io.out.write(out);
   return 0;
 };

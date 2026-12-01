@@ -17,15 +17,16 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // usage checks come BEFORE the user resolves here (unlike the
-  // del/rotate commands)
+  // both args are required before anything else runs
   const usrArg = args[0] ?? '';
   const mode = args[1] ?? '';
   if (usrArg === '' || mode === '') {
     throw new NxdError('usage', USAGE);
   }
+
   const usr = resolveStoreUser(ctx, usrArg);
-  // the mode + existence checks (and their order) live in setUserStats
+
+  // the mode and existence checks, and their order, live in setUserStats
   await setUserStats(ctx, usr, mode);
   io.out.write(`stats for ${usr}: ${mode}\n`);
   return 0;

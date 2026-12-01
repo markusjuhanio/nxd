@@ -18,23 +18,25 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // usage check on the user arg comes first
   const usrArg = args[0];
   if (!usrArg) {
     throw new NxdError('usage', USAGE);
   }
-  // resolve the user (full id or unique short)
+
+  // full id or unique short form both work
   const usr = resolveStoreUser(ctx, usrArg);
-  // the profile usage check comes AFTER the user resolves
+
+  // the profile usage check comes after the user resolves
   const prof = args[1];
   if (!prof) {
     throw new NxdError('usage', USAGE);
   }
-  // add-profile already enforces [a-z0-9]+ for every real profile, so
-  // only hand-invocations hit this check
+  // add-profile already enforces [a-z0-9]+ for every profile it
+  // creates, so only a hand-typed name hits this check
   if (!validName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
   }
+
   const { enddate } = await updateProfile(ctx, usr, prof);
   for (const line of updatedProfileLines(prof, enddate)) {
     io.out.write(`${line}\n`);

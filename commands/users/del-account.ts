@@ -24,8 +24,8 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // usage, name, existence and has-users checks
-  // run BEFORE the confirm; the core re-runs them inside deleteAccount
+  // the usage, name, existence and has-users checks run before the
+  // confirm prompt; deleteAccount re-runs them in the core
   const acct = args[0] ?? '';
   if (acct === '') {
     throw new NxdError('usage', USAGE);
@@ -33,8 +33,8 @@ export const main = async (
   if (!validName(acct)) {
     throw new NxdError('invalid', `invalid name: ${acct}`);
   }
-  // unknown account; the store row is the source (a missing store
-  // reads as no accounts)
+  // the account must exist in the store; a missing store file counts
+  // as no accounts
   if (accountRow(ctx, acct) === null) {
     throw new NxdError('not-found', `unknown account: ${acct}`);
   }
@@ -46,10 +46,12 @@ export const main = async (
         'delete them first with del-user.',
     );
   }
+
   if (!(await confirmOrCancel(io, `delete account ${acct}? (y/n) `))) {
     return 1;
   }
-  // row delete + limit clear + own groups (core)
+
+  // the row, the shared limit and the own-domain rows are deleted in the core
   await deleteAccount(ctx, acct);
   io.out.write(`account ${acct} deleted.\n`);
   return 0;

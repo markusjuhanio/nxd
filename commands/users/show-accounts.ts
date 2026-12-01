@@ -10,15 +10,15 @@ import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { isFile } from '../../core/runtime/fsx.ts';
 
 export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
-  // the store file is the gate (an existing but empty store prints
-  // the header)
+  // a missing store file means no accounts yet; an existing but empty
+  // store still prints the header
   if (!isFile(ctx.dataDb)) {
     io.out.write('no accounts\n');
     return 0;
   }
+
   let out = `${padRight('ACCOUNT', 9)} ${padRight('USERS', 6)} ${padRight('PROFILES', 9)} QPS\n`;
   for (const a of listAccounts(ctx)) {
-    // "-" when no limit, bare number otherwise
     out += `${padRight(a.account, 9)} ${padRight(`${a.userCount}/${a.maxUsers}`, 6)} ${padRight(`${a.profileCount}/${a.maxProfiles}`, 9)} ${a.limit ?? '-'}\n`;
     out += `  ${a.contact}\n`;
   }

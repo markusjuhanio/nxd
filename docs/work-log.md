@@ -1,3 +1,48 @@
+## [2026-12-01 17:40] [nxd] [main] readability R8i comments + blank lines in commands/users (in progress)
+
+**Objective & Rationale**: roadmap item 9 R8 series, chunk 9 of 9 (last) — insert blank lines between logical steps and rewrite unclear comments in plain English in `commands/users`; zero behavior change. Series R1–R8i complete after this.
+
+**Implementation Plan Summary**:
+- Plan: [readability-r8i.md](file:///Users/markus/nxd/.agents/plans/readability-r8i.md) — 24 files, two worker chunks (W1: 20 files, W2: 4 own-domain files + header-comment move under the shebang)
+- Proof: `git diff --ignore-blank-lines` comment-only + `ts.transpileModule` (`removeComments`) emit byte-identical + `npm run check`
+
+**Walkthrough Summary**:
+- plan written from one scout survey of all 24 files, `check-plan.sh` prints `plan ok`, self PLAN-REVIEW (Complexity 3/10, independent review skipped)
+- owner pre-approved plan + implementation this session
+- two worker chunks edited the file groups; 24 files changed, blank lines + comment text only — ~46 comments rewritten/deleted, ~60 blank lines added, 4 header comments moved under the shebang
+- parent verified: diff comment-only (two `usage.ts` trailing comments + byte-identical import re-adds from the header moves), emit identical 24/24, `npm run check` green — 821/821 tests
+- change review round 1: 3 low (three rewritten comments stated wrong facts — `usage.ts` 90-day rule, `add-profile` account arg, `show-profile` "bad user") → all fixed and verified against source; round 2 no findings
+
+**Evidence**:
+- Verified: `check-plan.sh` prints `plan ok` — command output this session
+- Verified: file survey — scout read all 24 files; parent verified the `allow-domain.ts` header placement, `usage`/`rate-limit`/`set-quota` reads and the `server/manifest` `commands/` row — file reads this session
+- Verified: emit comparison — `EMIT IDENTICAL (24 files)` via `ts.transpileModule` `removeComments` — command output this session
+- Verified: `npm run check` green, 821/821 tests — command output this session
+- Verified: change review round 2 no findings — report `.agents/reports/verification-findings.md` this session
+- Verified: review findings' sources — `core/dnsdist/stats.ts:137-138`, `core/profiles/lifecycle.ts:173-185`, `core/users/users.ts:22-24,44-46` read this session
+- Unverified: deployed state on mini — owner runs the deploy steps after push (comment-only change, no behavior expected)
+
+**Execution Rules**: whitespace/comment edits only — any non-comment line in `git diff --ignore-blank-lines` is a mistake.
+
+**Current Status / TODOs**:
+- [x] plan written, checked, approved (pre-approved by owner)
+- [x] implement R8i per plan (two worker chunks)
+- [x] local checks + change review (2 rounds)
+- [ ] commit + push — message `separate steps and simplify comments in commands/users`
+- [ ] owner server steps after push: deploy → deploy status → file-check accept → check
+
+**Blockers**: None
+
+**Files Modified**: commands/users/*.ts (24 files), docs/plans/roadmap.md, docs/work-log.md
+**Plan**: .agents/plans/readability-r8i.md
+**Git Context**: `40e77f1` record r8h deploy verification (HEAD); changes uncommitted
+**Cycle**: Started 2026-12-01 17:00; Finished -; Plan rounds -; Change rounds 2; Owner steps 0/4
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-01 16:50] [nxd] [main] readability R8h comments + blank lines in commands/system + server/ (done)
 
 **Objective & Rationale**: roadmap item 9 R8 series, chunk 8 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `commands/system` and `server/` (deploy scripts + service configs); zero behavior change.

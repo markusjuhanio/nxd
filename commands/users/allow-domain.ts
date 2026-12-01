@@ -1,10 +1,10 @@
 #!/usr/bin/env node
+// allow-domain.ts — own allow rules in the store. An allow in a
+// kids/threat profile bypasses that protection, so the user must
+// confirm first. Arg parsing, the confirm and the output live here;
+// the store write is core/users/own-domains.ts addOwnDomain.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
-// allow-domain.ts — own allow rules in the store: kids/threat
-// profile allows bypass that protection, so they ask first. Arg
-// parsing, the confirm and the output live here; the store write is
-// core/users/own-domains.ts addOwnDomain.
 import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
 
 import {
@@ -27,9 +27,8 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // arg order: usage on the missing target args first, then target
-  // resolution, then the domain count/parse — a bad target beats a
-  // bad domain, extra args are usage
+  // parse target first, then the domain: a bad target fails before
+  // a bad domain, extra args are usage
   if (args.length === 0) {
     throw new NxdError('usage', USAGE);
   }
@@ -46,12 +45,14 @@ export const main = async (
     spec = { profile: args[1], user: first };
     rest = args.slice(2);
   }
+
   const t = resolveOwnTarget(ctx, spec);
   if (rest.length !== 1) {
     throw new NxdError('usage', USAGE);
   }
   const domainArg = rest[0];
   const dom = requireOwnDomain(domainArg);
+
   if (t.level === 'profile' && (t.prof === 'kids' || t.prof === 'threat')) {
     if (
       !(await confirmOrCancel(
@@ -62,14 +63,14 @@ export const main = async (
       return 1;
     }
   }
-  // the store write is inside addOwnDomain; a store failure
-  // propagates through runMain — a failed child keeps its own exit
-  // code. A duplicate row reads 'already present', not 'allowed'.
+
+  // a duplicate row reads 'already present', not 'allowed'
   const added = await addOwnDomain(ctx, t, 'allow', dom);
   const where =
     t.level === 'profile'
       ? t.label
       : `${t.level === 'user' ? t.usr : t.label} (default and ads profiles)`;
+
   io.out.write(
     `${!added ? 'already present' : 'allowed'}: ${domainArg} for ${where}\n`,
   );

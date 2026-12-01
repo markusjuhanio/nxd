@@ -16,14 +16,17 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   if (!usrArg) {
     throw new NxdError('usage', USAGE);
   }
-  // the profile arg is checked AFTER resolve_user, so
-  // resolve here first (getProfile resolves again for its own callers)
+  // the user resolves before the profile arg is checked, so an invalid
+  // or ambiguous user fails first; getProfile resolves again for its
+  // own callers
   const usr = resolveStoreUser(ctx, usrArg);
   const prof = args[1];
   if (!prof) {
     throw new NxdError('usage', USAGE);
   }
+
   const d = getProfile(ctx, usr, prof);
+
   io.out.write(`name:      ${d.user}/${d.profile}\n`);
   io.out.write(`DoH URL:   ${d.dohUrl}\n`);
   io.out.write(`DoT name:  ${d.dotName}\n`);

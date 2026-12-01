@@ -22,8 +22,8 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // missing user → usage; the profile usage check comes AFTER the
-  // user resolves; the profile name is validated
+  // a missing user arg is a usage error. The profile usage check
+  // comes after the user resolves. The profile name is validated.
   const usrArg = args[0];
   if (!usrArg) {
     throw new NxdError('usage', USAGE);
@@ -36,16 +36,18 @@ export const main = async (
   if (!validName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
   }
-  // the row check happens here so a missing profile fails
-  // before the prompt (deleteProfile re-checks for its API callers); it
-  // fails on stderr like every other error
+
+  // the row check happens here so a missing profile fails before the
+  // prompt; deleteProfile checks again for callers that skip this step
   const row = storeProfileRow(ctx, usr, prof);
   if (row === null) {
     throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
   }
+
   if (!(await confirmOrCancel(io, `delete ${usr}/${prof}? (y/n) `))) {
     return 1;
   }
+
   await deleteProfile(ctx, usr, prof);
   io.out.write(`deleted ${usr}/${prof}.\n`);
   return 0;
