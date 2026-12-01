@@ -77,6 +77,8 @@ export const buildCdb = (entries: readonly CdbEntry[]): Buffer => {
   if (pos > 0xffffffff) {
     throw new NxdError('limit', 'cdb: records exceed 4 GiB');
   }
+
+  // size each table from its bucket count
   const counts = new Array<number>(TABLES).fill(0);
   for (const r of recs) {
     counts[r.hash % TABLES] += 1;
@@ -87,6 +89,8 @@ export const buildCdb = (entries: readonly CdbEntry[]): Buffer => {
       () => ({ hash: 0, pos: 0 }),
     ),
   );
+
+  // fill the tables by linear probing
   for (const r of recs) {
     const slots = tables[r.hash % TABLES];
     const start = (r.hash >>> 8) % slots.length;
@@ -99,6 +103,8 @@ export const buildCdb = (entries: readonly CdbEntry[]): Buffer => {
       }
     }
   }
+
+  // lay the tables out after the records
   const tablePos = new Array<number>(TABLES).fill(0);
   let tableOffset = pos;
   for (let t = 0; t < TABLES; t++) {
@@ -108,6 +114,8 @@ export const buildCdb = (entries: readonly CdbEntry[]): Buffer => {
   if (tableOffset > 0xffffffff) {
     throw new NxdError('limit', 'cdb: file exceeds 4 GiB');
   }
+
+  // write the header, then the records, then the tables
   const out = Buffer.alloc(tableOffset);
   for (let t = 0; t < TABLES; t++) {
     out.writeUInt32LE(tablePos[t], t * 8);
@@ -130,18 +138,18 @@ export const buildCdb = (entries: readonly CdbEntry[]): Buffer => {
   return out;
 };
 
-// writeCdb's streaming twin for the bundle generator (blocklist.cdb
-// holds ~3 M records — the Buffer image of buildCdb plus the entry
-// copies would peak far too high). Records stream to the file in chunks
-// while
-// (hash,pos) pairs collect in typed arrays (~24 MB at 3 M records);
-// the 256 tables follow, then the header seeks back over the reserved
+// Streaming version of writeCdb for the bundle generator.
+// blocklist.cdb holds about 3 million records, so building the whole
+// image in one Buffer plus the entry copies would use far too much
+// memory. Records stream to the file in chunks while (hash, pos)
+// pairs collect in typed arrays (~24 MB at 3 M records); the 256
+// tables follow, then the header is written back over the reserved
 // 2048 bytes. The image is byte-identical to buildCdb's for the same
 // entries — same record order, same table sizes, same probing — with
 // two contract differences: keys are NOT deduplicated (the sorted
-// merge input is already unique; exact dup checks would need the keys
-// held) and the iterable is consumed lazily so the generator's temp
-// storage is released as soon as the loop ends.
+// merge input is already unique; an exact duplicate check would need
+// every key held in memory) and the iterable is consumed lazily so
+// the generator's temp storage is released as soon as the loop ends.
 export const writeCdbStream = (
   path: string,
   entries: Iterable<CdbEntry>,
@@ -164,6 +172,7 @@ export const writeCdbStream = (
     // advances past it; the real header replaces it with a positional
     // write at the end (positional writes leave the offset alone)
     writeSync(fd, Buffer.alloc(HEADER_SIZE));
+
     let pos = HEADER_SIZE;
     let n = 0;
     let cap = 1 << 16;
@@ -220,6 +229,8 @@ export const writeCdbStream = (
       n++;
     }
     flush();
+
+    // write one table per bucket and collect the header entries
     const header = Buffer.alloc(HEADER_SIZE);
     for (let t = 0; t < TABLES; t++) {
       const recs = buckets[t];
@@ -227,8 +238,10 @@ export const writeCdbStream = (
       if (pos + len * 8 > 0xffffffff) {
         throw new NxdError('limit', 'cdb: file exceeds 4 GiB');
       }
+
       header.writeUInt32LE(pos, t * 8);
       header.writeUInt32LE(len, t * 8 + 4);
+
       const table = Buffer.alloc(len * 8);
       for (const i of recs) {
         const h = hashes[i];
@@ -243,9 +256,12 @@ export const writeCdbStream = (
           slot = (slot + 1) % len;
         }
       }
+
       writeSync(fd, table, 0, table.length);
       pos += table.length;
     }
+
+    // seek back and write the real header over the reserved bytes
     writeSync(fd, header, 0, HEADER_SIZE, 0);
     close();
     chmodSync(tmp, mode);

@@ -3,16 +3,15 @@ import type { DatabaseSync } from 'node:sqlite';
 // The write path and the bundle publishers.
 // writeStore is the one entry point every store writer uses: commit the
 // store mutation in BEGIN IMMEDIATE, append the data.log audit line,
-// then republish the cdb bundle. The audit line lands even when the
-// publish fails, so a committed write is never untracked.
-// The publishers: publishUsersConfigCdb
-// rebuilds users.cdb + config.cdb from the store and rides every
-// writeStore commit (one bundle version per commit, not two),
+// then publish the cdb bundle again. The audit line is written even when
+// publishing fails, so a committed write is never untracked.
+// publishUsersConfigCdb rebuilds users.cdb + config.cdb from the store
+// after every writeStore commit, so one commit creates one bundle version.
 // publishBlocklistCdb rebuilds blocklist.cdb from the downloaded lists
-// at the end of a non-empty lists-update, and bundleBuild (the
-// bundle-build command) rebuilds all three into one version. Each
-// builds the .cdb into a temp dir, then hands it to publishBundle —
-// identical inputs come back `unchanged` and no new version lands.
+// after a non-empty lists-update. bundleBuild, used by the bundle-build
+// command, rebuilds all three into one version. Each publisher builds
+// the .cdb in a temp dir and gives it to publishBundle. Identical inputs
+// return `unchanged`, and no new version is created.
 import {
   appendFileSync,
   existsSync,
@@ -39,10 +38,10 @@ import { listSafesearchRows } from './catalog.ts';
 import { openStore, withStore } from './db.ts';
 import { listDebugRows, listLimitRows, listProfileRows } from './entities.ts';
 
-// how many key→value round-trips a newly installed .cdb must pass
+// how many key-value round-trips a newly installed .cdb must pass
 const SAMPLES = 8;
 
-// keep the first SAMPLES entries for the install verify
+// keep the first SAMPLES entries for the installation check
 const sampled = (
   entries: Iterable<CdbEntry>,
   samples: CdbEntry[],
@@ -59,12 +58,12 @@ const sampled = (
 };
 
 // config.cdb — the dnsdist readers' non-record keys:
-// `ip` = the `_ip` rate limit verbatim (dnsdist reads it once at
-// config load, so rate-limit's restart semantics keep working);
+// `ip` = the `_ip` rate limit exactly as written (dnsdist reads it
+// once at config load, so rate-limit's restart semantics keep working);
 // `safe/<target>` = the safesearch table's comma-joined addresses;
 // `dbg/<user>` = the debug expiry the maintenance sweep watches
 // (last-in-seq-wins like usersCdbEntries); `statkeys` = the
-// comma-separated keep-set the stats sweep retains (`_all` plus every
+// comma-separated set of stats keys the sweep keeps (`_all` plus every
 // stats-on profile key).
 export const configCdbEntries = (
   db: DatabaseSync,
@@ -76,14 +75,17 @@ export const configCdbEntries = (
       value: Buffer.from(value, 'utf8'),
     });
   };
+
   const limits = new Map(listLimitRows(db).map((r) => [r.key, r.value]));
   const ip = limits.get('_ip');
   if (ip !== undefined) {
     push('ip', ip);
   }
+
   for (const r of listSafesearchRows(db)) {
     push(`safe/${r.target}`, r.ips);
   }
+
   const debug = new Map<string, string>();
   for (const r of listDebugRows(db)) {
     debug.set(r.user, r.epoch);
@@ -91,6 +93,7 @@ export const configCdbEntries = (
   for (const [user, epoch] of debug) {
     push(`dbg/${user}`, epoch);
   }
+
   const statKeys = [
     '_all',
     ...listProfileRows(db)
@@ -98,12 +101,13 @@ export const configCdbEntries = (
       .map((p) => `${p.user}/${p.profile}`),
   ];
   push('statkeys', statKeys.join(','));
+
   return { entries, keys: entries.length };
 };
 
 // Rebuild users.cdb + config.cdb from the open store and publish them
 // as one bundle version — every store write shares this so a single
-// commit never lands two versions.
+// commit never creates two versions.
 export const publishUsersConfigCdb = async (
   ctx: ServerContext,
   db: DatabaseSync,
@@ -113,12 +117,15 @@ export const publishUsersConfigCdb = async (
     whitelistRules(ctx),
   );
   const { entries: configEntries, keys: configKeys } = configCdbEntries(db);
+
   const dir = mkdtempSync(join(tmpdir(), 'nxd-users-'));
   try {
     const userPath = join(dir, 'users.cdb');
     writeCdbStream(userPath, userEntries, 0o644);
+
     const configPath = join(dir, 'config.cdb');
     writeCdbStream(configPath, configEntries, 0o644);
+
     const result = await publishBundle(
       ctx,
       [
@@ -157,6 +164,7 @@ export const publishBlocklistCdb = async (
     skipped: 0,
   };
   const samples: CdbEntry[] = [];
+
   const dir = mkdtempSync(join(tmpdir(), 'nxd-blocklist-'));
   try {
     const path = join(dir, 'blocklist.cdb');
@@ -168,6 +176,7 @@ export const publishBlocklistCdb = async (
       ),
       0o644,
     );
+
     const result = await publishBundle(
       ctx,
       [{ name: 'blocklist.cdb', path }],
@@ -180,8 +189,8 @@ export const publishBlocklistCdb = async (
 };
 
 // The bundle-build command's job: rebuild all three files into one new
-// version (or report unchanged when no input moved). Guard on the
-// store existing: openStore would create an empty db and publish a
+// version (or report unchanged when no input moved). Check that the
+// store exists first: openStore would create an empty db and publish a
 // live bundle whose users.cdb has zero keys.
 export const bundleBuild = async (
   ctx: ServerContext,
@@ -203,11 +212,13 @@ export const bundleBuild = async (
       skipped: 0,
     };
     const blockSamples: CdbEntry[] = [];
+
     const { entries: userEntries, keys: userKeys } = usersCdbEntries(
       db,
       whitelistRules(ctx),
     );
     const { entries: configEntries, keys: configKeys } = configCdbEntries(db);
+
     const dir = mkdtempSync(join(tmpdir(), 'nxd-bundle-'));
     try {
       const blockPath = join(dir, 'blocklist.cdb');
@@ -224,10 +235,13 @@ export const bundleBuild = async (
         ),
         0o644,
       );
+
       const userPath = join(dir, 'users.cdb');
       writeCdbStream(userPath, userEntries, 0o644);
+
       const configPath = join(dir, 'config.cdb');
       writeCdbStream(configPath, configEntries, 0o644);
+
       const result = await publishBundle(
         ctx,
         [
@@ -268,31 +282,34 @@ export const bundleBuild = async (
 };
 
 // The data-write audit log: every store write appends one line to
-// /var/lib/admin-audit/data.log — '<isoLocal> <actor> <what>' — so who
-// changed the business data is answerable even though the generated
-// files carry no history. The actor is the sudo caller when the command
-// ran under sudo, else the process user. No reader yet.
-// the log is one event per line — a CR/LF smuggled inside a field
-// would forge extra lines.
+// /var/lib/admin-audit/data.log — '<isoLocal> <actor> <what>' — so it
+// is always possible to answer who changed the business data, even
+// though the generated files carry no history. The actor is the sudo
+// caller when the command ran under sudo, else the process user.
+// No reader yet.
+// The log is one event per line, so stripNl removes CR/LF: a newline
+// smuggled inside a field would forge extra lines.
 const stripNl = (s: string): string => {
   return s.replace(/[\r\n]/g, '');
 };
 
 export const appendDataAudit = (ctx: ServerContext, what: string): void => {
   mkdirSync(ctx.adminAuditDir, { recursive: true });
+
   const actor = stripNl(process.env.SUDO_USER || process.env.USER || 'unknown');
   const stamp = isoLocal(ctx.deps.nowMs ?? Date.now());
+
   appendFileSync(
     join(ctx.adminAuditDir, 'data.log'),
     `${stamp} ${actor} ${stripNl(what)}\n`,
   );
 };
 
-// One store write end to end: open → mutate inside BEGIN IMMEDIATE →
-// audit → republish users.cdb + config.cdb → close. Returns the mutate
-// value; a mutation failure rolls back before any audit or publish, a
-// publish failure still leaves the audit line (the commit already
-// happened).
+// One store write end to end: open the store, mutate inside BEGIN
+// IMMEDIATE, append the audit line, republish users.cdb + config.cdb,
+// close. Returns the mutate value; a mutation failure rolls back before
+// any audit or publish, a publish failure still leaves the audit line
+// (the commit already happened).
 export const writeStore = async <T>(
   ctx: ServerContext,
   mutate: (db: DatabaseSync) => T | Promise<T>,
@@ -302,8 +319,8 @@ export const writeStore = async <T>(
   try {
     const value = await withStore(db, mutate);
     appendDataAudit(ctx, opts.audit);
-    // users.cdb + config.cdb ride every commit in one bundle
-    // version — `unchanged` when the write didn't touch the record
+    // users.cdb + config.cdb are published after every commit in one
+    // bundle version — `unchanged` when the write didn't touch the record
     // inputs (e.g. a lists status update)
     await publishUsersConfigCdb(ctx, db);
     return value;

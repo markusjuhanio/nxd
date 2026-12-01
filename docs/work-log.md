@@ -1,43 +1,45 @@
-## [2026-12-01 07:13] [nxd] [main] readability R8a blank lines + plain-English comments in core/pure + core/runtime (plan approved, not started)
+## [2026-12-01 11:20] [nxd] [main] readability R8b blank lines + plain-English comments in core/cdb + core/store (review clean, commit pending)
 
-**Objective & Rationale**: roadmap item 9 R8 series, chunk 1 of 9 — insert blank lines between logical steps and rewrite insider-shorthand comments in plain English in the foundation modules; zero behavior change. Owner approved combined blank-line + comment pass in ~8 large chunks (2026-12-01).
+**Objective & Rationale**: roadmap item 9 R8 series, chunk 2 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `core/cdb` and `core/store`; zero behavior change.
 
 **Implementation Plan Summary**:
-- Plan: [readability-r8a.md](file:///Users/markus/nxd/.agents/plans/readability-r8a.md) — 14 code files + conventions.md rule sharpening + roadmap R8 split record
+- Plan: [readability-r8b.md](file:///Users/markus/nxd/.agents/plans/readability-r8b.md) — 10 code files + roadmap R8 status
+- Two worker chunks: `core/cdb` and `core/store`; only whitespace and comment text may change
 - Non-behavioral proof: `git diff --ignore-blank-lines` may show comment changes only; 821 tests pin behavior
 
 **Walkthrough Summary**:
-- three worker subagents did the blank-line + comment pass on `core/pure/` (2 files changed) and `core/runtime/` (7 files changed); 5 tiny files needed nothing (already one-step functions or plain comments)
-- ~37 blank lines inserted between logical steps; 7 insider-shorthand comments rewritten in plain English (`ephemeral`/`escape hatch`/`sneak past` jargon in exec.ts, compressed specs in cli.ts/validate.ts/signals.ts); no comments deleted
-- conventions.md readability rule sharpened: comments explain why in plain simple English, never repeat the next line; roadmap records the R8a–R8i split
+- two worker subagents added blank-line grouping and rewrote unclear comments across all ten target files
+- parent pass rewrote compressed comments further, including a stale `data-import` reference in `replaceStoreRows`
+- change review round 1 found two low comment-accuracy issues; both were fixed and round 2 found no issues
+- roadmap R8b marked done; the finished R8a entry moved to the work-log archive
 
 **Evidence**:
-- Verified: `npm run check` green (821/821 tests, typecheck, lint, format) — this session
-- Verified: `git diff --ignore-blank-lines` shows comment lines only — this session
-- Verified: change review round 1, no findings (full-review subagent) — this session
-- Verified: owner output `deployed 2119666`, `baseline saved: 349 entries`, `check` all OK no warnings — owner paste this session
-- Verified: 821/821 tests green on clean tree — `node --test tests/` this session
-- Verified: `server/` already blank-line conformant; api/ctl.ts comment is the owner's model style — scout surveys
+- Verified: `npm run check` green — typecheck + lint + prettier + 821/821 tests — command output this session after the review fixes
+- Verified: `git diff --ignore-blank-lines -- core/cdb core/store` shows comment-text changes only — command output this session
+- Verified: change review round 2 no findings; report `.agents/reports/verification-findings.md` read this session
+- Verified: plan approved — owner "y, implement." this session
+- Unverified: live deploy and server health after push — owner runs the plan's Manual Verification
 
 **Execution Rules**: whitespace/comment edits only — any non-comment line in `git diff --ignore-blank-lines` is a mistake
 
 **Current Status / TODOs**:
-- [x] implement R8a per plan
+- [x] plan written, checked, approved by owner
+- [x] implement R8b per plan
 - [x] local checks + change review
-- [x] commit + push (`2119666`)
-- [x] owner server steps after push: deploy → file-check accept → check — all passed
+- [ ] commit + push
+- [ ] owner server steps after push: deploy → file-check accept → check
 
 **Blockers**: None
 
-**Files Modified**: core/pure/{format,validate}.ts, core/runtime/{cli,config,exec,exec-pipe,exec-stream,fsx,signals}.ts, docs/ki/conventions.md, docs/plans/roadmap.md, docs/work-log.md
-**Plan**: `.agents/plans/readability-r8a.md`
-**Git Context**: `2119666` separate logical steps and simplify comments in pure and runtime
-**Cycle**: Started 2026-12-01 07:13; Finished 2026-12-01 08:05; Plan rounds -; Change rounds 1; Owner steps 3/3
+**Files Modified**: core/cdb/{bundle,decide,names,read,records,write}.ts, core/store/{catalog,db,entities,publish}.ts, docs/plans/roadmap.md, docs/work-log-archive/2026-12.md, docs/work-log.md
+**Plan**: `.agents/plans/readability-r8b.md`
+**Git Context**: `8b175c0` record r8a deploy verification; R8b changes uncommitted
+**Cycle**: Started 2026-12-01 08:14; Finished -; Plan rounds -; Change rounds 2; Owner steps 0/3
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (2119666)
-**Deployed**: Yes (2119666)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
 

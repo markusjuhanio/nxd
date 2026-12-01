@@ -20,6 +20,7 @@ export const wireName = (name: string): Buffer => {
     }
     len += l.length + 1;
   }
+
   const out = Buffer.alloc(len);
   let off = 0;
   for (const l of labels) {

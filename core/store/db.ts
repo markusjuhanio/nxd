@@ -1,21 +1,22 @@
 // The SQLite store engine for the DNS business data, plus the row
-// types every table helper shares. openStore creates the data dir
-// (711, traverse-only — dnsdist reads bundle/ below), opens the
-// database WAL + foreign keys with a busy timeout, applies the schema
-// and locks the files to 600 — ':memory:' skips every filesystem touch
-// for tests. withStore wraps a callback in BEGIN IMMEDIATE …
-// COMMIT/ROLLBACK: the cross-process write lock. Busy errors surface
-// as a clean NxdError. entities.ts holds the accounts/users/profiles/
-// limits/debug_expiries/own_domains table helpers and the bulk row
-// swap; catalog.ts the lists/safesearch/scan_entries helpers.
+// types every table helper shares. openStore creates the data dir with
+// mode 711 (traverse-only — dnsdist reads bundle/ below it), opens the
+// database with WAL mode, foreign keys and a busy timeout, applies the
+// schema and locks the files down to mode 600. ':memory:' skips every
+// filesystem touch, for tests. withStore wraps a callback in BEGIN
+// IMMEDIATE … COMMIT/ROLLBACK: that is the cross-process write lock.
+// Busy errors surface as a clean NxdError. entities.ts holds the
+// accounts/users/profiles/limits/debug_expiries/own_domains table
+// helpers and the bulk row swap; catalog.ts the
+// lists/safesearch/scan_entries helpers.
 import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
 
 import { NxdError } from '../runtime/errors.ts';
 
-// The store's row shapes. StoreRows is the set
-// replaceStoreRows/loadStoreRows swap wholesale (test seeding).
+// The store's row types. StoreRows is the set
+// replaceStoreRows/loadStoreRows replace as a whole (test seeding).
 export interface AccountRow {
   contact: string;
   id: string;
@@ -37,7 +38,7 @@ export interface LimitRow {
 // maintains — url + category synced from LIST_SOURCES by lists-update,
 // last_ok (epoch seconds as text, '0' = never fetched), name_count and
 // last_error from the same run. check's listsStatus reads the same
-// status columns → writer and reader change together.
+// status columns, so writer and reader must change together.
 export type ListCategory =
   | 'ads'
   | 'adult'
@@ -89,9 +90,10 @@ export interface SafesearchRow {
 }
 
 // scan_entries table: validated temporary blocks the blocklistEntries
-// generator emits as threat-category records. state
-// 'active' rows with expires_ms in the future block; 'expired' is the
-// sweep's mark, 'closed' the remove/revalidation-reject end state.
+// generator emits as threat-category records. Rows in state 'active'
+// whose expires_ms is in the future block; 'expired' is the sweep's mark
+// after expiry, and 'closed' is the state set by removal or a rejected
+// revalidation, which scan publishing does not revive.
 // Times are epoch milliseconds as INTEGER — the scamwatch queue's
 // _ms convention, not debug_expiries' epoch-seconds text.
 export type ScanEntrySource = 'manual' | 'scan';
@@ -202,14 +204,17 @@ export const openStore = (
     mkdirSync(dir, { mode: 0o711, recursive: true });
     chmodSync(dir, 0o711);
   }
+
   const db = new DatabaseSync(path, {
     timeout: opts?.timeout ?? BUSY_TIMEOUT_MS,
   });
+
   db.exec('PRAGMA journal_mode=WAL');
   db.exec('PRAGMA foreign_keys=ON');
   db.exec(STORE_SCHEMA);
-  // If profiles.ecs or profiles.path exists, drop it explicitly —
-  // one-way, dead data.
+
+  // Drop the old profiles.ecs and profiles.path columns when they
+  // exist. The drop is one-way; the data in them is dead.
   for (const col of ['ecs', 'path']) {
     const has = db
       .prepare("SELECT name FROM pragma_table_info('profiles') WHERE name = ?")
@@ -218,6 +223,7 @@ export const openStore = (
       db.exec(`ALTER TABLE profiles DROP COLUMN ${col}`);
     }
   }
+
   const hasThreatlogOff = db
     .prepare("SELECT name FROM pragma_table_info('profiles') WHERE name = ?")
     .get('threatlog_off');
@@ -226,9 +232,10 @@ export const openStore = (
       'ALTER TABLE profiles ADD COLUMN threatlog_off INTEGER NOT NULL DEFAULT 0',
     );
   }
-  // If block_entries or scam_entries exists, copy its rows into
-  // scan_entries and drop that table. INSERT OR IGNORE keeps a
-  // same-host row already present.
+
+  // Copy the rows of the old block_entries and scam_entries tables
+  // into scan_entries, then drop the old table. INSERT OR IGNORE keeps
+  // the scan_entries row when a row for the same host already exists.
   for (const old of ['block_entries', 'scam_entries']) {
     const hasOld = db
       .prepare(
@@ -242,13 +249,14 @@ export const openStore = (
       );
     }
   }
-  // Orphan sweep: own_domains rows whose target has no entity row are
-  // dead data.
-  // level→target mapping: account → accounts.id, user → users.user,
-  // profile → user+'/'+profile (ownStoreKey's shapes). Unknown levels
-  // go the same way — one-way, on every open. Skipped on a busy store:
-  // the DELETE needs the write lock, and a failed open would break
-  // readStore's WAL reads — the next open retries.
+
+  // Delete own_domains rows whose target no longer has an entity row;
+  // they are dead data. The target of level 'account' is an accounts.id,
+  // of level 'user' a users.user, of level 'profile' a user+'/'+profile
+  // pair (ownStoreKey's shapes). Rows with an unknown level are deleted
+  // too. The sweep is one-way and runs on every open. On a busy store it
+  // is skipped: the DELETE needs the write lock, and a failed open would
+  // break readStore's WAL reads — the next open retries.
   try {
     db.exec(
       'DELETE FROM own_domains WHERE ' +
@@ -265,9 +273,11 @@ export const openStore = (
       throw err;
     }
   }
+
   if (!memory) {
-    // SQLite creates the db and its -wal/-shm side files 0644 & ~umask;
-    // the store is root-only business data → 600 on all of them.
+    // SQLite creates the db and its -wal/-shm side files with mode 0644
+    // minus the umask; the store is root-only business data, so all of
+    // them are tightened to 0600.
     for (const suffix of ['', '-shm', '-wal']) {
       const p = `${path}${suffix}`;
       if (existsSync(p)) {
@@ -275,6 +285,7 @@ export const openStore = (
       }
     }
   }
+
   return db;
 };
 
@@ -282,8 +293,8 @@ export const openStore = (
 // node:sqlite's online backup API produces a single clean file even
 // while the source is WAL. A missing source is an error — the caller
 // decides absent vs failed; a missing dest parent is the caller's job
-// too. The snapshot holds all business data → 600 (backup() lands the
-// dest at the default umask).
+// too. The snapshot holds all business data, so it is locked to mode
+// 600 (backup() lands the dest at the default umask).
 export const snapshotStore = async (
   src: string,
   dest: string,

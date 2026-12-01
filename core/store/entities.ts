@@ -18,8 +18,8 @@ import {
   type UserRow,
 } from './db.ts';
 
-// accounts table helpers: the account row shape reuses AccountRow;
-// quota values stay verbatim text so '08' keeps its leading zero.
+// accounts table helpers: the account row type is AccountRow;
+// quota values stay exact text so '08' keeps its leading zero.
 const accountRowOf = (r: Record<string, unknown>): AccountRow => {
   return {
     contact: txt(r.contact),
@@ -180,9 +180,9 @@ export const deleteProfileRows = (
   return Number(r.changes);
 };
 
-// Single-field rotate (dl/sni): the UPDATE only lands while the stored
-// secret still equals expected — 0 changes means the row is gone or the
-// secret already rotated, and the caller disambiguates.
+// Single-field rotate (dl/sni): the UPDATE runs only while the stored
+// secret still equals expected. 0 changes means the row is gone or the
+// secret already rotated; the caller checks which one happened.
 export const setProfileField = (
   db: DatabaseSync,
   user: string,
@@ -191,8 +191,9 @@ export const setProfileField = (
   expected: string,
   value: string,
 ): number => {
-  // the column name is interpolated into the UPDATE — whitelist it
-  // (runtime-checked too: JS callers bypass the union type)
+  // the column name is placed into the UPDATE string, so it must be
+  // one of the two allowed names; the runtime check stays because
+  // JavaScript callers bypass the union type
   if (!['dl', 'sni'].includes(field)) {
     throw new NxdError('invalid', `unknown profile field: ${field}`);
   }
@@ -242,8 +243,8 @@ export const listLimitRows = (db: DatabaseSync): LimitRow[] => {
     .map(limitRowOf);
 };
 
-// Single-key limit writes for applyLimit: the value is stored verbatim
-// so '08' keeps its leading zero.
+// Single-key limit writes for applyLimit: the value is stored exactly
+// as given, so '08' keeps its leading zero.
 export const setLimitRow = (
   db: DatabaseSync,
   key: string,
@@ -263,8 +264,8 @@ const debugRowOf = (r: Record<string, unknown>): DebugRow => {
   return { epoch: txt(r.epoch), user: txt(r.user) };
 };
 
-// debug_expiries rows in seq order; duplicate users keep every row so a
-// last-in-seq-wins reader sees the newest row last.
+// debug_expiries rows in seq order; duplicate users keep every row,
+// so a reader that uses the last row sees the newest one.
 export const listDebugRows = (db: DatabaseSync): DebugRow[] => {
   return db
     .prepare('SELECT user, epoch FROM debug_expiries ORDER BY seq')
@@ -273,9 +274,9 @@ export const listDebugRows = (db: DatabaseSync): DebugRow[] => {
 };
 
 // debug_expiries table helpers: setDebug's row access inside BEGIN
-// IMMEDIATE. epoch stays verbatim text; the CAST keeps the expired-row
-// sweep numeric — drops the target user's rows (duplicates collapse)
-// and every expired row.
+// IMMEDIATE. epoch stays exact text, so the CAST is what makes the
+// expiry comparison numeric. One call drops the target user's rows
+// (duplicates collapse) and every expired row.
 export const deleteDebugRows = (
   db: DatabaseSync,
   user: string,
@@ -321,7 +322,7 @@ export const listOwnDomainRows = (db: DatabaseSync): OwnDomainRow[] => {
 };
 
 // name+kind narrow a count/delete to one rule's rows (both actions);
-// either both or neither — a lone half is a caller bug.
+// either both or neither — giving only one of them is a caller bug.
 const ownNameKind = (
   name: string | undefined,
   kind: OwnDomainRow['kind'] | undefined,
@@ -343,15 +344,18 @@ export const countOwnDomainRows = (
   const nk = ownNameKind(name, kind);
   const cond = ['level = ?', 'target = ?'];
   const args: string[] = [level, target];
+
   if (nk !== null) {
     cond.push('name = ?', 'kind = ?');
     args.push(nk.name, nk.kind);
   }
+
   // the rule cap's per-action count (user/account) passes action
   if (action !== undefined) {
     cond.push('action = ?');
     args.push(action);
   }
+
   const r = db
     .prepare(
       `SELECT count(*) AS n FROM own_domains WHERE ${cond.join(' AND ')}`,
@@ -374,9 +378,10 @@ export const insertOwnDomainRow = (
   return Number(r.changes);
 };
 
-// level+target drops every row of one own target (the delete
-// lifecycles' in-transaction sweep); name+kind narrows to one rule's
-// both actions (del-domain's store half).
+// With level and target alone, every row of one own target is dropped
+// (the delete lifecycles' in-transaction sweep). With name and kind
+// given too, the delete narrows to one rule's rows, both actions
+// (the part del-domain writes in the store).
 // Returns the deleted row count.
 export const deleteOwnDomainRows = (
   db: DatabaseSync,
@@ -399,10 +404,10 @@ export const deleteOwnDomainRows = (
   return Number(r.changes);
 };
 
-// Replace the whole store content with the imported row sets (the import
-// tool's only write shape so far). users is derived from the profile
-// rows: every row of a user must agree on acct, else the file was
-// hand-edited inconsistently and the import stops.
+// Replace the whole store content with the given row sets. Tests use
+// this to seed the store. users is derived from the profile rows: every
+// row of a user must agree on acct, or the data is inconsistent and the
+// write stops.
 export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
   const acctByUser = new Map<string, string>();
   for (const p of rows.profiles) {
@@ -415,20 +420,24 @@ export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
     }
     acctByUser.set(p.user, p.acct);
   }
+
   db.exec(
     'DELETE FROM profiles; DELETE FROM users; DELETE FROM accounts; ' +
       'DELETE FROM limits; DELETE FROM debug_expiries;',
   );
+
   const insAcct = db.prepare(
     'INSERT INTO accounts (id, contact, max_users, max_profiles) VALUES (?, ?, ?, ?)',
   );
   for (const a of rows.accounts) {
     insAcct.run(a.id, a.contact, a.maxUsers, a.maxProfiles);
   }
+
   const insUser = db.prepare('INSERT INTO users (user, acct) VALUES (?, ?)');
   for (const [user, acct] of acctByUser) {
     insUser.run(user, acct);
   }
+
   const insProf = db.prepare(
     'INSERT INTO profiles (user, profile, dl, sni, acct, stats_off, threatlog_off) ' +
       'VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -444,10 +453,12 @@ export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
       p.threatlogOff ? 1 : 0,
     );
   }
+
   const insLim = db.prepare('INSERT INTO limits (key, value) VALUES (?, ?)');
   for (const l of rows.limits) {
     insLim.run(l.key, l.value);
   }
+
   const insDbg = db.prepare(
     'INSERT INTO debug_expiries (user, epoch) VALUES (?, ?)',
   );
@@ -465,7 +476,9 @@ export const loadStoreRows = (db: DatabaseSync): StoreRows => {
     )
     .all()
     .map(accountRowOf);
+
   const debug = listDebugRows(db);
+
   const profiles = db
     .prepare(
       'SELECT user, profile, dl, sni, acct, stats_off, threatlog_off ' +
@@ -473,5 +486,6 @@ export const loadStoreRows = (db: DatabaseSync): StoreRows => {
     )
     .all()
     .map(profileRowOf);
+
   return { accounts, debug, limits: listLimitRows(db), profiles };
 };

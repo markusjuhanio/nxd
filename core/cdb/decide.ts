@@ -3,9 +3,9 @@
 // block this name for this profile" with the same logic, so they cannot
 // disagree. The lookups mirror what dnsdist does: an exact-name
 // blocklist hit unions both mask bytes, else the nearest listed
-// ancestor's "and below" byte decides; own rules match verbatim (the
-// writers store canonical lowercase names) with allow beating deny
-// beating the blocklist.
+// ancestor's "and below" byte decides; own rules match exactly as stored
+// (the writers store canonical lowercase names). Allow wins over deny,
+// and deny wins over the blocklist.
 import type { ListCategory, ProfileRow } from '../store/db.ts';
 import type { CdbImage } from './read.ts';
 import type { OwnRule, UserRecord } from './records.ts';
@@ -22,8 +22,9 @@ import {
 // hit contributes both bytes (the name itself is listed, and everything
 // below it); a miss walks the proper ancestors parent-first and takes
 // the first hit's below byte only — an ancestor's exact byte never
-// reaches a descendant. No hit anywhere → 0. Same shape as dnsdist's
-// QName-then-Suffix lookups.
+// reaches a descendant. If nothing hits, the result is 0. This is the
+// same lookup order dnsdist uses: first the full query name, then its
+// suffixes.
 export const blocklistMask = (cdb: CdbImage, name: string): number => {
   const exact = cdbLookup(cdb, wireName(name));
   if (exact !== null) {
@@ -46,8 +47,8 @@ export const blocklistMask = (cdb: CdbImage, name: string): number => {
 
 // The record's own rules matching `name`: below=false is the exact
 // kind (name only), below=true the regex kind ((\.|^)name$ — the name
-// and everything under it). Names compare verbatim — callers pass the
-// canonical lowercase form.
+// and everything under it). Names compare exactly as stored — callers
+// pass the canonical lowercase form.
 export const ownRuleMatches = (
   rules: readonly OwnRule[],
   name: string,
@@ -63,18 +64,19 @@ export const ownRuleMatches = (
 export interface DomainDecision {
   // every category whose lists contain the name (unfiltered)
   blockCategories: ListCategory[];
-  // the bundle's verdict: allow beats deny beats blocklist
+  // the bundle's verdict: allow wins over deny, and deny wins over
+  // the blocklist
   blocked: boolean;
-  // blockCategories ∩ the profile's own category set — what actually
-  // blocks this profile
+  // categories present in both blockCategories and the profile's own
+  // category set — what actually blocks this profile
   matchedCategories: ListCategory[];
   ownAllow: OwnRule[];
   ownDeny: OwnRule[];
 }
 
 // domainDecision(rec, blockCdb, name) — the full decision for one
-// users.cdb record: own allows win outright, then own denies, then the
-// blocklist categories the profile filters by; anything else is
+// users.cdb record: own allow rules win outright, then own deny rules,
+// then the blocklist categories the profile uses; anything else is
 // allowed. `name` is the canonical lowercase query name.
 export const domainDecision = (
   rec: UserRecord,
@@ -89,12 +91,15 @@ export const domainDecision = (
     rec.ownRules.filter((r) => r.action === 'deny'),
     name,
   );
+
   const blockCategories = maskCategories(blocklistMask(blockCdb, name));
   const profileCats = new Set(maskCategories(rec.categories));
   const matchedCategories = blockCategories.filter((c) => profileCats.has(c));
+
   const blocked =
     ownAllow.length === 0 &&
     (ownDeny.length > 0 || matchedCategories.length > 0);
+
   return {
     blockCategories,
     blocked,
@@ -107,8 +112,8 @@ export const domainDecision = (
 // The users.cdb record for one store profile row, looked up by the SNI
 // key — the DoH credential. The decoded record must name the same
 // user+profile — a key collision keeps the first record, so a mismatch
-// means this row's key was taken. No usable record → null (the caller
-// decides how loud that is).
+// means this row's key was taken. No usable record means null; the
+// caller decides whether to report it.
 export const userRecordFor = (
   usersCdb: CdbImage,
   row: ProfileRow,

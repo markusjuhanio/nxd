@@ -35,7 +35,7 @@ export const listListRows = (db: DatabaseSync): ListRow[] => {
     .map(listRowOf);
 };
 
-// Whole-table swap: lists is rebuilt in one transaction and the
+// Replace the whole table: lists is rebuilt in one transaction and the
 // status columns reset ('0', 0, '') until the next lists-update run.
 // Test seeding uses it; production rows come from syncListRows.
 export const replaceListRows = (
@@ -43,6 +43,7 @@ export const replaceListRows = (
   rows: { category: ListCategory; url: string }[],
 ): void => {
   db.exec('DELETE FROM lists;');
+
   const ins = db.prepare(
     'INSERT INTO lists (url, category, last_ok, name_count, last_error) ' +
       "VALUES (?, ?, '0', 0, '')",
@@ -52,10 +53,10 @@ export const replaceListRows = (
   }
 };
 
-// lists-update's catalog sync: the table's url→category map is made
-// equal to the source catalog — missing urls are inserted with a fresh
-// status, urls that left the catalog are deleted, a changed category
-// is updated. Retained rows keep last_ok/name_count/last_error.
+// lists-update's catalog sync: after this call the table holds exactly
+// the source catalog's url-to-category pairs. Missing urls are inserted
+// with a fresh status, urls that left the catalog are deleted, a changed
+// category is updated. Rows that stay keep last_ok/name_count/last_error.
 export const syncListRows = (
   db: DatabaseSync,
   sources: ReadonlyMap<string, ListCategory>,
@@ -63,6 +64,7 @@ export const syncListRows = (
   const del = db.prepare('DELETE FROM lists WHERE url = ?');
   const upd = db.prepare('UPDATE lists SET category = ? WHERE url = ?');
   const have = new Set<string>();
+
   for (const r of listListRows(db)) {
     const cat = sources.get(r.url);
     if (cat === undefined) {
@@ -74,6 +76,7 @@ export const syncListRows = (
       }
     }
   }
+
   const ins = db.prepare(
     'INSERT INTO lists (url, category, last_ok, name_count, last_error) ' +
       "VALUES (?, ?, '0', 0, '')",
@@ -102,8 +105,8 @@ const safesearchRowOf = (r: Record<string, unknown>): SafesearchRow => {
 
 // safesearch table helpers: the resolved SafeSearch
 // addresses safesearch-update writes and configCdbEntries/getWhy read.
-// The ips column is the comma-joined sorted address list verbatim — the
-// same string the `safe/<target>` cdb value carries.
+// The ips column is the comma-joined sorted address list exactly as
+// written — the same string the `safe/<target>` cdb value carries.
 export const listSafesearchRows = (db: DatabaseSync): SafesearchRow[] => {
   return db
     .prepare('SELECT target, ips FROM safesearch ORDER BY target')
@@ -111,13 +114,14 @@ export const listSafesearchRows = (db: DatabaseSync): SafesearchRow[] => {
     .map(safesearchRowOf);
 };
 
-// Whole-table swap: the hourly refresh rewrites the resolved address
-// set in one transaction (the replaceListRows shape).
+// Replace the whole table: the hourly refresh rewrites the resolved
+// address set in one transaction, like replaceListRows.
 export const replaceSafesearchRows = (
   db: DatabaseSync,
   rows: SafesearchRow[],
 ): void => {
   db.exec('DELETE FROM safesearch;');
+
   const ins = db.prepare('INSERT INTO safesearch (target, ips) VALUES (?, ?)');
   for (const row of rows) {
     ins.run(row.target, row.ips);
@@ -148,7 +152,7 @@ export const listScanEntryRows = (db: DatabaseSync): ScanEntryRow[] => {
     .map(scanEntryRowOf);
 };
 
-// The generator's read: only rows that may block right now.
+// Read for the bundle generator: only rows that may block right now.
 export const listActiveScanEntryRows = (
   db: DatabaseSync,
   nowMs: number,
@@ -162,9 +166,9 @@ export const listActiveScanEntryRows = (
     .map(scanEntryRowOf);
 };
 
-// Add/extend: a fresh validation always lands state='active' with the
-// new expiry; first_seen_ms survives a re-add (ON CONFLICT keeps the
-// original sighting, like a first report).
+// Add or extend: a fresh validation always sets state='active' with
+// the new expiry; first_seen_ms survives a re-add (ON CONFLICT keeps
+// the original sighting, like a first report).
 export const upsertScanEntryRow = (
   db: DatabaseSync,
   row: ScanEntryRow,
@@ -200,8 +204,8 @@ export const closeScanEntryRow = (db: DatabaseSync, host: string): number => {
   return Number(r.changes);
 };
 
-// The sweep's write half: active rows past expiry become 'expired'.
-// Returns the flipped row count.
+// The sweep's write: active rows past expiry become 'expired'.
+// Returns how many rows changed.
 export const expireScanEntryRows = (
   db: DatabaseSync,
   nowMs: number,
@@ -215,7 +219,7 @@ export const expireScanEntryRows = (
   return Number(r.changes);
 };
 
-// The sweep's cheap read: how many active rows are already past expiry.
+// The sweep's quick check: how many active rows are already past expiry.
 export const countExpiredScanEntries = (
   db: DatabaseSync,
   nowMs: number,

@@ -9,8 +9,8 @@ import { LIST_CATEGORIES } from '../lists/sources.ts';
 // and decode change together.
 import { NxdError } from '../runtime/errors.ts';
 
-// category → bit position, fixed by LIST_CATEGORIES order. Eight
-// categories fit one byte; a ninth would need the record format bumped,
+// Category to bit position, fixed by LIST_CATEGORIES order. Eight
+// categories fit one byte; a ninth would need a new record version,
 // so the map throws instead of wrapping.
 export const CATEGORY_BITS: ReadonlyMap<ListCategory, number> = new Map(
   LIST_CATEGORIES.map((c, i) => [c, i]),
@@ -33,9 +33,8 @@ export const maskCategories = (mask: number): ListCategory[] =>
 
 // blocklist.cdb value: byte 0 = categories that block this exact name
 // only, byte 1 = categories that block this name and everything below
-// it. dnsdist's first match is the most specific listed ancestor, so a
-// listed child carries every listed ancestor's byte-1 mask in its own
-// (the generator does the propagation).
+// it. dnsdist first uses the most specific listed ancestor, so the
+// generator copies every listed ancestor's byte-1 mask into the child.
 export const encodeBlockValue = (exact: number, below: number): Buffer =>
   Buffer.from([exact & 0xff, below & 0xff]);
 
@@ -103,6 +102,8 @@ export const encodeUserRecord = (r: UserRecord): Buffer => {
   if (rules.length > 0xffff) {
     throw new NxdError('limit', `cdb: too many own rules ${rules.length}`);
   }
+
+  // size the record exactly: fixed header, strings, then rules
   let len =
     21 +
     Buffer.byteLength(r.user) +
@@ -111,6 +112,7 @@ export const encodeUserRecord = (r: UserRecord): Buffer => {
   for (const rule of rules) {
     len += 2 + Buffer.byteLength(rule.name);
   }
+
   const out = Buffer.alloc(len);
   out[0] = USER_RECORD_VERSION;
   out[1] = r.categories & 0xff;
@@ -120,6 +122,7 @@ export const encodeUserRecord = (r: UserRecord): Buffer => {
   out.writeUInt32BE(r.userLimit >>> 0, 8);
   out.writeUInt32BE(r.accountLimit >>> 0, 12);
   out.writeUInt16BE(rules.length, 16);
+
   let off = 18;
   const putStr = (s: string): void => {
     const n = Buffer.byteLength(s);
@@ -129,9 +132,11 @@ export const encodeUserRecord = (r: UserRecord): Buffer => {
     out[off++] = n;
     off += out.write(s, off, 'utf8');
   };
+
   putStr(r.user);
   putStr(r.profile);
   putStr(r.acct);
+
   for (const rule of rules) {
     out[off++] =
       (rule.action === 'allow' ? RULE_ALLOW : 0) |
@@ -163,6 +168,7 @@ export const decodeUserRecord = (buf: Uint8Array): UserRecord => {
   const user = getStr();
   const profile = getStr();
   const acct = getStr();
+
   const ownRules: OwnRule[] = [];
   for (let i = 0; i < ruleCount; i++) {
     if (off + 1 > b.length) {

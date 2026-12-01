@@ -103,9 +103,9 @@ export const publishBundle = async (
   files: BundleFile[],
   probes: BundleProbe[],
 ): Promise<BundleResult> => {
-  // the bundle root is created once ever — after that install -d is a
-  // no-op idempotent, so the unchanged path below stays cheap (one
-  // spawn + the manifest read, no staging dir at all)
+  // Create the bundle root only when it is missing. An unchanged publish
+  // still hashes every supplied file, but creates no staging directory
+  // and no new version.
   if (!existsSync(ctx.bundleDir)) {
     await install(ctx, [
       '-d',
@@ -118,8 +118,8 @@ export const publishBundle = async (
       ctx.bundleDir,
     ]);
   }
-  // one publisher at a time: without the lock the .build-*
-  // sweep below deletes a concurrent publish's staging mid-flight
+  // one publisher at a time: without the lock, the .build-* sweep below
+  // could delete another publish's staging directory while it is in use
   return await withFileLock(
     ctx,
     join(ctx.bundleDir, '.publish.lock'),
@@ -133,9 +133,10 @@ const publishBundleLocked = async (
   files: BundleFile[],
   probes: BundleProbe[],
 ): Promise<BundleResult> => {
-  // crash leftovers from a previous publish — safe to sweep under the
-  // lock, only a live `current` counts (.build-* = staged files,
-  // .manifest-* the written manifest, .current-* the temp symlink)
+  // Remove crash leftovers from a previous publish. This is safe under
+  // the lock: only a live `current` matters. `.build-*` holds staged
+  // files, `.manifest-*` the written manifest, and `.current-*` the
+  // temporary symlink.
   for (const n of readdirSync(ctx.bundleDir)) {
     if (
       n.startsWith('.build-') ||
@@ -145,6 +146,8 @@ const publishBundleLocked = async (
       rmSync(join(ctx.bundleDir, n), { force: true, recursive: true });
     }
   }
+
+  // unchanged inputs publish nothing — compare every supplied sha
   const current = readManifest(ctx.bundleDir);
   const supplied = files.map((f) => ({ ...f, sha: sha256(f.path) }));
   const byName = new Map(supplied.map((f) => [f.name, f]));
@@ -165,12 +168,14 @@ const publishBundleLocked = async (
       version = Number(m[1]) + 1;
     }
   }
-  // the version's file set: supplied names plus whatever current
-  // carries — a users.cdb-only refresh hard-links blocklist.cdb over
+  // The version's file set is the supplied names plus the names current
+  // already has: a users.cdb-only refresh hard-links blocklist.cdb into
+  // the new version.
   const names = new Set<string>([
     ...(current?.files.map((f) => f.name) ?? []),
     ...supplied.map((f) => f.name),
   ]);
+
   const rand = randomBytes(6).toString('hex');
   const staging = join(ctx.bundleDir, `.build-${rand}`);
   const tmpManifest = join(ctx.bundleDir, `.manifest-${rand}`);
@@ -188,6 +193,8 @@ const publishBundleLocked = async (
       '_dnsdist',
       staging,
     ]);
+
+    // install each file: copy supplied files and hard-link the rest
     for (const name of [...names].sort()) {
       const dst = join(staging, name);
       const s = byName.get(name);
@@ -207,14 +214,15 @@ const publishBundleLocked = async (
         linkSync(join(ctx.bundleDir, CURRENT, name), dst);
       }
     }
-    // every member's sha is read off the staged copy — a carried-over
-    // file is re-hashed, the old MANIFEST's word is not trusted
+    // Read every member's sha from the staged copy. Even a carried-over
+    // file is hashed again; the old MANIFEST's checksum is not trusted.
     const manifestFiles: ManifestFile[] = [...names]
       .sort()
       .map((name) => ({ name, sha: sha256(join(staging, name)) }));
-    // verify before MANIFEST: read every .cdb back; a probed file must
-    // also match its record count and the sampled keys (a carried-over
-    // file was verified when it was installed — structure check only)
+    // Verify before writing MANIFEST: read every .cdb back. A probed file
+    // must also match its record count and the sampled keys. A carried-over
+    // file was verified when it was installed, so only its structure is
+    // checked here.
     const probeByName = new Map(probes.map((p) => [p.name, p]));
     for (const name of names) {
       if (!name.endsWith('.cdb')) {
@@ -230,6 +238,7 @@ const publishBundleLocked = async (
       while (!step.done) {
         step = it.next();
       }
+
       if (step.value !== probe.records) {
         throw new NxdError(
           'failed',
@@ -253,6 +262,7 @@ const publishBundleLocked = async (
         '\n',
       { mode: 0o644 },
     );
+
     await install(ctx, [
       '-m',
       '640',
@@ -264,9 +274,12 @@ const publishBundleLocked = async (
       join(staging, MANIFEST),
     ]);
     unlinkSync(tmpManifest);
+
+    // publish: staging becomes v<n>, then `current` flips to it
     renameSync(staging, versionPath);
     symlinkSync(versionDir, tmpLink);
     renameSync(tmpLink, join(ctx.bundleDir, CURRENT));
+
     // keep the newest three — current always points at the newest, so
     // the live version is never pruned
     const versions = readdirSync(ctx.bundleDir)
@@ -303,6 +316,7 @@ export const currentCdb = (ctx: ServerContext, name: string): CdbImage => {
 };
 
 // The live bundle's version for reports (check's Bundle row): null
-// when no MANIFEST exists — files may still be hand-seeded.
+// when no MANIFEST exists — files may still have been copied there
+// by hand.
 export const currentBundleVersion = (ctx: ServerContext): number | null =>
   readManifest(ctx.bundleDir)?.version ?? null;
