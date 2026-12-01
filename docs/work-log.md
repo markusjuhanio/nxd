@@ -1,4 +1,4 @@
-## [2026-12-01 16:35] [nxd] [main] readability R8h comments + blank lines in commands/system + server/ (implemented, owner steps pending)
+## [2026-12-01 16:50] [nxd] [main] readability R8h comments + blank lines in commands/system + server/ (done)
 
 **Objective & Rationale**: roadmap item 9 R8 series, chunk 8 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `commands/system` and `server/` (deploy scripts + service configs); zero behavior change.
 
@@ -15,6 +15,7 @@
 - parent verified: TS emit with `removeComments` differed only in comment text on all 10 files (trailing comments survive transpile removal — each diff hunk read and confirmed comment-only), non-TS `git diff --ignore-blank-lines` comment-only per file, links/cron/before6 pure blank-line additions, `npm run check` green — typecheck + lint + prettier + 821/821 tests
 - change review round 1: 2 low (statkeys comment implied stats-off coverage — publish.ts:97-103 filters them out; re-exec comment claimed every layout covered — shell-only checkouts fail by design) → both comments corrected; round 2 no findings
 - owner pre-approved commit and push once checks pass (2026-12-01)
+- owner ran deploy → deploy status → file-check accept → check on mini — deployed c83f1bb, in sync, all checks OK
 
 **Evidence**:
 - Verified: `check-plan.sh` prints `plan ok` — command output this session
@@ -24,7 +25,7 @@
 - Verified: emit comparison — 10/10 TS files emit-identical modulo comment text — command output this session
 - Verified: `npm run check` green, 821/821 tests — command output this session
 - Verified: change review round 2 no findings — report `.agents/reports/verification-findings.md` this session
-- Unverified: deploy on mini and the service restarts — owner steps pending
+- Verified: deploy on mini — owner pasted `deploy`/`deploy status`/`file-check accept`/`check` output: repo c83f1bb = deployed c83f1bb, in sync, all checks OK
 
 **Execution Rules**: whitespace/comment edits only — any non-comment line in `git diff --ignore-blank-lines` is a mistake; each file keeps its own comment marker.
 
@@ -32,66 +33,19 @@
 - [x] plan written, checked, reviewed, approved by owner
 - [x] implement R8h per plan (three worker chunks)
 - [x] local checks + change review
-- [ ] commit + push
-- [ ] owner server steps after push: deploy → deploy status → file-check accept → check
+- [x] commit + push — c83f1bb, pushed
+- [x] owner server steps after push: deploy → deploy status → file-check accept → check — all OK
 
 **Blockers**: None
 
 **Files Modified**: commands/system/{build-public-page,bundle-build,collect-evidence.mts,lists-update,live,public-page,update-caddy}.ts, server/{deploy,deploy-apply,deploy-scan}.ts, server/caddy/Caddyfile, server/cron/nxd, server/dnsdist/{dnsdist,test-cdb}.conf, server/links, server/manifest, server/public/public-page.template.html, server/ufw/{before,before6}.rules, server/unbound/{local-names,performance}.conf, docs/plans/roadmap.md, docs/work-log.md
 **Plan**: .agents/plans/readability-r8h.md
-**Git Context**: `6074a4e` record r8g deploy verification (head, pushed)
-**Cycle**: Started 2026-12-01 15:40; Finished -; Plan rounds 3; Change rounds 2; Owner steps 0/4
+**Git Context**: `c83f1bb` separate steps and simplify comments in commands/system and server (head, pushed)
+**Cycle**: Started 2026-12-01 15:40; Finished 2026-12-01 16:50; Plan rounds 3; Change rounds 2; Owner steps 4/4
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-01 15:34] [nxd] [main] readability R8g comments + blank lines in commands/checks, commands/api, api/ (done)
-
-**Objective & Rationale**: roadmap item 9 R8 series, chunk 7 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `commands/checks`, `commands/api` and `api/`; zero behavior change.
-
-**Implementation Plan Summary**:
-- Plan: [readability-r8g.md](file:///Users/markus/nxd/.agents/plans/readability-r8g.md) — 10 code files + roadmap R8 status
-- Two worker chunks: commands side (checks + api-ctl) and api side (ctl, server); only whitespace and comment text may change
-- Non-behavioral proof: `git diff --ignore-blank-lines` comment-only + byte-identical transpiled emit + the test suite
-
-**Walkthrough Summary**:
-- plan written from two scout surveys (commands/checks+api, api/), `check-plan.sh` prints `plan ok`, self PLAN-REVIEW (Complexity 3/10, independent review skipped)
-- owner approved the plan this session
-- two worker chunks edited the two file groups (commands side 8 files, api side 2 files); 10 files changed, blank lines + comment text only — one dead commented-out block removed in `inspect.ts`, one redundant comment removed in `api/server.ts`
-- parent verified: `git diff --ignore-blank-lines` comment-only (one identical line moved around a moved blank line in `api-ctl.ts`), `ts.transpileModule` emit with `removeComments` byte-identical for all 10 files, `npm run check` green — typecheck + lint + prettier + 821/821 tests
-- change review round 1: 1 low (comment above `wl` claimed a row value; `wl` labels section headings) → comment moved below `wl`; round 2 no findings
-- owner server steps passed: `deploy` applied the `commands/` + `api/` diffs → `f9b3140`, `deploy status` in sync, `file-check accept` baseline 349, `check` all OK (`Files · OK`)
-
-**Evidence**:
-- Verified: `check-plan.sh` prints `plan ok` on the plan file — command output this session
-- Verified: plan approved — owner "y" this session
-- Verified: file survey — scouts read all 20 files; parent verified `inspect.ts` dead commented block (:77-81) and the `check-all.ts` derived-value run — file reads this session
-- Verified: emit comparison — `EMIT IDENTICAL` ×10 via `ts.transpileModule` `removeComments` — command output this session
-- Verified: `npm run check` green, 821/821 tests — command output this session
-- Verified: change review round 2 no findings — report `.agents/reports/verification-findings.md` read this session
-- Verified: owner server steps passed — deploy/status/file-check/check output pasted by owner this session (`repo: f9b3140 · deployed: f9b3140`, `check` all OK)
-
-**Execution Rules**: whitespace/comment edits only — any non-comment line in `git diff --ignore-blank-lines` is a mistake.
-
-**Current Status / TODOs**:
-- [x] plan written, checked, approved by owner
-- [x] implement R8g per plan (two worker chunks)
-- [x] local checks + change review
-- [x] commit + push (`f9b3140`)
-- [x] owner server steps after push: deploy → deploy status → file-check accept → check — all passed
-
-**Blockers**: None
-
-**Files Modified**: api/{ctl,server}.ts, commands/api/api-ctl.ts, commands/checks/{check-all,check-details,inspect,scan-domain,scan-entries,scan-queue,scan-reports}.ts, docs/plans/roadmap.md, docs/work-log.md
-**Plan**: .agents/plans/readability-r8g.md
-**Git Context**: `f9b3140` separate steps and simplify comments in checks and api (head, pushed)
-**Cycle**: Started 2026-12-01 15:10; Finished 2026-12-01 15:34; Plan rounds -; Change rounds 2; Owner steps 1/1
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (`f9b3140`)
-**Deployed**: Yes (`f9b3140`)
+**Pushed**: Yes (c83f1bb)
+**Deployed**: Yes (c83f1bb)
 **Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
