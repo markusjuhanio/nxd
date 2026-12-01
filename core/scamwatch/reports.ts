@@ -87,6 +87,7 @@ const parseReportArtifact = (name: string, text: string, scanDir: string) => {
   if (!Number.isFinite(scannedAtMs)) {
     invalidReport(name, 'scanned_at');
   }
+
   let session: DevinSession;
   try {
     session = parseSession({ ...rec, url: rec.session_url });
@@ -96,6 +97,7 @@ const parseReportArtifact = (name: string, text: string, scanDir: string) => {
   if (`${session.session_id}.json` !== name) {
     invalidReport(name, 'session_id');
   }
+
   const base = {
     acusConsumed: session.acus_consumed,
     domain,
@@ -110,6 +112,7 @@ const parseReportArtifact = (name: string, text: string, scanDir: string) => {
         : `${session.status} ${session.status_detail}`,
   };
   const stored = parseStoredResult(name, rec.result);
+
   if (rec.structured_output === null) {
     const error = scanText(str('error'));
     if (error === '') {
@@ -124,6 +127,7 @@ const parseReportArtifact = (name: string, text: string, scanDir: string) => {
       verdict: stored?.verdict ?? 'failed',
     };
   }
+
   let output: ScanOutput;
   try {
     output = parseScanOutput(rec.structured_output);
@@ -136,6 +140,7 @@ const parseReportArtifact = (name: string, text: string, scanDir: string) => {
   if (!output.scan_complete) {
     invalidReport(name, 'structured_output.scan_complete');
   }
+
   if (stored !== null) {
     return {
       ...base,
@@ -167,6 +172,7 @@ export const listScanReports = (ctx: ServerContext) => {
     }
     throw err;
   }
+
   const reports = names
     .filter(
       (name) => name.endsWith('.json') && SESSION_ID_RE.test(name.slice(0, -5)),
@@ -178,6 +184,7 @@ export const listScanReports = (ctx: ServerContext) => {
       }
       return parseReportArtifact(name, text, ctx.scanDir);
     });
+
   reports.sort(
     (a, b) => b.scannedAtMs - a.scannedAtMs || b.id.localeCompare(a.id),
   );
@@ -202,10 +209,12 @@ export const readScanReport = (ctx: ServerContext, selector: string) => {
   if (matches.length > 1) {
     throw new NxdError('invalid', `scan report id is ambiguous: ${selector}`);
   }
+
   const report = matches[0];
   if (report.error !== null) {
     return { report, reviewText: null };
   }
+
   const reviewText = readIfExists(report.reviewPath);
   if (reviewText === null) {
     throw new NxdError('failed', `scan review missing: ${report.id}`);

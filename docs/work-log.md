@@ -1,3 +1,23 @@
+## [2026-12-01 14:28] [nxd] [main] readability R8f comments + blank lines in core/scamwatch (plan approved, not started)
+
+**Objective & Rationale**: roadmap item 9 R8 series, chunk 6 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `core/scamwatch`; zero behavior change.
+
+**Implementation Plan Summary**:
+- Plan: [readability-r8f.md](file:///Users/markus/nxd/.agents/plans/readability-r8f.md) — 9 code files + roadmap R8 status
+- Two worker chunks: queue pipeline (queue/submit/worker/status) and discovery + scanning (discovery/scanner/verdicts/reports/intake); only whitespace and comment text may change
+- Non-behavioral proof: `git diff --ignore-blank-lines` comment-only + byte-identical transpiled emit + the test suite
+
+**Current Status / TODOs**:
+- [x] plan written, checked, approved by owner
+- [ ] implement R8f per plan (two worker chunks)
+- [ ] local checks + change review
+- [ ] commit + push
+- [ ] owner server steps after push: deploy → file-check accept → check
+
+**Blockers**: None
+**Plan**: .agents/plans/readability-r8f.md
+**Status**: In progress
+
 ## [2026-12-01 13:48] [nxd] [main] readability R8e comments + blank lines in core/checks + core/system (done)
 
 **Objective & Rationale**: roadmap item 9 R8 series, chunk 5 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `core/checks` and `core/system`; zero behavior change.

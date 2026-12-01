@@ -22,10 +22,11 @@ import {
   type ScanSubmitResult,
 } from './queue.ts';
 
-// Submit one canonical host after free answers, exact-host cache reuse,
-// active-row dedupe, and same-host error backoff. A full queue is reported
-// without storing the host. `lane` picks the budget lane and `source` the
-// discovery source tag ('user' submits pass '').
+// Submit one canonical host: free precheck answers, exact-host cache
+// reuse, active-row dedupe, and same-host error backoff run first. A
+// full queue is reported without storing the host. `lane` picks the
+// budget lane and `source` the discovery source tag ('user' submits
+// pass '').
 const submitCore = async (
   ctx: ServerContext,
   host: string,
@@ -36,6 +37,7 @@ const submitCore = async (
   if (precheck !== 'none') {
     return { host, kind: precheck };
   }
+
   const nowMs = ctx.deps.nowMs ?? Date.now();
   const budgetHost = scanBudgetHost(host);
   const db = openScanQueue(ctx);
@@ -48,6 +50,7 @@ const submitCore = async (
     ) {
       return { host, kind: 'cached', row: existing };
     }
+
     if (
       existing !== undefined &&
       (existing.state === 'queued' || existing.state === 'scanning')
@@ -70,12 +73,14 @@ const submitCore = async (
       }
       return { host, kind: 'active', row: getRow(db, host) as ScanQueueRow };
     }
+
     if (existing !== undefined && existing.state === 'error') {
       const finished = Math.max(existing.scanFinishedMs, existing.updatedMs);
       if (nowMs - finished < ERROR_BACKOFF_MS) {
         return { host, kind: 'backoff', row: existing };
       }
     }
+
     if (existing === undefined || existing.state !== 'queued') {
       if (queuedCount(db) >= MAX_QUEUED_ROWS) {
         return { host, kind: 'queue-full' };
@@ -87,6 +92,7 @@ const submitCore = async (
         return { host, kind: 'queue-full' };
       }
     }
+
     if (existing === undefined) {
       db.prepare(
         'INSERT INTO scan_queue (' +
@@ -116,6 +122,7 @@ const submitCore = async (
         host,
       );
     }
+
     return {
       host,
       inserted: true,
@@ -170,12 +177,14 @@ export const submitBackgroundScan = async (
     ) {
       return { host, kind: 'seen' };
     }
+
     if (queuedCount(db, 'background') >= MAX_BACKGROUND_QUEUED) {
       return { host, kind: 'queue-full' };
     }
   } finally {
     db.close();
   }
+
   const result = await submitCore(ctx, host, 'background', source);
   if (BACKGROUND_SEEN_KINDS.has(result.kind)) {
     const mark = openScanQueue(ctx);
@@ -185,6 +194,7 @@ export const submitBackgroundScan = async (
       mark.close();
     }
   }
+
   return result;
 };
 
@@ -213,6 +223,7 @@ export const requestScanRevalidation = (
         return false;
       }
     }
+
     // Same caps as submitCore: a full queue retries next minute via
     // queueScanRevalidations, so a false here is not an error.
     if (
@@ -221,6 +232,7 @@ export const requestScanRevalidation = (
     ) {
       return false;
     }
+
     if (existing !== undefined) {
       // created_ms refreshes: the queued-row purge measures it, and
       // first-seen already lives in scan_entries.first_seen_ms
@@ -232,6 +244,7 @@ export const requestScanRevalidation = (
       ).run(scanBudgetHost(host), '', '', expiresMs, nowMs, nowMs, host);
       return true;
     }
+
     db.prepare(
       'INSERT INTO scan_queue (' +
         'host, budget_host, lane, state, outcome, verdict, report_count, ' +
@@ -239,6 +252,7 @@ export const requestScanRevalidation = (
         'cost, error, source, reviewed_ms, revalidate_ms, created_ms, updated_ms' +
         ") VALUES (?, ?, 'background', 'queued', '', '', 1, 0, 0, 0, '', NULL, NULL, '', '', 0, ?, ?, ?)",
     ).run(host, scanBudgetHost(host), expiresMs, nowMs, nowMs);
+
     return true;
   } finally {
     db.close();
@@ -257,11 +271,13 @@ export const queueScanRevalidations = (ctx: ServerContext): number => {
           row.source === 'scan' && row.expiresMs <= nowMs + REVALIDATE_AHEAD_MS,
       ),
     ) ?? [];
+
   let queued = 0;
   for (const row of due) {
     if (requestScanRevalidation(ctx, row.host, row.expiresMs)) {
       queued++;
     }
   }
+
   return queued;
 };

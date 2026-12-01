@@ -288,6 +288,7 @@ export const evaluateScanOutput = (
       verdict: 'rejected',
     };
   }
+
   if (
     brand !== null &&
     finalValid &&
@@ -300,6 +301,7 @@ export const evaluateScanOutput = (
       verdict: 'rejected',
     };
   }
+
   if (output.outcome === 'legitimate') {
     return {
       brandKey: brand?.key ?? null,
@@ -308,12 +310,14 @@ export const evaluateScanOutput = (
       verdict: 'rejected',
     };
   }
+
   const review = (reason: string): ScanEvaluation => ({
     brandKey: brand?.key ?? null,
     proposedLines: [],
     reason,
     verdict: 'review',
   });
+
   if (output.outcome !== 'scam') {
     return review('scan did not confirm scam');
   }
@@ -332,6 +336,7 @@ export const evaluateScanOutput = (
   if (!finalValid) {
     return review('final domain is missing or invalid');
   }
+
   return {
     brandKey: brand.key,
     proposedLines: [

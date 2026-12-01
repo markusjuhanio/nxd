@@ -47,17 +47,20 @@ export const scanPrecheck = async (
   if (whitelistHit(whitelistRules(ctx), host)) {
     return 'whitelisted';
   }
+
   try {
     const cdb = currentCdb(ctx, 'blocklist.cdb');
     if (blocklistMask(cdb, host) !== 0) {
       return 'blocked';
     }
   } catch {
-    // A missing or unreadable bundle disables only this cost-saving precheck.
+    // a missing or unreadable bundle only disables this cost-saving check
   }
+
   if (officialScanHost(host)) {
     return 'official';
   }
+
   const out = await digOut(ctx, ['+time=3', '+tries=1', '@127.0.0.1', host]);
   if (/status: NXDOMAIN\b/.test(out)) {
     return 'nonexistent';

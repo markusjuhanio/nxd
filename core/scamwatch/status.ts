@@ -50,13 +50,16 @@ export const scanQueueStatus = (ctx: ServerContext): ScanQueueStatus => {
       ]);
       counts[state] = num(r.count, 'count');
     }
+
     const month = usageSince(db, nowMs - MONTH_MS);
+
     const countRow = db
       .prepare(
         "SELECT COUNT(*) AS count FROM scan_queue WHERE state = 'done' " +
           "AND verdict IN ('candidate', 'review') AND reviewed_ms = 0",
       )
       .get() as Record<string, unknown>;
+
     const reviewCandidates = db
       .prepare(
         `SELECT ${SCAN_ROW_FIELDS} FROM scan_queue WHERE state = 'done' ` +
@@ -65,6 +68,7 @@ export const scanQueueStatus = (ctx: ServerContext): ScanQueueStatus => {
       )
       .all()
       .map(rowOf);
+
     const flags = db
       .prepare(
         'SELECT key, detail, source, seen_ms FROM scan_discovery ' +
@@ -72,12 +76,14 @@ export const scanQueueStatus = (ctx: ServerContext): ScanQueueStatus => {
       )
       .all()
       .map(discoveryRowOf);
+
     const runs = db
       .prepare(
         "SELECT key, seen_ms FROM scan_discovery WHERE kind = 'source' " +
           'ORDER BY key',
       )
       .all() as Record<string, unknown>[];
+
     return {
       budgets: readScanBudgets(ctx),
       candidates: num(countRow.count, 'count'),
@@ -113,6 +119,7 @@ const sourceStats = (db: DatabaseSync, nowMs: number): ScanSourceStat[] => {
     }
     return s;
   };
+
   for (const r of db
     .prepare(
       'SELECT source, ' +
@@ -125,6 +132,7 @@ const sourceStats = (db: DatabaseSync, nowMs: number): ScanSourceStat[] => {
     s.queued = num(r.queued, 'queued');
     s.proposals = num(r.proposals, 'proposals');
   }
+
   for (const r of db
     .prepare(
       'SELECT source, COUNT(*) AS seen FROM scan_discovery ' +
@@ -133,5 +141,6 @@ const sourceStats = (db: DatabaseSync, nowMs: number): ScanSourceStat[] => {
     .all(nowMs - DISCOVERY_HOST_SEEN_MS) as Record<string, unknown>[]) {
     stat(txt(r.source, 'source')).seen = num(r.seen, 'seen');
   }
+
   return [...map.values()].sort((a, b) => a.source.localeCompare(b.source));
 };

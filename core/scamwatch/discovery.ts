@@ -147,6 +147,7 @@ const readBody = async (
     }
     return text;
   }
+
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -188,6 +189,7 @@ const fetchText = async (
     ) {
       throw new NxdError('failed', 'off-host url');
     }
+
     const res = await fetchFn(u, { redirect: 'manual', signal });
     if (REDIRECT_STATUSES.has(res.status) && res.headers !== undefined) {
       const loc = res.headers.get('location');
@@ -200,6 +202,7 @@ const fetchText = async (
         continue;
       }
     }
+
     if (!res.ok) {
       throw new NxdError('failed', `http ${res.status}`);
     }
@@ -239,6 +242,7 @@ const ctSource = async (ctx: ServerContext): Promise<DiscoveryAdapterOut> => {
         failures++;
         continue;
       }
+
       const str = (v: unknown): string => (typeof v === 'string' ? v : '');
       const fresh = certs
         .map((c) => {
@@ -250,6 +254,7 @@ const ctSource = async (ctx: ServerContext): Promise<DiscoveryAdapterOut> => {
           (c) => Number.isFinite(c.issued) && c.issued > nowMs - CT_MAX_AGE_MS,
         )
         .sort((a, b) => b.issued - a.issued);
+
       for (const cert of fresh) {
         for (const name of cert.names.split(/\s+/)) {
           const host = name.trim().toLowerCase().replace(/^\*\./, '');
@@ -262,6 +267,7 @@ const ctSource = async (ctx: ServerContext): Promise<DiscoveryAdapterOut> => {
       failures++;
     }
   }
+
   if (failures === CT_QUERY_KEYWORDS.length) {
     return { error: 'all crt.sh queries failed', flags: [], raws: [] };
   }
@@ -333,6 +339,7 @@ const traficomSource = async (
         nowMs - item.pubDateMs >= 0,
     )
     .sort((a, b) => b.pubDateMs - a.pubDateMs);
+
   const raws: string[] = [];
   const flags: { detail: string; key: string }[] = [];
   let fetched = 0;
@@ -340,10 +347,12 @@ const traficomSource = async (
     if (fetched >= MAX_ARTICLES_PER_RUN) {
       break;
     }
+
     const seen = discoveryGet(ctx, 'item', item.link);
     if (seen !== undefined && nowMs - seen.seenMs < TRAFICOM_ITEM_RECHECK_MS) {
       continue;
     }
+
     let parsed: URL;
     try {
       parsed = new URL(item.link);
@@ -353,6 +362,7 @@ const traficomSource = async (
     if (parsed.protocol !== 'https:' || parsed.hostname !== TRAFICOM_HOST) {
       continue;
     }
+
     fetched++;
     let html: string;
     try {
@@ -362,9 +372,11 @@ const traficomSource = async (
     } catch {
       continue; // not marked seen — retried on a later run
     }
+
     const title = scanText(item.title).slice(0, 200);
     const text = stripTags(html);
     raws.push(...extractCandidates(`${title}\n${text}`));
+
     const folded = fold(`${title}\n${text}`);
     if (
       PHISH_WORDS.some((w) => folded.includes(w)) &&
@@ -373,6 +385,7 @@ const traficomSource = async (
     ) {
       flags.push({ detail: title, key: item.link });
     }
+
     // marked seen only after a successful fetch+parse
     discoveryMark(ctx, 'item', item.link, title, 'traficom');
   }
@@ -422,6 +435,7 @@ const collectCandidates = async (
   let invalid = 0;
   let matched = 0;
   let submitted = 0;
+
   for (const raw of raws.slice(0, MAX_RAW_PER_SOURCE)) {
     let host: string;
     try {
@@ -430,6 +444,7 @@ const collectCandidates = async (
       invalid++;
       continue;
     }
+
     if (officialScanHost(host)) {
       bump('official');
       continue;
@@ -438,6 +453,7 @@ const collectCandidates = async (
       bump('noBrand');
       continue;
     }
+
     matched++;
     const result = await submitBackgroundScan(ctx, host, source);
     bump(result.kind);
@@ -469,6 +485,7 @@ export const runDiscovery = async (
       source,
       submitted: 0,
     };
+
     const minInterval = SOURCE_MIN_INTERVAL_MS[source];
     if (minInterval > 0) {
       const last = discoveryGet(ctx, 'source', source);
@@ -477,15 +494,18 @@ export const runDiscovery = async (
         continue;
       }
     }
+
     try {
       const out = await ADAPTERS[source](ctx);
       if (out.error !== undefined) {
         summaries.push({ ...empty, error: out.error });
         continue;
       }
+
       for (const flag of out.flags) {
         discoveryMark(ctx, 'flag', flag.key, flag.detail, source);
       }
+
       const collected = await collectCandidates(ctx, source, out.raws);
       discoveryMark(ctx, 'source', source, '', source);
       discoveryPrune(ctx);

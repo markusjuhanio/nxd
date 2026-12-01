@@ -150,7 +150,7 @@ CREATE INDEX IF NOT EXISTS scan_queue_started
   ON scan_queue (scan_started_ms);
 CREATE INDEX IF NOT EXISTS scan_queue_budget_started
   ON scan_queue (budget_host, scan_started_ms);
--- roadmap 6b — discovery bookkeeping: kind 'host'/'item'/'source' rows
+-- discovery bookkeeping: kind 'host'/'item'/'source' rows
 -- are the seen-suppression store, kind 'flag' rows carry unknown-brand
 -- Traficom articles (detail = title, key = article link) for the owner.
 CREATE TABLE IF NOT EXISTS scan_discovery (
@@ -270,10 +270,12 @@ export const scanQueueDbPath = (ctx: ServerContext): string =>
 export const openScanQueue = (ctx: ServerContext): DatabaseSync => {
   mkdirSync(ctx.scanDir, { recursive: true });
   chmodSync(ctx.scanDir, 0o700);
+
   const path = scanQueueDbPath(ctx);
   const db = new DatabaseSync(path, { timeout: 5000 });
   db.exec('PRAGMA journal_mode=WAL');
   db.exec(SCAN_QUEUE_SCHEMA);
+
   // CREATE TABLE IF NOT EXISTS does not touch existing tables, so
   // later columns are added one by one
   const columns = new Set(
@@ -298,12 +300,14 @@ export const openScanQueue = (ctx: ServerContext): DatabaseSync => {
       'ALTER TABLE scan_queue ADD COLUMN revalidate_ms INTEGER NOT NULL DEFAULT 0',
     );
   }
+
   for (const suffix of ['', '-shm', '-wal']) {
     const file = `${path}${suffix}`;
     if (existsSync(file)) {
       chmodSync(file, 0o600);
     }
   }
+
   return db;
 };
 
@@ -460,6 +464,7 @@ export const budgetAllows = (
 ): boolean => {
   const dayStart = nowMs - DAY_MS;
   const monthStart = nowMs - MONTH_MS;
+
   if (scanCountSince(db, dayStart) >= budgets.maxScansPerDay) {
     return false;
   }

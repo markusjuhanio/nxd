@@ -44,12 +44,14 @@ const shortError = (ctx: ServerContext, err: unknown): string => {
     .join('')
     .trim()
     .slice(0, 160);
+
   const env = parseEnvFile(readIfExists(ctx.devinApiEnv) ?? '');
   for (const secret of [env.DEVIN_API_KEY, env.DEVIN_ORG_ID]) {
     if (secret !== undefined && secret !== '') {
       text = text.split(secret).join('[redacted]');
     }
   }
+
   return text === '' ? 'scan failed' : text;
 };
 
@@ -77,6 +79,7 @@ const markError = (
     nowMs,
     host,
   );
+
   return getRow(db, host) as ScanQueueRow;
 };
 
@@ -92,6 +95,7 @@ const markDone = (
       : result.output.outcome === 'scam' || result.output.outcome === 'unclear'
         ? 6
         : 0;
+
   db.prepare(
     "UPDATE scan_queue SET state = 'done', outcome = ?, verdict = ?, " +
       'scan_finished_ms = ?, cache_until_ms = ?, session_id = ?, acus = ?, cost = ?, ' +
@@ -107,6 +111,7 @@ const markDone = (
     nowMs,
     host,
   );
+
   return getRow(db, host) as ScanQueueRow;
 };
 
@@ -135,6 +140,7 @@ export const processScanQueue = async (
           db.prepare(
             "DELETE FROM scan_queue WHERE state = 'queued' AND created_ms < ?",
           ).run(nowMs - QUEUED_EXPIRY_MS);
+
           const rows = db
             .prepare(
               `SELECT ${SCAN_ROW_FIELDS} FROM scan_queue WHERE state = 'queued' ` +
@@ -145,6 +151,7 @@ export const processScanQueue = async (
           if (rows.length === 0) {
             return { kind: 'none' };
           }
+
           const budgets = readScanBudgets(ctx);
           let budgetRow: ScanQueueRow | undefined;
           let precheckHit: { host: string; precheck: ScanPrecheck } | undefined;
@@ -169,30 +176,36 @@ export const processScanQueue = async (
                 continue;
               }
             }
+
             if (precheck !== 'none') {
               db.prepare('DELETE FROM scan_queue WHERE host = ?').run(row.host);
               precheckHit ??= { host: row.host, precheck };
               continue;
             }
+
             if (!budgetAllows(db, row, budgets, nowMs)) {
               budgetRow ??= row;
               continue;
             }
+
             const attemptId = recordScanStart(db, row, nowMs);
             db.prepare(
               "UPDATE scan_queue SET state = 'scanning', scan_started_ms = ?, " +
                 'scan_finished_ms = 0, cache_until_ms = 0, session_id = ?, acus = NULL, ' +
                 "cost = NULL, error = '', outcome = '', verdict = '', updated_ms = ? WHERE host = ?",
             ).run(nowMs, '', nowMs, row.host);
+
             try {
               const attempt = await scanDomainAttempt(ctx, row.host);
               const finishMs = ctx.deps.nowMs ?? Date.now();
+
               recordScanUsage(
                 db,
                 attemptId,
                 attempt.acusConsumed,
                 attempt.onDemandUsage,
               );
+
               if (attempt.ok) {
                 if (attempt.output.outcome === 'error') {
                   markError(db, row.host, finishMs, 'scan outcome error', {
@@ -213,12 +226,13 @@ export const processScanQueue = async (
                     row: getRow(db, row.host) as ScanQueueRow,
                   };
                 }
+
                 const done = markDone(db, row.host, finishMs, attempt);
-                // a candidate verdict publishes itself; a
-                // revalidation reject closes the entry early. Either
-                // failure leaves the queue row done — the scan-review
-                // warn covers a missed publish, an unclosed entry just
-                // expires on schedule.
+
+                // a candidate verdict publishes itself; a revalidation
+                // reject closes the entry early. Both are best-effort:
+                // a missed publish shows up in scan-review, an unclosed
+                // entry just expires on schedule.
                 if (attempt.evaluation.verdict === 'candidate') {
                   try {
                     await scanEntryPublish(ctx, {
@@ -247,6 +261,7 @@ export const processScanQueue = async (
                   row: done,
                 };
               }
+
               const failed = markError(db, row.host, finishMs, attempt.error, {
                 acus: attempt.acusConsumed,
                 cost: attempt.onDemandUsage,
@@ -264,9 +279,11 @@ export const processScanQueue = async (
               return { host: row.host, kind: 'scan-error', row: failed };
             }
           }
+
           if (budgetRow !== undefined) {
             return { host: budgetRow.host, kind: 'budget' };
           }
+
           if (precheckHit !== undefined) {
             return {
               host: precheckHit.host,
@@ -274,6 +291,7 @@ export const processScanQueue = async (
               precheck: precheckHit.precheck,
             };
           }
+
           return { kind: 'none' };
         } finally {
           db.close();

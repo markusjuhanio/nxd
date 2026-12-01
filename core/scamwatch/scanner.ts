@@ -129,6 +129,7 @@ export const parseSession = (value: unknown): DevinSession => {
   if (obj === null) {
     bad('object');
   }
+
   const rec = obj as Record<string, unknown>;
   if (
     typeof rec.session_id !== 'string' ||
@@ -142,6 +143,7 @@ export const parseSession = (value: unknown): DevinSession => {
   if (typeof rec.status !== 'string' || !/^[a-z_]+$/.test(rec.status)) {
     bad('status');
   }
+
   const usageNumber = (field: string): null | number => {
     const value = rec[field];
     if (value === undefined || value === null) {
@@ -188,6 +190,7 @@ const apiJson = async (
     init.body = JSON.stringify(body);
     init.headers['content-type'] = 'application/json';
   }
+
   let res: { json(): Promise<unknown>; ok: boolean; status: number };
   try {
     res = await fetchFn(url, init);
@@ -197,6 +200,7 @@ const apiJson = async (
   if (!res.ok) {
     throw new NxdError('failed', `devin api error: http ${res.status}`);
   }
+
   try {
     return await res.json();
   } catch {
@@ -257,6 +261,7 @@ const pollScan = async (
       new Promise<void>((resolve) => {
         setTimeout(resolve, ms);
       }));
+
   const urls = apiUrls(org, created.session_id);
   let lastSession: DevinSession | null = null;
   for (let attempt = 0; attempt < MAX_POLLS; attempt++) {
@@ -352,6 +357,7 @@ export const scanDomainAttempt = async (
       `invalid devin organization id in ${ctx.devinApiEnv}`,
     );
   }
+
   const configuredMode = env.DEVIN_MODE ?? '';
   const devinMode = configuredMode === '' ? 'lite' : configuredMode;
   if (!DEVIN_MODES.has(devinMode)) {
@@ -374,6 +380,7 @@ export const scanDomainAttempt = async (
   const created = parseSession(
     await apiJson(fetchFn, 'POST', token, apiUrls(org).sessions, createBody),
   );
+
   const poll = await pollScan(ctx, fetchFn, org, token, created);
   const nowMs = ctx.deps.nowMs ?? Date.now();
   const session = poll.session;
@@ -413,6 +420,7 @@ export const scanDomainAttempt = async (
   const output = poll.output;
   const evaluation = evaluateScanOutput(domain, output, nowMs);
   const evidenceText = scanText(output.evidence_summary);
+
   const artifact = {
     acus_consumed: session.acus_consumed,
     input_domain: domain,
@@ -442,6 +450,7 @@ export const scanDomainAttempt = async (
     `reason: ${evaluation.reason}`,
     '',
   ];
+
   if (evaluation.proposedLines.length > 0) {
     lines.push(
       'candidate verdict auto-publishes these hosts as 7-day ' +
@@ -452,6 +461,7 @@ export const scanDomainAttempt = async (
   } else {
     lines.push('no block entry proposed');
   }
+
   lines.push(
     '',
     evaluation.verdict === 'candidate'
