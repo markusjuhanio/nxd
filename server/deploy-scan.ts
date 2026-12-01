@@ -47,8 +47,8 @@ export interface ScanResult {
   stale: string[];
 }
 
-// `IFS='|' read -r r s o m a`: a keeps any further `|`
-// rows with empty or #-leading r are skipped.
+// one row per line, fields split on `|`; the action field keeps any
+// further `|`. Rows with an empty or #-leading repo path are skipped.
 const parseManifest = (text: string): ManifestRow[] => {
   const rows: ManifestRow[] = [];
   for (const line of text.split('\n')) {
@@ -61,15 +61,15 @@ const parseManifest = (text: string): ManifestRow[] => {
   return rows;
 };
 
-// the post-action vocabulary (server/manifest's header comment + KI-04
-// §1); an empty field stays tolerated — anything else fails the deploy.
+// the post-action vocabulary (see server/manifest's header comment);
+// an empty field stays tolerated — anything else fails the deploy.
 // Payloads are unit/package-shaped: the first char can never be '-', so
 // an option like `restart:--force` or `apt-install:-oDpkg::…` fails.
 export const VALID_ACTION =
   /^(none|daemon-reload|ufw-reload|reload:[a-zA-Z0-9_.@][a-zA-Z0-9_.@-]*|restart:[a-zA-Z0-9_.@][a-zA-Z0-9_.@-]*|apt-install:[a-z0-9][a-z0-9+.-]*|npm-ci)$/;
 
-// `IFS='|' read -r l t`: t keeps the rest of the line. Lines starting
-// with # are comments, same as parseManifest.
+// one row per line, split on the first `|`; the target keeps the rest
+// of the line. Lines starting with # are comments, same as parseManifest.
 const parseLinks = (text: string): LinkRow[] => {
   const rows: LinkRow[] = [];
   for (const line of text.split('\n')) {
@@ -78,8 +78,9 @@ const parseLinks = (text: string): LinkRow[] => {
     }
     const i = line.indexOf('|');
     if (i === 0) {
-      continue; // bash `[ -n "$l" ] || continue` — empty link path
+      continue; // empty link path
     }
+
     rows.push(
       i < 0
         ? { l: line, t: '' }
@@ -89,12 +90,11 @@ const parseLinks = (text: string): LinkRow[] => {
   return rows;
 };
 
-// server/links rows feed root-run rm + symlink: the link name must sit
-// directly under binDir/sbinDir (the work order's
-// ^/usr/local/s?bin/[^/]+$ — ctx-derived like staleLinkList's prefix)
-// and the target under the deploy root dirname(repoDir) (/opt/nxd/);
+// server/links rows feed root-run rm + symlink, so each row is
+// checked: the link name must sit directly under binDir/sbinDir and
+// the target under the deploy root dirname(repoDir) (/opt/nxd/);
 // dot-names and `..` target segments are rejected too. A bad row fails
-// the deploy like a bad manifest post-action (4e scan).
+// the deploy like a bad manifest post-action.
 const validLinkRow = (ctx: ServerContext, l: string, t: string): boolean => {
   const dir = dirname(l);
   const name = basename(l);
@@ -114,7 +114,7 @@ const validLinkRow = (ctx: ServerContext, l: string, t: string): boolean => {
 // source (must stay inside the checkout — relative, no `..` segment)
 // and s the server target (absolute, no `..` segment — a
 // `/etc/../etc/sudoers.d/x` would slip past the visudo prefix check).
-// A bad row fails the deploy like a bad post-action (4e scan).
+// A bad row fails the deploy like a bad post-action.
 const validManifestRow = (r: string, s: string): boolean =>
   !r.startsWith('/') &&
   !r.split('/').includes('..') &&
@@ -141,8 +141,8 @@ const pendingLinks = (rows: LinkRow[]): PendingLink[] => {
   return out;
 };
 
-// find <root> -name '<suffix>' parity: every non-directory entry whose name
-// ends with the suffix (files and symlinks alike); a missing root yields [].
+// every non-directory entry under root whose name ends with the
+// suffix (files and symlinks alike); a missing root yields [].
 export const walkSuffix = (root: string, suffix: string): string[] => {
   const found: string[] = [];
   const rec = (dir: string): void => {
@@ -169,10 +169,10 @@ const deletionPath = (line: string): string => {
   return i < 0 ? rest : rest.slice(0, i);
 };
 
-// dir-row detection, upgraded to --itemize-changes: every
-// itemize line marks the row changed — including *deleting lines, which
-// also become pending removals. A deletion-only row must stay "changed" or
-// the apply rsync --delete would never run for it.
+// dir-row detection via rsync --itemize-changes: every itemize line
+// marks the row changed — including *deleting lines, which also become
+// pending removals. A deletion-only row must stay "changed" or the
+// apply rsync --delete would never run for it.
 const scanDirRow = async (
   ctx: ServerContext,
   row: ManifestRow,
@@ -187,8 +187,8 @@ const scanDirRow = async (
       `${ctx.repoDir}/${row.r}`,
       row.s,
     ],
-    // the bash scan had 2>/dev/null, but the TS aborts on a failed scan
-    // inherit so rsync's own error reaches the user instead of a silent exit
+    // show rsync's stderr: its own error reaches the user instead of
+    // a silent exit
     { runner: ctx.deps.runner, stderr: 'inherit' },
   );
   const removals: string[] = [];
@@ -208,8 +208,8 @@ const scanDirRow = async (
   return { changed, removals };
 };
 
-// file-row detection: !cmp -s || mode || owner — a missing
-// side counts as differ; the mode/owner half is stat -c '%a|%U:%G'.
+// file-row detection: content compare, then mode and owner via
+// stat -c '%a|%U:%G'. A missing side counts as differ.
 const scanFileRow = async (
   ctx: ServerContext,
   row: ManifestRow,
@@ -226,16 +226,18 @@ const scanFileRow = async (
   if (!same) {
     return true;
   }
+
   const st = await run([bin.stat, '-c', '%a|%U:%G', row.s], {
-    allowFail: true, // a failed stat gave '' → row differs
+    allowFail: true, // a failed stat leaves '' → the row differs
     runner: ctx.deps.runner,
-    stderr: 'ignore', // stat ... 2>/dev/null
+    stderr: 'ignore',
   });
   return st.stdout.trim() !== `${row.m}|${row.o}`;
 };
 
-// Q13 stale links: symlinks in binDir/sbinDir whose target starts with the
-// repo parent's path (/opt/nxd/) and whose link path is not in server/links.
+// stale links: symlinks in binDir/sbinDir whose target starts with the
+// repo parent's path (/opt/nxd/) and whose link path is not in
+// server/links.
 const staleLinkList = (
   ctx: ServerContext,
   linkPaths: ReadonlySet<string>,
@@ -254,6 +256,7 @@ const staleLinkList = (
       } catch {
         continue;
       }
+
       if (target.startsWith(prefix) && !linkPaths.has(p)) {
         stale.push(p);
       }
@@ -262,7 +265,7 @@ const staleLinkList = (
   return stale.sort();
 };
 
-// grep -vnE '<re>' | head -n 3, emitted as '<lineno>:<line>'.
+// lines that fail the regex, first 3 only, emitted as '<lineno>:<line>'.
 export const badLines = (text: string, re: RegExp): string[] => {
   const lines = text.split('\n');
   if (lines.at(-1) === '') {
@@ -304,6 +307,7 @@ export const fetchAndCheckout = async (
         runner: ctx.deps.runner,
         stdout: 'inherit',
       });
+
       await run([bin.git, 'merge', '-q', '--ff-only', 'origin/main'], {
         runner: ctx.deps.runner,
         stdout: 'inherit',
@@ -314,8 +318,9 @@ export const fetchAndCheckout = async (
     }
     return null;
   }
-  // a leading '-' would be parsed as a git option — reject it with
-  // the same message the failed checkout prints
+
+  // a leading '-' would be parsed as a git option, so reject it here
+  // with the same `unknown commit` message a failed checkout prints
   if (mode.startsWith('-')) {
     io.out.write(`unknown commit: ${mode}\n`);
     return 1;
@@ -332,11 +337,11 @@ export const fetchAndCheckout = async (
   return null;
 };
 
-// re-exec the checked-out deploy script once. The
-// candidates track every TypeScript layout a checkout can have:
-// server/deploy.ts (S14+), dns/deploy.ts (S11–S13). A pre-S11
-// checkout has neither — rollback that far is no longer supported
-// (owner 2026-11-23).
+// re-exec the checked-out deploy script once. The candidates cover
+// the supported checkout layouts: server/deploy.ts (current) and
+// dns/deploy.ts (old TypeScript commits). A checkout with neither —
+// including one with only the old shell deploy script — fails: there
+// is no deploy script to run.
 export const reexecCheckout = async (
   ctx: ServerContext,
   io: Io,
@@ -399,9 +404,8 @@ export const printStatusHeader = async (
 };
 
 // a bad path or a post-action outside the vocabulary fails before
-// any copy, in apply, status and dry-run alike (same style as
-// `sudoers invalid`); a link row outside the allowed shapes fails the
-// same way (4e scan)
+// any copy, in apply, status and dry-run alike; a link row outside
+// the allowed shapes fails the same way
 export const loadManifestLinks = (
   ctx: ServerContext,
   io: Io,
@@ -455,6 +459,7 @@ export const scanChanges = async (
       ch.push(row);
     }
   }
+
   const stale = staleLinkList(ctx, new Set(linkRows.map((r) => r.l)));
   // links needing work feed the in-sync check, the pre-prompt list
   // and the apply loop alike — a links-only commit is real work.
@@ -462,9 +467,9 @@ export const scanChanges = async (
   return { ch, linkChanges, removals, stale };
 };
 
-// 4d D4 — post-copy work a failed deploy left behind: the file's
-// lines plus the links step. Present ⇔ there is work to rerun —
-// an empty file still marks links-step work.
+// post-copy work a failed deploy left behind: the file's lines plus
+// the links step. A present file means there is work to rerun — an
+// empty file still marks links-step work.
 export const readPending = (pendingPath: string): PendingState => ({
   exists: existsSync(pendingPath),
   lines: (readIfExists(pendingPath) ?? '').split('\n').filter((l) => l !== ''),
@@ -494,7 +499,8 @@ export const inSyncExit = (
   return null;
 };
 
-// diff list, then every pending removal (ACTION-SAFE).
+// print what will change, including every pending removal, before the
+// (y/n) prompt
 export const printDiff = (
   io: Io,
   scan: ScanResult,
@@ -532,11 +538,8 @@ export const printDiff = (
   }
 };
 
-// the (y/n) gate; deploy has no `set -e`, so a
-// `read` that fails on EOF still evaluates the partial line — an
-// unterminated 'y' confirms. confirm's eofPartial option matches
-// exactly (and accepts yes/YES like every other command —
-// input-side relaxation).
+// the (y/n) gate; eofPartial counts an unterminated 'y' at EOF as a
+// yes, and confirm accepts yes/YES like every other command
 export const confirmApply = async (io: Io): Promise<boolean> =>
   (await confirm(io, 'apply these changes? (y/n) ', {
     eofPartial: true,

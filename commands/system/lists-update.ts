@@ -35,6 +35,7 @@ export const main = async (
         io.out.write(`fail ${r.error} ${r.url}\n`);
       }
     }
+
     io.out.write(`lists: ${ok}/${rows.length} ok\n`);
     if (bundle !== null) {
       io.out.write(`${blocklistSummary(bundle)}\n`);
@@ -42,6 +43,7 @@ export const main = async (
         `bundle: ${bundle.status === 'unchanged' ? 'unchanged' : `v${bundle.version}`}\n`,
       );
     }
+
     if (ok !== rows.length) {
       throw new NxdError(
         'failed',

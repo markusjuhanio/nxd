@@ -759,7 +759,7 @@
   <script>
     (function () {
       var tabs = document.querySelectorAll('.tabs button'), cards = document.querySelectorAll('.card');
-      // the hash is the profile name and card ids are p-<name>, so the browser does not jump to the card
+      // hash is the bare profile name (kids) and card ids are p-<name> (p-kids), so no element matches the hash and the browser does not jump; show() picks the card
       function show(id) {
         if (!document.getElementById('p-' + id)) id = cards[0].id.slice(2);
         cards.forEach(function (c) { c.classList.toggle('on', c.id === 'p-' + id) });

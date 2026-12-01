@@ -14,7 +14,7 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  const raw = args[0] || '30'; // default 30 seconds
+  const raw = args[0] || '30';
   const iv = Number(raw);
   if (!/^[0-9]+$/.test(raw) || !Number.isFinite(iv) || iv < 5) {
     throw new NxdError('usage', USAGE);

@@ -312,7 +312,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **R8e** `core/checks` + `core/system` — **done** 2026-12-01, commit `separate steps and simplify comments in checks and system`
 - **R8f** `core/scamwatch` — **done** 2026-12-01, commit `separate steps and simplify comments in scamwatch`
 - **R8g** `commands/checks` + `commands/api` + `api/` — **done** 2026-12-01, commit `separate steps and simplify comments in checks and api`
-- **R8h** `commands/system` + `server/`
+- **R8h** `commands/system` + `server/` — **done** 2026-12-01, commit `separate steps and simplify comments in commands/system and server`
 - **R8i** `commands/users`
 
 ## 10. `why`: show the source list behind a blocked domain

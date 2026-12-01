@@ -17,7 +17,6 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // default user nxd_public; extra args ignored
   const usr = args[0] || 'nxd_public';
   // building for a user other than nxd_public asks first
   if (

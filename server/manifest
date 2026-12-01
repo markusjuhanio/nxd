@@ -1,5 +1,5 @@
 # repo|server|owner:group|mode|after (none, daemon-reload, ufw-reload, reload:svc, restart:svc, apt-install:pkg, npm-ci)
-# dir entries mirror the repo tree: files that left the repo are deleted on the server, each backed up under /var/lib/nxd-deploy/prev first (deploy.ts, S11)
+# dir entries mirror the repo tree: files that leave the repo are deleted on the server, each backed up under /var/lib/nxd-deploy/prev first
 commands/|/opt/nxd/commands/|root:root|dir|none
 core/|/opt/nxd/core/|root:root|dir|none
 package.json|/opt/nxd/package.json|root:root|644|none

@@ -14,7 +14,6 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // extra args ignored
   const arg = args[0];
   if (arg !== 'on' && arg !== 'off') {
     throw new NxdError('usage', 'usage: public-page on|off');

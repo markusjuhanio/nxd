@@ -31,7 +31,7 @@ export interface MergedActions {
   touched: (prefix: string) => boolean;
 }
 
-// find <root> -type f parity for the prev snapshot walk.
+// every file under root, recursively — the set restorePrev copies back
 const walkPrevFiles = (root: string): string[] => {
   const found: string[] = [];
   const rec = (dir: string): void => {
@@ -50,11 +50,11 @@ const walkPrevFiles = (root: string): string[] => {
   return found;
 };
 
-// restore(): cp -p each prev file back over '/' + its
-// path relative to prev. --delete can remove whole trees, so parents are
-// recreated; per-file failures are ignored like the bash loop (no set -e).
-// Then the files and dirs this copy added go deepest first — the bash
-// rollback had no counterpart and left them behind (4e S1).
+// undo a failed deploy: copy each prev file back over its server
+// path. --delete can remove whole trees, so parents are recreated;
+// per-file copy failures are ignored so one bad file does not stop
+// the rest. Then the files and dirs this copy added go deepest first,
+// so the rollback leaves nothing behind.
 const restorePrev = async (
   ctx: ServerContext,
   prevDir: string,
@@ -70,7 +70,7 @@ const restorePrev = async (
         stdout: 'inherit',
       });
     } catch {
-      /* bash restore() ignores per-file cp errors */
+      /* one file's failure must not stop restoring the rest */
     }
   }
   for (const p of [...added].sort(
@@ -80,7 +80,7 @@ const restorePrev = async (
   }
 };
 
-// fail(): echo + restore + daemon-reload + exit 1.
+// a failed check reports it, restores prev, reloads systemd, exits 1
 const failValidation = async (
   ctx: ServerContext,
   io: Io,
@@ -98,8 +98,7 @@ const failValidation = async (
   return 1;
 };
 
-// pre-flight checks (the node major check moved to
-// runEntry's assertNodeMajor, which runs earlier — see plan Limits).
+// checks that must pass before anything is copied
 export const preflight = async (
   ctx: ServerContext,
   io: Io,
@@ -120,6 +119,7 @@ export const preflight = async (
       return 1;
     }
   }
+
   for (const row of ch) {
     if (row.s.startsWith('/etc/sudoers.d/')) {
       try {
@@ -133,6 +133,7 @@ export const preflight = async (
       }
     }
   }
+
   const LIST_RE =
     /^(!.*|\|\|[a-z0-9-]+(\.[a-z0-9-]+)+\^|[a-z0-9-]+(\.[a-z0-9-]+)+)?$/;
   const listsDir = `${ctx.repoDir}/core/lists/custom`;
@@ -154,16 +155,16 @@ export const preflight = async (
   return null;
 };
 
-// fresh prev snapshot.
+// empty prev so this deploy's backups start clean
 export const snapshotPrev = (prevDir: string): void => {
   rmSync(prevDir, { force: true, recursive: true });
   mkdirSync(prevDir);
 };
 
-// the merged post-actions — this deploy's rows plus a previous
-// deploy's pending file (the Set + sort dedupes overlaps) — are
-// fully known before the copy loop; a mid-copy stop keeps them
-// queued for the next deploy.
+// this deploy's post-actions plus whatever a previous failed deploy
+// left in the pending file (the Set + sort dedupes overlaps). They are
+// computed before the copy loop, so a mid-copy stop keeps them queued
+// for the next deploy.
 export const recordPendingActions = (
   pendingPath: string,
   ch: ManifestRow[],
@@ -171,7 +172,8 @@ export const recordPendingActions = (
 ): MergedActions => {
   const act: string[] = [];
   for (const row of ch) {
-    // systemd unit drop-in detection, same case order.
+    // systemd unit rows imply daemon-reload; drop-in dirs and timers
+    // also restart the affected unit
     if (row.s.startsWith('/etc/systemd/system/')) {
       if (row.s.includes('.service.d/')) {
         act.push('daemon-reload', `restart:${basename(dirname(row.s), '.d')}`);
@@ -185,16 +187,18 @@ export const recordPendingActions = (
       act.push(row.a);
     }
   }
+
   act.push(...pending);
   const acts = [...new Set(act)].sort();
+
   // the linter gate keys off the changed files' server paths, not the
   // action text — a config row with `after: none` still gets its
-  // syntax check (4e scan)
+  // syntax check
   const touched = (prefix: string): boolean =>
     ch.some((row) => row.s.startsWith(prefix));
 
-  // 4d D4 — record the merged post-actions before copying: any stop
-  // (copy throw, action failure, kill) leaves the file for the next
+  // save the merged post-actions before copying: any stop — a copy
+  // error, an action failure, a kill — leaves the file for the next
   // deploy. An empty file still marks links-step work.
   atomicWrite(
     pendingPath,
@@ -248,6 +252,7 @@ export const copyChanges = async (
         );
         return 1;
       }
+
       for (const p of readdirSync(row.s, {
         encoding: 'utf8',
         recursive: true,
@@ -275,6 +280,7 @@ export const copyChanges = async (
           added.push(p);
         }
       }
+
       const [owner, group] = row.o.split(':');
       await run(
         [bin.install, '-D', '-o', owner, '-g', group, '-m', row.m, src, row.s],
@@ -308,6 +314,7 @@ export const linterGate = async (
       return failValidation(ctx, io, prevDir, added, 'caddy');
     }
   }
+
   if (touched('/etc/dnsdist/')) {
     try {
       await run([bin.dnsdist, '--check-config', '-C', ctx.dnsdistConf], {
@@ -319,6 +326,7 @@ export const linterGate = async (
       return failValidation(ctx, io, prevDir, added, 'dnsdist');
     }
   }
+
   if (touched('/etc/unbound/')) {
     try {
       await run([bin.unboundCheckconf], {
@@ -330,12 +338,13 @@ export const linterGate = async (
       return failValidation(ctx, io, prevDir, added, 'unbound');
     }
   }
+
   if (touched('/etc/ssh/')) {
     try {
       await run([bin.sshd, '-t'], {
         runner: ctx.deps.runner,
         stderr: 'ignore',
-        stdout: 'inherit', // sshd -t 2>/dev/null
+        stdout: 'inherit',
       });
     } catch {
       return failValidation(ctx, io, prevDir, added, 'sshd');
@@ -360,6 +369,7 @@ export const runPostActions = async (
       if (!VALID_ACTION.test(x)) {
         throw new NxdError('invalid', `unknown post-action: ${x}`);
       }
+
       if (x.startsWith('apt-install:')) {
         const pkg = x.slice('apt-install:'.length);
         try {
@@ -367,6 +377,7 @@ export const runPostActions = async (
             runner: ctx.deps.runner,
             stdout: 'inherit',
           });
+
           await run([bin.aptGet, 'install', '-y', pkg], {
             runner: ctx.deps.runner,
             stdout: 'inherit',
@@ -438,14 +449,15 @@ export const applyLinks = (
     symlinkSync(t, l);
     io.out.write(`link: ${l}\n`);
   }
-  // Q13 — remove stale /opt/nxd/ links not in server/links.
+
+  // remove stale /opt/nxd/ links not in server/links
   for (const p of stale) {
     rmSync(p, { force: true });
     io.out.write(`remove link: ${p}\n`);
   }
 };
 
-// 4d D4 — post-copy work finished; drop the rerun record.
+// post-copy work finished; drop the rerun record
 export const dropPendingRecord = (pendingPath: string): void => {
   rmSync(pendingPath, { force: true });
 };

@@ -2,24 +2,23 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-// deploy.ts — sync the repo clone to the server, validate, restart only what
-// changed (ports deploy). S11 additions (owner-decided Q13/Q14):
-// dir manifest entries delete files that left the repo — each moved to prev
-// first — stale /opt/nxd/ symlinks not in server/links are removed, every
-// pending removal prints before the (y/n) prompt, and --itemize-changes
-// catches mode-only diffs the old %n check missed. A checked-out commit
-// without server/deploy.ts re-execs its dns/deploy.ts — the pre-S14
-// rollback path; that file exists only inside old commits. The deploy
-// link points at the deployed copy
-// /opt/nxd/dns/deploy.ts (its own manifest file row), not this clone path:
-// the entry point must exist in every checkout state, including a parked
-// old rollback. 4d D4: the merged post-actions are written to
-// /var/lib/nxd-deploy/pending before the copy loop — a mid-copy stop or a
-// failed action leaves it for the next deploy, which lists it, reruns it
-// and the links step, then deletes the file.
-// Split: deploy-scan.ts holds manifest/links parsing, the change scan and
-// the read-side phases; deploy-apply.ts the apply phases; this file is
-// the orchestrator.
+// deploy.ts — sync the repo clone to the server, validate, restart only
+// what changed. Dir manifest entries delete files that left the repo,
+// each moved to prev first; stale /opt/nxd/ symlinks not in
+// server/links are removed; every pending removal prints before the
+// (y/n) prompt; and --itemize-changes catches mode-only diffs too.
+// A checked-out commit without server/deploy.ts re-execs its
+// dns/deploy.ts; that file exists only inside old commits. The deploy
+// link points at the deployed copy /opt/nxd/dns/deploy.ts (its own
+// manifest file row), not this clone path: the entry point must
+// exist in every checkout state, including a parked old rollback.
+// The merged post-actions are written to /var/lib/nxd-deploy/pending
+// before the copy loop — a mid-copy stop or a failed action leaves it
+// for the next deploy, which lists it, reruns it and the links step,
+// then deletes the file.
+// Split: deploy-scan.ts holds manifest/links parsing, the change scan
+// and the read-side phases; deploy-apply.ts the apply phases; this
+// file is the orchestrator.
 import type { Io } from '../core/runtime/cli.ts';
 import type { ServerContext } from '../core/runtime/context.ts';
 
@@ -58,9 +57,9 @@ export const main = async (
   const prevDir = join(ctx.deployStateDir, 'prev');
   const lastPath = join(ctx.deployStateDir, 'last');
   const pendingPath = join(ctx.deployStateDir, 'pending');
-  // 4e S2 — non-status modes hold a pid lock for the whole run; the
-  // re-exec'd child skips it because the parent keeps it across the
-  // child it awaits below
+  // non-status modes hold a pid lock for the whole run; the re-exec'd
+  // child skips it because the parent already holds it while awaiting
+  // the child
   let releaseLock: (() => void) | undefined;
   try {
     mkdirSync(ctx.deployStateDir, { recursive: true });
@@ -71,10 +70,11 @@ export const main = async (
         { busy: 'another deploy is running', waitMs: 1000 },
       );
     }
+
     try {
       process.chdir(ctx.repoDir);
     } catch (err) {
-      // `cd || exit 1` still printed the cd diagnostic
+      // print the chdir failure before exiting
       io.err.write(`${(err as Error).message}\n`);
       return 1;
     }
@@ -120,6 +120,7 @@ export const main = async (
     }
 
     snapshotPrev(prevDir);
+
     const { acts, touched } = recordPendingActions(
       pendingPath,
       scan.ch,
@@ -153,8 +154,8 @@ export const main = async (
     return 0;
   } catch (err) {
     if (err instanceof ExecError) {
-      // set -e parity for the unguarded calls (install, cp -p, systemctl):
-      // exit with the failed command's status
+      // a command that failed without allowFail ends the deploy with
+      // that command's exit status
       return execCode(err);
     }
     throw err;

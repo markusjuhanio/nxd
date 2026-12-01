@@ -67,15 +67,13 @@ const BIN = {
   who: '/usr/bin/who',
 } as const;
 
-// root only, private umask; cli.ts:151-155 error
-// convention (message on stderr, exit 1)
+// root only, private umask; failures print to stderr and exit 1
 if (process.getuid?.() !== 0) {
   console.error(`run as root: sudo node ${process.argv[1]}`);
   process.exit(1);
 }
 process.umask(0o077);
 
-// log lines go to stderr
 const log = (msg: string): void => {
   console.error(msg);
 };
@@ -123,7 +121,6 @@ const waitClose = (child: ChildProcess): Promise<void> =>
     });
   });
 
-// trailing newlines stripped by trim
 const dateOut = async (format: string): Promise<string> =>
   (await capture([BIN.date, format])).stdout.trim();
 
@@ -297,8 +294,7 @@ const main = async (): Promise<void> => {
   const cleanup = (): void => {
     rmSync(w, { force: true, recursive: true });
   };
-  // cleanup on every exit incl. signals:
-  // cleanup once, exit 128+signo
+  // a signal still cleans up: run cleanup once, then exit 128+signo
   process.on('SIGHUP', () => {
     cleanup();
     process.exit(129);
@@ -314,6 +310,7 @@ const main = async (): Promise<void> => {
   try {
     mkdirSync(stateDir, { recursive: true });
     mkdirSync(filesDir, { recursive: true });
+
     log('collecting volatile state first (it is lost on shutdown)...');
     await run(stateDir, 'date.txt', [BIN.date, '-Is']);
     await run(stateDir, 'uptime.txt', [BIN.uptime]);
@@ -321,6 +318,7 @@ const main = async (): Promise<void> => {
     await run(stateDir, 'w.txt', [BIN.w]);
     await run(stateDir, 'last.txt', [BIN.last, '-F', '-n', '100']);
     await run(stateDir, 'lastb.txt', [BIN.lastb, '-F', '-n', '100']);
+
     await run(stateDir, 'ps.txt', [BIN.ps, 'auxwwf']);
     await run(stateDir, 'ss.txt', [BIN.ss, '-tupanw']);
     await run(stateDir, 'ip-addr.txt', [BIN.ip, 'addr']);
@@ -330,6 +328,7 @@ const main = async (): Promise<void> => {
     await run(stateDir, 'iptables.txt', [BIN.iptablesSave]);
     await run(stateDir, 'ip6tables.txt', [BIN.ip6tablesSave]);
     await run(stateDir, 'nft.txt', [BIN.nft, 'list', 'ruleset']);
+
     await run(stateDir, 'services.txt', [
       BIN.systemctl,
       'list-units',
@@ -348,6 +347,7 @@ const main = async (): Promise<void> => {
       'list-unit-files',
       '--no-pager',
     ]);
+
     await run(stateDir, 'lsmod.txt', [BIN.lsmod]);
     await run(stateDir, 'mount.txt', [BIN.mount]);
     await run(stateDir, 'df.txt', [BIN.df, '-h']);
@@ -447,6 +447,7 @@ const main = async (): Promise<void> => {
       'short-iso',
       '--no-pager',
     ]);
+
     for (const d of [
       '/var/lib/admin-audit',
       '/var/log',
@@ -459,6 +460,7 @@ const main = async (): Promise<void> => {
         await pipeTar(['--ignore-failed-read', d], filesDir);
       }
     }
+
     for (const h of homeEntries()) {
       const sshDir = `/home/${h}/.ssh`;
       try {
@@ -497,6 +499,7 @@ const main = async (): Promise<void> => {
       }),
     );
     closeSync(outFd);
+
     try {
       const sha = await capture([BIN.sha256sum, out]);
       writeFileSync(`${out}.sha256`, sha.stdout.replace('  /dev/shm/', '  '), {
@@ -508,6 +511,7 @@ const main = async (): Promise<void> => {
       rmSync(out, { force: true });
       throw err;
     }
+
     // SUDO_USER is environment input: a `-`-leading or otherwise odd
     // value would parse as a flag — shape-check it and `--`-guard the
     // operands anyway
