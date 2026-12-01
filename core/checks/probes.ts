@@ -1,8 +1,8 @@
-// core/checks/probes.ts — the network probes and small
-// file probes the health report runs, shared by check-all.ts (all of
-// them) and check-details.ts (the caddy log window). The DoH probe runs
-// over node:http2 (dnsdist's DoH is h2-only) and the DoT wire probe
-// over node:tls; both are injectable for tests. Everything else stays
+// core/checks/probes.ts — the network probes and small file probes
+// the health report runs, shared by check-all.ts (all of them) and
+// check-details.ts (the caddy log window). The DoH probe runs over
+// node:http2 (dnsdist's DoH is h2-only) and the DoT wire probe over
+// node:tls; both are injectable for tests. Everything else stays
 // spawn/file reads. The helpers used outside checks live elsewhere:
 // the cert readers in core/dnsdist/certs.ts, the DoH transport in
 // core/dnsdist/doh.ts, the caddy log window in core/system/caddy.ts,
@@ -22,10 +22,11 @@ import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 import { mtimeSec } from '../runtime/fsx.ts';
 import { caddyEntry, caddyLogSince } from '../system/caddy.ts';
+
 // DoH probe
 
-// the fixed 'example.com A' wire query, base64url'd
-// (it is appended to ?dns= verbatim).
+// the fixed 'example.com A' wire query, base64url'd (it is appended
+// to ?dns= verbatim)
 const DOH_QUERY = 'AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE';
 
 // Minimal https surface — tests inject a fake; the real one wraps
@@ -64,10 +65,9 @@ export const dohProbe = async (opts: {
 
 // DoT wire probe
 
-// the wire query: id 0x1234 / example.com A with an
-// EDNS OPT like a real client (AR=1) — the DNS4EU fallback drops
-// EDNS-less TCP queries, so a bare query would false-fail while
-// unbound is down.
+// the wire query: id 0x1234 / example.com A with an EDNS OPT like a
+// real client (AR=1) — the DNS4EU fallback drops EDNS-less TCP
+// queries, so a bare query would false-fail while unbound is down
 const DOT_QUERY = Buffer.from(
   '0028123401000001000000000001076578616d706c6503636f6d0000010001' +
     '00002904d0000000000000',
@@ -87,6 +87,7 @@ const nodeDotWire: DotWire = (servername) => {
       rejectUnauthorized: false, // the probe does not verify the server cert
       servername,
     });
+
     const finish = (reply: Buffer | null) => {
       if (done) {
         return;
@@ -96,9 +97,11 @@ const nodeDotWire: DotWire = (servername) => {
       sock.destroy();
       resolve(reply);
     };
+
     const timer = setTimeout(() => {
       finish(null);
     }, 2000); // the socket stays open for a 2 s reply window
+
     sock.once('secureConnect', () => {
       sock.write(DOT_QUERY);
     });
@@ -114,19 +117,21 @@ const nodeDotWire: DotWire = (servername) => {
   });
 };
 
-// OK when the first 6 reply bytes match
-// ^[0-9a-f]{4}123481 (length, id 0x1234, flags 0x81..).
+// OK when the first 6 reply bytes match ^[0-9a-f]{4}123481 (length,
+// id 0x1234, flags 0x81..)
 export const dotProbe = async (opts: {
   sni: string;
   wire?: DotWire;
 }): Promise<boolean> => {
   const wire = opts.wire ?? nodeDotWire;
+
   let reply: Buffer | null;
   try {
     reply = await wire(opts.sni);
   } catch {
     reply = null;
   }
+
   const hex = (reply ?? Buffer.alloc(0)).subarray(0, 6).toString('hex');
   return /^[0-9a-f]{4}123481/.test(hex);
 };
@@ -139,8 +144,8 @@ export interface DnsProbes {
   dnssec: string; // 'OK' | 'FAIL'
 }
 
-// stdout is used whatever the exit code; a spawn
-// failure reads as empty output (stderr passes through).
+// stdout is used whatever the exit code; a spawn failure reads as
+// empty output (stderr passes through)
 export const digOut = async (
   ctx: ServerContext,
   args: string[],
@@ -180,8 +185,9 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
     ).split('\n')[0] ?? '';
   const adblock =
     ads === '' || ads === '0.0.0.0' || ads === '::' ? 'blocked' : 'NOT blocked';
-  // the first status: word of the broken name; count of
-  // ' ad'-flagged lines on the signed one
+
+  // DNSSEC: the first `status:` word of the broken-name lookup, and
+  // the count of ' ad'-flagged lines on the signed one
   const badsigOut = await digOut(ctx, [
     '+time=3',
     '+tries=1',
@@ -191,6 +197,7 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
     'dnssec-failed.org',
   ]);
   const badsig = /status: ([A-Z]+)/.exec(badsigOut)?.[1] ?? '';
+
   const goodsigOut = await digOut(ctx, [
     '+dnssec',
     '+time=3',
@@ -203,6 +210,7 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
   const goodsig = goodsigOut
     .split('\n')
     .filter((l) => /flags:.* ad[ ;]/.test(l)).length;
+
   const dnssec = badsig === 'SERVFAIL' && goodsig > 0 ? 'OK' : 'FAIL';
   return { adblock, dnsok, dnssec };
 };
@@ -230,6 +238,7 @@ export const wgPeers = async (
     if (line.trim() === '') {
       continue;
     }
+
     peers++;
     const t = awkNum(line.trim().split(/\s+/)[1] ?? '');
     if (t > 0 && nowSec - t < 300) {
@@ -239,6 +248,7 @@ export const wgPeers = async (
       lastHandshakeSec = t;
     }
   }
+
   return { active, lastHandshakeSec, peers };
 };
 
@@ -257,6 +267,7 @@ export const profileAgeDays = (
   } catch {
     return null;
   }
+
   let oldest = Number.POSITIVE_INFINITY;
   for (const name of names.sort(cmpStr)) {
     // a missing target is skipped — the rest still count
@@ -265,15 +276,17 @@ export const profileAgeDays = (
       oldest = Math.min(oldest, mt);
     }
   }
+
   if (oldest === Number.POSITIVE_INFINITY) {
     return null; // empty glob / all stat failures
   }
+
   return Math.trunc((nowSec - oldest) / 86400);
 };
 
 // DoT open sockets
 
-// count of the established sport-853 sockets whose local address
+// the count of the established sport-853 sockets whose local address
 // is not loopback. $4 is the local address column.
 export const dotOpen = async (ctx: ServerContext): Promise<number | null> => {
   try {
@@ -295,9 +308,8 @@ export const dotOpen = async (ctx: ServerContext): Promise<number | null> => {
   }
 };
 
-// the window's caddy log
-// lines already parsed: caddyLogSince + caddyEntry per line, in file
-// order.
+// the window's caddy log lines already parsed: caddyLogSince +
+// caddyEntry per line, in file order
 export const caddyEntries = (
   ctx: ServerContext,
   sinceSec: number,
@@ -313,9 +325,9 @@ const EXPECTED =
 
 // the listening sockets below port 32768 outside EXPECTED, sorted
 // unique — the UNEXPECTED value verbatim ("k " per hit, trailing
-// space included); check-all prints "NEW $UNEXPECTED".
-// null when `ss` itself failed (spawn error, timeout) — "no data" is
-// not "no unexpected ports"
+// space included); check-all prints "NEW $UNEXPECTED". null when `ss`
+// itself failed (spawn error, timeout) — "no data" is not "no
+// unexpected ports"
 export const listeningPorts = async (
   ctx: ServerContext,
 ): Promise<string | null> => {
@@ -330,23 +342,27 @@ export const listeningPorts = async (
   } catch {
     return null;
   }
+
   const seen = new Set<string>();
   for (const line of out.split('\n')) {
     if (line === '') {
       continue;
     }
+
     const f = line.trim().split(/\s+/);
     const local = f[4] ?? '';
-    // the port is the last :-field, kept raw for output;
-    // only the compare coerces to a number
+    // the port is the last :-field, kept raw for output; only the
+    // compare coerces to a number
     const p = local.split(':').at(-1) ?? '';
     if (awkNum(p) >= 32768) {
       continue;
     }
+
     const k = `${f[0] ?? ''}/${p}`;
     if (!EXPECTED.includes(` ${k} `)) {
       seen.add(k);
     }
   }
+
   return [...seen].sort(cmpStr).reduce((s, k) => `${s}${k} `, '');
 };

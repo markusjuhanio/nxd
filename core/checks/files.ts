@@ -1,7 +1,7 @@
-// core/checks/files.ts — sha256 drift detection
-// over the watched paths (ctx.fileCheckPaths). snapshot()
-// runs the find|xargs|sha256sum|awk and find -printf pipelines;
-// diffSnapshots() compares base vs now; checkFiles() drives
+// core/checks/files.ts — sha256 drift detection over the watched
+// paths (ctx.fileCheckPaths). snapshot() runs the
+// find|xargs|sha256sum|awk and find -printf pipelines;
+// diffSnapshots() compares base against now; checkFiles() drives
 // accept/check/report. check-all.ts and check-details.ts call
 // checkFiles() for their Files/security rows — the status via
 // filesStatusText() and the change rows via `changes`; the diagnostics
@@ -27,13 +27,14 @@ interface Snapshot {
   text: string; // sorted "path\thash" + "path\tlink:target" lines, \n-terminated
 }
 
-// the snapshot: regular files hashed via
-// find -print0 | xargs -0 -r sha256sum | awk, symlinks via find -printf,
-// everything sorted together. find's own stderr is dropped; the
-// xargs/awk stages' stderr is returned for the caller to forward
-// (buffered, not live).
+// the snapshot: regular files hashed through
+// find -print0 | xargs -0 -r sha256sum | awk, symlinks through
+// find -printf, everything sorted together. find's own stderr is
+// dropped; the xargs/awk stages' stderr is returned for the caller to
+// forward (buffered, not live).
 const snapshot = async (ctx: ServerContext): Promise<Snapshot> => {
   const paths = ctx.fileCheckPaths;
+
   const files = await pipe(
     [
       [bin.find, ...paths, '-xdev', '-type', 'f', '-print0'],
@@ -42,17 +43,20 @@ const snapshot = async (ctx: ServerContext): Promise<Snapshot> => {
     ],
     { runner: ctx.deps.runner, stderr: 'capture' },
   );
+
   const links = await run(
     [bin.find, ...paths, '-xdev', '-type', 'l', '-printf', '%p\\tlink:%l\\n'],
-    // allowFail: a missing/unreadable root makes find exit 1 while still
-    // printing the rest — the partial output is kept
+    // allowFail: a missing or unreadable root makes find exit 1 while
+    // still printing the rest — the partial output is kept
     { allowFail: true, runner: ctx.deps.runner, stderr: 'ignore' },
   );
+
   const lines = `${files.last.stdout}${links.stdout}`.split('\n');
   if (lines.at(-1) === '') {
     lines.pop();
   }
   lines.sort(cmpStr);
+
   return {
     diagnostics: files.stages
       .slice(1)
@@ -62,10 +66,10 @@ const snapshot = async (ctx: ServerContext): Promise<Snapshot> => {
   };
 };
 
-// the compare of base vs now: the key is the path
-// up to the first tab, the value up to the second tab or EOL;
-// a later duplicate overwrites; the "added|changed|removed <key>"
-// lines come back sorted.
+// the compare of base against now: the key is the path up to the
+// first tab, the value up to the second tab or end of line; a later
+// duplicate overwrites. The "added|changed|removed <key>" lines come
+// back sorted.
 export const diffSnapshots = (base: string, now: string): string[] => {
   const parse = (text: string): Map<string, string> => {
     const map = new Map<string, string>();
@@ -73,6 +77,7 @@ export const diffSnapshots = (base: string, now: string): string[] => {
     if (lines.at(-1) === '') {
       lines.pop();
     }
+
     for (const line of lines) {
       const t = line.indexOf('\t');
       const key = t < 0 ? line : line.slice(0, t);
@@ -84,10 +89,13 @@ export const diffSnapshots = (base: string, now: string): string[] => {
       }
       map.set(key, val);
     }
+
     return map;
   };
+
   const b = parse(base);
   const n = parse(now);
+
   const out: string[] = [];
   for (const [k, v] of n) {
     if (!b.has(k)) {
@@ -101,12 +109,13 @@ export const diffSnapshots = (base: string, now: string): string[] => {
       out.push(`removed ${k}`);
     }
   }
+
   return out.sort(cmpStr);
 };
 
-// accept writes the baseline; check diffs against
-// it and reports/logs. The result carries the stdout-equivalent `text`
-// ('Files · …' block — the single writer every consumer reads), the
+// accept writes the baseline; check diffs against it and reports and
+// logs. The result carries the stdout-equivalent `text` (the
+// 'Files · …' block — the single writer every consumer reads), the
 // stderr-equivalent `diagnostics` in write order, and `crash` for a
 // mid-run exception — a crash only ever truncates the report; callers
 // write diagnostics/crash to stderr. `text` is consumed by the
@@ -159,18 +168,20 @@ const checkFilesInto = async (
   r: FileCheckResult,
 ): Promise<void> => {
   const dir = ctx.adminAuditDir;
-  // failures print stderr noise and the run
-  // continues — a mkdir failure falls into the baseline check, a dead
-  // snapshot leaves files.now truncated so every baseline entry diffs as
-  // "removed". The check/details callers get the same degraded output.
+  // failures print stderr noise and the run continues — a mkdir
+  // failure falls into the baseline check, a dead snapshot leaves
+  // files.now truncated so every baseline entry diffs as "removed".
+  // The check/details callers get the same degraded output.
   const noise = (e: unknown): void => {
     r.diagnostics += `${e instanceof Error ? e.message : String(e)}\n`;
   };
+
   try {
     mkdirSync(dir, { recursive: true });
   } catch (e) {
     noise(e);
   }
+
   const base = join(dir, 'files.base');
   const now = join(dir, 'files.now');
   const reported = join(dir, 'files.reported');
@@ -194,18 +205,20 @@ const checkFilesInto = async (
     r.kind = 'no-baseline';
     return;
   }
+
   let snapText = '';
   try {
     const snap = await snapshot(ctx);
     r.diagnostics += snap.diagnostics;
     snapText = snap.text;
   } catch (e) {
-    // a dead find stays silent — its stderr never
-    // surfaces; failures in the other pipe stages keep their stderr noise
+    // a dead find stays silent — its stderr never surfaces; failures
+    // in the other pipe stages keep their stderr noise
     if (!(e instanceof ExecError) || e.argv[0] !== bin.find) {
       noise(e);
     }
   }
+
   let nowWriteFailed = false;
   try {
     writeFileSync(now, snapText);
@@ -213,6 +226,7 @@ const checkFilesInto = async (
     nowWriteFailed = true;
     noise(e);
   }
+
   // a failed files.now write that leaves no file behind reads as an
   // empty diff → Files · OK. That only when the file is truly absent (a
   // non-regular files.now reads as empty → all-removed; a stale regular
@@ -221,14 +235,17 @@ const checkFilesInto = async (
     nowWriteFailed && !existsSync(now)
       ? []
       : diffSnapshots(readIfExists(base) ?? '', readIfExists(now) ?? '');
+
   if (ch.length === 0) {
     rmForce(reported);
     r.text = 'Files · OK\n';
     return;
   }
+
   r.changes = ch;
   r.kind = 'changed';
   r.text = `Files · ${ch.length} changed\n${ch.map((l) => `  ${l}`).join('\n')}\n`;
+
   // the change-set hash in sha256sum's stdin form: "<hash>  -"
   const sum = `${createHash('sha256')
     .update(`${ch.join('\n')}\n`)

@@ -117,6 +117,7 @@ export const liveEvents = async (
         if (uri.length > 28) {
           uri = `${uri.slice(0, 27)}~`;
         }
+
         const col = /^[45]/.test(code)
           ? `${ESC}[33m`
           : Number(code) === 0
@@ -130,9 +131,9 @@ export const liveEvents = async (
     }),
   );
 
-  // the kernel log feeds
-  // three matchers off one journalctl -k -f stream; each keeps its own
-  // serialized queue so per-matcher line order is unchanged.
+  // one journalctl -k -f stream feeds the three kernel-log matchers;
+  // each keeps its own serialized queue so per-matcher line order is
+  // unchanged
   let dotLast = '';
   const fwLine = serialized(async (line: string) => {
     if (!line.includes('UFW BLOCK')) {
@@ -159,10 +160,13 @@ export const liveEvents = async (
         syn = true;
       }
     }
+
+    // re-connects to web/DoT ports are routine — only SYNs print
     const dp = Number(dpt);
     if ((dp === 80 || dp === 443 || dp === 853) && !syn) {
       return;
     }
+
     const t = /^[0-9.]+$/.test(src) ? stripCtl(await tagger.tag(src)) : '-';
     emit(
       `${syslogTime(line)}  ${ESC}[31mFW    ${src} -> ${dpt === '' ? '-' : `:${dpt}`} ${pr} · ${t}${ESC}[0m`,
@@ -252,6 +256,7 @@ export const liveEvents = async (
               );
               return;
             }
+
             const cm = /COMMAND=.*/.exec(line);
             if (cm === null) {
               return;
@@ -267,6 +272,7 @@ export const liveEvents = async (
             emit(`${syslogTime(line)}  ${ESC}[33mSUDO  ${u} · ${c}${ESC}[0m`);
             return;
           }
+
           let u = '';
           let ip = '';
           const f = line.split(/\s+/);
@@ -284,6 +290,7 @@ export const liveEvents = async (
               u = f[i + 1] ?? '';
             }
           }
+
           let col: string;
           let lab: string;
           if (/Accepted /.test(line)) {
@@ -358,7 +365,7 @@ export const liveEvents = async (
 
   // DoH ticks: the per-minute buckets dnsdist dumps to /run/dnsdist/doh
   // (the same file check's DoH row reads — counts only, no new logging),
-  // summed over the ivSec window like live's `DoH %d req/%ds`.
+  // summed over the ivSec window.
   // The poll IS the window so every tick closes it exactly; the clamp
   // only guards Node's ~24.8-day (2^31 ms) timer overflow.
   const dohMs = ivSec * 1000;
@@ -388,7 +395,9 @@ export const liveEvents = async (
       return '';
     }
   };
-  // HS compares the raw timestamp strings: '00' counts as a handshake
+
+  // the seed map: a changed timestamp string later prints as a new
+  // handshake, except '0' (no handshake yet)
   const hs = new Map<string, string>();
   for (const line of (await wgShow('latest-handshakes')).split('\n')) {
     const f = line.trim().split(/\s+/);
@@ -396,6 +405,7 @@ export const liveEvents = async (
       hs.set(f[0], f[1]);
     }
   }
+
   const vpnTimer = setInterval(() => {
     void (async () => {
       for (const line of (await wgShow('latest-handshakes')).split('\n')) {

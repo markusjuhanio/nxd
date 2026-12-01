@@ -1,11 +1,10 @@
-// core/system/backups.ts — the merged USB age backup (backup-disk +
-// backup-infra `auto` in one process, run by cron
-// /etc/cron.d/nxd 03:30): mount <backupMountDir> when needed, collect system state +
-// files.tgz in a mktemp workdir, age-encrypt to
-// <mnt>/infra/infra-backup-<D>.tgz.age, mirror admin-audit, prune
-// archives older than 7 days, refresh backup.status
-// (TS/SIZE/COUNT/FREE — the format `check` reads). The disk is
-// unmounted on every exit path: success, failure or signal.
+// core/system/backups.ts — the encrypted USB backup, run by cron
+// (/etc/cron.d/nxd 03:30). A run mounts <backupMountDir> when needed,
+// collects system state and files.tgz in a mktemp workdir,
+// age-encrypts them to <mnt>/infra/infra-backup-<D>.tgz.age, mirrors
+// admin-audit, prunes archives older than 7 days, and refreshes
+// backup.status (TS/SIZE/COUNT/FREE — the format `check` reads). The
+// disk is unmounted on every exit path: success, failure or signal.
 import {
   existsSync,
   mkdirSync,
@@ -130,7 +129,9 @@ export const collectState = async (
     [bin.systemctl, 'list-unit-files', '--state=enabled,masked', '--no-legend'],
     true,
   );
+
   writeFileSync(join(stateDir, 'hostname.txt'), `${hostname()}\n`);
+
   // every command's stderr joins the file too (stderr 'merge');
   // dnsdist/unbound keep only their first stdout line
   const v = async (argv: string[]): Promise<string> => {
@@ -151,6 +152,7 @@ export const collectState = async (
     });
     return head1(r.stdout) + r.stderr;
   };
+
   const versions =
     (await v([bin.uname, '-a'])) +
     (await v([bin.caddy, 'version'])) +
@@ -200,11 +202,13 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
   if (mp.code !== 0) {
     await run([bin.mount, mnt], { runner: ctx.deps.runner });
   }
-  // the umount below is unconditional: a disk that was already
-  // mounted before the run is unmounted too
+
   const nowMs = ctx.deps.nowMs ?? Date.now();
   const d = localYmd(nowMs);
   const w = mkdtempSync(join(tmpdir(), 'backup-'));
+
+  // the umount below is unconditional: a disk that was already
+  // mounted before the run is unmounted too
   let umounted = false;
   const umount = async () => {
     if (umounted) {
@@ -225,6 +229,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
       rmSync(w, { force: true, recursive: true });
     }
   };
+
   const unhook = trapSignals(cleanup);
   try {
     // state/* + files.tgz in the workdir
@@ -235,6 +240,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
       [bin.tar, 'czf', join(w, 'files.tgz'), '-C', ctx.backupRoot, ...list],
       { runner: ctx.deps.runner },
     );
+
     // mkdir -p + tar | age -R into <mnt>/infra
     mkdirSync(join(mnt, 'infra'), { recursive: true });
     const out = join(mnt, 'infra', `infra-backup-${d}.tgz.age`);
@@ -251,6 +257,8 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
         timeoutMs: 600_000,
       },
     );
+
+    // mirror admin-audit onto the disk
     mkdirSync(join(mnt, 'admin-audit'), { recursive: true });
     await run(
       [
@@ -262,6 +270,8 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
       ],
       { runner: ctx.deps.runner },
     );
+
+    // prune archives older than 7 days
     await run(
       [
         bin.find,
@@ -274,6 +284,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
       ],
       { runner: ctx.deps.runner },
     );
+
     const df = await run([bin.df, '-h', mnt], { runner: ctx.deps.runner });
     const dfLine =
       df.stdout
@@ -292,6 +303,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
         out,
       };
     }
+
     // SIZE from the newest archive, COUNT the archives, FREE the
     // df --output=avail last line with spaces stripped
     const last = names.at(-1) ?? '';

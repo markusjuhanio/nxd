@@ -1,9 +1,9 @@
-// core/checks/profile.ts — one user's users.cdb records: the per-profile data
-// dnsdist will enforce. getInspect resolves the user,
+// core/checks/profile.ts — one user's users.cdb records: the
+// per-profile data dnsdist will enforce. getInspect resolves the user,
 // takes its profile rows (one when a profile is given) and looks each
 // up in the bundle; a profile missing from users.cdb reports
-// `record: null` — drift is data here, not an error (unlike why, which
-// needs the record to answer).
+// `record: null` — drift is data here, not an error (unlike why,
+// which needs the record to answer).
 import type { UserRecord } from '../cdb/records.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
@@ -31,6 +31,7 @@ export const getInspect = (
   if (spec.profile !== undefined && !validName(spec.profile)) {
     throw new NxdError('invalid', `invalid name: ${spec.profile}`);
   }
+
   const rows = storeProfiles(ctx, usr).filter(
     (r) => spec.profile === undefined || r.profile === spec.profile,
   );
@@ -40,6 +41,7 @@ export const getInspect = (
       `profile not found: ${usr}/${spec.profile}`,
     );
   }
+
   const users = currentCdb(ctx, 'users.cdb');
   return {
     profiles: rows.map((row) => {

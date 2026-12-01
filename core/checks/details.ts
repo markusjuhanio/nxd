@@ -105,8 +105,8 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   const tagger = await makeIpTagger(ctx);
   const { kernel, since } = await checkWindow(ctx, nowMs);
 
-  // the log window — every access-log line is web traffic
-  // (DoH does not log here).
+  // the log window — every access-log line is web traffic (DoH does
+  // not log here)
   const other = caddyEntries(ctx, since.sinceSec);
 
   const tagRows = async (rows: CountRow[]): Promise<IpRow[]> => {
@@ -120,8 +120,8 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
     return out;
   };
 
-  // the kernel window once: DoT accepts, DoT
-  // outbound blocks, dropped lines (a spawn failure tolerates to zeros)
+  // the kernel window once: DoT accepts, DoT outbound blocks, dropped
+  // lines (a spawn failure tolerates to zeros)
   const dotl = dotAcceptedLines(kernel);
   const dotips = await tagRows(countList(dotSrcIps(dotl)).slice(0, 2));
   const dotOpenN = await dotOpen(ctx);
@@ -130,10 +130,10 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   // today's dnsdist totals
   const today = todayTotals(ctx, nowMs);
 
-  // WireGuard
+  // the WireGuard peers
   const { active: wgact, lastHandshakeSec, peers } = await wgPeers(ctx);
 
-  // other traffic
+  // the other traffic: request count, client IPs, statuses, paths
   const oreq = other.length;
   const oips = countList(
     other.map((e) => e.remoteIp).filter((ip): ip is string => ip !== null),
@@ -151,6 +151,7 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
 
   // security: limits, drops, files
   const rl = readRatelimit(ctx);
+
   const drop = countList(
     droppedLines(kernel).map((l) =>
       l
@@ -169,14 +170,16 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   // the same fetcher status the check's `Lists` row shows
   const lists = listsStatus(ctx, nowSec);
 
-  // machine values
+  // the machine values
   const mi = memInfo();
   const topm = psTop(await psText(ctx), ownPidChain());
+
   const psi = (name: string): string => {
     const v = psiAvg300(`/proc/pressure/${name}`);
     // one decimal of the avg300 value, '' when absent
     return v === null ? '' : fmtF(Number(v), 1);
   };
+
   const smText = await smartctlText(ctx);
   const sm = parseSmartctl(smText);
   // the smartctl fields stay raw strings: missing values default at

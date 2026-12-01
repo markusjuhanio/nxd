@@ -1,9 +1,9 @@
-// core/system/jobs.ts — the shared job-status record:
-// each cron-job command wraps its body in runJob, which records the run
-// in /var/lib/admin-audit/jobs/<name> (the backup.status KEY= shape:
-// OK=<epoch> / ERR=<epoch> / MSG=<first failure line>). A success write
-// keeps the previous ERR/MSG so the last error stays visible after
-// recovery; check's Jobs row reads the files through jobsStatus.
+// core/system/jobs.ts — the shared job-status record. Each cron-job
+// command wraps its body in runJob, which records the run in
+// /var/lib/admin-audit/jobs/<name> (the backup.status KEY= shape:
+// OK=<epoch> / ERR=<epoch> / MSG=<first failure line>). A success
+// write keeps the previous ERR/MSG so the last error stays visible
+// after recovery; check's Jobs row reads the files through jobsStatus.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -13,9 +13,9 @@ import { sedValues } from '../runtime/config.ts';
 import { errText } from '../runtime/errors.ts';
 import { atomicWrite, isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
-// The jobs check watches + how long a run may go missing before it is
-// 'stale' — the names and intervals copy the schedules in
-// server/cron/nxd (Repo checklist: a cron change lands in both).
+// The jobs the check watches, and how long a run may go missing
+// before it is 'stale'. The names and intervals copy the schedules in
+// server/cron/nxd — a cron change lands in both.
 const EXPECTED: { name: string; staleSec: number }[] = [
   { name: 'public-stats', staleSec: 600 },
   { name: 'scan-worker', staleSec: 600 },
@@ -108,6 +108,7 @@ export const jobsStatus = (
       out.push({ msg: '', name: job.name, state: 'ok' });
     }
   }
+
   out.push({
     msg: '',
     name: 'bundle',

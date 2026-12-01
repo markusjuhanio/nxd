@@ -1,8 +1,8 @@
-// core/checks/domain.ts — explains a profile's answer for a domain: the profile's
-// users.cdb record and the blocklist.cdb decision (the same files
-// dnsdist reads), SafeSearch, and the live answer
-// through Caddy and dnsdist (DoT). getWhy returns the typed answer;
-// the command prints the rows. dnsdist enforces the bundle, so a
+// core/checks/domain.ts — explains a profile's answer for a domain:
+// the profile's users.cdb record and the blocklist.cdb decision (the
+// same files dnsdist reads), SafeSearch, and the live answer through
+// Caddy and dnsdist (DoT). getWhy returns the typed answer; the
+// command prints the rows. dnsdist enforces the bundle, so a
 // disagreement between `answer` (live) and `reason` (the bundle's
 // decision) is a bug, not drift.
 import type { ServerContext } from '../runtime/context.ts';
@@ -17,13 +17,14 @@ import { listSafesearchRows } from '../store/catalog.ts';
 import { readStore } from '../store/db.ts';
 import { resolveStoreUser, storeProfileRow } from '../users/users.ts';
 
-// first 2 joined ", ", " (+N-2)" past that, "-" when
-// empty. Blank/whitespace-only items are skipped.
+// the first 2 items joined with ", ", " (+N-2)" past that, "-" when
+// empty. Blank and whitespace-only items are skipped.
 const pick = (items: string[]): string => {
   const kept = items.filter((i) => i.trim() !== '');
   if (kept.length === 0) {
     return '-';
   }
+
   const s = kept.slice(0, 2).join(', ');
   return kept.length > 2 ? `${s} (+${kept.length - 2})` : s;
 };
@@ -47,19 +48,21 @@ export const getWhy = async (
   ctx: ServerContext,
   spec: { domain: string; profile: string; user: string },
 ): Promise<WhyData> => {
-  // resolveUser only; unknown names fall through to the row
-  // lookup's 'profile not found' (no existence check). The store's
-  // users table feeds the resolution.
+  // resolveUser only; unknown names fall through to the row lookup's
+  // 'profile not found' (no existence check). The store's users table
+  // feeds the resolution.
   const usr = resolveStoreUser(ctx, spec.user);
   const prof = spec.profile;
   if (!validName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
   }
-  // lowercase, strip one trailing dot, then the domain re
+
+  // lowercase, one trailing dot stripped, then the domain regex
   const dom = spec.domain.toLowerCase().replace(/\.$/, '');
   if (!validDomain(dom)) {
     throw new NxdError('invalid', `invalid domain: ${dom}`);
   }
+
   // the store's profiles row for this user+profile pair
   const row = storeProfileRow(ctx, usr, prof);
   if (row === null) {
@@ -82,10 +85,10 @@ export const getWhy = async (
   const ownAllow = pick(decision.ownAllow.map(shown));
   const ownDeny = pick(decision.ownDeny.map(shown));
 
-  // the live DoT answer with the profile's sni (counts as one
-  // query in the profile's stats) — in-process so the sni
-  // never sits in a child's argv; one 3 s window. The last A record is
-  // the pick (a CNAME tail reads as the resolved IP or '').
+  // the live DoT answer with the profile's sni (counts as one query in
+  // the profile's stats) — in-process, so the sni never sits in a
+  // child's argv; one 3 s window. The last A record is the pick (a CNAME
+  // tail reads as the resolved IP or '').
   const sni = row.sni;
   let live: string;
   try {
@@ -99,10 +102,9 @@ export const getWhy = async (
     live = '';
   }
 
-  // SafeSearch answers come from dnsdist for the kids
-  // profile; LIVE must equal one stored SafeSearch address (the
-  // safesearch table — real addresses only, not every
-  // address-shaped word)
+  // SafeSearch answers come from dnsdist for the kids profile; LIVE
+  // must equal one stored SafeSearch address (the safesearch table —
+  // real addresses only, not every address-shaped word)
   let safeSearch = false;
   if (prof === 'kids' && live !== '') {
     const addrs = new Set(
@@ -113,9 +115,9 @@ export const getWhy = async (
     safeSearch = addrs.has(live);
   }
 
-  // the decision inputs go back raw; the command builds
-  // the answer/reason sentences (the API wants reason as a value, not
-  // an English sentence)
+  // the decision inputs go back raw; the command builds the
+  // answer/reason sentences (the API wants reason as a value, not an
+  // English sentence)
   return {
     categories,
     dom,

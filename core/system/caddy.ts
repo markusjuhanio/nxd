@@ -1,7 +1,7 @@
-// core/system/caddy.ts — rebuild Caddy with the ovh + layer4 plugins via xcaddy
-// and swap the binary safely: --build-only stops after the module
-// check; the swap backs up to caddy.prev and restores it when the new
-// binary fails to stay active.
+// core/system/caddy.ts — rebuild Caddy with the ovh and layer4
+// plugins via xcaddy, and swap the binary safely. --build-only stops
+// after the module check; the swap backs up to caddy.prev and
+// restores it when the new binary fails to stay active.
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -51,11 +51,12 @@ export const updateCaddy = async (
   const work = mkdtempSync(join(tmpdir(), 'nxd-caddy-'));
   try {
     const built = join(work, 'caddy');
-    // old version
+
     emit(`old version: ${await versionProbe(ctx, bin.caddy)}`, 'out');
-    // GOMAXPROCS=2 xcaddy build; the PATH
-    // augmentation is scoped to this child (xcaddy's `go` lookup is the
-    // only PATH consumer — every other argv[0] is absolute)
+
+    // GOMAXPROCS=2 xcaddy build; the PATH addition is scoped to this
+    // child — xcaddy's `go` lookup is the only PATH consumer, every
+    // other argv[0] is absolute
     await run(
       [
         bin.xcaddy,
@@ -76,6 +77,7 @@ export const updateCaddy = async (
         stdout: 'inherit',
       },
     );
+
     // a failing list-modules is fatal (no allowFail); the module
     // check is a substring match
     const mods = (
@@ -87,19 +89,21 @@ export const updateCaddy = async (
     if (!mods.includes('layer4')) {
       throw new NxdError('failed', 'layer4 module missing');
     }
-    // new version
+
     emit(`new version: ${await versionProbe(ctx, built)}`, 'out');
     if (buildOnly) {
       emit('build ok, not installed', 'out');
       return 'built';
     }
+
     // validate with the shared service env (caddyEnv)
     await run([built, 'validate', '--config', ctx.caddyfile], {
       env: caddyEnv(ctx),
       runner: ctx.deps.runner,
       stdout: 'inherit',
     });
-    // chown logs, back up, stop, install, start
+
+    // chown logs, back up the binary, stop, install, start
     await run([bin.chown, '-R', 'caddy:caddy', ctx.caddyLogDir], {
       runner: ctx.deps.runner,
     });
@@ -111,10 +115,11 @@ export const updateCaddy = async (
       runner: ctx.deps.runner,
     });
     await run([bin.systemctl, 'start', 'caddy'], { runner: ctx.deps.runner });
-    // sleep 3
+
+    // the new binary gets 3 s to come up
     await setTimeout(3000);
-    // is-active --quiet; a spawn failure counts as inactive → the
-    // restore path below
+
+    // a spawn failure counts as inactive → the restore path below
     let active = false;
     try {
       const r = await run([bin.systemctl, 'is-active', '--quiet', 'caddy'], {
@@ -132,6 +137,7 @@ export const updateCaddy = async (
       );
       return 'installed';
     }
+
     // restore caddy.prev; a failing restore command throws ExecError
     // → its own exit code via runMain
     emit('Caddy failed to start, restoring previous binary', 'err');
@@ -145,11 +151,10 @@ export const updateCaddy = async (
   }
 };
 
-// caddy log window
-
-// Rotated files gunzip'd in glob order first, then the live log; only
-// lines with "ts":N >= sinceSec survive. The lines stay raw — consumers
-// apply their own greps/field extraction.
+// The caddy log window: rotated files gunzip'd in glob order first,
+// then the live log; only lines with "ts":N >= sinceSec survive. The
+// lines stay raw — consumers apply their own greps and field
+// extraction.
 export const caddyLogSince = (
   ctx: ServerContext,
   sinceSec: number,
@@ -163,12 +168,14 @@ export const caddyLogSince = (
       }
     }
   };
+
   let names: string[];
   try {
     names = readdirSync(ctx.caddyLogDir);
   } catch {
     names = [];
   }
+
   for (const name of names
     .filter((n) => /^access-.*\.log\.gz$/.test(n))
     .sort(cmpStr)) {
@@ -185,6 +192,7 @@ export const caddyLogSince = (
     }
     pushText(buf.toString('utf8'));
   }
+
   const cur = readIfExists(join(ctx.caddyLogDir, 'access.log'));
   if (cur !== null) {
     pushText(cur);
@@ -203,6 +211,7 @@ export interface CaddyEntry {
   ts: number | null;
   uri: string | null;
 }
+
 export const caddyEntry = (line: string): CaddyEntry => {
   let o: unknown;
   try {

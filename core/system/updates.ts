@@ -1,5 +1,6 @@
 // core/system/updates.ts — daily Caddy version check: compares the
-// installed version with the latest release and writes /var/lib/nxd-updates/status for check:
+// installed version with the latest release and writes
+// /var/lib/nxd-updates/status for check:
 // TS=<epoch>  UPD=<what has a newer version>  ERR=<what could not be checked>
 import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';

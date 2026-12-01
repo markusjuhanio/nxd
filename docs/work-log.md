@@ -1,3 +1,49 @@
+## [2026-12-01 13:48] [nxd] [main] readability R8e comments + blank lines in core/checks + core/system (plan approved, not started)
+
+**Objective & Rationale**: roadmap item 9 R8 series, chunk 5 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `core/checks` and `core/system`; zero behavior change.
+
+**Implementation Plan Summary**:
+- Plan: [readability-r8e.md](file:///Users/markus/nxd/.agents/plans/readability-r8e.md) — 23 code files + roadmap R8 status
+- Two worker chunks, one per directory; only whitespace and comment text may change
+- Non-behavioral proof: `git diff --ignore-blank-lines` comment-only + byte-identical transpiled emit (hash of whitespace-stripped `transpileModule` output) + the test suite
+
+**Walkthrough Summary**:
+- plan written, `check-plan.sh` prints `plan ok`, self PLAN-REVIEW (Complexity 3/10, independent review skipped)
+- owner approved the plan this session
+- two worker subagents edited one directory each; parent verified `git diff --ignore-blank-lines` shows comment/blank changes only (zero non-comment changed lines) and the transpiled emit is byte-identical for all 23 files
+- checks worker added ~75 blank lines and rewrote ~45 comment blocks (re-wrapped mid-phrase line breaks, plain words); system worker added ~35 blank lines and rewrote ~20 comment blocks (dropped bash-origin narration, e.g. backups header, dyndns, events)
+- `npm run check` green — typecheck + lint + prettier + 821/821 tests
+- change review round 1 no findings (full-review; reviewer also ran an independent AST comparison of all 23 files — 0 mismatches)
+
+**Evidence**:
+- Verified: `check-plan.sh` prints `plan ok` on the plan file — command output this session
+- Verified: emit check printed all 23 hashes identical (`EMIT IDENTICAL`) — command output this session
+- Verified: `git diff --ignore-blank-lines` non-comment changed-line count is 0 — command output this session
+- Verified: `npm run check` green, 821/821 tests — command output this session
+- Verified: change review round 1 no findings — report `.agents/reports/verification-findings.md` read this session
+- Verified: plan approved — owner "y" this session
+
+**Execution Rules**: whitespace/comment edits only — any non-comment line in `git diff --ignore-blank-lines` is a mistake
+
+**Current Status / TODOs**:
+- [x] plan written, checked, approved by owner
+- [x] implement R8e per plan (two worker chunks)
+- [x] local checks + change review
+- [ ] commit + push
+- [ ] owner server steps after push: deploy → deploy status → file-check accept → check
+
+**Blockers**: None
+
+**Files Modified**: core/checks/{check,details,domain,files,iptag,lists,machine,ports,probes,profile,since,status}.ts, core/system/{backups,caddy,command-list,dyndns,events,jobs,restore,safesearch,status-page,status-stats,updates}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: .agents/plans/readability-r8e.md
+**Git Context**: `d200f94` record r8d deploy verification (head); R8e diff uncommitted on top
+**Cycle**: Started 2026-12-01 13:48; Finished -; Plan rounds -; Change rounds 1; Owner steps 0/4
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-01 13:44] [nxd] [main] readability R8d comments + blank lines in core/lists + core/dnsdist (done)
 
 **Objective & Rationale**: roadmap item 9 R8 series, chunk 4 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `core/lists` and `core/dnsdist`; zero behavior change.

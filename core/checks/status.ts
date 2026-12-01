@@ -1,7 +1,7 @@
 // core/checks/status.ts — the /var/lib/admin-audit/*.status readers
-// shared by check-all and check-details: readable-file
-// guard + KEY=value extraction per key. The age math and LATE flags stay
-// in the entries.
+// shared by check-all and check-details: a readable-file guard plus
+// KEY=value extraction per key. The age math and LATE flags stay in
+// the entries.
 import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
@@ -17,8 +17,8 @@ const readStatus = (ctx: ServerContext, name: string): string | null => {
   return readIfExists(path);
 };
 
-// backup.status has TS, COUNT
-// and FREE (disk space left, shown by details only).
+// backup.status has TS, COUNT and FREE (disk space left, shown by
+// details only)
 export const backupStatus = (
   ctx: ServerContext,
 ): {

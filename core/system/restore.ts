@@ -1,11 +1,11 @@
 // core/system/restore.ts — decrypt a backup into a temp dir and check
-// that a restore has everything it needs. The
-// command owns the usage/arg parsing and renders the outcome.
-// mac-side only: .gpg decrypts via gpg's own passphrase prompt, .age
+// that a restore has everything it needs. The command owns the usage
+// and arg parsing and renders the outcome. Mac-side only: a .gpg
+// backup decrypts via gpg's own passphrase prompt, a .age backup
 // needs --key. The check items never carry file contents or secrets,
-// and the temp copy is deleted. gpg/age/tar are bare names
-// resolved via PATH (Homebrew prefixes) — the deliberate exception to
-// the bin.ts absolute-path convention; the deployed copy on mini is
+// and the temp copy is deleted. gpg/age/tar are bare names resolved
+// via PATH (Homebrew prefixes) — the deliberate exception to the
+// bin.ts absolute-path convention; the deployed copy on mini is
 // inert.
 import {
   existsSync,
@@ -169,6 +169,7 @@ export const checkRestoreTree = async (
   const infoPath = (label: string, p: string, note: string) => {
     infoAt(rootfs, label, p, note);
   };
+
   const silent = {
     allowFail: true,
     runner,
@@ -257,6 +258,7 @@ export const checkRestoreTree = async (
     } catch {
       readable = false;
     }
+
     if (readable && STORE_TABLES.every((t) => tables.has(t))) {
       ok('state/data.sqlite');
     } else {
@@ -505,6 +507,7 @@ export const testRestore = async (
         lines: ['FAIL extract: outer archive is not a readable tar'],
       };
     }
+
     const t = await checkRestoreTree(root, rootfs, ctx.deps.runner);
     return { fail: t.fail, items: t.items, kind: 'report', pass: t.pass };
   } finally {

@@ -161,14 +161,15 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('services');
   }
 
-  // cert days + the DoT cert alongside. A
-  // missing/unparsable enddate reads as epoch 0 — certDays' null falls
-  // back to that (huge negative) so mainDays stays a number.
+  // the days left on the main cert, and on the DoT cert alongside it.
+  // A missing or unparsable enddate reads as epoch 0 — certDays' null
+  // falls back to that (a huge negative), so mainDays stays a number.
   const end = certEnddate(crt);
   const mainDays = certDays(crt, nowSec) ?? Math.trunc(-nowSec / 86400);
   if (mainDays < 30) {
     warn.push('cert');
   }
+
   const dcrt = join(ctx.dnsdistTlsDir, 'wildcard.crt');
   const dend = certEnddate(dcrt);
   let dotDays: number | null = null;
@@ -184,28 +185,32 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     dotSame = true;
   }
 
-  // wg peers + active-in-300s count (the shared
+  // the WireGuard peers and the active-in-300s count (the shared
   // collector also yields lastHandshakeSec; CheckData.vpn keeps only
   // {active, peers})
   const { active, peers } = await wgPeers(ctx);
 
-  // the kernel window once: dropped conns, DoT
-  // accepts, the services' outbound blocks. A dead journalctl tolerates
-  // to zeros.
+  // the kernel window once: dropped connections, DoT accepts, the
+  // services' outbound blocks. A dead journalctl tolerates to zeros.
   const { kernel, since } = await checkWindow(ctx, nowMs);
+
   const dropped = droppedLines(kernel).length;
   if (dropped > 50) {
     warn.push('dropped');
   }
+
   const dotLines = dotAcceptedLines(kernel);
+
   const dout = kernel.filter((l) => l.includes('DNSDIST-OUT')).length;
   if (dout > 0) {
     warn.push('dnsdist-out');
   }
+
   const cout = kernel.filter((l) => l.includes('CADDY-OUT')).length;
   if (cout > 0) {
     warn.push('caddy-out');
   }
+
   const ovhAge = nowSec - mtimeSec(ctx.ovhDynLog);
   if (
     !/^(good|nochg)/m.test(readIfExists(ctx.ovhDynLog) ?? '') ||
@@ -213,25 +218,27 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   ) {
     warn.push('ovh-dyn');
   }
+
   const dotConns = dotLines.length;
   const dotIps = new Set(dotSrcIps(dotLines)).size;
 
-  // memory: MemAvailable + meminfo used/total. A
-  // missing MemAvailable reads as null — `null < 200` would be true, so
-  // the guard is explicit.
+  // memory: MemAvailable plus the meminfo used/total. A missing
+  // MemAvailable reads as null — `null < 200` would be true, so the
+  // guard is explicit.
   const mi = memInfo();
   if (mi.memAvailMb !== null && mi.memAvailMb < 200) {
     warn.push('memory');
   }
 
-  // root filesystem avail (warn) and used/size
-  // (the Disk row)
+  // the root filesystem's free space (the warn) and used/size (the
+  // Disk row)
   const availGb = dfTailNumber(
     await dfText(ctx, ['-BG', '--output=avail', '/']),
   );
   if (availGb < 3) {
     warn.push('disk');
   }
+
   const dfs = dfUsedSize(await dfText(ctx, ['-BG', '--output=used,size', '/']));
 
   // CPU temperature
@@ -240,16 +247,18 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('temp');
   }
 
-  // SSD health. Attrs stay raw strings: numeric compares treat a
-  // non-integer as no-match instead of coercing, and empty does not
-  // default to 0 — so compares use intAttr.
+  // SSD health. The attributes stay raw strings: a numeric compare
+  // treats a non-integer as no-match instead of coercing it, and empty
+  // does not default to 0 — so the compares use intAttr.
   const sm = parseSmartctl(await smartctlText(ctx));
   const ssdl = sm.attrs.get('Remaining_Lifetime_Perc');
   const ssdt = sm.attrs.get('Temperature_Celsius');
+
   const intAttr = (s: string | undefined): number | null =>
     s !== undefined && /^[+-]?\d+$/.test(s) ? Number(s) : null;
   const ssdlN = intAttr(ssdl);
   const ssdtN = intAttr(ssdt);
+
   const ssdbad = [
     'Reallocated_Event_Count',
     'Program_Fail_Cnt_Total',
@@ -258,6 +267,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     (s, k) => s + (sm.attrs.has(k) ? awkNum(sm.attrs.get(k) ?? '') : 0),
     0,
   );
+
   const ssdOk =
     sm.passed === 1 &&
     ssdbad <= 0 &&
@@ -286,15 +296,15 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('swap');
   }
 
-  // cpuidle share + throttle count (read but not shown)
+  // the cpuidle share (read but not shown)
   const idle = cpuIdlePct(uptimeSeconds());
-  // top process of the second snapshot
+
+  // the top process of the second snapshot
   const top = topProcess(await topText(ctx), selfPids) ?? 'n/a';
 
-  // the DoH self-check through the client path
-  // (Caddy's :443 wildcard route → dnsdist); the first profile's sni
-  // is the credential, falling back to test.<domain> like the DoT
-  // probe below
+  // the DoH self-check through the client path (Caddy's :443 wildcard
+  // route → dnsdist); the first profile's sni is the credential,
+  // falling back to test.<domain> like the DoT probe below
   const dohCode = await dohProbe({
     sni: profRows[0]?.sni || `test.${domain}`,
   });
@@ -302,15 +312,15 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('doh-test');
   }
 
-  // the DoT wire probe with the first sni name
-  // (empty falls back to test.<domain> here too)
+  // the DoT wire probe with the first sni name (empty falls back to
+  // test.<domain> here too)
   const sni = profRows[0]?.sni || `test.${domain}`;
   const dotOk = await dotProbe({ sni });
   if (!dotOk) {
     warn.push('dot-test');
   }
 
-  // DNS resolves, ads blocked, DNSSEC validates
+  // DNS resolves, ads are blocked, DNSSEC validates
   const dns = await dnsProbes(ctx);
   if (dns.dnsok === '') {
     warn.push('dns-test');
@@ -322,19 +332,19 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('dnssec');
   }
 
-  // the update snapshot: refresh it
-  // when the caddy binary is newer than its TS= (or the file is
-  // missing), then read the fresh one.
+  // the update snapshot: refreshed when the caddy binary is newer than
+  // its TS= (or the file is missing), then read back fresh
   let st = updatesStatus(ctx);
   const newestInput = mtimeSec(bin.caddy);
   if (st === null || st.ts === null || newestInput > st.ts) {
     try {
       await checkUpdates(ctx);
     } catch {
-      // refresh failure keeps the old file — display what is there
+      // a failed refresh keeps the old file — display what is there
     }
     st = updatesStatus(ctx);
   }
+
   if (st === null) {
     warn.push('update-check');
   } else if (st.ts !== null && nowSec - st.ts > 172800) {
@@ -346,33 +356,34 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('update-check');
   }
 
-  // oldest signed profile (empty glob → empty age)
+  // the oldest signed profile (an empty glob gives an empty age)
   const profAge = profileAgeDays(ctx, nowSec);
   if (profAge !== null && profAge > 9) {
     warn.push('profile-old');
   }
 
-  // DoT sockets held open
+  // the DoT sockets held open
   const dotOpenN = await dotOpen(ctx);
 
-  // the caddy log window — every line is web traffic
-  // (DoH does not log here).
+  // the caddy log window — every line is web traffic (DoH does not
+  // log here)
   const entries = caddyEntries(ctx, since.sinceSec);
   const otherIps = new Set(
     entries.map((e) => e.remoteIp).filter((ip): ip is string => ip !== null),
   ).size;
 
-  // unexpected listening ports; a failed `ss`
-  // probe (null) warns too — it must not show as "Listening · OK"
+  // unexpected listening ports; a failed `ss` probe (null) warns too —
+  // it must not show as "Listening · OK"
   const unexpected = await listeningPorts(ctx);
   if (unexpected === null || unexpected !== '') {
     warn.push('listening');
   }
 
-  // request count cap + file drift
+  // the request count cap and the file drift
   if (entries.length > 500) {
     warn.push('caddy-requests');
   }
+
   const files = await checkFiles(ctx, { accept: false });
   // a crash mid-run warns too — the text it truncated may still read OK
   if (files.kind !== 'ok' || files.crash !== null) {
@@ -386,8 +397,9 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   } else if (Math.trunc((nowSec - bk.ts) / 3600) > 36) {
     warn.push('backup');
   }
-  // the Admin log row probes the rsyslog daemon — same is-active probe
-  // as the CHECK_SERVICES probes above
+
+  // the Admin log row probes the rsyslog daemon — the same is-active
+  // probe as the CHECK_SERVICES probes above
   const rsyslog = (
     await run([bin.systemctl, 'is-active', 'rsyslog'], {
       allowFail: true,
@@ -398,9 +410,9 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('admin-log');
   }
 
-  // the lists fetcher status: a failed
-  // download, a stale list or an empty table trips the 'lists' warn
-  // (a missing store reads null — the row renders 'unknown')
+  // the lists fetcher status: a failed download, a stale list or an
+  // empty table trips the 'lists' warn (a missing store reads null —
+  // the row renders 'unknown')
   const lists = listsStatus(ctx, nowSec);
   if (lists === null || lists.bad > 0 || lists.total === 0) {
     warn.push('lists');
@@ -427,14 +439,15 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('jobs');
   }
 
-  // the Resolver row's data: dnsdist's maintenance()
-  // dumps getServers() as name=up|down lines. A missing/empty file or
-  // any unrecognized line reads as null (the row shows 'unknown', no
-  // warn); unbound down means traffic sits on the fallback path and
-  // dns4eu down means failover would fail — warn for both.
+  // the Resolver row's data: dnsdist's maintenance() dumps
+  // getServers() as name=up|down lines. A missing or empty file, or
+  // any unrecognized line, reads as null (the row shows 'unknown', no
+  // warn). unbound down means traffic sits on the fallback path, and
+  // dns4eu down means failover would fail — both warn.
   const upstreamLines = readIfExists(ctx.dnsdistUpstream);
   const upStates = new Map<string, string>();
   let upUsable = upstreamLines !== null;
+
   if (upstreamLines !== null) {
     for (const line of upstreamLines.split('\n')) {
       const t = line.trim();
@@ -450,6 +463,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     }
     upUsable = upUsable && upStates.size > 0;
   }
+
   const unboundState = upStates.get('unbound');
   const dns4euState = upStates.get('dns4eu');
   const upstream: CheckData['upstream'] =
@@ -477,13 +491,14 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   }
 
   // the DoH USAGE row's data: dnsdist's maintenance() dumps per-minute
-  // query buckets + the last hit (`last=` then one
+  // query buckets and the last hit (`last=`, then one
   // <minute-epoch>=<count> line each). A bucket counts when its minute
   // overlaps the window start; a missing file reads as 0/never.
   const { buckets: dohBuckets, lastTs: dohLastTs } = dohDump(
     readIfExists(ctx.dnsdistDoh) ?? '',
   );
   const dohFloor = Math.floor(since.sinceSec / 60) * 60;
+
   let dohReqs = 0;
   for (const [m, n] of dohBuckets) {
     if (m >= dohFloor) {
@@ -494,14 +509,14 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   // today's dnsdist totals
   const today = todayTotals(ctx, nowMs);
 
-  // reboot-required marker
+  // the reboot-required marker
   const reboot = existsSync(ctx.rebootRequired);
   if (reboot) {
     warn.push('reboot');
   }
 
-  // users/profiles from the store's profile
-  // rows, accounts from the store (a missing store counts 0)
+  // users and profiles from the store's profile rows, accounts from
+  // the store (a missing store counts 0)
   const users = new Set(profRows.map((p) => p.user)).size;
   const profiles = profRows.length;
   const accounts = accountRows(ctx).length;
@@ -522,6 +537,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
       scanDiscovery = null;
     }
   }
+
   if (scanReview !== null && scanReview.candidates > 0) {
     warn.push('scan-review');
   }

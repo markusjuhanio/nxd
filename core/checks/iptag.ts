@@ -50,11 +50,12 @@ export interface IpTagger {
   tag(ip: string): Promise<string>;
 }
 
-// The DOMAIN→homeip dig runs once (reads config.env); each
-// tag() is cached per IP.
+// The DOMAIN→homeip dig runs once (reads config.env); each tag() is
+// cached per IP.
 export const makeIpTagger = async (ctx: ServerContext): Promise<IpTagger> => {
   const env = parseEnvFile(readIfExists(ctx.configEnv) ?? '');
   const domain = env.DOMAIN ?? '';
+
   let homeIp = '';
   if (domain !== '') {
     try {
@@ -77,6 +78,7 @@ export const makeIpTagger = async (ctx: ServerContext): Promise<IpTagger> => {
       homeIp = '';
     }
   }
+
   const cache = new Map<string, string>();
   const tag = async (ip: string): Promise<string> => {
     if (homeIp !== '' && ip === homeIp) {
@@ -86,6 +88,7 @@ export const makeIpTagger = async (ctx: ServerContext): Promise<IpTagger> => {
     if (hit !== undefined) {
       return hit;
     }
+
     let host: string;
     try {
       const r = await run(
@@ -104,6 +107,7 @@ export const makeIpTagger = async (ctx: ServerContext): Promise<IpTagger> => {
     } catch {
       host = '';
     }
+
     const out = tagFromHost(host);
     cache.set(ip, out);
     return out;

@@ -15,10 +15,10 @@ import { readIfExists } from '../runtime/fsx.ts';
 // ---------- self pids ----------
 
 // Own pid plus the ancestor chain walked via /proc/*/status PPid: the
-// monitor's own processes must stay out of the process lists, and under
-// Node their comm is `node`, so a name match cannot catch them — the
-// pid exclusion does. Off-Linux (no /proc) the chain degrades to the
-// process itself.
+// monitor's own processes must stay out of the process lists, and
+// under Node their comm is `node`, so a name match cannot catch them —
+// the pid exclusion does. Off-Linux (no /proc) the chain degrades to
+// the process itself.
 export const ownPidChain = (): Set<number> => {
   const pids = new Set<number>();
   const pid = process.pid;
@@ -26,6 +26,7 @@ export const ownPidChain = (): Set<number> => {
   if (process.ppid > 0) {
     pids.add(process.ppid);
   }
+
   let cur = pid;
   for (let depth = 0; depth < 16; depth++) {
     const text = readIfExists(`/proc/${cur}/status`);
@@ -44,9 +45,9 @@ export const ownPidChain = (): Set<number> => {
 // meminfo covers the whole memory picture: used/total in MB from
 // MemTotal/MemFree/Buffers/Cached/SReclaimable (missing fields count
 // as 0), plus available = MemAvailable and swap used =
-// SwapTotal-SwapFree, kB truncated to MB. Missing MemAvailable/
-// SwapTotal → null, so the consumers' warn tests can stay false on
-// absent data instead of comparing a coerced 0.
+// SwapTotal-SwapFree, kB truncated to MB. Missing MemAvailable or
+// SwapTotal reads as null, so the consumers' warn tests can stay false
+// on absent data instead of comparing a coerced 0.
 export const parseMeminfo = (
   text: string,
 ): {
@@ -62,6 +63,7 @@ export const parseMeminfo = (
       v[m[1]] = Number(m[2]); // kB
     }
   }
+
   const t = v['MemTotal'] ?? 0;
   const used =
     t -
@@ -69,6 +71,7 @@ export const parseMeminfo = (
     (v['Buffers'] ?? 0) -
     (v['Cached'] ?? 0) -
     (v['SReclaimable'] ?? 0);
+
   return {
     memAvailMb:
       v['MemAvailable'] === undefined
@@ -89,8 +92,8 @@ export const memInfo = (
   return parseMeminfo(readIfExists(path) ?? '');
 };
 
-// the three /proc/loadavg string fields verbatim
-// (compares use the int part).
+// the three /proc/loadavg string fields verbatim (compares use the
+// int part)
 export const loadAvg = (
   path = '/proc/loadavg',
 ): { l1: string; l15: string; l5: string } => {
@@ -98,9 +101,9 @@ export const loadAvg = (
   return { l1: f[0] ?? '', l15: f[2] ?? '', l5: f[1] ?? '' };
 };
 
-// the avg300= value of the
-// 'some' line ("0.00"), or null when the file is unreadable/missing the
-// field (the consumers fall back to '0' or empty).
+// the avg300= value of the 'some' line ("0.00"), or null when the
+// file is unreadable or missing the field (the consumers fall back to
+// '0' or empty)
 export const psiAvg300 = (path: string): string | null => {
   const text = readIfExists(path);
   if (text === null) {
@@ -135,8 +138,8 @@ export const uptimeSeconds = (path = '/proc/uptime'): number => {
   return Math.trunc(awkNum((readIfExists(path) ?? '').split(/\s+/)[0] ?? ''));
 };
 
-// deepest idle state's share of uptime: the numerically
-// last stateN, its `time` (µs) / (uptime * 1e6) * 100, whole percent.
+// the deepest idle state's share of uptime: the numerically last
+// stateN, its `time` (µs) / (uptime * 1e6) * 100, whole percent
 export const cpuIdlePct = (
   uptimeSec: number,
   dir = '/sys/devices/system/cpu/cpu0/cpuidle',
@@ -147,19 +150,23 @@ export const cpuIdlePct = (
   } catch {
     return 'n/a';
   }
-  // stateN directories sort numerically on N — the digit
-  // suffix is all that varies
+
+  // the stateN directories sort numerically on N — the digit suffix
+  // is all that varies
   const states = names
     .filter((n) => /^state\d+$/.test(n))
     .sort((a, b) => Number(a.slice(5)) - Number(b.slice(5)));
+
   const last = states.at(-1);
   if (last === undefined) {
     return 'n/a';
   }
+
   const t = awkNum(readIfExists(join(dir, last, 'time')) ?? '');
   if (uptimeSec <= 0) {
     return '0%';
   }
+
   return `${fmtF((t / (uptimeSec * 1000000)) * 100, 0)}%`;
 };
 
@@ -231,18 +238,17 @@ export const sensorsText = async (ctx: ServerContext): Promise<string> => {
   }
 };
 
-// the single number of a --output= column
-// (avail, pcent) — the digits of the last line. No digits → NaN:
-// numeric compares against NaN are false, so a missing value never
-// trips a threshold.
+// the single number of a --output= column (avail, pcent) — the digits
+// of the last line. No digits → NaN: numeric compares against NaN are
+// false, so a missing value never trips a threshold.
 export const dfTailNumber = (text: string): number => {
   const last = text.replace(/\n+$/, '').split('\n').at(-1) ?? '';
   const digits = last.replace(/[^0-9]/g, '');
   return digits === '' ? NaN : Number(digits);
 };
 
-// the two numbers of the second line (used, size),
-// truncated to integers.
+// the two numbers of the second line (used, size), truncated to
+// integers
 export const dfUsedSize = (text: string): { size: number; used: number } => {
   const line = text.split('\n')[1] ?? '';
   const f = line
@@ -288,15 +294,18 @@ export const topProcess = (
     if (snap !== 2) {
       continue;
     }
+
     const f = line.trim().split(/\s+/);
     const pid = Number(f[0]);
     if (!/^[0-9]+$/.test(f[0] ?? '')) {
       continue;
     }
+
     const cmd = f[11] ?? '';
     if (TOP_EXCLUDE.test(cmd) || selfPids.has(pid)) {
       continue;
     }
+
     return `${cmd} ${f[8] ?? ''}%`;
   }
   return null;
@@ -315,11 +324,11 @@ export const topText = async (ctx: ServerContext): Promise<string> => {
   }
 };
 
-// ps rows: the pid column feeds the self-exclusion,
-// comm misses the exclusion list, rss summed per comm, sorted
-// descending, top 2 rendered "comm MB". args is read too: the .ts
-// entries all run with comm 'node', so the script basename is
-// recovered for the comm column.
+// ps rows: the pid column feeds the self-exclusion, comm misses the
+// exclusion list, rss summed per comm, sorted descending, top 2
+// rendered "comm MB". args is read too: the .ts entries all run with
+// comm 'node', so the script basename is recovered for the comm
+// column.
 const PS_EXCLUDE = /^(check-|ps$|awk$|sort$|sudo$|bash$)/;
 
 const psComm = (comm: string, args: string): string => {
@@ -348,12 +357,14 @@ export const psTop = (
     }
     sums.set(comm, (sums.get(comm) ?? 0) + awkNum(rssS));
   }
+
   const rows = [...sums.entries()].map(([comm, sum]) => ({
     comm,
     line: `${sum} ${comm}`,
     num: sum,
   }));
   sortNumDesc(rows);
+
   return rows.slice(0, 2).map((r) => `${r.comm} ${Math.trunc(r.num / 1024)}M`);
 };
 
@@ -370,8 +381,8 @@ export const psText = async (ctx: ServerContext): Promise<string> => {
   }
 };
 
-// du -xsm output ("size\tpath") sorted descending, top 2
-// rendered by the entry ("path NNNM" / "path N.NG").
+// du -xsm output ("size\tpath") sorted descending, top 2 rendered by
+// the entry ("path NNNM" / "path N.NG")
 export const parseDu = (text: string): { path: string; size: number }[] => {
   const rows: { line: string; num: number; path: string }[] = [];
   for (const line of text.split('\n')) {
@@ -385,6 +396,7 @@ export const parseDu = (text: string): { path: string; size: number }[] => {
       path: f.slice(1).join(' '),
     });
   }
+
   sortNumDesc(rows);
   return rows.slice(0, 2).map((r) => ({ path: r.path, size: r.num }));
 };

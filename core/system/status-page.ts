@@ -105,6 +105,7 @@ export const buildPublicPage = async (
   const usr = requireStoreUser(ctx, userArg);
   const outDir = ctx.publicBuiltDir;
   const liveDir = dirname(ctx.publicIndex);
+
   // per profile default/ads/threat/kids: the user+profile row's
   // dl/sni go into the card + tab.
   const cardLines: string[] = [];
@@ -114,6 +115,7 @@ export const buildPublicPage = async (
     if (row === null) {
       continue; // no row → skip the profile
     }
+
     const t = PROFILE_TEXT[p];
     const dl = row.dl;
     const sni = row.sni;
@@ -129,13 +131,16 @@ export const buildPublicPage = async (
     cardLines.push(...cardHtml(p, rec, t, dl, sni).split('\n'));
     tabLines.push(tabHtml(p, t.sEn, t.sFi));
   }
+
   // no cards → the user has none of the four profiles
   if (cardLines.length === 0) {
     throw new NxdError('not-found', `no profiles found for ${usr}`);
   }
+
   mkdirSync(outDir, { recursive: true });
-  // any non-dot .woff2 — a missing dir reads empty and drives the
-  // explicit no-fonts error
+
+  // any non-dot .woff2 counts — a missing dir reads empty and drives
+  // the explicit no-fonts error
   let fontNames: string[] = [];
   try {
     fontNames = readdirSync(ctx.publicFontsDir);
@@ -148,12 +153,15 @@ export const buildPublicPage = async (
       `no fonts in ${ctx.publicFontsDir}, run deploy first`,
     );
   }
+
+  // the fonts copy into both the built page and the live dir
   rmSync(join(outDir, 'fonts'), { force: true, recursive: true });
   cpSync(ctx.publicFontsDir, join(outDir, 'fonts'), { recursive: true });
   mkdirSync(liveDir, { recursive: true });
   chmodSync(liveDir, 0o755);
   rmSync(join(liveDir, 'fonts'), { force: true, recursive: true });
   cpSync(ctx.publicFontsDir, join(liveDir, 'fonts'), { recursive: true });
+
   // chmod 755 both fonts dirs, 644 every immediate child;
   // dotfiles are skipped
   for (const d of [join(outDir, 'fonts'), join(liveDir, 'fonts')]) {
@@ -165,6 +173,7 @@ export const buildPublicPage = async (
       chmodSync(join(d, n), 0o644);
     }
   }
+
   // the template splice: @@TABS@@ → first occurrence replaced by the
   // tabs concatenated with NO separator, @@CARDS@@ → the template line
   // is replaced by the card lines; output ends with \n.
@@ -176,6 +185,7 @@ export const buildPublicPage = async (
   if (tplLines.at(-1) === '') {
     tplLines.pop(); // a trailing newline is not a line
   }
+
   const tabsBlob = tabLines.join('');
   const outLines: string[] = [];
   for (const line of tplLines) {
@@ -188,10 +198,12 @@ export const buildPublicPage = async (
       outLines.push(line);
     }
   }
+
   const indexHtml = outLines.length === 0 ? '' : `${outLines.join('\n')}\n`;
   writeFileSync(join(outDir, 'index.html'), indexHtml);
   chmodSync(outDir, 0o755);
   chmodSync(join(outDir, 'index.html'), 0o644);
+
   // a live index.html gets updated in place (ExecError propagates —
   // no success after a failed copy), otherwise publish stays manual
   const live = isFile(ctx.publicIndex);
@@ -221,6 +233,7 @@ export const setPublicPage = async (
     if (!isFile(built)) {
       throw new NxdError('failed', 'build the page first: build-public-page');
     }
+
     // create the live dir, install the page 644, dir stays 755
     mkdirSync(dir, { recursive: true });
     await run([bin.install, '-m', '644', built, join(dir, 'index.html')], {

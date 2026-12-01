@@ -26,6 +26,8 @@ export const safesearchUpdate = async (
   if (!existsSync(ctx.dataDb)) {
     throw new NxdError('not-found', `data store missing: ${ctx.dataDb}`);
   }
+
+  // resolve every target first — a failed lookup keeps the old rows
   const entries: [string, string[]][] = [];
   for (const target of SAFE_TARGETS) {
     const ips = await resolveSafeSearchIps(ctx, target);
@@ -37,10 +39,12 @@ export const safesearchUpdate = async (
     }
     entries.push([target, ips]);
   }
+
   const rows = entries.map(([target, ips]) => ({
     ips: ips.join(','),
     target,
   }));
+
   // identical addresses → keep the rows (no write, no audit line)
   const stored = new Map(
     (readStore(ctx.dataDb, listSafesearchRows) ?? []).map((r) => [
@@ -54,6 +58,7 @@ export const safesearchUpdate = async (
   if (same) {
     return { changed: false };
   }
+
   await writeStore(
     ctx,
     (db) => {

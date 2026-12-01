@@ -1,6 +1,7 @@
-// core/system/command-list.ts — the command list. The data module
-// only; commands/system/commands.ts prints it. Layout follows the check/details row style: two-space indent,
-// `name · description`, uppercase section headers, alphabetical inside.
+// core/system/command-list.ts — the command list. Data only;
+// commands/system/commands.ts prints it. The layout follows the
+// check/details row style: two-space indent, `name · description`,
+// uppercase section headers, alphabetical inside.
 export const LIST = `ACCOUNTS
   add-account <email> [id] · new account, id generated, 150 qps
   del-account <account> · delete account without users

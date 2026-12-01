@@ -1,7 +1,7 @@
-// core/checks/since.ts — the start of the
-// reporting window is the later of "24 hours ago" and the last reset
-// (/etc/check-reset, written by reset-logs). Also the one home of the
-// kernel-log window fetch and the reset writer.
+// core/checks/since.ts — the start of the reporting window is the
+// later of "24 hours ago" and the last reset (/etc/check-reset,
+// written by reset-logs). Also the one home of the kernel-log window
+// fetch and the reset writer.
 import { writeFileSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';
@@ -16,8 +16,7 @@ export interface CheckSince {
   sinceSec: number;
 }
 
-// nowSec is the caller's clock (callers pass
-// Math.floor(nowMs/1000)).
+// nowSec is the caller's clock (callers pass Math.floor(nowMs/1000))
 export const checkSince = (ctx: ServerContext, nowSec: number): CheckSince => {
   let since = nowSec - 86400;
   if (isReadableFile(ctx.checkReset)) {
@@ -34,11 +33,11 @@ export const checkSince = (ctx: ServerContext, nowSec: number): CheckSince => {
   return { sinceDate: localYmdHms(since * 1000), sinceSec: since };
 };
 
-// journalctl _TRANSPORT=kernel --since <since.sinceDate> — the one home for
-// the kernel/firewall log window every check reads (the ports.ts line
-// filters). Lines are returned split with the trailing empty element
-// dropped; the run throws ExecError on failure — the command exits
-// non-zero, the reports catch it to an empty window.
+// journalctl _TRANSPORT=kernel --since <since.sinceDate> — the one
+// home for the kernel/firewall log window every check reads (the
+// ports.ts line filters). Lines are returned split with the trailing
+// empty element dropped; the run throws ExecError on failure — the
+// command exits non-zero, the reports catch it to an empty window.
 export const kernelJournal = async (
   ctx: ServerContext,
   since: CheckSince,
@@ -49,10 +48,12 @@ export const kernelJournal = async (
       { runner: ctx.deps.runner },
     )
   ).stdout;
+
   const lines = out.split('\n');
   if (lines.at(-1) === '') {
     lines.pop();
   }
+
   return lines;
 };
 

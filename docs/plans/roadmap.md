@@ -309,7 +309,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **R8b** `core/cdb` + `core/store` — **done** 2026-12-01, commit `separate logical steps and simplify comments in cdb and store`
 - **R8c** `core/accounts` + `core/users` + `core/profiles` — **done** 2026-12-01, commit `separate steps and simplify comments in accounts, users and profiles`
 - **R8d** `core/lists` + `core/dnsdist` — **done** 2026-12-01, commit `separate steps and simplify comments in lists and dnsdist`
-- **R8e** `core/checks` + `core/system`
+- **R8e** `core/checks` + `core/system` — **done** 2026-12-01, commit `separate steps and simplify comments in checks and system`
 - **R8f** `core/scamwatch`
 - **R8g** `commands/checks` + `commands/api` + `api/`
 - **R8h** `commands/system` + `server/`

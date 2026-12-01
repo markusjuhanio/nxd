@@ -16,6 +16,7 @@ export const publicStats = (ctx: ServerContext): void => {
   const nowMs = ctx.deps.nowMs ?? Date.now();
   const outDir = ctx.nxdPublicDir;
   const target = join(outDir, 'stats.json');
+
   // page off → remove stats.json, done; an rm failure exits non-zero
   // (NxdError → runMain)
   if (!isFile(ctx.publicIndex)) {
@@ -25,8 +26,10 @@ export const publicStats = (ctx: ServerContext): void => {
     }
     return;
   }
+
   mkdirSync(outDir, { recursive: true });
   chmodSync(outDir, 0o755);
+
   // earliest stats day name (else today)
   let first = '';
   try {
@@ -41,17 +44,19 @@ export const publicStats = (ctx: ServerContext): void => {
   if (first === '') {
     first = localYmd(nowMs);
   }
+
   // _all rows for 1/7/30 days
   const parts: string[] = [];
   for (const n of [1, 7, 30]) {
     const all = statsSum(ctx, n, nowMs).get('_all');
     parts.push(`{"q":${all?.queries ?? 0},"b":${all?.blocked ?? 0}}`);
   }
+
   // all time: every glob-matched daily file's _all
   const allTime = statsAllTime(ctx);
   parts.push(`{"q":${allTime.queries},"b":${allTime.blocked}}`);
-  // one JSON line, trailing newline
+
+  // one JSON line, trailing newline, written atomically
   const body = `{"updated":"${localHm(nowMs)}","from":"${first}","p":[${parts.join(',')}]}\n`;
-  // write to a temp file, chmod 644, rename into place
   atomicWrite(target, body, 0o644);
 };
