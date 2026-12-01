@@ -1,4 +1,4 @@
-## [2026-12-01 13:48] [nxd] [main] readability R8e comments + blank lines in core/checks + core/system (plan approved, not started)
+## [2026-12-01 13:48] [nxd] [main] readability R8e comments + blank lines in core/checks + core/system (done)
 
 **Objective & Rationale**: roadmap item 9 R8 series, chunk 5 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `core/checks` and `core/system`; zero behavior change.
 
@@ -29,66 +29,19 @@
 - [x] plan written, checked, approved by owner
 - [x] implement R8e per plan (two worker chunks)
 - [x] local checks + change review
-- [ ] commit + push
-- [ ] owner server steps after push: deploy → deploy status → file-check accept → check
+- [x] commit + push (`43b35d6`)
+- [x] owner server steps after push: deploy → deploy status → file-check accept → check — all passed (owner ran `deploy; deploy status; file-check accept; check` in one go: `repo: 43b35d6 · deployed: 43b35d6`, `server is in sync with the repo`, `baseline saved: 349 entries`, `check` all OK, `Files · OK`)
 
 **Blockers**: None
 
-**Files Modified**: core/checks/{check,details,domain,files,iptag,lists,machine,ports,probes,profile,since,status}.ts, core/system/{backups,caddy,command-list,dyndns,events,jobs,restore,safesearch,status-page,status-stats,updates}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Files Modified**: core/checks/{check,details,domain,files,iptag,lists,machine,ports,probes,profile,since,status}.ts, core/system/{backups,caddy,command-list,dyndns,events,jobs,restore,safesearch,status-page,status-stats,updates}.ts, docs/plans/roadmap.md, docs/work-log.md, docs/work-log-archive/2026-12.md
 **Plan**: .agents/plans/readability-r8e.md
-**Git Context**: `d200f94` record r8d deploy verification (head); R8e diff uncommitted on top
-**Cycle**: Started 2026-12-01 13:48; Finished -; Plan rounds -; Change rounds 1; Owner steps 0/4
+**Git Context**: `43b35d6` separate steps and simplify comments in checks and system (head, pushed)
+**Cycle**: Started 2026-12-01 13:48; Finished 2026-12-01 14:16; Plan rounds -; Change rounds 1; Owner steps 2/2
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-01 13:44] [nxd] [main] readability R8d comments + blank lines in core/lists + core/dnsdist (done)
-
-**Objective & Rationale**: roadmap item 9 R8 series, chunk 4 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `core/lists` and `core/dnsdist`; zero behavior change.
-
-**Implementation Plan Summary**:
-- Plan: [readability-r8d.md](file:///Users/markus/nxd/.agents/plans/readability-r8d.md) — 16 code files + roadmap R8 status
-- Two worker chunks, one per directory; only whitespace and comment text may change
-- Non-behavioral proof: `git diff --ignore-blank-lines` comment-only + byte-identical transpiled emit + the test suite
-
-**Walkthrough Summary**:
-- plan written, `check-plan.sh` prints `plan ok`, self PLAN-REVIEW (Complexity 3/10, independent review skipped) found no issues
-- owner approved the plan this session
-- two worker subagents edited one directory each; the parent verified `git diff --ignore-blank-lines` shows comment changes only (zero non-comment changed lines) and the transpiled emit is byte-identical for all 16 files
-- lists worker added blank lines across the fetcher/generator/entries functions and rewrote the dense file-header and function specs; dnsdist worker did the same across all ten files (~25 blank lines in stats.ts alone)
-- `npm run check` green — typecheck + lint + prettier + 821/821 tests
-- change review round 1 no findings (full-review, 3 scouts)
-- owner committed `aafacc1` + `cfdc42d` mid-review (unrelated files); the R8d diff sits cleanly on top
-
-**Evidence**:
-- Verified: `check-plan.sh` prints `plan ok` on the plan file — command output this session
-- Verified: emit check printed `16 files checked`, exit 0 — command output this session
-- Verified: `git diff --ignore-blank-lines` non-comment changed-line count is 0 — command output this session
-- Verified: `npm run check` green, 821/821 tests — command output this session
-- Verified: change review round 1 no findings — report `.agents/reports/verification-findings.md` read this session
-- Verified: plan approved — owner "y" this session
-
-**Execution Rules**: whitespace/comment edits only — any non-comment line in `git diff --ignore-blank-lines` is a mistake
-
-**Current Status / TODOs**:
-- [x] plan written, checked, approved by owner
-- [x] implement R8d per plan (two worker chunks)
-- [x] local checks + change review
-- [x] commit + push (`f5c02ea`)
-- [x] owner server steps after push: deploy → deploy status → file-check → file-check accept → check — all passed (owner ran `deploy; file-check accept; check` in one go: `deployed f5c02ea`, `baseline saved: 349 entries`, `check` all OK, `Files · OK`)
-
-**Blockers**: None
-
-**Files Modified**: core/lists/{blocklist,entries,fetch,host,sources,whitelist}.ts, core/dnsdist/{certs,debug,dnsdist,doh,dot,limits,ratelimit,safesearch,stats,usage}.ts, docs/plans/roadmap.md, docs/work-log-archive/2026-12.md, docs/work-log.md
-**Plan**: .agents/plans/readability-r8d.md
-**Git Context**: `f5c02ea` separate steps and simplify comments in lists and dnsdist (head, pushed)
-**Cycle**: Started 2026-12-01 12:50; Finished 2026-12-01 13:44; Plan rounds -; Change rounds 1; Owner steps 5/5
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (`f5c02ea`)
-**Deployed**: Yes (`f5c02ea`)
+**Pushed**: Yes (`43b35d6`)
+**Deployed**: Yes (`43b35d6`)
 **Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
