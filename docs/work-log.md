@@ -15,6 +15,7 @@
 - Verified: `npm run check` green (821/821 tests, typecheck, lint, format) — this session
 - Verified: `git diff --ignore-blank-lines` shows comment lines only — this session
 - Verified: change review round 1, no findings (full-review subagent) — this session
+- Verified: owner output `deployed 2119666`, `baseline saved: 349 entries`, `check` all OK no warnings — owner paste this session
 - Verified: 821/821 tests green on clean tree — `node --test tests/` this session
 - Verified: `server/` already blank-line conformant; api/ctl.ts comment is the owner's model style — scout surveys
 
@@ -23,58 +24,19 @@
 **Current Status / TODOs**:
 - [x] implement R8a per plan
 - [x] local checks + change review
-- [ ] commit + push
-- [ ] owner server steps after push: deploy → file-check accept → check
+- [x] commit + push (`2119666`)
+- [x] owner server steps after push: deploy → file-check accept → check — all passed
 
 **Blockers**: None
 
 **Files Modified**: core/pure/{format,validate}.ts, core/runtime/{cli,config,exec,exec-pipe,exec-stream,fsx,signals}.ts, docs/ki/conventions.md, docs/plans/roadmap.md, docs/work-log.md
 **Plan**: `.agents/plans/readability-r8a.md`
-**Git Context**: head `d324e82` (R7 deploy verification recorded)
-**Cycle**: Started 2026-12-01 07:13; Finished -; Plan rounds -; Change rounds -; Owner steps 0/3
+**Git Context**: `2119666` separate logical steps and simplify comments in pure and runtime
+**Cycle**: Started 2026-12-01 07:13; Finished 2026-12-01 08:05; Plan rounds -; Change rounds 1; Owner steps 3/3
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (d324e82)
-**Deployed**: Not needed
-**Status**: In progress
-
-## [2026-12-01 00:01] [nxd] [main] readability R7 small-file merges (plan approved, not started)
-
-**Objective & Rationale**: roadmap item 9 R7 — fold trivially mergeable small files into their natural homes. Survey of all non-command `.ts` files ≤50 lines + importer grep found three single-caller merges; every other small file is a shared leaf or already home (series plan predicted "a few moves or dropped").
-
-**Implementation Plan Summary**:
-- Plan `.agents/plans/readability-r7.md` — approved by owner 2026-12-01; Complexity 3, plan review skipped.
-- `core/runtime/elevate.ts` → `cli.ts` (only caller `runEntry`); `core/store/audit.ts` → `publish.ts` (only caller `writeStore`); `core/profiles/profiles.ts` → `core/users/users.ts` (store readers home).
-- Tests move with the code (audit→publish.test, profiles→users.test); KI docs naming the deleted paths updated. Kept: doh.ts, checks/status.ts, node.ts, errors.ts, host.ts, whitelist.ts, certs.ts — shared leaves.
-
-**Walkthrough Summary**:
-- Surveyed file sizes (`wc -l` on core/commands/server) and symbol-level importer greps for all candidates ≤50 lines; verified each merge target has exactly one caller.
-- Verified `core/users/users.ts` header scope ("users/profiles readers") fits `getProfile`; verified `format.ts` scope is formatting only → `doh.ts` stays.
-
-**Evidence**:
-- Verified: single-caller claims — symbol greps this session: `elevate` only `cli.ts:184`; `appendDataAudit` only `publish.ts:277` + audit.test; `getProfile` only `show-profile.ts` + profiles.test.
-- Verified: plan approved — owner "y" this session.
-- Unverified: live behavior on mini — owner runs the plan's Manual Verification after push.
-
-**Execution Rules**:
-- Follow the plan file; pure code motion, no behavior change; owner docs untouched (internal refactor).
-
-**Current Status / TODOs**:
-- [x] implement plan steps 1–7 (three merges, test moves, doc path updates)
-- [x] `npm run check` green (821/821)
-- [x] change review — round 1 no findings (.agents/reports/verification-findings.md)
-- [x] owner manual verification after push (deploy → deploy status → file-check accept → check) — owner ran on mini 2026-12-01: deployed a8a6c9b (deploy removed the 3 deleted files), in sync, WORKS, Files OK
-
-**Blockers**: None
-
-**Files Modified**: core/runtime/{cli,elevate}.ts, core/store/{publish,audit}.ts, core/users/users.ts, core/profiles/profiles.ts, commands/users/show-profile.ts, tests/core/store/{publish,audit}.test.ts, tests/core/users/users.test.ts, tests/core/profiles/profiles.test.ts, docs/ki/{conventions,core/01-shared-core,server/06-conventions}.md, docs/work-log.md
-**Plan**: .agents/plans/readability-r7.md
-**Git Context**: a8a6c9b merge single-use helpers into their callers (head, pushed)
-**Cycle**: Started 2026-12-01 00:01; Finished 2026-12-01 00:22; Plan rounds 0 (skipped — Complexity 1-3); Change rounds 1; Owner steps 1/1
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (a8a6c9b)
-**Deployed**: Yes (a8a6c9b) — owner ran deploy + deploy status + file-check accept + check on mini 2026-12-01; WORKS, Files OK, repo/deployed hashes match, deploy removed the three deleted files
+**Pushed**: Yes (2119666)
+**Deployed**: Yes (2119666)
 **Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)

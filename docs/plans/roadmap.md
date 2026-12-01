@@ -305,7 +305,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 
 **R8 blank lines + plain-English comments** — owner-approved split 2026-12-01: combined pass (blank lines between logical steps + comments rewritten in plain simple English per the sharpened conventions rule), zero behavior change per chunk, large chunks. Chunks in order:
 
-- **R8a** `core/pure` + `core/runtime` — in progress 2026-12-01
+- **R8a** `core/pure` + `core/runtime` — **done** 2026-12-01, commit `separate logical steps and simplify comments in pure and runtime`
 - **R8b** `core/cdb` + `core/store`
 - **R8c** `core/accounts` + `core/users` + `core/profiles`
 - **R8d** `core/lists` + `core/dnsdist`
