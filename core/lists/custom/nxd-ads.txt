@@ -22,3 +22,4 @@
 
 ||amazon-adsystem.com^
 ||ad.doubleclick.net^
+||adservice.google.com^
