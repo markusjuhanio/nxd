@@ -1,4 +1,4 @@
-## [2026-12-01 13:20] [nxd] [main] readability R8d comments + blank lines in core/lists + core/dnsdist (implemented, review clean)
+## [2026-12-01 13:44] [nxd] [main] readability R8d comments + blank lines in core/lists + core/dnsdist (done)
 
 **Objective & Rationale**: roadmap item 9 R8 series, chunk 4 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `core/lists` and `core/dnsdist`; zero behavior change.
 
@@ -30,20 +30,20 @@
 - [x] plan written, checked, approved by owner
 - [x] implement R8d per plan (two worker chunks)
 - [x] local checks + change review
-- [ ] commit + push
-- [ ] owner server steps after push: deploy → deploy status → file-check → file-check accept → check
+- [x] commit + push (`f5c02ea`)
+- [x] owner server steps after push: deploy → deploy status → file-check → file-check accept → check — all passed (owner ran `deploy; file-check accept; check` in one go: `deployed f5c02ea`, `baseline saved: 349 entries`, `check` all OK, `Files · OK`)
 
 **Blockers**: None
 
 **Files Modified**: core/lists/{blocklist,entries,fetch,host,sources,whitelist}.ts, core/dnsdist/{certs,debug,dnsdist,doh,dot,limits,ratelimit,safesearch,stats,usage}.ts, docs/plans/roadmap.md, docs/work-log-archive/2026-12.md, docs/work-log.md
 **Plan**: .agents/plans/readability-r8d.md
-**Git Context**: `cfdc42d` add adservice.google.com to nxd-ads (head, pushed; R8d diff uncommitted on top)
-**Cycle**: Started 2026-12-01 12:50; Finished -; Plan rounds -; Change rounds 1; Owner steps 0/5
+**Git Context**: `f5c02ea` separate steps and simplify comments in lists and dnsdist (head, pushed)
+**Cycle**: Started 2026-12-01 12:50; Finished 2026-12-01 13:44; Plan rounds -; Change rounds 1; Owner steps 5/5
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (`f5c02ea`)
+**Deployed**: Yes (`f5c02ea`)
+**Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
 
