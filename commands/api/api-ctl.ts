@@ -20,8 +20,8 @@ export const main = async (
   if (args.length !== 1 || action === '') {
     throw new NxdError('usage', 'usage: api-ctl <action>');
   }
-  const fn = allowedActions.get(action);
 
+  const fn = allowedActions.get(action);
   if (!fn) {
     throw new NxdError('forbidden', 'action not allowed');
   }

@@ -48,12 +48,14 @@ export const main = async (
   io.err.write(
     d.files.diagnostics + (d.files.crash === null ? '' : `${d.files.crash}\n`),
   );
+
   const fs = filesStatusText(d.files);
 
   const lim =
     d.limits.ip + d.limits.user === 0
       ? '0'
       : `${d.limits.ip + d.limits.user} refused`;
+
   const drp = d.dropped.reduce((s, x) => s + x.n, 0);
 
   let bkText = 'backup none';
@@ -62,6 +64,7 @@ export const main = async (
     const free = d.backup.free === '' ? '?' : d.backup.free;
     bkText = `backup ${Math.trunc((nowSec - d.backup.ts) / 3600)}h ago · ${count} ${count === '1' ? 'copy' : 'copies'} · ${free} free`;
   }
+
   const largest = joinOrDash(
     d.dirs.map(
       (x) =>

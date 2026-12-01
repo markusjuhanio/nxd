@@ -25,8 +25,10 @@ export const apiCtl = async <T extends keyof ApiCtlResults>(
     ],
     { allowFail: true, runner, stderr: 'capture' },
   );
+
   if (r.code !== 0) {
     throw new NxdError('failed', 'api-ctl failed');
   }
+
   return JSON.parse(r.stdout) as ApiCtlResults[T];
 };

@@ -37,6 +37,7 @@ export const main = async (
   if (args.length !== 1 || args[0] === '') {
     throw new NxdError('usage', USAGE);
   }
+
   const submission = await submitScan(ctx, args[0]);
   const row = rowWriter(io, 12);
   const precheck = (kind: ScanPrecheck) => {
@@ -44,8 +45,11 @@ export const main = async (
       row('answer', PRECHECK_TEXT[kind]);
     }
   };
+
+  // set while handling the submission so the closing line is accurate
   let published = false;
   let alreadyBlocked = false;
+
   const scanRows = (result: ScanAttemptSuccess) => {
     row('verdict', result.evaluation.verdict);
     row('reason', result.evaluation.reason);
@@ -57,9 +61,11 @@ export const main = async (
     row('evidence', strOrDash(result.evidenceText));
     row('json', result.jsonPath);
     row('review', result.reviewPath);
+
     if (result.evaluation.verdict === 'review') {
       io.out.write('review verdict: joins the scan-queue review list\n');
     }
+
     if (result.evaluation.proposedLines.length > 0) {
       io.out.write('proposed entry:\n');
       for (const line of result.evaluation.proposedLines) {
@@ -72,17 +78,20 @@ export const main = async (
       );
     }
   };
+
   const errorRows = (queueRow: ScanQueueRow) => {
     row('answer', 'scan error');
     row('error', strOrDash(queueRow.error));
     row('acus', numOrDash(queueRow.acus));
     row('cost', numOrDash(queueRow.cost, '$'));
+
     if (queueRow.sessionId !== '') {
       row('json', join(ctx.scanDir, `${queueRow.sessionId}.json`));
     }
   };
 
   io.out.write(`scan-domain ${submission.host}\n`);
+
   switch (submission.kind) {
     case 'blocked':
     case 'nonexistent':
@@ -169,6 +178,7 @@ export const main = async (
       break;
     }
   }
+
   let closing: string;
   if (published) {
     closing = 'candidate verdict published a 7-day scan_entries block\n';

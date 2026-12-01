@@ -311,7 +311,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **R8d** `core/lists` + `core/dnsdist` — **done** 2026-12-01, commit `separate steps and simplify comments in lists and dnsdist`
 - **R8e** `core/checks` + `core/system` — **done** 2026-12-01, commit `separate steps and simplify comments in checks and system`
 - **R8f** `core/scamwatch` — **done** 2026-12-01, commit `separate steps and simplify comments in scamwatch`
-- **R8g** `commands/checks` + `commands/api` + `api/`
+- **R8g** `commands/checks` + `commands/api` + `api/` — **done** 2026-12-01, commit `separate steps and simplify comments in checks and api`
 - **R8h** `commands/system` + `server/`
 - **R8i** `commands/users`
 

@@ -34,6 +34,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   if (args.length !== 0) {
     throw new NxdError('usage', USAGE);
   }
+
   const status = scanQueueStatus(ctx);
   const row = rowWriter(io, 12);
   io.out.write('scan-queue\n');
@@ -47,10 +48,12 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     'cost 30d',
     `$${fmtF(status.monthCost, 2)} measured · unknown ${status.unknownUsage}`,
   );
+
   row('queued', String(status.counts.queued));
   row('scanning', String(status.counts.scanning));
   row('done', String(status.counts.done));
   row('errors', String(status.counts.error));
+
   const entries = scanEntryList(ctx).filter(
     (entry) => entry.state === 'active',
   );
@@ -63,6 +66,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
       );
     }
   }
+
   io.out.write('newest rows:\n');
   if (status.rows.length === 0) {
     io.out.write('  -\n');
@@ -83,6 +87,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
       io.out.write(`    ${scan.error}\n`);
     }
   }
+
   if (status.sources.length > 0 || status.flags.length > 0) {
     io.out.write('discovery:\n');
     for (const src of status.sources) {
@@ -99,6 +104,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
       );
     }
   }
+
   if (status.reviewCandidates.length > 0) {
     io.out.write('review:\n');
     for (const scan of status.reviewCandidates) {

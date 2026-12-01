@@ -32,6 +32,7 @@ const profileBlock = (
   whitelistKeys: ReadonlySet<string>,
 ): void => {
   row('categories', catsText(rec.categories));
+
   // whitelist allows merge into ownRules untagged — match on below+name
   const own = rec.ownRules.filter(
     (r) => r.action !== 'allow' || !whitelistKeys.has(ruleKey(r)),
@@ -42,6 +43,7 @@ const profileBlock = (
       `    ${r.action} ${ownDomainShown(r.below ? 'regex' : 'exact', r.name)}\n`,
     );
   }
+
   row('account', rec.acct);
   row(
     'limits',
@@ -60,9 +62,11 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   if (args.length < 1 || args.length > 2 || args[0] === '' || args[1] === '') {
     throw new NxdError('usage', USAGE);
   }
+
   const d = getInspect(ctx, { profile: args[1], user: args[0] });
   const wl = whitelistRules(ctx);
   const wlKeys = new Set(wl.map(ruleKey));
+
   const row = rowWriter(io, 10);
   io.out.write(`inspect ${d.user}\n`);
   for (const p of d.profiles) {
@@ -73,12 +77,8 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     }
     profileBlock(io, p.record, row, wlKeys);
   }
+
   io.out.write(`\nwhitelist · ${wl.length} domains\n`);
-  // for (const r of wl) {
-  //   io.out.write(
-  //     `    allow ${ownDomainShown(r.below ? 'regex' : 'exact', r.name)}\n`,
-  //   );
-  // }
   return 0;
 };
 

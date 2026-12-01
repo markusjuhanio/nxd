@@ -1,3 +1,48 @@
+## [2026-12-01 15:10] [nxd] [main] readability R8g comments + blank lines in commands/checks, commands/api, api/ (plan approved, not started)
+
+**Objective & Rationale**: roadmap item 9 R8 series, chunk 7 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `commands/checks`, `commands/api` and `api/`; zero behavior change.
+
+**Implementation Plan Summary**:
+- Plan: [readability-r8g.md](file:///Users/markus/nxd/.agents/plans/readability-r8g.md) — 10 code files + roadmap R8 status
+- Two worker chunks: commands side (checks + api-ctl) and api side (ctl, server); only whitespace and comment text may change
+- Non-behavioral proof: `git diff --ignore-blank-lines` comment-only + byte-identical transpiled emit + the test suite
+
+**Walkthrough Summary**:
+- plan written from two scout surveys (commands/checks+api, api/), `check-plan.sh` prints `plan ok`, self PLAN-REVIEW (Complexity 3/10, independent review skipped)
+- owner approved the plan this session
+- two worker chunks edited the two file groups (commands side 8 files, api side 2 files); 10 files changed, blank lines + comment text only — one dead commented-out block removed in `inspect.ts`, one redundant comment removed in `api/server.ts`
+- parent verified: `git diff --ignore-blank-lines` comment-only (one identical line moved around a moved blank line in `api-ctl.ts`), `ts.transpileModule` emit with `removeComments` byte-identical for all 10 files, `npm run check` green — typecheck + lint + prettier + 821/821 tests
+- change review round 1: 1 low (comment above `wl` claimed a row value; `wl` labels section headings) → comment moved below `wl`; round 2 no findings
+
+**Evidence**:
+- Verified: `check-plan.sh` prints `plan ok` on the plan file — command output this session
+- Verified: plan approved — owner "y" this session
+- Verified: file survey — scouts read all 20 files; parent verified `inspect.ts` dead commented block (:77-81) and the `check-all.ts` derived-value run — file reads this session
+- Verified: emit comparison — `EMIT IDENTICAL` ×10 via `ts.transpileModule` `removeComments` — command output this session
+- Verified: `npm run check` green, 821/821 tests — command output this session
+- Verified: change review round 2 no findings — report `.agents/reports/verification-findings.md` read this session
+
+**Execution Rules**: whitespace/comment edits only — any non-comment line in `git diff --ignore-blank-lines` is a mistake.
+
+**Current Status / TODOs**:
+- [x] plan written, checked, approved by owner
+- [ ] implement R8g per plan (two worker chunks)
+- [ ] local checks + change review
+- [ ] commit + push
+- [ ] owner server steps after push: deploy → deploy status → file-check accept → check
+
+**Blockers**: None
+
+**Files Modified**: none yet
+**Plan**: .agents/plans/readability-r8g.md
+**Git Context**: `ce5435a` record r8f deploy verification (head, pushed)
+**Cycle**: Started 2026-12-01 15:10; Finished -; Plan rounds -; Change rounds -; Owner steps -/1
+
+**Verification Status**: Not Verified
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-01 14:28] [nxd] [main] readability R8f comments + blank lines in core/scamwatch (done)
 
 **Objective & Rationale**: roadmap item 9 R8 series, chunk 6 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `core/scamwatch`; zero behavior change.

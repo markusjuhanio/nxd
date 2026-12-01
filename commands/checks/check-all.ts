@@ -44,6 +44,8 @@ export const main = async (
   const stLine = `network ${nw.length === 0 ? 'OK' : `CHECK ${nw.join(' ')}`} · machine ${mw.length === 0 ? 'OK' : `CHECK ${mw.join(' ')}`}`;
 
   const wl = windowLabel(d.sinceSec, nowSec);
+
+  // each block below builds one report row's value
   let cert = `${d.cert.mainDays}d left${d.cert.mainDays < 30 ? ' LOW' : ''}`;
   if (d.cert.dotDays === null) {
     if (!d.cert.dotSame) {
@@ -52,10 +54,12 @@ export const main = async (
   } else {
     cert += ` · DoT ${d.cert.dotDays}d`;
   }
+
   const svc =
     d.servicesDown.length === 0
       ? `OK (${CHECK_SERVICES.length}/${CHECK_SERVICES.length})`
       : `DOWN:${d.servicesDown.map((s) => ` ${s}`).join('')}`;
+
   // the Resolver row: which backend dnsdist reports as
   // serving, plus the fallback's health as a suffix
   let resolver: string;
@@ -68,13 +72,18 @@ export const main = async (
   } else {
     resolver = 'DOWN';
   }
+
   const dohAge =
     d.doh.lastTs === null
       ? 'never'
       : `${Math.trunc((nowSec - d.doh.lastTs) / 60)}min ago`;
+
   const vpn = `${d.vpn.peers} ${d.vpn.peers === 1 ? 'peer' : 'peers'} · ${d.vpn.active} active`;
+
   const qtoday = `${Math.trunc(d.queriesToday.queries)} today · ${d.queriesToday.queries > 0 ? `${fmtF((d.queriesToday.blocked / d.queriesToday.queries) * 100, 0)}% blocked` : '- blocked'}`;
+
   const files = filesStatusText(d.files);
+
   let updates: string;
   if (d.updates === null) {
     updates = 'not checked yet';
@@ -86,6 +95,7 @@ export const main = async (
   if (d.updates !== null && d.updates.err !== '') {
     updates += ` · could not check ${d.updates.err}`;
   }
+
   const bkn = d.backup === null || d.backup.count === '' ? '0' : d.backup.count;
   let backup = 'none';
   if (d.backup !== null) {
@@ -95,10 +105,12 @@ export const main = async (
       backup += ' · LATE';
     }
   }
+
   const limits =
     d.limits.ip + d.limits.user === 0
       ? 'none'
       : `ip ${d.limits.ip} · users ${d.limits.user}`;
+
   // OK or the non-ok jobs as `<state> <name>` in the
   // jobsStatus table order
   const jobs = d.jobs.every((j) => j.state === 'ok')
@@ -107,12 +119,14 @@ export const main = async (
         .filter((j) => j.state !== 'ok')
         .map((j) => `${j.state} ${j.name}`)
         .join(' · ');
+
   let listening = 'unknown';
   if (d.listening === '') {
     listening = 'OK';
   } else if (d.listening !== null) {
     listening = `NEW ${d.listening}`;
   }
+
   let entries = 'unknown';
   if (d.scanEntries !== null) {
     entries =
@@ -121,6 +135,7 @@ export const main = async (
         : `${d.scanEntries.active} active · next expiry ` +
           localYmd(d.scanEntries.soonestMs ?? d.nowMs);
   }
+
   let review = 'unknown';
   if (d.scanReview !== null) {
     review =
@@ -128,6 +143,7 @@ export const main = async (
         ? `${d.scanReview.candidates} to review · scan-queue`
         : 'none';
   }
+
   let discovery = 'unknown';
   if (d.scanDiscovery !== null) {
     discovery = joinOrDash(
@@ -137,6 +153,7 @@ export const main = async (
       ' · ',
     );
   }
+
   // the bundle version dnsdist loaded vs the disk's
   // `current`; drift also fires the `bundle` warn
   let bundle: string;

@@ -14,19 +14,25 @@ import {
 const USAGE = 'usage: scan-reports [id|latest]';
 const LIST_LIMIT = 20;
 
+// the summary is the last non-empty line of the review file; the
+// rest is the body, minus the blank separator before it
 const splitReviewSummary = (text: string) => {
   const lines = text.split('\n');
+
   let index = lines.length - 1;
   while (index >= 0 && lines[index] === '') {
     index--;
   }
+
   if (index < 0 || !lines[index].startsWith('summary:')) {
     return { body: text, summary: null };
   }
+
   const bodyLines = lines.slice(0, index);
   while (bodyLines.length > 0 && bodyLines[bodyLines.length - 1] === '') {
     bodyLines.pop();
   }
+
   return {
     body: `${bodyLines.join('\n')}\n`,
     summary: `${lines[index]}\n`,
@@ -40,17 +46,21 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   ) {
     throw new NxdError('usage', USAGE);
   }
+
+  // no arg → the newest-first list
   if (args.length === 0) {
     const reports = listScanReports(ctx);
     if (reports.length === 0) {
       io.out.write('scan-reports · none\n');
       return 0;
     }
+
     const shown = reports.slice(0, LIST_LIMIT);
     const header =
       reports.length > shown.length
         ? `scan-reports · newest ${shown.length} of ${reports.length}`
         : `scan-reports · ${reports.length}`;
+
     io.out.write(`${header}\n`);
     for (const report of shown) {
       io.out.write(
@@ -62,6 +72,8 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
 
   const detail = readScanReport(ctx, args[0]);
   const report = detail.report;
+
+  // a stored review file prints verbatim: body, json path, summary
   if (detail.reviewText !== null) {
     const split = splitReviewSummary(detail.reviewText);
     const body = split.body.endsWith('\n') ? split.body : `${split.body}\n`;

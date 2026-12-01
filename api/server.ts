@@ -11,7 +11,6 @@ const fastify = Fastify({
 fastify.setErrorHandler(errorHandler);
 fastify.setNotFoundHandler(notFoundHandler);
 
-// register routes
 system.forEach((s) => {
   fastify.register(s);
 });

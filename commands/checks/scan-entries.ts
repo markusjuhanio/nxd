@@ -40,6 +40,7 @@ export const main = async (
     }
     return 0;
   }
+
   if (args[0] === 'add' && args.length >= 2 && args.length <= 4) {
     const brandKey = args[2] ?? '';
     const days = args.length > 3 ? Number(args[3]) : SCAN_ENTRY_DEFAULT_DAYS;
@@ -50,6 +51,7 @@ export const main = async (
     );
     return 0;
   }
+
   if (args[0] === 'remove' && args.length === 2) {
     const host = await scanEntryRemove(ctx, args[1]);
     io.out.write(`removed ${host}\n`);
