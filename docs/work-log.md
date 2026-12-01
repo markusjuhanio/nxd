@@ -1,4 +1,4 @@
-## [2026-12-01 19:57] [nxd] [main] why source list URLs (roadmap item 10)
+## [2026-12-01 20:42] [nxd] [main] why source list URLs (roadmap item 10)
 
 **Objective & Rationale**: roadmap item 10 — extend `why` so it also shows which downloaded blocklist URLs contain the queried domain. The server keeps no per-list provenance inside the CDB, so the command scans the current list files for the profile-relevant categories.
 
@@ -16,6 +16,7 @@
 - Worker chunks updated the unit/command tests and the KI/Finnish docs; parent verified the focused tests, full check and diffs.
 - Change review ran 2 rounds: 1 low owner-doc wording finding fixed, then no findings.
 - `npm run check` is green: typecheck, lint, format and 833 tests.
+- Owner verified on mini after push: deploy `0238576`, `deploy status` in sync, `file-check accept`, `check` OK and `why x.pongo.hs.fi` showed the ads list URL.
 
 **Evidence**:
 - Verified: plan approved — owner "approved, start implementation" this session.
@@ -24,7 +25,8 @@
 - Verified: focused tests pass — 39/39 across validate, provenance, domain, why and command-list tests — command output this session.
 - Verified: change review round 2 clean — `Change review #2: no findings`; report `.agents/reports/verification-findings.md` this session.
 - Verified: `npm run check` green — typecheck + lint + prettier + 833/833 tests after the owner-doc wording fix — command output this session.
-- Unverified: live list-file scan and output on mini — owner runs the plan's Manual Verification after push.
+- Verified: owner server steps passed — deploy output `deployed 0238576`, `deploy status` showed `repo: 0238576 · deployed: 0238576` in sync, `file-check accept` saved the baseline and `check` was all OK including `Files · OK` — owner-pasted output this session.
+- Verified: `why nxd_markus default x.pongo.hs.fi` showed `list urls · 1` and `ads · file:///opt/nxd/dns/lists/nxd-ads.txt` — owner-pasted output this session.
 
 **Execution Rules**:
 - Follow the plan file; owner docs (manual) in Finnish per conventions.md; change review before HANDOFF.
@@ -34,63 +36,18 @@
 - [x] implement plan steps 1–7
 - [x] `npm run check` green
 - [x] change review (2 rounds)
-- [ ] owner manual verification after push (deploy → deploy status → file-check accept → check → why x.pongo.hs.fi)
+- [x] owner manual verification after push — passed
 
 **Blockers**: None
 
 **Files Modified**: commands/checks/why.ts, core/cdb/decide.ts, core/checks/domain.ts, core/lists/{provenance,whitelist}.ts, core/pure/validate.ts, core/system/command-list.ts, docs/ki/{conventions.md,core/01-shared-core.md,server/02-profiles-and-filtering.md,server/05-monitoring-and-cli.md}, docs/manual/{02-reference.md,03-troubleshooting.md}, docs/plans/roadmap.md, tests (commands/checks/why, core/checks/domain, core/lists/provenance, core/pure/validate, core/system/command-list), docs/work-log.md
 **Plan**: .agents/plans/why-list-sources.md
-**Git Context**: main clean and in sync with origin before this task; no task commit yet
-**Cycle**: Started 2026-12-01 19:57; Finished -; Plan rounds 2; Change rounds 2; Owner steps -/5
-
-**Verification Status**: Not Verified
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-01 18:51] [nxd] [main] readability R8i comments + blank lines in commands/users (done)
-
-**Objective & Rationale**: roadmap item 9 R8 series, chunk 9 of 9 (last) — insert blank lines between logical steps and rewrite unclear comments in plain English in `commands/users`; zero behavior change. Series R1–R8i complete after this.
-
-**Implementation Plan Summary**:
-- Plan: [readability-r8i.md](file:///Users/markus/nxd/.agents/plans/readability-r8i.md) — 24 files, two worker chunks (W1: 20 files, W2: 4 own-domain files + header-comment move under the shebang)
-- Proof: `git diff --ignore-blank-lines` comment-only + `ts.transpileModule` (`removeComments`) emit byte-identical + `npm run check`
-
-**Walkthrough Summary**:
-- plan written from one scout survey of all 24 files, `check-plan.sh` prints `plan ok`, self PLAN-REVIEW (Complexity 3/10, independent review skipped)
-- owner pre-approved plan + implementation this session
-- two worker chunks edited the file groups; 24 files changed, blank lines + comment text only — ~46 comments rewritten/deleted, ~60 blank lines added, 4 header comments moved under the shebang
-- parent verified: diff comment-only (two `usage.ts` trailing comments + byte-identical import re-adds from the header moves), emit identical 24/24, `npm run check` green — 821/821 tests
-- change review round 1: 3 low (three rewritten comments stated wrong facts — `usage.ts` 90-day rule, `add-profile` account arg, `show-profile` "bad user") → all fixed and verified against source; round 2 no findings
-
-**Evidence**:
-- Verified: `check-plan.sh` prints `plan ok` — command output this session
-- Verified: file survey — scout read all 24 files; parent verified the `allow-domain.ts` header placement, `usage`/`rate-limit`/`set-quota` reads and the `server/manifest` `commands/` row — file reads this session
-- Verified: emit comparison — `EMIT IDENTICAL (24 files)` via `ts.transpileModule` `removeComments` — command output this session
-- Verified: `npm run check` green, 821/821 tests — command output this session
-- Verified: change review round 2 no findings — report `.agents/reports/verification-findings.md` this session
-- Verified: review findings' sources — `core/dnsdist/stats.ts:137-138`, `core/profiles/lifecycle.ts:173-185`, `core/users/users.ts:22-24,44-46` read this session
-- Verified: owner server steps passed — deploy/status/file-check/check output pasted by owner this session (`repo: 8e06c47 · deployed: 8e06c47`, in sync, `check` all OK, `Files · OK`)
-
-**Execution Rules**: whitespace/comment edits only — any non-comment line in `git diff --ignore-blank-lines` is a mistake.
-
-**Current Status / TODOs**:
-- [x] plan written, checked, approved (pre-approved by owner)
-- [x] implement R8i per plan (two worker chunks)
-- [x] local checks + change review (2 rounds)
-- [x] commit + push — `8e06c47`, pushed
-- [x] owner server steps after push: deploy → deploy status → file-check accept → check — all passed
-
-**Blockers**: None
-
-**Files Modified**: commands/users/*.ts (24 files), docs/plans/roadmap.md, docs/work-log.md
-**Plan**: .agents/plans/readability-r8i.md
-**Git Context**: `8e06c47` separate steps and simplify comments in commands/users (head, pushed)
-**Cycle**: Started 2026-12-01 17:00; Finished 2026-12-01 18:51; Plan rounds -; Change rounds 2; Owner steps 4/4
+**Git Context**: `0238576` show source list urls in why (head, pushed)
+**Cycle**: Started 2026-12-01 19:57; Finished 2026-12-01 20:42; Plan rounds 2; Change rounds 2; Owner steps 5/5
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (`8e06c47`)
-**Deployed**: Yes (`8e06c47`)
+**Pushed**: Yes (`0238576`)
+**Deployed**: Yes (`0238576`)
 **Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
