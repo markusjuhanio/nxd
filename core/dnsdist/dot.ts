@@ -30,12 +30,15 @@ export const dotFrame = (name: string): Buffer => {
   msg.writeUInt16BE(1, off); // qtype A
   msg.writeUInt16BE(1, off + 2); // qclass IN
   off += 4;
+
   // OPT rr: root name, type 41, udp size 1232, ttl 0, rdlen 0
   msg.writeUInt8(0, off);
   msg.writeUInt16BE(41, off + 1);
   msg.writeUInt16BE(1232, off + 3);
   msg.writeUInt32BE(0, off + 5);
   msg.writeUInt16BE(0, off + 9);
+
+  // the two-byte length prefix TCP DNS framing needs
   const framed = Buffer.alloc(2 + msg.length);
   framed.writeUInt16BE(msg.length, 0);
   msg.copy(framed, 2);
@@ -78,6 +81,7 @@ export const parseARecords = (msg: Buffer): string[] => {
   const qd = msg.readUInt16BE(4);
   const an = msg.readUInt16BE(6);
   let off = 12;
+
   for (let i = 0; i < qd; i++) {
     off = skipWireName(msg, off);
     if (off < 0 || off + 4 > msg.length) {
@@ -85,6 +89,7 @@ export const parseARecords = (msg: Buffer): string[] => {
     }
     off += 4;
   }
+
   const ips: string[] = [];
   for (let i = 0; i < an; i++) {
     off = skipWireName(msg, off);
@@ -111,11 +116,13 @@ export const parseARecords = (msg: Buffer): string[] => {
 // the check is the DNS answer, not the chain.
 export const dotQuery: DotQuery = ({ name, servername, timeoutMs }) => {
   return new Promise((resolve) => {
-    // built up front: a name wireName rejects rejects the promise
-    // (callers resolve '') instead of throwing inside a listener
+    // built up front: if wireName rejects the name, the promise rejects
+    // here (callers resolve '') instead of the throw landing inside a
+    // listener
     const frame = dotFrame(name);
     let done = false;
     let buf = Buffer.alloc(0);
+
     const sock = tlsConnect({
       host: '127.0.0.1',
       port: 853,
@@ -131,21 +138,26 @@ export const dotQuery: DotQuery = ({ name, servername, timeoutMs }) => {
       sock.destroy();
       resolve(ips);
     };
+
     const timer = setTimeout(() => {
       finish([]);
     }, timeoutMs);
+
     sock.once('secureConnect', () => {
       sock.write(frame);
     });
+
     sock.on('data', (chunk: Buffer) => {
       buf = Buffer.concat([buf, chunk]);
       if (buf.length >= 2 && buf.length >= 2 + buf.readUInt16BE(0)) {
         finish(parseARecords(buf.subarray(2, 2 + buf.readUInt16BE(0))));
       }
     });
+
     sock.once('error', () => {
       finish([]);
     });
+
     sock.once('close', () => {
       finish([]);
     });

@@ -1,13 +1,14 @@
-// core/lists/entries.ts — scan_entries rows: expiring threat blocks
-// the blocklistEntries generator emits, plus the pipeline writers:
-// scanEntryPublish (a candidate verdict auto-publishes, source 'scan')
-// and scanEntryRevalidationClose (a rejected rescan closes early).
-// add/remove are writeStore + publishBlocklistCdb like lists-update's
-// tail; sweepScanEntries is the scan-worker cron's expiry pass — it
-// only writes and republishes when an active row just went past expiry.
-// The official-brand guard reads the scam brand table — the only
-// lists → scamwatch edge, kept because "never block a real company's
-// domain" is a service-wide rule, not a scan detail.
+// core/lists/entries.ts — the scan_entries rows: expiring threat
+// blocks that the blocklistEntries generator emits, plus the scan
+// pipeline's writers: scanEntryPublish (a candidate verdict
+// auto-publishes with source 'scan') and scanEntryRevalidationClose
+// (a rejected rescan closes the entry early). add and remove are
+// writeStore plus publishBlocklistCdb, like the tail of lists-update;
+// sweepScanEntries is the scan-worker cron's expiry pass — it writes
+// and republishes only when an active row just went past expiry.
+// The official-brand guard reads the scam brand table. That is the
+// only lists → scamwatch edge, kept because "never block a real
+// company's domain" is a service-wide rule, not a scan detail.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { NxdError } from '../runtime/errors.ts';
@@ -83,6 +84,7 @@ export const scanEntryAdd = async (
 ): Promise<ScanEntryAddResult> => {
   const checked = scanEntryChecked(ctx, input, brandKey, days);
   const nowMs = ctx.deps.nowMs ?? Date.now();
+
   const result = await writeStore(
     ctx,
     (db) => {
@@ -90,6 +92,7 @@ export const scanEntryAdd = async (
         db
           .prepare('SELECT 1 AS x FROM scan_entries WHERE host = ?')
           .get(checked.host) !== undefined;
+
       const row: ScanEntryRow = {
         brandKey: checked.brandKey,
         expiresMs: nowMs + checked.days * DAY_MS,
@@ -100,11 +103,13 @@ export const scanEntryAdd = async (
         state: 'active',
         validatedMs: nowMs,
       };
+
       upsertScanEntryRow(db, row);
       return { existed, row };
     },
     { audit: `scan-entries add ${checked.host}` },
   );
+
   await publishBlocklist(ctx);
   return result;
 };
@@ -123,6 +128,7 @@ export const scanEntryRemove = async (
     },
     { audit: `scan-entries remove ${host}` },
   );
+
   await publishBlocklist(ctx);
   return host;
 };
@@ -140,11 +146,13 @@ export const sweepScanEntries = async (
   if (pending === 0) {
     return { expired: 0 };
   }
+
   const expired = await writeStore(
     ctx,
     (db) => expireScanEntryRows(db, nowMs),
     { audit: 'scan-entries expire' },
   );
+
   await publishBlocklist(ctx);
   return { expired };
 };
@@ -188,6 +196,7 @@ export const scanEntryPublish = async (
   if (publishSkipped(prior ?? undefined)) {
     return { published: false, row: prior as ScanEntryRow };
   }
+
   const nowMs = ctx.deps.nowMs ?? Date.now();
   const result = await writeStore(
     ctx,
@@ -198,6 +207,7 @@ export const scanEntryPublish = async (
       if (publishSkipped(existing)) {
         return { published: false, row: existing as ScanEntryRow };
       }
+
       const row: ScanEntryRow = {
         brandKey: checked.brandKey,
         expiresMs: nowMs + SCAN_ENTRY_DEFAULT_DAYS * DAY_MS,
@@ -208,11 +218,13 @@ export const scanEntryPublish = async (
         state: 'active',
         validatedMs: nowMs,
       };
+
       upsertScanEntryRow(db, row);
       return { published: true, row };
     },
     { audit: `scan-entries publish ${checked.host}` },
   );
+
   if (result.published) {
     await publishBlocklist(ctx);
   }
@@ -243,6 +255,7 @@ export const scanEntryRevalidationClose = async (
   if (!wasActive) {
     return;
   }
+
   await writeStore(
     ctx,
     (db) => {
@@ -253,5 +266,6 @@ export const scanEntryRevalidationClose = async (
     },
     { audit: `scan-entries close ${host}` },
   );
+
   await publishBlocklist(ctx);
 };

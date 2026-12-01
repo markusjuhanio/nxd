@@ -36,16 +36,16 @@ export const installOwned = async (
 // /etc/dnsdist/tls root:_dnsdist first. A failed child propagates
 // ExecError — runMain exits the child's own code and prints its line.
 export const syncDnsdistCert = async (ctx: ServerContext): Promise<void> => {
-  // the shared wildcardCrt path minus the
-  // .crt ext gives the .crt/.key basename pair (`wildcard_.` literal +
-  // the domain; an empty DOMAIN leaves the trailing dot)
+  // the shared wildcardCrt path minus the .crt extension gives the
+  // .crt/.key basename pair
   const base = wildcardCrt(ctx).slice(0, -'.crt'.length);
   const dst = ctx.dnsdistTlsDir;
+
   // verify the source pair before anything lands in /etc/dnsdist/tls:
   // both files must parse and the cert's public key must be the key's
-  // (a bad pair plus the restart takes all of DNS down,
-  // not just DoT). allowFail keeps a corrupt file from surfacing as
-  // ExecError; the verify failure is NxdError like the other checks.
+  // (a bad pair plus the restart takes all of DNS down, not just DoT).
+  // allowFail keeps a corrupt file from surfacing as ExecError; the
+  // verify failure is NxdError like the other checks.
   const quiet = {
     allowFail: true,
     runner: ctx.deps.runner,
@@ -67,6 +67,7 @@ export const syncDnsdistCert = async (ctx: ServerContext): Promise<void> => {
     [bin.openssl, 'pkey', '-in', `${base}.key`, '-pubout'],
     quiet,
   );
+
   if (
     crtOk.code !== 0 ||
     keyOk.code !== 0 ||
@@ -79,15 +80,17 @@ export const syncDnsdistCert = async (ctx: ServerContext): Promise<void> => {
       'cert/key pair does not verify, dnsdist not restarted',
     );
   }
+
   // mkdir -p, then chown + chmod 750
   mkdirSync(dst, { recursive: true });
   await run([bin.chown, 'root:_dnsdist', dst], { runner: ctx.deps.runner });
   chmodSync(dst, 0o750);
-  // installOwned, sequential: a
-  // .key failure leaves .crt copied, no restart
+
+  // sequential installs: a .key failure leaves .crt copied, no restart
   for (const ext of ['crt', 'key'] as const) {
     await installOwned(ctx, `${base}.${ext}`, join(dst, `wildcard.${ext}`));
   }
+
   // dnsdist re-reads certs only at startup
   await restartDnsdist(ctx);
 };

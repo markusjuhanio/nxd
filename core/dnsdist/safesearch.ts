@@ -19,7 +19,7 @@ export const SAFE_TARGETS = [
 // dotted-quad IPv4 or a lowercase-hex/colon IPv6-ish token.
 const SAFE_IP_RE = /^([0-9]{1,3}\.){3}[0-9]{1,3}$|^[0-9a-f]*:[0-9a-f:]+$/;
 
-// A and AAAA dig +short lookups, answer lines
+// A and AAAA dig +short lookups against the local unbound, answer lines
 // filtered to addresses, sorted unique. allowFail keeps partial stdout
 // on a non-zero dig exit; a rejected run (spawn error) yields no lines
 // for that type.
@@ -49,5 +49,6 @@ export const resolveSafeSearchIps = async (
       // spawn failure → empty output for this type
     }
   }
+
   return [...new Set(lines.filter((l) => SAFE_IP_RE.test(l)))].sort(cmpStr);
 };

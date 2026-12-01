@@ -36,14 +36,16 @@ export const setDebug = async (
   if (!exists) {
     throw new NxdError('not-found', `user not found: ${usr}`);
   }
-  // the public profiles are shared; the public
-  // page promises looked-up names are not stored
+
+  // the public profiles are shared, and the public page promises
+  // looked-up names are not stored
   if (usr === 'nxd_public') {
     throw new NxdError(
       'invalid',
       'debug mode is not allowed for nxd_public (shared public profiles)',
     );
   }
+
   // off → no expiry, else 1-60 minutes → now + minutes*60
   const nowSec = Math.floor((ctx.deps.nowMs ?? Date.now()) / 1000);
   const parsed = parseDebugMinutes(minutesArg);
@@ -51,8 +53,9 @@ export const setDebug = async (
     throw new NxdError('invalid', 'minutes must be 1-60, or off');
   }
   const exp = parsed === 'off' ? null : nowSec + parsed * 60;
-  // the keep-filter as a delete: the target user's
-  // rows and every expired row go, the new expiry appends in seq order.
+
+  // one transaction: the target user's rows and every expired row go,
+  // the new expiry appends in seq order
   await writeStore(
     ctx,
     (db) => {
@@ -63,8 +66,8 @@ export const setDebug = async (
     },
     { audit: `debug-user ${usr} ${minutesArg}` },
   );
-  // off deletes the RAM log (an rm failure throws);
-  // on prints the expiry
+
+  // off deletes the RAM log; an rm failure throws
   if (exp === null) {
     const logPath = join(ctx.debugDir, `${usr}.log`);
     const reason = rmForce(logPath);
@@ -83,11 +86,13 @@ export const getDebugState = (
 ): { expiresAt: number; logPath: string; user: string } => {
   const usr = resolveStoreUser(ctx, arg);
   const nowSec = Math.floor((ctx.deps.nowMs ?? Date.now()) / 1000);
+
   // last-in-seq-wins
   const expiries = new Map<string, number>();
   for (const d of readStore(ctx.dataDb, listDebugRows) ?? []) {
     expiries.set(d.user, Number(d.epoch));
   }
+
   const exp = expiries.get(usr);
   if (exp === undefined || exp <= nowSec) {
     throw new NxdError(

@@ -42,12 +42,15 @@ export const getUsage = (ctx: ServerContext, days: number): UsageData => {
   if (!Number.isInteger(days) || days < 1) {
     throw new NxdError('invalid', 'days must be a number, at least 1');
   }
+
   const nowMs = ctx.deps.nowMs ?? Date.now();
+
   // the window's oldest existing day (null = no data)
   const files = statsDayFiles(ctx, days, nowMs);
   const firstDay = files.length === 0 ? null : files[files.length - 1].ymd;
-  // the user/profile → acct map and the stats-off set
-  // over the store's profile rows in seq order
+
+  // the user/profile → acct map and the stats-off set over the store's
+  // profile rows in seq order
   const acc = new Map<string, string>();
   const off = new Set<string>();
   for (const r of storeProfiles(ctx)) {
@@ -57,13 +60,16 @@ export const getUsage = (ctx: ServerContext, days: number): UsageData => {
       off.add(k);
     }
   }
+
   const sums = statsSum(ctx, days, nowMs);
+
   const acctOf = (k: string): string => {
     const a = acc.get(k);
     return a === undefined || a === '' ? 'unknown' : a;
   };
   const sumOf = (k: string): { blocked: number; queries: number } =>
     sums.get(k) ?? { blocked: 0, queries: 0 };
+
   // per-account totals plus one row per user/profile key
   const byAcct = new Map<string, UsageAccount>();
   for (const k of acc.keys()) {
@@ -83,6 +89,7 @@ export const getUsage = (ctx: ServerContext, days: number): UsageData => {
       statsOff: off.has(k),
     });
   }
+
   // ratelimit refusal counters
   return {
     accounts: [...byAcct.values()],

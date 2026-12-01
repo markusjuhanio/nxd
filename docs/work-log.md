@@ -1,48 +1,49 @@
-## [2026-12-01 11:40] [nxd] [main] readability R8c comments + blank lines in core/accounts + core/users + core/profiles (done)
+## [2026-12-01 13:20] [nxd] [main] readability R8d comments + blank lines in core/lists + core/dnsdist (implemented, review clean)
 
-**Objective & Rationale**: roadmap item 9 R8 series, chunk 3 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `core/accounts`, `core/users` and `core/profiles`; zero behavior change.
+**Objective & Rationale**: roadmap item 9 R8 series, chunk 4 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `core/lists` and `core/dnsdist`; zero behavior change.
 
 **Implementation Plan Summary**:
-- Plan: [readability-r8c.md](file:///Users/markus/nxd/.agents/plans/readability-r8c.md) — 8 code files + roadmap R8 status
-- Three worker chunks, one per directory; only whitespace and comment text may change
-- Non-behavioral proof: `git diff --ignore-blank-lines` may show comment changes only; the existing test suite pins behavior
+- Plan: [readability-r8d.md](file:///Users/markus/nxd/.agents/plans/readability-r8d.md) — 16 code files + roadmap R8 status
+- Two worker chunks, one per directory; only whitespace and comment text may change
+- Non-behavioral proof: `git diff --ignore-blank-lines` comment-only + byte-identical transpiled emit + the test suite
 
 **Walkthrough Summary**:
-- plan written, `check-plan.sh` prints `plan ok`, self PLAN-REVIEW (Complexity 2/10, independent review skipped) found no issues
+- plan written, `check-plan.sh` prints `plan ok`, self PLAN-REVIEW (Complexity 3/10, independent review skipped) found no issues
 - owner approved the plan this session
-- three worker subagents edited one directory each; the parent verified `git diff --ignore-blank-lines` shows comment changes only (seven trailing-comment lines with identical code tokens) and fixed nothing — comments were accurate
+- two worker subagents edited one directory each; the parent verified `git diff --ignore-blank-lines` shows comment changes only (zero non-comment changed lines) and the transpiled emit is byte-identical for all 16 files
+- lists worker added blank lines across the fetcher/generator/entries functions and rewrote the dense file-header and function specs; dnsdist worker did the same across all ten files (~25 blank lines in stats.ts alone)
 - `npm run check` green — typecheck + lint + prettier + 821/821 tests
-- change review round 1 no findings; the reviewer also proved byte-identical emitted JS via `ts.transpileModule` removeComments on all 8 files
-- roadmap R8c marked done; a second docs review of the roadmap line (edited after the first review mark) also found no issues
+- change review round 1 no findings (full-review, 3 scouts)
+- owner committed `aafacc1` + `cfdc42d` mid-review (unrelated files); the R8d diff sits cleanly on top
 
 **Evidence**:
 - Verified: `check-plan.sh` prints `plan ok` on the plan file — command output this session
-- Verified: plan approved — owner "y" this session
+- Verified: emit check printed `16 files checked`, exit 0 — command output this session
+- Verified: `git diff --ignore-blank-lines` non-comment changed-line count is 0 — command output this session
 - Verified: `npm run check` green, 821/821 tests — command output this session
 - Verified: change review round 1 no findings — report `.agents/reports/verification-findings.md` read this session
-- Verified: comment-only diff — `git diff --ignore-blank-lines` output read this session
-- Verified: owner output `deployed dd39f14`, `baseline saved: 349 entries`, `check` all OK — owner paste this session
+- Verified: plan approved — owner "y" this session
 
 **Execution Rules**: whitespace/comment edits only — any non-comment line in `git diff --ignore-blank-lines` is a mistake
 
 **Current Status / TODOs**:
 - [x] plan written, checked, approved by owner
-- [x] implement R8c per plan (three worker chunks)
+- [x] implement R8d per plan (two worker chunks)
 - [x] local checks + change review
-- [x] commit + push (`dd39f14`)
-- [x] owner server steps after push: deploy → file-check accept → check — all passed
+- [ ] commit + push
+- [ ] owner server steps after push: deploy → deploy status → file-check → file-check accept → check
 
 **Blockers**: None
 
-**Files Modified**: core/accounts/{accounts,lifecycle}.ts, core/users/{lifecycle,own-domains,users-cdb,users}.ts, core/profiles/{lifecycle,mobileconfig}.ts, docs/plans/roadmap.md, docs/work-log.md
-**Plan**: .agents/plans/readability-r8c.md
-**Git Context**: `dd39f14` separate steps and simplify comments in accounts, users and profiles (on top of owner commit `48289a0`)
-**Cycle**: Started 2026-12-01 11:40; Finished 2026-12-01 12:32; Plan rounds -; Change rounds 2; Owner steps 1/1
+**Files Modified**: core/lists/{blocklist,entries,fetch,host,sources,whitelist}.ts, core/dnsdist/{certs,debug,dnsdist,doh,dot,limits,ratelimit,safesearch,stats,usage}.ts, docs/plans/roadmap.md, docs/work-log-archive/2026-12.md, docs/work-log.md
+**Plan**: .agents/plans/readability-r8d.md
+**Git Context**: `cfdc42d` add adservice.google.com to nxd-ads (head, pushed; R8d diff uncommitted on top)
+**Cycle**: Started 2026-12-01 12:50; Finished -; Plan rounds -; Change rounds 1; Owner steps 0/5
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (`dd39f14`)
-**Deployed**: Yes (`dd39f14`)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
 

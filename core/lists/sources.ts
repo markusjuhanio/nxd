@@ -1,11 +1,11 @@
 // core/lists/sources.ts — the blocklist catalog: the URL → category
-// map lists-update syncs the lists table
-// from at the start of every run, and listFileName the url →
-// downloaded-file name rule lists-update writes and the CDB
-// generator reads back. A new blocklist goes into this catalog and the
-// next `lists-update` run picks it up; removing a line deletes the
-// row and its downloaded file on the next run (the file:// paths must
-// stay the core/lists/custom/ deploy targets, manifest row
+// map that lists-update syncs the lists table from at the start of
+// every run, and listFileName, the url → downloaded-file name rule
+// that lists-update writes and the CDB generator reads back. A new
+// blocklist goes into this catalog and the next `lists-update` run
+// picks it up; removing a line deletes the row and its downloaded
+// file on the next run. The file:// paths must stay the
+// core/lists/custom/ deploy targets (manifest row
 // core/lists/custom/).
 import { createHash } from 'node:crypto';
 
@@ -22,11 +22,11 @@ export const LIST_CATEGORIES: readonly ListCategory[] = [
   'threat',
 ];
 
-// url → category:
-// oisd/popupads/pro/nxd-ads → ads;
-// tif/fake/DNSBunker CTI/nxd-threat → threat; dyndns → dyndns;
-// nsfw/nxd-kids → adult; gambling → gambling; nosafesearch →
-// nosafesearch; doh-vpn-proxy-bypass → bypass; anti.piracy → piracy.
+// url → category: the oisd, popupads and pro lists plus nxd-ads are
+// ads; tif, fake, the DNSBunker CTI list and nxd-threat are threat;
+// dyndns is dyndns; nsfw and nxd-kids are adult; gambling is
+// gambling; nosafesearch is nosafesearch; doh-vpn-proxy-bypass is
+// bypass; anti.piracy is piracy.
 export const LIST_SOURCES: ReadonlyMap<string, ListCategory> = new Map<
   string,
   ListCategory

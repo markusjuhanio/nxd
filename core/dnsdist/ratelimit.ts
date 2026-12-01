@@ -17,11 +17,11 @@ export interface RatelimitStats {
   user: number; // sum of the values keyed anything else
 }
 
-// the shared key=value parser both readers
-// (readRatelimit, live's LIMIT poll) use. The key is up to the first
-// '=', the value up to the second; lines without '=' give an empty
-// value. Records, not split artifacts: a trailing newline does not
-// create an empty record (middle empty lines DO produce ''/'' rows).
+// the shared key=value parser both readers (readRatelimit, live's
+// LIMIT poll) use. The key is up to the first '=', the value up to the
+// second; lines without '=' give an empty value. A trailing newline
+// does not create an empty record, but empty lines in the middle DO
+// produce ''/'' rows.
 export const parseRatelimitEntries = (text: string): RatelimitEntry[] => {
   const lines = text.split('\n');
   if (lines.at(-1) === '') {
@@ -50,6 +50,7 @@ export const readRatelimit = (ctx: ServerContext): RatelimitStats => {
   if (text === null) {
     return out;
   }
+
   const rows: { line: string; num: number }[] = [];
   for (const { key, value } of parseRatelimitEntries(text)) {
     // the sums use the parsed key/value directly
@@ -60,8 +61,10 @@ export const readRatelimit = (ctx: ServerContext): RatelimitStats => {
     }
     rows.push({ line: `${value} ${key}`, num: awkNum(`${value} ${key}`) });
   }
+
   // numeric descending sort on the "value key" lines
   sortNumDesc(rows);
+
   out.entries = rows.map((r) => {
     const f: (string | undefined)[] = r.line.trim().split(/\s+/);
     return { key: f[1] ?? '', value: f[0] ?? '' };

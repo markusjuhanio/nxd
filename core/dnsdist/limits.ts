@@ -34,9 +34,9 @@ export const storeLimits = (ctx: ServerContext): Map<string, string> => {
   return new Map(rows.map((r) => [r.key, r.value]));
 };
 
-// the write path: existence check (@account and user
-// both look the id up in the store), store row
-// set/delete, bundle republish, _ip restart.
+// the write path: existence check (@account and user both look the id
+// up in the store), store row set/delete, bundle republish, _ip
+// restart.
 // Throws NxdError for the reported failures and lets ExecError
 // propagate — a publish failure leaves the DB committed and the audit
 // line written (the generated file stays stale until the next write).
@@ -46,10 +46,11 @@ export const applyLimit = async (
   qps: string,
 ): Promise<void> => {
   const qn = parseInt64(qps);
-  // existence check only for positive limits on
-  // real targets (never _ip): @[account] and user both look the id up
-  // in the store (a missing/corrupt store reads as absent), else the
-  // check exits before any write.
+
+  // existence check only for positive limits on real targets (never
+  // _ip): @[account] and user both look the id up in the store (a
+  // missing/corrupt store reads as absent), else the check exits
+  // before any write
   if (qn !== null && qn > 0n && usr !== '_ip') {
     if (usr.startsWith('@')) {
       const acct = usr.slice(1);
@@ -67,8 +68,8 @@ export const applyLimit = async (
       }
     }
   }
-  // a 0 limit on a real target deletes the
-  // key; _ip keeps an explicit 0 (it disables the per-IP limit).
+  // a 0 limit on a real target deletes the key; _ip keeps an explicit
+  // 0 — it disables the per-IP limit
   await writeStore(
     ctx,
     (db) => {
@@ -80,7 +81,8 @@ export const applyLimit = async (
     },
     { audit: `rate-limit ${usr} ${qps}` },
   );
-  // only _ip restarts dnsdist (read at startup only)
+
+  // only _ip restarts dnsdist — the limit is read at startup only
   if (usr === '_ip') {
     await restartDnsdist(ctx);
   }

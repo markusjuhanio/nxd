@@ -15,8 +15,8 @@ export interface StatDayFile {
   ymd: string;
 }
 
-// the per-day -r file list for today and the days before
-// in ascending age order (today first).
+// the per-day file list for today and the days before, in ascending
+// age order (today first).
 export const statsDayFiles = (
   ctx: ServerContext,
   days: number,
@@ -33,17 +33,18 @@ export const statsDayFiles = (
   return out;
 };
 
-// today's dnsdist
-// totals: today's stats file's `_all` row, fields 2/3 numerically
-// coerced (missing file or row → 0/0).
+// today's dnsdist totals: today's stats file's `_all` row, fields 2/3
+// numerically coerced (missing file or row → 0/0).
 export const todayTotals = (ctx: ServerContext, nowMs: number): StatTotals => {
   const todayFiles = statsDayFiles(ctx, 1, nowMs);
   const todayFile = todayFiles.length === 0 ? undefined : todayFiles[0];
+
   const allLine = (
     todayFile !== undefined ? (readIfExists(todayFile.path) ?? '') : ''
   )
     .split('\n')
     .find((l) => l.trim().split(/\s+/)[0] === '_all');
+
   const statF = allLine?.trim().split(/\s+/) ?? [];
   return { blocked: awkNum(statF[2] ?? ''), queries: awkNum(statF[1] ?? '') };
 };
@@ -62,11 +63,13 @@ export const statsSum = (
     if (text === null) {
       continue;
     }
+
     for (const line of text.split('\n')) {
       const f = line.split(/\s+/).filter((s) => s !== '');
       if (f.length !== 3) {
         continue;
       }
+
       const cur = sums.get(f[0]) ?? { blocked: 0, queries: 0 };
       cur.queries += awkNum(f[1]);
       cur.blocked += awkNum(f[2]);
@@ -76,15 +79,14 @@ export const statsSum = (
   return sums;
 };
 
-// strict YYYY-MM-DD.stats digit shape;
-// the listing is name-only, so dirs count too.
+// strict YYYY-MM-DD.stats digit shape; the listing is name-only, so
+// directories count too.
 export const isStatsDayName = (name: string): boolean => {
   return /^\d{4}-\d{2}-\d{2}\.stats$/.test(name);
 };
 
-// the looser day-file match:
-// exactly 16 chars, '-' at index 4 and 7, '.stats' tail; the other
-// positions accept any character.
+// the looser day-file match: exactly 16 chars, '-' at index 4 and 7,
+// '.stats' tail; the other positions accept any character.
 export const isStatsGlobName = (name: string): boolean => {
   return (
     name.length === 16 &&
@@ -112,10 +114,12 @@ export const statsAllTime = (ctx: ServerContext): StatTotals => {
   } catch {
     return out; // missing dir → zeros
   }
+
   let text = '';
   for (const name of names.filter(isStatsGlobName).sort(cmpStr)) {
     text += readIfExists(`${ctx.statsDir}/${name}`) ?? '';
   }
+
   const lines = text.split('\n');
   if (lines.at(-1) === '') {
     lines.pop();
@@ -130,46 +134,54 @@ export const statsAllTime = (ctx: ServerContext): StatTotals => {
   return out;
 };
 
-// daily retention: per-profile rows 90 days; the
-// service total (_all) is kept (one anonymous line per day).
+// daily retention: per-profile rows are kept 90 days; the service
+// total (_all) is kept longer — one anonymous line per day.
 export const trimStats = (ctx: ServerContext, nowMs: number): void => {
   const keepRows = daysAgoYmd(90, nowMs);
+
   let names: string[];
   try {
     names = readdirSync(ctx.statsDir);
   } catch {
     return; // unreadable dir → nothing to trim
   }
+
   for (const name of names.filter(isStatsGlobName).sort(cmpStr)) {
     if (cmpStr(name.slice(0, 10), keepRows) >= 0) {
       continue;
     }
+
     const path = `${ctx.statsDir}/${name}`;
     const text = readIfExists(path);
     if (text === null) {
       continue; // unreadable entry → skipped
     }
+
     const lines = text.split('\n');
     if (lines.at(-1) === '') {
       lines.pop();
     }
-    // any record not starting "_all " rewrites the file
+
+    // a file whose rows are all "_all" is already fully trimmed
     if (!lines.some((l) => !l.startsWith('_all '))) {
       continue;
     }
+
     const kept = lines.filter((l) => l.startsWith('_all '));
-    // kept lines each with a newline, empty result leaves an empty
+    // kept lines each with a newline; an empty result leaves an empty
     // file. Atomic: a crash mid-write never leaves a truncated day file.
     atomicWrite(path, kept.length === 0 ? '' : `${kept.join('\n')}\n`, 0o644);
   }
+
   // /var/lib/nxd-threats/<date>.log: the queried names expire with the
-  // same 90-day window — whole files, nothing kept inside them.
+  // same 90-day window — whole files, nothing kept inside them
   let threats: string[];
   try {
     threats = readdirSync(ctx.threatsDir);
   } catch {
     return;
   }
+
   for (const name of threats) {
     if (
       /^\d{4}-\d{2}-\d{2}\.log$/.test(name) &&
@@ -184,8 +196,8 @@ export const trimStats = (ctx: ServerContext, nowMs: number): void => {
   }
 };
 
-// remove the user's rows
-// from PAST days' files (today's is left for dnsdist to update itself).
+// remove the user's rows from PAST days' files — today's is left for
+// dnsdist to update itself.
 // Only *.stats names without a leading dot, sorted; a file with no
 // matching row is untouched; the rewrite keeps rows newline-terminated
 // (empty → empty file).
@@ -201,27 +213,33 @@ export const statsDrop = (
   } catch {
     return; // unreadable dir → nothing to do
   }
+
   const todayName = `${localYmd(nowMs)}.stats`;
   const re = new RegExp(`^${user}/${profileRe} `);
   const files = names
     .filter((n) => n.endsWith('.stats') && !n.startsWith('.'))
     .sort(cmpStr);
+
   for (const name of files) {
     if (name === todayName) {
       continue; // today's file is never rewritten
     }
+
     const path = `${ctx.statsDir}/${name}`;
     const text = readIfExists(path);
     if (text === null) {
       continue; // missing/unreadable → skipped
     }
+
     const lines = text.split('\n');
     if (lines.at(-1) === '') {
       lines.pop(); // a trailing newline is not an empty record
     }
+
     if (!lines.some((l) => re.test(l))) {
       continue; // no matching row → file untouched
     }
+
     const kept = lines.filter((l) => !re.test(l));
     atomicWrite(path, kept.length === 0 ? '' : `${kept.join('\n')}\n`, 0o644);
   }
@@ -244,22 +262,27 @@ export const threatDrop = (
   const files = names
     .filter((n) => n.endsWith('.log') && !n.startsWith('.'))
     .sort(cmpStr);
+
   for (const name of files) {
     if (name === todayName) {
       continue;
     }
+
     const path = `${ctx.threatsDir}/${name}`;
     const text = readIfExists(path);
     if (text === null) {
       continue;
     }
+
     const lines = text.split('\n');
     if (lines.at(-1) === '') {
       lines.pop();
     }
+
     if (!lines.some((l) => re.test(l))) {
       continue;
     }
+
     const kept = lines.filter((l) => !re.test(l));
     atomicWrite(path, kept.length === 0 ? '' : `${kept.join('\n')}\n`, 0o644);
   }
@@ -273,6 +296,7 @@ export const dohDump = (
 ): { buckets: Map<number, number>; lastTs: number | null } => {
   let lastTs: number | null = null;
   const buckets = new Map<number, number>();
+
   for (const line of text.split('\n')) {
     const t = line.trim();
     if (t.startsWith('last=')) {
@@ -296,15 +320,18 @@ export const dohDump = (
 export const dohDelta = (prev: Map<number, number>, text: string): number => {
   const { buckets } = dohDump(text);
   let d = 0;
+
   for (const [m, n] of buckets) {
     const old = prev.get(m) ?? 0;
     d += n >= old ? n - old : n;
     prev.set(m, n);
   }
+
   for (const m of prev.keys()) {
     if (!buckets.has(m)) {
       prev.delete(m);
     }
   }
+
   return d;
 };

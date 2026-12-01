@@ -31,6 +31,8 @@ export const dohHttpStatus = (opts: {
         return sock;
       },
     });
+
+    // settle exactly once: first outcome wins, the client always closes
     let settled = false;
     let timer: NodeJS.Timeout | null = null;
     const done = (fn: () => void): void => {
@@ -44,6 +46,7 @@ export const dohHttpStatus = (opts: {
       client.close();
       fn();
     };
+
     if (opts.timeoutMs > 0) {
       timer = setTimeout(() => {
         done(() => {
@@ -51,11 +54,13 @@ export const dohHttpStatus = (opts: {
         });
       }, opts.timeoutMs);
     }
+
     client.on('error', (err) => {
       done(() => {
         reject(err);
       });
     });
+
     const req = client.request({
       ':authority': opts.sni,
       ':method': 'GET',

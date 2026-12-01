@@ -1,15 +1,16 @@
 // core/lists/whitelist.ts — the repo-owned global allow list
-// (nxd-whitelist): core/lists/custom/nxd-whitelist.txt deploys to
-// ctx.listsSrcDir and every name in it lands as an allow rule in
+// (nxd-whitelist). core/lists/custom/nxd-whitelist.txt deploys to
+// ctx.listsSrcDir, and every name in it lands as an allow rule in
 // every users.cdb profile record — a false flag in any blocklist is
-// undone for the whole service with one committed line. Not a
-// `lists` row: it is never fetched and never counted in check's
-// fetch ok/total; an edit takes effect on the next bundle-build or
-// any store write (usersCdbEntries reads it at build time). The
-// lines parse with the blocklist rule (parseListLine — `||name^`
-// covers the name and everything below it, a bare name is exact) and
-// carry the same allow-beats-deny, never-beats-SafeSearch semantics
-// as own-domain allows.
+// undone for the whole service with one committed line.
+//
+// The file is not a `lists` row: it is never fetched and never
+// counted in check's fetch ok/total. An edit takes effect on the
+// next bundle-build or any store write (usersCdbEntries reads it at
+// build time). The lines parse with the blocklist rule
+// (parseListLine — a `||name^` covers the name and everything below
+// it, a bare name is exact) and carry the same allow-beats-deny,
+// never-beats-SafeSearch semantics as own-domain allows.
 import { join } from 'node:path';
 
 import type { OwnRule } from '../cdb/records.ts';
@@ -26,6 +27,7 @@ export const whitelistRules = (ctx: ServerContext): OwnRule[] => {
   if (text === null) {
     return [];
   }
+
   const rules: OwnRule[] = [];
   for (const raw of text.split('\n')) {
     const parsed = parseListLine(raw);
