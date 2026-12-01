@@ -21,3 +21,4 @@
 ||pongo.is.fi^
 
 ||amazon-adsystem.com^
+||ad.doubleclick.net^
