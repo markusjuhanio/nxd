@@ -1,4 +1,4 @@
-## [2026-12-01 15:10] [nxd] [main] readability R8g comments + blank lines in commands/checks, commands/api, api/ (plan approved, not started)
+## [2026-12-01 15:34] [nxd] [main] readability R8g comments + blank lines in commands/checks, commands/api, api/ (done)
 
 **Objective & Rationale**: roadmap item 9 R8 series, chunk 7 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `commands/checks`, `commands/api` and `api/`; zero behavior change.
 
@@ -13,6 +13,7 @@
 - two worker chunks edited the two file groups (commands side 8 files, api side 2 files); 10 files changed, blank lines + comment text only — one dead commented-out block removed in `inspect.ts`, one redundant comment removed in `api/server.ts`
 - parent verified: `git diff --ignore-blank-lines` comment-only (one identical line moved around a moved blank line in `api-ctl.ts`), `ts.transpileModule` emit with `removeComments` byte-identical for all 10 files, `npm run check` green — typecheck + lint + prettier + 821/821 tests
 - change review round 1: 1 low (comment above `wl` claimed a row value; `wl` labels section headings) → comment moved below `wl`; round 2 no findings
+- owner server steps passed: `deploy` applied the `commands/` + `api/` diffs → `f9b3140`, `deploy status` in sync, `file-check accept` baseline 349, `check` all OK (`Files · OK`)
 
 **Evidence**:
 - Verified: `check-plan.sh` prints `plan ok` on the plan file — command output this session
@@ -21,72 +22,27 @@
 - Verified: emit comparison — `EMIT IDENTICAL` ×10 via `ts.transpileModule` `removeComments` — command output this session
 - Verified: `npm run check` green, 821/821 tests — command output this session
 - Verified: change review round 2 no findings — report `.agents/reports/verification-findings.md` read this session
+- Verified: owner server steps passed — deploy/status/file-check/check output pasted by owner this session (`repo: f9b3140 · deployed: f9b3140`, `check` all OK)
 
 **Execution Rules**: whitespace/comment edits only — any non-comment line in `git diff --ignore-blank-lines` is a mistake.
 
 **Current Status / TODOs**:
 - [x] plan written, checked, approved by owner
-- [ ] implement R8g per plan (two worker chunks)
-- [ ] local checks + change review
-- [ ] commit + push
-- [ ] owner server steps after push: deploy → deploy status → file-check accept → check
-
-**Blockers**: None
-
-**Files Modified**: none yet
-**Plan**: .agents/plans/readability-r8g.md
-**Git Context**: `ce5435a` record r8f deploy verification (head, pushed)
-**Cycle**: Started 2026-12-01 15:10; Finished -; Plan rounds -; Change rounds -; Owner steps -/1
-
-**Verification Status**: Not Verified
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-01 14:28] [nxd] [main] readability R8f comments + blank lines in core/scamwatch (done)
-
-**Objective & Rationale**: roadmap item 9 R8 series, chunk 6 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `core/scamwatch`; zero behavior change.
-
-**Implementation Plan Summary**:
-- Plan: [readability-r8f.md](file:///Users/markus/nxd/.agents/plans/readability-r8f.md) — 9 code files + roadmap R8 status
-- Two worker chunks: queue pipeline (queue/submit/worker/status) and discovery + scanning (discovery/scanner/verdicts/reports/intake); only whitespace and comment text may change
-- Non-behavioral proof: `git diff --ignore-blank-lines` comment-only + byte-identical transpiled emit + the test suite
-
-**Walkthrough Summary**:
-- plan written, `check-plan.sh` prints `plan ok`, self PLAN-REVIEW (Complexity 3/10, independent review skipped)
-- owner approved the plan this session
-- two worker subagents edited the two file groups; parent verified `git diff --ignore-blank-lines` shows comment/blank changes only and the transpiled emit is byte-identical for 8 files — `queue.ts` differs only in the planned `--` SQL-comment line inside its schema string (the `roadmap 6b` task-id reference dropped)
-- ~50 blank lines added and ~5 comment blocks rewritten across the 9 files; comments were already mostly plain (post-R1 code), so few rewrites were needed
-- `npm run check` green — typecheck + lint + prettier + 821/821 tests
-- change review round 1 no findings (full-review; the reviewer ran its own emit comparison — same result)
-
-**Evidence**:
-- Verified: `check-plan.sh` prints `plan ok` on the plan file — command output this session
-- Verified: emit check printed `EMIT IDENTICAL` ×8 and `EMIT DIFFERS` only for `queue.ts` (the planned SQL-comment change inside the schema string) — command output this session
-- Verified: `git diff --ignore-blank-lines` shows only `//`/`--` comment changes and blank lines — command output this session
-- Verified: `npm run check` green, 821/821 tests — command output this session
-- Verified: change review round 1 no findings — report `.agents/reports/verification-findings.md` read this session
-- Verified: plan approved — owner "y" this session
-
-**Execution Rules**: whitespace/comment edits only — any non-comment line in `git diff --ignore-blank-lines` is a mistake (the one `--` SQL-comment line in `queue.ts` was the approved exception)
-
-**Current Status / TODOs**:
-- [x] plan written, checked, approved by owner
-- [x] implement R8f per plan (two worker chunks)
+- [x] implement R8g per plan (two worker chunks)
 - [x] local checks + change review
-- [x] commit + push (`7e5fecc`)
-- [x] owner server steps after push: deploy → deploy status → file-check accept → check — all passed (owner ran `deploy; deploy status; file-check accept; check` in one go: `repo: 7e5fecc · deployed: 7e5fecc`, `server is in sync with the repo`, `baseline saved: 349 entries`, `check` all OK, `Files · OK`)
+- [x] commit + push (`f9b3140`)
+- [x] owner server steps after push: deploy → deploy status → file-check accept → check — all passed
 
 **Blockers**: None
 
-**Files Modified**: core/scamwatch/{discovery,intake,queue,reports,scanner,status,submit,verdicts,worker}.ts, docs/plans/roadmap.md, docs/work-log.md
-**Plan**: .agents/plans/readability-r8f.md
-**Git Context**: `7e5fecc` separate steps and simplify comments in scamwatch (head, pushed)
-**Cycle**: Started 2026-12-01 14:28; Finished 2026-12-01 14:58; Plan rounds -; Change rounds 1; Owner steps 3/3
+**Files Modified**: api/{ctl,server}.ts, commands/api/api-ctl.ts, commands/checks/{check-all,check-details,inspect,scan-domain,scan-entries,scan-queue,scan-reports}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: .agents/plans/readability-r8g.md
+**Git Context**: `f9b3140` separate steps and simplify comments in checks and api (head, pushed)
+**Cycle**: Started 2026-12-01 15:10; Finished 2026-12-01 15:34; Plan rounds -; Change rounds 2; Owner steps 1/1
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (`7e5fecc`)
-**Deployed**: Yes (`7e5fecc`)
+**Pushed**: Yes (`f9b3140`)
+**Deployed**: Yes (`f9b3140`)
 **Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
