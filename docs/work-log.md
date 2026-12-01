@@ -13,12 +13,14 @@
 - `npm run check` green: typecheck, lint, format, 836 tests.
 - Change review: round 1 found 1 low (broken Finnish word + missing comma in the new `02-reference.md` row) — fixed; round 2 no findings.
 - Docs updated in the same change: KI server 05 deploy bullet, conventions deploy-confirm line, `02-reference.md` `deploy status` row (Finnish), roadmap item 11 marked done.
+- Owner server verification passed after push: deploy `081a09a`, `deploy status` showed `(deploy-test-tag)` on both hashes, tag deleted, `file-check accept` baseline 350, `check` all OK.
 
 **Evidence**:
 - Verified: plan approved — owner "y" this session.
 - Verified: focused deploy tests pass — 71/71 — command output this session.
 - Verified: `npm run check` green — typecheck + lint + prettier + 836/836 tests — command output this session.
 - Verified: change review round 2 clean — `Change review #2: no findings`; report `.agents/reports/verification-findings.md` this session.
+- Verified: owner server steps passed — `deploy` printed `deployed 081a09a`; `deploy status` printed `repo: 081a09a (deploy-test-tag) · deployed: 081a09a (deploy-test-tag)` + in sync; tag deleted (`was 081a09a`); `file-check accept` saved 350 entries; `check` WORKS all OK — owner-pasted output this session.
 
 **Execution Rules**:
 - Follow the plan file; owner docs (manual) in Finnish per conventions.md; change review before HANDOFF.
@@ -28,70 +30,18 @@
 - [x] implement plan
 - [x] `npm run check` green
 - [x] change review (2 rounds)
-- [ ] owner manual verification on mini (tag test, before commit)
+- [x] owner manual verification on mini — passed
 
 **Blockers**: None
 
 **Files Modified**: server/deploy-scan.ts, tests/server/deploy.test.ts, docs/ki/{conventions.md,server/05-monitoring-and-cli.md}, docs/manual/02-reference.md, docs/plans/roadmap.md, docs/work-log.md
 **Plan**: .agents/plans/deploy-status-tag.md
-**Git Context**: `2ab4501` record why list urls deploy verification (head)
-**Cycle**: Started 2026-12-01 21:10; Finished -; Plan rounds 0 (skipped — Complexity 1-3); Change rounds 2; Owner steps 0/2
+**Git Context**: `081a09a` show tag names in deploy status (head, pushed)
+**Cycle**: Started 2026-12-01 21:10; Finished 2026-12-01 21:37; Plan rounds 0 (skipped — Complexity 1-3); Change rounds 2; Owner steps 3/3
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-01 20:42] [nxd] [main] why source list URLs (roadmap item 10)
-
-**Objective & Rationale**: roadmap item 10 — extend `why` so it also shows which downloaded blocklist URLs contain the queried domain. The server keeps no per-list provenance inside the CDB, so the command scans the current list files for the profile-relevant categories.
-
-**Implementation Plan Summary**:
-- Plan: [why-list-sources.md](file:///Users/markus/nxd/.agents/plans/why-list-sources.md) — approved by owner 2026-12-01.
-- Extend `why` with a `list urls` row; scan only the categories that affect the selected profile and map hits through the `lists` table and `listFileName`.
-- Share one exact/and-below host matcher between own rules, whitelist rules and list-file provenance.
-- Update tests, command help, KI docs and Finnish owner docs in the same commit.
-
-**Walkthrough Summary**:
-- Gathered the `why` flow, list parsing and CDB decision paths before drafting.
-- Plan review ran 2 rounds: 5 findings fixed in round 1, no findings in round 2.
-- Owner approved the plan this session.
-- Implemented the shared `nameRuleMatches` helper, `core/lists/provenance.ts`, the `sources` field in `getWhy`, the `list urls` output and the command-list help text.
-- Worker chunks updated the unit/command tests and the KI/Finnish docs; parent verified the focused tests, full check and diffs.
-- Change review ran 2 rounds: 1 low owner-doc wording finding fixed, then no findings.
-- `npm run check` is green: typecheck, lint, format and 833 tests.
-- Owner verified on mini after push: deploy `0238576`, `deploy status` in sync, `file-check accept`, `check` OK and `why x.pongo.hs.fi` showed the ads list URL.
-
-**Evidence**:
-- Verified: plan approved — owner "approved, start implementation" this session.
-- Verified: plan review round 2 clean — `Plan review #2: no findings`; reports in `.agents/reports/plan-review-why-list-sources*.md`.
-- Verified: `check-plan.sh` prints `plan ok` — command output this session.
-- Verified: focused tests pass — 39/39 across validate, provenance, domain, why and command-list tests — command output this session.
-- Verified: change review round 2 clean — `Change review #2: no findings`; report `.agents/reports/verification-findings.md` this session.
-- Verified: `npm run check` green — typecheck + lint + prettier + 833/833 tests after the owner-doc wording fix — command output this session.
-- Verified: owner server steps passed — deploy output `deployed 0238576`, `deploy status` showed `repo: 0238576 · deployed: 0238576` in sync, `file-check accept` saved the baseline and `check` was all OK including `Files · OK` — owner-pasted output this session.
-- Verified: `why nxd_markus default x.pongo.hs.fi` showed `list urls · 1` and `ads · file:///opt/nxd/dns/lists/nxd-ads.txt` — owner-pasted output this session.
-
-**Execution Rules**:
-- Follow the plan file; owner docs (manual) in Finnish per conventions.md; change review before HANDOFF.
-
-**Current Status / TODOs**:
-- [x] plan written, reviewed (2 rounds), approved by owner
-- [x] implement plan steps 1–7
-- [x] `npm run check` green
-- [x] change review (2 rounds)
-- [x] owner manual verification after push — passed
-
-**Blockers**: None
-
-**Files Modified**: commands/checks/why.ts, core/cdb/decide.ts, core/checks/domain.ts, core/lists/{provenance,whitelist}.ts, core/pure/validate.ts, core/system/command-list.ts, docs/ki/{conventions.md,core/01-shared-core.md,server/02-profiles-and-filtering.md,server/05-monitoring-and-cli.md}, docs/manual/{02-reference.md,03-troubleshooting.md}, docs/plans/roadmap.md, tests (commands/checks/why, core/checks/domain, core/lists/provenance, core/pure/validate, core/system/command-list), docs/work-log.md
-**Plan**: .agents/plans/why-list-sources.md
-**Git Context**: `0238576` show source list urls in why (head, pushed)
-**Cycle**: Started 2026-12-01 19:57; Finished 2026-12-01 20:42; Plan rounds 2; Change rounds 2; Owner steps 5/5
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (`0238576`)
-**Deployed**: Yes (`0238576`)
+**Pushed**: Yes (`081a09a`)
+**Deployed**: Yes (`081a09a`)
 **Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
