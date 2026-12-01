@@ -1,4 +1,4 @@
-## [2026-12-01 17:40] [nxd] [main] readability R8i comments + blank lines in commands/users (in progress)
+## [2026-12-01 18:51] [nxd] [main] readability R8i comments + blank lines in commands/users (done)
 
 **Objective & Rationale**: roadmap item 9 R8 series, chunk 9 of 9 (last) — insert blank lines between logical steps and rewrite unclear comments in plain English in `commands/users`; zero behavior change. Series R1–R8i complete after this.
 
@@ -20,7 +20,7 @@
 - Verified: `npm run check` green, 821/821 tests — command output this session
 - Verified: change review round 2 no findings — report `.agents/reports/verification-findings.md` this session
 - Verified: review findings' sources — `core/dnsdist/stats.ts:137-138`, `core/profiles/lifecycle.ts:173-185`, `core/users/users.ts:22-24,44-46` read this session
-- Unverified: deployed state on mini — owner runs the deploy steps after push (comment-only change, no behavior expected)
+- Verified: owner server steps passed — deploy/status/file-check/check output pasted by owner this session (`repo: 8e06c47 · deployed: 8e06c47`, in sync, `check` all OK, `Files · OK`)
 
 **Execution Rules**: whitespace/comment edits only — any non-comment line in `git diff --ignore-blank-lines` is a mistake.
 
@@ -28,69 +28,19 @@
 - [x] plan written, checked, approved (pre-approved by owner)
 - [x] implement R8i per plan (two worker chunks)
 - [x] local checks + change review (2 rounds)
-- [ ] commit + push — message `separate steps and simplify comments in commands/users`
-- [ ] owner server steps after push: deploy → deploy status → file-check accept → check
+- [x] commit + push — `8e06c47`, pushed
+- [x] owner server steps after push: deploy → deploy status → file-check accept → check — all passed
 
 **Blockers**: None
 
 **Files Modified**: commands/users/*.ts (24 files), docs/plans/roadmap.md, docs/work-log.md
 **Plan**: .agents/plans/readability-r8i.md
-**Git Context**: `40e77f1` record r8h deploy verification (HEAD); changes uncommitted
-**Cycle**: Started 2026-12-01 17:00; Finished -; Plan rounds -; Change rounds 2; Owner steps 0/4
+**Git Context**: `8e06c47` separate steps and simplify comments in commands/users (head, pushed)
+**Cycle**: Started 2026-12-01 17:00; Finished 2026-12-01 18:51; Plan rounds -; Change rounds 2; Owner steps 4/4
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-01 16:50] [nxd] [main] readability R8h comments + blank lines in commands/system + server/ (done)
-
-**Objective & Rationale**: roadmap item 9 R8 series, chunk 8 of 9 — insert blank lines between logical steps and rewrite unclear comments in plain English in `commands/system` and `server/` (deploy scripts + service configs); zero behavior change.
-
-**Implementation Plan Summary**:
-- Plan: [readability-r8h.md](file:///Users/markus/nxd/.agents/plans/readability-r8h.md) — 37 files across TS + six config formats, three worker chunks (W1 TypeScript, W2 service configs, W3 ops files + template)
-- Non-TS proof: `git diff --ignore-blank-lines` comment-only per file + per-file comment-syntax rule; TS proof: transpile emit identical + `npm run check`
-- Deploy restarts caddy/dnsdist/unbound + ufw reload (config contents change); template gets comment text only, no blank lines
-
-**Walkthrough Summary**:
-- plan written from two scout surveys (commands/system, server/), `check-plan.sh` prints `plan ok`
-- plan review 3 rounds on full-review: 3 low findings fixed (file count 17→18, deploy restart list, template byte-identical rationale), then 1 low (ssh reload vs restart + jargon), round 3 no findings
-- owner approved the plan this session; owner pre-approved commit+push once all checks pass
-- three worker chunks edited the file groups (W1: 10 TS files, W2: 7 config files, W3: manifest/links/cron/template); 21 task files changed, blank lines + comment text only — repeat-the-code comments deleted, history refs (bash, S11/S14, roadmap N, stage names, decision dates) rewritten as plain spec
-- parent verified: TS emit with `removeComments` differed only in comment text on all 10 files (trailing comments survive transpile removal — each diff hunk read and confirmed comment-only), non-TS `git diff --ignore-blank-lines` comment-only per file, links/cron/before6 pure blank-line additions, `npm run check` green — typecheck + lint + prettier + 821/821 tests
-- change review round 1: 2 low (statkeys comment implied stats-off coverage — publish.ts:97-103 filters them out; re-exec comment claimed every layout covered — shell-only checkouts fail by design) → both comments corrected; round 2 no findings
-- owner pre-approved commit and push once checks pass (2026-12-01)
-- owner ran deploy → deploy status → file-check accept → check on mini — deployed c83f1bb, in sync, all checks OK
-
-**Evidence**:
-- Verified: `check-plan.sh` prints `plan ok` — command output this session
-- Verified: plan review rounds — reports `.agents/reports/plan-review-r8h{,-r2,-r3}.md` this session
-- Verified: plan approved — owner "y" this session
-- Verified: file survey — two scouts read all in-scope files; parent verified manifest rows, parseLinks/parseManifest blank tolerance (deploy-scan.ts:56,76), checkProfileBind text search (lifecycle.ts:306), statkeys filter (publish.ts:97-103) — file reads this session
-- Verified: emit comparison — 10/10 TS files emit-identical modulo comment text — command output this session
-- Verified: `npm run check` green, 821/821 tests — command output this session
-- Verified: change review round 2 no findings — report `.agents/reports/verification-findings.md` this session
-- Verified: deploy on mini — owner pasted `deploy`/`deploy status`/`file-check accept`/`check` output: repo c83f1bb = deployed c83f1bb, in sync, all checks OK
-
-**Execution Rules**: whitespace/comment edits only — any non-comment line in `git diff --ignore-blank-lines` is a mistake; each file keeps its own comment marker.
-
-**Current Status / TODOs**:
-- [x] plan written, checked, reviewed, approved by owner
-- [x] implement R8h per plan (three worker chunks)
-- [x] local checks + change review
-- [x] commit + push — c83f1bb, pushed
-- [x] owner server steps after push: deploy → deploy status → file-check accept → check — all OK
-
-**Blockers**: None
-
-**Files Modified**: commands/system/{build-public-page,bundle-build,collect-evidence.mts,lists-update,live,public-page,update-caddy}.ts, server/{deploy,deploy-apply,deploy-scan}.ts, server/caddy/Caddyfile, server/cron/nxd, server/dnsdist/{dnsdist,test-cdb}.conf, server/links, server/manifest, server/public/public-page.template.html, server/ufw/{before,before6}.rules, server/unbound/{local-names,performance}.conf, docs/plans/roadmap.md, docs/work-log.md
-**Plan**: .agents/plans/readability-r8h.md
-**Git Context**: `c83f1bb` separate steps and simplify comments in commands/system and server (head, pushed)
-**Cycle**: Started 2026-12-01 15:40; Finished 2026-12-01 16:50; Plan rounds 3; Change rounds 2; Owner steps 4/4
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (c83f1bb)
-**Deployed**: Yes (c83f1bb)
+**Pushed**: Yes (`8e06c47`)
+**Deployed**: Yes (`8e06c47`)
 **Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
