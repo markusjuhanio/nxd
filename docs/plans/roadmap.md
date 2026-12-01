@@ -303,6 +303,18 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **R6 giant-file splits** — **done** 2026-11-30, commits `06ab3f9`/`f89c9d3`/`932eee2`/`8863f6b` — the four giant files split into concern-based modules: `exec.ts`→`exec-pipe`/`exec-stream`, `queue.ts`→`submit`/`worker`/`status`, `db.ts`→`entities`/`catalog`, `deploy.ts`→`deploy-scan`/`deploy-apply` + named phase functions; pure moves except the owner-approved deploy phase extraction; zero behavior change, 821 tests green.
 - **R7 small-file merges** — **done** 2026-12-01, commit `a8a6c9b` — survey of every non-command file ≤50 lines found three single-caller merges: `elevate.ts`→`cli.ts`, `audit.ts`→`publish.ts`, `profiles.ts`→`users.ts`; all other small files are shared leaves or already home; tests moved with the code, zero behavior change.
 
+**R8 blank lines + plain-English comments** — owner-approved split 2026-12-01: combined pass (blank lines between logical steps + comments rewritten in plain simple English per the sharpened conventions rule), zero behavior change per chunk, large chunks. Chunks in order:
+
+- **R8a** `core/pure` + `core/runtime` — in progress 2026-12-01
+- **R8b** `core/cdb` + `core/store`
+- **R8c** `core/accounts` + `core/users` + `core/profiles`
+- **R8d** `core/lists` + `core/dnsdist`
+- **R8e** `core/checks` + `core/system`
+- **R8f** `core/scamwatch`
+- **R8g** `commands/checks` + `commands/api` + `api/`
+- **R8h** `commands/system` + `server/`
+- **R8i** `commands/users`
+
 ## 10. `why`: show the source list behind a blocked domain
 
 **Model: SWE-2 Flash Max.**

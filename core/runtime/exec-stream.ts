@@ -48,12 +48,15 @@ const installStreamHooks = (): void => {
     return;
   }
   streamHooksInstalled = true;
+
   process.on('exit', killAllStreams);
+
   const onSignal = (sig: NodeJS.Signals) => {
     process.removeListener(sig, onSignal);
     killAllStreams();
     process.kill(process.pid, sig); // re-raise with no listener → default action
   };
+
   process.on('SIGINT', onSignal);
   process.on('SIGTERM', onSignal);
 };
@@ -98,7 +101,9 @@ export const stream = (argv: string[], opts: StreamOptions): StreamHandle => {
       unregister();
       resolve({ code, signal });
     };
+
     child.on('close', finish);
+
     // a child 'error' (spawn or kill failure) reports like run()'s
     // spawnMessage instead of an empty {null, null}
     child.on('error', (err: Error) => {
@@ -117,6 +122,7 @@ export const stream = (argv: string[], opts: StreamOptions): StreamHandle => {
       );
     });
   });
+
   // marks the promise handled — a caller that awaits `closed` later
   // cannot trip Node's unhandled-rejection crash first; the awaiting
   // caller still gets the rejection
@@ -127,6 +133,7 @@ export const stream = (argv: string[], opts: StreamOptions): StreamHandle => {
     rl.on('line', opts.onLine);
     child.stdout.on('error', noop);
   }
+
   if (opts.onStderr && child.stderr) {
     const dec = new StringDecoder('utf8');
     child.stderr.on('data', (chunk: Buffer) =>

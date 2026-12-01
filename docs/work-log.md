@@ -1,3 +1,43 @@
+## [2026-12-01 07:13] [nxd] [main] readability R8a blank lines + plain-English comments in core/pure + core/runtime (plan approved, not started)
+
+**Objective & Rationale**: roadmap item 9 R8 series, chunk 1 of 9 — insert blank lines between logical steps and rewrite insider-shorthand comments in plain English in the foundation modules; zero behavior change. Owner approved combined blank-line + comment pass in ~8 large chunks (2026-12-01).
+
+**Implementation Plan Summary**:
+- Plan: [readability-r8a.md](file:///Users/markus/nxd/.agents/plans/readability-r8a.md) — 14 code files + conventions.md rule sharpening + roadmap R8 split record
+- Non-behavioral proof: `git diff --ignore-blank-lines` may show comment changes only; 821 tests pin behavior
+
+**Walkthrough Summary**:
+- three worker subagents did the blank-line + comment pass on `core/pure/` (2 files changed) and `core/runtime/` (7 files changed); 5 tiny files needed nothing (already one-step functions or plain comments)
+- ~37 blank lines inserted between logical steps; 7 insider-shorthand comments rewritten in plain English (`ephemeral`/`escape hatch`/`sneak past` jargon in exec.ts, compressed specs in cli.ts/validate.ts/signals.ts); no comments deleted
+- conventions.md readability rule sharpened: comments explain why in plain simple English, never repeat the next line; roadmap records the R8a–R8i split
+
+**Evidence**:
+- Verified: `npm run check` green (821/821 tests, typecheck, lint, format) — this session
+- Verified: `git diff --ignore-blank-lines` shows comment lines only — this session
+- Verified: change review round 1, no findings (full-review subagent) — this session
+- Verified: 821/821 tests green on clean tree — `node --test tests/` this session
+- Verified: `server/` already blank-line conformant; api/ctl.ts comment is the owner's model style — scout surveys
+
+**Execution Rules**: whitespace/comment edits only — any non-comment line in `git diff --ignore-blank-lines` is a mistake
+
+**Current Status / TODOs**:
+- [x] implement R8a per plan
+- [x] local checks + change review
+- [ ] commit + push
+- [ ] owner server steps after push: deploy → file-check accept → check
+
+**Blockers**: None
+
+**Files Modified**: core/pure/{format,validate}.ts, core/runtime/{cli,config,exec,exec-pipe,exec-stream,fsx,signals}.ts, docs/ki/conventions.md, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: `.agents/plans/readability-r8a.md`
+**Git Context**: head `d324e82` (R7 deploy verification recorded)
+**Cycle**: Started 2026-12-01 07:13; Finished -; Plan rounds -; Change rounds -; Owner steps 0/3
+
+**Verification Status**: Verified - No Issues
+**Pushed**: Yes (d324e82)
+**Deployed**: Not needed
+**Status**: In progress
+
 ## [2026-12-01 00:01] [nxd] [main] readability R7 small-file merges (plan approved, not started)
 
 **Objective & Rationale**: roadmap item 9 R7 — fold trivially mergeable small files into their natural homes. Survey of all non-command `.ts` files ≤50 lines + importer grep found three single-caller merges; every other small file is a shared leaf or already home (series plan predicted "a few moves or dropped").

@@ -55,13 +55,14 @@ export type Main = (
 
 export type ConfirmResult = 'eof' | 'no' | 'yes';
 
-// Raw-byte read shared by confirm: collects chunks to the
-// first '\n' or stream end, then returns the first line trimmed of leading
-// and trailing [ \t] only (\r is not trimmed and still fails the yes regex)
-// plus whether a newline was seen. Reads raw bytes — NOT node:readline,
-// which emits a 'line' event for unterminated trailing data and would
-// diverge on `printf y | …` input. The prompt prints only when input is a
-// terminal.
+// raw-byte read shared by confirm: reads chunks up to the first '\n'
+// or stream end, then returns the first line and whether a newline was
+// seen. only spaces and tabs are trimmed — '\r' is kept, so a 'y\r'
+// answer still fails the yes regex.
+// reads raw bytes, NOT node:readline: readline emits a 'line' event
+// even for trailing data without a newline, which would behave
+// differently on `printf y | …` input.
+// the prompt prints only when input is a terminal.
 const readAnswer = async (
   io: Io,
   prompt: string,
@@ -70,8 +71,10 @@ const readAnswer = async (
   if ((input as { isTTY?: boolean }).isTTY === true) {
     io.err.write(prompt);
   }
+
   const chunks: Buffer[] = [];
   let sawNl = false;
+
   try {
     for await (const chunk of input) {
       const buf: Buffer = Buffer.isBuffer(chunk)
@@ -86,6 +89,7 @@ const readAnswer = async (
   } catch {
     /* a broken stdin reads as EOF */
   }
+
   const line = Buffer.concat(chunks)
     .toString('utf8')
     .split('\n', 1)[0]
@@ -188,6 +192,7 @@ export const runEntry = async (opts: {
     }
     throw err;
   });
+
   try {
     if (
       opts.needsRoot &&
@@ -200,6 +205,7 @@ export const runEntry = async (opts: {
     process.stderr.write(`${errText(err)}\n`);
     process.exit(1);
   }
+
   const code = await runMain(
     opts.main,
     serverContext,

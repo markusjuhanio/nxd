@@ -154,13 +154,16 @@ export const countList = (values: string[]): { n: number; v: string }[] => {
   for (const v of values) {
     counts.set(v, (counts.get(v) ?? 0) + 1);
   }
+
   const rows = [...counts.entries()].map(([v, n]) => ({
     line: `${n} ${v}`,
     n,
     num: n,
     v,
   }));
+
   sortNumDesc(rows);
+
   return rows.map(({ n, v }) => ({ n, v }));
 };
 
@@ -170,6 +173,7 @@ export const countList = (values: string[]): { n: number; v: string }[] => {
 export const readFields = (line: string, vars: number): string[] => {
   const trimmed = line.trim();
   const parts = trimmed === '' ? [] : trimmed.split(/\s+/);
+
   const out: string[] = [];
   for (let i = 0; i < vars; i++) {
     if (i === vars - 1) {
@@ -178,6 +182,7 @@ export const readFields = (line: string, vars: number): string[] => {
       out.push(i < parts.length ? parts[i] : '');
     }
   }
+
   return out;
 };
 
@@ -243,6 +248,7 @@ export const listsRowText = (
   if (lists === null) {
     return 'unknown';
   }
+
   const age =
     lists.ageSec === null
       ? 'unknown'
@@ -251,6 +257,7 @@ export const listsRowText = (
     lists.domains === null
       ? ''
       : `${fmtF(lists.domains / 1000000, 1)}M domains · `;
+
   return (
     `${age} · ${domains}fetch ${lists.ok}/${lists.total}` +
     (lists.failed > 0 ? ` · ${lists.failed} failed` : '') +

@@ -54,7 +54,8 @@ export const validUserName = (s: string): boolean => {
 };
 
 export const validQps = (s: string): boolean => {
-  // qps lands in a u32 cdb field — reject what '>>> 0' would wrap
+  // the qps value is stored in a 32-bit unsigned field in the cdb database
+  // — reject numbers too large to fit, because they would wrap around
   return QPS_RE.test(s) && Number(s) <= 0xffffffff;
 };
 
@@ -106,14 +107,17 @@ export const parseOwnDomain = (input: string): OwnDomain | null => {
   if (d.endsWith('.')) {
     d = d.slice(0, -1);
   }
+
   let kind: OwnDomain['kind'] = 'exact';
   if (d.startsWith('*.')) {
     kind = 'regex';
     d = d.slice(2);
   }
+
   if (!validDomain(d)) {
     return null;
   }
+
   return {
     kind,
     name: d,

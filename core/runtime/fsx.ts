@@ -55,6 +55,7 @@ export const atomicWrite = (path: string, data: string, mode: number): void => {
     dirname(path),
     `.${basename(path)}.${randomBytes(6).toString('hex')}`,
   );
+
   try {
     writeFileSync(tmp, data);
     chmodSync(tmp, mode);
@@ -79,9 +80,11 @@ export const rmForce = (path: string): string | null => {
   } catch (err) {
     return isEnoent(err) ? null : rmReason(err);
   }
+
   if (st.isDirectory()) {
     return 'Is a directory';
   }
+
   try {
     unlinkSync(path);
     return null;
@@ -140,6 +143,7 @@ const lockHolderDead = (path: string, text: string | null): boolean => {
   }
   const m = /^(\d+)\s*$/.exec(text);
   const pid = m === null ? 0 : Number(m[1]);
+
   if (pid > 0) {
     try {
       process.kill(pid, 0);
@@ -149,6 +153,7 @@ const lockHolderDead = (path: string, text: string | null): boolean => {
     }
     return false;
   }
+
   try {
     return Date.now() - statSync(path).mtimeMs > LOCK_STALE_MS;
   } catch {
@@ -185,6 +190,7 @@ export const acquireFileLock = async (
         throw err;
       }
     }
+
     // a lost rm race just lands back on EEXIST next round; unlink only
     // while the file still holds the dead/stale content just seen — a
     // concurrent reclaimer's fresh lock would be removed otherwise
@@ -197,6 +203,7 @@ export const acquireFileLock = async (
     ) {
       continue;
     }
+
     if (Date.now() >= deadline) {
       throw new NxdError('failed', opts.busy);
     }

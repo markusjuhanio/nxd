@@ -30,6 +30,7 @@ export const parseEnvFile = (
     if (!m) {
       continue;
     }
+
     let value = m[2].trim();
     const quote = value[0];
     if (
@@ -41,6 +42,7 @@ export const parseEnvFile = (
     } else {
       value = value.replace(/\s+#.*$/, '');
     }
+
     out[m[1]] = value;
   }
   return out;

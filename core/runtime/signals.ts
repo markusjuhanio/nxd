@@ -20,12 +20,15 @@ export const trapSignals = (
       exit(code);
       return;
     }
+
     ran = true;
-    // cleanup may be async (umount); its own failure must not mask the
-    // signal exit, so both promise arms end in exit
+
+    // cleanup may be async (umount); if it fails, that failure must not
+    // hide the signal exit, so both outcomes of the promise end in exit
     const done = () => {
       exit(code);
     };
+
     try {
       const r = cleanup();
       if (r instanceof Promise) {
@@ -37,6 +40,7 @@ export const trapSignals = (
       done();
     }
   };
+
   const handlers: [NodeJS.Signals, () => void][] = [
     [
       'SIGHUP',
@@ -57,9 +61,11 @@ export const trapSignals = (
       },
     ],
   ];
+
   for (const [sig, h] of handlers) {
     source.on(sig, h);
   }
+
   return () => {
     for (const [sig, h] of handlers) {
       source.removeListener(sig, h);

@@ -122,8 +122,10 @@ export const pipe = async (
       }
       continue;
     }
+
     src.on('error', noop);
     dst.on('error', noop);
+
     const stageErr = all[i].l.child.stderr;
     if (stderrMode === 'merge' && stageErr) {
       // stderr 'merge': this stage's stderr joins the stream going downstream
@@ -132,6 +134,7 @@ export const pipe = async (
       all[i].l.child.stderr?.on('error', noop);
       src.pipe(dst);
     }
+
     // if the destination dies or its stdin fails, cut the feed: the writer
     // then dies of SIGPIPE instead of blocking on a dead pipe
     const mergedErr = stderrMode === 'merge' ? stageErr : null;
@@ -143,6 +146,7 @@ export const pipe = async (
     next.on('close', dstGone);
     next.on('error', dstGone);
     dst.on('error', dstGone);
+
     // if the source dies before 'end', don't leave the destination hanging
     all[i].l.child.on('error', () => {
       try {
@@ -237,6 +241,7 @@ const pipeTwoTo = (a: Readable, b: Readable, dest: Writable): void => {
         return;
       }
       done = true;
+
       if (--pending === 0) {
         try {
           dest.end();
@@ -249,8 +254,10 @@ const pipeTwoTo = (a: Readable, b: Readable, dest: Writable): void => {
     s.on('close', fin);
     s.on('error', fin);
   };
+
   markEnded(a);
   markEnded(b);
+
   a.on('error', noop);
   b.on('error', noop);
   a.pipe(dest, { end: false });

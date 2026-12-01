@@ -2,7 +2,8 @@
 // Contract: "exec.ts API" — docs/ki/core/01-shared-core.md.
 // argv arrays only, shell never involved; secrets reach a child via `input`
 // (stdin, then EOF) or a fetch body — never argv or env. Config values are
-// never written into process.env: each call merges opts.env ephemerally.
+// never written into process.env: each call merges opts.env into a copy
+// that only exists for that one child.
 // run() and the shared child-launch internals live here; pipe() lives in
 // exec-pipe.ts and stream() in exec-stream.ts.
 
@@ -65,6 +66,7 @@ const execMessage = (i: {
   timedOut?: boolean;
 }): string => {
   const cmd = i.argv.join(' ');
+
   if (i.spawnMessage !== undefined) {
     return `${cmd}: ${i.spawnMessage}`;
   }
@@ -133,8 +135,8 @@ const SHELLS = new Set([
 // Any shell as argv[0] is refused, whatever the args: a script operand, -c,
 // stdin-fed commands (a bare shell name, `-s`, `-`) and option tricks all
 // run strings the same way. basename is lowercased so a case-insensitive
-// filesystem cannot sneak an uppercase shell name past the check.
-// allowShell:true is the explicit escape hatch; no current caller needs it.
+// filesystem cannot hide an uppercase shell name from the check.
+// allowShell:true is the explicit way to skip this; no current caller needs it.
 // Launcher-wrapped forms (`env sh`, `sudo sh`) are not unwrapped —
 // convention + review covers them.
 const isShellArgv0 = (argv: readonly string[]): boolean => {
@@ -231,6 +233,7 @@ export const launch = (cfg: LaunchConfig): Launched => {
       /* already gone */
     }
   };
+
   let killTimer: NodeJS.Timeout | undefined;
   l.kill = () => {
     signal('SIGTERM');
@@ -285,17 +288,21 @@ export const launch = (cfg: LaunchConfig): Launched => {
         return;
       }
       settled = true;
+
       if (timeoutTimer) {
         clearTimeout(timeoutTimer);
       }
       if (killTimer) {
         clearTimeout(killTimer);
       }
+
       if (l.stdoutBuf.exceeded || l.stderrBuf.exceeded) {
         l.outputLimit = true;
       }
+
       resolve({ code, signal: sig });
     };
+
     child.on('close', finish);
     child.on('error', (err) => {
       l.spawnError = err;
@@ -310,7 +317,7 @@ export interface RunOptions {
   allowFail?: boolean; // non-zero/signal → resolve instead of throwing
   allowShell?: boolean; // permit a shell argv[0]; default false = reject (see isShellArgv0)
   cwd?: string;
-  env?: Record<string, string>; // merged over process.env, ephemeral per call
+  env?: Record<string, string>; // merged over process.env for this one call only
   input?: string | Uint8Array; // child stdin data, then EOF — THE secrets channel
   killAfterMs?: number; // TERM→KILL grace after a timeout, default 5000
   maxBufferBytes?: number; // per captured stream; unset = no cap
@@ -347,6 +354,7 @@ export const run = async (
   const stdoutMode = opts.stdout ?? 'capture';
   const stderrMode = opts.stderr ?? 'inherit';
   const collectStdout = stdoutMode === 'capture';
+
   const l = launch({
     argv,
     collectStderr: stderrMode === 'capture',
@@ -381,16 +389,19 @@ export const run = async (
   }
 
   const { code, signal } = await l.done;
+
   const result: RunResult = {
     code,
     signal,
     stderr: stderrMode === 'capture' ? text(l.stderrBuf) : '',
     stdout: collectStdout ? text(l.stdoutBuf) : '',
   };
+
   // allowFail covers non-zero exit and signals only. Spawn errors, timeouts
   // and output-limit kills always reject.
   const operational = l.spawnError !== null || l.timedOut || l.outputLimit;
   const exitFailed = signal !== null || code !== 0;
+
   if (operational || (exitFailed && !opts.allowFail)) {
     throw new ExecError({
       argv,
@@ -403,6 +414,7 @@ export const run = async (
       timedOut: l.timedOut,
     });
   }
+
   return result;
 };
 
