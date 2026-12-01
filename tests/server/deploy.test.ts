@@ -45,6 +45,7 @@ interface Sim {
     log?: string;
     mergeFail?: boolean;
     rev?: string;
+    tags?: Record<string, string>;
   };
   nodeCheckFail: boolean;
   reexecCode: number;
@@ -213,6 +214,9 @@ const fixture = (): Fixture => {
       if (cmd === 'log') {
         return { stdout: sim.git.log ?? '' };
       }
+      if (cmd === 'tag') {
+        return { stdout: sim.git.tags?.[argv.at(-1) ?? ''] ?? '' };
+      }
       return {};
     },
     [bin.install]: (argv) => {
@@ -365,6 +369,40 @@ void test('dry-run in-sync stays read-only', async () => {
   assert.equal(r.code, 0);
   assert.equal(existsSync(lastPath(f)), false);
   assert.equal(existsSync(f.ctx.deployLog), false);
+});
+
+void test('status shows the tag when HEAD is tagged', async () => {
+  const f = fixture();
+  f.sim.git.tags = { HEAD: 'v1.4\n' };
+  const r = await runDeploy(f, ['status']);
+  assert.equal(r.code, 0);
+  assert.ok(r.out.startsWith('repo: abc1234 (v1.4) · deployed: none\n'));
+});
+
+void test('status shows the tag on the deployed hash only', async () => {
+  const f = fixture();
+  mkdirSync(f.state, { recursive: true });
+  writeFileSync(lastPath(f), 'old123\n');
+  f.sim.git.tags = { old123: 'v1.3\n' };
+  const r = await runDeploy(f, ['status']);
+  assert.equal(r.code, 0);
+  assert.ok(r.out.startsWith('repo: abc1234 · deployed: old123 (v1.3)\n'));
+});
+
+void test('status reuses the repo tag lookup when hashes match', async () => {
+  const f = fixture();
+  mkdirSync(f.state, { recursive: true });
+  writeFileSync(lastPath(f), 'abc1234\n');
+  f.sim.git.tags = { HEAD: 'v1.4\nv1.4-hotfix\n' };
+  const r = await runDeploy(f, ['status']);
+  assert.equal(r.code, 0);
+  assert.ok(
+    r.out.startsWith(
+      'repo: abc1234 (v1.4, v1.4-hotfix) · deployed: abc1234 (v1.4, v1.4-hotfix)\n',
+    ),
+  );
+  // one tag lookup total — the deployed side reuses HEAD's
+  assert.equal(f.calls.filter((c) => c.argv[1] === 'tag').length, 1);
 });
 
 void test('file diff prints and prompt n cancels', async () => {

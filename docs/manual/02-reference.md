@@ -596,7 +596,7 @@ Palvelimella ei muokata hallittuja tiedostoja suoraan. Jos niin käy, `deploy st
 | Komento | Toiminta |
 |---|---|
 | `deploy` | hakee uusimman `main`-haaran, käynnistää itsensä kerran uudelleen (jotta mahdollisesti päivittynyt deploy-skripti on heti käytössä) ja ottaa muutokset käyttöön vahvistuksen jälkeen |
-| `deploy status` | näyttää, mitkä tiedostot poikkeavat repon versiosta |
+| `deploy status` | näyttää, mitkä tiedostot poikkeavat repon versiosta; ensimmäinen rivi näyttää repon version ja käyttöönotetun version sekä tagin nimen, kun commit on tagattu |
 | `deploy dry-run` | hakee uusimman version ja näyttää muutokset, mutta ei muuta palvelinta |
 | `deploy <commit>` | ottaa käyttöön vanhan version (palautus); seuraava `deploy` palaa takaisin `main`-haaraan |
 

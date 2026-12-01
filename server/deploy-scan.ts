@@ -374,6 +374,22 @@ export const reexecCheckout = async (
   return execCode(r);
 };
 
+// tags pointing at a commit, joined for display; no tags or an
+// unresolvable rev yields '' — the lookup never fails the header.
+const tagsAt = async (ctx: ServerContext, rev: string): Promise<string> => {
+  const t = await run([bin.git, 'tag', '--points-at', rev], {
+    allowFail: true,
+    runner: ctx.deps.runner,
+    stderr: 'ignore',
+  });
+  return t.stdout
+    .split('\n')
+    .filter((l) => l !== '')
+    .join(', ');
+};
+
+const tagSuffix = (tags: string): string => (tags === '' ? '' : ` (${tags})`);
+
 // status header + pending-commit list.
 export const printStatusHeader = async (
   ctx: ServerContext,
@@ -385,7 +401,14 @@ export const printStatusHeader = async (
   });
   const headId = head.stdout.trim();
   const last = (readIfExists(lastPath) ?? '').replace(/\n+$/, '');
-  io.out.write(`repo: ${headId} · deployed: ${last === '' ? 'none' : last}\n`);
+  const headTags = await tagsAt(ctx, 'HEAD');
+  // same commit → same tags, no second lookup
+  const lastTags =
+    last === '' || last === headId ? headTags : await tagsAt(ctx, last);
+  const deployed = last === '' ? 'none' : `${last}${tagSuffix(lastTags)}`;
+  io.out.write(
+    `repo: ${headId}${tagSuffix(headTags)} · deployed: ${deployed}\n`,
+  );
   if (last !== '' && last !== headId) {
     const log = await run([bin.git, 'log', '--oneline', `${last}..${headId}`], {
       allowFail: true,

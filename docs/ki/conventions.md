@@ -50,7 +50,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 - How changes reach production: `deploy` on the server (`mini`) syncs files listed in `server/manifest` from the repo clone at `/opt/nxd/repo`; then `file-check accept` → `check`.
 - Who runs it: owner. The repo is the single source of truth; nothing is edited directly on the server.
 - Paths that need a deploy: files listed in `server/manifest` or `server/links` — `server/` paths plus repo-root `commands/` (S14), `core/` and `package.json` (S1b). Docs-only and other changes outside those: "Not needed".
-- How to confirm what is deployed: `deploy status` output from the owner, showing `repo: X · deployed: X` with the same hash.
+- How to confirm what is deployed: `deploy status` output from the owner, showing `repo: X · deployed: X` with the same hash (a `(tag)` suffix marks a commit that carries a tag).
 
 ## Local checks
 

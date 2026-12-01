@@ -327,7 +327,7 @@ Approved by owner 2026-11-30 — placed right after the readability series (item
 
 **Model: SWE-2 Flash Max.**
 
-Owner request 2026-11-30, small change: `deploy status` prints the tag name when HEAD sits exactly on a tag — nicer output for the "which version is deployed" check. Tag listing/reachability details are the task's plan's call.
+Owner request 2026-11-30, small change: `deploy status` prints the tag name when HEAD sits exactly on a tag — nicer output for the "which version is deployed" check. Tag listing/reachability details are the task's plan's call. **done** 2026-12-01, commit `show tag names in deploy status` — the shared deploy header resolves `git tag --points-at` for the repo HEAD and the deployed hash and prints a `(tag)` suffix on tagged commits only; `deploy status` still never fetches, so a pushed tag appears after the next fetching deploy mode.
 
 ## Parked — no slot in the order
 

@@ -1,3 +1,47 @@
+## [2026-12-01 21:10] [nxd] [main] deploy status tag names (roadmap item 11)
+
+**Objective & Rationale**: roadmap item 11 — `deploy status` prints the tag name when HEAD sits exactly on a tag, for a readable "which version is deployed" check.
+
+**Implementation Plan Summary**:
+- Plan: [deploy-status-tag.md](file:///Users/markus/nxd/.agents/plans/deploy-status-tag.md) — approved by owner 2026-12-01.
+- `printStatusHeader` gains a `git tag --points-at` lookup; `repo:`/`deployed:` get a `(tag)` suffix on tagged commits only.
+- Tests extend the deploy git stub; KI + Finnish owner docs updated in the same change.
+
+**Walkthrough Summary**:
+- Implemented `tagsAt`/`tagSuffix` in `printStatusHeader` (`server/deploy-scan.ts`): `git tag --points-at` for HEAD and the deployed hash, `(tag)` suffix on tagged commits only, single lookup reused when hashes match.
+- Extended the deploy git stub with a `tag` branch; three new tests cover tagged HEAD, tagged deployed-only and equal-hash reuse with multiple tags. Untagged output byte-identical (existing exact-match tests unchanged).
+- `npm run check` green: typecheck, lint, format, 836 tests.
+- Change review: round 1 found 1 low (broken Finnish word + missing comma in the new `02-reference.md` row) — fixed; round 2 no findings.
+- Docs updated in the same change: KI server 05 deploy bullet, conventions deploy-confirm line, `02-reference.md` `deploy status` row (Finnish), roadmap item 11 marked done.
+
+**Evidence**:
+- Verified: plan approved — owner "y" this session.
+- Verified: focused deploy tests pass — 71/71 — command output this session.
+- Verified: `npm run check` green — typecheck + lint + prettier + 836/836 tests — command output this session.
+- Verified: change review round 2 clean — `Change review #2: no findings`; report `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**:
+- Follow the plan file; owner docs (manual) in Finnish per conventions.md; change review before HANDOFF.
+
+**Current Status / TODOs**:
+- [x] plan written, reviewed (skipped — Complexity 1-3), approved by owner
+- [x] implement plan
+- [x] `npm run check` green
+- [x] change review (2 rounds)
+- [ ] owner manual verification on mini (tag test, before commit)
+
+**Blockers**: None
+
+**Files Modified**: server/deploy-scan.ts, tests/server/deploy.test.ts, docs/ki/{conventions.md,server/05-monitoring-and-cli.md}, docs/manual/02-reference.md, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: .agents/plans/deploy-status-tag.md
+**Git Context**: `2ab4501` record why list urls deploy verification (head)
+**Cycle**: Started 2026-12-01 21:10; Finished -; Plan rounds 0 (skipped — Complexity 1-3); Change rounds 2; Owner steps 0/2
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-01 20:42] [nxd] [main] why source list URLs (roadmap item 10)
 
 **Objective & Rationale**: roadmap item 10 — extend `why` so it also shows which downloaded blocklist URLs contain the queried domain. The server keeps no per-list provenance inside the CDB, so the command scans the current list files for the profile-relevant categories.
