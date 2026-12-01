@@ -46,6 +46,7 @@ Kun profiilin käyttäjä kertoo, että sivu tai sovellus ei toimi, `why <user> 
 - **categories:** profiilin estolistakategoriat (esim. `ads, threat`).
 - **own allow / own deny:** omat säännöt, jotka osuvat nimeen — tarkka nimi tai `*.nimi` (nimi ja sen alidomainit).
 - **lists:** estolistojen kategoriat, jotka sisältävät nimen tai sen ylemmän domainin ja kuuluvat profiilin kategorioihin.
+- **list urls:** niiden estolistojen määrä, joiden lähdeosoitteesta ladattu tiedosto osuu nimeen: tarkka listarivi osuu vain itse nimeen, ja `||nimi^`-rivi osuu nimeen ja sen alidomaineihin. Jokaisen osuman alla on sisennetty rivi muodossa `<kategoria> · <URL>`, ja mukana ovat vain profiilin käyttämien kategorioiden listat. Poikkeuksena muista riveistä tämä rivi ei tule bundlesta vaan luetaan parhaan ymmärryksen mukaan sillä hetkellä ladatuista listatiedostoista: kesken olevan tai epäonnistuneen listapäivityksen aikana ne voivat poiketa datasta, johon palvelimen estopäätös perustuu. Skannauksen määräaikaisella estolla — myös käsin lisätyllä — ei ole lähdelistaa, joten rivi on silloin `list urls · -`, ellei jokin varsinainen listakin täsmää.
 - **safesearch:** kids-profiilissa, vastasiko dnsdist hakukoneen SafeSearch-osoitteella.
 - **answer:** todellinen vastaus koko ketjun läpi profiilin DoT-nimellä (Caddy → dnsdist → unbound), joten rajat ja SafeSearch ovat mukana. Kysely näkyy profiilin päiväsummissa.
 - **reason:** bundle-päätös: oma sallinta → oma esto → estolista → ei sääntöä, tai `SafeSearch`/`no address`. C1:n jälkeen `answer` ja `reason` ovat yhtäpitävät, koska dnsdist päättää samasta paketista.
@@ -58,6 +59,8 @@ why nxd_markus/default ib.adnxs.com
   own allow  · -
   own deny   · -
   lists      · ads
+  list urls  · 1
+    ads · https://example.org/mainoslista.txt
   safesearch · -
   answer     · 0.0.0.0 (blocked)
   reason     · blocklist

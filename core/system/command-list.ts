@@ -42,7 +42,7 @@ CHECKS
   inspect <user> [profile] · the user's users.cdb record dnsdist enforces, whitelist split out
   reset-logs · reset check counters
   usage [days] · queries per account and profile (default today)
-  why <user> <profile> <domain> · why a domain is blocked or allowed
+  why <user> <profile> <domain> · block/allow reason and source list URLs
 
 DEBUG
   debug-log <user> · show the debug log live

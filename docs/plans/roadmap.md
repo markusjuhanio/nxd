@@ -319,7 +319,9 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 
 **Model: SWE-2 Flash Max.**
 
-Approved by owner 2026-11-30 — placed right after the readability series (item 9). Today `why <user> <profile> <domain>` reports only the matched blocklist *categories*; `blocklist.cdb` keeps no per-list provenance by design. Extend `why` (or a sibling command — the task's plan decides) to also name the source list URL(s): search the deployed list files in `/var/lib/nxd/lists/` with the same line-matching rules `parseListLine` (`core/lists/blocklist.ts`) uses, and map hits back to URLs via the `lists` table / `listFileName` (`core/lists/sources.ts`). Provenance inside the CDB was considered and rejected — record size. Own-rule (allow/deny) matches already show in `why` — no change needed there.
+Approved by owner 2026-11-30 — placed right after the readability series (item 9).
+
+- **`why` source list URLs** — **done** 2026-12-01, commit `show source list urls in why` — `why` now scans the downloaded list files for the profile-relevant categories with the same exact/and-below rules and prints `list urls` plus one `category · URL` line per source. `blocklist.cdb` still keeps no per-list provenance; provenance inside the CDB was considered and rejected because of record size.
 
 ## 11. `deploy status`: print the tag name when HEAD is on one
 

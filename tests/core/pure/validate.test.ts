@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  nameRuleMatches,
   parseDebugMinutes,
   parseInt64,
   parseOwnDomain,
@@ -129,6 +130,23 @@ void test('validProfileSni', () => {
   ); // prefix ok, bad domain
   assert.equal(validProfileSni('example.com'), false); // no hex prefix
   assert.equal(validProfileSni(''), false);
+});
+
+// the shared exact/and-below host rule: exact matches the name only,
+// below matches the name and every descendant.
+void test('nameRuleMatches', () => {
+  assert.equal(nameRuleMatches('example.com', 'example.com', false), true);
+  assert.equal(nameRuleMatches('example.com', 'other.com', false), false);
+  // an exact rule does not match descendants
+  assert.equal(nameRuleMatches('www.example.com', 'example.com', false), false);
+  // a below rule matches the name itself and descendants at any depth
+  assert.equal(nameRuleMatches('example.com', 'example.com', true), true);
+  assert.equal(nameRuleMatches('www.example.com', 'example.com', true), true);
+  assert.equal(nameRuleMatches('a.b.example.com', 'example.com', true), true);
+  assert.equal(nameRuleMatches('other.com', 'example.com', true), false);
+  // a suffix lookalike is not below the rule name
+  assert.equal(nameRuleMatches('badexample.com', 'example.com', true), false);
+  assert.equal(nameRuleMatches('badexample.com', 'example.com', false), false);
 });
 
 // digits only, ≤ u32 max — the value lands in a '>>> 0' cdb field.

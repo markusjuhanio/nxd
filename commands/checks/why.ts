@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // why.ts — explains a profile's answer for a domain; getWhy collects,
 // this prints the rows. `categories`/`lists` are the bundle's
-// blocklist categories, `reason` its decision.
+// blocklist categories, `sources` their downloaded list URLs,
+// `reason` its decision.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
@@ -59,6 +60,10 @@ export const main = async (
   row('own allow', d.ownAllow);
   row('own deny', d.ownDeny);
   row('lists', d.lists);
+  row('list urls', d.sources.length === 0 ? '-' : String(d.sources.length));
+  for (const source of d.sources) {
+    io.out.write(`    ${source.category} · ${source.url}\n`);
+  }
   row('safesearch', d.safeSearch ? 'yes (answered by dnsdist)' : '-');
   row('answer', answer);
   row('reason', reason);

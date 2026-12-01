@@ -5,14 +5,19 @@
 // ctx.deps.dotQuery fake (the in-process DoT probe since S3).
 
 import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { ServerContext } from '../../../core/runtime/context.ts';
-import type { OwnDomainRow } from '../../../core/store/db.ts';
+import type { ListCategory, OwnDomainRow } from '../../../core/store/db.ts';
 
 import { categoryMask } from '../../../core/cdb/records.ts';
 import { getWhy } from '../../../core/checks/domain.ts';
+import { listFileName } from '../../../core/lists/sources.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
+import { replaceListRows } from '../../../core/store/catalog.ts';
+import { openStore } from '../../../core/store/db.ts';
 import {
   blkEntry,
   fixtureCtx,
@@ -22,6 +27,28 @@ import {
 } from '../../helpers.ts';
 
 const ADS = categoryMask(['ads']);
+const THREAT = categoryMask(['threat']);
+
+// list rows + their downloaded files under ctx.listsDir — the same
+// seeding pattern as the provenance/blocklist tests
+const seedLists = (
+  ctx: ServerContext,
+  lists: { category: ListCategory; text: string; url: string }[],
+): void => {
+  mkdirSync(ctx.listsDir, { recursive: true });
+  const db = openStore(ctx.dataDb);
+  try {
+    replaceListRows(
+      db,
+      lists.map((l) => ({ category: l.category, url: l.url })),
+    );
+  } finally {
+    db.close();
+  }
+  for (const l of lists) {
+    writeFileSync(join(ctx.listsDir, listFileName(l.url)), l.text);
+  }
+};
 
 const ownRow = (
   level: OwnDomainRow['level'],
@@ -61,6 +88,52 @@ void test('getWhy typed rows — blocklist decision', async () => {
   assert.equal(d.ownDeny, '-');
   assert.equal(d.safeSearch, false);
   assert.equal(d.live, '0.0.0.0');
+  // no list rows seeded — a blocklist hit without a list file has no sources
+  assert.deepEqual(d.sources, []);
+});
+
+void test('getWhy — a matching list file maps back to its url', async () => {
+  const { ctx } = fixtureCtx();
+  seedLists(ctx, [
+    {
+      category: 'ads',
+      text: '! header\n||doubleclick.net^\n',
+      url: 'https://lists.example.org/ads.txt',
+    },
+    {
+      // a list in a category the profile does not use is not reported
+      category: 'gambling',
+      text: 'doubleclick.net\n',
+      url: 'https://lists.example.org/gambling.txt',
+    },
+  ]);
+  seedBundle(ctx, { blocklist: [blkEntry('doubleclick.net', ADS)] });
+  dotOnly(ctx, { 'doubleclick.net': ['0.0.0.0'] });
+  const d = await getWhy(ctx, {
+    domain: 'doubleclick.net',
+    profile: 'default',
+    user: 'liisa',
+  });
+  assert.deepEqual(d.sources, [
+    { category: 'ads', url: 'https://lists.example.org/ads.txt' },
+  ]);
+});
+
+void test('getWhy — the scan-entry shape has no list-file sources', async () => {
+  const { ctx } = fixtureCtx();
+  // a scan-entry block enters the cdb as a threat below-record straight
+  // from scan_entries — no lists row/file ever names the host
+  seedBundle(ctx, {
+    blocklist: [blkEntry('scam.example.com', 0, THREAT)],
+  });
+  dotOnly(ctx, { 'scam.example.com': ['0.0.0.0'] });
+  const d = await getWhy(ctx, {
+    domain: 'www.scam.example.com',
+    profile: 'default',
+    user: 'liisa',
+  });
+  assert.equal(d.lists, 'threat'); // the decision still matches…
+  assert.deepEqual(d.sources, []); // …but there is no source list url
 });
 
 void test('getWhy — own deny beats the blocklist', async () => {
@@ -117,6 +190,8 @@ void test('getWhy — allowed name', async () => {
   assert.equal(d.lists, '-');
   assert.equal(d.live, '192.0.2.1');
   assert.equal(d.safeSearch, false);
+  // no blocklist match at all — the provenance scan never runs
+  assert.deepEqual(d.sources, []);
 });
 
 void test('getWhy — kids SafeSearch answer', async () => {

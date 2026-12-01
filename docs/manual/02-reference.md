@@ -341,7 +341,7 @@ Mukana ovat vain profiilin luokkiin kuuluvat listat ja sen omat säännöt. Ensi
   deny-domain @nxd '*.huijaus.fi'           → estetty accountin kaikilla käyttäjillä
   ```
 
-- **Mistä esto tulee:** `why <käyttäjä> <profiili> <nimi>` näyttää päätöksen (own allow / own deny / <luokka> / allowed) samasta CDB-tietueesta, josta dnsdist päättää.
+- **Mistä esto tulee:** `why <käyttäjä> <profiili> <nimi>` näyttää päätöksen (own allow / own deny / <luokka> / allowed) samasta CDB-tietueesta, josta dnsdist päättää. Lisäksi `list urls`-rivi näyttää ne estolistojen lähdeosoitteet (URL), joiden ladattu tiedosto osuu nimeen: tarkka listarivi osuu vain itse nimeen, ja `||nimi^`-rivi osuu nimeen ja sen alidomaineihin. Rivillä on osumien määrä ja sen alla yksi sisennetty `<kategoria> · <URL>`-rivi kutakin osumaa kohden. Osoitteet luetaan parhaan ymmärryksen mukaan sillä hetkellä ladatuista listatiedostoista — kesken olevan tai epäonnistuneen listapäivityksen aikana ne voivat poiketa datasta, johon palvelimen estopäätös perustuu. Skannauksen määräaikaisella estolla (myös käsin lisätyllä) ei ole lähdelistaa, joten rivi on silloin `list urls · -`, ellei jokin varsinainen listakin täsmää.
 
 ### SafeSearch (kids)
 
@@ -636,7 +636,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `update-profile <user> <profiili>`, `update-all-profiles` | iOS-profiilien uudelleenrakennus |
 | `rate-limit` | näyttää rajat (`rate-limit <kohde>` yhden); `rate-limit <user>\|@<account>\|ip <qps>` asettaa; `0` poistaa käyttäjä- ja account-rajan, `ip 0` tallentuu 1 000 000 qps:n rajana (käytännössä ei rajaa) |
 | `check`, `details`, `usage [päiviä]`, `live [sekuntia]` | valvonta (`live`: oletus 30 s, vähintään 5 s) |
-| `why <user> <profile> <domain>` | miksi nimi estetään tai sallitaan profiililla (päätös CDB-bundleista, vastaus live-kyselystä) |
+| `why <user> <profile> <domain>` | miksi nimi estetään tai sallitaan profiililla (päätös CDB-bundleista, vastaus live-kyselystä, lähdelistojen URL-osoitteet ladatuista listatiedostoista) |
 | `inspect <user> [profiili]` | käyttäjän `users.cdb`-tietueet: kategoriat, omat säännöt, tili, qps-rajat, debug-aika ja tilastolippu — kaikki profiilit tai vain annettu; lopussa `whitelist · N` -lohko, jossa `nxd-whitelist`-sallitut nimet |
 | `debug-user <user> [min\|off]`, `debug-log <user>` | käyttäjän kyselyt muistiin rajatuksi ajaksi (oletus 15, enintään 60 min); näkymä reaaliajassa |
 | `check-ports`, `reset-logs` | palomuurin pudottamat yhteydet ikkunassa; laskurien nollaus |

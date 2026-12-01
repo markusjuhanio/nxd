@@ -5,12 +5,14 @@
 // command prints the rows. dnsdist enforces the bundle, so a
 // disagreement between `answer` (live) and `reason` (the bundle's
 // decision) is a bug, not drift.
+import type { ListSourceHit } from '../lists/provenance.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { currentCdb } from '../cdb/bundle.ts';
 import { domainDecision, userRecordFor } from '../cdb/decide.ts';
 import { maskCategories } from '../cdb/records.ts';
 import { dotQuery } from '../dnsdist/dot.ts';
+import { listSourceHits } from '../lists/provenance.ts';
 import { ownDomainShown, validDomain, validName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { listSafesearchRows } from '../store/catalog.ts';
@@ -41,6 +43,7 @@ export interface WhyData {
   ownDeny: string;
   prof: string;
   safeSearch: boolean;
+  sources: ListSourceHit[];
   usr: string;
 }
 
@@ -84,6 +87,10 @@ export const getWhy = async (
     ownDomainShown(r.below ? 'regex' : 'exact', r.name);
   const ownAllow = pick(decision.ownAllow.map(shown));
   const ownDeny = pick(decision.ownDeny.map(shown));
+  const sources =
+    decision.matchedCategories.length === 0
+      ? []
+      : listSourceHits(ctx, dom, decision.matchedCategories);
 
   // the live DoT answer with the profile's sni (counts as one query in
   // the profile's stats) — in-process, so the sni never sits in a
@@ -127,6 +134,7 @@ export const getWhy = async (
     ownDeny,
     prof,
     safeSearch,
+    sources,
     usr,
   };
 };

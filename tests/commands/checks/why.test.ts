@@ -3,11 +3,16 @@
 // tests/core/checks/domain.test.ts). No Pi-hole handlers at all.
 
 import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/checks/why.ts';
 import { categoryMask } from '../../../core/cdb/records.ts';
+import { listFileName } from '../../../core/lists/sources.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
+import { replaceListRows } from '../../../core/store/catalog.ts';
+import { openStore } from '../../../core/store/db.ts';
 import {
   blkEntry,
   dotIps,
@@ -110,10 +115,67 @@ void test('why blocked answer with own deny + lists', async () => {
       wrow('own allow', '-') +
       wrow('own deny', 'doubleclick.net') +
       wrow('lists', 'ads') +
+      wrow('list urls', '-') +
       wrow('safesearch', '-') +
       wrow('answer', '0.0.0.0 (blocked)') +
       wrow('reason', 'own deny rule'),
   );
+});
+
+void test('why list-hit shows the count and the indented url line', async () => {
+  const { ctx } = fixtureCtx();
+  const url = 'https://lists.example.com/ads.txt';
+  // the replaceListRows + listFileName fixture pattern: one ads row and
+  // its downloaded file holding the exact host line
+  mkdirSync(ctx.listsDir, { recursive: true });
+  const db = openStore(ctx.dataDb);
+  try {
+    replaceListRows(db, [{ category: 'ads', url }]);
+  } finally {
+    db.close();
+  }
+  writeFileSync(join(ctx.listsDir, listFileName(url)), 'doubleclick.net\n');
+  seedBundle(ctx, { blocklist: [blkEntry('doubleclick.net', ADS)] });
+  ctx.deps.dotQuery = dotIps(['0.0.0.0']);
+  const { err, io, out } = makeIo();
+  assert.equal(
+    await runMain(main, ctx, ['a1x_liisa', 'default', 'doubleclick.net'], io),
+    0,
+  );
+  assert.equal(stderrText(err), '');
+  assert.equal(
+    stdoutText(out),
+    'why a1x_liisa/default doubleclick.net\n' +
+      wrow('categories', 'ads, threat') +
+      wrow('own allow', '-') +
+      wrow('own deny', '-') +
+      wrow('lists', 'ads') +
+      wrow('list urls', '1') +
+      `    ads · ${url}\n` +
+      wrow('safesearch', '-') +
+      wrow('answer', '0.0.0.0 (blocked)') +
+      wrow('reason', 'blocklist'),
+  );
+});
+
+void test('why scan-entry-shaped block has no list urls', async () => {
+  const { ctx } = fixtureCtx();
+  // a threat below-record straight in the cdb — the scan-entry shape;
+  // no list row matches, so the row is exactly `list urls · -`
+  seedBundle(ctx, {
+    blocklist: [blkEntry('evil.example.com', 0, categoryMask(['threat']))],
+  });
+  ctx.deps.dotQuery = dotIps(['0.0.0.0']);
+  const { err, io, out } = makeIo();
+  assert.equal(
+    await runMain(main, ctx, ['a1x_liisa', 'default', 'evil.example.com'], io),
+    0,
+  );
+  assert.equal(stderrText(err), '');
+  const text = stdoutText(out);
+  assert.ok(text.includes(wrow('lists', 'threat')));
+  assert.ok(text.includes(wrow('list urls', '-')));
+  assert.ok(!text.includes('    threat · '));
 });
 
 void test('why kids SafeSearch answer', async () => {

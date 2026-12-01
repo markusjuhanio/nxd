@@ -37,6 +37,14 @@ export const validDomain = (s: string): boolean => {
 export const sameOrBelow = (domain: string, parent: string): boolean =>
   domain === parent || domain.endsWith(`.${parent}`);
 
+// exact name rule or "and below" name rule, shared by own rules,
+// whitelist hits and list-file provenance.
+export const nameRuleMatches = (
+  host: string,
+  ruleName: string,
+  below: boolean,
+): boolean => (below ? sameOrBelow(host, ruleName) : host === ruleName);
+
 export const validUserId = (s: string): boolean => {
   return USER_ID_RE.test(s);
 };
