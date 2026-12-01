@@ -86,15 +86,15 @@ void test('awkNum (awk +0 numeric coercion)', () => {
 
 void test('ago', () => {
   assert.equal(ago(0), '0s');
-  assert.equal(ago(119), '119s');
+  assert.equal(ago(119), '1m');
   assert.equal(ago(120), '2m');
   assert.equal(ago(3599), '59m');
-  assert.equal(ago(3600), '60m'); // bash shows minutes until 7200 s
-  assert.equal(ago(7199), '119m');
+  assert.equal(ago(3600), '1h'); // bash shows minutes until 7200 s
+  assert.equal(ago(7199), '1h');
   assert.equal(ago(7200), '2h');
   assert.equal(ago(86399), '23h');
-  assert.equal(ago(86400), '24h'); // bash shows hours until 172800 s
-  assert.equal(ago(172799), '47h');
+  assert.equal(ago(86400), '1d'); // bash shows hours until 172800 s
+  assert.equal(ago(172799), '1d');
   assert.equal(ago(172800), '2d');
   assert.equal(ago(604800), '7d');
 });

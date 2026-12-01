@@ -492,7 +492,7 @@ void test('check-all Discovery row: unknown / - / per-source ages', async () => 
   try {
     for (const [key, ageMs] of [
       ['ct', 3600_000],
-      ['traficom', 7200_000],
+      ['traficom', 3600_000],
     ] as const) {
       db.prepare(
         'INSERT INTO scan_discovery (kind, key, detail, source, seen_ms) ' +
@@ -506,7 +506,7 @@ void test('check-all Discovery row: unknown / - / per-source ages', async () => 
   await runMain(main, ctx, [], found.io);
   assert.match(
     stdoutText(found.out),
-    /^ {2}Discovery {3}· ct 60m ago · traficom 2h ago$/m,
+    /^ {2}Discovery {3}· ct 1h ago · traficom 1h ago$/m,
   );
 });
 

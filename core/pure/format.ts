@@ -49,13 +49,13 @@ export const qpsText = (limit: string | undefined): string => {
 // truncates toward zero.
 export const ago = (seconds: number): string => {
   const s = Math.trunc(seconds);
-  if (s < 120) {
+  if (s < 60) {
     return `${s}s`;
   }
-  if (s < 7200) {
+  if (s < 3600) {
     return `${Math.trunc(s / 60)}m`;
   }
-  if (s < 172800) {
+  if (s < 86400) {
     return `${Math.trunc(s / 3600)}h`;
   }
   return `${Math.trunc(s / 86400)}d`;
