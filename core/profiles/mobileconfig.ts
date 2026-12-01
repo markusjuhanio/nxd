@@ -95,12 +95,14 @@ export const profileUuids = (
 ): [string, string] => {
   mkdirSync(ctx.profileStateDir, { mode: 0o700, recursive: true });
   const state = join(ctx.profileStateDir, `${usr}-${prof}.uuid`);
+
   let size = 0;
   try {
     size = statSync(state).size;
   } catch {
     /* missing → regenerate */
   }
+
   if (size > 0) {
     const lines = readFileSync(state, 'utf8').split('\n');
     const u1 = lines[0] ?? '';
@@ -109,8 +111,10 @@ export const profileUuids = (
       return [u1, u2];
     }
   }
+
   const uuids: [string, string] = [randomUUID(), randomUUID()];
   writeFileSync(state, `${uuids[0]}\n${uuids[1]}\n`, { mode: 0o600 });
+
   return uuids;
 };
 
@@ -125,26 +129,30 @@ export const updateProfile = async (
 ): Promise<{ enddate: string }> => {
   // DOMAIN from config.env
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
+
   // the store's profile row; 'profile not found' covers both a
   // missing profile and an unknown user like the other commands
   const row = storeProfileRow(ctx, usr, prof);
   if (row === null) {
     throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
   }
+
   // dl= is the verbatim field; the DoH URL is built from sni=
   // (the credential).
   const dl = row.dl;
   if (row.sni === '' || dl === '') {
     throw new NxdError('failed', `sni or dl missing for ${usr}/${prof}`);
   }
-  // dl steers join(ctx.profileRoot, dl) below and sni lands unescaped
-  // in the signed XML — a corrupt store row fails loudly either way
+
+  // dl joins the install path below and sni lands unescaped in the
+  // signed XML — a corrupt store row must fail here, not later
   if (!validDlPath(dl)) {
     throw new NxdError('invalid', `bad dl for ${usr}/${prof}`);
   }
   if (!validProfileSni(row.sni)) {
     throw new NxdError('invalid', `bad sni for ${usr}/${prof}`);
   }
+
   // acct defaults to unknown
   const acct = row.acct || 'unknown';
   const id = profileId(acct, usr, prof);
@@ -158,16 +166,20 @@ export const updateProfile = async (
     uuid1,
     uuid2,
   });
+
   // the Caddy ACME cert pair
   const certDir = join(ctx.caddyAcmeDir, domain);
   const crt = join(certDir, `${domain}.crt`);
   const key = join(certDir, `${domain}.key`);
+
   // temp workdir, removed on every exit path
   const tmp = mkdtempSync(join(tmpdir(), 'nxd-profile-'));
+
   try {
     const inFile = join(tmp, 'profile.mobileconfig');
     const outFile = join(tmp, 'signed.mobileconfig');
     writeFileSync(inFile, xml);
+
     // openssl smime -sign … der
     await run(
       [
@@ -190,6 +202,7 @@ export const updateProfile = async (
       ],
       { runner: ctx.deps.runner },
     );
+
     // install -d 755 + install -m 644
     const outdir = join(ctx.profileRoot, dl);
     await run(
@@ -213,7 +226,9 @@ export const updateProfile = async (
   } finally {
     rmSync(tmp, { force: true, recursive: true });
   }
+
   // the cert enddate probe (fully failure-tolerant)
   const enddate = certEnddate(crt);
+
   return { enddate };
 };

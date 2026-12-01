@@ -36,9 +36,8 @@ export interface AccountSummary {
   userCount: number;
 }
 
-// Counts over store profile rows: profiles = the rows whose acct is
-// the account (a user="" row still counts as a profile), users =
-// distinct non-empty user ids.
+// Counts one account's profile rows: every row counts as a profile
+// (even a row without a user), users counts the distinct user names.
 export const accountRowStats = (
   rows: readonly ProfileRow[],
   acct: string,
@@ -57,13 +56,15 @@ export const accountRowStats = (
   return { profiles, users: users.size };
 };
 
-// show-accounts's data: one summary per store row in seq (file)
-// order — quota/contact fields verbatim, counts via accountRowStats.
+// Data for show-accounts: one summary per account row, in store order.
+// Quota and contact fields pass through unchanged.
 export const listAccounts = (ctx: ServerContext): AccountSummary[] => {
   const limits = storeLimits(ctx);
   const profiles = storeProfiles(ctx);
+
   return accountRows(ctx).map((r) => {
     const stats = accountRowStats(profiles, r.id);
+
     return {
       account: r.id,
       contact: r.contact,
@@ -84,9 +85,9 @@ export interface AccountDetails extends AccountSummary {
   }[];
 }
 
-// show-account's data: the account summary plus one row per
-// acct="…" profile row (store seq order). [a-z0-9]+ rejects other id
-// shapes; an absent id throws 'not-found'.
+// Data for show-account: the account summary plus one row per
+// profile row of the account, in store order. Throws 'invalid' for a
+// bad id shape and 'not-found' for an unknown account.
 export const getAccount = (
   ctx: ServerContext,
   acct: string,
@@ -94,13 +95,16 @@ export const getAccount = (
   if (!validName(acct)) {
     throw new NxdError('invalid', 'account must be a-z0-9');
   }
+
   const row = accountRow(ctx, acct);
   if (row === null) {
     throw new NxdError('not-found', `unknown account: ${acct}`);
   }
+
   const limits = storeLimits(ctx);
   const profiles = storeProfiles(ctx);
   const stats = accountRowStats(profiles, acct);
+
   return {
     account: acct,
     contact: row.contact,

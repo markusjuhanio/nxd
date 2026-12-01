@@ -1,6 +1,6 @@
 // core/users/users.ts — the store's users/profiles readers and
-// user-name resolution. The read side queries the store
-// (storeProfiles & co below); the store is the only data source.
+// user-name resolution. The read side queries the store, the only
+// data source.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { limitValue, storeLimits } from '../dnsdist/limits.ts';
@@ -19,9 +19,9 @@ import {
 export type ResolveUserResult =
   { message: string; ok: false } | { ok: true; user: string };
 
-// accepts the full id or a
-// unique "<acct>_<name>" suffix match; unknown names pass through unchanged
-// so the caller reports "not found" itself. Rows only need {acct, user}:
+// resolveUser accepts the full id or a name that matches exactly one
+// "<acct>_<name>" suffix; an unknown name passes through unchanged so
+// the caller reports "not found" itself. Rows only need {acct, user}:
 // the store's users-table rows and profile rows both fit.
 export const resolveUser = (
   rows: readonly { acct: string; user: string }[],
@@ -30,30 +30,35 @@ export const resolveUser = (
   if (!/^[a-z0-9_]+$/.test(arg)) {
     return { message: `invalid name: ${arg}`, ok: false };
   }
+
   if (rows.some((r) => r.user === arg)) {
     return { ok: true, user: arg };
   }
+
   const matches = [
     ...new Set(
       rows.filter((r) => r.user === `${r.acct}_${arg}`).map((r) => r.user),
     ),
   ].sort();
+
   if (matches.length === 0) {
     return { ok: true, user: arg };
   }
+
   if (matches.length === 1) {
     return { ok: true, user: matches[0] };
   }
+
   return {
     message: `Several users named ${arg}: ${matches.join(' ')}. Use the full id.`,
     ok: false,
   };
 };
 
-// resolveUser over the store's users table — the writers' pre-transaction
-// resolution (audit strings and early errors); each
-// writeStore transaction re-resolves over its own rows before touching
-// data, so this snapshot is never authoritative.
+// resolveStoreUser is resolveUser over the store's users table — the
+// writers' pre-transaction resolution for audit strings and early
+// errors. Each writeStore transaction re-resolves over its own rows
+// before touching data, so this snapshot is never authoritative.
 export const resolveStoreUser = (ctx: ServerContext, arg: string): string => {
   const r = resolveUser(readStore(ctx.dataDb, listUserRows) ?? [], arg);
   if (!r.ok) {
@@ -63,12 +68,12 @@ export const resolveStoreUser = (ctx: ServerContext, arg: string): string => {
 };
 
 // ---------- store readers ----------
-// The users/profiles read side queries the store's profiles/users tables;
-// a missing store degrades to an empty set, and seq order keeps the row
-// order.
+// The users/profiles read side queries the store's profiles and users
+// tables. A missing store reads as an empty set; seq order keeps the
+// row order.
 
-// listProfileRows over ctx.dataDb — all profile rows in seq (file)
-// order, or one user's when user is given.
+// storeProfiles returns all profile rows in seq order, or one user's
+// rows when user is given.
 export const storeProfiles = (
   ctx: ServerContext,
   user?: string,
@@ -76,8 +81,7 @@ export const storeProfiles = (
   return readStore(ctx.dataDb, (db) => listProfileRows(db, user)) ?? [];
 };
 
-// getProfileRow over ctx.dataDb — null when the store or the row is
-// missing.
+// storeProfileRow returns null when the store or the row is missing.
 export const storeProfileRow = (
   ctx: ServerContext,
   usr: string,
@@ -86,9 +90,10 @@ export const storeProfileRow = (
   return readStore(ctx.dataDb, (db) => getProfileRow(db, usr, prof)) ?? null;
 };
 
-// userProfilePairs over store rows — (user, profile) pairs in seq
-// order with BOTH fields non-empty (the writers validate non-empty,
-// canonical stores never carry an empty one).
+// profilePairsOf returns the (user, profile) pairs of the given rows
+// in seq order, keeping only rows where both fields are non-empty.
+// The writers validate non-empty, so a canonical store never carries
+// an empty one.
 export const profilePairsOf = (
   rows: readonly ProfileRow[],
 ): [string, string][] => {
@@ -102,8 +107,9 @@ export const storeProfilePairs = (ctx: ServerContext): [string, string][] => {
   return profilePairsOf(storeProfiles(ctx));
 };
 
-// accountUsers over the users table — the account's users in id order
-// (ORDER BY user is byte order); a user="" row drops out (import-only).
+// storeAccountUsers returns the account's users in id order
+// (ORDER BY user is byte order); a user="" row drops out — such rows
+// only appear in imported stores.
 export const storeAccountUsers = (
   ctx: ServerContext,
   acct: string,
@@ -113,24 +119,25 @@ export const storeAccountUsers = (
     .map((r) => r.user);
 };
 
-// resolveStoreUser + the users-table existence check its callers pair
-// it with: an invalid or ambiguous name throws 'invalid', a resolved
-// name with no users row throws 'not-found'. Returns the resolved user
-// id.
+// requireStoreUser is resolveStoreUser plus the users-table existence
+// check its callers pair it with: an invalid or ambiguous name throws
+// 'invalid', a resolved name with no users row throws 'not-found'.
 export const requireStoreUser = (ctx: ServerContext, arg: string): string => {
   const usr = resolveStoreUser(ctx, arg);
+
   const exists =
     readStore(ctx.dataDb, (db) => getUserRow(db, usr) !== null) ?? false;
   if (!exists) {
     throw new NxdError('not-found', `user not found: ${usr}`);
   }
+
   return usr;
 };
 
 // ---------- typed read functions ----------
 // The show-* commands' data as plain objects: no io, no exit codes;
 // failures are NxdError/ExecError. The data comes from the store's
-// profiles table + limits table.
+// profiles table and limits table.
 
 export interface ListedRow {
   account: string;
@@ -140,9 +147,9 @@ export interface ListedRow {
   userLimit: string | undefined;
 }
 
-// show-users's data: every profile row with the @account shared
-// limit and the per-user limit resolved from the limits table, in seq
-// (file) order.
+// listUsers is show-users's data: every profile row with the @account
+// shared limit and the per-user limit resolved from the limits table,
+// in seq order.
 export const listUsers = (ctx: ServerContext): ListedRow[] => {
   const limits = storeLimits(ctx);
   return storeProfiles(ctx).map((p) => ({
@@ -164,18 +171,22 @@ export interface UserDetails {
   userLimit: string | undefined;
 }
 
-// show-user's data: the resolved user's account (first acct= across
-// its profile rows), the two limits and one row per profile.
+// getUser is show-user's data: the resolved user's account (the first
+// acct across its profile rows), the two limits and one row per
+// profile.
 export const getUser = (ctx: ServerContext, arg: string): UserDetails => {
   const usr = requireStoreUser(ctx, arg);
+
   const rows = storeProfiles(ctx, usr);
   const limits = storeLimits(ctx);
+
   const profiles: UserDetails['profiles'] = [];
   for (const p of rows) {
     profiles.push({ profile: p.profile });
   }
-  // first acct= across the rows
+
   const account = rows[0]?.acct ?? '';
+
   return {
     account,
     accountLimit: limitValue(limits, `@${account}`),
@@ -187,29 +198,31 @@ export const getUser = (ctx: ServerContext, arg: string): UserDetails => {
 
 export interface ProfileInstall {
   account: string;
-  dlPath: string; // dl= field — the mobileconfig download path element
-  dohUrl: string; // https://<sni>/dns-query — sni= is the credential
+  dlPath: string; // the dl= field — the mobileconfig download path element
+  dohUrl: string; // https://<sni>/dns-query — the sni= field is the credential
   domain: string; // DOMAIN from config.env
-  dotName: string; // sni= field
+  dotName: string; // the sni= field
   profile: string;
   user: string;
 }
 
-// show-profile's data: the resolved <user>/<profile> row's fields
-// plus the domain. 'profile not found' also covers an unknown user.
+// getProfile is show-profile's data: the resolved <user>/<profile>
+// row's fields plus the domain. 'profile not found' also covers an
+// unknown user.
 export const getProfile = (
   ctx: ServerContext,
   userArg: string,
   profArg: string,
 ): ProfileInstall => {
-  // DOMAIN from config.env
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
+
   const usr = resolveStoreUser(ctx, userArg);
-  // the user+profile row
+
   const row = storeProfileRow(ctx, usr, profArg);
   if (row === null) {
     throw new NxdError('not-found', `profile not found: ${usr}/${profArg}`);
   }
+
   return {
     account: row.acct,
     dlPath: row.dl,

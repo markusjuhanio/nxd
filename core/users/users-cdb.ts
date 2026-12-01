@@ -1,18 +1,20 @@
 // core/users/users-cdb.ts — build users.cdb entries from the store:
 // one v1 user record per profile, keyed by the SNI name — the
-// credential for both DoH and DoT — and the `u/<user>/<profile>`
+// credential for both DoH and DoT — and by the `u/<user>/<profile>`
 // alias dnsdist.conf's BINDS table uses for plain-DNS subnet binds,
 // so any endpoint resolves to it. The record carries what dnsdist's
-// lookups need — the profile's blocklist category set
-// (PROFILE_CATEGORY_SETS), per-user/account qps limits, the debug
-// expiry, the stats/threat-log flags and own-domain rules.
-// Own-domain rules merge: user/account rows hit every profile of
-// that user/account except that their ALLOWS only reach the default
-// and ads profiles (kids/threat never inherit a parent's allow);
-// profile rows hit their own profile. Allow beats deny on the same
-// name+kind. The optional globalAllow list (nxd-whitelist,
-// core/lists/whitelist.ts) seeds every record's merge — it reaches
-// kids and threat too.
+// lookups need: the profile's blocklist category set
+// (PROFILE_CATEGORY_SETS), the per-user and per-account qps limits,
+// the debug expiry, the stats and threat-log flags and the own-domain
+// rules.
+//
+// Own-domain rules merge like this: user and account rows hit every
+// profile of that user or account, except that their allows only
+// reach the default and ads profiles (kids and threat never inherit a
+// parent's allow); profile rows hit their own profile. An allow beats
+// a deny on the same name+kind. The optional globalAllow list
+// (nxd-whitelist, core/lists/whitelist.ts) seeds every record's merge
+// — it reaches kids and threat too.
 import type { DatabaseSync } from 'node:sqlite';
 
 import type { OwnRule, UserRecord } from '../cdb/records.ts';
@@ -28,7 +30,8 @@ import {
   listProfileRows,
 } from '../store/entities.ts';
 
-// allow-bearing levels only reach these profiles
+// Allows inherited from the user or account level only reach these
+// profiles.
 const INHERIT_ALLOW_PROFILES = new Set(['ads', 'default']);
 
 const ruleApplies = (p: ProfileRow, r: OwnDomainRow): boolean => {
@@ -46,11 +49,12 @@ const ruleApplies = (p: ProfileRow, r: OwnDomainRow): boolean => {
     case 'profile':
       return r.target === `${p.user}/${p.profile}`;
     default:
-      // a level the code does not know (a stale row) never applies
+      // A level the code does not know (a stale row) never applies.
       return false;
   }
-  // account/user level: denies hit every profile of the target, allows
-  // only default/ads
+
+  // At the account and user level, denies hit every profile of the
+  // target while allows hit only default and ads.
   return r.action === 'deny' || INHERIT_ALLOW_PROFILES.has(p.profile);
 };
 
@@ -60,26 +64,32 @@ const ownRules = (
   globalAllow: readonly OwnRule[],
 ): OwnRule[] => {
   const merged = new Map<string, OwnRule>();
-  // global allows (nxd-whitelist) seed first: they reach every
-  // profile and an existing allow is never overwritten below
+
+  // The global allows (nxd-whitelist) seed the merge first: they
+  // reach every profile, and an allow already in the map is never
+  // overwritten below.
   for (const r of globalAllow) {
     merged.set(`${r.below ? 'regex' : 'exact'}:${r.name}`, r);
   }
+
   for (const r of rows) {
     if (!ruleApplies(p, r)) {
       continue;
     }
+
     const key = `${r.kind}:${r.name}`;
     const existing = merged.get(key);
     if (existing?.action === 'allow') {
-      continue; // allow already won this name+kind
+      continue; // an allow already won this name+kind
     }
+
     merged.set(key, {
       action: r.action,
       below: r.kind === 'regex',
       name: r.name,
     });
   }
+
   return [...merged.values()];
 };
 
@@ -93,14 +103,16 @@ export const usersCdbEntries = (
   globalAllow: readonly OwnRule[] = [],
 ): { entries: CdbEntry[]; keys: number } => {
   const limits = new Map(listLimitRows(db).map((r) => [r.key, r.value]));
+
   const debug = new Map<string, number>();
   for (const r of listDebugRows(db)) {
-    // rows come in seq order — last-in-seq wins
+    // Rows come in seq order, so the last row for a user wins.
     debug.set(r.user, Number(r.epoch) || 0);
   }
+
   const own = listOwnDomainRows(db);
   const entries: CdbEntry[] = [];
-  const seen = new Set<string>(); // hex keys — a sni/u-alias collision keeps the first
+  const seen = new Set<string>(); // hex keys — a collision between a sni and a u-alias keeps the first
   const push = (key: Buffer, value: Buffer): void => {
     const hex = key.toString('hex');
     if (seen.has(hex)) {
@@ -109,6 +121,7 @@ export const usersCdbEntries = (
     seen.add(hex);
     entries.push({ key, value });
   };
+
   for (const p of listProfileRows(db)) {
     const rec: UserRecord = {
       accountLimit: qps(limits.get(`@${p.acct}`)),
@@ -122,9 +135,11 @@ export const usersCdbEntries = (
       user: p.user,
       userLimit: qps(limits.get(p.user)),
     };
+
     const value = encodeUserRecord(rec);
     push(Buffer.from(p.sni.toLowerCase(), 'utf8'), value);
     push(Buffer.from(`u/${p.user}/${p.profile}`, 'utf8'), value);
   }
+
   return { entries, keys: entries.length };
 };
