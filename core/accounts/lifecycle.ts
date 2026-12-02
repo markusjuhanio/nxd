@@ -100,8 +100,8 @@ export const setAccountQuota = async (
   maxUsers: string,
   maxProfiles: string,
 ): Promise<void> => {
-  if (!validName(acct)) {
-    throw new NxdError('invalid', 'account must be a-z0-9');
+  if (!validAccountId(acct)) {
+    throw new NxdError('invalid', 'invalid account ID');
   }
 
   if (!validQps(maxUsers) || !validQps(maxProfiles)) {
@@ -155,8 +155,8 @@ export const deleteAccount = async (
   ctx: ServerContext,
   acct: string,
 ): Promise<void> => {
-  if (!validName(acct)) {
-    throw new NxdError('invalid', `invalid name: ${acct}`);
+  if (!validAccountId(acct)) {
+    throw new NxdError('invalid', `invalid account ID`);
   }
 
   // a missing store reads as no row, so it fails here as unknown too
