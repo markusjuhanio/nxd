@@ -10,7 +10,7 @@ related_files:
   - server/ssh/10-no-password.conf
   - server/system/sudoers-20-nxd-api
   - commands/api/api-ctl.ts
-  - api/ctl.ts
+  - api/server/ctl.ts
   - commands/system/ovh-dyn.ts
   - core/system/dyndns.ts
   - commands/system/sync-dnsdist-cert.ts

@@ -47,7 +47,7 @@ void test('api-ctl rejects bad arguments', async () => {
 
   const noArgs = makeIo();
   assert.equal(await runMain(main, ctx, [], noArgs.io), 1);
-  assert.equal(stderrText(noArgs.err), 'no action found\n');
+  assert.equal(stderrText(noArgs.err), 'action not allowed\n');
 
   const extra = makeIo();
   assert.equal(await runMain(main, ctx, ['check', 'extra'], extra.io), 1);
@@ -55,7 +55,7 @@ void test('api-ctl rejects bad arguments', async () => {
 
   const unknown = makeIo();
   assert.equal(await runMain(main, ctx, ['bogus'], unknown.io), 1);
-  assert.equal(stderrText(unknown.err), 'no action found\n');
+  assert.equal(stderrText(unknown.err), 'action not allowed\n');
 });
 
 void test('api-ctl getAccountById prints the account JSON', async () => {

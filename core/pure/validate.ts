@@ -8,7 +8,7 @@ const USER_ID_RE = /^[a-z0-9_]+$/;
 // rate-limit target: user id, "@account" or "ip"-style bare word.
 const RATE_LIMIT_TARGET_RE = /^@?[a-z0-9_]+$/;
 // account id: starts with a letter, 2–16 chars.
-const ACCOUNT_ID_RE = /^[a-z][a-z0-9]{1,15}$/;
+export const ACCOUNT_ID_RE = /^[a-z][a-z0-9]{1,15}$/;
 // user name part (before the "_"): starts with a letter, max 16 chars.
 const USER_NAME_RE = /^[a-z][a-z0-9]{0,15}$/;
 // qps limit.

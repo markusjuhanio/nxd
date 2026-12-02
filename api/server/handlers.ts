@@ -50,8 +50,7 @@ export const errorHandler = (
   }
 
   reply.code(statusCode).send({
-    //error: statusCode < 500 ? error.message : 'unexpected error',
-    error: error.message,
+    error: statusCode < 500 ? error.message : 'unexpected error',
   });
 };
 

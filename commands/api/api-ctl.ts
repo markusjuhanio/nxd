@@ -6,7 +6,6 @@ import {
   getAccount,
 } from '../../core/accounts/accounts.ts';
 import { type CheckData, getCheck } from '../../core/checks/check.ts';
-import { joinToString } from '../../core/pure/format.ts';
 import { validAccountId } from '../../core/pure/validate.ts';
 import { type Io, isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
@@ -18,28 +17,25 @@ export type ApiCtlResult = {
 
 type ActionKey = keyof ApiCtlResult;
 
-export const allowedActions = new Map<
-  ActionKey,
-  {
-    action: (ctx: ServerContext, args: string[]) => Promise<unknown> | object;
+export const allowedActions: {
+  [K in ActionKey]: {
+    action: (
+      ctx: ServerContext,
+      args: string[],
+    ) => Promise<ApiCtlResult[K]> | ApiCtlResult[K];
     isValidArgs: (args: string[]) => boolean;
-  }
->([
-  [
-    'check',
-    {
-      action: (ctx) => getCheck(ctx),
-      isValidArgs: (args: string[]) => args.length === 0,
-    },
-  ],
-  [
-    'getAccountById',
-    {
-      action: (ctx, args) => getAccount(ctx, joinToString(args)),
-      isValidArgs: (args: string[]) => validAccountId(joinToString(args)),
-    },
-  ],
-]);
+  };
+} = {
+  check: {
+    action: (ctx) => getCheck(ctx),
+    isValidArgs: (args: string[]) => args.length === 0,
+  },
+  getAccountById: {
+    action: (ctx, args) => getAccount(ctx, args[0]),
+    isValidArgs: (args: string[]) =>
+      args.length === 1 && validAccountId(args[0]),
+  },
+};
 
 export const main = async (
   ctx: ServerContext,
@@ -49,11 +45,11 @@ export const main = async (
   const inputAction = args[0] as ActionKey;
   const inputArgs: string[] = args.slice(1);
 
-  const entry = allowedActions.get(inputAction);
-
-  if (!entry) {
-    throw new NxdError('invalid', 'no action found');
+  if (!Object.hasOwn(allowedActions, inputAction)) {
+    throw new NxdError('forbidden', 'action not allowed');
   }
+
+  const entry = allowedActions[inputAction];
 
   if (!entry.isValidArgs(inputArgs)) {
     throw new NxdError('invalid', 'bad arguments');

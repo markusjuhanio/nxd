@@ -1,5 +1,7 @@
 import type { FastifySchema } from 'fastify';
 
+import { ACCOUNT_ID_RE } from '../../core/pure/validate.ts';
+
 export type AccountByIdParams = {
   accountId: string;
 };
@@ -7,7 +9,7 @@ export type AccountByIdParams = {
 export const accountByIdSchema: FastifySchema = {
   params: {
     properties: {
-      accountId: { maxLength: 16, minLength: 2, type: 'string' },
+      accountId: { pattern: ACCOUNT_ID_RE.source, type: 'string' },
     },
     required: ['accountId'],
     type: 'object',
