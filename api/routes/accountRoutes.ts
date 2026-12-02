@@ -17,7 +17,7 @@ export const getAccountById = (fastify: FastifyInstance) => {
       const { accountId } = request.params;
 
       if (!validAccountId(accountId)) {
-        return reply.status(400).send({ error: `invalid accountId` });
+        return reply.status(400).send({ error: `invalid account ID` });
       }
 
       const account = await ctl('getAccountById', [accountId]);

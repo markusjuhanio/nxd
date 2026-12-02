@@ -5,7 +5,7 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { AccountRow, ProfileRow } from '../store/db.ts';
 
 import { limitValue, storeLimits } from '../dnsdist/limits.ts';
-import { validName } from '../pure/validate.ts';
+import { validAccountId } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readStore } from '../store/db.ts';
 import { getAccountRow, listAccountRows } from '../store/entities.ts';
@@ -90,30 +90,30 @@ export interface AccountDetails extends AccountSummary {
 // bad id shape and 'not-found' for an unknown account.
 export const getAccount = (
   ctx: ServerContext,
-  acct: string,
+  accountId: string,
 ): AccountDetails => {
-  if (!validName(acct)) {
-    throw new NxdError('invalid', 'account must be a-z0-9');
+  if (!validAccountId(accountId)) {
+    throw new NxdError('invalid', 'invalid account ID');
   }
 
-  const row = accountRow(ctx, acct);
+  const row = accountRow(ctx, accountId);
   if (row === null) {
-    throw new NxdError('not-found', `unknown account: ${acct}`);
+    throw new NxdError('not-found', `unknown account: ${accountId}`);
   }
 
   const limits = storeLimits(ctx);
   const profiles = storeProfiles(ctx);
-  const stats = accountRowStats(profiles, acct);
+  const stats = accountRowStats(profiles, accountId);
 
   return {
-    account: acct,
+    account: accountId,
     contact: row.contact,
-    limit: limitValue(limits, `@${acct}`),
+    limit: limitValue(limits, `@${accountId}`),
     maxProfiles: row.maxProfiles,
     maxUsers: row.maxUsers,
     profileCount: stats.profiles,
     rows: profiles
-      .filter((p) => p.acct === acct)
+      .filter((p) => p.acct === accountId)
       .map((p) => ({
         profile: p.profile,
         user: p.user,
