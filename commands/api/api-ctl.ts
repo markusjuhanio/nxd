@@ -61,8 +61,18 @@ export const main = async (
 
   const fn = entry.action;
 
-  io.out.write(`${JSON.stringify(await fn(ctx, inputArgs))}\n`);
-  return 0;
+  try {
+    io.out.write(`${JSON.stringify(await fn(ctx, inputArgs))}\n`);
+    return 0;
+  } catch (err) {
+    // if error happens in the called function, propagate it to ctl.ts
+    if (err instanceof NxdError) {
+      io.out.write(
+        `${JSON.stringify({ error: { kind: err.kind, message: err.message } })}\n`,
+      );
+    }
+    throw err;
+  }
 };
 
 if (isMainModule(import.meta.url)) {

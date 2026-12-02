@@ -1,7 +1,7 @@
 import type { ApiCtlResult } from '../../commands/api/api-ctl.ts';
 
 import { bin } from '../../core/runtime/bin.ts';
-import { NxdError } from '../../core/runtime/errors.ts';
+import { NxdError, type NxdErrorKind } from '../../core/runtime/errors.ts';
 import { run, type Runner } from '../../core/runtime/exec.ts';
 
 // wrapper for api-ctl
@@ -21,12 +21,22 @@ export const ctl = async <T extends keyof ApiCtlResult>(
       action,
       ...args,
     ],
-    { allowFail: true, runner, stderr: 'inherit' },
+    { allowFail: true, runner, stderr: 'capture' },
   );
 
   if (r.code !== 0) {
-    //throw new NxdError('failed', 'unexpected error');
-    throw new Error(r.stderr);
+    try {
+      // parse propagated error from api-ctl
+      const parsed = JSON.parse(r.stdout) as {
+        error?: { kind: NxdErrorKind; message: string };
+      };
+      if (parsed.error) {
+        throw new NxdError(parsed.error.kind, parsed.error.message);
+      }
+    } catch {
+      // not JSON. fall through to the generic error
+    }
+    throw new NxdError('failed', 'unexpected error');
   }
 
   return JSON.parse(r.stdout) as ApiCtlResult[T];
