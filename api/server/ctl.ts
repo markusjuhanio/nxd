@@ -31,6 +31,7 @@ export const ctl = async <T extends keyof ApiCtlResults>(
   );
 
   if (r.code !== 0) {
+    // TODO: return custom err msg
     throw new NxdError('failed', r.stderr);
   }
 

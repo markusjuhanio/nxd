@@ -38,11 +38,16 @@ export const main = async (
   const inputAction: string = args[0];
   const inputArgs: string[] = args.slice(1);
 
+  io.out.write(`action: ${inputAction}\n`);
+  io.out.write(`args: ${inputArgs.join(' ')}\n`);
+
   if (!inputAction) {
     throw new NxdError('usage', 'usage: api-ctl <action>');
   }
 
   const entry = allowedActions.get(inputAction);
+
+  io.out.write(`entry: ${entry ? 'found' : 'not found'}\n`);
 
   if (!entry) {
     throw new NxdError('forbidden', 'action not allowed');
