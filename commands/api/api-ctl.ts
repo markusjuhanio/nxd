@@ -7,7 +7,7 @@ import {
 } from '../../core/accounts/accounts.ts';
 import { type CheckData, getCheck } from '../../core/checks/check.ts';
 import { joinToString } from '../../core/pure/format.ts';
-import { validAccountId } from '../../core/pure/validate.ts';
+import { validName } from '../../core/pure/validate.ts';
 import { type Io, isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
@@ -36,7 +36,7 @@ export const allowedActions = new Map<
     'getAccountById',
     {
       action: (ctx, args) => getAccount(ctx, joinToString(args)),
-      isValidArgs: (args: string[]) => validAccountId(joinToString(args)),
+      isValidArgs: (args: string[]) => validName(joinToString(args)),
     },
   ],
 ]);
