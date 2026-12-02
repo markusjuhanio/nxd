@@ -45,7 +45,6 @@ server/apt/nodejs.list|/etc/apt/sources.list.d/nodejs.list|root:root|644|apt-ins
 server/apt/nodejs.pref|/etc/apt/preferences.d/nodejs|root:root|644|apt-install:nodejs
 server/apt/nodesource-pub.asc|/etc/apt/keyrings/nodesource-pub.asc|root:root|644|apt-install:nodejs
 server/apt/53unattended-nodejs|/etc/apt/apt.conf.d/53unattended-nodejs|root:root|644|apt-install:nodejs
-
 api/|/opt/nxd/api/|root:root|dir|restart:api.service
 package-lock.json|/opt/nxd/package-lock.json|root:root|644|npm-ci
 server/systemd/api.service|/etc/systemd/system/api.service|root:root|644|daemon-reload

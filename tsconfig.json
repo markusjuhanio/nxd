@@ -17,6 +17,6 @@
     "core/**/*.ts",
     "server/**/*.ts",
     "tests/**/*.ts",
-    "api/**/*.ts"
+    "api/**/**/*.ts"
   ]
 }

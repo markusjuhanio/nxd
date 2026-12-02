@@ -1,8 +1,9 @@
 import Fastify from 'fastify';
 
+import { accountRoutes } from '../routes/accountRoutes.ts';
+import { systemRoutes } from '../routes/systemRoutes.ts';
 import { config } from './config.ts';
 import { errorHandler, notFoundHandler } from './handlers.ts';
-import { system } from './routes/system.ts';
 
 const fastify = Fastify({
   logger: true,
@@ -11,7 +12,7 @@ const fastify = Fastify({
 fastify.setErrorHandler(errorHandler);
 fastify.setNotFoundHandler(notFoundHandler);
 
-system.forEach((s) => {
+[...systemRoutes, ...accountRoutes].forEach((s) => {
   fastify.register(s);
 });
 

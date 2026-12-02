@@ -1,6 +1,6 @@
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 
-import { NxdError } from '../core/runtime/errors.ts';
+import { NxdError } from '../../core/runtime/errors.ts';
 
 export const errorHandler = (
   error: Error | NxdError,

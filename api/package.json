@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "start": "node --watch server.ts"
+    "start": "node --watch server/server.ts"
   },
   "dependencies": {
     "fastify": "^5.12.8"
