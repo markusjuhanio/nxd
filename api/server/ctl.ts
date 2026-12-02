@@ -25,7 +25,8 @@ export const ctl = async <T extends keyof ApiCtlResult>(
   );
 
   if (r.code !== 0) {
-    throw new NxdError('failed', 'unexpected error');
+    //throw new NxdError('failed', 'unexpected error');
+    throw new Error(r.stderr);
   }
 
   return JSON.parse(r.stdout) as ApiCtlResult[T];
