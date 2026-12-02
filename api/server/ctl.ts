@@ -25,18 +25,19 @@ export const ctl = async <T extends keyof ApiCtlResult>(
   );
 
   if (r.code !== 0) {
+    // parse propagated error from api-ctl
+    let propagated: NxdError | null = null;
     try {
-      // parse propagated error from api-ctl
       const parsed = JSON.parse(r.stdout) as {
         error?: { kind: NxdErrorKind; message: string };
       };
-      if (parsed.error) {
-        throw new NxdError(parsed.error.kind, parsed.error.message);
+      if (parsed.error !== undefined) {
+        propagated = new NxdError(parsed.error.kind, parsed.error.message);
       }
     } catch {
       // not JSON. fall through to the generic error
     }
-    throw new NxdError('failed', 'unexpected error');
+    throw propagated ?? new NxdError('failed', 'unexpected error');
   }
 
   return JSON.parse(r.stdout) as ApiCtlResult[T];
