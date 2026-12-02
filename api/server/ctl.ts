@@ -21,7 +21,7 @@ export const ctl = async <T extends keyof ApiCtlResult>(
       action,
       ...args,
     ],
-    { allowFail: true, runner, stderr: 'capture' },
+    { allowFail: true, runner, stderr: 'inherit' },
   );
 
   if (r.code !== 0) {
