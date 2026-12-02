@@ -57,3 +57,34 @@ void test('api-ctl rejects bad arguments', async () => {
   assert.equal(await runMain(main, ctx, ['bogus'], unknown.io), 1);
   assert.equal(stderrText(unknown.err), 'no action found\n');
 });
+
+void test('api-ctl getAccountById prints the account JSON', async () => {
+  const { ctx } = fixtureCtx();
+  const { err, io, out } = makeIo();
+
+  assert.equal(await runMain(main, ctx, ['getAccountById', 'a1x'], io), 0);
+
+  const data = JSON.parse(stdoutText(out)) as {
+    account?: string;
+    contact?: string;
+    profileCount?: number;
+    userCount?: number;
+  };
+  assert.equal(data.account, 'a1x');
+  assert.equal(data.contact, 'a1x@example.com');
+  assert.equal(data.profileCount, 3);
+  assert.equal(data.userCount, 2);
+  assert.equal(stderrText(err), '');
+});
+
+void test('api-ctl getAccountById propagates not-found as error JSON', async () => {
+  const { ctx } = fixtureCtx();
+  const { err, io, out } = makeIo();
+
+  assert.equal(await runMain(main, ctx, ['getAccountById', 'none'], io), 1);
+
+  assert.deepEqual(JSON.parse(stdoutText(out)), {
+    error: { kind: 'not-found', message: 'unknown account: none' },
+  });
+  assert.equal(stderrText(err), 'unknown account: none\n');
+});
