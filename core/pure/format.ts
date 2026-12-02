@@ -85,6 +85,10 @@ export const joinOrDash = (items: string[], sep: string): string => {
   return items.length === 0 ? '-' : items.join(sep);
 };
 
+export const joinToString = (input: string[]): string => {
+  return input.join(' ');
+};
+
 // Local-time date formats. JS Date uses the system TZ; the year is padded
 // to 4 digits.
 const pad2 = (n: number): string => {
