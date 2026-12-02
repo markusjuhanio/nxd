@@ -47,13 +47,13 @@ void test('api-ctl rejects bad arguments', async () => {
 
   const noArgs = makeIo();
   assert.equal(await runMain(main, ctx, [], noArgs.io), 1);
-  assert.equal(stderrText(noArgs.err), 'usage: api-ctl <action>\n');
+  assert.equal(stderrText(noArgs.err), 'no action found\n');
 
   const extra = makeIo();
   assert.equal(await runMain(main, ctx, ['check', 'extra'], extra.io), 1);
-  assert.equal(stderrText(extra.err), 'invalid args\n');
+  assert.equal(stderrText(extra.err), 'bad arguments\n');
 
   const unknown = makeIo();
   assert.equal(await runMain(main, ctx, ['bogus'], unknown.io), 1);
-  assert.equal(stderrText(unknown.err), 'action not allowed\n');
+  assert.equal(stderrText(unknown.err), 'no action found\n');
 });

@@ -25,7 +25,7 @@ void test('set-quota usage and validation errors', async () => {
   );
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['A1x', '5', '5'], i3), 1);
-  assert.equal(stderrText(e3), 'account must be a-z0-9\n');
+  assert.equal(stderrText(e3), 'invalid account ID: A1x\n');
   const { err: e4, io: i4 } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', 'x', '5'], i4), 1);
   assert.equal(stderrText(e4), 'limits must be numbers\n');

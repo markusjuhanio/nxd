@@ -52,7 +52,7 @@ export const main = async (
   const entry = allowedActions.get(inputAction);
 
   if (!entry) {
-    throw new NxdError('forbidden', 'action not allowed');
+    throw new NxdError('invalid', 'no action found');
   }
 
   if (!entry.isValidArgs(inputArgs)) {

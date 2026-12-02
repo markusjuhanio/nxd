@@ -75,7 +75,7 @@ void test('getAccount throws typed errors', () => {
     (err) => {
       assert.ok(err instanceof NxdError);
       assert.equal(err.kind, 'invalid');
-      assert.equal(err.message, 'account must be a-z0-9');
+      assert.equal(err.message, 'invalid account ID: Bad');
       return true;
     },
   );

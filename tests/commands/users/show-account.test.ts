@@ -38,7 +38,7 @@ void test('show-account errors and empty account', async () => {
   assert.equal(stderrText(err), 'usage: show-account <account>\n');
   const { err: err2, io: io2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['Bad'], io2), 1);
-  assert.equal(stderrText(err2), 'account must be a-z0-9\n');
+  assert.equal(stderrText(err2), 'invalid account ID: Bad\n');
   const { err: err3, io: io3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['none'], io3), 1);
   assert.equal(stderrText(err3), 'unknown account: none\n');

@@ -8,12 +8,7 @@ import { randomBytes } from 'node:crypto';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import {
-  parseInt64,
-  validAccountId,
-  validName,
-  validQps,
-} from '../pure/validate.ts';
+import { parseInt64, validAccountId, validQps } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import {
   deleteAccountRow,
@@ -96,12 +91,12 @@ export const addAccount = async (
 // usage. Values stay strings, so '08' is written and echoed as given.
 export const setAccountQuota = async (
   ctx: ServerContext,
-  acct: string,
+  accountId: string,
   maxUsers: string,
   maxProfiles: string,
 ): Promise<void> => {
-  if (!validAccountId(acct)) {
-    throw new NxdError('invalid', 'invalid account ID');
+  if (!validAccountId(accountId)) {
+    throw new NxdError('invalid', `invalid account ID: ${accountId}`);
   }
 
   if (!validQps(maxUsers) || !validQps(maxProfiles)) {
@@ -117,12 +112,12 @@ export const setAccountQuota = async (
   }
 
   // a missing store reads as no row, so it fails here as unknown too
-  if (accountRow(ctx, acct) === null) {
-    throw new NxdError('not-found', `unknown account: ${acct}`);
+  if (accountRow(ctx, accountId) === null) {
+    throw new NxdError('not-found', `unknown account: ${accountId}`);
   }
 
   // current usage; a missing store already failed at the check above
-  const stats = accountRowStats(storeProfiles(ctx), acct);
+  const stats = accountRowStats(storeProfiles(ctx), accountId);
   const nu = stats.users;
   if (muN < BigInt(nu)) {
     throw new NxdError('limit', `account uses ${nu} users, limit too low`);
@@ -139,11 +134,11 @@ export const setAccountQuota = async (
   await writeStore(
     ctx,
     (db) => {
-      if (setAccountQuotaRow(db, acct, maxUsers, maxProfiles) === 0) {
-        throw new NxdError('not-found', `unknown account: ${acct}`);
+      if (setAccountQuotaRow(db, accountId, maxUsers, maxProfiles) === 0) {
+        throw new NxdError('not-found', `unknown account: ${accountId}`);
       }
     },
-    { audit: `set-quota ${acct} ${maxUsers} ${maxProfiles}` },
+    { audit: `set-quota ${accountId} ${maxUsers} ${maxProfiles}` },
   );
 };
 
@@ -153,24 +148,24 @@ export const setAccountQuota = async (
 // this function re-checks so other callers are safe too.
 export const deleteAccount = async (
   ctx: ServerContext,
-  acct: string,
+  accountId: string,
 ): Promise<void> => {
-  if (!validAccountId(acct)) {
-    throw new NxdError('invalid', `invalid account ID`);
+  if (!validAccountId(accountId)) {
+    throw new NxdError('invalid', `invalid account ID: ${accountId}`);
   }
 
   // a missing store reads as no row, so it fails here as unknown too
-  if (accountRow(ctx, acct) === null) {
-    throw new NxdError('not-found', `unknown account: ${acct}`);
+  if (accountRow(ctx, accountId) === null) {
+    throw new NxdError('not-found', `unknown account: ${accountId}`);
   }
 
-  const users = storeAccountUsers(ctx, acct);
+  const users = storeAccountUsers(ctx, accountId);
   if (users.length > 0) {
     // message format: a space after every user name, then a line
     // break before "delete them first"
     throw new NxdError(
       'conflict',
-      `account ${acct} still has users: ${users.map((u) => `${u} `).join('')}\n` +
+      `account ${accountId} still has users: ${users.map((u) => `${u} `).join('')}\n` +
         'delete them first with del-user.',
     );
   }
@@ -180,14 +175,14 @@ export const deleteAccount = async (
   await writeStore(
     ctx,
     (db) => {
-      if (getAccountRow(db, acct) === null) {
-        throw new NxdError('not-found', `unknown account: ${acct}`);
+      if (getAccountRow(db, accountId) === null) {
+        throw new NxdError('not-found', `unknown account: ${accountId}`);
       }
 
-      deleteAccountRow(db, acct);
-      deleteLimitRow(db, `@${acct}`);
-      deleteOwnDomainRows(db, 'account', acct);
+      deleteAccountRow(db, accountId);
+      deleteLimitRow(db, `@${accountId}`);
+      deleteOwnDomainRows(db, 'account', accountId);
     },
-    { audit: `del-account ${acct}` },
+    { audit: `del-account ${accountId}` },
   );
 };

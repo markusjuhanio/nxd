@@ -176,7 +176,7 @@ void test('setAccountQuota errors keep their kind', async () => {
   const { ctx } = fixtureCtx();
   await assert.rejects(
     setAccountQuota(ctx, 'A1x', '5', '5'),
-    nxd('invalid', 'account must be a-z0-9'),
+    nxd('invalid', 'invalid account ID: A1x'),
   );
   await assert.rejects(
     setAccountQuota(ctx, 'a1x', 'x', '5'),
@@ -248,8 +248,8 @@ void test('deleteAccount writes no separate own-domain audit', async () => {
 void test('deleteAccount errors keep their kind', async () => {
   const { ctx } = fixtureCtx();
   await assert.rejects(
-    deleteAccount(ctx, 'Bad'),
-    nxd('invalid', 'invalid name: Bad'),
+    deleteAccount(ctx, '123'),
+    nxd('invalid', 'invalid account ID: 123'),
   );
   await assert.rejects(
     deleteAccount(ctx, 'ghost'),

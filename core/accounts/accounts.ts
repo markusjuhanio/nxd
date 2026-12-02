@@ -93,7 +93,7 @@ export const getAccount = (
   accountId: string,
 ): AccountDetails => {
   if (!validAccountId(accountId)) {
-    throw new NxdError('invalid', 'invalid account ID');
+    throw new NxdError('invalid', `invalid account ID: ${accountId}`);
   }
 
   const row = accountRow(ctx, accountId);
