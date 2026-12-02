@@ -20,7 +20,7 @@ export const getAccountById = (fastify: FastifyInstance) => {
         return reply.status(400).send({ error: `invalid accountId` });
       }
 
-      const account = await ctl('getAccountById', [accountId]);
+      const account = await ctl(`getAccountById`, [accountId]);
       reply.status(200).send(account);
     },
   );

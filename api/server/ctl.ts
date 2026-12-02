@@ -10,17 +10,12 @@ type ApiCtlResults = {
   getAccountById: AccountDetails;
 };
 
-type ApiCtlParams = {
-  check: [];
-  getAccountById: [accountId: string];
-};
-
 // wrapper for api-ctl
 // api-ctl is a cli tool that runs as root
 // this is needed because the api server runs as non-root user
 export const ctl = async <T extends keyof ApiCtlResults>(
   action: T,
-  params?: ApiCtlParams[T],
+  args: string[],
   runner?: Runner,
 ): Promise<ApiCtlResults[T]> => {
   const r = await run(
@@ -30,7 +25,7 @@ export const ctl = async <T extends keyof ApiCtlResults>(
       '/usr/bin/node',
       '/opt/nxd/commands/api/api-ctl.ts',
       action,
-      ...(params || []),
+      ...args,
     ],
     { allowFail: true, runner, stderr: 'capture' },
   );

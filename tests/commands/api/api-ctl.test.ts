@@ -51,7 +51,7 @@ void test('api-ctl rejects bad arguments', async () => {
 
   const extra = makeIo();
   assert.equal(await runMain(main, ctx, ['check', 'extra'], extra.io), 1);
-  assert.equal(stderrText(extra.err), 'usage: api-ctl <action>\n');
+  assert.equal(stderrText(extra.err), 'invalid args\n');
 
   const unknown = makeIo();
   assert.equal(await runMain(main, ctx, ['bogus'], unknown.io), 1);

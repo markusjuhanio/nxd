@@ -4,7 +4,7 @@ import { ctl } from '../server/ctl.ts';
 
 export const check = (fastify: FastifyInstance) => {
   fastify.get('/check', async (_, reply) => {
-    const data = await ctl('check');
+    const data = await ctl('check', []);
     reply.code(200).send(data);
   });
 };
