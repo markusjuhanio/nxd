@@ -54,4 +54,8 @@ export const getAccountUserByName = (fastify: FastifyInstance) => {
   );
 };
 
-export const accountRoutes = [getAccountById, getUsersByAccountId];
+export const accountRoutes = [
+  getAccountById,
+  getUsersByAccountId,
+  getAccountUserByName,
+];

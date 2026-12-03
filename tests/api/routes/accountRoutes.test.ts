@@ -65,3 +65,31 @@ void test('GET /accounts/A1x/users with a 17-char id fails the schema pattern', 
     await app.close();
   }
 });
+
+void test('GET /accounts/A1x/users/1-2-3 fails the schema pattern', async () => {
+  const app = await buildApp();
+  try {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/accounts/A1x/users/1-2-3',
+    });
+    assert.equal(res.statusCode, 400);
+    assert.match(res.body, /accountId/);
+  } finally {
+    await app.close();
+  }
+});
+
+void test('GET /accounts/A1x/users/1-2-3 with a 17-char id fails the schema pattern', async () => {
+  const app = await buildApp();
+  try {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/accounts/abcdefghijklmnopq/users/1-2-3',
+    });
+    assert.equal(res.statusCode, 400);
+    assert.match(res.body, /accountId/);
+  } finally {
+    await app.close();
+  }
+});
