@@ -13,7 +13,7 @@ fastify.setErrorHandler(errorHandler);
 fastify.setNotFoundHandler(notFoundHandler);
 
 [...systemRoutes, ...accountRoutes].forEach((s) => {
-  fastify.register(s);
+  fastify.register(s, { prefix: '/api' });
 });
 
 fastify.listen({ host: config.host, port: config.port }, (err) => {
