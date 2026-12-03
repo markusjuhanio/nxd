@@ -16,7 +16,7 @@
 - Verified: `npm run check` green — typecheck, eslint, prettier, 856/856 tests — command output this session.
 - Verified: migration hand-exercised by reviewer (seeded legacy store, missing-table fixtures, non-canonical rows) — report `.agents/reports/verification-findings.md`.
 - Verified: change review round 2 "no findings" — reviewer 4c5a44dc this session.
-- Unverified: server behavior on mini — owner runs the plan's Manual Verification after push+deploy.
+- Verified: owner server verification on mini passed 4/4 — `deploy` printed `deployed e6b20ad`, `bundle-build` published users.cdb 20 keys / config.cdb 7 keys / bundle v195 with no migration error; `deploy status` in sync; `file-check accept` baseline 350; `check` WORKS, Files OK; `show-user nxd markus` prints account/user/limits/profiles, `why nxd markus default example.com` prints the `nxd/markus/default` decision, `rate-limit` lists `acct/user` keys — owner-pasted output this session.
 
 **Execution Rules**:
 - Follow the plan file; owner runs deploy/bundle-build/check on mini after push.
@@ -26,20 +26,20 @@
 - [x] implement the 12-step plan
 - [x] `npm run check` green
 - [x] change review (2 rounds, clean)
-- [ ] owner commit approval
-- [ ] owner server verification on mini (plan Manual Verification, 4 steps)
+- [x] owner commit approval — `e6b20ad` committed and pushed
+- [x] owner server verification on mini (plan Manual Verification, 4 steps) — all passed
 
 **Blockers**: None
 
 **Files Modified**: 58 files — store schema/migration, core users/profiles/accounts/dnsdist/cdb, all commands, api route, dnsdist.conf, tests, 9 KI docs, 3 Finnish manual files (see `git status`)
 **Plan**: .agents/plans/account-user-split.md
-**Git Context**: HEAD ahead of origin/main by 1 (`add tests` commit); working tree holds the whole change uncommitted
-**Cycle**: Started 2026-12-03 12:12; Finished -; Plan rounds 3; Change rounds 2; Owner steps 0/4
+**Git Context**: `e6b20ad` split user id into account and name (head, pushed; `origin/main` == HEAD, clean tree)
+**Cycle**: Started 2026-12-03 12:12; Finished 2026-12-03 15:22; Plan rounds 3; Change rounds 2; Owner steps 4/4
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (`e6b20ad`)
+**Deployed**: Yes (`e6b20ad`, bundle v195)
+**Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 
@@ -81,52 +81,6 @@
 **Pushed**: N/A
 **Deployed**: Not needed
 **Status**: In progress
-
-## [2026-12-01 21:10] [nxd] [main] deploy status tag names (roadmap item 11)
-
-**Objective & Rationale**: roadmap item 11 — `deploy status` prints the tag name when HEAD sits exactly on a tag, for a readable "which version is deployed" check.
-
-**Implementation Plan Summary**:
-- Plan: [deploy-status-tag.md](file:///Users/markus/nxd/.agents/plans/deploy-status-tag.md) — approved by owner 2026-12-01.
-- `printStatusHeader` gains a `git tag --points-at` lookup; `repo:`/`deployed:` get a `(tag)` suffix on tagged commits only.
-- Tests extend the deploy git stub; KI + Finnish owner docs updated in the same change.
-
-**Walkthrough Summary**:
-- Implemented `tagsAt`/`tagSuffix` in `printStatusHeader` (`server/deploy-scan.ts`): `git tag --points-at` for HEAD and the deployed hash, `(tag)` suffix on tagged commits only, single lookup reused when hashes match.
-- Extended the deploy git stub with a `tag` branch; three new tests cover tagged HEAD, tagged deployed-only and equal-hash reuse with multiple tags. Untagged output byte-identical (existing exact-match tests unchanged).
-- `npm run check` green: typecheck, lint, format, 836 tests.
-- Change review: round 1 found 1 low (broken Finnish word + missing comma in the new `02-reference.md` row) — fixed; round 2 no findings.
-- Docs updated in the same change: KI server 05 deploy bullet, conventions deploy-confirm line, `02-reference.md` `deploy status` row (Finnish), roadmap item 11 marked done.
-- Owner server verification passed after push: deploy `081a09a`, `deploy status` showed `(deploy-test-tag)` on both hashes, tag deleted, `file-check accept` baseline 350, `check` all OK.
-
-**Evidence**:
-- Verified: plan approved — owner "y" this session.
-- Verified: focused deploy tests pass — 71/71 — command output this session.
-- Verified: `npm run check` green — typecheck + lint + prettier + 836/836 tests — command output this session.
-- Verified: change review round 2 clean — `Change review #2: no findings`; report `.agents/reports/verification-findings.md` this session.
-- Verified: owner server steps passed — `deploy` printed `deployed 081a09a`; `deploy status` printed `repo: 081a09a (deploy-test-tag) · deployed: 081a09a (deploy-test-tag)` + in sync; tag deleted (`was 081a09a`); `file-check accept` saved 350 entries; `check` WORKS all OK — owner-pasted output this session.
-
-**Execution Rules**:
-- Follow the plan file; owner docs (manual) in Finnish per conventions.md; change review before HANDOFF.
-
-**Current Status / TODOs**:
-- [x] plan written, reviewed (skipped — Complexity 1-3), approved by owner
-- [x] implement plan
-- [x] `npm run check` green
-- [x] change review (2 rounds)
-- [x] owner manual verification on mini — passed
-
-**Blockers**: None
-
-**Files Modified**: server/deploy-scan.ts, tests/server/deploy.test.ts, docs/ki/{conventions.md,server/05-monitoring-and-cli.md}, docs/manual/02-reference.md, docs/plans/roadmap.md, docs/work-log.md
-**Plan**: .agents/plans/deploy-status-tag.md
-**Git Context**: `081a09a` show tag names in deploy status (head, pushed)
-**Cycle**: Started 2026-12-01 21:10; Finished 2026-12-01 21:37; Plan rounds 0 (skipped — Complexity 1-3); Change rounds 2; Owner steps 3/3
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (`081a09a`)
-**Deployed**: Yes (`081a09a`)
-**Status**: Done
 
 ## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
 
