@@ -65,30 +65,45 @@ void test('resolveOwnTarget account form', () => {
 
 void test('resolveOwnTarget user/profile forms', () => {
   const { ctx } = fixtureCtx();
-  // <user> all → user level
-  const t1 = resolveOwnTarget(ctx, { profile: 'all', user: 'liisa' });
+  // <account> <user> all → user level
+  const t1 = resolveOwnTarget(ctx, {
+    account: 'a1x',
+    profile: 'all',
+    user: 'liisa',
+  });
   assert.equal(t1.level, 'user');
-  assert.equal(t1.usr, 'a1x_liisa');
-  assert.equal(t1.label, 'a1x_liisa (all profiles)');
-  // <user> <profile> → profile level
-  const t2 = resolveOwnTarget(ctx, { profile: 'kids', user: 'liisa' });
+  assert.equal(t1.user, 'liisa');
+  assert.equal(t1.label, 'a1x/liisa (all profiles)');
+  // <account> <user> <profile> → profile level
+  const t2 = resolveOwnTarget(ctx, {
+    account: 'a1x',
+    profile: 'kids',
+    user: 'liisa',
+  });
   assert.equal(t2.level, 'profile');
-  assert.equal(t2.prof, 'kids');
-  assert.equal(t2.label, 'a1x_liisa/kids');
+  assert.equal(t2.profile, 'kids');
+  assert.equal(t2.label, 'a1x/liisa/kids');
   // profile not found
   assert.deepEqual(
-    kind(() => resolveOwnTarget(ctx, { profile: 'nope', user: 'liisa' })),
-    { kind: 'not-found', message: 'profile not found: a1x_liisa/nope' },
+    kind(() =>
+      resolveOwnTarget(ctx, { account: 'a1x', profile: 'nope', user: 'liisa' }),
+    ),
+    { kind: 'not-found', message: 'profile not found: a1x/liisa/nope' },
   );
-  // user not found (resolve_user passes unknown names through)
+  // user not found
   assert.deepEqual(
-    kind(() => resolveOwnTarget(ctx, { profile: 'x', user: 'ghost' })),
-    { kind: 'not-found', message: 'user not found: ghost' },
+    kind(() =>
+      resolveOwnTarget(ctx, { account: 'a1x', profile: 'x', user: 'ghost' }),
+    ),
+    { kind: 'not-found', message: 'user not found: a1x/ghost' },
   );
-  // invalid user name
+  // a name outside the charset is just a missing pair — the commands
+  // validate the argument shapes before calling
   assert.deepEqual(
-    kind(() => resolveOwnTarget(ctx, { profile: 'x', user: 'bad!' })),
-    { kind: 'invalid', message: 'invalid name: bad!' },
+    kind(() =>
+      resolveOwnTarget(ctx, { account: 'a1x', profile: 'x', user: 'bad!' }),
+    ),
+    { kind: 'not-found', message: 'user not found: a1x/bad!' },
   );
 });
 
@@ -114,24 +129,26 @@ const target = (
     acct: '',
     label: '',
     level,
-    prof: '',
-    usr: '',
+    profile: '',
+    user: '',
     ...extra,
   };
 };
 
 const ownRow = (
   level: OwnDomainRow['level'],
-  target: string,
+  key: { acct: string; profile?: string; user?: string },
   over: Partial<OwnDomainRow> = {},
 ): OwnDomainRow => {
   return {
+    acct: key.acct,
     action: 'allow',
     comment: 'own',
     kind: 'exact',
     level,
     name: 'example.com',
-    target,
+    profile: key.profile ?? '',
+    user: key.user ?? '',
     ...over,
   };
 };
@@ -147,22 +164,47 @@ void test('listOwnDomains order, "*.name" rendering and level filter', () => {
   ownRows(ctx, [
     // the gravity ORDER BY (type % 2, domain) maps to: allow before
     // deny, regex before exact, then name
-    ownRow('user', 'a1x_liisa', { action: 'deny', name: 'x.example.com' }),
-    ownRow('user', 'a1x_liisa', { name: 'z.example.com' }),
-    ownRow('user', 'a1x_liisa', { action: 'deny', name: 'a.example.com' }),
-    ownRow('user', 'a1x_liisa', {
-      kind: 'regex',
-      name: 'wild.example.com',
-    }),
-    ownRow('user', 'a1x_liisa', {
-      action: 'deny',
-      kind: 'regex',
-      name: 'bad.example.com',
-    }),
+    ownRow(
+      'user',
+      { acct: 'a1x', user: 'liisa' },
+      { action: 'deny', name: 'x.example.com' },
+    ),
+    ownRow('user', { acct: 'a1x', user: 'liisa' }, { name: 'z.example.com' }),
+    ownRow(
+      'user',
+      { acct: 'a1x', user: 'liisa' },
+      { action: 'deny', name: 'a.example.com' },
+    ),
+    ownRow(
+      'user',
+      { acct: 'a1x', user: 'liisa' },
+      {
+        kind: 'regex',
+        name: 'wild.example.com',
+      },
+    ),
+    ownRow(
+      'user',
+      { acct: 'a1x', user: 'liisa' },
+      {
+        action: 'deny',
+        kind: 'regex',
+        name: 'bad.example.com',
+      },
+    ),
     // other levels/targets are filtered out
-    ownRow('profile', 'a1x_liisa/kids', { name: 'other.example.com' }),
+    ownRow(
+      'profile',
+      { acct: 'a1x', profile: 'kids', user: 'liisa' },
+      { name: 'other.example.com' },
+    ),
   ]);
-  const lines = listOwnDomains(ctx, { level: 'user', target: 'a1x_liisa' });
+  const lines = listOwnDomains(ctx, {
+    acct: 'a1x',
+    level: 'user',
+    profile: '',
+    user: 'liisa',
+  });
   assert.deepEqual(lines, [
     'allow *.wild.example.com',
     'allow z.example.com',
@@ -174,7 +216,15 @@ void test('listOwnDomains order, "*.name" rendering and level filter', () => {
 
 void test('listOwnDomains on a missing store is an empty list', () => {
   const { ctx } = makeCtx({});
-  assert.deepEqual(listOwnDomains(ctx, { level: 'user', target: 'ghost' }), []);
+  assert.deepEqual(
+    listOwnDomains(ctx, {
+      acct: 'a1x',
+      level: 'user',
+      profile: '',
+      user: 'ghost',
+    }),
+    [],
+  );
 });
 
 const DOM = {
@@ -186,24 +236,27 @@ const DOM = {
 void test('addOwnDomain writes the row and audits', async () => {
   const { ctx } = fixtureCtx();
   const t = target('profile', {
-    label: 'a1x_liisa/kids',
-    prof: 'kids',
-    usr: 'a1x_liisa',
+    acct: 'a1x',
+    label: 'a1x/liisa/kids',
+    profile: 'kids',
+    user: 'liisa',
   });
   assert.equal(await addOwnDomain(ctx, t, 'deny', DOM), true);
   assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
     {
+      acct: 'a1x',
       action: 'deny',
       comment: 'own',
       kind: 'exact',
       level: 'profile',
       name: 'example.com',
-      target: 'a1x_liisa/kids',
+      profile: 'kids',
+      user: 'liisa',
     },
   ]);
   assert.ok(
     auditLog(ctx).includes(
-      'own-domain deny profile a1x_liisa/kids example.com',
+      'own-domain deny profile a1x liisa kids example.com',
     ),
   );
   // a regex rule stores kind 'regex' + the bare name
@@ -214,20 +267,24 @@ void test('addOwnDomain writes the row and audits', async () => {
   });
   assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
     {
+      acct: 'a1x',
       action: 'allow',
       comment: 'own',
       kind: 'regex',
       level: 'profile',
       name: 'bad.com',
-      target: 'a1x_liisa/kids',
+      profile: 'kids',
+      user: 'liisa',
     },
     {
+      acct: 'a1x',
       action: 'deny',
       comment: 'own',
       kind: 'exact',
       level: 'profile',
       name: 'example.com',
-      target: 'a1x_liisa/kids',
+      profile: 'kids',
+      user: 'liisa',
     },
   ]);
   // a re-add collapses on the UNIQUE key — still one row per action;
@@ -239,9 +296,10 @@ void test('addOwnDomain writes the row and audits', async () => {
 void test('addOwnDomain cap: profile counts both actions together', async () => {
   const { ctx } = fixtureCtx();
   const t = target('profile', {
-    label: 'a1x_liisa/kids',
-    prof: 'kids',
-    usr: 'a1x_liisa',
+    acct: 'a1x',
+    label: 'a1x/liisa/kids',
+    profile: 'kids',
+    user: 'liisa',
   });
   // 199 allow + 1 deny = 200 → the next add at either action hits the
   // limit (the old p_ group held both actions)
@@ -250,15 +308,23 @@ void test('addOwnDomain cap: profile counts both actions together', async () => 
     for (let i = 0; i < 199; i++) {
       insertOwnDomainRow(
         db,
-        ownRow('profile', 'a1x_liisa/kids', { name: `a${i}.example.com` }),
+        ownRow(
+          'profile',
+          { acct: 'a1x', profile: 'kids', user: 'liisa' },
+          { name: `a${i}.example.com` },
+        ),
       );
     }
     insertOwnDomainRow(
       db,
-      ownRow('profile', 'a1x_liisa/kids', {
-        action: 'deny',
-        name: 'd.example.com',
-      }),
+      ownRow(
+        'profile',
+        { acct: 'a1x', profile: 'kids', user: 'liisa' },
+        {
+          action: 'deny',
+          name: 'd.example.com',
+        },
+      ),
     );
   } finally {
     db.close();
@@ -266,7 +332,7 @@ void test('addOwnDomain cap: profile counts both actions together', async () => 
   await assert.rejects(addOwnDomain(ctx, t, 'allow', DOM), (err: unknown) => {
     assert.ok(err instanceof NxdError);
     assert.equal(err.kind, 'limit');
-    assert.equal(err.message, 'rule limit reached (200) for a1x_liisa/kids');
+    assert.equal(err.message, 'rule limit reached (200) for a1x/liisa/kids');
     return true;
   });
 });
@@ -274,8 +340,9 @@ void test('addOwnDomain cap: profile counts both actions together', async () => 
 void test('addOwnDomain cap: user/account count per action', async () => {
   const { ctx } = fixtureCtx();
   const t = target('user', {
-    label: 'a1x_liisa (all profiles)',
-    usr: 'a1x_liisa',
+    acct: 'a1x',
+    label: 'a1x/liisa (all profiles)',
+    user: 'liisa',
   });
   // 200 deny rows still leave room for an allow — user/account cap
   // per action (the ua_/ud_ groups were counted separately)
@@ -284,10 +351,14 @@ void test('addOwnDomain cap: user/account count per action', async () => {
     for (let i = 0; i < 200; i++) {
       insertOwnDomainRow(
         db,
-        ownRow('user', 'a1x_liisa', {
-          action: 'deny',
-          name: `d${i}.example.com`,
-        }),
+        ownRow(
+          'user',
+          { acct: 'a1x', user: 'liisa' },
+          {
+            action: 'deny',
+            name: `d${i}.example.com`,
+          },
+        ),
       );
     }
   } finally {
@@ -303,7 +374,7 @@ void test('addOwnDomain cap: user/account count per action', async () => {
       assert.equal(err.kind, 'limit');
       assert.equal(
         err.message,
-        'rule limit reached (200) for a1x_liisa (all profiles)',
+        'rule limit reached (200) for a1x/liisa (all profiles)',
       );
       return true;
     },
@@ -314,30 +385,33 @@ void test('deleteOwnDomain removes both store actions for name+kind', async () =
   const { ctx } = fixtureCtx();
   const t = target('account', { acct: 'a1x', label: '@a1x' });
   ownRows(ctx, [
-    ownRow('account', 'a1x'),
-    ownRow('account', 'a1x', { action: 'deny' }),
+    ownRow('account', { acct: 'a1x' }),
+    ownRow('account', { acct: 'a1x' }, { action: 'deny' }),
     // an unrelated level+target row that must survive
-    ownRow('user', 'a1x_liisa', { name: 'other.com' }),
+    ownRow('user', { acct: 'a1x', user: 'liisa' }, { name: 'other.com' }),
   ]);
   assert.equal(await deleteOwnDomain(ctx, t, DOM), true);
   assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
     {
+      acct: 'a1x',
       action: 'allow',
       comment: 'own',
       kind: 'exact',
       level: 'user',
       name: 'other.com',
-      target: 'a1x_liisa',
+      profile: '',
+      user: 'liisa',
     },
   ]);
-  assert.ok(auditLog(ctx).includes('own-domain del account a1x example.com'));
+  // the audit line keys on the empty user/profile components too
+  assert.ok(auditLog(ctx).includes('own-domain del account a1x   example.com'));
 });
 
 void test('deleteOwnDomain absent rule and missing store → false', async () => {
   const { ctx } = fixtureCtx();
   const t = target('account', { acct: 'a1x', label: '@a1x' });
   // a rule for a different name stays untouched, no audit line
-  ownRows(ctx, [ownRow('account', 'a1x', { name: 'other.com' })]);
+  ownRows(ctx, [ownRow('account', { acct: 'a1x' }, { name: 'other.com' })]);
   assert.equal(await deleteOwnDomain(ctx, t, DOM), false);
   assert.equal(readStore(ctx.dataDb, listOwnDomainRows)?.length, 1);
   assert.equal(auditLog(ctx).includes('own-domain del'), false);

@@ -5,29 +5,30 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
+import { userKey } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { setUserStats } from '../../core/users/lifecycle.ts';
-import { resolveStoreUser } from '../../core/users/users.ts';
 
-const USAGE = 'usage: set-stats <user> on|off';
+const USAGE = 'usage: set-stats <account> <user> on|off';
 
 export const main = async (
   ctx: ServerContext,
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // both args are required before anything else runs
-  const usrArg = args[0] ?? '';
-  const mode = args[1] ?? '';
-  if (usrArg === '' || mode === '') {
+  // all three args are required before anything else runs
+  const acct = args[0] ?? '';
+  const user = args[1] ?? '';
+  const mode = args[2] ?? '';
+  if (acct === '' || user === '' || mode === '') {
     throw new NxdError('usage', USAGE);
   }
 
-  const usr = resolveStoreUser(ctx, usrArg);
+  const usr = userKey(acct, user);
 
   // the mode and existence checks, and their order, live in setUserStats
-  await setUserStats(ctx, usr, mode);
+  await setUserStats(ctx, acct, user, mode);
   io.out.write(`stats for ${usr}: ${mode}\n`);
   return 0;
 };

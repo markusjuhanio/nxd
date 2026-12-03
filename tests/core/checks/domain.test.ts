@@ -50,17 +50,20 @@ const seedLists = (
   }
 };
 
+// liisa's default-profile own-domain row (a1x/liisa/default) — the
+// most common shape in these tests; override fields as needed
 const ownRow = (
   level: OwnDomainRow['level'],
-  target: string,
   over: Partial<OwnDomainRow> = {},
 ): OwnDomainRow => ({
+  acct: 'a1x',
   action: 'deny',
   comment: '',
   kind: 'exact',
   level,
   name: 'doubleclick.net',
-  target,
+  profile: 'default',
+  user: 'liisa',
   ...over,
 });
 
@@ -75,11 +78,12 @@ void test('getWhy typed rows — blocklist decision', async () => {
   seedBundle(ctx, { blocklist: [blkEntry('doubleclick.net', ADS)] });
   dotOnly(ctx, { 'doubleclick.net': ['0.0.0.0'] });
   const d = await getWhy(ctx, {
+    account: 'a1x',
     domain: 'DoubleClick.NET.',
     profile: 'default',
     user: 'liisa',
   });
-  assert.equal(d.usr, 'a1x_liisa'); // resolved from the short name
+  assert.equal(d.usr, 'a1x/liisa');
   assert.equal(d.prof, 'default');
   assert.equal(d.dom, 'doubleclick.net'); // lowercased, dot stripped
   assert.equal(d.categories, 'ads, threat'); // the profile's set
@@ -110,6 +114,7 @@ void test('getWhy — a matching list file maps back to its url', async () => {
   seedBundle(ctx, { blocklist: [blkEntry('doubleclick.net', ADS)] });
   dotOnly(ctx, { 'doubleclick.net': ['0.0.0.0'] });
   const d = await getWhy(ctx, {
+    account: 'a1x',
     domain: 'doubleclick.net',
     profile: 'default',
     user: 'liisa',
@@ -128,6 +133,7 @@ void test('getWhy — the scan-entry shape has no list-file sources', async () =
   });
   dotOnly(ctx, { 'scam.example.com': ['0.0.0.0'] });
   const d = await getWhy(ctx, {
+    account: 'a1x',
     domain: 'www.scam.example.com',
     profile: 'default',
     user: 'liisa',
@@ -138,10 +144,11 @@ void test('getWhy — the scan-entry shape has no list-file sources', async () =
 
 void test('getWhy — own deny beats the blocklist', async () => {
   const { ctx } = fixtureCtx();
-  ownRows(ctx, [ownRow('profile', 'a1x_liisa/default')]);
+  ownRows(ctx, [ownRow('profile')]);
   seedBundle(ctx, { blocklist: [blkEntry('doubleclick.net', ADS)] });
   dotOnly(ctx, { 'doubleclick.net': ['0.0.0.0'] });
   const d = await getWhy(ctx, {
+    account: 'a1x',
     domain: 'doubleclick.net',
     profile: 'default',
     user: 'liisa',
@@ -156,11 +163,11 @@ void test('getWhy — own allow beats deny and blocklist', async () => {
   ownRows(ctx, [
     // allow exact + deny regex on the same name: different kinds, so
     // both survive the generator's allow-wins merge into the record
-    ownRow('profile', 'a1x_liisa/default', {
+    ownRow('profile', {
       action: 'allow',
       name: 'allow.example.com',
     }),
-    ownRow('profile', 'a1x_liisa/default', {
+    ownRow('profile', {
       kind: 'regex',
       name: 'allow.example.com',
     }),
@@ -168,6 +175,7 @@ void test('getWhy — own allow beats deny and blocklist', async () => {
   seedBundle(ctx, { blocklist: [blkEntry('allow.example.com', ADS)] });
   dotOnly(ctx, { 'allow.example.com': ['192.0.2.1'] });
   const d = await getWhy(ctx, {
+    account: 'a1x',
     domain: 'allow.example.com',
     profile: 'default',
     user: 'liisa',
@@ -183,6 +191,7 @@ void test('getWhy — allowed name', async () => {
   seedBundle(ctx);
   dotOnly(ctx, { 'example.com': ['192.0.2.1'] });
   const d = await getWhy(ctx, {
+    account: 'a1x',
     domain: 'example.com',
     profile: 'default',
     user: 'liisa',
@@ -203,6 +212,7 @@ void test('getWhy — kids SafeSearch answer', async () => {
   seedBundle(ctx);
   dotOnly(ctx, { 'www.google.com': ['146.75.32.157'] });
   const d = await getWhy(ctx, {
+    account: 'a1x',
     domain: 'www.google.com',
     profile: 'kids',
     user: 'liisa',
@@ -216,6 +226,7 @@ void test('getWhy — no answer', async () => {
   seedBundle(ctx);
   dotOnly(ctx, {});
   const d = await getWhy(ctx, {
+    account: 'a1x',
     domain: 'example.com',
     profile: 'default',
     user: 'liisa',
@@ -228,7 +239,12 @@ void test('getWhy — missing bundle file is loud', async () => {
   const { ctx } = fixtureCtx();
   dotOnly(ctx, {});
   await assert.rejects(
-    getWhy(ctx, { domain: 'x.com', profile: 'default', user: 'liisa' }),
+    getWhy(ctx, {
+      account: 'a1x',
+      domain: 'x.com',
+      profile: 'default',
+      user: 'liisa',
+    }),
     (e: unknown) => {
       assert.ok(e instanceof NxdError);
       assert.equal(e.kind, 'not-found');
@@ -243,11 +259,16 @@ void test('getWhy — profile missing from users.cdb is loud', async () => {
   seedBundle(ctx, { users: [] });
   dotOnly(ctx, {});
   await assert.rejects(
-    getWhy(ctx, { domain: 'x.com', profile: 'default', user: 'liisa' }),
+    getWhy(ctx, {
+      account: 'a1x',
+      domain: 'x.com',
+      profile: 'default',
+      user: 'liisa',
+    }),
     (e: unknown) => {
       assert.ok(e instanceof NxdError);
       assert.equal(e.kind, 'not-found');
-      assert.equal(e.message, 'profile not in users.cdb: a1x_liisa/default');
+      assert.equal(e.message, 'profile not in users.cdb: a1x/liisa/default');
       return true;
     },
   );
@@ -257,7 +278,12 @@ void test('getWhy error kinds', async () => {
   const { ctx } = fixtureCtx();
   dotOnly(ctx, {});
   await assert.rejects(
-    getWhy(ctx, { domain: 'x.com', profile: 'BAD!', user: 'liisa' }),
+    getWhy(ctx, {
+      account: 'a1x',
+      domain: 'x.com',
+      profile: 'BAD!',
+      user: 'liisa',
+    }),
     (e: unknown) => {
       assert.ok(e instanceof NxdError);
       assert.equal(e.kind, 'invalid');
@@ -266,7 +292,12 @@ void test('getWhy error kinds', async () => {
     },
   );
   await assert.rejects(
-    getWhy(ctx, { domain: 'x.com', profile: 'default', user: 'liisa' }),
+    getWhy(ctx, {
+      account: 'a1x',
+      domain: 'x.com',
+      profile: 'default',
+      user: 'liisa',
+    }),
     // 'x.com' is fine; no bundle seeded → not-found, not the profile path
     (e: unknown) => {
       assert.ok(e instanceof NxdError);
@@ -275,7 +306,12 @@ void test('getWhy error kinds', async () => {
     },
   );
   await assert.rejects(
-    getWhy(ctx, { domain: 'not a domain', profile: 'default', user: 'liisa' }),
+    getWhy(ctx, {
+      account: 'a1x',
+      domain: 'not a domain',
+      profile: 'default',
+      user: 'liisa',
+    }),
     (e: unknown) => {
       assert.ok(e instanceof NxdError);
       assert.equal(e.kind, 'invalid');
@@ -284,23 +320,33 @@ void test('getWhy error kinds', async () => {
     },
   );
   await assert.rejects(
-    getWhy(ctx, { domain: 'x.com', profile: 'nosuch', user: 'liisa' }),
+    getWhy(ctx, {
+      account: 'a1x',
+      domain: 'x.com',
+      profile: 'nosuch',
+      user: 'liisa',
+    }),
     (e: unknown) => {
       assert.ok(e instanceof NxdError);
       assert.equal(e.kind, 'not-found');
-      assert.equal(e.message, 'profile not found: a1x_liisa/nosuch');
+      assert.equal(e.message, 'profile not found: a1x/liisa/nosuch');
       return true;
     },
   );
   await assert.rejects(
-    getWhy(ctx, { domain: 'x.com', profile: 'default', user: 'ghost' }),
+    getWhy(ctx, {
+      account: 'a1x',
+      domain: 'x.com',
+      profile: 'default',
+      user: 'ghost',
+    }),
     (e: unknown) => {
       // why has no user="…" check: an unknown user hits the row lookup
-      // and reports the pair (resolveUser parity, not requireUser's
-      // 'user not found').
+      // and reports the pair's profile key ('profile not found', not
+      // requireUser's 'user not found').
       assert.ok(e instanceof NxdError);
       assert.equal(e.kind, 'not-found');
-      assert.equal(e.message, 'profile not found: ghost/default');
+      assert.equal(e.message, 'profile not found: a1x/ghost/default');
       return true;
     },
   );

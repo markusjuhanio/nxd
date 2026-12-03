@@ -145,28 +145,28 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `show-account <tili>` | tilin tiedot |
 | `set-quota <tili> <käyttäjiä> <profiileja>` | muuttaa tilin käyttäjä- ja profiilimäärän ylärajat |
 | `del-account <tili>` | poistaa tilin (vain jos tilillä ei ole käyttäjiä) |
-| `add-user <tili> <nimi> [qps]` tai `add-user <id> [qps]` | luo käyttäjän ja sille default- ja none-profiilit (`none` ei suodata mitään) |
+| `add-user <tili> <nimi> [qps]` | luo käyttäjän ja sille default- ja none-profiilit (`none` ei suodata mitään) |
 | `show-users` | listaa käyttäjät |
-| `show-user <käyttäjä>` | käyttäjän tiedot |
-| `del-user <id>` | poistaa käyttäjän; profiilien aiempien päivien uhkaestorivit poistuvat samalla |
-| `add-profile <käyttäjä> [profiili] [account]` | lisää profiilin: `default`, `ads`, `threat`, `kids` tai `none` (ei suodatusta) |
-| `del-profile <käyttäjä> <profiili>` | poistaa profiilin (kysyy vahvistuksen); profiilin aiempien päivien uhkaestorivit poistuvat samalla; kieltäytyy, jos profiilin `u/<käyttäjä>/<profiili>`-tunniste on sidottuna dnsdistin asetuksissa (esim. tv-boksi) — poista ensin sidos `dnsdist.conf`ista |
-| `show-profile <käyttäjä> <profiili>` | näyttää profiilin osoitteet (DoH, DoT, iOS-latauslinkki) |
-| `rotate-sni <käyttäjä> <profiili>` | vaihtaa jaetun DoT/DoH-tunnisteen (SNI) ja renderöi iOS-profiilin uudelleen — asenna se laitteelle uudelleen |
-| `rotate-download-path <käyttäjä> <profiili>` | vaihtaa iOS-profiilin latauspolun |
-| `update-profile <käyttäjä> <profiili>` | tekee iOS-profiilin uudelleen ja allekirjoittaa sen |
+| `show-user <tili> <käyttäjä>` | käyttäjän tiedot |
+| `del-user <tili> <käyttäjä>` | poistaa käyttäjän; profiilien aiempien päivien uhkaestorivit poistuvat samalla |
+| `add-profile <tili> <käyttäjä> [profiili]` | lisää profiilin: `default`, `ads`, `threat`, `kids` tai `none` (ei suodatusta) |
+| `del-profile <tili> <käyttäjä> <profiili>` | poistaa profiilin (kysyy vahvistuksen); profiilin aiempien päivien uhkaestorivit poistuvat samalla; kieltäytyy, jos profiilin `u/<tili>/<käyttäjä>/<profiili>`-tunniste on sidottuna dnsdistin asetuksissa (esim. tv-boksi) — poista ensin sidos `dnsdist.conf`ista |
+| `show-profile <tili> <käyttäjä> <profiili>` | näyttää profiilin osoitteet (DoH, DoT, iOS-latauslinkki) |
+| `rotate-sni <tili> <käyttäjä> <profiili>` | vaihtaa jaetun DoT/DoH-tunnisteen (SNI) ja renderöi iOS-profiilin uudelleen — asenna se laitteelle uudelleen |
+| `rotate-download-path <tili> <käyttäjä> <profiili>` | vaihtaa iOS-profiilin latauspolun |
+| `update-profile <tili> <käyttäjä> <profiili>` | tekee iOS-profiilin uudelleen ja allekirjoittaa sen |
 | `update-all-profiles` | tekee kaikki iOS-profiilit uudelleen |
-| `set-stats <käyttäjä> on\|off` | käyttäjän päiväsummat päälle tai pois |
-| `set-threats <käyttäjä> on\|off` | käyttäjän uhkaestojen kirjaus päälle tai pois |
+| `set-stats <tili> <käyttäjä> on\|off` | käyttäjän päiväsummat päälle tai pois |
+| `set-threats <tili> <käyttäjä> on\|off` | käyttäjän uhkaestojen kirjaus päälle tai pois |
 
 ### Omat domainit
 
 | Komento | Kuvaus |
 |---|---|
-| `allow-domain <kohde> <domain>` | sallii nimen (`*.nimi` = alinimineen); kohde `<käyttäjä> <profiili>`, `<käyttäjä> all` tai `@<tili>`; kids- ja threat-profiili kysyy vahvistuksen `(y/n)` |
+| `allow-domain <kohde> <domain>` | sallii nimen (`*.nimi` = alinimineen); kohde `<tili> <käyttäjä> <profiili>`, `<tili> <käyttäjä> all` tai `@<tili>`; kids- ja threat-profiili kysyy vahvistuksen `(y/n)` |
 | `deny-domain <kohde> <domain>` | estää nimen (kaikki profiilit) |
 | `del-domain <kohde> <domain>` | poistaa kohteen oman sallinnan ja eston |
-| `show-domains <kohde>` | näyttää kohteen omat säännöt (`<käyttäjä>` = kaikki tasot) |
+| `show-domains <kohde>` | näyttää kohteen omat säännöt (`<tili> <käyttäjä>` = kaikki tasot) |
 
 ### Rajat
 
@@ -174,7 +174,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 |---|---|
 | `rate-limit` | näyttää rajat ja hylättyjen kyselyjen määrät |
 | `rate-limit <kohde>` | näyttää yhden kohteen rajan |
-| `rate-limit <käyttäjä> <qps>` | käyttäjän jokaisen profiilin raja (0 = ei rajaa) |
+| `rate-limit <tili> <käyttäjä> <qps>` | käyttäjän jokaisen profiilin raja (0 = ei rajaa) |
 | `rate-limit @<tili> <qps>` | tilin yhteinen raja |
 | `rate-limit ip <qps>` | raja IP-osoitetta kohden (`0` tallentuu `ip 0` -arvona = 1 000 000 qps eli käytännössä ei rajaa; vaatii dnsdistin uudelleenkäynnistyksen) |
 
@@ -186,7 +186,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `file-check [accept]` | näyttää valvottujen tiedostojen muutokset / hyväksyy nykytilan |
 | `sync-dnsdist-cert` | kopioi Let's Encrypt -varmenteen dnsdistille |
 | `update-caddy [--build-only]` | kääntää Caddyn uudelleen (`xcaddy`) |
-| `build-public-page [käyttäjä]` | rakentaa julkisen sivun pohjasta (muu käyttäjä kuin `nxd_public` vaatii ensin vahvistuksen `(y/n)`) |
+| `build-public-page [tili käyttäjä]` | rakentaa julkisen sivun pohjasta (ilman argumentteja käyttäjälle `nxd/public`; muu käyttäjä vaatii ensin vahvistuksen `(y/n)`) |
 | `public-page on\|off` | julkaisee julkisen sivun tai poistaa sen näkyvistä |
 | `sudo backup` | varmuuskopio USB-levylle (salattu); yöajastettu, käynnistettävissä myös käsin |
 | `commands` | listaa kaikki komennot |
@@ -201,10 +201,10 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (A) tai `::` (AAAA), jo
 | `check` | yleiskuva: palvelut, testikyselyt, varmenteet, varmuuskopiot, Caddy-päivitykset (`Updates`), kone |
 | `details` | tarkempi näkymä: päivän käyttö ja tietoturvatiedot |
 | `usage [päiviä]` | kyselyt ja estoprosentit tileittäin ja profiileittain (enintään 3660 päivää) |
-| `why <käyttäjä> <profiili> <domain>` | kertoo, miksi nimi estetään tai sallitaan |
-| `inspect <käyttäjä> [profiili]` | näyttää käyttäjän CDB-tietueet (kategoriat, omat säännöt, whitelist-lohko, rajat) |
-| `debug-user <käyttäjä> [min\|off]` | kirjaa käyttäjän kyselyt muistiin (oletus 15 min, enintään 60) |
-| `debug-log <käyttäjä>` | näyttää debug-lokin reaaliajassa |
+| `why <tili> <käyttäjä> <profiili> <domain>` | kertoo, miksi nimi estetään tai sallitaan |
+| `inspect <tili> <käyttäjä> [profiili]` | näyttää käyttäjän CDB-tietueet (kategoriat, omat säännöt, whitelist-lohko, rajat) |
+| `debug-user <tili> <käyttäjä> [min\|off]` | kirjaa käyttäjän kyselyt muistiin (oletus 15 min, enintään 60) |
+| `debug-log <tili> <käyttäjä>` | näyttää debug-lokin reaaliajassa |
 | `live [sekuntia]` | reaaliaikainen liikenne ja tietoturvatapahtumat (oletus 30 s, vähintään 5 s) |
 | `check-ports` | pudotetut yhteydet |
 | `scan-discover [ct\|traficom]` | hakee huijausnimiehdokkaita taustalla crt.sh-varmennetietokannasta ja Traficomin RSS-syötteestä ja lisää brändinimeä sisältävät nimet skannausjonoon (background-ryhmä); cron ajaa sitä tunneittain. Ei estä mitään automaattisesti |
@@ -227,10 +227,10 @@ Huom: `check` testaa kaiken koneen sisältä. Se ei huomaa, jos julkinen IP on v
 
 ## 5. Tietosuoja
 
-- **dnsdist:** ei pidä täyttä kyselylokia. Päiväsummat kyselyistä ja estoista profiileittain (`/var/lib/nxd-stats/VVVV-KK-PP.stats`). Profiilirivit säilyvät 90 päivää, koko palvelun summa (`_all`) pysyvästi. Jos uhkakirjaus on päällä, uhkaluokan (`threat`) estoista tallennetaan kellonaika, käyttäjä, profiili ja nimi tiedostoon `/var/lib/nxd-threats/<päivä>.log` (säilyvyys 90 päivää — sama siivous kuin tilastoissa). Kirjaus kytketään käyttäjäkohtaisesti komennolla `set-threats`; se on oletusarvoisesti pois uusilla profiileilla. Muita nimiä tai IP-osoitteita ei tallenneta.
+- **dnsdist:** ei pidä täyttä kyselylokia. Päiväsummat kyselyistä ja estoista profiileittain (`/var/lib/nxd-stats/VVVV-KK-PP.stats`). Profiilirivit säilyvät 90 päivää, koko palvelun summa (`_all`) pysyvästi. Jos uhkakirjaus on päällä, uhkaluokan (`threat`) estoista tallennetaan kellonaika, käyttäjä (muodossa `tili/käyttäjä`), profiili ja nimi tiedostoon `/var/lib/nxd-threats/<päivä>.log` (säilyvyys 90 päivää — sama siivous kuin tilastoissa). Kirjaus kytketään käyttäjäkohtaisesti komennolla `set-threats`; se on oletusarvoisesti pois uusilla profiileilla. Muita nimiä tai IP-osoitteita ei tallenneta.
 - **ECS:** ei käytössä enää — profiili tunnistetaan dnsdistin sisällä, joten mikään keksitty tunniste ei lähde kyselyn mukana.
 - **unbound:** `qname-minimisation` lähettää kullekin palvelimelle vain sen osan nimestä, jonka se tarvitsee.
-- **debug-user:** ainoa tilanne, jossa haetut nimet tallennetaan. Ylläpitäjä käynnistää sen itse, enintään 60 minuutiksi, muistiin (`/run/nxd-debug`), enintään 5000 riviä. Ei käytettävissä käyttäjälle `nxd_public`.
+- **debug-user:** ainoa tilanne, jossa haetut nimet tallennetaan. Ylläpitäjä käynnistää sen itse, enintään 60 minuutiksi, muistiin (`/run/nxd-debug`), enintään 5000 riviä. Ei käytettävissä käyttäjälle `nxd/public`.
 
 ## 6. Työkalut ja toiminnot
 
@@ -291,7 +291,7 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main` komenno
 ### Omat domainit (salli ja estä)
 
 - Sallinta voittaa aina eston, millä tasolla tai listalla esto tahansa on.
-- Tasot: profiili (`<käyttäjä> <profiili>`), käyttäjä (`<käyttäjä> all`) ja tili (`@<tili>`). Käyttäjä- ja tilitason sallinnat koskevat vain default- ja ads-profiileja, eivät kids- eikä threat-profiileja.
+- Tasot: profiili (`<tili> <käyttäjä> <profiili>`), käyttäjä (`<tili> <käyttäjä> all`) ja tili (`@<tili>`). Käyttäjä- ja tilitason sallinnat koskevat vain default- ja ads-profiileja, eivät kids- eikä threat-profiileja.
 - Enintään 200 sääntöä kohdetta kohden (käyttäjä- ja tilitaso laskee sallinnat ja estot erikseen, profiilitaso yhdessä).
 - Komennot: `allow-domain`, `deny-domain`, `del-domain`, `show-domains`.
 - `esimerkki.fi` = vain tämä nimi, `*.esimerkki.fi` = nimi ja kaikki alinimet.

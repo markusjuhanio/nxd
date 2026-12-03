@@ -14,7 +14,7 @@ import { ownDomainShown } from '../../core/pure/validate.ts';
 import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
-const USAGE = 'usage: inspect <user> [profile]';
+const USAGE = 'usage: inspect <account> <user> [profile]';
 
 const catsText = (mask: number): string => {
   return joinOrDash(maskCategories(mask), ', ');
@@ -58,12 +58,22 @@ const profileBlock = (
 };
 
 export const main = (ctx: ServerContext, args: string[], io: Io): number => {
-  // user required, profile optional but non-empty when given
-  if (args.length < 1 || args.length > 2 || args[0] === '' || args[1] === '') {
+  // account and user required, profile optional but non-empty when given
+  if (
+    args.length < 2 ||
+    args.length > 3 ||
+    args[0] === '' ||
+    args[1] === '' ||
+    args[2] === ''
+  ) {
     throw new NxdError('usage', USAGE);
   }
 
-  const d = getInspect(ctx, { profile: args[1], user: args[0] });
+  const d = getInspect(ctx, {
+    account: args[0],
+    profile: args[2],
+    user: args[1],
+  });
   const wl = whitelistRules(ctx);
   const wlKeys = new Set(wl.map(ruleKey));
 

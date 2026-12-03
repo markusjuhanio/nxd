@@ -35,33 +35,41 @@ void test('why usage and validation errors', async () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(stderrText(err), 'usage: why <user> <profile> <domain>\n');
-  assert.equal(await runMain(main, ctx, ['a1x_liisa', '', 'x.com'], io), 1);
   assert.equal(
     stderrText(err),
-    'usage: why <user> <profile> <domain>\nusage: why <user> <profile> <domain>\n',
+    'usage: why <account> <user> <profile> <domain>\n',
+  );
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', '', 'x.com'], io), 1);
+  assert.equal(
+    stderrText(err),
+    'usage: why <account> <user> <profile> <domain>\nusage: why <account> <user> <profile> <domain>\n',
   );
   // invalid profile name
   const r2 = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['a1x_liisa', 'BAD!', 'x.com'], r2.io),
+    await runMain(main, ctx, ['a1x', 'liisa', 'BAD!', 'x.com'], r2.io),
     1,
   );
   assert.equal(stderrText(r2.err), 'invalid name: BAD!\n');
   // invalid domain
   const r3 = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['a1x_liisa', 'default', 'not a domain'], r3.io),
+    await runMain(
+      main,
+      ctx,
+      ['a1x', 'liisa', 'default', 'not a domain'],
+      r3.io,
+    ),
     1,
   );
   assert.equal(stderrText(r3.err), 'invalid domain: not a domain\n');
   // no profile row for the pair
   const r4 = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['a1x_liisa', 'nosuch', 'example.com'], r4.io),
+    await runMain(main, ctx, ['a1x', 'liisa', 'nosuch', 'example.com'], r4.io),
     1,
   );
-  assert.equal(stderrText(r4.err), 'profile not found: a1x_liisa/nosuch\n');
+  assert.equal(stderrText(r4.err), 'profile not found: a1x/liisa/nosuch\n');
   assert.equal(stdoutText(r4.out), '');
 });
 
@@ -71,7 +79,7 @@ void test('why missing bundle and missing record', async () => {
   // no bundle seeded → the users.cdb read reports not-found
   const r1 = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['a1x_liisa', 'default', 'example.com'], r1.io),
+    await runMain(main, ctx, ['a1x', 'liisa', 'default', 'example.com'], r1.io),
     1,
   );
   assert.match(stderrText(r1.err), /bundle file missing: .*users\.cdb/);
@@ -79,12 +87,12 @@ void test('why missing bundle and missing record', async () => {
   seedBundle(ctx, { users: [] });
   const r2 = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['a1x_liisa', 'default', 'example.com'], r2.io),
+    await runMain(main, ctx, ['a1x', 'liisa', 'default', 'example.com'], r2.io),
     1,
   );
   assert.equal(
     stderrText(r2.err),
-    'profile not in users.cdb: a1x_liisa/default\n',
+    'profile not in users.cdb: a1x/liisa/default\n',
   );
 });
 
@@ -92,25 +100,32 @@ void test('why blocked answer with own deny + lists', async () => {
   const { ctx } = fixtureCtx();
   ownRows(ctx, [
     {
+      acct: 'a1x',
       action: 'deny',
       comment: '',
       kind: 'exact',
       level: 'profile',
       name: 'doubleclick.net',
-      target: 'a1x_liisa/default',
+      profile: 'default',
+      user: 'liisa',
     },
   ]);
   seedBundle(ctx, { blocklist: [blkEntry('doubleclick.net', ADS)] });
   ctx.deps.dotQuery = dotIps(['0.0.0.0']);
   const { err, io, out } = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['a1x_liisa', 'default', 'doubleclick.net'], io),
+    await runMain(
+      main,
+      ctx,
+      ['a1x', 'liisa', 'default', 'doubleclick.net'],
+      io,
+    ),
     0,
   );
   assert.equal(stderrText(err), '');
   assert.equal(
     stdoutText(out),
-    'why a1x_liisa/default doubleclick.net\n' +
+    'why a1x/liisa/default doubleclick.net\n' +
       wrow('categories', 'ads, threat') +
       wrow('own allow', '-') +
       wrow('own deny', 'doubleclick.net') +
@@ -139,13 +154,18 @@ void test('why list-hit shows the count and the indented url line', async () => 
   ctx.deps.dotQuery = dotIps(['0.0.0.0']);
   const { err, io, out } = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['a1x_liisa', 'default', 'doubleclick.net'], io),
+    await runMain(
+      main,
+      ctx,
+      ['a1x', 'liisa', 'default', 'doubleclick.net'],
+      io,
+    ),
     0,
   );
   assert.equal(stderrText(err), '');
   assert.equal(
     stdoutText(out),
-    'why a1x_liisa/default doubleclick.net\n' +
+    'why a1x/liisa/default doubleclick.net\n' +
       wrow('categories', 'ads, threat') +
       wrow('own allow', '-') +
       wrow('own deny', '-') +
@@ -168,7 +188,12 @@ void test('why scan-entry-shaped block has no list urls', async () => {
   ctx.deps.dotQuery = dotIps(['0.0.0.0']);
   const { err, io, out } = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['a1x_liisa', 'default', 'evil.example.com'], io),
+    await runMain(
+      main,
+      ctx,
+      ['a1x', 'liisa', 'default', 'evil.example.com'],
+      io,
+    ),
     0,
   );
   assert.equal(stderrText(err), '');
@@ -191,7 +216,7 @@ void test('why kids SafeSearch answer', async () => {
   ctx.deps.dotQuery = dotIps(['146.75.32.157']);
   const { io, out } = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['a1x_liisa', 'kids', 'www.google.com'], io),
+    await runMain(main, ctx, ['a1x', 'liisa', 'kids', 'www.google.com'], io),
     0,
   );
   const text = stdoutText(out);
@@ -206,7 +231,7 @@ void test('why no answer', async () => {
   ctx.deps.dotQuery = dotIps([]);
   const { io, out } = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['a1x_liisa', 'default', 'example.com'], io),
+    await runMain(main, ctx, ['a1x', 'liisa', 'default', 'example.com'], io),
     0,
   );
   const text = stdoutText(out);

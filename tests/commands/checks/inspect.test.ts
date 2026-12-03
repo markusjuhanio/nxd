@@ -31,29 +31,35 @@ void test('inspect usage errors', async () => {
   seedBundle(ctx);
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(stderrText(err), 'usage: inspect <user> [profile]\n');
+  assert.equal(stderrText(err), 'usage: inspect <account> <user> [profile]\n');
   const r2 = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['a1x_liisa', 'default', 'x'], r2.io),
+    await runMain(main, ctx, ['a1x', 'liisa', 'default', 'x'], r2.io),
     1,
   );
-  assert.equal(stderrText(r2.err), 'usage: inspect <user> [profile]\n');
+  assert.equal(
+    stderrText(r2.err),
+    'usage: inspect <account> <user> [profile]\n',
+  );
   const r3 = makeIo();
-  assert.equal(await runMain(main, ctx, ['a1x_liisa', ''], r3.io), 1);
-  assert.equal(stderrText(r3.err), 'usage: inspect <user> [profile]\n');
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', ''], r3.io), 1);
+  assert.equal(
+    stderrText(r3.err),
+    'usage: inspect <account> <user> [profile]\n',
+  );
 });
 
 void test('inspect not-found and invalid', async () => {
   const { ctx } = fixtureCtx();
   seedBundle(ctx);
   const r1 = makeIo();
-  assert.equal(await runMain(main, ctx, ['ghost'], r1.io), 1);
-  assert.equal(stderrText(r1.err), 'user not found: ghost\n');
+  assert.equal(await runMain(main, ctx, ['a1x', 'ghost'], r1.io), 1);
+  assert.equal(stderrText(r1.err), 'user not found: a1x/ghost\n');
   const r2 = makeIo();
-  assert.equal(await runMain(main, ctx, ['a1x_liisa', 'nosuch'], r2.io), 1);
-  assert.equal(stderrText(r2.err), 'profile not found: a1x_liisa/nosuch\n');
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'nosuch'], r2.io), 1);
+  assert.equal(stderrText(r2.err), 'profile not found: a1x/liisa/nosuch\n');
   const r3 = makeIo();
-  assert.equal(await runMain(main, ctx, ['a1x_liisa', 'BAD!'], r3.io), 1);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'BAD!'], r3.io), 1);
   assert.equal(stderrText(r3.err), 'invalid name: BAD!\n');
 });
 
@@ -61,11 +67,11 @@ void test('inspect every profile of a user', async () => {
   const { ctx } = fixtureCtx();
   seedBundle(ctx);
   const { err, io, out } = makeIo();
-  assert.equal(await runMain(main, ctx, ['liisa'], io), 0);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa'], io), 0);
   assert.equal(stderrText(err), '');
   assert.equal(
     stdoutText(out),
-    'inspect a1x_liisa\n' +
+    'inspect a1x/liisa\n' +
       '\ndefault\n' +
       irow('categories', 'ads, threat') +
       irow('own rules', '0') +
@@ -93,9 +99,9 @@ void test('inspect one profile', async () => {
   const { ctx } = fixtureCtx();
   seedBundle(ctx);
   const { io, out } = makeIo();
-  assert.equal(await runMain(main, ctx, ['a1x_liisa', 'kids'], io), 0);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], io), 0);
   const text = stdoutText(out);
-  assert.ok(text.startsWith('inspect a1x_liisa\n\nkids\n'));
+  assert.ok(text.startsWith('inspect a1x/liisa\n\nkids\n'));
   assert.ok(!text.includes('\ndefault\n'));
 });
 
@@ -103,7 +109,7 @@ void test('inspect stats-off user shows off/none/0 rows', async () => {
   const { ctx } = fixtureCtx();
   seedBundle(ctx);
   const { io, out } = makeIo();
-  assert.equal(await runMain(main, ctx, ['a1x_matti'], io), 0);
+  assert.equal(await runMain(main, ctx, ['a1x', 'matti'], io), 0);
   const text = stdoutText(out);
   assert.ok(text.includes(irow('stats', 'off')));
   assert.ok(text.includes(irow('limits', 'user none · account 500 qps')));
@@ -114,25 +120,29 @@ void test('inspect own rules print as indented lines', async () => {
   const { ctx } = fixtureCtx();
   ownRows(ctx, [
     {
+      acct: 'a1x',
       action: 'deny',
       comment: '',
       kind: 'regex',
       level: 'profile',
       name: 'bad.example.com',
-      target: 'a1x_liisa/default',
+      profile: 'default',
+      user: 'liisa',
     },
     {
+      acct: 'a1x',
       action: 'allow',
       comment: '',
       kind: 'exact',
       level: 'user',
       name: 'ok.example.com',
-      target: 'a1x_liisa',
+      profile: '',
+      user: 'liisa',
     },
   ]);
   seedBundle(ctx);
   const { io, out } = makeIo();
-  assert.equal(await runMain(main, ctx, ['a1x_liisa', 'default'], io), 0);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'default'], io), 0);
   const text = stdoutText(out);
   assert.ok(text.includes(irow('own rules', '2')));
   assert.ok(text.includes('    deny *.bad.example.com\n'));
@@ -148,25 +158,29 @@ void test('inspect splits whitelist allows into their own block', async () => {
   );
   ownRows(ctx, [
     {
+      acct: 'a1x',
       action: 'deny',
       comment: '',
       kind: 'regex',
       level: 'profile',
       name: 'bad.example.com',
-      target: 'a1x_liisa/default',
+      profile: 'default',
+      user: 'liisa',
     },
     {
+      acct: 'a1x',
       action: 'allow',
       comment: '',
       kind: 'exact',
       level: 'user',
       name: 'ok.example.com',
-      target: 'a1x_liisa',
+      profile: '',
+      user: 'liisa',
     },
   ]);
   seedBundle(ctx);
   const { io, out } = makeIo();
-  assert.equal(await runMain(main, ctx, ['a1x_liisa', 'default'], io), 0);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'default'], io), 0);
   const text = stdoutText(out);
   assert.ok(text.includes(irow('own rules', '2')));
   assert.ok(text.includes('    deny *.bad.example.com\n'));
@@ -178,7 +192,7 @@ void test('inspect missing record', async () => {
   const { ctx } = fixtureCtx();
   seedBundle(ctx, { users: [] });
   const { io, out } = makeIo();
-  assert.equal(await runMain(main, ctx, ['a1x_liisa'], io), 0);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa'], io), 0);
   const text = stdoutText(out);
   assert.ok(text.includes('\ndefault\n'));
   assert.ok(text.includes('\nkids\n'));

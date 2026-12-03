@@ -37,20 +37,20 @@ void test('rotate-download-path swaps dl and removes old dir', async () => {
   ctx.deps.runner = runner;
   mkdirSync(join(ctx.profileRoot, 'p-2222222222222222'), { recursive: true });
   const { io, out } = makeIo();
-  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], io), 0);
   const db = openStore(ctx.dataDb);
   try {
     assert.match(
-      getProfileRow(db, 'a1x_liisa', 'kids')?.dl ?? '',
+      getProfileRow(db, 'a1x', 'liisa', 'kids')?.dl ?? '',
       /^p-[0-9a-f]{16}$/,
     );
     // the fixture value is itself 16-hex — prove a NEW value was written
     assert.notEqual(
-      getProfileRow(db, 'a1x_liisa', 'kids')?.dl,
+      getProfileRow(db, 'a1x', 'liisa', 'kids')?.dl,
       'p-2222222222222222',
     );
     assert.equal(
-      getProfileRow(db, 'a1x_liisa', 'default')?.dl,
+      getProfileRow(db, 'a1x', 'liisa', 'default')?.dl,
       'p-1111111111111111',
     );
   } finally {
@@ -63,6 +63,6 @@ void test('rotate-download-path swaps dl and removes old dir', async () => {
     stdoutText(out),
     'profile updated for kids\n' +
       `certificate valid until: ${X509_DATE}\n` +
-      'download path rotated for a1x_liisa/kids. old link is dead.\n',
+      'download path rotated for a1x/liisa/kids. old link is dead.\n',
   );
 });

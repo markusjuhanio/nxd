@@ -52,17 +52,17 @@ void test('getAccount returns the summary and per-row details', () => {
   assert.deepEqual(d.rows, [
     {
       profile: 'default',
-      user: 'a1x_liisa',
+      user: 'liisa',
       userLimit: '100',
     },
     {
       profile: 'kids',
-      user: 'a1x_liisa',
+      user: 'liisa',
       userLimit: '100',
     },
     {
       profile: 'default',
-      user: 'a1x_matti',
+      user: 'matti',
       userLimit: undefined,
     },
   ]);

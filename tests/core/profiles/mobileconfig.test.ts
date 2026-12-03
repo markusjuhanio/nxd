@@ -18,7 +18,7 @@ const UUID_RE =
 
 const OPTS = {
   dohUrl: 'https://s1.example.com/dns-query',
-  id: 'fi.nxd.dns.a1x.a1x_liisa.default',
+  id: 'fi.nxd.dns.a1x.liisa.default',
   prof: 'default',
   title: 'nxd.fi – Liisa (Recommended)',
   uuid1: '11111111-2222-3333-4444-555555555555',
@@ -38,14 +38,14 @@ void test('renderMobileconfig default profile', () => {
 <key>AllowFailover</key><true/>
 </dict>
 <key>PayloadDisplayName</key><string>nxd.fi – Liisa (Recommended)</string>
-<key>PayloadIdentifier</key><string>fi.nxd.dns.a1x.a1x_liisa.default.doh</string>
+<key>PayloadIdentifier</key><string>fi.nxd.dns.a1x.liisa.default.doh</string>
 <key>PayloadType</key><string>com.apple.dnsSettings.managed</string>
 <key>PayloadUUID</key><string>11111111-2222-3333-4444-555555555555</string>
 <key>PayloadVersion</key><integer>1</integer>
 </dict></array>
 <key>PayloadDisplayName</key><string>nxd.fi – Liisa (Recommended)</string>
 <key>PayloadDescription</key><string>DNS over HTTPS</string>
-<key>PayloadIdentifier</key><string>fi.nxd.dns.a1x.a1x_liisa.default</string>
+<key>PayloadIdentifier</key><string>fi.nxd.dns.a1x.liisa.default</string>
 <key>PayloadType</key><string>Configuration</string>
 <key>PayloadScope</key><string>System</string>
 <key>PayloadUUID</key><string>66666666-7777-8888-9999-000000000000</string>
@@ -62,22 +62,22 @@ void test('renderMobileconfig kids leaves the failover line blank', () => {
   const xml = renderMobileconfig({
     ...OPTS,
     dohUrl: 'https://s2.example.com/dns-query',
-    id: 'fi.nxd.dns.a1x.a1x_liisa.kids',
+    id: 'fi.nxd.dns.a1x.liisa.kids',
     prof: 'kids',
     title: 'nxd.fi – Liisa (Kids)',
   });
   assert.ok(xml.includes('<string>https://s2.example.com/dns-query</string>'));
   assert.ok(!xml.includes('AllowFailover'));
   assert.ok(xml.includes('\n\n</dict>\n<key>PayloadDisplayName'));
-  assert.ok(xml.includes('<string>fi.nxd.dns.a1x.a1x_liisa.kids.doh</string>'));
-  assert.ok(xml.includes('<string>fi.nxd.dns.a1x.a1x_liisa.kids</string>'));
+  assert.ok(xml.includes('<string>fi.nxd.dns.a1x.liisa.kids.doh</string>'));
+  assert.ok(xml.includes('<string>fi.nxd.dns.a1x.liisa.kids</string>'));
   assert.ok(xml.endsWith('</dict></plist>\n'));
 });
 
 void test('profileId', () => {
   assert.equal(
-    profileId('a1x', 'a1x_liisa', 'default'),
-    'fi.nxd.dns.a1x.a1x_liisa.default',
+    profileId('a1x', 'liisa', 'default'),
+    'fi.nxd.dns.a1x.liisa.default',
   );
   assert.equal(
     profileId('unknown', 'ghost', 'kids'),
@@ -86,66 +86,53 @@ void test('profileId', () => {
 });
 
 void test('profileTitle', () => {
-  // ${USR#${ACCT}_} strip + ${var^} first-char
-  // upper; default → Recommended
+  // first-char upper; default → Recommended
   assert.equal(
-    profileTitle('a1x_liisa', 'a1x', 'default'),
+    profileTitle('liisa', 'default'),
     'nxd.fi – Liisa (Recommended)',
   );
-  assert.equal(
-    profileTitle('a1x_liisa', 'a1x', 'kids'),
-    'nxd.fi – Liisa (Kids)',
-  );
-  assert.equal(
-    profileTitle('b2y_anna', 'b2y', 'default'),
-    'nxd.fi – Anna (Recommended)',
-  );
-  // acct "unknown" never prefixes the user id → full id kept
-  assert.equal(
-    profileTitle('a1x_liisa', 'unknown', 'default'),
-    'nxd.fi – A1x_liisa (Recommended)',
-  );
-  // user id without the acct_ prefix stays whole
-  assert.equal(profileTitle('solo', 'a1x', 'work'), 'nxd.fi – Solo (Work)');
+  assert.equal(profileTitle('liisa', 'kids'), 'nxd.fi – Liisa (Kids)');
+  assert.equal(profileTitle('anna', 'default'), 'nxd.fi – Anna (Recommended)');
+  assert.equal(profileTitle('solo', 'work'), 'nxd.fi – Solo (Work)');
 });
 
 void test('profileUuids creates and reuses state', () => {
   const { ctx } = makeCtx();
   // point at a not-yet-created dir so the mkdir -p mode is observable
   ctx.profileStateDir = join(ctx.profileStateDir, 'state');
-  const [u1, u2] = profileUuids(ctx, 'a1x_liisa', 'kids');
+  const [u1, u2] = profileUuids(ctx, 'a1x', 'liisa', 'kids');
   assert.match(u1, UUID_RE);
   assert.match(u2, UUID_RE);
   assert.notEqual(u1, u2);
-  const state = join(ctx.profileStateDir, 'a1x_liisa-kids.uuid');
+  const state = join(ctx.profileStateDir, 'a1x-liisa-kids.uuid');
   assert.equal(readFileSync(state, 'utf8'), `${u1}\n${u2}\n`);
   assert.equal(statSync(state).mode & 0o777, 0o600);
   assert.equal(statSync(ctx.profileStateDir).mode & 0o777, 0o700);
   // second call reuses the same uuids
-  assert.deepEqual(profileUuids(ctx, 'a1x_liisa', 'kids'), [u1, u2]);
+  assert.deepEqual(profileUuids(ctx, 'a1x', 'liisa', 'kids'), [u1, u2]);
 });
 
 void test('profileUuids rewrites an empty state file', () => {
   const { ctx } = makeCtx();
-  const state = join(ctx.profileStateDir, 'a1x_liisa-kids.uuid');
+  const state = join(ctx.profileStateDir, 'a1x-liisa-kids.uuid');
   writeFileSync(state, '');
-  const [u1] = profileUuids(ctx, 'a1x_liisa', 'kids');
+  const [u1] = profileUuids(ctx, 'a1x', 'liisa', 'kids');
   assert.match(u1, UUID_RE);
   assert.equal(readFileSync(state, 'utf8').split('\n').length, 3);
 });
 
 void test('profileUuids regenerates a malformed state file', () => {
   const { ctx } = makeCtx();
-  const state = join(ctx.profileStateDir, 'a1x_liisa-kids.uuid');
+  const state = join(ctx.profileStateDir, 'a1x-liisa-kids.uuid');
   // two valid uuid lines are reused verbatim
   const u1 = '11111111-2222-3333-4444-555555555555';
   const u2 = '66666666-7777-8888-9999-000000000000';
   writeFileSync(state, `${u1}\n${u2}\n`);
-  assert.deepEqual(profileUuids(ctx, 'a1x_liisa', 'kids'), [u1, u2]);
+  assert.deepEqual(profileUuids(ctx, 'a1x', 'liisa', 'kids'), [u1, u2]);
   // anything else regenerates a fresh pair and rewrites the file
   for (const bad of ['aaa\nbbb\nccc\n', 'onlyone\n']) {
     writeFileSync(state, bad);
-    const [v1, v2] = profileUuids(ctx, 'a1x_liisa', 'kids');
+    const [v1, v2] = profileUuids(ctx, 'a1x', 'liisa', 'kids');
     assert.match(v1, UUID_RE);
     assert.match(v2, UUID_RE);
     assert.equal(readFileSync(state, 'utf8'), `${v1}\n${v2}\n`);

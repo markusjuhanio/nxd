@@ -1,3 +1,46 @@
+## [2026-12-03 12:12] [nxd] [main] split account/user identity
+
+**Objective & Rationale**: remove the `account_name` user id; a user is the pair `(account, name)` in commands, the store and published keys.
+
+**Implementation Plan Summary**:
+- Plan: [account-user-split.md](file:///Users/markus/nxd/.agents/plans/account-user-split.md) — approved by owner 2026-12-03 (Planned, complexity 9/10, 3 review rounds clean).
+- Store migrates to `acct`/`user` columns in one transaction; flat keys become `acct/user[/profile]`; commands take two arguments.
+
+**Walkthrough Summary**:
+- Implemented the full split: store schema + one-transaction legacy migration, pair-based core users/profiles/accounts/dnsdist/cdb, two/three-argument commands, `acct/user[/profile]` published keys and tags, dnsdist.conf BINDS/tag/statkeys parsing, iOS profile ids, and all docs/tests.
+- Migration validates legacy rows in JS before any drop, tolerates legacy stores missing tables, keeps stats/threat readers dual-format for the 90-day window; real bug fixed (node:sqlite enforces FK — drop profiles before users).
+- Test suite converted (856 tests green); 9 KI docs + 3 Finnish manual files updated.
+- Change review round 1: 10 findings (1 medium) all fixed; round 2 clean, no findings.
+
+**Evidence**:
+- Verified: `npm run check` green — typecheck, eslint, prettier, 856/856 tests — command output this session.
+- Verified: migration hand-exercised by reviewer (seeded legacy store, missing-table fixtures, non-canonical rows) — report `.agents/reports/verification-findings.md`.
+- Verified: change review round 2 "no findings" — reviewer 4c5a44dc this session.
+- Unverified: server behavior on mini — owner runs the plan's Manual Verification after push+deploy.
+
+**Execution Rules**:
+- Follow the plan file; owner runs deploy/bundle-build/check on mini after push.
+
+**Current Status / TODOs**:
+- [x] plan approved
+- [x] implement the 12-step plan
+- [x] `npm run check` green
+- [x] change review (2 rounds, clean)
+- [ ] owner commit approval
+- [ ] owner server verification on mini (plan Manual Verification, 4 steps)
+
+**Blockers**: None
+
+**Files Modified**: 58 files — store schema/migration, core users/profiles/accounts/dnsdist/cdb, all commands, api route, dnsdist.conf, tests, 9 KI docs, 3 Finnish manual files (see `git status`)
+**Plan**: .agents/plans/account-user-split.md
+**Git Context**: HEAD ahead of origin/main by 1 (`add tests` commit); working tree holds the whole change uncommitted
+**Cycle**: Started 2026-12-03 12:12; Finished -; Plan rounds 3; Change rounds 2; Owner steps 0/4
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 
 **Objective & Rationale**: cover the two new account endpoints (`getAccountUsers`, `getAccountUser`) and the api-ctl `getUser`/`getUsers` actions with tests; fix the stale `getAccountById` name in `ctl.test.ts` that breaks typecheck; then an independent change review of the owner's route commits.

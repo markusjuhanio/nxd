@@ -12,7 +12,7 @@ import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { stream } from '../../core/runtime/exec-stream.ts';
 
-const USAGE = 'usage: debug-log <user>';
+const USAGE = 'usage: debug-log <account> <user>';
 
 const ESC = '\u001b';
 
@@ -39,11 +39,12 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  const arg = args[0];
-  if (!arg) {
+  const acct = args[0] ?? '';
+  const user = args[1] ?? '';
+  if (acct === '' || user === '') {
     throw new NxdError('usage', USAGE);
   }
-  const st = getDebugState(ctx, arg);
+  const st = getDebugState(ctx, acct, user);
   io.out.write(
     `debug log · ${st.user} · until ${localHm(st.expiresAt * 1000)} · ctrl+c to stop\n`,
   );

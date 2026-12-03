@@ -13,11 +13,12 @@ import { domainDecision, userRecordFor } from '../cdb/decide.ts';
 import { maskCategories } from '../cdb/records.ts';
 import { dotQuery } from '../dnsdist/dot.ts';
 import { listSourceHits } from '../lists/provenance.ts';
+import { profileKey, userKey } from '../pure/format.ts';
 import { ownDomainShown, validDomain, validName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { listSafesearchRows } from '../store/catalog.ts';
 import { readStore } from '../store/db.ts';
-import { resolveStoreUser, storeProfileRow } from '../users/users.ts';
+import { storeProfileRow } from '../users/users.ts';
 
 // the first 2 items joined with ", ", " (+N-2)" past that, "-" when
 // empty. Blank and whitespace-only items are skipped.
@@ -44,17 +45,15 @@ export interface WhyData {
   prof: string;
   safeSearch: boolean;
   sources: ListSourceHit[];
-  usr: string;
+  usr: string; // "acct/user"
 }
 
 export const getWhy = async (
   ctx: ServerContext,
-  spec: { domain: string; profile: string; user: string },
+  spec: { account: string; domain: string; profile: string; user: string },
 ): Promise<WhyData> => {
-  // resolveUser only; unknown names fall through to the row lookup's
-  // 'profile not found' (no existence check). The store's users table
-  // feeds the resolution.
-  const usr = resolveStoreUser(ctx, spec.user);
+  const acct = spec.account;
+  const usr = spec.user;
   const prof = spec.profile;
   if (!validName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
@@ -66,10 +65,14 @@ export const getWhy = async (
     throw new NxdError('invalid', `invalid domain: ${dom}`);
   }
 
-  // the store's profiles row for this user+profile pair
-  const row = storeProfileRow(ctx, usr, prof);
+  // the store's profiles row for this acct/user/profile triple —
+  // 'profile not found' covers an unknown pair too
+  const row = storeProfileRow(ctx, acct, usr, prof);
   if (row === null) {
-    throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
+    throw new NxdError(
+      'not-found',
+      `profile not found: ${profileKey(acct, usr, prof)}`,
+    );
   }
 
   // the bundle's view: the profile's users.cdb record (own rules
@@ -78,7 +81,10 @@ export const getWhy = async (
   // degraded to a guess.
   const rec = userRecordFor(currentCdb(ctx, 'users.cdb'), row);
   if (rec === null) {
-    throw new NxdError('not-found', `profile not in users.cdb: ${usr}/${prof}`);
+    throw new NxdError(
+      'not-found',
+      `profile not in users.cdb: ${profileKey(acct, usr, prof)}`,
+    );
   }
   const decision = domainDecision(rec, currentCdb(ctx, 'blocklist.cdb'), dom);
   const categories = catsText(maskCategories(rec.categories));
@@ -135,6 +141,6 @@ export const getWhy = async (
     prof,
     safeSearch,
     sources,
-    usr,
+    usr: userKey(acct, usr),
   };
 };

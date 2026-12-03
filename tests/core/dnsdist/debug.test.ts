@@ -24,7 +24,7 @@ const NOW = FIXTURE_NOW;
 
 const storeDebug = (ctx: {
   dataDb: string;
-}): { epoch: string; user: string }[] => {
+}): { acct: string; epoch: string; user: string }[] => {
   const db = openStore(ctx.dataDb);
   try {
     return loadStoreRows(db).debug;
@@ -45,22 +45,22 @@ void test('setDebug on → store row + audit', async () => {
   const { ctx } = fixtureCtx({
     rows: {
       debug: [
-        { epoch: '1893456000', user: 'a1x_liisa' },
-        { epoch: '1', user: 'b2y_anna' },
+        { acct: 'a1x', epoch: '1893456000', user: 'liisa' },
+        { acct: 'b2y', epoch: '1', user: 'anna' },
       ],
     },
   });
   const { calls, runner } = makeRunner({ [bin.install]: installHandler });
   ctx.deps.runner = runner;
-  const r = await setDebug(ctx, 'liisa', '10');
+  const r = await setDebug(ctx, 'a1x', 'liisa', '10');
   const exp = Math.floor(NOW / 1000) + 600;
-  assert.deepEqual(r, { expiresAt: exp, user: 'a1x_liisa' });
+  assert.deepEqual(r, { expiresAt: exp, user: 'a1x/liisa' });
   // liisa's expiry replaced, anna's expired row dropped — committed rows
   assert.deepEqual(storeDebug(ctx), [
-    { epoch: String(exp), user: 'a1x_liisa' },
+    { acct: 'a1x', epoch: String(exp), user: 'liisa' },
   ]);
   // one audit line for the write
-  assert.match(auditLog(ctx), / debug-user a1x_liisa 10\n$/);
+  assert.match(auditLog(ctx), / debug-user a1x\/liisa 10\n$/);
   // the only installs are the bundle publish's own steps under bundleDir
   assert.equal(nonBundleInstalls(calls, ctx).length, 0);
 });
@@ -68,17 +68,17 @@ void test('setDebug on → store row + audit', async () => {
 void test('setDebug off → rows gone + RAM log removed', async () => {
   const exp = Math.floor(NOW / 1000) + 3600;
   const { ctx, dir } = fixtureCtx({
-    rows: { debug: [{ epoch: String(exp), user: 'a1x_liisa' }] },
+    rows: { debug: [{ acct: 'a1x', epoch: String(exp), user: 'liisa' }] },
   });
   const { runner } = makeRunner({ [bin.install]: installHandler });
   ctx.deps.runner = runner;
-  const log = join(dir, 'debug', 'a1x_liisa.log');
+  const log = join(dir, 'debug', 'a1x-liisa.log');
   writeFileSync(log, 'query log\n');
-  const r = await setDebug(ctx, 'liisa', 'off');
-  assert.deepEqual(r, { expiresAt: null, user: 'a1x_liisa' });
+  const r = await setDebug(ctx, 'a1x', 'liisa', 'off');
+  assert.deepEqual(r, { expiresAt: null, user: 'a1x/liisa' });
   assert.deepEqual(storeDebug(ctx), []);
   assert.equal(existsSync(log), false);
-  assert.match(auditLog(ctx), / debug-user a1x_liisa off\n$/);
+  assert.match(auditLog(ctx), / debug-user a1x\/liisa off\n$/);
 });
 
 void test('setDebug publish failure: error surfaces, audit+DB committed', async () => {
@@ -86,57 +86,57 @@ void test('setDebug publish failure: error surfaces, audit+DB committed', async 
   const { runner } = makeRunner({ [bin.install]: () => ({ code: 1 }) });
   ctx.deps.runner = runner;
   await assert.rejects(
-    () => setDebug(ctx, 'liisa', '10'),
+    () => setDebug(ctx, 'a1x', 'liisa', '10'),
     /exited with code 1/,
   );
   // commit → audit → publish order: the publish failed but the row and
   // the audit line already landed (the documented drift window)
   const exp = Math.floor(NOW / 1000) + 600;
   assert.deepEqual(storeDebug(ctx), [
-    { epoch: String(exp), user: 'a1x_liisa' },
+    { acct: 'a1x', epoch: String(exp), user: 'liisa' },
   ]);
-  assert.match(auditLog(ctx), / debug-user a1x_liisa 10\n$/);
+  assert.match(auditLog(ctx), / debug-user a1x\/liisa 10\n$/);
 });
 
 void test('setDebug validation errors', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({ [bin.install]: installHandler });
   ctx.deps.runner = runner;
-  await assert.rejects(setDebug(ctx, 'ghost', '5'), (e: unknown) => {
+  await assert.rejects(setDebug(ctx, 'a1x', 'ghost', '5'), (e: unknown) => {
     assert.ok(e instanceof NxdError);
-    assert.equal(e.message, 'user not found: ghost');
+    assert.equal(e.message, 'user not found: a1x/ghost');
     return true;
   });
-  await assert.rejects(setDebug(ctx, 'liisa', '61'), (e: unknown) => {
+  await assert.rejects(setDebug(ctx, 'a1x', 'liisa', '61'), (e: unknown) => {
     assert.ok(e instanceof NxdError);
     assert.equal(e.message, 'minutes must be 1-60, or off');
     return true;
   });
   // '010' decimal: 10 minutes (Q3 — no more octal)
-  const r = await setDebug(ctx, 'liisa', '010');
+  const r = await setDebug(ctx, 'a1x', 'liisa', '010');
   assert.equal(r.expiresAt, Math.floor(NOW / 1000) + 600);
   // the failed calls wrote nothing: the only audit line is the success
   assert.equal(auditLog(ctx).trimEnd().split('\n').length, 1);
-  assert.match(auditLog(ctx), / debug-user a1x_liisa 010\n$/);
+  assert.match(auditLog(ctx), / debug-user a1x\/liisa 010\n$/);
 });
 
 void test('getDebugState → expiry + logPath; off → not-found', () => {
   const exp = Math.floor(NOW / 1000) + 3600;
   const { ctx, dir } = fixtureCtx({
-    rows: { debug: [{ epoch: String(exp), user: 'a1x_liisa' }] },
+    rows: { debug: [{ acct: 'a1x', epoch: String(exp), user: 'liisa' }] },
   });
-  const st = getDebugState(ctx, 'liisa');
+  const st = getDebugState(ctx, 'a1x', 'liisa');
   assert.deepEqual(st, {
     expiresAt: exp,
-    logPath: join(dir, 'debug', 'a1x_liisa.log'),
-    user: 'a1x_liisa',
+    logPath: join(dir, 'debug', 'a1x-liisa.log'),
+    user: 'a1x/liisa',
   });
-  // unknown user resolves like the bash (not-found error text)
+  // a user without a live expiry reads as off
   assert.throws(
-    () => getDebugState(ctx, 'matti'),
+    () => getDebugState(ctx, 'a1x', 'matti'),
     (e: unknown) => {
       assert.ok(e instanceof NxdError);
-      assert.match(e.message, /debug is not on for a1x_matti/);
+      assert.match(e.message, /debug is not on for a1x\/matti/);
       return true;
     },
   );

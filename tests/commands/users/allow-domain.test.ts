@@ -22,7 +22,7 @@ import {
 } from '../../helpers.ts';
 
 const USAGE =
-  'usage: allow-domain <user> <profile|all> <domain>  or  @<account> <domain>\n';
+  'usage: allow-domain <account> <user> <profile|all> <domain>  or  @<account> <domain>\n';
 
 const auditLog = (ctx: { adminAuditDir: string }): string => {
   return readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
@@ -32,35 +32,37 @@ void test('allow-domain profile level', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['liisa', 'default', 'example.com'], io),
+    await runMain(main, ctx, ['a1x', 'liisa', 'default', 'example.com'], io),
     0,
   );
-  assert.equal(stdoutText(out), 'allowed: example.com for a1x_liisa/default\n');
+  assert.equal(stdoutText(out), 'allowed: example.com for a1x/liisa/default\n');
   assert.equal(stderrText(err), '');
   assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
     {
+      acct: 'a1x',
       action: 'allow',
       comment: 'own',
       kind: 'exact',
       level: 'profile',
       name: 'example.com',
-      target: 'a1x_liisa/default',
+      profile: 'default',
+      user: 'liisa',
     },
   ]);
   assert.ok(
     auditLog(ctx).includes(
-      'own-domain allow profile a1x_liisa/default example.com',
+      'own-domain allow profile a1x liisa default example.com',
     ),
   );
   // a duplicate insert reports 'already present', not 'allowed'
   const { err: e2, io: io2, out: out2 } = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['liisa', 'default', 'example.com'], io2),
+    await runMain(main, ctx, ['a1x', 'liisa', 'default', 'example.com'], io2),
     0,
   );
   assert.equal(
     stdoutText(out2),
-    'already present: example.com for a1x_liisa/default\n',
+    'already present: example.com for a1x/liisa/default\n',
   );
   assert.equal(stderrText(e2), '');
 });
@@ -69,12 +71,12 @@ void test('allow-domain user and account levels', async () => {
   const { ctx } = fixtureCtx();
   const { io, out } = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['liisa', 'all', 'example.com'], io),
+    await runMain(main, ctx, ['a1x', 'liisa', 'all', 'example.com'], io),
     0,
   );
   assert.equal(
     stdoutText(out),
-    'allowed: example.com for a1x_liisa (default and ads profiles)\n',
+    'allowed: example.com for a1x/liisa (all profiles)\n',
   );
   const { io: io2, out: out2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['@a1x', 'example.com'], io2), 0);
@@ -85,20 +87,24 @@ void test('allow-domain user and account levels', async () => {
   // the store carries one row per level
   assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
     {
+      acct: 'a1x',
       action: 'allow',
       comment: 'own',
       kind: 'exact',
       level: 'account',
       name: 'example.com',
-      target: 'a1x',
+      profile: '',
+      user: '',
     },
     {
+      acct: 'a1x',
       action: 'allow',
       comment: 'own',
       kind: 'exact',
       level: 'user',
       name: 'example.com',
-      target: 'a1x_liisa',
+      profile: '',
+      user: 'liisa',
     },
   ]);
 });
@@ -115,7 +121,7 @@ void test('allow-domain kids/threat confirm', async () => {
           sni: 'eeeeeeeeeeeeeeee.example.com',
           statsOff: false,
           threatlogOff: false,
-          user: 'a1x_liisa',
+          user: 'liisa',
         },
       ],
     },
@@ -124,7 +130,7 @@ void test('allow-domain kids/threat confirm', async () => {
   const { err, io, out } = makeIo();
   io.in = inText('n\n', true);
   assert.equal(
-    await runMain(main, ctx, ['liisa', 'kids', 'example.com'], io),
+    await runMain(main, ctx, ['a1x', 'liisa', 'kids', 'example.com'], io),
     1,
   );
   assert.equal(stdoutText(out), 'cancelled\n');
@@ -134,15 +140,15 @@ void test('allow-domain kids/threat confirm', async () => {
   const { io: io2, out: out2 } = makeIo();
   io2.in = inText('y\n', true);
   assert.equal(
-    await runMain(main, ctx, ['liisa', 'kids', 'example.com'], io2),
+    await runMain(main, ctx, ['a1x', 'liisa', 'kids', 'example.com'], io2),
     0,
   );
-  assert.equal(stdoutText(out2), 'allowed: example.com for a1x_liisa/kids\n');
+  assert.equal(stdoutText(out2), 'allowed: example.com for a1x/liisa/kids\n');
   // the renamed threat profile asks the same confirm
   const { err: errT, io: ioT, out: outT } = makeIo();
   ioT.in = inText('n\n', true);
   assert.equal(
-    await runMain(main, ctx, ['liisa', 'threat', 'example.com'], ioT),
+    await runMain(main, ctx, ['a1x', 'liisa', 'threat', 'example.com'], ioT),
     1,
   );
   assert.equal(stdoutText(outT), 'cancelled\n');
@@ -151,14 +157,14 @@ void test('allow-domain kids/threat confirm', async () => {
   const { io: io3 } = makeIo();
   io3.in = inText('  yes  \n');
   assert.equal(
-    await runMain(main, ctx, ['liisa', 'kids', 'x.example'], io3),
+    await runMain(main, ctx, ['a1x', 'liisa', 'kids', 'x.example'], io3),
     0,
   );
   // EOF → silent exit 1 like the bash read failure under set -e
   const { err: err4, io: io4, out: out4 } = makeIo();
   io4.in = inText('');
   assert.equal(
-    await runMain(main, ctx, ['liisa', 'kids', 'example.com'], io4),
+    await runMain(main, ctx, ['a1x', 'liisa', 'kids', 'example.com'], io4),
     1,
   );
   assert.equal(stdoutText(out4), '');
@@ -171,43 +177,44 @@ void test('allow-domain errors and rule limit', async () => {
   ownRows(
     ctx,
     Array.from({ length: 200 }, (_, i) => ({
+      acct: 'a1x',
       action: 'allow' as const,
       comment: 'own',
       kind: 'exact' as const,
       level: 'profile' as const,
       name: `d${i}.example.com`,
-      target: 'a1x_liisa/default',
+      profile: 'default',
+      user: 'liisa',
     })),
   );
   const { err, io } = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['liisa', 'default', 'example.com'], io),
+    await runMain(main, ctx, ['a1x', 'liisa', 'default', 'example.com'], io),
     1,
   );
   assert.equal(
     stderrText(err),
-    'rule limit reached (200) for a1x_liisa/default\n',
+    'rule limit reached (200) for a1x/liisa/default\n',
   );
-  // 'service' is a plain user name now — the level is gone
-  const { err: e0, io: i0 } = makeIo();
-  assert.equal(await runMain(main, ctx, ['service', 'x.com'], i0), 1);
-  assert.equal(stderrText(e0), 'user not found: service\n');
   // usage / resolution errors
   const { err: e2, io: i2 } = makeIo();
   assert.equal(await runMain(main, ctx, [], i2), 1);
   assert.equal(stderrText(e2), USAGE);
   const { err: e3, io: i3 } = makeIo();
-  assert.equal(await runMain(main, ctx, ['liisa', 'default'], i3), 1);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'default'], i3), 1);
   assert.equal(stderrText(e3), USAGE);
   const { err: e4, io: i4 } = makeIo();
-  assert.equal(await runMain(main, ctx, ['ghost', 'default', 'x.com'], i4), 1);
-  assert.equal(stderrText(e4), 'user not found: ghost\n');
+  assert.equal(
+    await runMain(main, ctx, ['a1x', 'ghost', 'default', 'x.com'], i4),
+    1,
+  );
+  assert.equal(stderrText(e4), 'user not found: a1x/ghost\n');
   const { err: e5, io: i5 } = makeIo();
   assert.equal(await runMain(main, ctx, ['@ghost', 'x.com'], i5), 1);
   assert.equal(stderrText(e5), 'unknown account: ghost\n');
   const { err: e6, io: i6 } = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['liisa', 'default', 'bad_domain!'], i6),
+    await runMain(main, ctx, ['a1x', 'liisa', 'default', 'bad_domain!'], i6),
     1,
   );
   assert.equal(stderrText(e6), 'invalid domain: bad_domain!\n');

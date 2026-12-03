@@ -11,36 +11,20 @@ import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { addUser } from '../../core/users/lifecycle.ts';
 
-const USAGE = 'usage: add-user <id> [qps]  or  add-user <account> <name> [qps]';
+const USAGE = 'usage: add-user <account> <name> [qps]';
 
 export const main = async (
   ctx: ServerContext,
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // a missing first arg is a usage error. An arg containing '_' is
-  // the <acct>_<name> form, split at the first underscore. Otherwise
-  // it is the <account> <name> form. An unset or empty qps means 50.
-  const arg0 = args[0] ?? '';
-  if (arg0 === '') {
+  // account and name are separate args; an unset or empty qps means 50
+  const acct = args[0] ?? '';
+  const name = args[1] ?? '';
+  if (acct === '' || name === '') {
     throw new NxdError('usage', USAGE);
   }
-  let acct: string;
-  let name: string;
-  let qps: string;
-  if (arg0.includes('_')) {
-    const i = arg0.indexOf('_');
-    acct = arg0.slice(0, i);
-    name = arg0.slice(i + 1);
-    qps = args[1] || '50';
-  } else {
-    acct = arg0;
-    name = args[1] ?? '';
-    if (name === '') {
-      throw new NxdError('usage', USAGE);
-    }
-    qps = args[2] || '50';
-  }
+  const qps = args[2] || '50';
 
   const res = await addUser(ctx, acct, name, qps);
 
@@ -53,7 +37,7 @@ export const main = async (
   if (res.limit !== null) {
     io.out.write(`${limitLine(res.user, res.limit)}\n`);
   }
-  io.out.write(`show links: show-profile ${res.user} default\n`);
+  io.out.write(`show links: show-profile ${acct} ${name} default\n`);
   return 0;
 };
 

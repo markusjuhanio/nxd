@@ -11,9 +11,9 @@ Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), 
 | yleiskuva | `check` |
 | tarkempi tila | `details` |
 | reaaliaikainen liikenne | `live` (esim. `live 60`) |
-| miksi nimi estettiin tai sallittiin | `why <käyttäjä> <profiili> <domain>` |
-| käyttäjän tietueet | `inspect <käyttäjä> [profiili]` |
-| yhden käyttäjän kyselyjen debug | `debug-user <käyttäjä> 15`, sitten `debug-log <käyttäjä>`, lopuksi `debug-user <käyttäjä> off` |
+| miksi nimi estettiin tai sallittiin | `why <tili> <käyttäjä> <profiili> <domain>` |
+| käyttäjän tietueet | `inspect <tili> <käyttäjä> [profiili]` |
+| yhden käyttäjän kyselyjen debug | `debug-user <tili> <käyttäjä> 15`, sitten `debug-log <tili> <käyttäjä>`, lopuksi `debug-user <tili> <käyttäjä> off` |
 | palvelujen tila | `systemctl status caddy dnsdist unbound api` |
 | palvelun loki | `journalctl -u dnsdist -n 50` |
 | estolistan paketti | `sudo bundle-build` |
@@ -34,14 +34,14 @@ Tilannekuva saadaan neljällä näkymällä. Ne vain lukevat olemassa olevia lok
 |---|---|
 | `check` | yhteenveto: palvelut, koneen omat DoH-, DoT- ja DNS-testikyselyt, esto, tämän päivän kyselyt ja estoprosentti (dnsdistin päivätilastoista), varmenteet, varmuuskopiot, estolistojen ikä (`Lists`), ajastettujen töiden tila (`Jobs`-rivi), Caddyn päivitykset (`Updates`), DNSSEC-testi, tiedostomuutokset, rajaylitykset, kone (muisti ja swap, levy, lämpö, SSD, CPU). Otsikkorivi näyttää verkon (network) ja koneen (machine) tilan erikseen: kaikki kunnossa = `network OK · machine OK`, muuten `network CHECK <syy> · machine CHECK <syy>` |
 | `details` | samat tarkemmin: DoT-yhteydet, VPN (viimeisin kättely), web-liikenne (Caddyn pääsyloki: `WEB`-rivi, yleisimmät polut ja IP:t, HTTP-koodit; koodi 0 = katkaistu ennen pyyntöä, tyypillistä skannereille — DoH ei näy tässä, koska DoH-pyynnöt menevät wildcard-sivustolle, joka ei logita), turvallisuus yhdellä rivillä (rajaylitykset, pudotetut paketit, tiedostovalvonta), ylläpito (varmuuskopiot, varmenteiden voimassaolo), kone (suurimmat muistinkäyttäjät, CPU-, muisti- ja IO-paine, SSD:n kuluminen ja virheet, suurimmat kansiot, lämpö ja kuristus) |
-| `usage [päiviä]` | kyselyt ja estoprosentti accounteittain ja niiden profiileittain päiväsummista (oletus tänään; `usage 7` = 7 viimeistä päivää, enintään 3660; jos tilastot alkavat myöhemmin, otsikossa lukee `(data from <päivä>)`, ilman tilastoja `(no data)`). `TOTAL` = koko palvelu, myös käyttäjät, joilla tilastot ovat pois, ja poistetut profiilit. Kotiverkon ja VPN:n laitteet lasketaan `BINDS`-sidonnaisten profiilien lukuihin (`u/nxd_markus/default`; TV `u/nxd_tv/default`). Lopuksi `LIMITS`-lohko: `LIMITS · none` tai `LIMITS · <N> refused` ja yksi rivi kutakin `/run/dnsdist/ratelimit.stats`-laskuria kohden |
+| `usage [päiviä]` | kyselyt ja estoprosentti accounteittain ja niiden profiileittain päiväsummista (oletus tänään; `usage 7` = 7 viimeistä päivää, enintään 3660; jos tilastot alkavat myöhemmin, otsikossa lukee `(data from <päivä>)`, ilman tilastoja `(no data)`). `TOTAL` = koko palvelu, myös käyttäjät, joilla tilastot ovat pois, ja poistetut profiilit. Kotiverkon ja VPN:n laitteet lasketaan `BINDS`-sidonnaisten profiilien lukuihin (`u/nxd/markus/default`; TV `u/nxd/tv/default`). Lopuksi `LIMITS`-lohko: `LIMITS · none` tai `LIMITS · <N> refused` ja yksi rivi kutakin `/run/dnsdist/ratelimit.stats`-laskuria kohden |
 | `live [sekuntia]` | reaaliaikainen virta: WEB (Caddyn pääsylokin kaikki rivit — DoH-pyynnöt eivät näy riveinä, koska ne menevät wildcard-sivustolle, joka ei logita; aktiviteetti näkyy `DoH N req/Ns` -riveinä `/run/dnsdist/doh`-laskureista, ikkuna = annettu sekuntiluku, oletus 30, pienin 5), DoT-yhteydet, VPN-kättelyt, palomuurin pudotukset (FW), rajaylitykset (LIMIT), SSH, sudo, tiedostomuutokset (FILE) ja dnsdistin sekä caddyn estetyt yhteydet ulos (OUT) |
 
 IP-osoitteiden perässä on tunniste käänteisestä DNS-hausta (`home`, operaattori tai palvelu; apukoodi `core/checks/iptag.ts`). Koneen omalla näytöllä `live` ajetaan tmuxissa, jotta historiaa voi vierittää (`PageUp`); SSH-yhteydellä tmuxia ei tarvita.
 
 ## Miksi nimi estettiin (`why`)
 
-Kun profiilin käyttäjä kertoo, että sivu tai sovellus ei toimi, `why <user> <profile> <domain>` kertoo kerroksittain, mistä profiilin vastaus tulee. Koska kyselyjä ei tallenneta, komento ei katso historiaa vaan kysyy asian nyt. Suurin osa riveistä (`categories`, `own allow`, `own deny`, `lists`, `reason`) luetaan CDB-bundleista — `users.cdb` ja `blocklist.cdb` samasta `/var/lib/nxd/bundle/current/` -hakemistosta, josta dnsdist jo tekee päätöksensä (C1):
+Kun profiilin käyttäjä kertoo, että sivu tai sovellus ei toimi, `why <account> <user> <profile> <domain>` kertoo kerroksittain, mistä profiilin vastaus tulee. Koska kyselyjä ei tallenneta, komento ei katso historiaa vaan kysyy asian nyt. Suurin osa riveistä (`categories`, `own allow`, `own deny`, `lists`, `reason`) luetaan CDB-bundleista — `users.cdb` ja `blocklist.cdb` samasta `/var/lib/nxd/bundle/current/` -hakemistosta, josta dnsdist jo tekee päätöksensä (C1):
 
 - **categories:** profiilin estolistakategoriat (esim. `ads, threat`).
 - **own allow / own deny:** omat säännöt, jotka osuvat nimeen — tarkka nimi tai `*.nimi` (nimi ja sen alidomainit).
@@ -54,7 +54,7 @@ Kun profiilin käyttäjä kertoo, että sivu tai sovellus ei toimi, `why <user> 
 Esimerkki:
 
 ```
-why nxd_markus/default ib.adnxs.com
+why nxd markus default ib.adnxs.com
   categories · ads, threat
   own allow  · -
   own deny   · -
@@ -66,7 +66,7 @@ why nxd_markus/default ib.adnxs.com
   reason     · blocklist
 ```
 
-`inspect <user> [profile]` näyttää käyttäjän `users.cdb`-tietueet — kategoriat, omat säännöt, tilin, qps-rajat, debug-ajan, tilastolipun ja uhkakirjauksen lipun (`threats`), eli sen, mitä dnsdist lukee. `nxd-whitelist`-sallitut nimet tulostuvat omaksi `whitelist · N` -lohkoksi komennon loppuun, joten `own rules` -luku ei sisällä whitelist-nimiä. Ilman profiilia komento näyttää kaikki käyttäjän profiilit, profiilin nimellä vain sen. Jos profiilille ei ole tietuetta, riville tulee `record · missing`: bundle ja tietokanta ovat eriytyneet, ja `sudo bundle-build` generoi uuden version.
+`inspect <account> <user> [profile]` näyttää käyttäjän `users.cdb`-tietueet — kategoriat, omat säännöt, tilin, qps-rajat, debug-ajan, tilastolipun ja uhkakirjauksen lipun (`threats`), eli sen, mitä dnsdist lukee. `nxd-whitelist`-sallitut nimet tulostuvat omaksi `whitelist · N` -lohkoksi komennon loppuun, joten `own rules` -luku ei sisällä whitelist-nimiä. Ilman profiilia komento näyttää kaikki käyttäjän profiilit, profiilin nimellä vain sen. Jos profiilille ei ole tietuetta, riville tulee `record · missing`: bundle ja tietokanta ovat eriytyneet, ja `sudo bundle-build` generoi uuden version.
 
 Jos sivu ei toimi mutta syyllistä nimeä ei tiedetä, `why` ei auta: silloin tarvitaan debug-tila.
 
@@ -74,9 +74,9 @@ Jos sivu ei toimi mutta syyllistä nimeä ei tiedetä, `why` ei auta: silloin ta
 
 Debug-tila kirjaa yhden käyttäjän kyselyt (kaikki profiilit) rajatuksi ajaksi, jotta näkee, mikä nimi rikkoo sovelluksen. Tila kytketään päälle vain käyttäjän pyynnöstä.
 
-1. `debug-user nxd_tv 15` (oletus 15 min, enintään 60). Komento tallentaa käyttäjän ja päättymisajan tietokantaan; dnsdist lukee `dbg/<käyttäjä>`-avaimen `config.cdb`:stä paketin päivittyessä (oletus noin sekunnissa).
+1. `debug-user nxd tv 15` (oletus 15 min, enintään 60). Komento tallentaa käyttäjän ja päättymisajan tietokantaan; dnsdist lukee `dbg/<tili>/<käyttäjä>`-avaimen `config.cdb`:stä paketin päivittyessä (oletus noin sekunnissa).
 1. Käyttäjä toistaa ongelman (avaa sovelluksen).
-1. `debug-log nxd_tv` näyttää kyselyt reaaliajassa:
+1. `debug-log nxd tv` näyttää kyselyt reaaliajassa:
 
    ```
    10:21:03 default A api.esimerkki-tv.fi blocked (ads)
@@ -86,10 +86,10 @@ Debug-tila kirjaa yhden käyttäjän kyselyt (kaikki profiilit) rajatuksi ajaksi
 
    Tulos on `ok`, `blocked` (dnsdist esti — listalta tai CNAME-kohteena), `safesearch` (kids, dnsdist vastasi) tai `refused (limit)` (nopeusraja).
    Terminaalissa `debug-log` värittää rivit tuloksen mukaan (`ok` vihreä, `blocked (…)` punainen, `safesearch` keltainen, `refused (limit)` magenta); putkeen tai tiedostoon ohjattuna värit jäävät pois.
-1. `why nxd_tv default api.esimerkki-tv.fi` kertoo syyn, ja tarvittaessa `allow-domain`.
-1. `debug-user nxd_tv off` lopettaa tilan ja poistaa lokin heti.
+1. `why nxd tv default api.esimerkki-tv.fi` kertoo syyn, ja tarvittaessa `allow-domain`.
+1. `debug-user nxd tv off` lopettaa tilan ja poistaa lokin heti.
 
-Loki on muistissa (`/run/nxd-debug/<user>.log`, tmpfs), ei levyllä eikä varmuuskopioissa. dnsdist sulkee ja poistaa sen, kun aika umpeutuu; enintään 5 000 riviä. Muiden käyttäjien kyselyjä ei kirjata. Tietosuojan kannalta debug-tila on ainoa poikkeus siihen, ettei kysyttyjä nimiä tallenneta, ja se on aina käyttäjän pyytämä ja määräaikainen. Käyttäjälle `nxd_public` sitä ei voi kytkeä: julkisia profiileja käyttävät kaikki yhdessä, ja julkinen sivu lupaa, ettei haettuja nimiä tallenneta.
+Loki on muistissa (`/run/nxd-debug/<tili>-<käyttäjä>.log`, tmpfs), ei levyllä eikä varmuuskopioissa. dnsdist sulkee ja poistaa sen, kun aika umpeutuu; enintään 5 000 riviä. Muiden käyttäjien kyselyjä ei kirjata. Tietosuojan kannalta debug-tila on ainoa poikkeus siihen, ettei kysyttyjä nimiä tallenneta, ja se on aina käyttäjän pyytämä ja määräaikainen. Käyttäjälle `nxd/public` sitä ei voi kytkeä: julkisia profiileja käyttävät kaikki yhdessä, ja julkinen sivu lupaa, ettei haettuja nimiä tallenneta.
 
 ## check-varoitukset
 
@@ -144,7 +144,7 @@ Hyödyllisiä tarkistuksia:
 
 - **Asetukset ennen uudelleenkäynnistystä:** `sudo -u _dnsdist dnsdist --check-config -C /etc/dnsdist/dnsdist.conf` ja `sudo sh -c 'set -a; . /opt/nxd/dns/config.env; caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile'` (Caddy tarvitsee `DOMAIN`-muuttujan).
 
-- **Suodatus suoraan dnsdistiltä:** `dig +short @127.0.0.1 doubleclick.net` → loopback-kysely käyttää `u/nxd_markus/default`-sidosta, joten `0.0.0.0` tarkoittaa estoa. SafeSearch ei näy tässä (LAN-sidos käyttää ei-kids-profiilia) — testaa `why`-komennolla tai kids-profiiliin sidotulta laitteelta.
+- **Suodatus suoraan dnsdistiltä:** `dig +short @127.0.0.1 doubleclick.net` → loopback-kysely käyttää `u/nxd/markus/default`-sidosta, joten `0.0.0.0` tarkoittaa estoa. SafeSearch ei näy tässä (LAN-sidos käyttää ei-kids-profiilia) — testaa `why`-komennolla tai kids-profiiliin sidotulta laitteelta.
 
 - **DNSSEC:** `dig sigok.verteiltesysteme.net @127.0.0.1 -p 5335 +dnssec` → `NOERROR` ja lippu `ad`; `dig dnssec-failed.org @127.0.0.1 -p 5335` → `SERVFAIL`.
 

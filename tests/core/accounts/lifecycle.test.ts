@@ -79,7 +79,9 @@ void test('addAccount writes the row and fires onCreated', async () => {
     maxUsers: '5',
   });
   assert.equal(
-    storeRows(ctx).limits.find((l) => l.key === '@s5t01')?.value,
+    storeRows(ctx).limits.find(
+      (l) => l.scope === 'account' && l.acct === 's5t01',
+    )?.value,
     '150',
   );
   assert.match(auditLog(ctx), / add-account s5t01\n$/);
@@ -126,7 +128,9 @@ void test('addAccount publish failure leaves the committed row and audit', async
   assert.deepEqual(seen, []);
   assert.equal(acctRow(ctx, 'f9t02')?.contact, 'fail@example.com');
   assert.equal(
-    storeRows(ctx).limits.find((l) => l.key === '@f9t02')?.value,
+    storeRows(ctx).limits.find(
+      (l) => l.scope === 'account' && l.acct === 'f9t02',
+    )?.value,
     '150',
   );
   assert.match(auditLog(ctx), / add-account f9t02\n$/);
@@ -207,31 +211,37 @@ void test('deleteAccount removes the row, clears the limit, drops own rows', asy
   // row delete; other targets' rows survive
   ownRows(ctx, [
     {
+      acct: 'c3z',
       action: 'deny',
       comment: 'own',
       kind: 'exact',
       level: 'account',
       name: 'bad.example.com',
-      target: 'c3z',
+      profile: '',
+      user: '',
     },
     {
+      acct: 'a1x',
       action: 'allow',
       comment: 'own',
       kind: 'exact',
       level: 'account',
       name: 'ok.example.com',
-      target: 'a1x',
+      profile: '',
+      user: '',
     },
   ]);
   await deleteAccount(ctx, 'c3z');
   const rows = storeRows(ctx);
   assert.ok(!rows.accounts.some((r) => r.id === 'c3z'));
   assert.ok(rows.accounts.some((r) => r.id === 'a1x'));
-  assert.ok(!rows.limits.some((l) => l.key === '@c3z'));
+  assert.ok(
+    !rows.limits.some((l) => l.scope === 'account' && l.acct === 'c3z'),
+  );
   assert.match(auditLog(ctx), / del-account c3z\n/);
   assert.deepEqual(
     (readStore(ctx.dataDb, listOwnDomainRows) ?? []).map(
-      (r) => `${r.level}:${r.target}`,
+      (r) => `${r.level}:${r.acct}`,
     ),
     ['account:a1x'],
   );
@@ -259,7 +269,7 @@ void test('deleteAccount errors keep their kind', async () => {
     deleteAccount(ctx, 'a1x'),
     nxd(
       'conflict',
-      'account a1x still has users: a1x_liisa a1x_matti \ndelete them first with del-user.',
+      'account a1x still has users: liisa matti \ndelete them first with del-user.',
     ),
   );
 });

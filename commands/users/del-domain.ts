@@ -15,7 +15,7 @@ import {
 } from '../../core/users/own-domains.ts';
 
 const USAGE =
-  'usage: del-domain <user> <profile|all> <domain>  or  @<account> <domain>';
+  'usage: del-domain <account> <user> <profile|all> <domain>  or  @<account> <domain>';
 
 export const main = async (
   ctx: ServerContext,
@@ -34,11 +34,11 @@ export const main = async (
     spec = { acct: first.slice(1) };
     rest = args.slice(1);
   } else {
-    if (args.length < 2) {
+    if (args.length < 3) {
       throw new NxdError('usage', USAGE);
     }
-    spec = { profile: args[1], user: first };
-    rest = args.slice(2);
+    spec = { account: args[0], profile: args[2], user: args[1] };
+    rest = args.slice(3);
   }
 
   const t = resolveOwnTarget(ctx, spec);

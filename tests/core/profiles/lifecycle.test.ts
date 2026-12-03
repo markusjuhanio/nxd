@@ -61,8 +61,8 @@ const lifeCtx = (ctx: ServerContext) => {
 void test('addProfile returns the typed AddedProfile fields', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   lifeCtx(ctx);
-  const res = await addProfile(ctx, 'liisa', 'extra', '');
-  assert.equal(res.user, 'a1x_liisa');
+  const res = await addProfile(ctx, 'a1x', 'liisa', 'extra');
+  assert.equal(res.user, 'liisa');
   assert.equal(res.profile, 'extra');
   assert.equal(res.acct, 'a1x');
   assert.match(res.sniHost, /^[0-9a-f]{16}\.example\.com$/);
@@ -75,42 +75,36 @@ void test('addProfile returns the typed AddedProfile fields', async () => {
 void test('addProfile accepts service-shadowing user ids', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   lifeCtx(ctx);
-  // 'service' and '*_service' are plain user names again — the service
+  // 'service' is a plain user name again — the service
   // own-domain level is gone
-  const res = await addProfile(ctx, 'service', 'default', 'a1x');
+  const res = await addProfile(ctx, 'a1x', 'service', 'default');
   assert.equal(res.user, 'service');
   assert.equal(res.acct, 'a1x');
-  const res2 = await addProfile(ctx, 'x_service', 'vpn', 'a1x');
-  assert.equal(res2.user, 'x_service');
   // the profile level keeps working for an existing user named nothing
   // like it
-  assert.equal((await addProfile(ctx, 'matti', 'extra', '')).profile, 'extra');
+  assert.equal(
+    (await addProfile(ctx, 'a1x', 'matti', 'extra')).profile,
+    'extra',
+  );
 });
 
 void test('addProfile NxdError kinds', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   lifeCtx(ctx);
-  assert.deepEqual(await kind(() => addProfile(ctx, 'liisa', 'Bad', '')), {
+  assert.deepEqual(await kind(() => addProfile(ctx, 'a1x', 'liisa', 'Bad')), {
     kind: 'invalid',
     message: 'use only a-z and 0-9 in names',
   });
-  assert.deepEqual(await kind(() => addProfile(ctx, 'liisa', 'all', '')), {
+  assert.deepEqual(await kind(() => addProfile(ctx, 'a1x', 'liisa', 'all')), {
     kind: 'invalid',
     message: '"all" is reserved (user-level own domains)',
   });
-  assert.deepEqual(await kind(() => addProfile(ctx, 'liisa', 'kids', '')), {
+  assert.deepEqual(await kind(() => addProfile(ctx, 'a1x', 'liisa', 'kids')), {
     kind: 'conflict',
     message: 'profile kids already exists',
   });
   assert.deepEqual(
-    await kind(() => addProfile(ctx, 'a1x_newbie', 'default', '')),
-    {
-      kind: 'invalid',
-      message: 'new user: give the account as third argument',
-    },
-  );
-  assert.deepEqual(
-    await kind(() => addProfile(ctx, 'a1x_newbie', 'default', 'ghost')),
+    await kind(() => addProfile(ctx, 'ghost', 'newbie', 'default')),
     { kind: 'not-found', message: 'unknown account: ghost' },
   );
   // profile quota: a1x has 3 rows; cap at 3 → limit (account quotas
@@ -124,10 +118,13 @@ void test('addProfile NxdError kinds', async () => {
   const { ctx: ctx2 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   seedStore(ctx2, tight);
   lifeCtx(ctx2);
-  assert.deepEqual(await kind(() => addProfile(ctx2, 'liisa', 'extra', '')), {
-    kind: 'limit',
-    message: 'profile limit reached for a1x (3/3)',
-  });
+  assert.deepEqual(
+    await kind(() => addProfile(ctx2, 'a1x', 'liisa', 'extra')),
+    {
+      kind: 'limit',
+      message: 'profile limit reached for a1x (3/3)',
+    },
+  );
 });
 
 void test('deleteProfile kinds and happy path', async () => {
@@ -135,60 +132,74 @@ void test('deleteProfile kinds and happy path', async () => {
     rows: { profiles: LIFE_PROFILES },
     threats: {
       '2026-11-13':
-        '10:00:00 a1x_liisa default default.example.com\n' +
-        '10:00:01 a1x_liisa kids kids.example.com\n' +
-        '10:00:02 a1x_matti default matti.example.com\n',
+        '10:00:00 a1x/liisa default default.example.com\n' +
+        '10:00:01 a1x/liisa kids kids.example.com\n' +
+        '10:00:02 a1x/matti default matti.example.com\n',
     },
   });
   lifeCtx(ctx);
-  assert.deepEqual(await kind(() => deleteProfile(ctx, 'liisa', 'nope')), {
-    kind: 'not-found',
-    message: 'profile not found: a1x_liisa/nope',
-  });
-  assert.deepEqual(await kind(() => deleteProfile(ctx, 'liisa', 'Bad')), {
-    kind: 'invalid',
-    message: 'invalid name: Bad',
-  });
+  assert.deepEqual(
+    await kind(() => deleteProfile(ctx, 'a1x', 'liisa', 'nope')),
+    {
+      kind: 'not-found',
+      message: 'profile not found: a1x/liisa/nope',
+    },
+  );
+  assert.deepEqual(
+    await kind(() => deleteProfile(ctx, 'a1x', 'liisa', 'Bad')),
+    {
+      kind: 'invalid',
+      message: 'invalid name: Bad',
+    },
+  );
   // the profile-level own-domain rows drop in the delete's own
   // transaction; the user-level rows survive while a second profile
   // keeps the users row alive
   ownRows(ctx, [
     {
+      acct: 'a1x',
       action: 'deny',
       comment: 'own',
       kind: 'exact',
       level: 'profile',
       name: 'bad.example.com',
-      target: 'a1x_liisa/kids',
+      profile: 'kids',
+      user: 'liisa',
     },
     {
+      acct: 'a1x',
       action: 'allow',
       comment: 'own',
       kind: 'exact',
       level: 'user',
       name: 'ok.example.com',
-      target: 'a1x_liisa',
+      profile: '',
+      user: 'liisa',
     },
   ]);
-  await deleteProfile(ctx, 'liisa', 'kids');
+  await deleteProfile(ctx, 'a1x', 'liisa', 'kids');
   assert.equal(
     readFileSync(join(ctx.threatsDir, '2026-11-13.log'), 'utf8'),
-    '10:00:00 a1x_liisa default default.example.com\n' +
-      '10:00:02 a1x_matti default matti.example.com\n',
+    '10:00:00 a1x/liisa default default.example.com\n' +
+      '10:00:02 a1x/matti default matti.example.com\n',
   );
-  const profiles = storeProfiles(ctx).map((p) => `${p.user}/${p.profile}`);
-  assert.ok(!profiles.includes('a1x_liisa/kids'));
-  assert.ok(profiles.includes('a1x_liisa/default'));
+  const profiles = storeProfiles(ctx).map(
+    (p) => `${p.acct}/${p.user}/${p.profile}`,
+  );
+  assert.ok(!profiles.includes('a1x/liisa/kids'));
+  assert.ok(profiles.includes('a1x/liisa/default'));
   assert.deepEqual(
-    readStore(ctx.dataDb, listOwnDomainRows)?.map((r) => r.target),
-    ['a1x_liisa'],
+    readStore(ctx.dataDb, listOwnDomainRows)?.map(
+      (r) => `${r.level}:${r.acct}/${r.user}`,
+    ),
+    ['user:a1x/liisa'],
   );
   // deleting the last profile drops the users row and the user-level
   // own rows in the same transaction
-  await deleteProfile(ctx, 'liisa', 'default');
+  await deleteProfile(ctx, 'a1x', 'liisa', 'default');
   assert.equal(
     readFileSync(join(ctx.threatsDir, '2026-11-13.log'), 'utf8'),
-    '10:00:02 a1x_matti default matti.example.com\n',
+    '10:00:02 a1x/matti default matti.example.com\n',
   );
   assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows), []);
 });
@@ -196,39 +207,45 @@ void test('deleteProfile kinds and happy path', async () => {
 void test('deleteProfile refuses a profile the conf binds', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   lifeCtx(ctx);
-  // stage C1 — the BINDS guard: a `u/<user>/<profile>` alias in the
-  // deployed dnsdist.conf makes the delete a conflict
+  // stage C1 — the BINDS guard: a `u/<acct>/<user>/<profile>` alias in
+  // the deployed dnsdist.conf makes the delete a conflict
   writeFileSync(
     ctx.dnsdistConf,
-    '{ "192.168.0.159/32", "u/a1x_liisa/kids" },\n',
+    '{ "192.168.0.159/32", "u/a1x/liisa/kids" },\n',
   );
-  assert.deepEqual(await kind(() => deleteProfile(ctx, 'liisa', 'kids')), {
-    kind: 'conflict',
-    message: 'profile a1x_liisa/kids is bound in dnsdist.conf',
-  });
+  assert.deepEqual(
+    await kind(() => deleteProfile(ctx, 'a1x', 'liisa', 'kids')),
+    {
+      kind: 'conflict',
+      message: 'profile a1x/liisa/kids is bound in dnsdist.conf',
+    },
+  );
   // a profile the conf does not bind deletes normally
-  await deleteProfile(ctx, 'liisa', 'default');
+  await deleteProfile(ctx, 'a1x', 'liisa', 'default');
   // and a missing conf (pre-deploy) refuses nothing
   const { ctx: ctx2 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   lifeCtx(ctx2);
-  await deleteProfile(ctx2, 'liisa', 'kids');
+  await deleteProfile(ctx2, 'a1x', 'liisa', 'kids');
 });
 
 void test('rotates: kinds and returned enddate', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   lifeCtx(ctx);
-  assert.deepEqual(await kind(() => rotateSni(ctx, 'liisa', 'nope')), {
+  assert.deepEqual(await kind(() => rotateSni(ctx, 'a1x', 'liisa', 'nope')), {
     kind: 'not-found',
-    message: 'profile not found: a1x_liisa/nope',
+    message: 'profile not found: a1x/liisa/nope',
   });
-  assert.deepEqual(await kind(() => rotateDownloadPath(ctx, 'liisa', 'nope')), {
-    kind: 'not-found',
-    message: 'profile not found: a1x_liisa/nope',
-  });
+  assert.deepEqual(
+    await kind(() => rotateDownloadPath(ctx, 'a1x', 'liisa', 'nope')),
+    {
+      kind: 'not-found',
+      message: 'profile not found: a1x/liisa/nope',
+    },
+  );
   // both rotates re-render the mobileconfig (the SNI is inside the DoH
   // URL since roadmap 4f) and return the cert enddate
-  const r1 = await rotateSni(ctx, 'liisa', 'kids');
+  const r1 = await rotateSni(ctx, 'a1x', 'liisa', 'kids');
   assert.equal(r1.enddate, X509_DATE);
-  const r2 = await rotateDownloadPath(ctx, 'liisa', 'kids');
+  const r2 = await rotateDownloadPath(ctx, 'a1x', 'liisa', 'kids');
   assert.equal(r2.enddate, X509_DATE);
 });

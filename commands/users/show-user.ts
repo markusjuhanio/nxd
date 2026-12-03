@@ -10,12 +10,13 @@ import { NxdError } from '../../core/runtime/errors.ts';
 import { getUser } from '../../core/users/users.ts';
 
 export const main = (ctx: ServerContext, args: string[], io: Io): number => {
-  const arg = args[0];
-  if (!arg) {
-    throw new NxdError('usage', 'usage: show-user <user>');
+  const acct = args[0] ?? '';
+  const user = args[1] ?? '';
+  if (acct === '' || user === '') {
+    throw new NxdError('usage', 'usage: show-user <account> <user>');
   }
 
-  const d = getUser(ctx, arg);
+  const d = getUser(ctx, acct, user);
   let out = `account: ${d.account} (shared limit: ${qpsText(d.accountLimit)})\n`;
   out += `user limit (per profile): ${qpsText(d.userLimit)}\n\n`;
   out += 'PROFILE\n';

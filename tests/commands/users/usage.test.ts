@@ -13,10 +13,10 @@ import { fixtureCtx, makeIo, stderrText, stdoutText } from '../../helpers.ts';
 void test('usage', async () => {
   const stats = {
     '2026-11-14':
-      'a1x_liisa/default 1000 100\n' +
-      'a1x_liisa/kids 500 50\n' +
-      'a1x_matti/default 999 99\n' +
-      'b2y_anna/default 250 25\n' +
+      'a1x/liisa/default 1000 100\n' +
+      'a1x/liisa/kids 500 50\n' +
+      'a1x/matti/default 999 99\n' +
+      'b2y/anna/default 250 25\n' +
       '_all 2000 300\n',
   };
   const { ctx } = fixtureCtx({ ratelimitStats: 'ip=10\nu1=5\n', stats });
@@ -28,7 +28,7 @@ void test('usage', async () => {
   assert.ok(text.includes('TOTAL\n'));
   assert.ok(text.includes('LIMITS · 15 refused\n'));
   // stats-off profile keeps its account totals but prints dashes
-  assert.ok(text.includes('a1x_matti/default (stats off)'));
+  assert.ok(text.includes('a1x/matti/default (stats off)'));
   // account order: a1x (2499) before b2y (250)
   assert.ok(text.indexOf('· a1x\n') < text.indexOf('· b2y\n'));
 });

@@ -5,6 +5,7 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { AccountRow, ProfileRow } from '../store/db.ts';
 
 import { limitValue, storeLimits } from '../dnsdist/limits.ts';
+import { userKey } from '../pure/format.ts';
 import { validAccountId } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readStore } from '../store/db.ts';
@@ -117,7 +118,7 @@ export const getAccount = (
       .map((p) => ({
         profile: p.profile,
         user: p.user,
-        userLimit: limitValue(limits, p.user),
+        userLimit: limitValue(limits, userKey(p.acct, p.user)),
       })),
     userCount: stats.users,
   };

@@ -63,10 +63,10 @@ void test('update-all-profiles re-signs every row in order', async () => {
     ].map((d) => join(ctx.profileRoot, d)),
   );
   for (const f of [
-    'a1x_liisa-default.uuid',
-    'a1x_liisa-kids.uuid',
-    'a1x_matti-default.uuid',
-    'b2y_anna-default.uuid',
+    'a1x-liisa-default.uuid',
+    'a1x-liisa-kids.uuid',
+    'a1x-matti-default.uuid',
+    'b2y-anna-default.uuid',
   ]) {
     assert.ok(existsSync(join(ctx.profileStateDir, f)), f);
   }
@@ -97,7 +97,7 @@ void test('update-all-profiles continues past a failure but exits 1', async () =
   assert.match(stderrText(err), /install/);
   assert.ok(stderrText(err).endsWith('1 of 4 profiles failed\n'));
   // the uuid writes run before the failing install — matti's uuids persist anyway
-  assert.ok(existsSync(join(ctx.profileStateDir, 'a1x_matti-default.uuid')));
+  assert.ok(existsSync(join(ctx.profileStateDir, 'a1x-matti-default.uuid')));
 });
 
 void test('update-all-profiles missing store → 0, no spawns', async () => {

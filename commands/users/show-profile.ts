@@ -5,29 +5,24 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { MOBILECONFIG_FILE } from '../../core/pure/doh.ts';
+import { profileKey } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { getProfile, resolveStoreUser } from '../../core/users/users.ts';
+import { getProfile } from '../../core/users/users.ts';
 
-const USAGE = 'usage: show-profile <user> <profile>';
+const USAGE = 'usage: show-profile <account> <user> <profile>';
 
 export const main = (ctx: ServerContext, args: string[], io: Io): number => {
-  const usrArg = args[0];
-  if (!usrArg) {
-    throw new NxdError('usage', USAGE);
-  }
-  // the user resolves before the profile arg is checked, so an invalid
-  // or ambiguous user fails first; getProfile resolves again for its
-  // own callers
-  const usr = resolveStoreUser(ctx, usrArg);
-  const prof = args[1];
-  if (!prof) {
+  const acct = args[0] ?? '';
+  const user = args[1] ?? '';
+  const prof = args[2] ?? '';
+  if (acct === '' || user === '' || prof === '') {
     throw new NxdError('usage', USAGE);
   }
 
-  const d = getProfile(ctx, usr, prof);
+  const d = getProfile(ctx, acct, user, prof);
 
-  io.out.write(`name:      ${d.user}/${d.profile}\n`);
+  io.out.write(`name:      ${profileKey(d.account, d.user, d.profile)}\n`);
   io.out.write(`DoH URL:   ${d.dohUrl}\n`);
   io.out.write(`DoT name:  ${d.dotName}\n`);
   io.out.write(

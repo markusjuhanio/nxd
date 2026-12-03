@@ -1,6 +1,6 @@
 // core/users/users-cdb.ts — build users.cdb entries from the store:
 // one v1 user record per profile, keyed by the SNI name — the
-// credential for both DoH and DoT — and by the `u/<user>/<profile>`
+// credential for both DoH and DoT — and by the `u/<acct>/<user>/<profile>`
 // alias dnsdist.conf's BINDS table uses for plain-DNS subnet binds,
 // so any endpoint resolves to it. The record carries what dnsdist's
 // lookups need: the profile's blocklist category set
@@ -23,7 +23,9 @@ import type { OwnDomainRow, ProfileRow } from '../store/db.ts';
 
 import { categoryMask, encodeUserRecord } from '../cdb/records.ts';
 import { profileCategories } from '../lists/sources.ts';
+import { userKey } from '../pure/format.ts';
 import {
+  limitRowKey,
   listDebugRows,
   listLimitRows,
   listOwnDomainRows,
@@ -37,17 +39,17 @@ const INHERIT_ALLOW_PROFILES = new Set(['ads', 'default']);
 const ruleApplies = (p: ProfileRow, r: OwnDomainRow): boolean => {
   switch (r.level) {
     case 'account':
-      if (r.target !== p.acct) {
+      if (r.acct !== p.acct) {
         return false;
       }
       break;
     case 'user':
-      if (r.target !== p.user) {
+      if (r.acct !== p.acct || r.user !== p.user) {
         return false;
       }
       break;
     case 'profile':
-      return r.target === `${p.user}/${p.profile}`;
+      return r.acct === p.acct && r.user === p.user && r.profile === p.profile;
     default:
       // A level the code does not know (a stale row) never applies.
       return false;
@@ -102,12 +104,14 @@ export const usersCdbEntries = (
   db: DatabaseSync,
   globalAllow: readonly OwnRule[] = [],
 ): { entries: CdbEntry[]; keys: number } => {
-  const limits = new Map(listLimitRows(db).map((r) => [r.key, r.value]));
+  const limits = new Map(
+    listLimitRows(db).map((r) => [limitRowKey(r), r.value]),
+  );
 
   const debug = new Map<string, number>();
   for (const r of listDebugRows(db)) {
     // Rows come in seq order, so the last row for a user wins.
-    debug.set(r.user, Number(r.epoch) || 0);
+    debug.set(userKey(r.acct, r.user), Number(r.epoch) || 0);
   }
 
   const own = listOwnDomainRows(db);
@@ -127,18 +131,18 @@ export const usersCdbEntries = (
       accountLimit: qps(limits.get(`@${p.acct}`)),
       acct: p.acct,
       categories: categoryMask(profileCategories(p.profile)),
-      debugUntil: debug.get(p.user) ?? 0,
+      debugUntil: debug.get(userKey(p.acct, p.user)) ?? 0,
       ownRules: ownRules(p, own, globalAllow),
       profile: p.profile,
       statsOff: p.statsOff,
       threatlogOff: p.threatlogOff,
       user: p.user,
-      userLimit: qps(limits.get(p.user)),
+      userLimit: qps(limits.get(userKey(p.acct, p.user))),
     };
 
     const value = encodeUserRecord(rec);
     push(Buffer.from(p.sni.toLowerCase(), 'utf8'), value);
-    push(Buffer.from(`u/${p.user}/${p.profile}`, 'utf8'), value);
+    push(Buffer.from(`u/${p.acct}/${p.user}/${p.profile}`, 'utf8'), value);
   }
 
   return { entries, keys: entries.length };

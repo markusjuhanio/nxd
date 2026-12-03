@@ -10,36 +10,32 @@ import { updatedProfileLines } from '../../core/pure/format.ts';
 import { validName } from '../../core/pure/validate.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { errText, NxdError } from '../../core/runtime/errors.ts';
-import {
-  profilePairsOf,
-  resolveUser,
-  storeProfiles,
-} from '../../core/users/users.ts';
+import { profileRefsOf, storeProfiles } from '../../core/users/users.ts';
 
 export const main = async (
   ctx: ServerContext,
   _args: string[],
   io: Io,
 ): Promise<number> => {
-  // one store read, in file order; the pairs are each row's user and
-  // profile names
-  const rows = storeProfiles(ctx);
-  const pairs = profilePairsOf(rows);
+  // one store read, in file order; the refs are each row's
+  // acct/user/profile triple
+  const refs = profileRefsOf(storeProfiles(ctx));
 
   let failed = 0;
-  for (const [usrArg, prof] of pairs) {
+  for (const ref of refs) {
     try {
-      // each row's user and profile go through the same checks
+      // each row's profile goes through the same check
       // update-profile applies
-      const r = resolveUser(rows, usrArg);
-      if (!r.ok) {
-        throw new Error(r.message);
+      if (!validName(ref.profile)) {
+        throw new Error(`invalid name: ${ref.profile}`);
       }
-      if (!validName(prof)) {
-        throw new Error(`invalid name: ${prof}`);
-      }
-      const { enddate } = await updateProfile(ctx, r.user, prof);
-      for (const line of updatedProfileLines(prof, enddate)) {
+      const { enddate } = await updateProfile(
+        ctx,
+        ref.acct,
+        ref.user,
+        ref.profile,
+      );
+      for (const line of updatedProfileLines(ref.profile, enddate)) {
         io.out.write(`${line}\n`);
       }
     } catch (err) {
@@ -50,10 +46,7 @@ export const main = async (
   }
 
   if (failed > 0) {
-    throw new NxdError(
-      'failed',
-      `${failed} of ${pairs.length} profiles failed`,
-    );
+    throw new NxdError('failed', `${failed} of ${refs.length} profiles failed`);
   }
   return 0;
 };

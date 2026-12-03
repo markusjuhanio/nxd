@@ -27,8 +27,8 @@ void test('build-public-page unknown user → user not found, exit 1', async () 
   const { ctx } = pubCtx();
   const { err, io, out } = makeIo();
   io.in = inText('y\n'); // past the non-public-user prompt; the store check still fails
-  assert.equal(await runMain(main, ctx, ['ghost'], io), 1);
-  assert.equal(stderrText(err), 'user not found: ghost\n');
+  assert.equal(await runMain(main, ctx, ['nxd', 'ghost'], io), 1);
+  assert.equal(stderrText(err), 'user not found: nxd/ghost\n');
   assert.equal(stdoutText(out), '');
 });
 
@@ -47,7 +47,7 @@ void test('build-public-page other user asks first (eof/n/y)', async () => {
           sni: '9999999999999999.example.com',
           statsOff: false,
           threatlogOff: false,
-          user: 'a1x_liisa',
+          user: 'liisa',
         },
       ],
     }),
@@ -56,20 +56,20 @@ void test('build-public-page other user asks first (eof/n/y)', async () => {
   // EOF → silent exit 1, nothing built
   const { err: e1, io: i1, out: o1 } = makeIo();
   i1.in = inText('');
-  assert.equal(await runMain(main, ctx, ['a1x_liisa'], i1), 1);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa'], i1), 1);
   assert.equal(stdoutText(o1), '');
   assert.equal(stderrText(e1), '');
   assert.equal(existsSync(built), false);
   // 'n' → cancelled, nothing built
   const { io: i2, out: o2 } = makeIo();
   i2.in = inText('n\n', true);
-  assert.equal(await runMain(main, ctx, ['a1x_liisa'], i2), 1);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa'], i2), 1);
   assert.equal(stdoutText(o2), 'cancelled\n');
   assert.equal(existsSync(built), false);
   // 'y' → the build proceeds
   const { io: i3, out: o3 } = makeIo();
   i3.in = inText('y\n');
-  assert.equal(await runMain(main, ctx, ['a1x_liisa'], i3), 0);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa'], i3), 0);
   assert.equal(stdoutText(o3), 'built. publish with: public-page on\n');
 });
 

@@ -16,43 +16,43 @@ void test('commands LIST golden text', () => {
   show-accounts · accounts: use, limits, contact
 
 USERS
-  add-user <account> <name> [qps] · new user: default+none profiles, 50 qps (or: add-user <id> [qps])
-  del-user <id> · delete the user, its profiles and limits
-  rate-limit [user|@account|ip] [qps] · limit per user, @account or IP (0 = none)
-  set-stats <user> on|off · daily usage counts (off deletes them)
-  set-threats <user> on|off · threat-hit logging (off deletes them)
-  show-user <user> · account, limits, profiles
+  add-user <account> <name> [qps] · new user: default+none profiles, 50 qps
+  del-user <account> <user> · delete the user, its profiles and limits
+  rate-limit [ip|@account|account user] [qps] · limit per IP, account or user (0 = none)
+  set-stats <account> <user> on|off · daily usage counts (off deletes them)
+  set-threats <account> <user> on|off · threat-hit logging (off deletes them)
+  show-user <account> <user> · account, limits, profiles
   show-users · accounts, users, profiles, limits
 
 PROFILES
-  add-profile <user> [profile] [account] · profile defaults to "default" (default, ads, threat, kids)
-  del-profile <user> <profile> · delete a profile
-  rotate-download-path <user> <profile> · new download path; the old link dies
-  rotate-sni <user> <profile> · new SNI; install the iOS profile again
-  show-profile <user> <profile> · links, names
+  add-profile <account> <user> [profile] · profile defaults to "default" (default, ads, threat, kids)
+  del-profile <account> <user> <profile> · delete a profile
+  rotate-download-path <account> <user> <profile> · new download path; the old link dies
+  rotate-sni <account> <user> <profile> · new SNI; install the iOS profile again
+  show-profile <account> <user> <profile> · links, names
   update-all-profiles · rebuild all iOS profile files
-  update-profile <user> <profile> · rebuild the iOS profile file
+  update-profile <account> <user> <profile> · rebuild the iOS profile file
 
 DOMAIN RULES (*.name = with subdomains)
-  target: <user> <profile> | <user> all | @<account>
+  target: <account> <user> <profile|all> | @<account>
   allow-domain <target> <domain> · allow (user/account: default and ads only; kids/threat profile asks first)
   del-domain <target> <domain> · remove own allow and block
   deny-domain <target> <domain> · block (all profiles)
   show-domains <target> · list own rules of that level
-  show-domains <user> · all levels that affect the user
+  show-domains <account> <user> · all levels that affect the user
 
 CHECKS
   check · status overview
   check-ports · dropped connections
   details · usage (today) and security details
-  inspect <user> [profile] · the user's users.cdb record dnsdist enforces, whitelist split out
+  inspect <account> <user> [profile] · the user's users.cdb record dnsdist enforces, whitelist split out
   reset-logs · reset check counters
   usage [days] · queries per account and profile (default today)
-  why <user> <profile> <domain> · block/allow reason and source list URLs
+  why <account> <user> <profile> <domain> · block/allow reason and source list URLs
 
 DEBUG
-  debug-log <user> · show the debug log live
-  debug-user <user> [minutes|off] · log the user's queries to RAM (default 15, max 60 min)
+  debug-log <account> <user> · show the debug log live
+  debug-user <account> <user> [minutes|off] · log the user's queries to RAM (default 15, max 60 min)
   live [seconds] · real-time traffic and security events
 
 SCAN
@@ -65,7 +65,7 @@ SCAN
 
 SYSTEM
   backup · encrypted backup to the USB disk
-  build-public-page · rebuild the public page (user other than nxd_public asks first)
+  build-public-page [account user] · rebuild the public page (nxd public needs no args)
   bundle-build · rebuild the dnsdist cdb bundle (blocklist.cdb, users.cdb, config.cdb)
   deploy [status|dry-run|<commit>] · sync the repo to the server (status: differences, dry-run: preview, commit: roll back)
   file-check [accept] · changed files; accept = new baseline

@@ -16,6 +16,7 @@ import { dirname, join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { dohUrl, MOBILECONFIG_FILE } from '../pure/doh.ts';
+import { profileKey, userKey } from '../pure/format.ts';
 import { validDlPath, validProfileSni } from '../pure/validate.ts';
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
@@ -95,23 +96,25 @@ export interface BuildPublicPageResult {
 
 export const buildPublicPage = async (
   ctx: ServerContext,
-  userArg: string,
+  acct: string,
+  user: string,
 ): Promise<BuildPublicPageResult> => {
-  // DOMAIN from config.env; the command passes the user argument
-  // (default nxd_public)
+  // DOMAIN from config.env; the command passes the account+user pair
+  // (default nxd public)
   const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
-  // resolve the user + the existence check; a missing store resolves
+  // resolve the pair + the existence check; a missing store resolves
   // to no users → user not found
-  const usr = requireStoreUser(ctx, userArg);
+  const pair = requireStoreUser(ctx, acct, user);
+  const usr = userKey(pair.acct, pair.user);
   const outDir = ctx.publicBuiltDir;
   const liveDir = dirname(ctx.publicIndex);
 
-  // per profile default/ads/threat/kids: the user+profile row's
+  // per profile default/ads/threat/kids: the pair+profile row's
   // dl/sni go into the card + tab.
   const cardLines: string[] = [];
   const tabLines: string[] = [];
   for (const p of ['default', 'ads', 'threat', 'kids']) {
-    const row = storeProfileRow(ctx, usr, p);
+    const row = storeProfileRow(ctx, pair.acct, pair.user, p);
     if (row === null) {
       continue; // no row → skip the profile
     }
@@ -122,7 +125,10 @@ export const buildPublicPage = async (
     // both land in index.html unescaped — a corrupt store row fails the
     // build loudly instead of writing a bad path or host into the page
     if (!validDlPath(dl) || !validProfileSni(sni)) {
-      throw new NxdError('invalid', `bad dl or sni for ${usr}/${p}`);
+      throw new NxdError(
+        'invalid',
+        `bad dl or sni for ${profileKey(pair.acct, pair.user, p)}`,
+      );
     }
     // the default profile gets the ' rec' card class
     const rec = p === 'default' ? ' rec' : '';

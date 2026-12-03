@@ -32,7 +32,7 @@ import {
 
 void test('buildPublicPage builds cards and tabs → {domain, live}', async () => {
   const { ctx, dir } = pubCtx();
-  const r = await buildPublicPage(ctx, 'nxd_public');
+  const r = await buildPublicPage(ctx, 'nxd', 'public');
   assert.deepEqual(r, { domain: 'example.com', live: false });
   const html = readFileSync(join(ctx.publicBuiltDir, 'index.html'), 'utf8');
   // tabs concatenated with NO separator inside the @@TABS@@ line
@@ -68,7 +68,7 @@ void test('buildPublicPage builds cards and tabs → {domain, live}', async () =
   const { calls, runner } = makeRunner({ [bin.install]: installHandler });
   ctx.deps.runner = runner;
   await setPublicPage(ctx, true);
-  const r2 = await buildPublicPage(ctx, 'nxd_public');
+  const r2 = await buildPublicPage(ctx, 'nxd', 'public');
   assert.deepEqual(r2, { domain: 'example.com', live: true });
   assert.equal(readFileSync(ctx.publicIndex, 'utf8'), html);
   assert.ok(
@@ -80,16 +80,10 @@ void test('buildPublicPage builds cards and tabs → {domain, live}', async () =
 
 void test('buildPublicPage rejects', async () => {
   const { ctx } = pubCtx();
-  await assert.rejects(buildPublicPage(ctx, 'GHOST!'), (e: unknown) => {
-    assert.ok(e instanceof NxdError);
-    assert.equal(e.kind, 'invalid');
-    assert.equal(e.message, 'invalid name: GHOST!');
-    return true;
-  });
-  await assert.rejects(buildPublicPage(ctx, 'ghost'), (e: unknown) => {
+  await assert.rejects(buildPublicPage(ctx, 'nxd', 'ghost'), (e: unknown) => {
     assert.ok(e instanceof NxdError);
     assert.equal(e.kind, 'not-found');
-    assert.equal(e.message, 'user not found: ghost');
+    assert.equal(e.message, 'user not found: nxd/ghost');
     return true;
   });
   // user with rows but none of the 4 card profiles — the store rows
@@ -100,27 +94,27 @@ void test('buildPublicPage rejects', async () => {
     fixtureRows({
       profiles: [
         {
-          acct: 'pub',
+          acct: 'nxd',
           dl: 'p-0000000000000000',
           profile: 'work',
           sni: '0000000000000000.example.com',
           statsOff: false,
           threatlogOff: false,
-          user: 'nxd_public',
+          user: 'public',
         },
       ],
     }),
   );
-  await assert.rejects(buildPublicPage(ctx2, 'nxd_public'), (e: unknown) => {
+  await assert.rejects(buildPublicPage(ctx2, 'nxd', 'public'), (e: unknown) => {
     assert.ok(e instanceof NxdError);
     assert.equal(e.kind, 'not-found');
-    assert.equal(e.message, 'no profiles found for nxd_public');
+    assert.equal(e.message, 'no profiles found for nxd/public');
     return true;
   });
   // no .woff2 fonts → deploy hint
   const { ctx: ctx3 } = pubCtx();
   unlinkSync(join(ctx3.publicFontsDir, 'f.woff2'));
-  await assert.rejects(buildPublicPage(ctx3, 'nxd_public'), (e: unknown) => {
+  await assert.rejects(buildPublicPage(ctx3, 'nxd', 'public'), (e: unknown) => {
     assert.ok(e instanceof NxdError);
     assert.equal(e.kind, 'failed');
     assert.equal(
@@ -132,7 +126,7 @@ void test('buildPublicPage rejects', async () => {
   // missing template → cannot read (an empty page + "built" before)
   const { ctx: ctx4 } = pubCtx();
   unlinkSync(ctx4.publicPageTemplate);
-  await assert.rejects(buildPublicPage(ctx4, 'nxd_public'), (e: unknown) => {
+  await assert.rejects(buildPublicPage(ctx4, 'nxd', 'public'), (e: unknown) => {
     assert.ok(e instanceof NxdError);
     assert.equal(e.kind, 'failed');
     assert.equal(e.message, `cannot read ${ctx4.publicPageTemplate}`);
@@ -144,7 +138,7 @@ void test('buildPublicPage rejects', async () => {
   writeFileSync(ctx5.publicIndex, 'x');
   const { runner } = makeRunner({ [bin.install]: () => ({ code: 1 }) });
   ctx5.deps.runner = runner;
-  await assert.rejects(buildPublicPage(ctx5, 'nxd_public'), ExecError);
+  await assert.rejects(buildPublicPage(ctx5, 'nxd', 'public'), ExecError);
 });
 
 // a corrupt dl/sni row lands in index.html unescaped — the build
@@ -160,23 +154,26 @@ void test('buildPublicPage bad dl or sni → invalid', async () => {
       fixtureRows({
         profiles: [
           {
-            acct: 'pub',
+            acct: 'nxd',
             dl: bad.dl,
             profile: 'default',
             sni: bad.sni,
             statsOff: false,
             threatlogOff: false,
-            user: 'nxd_public',
+            user: 'public',
           },
         ],
       }),
     );
-    await assert.rejects(buildPublicPage(ctx, 'nxd_public'), (e: unknown) => {
-      assert.ok(e instanceof NxdError);
-      assert.equal(e.kind, 'invalid');
-      assert.equal(e.message, 'bad dl or sni for nxd_public/default');
-      return true;
-    });
+    await assert.rejects(
+      buildPublicPage(ctx, 'nxd', 'public'),
+      (e: unknown) => {
+        assert.ok(e instanceof NxdError);
+        assert.equal(e.kind, 'invalid');
+        assert.equal(e.message, 'bad dl or sni for nxd/public/default');
+        return true;
+      },
+    );
   }
 });
 

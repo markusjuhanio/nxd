@@ -29,10 +29,10 @@ void test('writeStore commits, audits once, then republishes the bundle', async 
   const value = await writeStore(
     ctx,
     (db) => {
-      setLimitRow(db, 'new_user', '42');
+      setLimitRow(db, { acct: 'a1x', scope: 'user', user: 'newbie' }, '42');
       return 'ret';
     },
-    { audit: 'rate-limit new_user 42' },
+    { audit: 'rate-limit a1x newbie 42' },
   );
   assert.equal(value, 'ret');
   // first publish is v1 (blocklist.cdb is a lists-update member; it
@@ -42,13 +42,19 @@ void test('writeStore commits, audits once, then republishes the bundle', async 
   assert.ok(existsSync(join(ctx.bundleDir, 'current', 'config.cdb')));
   const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
   assert.equal(log.trimEnd().split('\n').length, 1);
-  assert.match(log, / rate-limit new_user 42\n$/);
+  assert.match(log, / rate-limit a1x newbie 42\n$/);
   // the row is committed — visible from a fresh connection
   const db = openStore(ctx.dataDb);
   try {
     const rows = loadStoreRows(db);
     assert.ok(
-      rows.limits.some((l) => l.key === 'new_user' && l.value === '42'),
+      rows.limits.some(
+        (l) =>
+          l.scope === 'user' &&
+          l.acct === 'a1x' &&
+          l.user === 'newbie' &&
+          l.value === '42',
+      ),
     );
   } finally {
     db.close();
@@ -61,10 +67,10 @@ void test('writeStore rolls back on mutation throw — no audit, no publish', as
     writeStore(
       ctx,
       (db) => {
-        setLimitRow(db, 'ghost', '1');
+        setLimitRow(db, { acct: 'a1x', scope: 'user', user: 'ghost' }, '1');
         throw new Error('boom');
       },
-      { audit: 'rate-limit ghost 1' },
+      { audit: 'rate-limit a1x ghost 1' },
     ),
     /boom/,
   );
@@ -73,7 +79,7 @@ void test('writeStore rolls back on mutation throw — no audit, no publish', as
   const db = openStore(ctx.dataDb);
   try {
     assert.equal(
-      loadStoreRows(db).limits.some((l) => l.key === 'ghost'),
+      loadStoreRows(db).limits.some((l) => l.user === 'ghost'),
       false,
     );
   } finally {
@@ -93,18 +99,18 @@ void test('writeStore keeps the audit line when publish fails', async () => {
     writeStore(
       ctx,
       (db) => {
-        setLimitRow(db, 'new_user', '42');
+        setLimitRow(db, { acct: 'a1x', scope: 'user', user: 'newbie' }, '42');
       },
-      { audit: 'rate-limit new_user 42' },
+      { audit: 'rate-limit a1x newbie 42' },
     ),
   );
   const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
-  assert.match(log, / rate-limit new_user 42\n$/);
+  assert.match(log, / rate-limit a1x newbie 42\n$/);
   const db = openStore(ctx.dataDb);
   try {
     assert.ok(
       loadStoreRows(db).limits.some(
-        (l) => l.key === 'new_user' && l.value === '42',
+        (l) => l.scope === 'user' && l.user === 'newbie' && l.value === '42',
       ),
     );
   } finally {
@@ -183,12 +189,12 @@ void test('CR/LF inside actor or what is stripped — the log stays one line', (
   try {
     const { ctx } = fixtureCtx();
     process.env.SUDO_USER = 'su\ndoer';
-    appendDataAudit(ctx, 'add-profile a1x_liisa kids\r\nforged line');
+    appendDataAudit(ctx, 'add-profile a1x/liisa kids\r\nforged line');
     const lines = auditLines(ctx);
     assert.equal(lines.length, 1);
     assert.match(
       lines[0],
-      /^2026-11-14T12:00:00[+-]\d{2}:\d{2} sudoer add-profile a1x_liisa kidsforged line$/,
+      /^2026-11-14T12:00:00[+-]\d{2}:\d{2} sudoer add-profile a1x\/liisa kidsforged line$/,
     );
   } finally {
     if (saved === undefined) {
@@ -229,11 +235,11 @@ void test('configCdbEntries emits the four key families', () => {
     // the safesearch table → `safe/<target>` with the ip list verbatim
     assert.equal(map.get('safe/strict.bing.com'), '204.79.197.220');
     // the debug expiry → `dbg/<user>`
-    assert.equal(map.get('dbg/a1x_liisa'), '1893456000');
+    assert.equal(map.get('dbg/a1x/liisa'), '1893456000');
     // the keep-set: _all + every stats-on profile (matti is stats=false)
     assert.equal(
       map.get('statkeys'),
-      '_all,a1x_liisa/default,a1x_liisa/kids,b2y_anna/default',
+      '_all,a1x/liisa/default,a1x/liisa/kids,b2y/anna/default',
     );
     assert.equal(map.size, 4);
   } finally {
@@ -263,7 +269,7 @@ void test('publishUsersConfigCdb lands users+config in one version', async () =>
     assert.equal(r.status, 'published');
     assert.equal(r.version, 1);
     assert.equal(r.users, 8); // 4 profiles × sni+u/ keys (path is gone)
-    assert.equal(r.config, 3); // ip + dbg/a1x_liisa + statkeys
+    assert.equal(r.config, 3); // ip + dbg/a1x/liisa + statkeys
   } finally {
     db.close();
   }
@@ -274,7 +280,7 @@ void test('publishUsersConfigCdb lands users+config in one version', async () =>
   const cdb = openCdb(
     readFileSync(join(ctx.bundleDir, 'current', 'users.cdb')),
   );
-  const got = cdbLookup(cdb, Buffer.from('u/a1x_liisa/default'));
+  const got = cdbLookup(cdb, Buffer.from('u/a1x/liisa/default'));
   assert.ok(got !== null);
   assert.equal(decodeUserRecord(got).profile, 'default');
   // a repeat of the same inputs is `unchanged`

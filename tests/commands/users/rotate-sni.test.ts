@@ -33,20 +33,20 @@ void test('rotate-sni swaps sni and re-renders the profile', async () => {
   });
   ctx.deps.runner = runner;
   const { io, out } = makeIo();
-  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], io), 0);
   const db = openStore(ctx.dataDb);
   try {
     assert.match(
-      getProfileRow(db, 'a1x_liisa', 'kids')?.sni ?? '',
+      getProfileRow(db, 'a1x', 'liisa', 'kids')?.sni ?? '',
       /^[0-9a-f]{16}\.example\.com$/,
     );
     // the fixture value is itself 16-hex — prove a NEW value was written
     assert.notEqual(
-      getProfileRow(db, 'a1x_liisa', 'kids')?.sni,
+      getProfileRow(db, 'a1x', 'liisa', 'kids')?.sni,
       '2222222222222222.example.com',
     );
     assert.equal(
-      getProfileRow(db, 'a1x_liisa', 'default')?.sni,
+      getProfileRow(db, 'a1x', 'liisa', 'default')?.sni,
       '1111111111111111.example.com',
     );
   } finally {
@@ -63,6 +63,6 @@ void test('rotate-sni swaps sni and re-renders the profile', async () => {
     stdoutText(out),
     'profile updated for kids\n' +
       `certificate valid until: ${X509_DATE}\n` +
-      'SNI rotated for a1x_liisa/kids. install the profile again.\n',
+      'SNI rotated for a1x/liisa/kids. install the profile again.\n',
   );
 });

@@ -26,8 +26,8 @@ void test('debug-user on/off lifecycle', async () => {
   const { ctx, dir } = fixtureCtx({
     rows: {
       debug: [
-        { epoch: '1893456000', user: 'a1x_liisa' },
-        { epoch: '1', user: 'b2y_anna' },
+        { acct: 'a1x', epoch: '1893456000', user: 'liisa' },
+        { acct: 'b2y', epoch: '1', user: 'anna' },
       ],
     },
   });
@@ -35,44 +35,44 @@ void test('debug-user on/off lifecycle', async () => {
   ctx.deps.runner = runner;
   // 'b2y_anna' = 1 is long expired → dropped; liisa's own entry replaced
   const { err, io, out } = makeIo();
-  assert.equal(await runMain(main, ctx, ['liisa', '5'], io), 0);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', '5'], io), 0);
   assert.equal(stderrText(err), '');
   const exp = Math.floor(NOW / 1000) + 5 * 60;
   assert.equal(
     stdoutText(out),
-    `debug on: a1x_liisa until ${localHm(exp * 1000)} (view: debug-log a1x_liisa)\n`,
+    `debug on: a1x/liisa until ${localHm(exp * 1000)} (view: debug-log a1x liisa)\n`,
   );
   assert.deepEqual(storeDebugRows(ctx), [
-    { epoch: String(exp), user: 'a1x_liisa' },
+    { acct: 'a1x', epoch: String(exp), user: 'liisa' },
   ]);
   // 'off' removes the entry and deletes the RAM log
-  const log = join(dir, 'debug', 'a1x_liisa.log');
+  const log = join(dir, 'debug', 'a1x-liisa.log');
   writeFileSync(log, 'query log\n');
   const { io: io2, out: out2 } = makeIo();
-  assert.equal(await runMain(main, ctx, ['liisa', 'off'], io2), 0);
-  assert.equal(stdoutText(out2), 'debug off: a1x_liisa, log deleted\n');
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'off'], io2), 0);
+  assert.equal(stdoutText(out2), 'debug off: a1x/liisa, log deleted\n');
   assert.equal(existsSync(log), false);
 });
 
 void test('debug-user keeps other running entries + decimal minutes', async () => {
   const future = Math.floor(NOW / 1000) + 3600;
   const { ctx } = fixtureCtx({
-    rows: { debug: [{ epoch: String(future), user: 'b2y_anna' }] },
+    rows: { debug: [{ acct: 'b2y', epoch: String(future), user: 'anna' }] },
   });
   const { runner } = makeRunner({});
   ctx.deps.runner = runner;
   // '010' is DECIMAL now (Q3 dropped the $(( )) octal quirk): 10 minutes
   const { io, out } = makeIo();
-  assert.equal(await runMain(main, ctx, ['liisa', '010'], io), 0);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', '010'], io), 0);
   const exp = Math.floor(NOW / 1000) + 10 * 60;
   assert.equal(
     stdoutText(out),
-    `debug on: a1x_liisa until ${localHm(exp * 1000)} (view: debug-log a1x_liisa)\n`,
+    `debug on: a1x/liisa until ${localHm(exp * 1000)} (view: debug-log a1x liisa)\n`,
   );
   // anna's still-running entry kept, liisa appended after it
   assert.deepEqual(storeDebugRows(ctx), [
-    { epoch: String(future), user: 'b2y_anna' },
-    { epoch: String(exp), user: 'a1x_liisa' },
+    { acct: 'b2y', epoch: String(future), user: 'anna' },
+    { acct: 'a1x', epoch: String(exp), user: 'liisa' },
   ]);
 });
 
@@ -82,13 +82,13 @@ void test('debug-user errors', async () => {
       profiles: [
         ...FIXTURE.profiles,
         {
-          acct: 'pub',
+          acct: 'nxd',
           dl: 'd9',
           profile: 'default',
           sni: 'pub.example.com',
           statsOff: false,
           threatlogOff: false,
-          user: 'nxd_public',
+          user: 'public',
         },
       ],
     },
@@ -97,17 +97,20 @@ void test('debug-user errors', async () => {
   ctx.deps.runner = runner;
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(stderrText(err), 'usage: debug-user <user> [minutes|off]\n');
+  assert.equal(
+    stderrText(err),
+    'usage: debug-user <account> <user> [minutes|off]\n',
+  );
   const { err: err2, io: io2 } = makeIo();
-  assert.equal(await runMain(main, ctx, ['liisa', '61'], io2), 1);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', '61'], io2), 1);
   assert.equal(stderrText(err2), 'minutes must be 1-60, or off\n');
   const { err: err3, io: io3 } = makeIo();
-  assert.equal(await runMain(main, ctx, ['nxd_public', '5'], io3), 1);
+  assert.equal(await runMain(main, ctx, ['nxd', 'public', '5'], io3), 1);
   assert.equal(
     stderrText(err3),
-    'debug mode is not allowed for nxd_public (shared public profiles)\n',
+    'debug mode is not allowed for nxd/public (shared public profiles)\n',
   );
   const { err: err4, io: io4 } = makeIo();
-  assert.equal(await runMain(main, ctx, ['ghost', '5'], io4), 1);
-  assert.equal(stderrText(err4), 'user not found: ghost\n');
+  assert.equal(await runMain(main, ctx, ['a1x', 'ghost', '5'], io4), 1);
+  assert.equal(stderrText(err4), 'user not found: a1x/ghost\n');
 });

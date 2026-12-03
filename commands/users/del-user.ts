@@ -5,6 +5,7 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
+import { userKey } from '../../core/pure/format.ts';
 import {
   confirmOrCancel,
   isMainModule,
@@ -12,32 +13,30 @@ import {
 } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { deleteUser } from '../../core/users/lifecycle.ts';
-import { resolveStoreUser, storeProfilePairs } from '../../core/users/users.ts';
+import { storeProfileRefs } from '../../core/users/users.ts';
 
-const USAGE = 'usage: del-user <id>';
+const USAGE = 'usage: del-user <account> <user>';
 
 export const main = async (
   ctx: ServerContext,
   args: string[],
   io: Io,
 ): Promise<number> => {
-  const usrArg = args[0] ?? '';
-  if (usrArg === '') {
+  const acct = args[0] ?? '';
+  const user = args[1] ?? '';
+  if (acct === '' || user === '') {
     throw new NxdError('usage', USAGE);
   }
 
-  const usr = resolveStoreUser(ctx, usrArg);
+  const usr = userKey(acct, user);
 
   // the user's profiles in file order; 'user not found' fails on
   // stderr like every other error
-  const profs = storeProfilePairs(ctx)
-    .filter(([u]) => u === usr)
-    .map(([, p]) => p);
+  const profs = storeProfileRefs(ctx)
+    .filter((r) => r.acct === acct && r.user === user)
+    .map((r) => r.profile);
   if (profs.length === 0) {
-    throw new NxdError(
-      'not-found',
-      `user not found: ${usr} (use the full id, e.g. nxd_public)`,
-    );
+    throw new NxdError('not-found', `user not found: ${usr}`);
   }
   io.out.write(`profiles in ${usr}: ${profs.join(' ')}\n`);
 
@@ -49,7 +48,7 @@ export const main = async (
   // later cleanup failure cannot swallow those lines. The first failed
   // delete prints 'stopped' on stderr after the error the delete itself
   // reported.
-  const res = await deleteUser(ctx, usr, {
+  const res = await deleteUser(ctx, acct, user, {
     onDeleted: (prof) => io.out.write(`deleted ${usr}/${prof}.\n`),
     profs,
   });

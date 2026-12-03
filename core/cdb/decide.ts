@@ -107,9 +107,9 @@ export const domainDecision = (
 
 // The users.cdb record for one store profile row, looked up by the SNI
 // key — the DoH credential. The decoded record must name the same
-// user+profile — a key collision keeps the first record, so a mismatch
-// means this row's key was taken. No usable record means null; the
-// caller decides whether to report it.
+// acct+user+profile — a key collision keeps the first record, so a
+// mismatch means this row's key was taken. No usable record means
+// null; the caller decides whether to report it.
 export const userRecordFor = (
   usersCdb: CdbImage,
   row: ProfileRow,
@@ -119,7 +119,11 @@ export const userRecordFor = (
     return null;
   }
   const rec = decodeUserRecord(v);
-  if (rec.user === row.user && rec.profile === row.profile) {
+  if (
+    rec.acct === row.acct &&
+    rec.user === row.user &&
+    rec.profile === row.profile
+  ) {
     return rec;
   }
   return null;

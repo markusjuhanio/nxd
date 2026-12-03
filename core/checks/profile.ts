@@ -1,14 +1,15 @@
 // core/checks/profile.ts — one user's users.cdb records: the
-// per-profile data dnsdist will enforce. getInspect resolves the user,
-// takes its profile rows (one when a profile is given) and looks each
-// up in the bundle; a profile missing from users.cdb reports
-// `record: null` — drift is data here, not an error (unlike why,
-// which needs the record to answer).
+// per-profile data dnsdist will enforce. getInspect resolves the
+// (acct, user) pair, takes its profile rows (one when a profile is
+// given) and looks each up in the bundle; a profile missing from
+// users.cdb reports `record: null` — drift is data here, not an
+// error (unlike why, which needs the record to answer).
 import type { UserRecord } from '../cdb/records.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { currentCdb } from '../cdb/bundle.ts';
 import { userRecordFor } from '../cdb/decide.ts';
+import { profileKey, userKey } from '../pure/format.ts';
 import { validName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { requireStoreUser, storeProfiles } from '../users/users.ts';
@@ -20,25 +21,25 @@ export interface InspectProfile {
 
 export interface InspectData {
   profiles: InspectProfile[];
-  user: string;
+  user: string; // "acct/user"
 }
 
 export const getInspect = (
   ctx: ServerContext,
-  spec: { profile?: string; user: string },
+  spec: { account: string; profile?: string; user: string },
 ): InspectData => {
-  const usr = requireStoreUser(ctx, spec.user);
+  const pair = requireStoreUser(ctx, spec.account, spec.user);
   if (spec.profile !== undefined && !validName(spec.profile)) {
     throw new NxdError('invalid', `invalid name: ${spec.profile}`);
   }
 
-  const rows = storeProfiles(ctx, usr).filter(
+  const rows = storeProfiles(ctx, pair.acct, pair.user).filter(
     (r) => spec.profile === undefined || r.profile === spec.profile,
   );
   if (spec.profile !== undefined && rows.length === 0) {
     throw new NxdError(
       'not-found',
-      `profile not found: ${usr}/${spec.profile}`,
+      `profile not found: ${profileKey(pair.acct, pair.user, spec.profile)}`,
     );
   }
 
@@ -51,6 +52,6 @@ export const getInspect = (
         record,
       };
     }),
-    user: usr,
+    user: userKey(pair.acct, pair.user),
   };
 };

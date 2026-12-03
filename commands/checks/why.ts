@@ -10,7 +10,7 @@ import { getWhy } from '../../core/checks/domain.ts';
 import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
-const USAGE = 'usage: why <user> <profile> <domain>';
+const USAGE = 'usage: why <account> <user> <profile> <domain>';
 
 export const main = async (
   ctx: ServerContext,
@@ -18,13 +18,20 @@ export const main = async (
   io: Io,
 ): Promise<number> => {
   // each arg must be present and non-empty
-  if (args.length < 3 || args[0] === '' || args[1] === '' || args[2] === '') {
+  if (
+    args.length < 4 ||
+    args[0] === '' ||
+    args[1] === '' ||
+    args[2] === '' ||
+    args[3] === ''
+  ) {
     throw new NxdError('usage', USAGE);
   }
   const d = await getWhy(ctx, {
-    domain: args[2],
-    profile: args[1],
-    user: args[0],
+    account: args[0],
+    domain: args[3],
+    profile: args[2],
+    user: args[1],
   });
   // answer stays the live result; reason states the
   // bundle's decision (allow → deny → blocklist → allowed), so a

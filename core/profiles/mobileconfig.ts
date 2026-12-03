@@ -2,9 +2,11 @@
 // S/MIME sign + install.
 import { randomUUID } from 'node:crypto';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -16,6 +18,7 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { certEnddate } from '../dnsdist/certs.ts';
 import { dohUrl, MOBILECONFIG_FILE } from '../pure/doh.ts';
+import { profileKey } from '../pure/format.ts';
 import { validDlPath, validProfileSni } from '../pure/validate.ts';
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
@@ -29,18 +32,12 @@ export const profileId = (acct: string, usr: string, prof: string): string => {
   return `fi.nxd.dns.${acct}.${usr}.${prof}`;
 };
 
-// "nxd.fi – <Name> (<Recommended|Prof>)": strips the "<acct>_"
-// prefix, uppercases the first char, 'default' displays as
-// Recommended.
-export const profileTitle = (
-  usr: string,
-  acct: string,
-  prof: string,
-): string => {
-  const name = usr.startsWith(`${acct}_`) ? usr.slice(acct.length + 1) : usr;
+// "nxd.fi – <Name> (<Recommended|Prof>)": uppercases the first char,
+// 'default' displays as Recommended.
+export const profileTitle = (usr: string, prof: string): string => {
   const cap = (s: string) => (s === '' ? s : s[0].toUpperCase() + s.slice(1));
   const kind = prof === 'default' ? 'Recommended' : cap(prof);
-  return `nxd.fi – ${cap(name)} (${kind})`;
+  return `nxd.fi – ${cap(usr)} (${kind})`;
 };
 
 // the profile XML. ServerURL is the full DoH URL
@@ -81,20 +78,34 @@ ${failover}
 `;
 };
 
-// data/profiles/<usr>-<prof>.uuid holds two uuid lines; missing,
+// data/profiles/<acct>-<usr>-<prof>.uuid holds two uuid lines; missing,
 // empty or malformed → (re)generate, else reuse lines 1-2. The lines
 // land inside the signed profile verbatim, so a shape mismatch
 // regenerates like an empty file rather than signing corrupt text.
+// The pre-split name was <acct>_<usr>-<prof>.uuid — it is renamed on
+// first read so an existing install keeps its uuids.
 const UUID_LINE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export const profileUuids = (
   ctx: ServerContext,
+  acct: string,
   usr: string,
   prof: string,
 ): [string, string] => {
   mkdirSync(ctx.profileStateDir, { mode: 0o700, recursive: true });
-  const state = join(ctx.profileStateDir, `${usr}-${prof}.uuid`);
+  const state = join(ctx.profileStateDir, `${acct}-${usr}-${prof}.uuid`);
+
+  // one-time rename of the legacy '<acct>_<usr>-<prof>.uuid' name —
+  // only the canonical composite maps, anything else is ignored
+  const legacy = join(ctx.profileStateDir, `${acct}_${usr}-${prof}.uuid`);
+  if (!existsSync(state) && existsSync(legacy)) {
+    try {
+      renameSync(legacy, state);
+    } catch {
+      /* a failed rename falls through to regenerate */
+    }
+  }
 
   let size = 0;
   try {
@@ -124,6 +135,7 @@ export const profileUuids = (
 // until: …' line, throws NxdError/ExecError.
 export const updateProfile = async (
   ctx: ServerContext,
+  acct: string,
   usr: string,
   prof: string,
 ): Promise<{ enddate: string }> => {
@@ -132,32 +144,38 @@ export const updateProfile = async (
 
   // the store's profile row; 'profile not found' covers both a
   // missing profile and an unknown user like the other commands
-  const row = storeProfileRow(ctx, usr, prof);
+  const row = storeProfileRow(ctx, acct, usr, prof);
   if (row === null) {
-    throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
+    throw new NxdError(
+      'not-found',
+      `profile not found: ${profileKey(acct, usr, prof)}`,
+    );
   }
 
   // dl= is the verbatim field; the DoH URL is built from sni=
   // (the credential).
   const dl = row.dl;
   if (row.sni === '' || dl === '') {
-    throw new NxdError('failed', `sni or dl missing for ${usr}/${prof}`);
+    throw new NxdError(
+      'failed',
+      `sni or dl missing for ${profileKey(acct, usr, prof)}`,
+    );
   }
 
   // dl joins the install path below and sni lands unescaped in the
   // signed XML — a corrupt store row must fail here, not later
   if (!validDlPath(dl)) {
-    throw new NxdError('invalid', `bad dl for ${usr}/${prof}`);
+    throw new NxdError('invalid', `bad dl for ${profileKey(acct, usr, prof)}`);
   }
   if (!validProfileSni(row.sni)) {
-    throw new NxdError('invalid', `bad sni for ${usr}/${prof}`);
+    throw new NxdError('invalid', `bad sni for ${profileKey(acct, usr, prof)}`);
   }
 
   // acct defaults to unknown
-  const acct = row.acct || 'unknown';
-  const id = profileId(acct, usr, prof);
-  const title = profileTitle(usr, acct, prof);
-  const [uuid1, uuid2] = profileUuids(ctx, usr, prof);
+  const acctName = row.acct || 'unknown';
+  const id = profileId(acctName, usr, prof);
+  const title = profileTitle(usr, prof);
+  const [uuid1, uuid2] = profileUuids(ctx, acctName, usr, prof);
   const xml = renderMobileconfig({
     dohUrl: dohUrl(row.sni),
     id,

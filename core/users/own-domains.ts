@@ -1,13 +1,16 @@
-// core/users/own-domains.ts — the own-domain rules: resolving a
-// "<user> <profile>", "<user> all" or "@<account>" target, listing a
+// core/users/own-domains.ts — the own-domain rules: resolving an
+// "<account> <user> <profile|all>" or "@<account>" target, listing a
 // level's rules and the write side. An own_domains row is the rule
-// itself, and the publish path rebuilds users.cdb about a second
-// after each write. Typed: resolveOwnTarget takes an OwnTargetSpec
-// and throws NxdError, the write functions take the parsed domain.
+// itself, keyed by (level, acct, user, profile) with '' for the
+// unused components, and the publish path rebuilds users.cdb about a
+// second after each write. Typed: resolveOwnTarget takes an
+// OwnTargetSpec and throws NxdError, the write functions take the
+// parsed domain.
 import type { OwnDomain } from '../pure/validate.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { accountRow } from '../accounts/accounts.ts';
+import { profileKey, userKey } from '../pure/format.ts';
 import { ownDomainShown, parseOwnDomain, validName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readStore } from '../store/db.ts';
@@ -16,6 +19,7 @@ import {
   deleteOwnDomainRows,
   insertOwnDomainRow,
   listOwnDomainRows,
+  type OwnKey,
 } from '../store/entities.ts';
 import { writeStore } from '../store/publish.ts';
 import { requireStoreUser, storeProfileRow } from './users.ts';
@@ -24,17 +28,17 @@ export type OwnLevel = 'account' | 'profile' | 'user';
 
 export interface OwnTarget {
   acct: string;
-  label: string; // "@acct" | "user/profile" | "user (all profiles)"
+  label: string; // "@acct" | "acct/user/profile" | "acct/user (all profiles)"
   level: OwnLevel;
-  prof: string;
-  usr: string;
+  profile: string; // '' unless level === 'profile'
+  user: string; // '' unless level is 'user' or 'profile'
 }
 
-// The argument pair the domain commands resolve: an account id, or a
-// user id plus a profile name or 'all'. Commands build it from argv;
+// The argument pair the domain commands resolve: an account id, or an
+// account + user + profile/'all' triple. Commands build it from argv;
 // resolveOwnTarget checks the names and the existence.
 export type OwnTargetSpec =
-  { acct: string } | { profile: string; user: string };
+  { acct: string } | { account: string; profile: string; user: string };
 
 // resolveOwnTarget throws NxdError — 'invalid' for a bad or ambiguous
 // name, 'not-found' for an unknown account, user or profile. The
@@ -47,8 +51,8 @@ export const resolveOwnTarget = (
     acct: '',
     label: '',
     level: 'user',
-    prof: '',
-    usr: '',
+    profile: '',
+    user: '',
   };
 
   if ('acct' in spec) {
@@ -67,27 +71,32 @@ export const resolveOwnTarget = (
     return target;
   }
 
-  const usr = requireStoreUser(ctx, spec.user);
+  const acct = spec.account;
+  const { acct: acctName, user } = requireStoreUser(ctx, acct, spec.user);
   const prof = spec.profile;
 
   if (prof === 'all') {
     target.level = 'user';
-    target.label = `${usr} (all profiles)`;
+    target.label = `${userKey(acctName, user)} (all profiles)`;
   } else {
     if (!validName(prof)) {
       throw new NxdError('invalid', `invalid name: ${prof}`);
     }
 
-    if (storeProfileRow(ctx, usr, prof) === null) {
-      throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
+    if (storeProfileRow(ctx, acctName, user, prof) === null) {
+      throw new NxdError(
+        'not-found',
+        `profile not found: ${profileKey(acctName, user, prof)}`,
+      );
     }
 
     target.level = 'profile';
-    target.label = `${usr}/${prof}`;
+    target.profile = prof;
+    target.label = profileKey(acctName, user, prof);
   }
 
-  target.usr = usr;
-  target.prof = prof;
+  target.acct = acctName;
+  target.user = user;
   return target;
 };
 
@@ -101,22 +110,21 @@ export const requireOwnDomain = (raw: string): OwnDomain => {
   return d;
 };
 
-// The (level, target) pair own_domains rows key on — all a function
-// needs when it touches only rows, not the resolved label.
-export interface OwnKey {
-  level: OwnLevel;
-  target: string;
-}
-
-// ownStoreKey — the own_domains (level, target) an OwnTarget maps to.
+// ownStoreKey — the own_domains (level, acct, user, profile) tuple an
+// OwnTarget maps to; unused components are ''.
 export const ownStoreKey = (t: OwnTarget): OwnKey => {
   switch (t.level) {
     case 'account':
-      return { level: 'account', target: t.acct };
+      return { acct: t.acct, level: 'account', profile: '', user: '' };
     case 'profile':
-      return { level: 'profile', target: `${t.usr}/${t.prof}` };
+      return {
+        acct: t.acct,
+        level: 'profile',
+        profile: t.profile,
+        user: t.user,
+      };
     case 'user':
-      return { level: 'user', target: t.usr };
+      return { acct: t.acct, level: 'user', profile: '', user: t.user };
   }
 };
 
@@ -128,7 +136,13 @@ export const ownStoreKey = (t: OwnTarget): OwnKey => {
 export const listOwnDomains = (ctx: ServerContext, key: OwnKey): string[] => {
   const rows = (
     readStore(ctx.dataDb, (db) => listOwnDomainRows(db)) ?? []
-  ).filter((r) => r.level === key.level && r.target === key.target);
+  ).filter(
+    (r) =>
+      r.level === key.level &&
+      r.acct === key.acct &&
+      r.user === key.user &&
+      r.profile === key.profile,
+  );
 
   rows.sort(
     (a, b) =>
@@ -167,8 +181,7 @@ export const addOwnDomain = async (
     (db) => {
       const n = countOwnDomainRows(
         db,
-        key.level,
-        key.target,
+        key,
         undefined,
         undefined,
         PER_ACTION.has(key.level) ? action : undefined,
@@ -183,16 +196,20 @@ export const addOwnDomain = async (
 
       return (
         insertOwnDomainRow(db, {
+          acct: key.acct,
           action,
           comment: 'own',
           kind: dom.kind,
           level: key.level,
           name: dom.name,
-          target: key.target,
+          profile: key.profile,
+          user: key.user,
         }) > 0
       );
     },
-    { audit: `own-domain ${action} ${key.level} ${key.target} ${shown}` },
+    {
+      audit: `own-domain ${action} ${key.level} ${key.acct} ${key.user} ${key.profile} ${shown}`,
+    },
   );
 };
 
@@ -208,7 +225,7 @@ export const deleteOwnDomain = async (
   const key = ownStoreKey(t);
 
   const n = readStore(ctx.dataDb, (db) =>
-    countOwnDomainRows(db, key.level, key.target, dom.name, dom.kind),
+    countOwnDomainRows(db, key, dom.name, dom.kind),
   );
   if (n === null || n === 0) {
     return false;
@@ -217,9 +234,10 @@ export const deleteOwnDomain = async (
   const shown = ownDomainShown(dom.kind, dom.name);
   const removed = await writeStore(
     ctx,
-    (db) =>
-      deleteOwnDomainRows(db, key.level, key.target, dom.name, dom.kind) > 0,
-    { audit: `own-domain del ${key.level} ${key.target} ${shown}` },
+    (db) => deleteOwnDomainRows(db, key, dom.name, dom.kind) > 0,
+    {
+      audit: `own-domain del ${key.level} ${key.acct} ${key.user} ${key.profile} ${shown}`,
+    },
   );
 
   return removed;

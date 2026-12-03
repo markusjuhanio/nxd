@@ -5,6 +5,7 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
+import { userKey } from '../../core/pure/format.ts';
 import { cmpStr, qpsText } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { listUsers } from '../../core/users/users.ts';
@@ -13,6 +14,7 @@ export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
   const rows = listUsers(ctx).map((r) => ({
     ...r,
     line: `${r.account} ${r.user} ${r.profile}`,
+    userKey: userKey(r.account, r.user),
   }));
   // sort by account, then user; equal rows sort by the whole line
   rows.sort(
@@ -34,9 +36,9 @@ export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
       pa = r.account;
       pu = '';
     }
-    if (r.user !== pu) {
-      out += `  ${r.user} · per-profile limit: ${qpsText(r.userLimit)}\n`;
-      pu = r.user;
+    if (r.userKey !== pu) {
+      out += `  ${r.userKey} · per-profile limit: ${qpsText(r.userLimit)}\n`;
+      pu = r.userKey;
     }
     out += `    ${r.profile}\n`;
   }

@@ -14,12 +14,12 @@ import { fixtureCtx, makeIo, stderrText, stdoutText } from '../../helpers.ts';
 void test('show-profile', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();
-  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], io), 0);
   assert.equal(stderrText(err), '');
   assert.equal(
     stdoutText(out),
     [
-      'name:      a1x_liisa/kids',
+      'name:      a1x/liisa/kids',
       'DoH URL:   https://bbbbbbbbbbbbbbbb.example.com/dns-query',
       'DoT name:  bbbbbbbbbbbbbbbb.example.com',
       'profile:   https://example.com/p-bbbbbbbbbbbbbbbb/nxd_doh.mobileconfig',
@@ -31,11 +31,14 @@ void test('show-profile errors', async () => {
   const { ctx } = fixtureCtx();
   const { err, io } = makeIo();
   // missing profile arg is checked AFTER resolve_user
-  assert.equal(await runMain(main, ctx, ['liisa'], io), 1);
-  assert.equal(stderrText(err), 'usage: show-profile <user> <profile>\n');
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa'], io), 1);
+  assert.equal(
+    stderrText(err),
+    'usage: show-profile <account> <user> <profile>\n',
+  );
   const { err: err2, io: io2, out: out2 } = makeIo();
-  assert.equal(await runMain(main, ctx, ['liisa', 'nope'], io2), 1);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'nope'], io2), 1);
   // "profile not found" goes to STDERR (was stdout in the bash)
-  assert.equal(stderrText(err2), 'profile not found: a1x_liisa/nope\n');
+  assert.equal(stderrText(err2), 'profile not found: a1x/liisa/nope\n');
   assert.equal(stdoutText(out2), '');
 });

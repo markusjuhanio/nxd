@@ -80,9 +80,9 @@ The engine is three files: `server/deploy.ts` is the entry/orchestrator (mode pa
 | --- | --- | --- | --- |
 | Per-query DNS logs | not stored | – | no full query logging anywhere (dnsdist/unbound); the daily stats counts and toggleable threat-hit lines are the only query data |
 | Public page stats (service totals: today, 7 d, 30 d, all time) | `/run/nxd-public/stats.json` (tmpfs) | Overwritten every minute | `public-stats.ts` (cron) |
-| Debug log (user-started only) | `/run/nxd-debug/` (tmpfs) | ≤ 60 min | dnsdist deletes on expiry; `debug-user <user> off` at once |
+| Debug log (user-started only) | `/run/nxd-debug/<acct>-<user>.log` (tmpfs — the `acct/user` key with `/` swapped for `-`; lines `HH:MM:SS profile TYPE name result`) | ≤ 60 min | dnsdist deletes on expiry; `debug-user <account> <user> off` at once |
 | Daily query sums per profile | `/var/lib/nxd-stats/` | 90 days | `trim-stats.ts` (cron 00:20) |
-| Threat-category blocks (`HH:MM:SS user profile name` per hit, only when the profile's threat logging is on; off for new profiles) | `/var/lib/nxd-threats/<date>.log` (stage C1) | 90 days — same sweep as nxd-stats | `trim-stats.ts` (cron) |
+| Threat-category blocks (`HH:MM:SS acct/user profile name` per hit — the user field is the flat `acct/user` key, only when the profile's threat logging is on; off for new profiles) | `/var/lib/nxd-threats/<date>.log` (stage C1) | 90 days — same sweep as nxd-stats | `trim-stats.ts` (cron) |
 | Daily service total `_all` | `/var/lib/nxd-stats/` | Kept (anonymous; "All time" on the public page) | – |
 | Caddy Access Log | `/var/log/caddy/` | ~24 h (max 25 h) | Caddy rolls hourly (`roll_interval 1h`) and deletes rotated files older than `roll_keep_for 24h` itself |
 | Systemd Journal | `journald` (RAM only, `/run/log/journal`) | Current boot, max 1 day / 30M | `/etc/systemd/journald.conf.d/size.conf` (`Storage=volatile`) |

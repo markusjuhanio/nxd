@@ -51,9 +51,9 @@ const kind = async (
 
 void test('setUserStats audit line', async () => {
   const { ctx } = fixtureCtx();
-  await setUserStats(ctx, 'a1x_matti', 'off');
+  await setUserStats(ctx, 'a1x', 'matti', 'off');
   const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
-  assert.match(log, / set-stats a1x_matti off\n$/);
+  assert.match(log, / set-stats a1x\/matti off\n$/);
 });
 
 void test('addUser returns {added, limit, user}', async () => {
@@ -62,7 +62,7 @@ void test('addUser returns {added, limit, user}', async () => {
   ctx.deps.runner = lifeRunner().runner;
   ctx.deps.sleep = noSleep;
   const res = await addUser(ctx, 'a1x', 'newbie', '75');
-  assert.equal(res.user, 'a1x_newbie');
+  assert.equal(res.user, 'a1x/newbie');
   assert.equal(res.limit, '75');
   // default first, then none — one AddedProfile each
   assert.deepEqual(
@@ -70,12 +70,12 @@ void test('addUser returns {added, limit, user}', async () => {
     ['default', 'none'],
   );
   const def = res.added[0];
-  assert.equal(def.user, 'a1x_newbie');
+  assert.equal(def.user, 'newbie');
   assert.equal(def.acct, 'a1x');
   assert.match(def.sniHost, /^[0-9a-f]{16}\.example\.com$/);
   const db = openStore(ctx.dataDb);
   try {
-    const rows = listProfileRows(db, 'a1x_newbie');
+    const rows = listProfileRows(db, 'a1x', 'newbie');
     assert.deepEqual(rows.map((p) => p.profile).sort(), ['default', 'none']);
     assert.ok(rows.every((p) => !p.statsOff && p.threatlogOff));
     // the none record carries an empty category mask — it filters
@@ -83,7 +83,9 @@ void test('addUser returns {added, limit, user}', async () => {
     const { entries } = usersCdbEntries(db);
     const noneRec = entries
       .map((e) => decodeUserRecord(e.value))
-      .find((r) => r.user === 'a1x_newbie' && r.profile === 'none');
+      .find(
+        (r) => r.acct === 'a1x' && r.user === 'newbie' && r.profile === 'none',
+      );
     assert.ok(noneRec);
     assert.equal(noneRec.categories, 0);
   } finally {
@@ -111,7 +113,7 @@ void test('addUser NxdError kinds', async () => {
   });
   assert.deepEqual(await kind(() => addUser(ctx, 'a1x', 'liisa', '')), {
     kind: 'conflict',
-    message: 'user already exists: a1x_liisa',
+    message: 'user already exists: a1x/liisa',
   });
   // user quota: b2y has 1 user (anna); cap at 1 → limit (account quotas
   // live in the store since b2-2 — seed a tight row set)
@@ -150,7 +152,7 @@ void test('addUser accepts "service" as a plain name', async () => {
   ctx.deps.sleep = noSleep;
   // the service own-domain level is gone — 'service' is a valid name
   const res = await addUser(ctx, 'a1x', 'service', '');
-  assert.equal(res.user, 'a1x_service');
+  assert.equal(res.user, 'a1x/service');
   assert.deepEqual(
     res.added.map((p) => p.profile),
     ['default', 'none'],
@@ -165,46 +167,50 @@ void test('deleteUser returns deleted/stopped and kinds', async () => {
   // rows with the users row; a surviving user's rows stay
   ownRows(ctx, [
     {
+      acct: 'a1x',
       action: 'deny',
       comment: 'own',
       kind: 'exact',
       level: 'user',
       name: 'bad.example.com',
-      target: 'a1x_liisa',
+      profile: '',
+      user: 'liisa',
     },
     {
+      acct: 'a1x',
       action: 'allow',
       comment: 'own',
       kind: 'exact',
       level: 'user',
       name: 'ok.example.com',
-      target: 'a1x_matti',
+      profile: '',
+      user: 'matti',
     },
   ]);
-  const res = await deleteUser(ctx, 'liisa');
+  const res = await deleteUser(ctx, 'a1x', 'liisa');
   assert.deepEqual(res.deleted, ['default', 'kids']);
   assert.equal(res.stopped, undefined);
   assert.deepEqual(
-    readStore(ctx.dataDb, listOwnDomainRows)?.map((r) => r.target),
-    ['a1x_matti'],
+    readStore(ctx.dataDb, listOwnDomainRows)?.map((r) => `${r.acct}/${r.user}`),
+    ['a1x/matti'],
   );
   // the command passes the pre-confirm (frozen) list — an explicit list
   // deletes exactly those profiles
   const { ctx: ctx3 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx3.deps.runner = lifeRunner().runner;
-  const res3 = await deleteUser(ctx3, 'liisa', { profs: ['kids'] });
+  const res3 = await deleteUser(ctx3, 'a1x', 'liisa', { profs: ['kids'] });
   assert.deepEqual(res3.deleted, ['kids']);
   const db3 = openStore(ctx3.dataDb);
   try {
     assert.ok(
-      listProfileRows(db3, 'a1x_liisa').some((p) => p.profile === 'default'),
+      listProfileRows(db3, 'a1x', 'liisa').some((p) => p.profile === 'default'),
     );
   } finally {
     db3.close();
   }
-  assert.deepEqual(await kind(() => deleteUser(ctx, 'ghost')), {
+  assert.deepEqual(await kind(() => deleteUser(ctx, 'a1x', 'ghost')), {
     kind: 'not-found',
-    message: 'user not found: ghost (use the full id, e.g. nxd_public)',
+    message: 'user not found: a1x/ghost',
   });
   // a mid-loop profile failure returns {stopped} with the inner cause;
   // the surviving profile keeps the users row, so the user-level own
@@ -213,25 +219,29 @@ void test('deleteUser returns deleted/stopped and kinds', async () => {
   ctx2.deps.runner = lifeRunner().runner;
   ownRows(ctx2, [
     {
+      acct: 'a1x',
       action: 'deny',
       comment: 'own',
       kind: 'exact',
       level: 'user',
       name: 'bad.example.com',
-      target: 'a1x_liisa',
+      profile: '',
+      user: 'liisa',
     },
   ]);
-  const res2 = await deleteUser(ctx2, 'liisa', {
+  const res2 = await deleteUser(ctx2, 'a1x', 'liisa', {
     profs: ['default', 'gone'],
   });
   assert.deepEqual(res2.deleted, ['default']);
   assert.deepEqual(res2.stopped, {
-    cause: 'profile not found: a1x_liisa/gone',
+    cause: 'profile not found: a1x/liisa/gone',
     profile: 'gone',
   });
   assert.deepEqual(
-    readStore(ctx2.dataDb, listOwnDomainRows)?.map((r) => r.target),
-    ['a1x_liisa'],
+    readStore(ctx2.dataDb, listOwnDomainRows)?.map(
+      (r) => `${r.acct}/${r.user}`,
+    ),
+    ['a1x/liisa'],
   );
 });
 
@@ -242,45 +252,45 @@ void test('deleteUser refuses when any profile is conf-bound', async () => {
   // profile anywhere refuses the whole user delete atomically
   writeFileSync(
     ctx.dnsdistConf,
-    '{ "192.168.0.159/32", "u/a1x_liisa/kids" },\n',
+    '{ "192.168.0.159/32", "u/a1x/liisa/kids" },\n',
   );
-  assert.deepEqual(await kind(() => deleteUser(ctx, 'liisa')), {
+  assert.deepEqual(await kind(() => deleteUser(ctx, 'a1x', 'liisa')), {
     kind: 'conflict',
-    message: 'profile a1x_liisa/kids is bound in dnsdist.conf',
+    message: 'profile a1x/liisa/kids is bound in dnsdist.conf',
   });
   // nothing was deleted — both profile rows survive
   const db = openStore(ctx.dataDb);
   try {
-    assert.equal(listProfileRows(db, 'a1x_liisa').length, 2);
+    assert.equal(listProfileRows(db, 'a1x', 'liisa').length, 2);
   } finally {
     db.close();
   }
   // a user with no bound profile deletes normally
-  const res = await deleteUser(ctx, 'matti');
+  const res = await deleteUser(ctx, 'a1x', 'matti');
   assert.deepEqual(res.deleted, ['default']);
 });
 
 void test('setUserStats kinds and store write', async () => {
   const { ctx } = fixtureCtx();
-  assert.deepEqual(await kind(() => setUserStats(ctx, 'liisa', 'yes')), {
+  assert.deepEqual(await kind(() => setUserStats(ctx, 'a1x', 'liisa', 'yes')), {
     kind: 'invalid',
     message: 'use on or off',
   });
-  assert.deepEqual(await kind(() => setUserStats(ctx, 'ghost', 'on')), {
+  assert.deepEqual(await kind(() => setUserStats(ctx, 'a1x', 'ghost', 'on')), {
     kind: 'not-found',
-    message: 'user not found: ghost',
+    message: 'user not found: a1x/ghost',
   });
   // 'off' sets stats_off on every profile row
-  await setUserStats(ctx, 'a1x_liisa', 'off');
+  await setUserStats(ctx, 'a1x', 'liisa', 'off');
   const db = openStore(ctx.dataDb);
   try {
-    const rows = listProfileRows(db, 'a1x_liisa');
+    const rows = listProfileRows(db, 'a1x', 'liisa');
     assert.equal(rows.length, 2);
     assert.ok(rows.every((p) => p.statsOff));
     // 'on' clears the flag again; matti's stats=false row is untouched
-    await setUserStats(ctx, 'a1x_liisa', 'on');
-    assert.ok(listProfileRows(db, 'a1x_liisa').every((p) => !p.statsOff));
-    assert.ok(listProfileRows(db, 'a1x_matti').every((p) => p.statsOff));
+    await setUserStats(ctx, 'a1x', 'liisa', 'on');
+    assert.ok(listProfileRows(db, 'a1x', 'liisa').every((p) => !p.statsOff));
+    assert.ok(listProfileRows(db, 'a1x', 'matti').every((p) => p.statsOff));
   } finally {
     db.close();
   }
@@ -288,26 +298,34 @@ void test('setUserStats kinds and store write', async () => {
 
 void test('setUserThreatlog kinds, audit and per-user fan-out', async () => {
   const { ctx } = fixtureCtx();
-  assert.deepEqual(await kind(() => setUserThreatlog(ctx, 'liisa', 'yes')), {
-    kind: 'invalid',
-    message: 'use on or off',
-  });
-  assert.deepEqual(await kind(() => setUserThreatlog(ctx, 'ghost', 'on')), {
-    kind: 'not-found',
-    message: 'user not found: ghost',
-  });
-  await setUserThreatlog(ctx, 'a1x_liisa', 'off');
+  assert.deepEqual(
+    await kind(() => setUserThreatlog(ctx, 'a1x', 'liisa', 'yes')),
+    {
+      kind: 'invalid',
+      message: 'use on or off',
+    },
+  );
+  assert.deepEqual(
+    await kind(() => setUserThreatlog(ctx, 'a1x', 'ghost', 'on')),
+    {
+      kind: 'not-found',
+      message: 'user not found: a1x/ghost',
+    },
+  );
+  await setUserThreatlog(ctx, 'a1x', 'liisa', 'off');
   const db = openStore(ctx.dataDb);
   try {
-    const rows = listProfileRows(db, 'a1x_liisa');
+    const rows = listProfileRows(db, 'a1x', 'liisa');
     assert.equal(rows.length, 2);
     assert.ok(rows.every((p) => p.threatlogOff));
-    assert.ok(listProfileRows(db, 'b2y_anna').every((p) => !p.threatlogOff));
-    await setUserThreatlog(ctx, 'a1x_liisa', 'on');
-    assert.ok(listProfileRows(db, 'a1x_liisa').every((p) => !p.threatlogOff));
+    assert.ok(listProfileRows(db, 'b2y', 'anna').every((p) => !p.threatlogOff));
+    await setUserThreatlog(ctx, 'a1x', 'liisa', 'on');
+    assert.ok(
+      listProfileRows(db, 'a1x', 'liisa').every((p) => !p.threatlogOff),
+    );
   } finally {
     db.close();
   }
   const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
-  assert.match(log, / set-threats a1x_liisa off\n/);
+  assert.match(log, / set-threats a1x\/liisa off\n/);
 });

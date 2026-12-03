@@ -2,23 +2,31 @@
 // rate-limit.ts — per-user / per-account / per-IP query rate limits in
 // the `limits` table: read mode prints, write mode goes through
 // core/dnsdist/limits.ts applyLimit (throws; failures exit non-zero).
+// Grammar: no args lists; 'ip' is the per-IP target; '@<account>' the
+// account target; '<account> <user>' the user target — one bare
+// non-'@' arg is a usage error.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import {
   applyLimit,
+  type LimitTarget,
+  limitTargetKey,
   limitValue,
   storeLimits,
 } from '../../core/dnsdist/limits.ts';
 import { cmpStr, limitLine } from '../../core/pure/format.ts';
 import {
   parseInt64,
+  validAccountId,
   validQps,
-  validRateLimitTarget,
+  validUserName,
 } from '../../core/pure/validate.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { resolveStoreUser } from '../../core/users/users.ts';
+
+const USAGE =
+  'usage: rate-limit [ip|@<account>|<account> <user>] [qps]  (no args lists)';
 
 // ipDisplay swaps the leading '_ip' prefix for 'ip', so '_ip' prints
 // as 'ip' and '_ipx' as 'ipx'.
@@ -31,28 +39,48 @@ export const main = async (
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // resolve non-ip/non-@ targets first, then validate the name, then
-  // the qps, and last rewrite 'ip' to '_ip'.
-  let usr = args[0] ?? '';
-  const qps = args[1] ?? '';
-  if (usr !== '' && usr !== 'ip' && !usr.startsWith('@')) {
-    usr = resolveStoreUser(ctx, usr);
-  }
-  if (usr !== '' && !validRateLimitTarget(usr)) {
-    throw new NxdError('invalid', 'name must be a-z0-9 (account: @name)');
+  // parse the target first: 'ip' is reserved and checked before the
+  // '@account' and '<account> <user>' forms; a single bare arg that is
+  // none of those is a usage error
+  let target: LimitTarget | null;
+  let qps = '';
+  const a0 = args[0] ?? '';
+  if (a0 === '') {
+    target = null; // list mode
+  } else if (a0 === 'ip') {
+    target = { kind: 'ip' };
+    qps = args[1] ?? '';
+  } else if (a0.startsWith('@')) {
+    const acct = a0.slice(1);
+    if (!validAccountId(acct)) {
+      throw new NxdError('invalid', 'name must be a-z0-9 (account: @name)');
+    }
+    target = { acct, kind: 'account' };
+    qps = args[1] ?? '';
+  } else {
+    const acct = a0;
+    const user = args[1] ?? '';
+    if (user === '') {
+      throw new NxdError('usage', USAGE);
+    }
+    if (!validAccountId(acct) || !validUserName(user)) {
+      throw new NxdError('invalid', 'use a-z and 0-9 in names');
+    }
+    target = { acct, kind: 'user', user };
+    qps = args[2] ?? '';
   }
   if (qps !== '' && !validQps(qps)) {
     throw new NxdError('invalid', 'limit must be a number');
   }
-  if (usr === 'ip') {
-    usr = '_ip';
+  if (args.length > 3) {
+    throw new NxdError('usage', USAGE);
   }
 
   const limits = storeLimits(ctx);
 
   // read mode
   if (qps === '') {
-    if (usr === '') {
+    if (target === null) {
       if (limits.size === 0) {
         io.out.write('no limits set\n');
         return 0;
@@ -62,25 +90,25 @@ export const main = async (
       }
       return 0;
     }
-    io.out.write(
-      `${ipDisplay(usr)} ${limitValue(limits, usr) ?? 'no limit'}\n`,
-    );
+    const k = limitTargetKey(target);
+    io.out.write(`${ipDisplay(k)} ${limitValue(limits, k) ?? 'no limit'}\n`);
     return 0;
   }
 
   // write mode — applyLimit owns the store write and throws on failure
-  await applyLimit(ctx, usr, qps);
+  await applyLimit(ctx, target as LimitTarget, qps);
   const qn = parseInt64(qps);
-  if (usr === '_ip') {
+  const k = target === null ? '' : limitTargetKey(target);
+  if (target?.kind === 'ip') {
     io.out.write(`per-IP limit: ${qps} qps (0 = off)\n`);
   } else if (qn === 0n) {
-    io.out.write(`limit removed from ${usr}\n`);
-  } else if (usr.startsWith('@')) {
+    io.out.write(`limit removed from ${k}\n`);
+  } else if (target?.kind === 'account') {
     io.out.write(
-      `limit for account ${usr.slice(1)}: ${qps} qps shared by all its profiles\n`,
+      `limit for account ${target.acct}: ${qps} qps shared by all its profiles\n`,
     );
   } else {
-    io.out.write(`${limitLine(usr, qps)}\n`);
+    io.out.write(`${limitLine(k, qps)}\n`);
   }
   return 0;
 };

@@ -33,23 +33,23 @@ void test('del-profile happy path cleans everything', async () => {
   ctx.deps.runner = lifeRunner().runner;
   // profile dir + uuid state exist before deletion
   mkdirSync(join(ctx.profileRoot, 'p-2222222222222222'), { recursive: true });
-  writeFileSync(join(ctx.profileStateDir, 'a1x_liisa-kids.uuid'), 'u1\nu2\n');
+  writeFileSync(join(ctx.profileStateDir, 'a1x-liisa-kids.uuid'), 'u1\nu2\n');
   const { err, io, out } = makeIo();
   io.in = inText('y\n');
-  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], io), 0);
   assert.equal(stderrText(err), '');
-  assert.equal(stdoutText(out), 'deleted a1x_liisa/kids.\n');
+  assert.equal(stdoutText(out), 'deleted a1x/liisa/kids.\n');
   const db = openStore(ctx.dataDb);
   try {
-    assert.equal(getProfileRow(db, 'a1x_liisa', 'kids'), null);
-    assert.ok(getProfileRow(db, 'a1x_liisa', 'default') !== null);
+    assert.equal(getProfileRow(db, 'a1x', 'liisa', 'kids'), null);
+    assert.ok(getProfileRow(db, 'a1x', 'liisa', 'default') !== null);
   } finally {
     db.close();
   }
   // mobileconfig dir + uuid state gone
   assert.equal(existsSync(join(ctx.profileRoot, 'p-2222222222222222')), false);
   assert.equal(
-    existsSync(join(ctx.profileStateDir, 'a1x_liisa-kids.uuid')),
+    existsSync(join(ctx.profileStateDir, 'a1x-liisa-kids.uuid')),
     false,
   );
 });
@@ -60,25 +60,28 @@ void test('del-profile confirm outcomes and errors', async () => {
   // 'n' → cancelled, row kept
   const { io: i1, out: o1 } = makeIo();
   i1.in = inText('n\n', true);
-  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], i1), 1);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], i1), 1);
   assert.equal(stdoutText(o1), 'cancelled\n');
   // EOF without newline → silent exit 1 (bash read under set -e)
   const { err: e2, io: i2, out: o2 } = makeIo();
   i2.in = inText('y');
-  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], i2), 1);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], i2), 1);
   assert.equal(stdoutText(o2), '');
   assert.equal(stderrText(e2), '');
   // arg errors
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx, [], i3), 1);
-  assert.equal(stderrText(e3), 'usage: del-profile <user> <profile>\n');
+  assert.equal(
+    stderrText(e3),
+    'usage: del-profile <account> <user> <profile>\n',
+  );
   const { err: e4, io: i4 } = makeIo();
-  assert.equal(await runMain(main, ctx, ['liisa', 'Bad'], i4), 1);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'Bad'], i4), 1);
   assert.equal(stderrText(e4), 'invalid name: Bad\n');
   // 'profile not found' is stderr now (was stdout in bash)
   const { err: e5, io: i5, out: o5 } = makeIo();
-  assert.equal(await runMain(main, ctx, ['liisa', 'nope'], i5), 1);
-  assert.equal(stderrText(e5), 'profile not found: a1x_liisa/nope\n');
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'nope'], i5), 1);
+  assert.equal(stderrText(e5), 'profile not found: a1x/liisa/nope\n');
   assert.equal(stdoutText(o5), '');
 });
 
@@ -94,11 +97,11 @@ void test('del-profile post-commit failure keeps the deletion', async () => {
   io.in = inText('y\n');
   // an ExecError propagates the child's own exit code (runMain's
   // mapping) — the install died with 9
-  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 9);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], io), 9);
   const db = openStore(ctx.dataDb);
   try {
-    assert.equal(getProfileRow(db, 'a1x_liisa', 'kids'), null);
-    assert.ok(getProfileRow(db, 'a1x_liisa', 'default') !== null);
+    assert.equal(getProfileRow(db, 'a1x', 'liisa', 'kids'), null);
+    assert.ok(getProfileRow(db, 'a1x', 'liisa', 'default') !== null);
   } finally {
     db.close();
   }
@@ -112,39 +115,45 @@ void test('del-profile drops the profile own-domain rows', async () => {
   // user-level row survives
   ownRows(ctx, [
     {
+      acct: 'a1x',
       action: 'allow',
       comment: 'own',
       kind: 'exact',
       level: 'profile',
       name: 'example.com',
-      target: 'a1x_liisa/kids',
+      profile: 'kids',
+      user: 'liisa',
     },
     {
+      acct: 'a1x',
       action: 'deny',
       comment: 'own',
       kind: 'exact',
       level: 'user',
       name: 'other.com',
-      target: 'a1x_liisa',
+      profile: '',
+      user: 'liisa',
     },
   ]);
   ctx.deps.runner = lifeRunner().runner;
   const { io } = makeIo();
   io.in = inText('yes\n');
-  assert.equal(await runMain(main, ctx, ['liisa', 'kids'], io), 0);
+  assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], io), 0);
   assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
     {
+      acct: 'a1x',
       action: 'deny',
       comment: 'own',
       kind: 'exact',
       level: 'user',
       name: 'other.com',
-      target: 'a1x_liisa',
+      profile: '',
+      user: 'liisa',
     },
   ]);
   const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
   // the drop rides the delete's own audit line now — no separate
   // own-domain drop line exists
-  assert.ok(log.includes('del-profile a1x_liisa kids'));
+  assert.ok(log.includes('del-profile a1x/liisa/kids'));
   assert.ok(!log.includes('own-domain drop'));
 });

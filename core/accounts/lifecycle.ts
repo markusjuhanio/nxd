@@ -78,7 +78,7 @@ export const addAccount = async (
         maxProfiles: '20',
         maxUsers: '5',
       });
-      setLimitRow(db, `@${id}`, '150');
+      setLimitRow(db, { acct: id, scope: 'account', user: '' }, '150');
     },
     { audit: `add-account ${id}` },
   );
@@ -180,8 +180,13 @@ export const deleteAccount = async (
       }
 
       deleteAccountRow(db, accountId);
-      deleteLimitRow(db, `@${accountId}`);
-      deleteOwnDomainRows(db, 'account', accountId);
+      deleteLimitRow(db, { acct: accountId, scope: 'account', user: '' });
+      deleteOwnDomainRows(db, {
+        acct: accountId,
+        level: 'account',
+        profile: '',
+        user: '',
+      });
     },
     { audit: `del-account ${accountId}` },
   );

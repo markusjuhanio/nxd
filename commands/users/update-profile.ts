@@ -9,35 +9,28 @@ import { updatedProfileLines } from '../../core/pure/format.ts';
 import { validName } from '../../core/pure/validate.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { resolveStoreUser } from '../../core/users/users.ts';
 
-const USAGE = 'usage: update-profile <user> <profile>';
+const USAGE = 'usage: update-profile <account> <user> <profile>';
 
 export const main = async (
   ctx: ServerContext,
   args: string[],
   io: Io,
 ): Promise<number> => {
-  const usrArg = args[0];
-  if (!usrArg) {
+  const acct = args[0] ?? '';
+  const user = args[1] ?? '';
+  const prof = args[2] ?? '';
+  if (acct === '' || user === '' || prof === '') {
     throw new NxdError('usage', USAGE);
   }
 
-  // full id or unique short form both work
-  const usr = resolveStoreUser(ctx, usrArg);
-
-  // the profile usage check comes after the user resolves
-  const prof = args[1];
-  if (!prof) {
-    throw new NxdError('usage', USAGE);
-  }
   // add-profile already enforces [a-z0-9]+ for every profile it
   // creates, so only a hand-typed name hits this check
   if (!validName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
   }
 
-  const { enddate } = await updateProfile(ctx, usr, prof);
+  const { enddate } = await updateProfile(ctx, acct, user, prof);
   for (const line of updatedProfileLines(prof, enddate)) {
     io.out.write(`${line}\n`);
   }

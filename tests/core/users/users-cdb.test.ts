@@ -28,15 +28,17 @@ import { fixtureCtx } from '../../helpers.ts';
 
 const ownRow = (
   level: OwnDomainRow['level'],
-  target: string,
+  key: { acct: string; profile?: string; user?: string },
   over: Partial<OwnDomainRow> = {},
 ): OwnDomainRow => ({
+  acct: key.acct,
   action: 'allow',
   comment: '',
   kind: 'exact',
   level,
   name: 'example.com',
-  target,
+  profile: key.profile ?? '',
+  user: key.user ?? '',
   ...over,
 });
 
@@ -82,17 +84,17 @@ void test('each profile lands under its SNI and the u/ alias', () => {
   const got = collect(ctx);
   assert.equal(got.size, 8); // 4 profiles × sni + u/ keys
   const p1 = must(got.get('aaaaaaaaaaaaaaaa.example.com'));
-  assert.equal(p1.user, 'a1x_liisa');
+  assert.equal(p1.user, 'liisa');
   assert.equal(p1.profile, 'default');
   assert.equal(p1.acct, 'a1x');
   // the stored path is no longer a credential — no /p* keys at all
   assert.equal(got.has('/p1'), false);
   // …and so does the BINDS alias — the same bytes, not a copy
-  const alias = must(got.get('u/a1x_liisa/default'));
+  const alias = must(got.get('u/a1x/liisa/default'));
   assert.equal(alias.categories, p1.categories);
-  assert.equal(must(got.get('u/a1x_liisa/kids')).profile, 'kids');
-  assert.equal(must(got.get('u/a1x_matti/default')).statsOff, true);
-  assert.equal(must(got.get('u/b2y_anna/default')).acct, 'b2y');
+  assert.equal(must(got.get('u/a1x/liisa/kids')).profile, 'kids');
+  assert.equal(must(got.get('u/a1x/matti/default')).statsOff, true);
+  assert.equal(must(got.get('u/b2y/anna/default')).acct, 'b2y');
 });
 
 void test('the sni key is lowercased', () => {
@@ -106,7 +108,7 @@ void test('the sni key is lowercased', () => {
           sni: 'AAAAAAAAAAAAAAAA.Example.COM',
           statsOff: false,
           threatlogOff: false,
-          user: 'a1x_liisa',
+          user: 'liisa',
         },
       ],
     },
@@ -122,7 +124,7 @@ void test('record fields: categories, limits, debug, stats, threats', () => {
   const liisa = must(got.get('aaaaaaaaaaaaaaaa.example.com'));
   assert.equal(liisa.profile, 'default');
   assert.deepEqual(maskCategories(liisa.categories).sort(), ['ads', 'threat']);
-  assert.equal(liisa.userLimit, 100); // a1x_liisa = 100
+  assert.equal(liisa.userLimit, 100); // a1x/liisa = 100
   assert.equal(liisa.accountLimit, 500); // @a1x = 500
   assert.equal(liisa.debugUntil, 1893456000); // debug.lua row
   assert.equal(liisa.statsOff, false);
@@ -133,7 +135,7 @@ void test('record fields: categories, limits, debug, stats, threats', () => {
   const matti = must(got.get('cccccccccccccccc.example.com'));
   assert.equal(matti.statsOff, true); // the stats=false row
   assert.equal(matti.threatlogOff, true);
-  assert.equal(matti.userLimit, 0); // no a1x_matti limit row
+  assert.equal(matti.userLimit, 0); // no a1x/matti limit row
   const anna = must(got.get('dddddddddddddddd.example.com'));
   assert.equal(anna.accountLimit, 0); // no @b2y limit row
 });
@@ -146,11 +148,19 @@ void test('user denies hit every profile; profile rows hit their own', () => {
   withOwnRows(
     ctx,
     [
-      ownRow('user', 'a1x_liisa', {
-        action: 'deny',
-        name: 'svc.example.com',
-      }),
-      ownRow('profile', 'a1x_liisa/kids', { name: 'kids.example.com' }),
+      ownRow(
+        'user',
+        { acct: 'a1x', user: 'liisa' },
+        {
+          action: 'deny',
+          name: 'svc.example.com',
+        },
+      ),
+      ownRow(
+        'profile',
+        { acct: 'a1x', profile: 'kids', user: 'liisa' },
+        { name: 'kids.example.com' },
+      ),
     ],
     () => {
       const kids = rulesOf(ctx, 'bbbbbbbbbbbbbbbb.example.com');
@@ -171,12 +181,20 @@ void test('parent-level allows reach only default/ads; denies all', () => {
   withOwnRows(
     ctx,
     [
-      ownRow('user', 'a1x_liisa', { name: 'allowed.example.com' }),
-      ownRow('user', 'a1x_liisa', {
-        action: 'deny',
-        name: 'denied.example.com',
-      }),
-      ownRow('account', 'b2y', { name: 'acct.example.com' }),
+      ownRow(
+        'user',
+        { acct: 'a1x', user: 'liisa' },
+        { name: 'allowed.example.com' },
+      ),
+      ownRow(
+        'user',
+        { acct: 'a1x', user: 'liisa' },
+        {
+          action: 'deny',
+          name: 'denied.example.com',
+        },
+      ),
+      ownRow('account', { acct: 'b2y' }, { name: 'acct.example.com' }),
     ],
     () => {
       // liisa/default (profile a1x, default): both rules
@@ -192,7 +210,7 @@ void test('parent-level allows reach only default/ads; denies all', () => {
       assert.deepEqual(rulesOf(ctx, 'dddddddddddddddd.example.com'), [
         { action: 'allow', below: false, name: 'acct.example.com' },
       ]);
-      // matti sees neither a1x_liisa's nor b2y's rows
+      // matti sees neither a1x/liisa's nor b2y's rows
       assert.deepEqual(rulesOf(ctx, 'cccccccccccccccc.example.com'), []);
     },
   );
@@ -203,21 +221,37 @@ void test('regex kind maps to below; allow beats deny on name+kind', () => {
   withOwnRows(
     ctx,
     [
-      ownRow('user', 'a1x_liisa', {
-        action: 'deny',
-        kind: 'regex',
-        name: 'both.example.com',
-      }),
-      ownRow('user', 'a1x_liisa', {
-        kind: 'regex',
-        name: 'both.example.com',
-      }), // allow on the same name+kind wins
-      ownRow('user', 'a1x_liisa', {
-        action: 'deny',
-        kind: 'regex',
-        name: 'wild.example.com',
-      }),
-      ownRow('user', 'a1x_liisa', { name: 'wild.example.com' }), // different
+      ownRow(
+        'user',
+        { acct: 'a1x', user: 'liisa' },
+        {
+          action: 'deny',
+          kind: 'regex',
+          name: 'both.example.com',
+        },
+      ),
+      ownRow(
+        'user',
+        { acct: 'a1x', user: 'liisa' },
+        {
+          kind: 'regex',
+          name: 'both.example.com',
+        },
+      ), // allow on the same name+kind wins
+      ownRow(
+        'user',
+        { acct: 'a1x', user: 'liisa' },
+        {
+          action: 'deny',
+          kind: 'regex',
+          name: 'wild.example.com',
+        },
+      ),
+      ownRow(
+        'user',
+        { acct: 'a1x', user: 'liisa' },
+        { name: 'wild.example.com' },
+      ), // different
       // kind — a separate rule, not a merge
     ],
     () => {
@@ -253,11 +287,15 @@ void test('a global allow beats a store deny on the same name+kind', () => {
   withOwnRows(
     ctx,
     [
-      ownRow('user', 'a1x_liisa', {
-        action: 'deny',
-        kind: 'regex',
-        name: 'nxd.fi',
-      }),
+      ownRow(
+        'user',
+        { acct: 'a1x', user: 'liisa' },
+        {
+          action: 'deny',
+          kind: 'regex',
+          name: 'nxd.fi',
+        },
+      ),
     ],
     () => {
       const got = collect(ctx, [
@@ -274,7 +312,13 @@ void test('no globalAllow yields the same records as before', () => {
   const { ctx } = fixtureCtx();
   withOwnRows(
     ctx,
-    [ownRow('user', 'a1x_liisa', { name: 'allowed.example.com' })],
+    [
+      ownRow(
+        'user',
+        { acct: 'a1x', user: 'liisa' },
+        { name: 'allowed.example.com' },
+      ),
+    ],
     () => {
       assert.deepEqual(collect(ctx), collect(ctx, []));
     },
@@ -288,9 +332,9 @@ void test('a stale service-level row never reaches users.cdb', () => {
     // a row left over from before the 'service' level was removed —
     // 'service' is outside OwnDomainLevel now, so it goes in raw
     db.prepare(
-      'INSERT INTO own_domains (level, target, name, kind, action, comment) ' +
-        'VALUES (?, ?, ?, ?, ?, ?)',
-    ).run('service', '_', 'stale.example.com', 'exact', 'deny', '');
+      'INSERT INTO own_domains (level, acct, user, profile, name, kind, action, comment) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    ).run('service', '_', '', '', 'stale.example.com', 'exact', 'deny', '');
     assert.equal(listOwnDomainRows(db).length, 1);
   } finally {
     db.close();
@@ -320,7 +364,7 @@ void test('an sni/u-alias key collision keeps the first record', () => {
           sni: 'same.example.com',
           statsOff: false,
           threatlogOff: false,
-          user: 'a1x_liisa',
+          user: 'liisa',
         },
         {
           acct: 'b2y',
@@ -329,13 +373,13 @@ void test('an sni/u-alias key collision keeps the first record', () => {
           sni: 'same.example.com',
           statsOff: false,
           threatlogOff: false,
-          user: 'b2y_anna',
+          user: 'anna',
         },
       ],
     },
   });
   const got = collect(ctx);
-  assert.equal(got.get('same.example.com')?.user, 'a1x_liisa');
+  assert.equal(got.get('same.example.com')?.user, 'liisa');
   assert.equal(got.has('/same'), false);
   assert.equal(got.size, 3); // the shared sni once + 2 u/ keys
 });

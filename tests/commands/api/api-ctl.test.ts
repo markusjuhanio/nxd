@@ -107,7 +107,7 @@ void test('api-ctl getUsers prints the users JSON', async () => {
     account: 'a1x',
     accountLimit: '500',
     profile: 'default',
-    user: 'a1x_liisa',
+    user: 'liisa',
     userLimit: '100',
   });
   assert.equal(rows[3]?.account, 'b2y');
@@ -122,11 +122,11 @@ void test('api-ctl getUsers rejects extra arguments', async () => {
   assert.equal(stderrText(err), 'bad arguments\n');
 });
 
-void test('api-ctl getUser resolves a name to the full user id', async () => {
+void test('api-ctl getUser prints the user JSON', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();
 
-  assert.equal(await runMain(main, ctx, ['getUser', 'liisa'], io), 0);
+  assert.equal(await runMain(main, ctx, ['getUser', 'a1x', 'liisa'], io), 0);
 
   const data = JSON.parse(stdoutText(out)) as {
     account?: string;
@@ -135,7 +135,7 @@ void test('api-ctl getUser resolves a name to the full user id', async () => {
     user?: string;
     userLimit?: string;
   };
-  assert.equal(data.user, 'a1x_liisa');
+  assert.equal(data.user, 'liisa');
   assert.equal(data.account, 'a1x');
   assert.equal(data.accountLimit, '500');
   assert.equal(data.userLimit, '100');
@@ -143,17 +143,6 @@ void test('api-ctl getUser resolves a name to the full user id', async () => {
     { profile: 'default' },
     { profile: 'kids' },
   ]);
-  assert.equal(stderrText(err), '');
-});
-
-void test('api-ctl getUser accepts the full user id', async () => {
-  const { ctx } = fixtureCtx();
-  const { err, io, out } = makeIo();
-
-  assert.equal(await runMain(main, ctx, ['getUser', 'a1x_liisa'], io), 0);
-
-  const data = JSON.parse(stdoutText(out)) as { user?: string };
-  assert.equal(data.user, 'a1x_liisa');
   assert.equal(stderrText(err), '');
 });
 
@@ -166,18 +155,21 @@ void test('api-ctl getUser rejects bad arguments', async () => {
 
   const extra = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['getUser', 'liisa', 'extra'], extra.io),
+    await runMain(main, ctx, ['getUser', 'a1x', 'liisa', 'extra'], extra.io),
     1,
   );
   assert.equal(stderrText(extra.err), 'bad arguments\n');
 
   const upper = makeIo();
-  assert.equal(await runMain(main, ctx, ['getUser', 'A1x'], upper.io), 1);
+  assert.equal(
+    await runMain(main, ctx, ['getUser', 'A1x', 'liisa'], upper.io),
+    1,
+  );
   assert.equal(stderrText(upper.err), 'bad arguments\n');
 
   const emptyName = makeIo();
   assert.equal(
-    await runMain(main, ctx, ['getUser', '_liisa'], emptyName.io),
+    await runMain(main, ctx, ['getUser', 'a1x', '_liisa'], emptyName.io),
     1,
   );
   assert.equal(stderrText(emptyName.err), 'bad arguments\n');
@@ -187,10 +179,10 @@ void test('api-ctl getUser propagates not-found as error JSON', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();
 
-  assert.equal(await runMain(main, ctx, ['getUser', 'nobody'], io), 1);
+  assert.equal(await runMain(main, ctx, ['getUser', 'a1x', 'nobody'], io), 1);
 
   assert.deepEqual(JSON.parse(stdoutText(out)), {
-    error: { kind: 'not-found', message: 'user not found: nobody' },
+    error: { kind: 'not-found', message: 'user not found: a1x/nobody' },
   });
-  assert.equal(stderrText(err), 'user not found: nobody\n');
+  assert.equal(stderrText(err), 'user not found: a1x/nobody\n');
 });

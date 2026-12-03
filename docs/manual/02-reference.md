@@ -2,7 +2,7 @@
 
 nxd.fi DNS on salattu DNS-palvelu (DoH ja DoT), joka suodattaa mainoksia, seurantaa ja haitallisia sivustoja profiilikohtaisesti. Se pyörii yhdellä Debian-koneella (`mini`) kotiverkossa osoitteessa `dns.nxd.fi`. Tämä tiedosto kuvaa tarkemmin, mistä osista palvelu koostuu ja miten ne toimivat yhdessä. Lopussa on komentoviite ja tiedostoluettelo. Tekniikat on selitetty tiedostossa `06-technologies.md`.
 
-Dokumentissa ei ole salaisia arvoja (DoH/DoT-nimiä, latauslinkkejä, avaimia). Esimerkkiarvot kuten `a3f9c1_liisa` ovat keksittyjä.
+Dokumentissa ei ole salaisia arvoja (DoH/DoT-nimiä, latauslinkkejä, avaimia). Esimerkkiarvot kuten `a3f9c1` ja `liisa` ovat keksittyjä.
 
 Muut tiedostot: `01-manual.md` (pikaopas), `02-reference.md` (tarkempi kuvaus), `03-troubleshooting.md` (vianetsintä), `04-incident.md` (epäilty murto), `05-recovery.md` (varmuuskopiot ja siirto), `06-technologies.md` (tekniikat).
 ## Arkkitehtuuri
@@ -48,13 +48,13 @@ Kysely hylätään mahdollisimman aikaisin: Caddy katkaisee kaiken muun web-liik
 
 1. **unbound** vastaa välimuistista tai hakee nimen rekursiolla ja tarkistaa DNSSEC:n. Paikalliset nimet (`mini`, `pi.hole`, `*.lan`, PTR) vastataan suoraan `local-names.conf`:sta.
 
-Vastaus kulkee samaa reittiä takaisin; dnsdist tarkistaa vastauksen CNAME-kohteet: jos kohde on estolistalla, koko vastaus korvataan estolla. Esimerkki: `a3f9c1_liisa`n default-profiili kysyy `ads.example.net`. dnsdist tunnistaa SNI:stä profiilin, löytää nimen Hagezi PRO -luokasta (`ads`) `blocklist.cdb`:stä ja vastaa 0.0.0.0. unboundia ei kysytä lainkaan.
+Vastaus kulkee samaa reittiä takaisin; dnsdist tarkistaa vastauksen CNAME-kohteet: jos kohde on estolistalla, koko vastaus korvataan estolla. Esimerkki: käyttäjän `a3f9c1/liisa` default-profiili kysyy `ads.example.net`. dnsdist tunnistaa SNI:stä profiilin, löytää nimen Hagezi PRO -luokasta (`ads`) `blocklist.cdb`:stä ja vastaa 0.0.0.0. unboundia ei kysytä lainkaan.
 
 ### Muut reitit
 
-- **Kotiverkon laitteet** kysyvät dnsdistiltä suoraan portista 53 (reititin jakaa DHCP:llä osoitteen `192.168.0.99` DNS:ksi). Caddy ei ole mukana, ja suodatus tapahtuu `BINDS`-säännön määrittämällä pääprofiililla (`u/nxd_markus/default`) samojen luokkien perusteella.
+- **Kotiverkon laitteet** kysyvät dnsdistiltä suoraan portista 53 (reititin jakaa DHCP:llä osoitteen `192.168.0.99` DNS:ksi). Caddy ei ole mukana, ja suodatus tapahtuu `BINDS`-säännön määrittämällä pääprofiililla (`u/nxd/markus/default`) samojen luokkien perusteella.
 
-  Jos kotiverkon laite tarvitsee omaa profiilia (esimerkiksi TV-boksi), tehdään käyttäjä (`add-user`) ja profiili, ja laitteen IP sidotaan dnsdistin `BINDS`-taulussa profiilin `u/<käyttäjä>/<profiili>`-tunnisteeseen (TV-boksi: `192.168.0.159/32` → `u/nxd_tv/default`, /24-sääntöä ennen). `del-profile` ja `del-user` kieltäytyvät poistamasta sidottua profiilia (`checkProfileBind` löytää tunnisteen asennetusta `dnsdist.conf`ista) — sidos poistetaan ensin asetuksesta. Asiakkaaksi sidotaan se laite, joka itse tekee DNS-kyselyt (esimerkiksi TV:hen kytketty boksi, ei TV).
+  Jos kotiverkon laite tarvitsee omaa profiilia (esimerkiksi TV-boksi), tehdään käyttäjä (`add-user`) ja profiili, ja laitteen IP sidotaan dnsdistin `BINDS`-taulussa profiilin `u/<tili>/<käyttäjä>/<profiili>`-tunnisteeseen (TV-boksi: `192.168.0.159/32` → `u/nxd/tv/default`, /24-sääntöä ennen). `del-profile` ja `del-user` kieltäytyvät poistamasta sidottua profiilia (`checkProfileBind` löytää tunnisteen asennetusta `dnsdist.conf`ista) — sidos poistetaan ensin asetuksesta. Asiakkaaksi sidotaan se laite, joka itse tekee DNS-kyselyt (esimerkiksi TV:hen kytketty boksi, ei TV).
 
 - **Profiilin asennus:** iOS-profiili ladataan Caddyn kautta salaisesta polusta `/p-<hex>/nxd_doh.mobileconfig` (tiedostot kansiossa `/srv/profile`). Profiili toimii iOS:llä, iPadOS:llä ja macOS:llä. Profiilissa on PayloadScope = System, koska macOS 26 ja uudemmat hylkäävät DNS-profiilin muuten virheellä "VPN Service payload could not be installed" (-319); iOS ohittaa avaimen. Caddy lähettää latauksille otsikon Cache-Control: no-store, ettei selain tarjoa vanhaa profiilia välimuistista (profiilin päivityksen jälkeen lataa uusi ja tarkista, että tiedostossa on PayloadScope). Paikallinen nimi mini selviää kotiverkon osoitteeksi `192.168.0.99` (`local-names.conf`) DoH-profiilistakin huolimatta; Macin SSH-asetuksen HostName-IP on jäännös ennen tätä korjausta eikä sitä enää tarvita.
 
@@ -156,7 +156,7 @@ dnsdist on DNS-kuormantasaaja ja -suodatin (PowerDNS). Versio 2.1 asennetaan Pow
 
 **Tärkeimmät tehtävät:**
 - **PROXY v2 -purkaminen:** Caddy lisää DoT-yhteyksiin PROXY v2 -otsakkeen, joka sisältää asiakkaan oikean IP-osoitteen. DoH:ssa PROXYä ei ole — yhteys tulee `127.0.0.1`:stä, mutta asiakkaan oikea IP saapuu `X-Forwarded-For`-otsakkeessa, johon dnsdist luottaa (Caddy asettaa sen ja hylkää asiakkaan lähettämät arvot). dnsdist purkaa PROXY-otsakkeen ensimmäisenä vaiheena.
-- **Profiilin tunnistus:** DoH-kyselyistä `x-nxd-sni`-otsakkeesta (Caddyn välittämä SNI) ja DoT-kyselyistä TLS-SNI-nimestä (pienillä kirjaimilla) — sama nimi on tunniste molemmille protokollille — pelkästä DNS:stä lähdeosoitteesta (`BINDS`-taulu täyttää `u/<käyttäjä>/<profiili>`-avaimen). Jos profiilia ei löydy, vastaus `REFUSED`.
+- **Profiilin tunnistus:** DoH-kyselyistä `x-nxd-sni`-otsakkeesta (Caddyn välittämä SNI) ja DoT-kyselyistä TLS-SNI-nimestä (pienillä kirjaimilla) — sama nimi on tunniste molemmille protokollille — pelkästä DNS:stä lähdeosoitteesta (`BINDS`-taulu täyttää `u/<tili>/<käyttäjä>/<profiili>`-avaimen). Jos profiilia ei löydy, vastaus `REFUSED`.
 - **Suodatuspäätös CDB:stä:** `blocklist.cdb` etsii nimen tarkasti ja sen ylemmät nimikkeet; `users.cdb` antaa profiilin luokkapeitteen ja omat säännöt. Järjestys: oma sallinta > oma esto > profiilin luokat. Estetty vastaus `0.0.0.0` (A) tai `::` (AAAA). CNAME-kohde tarkistetaan vastauksessa — estetty kohde muuttaa koko vastauksen estomuotoon.
 - **Rajoitukset:** token bucket -rajat järjestyksessä IP-osoite (`config.cdb` `ip`), profiili ja tili. Profiilin raja asetetaan käyttäjälle ja koskee jokaista sen profiilia erikseen. Ylitys → `REFUSED`.
 - **SafeSearch:** Kids-profiilissa vastaa hakukoneiden kyselyihin suoraan SafeSearch-palvelimen IP-osoitteella (`config.cdb` `safe/<kohde>`, dnsdistin `DNSAction.Spoof`).
@@ -176,8 +176,8 @@ addLocal("127.0.0.1:53")                         -- loopback
 addLocal("192.168.0.99:53")                      -- kotiverkko
 addLocal("10.233.34.1:53")                       -- VPN
 
-BINDS: 127.0.0.0/8 + 192.168.0.0/24 + 10.233.34.0/24 → u/nxd_markus/default
-        192.168.0.159/32 (tv-boksi) → u/nxd_tv/default  -- ennen /24:ää
+BINDS: 127.0.0.0/8 + 192.168.0.0/24 + 10.233.34.0/24 → u/nxd/markus/default
+        192.168.0.159/32 (tv-boksi) → u/nxd/tv/default  -- ennen /24:ää
 
 setTCPRecvTimeout(30)                          -- TCP/DoT-yhteys saa olla joutilana
                                                  -- 30 s (oletus 2 s)
@@ -198,13 +198,13 @@ setServerPolicy(firstAvailable)                 -- kaikki kyselyt alimmanumerois
 
 - **Laskurit:** rajaylitykset kirjoitetaan noin 10 s välein tiedostoon `/run/dnsdist/ratelimit.stats` (ei kyselyjen sisältöä); ne nollautuvat uudelleenkäynnistyksessä.
 
-- **Päiväsummat:** dnsdist laskee jokaisen kyselyn profiilin kyselyihin ja estopäätökset (pyyntöhetken esto tai vastauksen CNAME-kohde) estoiksi. Estetty on A-vastaus `0.0.0.0` tai AAAA-vastaus `::` (sama estomuoto kuin Pi-holen `NULL`-menetelmä); dnsdist lukee vastauksen tavut jäsentimellä (`getContent`, `newDNSPacketOverlay`). Luvut pidetään muistissa ja kirjoitetaan minuutin välein ja keskiyöllä tiedostoon `/var/lib/nxd-stats/VVVV-KK-PP.stats`, rivit muotoa `käyttäjä/profiili kyselyt estetyt`, sekä koko palvelun summa `_all`. Uudelleenkäynnistyksessä päivän luvut luetaan tiedostosta. SafeSearch-vastaukset ja rajan takia hylätyt kyselyt eivät ole mukana. Käyttäjä, jonka `stats=false` (`set-stats <user> off`), lasketaan vain summaan `_all`. Tiedostoissa ei ole domaineja, kellonaikoja eikä IP-osoitteita. Threat-luokan estot kirjataan erikseen `/var/lib/nxd-threats/<päivä>.log`-tiedostoon (`HH:MM:SS käyttäjä profiili nimi`) ja säilyvät 90 vrk. Kirjaus kytketään käyttäjäkohtaisesti komennolla `set-threats`: se on oletusarvoisesti pois uusilla profiileilla (päiväsummat ovat oletuksena päällä), ja `off` poistaa käyttäjän rivit aiempien päivien tiedostoista.
+- **Päiväsummat:** dnsdist laskee jokaisen kyselyn profiilin kyselyihin ja estopäätökset (pyyntöhetken esto tai vastauksen CNAME-kohde) estoiksi. Estetty on A-vastaus `0.0.0.0` tai AAAA-vastaus `::` (sama estomuoto kuin Pi-holen `NULL`-menetelmä); dnsdist lukee vastauksen tavut jäsentimellä (`getContent`, `newDNSPacketOverlay`). Luvut pidetään muistissa ja kirjoitetaan minuutin välein ja keskiyöllä tiedostoon `/var/lib/nxd-stats/VVVV-KK-PP.stats`, rivit muotoa `tili/käyttäjä/profiili kyselyt estetyt`, sekä koko palvelun summa `_all`. Uudelleenkäynnistyksessä päivän luvut luetaan tiedostosta. SafeSearch-vastaukset ja rajan takia hylätyt kyselyt eivät ole mukana. Käyttäjä, jonka `stats=false` (`set-stats <tili> <käyttäjä> off`), lasketaan vain summaan `_all`. Tiedostoissa ei ole domaineja, kellonaikoja eikä IP-osoitteita. Threat-luokan estot kirjataan erikseen `/var/lib/nxd-threats/<päivä>.log`-tiedostoon (`HH:MM:SS tili/käyttäjä profiili nimi`) ja säilyvät 90 vrk. Kirjaus kytketään käyttäjäkohtaisesti komennolla `set-threats`: se on oletusarvoisesti pois uusilla profiileilla (päiväsummat ovat oletuksena päällä), ja `off` poistaa käyttäjän rivit aiempien päivien tiedostoista.
 
   Esimerkki tiedostosta `2026-11-05.stats`:
 
   ```
-  nxd_markus/default 4210 512
-  nxd_public/ads 380 41
+  nxd/markus/default 4210 512
+  nxd/public/ads 380 41
   _all 4590 553
   ```
 
@@ -221,16 +221,16 @@ Malli on kolmitasoinen: **account → käyttäjä → profiili**. Suodatus ja tu
 | Taso | Mikä | Tunniste | Säilytys |
 |---|---|---|---|
 | Account | asiakas, esim. perhe; yhteyssähköposti, enimmäismäärät (oletus 5 käyttäjää, 20 profiilia), yhteinen nopeusraja (oletus 150 qps) | lyhyt id, esim. `a3f9c1` | `accounts`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (yhteinen nopeusraja `limits`-taulussa) |
-| Käyttäjä | henkilö accountin alla; nopeusraja per profiili (oletus 50 qps) | `<account>_<nimi>`, esim. `a3f9c1_liisa` | `users`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (nopeusraja `limits`-taulussa) |
+| Käyttäjä | henkilö accountin alla; nopeusraja per profiili (oletus 50 qps) | account + nimi -pari, esim. `a3f9c1` `liisa`; tulosteissa ja avaimissa muodossa `<account>/<nimi>`, esim. `a3f9c1/liisa` | `users`-taulu tietokannassa `/var/lib/nxd/data.sqlite` (nopeusraja `limits`-taulussa) |
 | Profiili | yksi suodatusasetus: `default`, `ads`, `threat`, `kids` tai `none` (ei suodatusta) | käyttäjä + profiilin nimi | `profiles`-taulu tietokannassa `/var/lib/nxd/data.sqlite` |
 
-Tietokanta `/var/lib/nxd/data.sqlite` (vain root) on ainoa auktoriteetti. Jokainen muutos on yksi transaktio: se kirjaa rivin ylläpitolokiin `data.log` ja julkaisee `users.cdb`:n + `config.cdb`:n uudelleen — C2-2 poisti generoidut `.lua`-tiedostot (`users.lua`, `limits.lua`, `debug.lua`) ja `data-import`-komennon, joten tietokanta on ainoa datalähde (omat domainit `own_domains`-taulussa: dnsdist päättää niistä `users.cdb`-tietueen omista säännöistä). Estolistojen kirjaus (`lists`-taulu: url, kategoria, latausaika, nimimäärä, virhe) elää `lists`-taulussa, jonka `lists-update` synkronoi `LIST_SOURCES`-luetteloon joka ajalla ja ylläpitää sen lataustilaa; se ei generoi `.lua`-tiedostoja. Skannauksen määräaikaiset estot ovat omassa `scan_entries`-taulussaan (isäntänimi, brändiavain, tila, lähde ja vanhenemisaika; ks. komento `scan-entries`) ja päätyvät `blocklist.cdb`:hen threat-kategoriana. Vahva candidate-skannaustuomio luo rivin automaattisesti (lähde `scan`, 7 vrk). Samasta datasta rakennetaan CDB-tiedostot versioituun pakettiin `/var/lib/nxd/bundle/` (roadmap 2b A4 + C1): `blocklist.cdb` (nimi → luokkapeite) jokaisen `lists-update`-ajon jälkeen ja `users.cdb` + `config.cdb` samassa pakettiversiossa jokaisen tietokantakirjoituksen jälkeen — `users.cdb`:n avaimet ovat profiilin DoH/DoT-SNI (pienillä kirjaimilla; DoH-polku on poistunut — `profiles.path`-sarake poistettiin kokonaan) ja `u/<käyttäjä>/<profiili>`-tunniste (BINDS-lähdeosoitteet), ja `config.cdb` kantaa `ip`-, `safe/<kohde>`-, `dbg/<käyttäjä>`- ja `statkeys`-avaimet. dnsdist tekee päätöksensä suoraan paketista; `why` ja `inspect` lukevat samaa.
+Tietokanta `/var/lib/nxd/data.sqlite` (vain root) on ainoa auktoriteetti. Jokainen muutos on yksi transaktio: se kirjaa rivin ylläpitolokiin `data.log` ja julkaisee `users.cdb`:n + `config.cdb`:n uudelleen — C2-2 poisti generoidut `.lua`-tiedostot (`users.lua`, `limits.lua`, `debug.lua`) ja `data-import`-komennon, joten tietokanta on ainoa datalähde (omat domainit `own_domains`-taulussa: dnsdist päättää niistä `users.cdb`-tietueen omista säännöistä). Estolistojen kirjaus (`lists`-taulu: url, kategoria, latausaika, nimimäärä, virhe) elää `lists`-taulussa, jonka `lists-update` synkronoi `LIST_SOURCES`-luetteloon joka ajalla ja ylläpitää sen lataustilaa; se ei generoi `.lua`-tiedostoja. Skannauksen määräaikaiset estot ovat omassa `scan_entries`-taulussaan (isäntänimi, brändiavain, tila, lähde ja vanhenemisaika; ks. komento `scan-entries`) ja päätyvät `blocklist.cdb`:hen threat-kategoriana. Vahva candidate-skannaustuomio luo rivin automaattisesti (lähde `scan`, 7 vrk). Samasta datasta rakennetaan CDB-tiedostot versioituun pakettiin `/var/lib/nxd/bundle/` (roadmap 2b A4 + C1): `blocklist.cdb` (nimi → luokkapeite) jokaisen `lists-update`-ajon jälkeen ja `users.cdb` + `config.cdb` samassa pakettiversiossa jokaisen tietokantakirjoituksen jälkeen — `users.cdb`:n avaimet ovat profiilin DoH/DoT-SNI (pienillä kirjaimilla; DoH-polku on poistunut — `profiles.path`-sarake poistettiin kokonaan) ja `u/<tili>/<käyttäjä>/<profiili>`-tunniste (BINDS-lähdeosoitteet), ja `config.cdb` kantaa `ip`-, `safe/<kohde>`-, `dbg/<tili>/<käyttäjä>`- ja `statkeys`-avaimet. dnsdist tekee päätöksensä suoraan paketista; `why` ja `inspect` lukevat samaa.
 
-- Alaviiva on varattu erottimeksi, joten se ei ole sallittu account- eikä käyttäjänimissä. Komennot hyväksyvät pelkän nimen (`liisa`), jos se on yksikäsitteinen — myös `del-user`.
+- Account-id ja käyttäjänimi ovat erillisiä tunnisteita: account alkaa kirjaimella ja on 2–16 merkkiä pitkä, käyttäjänimi alkaa kirjaimella ja on enintään 16 merkkiä — molemmat vain kirjaimia `a–z` ja numeroita. Komennot ottavat ne aina kahtena erillisenä argumenttina (esim. `show-user a3f9c1 liisa`).
 
 - `add-user` luo automaattisesti profiilit `default` ja `none` (`none` ei suodata mitään). Muut lisätään komennolla `add-profile`. Määrärajan täytyttyä luonti kieltäytyy. Accountia ei voi poistaa ennen sen käyttäjiä.
 
-- Julkisen sivun profiilit kuuluvat käyttäjälle `nxd_public` (account `nxd`).
+- Julkisen sivun profiilit kuuluvat käyttäjälle `nxd/public` (account `nxd`, käyttäjä `public`).
 
 ### Mitä profiilille luodaan
 
@@ -239,7 +239,7 @@ Tietokanta `/var/lib/nxd/data.sqlite` (vain root) on ainoa auktoriteetti. Jokain
 | DoH-osoite | https://<16 hex>.dns.nxd.fi/dns-query | iPhone-profiili, selaimet (SNI on tunniste; portiton osoite → `:443`, Caddy välittää `/dns-query`:n dnsdistille) |
 | DoT-nimi | <16 hex>.dns.nxd.fi | Androidin Yksityinen DNS (sama SNI on DoH-tunniste) |
 | Latauspolku | /p-<16 hex>/nxd_doh.mobileconfig | iOS-profiilin asennus |
-| iOS-profiilin UUID | data/profiles/<käyttäjä>-<profiili>.uuid | sama tunniste uusissa versioissa |
+| iOS-profiilin UUID | data/profiles/<tili>-<käyttäjä>-<profiili>.uuid | sama tunniste uusissa versioissa |
 | PayloadScope | System | macOS 26+ vaatii tämän, jotta DoH-profiili asentuu; iOS ohittaa avaimen |
 | AllowFailover | kids: avain jätetty pois, muut: true | iOS/macOS 26+ ("Salli vaihto varajärjestelmään"): kun palvelin ei vastaa, laite saa käyttää verkon tavallista DNS:ää (ei suodatusta). Kids ei, jotta suodatus ei putoa pois huomaamatta (avain jätetään pois, koska iOS 26 näytti eksplisiittisen `false`-arvon kohdalla "Kyllä", puuttuvan avaimen kohdalla "Ei"). Vanhemmat versiot ohittavat avaimen. Muutos tulee laitteelle vasta, kun profiili asennetaan uudelleen |
 
@@ -257,7 +257,7 @@ Ennen C1:tä dnsdist lisäsi kyselyyn profiilin ECS-osoitteen (`10.X.Y.Z/32`), j
 
 ### Profiilin jakelu laitteille
 
-`show-profile <käyttäjä> <profiili>` tulostaa kolme asennustapaa: iPhonen latauslinkin, Androidin DoT-nimen ja selaimen DoH-osoitteen. iOS-profiili (`nxd_doh.mobileconfig`) sisältää DoH-osoitteen valmiina. Sen nimi iPhonessa on `nxd.fi – <Nimi> (<Profiili>)` (esimerkiksi nxd.fi – Liisa (Kids); nimet isolla alkukirjaimella, default näkyy nimellä Recommended, account-tunnus ei näy; muodostetaan update-profile.ts:ssa), ja tunniste `fi.nxd.dns.<account>.<käyttäjä>.<profiili>` pysyy samana, joten uuden version asennus päivittää vanhan eikä tee kaksoiskappaletta. `update-all-profiles` rakentaa kaikki profiilit uudelleen sunnuntaisin.
+`show-profile <tili> <käyttäjä> <profiili>` tulostaa kolme asennustapaa: iPhonen latauslinkin, Androidin DoT-nimen ja selaimen DoH-osoitteen. iOS-profiili (`nxd_doh.mobileconfig`) sisältää DoH-osoitteen valmiina. Sen nimi iPhonessa on `nxd.fi – <Nimi> (<Profiili>)` (esimerkiksi nxd.fi – Liisa (Kids); nimet isolla alkukirjaimella, default näkyy nimellä Recommended, account-tunnus ei näy; muodostetaan update-profile.ts:ssa), ja tunniste `fi.nxd.dns.<account>.<käyttäjä>.<profiili>` pysyy samana, joten uuden version asennus päivittää vanhan eikä tee kaksoiskappaletta. `update-all-profiles` rakentaa kaikki profiilit uudelleen sunnuntaisin.
 
 ## Suodatus
 
@@ -320,8 +320,8 @@ Mukana ovat vain profiilin luokkiin kuuluvat listat ja sen omat säännöt. Ensi
 
   | Kohde | Taso |
   |---|---|
-  | `<user> <profile>` | yksi profiili |
-  | `<user> all` | käyttäjän kaikki profiilit |
+  | `<account> <user> <profile>` | yksi profiili |
+  | `<account> <user> all` | käyttäjän kaikki profiilit |
   | `@<account>` | accountin kaikki käyttäjät |
 
   `example.com` tarkoittaa tarkkaa nimeä ja `*.example.com` nimeä ja kaikkia alinimiä (regex `(\.|^)example\.com$`). Kullakin kohteella voi olla enintään 200 sääntöä (käyttäjä- ja account-taso laskevat sallinnat ja estot erikseen, profiilitaso yhdessä). Kids- ja threat-profiilissa sallinta ohittaa suojan, joten käyttäjä- ja account-tason sallinnat koskevat vain default- ja ads-profiileita; laaja sallinta ei siis avaa nimeä vahingossa kaikille lapsille. Profiilitasolla kids- ja threat-profiilin sallinta onnistuu vahvistuksen jälkeen (`(y/n)`); se on tarkoitettu väärien estojen korjaamiseen. Komentoja ajaa vain ylläpitäjä; tulevassa paneelissa sallinnan saa tehdä accountin omistaja, ei lapsi. SafeSearchia (kids) sallinta ei ohita, koska dnsdist vastaa hakukoneiden nimiin ennen omien sääntöjen tarkistusta. Esto koskee kaikkia profiileja. Profiilin nimi `all` on varattu.
@@ -333,15 +333,15 @@ Mukana ovat vain profiilin luokkiin kuuluvat listat ja sen omat säännöt. Ensi
   Esimerkki: TV-boksin profiili on default, mutta yksi suoratoistopalvelun nimi on estolistalla.
 
   ```
-  allow-domain nxd_tv default '*.esimerkki-tv.fi'
-  why nxd_tv default api.esimerkki-tv.fi     → own allow · *.esimerkki-tv.fi
-  show-domains nxd_tv default
-  show-domains nxd_tv                       → käyttäjä-, profiili- ja account-tason säännöt kerralla
-  deny-domain nxd_markus all uhkapeli.fi    → estetty kaikissa profiileissa
-  deny-domain @nxd '*.huijaus.fi'           → estetty accountin kaikilla käyttäjillä
+  allow-domain nxd tv default '*.esimerkki-tv.fi'
+  why nxd tv default api.esimerkki-tv.fi     → own allow · *.esimerkki-tv.fi
+  show-domains nxd tv default
+  show-domains nxd tv                        → käyttäjä-, profiili- ja account-tason säännöt kerralla
+  deny-domain nxd markus all uhkapeli.fi     → estetty kaikissa profiileissa
+  deny-domain @nxd '*.huijaus.fi'            → estetty accountin kaikilla käyttäjillä
   ```
 
-- **Mistä esto tulee:** `why <käyttäjä> <profiili> <nimi>` näyttää päätöksen (own allow / own deny / <luokka> / allowed) samasta CDB-tietueesta, josta dnsdist päättää. Lisäksi `list urls`-rivi näyttää ne estolistojen lähdeosoitteet (URL), joiden ladattu tiedosto osuu nimeen: tarkka listarivi osuu vain itse nimeen, ja `||nimi^`-rivi osuu nimeen ja sen alidomaineihin. Rivillä on osumien määrä ja sen alla yksi sisennetty `<kategoria> · <URL>`-rivi kutakin osumaa kohden. Osoitteet luetaan parhaan ymmärryksen mukaan sillä hetkellä ladatuista listatiedostoista — kesken olevan tai epäonnistuneen listapäivityksen aikana ne voivat poiketa datasta, johon palvelimen estopäätös perustuu. Skannauksen määräaikaisella estolla (myös käsin lisätyllä) ei ole lähdelistaa, joten rivi on silloin `list urls · -`, ellei jokin varsinainen listakin täsmää.
+- **Mistä esto tulee:** `why <tili> <käyttäjä> <profiili> <nimi>` näyttää päätöksen (own allow / own deny / <luokka> / allowed) samasta CDB-tietueesta, josta dnsdist päättää. Lisäksi `list urls`-rivi näyttää ne estolistojen lähdeosoitteet (URL), joiden ladattu tiedosto osuu nimeen: tarkka listarivi osuu vain itse nimeen, ja `||nimi^`-rivi osuu nimeen ja sen alidomaineihin. Rivillä on osumien määrä ja sen alla yksi sisennetty `<kategoria> · <URL>`-rivi kutakin osumaa kohden. Osoitteet luetaan parhaan ymmärryksen mukaan sillä hetkellä ladatuista listatiedostoista — kesken olevan tai epäonnistuneen listapäivityksen aikana ne voivat poiketa datasta, johon palvelimen estopäätös perustuu. Skannauksen määräaikaisella estolla (myös käsin lisätyllä) ei ole lähdelistaa, joten rivi on silloin `list urls · -`, ellei jokin varsinainen listakin täsmää.
 
 ### SafeSearch (kids)
 
@@ -367,7 +367,7 @@ Kuormaa rajoitetaan kolmessa kerroksessa: palomuuri rajoittaa yhteyksiä, Caddy 
 | Taso | Mitä rajoittaa | Oletus | Asetus |
 |---|---|---|---|
 | IP | yhden IP-osoitteen kyselyt sekunnissa, DoH ja DoT yhteensä, kaikki profiilit | 50 qps, jos ei asetettu (nykyinen arvo: `rate-limit`) | `rate-limit ip <qps>` (käynnistää dnsdistin uudelleen) |
-| Käyttäjä | jokainen käyttäjän profiili erikseen; julkisilla profiileilla (`nxd_public`, kaikki käyttäjät yhdessä) korkeampi raja, joka erottaa julkisen kuorman omista profiileista | 50 qps (add-user) | `rate-limit <user> <qps>` |
+| Käyttäjä | jokainen käyttäjän profiili erikseen; julkisilla profiileilla (`nxd/public`, kaikki käyttäjät yhdessä) korkeampi raja, joka erottaa julkisen kuorman omista profiileista | 50 qps (add-user) | `rate-limit <account> <user> <qps>` |
 | Account | accountin kaikki profiilit yhteensä | 150 qps (add-account) | `rate-limit @<account> <qps>` |
 
 Rajat ovat *token bucket* -rajoja: kiintiö täyttyy qps-määrällä sekunnissa ja siihen mahtuu kaksinkertainen määrä, joten lyhyt ryöppä (2 × qps) pääsee läpi mutta jatkuva ylitys ei. Arvo `0` poistaa rajan. Rajat ovat tietokannassa `/var/lib/nxd/data.sqlite`: käyttäjä- ja account-rajat matkaavat `users.cdb`-tietueissa ja IP-raja `config.cdb`:n `ip`-avaimessa (`data/limits.lua` poistui C2-2:ssa). Käyttäjät ja profiilit ovat nekin tietokannassa, ja `users.cdb` kantaa ne.
@@ -460,7 +460,7 @@ Palvelu on rakennettu niin, ettei yksi pettävä kohta avaa kaikkea.
 
 ### Tiedostovalvonta ja ylläpitolokit
 
-`file-check` (tunneittain) vertaa valvottujen kansioiden tiedostojen tarkistussummia tallennettuun vertailukohtaan — generoituja data-tiedostoja ei enää ole valvotussa joukossa (C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n; `safesearch.lua` poistui 4d D2:ssa). Muutos kirjataan tiedostoon `files.log`, ja `check` näyttää `CHECK files`, kunnes muutos hyväksytään komennolla `file-check accept`. Samaan aikaan `rsyslog` kirjoittaa SSH-, sudo- ja kirjautumistapahtumat suoraan tiedostoon `auth.log`. Kolmas loki, `data.log`, kirjaa jokaisen SQLite-tietokantaan tehdyn data-muutoksen yhdeksi riviksi: aika, tekijä (sudo-käyttäjä) ja mitä tehtiin — esimerkiksi `rate-limit @a1x 200`, `add-account a1x` tai `own-domain allow profile a1x_liisa/default example.com`. Yhdessä ne kertovat, mikä muuttui (`files.log`, `data.log`) ja kuka sen teki (sudo-rivit `auth.log`issa, tekijä `data.log`issa).
+`file-check` (tunneittain) vertaa valvottujen kansioiden tiedostojen tarkistussummia tallennettuun vertailukohtaan — generoituja data-tiedostoja ei enää ole valvotussa joukossa (C2-2 poisti `users.lua`:n, `limits.lua`:n ja `debug.lua`:n; `safesearch.lua` poistui 4d D2:ssa). Muutos kirjataan tiedostoon `files.log`, ja `check` näyttää `CHECK files`, kunnes muutos hyväksytään komennolla `file-check accept`. Samaan aikaan `rsyslog` kirjoittaa SSH-, sudo- ja kirjautumistapahtumat suoraan tiedostoon `auth.log`. Kolmas loki, `data.log`, kirjaa jokaisen SQLite-tietokantaan tehdyn data-muutoksen yhdeksi riviksi: aika, tekijä (sudo-käyttäjä) ja mitä tehtiin — esimerkiksi `rate-limit @a1x 200`, `add-account a1x` tai `own-domain allow profile a1x liisa default example.com`. Yhdessä ne kertovat, mikä muuttui (`files.log`, `data.log`) ja kuka sen teki (sudo-rivit `auth.log`issa, tekijä `data.log`issa).
 
 Lokit ovat kansiossa `/var/lib/admin-audit/` (vain root), kiertyvät päivittäin ja säilyvät palvelimella 23 vrk ja varmuuskopioissa 7 vrk lisää (yhteensä noin 30 vrk). Koska ne kulkevat varmuuskopioiden mukana pois koneelta, murtautuja ei voi poistaa kaikkia jälkiä. Sudo kirjaa koko komentorivin, joten salasanoja tai tokeneita ei anneta komentojen argumentteina.
 
@@ -471,7 +471,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) s�
 | Data | Paikka | Säilyy | Miten |
 |---|---|---|---|
 | julkisen sivun tilastot (koko palvelu: tänään, 7 pv, 30 pv, kaikki) | `/run/nxd-public/stats.json` (muisti) | korvataan minuutin välein | `public-stats.ts` (cron) |
-| debug-tilan loki (vain pyydettäessä) | `/run/nxd-debug/` (muisti) | enintään 60 min | dnsdist poistaa ajan umpeuduttua; `debug-user <user> off` heti |
+| debug-tilan loki (vain pyydettäessä) | `/run/nxd-debug/` (muisti) | enintään 60 min | dnsdist poistaa ajan umpeuduttua; `debug-user <tili> <käyttäjä> off` heti |
 | Caddyn pääsyloki (IP, polku; vain web-pyynnöt — DoH:n `:443`-reitti menee lokittamattomalle wildcard-sivustolle) | `/var/log/caddy/` | noin 24 h (enintään 25 h) | Caddy kierrättää lokin tunnin välein (`roll_interval 1h`) ja poistaa yli 24 h vanhat kierretyt tiedostot itse (`roll_keep_for 24h`) |
 | järjestelmä- ja palomuuriloki | journald (muistissa) | nykyinen käynnistys, enintään 1 vrk | `journald.conf.d/size.conf` |
 | cron- ja deploy-lokit (`dnsdist-cert`, `update-profile`, `trim-stats`, `backup`, `nxd-deploy`) | `/var/log/` | 8 viikkoa | logrotate, weekly rotate 8 |
@@ -511,9 +511,9 @@ Omat cron-tehtävät ovat repon tiedostossa server/cron/nxd, joka asennetaan tie
 
 ## Julkinen sivu
 
-Julkinen sivu esittelee palvelun ja jakaa käyttäjän `nxd_public` profiilit (default suositeltuna, ads, threat ja kids) asennusohjeineen iPhonelle, Androidille ja selaimelle. Sivu on staattinen HTML-tiedosto, joka näkyy osoitteen `dns.nxd.fi` juuressa vain, kun se on julkaistu.
+Julkinen sivu esittelee palvelun ja jakaa käyttäjän `nxd/public` profiilit (default suositeltuna, ads, threat ja kids) asennusohjeineen iPhonelle, Androidille ja selaimelle. Sivu on staattinen HTML-tiedosto, joka näkyy osoitteen `dns.nxd.fi` juuressa vain, kun se on julkaistu.
 
-1. `build-public-page [käyttäjä]` lukee profiilit tietokannasta (`/var/lib/nxd/data.sqlite`), täyttää pohjan `/opt/nxd/dns/public/public-page.template.html` ja kirjoittaa tuloksen kansioon `/srv/public-built/` (fontit mukaan). Muu käyttäjä kuin `nxd_public` vaatii vahvistuksen `(y/n)` ennen rakennusta. Kortit ja tekstit ovat skriptissä, ulkoasu pohjassa. Ylätunnisteessa ovat nimi `nxd.fi` ja EN/FI-kielivalinta. Sivun alussa on suuri esittelyotsikko ja sen alla kolme lyhyttä ominaisuusmainintaa (Salattu DNS, Oma nimipalvelin, Lasten profiili). Sen alla on väliotsikko Profiilit (alaotsikko "Valitse profiili ja asenna se laitteellesi.") ja välilehdet (Suositeltu, Mainokset, Uhkien esto, Lapset), joista näkyy yksi kortti kerrallaan (kortin otsikossa profiilin koko nimi); valinta näkyy osoitteen lopussa (esimerkiksi `#kids`), joten suoran linkin voi jakaa. Ilman JavaScriptiä kaikki kortit näkyvät allekkain. Profiilikorttien alla on väliotsikon Tilastot alla koko palvelun luvut neljänä korttina rinnakkain (kapealla näytöllä 2×2): tänään, 7 päivää, 30 päivää ja kaikki, kussakin kyselyt, estoprosentti ja palkki; alarivillä ensimmäinen tilastopäivä ("4.11.2026 alkaen") ja päivitysaika. `public-stats.ts` kirjoittaa ne minuutin välein tiedostoon `/run/nxd-public/stats.json` (muistissa) dnsdistin `_all`-riveistä, vain kun sivu on päällä; Caddy tarjoaa sen polussa `/stats.json` (`Cache-Control: no-store`), ja sivu hakee sen minuutin välein (CSP `connect-src 'self'`). Luvut ovat koko palvelun summia, eivät käyttäjä- tai profiilikohtaisia. Ilman JavaScriptiä tai tiedostoa osio on piilossa. Väriteema seuraa laitteen tumma- tai vaaleatilaa (`prefers-color-scheme`); värit ovat CSS-muuttujina pohjan alussa. Jos sivu on päällä, myös julkinen kopio päivittyy.
+1. `build-public-page [tili käyttäjä]` lukee profiilit tietokannasta (`/var/lib/nxd/data.sqlite`), täyttää pohjan `/opt/nxd/dns/public/public-page.template.html` ja kirjoittaa tuloksen kansioon `/srv/public-built/` (fontit mukaan). Ilman argumentteja sivu rakennetaan käyttäjälle `nxd/public`; muu käyttäjä vaatii vahvistuksen `(y/n)` ennen rakennusta. Kortit ja tekstit ovat skriptissä, ulkoasu pohjassa. Ylätunnisteessa ovat nimi `nxd.fi` ja EN/FI-kielivalinta. Sivun alussa on suuri esittelyotsikko ja sen alla kolme lyhyttä ominaisuusmainintaa (Salattu DNS, Oma nimipalvelin, Lasten profiili). Sen alla on väliotsikko Profiilit (alaotsikko "Valitse profiili ja asenna se laitteellesi.") ja välilehdet (Suositeltu, Mainokset, Uhkien esto, Lapset), joista näkyy yksi kortti kerrallaan (kortin otsikossa profiilin koko nimi); valinta näkyy osoitteen lopussa (esimerkiksi `#kids`), joten suoran linkin voi jakaa. Ilman JavaScriptiä kaikki kortit näkyvät allekkain. Profiilikorttien alla on väliotsikon Tilastot alla koko palvelun luvut neljänä korttina rinnakkain (kapealla näytöllä 2×2): tänään, 7 päivää, 30 päivää ja kaikki, kussakin kyselyt, estoprosentti ja palkki; alarivillä ensimmäinen tilastopäivä ("4.11.2026 alkaen") ja päivitysaika. `public-stats.ts` kirjoittaa ne minuutin välein tiedostoon `/run/nxd-public/stats.json` (muistissa) dnsdistin `_all`-riveistä, vain kun sivu on päällä; Caddy tarjoaa sen polussa `/stats.json` (`Cache-Control: no-store`), ja sivu hakee sen minuutin välein (CSP `connect-src 'self'`). Luvut ovat koko palvelun summia, eivät käyttäjä- tai profiilikohtaisia. Ilman JavaScriptiä tai tiedostoa osio on piilossa. Väriteema seuraa laitteen tumma- tai vaaleatilaa (`prefers-color-scheme`); värit ovat CSS-muuttujina pohjan alussa. Jos sivu on päällä, myös julkinen kopio päivittyy.
 
 1. `public-page on` kopioi sivun kansioon `/srv/public-root/`; `public-page off` poistaa sen.
 
@@ -541,7 +541,7 @@ Fontit (Roboto Condensed otsikoissa, Inter leipätekstissä, osoitteet laitteen 
 
 **Miten se toimii** -osio on sivun alaosassa ennen tietosuojaa (`<details>`, suomeksi ja englanniksi): esto, salaus (DoH/DoT), oma nimipalvelin, lasten SafeSearch, käytetyt listat kiitoksineen, ohjelmat lisensseineen ja lähdekoodilinkkeineen (dnsdist GPL-2.0, Unbound BSD, Caddy Apache-2.0) sekä fonttien lisenssit (`/fonts/LICENSE-*.txt`), nimen alkuperä (NXDOMAIN; ylätunnisteessa `nxd.fi`), DNS-eston rajat ja ohje, jos sivu ei aukea (estosivua ei ole, koska HTTPS-varmenne ei kelpaisi estetylle nimelle), ja huijaussivujen ilmoitus sähköpostilla (tarkistetaan käsin ennen estoa). Ohjelmat nimetään vapaaehtoisesti läpinäkyvyyden vuoksi; versioita ei kerrota. Kun estolistoja lisätään tai poistetaan, listaus päivitetään samalla.
 
-**Tietosuojateksti** on sivun alaosassa (suomeksi ja englanniksi, `<details>`). Se lupaa: IP-osoite, aika ja profiili kirjataan väärinkäytön estämiseksi ja poistetaan 24 tunnissa; haettuja verkkotunnuksia ei tallenneta; profiileista säilytetään vain päiväkohtaiset kyselyjen ja estojen määrät 90 päivää, ja julkisia profiileja käyttävät kaikki yhdessä, joten luvut eivät liity yksittäiseen käyttäjään; nimet selvittää oma unbound suoraan nimipalvelimilta ilman ulkopuolista DNS-palvelua, eikä käyttäjän IP-osoitetta välitetä; ei evästeitä eikä analytiikkaa. Ylläpitäjäksi on kirjattu nimi (GDPR art. 13). Lupaus perustuu näihin asetuksiin: Caddyn lokisuodatin (`dns`-parametri pois), kyselylokkien puuttuminen kokonaan, dnsdistin päiväsummat, `debug-user`, joka ei salli käyttäjää `nxd_public`, ja unboundin asetukset (ei `forward-zone`a eikä ECS-moduulia, `qname-minimisation`). Jos jokin näistä muuttuu, teksti päivitetään samalla. Muutos tulee voimaan komennoilla `build-public-page` ja `public-page on`.
+**Tietosuojateksti** on sivun alaosassa (suomeksi ja englanniksi, `<details>`). Se lupaa: IP-osoite, aika ja profiili kirjataan väärinkäytön estämiseksi ja poistetaan 24 tunnissa; haettuja verkkotunnuksia ei tallenneta; profiileista säilytetään vain päiväkohtaiset kyselyjen ja estojen määrät 90 päivää, ja julkisia profiileja käyttävät kaikki yhdessä, joten luvut eivät liity yksittäiseen käyttäjään; nimet selvittää oma unbound suoraan nimipalvelimilta ilman ulkopuolista DNS-palvelua, eikä käyttäjän IP-osoitetta välitetä; ei evästeitä eikä analytiikkaa. Ylläpitäjäksi on kirjattu nimi (GDPR art. 13). Lupaus perustuu näihin asetuksiin: Caddyn lokisuodatin (`dns`-parametri pois), kyselylokkien puuttuminen kokonaan, dnsdistin päiväsummat, `debug-user`, joka ei salli käyttäjää `nxd/public`, ja unboundin asetukset (ei `forward-zone`a eikä ECS-moduulia, `qname-minimisation`). Jos jokin näistä muuttuu, teksti päivitetään samalla. Muutos tulee voimaan komennoilla `build-public-page` ja `public-page on`.
 
 ## Repo ja deploy
 
@@ -619,26 +619,26 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `add-account <email> [id]` | uusi account (id luodaan, jos ei annettu) |
 | `show-accounts`, `show-account <account>` | accountit: käyttö, rajat, käyttäjät |
 | `set-quota <account> <users> <profiles>` | enimmäismäärät (ei alle nykyisen käytön) |
-| `set-stats <user> on\|off` | käyttäjän päiväsummat päälle tai pois; `off` poistaa myös tallennetut summat |
-| `set-threats <user> on\|off` | käyttäjän uhkaestojen kirjaus päälle tai pois; `off` poistaa myös aiempien päivien rivit |
+| `set-stats <account> <user> on\|off` | käyttäjän päiväsummat päälle tai pois; `off` poistaa myös tallennetut summat |
+| `set-threats <account> <user> on\|off` | käyttäjän uhkaestojen kirjaus päälle tai pois; `off` poistaa myös aiempien päivien rivit |
 | `del-account <account>` | poisto, kun käyttäjät on poistettu |
-| `add-user <account> <nimi> [qps]` tai `add-user <id> [qps]` | uusi käyttäjä + profiilit default ja none (muut profiilit `add-profile`-komennolla) |
-| `show-users`, `show-user <user>` | käyttäjät, rajat ja profiilit |
-| `del-user <id>` | poistaa käyttäjän, profiilit ja rajan; profiilien aiempien päivien uhkaestorivit poistuvat samalla; kieltäytyy, jos profiili on sidottu `dnsdist.conf`:n `BINDS`-tauluun |
-| `add-profile <user> [profiili] [account]` | uusi profiili (oletus default; `account` vain jos käyttäjällä ei ole vielä profiilia) |
-| `del-profile <user> <profiili>` | poistaa profiilin (myös viimeisen); profiilin aiempien päivien uhkaestorivit poistuvat samalla; kieltäytyy, jos profiilin `u/<user>/<profiili>`-tunniste on sidottu `dnsdist.conf`:n `BINDS`-tauluun (esim. tv-boksi) — poista sidos ensin asetuksesta |
-| `allow-domain <kohde> <domain>` | oma sallinta (`*.nimi` = alinimineen); kohde `<user> <profiili>`, `<user> all` tai `@<account>`; käyttäjä- ja account-tasolla vain default- ja ads-profiilit, kids- ja threat-profiili kysyy vahvistuksen |
+| `add-user <account> <nimi> [qps]` | uusi käyttäjä + profiilit default ja none (muut profiilit `add-profile`-komennolla) |
+| `show-users`, `show-user <account> <user>` | käyttäjät, rajat ja profiilit |
+| `del-user <account> <user>` | poistaa käyttäjän, profiilit ja rajan; profiilien aiempien päivien uhkaestorivit poistuvat samalla; kieltäytyy, jos profiili on sidottu `dnsdist.conf`:n `BINDS`-tauluun |
+| `add-profile <account> <user> [profiili]` | uusi profiili (oletus default) |
+| `del-profile <account> <user> <profiili>` | poistaa profiilin (myös viimeisen); profiilin aiempien päivien uhkaestorivit poistuvat samalla; kieltäytyy, jos profiilin `u/<account>/<user>/<profiili>`-tunniste on sidottu `dnsdist.conf`:n `BINDS`-tauluun (esim. tv-boksi) — poista sidos ensin asetuksesta |
+| `allow-domain <kohde> <domain>` | oma sallinta (`*.nimi` = alinimineen); kohde `<account> <user> <profiili>`, `<account> <user> all` tai `@<account>`; käyttäjä- ja account-tasolla vain default- ja ads-profiilit, kids- ja threat-profiili kysyy vahvistuksen |
 | `deny-domain <kohde> <domain>` | oma esto (kaikki profiilit) |
 | `del-domain <kohde> <domain>` | poistaa tason oman sallinnan ja eston |
-| `show-domains <kohde>` | tason omat säännöt; pelkkä `<user>` näyttää kaikki käyttäjään vaikuttavat tasot (käyttäjä, jokainen profiili, account) |
-| `show-profile <user> <profiili>` | asennuslinkit (salaisia) |
-| `rotate-sni`, `rotate-download-path <user> <profiili>` | uusi salainen arvo; `rotate-sni` renderöi iOS-profiilin uudelleen, koska SNI on DoH-osoitteessa — asenna se laitteelle uudelleen |
-| `update-profile <user> <profiili>`, `update-all-profiles` | iOS-profiilien uudelleenrakennus |
-| `rate-limit` | näyttää rajat (`rate-limit <kohde>` yhden); `rate-limit <user>\|@<account>\|ip <qps>` asettaa; `0` poistaa käyttäjä- ja account-rajan, `ip 0` tallentuu 1 000 000 qps:n rajana (käytännössä ei rajaa) |
+| `show-domains <kohde>` | tason omat säännöt; pelkkä `<account> <user>` näyttää kaikki käyttäjään vaikuttavat tasot (käyttäjä, jokainen profiili, account) |
+| `show-profile <account> <user> <profiili>` | asennuslinkit (salaisia) |
+| `rotate-sni`, `rotate-download-path <account> <user> <profiili>` | uusi salainen arvo; `rotate-sni` renderöi iOS-profiilin uudelleen, koska SNI on DoH-osoitteessa — asenna se laitteelle uudelleen |
+| `update-profile <account> <user> <profiili>`, `update-all-profiles` | iOS-profiilien uudelleenrakennus |
+| `rate-limit` | näyttää rajat (`rate-limit <kohde>` yhden); `rate-limit <account> <user>\|@<account>\|ip <qps>` asettaa; `0` poistaa käyttäjä- ja account-rajan, `ip 0` tallentuu 1 000 000 qps:n rajana (käytännössä ei rajaa) |
 | `check`, `details`, `usage [päiviä]`, `live [sekuntia]` | valvonta (`live`: oletus 30 s, vähintään 5 s) |
-| `why <user> <profile> <domain>` | miksi nimi estetään tai sallitaan profiililla (päätös CDB-bundleista, vastaus live-kyselystä, lähdelistojen URL-osoitteet ladatuista listatiedostoista) |
-| `inspect <user> [profiili]` | käyttäjän `users.cdb`-tietueet: kategoriat, omat säännöt, tili, qps-rajat, debug-aika ja tilastolippu — kaikki profiilit tai vain annettu; lopussa `whitelist · N` -lohko, jossa `nxd-whitelist`-sallitut nimet |
-| `debug-user <user> [min\|off]`, `debug-log <user>` | käyttäjän kyselyt muistiin rajatuksi ajaksi (oletus 15, enintään 60 min); näkymä reaaliajassa |
+| `why <account> <user> <profile> <domain>` | miksi nimi estetään tai sallitaan profiililla (päätös CDB-bundleista, vastaus live-kyselystä, lähdelistojen URL-osoitteet ladatuista listatiedostoista) |
+| `inspect <account> <user> [profiili]` | käyttäjän `users.cdb`-tietueet: kategoriat, omat säännöt, tili, qps-rajat, debug-aika ja tilastolippu — kaikki profiilit tai vain annettu; lopussa `whitelist · N` -lohko, jossa `nxd-whitelist`-sallitut nimet |
+| `debug-user <account> <user> [min\|off]`, `debug-log <account> <user>` | käyttäjän kyselyt muistiin rajatuksi ajaksi (oletus 15, enintään 60 min); näkymä reaaliajassa |
 | `check-ports`, `reset-logs` | palomuurin pudottamat yhteydet ikkunassa; laskurien nollaus |
 | `scan-domain <domain-or-url>` | yksityinen ja vain rootin käytössä oleva huijausskannaus: hyväksyy pelkän isäntänimen tai koko URL:n, mutta tallentaa ja skannaa vain kanonisen isäntänimen pienillä kirjaimilla (URL:n käyttäjätieto eli `userinfo`, polku, kyselymerkkijono ja fragmentti jätetään pois). Maksullinen Devin-pilviselain käynnistyy vain, jos ilmainen esitarkistus ei ratkaise nimeä; rajana on enintään 3 ACU:ta skannausta kohden. Todisteet ja kustannustiedot tallennetaan `/var/lib/nxd-scan/`-kansioon, myös keskeytyneestä skannauksesta. Ehdotusrivi syntyy vain vahvasta kopiotodisteesta. Vahva candidate-arvio julkaisee automaattisesti 7 päivän pituisen `scan_entries`-eston (lähde `scan`); heikompi review-arvio päätyy vain `scan-queue`-komennon tarkistuslistalle eikä estä mitään. Määräaikaista estoa voit pidentää tai poistaa komennolla `scan-entries`; pysyvän eston saat `||nimi^`-rivillä tiedostossa `core/lists/custom/nxd-threat.txt` ja deployaamalla |
 | `scan-entries [add <domain> [brand-key] [päivää] \| remove <domain>]` | hallitsee tietokannan `scan_entries`-taulun määräaikaisia estoja: ilman argumentteja komento listaa merkinnät muodossa `<isäntänimi> · <brand-key tai -> · <tila> · expires YYYY-MM-DD · <lähde>`; `add` lisää uuden eston tai pidentää olemassa olevaa (oletus 7 vrk, sallittu kokonaisluku 1–365; `brand-key` on valinnainen, ja sen on oltava tunnettu brändiavain tai se jätetään pois) ja tulostaa `added` tai `updated`; `remove` poistaa eston. Tunnetun brändin virallisen domainin tai whitelist-sallitun nimen lisäys kielletään. Jokainen lisäys ja poisto rakentaa estolistan (`blocklist.cdb`) heti uudelleen. `scan`-lähteiset rivit (putken automaattisesti julkaisemät) skannataan uudelleen ennen vanhenemista; käsin lisätyt `manual`-rivien esteet päättyvät ajallaan ilman uusintaa. Vain rootin käytössä |
@@ -650,7 +650,7 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `sudo backup` | varmuuskopio USB-levylle; salattu age-avaimella, yöajastettu |
 | `sync-dnsdist-cert` | tarkistaa varmenneparin (jäsentyy + avaimet täsmäävät), kopio dnsdistille + uudelleenkäynnistys |
 | `update-caddy [--build-only]` | Caddyn rakennus ja vaihto |
-| `build-public-page [user]` (muu kuin `nxd_public` vaatii vahvistuksen `(y/n)`), `public-page on\|off` | julkinen sivu |
+| `build-public-page [account user]` (ilman argumentteja `nxd public`, muu kohde vaatii vahvistuksen `(y/n)`), `public-page on\|off` | julkinen sivu |
 | `commands` | komentolista |
 | `api-ctl check` | API:n käyttämä JSON-toiminto; muut toiminnot kielletty |
 | `lists-update` | synkronoi `lists`-taulun `LIST_SOURCES`-luetteloon ja lataa estolistat kansioon `/var/lib/nxd/lists/` (`<urlin tiiviste>.txt`); virhe, yli 128 Mt:n lataus (`list too large`), ei-https-uudelleenohjaus (`insecure redirect`), verkosta tyhjänä tullut tai edelliseen nimimäärään verrattuna alle kolmasosan kutistunut lista säilyttää edellisen toimivan tiedoston (omilla `file://`-listoilla ei ole kutistumisrajaa); ei-tyhjän ajon lopuksi listat käännetään `blocklist.cdb`:ksi ja julkaistaan uusi pakettiversio |

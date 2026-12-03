@@ -61,10 +61,10 @@ const sampled = (
 // `ip` = the `_ip` rate limit exactly as written (dnsdist reads it
 // once at config load, so rate-limit's restart semantics keep working);
 // `safe/<target>` = the safesearch table's comma-joined addresses;
-// `dbg/<user>` = the debug expiry the maintenance sweep watches
+// `dbg/<acct>/<user>` = the debug expiry the maintenance sweep watches
 // (last-in-seq-wins like usersCdbEntries); `statkeys` = the
 // comma-separated set of stats keys the sweep keeps (`_all` plus every
-// stats-on profile key).
+// stats-on profile key, each in `acct/user/profile` form).
 export const configCdbEntries = (
   db: DatabaseSync,
 ): { entries: CdbEntry[]; keys: number } => {
@@ -76,10 +76,10 @@ export const configCdbEntries = (
     });
   };
 
-  const limits = new Map(listLimitRows(db).map((r) => [r.key, r.value]));
-  const ip = limits.get('_ip');
-  if (ip !== undefined) {
-    push('ip', ip);
+  for (const r of listLimitRows(db)) {
+    if (r.scope === 'ip') {
+      push('ip', r.value);
+    }
   }
 
   for (const r of listSafesearchRows(db)) {
@@ -88,7 +88,7 @@ export const configCdbEntries = (
 
   const debug = new Map<string, string>();
   for (const r of listDebugRows(db)) {
-    debug.set(r.user, r.epoch);
+    debug.set(`${r.acct}/${r.user}`, r.epoch);
   }
   for (const [user, epoch] of debug) {
     push(`dbg/${user}`, epoch);
@@ -98,7 +98,7 @@ export const configCdbEntries = (
     '_all',
     ...listProfileRows(db)
       .filter((p) => !p.statsOff)
-      .map((p) => `${p.user}/${p.profile}`),
+      .map((p) => `${p.acct}/${p.user}/${p.profile}`),
   ];
   push('statkeys', statKeys.join(','));
 

@@ -14,8 +14,6 @@ import {
   validName,
   validProfileSni,
   validQps,
-  validRateLimitTarget,
-  validUserId,
   validUserName,
 } from '../../../core/pure/validate.ts';
 
@@ -27,26 +25,6 @@ void test('validName', () => {
   assert.equal(validName('Liisa'), false);
   assert.equal(validName('liisa_matti'), false); // underscore not allowed here
   assert.equal(validName('a-b'), false);
-});
-
-// full user id allows underscores.
-void test('validUserId', () => {
-  assert.equal(validUserId('a3f9c1_liisa'), true);
-  assert.equal(validUserId('liisa'), true);
-  assert.equal(validUserId('_x'), true); // the bash regex has no letter-start rule
-  assert.equal(validUserId('A3f9c1_liisa'), false);
-  assert.equal(validUserId('a3f9c1-liisa'), false);
-  assert.equal(validUserId(''), false);
-});
-
-// optional @ prefix, then the user-id charset.
-void test('validRateLimitTarget', () => {
-  assert.equal(validRateLimitTarget('a3f9c1_liisa'), true);
-  assert.equal(validRateLimitTarget('@a3f9c1'), true);
-  assert.equal(validRateLimitTarget('ip'), true);
-  assert.equal(validRateLimitTarget('@'), false);
-  assert.equal(validRateLimitTarget('@@a'), false);
-  assert.equal(validRateLimitTarget('A_b'), false);
 });
 
 // ^[a-z][a-z0-9]{1,15}$: letter start, 2–16 chars.

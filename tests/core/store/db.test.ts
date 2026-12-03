@@ -48,6 +48,8 @@ import {
   insertProfileRow,
   insertUserRow,
   listAccountRows,
+  listDebugRows,
+  listLimitRows,
   listOwnDomainRows,
   listProfileRows,
   listUserRows,
@@ -64,6 +66,152 @@ const ROWS: StoreRows = fixtureRows();
 
 const tmpDb = (): string => {
   return join(mkdtempSync(join(tmpdir(), 'nxd-db-')), 'data.sqlite');
+};
+
+// The pre-split store shape: composite user ids, limits.key,
+// own_domains.target. seedLegacy fills the five tables the migration
+// rewrites plus the accounts/catalog tables it leaves alone; every
+// row set defaults to empty.
+interface LegacySeed {
+  accounts?: {
+    contact: string;
+    id: string;
+    maxProfiles: string;
+    maxUsers: string;
+  }[];
+  debug?: { epoch: string; user: string }[];
+  limits?: { key: string; value: string }[];
+  own?: {
+    action: string;
+    comment: string;
+    kind: string;
+    level: string;
+    name: string;
+    target: string;
+  }[];
+  profiles?: {
+    acct: string;
+    dl: string;
+    profile: string;
+    sni: string;
+    statsOff: number;
+    threatlogOff?: number;
+    user: string;
+  }[];
+}
+
+const LEGACY_SCHEMA = `
+CREATE TABLE users (user TEXT PRIMARY KEY, acct TEXT NOT NULL);
+CREATE TABLE profiles (
+  seq INTEGER PRIMARY KEY,
+  user TEXT NOT NULL REFERENCES users (user),
+  profile TEXT NOT NULL,
+  dl TEXT NOT NULL,
+  sni TEXT NOT NULL,
+  acct TEXT NOT NULL,
+  stats_off INTEGER NOT NULL,
+  threatlog_off INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX profiles_user_profile ON profiles (user, profile);
+CREATE TABLE limits (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE debug_expiries (
+  seq INTEGER PRIMARY KEY,
+  user TEXT NOT NULL,
+  epoch TEXT NOT NULL
+);
+CREATE TABLE own_domains (
+  level TEXT NOT NULL,
+  target TEXT NOT NULL,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  action TEXT NOT NULL,
+  comment TEXT NOT NULL
+);
+CREATE UNIQUE INDEX own_domains_key ON own_domains (level, target, name, kind, action);
+CREATE TABLE accounts (
+  seq INTEGER PRIMARY KEY,
+  id TEXT NOT NULL,
+  contact TEXT NOT NULL,
+  max_users TEXT NOT NULL,
+  max_profiles TEXT NOT NULL
+);
+CREATE UNIQUE INDEX accounts_id ON accounts (id);
+CREATE TABLE lists (
+  url TEXT PRIMARY KEY,
+  category TEXT NOT NULL,
+  last_ok TEXT NOT NULL,
+  name_count INTEGER NOT NULL,
+  last_error TEXT NOT NULL
+);
+CREATE TABLE safesearch (
+  target TEXT PRIMARY KEY,
+  ips TEXT NOT NULL
+);
+CREATE TABLE scan_entries (
+  host TEXT PRIMARY KEY,
+  brand_key TEXT NOT NULL,
+  state TEXT NOT NULL,
+  source TEXT NOT NULL,
+  first_seen_ms INTEGER NOT NULL,
+  validated_ms INTEGER NOT NULL,
+  expires_ms INTEGER NOT NULL,
+  session_id TEXT NOT NULL
+);
+`;
+
+const seedLegacy = (path: string, seed: LegacySeed): void => {
+  const db = new DatabaseSync(path);
+  try {
+    db.exec(LEGACY_SCHEMA);
+    const insUser = db.prepare('INSERT INTO users (user, acct) VALUES (?, ?)');
+    const seen = new Set<string>();
+    for (const p of seed.profiles ?? []) {
+      if (!seen.has(p.user)) {
+        seen.add(p.user);
+        insUser.run(p.user, p.acct);
+      }
+    }
+    const insProf = db.prepare(
+      'INSERT INTO profiles (user, profile, dl, sni, acct, stats_off, threatlog_off) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?)',
+    );
+    for (const p of seed.profiles ?? []) {
+      insProf.run(
+        p.user,
+        p.profile,
+        p.dl,
+        p.sni,
+        p.acct,
+        p.statsOff,
+        p.threatlogOff ?? 0,
+      );
+    }
+    const insAcct = db.prepare(
+      'INSERT INTO accounts (id, contact, max_users, max_profiles) VALUES (?, ?, ?, ?)',
+    );
+    for (const a of seed.accounts ?? []) {
+      insAcct.run(a.id, a.contact, a.maxUsers, a.maxProfiles);
+    }
+    const insLim = db.prepare('INSERT INTO limits (key, value) VALUES (?, ?)');
+    for (const l of seed.limits ?? []) {
+      insLim.run(l.key, l.value);
+    }
+    const insDbg = db.prepare(
+      'INSERT INTO debug_expiries (user, epoch) VALUES (?, ?)',
+    );
+    for (const d of seed.debug ?? []) {
+      insDbg.run(d.user, d.epoch);
+    }
+    const insOwn = db.prepare(
+      'INSERT INTO own_domains (level, target, name, kind, action, comment) ' +
+        'VALUES (?, ?, ?, ?, ?, ?)',
+    );
+    for (const o of seed.own ?? []) {
+      insOwn.run(o.level, o.target, o.name, o.kind, o.action, o.comment);
+    }
+  } finally {
+    db.close();
+  }
 };
 
 void test('openStore creates schema, WAL and 600 files under a traverse-only dir', () => {
@@ -133,7 +281,7 @@ void test('withStore commits on success and rolls back on throw', async () => {
         replaceStoreRows(d, {
           accounts: [],
           debug: [],
-          limits: [{ key: 'x', value: '1' }],
+          limits: [{ acct: '', scope: 'ip', user: '', value: '1' }],
           profiles: [],
         });
         throw new Error('boom');
@@ -169,65 +317,69 @@ void test('withStore maps SQLITE_BUSY to a clean NxdError', async () => {
   }
 });
 
-void test('replaceStoreRows derives users and rejects inconsistent acct', () => {
+void test('replaceStoreRows derives users from the profile pairs', () => {
   const db = openStore(':memory:');
   try {
-    assert.throws(() => {
-      replaceStoreRows(db, {
-        accounts: [],
-        debug: [],
-        limits: [],
-        profiles: [
-          {
-            acct: 'a1',
-            dl: 'd',
-            profile: 'p1',
-            sni: 's',
-            statsOff: false,
-            threatlogOff: false,
-            user: 'u1',
-          },
-          {
-            acct: 'a2',
-            dl: 'd',
-            profile: 'p2',
-            sni: 's',
-            statsOff: false,
-            threatlogOff: false,
-            user: 'u1',
-          },
-        ],
-      });
-    }, /inconsistent acct/);
-    // consistent rows derive one users row per user
+    // the same bare user name under two accounts derives two pairs —
+    // (acct, user) is the identity since the split
+    replaceStoreRows(db, {
+      accounts: [],
+      debug: [],
+      limits: [],
+      profiles: [
+        {
+          acct: 'a1',
+          dl: 'd',
+          profile: 'p1',
+          sni: 's',
+          statsOff: false,
+          threatlogOff: false,
+          user: 'shared',
+        },
+        {
+          acct: 'a2',
+          dl: 'd',
+          profile: 'p2',
+          sni: 's',
+          statsOff: false,
+          threatlogOff: false,
+          user: 'shared',
+        },
+      ],
+    });
+    assert.deepEqual(listUserRows(db), [
+      { acct: 'a1', user: 'shared' },
+      { acct: 'a2', user: 'shared' },
+    ]);
+    // consistent rows derive one users row per pair
     replaceStoreRows(db, ROWS);
     const users = db
-      .prepare('SELECT user, acct FROM users ORDER BY user')
+      .prepare('SELECT acct, user FROM users ORDER BY acct, user')
       .all()
       .map((r) => ({ acct: String(r.acct), user: String(r.user) }));
     assert.deepEqual(users, [
-      { acct: 'a1x', user: 'a1x_liisa' },
-      { acct: 'a1x', user: 'a1x_matti' },
-      { acct: 'b2y', user: 'b2y_anna' },
+      { acct: 'a1x', user: 'liisa' },
+      { acct: 'a1x', user: 'matti' },
+      { acct: 'b2y', user: 'anna' },
     ]);
     // stats_off round-trips as a boolean
     const stats = db
-      .prepare('SELECT stats_off FROM profiles WHERE user = ?')
-      .all('a1x_matti')
+      .prepare('SELECT stats_off FROM profiles WHERE acct = ? AND user = ?')
+      .all('a1x', 'matti')
       .map((r) => ({ stats_off: Number(r.stats_off) }));
     assert.deepEqual(stats, [{ stats_off: 1 }]);
     const threatlog = db
-      .prepare('SELECT threatlog_off FROM profiles WHERE user = ?')
-      .all('a1x_matti')
+      .prepare('SELECT threatlog_off FROM profiles WHERE acct = ? AND user = ?')
+      .all('a1x', 'matti')
       .map((r) => ({ threatlog_off: Number(r.threatlog_off) }));
     assert.deepEqual(threatlog, [{ threatlog_off: 1 }]);
-    // foreign keys are enforced
+    // foreign keys are enforced: a profile needs its (acct, user) pair
     assert.throws(() =>
       db
         .prepare(
-          'INSERT INTO profiles (user, profile, dl, sni, acct, stats_off, threatlog_off) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO profiles (acct, user, profile, dl, sni, stats_off, threatlog_off) VALUES (?, ?, ?, ?, ?, ?, ?)',
         )
-        .run('ghost', 'p', 'd', 's', 'a', 0, 0),
+        .run('a1x', 'ghost', 'p', 'd', 's', 0, 0),
     );
   } finally {
     db.close();
@@ -298,13 +450,14 @@ void test('loadStoreRows preserves file order and debug duplicates', () => {
     replaceStoreRows(db, {
       accounts: [],
       debug: [
-        { epoch: '100', user: 'u_b' },
-        { epoch: '200', user: 'u_a' },
-        { epoch: '100', user: 'u_b' }, // duplicate kept
+        { acct: 'b', epoch: '100', user: 'u_b' },
+        { acct: 'a', epoch: '200', user: 'u_a' },
+        { acct: 'b', epoch: '100', user: 'u_b' }, // duplicate kept
       ],
       limits: [
-        { key: 'z_user', value: '1' },
-        { key: '@acct', value: '007' }, // leading zeros survive
+        { acct: 'z', scope: 'user', user: 'u', value: '1' },
+        { acct: 'a', scope: 'account', user: '', value: '007' }, // leading zeros survive
+        { acct: '', scope: 'ip', user: '', value: '50' },
       ],
       profiles: [
         {
@@ -329,13 +482,15 @@ void test('loadStoreRows preserves file order and debug duplicates', () => {
     });
     const rows = loadStoreRows(db);
     assert.deepEqual(rows.debug, [
-      { epoch: '100', user: 'u_b' },
-      { epoch: '200', user: 'u_a' },
-      { epoch: '100', user: 'u_b' },
+      { acct: 'b', epoch: '100', user: 'u_b' },
+      { acct: 'a', epoch: '200', user: 'u_a' },
+      { acct: 'b', epoch: '100', user: 'u_b' },
     ]);
+    // limits come back in scope/acct/user key order
     assert.deepEqual(rows.limits, [
-      { key: '@acct', value: '007' },
-      { key: 'z_user', value: '1' },
+      { acct: 'a', scope: 'account', user: '', value: '007' },
+      { acct: '', scope: 'ip', user: '', value: '50' },
+      { acct: 'z', scope: 'user', user: 'u', value: '1' },
     ]);
     assert.deepEqual(
       rows.profiles.map((p) => p.profile),
@@ -413,29 +568,34 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
   const db = openStore(':memory:');
   try {
     replaceStoreRows(db, ROWS);
-    // users derived by replaceStoreRows: seq order is user order
+    // users derived by replaceStoreRows: seq order is pair order
     assert.deepEqual(listUserRows(db), [
-      { acct: 'a1x', user: 'a1x_liisa' },
-      { acct: 'a1x', user: 'a1x_matti' },
-      { acct: 'b2y', user: 'b2y_anna' },
+      { acct: 'a1x', user: 'liisa' },
+      { acct: 'a1x', user: 'matti' },
+      { acct: 'b2y', user: 'anna' },
     ]);
-    assert.deepEqual(getUserRow(db, 'b2y_anna'), {
+    assert.deepEqual(getUserRow(db, 'b2y', 'anna'), {
       acct: 'b2y',
-      user: 'b2y_anna',
+      user: 'anna',
     });
-    assert.equal(getUserRow(db, 'ghost'), null);
-    // profiles: all rows in seq order, one user's in seq order
+    // the bare name exists under a1x only — the pair lookup misses
+    assert.equal(getUserRow(db, 'b2y', 'liisa'), null);
+    assert.equal(getUserRow(db, 'a1x', 'ghost'), null);
+    // profiles: all rows in seq order, one pair's in seq order
     assert.equal(listProfileRows(db).length, ROWS.profiles.length);
     assert.deepEqual(
-      listProfileRows(db, 'a1x_liisa').map((p) => p.profile),
+      listProfileRows(db, 'a1x', 'liisa').map((p) => p.profile),
       ['default', 'kids'],
     );
-    const kids = getProfileRow(db, 'a1x_liisa', 'kids');
+    const kids = getProfileRow(db, 'a1x', 'liisa', 'kids');
     assert.ok(kids !== null);
     assert.equal(kids.statsOff, false);
-    assert.equal(getProfileRow(db, 'a1x_liisa', 'nope'), null);
-    // insert: the FK requires the users row first
-    insertUserRow(db, { acct: 'a1x', user: 'a1x_new' });
+    // the same bare names under another account are different rows
+    assert.notEqual(getProfileRow(db, 'b2y', 'anna', 'default'), null);
+    assert.equal(getProfileRow(db, 'b2y', 'liisa', 'kids'), null);
+    assert.equal(getProfileRow(db, 'a1x', 'liisa', 'nope'), null);
+    // insert: the FK requires the users pair first
+    insertUserRow(db, { acct: 'a1x', user: 'newguy' });
     insertProfileRow(db, {
       acct: 'a1x',
       dl: 'p-new',
@@ -443,11 +603,11 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
       sni: 'new.example.com',
       statsOff: true,
       threatlogOff: true,
-      user: 'a1x_new',
+      user: 'newguy',
     });
-    assert.equal(getProfileRow(db, 'a1x_new', 'vpn')?.statsOff, true);
-    assert.equal(getProfileRow(db, 'a1x_new', 'vpn')?.threatlogOff, true);
-    // the (user, profile) UNIQUE index rejects a duplicate
+    assert.equal(getProfileRow(db, 'a1x', 'newguy', 'vpn')?.statsOff, true);
+    assert.equal(getProfileRow(db, 'a1x', 'newguy', 'vpn')?.threatlogOff, true);
+    // the (acct, user, profile) UNIQUE index rejects a duplicate
     assert.throws(() => {
       insertProfileRow(db, {
         acct: 'a1x',
@@ -456,7 +616,7 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
         sni: 'x',
         statsOff: false,
         threatlogOff: false,
-        user: 'a1x_new',
+        user: 'newguy',
       });
     });
     // setProfileField lands only while the stored secret still matches —
@@ -464,7 +624,8 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
     assert.equal(
       setProfileField(
         db,
-        'a1x_new',
+        'a1x',
+        'newguy',
         'vpn',
         'sni',
         'new.example.com',
@@ -472,35 +633,54 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
       ),
       1,
     );
-    assert.equal(getProfileRow(db, 'a1x_new', 'vpn')?.sni, 'rot.example.com');
     assert.equal(
-      setProfileField(db, 'a1x_new', 'vpn', 'sni', 'new.example.com', 'x'),
+      getProfileRow(db, 'a1x', 'newguy', 'vpn')?.sni,
+      'rot.example.com',
+    );
+    assert.equal(
+      setProfileField(
+        db,
+        'a1x',
+        'newguy',
+        'vpn',
+        'sni',
+        'new.example.com',
+        'x',
+      ),
       0,
     );
     assert.throws(() => {
       // @ts-expect-error — the whitelist is enforced at runtime too
-      setProfileField(db, 'a1x_new', 'vpn', 'ecs', '', 'x');
+      setProfileField(db, 'a1x', 'newguy', 'vpn', 'ecs', '', 'x');
     }, /unknown profile field/);
     assert.throws(() => {
-      // @ts-expect-error — the path column is gone since P7
-      setProfileField(db, 'a1x_new', 'vpn', 'path', '/dns-new', '/dns-rot');
+      setProfileField(
+        db,
+        'a1x',
+        'newguy',
+        'vpn',
+        // @ts-expect-error — the path column is gone since P7
+        'path',
+        '/dns-new',
+        '/dns-rot',
+      );
     }, /unknown profile field/);
-    // the per-user flag writers flip every profile row of the user
-    assert.equal(setProfileStats(db, 'a1x_liisa', true), 2);
-    assert.ok(listProfileRows(db, 'a1x_liisa').every((p) => p.statsOff));
-    assert.equal(setProfileStats(db, 'ghost', true), 0);
-    assert.equal(setProfileThreatlog(db, 'a1x_liisa', true), 2);
-    assert.ok(listProfileRows(db, 'a1x_liisa').every((p) => p.threatlogOff));
-    assert.equal(setProfileThreatlog(db, 'ghost', true), 0);
+    // the per-user flag writers flip every profile row of the pair
+    assert.equal(setProfileStats(db, 'a1x', 'liisa', true), 2);
+    assert.ok(listProfileRows(db, 'a1x', 'liisa').every((p) => p.statsOff));
+    assert.equal(setProfileStats(db, 'a1x', 'ghost', true), 0);
+    assert.equal(setProfileThreatlog(db, 'a1x', 'liisa', true), 2);
+    assert.ok(listProfileRows(db, 'a1x', 'liisa').every((p) => p.threatlogOff));
+    assert.equal(setProfileThreatlog(db, 'a1x', 'ghost', true), 0);
     // deleteProfileRows + deleteUserRowIfProfileless: the users row goes
     // only with its last profile
-    deleteProfileRows(db, 'a1x_new', 'vpn');
-    assert.equal(deleteUserRowIfProfileless(db, 'a1x_new'), 1);
-    assert.equal(getUserRow(db, 'a1x_new'), null);
-    // a1x_liisa still has 'default' → the users row survives
-    deleteProfileRows(db, 'a1x_liisa', 'kids');
-    assert.equal(deleteUserRowIfProfileless(db, 'a1x_liisa'), 0);
-    assert.notEqual(getUserRow(db, 'a1x_liisa'), null);
+    deleteProfileRows(db, 'a1x', 'newguy', 'vpn');
+    assert.equal(deleteUserRowIfProfileless(db, 'a1x', 'newguy'), 1);
+    assert.equal(getUserRow(db, 'a1x', 'newguy'), null);
+    // a1x/liisa still has 'default' → the users row survives
+    deleteProfileRows(db, 'a1x', 'liisa', 'kids');
+    assert.equal(deleteUserRowIfProfileless(db, 'a1x', 'liisa'), 0);
+    assert.notEqual(getUserRow(db, 'a1x', 'liisa'), null);
   } finally {
     db.close();
   }
@@ -509,22 +689,29 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
 void test('debug_expiries helpers: per-user delete, expired vs future, seq order', () => {
   const db = openStore(':memory:');
   try {
-    insertDebugRow(db, 'u_b', '100');
-    insertDebugRow(db, 'u_a', '200');
-    insertDebugRow(db, 'u_b', '300'); // a second row for u_b — duplicates kept like the file
-    insertDebugRow(db, 'u_c', '50'); // already expired at now=150
-    // the setDebug sweep: the target user's rows AND every expired row go
-    deleteDebugRows(db, 'u_b', 150);
-    assert.deepEqual(loadStoreRows(db).debug, [{ epoch: '200', user: 'u_a' }]);
-    // a new expiry appends in seq (file) order after the survivors
-    insertDebugRow(db, 'u_b', '400');
+    insertDebugRow(db, 'x', 'u_b', '100');
+    insertDebugRow(db, 'y', 'u_a', '200');
+    insertDebugRow(db, 'x', 'u_b', '300'); // a second row for the pair — duplicates kept like the file
+    insertDebugRow(db, 'x', 'u_c', '50'); // already expired at now=150
+    // the setDebug sweep: the target pair's rows AND every expired row go
+    deleteDebugRows(db, 'x', 'u_b', 150);
     assert.deepEqual(loadStoreRows(db).debug, [
-      { epoch: '200', user: 'u_a' },
-      { epoch: '400', user: 'u_b' },
+      { acct: 'y', epoch: '200', user: 'u_a' },
     ]);
-    // another user's delete keeps u_b's still-future row
-    deleteDebugRows(db, 'u_a', 250);
-    assert.deepEqual(loadStoreRows(db).debug, [{ epoch: '400', user: 'u_b' }]);
+    // a new expiry appends in seq (file) order after the survivors
+    insertDebugRow(db, 'x', 'u_b', '400');
+    assert.deepEqual(loadStoreRows(db).debug, [
+      { acct: 'y', epoch: '200', user: 'u_a' },
+      { acct: 'x', epoch: '400', user: 'u_b' },
+    ]);
+    // another pair's delete keeps u_b's still-future row — and the
+    // same bare name under a different account is untouched too
+    insertDebugRow(db, 'z', 'u_b', '500');
+    deleteDebugRows(db, 'y', 'u_a', 250);
+    assert.deepEqual(loadStoreRows(db).debug, [
+      { acct: 'x', epoch: '400', user: 'u_b' },
+      { acct: 'z', epoch: '500', user: 'u_b' },
+    ]);
   } finally {
     db.close();
   }
@@ -533,17 +720,25 @@ void test('debug_expiries helpers: per-user delete, expired vs future, seq order
 void test('own_domains helpers: dedup, allow+deny pair, scoped deletes', () => {
   const db = openStore(':memory:');
   try {
+    const key = {
+      acct: 'a1x',
+      level: 'profile' as const,
+      profile: 'kids',
+      user: 'liisa',
+    };
     const row = {
+      acct: 'a1x',
       action: 'allow' as const,
       comment: 'own',
       kind: 'exact' as const,
       level: 'profile' as const,
       name: 'example.com',
-      target: 'a1x_liisa/kids',
+      profile: 'kids',
+      user: 'liisa',
     };
     insertOwnDomainRow(db, row);
-    // the UNIQUE (level,target,name,kind,action) index collapses an
-    // exact duplicate — INSERT OR IGNORE, like a re-added rule
+    // the UNIQUE (level,acct,user,profile,name,kind,action) index
+    // collapses an exact duplicate — INSERT OR IGNORE, like a re-added rule
     insertOwnDomainRow(db, row);
     assert.equal(listOwnDomainRows(db).length, 1);
     // allow and deny coexist on the same name+kind
@@ -552,76 +747,38 @@ void test('own_domains helpers: dedup, allow+deny pair, scoped deletes', () => {
     // a different kind is a different row
     insertOwnDomainRow(db, { ...row, kind: 'regex' });
     assert.equal(listOwnDomainRows(db).length, 3);
-    // count/delete by level+target, narrowed by name+kind
-    assert.equal(countOwnDomainRows(db, 'profile', 'a1x_liisa/kids'), 3);
-    assert.equal(
-      countOwnDomainRows(
-        db,
-        'profile',
-        'a1x_liisa/kids',
-        'example.com',
-        'exact',
-      ),
-      2,
-    );
-    assert.equal(
-      deleteOwnDomainRows(
-        db,
-        'profile',
-        'a1x_liisa/kids',
-        'example.com',
-        'exact',
-      ),
-      2,
-    );
+    // count/delete by the key tuple, narrowed by name+kind
+    assert.equal(countOwnDomainRows(db, key), 3);
+    assert.equal(countOwnDomainRows(db, key, 'example.com', 'exact'), 2);
+    assert.equal(deleteOwnDomainRows(db, key, 'example.com', 'exact'), 2);
     assert.deepEqual(
       listOwnDomainRows(db).map((r) => `${r.action}/${r.kind}`),
       ['allow/regex'],
     );
-    assert.equal(deleteOwnDomainRows(db, 'profile', 'a1x_liisa/kids'), 1);
+    assert.equal(deleteOwnDomainRows(db, key), 1);
     assert.equal(listOwnDomainRows(db).length, 0);
     // a lone name or kind half is a caller bug
     assert.throws(() => {
-      deleteOwnDomainRows(db, 'profile', 'x', 'example.com');
+      deleteOwnDomainRows(db, key, 'example.com');
     }, /name and kind/);
     // the optional action filter narrows the count to one action —
     // the own-domain cap's per-action semantics (ua_/ud_, aa_/ad_)
     insertOwnDomainRow(db, row);
     insertOwnDomainRow(db, { ...row, action: 'deny' });
-    assert.equal(
-      countOwnDomainRows(
-        db,
-        'profile',
-        'a1x_liisa/kids',
-        undefined,
-        undefined,
-        'allow',
-      ),
-      1,
-    );
-    assert.equal(
-      countOwnDomainRows(
-        db,
-        'profile',
-        'a1x_liisa/kids',
-        undefined,
-        undefined,
-        'deny',
-      ),
-      1,
-    );
+    assert.equal(countOwnDomainRows(db, key, undefined, undefined, 'allow'), 1);
+    assert.equal(countOwnDomainRows(db, key, undefined, undefined, 'deny'), 1);
     // and it composes with name+kind for the del-domain count
     assert.equal(
-      countOwnDomainRows(
-        db,
-        'profile',
-        'a1x_liisa/kids',
-        'example.com',
-        'exact',
-        'deny',
-      ),
+      countOwnDomainRows(db, key, 'example.com', 'exact', 'deny'),
       1,
     );
+    // the same names under another account are different rows
+    insertOwnDomainRow(db, {
+      ...row,
+      acct: 'b2y',
+      user: 'anna',
+    });
+    assert.equal(countOwnDomainRows(db, key), 2);
   } finally {
     db.close();
   }
@@ -723,55 +880,149 @@ void test('syncListRows mirrors the catalog and keeps row status', () => {
   }
 });
 
-void test('openStore migrates a legacy store: profiles.ecs/.path drop, rows stay', () => {
+// The canonical legacy fixture: two accounts, two users under a1x and
+// one under b2y, every limits scope, a debug row and one own_domains
+// row per level.
+const LEGACY_OK: LegacySeed = {
+  accounts: [
+    {
+      contact: 'a1x@example.com',
+      id: 'a1x',
+      maxProfiles: '20',
+      maxUsers: '5',
+    },
+    {
+      contact: 'b2y@example.com',
+      id: 'b2y',
+      maxProfiles: '10',
+      maxUsers: '3',
+    },
+  ],
+  debug: [
+    { epoch: '1893456000', user: 'a1x_liisa' },
+    { epoch: '100', user: 'ghost_user' }, // unresolvable → dropped
+  ],
+  limits: [
+    { key: 'a1x_liisa', value: '100' },
+    { key: 'b2y_anna', value: '0' },
+    { key: '@a1x', value: '500' },
+    { key: '_ip', value: '50' },
+  ],
+  own: [
+    {
+      action: 'allow',
+      comment: 'own',
+      kind: 'exact',
+      level: 'account',
+      name: 'example.com',
+      target: 'a1x',
+    },
+    {
+      action: 'deny',
+      comment: 'own',
+      kind: 'exact',
+      level: 'user',
+      name: 'ad.example.com',
+      target: 'a1x_liisa',
+    },
+    {
+      action: 'allow',
+      comment: 'own',
+      kind: 'regex',
+      level: 'profile',
+      name: 'track.example.com',
+      target: 'a1x_liisa/kids',
+    },
+  ],
+  profiles: [
+    {
+      acct: 'a1x',
+      dl: 'p-aaaaaaaaaaaaaaaa',
+      profile: 'default',
+      sni: 'aaaaaaaaaaaaaaaa.example.com',
+      statsOff: 0,
+      user: 'a1x_liisa',
+    },
+    {
+      acct: 'a1x',
+      dl: 'p-bbbbbbbbbbbbbbbb',
+      profile: 'kids',
+      sni: 'bbbbbbbbbbbbbbbb.example.com',
+      statsOff: 0,
+      user: 'a1x_liisa',
+    },
+    {
+      acct: 'a1x',
+      dl: 'p-cccccccccccccccc',
+      profile: 'default',
+      sni: 'cccccccccccccccc.example.com',
+      statsOff: 1,
+      threatlogOff: 1,
+      user: 'a1x_matti',
+    },
+    {
+      acct: 'b2y',
+      dl: 'p-dddddddddddddddd',
+      profile: 'default',
+      sni: 'dddddddddddddddd.example.com',
+      statsOff: 0,
+      user: 'b2y_anna',
+    },
+  ],
+};
+
+void test('openStore migrates a legacy store into (acct, user) pairs', () => {
   const path = tmpDb();
-  // the pre-C2-2 profiles shape — ecs TEXT NOT NULL between sni and
-  // acct, path between dl and sni (the column lived on until P7)
-  const old = new DatabaseSync(path);
-  try {
-    old.exec(`
-      CREATE TABLE users (user TEXT PRIMARY KEY, acct TEXT NOT NULL);
-      CREATE TABLE profiles (
-        seq INTEGER PRIMARY KEY,
-        user TEXT NOT NULL REFERENCES users (user),
-        profile TEXT NOT NULL,
-        dl TEXT NOT NULL,
-        path TEXT NOT NULL,
-        sni TEXT NOT NULL,
-        ecs TEXT NOT NULL,
-        acct TEXT NOT NULL,
-        stats_off INTEGER NOT NULL
-      );
-      CREATE UNIQUE INDEX profiles_user_profile ON profiles (user, profile);
-      INSERT INTO users (user, acct) VALUES ('u_old', 'a_old');
-      INSERT INTO profiles (user, profile, dl, path, sni, ecs, acct, stats_off)
-        VALUES ('u_old', 'default', 'd1', '/p1', 's1', '10.200.1.1/32', 'a_old', 0);
-    `);
-  } finally {
-    old.close();
-  }
+  seedLegacy(path, LEGACY_OK);
   const db = openStore(path);
   try {
-    const cols = db
-      .prepare("SELECT name FROM pragma_table_info('profiles') ORDER BY cid")
-      .all()
-      .map((r) => String(r.name));
-    assert.equal(cols.includes('ecs'), false);
-    assert.equal(cols.includes('path'), false);
-    assert.equal(cols.includes('threatlog_off'), true);
-    const rows = listProfileRows(db);
-    assert.deepEqual(rows, [
-      {
-        acct: 'a_old',
-        dl: 'd1',
-        profile: 'default',
-        sni: 's1',
-        statsOff: false,
-        threatlogOff: false,
-        user: 'u_old',
-      },
+    // users are the bare names under their account
+    assert.deepEqual(listUserRows(db), [
+      { acct: 'a1x', user: 'liisa' },
+      { acct: 'a1x', user: 'matti' },
+      { acct: 'b2y', user: 'anna' },
     ]);
-    // the rest of the schema applied around the surviving table
+    // profiles keep seq order with the split names
+    assert.deepEqual(
+      listProfileRows(db).map((p) => `${p.acct}/${p.user}/${p.profile}`),
+      [
+        'a1x/liisa/default',
+        'a1x/liisa/kids',
+        'a1x/matti/default',
+        'b2y/anna/default',
+      ],
+    );
+    // limits land in the scope columns; the flat keys read back the same
+    assert.deepEqual(
+      listLimitRows(db).map((r) => ({
+        acct: r.acct,
+        scope: r.scope,
+        user: r.user,
+        value: r.value,
+      })),
+      [
+        { acct: 'a1x', scope: 'account', user: '', value: '500' },
+        { acct: '', scope: 'ip', user: '', value: '50' },
+        { acct: 'a1x', scope: 'user', user: 'liisa', value: '100' },
+        { acct: 'b2y', scope: 'user', user: 'anna', value: '0' },
+      ],
+    );
+    // the unresolvable debug row dropped; the live one kept its pair
+    assert.deepEqual(listDebugRows(db), [
+      { acct: 'a1x', epoch: '1893456000', user: 'liisa' },
+    ]);
+    // own_domains targets resolved to the pair columns
+    assert.deepEqual(
+      listOwnDomainRows(db).map(
+        (r) => `${r.level}:${r.acct}/${r.user}/${r.profile}:${r.name}`,
+      ),
+      [
+        'account:a1x//:example.com',
+        'profile:a1x/liisa/kids:track.example.com',
+        'user:a1x/liisa/:ad.example.com',
+      ],
+    );
+    // the rest of the schema applied around the recreated tables
     const tables = db
       .prepare(
         "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
@@ -792,6 +1043,162 @@ void test('openStore migrates a legacy store: profiles.ecs/.path drop, rows stay
   } finally {
     db.close();
   }
+  // a second open is a no-op — the store is already in the new shape
+  const again = openStore(path);
+  try {
+    assert.equal(listProfileRows(again).length, 4);
+  } finally {
+    again.close();
+  }
+});
+
+void test('openStore migrates a profiles table missing threatlog_off', () => {
+  const path = tmpDb();
+  const db = new DatabaseSync(path);
+  try {
+    db.exec(`
+      CREATE TABLE users (user TEXT PRIMARY KEY, acct TEXT NOT NULL);
+      CREATE TABLE profiles (
+        seq INTEGER PRIMARY KEY,
+        user TEXT NOT NULL REFERENCES users (user),
+        profile TEXT NOT NULL,
+        dl TEXT NOT NULL,
+        sni TEXT NOT NULL,
+        acct TEXT NOT NULL,
+        stats_off INTEGER NOT NULL
+      );
+      CREATE UNIQUE INDEX profiles_user_profile ON profiles (user, profile);
+      CREATE TABLE limits (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE debug_expiries (seq INTEGER PRIMARY KEY, user TEXT NOT NULL, epoch TEXT NOT NULL);
+      CREATE TABLE own_domains (level TEXT NOT NULL, target TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, action TEXT NOT NULL, comment TEXT NOT NULL);
+      INSERT INTO users (user, acct) VALUES ('a1x_liisa', 'a1x');
+      INSERT INTO profiles (user, profile, dl, sni, acct, stats_off)
+        VALUES ('a1x_liisa', 'default', 'd1', 's1', 'a1x', 0);
+    `);
+  } finally {
+    db.close();
+  }
+  const migrated = openStore(path);
+  try {
+    const rows = listProfileRows(migrated);
+    assert.deepEqual(rows, [
+      {
+        acct: 'a1x',
+        dl: 'd1',
+        profile: 'default',
+        sni: 's1',
+        statsOff: false,
+        threatlogOff: false,
+        user: 'liisa',
+      },
+    ]);
+  } finally {
+    migrated.close();
+  }
+});
+
+void test('openStore migration fails on a non-canonical user id and keeps the old schema', () => {
+  const path = tmpDb();
+  seedLegacy(path, {
+    profiles: [
+      {
+        acct: 'a1x',
+        dl: 'd1',
+        profile: 'default',
+        sni: 's1',
+        statsOff: 0,
+        user: 'liisa', // no '<acct>_' prefix — not canonical
+      },
+    ],
+  });
+  assert.throws(() => openStore(path), /non-canonical user id/);
+  // the rollback left the legacy tables in place
+  const raw = new DatabaseSync(path);
+  try {
+    const cols = raw
+      .prepare("SELECT name FROM pragma_table_info('limits')")
+      .all()
+      .map((r) => String(r.name));
+    assert.deepEqual(cols, ['key', 'value']);
+  } finally {
+    raw.close();
+  }
+});
+
+void test('openStore migration fails when the id prefix is not the row acct', () => {
+  const path = tmpDb();
+  seedLegacy(path, {
+    profiles: [
+      {
+        acct: 'b2y',
+        dl: 'd1',
+        profile: 'default',
+        sni: 's1',
+        statsOff: 0,
+        user: 'a1x_liisa', // canonical shape but for another account
+      },
+    ],
+  });
+  assert.throws(() => openStore(path), /non-canonical user id/);
+});
+
+void test('openStore migration fails on an unresolvable limit key', () => {
+  const path = tmpDb();
+  seedLegacy(path, {
+    ...LEGACY_OK,
+    limits: [{ key: 'a1x_ghost', value: '5' }],
+  });
+  assert.throws(() => openStore(path), /unresolvable user limit key/);
+});
+
+void test('openStore migration fails on an unresolvable own-domain target', () => {
+  const path = tmpDb();
+  seedLegacy(path, {
+    ...LEGACY_OK,
+    own: [
+      {
+        action: 'deny',
+        comment: 'own',
+        kind: 'exact',
+        level: 'user',
+        name: 'x.example.com',
+        target: 'a1x_ghost',
+      },
+    ],
+  });
+  assert.throws(() => openStore(path), /unresolvable own-domain user target/);
+});
+
+void test('openStore migration fails when two rows collapse to one pair', () => {
+  const path = tmpDb();
+  const db = new DatabaseSync(path);
+  try {
+    // a hand-made legacy store without the (user, profile) unique
+    // index — two rows that would collapse to the same new key
+    db.exec(`
+      CREATE TABLE users (user TEXT PRIMARY KEY, acct TEXT NOT NULL);
+      CREATE TABLE profiles (
+        seq INTEGER PRIMARY KEY,
+        user TEXT NOT NULL,
+        profile TEXT NOT NULL,
+        dl TEXT NOT NULL,
+        sni TEXT NOT NULL,
+        acct TEXT NOT NULL,
+        stats_off INTEGER NOT NULL,
+        threatlog_off INTEGER NOT NULL
+      );
+      CREATE TABLE limits (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE debug_expiries (seq INTEGER PRIMARY KEY, user TEXT NOT NULL, epoch TEXT NOT NULL);
+      CREATE TABLE own_domains (level TEXT NOT NULL, target TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, action TEXT NOT NULL, comment TEXT NOT NULL);
+      INSERT INTO users (user, acct) VALUES ('a1x_liisa', 'a1x');
+      INSERT INTO profiles (user, profile, dl, sni, acct, stats_off, threatlog_off) VALUES
+        ('a1x_liisa', 'default', 'd1', 's1', 'a1x', 0, 0),
+        ('a1x_liisa', 'default', 'd2', 's2', 'a1x', 0, 0);
+    `);
+  } finally {
+    db.close();
+  }
+  assert.throws(() => openStore(path), /duplicate profile after split/);
 });
 
 void test('openStore sweeps orphaned own_domains rows, keeps live targets', () => {
@@ -802,34 +1209,38 @@ void test('openStore sweeps orphaned own_domains rows, keeps live targets', () =
     // leftovers of deleted targets (drops before they rode the entity
     // transaction, or hand SQL) and a row of an unknown level
     const row = {
+      acct: 'a1x',
       action: 'deny' as const,
       comment: 'own',
       kind: 'exact' as const,
       name: 'stale.example.com',
+      profile: '',
+      user: '',
     };
-    insertOwnDomainRow(db, { ...row, level: 'user', target: 'ghost' });
-    insertOwnDomainRow(db, { ...row, level: 'profile', target: 'ghost/x' });
+    insertOwnDomainRow(db, { ...row, level: 'user', user: 'ghost' });
     insertOwnDomainRow(db, {
       ...row,
       level: 'profile',
-      target: 'a1x_liisa/gone',
+      profile: 'gone',
+      user: 'liisa',
     });
-    insertOwnDomainRow(db, { ...row, level: 'account', target: 'z9z' });
+    insertOwnDomainRow(db, { ...row, acct: 'z9z', level: 'account' });
     // 'service' is outside OwnDomainLevel — raw insert like a leftover
     // from before the level was removed
     db.prepare(
-      'INSERT INTO own_domains (level, target, name, kind, action, comment) ' +
-        'VALUES (?, ?, ?, ?, ?, ?)',
-    ).run('service', '_', 'old.example.com', 'exact', 'deny', '');
+      'INSERT INTO own_domains (level, acct, user, profile, name, kind, action, comment) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    ).run('service', '', '', '', 'old.example.com', 'exact', 'deny', '');
     // live targets survive: the level's mapped entity row exists
-    insertOwnDomainRow(db, { ...row, level: 'user', target: 'a1x_liisa' });
+    insertOwnDomainRow(db, { ...row, level: 'user', user: 'liisa' });
     insertOwnDomainRow(db, {
       ...row,
       level: 'profile',
-      target: 'a1x_liisa/kids',
+      profile: 'kids',
+      user: 'liisa',
     });
-    insertOwnDomainRow(db, { ...row, level: 'account', target: 'a1x' });
-    assert.equal(listOwnDomainRows(db).length, 8);
+    insertOwnDomainRow(db, { ...row, level: 'account' });
+    assert.equal(listOwnDomainRows(db).length, 7);
   } finally {
     db.close();
   }
@@ -837,8 +1248,10 @@ void test('openStore sweeps orphaned own_domains rows, keeps live targets', () =
   const db2 = openStore(path);
   try {
     assert.deepEqual(
-      listOwnDomainRows(db2).map((r) => `${r.level}:${r.target}`),
-      ['account:a1x', 'profile:a1x_liisa/kids', 'user:a1x_liisa'],
+      listOwnDomainRows(db2).map(
+        (r) => `${r.level}:${r.acct}/${r.user}/${r.profile}`,
+      ),
+      ['account:a1x//', 'profile:a1x/liisa/kids', 'user:a1x/liisa/'],
     );
   } finally {
     db2.close();

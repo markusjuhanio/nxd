@@ -70,14 +70,14 @@ Pipeline specification: multi-tier DNS resolution where each layer validates and
 - **Pipeline Logic** (the rule chain in order):
   1. `MaxQPSIPRule` per-IP limit (`config.cdb` `ip`, 50 qps if unset, a stored `0` maps to a 1,000,000-qps cap — effectively off — read once at config load, so `rate-limit ip` keeps its restart semantics).
   2. Per-thread FFI: credential → `nxdk` tag — the `x-nxd-sni` header on DoH, the lowercased TLS SNI on DoT (proto 4|5; empty → `~` sentinel), nothing on plain `:53`.
-  3. `BINDS` table: source-range rules fill `nxdk` with a `u/<user>/<profile>` alias for credential-less plain-DNS arrivals — `127.0.0.0/8` + LAN `/24` → `u/nxd_markus/default`, the TV box `192.168.0.159/32` → `u/nxd_tv/default` (ordered before the /24), VPN `/24` → `u/nxd_markus/default`.
+  3. `BINDS` table: source-range rules fill `nxdk` with a `u/<acct>/<user>/<profile>` alias for credential-less plain-DNS arrivals — `127.0.0.0/8` + LAN `/24` → `u/nxd/markus/default`, the TV box `192.168.0.159/32` → `u/nxd/tv/default` (ordered before the /24), VPN `/24` → `u/nxd/markus/default`.
   4. `users.cdb` tag-keyed lookup → `nxdrec` (the binary v1 record); `blocklist.cdb` exact + nearest-ancestor lookups → `nxdbe`/`nxdbs`.
   5. Per-thread FFI decision (the `core/cdb/decide.ts` port): short/missing record → early `Refused` (unknown credential never reaches unbound); own allow > own deny > blocklist categories; kids SafeSearch name → `nxds`; else `nxdd` allow|block.
   6. `nxds` → `config.cdb` `safe/<target>` lookup → spoofed addresses (`DNSAction.Spoof`; a missing key forwards like the old `safe[target]` miss).
-  7. Shared-Lua step: user + account token-bucket limits (record's `u/p` key and `@<acct>`), then allow / spoof-block (`0.0.0.0` A / `::` AAAA / NODATA other) — unknown token or limit → `Refused`.
+  7. Shared-Lua step: user + account token-bucket limits (the `acct/user/profile` key and `@<acct>` — the decision tags are `nxdu` = `acct/user`, `nxd` = `acct/user/profile` or `-` for stats-off, `nxdac` = the account), then allow / spoof-block (`0.0.0.0` A / `::` AAAA / NODATA other) — unknown token or limit → `Refused`.
 - **Response path**: `LuaResponseAction` counts forwarded answers and uncloaks CNAME targets the same decision would block, rewriting the whole answer Pi-hole-NULL style (`forgeBlock`).
-- **Threat side log**: a threat-category block (the request-path spoof or a response-path uncloak) appends `HH:MM:SS user profile name` to `/var/lib/nxd-threats/<date>.log` unless the profile record's threat-log-off flag is set (90-day retention — KI-SERVER-04).
-- **Maintenance()**: bundle watch + daily stats write (keep set = `config.cdb` `statkeys`) + `ratelimit.stats` (10 s) + the debug-file sweep (`dbg/<user>` expiries; `dbgSeen` covers stats-off users between restarts) + a `getServers()` state dump as `name=up|down` lines to `/run/dnsdist/upstream` (tmpfs; tmp+`os.rename` write on change only) for `check`'s `Resolver` row + the DoH usage dump (`last=` + `<minute-epoch>=<count>` buckets, pruned to 1440 min, tmp+`os.rename`) to `/run/dnsdist/doh` for `check`'s `DoH` row and `live`'s `DoH` ticks.
+- **Threat side log**: a threat-category block (the request-path spoof or a response-path uncloak) appends `HH:MM:SS acct/user profile name` to `/var/lib/nxd-threats/<date>.log` unless the profile record's threat-log-off flag is set (90-day retention — KI-SERVER-04).
+- **Maintenance()**: bundle watch + daily stats write (keep set = `config.cdb` `statkeys` — `_all` plus the stats-on `acct/user/profile` keys) + `ratelimit.stats` (10 s) + the debug-file sweep (`dbg/<acct>/<user>` expiries; `dbgSeen` covers stats-off users between restarts) + a `getServers()` state dump as `name=up|down` lines to `/run/dnsdist/upstream` (tmpfs; tmp+`os.rename` write on change only) for `check`'s `Resolver` row + the DoH usage dump (`last=` + `<minute-epoch>=<count>` buckets, pruned to 1440 min, tmp+`os.rename`) to `/run/dnsdist/doh` for `check`'s `DoH` row and `live`'s `DoH` ticks.
 - **CDB test instance**: `server/dnsdist/test-cdb.conf` is a standalone loopback-only config (`127.0.0.1:39553`, run manually with `--supervised`, never deployed to `/etc/dnsdist`) that proves the `newCDBKVStore` behaviours the generator relies on — suffix first-match, explicit `reload()` of an older-mtime file, and bad-file handling. Its fixtures come from `commands/system/cdb-fixture.ts`.
 
 ### 3.3. Pi-hole FTL (removed at C2-3)
@@ -112,7 +112,7 @@ Client (DoH :443 via Caddy — the portless profile URL, DoT :853 via Caddy, or 
   ▼ [dnsdist :8053 / :8853 / :53]
   ├─ IP rate limit (MaxQPSIPRule; config.cdb `ip`, 50 qps if unset)
   ├─ Credential → nxdk: x-nxd-sni header (DoH) / lowercased TLS SNI (DoT) /
-  │   BINDS source range → u/<user>/<profile> alias (plain :53)
+  │   BINDS source range → u/<acct>/<user>/<profile> alias (plain :53)
   ├─ users.cdb lookup → record (missing/short -> REFUSED early)
   ├─ blocklist.cdb exact + ancestor lookups -> FFI decision
   │   (own allow > own deny > categories; decide.ts port)
@@ -133,9 +133,9 @@ Client (DoH :443 via Caddy — the portless profile URL, DoT :853 via Caddy, or 
 
 ## 5. Alternative Traffic Pathways
 
-- **LAN Clients (`192.168.0.0/24`)**: Query `192.168.0.99:53` — dnsdist's plain-DNS listener; the `BINDS` table maps the LAN range to `u/nxd_markus/default`, so LAN devices run the main profile's categories, own rules and stats.
-  - A LAN device needing its own profile (e.g. the TV box): a narrower source range in `BINDS` — `192.168.0.159/32` → `u/nxd_tv/default`, ordered before the /24. RULE: a `u/<user>/<profile>` alias bound in `dnsdist.conf` makes `del-profile`/`del-user` refuse the profile (`checkProfileBind`) — unbind in the conf first, or the device's DNS silently breaks.
-- **WireGuard Clients (`10.233.34.0/24`)**: Query `10.233.34.1:53` over the tunnel; `BINDS` maps the range to `u/nxd_markus/default` like the LAN.
-- **Loopback (`127.0.0.1`)**: Mini's own resolver queries `127.0.0.1:53`; `BINDS` maps `127.0.0.0/8` to `u/nxd_markus/default`. RULE: the plain `:53` frontends carry `enableProxyProtocol=false` — dnsdist 2.x enables PROXY parsing by default and `127.0.0.1` is a PROXY source for the DoH/DoT ACL, so direct loopback queries would be dropped as malformed PROXY headers.
+- **LAN Clients (`192.168.0.0/24`)**: Query `192.168.0.99:53` — dnsdist's plain-DNS listener; the `BINDS` table maps the LAN range to `u/nxd/markus/default`, so LAN devices run the main profile's categories, own rules and stats.
+  - A LAN device needing its own profile (e.g. the TV box): a narrower source range in `BINDS` — `192.168.0.159/32` → `u/nxd/tv/default`, ordered before the /24. RULE: a `u/<acct>/<user>/<profile>` alias bound in `dnsdist.conf` makes `del-profile`/`del-user` refuse the profile (`checkProfileBind`) — unbind in the conf first, or the device's DNS silently breaks.
+- **WireGuard Clients (`10.233.34.0/24`)**: Query `10.233.34.1:53` over the tunnel; `BINDS` maps the range to `u/nxd/markus/default` like the LAN.
+- **Loopback (`127.0.0.1`)**: Mini's own resolver queries `127.0.0.1:53`; `BINDS` maps `127.0.0.0/8` to `u/nxd/markus/default`. RULE: the plain `:53` frontends carry `enableProxyProtocol=false` — dnsdist 2.x enables PROXY parsing by default and `127.0.0.1` is a PROXY source for the DoH/DoT ACL, so direct loopback queries would be dropped as malformed PROXY headers.
 - **Local names**: `mini`, `pi.hole`, `*.lan` and the `192.168.0.99` PTR are answered by unbound's `local-names.conf` (Pi-hole's `dns.reply.host` replacement since C1) — they resolve like any forwarded name.
 - **Apple iOS Provisioning**: Request to `https://dns.nxd.fi/p-<hex>/nxd_doh.mobileconfig` served directly from `/srv/profile` by Caddy.

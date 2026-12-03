@@ -1,6 +1,7 @@
 // core/dnsdist/ratelimit.ts — read side of ratelimit: dnsdist's refusal
-// counters in /run/dnsdist/ratelimit.stats ("key=value" lines; key is a user
-// id, "_ip" or "@account").
+// counters in /run/dnsdist/ratelimit.stats ("key=value" lines; key is
+// "ip" or the "acct/user/profile" stats key — account-limit refusals
+// bump the profile key too).
 import type { ServerContext } from '../runtime/context.ts';
 
 import { awkNum, sortNumDesc } from '../pure/format.ts';

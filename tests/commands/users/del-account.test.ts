@@ -55,7 +55,7 @@ void test('del-account refuses before the prompt', async () => {
   assert.equal(await runMain(main, ctx, ['a1x'], i4), 1);
   assert.equal(
     stderrText(e4),
-    'account a1x still has users: a1x_liisa a1x_matti \n' +
+    'account a1x still has users: liisa matti \n' +
       'delete them first with del-user.\n',
   );
 });
@@ -82,12 +82,14 @@ void test('del-account happy path', async () => {
   // C2-1 — the account's own-domain rows drop with the delete
   ownRows(ctx, [
     {
+      acct: 'c3z',
       action: 'deny',
       comment: 'own',
       kind: 'exact',
       level: 'account',
       name: 'bad.example.com',
-      target: 'c3z',
+      profile: '',
+      user: '',
     },
   ]);
   const { err, io, out } = makeIo();
@@ -99,7 +101,9 @@ void test('del-account happy path', async () => {
   assert.notEqual(accountRow(ctx, 'a1x'), null);
   const db = openStore(ctx.dataDb);
   try {
-    assert.ok(!listLimitRows(db).some((l) => l.key === '@c3z'));
+    assert.ok(
+      !listLimitRows(db).some((l) => l.scope === 'account' && l.acct === 'c3z'),
+    );
     assert.equal(listOwnDomainRows(db).length, 0);
   } finally {
     db.close();

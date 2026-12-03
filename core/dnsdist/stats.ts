@@ -6,7 +6,14 @@ import { readdirSync, unlinkSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { awkNum, cmpStr, daysAgoYmd, localYmd } from '../pure/format.ts';
+import {
+  awkNum,
+  cmpStr,
+  daysAgoYmd,
+  legacyUserKey,
+  localYmd,
+  userKey,
+} from '../pure/format.ts';
 import { atomicWrite, isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
 export interface StatDayFile {
@@ -196,13 +203,23 @@ export const trimStats = (ctx: ServerContext, nowMs: number): void => {
   }
 };
 
+// the user-key alternation the drop matchers need: the current
+// 'acct/user' slash form plus the legacy 'acct_user' underscore form
+// the 90-day retention window can still hold. acct and user are
+// [a-z0-9] by validation, so neither needs regex escaping.
+const userKeyAlt = (acct: string, user: string): string => {
+  return `(?:${userKey(acct, user)}|${legacyUserKey(acct, user)})`;
+};
+
 // remove the user's rows from PAST days' files — today's is left for
 // dnsdist to update itself.
 // Only *.stats names without a leading dot, sorted; a file with no
 // matching row is untouched; the rewrite keeps rows newline-terminated
-// (empty → empty file).
+// (empty → empty file). Both the 'acct/user/profile' and the legacy
+// 'acct_user/profile' row keys match.
 export const statsDrop = (
   ctx: ServerContext,
+  acct: string,
   user: string,
   nowMs: number,
   profileRe = '[a-z0-9]+',
@@ -215,7 +232,7 @@ export const statsDrop = (
   }
 
   const todayName = `${localYmd(nowMs)}.stats`;
-  const re = new RegExp(`^${user}/${profileRe} `);
+  const re = new RegExp(`^${userKeyAlt(acct, user)}/${profileRe} `);
   const files = names
     .filter((n) => n.endsWith('.stats') && !n.startsWith('.'))
     .sort(cmpStr);
@@ -247,6 +264,7 @@ export const statsDrop = (
 
 export const threatDrop = (
   ctx: ServerContext,
+  acct: string,
   user: string,
   nowMs: number,
   profileRe = '[a-z0-9]+',
@@ -258,7 +276,9 @@ export const threatDrop = (
     return;
   }
   const todayName = `${localYmd(nowMs)}.log`;
-  const re = new RegExp(`^\\d\\d:\\d\\d:\\d\\d ${user} ${profileRe} `);
+  const re = new RegExp(
+    `^\\d\\d:\\d\\d:\\d\\d ${userKeyAlt(acct, user)} ${profileRe} `,
+  );
   const files = names
     .filter((n) => n.endsWith('.log') && !n.startsWith('.'))
     .sort(cmpStr);

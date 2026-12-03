@@ -24,9 +24,9 @@ void test('statsDayFiles / statsSum', () => {
   const { ctx } = makeCtx(
     {
       stats: {
-        '2026-11-12': 'a1x_liisa/default 10 1\n_all 100 5\n',
-        '2026-11-13': 'a1x_liisa/default 20 2\nb2y_anna/default 5 0\n',
-        '2026-11-14': 'a1x_liisa/default 30 3\n',
+        '2026-11-12': 'a1x/liisa/default 10 1\n_all 100 5\n',
+        '2026-11-13': 'a1x/liisa/default 20 2\nb2y/anna/default 5 0\n',
+        '2026-11-14': 'a1x/liisa/default 30 3\n',
       },
     },
     NOW,
@@ -37,11 +37,11 @@ void test('statsDayFiles / statsSum', () => {
     ['2026-11-14', '2026-11-13', '2026-11-12'],
   );
   const sums = statsSum(ctx, 3, NOW);
-  assert.deepEqual(sums.get('a1x_liisa/default'), {
+  assert.deepEqual(sums.get('a1x/liisa/default'), {
     blocked: 6,
     queries: 60,
   });
-  assert.deepEqual(sums.get('b2y_anna/default'), {
+  assert.deepEqual(sums.get('b2y/anna/default'), {
     blocked: 0,
     queries: 5,
   });
@@ -122,55 +122,56 @@ void test('trimStats', () => {
   assert.equal(read('2026-11-14'), 'x/y 1 1\n_all 9 9\n');
 });
 
-// stats_drop removes ^user/[a-z0-9]+ rows from past
-// days' files; today's file and non-matching files stay untouched.
+// statsDrop removes acct/user/<profile> rows — plus the legacy
+// acct_user/<profile> rows the retention window can still hold — from
+// past days' files; today's file and non-matching files stay untouched.
 void test('statsDrop', () => {
   const { ctx } = makeCtx(
     {
       stats: {
-        '2026-11-12': 'a1x_liisa/default 10 1\na1x_liisa/kids 2 0\n_all 5 1\n',
-        '2026-11-13': 'a1x_liisa/default 20 2\nb2y_anna/default 5 0\n',
-        '2026-11-14': 'a1x_liisa/default 30 3\n', // today → untouched
+        '2026-11-12': 'a1x/liisa/default 10 1\na1x_liisa/kids 2 0\n_all 5 1\n', // slash + legacy keys
+        '2026-11-13': 'a1x/liisa/default 20 2\nb2y/anna/default 5 0\n',
+        '2026-11-14': 'a1x/liisa/default 30 3\n', // today → untouched
       },
     },
     NOW,
   );
-  statsDrop(ctx, 'a1x_liisa', NOW);
+  statsDrop(ctx, 'a1x', 'liisa', NOW);
   const read = (ymd: string) =>
     readFileSync(join(ctx.statsDir, `${ymd}.stats`), 'utf8');
   assert.equal(read('2026-11-12'), '_all 5 1\n');
-  assert.equal(read('2026-11-13'), 'b2y_anna/default 5 0\n');
-  assert.equal(read('2026-11-14'), 'a1x_liisa/default 30 3\n');
+  assert.equal(read('2026-11-13'), 'b2y/anna/default 5 0\n');
+  assert.equal(read('2026-11-14'), 'a1x/liisa/default 30 3\n');
 });
 
 void test('statsDrop edges', () => {
   const { ctx } = makeCtx(
     {
       stats: {
-        '2026-11-13': 'a1x_liisa/default 20 2\n', // only matching rows → emptied
-        '2026-11-14': 'a1x_liisa/default 30 3\n',
+        '2026-11-13': 'a1x/liisa/default 20 2\n', // only matching rows → emptied
+        '2026-11-14': 'a1x/liisa/default 30 3\n',
       },
     },
     NOW,
   );
   // a file with no matching rows is skipped entirely (grep -qE guard)
   writeFileSync(join(ctx.statsDir, '2026-11-13.stats'), 'x/y 1 1\n');
-  statsDrop(ctx, 'a1x_liisa', NOW);
+  statsDrop(ctx, 'a1x', 'liisa', NOW);
   assert.equal(
     readFileSync(join(ctx.statsDir, '2026-11-13.stats'), 'utf8'),
     'x/y 1 1\n',
   );
   // dotfiles are never globbed (*.stats does not match .foo.stats)
-  writeFileSync(join(ctx.statsDir, '.hidden.stats'), 'a1x_liisa/d 1 1\n');
-  statsDrop(ctx, 'a1x_liisa', NOW);
+  writeFileSync(join(ctx.statsDir, '.hidden.stats'), 'a1x/liisa/d 1 1\n');
+  statsDrop(ctx, 'a1x', 'liisa', NOW);
   assert.equal(
     readFileSync(join(ctx.statsDir, '.hidden.stats'), 'utf8'),
-    'a1x_liisa/d 1 1\n',
+    'a1x/liisa/d 1 1\n',
   );
   // missing stats dir → empty glob → no-op, no throw
   const { ctx: ctx2 } = makeCtx({}, NOW);
   rmSync(ctx2.statsDir, { recursive: true });
-  statsDrop(ctx2, 'a1x_liisa', NOW);
+  statsDrop(ctx2, 'a1x', 'liisa', NOW);
 });
 
 // /run/dnsdist/doh: `last=` + per-minute `<epoch>=<count>` buckets

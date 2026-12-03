@@ -4,8 +4,10 @@
 // here; the listing is core/users/own-domains.ts listOwnDomains.
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
-import type { OwnKey, OwnTargetSpec } from '../../core/users/own-domains.ts';
+import type { OwnKey } from '../../core/store/entities.ts';
+import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
 
+import { userKey } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import {
@@ -14,13 +16,10 @@ import {
   requireOwnDomain,
   resolveOwnTarget,
 } from '../../core/users/own-domains.ts';
-import {
-  profilePairsOf,
-  requireStoreUser,
-  storeProfiles,
-} from '../../core/users/users.ts';
+import { requireStoreUser, storeProfiles } from '../../core/users/users.ts';
 
-const USAGE = 'usage: show-domains <user> [profile|all]  or  @<account>';
+const USAGE =
+  'usage: show-domains <account> <user> [profile|all]  or  @<account>';
 
 // print one section: title with count, then the domain lines indented
 const show = (ctx: ServerContext, io: Io, title: string, key: OwnKey): void => {
@@ -34,26 +33,41 @@ const show = (ctx: ServerContext, io: Io, title: string, key: OwnKey): void => {
 };
 
 export const main = (ctx: ServerContext, args: string[], io: Io): number => {
-  // a single non-@ argument shows every level
-  if (args.length === 1 && !args[0].startsWith('@')) {
-    const usr = requireStoreUser(ctx, args[0]);
-    const rows = storeProfiles(ctx, usr);
-    // every row carries the same account name, so the first row has it
-    const acct = rows[0]?.acct ?? '';
+  // '<account> <user>' with no third arg shows every level
+  if (
+    args.length === 2 &&
+    !args[0].startsWith('@') &&
+    !args[1].startsWith('@')
+  ) {
+    const { acct, user } = requireStoreUser(ctx, args[0], args[1]);
+    const rows = storeProfiles(ctx, acct, user);
+    const usr = userKey(acct, user);
     io.out.write(`own domains · ${usr}\n`);
 
-    show(ctx, io, 'user (all profiles)', { level: 'user', target: usr });
+    show(ctx, io, 'user (all profiles)', {
+      acct,
+      level: 'user',
+      profile: '',
+      user,
+    });
     // profile names in the order they appear in the file
-    const profs = profilePairsOf(rows).map(([, p]) => p);
+    const profs = rows.map((r) => r.profile);
 
     for (const prof of profs) {
       show(ctx, io, `profile ${prof}`, {
+        acct,
         level: 'profile',
-        target: `${usr}/${prof}`,
+        profile: prof,
+        user,
       });
     }
 
-    show(ctx, io, `account @${acct}`, { level: 'account', target: acct });
+    show(ctx, io, `account @${acct}`, {
+      acct,
+      level: 'account',
+      profile: '',
+      user: '',
+    });
     return 0;
   }
   const first = args[0];
@@ -63,11 +77,11 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     spec = { acct: first.slice(1) };
     rest = args.slice(1);
   } else {
-    if (args.length < 2) {
+    if (args.length < 3) {
       throw new NxdError('usage', USAGE);
     }
-    spec = { profile: args[1], user: first };
-    rest = args.slice(2);
+    spec = { account: args[0], profile: args[2], user: args[1] };
+    rest = args.slice(3);
   }
 
   const t = resolveOwnTarget(ctx, spec);

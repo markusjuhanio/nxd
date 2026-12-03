@@ -36,12 +36,12 @@ Multi-tenant encrypted DNS service (DoH/DoT + plain LAN/VPN DNS) on Debian 13 (`
 
 Rules that forbid or limit an action, gathered here because the index is read on every task and the modules only when the task touches them. Details in the module named.
 
-- `del-profile` / `del-user` on a bound profile: a `dnsdist.conf` `BINDS` entry serving a LAN device (e.g. the TV box's `/32`) makes the delete refuse — `checkProfileBind` finds the `u/<user>/<profile>` alias in the deployed conf (KI-SERVER-01 §5, KI-SERVER-02).
+- `del-profile` / `del-user` on a bound profile: a `dnsdist.conf` `BINDS` entry serving a LAN device (e.g. the TV box's `/32`) makes the delete refuse — `checkProfileBind` finds the `u/<acct>/<user>/<profile>` alias in the deployed conf (KI-SERVER-01 §5, KI-SERVER-02).
 - The plain `:53` frontends keep `enableProxyProtocol=false` — dropping it kills direct loopback/LAN queries as malformed PROXY lines (KI-SERVER-01 §5; conventions.md → Repo checklist).
 - `stats=false` profiles have no per-profile counts: never judge them unused from stats (KI-SERVER-05 Daily query stats).
 - Query data: ✗full per-query logs; the daily counts and the toggleable threat-hit lines are the only query data on purpose (KI-SERVER-05, `docs/ki/conventions.md` → Threat model).
 - Public page stats: service totals only, ✗per user or profile data (KI-SERVER-05).
-- Account rate cap: an account holding `nxd_public` needs no cap or one above the public cap (KI-SERVER-03).
+- Account rate cap: an account holding the `(nxd, public)` user needs no cap or one above the public cap (KI-SERVER-03).
 - Filter decision order is fixed: own allow > own deny > blocklist categories — and SafeSearch is not bypassed by an allow (KI-SERVER-02).
 - Blocklists: ✗adding a list whose license forbids paid use (KI-SERVER-02).
 - Public page fonts: ✗adding a font without shipping its licence text next to it (KI-SERVER-03).

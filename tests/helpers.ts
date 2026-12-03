@@ -629,12 +629,14 @@ export const FIXTURE = {
   // Two accounts, four profiles, one stats-off row, limits on
   // user/account/ip — the store rows the deleted users.lua/limits.lua/
   // debug.lua fixtures carried (C2-2).
-  debug: [{ epoch: '1893456000', user: 'a1x_liisa' }] satisfies DebugRow[],
+  debug: [
+    { acct: 'a1x', epoch: '1893456000', user: 'liisa' },
+  ] satisfies DebugRow[],
   limits: [
-    { key: 'a1x_liisa', value: '100' },
-    { key: '@a1x', value: '500' },
-    { key: '_ip', value: '50' },
-    { key: 'b2y_anna', value: '0' },
+    { acct: 'a1x', scope: 'user', user: 'liisa', value: '100' },
+    { acct: 'a1x', scope: 'account', user: '', value: '500' },
+    { acct: '', scope: 'ip', user: '', value: '50' },
+    { acct: 'b2y', scope: 'user', user: 'anna', value: '0' },
   ] satisfies LimitRow[],
   profiles: [
     {
@@ -644,7 +646,7 @@ export const FIXTURE = {
       sni: 'aaaaaaaaaaaaaaaa.example.com',
       statsOff: false,
       threatlogOff: false,
-      user: 'a1x_liisa',
+      user: 'liisa',
     },
     {
       acct: 'a1x',
@@ -653,7 +655,7 @@ export const FIXTURE = {
       sni: 'bbbbbbbbbbbbbbbb.example.com',
       statsOff: false,
       threatlogOff: false,
-      user: 'a1x_liisa',
+      user: 'liisa',
     },
     {
       acct: 'a1x',
@@ -662,7 +664,7 @@ export const FIXTURE = {
       sni: 'cccccccccccccccc.example.com',
       statsOff: true,
       threatlogOff: true,
-      user: 'a1x_matti',
+      user: 'matti',
     },
     {
       acct: 'b2y',
@@ -671,7 +673,7 @@ export const FIXTURE = {
       sni: 'dddddddddddddddd.example.com',
       statsOff: false,
       threatlogOff: false,
-      user: 'b2y_anna',
+      user: 'anna',
     },
   ] satisfies ProfileRow[],
 };
@@ -833,9 +835,7 @@ export const blkEntry = (name: string, exact: number, below = 0): CdbEntry => ({
 
 // The store's debug_expiries rows — the deleted debug.lua's content as
 // data (debug-user/debug-log tests assert on these).
-export const storeDebugRows = (
-  ctx: ServerContext,
-): { epoch: string; user: string }[] => {
+export const storeDebugRows = (ctx: ServerContext): DebugRow[] => {
   return readStore(ctx.dataDb, listDebugRows) ?? [];
 };
 
@@ -948,7 +948,7 @@ export const LIFE_PROFILES: ProfileRow[] = [
     sni: '1111111111111111.example.com',
     statsOff: false,
     threatlogOff: false,
-    user: 'a1x_liisa',
+    user: 'liisa',
   },
   {
     acct: 'a1x',
@@ -957,7 +957,7 @@ export const LIFE_PROFILES: ProfileRow[] = [
     sni: '2222222222222222.example.com',
     statsOff: false,
     threatlogOff: false,
-    user: 'a1x_liisa',
+    user: 'liisa',
   },
   {
     acct: 'a1x',
@@ -966,7 +966,7 @@ export const LIFE_PROFILES: ProfileRow[] = [
     sni: '3333333333333333.example.com',
     statsOff: true,
     threatlogOff: false,
-    user: 'a1x_matti',
+    user: 'matti',
   },
 ];
 
@@ -995,22 +995,22 @@ export const lifeRunner = () => {
 // .woff2 and the @@TABS@@/@@CARDS@@ template.
 export const PUB_PROFILES: ProfileRow[] = [
   {
-    acct: 'pub',
+    acct: 'nxd',
     dl: 'p-eeeeeeeeeeeeeeee',
     profile: 'default',
     sni: 'eeeeeeeeeeeeeeee.example.com',
     statsOff: false,
     threatlogOff: false,
-    user: 'nxd_public',
+    user: 'public',
   },
   {
-    acct: 'pub',
+    acct: 'nxd',
     dl: 'p-ffffffffffffffff',
     profile: 'kids',
     sni: 'ffffffffffffffff.example.com',
     statsOff: false,
     threatlogOff: false,
-    user: 'nxd_public',
+    user: 'public',
   },
 ];
 

@@ -21,11 +21,11 @@ void test('show-account', async () => {
       '  a1x@example.com',
       'users 2/5 · profiles 3/20 · shared limit: 500 qps',
       '',
-      'a1x_liisa · per-profile limit: 100 qps',
+      'liisa · per-profile limit: 100 qps',
       '  default',
       '  kids',
       '',
-      'a1x_matti · per-profile limit: none',
+      'matti · per-profile limit: none',
       '  default',
     ].join('\n') + '\n',
   );

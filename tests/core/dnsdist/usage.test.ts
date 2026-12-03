@@ -11,6 +11,8 @@ import { getUsage } from '../../../core/dnsdist/usage.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { fixtureCtx, fixtureRows, seedStore } from '../../helpers.ts';
 
+// legacy 'acct_user/profile' keys on purpose — the retention window
+// merges them into the current 'acct/user/profile' rows
 const STATS = {
   '2026-11-14':
     'a1x_liisa/default 1000 100\n' +
@@ -35,14 +37,14 @@ void test('getUsage aggregates accounts, rows, limits and total', () => {
       rows: [
         {
           blocked: 100,
-          key: 'a1x_liisa/default',
+          key: 'a1x/liisa/default',
           queries: 1000,
           statsOff: false,
         },
-        { blocked: 50, key: 'a1x_liisa/kids', queries: 500, statsOff: false },
+        { blocked: 50, key: 'a1x/liisa/kids', queries: 500, statsOff: false },
         {
           blocked: 99,
-          key: 'a1x_matti/default',
+          key: 'a1x/matti/default',
           queries: 999,
           statsOff: true,
         },
@@ -55,7 +57,7 @@ void test('getUsage aggregates accounts, rows, limits and total', () => {
       rows: [
         {
           blocked: 25,
-          key: 'b2y_anna/default',
+          key: 'b2y/anna/default',
           queries: 250,
           statsOff: false,
         },

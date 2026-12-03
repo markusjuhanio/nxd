@@ -6,6 +6,7 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { deleteProfile } from '../../core/profiles/lifecycle.ts';
+import { profileKey } from '../../core/pure/format.ts';
 import { validName } from '../../core/pure/validate.ts';
 import {
   confirmOrCancel,
@@ -13,24 +14,21 @@ import {
   runEntry,
 } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { resolveStoreUser, storeProfileRow } from '../../core/users/users.ts';
+import { storeProfileRow } from '../../core/users/users.ts';
 
-const USAGE = 'usage: del-profile <user> <profile>';
+const USAGE = 'usage: del-profile <account> <user> <profile>';
 
 export const main = async (
   ctx: ServerContext,
   args: string[],
   io: Io,
 ): Promise<number> => {
-  // a missing user arg is a usage error. The profile usage check
-  // comes after the user resolves. The profile name is validated.
-  const usrArg = args[0];
-  if (!usrArg) {
-    throw new NxdError('usage', USAGE);
-  }
-  const usr = resolveStoreUser(ctx, usrArg);
-  const prof = args[1] ?? '';
-  if (prof === '') {
+  // account, user and profile are separate args; the profile name is
+  // validated
+  const acct = args[0] ?? '';
+  const user = args[1] ?? '';
+  const prof = args[2] ?? '';
+  if (acct === '' || user === '' || prof === '') {
     throw new NxdError('usage', USAGE);
   }
   if (!validName(prof)) {
@@ -39,17 +37,18 @@ export const main = async (
 
   // the row check happens here so a missing profile fails before the
   // prompt; deleteProfile checks again for callers that skip this step
-  const row = storeProfileRow(ctx, usr, prof);
+  const row = storeProfileRow(ctx, acct, user, prof);
+  const key = profileKey(acct, user, prof);
   if (row === null) {
-    throw new NxdError('not-found', `profile not found: ${usr}/${prof}`);
+    throw new NxdError('not-found', `profile not found: ${key}`);
   }
 
-  if (!(await confirmOrCancel(io, `delete ${usr}/${prof}? (y/n) `))) {
+  if (!(await confirmOrCancel(io, `delete ${key}? (y/n) `))) {
     return 1;
   }
 
-  await deleteProfile(ctx, usr, prof);
-  io.out.write(`deleted ${usr}/${prof}.\n`);
+  await deleteProfile(ctx, acct, user, prof);
+  io.out.write(`deleted ${key}.\n`);
   return 0;
 };
 

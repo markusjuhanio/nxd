@@ -20,7 +20,7 @@ import {
 } from '../../core/users/own-domains.ts';
 
 const USAGE =
-  'usage: allow-domain <user> <profile|all> <domain>  or  @<account> <domain>';
+  'usage: allow-domain <account> <user> <profile|all> <domain>  or  @<account> <domain>';
 
 export const main = async (
   ctx: ServerContext,
@@ -39,11 +39,11 @@ export const main = async (
     spec = { acct: first.slice(1) };
     rest = args.slice(1);
   } else {
-    if (args.length < 2) {
+    if (args.length < 3) {
       throw new NxdError('usage', USAGE);
     }
-    spec = { profile: args[1], user: first };
-    rest = args.slice(2);
+    spec = { account: args[0], profile: args[2], user: args[1] };
+    rest = args.slice(3);
   }
 
   const t = resolveOwnTarget(ctx, spec);
@@ -53,11 +53,14 @@ export const main = async (
   const domainArg = rest[0];
   const dom = requireOwnDomain(domainArg);
 
-  if (t.level === 'profile' && (t.prof === 'kids' || t.prof === 'threat')) {
+  if (
+    t.level === 'profile' &&
+    (t.profile === 'kids' || t.profile === 'threat')
+  ) {
     if (
       !(await confirmOrCancel(
         io,
-        `allowing ${domainArg} bypasses ${t.prof} protection for this name on ${t.usr}/${t.prof}. continue? (y/n) `,
+        `allowing ${domainArg} bypasses ${t.profile} protection for this name on ${t.label}. continue? (y/n) `,
       ))
     ) {
       return 1;
@@ -67,9 +70,7 @@ export const main = async (
   // a duplicate row reads 'already present', not 'allowed'
   const added = await addOwnDomain(ctx, t, 'allow', dom);
   const where =
-    t.level === 'profile'
-      ? t.label
-      : `${t.level === 'user' ? t.usr : t.label} (default and ads profiles)`;
+    t.level === 'account' ? `${t.label} (default and ads profiles)` : t.label;
 
   io.out.write(
     `${!added ? 'already present' : 'allowed'}: ${domainArg} for ${where}\n`,

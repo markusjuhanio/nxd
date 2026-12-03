@@ -3,10 +3,6 @@
 
 // profile and account-name style.
 export const NAME_RE = /^[a-z0-9]+$/;
-// full user id argument — no letter-start rule (unlike USER_NAME_RE).
-export const USER_ID_RE = /^[a-z0-9_]+$/;
-// rate-limit target: user id, "@account" or "ip"-style bare word.
-export const RATE_LIMIT_TARGET_RE = /^@?[a-z0-9_]+$/;
 // account id: starts with a letter, 2–16 chars.
 export const ACCOUNT_ID_RE = /^[a-z][a-z0-9]{1,15}$/;
 // user name part (before the "_"): starts with a letter, max 16 chars.
@@ -44,14 +40,6 @@ export const nameRuleMatches = (
   ruleName: string,
   below: boolean,
 ): boolean => (below ? sameOrBelow(host, ruleName) : host === ruleName);
-
-export const validUserId = (s: string): boolean => {
-  return USER_ID_RE.test(s);
-};
-
-export const validRateLimitTarget = (s: string): boolean => {
-  return RATE_LIMIT_TARGET_RE.test(s);
-};
 
 export const validAccountId = (s: string): boolean => {
   return ACCOUNT_ID_RE.test(s);

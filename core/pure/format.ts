@@ -139,6 +139,36 @@ export const cmpStr = (a: string, b: string): number => {
   return a < b ? -1 : a > b ? 1 : 0;
 };
 
+// The flat key shapes every non-relational consumer shares: the
+// acct/user[/profile] slash form in users.cdb aliases, config.cdb
+// keys, dnsdist tags/counters, stats/threat/debug file keys and CLI
+// output. The legacy underscore helpers exist only so the stats and
+// threat readers can match the old account_name keys during the
+// 90-day retention window.
+export const userKey = (acct: string, user: string): string => {
+  return `${acct}/${user}`;
+};
+
+export const profileKey = (
+  acct: string,
+  user: string,
+  profile: string,
+): string => {
+  return `${acct}/${user}/${profile}`;
+};
+
+export const legacyUserKey = (acct: string, user: string): string => {
+  return `${acct}_${user}`;
+};
+
+export const legacyProfileKey = (
+  acct: string,
+  user: string,
+  profile: string,
+): string => {
+  return `${acct}_${user}/${profile}`;
+};
+
 // numeric-descending sort on the leading number of "num rest" lines; ties
 // fall to a whole-line compare, also descending.
 export const sortNumDesc = (rows: { line: string; num: number }[]): void => {
@@ -191,6 +221,7 @@ export const readFields = (line: string, vars: number): string[] => {
 // URLs stay hidden and `show links` points at show-profile. The DoH URL
 // is the profile's SNI.
 export const addedProfileLines = (p: {
+  acct: string;
   dlPath: string;
   domain: string;
   dotResult: string;
@@ -200,7 +231,7 @@ export const addedProfileLines = (p: {
   user: string;
 }): string[] => {
   return [
-    `profile ${p.profile} added to user ${p.user}`,
+    `profile ${p.profile} added to user ${userKey(p.acct, p.user)}`,
     `DoH test: HTTP ${p.httpCode} (expected 200)`,
     `DoT test: ${p.dotResult === '' ? 'FAIL' : p.dotResult}`,
     `DoH:     ${dohUrl(p.sniHost)}`,
