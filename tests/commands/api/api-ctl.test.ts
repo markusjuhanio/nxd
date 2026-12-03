@@ -58,11 +58,11 @@ void test('api-ctl rejects bad arguments', async () => {
   assert.equal(stderrText(unknown.err), 'action not allowed\n');
 });
 
-void test('api-ctl getAccountById prints the account JSON', async () => {
+void test('api-ctl getAccount prints the account JSON', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();
 
-  assert.equal(await runMain(main, ctx, ['getAccountById', 'a1x'], io), 0);
+  assert.equal(await runMain(main, ctx, ['getAccount', 'a1x'], io), 0);
 
   const data = JSON.parse(stdoutText(out)) as {
     account?: string;
@@ -77,11 +77,11 @@ void test('api-ctl getAccountById prints the account JSON', async () => {
   assert.equal(stderrText(err), '');
 });
 
-void test('api-ctl getAccountById propagates not-found as error JSON', async () => {
+void test('api-ctl getAccount propagates not-found as error JSON', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();
 
-  assert.equal(await runMain(main, ctx, ['getAccountById', 'none'], io), 1);
+  assert.equal(await runMain(main, ctx, ['getAccount', 'none'], io), 1);
 
   assert.deepEqual(JSON.parse(stdoutText(out)), {
     error: { kind: 'not-found', message: 'unknown account: none' },

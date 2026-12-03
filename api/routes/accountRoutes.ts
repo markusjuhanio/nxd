@@ -7,7 +7,7 @@ import {
 } from '../schemas/accountUserSchema.ts';
 import { ctl } from '../server/ctl.ts';
 
-export const getAccountById = (fastify: FastifyInstance) => {
+export const getAccount = (fastify: FastifyInstance) => {
   fastify.get<{ Params: AccountParams }>(
     '/accounts/:accountId',
     {
@@ -22,7 +22,7 @@ export const getAccountById = (fastify: FastifyInstance) => {
   );
 };
 
-export const getUsersByAccountId = (fastify: FastifyInstance) => {
+export const getAccountUsers = (fastify: FastifyInstance) => {
   fastify.get<{ Params: AccountParams }>(
     '/accounts/:accountId/users',
     { schema: accountSchema },
@@ -37,7 +37,7 @@ export const getUsersByAccountId = (fastify: FastifyInstance) => {
   );
 };
 
-export const getAccountUserByUsername = (fastify: FastifyInstance) => {
+export const getAccountUser = (fastify: FastifyInstance) => {
   fastify.get<{ Params: AccountUserParams }>(
     '/accounts/:accountId/users/:userName',
     { schema: accountUserSchema },
@@ -57,8 +57,4 @@ export const getAccountUserByUsername = (fastify: FastifyInstance) => {
   );
 };
 
-export const accountRoutes = [
-  getAccountById,
-  getUsersByAccountId,
-  getAccountUserByUsername,
-];
+export const accountRoutes = [getAccount, getAccountUsers, getAccountUser];
