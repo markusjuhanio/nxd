@@ -2,25 +2,25 @@
 // Pure: no node: imports — safe for the browser clients and the API.
 
 // profile and account-name style.
-const NAME_RE = /^[a-z0-9]+$/;
+export const NAME_RE = /^[a-z0-9]+$/;
 // full user id argument — no letter-start rule (unlike USER_NAME_RE).
-const USER_ID_RE = /^[a-z0-9_]+$/;
+export const USER_ID_RE = /^[a-z0-9_]+$/;
 // rate-limit target: user id, "@account" or "ip"-style bare word.
-const RATE_LIMIT_TARGET_RE = /^@?[a-z0-9_]+$/;
+export const RATE_LIMIT_TARGET_RE = /^@?[a-z0-9_]+$/;
 // account id: starts with a letter, 2–16 chars.
 export const ACCOUNT_ID_RE = /^[a-z][a-z0-9]{1,15}$/;
 // user name part (before the "_"): starts with a letter, max 16 chars.
-const USER_NAME_RE = /^[a-z][a-z0-9]{0,15}$/;
+export const USER_NAME_RE = /^[a-z][a-z0-9]{0,15}$/;
 // qps limit.
-const QPS_RE = /^[0-9]+$/;
+export const QPS_RE = /^[0-9]+$/;
 // domain labels; the TLD is a full label too — 2–63 chars, no edge hyphen.
-const DOMAIN_RE =
+export const DOMAIN_RE =
   /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])$/;
 // the generated profile download-path shape (profiles/lifecycle.ts)
 // — 16 or 32 hex
-const DL_PATH_RE = /^p-(?:[0-9a-f]{16}|[0-9a-f]{32})$/;
+export const DL_PATH_RE = /^p-(?:[0-9a-f]{16}|[0-9a-f]{32})$/;
 // the store's profile SNI shape: <16-or-32 hex> + '.' + a domain
-const PROFILE_SNI_PREFIX_RE = /^(?:[0-9a-f]{16}|[0-9a-f]{32})\./;
+export const PROFILE_SNI_PREFIX_RE = /^(?:[0-9a-f]{16}|[0-9a-f]{32})\./;
 
 export const validName = (s: string): boolean => {
   return NAME_RE.test(s);

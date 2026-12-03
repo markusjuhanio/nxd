@@ -1,26 +1,20 @@
 import type { FastifyInstance } from 'fastify';
 
-import { validAccountId } from '../../core/pure/validate.ts';
+import { type AccountParams, accountSchema } from '../schemas/accountSchema.ts';
 import {
-  type AccountByIdParams,
-  accountByIdSchema,
-} from '../schemas/accountByIdSchema.ts';
+  type AccountUserParams,
+  accountUserSchema,
+} from '../schemas/accountUserSchema.ts';
 import { ctl } from '../server/ctl.ts';
 
 export const getAccountById = (fastify: FastifyInstance) => {
-  fastify.get<{ Params: AccountByIdParams }>(
+  fastify.get<{ Params: AccountParams }>(
     '/accounts/:accountId',
     {
-      schema: accountByIdSchema,
+      schema: accountSchema,
     },
     async (request, reply) => {
       const { accountId } = request.params;
-
-      if (!validAccountId(accountId)) {
-        return reply
-          .status(400)
-          .send({ error: `invalid account ID: ${accountId}` });
-      }
 
       const account = await ctl('getAccountById', [accountId]);
       reply.status(200).send(account);
@@ -29,21 +23,33 @@ export const getAccountById = (fastify: FastifyInstance) => {
 };
 
 export const getUsersByAccountId = (fastify: FastifyInstance) => {
-  fastify.get<{ Params: AccountByIdParams }>(
+  fastify.get<{ Params: AccountParams }>(
     '/accounts/:accountId/users',
-    { schema: accountByIdSchema },
+    { schema: accountSchema },
     async (request, reply) => {
       const { accountId } = request.params;
 
-      if (!validAccountId(accountId)) {
-        return reply
-          .status(400)
-          .send({ error: `invalid account ID: ${accountId}` });
-      }
+      const account = await ctl('getAccountById', [accountId]);
+      reply.status(200).send(account.rows);
+    },
+  );
+};
+
+export const getAccountUserByName = (fastify: FastifyInstance) => {
+  fastify.get<{ Params: AccountUserParams }>(
+    '/accounts/:accountId/users/:userName',
+    { schema: accountUserSchema },
+    async (request, reply) => {
+      const { accountId, userName } = request.params;
 
       const account = await ctl('getAccountById', [accountId]);
 
-      reply.status(200).send(account.rows);
+      const userInAccount = account.rows.find((row) => row.user === userName);
+      if (!userInAccount) {
+        return reply.status(403).send({ error: 'user not in account' });
+      }
+
+      reply.status(200).send(userInAccount);
     },
   );
 };
