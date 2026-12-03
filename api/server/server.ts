@@ -12,9 +12,9 @@ const fastify = Fastify({
 fastify.setErrorHandler(errorHandler);
 fastify.setNotFoundHandler(notFoundHandler);
 
-[...systemRoutes, ...accountRoutes].forEach((s) => {
-  fastify.register(s, { prefix: '/api' });
-});
+for (const route of [...systemRoutes, ...accountRoutes]) {
+  await fastify.register(route, { prefix: '/api' });
+}
 
 fastify.listen({ host: config.host, port: config.port }, (err) => {
   if (err) {
