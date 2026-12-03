@@ -35,7 +35,7 @@ export const getUsersByAccountId = (fastify: FastifyInstance) => {
   );
 };
 
-export const getAccountUserByName = (fastify: FastifyInstance) => {
+export const getAccountUserByUsername = (fastify: FastifyInstance) => {
   fastify.get<{ Params: AccountUserParams }>(
     '/accounts/:accountId/users/:userName',
     { schema: accountUserSchema },
@@ -57,5 +57,5 @@ export const getAccountUserByName = (fastify: FastifyInstance) => {
 export const accountRoutes = [
   getAccountById,
   getUsersByAccountId,
-  getAccountUserByName,
+  getAccountUserByUsername,
 ];
