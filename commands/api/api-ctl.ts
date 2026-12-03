@@ -46,7 +46,7 @@ export const allowedActions: {
   getUser: {
     action: (ctx, args) => getUser(ctx, args[0]),
     isValidArgs: (args: string[]) =>
-      args.length === 1 && validUserName(args[0]),
+      args.length === 1 && validUserName(args[0].split('_')[0]),
   },
   getUsers: {
     action: (ctx) => listUsers(ctx),

@@ -29,7 +29,9 @@ export const getUsersByAccountId = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { accountId } = request.params;
 
-      const users = await ctl('getUsers', [accountId]);
+      const account = await ctl('getAccount', [accountId]);
+      const users = account.rows;
+
       reply.status(200).send(users);
     },
   );
