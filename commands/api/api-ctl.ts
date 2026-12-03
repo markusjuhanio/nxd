@@ -11,6 +11,7 @@ import { type Io, isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import {
   getUser,
+  listAccountUsers,
   type ListedRow,
   listUsers,
   type UserDetails,
@@ -19,6 +20,7 @@ import {
 export type ApiCtlResult = {
   check: CheckData;
   getAccount: AccountDetails;
+  getAccountUsers: UserDetails[];
   getUser: UserDetails;
   getUsers: ListedRow[];
 };
@@ -40,6 +42,11 @@ export const allowedActions: {
   },
   getAccount: {
     action: (ctx, args) => getAccount(ctx, args[0]),
+    isValidArgs: (args: string[]) =>
+      args.length === 1 && validAccountId(args[0]),
+  },
+  getAccountUsers: {
+    action: (ctx, args) => listAccountUsers(ctx, args[0]),
     isValidArgs: (args: string[]) =>
       args.length === 1 && validAccountId(args[0]),
   },

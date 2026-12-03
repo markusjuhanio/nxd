@@ -89,6 +89,65 @@ void test('api-ctl getAccount propagates not-found as error JSON', async () => {
   assert.equal(stderrText(err), 'unknown account: none\n');
 });
 
+void test('api-ctl getAccountUsers prints the account users JSON', async () => {
+  const { ctx } = fixtureCtx();
+  const { err, io, out } = makeIo();
+
+  assert.equal(await runMain(main, ctx, ['getAccountUsers', 'a1x'], io), 0);
+
+  const rows = JSON.parse(stdoutText(out)) as {
+    account?: string;
+    accountLimit?: string;
+    profiles?: { profile: string }[];
+    user?: string;
+    userLimit?: string;
+  }[];
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows[0], {
+    account: 'a1x',
+    accountLimit: '500',
+    profiles: [{ profile: 'default' }, { profile: 'kids' }],
+    user: 'liisa',
+    userLimit: '100',
+  });
+  assert.equal(rows[1]?.user, 'matti');
+  assert.equal(stderrText(err), '');
+});
+
+void test('api-ctl getAccountUsers rejects bad arguments', async () => {
+  const { ctx } = fixtureCtx();
+
+  const noArgs = makeIo();
+  assert.equal(await runMain(main, ctx, ['getAccountUsers'], noArgs.io), 1);
+  assert.equal(stderrText(noArgs.err), 'bad arguments\n');
+
+  const extra = makeIo();
+  assert.equal(
+    await runMain(main, ctx, ['getAccountUsers', 'a1x', 'x'], extra.io),
+    1,
+  );
+  assert.equal(stderrText(extra.err), 'bad arguments\n');
+
+  const upper = makeIo();
+  assert.equal(
+    await runMain(main, ctx, ['getAccountUsers', 'A1x'], upper.io),
+    1,
+  );
+  assert.equal(stderrText(upper.err), 'bad arguments\n');
+});
+
+void test('api-ctl getAccountUsers propagates not-found as error JSON', async () => {
+  const { ctx } = fixtureCtx();
+  const { err, io, out } = makeIo();
+
+  assert.equal(await runMain(main, ctx, ['getAccountUsers', 'none'], io), 1);
+
+  assert.deepEqual(JSON.parse(stdoutText(out)), {
+    error: { kind: 'not-found', message: 'unknown account: none' },
+  });
+  assert.equal(stderrText(err), 'unknown account: none\n');
+});
+
 void test('api-ctl getUsers prints the users JSON', async () => {
   const { ctx } = fixtureCtx();
   const { err, io, out } = makeIo();

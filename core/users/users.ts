@@ -6,11 +6,13 @@ import type { ServerContext } from '../runtime/context.ts';
 import { limitValue, storeLimits } from '../dnsdist/limits.ts';
 import { dohUrl } from '../pure/doh.ts';
 import { userKey } from '../pure/format.ts';
+import { validAccountId } from '../pure/validate.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { type ProfileRow, readStore } from '../store/db.ts';
 import {
+  getAccountRow,
   getProfileRow,
   getUserRow,
   listProfileRows,
@@ -160,6 +162,39 @@ export const getUser = (
     user,
     userLimit: limitValue(limits, userKey(acct, user)),
   };
+};
+
+// listAccountUsers is the account's users list: one UserDetails per
+// user with all profiles nested, in first-seen store order. Throws
+// 'invalid' for a bad id shape and 'not-found' for an unknown account.
+export const listAccountUsers = (
+  ctx: ServerContext,
+  acct: string,
+): UserDetails[] => {
+  if (!validAccountId(acct)) {
+    throw new NxdError('invalid', `invalid account ID: ${acct}`);
+  }
+  const account =
+    readStore(ctx.dataDb, (db) => getAccountRow(db, acct)) ?? null;
+  if (account === null) {
+    throw new NxdError('not-found', `unknown account: ${acct}`);
+  }
+
+  const limits = storeLimits(ctx);
+  const profilesByUser = new Map<string, string[]>();
+  for (const p of storeProfiles(ctx, acct)) {
+    const profiles = profilesByUser.get(p.user) ?? [];
+    profiles.push(p.profile);
+    profilesByUser.set(p.user, profiles);
+  }
+
+  return [...profilesByUser.entries()].map(([user, profiles]) => ({
+    account: acct,
+    accountLimit: limitValue(limits, `@${acct}`),
+    profiles: profiles.map((profile) => ({ profile })),
+    user,
+    userLimit: limitValue(limits, userKey(acct, user)),
+  }));
 };
 
 export interface ProfileInstall {

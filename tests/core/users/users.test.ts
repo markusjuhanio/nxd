@@ -10,6 +10,7 @@ import { NxdError } from '../../../core/runtime/errors.ts';
 import {
   getProfile,
   getUser,
+  listAccountUsers,
   listUsers,
   profileRefsOf,
   requireStoreUser,
@@ -19,6 +20,7 @@ import {
   storeProfiles,
 } from '../../../core/users/users.ts';
 import {
+  ACCTS_C3Z,
   FIXTURE,
   fixtureCtx,
   fixtureRows,
@@ -112,6 +114,64 @@ void test('getUser throws typed errors', () => {
       return true;
     },
   );
+});
+
+void test('listAccountUsers returns one entry per user with nested profiles', () => {
+  const { ctx } = fixtureCtx();
+  // liisa's two profile rows group into one entry; matti has one
+  assert.deepEqual(listAccountUsers(ctx, 'a1x'), [
+    {
+      account: 'a1x',
+      accountLimit: '500',
+      profiles: [{ profile: 'default' }, { profile: 'kids' }],
+      user: 'liisa',
+      userLimit: '100',
+    },
+    {
+      account: 'a1x',
+      accountLimit: '500',
+      profiles: [{ profile: 'default' }],
+      user: 'matti',
+      userLimit: undefined,
+    },
+  ]);
+  // b2y: no shared limit, anna's own limit is '0'
+  assert.deepEqual(listAccountUsers(ctx, 'b2y'), [
+    {
+      account: 'b2y',
+      accountLimit: undefined,
+      profiles: [{ profile: 'default' }],
+      user: 'anna',
+      userLimit: '0',
+    },
+  ]);
+});
+
+void test('listAccountUsers throws typed errors', () => {
+  const { ctx } = fixtureCtx();
+  assert.throws(
+    () => listAccountUsers(ctx, 'none'),
+    (err: unknown) => {
+      assert.ok(err instanceof NxdError);
+      assert.equal(err.kind, 'not-found');
+      assert.equal(err.message, 'unknown account: none');
+      return true;
+    },
+  );
+  assert.throws(
+    () => listAccountUsers(ctx, 'A1x'),
+    (err: unknown) => {
+      assert.ok(err instanceof NxdError);
+      assert.equal(err.kind, 'invalid');
+      assert.equal(err.message, 'invalid account ID: A1x');
+      return true;
+    },
+  );
+});
+
+void test('listAccountUsers returns an empty list for a user-less account', () => {
+  const { ctx } = fixtureCtx({ rows: { accounts: ACCTS_C3Z } });
+  assert.deepEqual(listAccountUsers(ctx, 'c3z'), []);
 });
 
 void test('getProfile returns the install fields', () => {
