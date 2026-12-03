@@ -44,8 +44,6 @@ export const getAccountUser = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { accountId, userName } = request.params;
 
-      // getUser resolves the pair scoped to accountId — a foreign user
-      // is a not-found inside the lookup, never a mismatch
       const user = await ctl('getUser', [accountId, userName]);
 
       reply.status(200).send(user);
