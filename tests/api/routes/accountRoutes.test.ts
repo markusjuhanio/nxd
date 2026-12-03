@@ -16,10 +16,10 @@ const buildApp = async () => {
   return app;
 };
 
-void test('GET /account/A1x fails the schema pattern', async () => {
+void test('GET /accounts/A1x fails the schema pattern', async () => {
   const app = await buildApp();
   try {
-    const res = await app.inject({ method: 'GET', url: '/account/A1x' });
+    const res = await app.inject({ method: 'GET', url: '/accounts/A1x' });
     assert.equal(res.statusCode, 400);
     assert.match(res.body, /accountId/);
   } finally {
@@ -27,12 +27,37 @@ void test('GET /account/A1x fails the schema pattern', async () => {
   }
 });
 
-void test('GET /account with a 17-char id fails the schema pattern', async () => {
+void test('GET /accounts with a 17-char id fails the schema pattern', async () => {
   const app = await buildApp();
   try {
     const res = await app.inject({
       method: 'GET',
-      url: '/account/abcdefghijklmnopq',
+      url: '/accounts/abcdefghijklmnopq',
+    });
+    assert.equal(res.statusCode, 400);
+    assert.match(res.body, /accountId/);
+  } finally {
+    await app.close();
+  }
+});
+
+void test('GET /accounts/A1x/users fails the schema pattern', async () => {
+  const app = await buildApp();
+  try {
+    const res = await app.inject({ method: 'GET', url: '/accounts/A1x/users' });
+    assert.equal(res.statusCode, 400);
+    assert.match(res.body, /accountId/);
+  } finally {
+    await app.close();
+  }
+});
+
+void test('GET /accounts/A1x/users with a 17-char id fails the schema pattern', async () => {
+  const app = await buildApp();
+  try {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/accounts/abcdefghijklmnopq/users',
     });
     assert.equal(res.statusCode, 400);
     assert.match(res.body, /accountId/);

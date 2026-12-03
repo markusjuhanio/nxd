@@ -9,7 +9,7 @@ import { ctl } from '../server/ctl.ts';
 
 export const getAccountById = (fastify: FastifyInstance) => {
   fastify.get<{ Params: AccountByIdParams }>(
-    '/account/:accountId',
+    '/accounts/:accountId',
     {
       schema: accountByIdSchema,
     },
@@ -28,4 +28,24 @@ export const getAccountById = (fastify: FastifyInstance) => {
   );
 };
 
-export const accountRoutes = [getAccountById];
+export const getUsersByAccountId = (fastify: FastifyInstance) => {
+  fastify.get<{ Params: AccountByIdParams }>(
+    '/accounts/:accountId/users',
+    { schema: accountByIdSchema },
+    async (request, reply) => {
+      const { accountId } = request.params;
+
+      if (!validAccountId(accountId)) {
+        return reply
+          .status(400)
+          .send({ error: `invalid account ID: ${accountId}` });
+      }
+
+      const account = await ctl('getAccountById', [accountId]);
+
+      reply.status(200).send(account.rows);
+    },
+  );
+};
+
+export const accountRoutes = [getAccountById, getUsersByAccountId];
