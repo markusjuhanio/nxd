@@ -4,7 +4,7 @@ import { validAccountId } from '../../core/pure/validate.ts';
 import {
   type AccountByIdParams,
   accountByIdSchema,
-} from '../schemas/getAccountByIdSchema.ts';
+} from '../schemas/accountByIdSchema.ts';
 import { ctl } from '../server/ctl.ts';
 
 export const getAccountById = (fastify: FastifyInstance) => {
