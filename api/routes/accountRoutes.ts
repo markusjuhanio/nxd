@@ -16,7 +16,7 @@ export const getAccountById = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { accountId } = request.params;
 
-      const account = await ctl('getAccountById', [accountId]);
+      const account = await ctl('getAccount', [accountId]);
       reply.status(200).send(account);
     },
   );
@@ -29,8 +29,8 @@ export const getUsersByAccountId = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { accountId } = request.params;
 
-      const account = await ctl('getAccountById', [accountId]);
-      reply.status(200).send(account.rows);
+      const users = await ctl('getUsers', [accountId]);
+      reply.status(200).send(users);
     },
   );
 };
@@ -42,14 +42,15 @@ export const getAccountUserByUsername = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { accountId, userName } = request.params;
 
-      const account = await ctl('getAccountById', [accountId]);
+      const user = await ctl('getUser', [userName]);
 
-      const userInAccount = account.rows.find((row) => row.user === userName);
-      if (!userInAccount) {
-        return reply.status(403).send({ error: 'user not in account' });
+      if (user.account !== accountId) {
+        return reply
+          .status(403)
+          .send({ error: 'user does not belong to account' });
       }
 
-      reply.status(200).send(userInAccount);
+      reply.status(200).send(user);
     },
   );
 };

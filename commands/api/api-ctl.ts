@@ -6,13 +6,21 @@ import {
   getAccount,
 } from '../../core/accounts/accounts.ts';
 import { type CheckData, getCheck } from '../../core/checks/check.ts';
-import { validAccountId } from '../../core/pure/validate.ts';
+import { validAccountId, validUserName } from '../../core/pure/validate.ts';
 import { type Io, isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
+import {
+  getUser,
+  type ListedRow,
+  listUsers,
+  type UserDetails,
+} from '../../core/users/users.ts';
 
 export type ApiCtlResult = {
   check: CheckData;
-  getAccountById: AccountDetails;
+  getAccount: AccountDetails;
+  getUser: UserDetails;
+  getUsers: ListedRow[];
 };
 
 type ActionKey = keyof ApiCtlResult;
@@ -30,10 +38,19 @@ export const allowedActions: {
     action: (ctx) => getCheck(ctx),
     isValidArgs: (args: string[]) => args.length === 0,
   },
-  getAccountById: {
+  getAccount: {
     action: (ctx, args) => getAccount(ctx, args[0]),
     isValidArgs: (args: string[]) =>
       args.length === 1 && validAccountId(args[0]),
+  },
+  getUser: {
+    action: (ctx, args) => getUser(ctx, args[0]),
+    isValidArgs: (args: string[]) =>
+      args.length === 1 && validUserName(args[0]),
+  },
+  getUsers: {
+    action: (ctx) => listUsers(ctx),
+    isValidArgs: (args: string[]) => args.length === 0,
   },
 };
 
