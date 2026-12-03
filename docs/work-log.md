@@ -1,3 +1,44 @@
+## [2026-12-03 10:01] [nxd] [main] api account-route tests
+
+**Objective & Rationale**: cover the two new account endpoints (`getAccountUsers`, `getAccountUser`) and the api-ctl `getUser`/`getUsers` actions with tests; fix the stale `getAccountById` name in `ctl.test.ts` that breaks typecheck; then an independent change review of the owner's route commits.
+
+**Implementation Plan Summary**:
+- Plan: [api-route-tests.md](file:///Users/markus/nxd/.agents/plans/api-route-tests.md) — approved by owner 2026-12-03 (Medium); deviated once: the runner seam was built then reverted on the owner's call.
+- Route tests gain the missing userName pattern rejections; api-ctl tests gain `getUser`/`getUsers` cases; `ctl.test.ts` stale action name fixed.
+- `docs/ki/conventions.md` gained a rule: no test seams in `api/` code (owner request).
+
+**Walkthrough Summary**:
+- First built an optional `runner` register opt so route tests could fake the `ctl()` sudo spawn; the owner rejected test code in production files — reverted `accountRoutes.ts` fully, kept only schema-rejection route tests.
+- `accountRoutes.test.ts` gained 2 userName pattern tests (valid accountId, invalid userName → 400).
+- `api-ctl.test.ts` gained 6 tests for `getUser`/`getUsers`; `ctl.test.ts` stale `getAccountById` renamed to `getAccount` (was breaking typecheck).
+- `npm run check` green after the revert: typecheck, lint, prettier, 854 tests.
+
+**Evidence**:
+- Verified: plan approved — owner answer this session.
+- Verified: `tsc --noEmit` failed on `tests/api/server/ctl.test.ts` before the fix — command output this session.
+- Verified: focused route/ctl/api-ctl tests 27/27 pass; `npm run check` green — command output this session.
+
+**Execution Rules**:
+- Follow the plan file; change review before HANDOFF.
+
+**Current Status / TODOs**:
+- [x] implement plan
+- [x] `npm run check` green
+- [x] change review — 3 findings (1 high, 1 medium, 1 low), owner fixes them
+- [ ] owner fixes review findings, then commit
+
+**Blockers**: None
+
+**Files Modified**: tests/api/routes/accountRoutes.test.ts, tests/api/server/ctl.test.ts, tests/commands/api/api-ctl.test.ts, docs/ki/conventions.md, docs/work-log.md
+**Plan**: .agents/plans/api-route-tests.md
+**Git Context**: `dcd7532` rename account routes (head)
+**Cycle**: Started 2026-12-03 10:01; Finished -; Plan rounds 0 (skipped — Medium); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - Issues Found
+**Pushed**: N/A
+**Deployed**: Not needed
+**Status**: In progress
+
 ## [2026-12-01 21:10] [nxd] [main] deploy status tag names (roadmap item 11)
 
 **Objective & Rationale**: roadmap item 11 — `deploy status` prints the tag name when HEAD sits exactly on a tag, for a readable "which version is deployed" check.

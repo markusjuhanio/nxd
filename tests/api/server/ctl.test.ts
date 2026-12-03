@@ -13,14 +13,14 @@ void test('ctl returns parsed stdout on exit 0', async () => {
   const { calls, runner } = makeRunner({
     [bin.sudo]: () => ({ stdout: '{"account":"a1x"}\n' }),
   });
-  const result = await ctl('getAccountById', ['a1x'], runner);
+  const result = await ctl('getAccount', ['a1x'], runner);
   assert.deepEqual(result, { account: 'a1x' });
   assert.deepEqual(calls[0]?.argv, [
     bin.sudo,
     '-n',
     '/usr/bin/node',
     '/opt/nxd/commands/api/api-ctl.ts',
-    'getAccountById',
+    'getAccount',
     'a1x',
   ]);
 });
@@ -33,7 +33,7 @@ void test('ctl propagates the api-ctl error payload as NxdError', async () => {
         '{"error":{"kind":"not-found","message":"unknown account: a1x"}}\n',
     }),
   });
-  await assert.rejects(ctl('getAccountById', ['a1x'], runner), (err) => {
+  await assert.rejects(ctl('getAccount', ['a1x'], runner), (err) => {
     assert.ok(err instanceof NxdError);
     assert.equal(err.kind, 'not-found');
     assert.equal(err.message, 'unknown account: a1x');
@@ -45,7 +45,7 @@ void test('ctl throws generic error on plain failure', async () => {
   const { runner } = makeRunner({
     [bin.sudo]: () => ({ code: 1, stderr: 'boom' }),
   });
-  await assert.rejects(ctl('getAccountById', ['a1x'], runner), (err) => {
+  await assert.rejects(ctl('getAccount', ['a1x'], runner), (err) => {
     assert.ok(err instanceof NxdError);
     assert.equal(err.kind, 'failed');
     assert.equal(err.message, 'unexpected error');
@@ -57,7 +57,7 @@ void test('ctl throws generic error on garbage stdout', async () => {
   const { runner } = makeRunner({
     [bin.sudo]: () => ({ code: 1, stdout: 'not json' }),
   });
-  await assert.rejects(ctl('getAccountById', ['a1x'], runner), (err) => {
+  await assert.rejects(ctl('getAccount', ['a1x'], runner), (err) => {
     assert.ok(err instanceof NxdError);
     assert.equal(err.kind, 'failed');
     assert.equal(err.message, 'unexpected error');

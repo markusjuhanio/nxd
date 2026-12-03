@@ -44,7 +44,7 @@ export const getAccountUser = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { accountId, userName } = request.params;
 
-      const user = await ctl('getUser', [userName]);
+      const user = await ctl('getUser', [accountId, userName]);
 
       if (user.account !== accountId) {
         return reply

@@ -2,7 +2,7 @@ import Fastify from 'fastify';
 import assert from 'node:assert/strict';
 // tests/api/routes/accountRoutes.test.ts — only the rejections that
 // happen before the handler's ctl() call (which would spawn real sudo):
-// the schema's accountId pattern rejects bad shapes before it.
+// the schema's patterns reject bad shapes before it.
 import test from 'node:test';
 
 import { accountRoutes } from '../../../api/routes/accountRoutes.ts';
@@ -89,6 +89,34 @@ void test('GET /accounts/A1x/users/1-2-3 with a 17-char id fails the schema patt
     });
     assert.equal(res.statusCode, 400);
     assert.match(res.body, /accountId/);
+  } finally {
+    await app.close();
+  }
+});
+
+void test('GET /accounts/a1x/users/1-2-3 fails the userName pattern', async () => {
+  const app = await buildApp();
+  try {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/accounts/a1x/users/1-2-3',
+    });
+    assert.equal(res.statusCode, 400);
+    assert.match(res.body, /userName/);
+  } finally {
+    await app.close();
+  }
+});
+
+void test('GET /accounts/a1x/users/A1x fails the userName pattern', async () => {
+  const app = await buildApp();
+  try {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/accounts/a1x/users/A1x',
+    });
+    assert.equal(res.statusCode, 400);
+    assert.match(res.body, /userName/);
   } finally {
     await app.close();
   }
