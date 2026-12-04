@@ -514,9 +514,9 @@ void test('ct issues one query per uncovered brand keyword', async () => {
   ctx.deps.discoverFetch = fake.fetch;
   const result = await runDiscovery(ctx, ['ct']);
   assert.equal(result.sources[0].error, '');
-  // 41 uncovered brand keys + 2 generic terms; covered keys
+  // 42 uncovered brand keys + 2 generic terms; covered keys
   // (poppankki/spankki via 'pankki', omakanta via 'kanta') add no query
-  assert.equal(fake.calls.length, 43);
+  assert.equal(fake.calls.length, 44);
 });
 
 // --- runDiscovery orchestration ----------------------------------------
