@@ -3,6 +3,8 @@
 // the blocklist generator emits. Root-only; add/remove rebuild
 // blocklist.cdb immediately. Entries never print secrets — hosts and
 // dates only.
+import { existsSync } from 'node:fs';
+
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
@@ -15,6 +17,10 @@ import {
 import { localYmd, strOrDash } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
+import {
+  markScanReviewed,
+  scanQueueDbPath,
+} from '../../core/scamwatch/queue.ts';
 
 const USAGE =
   'usage: scan-entries [add <domain> [brand-key] [days] | remove <domain>]';
@@ -45,6 +51,11 @@ export const main = async (
     const brandKey = args[2] ?? '';
     const days = args.length > 3 ? Number(args[3]) : SCAN_ENTRY_DEFAULT_DAYS;
     const result = await scanEntryAdd(ctx, args[1], brandKey, days);
+    // a manual block is the owner's own verdict — clear the scan's
+    // review mark; existsSync keeps `add` from creating queue.sqlite
+    if (existsSync(scanQueueDbPath(ctx))) {
+      markScanReviewed(ctx, result.row.host);
+    }
     io.out.write(
       `${result.existed ? 'updated' : 'added'} ${result.row.host} · ` +
         `expires ${localYmd(result.row.expiresMs)}\n`,

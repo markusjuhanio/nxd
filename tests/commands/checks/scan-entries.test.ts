@@ -2,11 +2,17 @@
 // list/add/remove output shapes. fixtureCtx supplies the store and the
 // install/cp runner the publish on every write needs.
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/checks/scan-entries.ts';
 import { localYmd } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
+import {
+  getRow,
+  openScanQueue,
+  scanQueueDbPath,
+} from '../../../core/scamwatch/queue.ts';
 import {
   FIXTURE_NOW,
   fixtureCtx,
@@ -99,4 +105,43 @@ void test('remove prints removed; a ghost row exits 1 with the not-found text', 
     1,
   );
   assert.equal(stderrText(ghost.err), 'no scan entry: scam.example.com\n');
+});
+
+void test('add marks the matching unreviewed scan row as reviewed', async () => {
+  const { ctx } = fixtureCtx();
+  const db = openScanQueue(ctx);
+  try {
+    db.prepare(
+      'INSERT INTO scan_queue (host, budget_host, lane, state, outcome, verdict, ' +
+        'report_count, scan_started_ms, scan_finished_ms, cache_until_ms, session_id, ' +
+        'acus, cost, error, source, reviewed_ms, created_ms, updated_ms) ' +
+        "VALUES ('scam.example.com', 'scam.example.com', 'background', 'done', 'scam', " +
+        "'review', 1, 1, 1, 0, '', NULL, NULL, '', 'phishtank', 0, 1, 1)",
+    ).run();
+  } finally {
+    db.close();
+  }
+
+  assert.equal(
+    await runMain(main, ctx, ['add', 'scam.example.com'], makeIo().io),
+    0,
+  );
+
+  const check = openScanQueue(ctx);
+  try {
+    const row = getRow(check, 'scam.example.com');
+    assert.ok(row !== undefined);
+    assert.notEqual(row.reviewedMs, 0);
+  } finally {
+    check.close();
+  }
+});
+
+void test('add does not create the scan queue DB when none exists', async () => {
+  const { ctx } = fixtureCtx();
+  assert.equal(
+    await runMain(main, ctx, ['add', 'other.example.com'], makeIo().io),
+    0,
+  );
+  assert.equal(existsSync(scanQueueDbPath(ctx)), false);
 });

@@ -1,3 +1,86 @@
+## [2026-12-04 17:18] [nxd] [main] scan-entries add clears scan review mark
+
+**Objective & Rationale**: a manually blocked domain should leave the scan-queue review list by itself — the owner already handled it; auto-blocked `candidate` scans stay in review as the safety check.
+
+**Implementation Plan Summary**:
+- Plan: [scan-entries-review-clear.md](file:///Users/markus/nxd/.agents/plans/scan-entries-review-clear.md) — approved by owner 2026-12-04 (Medium, complexity 3/10).
+- `commands/checks/scan-entries.ts` calls `markScanReviewed(ctx, result.row.host)` after `scanEntryAdd`, guarded by `existsSync(scanQueueDbPath(ctx))` so `add` never creates `queue.sqlite` as a side effect.
+- `scanEntryPublish` is a separate writer — auto-blocked `candidate` rows are untouched and stay in review.
+- Command-list text, tests and KI/manual docs updated.
+
+**Walkthrough Summary**:
+- `commands/checks/scan-entries.ts` calls `markScanReviewed(ctx, result.row.host)` after `scanEntryAdd`, guarded by `existsSync(scanQueueDbPath(ctx))` so `add` never creates `queue.sqlite` when no scan ever ran.
+- Command-list text gained `(clears the scan review mark)`; two new command tests (review mark set, no queue DB created).
+- Docs: KI `05-monitoring-and-cli.md` (scan-entries + scan-review rows), KI `01-shared-core.md` (markScanReviewed callers), Finnish manual `01-manual.md`, `02-reference.md` (command row + review paragraph), `03-troubleshooting.md` (scan-review row).
+- Change review round 1: 1 low finding — quick-reference manual missed the new path; fixed by adding the clause to `01-manual.md`. Round 2 clean.
+
+**Evidence**:
+- Verified: `markScanReviewed` matches only done `candidate`/`review` rows with `reviewed_ms = 0` — core/scamwatch/queue.ts:620-634 this session.
+- Verified: `scanEntryPublish` does not go through `scanEntryAdd` — core/lists/entries.ts:79-115 vs 182+ this session.
+- Verified: `check` guards `scanQueueStatus` with `existsSync` so an absent queue DB shows `unknown` — core/checks/check.ts:530 this session; the add path gets the same guard.
+- Verified: `npm run check` — 902 tests pass, tsc/eslint/prettier clean — this session.
+- Verified: change review round 2 no findings — verifier report this session.
+
+**Execution Rules**:
+- None beyond repo conventions.
+
+**Current Status / TODOs**:
+- [x] plan approved
+- [x] implement command change + tests + docs
+- [x] local checks + change review (2 rounds, clean)
+- [ ] owner commit approval, push, deploy
+
+**Blockers**: None
+
+**Files Modified**: commands/checks/scan-entries.ts, core/system/command-list.ts, tests/commands/checks/scan-entries.test.ts, tests/core/system/command-list.test.ts, docs/ki/server/05-monitoring-and-cli.md, docs/ki/core/01-shared-core.md, docs/manual/01-manual.md, docs/manual/02-reference.md, docs/manual/03-troubleshooting.md
+**Plan**: .agents/plans/scan-entries-review-clear.md
+**Git Context**: `c4b11c1` update work log for phishtank discovery source (head)
+**Cycle**: Started 2026-12-04 17:18; Finished -; Plan rounds -; Change rounds 2; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
+## [2026-12-04 17:03] [nxd] [main] post-quantum age backups (roadmap 12 stage 2, plan approved)
+
+**Objective & Rationale**: roadmap item 12 stage 2 — migrate backups to post-quantum `age` (`age1pq1…` recipients); Debian trixie's packaged `age` 1.2.1 has no PQ support, so the plan installs upstream `age` v1.3.2 by hand.
+
+**Implementation Plan Summary**:
+- Plan: [age-pq-backups.md](file:///Users/markus/nxd/.agents/plans/age-pq-backups.md) — approved by owner 2026-12-04 (Planned, complexity 7/10, 2 review rounds clean); implementation continues in a new session per owner.
+- Owner generates the `age-keygen -pq` identity on the Mac (only the public key enters `server/backup-recipient.txt`); upstream `age` v1.3.2 → `/usr/local/bin/age` on mini (sha256-verified; Debian `/usr/bin/age` stays as rollback); one-line `bin.age` path change; KI + Finnish manual docs in the same commit.
+- Old `age1…` backups stay classically protected; both private keys kept.
+
+**Walkthrough Summary**:
+- Verified Debian trixie ships `age` 1.2.1 (no PQ); PQ support is native from upstream v1.3.0; the Mac already runs v1.3.2 with `age-keygen -pq`.
+- `age-plugin-pq` rejected: the nightly backup runs under cron with a minimal PATH, and plugin lookup depends on that PATH.
+- Plan review round 1: 3 low findings fixed (placeholder step dropped, v1.3.2-over-v1.4.0 rationale corrected, private-key custody step added); round 2 clean.
+
+**Evidence**:
+- Verified: Debian trixie `age` = 1.2.1-1 — packages.debian.org fetch this session.
+- Verified: upstream v1.3.2 linux-amd64 tarball sha256 `cbe24006…ac10` — downloaded from the official release URL this session; independent reviewer re-verified.
+- Verified: `bin.age` = `/usr/bin/age` (`core/runtime/bin.ts:4`), sole call site `core/system/backups.ts:250`; `core/system/restore.ts:455` uses bare `age` on the Mac.
+- Verified: plan approved — owner "lets implement in a new session" this session.
+
+**Execution Rules**:
+- Private identity never on mini or in git; the owner runs all server steps; no secrets in output or commits.
+
+**Current Status / TODOs**:
+- [x] plan written, reviewed (2 rounds), approved
+- [ ] implement plan (new session): owner keygen → recipient swap + `bin.age` + docs → `npm run check` → change review → owner steps (install age on mini, deploy, `sudo backup`, `restore-test`)
+
+**Blockers**: None — implementation continues in a new session per owner.
+
+**Files Modified**: none (plan + review reports live in git-ignored `.agents/`)
+**Plan**: .agents/plans/age-pq-backups.md
+**Git Context**: `c4b11c1` update work log for phishtank discovery source (head at planning time; HEAD moved on since)
+**Cycle**: Started 2026-12-04 14:20; Finished -; Plan rounds 2; Change rounds -; Owner steps -/-
+
+**Verification Status**: Not Verified
+**Pushed**: N/A
+**Deployed**: Not needed
+**Status**: In progress
+
 ## [2026-12-04 15:01] [nxd] [main] phishtank discovery source
 
 **Objective & Rationale**: add PhishTank's verified-online phishing feed as a third background discovery source; the feed already lists confirmed brand phishing (the owner's `aon-okta.com` test case is in it) and the OpenPhish community feed is unavailable (registration closed).
