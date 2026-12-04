@@ -97,6 +97,8 @@ export interface ServerContext {
   scanDir: string;
   statsDir: string;
   threatsDir: string;
+  wireguardDir: string;
+  wireguardTransferDir: string;
 }
 
 export const serverContext: ServerContext = {
@@ -166,4 +168,6 @@ export const serverContext: ServerContext = {
   scanDir: '/var/lib/nxd-scan',
   statsDir: '/var/lib/nxd-stats',
   threatsDir: '/var/lib/nxd-threats',
+  wireguardDir: '/etc/wireguard',
+  wireguardTransferDir: '/home/markus/configs',
 };

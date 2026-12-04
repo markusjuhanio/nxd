@@ -219,6 +219,10 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (`A`) tai `::` (`AAAA`)
 | `deploy [status|dry-run|<commit>]` | vie repon muutokset palvelimelle; tarkistaa ja palauttaa vanhat tiedostot virheen sattuessa | 
 | `file-check [accept]` | näyttää valvottujen tiedostojen muutokset tai hyväksyy nykytilan | 
 | `sync-dnsdist-cert` | kopioi Let's Encrypt -varmenteen `dnsdist`-palvelimelle | 
+| `wg-psk inventory` | näyttää jokaisen WireGuard-laitteen jaettavan avaimen (`PresharedKey`) tilan: konfiguraatiossa, avaintiedostossa ja laitteelle siirrettävässä asetuksessa — avaimia ei koskaan tulosteta | 
+| `wg-psk rotate <laite>` | vaihtaa yhden WireGuard-laitteen jaettavan avaimen uuteen; vanha avain varastoidaan palautusta varten, ja laite saa uudet asetukset | 
+| `wg-psk verify <laite>` | tarkistaa, että laitteen jaettu avain vastaa konfiguraatiota ja että laitteen kättely on tuore | 
+| `wg-psk rollback <laite>` | palauttaa laitteen edellisen jaetun avaimen |
 | `update-caddy [--build-only]` | kääntää Caddyn uudelleen (`xcaddy`) | 
 | `build-public-page [tili käyttäjä]` | rakentaa julkisen sivun pohjasta (ilman argumentteja käyttäjälle `nxd/public`; muu käyttäjä vaatii ensin vahvistuksen `(y/n)`) | 
 | `public-page on|off` | julkaisee julkisen sivun tai poistaa sen näkyvistä | 

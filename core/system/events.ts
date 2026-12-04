@@ -11,6 +11,7 @@ import { makeIpTagger } from '../checks/iptag.ts';
 import { parseRatelimitEntries } from '../dnsdist/ratelimit.ts';
 import { dohDelta, dohDump } from '../dnsdist/stats.ts';
 import { localYmdHms } from '../pure/format.ts';
+import { parseWgShowRows } from '../pure/wireguard.ts';
 import { bin } from '../runtime/bin.ts';
 import { stream } from '../runtime/exec-stream.ts';
 import { run } from '../runtime/exec.ts';
@@ -399,28 +400,26 @@ export const liveEvents = async (
   // the seed map: a changed timestamp string later prints as a new
   // handshake, except '0' (no handshake yet)
   const hs = new Map<string, string>();
-  for (const line of (await wgShow('latest-handshakes')).split('\n')) {
-    const f = line.trim().split(/\s+/);
-    if (f.length >= 2) {
-      hs.set(f[0], f[1]);
+  for (const row of parseWgShowRows(await wgShow('latest-handshakes'))) {
+    if (row.value !== '') {
+      hs.set(row.key, row.value);
     }
   }
 
   const vpnTimer = setInterval(() => {
     void (async () => {
-      for (const line of (await wgShow('latest-handshakes')).split('\n')) {
-        const f = line.trim().split(/\s+/);
-        if (f.length < 2) {
+      for (const row of parseWgShowRows(await wgShow('latest-handshakes'))) {
+        if (row.value === '') {
           continue;
         }
-        const [k, t] = f;
+        const k = row.key;
+        const t = row.value;
         if (t !== '0' && (hs.get(k) ?? '0') !== t) {
           // every matching line prints; the part before / is the ip
           const vip = stripCtl(
-            (await wgShow('allowed-ips'))
-              .split('\n')
-              .filter((l) => l.trim().split(/\s+/)[0] === k)
-              .map((l) => (l.trim().split(/\s+/)[1] ?? '').split('/')[0])
+            parseWgShowRows(await wgShow('allowed-ips'))
+              .filter((r) => r.key === k)
+              .map((r) => r.value.split('/')[0])
               .join('\n'),
           );
           emit(`${nowHms()}  ${ESC}[36mVPN   ${vip} handshake${ESC}[0m`);

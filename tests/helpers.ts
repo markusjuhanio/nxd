@@ -538,6 +538,8 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     scanDir: join(dir, 'scan'),
     statsDir,
     threatsDir,
+    wireguardDir: join(dir, 'wireguard'),
+    wireguardTransferDir: join(dir, 'wireguard-transfer'),
   };
   mkdirSync(paths.backupRoot, { recursive: true });
   mkdirSync(paths.debugDir, { recursive: true });

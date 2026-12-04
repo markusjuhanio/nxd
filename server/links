@@ -53,6 +53,7 @@
 /usr/local/bin/show-users|/opt/nxd/commands/users/show-users.ts
 
 /usr/local/bin/sync-dnsdist-cert|/opt/nxd/commands/system/sync-dnsdist-cert.ts
+/usr/local/bin/wg-psk|/opt/nxd/commands/system/wg-psk.ts
 
 /usr/local/bin/update-all-profiles|/opt/nxd/commands/users/update-all-profiles.ts
 

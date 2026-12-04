@@ -341,7 +341,7 @@ Odotettu rivi sisältää `mlkem768x25519-sha256`. Myös vanhempi `sntrup761x255
 
 1. Kartoita, mitkä asiakkaat tukevat TLS 1.3:a ja `X25519MLKEM768`-ryhmää.
 
-2. Lisää jokaiselle WireGuard-laitteelle oma vahva `PresharedKey` ja testaa yhteys.
+2. Lisää jokaiselle WireGuard-laitteelle oma vahva `PresharedKey` ja testaa yhteys — inventaario, käännöt ja tarkistus hoitaa `wg-psk`-komento.
 
 3. Luo varmuuskopioita varten `age1pq1…`-avainpari ja testaa salaus sekä purku ennen käyttöönottoa.
 
@@ -623,17 +623,23 @@ PresharedKey = <tähän laitteeseen kuuluva satunnainen avain>
 
 Sitä ei lähetetä koskaan verkon yli. Jokaisen tunnelin kättely sekoittaa sen istuntoavaimiin, joten pelkän Curve25519-kättelyn murtaminen ei riitä tallenteiden purkuun, jos lisäavain pysyy salaisena.
 
-Käytännön vaatimukset ovat tärkeämpiä kuin itse asetusrivi:
+Käytännön vaatimukset ovat tärkeämpiä kuin itse asetusrivi. Operaatiot hoitaa `wg-psk`-komento (`commands/system/wg-psk.ts`), joka ei koskaan tulosta avaimia komentoriville, lokiin tai Git-historiaan:
 
-- Luo jokaiselle laitteelle oma korkealaatuinen satunnainen avain, esimerkiksi `wg genpsk`-komennolla.
+- `wg-psk inventory` näyttää jokaisen PiVPN-laitteen jaettavan avaimen tilan: konfiguraatiossa (`wg0.conf`), avaintiedostossa (`/etc/wireguard/keys/<nimi>_psk`), kanonisessa asiakasasetuksessa (`/etc/wireguard/configs/`) ja siirrettävässä asetuksessa (`~/configs/`) sekä viimeisimmän kättelyn iän. Komento epäonnistuu, jos jokin suoja-arvo puuttuu tai poikkeaa.
 
-- Jaa avain turvallista reittiä, ei tavallisena tekstiviestinä tai sähköpostina. Hyvä tapa on jo suojattu paikallinen siirto.
+- `wg-psk rotate <laite>` (laite = nimi tai sen `10.233.34.x`-osoite) luo uuden korkean entropian jaetun avaimen ja asentaa sen kerralla jokaiseen paikkaan: avaintiedostoon, palvelimen konfiguraatioon ja molempiin asiakasasetuksiin. Vanha avain kopioidaan ensin kansioon `/etc/wireguard/psk-backups/` (oikeudet `600`/`700`) palautusta varten, ja ajonaikainen arvo otetaan käyttöön `wg set`-komennolla — salaisuus ei koskaan päädy komentoriviargumenttiin. Jos jokin vaihe epäonnistuu, vanha avain palautetaan kaikkiin paikkoihin. Komento kysyy ensin `(y/n)`, koska laitteen tunneli katkeaa, kunnes laite asentaa uudet asetukset.
+
+- `wg-psk verify <laite>` tarkistaa, että laitteen ajonaikainen jaettu avain vastaa konfiguraatiota ja että viimeisin kättely on tuore (alle `5` minuuttia ja uudempi kuin käännön aikaleima `/etc/wireguard/psk-state/`-kansiossa). Tulostaa esim. `verify 10.233.34.2: ok · handshake 1m`.
+
+- `wg-psk rollback <laite>` palauttaa laitteen uusimman varmuuskopioidun jaetun avaimen samoihin paikkoihin.
+
+- Uusi avain siirretään laitteelle siirrettävästä asiakasasetuksesta (`~/configs/`), jonka `rotate` päivittää automaattisesti — asenna se laitteelle uudelleen käännön jälkeen.
 
 - Älä käytä samaa avainta kahdella laitteella. Yhden laitteen vuoto ei saa paljastaa muiden tunnelien lisäavainta.
 
 - Vaihda avain säännöllisesti ja aina, jos epäilet vuotoa.
 
-- Jos laite katoaa, poista sen WireGuard-profiili (`pivpn -r <nimi>`). Jos lisäavaimen epäillään vuotaneen muuten, vaihda se sekä palvelimella että laitteella samalla kertaa.
+- Jos laite katoaa, poista sen WireGuard-profiili (`pivpn -r <nimi>`). Jos vain jaetun avaimen epäillään vuotaneen, `wg-psk rotate <laite>` riittää ilman koko profiilin poistoa.
 
 Koska `PresharedKey` pitää asentaa molempiin päihin, tunneli katkeaa, jos vain toinen pää muutetaan. Muutos tehdään siis yhdellä huoltokerralla: ensin yksi testilaite, sitten loput.
 

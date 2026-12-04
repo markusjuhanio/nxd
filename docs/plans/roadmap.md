@@ -329,6 +329,21 @@ Approved by owner 2026-11-30 — placed right after the readability series (item
 
 Owner request 2026-11-30, small change: `deploy status` prints the tag name when HEAD sits exactly on a tag — nicer output for the "which version is deployed" check. Tag listing/reachability details are the task's plan's call. **done** 2026-12-01, commit `show tag names in deploy status` — the shared deploy header resolves `git tag --points-at` for the repo HEAD and the deployed hash and prints a `(tag)` suffix on tagged commits only; `deploy status` still never fetches, so a pushed tag appears after the next fetching deploy mode.
 
+## 12. Post-quantum migration (staged)
+
+**Model: SWE-2 Flash Max.**
+
+Owner work order 2026-12-04 — move the service to post-quantum cryptography in safe, reviewable stages. Every stage is its own commit. No stage weakens existing security, breaks clients without warning, or enforces a restriction before live verification proves compatibility. Rollback paths are kept for every production-facing change.
+
+1. **WireGuard shared keys** — a `wg-psk` command inventories, rotates, verifies and rolls back per-peer pre-shared keys without printing secrets; live rotation of the approved test peer is the owner verification step.
+2. **Post-quantum age backups** — check the installed `age` for `age1pq1` recipient support, pick the safest install path if it is too old, generate the identity outside git, swap only the public recipient in `server/backup-recipient.txt`, and prove one non-production encrypt/decrypt round trip before relying on it.
+3. **P-384 certificates** — configure Caddy `key_type p384`, let renewal reissue the wildcard, sync it into dnsdist via `sync-dnsdist-cert`, and refresh signed profiles. Stronger interim classical authentication, not post-quantum.
+4. **Client inventory** — list every DoH/DoT client and device, record OS/version, TLS 1.3 and X25519MLKEM768 support in a compatibility matrix; no enforcement before this is complete.
+5. **TLS 1.3 minimum** — require TLS 1.3 on Caddy's public endpoints and dnsdist's DoT listener; verify TLS 1.2 fails and TLS 1.3 succeeds.
+6. **Hybrid-only key exchange** — only after stage 4 proves compatibility, restrict TLS key exchange to X25519MLKEM768 or the strongest practical standardized hybrid group; a classical-only client must fail, not silently fall back.
+7. **SSH post-quantum KEX** — verify `mlkem768x25519-sha256` (or another approved hybrid) is negotiated; SSH is the admin path, so no broad restriction until access recovery is certain.
+8. **Final documentation** — record what is post-quantum protected, what stays classical or interim-hardened, which old backups stay classically encrypted, client requirements, TLS failure behavior, and every rollback/key-rotation procedure.
+
 ## Parked — no slot in the order
 
 - **Legal gates before opening to anyone outside the family** (`docs/plans/legal-checklist.md`): NIS2 duties — ask Kyberturvallisuuskeskus whether a small private free resolver is in scope, operator register, risk model (§1); terms of use before opening or charging (§5); ISP contract check (§3); business setup — toiminimi, payments, account privacy text, Pro "coming soon" page, DPA at the first business customer (§4, §6).

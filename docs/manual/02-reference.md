@@ -664,6 +664,10 @@ Komennot ovat linkkejä kansiossa `/usr/local/bin` ja nostavat itsensä tarvitta
 | `file-check [accept]` | muuttuneet tiedostot; hyväksy nykytila | 
 | `sudo backup` | varmuuskopio USB-levylle; salattu `age`-avaimella, yöajastettu | 
 | `sync-dnsdist-cert` | tarkistaa varmenneparin (jäsentyy + avaimet täsmäävät), kopio `dnsdist`-palvelimelle + uudelleenkäynnistys | 
+| `wg-psk inventory` | WireGuard-laitteiden jaettavien avainten (`PresharedKey`) inventaariota: jokaisesta laitteesta tulostuu rivi, jossa näkyy avaimen tila konfiguraatiossa, avaintiedostossa ja siirrettävässä asetuksessa sekä viimeisimmän kättelyn ikä — avaimet itse eivät koskaan tulostu; komento epäonnistuu, jos jokin suoja-arvo puuttuu tai poikkeaa tai jos kaksi laitetta jakaa saman avaimen. Puuttuva siirrettävä asetus (`copy missing`) ei yksinään kaada komentoa | 
+| `wg-psk rotate <laite>` | luo ja asentaa laitteelle uuden jaetun avaimen (kohde: nimi tai `10.233.34.x`-tyyppinen IP-osoite — sama syntaksi `verify`- ja `rollback`-komennoissa): vanha avain varastoidaan kansioon `/etc/wireguard/psk-backups/` (palautusta varten), avain päivittyy avaintiedostoon, palvelimen konfiguraatioon ja molempiin asiakasasetuksiin, ja ajonaikainen arvo otetaan käyttöön `wg set`-komennolla. Kysyy ensin `(y/n)` — laitteen tunneli katkeaa, kunnes se saa uudet asetukset. Jos kirjoitus tai käyttöönotto epäonnistuu, vanha avain palautetaan kaikkialle | 
+| `wg-psk verify <laite>` | varmistaa, että laitteen ajonaikainen jaettu avain vastaa konfiguraatiota ja että viimeisin kättely on tuore (alle `5 min` ja uudempi kuin käännön aikaleima `psk-state/`-kansiossa); tulostaa esim. `verify 10.233.34.2: ok · handshake 1m` | 
+| `wg-psk rollback <laite>` | palauttaa laitteen uusimman varmuuskopioidun jaetun avaimen ja kysyy ensin `(y/n)` | 
 | `update-caddy [--build-only]` | Caddyn rakennus ja vaihto | 
 | `build-public-page [tili käyttäjä]` (ilman argumentteja `nxd public`, muu kohde vaatii vahvistuksen `(y/n)`), `public-page on\|off` | julkinen sivu | 
 | `commands` | komentolista | 
@@ -738,7 +742,7 @@ Kaikki skriptit on siirretty TypeScriptiin ja `bash`-versiot on poistettu (`S12`
 | `/etc/systemd/system/dnsdist.service.d/` | `override.conf` (käyttäjä `_dnsdist`), `hardening.conf` (*sandboxing*) | 
 | `/etc/unbound/unbound.conf.d/` | `unbound`, `hardening.conf`, `resolver.conf`, `performance.conf`, `local-names.conf`; konekohtainen `host-threads.conf` (ei repossa) | 
 | `/etc/ufw/before.rules`, `before6.rules` | yhteysrajat, `dnsdist`- ja Caddy-palvelimien lähtevän liikenteen rajoitus | 
-| `/etc/wireguard/`, `/etc/pivpn/` | VPN | 
+| `/etc/wireguard/`, `/etc/pivpn/` | VPN; `/etc/wireguard/psk-backups/` pitää vanhat jaetut avaimet (`wg-psk`-käännön palautusta varten) ja `/etc/wireguard/psk-state/` käännöiden aikaleimat | 
 | `/etc/ovh-dynhost.env` | DynHost-tunnus (`root`, oikeudet `600`) | 
 | `/etc/devin-api.env` | `DEVIN_API_KEY` ja `DEVIN_ORG_ID` yksityistä skanneria varten; valinnainen `DEVIN_MODE` hyväksyy arvot `fast`, `fast-ultra`, `fusion`, `lite`, `normal` tai `ultra` (oletusarvo `lite`). Valinnaiset numeeriset budjettiavaimet ovat `SCAN_MAX_SCANS_PER_DAY` (`4`), `SCAN_MAX_SCANS_PER_MONTH` (`120`), `SCAN_MAX_ACU_PER_MONTH` (`30`) ja `SCAN_MAX_DOMAIN_SCANS_PER_DAY` (`1`). Tiedosto on `root`-käyttäjän omistuksessa oikeuksilla `600`, ei repossa eikä varmuuskopiossa | 
 | `/etc/ssh/sshd_config.d/00-hardening.conf`, `10-no-password.conf` | SSH vain avaimella, ei salasanalla, ei *root*-kirjautumista, ei tunneleita, `MaxAuthTries 3` | 

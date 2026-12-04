@@ -18,6 +18,7 @@ import type { CaddyEntry } from '../system/caddy.ts';
 import { dohHttpStatus } from '../dnsdist/doh.ts';
 import { DOH_PATH, MOBILECONFIG_FILE } from '../pure/doh.ts';
 import { awkNum, cmpStr } from '../pure/format.ts';
+import { parseWgShowRows, WG_ACTIVE_SEC } from '../pure/wireguard.ts';
 import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 import { mtimeSec } from '../runtime/fsx.ts';
@@ -218,7 +219,7 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
 // WireGuard peers
 
 // `wg show wg0 latest-handshakes`: peer count, peers whose handshake is
-// under 300 s old, and the newest handshake epoch (0 = none). nowSec
+// under WG_ACTIVE_SEC old, and the newest handshake epoch (0 = none). nowSec
 // defaults off ctx so every caller compares against the same clock.
 export const wgPeers = async (
   ctx: ServerContext,
@@ -234,14 +235,10 @@ export const wgPeers = async (
   let active = 0;
   let lastHandshakeSec = 0;
   let peers = 0;
-  for (const line of out.split('\n')) {
-    if (line.trim() === '') {
-      continue;
-    }
-
+  for (const row of parseWgShowRows(out)) {
     peers++;
-    const t = awkNum(line.trim().split(/\s+/)[1] ?? '');
-    if (t > 0 && nowSec - t < 300) {
+    const t = awkNum(row.value);
+    if (t > 0 && nowSec - t < WG_ACTIVE_SEC) {
       active++;
     }
     if (t > lastHandshakeSec) {

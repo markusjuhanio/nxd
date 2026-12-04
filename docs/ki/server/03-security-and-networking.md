@@ -12,6 +12,8 @@ related_files:
   - commands/api/api-ctl.ts
   - api/server/ctl.ts
   - commands/system/ovh-dyn.ts
+  - commands/system/wg-psk.ts
+  - core/system/wireguard.ts
   - core/system/dyndns.ts
   - commands/system/sync-dnsdist-cert.ts
   - core/dnsdist/dnsdist.ts
@@ -34,6 +36,7 @@ Defense-in-depth posture: minimal attack surface, 3-tier rate limiting, system s
 | **SSH Hardening** | `PermitRootLogin no`, `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, public-key auth only; `MaxAuthTries 3`, `X11Forwarding`/`AllowTcpForwarding`/`AllowAgentForwarding` all `no` (no ssh tunnels in use). | `/etc/ssh/sshd_config.d/00-hardening.conf` + `10-no-password.conf`. |
 | **Sudo Retention** | Password cached for 15 minutes. | `/etc/sudoers.d/10-timeout`. |
 | **API Sudo** | `nxd-api` may run only `/usr/bin/node /opt/nxd/commands/api/api-ctl.ts *` without a password; the command whitelists actions and prints JSON. | `/etc/sudoers.d/20-nxd-api`. |
+| **WireGuard PSKs** | Every peer carries a unique `PresharedKey` inside the Noise handshake (PiVPN creates one per client) — a server private-key-only compromise cannot decrypt recorded handshakes. `wg-psk` inventories, rotates, verifies and rolls back per-peer keys; secret values never reach command output, argv, git or logs (the runtime update hands `wg set` the key file path). Rollback copies under `/etc/wireguard/psk-backups/` hold only the old shared key — no client private key — root-only (600/700), inside the encrypted backup set and the file-check watched paths. | `commands/system/wg-psk.ts` + `core/system/wireguard.ts`; rotation state `/etc/wireguard/psk-state/`. |
 | **Profile Generation** | Output directory and mobileconfig owned by root via `install -d/-m`; closes symlink race in `updateProfile` (`core/profiles/mobileconfig.ts`). | `core/profiles/mobileconfig.ts`. |
 | **Profile Download** | Caddy serves mobileconfig with `Cache-Control: no-store` to prevent browser caching plus the same security `header {}` set the public page carries (§5: `X-Robots-Tag`, `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, `Content-Security-Policy`, `-Server` — conventions.md → Repo checklist). | `server/caddy/Caddyfile`. |
 | **Access-Log Masking** | The Caddy access log masks secrets in the logged `uri` and `request>headers>Referer` (a client-sent Referer can carry the same values): the `p-<hex>` profile-download token (shows `/p-MASKED/...`) and the `dns` query-param value (`dns=MASKED`) — `regexp` filters inside `format filter` (Caddy's filter encoder cannot mix `regexp` with other filter types; multiple `regexp` lines merge — needs Caddy ≥ 2.11). | `server/caddy/Caddyfile` `format filter`. |

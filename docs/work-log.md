@@ -1,3 +1,46 @@
+## [2026-12-04 13:40] [nxd] [main] wireguard psk rotation (implemented, awaiting commit approval)
+
+**Objective & Rationale**: implement stage 1 of the post-quantum migration: verify existing WireGuard shared keys, rotate one test key safely, and keep a rollback path.
+
+**Implementation Plan Summary**:
+- Plan: [wireguard-psk.md](file:///Users/markus/nxd/.agents/plans/wireguard-psk.md) — approved by owner 2026-12-04 (Planned, complexity 8/10, 3 review rounds clean).
+- Add one `wg-psk` command for inventory, rotation, verification and rollback; live rotation tests only peer `10.233.34.2`.
+
+**Walkthrough Summary**:
+- Live owner-approved read-only inventory showed both current peers already have unique shared keys; planning therefore changed from initial installation to verification, rotation and rollback.
+- Implemented `wg-psk` (`commands/system/wg-psk.ts` + `core/system/wireguard.ts`): `inventory` reports per-peer `psk`/`copy`/handshake state without printing key material; `rotate`/`rollback` confirm `(y/n)`, run under `/etc/wireguard/.wg-psk.lock`, back the old key up under `psk-backups/` (600/700), rewrite key file + server block + canonical and transfer client configs, apply via `wg set` with the key-file path (secret never in argv), and restore everything on failure; `verify` requires a fresh post-rotation handshake. Shared `parseWgShowRows`/`WG_ACTIVE_SEC` extracted to `core/pure/wireguard.ts` for `wgPeers` and `live`.
+- Docs: roadmap item 12 (8-stage PQ migration), 5 KI files, and the Finnish manual (`01`, `02`, `04`, `06`) updated.
+- Change review round 1: 8 findings (3 medium) fixed — duplicate-PSK detection, PiVPN name charset, rollback-copy validation, pre-prompt peer resolution, doc/grammar fixes, file modes. Round 2: 4 findings (1 high, 1 medium) fixed — IP-shaped-name ambiguity guard, leading `_`/`@` names, plan expectation, Finnish sentence. Round 3: no findings.
+
+**Evidence**:
+- Verified: `npm run check` green — typecheck, eslint, prettier, 897/897 tests — command output this session.
+- Verified: change review round 3 "no findings" — verifier agent this session; rounds 1-2 findings all confirmed fixed in code.
+- Verified: both live peers have unique shared keys — owner-pasted count-only output earlier this session, no key values.
+- Verified: PiVPN transfer parent is `/home/markus` — owner-pasted `install_home=/home/markus` earlier this session.
+- Unverified: the new command's live rotation behavior — checked by the plan's server steps after push and deploy.
+
+**Execution Rules**:
+- Do not print or commit secret keys. Owner runs deploy and live server steps. Rotate only `10.233.34.2` in the live test.
+
+**Current Status / TODOs**:
+- [x] plan approved
+- [x] implement the approved plan
+- [x] local checks green
+- [x] independent change review (3 rounds, clean)
+- [ ] owner commit approval, push, deploy and server verification
+
+**Blockers**: None
+
+**Files Modified**: core/{pure/wireguard.ts, system/wireguard.ts, checks/probes.ts, system/events.ts, system/command-list.ts, runtime/context.ts}, commands/system/wg-psk.ts, server/links, 5 KI docs, roadmap, 4 Finnish manual files, 3 new test files + helpers/command-list test updates (see `git status`)
+**Plan**: .agents/plans/wireguard-psk.md
+**Git Context**: `e1752d8` cleanup finnish manual docs (head before this task)
+**Cycle**: Started 2026-12-04 12:03; Finished -; Plan rounds 3; Change rounds 3; Owner steps 0/10
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-03 12:12] [nxd] [main] split account/user identity
 
 **Objective & Rationale**: remove the `account_name` user id; a user is the pair `(account, name)` in commands, the store and published keys.
