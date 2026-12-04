@@ -21,7 +21,7 @@
 - Verified: `npm run check` equivalents green — prettier, eslint, tsc --noEmit, 900/900 tests — command output this session.
 - Verified: change review round 2 "no findings" — verifier agent this session; round 1's 3 findings confirmed fixed in files.
 - Verified: verifier ran the real feed through `runDiscovery` in a temp copy — `raw 42186, matched 4, queued 3`, no error — verifier report this session.
-- Unverified: live `scan-discover phishtank` on mini — needs deploy first (owner step after push).
+- Verified: owner live run on mini — `deploy` printed `deployed 63ddf79`; `file-check accept` saved the baseline; `sudo scan-discover phishtank` printed `phishtank · ok · raw 42192 · matched 6 · queued 2 · seen 2 · flags 0 · invalid 0 · noBrand 491 · official 3` — owner-pasted output this session.
 
 **Execution Rules**:
 - None beyond repo conventions.
@@ -32,63 +32,19 @@
 - [x] tests + docs
 - [x] local checks
 - [x] change review (2 rounds, clean)
-- [ ] owner commit approval, push, deploy
-- [ ] owner live check: `sudo scan-discover phishtank` on mini after deploy
+- [x] owner commit approval, push, deploy — `63ddf79` pushed and deployed
+- [x] owner live check: `sudo scan-discover phishtank` on mini after deploy — passed
 
 **Blockers**: None
 
 **Files Modified**: core/scamwatch/discovery.ts, commands/checks/scan-discover.ts, core/system/command-list.ts, tests/core/scamwatch/discovery.test.ts, tests/commands/checks/scan-discover.test.ts, tests/core/system/command-list.test.ts, docs/ki/core/01-shared-core.md, docs/ki/server/04-operations-and-deploy.md, docs/ki/server/05-monitoring-and-cli.md, docs/manual/01-manual.md, docs/manual/02-reference.md, docs/manual/03-troubleshooting.md, docs/work-log.md
 **Plan**: .agents/plans/phishtank-source.md
-**Git Context**: head `1055638` fix discovery test count after roblox brand (pushed); changes uncommitted
-**Cycle**: Started 2026-12-04 15:01; Finished -; Plan rounds -; Change rounds 2; Owner steps 0/1
+**Git Context**: `63ddf79` add phishtank feed as third discovery source (head, pushed; `origin/main` == HEAD)
+**Cycle**: Started 2026-12-04 15:01; Finished 2026-12-04 16:28; Plan rounds -; Change rounds 2; Owner steps 1/1
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-04 13:55] [nxd] [main] wireguard psk rotation (live verified on mini)
-
-**Objective & Rationale**: implement stage 1 of the post-quantum migration: verify existing WireGuard shared keys, rotate one test key safely, and keep a rollback path.
-
-**Implementation Plan Summary**:
-- Plan: [wireguard-psk.md](file:///Users/markus/nxd/.agents/plans/wireguard-psk.md) — approved by owner 2026-12-04 (Planned, complexity 8/10, 3 review rounds clean).
-- Add one `wg-psk` command for inventory, rotation, verification and rollback; live rotation tests only peer `10.233.34.2`.
-
-**Walkthrough Summary**:
-- Live owner-approved read-only inventory showed both current peers already have unique shared keys; planning therefore changed from initial installation to verification, rotation and rollback.
-- Implemented `wg-psk` (`commands/system/wg-psk.ts` + `core/system/wireguard.ts`): `inventory` reports per-peer `psk`/`copy`/handshake state without printing key material; `rotate`/`rollback` confirm `(y/n)`, run under `/etc/wireguard/.wg-psk.lock`, back the old key up under `psk-backups/` (600/700), rewrite key file + server block + canonical and transfer client configs, apply via `wg set` with the key-file path (secret never in argv), and restore everything on failure; `verify` requires a fresh post-rotation handshake. Shared `parseWgShowRows`/`WG_ACTIVE_SEC` extracted to `core/pure/wireguard.ts` for `wgPeers` and `live`.
-- Docs: roadmap item 12 (8-stage PQ migration), 5 KI files, and the Finnish manual (`01`, `02`, `04`, `06`) updated.
-- Change review round 1: 8 findings (3 medium) fixed — duplicate-PSK detection, PiVPN name charset, rollback-copy validation, pre-prompt peer resolution, doc/grammar fixes, file modes. Round 2: 4 findings (1 high, 1 medium) fixed — IP-shaped-name ambiguity guard, leading `_`/`@` names, plan expectation, Finnish sentence. Round 3: no findings.
-
-**Evidence**:
-- Verified: `npm run check` green — typecheck, eslint, prettier, 897/897 tests — command output this session.
-- Verified: change review round 3 "no findings" — verifier agent this session; rounds 1-2 findings all confirmed fixed in code.
-- Verified: both live peers have unique shared keys — owner-pasted count-only output earlier this session, no key values.
-- Verified: PiVPN transfer parent is `/home/markus` — owner-pasted `install_home=/home/markus` earlier this session.
-- Verified: owner live run on mini — `deploy` printed `deployed 6cdded0`; `wg-psk inventory` showed both peers `psk ok` (`.2` `copy missing` before rotation); `wg-psk rotate 10.233.34.2` printed `PSK rotated for iphone-markus` + config and rollback paths; owner installed the new config on the iPhone and the tunnel activated; `wg-psk verify 10.233.34.2` printed `ok · handshake 53s`; final `inventory` showed both peers `psk ok copy ok` with fresh handshakes; `file-check accept && check` ended WORKS with Files OK and VPN 2 active — all owner-pasted output this session.
-- Unverified: none for this stage.
-
-**Execution Rules**:
-- Do not print or commit secret keys. Owner runs deploy and live server steps. Rotate only `10.233.34.2` in the live test.
-
-**Current Status / TODOs**:
-- [x] plan approved
-- [x] implement the approved plan
-- [x] local checks green
-- [x] independent change review (3 rounds, clean)
-- [x] owner commit approval, push, deploy and server verification — `6cdded0` pushed and deployed, rotation verified live
-
-**Blockers**: None
-
-**Files Modified**: core/{pure/wireguard.ts, system/wireguard.ts, checks/probes.ts, system/events.ts, system/command-list.ts, runtime/context.ts}, commands/system/wg-psk.ts, server/links, 5 KI docs, roadmap, 4 Finnish manual files, 3 new test files + helpers/command-list test updates (see `git status`)
-**Plan**: .agents/plans/wireguard-psk.md
-**Git Context**: `6cdded0` add wg-psk command for wireguard shared-key rotation (head, pushed; `origin/main` == HEAD)
-**Cycle**: Started 2026-12-04 12:03; Finished 2026-12-04 13:56; Plan rounds 3; Change rounds 3; Owner steps 9/9
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (`6cdded0`)
-**Deployed**: Yes (`6cdded0` — owner-pasted `deployed 6cdded0`)
+**Pushed**: Yes (`63ddf79`)
+**Deployed**: Yes (`63ddf79` — owner-pasted `deployed 63ddf79`)
 **Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
