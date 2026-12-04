@@ -16,6 +16,7 @@ Esimerkeissä julkiset IP-osoitteet ovat dokumentaatioon varattuja (`203.0.113.x
 | DNSSEC | unbound tarkistaa vastausten aitouden |
 | Välimuistit | laite ja unbound |
 | Julkisen avaimen salaus ja tiivisteet | TLS, DNSSEC, WireGuard, SSH, varmuuskopiot, file-check |
+| Kvanttiturvallisuus | TLS:n avaimenvaihto, varmenteet, WireGuard, SSH ja varmuuskopiot |
 | TLS ja varmenteet | DoH, DoT, profiilien lataus; Caddy ja dnsdist |
 | HTTP/2 | DoH:ssä — profiiliasiakkaat Caddyn `:443` `/dns-query` -reitin kautta (osoite on portiton), loopbackissa dnsdistille h2c:nä :8053 |
 | DoH ja DoT | laitteiden salattu DNS |
@@ -233,13 +234,129 @@ Allekirjoitus tehdään käytännössä datan tiivisteelle. `file-check` tallent
 
 Profiilin DoH/DoT-nimi (`<16 hex>.dns.nxd.fi` — sama tunniste molemmille; F4-ajan profiileilla 32 heksamerkkiä, molemmat kelpaavat), DoH-osoite ja latauspolku ovat satunnaisia. 16 heksamerkkiä on 64 bittiä eli noin 1,8 × 10¹⁹ vaihtoehtoa. Vaikka hyökkääjä kokeilisi miljoona tunnistetta sekunnissa, oikean osuminen veisi keskimäärin satoja tuhansia vuosia, ja palomuurin ja dnsdistin rajat hidastavat kokeilua paljon enemmän. Siksi tunniste toimii salasanana: sen tietävä käyttää profiilia, muut saavat REFUSED tai yhteys katkaistaan. Jos tunniste vuotaa, se vaihdetaan (`rotate-sni`, `rotate-download-path`).
 
+## Kvanttiturvallisuus ja salauksen tulevaisuus
+
+Kvanttitietokone ei ole murtanut tämän palvelun salausta. Kyse on ennakoinnista: hyökkääjä voi tallentaa salattua liikennettä jo nyt ja yrittää purkaa sitä myöhemmin, jos salausmenetelmät heikkenevät. Siksi siirtymä tehdään porrastetusti ennen kuin muutos on pakko tehdä kiireessä.
+
+### Luottamuksellisuus, aitous ja eheys
+
+Salaus suojaa kolmea eri asiaa. Ne menevät helposti sekaisin, koska sama TLS-yhteys tekee kaikki kolme.
+
+| Suoja | Kysymys | Esimerkki |
+|---|---|---|
+| **Luottamuksellisuus** | saako ulkopuolinen lukea sisällön? | DNS-kyselyt eivät näy vieraan wifin ylläpitäjälle |
+| **Aitous** | onko toinen osapuoli se, joka väittää? | laite tietää, että se puhuu palvelimelle `dns.nxd.fi` eikä väärälle palvelimelle |
+| **Eheys** | onko dataa muutettu matkalla? | DNS-vastausta tai allekirjoitettua profiilia ei voi muuttaa huomaamatta |
+
+Avainten sopiminen ja allekirjoitus suojaavat eri asiaa. Avainten sopimisesta syntyy istuntoavain, jolla liikenne salataan. Jos se murretaan myöhemmin, vanha tallennettu liikenne voi paljastua. Varmenteen tai profiilin allekirjoitus puolestaan todistaa aitouden ja eheyden. Jos allekirjoitusmenetelmä murtuu vasta vuosien kuluttua, se ei yksin avaa vanhoja salattuja tallenteita, mutta sen jälkeen hyökkääjä voi esittäytyä palvelimena tai väärentää uusia allekirjoituksia. Siksi tallennetun liikenteen kannalta tärkein muutos on kvanttikestävä avainten sopiminen. Varmenneallekirjoitusten siirtymä tulee myöhemmin, mutta se on silti tarvittava.
+
+### Tallenna nyt, pura myöhemmin
+
+Yksinkertainen esimerkki:
+
+1. Vuonna 2026 hyökkääjä tallentaa DoT-yhteyden salatut paketit reitittimen tai operaattorin verkosta. Hän ei saa niitä auki.
+1. Vuosien kuluttua hän saa käyttöön riittävän vahvan kvanttitietokoneen.
+1. Jos yhteyden avain sovittiin pelkällä klassisella X25519-vaihdolla, hyökkääjä voi ehkä laskea istuntoavaimen ja purkaa tallenteen.
+1. Jos avain sovittiin hybridimenetelmällä, hän joutuu murtamaan sekä X25519:n että ML-KEM:in. Toinenkin kestävä osa riittää pitämään tallenteen suljettuna.
+
+Tämä on *harvest now, decrypt later* eli "kerää nyt, pura myöhemmin" -riski. Se koskee erityisesti liikennettä, jonka sisällöllä on arvoa vielä vuosienkin kuluttua. DNS-kyselyt kertovat laitteen käyttämistä palveluista, joten nekin kannattaa suojata etukäteen.
+
+### Shor, Grover ja algoritmien kesto
+
+Kaksi kvanttialgoritmia ovat käytännön kannalta tärkeitä:
+
+| Algoritmi | Mihin vaikuttaa | Mitä se tarkoittaa |
+|---|---|---|
+| **Shor** | RSA, Diffie–Hellman, ECDH/ECDHE, ECDSA, Ed25519, Curve25519/X25519 | voi murtaa nämä julkisen avaimen menetelmät riittävän vahvalla kvanttitietokoneella |
+| **Grover** | symmetriset avaimet, kuten AES ja ChaCha20 | nopeuttaa raakaa avainten arvausta, mutta vain osittain |
+
+Shorin algoritmi hyödyntää sitä matemaattista rakennetta, johon RSA ja elliptisten käyrien menetelmät perustuvat. Siksi myös Curve25519- ja X25519-perustainen avainten sopiminen on klassista salausta, vaikka ne ovat nykymittojen mukaan erittäin vahvoja.
+
+Groverin algoritmi ei murra AES:a tai ChaCha20:ta samalla tavalla. Se pienentää raa’an avainarvauksen työmäärää: käytännön nyrkkisääntönä kvanttihyökkäystä vastaan 256 bitin avain vastaa suunnilleen 128 bitin vahvuutta. Se on yhä erittäin vahva taso. Siksi AES-256 ja ChaCha20 ovat vertailussa turvallisia, eikä niitä tarvitse vaihtaa samalla tavalla kuin julkisen avaimen menetelmiä.
+
+**RSA-4096 ei ole kvanttiturvallinen.** Se on vain tavallista RSA:ta suuremmalla avaimella. Suurempi avain hidastaa klassista murtoa, mutta ei muuta sitä perusongelmaa, jonka Shorin algoritmi ratkaisee. Sama pätee myös P-256:een ja P-384:ään: P-384 on klassisesti vahvempi, mutta edelleen elliptisen käyrän menetelmä.
+
+### ML-KEM, ML-DSA ja hybridi
+
+**ML-KEM** on kvanttikestäväksi suunniteltu avaimen kapselointimenetelmä. Vertauskuva: lähettäjä tekee vastaanottajan julkisella avaimella suljetun paketin, jonka sisällä on satunnainen jaettu salaisuus. Vastaanottaja avaa paketin yksityisellä avaimella. ML-KEM ei perusta turvallisuuttaan tekijöihin jakamiseen tai elliptisten käyrien logaritmiongelmaan vaan erilaiseen matemaattiseen rakenteeseen. TLS:ssä käytetään yleensä ML-KEM-768-parametrijoukkoa.
+
+**ML-DSA** on puolestaan kvanttikestäväksi suunniteltu allekirjoitusmenetelmä. Se ei sovi istuntoavaimen sopimiseen vaan allekirjoituksiin: varmenteisiin, profiileihin ja muihin todisteisiin. ML-KEM ja ML-DSA eivät siis korvaa toisiaan, koska ne tekevät eri työn.
+
+Käytännön siirtymässä käytetään ensin **hybridiä**. Se yhdistää klassisen ja kvanttikestävän avainten sopimisen:
+
+```
+X25519MLKEM768 = X25519 + ML-KEM-768
+```
+
+Molemmista lasketaan oma salaisuutensa, ja ne sekoitetaan yhdeksi istuntoavaimeksi. Hyökkääjän pitää murtaa molemmat osat. Jos ML-KEM:issä löytyy myöhemmin heikkous, klassinen X25519 ei ainakaan heikennä yhdistelmää. Jos kvanttitietokone murtaa X25519:n, ML-KEM suojaa yhteyttä edelleen. Luku 768 on ML-KEM:in parametrijoukko eikä tavallinen avainpituus bitteinä.
+
+### Miksi julkiset kvanttiturvalliset varmenteet eivät ole vielä arkipäivää
+
+Varmenne on eri asia kuin istuntoavaimen sopiminen. Vaikka TLS-yhteys käyttäisi hybridimenetelmää, palvelimen varmenne voi edelleen olla klassinen ECDSA-varmenne. Se ei ole ristiriita: varmenne todistaa palvelimen aitouden, ja hybridimenetelmä suojaa istunnon sisällön.
+
+Julkisten web-varmenteiden kvanttisiirtymä ei ole vielä käytännössä valmis. ML-DSA on olemassa standardina, mutta sen käyttö vaatii tuen varmentajilta, selaimilta, käyttöjärjestelmiltä, varmenteiden julkisilta lokeilta ja muulta tarkistusinfrastruktuurilta. Tämä siirtymä on alkanut, mutta yleisesti luotettuja julkisia kvanttiturvallisia varmenteita ei voi vielä ottaa käyttöön tavalliseen web-palveluun. Siksi palvelun varmenteen vahvistaminen P-256-avaimesta P-384-avaimeen olisi vain välivaiheen klassinen kovenus, ei kvanttisiirtymä.
+
+### Varmuuskopiot ja age
+
+Age suojaa tiedoston käytännössä kahdella kerroksella:
+
+1. Arkiston sisältö salataan satunnaisella symmetrisella tiedostoavaimella.
+1. Tämä tiedostoavain kääritään eli salataan erikseen jokaiselle vastaanottajalle. Vastaanottaja avaa yksityisellä avaimellaan vain tiedostoavaimen kääreen.
+
+Nykyinen `age1…`-vastaanottaja perustuu klassiseen X25519-menetelmään. Uusi `age1pq1…`-vastaanottaja on hybridi, joka yhdistää ML-KEM-768:n ja X25519:n. Siirtyminen suojaa vain ne varmuuskopiot, jotka salataan uudella vastaanottajalla. Vanhat `age1…`-kopiot eivät muutu jälkikäteen turvallisemmiksi. Jos vanhojen kopioiden sisältö pitää suojata pitkäksi aikaa, ne puretaan hallitusti ja salataan uudelleen. Jos hyökkääjä on jo tallentanut vanhan salatun kopion, uudelleensalaus ei poista tuota tallennetta.
+
+Ennen käyttöönottoa purku pitää testata age-versiolla, joka ymmärtää `age1pq1…`-avaimen. Vanha age-versio ei välttämättä osaa avata uusia kopioita. Siksi varmuuskopioinnin avainvaihto ei ole pelkkä tiedoston vaihto palvelimella: myös palautuspolku ja palautusta tekevän koneen ohjelmaversio pitää todistaa toimivaksi.
+
+### SSH
+
+Nykyinen OpenSSH tukee hybridiä `mlkem768x25519-sha256` -avaimenvaihtoa, ja uusissa versioissa se on oletus. Tämä suojaa SSH-istunnon salattua sisältöä. SSH-palvelimen ja käyttäjän pitkäaikaiset avaimet ovat eri asia: ne tunnistavat osapuolet, mutta avaintenvaihto päättää, kuinka hyvin istunnon salaus kestää myöhemmän purkamisen.
+
+SSH:n riski on tässä palvelussa pienempi kuin DoH:n ja DoT:n, koska SSH on auki vain kotiverkosta ja WireGuardista. Se ei ole suoraan internetissä. Kannattaa silti varmistaa, että sekä palvelin että asiakas käyttävät hybridimenetelmää. Macilla tai muulla asiakkaalla yhteyden voi testata näin:
+
+```
+ssh -vv <käyttäjä>@mini true 2>&1 | grep 'kex: algorithm'
+```
+
+Odotettu rivi sisältää `mlkem768x25519-sha256`. Myös vanhempi `sntrup761x25519-sha512@openssh.com` on hybridi. Jos rivillä on pelkkä klassinen menetelmä, syynä voi olla vanha asiakas tai palvelin.
+
+### Palvelun tilanne ja suunnitelma
+
+| Järjestelmä | Mitä se suojaa | Nykyinen algoritmi | Kvanttiriski | Suunniteltu parannus | Operatiivinen vaikutus |
+|---|---|---|---|---|---|
+| DoH/DoT TLS:n avaimenvaihto | istunnon salattu sisältö | X25519 tai X25519MLKEM768 asiakkaasta ja palvelimen TLS-pinosta riippuen | tallennettu liikenne voi avautua myöhemmin klassisella kättelyllä | edetä hybridin vaatimiseen vasta yhteensopivuustestin jälkeen | yhteensopimattomat asiakkaat voivat pudota pois |
+| TLS-varmenteet | palvelimen aitous | ECDSA P-256 | tuleva väärentäminen, ei vanhojen tallenteiden purku | P-384 välivaiheena; varsinainen kvanttivarmenne vasta kun ekosysteemi on valmis | uusiminen, dnsdist-synkronointi ja testaus |
+| WireGuard | VPN-liikenteen salaus | Curve25519-perustainen kättely | tallennettu VPN-liikenne voi avautua myöhemmin | laitekohtainen `PresharedKey`; myöhemmin mahdollinen Rosenpass-automaatio | avain pitää jakaa ja vaihtaa molemmissa päissä |
+| SSH | ylläpitoistunnon salaus | hybridi `mlkem768x25519-sha256`, kun molemmat osapuolet tukevat | pienempi, koska SSH ei näy internetiin | varmistaa hybridi käytössä | vähän muutosta, jos asiakas ja palvelin ovat uusia |
+| age-varmuuskopiot | kopioiden luottamuksellisuus | klassinen `age1…`-vastaanottaja | vanhat kopioiden tallenteet voivat avautua myöhemmin | siirtyä `age1pq1…`-vastaanottajaan | testaa purku PQ-yhteensopivalla age-versiolla |
+| mobileconfig-allekirjoitus | profiilin aitous ja eheys | sama ECDSA P-256 -varmenne kuin palvelimella | tuleva profiilin väärentäminen; ei liity tallenteiden purkuun | P-384 välivaiheena ja testaus laitteilla | profiilit pitää luoda uudelleen ja testata |
+| DNSSEC (unbound) | DNS-vastausten aitous ja eheys | klassiset allekirjoitusmenetelmät | tuleva väärentäminen; DNSSEC ei salaa liikennettä | seurata DNSSEC-standardien siirtymää | ei välitöntä palvelinmuutosta |
+
+### Operatiivinen tarkistuslista
+
+1. Kartoita, mitkä asiakkaat tukevat TLS 1.3:a ja `X25519MLKEM768`-ryhmää.
+1. Lisää jokaiselle WireGuard-laitteelle oma vahva `PresharedKey` ja testaa yhteys.
+1. Luo varmuuskopioita varten `age1pq1…`-avainpari ja testaa salaus sekä purku ennen käyttöönottoa.
+1. Suunnittele varmenteiden siirtyminen P-256:sta P-384:ään välivaiheen kovennuksena.
+1. Pakota TLS 1.3 vähimmäistasoksi vasta, kun asiakkaat on kartoitettu.
+1. Pakota pelkkä hybridiavaimenvaihto vasta, kun yhteensopivuus on todistettu.
+1. Varmista, että SSH käyttää hybridimenetelmää sekä palvelimella että ylläpitäjän asiakkaalla.
+1. Kirjaa palautus- ja avaintenvaihto-ohjeet: mikä vaihdetaan, missä järjestyksessä ja miten palataan taakse.
+
+### Mikä muuttuu käytännössä?
+
+- Tiukka TLS- tai hybridivaatimus parantaa luottamuksellisuutta, mutta yhteensopimaton asiakas ei enää yhdistä lainkaan.
+- Uusi `PresharedKey`-asetus pitää asentaa sekä palvelimelle että laitteelle. Jos vain toinen pää muutetaan, tunneli katkeaa.
+- Uudet varmuuskopioavaimet suojaavat vain tulevat kopiot. Vanhoja kopioita pitää tarvittaessa salata uudelleen.
+- Varmennetta vaihdettaessa pitää huomioida uusiminen, `sync-dnsdist-cert` ja mobileconfig-profiilien uudelleenluonti sekä testaus yhdellä laitteella ennen laajaa jakelua.
+- Yksikään yksittäinen muutos ei tee koko palvelusta kvanttiturvallista. Kyseessä on porrastettu siirtymä: ensin varmistetaan helpot ja yhteensopivat osat, sitten tiukennetaan vaatimuksia.
+
 ## TLS
 
 TLS (Transport Layer Security) salaa yhteyden ja todistaa, että palvelin on se, mikä se väittää olevansa. Se on HTTPS:n, DoH:n ja DoT:n alla. Yhteys alkaa kättelyllä (TLS 1.3):
 
 1. **ClientHello:** laite kertoo tukemansa salausmenetelmät, lähettää oman osuutensa avainten sopimisesta ja ilmoittaa nimen, johon se haluaa yhdistää (**SNI**, Server Name Indication). SNI kulkee salaamattomana, koska palvelimen pitää tietää, minkä varmenteen se näyttää.
 
-1. **ServerHello:** palvelin valitsee menetelmän ja lähettää oman osuutensa. Molemmat laskevat nyt yhteisen istuntoavaimen (Diffie–Hellman), ja loppu kättelystä on salattua.
+1. **ServerHello:** palvelin valitsee menetelmän ja lähettää oman osuutensa. Molemmat laskevat nyt yhteisen istuntoavaimen (Diffie–Hellman tai hybridimenetelmä), ja loppu kättelystä on salattua.
 
 1. **Varmenne:** palvelin lähettää varmenteensa ja allekirjoittaa kättelyn yksityisellä avaimellaan, mikä todistaa, että avain on sen hallussa.
 
@@ -248,6 +365,25 @@ TLS (Transport Layer Security) salaa yhteyden ja todistaa, että palvelin on se,
 Kättely vie yhden edestakaisen matkan. Samalle palvelimelle palaava laite voi jatkaa vanhaa istuntoa (*session resumption*), jolloin uusi yhteys aukeaa nopeammin.
 
 Istuntoavain on joka yhteydellä uusi (*forward secrecy*): vaikka palvelimen yksityinen avain vuotaisi myöhemmin, vanhoja tallennettuja yhteyksiä ei saisi sillä auki.
+
+### Avaimenvaihto kättelyssä
+
+Avainten sopiminen tapahtuu kättelyn kahdessa ensimmäisessä vaiheessa: ClientHello ja ServerHello. Ne eivät vielä salaa varsinaista DNS-dataa, vaan niistä syntyy salaisuus, jolla loppu yhteys suojataan. Tässä kohdassa ratkaistaan, onko tallennettu liikenne kestävä myöhempiä purkuyrityksiä vastaan.
+
+Nykyaikainen asiakas voi käyttää hybridiryhmää `X25519MLKEM768`. Nimi tarkoittaa, että klassinen X25519 ja kvanttikestävä ML-KEM-768 tehdään rinnakkain ja niiden tulokset sekoitetaan yhdeksi istuntoavaimeksi. Palvelu hyväksyy hybridiryhmän molemmilla reiteillä: DoH:n `:443`-yhteydessä, jonka TLS:n päättää Caddy, ja DoT:n `:853`-yhteydessä, jonka TLS:n päättää dnsdist. Modernit asiakkaat voivat siis neuvotella hybridin, kun asiakas itse tukee sitä. Tämä on palvelimen valmius, ei tae siitä, mitä jokainen yhteys käyttää.
+
+Tämä ei tarkoita, että jokainen yhteys olisi jo kvanttiturvallinen. Jos asiakas ei tarjoa hybridiryhmää, kättely voi valita tavallisen X25519:n tai muun klassisen ryhmän. TLS 1.2 ei tue hybridiryhmää lainkaan, joten se jää aina klassiseksi. Myös kaikki TLS 1.3:n asiakkaat eivät tue ML-KEM:iä. Kättely on siis aina asiakaskohtainen.
+
+Käytetyn ryhmän voi tarkistaa OpenSSL 3.5:llä tai uudemmalla:
+
+```
+openssl s_client -connect dns.nxd.fi:443 -servername <16hex>.dns.nxd.fi -groups X25519MLKEM768 -brief </dev/null
+openssl s_client -connect dns.nxd.fi:853 -servername <16hex>.dns.nxd.fi -groups X25519MLKEM768 -brief </dev/null
+```
+
+Jos palvelin hyväksyy hybridin, vastauksessa näkyy `Negotiated TLS1.3 group: X25519MLKEM768`. Jos kättely epäonnistuu tai ryhmä on muu, palvelin tai asiakkaan TLS-kirjasto ei tue sitä. Käytä profiilin omaa SNI-nimeä, jos haluat testata saman reitin kuin laite. Komento testaa TCP-yhteyden TLS-kättelyn; HTTP/3:n QUIC-kättely on erikseen varmistettava, jos asiakas käyttää sitä.
+
+**TLS 1.3:n vaatimus ja pelkän hybridin vaatimus ovat eri asioita.** TLS 1.3 on välttämätön, koska hybridiryhmää ei voi käyttää TLS 1.2:ssa. Se ei kuitenkaan riitä, koska TLS 1.3 voi edelleen sopia tavallisen X25519:n. Jos palvelin pakottaa vain TLS 1.3:n, vanhat TLS 1.2-asiakkaat putoavat pois, mutta kaikki TLS 1.3-yhteydet eivät vielä ole hybridisiä. Jos palvelin vaatii pelkkää hybridiryhmää, salaus on vahvempi onnistuneissa yhteyksissä, mutta asiakas ilman ML-KEM-tukea ei yhdistä lainkaan. Siksi tiukka hybridivaatimus otetaan käyttöön vasta, kun asiakkaiden yhteensopivuus on todistettu.
 
 Mitä verkon varrella (esim. vieras wifi) näkee salatusta yhteydestä:
 
@@ -290,6 +426,16 @@ Palvelu tarvitsee wildcard-varmenteen `*.dns.nxd.fi`, koska jokaisella profiilil
 Varmenteet ovat voimassa 90 vrk, ja Caddy uusii ne automaattisesti noin 30 vrk ennen loppua. Lyhyt voimassaolo rajaa vahinkoa, jos avain vuotaa. `check` näyttää jäljellä olevat päivät (`Cert · 84d left`).
 
 Wildcard kattaa vain yhden tason: `abc.dns.nxd.fi` kelpaa, mutta `dns.nxd.fi` itse ja `x.abc.dns.nxd.fi` eivät. Siksi `dns.nxd.fi`:llä on oma varmenteensa.
+
+### Varmenneavaimet ja profiilien allekirjoitus
+
+Varsinaista palvelinvarmennetta kutsutaan *lehtivarmenteeksi*. Se on ketjun viimeinen varmenne, jolla palvelin todistaa aitoutensa kättelyssä. Sen avaintyyppi kertoo, mitä algoritmia palvelimen yksityinen avain käyttää. P-256 ja P-384 ovat molemmat elliptisen käyrän ECDSA-menetelmiä. P-384 on klassisesti vahvempi, mutta se ei ole kvanttiturvallinen.
+
+Caddy luo palvelun varmenteille nykyisin ECDSA P-256 -avaimet. Mahdollinen siirto P-384-avaimeen olisi välivaiheen kovennus: se tekee klassisesta laskennasta raskaampaa, mutta ei suojaa Shorin algoritmia vastaan. Tämä muutos koskee lähinnä aitoutta ja allekirjoituksia, ei niinkään vanhojen salattujen tallenteiden purkamista. Tallenteiden salaus riippuu ennen kaikkea kättelyn avaimenvaihdosta, ei varmenteen avaintyypistä.
+
+Sama palvelimen varmenne allekirjoittaa myös Apple-laitteille tehtävät `nxd_doh.mobileconfig`-profiilit. Siksi avaintyypin vaihto ei ole pelkkä Let's Encrypt -uusiminen: uusi varmenne pitää synkronoida myös dnsdistille (`sync-dnsdist-cert`), profiilit pitää luoda uudelleen (`update-all-profiles` tai `update-profile`) ja allekirjoitettu profiili pitää asentaa sekä testata yhdellä laitteella ennen kuin muutoksen katsotaan olevan kunnossa.
+
+Julkisten kvanttiturvallisten varmenteiden siirtymä on vasta alkamassa. ML-DSA-allekirjoituksia ei voi vielä käyttää käytännössä tavallisissa julkisissa web-varmenteissa, koska varmentajien, selainten, käyttöjärjestelmien ja muun tarkistusinfrastruktuurin tuki ei ole vielä valmis. Siksi P-384 on realistinen välivaihe, ei lopullinen kvanttiratkaisu.
 
 ## HTTP, HTTPS ja HTTP/2
 
@@ -430,6 +576,8 @@ Pudotetut paketit kirjataan journaldiin, ja `details` sekä `live` näyttävät 
 
 WireGuard on VPN, joka tekee laitteen ja minin välille salatun tunnelin (UDP 51820). Tunnelin sisällä laitteella on osoite 10.233.34.x, ja se on kuin kotiverkossa: SSH toimii, vaikka se ei näy internetiin. PiVPN on apuohjelma, joka luo asiakkaat ja niiden asetukset (`pivpn -l` listaa laitteet).
 
+WireGuardin tavallinen kättely käyttää klassista Curve25519-tyyppistä salausta. Se on nykyaikainen ja vahva klassinen menetelmä, mutta ei kvanttikestävä. Jos hyökkääjä tallentaa VPN-liikennettä nyt ja saa myöhemmin käyttöön riittävän vahvan kvanttitietokoneen, vanha tallennettu tunneliliikenne voi olla vaarassa. Tähän riskiin WireGuard tarjoaa lisäsuojan: `PresharedKey`.
+
 WireGuardissa ei ole käyttäjätunnuksia eikä salasanoja. Jokaisella laitteella on oma avainpari, ja palvelin hyväksyy vain asetuksiinsa lisätyt julkiset avaimet. Asiakkaan asetuksissa on kolme olennaista kohtaa:
 
 ```
@@ -441,6 +589,27 @@ PublicKey  = <minin julkinen avain>
 Endpoint   = dns.nxd.fi:51820    ← mihin tunneli muodostetaan
 AllowedIPs = …                   ← mitkä osoitteet kulkevat tunnelin kautta
 ```
+
+`PresharedKey` on suunniteltu lisäsuoja, ei korvaava kirjautumisavain. Se on pitkä satunnainen symmetrinen avain, joka asennetaan sekä palvelimen että yhden asiakkaan `[Peer]`-asetuksiin:
+
+```
+[Peer]
+PresharedKey = <tähän laitteeseen kuuluva satunnainen avain>
+```
+
+Sitä ei lähetetä koskaan verkon yli. Jokaisen tunnelin kättely sekoittaa sen istuntoavaimiin, joten pelkän Curve25519-kättelyn murtaminen ei riitä tallenteiden purkuun, jos lisäavain pysyy salaisena.
+
+Käytännön vaatimukset ovat tärkeämpi kuin itse asetusrivi:
+
+- Luo jokaiselle laitteelle oma korkealaatuinen satunnainen avain, esimerkiksi `wg genpsk`-komennolla.
+- Jaa avain turvallista reittiä, ei tavallisena tekstiviestinä tai sähköpostina. Hyvä tapa on jo suojattu paikallinen siirto.
+- Älä käytä samaa avainta kahdella laitteella. Yhden laitteen vuoto ei saa paljastaa muiden tunnelien lisäavainta.
+- Vaihda avain säännöllisesti ja aina, jos epäilet vuotoa.
+- Jos laite katoaa, poista sen WireGuard-profiili (`pivpn -r <nimi>`). Jos lisäavaimen epäillään vuotaneen muuten, vaihda se sekä palvelimella että laitteella samalla kertaa.
+
+Koska `PresharedKey` pitää asentaa molempiin päihin, tunneli katkeaa, jos vain toinen pää muutetaan. Muutos tehdään siis yhdellä huoltokerralla: ensin yksi testilaite, sitten loput.
+
+Rosenpass on mahdollinen tuleva automaatiotaso. Se on erillinen ohjelma, joka sopii kvanttikestävän jaetun salaisuuden päiden kesken ja syöttää sen WireGuardille uutena `PresharedKey`-arvona säännöllisesti. Sitä ei ole otettu käyttöön tässä palvelussa eikä sitä pidä tulkita jo olevaksi suojaksi. Mahdollinen käyttöönotto vaatii oman asennuksen, testauksen ja palautusohjeen.
 
 Tuntemattomaan pakettiin WireGuard ei vastaa lainkaan, joten porttiskanneri ei edes näe palvelua. Syy: kättelyn ensimmäisessä paketissa on tarkistuskenttä, joka lasketaan minin julkisesta avaimesta. Avain on vain asiakkaiden asetuksissa, joten skanneri ei pysty tekemään kelvollista pakettia, ja mini hylkää sen hiljaa. Kelvollisesta paketista mini avaa lähettäjän julkisen avaimen ja vastaa vain, jos avain on sen asetuksissa. Yksityinen avain ei kulje verkossa koskaan; sillä vain todistetaan, että avain on hallussa. Toisin kuin Caddy, joka joutuu näyttämään varmenteensa jokaiselle, WireGuard ei paljasta todentamattomalle liikenteelle mitään. Aktiivinen yhteys uusii kättelynsä noin 2 minuutin välein (näkyy `details`-näkymässä viimeisimpänä kättelynä). Jos laite katoaa, sen julkinen avain poistetaan (`pivpn -r <nimi>`), eikä laite pääse enää sisään. Jos laitteella oli myös SSH-avain, se poistetaan lisäksi tiedostosta `~/.ssh/authorized_keys`; WireGuard ja SSH ovat eri avaimia. Muiden laitteiden avaimia ei tarvitse vaihtaa, koska jokaisella laitteella on oma avainparinsa. Kadonneella laitteella oli vain minin julkinen avain, eikä se riitä yksin mihinkään.
 
