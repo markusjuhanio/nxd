@@ -1,4 +1,4 @@
-## [2026-12-04 13:40] [nxd] [main] wireguard psk rotation (implemented, awaiting commit approval)
+## [2026-12-04 13:55] [nxd] [main] wireguard psk rotation (live verified on mini)
 
 **Objective & Rationale**: implement stage 1 of the post-quantum migration: verify existing WireGuard shared keys, rotate one test key safely, and keep a rollback path.
 
@@ -17,7 +17,8 @@
 - Verified: change review round 3 "no findings" — verifier agent this session; rounds 1-2 findings all confirmed fixed in code.
 - Verified: both live peers have unique shared keys — owner-pasted count-only output earlier this session, no key values.
 - Verified: PiVPN transfer parent is `/home/markus` — owner-pasted `install_home=/home/markus` earlier this session.
-- Unverified: the new command's live rotation behavior — checked by the plan's server steps after push and deploy.
+- Verified: owner live run on mini — `deploy` printed `deployed 6cdded0`; `wg-psk inventory` showed both peers `psk ok` (`.2` `copy missing` before rotation); `wg-psk rotate 10.233.34.2` printed `PSK rotated for iphone-markus` + config and rollback paths; owner installed the new config on the iPhone and the tunnel activated; `wg-psk verify 10.233.34.2` printed `ok · handshake 53s`; final `inventory` showed both peers `psk ok copy ok` with fresh handshakes; `file-check accept && check` ended WORKS with Files OK and VPN 2 active — all owner-pasted output this session.
+- Unverified: none for this stage.
 
 **Execution Rules**:
 - Do not print or commit secret keys. Owner runs deploy and live server steps. Rotate only `10.233.34.2` in the live test.
@@ -27,61 +28,18 @@
 - [x] implement the approved plan
 - [x] local checks green
 - [x] independent change review (3 rounds, clean)
-- [ ] owner commit approval, push, deploy and server verification
+- [x] owner commit approval, push, deploy and server verification — `6cdded0` pushed and deployed, rotation verified live
 
 **Blockers**: None
 
 **Files Modified**: core/{pure/wireguard.ts, system/wireguard.ts, checks/probes.ts, system/events.ts, system/command-list.ts, runtime/context.ts}, commands/system/wg-psk.ts, server/links, 5 KI docs, roadmap, 4 Finnish manual files, 3 new test files + helpers/command-list test updates (see `git status`)
 **Plan**: .agents/plans/wireguard-psk.md
-**Git Context**: `e1752d8` cleanup finnish manual docs (head before this task)
-**Cycle**: Started 2026-12-04 12:03; Finished -; Plan rounds 3; Change rounds 3; Owner steps 0/10
+**Git Context**: `6cdded0` add wg-psk command for wireguard shared-key rotation (head, pushed; `origin/main` == HEAD)
+**Cycle**: Started 2026-12-04 12:03; Finished 2026-12-04 13:56; Plan rounds 3; Change rounds 3; Owner steps 9/9
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-03 12:12] [nxd] [main] split account/user identity
-
-**Objective & Rationale**: remove the `account_name` user id; a user is the pair `(account, name)` in commands, the store and published keys.
-
-**Implementation Plan Summary**:
-- Plan: [account-user-split.md](file:///Users/markus/nxd/.agents/plans/account-user-split.md) — approved by owner 2026-12-03 (Planned, complexity 9/10, 3 review rounds clean).
-- Store migrates to `acct`/`user` columns in one transaction; flat keys become `acct/user[/profile]`; commands take two arguments.
-
-**Walkthrough Summary**:
-- Implemented the full split: store schema + one-transaction legacy migration, pair-based core users/profiles/accounts/dnsdist/cdb, two/three-argument commands, `acct/user[/profile]` published keys and tags, dnsdist.conf BINDS/tag/statkeys parsing, iOS profile ids, and all docs/tests.
-- Migration validates legacy rows in JS before any drop, tolerates legacy stores missing tables, keeps stats/threat readers dual-format for the 90-day window; real bug fixed (node:sqlite enforces FK — drop profiles before users).
-- Test suite converted (856 tests green); 9 KI docs + 3 Finnish manual files updated.
-- Change review round 1: 10 findings (1 medium) all fixed; round 2 clean, no findings.
-
-**Evidence**:
-- Verified: `npm run check` green — typecheck, eslint, prettier, 856/856 tests — command output this session.
-- Verified: migration hand-exercised by reviewer (seeded legacy store, missing-table fixtures, non-canonical rows) — report `.agents/reports/verification-findings.md`.
-- Verified: change review round 2 "no findings" — reviewer 4c5a44dc this session.
-- Verified: owner server verification on mini passed 4/4 — `deploy` printed `deployed e6b20ad`, `bundle-build` published users.cdb 20 keys / config.cdb 7 keys / bundle v195 with no migration error; `deploy status` in sync; `file-check accept` baseline 350; `check` WORKS, Files OK; `show-user nxd markus` prints account/user/limits/profiles, `why nxd markus default example.com` prints the `nxd/markus/default` decision, `rate-limit` lists `acct/user` keys — owner-pasted output this session.
-
-**Execution Rules**:
-- Follow the plan file; owner runs deploy/bundle-build/check on mini after push.
-
-**Current Status / TODOs**:
-- [x] plan approved
-- [x] implement the 12-step plan
-- [x] `npm run check` green
-- [x] change review (2 rounds, clean)
-- [x] owner commit approval — `e6b20ad` committed and pushed
-- [x] owner server verification on mini (plan Manual Verification, 4 steps) — all passed
-
-**Blockers**: None
-
-**Files Modified**: 58 files — store schema/migration, core users/profiles/accounts/dnsdist/cdb, all commands, api route, dnsdist.conf, tests, 9 KI docs, 3 Finnish manual files (see `git status`)
-**Plan**: .agents/plans/account-user-split.md
-**Git Context**: `e6b20ad` split user id into account and name (head, pushed; `origin/main` == HEAD, clean tree)
-**Cycle**: Started 2026-12-03 12:12; Finished 2026-12-03 15:22; Plan rounds 3; Change rounds 2; Owner steps 4/4
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (`e6b20ad`)
-**Deployed**: Yes (`e6b20ad`, bundle v195)
+**Pushed**: Yes (`6cdded0`)
+**Deployed**: Yes (`6cdded0` — owner-pasted `deployed 6cdded0`)
 **Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
