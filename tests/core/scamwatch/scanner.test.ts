@@ -431,6 +431,7 @@ void test('scanDomain creates a lite capped disposable session and writes root-o
     /open only https:\/\/posti-example\.com\//i,
   );
   assert.match(String(body.prompt), /untrusted data/i);
+  assert.match(String(body.prompt), /confidence to high only/i);
 
   const get = calls[1];
   assert.equal(
