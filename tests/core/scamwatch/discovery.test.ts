@@ -519,6 +519,74 @@ void test('ct issues one query per uncovered brand keyword', async () => {
   assert.equal(fake.calls.length, 44);
 });
 
+// --- PhishTank adapter -------------------------------------------------
+
+const PHISH_CSV_URL = 'https://data.phishtank.com/data/online-valid.csv';
+
+const phishCsv = (urls: string[]): string =>
+  'phish_id,url,phish_detail_url,submission_time,verified,' +
+  'verification_time,online,target\n' +
+  urls
+    .map(
+      (url, i) =>
+        `${9000000 + i},${url},http://www.phishtank.com/x,` +
+        '2026-12-04T00:00:00+00:00,yes,2026-12-04T00:01:00+00:00,yes,Other',
+    )
+    .join('\n') +
+  '\n';
+
+void test('phishtank queues brand urls and drops the rest', async () => {
+  const { ctx } = discCtx();
+  const fake = fakeFetch((url) =>
+    url === PHISH_CSV_URL
+      ? {
+          text: phishCsv([
+            'https://nordea-login.example.com/verify',
+            'https://unrelated-scam.example.org/',
+            'https://nordea-login.example.com/verify',
+          ]),
+        }
+      : undefined,
+  );
+  ctx.deps.discoverFetch = fake.fetch;
+  const result = await runDiscovery(ctx, ['phishtank']);
+  const ph = result.sources[0];
+  assert.equal(ph.error, '');
+  assert.equal(ph.raw, 2);
+  assert.equal(ph.matched, 1);
+  assert.equal(ph.submitted, 1);
+  assert.equal(ph.results['noBrand'], 1);
+  const row = queueRow(ctx, 'nordea-login.example.com');
+  assert.equal(row?.source, 'phishtank');
+  assert.equal(queueRow(ctx, 'unrelated-scam.example.org'), undefined);
+});
+
+void test('phishtank skips the header and non-url lines', async () => {
+  const { ctx } = discCtx();
+  const csv =
+    'phish_id,url,phish_detail_url\n' +
+    '\n' +
+    'not,a,csv,row\n' +
+    '1,plain-text,x\n' +
+    '2,https://posti-alert.example.net/,x\n';
+  const fake = fakeFetch((url) =>
+    url === PHISH_CSV_URL ? { text: csv } : undefined,
+  );
+  ctx.deps.discoverFetch = fake.fetch;
+  const result = await runDiscovery(ctx, ['phishtank']);
+  const ph = result.sources[0];
+  assert.equal(ph.error, '');
+  assert.equal(ph.raw, 1);
+  assert.equal(ph.invalid, 0);
+});
+
+void test('phishtank reports a fetch failure as a source error', async () => {
+  const { ctx } = discCtx();
+  ctx.deps.discoverFetch = () => Promise.reject(new Error('feed down'));
+  const result = await runDiscovery(ctx, ['phishtank']);
+  assert.notEqual(result.sources[0].error, '');
+});
+
 // --- runDiscovery orchestration ----------------------------------------
 
 void test('a failed source never stops the other source', async () => {

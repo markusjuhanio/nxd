@@ -1,6 +1,7 @@
 // core/scamwatch/discovery.ts — background candidate discovery:
-// hourly cron fetches crt.sh certificate transparency and
-// the Traficom/NCSC-FI RSS feed, keeps only hosts containing a brand
+// hourly cron fetches crt.sh certificate transparency, the
+// Traficom/NCSC-FI RSS feed and the PhishTank verified-online CSV,
+// keeps only hosts containing a brand
 // keyword, and submits them to the private scan queue in the
 // background lane. Traficom articles about scams that name no known
 // brand are flagged for the owner — never queued, never scanned.
@@ -38,11 +39,12 @@ export type DiscoverFetch = (
   init?: { redirect?: 'manual'; signal?: AbortSignal },
 ) => Promise<DiscoverFetchResponse>;
 
-export const DISCOVERY_SOURCES = ['ct', 'traficom'] as const;
+export const DISCOVERY_SOURCES = ['ct', 'traficom', 'phishtank'] as const;
 export type DiscoverySource = (typeof DISCOVERY_SOURCES)[number];
 
 const SOURCE_MIN_INTERVAL_MS: Record<DiscoverySource, number> = {
   ct: 0,
+  phishtank: 0,
   traficom: 0,
 };
 
@@ -130,7 +132,7 @@ const MAX_REDIRECT_HOPS = 4;
 const FETCH_TIMEOUT_MS = 60_000;
 const CT_TIMEOUT_MS = 90_000;
 const MAX_BYTES_DEFAULT = 4 * 1024 * 1024;
-const MAX_BYTES_CT = 32 * 1024 * 1024;
+const MAX_BYTES_FEED = 32 * 1024 * 1024;
 
 // The response body, byte-counted against maxBytes: a real fetch
 // streams — count as chunks arrive and cancel past the cap instead of
@@ -235,7 +237,7 @@ const ctSource = async (ctx: ServerContext): Promise<DiscoveryAdapterOut> => {
       const text = await fetchText(
         ctx,
         `https://crt.sh/?q=${encodeURIComponent(kw)}&output=json`,
-        { maxBytes: MAX_BYTES_CT, timeoutMs: CT_TIMEOUT_MS },
+        { maxBytes: MAX_BYTES_FEED, timeoutMs: CT_TIMEOUT_MS },
       );
       const certs: unknown = JSON.parse(text);
       if (!Array.isArray(certs)) {
@@ -392,11 +394,47 @@ const traficomSource = async (
   return { flags, raws: [...new Set(raws)] };
 };
 
+// --- PhishTank verified-online CSV ----------------------------------
+
+// Human-verified phishing URLs that are still online, newest first —
+// the .json address currently redirects to a missing file, .csv works.
+// Rows are already verified, so urls go straight to raws; the feed
+// order is newest-first, so the MAX_RAW_PER_SOURCE slice keeps the
+// freshest entries.
+const PHISHTANK_CSV_URL = 'https://data.phishtank.com/data/online-valid.csv';
+
+// the url is the second CSV field; quoted fields may hold commas and
+// doubled quotes — the feed quotes only the trailing target column
+// today, but the parse does not rely on that
+const CSV_URL_RE = /^[^,]*,("(?:[^"]|"")*"|[^,]*),/;
+
+const csvUrl = (line: string): string => {
+  const field = line.match(CSV_URL_RE)?.[1] ?? '';
+  return field.startsWith('"') ? field.slice(1, -1).replace(/""/g, '"') : field;
+};
+
+const phishtankSource = async (
+  ctx: ServerContext,
+): Promise<DiscoveryAdapterOut> => {
+  const text = await fetchText(ctx, PHISHTANK_CSV_URL, {
+    maxBytes: MAX_BYTES_FEED,
+  });
+  const raws: string[] = [];
+  for (const line of text.split('\n')) {
+    const url = csvUrl(line);
+    if (url.includes('://')) {
+      raws.push(url);
+    }
+  }
+  return { flags: [], raws: [...new Set(raws)] };
+};
+
 const ADAPTERS: Record<
   DiscoverySource,
   (ctx: ServerContext) => Promise<DiscoveryAdapterOut>
 > = {
   ct: ctSource,
+  phishtank: phishtankSource,
   traficom: traficomSource,
 };
 

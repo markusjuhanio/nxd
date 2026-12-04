@@ -1,3 +1,52 @@
+## [2026-12-04 15:01] [nxd] [main] phishtank discovery source
+
+**Objective & Rationale**: add PhishTank's verified-online phishing feed as a third background discovery source; the feed already lists confirmed brand phishing (the owner's `aon-okta.com` test case is in it) and the OpenPhish community feed is unavailable (registration closed).
+
+**Implementation Plan Summary**:
+- Plan: [phishtank-source.md](file:///Users/markus/nxd/.agents/plans/phishtank-source.md) — approved by owner 2026-12-04 (Medium, complexity 4/10).
+- New `phishtank` adapter in `core/scamwatch/discovery.ts` reads `online-valid.csv` (~8 MB, newest first), keeps the URL column; the existing brand filter, queue caps, budgets and worker stay unchanged.
+- `scan-discover` usage string and command-list text gain the third source; tests and KI/manual docs updated to three sources.
+
+**Walkthrough Summary**:
+- Added the `phishtank` adapter to `core/scamwatch/discovery.ts`: fetches `online-valid.csv` through the shared https fetch helper (32 MB cap), takes the second CSV field per line (quote-aware regex), keeps `://` rows, dedupes, returns them as raws — the existing canonicalize/official/brand-filter/queue path is unchanged. Feed is newest-first, so the 500-raw cap keeps the freshest entries. `MAX_BYTES_CT` renamed to `MAX_BYTES_FEED` (shared by crt.sh and PhishTank).
+- `scan-discover` usage string and `core/system/command-list.ts` text gained the third source; the hourly cron needs no change.
+- Tests: 3 new adapter tests in `discovery.test.ts`; `scan-discover.test.ts` usage strings + CSV fake routes + per-source assertions; `command-list.test.ts` golden line.
+- Docs: 2 KI files + 3 Finnish manual files updated to three sources; review round 1 added the missed `04-operations-and-deploy.md` job row and the `01-shared-core.md` module row, plus one Finnish `läpi` fix.
+- Change review: round 1 — 3 low doc findings, all fixed; round 2 — no findings.
+
+**Evidence**:
+- Verified: `online-valid.json` 404s after redirect; `online-valid.json.gz` and `online-valid.csv` return 200 — curl output this session.
+- Verified: feed contents — 42,188 rows, ~15,700 unique hosts, first entry is `aon-okta.com` verified 2026-12-04 — downloaded and parsed this session.
+- Verified: feed is newest-first (phish_id descending at the head) — parsed this session.
+- Verified: `npm run check` equivalents green — prettier, eslint, tsc --noEmit, 900/900 tests — command output this session.
+- Verified: change review round 2 "no findings" — verifier agent this session; round 1's 3 findings confirmed fixed in files.
+- Verified: verifier ran the real feed through `runDiscovery` in a temp copy — `raw 42186, matched 4, queued 3`, no error — verifier report this session.
+- Unverified: live `scan-discover phishtank` on mini — needs deploy first (owner step after push).
+
+**Execution Rules**:
+- None beyond repo conventions.
+
+**Current Status / TODOs**:
+- [x] plan approved
+- [x] implement adapter + usage/command-list text
+- [x] tests + docs
+- [x] local checks
+- [x] change review (2 rounds, clean)
+- [ ] owner commit approval, push, deploy
+- [ ] owner live check: `sudo scan-discover phishtank` on mini after deploy
+
+**Blockers**: None
+
+**Files Modified**: core/scamwatch/discovery.ts, commands/checks/scan-discover.ts, core/system/command-list.ts, tests/core/scamwatch/discovery.test.ts, tests/commands/checks/scan-discover.test.ts, tests/core/system/command-list.test.ts, docs/ki/core/01-shared-core.md, docs/ki/server/04-operations-and-deploy.md, docs/ki/server/05-monitoring-and-cli.md, docs/manual/01-manual.md, docs/manual/02-reference.md, docs/manual/03-troubleshooting.md, docs/work-log.md
+**Plan**: .agents/plans/phishtank-source.md
+**Git Context**: head `1055638` fix discovery test count after roblox brand (pushed); changes uncommitted
+**Cycle**: Started 2026-12-04 15:01; Finished -; Plan rounds -; Change rounds 2; Owner steps 0/1
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-04 13:55] [nxd] [main] wireguard psk rotation (live verified on mini)
 
 **Objective & Rationale**: implement stage 1 of the post-quantum migration: verify existing WireGuard shared keys, rotate one test key safely, and keep a rollback path.

@@ -15,7 +15,7 @@ import {
 } from '../../core/scamwatch/discovery.ts';
 import { runJob } from '../../core/system/jobs.ts';
 
-const USAGE = 'usage: scan-discover [ct|traficom]';
+const USAGE = 'usage: scan-discover [ct|traficom|phishtank]';
 
 export const main = async (
   ctx: ServerContext,

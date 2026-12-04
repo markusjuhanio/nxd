@@ -20,6 +20,8 @@ import {
 const NOW = Date.parse('2026-11-28T12:00:00Z');
 const TRAFICOM = 'www.kyberturvallisuuskeskus.fi';
 const RSS_URL = `https://${TRAFICOM}/feed/rss/fi`;
+const PHISH_CSV_URL = 'https://data.phishtank.com/data/online-valid.csv';
+const PHISH_CSV = 'phish_id,url\n';
 
 const discoverCtx = () => {
   const { ctx, dir } = makeCtx({}, NOW);
@@ -46,11 +48,17 @@ void test('scan-discover usage error on an unknown source', async () => {
   const { ctx } = discoverCtx();
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['bogus'], io), 1);
-  assert.equal(stderrText(err), 'usage: scan-discover [ct|traficom]\n');
+  assert.equal(
+    stderrText(err),
+    'usage: scan-discover [ct|traficom|phishtank]\n',
+  );
   assert.equal(stdoutText(out), '');
   const extra = makeIo();
   assert.equal(await runMain(main, ctx, ['ct', 'traficom'], extra.io), 1);
-  assert.equal(stderrText(extra.err), 'usage: scan-discover [ct|traficom]\n');
+  assert.equal(
+    stderrText(extra.err),
+    'usage: scan-discover [ct|traficom|phishtank]\n',
+  );
 });
 
 void test('scan-discover prints per-source summaries and records job success', async () => {
@@ -60,6 +68,9 @@ void test('scan-discover prints per-source summaries and records job success', a
       return Promise.resolve(
         textRes('<?xml version="1.0"?><rss><channel></channel></rss>'),
       );
+    }
+    if (url === PHISH_CSV_URL) {
+      return Promise.resolve(textRes(PHISH_CSV));
     }
     // crt.sh answers an empty cert array for every keyword
     return Promise.resolve(textRes('[]'));
@@ -74,6 +85,7 @@ void test('scan-discover prints per-source summaries and records job success', a
     /^ {2}ct +· ok · raw 0 · matched 0 · queued 0 · seen 0 · flags 0 · invalid 0\n/m,
   );
   assert.match(text, /^ {2}traficom +· ok · raw 0/m);
+  assert.match(text, /^ {2}phishtank +· ok · raw 0/m);
   assert.match(jobText(dir), /^OK=\d+\n/m);
 });
 
@@ -94,6 +106,7 @@ void test('scan-discover one-source selection', async () => {
   const text = stdoutText(first.out);
   assert.match(text, /^ {2}ct +· ok/m);
   assert.equal(text.includes('traficom'), false);
+  assert.equal(text.includes('phishtank'), false);
 });
 
 void test('scan-discover exits non-zero when every selected source fails', async () => {
@@ -104,6 +117,7 @@ void test('scan-discover exits non-zero when every selected source fails', async
   const text = stdoutText(out);
   assert.match(text, /^ {2}ct +· failed\n/m);
   assert.match(text, /^ {2}traficom +· failed\n/m);
+  assert.match(text, /^ {2}phishtank +· failed\n/m);
   assert.match(stderrText(err), /every selected discovery source failed/);
   assert.match(
     jobText(dir),
@@ -119,6 +133,9 @@ void test('scan-discover one failing source still exits zero', async () => {
         textRes('<?xml version="1.0"?><rss><channel></channel></rss>'),
       );
     }
+    if (url === PHISH_CSV_URL) {
+      return Promise.resolve(textRes(PHISH_CSV));
+    }
     return Promise.reject(new Error('crt.sh down'));
   };
   const { err, io, out } = makeIo();
@@ -127,4 +144,5 @@ void test('scan-discover one failing source still exits zero', async () => {
   const text = stdoutText(out);
   assert.match(text, /^ {2}ct +· failed\n/m);
   assert.match(text, /^ {2}traficom +· ok/m);
+  assert.match(text, /^ {2}phishtank +· ok/m);
 });
