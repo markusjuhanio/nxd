@@ -52,7 +52,7 @@ lopullisesti C2-vaiheessa.
 
 * Kaikki muu: `abort`, eli yhteys katkaistaan vastaamatta.
 
-* Ajetaan käyttäjänä `caddy`. Palomuuri sallii sille ulospäin TCP `443`- ja TCP `80`-yhteydet (ACME, OVH DNS-01 ja OCSP-kyselyt); palveluporttien vastauspaketit hyväksytään, joten `[CADDY-OUT]`-merkintä tarkoittaa nyt aitoa uutta ulospäin suuntautuvaa yritystä.
+* Ajetaan käyttäjänä `caddy`. Palomuuri sallii sille ulospäin TCP `443`- ja TCP `80`-yhteydet (ACME, OVH DNS-01 ja OCSP-kyselyt) sekä UDP- ja TCP-`53`-yhteydet nimipalvelimille (DNS-01-levitystarkistus); palveluporttien vastauspaketit hyväksytään, joten `[CADDY-OUT]`-merkintä tarkoittaa nyt aitoa uutta ulospäin suuntautuvaa yritystä.
 
 **Tärkeimmät asetukset:**
 
@@ -146,7 +146,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (`A`) tai `::` (`AAAA`)
 
 * Yhteysrajat: enintään `200` samanaikaista yhteyttä IP-osoitetta kohden (TCP `80`, `443`, `853` ja UDP `443`; IPv6-protokollassa lasketaan `/64`-lähdeverkkoa kohden) ja `120` uutta yhteyttä minuutissa (TCP `443` ja `853` sekä UDP `443`).
 
-* `dnsdist`- ja Caddy-palvelimien eristys: *owner*-säännöt estävät `_dnsdist`-käyttäjän ulospäin suuntautuvan liikenteen kokonaan lukuun ottamatta DNS4EU-vararesolveria (`86.54.11.1`, UDP ja TCP portti `53`) ja sallivat `caddy`-käyttäjälle TCP `443`- ja TCP `80`-yhteydet (ACME, OVH DNS-01 ja OCSP-kyselyt); palveluporttien vastauspaketit hyväksytään, joten `[CADDY-OUT]`-merkintä tarkoittaa nyt aitoa uutta ulospäin suuntautuvaa yritystä. Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä.
+* `dnsdist`- ja Caddy-palvelimien eristys: *owner*-säännöt estävät `_dnsdist`-käyttäjän ulospäin suuntautuvan liikenteen kokonaan lukuun ottamatta DNS4EU-vararesolveria (`86.54.11.1`, UDP ja TCP portti `53`) ja sallivat `caddy`-käyttäjälle TCP `443`- ja TCP `80`-yhteydet (ACME, OVH DNS-01 ja OCSP-kyselyt) sekä UDP- ja TCP-`53`-yhteydet nimipalvelimille (DNS-01-levitystarkistus); palveluporttien vastauspaketit hyväksytään, joten `[CADDY-OUT]`-merkintä tarkoittaa nyt aitoa uutta ulospäin suuntautuvaa yritystä. Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä.
 
 **Komennot:** `sudo ufw status numbered` listaa säännöt.
 

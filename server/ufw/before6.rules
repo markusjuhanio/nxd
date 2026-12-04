@@ -44,10 +44,14 @@
 -A ufw6-before-output -m owner --uid-owner _dnsdist -m limit --limit 6/min -j LOG --log-prefix "[DNSDIST-OUT] "
 -A ufw6-before-output -m owner --uid-owner _dnsdist -j REJECT
 
-# caddy egress allowlist: TCP 443 out (ACME + OVH DNS-01 API) and TCP
-# 80 (OCSP staple fetches); the rest is logged and rejected
+# caddy egress allowlist: TCP 443 out (ACME + OVH DNS-01 API), TCP 80
+# (OCSP staple fetches) and UDP/TCP 53 (the ACME DNS-01 propagation
+# check queries the zone's authoritative nameservers directly); the
+# rest is logged and rejected
 -A ufw6-before-output -m owner --uid-owner caddy -p tcp --dport 443 -j ACCEPT
 -A ufw6-before-output -m owner --uid-owner caddy -p tcp --dport 80 -j ACCEPT
+-A ufw6-before-output -m owner --uid-owner caddy -p udp --dport 53 -j ACCEPT
+-A ufw6-before-output -m owner --uid-owner caddy -p tcp --dport 53 -j ACCEPT
 -A ufw6-before-output -m owner --uid-owner caddy -m limit --limit 6/min -j LOG --log-prefix "[CADDY-OUT] "
 -A ufw6-before-output -m owner --uid-owner caddy -j REJECT
 

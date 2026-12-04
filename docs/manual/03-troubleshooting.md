@@ -126,7 +126,7 @@ Loki on muistissa (`/run/nxd-debug/<tili>-<käyttäjä>.log`, `tmpfs`), ei levyl
 | `files` | valvottu tiedosto muuttui tai `file-check`-ajo kaatui kesken (`file-check accept` hyväksyy muutokset) | 
 | `admin-log` | `rsyslog` ei ole käynnissä; `Admin log`-rivi näyttää tilan. Korjaus: `sudo systemctl restart rsyslog`; toistuessa `journalctl -u rsyslog` | 
 | `dnsdist-out` | dnsdist yritti yhteyttä ulos: tutkitaan aina | 
-| `caddy-out` | Caddy yritti uutta ulospäin suuntautuvaa yhteyttä (sallitut TCP `443` + TCP `80`; palveluporttien vastaukset eivät enää kirjaudu): tutkitaan aina | 
+| `caddy-out` | Caddy yritti uutta ulospäin suuntautuvaa yhteyttä (sallitut TCP `443` + TCP `80` + UDP/TCP `53`; palveluporttien vastaukset eivät enää kirjaudu): tutkitaan aina | 
 | `profile-old` | iOS-profiilit yli `9 vrk` vanhoja | 
 | `caddy-requests`, `dropped` | yli `500` WEB-pyyntöä / yli `50` pudotettua yhteyttä | 
 | `listening` | odottamaton portti auki tai porttianturi (`ss`) epäonnistui (`Listening`-rivi näyttää `unknown`) | 

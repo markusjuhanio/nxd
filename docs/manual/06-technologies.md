@@ -592,7 +592,7 @@ Palvelussa käytetään kolmea tarkempaa sääntötyyppiä:
 
 - **Tahtiraja:** yhdeltä lähde-IP:ltä enintään 120 uutta yhteyttä minuutissa. Tavallinen laite pitää muutaman yhteyden auki, joten raja koskee lähinnä skannereita.
 
-- **Omistajasääntö (*owner-match*):** lähtevä liikenne rajataan prosessin käyttäjän mukaan. `_dnsdist` saa puhua vain koneen sisällä — yksi poikkeus: vararesolveri DNS4EU `86.54.11.1` (UDP ja TCP portti `53`), koska dnsdist tarvitsee sen, kun unbound ei vastaa. Muu ulospäin yritys (esim. murron jälkeen) pudotetaan ja kirjataan merkinnällä `[DNSDIST-OUT]`. `caddy` saa ulospäin TCP `443`:n ja TCP `80`:n (ACME, OVH DNS-01 ja OCSP-kyselyt); palveluporttien vastauspaketit hyväksytään, joten `[CADDY-OUT]`-merkintä tarkoittaa nyt aitoa uutta ulospäin yritystä.
+- **Omistajasääntö (*owner-match*):** lähtevä liikenne rajataan prosessin käyttäjän mukaan. `_dnsdist` saa puhua vain koneen sisällä — yksi poikkeus: vararesolveri DNS4EU `86.54.11.1` (UDP ja TCP portti `53`), koska dnsdist tarvitsee sen, kun unbound ei vastaa. Muu ulospäin yritys (esim. murron jälkeen) pudotetaan ja kirjataan merkinnällä `[DNSDIST-OUT]`. `caddy` saa ulospäin TCP `443`:n, TCP `80`:n ja UDP/TCP `53`:n (ACME, OVH DNS-01, OCSP-kyselyt ja DNS-01-levitystarkistus); palveluporttien vastauspaketit hyväksytään, joten `[CADDY-OUT]`-merkintä tarkoittaa nyt aitoa uutta ulospäin yritystä.
 
 Pudotetut paketit kirjataan journaldiin, ja `details` sekä `live` näyttävät ne. Rivit `[UFW AUDIT]` ja `[UFW ALLOW]` ovat tavallisia lokimerkintöjä sallitusta liikenteestä, eivät virheitä.
 
