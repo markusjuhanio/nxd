@@ -21,7 +21,7 @@ ssh -t <käyttäjä>@<palvelin> 'sudo umount /mnt/backup'
 fnm exec --using=.node-version -- node ~/nxd/commands/system/restore-test.ts --key <avaintiedosto> ~/infra-backup/infra-backup-PVM.tgz.age
 ```
 
-- Kopion purku (koneella, jolla yksityinen avain):
+- Kopion purku (koneella, jolla on yksityinen avain):
 
 ```
 age -d -i <avaintiedosto> infra-backup-PVM.tgz.age | tar xz
@@ -29,27 +29,27 @@ age -d -i <avaintiedosto> infra-backup-PVM.tgz.age | tar xz
 
 - Siirron tai korjauksen jälkeinen tarkistus: `check`
 
-Varmuuskopio on yksi: `backup`-komennolla otettu USB-levyarkisto (yössä ajastimella, tarvittaessa myös käsin). Sen sisältö on sama: asetukset (`/etc`), `/opt/nxd/dns`, `/srv/profile`, `/usr/local/bin` ja `/usr/local/sbin`, rootin crontab (`var/spool/cron/crontabs/root`), kotikansion valitut tiedostot (`home/markus/`: `configs`, `test-dot.sh`, `.ssh`, `.bashrc`, `.hushlogin`, `.tmux.conf`), Caddyn varmenteet, ylläpitolokit ja DNS-datan tietokantakopio `state/data.sqlite` (tilit, käyttäjät, profiilit, rajat, debug-tilojen päättymisajat, omat domainit, SafeSearch-osoitteet ja estolistojen kirjaus). Mukana ei ole ladattuja estolistoja (`/var/lib/nxd/lists/`; `lists-update` hakee ne uudelleen), CDB-pakettia (`/var/lib/nxd/bundle/`; rakentuu itsestään — `users.cdb`+`config.cdb` seuraavasta tietokantakirjoituksesta ja `blocklist.cdb` seuraavasta `lists-update`-ajosta tai kaikki heti `sudo bundle-build`-komennolla) eikä kyselyhistoriaa. Kansio `/var/lib/nxd-scan/` (skannausjono `queue.sqlite` ja skannausten todisteet) on operatiivista näyttöä, ei osa account-tilaa, eikä kuulu varmuuskopiointiin tai palautukseen. Pi-hole on poistettu C2-vaiheessa, joten sen tietoja ei ole kopiossa eikä niiden palautusta tarvita.
+Varmuuskopioita on yksi: `backup`-komennolla otettu USB-levyarkisto (öisin ajastimella, tarvittaessa myös käsin). Sen sisältö on aina sama: asetukset (`/etc`), `/opt/nxd/dns`, `/srv/profile`, `/usr/local/bin` ja `/usr/local/sbin`, `root`-käyttäjän crontab (`var/spool/cron/crontabs/root`), kotikansion valitut tiedostot (`home/markus/`: `configs`, `test-dot.sh`, `.ssh`, `.bashrc`, `.hushlogin`, `.tmux.conf`), Caddyn varmenteet, ylläpitolokit ja DNS-datan tietokantakopio `state/data.sqlite` (tilit, käyttäjät, profiilit, rajat, virheenkorjaustilojen päättymisajat, omat domainit, SafeSearch-osoitteet ja estolistojen kirjaus). Mukana ei ole ladattuja estolistoja (`/var/lib/nxd/lists/`; `lists-update` hakee ne uudelleen), CDB-pakettia (`/var/lib/nxd/bundle/`; rakentuu itsestään — `users.cdb` ja `config.cdb` seuraavasta tietokantakirjoituksesta ja `blocklist.cdb` seuraavasta `lists-update`-ajosta tai kaikki heti `sudo bundle-build`-komennolla) eikä kyselyhistoriaa. Kansio `/var/lib/nxd-scan/` (skannausjono `queue.sqlite` ja skannausten todisteet) on operatiivista näyttöä, ei osa tilien tilaa, eikä se kuulu varmuuskopiointiin tai palautukseen. Pi-hole on poistettu C2-vaiheessa, joten sen tietoja ei ole kopiossa eikä niiden palautusta tarvita.
 
 | | `backup` |
 |---|---|
-| Komento | cron (`/etc/cron.d/nxd`, ~03:30); käsin `sudo backup` |
-| Salaus | age, julkinen avain |
+| Komento | `cron` (`/etc/cron.d/nxd`, noin klo 03.30); käsin `sudo backup` |
+| Salaus | `age`, julkinen avain |
 | Tiedosto | `infra-backup-PVM.tgz.age` |
 | Paikka | USB-levy `/mnt/backup/infra` (ext4, nimi `backup`) |
 | Säilytys | 7 vrk levyllä |
 
-- **Levy on irti, kun sitä ei käytetä.** `/etc/fstab`-rivillä on `noauto,nofail`, joten levy ei liity bootissa eikä puuttuva levy estä käynnistystä. `backup` liittää levyn polkuun `/mnt/backup`, kirjoittaa kopion, peilaa ylläpitolokit kansioon `admin-audit` ja irrottaa levyn myös virhetilanteessa.
+- **Levy on irti, kun sitä ei käytetä.** `/etc/fstab`-rivillä on `noauto,nofail`, joten levy ei liity käynnistyksessä eikä puuttuva levy estä käynnistystä. `backup` liittää levyn polkuun `/mnt/backup`, kirjoittaa kopion, peilaa ylläpitolokit kansioon `admin-audit` ja irrottaa levyn myös virhetilanteessa.
 
-- **Palvelin osaa vain salata.** Palvelimella on vain age-julkinen avain (`/opt/nxd/dns/backup-recipient.txt`). Yksityinen avain on vain ylläpitäjällä, joten murtautuja ei saa vanhoja kopioita auki. Jos yksityinen avain katoaa, kopioita ei saa auki kukaan; se säilytetään salasananhallinnassa ja toisessa paikassa.
+- **Palvelin osaa vain salata.** Palvelimella on vain `age`-ohjelman julkinen avain (`/opt/nxd/dns/backup-recipient.txt`). Yksityinen avain on vain ylläpitäjällä, joten murtautuja ei saa vanhoja kopioita auki. Jos yksityinen avain katoaa, kopioita ei saa auki kukaan; se säilytetään salasananhallinnassa ja toisessa paikassa.
 
-- **Seuranta:** onnistunut ajo (ajastettu tai `sudo backup`) kirjoittaa tiedoston `/var/lib/admin-audit/backup.status`. `check` varoittaa `backup`, jos viimeisestä kopioajosta on yli 36 h tai status-tiedostoa ei ole.
+- **Seuranta:** onnistunut ajo (ajastettu tai `sudo backup`) kirjoittaa tiedoston `/var/lib/admin-audit/backup.status`. `check` varoittaa `backup`-tilasta, jos viimeisestä kopioajosta on yli 36 tuntia tai tilatiedostoa ei ole.
 
-- **Toinen paikka:** USB-levy suojaa SSD:n hajoamiselta mutta ei tulipalolta tai varkaudelta, joten `.age`-tiedosto kannattaa kopioida toisellekin paikalle (esim. Macille) — se avautuu yksityisellä avaimella missä tahansa.
+- **Toinen paikka:** USB-levy suojaa SSD-levyn hajoamiselta mutta ei tulipalolta tai varkaudelta, joten `.age`-tiedosto kannattaa kopioida toisellekin paikalle (esim. Macille) — se avautuu yksityisellä avaimella missä tahansa.
 
 - **Palautusta ei ole vielä testattu** (tilanne 9.11.2026). Täysi palautus kokeillaan VPS-siirron yhteydessä, ja silloin kopiot siirtyvät myös pilvitallennukseen (työloki). Sen jälkeen purku testataan muutaman kuukauden välein.
 
-Toiseen paikkaan otettava `.age`-kopio haetaan USB-levystä Macille (ajetaan Macilla; levy on irti, joten se liitetään ensin palvelimessa ja kopioinnin jälkeen irrotetaan):
+Toiseen paikkaan otettava `.age`-kopio haetaan USB-levyltä Macille (ajetaan Macilla; levy on irti, joten se liitetään ensin palvelimessa ja kopioinnin jälkeen irrotetaan):
 
 ```
 ssh -t <käyttäjä>@<palvelin> 'sudo mount /mnt/backup'
@@ -57,7 +57,7 @@ rsync -av --rsync-path='sudo rsync' <käyttäjä>@<palvelin>:/mnt/backup/infra/i
 ssh -t <käyttäjä>@<palvelin> 'sudo umount /mnt/backup'
 ```
 
-Purku (age-kopio koneella, jolla yksityinen avain on; vanhoissa `.gpg`-kopioissa `gpg -d`):
+Purku (`age`-kopio koneella, jolla yksityinen avain on; vanhoissa `.gpg`-kopioissa `gpg -d`):
 
 ```
 age -d -i <avaintiedosto> infra-backup-PVM.tgz.age | tar xz
@@ -67,38 +67,38 @@ age -d -i <avaintiedosto> infra-backup-PVM.tgz.age | tar xz
 mkdir files && tar xzf files.tgz -C files
 ```
 
-Kopioinnin voi tarkistaa ilman palautusta skriptillä `restore-test.ts` (ajetaan Macilla hakemistossa `~/nxd`, ei koske palvelinta). Age-kopiossa (`.tgz.age`, esim. USB-levyn kopio) annetaan avaintiedoston polku:
+Kopioinnin voi tarkistaa ilman palautusta skriptillä `restore-test.ts` (ajetaan Macilla hakemistossa `~/nxd`, ei koske palvelinta). `age`-kopiossa (`.tgz.age`, esim. USB-levyn kopio) annetaan avaintiedoston polku:
 
 ```
 fnm exec --using=.node-version -- node ~/nxd/commands/system/restore-test.ts --key <avaintiedosto> ~/infra-backup/infra-backup-PVM.tgz.age
 ```
 
-Vanhoissa gpg-kopioissa (`.tgz.gpg`, ennen `backup`-komennon käyttöönottoa otetut) salasana kysytään gpg:n omassa kehotteessa, eikä avaintiedostoa tarvita.
+Vanhoissa `gpg`-kopioissa (`.tgz.gpg`, ennen `backup`-komennon käyttöönottoa otetut) salasana kysytään `gpg`:n omassa kehotteessa, eikä avaintiedostoa tarvita.
 
-Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautusohjeen tarvitsema on mukana (purettava tiedosto, tietokantakopio `state/data.sqlite` ja sen taulut, asetukset, varmenteet, ajastimet). Jokaisesta kohdasta tulostuu PASS-, FAIL- tai INFO-rivi; FAIL tarkoittaa, että palautusohjeessa nimetty asia puuttuu. Se ei tulosta salasanoja, avaimia eikä salaisuuksia, eikä poista mitään palvelimelta; väliaikaishakemisto tuhotaan lopuksi. Jos puretussa kopiossa on symbolinen linkki tarkistettavan kohteen polulla, se merkitään FAIL- tai INFO-rivillä eikä sitä seurata. Ennen purkua skripti tarkistaa myös arkiston jäsenten nimet: absoluuttinen nimi tai `..`-osa nimessä merkitsee arkiston epäluotettavaksi, jolloin sitä ei pureta lainkaan. Se tarkistaa vain, että tiedostot ovat kopiossa; varsinaista palautusta palvelimelle se ei kokeile.
+Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautusohjeen tarvitsema on mukana (purettava tiedosto, tietokantakopio `state/data.sqlite` ja sen taulut, asetukset, varmenteet, ajastimet). Jokaisesta kohdasta tulostuu `PASS`-, `FAIL`- tai `INFO`-rivi; `FAIL` tarkoittaa, että palautusohjeessa nimetty asia puuttuu. Skripti ei tulosta salasanoja, avaimia eikä salaisuuksia eikä poista mitään palvelimelta; väliaikaishakemisto poistetaan lopuksi. Jos puretussa kopiossa on symbolinen linkki tarkistettavan kohteen polulla, se merkitään `FAIL`- tai `INFO`-rivillä eikä sitä seurata. Ennen purkua skripti tarkistaa myös arkiston jäsenten nimet: absoluuttinen nimi tai `..`-osa nimessä merkitsee arkiston epäluotettavaksi, jolloin sitä ei pureta lainkaan. Skripti tarkistaa vain, että tiedostot ovat kopiossa; varsinaista palautusta palvelimelle se ei kokeile.
 
 ## Siirto uudelle koneelle
 
-1. Asenna Debian 13, SSH ja staattinen IP. Asenna paketit: unbound, ufw, tlp, rsyslog, lm-sensors, dnsdist, wireguard, PiVPN, git, jq, tmux, age.
+1. Asenna Debian 13, SSH ja staattinen IP-osoite. Asenna paketit: `unbound`, `ufw`, `tlp`, `rsyslog`, `lm-sensors`, `dnsdist`, `wireguard`, `PiVPN`, `git`, `jq`, `tmux`, `age`.
 
-1. Pura kopio kansioon `~/restore`, aseta omistajaksi root (`chown -R root:root`) ja kopioi `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib/caddy`, `/var/lib/admin-audit`, `/etc/cron.d` ja kotihakemisto komennolla `cp -a`. Sitten `systemctl daemon-reload`.
+2. Pura kopio kansioon `~/restore`, aseta omistajaksi `root` (`chown -R root:root`) ja kopioi `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib/caddy`, `/var/lib/admin-audit`, `/etc/cron.d` ja kotihakemisto komennolla `cp -a`. Aja lopuksi `systemctl daemon-reload`.
 
-1. DNS-tietokanta: `sudo install -d -m 711 -o root -g root /var/lib/nxd` ja `sudo install -m 600 -o root -g root ~/restore/state/data.sqlite /var/lib/nxd/data.sqlite`. Tietokanta on ainoa auktoriteetti tileistä, käyttäjistä, profiileista, rajoista, debug-ajoista, SafeSearch-osoitteista ja omista domaineista — `own_domains`-taulusta dnsdistin CDB-paketti nyt tekee päätöksensä. Jos `state/data.sqlite` puuttuu (vanha kopio tai `state/data-db.txt` sanoo `absent`/`failed`), datan palautuspolkua ei enää ole — C2-2 poisti `data-import`-komennon, joten tilit, käyttäjät, profiilit, rajat ja debug-ajat luodaan uudelleen komennoilla (`add-account`, `set-quota`, `add-user`, `add-profile`, `rate-limit`, `debug-user`); omat domainit eivät palautu — C2-1 poisti `gravity.db`-tuontitien, joten ne kirjataan tarvittaessa uudelleen (`deny-domain <kohde> <nimi>`); estolistojen kirjaus palautuu itsestään, koska `lists-update` synkronoi `lists`-taulun `LIST_SOURCES`-luetteloon ja lataa listat uudelleen.
+3. DNS-tietokanta: aja `sudo install -d -m 711 -o root -g root /var/lib/nxd` ja `sudo install -m 600 -o root -g root ~/restore/state/data.sqlite /var/lib/nxd/data.sqlite`. Tietokanta on ainoa auktoriteetti tileistä, käyttäjistä, profiileista, rajoista, virheenkorjausajoista, SafeSearch-osoitteista ja omista domaineista — `own_domains`-taulusta dnsdistin CDB-paketti tekee nyt päätöksensä. Jos `state/data.sqlite` puuttuu (vanha kopio tai `state/data-db.txt` ilmoittaa `absent`/`failed`), datan palautuspolkua ei enää ole — C2-2 poisti `data-import`-komennon, joten tilit, käyttäjät, profiilit, rajat ja virheenkorjausajat luodaan uudelleen komennoilla (`add-account`, `set-quota`, `add-user`, `add-profile`, `rate-limit`, `debug-user`); omat domainit eivät palaudu — C2-1 poisti `gravity.db`-tuontitien, joten ne kirjataan tarvittaessa uudelleen (`deny-domain <kohde> <nimi>`); estolistojen kirjaus palautuu itsestään, koska `lists-update` synkronoi `lists`-taulun `LIST_SOURCES`-luetteloon ja lataa listat uudelleen.
 
-1. dnsdist 2.1: varmuuskopio tuo `etc/apt`:n (lähteen, pinnaustiedoston ja julkisen avaimen) mukanaan; jos `/etc/apt/keyrings/dnsdist-21-pub.asc` puuttuu (vanha kopio), kopioi reposta `server/apt/dnsdist-21-pub.asc` → `/etc/apt/keyrings/dnsdist-21-pub.asc` (sormenjälki `9FAAA5577E8FCF62093D036C1B0C6205FD380FBB`), aja `deploy` (apt-lähde ja pinnaus), sitten `apt-get update` ja `apt-get install -o Dpkg::Options::=--force-confold dnsdist`.
+4. dnsdist 2.1: varmuuskopio tuo `etc/apt`:n (lähteen, pinnaustiedoston ja julkisen avaimen) mukanaan; jos `/etc/apt/keyrings/dnsdist-21-pub.asc` puuttuu (vanha kopio), kopioi reposta `server/apt/dnsdist-21-pub.asc` → `/etc/apt/keyrings/dnsdist-21-pub.asc` (sormenjälki `9FAAA5577E8FCF62093D036C1B0C6205FD380FBB`), aja `deploy` (apt-lähde ja pinnaus), sitten `apt-get update` ja `apt-get install -o Dpkg::Options::=--force-confold dnsdist`.
 
-1. Node.js 26: varmuuskopio tuo `etc/apt`:n (NodeSourcen lähteen, pinnaustiedoston ja julkisen avaimen) mukanaan; jos `/etc/apt/keyrings/nodesource-pub.asc` puuttuu (vanha kopio), kopioi reposta `server/apt/nodejs.list` → `/etc/apt/sources.list.d/nodejs.list`, `server/apt/nodejs.pref` → `/etc/apt/preferences.d/nodejs`, `server/apt/nodesource-pub.asc` → `/etc/apt/keyrings/nodesource-pub.asc` ja `server/apt/53unattended-nodejs` → `/etc/apt/apt.conf.d/53unattended-nodejs` (avaimen sormenjälki `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`). Sitten `sudo apt-get update && sudo apt-get install -y nodejs` ja tarkista `node --version` (v26.x).
+5. Node.js 26: varmuuskopio tuo `etc/apt`:n (NodeSourcen lähteen, pinnaustiedoston ja julkisen avaimen) mukanaan; jos `/etc/apt/keyrings/nodesource-pub.asc` puuttuu (vanha kopio), kopioi reposta `server/apt/nodejs.list` → `/etc/apt/sources.list.d/nodejs.list`, `server/apt/nodejs.pref` → `/etc/apt/preferences.d/nodejs`, `server/apt/nodesource-pub.asc` → `/etc/apt/keyrings/nodesource-pub.asc` ja `server/apt/53unattended-nodejs` → `/etc/apt/apt.conf.d/53unattended-nodejs` (avaimen sormenjälki `6F71 F525 2828 41EE DAF8 51B4 2F59 B5F9 9B1B E0B4`). Aja sitten `sudo apt-get update && sudo apt-get install -y nodejs` ja tarkista `node --version` (`v26.x`).
 
-1. Asenna Go ja xcaddy ja aja `update-caddy`.
+6. Asenna Go ja `xcaddy` ja aja `update-caddy`.
 
-1. dnsdist: `override.conf` (`User=_dnsdist`), ryhmä `_dnsdist` ja oikeudet (`/var/lib/nxd/bundle` luettavissa `_dnsdist`-käyttäjälle; `data`-kansio 750 — generoidut `.lua`-tiedostot on poistettu (`safesearch.lua` viimeisenä 4d D2:ssa)), sitten `sync-dnsdist-cert` ja `sudo bundle-build` paketin rakentamiseksi.
+7. dnsdist: tarkista `override.conf` (`User=_dnsdist`), ryhmä `_dnsdist` ja oikeudet (`/var/lib/nxd/bundle` luettavissa `_dnsdist`-käyttäjälle; `data`-kansio `750` — generoidut `.lua`-tiedostot on poistettu, viimeisenä `safesearch.lua` 4d D2 -vaiheessa), aja sitten `sync-dnsdist-cert` ja `sudo bundle-build` paketin rakentamiseksi.
 
-1. Tarkista palomuurisäännöt (`/etc/ufw/before.rules`), sallitut portit (`sudo ufw status`: 80/tcp, 443/tcp, 443/udp, 853/tcp, 51820/udp; puuttuvat `sudo ufw allow <portti>/<tcp|udp>`), ajastukset (/etc/cron.d/nxd) ja `resolv.conf` (127.0.0.1). Aseta unboundin `num-threads` uuden koneen ydinten määräksi tiedostossa `/etc/unbound/unbound.conf.d/host-threads.conf` (`nproc` näyttää määrän) — varmuuskopio toi mukanaan vanhan koneen arvon.
+8. Tarkista palomuurisäännöt (`/etc/ufw/before.rules`), sallitut portit (`sudo ufw status`: `80/tcp`, `443/tcp`, `443/udp`, `853/tcp`, `51820/udp`; puuttuvat `sudo ufw allow <portti>/<tcp|udp>`), ajastukset (`/etc/cron.d/nxd`) ja `resolv.conf` (`127.0.0.1`). Aseta unboundin `num-threads` uuden koneen ydinten määräksi tiedostossa `/etc/unbound/unbound.conf.d/host-threads.conf` (`nproc` näyttää määrän) — varmuuskopio toi mukanaan vanhan koneen arvon.
 
-1. USB-levy: luo `/mnt/backup`, lisää fstab-rivi UUID:llä (`lsblk -f`, `noauto,nofail,noatime`) ja testaa `sudo backup`.
+9. USB-levy: luo `/mnt/backup`, lisää `fstab`-rivi UUID:llä (`lsblk -f`, `noauto,nofail,noatime`) ja testaa `sudo backup`.
 
-1. Tarvittaessa `build-public-page` ja `public-page on`. Lopuksi `check` (`network OK · machine OK`) ja profiilit laitteille, jos polut muuttuivat.
+10. Aja tarvittaessa `build-public-page` ja `public-page on`. Lopuksi tarkista `check` (`network OK · machine OK`) ja päivitä profiilit laitteille, jos polut muuttuivat.
 
-Repoon kuuluvat tiedostot voi palauttaa myös gitistä: luo uudelle koneelle deploy-avain (julkinen avain GitHubin Deploy keys -kohtaan, ilman kirjoitusoikeutta), kirjoita `/root/.ssh/config`, kloonaa repo kansioon `/opt/nxd/repo`, luo linkki `/usr/local/bin/deploy` → `/opt/nxd/dns/deploy.ts` (asennettu kopio — linkki klooniin katkeaisi, kun vanha commit on käytössä) ja aja `deploy` (se vaatii Node 26:ta, katso kohta Node.js 26). Jos palautettu deploy on niin vanha, ettei se tunne `server/deploy.ts`-polkua, aja sen sijaan `sudo node /opt/nxd/repo/server/deploy.ts` suoraan. Data ja salaisuudet tulevat edelleen varmuuskopiosta. Poikkeus: `/etc/devin-api.env` ei ole repossa eikä varmuuskopiossa, joten luo se tarvittaessa käsin (root 600). Pakolliset rivit ovat `DEVIN_API_KEY` ja `DEVIN_ORG_ID`; `DEVIN_MODE` on valinnainen (oletus `lite`). Yksityisen skannerin käytön yhteydessä tiedostossa voi olla myös valinnaiset budjettiavaimet `SCAN_MAX_SCANS_PER_DAY`, `SCAN_MAX_SCANS_PER_MONTH`, `SCAN_MAX_ACU_PER_MONTH` ja `SCAN_MAX_DOMAIN_SCANS_PER_DAY`.
+Repoon kuuluvat tiedostot voi palauttaa myös gitistä: luo uudelle koneelle deploy-avain (julkinen avain GitHubin *Deploy keys* -kohtaan ilman kirjoitusoikeutta), kirjoita `/root/.ssh/config`, kloonaa repo kansioon `/opt/nxd/repo`, luo linkki `/usr/local/bin/deploy` → `/opt/nxd/dns/deploy.ts` (asennettu kopio — linkki klooniin katkeaisi, kun vanha commit on käytössä) ja aja `deploy` (se vaatii Node.js 26:n, katso kohta 5). Jos palautettu `deploy` on niin vanha, ettei se tunne `server/deploy.ts`-polkua, aja sen sijaan `sudo node /opt/nxd/repo/server/deploy.ts` suoraan. Data ja salaisuudet tulevat edelleen varmuuskopiosta. Poikkeus: `/etc/devin-api.env` ei ole repossa eikä varmuuskopiossa, joten luo se tarvittaessa käsin (`root`, oikeudet `600`). Pakolliset rivit ovat `DEVIN_API_KEY` ja `DEVIN_ORG_ID`; `DEVIN_MODE` on valinnainen (oletusarvo `lite`). Yksityisen skannerin käytön yhteydessä tiedostossa voi olla myös valinnaiset budjettiavaimet `SCAN_MAX_SCANS_PER_DAY`, `SCAN_MAX_SCANS_PER_MONTH`, `SCAN_MAX_ACU_PER_MONTH` ja `SCAN_MAX_DOMAIN_SCANS_PER_DAY`.
 
 Jos `pivpn`-komento puuttuu palautuksen jälkeen, PiVPN:n skriptit kloonataan uudelleen (`git clone --depth 1 https://github.com/pivpn/pivpn.git /usr/local/src/pivpn`) ja linkit `/opt/pivpn`, `/usr/local/bin/pivpn` ja `/etc/bash_completion.d/pivpn` osoittavat sinne. WireGuard itse toimii ilman niitä. Ennen 27.10.2026 otetuissa kopioissa skriptit ovat polussa `/opt/maatus_dns`, joka siirretään polkuun `/opt/nxd/dns`.
