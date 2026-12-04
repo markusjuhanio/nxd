@@ -1,3 +1,7 @@
+## [2026-12-04 20:36] [nxd] [main] P-384 certificates (roadmap 12 stage 3)
+
+Plan [p384-certificates.md](file:///Users/markus/nxd/.agents/plans/p384-certificates.md) approved, not started.
+
 ## [2026-12-04 17:18] [nxd] [main] scan-entries add clears scan review mark
 
 **Objective & Rationale**: a manually blocked domain should leave the scan-queue review list by itself — the owner already handled it; auto-blocked `candidate` scans stay in review as the safety check.

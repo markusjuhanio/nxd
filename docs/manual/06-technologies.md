@@ -299,7 +299,7 @@ Molemmista lasketaan oma salaisuutensa, ja ne sekoitetaan yhdeksi istuntoavaimek
 
 Varmenne on eri asia kuin istuntoavaimen sopiminen. Vaikka TLS-yhteys käyttäisi hybridimenetelmää, palvelimen varmenne voi edelleen olla klassinen ECDSA-varmenne. Se ei ole ristiriita: varmenne todistaa palvelimen aitouden, ja hybridimenetelmä suojaa istunnon sisällön.
 
-Julkisten web-varmenteiden kvanttisiirtymä ei ole vielä käytännössä valmis. ML-DSA on olemassa standardina, mutta sen käyttö vaatii tuen varmentajilta, selainten, käyttöjärjestelmien, varmenteiden julkisilta lokeilta ja muulta tarkistusinfrastruktuurilta. Tämä siirtymä on alkanut, mutta yleisesti luotettuja julkisia kvanttiturvallisia varmenteita ei voi vielä ottaa käyttöön tavalliseen web-palveluun. Siksi palvelun varmenteen vahvistaminen P-256-avaimesta P-384-avaimeen olisi vain välivaiheen klassinen kovenus, ei kvanttisiirtymä.
+Julkisten web-varmenteiden kvanttisiirtymä ei ole vielä käytännössä valmis. ML-DSA on olemassa standardina, mutta sen käyttö vaatii tuen varmentajilta, selainten, käyttöjärjestelmien, varmenteiden julkisilta lokeilta ja muulta tarkistusinfrastruktuurilta. Tämä siirtymä on alkanut, mutta yleisesti luotettuja julkisia kvanttiturvallisia varmenteita ei voi vielä ottaa käyttöön tavalliseen web-palveluun. Siksi palvelun varmenteen vahvistaminen P-256-avaimesta P-384-avaimeen on vain välivaiheen klassinen kovenus, ei kvanttisiirtymä.
 
 ### Varmuuskopiot ja age
 
@@ -330,11 +330,11 @@ Odotettu rivi sisältää `mlkem768x25519-sha256`. Myös vanhempi `sntrup761x255
 | Järjestelmä | Mitä se suojaa | Nykyinen algoritmi | Kvanttiriski | Suunniteltu parannus | Operatiivinen vaikutus |
 |---|---|---|---|---|---|
 | DoH/DoT TLS:n avaimenvaihto | istunnon salattu sisältö | X25519 tai X25519MLKEM768 asiakkaasta ja palvelimen TLS-pinosta riippuen | tallennettu liikenne voi avautua myöhemmin klassisella kättelyllä | edetä hybridin vaatimiseen vasta yhteensopivuustestin jälkeen | yhteensopimattomat asiakkaat voivat pudota pois |
-| TLS-varmenteet | palvelimen aitous | ECDSA P-256 | tuleva väärentäminen, ei vanhojen tallenteiden purku | P-384 välivaiheena; varsinainen kvanttivarmenne vasta kun ekosysteemi on valmis | uusiminen, dnsdist-synkronointi ja testaus |
+| TLS-varmenteet | palvelimen aitous | ECDSA P-384 | tuleva väärentäminen, ei vanhojen tallenteiden purku | tehty — P-384 välivaiheena; varsinainen kvanttivarmenne vasta kun ekosysteemi on valmis | uusiminen, dnsdist-synkronointi ja testaus |
 | WireGuard | VPN-liikenteen salaus | Curve25519-perustainen kättely | tallennettu VPN-liikenne voi avautua myöhemmin | laitekohtainen `PresharedKey`; myöhemmin mahdollinen Rosenpass-automaatio | avain pitää jakaa ja vaihtaa molemmissa päissä |
 | SSH | ylläpitoistunnon salaus | hybridi `mlkem768x25519-sha256`, kun molemmat osapuolet tukevat | pienempi, koska SSH ei näy internetiin | varmistaa hybridi käytössä | vähän muutosta, jos asiakas ja palvelin ovat uusia |
 | `age`-varmuuskopiot | kopioiden luottamuksellisuus | `age1pq1…`-hybridi (ML-KEM-768 + X25519); vanhat kopiot jäävät klassisiksi `age1…`-kopioiksi | vanhat `age1…`-kopiot voivat avautua myöhemmin | tehty — siirretty `age1pq1…`-vastaanottajaan | purkava kone tarvitsee `age` ≥ `1.3.0`; palvelimella `/usr/local/bin/age` v1.3.2 käsin asennettuna |
-| `mobileconfig`-allekirjoitus | profiilin aitous ja eheys | sama ECDSA P-256 -varmenne kuin palvelimella | tuleva profiilin väärentäminen; ei liity tallenteiden purkuun | P-384 välivaiheena ja testaus laitteilla | profiilit pitää luoda uudelleen ja testata |
+| `mobileconfig`-allekirjoitus | profiilin aitous ja eheys | sama ECDSA P-384 -varmenne kuin palvelimella | tuleva profiilin väärentäminen; ei liity tallenteiden purkuun | tehty — P-384 käytössä | profiilit pitää luoda uudelleen ja testata |
 | DNSSEC (unbound) | DNS-vastausten aitous ja eheys | klassiset allekirjoitusmenetelmät | tuleva väärentäminen; DNSSEC ei salaa liikennettä | seurata DNSSEC-standardien siirtymää | ei välitöntä palvelinmuutosta |
 
 ### Operatiivinen tarkistuslista
@@ -345,7 +345,7 @@ Odotettu rivi sisältää `mlkem768x25519-sha256`. Myös vanhempi `sntrup761x255
 
 3. Varmuuskopioiden `age1pq1…`-avainpari on luotu ja käytössä (tehty); vanhat `age1…`-kopiot jäävät klassisiksi eikä niitä salata uudelleen.
 
-4. Suunnittele varmenteiden siirtyminen P-256:sta P-384:ään välivaiheen kovennuksena.
+4. Varmenneavaimet on vaihdettu P-256:sta P-384:ään (tehty, `key_type p384` -asetus) — välivaiheen kovennus.
 
 5. Pakota TLS 1.3 vähimmäistasoksi vasta, kun asiakkaat on kartoitettu.
 
@@ -451,7 +451,7 @@ Wildcard kattaa vain yhden tason: `abc.dns.nxd.fi` kelpaa, mutta `dns.nxd.fi` it
 
 Varsinaista palvelinvarmennetta kutsutaan *lehtivarmenteeksi*. Se on ketjun viimeinen varmenne, jolla palvelin todistaa aitoutensa kättelyssä. Sen avaintyyppi kertoo, mitä algoritmia palvelimen yksityinen avain käyttää. P-256 ja P-384 ovat molemmat elliptisen käyrän ECDSA-menetelmiä. P-384 on klassisesti vahvempi, mutta se ei ole kvanttiturvallinen.
 
-Caddy luo palvelun varmenteille nykyisin ECDSA P-256 -avaimet. Mahdollinen siirto P-384-avaimeen olisi välivaiheen kovennus: se tekee klassisesta laskennasta raskaampaa, mutta ei suojaa Shorin algoritmia vastaan. Tämä muutos koskee lähinnä aitoutta ja allekirjoituksia, ei niinkään vanhojen salattujen tallenteiden purkamista. Tallenteiden salaus riippuu ennen kaikkea kättelyn avaimenvaihdosta, ei varmenteen avaintyypistä.
+Caddy luo palvelun varmenteille ECDSA P-384 -avaimet (`key_type p384` -asetus). Siirto P-384-avaimeen on välivaiheen kovennus: se tekee klassisesta laskennasta raskaampaa, mutta ei suojaa Shorin algoritmia vastaan. Tämä muutos koskee lähinnä aitoutta ja allekirjoituksia, ei niinkään vanhojen salattujen tallenteiden purkamista. Tallenteiden salaus riippuu ennen kaikkea kättelyn avaimenvaihdosta, ei varmenteen avaintyypistä.
 
 Sama palvelimen varmenne allekirjoittaa myös Apple-laitteille tehtävät `nxd_doh.mobileconfig`-profiilit. Siksi avaintyypin vaihto ei ole pelkkä Let's Encrypt -uusiminen: uusi varmenne pitää synkronoida myös dnsdistille (`sync-dnsdist-cert`), profiilit pitää luoda uudelleen (`update-all-profiles` tai `update-profile`) ja allekirjoitettu profiili pitää asentaa sekä testata yhdellä laitteella ennen kuin muutoksen katsotaan olevan kunnossa.
 

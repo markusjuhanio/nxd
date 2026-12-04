@@ -1,6 +1,7 @@
 {
     email {env.CADDY_EMAIL}
     admin unix//run/caddy/admin.sock
+    key_type p384
     servers {
         protocols h1 h2 h3
         timeouts {

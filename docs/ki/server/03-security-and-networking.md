@@ -87,6 +87,8 @@ All DoT hostnames (`<16-hex>.dns.nxd.fi`; profiles created during F4's window ca
 3. Let's Encrypt verifies challenge and issues 90-day wildcard certificate into `/var/lib/caddy/`.
 4. Caddy cleans up TXT record. Renewal triggers automatically 30 days prior to expiry.
 
+Cert key type: ECDSA P-384 via the Caddyfile global option `key_type p384` — it covers every issued cert (apex + wildcard; the apex pair also signs the `.mobileconfig` profiles). A key-type change applies only at the next issuance: forcing it early means deleting the cert dirs under `/var/lib/caddy/.local/share/caddy/certificates/` and restarting Caddy (done 2026-12-04, roadmap 12 stage 3).
+
 ### Synchronization to dnsdist
 - **Reason**: DoT TLS passes through Caddy raw on port 853 and is terminated directly by dnsdist on port 8853. (DoH no longer needs the cert at dnsdist — since the public `:8443` listener retired, DoH reaches dnsdist as loopback h2c `:8053` with the credential in the `x-nxd-sni` header.)
 - **Sync Script**: [`commands/system/sync-dnsdist-cert.ts`](../../../commands/system/sync-dnsdist-cert.ts).
