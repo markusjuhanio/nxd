@@ -76,7 +76,7 @@ export const SCAM_BRANDS: readonly ScanBrand[] = [
     officialDomains: ['nordea.com', 'nordea.fi'],
   },
   { key: 'omasp', label: 'OmaSp', officialDomains: ['omasp.fi'] },
-  { key: 'op', label: 'OP', officialDomains: ['op.fi'] },
+  { key: 'op', label: 'OP', officialDomains: ['op.fi', 'osuuspankki.fi'] },
   { key: 'poppankki', label: 'POP Pankki', officialDomains: ['poppankki.fi'] },
   { key: 'posti', label: 'Posti', officialDomains: ['posti.fi'] },
   { key: 'spankki', label: 'S-Pankki', officialDomains: ['s-pankki.fi'] },
