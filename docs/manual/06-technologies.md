@@ -309,9 +309,9 @@ Julkisten web-varmenteiden kvanttisiirtymä ei ole vielä käytännössä valmis
 
 2. Tämä tiedostoavain kääritään eli salataan erikseen jokaiselle vastaanottajalle. Vastaanottaja avaa yksityisellä avaimellaan vain tiedostoavaimen kääreen.
 
-Nykyinen `age1…`-vastaanottaja perustuu klassiseen X25519-menetelmään. Uusi `age1pq1…`-vastaanottaja on hybridi, joka yhdistää ML-KEM-768:n ja X25519:n. Siirtyminen suojaa vain ne varmuuskopiot, jotka salataan uudella vastaanottajalla. Vanhat `age1…`-kopiot eivät muutu jälkikäteen turvallisemmiksi. Jos vanhojen kopioiden sisältö pitää suojata pitkäksi aikaa, ne puretaan hallitusti ja salataan uudelleen. Jos hyökkääjä on jo tallentanut vanhan salatun kopion, uudelleensalaus ei poista tuota tallennetta.
+Varmuuskopiot on siirretty kvanttikestävään `age1pq1…`-vastaanottajaan, joka on hybridi: se yhdistää ML-KEM-768:n ja klassisen X25519:n. Uudet kopiot avautuvat vain uudella yksityisellä avaimella. Vanhat `age1…`-kopiot jäävät klassisiksi — niitä ei salata uudelleen, joten vanha yksityinen avain pitää säilyttää niiden purkamiseksi. Jos vanhojen kopioiden sisältö pitää suojata pitkäksi aikaa, ne voi purkaa hallitusti ja salata uudelleen. Jos hyökkääjä on jo tallentanut vanhan salatun kopion, uudelleensalaus ei poista tuota tallennetta.
 
-Ennen käyttöönottoa purku pitää testata `age`-versiolla, joka ymmärtää `age1pq1…`-avaimen. Vanha `age`-versio ei välttämättä osaa avata uusia kopioita. Siksi varmuuskopioinnin avainvaihto ei ole pelkkä tiedoston vaihto palvelimella: myös palautuspolku ja palautusta tekevän koneen ohjelmaversio pitää todistaa toimivaksi.
+Purku vaatii `age`-version `1.3.0` tai uudemman koneella, jolla kopio avataan — vanhempi versio ei ymmärrä `age1pq1…`-avainta. Palvelimella `backup` käyttää käsin asennettua `/usr/local/bin/age`-versiota v1.3.2, koska Debianin `age` 1.2.1 ei tue `age1pq1`-avaimia. Uudelle koneelle siirrettäessä tai jos `/usr/local`-kansio puuttuu, `age` pitää asentaa ohjeen `05-recovery.md` mukaisesti.
 
 ### SSH
 
@@ -333,7 +333,7 @@ Odotettu rivi sisältää `mlkem768x25519-sha256`. Myös vanhempi `sntrup761x255
 | TLS-varmenteet | palvelimen aitous | ECDSA P-256 | tuleva väärentäminen, ei vanhojen tallenteiden purku | P-384 välivaiheena; varsinainen kvanttivarmenne vasta kun ekosysteemi on valmis | uusiminen, dnsdist-synkronointi ja testaus |
 | WireGuard | VPN-liikenteen salaus | Curve25519-perustainen kättely | tallennettu VPN-liikenne voi avautua myöhemmin | laitekohtainen `PresharedKey`; myöhemmin mahdollinen Rosenpass-automaatio | avain pitää jakaa ja vaihtaa molemmissa päissä |
 | SSH | ylläpitoistunnon salaus | hybridi `mlkem768x25519-sha256`, kun molemmat osapuolet tukevat | pienempi, koska SSH ei näy internetiin | varmistaa hybridi käytössä | vähän muutosta, jos asiakas ja palvelin ovat uusia |
-| `age`-varmuuskopiot | kopioiden luottamuksellisuus | klassinen `age1…`-vastaanottaja | vanhat kopioiden tallenteet voivat avautua myöhemmin | siirtyä `age1pq1…`-vastaanottajaan | testaa purku PQ-yhteensopivalla `age`-versiolla |
+| `age`-varmuuskopiot | kopioiden luottamuksellisuus | `age1pq1…`-hybridi (ML-KEM-768 + X25519); vanhat kopiot jäävät klassisiksi `age1…`-kopioiksi | vanhat `age1…`-kopiot voivat avautua myöhemmin | tehty — siirretty `age1pq1…`-vastaanottajaan | purkava kone tarvitsee `age` ≥ `1.3.0`; palvelimella `/usr/local/bin/age` v1.3.2 käsin asennettuna |
 | `mobileconfig`-allekirjoitus | profiilin aitous ja eheys | sama ECDSA P-256 -varmenne kuin palvelimella | tuleva profiilin väärentäminen; ei liity tallenteiden purkuun | P-384 välivaiheena ja testaus laitteilla | profiilit pitää luoda uudelleen ja testata |
 | DNSSEC (unbound) | DNS-vastausten aitous ja eheys | klassiset allekirjoitusmenetelmät | tuleva väärentäminen; DNSSEC ei salaa liikennettä | seurata DNSSEC-standardien siirtymää | ei välitöntä palvelinmuutosta |
 
@@ -343,7 +343,7 @@ Odotettu rivi sisältää `mlkem768x25519-sha256`. Myös vanhempi `sntrup761x255
 
 2. Lisää jokaiselle WireGuard-laitteelle oma vahva `PresharedKey` ja testaa yhteys — inventaario, käännöt ja tarkistus hoitaa `wg-psk`-komento.
 
-3. Luo varmuuskopioita varten `age1pq1…`-avainpari ja testaa salaus sekä purku ennen käyttöönottoa.
+3. Varmuuskopioiden `age1pq1…`-avainpari on luotu ja käytössä (tehty); vanhat `age1…`-kopiot jäävät klassisiksi eikä niitä salata uudelleen.
 
 4. Suunnittele varmenteiden siirtyminen P-256:sta P-384:ään välivaiheen kovennuksena.
 

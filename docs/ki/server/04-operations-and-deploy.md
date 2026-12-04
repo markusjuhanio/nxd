@@ -131,7 +131,7 @@ Six of the cron jobs — `public-stats`, `scan-worker`, `scan-discover`, `safese
 | Dimension | `backup` (nightly cron + on demand) |
 | --- | --- |
 | **Trigger** | Automated via cron (`/etc/cron.d/nxd`, 03:30); the same command runs by hand: `sudo backup`. |
-| **Encryption** | **Asymmetric `age`** using public key in `/opt/nxd/dns/backup-recipient.txt`. |
+| **Encryption** | **Asymmetric `age`** using the post-quantum `age1pq1…` public key in `/opt/nxd/dns/backup-recipient.txt`; `bin.age` runs the hand-installed upstream `/usr/local/bin/age` v1.3.2 — a manual install outside `server/manifest` and apt (no automatic security updates), Debian's `/usr/bin/age` 1.2.1 stays untouched as the rollback path. |
 | **Target Medium** | External USB drive (`/mnt/backup/infra/`). |
 | **Filename** | `infra-backup-YYYY-MM-DD.tgz.age` |
 | **Retention** | Rolling 7-day retention on media. |
@@ -167,6 +167,8 @@ cd files
 sudo cp -a etc home opt srv usr var /
 sudo systemctl daemon-reload
 ```
+
+Debian's packaged `age` (1.2.1) cannot open the new `age1pq1` backups — the machine that decrypts needs `age` ≥ 1.3.0 (the Mac already runs v1.3.2). A rebuilt server also needs the encrypt side back: `bin.age` points to `/usr/local/bin/age`, a manual upstream install outside `server/manifest` and apt, so `backup` stays broken until it is reinstalled per `docs/manual/05-recovery.md`. Old `age1…` backups stay classically protected (not re-encrypted) and still need the old private key.
 
 Backups taken since roadmap 2(b1) also carry `state/data.sqlite` — the consistent snapshot of the store, at the extracted archive root next to `files.tgz` (`../state/` from inside `files/`). Restore it with `sudo install -m 600 -o root -g root ../state/data.sqlite /var/lib/nxd/data.sqlite` (create `/var/lib/nxd` traverse-only 711 first if needed; backups predating 2b1 (or with a `failed` snapshot) lack the file — recreate accounts/users/profiles/limits with the commands, there is no import path since C2-2). The CDB bundle (`/var/lib/nxd/bundle/`) is not backed up either: it regenerates itself — `users.cdb`+`config.cdb` on the first store write, `blocklist.cdb` on the next `lists-update`, or all at once with `sudo bundle-build`. `/var/lib/nxd-scan/` (the scan queue and scan evidence) is operational evidence outside backup and restore; a rebuilt node starts with an empty private scan queue. The restore also brings `/etc/unbound/unbound.conf.d/host-threads.conf` with the old machine's `num-threads` — set it to the new host's CPU count (`nproc`).
 

@@ -34,14 +34,14 @@ Varmuuskopioita on yksi: `backup`-komennolla otettu USB-levyarkisto (öisin ajas
 | | `backup` |
 |---|---|
 | Komento | `cron` (`/etc/cron.d/nxd`, noin klo 03.30); käsin `sudo backup` |
-| Salaus | `age`, julkinen avain |
+| Salaus | `age`, julkinen avain (`age1pq1…`-vastaanottaja) |
 | Tiedosto | `infra-backup-PVM.tgz.age` |
 | Paikka | USB-levy `/mnt/backup/infra` (ext4, nimi `backup`) |
 | Säilytys | 7 vrk levyllä |
 
 - **Levy on irti, kun sitä ei käytetä.** `/etc/fstab`-rivillä on `noauto,nofail`, joten levy ei liity käynnistyksessä eikä puuttuva levy estä käynnistystä. `backup` liittää levyn polkuun `/mnt/backup`, kirjoittaa kopion, peilaa ylläpitolokit kansioon `admin-audit` ja irrottaa levyn myös virhetilanteessa.
 
-- **Palvelin osaa vain salata.** Palvelimella on vain `age`-ohjelman julkinen avain (`/opt/nxd/dns/backup-recipient.txt`). Yksityinen avain on vain ylläpitäjällä, joten murtautuja ei saa vanhoja kopioita auki. Jos yksityinen avain katoaa, kopioita ei saa auki kukaan; se säilytetään salasananhallinnassa ja toisessa paikassa.
+- **Palvelin osaa vain salata.** Palvelimella on vain `age`-ohjelman julkinen avain (`/opt/nxd/dns/backup-recipient.txt`). Yksityinen avain on vain ylläpitäjällä, joten murtautuja ei saa vanhoja kopioita auki. Jos yksityinen avain katoaa, kopioita ei saa auki kukaan; se säilytetään salasananhallinnassa ja toisessa paikassa. Yksityisiä avaimia on kaksi: vanhat `age1…`-kopiot avautuvat vain vanhalla avaimella ja uudet `age1pq1…`-kopiot vain uudella kvanttikestävällä avaimella — molemmat säilytetään samoin.
 
 - **Seuranta:** onnistunut ajo (ajastettu tai `sudo backup`) kirjoittaa tiedoston `/var/lib/admin-audit/backup.status`. `check` varoittaa `backup`-tilasta, jos viimeisestä kopioajosta on yli 36 tuntia tai tilatiedostoa ei ole.
 
@@ -57,7 +57,7 @@ rsync -av --rsync-path='sudo rsync' <käyttäjä>@<palvelin>:/mnt/backup/infra/i
 ssh -t <käyttäjä>@<palvelin> 'sudo umount /mnt/backup'
 ```
 
-Purku (`age`-kopio koneella, jolla yksityinen avain on; vanhoissa `.gpg`-kopioissa `gpg -d`):
+Purku (`age`-kopio koneella, jolla yksityinen avain on; vanhoissa `.gpg`-kopioissa `gpg -d`). Uusi `age1pq1`-kopio avautuu vain uudella avaintiedostolla ja vanha `age1`-kopio vain vanhalla. Purkavan koneen `age`-version on oltava vähintään `1.3.0` (`age --version`) — Debianin `age` 1.2.1 ei osaa avata `age1pq1`-kopioita:
 
 ```
 age -d -i <avaintiedosto> infra-backup-PVM.tgz.age | tar xz
@@ -67,7 +67,7 @@ age -d -i <avaintiedosto> infra-backup-PVM.tgz.age | tar xz
 mkdir files && tar xzf files.tgz -C files
 ```
 
-Kopioinnin voi tarkistaa ilman palautusta skriptillä `restore-test.ts` (ajetaan Macilla hakemistossa `~/nxd`, ei koske palvelinta). `age`-kopiossa (`.tgz.age`, esim. USB-levyn kopio) annetaan avaintiedoston polku:
+Kopioinnin voi tarkistaa ilman palautusta skriptillä `restore-test.ts` (ajetaan Macilla hakemistossa `~/nxd`, ei koske palvelinta). `age`-kopiossa (`.tgz.age`, esim. USB-levyn kopio) annetaan avaintiedoston polku — uusille `age1pq1`-kopioille uusi avaintiedosto, vanhoille `age1`-kopioille vanha:
 
 ```
 fnm exec --using=.node-version -- node ~/nxd/commands/system/restore-test.ts --key <avaintiedosto> ~/infra-backup/infra-backup-PVM.tgz.age
@@ -79,7 +79,17 @@ Skripti purkaa kopion väliaikaishakemistoon ja tarkistaa, että kaikki palautus
 
 ## Siirto uudelle koneelle
 
-1. Asenna Debian 13, SSH ja staattinen IP-osoite. Asenna paketit: `unbound`, `ufw`, `tlp`, `rsyslog`, `lm-sensors`, `dnsdist`, `wireguard`, `PiVPN`, `git`, `jq`, `tmux`, `age`.
+1. Asenna Debian 13, SSH ja staattinen IP-osoite. Asenna paketit: `unbound`, `ufw`, `tlp`, `rsyslog`, `lm-sensors`, `dnsdist`, `wireguard`, `PiVPN`, `git`, `jq`, `tmux`, `age`. `backup` käyttää polkua `/usr/local/bin/age`, jonne upstream-julkaisu v1.3.2 on asennettu käsin — Debianin `age` 1.2.1 ei tue `age1pq1`-kopioita. Jos `/usr/local/bin/age` puuttuu (esim. vanha kopio, jossa `/usr/local` ei tuo sitä mukanaan), asenna se näin:
+
+   ```
+   cd ~
+   curl -fLO https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz
+   echo "cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10  age-v1.3.2-linux-amd64.tar.gz" | sha256sum -c -
+   tar xzf age-v1.3.2-linux-amd64.tar.gz
+   sudo install -m 755 -o root -g root age/age /usr/local/bin/age
+   sudo install -m 755 -o root -g root age/age-inspect /usr/local/bin/age-inspect
+   /usr/local/bin/age --version
+   ```
 
 2. Pura kopio kansioon `~/restore`, aseta omistajaksi `root` (`chown -R root:root`) ja kopioi `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib/caddy`, `/var/lib/admin-audit`, `/etc/cron.d` ja kotihakemisto komennolla `cp -a`. Aja lopuksi `systemctl daemon-reload`.
 

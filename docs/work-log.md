@@ -43,43 +43,54 @@
 **Deployed**: Yes (`89f1a5f` — owner-pasted `deployed 89f1a5f`)
 **Status**: Done
 
-## [2026-12-04 17:03] [nxd] [main] post-quantum age backups (roadmap 12 stage 2, plan approved)
+## [2026-12-04 19:14] [nxd] [main] post-quantum age backups (roadmap 12 stage 2, implemented — owner steps pending)
 
 **Objective & Rationale**: roadmap item 12 stage 2 — migrate backups to post-quantum `age` (`age1pq1…` recipients); Debian trixie's packaged `age` 1.2.1 has no PQ support, so the plan installs upstream `age` v1.3.2 by hand.
 
 **Implementation Plan Summary**:
-- Plan: [age-pq-backups.md](file:///Users/markus/nxd/.agents/plans/age-pq-backups.md) — approved by owner 2026-12-04 (Planned, complexity 7/10, 2 review rounds clean); implementation continues in a new session per owner.
-- Owner generates the `age-keygen -pq` identity on the Mac (only the public key enters `server/backup-recipient.txt`); upstream `age` v1.3.2 → `/usr/local/bin/age` on mini (sha256-verified; Debian `/usr/bin/age` stays as rollback); one-line `bin.age` path change; KI + Finnish manual docs in the same commit.
+- Plan: [age-pq-backups.md](file:///Users/markus/nxd/.agents/plans/age-pq-backups.md) — approved by owner 2026-12-04 (Planned, complexity 7/10, 2 review rounds clean); implemented in this session per owner.
+- `server/backup-recipient.txt` → new `age1pq1…` recipient; `bin.age` → `/usr/local/bin/age`; KI + Finnish manual docs in the same commit.
 - Old `age1…` backups stay classically protected; both private keys kept.
 
 **Walkthrough Summary**:
-- Verified Debian trixie ships `age` 1.2.1 (no PQ); PQ support is native from upstream v1.3.0; the Mac already runs v1.3.2 with `age-keygen -pq`.
-- `age-plugin-pq` rejected: the nightly backup runs under cron with a minimal PATH, and plugin lookup depends on that PATH.
-- Plan review round 1: 3 low findings fixed (placeholder step dropped, v1.3.2-over-v1.4.0 rationale corrected, private-key custody step added); round 2 clean.
+- Agent ran the keygen step on the Mac (`age-keygen -pq` → `~/age-pq-identity.txt`, mode 0600); encrypt/decrypt round-trip printed `test`; the public key went straight into `server/backup-recipient.txt` via `age-keygen -y` — plan deviation noted in the plan file.
+- `core/runtime/bin.ts` `bin.age` → `/usr/local/bin/age`; sole call site `core/system/backups.ts:250` re-verified by grep this session.
+- KI docs (server/04 §3+§4, server/05 `backup` row, core/01 `bin.ts` row, conventions Repo checklist) and Finnish manuals (01, 02, 05, 06) updated per plan — two worker subagents, diffs re-read by the main agent.
+- `npm run check` green: typecheck + lint + prettier + 902 tests.
+- Change review round 1 (full-review): no findings — verified the recipient's Bech32/ML-KEM-768+X25519 shape, identity↔recipient key match, doc facts and the Finnish language lines.
 
 **Evidence**:
-- Verified: Debian trixie `age` = 1.2.1-1 — packages.debian.org fetch this session.
-- Verified: upstream v1.3.2 linux-amd64 tarball sha256 `cbe24006…ac10` — downloaded from the official release URL this session; independent reviewer re-verified.
-- Verified: `bin.age` = `/usr/bin/age` (`core/runtime/bin.ts:4`), sole call site `core/system/backups.ts:250`; `core/system/restore.ts:455` uses bare `age` on the Mac.
-- Verified: plan approved — owner "lets implement in a new session" this session.
+- Verified: keygen + round-trip — `age -d -i ~/age-pq-identity.txt` printed `test` — command output this session.
+- Verified: `backup-recipient.txt` is a single `age1pq1…` line with trailing newline; reviewer decoded the Bech32 and checked the key length — `.agents/reports/verification-findings.md` this session.
+- Verified: `bin.age` sole call site `core/system/backups.ts:250`; `core/system/restore.ts` uses bare `age` on the Mac — grep this session + reviewer report.
+- Verified: `npm run check` — 902 tests pass, tsc/eslint/prettier clean — command output this session (and again in the reviewer's temp copy).
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+- Verified: plan approved — owner "lets implement in a new session" + resume instruction this session.
+- Unverified: `/usr/local/bin/age` on mini, deploy, `sudo backup`, `restore-test` — owner steps after commit.
 
 **Execution Rules**:
 - Private identity never on mini or in git; the owner runs all server steps; no secrets in output or commits.
 
 **Current Status / TODOs**:
 - [x] plan written, reviewed (2 rounds), approved
-- [ ] implement plan (new session): owner keygen → recipient swap + `bin.age` + docs → `npm run check` → change review → owner steps (install age on mini, deploy, `sudo backup`, `restore-test`)
+- [x] implement plan: keygen, recipient swap, `bin.age`, docs
+- [x] `npm run check` green
+- [x] change review (1 round, clean)
+- [ ] owner: store `~/age-pq-identity.txt` in the password manager + second place
+- [ ] owner (mini): confirm packaged `age` < 1.3.0, install upstream v1.3.2 → `/usr/local/bin/age`
+- [ ] commit on owner approval, push, deploy
+- [ ] owner after push: deploy + `check`, `sudo backup`, Mac `restore-test` on the new archive
 
-**Blockers**: None — implementation continues in a new session per owner.
+**Blockers**: None
 
-**Files Modified**: none (plan + review reports live in git-ignored `.agents/`)
+**Files Modified**: core/runtime/bin.ts, server/backup-recipient.txt, docs/ki/conventions.md, docs/ki/core/01-shared-core.md, docs/ki/server/04-operations-and-deploy.md, docs/ki/server/05-monitoring-and-cli.md, docs/manual/01-manual.md, docs/manual/02-reference.md, docs/manual/05-recovery.md, docs/manual/06-technologies.md
 **Plan**: .agents/plans/age-pq-backups.md
-**Git Context**: `c4b11c1` update work log for phishtank discovery source (head at planning time; HEAD moved on since)
-**Cycle**: Started 2026-12-04 14:20; Finished -; Plan rounds 2; Change rounds -; Owner steps -/-
+**Git Context**: `1760870` update work log for scan-entries review clear (head; this task's diff is uncommitted in the working tree)
+**Cycle**: Started 2026-12-04 14:20; Finished -; Plan rounds 2; Change rounds 1; Owner steps 0/7
 
-**Verification Status**: Not Verified
-**Pushed**: N/A
-**Deployed**: Not needed
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No (pending — `server/` + `core/` are deploy paths)
 **Status**: In progress
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests

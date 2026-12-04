@@ -469,7 +469,7 @@ Palvelu on rakennettu niin, ettei yksi pettävä kohta avaa kaikkea.
 
 * **Muutokset näkyvät.** Tiedostovalvonta ja ylläpitolokit kertovat, mitä muuttui ja kuka sen teki.
 
-* **Salatut varmuuskopiot.** Varmuuskopio salataan julkisella avaimella, jota palvelin ei itse pysty avaamaan. `age`-salauksen avaintyyppi ja mahdollinen siirtyminen kvanttikestävään `age1pq1…`-vastaanottajaan on selitetty tiedostossa `06-technologies.md`.
+* **Salatut varmuuskopiot.** Varmuuskopio salataan julkisella avaimella, jota palvelin ei itse pysty avaamaan. `age`-salauksessa on käytössä kvanttikestävä `age1pq1…`-vastaanottaja; tausta ja avaintyyppi on selitetty tiedostossa `06-technologies.md`.
 
 ### Tiedostovalvonta ja ylläpitolokit
 
