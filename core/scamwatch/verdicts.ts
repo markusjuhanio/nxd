@@ -169,6 +169,11 @@ export const SCAM_BRANDS: readonly ScanBrand[] = [
     label: 'WhatsApp',
     officialDomains: ['whatsapp.com'],
   },
+  {
+    key: 'roblox',
+    label: 'Roblox',
+    officialDomains: ['roblox.com'],
+  },
 ];
 
 // True when the host is one of the seed brands' official domains (or a
