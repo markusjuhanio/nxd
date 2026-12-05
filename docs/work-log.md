@@ -18,6 +18,9 @@
 - Verified: `minTLSVersion` values `tls1.0`…`tls1.3`, dnsdist ≥1.4.0 — dnsdist config reference this session; mini runs dnsdist 2.1.4 (client-inventory.md:44).
 - Verified: current `addTLSLocal` options — `server/dnsdist/dnsdist.conf:721` read this session.
 - Verified: `check`'s DoT probe uses `node:tls` with defaults (TLS 1.3-capable) — `core/checks/probes.ts:85-90` read this session.
+- Verified: `deploy` on mini applied `7a74219` (both services restarted) — owner-pasted output this session.
+- Verified: TLS 1.2 refused (`tlsv1 alert protocol version`) and TLS 1.3 accepted on `127.0.0.1:443` (both site blocks) and `127.0.0.1:853`; all negotiated `X25519MLKEM768` — owner-pasted `openssl s_client` output this session.
+- Verified: `file-check accept` + `check` all OK — owner-pasted output this session.
 
 **Execution Rules**:
 - None beyond repo conventions.
@@ -27,63 +30,19 @@
 - [x] implement config + docs changes
 - [x] local checks (`npm run check` — 902 tests pass)
 - [x] change review — 2 rounds, clean (`.agents/reports/review-tls13-minimum.md`)
-- [ ] commit + push
-- [ ] owner deploy + TLS probes on mini (plan steps 1–7)
+- [x] commit + push (`7a74219`)
+- [x] owner deploy + TLS probes on mini (plan steps 1–7 — all passed)
 
 **Blockers**: None
 
 **Files Modified**: server/caddy/Caddyfile, server/dnsdist/dnsdist.conf, docs/plans/roadmap.md, docs/ki/conventions.md, docs/ki/server/01-architecture-and-flow.md, docs/ki/server/03-security-and-networking.md, docs/manual/02-reference.md, docs/manual/06-technologies.md, docs/work-log.md
 **Plan**: .agents/plans/tls13-minimum.md
-**Git Context**: none yet
-**Cycle**: Started 2026-12-05 13:26; Finished -; Plan rounds -; Change rounds -; Owner steps 0/5
+**Git Context**: `7a74219` require tls 1.3 on public endpoints (pushed; `origin/main` == HEAD)
+**Cycle**: Started 2026-12-05 13:26; Finished 2026-12-05 13:43; Plan rounds -; Change rounds 2; Owner steps 7/7
 
-**Verification Status**: Not Verified
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-05 13:04] [nxd] [main] client inventory (roadmap 12 stage 4)
-
-**Objective & Rationale**: stage 4 of the post-quantum migration — list every DoH/DoT client and device, record OS/version, TLS 1.3 and X25519MLKEM768 support in a compatibility matrix; no enforcement before this is complete.
-
-**Implementation Plan Summary**:
-- Plan: [client-inventory.md](file:///Users/markus/nxd/.agents/plans/client-inventory.md) — approved by owner 2026-12-05, not started (Planned, complexity 3/10; independent plan review skipped).
-- New `docs/plans/client-inventory.md`: OS support table from vendor docs, per-device matrix, notes; roadmap stage-4 line marked done. No code or server change.
-- Owner supplies profile→device→OS mapping; agent cross-checks with `show-users` + `usage 30`.
-
-**Walkthrough Summary**:
-- Owner pasted `show-users` + `usage 30` + TLS library versions and the device list; agent wrote `docs/plans/client-inventory.md` (OS support table from vendor docs, per-device matrix, notes on public/plain-DNS clients, server versions).
-- Every active client device is iOS/macOS 27.x → vendor-documented TLS 1.3 + X25519MLKEM768; `nxd/public` demo clients marked not enumerable (stage-6 decision); Android Private DNS support stays "unverified" (none in use).
-- Roadmap stage-4 line marked done in the same change; review round 1 found 2 low wording issues (cross-check overclaim, unqualified support claim) — fixed, round 2 clean.
-
-**Evidence**:
-- Verified: profile list + activity counts (`show-users`, `usage 30`) — owner-pasted output this session.
-- Verified: server versions OpenSSL 3.5.10 / Caddy 2.11.9 / dnsdist 2.1.4 — owner-pasted output this session.
-- Verified: device list — owner-supplied this session (iPhone 13 Mini iOS 27.2.1, MacBook Pro M2 macOS 27.2.1, iPhone 16 Pro iOS 27.2.1; ilse/t3st skipped).
-- Verified: OS support minimums (iOS/macOS 26, Chrome 131, Firefox 132, OpenSSL 3.5) — official vendor docs via scout research this session.
-- Verified: change review 2 rounds (2 low findings fixed, clean) — `.agents/reports/review-client-inventory.md`.
-- Unverified: Android Private DNS X25519MLKEM768 support — no public confirmation; live check needed before stage 6 if an Android client appears.
-
-**Execution Rules**:
-- None beyond repo conventions.
-
-**Current Status / TODOs**:
-- [x] plan approved
-- [x] collect inventory input from owner (show-users, usage, server TLS versions, device list)
-- [x] write `docs/plans/client-inventory.md` + roadmap mark
-- [x] docs review — 3 rounds, clean
-- [x] commit + push (`6a3b600`)
-- [x] owner confirms the inventory file after push — confirmed
-
-**Blockers**: None
-
-**Files Modified**: docs/plans/client-inventory.md (new), docs/plans/roadmap.md, docs/work-log.md
-**Plan**: .agents/plans/client-inventory.md
-**Git Context**: `6a3b600` record doh/dot client compatibility matrix (pushed; `origin/main` == HEAD)
-**Cycle**: Started 2026-12-05 13:04; Finished 2026-12-05 13:18; Plan rounds -; Change rounds 3; Owner steps 2/2
-**Verification Status**: Reviewed (docs) - no open findings
-**Pushed**: Yes (6a3b600)
-**Deployed**: Not needed
+**Verification Status**: Verified - No Issues
+**Pushed**: Yes (7a74219)
+**Deployed**: Yes (7a74219)
 **Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
