@@ -12,13 +12,14 @@
 - Docs updated in the same change: roadmap stage-6 line (6a done, 6b blocked), client-inventory decision line, KI-01 listener lines, KI-03 §4 TLS paragraph, conventions Repo checklist TLS line, Finnish manual `02-reference.md` excerpts + TLS paragraph and `06-technologies.md` table row + checklist item 6.
 - `npm run check`: 902/902 tests pass, typecheck/lint/format clean.
 - Change review round 1 (full-review): no findings.
+- Owner server tests on mini: `deploy` applied only the Caddyfile (`caddy adapt` passed, caddy restarted), `file-check accept` + `check` all OK incl. DoH probe; openssl probes — `:443` negotiates `X25519MLKEM768` on both site blocks and refuses a classical-only (`-groups X25519`) ClientHello on both; `:853` still accepts `X25519` as intended; iPhone web pages load normally.
 
 **Evidence**:
 - Verified: `curves` accepts `x25519mlkem768` — Caddy tls directive docs this session; verifier re-checked against current Caddy docs.
 - Verified: `ecdheCurves` is new in dnsdist 2.2.0; PowerDNS stable repo for trixie has 2.1.x only — dnsdist config reference + repo.powerdns.com this session.
 - Verified: DoH/`check`/`add-profile` probes do a real TLS handshake to `127.0.0.1:443` via node:tls — `core/dnsdist/doh.ts:18-25`, `core/checks/probes.ts:34-36`, `core/profiles/lifecycle.ts:77-80` read this session.
 - Verified: `npm run check` — 902 pass, 0 fail, this session.
-- Unverified: live `:443` handshake behavior — needs owner deploy + openssl probes on mini (plan Manual Verification steps).
+- Verified: live `:443`/`:853` handshake behavior — owner-pasted `deploy`, `file-check accept`, `check` and `openssl s_client` output this session (all 9 plan steps passed).
 
 **Execution Rules**:
 - None beyond repo conventions.
@@ -28,67 +29,19 @@
 - [x] implement config + docs changes
 - [x] local checks (`npm run check`)
 - [x] change review (round 1, no findings)
-- [ ] commit + push
-- [ ] owner deploy + TLS probes on mini (plan steps 1–9)
-- [ ] later: dnsdist ≥2.2.0 → DoT `:853` `ecdheCurves` (roadmap 12 stage 6b)
+- [x] commit + push (`0179182`)
+- [x] owner deploy + TLS probes on mini (plan steps 1–9 — all passed)
 
-**Blockers**: DoT half blocked on dnsdist ≥2.2.0 (alpha only today)
+**Blockers**: DoT `:853` half deferred — tracked as roadmap 12 stage 6b, waits for dnsdist ≥2.2.0 (`ecdheCurves`; alpha only today)
 
 **Files Modified**: server/caddy/Caddyfile, docs/plans/roadmap.md, docs/plans/client-inventory.md, docs/ki/server/01-architecture-and-flow.md, docs/ki/server/03-security-and-networking.md, docs/ki/conventions.md, docs/manual/02-reference.md, docs/manual/06-technologies.md, docs/work-log.md
 **Plan**: .agents/plans/hybrid-curves-443.md
-**Git Context**: main; all changes uncommitted
-**Cycle**: Started 2026-12-05 14:01; Finished -; Plan rounds -; Change rounds 1; Owner steps -/-
+**Git Context**: `0179182` require hybrid key exchange on :443 (pushed; `origin/main` == HEAD)
+**Cycle**: Started 2026-12-05 14:01; Finished 2026-12-05 14:30; Plan rounds -; Change rounds 1; Owner steps 9/9
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-05 13:26] [nxd] [main] tls 1.3 minimum (roadmap 12 stage 5)
-
-**Objective & Rationale**: stage 5 of the post-quantum migration — require TLS 1.3 on Caddy's public endpoints and dnsdist's DoT listener; stage-4 inventory proved all active clients support it.
-
-**Implementation Plan Summary**:
-- Plan: [tls13-minimum.md](file:///Users/markus/nxd/.agents/plans/tls13-minimum.md) — approved by owner 2026-12-05, not started (Planned, complexity 3/10; independent plan review skipped).
-- `server/caddy/Caddyfile`: `protocols tls1.3` in both site blocks; `server/dnsdist/dnsdist.conf`: `minTLSVersion="tls1.3"` in `addTLSLocal` options.
-- Owner accepted the residual risk: `nxd/public` demo clients cannot be inventoried, a pre-TLS-1.3 client would fail there.
-- Owner verifies on mini after deploy: TLS 1.2 refused, TLS 1.3 works on `:443` and `:853` (`openssl s_client`), `check` green.
-
-**Walkthrough Summary**:
-- `server/caddy/Caddyfile`: `{$DOMAIN}` gained `tls { protocols tls1.3 }`; `*.{$DOMAIN}` gained `protocols tls1.3` inside its existing `tls` block. `server/dnsdist/dnsdist.conf`: `minTLSVersion="tls1.3"` added to `addTLSLocal`.
-- Docs updated: roadmap stage-5 line done, KI-01/03 + conventions Repo checklist, `02-reference.md` excerpt + TLS note, `06-technologies.md` checklist item 5.
-- Change review round 1: 2 low findings — premature probe-result claim in roadmap (reworded to intent) and no probe covering the wildcard site block on `:443` (two plan steps added); round 2 clean.
-
-**Evidence**:
-- Verified: `protocols <min> [<max>]` Caddyfile syntax — Caddy tls directive docs this session.
-- Verified: `minTLSVersion` values `tls1.0`…`tls1.3`, dnsdist ≥1.4.0 — dnsdist config reference this session; mini runs dnsdist 2.1.4 (client-inventory.md:44).
-- Verified: current `addTLSLocal` options — `server/dnsdist/dnsdist.conf:721` read this session.
-- Verified: `check`'s DoT probe uses `node:tls` with defaults (TLS 1.3-capable) — `core/checks/probes.ts:85-90` read this session.
-- Verified: `deploy` on mini applied `7a74219` (both services restarted) — owner-pasted output this session.
-- Verified: TLS 1.2 refused (`tlsv1 alert protocol version`) and TLS 1.3 accepted on `127.0.0.1:443` (both site blocks) and `127.0.0.1:853`; all negotiated `X25519MLKEM768` — owner-pasted `openssl s_client` output this session.
-- Verified: `file-check accept` + `check` all OK — owner-pasted output this session.
-
-**Execution Rules**:
-- None beyond repo conventions.
-
-**Current Status / TODOs**:
-- [x] plan approved
-- [x] implement config + docs changes
-- [x] local checks (`npm run check` — 902 tests pass)
-- [x] change review — 2 rounds, clean (`.agents/reports/review-tls13-minimum.md`)
-- [x] commit + push (`7a74219`)
-- [x] owner deploy + TLS probes on mini (plan steps 1–7 — all passed)
-
-**Blockers**: None
-
-**Files Modified**: server/caddy/Caddyfile, server/dnsdist/dnsdist.conf, docs/plans/roadmap.md, docs/ki/conventions.md, docs/ki/server/01-architecture-and-flow.md, docs/ki/server/03-security-and-networking.md, docs/manual/02-reference.md, docs/manual/06-technologies.md, docs/work-log.md
-**Plan**: .agents/plans/tls13-minimum.md
-**Git Context**: `7a74219` require tls 1.3 on public endpoints (pushed; `origin/main` == HEAD)
-**Cycle**: Started 2026-12-05 13:26; Finished 2026-12-05 13:43; Plan rounds -; Change rounds 2; Owner steps 7/7
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (7a74219)
-**Deployed**: Yes (7a74219)
+**Pushed**: Yes (0179182)
+**Deployed**: Yes (0179182)
 **Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
