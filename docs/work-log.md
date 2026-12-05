@@ -1,75 +1,49 @@
-## [2026-12-05 17:49] [nxd] [main] public page mobile tabs + tighter section gaps
+## [2026-12-05 20:11] [nxd] [main] professional public page redesign
 
-**Objective & Rationale**: the profile tab switcher looked broken on phone width (a wrapping pill) and the gaps between the page's sections were too large.
+**Objective & Rationale**: redesign the public page so it looks more professional while keeping the same colors and terminal-like character.
 
 **Implementation Plan Summary**:
-- Direct fix in `server/public/public-page.template.html`: on ≤620 px the `.tabs` control becomes a full-width segmented control with equal segments and a 16 px radius; `.sec` margin 28→14 px, `.stats` top margin 56→28 px, `footer` top margin 56→28 px.
+- Plan: [public-page-professional-design.md](file:///Users/markus/nxd/.agents/plans/public-page-professional-design.md) — approved by owner 2026-12-05 (Medium, complexity 3/10).
+- Keep colors, fonts, content, install behavior, local assets and the two build placeholders unchanged.
+- Restyle the static template, update the Finnish owner docs, and add a small structural regression test.
 
 **Walkthrough Summary**:
-- Edited the template CSS, rendered a local preview (4 fake tabs) for owner review — owner approved the look ("looks good"), committed, deployed on mini and republished the page (`build-public-page` + `public-page on`); owner confirmed live.
+- Template redesigned with a tighter header, terminal-like hero panel, sharper cards, unified statistics panel, faint grid background and better small-screen layout.
+- Finnish owner docs updated; new regression test covers placeholder order/separation, local-only assets and exact font-file coupling.
+- Local preview generated under `.agents/public-page-preview/` and served on port 8787; the owner checked it and approved the visual direction.
+- Change review round 1 found two issues: phone tabs assumed four profiles, and the placeholder test missed same-line placeholders. Both were fixed.
+- `npm run check` passed after the fixes; change review round 2 found no issues.
 
 **Evidence**:
-- Verified: owner visual check of the local preview and of the live `https://nxd.fi` after `public-page on` — this session.
-- Verified: deploy on mini showed `deployed f446558`.
+- Verified: plan approved — owner answer "y lets see" this session.
+- Verified: visual design accepted — owner answer "looks really good. nice job." this session.
+- Verified: local preview served at `http://127.0.0.1:8787/` — process and browser preview opened this session.
+- Verified: `npm run check` passes typecheck, lint, Prettier and 907/907 tests — command output this session.
+- Verified: independent change review round 2 reports no findings — `.agents/reports/verification-findings.md` read this session.
+- Unverified: live deploy and the rebuilt public page on mini — owner steps 2–6 after push.
 
-**Execution Rules**: page styles live only in the template — `build-public-page` republishes.
+**Execution Rules**: page styles live in the template; no new fonts, colors, external assets or behavior changes; owner docs in Finnish.
 
 **Current Status / TODOs**:
-- [x] all — nothing open
+- [x] redesign the public page template
+- [x] add template regression test
+- [x] local checks + local preview
+- [x] design critique + change review
+- [x] owner visual check
+- [ ] owner commit decision
+- [ ] after push: deploy, file-check accept, check, build-public-page, live-page check
 
 **Blockers**: None
 
-**Files Modified**: server/public/public-page.template.html, docs/work-log.md (this entry)
-**Plan**: None
-**Git Context**: main, commit f446558
-**Cycle**: Started 2026-12-05 17:30; Finished 2026-12-05 17:49; Plan rounds -; Change rounds 1; Owner steps 2/2
+**Files Modified**: server/public/public-page.template.html, tests/server/public-page-template.test.ts, docs/manual/02-reference.md, docs/work-log.md, docs/work-log-archive/2026-12.md
+**Plan**: [public-page-professional-design.md](file:///Users/markus/nxd/.agents/plans/public-page-professional-design.md)
+**Git Context**: main, commit 77aba3c (head); task changes uncommitted
+**Cycle**: Started 2026-12-05 19:25; Finished -; Plan rounds 0 (skipped — Medium); Change rounds 2; Owner steps 1/6
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (f446558)
-**Deployed**: Yes (f446558 — `deploy` output on mini)
-**Status**: Done
-
-## [2026-12-05 17:25] [nxd] [main] public page on nxd.fi root
-
-**Objective & Rationale**: serve the public page on the domain root `nxd.fi` while the DNS service stays on `dns.nxd.fi`; both names keep tracking the changing home IP via DynHost. Owner already created the OVH records (root A record, TTL 60, DynHost-managed — verified live).
-
-**Implementation Plan Summary**:
-- Plan: [root-public-page.md](file:///Users/markus/nxd/.agents/plans/root-public-page.md) — approved by owner 2026-12-05 (Planned, complexity 6/10; plan review 2 rounds, 10 findings fixed).
-- `ovh-dyn` updates two DynHost records (`dns.nxd.fi` + `nxd.fi`) with the ONE existing credential pair — owner curl test showed the `dns.nxd.fi` login already covers the root, so the planned `DYNHOST_LOGIN_ROOT`/`DYNHOST_PASSWORD_ROOT` keys were dropped; Caddy gets a `{$ROOT_DOMAIN}` site via new `(tls_hybrid)`/`(access_log)` snippets; page download links become absolute via a shared `mobileconfigUrl` helper; `check` warn reads the labeled two-line log.
-
-**Walkthrough Summary**:
-- Implemented per plan: `dyndns.ts` loops two targets with per-target labeled `<host> <response>` log lines, probes once per failing run; `check.ts` warn accepts labeled and legacy lines; `config.env` gained `ROOT_DOMAIN=nxd.fi`; Caddyfile gained `(tls_hybrid)`/`(access_log)` snippets, a `{$ROOT_DOMAIN}` site and dropped the public-page import from `{$DOMAIN}`; `mobileconfigUrl(domain, dlPath)` in `core/pure/doh.ts` is the single producer for the three download-URL call sites; tests updated (two-target fetch, labeled log, partial failure, check warn cases, absolute href, root-domain output).
-- Owner steps on mini all passed: existing DynHost login covers `hostname=nxd.fi` (`nochg`), `ovh-dyn` exits 0 with both names nochg, the log holds two labeled lines, `build-public-page` built (page was off → `public-page on` published it), `check` has no `ovh-dyn` warn, `nxd.fi` answers `HTTP/2 200` while `dns.nxd.fi` aborts (`000`), and a profile download worked in the browser.
-- Docs updated by two delegated workers + follow-up edits: KI server 01/03/04/05, conventions.md couplings, roadmap annotation, Finnish owner manual 01/02/03/06 (incl. the outdated "DynHost can only update subdomains" claim and the dropped second credential pair).
-- Change review 4 rounds: r1 5 low docs findings fixed, r2 clean; post-owner-test simplification r3 2 low (comment history, unrelated archive entry — kept as housekeeping), r4 clean.
-
-**Evidence**:
-- Verified: `npm run check` — tsc, eslint, prettier, 904 tests pass — this session (re-run after the credential simplification).
-- Verified: `nxd.fi` A record live with TTL 60 → DynHost-managed (dig this session).
-- Verified: `nxd.fi` serves the page (`HTTP/2 200`, loopback curl on mini), `dns.nxd.fi` aborts (`000`), download link works (browser test) — owner output this session.
-- Verified: `ovh-dyn` two-target run → exit 0, `dns.nxd.fi nochg … · nxd.fi nochg …`, two labeled log lines — owner output this session.
-- Verified: deployed commit → `deploy` on mini showed `deployed 043dff2`.
-- Unverified: nothing left — Caddyfile syntax passed the deploy `caddy adapt` gate.
-
-**Execution Rules**: secrets never in output; owner docs in Finnish; deploy is owner-run on mini.
-
-**Current Status / TODOs**:
-- [x] implement code + config + tests + docs per plan
-- [x] owner step 1: root DynHost update works with existing login (no env change needed)
-- [x] local checks + change review (4 rounds, clean)
-- [x] owner: commit/push decision, deploy + verification steps 2-7 on mini
-
-**Blockers**: None
-
-**Files Modified**: core/{system/dyndns,status-page,checks/check,pure/doh,pure/format}.ts, commands/users/show-profile.ts, server/{config.env,caddy/Caddyfile}, tests/{helpers,core/system/dyndns,core/system/status-page,core/checks/check,commands/system/{ovh-dyn,build-public-page,public-page}}.test.ts, docs/{work-log,work-log-archive/2026-12,ki/{conventions,server/01,server/03,server/04,server/05},manual/{01,02,03,06},plans/roadmap}.md, .agents/plans/root-public-page.md
-**Plan**: [root-public-page.md](file:///Users/markus/nxd/.agents/plans/root-public-page.md)
-**Git Context**: main, commit 043dff2 (27 files incl. the work-log archive move)
-**Cycle**: Started 2026-12-05 16:38; Finished 2026-12-05 17:39; Plan rounds 2; Change rounds 4; Owner steps 7/7
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (043dff2)
-**Deployed**: Yes (043dff2 — `deploy` output on mini)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 
