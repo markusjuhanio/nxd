@@ -27,63 +27,19 @@
 - [x] plan approved
 - [x] collect inventory input from owner (show-users, usage, server TLS versions, device list)
 - [x] write `docs/plans/client-inventory.md` + roadmap mark
-- [x] docs review — 2 rounds, clean
-- [ ] commit + push
-- [ ] owner confirms the inventory file after push
+- [x] docs review — 3 rounds, clean
+- [x] commit + push (`6a3b600`)
+- [x] owner confirms the inventory file after push — confirmed
 
 **Blockers**: None
 
 **Files Modified**: docs/plans/client-inventory.md (new), docs/plans/roadmap.md, docs/work-log.md
 **Plan**: .agents/plans/client-inventory.md
-**Git Context**: no commits yet this task
-**Cycle**: Started 2026-12-05 13:04; Finished -; Plan rounds -; Change rounds 2; Owner steps 1/2 (input collected)
+**Git Context**: `6a3b600` record doh/dot client compatibility matrix (pushed; `origin/main` == HEAD)
+**Cycle**: Started 2026-12-05 13:04; Finished 2026-12-05 13:18; Plan rounds -; Change rounds 3; Owner steps 2/2
 **Verification Status**: Reviewed (docs) - no open findings
-**Pushed**: No
+**Pushed**: Yes (6a3b600)
 **Deployed**: Not needed
-**Status**: In progress
-
-## [2026-12-05 12:38] [nxd] [main] P-384 certificates (roadmap 12 stage 3)
-
-**Objective & Rationale**: stage 3 of the post-quantum migration — move the Let's Encrypt certs (apex + wildcard) from ECDSA P-256 to P-384 via Caddy `key_type p384`, re-issue, sync into dnsdist, re-sign profiles. Interim classical hardening.
-
-**Implementation Plan Summary**:
-- Plan: [p384-certificates.md](file:///Users/markus/nxd/.agents/plans/p384-certificates.md) — approved by owner 2026-12-04 (Planned, complexity 4/10; owner chose forced re-issue over waiting for natural renewal).
-- One Caddyfile line + delete stored certs + restart → P-384 certs; `sync-dnsdist-cert` + `update-all-profiles` finish the switch.
-- Deviation found live: ufw blocked caddy's outbound DNS — the DNS-01 propagation check queries authoritative nameservers directly, so the wildcard could never renew. Fix: `caddy` UDP+TCP 53 egress in `before.rules`/`before6.rules`.
-
-**Walkthrough Summary**:
-- `key_type p384` added to Caddyfile global options; forced re-issue — the apex cert issued P-384 at once, the wildcard stalled on the propagation check (authoritative-NS query hit the caddy egress REJECT; retry loop + LE-staging failsafe in the log is normal certmagic behavior).
-- Owner approved the firewall fix; `caddy` UDP+TCP 53 egress added to both rules files; the next retry issued the wildcard P-384.
-- `sync-dnsdist-cert` copied the pair and restarted dnsdist; `update-all-profiles` re-signed all 10 profiles; `file-check accept` + `check` clean (the `caddy-out` warn is the old blocked attempts inside the 24h window — self-clearing).
-- Docs: KI `01`/`03` egress + cert key type; manual `01`/`02`/`03`/`04`/`06` P-256→P-384 + egress lines; roadmap stage-1 and stage-3 marks.
-
-**Evidence**:
-- Verified: `key_type` does not re-issue stored certs; delete + restart forces re-issue — Caddy maintainer/docs via scout this session.
-- Verified: both certs `ecdsa-with-SHA384` + `Public-Key: (384 bit)` — owner-pasted openssl output this session.
-- Verified: `dnsdist certificate synced and dnsdist restarted`; 10 profiles re-signed; `check` clean — owner-pasted output this session.
-- Verified: `deployed d07eb99` — owner-pasted deploy output this session.
-- Verified: owner device test — profile installs, signature verified, queries work — owner confirmation this session.
-- Verified: plan review 2 rounds (2 low findings fixed), change review 3 rounds (1 low finding fixed, clean) — reports this session.
-
-**Execution Rules**:
-- None beyond repo conventions.
-
-**Current Status / TODOs**:
-- [x] plan approved
-- [x] implement Caddyfile + docs; commit `aff3616`
-- [x] ufw egress fix + docs; commit `d07eb99`
-- [x] owner verification steps 1–7 on mini — all passed
-
-**Blockers**: None
-
-**Files Modified**: server/caddy/Caddyfile, server/ufw/before.rules, server/ufw/before6.rules, docs/ki/server/01-architecture-and-flow.md, docs/ki/server/03-security-and-networking.md, docs/manual/01-manual.md, docs/manual/02-reference.md, docs/manual/03-troubleshooting.md, docs/manual/04-incident.md, docs/manual/06-technologies.md, docs/plans/roadmap.md, docs/work-log.md
-**Plan**: .agents/plans/p384-certificates.md
-**Git Context**: `aff3616` move tls certificates to ecdsa p-384, `d07eb99` allow caddy outbound dns for the acme propagation check (both pushed; `origin/main` == HEAD)
-**Cycle**: Started 2026-12-04 20:36; Finished 2026-12-05 12:38; Plan rounds 2; Change rounds 3; Owner steps 7/7
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (`d07eb99`)
-**Deployed**: Yes (`d07eb99` — owner-pasted `deployed d07eb99`)
 **Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
