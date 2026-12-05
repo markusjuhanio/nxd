@@ -8,15 +8,17 @@
 
 **Walkthrough Summary**:
 - Implemented per plan: `dyndns.ts` loops two targets with per-target labeled `<host> <response>` log lines, probes once per failing run; `check.ts` warn accepts labeled and legacy lines; `config.env` gained `ROOT_DOMAIN=nxd.fi`; Caddyfile gained `(tls_hybrid)`/`(access_log)` snippets, a `{$ROOT_DOMAIN}` site and dropped the public-page import from `{$DOMAIN}`; `mobileconfigUrl(domain, dlPath)` in `core/pure/doh.ts` is the single producer for the three download-URL call sites; tests updated (two-target fetch, labeled log, partial failure, check warn cases, absolute href, root-domain output).
-- Owner step 1 resolved early: the existing DynHost login answered `nochg 84.250.35.253` for `hostname=nxd.fi` — one login covers both names, so the second credential pair and its env keys were removed from code, tests and docs.
-- Docs updated by two delegated workers + follow-up edits: KI server 01/03/04/05, conventions.md couplings, roadmap annotation, Finnish owner manual 01/02/03/06 (incl. the outdated "DynHost can only update subdomains" claim).
+- Owner steps on mini all passed: existing DynHost login covers `hostname=nxd.fi` (`nochg`), `ovh-dyn` exits 0 with both names nochg, the log holds two labeled lines, `build-public-page` built (page was off → `public-page on` published it), `check` has no `ovh-dyn` warn, `nxd.fi` answers `HTTP/2 200` while `dns.nxd.fi` aborts (`000`), and a profile download worked in the browser.
+- Docs updated by two delegated workers + follow-up edits: KI server 01/03/04/05, conventions.md couplings, roadmap annotation, Finnish owner manual 01/02/03/06 (incl. the outdated "DynHost can only update subdomains" claim and the dropped second credential pair).
 - Change review 4 rounds: r1 5 low docs findings fixed, r2 clean; post-owner-test simplification r3 2 low (comment history, unrelated archive entry — kept as housekeeping), r4 clean.
 
 **Evidence**:
 - Verified: `npm run check` — tsc, eslint, prettier, 904 tests pass — this session (re-run after the credential simplification).
 - Verified: `nxd.fi` A record live with TTL 60 → DynHost-managed (dig this session).
-- Verified: existing DynHost login updates `hostname=nxd.fi` → owner ran the curl on mini, answer `nochg 84.250.35.253`.
-- Unverified: Caddyfile syntax validates only at deploy (`caddy adapt` gate); live `nxd.fi` 200 vs `dns.nxd.fi` abort — plan steps 6-7 after deploy.
+- Verified: `nxd.fi` serves the page (`HTTP/2 200`, loopback curl on mini), `dns.nxd.fi` aborts (`000`), download link works (browser test) — owner output this session.
+- Verified: `ovh-dyn` two-target run → exit 0, `dns.nxd.fi nochg … · nxd.fi nochg …`, two labeled log lines — owner output this session.
+- Verified: deployed commit → `deploy` on mini showed `deployed 043dff2`.
+- Unverified: nothing left — Caddyfile syntax passed the deploy `caddy adapt` gate.
 
 **Execution Rules**: secrets never in output; owner docs in Finnish; deploy is owner-run on mini.
 
@@ -24,19 +26,19 @@
 - [x] implement code + config + tests + docs per plan
 - [x] owner step 1: root DynHost update works with existing login (no env change needed)
 - [x] local checks + change review (4 rounds, clean)
-- [ ] owner: commit/push decision, deploy + verification steps 2-7 on mini
+- [x] owner: commit/push decision, deploy + verification steps 2-7 on mini
 
 **Blockers**: None
 
 **Files Modified**: core/{system/dyndns,status-page,checks/check,pure/doh,pure/format}.ts, commands/users/show-profile.ts, server/{config.env,caddy/Caddyfile}, tests/{helpers,core/system/dyndns,core/system/status-page,core/checks/check,commands/system/{ovh-dyn,build-public-page,public-page}}.test.ts, docs/{work-log,work-log-archive/2026-12,ki/{conventions,server/01,server/03,server/04,server/05},manual/{01,02,03,06},plans/roadmap}.md, .agents/plans/root-public-page.md
 **Plan**: [root-public-page.md](file:///Users/markus/nxd/.agents/plans/root-public-page.md)
-**Git Context**: main, ~27 modified files (incl. the work-log archive move), no commits yet this task
-**Cycle**: Started 2026-12-05 16:38; Finished -; Plan rounds 2; Change rounds 4; Owner steps 1/7
+**Git Context**: main, commit 043dff2 (27 files incl. the work-log archive move)
+**Cycle**: Started 2026-12-05 16:38; Finished 2026-12-05 17:39; Plan rounds 2; Change rounds 4; Owner steps 7/7
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (043dff2)
+**Deployed**: Yes (043dff2 — `deploy` output on mini)
+**Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 
