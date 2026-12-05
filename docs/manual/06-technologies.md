@@ -323,7 +323,14 @@ SSH:n riski on tässä palvelussa pienempi kuin DoH:n ja DoT:n, koska SSH on auk
 ssh -vv <käyttäjä>@mini true 2>&1 | grep 'kex: algorithm'
 ```
 
-Odotettu rivi sisältää `mlkem768x25519-sha256`. Myös vanhempi `sntrup761x25519-sha512@openssh.com` on hybridi. Jos rivillä on pelkkä klassinen menetelmä, syynä voi olla vanha asiakas tai palvelin.
+Odotettu rivi sisältää `mlkem768x25519-sha256`. Myös vanhempi `sntrup761x25519-sha512@openssh.com` on hybridi. Jos rivillä on pelkkä klassinen menetelmä, syynä voi olla vanha asiakas tai palvelin. Jos palvelin tarjoaa hybridiä mutta asiakas silti valitsee klassisen, asiakkaan oma oletusjärjestys asettaa klassisen ensimmäiseksi — korjaus on yksi rivi asiakkaan `~/.ssh/config`-tiedostoon:
+
+```
+Host mini 192.168.0.99
+    KexAlgorithms +mlkem768x25519-sha256
+```
+
+Tämä Mac tarvitsi tämän rivin: sen OpenSSH-oletusjärjestys asetti `ecdh-sha2-nistp256`-menetelmän ensimmäiseksi (varmistettu 2026-12-05).
 
 ### Palvelun tilanne ja suunnitelma
 
@@ -332,7 +339,7 @@ Odotettu rivi sisältää `mlkem768x25519-sha256`. Myös vanhempi `sntrup761x255
 | DoH/DoT TLS:n avaimenvaihto | istunnon salattu sisältö | DoH `:443`: vain X25519MLKEM768 (tehty); DoT `:853`: X25519 tai X25519MLKEM768 | DoT-kättely voi yhä avautua myöhemmin klassisella vaihdolla | DoT `:853` hybridiksi, kun `dnsdist` ≥ `2.2` (`ecdheCurves`) | hybridiä tukematon DoT-asiakas ei enää yhdistä |
 | TLS-varmenteet | palvelimen aitous | ECDSA P-384 | tuleva väärentäminen, ei vanhojen tallenteiden purku | tehty — P-384 välivaiheena; varsinainen kvanttivarmenne vasta kun ekosysteemi on valmis | uusiminen, dnsdist-synkronointi ja testaus |
 | WireGuard | VPN-liikenteen salaus | Curve25519-perustainen kättely | tallennettu VPN-liikenne voi avautua myöhemmin | laitekohtainen `PresharedKey`; myöhemmin mahdollinen Rosenpass-automaatio | avain pitää jakaa ja vaihtaa molemmissa päissä |
-| SSH | ylläpitoistunnon salaus | hybridi `mlkem768x25519-sha256`, kun molemmat osapuolet tukevat | pienempi, koska SSH ei näy internetiin | varmistaa hybridi käytössä | vähän muutosta, jos asiakas ja palvelin ovat uusia |
+| SSH | ylläpitoistunnon salaus | hybridi `mlkem768x25519-sha256` (varmistettu 2026-12-05) | pienempi, koska SSH ei näy internetiin | tehty — hybridi varmistettu käytössä | yksi rivi asiakkaan `~/.ssh/config`-tiedostoon, jos sen oletusjärjestys valitsee klassisen |
 | `age`-varmuuskopiot | kopioiden luottamuksellisuus | `age1pq1…`-hybridi (ML-KEM-768 + X25519); vanhat kopiot jäävät klassisiksi `age1…`-kopioiksi | vanhat `age1…`-kopiot voivat avautua myöhemmin | tehty — siirretty `age1pq1…`-vastaanottajaan | purkava kone tarvitsee `age` ≥ `1.3.0`; palvelimella `/usr/local/bin/age` v1.3.2 käsin asennettuna |
 | `mobileconfig`-allekirjoitus | profiilin aitous ja eheys | sama ECDSA P-384 -varmenne kuin palvelimella | tuleva profiilin väärentäminen; ei liity tallenteiden purkuun | tehty — P-384 käytössä | profiilit pitää luoda uudelleen ja testata |
 | DNSSEC (unbound) | DNS-vastausten aitous ja eheys | klassiset allekirjoitusmenetelmät | tuleva väärentäminen; DNSSEC ei salaa liikennettä | seurata DNSSEC-standardien siirtymää | ei välitöntä palvelinmuutosta |
@@ -351,7 +358,7 @@ Odotettu rivi sisältää `mlkem768x25519-sha256`. Myös vanhempi `sntrup761x255
 
 6. Pakota pelkkä hybridiavaimenvaihto — `:443` tehty (`curves x25519mlkem768`); `:853` odottaa `dnsdist` ≥ `2.2` -versiota (`ecdheCurves`).
 
-7. Varmista, että SSH käyttää hybridimenetelmää sekä palvelimella että ylläpitäjän asiakkaalla.
+7. SSH käyttää hybridimenetelmää sekä palvelimella että ylläpitäjän asiakkaalla (varmistettu 2026-12-05).
 
 8. Kirjaa palautus- ja avaintenvaihto-ohjeet: mikä vaihdetaan, missä järjestyksessä ja miten palataan taakse.
 

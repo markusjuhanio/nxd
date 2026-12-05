@@ -1,47 +1,44 @@
-## [2026-12-05 14:20] [nxd] [main] hybrid-only key exchange on :443 (roadmap 12 stage 6a)
+## [2026-12-05 14:36] [nxd] [main] ssh post-quantum key exchange (roadmap 12 stage 7)
 
-**Objective & Rationale**: stage 6a of the post-quantum migration — restrict TLS key exchange on Caddy's `:443` to X25519MLKEM768; stage-4 inventory proved all known clients support it and the owner confirmed the service is home-use only.
+**Objective & Rationale**: verify SSH to mini negotiates a post-quantum key exchange (`mlkem768x25519-sha256` or another approved hybrid) and record the result; no restriction — SSH is the admin path and access recovery is not yet confirmed.
 
 **Implementation Plan Summary**:
-- Plan: [hybrid-curves-443.md](file:///Users/markus/nxd/.agents/plans/hybrid-curves-443.md) — approved by owner 2026-12-05 (Planned, complexity 3/10; independent plan review skipped).
-- `server/caddy/Caddyfile`: `curves x25519mlkem768` in both site `tls` blocks; covers DoH, profile/public pages, HTTP/3.
-- DoT `:853` unchanged — dnsdist `ecdheCurves` needs dnsdist ≥2.2.0 (stable repo maxes at 2.1.4, 2.2.0 alpha only); stays open as roadmap 12 stage 6b (owner request: recorded here).
+- Plan: [ssh-pq-kex.md](file:///Users/markus/nxd/.agents/plans/ssh-pq-kex.md) — approved by owner 2026-12-05 (Planned, complexity 2/10; independent plan review skipped).
+- Docs-only: owner runs `sudo sshd -T | grep -i kexalgorithms` on mini and `ssh -vv mini true 2>&1 | grep 'kex: algorithm'` on the Mac, then KI-03, `06-technologies.md` and the roadmap line are updated.
 
 **Walkthrough Summary**:
-- `server/caddy/Caddyfile`: `curves x25519mlkem768` added after `protocols tls1.3` in the `{$DOMAIN}` and `*.{$DOMAIN}` `tls` blocks.
-- Docs updated in the same change: roadmap stage-6 line (6a done, 6b blocked), client-inventory decision line, KI-01 listener lines, KI-03 §4 TLS paragraph, conventions Repo checklist TLS line, Finnish manual `02-reference.md` excerpts + TLS paragraph and `06-technologies.md` table row + checklist item 6.
-- `npm run check`: 902/902 tests pass, typecheck/lint/format clean.
-- Change review round 1 (full-review): no findings.
-- Owner server tests on mini: `deploy` applied only the Caddyfile (`caddy adapt` passed, caddy restarted), `file-check accept` + `check` all OK incl. DoH probe; openssl probes — `:443` negotiates `X25519MLKEM768` on both site blocks and refuses a classical-only (`-groups X25519`) ClientHello on both; `:853` still accepts `X25519` as intended; iPhone web pages load normally.
+- `sudo sshd -T` on mini listed `mlkem768x25519-sha256` first — the server side already prefers the hybrid.
+- The first live `ssh -vv` negotiated classical `ecdh-sha2-nistp256`: this Mac's client default order put it first (`ssh -G mini`). Owner approved adding `KexAlgorithms +mlkem768x25519-sha256` under `Host mini 192.168.0.99` in `~/.ssh/config`; the re-check negotiated `mlkem768x25519-sha256`.
+- KI-03 SSH row records the verified hybrid KEX + client fix + deferred restriction; `06-technologies.md` SSH section gains the client-fix block, status row + checklist item 7 marked done; roadmap stage-7 line marked done.
 
 **Evidence**:
-- Verified: `curves` accepts `x25519mlkem768` — Caddy tls directive docs this session; verifier re-checked against current Caddy docs.
-- Verified: `ecdheCurves` is new in dnsdist 2.2.0; PowerDNS stable repo for trixie has 2.1.x only — dnsdist config reference + repo.powerdns.com this session.
-- Verified: DoH/`check`/`add-profile` probes do a real TLS handshake to `127.0.0.1:443` via node:tls — `core/dnsdist/doh.ts:18-25`, `core/checks/probes.ts:34-36`, `core/profiles/lifecycle.ts:77-80` read this session.
-- Verified: `npm run check` — 902 pass, 0 fail, this session.
-- Verified: live `:443`/`:853` handshake behavior — owner-pasted `deploy`, `file-check accept`, `check` and `openssl s_client` output this session (all 9 plan steps passed).
+- Verified: Mac client supports `mlkem768x25519-sha256` — `ssh -Q kex` this session (OpenSSH_10.5p1).
+- Verified: sshd drop-ins deploy via `server/manifest` rows 19–20 with `sshd -t` linter gate — file read this session.
+- Verified: server offers the hybrid — owner's `sudo sshd -T` output lists `mlkem768x25519-sha256` first.
+- Verified: this Mac's client prefers `ecdh-sha2-nistp256` over the hybrid — `ssh -G mini` this session; live `ssh -vv` negotiated `ecdh-sha2-nistp256` (owner output).
+- Verified: `KexAlgorithms +mlkem768x25519-sha256` in the client config puts the hybrid first — `ssh -G -o` this session.
+- Verified: live negotiation after the `~/.ssh/config` fix — owner's `ssh -vv` output shows `debug1: kex: algorithm: mlkem768x25519-sha256`.
 
 **Execution Rules**:
-- None beyond repo conventions.
+- No sshd config change; a `KexAlgorithms` restriction stays deferred per the work order.
 
 **Current Status / TODOs**:
 - [x] plan approved
-- [x] implement config + docs changes
-- [x] local checks (`npm run check`)
-- [x] change review (round 1, no findings)
-- [x] commit + push (`0179182`)
-- [x] owner deploy + TLS probes on mini (plan steps 1–9 — all passed)
+- [x] doc updates (KI-03, `06-technologies.md`, roadmap line)
+- [x] change review (rounds 1–3, 2 low findings fixed — `reviewer` skill)
+- [x] owner verification commands (3 steps passed — `sshd -T` list, `~/.ssh/config` fix, `ssh -vv` re-check)
+- [x] commit + push
 
-**Blockers**: DoT `:853` half deferred — tracked as roadmap 12 stage 6b, waits for dnsdist ≥2.2.0 (`ecdheCurves`; alpha only today)
+**Blockers**: None
 
-**Files Modified**: server/caddy/Caddyfile, docs/plans/roadmap.md, docs/plans/client-inventory.md, docs/ki/server/01-architecture-and-flow.md, docs/ki/server/03-security-and-networking.md, docs/ki/conventions.md, docs/manual/02-reference.md, docs/manual/06-technologies.md, docs/work-log.md
-**Plan**: .agents/plans/hybrid-curves-443.md
-**Git Context**: `0179182` require hybrid key exchange on :443 (pushed; `origin/main` == HEAD)
-**Cycle**: Started 2026-12-05 14:01; Finished 2026-12-05 14:30; Plan rounds -; Change rounds 1; Owner steps 9/9
+**Files Modified**: docs/ki/server/03-security-and-networking.md, docs/manual/06-technologies.md, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: .agents/plans/ssh-pq-kex.md
+**Git Context**: `verify ssh negotiates post-quantum key exchange` (with this commit)
+**Cycle**: Started 2026-12-05 14:30; Finished 2026-12-05 15:00; Plan rounds -; Change rounds 3; Owner steps 3/3
 
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (0179182)
-**Deployed**: Yes (0179182)
+**Verification Status**: Reviewed (docs) - no open findings
+**Pushed**: With this commit
+**Deployed**: Not needed
 **Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
