@@ -1,40 +1,36 @@
-## [2026-12-05 14:36] [nxd] [main] ssh post-quantum key exchange (roadmap 12 stage 7)
+## [2026-12-05 14:59] [nxd] [main] post-quantum final documentation (roadmap 12 stage 8)
 
-**Objective & Rationale**: verify SSH to mini negotiates a post-quantum key exchange (`mlkem768x25519-sha256` or another approved hybrid) and record the result; no restriction — SSH is the admin path and access recovery is not yet confirmed.
+**Objective & Rationale**: record the finished post-quantum migration in the owner docs — what is PQ-protected, what stays classical/interim, old backups stay classical, client requirements, TLS failure behavior and every rollback/key-rotation procedure.
 
 **Implementation Plan Summary**:
-- Plan: [ssh-pq-kex.md](file:///Users/markus/nxd/.agents/plans/ssh-pq-kex.md) — approved by owner 2026-12-05 (Planned, complexity 2/10; independent plan review skipped).
-- Docs-only: owner runs `sudo sshd -T | grep -i kexalgorithms` on mini and `ssh -vv mini true 2>&1 | grep 'kex: algorithm'` on the Mac, then KI-03, `06-technologies.md` and the roadmap line are updated.
+- Plan: [pq-final-docs.md](file:///Users/markus/nxd/.agents/plans/pq-final-docs.md) — approved by owner 2026-12-05 (Planned, complexity 2/10; independent plan review skipped).
+- Docs-only: two new subsections in `06-technologies.md` (client requirements + TLS failure; consolidated key rotation/rollback), pointer lines in `02`/`03`/`05`, checklist item 8 + roadmap stage 8 marked done.
 
 **Walkthrough Summary**:
-- `sudo sshd -T` on mini listed `mlkem768x25519-sha256` first — the server side already prefers the hybrid.
-- The first live `ssh -vv` negotiated classical `ecdh-sha2-nistp256`: this Mac's client default order put it first (`ssh -G mini`). Owner approved adding `KexAlgorithms +mlkem768x25519-sha256` under `Host mini 192.168.0.99` in `~/.ssh/config`; the re-check negotiated `mlkem768x25519-sha256`.
-- KI-03 SSH row records the verified hybrid KEX + client fix + deferred restriction; `06-technologies.md` SSH section gains the client-fix block, status row + checklist item 7 marked done; roadmap stage-7 line marked done.
+- `06-technologies.md`: new `Asiakasvaatimukset ja epäonnistunut yhteys` (port minimums, platform table, refused-handshake behavior, `nxd/public` + plain-DNS exceptions) and `Avainten kierto ja palautus` (six rotation/rollback blocks); checklist item 8 marked done; stale "any handshake may pick classical" sentence in *Avaimenvaihto kättelyssä* corrected to the per-port truth.
+- Pointer lines in `02-reference.md` (TLS paragraph), `03-troubleshooting.md` (cannot-connect bullet), `05-recovery.md` (age-keys bullet); roadmap stage 8 marked done.
+- Review round 1 found 4 low issues (wrong pointer target, two unnatural Finnish phrases, the stale paragraph) — all fixed; round 2 clean.
 
 **Evidence**:
-- Verified: Mac client supports `mlkem768x25519-sha256` — `ssh -Q kex` this session (OpenSSH_10.5p1).
-- Verified: sshd drop-ins deploy via `server/manifest` rows 19–20 with `sshd -t` linter gate — file read this session.
-- Verified: server offers the hybrid — owner's `sudo sshd -T` output lists `mlkem768x25519-sha256` first.
-- Verified: this Mac's client prefers `ecdh-sha2-nistp256` over the hybrid — `ssh -G mini` this session; live `ssh -vv` negotiated `ecdh-sha2-nistp256` (owner output).
-- Verified: `KexAlgorithms +mlkem768x25519-sha256` in the client config puts the hybrid first — `ssh -G -o` this session.
-- Verified: live negotiation after the `~/.ssh/config` fix — owner's `ssh -vv` output shows `debug1: kex: algorithm: mlkem768x25519-sha256`.
+- Verified: every doc claim traced to source this session — Caddyfile `protocols`/`curves`/`key_type`, dnsdist.conf `minTLSVersion`, `wg-psk` subcommands, `backup-recipient.txt` `age1pq1…`, `client-inventory.md` minimums — scout-verified file:line + reviewer re-check.
+- Verified: change review round 2 clean — `Change review #2: no findings`; report `.agents/reports/review-pq-final-docs.md`.
+- Verified: plan approved — owner "y" this session.
 
 **Execution Rules**:
-- No sshd config change; a `KexAlgorithms` restriction stays deferred per the work order.
+- Owner docs in Finnish per conventions.md; no code/config changed; Deploy "Not needed" (docs outside `server/manifest` paths).
 
 **Current Status / TODOs**:
 - [x] plan approved
-- [x] doc updates (KI-03, `06-technologies.md`, roadmap line)
-- [x] change review (rounds 1–3, 2 low findings fixed — `reviewer` skill)
-- [x] owner verification commands (3 steps passed — `sshd -T` list, `~/.ssh/config` fix, `ssh -vv` re-check)
+- [x] doc updates (06, 02, 03, 05, roadmap)
+- [x] change review (2 rounds, 4 low findings fixed — `reviewer` skill)
 - [x] commit + push
 
 **Blockers**: None
 
-**Files Modified**: docs/ki/server/03-security-and-networking.md, docs/manual/06-technologies.md, docs/plans/roadmap.md, docs/work-log.md
-**Plan**: .agents/plans/ssh-pq-kex.md
-**Git Context**: `verify ssh negotiates post-quantum key exchange` (with this commit)
-**Cycle**: Started 2026-12-05 14:30; Finished 2026-12-05 15:00; Plan rounds -; Change rounds 3; Owner steps 3/3
+**Files Modified**: docs/manual/{06-technologies,02-reference,03-troubleshooting,05-recovery}.md, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: .agents/plans/pq-final-docs.md
+**Git Context**: `record the post-quantum migration in owner docs` (with this commit)
+**Cycle**: Started 2026-12-05 14:52; Finished 2026-12-05 14:59; Plan rounds -; Change rounds 2; Owner steps -/-
 
 **Verification Status**: Reviewed (docs) - no open findings
 **Pushed**: With this commit

@@ -168,4 +168,6 @@ Hyödyllisiä tarkistuksia:
 
 * **DoH ulkoa:** selain- tai sovelluskäyttäjä ei saa yhteyttä, mutta kotiverkosta DoH toimii → tarkista reitittimen TCP `443`-porttiohjaus (profiiliasiakkaat yhdistävät DoH:hen `:443`-porttiin — osoite on portiton; omistajan askel, ei minin `ufw`) ja operaattorin palomuuri.
 
+* **Laite ei yhdistä `:443`-porttiin lainkaan:** jos laite ei tue TLS 1.3:a tai hybridiryhmää `X25519MLKEM768`, TLS-kättely epäonnistuu eikä yhteys aukea — kyseessä ei ole DNS-esto vaan aukeamaton yhteys. Tarkista laitteen tuki ja sovittu ryhmä `openssl`-kokeella (`06-technologies.md` → *Avaimenvaihto kättelyssä*).
+
 * **Välimuisti:** muutos ei aina näy heti, koska laite ja unbound muistavat vastaukset TTL:n ajan (ks. `06-technologies.md` → Välimuistit).

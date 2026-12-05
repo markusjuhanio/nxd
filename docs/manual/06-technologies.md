@@ -360,7 +360,41 @@ Tämä Mac tarvitsi tämän rivin: sen OpenSSH-oletusjärjestys asetti `ecdh-sha
 
 7. SSH käyttää hybridimenetelmää sekä palvelimella että ylläpitäjän asiakkaalla (varmistettu 2026-12-05).
 
-8. Kirjaa palautus- ja avaintenvaihto-ohjeet: mikä vaihdetaan, missä järjestyksessä ja miten palataan taakse.
+8. Palautus- ja avaintenvaihto-ohjeet on kirjattu (tehty 2026-12-05): koottu osioon *Avainten kierto ja palautus* alla.
+
+### Asiakasvaatimukset ja epäonnistunut yhteys
+
+Portti `443` vaatii asiakkaalta TLS 1.3:n ja hybridiryhmän `X25519MLKEM768`. Rajoitus koskee DoH:ta, profiilien latausta ja julkista sivua. Jos asiakas tarjoaa vain klassisia ryhmiä, kättely epäonnistuu: yhteys ei muodostu lainkaan eikä kättely neuvottele heikompaa vaihtoehtoa. Laite näyttää tavallista yhteysvirhettä — kyseessä ei ole estetty DNS-vastaus vaan aukeamaton yhteys.
+
+Portti `853` (DoT) vaatii TLS 1.3:n mutta sallii edelleen klassiset ryhmät, koska `dnsdist` saa ryhmärajoituksen (`ecdheCurves`) vasta versiossa `2.2`.
+
+Vähimmäisversiot alustoittain (tarkempi matriisi ja käytössä olevat laitteet: `docs/plans/client-inventory.md`):
+
+| Alusta | TLS 1.3 | `X25519MLKEM768` |
+|---|---|---|
+| iOS / macOS | kyllä | versiosta `26` |
+| Chrome / Chromium | kyllä | versiosta `131` |
+| Firefox | kyllä | `132` (työpöytä), `145` (Android) |
+| OpenSSL-asiakkaat | kyllä | versiosta `3.5` |
+| Android Private DNS | kyllä | ei varmistettu — uusi Android-asiakas tarvitsee käytännön kokeen |
+
+`nxd/public`-demoasiakkaita ei voi luetella etukäteen — riski on hyväksytty, koska palvelu on vain kotikäytössä. Tavallisen DNS:n LAN- ja VPN-asiakkaat (`:53`) eivät käytä TLS:ää lainkaan, joten nämä vaatimukset eivät koske niitä.
+
+### Avainten kierto ja palautus
+
+Jokaisen osan avaintenvaihto ja paluu edelliseen tilaan on koottu tähän:
+
+- **WireGuardin jaetut avaimet.** Laitteen avain vaihdetaan `wg-psk rotate <laite>` ja palautetaan `wg-psk rollback <laite>`; vanhat avaimet jäävät kansioon `/etc/wireguard/psk-backups/` eivätkä poistu automaattisesti. Laite tarvitsee uudet asetukset käännön jälkeen. Yksityiskohdat: *WireGuard*-osio alla.
+
+- **Varmuuskopioiden salausavain.** Uusi `age`-avainpari luodaan aina Git-varaston ja palvelimen ulkopuolella; palvelimelle ja Gitiin vaihdetaan vain julkinen vastaanottaja (`server/backup-recipient.txt`), ja yksi oikea salaus–purku-kierros varmistetaan ennen käyttöönottoa. Vanhat `age1…`-kopiot avautuvat vain vanhalla yksityisellä avaimella — molemmat avaimet säilytetään (`05-recovery.md`). Vanhat kopiot voi halutessa purkaa ja salata uudelleen.
+
+- **Varmenneavainten tyyppi.** `key_type`-asetus määrää avaintyypin, ja tyyppi vaihtuu vasta varmennetta uusittaessa. Pakotettu vaihto: poista Caddyn tallentamat varmenteet ja käynnistä Caddy uudelleen, aja sitten `sync-dnsdist-cert` ja luo profiilit uudelleen (`update-all-profiles`). Paluu edelliseen tyyppiin on sama toimenpide toiseen suuntaan. `sync-dnsdist-cert` jättää vanhan varmenteen käyttöön, jos uusi avainpari ei läpäise tarkistusta.
+
+- **TLS:n vähimmäisversio ja hybridivaatimus.** Caddy-puolen paluu: poista `protocols`- tai `curves`-rivi Caddyfilestä ja aja `deploy` — manifesti käynnistää Caddyn uudelleen. DoT-puolen vastaavat asetukset ovat `minTLSVersion` ja myöhemmin `ecdheCurves` `dnsdist.conf`-tiedostossa.
+
+- **SSH.** Palvelimen `KexAlgorithms`-rajoitusta ei ole vielä asetettu — se odottaa, kunnes pääsyn palautus on varmistettu. Rajoitetta asetettaessa pidä yksi istunto auki ja testaa toinen yhteys ennen sulkemista. Asiakkaan korjaus on yksi rivi `~/.ssh/config`-tiedostossa (*SSH*-osio yllä).
+
+- **Yleinen paluu.** Mikä tahansa asetusmuutos palautuu myös deployoimalla edellinen testattu tagi: `deploy <tag>`.
 
 ### Mikä muuttuu käytännössä?
 
@@ -396,7 +430,7 @@ Avainten sopiminen tapahtuu kättelyn kahdessa ensimmäisessä vaiheessa: `Clien
 
 Nykyaikainen asiakas voi käyttää hybridiryhmää `X25519MLKEM768`. Nimi tarkoittaa, että klassinen X25519 ja kvanttikestävä ML-KEM-768 tehdään rinnakkain ja niiden tulokset sekoitetaan yhdeksi istuntoavaimeksi. Palvelu hyväksyy hybridiryhmän molemmilla reiteillä: DoH:n `:443`-yhteydessä, jonka TLS:n päättää Caddy, ja DoT:n `:853`-yhteydessä, jonka TLS:n päättää dnsdist. Modernit asiakkaat voivat siis neuvotella hybridin, kun asiakas itse tukee sitä. Tämä on palvelimen valmius, ei tae siitä, mitä jokainen yhteys käyttää.
 
-Tämä ei tarkoita, että jokainen yhteys olisi jo kvanttiturvallinen. Jos asiakas ei tarjoa hybridiryhmää, kättely voi valita tavallisen X25519:n tai muun klassisen ryhmän. TLS 1.2 ei tue hybridiryhmää lainkaan, joten se jää aina klassiseksi. Kaikki TLS 1.3 -asiakkaat eivät myöskään tue ML-KEM:iä. Kättely on siis aina asiakaskohtainen.
+Tämä ei tarkoita, että jokainen yhteys olisi jo kvanttiturvallinen. Jos asiakas ei tarjoa hybridiryhmää, DoT:n `:853`-kättely voi valita tavallisen X25519:n tai muun klassisen ryhmän — `:443`-portilla sama kättely epäonnistuu. TLS 1.2 ei tue hybridiryhmää lainkaan, ja se on jo kielletty kaikilla julkisilla päätöksillä. Kaikki TLS 1.3 -asiakkaat eivät myöskään tue ML-KEM:iä, joten DoT:n kättely on edelleen asiakaskohtainen.
 
 Käytetyn ryhmän voi tarkistaa OpenSSL 3.5:llä tai uudemmalla:
 
