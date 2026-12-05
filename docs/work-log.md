@@ -1,4 +1,4 @@
-## [2026-12-05 20:11] [nxd] [main] professional public page redesign
+## [2026-12-05 20:19] [nxd] [main] professional public page redesign
 
 **Objective & Rationale**: redesign the public page so it looks more professional while keeping the same colors and terminal-like character.
 
@@ -17,10 +17,12 @@
 **Evidence**:
 - Verified: plan approved — owner answer "y lets see" this session.
 - Verified: visual design accepted — owner answer "looks really good. nice job." this session.
-- Verified: local preview served at `http://127.0.0.1:8787/` — process and browser preview opened this session.
 - Verified: `npm run check` passes typecheck, lint, Prettier and 907/907 tests — command output this session.
 - Verified: independent change review round 2 reports no findings — `.agents/reports/verification-findings.md` read this session.
-- Unverified: live deploy and the rebuilt public page on mini — owner steps 2–6 after push.
+- Verified: deploy and baseline completed — owner output `deployed 2d8b03b` and `baseline saved: 357 entries` this session.
+- Verified: service check passed — owner output header `network OK · machine OK` this session.
+- Verified: public page built, published and visually checked live — owner answers `page works` and `works` this session.
+- Verified: deployed commit confirmed — owner `deploy status` output `repo: 2d8b03b · deployed: 2d8b03b` this session.
 
 **Execution Rules**: page styles live in the template; no new fonts, colors, external assets or behavior changes; owner docs in Finnish.
 
@@ -30,20 +32,20 @@
 - [x] local checks + local preview
 - [x] design critique + change review
 - [x] owner visual check
-- [ ] owner commit decision
-- [ ] after push: deploy, file-check accept, check, build-public-page, live-page check
+- [x] owner commit decision
+- [x] after push: deploy, file-check accept, check, build-public-page, live-page check
 
 **Blockers**: None
 
 **Files Modified**: server/public/public-page.template.html, tests/server/public-page-template.test.ts, docs/manual/02-reference.md, docs/work-log.md, docs/work-log-archive/2026-12.md
 **Plan**: [public-page-professional-design.md](file:///Users/markus/nxd/.agents/plans/public-page-professional-design.md)
-**Git Context**: main, commit 77aba3c (head); task changes uncommitted
-**Cycle**: Started 2026-12-05 19:25; Finished -; Plan rounds 0 (skipped — Medium); Change rounds 2; Owner steps 1/6
+**Git Context**: 2d8b03b redesign the public page
+**Cycle**: Started 2026-12-05 19:25; Finished 2026-12-05 20:19; Plan rounds 0 (skipped — Medium); Change rounds 2; Owner steps 6/6
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (2d8b03b)
+**Deployed**: Yes (2d8b03b)
+**Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 
