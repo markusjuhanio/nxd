@@ -347,7 +347,7 @@ Odotettu rivi sisältää `mlkem768x25519-sha256`. Myös vanhempi `sntrup761x255
 
 4. Varmenneavaimet on vaihdettu P-256:sta P-384:ään (tehty, `key_type p384` -asetus) — välivaiheen kovennus.
 
-5. Pakota TLS 1.3 vähimmäistasoksi vasta, kun asiakkaat on kartoitettu.
+5. TLS 1.3 vaaditaan vähimmäistasoksi (asetus tehty — Caddy `protocols tls1.3`, dnsdist `minTLSVersion="tls1.3"`).
 
 6. Pakota pelkkä hybridiavaimenvaihto vasta, kun yhteensopivuus on todistettu.
 

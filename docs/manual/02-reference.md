@@ -93,6 +93,9 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
 }
 
 {$DOMAIN} {                              # dns.nxd.fi
+    tls {
+        protocols tls1.3                 # vähintään TLS 1.3
+    }
     log { ... roll_keep_for 24h, roll_interval 1h }
 
     @prof path_regexp ^/p-[0-9a-f]{16,32}/nxd_doh\.mobileconfig$
@@ -123,6 +126,7 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
 
 *.{$DOMAIN} {
     tls {
+        protocols tls1.3                 # vähintään TLS 1.3
         dns ovh { ... }                  # wildcard-varmenne DNS-haasteella
     }
     @doh path /dns-query                # profiiliosoite on portiton — kaikki DoH :443:een
@@ -179,7 +183,9 @@ addDOHLocal("127.0.0.1:8053", nil, nil, {"/dns-query"},
                                                  -- (Caddy :443 /dns-query on ainoa reitti;
                                                  -- tunniste x-nxd-sni-otsakkeessa,
                                                  -- asiakas-IP X-Forwarded-For:ssa)
-addTLSLocal("127.0.0.1:8853", crt, key, ...)    -- DoT, dnsdist purkaa TLS:n
+addTLSLocal("127.0.0.1:8853", crt, key, {..., minTLSVersion="tls1.3"})
+                                                 -- DoT, dnsdist purkaa TLS:n,
+                                                 -- vähintään TLS 1.3
 addLocal("127.0.0.1:53")                         -- loopback
 addLocal("192.168.0.99:53")                      -- kotiverkko
 addLocal("10.233.34.1:53")                       -- VPN
@@ -438,7 +444,7 @@ Tulkinta: `router fail` = vika `mini`-koneen ja reitittimen välillä; `router o
 
 Caddy hankkii Let's Encryptiltä kaksi varmennetta: `dns.nxd.fi` ja *wildcard*-varmenteen `*.dns.nxd.fi`. *Wildcard*-varmenne kattaa kaikki DoH- ja DoT-nimet, joten uusi profiili ei tarvitse uutta varmennetta. *Wildcard*-varmenne myönnetään vain DNS-haasteella: Caddy lisää OVH:n API:lla hetkeksi `TXT`-tietueen `_acme-challenge.dns.nxd.fi` ja poistaa sen tarkistuksen jälkeen. Varmenteet ovat voimassa `90 vrk`, ja Caddy uusii ne noin `30 vrk` ennen loppua (tallessa kansiossa `/var/lib/caddy/`). Varmenteiden avaintyyppi on `ECDSA P-384` (Caddyn `key_type p384` -asetus). Kvanttisiirtymän taustaa käsitellään tiedostossa `06-technologies.md` (Kvanttiturvallisuus ja salauksen tulevaisuus).
 
-DoH:n TLS päättyy Caddyyn: se purkaa `:443`-yhteyden, välittää `/dns-query`-pyynnöt `dnsdist`-palvelimelle poolatulla `h2c`-yhteydellä *loopback*-osoitteessa (`127.0.0.1:8053`) ja kopioi asiakkaan SNI-nimen pyyntökohtaisena `x-nxd-sni`-otsakkeena — pyyntökohtainen otsake on se, mikä sallii yhden poolatun yhteyden kaikille asiakkaille; yhteyskohtainen tunniste (vanha `tls_server_name`-asetus) pakotti `keepalive off` -käsittelyn ja uuden TLS-kättelyn jokaiseen kyselyyn. DoH:n polulla `dnsdist` ei siis tarvitse varmentetta. DoT:n TLS-yhteyden (`:8853`) purkaa edelleen `dnsdist`, joten se tarvitsee *wildcard*-varmenteesta oman kopion; sama varmenne palvelee DoT:n kuuntelijaa. DoT tunnistetaan SNI-nimestä, joka näkyy salaamattomana, joten Caddy ei pura DoT:n TLS-yhteyttä. `dnsdist` on tehty hoitamaan DNS-liikennettä TCP-yhteyden yli — kehystys, useat kyselyt samassa yhteydessä ja yhteyksien uudelleenkäyttö — ja DoH-liikennettä samoin; Caddy-`l4` vain välittäisi tavuja. Vaihtoehto DoT-yhteydelle olisi purkaa TLS Caddyssä ja välittää salaamaton DNS `dnsdist`-palvelimelle, jolloin `dnsdist` ei tarvitsisi varmennetta, mutta väliin tulisi DNS-protokollaa ymmärtämätön kerros. Syytä ei kirjattu rakennusvaiheessa; tämä on jälkikäteen kirjattu perustelu (`9.11.2026`; DoH siirtyi `dnsdist`-palvelimelle `22.11.2026`). `sync-dnsdist-cert` kopioi sen viikoittain; `check` varoittaa (`dot-cert`), jos kopio on alle `21 vrk` vanhenemisesta. TLS-yhteyden kvanttikesto riippuu sekä palvelimen että asiakkaan tukemasta avaintenvaihtomenetelmästä; tausta ja tarkistusohje ovat tiedostossa `06-technologies.md`.
+DoH:n TLS päättyy Caddyyn: se purkaa `:443`-yhteyden, välittää `/dns-query`-pyynnöt `dnsdist`-palvelimelle poolatulla `h2c`-yhteydellä *loopback*-osoitteessa (`127.0.0.1:8053`) ja kopioi asiakkaan SNI-nimen pyyntökohtaisena `x-nxd-sni`-otsakkeena — pyyntökohtainen otsake on se, mikä sallii yhden poolatun yhteyden kaikille asiakkaille; yhteyskohtainen tunniste (vanha `tls_server_name`-asetus) pakotti `keepalive off` -käsittelyn ja uuden TLS-kättelyn jokaiseen kyselyyn. DoH:n polulla `dnsdist` ei siis tarvitse varmentetta. DoT:n TLS-yhteyden (`:8853`) purkaa edelleen `dnsdist`, joten se tarvitsee *wildcard*-varmenteesta oman kopion; sama varmenne palvelee DoT:n kuuntelijaa. DoT tunnistetaan SNI-nimestä, joka näkyy salaamattomana, joten Caddy ei pura DoT:n TLS-yhteyttä. `dnsdist` on tehty hoitamaan DNS-liikennettä TCP-yhteyden yli — kehystys, useat kyselyt samassa yhteydessä ja yhteyksien uudelleenkäyttö — ja DoH-liikennettä samoin; Caddy-`l4` vain välittäisi tavuja. Vaihtoehto DoT-yhteydelle olisi purkaa TLS Caddyssä ja välittää salaamaton DNS `dnsdist`-palvelimelle, jolloin `dnsdist` ei tarvitsisi varmennetta, mutta väliin tulisi DNS-protokollaa ymmärtämätön kerros. Syytä ei kirjattu rakennusvaiheessa; tämä on jälkikäteen kirjattu perustelu (`9.11.2026`; DoH siirtyi `dnsdist`-palvelimelle `22.11.2026`). `sync-dnsdist-cert` kopioi sen viikoittain; `check` varoittaa (`dot-cert`), jos kopio on alle `21 vrk` vanhenemisesta. TLS-versio on kaikilla julkisilla päätöksillä vähintään `1.3`: Caddyn molemmat sivulohkot asettavat `protocols tls1.3` ja `dnsdist`-palvelimen DoT-kuuntelija `minTLSVersion="tls1.3"`, joten TLS 1.2 -kättely epäonnistuu. TLS-yhteyden kvanttikesto riippuu sekä palvelimen että asiakkaan tukemasta avaintenvaihtomenetelmästä; tausta ja tarkistusohje ovat tiedostossa `06-technologies.md`.
 
 ### OVH-tunnukset
 
