@@ -1,51 +1,47 @@
-## [2026-12-05 20:19] [nxd] [main] professional public page redesign
+## [2026-12-05 21:22] [nxd] [main] dependency audit warning fix
 
-**Objective & Rationale**: redesign the public page so it looks more professional while keeping the same colors and terminal-like character.
+**Objective & Rationale**: remove the npm audit warnings by updating locked development dependency versions without changing service code.
 
 **Implementation Plan Summary**:
-- Plan: [public-page-professional-design.md](file:///Users/markus/nxd/.agents/plans/public-page-professional-design.md) — approved by owner 2026-12-05 (Medium, complexity 3/10).
-- Keep colors, fonts, content, install behavior, local assets and the two build placeholders unchanged.
-- Restyle the static template, update the Finnish owner docs, and add a small structural regression test.
+- Plan: [dependency-warning-fix.md](file:///Users/markus/nxd/.agents/plans/dependency-warning-fix.md) — approved by owner 2026-12-05 (Planned, complexity 2/10).
+- Update only `package-lock.json`; `fastify` and application code stay unchanged.
+- Verify locally with audit, production audit and the full check; after push the owner deploys on `mini`.
 
 **Walkthrough Summary**:
-- Template redesigned with a tighter header, terminal-like hero panel, sharper cards, unified statistics panel, faint grid background and better small-screen layout.
-- Finnish owner docs updated; new regression test covers placeholder order/separation, local-only assets and exact font-file coupling.
-- Local preview generated under `.agents/public-page-preview/` and served on port 8787; the owner checked it and approved the visual direction.
-- Change review round 1 found two issues: phone tabs assumed four profiles, and the placeholder test missed same-line placeholders. Both were fixed.
-- `npm run check` passed after the fixes; change review round 2 found no issues.
+- Cloud sandbox check showed 10 audit warnings before the fix and 0 after `npm audit fix`.
+- Cloud sandbox check after the fix passed typecheck, lint, Prettier and 907/907 tests; only `package-lock.json` changed there.
+- Local `npm audit fix` changed only `package-lock.json`; local audits now show 0 warnings and the full check passes 907/907 tests.
+- Independent change review round 1 found no issues.
 
 **Evidence**:
-- Verified: plan approved — owner answer "y lets see" this session.
-- Verified: visual design accepted — owner answer "looks really good. nice job." this session.
-- Verified: `npm run check` passes typecheck, lint, Prettier and 907/907 tests — command output this session.
-- Verified: independent change review round 2 reports no findings — `.agents/reports/verification-findings.md` read this session.
-- Verified: deploy and baseline completed — owner output `deployed 2d8b03b` and `baseline saved: 357 entries` this session.
-- Verified: service check passed — owner output header `network OK · machine OK` this session.
-- Verified: public page built, published and visually checked live — owner answers `page works` and `works` this session.
-- Verified: deployed commit confirmed — owner `deploy status` output `repo: 2d8b03b · deployed: 2d8b03b` this session.
+- Verified: plan approved — owner answer `Approve` this session.
+- Verified: cloud `npm audit fix` result `found 0 vulnerabilities` — command output this session.
+- Verified: cloud `npm run check` passed 907/907 tests — command output this session.
+- Verified: local `npm audit` and `npm audit --production` both print `found 0 vulnerabilities` — command output this session.
+- Verified: local `npm run check` passed typecheck, lint, Prettier and 907/907 tests — command output this session.
+- Verified: independent change review round 1 reports no findings — `.agents/reports/verification-findings.md` read this session.
 
-**Execution Rules**: page styles live in the template; no new fonts, colors, external assets or behavior changes; owner docs in Finnish.
+**Execution Rules**: do not edit application code; stop and report if anything except `package-lock.json` changes; no server commands from the Mac.
 
 **Current Status / TODOs**:
-- [x] redesign the public page template
-- [x] add template regression test
-- [x] local checks + local preview
-- [x] design critique + change review
-- [x] owner visual check
-- [x] owner commit decision
-- [x] after push: deploy, file-check accept, check, build-public-page, live-page check
+- [x] check the warnings and fix in a cloud copy
+- [x] plan approved
+- [x] apply the dependency update locally
+- [x] local checks + independent change review
+- [ ] owner commit decision
+- [ ] after push: deploy, file-check accept, check
 
 **Blockers**: None
 
-**Files Modified**: server/public/public-page.template.html, tests/server/public-page-template.test.ts, docs/manual/02-reference.md, docs/work-log.md, docs/work-log-archive/2026-12.md
-**Plan**: [public-page-professional-design.md](file:///Users/markus/nxd/.agents/plans/public-page-professional-design.md)
-**Git Context**: 2d8b03b redesign the public page
-**Cycle**: Started 2026-12-05 19:25; Finished 2026-12-05 20:19; Plan rounds 0 (skipped — Medium); Change rounds 2; Owner steps 6/6
+**Files Modified**: package-lock.json, docs/work-log.md
+**Plan**: [dependency-warning-fix.md](file:///Users/markus/nxd/.agents/plans/dependency-warning-fix.md)
+**Git Context**: None
+**Cycle**: Started 2026-12-05 21:15; Finished -; Plan rounds 0 (skipped — Complexity 1-3); Change rounds 1; Owner steps 0/3
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (2d8b03b)
-**Deployed**: Yes (2d8b03b)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 
