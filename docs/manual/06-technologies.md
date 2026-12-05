@@ -329,7 +329,7 @@ Odotettu rivi sisältää `mlkem768x25519-sha256`. Myös vanhempi `sntrup761x255
 
 | Järjestelmä | Mitä se suojaa | Nykyinen algoritmi | Kvanttiriski | Suunniteltu parannus | Operatiivinen vaikutus |
 |---|---|---|---|---|---|
-| DoH/DoT TLS:n avaimenvaihto | istunnon salattu sisältö | X25519 tai X25519MLKEM768 asiakkaasta ja palvelimen TLS-pinosta riippuen | tallennettu liikenne voi avautua myöhemmin klassisella kättelyllä | edetä hybridin vaatimiseen vasta yhteensopivuustestin jälkeen | yhteensopimattomat asiakkaat voivat pudota pois |
+| DoH/DoT TLS:n avaimenvaihto | istunnon salattu sisältö | DoH `:443`: vain X25519MLKEM768 (tehty); DoT `:853`: X25519 tai X25519MLKEM768 | DoT-kättely voi yhä avautua myöhemmin klassisella vaihdolla | DoT `:853` hybridiksi, kun `dnsdist` ≥ `2.2` (`ecdheCurves`) | hybridiä tukematon DoT-asiakas ei enää yhdistä |
 | TLS-varmenteet | palvelimen aitous | ECDSA P-384 | tuleva väärentäminen, ei vanhojen tallenteiden purku | tehty — P-384 välivaiheena; varsinainen kvanttivarmenne vasta kun ekosysteemi on valmis | uusiminen, dnsdist-synkronointi ja testaus |
 | WireGuard | VPN-liikenteen salaus | Curve25519-perustainen kättely | tallennettu VPN-liikenne voi avautua myöhemmin | laitekohtainen `PresharedKey`; myöhemmin mahdollinen Rosenpass-automaatio | avain pitää jakaa ja vaihtaa molemmissa päissä |
 | SSH | ylläpitoistunnon salaus | hybridi `mlkem768x25519-sha256`, kun molemmat osapuolet tukevat | pienempi, koska SSH ei näy internetiin | varmistaa hybridi käytössä | vähän muutosta, jos asiakas ja palvelin ovat uusia |
@@ -349,7 +349,7 @@ Odotettu rivi sisältää `mlkem768x25519-sha256`. Myös vanhempi `sntrup761x255
 
 5. TLS 1.3 vaaditaan vähimmäistasoksi (asetus tehty — Caddy `protocols tls1.3`, dnsdist `minTLSVersion="tls1.3"`).
 
-6. Pakota pelkkä hybridiavaimenvaihto vasta, kun yhteensopivuus on todistettu.
+6. Pakota pelkkä hybridiavaimenvaihto — `:443` tehty (`curves x25519mlkem768`); `:853` odottaa `dnsdist` ≥ `2.2` -versiota (`ecdheCurves`).
 
 7. Varmista, että SSH käyttää hybridimenetelmää sekä palvelimella että ylläpitäjän asiakkaalla.
 

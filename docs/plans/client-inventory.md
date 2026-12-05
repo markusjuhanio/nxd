@@ -33,7 +33,7 @@ Activity (`usage 30`): markus 342,645 · minna 84,523 · tv 21,270 · public/kid
 
 ## Cannot be inventoried
 
-`nxd/public/*` profiles are public demo endpoints — arbitrary internet clients, unknowable. Stage 6 needs a decision: accept that old clients may fail on the demo, or keep a classical fallback.
+`nxd/public/*` profiles are public demo endpoints — arbitrary internet clients, unknowable. Stage 6 decision 2026-12-05: the owner accepted the demo-client risk (the service is home-use only) — `:443` key exchange is hybrid-only since stage 6a; the DoT `:853` half still waits for dnsdist ≥2.2.0 (`ecdheCurves` — stable repo maxes at 2.1.4).
 
 ## Plain-DNS clients — no TLS involved
 

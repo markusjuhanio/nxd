@@ -1,3 +1,49 @@
+## [2026-12-05 14:20] [nxd] [main] hybrid-only key exchange on :443 (roadmap 12 stage 6a)
+
+**Objective & Rationale**: stage 6a of the post-quantum migration — restrict TLS key exchange on Caddy's `:443` to X25519MLKEM768; stage-4 inventory proved all known clients support it and the owner confirmed the service is home-use only.
+
+**Implementation Plan Summary**:
+- Plan: [hybrid-curves-443.md](file:///Users/markus/nxd/.agents/plans/hybrid-curves-443.md) — approved by owner 2026-12-05 (Planned, complexity 3/10; independent plan review skipped).
+- `server/caddy/Caddyfile`: `curves x25519mlkem768` in both site `tls` blocks; covers DoH, profile/public pages, HTTP/3.
+- DoT `:853` unchanged — dnsdist `ecdheCurves` needs dnsdist ≥2.2.0 (stable repo maxes at 2.1.4, 2.2.0 alpha only); stays open as roadmap 12 stage 6b (owner request: recorded here).
+
+**Walkthrough Summary**:
+- `server/caddy/Caddyfile`: `curves x25519mlkem768` added after `protocols tls1.3` in the `{$DOMAIN}` and `*.{$DOMAIN}` `tls` blocks.
+- Docs updated in the same change: roadmap stage-6 line (6a done, 6b blocked), client-inventory decision line, KI-01 listener lines, KI-03 §4 TLS paragraph, conventions Repo checklist TLS line, Finnish manual `02-reference.md` excerpts + TLS paragraph and `06-technologies.md` table row + checklist item 6.
+- `npm run check`: 902/902 tests pass, typecheck/lint/format clean.
+- Change review round 1 (full-review): no findings.
+
+**Evidence**:
+- Verified: `curves` accepts `x25519mlkem768` — Caddy tls directive docs this session; verifier re-checked against current Caddy docs.
+- Verified: `ecdheCurves` is new in dnsdist 2.2.0; PowerDNS stable repo for trixie has 2.1.x only — dnsdist config reference + repo.powerdns.com this session.
+- Verified: DoH/`check`/`add-profile` probes do a real TLS handshake to `127.0.0.1:443` via node:tls — `core/dnsdist/doh.ts:18-25`, `core/checks/probes.ts:34-36`, `core/profiles/lifecycle.ts:77-80` read this session.
+- Verified: `npm run check` — 902 pass, 0 fail, this session.
+- Unverified: live `:443` handshake behavior — needs owner deploy + openssl probes on mini (plan Manual Verification steps).
+
+**Execution Rules**:
+- None beyond repo conventions.
+
+**Current Status / TODOs**:
+- [x] plan approved
+- [x] implement config + docs changes
+- [x] local checks (`npm run check`)
+- [x] change review (round 1, no findings)
+- [ ] commit + push
+- [ ] owner deploy + TLS probes on mini (plan steps 1–9)
+- [ ] later: dnsdist ≥2.2.0 → DoT `:853` `ecdheCurves` (roadmap 12 stage 6b)
+
+**Blockers**: DoT half blocked on dnsdist ≥2.2.0 (alpha only today)
+
+**Files Modified**: server/caddy/Caddyfile, docs/plans/roadmap.md, docs/plans/client-inventory.md, docs/ki/server/01-architecture-and-flow.md, docs/ki/server/03-security-and-networking.md, docs/ki/conventions.md, docs/manual/02-reference.md, docs/manual/06-technologies.md, docs/work-log.md
+**Plan**: .agents/plans/hybrid-curves-443.md
+**Git Context**: main; all changes uncommitted
+**Cycle**: Started 2026-12-05 14:01; Finished -; Plan rounds -; Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-05 13:26] [nxd] [main] tls 1.3 minimum (roadmap 12 stage 5)
 
 **Objective & Rationale**: stage 5 of the post-quantum migration — require TLS 1.3 on Caddy's public endpoints and dnsdist's DoT listener; stage-4 inventory proved all active clients support it.

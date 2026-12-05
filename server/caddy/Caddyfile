@@ -26,6 +26,7 @@
 {$DOMAIN} {
     tls {
         protocols tls1.3
+        curves x25519mlkem768
     }
     log {
         output file /var/log/caddy/access.log {
@@ -78,6 +79,7 @@
 *.{$DOMAIN} {
     tls {
         protocols tls1.3
+        curves x25519mlkem768
         dns ovh {
             endpoint {env.OVH_ENDPOINT}
             application_key {env.OVH_APPLICATION_KEY}
