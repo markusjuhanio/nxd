@@ -1,3 +1,34 @@
+## [2026-12-05 17:49] [nxd] [main] public page mobile tabs + tighter section gaps
+
+**Objective & Rationale**: the profile tab switcher looked broken on phone width (a wrapping pill) and the gaps between the page's sections were too large.
+
+**Implementation Plan Summary**:
+- Direct fix in `server/public/public-page.template.html`: on ≤620 px the `.tabs` control becomes a full-width segmented control with equal segments and a 16 px radius; `.sec` margin 28→14 px, `.stats` top margin 56→28 px, `footer` top margin 56→28 px.
+
+**Walkthrough Summary**:
+- Edited the template CSS, rendered a local preview (4 fake tabs) for owner review — owner approved the look ("looks good"), committed, deployed on mini and republished the page (`build-public-page` + `public-page on`); owner confirmed live.
+
+**Evidence**:
+- Verified: owner visual check of the local preview and of the live `https://nxd.fi` after `public-page on` — this session.
+- Verified: deploy on mini showed `deployed f446558`.
+
+**Execution Rules**: page styles live only in the template — `build-public-page` republishes.
+
+**Current Status / TODOs**:
+- [x] all — nothing open
+
+**Blockers**: None
+
+**Files Modified**: server/public/public-page.template.html, docs/work-log.md (this entry)
+**Plan**: None
+**Git Context**: main, commit f446558
+**Cycle**: Started 2026-12-05 17:30; Finished 2026-12-05 17:49; Plan rounds -; Change rounds 1; Owner steps 2/2
+
+**Verification Status**: Verified - No Issues
+**Pushed**: Yes (f446558)
+**Deployed**: Yes (f446558 — `deploy` output on mini)
+**Status**: Done
+
 ## [2026-12-05 17:25] [nxd] [main] public page on nxd.fi root
 
 **Objective & Rationale**: serve the public page on the domain root `nxd.fi` while the DNS service stays on `dns.nxd.fi`; both names keep tracking the changing home IP via DynHost. Owner already created the OVH records (root A record, TTL 60, DynHost-managed — verified live).
