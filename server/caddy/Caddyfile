@@ -93,6 +93,14 @@
     }
     import access_log
     import /etc/caddy/public-root.caddy
+    # the public report form's only endpoint; every other path aborts
+    @report {
+        path /api/report
+        method POST
+    }
+    handle @report {
+        reverse_proxy 127.0.0.1:8080
+    }
     handle {
         abort
     }

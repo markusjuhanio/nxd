@@ -260,6 +260,18 @@ void test('submitScan stores only the canonical host and dedupes active rows', a
   assert.equal(second.row.reportCount, 2);
 });
 
+void test('submitScan stores the source tag on the queue row', async () => {
+  const { ctx } = scanCtx();
+  // the public report form passes 'web' so scan-queue can show the origin
+  const web = await submitScan(ctx, 'reported.example', 'web');
+  assert.equal(web.kind, 'queued');
+  assert.equal(queueRow(ctx, 'reported.example').source, 'web');
+  // the default stays empty for CLI/manual submits
+  const cli = await submitScan(ctx, 'manual.example');
+  assert.equal(cli.kind, 'queued');
+  assert.equal(queueRow(ctx, 'manual.example').source, '');
+});
+
 void test('worker records one scan, cache reuse, cost and artifact usage', async () => {
   const { ctx } = scanCtx();
   const calls = successfulDevin(ctx);

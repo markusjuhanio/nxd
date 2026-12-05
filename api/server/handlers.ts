@@ -2,21 +2,13 @@ import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 
 import { NxdError } from '../../core/runtime/errors.ts';
 
-export const errorHandler = (
-  error: Error | NxdError,
-  request: FastifyRequest,
-  reply: FastifyReply,
-) => {
+// the error → status/body mapping, shared with the report route's own
+// error handler (which must not log through request.log — that child
+// logger carries the reporter IP)
+export const sendError = (error: Error | NxdError, reply: FastifyReply) => {
   const statusCode = (error as FastifyError).statusCode || 500;
-  const isNxdError = error instanceof NxdError;
 
-  if (isNxdError || statusCode < 500) {
-    request.log.error(error);
-  } else {
-    request.log.error({ code: statusCode, name: error.name });
-  }
-
-  if (isNxdError) {
+  if (error instanceof NxdError) {
     switch (error.kind) {
       case 'conflict':
         reply.code(409).send({ error: error.message });
@@ -52,6 +44,23 @@ export const errorHandler = (
   reply.code(statusCode).send({
     error: statusCode < 500 ? error.message : 'unexpected error',
   });
+};
+
+export const errorHandler = (
+  error: Error | NxdError,
+  request: FastifyRequest,
+  reply: FastifyReply,
+) => {
+  const statusCode = (error as FastifyError).statusCode || 500;
+  const isNxdError = error instanceof NxdError;
+
+  if (isNxdError || statusCode < 500) {
+    request.log.error(error);
+  } else {
+    request.log.error({ code: statusCode, name: error.name });
+  }
+
+  sendError(error, reply);
 };
 
 export const notFoundHandler = (

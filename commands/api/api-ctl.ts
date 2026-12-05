@@ -9,6 +9,8 @@ import { type CheckData, getCheck } from '../../core/checks/check.ts';
 import { validAccountId, validUserName } from '../../core/pure/validate.ts';
 import { type Io, isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
+import { type ScanSubmitResult } from '../../core/scamwatch/queue.ts';
+import { submitScan } from '../../core/scamwatch/submit.ts';
 import {
   getUser,
   listAccountUsers,
@@ -17,12 +19,31 @@ import {
   type UserDetails,
 } from '../../core/users/users.ts';
 
+// the five answers the public report form may show — internal scan
+// kinds collapse into 'received' so queue state stays private
+export type PublicReportStatus =
+  'blocked' | 'nonexistent' | 'official' | 'received' | 'whitelisted';
+
+const PUBLIC_STATUS: Record<ScanSubmitResult['kind'], PublicReportStatus> = {
+  active: 'received',
+  backoff: 'received',
+  blocked: 'blocked',
+  cached: 'received',
+  nonexistent: 'nonexistent',
+  official: 'official',
+  'queue-full': 'received',
+  queued: 'received',
+  seen: 'received',
+  whitelisted: 'whitelisted',
+};
+
 export type ApiCtlResult = {
   check: CheckData;
   getAccount: AccountDetails;
   getAccountUsers: UserDetails[];
   getUser: UserDetails;
   getUsers: ListedRow[];
+  submitScan: { host: string; status: PublicReportStatus };
 };
 
 type ActionKey = keyof ApiCtlResult;
@@ -58,6 +79,14 @@ export const allowedActions: {
   getUsers: {
     action: (ctx) => listUsers(ctx),
     isValidArgs: (args: string[]) => args.length === 0,
+  },
+  submitScan: {
+    action: async (ctx, args) => {
+      const result = await submitScan(ctx, args[0], 'web');
+      return { host: result.host, status: PUBLIC_STATUS[result.kind] };
+    },
+    isValidArgs: (args: string[]) =>
+      args.length === 1 && args[0].length >= 1 && args[0].length <= 2048,
   },
 };
 

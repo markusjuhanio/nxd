@@ -548,6 +548,75 @@
       color: var(--muted)
     }
 
+    /* report form: markup shows only with JavaScript, the mailto line without */
+    .report {
+      margin: 42px 0 0
+    }
+
+    .report-form {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px
+    }
+
+    html.js .report-form {
+      display: flex
+    }
+
+    html.js .report-alt {
+      display: none
+    }
+
+    .report-form label {
+      display: block;
+      flex: 1 1 240px;
+      min-width: 0;
+      font: 600 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted)
+    }
+
+    .report-form input[name="domain"] {
+      display: block;
+      width: 100%;
+      margin: 5px 0 0;
+      background: var(--code);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 13px;
+      font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--codetext)
+    }
+
+    /* bot trap: off-screen but still a normal text input */
+    .hp {
+      position: absolute;
+      left: -9999px;
+      width: 1px;
+      height: 1px;
+      overflow: hidden
+    }
+
+    .report-form button[disabled] {
+      opacity: .55;
+      cursor: default
+    }
+
+    .report-status {
+      margin: 12px 0 0;
+      min-height: 1.4em;
+      font-size: 14px;
+      color: var(--soft)
+    }
+
+    .report-status a {
+      color: var(--text);
+      text-decoration-color: var(--edge-hi);
+      text-underline-offset: 2px
+    }
+
     footer {
       margin-top: 42px;
       padding-top: 8px;
@@ -727,6 +796,25 @@
       <nav class="tabs" role="tablist">@@TABS@@</nav>
       @@CARDS@@
     </section>
+    <section class="report">
+      <h2 class="sec"><span class="en">Report a scam site</span><span class="fi">Ilmoita huijaussivu</span></h2>
+      <p class="sec-sub"><span class="en">Seen a scam or phishing site aimed at Finns? Send its address — every
+          report is checked before anything is blocked.</span><span class="fi">Näitkö suomalaisiin kohdistuvan
+          huijaus- tai kalastelusivun? Lähetä sen osoite — jokainen ilmoitus tarkistetaan ennen estoa.</span></p>
+      <p class="report-alt"><span class="en">Email the address to <a
+            href="mailto:markus@nxd.fi">markus@nxd.fi</a>.</span><span class="fi">Lähetä osoite sähköpostilla:
+          <a href="mailto:markus@nxd.fi">markus@nxd.fi</a>.</span></p>
+      <form id="report" class="report-form" novalidate>
+        <span class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1"
+              autocomplete="off"></label></span>
+        <label><span class="en">Site address</span><span class="fi">Sivun osoite</span><input type="text"
+            name="domain" inputmode="url" autocomplete="off" spellcheck="false" placeholder="example.com"
+            required></label>
+        <button type="submit" id="report-send" class="btn" disabled><span class="en">Send
+            report</span><span class="fi">Lähetä ilmoitus</span></button>
+      </form>
+      <p id="report-status" class="report-status" aria-live="polite"></p>
+    </section>
     <section class="stats" aria-live="polite">
       <h2 class="sec"><span class="en">Statistics</span><span class="fi">Tilastot</span></h2>
       <div class="stat-grid">
@@ -765,8 +853,8 @@
           <p><b>Site not opening?</b> A blocked name simply does not load, and the browser shows a connection error
             instead of a notice. Try another profile, for example Threats instead of Recommended. If a site is
             blocked by mistake, email <a href="mailto:markus@nxd.fi">markus@nxd.fi</a>.</p>
-          <p><b>Report a scam site.</b> Seen a scam or phishing site aimed at Finns? Email its address to
-            <a href="mailto:markus@nxd.fi">markus@nxd.fi</a>. Every report is checked by hand before anything is blocked.</p>
+          <p><b>Report a scam site.</b> Seen a scam or phishing site aimed at Finns? Use the report form above or
+            email its address to <a href="mailto:markus@nxd.fi">markus@nxd.fi</a>. Every report is checked by hand before anything is blocked.</p>
         </details>
         <details>
           <summary>Privacy and terms</summary>
@@ -782,6 +870,10 @@
           <p><b>Retention.</b> IP addresses at most 24 hours, then deleted automatically. Looked-up domain names are not
             stored at all. Daily numbers per profile are kept for 90 days. Data is not shared with anyone and not used for
             advertising or profiling.</p>
+          <p><b>Reports.</b> When you report a site, the address you send is stored for checking and may be scanned
+            automatically. Queued reports expire after 7 days; scan records are kept. Your IP address is used for rate
+            limiting in memory only, is not written to the report service's logs, and is logged like every visit in the
+            standard access log kept at most 24 hours. Report data is not shared with anyone.</p>
           <p><b>Cookies and tracking.</b> None. The page sets no cookies and loads no analytics. Your language choice is
             remembered in your browser only.</p>
           <p><b>Your rights.</b> You can ask for access, correction, erasure, or object to processing. IP addresses are deleted
@@ -818,8 +910,8 @@
           <p><b>Eikö sivu aukea?</b> Estetty nimi ei vain lataudu, ja selain näyttää ilmoituksen sijaan yhteysvirheen.
             Kokeile toista profiilia, esimerkiksi Uhkien estoa Suositellun sijaan. Jos sivu on estetty
             vahingossa, laita viesti osoitteeseen <a href="mailto:markus@nxd.fi">markus@nxd.fi</a>.</p>
-          <p><b>Ilmoita huijaussivu.</b> Näitkö suomalaisiin kohdistuvan huijaus- tai kalastelusivun? Lähetä sen osoite
-            osoitteeseen <a href="mailto:markus@nxd.fi">markus@nxd.fi</a>. Jokainen ilmoitus tarkistetaan käsin ennen estoa.</p>
+          <p><b>Ilmoita huijaussivu.</b> Näitkö suomalaisiin kohdistuvan huijaus- tai kalastelusivun? Käytä yllä
+            olevaa ilmoituslomaketta tai lähetä sen osoite osoitteeseen <a href="mailto:markus@nxd.fi">markus@nxd.fi</a>. Jokainen ilmoitus tarkistetaan käsin ennen estoa.</p>
         </details>
         <details>
           <summary>Tietosuoja ja käyttöehdot</summary>
@@ -835,6 +927,11 @@
           <p><b>Säilytys.</b> IP-osoitteet enintään 24 tuntia, minkä jälkeen ne poistetaan automaattisesti. Haettuja
             verkkotunnuksia ei tallenneta lainkaan. Profiilien päiväkohtaiset luvut säilytetään 90 päivää. Tietoja ei
             luovuteta eteenpäin eikä käytetä mainontaan tai profilointiin.</p>
+          <p><b>Ilmoitukset.</b> Kun ilmoitat sivun, lähettämäsi osoite tallennetaan tarkistusta varten ja se voidaan
+            skannata automaattisesti. Jonossa olevat ilmoitukset vanhenevat 7 päivässä; skannaustiedot säilytetään.
+            IP-osoitettasi käytetään nopeusrajoitukseen vain muistissa, sitä ei kirjoiteta ilmoituspalvelun lokiin, ja
+            se kirjataan kuten jokainen käynti tavalliseen käyttölokiin, joka säilyy enintään 24 tuntia.
+            Ilmoitustietoja ei luovuteta eteenpäin.</p>
           <p><b>Evästeet ja seuranta.</b> Ei lainkaan. Sivu ei aseta evästeitä eikä lataa analytiikkaa. Kielivalinta
             muistetaan vain selaimessasi.</p>
           <p><b>Oikeutesi.</b> Voit pyytää pääsyä tietoihin, oikaisua tai poistoa, tai vastustaa käsittelyä. IP-osoitteet
@@ -894,6 +991,55 @@
       document.addEventListener('click', function (e) { if (last && e.target.closest && e.target.closest('[data-set]')) draw(last) });
       load();
       setInterval(load, 60000);
+    })();
+    // scam report form: sends the address to POST /api/report; honeypot 'website'
+    // is sent too so the server can spot bots, and a ~3 s delay stops fast scripts
+    (function () {
+      var form = document.getElementById('report');
+      if (!form) return;
+      var send = document.getElementById('report-send');
+      var out = document.getElementById('report-status');
+      var t0 = Date.now();
+      var msg = {
+        en: {
+          blocked: 'That address is already blocked.',
+          fail: 'Sending failed — email the address to <a href="mailto:markus@nxd.fi">markus@nxd.fi</a> instead.',
+          invalid: 'That does not look like a valid domain name.',
+          nonexistent: 'That address does not seem to exist.',
+          official: 'That looks like the official site, not a scam.',
+          received: 'Thank you — the report was received and will be checked.',
+          whitelisted: 'That address is on the allow list and will not be blocked.'
+        },
+        fi: {
+          blocked: 'Osoite on jo estetty.',
+          fail: 'Lähetys ei onnistunut — lähetä osoite sähköpostilla: <a href="mailto:markus@nxd.fi">markus@nxd.fi</a>.',
+          invalid: 'Tuo ei näytä kelvolliselta verkkotunnukselta.',
+          nonexistent: 'Osoitetta ei näytä olevan olemassa.',
+          official: 'Osoite vaikuttaa olevan virallinen sivu, ei huijaus.',
+          received: 'Kiitos — ilmoitus vastaanotettiin ja se tarkistetaan.',
+          whitelisted: 'Osoite on sallittujen listalla, eikä sitä estetä.'
+        }
+      };
+      function lang() { return document.documentElement.lang === 'fi' ? 'fi' : 'en' }
+      function fail() { out.innerHTML = msg[lang()].fail }
+      setTimeout(function () { send.disabled = false }, 3000);
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        if (Date.now() - t0 < 3000) return;
+        send.disabled = true;
+        fetch('/api/report', {
+          body: JSON.stringify({ domain: form.domain.value, website: form.website.value }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST'
+        }).then(function (r) {
+          if (r.status === 400) { out.textContent = msg[lang()].invalid; return null }
+          if (r.status === 429 || !r.ok) { fail(); return null }
+          return r.json();
+        }).then(function (j) {
+          if (j && j.status && msg.en[j.status]) { out.textContent = msg[lang()][j.status] }
+          else if (j) { fail() }
+        }).catch(fail).then(function () { send.disabled = false });
+      });
     })();
     document.querySelectorAll('[data-copy]').forEach(function (b) {
       b.addEventListener('click', function () {
