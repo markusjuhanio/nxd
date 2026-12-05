@@ -1,7 +1,8 @@
 // core/system/dyndns.ts — 5-minute DynHost updater: reports the
-// current public IP to OVH DynHost for dns.nxd.fi, writes the bare
-// response to /var/log/ovh-dyn.log (check-all reads it) and logs
-// changes plus failures to the journal with router/internet/dns probes.
+// current public IP to OVH DynHost for dns.nxd.fi and the nxd.fi
+// root, writes one labeled line per name to /var/log/ovh-dyn.log
+// (check-all reads it) and logs changes plus failures to the journal
+// with router/internet/dns probes.
 import { writeFileSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';
@@ -88,67 +89,88 @@ const journal = async (ctx: ServerContext, msg: string): Promise<void> => {
   }
 };
 
-// Returns the stripped response text; the command prints the tty ok line.
-// A non-good/nochg answer throws NxdError after the journal/probe work —
+// Returns the labeled `<hostname> <response>` lines joined with
+// ' · '; the command prints the tty ok line. Any target that answers
+// non-good/nochg throws NxdError after the journal/probe work —
 // runMain prints `ovh dynhost failed: …` to stderr and exits 1.
 export const updateDynHost = async (ctx: ServerContext): Promise<string> => {
   // /etc/ovh-dynhost.env; a missing file leaves the credentials
-  // empty (the OVH call then fails).
+  // empty (the OVH call then fails). One DynHost login covers both
+  // names.
   const env = parseEnvFile(readIfExists(ctx.ovhDynhostEnv) ?? '');
   const login = env.DYNHOST_LOGIN ?? '';
   const password = env.DYNHOST_PASSWORD ?? '';
+  const targets = ['dns.nxd.fi', 'nxd.fi'];
 
   // the credentials go in an in-process Authorization header: they
   // never reach argv or env (there is no child at all). 20 s timeout,
   // redirects are not followed, any HTTP status still yields the body.
-  const url =
-    'https://www.ovh.com/nic/update?system=dyndns&hostname=dns.nxd.fi';
   const fetchFn = ctx.deps.dynFetch ?? fetch;
-  let resText = '';
-  let tag = 'ok';
-  try {
-    const res = await fetchFn(url, {
-      headers: {
-        authorization: `Basic ${Buffer.from(`${login}:${password}`).toString('base64')}`,
-      },
-      redirect: 'manual',
-      signal: AbortSignal.timeout(20000),
-    });
-    // trailing newlines stripped, interior kept
-    resText = (await res.text()).replace(/\n+$/, '');
-  } catch (err) {
-    tag = fetchTag(err);
+  const results: { hostname: string; response: string; tag: string }[] = [];
+  for (const hostname of targets) {
+    const url = `https://www.ovh.com/nic/update?system=dyndns&hostname=${hostname}`;
+    let resText = '';
+    let tag = 'ok';
+    try {
+      const res = await fetchFn(url, {
+        headers: {
+          authorization: `Basic ${Buffer.from(`${login}:${password}`).toString('base64')}`,
+        },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(20000),
+      });
+      // trailing newlines stripped, interior kept
+      resText = (await res.text()).replace(/\n+$/, '');
+    } catch (err) {
+      tag = fetchTag(err);
+    }
+    results.push({ hostname, response: resText, tag });
   }
+
+  // one labeled line per target: `<hostname> <response>`; an empty
+  // response becomes 'no response'.
+  const line = (r: { hostname: string; response: string }): string =>
+    `${r.hostname} ${r.response === '' ? 'no response' : r.response}`;
+  const failed = results.filter(
+    (r) => !r.response.startsWith('good') && !r.response.startsWith('nochg'),
+  );
 
   // a write failure is ignored and the run continues.
   try {
-    writeFileSync(ctx.ovhDynLog, `${resText}\n`);
+    writeFileSync(ctx.ovhDynLog, `${results.map(line).join('\n')}\n`);
   } catch {
     /* unchecked write */
   }
 
-  // nochg: silent; good: journal the response; anything
-  // else: journal the response plus the router/internet/dns probes.
-  if (resText.startsWith('good')) {
-    await journal(ctx, resText);
-  } else if (!resText.startsWith('nochg')) {
+  // good: journal the labeled line; nochg: silent; failures: one
+  // journal line per failed target, after the router/internet/dns
+  // probes run once for the whole run.
+  for (const r of results) {
+    if (r.response.startsWith('good')) {
+      await journal(ctx, line(r));
+    }
+  }
+  if (failed.length > 0) {
     const gw = await defaultGateway(ctx);
     const router = await probe(ctx, [bin.ping, '-c1', '-W3', gw]);
     const internet = await probe(ctx, [bin.ping, '-c1', '-W3', '1.1.1.1']);
     const dns = await probe(ctx, [bin.getent, 'hosts', 'www.ovh.com']);
-    await journal(
-      ctx,
-      `${resText === '' ? 'no response' : resText} · fetch ${tag} · router ${router} · internet ${internet} · dns ${dns}`,
-    );
+    for (const r of failed) {
+      await journal(
+        ctx,
+        `${line(r)} · fetch ${r.tag} · router ${router} · internet ${internet} · dns ${dns}`,
+      );
+    }
   }
 
-  // good/nochg succeed (the command prints the ok line on a tty; cron
-  // has none and stays silent); anything else fails with exit 1.
-  if (resText.startsWith('good') || resText.startsWith('nochg')) {
-    return resText;
+  // good/nochg on both targets succeed (the command prints the ok
+  // line on a tty; cron has none and stays silent); any failure exits
+  // 1 with the failed targets' lines.
+  if (failed.length === 0) {
+    return results.map(line).join(' · ');
   }
   throw new NxdError(
     'failed',
-    `ovh dynhost failed: ${resText === '' ? 'no response' : resText}`,
+    `ovh dynhost failed: ${failed.map(line).join(' · ')}`,
   );
 };

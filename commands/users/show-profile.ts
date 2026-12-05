@@ -4,7 +4,7 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { MOBILECONFIG_FILE } from '../../core/pure/doh.ts';
+import { mobileconfigUrl } from '../../core/pure/doh.ts';
 import { profileKey } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
@@ -25,9 +25,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   io.out.write(`name:      ${profileKey(d.account, d.user, d.profile)}\n`);
   io.out.write(`DoH URL:   ${d.dohUrl}\n`);
   io.out.write(`DoT name:  ${d.dotName}\n`);
-  io.out.write(
-    `profile:   https://${d.domain}/${d.dlPath}/${MOBILECONFIG_FILE}\n`,
-  );
+  io.out.write(`profile:   ${mobileconfigUrl(d.domain, d.dlPath)}\n`);
   return 0;
 };
 

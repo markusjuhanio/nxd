@@ -627,7 +627,7 @@ export const FIXTURE = {
       maxUsers: '3',
     },
   ] satisfies AccountRow[],
-  configEnv: 'DOMAIN=example.com\n',
+  configEnv: 'DOMAIN=example.com\nROOT_DOMAIN=example.org\n',
   // Two accounts, four profiles, one stats-off row, limits on
   // user/account/ip — the store rows the deleted users.lua/limits.lua/
   // debug.lua fixtures carried (C2-2).

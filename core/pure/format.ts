@@ -1,7 +1,7 @@
 // Output formatting helpers shared by the commands. Pure: no node: imports.
 // Expected outputs are pinned by tests/core/pure/format.test.ts.
 
-import { dohUrl, MOBILECONFIG_FILE } from './doh.ts';
+import { dohUrl, mobileconfigUrl } from './doh.ts';
 
 // thousands separators: insert a comma wherever a digit is followed by
 // whole groups of three digits to the run's end. The (?<=\d) lookbehind
@@ -236,7 +236,7 @@ export const addedProfileLines = (p: {
     `DoT test: ${p.dotResult === '' ? 'FAIL' : p.dotResult}`,
     `DoH:     ${dohUrl(p.sniHost)}`,
     `DoT:     ${p.sniHost}`,
-    `profile: https://${p.domain}/${p.dlPath}/${MOBILECONFIG_FILE}`,
+    `profile: ${mobileconfigUrl(p.domain, p.dlPath)}`,
   ];
 };
 

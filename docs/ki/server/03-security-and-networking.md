@@ -68,14 +68,14 @@ Residential dynamic WAN IPv4 tracking via automated daemon:
 - **DNS Hierarchy**:
   - `dns.nxd.fi`: Managed `A` record tracking dynamic WAN IPv4.
   - `*.dns.nxd.fi`: `CNAME` pointing to `dns.nxd.fi` (wildcard target for DoT SNI).
-  - `nxd.fi`: Root domain reserved for static site & MX/SPF.
+  - `nxd.fi`: Root `A` record tracking the same WAN IPv4 — a second DynHost-managed record (TTL 60) under the same DynHost login; serves the public page; MX/SPF unchanged. `www.nxd.fi` is not covered (no record, no site — connections abort).
 - **Daemon Spec**:
   - Script: [`commands/system/ovh-dyn.ts`](../../../commands/system/ovh-dyn.ts).
   - Schedule: Runs every 5 minutes via cron (`/etc/cron.d/nxd`).
-  - Auth: HTTP Basic Auth against OVH DynHost API via credentials in `/etc/ovh-dynhost.env` (`chmod 600`).
-  - Record name: the DynHost hostname stays a hard-coded literal in `core/system/dyndns.ts` until roadmap item 7's per-host settings (Repo checklist).
-  - Log: `/var/log/ovh-dyn.log` (latest response only); responses other than `nochg` written to systemd journal (`journalctl -t ovh-dyn`); failures add a diagnosis on the same line: `fetch <tag> · router ok|fail · internet ok|fail · dns ok|fail` — `<tag>` is `ok` (answer received), `timeout` or a system error code like `ENOTFOUND` (probes: ping default gateway, ping 1.1.1.1, `getent hosts www.ovh.com`).
-  - Alert Threshold: `check` flags `CHECK ovh-dyn` if log is older than 15 minutes or contains API errors.
+  - Auth: HTTP Basic Auth against OVH DynHost API (`https://www.ovh.com/nic/update?system=dyndns&hostname=<name>`) via credentials in `/etc/ovh-dynhost.env` (`chmod 600`) — one pair `DYNHOST_LOGIN`/`DYNHOST_PASSWORD` covers both names (owner-verified 2026-12-05).
+  - Record names: the two DynHost hostnames stay hard-coded literals in `core/system/dyndns.ts` (the `targets` array) until roadmap item 7's per-host settings (Repo checklist).
+  - Log: `/var/log/ovh-dyn.log` — one labeled `<hostname> <response>` line per record (e.g. `nxd.fi good 198.51.100.81`; an empty response is written as `no response`). Journal (`journalctl -t ovh-dyn`): a `good` answer logs the labeled line, `nochg` stays silent; on any failure the router/internet/dns probes run once and each failed target gets one line `<host> <resp> · fetch <tag> · router ok|fail · internet ok|fail · dns ok|fail` — `<tag>` is `ok` (answer received), `timeout` or a system error code like `ENOTFOUND` (probes: ping default gateway, ping 1.1.1.1, `getent hosts www.ovh.com`).
+  - Alert Threshold: `check` flags `CHECK ovh-dyn` if the log is missing/empty, older than 15 minutes, or any non-empty line lacks a `good`/`nochg` word.
 
 ## 4. Wildcard TLS Architecture & dnsdist Sync
 
@@ -87,9 +87,9 @@ All DoT hostnames (`<16-hex>.dns.nxd.fi`; profiles created during F4's window ca
 3. Let's Encrypt verifies challenge and issues 90-day wildcard certificate into `/var/lib/caddy/`.
 4. Caddy cleans up TXT record. Renewal triggers automatically 30 days prior to expiry.
 
-Cert key type: ECDSA P-384 via the Caddyfile global option `key_type p384` — it covers every issued cert (apex + wildcard; the apex pair also signs the `.mobileconfig` profiles). A key-type change applies only at the next issuance: forcing it early means deleting the cert dirs under `/var/lib/caddy/.local/share/caddy/certificates/` and restarting Caddy (done 2026-12-04, roadmap 12 stage 3).
+Cert key type: ECDSA P-384 via the Caddyfile global option `key_type p384` — it covers every issued cert (three: the `dns.nxd.fi` and `nxd.fi` apex certs via default ACME HTTP-01/TLS-ALPN-01 on :80/:443, plus the `*.dns.nxd.fi` wildcard via OVH DNS-01; the `dns.nxd.fi` apex pair also signs the `.mobileconfig` profiles). A key-type change applies only at the next issuance: forcing it early means deleting the cert dirs under `/var/lib/caddy/.local/share/caddy/certificates/` and restarting Caddy (done 2026-12-04, roadmap 12 stage 3).
 
-TLS version floor: TLS 1.3 minimum on every public endpoint (roadmap 12 stage 5, 2026-12-05) — Caddy's `{$DOMAIN}` and `*.{$DOMAIN}` site blocks carry `protocols tls1.3`, dnsdist's DoT listener carries `minTLSVersion="tls1.3"` in `addTLSLocal`. A TLS 1.2 ClientHello fails the handshake on `:443` and on the `:853` → `:8853` path; plain `:53` DNS and the loopback h2c `:8053` hop have no TLS. Key exchange on `:443` is hybrid-only since roadmap 12 stage 6a (2026-12-05): both Caddy site blocks carry `curves x25519mlkem768`, so a ClientHello offering only classical groups fails there too; the `:853` → `:8853` DoT path still accepts classical groups — `ecdheCurves` needs dnsdist ≥2.2.
+TLS version floor: TLS 1.3 minimum on every public endpoint (roadmap 12 stage 5, 2026-12-05) — all three Caddy site `tls {}` blocks import the `(tls_hybrid)` snippet holding `protocols tls1.3`, dnsdist's DoT listener carries `minTLSVersion="tls1.3"` in `addTLSLocal`. A TLS 1.2 ClientHello fails the handshake on `:443` and on the `:853` → `:8853` path; plain `:53` DNS and the loopback h2c `:8053` hop have no TLS. Key exchange on `:443` is hybrid-only since roadmap 12 stage 6a (2026-12-05): the same `(tls_hybrid)` snippet carries `curves x25519mlkem768`, so a ClientHello offering only classical groups fails there too; the `:853` → `:8853` DoT path still accepts classical groups — `ecdheCurves` needs dnsdist ≥2.2.
 
 ### Synchronization to dnsdist
 - **Reason**: DoT TLS passes through Caddy raw on port 853 and is terminated directly by dnsdist on port 8853. (DoH no longer needs the cert at dnsdist — since the public `:8443` listener retired, DoH reaches dnsdist as loopback h2c `:8053` with the credential in the `x-nxd-sni` header.)
@@ -100,7 +100,7 @@ TLS version floor: TLS 1.3 minimum on every public endpoint (roadmap 12 stage 5,
 
 ## 5. Public Static Landing Page Hardening
 
-When enabled (`public-page on`), portal served from `/srv/public-root` enforces strict browser isolation:
+When enabled (`public-page on`), portal served from `/srv/public-root` on `https://nxd.fi` (the `{$ROOT_DOMAIN}` site, `import /etc/caddy/public-root.caddy` — `dns.nxd.fi/` aborts) enforces strict browser isolation; its profile download links are absolute `https://dns.nxd.fi/p-<hex>/nxd_doh.mobileconfig` (single producer `mobileconfigUrl` in `core/pure/doh.ts`):
 - **Zero Third-Party Assets**: All fonts (Roboto Condensed headings, Inter body) locally hosted (source `server/public/fonts/`, copied by `build-public-page` to `/srv/public-root/fonts/`), one `@font-face` per weight. Licence texts ship next to the fonts (Inter = OFL-1.1, Roboto Condensed = Apache-2.0); INVARIANT: a new font needs a licence text there too. No external CDN calls.
 - **Content Security Policy (CSP)**: `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` (`connect-src` for `/stats.json`).
 - **Security Headers**: HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `-Server`.

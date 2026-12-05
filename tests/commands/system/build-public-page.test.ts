@@ -91,7 +91,7 @@ void test('build-public-page live update → live line, exit 0', async () => {
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(
     stdoutText(out),
-    'built and updated the live page: https://example.com/\n',
+    'built and updated the live page: https://example.org/\n',
   );
   assert.equal(stderrText(err), '');
 });

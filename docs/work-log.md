@@ -1,41 +1,42 @@
-## [2026-12-05 14:59] [nxd] [main] post-quantum final documentation (roadmap 12 stage 8)
+## [2026-12-05 17:25] [nxd] [main] public page on nxd.fi root
 
-**Objective & Rationale**: record the finished post-quantum migration in the owner docs — what is PQ-protected, what stays classical/interim, old backups stay classical, client requirements, TLS failure behavior and every rollback/key-rotation procedure.
+**Objective & Rationale**: serve the public page on the domain root `nxd.fi` while the DNS service stays on `dns.nxd.fi`; both names keep tracking the changing home IP via DynHost. Owner already created the OVH records (root A record, TTL 60, DynHost-managed — verified live).
 
 **Implementation Plan Summary**:
-- Plan: [pq-final-docs.md](file:///Users/markus/nxd/.agents/plans/pq-final-docs.md) — approved by owner 2026-12-05 (Planned, complexity 2/10; independent plan review skipped).
-- Docs-only: two new subsections in `06-technologies.md` (client requirements + TLS failure; consolidated key rotation/rollback), pointer lines in `02`/`03`/`05`, checklist item 8 + roadmap stage 8 marked done.
+- Plan: [root-public-page.md](file:///Users/markus/nxd/.agents/plans/root-public-page.md) — approved by owner 2026-12-05 (Planned, complexity 6/10; plan review 2 rounds, 10 findings fixed).
+- `ovh-dyn` updates two DynHost records (`dns.nxd.fi` + `nxd.fi`) with the ONE existing credential pair — owner curl test showed the `dns.nxd.fi` login already covers the root, so the planned `DYNHOST_LOGIN_ROOT`/`DYNHOST_PASSWORD_ROOT` keys were dropped; Caddy gets a `{$ROOT_DOMAIN}` site via new `(tls_hybrid)`/`(access_log)` snippets; page download links become absolute via a shared `mobileconfigUrl` helper; `check` warn reads the labeled two-line log.
 
 **Walkthrough Summary**:
-- `06-technologies.md`: new `Asiakasvaatimukset ja epäonnistunut yhteys` (port minimums, platform table, refused-handshake behavior, `nxd/public` + plain-DNS exceptions) and `Avainten kierto ja palautus` (six rotation/rollback blocks); checklist item 8 marked done; stale "any handshake may pick classical" sentence in *Avaimenvaihto kättelyssä* corrected to the per-port truth.
-- Pointer lines in `02-reference.md` (TLS paragraph), `03-troubleshooting.md` (cannot-connect bullet), `05-recovery.md` (age-keys bullet); roadmap stage 8 marked done.
-- Review round 1 found 4 low issues (wrong pointer target, two unnatural Finnish phrases, the stale paragraph) — all fixed; round 2 clean.
+- Implemented per plan: `dyndns.ts` loops two targets with per-target labeled `<host> <response>` log lines, probes once per failing run; `check.ts` warn accepts labeled and legacy lines; `config.env` gained `ROOT_DOMAIN=nxd.fi`; Caddyfile gained `(tls_hybrid)`/`(access_log)` snippets, a `{$ROOT_DOMAIN}` site and dropped the public-page import from `{$DOMAIN}`; `mobileconfigUrl(domain, dlPath)` in `core/pure/doh.ts` is the single producer for the three download-URL call sites; tests updated (two-target fetch, labeled log, partial failure, check warn cases, absolute href, root-domain output).
+- Owner step 1 resolved early: the existing DynHost login answered `nochg 84.250.35.253` for `hostname=nxd.fi` — one login covers both names, so the second credential pair and its env keys were removed from code, tests and docs.
+- Docs updated by two delegated workers + follow-up edits: KI server 01/03/04/05, conventions.md couplings, roadmap annotation, Finnish owner manual 01/02/03/06 (incl. the outdated "DynHost can only update subdomains" claim).
+- Change review 4 rounds: r1 5 low docs findings fixed, r2 clean; post-owner-test simplification r3 2 low (comment history, unrelated archive entry — kept as housekeeping), r4 clean.
 
 **Evidence**:
-- Verified: every doc claim traced to source this session — Caddyfile `protocols`/`curves`/`key_type`, dnsdist.conf `minTLSVersion`, `wg-psk` subcommands, `backup-recipient.txt` `age1pq1…`, `client-inventory.md` minimums — scout-verified file:line + reviewer re-check.
-- Verified: change review round 2 clean — `Change review #2: no findings`; report `.agents/reports/review-pq-final-docs.md`.
-- Verified: plan approved — owner "y" this session.
+- Verified: `npm run check` — tsc, eslint, prettier, 904 tests pass — this session (re-run after the credential simplification).
+- Verified: `nxd.fi` A record live with TTL 60 → DynHost-managed (dig this session).
+- Verified: existing DynHost login updates `hostname=nxd.fi` → owner ran the curl on mini, answer `nochg 84.250.35.253`.
+- Unverified: Caddyfile syntax validates only at deploy (`caddy adapt` gate); live `nxd.fi` 200 vs `dns.nxd.fi` abort — plan steps 6-7 after deploy.
 
-**Execution Rules**:
-- Owner docs in Finnish per conventions.md; no code/config changed; Deploy "Not needed" (docs outside `server/manifest` paths).
+**Execution Rules**: secrets never in output; owner docs in Finnish; deploy is owner-run on mini.
 
 **Current Status / TODOs**:
-- [x] plan approved
-- [x] doc updates (06, 02, 03, 05, roadmap)
-- [x] change review (2 rounds, 4 low findings fixed — `reviewer` skill)
-- [x] commit + push
+- [x] implement code + config + tests + docs per plan
+- [x] owner step 1: root DynHost update works with existing login (no env change needed)
+- [x] local checks + change review (4 rounds, clean)
+- [ ] owner: commit/push decision, deploy + verification steps 2-7 on mini
 
 **Blockers**: None
 
-**Files Modified**: docs/manual/{06-technologies,02-reference,03-troubleshooting,05-recovery}.md, docs/plans/roadmap.md, docs/work-log.md
-**Plan**: .agents/plans/pq-final-docs.md
-**Git Context**: `record the post-quantum migration in owner docs` (with this commit)
-**Cycle**: Started 2026-12-05 14:52; Finished 2026-12-05 14:59; Plan rounds -; Change rounds 2; Owner steps -/-
+**Files Modified**: core/{system/dyndns,status-page,checks/check,pure/doh,pure/format}.ts, commands/users/show-profile.ts, server/{config.env,caddy/Caddyfile}, tests/{helpers,core/system/dyndns,core/system/status-page,core/checks/check,commands/system/{ovh-dyn,build-public-page,public-page}}.test.ts, docs/{work-log,work-log-archive/2026-12,ki/{conventions,server/01,server/03,server/04,server/05},manual/{01,02,03,06},plans/roadmap}.md, .agents/plans/root-public-page.md
+**Plan**: [root-public-page.md](file:///Users/markus/nxd/.agents/plans/root-public-page.md)
+**Git Context**: main, ~27 modified files (incl. the work-log archive move), no commits yet this task
+**Cycle**: Started 2026-12-05 16:38; Finished -; Plan rounds 2; Change rounds 4; Owner steps 1/7
 
-**Verification Status**: Reviewed (docs) - no open findings
-**Pushed**: With this commit
-**Deployed**: Not needed
-**Status**: Done
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 

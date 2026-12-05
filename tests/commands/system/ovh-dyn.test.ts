@@ -18,7 +18,7 @@ import {
   stdoutText,
 } from '../../helpers.ts';
 
-// fixture
+// fixture — one DynHost login covers both hostnames
 const OVH_ENV = 'DYNHOST_LOGIN=testlogin\nDYNHOST_PASSWORD=testpass\n';
 
 // fake DynFetch answering `body` as the response text (see the core test)
@@ -33,7 +33,10 @@ void test('ovh-dyn tty prints the ok line, exit 0', async () => {
   ctx.deps.runner = runner;
   const { err, io, out } = makeIo(true);
   assert.equal(await runMain(main, ctx, [], io), 0);
-  assert.equal(stdoutText(out), 'ovh dynhost ok: good 192.0.2.1\n');
+  assert.equal(
+    stdoutText(out),
+    'ovh dynhost ok: dns.nxd.fi good 192.0.2.1 · nxd.fi good 192.0.2.1\n',
+  );
   assert.equal(stderrText(err), '');
 });
 
@@ -60,6 +63,9 @@ void test('ovh-dyn failure prints to stderr, exit 1', async () => {
   ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
-  assert.equal(stderrText(err), 'ovh dynhost failed: badauth\n');
+  assert.equal(
+    stderrText(err),
+    'ovh dynhost failed: dns.nxd.fi badauth · nxd.fi badauth\n',
+  );
   assert.equal(stdoutText(out), '');
 });

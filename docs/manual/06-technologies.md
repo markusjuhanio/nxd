@@ -609,7 +609,7 @@ Operaattori voi vaihtaa julkisen IP:n (huolto, reitittimen uudelleenkäynnistys)
 
 1. Klo `03.12` operaattori vaihtaa IP:n `198.51.100.7` → `198.51.100.81`. Laitteet yrittävät yhä vanhaan osoitteeseen, ja DNS lakkaa toimimasta.
 
-2. Klo `03.15` `ovh-dyn.ts` lähettää OVH:lle päivityksen, ja vastaus on `good 198.51.100.81` (kirjataan myös `journalctl -t ovh-dyn`).
+2. Klo `03.15` `ovh-dyn.ts` lähettää OVH:lle päivityksen molemmille nimille — `dns.nxd.fi` (palvelu) ja `nxd.fi` (julkinen sivu juuressa, `@`), samalla DynHost-tunnuksella — ja vastaus on `good 198.51.100.81` kummallekin (`good`-vastaus kirjataan myös `journalctl -t ovh-dyn`, `nochg` ei kirjaudu).
 
 3. Kun laitteiden muistama vanha vastaus vanhenee (TTL), ne löytävät uuden osoitteen.
 

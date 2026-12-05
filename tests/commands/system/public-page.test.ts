@@ -43,7 +43,7 @@ void test('public-page on → public page on line, exit 0', async () => {
   ctx.deps.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['on'], io), 0);
-  assert.equal(stdoutText(out), 'public page on: https://example.com/\n');
+  assert.equal(stdoutText(out), 'public page on: https://example.org/\n');
   assert.equal(stderrText(err), '');
 });
 
@@ -55,7 +55,7 @@ void test('public-page off → public page off line, exit 0', async () => {
   assert.equal(await runMain(main, ctx, ['off'], io), 0);
   assert.equal(
     stdoutText(out),
-    'public page off: https://example.com/ now aborts\n',
+    'public page off: https://example.org/ now aborts\n',
   );
   assert.equal(stderrText(err), '');
 });

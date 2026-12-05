@@ -65,7 +65,7 @@ Vastaus kulkee samaa reittiä takaisin; `dnsdist` tarkistaa vastauksen CNAME-koh
 
 Caddy on verkkopalvelin, joka hankkii ja uusii varmenteensa itse. Se ei tee DNS-päätöksiä (DoH päättyy `dnsdist`-palvelimeen); sen tehtävät ovat julkinen sivu, iOS-profiilien lataus, DoT:n TCP-välitys ja profiilien DoH:n portiton `:443` `/dns-query`-välitys `dnsdist`-palvelimelle poolatulla `h2c`-yhteydellä (asiakkaan SNI `x-nxd-sni`-otsakkeessa). Tämä Caddy on käännetty `xcaddy`-työkalulla kahdella lisäosalla: **ovh** (DNS-haaste OVH:n API:lla *wildcard*-varmennetta varten) ja **layer4** (TCP-tason ohjaus DoT:lle). Siksi Caddy on `apt`-paketinhallinnassa pidossa (*hold*) ja päivitetään komennolla `update-caddy`, joka rakentaa uuden binäärin, validoi asetukset ja vaihtaa sen (`mini`-koneella jopa `30 min`).
 
-Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataan `systemd`-lisätiedostolla `caddy.service.d/domain.conf`). OVH:n API-avain ladataan samoin (`override.conf` → `/etc/caddy/ovh.env`). Caddy lukee nämä vain käynnistyessään.
+Domainit tulevat ympäristömuuttujista `DOMAIN` ja `ROOT_DOMAIN` (`/opt/nxd/dns/config.env`, ladataan `systemd`-lisätiedostolla `caddy.service.d/domain.conf`). OVH:n API-avain ladataan samoin (`override.conf` → `/etc/caddy/ovh.env`). Caddy lukee nämä vain käynnistyessään.
 
 ```
 {
@@ -92,12 +92,19 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
     }
 }
 
+(tls_hybrid) {                          # yhteinen TLS-lohko:
+    protocols tls1.3                    # vähintään TLS 1.3
+    curves x25519mlkem768               # vain hybridiavainvaihto
+}
+(access_log) {                          # yhteinen pääsyloki
+    log { ... roll_keep_for 24h, roll_interval 1h }
+}
+
 {$DOMAIN} {                              # dns.nxd.fi
     tls {
-        protocols tls1.3                 # vähintään TLS 1.3
-        curves x25519mlkem768            # vain hybridiavainvaihto
+        import tls_hybrid
     }
-    log { ... roll_keep_for 24h, roll_interval 1h }
+    import access_log
 
     @prof path_regexp ^/p-[0-9a-f]{16,32}/nxd_doh\.mobileconfig$
     handle @prof {
@@ -119,16 +126,25 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
         file_server
     }
 
-    import /etc/caddy/public-root.caddy  # julkinen sivu, kun päällä
     handle {
         abort                            # kaikki muu katkaistaan
     }
 }
 
+{$ROOT_DOMAIN} {                         # nxd.fi — julkinen sivu
+    tls {
+        import tls_hybrid
+    }
+    import access_log
+    import /etc/caddy/public-root.caddy  # julkinen sivu, kun päällä
+    handle {
+        abort
+    }
+}
+
 *.{$DOMAIN} {
     tls {
-        protocols tls1.3                 # vähintään TLS 1.3
-        curves x25519mlkem768            # vain hybridiavainvaihto
+        import tls_hybrid
         dns ovh { ... }                  # wildcard-varmenne DNS-haasteella
     }
     @doh path /dns-query                # profiiliosoite on portiton — kaikki DoH :443:een
@@ -155,7 +171,7 @@ Domain tulee ympäristömuuttujasta `DOMAIN` (`/opt/nxd/dns/config.env`, ladataa
 
 ```
 
-Caddy käyttää ensimmäistä `handle`-lohkoa, jonka ehto (*matcher*) osuu; viimeinen `handle { abort }` ottaa kaiken muun. `abort` sulkee yhteyden vastaamatta mitään, joten skanneri ei näe edes HTTP-virhekoodia. *Wildcard*-lohko hankkii varmenteen `*.dns.nxd.fi` ja palvelee DoH:n `:443`-reittiä: vain `/dns-query` (`GET`/`POST`, runko enintään `64 KB`) välitetään `dnsdist`-palvelimelle poolatulla `h2c`-yhteydellä `127.0.0.1:8053`-osoitteeseen, ja asiakkaan SNI välittyy pyyntökohtaisena `x-nxd-sni`-otsakkeena — profiiliosoite `https://<nimi>/dns-query` on portiton, joten kaikki DoH-asiakkaat saapuvat `:443`-porttiin ja reitti on välttämätön (osoitteeseen ei kirjoiteta porttia, koska Apple-asiakkaat — iOS-profiilit ja macOS-`.mobileconfig`-tiedostot — jättävät `ServerURL`-osoitteen portin huomiotta ja ottaisivat silti yhteyden `:443`-porttiin). Muut *wildcard*-polut katkaistaan `abort`-toiminnolla. Sama varmenne palvelee DoT:n `:8853`-päätöstä; DoH:n polulla varmenne ei ole käytössä. Latauspolun heksadesimaaliosan pituus on rajattu `16–32` merkkiin (`p-[0-9a-f]{16,32}` — nykyiset `16`-merkkiset ja `F4`-ajan `32`-merkkiset polut reitittyvät). Latauspolku, jota vastaavaa tiedostoa ei ole, katkaistaan samoin kuin muutkin tuntemattomat polut, joten `404`-vastauksesta ei voi päätellä polkumuodon olemassaoloa. DoH-kyselyjä ei kirjata mihinkään: Caddyn `:443` `/dns-query`-pyynnöt menevät *wildcard*-sivustolle, jolla ei ole `log`-lohkoa.
+Caddy käyttää ensimmäistä `handle`-lohkoa, jonka ehto (*matcher*) osuu; viimeinen `handle { abort }` ottaa kaiken muun. `abort` sulkee yhteyden vastaamatta mitään, joten skanneri ei näe edes HTTP-virhekoodia. *Wildcard*-lohko hankkii varmenteen `*.dns.nxd.fi` ja palvelee DoH:n `:443`-reittiä: vain `/dns-query` (`GET`/`POST`, runko enintään `64 KB`) välitetään `dnsdist`-palvelimelle poolatulla `h2c`-yhteydellä `127.0.0.1:8053`-osoitteeseen, ja asiakkaan SNI välittyy pyyntökohtaisena `x-nxd-sni`-otsakkeena — profiiliosoite `https://<nimi>/dns-query` on portiton, joten kaikki DoH-asiakkaat saapuvat `:443`-porttiin ja reitti on välttämätön (osoitteeseen ei kirjoiteta porttia, koska Apple-asiakkaat — iOS-profiilit ja macOS-`.mobileconfig`-tiedostot — jättävät `ServerURL`-osoitteen portin huomiotta ja ottaisivat silti yhteyden `:443`-porttiin). Muut *wildcard*-polut katkaistaan `abort`-toiminnolla. Sama varmenne palvelee DoT:n `:8853`-päätöstä; DoH:n polulla varmenne ei ole käytössä. Latauspolun heksadesimaaliosan pituus on rajattu `16–32` merkkiin (`p-[0-9a-f]{16,32}` — nykyiset `16`-merkkiset ja `F4`-ajan `32`-merkkiset polut reitittyvät). Latauspolku, jota vastaavaa tiedostoa ei ole, katkaistaan samoin kuin muutkin tuntemattomat polut, joten `404`-vastauksesta ei voi päätellä polkumuodon olemassaoloa. DoH-kyselyjä ei kirjata mihinkään: Caddyn `:443` `/dns-query`-pyynnöt menevät *wildcard*-sivustolle, jolla ei ole `log`-lohkoa. Julkisen sivun tarjoaa `{$ROOT_DOMAIN}`-lohko (`nxd.fi`), joka tuo reitin `/etc/caddy/public-root.caddy` ja katkaisee muun liikenteen; `{$DOMAIN}`-lohko (`dns.nxd.fi`) vastaa enää vain profiilien latauspoluista. TLS-asetukset (`protocols tls1.3`, `curves x25519mlkem768`) ja pääsyloki on määritetty kerran jaetuissa snippet-lohkoissa `(tls_hybrid)` ja `(access_log)`, joita kaikki kolme sivustoa käyttävät.
 
 ### `dnsdist`
 
@@ -412,24 +428,25 @@ Otsakkeiden ja rungon luku `10 s`, kirjoitus `30 s`, tyhjä yhteys `2 min`. Ne k
 
 ## Domain ja varmenteet
 
-Palvelu on alinimessä `dns.nxd.fi`; juuri `nxd.fi` on varattu kotisivulle ja sähköpostille. Domain on OVH-palvelussa, ja myös sen DNS-vyöhyke on OVH-palvelussa (DNSSEC päällä).
+Palvelu on alinimessä `dns.nxd.fi`; juuri `nxd.fi` tarjoaa julkisen sivun ja hoitaa sähköpostin edelleenlähetyksen. Domain on OVH-palvelussa, ja myös sen DNS-vyöhyke on OVH-palvelussa (DNSSEC päällä).
 
 | Nimi | Tyyppi | Kohde | Tarkoitus | 
 | ----- | ----- | ----- | ----- | 
 | `dns.nxd.fi` | `A` (DynHost) | kodin julkinen IP-osoite | palvelu | 
+| `nxd.fi` | `A` (DynHost) | kodin julkinen IP-osoite | julkinen sivu | 
 | `*.dns.nxd.fi` | `CNAME` | `dns.nxd.fi` | DoT-nimet | 
 | `nxd.fi` | `MX`, `SPF` | OVH:n postipalvelin | sähköpostin edelleenlähetys | 
 
-Palvelun osoite on asetettu yhteen paikkaan, `/opt/nxd/dns/config.env`-tiedostoon (`DOMAIN=dns.nxd.fi`), josta skriptit ja Caddy lukevat sen. Domainin vaihto koskee lisäksi DNS-tietueita, tietokannan DoT-nimiä, WireGuardin `Endpoint`-osoitetta (`/etc/pivpn/wireguard/setupVars.conf` ja asiakkaat) ja `ovh-dyn.ts`-skriptin nimeä; sen jälkeen Caddy käynnistetään uudelleen, ajetaan `sync-dnsdist-cert` ja `update-all-profiles` ja profiilit asennetaan laitteille.
+Palvelun osoitteet ovat yhdessä paikassa, `/opt/nxd/dns/config.env`-tiedostossa (`DOMAIN=dns.nxd.fi`, `ROOT_DOMAIN=nxd.fi`), josta skriptit ja Caddy lukevat ne. Domainin vaihto koskee lisäksi DNS-tietueita, tietokannan DoT-nimiä, WireGuardin `Endpoint`-osoitetta (`/etc/pivpn/wireguard/setupVars.conf` ja asiakkaat) ja `ovh-dyn.ts`-skriptin päivittämiä nimiä; sen jälkeen Caddy käynnistetään uudelleen, ajetaan `sync-dnsdist-cert` ja `update-all-profiles` ja profiilit asennetaan laitteille.
 
 ### DynHost
 
-Kodin julkinen IP-osoite voi vaihtua ilman ilmoitusta. `ovh-dyn.ts` tarkistaa sen `5` minuutin välein ja päivittää OVH:n DynHost-tietueen `dns`, jos osoite on muuttunut (vastaus `good` = päivitetty, `nochg` = ennallaan). DynHost-tunnus osaa päivittää vain alinimiä, minkä vuoksi palvelu on alinimessä eikä juuressa. `check` varoittaa (`ovh-dyn`), jos päivitysloki on yli `15 min` vanha tai vastaus on virhe. `/var/log/ovh-dyn.log` sisältää vain viimeisimmän vastauksen; IP-osoitteen vaihdot (`good`) ja epäonnistumiset kirjataan lisäksi järjestelmälokiin, josta ne näkee komennolla `journalctl -t ovh-dyn` (`good` = IP-osoite vaihtui). `journald` säilyttää rivit vain nykyisen käynnistyksen ajan (enintään vuorokauden), joten vanhemmat rivit puuttuvat.
+Kodin julkinen IP-osoite voi vaihtua ilman ilmoitusta. `ovh-dyn.ts` tarkistaa sen `5` minuutin välein ja päivittää kaksi OVH:n DynHost-tietuetta, `dns.nxd.fi`-alinimen ja juuren `nxd.fi`, jos osoite on muuttunut (vastaus `good` = päivitetty, `nochg` = ennallaan). Molemmat nimet käyttävät samaa DynHost-tunnusta (`/etc/ovh-dynhost.env`: `DYNHOST_LOGIN`/`DYNHOST_PASSWORD`). `check` varoittaa (`ovh-dyn`), jos päivitysloki puuttuu, on yli `15 min` vanha tai jokin sen riveistä ei ole `good`- tai `nochg`-vastaus. `/var/log/ovh-dyn.log` sisältää viimeisimmän ajon — yhden rivin kutakin nimeä kohden muodossa `<nimi> <vastaus>` (esim. `dns.nxd.fi nochg 198.51.100.81`; tyhjä vastaus kirjataan sanana `no response`). IP-osoitteen vaihdot (`good`-vastaukset) ja epäonnistumiset kirjataan lisäksi järjestelmälokiin, josta ne näkee komennolla `journalctl -t ovh-dyn` (`good` = IP-osoite vaihtui; `nochg`-vastaus ei kirjaudu). `journald` säilyttää rivit vain nykyisen käynnistyksen ajan (enintään vuorokauden), joten vanhemmat rivit puuttuvat.
 
-Epäonnistuessaan skripti tekee pikatestit ja kirjaa ne samalle riville, jotta operaattorin katkoksen erottaa `mini`-koneen omasta viasta:
+Epäonnistuessaan skripti tekee pikatestit ja kirjaa ne epäonnistuneen nimen riville, jotta operaattorin katkos erottuu `mini`-koneen omasta viasta:
 
 ```
-no response · fetch timeout · router ok · internet fail · dns fail
+nxd.fi no response · fetch timeout · router ok · internet fail · dns fail
 
 ```
 
@@ -444,20 +461,20 @@ Tulkinta: `router fail` = vika `mini`-koneen ja reitittimen välillä; `router o
 
 ### Varmenne
 
-Caddy hankkii Let's Encryptiltä kaksi varmennetta: `dns.nxd.fi` ja *wildcard*-varmenteen `*.dns.nxd.fi`. *Wildcard*-varmenne kattaa kaikki DoH- ja DoT-nimet, joten uusi profiili ei tarvitse uutta varmennetta. *Wildcard*-varmenne myönnetään vain DNS-haasteella: Caddy lisää OVH:n API:lla hetkeksi `TXT`-tietueen `_acme-challenge.dns.nxd.fi` ja poistaa sen tarkistuksen jälkeen. Varmenteet ovat voimassa `90 vrk`, ja Caddy uusii ne noin `30 vrk` ennen loppua (tallessa kansiossa `/var/lib/caddy/`). Varmenteiden avaintyyppi on `ECDSA P-384` (Caddyn `key_type p384` -asetus). Kvanttisiirtymän taustaa käsitellään tiedostossa `06-technologies.md` (Kvanttiturvallisuus ja salauksen tulevaisuus).
+Caddy hankkii Let's Encryptiltä kolme varmennetta: `dns.nxd.fi` ja `nxd.fi` (kumpikin oletusarvoisella ACME-haasteella) sekä *wildcard*-varmenteen `*.dns.nxd.fi`. *Wildcard*-varmenne kattaa kaikki DoH- ja DoT-nimet, joten uusi profiili ei tarvitse uutta varmennetta. *Wildcard*-varmenne myönnetään vain DNS-haasteella: Caddy lisää OVH:n API:lla hetkeksi `TXT`-tietueen `_acme-challenge.dns.nxd.fi` ja poistaa sen tarkistuksen jälkeen. Varmenteet ovat voimassa `90 vrk`, ja Caddy uusii ne noin `30 vrk` ennen loppua (tallessa kansiossa `/var/lib/caddy/`). Varmenteiden avaintyyppi on `ECDSA P-384` (Caddyn `key_type p384` -asetus). Kvanttisiirtymän taustaa käsitellään tiedostossa `06-technologies.md` (Kvanttiturvallisuus ja salauksen tulevaisuus).
 
-DoH:n TLS päättyy Caddyyn: se purkaa `:443`-yhteyden, välittää `/dns-query`-pyynnöt `dnsdist`-palvelimelle poolatulla `h2c`-yhteydellä *loopback*-osoitteessa (`127.0.0.1:8053`) ja kopioi asiakkaan SNI-nimen pyyntökohtaisena `x-nxd-sni`-otsakkeena — pyyntökohtainen otsake on se, mikä sallii yhden poolatun yhteyden kaikille asiakkaille; yhteyskohtainen tunniste (vanha `tls_server_name`-asetus) pakotti `keepalive off` -käsittelyn ja uuden TLS-kättelyn jokaiseen kyselyyn. DoH:n polulla `dnsdist` ei siis tarvitse varmentetta. DoT:n TLS-yhteyden (`:8853`) purkaa edelleen `dnsdist`, joten se tarvitsee *wildcard*-varmenteesta oman kopion; sama varmenne palvelee DoT:n kuuntelijaa. DoT tunnistetaan SNI-nimestä, joka näkyy salaamattomana, joten Caddy ei pura DoT:n TLS-yhteyttä. `dnsdist` on tehty hoitamaan DNS-liikennettä TCP-yhteyden yli — kehystys, useat kyselyt samassa yhteydessä ja yhteyksien uudelleenkäyttö — ja DoH-liikennettä samoin; Caddy-`l4` vain välittäisi tavuja. Vaihtoehto DoT-yhteydelle olisi purkaa TLS Caddyssä ja välittää salaamaton DNS `dnsdist`-palvelimelle, jolloin `dnsdist` ei tarvitsisi varmennetta, mutta väliin tulisi DNS-protokollaa ymmärtämätön kerros. Syytä ei kirjattu rakennusvaiheessa; tämä on jälkikäteen kirjattu perustelu (`9.11.2026`; DoH siirtyi `dnsdist`-palvelimelle `22.11.2026`). `sync-dnsdist-cert` kopioi sen viikoittain; `check` varoittaa (`dot-cert`), jos kopio on alle `21 vrk` vanhenemisesta. TLS-versio on kaikilla julkisilla päätöksillä vähintään `1.3`: Caddyn molemmat sivulohkot asettavat `protocols tls1.3` ja `dnsdist`-palvelimen DoT-kuuntelija `minTLSVersion="tls1.3"`, joten TLS 1.2 -kättely epäonnistuu. Avaintenvaihto on rajattu `:443`-portilla pelkkään hybridiin: molemmat Caddyn sivulohkot asettavat `curves x25519mlkem768`, joten pelkän klassisen ryhmän tarjoava kättely epäonnistuu. DoT:n `:853`-polku sallii edelleen klassiset ryhmät — `dnsdist` saa ryhmärajoituksen (`ecdheCurves`) vasta versiossa `2.2`. TLS-yhteyden kvanttikesto riippuu sekä palvelimen että asiakkaan tukemasta avaintenvaihtomenetelmästä; tausta ja tarkistusohje ovat tiedostossa `06-technologies.md`. Asiakaslaitteiden vähimmäisvaatimukset ja epäonnistuneen kättelyn käytös on koottu tiedoston `06-technologies.md` osioon *Asiakasvaatimukset ja epäonnistunut yhteys* — pelkän DNS:n LAN- ja VPN-asiakkaat (`:53`) eivät käytä TLS:ää, joten vaatimukset eivät koske niitä.
+DoH:n TLS päättyy Caddyyn: se purkaa `:443`-yhteyden, välittää `/dns-query`-pyynnöt `dnsdist`-palvelimelle poolatulla `h2c`-yhteydellä *loopback*-osoitteessa (`127.0.0.1:8053`) ja kopioi asiakkaan SNI-nimen pyyntökohtaisena `x-nxd-sni`-otsakkeena — pyyntökohtainen otsake on se, mikä sallii yhden poolatun yhteyden kaikille asiakkaille; yhteyskohtainen tunniste (vanha `tls_server_name`-asetus) pakotti `keepalive off` -käsittelyn ja uuden TLS-kättelyn jokaiseen kyselyyn. DoH:n polulla `dnsdist` ei siis tarvitse varmentetta. DoT:n TLS-yhteyden (`:8853`) purkaa edelleen `dnsdist`, joten se tarvitsee *wildcard*-varmenteesta oman kopion; sama varmenne palvelee DoT:n kuuntelijaa. DoT tunnistetaan SNI-nimestä, joka näkyy salaamattomana, joten Caddy ei pura DoT:n TLS-yhteyttä. `dnsdist` on tehty hoitamaan DNS-liikennettä TCP-yhteyden yli — kehystys, useat kyselyt samassa yhteydessä ja yhteyksien uudelleenkäyttö — ja DoH-liikennettä samoin; Caddy-`l4` vain välittäisi tavuja. Vaihtoehto DoT-yhteydelle olisi purkaa TLS Caddyssä ja välittää salaamaton DNS `dnsdist`-palvelimelle, jolloin `dnsdist` ei tarvitsisi varmennetta, mutta väliin tulisi DNS-protokollaa ymmärtämätön kerros. Syytä ei kirjattu rakennusvaiheessa; tämä on jälkikäteen kirjattu perustelu (`9.11.2026`; DoH siirtyi `dnsdist`-palvelimelle `22.11.2026`). `sync-dnsdist-cert` kopioi sen viikoittain; `check` varoittaa (`dot-cert`), jos kopio on alle `21 vrk` vanhenemisesta. TLS-versio on kaikilla julkisilla päätöksillä vähintään `1.3`: kaikki Caddyn sivulohkot tuovat `(tls_hybrid)`-snippetistä asetuksen `protocols tls1.3`, ja `dnsdist`-palvelimen DoT-kuuntelijassa on `minTLSVersion="tls1.3"`, joten TLS 1.2 -kättely epäonnistuu. Avaintenvaihto on rajattu `:443`-portilla pelkkään hybridiin: saman snippetin `curves x25519mlkem768` koskee kaikkia kolmea Caddyn sivustoa, joten pelkän klassisen ryhmän tarjoava kättely epäonnistuu. DoT:n `:853`-polku sallii edelleen klassiset ryhmät — `dnsdist` saa ryhmärajoituksen (`ecdheCurves`) vasta versiossa `2.2`. TLS-yhteyden kvanttikesto riippuu sekä palvelimen että asiakkaan tukemasta avaintenvaihtomenetelmästä; tausta ja tarkistusohje ovat tiedostossa `06-technologies.md`. Asiakaslaitteiden vähimmäisvaatimukset ja epäonnistuneen kättelyn käytös on koottu tiedoston `06-technologies.md` osioon *Asiakasvaatimukset ja epäonnistunut yhteys* — pelkän DNS:n LAN- ja VPN-asiakkaat (`:53`) eivät käytä TLS:ää, joten vaatimukset eivät koske niitä.
 
 ### OVH-tunnukset
 
 | Tiedosto | Mikä | Oikeus | 
 | ----- | ----- | ----- | 
 | `/etc/caddy/ovh.env` | API-avain, oikeus vain vyöhykkeeseen `nxd.fi` (`GET`, `POST`, `DELETE` poluille `/domain/zone/nxd.fi` ja `/domain/zone/nxd.fi/*`); uusi avain: `eu.api.ovh.com/createToken`; myös `CADDY_EMAIL` (Let's Encryptin yhteystieto) | DNS-haaste | 
-| `/etc/ovh-dynhost.env` | DynHost-tunnus | alinimien IP-osoitteen päivitys | 
+| `/etc/ovh-dynhost.env` | DynHost-tunnus (`DYNHOST_LOGIN`/`DYNHOST_PASSWORD`, kattaa molemmat nimet) | nimien `dns.nxd.fi` ja `nxd.fi` IP-osoitteen päivitys | 
 
 Molemmat ovat `root`-käyttäjän omistuksessa oikeuksilla `600` ja tallessa salasananhallinnassa. OVH-tilillä on kaksivaiheinen tunnistautuminen.
 
-**VPS-siirrossa:** kiinteä IP-osoite, joten DynHost-palvelua ei tarvita. Juurelle `nxd.fi` tulee oma `A`-tietue, ja julkinen sivu siirtyy sinne (Caddyn `public-root.caddy` omaan `nxd.fi`-lohkoonsa). DNS pysyy omassa alinimessään `dns.nxd.fi`: DoH, DoT-nimet `*.dns.nxd.fi` ja profiilien lataus. Julkisen sivun latauslinkit muutetaan silloin absoluuttisiksi (`https://dns.nxd.fi/p-...`); tavallinen linkki toiseen osoitteeseen ei vaadi CSP-muutosta.
+**VPS-siirrossa:** kiinteä IP-osoite, joten DynHost-palvelua ei enää tarvita — `nxd.fi`:n ja `dns.nxd.fi`:n DynHost-päivitykset korvautuvat kiinteillä `A`-tietueilla. Julkinen sivu on jo nyt juuressa `nxd.fi` (Caddyn `{$ROOT_DOMAIN}`-lohko tuo `public-root.caddy`-reitin), ja sen latauslinkit ovat absoluuttisia (`https://dns.nxd.fi/p-...`), joten sivu itsessään ei muutu. DNS pysyy omassa alinimessään `dns.nxd.fi`: DoH, DoT-nimet `*.dns.nxd.fi` ja profiilien lataus.
 
 ## Tietoturva
 
@@ -509,7 +526,7 @@ DNS-kyselyjä ei tallenneta lainkaan; IP-osoitteet ja web-polut (Caddyn loki) s�
 | Milloin | Mitä | Mekanismi | 
 | ----- | ----- | ----- | 
 | `~1 s` | profiilit, rajat ja SafeSearch-IP-osoitteet luetaan, jos pakettiversio vaihtui | `dnsdist` | 
-| `5 min` | kodin IP-osoite päivitetään OVH-palveluun | `cron`: `ovh-dyn.ts` | 
+| `5 min` | kodin IP-osoite päivitetään OVH-palveluun (`dns.nxd.fi` ja `nxd.fi`) | `cron`: `ovh-dyn.ts` | 
 | tunneittain | Caddy kierrättää pääsylokin | Caddy (`roll_interval 1h`) | 
 | tunneittain `:00` | tiedostovalvonta | `cron`: `file-check` | 
 | minuutin välein | julkisen sivun tilastot `/run/nxd-public/stats.json` (vain kun sivu on päällä) | `cron`: `public-stats.ts` | 
@@ -532,13 +549,13 @@ Omat `cron`-tehtävät ovat repon tiedostossa `server/cron/nxd`, joka asennetaan
 
 ## Julkinen sivu
 
-Julkinen sivu esittelee palvelun ja jakaa käyttäjän `nxd/public` profiilit (`default` suositeltuna, `ads`, `threat` ja `kids`) asennusohjeineen iPhonelle, Androidille ja selaimelle. Sivu on staattinen HTML-tiedosto, joka näkyy osoitteen `dns.nxd.fi` juuressa vain, kun se on julkaistu.
+Julkinen sivu esittelee palvelun ja jakaa käyttäjän `nxd/public` profiilit (`default` suositeltuna, `ads`, `threat` ja `kids`) asennusohjeineen iPhonelle, Androidille ja selaimelle. Sivu on staattinen HTML-tiedosto, joka näkyy osoitteen `nxd.fi` juuressa vain, kun se on julkaistu. Profiilien latauslinkit sivulla ovat absoluuttisia (`https://dns.nxd.fi/p-...`), koska sivu on `nxd.fi`-osoitteessa mutta lataukset tarjoaa `dns.nxd.fi`-sivusto.
 
  1. `build-public-page [tili käyttäjä]` lukee profiilit tietokannasta (`/var/lib/nxd/data.sqlite`), täyttää pohjan `/opt/nxd/dns/public/public-page.template.html` ja kirjoittaa tuloksen kansioon `/srv/public-built/` (fontit mukaan). Ilman argumentteja sivu rakennetaan käyttäjälle `nxd/public`; muu käyttäjä vaatii vahvistuksen `(y/n)` ennen rakennusta. Kortit ja tekstit ovat skriptissä, ulkoasu pohjassa. Ylätunnisteessa ovat nimi `nxd.fi` ja `EN`/`FI`-kielivalinta. Sivun alussa on suuri esittelyotsikko ja sen alla kolme lyhyttä ominaisuusmainintaa (*Salattu DNS*, *Oma nimipalvelin*, *Lasten profiili*). Sen alla on väliotsikko *Profiilit* (alaotsikko *"Valitse profiili ja asenna se laitteellesi."*) ja välilehdet (*Suositeltu*, *Mainokset*, *Uhkien esto*, *Lapset*), joista näkyy yksi kortti kerrallaan (kortin otsikossa profiilin koko nimi); valinta näkyy osoitteen lopussa (esimerkiksi `#kids`), joten suoran linkin voi jakaa. Ilman JavaScriptiä kaikki kortit näkyvät allekkain. Profiilikorttien alla on väliotsikon *Tilastot* alla koko palvelun luvut neljänä korttina rinnakkain (kapealla näytöllä `2×2`): tänään, `7` päivää, `30` päivää ja kaikki, kussakin kyselyt, estoprosentti ja palkki; alarivillä ensimmäinen tilastopäivä (*"4.11.2026 alkaen"*) ja päivitysaika. `public-stats.ts` kirjoittaa ne minuutin välein tiedostoon `/run/nxd-public/stats.json` (muistissa) `dnsdist`-palvelimen `_all`-riveistä, vain kun sivu on päällä; Caddy tarjoaa sen polussa `/stats.json` (`Cache-Control: no-store`), ja sivu hakee sen minuutin välein (`CSP` `connect-src 'self'`). Luvut ovat koko palvelun summia, eivät käyttäjä- tai profiilikohtaisia. Ilman JavaScriptiä tai tiedostoa osio on piilossa. Väriteema seuraa laitteen tumma- tai vaaleatilaa (`prefers-color-scheme`); värit ovat CSS-muuttujina pohjan alussa. Jos sivu on päällä, myös julkinen kopio päivittyy.
 
  2. `public-page on` kopioi sivun kansioon `/srv/public-root/`; `public-page off` poistaa sen.
 
- 3. Caddyn reitti `/etc/caddy/public-root.caddy` vastaa poluista `/` ja `/fonts/*` vain, jos `/srv/public-root/index.html` on olemassa, ja polusta `/stats.json` vain, jos `/run/nxd-public/stats.json` on olemassa. Kun sivu on pois päältä, reitti ei osu ja yhteys katkaistaan kuten muukin ylimääräinen liikenne.
+ 3. `nxd.fi`-sivuston (`{$ROOT_DOMAIN}`) tuoma reitti `/etc/caddy/public-root.caddy` vastaa poluista `/` ja `/fonts/*` vain, jos `/srv/public-root/index.html` on olemassa, ja polusta `/stats.json` vain, jos `/run/nxd-public/stats.json` on olemassa. Kun sivu on pois päältä, reitti ei osu ja yhteys katkaistaan kuten muukin ylimääräinen liikenne.
 
 ```
 @rootpage {
@@ -729,7 +746,7 @@ Asetukset ja data (`/opt/nxd/dns/`):
 
 | Polku | Sisältö | 
 | ----- | ----- | 
-| `config.env` | `DOMAIN` | 
+| `config.env` | `DOMAIN`, `ROOT_DOMAIN` | 
 | `public/public-page.template.html`, `public/fonts/` | julkisen sivun pohja ja fontit | 
 | `lists/` | paikalliset estolistat (`nxd-*`, `file://`-lähteet) | 
 | `data/profiles/` | iOS-profiilien UUID-tunnisteet | 
@@ -745,13 +762,13 @@ Kaikki skriptit on siirretty TypeScriptiin ja `bash`-versiot on poistettu (`S12`
 | Polku | Mitä | 
 | ----- | ----- | 
 | `/etc/caddy/Caddyfile`, `public-root.caddy`, `ovh.env` | Caddy, julkisen sivun reitti, OVH API -avain (`root`, oikeudet `600`) | 
-| `/etc/systemd/system/caddy.service.d/` | `domain.conf` (`DOMAIN`), `override.conf` (`ovh.env`), `admin.conf` (`admin`-soketti), `restart.conf` (uudelleenkäynnistys virheestä), `hardening.conf` (*sandboxing*) | 
+| `/etc/systemd/system/caddy.service.d/` | `domain.conf` (`DOMAIN`, `ROOT_DOMAIN` tiedostosta `/opt/nxd/dns/config.env`), `override.conf` (`ovh.env`), `admin.conf` (`admin`-soketti), `restart.conf` (uudelleenkäynnistys virheestä), `hardening.conf` (*sandboxing*) | 
 | `/etc/dnsdist/dnsdist.conf`, `tls/` | `dnsdist`, DoH- ja DoT-varmenteen kopio | 
 | `/etc/systemd/system/dnsdist.service.d/` | `override.conf` (käyttäjä `_dnsdist`), `hardening.conf` (*sandboxing*) | 
 | `/etc/unbound/unbound.conf.d/` | `unbound`, `hardening.conf`, `resolver.conf`, `performance.conf`, `local-names.conf`; konekohtainen `host-threads.conf` (ei repossa) | 
 | `/etc/ufw/before.rules`, `before6.rules` | yhteysrajat, `dnsdist`- ja Caddy-palvelimien lähtevän liikenteen rajoitus | 
 | `/etc/wireguard/`, `/etc/pivpn/` | VPN; `/etc/wireguard/psk-backups/` pitää vanhat jaetut avaimet (`wg-psk`-käännön palautusta varten) ja `/etc/wireguard/psk-state/` käännöiden aikaleimat | 
-| `/etc/ovh-dynhost.env` | DynHost-tunnus (`root`, oikeudet `600`) | 
+| `/etc/ovh-dynhost.env` | DynHost-tunnukset (`dns.nxd.fi` ja `nxd.fi`; `root`, oikeudet `600`) | 
 | `/etc/devin-api.env` | `DEVIN_API_KEY` ja `DEVIN_ORG_ID` yksityistä skanneria varten; valinnainen `DEVIN_MODE` hyväksyy arvot `fast`, `fast-ultra`, `fusion`, `lite`, `normal` tai `ultra` (oletusarvo `lite`). Valinnaiset numeeriset budjettiavaimet ovat `SCAN_MAX_SCANS_PER_DAY` (`4`), `SCAN_MAX_SCANS_PER_MONTH` (`120`), `SCAN_MAX_ACU_PER_MONTH` (`30`) ja `SCAN_MAX_DOMAIN_SCANS_PER_DAY` (`1`). Tiedosto on `root`-käyttäjän omistuksessa oikeuksilla `600`, ei repossa eikä varmuuskopiossa | 
 | `/etc/ssh/sshd_config.d/00-hardening.conf`, `10-no-password.conf` | SSH vain avaimella, ei salasanalla, ei *root*-kirjautumista, ei tunneleita, `MaxAuthTries 3` | 
 | `/etc/sudoers.d/10-timeout` | `sudo` muistaa salasanan `15 min` (muokkaus `visudo -f`) | 

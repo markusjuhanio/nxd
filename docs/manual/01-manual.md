@@ -48,7 +48,7 @@ lopullisesti C2-vaiheessa.
 
 * iOS-profiilit polusta `/p-<hex>/nxd_doh.mobileconfig` (kansio `/srv/profile`, ei välimuistia).
 
-* Julkinen sivu kansiosta `/srv/public-root`, kun `public-page on` on käytössä.
+* Julkinen sivu osoitteessa `nxd.fi` kansiosta `/srv/public-root`, kun `public-page on` on käytössä.
 
 * Kaikki muu: `abort`, eli yhteys katkaistaan vastaamatta.
 
@@ -332,11 +332,11 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main`-haara k
 
 ### `ovh-dyn.ts` (`DynHost`)
 
-* Seuraa kodin vaihtuvaa julkista IPv4-osoitetta ja päivittää OVH-palveluun `dns.nxd.fi`-nimen `A`-tietueen.
+* Seuraa kodin vaihtuvaa julkista IPv4-osoitetta ja päivittää OVH-palveluun `dns.nxd.fi`- ja `nxd.fi`-nimien `A`-tietueet (yhdellä jaetulla DynHost-tunnuksella, `/etc/ovh-dynhost.env`).
 
 * Ajetaan `5` minuutin välein (`/etc/cron.d/nxd`).
 
-* Viimeisin tulos: `/var/log/ovh-dyn.log`; muutokset ja virheet: `journalctl -t ovh-dyn`. `check` varoittaa, jos viimeisin ajo on yli `15` minuuttia vanha tai epäonnistui.
+* Viimeisin tulos: `/var/log/ovh-dyn.log` — yksi rivi kutakin nimeä kohden muodossa `<nimi> <vastaus>` (`good`/`nochg`); muutokset ja virheet: `journalctl -t ovh-dyn`. `check` varoittaa, jos viimeisin ajo on yli `15` minuuttia vanha tai jokin rivi epäonnistui.
 
 ### SafeSearch-päivitys
 
@@ -414,4 +414,4 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main`-haara k
 
 * Palomuuri: `journalctl -k | grep UFW`
 
-* DynHost: `/var/log/ovh-dyn.log`, `journalctl -t ovh-dyn`
+* DynHost: `/var/log/ovh-dyn.log` (yksi `<nimi> <vastaus>` -rivi kutakin päivitettyä nimeä kohden), `journalctl -t ovh-dyn`

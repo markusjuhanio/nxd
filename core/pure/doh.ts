@@ -13,3 +13,9 @@ export const dohUrl = (sni: string): string => {
 // the mobileconfig download name — one literal shared by every
 // renderer and the Caddyfile route comment.
 export const MOBILECONFIG_FILE = 'nxd_doh.mobileconfig';
+
+// the absolute profile download URL — the page lives on the root
+// domain but the file is served by the service domain's @prof route.
+export const mobileconfigUrl = (domain: string, dlPath: string): string => {
+  return `https://${domain}/${dlPath}/${MOBILECONFIG_FILE}`;
+};

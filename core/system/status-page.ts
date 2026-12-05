@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { dohUrl, MOBILECONFIG_FILE } from '../pure/doh.ts';
+import { dohUrl, mobileconfigUrl } from '../pure/doh.ts';
 import { profileKey, userKey } from '../pure/format.ts';
 import { validDlPath, validProfileSni } from '../pure/validate.ts';
 import { bin } from '../runtime/bin.ts';
@@ -76,9 +76,10 @@ const cardHtml = (
   t: ProfileText,
   dl: string,
   sni: string,
+  dlBase: string,
 ): string => {
   return `<section class="card${rec}" id="p-${p}"><h2><span class="en">${t.tEn}</span><span class="fi">${t.tFi}</span></h2><p class="desc"><span class="en">${t.dEn}</span><span class="fi">${t.dFi}</span></p>
-<div class="row"><span class="label">iPhone, iPad, Mac</span><a class="btn" href="/${dl}/${MOBILECONFIG_FILE}"><span class="en">Download profile</span><span class="fi">Lataa profiili</span></a><p class="hint"><span class="en"><span class="step">iPhone, iPad: open Settings › Profile Downloaded › Install</span><span class="step">Mac: open System Settings › search for Profiles › Install</span></span><span class="fi"><span class="step">iPhone, iPad: avaa Asetukset › Profiili ladattu › Asenna</span><span class="step">Mac: avaa Järjestelmäasetukset › hae Profiilit › Asenna</span></span></p></div>
+<div class="row"><span class="label">iPhone, iPad, Mac</span><a class="btn" href="${mobileconfigUrl(dlBase, dl)}"><span class="en">Download profile</span><span class="fi">Lataa profiili</span></a><p class="hint"><span class="en"><span class="step">iPhone, iPad: open Settings › Profile Downloaded › Install</span><span class="step">Mac: open System Settings › search for Profiles › Install</span></span><span class="fi"><span class="step">iPhone, iPad: avaa Asetukset › Profiili ladattu › Asenna</span><span class="step">Mac: avaa Järjestelmäasetukset › hae Profiilit › Asenna</span></span></p></div>
 <div class="row"><span class="label">Android 9+ (Private DNS)</span><code>${sni}</code><button data-copy="${sni}"><span class="en">Copy</span><span class="fi">Kopioi</span></button><p class="hint"><span class="en">Copy the name, then open Settings › search for Private DNS › Private DNS provider hostname › paste.</span><span class="fi">Kopioi nimi ja avaa Asetukset › hae Yksityinen DNS › Yksityisen DNS:n palveluntarjoajan isäntänimi › liitä.</span></p></div>
 <div class="row"><span class="label"><span class="en">Browsers and others (DoH)</span><span class="fi">Selaimet ja muut (DoH)</span></span><code>${dohUrl(sni)}</code><button data-copy="${dohUrl(sni)}"><span class="en">Copy</span><span class="fi">Kopioi</span></button><p class="hint"><span class="en">Copy the address, then in the browser settings › search for secure DNS › custom provider › paste.</span><span class="fi">Kopioi osoite ja avaa selaimen asetukset › hae Suojattu DNS › oma palveluntarjoaja › liitä.</span></p></div>
 </section>`;
@@ -99,9 +100,13 @@ export const buildPublicPage = async (
   acct: string,
   user: string,
 ): Promise<BuildPublicPageResult> => {
-  // DOMAIN from config.env; the command passes the account+user pair
+  // ROOT_DOMAIN is the page's public URL; DOMAIN is where the profile
+  // downloads are served — the two differ since the page moved to the
+  // domain root. config.env; the command passes the account+user pair
   // (default nxd public)
-  const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
+  const env = parseEnvFile(readIfExists(ctx.configEnv) ?? '');
+  const domain = env.ROOT_DOMAIN ?? '';
+  const dlBase = env.DOMAIN ?? '';
   // resolve the pair + the existence check; a missing store resolves
   // to no users → user not found
   const pair = requireStoreUser(ctx, acct, user);
@@ -134,7 +139,7 @@ export const buildPublicPage = async (
     const rec = p === 'default' ? ' rec' : '';
     // the card splices in as individual lines, so keep cardLines
     // split per line
-    cardLines.push(...cardHtml(p, rec, t, dl, sni).split('\n'));
+    cardLines.push(...cardHtml(p, rec, t, dl, sni, dlBase).split('\n'));
     tabLines.push(tabHtml(p, t.sEn, t.sFi));
   }
 
@@ -230,8 +235,9 @@ export const setPublicPage = async (
   ctx: ServerContext,
   on: boolean,
 ): Promise<PublicPageResult> => {
-  // DOMAIN from config.env
-  const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
+  // ROOT_DOMAIN from config.env — the page's public URL
+  const domain =
+    parseEnvFile(readIfExists(ctx.configEnv) ?? '').ROOT_DOMAIN ?? '';
   const dir = dirname(ctx.publicIndex);
   if (on) {
     // the built page must exist first

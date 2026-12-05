@@ -33,7 +33,8 @@ import {
 void test('buildPublicPage builds cards and tabs → {domain, live}', async () => {
   const { ctx, dir } = pubCtx();
   const r = await buildPublicPage(ctx, 'nxd', 'public');
-  assert.deepEqual(r, { domain: 'example.com', live: false });
+  // the page URL is the root domain; the downloads stay on DOMAIN
+  assert.deepEqual(r, { domain: 'example.org', live: false });
   const html = readFileSync(join(ctx.publicBuiltDir, 'index.html'), 'utf8');
   // tabs concatenated with NO separator inside the @@TABS@@ line
   assert.ok(
@@ -45,7 +46,13 @@ void test('buildPublicPage builds cards and tabs → {domain, live}', async () =
   assert.ok(html.includes('<section class="card rec" id="p-default">'));
   assert.ok(html.includes('id="p-kids"'));
   assert.ok(!html.includes('id="p-ads"'));
-  assert.ok(html.includes('/p-eeeeeeeeeeeeeeee/nxd_doh.mobileconfig'));
+  // absolute download href on the service domain — the page itself
+  // is served from the root domain
+  assert.ok(
+    html.includes(
+      'href="https://example.com/p-eeeeeeeeeeeeeeee/nxd_doh.mobileconfig"',
+    ),
+  );
   // the DoH URL is built from the profile's SNI since roadmap 4f
   assert.ok(html.includes('https://eeeeeeeeeeeeeeee.example.com/dns-query'));
   assert.ok(html.includes('eeeeeeeeeeeeeeee.example.com'));
@@ -69,7 +76,7 @@ void test('buildPublicPage builds cards and tabs → {domain, live}', async () =
   ctx.deps.runner = runner;
   await setPublicPage(ctx, true);
   const r2 = await buildPublicPage(ctx, 'nxd', 'public');
-  assert.deepEqual(r2, { domain: 'example.com', live: true });
+  assert.deepEqual(r2, { domain: 'example.org', live: true });
   assert.equal(readFileSync(ctx.publicIndex, 'utf8'), html);
   assert.ok(
     calls.some(
@@ -192,13 +199,13 @@ void test('setPublicPage on installs the page, off removes it', async () => {
     return true;
   });
   const on = await setPublicPage(ctx, true);
-  assert.deepEqual(on, { domain: 'example.com' });
+  assert.deepEqual(on, { domain: 'example.org' });
   const live = ctx.publicIndex;
   assert.equal(readFileSync(live, 'utf8'), '<html>built</html>\n');
   assert.equal(statSync(live).mode & 0o777, 0o644);
   assert.equal(statSync(dirname(live)).mode & 0o777, 0o755);
   const off = await setPublicPage(ctx, false);
-  assert.deepEqual(off, { domain: 'example.com' });
+  assert.deepEqual(off, { domain: 'example.org' });
   assert.equal(existsSync(live), false);
 });
 

@@ -117,7 +117,7 @@ Loki on muistissa (`/run/nxd-debug/<tili>-<käyttäjä>.log`, `tmpfs`), ei levyl
 | `update` | Caddylle on uudempi versio (`Updates`-rivi); päivitä komennolla `update-caddy`. Tarkistus kerran päivässä (`update-check.ts`), koska Caddy ei päivity `apt`-paketinhallinnalla | 
 | `update-check` | päivitystarkistusta ei ole ajettu kahteen päivään tai jotain ei voitu tarkistaa | 
 | `cert`, `dot-cert` | varmenne alle `30 vrk` / dnsdistin kopio alle `21 vrk` tai puuttuu | 
-| `ovh-dyn` | DynHost-päivitys vanha tai epäonnistunut | 
+| `ovh-dyn` | DynHost-päivitys vanha tai epäonnistunut: `/var/log/ovh-dyn.log` puuttuu, on yli `15 min` vanha tai jokin sen riveistä ei ole `good`/`nochg`. Lokissa on yksi rivi kutakin päivitettyä nimeä kohden (`<nimi> <vastaus>`, esim. `dns.nxd.fi nochg <ip>` ja `nxd.fi good <ip>`); epäonnistuneen nimen rivillä on lisäksi reititin/internet/dns-pikatestien tulokset (`journalctl -t ovh-dyn`) | 
 | `backup` | onnistuneesta kopiosta yli `36 h` tai `backup.status` puuttuu | 
 | `lists` | estolistojen lataus (`SQLite` `lists`-taulu) on yli `12 h` vanha tai epäonnistunut, `lists`-taulu on tyhjä tai tietokanta puuttuu (`unknown`); `check` ja `details` näyttävät rivin `Lists` (ikä, käytössä olevan `blocklist.cdb`-tiedoston yksilöity nimimäärä ja `fetch onnistuneet/yhteensä`, poikkeustilanteessa ` · N failed` tai ` · N stale`) — latausongelma korjaantuu `sudo lists-update`-ajolla (tuloste kertoo epäonnistuneen listan ja syyn) | 
 | `jobs` | jokin seurattu ajastettu työ ei ole ajanut, on vanhentunut tai epäonnistui (tilatiedostot `/var/lib/admin-audit/jobs/`; `bundle`-kohdalla kyse on levyn ja dnsdistin pakettiversioiden erosta) — aja tehtävä käsin (`sudo <nimi>`); `trim-stats`-ajon tulos kirjautuu tiedostoon `/var/log/trim-stats.log` | 
@@ -154,7 +154,7 @@ Salattua DNS:ää käyttävä laite ei yleensä vaihda toiseen DNS:ään, joten 
 
 Hyödyllisiä tarkistuksia:
 
-* **Asetukset ennen uudelleenkäynnistystä:** `sudo -u _dnsdist dnsdist --check-config -C /etc/dnsdist/dnsdist.conf` ja `sudo sh -c 'set -a; . /opt/nxd/dns/config.env; caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile'` (Caddy tarvitsee `DOMAIN`-muuttujan).
+* **Asetukset ennen uudelleenkäynnistystä:** `sudo -u _dnsdist dnsdist --check-config -C /etc/dnsdist/dnsdist.conf` ja `sudo sh -c 'set -a; . /opt/nxd/dns/config.env; caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile'` (Caddy tarvitsee `DOMAIN`- ja `ROOT_DOMAIN`-muuttujat).
 
 * **Suodatus suoraan dnsdistiltä:** `dig +short @127.0.0.1 doubleclick.net` → *loopback*-kysely käyttää `u/nxd/markus/default`-sidosta, joten `0.0.0.0` tarkoittaa estoa. SafeSearch ei näy tässä (LAN-sidos käyttää ei-`kids`-profiilia) — testaa `why`-komennolla tai `kids`-profiiliin sidotulta laitteelta.
 
@@ -164,7 +164,7 @@ Hyödyllisiä tarkistuksia:
 
 * **dnsdist ei käynnisty (`Permission denied`):** `/var/lib/nxd/bundle`-kansion ja CDB-tiedostojen pitää olla luettavissa käyttäjälle `_dnsdist`, ja yläkansio `/var/lib/nxd` on oltava läpäistävissä hänelle (`711`); `run`-kansio `/run/dnsdist` kuuluu ryhmälle `_dnsdist` (`tmpfiles.conf` luo sen).
 
-* **Lokit:** `journalctl -u dnsdist -n 50`, `/var/log/caddy/access.log` (profiililatausten `p-<hex>`-polut peitetään lokissa), `/var/log/ovh-dyn.log`.
+* **Lokit:** `journalctl -u dnsdist -n 50`, `/var/log/caddy/access.log` (profiililatausten `p-<hex>`-polut peitetään lokissa), `/var/log/ovh-dyn.log` (yksi `<nimi> <vastaus>` -rivi nimelle `dns.nxd.fi` ja `nxd.fi`).
 
 * **DoH ulkoa:** selain- tai sovelluskäyttäjä ei saa yhteyttä, mutta kotiverkosta DoH toimii → tarkista reitittimen TCP `443`-porttiohjaus (profiiliasiakkaat yhdistävät DoH:hen `:443`-porttiin — osoite on portiton; omistajan askel, ei minin `ufw`) ja operaattorin palomuuri.
 

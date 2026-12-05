@@ -2,7 +2,13 @@
 // run (the report layout lives in tests/commands/checks/check-all.test.ts).
 
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
@@ -479,4 +485,44 @@ void test('getCheck scanEntries counts active rows and the soonest expiry', asyn
     active: 2,
     soonestMs: NOW + 24 * 3600 * 1000,
   });
+});
+
+// the ovh-dyn warn reads ctx.ovhDynLog: fresh (<15 min) and every
+// non-empty line good/nochg — labeled `<host> <response>` lines and
+// the old bare-response format both pass
+void test('getCheck ovh-dyn log → ovh-dyn warn', async () => {
+  const { ctx } = fixtureCtx();
+  ctx.deps.runner = checkRunner();
+  // two labeled lines → no warn (the file's real mtime is after
+  // FIXTURE_NOW, so the freshness check passes)
+  writeFileSync(
+    ctx.ovhDynLog,
+    'dns.nxd.fi nochg 192.0.2.1\nnxd.fi good 192.0.2.1\n',
+  );
+  let d = await getCheck(ctx);
+  assert.ok(!d.warn.includes('ovh-dyn'));
+  // the old bare-response line still reads fine
+  writeFileSync(ctx.ovhDynLog, 'nochg 192.0.2.1\n');
+  d = await getCheck(ctx);
+  assert.ok(!d.warn.includes('ovh-dyn'));
+  // one bad labeled line → warn
+  writeFileSync(ctx.ovhDynLog, 'dns.nxd.fi good 192.0.2.1\nnxd.fi badauth\n');
+  d = await getCheck(ctx);
+  assert.ok(d.warn.includes('ovh-dyn'));
+  // a missing/empty log warns too
+  const { ctx: ctx3 } = fixtureCtx();
+  ctx3.deps.runner = checkRunner();
+  d = await getCheck(ctx3);
+  assert.ok(d.warn.includes('ovh-dyn'));
+  // good lines but a stale mtime → warn
+  const { ctx: ctx2 } = fixtureCtx();
+  ctx2.deps.runner = checkRunner();
+  writeFileSync(
+    ctx2.ovhDynLog,
+    'dns.nxd.fi nochg 192.0.2.1\nnxd.fi nochg 192.0.2.1\n',
+  );
+  const stale = new Date(FIXTURE_NOW - 1000 * 1000);
+  utimesSync(ctx2.ovhDynLog, stale, stale);
+  d = await getCheck(ctx2);
+  assert.ok(d.warn.includes('ovh-dyn'));
 });

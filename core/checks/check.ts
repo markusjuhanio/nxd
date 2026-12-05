@@ -211,9 +211,16 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     warn.push('caddy-out');
   }
 
+  // every non-empty log line must be good/nochg — accepts both the
+  // old bare-response format and the new labeled `<host> <response>`
+  // lines, so a mixed/transition log still reads correctly.
+  const ovhLines = (readIfExists(ctx.ovhDynLog) ?? '')
+    .split('\n')
+    .filter((l) => l.trim() !== '');
   const ovhAge = nowSec - mtimeSec(ctx.ovhDynLog);
   if (
-    !/^(good|nochg)/m.test(readIfExists(ctx.ovhDynLog) ?? '') ||
+    ovhLines.length === 0 ||
+    !ovhLines.every((l) => /(^| )(good|nochg)( |$)/.test(l)) ||
     ovhAge >= 900
   ) {
     warn.push('ovh-dyn');

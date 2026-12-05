@@ -23,11 +23,14 @@
     }
 }
 
-{$DOMAIN} {
-    tls {
-        protocols tls1.3
-        curves x25519mlkem768
-    }
+# import expands textually, so tls_hybrid can sit inside a tls {}
+# block — every site keeps identical TLS settings in one place.
+(tls_hybrid) {
+    protocols tls1.3
+    curves x25519mlkem768
+}
+
+(access_log) {
     log {
         output file /var/log/caddy/access.log {
             roll_size 10mb
@@ -47,6 +50,13 @@
             request>headers>Referer regexp "/p-[0-9a-f]+/" "/p-MASKED/"
         }
     }
+}
+
+{$DOMAIN} {
+    tls {
+        import tls_hybrid
+    }
+    import access_log
     @prof path_regexp ^/p-[0-9a-f]{16,32}/nxd_doh\.mobileconfig$
     handle @prof {
         root * /srv/profile
@@ -70,6 +80,18 @@
 
         file_server
     }
+    handle {
+        abort
+    }
+}
+
+# the public page lives on the domain root; dns.nxd.fi keeps the
+# DNS service and the profile downloads
+{$ROOT_DOMAIN} {
+    tls {
+        import tls_hybrid
+    }
+    import access_log
     import /etc/caddy/public-root.caddy
     handle {
         abort
@@ -78,8 +100,7 @@
 
 *.{$DOMAIN} {
     tls {
-        protocols tls1.3
-        curves x25519mlkem768
+        import tls_hybrid
         dns ovh {
             endpoint {env.OVH_ENDPOINT}
             application_key {env.OVH_APPLICATION_KEY}
