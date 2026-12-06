@@ -1,3 +1,46 @@
+## [2026-12-06 08:36] [nxd] [main] public scam-report form → built, verified, reverted
+
+**Objective & Rationale**: a public form on the website sending a reported scam/threat domain into the scan queue (GDPR-aware, anti-abuse limits). Owner decided mid-verification that the form is not needed: "revert all". Full arc in one entry since the feature commits and their revert are all in history.
+
+**Implementation Plan Summary**:
+- Plan: [report-form.md](file:///Users/markus/nxd/.agents/plans/report-form.md) — approved 2026-12-05 (complexity 7/10, plan review 3 rounds clean).
+- Shipped as `4461de9` + `f901088` (button alignment fix): public `POST /api/report` (first internet-facing api route; Caddy proxies only that path on `{$ROOT_DOMAIN}`), in-memory rate limits (per-IP 10/h, global 200/day), honeypot + ~3 s time-trap, `api-ctl submitScan` → five public statuses, EN+FI form + privacy text, KI + Finnish docs, tests.
+- Reverted as `60ad88c` (`git revert` of both commits — tree byte-identical to `61ab818`, verified by empty `git diff 61ab818`). Code remains in history if the feature returns.
+
+**Walkthrough Summary**:
+- Implementation ran in parallel chunks (self: api/route/Caddy/api-ctl; delegates: template, tests, docs); `npm run check` green (927 tests).
+- Change reviews: feature round 1 found 4 issues (1 medium — a route test could have reached real `ctl()`/sudo on the server; fixed by dropping it), round 2 clean; button-alignment fix and the revert each reviewed clean.
+- Deployed `4461de9` on mini; owner verified live: form answers, `example.com` report landed with source `web` and scanned legitimate (nothing blocked), rate limit returned `429`, GET probes refused, `deploy status` in sync.
+- Owner then asked to revert everything; revert committed `60ad88c` and pushed; revert review clean (no leftover references).
+
+**Evidence**:
+- Verified: deploy + owner live checks — owner-pasted `scan-queue` (example.com · web · legitimate · rejected), form answer on nxd.fi, rate-limit `429`s, `deploy status` repo=deployed=`4461de9`.
+- Verified: revert tree-identical to `61ab818` — `git diff 61ab818` empty, command output this session.
+- Verified: `npm run check` green pre-revert; revert restores a previously-green tree.
+- Verified: revert change review no findings — `.agents/reports/verification-findings.md`.
+- Unverified: live site after the revert deploys (owner step below).
+
+**Execution Rules**:
+- Owner docs in Finnish per conventions.md; change review before HANDOFF.
+
+**Current Status / TODOs**:
+- [x] plan, implementation, checks, reviews, deploy, owner verification
+- [x] owner decision: revert all → `60ad88c` pushed
+- [ ] owner: `deploy` + `build-public-page` on mini, confirm form/endpoint gone (`deploy status` → `60ad88c`)
+- [ ] finalize: work-log close + roadmap note for parked report-a-domain item ("built, verified, reverted — code in `4461de9`/`f901088`")
+
+**Blockers**: None
+
+**Files Modified**: docs/work-log.md (this entry); all feature files reverted by `60ad88c`
+**Plan**: .agents/plans/report-form.md
+**Git Context**: HEAD `60ad88c` revert public scam report form (pushed, in sync with origin)
+**Cycle**: Started 2026-12-05 21:38; Finished -; Plan rounds 3; Change rounds 4 (feature 2, alignment 1, revert 1); Owner steps 4/5
+
+**Verification Status**: Verified - No Issues
+**Pushed**: Yes (60ad88c)
+**Deployed**: No — `60ad88c` not yet deployed on mini (deployed version is still `4461de9` with the form live until owner deploys)
+**Status**: In progress
+
 ## [2026-12-05 21:28] [nxd] [main] dependency audit warning fix
 
 **Objective & Rationale**: remove the npm audit warnings by updating locked development dependency versions without changing service code.
