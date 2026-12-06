@@ -357,7 +357,7 @@
       font: 600 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       text-transform: uppercase;
       letter-spacing: .08em;
-      color: var(--muted)
+      color: var(--text)
     }
 
     .row code {
@@ -391,10 +391,6 @@
     .row .btn + .hint {
       grid-column: 2;
       grid-row: 1
-    }
-
-    .hint .step {
-      display: block
     }
 
     .btn {
@@ -676,7 +672,7 @@
       }
 
       .tabs button {
-        flex: 0 0 auto;
+        flex: 1 0 auto;
         padding: 8px 12px;
         white-space: nowrap;
         line-height: 1.25
@@ -765,7 +761,6 @@
           <p><b>Software.</b> Built on dnsdist (GPL-2.0), Unbound (BSD) and Caddy
             (Apache-2.0); source code at <a href="https://github.com/PowerDNS">github.com/PowerDNS</a>, <a href="https://github.com/NLnetLabs">github.com/NLnetLabs</a> and <a href="https://github.com/caddyserver">github.com/caddyserver</a>.
             Fonts: <a href="/fonts/LICENSE-inter.txt">Inter</a> (OFL-1.1), <a href="/fonts/LICENSE-roboto-condensed.txt">Roboto Condensed</a> (Apache-2.0).</p>
-          <p><b>The name.</b> nxd comes from NXDOMAIN, the DNS answer for "no such name".</p>
           <p><b>Limits.</b> DNS cannot block ads that come from the same address as the content, such as most video
             ads on YouTube. Apps that use their own DNS and VPNs bypass the setting.</p>
           <p><b>Site not opening?</b> A blocked name simply does not load, and the browser shows a connection error
@@ -800,7 +795,7 @@
       </div>
       <div class="fi">
         <p>Ilmainen, ei takuuta. Nopeusrajoitukset ovat voimassa, ja palvelua voidaan muuttaa, rajoittaa tai lopettaa
-          milloin tahansa. Yhteystieto: <a href="mailto:markus@nxd.fi">markus@nxd.fi</a></p>
+          milloin tahansa. Yhteydenotto: <a href="mailto:markus@nxd.fi">markus@nxd.fi</a></p>
         <p>Suodatus ei ole aukoton, ja osa mainoksista tai sivuista voi päästä läpi. Lasten profiili auttaa, mutta ei
           korvaa laitteen omia lapsilukkoja.</p>
         <details>
@@ -818,7 +813,6 @@
           <p><b>Ohjelmat.</b> Palvelu käyttää ohjelmia dnsdist (GPL-2.0), Unbound (BSD) ja Caddy
             (Apache-2.0); lähdekoodi: <a href="https://github.com/PowerDNS">github.com/PowerDNS</a>, <a href="https://github.com/NLnetLabs">github.com/NLnetLabs</a> ja <a href="https://github.com/caddyserver">github.com/caddyserver</a>.
             Fontit: <a href="/fonts/LICENSE-inter.txt">Inter</a> (OFL-1.1), <a href="/fonts/LICENSE-roboto-condensed.txt">Roboto Condensed</a> (Apache-2.0).</p>
-          <p><b>Nimi.</b> nxd tulee DNS-vastauksesta NXDOMAIN eli "nimeä ei ole".</p>
           <p><b>Rajat.</b> DNS ei voi estää mainoksia, jotka tulevat samasta osoitteesta kuin sisältö, kuten useimpia
             YouTuben videomainoksia. Sovellukset, joilla on oma DNS, ja VPN-yhteydet ohittavat asetuksen.</p>
           <p><b>Eikö sivu aukea?</b> Estetty nimi ei vain lataudu, ja selain näyttää ilmoituksen sijaan yhteysvirheen.
@@ -829,7 +823,7 @@
         </details>
         <details>
           <summary>Tietosuoja ja käyttöehdot</summary>
-          <p><b>Ylläpitäjä.</b> Markus Ollonqvist, yksityishenkilö Suomessa. Yhteystieto: <a href="mailto:markus@nxd.fi">markus@nxd.fi</a></p>
+          <p><b>Ylläpitäjä.</b> Markus Ollonqvist, yksityishenkilö Suomessa. Yhteydenotto: <a href="mailto:markus@nxd.fi">markus@nxd.fi</a></p>
           <p><b>Käsiteltävät tiedot.</b> IP-osoitteesi, aika ja käyttämäsi profiili kirjataan väärinkäytön estämiseksi.
             Hakemasi verkkotunnukset suodatetaan ja niihin vastataan, mutta niitä ei tallenneta. Profiileista säilytetään
             vain päiväkohtaiset luvut: kyselyjen ja estettyjen määrä.</p>
