@@ -1,44 +1,35 @@
-## [2026-12-06 08:36] [nxd] [main] public scam-report form → built, verified, reverted
+## [2026-12-06 11:06] [nxd] [main] expand scam-brand table (~120 brands)
 
-**Objective & Rationale**: a public form on the website sending a reported scam/threat domain into the scan queue (GDPR-aware, anti-abuse limits). Owner decided mid-verification that the form is not needed: "revert all". Full arc in one entry since the feature commits and their revert are all in history.
+**Objective & Rationale**: grow `SCAM_BRANDS` with well-known Finnish and international brands so their lookalikes get caught; owner picked all four groups plus Oracle and pre-approved implementation once the plan was checked.
 
 **Implementation Plan Summary**:
-- Plan: [report-form.md](file:///Users/markus/nxd/.agents/plans/report-form.md) — approved 2026-12-05 (complexity 7/10, plan review 3 rounds clean).
-- Shipped as `4461de9` + `f901088` (button alignment fix): public `POST /api/report` (first internet-facing api route; Caddy proxies only that path on `{$ROOT_DOMAIN}`), in-memory rate limits (per-IP 10/h, global 200/day), honeypot + ~3 s time-trap, `api-ctl submitScan` → five public statuses, EN+FI form + privacy text, KI + Finnish docs, tests.
-- Reverted as `60ad88c` (`git revert` of both commits — tree byte-identical to `61ab818`, verified by empty `git diff 61ab818`). Code remains in history if the feature returns.
+- Plan: [scam-brands-batch.md](file:///Users/markus/nxd/.agents/plans/scam-brands-batch.md) — approved (pre-approved by owner).
+- 119 new `ScanBrand` entries with scout-verified official domains; `CT_QUERY_KEYWORDS` now also queries hyphenated official-domain spellings (f-secure, k-citymarket, t-mobile…); crt.sh query count 44 → 158 in `tests/core/scamwatch/discovery.test.ts`.
 
 **Walkthrough Summary**:
-- Implementation ran in parallel chunks (self: api/route/Caddy/api-ctl; delegates: template, tests, docs); `npm run check` green (927 tests).
-- Change reviews: feature round 1 found 4 issues (1 medium — a route test could have reached real `ctl()`/sudo on the server; fixed by dropping it), round 2 clean; button-alignment fix and the revert each reviewed clean.
-- Deployed `4461de9` on mini; owner verified live: form answers, `example.com` report landed with source `web` and scanned legitimate (nothing blocked), rate limit returned `429`, GET probes refused, `deploy status` in sync.
-- Owner then asked to revert everything; revert committed `60ad88c` and pushed; revert review clean (no leftover references).
+- Three domain-verification scouts produced the official-domain lists; bank country sites (Avanza/DNB/SEB/Swedbank) filled in by hand.
+- Change review round 1 found 3 issues: seven "official" domains not brand-controlled (tokmanni.com parked/UDRP, aldi.fi/.se/.no third-party or parked, circlek.fi NXDOMAIN, glsitaly.com a different company, omio.de unrelated) — removed/swapped after live DNS+title checks; hyphenated spellings invisible to crt.sh queries — fixed by deriving them from officialDomains; three sort-order slips — fixed. Round 2 clean.
+- Local checks green: tsc, eslint (changed files), prettier, 907/907 tests. Repo-wide eslint still flags the pre-existing `.agents/report-probe.cjs` scratch file (unrelated).
 
 **Evidence**:
-- Verified: deploy + owner live checks — owner-pasted `scan-queue` (example.com · web · legitimate · rejected), form answer on nxd.fi, rate-limit `429`s, `deploy status` repo=deployed=`4461de9`.
-- Verified: revert tree-identical to `61ab818` — `git diff 61ab818` empty, command output this session.
-- Verified: `npm run check` green pre-revert; revert restores a previously-green tree.
-- Verified: revert change review no findings — `.agents/reports/verification-findings.md`.
-- Unverified: live site after the revert deploys (owner step below).
+- Verified: 169 brands, no dupes, 158 crt.sh queries — node script replicating CT_QUERY_KEYWORDS, this session.
+- Verified: `npm test` 907/907 pass, `tsc --noEmit` clean — command output this session.
+- Verified: change review round 2 no findings — `.agents/reports/verification-findings.md`.
+- Verified: bad domains reproduced by reviewer (DNS NXDOMAIN, parking pages, WIPO case) — report above.
 
 **Execution Rules**:
 - Owner docs in Finnish per conventions.md; change review before HANDOFF.
 
 **Current Status / TODOs**:
-- [x] plan, implementation, checks, reviews, deploy, owner verification
-- [x] owner decision: revert all → `60ad88c` pushed
-- [x] owner: `deploy` + `file-check accept` + `build-public-page` + `public-page on` on mini — `deploy status` repo=deployed=`60ad88c`, form gone from nxd.fi, `POST /api/report` refused again (socket hang up, verified by probe)
-- [x] finalize: roadmap note added for parked report-a-domain item
+- [x] plan, implement, local checks, change review (2 rounds), commit `24f61cd`, push
+- [x] deploy on mini — owner ran `deploy` + `file-check accept` + `check`: `deployed 24f61cd`, WORKS, discovery sources ran (ct/phishtank/traficom 23m ago)
 
-**Blockers**: None
-
-**Files Modified**: docs/work-log.md (this entry), docs/plans/roadmap.md (parked-item note); all feature files reverted by `60ad88c`
-**Plan**: .agents/plans/report-form.md
-**Git Context**: 4461de9 add public scam report form to the scan queue · f901088 align the report button with the input field · 60ad88c revert public scam report form (all pushed)
-**Cycle**: Started 2026-12-05 21:38; Finished 2026-12-06 08:47; Plan rounds 3; Change rounds 4 (feature 2, alignment 1, revert 1); Owner steps 5/5
-
+**Plan**: /Users/markus/nxd/.agents/plans/scam-brands-batch.md
+**Git Context**: 24f61cd add 119 brands to the scam-brand table
+**Cycle**: Started 2026-12-06 11:06; Finished 2026-12-06 11:57; Plan rounds 1; Change rounds 2; Owner steps 2/2
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (60ad88c)
-**Deployed**: Yes (60ad88c — owner `deploy status` output this session)
+**Pushed**: Yes (24f61cd)
+**Deployed**: Yes (24f61cd)
 **Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
