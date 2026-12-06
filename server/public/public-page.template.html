@@ -661,18 +661,24 @@
         text-align: center
       }
 
-      /* segmented control: full width, two per row — four across
-         squeezes the longest label off its segment on phone widths */
+      /* segmented control: one scrollable row — four equal segments
+         squeeze the longest label off its segment on phone widths */
       html.js .tabs {
         width: 100%;
-        border-radius: 10px
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        border-radius: 10px;
+        scrollbar-width: none
+      }
+
+      .tabs::-webkit-scrollbar {
+        display: none
       }
 
       .tabs button {
-        flex: 1 1 calc(50% - 2px);
-        min-width: 0;
-        padding: 8px 6px;
-        white-space: normal;
+        flex: 0 0 auto;
+        padding: 8px 12px;
+        white-space: nowrap;
         line-height: 1.25
       }
 
