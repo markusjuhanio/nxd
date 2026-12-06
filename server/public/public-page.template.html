@@ -556,7 +556,9 @@
     .report-form {
       display: none;
       flex-wrap: wrap;
-      align-items: center;
+      /* bottom-align: the label carries a caption above the input, so
+         centering would float the button above the input's middle */
+      align-items: flex-end;
       gap: 10px
     }
 
