@@ -1,48 +1,49 @@
-## [2026-12-05 22:17] [nxd] [main] public scam-report form → scan queue
+## [2026-12-05 21:28] [nxd] [main] dependency audit warning fix
 
-**Objective & Rationale**: a public form on the website that sends a reported scam/threat domain into the existing scan queue; GDPR-aware, with anti-abuse limits. Owner decisions this session: domain field only (no comment/email), visitor sees the four free precheck answers plus "received".
+**Objective & Rationale**: remove the npm audit warnings by updating locked development dependency versions without changing service code.
 
 **Implementation Plan Summary**:
-- Plan: [report-form.md](file:///Users/markus/nxd/.agents/plans/report-form.md) — approved by owner 2026-12-05 (Planned, complexity 7/10, plan review 3 rounds clean).
-- New `POST /api/report` on the api service — its first public route; Caddy `{$ROOT_DOMAIN}` proxies only that path+method to `127.0.0.1:8080`, everything else still aborts.
-- In-memory sliding-window rate limits (per-IP 10/hour, global 200/day), honeypot field, ~3 s time-trap, JSON-only; `api-ctl submitScan` action returns only `{host,status}`; `submitScan` gains an optional `source` param (`'web'`).
-- Reporter IP: api per-request logs off for this route (`LogController.disableRequestLogging` function form — the non-deprecated `disableRequestLogging` top-level option fails eslint `no-deprecated`; route errorHandler + `sendError` extracted in `handlers.ts`); Caddy access log keeps it under the existing 24 h abuse-log disclosure.
+- Plan: [dependency-warning-fix.md](file:///Users/markus/nxd/.agents/plans/dependency-warning-fix.md) — approved by owner 2026-12-05 (Planned, complexity 2/10).
+- Update only `package-lock.json`; `fastify` and application code stay unchanged.
+- Verify locally with audit, production audit and the full check; after push the owner deploys on `mini`.
 
 **Walkthrough Summary**:
-- Plan review round 1 found 5 issues (2 high): privacy text promised no IP in logs while Caddy's access log records it — reworded to match the existing 24 h disclosure; `disableRequestLogging` wrongly placed as a route option — moved to server level. Rounds 2–3 fixed a bad snippet and the fastify deprecation note; final round clean.
-- Implemented in parallel chunks: api route/schema/limiter/Caddy/api-ctl/submit.ts (self), EN+FI template form + privacy text, tests (node:test — vitest was a wrong guess in the spawn prompt, worker self-corrected), KI + Finnish manual docs.
-- Change review round 1: 4 findings (1 medium, 3 low). Medium — two route tests reached `ctl()` and spawned real sudo (on the Linux server they would have enqueued `example.com` for real): the extra-property test was deleted, the honeypot test kept (it returns before `ctl()`), ajv `removeAdditional`/`coerceTypes` behavior documented in a `reportSchema.ts` comment. Lows — `web` added to scan-queue source lists, two Finnish grammar fixes. Round 2: no findings.
+- Cloud sandbox check showed 10 audit warnings before the fix and 0 after `npm audit fix`.
+- Cloud sandbox check after the fix passed typecheck, lint, Prettier and 907/907 tests; only `package-lock.json` changed there.
+- Local `npm audit fix` changed only `package-lock.json`; local audits now show 0 warnings and the full check passes 907/907 tests.
+- Independent change review round 1 found no issues.
+- Commit `05fdb5c` was pushed; the owner deploy, baseline accept, service check and deploy-status confirmation all passed on `mini`.
 
 **Evidence**:
-- Verified: plan approved — owner "y" this session.
-- Verified: plan review round 3 no findings — `.agents/reports/plan-review-report-form-r3.md`.
-- Verified: `check-plan.sh` prints `plan ok` — command output this session.
-- Verified: `npm run check` green — typecheck, eslint, prettier, 927/927 tests — command output this session.
-- Verified: change review round 2 no findings — `.agents/reports/verification-findings.md`; verifier also smoke-tested a live server in a temp copy (rate limit 429 after 10, honeypot 200, no IP in api logs).
-- Unverified: live `POST /api/report` through Caddy on the server (needs deploy — owner manual verification steps in the plan).
+- Verified: plan approved — owner answer `Approve` this session.
+- Verified: cloud `npm audit fix` result `found 0 vulnerabilities` — command output this session.
+- Verified: cloud `npm run check` passed 907/907 tests — command output this session.
+- Verified: local `npm audit` and `npm audit --production` both print `found 0 vulnerabilities` — command output this session.
+- Verified: local `npm run check` passed typecheck, lint, Prettier and 907/907 tests — command output this session.
+- Verified: independent change review round 1 reports no findings — `.agents/reports/verification-findings.md` read this session.
+- Verified: owner server steps passed — deploy, file-check accept, check and deploy-status confirmation this session.
 
-**Execution Rules**:
-- Follow the plan file; owner docs (manual) in Finnish per conventions.md; change review before HANDOFF.
+**Execution Rules**: do not edit application code; stop and report if anything except `package-lock.json` changes; no server commands from the Mac.
 
 **Current Status / TODOs**:
-- [x] plan written, reviewed (3 rounds), approved by owner
-- [x] implement plan steps 1–10 (ratelimit, schema, route, server.ts, api-ctl, submit.ts, Caddyfile, template, tests, docs)
-- [x] `npm run check` green (927 tests)
-- [x] change review — round 2 no findings
-- [ ] owner approves commit (roadmap.md done-note for parked report-a-domain item lands with the commit — it carries the commit hash)
-- [ ] owner manual verification after push (deploy → curl probes → form check → deploy status)
+- [x] check the warnings and fix in a cloud copy
+- [x] plan approved
+- [x] apply the dependency update locally
+- [x] local checks + independent change review
+- [x] owner commit decision
+- [x] after push: deploy, file-check accept, check
 
-**Blockers**: None — working tree clean at plan approval.
+**Blockers**: None
 
-**Files Modified**: api/{server/{ratelimit,server,handlers}.ts,schemas/reportSchema.ts,routes/reportRoutes.ts}, commands/api/api-ctl.ts, core/scamwatch/submit.ts, server/caddy/Caddyfile, server/public/public-page.template.html, tests/{api/routes/reportRoutes.test.ts,api/server/ratelimit.test.ts,commands/api/api-ctl.test.ts,core/scamwatch/queue.test.ts,server/public-page-template.test.ts}, docs/{work-log.md,ki/{conventions.md,core/01-shared-core.md,server/01-architecture-and-flow.md,server/03-security-and-networking.md,server/05-monitoring-and-cli.md},manual/{01-manual.md,02-reference.md}}
-**Plan**: .agents/plans/report-form.md
-**Git Context**: 61ab818 finalize work log for dependency audit warning fix (HEAD, pushed); all task changes uncommitted
-**Cycle**: Started 2026-12-05 21:38; Finished -; Plan rounds 3; Change rounds 2; Owner steps -/-
+**Files Modified**: package-lock.json, docs/work-log.md, docs/work-log-archive/2026-12.md
+**Plan**: [dependency-warning-fix.md](file:///Users/markus/nxd/.agents/plans/dependency-warning-fix.md)
+**Git Context**: 05fdb5c update vulnerable development dependencies
+**Cycle**: Started 2026-12-05 21:15; Finished 2026-12-05 21:28; Plan rounds 0 (skipped — Complexity 1-3); Change rounds 1; Owner steps 3/3
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (05fdb5c)
+**Deployed**: Yes (05fdb5c)
+**Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 

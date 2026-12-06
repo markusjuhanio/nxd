@@ -26,7 +26,7 @@ import {
 // reuse, active-row dedupe, and same-host error backoff run first. A
 // full queue is reported without storing the host. `lane` picks the
 // budget lane and `source` the discovery source tag ('user' submits
-// pass '' for CLI/manual, 'web' for the public report form).
+// pass '').
 const submitCore = async (
   ctx: ServerContext,
   host: string,
@@ -134,15 +134,13 @@ const submitCore = async (
   }
 };
 
-// Manual/CLI submission — always the user lane; `source` tags non-CLI
-// origins (the public form passes 'web').
+// Manual/CLI submission — always the user lane with no discovery source.
 export const submitScan = async (
   ctx: ServerContext,
   input: string,
-  source = '',
 ): Promise<ScanSubmitResult> => {
   const host = canonicalScanHost(input);
-  return submitCore(ctx, host, 'user', source);
+  return submitCore(ctx, host, 'user', '');
 };
 
 // Background discovery submission. The seen check and the

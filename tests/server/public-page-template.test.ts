@@ -31,41 +31,6 @@ void test('public page template loads no external script or style assets', () =>
   assert.doesNotMatch(template, /@import\b/i);
 });
 
-void test('public page template carries the report form in both languages', () => {
-  // form shell: section, form, honeypot field, domain input, live status
-  for (const needle of [
-    '<section class="report">',
-    '<form id="report"',
-    'name="website"',
-    'name="domain"',
-    'id="report-status"',
-    'aria-live="polite"',
-  ]) {
-    assert.ok(template.includes(needle), needle);
-  }
-  // the submit script posts to the proxied endpoint with both fields
-  assert.ok(template.includes("fetch('/api/report'"));
-  assert.ok(template.includes('getElementById'));
-  // every public status has an EN and an FI text — the strings are
-  // produced by api-ctl submitScan and consumed here; both change together
-  for (const status of [
-    'blocked',
-    'nonexistent',
-    'official',
-    'received',
-    'whitelisted',
-  ]) {
-    assert.equal(
-      template.split(`${status}:`).length - 1,
-      2,
-      `${status} needs an en and a fi text`,
-    );
-  }
-  // EN and FI headings for the section
-  assert.ok(template.includes('>Report a scam site<'));
-  assert.ok(template.includes('>Ilmoita huijaussivu<'));
-});
-
 void test('public page template font URLs match the local font files', () => {
   const urls = [...template.matchAll(/url\(([^)]+)\)/g)].map((m) =>
     m[1].replaceAll('"', '').replaceAll("'", ''),
