@@ -64,19 +64,23 @@ const GENERIC_KEYWORDS = ['vipps', 'pankki'] as const;
 
 // crt.sh keyword queries — canonBrand of every SCAM_BRANDS key, min
 // length 4 (op/dna/yle stay out: crt.sh would return floods of
-// unrelated certs), plus GENERIC terms. Each entry costs one crt.sh
+// unrelated certs), plus the hyphenated spellings of official domains
+// (canonBrand strips '-', so 'f-secure.com' certs need 'f-secure' as a
+// query), plus GENERIC terms. Each entry costs one crt.sh
 // request per run, so the list stays derived, not hand-copied —
 // adding a brand to SCAM_BRANDS is the only edit needed. A key that
 // contains another keyword is dropped: crt.sh matches substrings, so
 // 'pankki' already covers poppankki/spankki and 'kanta' covers
 // omakanta — separate queries would only add requests.
 const CT_QUERY_KEYWORDS = (() => {
+  const spellings = SCAM_BRANDS.flatMap((b) => [
+    canonBrand(b.key),
+    ...b.officialDomains
+      .map((d) => d.split('.').at(-2) ?? '')
+      .filter((s) => s.includes('-')),
+  ]);
   const all = [
-    ...new Set(
-      SCAM_BRANDS.map((b) => canonBrand(b.key))
-        .filter((k) => k.length >= 4)
-        .concat(GENERIC_KEYWORDS),
-    ),
+    ...new Set(spellings.filter((k) => k.length >= 4).concat(GENERIC_KEYWORDS)),
   ];
   return all.filter((k) => !all.some((o) => o !== k && k.includes(o)));
 })();
