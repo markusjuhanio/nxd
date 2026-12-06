@@ -233,7 +233,7 @@ Data model from day one: an optional partner level above accounts (partner → a
 After API v1 (parked, recorded so nothing is lost — work-log 2026-11-09):
 
 - Public page, test-a-domain: answer blocked/allowed per public profile + list name (like `why`), never the IP — strict input validation, rate limits, no logging, caching; Pi-hole v6 API search could be the base (not checked).
-- Public page, report-a-domain: spam protection, rate limits, review queue, never auto-block, privacy text for reporter data (mailto flow exists since 2026-11-09).
+- Public page, report-a-domain: spam protection, rate limits, review queue, never auto-block, privacy text for reporter data (mailto flow exists since 2026-11-09). Built, deployed and owner-verified 2026-12-05/06, then reverted the same week per owner decision — commits `4461de9` + `f901088`, revert `60ad88c`; the code stays in git history if the item is picked up again.
 - Per-profile stats beyond 90 days as monthly totals (idea tied to app.nxd.fi/Pro; privacy text updated at the same time).
 - Pro subscription "coming soon" note on the page only once decided; needs a business, payments, privacy text.
 - Add `api`/`frontend` (app) DNS domains when implemented (`docs/work-log-archive/2026-10.md:126`).

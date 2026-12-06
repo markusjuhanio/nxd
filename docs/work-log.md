@@ -26,66 +26,19 @@
 **Current Status / TODOs**:
 - [x] plan, implementation, checks, reviews, deploy, owner verification
 - [x] owner decision: revert all → `60ad88c` pushed
-- [ ] owner: `deploy` + `build-public-page` on mini, confirm form/endpoint gone (`deploy status` → `60ad88c`)
-- [ ] finalize: work-log close + roadmap note for parked report-a-domain item ("built, verified, reverted — code in `4461de9`/`f901088`")
+- [x] owner: `deploy` + `file-check accept` + `build-public-page` + `public-page on` on mini — `deploy status` repo=deployed=`60ad88c`, form gone from nxd.fi, `POST /api/report` refused again (socket hang up, verified by probe)
+- [x] finalize: roadmap note added for parked report-a-domain item
 
 **Blockers**: None
 
-**Files Modified**: docs/work-log.md (this entry); all feature files reverted by `60ad88c`
+**Files Modified**: docs/work-log.md (this entry), docs/plans/roadmap.md (parked-item note); all feature files reverted by `60ad88c`
 **Plan**: .agents/plans/report-form.md
-**Git Context**: HEAD `60ad88c` revert public scam report form (pushed, in sync with origin)
-**Cycle**: Started 2026-12-05 21:38; Finished -; Plan rounds 3; Change rounds 4 (feature 2, alignment 1, revert 1); Owner steps 4/5
+**Git Context**: 4461de9 add public scam report form to the scan queue · f901088 align the report button with the input field · 60ad88c revert public scam report form (all pushed)
+**Cycle**: Started 2026-12-05 21:38; Finished 2026-12-06 08:47; Plan rounds 3; Change rounds 4 (feature 2, alignment 1, revert 1); Owner steps 5/5
 
 **Verification Status**: Verified - No Issues
 **Pushed**: Yes (60ad88c)
-**Deployed**: No — `60ad88c` not yet deployed on mini (deployed version is still `4461de9` with the form live until owner deploys)
-**Status**: In progress
-
-## [2026-12-05 21:28] [nxd] [main] dependency audit warning fix
-
-**Objective & Rationale**: remove the npm audit warnings by updating locked development dependency versions without changing service code.
-
-**Implementation Plan Summary**:
-- Plan: [dependency-warning-fix.md](file:///Users/markus/nxd/.agents/plans/dependency-warning-fix.md) — approved by owner 2026-12-05 (Planned, complexity 2/10).
-- Update only `package-lock.json`; `fastify` and application code stay unchanged.
-- Verify locally with audit, production audit and the full check; after push the owner deploys on `mini`.
-
-**Walkthrough Summary**:
-- Cloud sandbox check showed 10 audit warnings before the fix and 0 after `npm audit fix`.
-- Cloud sandbox check after the fix passed typecheck, lint, Prettier and 907/907 tests; only `package-lock.json` changed there.
-- Local `npm audit fix` changed only `package-lock.json`; local audits now show 0 warnings and the full check passes 907/907 tests.
-- Independent change review round 1 found no issues.
-- Commit `05fdb5c` was pushed; the owner deploy, baseline accept, service check and deploy-status confirmation all passed on `mini`.
-
-**Evidence**:
-- Verified: plan approved — owner answer `Approve` this session.
-- Verified: cloud `npm audit fix` result `found 0 vulnerabilities` — command output this session.
-- Verified: cloud `npm run check` passed 907/907 tests — command output this session.
-- Verified: local `npm audit` and `npm audit --production` both print `found 0 vulnerabilities` — command output this session.
-- Verified: local `npm run check` passed typecheck, lint, Prettier and 907/907 tests — command output this session.
-- Verified: independent change review round 1 reports no findings — `.agents/reports/verification-findings.md` read this session.
-- Verified: owner server steps passed — deploy, file-check accept, check and deploy-status confirmation this session.
-
-**Execution Rules**: do not edit application code; stop and report if anything except `package-lock.json` changes; no server commands from the Mac.
-
-**Current Status / TODOs**:
-- [x] check the warnings and fix in a cloud copy
-- [x] plan approved
-- [x] apply the dependency update locally
-- [x] local checks + independent change review
-- [x] owner commit decision
-- [x] after push: deploy, file-check accept, check
-
-**Blockers**: None
-
-**Files Modified**: package-lock.json, docs/work-log.md, docs/work-log-archive/2026-12.md
-**Plan**: [dependency-warning-fix.md](file:///Users/markus/nxd/.agents/plans/dependency-warning-fix.md)
-**Git Context**: 05fdb5c update vulnerable development dependencies
-**Cycle**: Started 2026-12-05 21:15; Finished 2026-12-05 21:28; Plan rounds 0 (skipped — Complexity 1-3); Change rounds 1; Owner steps 3/3
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (05fdb5c)
-**Deployed**: Yes (05fdb5c)
+**Deployed**: Yes (60ad88c — owner `deploy status` output this session)
 **Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
