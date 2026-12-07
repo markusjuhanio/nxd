@@ -13,7 +13,11 @@ import type { ScanQueueRow } from '../../core/scamwatch/queue.ts';
 import type { ScanAttemptSuccess } from '../../core/scamwatch/scanner.ts';
 
 import { scanEntryList } from '../../core/lists/entries.ts';
-import { localYmdHms, numOrDash, strOrDash } from '../../core/pure/format.ts';
+import {
+  formatLocalDateTime,
+  numberOrDash,
+  stringOrDash,
+} from '../../core/pure/format.ts';
 import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { submitScan } from '../../core/scamwatch/submit.ts';
@@ -55,10 +59,10 @@ export const main = async (
     row('reason', result.evaluation.reason);
     row('outcome', result.output.outcome);
     row('confidence', result.output.confidence);
-    row('acus', numOrDash(result.acusConsumed));
-    row('cost', numOrDash(result.onDemandUsage, '$'));
+    row('acus', numberOrDash(result.acusConsumed));
+    row('cost', numberOrDash(result.onDemandUsage, '$'));
     row('brand', result.evaluation.brandKey ?? '-');
-    row('evidence', strOrDash(result.evidenceText));
+    row('evidence', stringOrDash(result.evidenceText));
     row('json', result.jsonPath);
     row('review', result.reviewPath);
 
@@ -81,9 +85,9 @@ export const main = async (
 
   const errorRows = (queueRow: ScanQueueRow) => {
     row('answer', 'scan error');
-    row('error', strOrDash(queueRow.error));
-    row('acus', numOrDash(queueRow.acus));
-    row('cost', numOrDash(queueRow.cost, '$'));
+    row('error', stringOrDash(queueRow.error));
+    row('acus', numberOrDash(queueRow.acus));
+    row('cost', numberOrDash(queueRow.cost, '$'));
 
     if (queueRow.sessionId !== '') {
       row('json', join(ctx.scanDir, `${queueRow.sessionId}.json`));
@@ -102,9 +106,9 @@ export const main = async (
       break;
     case 'cached':
       row('answer', 'reused cached scan result');
-      row('outcome', strOrDash(submission.row.outcome));
-      row('verdict', strOrDash(submission.row.verdict));
-      row('cache until', localYmdHms(submission.row.cacheUntilMs));
+      row('outcome', stringOrDash(submission.row.outcome));
+      row('verdict', stringOrDash(submission.row.verdict));
+      row('cache until', formatLocalDateTime(submission.row.cacheUntilMs));
       break;
     case 'active':
       row(
@@ -117,7 +121,7 @@ export const main = async (
       break;
     case 'backoff':
       row('answer', 'scan failed recently; retry later');
-      row('error', strOrDash(submission.row.error));
+      row('error', stringOrDash(submission.row.error));
       break;
     case 'queue-full':
       row('answer', 'queue is full; scan was not stored');

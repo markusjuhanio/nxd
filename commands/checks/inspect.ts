@@ -9,7 +9,11 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 import { maskCategories } from '../../core/cdb/records.ts';
 import { getInspect } from '../../core/checks/profile.ts';
 import { whitelistRules } from '../../core/lists/whitelist.ts';
-import { joinOrDash, localHm, qpsText } from '../../core/pure/format.ts';
+import {
+  formatLocalTime,
+  formatQpsLimit,
+  joinOrDash,
+} from '../../core/pure/format.ts';
 import { ownDomainShown } from '../../core/pure/validate.ts';
 import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
@@ -20,7 +24,8 @@ const catsText = (mask: number): string => {
   return joinOrDash(maskCategories(mask), ', ');
 };
 
-const qps = (n: number): string => qpsText(n === 0 ? undefined : String(n));
+const qps = (n: number): string =>
+  formatQpsLimit(n === 0 ? undefined : String(n));
 
 const ruleKey = (r: OwnRule): string =>
   `${r.below ? 'regex' : 'exact'}:${r.name}`;
@@ -51,7 +56,9 @@ const profileBlock = (
   );
   row(
     'debug',
-    rec.debugUntil === 0 ? 'off' : `until ${localHm(rec.debugUntil * 1000)}`,
+    rec.debugUntil === 0
+      ? 'off'
+      : `until ${formatLocalTime(rec.debugUntil * 1000)}`,
   );
   row('stats', rec.statsOff ? 'off' : 'on');
   row('threats', rec.threatlogOff ? 'off' : 'on');

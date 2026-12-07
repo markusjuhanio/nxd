@@ -10,7 +10,7 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { RatelimitStats } from './ratelimit.ts';
 import type { StatTotals } from './stats.ts';
 
-import { daysAgoYmd, legacyProfileKey } from '../pure/format.ts';
+import { formatDateDaysAgo, legacyProfileKey } from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { storeProfiles } from '../users/users.ts';
 import { readRatelimit } from './ratelimit.ts';
@@ -108,6 +108,6 @@ export const getUsage = (ctx: ServerContext, days: number): UsageData => {
     firstDay,
     limits: readRatelimit(ctx),
     total: sumOf('_all'),
-    windowStart: daysAgoYmd(days - 1, nowMs),
+    windowStart: formatDateDaysAgo(days - 1, nowMs),
   };
 };

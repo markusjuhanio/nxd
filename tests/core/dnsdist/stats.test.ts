@@ -46,7 +46,7 @@ void test('statsDayFiles / statsSum', () => {
     queries: 5,
   });
   assert.deepEqual(sums.get('_all'), { blocked: 5, queries: 100 });
-  // missing days are simply absent; NF != 3 lines are ignored (awk parity)
+  // missing days are simply absent; rows without exactly three fields are ignored
   const { ctx: ctx2 } = makeCtx(
     { stats: { '2026-11-14': 'k 1 2 3\nk2 4\n\n_all 7 1\n' } },
     NOW,
@@ -57,13 +57,13 @@ void test('statsDayFiles / statsSum', () => {
   assert.equal(s2.has('k2'), false);
 });
 
-void test('statsSum awk numeric coercion', () => {
+void test('statsSum leading-number parsing', () => {
   const { ctx } = makeCtx(
     { stats: { '2026-11-14': 'k 12abc 2.5\nk 1e2 3\n' } },
     NOW,
   );
   const s = statsSum(ctx, 1, NOW);
-  // awk: "12abc" → 12, "2.5" → 2.5, "1e2" → 100
+  // leading numbers are parsed: "12abc" → 12, "2.5" → 2.5, "1e2" → 100
   assert.deepEqual(s.get('k'), { blocked: 5.5, queries: 112 });
 });
 
@@ -84,8 +84,7 @@ void test('statsAllTime', () => {
     {
       stats: {
         '0000-00-00': '_all 1 0\n', // glob match (old day name)
-        // no trailing newline → cat merges it with the next file's first
-        // record, exactly like the bash pipeline's single awk stream
+        // no trailing newline joins this row with the next file's first row
         '2026-11-13': '_all 100 5',
         '2026-11-14': 'x 1 2\n_all 7 2\n_all onlywords\n',
         backup: '_all 999 999\n', // 12 chars → glob does not match
@@ -94,8 +93,8 @@ void test('statsAllTime', () => {
     },
     NOW,
   );
-  // merged first record '_all 100 5x 1 2' → q+=100, b+=awkNum('5x')=5;
-  // '_all 7 2' → +7/+2; '_all onlywords' → +0/+0 (awk coercion)
+  // merged first record '_all 100 5x 1 2' adds 100 queries and 5 blocked;
+  // '_all 7 2' adds 7/2; '_all onlywords' adds 0/0
   assert.deepEqual(statsAllTime(ctx), { blocked: 7, queries: 110 });
 });
 

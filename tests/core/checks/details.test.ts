@@ -35,8 +35,8 @@ void test('getDetails log window → typed rows', async () => {
   });
   ctx.deps.runner = runner;
   const d = await getDetails(ctx);
-  // the whole window is `other`: 5 reqs, count-desc with the
-  // sortNumDesc whole-line tiebreak (statuses 500 before 404, the
+  // the whole window is `other`: 5 reqs, highest count first with
+  // reverse whole-line order for ties (statuses 500 before 404, the
   // /wp-login.php path sorts ahead of /dns-*)
   assert.equal(d.other.reqs, 5);
   assert.equal(d.other.ipCount, 4);

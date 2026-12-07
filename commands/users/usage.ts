@@ -5,7 +5,11 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { getUsage } from '../../core/dnsdist/usage.ts';
-import { cmpStr, fmt, padLeft } from '../../core/pure/format.ts';
+import {
+  compareStrings,
+  formatThousands,
+  padLeft,
+} from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
@@ -16,7 +20,7 @@ const pct = (blocked: number, total: number): string => {
 
 // row prints one line: count, percent and name, padded to fixed widths
 const row = (n: number | string, name: string, p: string): string => {
-  return `  ${padLeft(fmt(n), 7)} · ${padLeft(p, 5)} · ${name}\n`;
+  return `  ${padLeft(formatThousands(n), 7)} · ${padLeft(p, 5)} · ${name}\n`;
 };
 
 interface SortRow {
@@ -29,7 +33,7 @@ interface SortRow {
 // sort by query count, highest first; equal counts sort by the whole
 // line, ascending.
 const sortRows = (rows: SortRow[]): SortRow[] => {
-  return rows.sort((a, b) => b.n - a.n || cmpStr(a.line, b.line));
+  return rows.sort((a, b) => b.n - a.n || compareStrings(a.line, b.line));
 };
 
 export const main = (ctx: ServerContext, args: string[], io: Io): number => {

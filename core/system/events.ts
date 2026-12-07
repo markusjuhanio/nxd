@@ -10,7 +10,7 @@ import type { StreamHandle } from '../runtime/exec-stream.ts';
 import { makeIpTagger } from '../checks/iptag.ts';
 import { parseRatelimitEntries } from '../dnsdist/ratelimit.ts';
 import { dohDelta, dohDump } from '../dnsdist/stats.ts';
-import { localYmdHms } from '../pure/format.ts';
+import { formatLocalDateTime } from '../pure/format.ts';
 import { parseWgShowRows } from '../pure/wireguard.ts';
 import { bin } from '../runtime/bin.ts';
 import { stream } from '../runtime/exec-stream.ts';
@@ -48,7 +48,7 @@ const syslogTime = (line: string): string => {
 };
 
 // %H:%M:%S of epoch milliseconds, local time.
-const hms = (ms: number): string => localYmdHms(ms).slice(11);
+const hms = (ms: number): string => formatLocalDateTime(ms).slice(11);
 
 const nowHms = (): string => hms(Date.now());
 

@@ -10,7 +10,7 @@ import { gunzipSync } from 'node:zlib';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { cmpStr } from '../pure/format.ts';
+import { compareStrings } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { caddyEnv } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
@@ -178,7 +178,7 @@ export const caddyLogSince = (
 
   for (const name of names
     .filter((n) => /^access-.*\.log\.gz$/.test(n))
-    .sort(cmpStr)) {
+    .sort(compareStrings)) {
     let buf: Buffer;
     try {
       buf = readFileSync(join(ctx.caddyLogDir, name));

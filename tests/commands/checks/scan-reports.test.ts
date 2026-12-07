@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import type { ScanOutput } from '../../../core/scamwatch/verdicts.ts';
 
 import { main } from '../../../commands/checks/scan-reports.ts';
-import { localYmdHms } from '../../../core/pure/format.ts';
+import { formatLocalDateTime } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { makeCtx, makeIo, stderrText, stdoutText } from '../../helpers.ts';
 
@@ -107,8 +107,8 @@ void test('scan-reports lists newest first and latest prints the review', async 
   assert.equal(
     stdoutText(list.out),
     `scan-reports · 2\n` +
-      `  ${localYmdHms(Date.parse(TIME_NEW))} · example.org · rejected · legitimate · 22222222\n` +
-      `  ${localYmdHms(Date.parse(TIME_OLD))} · example.com · rejected · legitimate · 11111111\n`,
+      `  ${formatLocalDateTime(Date.parse(TIME_NEW))} · example.org · rejected · legitimate · 22222222\n` +
+      `  ${formatLocalDateTime(Date.parse(TIME_OLD))} · example.com · rejected · legitimate · 11111111\n`,
   );
 
   const latest = makeIo();
@@ -176,7 +176,7 @@ void test('scan-reports prints failed scan details without control characters or
     `scan-reports ${ID_OLD}\n` +
       '  error      · devin scan ended without complete output: suspended injected\n' +
       '  domain     · example.com\n' +
-      `  time       · ${localYmdHms(Date.parse(TIME_OLD))}\n` +
+      `  time       · ${formatLocalDateTime(Date.parse(TIME_OLD))}\n` +
       '  status     · suspended inactivity\n' +
       '  acus       · 1.5\n' +
       '  cost       · $0.12\n' +

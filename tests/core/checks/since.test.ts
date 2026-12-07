@@ -9,7 +9,7 @@ import {
   kernelJournal,
   resetCheckWindow,
 } from '../../../core/checks/since.ts';
-import { localYmdHms } from '../../../core/pure/format.ts';
+import { formatLocalDateTime } from '../../../core/pure/format.ts';
 import { bin } from '../../../core/runtime/bin.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
 import { makeCtx, makeRunner } from '../../helpers.ts';
@@ -48,7 +48,7 @@ void test('kernelJournal — argv, line split, ExecError on failure', async () =
     '_TRANSPORT=kernel',
   ]);
   assert.equal(calls[0]?.argv[2], '--since');
-  assert.equal(calls[0]?.argv[3], localYmdHms(since.sinceSec * 1000));
+  assert.equal(calls[0]?.argv[3], formatLocalDateTime(since.sinceSec * 1000));
   // a journalctl failure throws — callers decide their own tolerance
   const { ctx: ctx2 } = makeCtx({}, NOW);
   const { runner: r2 } = makeRunner({

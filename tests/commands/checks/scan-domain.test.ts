@@ -11,7 +11,10 @@ import type { ScanOutput } from '../../../core/scamwatch/verdicts.ts';
 
 import { main } from '../../../commands/checks/scan-domain.ts';
 import { scanEntryRemove } from '../../../core/lists/entries.ts';
-import { localYmd, localYmdHms } from '../../../core/pure/format.ts';
+import {
+  formatLocalDate,
+  formatLocalDateTime,
+} from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { scanQueueDbPath } from '../../../core/scamwatch/queue.ts';
 import { scanQueueStatus } from '../../../core/scamwatch/status.ts';
@@ -198,7 +201,7 @@ void test('scan-domain prints scan verdict, proposed entry, artifact paths and n
   assert.ok(
     text.includes(
       'proposed entry:\n! ' +
-        localYmd(NOW) +
+        formatLocalDate(NOW) +
         ' scan-domain posti\n||posti-example.com^\n',
     ),
   );
@@ -316,7 +319,9 @@ void test('scan-domain reuses the cached result once the block is lifted', async
   assert.ok(text.includes('  verdict      · candidate\n'));
   // scam outcomes cache for 6h (markDone, core/scamwatch/queue.ts)
   assert.ok(
-    text.includes(`  cache until  · ${localYmdHms(NOW + 6 * 3600 * 1000)}\n`),
+    text.includes(
+      `  cache until  · ${formatLocalDateTime(NOW + 6 * 3600 * 1000)}\n`,
+    ),
   );
   assert.ok(text.endsWith('nothing was blocked\n'));
 });

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/checks/inspect.ts';
-import { localHm, padRight } from '../../../core/pure/format.ts';
+import { formatLocalTime, padRight } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   fixtureCtx,
@@ -24,7 +24,7 @@ const irow = (label: string, value: string): string =>
   `  ${padRight(label, 10)} · ${value}\n`;
 
 const DEBUG_UNTIL = 1893456000; // FIXTURE.debug's a1x_liisa epoch
-const debugText = `until ${localHm(DEBUG_UNTIL * 1000)}`;
+const debugText = `until ${formatLocalTime(DEBUG_UNTIL * 1000)}`;
 
 void test('inspect usage errors', async () => {
   const { ctx } = fixtureCtx();

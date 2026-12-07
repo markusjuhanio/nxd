@@ -6,7 +6,7 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { getDebugState } from '../../core/dnsdist/debug.ts';
-import { localHm, readFields } from '../../core/pure/format.ts';
+import { formatLocalTime, splitFields } from '../../core/pure/format.ts';
 import { bin } from '../../core/runtime/bin.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
@@ -18,7 +18,7 @@ const ESC = '\u001b';
 
 // debug-log output lines end with the result field — dnsdist.conf's
 // debugLog writes `HH:MM:SS profile TYPE name result` and the
-// last readFields var keeps `blocked (<reason>)` whole. Map the result
+// last parsed field keeps `blocked (<reason>)` whole. Map the result
 // to the live palette; first match wins and anything unlisted returns
 // the line unchanged.
 const DEBUG_COLORS: [(result: string) => boolean, string][] = [
@@ -29,7 +29,7 @@ const DEBUG_COLORS: [(result: string) => boolean, string][] = [
 ];
 
 const colorDebugLine = (line: string): string => {
-  const result = readFields(line, 5)[4];
+  const result = splitFields(line, 5)[4];
   const col = DEBUG_COLORS.find(([test]) => test(result))?.[1];
   return col === undefined ? line : `${ESC}[${col}m${line}${ESC}[0m`;
 };
@@ -46,7 +46,7 @@ export const main = async (
   }
   const st = getDebugState(ctx, acct, user);
   io.out.write(
-    `debug log · ${st.user} · until ${localHm(st.expiresAt * 1000)} · ctrl+c to stop\n`,
+    `debug log · ${st.user} · until ${formatLocalTime(st.expiresAt * 1000)} · ctrl+c to stop\n`,
   );
   // tail the log; lines are colored by result on a tty
   // only — pipes stay plain

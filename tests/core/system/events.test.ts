@@ -6,7 +6,7 @@ import { test } from 'node:test';
 
 import type { SpawnHandler } from '../../helpers.ts';
 
-import { localYmdHms } from '../../../core/pure/format.ts';
+import { formatLocalDateTime } from '../../../core/pure/format.ts';
 import {
   dohWindow,
   liveEvents,
@@ -15,7 +15,7 @@ import {
 import { bin, fixtureCtx, makeRunner } from '../../helpers.ts';
 
 const ESC = '\u001b';
-const hms = (ms: number): string => localYmdHms(ms).slice(11);
+const hms = (ms: number): string => formatLocalDateTime(ms).slice(11);
 
 const ACCESS_LINES = [
   '{"ts":1763128800.2,"status":200,"duration":0.01,"request":{"remote_ip":"203.0.113.9","uri":"/dns-deadbeef?dns=x","method":"GET"}}',

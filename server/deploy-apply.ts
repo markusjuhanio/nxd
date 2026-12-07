@@ -18,7 +18,7 @@ import type { Io } from '../core/runtime/cli.ts';
 import type { ServerContext } from '../core/runtime/context.ts';
 import type { ManifestRow, PendingLink } from './deploy-scan.ts';
 
-import { localYmdHms } from '../core/pure/format.ts';
+import { formatLocalDateTime } from '../core/pure/format.ts';
 import { bin } from '../core/runtime/bin.ts';
 import { caddyEnv } from '../core/runtime/config.ts';
 import { NxdError } from '../core/runtime/errors.ts';
@@ -473,7 +473,7 @@ export const recordDeploy = (
   atomicWrite(lastPath, `${headId}\n`, 0o644);
   appendFileSync(
     ctx.deployLog,
-    `${localYmdHms(ctx.deps.nowMs ?? Date.now())} deployed ${headId}: ${changed} changed\n`,
+    `${formatLocalDateTime(ctx.deps.nowMs ?? Date.now())} deployed ${headId}: ${changed} changed\n`,
   );
   io.out.write(`deployed ${headId}. run file-check accept, then check\n`);
 };

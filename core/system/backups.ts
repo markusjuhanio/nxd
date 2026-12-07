@@ -19,7 +19,7 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { cmpStr, localYmd } from '../pure/format.ts';
+import { compareStrings, formatLocalDate } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { pipe } from '../runtime/exec-pipe.ts';
 import { run } from '../runtime/exec.ts';
@@ -204,7 +204,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
   }
 
   const nowMs = ctx.deps.nowMs ?? Date.now();
-  const d = localYmd(nowMs);
+  const d = formatLocalDate(nowMs);
   const w = mkdtempSync(join(tmpdir(), 'backup-'));
 
   // the umount below is unconditional: a disk that was already
@@ -294,7 +294,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
     // no match reports the ls-shaped diagnostic and the run fails
     const names = readdirSync(join(mnt, 'infra'))
       .filter((n) => /^infra-backup-.*\.tgz\.age$/.test(n))
-      .sort(cmpStr);
+      .sort(compareStrings);
     if (names.length === 0) {
       return {
         dfLine,

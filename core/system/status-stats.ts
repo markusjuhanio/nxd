@@ -8,7 +8,11 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { isStatsDayName, statsAllTime, statsSum } from '../dnsdist/stats.ts';
-import { cmpStr, localHm, localYmd } from '../pure/format.ts';
+import {
+  compareStrings,
+  formatLocalDate,
+  formatLocalTime,
+} from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { atomicWrite, isFile, rmForce } from '../runtime/fsx.ts';
 
@@ -36,13 +40,13 @@ export const publicStats = (ctx: ServerContext): void => {
     first =
       readdirSync(ctx.statsDir)
         .filter(isStatsDayName)
-        .sort(cmpStr)[0]
+        .sort(compareStrings)[0]
         ?.slice(0, 10) ?? '';
   } catch {
     /* unreadable dir → empty */
   }
   if (first === '') {
-    first = localYmd(nowMs);
+    first = formatLocalDate(nowMs);
   }
 
   // _all rows for 1/7/30 days
@@ -57,6 +61,6 @@ export const publicStats = (ctx: ServerContext): void => {
   parts.push(`{"q":${allTime.queries},"b":${allTime.blocked}}`);
 
   // one JSON line, trailing newline, written atomically
-  const body = `{"updated":"${localHm(nowMs)}","from":"${first}","p":[${parts.join(',')}]}\n`;
+  const body = `{"updated":"${formatLocalTime(nowMs)}","from":"${first}","p":[${parts.join(',')}]}\n`;
   atomicWrite(target, body, 0o644);
 };

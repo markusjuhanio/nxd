@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/checks/scan-entries.ts';
-import { localYmd } from '../../../core/pure/format.ts';
+import { formatLocalDate } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   getRow,
@@ -64,7 +64,7 @@ void test('add prints added/updated with the expiry date; list shows the row', a
   );
   assert.equal(
     stdoutText(add.out),
-    `added scam.example.com · expires ${localYmd(FIXTURE_NOW + 10 * DAY)}\n`,
+    `added scam.example.com · expires ${formatLocalDate(FIXTURE_NOW + 10 * DAY)}\n`,
   );
   // a re-add of the same host reports 'updated'
   const readd = makeIo();
@@ -74,7 +74,7 @@ void test('add prints added/updated with the expiry date; list shows the row', a
   );
   assert.equal(
     stdoutText(readd.out),
-    `updated scam.example.com · expires ${localYmd(FIXTURE_NOW + 7 * DAY)}\n`,
+    `updated scam.example.com · expires ${formatLocalDate(FIXTURE_NOW + 7 * DAY)}\n`,
   );
   const list = makeIo();
   assert.equal(await runMain(main, ctx, [], list.io), 0);
@@ -82,7 +82,7 @@ void test('add prints added/updated with the expiry date; list shows the row', a
   assert.ok(text.startsWith('scan-entries\n'));
   assert.ok(
     text.includes(
-      `  scam.example.com · - · active · expires ${localYmd(FIXTURE_NOW + 7 * DAY)} · manual\n`,
+      `  scam.example.com · - · active · expires ${formatLocalDate(FIXTURE_NOW + 7 * DAY)} · manual\n`,
     ),
   );
 });

@@ -4,7 +4,7 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { ago } from '../../core/pure/format.ts';
+import { formatAge } from '../../core/pure/format.ts';
 import {
   confirmOrCancel,
   isMainModule,
@@ -46,7 +46,7 @@ export const main = async (
     if (action === 'verify') {
       const result = await verifyPsk(ctx, ref);
       io.out.write(
-        `verify ${result.ip}: ok · handshake ${ago(result.ageSec)}\n`,
+        `verify ${result.ip}: ok · handshake ${formatAge(result.ageSec)}\n`,
       );
       return 0;
     }

@@ -2,7 +2,7 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { localYmdHms, numOrDash } from '../../core/pure/format.ts';
+import { formatLocalDateTime, numberOrDash } from '../../core/pure/format.ts';
 import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import {
@@ -64,7 +64,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     io.out.write(`${header}\n`);
     for (const report of shown) {
       io.out.write(
-        `  ${localYmdHms(report.scannedAtMs)} · ${report.domain} · ${report.verdict} · ${report.outcome} · ${report.id.slice(0, 8)}\n`,
+        `  ${formatLocalDateTime(report.scannedAtMs)} · ${report.domain} · ${report.verdict} · ${report.outcome} · ${report.id.slice(0, 8)}\n`,
       );
     }
     return 0;
@@ -87,10 +87,10 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   io.out.write(`scan-reports ${report.id}\n`);
   row('error', report.error ?? '-');
   row('domain', report.domain);
-  row('time', localYmdHms(report.scannedAtMs));
+  row('time', formatLocalDateTime(report.scannedAtMs));
   row('status', report.status);
-  row('acus', numOrDash(report.acusConsumed));
-  row('cost', numOrDash(report.onDemandUsage, '$'));
+  row('acus', numberOrDash(report.acusConsumed));
+  row('cost', numberOrDash(report.onDemandUsage, '$'));
   row('summary', report.summary);
   row('json', report.jsonPath);
   return 0;

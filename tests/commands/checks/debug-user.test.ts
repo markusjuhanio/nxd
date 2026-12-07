@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/checks/debug-user.ts';
-import { localHm } from '../../../core/pure/format.ts';
+import { formatLocalTime } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   FIXTURE,
@@ -40,7 +40,7 @@ void test('debug-user on/off lifecycle', async () => {
   const exp = Math.floor(NOW / 1000) + 5 * 60;
   assert.equal(
     stdoutText(out),
-    `debug on: a1x/liisa until ${localHm(exp * 1000)} (view: debug-log a1x liisa)\n`,
+    `debug on: a1x/liisa until ${formatLocalTime(exp * 1000)} (view: debug-log a1x liisa)\n`,
   );
   assert.deepEqual(storeDebugRows(ctx), [
     { acct: 'a1x', epoch: String(exp), user: 'liisa' },
@@ -67,7 +67,7 @@ void test('debug-user keeps other running entries + decimal minutes', async () =
   const exp = Math.floor(NOW / 1000) + 10 * 60;
   assert.equal(
     stdoutText(out),
-    `debug on: a1x/liisa until ${localHm(exp * 1000)} (view: debug-log a1x liisa)\n`,
+    `debug on: a1x/liisa until ${formatLocalTime(exp * 1000)} (view: debug-log a1x liisa)\n`,
   );
   // anna's still-running entry kept, liisa appended after it
   assert.deepEqual(storeDebugRows(ctx), [

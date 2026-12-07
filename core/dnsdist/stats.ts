@@ -7,11 +7,11 @@ import { readdirSync, unlinkSync } from 'node:fs';
 import type { ServerContext } from '../runtime/context.ts';
 
 import {
-  awkNum,
-  cmpStr,
-  daysAgoYmd,
+  compareStrings,
+  formatDateDaysAgo,
+  formatLocalDate,
   legacyUserKey,
-  localYmd,
+  parseLeadingNumber,
   userKey,
 } from '../pure/format.ts';
 import { atomicWrite, isReadableFile, readIfExists } from '../runtime/fsx.ts';
@@ -31,7 +31,7 @@ export const statsDayFiles = (
 ): StatDayFile[] => {
   const out: StatDayFile[] = [];
   for (let i = 0; i < days; i++) {
-    const ymd = daysAgoYmd(i, nowMs);
+    const ymd = formatDateDaysAgo(i, nowMs);
     const path = `${ctx.statsDir}/${ymd}.stats`;
     if (isReadableFile(path)) {
       out.push({ day: i, path, ymd });
@@ -53,12 +53,15 @@ export const todayTotals = (ctx: ServerContext, nowMs: number): StatTotals => {
     .find((l) => l.trim().split(/\s+/)[0] === '_all');
 
   const statF = allLine?.trim().split(/\s+/) ?? [];
-  return { blocked: awkNum(statF[2] ?? ''), queries: awkNum(statF[1] ?? '') };
+  return {
+    blocked: parseLeadingNumber(statF[2] ?? ''),
+    queries: parseLeadingNumber(statF[1] ?? ''),
+  };
 };
 
 // per-key query/blocked sums over the day files' 3-field rows:
-// fields split on whitespace runs, numbers coerce from the leading
-// numeric prefix (awkNum).
+// fields split on whitespace runs, and each count is read from the
+// leading number in its field.
 export const statsSum = (
   ctx: ServerContext,
   days: number,
@@ -78,8 +81,8 @@ export const statsSum = (
       }
 
       const cur = sums.get(f[0]) ?? { blocked: 0, queries: 0 };
-      cur.queries += awkNum(f[1]);
-      cur.blocked += awkNum(f[2]);
+      cur.queries += parseLeadingNumber(f[1]);
+      cur.blocked += parseLeadingNumber(f[2]);
       sums.set(f[0], cur);
     }
   }
@@ -123,7 +126,7 @@ export const statsAllTime = (ctx: ServerContext): StatTotals => {
   }
 
   let text = '';
-  for (const name of names.filter(isStatsGlobName).sort(cmpStr)) {
+  for (const name of names.filter(isStatsGlobName).sort(compareStrings)) {
     text += readIfExists(`${ctx.statsDir}/${name}`) ?? '';
   }
 
@@ -134,8 +137,8 @@ export const statsAllTime = (ctx: ServerContext): StatTotals => {
   for (const line of lines) {
     const f = line.split(/\s+/).filter((s) => s !== '');
     if (f[0] === '_all') {
-      out.queries += awkNum(f[1] ?? '');
-      out.blocked += awkNum(f[2] ?? '');
+      out.queries += parseLeadingNumber(f[1] ?? '');
+      out.blocked += parseLeadingNumber(f[2] ?? '');
     }
   }
   return out;
@@ -144,7 +147,7 @@ export const statsAllTime = (ctx: ServerContext): StatTotals => {
 // daily retention: per-profile rows are kept 90 days; the service
 // total (_all) is kept longer — one anonymous line per day.
 export const trimStats = (ctx: ServerContext, nowMs: number): void => {
-  const keepRows = daysAgoYmd(90, nowMs);
+  const keepRows = formatDateDaysAgo(90, nowMs);
 
   let names: string[];
   try {
@@ -153,8 +156,8 @@ export const trimStats = (ctx: ServerContext, nowMs: number): void => {
     return; // unreadable dir → nothing to trim
   }
 
-  for (const name of names.filter(isStatsGlobName).sort(cmpStr)) {
-    if (cmpStr(name.slice(0, 10), keepRows) >= 0) {
+  for (const name of names.filter(isStatsGlobName).sort(compareStrings)) {
+    if (compareStrings(name.slice(0, 10), keepRows) >= 0) {
       continue;
     }
 
@@ -192,7 +195,7 @@ export const trimStats = (ctx: ServerContext, nowMs: number): void => {
   for (const name of threats) {
     if (
       /^\d{4}-\d{2}-\d{2}\.log$/.test(name) &&
-      cmpStr(name.slice(0, 10), keepRows) < 0
+      compareStrings(name.slice(0, 10), keepRows) < 0
     ) {
       try {
         unlinkSync(`${ctx.threatsDir}/${name}`);
@@ -231,11 +234,11 @@ export const statsDrop = (
     return; // unreadable dir → nothing to do
   }
 
-  const todayName = `${localYmd(nowMs)}.stats`;
+  const todayName = `${formatLocalDate(nowMs)}.stats`;
   const re = new RegExp(`^${userKeyAlt(acct, user)}/${profileRe} `);
   const files = names
     .filter((n) => n.endsWith('.stats') && !n.startsWith('.'))
-    .sort(cmpStr);
+    .sort(compareStrings);
 
   for (const name of files) {
     if (name === todayName) {
@@ -275,13 +278,13 @@ export const threatDrop = (
   } catch {
     return;
   }
-  const todayName = `${localYmd(nowMs)}.log`;
+  const todayName = `${formatLocalDate(nowMs)}.log`;
   const re = new RegExp(
     `^\\d\\d:\\d\\d:\\d\\d ${userKeyAlt(acct, user)} ${profileRe} `,
   );
   const files = names
     .filter((n) => n.endsWith('.log') && !n.startsWith('.'))
-    .sort(cmpStr);
+    .sort(compareStrings);
 
   for (const name of files) {
     if (name === todayName) {
@@ -320,7 +323,7 @@ export const dohDump = (
   for (const line of text.split('\n')) {
     const t = line.trim();
     if (t.startsWith('last=')) {
-      const v = awkNum(t.slice(5));
+      const v = parseLeadingNumber(t.slice(5));
       lastTs = v === 0 ? null : v;
       continue;
     }

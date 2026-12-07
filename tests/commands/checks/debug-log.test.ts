@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/checks/debug-log.ts';
-import { localHm } from '../../../core/pure/format.ts';
+import { formatLocalTime } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
@@ -35,7 +35,7 @@ void test('debug-log', async () => {
   assert.equal(stderrText(err), '');
   assert.equal(
     stdoutText(out),
-    `debug log · a1x/liisa · until ${localHm(exp * 1000)} · ctrl+c to stop\n` +
+    `debug log · a1x/liisa · until ${formatLocalTime(exp * 1000)} · ctrl+c to stop\n` +
       TAIL_LINES,
   );
 });
@@ -53,7 +53,7 @@ void test('debug-log tty colors results', async () => {
   // the header stays plain; tailed lines are wrapped by result
   assert.equal(
     stdoutText(out),
-    `debug log · a1x/liisa · until ${localHm(exp * 1000)} · ctrl+c to stop\n` +
+    `debug log · a1x/liisa · until ${formatLocalTime(exp * 1000)} · ctrl+c to stop\n` +
       `${ESC}[32m12:00:01 default A example.com ok${ESC}[0m\n` +
       `${ESC}[31m12:00:02 default A bad.example.com blocked (ads)${ESC}[0m\n`,
   );
@@ -82,7 +82,7 @@ void test('debug-log tty colors every result', async () => {
   // known results wrap in their color; unknown + garbage stay plain
   assert.equal(
     stdoutText(out),
-    `debug log · a1x/liisa · until ${localHm(exp * 1000)} · ctrl+c to stop\n` +
+    `debug log · a1x/liisa · until ${formatLocalTime(exp * 1000)} · ctrl+c to stop\n` +
       `${ESC}[32m12:00:01 default A a.example.com ok${ESC}[0m\n` +
       `${ESC}[31m12:00:02 default A b.example.com blocked (ads)${ESC}[0m\n` +
       `${ESC}[33m12:00:03 default A c.example.com safesearch${ESC}[0m\n` +

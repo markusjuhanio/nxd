@@ -16,7 +16,7 @@ import { test } from 'node:test';
 import type { UpdateFetch } from '../../../core/system/updates.ts';
 
 import { main } from '../../../commands/checks/check-all.ts';
-import { localYmd } from '../../../core/pure/format.ts';
+import { formatLocalDate } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { scanQueueDbPath } from '../../../core/scamwatch/queue.ts';
 import { scanQueueStatus } from '../../../core/scamwatch/status.ts';
@@ -550,7 +550,7 @@ void test('check-all Entries row: none / N active with next expiry', async () =>
   assert.match(
     stdoutText(found.out),
     new RegExp(
-      `^  Entries     · 1 active · next expiry ${localYmd(NOW + 2 * 24 * 3600 * 1000)}$`,
+      `^  Entries     · 1 active · next expiry ${formatLocalDate(NOW + 2 * 24 * 3600 * 1000)}$`,
       'm',
     ),
   );

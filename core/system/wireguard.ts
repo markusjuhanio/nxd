@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { ago, awkNum } from '../pure/format.ts';
+import { formatAge, parseLeadingNumber } from '../pure/format.ts';
 import { parseWgShowRows, WG_ACTIVE_SEC } from '../pure/wireguard.ts';
 import { bin } from '../runtime/bin.ts';
 import { errText, NxdError } from '../runtime/errors.ts';
@@ -317,7 +317,7 @@ const runtimeMaps = async (
   }
   const handshakes = new Map<string, number>();
   for (const row of parseWgShowRows(await wgShow(ctx, 'latest-handshakes'))) {
-    const t = awkNum(row.value);
+    const t = parseLeadingNumber(row.value);
     if (t > 0) {
       handshakes.set(row.key, t);
     }
@@ -446,7 +446,8 @@ export const inventoryPsk = async (
 };
 
 export const inventoryLine = (row: WgInventoryRow, nowSec: number): string => {
-  const age = row.handshakeSec === 0 ? 'never' : ago(nowSec - row.handshakeSec);
+  const age =
+    row.handshakeSec === 0 ? 'never' : formatAge(nowSec - row.handshakeSec);
   return `peer ip=${row.ip} psk ${row.psk} copy ${row.copy} handshake ${age}`;
 };
 

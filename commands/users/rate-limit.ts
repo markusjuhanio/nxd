@@ -15,7 +15,7 @@ import {
   limitValue,
   storeLimits,
 } from '../../core/dnsdist/limits.ts';
-import { cmpStr, limitLine } from '../../core/pure/format.ts';
+import { compareStrings, limitLine } from '../../core/pure/format.ts';
 import {
   parseInt64,
   validAccountId,
@@ -85,7 +85,7 @@ export const main = async (
         io.out.write('no limits set\n');
         return 0;
       }
-      for (const k of [...limits.keys()].sort(cmpStr)) {
+      for (const k of [...limits.keys()].sort(compareStrings)) {
         io.out.write(`${ipDisplay(k)} ${limits.get(k)} qps\n`);
       }
       return 0;

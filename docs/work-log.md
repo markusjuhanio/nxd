@@ -1,36 +1,47 @@
-## [2026-12-06 11:06] [nxd] [main] expand scam-brand table (~120 brands)
+## [2026-12-07 15:51] [nxd] [main] readability R9a format helpers
 
-**Objective & Rationale**: grow `SCAM_BRANDS` with well-known Finnish and international brands so their lookalikes get caught; owner picked all four groups plus Oracle and pre-approved implementation once the plan was checked.
+**Objective & Rationale**: make the shared formatting helpers read like the owner's API code — clear full-word names and plain-English comments — without changing command behavior or output.
 
 **Implementation Plan Summary**:
-- Plan: [scam-brands-batch.md](file:///Users/markus/nxd/.agents/plans/scam-brands-batch.md) — approved (pre-approved by owner).
-- 119 new `ScanBrand` entries with scout-verified official domains; `CT_QUERY_KEYWORDS` now also queries hyphenated official-domain spellings (f-secure, k-citymarket, t-mobile…); crt.sh query count 44 → 158 in `tests/core/scamwatch/discovery.test.ts`.
+- Plan: [readability-r9a-format-helpers.md](file:///Users/markus/nxd/.agents/plans/readability-r9a-format-helpers.md) — approved by owner 2026-12-07.
+- Rename 18 unclear helpers in `core/pure/format.ts`, update every caller/test in the same commit, and update current comments that name them.
+- Add the project naming rule to `docs/ki/conventions.md` and record the wider R9 readability series in `docs/plans/roadmap.md`.
 
 **Walkthrough Summary**:
-- Three domain-verification scouts produced the official-domain lists; bank country sites (Avanza/DNB/SEB/Swedbank) filled in by hand.
-- Change review round 1 found 3 issues: seven "official" domains not brand-controlled (tokmanni.com parked/UDRP, aldi.fi/.se/.no third-party or parked, circlek.fi NXDOMAIN, glsitaly.com a different company, omio.de unrelated) — removed/swapped after live DNS+title checks; hyphenated spellings invisible to crt.sh queries — fixed by deriving them from officialDomains; three sort-order slips — fixed. Round 2 clean.
-- Local checks green: tsc, eslint (changed files), prettier, 907/907 tests. Repo-wide eslint still flags the pre-existing `.agents/report-probe.cjs` scratch file (unrelated).
+- Plan review ran 3 rounds; round 1 found a wrong `check` expectation and missed comment references, round 2 found one missed test-name reference, round 3 was clean.
+- Renamed 359 identifiers in 51 TypeScript files with an identifier-aware script, then rewrote `core/pure/format.ts` comments and unclear local names in plain English.
+- Updated current comment/test/doc references, the project readability rule, the shared-core KI and the R9 roadmap entry.
+- The old scratch probe `.agents/report-probe.cjs` blocked repo-wide ESLint; owner chose to delete it, then the full check passed.
+- Change review round 1 was clean; round 2 checked the roadmap done-mark delta and was clean.
 
 **Evidence**:
-- Verified: 169 brands, no dupes, 158 crt.sh queries — node script replicating CT_QUERY_KEYWORDS, this session.
-- Verified: `npm test` 907/907 pass, `tsc --noEmit` clean — command output this session.
-- Verified: change review round 2 no findings — `.agents/reports/verification-findings.md`.
-- Verified: bad domains reproduced by reviewer (DNS NXDOMAIN, parking pages, WIPO case) — report above.
+- Verified: owner approved the plan — owner answer this session.
+- Verified: `npm run check` passed typecheck, ESLint, Prettier and 913/913 tests — command output this session.
+- Verified: `node --check` passed every changed TypeScript file — command output this session.
+- Verified: TypeScript string literals were unchanged except intended test names — AST comparison command this session.
+- Verified: change review round 2 had no findings — `.agents/reports/verification-findings.md` read this session.
 
 **Execution Rules**:
-- Owner docs in Finnish per conventions.md; change review before HANDOFF.
+- No behavior or output change; no file moves; deploy verification by the owner after commit and push.
 
 **Current Status / TODOs**:
-- [x] plan, implement, local checks, change review (2 rounds), commit `24f61cd`, push
-- [x] deploy on mini — owner ran `deploy` + `file-check accept` + `check`: `deployed 24f61cd`, WORKS, discovery sources ran (ct/phishtank/traficom 23m ago)
+- [x] plan written, reviewed and approved
+- [x] implement the approved readability changes
+- [x] run local checks and fix failures
+- [x] independent change review
+- [ ] commit and push
+- [ ] owner deploy verification: `deploy`, `file-check`, `file-check accept`, `check`
 
-**Plan**: /Users/markus/nxd/.agents/plans/scam-brands-batch.md
-**Git Context**: 24f61cd add 119 brands to the scam-brand table
-**Cycle**: Started 2026-12-06 11:06; Finished 2026-12-06 11:57; Plan rounds 1; Change rounds 2; Owner steps 2/2
+**Blockers**: None
+
+**Files Modified**: `core/pure/format.ts` + 53 caller/test TypeScript files; `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
+**Plan**: /Users/markus/nxd/.agents/plans/readability-r9a-format-helpers.md
+**Git Context**: None if no commits
+**Cycle**: Started 2026-12-07 14:59; Finished -; Plan rounds 3; Change rounds 2; Owner steps 0/4
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (24f61cd)
-**Deployed**: Yes (24f61cd)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 
@@ -72,47 +83,6 @@
 **Pushed**: N/A
 **Deployed**: Not needed
 **Status**: In progress
-
-## [2026-11-29 23:32] [nxd] [main] scan cloak probe + wider threat signals (plan approved, not started)
-
-**Objective & Rationale**: Finnish scam pages cloak content — they show the scam only to Finnish mobile visitors and a blank/403 page to foreign datacenter IPs. The scan pipeline's only page view is the paid Devin cloud browser (foreign IP, desktop UA) and the free precheck is DNS-only, so a cloaked scam can be reported `legitimate` and silently dropped. Owner approved a plan for a local Finnish-IP probe plus wider threat signals (scareware, software pushes, generic phishing) on 2026-11-29.
-
-**Implementation Plan Summary**:
-- Plan `.agents/plans/scan-cloak-probe.md` — approved by owner 2026-11-29.
-- New `core/scamwatch/probe.ts`: before each paid scan, mini fetches the homepage twice (Finnish iPhone UA + desktop UA) over `node:https` with per-hop public-IP validation and a pinned `lookup` (`agent: false`, no keep-alive); evidence + ~2000-char excerpt go into the Devin prompt, the scan artifact JSON and `probe:` lines in the review file.
-- `pushes_software` added to the Devin structured output + prompt (scareware/fake warnings, install/download pushes, generic phishing); verdict rule stays conservative — it can only turn `legitimate` into `review`, never auto-block.
-- Shared `core/runtime/http.ts` (`readBodyCapped` + `stripHtmlTags`) replaces the private copies in `lists/fetch.ts` and `scamwatch/discovery.ts`.
-
-**Walkthrough Summary**:
-- Verified the gap in code: `scanPrecheck` (`core/scamwatch/intake.ts`) is whitelist/blocklist/official/NXDOMAIN only — no HTTP; `scanDomainAttempt` (`core/scamwatch/scanner.ts`) sends the domain to a Devin cloud session; `evaluateScanOutput` (`core/scamwatch/verdicts.ts`) rejects `legitimate` outcomes with no review.
-- Options presented: prompt-only fix, local probe on mini (chosen — mini is a Finnish home server, no paid proxy needed), paid Finnish proxy (rejected as unnecessary).
-- Plan review ran 4 rounds (full-review): 8 + 6 + 1 findings fixed, final round clean. Key fixes: SSRF guard (public-IP check + pinned connect per hop), keep-alive bypass (`agent: false`), IANA-derived IP table, `scanText` sanitization of probe strings, non-2xx kept as evidence, all test fixtures/fakes listed, deterministic manual verification.
-- Reports: `.agents/reports/plan-review-scan-cloak-probe{,-r2,-r3}.md` + delta files.
-
-**Evidence**:
-- Verified: plan approved — owner "approved. save progress, do not continue yet." this session.
-- Verified: plan review round 4 clean — `Plan review #4: no findings`; reports in `.agents/reports/`.
-- Verified: `check-plan.sh` prints `plan ok` on the current plan file — command output this session.
-- Unverified: implementation not started; `isPublicIp` IANA table, probe behavior and the new verdict rule are plan text only.
-
-**Execution Rules**:
-- Follow the plan file; owner docs (manual) in Finnish per conventions.md; change review before HANDOFF.
-
-**Current Status / TODOs**:
-- [x] plan written, reviewed (4 rounds), approved by owner
-- [x] dropped by owner 2026-12-07 — task not needed; plan file deleted, implementation never started
-
-**Blockers**: None — note: owner has an uncommitted edit in `core/scamwatch/verdicts.ts` (adds `apple`/`microsoft` to `SCAM_BRANDS`); implementation builds on it, do not revert.
-
-**Files Modified**: none (plan + review reports live in git-ignored `.agents/`)
-**Plan**: .agents/plans/scan-cloak-probe.md
-**Git Context**: f1d32b4 finalize api system check route (HEAD, pushed); uncommitted owner edit in core/scamwatch/verdicts.ts
-**Cycle**: Started -; Finished -; Plan rounds 4; Change rounds -; Owner steps -/-
-
-**Verification Status**: Not Verified
-**Pushed**: No
-**Deployed**: No
-**Status**: Dropped
 
 ## [2026-11-28 21:10] [nxd] [main] scam entries with expiry (roadmap 6d task 1 of 2)
 

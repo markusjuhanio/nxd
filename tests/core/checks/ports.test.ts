@@ -9,7 +9,7 @@ import {
   droppedLines,
   droppedPorts,
 } from '../../../core/checks/ports.ts';
-import { localYmdHms } from '../../../core/pure/format.ts';
+import { formatLocalDateTime } from '../../../core/pure/format.ts';
 import { bin } from '../../../core/runtime/bin.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
 import { makeCtx, makeRunner } from '../../helpers.ts';
@@ -81,7 +81,10 @@ void test('droppedPorts returns filtered lines; --since from reset', async () =>
   const jargv = calls[0]?.argv ?? [];
   assert.deepEqual(jargv.slice(0, 2), [bin.journalctl, '_TRANSPORT=kernel']);
   assert.equal(jargv[2], '--since');
-  assert.equal(jargv[3], localYmdHms((Math.floor(NOW / 1000) - 3600) * 1000));
+  assert.equal(
+    jargv[3],
+    formatLocalDateTime((Math.floor(NOW / 1000) - 3600) * 1000),
+  );
 });
 
 void test('droppedPorts empty journal → empty list', async () => {

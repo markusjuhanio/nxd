@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/checks/check-ports.ts';
-import { localYmdHms } from '../../../core/pure/format.ts';
+import { formatLocalDateTime } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   bin,
@@ -52,7 +52,10 @@ void test('check-ports prints dropped lines, exit 0', async () => {
   const jargv = calls[0]?.argv ?? [];
   assert.deepEqual(jargv.slice(0, 2), [bin.journalctl, '_TRANSPORT=kernel']);
   assert.equal(jargv[2], '--since');
-  assert.equal(jargv[3], localYmdHms((Math.floor(NOW / 1000) - 3600) * 1000));
+  assert.equal(
+    jargv[3],
+    formatLocalDateTime((Math.floor(NOW / 1000) - 3600) * 1000),
+  );
 });
 
 void test('check-ports empty → exit 0 (Q7)', async () => {

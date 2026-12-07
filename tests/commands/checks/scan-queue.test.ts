@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/checks/scan-queue.ts';
-import { localYmd } from '../../../core/pure/format.ts';
+import { formatLocalDate } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { discoveryMark } from '../../../core/scamwatch/queue.ts';
 import {
@@ -382,7 +382,7 @@ void test('scan-queue lists active scan entries and the revalidates mark', async
   assert.ok(text.includes('entries:\n'));
   assert.ok(
     text.includes(
-      `  scan-scam.example.net · posti · scan · expires ${localYmd(NOW + 5 * 24 * 3600 * 1000)}\n`,
+      `  scan-scam.example.net · posti · scan · expires ${formatLocalDate(NOW + 5 * 24 * 3600 * 1000)}\n`,
     ),
   );
   // closed rows never list
@@ -390,7 +390,7 @@ void test('scan-queue lists active scan entries and the revalidates mark', async
   // the queue row shows the revalidation date after the finish time
   assert.ok(
     text.includes(
-      `  scan-scam.example.net · queued · - · - · manual · - · revalidates ${localYmd(expiresMs)}\n`,
+      `  scan-scam.example.net · queued · - · - · manual · - · revalidates ${formatLocalDate(expiresMs)}\n`,
     ),
   );
 });

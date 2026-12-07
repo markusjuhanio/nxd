@@ -4,7 +4,7 @@
 import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { qpsText } from '../../core/pure/format.ts';
+import { formatQpsLimit } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { getUser } from '../../core/users/users.ts';
@@ -17,8 +17,8 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   }
 
   const d = getUser(ctx, acct, user);
-  let out = `account: ${d.account} (shared limit: ${qpsText(d.accountLimit)})\n`;
-  out += `user limit (per profile): ${qpsText(d.userLimit)}\n\n`;
+  let out = `account: ${d.account} (shared limit: ${formatQpsLimit(d.accountLimit)})\n`;
+  out += `user limit (per profile): ${formatQpsLimit(d.userLimit)}\n\n`;
   out += 'PROFILE\n';
   for (const p of d.profiles) {
     out += `${p.profile}\n`;

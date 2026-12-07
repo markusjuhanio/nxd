@@ -4,7 +4,7 @@
 // config.cdb's `safe/<target>` keys).
 import type { ServerContext } from '../runtime/context.ts';
 
-import { cmpStr } from '../pure/format.ts';
+import { compareStrings } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 
@@ -50,5 +50,7 @@ export const resolveSafeSearchIps = async (
     }
   }
 
-  return [...new Set(lines.filter((l) => SAFE_IP_RE.test(l)))].sort(cmpStr);
+  return [...new Set(lines.filter((l) => SAFE_IP_RE.test(l)))].sort(
+    compareStrings,
+  );
 };

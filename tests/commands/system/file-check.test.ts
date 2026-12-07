@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main as fileCheckMain } from '../../../commands/system/file-check.ts';
-import { isoLocal } from '../../../core/pure/format.ts';
+import { formatLocalIsoDateTime } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   awkHandler,
@@ -88,7 +88,7 @@ void test('file-check accept/check/diff cycle', async () => {
   const changedLine = `changed ${join(fc, 'a.txt')}`;
   assert.equal(stdoutText(io3.out), `Files · 1 changed\n  ${changedLine}\n`);
   const log = readFileSync(join(ctx.adminAuditDir, 'files.log'), 'utf8');
-  assert.equal(log, `${isoLocal(NOW)} ${changedLine}\n`);
+  assert.equal(log, `${formatLocalIsoDateTime(NOW)} ${changedLine}\n`);
   const sum = createHash('sha256').update(`${changedLine}\n`).digest('hex');
   assert.equal(
     readFileSync(join(ctx.adminAuditDir, 'files.reported'), 'utf8'),

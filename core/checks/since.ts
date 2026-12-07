@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { localYmdHms } from '../pure/format.ts';
+import { formatLocalDateTime } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 import { isReadableFile, readIfExists } from '../runtime/fsx.ts';
@@ -30,7 +30,7 @@ export const checkSince = (ctx: ServerContext, nowSec: number): CheckSince => {
       }
     }
   }
-  return { sinceDate: localYmdHms(since * 1000), sinceSec: since };
+  return { sinceDate: formatLocalDateTime(since * 1000), sinceSec: since };
 };
 
 // journalctl _TRANSPORT=kernel --since <since.sinceDate> — the one

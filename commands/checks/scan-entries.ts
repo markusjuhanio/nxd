@@ -14,7 +14,7 @@ import {
   scanEntryList,
   scanEntryRemove,
 } from '../../core/lists/entries.ts';
-import { localYmd, strOrDash } from '../../core/pure/format.ts';
+import { formatLocalDate, stringOrDash } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import {
@@ -39,8 +39,8 @@ export const main = async (
     }
     for (const row of rows) {
       io.out.write(
-        `  ${row.host} · ${strOrDash(row.brandKey)} · ` +
-          `${row.state} · expires ${localYmd(row.expiresMs)} · ` +
+        `  ${row.host} · ${stringOrDash(row.brandKey)} · ` +
+          `${row.state} · expires ${formatLocalDate(row.expiresMs)} · ` +
           `${row.source}\n`,
       );
     }
@@ -58,7 +58,7 @@ export const main = async (
     }
     io.out.write(
       `${result.existed ? 'updated' : 'added'} ${result.row.host} · ` +
-        `expires ${localYmd(result.row.expiresMs)}\n`,
+        `expires ${formatLocalDate(result.row.expiresMs)}\n`,
     );
     return 0;
   }

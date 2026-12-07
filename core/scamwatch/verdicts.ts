@@ -1,7 +1,7 @@
 // core/scamwatch/verdicts.ts — scam-scan verdict side: the brand seed
 // table, the Devin structured-output contract, the fixed local candidate
 // rule and the one-line summary. Pure data and rules; no I/O.
-import { localYmd } from '../pure/format.ts';
+import { formatLocalDate } from '../pure/format.ts';
 import { sameOrBelow, validDomain } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 
@@ -883,7 +883,7 @@ export const evaluateScanOutput = (
   return {
     brandKey: brand.key,
     proposedLines: [
-      `! ${localYmd(nowMs)} scan-domain ${brand.key}`,
+      `! ${formatLocalDate(nowMs)} scan-domain ${brand.key}`,
       `||${domain}^`,
     ],
     reason: 'strong scam evidence',

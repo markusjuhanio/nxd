@@ -6,7 +6,7 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { setDebug } from '../../core/dnsdist/debug.ts';
-import { localHm } from '../../core/pure/format.ts';
+import { formatLocalTime } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
@@ -29,7 +29,7 @@ export const main = async (
     io.out.write(`debug off: ${r.user}, log deleted\n`);
   } else {
     io.out.write(
-      `debug on: ${r.user} until ${localHm(r.expiresAt * 1000)} (view: debug-log ${acct} ${user})\n`,
+      `debug on: ${r.user} until ${formatLocalTime(r.expiresAt * 1000)} (view: debug-log ${acct} ${user})\n`,
     );
   }
   return 0;

@@ -14,7 +14,11 @@ import type { ListsStatus } from './lists.ts';
 import { certDays, wildcardCrt } from '../dnsdist/certs.ts';
 import { readRatelimit } from '../dnsdist/ratelimit.ts';
 import { todayTotals } from '../dnsdist/stats.ts';
-import { awkNum, countList, fmtF } from '../pure/format.ts';
+import {
+  countAndSortValues,
+  formatFixedDecimals,
+  parseLeadingNumber,
+} from '../pure/format.ts';
 import { checkFiles } from './files.ts';
 import { makeIpTagger } from './iptag.ts';
 import { listsStatus } from './lists.ts';
@@ -82,7 +86,7 @@ export interface DetailsData {
     reqs: number;
     statuses: CountRow[];
   };
-  psi: { cpu: string; io: string; memory: string }; // '' or the fmtF value
+  psi: { cpu: string; io: string; memory: string }; // '' or the fixed-decimal value
   sinceSec: number;
   ssd: {
     bad: string;
@@ -123,7 +127,7 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   // the kernel window once: DoT accepts, DoT outbound blocks, dropped
   // lines (a spawn failure tolerates to zeros)
   const dotl = dotAcceptedLines(kernel);
-  const dotips = await tagRows(countList(dotSrcIps(dotl)).slice(0, 2));
+  const dotips = await tagRows(countAndSortValues(dotSrcIps(dotl)).slice(0, 2));
   const dotOpenN = await dotOpen(ctx);
   const dotblk = dotBlockedLines(kernel).length;
 
@@ -135,16 +139,16 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
 
   // the other traffic: request count, client IPs, statuses, paths
   const oreq = other.length;
-  const oips = countList(
+  const oips = countAndSortValues(
     other.map((e) => e.remoteIp).filter((ip): ip is string => ip !== null),
   );
-  const ost = countList(
+  const ost = countAndSortValues(
     other
       .map((e) => e.status)
       .filter((s): s is number => s !== null)
       .map(String),
   );
-  const opl = countList(
+  const opl = countAndSortValues(
     other.map((e) => e.uri?.slice(0, 24) ?? '').filter((s) => s !== ''),
   ).slice(0, 3);
   const otl = await tagRows(oips.slice(0, 3));
@@ -152,7 +156,7 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   // security: limits, drops, files
   const rl = readRatelimit(ctx);
 
-  const drop = countList(
+  const drop = countAndSortValues(
     droppedLines(kernel).map((l) =>
       l
         .trim()
@@ -177,7 +181,7 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   const psi = (name: string): string => {
     const v = psiAvg300(`/proc/pressure/${name}`);
     // one decimal of the avg300 value, '' when absent
-    return v === null ? '' : fmtF(Number(v), 1);
+    return v === null ? '' : formatFixedDecimals(Number(v), 1);
   };
 
   const smText = await smartctlText(ctx);
@@ -192,10 +196,10 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
           erases: sm.attrs.get('Total_Erase_Count'),
           fails:
             (sm.attrs.has('Program_Fail_Cnt_Total')
-              ? awkNum(sm.attrs.get('Program_Fail_Cnt_Total') ?? '')
+              ? parseLeadingNumber(sm.attrs.get('Program_Fail_Cnt_Total') ?? '')
               : 0) +
             (sm.attrs.has('Erase_Fail_Count_Total')
-              ? awkNum(sm.attrs.get('Erase_Fail_Count_Total') ?? '')
+              ? parseLeadingNumber(sm.attrs.get('Erase_Fail_Count_Total') ?? '')
               : 0),
           life: sm.attrs.get('Remaining_Lifetime_Perc'),
           realloc: sm.attrs.get('Reallocated_Event_Count') ?? '0',

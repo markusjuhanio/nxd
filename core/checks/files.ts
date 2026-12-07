@@ -12,7 +12,7 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { cmpStr, isoLocal } from '../pure/format.ts';
+import { compareStrings, formatLocalIsoDateTime } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { pipe } from '../runtime/exec-pipe.ts';
 import { ExecError, run } from '../runtime/exec.ts';
@@ -55,7 +55,7 @@ const snapshot = async (ctx: ServerContext): Promise<Snapshot> => {
   if (lines.at(-1) === '') {
     lines.pop();
   }
-  lines.sort(cmpStr);
+  lines.sort(compareStrings);
 
   return {
     diagnostics: files.stages
@@ -110,7 +110,7 @@ export const diffSnapshots = (base: string, now: string): string[] => {
     }
   }
 
-  return out.sort(cmpStr);
+  return out.sort(compareStrings);
 };
 
 // accept writes the baseline; check diffs against it and reports and
@@ -252,7 +252,7 @@ const checkFilesInto = async (
     .digest('hex')}  -`;
   const prev = readIfExists(reported)?.replace(/\n+$/, '');
   if (prev !== sum) {
-    const stamp = isoLocal(nowMs);
+    const stamp = formatLocalIsoDateTime(nowMs);
     appendFileSync(log, `${ch.map((l) => `${stamp} ${l}`).join('\n')}\n`);
     writeFileSync(reported, `${sum}\n`);
   }

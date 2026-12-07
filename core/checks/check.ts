@@ -22,7 +22,7 @@ import { certDays, certEnddate, wildcardCrt } from '../dnsdist/certs.ts';
 import { readRatelimit } from '../dnsdist/ratelimit.ts';
 import { dohDump, todayTotals } from '../dnsdist/stats.ts';
 import { scanEntryList } from '../lists/entries.ts';
-import { awkNum } from '../pure/format.ts';
+import { parseLeadingNumber } from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { parseEnvFile } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
@@ -271,7 +271,8 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     'Program_Fail_Cnt_Total',
     'Erase_Fail_Count_Total',
   ].reduce(
-    (s, k) => s + (sm.attrs.has(k) ? awkNum(sm.attrs.get(k) ?? '') : 0),
+    (s, k) =>
+      s + (sm.attrs.has(k) ? parseLeadingNumber(sm.attrs.get(k) ?? '') : 0),
     0,
   );
 

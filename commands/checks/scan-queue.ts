@@ -8,10 +8,10 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 import { scanEntryList } from '../../core/lists/entries.ts';
 import { canonicalScanHost } from '../../core/lists/host.ts';
 import {
-  fmtF,
-  localYmd,
-  localYmdHms,
-  strOrDash,
+  formatFixedDecimals,
+  formatLocalDate,
+  formatLocalDateTime,
+  stringOrDash,
 } from '../../core/pure/format.ts';
 import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
@@ -20,7 +20,8 @@ import { scanQueueStatus } from '../../core/scamwatch/status.ts';
 
 const USAGE = 'usage: scan-queue [review <host>]';
 
-const timeOrDash = (ms: number): string => (ms === 0 ? '-' : localYmdHms(ms));
+const timeOrDash = (ms: number): string =>
+  ms === 0 ? '-' : formatLocalDateTime(ms);
 
 export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   if (args.length === 2 && args[0] === 'review') {
@@ -42,11 +43,11 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   row('scans 30d', `${status.monthScans}/${status.budgets.maxScansPerMonth}`);
   row(
     'acu 30d',
-    `${fmtF(status.monthAcu, 2)}/${fmtF(status.budgets.maxAcuPerMonth, 2)}`,
+    `${formatFixedDecimals(status.monthAcu, 2)}/${formatFixedDecimals(status.budgets.maxAcuPerMonth, 2)}`,
   );
   row(
     'cost 30d',
-    `$${fmtF(status.monthCost, 2)} measured · unknown ${status.unknownUsage}`,
+    `$${formatFixedDecimals(status.monthCost, 2)} measured · unknown ${status.unknownUsage}`,
   );
 
   row('queued', String(status.counts.queued));
@@ -61,8 +62,8 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     io.out.write('entries:\n');
     for (const entry of entries) {
       io.out.write(
-        `  ${entry.host} · ${strOrDash(entry.brandKey)} · ` +
-          `${entry.source} · expires ${localYmd(entry.expiresMs)}\n`,
+        `  ${entry.host} · ${stringOrDash(entry.brandKey)} · ` +
+          `${entry.source} · expires ${formatLocalDate(entry.expiresMs)}\n`,
       );
     }
   }
@@ -74,12 +75,12 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   for (const scan of status.rows) {
     io.out.write(
       `  ${scan.host} · ${scan.state} · ` +
-        `${strOrDash(scan.outcome)} · ` +
-        `${strOrDash(scan.verdict)} · ` +
+        `${stringOrDash(scan.outcome)} · ` +
+        `${stringOrDash(scan.verdict)} · ` +
         `${scan.source === '' ? 'manual' : scan.source} · ` +
         timeOrDash(scan.scanFinishedMs) +
         (scan.revalidateMs > 0
-          ? ` · revalidates ${localYmd(scan.revalidateMs)}`
+          ? ` · revalidates ${formatLocalDate(scan.revalidateMs)}`
           : '') +
         `\n`,
     );

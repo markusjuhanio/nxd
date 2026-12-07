@@ -17,7 +17,7 @@ import type { CaddyEntry } from '../system/caddy.ts';
 
 import { dohHttpStatus } from '../dnsdist/doh.ts';
 import { DOH_PATH, MOBILECONFIG_FILE } from '../pure/doh.ts';
-import { awkNum, cmpStr } from '../pure/format.ts';
+import { compareStrings, parseLeadingNumber } from '../pure/format.ts';
 import { parseWgShowRows, WG_ACTIVE_SEC } from '../pure/wireguard.ts';
 import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
@@ -237,7 +237,7 @@ export const wgPeers = async (
   let peers = 0;
   for (const row of parseWgShowRows(out)) {
     peers++;
-    const t = awkNum(row.value);
+    const t = parseLeadingNumber(row.value);
     if (t > 0 && nowSec - t < WG_ACTIVE_SEC) {
       active++;
     }
@@ -266,7 +266,7 @@ export const profileAgeDays = (
   }
 
   let oldest = Number.POSITIVE_INFINITY;
-  for (const name of names.sort(cmpStr)) {
+  for (const name of names.sort(compareStrings)) {
     // a missing target is skipped — the rest still count
     const mt = mtimeSec(join(ctx.profileRoot, name, MOBILECONFIG_FILE));
     if (mt > 0) {
@@ -351,7 +351,7 @@ export const listeningPorts = async (
     // the port is the last :-field, kept raw for output; only the
     // compare coerces to a number
     const p = local.split(':').at(-1) ?? '';
-    if (awkNum(p) >= 32768) {
+    if (parseLeadingNumber(p) >= 32768) {
       continue;
     }
 
@@ -361,5 +361,5 @@ export const listeningPorts = async (
     }
   }
 
-  return [...seen].sort(cmpStr).reduce((s, k) => `${s}${k} `, '');
+  return [...seen].sort(compareStrings).reduce((s, k) => `${s}${k} `, '');
 };

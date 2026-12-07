@@ -144,7 +144,7 @@ const auditLines = (ctx: { adminAuditDir: string }): string[] => {
   return existsSync(p) ? readFileSync(p, 'utf8').trimEnd().split('\n') : [];
 };
 
-void test('appends "<isoLocal> <actor> <what>" to data.log', () => {
+void test('appends an ISO local timestamp, actor and action to data.log', () => {
   const { ctx } = fixtureCtx();
   appendDataAudit(ctx, 'rate-limit @a1x 200');
   const lines = auditLines(ctx);

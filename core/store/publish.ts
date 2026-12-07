@@ -31,7 +31,7 @@ import { publishBundle } from '../cdb/bundle.ts';
 import { writeCdbStream } from '../cdb/write.ts';
 import { blocklistEntries } from '../lists/blocklist.ts';
 import { whitelistRules } from '../lists/whitelist.ts';
-import { isoLocal } from '../pure/format.ts';
+import { formatLocalIsoDateTime } from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { usersCdbEntries } from '../users/users-cdb.ts';
 import { listSafesearchRows } from './catalog.ts';
@@ -282,7 +282,7 @@ export const bundleBuild = async (
 };
 
 // The data-write audit log: every store write appends one line to
-// /var/lib/admin-audit/data.log — '<isoLocal> <actor> <what>' — so it
+// /var/lib/admin-audit/data.log — '<ISO local timestamp> <actor> <what>' — so it
 // is always possible to answer who changed the business data, even
 // though the generated files carry no history. The actor is the sudo
 // caller when the command ran under sudo, else the process user.
@@ -297,7 +297,7 @@ export const appendDataAudit = (ctx: ServerContext, what: string): void => {
   mkdirSync(ctx.adminAuditDir, { recursive: true });
 
   const actor = stripNl(process.env.SUDO_USER || process.env.USER || 'unknown');
-  const stamp = isoLocal(ctx.deps.nowMs ?? Date.now());
+  const stamp = formatLocalIsoDateTime(ctx.deps.nowMs ?? Date.now());
 
   appendFileSync(
     join(ctx.adminAuditDir, 'data.log'),

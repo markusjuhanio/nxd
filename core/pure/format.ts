@@ -1,68 +1,71 @@
-// Output formatting helpers shared by the commands. Pure: no node: imports.
-// Expected outputs are pinned by tests/core/pure/format.test.ts.
+// Output formatting helpers shared by the commands. This file must not
+// import node: modules. Tests pin the exact output strings.
 
 import { dohUrl, mobileconfigUrl } from './doh.ts';
 
-// thousands separators: insert a comma wherever a digit is followed by
-// whole groups of three digits to the run's end. The (?<=\d) lookbehind
-// keeps the "prefix ends in a digit" rule — a letter before the run
-// (abc123) gets no comma.
-export const fmt = (value: number | string): string => {
+// Add comma separators to digit groups. The rule works on the digits only,
+// even when they appear inside other text.
+export const formatThousands = (value: number | string): string => {
   return String(value).replace(/(?<=\d)(?=(\d{3})+(?!\d))/g, ',');
 };
 
-// n>=1000 → one decimal of n/1000 with a 'k' suffix, else the truncated
-// integer. Non-finite input renders '0'.
-export const kfmt = (n: number): string => {
-  if (!Number.isFinite(n)) {
+// Format large numbers in thousands with one decimal and a k suffix.
+// Values below 1000 are whole numbers. Non-finite input becomes 0.
+export const formatShortNumber = (value: number): string => {
+  if (!Number.isFinite(value)) {
     return '0';
   }
-  if (n >= 1000) {
-    return fmtF(n / 1000, 1) + 'k';
+  if (value >= 1000) {
+    return formatFixedDecimals(value / 1000, 1) + 'k';
   }
-  return String(Math.trunc(n));
+  return String(Math.trunc(value));
 };
 
-// fixed-decimal rounding: round half to EVEN on exact .5 ties — 12.5 at
-// zero digits is "12" but 13.5 is "14". Math.round and toFixed break ties
-// away from zero, which disagrees on exact-tie inputs (12.5, 1.25 …).
-export const fmtF = (x: number, digits: number): string => {
+// Round to a fixed number of decimals. Exact half values round to the
+// nearest even digit: 12.5 becomes 12 and 13.5 becomes 14 at zero digits.
+export const formatFixedDecimals = (value: number, digits: number): string => {
   const scale = 10 ** digits;
-  const scaled = Math.abs(x) * scale;
-  const fl = Math.floor(scaled);
-  const diff = scaled - fl;
-  const r = diff > 0.5 ? fl + 1 : diff < 0.5 ? fl : fl % 2 === 0 ? fl : fl + 1;
-  return `${x < 0 ? '-' : ''}${(r / scale).toFixed(digits)}`;
+  const scaled = Math.abs(value) * scale;
+  const lower = Math.floor(scaled);
+  const fraction = scaled - lower;
+  let rounded = lower;
+  if (fraction > 0.5 || (fraction === 0.5 && lower % 2 !== 0)) {
+    rounded = lower + 1;
+  }
+  return `${value < 0 ? '-' : ''}${(rounded / scale).toFixed(digits)}`;
 };
 
-export const pl = (count: number, one: string, many: string): string => {
-  return count === 1 ? one : many;
+export const pluralForm = (
+  count: number,
+  singular: string,
+  plural: string,
+): string => {
+  return count === 1 ? singular : plural;
 };
 
-// The "no limit" rendering shared by the show-* commands:
-// undefined → 'none', else 'N qps'.
-export const qpsText = (limit: string | undefined): string => {
+// Format a query-rate limit. No stored limit is "none"; a stored zero is
+// still a real limit and prints "0 qps".
+export const formatQpsLimit = (limit: string | undefined): string => {
   return limit === undefined ? 'none' : `${limit} qps`;
 };
 
-// compact age: <120 s, <2 h minutes, <2 d hours, else days; division
-// truncates toward zero.
-export const ago = (seconds: number): string => {
-  const s = Math.trunc(seconds);
-  if (s < 60) {
-    return `${s}s`;
+// Format a duration compactly: seconds under one minute, minutes under one
+// hour, hours under one day, then days.
+export const formatAge = (seconds: number): string => {
+  const wholeSeconds = Math.trunc(seconds);
+  if (wholeSeconds < 60) {
+    return `${wholeSeconds}s`;
   }
-  if (s < 3600) {
-    return `${Math.trunc(s / 60)}m`;
+  if (wholeSeconds < 3600) {
+    return `${Math.trunc(wholeSeconds / 60)}m`;
   }
-  if (s < 86400) {
-    return `${Math.trunc(s / 3600)}h`;
+  if (wholeSeconds < 86400) {
+    return `${Math.trunc(wholeSeconds / 3600)}h`;
   }
-  return `${Math.trunc(s / 86400)}d`;
+  return `${Math.trunc(wholeSeconds / 86400)}d`;
 };
 
-// fixed-width fields used by the row helpers: pad to a minimum width,
-// never truncate.
+// Pad to a minimum width. Longer values are not cut.
 export const padLeft = (value: string | number, width: number): string => {
   return String(value).padStart(width, ' ');
 };
@@ -71,156 +74,175 @@ export const padRight = (value: string | number, width: number): string => {
   return String(value).padEnd(width, ' ');
 };
 
-// the "no data" dash renderers the check/scan commands share. strOrDash
-// maps '' to '-' too — sites that must let '' through keep `?? '-'`.
-export const numOrDash = (value: null | number, prefix = ''): string => {
+// Shared empty-value rendering for check and scan output. stringOrDash also
+// treats an empty string as missing; callers that need to keep empty strings
+// use `?? '-'` directly.
+export const numberOrDash = (value: null | number, prefix = ''): string => {
   return value === null ? '-' : `${prefix}${value}`;
 };
 
-export const strOrDash = (value: null | string | undefined): string => {
-  return value === null || value === undefined || value === '' ? '-' : value;
+export const stringOrDash = (value: null | string | undefined): string => {
+  if (value === null || value === undefined || value === '') {
+    return '-';
+  }
+  return value;
 };
 
-export const joinOrDash = (items: string[], sep: string): string => {
-  return items.length === 0 ? '-' : items.join(sep);
+export const joinOrDash = (items: string[], separator: string): string => {
+  return items.length === 0 ? '-' : items.join(separator);
 };
 
-// Local-time date formats. JS Date uses the system TZ; the year is padded
-// to 4 digits.
-const pad2 = (n: number): string => {
-  return String(n).padStart(2, '0');
+// Date and time helpers use the system's local time zone. Years are padded
+// to four digits.
+const padTwoDigits = (value: number): string => {
+  return String(value).padStart(2, '0');
 };
 
-// local date as YYYY-MM-DD
-export const localYmd = (ms: number): string => {
-  const d = new Date(ms);
-  return `${String(d.getFullYear()).padStart(4, '0')}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+export const formatLocalDate = (milliseconds: number): string => {
+  const date = new Date(milliseconds);
+  return `${String(date.getFullYear()).padStart(4, '0')}-${padTwoDigits(date.getMonth() + 1)}-${padTwoDigits(date.getDate())}`;
 };
 
-// local time as HH:MM
-export const localHm = (ms: number): string => {
-  const d = new Date(ms);
-  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+export const formatLocalTime = (milliseconds: number): string => {
+  const date = new Date(milliseconds);
+  return `${padTwoDigits(date.getHours())}:${padTwoDigits(date.getMinutes())}`;
 };
 
-// local datetime as YYYY-MM-DD HH:MM:SS
-export const localYmdHms = (ms: number): string => {
-  const d = new Date(ms);
-  return `${localYmd(ms)} ${localHm(ms)}:${pad2(d.getSeconds())}`;
+export const formatLocalDateTime = (milliseconds: number): string => {
+  const date = new Date(milliseconds);
+  return `${formatLocalDate(milliseconds)} ${formatLocalTime(milliseconds)}:${padTwoDigits(date.getSeconds())}`;
 };
 
-// now minus N*86400 s, formatted as the local date of that instant.
-export const daysAgoYmd = (days: number, nowMs: number): string => {
-  return localYmd(nowMs - days * 86400000);
+// Return the local date exactly N days before the given instant. The shift
+// uses 24-hour periods, not calendar boundaries.
+export const formatDateDaysAgo = (
+  days: number,
+  nowMilliseconds: number,
+): string => {
+  return formatLocalDate(nowMilliseconds - days * 86400000);
 };
 
-// ISO 8601 local time, seconds precision, numeric zone offset:
-// 2026-11-14T15:04:05+03:00.
-export const isoLocal = (ms: number): string => {
-  const d = new Date(ms);
-  const offMin = -d.getTimezoneOffset(); // minutes east of UTC
-  const sign = offMin < 0 ? '-' : '+';
-  const abs = Math.abs(offMin);
-  const oh = String(Math.floor(abs / 60)).padStart(2, '0');
-  const om = String(abs % 60).padStart(2, '0');
-  return `${localYmd(ms)}T${localHm(ms)}:${pad2(d.getSeconds())}${sign}${oh}:${om}`;
+// Format local time in ISO 8601 form with seconds and numeric zone offset.
+export const formatLocalIsoDateTime = (milliseconds: number): string => {
+  const date = new Date(milliseconds);
+  const offsetMinutes = -date.getTimezoneOffset();
+  const sign = offsetMinutes < 0 ? '-' : '+';
+  const absoluteOffset = Math.abs(offsetMinutes);
+  const offsetHours = String(Math.floor(absoluteOffset / 60)).padStart(2, '0');
+  const offsetMinutesPart = String(absoluteOffset % 60).padStart(2, '0');
+  return `${formatLocalDate(milliseconds)}T${formatLocalTime(milliseconds)}:${padTwoDigits(date.getSeconds())}${sign}${offsetHours}:${offsetMinutesPart}`;
 };
 
-// numeric coercion of a field: leading numeric prefix, else 0.
-// Shared by the stats parsers and the check readers.
-export const awkNum = (s: string): number => {
-  const m =
-    /^[ \t]*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)/.exec(s);
-  return m ? Number(m[1]) : 0;
+// Parse the number at the start of a text field. Return 0 when the field
+// does not start with a number.
+export const parseLeadingNumber = (text: string): number => {
+  const match =
+    /^[ \t]*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)/.exec(text);
+  return match ? Number(match[1]) : 0;
 };
 
-// Byte-order (C locale) string compare for the [a-z0-9_/] id charset.
-export const cmpStr = (a: string, b: string): number => {
-  return a < b ? -1 : a > b ? 1 : 0;
+// Compare key strings in plain character order for the lowercase key
+// characters this project uses.
+export const compareStrings = (left: string, right: string): number => {
+  if (left < right) {
+    return -1;
+  }
+  if (left > right) {
+    return 1;
+  }
+  return 0;
 };
 
-// The flat key shapes every non-relational consumer shares: the
-// acct/user[/profile] slash form in users.cdb aliases, config.cdb
-// keys, dnsdist tags/counters, stats/threat/debug file keys and CLI
-// output. The legacy underscore helpers exist only so the stats and
-// threat readers can match the old account_name keys during the
-// 90-day retention window.
-export const userKey = (acct: string, user: string): string => {
-  return `${acct}/${user}`;
+// These key shapes are shared by generated CDB records, dnsdist counters,
+// statistics files and command output. The underscore forms are needed only
+// for older statistics and threat-log keys still inside their retention window.
+export const userKey = (account: string, user: string): string => {
+  return `${account}/${user}`;
 };
 
 export const profileKey = (
-  acct: string,
+  account: string,
   user: string,
   profile: string,
 ): string => {
-  return `${acct}/${user}/${profile}`;
+  return `${account}/${user}/${profile}`;
 };
 
-export const legacyUserKey = (acct: string, user: string): string => {
-  return `${acct}_${user}`;
+export const legacyUserKey = (account: string, user: string): string => {
+  return `${account}_${user}`;
 };
 
 export const legacyProfileKey = (
-  acct: string,
+  account: string,
   user: string,
   profile: string,
 ): string => {
-  return `${acct}_${user}/${profile}`;
+  return `${account}_${user}/${profile}`;
 };
 
-// numeric-descending sort on the leading number of "num rest" lines; ties
-// fall to a whole-line compare, also descending.
-export const sortNumDesc = (rows: { line: string; num: number }[]): void => {
-  rows.sort(
-    (a, b) => b.num - a.num || (a.line < b.line ? 1 : a.line > b.line ? -1 : 0),
-  );
+// Sort rows by number, largest first. Rows with equal numbers are ordered
+// by their whole text in reverse order.
+export const sortByNumberDescending = (
+  rows: { line: string; num: number }[],
+): void => {
+  rows.sort((left, right) => {
+    const numberOrder = right.num - left.num;
+    if (numberOrder) {
+      return numberOrder;
+    }
+    if (left.line < right.line) {
+      return 1;
+    }
+    if (left.line > right.line) {
+      return -1;
+    }
+    return 0;
+  });
 };
 
-// count each value, then order count-descending with the same
-// whole-line-descending tiebreak sortNumDesc gives (check-details).
-export const countList = (values: string[]): { n: number; v: string }[] => {
+// Count repeated values, highest count first. Ties use reverse text order.
+export const countAndSortValues = (
+  values: string[],
+): { n: number; v: string }[] => {
   const counts = new Map<string, number>();
-  for (const v of values) {
-    counts.set(v, (counts.get(v) ?? 0) + 1);
+  for (const value of values) {
+    counts.set(value, (counts.get(value) ?? 0) + 1);
   }
 
-  const rows = [...counts.entries()].map(([v, n]) => ({
-    line: `${n} ${v}`,
-    n,
-    num: n,
-    v,
+  const rows = [...counts.entries()].map(([value, count]) => ({
+    line: `${count} ${value}`,
+    n: count,
+    num: count,
+    v: value,
   }));
 
-  sortNumDesc(rows);
+  sortByNumberDescending(rows);
 
-  return rows.map(({ n, v }) => ({ n, v }));
+  return rows.map((row) => ({ n: row.n, v: row.v }));
 };
 
-// whitespace field splitting for space-separated output lines: whitespace
-// runs collapse, leading/trailing blanks are ignored, and the LAST variable
-// receives the rest of the line (internal blanks kept).
-export const readFields = (line: string, vars: number): string[] => {
+// Split a whitespace-separated line. The last requested field keeps the
+// rest of the line, including its internal spaces.
+export const splitFields = (line: string, fieldCount: number): string[] => {
   const trimmed = line.trim();
   const parts = trimmed === '' ? [] : trimmed.split(/\s+/);
 
-  const out: string[] = [];
-  for (let i = 0; i < vars; i++) {
-    if (i === vars - 1) {
-      out.push(parts.slice(i).join(' '));
+  const fields: string[] = [];
+  for (let index = 0; index < fieldCount; index++) {
+    if (index === fieldCount - 1) {
+      fields.push(parts.slice(index).join(' '));
     } else {
-      out.push(i < parts.length ? parts[i] : '');
+      fields.push(index < parts.length ? parts[index] : '');
     }
   }
 
-  return out;
+  return fields;
 };
 
-// the six output lines after a successful add. add-profile prints all
-// of them; add-user prints only the first three — the DoH/DoT/download
-// URLs stay hidden and `show links` points at show-profile. The DoH URL
-// is the profile's SNI.
-export const addedProfileLines = (p: {
+// Output lines after a profile is added. add-profile prints all lines;
+// add-user prints only the first three so the DoH, DoT and download URLs
+// stay hidden. The DoH URL uses the profile's SNI host.
+export const addedProfileLines = (profileInfo: {
   acct: string;
   dlPath: string;
   domain: string;
@@ -231,41 +253,44 @@ export const addedProfileLines = (p: {
   user: string;
 }): string[] => {
   return [
-    `profile ${p.profile} added to user ${userKey(p.acct, p.user)}`,
-    `DoH test: HTTP ${p.httpCode} (expected 200)`,
-    `DoT test: ${p.dotResult === '' ? 'FAIL' : p.dotResult}`,
-    `DoH:     ${dohUrl(p.sniHost)}`,
-    `DoT:     ${p.sniHost}`,
-    `profile: ${mobileconfigUrl(p.domain, p.dlPath)}`,
+    `profile ${profileInfo.profile} added to user ${userKey(profileInfo.acct, profileInfo.user)}`,
+    `DoH test: HTTP ${profileInfo.httpCode} (expected 200)`,
+    `DoT test: ${profileInfo.dotResult === '' ? 'FAIL' : profileInfo.dotResult}`,
+    `DoH:     ${dohUrl(profileInfo.sniHost)}`,
+    `DoT:     ${profileInfo.sniHost}`,
+    `profile: ${mobileconfigUrl(profileInfo.domain, profileInfo.dlPath)}`,
   ];
 };
 
-// the two lines after a successful re-render
-// shared by update-profile, update-all-profiles and the two rotates that
-// re-render inline.
+// Output lines after a profile is rendered again. Shared by update-profile,
+// update-all-profiles and the rotate commands that render inline.
 export const updatedProfileLines = (
-  prof: string,
-  enddate: string,
+  profileName: string,
+  certificateEndDate: string,
 ): string[] => {
-  return [`profile updated for ${prof}`, `certificate valid until: ${enddate}`];
+  return [
+    `profile updated for ${profileName}`,
+    `certificate valid until: ${certificateEndDate}`,
+  ];
 };
 
-// the user-limit line shared by `rate-limit <user> N`
-// and add-user's post-create limit.
-export const limitLine = (usr: string, qps: string): string => {
-  return `limit for ${usr}: ${qps} qps per profile`;
+// Output line for setting a user's per-profile query-rate limit.
+export const limitLine = (userName: string, qpsLimit: string): string => {
+  return `limit for ${userName}: ${qpsLimit} qps per profile`;
 };
 
-// check-details — `since HH:MM` while the window
-// start is inside 24 h, else '24h'.
-export const windowLabel = (sinceSec: number, nowSec: number): string => {
-  return sinceSec > nowSec - 86400
-    ? `since ${localHm(sinceSec * 1000)}`
+// Format the start of a 24-hour reporting window. Inside the window it is
+// "since HH:MM"; at or beyond 24 hours it is "24h".
+export const windowLabel = (
+  sinceSeconds: number,
+  nowSeconds: number,
+): string => {
+  return sinceSeconds > nowSeconds - 86400
+    ? `since ${formatLocalTime(sinceSeconds * 1000)}`
     : '24h';
 };
 
-// The whole `Lists` row value — check-all and check-details share it.
-// Structural param: ListsStatus (core/checks/lists.ts) satisfies it.
+// Build the whole Lists row shared by check-all and check-details.
 export const listsRowText = (
   lists: {
     ageSec: number | null;
@@ -287,7 +312,7 @@ export const listsRowText = (
   const domains =
     lists.domains === null
       ? ''
-      : `${fmtF(lists.domains / 1000000, 1)}M domains · `;
+      : `${formatFixedDecimals(lists.domains / 1000000, 1)}M domains · `;
 
   return (
     `${age} · ${domains}fetch ${lists.ok}/${lists.total}` +
@@ -296,9 +321,8 @@ export const listsRowText = (
   );
 };
 
-// the `blocklist.cdb: …` line both commands print — the counters show a
-// list that degraded to unparseable lines instead of hiding it.
-// Structural param: BlocklistStats (core/lists/blocklist.ts) satisfies it.
+// Build the blocklist summary line. The counters make damaged list input
+// visible instead of hiding skipped lines.
 export const blocklistSummary = (stats: {
   files: number;
   missing: number;

@@ -7,7 +7,11 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { awkNum, fmtF, sortNumDesc } from '../pure/format.ts';
+import {
+  formatFixedDecimals,
+  parseLeadingNumber,
+  sortByNumberDescending,
+} from '../pure/format.ts';
 import { bin } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
@@ -121,7 +125,9 @@ export const psiAvg300 = (path: string): string | null => {
 
 // uptime text: "%dd %dh" | "%dh %dmin" | "%dmin".
 export const uptimeText = (path = '/proc/uptime'): string => {
-  const sec = awkNum((readIfExists(path) ?? '').split(/\s+/)[0] ?? '');
+  const sec = parseLeadingNumber(
+    (readIfExists(path) ?? '').split(/\s+/)[0] ?? '',
+  );
   const d = Math.trunc(sec / 86400);
   const h = Math.trunc((sec % 86400) / 3600);
   const m = Math.trunc((sec % 3600) / 60);
@@ -135,7 +141,9 @@ export const uptimeText = (path = '/proc/uptime'): string => {
 };
 
 export const uptimeSeconds = (path = '/proc/uptime'): number => {
-  return Math.trunc(awkNum((readIfExists(path) ?? '').split(/\s+/)[0] ?? ''));
+  return Math.trunc(
+    parseLeadingNumber((readIfExists(path) ?? '').split(/\s+/)[0] ?? ''),
+  );
 };
 
 // the deepest idle state's share of uptime: the numerically last
@@ -162,12 +170,12 @@ export const cpuIdlePct = (
     return 'n/a';
   }
 
-  const t = awkNum(readIfExists(join(dir, last, 'time')) ?? '');
+  const t = parseLeadingNumber(readIfExists(join(dir, last, 'time')) ?? '');
   if (uptimeSec <= 0) {
     return '0%';
   }
 
-  return `${fmtF((t / (uptimeSec * 1000000)) * 100, 0)}%`;
+  return `${formatFixedDecimals((t / (uptimeSec * 1000000)) * 100, 0)}%`;
 };
 
 // the throttle count, 'n/a' when unreadable or empty.
@@ -254,7 +262,7 @@ export const dfUsedSize = (text: string): { size: number; used: number } => {
   const f = line
     .trim()
     .split(/\s+/)
-    .map((s) => Math.trunc(awkNum(s)));
+    .map((s) => Math.trunc(parseLeadingNumber(s)));
   return { size: f[1] ?? 0, used: f[0] ?? 0 };
 };
 
@@ -355,7 +363,7 @@ export const psTop = (
     if (PS_EXCLUDE.test(comm) || selfPids.has(Number(pidS))) {
       continue;
     }
-    sums.set(comm, (sums.get(comm) ?? 0) + awkNum(rssS));
+    sums.set(comm, (sums.get(comm) ?? 0) + parseLeadingNumber(rssS));
   }
 
   const rows = [...sums.entries()].map(([comm, sum]) => ({
@@ -363,7 +371,7 @@ export const psTop = (
     line: `${sum} ${comm}`,
     num: sum,
   }));
-  sortNumDesc(rows);
+  sortByNumberDescending(rows);
 
   return rows.slice(0, 2).map((r) => `${r.comm} ${Math.trunc(r.num / 1024)}M`);
 };
@@ -392,12 +400,12 @@ export const parseDu = (text: string): { path: string; size: number }[] => {
     const f = line.trim().split(/\s+/);
     rows.push({
       line,
-      num: awkNum(f[0] ?? ''),
+      num: parseLeadingNumber(f[0] ?? ''),
       path: f.slice(1).join(' '),
     });
   }
 
-  sortNumDesc(rows);
+  sortByNumberDescending(rows);
   return rows.slice(0, 2).map((r) => ({ path: r.path, size: r.num }));
 };
 

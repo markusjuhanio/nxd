@@ -8,17 +8,17 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 import { getDetails } from '../../core/checks/details.ts';
 import { filesStatusText } from '../../core/checks/files.ts';
 import {
-  ago,
-  awkNum,
-  fmt,
-  fmtF,
+  formatAge,
+  formatFixedDecimals,
+  formatLocalTime,
+  formatShortNumber,
+  formatThousands,
   joinOrDash,
-  kfmt,
   listsRowText,
-  localHm,
   padLeft,
   padRight,
-  pl,
+  parseLeadingNumber,
+  pluralForm,
   windowLabel,
 } from '../../core/pure/format.ts';
 import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
@@ -39,7 +39,9 @@ export const main = async (
   const machineRow = rowWriter(io, 10);
   const ipl = (items: IpRow[]): void => {
     for (const { n, tag, v } of items) {
-      io.out.write(`  ${padLeft(fmt(n), 6)} · ${v.slice(0, 19)} · ${tag}\n`);
+      io.out.write(
+        `  ${padLeft(formatThousands(n), 6)} · ${v.slice(0, 19)} · ${tag}\n`,
+      );
     }
   };
 
@@ -68,28 +70,28 @@ export const main = async (
   const largest = joinOrDash(
     d.dirs.map(
       (x) =>
-        `${x.path} ${x.size >= 1024 ? `${fmtF(x.size / 1024, 1)}G` : `${x.size}M`}`,
+        `${x.path} ${x.size >= 1024 ? `${formatFixedDecimals(x.size / 1024, 1)}G` : `${x.size}M`}`,
     ),
     ' · ',
   );
 
   // the report verbatim
-  io.out.write(`== ${d.hostname} ${localHm(d.nowMs)} · ${wl} ==\n\n`);
+  io.out.write(`== ${d.hostname} ${formatLocalTime(d.nowMs)} · ${wl} ==\n\n`);
   io.out.write(
-    `DOT · ${d.dot.conns} ${pl(d.dot.conns, 'conn', 'conns')} · ${d.dot.open === null ? 'unknown' : `${d.dot.open} active`}${d.dot.blocked > 0 ? ` · ${d.dot.blocked} blocked` : ''}\n`,
+    `DOT · ${d.dot.conns} ${pluralForm(d.dot.conns, 'conn', 'conns')} · ${d.dot.open === null ? 'unknown' : `${d.dot.open} active`}${d.dot.blocked > 0 ? ` · ${d.dot.blocked} blocked` : ''}\n`,
   );
   if (d.dot.accepted.length > 0) {
     ipl(d.dot.accepted);
   }
   io.out.write('\n');
   io.out.write(
-    `DNS · today · ${kfmt(d.dnsToday.queries)} q · blocked ${d.dnsToday.queries > 0 ? `${fmtF((d.dnsToday.blocked / d.dnsToday.queries) * 100, 0)}%` : '-'}\n`,
+    `DNS · today · ${formatShortNumber(d.dnsToday.queries)} q · blocked ${d.dnsToday.queries > 0 ? `${formatFixedDecimals((d.dnsToday.blocked / d.dnsToday.queries) * 100, 0)}%` : '-'}\n`,
   );
   io.out.write(
-    `VPN · ${d.vpn.peers} ${pl(d.vpn.peers, 'peer', 'peers')} · ${d.vpn.active} active · ${d.vpn.lastHandshakeSec > 0 ? `last ${ago(nowSec - d.vpn.lastHandshakeSec)} ago` : 'never'}\n\n`,
+    `VPN · ${d.vpn.peers} ${pluralForm(d.vpn.peers, 'peer', 'peers')} · ${d.vpn.active} active · ${d.vpn.lastHandshakeSec > 0 ? `last ${formatAge(nowSec - d.vpn.lastHandshakeSec)} ago` : 'never'}\n\n`,
   );
   io.out.write(
-    `WEB · ${d.other.reqs} req · ${d.other.ipCount} ${pl(d.other.ipCount, 'IP', 'IPs')}\n`,
+    `WEB · ${d.other.reqs} req · ${d.other.ipCount} ${pluralForm(d.other.ipCount, 'IP', 'IPs')}\n`,
   );
   if (d.other.statuses.length > 0) {
     webRow('Status', d.other.statuses.map((s) => `${s.v}×${s.n}`).join(' · '));
@@ -157,7 +159,7 @@ export const main = async (
     machineRow('SSD', `${d.ssd.life ?? '-'}% life · ${d.ssd.tempC ?? '-'}°C`);
     machineRow(
       'SSD wear',
-      `${d.ssd.writes32MiB === undefined ? '-' : fmtF((awkNum(d.ssd.writes32MiB) * 32) / 1024, 0)}GiB written · ${d.ssd.erases ?? '-'} erases`,
+      `${d.ssd.writes32MiB === undefined ? '-' : formatFixedDecimals((parseLeadingNumber(d.ssd.writes32MiB) * 32) / 1024, 0)}GiB written · ${d.ssd.erases ?? '-'} erases`,
     );
     machineRow(
       'SSD errors',

@@ -4,7 +4,7 @@
 // bump the profile key too).
 import type { ServerContext } from '../runtime/context.ts';
 
-import { awkNum, sortNumDesc } from '../pure/format.ts';
+import { parseLeadingNumber, sortByNumberDescending } from '../pure/format.ts';
 import { isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
 export interface RatelimitEntry {
@@ -56,15 +56,18 @@ export const readRatelimit = (ctx: ServerContext): RatelimitStats => {
   for (const { key, value } of parseRatelimitEntries(text)) {
     // the sums use the parsed key/value directly
     if (key === 'ip') {
-      out.ip += awkNum(value);
+      out.ip += parseLeadingNumber(value);
     } else {
-      out.user += awkNum(value);
+      out.user += parseLeadingNumber(value);
     }
-    rows.push({ line: `${value} ${key}`, num: awkNum(`${value} ${key}`) });
+    rows.push({
+      line: `${value} ${key}`,
+      num: parseLeadingNumber(`${value} ${key}`),
+    });
   }
 
   // numeric descending sort on the "value key" lines
-  sortNumDesc(rows);
+  sortByNumberDescending(rows);
 
   out.entries = rows.map((r) => {
     const f: (string | undefined)[] = r.line.trim().split(/\s+/);

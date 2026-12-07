@@ -11,13 +11,13 @@ import {
 } from '../../core/checks/check.ts';
 import { filesStatusText } from '../../core/checks/files.ts';
 import {
-  ago,
-  fmtF,
+  formatAge,
+  formatFixedDecimals,
+  formatLocalDate,
+  formatLocalTime,
   joinOrDash,
   listsRowText,
-  localHm,
-  localYmd,
-  pl,
+  pluralForm,
   windowLabel,
 } from '../../core/pure/format.ts';
 import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
@@ -80,7 +80,7 @@ export const main = async (
 
   const vpn = `${d.vpn.peers} ${d.vpn.peers === 1 ? 'peer' : 'peers'} · ${d.vpn.active} active`;
 
-  const qtoday = `${Math.trunc(d.queriesToday.queries)} today · ${d.queriesToday.queries > 0 ? `${fmtF((d.queriesToday.blocked / d.queriesToday.queries) * 100, 0)}% blocked` : '- blocked'}`;
+  const qtoday = `${Math.trunc(d.queriesToday.queries)} today · ${d.queriesToday.queries > 0 ? `${formatFixedDecimals((d.queriesToday.blocked / d.queriesToday.queries) * 100, 0)}% blocked` : '- blocked'}`;
 
   const files = filesStatusText(d.files);
 
@@ -133,7 +133,7 @@ export const main = async (
       d.scanEntries.active === 0
         ? 'none'
         : `${d.scanEntries.active} active · next expiry ` +
-          localYmd(d.scanEntries.soonestMs ?? d.nowMs);
+          formatLocalDate(d.scanEntries.soonestMs ?? d.nowMs);
   }
 
   let review = 'unknown';
@@ -148,7 +148,7 @@ export const main = async (
   if (d.scanDiscovery !== null) {
     discovery = joinOrDash(
       d.scanDiscovery.map(
-        (r) => `${r.source} ${ago((d.nowMs - r.lastMs) / 1000)} ago`,
+        (r) => `${r.source} ${formatAge((d.nowMs - r.lastMs) / 1000)} ago`,
       ),
       ' · ',
     );
@@ -166,7 +166,7 @@ export const main = async (
   }
 
   // the report verbatim
-  io.out.write(`== ${d.hostname} ${localHm(d.nowMs)} == ${stLine}\n\n`);
+  io.out.write(`== ${d.hostname} ${formatLocalTime(d.nowMs)} == ${stLine}\n\n`);
   io.out.write('WORKS\n');
   row('Services', svc);
   row('DoH test', d.dohCode === '200' ? 'OK' : `FAIL (HTTP ${d.dohCode})`);
@@ -180,20 +180,20 @@ export const main = async (
   io.out.write(`USAGE · ${wl}\n`);
   row(
     'Users',
-    `${d.counts.accounts} ${pl(d.counts.accounts, 'account', 'accounts')} · ${d.counts.users} ${pl(d.counts.users, 'user', 'users')} · ${d.counts.profiles} ${pl(d.counts.profiles, 'profile', 'profiles')}`,
+    `${d.counts.accounts} ${pluralForm(d.counts.accounts, 'account', 'accounts')} · ${d.counts.users} ${pluralForm(d.counts.users, 'user', 'users')} · ${d.counts.profiles} ${pluralForm(d.counts.profiles, 'profile', 'profiles')}`,
   );
   row('VPN', vpn);
   row('DoH', `${d.doh.reqs} req · last ${dohAge}`);
   row(
     'DoT',
-    `${d.dot.conns} ${pl(d.dot.conns, 'conn', 'conns')} · ${d.dot.ips} ${pl(d.dot.ips, 'IP', 'IPs')} · ${d.dot.open === null ? 'unknown' : `${d.dot.open} active`}`,
+    `${d.dot.conns} ${pluralForm(d.dot.conns, 'conn', 'conns')} · ${d.dot.ips} ${pluralForm(d.dot.ips, 'IP', 'IPs')} · ${d.dot.open === null ? 'unknown' : `${d.dot.open} active`}`,
   );
   row('Queries', qtoday);
   io.out.write('\n');
   io.out.write(`SECURITY · ${wl}\n`);
   row(
     'Web',
-    `${d.other.reqs} req · ${d.other.ips} ${pl(d.other.ips, 'IP', 'IPs')}`,
+    `${d.other.reqs} req · ${d.other.ips} ${pluralForm(d.other.ips, 'IP', 'IPs')}`,
   );
   row('Dropped', String(d.dropped));
   row('Listening', listening);

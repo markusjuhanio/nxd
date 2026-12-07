@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import type { DevinFetch } from '../../../core/scamwatch/scanner.ts';
 import type { ScanOutput } from '../../../core/scamwatch/verdicts.ts';
 
-import { localYmd } from '../../../core/pure/format.ts';
+import { formatLocalDate } from '../../../core/pure/format.ts';
 import { readScanReport } from '../../../core/scamwatch/reports.ts';
 import {
   scanDomain,
@@ -115,7 +115,7 @@ void test('evaluateScanOutput candidate, clean, unclear, redirect and official c
   const candidate = evaluateScanOutput('posti-example.com', output(), NOW);
   assert.equal(candidate.verdict, 'candidate');
   assert.deepEqual(candidate.proposedLines, [
-    '! ' + localYmd(NOW) + ' scan-domain posti',
+    '! ' + formatLocalDate(NOW) + ' scan-domain posti',
     '||posti-example.com^',
   ]);
 
@@ -469,7 +469,7 @@ void test('scanDomain creates a lite capped disposable session and writes root-o
       'candidate verdict auto-publishes these hosts as 7-day ' +
       'scan_entries blocks; make one permanent with a ||domain^ ' +
       'line in core/lists/custom/nxd-threat.txt:\n' +
-      `! ${localYmd(NOW)} scan-domain posti\n` +
+      `! ${formatLocalDate(NOW)} scan-domain posti\n` +
       '||posti-example.com^\n\n' +
       'candidate verdict auto-publishes a 7-day scan_entries block\n\n' +
       'acus: 1.5\n' +

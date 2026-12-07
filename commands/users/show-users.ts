@@ -6,7 +6,7 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { userKey } from '../../core/pure/format.ts';
-import { cmpStr, qpsText } from '../../core/pure/format.ts';
+import { compareStrings, formatQpsLimit } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { listUsers } from '../../core/users/users.ts';
 
@@ -19,9 +19,9 @@ export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
   // sort by account, then user; equal rows sort by the whole line
   rows.sort(
     (a, b) =>
-      cmpStr(a.account, b.account) ||
-      cmpStr(a.user, b.user) ||
-      cmpStr(a.line, b.line),
+      compareStrings(a.account, b.account) ||
+      compareStrings(a.user, b.user) ||
+      compareStrings(a.line, b.line),
   );
   let out = '';
   let pa = '';
@@ -32,12 +32,12 @@ export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
       if (pa !== '') {
         out += '\n';
       }
-      out += `${r.account} · shared limit: ${qpsText(r.accountLimit)}\n`;
+      out += `${r.account} · shared limit: ${formatQpsLimit(r.accountLimit)}\n`;
       pa = r.account;
       pu = '';
     }
     if (r.userKey !== pu) {
-      out += `  ${r.userKey} · per-profile limit: ${qpsText(r.userLimit)}\n`;
+      out += `  ${r.userKey} · per-profile limit: ${formatQpsLimit(r.userLimit)}\n`;
       pu = r.userKey;
     }
     out += `    ${r.profile}\n`;

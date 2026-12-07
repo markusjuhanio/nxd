@@ -5,13 +5,13 @@ import type { Io } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { resetCheckWindow } from '../../core/checks/since.ts';
-import { localYmdHms } from '../../core/pure/format.ts';
+import { formatLocalDateTime } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 
 export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
   // write the reset timestamp, then print the message
   const sec = resetCheckWindow(ctx);
-  io.out.write(`counters reset: ${localYmdHms(sec * 1000)}\n`);
+  io.out.write(`counters reset: ${formatLocalDateTime(sec * 1000)}\n`);
   return 0;
 };
 
