@@ -2,7 +2,7 @@
 // lists table's per-row last_ok/name_count/last_error, classified —
 // failed when last_error is set, stale when last_ok is missing ('0')
 // or older than 12 h; `domains` is the live current/blocklist.cdb's
-// unique record count (cdbRecordCount — the raw per-list sum would
+// unique record count (readCdbRecordCount — the raw per-list sum would
 // double-count overlap). A missing store reads as null (renders
 // 'unknown') like the other store readers; an empty table is bad
 // (rows are expected).
@@ -10,8 +10,8 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { cdbRecordCount } from '../cdb/read.ts';
-import { listListRows } from '../store/catalog.ts';
+import { readCdbRecordCount } from '../cdb/read.ts';
+import { listListSourceRows } from '../store/catalog.ts';
 import { readStore } from '../store/db.ts';
 
 export interface ListsStatus {
@@ -31,7 +31,7 @@ export const listsStatus = (
   nowSec: number,
 ): ListsStatus | null => {
   return readStore(ctx.dataDb, (db) => {
-    const rows = listListRows(db);
+    const rows = listListSourceRows(db);
     let ageSec: number | null = null;
     let bad = 0;
     let failed = 0;
@@ -60,7 +60,9 @@ export const listsStatus = (
       bad,
       // the live bundle's unique names — what dnsdist enforces, not
       // the lists' summed entries; null when the cdb is not there
-      domains: cdbRecordCount(join(ctx.bundleDir, 'current', 'blocklist.cdb')),
+      domains: readCdbRecordCount(
+        join(ctx.bundleDir, 'current', 'blocklist.cdb'),
+      ),
       failed,
       ok: rows.length - bad,
       stale,

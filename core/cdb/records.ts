@@ -12,45 +12,49 @@ import { NxdError } from '../runtime/errors.ts';
 // Category to bit position, fixed by LIST_CATEGORIES order. Eight
 // categories fit one byte; a ninth would need a new record version,
 // so the map throws instead of wrapping.
-export const CATEGORY_BITS: ReadonlyMap<ListCategory, number> = new Map(
-  LIST_CATEGORIES.map((c, i) => [c, i]),
-);
+export const CATEGORY_BIT_POSITIONS: ReadonlyMap<ListCategory, number> =
+  new Map(LIST_CATEGORIES.map((category, bitIndex) => [category, bitIndex]));
 
-export const categoryMask = (cats: Iterable<ListCategory>): number => {
-  let m = 0;
-  for (const c of cats) {
-    const bit = CATEGORY_BITS.get(c);
+export const buildCategoryMask = (
+  categories: Iterable<ListCategory>,
+): number => {
+  let mask = 0;
+  for (const category of categories) {
+    const bit = CATEGORY_BIT_POSITIONS.get(category);
     if (bit === undefined || bit > 7) {
-      throw new NxdError('invalid', `cdb: no bit for category ${c}`);
+      throw new NxdError('invalid', `cdb: no bit for category ${category}`);
     }
-    m |= 1 << bit;
+    mask |= 1 << bit;
   }
-  return m;
+  return mask;
 };
 
-export const maskCategories = (mask: number): ListCategory[] =>
-  LIST_CATEGORIES.filter((_, i) => (mask & (1 << i)) !== 0);
+export const decodeCategoryMask = (mask: number): ListCategory[] =>
+  LIST_CATEGORIES.filter((_, bitIndex) => (mask & (1 << bitIndex)) !== 0);
 
 // blocklist.cdb value: byte 0 = categories that block this exact name
 // only, byte 1 = categories that block this name and everything below
 // it. dnsdist first uses the most specific listed ancestor, so the
 // generator copies every listed ancestor's byte-1 mask into the child.
-export const encodeBlockValue = (exact: number, below: number): Buffer =>
+export const encodeBlocklistValue = (exact: number, below: number): Buffer =>
   Buffer.from([exact & 0xff, below & 0xff]);
 
-export const decodeBlockValue = (
-  v: Uint8Array,
+export const decodeBlocklistValue = (
+  valueBytes: Uint8Array,
 ): { below: number; exact: number } => {
-  if (v.length !== 2) {
-    throw new NxdError('invalid', `cdb: bad blocklist value ${v.length}`);
+  if (valueBytes.length !== 2) {
+    throw new NxdError(
+      'invalid',
+      `cdb: bad blocklist value ${valueBytes.length}`,
+    );
   }
-  return { below: v[1], exact: v[0] };
+  return { below: valueBytes[1], exact: valueBytes[0] };
 };
 
 // One own-domain rule inside the user record: allow/deny plus below =
 // the regex kind ((\.|^)name$ — name and everything under it);
 // below = false is the exact kind.
-export interface OwnRule {
+export interface OwnDomainRule {
   action: 'allow' | 'deny';
   below: boolean;
   name: string;
@@ -76,7 +80,7 @@ export interface UserRecord {
   acct: string;
   categories: number;
   debugUntil: number;
-  ownRules: OwnRule[];
+  ownRules: OwnDomainRule[];
   profile: string;
   statsOff: boolean;
   threatlogOff: boolean;
@@ -87,110 +91,114 @@ export interface UserRecord {
 const RULE_ALLOW = 1;
 const RULE_BELOW = 2;
 
-export const encodeUserRecord = (r: UserRecord): Buffer => {
-  const rules = [...r.ownRules].sort((a, b) =>
-    a.name < b.name
+export const encodeUserRecord = (record: UserRecord): Buffer => {
+  const rules = [...record.ownRules].sort((leftRule, rightRule) =>
+    leftRule.name < rightRule.name
       ? -1
-      : a.name > b.name
+      : leftRule.name > rightRule.name
         ? 1
-        : a.action < b.action
+        : leftRule.action < rightRule.action
           ? -1
-          : a.action > b.action
+          : leftRule.action > rightRule.action
             ? 1
-            : Number(a.below) - Number(b.below),
+            : Number(leftRule.below) - Number(rightRule.below),
   );
   if (rules.length > 0xffff) {
     throw new NxdError('limit', `cdb: too many own rules ${rules.length}`);
   }
 
   // size the record exactly: fixed header, strings, then rules
-  let len =
+  let recordLength =
     21 +
-    Buffer.byteLength(r.user) +
-    Buffer.byteLength(r.profile) +
-    Buffer.byteLength(r.acct);
+    Buffer.byteLength(record.user) +
+    Buffer.byteLength(record.profile) +
+    Buffer.byteLength(record.acct);
   for (const rule of rules) {
-    len += 2 + Buffer.byteLength(rule.name);
+    recordLength += 2 + Buffer.byteLength(rule.name);
   }
 
-  const out = Buffer.alloc(len);
-  out[0] = USER_RECORD_VERSION;
-  out[1] = r.categories & 0xff;
-  out[2] = (r.statsOff ? 1 : 0) | (r.threatlogOff ? 2 : 0);
-  out[3] = 0; // reserved zero — reusing this byte needs a record-version bump
-  out.writeUInt32BE(r.debugUntil >>> 0, 4);
-  out.writeUInt32BE(r.userLimit >>> 0, 8);
-  out.writeUInt32BE(r.accountLimit >>> 0, 12);
-  out.writeUInt16BE(rules.length, 16);
+  const encodedRecord = Buffer.alloc(recordLength);
+  encodedRecord[0] = USER_RECORD_VERSION;
+  encodedRecord[1] = record.categories & 0xff;
+  encodedRecord[2] = (record.statsOff ? 1 : 0) | (record.threatlogOff ? 2 : 0);
+  encodedRecord[3] = 0; // reserved zero — reusing this byte needs a record-version bump
+  encodedRecord.writeUInt32BE(record.debugUntil >>> 0, 4);
+  encodedRecord.writeUInt32BE(record.userLimit >>> 0, 8);
+  encodedRecord.writeUInt32BE(record.accountLimit >>> 0, 12);
+  encodedRecord.writeUInt16BE(rules.length, 16);
 
-  let off = 18;
-  const putStr = (s: string): void => {
-    const n = Buffer.byteLength(s);
-    if (n > 255) {
-      throw new NxdError('invalid', `cdb: field too long ${n}`);
+  let offset = 18;
+  const writeLengthPrefixedString = (value: string): void => {
+    const byteLength = Buffer.byteLength(value);
+    if (byteLength > 255) {
+      throw new NxdError('invalid', `cdb: field too long ${byteLength}`);
     }
-    out[off++] = n;
-    off += out.write(s, off, 'utf8');
+    encodedRecord[offset++] = byteLength;
+    offset += encodedRecord.write(value, offset, 'utf8');
   };
 
-  putStr(r.user);
-  putStr(r.profile);
-  putStr(r.acct);
+  writeLengthPrefixedString(record.user);
+  writeLengthPrefixedString(record.profile);
+  writeLengthPrefixedString(record.acct);
 
   for (const rule of rules) {
-    out[off++] =
+    encodedRecord[offset++] =
       (rule.action === 'allow' ? RULE_ALLOW : 0) |
       (rule.below ? RULE_BELOW : 0);
-    putStr(rule.name);
+    writeLengthPrefixedString(rule.name);
   }
-  return out;
+  return encodedRecord;
 };
 
-export const decodeUserRecord = (buf: Uint8Array): UserRecord => {
-  const b = Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength);
-  if (b.length < 18 || b[0] !== USER_RECORD_VERSION) {
+export const decodeUserRecord = (bytes: Uint8Array): UserRecord => {
+  const recordBytes = Buffer.from(
+    bytes.buffer,
+    bytes.byteOffset,
+    bytes.byteLength,
+  );
+  if (recordBytes.length < 18 || recordBytes[0] !== USER_RECORD_VERSION) {
     throw new NxdError('invalid', 'cdb: bad user record');
   }
-  const ruleCount = b.readUInt16BE(16);
-  let off = 18;
-  const getStr = (): string => {
-    if (off + 1 > b.length) {
+  const ruleCount = recordBytes.readUInt16BE(16);
+  let offset = 18;
+  const readLengthPrefixedString = (): string => {
+    if (offset + 1 > recordBytes.length) {
       throw new NxdError('invalid', 'cdb: truncated user record');
     }
-    const n = b[off++];
-    if (off + n > b.length) {
+    const byteLength = recordBytes[offset++];
+    if (offset + byteLength > recordBytes.length) {
       throw new NxdError('invalid', 'cdb: truncated user record');
     }
-    const s = b.toString('utf8', off, off + n);
-    off += n;
-    return s;
+    const value = recordBytes.toString('utf8', offset, offset + byteLength);
+    offset += byteLength;
+    return value;
   };
-  const user = getStr();
-  const profile = getStr();
-  const acct = getStr();
+  const user = readLengthPrefixedString();
+  const profile = readLengthPrefixedString();
+  const acct = readLengthPrefixedString();
 
-  const ownRules: OwnRule[] = [];
-  for (let i = 0; i < ruleCount; i++) {
-    if (off + 1 > b.length) {
+  const ownRules: OwnDomainRule[] = [];
+  for (let ruleIndex = 0; ruleIndex < ruleCount; ruleIndex++) {
+    if (offset + 1 > recordBytes.length) {
       throw new NxdError('invalid', 'cdb: truncated user record');
     }
-    const flags = b[off++];
+    const flags = recordBytes[offset++];
     ownRules.push({
       action: (flags & RULE_ALLOW) !== 0 ? 'allow' : 'deny',
       below: (flags & RULE_BELOW) !== 0,
-      name: getStr(),
+      name: readLengthPrefixedString(),
     });
   }
   return {
-    accountLimit: b.readUInt32BE(12),
+    accountLimit: recordBytes.readUInt32BE(12),
     acct,
-    categories: b[1],
-    debugUntil: b.readUInt32BE(4),
+    categories: recordBytes[1],
+    debugUntil: recordBytes.readUInt32BE(4),
     ownRules,
     profile,
-    statsOff: (b[2] & 1) !== 0,
-    threatlogOff: (b[2] & 2) !== 0,
+    statsOff: (recordBytes[2] & 1) !== 0,
+    threatlogOff: (recordBytes[2] & 2) !== 0,
     user,
-    userLimit: b.readUInt32BE(8),
+    userLimit: recordBytes.readUInt32BE(8),
   };
 };

@@ -15,10 +15,10 @@ import { NxdError } from '../runtime/errors.ts';
 import { officialScanHost, SCAM_BRANDS } from '../scamwatch/verdicts.ts';
 import {
   closeScanEntryRow,
-  countExpiredScanEntries,
-  expireScanEntryRows,
+  countScanEntriesPastExpiry,
+  insertOrUpdateScanEntryRow,
   listScanEntryRows,
-  upsertScanEntryRow,
+  markScanEntryRowsExpired,
 } from '../store/catalog.ts';
 import { openStore, readStore, type ScanEntryRow } from '../store/db.ts';
 import { publishBlocklistCdb, writeStore } from '../store/publish.ts';
@@ -104,7 +104,7 @@ export const scanEntryAdd = async (
         validatedMs: nowMs,
       };
 
-      upsertScanEntryRow(db, row);
+      insertOrUpdateScanEntryRow(db, row);
       return { existed, row };
     },
     { audit: `scan-entries add ${checked.host}` },
@@ -142,14 +142,14 @@ export const sweepScanEntries = async (
 ): Promise<{ expired: number }> => {
   const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
   const pending =
-    readStore(ctx.dataDb, (db) => countExpiredScanEntries(db, nowMs)) ?? 0;
+    readStore(ctx.dataDb, (db) => countScanEntriesPastExpiry(db, nowMs)) ?? 0;
   if (pending === 0) {
     return { expired: 0 };
   }
 
   const expired = await writeStore(
     ctx,
-    (db) => expireScanEntryRows(db, nowMs),
+    (db) => markScanEntryRowsExpired(db, nowMs),
     { audit: 'scan-entries expire' },
   );
 
@@ -219,7 +219,7 @@ export const scanEntryPublish = async (
         validatedMs: nowMs,
       };
 
-      upsertScanEntryRow(db, row);
+      insertOrUpdateScanEntryRow(db, row);
       return { published: true, row };
     },
     { audit: `scan-entries publish ${checked.host}` },

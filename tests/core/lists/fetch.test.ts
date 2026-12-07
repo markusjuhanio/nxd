@@ -22,7 +22,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { ServerContext } from '../../../core/runtime/context.ts';
-import type { ListRow } from '../../../core/store/db.ts';
+import type { ListSourceRow } from '../../../core/store/db.ts';
 
 import {
   countListNames,
@@ -31,9 +31,9 @@ import {
 } from '../../../core/lists/fetch.ts';
 import { listFileName } from '../../../core/lists/sources.ts';
 import {
-  listListRows,
-  replaceListRows,
-  setListStatus,
+  listListSourceRows,
+  replaceListSourceRows,
+  updateListSourceStatus,
 } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
 import {
@@ -67,7 +67,7 @@ const seedLists = (
 ): void => {
   const db = openStore(ctx.dataDb);
   try {
-    replaceListRows(db, rows);
+    replaceListSourceRows(db, rows);
   } finally {
     db.close();
   }
@@ -81,16 +81,16 @@ const setStatus = (
 ): void => {
   const db = openStore(ctx.dataDb);
   try {
-    setListStatus(db, url, st);
+    updateListSourceStatus(db, url, st);
   } finally {
     db.close();
   }
 };
 
-const rowOf = (ctx: ServerContext, url: string): ListRow => {
+const rowOf = (ctx: ServerContext, url: string): ListSourceRow => {
   const db = openStore(ctx.dataDb);
   try {
-    const r = listListRows(db).find((x) => x.url === url);
+    const r = listListSourceRows(db).find((x) => x.url === url);
     assert.ok(r !== undefined, `lists row missing: ${url}`);
     return r;
   } finally {
@@ -403,7 +403,7 @@ void test('the store syncs to the catalog before fetching', async () => {
   ]);
   const db = openStore(ctx.dataDb);
   try {
-    const urls = listListRows(db).map((r) => `${r.category}:${r.url}`);
+    const urls = listListSourceRows(db).map((r) => `${r.category}:${r.url}`);
     // gone.example vanished; URL_A kept its '100' (update, not
     // delete+insert); URL_B was fetched in this run
     assert.deepEqual(urls, [`threat:${URL_A}`, `ads:${URL_B}`]);

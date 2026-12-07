@@ -14,9 +14,9 @@ import { test } from 'node:test';
 import type { ServerContext } from '../../../core/runtime/context.ts';
 
 import {
+  decodeCategoryMask,
   decodeUserRecord,
-  maskCategories,
-  type OwnRule,
+  type OwnDomainRule,
 } from '../../../core/cdb/records.ts';
 import { openStore, type OwnDomainRow } from '../../../core/store/db.ts';
 import {
@@ -59,7 +59,10 @@ const withOwnRows = (
 };
 
 // decoded records keyed by lookup key (lowercase sni or u/ alias)
-const collect = (ctx: ServerContext, globalAllow: readonly OwnRule[] = []) => {
+const collect = (
+  ctx: ServerContext,
+  globalAllow: readonly OwnDomainRule[] = [],
+) => {
   const db = openStore(ctx.dataDb);
   try {
     const { entries } = usersCdbEntries(db, globalAllow);
@@ -123,7 +126,10 @@ void test('record fields: categories, limits, debug, stats, threats', () => {
   const got = collect(ctx);
   const liisa = must(got.get('aaaaaaaaaaaaaaaa.example.com'));
   assert.equal(liisa.profile, 'default');
-  assert.deepEqual(maskCategories(liisa.categories).sort(), ['ads', 'threat']);
+  assert.deepEqual(decodeCategoryMask(liisa.categories).sort(), [
+    'ads',
+    'threat',
+  ]);
   assert.equal(liisa.userLimit, 100); // a1x/liisa = 100
   assert.equal(liisa.accountLimit, 500); // @a1x = 500
   assert.equal(liisa.debugUntil, 1893456000); // debug.lua row
@@ -140,7 +146,7 @@ void test('record fields: categories, limits, debug, stats, threats', () => {
   assert.equal(anna.accountLimit, 0); // no @b2y limit row
 });
 
-const rulesOf = (ctx: ServerContext, key: string): OwnRule[] =>
+const rulesOf = (ctx: ServerContext, key: string): OwnDomainRule[] =>
   collect(ctx).get(key)?.ownRules ?? [];
 
 void test('user denies hit every profile; profile rows hit their own', () => {
@@ -266,7 +272,7 @@ void test('regex kind maps to below; allow beats deny on name+kind', () => {
 
 void test('globalAllow lands in every profile, kids included', () => {
   const { ctx } = fixtureCtx();
-  const globalAllow: OwnRule[] = [
+  const globalAllow: OwnDomainRule[] = [
     { action: 'allow', below: true, name: 'nxd.fi' },
   ];
   const got = collect(ctx, globalAllow);

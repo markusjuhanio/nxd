@@ -38,7 +38,7 @@ import {
   submitScan,
 } from '../../../core/scamwatch/submit.ts';
 import { processScanQueue } from '../../../core/scamwatch/worker.ts';
-import { upsertScanEntryRow } from '../../../core/store/catalog.ts';
+import { insertOrUpdateScanEntryRow } from '../../../core/store/catalog.ts';
 import { openStore, type ScanEntryRow } from '../../../core/store/db.ts';
 import {
   blkEntry,
@@ -704,7 +704,7 @@ const seedScanEntry = (
 ): void => {
   const db = openStore(ctx.dataDb);
   try {
-    upsertScanEntryRow(db, {
+    insertOrUpdateScanEntryRow(db, {
       brandKey: 'posti',
       expiresMs: NOW + 7 * DAY_MS,
       firstSeenMs: NOW,

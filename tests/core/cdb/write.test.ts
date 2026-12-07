@@ -15,10 +15,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { buildCdb, writeCdb } from '../../../core/cdb/write.ts';
+import { buildCdbImage, writeCdbImage } from '../../../core/cdb/write.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 
-const hashKey = (key: Uint8Array): number => {
+const referenceHashCdbKey = (key: Uint8Array): number => {
   let h = 5381;
   for (const c of key) {
     h = (Math.imul(h, 33) ^ c) >>> 0;
@@ -29,7 +29,7 @@ const hashKey = (key: Uint8Array): number => {
 // independent cdb lookup — first matching record wins, empty slot ends
 // the probe; returns the value or null
 const lookup = (image: Buffer, key: Uint8Array): Buffer | null => {
-  const h = hashKey(key);
+  const h = referenceHashCdbKey(key);
   const t = h % 256;
   const pos = image.readUInt32LE(t * 8);
   const len = image.readUInt32LE(t * 8 + 4);
@@ -64,7 +64,7 @@ void test('entries round-trip through the independent lookup', () => {
     entry('ads.example.com', '192.0.2.20'),
     entry('deep.ads.example.com', '192.0.2.30'),
   ];
-  const image = buildCdb(entries);
+  const image = buildCdbImage(entries);
   for (const e of entries) {
     const got = lookup(image, e.key);
     assert.ok(got);
@@ -76,7 +76,7 @@ void test('entries round-trip through the independent lookup', () => {
 void test('binary keys and values survive byte-exact', () => {
   const key = Buffer.from([0x03, 0x61, 0x64, 0x73, 0x07, 0x00, 0xff, 0x00]);
   const value = Buffer.from([0x00, 0xff, 0x80, 0x01]);
-  const image = buildCdb([{ key, value }]);
+  const image = buildCdbImage([{ key, value }]);
   assert.deepEqual(lookup(image, key), value);
 });
 
@@ -84,7 +84,7 @@ void test('many entries all resolve (probe placement at scale)', () => {
   const entries = Array.from({ length: 500 }, (_, i) =>
     entry(`host${i}.example.com`, `10.0.${Math.floor(i / 256)}.${i % 256}`),
   );
-  const image = buildCdb(entries);
+  const image = buildCdbImage(entries);
   for (const e of entries) {
     const got = lookup(image, e.key);
     assert.ok(got, `missing ${e.key.toString('utf8')}`);
@@ -94,35 +94,35 @@ void test('many entries all resolve (probe placement at scale)', () => {
 });
 
 void test('empty entry set builds a valid empty cdb', () => {
-  const image = buildCdb([]);
+  const image = buildCdbImage([]);
   // 2048-byte header + 256 tables of one empty slot each
   assert.equal(image.length, 2048 + 256 * 8);
   assert.equal(lookup(image, Buffer.from('anything.example.com')), null);
 });
 
-void test('buildCdb is deterministic', () => {
+void test('buildCdbImage is deterministic', () => {
   const entries = [entry('b.example.com', '2'), entry('a.example.com', '1')];
-  assert.deepEqual(buildCdb(entries), buildCdb(entries));
+  assert.deepEqual(buildCdbImage(entries), buildCdbImage(entries));
 });
 
 void test('duplicate and empty keys are rejected', () => {
   assert.throws(
-    () => buildCdb([entry('x.com', '1'), entry('x.com', '2')]),
+    () => buildCdbImage([entry('x.com', '1'), entry('x.com', '2')]),
     (err: unknown) => err instanceof NxdError && err.kind === 'invalid',
   );
   assert.throws(
-    () => buildCdb([{ key: new Uint8Array(0), value: Buffer.from('v') }]),
+    () => buildCdbImage([{ key: new Uint8Array(0), value: Buffer.from('v') }]),
     (err: unknown) => err instanceof NxdError && err.kind === 'invalid',
   );
 });
 
-void test('writeCdb writes the image atomically with the given mode', () => {
+void test('writeCdbImage writes the image atomically with the given mode', () => {
   const dir = mkdtempSync(join(tmpdir(), 'nxd-cdb-'));
   try {
     const path = join(dir, 'blocklist.cdb');
     const entries = [entry('example.com', '192.0.2.10')];
-    writeCdb(path, entries);
-    assert.deepEqual(readFileSync(path), buildCdb(entries));
+    writeCdbImage(path, entries);
+    assert.deepEqual(readFileSync(path), buildCdbImage(entries));
     assert.equal(statSync(path).mode & 0o777, 0o644);
     assert.equal(
       readdirSync(dir).some((f) => f.includes('.blocklist.cdb.')),

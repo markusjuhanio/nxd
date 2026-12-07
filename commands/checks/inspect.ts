@@ -2,11 +2,11 @@
 // inspect.ts — prints one user's users.cdb records: the per-profile
 // data dnsdist will enforce. getInspect collects, this
 // renders the blocks; secrets (DoH paths, DoT names) are never shown.
-import type { OwnRule, UserRecord } from '../../core/cdb/records.ts';
+import type { OwnDomainRule, UserRecord } from '../../core/cdb/records.ts';
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { maskCategories } from '../../core/cdb/records.ts';
+import { decodeCategoryMask } from '../../core/cdb/records.ts';
 import { getInspect } from '../../core/checks/profile.ts';
 import { whitelistRules } from '../../core/lists/whitelist.ts';
 import {
@@ -25,13 +25,13 @@ import { NxdError } from '../../core/runtime/errors.ts';
 const USAGE = 'usage: inspect <account> <user> [profile]';
 
 const catsText = (mask: number): string => {
-  return joinOrDash(maskCategories(mask), ', ');
+  return joinOrDash(decodeCategoryMask(mask), ', ');
 };
 
 const qps = (n: number): string =>
   formatQpsLimit(n === 0 ? undefined : String(n));
 
-const ruleKey = (r: OwnRule): string =>
+const ruleKey = (r: OwnDomainRule): string =>
   `${r.below ? 'regex' : 'exact'}:${r.name}`;
 
 const profileBlock = (

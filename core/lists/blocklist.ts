@@ -22,11 +22,17 @@ import { DatabaseSync } from 'node:sqlite';
 
 import type { CdbEntry } from '../cdb/write.ts';
 
-import { revName, wireName } from '../cdb/names.ts';
-import { CATEGORY_BITS, encodeBlockValue } from '../cdb/records.ts';
+import { encodeDnsWireName, reverseDomainLabels } from '../cdb/names.ts';
+import {
+  CATEGORY_BIT_POSITIONS,
+  encodeBlocklistValue,
+} from '../cdb/records.ts';
 import { isValidDomainName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { listActiveScanEntryRows, listListRows } from '../store/catalog.ts';
+import {
+  listActiveScanEntryRows,
+  listListSourceRows,
+} from '../store/catalog.ts';
 import { listFileName } from './sources.ts';
 
 export interface BlocklistStats {
@@ -84,7 +90,7 @@ export const parseListLine = (
   return name === null ? null : { kind: KIND_EXACT, name };
 };
 
-// In revName order every ancestor of a name is a prefix of the name's
+// In reverseDomainLabels order every ancestor of a name is a prefix of the name's
 // own rev ('com.example' < 'com.example.x'), so the sort keeps a
 // name's listed ancestors right before it.
 const isAncestor = (ancRev: string, rev: string): boolean =>
@@ -117,8 +123,8 @@ export const blocklistEntries = (
       );
       sdb.exec('BEGIN');
       try {
-        for (const row of listListRows(db)) {
-          const bit = CATEGORY_BITS.get(row.category);
+        for (const row of listListSourceRows(db)) {
+          const bit = CATEGORY_BIT_POSITIONS.get(row.category);
           if (bit === undefined) {
             throw new NxdError(
               'invalid',
@@ -142,11 +148,16 @@ export const blocklistEntries = (
               stats.skipped++;
               continue;
             }
-            ins.run(parsed.name, revName(parsed.name), bit, parsed.kind);
+            ins.run(
+              parsed.name,
+              reverseDomainLabels(parsed.name),
+              bit,
+              parsed.kind,
+            );
           }
         }
 
-        const threatBit = CATEGORY_BITS.get('threat');
+        const threatBit = CATEGORY_BIT_POSITIONS.get('threat');
         if (threatBit === undefined) {
           throw new NxdError('invalid', 'blocklist: unknown category threat');
         }
@@ -157,7 +168,7 @@ export const blocklistEntries = (
             stats.skipped++;
             continue;
           }
-          ins.run(name, revName(name), threatBit, KIND_BELOW);
+          ins.run(name, reverseDomainLabels(name), threatBit, KIND_BELOW);
         }
 
         sdb.exec('COMMIT');
@@ -195,8 +206,8 @@ export const blocklistEntries = (
 
         stats.names++;
         yield {
-          key: wireName(r.name),
-          value: encodeBlockValue(r.exact, below),
+          key: encodeDnsWireName(r.name),
+          value: encodeBlocklistValue(r.exact, below),
         };
       }
     } finally {

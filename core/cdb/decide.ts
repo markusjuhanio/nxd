@@ -8,15 +8,15 @@
 // and deny wins over the blocklist.
 import type { ListCategory, ProfileRow } from '../store/db.ts';
 import type { CdbImage } from './read.ts';
-import type { OwnRule, UserRecord } from './records.ts';
+import type { OwnDomainRule, UserRecord } from './records.ts';
 
 import { hostMatchesNameRule } from '../pure/validate.ts';
-import { wireName } from './names.ts';
-import { cdbLookup } from './read.ts';
+import { encodeDnsWireName } from './names.ts';
+import { lookupCdbValue } from './read.ts';
 import {
-  decodeBlockValue,
+  decodeBlocklistValue,
+  decodeCategoryMask,
   decodeUserRecord,
-  maskCategories,
 } from './records.ts';
 
 // blocklist.cdb's answer for `name` as one category mask: an exact-name
@@ -26,22 +26,22 @@ import {
 // reaches a descendant. If nothing hits, the result is 0. This is the
 // same lookup order dnsdist uses: first the full query name, then its
 // suffixes.
-export const blocklistMask = (cdb: CdbImage, name: string): number => {
-  const exact = cdbLookup(cdb, wireName(name));
-  if (exact !== null) {
-    const v = decodeBlockValue(exact);
-    return v.exact | v.below;
+export const lookupBlocklistMask = (cdb: CdbImage, name: string): number => {
+  const exactHit = lookupCdbValue(cdb, encodeDnsWireName(name));
+  if (exactHit !== null) {
+    const decodedValue = decodeBlocklistValue(exactHit);
+    return decodedValue.exact | decodedValue.below;
   }
-  let rest = name;
+  let ancestorName = name;
   for (;;) {
-    const dot = rest.indexOf('.');
+    const dot = ancestorName.indexOf('.');
     if (dot === -1) {
       return 0;
     }
-    rest = rest.slice(dot + 1);
-    const hit = cdbLookup(cdb, wireName(rest));
-    if (hit !== null) {
-      return decodeBlockValue(hit).below;
+    ancestorName = ancestorName.slice(dot + 1);
+    const ancestorHit = lookupCdbValue(cdb, encodeDnsWireName(ancestorName));
+    if (ancestorHit !== null) {
+      return decodeBlocklistValue(ancestorHit).below;
     }
   }
 };
@@ -50,11 +50,13 @@ export const blocklistMask = (cdb: CdbImage, name: string): number => {
 // kind (name only), below=true the regex kind ((\.|^)name$ — the name
 // and everything under it). Names compare exactly as stored — callers
 // pass the canonical lowercase form.
-export const ownRuleMatches = (
-  rules: readonly OwnRule[],
+export const findMatchingOwnRules = (
+  rules: readonly OwnDomainRule[],
   name: string,
-): OwnRule[] => {
-  return rules.filter((r) => hostMatchesNameRule(name, r.name, r.below));
+): OwnDomainRule[] => {
+  return rules.filter((rule) =>
+    hostMatchesNameRule(name, rule.name, rule.below),
+  );
 };
 
 export interface DomainDecision {
@@ -66,31 +68,35 @@ export interface DomainDecision {
   // categories present in both blockCategories and the profile's own
   // category set — what actually blocks this profile
   matchedCategories: ListCategory[];
-  ownAllow: OwnRule[];
-  ownDeny: OwnRule[];
+  ownAllow: OwnDomainRule[];
+  ownDeny: OwnDomainRule[];
 }
 
-// domainDecision(rec, blockCdb, name) — the full decision for one
+// decideDomainAccess(rec, blockCdb, name) — the full decision for one
 // users.cdb record: own allow rules win outright, then own deny rules,
 // then the blocklist categories the profile uses; anything else is
 // allowed. `name` is the canonical lowercase query name.
-export const domainDecision = (
-  rec: UserRecord,
+export const decideDomainAccess = (
+  userRecord: UserRecord,
   blockCdb: CdbImage,
   name: string,
 ): DomainDecision => {
-  const ownAllow = ownRuleMatches(
-    rec.ownRules.filter((r) => r.action === 'allow'),
+  const ownAllow = findMatchingOwnRules(
+    userRecord.ownRules.filter((rule) => rule.action === 'allow'),
     name,
   );
-  const ownDeny = ownRuleMatches(
-    rec.ownRules.filter((r) => r.action === 'deny'),
+  const ownDeny = findMatchingOwnRules(
+    userRecord.ownRules.filter((rule) => rule.action === 'deny'),
     name,
   );
 
-  const blockCategories = maskCategories(blocklistMask(blockCdb, name));
-  const profileCats = new Set(maskCategories(rec.categories));
-  const matchedCategories = blockCategories.filter((c) => profileCats.has(c));
+  const blockCategories = decodeCategoryMask(
+    lookupBlocklistMask(blockCdb, name),
+  );
+  const profileCategories = new Set(decodeCategoryMask(userRecord.categories));
+  const matchedCategories = blockCategories.filter((category) =>
+    profileCategories.has(category),
+  );
 
   const blocked =
     ownAllow.length === 0 &&
@@ -110,21 +116,24 @@ export const domainDecision = (
 // acct+user+profile — a key collision keeps the first record, so a
 // mismatch means this row's key was taken. No usable record means
 // null; the caller decides whether to report it.
-export const userRecordFor = (
+export const lookupUserRecord = (
   usersCdb: CdbImage,
   row: ProfileRow,
 ): UserRecord | null => {
-  const v = cdbLookup(usersCdb, Buffer.from(row.sni.toLowerCase(), 'utf8'));
-  if (v === null) {
+  const encodedRecord = lookupCdbValue(
+    usersCdb,
+    Buffer.from(row.sni.toLowerCase(), 'utf8'),
+  );
+  if (encodedRecord === null) {
     return null;
   }
-  const rec = decodeUserRecord(v);
+  const userRecord = decodeUserRecord(encodedRecord);
   if (
-    rec.acct === row.acct &&
-    rec.user === row.user &&
-    rec.profile === row.profile
+    userRecord.acct === row.acct &&
+    userRecord.user === row.user &&
+    userRecord.profile === row.profile
   ) {
-    return rec;
+    return userRecord;
   }
   return null;
 };

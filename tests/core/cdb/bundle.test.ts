@@ -22,7 +22,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { type BundleFile, publishBundle } from '../../../core/cdb/bundle.ts';
-import { type CdbEntry, writeCdbStream } from '../../../core/cdb/write.ts';
+import { type CdbEntry, writeCdbImageStream } from '../../../core/cdb/write.ts';
 import {
   deadPid,
   installHandler,
@@ -43,7 +43,7 @@ const buildCdbFile = (
 ): { entry: CdbEntry; file: BundleFile } => {
   const path = join(dir, name);
   const entry = { key: Buffer.from(key), value: Buffer.from(value) };
-  writeCdbStream(path, [entry]);
+  writeCdbImageStream(path, [entry]);
   return { entry, file: { name, path } };
 };
 

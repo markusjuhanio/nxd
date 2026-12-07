@@ -10,7 +10,10 @@ import { test } from 'node:test';
 import type { ServerContext } from '../../../core/runtime/context.ts';
 
 import { listsStatus } from '../../../core/checks/lists.ts';
-import { replaceListRows, setListStatus } from '../../../core/store/catalog.ts';
+import {
+  replaceListSourceRows,
+  updateListSourceStatus,
+} from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
 import { blkEntry, dropStore, fixtureCtx, seedBundle } from '../../helpers.ts';
 
@@ -27,12 +30,12 @@ const seed = (
 ): void => {
   const db = openStore(ctx.dataDb);
   try {
-    replaceListRows(
+    replaceListSourceRows(
       db,
       rows.map((r) => ({ category: 'ads', url: r.url })),
     );
     for (const r of rows) {
-      setListStatus(db, r.url, {
+      updateListSourceStatus(db, r.url, {
         lastError: r.lastError ?? '',
         lastOk: r.lastOk ?? String(NOW),
         nameCount: r.nameCount ?? 100,

@@ -8,10 +8,10 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/checks/why.ts';
-import { categoryMask } from '../../../core/cdb/records.ts';
+import { buildCategoryMask } from '../../../core/cdb/records.ts';
 import { listFileName } from '../../../core/lists/sources.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { replaceListRows } from '../../../core/store/catalog.ts';
+import { replaceListSourceRows } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
 import {
   blkEntry,
@@ -25,7 +25,7 @@ import {
   stdoutText,
 } from '../../helpers.ts';
 
-const ADS = categoryMask(['ads']);
+const ADS = buildCategoryMask(['ads']);
 
 // %-10s label rows like the other checks commands
 const wrow = (label: string, value: string): string =>
@@ -140,12 +140,12 @@ void test('why blocked answer with own deny + lists', async () => {
 void test('why list-hit shows the count and the indented url line', async () => {
   const { ctx } = fixtureCtx();
   const url = 'https://lists.example.com/ads.txt';
-  // the replaceListRows + listFileName fixture pattern: one ads row and
+  // the replaceListSourceRows + listFileName fixture pattern: one ads row and
   // its downloaded file holding the exact host line
   mkdirSync(ctx.listsDir, { recursive: true });
   const db = openStore(ctx.dataDb);
   try {
-    replaceListRows(db, [{ category: 'ads', url }]);
+    replaceListSourceRows(db, [{ category: 'ads', url }]);
   } finally {
     db.close();
   }
@@ -183,7 +183,7 @@ void test('why scan-entry-shaped block has no list urls', async () => {
   // a threat below-record straight in the cdb — the scan-entry shape;
   // no list row matches, so the row is exactly `list urls · -`
   seedBundle(ctx, {
-    blocklist: [blkEntry('evil.example.com', 0, categoryMask(['threat']))],
+    blocklist: [blkEntry('evil.example.com', 0, buildCategoryMask(['threat']))],
   });
   ctx.dependencies.dotQuery = dotIps(['0.0.0.0']);
   const { err, io, out } = makeIo();

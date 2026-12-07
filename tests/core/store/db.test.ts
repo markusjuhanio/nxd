@@ -13,32 +13,32 @@ import type { StoreRows } from '../../../core/store/db.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import {
   closeScanEntryRow,
-  countExpiredScanEntries,
-  expireScanEntryRows,
+  countScanEntriesPastExpiry,
+  insertOrUpdateScanEntryRow,
   listActiveScanEntryRows,
-  listListRows,
+  listListSourceRows,
   listSafesearchRows,
   listScanEntryRows,
-  replaceListRows,
+  markScanEntryRowsExpired,
+  replaceListSourceRows,
   replaceSafesearchRows,
-  setListStatus,
-  syncListRows,
-  upsertScanEntryRow,
+  syncListSourceRows,
+  updateListSourceStatus,
 } from '../../../core/store/catalog.ts';
 import {
   openStore,
   readStore,
+  runStoreTransaction,
   type ScanEntryRow,
   snapshotStore,
-  withStore,
 } from '../../../core/store/db.ts';
 import {
   countOwnDomainRows,
   deleteAccountRow,
   deleteDebugRows,
   deleteOwnDomainRows,
+  deleteProfilelessUserRow,
   deleteProfileRows,
-  deleteUserRowIfProfileless,
   getAccountRow,
   getProfileRow,
   getUserRow,
@@ -56,9 +56,9 @@ import {
   loadStoreRows,
   replaceStoreRows,
   setAccountQuotaRow,
-  setProfileField,
-  setProfileStats,
-  setProfileThreatlog,
+  setProfileStatsOff,
+  setProfileThreatlogOff,
+  updateProfileCredentialField,
 } from '../../../core/store/entities.ts';
 import { fixtureRows } from '../../helpers.ts';
 
@@ -258,11 +258,11 @@ void test("openStore(':memory:') touches no filesystem", () => {
   }
 });
 
-void test('withStore commits on success and rolls back on throw', async () => {
+void test('runStoreTransaction commits on success and rolls back on throw', async () => {
   const path = tmpDb();
   const db = openStore(path);
   try {
-    await withStore(db, (d) => {
+    await runStoreTransaction(db, (d) => {
       replaceStoreRows(d, ROWS);
     });
     // visible from a second connection → really committed
@@ -277,7 +277,7 @@ void test('withStore commits on success and rolls back on throw', async () => {
       db2.close();
     }
     await assert.rejects(
-      withStore(db, (d) => {
+      runStoreTransaction(db, (d) => {
         replaceStoreRows(d, {
           accounts: [],
           debug: [],
@@ -294,14 +294,14 @@ void test('withStore commits on success and rolls back on throw', async () => {
   }
 });
 
-void test('withStore maps SQLITE_BUSY to a clean NxdError', async () => {
+void test('runStoreTransaction maps SQLITE_BUSY to a clean NxdError', async () => {
   const path = tmpDb();
   const holder = openStore(path);
   const waiter = openStore(path, { timeout: 100 });
   try {
     holder.exec('BEGIN IMMEDIATE');
     await assert.rejects(
-      withStore(waiter, () => 'never'),
+      runStoreTransaction(waiter, () => 'never'),
       (err: unknown) => {
         assert.ok(err instanceof NxdError);
         assert.match(err.message, /busy/);
@@ -310,7 +310,7 @@ void test('withStore maps SQLITE_BUSY to a clean NxdError', async () => {
     );
     holder.exec('ROLLBACK');
     // lock released → the same call succeeds
-    assert.equal(await withStore(waiter, () => 'ok'), 'ok');
+    assert.equal(await runStoreTransaction(waiter, () => 'ok'), 'ok');
   } finally {
     holder.close();
     waiter.close();
@@ -619,10 +619,10 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
         user: 'newguy',
       });
     });
-    // setProfileField lands only while the stored secret still matches —
+    // updateProfileCredentialField lands only while the stored secret still matches —
     // only dl/sni rotate (the path column is gone since P7)
     assert.equal(
-      setProfileField(
+      updateProfileCredentialField(
         db,
         'a1x',
         'newguy',
@@ -638,7 +638,7 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
       'rot.example.com',
     );
     assert.equal(
-      setProfileField(
+      updateProfileCredentialField(
         db,
         'a1x',
         'newguy',
@@ -651,10 +651,10 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
     );
     assert.throws(() => {
       // @ts-expect-error — the whitelist is enforced at runtime too
-      setProfileField(db, 'a1x', 'newguy', 'vpn', 'ecs', '', 'x');
+      updateProfileCredentialField(db, 'a1x', 'newguy', 'vpn', 'ecs', '', 'x');
     }, /unknown profile field/);
     assert.throws(() => {
-      setProfileField(
+      updateProfileCredentialField(
         db,
         'a1x',
         'newguy',
@@ -666,20 +666,20 @@ void test('user and profile row helpers round-trip and guard deletes', () => {
       );
     }, /unknown profile field/);
     // the per-user flag writers flip every profile row of the pair
-    assert.equal(setProfileStats(db, 'a1x', 'liisa', true), 2);
+    assert.equal(setProfileStatsOff(db, 'a1x', 'liisa', true), 2);
     assert.ok(listProfileRows(db, 'a1x', 'liisa').every((p) => p.statsOff));
-    assert.equal(setProfileStats(db, 'a1x', 'ghost', true), 0);
-    assert.equal(setProfileThreatlog(db, 'a1x', 'liisa', true), 2);
+    assert.equal(setProfileStatsOff(db, 'a1x', 'ghost', true), 0);
+    assert.equal(setProfileThreatlogOff(db, 'a1x', 'liisa', true), 2);
     assert.ok(listProfileRows(db, 'a1x', 'liisa').every((p) => p.threatlogOff));
-    assert.equal(setProfileThreatlog(db, 'a1x', 'ghost', true), 0);
-    // deleteProfileRows + deleteUserRowIfProfileless: the users row goes
+    assert.equal(setProfileThreatlogOff(db, 'a1x', 'ghost', true), 0);
+    // deleteProfileRows + deleteProfilelessUserRow: the users row goes
     // only with its last profile
     deleteProfileRows(db, 'a1x', 'newguy', 'vpn');
-    assert.equal(deleteUserRowIfProfileless(db, 'a1x', 'newguy'), 1);
+    assert.equal(deleteProfilelessUserRow(db, 'a1x', 'newguy'), 1);
     assert.equal(getUserRow(db, 'a1x', 'newguy'), null);
     // a1x/liisa still has 'default' → the users row survives
     deleteProfileRows(db, 'a1x', 'liisa', 'kids');
-    assert.equal(deleteUserRowIfProfileless(db, 'a1x', 'liisa'), 0);
+    assert.equal(deleteProfilelessUserRow(db, 'a1x', 'liisa'), 0);
     assert.notEqual(getUserRow(db, 'a1x', 'liisa'), null);
   } finally {
     db.close();
@@ -784,15 +784,15 @@ void test('own_domains helpers: dedup, allow+deny pair, scoped deletes', () => {
   }
 });
 
-void test('lists helpers: replace swaps all, setListStatus updates one', () => {
+void test('lists helpers: replace swaps all, updateListSourceStatus updates one', () => {
   const db = openStore(':memory:');
   try {
-    replaceListRows(db, [
+    replaceListSourceRows(db, [
       { category: 'ads', url: 'https://a.example/x' },
       { category: 'threat', url: 'https://b.example/y' },
     ]);
     // fresh rows carry the empty status ('0', 0, '')
-    assert.deepEqual(listListRows(db), [
+    assert.deepEqual(listListSourceRows(db), [
       {
         category: 'ads',
         lastError: '',
@@ -808,23 +808,25 @@ void test('lists helpers: replace swaps all, setListStatus updates one', () => {
         url: 'https://b.example/y',
       },
     ]);
-    setListStatus(db, 'https://a.example/x', {
+    updateListSourceStatus(db, 'https://a.example/x', {
       lastError: '',
       lastOk: '123456',
       nameCount: 42,
     });
-    setListStatus(db, 'https://b.example/y', {
+    updateListSourceStatus(db, 'https://b.example/y', {
       lastError: 'http 503',
       lastOk: '100',
       nameCount: 10,
     });
-    const rows = listListRows(db);
+    const rows = listListSourceRows(db);
     assert.equal(rows[0]?.lastOk, '123456');
     assert.equal(rows[0]?.nameCount, 42);
     assert.equal(rows[1]?.lastError, 'http 503');
     // a full replace resets the status columns
-    replaceListRows(db, [{ category: 'ads', url: 'https://c.example/z' }]);
-    assert.deepEqual(listListRows(db), [
+    replaceListSourceRows(db, [
+      { category: 'ads', url: 'https://c.example/z' },
+    ]);
+    assert.deepEqual(listListSourceRows(db), [
       {
         category: 'ads',
         lastError: '',
@@ -838,19 +840,19 @@ void test('lists helpers: replace swaps all, setListStatus updates one', () => {
   }
 });
 
-void test('syncListRows mirrors the catalog and keeps row status', () => {
+void test('syncListSourceRows mirrors the catalog and keeps row status', () => {
   const db = openStore(':memory:');
   try {
-    replaceListRows(db, [
+    replaceListSourceRows(db, [
       { category: 'ads', url: 'https://a.example/x' },
       { category: 'ads', url: 'https://gone.example/z' },
     ]);
-    setListStatus(db, 'https://a.example/x', {
+    updateListSourceStatus(db, 'https://a.example/x', {
       lastError: 'http 503',
       lastOk: '100',
       nameCount: 42,
     });
-    syncListRows(
+    syncListSourceRows(
       db,
       new Map([
         ['https://a.example/x', 'threat' as const], // category change
@@ -859,7 +861,7 @@ void test('syncListRows mirrors the catalog and keeps row status', () => {
     );
     // the kept row's category updated; its status fields untouched —
     // the removed url is gone entirely
-    assert.deepEqual(listListRows(db), [
+    assert.deepEqual(listListSourceRows(db), [
       {
         category: 'threat',
         lastError: 'http 503',
@@ -1278,7 +1280,7 @@ void test('safesearch helpers: whole-table swap, ORDER BY target', () => {
       },
       { ips: '192.0.2.2', target: 'strict.bing.com' },
     ]);
-    // a second replace swaps the whole table (the replaceListRows shape)
+    // a second replace swaps the whole table (the replaceListSourceRows shape)
     replaceSafesearchRows(db, [
       { ips: '192.0.2.20,2001:db8::20', target: 'restrict.youtube.com' },
     ]);
@@ -1306,7 +1308,7 @@ void test('scan_entries helpers: upsert re-arms, close and expire flip state', (
       state: 'active',
       validatedMs: 1500,
     };
-    upsertScanEntryRow(db, row);
+    insertOrUpdateScanEntryRow(db, row);
     assert.deepEqual(listScanEntryRows(db), [row]);
     // active + unexpired at now=1500, expired at now=2000 (expires_ms <= now)
     assert.deepEqual(
@@ -1316,7 +1318,7 @@ void test('scan_entries helpers: upsert re-arms, close and expire flip state', (
     assert.equal(listActiveScanEntryRows(db, 2000).length, 0);
     // a re-add keeps the original first_seen_ms but resets state,
     // validated/expires and the other mutable fields
-    upsertScanEntryRow(db, {
+    insertOrUpdateScanEntryRow(db, {
       ...row,
       expiresMs: 9000,
       firstSeenMs: 8000, // ignored on conflict
@@ -1341,17 +1343,17 @@ void test('scan_entries helpers: upsert re-arms, close and expire flip state', (
     assert.equal(closeScanEntryRow(db, 'ghost.example.com'), 0);
     // a closed row is never active and never expires
     assert.equal(listActiveScanEntryRows(db, 100).length, 0);
-    assert.equal(countExpiredScanEntries(db, 99999), 0);
-    assert.equal(expireScanEntryRows(db, 99999), 0);
+    assert.equal(countScanEntriesPastExpiry(db, 99999), 0);
+    assert.equal(markScanEntryRowsExpired(db, 99999), 0);
     // a re-add re-arms a closed row to active
-    upsertScanEntryRow(db, { ...row, expiresMs: 3000 });
+    insertOrUpdateScanEntryRow(db, { ...row, expiresMs: 3000 });
     assert.equal(listScanEntryRows(db)[0]?.state, 'active');
   } finally {
     db.close();
   }
 });
 
-void test('expireScanEntryRows flips only active rows past expiry', () => {
+void test('markScanEntryRowsExpired flips only active rows past expiry', () => {
   const db = openStore(':memory:');
   try {
     const base: ScanEntryRow = {
@@ -1364,24 +1366,24 @@ void test('expireScanEntryRows flips only active rows past expiry', () => {
       state: 'active',
       validatedMs: 100,
     };
-    upsertScanEntryRow(db, {
+    insertOrUpdateScanEntryRow(db, {
       ...base,
       expiresMs: 500,
       host: 'old.example.com',
     });
-    upsertScanEntryRow(db, {
+    insertOrUpdateScanEntryRow(db, {
       ...base,
       expiresMs: 1000,
       host: 'edge.example.com',
     });
-    upsertScanEntryRow(db, {
+    insertOrUpdateScanEntryRow(db, {
       ...base,
       expiresMs: 5000,
       host: 'live.example.com',
     });
     closeScanEntryRow(db, 'edge.example.com');
-    assert.equal(countExpiredScanEntries(db, 1000), 1); // only old
-    assert.equal(expireScanEntryRows(db, 1000), 1);
+    assert.equal(countScanEntriesPastExpiry(db, 1000), 1); // only old
+    assert.equal(markScanEntryRowsExpired(db, 1000), 1);
     assert.deepEqual(
       listScanEntryRows(db).map((r) => `${r.host}:${r.state}`),
       [
@@ -1391,20 +1393,20 @@ void test('expireScanEntryRows flips only active rows past expiry', () => {
       ],
     );
     // the edge row at exactly now is expired too once active
-    upsertScanEntryRow(db, {
+    insertOrUpdateScanEntryRow(db, {
       ...base,
       expiresMs: 1000,
       host: 'exact.example.com',
     });
-    assert.equal(countExpiredScanEntries(db, 1000), 1);
-    assert.equal(expireScanEntryRows(db, 1000), 1);
+    assert.equal(countScanEntriesPastExpiry(db, 1000), 1);
+    assert.equal(markScanEntryRowsExpired(db, 1000), 1);
     assert.equal(
       listScanEntryRows(db).find((r) => r.host === 'exact.example.com')?.state,
       'expired',
     );
     // nothing left to flip
-    assert.equal(countExpiredScanEntries(db, 1000), 0);
-    assert.equal(expireScanEntryRows(db, 1000), 0);
+    assert.equal(countScanEntriesPastExpiry(db, 1000), 0);
+    assert.equal(markScanEntryRowsExpired(db, 1000), 0);
     // listScanEntryRows returns host order
     assert.deepEqual(
       listScanEntryRows(db).map((r) => r.host),

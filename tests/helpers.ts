@@ -45,9 +45,9 @@ import type {
   StoreRows,
 } from '../core/store/db.ts';
 
-import { wireName } from '../core/cdb/names.ts';
-import { encodeBlockValue } from '../core/cdb/records.ts';
-import { writeCdb } from '../core/cdb/write.ts';
+import { encodeDnsWireName } from '../core/cdb/names.ts';
+import { encodeBlocklistValue } from '../core/cdb/records.ts';
+import { writeCdbImage } from '../core/cdb/write.ts';
 import { whitelistRules } from '../core/lists/whitelist.ts';
 import { programPaths } from '../core/runtime/bin.ts';
 import { replaceSafesearchRows } from '../core/store/catalog.ts';
@@ -57,7 +57,7 @@ import {
   listDebugRows,
   replaceStoreRows,
 } from '../core/store/entities.ts';
-import { configCdbEntries } from '../core/store/publish.ts';
+import { buildConfigCdbEntries } from '../core/store/publish.ts';
 import { usersCdbEntries } from '../core/users/users-cdb.ts';
 
 export class FakeChild extends EventEmitter {
@@ -818,21 +818,21 @@ export const seedBundle = (
     const db = openStore(ctx.dataDb);
     try {
       users ??= usersCdbEntries(db, whitelistRules(ctx)).entries;
-      config ??= configCdbEntries(db).entries;
+      config ??= buildConfigCdbEntries(db).entries;
     } finally {
       db.close();
     }
   }
-  writeCdb(join(dir, 'users.cdb'), users);
-  writeCdb(join(dir, 'blocklist.cdb'), opts.blocklist ?? []);
-  writeCdb(join(dir, 'config.cdb'), config);
+  writeCdbImage(join(dir, 'users.cdb'), users);
+  writeCdbImage(join(dir, 'blocklist.cdb'), opts.blocklist ?? []);
+  writeCdbImage(join(dir, 'config.cdb'), config);
 };
 
 // Blocklist fixture entry in the shape seedBundle's blocklist option
 // takes: wire-format key + the two-byte exact/below category mask.
 export const blkEntry = (name: string, exact: number, below = 0): CdbEntry => ({
-  key: wireName(name),
-  value: encodeBlockValue(exact, below),
+  key: encodeDnsWireName(name),
+  value: encodeBlocklistValue(exact, below),
 });
 
 // The store's debug_expiries rows — the deleted debug.lua's content as

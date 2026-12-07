@@ -15,7 +15,7 @@ import {
   scanEntryRevalidationClose,
   sweepScanEntries,
 } from '../../../core/lists/entries.ts';
-import { upsertScanEntryRow } from '../../../core/store/catalog.ts';
+import { insertOrUpdateScanEntryRow } from '../../../core/store/catalog.ts';
 import { openStore, type ScanEntryRow } from '../../../core/store/db.ts';
 import { FIXTURE_NOW, fixtureCtx } from '../../helpers.ts';
 
@@ -27,7 +27,7 @@ const seedBlock = (
 ): void => {
   const db = openStore(ctx.dataDb);
   try {
-    upsertScanEntryRow(db, {
+    insertOrUpdateScanEntryRow(db, {
       brandKey: '',
       expiresMs: NOW + 7 * 24 * 3600 * 1000,
       firstSeenMs: NOW,

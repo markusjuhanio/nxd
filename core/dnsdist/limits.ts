@@ -10,9 +10,9 @@ import { NxdError } from '../runtime/errors.ts';
 import { readStore } from '../store/db.ts';
 import {
   deleteLimitRow,
+  formatLimitRowKey,
   getAccountRow,
   getUserRow,
-  limitRowKey,
   listLimitRows,
   setLimitRow,
 } from '../store/entities.ts';
@@ -33,7 +33,7 @@ export const limitValue = (
 // keys are the flat readers' shapes: '_ip', '@<acct>', 'acct/user'.
 export const storeLimits = (ctx: ServerContext): Map<string, string> => {
   const rows = readStore(ctx.dataDb, listLimitRows) ?? [];
-  return new Map(rows.map((r) => [limitRowKey(r), r.value]));
+  return new Map(rows.map((r) => [formatLimitRowKey(r), r.value]));
 };
 
 // The limit target the writers address: the per-IP limit, one

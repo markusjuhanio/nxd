@@ -17,15 +17,15 @@
 // — it reaches kids and threat too.
 import type { DatabaseSync } from 'node:sqlite';
 
-import type { OwnRule, UserRecord } from '../cdb/records.ts';
+import type { OwnDomainRule, UserRecord } from '../cdb/records.ts';
 import type { CdbEntry } from '../cdb/write.ts';
 import type { OwnDomainRow, ProfileRow } from '../store/db.ts';
 
-import { categoryMask, encodeUserRecord } from '../cdb/records.ts';
+import { buildCategoryMask, encodeUserRecord } from '../cdb/records.ts';
 import { profileCategories } from '../lists/sources.ts';
 import { userKey } from '../pure/format.ts';
 import {
-  limitRowKey,
+  formatLimitRowKey,
   listDebugRows,
   listLimitRows,
   listOwnDomainRows,
@@ -63,9 +63,9 @@ const ruleApplies = (p: ProfileRow, r: OwnDomainRow): boolean => {
 const ownRules = (
   p: ProfileRow,
   rows: OwnDomainRow[],
-  globalAllow: readonly OwnRule[],
-): OwnRule[] => {
-  const merged = new Map<string, OwnRule>();
+  globalAllow: readonly OwnDomainRule[],
+): OwnDomainRule[] => {
+  const merged = new Map<string, OwnDomainRule>();
 
   // The global allows (nxd-whitelist) seed the merge first: they
   // reach every profile, and an allow already in the map is never
@@ -102,10 +102,10 @@ const qps = (v: string | undefined): number => {
 
 export const usersCdbEntries = (
   db: DatabaseSync,
-  globalAllow: readonly OwnRule[] = [],
+  globalAllow: readonly OwnDomainRule[] = [],
 ): { entries: CdbEntry[]; keys: number } => {
   const limits = new Map(
-    listLimitRows(db).map((r) => [limitRowKey(r), r.value]),
+    listLimitRows(db).map((r) => [formatLimitRowKey(r), r.value]),
   );
 
   const debug = new Map<string, number>();
@@ -130,7 +130,7 @@ export const usersCdbEntries = (
     const rec: UserRecord = {
       accountLimit: qps(limits.get(`@${p.acct}`)),
       acct: p.acct,
-      categories: categoryMask(profileCategories(p.profile)),
+      categories: buildCategoryMask(profileCategories(p.profile)),
       debugUntil: debug.get(userKey(p.acct, p.user)) ?? 0,
       ownRules: ownRules(p, own, globalAllow),
       profile: p.profile,

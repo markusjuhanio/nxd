@@ -10,14 +10,14 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { blocklistSummary } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
-import { bundleBuild } from '../../core/store/publish.ts';
+import { publishFullCdbBundle } from '../../core/store/publish.ts';
 
 export const main = async (
   ctx: ServerContext,
   _args: string[],
   io: CommandStreams,
 ): Promise<number> => {
-  const r = await bundleBuild(ctx);
+  const r = await publishFullCdbBundle(ctx);
 
   io.stdout.write(`${blocklistSummary(r.blocklist)}\n`);
   io.stdout.write(`users.cdb: ${r.users.keys} keys\n`);

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { maskCategories } from '../../../core/cdb/records.ts';
+import { decodeCategoryMask } from '../../../core/cdb/records.ts';
 import { getInspect } from '../../../core/checks/profile.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { fixtureCtx, ownRows, seedBundle } from '../../helpers.ts';
@@ -24,7 +24,10 @@ void test('getInspect — every profile of a user, store order', () => {
   assert.equal(rec.user, 'liisa');
   assert.equal(rec.profile, 'default');
   assert.equal(rec.acct, 'a1x');
-  assert.deepEqual(maskCategories(rec.categories).sort(), ['ads', 'threat']);
+  assert.deepEqual(decodeCategoryMask(rec.categories).sort(), [
+    'ads',
+    'threat',
+  ]);
   assert.equal(rec.userLimit, 100);
   assert.equal(rec.accountLimit, 500); // @a1x
   assert.equal(rec.debugUntil, 1893456000); // the debug_expiries row

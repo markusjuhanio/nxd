@@ -8,9 +8,9 @@
 import type { ListSourceHit } from '../lists/provenance.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
-import { currentCdb } from '../cdb/bundle.ts';
-import { domainDecision, userRecordFor } from '../cdb/decide.ts';
-import { maskCategories } from '../cdb/records.ts';
+import { openCurrentCdb } from '../cdb/bundle.ts';
+import { decideDomainAccess, lookupUserRecord } from '../cdb/decide.ts';
+import { decodeCategoryMask } from '../cdb/records.ts';
 import { dotQuery } from '../dnsdist/dot.ts';
 import { listSourceHits } from '../lists/provenance.ts';
 import { profileKey, userKey } from '../pure/format.ts';
@@ -83,15 +83,19 @@ export const getWhy = async (
   // already merged per profile) and the blocklist.cdb decision dnsdist
   // will compute. A profile row with no record is drift — loud, never
   // degraded to a guess.
-  const rec = userRecordFor(currentCdb(ctx, 'users.cdb'), row);
+  const rec = lookupUserRecord(openCurrentCdb(ctx, 'users.cdb'), row);
   if (rec === null) {
     throw new NxdError(
       'not-found',
       `profile not in users.cdb: ${profileKey(acct, usr, prof)}`,
     );
   }
-  const decision = domainDecision(rec, currentCdb(ctx, 'blocklist.cdb'), dom);
-  const categories = catsText(maskCategories(rec.categories));
+  const decision = decideDomainAccess(
+    rec,
+    openCurrentCdb(ctx, 'blocklist.cdb'),
+    dom,
+  );
+  const categories = catsText(decodeCategoryMask(rec.categories));
   const lists = catsText(decision.matchedCategories);
   const shown = (r: { below: boolean; name: string }): string =>
     formatOwnDomain(r.below ? 'regex' : 'exact', r.name);

@@ -13,7 +13,7 @@ import {
   submitScan,
 } from '../../../core/scamwatch/submit.ts';
 import { processScanQueue } from '../../../core/scamwatch/worker.ts';
-import { upsertScanEntryRow } from '../../../core/store/catalog.ts';
+import { insertOrUpdateScanEntryRow } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
 import {
   makeCtx,
@@ -347,7 +347,7 @@ void test('scan-queue lists active scan entries and the revalidates mark', async
   const { ctx } = queueCtx();
   const db = openStore(ctx.dataDb);
   try {
-    upsertScanEntryRow(db, {
+    insertOrUpdateScanEntryRow(db, {
       brandKey: 'posti',
       expiresMs: NOW + 5 * 24 * 3600 * 1000,
       firstSeenMs: NOW,
@@ -357,7 +357,7 @@ void test('scan-queue lists active scan entries and the revalidates mark', async
       state: 'active',
       validatedMs: NOW,
     });
-    upsertScanEntryRow(db, {
+    insertOrUpdateScanEntryRow(db, {
       brandKey: '',
       expiresMs: NOW + 5 * 24 * 3600 * 1000,
       firstSeenMs: NOW,

@@ -30,7 +30,11 @@ import type { BlocklistStats } from './blocklist.ts';
 import { isValidDomainName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
-import { listListRows, setListStatus, syncListRows } from '../store/catalog.ts';
+import {
+  listListSourceRows,
+  syncListSourceRows,
+  updateListSourceStatus,
+} from '../store/catalog.ts';
 import { openStore, readStore } from '../store/db.ts';
 import { publishBlocklistCdb, writeStore } from '../store/publish.ts';
 import { LIST_SOURCES, listFileName } from './sources.ts';
@@ -218,7 +222,7 @@ export const listsUpdate = async (
   // only when the url→category map differs) so a new LIST_SOURCES
   // entry is fetched in this same run
   const sources = ctx.dependencies.listSources ?? LIST_SOURCES;
-  const current = readStore(ctx.dataDb, (db) => listListRows(db));
+  const current = readStore(ctx.dataDb, (db) => listListSourceRows(db));
   if (
     current === null ||
     current.length !== sources.size ||
@@ -227,13 +231,13 @@ export const listsUpdate = async (
     await writeStore(
       ctx,
       (db) => {
-        syncListRows(db, sources);
+        syncListSourceRows(db, sources);
       },
       { audit: 'lists-update catalog' },
     );
   }
 
-  const rows = readStore(ctx.dataDb, (db) => listListRows(db));
+  const rows = readStore(ctx.dataDb, (db) => listListSourceRows(db));
   if (rows === null || rows.length === 0) {
     return { bundle: null, rows: [] };
   }
@@ -315,7 +319,7 @@ export const listsUpdate = async (
     ctx,
     (db) => {
       for (const [url, st] of status) {
-        setListStatus(db, url, st);
+        updateListSourceStatus(db, url, st);
       }
       return undefined;
     },

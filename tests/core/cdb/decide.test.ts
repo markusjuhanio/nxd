@@ -11,48 +11,52 @@ import type { UserRecord } from '../../../core/cdb/records.ts';
 import type { ProfileRow } from '../../../core/store/db.ts';
 
 import {
-  blocklistMask,
-  domainDecision,
-  ownRuleMatches,
-  userRecordFor,
+  decideDomainAccess,
+  findMatchingOwnRules,
+  lookupBlocklistMask,
+  lookupUserRecord,
 } from '../../../core/cdb/decide.ts';
-import { openCdb } from '../../../core/cdb/read.ts';
-import { categoryMask, encodeUserRecord } from '../../../core/cdb/records.ts';
-import { buildCdb, type CdbEntry } from '../../../core/cdb/write.ts';
+import { parseCdbImage } from '../../../core/cdb/read.ts';
+import {
+  buildCategoryMask,
+  encodeUserRecord,
+} from '../../../core/cdb/records.ts';
+import { buildCdbImage, type CdbEntry } from '../../../core/cdb/write.ts';
 import { blkEntry } from '../../helpers.ts';
 
-const ADS = categoryMask(['ads']);
-const THREAT = categoryMask(['threat']);
-const GAMBLING = categoryMask(['gambling']);
+const ADS = buildCategoryMask(['ads']);
+const THREAT = buildCategoryMask(['threat']);
+const GAMBLING = buildCategoryMask(['gambling']);
 
-const img = (entries: CdbEntry[]): CdbImage => openCdb(buildCdb(entries));
+const img = (entries: CdbEntry[]): CdbImage =>
+  parseCdbImage(buildCdbImage(entries));
 
-void test('blocklistMask: exact hit unions both bytes', () => {
+void test('lookupBlocklistMask: exact hit unions both bytes', () => {
   const cdb = img([blkEntry('doubleclick.net', ADS, THREAT)]);
-  assert.equal(blocklistMask(cdb, 'doubleclick.net'), ADS | THREAT);
+  assert.equal(lookupBlocklistMask(cdb, 'doubleclick.net'), ADS | THREAT);
 });
 
-void test('blocklistMask: ancestor hit contributes its below byte only', () => {
+void test('lookupBlocklistMask: ancestor hit contributes its below byte only', () => {
   const cdb = img([blkEntry('example.com', ADS, THREAT)]);
   // the ancestor's exact byte never reaches a descendant
-  assert.equal(blocklistMask(cdb, 'www.example.com'), THREAT);
-  assert.equal(blocklistMask(cdb, 'a.b.example.com'), THREAT);
+  assert.equal(lookupBlocklistMask(cdb, 'www.example.com'), THREAT);
+  assert.equal(lookupBlocklistMask(cdb, 'a.b.example.com'), THREAT);
 });
 
-void test('blocklistMask: the first ancestor hit wins', () => {
+void test('lookupBlocklistMask: the first ancestor hit wins', () => {
   const cdb = img([
     blkEntry('example.com', 0, ADS),
     blkEntry('www.example.com', 0, THREAT),
   ]);
-  assert.equal(blocklistMask(cdb, 'a.www.example.com'), THREAT);
-  assert.equal(blocklistMask(cdb, 'b.example.com'), ADS);
+  assert.equal(lookupBlocklistMask(cdb, 'a.www.example.com'), THREAT);
+  assert.equal(lookupBlocklistMask(cdb, 'b.example.com'), ADS);
 });
 
-void test('blocklistMask: no hit anywhere → 0', () => {
+void test('lookupBlocklistMask: no hit anywhere → 0', () => {
   const cdb = img([blkEntry('example.com', ADS, THREAT)]);
-  assert.equal(blocklistMask(cdb, 'other.org'), 0);
-  assert.equal(blocklistMask(cdb, 'notexample.com'), 0);
-  assert.equal(blocklistMask(img([]), 'example.com'), 0);
+  assert.equal(lookupBlocklistMask(cdb, 'other.org'), 0);
+  assert.equal(lookupBlocklistMask(cdb, 'notexample.com'), 0);
+  assert.equal(lookupBlocklistMask(img([]), 'example.com'), 0);
 });
 
 const RULES = [
@@ -60,23 +64,25 @@ const RULES = [
   { action: 'deny' as const, below: true, name: 'sub.example.com' },
 ];
 
-void test('ownRuleMatches: exact kind matches the name only', () => {
-  assert.deepEqual(ownRuleMatches(RULES, 'exact.com'), [RULES[0]]);
-  assert.deepEqual(ownRuleMatches(RULES, 'www.exact.com'), []);
+void test('findMatchingOwnRules: exact kind matches the name only', () => {
+  assert.deepEqual(findMatchingOwnRules(RULES, 'exact.com'), [RULES[0]]);
+  assert.deepEqual(findMatchingOwnRules(RULES, 'www.exact.com'), []);
 });
 
-void test('ownRuleMatches: below kind matches name and descendants', () => {
-  assert.deepEqual(ownRuleMatches(RULES, 'sub.example.com'), [RULES[1]]);
-  assert.deepEqual(ownRuleMatches(RULES, 'a.sub.example.com'), [RULES[1]]);
+void test('findMatchingOwnRules: below kind matches name and descendants', () => {
+  assert.deepEqual(findMatchingOwnRules(RULES, 'sub.example.com'), [RULES[1]]);
+  assert.deepEqual(findMatchingOwnRules(RULES, 'a.sub.example.com'), [
+    RULES[1],
+  ]);
   // ancestors and lookalike suffixes do not match
-  assert.deepEqual(ownRuleMatches(RULES, 'example.com'), []);
-  assert.deepEqual(ownRuleMatches(RULES, 'sub.example.com.evil.org'), []);
+  assert.deepEqual(findMatchingOwnRules(RULES, 'example.com'), []);
+  assert.deepEqual(findMatchingOwnRules(RULES, 'sub.example.com.evil.org'), []);
 });
 
 const rec = (over: Partial<UserRecord> = {}): UserRecord => ({
   accountLimit: 0,
   acct: 'a1x',
-  categories: categoryMask(['ads', 'threat']),
+  categories: buildCategoryMask(['ads', 'threat']),
   debugUntil: 0,
   ownRules: [],
   profile: 'default',
@@ -87,15 +93,15 @@ const rec = (over: Partial<UserRecord> = {}): UserRecord => ({
   ...over,
 });
 
-void test('domainDecision: blocklist categories intersect the profile set', () => {
+void test('decideDomainAccess: blocklist categories intersect the profile set', () => {
   const block = img([blkEntry('ads.example.com', ADS, 0)]);
-  const d = domainDecision(rec(), block, 'ads.example.com');
+  const d = decideDomainAccess(rec(), block, 'ads.example.com');
   assert.equal(d.blocked, true);
   assert.deepEqual(d.blockCategories, ['ads']);
   assert.deepEqual(d.matchedCategories, ['ads']);
   // a profile with no categories is never blocklist-blocked, but the
   // name's categories still report
-  const none = domainDecision(
+  const none = decideDomainAccess(
     rec({ categories: 0, profile: 'none' }),
     block,
     'ads.example.com',
@@ -104,7 +110,7 @@ void test('domainDecision: blocklist categories intersect the profile set', () =
   assert.deepEqual(none.blockCategories, ['ads']);
   assert.deepEqual(none.matchedCategories, []);
   // a category outside the profile set does not match
-  const gamble = domainDecision(
+  const gamble = decideDomainAccess(
     rec(),
     img([blkEntry('bet.example.com', GAMBLING, 0)]),
     'bet.example.com',
@@ -114,9 +120,9 @@ void test('domainDecision: blocklist categories intersect the profile set', () =
   assert.deepEqual(gamble.matchedCategories, []);
 });
 
-void test('domainDecision: own allow beats deny and blocklist', () => {
+void test('decideDomainAccess: own allow beats deny and blocklist', () => {
   const block = img([blkEntry('both.example.com', ADS, 0)]);
-  const d = domainDecision(
+  const d = decideDomainAccess(
     rec({
       ownRules: [
         { action: 'allow', below: false, name: 'both.example.com' },
@@ -137,9 +143,9 @@ void test('domainDecision: own allow beats deny and blocklist', () => {
   );
 });
 
-void test('domainDecision: own deny beats blocklist, allow wins outright', () => {
+void test('decideDomainAccess: own deny beats blocklist, allow wins outright', () => {
   const block = img([blkEntry('deny.example.com', ADS, 0)]);
-  const denied = domainDecision(
+  const denied = decideDomainAccess(
     rec({
       ownRules: [{ action: 'deny', below: true, name: 'deny.example.com' }],
     }),
@@ -147,7 +153,7 @@ void test('domainDecision: own deny beats blocklist, allow wins outright', () =>
     'www.deny.example.com',
   );
   assert.equal(denied.blocked, true);
-  const allowed = domainDecision(
+  const allowed = decideDomainAccess(
     rec({
       ownRules: [{ action: 'allow', below: true, name: 'deny.example.com' }],
     }),
@@ -158,8 +164,8 @@ void test('domainDecision: own deny beats blocklist, allow wins outright', () =>
   assert.equal(allowed.ownAllow.length, 1);
 });
 
-void test('domainDecision: clean name is allowed', () => {
-  const d = domainDecision(rec(), img([]), 'example.org');
+void test('decideDomainAccess: clean name is allowed', () => {
+  const d = decideDomainAccess(rec(), img([]), 'example.org');
   assert.equal(d.blocked, false);
   assert.deepEqual(d.blockCategories, []);
   assert.deepEqual(d.matchedCategories, []);
@@ -182,7 +188,7 @@ const userEntry = (key: string, r: UserRecord): CdbEntry => ({
   value: encodeUserRecord(r),
 });
 
-void test('userRecordFor: sni key only, lowercase, miss, mismatch', () => {
+void test('lookupUserRecord: sni key only, lowercase, miss, mismatch', () => {
   const mine = rec();
   const other = rec({ profile: 'kids', user: 'b2y_anna' });
   const cdb = img([
@@ -193,12 +199,21 @@ void test('userRecordFor: sni key only, lowercase, miss, mismatch', () => {
     userEntry('/taken', mine),
     userEntry('taken.example.com', other),
   ]);
-  assert.deepEqual(userRecordFor(cdb, ROW), mine);
+  assert.deepEqual(lookupUserRecord(cdb, ROW), mine);
   // the row's sni may carry uppercase — the lookup lowercases like the
   // generator's write
-  assert.deepEqual(userRecordFor(cdb, { ...ROW, sni: 'S1.Example.com' }), mine);
+  assert.deepEqual(
+    lookupUserRecord(cdb, { ...ROW, sni: 'S1.Example.com' }),
+    mine,
+  );
   // no sni key → null — stray keys ('/p1', '/taken') are never consulted
-  assert.equal(userRecordFor(cdb, { ...ROW, sni: 'nope.example.com' }), null);
+  assert.equal(
+    lookupUserRecord(cdb, { ...ROW, sni: 'nope.example.com' }),
+    null,
+  );
   // a key whose record names a different user+profile is skipped
-  assert.equal(userRecordFor(cdb, { ...ROW, sni: 'taken.example.com' }), null);
+  assert.equal(
+    lookupUserRecord(cdb, { ...ROW, sni: 'taken.example.com' }),
+    null,
+  );
 });

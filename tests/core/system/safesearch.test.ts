@@ -10,8 +10,8 @@ import { test } from 'node:test';
 
 import type { SafesearchRow } from '../../../core/store/db.ts';
 
-import { currentBundleVersion } from '../../../core/cdb/bundle.ts';
-import { cdbLookup, openCdb } from '../../../core/cdb/read.ts';
+import { readCurrentBundleVersion } from '../../../core/cdb/bundle.ts';
+import { lookupCdbValue, parseCdbImage } from '../../../core/cdb/read.ts';
 import { SAFE_TARGETS } from '../../../core/dnsdist/safesearch.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { listSafesearchRows } from '../../../core/store/catalog.ts';
@@ -63,11 +63,15 @@ void test('safesearch-update writes on change', async () => {
   assert.equal(calls.filter((c) => c.argv[0] === programPaths.dig).length, 8);
   // writeStore republished the bundle — the safe/<target> keys are in
   // the new config.cdb, values verbatim from the table
-  const version = currentBundleVersion(ctx);
+  const version = readCurrentBundleVersion(ctx);
   assert.notEqual(version, null);
-  const cdb = openCdb(readFileSync(`${ctx.bundleDir}/v${version}/config.cdb`));
+  const cdb = parseCdbImage(
+    readFileSync(`${ctx.bundleDir}/v${version}/config.cdb`),
+  );
   assert.equal(
-    cdbLookup(cdb, Buffer.from(`safe/${SAFE_TARGETS[0]}`))?.toString('utf8'),
+    lookupCdbValue(cdb, Buffer.from(`safe/${SAFE_TARGETS[0]}`))?.toString(
+      'utf8',
+    ),
     '192.0.2.9,2001:db8::1,2001:db8::9',
   );
 });
@@ -83,7 +87,7 @@ void test('safesearch-update no change', async () => {
   assert.deepEqual(await safesearchUpdate(ctx), { changed: false });
   assert.deepEqual(readStore(ctx.dataDb, listSafesearchRows), SAFE_ROWS);
   // identical addresses → no write, no new bundle version
-  assert.equal(currentBundleVersion(ctx), null);
+  assert.equal(readCurrentBundleVersion(ctx), null);
 });
 
 void test('safesearch-update resolve failure keeps the stored rows', async () => {

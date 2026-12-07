@@ -8,13 +8,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { wireName } from '../../../core/cdb/names.ts';
+import { encodeDnsWireName } from '../../../core/cdb/names.ts';
 import { dotFrame, parseARecords } from '../../../core/dnsdist/dot.ts';
 
 // a reply: 12-byte header (id 0x1234, qr+rd+ra, qd=1, an=answers.length)
 // + the example.com question + the answer RRs
 const reply = (answers: Buffer[]): Buffer => {
-  const q = Buffer.concat([wireName('example.com'), Buffer.from([0, 1, 0, 1])]);
+  const q = Buffer.concat([
+    encodeDnsWireName('example.com'),
+    Buffer.from([0, 1, 0, 1]),
+  ]);
   const hdr = Buffer.alloc(12);
   hdr.writeUInt16BE(0x1234, 0); // id
   hdr.writeUInt16BE(0x8180, 2); // qr | rd | ra
@@ -37,7 +40,7 @@ const aRec = (ip: [number, number, number, number]): Buffer => {
 
 // same RR header for a non-A type (CNAME → wire-format target)
 const cnameRec = (target: string): Buffer => {
-  const t = wireName(target);
+  const t = encodeDnsWireName(target);
   const rr = Buffer.alloc(12);
   rr.writeUInt16BE(0xc00c, 0); // name → pointer
   rr.writeUInt16BE(5, 2); // type CNAME
@@ -49,7 +52,7 @@ const cnameRec = (target: string): Buffer => {
 
 void test('dotFrame is len-prefixed header + question + OPT trailer', () => {
   const name = 'example.com';
-  const qname = wireName(name);
+  const qname = encodeDnsWireName(name);
   // the message: 12-byte header + qname + qtype/qclass + 11-byte OPT rr
   const msg = Buffer.alloc(12 + qname.length + 4 + 11);
   msg.writeUInt16BE(0x1234, 0); // id — the probe marker

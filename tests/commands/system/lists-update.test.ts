@@ -10,7 +10,7 @@ import type { ServerContext } from '../../../core/runtime/context.ts';
 
 import { main } from '../../../commands/system/lists-update.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { replaceListRows } from '../../../core/store/catalog.ts';
+import { replaceListSourceRows } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
 import {
   dropStore,
@@ -29,7 +29,7 @@ const BODY = '||ads.example.com^\n||track.example.net^\n';
 const seedLists = (ctx: ServerContext) => {
   const db = openStore(ctx.dataDb);
   try {
-    replaceListRows(db, [
+    replaceListSourceRows(db, [
       { category: 'ads', url: URL_A },
       { category: 'ads', url: URL_B },
     ]);

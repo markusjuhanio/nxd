@@ -21,9 +21,9 @@ import { runMain } from '../../../core/runtime/cli.ts';
 import { scanQueueDbPath } from '../../../core/scamwatch/queue.ts';
 import { scanQueueStatus } from '../../../core/scamwatch/status.ts';
 import {
-  replaceListRows,
-  setListStatus,
-  upsertScanEntryRow,
+  insertOrUpdateScanEntryRow,
+  replaceListSourceRows,
+  updateListSourceStatus,
 } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
 import {
@@ -228,12 +228,12 @@ void test('check-all Lists row from the lists table', async () => {
   const db = openStore(ctx.dataDb);
   const nowSec = Math.floor(NOW / 1000);
   try {
-    replaceListRows(db, [
+    replaceListSourceRows(db, [
       { category: 'ads', url: 'https://a.example/x' },
       { category: 'ads', url: 'https://b.example/y' },
     ]);
     for (const u of ['https://a.example/x', 'https://b.example/y']) {
-      setListStatus(db, u, {
+      updateListSourceStatus(db, u, {
         lastError: '',
         lastOk: String(nowSec - 5 * 3600),
         nameCount: 10,
@@ -261,12 +261,12 @@ void test('check-all Lists row from the lists table', async () => {
   // one failed + one stale → the counters append
   const db2 = openStore(ctx.dataDb);
   try {
-    setListStatus(db2, 'https://a.example/x', {
+    updateListSourceStatus(db2, 'https://a.example/x', {
       lastError: 'http 503',
       lastOk: String(nowSec - 5 * 3600),
       nameCount: 10,
     });
-    setListStatus(db2, 'https://b.example/y', {
+    updateListSourceStatus(db2, 'https://b.example/y', {
       lastError: '',
       lastOk: String(nowSec - 20 * 3600),
       nameCount: 10,
@@ -532,7 +532,7 @@ void test('check-all Entries row: none / N active with next expiry', async () =>
   assert.match(stdoutText(unknown.out), /^ {2}Entries {5}· unknown$/m);
   const db = openStore(ctx.dataDb);
   try {
-    upsertScanEntryRow(db, {
+    insertOrUpdateScanEntryRow(db, {
       brandKey: 'posti',
       expiresMs: NOW + 2 * 24 * 3600 * 1000,
       firstSeenMs: NOW,

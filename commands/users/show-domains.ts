@@ -4,7 +4,7 @@
 // here; the listing is core/users/own-domains.ts listOwnDomains.
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
-import type { OwnKey } from '../../core/store/entities.ts';
+import type { OwnDomainKey } from '../../core/store/entities.ts';
 import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
 
 import { userKey } from '../../core/pure/format.ts';
@@ -26,7 +26,7 @@ const show = (
   ctx: ServerContext,
   io: CommandStreams,
   title: string,
-  key: OwnKey,
+  key: OwnDomainKey,
 ): void => {
   const lines = listOwnDomains(ctx, key);
   io.stdout.write(`${title} · ${lines.length}\n`);

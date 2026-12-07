@@ -5,35 +5,35 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  CATEGORY_BITS,
-  categoryMask,
-  decodeBlockValue,
+  buildCategoryMask,
+  CATEGORY_BIT_POSITIONS,
+  decodeBlocklistValue,
+  decodeCategoryMask,
   decodeUserRecord,
-  encodeBlockValue,
+  encodeBlocklistValue,
   encodeUserRecord,
-  maskCategories,
 } from '../../../core/cdb/records.ts';
 import { LIST_CATEGORIES } from '../../../core/lists/sources.ts';
 
-void test('categoryMask/maskCategories round-trip every category', () => {
-  assert.equal(CATEGORY_BITS.size, LIST_CATEGORIES.length);
-  const mask = categoryMask(['ads', 'threat']);
-  assert.deepEqual(maskCategories(mask).sort(), ['ads', 'threat']);
+void test('buildCategoryMask/decodeCategoryMask round-trip every category', () => {
+  assert.equal(CATEGORY_BIT_POSITIONS.size, LIST_CATEGORIES.length);
+  const mask = buildCategoryMask(['ads', 'threat']);
+  assert.deepEqual(decodeCategoryMask(mask).sort(), ['ads', 'threat']);
   assert.deepEqual(
-    maskCategories(categoryMask(LIST_CATEGORIES)),
+    decodeCategoryMask(buildCategoryMask(LIST_CATEGORIES)),
     LIST_CATEGORIES,
   );
-  assert.equal(categoryMask([]), 0);
+  assert.equal(buildCategoryMask([]), 0);
 });
 
-void test('encode/decodeBlockValue round-trips the two masks', () => {
-  assert.deepEqual(decodeBlockValue(encodeBlockValue(0x05, 0xa2)), {
+void test('encode/decodeBlocklistValue round-trips the two masks', () => {
+  assert.deepEqual(decodeBlocklistValue(encodeBlocklistValue(0x05, 0xa2)), {
     below: 0xa2,
     exact: 0x05,
   });
-  assert.throws(() => decodeBlockValue(Buffer.from([1])), /bad blocklist/);
+  assert.throws(() => decodeBlocklistValue(Buffer.from([1])), /bad blocklist/);
   assert.throws(
-    () => decodeBlockValue(Buffer.from([1, 2, 3])),
+    () => decodeBlocklistValue(Buffer.from([1, 2, 3])),
     /bad blocklist/,
   );
 });
@@ -41,7 +41,7 @@ void test('encode/decodeBlockValue round-trips the two masks', () => {
 const REC = {
   accountLimit: 500,
   acct: 'a1x',
-  categories: categoryMask(['ads', 'threat']),
+  categories: buildCategoryMask(['ads', 'threat']),
   debugUntil: 1893456000,
   ownRules: [
     { action: 'deny' as const, below: true, name: 'b.example.com' },

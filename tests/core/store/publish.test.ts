@@ -8,7 +8,7 @@ import { existsSync, readFileSync, readlinkSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { cdbLookup, openCdb } from '../../../core/cdb/read.ts';
+import { lookupCdbValue, parseCdbImage } from '../../../core/cdb/read.ts';
 import { decodeUserRecord } from '../../../core/cdb/records.ts';
 import { programPaths } from '../../../core/runtime/bin.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
@@ -17,9 +17,9 @@ import { openStore } from '../../../core/store/db.ts';
 import { loadStoreRows, setLimitRow } from '../../../core/store/entities.ts';
 import {
   appendDataAudit,
-  bundleBuild,
-  configCdbEntries,
-  publishUsersConfigCdb,
+  buildConfigCdbEntries,
+  publishFullCdbBundle,
+  publishUsersAndConfigCdb,
   writeStore,
 } from '../../../core/store/publish.ts';
 import { fixtureCtx, makeRunner } from '../../helpers.ts';
@@ -215,14 +215,14 @@ void test('creates adminAuditDir when missing', () => {
   assert.equal(existsSync(join(ctx.adminAuditDir, 'data.log')), true);
 });
 
-void test('configCdbEntries emits the four key families', () => {
+void test('buildConfigCdbEntries emits the four key families', () => {
   const { ctx } = fixtureCtx();
   const db = openStore(ctx.dataDb);
   try {
     replaceSafesearchRows(db, [
       { ips: '204.79.197.220', target: 'strict.bing.com' },
     ]);
-    const { entries, keys } = configCdbEntries(db);
+    const { entries, keys } = buildConfigCdbEntries(db);
     const map = new Map(
       entries.map((e) => [
         Buffer.from(e.key).toString('utf8'),
@@ -247,11 +247,11 @@ void test('configCdbEntries emits the four key families', () => {
   }
 });
 
-void test('configCdbEntries with an empty safesearch table has no safe/ keys', () => {
+void test('buildConfigCdbEntries with an empty safesearch table has no safe/ keys', () => {
   const { ctx } = fixtureCtx();
   const db = openStore(ctx.dataDb);
   try {
-    const { entries } = configCdbEntries(db);
+    const { entries } = buildConfigCdbEntries(db);
     const names = entries.map((e) => Buffer.from(e.key).toString('utf8'));
     assert.ok(!names.some((k) => k.startsWith('safe/')));
   } finally {
@@ -259,13 +259,13 @@ void test('configCdbEntries with an empty safesearch table has no safe/ keys', (
   }
 });
 
-void test('publishUsersConfigCdb lands users+config in one version', async () => {
+void test('publishUsersAndConfigCdb lands users+config in one version', async () => {
   const { ctx } = fixtureCtx();
   // the bundle publish runs install/cp — fixtureCtx already wires the
   // handler runner for exactly this
   const db = openStore(ctx.dataDb);
   try {
-    const r = await publishUsersConfigCdb(ctx, db);
+    const r = await publishUsersAndConfigCdb(ctx, db);
     assert.equal(r.status, 'published');
     assert.equal(r.version, 1);
     assert.equal(r.users, 8); // 4 profiles × sni+u/ keys (path is gone)
@@ -277,16 +277,16 @@ void test('publishUsersConfigCdb lands users+config in one version', async () =>
     assert.ok(existsSync(join(ctx.bundleDir, 'current', f)), f);
   }
   // the u/ alias key resolves to the same v1 record shape
-  const cdb = openCdb(
+  const cdb = parseCdbImage(
     readFileSync(join(ctx.bundleDir, 'current', 'users.cdb')),
   );
-  const got = cdbLookup(cdb, Buffer.from('u/a1x/liisa/default'));
+  const got = lookupCdbValue(cdb, Buffer.from('u/a1x/liisa/default'));
   assert.ok(got !== null);
   assert.equal(decodeUserRecord(got).profile, 'default');
   // a repeat of the same inputs is `unchanged`
   const db2 = openStore(ctx.dataDb);
   try {
-    const r2 = await publishUsersConfigCdb(ctx, db2);
+    const r2 = await publishUsersAndConfigCdb(ctx, db2);
     assert.equal(r2.status, 'unchanged');
     assert.equal(r2.version, 1);
   } finally {
@@ -294,17 +294,17 @@ void test('publishUsersConfigCdb lands users+config in one version', async () =>
   }
 });
 
-void test('publishUsersConfigCdb picks up new safesearch rows in one version', async () => {
+void test('publishUsersAndConfigCdb picks up new safesearch rows in one version', async () => {
   const { ctx } = fixtureCtx();
   const db = openStore(ctx.dataDb);
   try {
-    await publishUsersConfigCdb(ctx, db);
+    await publishUsersAndConfigCdb(ctx, db);
     // safesearch rows arriving later → a new version holding the key,
     // users.cdb carried over by hard link
     replaceSafesearchRows(db, [
       { ips: '204.79.197.220', target: 'strict.bing.com' },
     ]);
-    const r = await publishUsersConfigCdb(ctx, db);
+    const r = await publishUsersAndConfigCdb(ctx, db);
     assert.equal(r.status, 'published');
     assert.equal(r.version, 2);
     assert.equal(r.config, 4);
@@ -314,18 +314,18 @@ void test('publishUsersConfigCdb picks up new safesearch rows in one version', a
   assert.ok(existsSync(join(ctx.bundleDir, 'current', 'users.cdb')));
   assert.ok(existsSync(join(ctx.bundleDir, 'current', 'config.cdb')));
   // the safe/ key landed in the new config.cdb
-  const cdb = openCdb(
+  const cdb = parseCdbImage(
     readFileSync(join(ctx.bundleDir, 'current', 'config.cdb')),
   );
   assert.equal(
-    cdbLookup(cdb, Buffer.from('safe/strict.bing.com'))?.toString('utf8'),
+    lookupCdbValue(cdb, Buffer.from('safe/strict.bing.com'))?.toString('utf8'),
     '204.79.197.220',
   );
 });
 
-void test('bundleBuild returns the three member summaries', async () => {
+void test('publishFullCdbBundle returns the three member summaries', async () => {
   const { ctx } = fixtureCtx();
-  const r = await bundleBuild(ctx);
+  const r = await publishFullCdbBundle(ctx);
   assert.equal(r.result.status, 'published');
   assert.equal(r.result.version, 1);
   assert.equal(r.users.keys, 8);

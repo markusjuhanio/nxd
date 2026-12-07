@@ -9,7 +9,7 @@ import type { ListCategory } from '../store/db.ts';
 
 import { hostMatchesNameRule } from '../pure/validate.ts';
 import { readIfExists } from '../runtime/fsx.ts';
-import { listListRows } from '../store/catalog.ts';
+import { listListSourceRows } from '../store/catalog.ts';
 import { readStore } from '../store/db.ts';
 import { KIND_BELOW, parseListLine } from './blocklist.ts';
 import { listFileName } from './sources.ts';
@@ -30,7 +30,7 @@ export const listSourceHits = (
     return hits;
   }
 
-  const rows = readStore(ctx.dataDb, listListRows) ?? [];
+  const rows = readStore(ctx.dataDb, listListSourceRows) ?? [];
   for (const row of rows) {
     if (!wanted.has(row.category)) {
       continue;

@@ -20,7 +20,7 @@ import { writeStore } from '../store/publish.ts';
 export const safesearchUpdate = async (
   ctx: ServerContext,
 ): Promise<{ changed: boolean }> => {
-  // bundleBuild's guard shape: without it writeStore's openStore would
+  // publishFullCdbBundle's guard shape: without it writeStore's openStore would
   // create an empty database and publish a bundle with a zero-key
   // users.cdb.
   if (!existsSync(ctx.dataDb)) {

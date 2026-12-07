@@ -30,8 +30,8 @@ import {
   getUserRow,
   listProfileRows,
   listUserRows,
-  setProfileStats,
-  setProfileThreatlog,
+  setProfileStatsOff,
+  setProfileThreatlogOff,
 } from '../store/entities.ts';
 import { writeStore } from '../store/publish.ts';
 import { storeProfileRefs } from './users.ts';
@@ -212,7 +212,7 @@ export const setUserStats = async (
         );
       }
 
-      setProfileStats(db, acct, user, mode === 'off');
+      setProfileStatsOff(db, acct, user, mode === 'off');
       return userKey(acct, user);
     },
     { audit: `set-stats ${userKey(acct, user)} ${mode}` },
@@ -243,7 +243,7 @@ export const setUserThreatlog = async (
         );
       }
 
-      setProfileThreatlog(db, acct, user, mode === 'off');
+      setProfileThreatlogOff(db, acct, user, mode === 'off');
       return userKey(acct, user);
     },
     { audit: `set-threats ${userKey(acct, user)} ${mode}` },

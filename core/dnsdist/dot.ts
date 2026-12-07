@@ -5,7 +5,7 @@
 // trailer (the DNS4EU fallback drops EDNS-less TCP queries).
 import { connect as tlsConnect } from 'node:tls';
 
-import { wireName } from '../cdb/names.ts';
+import { encodeDnsWireName } from '../cdb/names.ts';
 
 export type DotQuery = (opts: {
   name: string;
@@ -17,7 +17,7 @@ export type DotQuery = (opts: {
 // exported for tests — the socket side cannot run in-process (853 is
 // privileged), so tests exercise the wire layout and parser directly.
 export const dotFrame = (name: string): Buffer => {
-  const qname = wireName(name);
+  const qname = encodeDnsWireName(name);
   const msg = Buffer.alloc(12 + qname.length + 4 + 11);
   msg.writeUInt16BE(0x1234, 0); // id — same probe marker as DOT_QUERY
   msg.writeUInt16BE(0x0100, 2); // flags: RD
@@ -116,7 +116,7 @@ export const parseARecords = (msg: Buffer): string[] => {
 // the check is the DNS answer, not the chain.
 export const dotQuery: DotQuery = ({ name, servername, timeoutMs }) => {
   return new Promise((resolve) => {
-    // built up front: if wireName rejects the name, the promise rejects
+    // built up front: if encodeDnsWireName rejects the name, the promise rejects
     // here (callers resolve '') instead of the throw landing inside a
     // listener
     const frame = dotFrame(name);

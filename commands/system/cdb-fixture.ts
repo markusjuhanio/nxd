@@ -22,8 +22,8 @@ import type { CdbEntry } from '../../core/cdb/write.ts';
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { wireName } from '../../core/cdb/names.ts';
-import { writeCdb } from '../../core/cdb/write.ts';
+import { encodeDnsWireName } from '../../core/cdb/names.ts';
+import { writeCdbImage } from '../../core/cdb/write.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
@@ -52,12 +52,18 @@ const resolveTmpDir = (dir: string): string => {
 };
 
 const V1: CdbEntry[] = [
-  { key: wireName('example.com'), value: Buffer.from('192.0.2.10') },
-  { key: wireName('ads.example.com'), value: Buffer.from('192.0.2.20') },
+  { key: encodeDnsWireName('example.com'), value: Buffer.from('192.0.2.10') },
+  {
+    key: encodeDnsWireName('ads.example.com'),
+    value: Buffer.from('192.0.2.20'),
+  },
 ];
 const V2: CdbEntry[] = [
-  { key: wireName('example.com'), value: Buffer.from('192.0.2.11') },
-  { key: wireName('ads.example.com'), value: Buffer.from('192.0.2.21') },
+  { key: encodeDnsWireName('example.com'), value: Buffer.from('192.0.2.11') },
+  {
+    key: encodeDnsWireName('ads.example.com'),
+    value: Buffer.from('192.0.2.21'),
+  },
 ];
 
 export const main = (
@@ -81,13 +87,13 @@ export const main = (
   const cdb = join(dir, 'blocklist.cdb');
   switch (variant) {
     case 'v1':
-      writeCdb(cdb, V1);
+      writeCdbImage(cdb, V1);
       break;
     case 'v2':
-      writeCdb(cdb, V2);
+      writeCdbImage(cdb, V2);
       break;
     case 'v1old': {
-      writeCdb(cdb, V1);
+      writeCdbImage(cdb, V1);
       const old = new Date('2020-01-01T00:00:00Z');
       utimesSync(cdb, old, old);
       break;

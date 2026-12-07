@@ -3,7 +3,7 @@
 // mode 711 (traverse-only — dnsdist reads bundle/ below it), opens the
 // database with WAL mode, foreign keys and a busy timeout, applies the
 // schema and locks the files down to mode 600. ':memory:' skips every
-// filesystem touch, for tests. withStore wraps a callback in BEGIN
+// filesystem touch, for tests. runStoreTransaction wraps a callback in BEGIN
 // IMMEDIATE … COMMIT/ROLLBACK: that is the cross-process write lock.
 // Busy errors surface as a clean NxdError. entities.ts holds the
 // accounts/users/profiles/limits/debug_expiries/own_domains table
@@ -62,7 +62,7 @@ export type ListCategory =
   | 'piracy'
   | 'threat';
 
-export interface ListRow {
+export interface ListSourceRow {
   category: ListCategory;
   lastError: string;
   lastOk: string; // epoch seconds as text; '0' = never fetched ok
@@ -222,12 +222,12 @@ const splitLegacyUser = (
   oldId: string,
   users: ReadonlySet<string>,
 ): { acct: string; user: string } | null => {
-  const i = oldId.indexOf('_');
-  if (i <= 0) {
+  const underscoreIndex = oldId.indexOf('_');
+  if (underscoreIndex <= 0) {
     return null;
   }
-  const acct = oldId.slice(0, i);
-  const user = oldId.slice(i + 1);
+  const acct = oldId.slice(0, underscoreIndex);
+  const user = oldId.slice(underscoreIndex + 1);
   if (!isValidAccountId(acct) || !isValidUserName(user)) {
     return null;
   }
@@ -262,29 +262,29 @@ const migrateLegacyStore = (db: DatabaseSync): void => {
     // below expects: drop the dead ecs/path columns, add
     // threatlog_off when the store predates it (old rows get 0).
     if (hasTable('profiles')) {
-      for (const col of ['ecs', 'path']) {
-        const has = db
+      for (const columnName of ['ecs', 'path']) {
+        const existingColumn = db
           .prepare(
             "SELECT name FROM pragma_table_info('profiles') WHERE name = ?",
           )
-          .get(col);
-        if (has !== undefined) {
-          db.exec(`ALTER TABLE profiles DROP COLUMN ${col}`);
+          .get(columnName);
+        if (existingColumn !== undefined) {
+          db.exec(`ALTER TABLE profiles DROP COLUMN ${columnName}`);
         }
       }
-      const hasTlo = db
+      const threatlogOffColumn = db
         .prepare(
           "SELECT name FROM pragma_table_info('profiles') WHERE name = 'threatlog_off'",
         )
         .get();
-      if (hasTlo === undefined) {
+      if (threatlogOffColumn === undefined) {
         db.exec(
           'ALTER TABLE profiles ADD COLUMN threatlog_off INTEGER NOT NULL DEFAULT 0',
         );
       }
     }
 
-    const profs = (
+    const legacyProfileRows = (
       hasTable('profiles')
         ? db
             .prepare(
@@ -294,19 +294,19 @@ const migrateLegacyStore = (db: DatabaseSync): void => {
             .all()
         : []
     ) as Record<string, unknown>[];
-    const lims = (
+    const legacyLimitRows = (
       hasTable('limits')
         ? db.prepare('SELECT key, value FROM limits ORDER BY key').all()
         : []
     ) as Record<string, unknown>[];
-    const dbg = (
+    const legacyDebugRows = (
       hasTable('debug_expiries')
         ? db
             .prepare('SELECT user, epoch FROM debug_expiries ORDER BY seq')
             .all()
         : []
     ) as Record<string, unknown>[];
-    const own = (
+    const legacyOwnDomainRows = (
       hasTable('own_domains')
         ? db
             .prepare(
@@ -316,15 +316,15 @@ const migrateLegacyStore = (db: DatabaseSync): void => {
         : []
     ) as Record<string, unknown>[];
 
-    const fail = (what: string): never => {
-      throw new NxdError('failed', `store migration: ${what}`);
+    const fail = (reason: string): never => {
+      throw new NxdError('failed', `store migration: ${reason}`);
     };
 
     // Validate and split the profile rows; the users set is derived
     // from them, so it doubles as the reference-resolution target.
-    const users = new Set<string>();
-    const oldToPair = new Map<string, { acct: string; user: string }>();
-    const newProfs: {
+    const migratedUserKeys = new Set<string>();
+    const legacyUserPairs = new Map<string, { acct: string; user: string }>();
+    const migratedProfileRows: {
       acct: string;
       dl: string;
       profile: string;
@@ -333,16 +333,16 @@ const migrateLegacyStore = (db: DatabaseSync): void => {
       threatlogOff: boolean;
       user: string;
     }[] = [];
-    const profKeys = new Set<string>();
+    const profileKeys = new Set<string>();
 
-    for (const r of profs) {
-      const oldUser = txt(r.user);
-      const acct = txt(r.acct);
-      const profile = txt(r.profile);
-      const dl = txt(r.dl);
-      const sni = txt(r.sni);
-      const statsOff = num(r.stats_off) === 1;
-      const threatlogOff = num(r.threatlog_off) === 1;
+    for (const row of legacyProfileRows) {
+      const oldUser = requireText(row.user);
+      const acct = requireText(row.acct);
+      const profile = requireText(row.profile);
+      const dl = requireText(row.dl);
+      const sni = requireText(row.sni);
+      const statsOff = requireNumber(row.stats_off) === 1;
+      const threatlogOff = requireNumber(row.threatlog_off) === 1;
 
       if (!isValidAccountId(acct)) {
         fail(`bad account id in profiles: ${acct}`);
@@ -362,16 +362,16 @@ const migrateLegacyStore = (db: DatabaseSync): void => {
         fail(`bad user name in profiles: ${oldUser}`);
       }
 
-      users.add(`${acct}/${name}`);
-      oldToPair.set(oldUser, { acct, user: name });
+      migratedUserKeys.add(`${acct}/${name}`);
+      legacyUserPairs.set(oldUser, { acct, user: name });
 
-      const pk = `${acct}/${name}/${profile}`;
-      if (profKeys.has(pk)) {
-        fail(`duplicate profile after split: ${pk}`);
+      const profileKey = `${acct}/${name}/${profile}`;
+      if (profileKeys.has(profileKey)) {
+        fail(`duplicate profile after split: ${profileKey}`);
       }
-      profKeys.add(pk);
+      profileKeys.add(profileKey);
 
-      newProfs.push({
+      migratedProfileRows.push({
         acct,
         dl,
         profile,
@@ -382,24 +382,26 @@ const migrateLegacyStore = (db: DatabaseSync): void => {
       });
     }
 
-    const pairFor = (oldId: string): { acct: string; user: string } | null => {
-      const hit = oldToPair.get(oldId);
+    const findLegacyUserPair = (
+      oldId: string,
+    ): { acct: string; user: string } | null => {
+      const hit = legacyUserPairs.get(oldId);
       if (hit !== undefined) {
         return hit;
       }
-      return splitLegacyUser(oldId, users);
+      return splitLegacyUser(oldId, migratedUserKeys);
     };
 
-    const newLimbs: {
+    const migratedLimitRows: {
       acct: string;
       scope: LimitScope;
       user: string;
       value: string;
     }[] = [];
-    const limKeys = new Set<string>();
-    for (const r of lims) {
-      const key = txt(r.key);
-      const value = txt(r.value);
+    const limitKeys = new Set<string>();
+    for (const row of legacyLimitRows) {
+      const key = requireText(row.key);
+      const value = requireText(row.value);
       let scope: LimitScope;
       let acct = '';
       let user = '';
@@ -412,7 +414,7 @@ const migrateLegacyStore = (db: DatabaseSync): void => {
         }
         scope = 'account';
       } else {
-        const pair = pairFor(key);
+        const pair = findLegacyUserPair(key);
         if (pair === null) {
           throw new NxdError(
             'failed',
@@ -423,24 +425,29 @@ const migrateLegacyStore = (db: DatabaseSync): void => {
         user = pair.user;
         scope = 'user';
       }
-      const pk = `${scope}/${acct}/${user}`;
-      if (limKeys.has(pk)) {
-        fail(`duplicate limit after split: ${pk}`);
+      const limitKey = `${scope}/${acct}/${user}`;
+      if (limitKeys.has(limitKey)) {
+        fail(`duplicate limit after split: ${limitKey}`);
       }
-      limKeys.add(pk);
-      newLimbs.push({ acct, scope, user, value });
+      limitKeys.add(limitKey);
+      migratedLimitRows.push({ acct, scope, user, value });
     }
 
-    const newDbg: { acct: string; epoch: string; user: string }[] = [];
-    for (const r of dbg) {
-      const pair = pairFor(txt(r.user));
+    const migratedDebugRows: { acct: string; epoch: string; user: string }[] =
+      [];
+    for (const row of legacyDebugRows) {
+      const pair = findLegacyUserPair(requireText(row.user));
       if (pair === null) {
         continue; // dead debug row — dropped like the old sweep did
       }
-      newDbg.push({ acct: pair.acct, epoch: txt(r.epoch), user: pair.user });
+      migratedDebugRows.push({
+        acct: pair.acct,
+        epoch: requireText(row.epoch),
+        user: pair.user,
+      });
     }
 
-    const newOwn: {
+    const migratedOwnDomainRows: {
       acct: string;
       action: string;
       comment: string;
@@ -450,14 +457,14 @@ const migrateLegacyStore = (db: DatabaseSync): void => {
       profile: string;
       user: string;
     }[] = [];
-    const ownKeys = new Set<string>();
-    for (const r of own) {
-      const level = txt(r.level);
-      const target = txt(r.target);
-      const name = txt(r.name);
-      const kind = txt(r.kind);
-      const action = txt(r.action);
-      const comment = txt(r.comment);
+    const ownDomainKeys = new Set<string>();
+    for (const row of legacyOwnDomainRows) {
+      const level = requireText(row.level);
+      const target = requireText(row.target);
+      const name = requireText(row.name);
+      const kind = requireText(row.kind);
+      const action = requireText(row.action);
+      const comment = requireText(row.comment);
 
       let acct = '';
       let user = '';
@@ -465,7 +472,7 @@ const migrateLegacyStore = (db: DatabaseSync): void => {
       if (level === 'account') {
         acct = target;
       } else if (level === 'user') {
-        const pair = pairFor(target);
+        const pair = findLegacyUserPair(target);
         if (pair === null) {
           throw new NxdError(
             'failed',
@@ -476,7 +483,8 @@ const migrateLegacyStore = (db: DatabaseSync): void => {
         user = pair.user;
       } else if (level === 'profile') {
         const slash = target.lastIndexOf('/');
-        const pair = slash <= 0 ? null : pairFor(target.slice(0, slash));
+        const pair =
+          slash <= 0 ? null : findLegacyUserPair(target.slice(0, slash));
         if (pair === null) {
           throw new NxdError(
             'failed',
@@ -490,12 +498,12 @@ const migrateLegacyStore = (db: DatabaseSync): void => {
         fail(`unknown own_domains level: ${level}`);
       }
 
-      const pk = `${level}/${acct}/${user}/${profile}/${name}/${kind}/${action}`;
-      if (ownKeys.has(pk)) {
-        fail(`duplicate own_domains row after split: ${pk}`);
+      const ownDomainKey = `${level}/${acct}/${user}/${profile}/${name}/${kind}/${action}`;
+      if (ownDomainKeys.has(ownDomainKey)) {
+        fail(`duplicate own_domains row after split: ${ownDomainKey}`);
       }
-      ownKeys.add(pk);
-      newOwn.push({
+      ownDomainKeys.add(ownDomainKey);
+      migratedOwnDomainRows.push({
         acct,
         action,
         comment,
@@ -519,91 +527,98 @@ const migrateLegacyStore = (db: DatabaseSync): void => {
     );
     db.exec(STORE_SCHEMA);
 
-    const insUser = db.prepare('INSERT INTO users (acct, user) VALUES (?, ?)');
-    for (const key of users) {
+    const insertUserStatement = db.prepare(
+      'INSERT INTO users (acct, user) VALUES (?, ?)',
+    );
+    for (const key of migratedUserKeys) {
       const [acct, user] = key.split('/');
-      insUser.run(acct, user);
+      insertUserStatement.run(acct, user);
     }
 
-    const insProf = db.prepare(
+    const insertProfileStatement = db.prepare(
       'INSERT INTO profiles (acct, user, profile, dl, sni, stats_off, threatlog_off) ' +
         'VALUES (?, ?, ?, ?, ?, ?, ?)',
     );
-    for (const p of newProfs) {
-      insProf.run(
-        p.acct,
-        p.user,
-        p.profile,
-        p.dl,
-        p.sni,
-        p.statsOff ? 1 : 0,
-        p.threatlogOff ? 1 : 0,
+    for (const profileRow of migratedProfileRows) {
+      insertProfileStatement.run(
+        profileRow.acct,
+        profileRow.user,
+        profileRow.profile,
+        profileRow.dl,
+        profileRow.sni,
+        profileRow.statsOff ? 1 : 0,
+        profileRow.threatlogOff ? 1 : 0,
       );
     }
 
-    const insLim = db.prepare(
+    const insertLimitStatement = db.prepare(
       'INSERT INTO limits (scope, acct, user, value) VALUES (?, ?, ?, ?)',
     );
-    for (const l of newLimbs) {
-      insLim.run(l.scope, l.acct, l.user, l.value);
+    for (const limitRow of migratedLimitRows) {
+      insertLimitStatement.run(
+        limitRow.scope,
+        limitRow.acct,
+        limitRow.user,
+        limitRow.value,
+      );
     }
 
-    const insDbg = db.prepare(
+    const insertDebugStatement = db.prepare(
       'INSERT INTO debug_expiries (acct, user, epoch) VALUES (?, ?, ?)',
     );
-    for (const d of newDbg) {
-      insDbg.run(d.acct, d.user, d.epoch);
+    for (const debugRow of migratedDebugRows) {
+      insertDebugStatement.run(debugRow.acct, debugRow.user, debugRow.epoch);
     }
 
-    const insOwn = db.prepare(
+    const insertOwnDomainStatement = db.prepare(
       'INSERT INTO own_domains (level, acct, user, profile, name, kind, action, comment) ' +
         'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     );
-    for (const o of newOwn) {
-      insOwn.run(
-        o.level,
-        o.acct,
-        o.user,
-        o.profile,
-        o.name,
-        o.kind,
-        o.action,
-        o.comment,
+    for (const ownDomainRow of migratedOwnDomainRows) {
+      insertOwnDomainStatement.run(
+        ownDomainRow.level,
+        ownDomainRow.acct,
+        ownDomainRow.user,
+        ownDomainRow.profile,
+        ownDomainRow.name,
+        ownDomainRow.kind,
+        ownDomainRow.action,
+        ownDomainRow.comment,
       );
     }
 
     db.exec('COMMIT');
-  } catch (err) {
+  } catch (error) {
     try {
       db.exec('ROLLBACK');
     } catch {
       /* already rolled back */
     }
-    if (err instanceof NxdError) {
-      throw err;
+    if (error instanceof NxdError) {
+      throw error;
     }
     throw new NxdError(
       'failed',
-      `store migration failed: ${err instanceof Error ? err.message : String(err)}`,
+      `store migration failed: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 };
 
 export const openStore = (
   path: string,
-  opts?: { timeout?: number },
+  options?: { timeout?: number },
 ): DatabaseSync => {
-  const memory = path === ':memory:';
-  if (!memory) {
-    const dir = dirname(path);
+  const inMemory = path === ':memory:';
+  if (!inMemory) {
+    const dataDirectory = dirname(path);
     // 0711: traverse-only for non-root — dnsdist (_dnsdist) must reach
     // bundle/ below while the store files themselves stay 0600 root.
-    mkdirSync(dir, { mode: 0o711, recursive: true });
-    chmodSync(dir, 0o711);
+    mkdirSync(dataDirectory, { mode: 0o711, recursive: true });
+    chmodSync(dataDirectory, 0o711);
   }
 
   const db = new DatabaseSync(path, {
-    timeout: opts?.timeout ?? BUSY_TIMEOUT_MS,
+    timeout: options?.timeout ?? BUSY_TIMEOUT_MS,
   });
 
   db.exec('PRAGMA journal_mode=WAL');
@@ -616,20 +631,20 @@ export const openStore = (
   // has no limits table at all. The check runs before STORE_SCHEMA:
   // the new own_domains index names columns a legacy table lacks, so
   // creating it first would fail the open.
-  const userCols = db
+  const userColumns = db
     .prepare("SELECT name, pk FROM pragma_table_info('users')")
     .all() as { name: string; pk: number }[];
-  const legacyLimits =
+  const hasLegacyLimitsKey =
     db
       .prepare(
         "SELECT name FROM pragma_table_info('limits') WHERE name = 'key'",
       )
       .get() !== undefined;
-  const legacy =
-    legacyLimits ||
-    (userCols.length > 0 &&
-      userCols.some((c) => c.name === 'acct' && c.pk === 0));
-  if (legacy) {
+  const needsLegacyMigration =
+    hasLegacyLimitsKey ||
+    (userColumns.length > 0 &&
+      userColumns.some((column) => column.name === 'acct' && column.pk === 0));
+  if (needsLegacyMigration) {
     // The migration reads the old tables, drops them, recreates the
     // schema and inserts the transformed rows — all in one transaction.
     migrateLegacyStore(db);
@@ -639,12 +654,12 @@ export const openStore = (
 
   // Drop the old profiles.ecs and profiles.path columns when they
   // exist. The drop is one-way; the data in them is dead.
-  for (const col of ['ecs', 'path']) {
-    const has = db
+  for (const columnName of ['ecs', 'path']) {
+    const existingColumn = db
       .prepare("SELECT name FROM pragma_table_info('profiles') WHERE name = ?")
-      .get(col);
-    if (has !== undefined) {
-      db.exec(`ALTER TABLE profiles DROP COLUMN ${col}`);
+      .get(columnName);
+    if (existingColumn !== undefined) {
+      db.exec(`ALTER TABLE profiles DROP COLUMN ${columnName}`);
     }
   }
 
@@ -660,16 +675,16 @@ export const openStore = (
   // Copy the rows of the old block_entries and scam_entries tables
   // into scan_entries, then drop the old table. INSERT OR IGNORE keeps
   // the scan_entries row when a row for the same host already exists.
-  for (const old of ['block_entries', 'scam_entries']) {
-    const hasOld = db
+  for (const legacyTableName of ['block_entries', 'scam_entries']) {
+    const existingTable = db
       .prepare(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
       )
-      .get(old);
-    if (hasOld !== undefined) {
+      .get(legacyTableName);
+    if (existingTable !== undefined) {
       db.exec(
-        `INSERT OR IGNORE INTO scan_entries SELECT * FROM ${old}; ` +
-          `DROP TABLE ${old};`,
+        `INSERT OR IGNORE INTO scan_entries SELECT * FROM ${legacyTableName}; ` +
+          `DROP TABLE ${legacyTableName};`,
       );
     }
   }
@@ -694,9 +709,9 @@ export const openStore = (
         'AND profiles.user = own_domains.user ' +
         'AND profiles.profile = own_domains.profile))',
     );
-  } catch (err) {
-    if (!isBusy(err)) {
-      throw err;
+  } catch (error) {
+    if (!isBusy(error)) {
+      throw error;
     }
   }
 
@@ -704,14 +719,14 @@ export const openStore = (
   // migration drops and recreates tables inside one transaction.
   db.exec('PRAGMA foreign_keys=ON');
 
-  if (!memory) {
+  if (!inMemory) {
     // SQLite creates the db and its -wal/-shm side files with mode 0644
     // minus the umask; the store is root-only business data, so all of
     // them are tightened to 0600.
     for (const suffix of ['', '-shm', '-wal']) {
-      const p = `${path}${suffix}`;
-      if (existsSync(p)) {
-        chmodSync(p, 0o600);
+      const filePath = `${path}${suffix}`;
+      if (existsSync(filePath)) {
+        chmodSync(filePath, 0o600);
       }
     }
   }
@@ -722,82 +737,85 @@ export const openStore = (
 // A consistent snapshot of the store for backups:
 // node:sqlite's online backup API produces a single clean file even
 // while the source is WAL. A missing source is an error — the caller
-// decides absent vs failed; a missing dest parent is the caller's job
+// decides absent vs failed; a missing destination parent is the caller's job
 // too. The snapshot holds all business data, so it is locked to mode
-// 600 (backup() lands the dest at the default umask).
+// 600 (backup() lands the destination at the default umask).
 export const snapshotStore = async (
-  src: string,
-  dest: string,
+  sourcePath: string,
+  destinationPath: string,
 ): Promise<void> => {
-  if (!existsSync(src)) {
-    throw new NxdError('not-found', `store snapshot source missing: ${src}`);
+  if (!existsSync(sourcePath)) {
+    throw new NxdError(
+      'not-found',
+      `store snapshot source missing: ${sourcePath}`,
+    );
   }
-  const db = new DatabaseSync(src);
+  const db = new DatabaseSync(sourcePath);
   try {
-    await backup(db, dest);
+    await backup(db, destinationPath);
   } finally {
     db.close();
   }
-  chmodSync(dest, 0o600);
+  chmodSync(destinationPath, 0o600);
 };
 
-const isBusy = (err: unknown): boolean => {
-  if (!(err instanceof Error)) {
+const isBusy = (error: unknown): boolean => {
+  if (!(error instanceof Error)) {
     return false;
   }
-  const code = (err as { errcode?: unknown }).errcode;
+  const code = (error as { errcode?: unknown }).errcode;
   return typeof code === 'number' && (code & 0xff) === SQLITE_BUSY;
 };
 
-export const withStore = async <T>(
+export const runStoreTransaction = async <T>(
   db: DatabaseSync,
-  fn: (db: DatabaseSync) => T | Promise<T>,
+  operation: (db: DatabaseSync) => T | Promise<T>,
 ): Promise<T> => {
   try {
     db.exec('BEGIN IMMEDIATE');
-    const out = await fn(db);
+    const result = await operation(db);
     db.exec('COMMIT');
-    return out;
-  } catch (err) {
+    return result;
+  } catch (error) {
     try {
       db.exec('ROLLBACK');
     } catch {
       /* already rolled back */
     }
-    if (isBusy(err)) {
+    if (isBusy(error)) {
       throw new NxdError('failed', 'data store is busy, try again');
     }
-    throw err;
+    throw error;
   }
 };
 
-export const txt = (v: unknown): string => {
-  if (typeof v !== 'string') {
+export const requireText = (value: unknown): string => {
+  if (typeof value !== 'string') {
     throw new NxdError('failed', 'store returned a non-text value');
   }
-  return v;
+  return value;
 };
 
-export const num = (v: unknown): number => {
-  if (typeof v !== 'number') {
+export const requireNumber = (value: unknown): number => {
+  if (typeof value !== 'number') {
     throw new NxdError('failed', 'store returned a non-number value');
   }
-  return v;
+  return value;
 };
 
-// Read helper for the store's readers: opens the db, runs fn, closes.
+// Read helper for the store's readers: opens the db, runs the read operation, closes.
 // A missing file returns null so callers degrade to an empty set —
 // openStore is never reached, so a read never creates the database.
 export const readStore = <T>(
   path: string,
-  fn: (db: DatabaseSync) => T,
+  readOperation: (db: DatabaseSync) => T,
 ): T | null => {
   if (!existsSync(path)) {
     return null;
   }
   const db = openStore(path);
   try {
-    return fn(db);
+    return readOperation(db);
   } finally {
     db.close();
   }

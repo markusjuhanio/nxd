@@ -7,8 +7,8 @@
 import type { UserRecord } from '../cdb/records.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
-import { currentCdb } from '../cdb/bundle.ts';
-import { userRecordFor } from '../cdb/decide.ts';
+import { openCurrentCdb } from '../cdb/bundle.ts';
+import { lookupUserRecord } from '../cdb/decide.ts';
 import { profileKey, userKey } from '../pure/format.ts';
 import { isValidName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
@@ -43,10 +43,10 @@ export const getInspect = (
     );
   }
 
-  const users = currentCdb(ctx, 'users.cdb');
+  const users = openCurrentCdb(ctx, 'users.cdb');
   return {
     profiles: rows.map((row) => {
-      const record = userRecordFor(users, row);
+      const record = lookupUserRecord(users, row);
       return {
         profile: row.profile,
         record,

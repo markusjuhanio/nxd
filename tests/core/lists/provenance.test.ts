@@ -12,7 +12,7 @@ import type { ListCategory } from '../../../core/store/db.ts';
 
 import { listSourceHits } from '../../../core/lists/provenance.ts';
 import { listFileName } from '../../../core/lists/sources.ts';
-import { replaceListRows } from '../../../core/store/catalog.ts';
+import { replaceListSourceRows } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
 import { dropStore, fixtureCtx } from '../../helpers.ts';
 
@@ -23,12 +23,12 @@ interface Seed {
 }
 
 // list rows + their downloaded files under ctx.listsDir (the same
-// replaceListRows + listFileName fixture pattern as blocklist.test.ts)
+// replaceListSourceRows + listFileName fixture pattern as blocklist.test.ts)
 const seedLists = (ctx: ServerContext, lists: Seed[]): void => {
   mkdirSync(ctx.listsDir, { recursive: true });
   const db = openStore(ctx.dataDb);
   try {
-    replaceListRows(
+    replaceListSourceRows(
       db,
       lists.map((l) => ({ category: l.category, url: l.url })),
     );

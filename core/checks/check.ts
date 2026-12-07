@@ -17,7 +17,7 @@ import type { ListsStatus } from './lists.ts';
 import type { DnsProbes } from './probes.ts';
 
 import { accountRows } from '../accounts/accounts.ts';
-import { currentBundleVersion } from '../cdb/bundle.ts';
+import { readCurrentBundleVersion } from '../cdb/bundle.ts';
 import { certDays, certEnddate, wildcardCrt } from '../dnsdist/certs.ts';
 import { readRatelimit } from '../dnsdist/ratelimit.ts';
 import { dohDump, todayTotals } from '../dnsdist/stats.ts';
@@ -433,7 +433,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   // ahead — means dnsdist is not running the bundle on disk.
   const loadedText = (readIfExists(ctx.dnsdistBundleVersion) ?? '').trim();
   const bundle = {
-    current: currentBundleVersion(ctx),
+    current: readCurrentBundleVersion(ctx),
     loaded: /^\d+$/.test(loadedText) ? Number(loadedText) : null,
   };
   if (bundle.loaded !== bundle.current) {

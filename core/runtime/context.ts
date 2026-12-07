@@ -69,7 +69,7 @@ export interface ServerContext {
   deployStateDir: string;
   devinApiEnv: string;
   // the bundle version dnsdist's maintenance() reports it loaded
-  // (check's Bundle row compares it with currentBundleVersion)
+  // (check's Bundle row compares it with readCurrentBundleVersion)
   dnsdistBundleVersion: string;
   dnsdistConf: string;
   // dnsdist's DoH usage dump (`last=` + per-minute req buckets),

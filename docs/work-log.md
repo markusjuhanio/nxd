@@ -1,3 +1,48 @@
+## [2026-12-07 21:23] [nxd] [main] readability R9d cdb store
+
+**Objective & Rationale**: continue roadmap item 9 with R9d only: make `core/cdb` and `core/store` read like the API style with clear full-word helper names and plainer comments, without behavior, output or file-location changes.
+
+**Implementation Plan Summary**:
+- Plan: [readability-r9d-cdb-store.md](file:///Users/markus/nxd/.agents/plans/readability-r9d-cdb-store.md) — pre-approved by owner 2026-12-07; plan review round 1 found a missing dnsdist-restart disclosure and a loose API citation, round 2 was clean.
+- Rename cdb/store helper exports in one atomic pass, update every caller, test, comment and current document.
+- Keep SQL text, cdb key strings, binary layouts, audit lines, error messages and command output unchanged.
+
+**Walkthrough Summary**:
+- Renamed the cdb/store helper exports (image build/write/parse, wire-name and record codecs, decide/publish/bundle readers, store transaction and entity helpers) across the ten target files and updated every caller, test and current KI doc.
+- Clarified local names and comments inside the target files; `server/dnsdist/dnsdist.conf` got comment-only updates (3 Lua comment lines), so it needs a dnsdist restart at deploy.
+- Current docs updated to the new names; dated history (roadmap done entries, work-log archive, `docs/ki/core/README.md`, decision docs) left unchanged.
+- `npm run check` green; independent change review round 1 clean.
+
+**Evidence**:
+- Verified: plan review round 2 clean — `.agents/reports/plan-review-readability-r9d-cdb-store-round2.md` (earlier session).
+- Verified: `npm run check` passed typecheck, ESLint, Prettier and 913/913 tests — command output this session.
+- Verified: change review round 1 had no findings — `.agents/reports/verification-findings.md` read this session.
+- Verified: literal-fingerprint comparison showed only `server/dnsdist/dnsdist.conf` changed at whole-file level (comments only) — earlier session.
+- Unverified: live behavior on mini — owner runs the deploy verification after push.
+
+**Execution Rules**:
+- No behavior or output change; no file moves; update callers, tests and current docs in the same commit.
+
+**Current Status / TODOs**:
+- [x] write the R9d plan
+- [x] run plan checks and independent plan review
+- [x] implement the approved renames and comment cleanup
+- [x] run local checks
+- [x] independent change review
+- [x] commit and push
+- [ ] owner deploy verification
+
+**Blockers**: None
+
+**Files Modified**: 63 files — the ten `core/cdb`/`core/store` targets, callers in `commands/` and `core/`, `server/dnsdist/dnsdist.conf` (comments only), tests, `docs/ki/{conventions,core/01-shared-core,server/02-profiles-and-filtering,server/05-monitoring-and-cli}.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
+**Plan**: /Users/markus/nxd/.agents/plans/readability-r9d-cdb-store.md
+**Git Context**: `59e2e25` finalize work log for pure helper rename
+**Cycle**: Started 2026-12-07 19:43; Finished -; Plan rounds 2; Change rounds 1; Owner steps 0/4
+**Verification Status**: Verified - No Issues
+**Pushed**: With this commit
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-07 18:56] [nxd] [main] readability R9c pure
 
 **Objective & Rationale**: finish roadmap item 9 R9c by making the remaining shared pure helpers read like the API style — clear full-word names and plain-English comments — without changing behavior, output or file locations.

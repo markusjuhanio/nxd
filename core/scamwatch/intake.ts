@@ -5,8 +5,8 @@
 // inconclusive ('none').
 import type { ServerContext } from '../runtime/context.ts';
 
-import { currentCdb } from '../cdb/bundle.ts';
-import { blocklistMask } from '../cdb/decide.ts';
+import { openCurrentCdb } from '../cdb/bundle.ts';
+import { lookupBlocklistMask } from '../cdb/decide.ts';
 import { digOut } from '../checks/probes.ts';
 import { whitelistHit, whitelistRules } from '../lists/whitelist.ts';
 import { officialScanHost } from './verdicts.ts';
@@ -49,8 +49,8 @@ export const scanPrecheck = async (
   }
 
   try {
-    const cdb = currentCdb(ctx, 'blocklist.cdb');
-    if (blocklistMask(cdb, host) !== 0) {
+    const cdb = openCurrentCdb(ctx, 'blocklist.cdb');
+    if (lookupBlocklistMask(cdb, host) !== 0) {
       return 'blocked';
     }
   } catch {

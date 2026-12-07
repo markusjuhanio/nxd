@@ -12,11 +12,11 @@ import { test } from 'node:test';
 import type { ServerContext } from '../../../core/runtime/context.ts';
 import type { ListCategory, OwnDomainRow } from '../../../core/store/db.ts';
 
-import { categoryMask } from '../../../core/cdb/records.ts';
+import { buildCategoryMask } from '../../../core/cdb/records.ts';
 import { getWhy } from '../../../core/checks/domain.ts';
 import { listFileName } from '../../../core/lists/sources.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { replaceListRows } from '../../../core/store/catalog.ts';
+import { replaceListSourceRows } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
 import {
   blkEntry,
@@ -26,8 +26,8 @@ import {
   seedSafesearchRows,
 } from '../../helpers.ts';
 
-const ADS = categoryMask(['ads']);
-const THREAT = categoryMask(['threat']);
+const ADS = buildCategoryMask(['ads']);
+const THREAT = buildCategoryMask(['threat']);
 
 // list rows + their downloaded files under ctx.listsDir — the same
 // seeding pattern as the provenance/blocklist tests
@@ -38,7 +38,7 @@ const seedLists = (
   mkdirSync(ctx.listsDir, { recursive: true });
   const db = openStore(ctx.dataDb);
   try {
-    replaceListRows(
+    replaceListSourceRows(
       db,
       lists.map((l) => ({ category: l.category, url: l.url })),
     );

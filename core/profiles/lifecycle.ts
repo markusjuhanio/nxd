@@ -33,16 +33,16 @@ import { readIfExists } from '../runtime/fsx.ts';
 import { readStore } from '../store/db.ts';
 import {
   deleteOwnDomainRows,
+  deleteProfilelessUserRow,
   deleteProfileRows,
-  deleteUserRowIfProfileless,
   getAccountRow,
   getProfileRow,
   getUserRow,
   insertProfileRow,
   insertUserRow,
   listProfileRows,
-  type OwnKey,
-  setProfileField,
+  type OwnDomainKey,
+  updateProfileCredentialField,
 } from '../store/entities.ts';
 import { writeStore } from '../store/publish.ts';
 import { requireStoreUser } from '../users/users.ts';
@@ -212,7 +212,7 @@ export const addProfile = async (
         ctx,
         (db) => {
           deleteProfileRows(db, acct, user, prof);
-          deleteUserRowIfProfileless(db, acct, user);
+          deleteProfilelessUserRow(db, acct, user);
         },
         { audit: `add-profile ${userKey(acct, user)} ${prof} rollback` },
       );
@@ -326,14 +326,14 @@ export const deleteProfile = async (
       // the level's own-domain rows drop in the same commit — a crash
       // cannot leave the rules of a deleted target behind; the
       // user-level rows go only when the users row went too
-      const pkey: OwnKey = {
+      const pkey: OwnDomainKey = {
         acct,
         level: 'profile',
         profile: prof,
         user,
       };
       deleteOwnDomainRows(db, pkey);
-      if (deleteUserRowIfProfileless(db, acct, user) > 0) {
+      if (deleteProfilelessUserRow(db, acct, user) > 0) {
         deleteOwnDomainRows(db, {
           acct,
           level: 'user',
@@ -402,7 +402,15 @@ const rotateField = async (
     ctx,
     (db) => {
       if (
-        setProfileField(db, acct, user, prof, key, oldValue, newValue) === 0
+        updateProfileCredentialField(
+          db,
+          acct,
+          user,
+          prof,
+          key,
+          oldValue,
+          newValue,
+        ) === 0
       ) {
         if (getProfileRow(db, acct, user, prof) === null) {
           throw new NxdError(

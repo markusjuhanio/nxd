@@ -11,16 +11,19 @@ import { test } from 'node:test';
 import type { ServerContext } from '../../../core/runtime/context.ts';
 import type { ListCategory } from '../../../core/store/db.ts';
 
-import { unwireName } from '../../../core/cdb/names.ts';
-import { CATEGORY_BITS, decodeBlockValue } from '../../../core/cdb/records.ts';
+import { decodeDnsWireName } from '../../../core/cdb/names.ts';
+import {
+  CATEGORY_BIT_POSITIONS,
+  decodeBlocklistValue,
+} from '../../../core/cdb/records.ts';
 import {
   blocklistEntries,
   type BlocklistStats,
 } from '../../../core/lists/blocklist.ts';
 import { listFileName } from '../../../core/lists/sources.ts';
 import {
-  replaceListRows,
-  upsertScanEntryRow,
+  insertOrUpdateScanEntryRow,
+  replaceListSourceRows,
 } from '../../../core/store/catalog.ts';
 import { openStore, type ScanEntryRow } from '../../../core/store/db.ts';
 import { FIXTURE_NOW, fixtureCtx } from '../../helpers.ts';
@@ -36,7 +39,7 @@ const seedLists = (ctx: ServerContext, lists: Seed[]): void => {
   mkdirSync(ctx.listsDir, { recursive: true });
   const db = openStore(ctx.dataDb);
   try {
-    replaceListRows(
+    replaceListSourceRows(
       db,
       lists.map((l) => ({ category: l.category, url: l.url })),
     );
@@ -65,8 +68,8 @@ const entries = (ctx: ServerContext) => {
         ctx.dependencies.nowMilliseconds ?? Date.now(),
       ),
     ].map((e) => ({
-      name: unwireName(e.key),
-      ...decodeBlockValue(e.value),
+      name: decodeDnsWireName(e.key),
+      ...decodeBlocklistValue(e.value),
     }));
     return { out, stats };
   } finally {
@@ -74,7 +77,8 @@ const entries = (ctx: ServerContext) => {
   }
 };
 
-const bit = (c: string): number => 1 << (CATEGORY_BITS.get(c as never) ?? -1);
+const bit = (c: string): number =>
+  1 << (CATEGORY_BIT_POSITIONS.get(c as never) ?? -1);
 
 void test('adblock ||name^ = below; hosts and bare names = exact', () => {
   const { ctx } = fixtureCtx();
@@ -93,7 +97,7 @@ void test('adblock ||name^ = below; hosts and bare names = exact', () => {
     },
   ]);
   const { out, stats } = entries(ctx);
-  // records come out in revName order (parents before children)
+  // records come out in reverseDomainLabels order (parents before children)
   assert.deepEqual(out, [
     { below: bit('ads'), exact: 0, name: 'ads.example.com' },
     { below: 0, exact: bit('ads'), name: 'host.example.com' },
@@ -197,7 +201,7 @@ void test('a missing list file counts in stats and contributes nothing', () => {
   const { ctx } = fixtureCtx();
   const db = openStore(ctx.dataDb);
   try {
-    replaceListRows(db, [
+    replaceListSourceRows(db, [
       { category: 'ads', url: 'https://lists.example.org/gone.txt' },
       { category: 'ads', url: 'https://lists.example.org/here.txt' },
     ]);
@@ -222,7 +226,7 @@ void test('an unknown category is a loud error, not a silent skip', () => {
   const { ctx } = fixtureCtx();
   const db = openStore(ctx.dataDb);
   try {
-    replaceListRows(db, [
+    replaceListSourceRows(db, [
       { category: 'bogus' as 'ads', url: 'https://lists.example.org/x.txt' },
     ]);
   } finally {
@@ -262,7 +266,7 @@ const seedBlock = (
 ): void => {
   const db = openStore(ctx.dataDb);
   try {
-    upsertScanEntryRow(db, {
+    insertOrUpdateScanEntryRow(db, {
       brandKey: '',
       expiresMs: NOW + 7 * 24 * 3600 * 1000,
       firstSeenMs: NOW,

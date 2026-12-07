@@ -23,7 +23,7 @@ import {
   deleteOwnDomainRows,
   insertOwnDomainRow,
   listOwnDomainRows,
-  type OwnKey,
+  type OwnDomainKey,
 } from '../store/entities.ts';
 import { writeStore } from '../store/publish.ts';
 import { requireStoreUser, storeProfileRow } from './users.ts';
@@ -116,7 +116,7 @@ export const requireOwnDomain = (raw: string): ParsedOwnDomain => {
 
 // ownStoreKey — the own_domains (level, acct, user, profile) tuple an
 // OwnTarget maps to; unused components are ''.
-export const ownStoreKey = (t: OwnTarget): OwnKey => {
+export const ownStoreKey = (t: OwnTarget): OwnDomainKey => {
   switch (t.level) {
     case 'account':
       return { acct: t.acct, level: 'account', profile: '', user: '' };
@@ -137,7 +137,10 @@ export const ownStoreKey = (t: OwnTarget): OwnKey => {
 // name as "*.name". Sort order: allow before deny, regex before exact
 // (the '(\.|^)name$' pattern text sorts before every bare name), then
 // name. A missing store reads as an empty list.
-export const listOwnDomains = (ctx: ServerContext, key: OwnKey): string[] => {
+export const listOwnDomains = (
+  ctx: ServerContext,
+  key: OwnDomainKey,
+): string[] => {
   const rows = (
     readStore(ctx.dataDb, (db) => listOwnDomainRows(db)) ?? []
   ).filter(

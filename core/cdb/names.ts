@@ -8,56 +8,64 @@ import { NxdError } from '../runtime/errors.ts';
 // 'www.example.com' → <3>www<7>example<3>com<0> (one length byte per
 // label, a root zero terminator — the DNS wire format cdb lookups key
 // on). Letters are lowercased to match the lookup side.
-export const wireName = (name: string): Buffer => {
+export const encodeDnsWireName = (name: string): Buffer => {
   const lower = name.toLowerCase();
   const labels = lower.split('.');
-  let len = 1;
-  for (const l of labels) {
+  let encodedLength = 1;
+  for (const label of labels) {
     // a non-ASCII label would write multi-byte utf8 under a length
     // byte that counts chars — reject instead of corrupting the key
-    if (l.length === 0 || l.length > 63 || Buffer.byteLength(l) !== l.length) {
+    if (
+      label.length === 0 ||
+      label.length > 63 ||
+      Buffer.byteLength(label) !== label.length
+    ) {
       throw new NxdError('invalid', `bad wire name: ${name}`);
     }
-    len += l.length + 1;
+    encodedLength += label.length + 1;
   }
 
-  const out = Buffer.alloc(len);
-  let off = 0;
-  for (const l of labels) {
-    out[off++] = l.length;
-    out.write(l, off, 'utf8');
-    off += l.length;
+  const encodedName = Buffer.alloc(encodedLength);
+  let offset = 0;
+  for (const label of labels) {
+    encodedName[offset++] = label.length;
+    encodedName.write(label, offset, 'utf8');
+    offset += label.length;
   }
-  out[off] = 0;
-  return out;
+  encodedName[offset] = 0;
+  return encodedName;
 };
 
-// The wireName inverse — decodes a stored key back to dotted text.
+// The encodeDnsWireName inverse — decodes a stored key back to dotted text.
 // Only tests call it today (why/inspect work on the qname, not the
 // stored key).
-export const unwireName = (buf: Uint8Array): string => {
+export const decodeDnsWireName = (wireBytes: Uint8Array): string => {
   const labels: string[] = [];
-  let off = 0;
+  let offset = 0;
   for (;;) {
-    if (off >= buf.length) {
+    if (offset >= wireBytes.length) {
       throw new NxdError('invalid', 'cdb: truncated wire name');
     }
-    const len = buf[off++];
-    if (len === 0) {
+    const labelLength = wireBytes[offset++];
+    if (labelLength === 0) {
       return labels.join('.');
     }
-    if (off + len > buf.length) {
+    if (offset + labelLength > wireBytes.length) {
       throw new NxdError('invalid', 'cdb: truncated wire name');
     }
     labels.push(
-      Buffer.from(buf.buffer, buf.byteOffset + off, len).toString('utf8'),
+      Buffer.from(
+        wireBytes.buffer,
+        wireBytes.byteOffset + offset,
+        labelLength,
+      ).toString('utf8'),
     );
-    off += len;
+    offset += labelLength;
   }
 };
 
 // 'x.ads.example.com' → 'com.example.ads.x' — a sort key whose order
 // is parent-first, so a sorted scan can propagate a parent's
 // "name and below" set down to listed children in one pass.
-export const revName = (name: string): string =>
+export const reverseDomainLabels = (name: string): string =>
   name.split('.').reverse().join('.');

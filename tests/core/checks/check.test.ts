@@ -20,9 +20,9 @@ import {
 } from '../../../core/scamwatch/queue.ts';
 import { scanQueueStatus } from '../../../core/scamwatch/status.ts';
 import {
-  replaceListRows,
-  setListStatus,
-  upsertScanEntryRow,
+  insertOrUpdateScanEntryRow,
+  replaceListSourceRows,
+  updateListSourceStatus,
 } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
 import {
@@ -144,16 +144,16 @@ void test('getCheck lists fetch status → CheckData.lists + lists warn', async 
   // two fresh ok rows → the warn clears
   const db = openStore(ctx.dataDb);
   try {
-    replaceListRows(db, [
+    replaceListSourceRows(db, [
       { category: 'ads', url: 'https://a.example/x' },
       { category: 'ads', url: 'https://b.example/y' },
     ]);
-    setListStatus(db, 'https://a.example/x', {
+    updateListSourceStatus(db, 'https://a.example/x', {
       lastError: '',
       lastOk: String(nowSec - 3600),
       nameCount: 100,
     });
-    setListStatus(db, 'https://b.example/y', {
+    updateListSourceStatus(db, 'https://b.example/y', {
       lastError: '',
       lastOk: String(nowSec - 7200),
       nameCount: 50,
@@ -169,7 +169,7 @@ void test('getCheck lists fetch status → CheckData.lists + lists warn', async 
   // a failed download trips the warn again (fresh last_ok stays)
   const db2 = openStore(ctx.dataDb);
   try {
-    setListStatus(db2, 'https://a.example/x', {
+    updateListSourceStatus(db2, 'https://a.example/x', {
       lastError: 'http 503',
       lastOk: String(nowSec - 3600),
       nameCount: 100,
@@ -446,7 +446,7 @@ void test('getCheck scanEntries counts active rows and the soonest expiry', asyn
   assert.deepEqual(d.scanEntries, { active: 0, soonestMs: null });
   const db = openStore(ctx.dataDb);
   try {
-    upsertScanEntryRow(db, {
+    insertOrUpdateScanEntryRow(db, {
       brandKey: 'posti',
       expiresMs: NOW + 3 * 24 * 3600 * 1000,
       firstSeenMs: NOW,
@@ -456,7 +456,7 @@ void test('getCheck scanEntries counts active rows and the soonest expiry', asyn
       state: 'active',
       validatedMs: NOW,
     });
-    upsertScanEntryRow(db, {
+    insertOrUpdateScanEntryRow(db, {
       brandKey: 'posti',
       expiresMs: NOW + 24 * 3600 * 1000,
       firstSeenMs: NOW,
@@ -467,7 +467,7 @@ void test('getCheck scanEntries counts active rows and the soonest expiry', asyn
       validatedMs: NOW,
     });
     // closed and expired rows never count
-    upsertScanEntryRow(db, {
+    insertOrUpdateScanEntryRow(db, {
       brandKey: '',
       expiresMs: NOW + 3600 * 1000,
       firstSeenMs: NOW,

@@ -13,7 +13,7 @@
 // never-beats-SafeSearch semantics as own-domain allows.
 import { join } from 'node:path';
 
-import type { OwnRule } from '../cdb/records.ts';
+import type { OwnDomainRule } from '../cdb/records.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { hostMatchesNameRule } from '../pure/validate.ts';
@@ -22,13 +22,13 @@ import { KIND_BELOW, parseListLine } from './blocklist.ts';
 
 const WHITELIST_FILE = 'nxd-whitelist.txt';
 
-export const whitelistRules = (ctx: ServerContext): OwnRule[] => {
+export const whitelistRules = (ctx: ServerContext): OwnDomainRule[] => {
   const text = readIfExists(join(ctx.listsSrcDir, WHITELIST_FILE));
   if (text === null) {
     return [];
   }
 
-  const rules: OwnRule[] = [];
+  const rules: OwnDomainRule[] = [];
   for (const raw of text.split('\n')) {
     const parsed = parseListLine(raw);
     if (parsed === null || parsed === undefined) {
@@ -46,5 +46,5 @@ export const whitelistRules = (ctx: ServerContext): OwnRule[] => {
 // The whitelist-hit predicate shared by scanPrecheck and
 // scanEntryAdd: a 'below' rule covers the name and everything under
 // it, an exact rule only the name itself.
-export const whitelistHit = (rules: OwnRule[], host: string): boolean =>
+export const whitelistHit = (rules: OwnDomainRule[], host: string): boolean =>
   rules.some((rule) => hostMatchesNameRule(host, rule.name, rule.below));
