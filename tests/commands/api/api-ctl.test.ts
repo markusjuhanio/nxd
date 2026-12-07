@@ -245,3 +245,139 @@ void test('api-ctl getUser propagates not-found as error JSON', async () => {
   });
   assert.equal(stderrText(err), 'user not found: a1x/nobody\n');
 });
+
+void test('api-ctl getUserProfile prints the profile JSON', async () => {
+  const { ctx } = fixtureCtx();
+  const { err, io, out } = makeIo();
+
+  assert.equal(
+    await runMain(main, ctx, ['getUserProfile', 'a1x', 'liisa', 'default'], io),
+    0,
+  );
+
+  const data = JSON.parse(stdoutText(out)) as {
+    account?: string;
+    dlPath?: string;
+    dohUrl?: string;
+    domain?: string;
+    dotName?: string;
+    profile?: string;
+    user?: string;
+  };
+  assert.deepEqual(data, {
+    account: 'a1x',
+    dlPath: 'p-aaaaaaaaaaaaaaaa',
+    dohUrl: 'https://aaaaaaaaaaaaaaaa.example.com/dns-query',
+    domain: 'example.com',
+    dotName: 'aaaaaaaaaaaaaaaa.example.com',
+    profile: 'default',
+    user: 'liisa',
+  });
+  assert.equal(stderrText(err), '');
+});
+
+void test('api-ctl getUserProfile rejects bad arguments', async () => {
+  const { ctx } = fixtureCtx();
+
+  const noArgs = makeIo();
+  assert.equal(await runMain(main, ctx, ['getUserProfile'], noArgs.io), 1);
+  assert.equal(stderrText(noArgs.err), 'bad arguments\n');
+
+  const missing = makeIo();
+  assert.equal(
+    await runMain(main, ctx, ['getUserProfile', 'a1x', 'liisa'], missing.io),
+    1,
+  );
+  assert.equal(stderrText(missing.err), 'bad arguments\n');
+
+  const extra = makeIo();
+  assert.equal(
+    await runMain(
+      main,
+      ctx,
+      ['getUserProfile', 'a1x', 'liisa', 'default', 'x'],
+      extra.io,
+    ),
+    1,
+  );
+  assert.equal(stderrText(extra.err), 'bad arguments\n');
+
+  const upper = makeIo();
+  assert.equal(
+    await runMain(
+      main,
+      ctx,
+      ['getUserProfile', 'A1x', 'liisa', 'default'],
+      upper.io,
+    ),
+    1,
+  );
+  assert.equal(stderrText(upper.err), 'bad arguments\n');
+
+  const badUser = makeIo();
+  assert.equal(
+    await runMain(
+      main,
+      ctx,
+      ['getUserProfile', 'a1x', '_liisa', 'default'],
+      badUser.io,
+    ),
+    1,
+  );
+  assert.equal(stderrText(badUser.err), 'bad arguments\n');
+
+  const digitUser = makeIo();
+  assert.equal(
+    await runMain(
+      main,
+      ctx,
+      ['getUserProfile', 'a1x', '1liisa', 'default'],
+      digitUser.io,
+    ),
+    1,
+  );
+  assert.equal(stderrText(digitUser.err), 'bad arguments\n');
+
+  const badProfile = makeIo();
+  assert.equal(
+    await runMain(
+      main,
+      ctx,
+      ['getUserProfile', 'a1x', 'liisa', 'my_profile'],
+      badProfile.io,
+    ),
+    1,
+  );
+  assert.equal(stderrText(badProfile.err), 'bad arguments\n');
+});
+
+void test('api-ctl getUserProfile propagates not-found as error JSON', async () => {
+  const { ctx } = fixtureCtx();
+  const { err, io, out } = makeIo();
+
+  assert.equal(
+    await runMain(main, ctx, ['getUserProfile', 'a1x', 'liisa', 'none'], io),
+    1,
+  );
+
+  assert.deepEqual(JSON.parse(stdoutText(out)), {
+    error: { kind: 'not-found', message: 'profile not found: a1x/liisa/none' },
+  });
+  assert.equal(stderrText(err), 'profile not found: a1x/liisa/none\n');
+
+  // a profile name may start with a digit (NAME_RE) — the shape passes
+  // validation and the lookup reports not-found
+  const digit = makeIo();
+  assert.equal(
+    await runMain(
+      main,
+      ctx,
+      ['getUserProfile', 'a1x', 'liisa', '2nd'],
+      digit.io,
+    ),
+    1,
+  );
+  assert.deepEqual(JSON.parse(stdoutText(digit.out)), {
+    error: { kind: 'not-found', message: 'profile not found: a1x/liisa/2nd' },
+  });
+});

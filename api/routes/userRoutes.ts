@@ -2,6 +2,10 @@ import type { FastifyInstance } from 'fastify';
 
 import { type AccountParams, accountSchema } from '../schemas/accountSchema.ts';
 import {
+  type AccountUserProfileParams,
+  accountUserProfileSchema,
+} from '../schemas/accountUserProfileSchema.ts';
+import {
   type AccountUserParams,
   accountUserSchema,
 } from '../schemas/accountUserSchema.ts';
@@ -50,4 +54,27 @@ export const getAccountUser = (fastify: FastifyInstance) => {
   );
 };
 
-export const accountRoutes = [getAccount, getAccountUsers, getAccountUser];
+export const getUserProfile = (fastify: FastifyInstance) => {
+  fastify.get<{ Params: AccountUserProfileParams }>(
+    '/accounts/:accountId/users/:userName/profiles/:profile',
+    { schema: accountUserProfileSchema },
+    async (request, reply) => {
+      const { accountId, profile, userName } = request.params;
+
+      const userProfile = await ctl('getUserProfile', [
+        accountId,
+        userName,
+        profile,
+      ]);
+
+      reply.status(200).send(userProfile);
+    },
+  );
+};
+
+export const userRoutes = [
+  getAccount,
+  getAccountUsers,
+  getAccountUser,
+  getUserProfile,
+];

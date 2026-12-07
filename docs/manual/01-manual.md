@@ -228,7 +228,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (`A`) tai `::` (`AAAA`)
 | `public-page on|off` | julkaisee julkisen sivun tai poistaa sen näkyvistä | 
 | `sudo backup` | varmuuskopio USB-levylle (salattu); yöajastettu, käynnistettävissä myös käsin | 
 | `commands` | listaa kaikki komennot | 
-| `api-ctl check` | API-palvelun käyttämä komento, joka tulostaa JSON-muodossa; muut toiminnot kielletty | 
+| `api-ctl <toiminto>` | API-palvelun käyttämä komento, joka tulostaa JSON-muodossa; toiminnot: `check`, `getAccount`, `getAccountUsers`, `getUser`, `getUserProfile`, `getUsers` | 
 | `lists-update` | synkronoi `lists`-taulun `LIST_SOURCES`-luetteloon, lataa estolistat kansioon `/var/lib/nxd/lists/` ja päivittää `blocklist.cdb`-tiedoston (ajastettu neljästi päivässä) | 
 | `bundle-build` | rakentaa käsin uuden CDB-versiopaketin kansioon `/var/lib/nxd/bundle/` (`blocklist.cdb` + `users.cdb` + `config.cdb`; `dnsdist` lukee tästä — manuaalinen ja korjauspolku, ajastukset ja tietokantakirjoitukset päivittävät jo) | 
 

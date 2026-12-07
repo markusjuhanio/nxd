@@ -6,14 +6,20 @@ import {
   getAccount,
 } from '../../core/accounts/accounts.ts';
 import { type CheckData, getCheck } from '../../core/checks/check.ts';
-import { validAccountId, validUserName } from '../../core/pure/validate.ts';
+import {
+  validAccountId,
+  validName,
+  validUserName,
+} from '../../core/pure/validate.ts';
 import { type Io, isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import {
+  getProfile,
   getUser,
   listAccountUsers,
   type ListedRow,
   listUsers,
+  type ProfileInstall,
   type UserDetails,
 } from '../../core/users/users.ts';
 
@@ -22,6 +28,7 @@ export type ApiCtlResult = {
   getAccount: AccountDetails;
   getAccountUsers: UserDetails[];
   getUser: UserDetails;
+  getUserProfile: ProfileInstall;
   getUsers: ListedRow[];
 };
 
@@ -54,6 +61,14 @@ export const allowedActions: {
     action: (ctx, args) => getUser(ctx, args[0], args[1]),
     isValidArgs: (args: string[]) =>
       args.length === 2 && validAccountId(args[0]) && validUserName(args[1]),
+  },
+  getUserProfile: {
+    action: (ctx, args) => getProfile(ctx, args[0], args[1], args[2]),
+    isValidArgs: (args: string[]) =>
+      args.length === 3 &&
+      validAccountId(args[0]) &&
+      validUserName(args[1]) &&
+      validName(args[2]),
   },
   getUsers: {
     action: (ctx) => listUsers(ctx),

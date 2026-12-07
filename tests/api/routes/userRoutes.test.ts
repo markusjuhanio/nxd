@@ -1,15 +1,15 @@
 import Fastify from 'fastify';
 import assert from 'node:assert/strict';
-// tests/api/routes/accountRoutes.test.ts — only the rejections that
+// tests/api/routes/userRoutes.test.ts — only the rejections that
 // happen before the handler's ctl() call (which would spawn real sudo):
 // the schema's patterns reject bad shapes before it.
 import test from 'node:test';
 
-import { accountRoutes } from '../../../api/routes/accountRoutes.ts';
+import { userRoutes } from '../../../api/routes/userRoutes.ts';
 
 const buildApp = async () => {
   const app = Fastify();
-  for (const r of accountRoutes) {
+  for (const r of userRoutes) {
     await app.register(r);
   }
   await app.ready();
@@ -117,6 +117,48 @@ void test('GET /accounts/a1x/users/A1x fails the userName pattern', async () => 
     });
     assert.equal(res.statusCode, 400);
     assert.match(res.body, /userName/);
+  } finally {
+    await app.close();
+  }
+});
+
+void test('GET /accounts/A1x/users/liisa/profiles/default fails the schema pattern', async () => {
+  const app = await buildApp();
+  try {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/accounts/A1x/users/liisa/profiles/default',
+    });
+    assert.equal(res.statusCode, 400);
+    assert.match(res.body, /accountId/);
+  } finally {
+    await app.close();
+  }
+});
+
+void test('GET /accounts/a1x/users/A1x/profiles/default fails the userName pattern', async () => {
+  const app = await buildApp();
+  try {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/accounts/a1x/users/A1x/profiles/default',
+    });
+    assert.equal(res.statusCode, 400);
+    assert.match(res.body, /userName/);
+  } finally {
+    await app.close();
+  }
+});
+
+void test('GET /accounts/a1x/users/liisa/profiles/my_profile fails the profile pattern', async () => {
+  const app = await buildApp();
+  try {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/accounts/a1x/users/liisa/profiles/my_profile',
+    });
+    assert.equal(res.statusCode, 400);
+    assert.match(res.body, /profile/);
   } finally {
     await app.close();
   }

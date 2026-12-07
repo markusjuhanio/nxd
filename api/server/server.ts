@@ -1,7 +1,7 @@
 import Fastify from 'fastify';
 
-import { accountRoutes } from '../routes/accountRoutes.ts';
 import { systemRoutes } from '../routes/systemRoutes.ts';
+import { userRoutes } from '../routes/userRoutes.ts';
 import { config } from './config.ts';
 import { errorHandler, notFoundHandler } from './handlers.ts';
 
@@ -12,7 +12,7 @@ const fastify = Fastify({
 fastify.setErrorHandler(errorHandler);
 fastify.setNotFoundHandler(notFoundHandler);
 
-for (const route of [...systemRoutes, ...accountRoutes]) {
+for (const route of [...systemRoutes, ...userRoutes]) {
   await fastify.register(route, { prefix: '/api' });
 }
 
