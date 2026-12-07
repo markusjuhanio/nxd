@@ -100,10 +100,7 @@
 
 **Current Status / TODOs**:
 - [x] plan written, reviewed (4 rounds), approved by owner
-- [ ] implement plan steps 1–9 (probe.ts, http.ts, scanner/verdicts/context changes, tests, docs, roadmap line)
-- [ ] `npm run check` green
-- [ ] change review
-- [ ] owner manual verification after push (deploy → file-check accept → check → scan-domain → scan-reports)
+- [x] dropped by owner 2026-12-07 — task not needed; plan file deleted, implementation never started
 
 **Blockers**: None — note: owner has an uncommitted edit in `core/scamwatch/verdicts.ts` (adds `apple`/`microsoft` to `SCAM_BRANDS`); implementation builds on it, do not revert.
 
@@ -115,7 +112,7 @@
 **Verification Status**: Not Verified
 **Pushed**: No
 **Deployed**: No
-**Status**: In progress
+**Status**: Dropped
 
 ## [2026-11-28 21:10] [nxd] [main] scam entries with expiry (roadmap 6d task 1 of 2)
 
