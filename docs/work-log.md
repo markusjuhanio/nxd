@@ -20,7 +20,10 @@
 - Verified: `node --check` passed every changed TypeScript file — command output this session.
 - Verified: TypeScript string literals were unchanged after normalizing the intended helper renames — AST comparison command this session.
 - Verified: change review round 2 had no findings — `.agents/reports/verification-findings.md` read this session.
-- Unverified: deploy and server health on mini — owner runs `deploy`, `file-check`, `file-check accept` and `check` after push.
+- Verified: `deploy` reported commit `aa29328` deployed — owner-pasted output this session.
+- Verified: `file-check` reported only the files changed by this deploy — owner-pasted output this session.
+- Verified: `file-check accept` reported `baseline saved:` — owner-pasted output this session.
+- Verified: `check` reported `WORKS` — owner-pasted output this session.
 
 **Execution Rules**:
 - No behavior or output change; no file moves; deploy verification by the owner after commit and push.
@@ -30,19 +33,19 @@
 - [x] implement the approved readability changes
 - [x] run local checks and fix failures
 - [x] independent change review
-- [ ] commit and push
-- [ ] owner deploy verification: `deploy`, `file-check`, `file-check accept`, `check`
+- [x] commit and push
+- [x] owner deploy verification: `deploy`, `file-check`, `file-check accept`, `check`
 
 **Blockers**: None
 
 **Files Modified**: 185 TypeScript files across `core/runtime`, callers and tests; `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/{02-profiles-and-filtering,04-operations-and-deploy,05-monitoring-and-cli,06-conventions}.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
 **Plan**: /Users/markus/nxd/.agents/plans/readability-r9b-runtime.md
-**Git Context**: None if no commits
-**Cycle**: Started 2026-12-07 15:05; Finished -; Plan rounds 2; Change rounds 2; Owner steps 0/4
+**Git Context**: `aa29328 clarify core runtime helper names`
+**Cycle**: Started 2026-12-07 15:05; Finished 2026-12-07 17:36; Plan rounds 2; Change rounds 2; Owner steps 4/4
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (aa29328)
+**Deployed**: Yes (aa29328)
+**Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 
