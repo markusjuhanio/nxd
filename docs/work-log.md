@@ -1,4 +1,4 @@
-## [2026-12-07 15:51] [nxd] [main] readability R9a format helpers
+## [2026-12-07 16:06] [nxd] [main] readability R9a format helpers
 
 **Objective & Rationale**: make the shared formatting helpers read like the owner's API code — clear full-word names and plain-English comments — without changing command behavior or output.
 
@@ -13,6 +13,7 @@
 - Updated current comment/test/doc references, the project readability rule, the shared-core KI and the R9 roadmap entry.
 - The old scratch probe `.agents/report-probe.cjs` blocked repo-wide ESLint; owner chose to delete it, then the full check passed.
 - Change review round 1 was clean; round 2 checked the roadmap done-mark delta and was clean.
+- Committed and pushed `848003c`; the owner deployed it and all server checks passed.
 
 **Evidence**:
 - Verified: owner approved the plan — owner answer this session.
@@ -20,6 +21,10 @@
 - Verified: `node --check` passed every changed TypeScript file — command output this session.
 - Verified: TypeScript string literals were unchanged except intended test names — AST comparison command this session.
 - Verified: change review round 2 had no findings — `.agents/reports/verification-findings.md` read this session.
+- Verified: `deploy` reported commit `848003c` deployed — owner-pasted output this session.
+- Verified: `file-check` reported `Files · OK` — owner-pasted output this session.
+- Verified: `file-check accept` reported `baseline saved:` — owner-pasted output this session.
+- Verified: `check` reported `WORKS` — owner-pasted output this session.
 
 **Execution Rules**:
 - No behavior or output change; no file moves; deploy verification by the owner after commit and push.
@@ -29,19 +34,19 @@
 - [x] implement the approved readability changes
 - [x] run local checks and fix failures
 - [x] independent change review
-- [ ] commit and push
-- [ ] owner deploy verification: `deploy`, `file-check`, `file-check accept`, `check`
+- [x] commit and push
+- [x] owner deploy verification: `deploy`, `file-check`, `file-check accept`, `check`
 
 **Blockers**: None
 
 **Files Modified**: `core/pure/format.ts` + 53 caller/test TypeScript files; `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
 **Plan**: /Users/markus/nxd/.agents/plans/readability-r9a-format-helpers.md
-**Git Context**: None if no commits
-**Cycle**: Started 2026-12-07 14:59; Finished -; Plan rounds 3; Change rounds 2; Owner steps 0/4
+**Git Context**: `848003c clarify core formatting helper names`
+**Cycle**: Started 2026-12-07 14:59; Finished 2026-12-07 16:06; Plan rounds 3; Change rounds 2; Owner steps 4/4
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (848003c)
+**Deployed**: Yes (848003c)
+**Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 
