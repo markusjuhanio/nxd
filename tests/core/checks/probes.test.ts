@@ -13,7 +13,7 @@ import {
   listeningPorts,
   profileAgeDays,
 } from '../../../core/checks/probes.ts';
-import { bin } from '../../../core/runtime/bin.ts';
+import { programPaths } from '../../../core/runtime/bin.ts';
 import { makeCtx, makeRunner } from '../../helpers.ts';
 
 const NOW = new Date(2026, 10, 14, 12, 0, 0).getTime();
@@ -71,8 +71,8 @@ void test('dnsProbes blocked/dnsok/dnssec', async () => {
     }
     return { stdout: '' };
   };
-  const { runner } = makeRunner({ [bin.dig]: dig });
-  ctx.deps.runner = runner;
+  const { runner } = makeRunner({ [programPaths.dig]: dig });
+  ctx.dependencies.runner = runner;
   assert.deepEqual(await dnsProbes(ctx), {
     adblock: 'blocked',
     dnsok: '192.0.2.1',
@@ -83,7 +83,7 @@ void test('dnsProbes blocked/dnsok/dnssec', async () => {
 void test('dnsProbes NOT blocked / FAIL paths', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { runner } = makeRunner({
-    [bin.dig]: (argv) => {
+    [programPaths.dig]: (argv) => {
       const a = argv.join(' ');
       if (a.includes('doubleclick.net')) {
         return { stdout: '142.250.1.1\n' };
@@ -94,7 +94,7 @@ void test('dnsProbes NOT blocked / FAIL paths', async () => {
       return { stdout: '' };
     },
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const r = await dnsProbes(ctx);
   assert.equal(r.adblock, 'NOT blocked');
   assert.equal(r.dnssec, 'FAIL');
@@ -122,20 +122,20 @@ void test('profileAgeDays oldest mtime in days', () => {
 void test('dotOpen counts non-loopback :853 conns', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { runner } = makeRunner({
-    [bin.ss]: () => ({
+    [programPaths.ss]: () => ({
       stdout:
         'ESTAB 0 0 10.0.0.1:853 93.184.216.34:443\n' +
         'ESTAB 0 0 127.0.0.1:853 5.6.7.8:853\n',
     }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   assert.equal(await dotOpen(ctx), 1);
 });
 
 void test('listeningPorts EXPECTED allowlist', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { runner } = makeRunner({
-    [bin.ss]: () => ({
+    [programPaths.ss]: () => ({
       stdout:
         'tcp   LISTEN 0 4096 0.0.0.0:22    0.0.0.0:*\n' + // expected
         'tcp   LISTEN 0 4096 127.0.0.1:8053 0.0.0.0:*\n' + // expected (DoH h2c)
@@ -146,7 +146,7 @@ void test('listeningPorts EXPECTED allowlist', async () => {
         'udp   UNCONN 0 0    *:99999      *:*\n', // >=32768 → skipped
     }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   assert.equal(await listeningPorts(ctx), 'tcp/8443 tcp/9999 ');
 });
 
@@ -154,9 +154,9 @@ void test('listeningPorts EXPECTED allowlist', async () => {
 void test('dotOpen is null when ss fails', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { runner } = makeRunner({
-    [bin.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
+    [programPaths.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   assert.equal(await dotOpen(ctx), null);
 });
 
@@ -164,8 +164,8 @@ void test('dotOpen is null when ss fails', async () => {
 void test('listeningPorts is null when ss fails', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { runner } = makeRunner({
-    [bin.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
+    [programPaths.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   assert.equal(await listeningPorts(ctx), null);
 });

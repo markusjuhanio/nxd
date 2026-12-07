@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { parseEnvFile } from '../runtime/config.ts';
+import { parseEnvironmentFile } from '../runtime/config.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 
 // the cert's expiry date as text — '' on failure. X509Certificate.validTo
@@ -30,7 +30,8 @@ export const enddateSec = (end: string): number => {
 // the Caddy wildcard cert path: a literal `wildcard_.` prefix plus the
 // domain. An empty DOMAIN leaves the trailing dot.
 export const wildcardCrt = (ctx: ServerContext): string => {
-  const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
+  const domain =
+    parseEnvironmentFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
   return join(
     ctx.caddyAcmeDir,
     `wildcard_.${domain}`,

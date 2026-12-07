@@ -15,8 +15,8 @@ import {
   scanEntryPublish,
   scanEntryRevalidationClose,
 } from '../lists/entries.ts';
-import { parseEnvFile } from '../runtime/config.ts';
-import { errText, NxdError } from '../runtime/errors.ts';
+import { parseEnvironmentFile } from '../runtime/config.ts';
+import { errorText, NxdError } from '../runtime/errors.ts';
 import { readIfExists, withFileLock } from '../runtime/fsx.ts';
 import { scanPrecheck } from './intake.ts';
 import {
@@ -37,7 +37,7 @@ import {
 import { scanDomainAttempt } from './scanner.ts';
 
 const shortError = (ctx: ServerContext, err: unknown): string => {
-  let text = Array.from(errText(err).split('\n', 1)[0], (ch) => {
+  let text = Array.from(errorText(err).split('\n', 1)[0], (ch) => {
     const code = ch.codePointAt(0) ?? 0;
     return code < 32 || code === 127 ? ' ' : ch;
   })
@@ -45,7 +45,7 @@ const shortError = (ctx: ServerContext, err: unknown): string => {
     .trim()
     .slice(0, 160);
 
-  const env = parseEnvFile(readIfExists(ctx.devinApiEnv) ?? '');
+  const env = parseEnvironmentFile(readIfExists(ctx.devinApiEnv) ?? '');
   for (const secret of [env.DEVIN_API_KEY, env.DEVIN_ORG_ID]) {
     if (secret !== undefined && secret !== '') {
       text = text.split(secret).join('[redacted]');
@@ -131,7 +131,7 @@ export const processScanQueue = async (
       async () => {
         const db = openScanQueue(ctx);
         try {
-          const nowMs = ctx.deps.nowMs ?? Date.now();
+          const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
           db.prepare(
             "UPDATE scan_queue SET state = 'error', scan_finished_ms = ?, " +
               "cache_until_ms = 0, error = 'scan worker timed out', updated_ms = ? " +
@@ -197,7 +197,7 @@ export const processScanQueue = async (
 
             try {
               const attempt = await scanDomainAttempt(ctx, row.host);
-              const finishMs = ctx.deps.nowMs ?? Date.now();
+              const finishMs = ctx.dependencies.nowMilliseconds ?? Date.now();
 
               recordScanUsage(
                 db,
@@ -269,7 +269,7 @@ export const processScanQueue = async (
               });
               return { host: row.host, kind: 'scan-error', row: failed };
             } catch (err) {
-              const finishMs = ctx.deps.nowMs ?? Date.now();
+              const finishMs = ctx.dependencies.nowMilliseconds ?? Date.now();
               const failed = markError(
                 db,
                 row.host,

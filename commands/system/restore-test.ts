@@ -3,7 +3,7 @@
 // restore has everything it needs (checks in
 // core/system/restore.ts). Mac-side only, no sudo:
 //   usage: restore-test.ts [--key <age-identity-file>] <backup-file>
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 import type { RestoreItem } from '../../core/system/restore.ts';
 
@@ -28,7 +28,7 @@ const itemLine = (item: RestoreItem): string => {
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   // the arg parse: --key takes a value, a
   // second positional or a missing/non-file backup is a usage error
@@ -57,15 +57,15 @@ export const main = async (
   const r = await testRestore(ctx, { backup: bak, key });
   if (r.kind === 'early') {
     for (const l of r.lines) {
-      io.out.write(`${l}\n`);
+      io.stdout.write(`${l}\n`);
     }
     throw new NxdError('failed', r.lines[0] ?? 'restore failed');
   }
   for (const item of r.items) {
-    io.out.write(`${itemLine(item)}\n`);
+    io.stdout.write(`${itemLine(item)}\n`);
   }
-  io.out.write('---\n');
-  io.out.write(`result: ${r.pass} passed, ${r.fail} failed\n`);
+  io.stdout.write('---\n');
+  io.stdout.write(`result: ${r.pass} passed, ${r.fail} failed\n`);
   if (r.fail > 0) {
     throw new NxdError(
       'failed',

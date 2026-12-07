@@ -11,7 +11,6 @@ import { runMain } from '../../../core/runtime/cli.ts';
 import { openStore } from '../../../core/store/db.ts';
 import { getUserRow, listLimitRows } from '../../../core/store/entities.ts';
 import {
-  bin,
   fixtureCtx,
   installHandler,
   inText,
@@ -19,6 +18,7 @@ import {
   lifeRunner,
   makeIo,
   makeRunner,
+  programPaths,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
@@ -31,16 +31,16 @@ void test('del-user confirm and full delete', async () => {
         'a1x/liisa/default 5\na1x/liisa/kids 3\na1x/matti/default 9\n',
     },
   });
-  ctx.deps.runner = lifeRunner().runner;
+  ctx.dependencies.runner = lifeRunner().runner;
   const { io, out } = makeIo();
   // empty stdin → eof → SILENT exit 1 (no 'cancelled'); the 'profiles
   // in' line precedes the prompt
-  io.in = inText('');
+  io.stdin = inText('');
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa'], io), 1);
   assert.equal(stdoutText(out), 'profiles in a1x/liisa: default kids\n');
   // 'ye' garbage → cancelled
   const { io: i2, out: o2 } = makeIo();
-  i2.in = inText('ye\n');
+  i2.stdin = inText('ye\n');
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa'], i2), 1);
   assert.equal(
     stdoutText(o2),
@@ -49,7 +49,7 @@ void test('del-user confirm and full delete', async () => {
   // bare 'y' WITHOUT newline → eof → does NOT proceed (aligned with the
   // other deletes; the store rows stay untouched)
   const { io: i3, out: o3 } = makeIo();
-  i3.in = inText('y');
+  i3.stdin = inText('y');
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa'], i3), 1);
   assert.equal(stdoutText(o3), 'profiles in a1x/liisa: default kids\n');
   const db0 = openStore(ctx.dataDb);
@@ -60,7 +60,7 @@ void test('del-user confirm and full delete', async () => {
   }
   // 'y\n' → full delete
   const { io: i4, out: o4 } = makeIo();
-  i4.in = inText('y\n');
+  i4.stdin = inText('y\n');
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa'], i4), 0);
   const text = stdoutText(o4);
   assert.ok(text.startsWith('profiles in a1x/liisa: default kids\n'));
@@ -84,7 +84,7 @@ void test('del-user confirm and full delete', async () => {
 
 void test('del-user not found and mid-loop stop', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.deps.runner = lifeRunner().runner;
+  ctx.dependencies.runner = lifeRunner().runner;
   const { err, io, out } = makeIo();
   // 'user not found' is stderr now (was stdout)
   assert.equal(await runMain(main, ctx, ['a1x', 'ghost'], io), 1);
@@ -95,16 +95,16 @@ void test('del-user not found and mid-loop stop', async () => {
   // before the 'stopped' line (stdout+stderr in bash, both stderr now)
   const { ctx: ctx2 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   let usersCdbInstalls = 0;
-  ctx2.deps.runner = makeRunner({
+  ctx2.dependencies.runner = makeRunner({
     // each profile delete publishes users.cdb once — the kids txn
     // install is the second one
-    [bin.install]: (argv) =>
+    [programPaths.install]: (argv) =>
       argv.some((a) => a.endsWith('users.cdb')) && ++usersCdbInstalls === 2
         ? { code: 9 }
         : installHandler(argv),
   }).runner;
   const { err: e2, io: i2, out: o2 } = makeIo();
-  i2.in = inText('y\n');
+  i2.stdin = inText('y\n');
   assert.equal(await runMain(main, ctx2, ['a1x', 'liisa'], i2), 1);
   const t2 = stdoutText(o2);
   assert.ok(t2.includes('deleted a1x/liisa/default.\n'));

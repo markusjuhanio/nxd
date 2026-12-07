@@ -12,10 +12,10 @@ import { main } from '../../../commands/checks/scan-worker.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { submitScan } from '../../../core/scamwatch/submit.ts';
 import {
-  bin,
   makeCtx,
   makeIo,
   makeRunner,
+  programPaths,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
@@ -45,17 +45,17 @@ const workerCtx = (extraEnv = '') => {
     },
     NOW,
   );
-  ctx.deps.runner = makeRunner({
-    [bin.dig]: () => ({
+  ctx.dependencies.runner = makeRunner({
+    [programPaths.dig]: () => ({
       stdout: ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n',
     }),
   }).runner;
-  ctx.deps.sleep = () => Promise.resolve();
+  ctx.dependencies.sleep = () => Promise.resolve();
   return { ctx, dir };
 };
 
-const fakeSuccess = (ctx: { deps: { devinFetch?: unknown } }) => {
-  ctx.deps.devinFetch = (_url: string, init?: { method?: string }) => {
+const fakeSuccess = (ctx: { dependencies: { devinFetch?: unknown } }) => {
+  ctx.dependencies.devinFetch = (_url: string, init?: { method?: string }) => {
     const body =
       init?.method === 'POST'
         ? {
@@ -108,7 +108,7 @@ void test('scan-worker lock busy is a silent successful no-op', async () => {
 
 void test('scan-worker treats a scan failure as scan data, not cron failure', async () => {
   const { ctx, dir } = workerCtx();
-  ctx.deps.devinFetch = () =>
+  ctx.dependencies.devinFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ error: 'failed' }),
       ok: false,

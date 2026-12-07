@@ -24,11 +24,11 @@ import { test } from 'node:test';
 import { type BundleFile, publishBundle } from '../../../core/cdb/bundle.ts';
 import { type CdbEntry, writeCdbStream } from '../../../core/cdb/write.ts';
 import {
-  bin,
   deadPid,
   installHandler,
   makeCtx,
   makeRunner,
+  programPaths,
 } from '../../helpers.ts';
 
 const sha256 = (path: string): string =>
@@ -49,7 +49,9 @@ const buildCdbFile = (
 
 const ctxWithRunner = () => {
   const { ctx, dir } = makeCtx();
-  ctx.deps.runner = makeRunner({ [bin.install]: installHandler }).runner;
+  ctx.dependencies.runner = makeRunner({
+    [programPaths.install]: installHandler,
+  }).runner;
   return { ctx, dir };
 };
 

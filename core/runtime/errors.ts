@@ -1,8 +1,8 @@
 // The typed error every core function throws on failure: commands and the
 // API map `kind` to an exit code / JSON error; the message is the exact
 // lowercase text printed to the user.
-// errText is the shared `err instanceof Error ? err.message : String(err)`
-// helper.
+// errorText is the shared helper that returns an Error message, or converts
+// any other thrown value to a string.
 
 export type NxdErrorKind =
   | 'conflict'
@@ -21,5 +21,5 @@ export class NxdError extends Error {
   readonly kind: NxdErrorKind;
 }
 
-export const errText = (err: unknown): string =>
-  err instanceof Error ? err.message : String(err);
+export const errorText = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);

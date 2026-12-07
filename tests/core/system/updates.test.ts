@@ -6,23 +6,28 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { checkUpdates, updatesStatus } from '../../../core/system/updates.ts';
-import { bin, FIXTURE_NOW, makeCtx, makeRunner } from '../../helpers.ts';
+import {
+  FIXTURE_NOW,
+  makeCtx,
+  makeRunner,
+  programPaths,
+} from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
 
 void test('update-check', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { calls, runner } = makeRunner({
-    [bin.caddy]: () => ({ stdout: 'v2.11.9 h1:abc123\n' }),
+    [programPaths.caddy]: () => ({ stdout: 'v2.11.9 h1:abc123\n' }),
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = () =>
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ tag_name: 'v2.11.10' }),
       ok: true,
     });
   await checkUpdates(ctx);
-  assert.deepEqual(calls[0]?.argv, [bin.caddy, 'version']);
+  assert.deepEqual(calls[0]?.argv, [programPaths.caddy, 'version']);
   // TS/UPD/ERR lines, space-joined lists
   assert.equal(
     readFileSync(join(ctx.nxdUpdatesDir, 'status'), 'utf8'),
@@ -33,11 +38,11 @@ void test('update-check', async () => {
 void test('update-check failures → ERR', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { runner } = makeRunner({
-    [bin.caddy]: () => ({ code: 1, stderr: 'boom\n' }),
+    [programPaths.caddy]: () => ({ code: 1, stderr: 'boom\n' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   // GitHub returns HTTP error (curl -f parity)
-  ctx.deps.updateFetch = () =>
+  ctx.dependencies.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({}),
       ok: false,
@@ -54,11 +59,11 @@ void test('update-check failures → ERR', async () => {
 void test('update-check bad tag_name → ERR', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { runner } = makeRunner({
-    [bin.caddy]: () => ({ stdout: 'v2.11.9 h1:abc123\n' }),
+    [programPaths.caddy]: () => ({ stdout: 'v2.11.9 h1:abc123\n' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   for (const tag of ['v2.11.10 <script>', 'not a tag', 'x.y.z']) {
-    ctx.deps.updateFetch = () =>
+    ctx.dependencies.updateFetch = () =>
       Promise.resolve({
         json: () => Promise.resolve({ tag_name: tag }),
         ok: true,
@@ -70,7 +75,7 @@ void test('update-check bad tag_name → ERR', async () => {
     );
   }
   // a good tag still works
-  ctx.deps.updateFetch = () =>
+  ctx.dependencies.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ tag_name: 'v2.11.10' }),
       ok: true,

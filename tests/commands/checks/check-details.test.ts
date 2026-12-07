@@ -9,11 +9,11 @@ import { test } from 'node:test';
 import { main } from '../../../commands/checks/check-details.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  bin,
   FIXTURE_NOW,
   fixtureCtx,
   makeIo,
   makeRunner,
+  programPaths,
   stdoutText,
 } from '../../helpers.ts';
 
@@ -35,10 +35,10 @@ void test('check-details section layout on degraded input', async () => {
   });
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: () => ({ stdout: '' }),
-    [bin.journalctl]: () => ({ stdout: '' }),
+    [programPaths.dig]: () => ({ stdout: '' }),
+    [programPaths.journalctl]: () => ({ stdout: '' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   const text = stdoutText(out);
@@ -69,10 +69,10 @@ void test('check-details Lists row from the lists table', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: () => ({ stdout: '' }),
-    [bin.journalctl]: () => ({ stdout: '' }),
+    [programPaths.dig]: () => ({ stdout: '' }),
+    [programPaths.journalctl]: () => ({ stdout: '' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.match(stdoutText(out), /^ {2}Lists · unknown · fetch 0\/0$/m);
@@ -83,11 +83,11 @@ void test('check-details DOT unknown on ss failure', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: () => ({ stdout: '' }),
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
+    [programPaths.dig]: () => ({ stdout: '' }),
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { io, out } = makeIo();
   await runMain(main, ctx, [], io);
   assert.match(stdoutText(out), /^DOT · 0 conns · unknown/m);
@@ -105,10 +105,10 @@ void test('check-details Status row from the caddy access log', async () => {
   );
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: () => ({ stdout: '' }),
-    [bin.journalctl]: () => ({ stdout: '' }),
+    [programPaths.dig]: () => ({ stdout: '' }),
+    [programPaths.journalctl]: () => ({ stdout: '' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.match(stdoutText(out), /^ {2}Status · 200×1$/m);
@@ -120,10 +120,10 @@ void test('check-details UPKEEP backup text variants', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: () => ({ stdout: '' }),
-    [bin.journalctl]: () => ({ stdout: '' }),
+    [programPaths.dig]: () => ({ stdout: '' }),
+    [programPaths.journalctl]: () => ({ stdout: '' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const nowSec = Math.floor(FIXTURE_NOW / 1000);
   // no backup.status → 'backup none'
   const none = makeIo();

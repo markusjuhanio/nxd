@@ -2,7 +2,7 @@
 // del-domain.ts — remove a level's own allow/deny rules for a domain.
 // Arg parsing and output live here; the store delete is
 // core/users/own-domains.ts deleteOwnDomain.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
 
@@ -20,7 +20,7 @@ const USAGE =
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   // arg order: usage on the missing target args first, then target
   // resolution, then the domain count/parse
@@ -59,7 +59,7 @@ export const main = async (
     );
   }
 
-  io.out.write(`removed: ${domainArg} from ${t.label}\n`);
+  io.stdout.write(`removed: ${domainArg} from ${t.label}\n`);
   return 0;
 };
 

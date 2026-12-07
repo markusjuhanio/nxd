@@ -12,7 +12,7 @@ import {
   limitValue,
   storeLimits,
 } from '../../../core/dnsdist/limits.ts';
-import { bin } from '../../../core/runtime/bin.ts';
+import { programPaths } from '../../../core/runtime/bin.ts';
 import {
   fixtureCtx,
   makeCtx,
@@ -56,8 +56,10 @@ const auditLog = (ctx: { adminAuditDir: string }): string => {
 
 void test('applyLimit sets the store row, audits and republishes the bundle', async () => {
   const { ctx } = fixtureCtx();
-  const { calls, runner } = makeRunner({ [bin.systemctl]: () => ({}) });
-  ctx.deps.runner = runner;
+  const { calls, runner } = makeRunner({
+    [programPaths.systemctl]: () => ({}),
+  });
+  ctx.dependencies.runner = runner;
   await applyLimit(ctx, { acct: 'a1x', kind: 'user', user: 'matti' }, '75');
   // the row is committed in the store — the only data source now
   assert.equal(storeLimits(ctx).get('a1x/matti'), '75');
@@ -71,17 +73,17 @@ void test('applyLimit sets the store row, audits and republishes the bundle', as
     calls.filter((c) => c.argv.includes('--check-config')).length,
     0,
   );
-  assert.equal(calls.filter((c) => c.argv[0] === bin.sudo).length, 0);
+  assert.equal(calls.filter((c) => c.argv[0] === programPaths.sudo).length, 0);
   assert.equal(nonBundleInstalls(calls, ctx).length, 0);
 });
 
 void test('applyLimit bundle-publish failure: error surfaces, audit+DB committed', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
-    [bin.install]: () => ({ code: 1 }),
-    [bin.systemctl]: () => ({}),
+    [programPaths.install]: () => ({ code: 1 }),
+    [programPaths.systemctl]: () => ({}),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   await assert.rejects(
     () => applyLimit(ctx, { acct: 'a1x', kind: 'user', user: 'matti' }, '75'),
     /exited with code 1/,
@@ -94,8 +96,10 @@ void test('applyLimit bundle-publish failure: error surfaces, audit+DB committed
 
 void test('applyLimit delete / _ip-zero / dnsdist restart', async () => {
   const { ctx } = fixtureCtx();
-  const { calls, runner } = makeRunner({ [bin.systemctl]: () => ({}) });
-  ctx.deps.runner = runner;
+  const { calls, runner } = makeRunner({
+    [programPaths.systemctl]: () => ({}),
+  });
+  ctx.dependencies.runner = runner;
   // qps '0' deletes a user key; '00' deletes too (decimal [ ] compare)
   await applyLimit(ctx, { acct: 'a1x', kind: 'user', user: 'liisa' }, '0');
   assert.equal(storeLimits(ctx).has('a1x/liisa'), false);
@@ -104,18 +108,18 @@ void test('applyLimit delete / _ip-zero / dnsdist restart', async () => {
   await applyLimit(ctx, { kind: 'ip' }, '0');
   assert.equal(storeLimits(ctx).get('_ip'), '0');
   const restarts = calls.filter(
-    (c) => c.argv[0] === bin.systemctl && c.argv.includes('restart'),
+    (c) => c.argv[0] === programPaths.systemctl && c.argv.includes('restart'),
   );
   assert.deepEqual(
     restarts.map((c) => c.argv),
-    [[bin.systemctl, 'restart', 'dnsdist']],
+    [[programPaths.systemctl, 'restart', 'dnsdist']],
   );
 });
 
 void test('applyLimit failures: unknown user/account write nothing', async () => {
   const { ctx } = fixtureCtx();
-  const { runner } = makeRunner({ [bin.systemctl]: () => ({}) });
-  ctx.deps.runner = runner;
+  const { runner } = makeRunner({ [programPaths.systemctl]: () => ({}) });
+  ctx.dependencies.runner = runner;
   await assert.rejects(
     () => applyLimit(ctx, { acct: 'a1x', kind: 'user', user: 'ghost' }, '5'),
     /no such user: a1x\/ghost/,

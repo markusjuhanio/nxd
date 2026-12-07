@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import type { OwnDomainRow } from '../../../core/store/db.ts';
 import type { OwnTarget } from '../../../core/users/own-domains.ts';
 
-import { errText, NxdError } from '../../../core/runtime/errors.ts';
+import { errorText, NxdError } from '../../../core/runtime/errors.ts';
 import { openStore, readStore } from '../../../core/store/db.ts';
 import {
   insertOwnDomainRow,
@@ -32,7 +32,7 @@ const kind = (fn: () => unknown): { kind: string; message: string } => {
   } catch (err) {
     assert.ok(
       err instanceof NxdError,
-      `expected NxdError, got ${errText(err)}`,
+      `expected NxdError, got ${errorText(err)}`,
     );
     return { kind: err.kind, message: err.message };
   }

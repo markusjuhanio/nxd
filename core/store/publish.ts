@@ -171,7 +171,12 @@ export const publishBlocklistCdb = async (
     writeCdbStream(
       path,
       sampled(
-        blocklistEntries(db, ctx.listsDir, stats, ctx.deps.nowMs ?? Date.now()),
+        blocklistEntries(
+          db,
+          ctx.listsDir,
+          stats,
+          ctx.dependencies.nowMilliseconds ?? Date.now(),
+        ),
         samples,
       ),
       0o644,
@@ -229,7 +234,7 @@ export const bundleBuild = async (
             db,
             ctx.listsDir,
             blocklist,
-            ctx.deps.nowMs ?? Date.now(),
+            ctx.dependencies.nowMilliseconds ?? Date.now(),
           ),
           blockSamples,
         ),
@@ -297,7 +302,9 @@ export const appendDataAudit = (ctx: ServerContext, what: string): void => {
   mkdirSync(ctx.adminAuditDir, { recursive: true });
 
   const actor = stripNl(process.env.SUDO_USER || process.env.USER || 'unknown');
-  const stamp = formatLocalIsoDateTime(ctx.deps.nowMs ?? Date.now());
+  const stamp = formatLocalIsoDateTime(
+    ctx.dependencies.nowMilliseconds ?? Date.now(),
+  );
 
   appendFileSync(
     join(ctx.adminAuditDir, 'data.log'),

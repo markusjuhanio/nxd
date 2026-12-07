@@ -19,11 +19,11 @@ import { join } from 'node:path';
 // Split: deploy-scan.ts holds manifest/links parsing, the change scan
 // and the read-side phases; deploy-apply.ts the apply phases; this
 // file is the orchestrator.
-import type { Io } from '../core/runtime/cli.ts';
+import type { CommandStreams } from '../core/runtime/cli.ts';
 import type { ServerContext } from '../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../core/runtime/cli.ts';
-import { execCode, ExecError } from '../core/runtime/exec.ts';
+import { ExecError, exitCodeForChildResult } from '../core/runtime/exec.ts';
 import { acquireFileLock } from '../core/runtime/fsx.ts';
 import {
   applyLinks,
@@ -51,7 +51,7 @@ import {
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   const mode = args[0] ?? 'apply';
   const prevDir = join(ctx.deployStateDir, 'prev');
@@ -75,7 +75,7 @@ export const main = async (
       process.chdir(ctx.repoDir);
     } catch (err) {
       // print the chdir failure before exiting
-      io.err.write(`${(err as Error).message}\n`);
+      io.stderr.write(`${(err as Error).message}\n`);
       return 1;
     }
 
@@ -110,7 +110,7 @@ export const main = async (
     }
 
     if (!(await confirmApply(io))) {
-      io.out.write('cancelled\n');
+      io.stdout.write('cancelled\n');
       return 0;
     }
 
@@ -156,7 +156,7 @@ export const main = async (
     if (err instanceof ExecError) {
       // a command that failed without allowFail ends the deploy with
       // that command's exit status
-      return execCode(err);
+      return exitCodeForChildResult(err);
     }
     throw err;
   } finally {

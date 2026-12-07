@@ -8,10 +8,10 @@ import { test } from 'node:test';
 import { main } from '../../../commands/system/update-caddy.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  bin,
   fixtureCtx,
   makeIo,
   makeRunner,
+  programPaths,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
@@ -29,7 +29,7 @@ const CADDY_OVH_ENV = [
 ].join('\n');
 
 // The built binary's argv[0] is a random mkdtemp path → the '*' fallback
-// dispatches on argv[1]; bin.caddy version answers OLD until the swap
+// dispatches on argv[1]; programPaths.caddy version answers OLD until the swap
 // install lands, then NEW (same fake as the core test)
 const caddyRunner = (
   o: {
@@ -51,25 +51,25 @@ const caddyRunner = (
       }
       return {};
     },
-    [bin.caddy]: () => ({
+    [programPaths.caddy]: () => ({
       stdout: installed ? CADDY_V_NEW : CADDY_V_OLD,
     }),
-    [bin.chown]: () => ({}),
-    [bin.cp]: () => ({}),
-    [bin.install]: () => {
+    [programPaths.chown]: () => ({}),
+    [programPaths.cp]: () => ({}),
+    [programPaths.install]: () => {
       installed = true;
       return {};
     },
-    [bin.systemctl]: (argv) =>
+    [programPaths.systemctl]: (argv) =>
       argv[1] === 'is-active' ? { code: o.isActiveCode ?? 0 } : {},
-    [bin.xcaddy]: () => ({}),
+    [programPaths.xcaddy]: () => ({}),
   });
 };
 
 void test('update-caddy --build-only prints versions, exit 0', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { runner } = caddyRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['--build-only'], io), 0);
   assert.equal(
@@ -84,7 +84,7 @@ void test('update-caddy --build-only prints versions, exit 0', async () => {
 void test('update-caddy ok prints the running version, exit 0', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { runner } = caddyRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(
@@ -101,7 +101,7 @@ void test('update-caddy missing module prints to stderr, exit 1', async () => {
   const { runner } = caddyRunner({
     listModules: 'http.handlers.layer4\n',
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(stdoutText(out), 'old version: v2.8.4 h1:oldbuild\n');
@@ -111,7 +111,7 @@ void test('update-caddy missing module prints to stderr, exit 1', async () => {
 void test('update-caddy failed start restores, exit 1', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { runner } = caddyRunner({ isActiveCode: 3 });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(

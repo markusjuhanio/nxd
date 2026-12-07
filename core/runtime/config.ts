@@ -1,4 +1,4 @@
-// Parse KEY=VALUE env files. Consumers: server/config.env (DOMAIN=...),
+// Parse KEY=VALUE environment files. Consumers: server/config.env (DOMAIN=...),
 // /etc/ovh-dynhost.env and /etc/caddy/ovh.env; the subset below covers
 // what those files use.
 import type { ServerContext } from './context.ts';
@@ -8,10 +8,10 @@ import { readIfExists } from './fsx.ts';
 // Every KEY= line's remainder, newline-joined with no trailing newline.
 // Shared by the KEY= status-file readers (checks/probes.ts,
 // checks/status.ts, system/updates.ts).
-export const sedValues = (text: string, key: string): string => {
-  const re = new RegExp(`^${key}=(.*)$`, 'gm');
-  return [...text.matchAll(re)]
-    .map((m) => m[1])
+export const extractValuesForKey = (text: string, key: string): string => {
+  const keyPattern = new RegExp(`^${key}=(.*)$`, 'gm');
+  return [...text.matchAll(keyPattern)]
+    .map((match) => match[1])
     .join('\n')
     .replace(/\n+$/, '');
 };
@@ -19,19 +19,19 @@ export const sedValues = (text: string, key: string): string => {
 // "KEY=value" / "export KEY=value" lines; non-matching lines are
 // skipped. The value is trimmed, extra `=` stay in it, a matched
 // quote pair strips, else a trailing ` #` comment is cut.
-export const parseEnvFile = (
+export const parseEnvironmentFile = (
   text: string,
 ): Record<string, string | undefined> => {
-  const out: Record<string, string | undefined> = {};
+  const values: Record<string, string | undefined> = {};
   for (const line of text.split('\n')) {
-    const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(
+    const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(
       line,
     );
-    if (!m) {
+    if (!match) {
       continue;
     }
 
-    let value = m[2].trim();
+    let value = match[2].trim();
     const quote = value[0];
     if (
       (quote === '"' || quote === "'") &&
@@ -43,23 +43,27 @@ export const parseEnvFile = (
       value = value.replace(/\s+#.*$/, '');
     }
 
-    out[m[1]] = value;
+    values[match[1]] = value;
   }
-  return out;
+  return values;
 };
 
-// The env Caddy runs with — its two systemd EnvironmentFiles merged
+// The environment Caddy runs with — its two systemd EnvironmentFiles merged
 // later-wins; a missing file only loses its vars. Shared by deploy's
 // `caddy adapt` gate and update-caddy's `caddy validate` so both check
 // what the service loads.
-export const caddyEnv = (ctx: ServerContext): Record<string, string> => {
-  const env: Record<string, string> = {};
-  for (const f of [ctx.configEnv, ctx.caddyOvhEnv]) {
-    for (const [k, v] of Object.entries(parseEnvFile(readIfExists(f) ?? ''))) {
-      if (v !== undefined) {
-        env[k] = v;
+export const caddyEnvironment = (
+  context: ServerContext,
+): Record<string, string> => {
+  const environment: Record<string, string> = {};
+  for (const environmentFile of [context.configEnv, context.caddyOvhEnv]) {
+    for (const [key, value] of Object.entries(
+      parseEnvironmentFile(readIfExists(environmentFile) ?? ''),
+    )) {
+      if (value !== undefined) {
+        environment[key] = value;
       }
     }
   }
-  return env;
+  return environment;
 };

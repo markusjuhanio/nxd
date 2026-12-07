@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // update-profile.ts — rebuild, sign and install the iOS DoH profile for
 // one dnsdist profile (core/profiles/mobileconfig.ts updateProfile).
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { updateProfile } from '../../core/profiles/mobileconfig.ts';
@@ -15,7 +15,7 @@ const USAGE = 'usage: update-profile <account> <user> <profile>';
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   const acct = args[0] ?? '';
   const user = args[1] ?? '';
@@ -32,7 +32,7 @@ export const main = async (
 
   const { enddate } = await updateProfile(ctx, acct, user, prof);
   for (const line of updatedProfileLines(prof, enddate)) {
-    io.out.write(`${line}\n`);
+    io.stdout.write(`${line}\n`);
   }
   return 0;
 };

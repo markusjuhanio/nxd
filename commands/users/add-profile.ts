@@ -2,7 +2,7 @@
 // add-profile.ts — create one profile for a user: random DoT
 // SNI + download path, signed mobileconfig, probes
 // (core/profiles/lifecycle.ts addProfile).
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { addProfile } from '../../core/profiles/lifecycle.ts';
@@ -15,7 +15,7 @@ const USAGE = 'usage: add-profile <account> <user> [profile]';
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   // account and user are separate args; a missing or empty profile
   // arg means 'default'
@@ -27,7 +27,7 @@ export const main = async (
   const added = await addProfile(ctx, acct, user, args[2] || 'default');
 
   for (const line of addedProfileLines(added)) {
-    io.out.write(`${line}\n`);
+    io.stdout.write(`${line}\n`);
   }
   return 0;
 };

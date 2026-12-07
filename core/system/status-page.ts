@@ -18,11 +18,11 @@ import type { ServerContext } from '../runtime/context.ts';
 import { dohUrl, mobileconfigUrl } from '../pure/doh.ts';
 import { profileKey, userKey } from '../pure/format.ts';
 import { validDlPath, validProfileSni } from '../pure/validate.ts';
-import { bin } from '../runtime/bin.ts';
-import { parseEnvFile } from '../runtime/config.ts';
+import { programPaths } from '../runtime/bin.ts';
+import { parseEnvironmentFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
-import { isFile, readIfExists, rmForce } from '../runtime/fsx.ts';
+import { forceRemoveFile, isFile, readIfExists } from '../runtime/fsx.ts';
 import { requireStoreUser, storeProfileRow } from '../users/users.ts';
 
 // the per-profile text table, verbatim.
@@ -104,7 +104,7 @@ export const buildPublicPage = async (
   // downloads are served — the two differ since the page moved to the
   // domain root. config.env; the command passes the account+user pair
   // (default nxd public)
-  const env = parseEnvFile(readIfExists(ctx.configEnv) ?? '');
+  const env = parseEnvironmentFile(readIfExists(ctx.configEnv) ?? '');
   const domain = env.ROOT_DOMAIN ?? '';
   const dlBase = env.DOMAIN ?? '';
   // resolve the pair + the existence check; a missing store resolves
@@ -220,8 +220,14 @@ export const buildPublicPage = async (
   const live = isFile(ctx.publicIndex);
   if (live) {
     await run(
-      [bin.install, '-m', '644', join(outDir, 'index.html'), ctx.publicIndex],
-      { runner: ctx.deps.runner },
+      [
+        programPaths.install,
+        '-m',
+        '644',
+        join(outDir, 'index.html'),
+        ctx.publicIndex,
+      ],
+      { runner: ctx.dependencies.runner },
     );
   }
   return { domain, live };
@@ -237,7 +243,7 @@ export const setPublicPage = async (
 ): Promise<PublicPageResult> => {
   // ROOT_DOMAIN from config.env — the page's public URL
   const domain =
-    parseEnvFile(readIfExists(ctx.configEnv) ?? '').ROOT_DOMAIN ?? '';
+    parseEnvironmentFile(readIfExists(ctx.configEnv) ?? '').ROOT_DOMAIN ?? '';
   const dir = dirname(ctx.publicIndex);
   if (on) {
     // the built page must exist first
@@ -248,16 +254,19 @@ export const setPublicPage = async (
 
     // create the live dir, install the page 644, dir stays 755
     mkdirSync(dir, { recursive: true });
-    await run([bin.install, '-m', '644', built, join(dir, 'index.html')], {
-      runner: ctx.deps.runner,
-    });
+    await run(
+      [programPaths.install, '-m', '644', built, join(dir, 'index.html')],
+      {
+        runner: ctx.dependencies.runner,
+      },
+    );
     chmodSync(dir, 0o755);
     return { domain };
   }
   // remove the live page; a real rm failure exits non-zero like
   // every other step
   const target = join(dir, 'index.html');
-  const reason = rmForce(target);
+  const reason = forceRemoveFile(target);
   if (reason !== null) {
     throw new NxdError('failed', `rm: cannot remove '${target}': ${reason}`);
   }

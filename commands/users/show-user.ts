@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // show-user.ts — prints one user's account, limits and profiles from
 // core/users/users.ts getUser.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { formatQpsLimit } from '../../core/pure/format.ts';
@@ -9,7 +9,11 @@ import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { getUser } from '../../core/users/users.ts';
 
-export const main = (ctx: ServerContext, args: string[], io: Io): number => {
+export const main = (
+  ctx: ServerContext,
+  args: string[],
+  io: CommandStreams,
+): number => {
   const acct = args[0] ?? '';
   const user = args[1] ?? '';
   if (acct === '' || user === '') {
@@ -23,7 +27,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   for (const p of d.profiles) {
     out += `${p.profile}\n`;
   }
-  io.out.write(out);
+  io.stdout.write(out);
   return 0;
 };
 

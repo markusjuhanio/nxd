@@ -59,7 +59,7 @@ void test('testRestore gpg failure filters stderr', async () => {
         'real error 4\nreal error 5\nreal error 6\n',
     }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const r = await testRestore(ctx, { backup: bak });
   // `gpg -d -o <outer> <bak>`; the err filter is
   // sed 's/^/  /' | grep -v 'passphrase\|Pinentry' | head -5
@@ -87,7 +87,7 @@ void test('testRestore age failure shows raw head -3 stderr', async () => {
   const { calls, runner } = makeRunner({
     age: () => ({ code: 1, stderr: 'err1\nerr2\nerr3\nerr4\n' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const r = await testRestore(ctx, { backup: bak, key });
   // `age -d -i <key> -o <outer> <bak>`, head -3 raw
   assert.deepEqual(calls[0]?.argv.slice(0, 3), ['age', '-d', '-i']);
@@ -118,7 +118,7 @@ void test('testRestore unsafe outer member names → early, no extract', async (
     const { calls, runner } = makeRunner({
       tar: (argv) => (argv[1] === 'tf' ? { stdout } : {}),
     });
-    ctx.deps.runner = runner;
+    ctx.dependencies.runner = runner;
     assert.deepEqual(await testRestore(ctx, { backup: bak, key }), {
       kind: 'early',
       lines: ['FAIL extract: outer archive has unsafe member names'],
@@ -136,7 +136,7 @@ void test('testRestore outer extract failure', async () => {
   const { runner } = makeRunner({
     tar: () => ({ code: 1 }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   assert.deepEqual(await testRestore(ctx, { backup: bak, key }), {
     kind: 'early',
     lines: ['FAIL extract: outer archive is not a readable tar'],
@@ -384,7 +384,7 @@ void test('testRestore happy path → report', async () => {
       return {};
     },
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const r = await testRestore(ctx, { backup: bak, key });
   assert.equal(r.kind, 'report');
   // assert.equal narrowed r to the report variant

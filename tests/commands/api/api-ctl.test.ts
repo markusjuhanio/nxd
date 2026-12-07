@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import { main } from '../../../commands/api/api-ctl.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  bin,
   fixtureCtx,
   makeIo,
   makeRunner,
+  programPaths,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
@@ -16,13 +16,13 @@ void test('api-ctl check prints JSON', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: () => ({ stdout: '' }),
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: (argv) =>
+    [programPaths.dig]: () => ({ stdout: '' }),
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: (argv) =>
       argv.includes('rsyslog') ? { stdout: 'active\n' } : { stdout: '' },
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = () =>
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ tag_name: 'v9.9.9' }),
       ok: true,

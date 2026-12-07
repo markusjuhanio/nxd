@@ -24,7 +24,12 @@ import {
   rotatePsk,
   verifyPsk,
 } from '../../../core/system/wireguard.ts';
-import { bin, FIXTURE_NOW, makeCtx, makeRunner } from '../../helpers.ts';
+import {
+  FIXTURE_NOW,
+  makeCtx,
+  makeRunner,
+  programPaths,
+} from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
 const NOW_SEC = Math.floor(NOW / 1000);
@@ -135,7 +140,7 @@ const wgRunner = (
   const calls: string[][] = [];
   const setCodes = [...(opts.setCodes ?? [])];
   const { runner } = makeRunner({
-    [bin.wg]: (argv) => {
+    [programPaths.wg]: (argv) => {
       calls.push([...argv]);
       const sub = argv[1];
       if (sub === 'genpsk') {
@@ -203,7 +208,7 @@ const stateFile = (ctx: ServerContext, name: string): string => {
 void test('inventory reports ok rows without exposing key material', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
-  ctx.deps.runner = wgRunner({
+  ctx.dependencies.runner = wgRunner({
     handshakes: { 'pub-alpha': NOW_SEC - 10, 'pub-beta': NOW_SEC - 20 },
   }).runner;
   const r = await inventoryPsk(ctx);
@@ -224,7 +229,7 @@ void test('inventory reports ok rows without exposing key material', async () =>
 void test('inventory flags a runtime key mismatch and exits not-ok', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
-  ctx.deps.runner = wgRunner({
+  ctx.dependencies.runner = wgRunner({
     handshakes: { 'pub-alpha': NOW_SEC - 10 },
     preshared: { 'pub-alpha': PSK_OTHER, 'pub-beta': PSK_B },
   }).runner;
@@ -245,7 +250,7 @@ void test('inventory fails when two peers share a PresharedKey', async () => {
       `PresharedKey = ${PSK_A}`,
     ),
   );
-  ctx.deps.runner = wgRunner().runner;
+  ctx.dependencies.runner = wgRunner().runner;
   await assert.rejects(inventoryPsk(ctx), /share a PresharedKey/);
 });
 
@@ -258,7 +263,7 @@ void test('inventory accepts PiVPN names with dots and at-signs', async () => {
     pub: 'pub-x',
   };
   seedCustomPeers(ctx, [p]);
-  ctx.deps.runner = wgRunner({ preshared: { 'pub-x': PSK_A } }).runner;
+  ctx.dependencies.runner = wgRunner({ preshared: { 'pub-x': PSK_A } }).runner;
   const r = await inventoryPsk(ctx);
   assert.equal(r.ok, true);
   assert.equal(r.rows[0]?.name, 'user@phone.home');
@@ -271,7 +276,7 @@ void test('inventory accepts PiVPN names starting with _ or @', async () => {
     { ip: '10.233.34.3', name: '@tablet', psk: PSK_B, pub: 'pub-b' },
   ];
   seedCustomPeers(ctx, peers);
-  ctx.deps.runner = wgRunner({
+  ctx.dependencies.runner = wgRunner({
     preshared: { 'pub-a': PSK_A, 'pub-b': PSK_B },
   }).runner;
   const r = await inventoryPsk(ctx);
@@ -286,7 +291,7 @@ void test('an IP-shaped peer name cannot shadow the address owner', () => {
     { ip: '10.233.34.9', name: '10.233.34.2', psk: PSK_B, pub: 'pub-ip' },
   ];
   seedCustomPeers(ctx, peers);
-  ctx.deps.runner = wgRunner().runner;
+  ctx.dependencies.runner = wgRunner().runner;
   assert.throws(() => resolvePskPeer(ctx, '10.233.34.2'), /ambiguous/);
   assert.equal(resolvePskPeer(ctx, 'alpha').name, 'alpha');
   assert.equal(resolvePskPeer(ctx, '10.233.34.9').name, '10.233.34.2');
@@ -295,7 +300,7 @@ void test('an IP-shaped peer name cannot shadow the address owner', () => {
 void test('inventory reports a missing transfer copy without failing', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx, false);
-  ctx.deps.runner = wgRunner({}).runner;
+  ctx.dependencies.runner = wgRunner({}).runner;
   const r = await inventoryPsk(ctx);
   assert.equal(r.ok, true);
   assert.deepEqual(
@@ -308,7 +313,7 @@ void test('rotate rewrites every copy, records completion, calls wg set', async 
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
   const { calls, runner } = wgRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
 
   const r = await rotatePsk(ctx, '10.233.34.2');
   assert.equal(r.clientPath, transferFile(ctx, 'alpha'));
@@ -343,7 +348,7 @@ void test('rotate rewrites every copy, records completion, calls wg set', async 
 
   const setCall = calls.find((argv) => argv[1] === 'set');
   assert.deepEqual(setCall, [
-    bin.wg,
+    programPaths.wg,
     'set',
     'wg0',
     'peer',
@@ -360,7 +365,7 @@ void test('rotate rewrites every copy, records completion, calls wg set', async 
 void test('rotate accepts a peer name and creates a missing transfer copy', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx, false);
-  ctx.deps.runner = wgRunner().runner;
+  ctx.dependencies.runner = wgRunner().runner;
   const r = await rotatePsk(ctx, 'alpha');
   assert.ok(existsSync(transferFile(ctx, 'alpha')));
   assert.equal(statSync(transferFile(ctx, 'alpha')).mode & 0o777, 0o640);
@@ -375,7 +380,7 @@ void test('rotate runtime failure restores the old key everywhere', async () => 
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
   // first wg set fails, the rollback wg set succeeds
-  ctx.deps.runner = wgRunner({ setCodes: [1, 0] }).runner;
+  ctx.dependencies.runner = wgRunner({ setCodes: [1, 0] }).runner;
   await assert.rejects(rotatePsk(ctx, 'alpha'), /runtime update failed/);
 
   const conf = readFileSync(join(ctx.wireguardDir, 'wg0.conf'), 'utf8');
@@ -397,7 +402,7 @@ void test('rotate refuses when stored copies disagree with the config', async ()
   seedWg(ctx);
   writeFileSync(keyFile(ctx, 'alpha'), `${PSK_OTHER}\n`);
   const { calls, runner } = wgRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   await assert.rejects(rotatePsk(ctx, 'alpha'), /do not match/);
   assert.equal(
     calls.some((argv) => argv[1] === 'genpsk'),
@@ -413,7 +418,7 @@ void test('rotate refuses a peer without a PresharedKey', async () => {
     join(ctx.wireguardDir, 'wg0.conf'),
     conf.replace(`PresharedKey = ${PSK_A}\n`, ''),
   );
-  ctx.deps.runner = wgRunner().runner;
+  ctx.dependencies.runner = wgRunner().runner;
   await assert.rejects(rotatePsk(ctx, 'alpha'), /no valid PresharedKey/);
 });
 
@@ -421,7 +426,7 @@ void test('rollback restores the newest backup and applies it', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
   const { calls, runner } = wgRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
 
   await rotatePsk(ctx, 'alpha');
   assert.equal(
@@ -449,14 +454,14 @@ void test('rollback restores the newest backup and applies it', async () => {
 void test('rollback without a backup copy is not-found', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
-  ctx.deps.runner = wgRunner().runner;
+  ctx.dependencies.runner = wgRunner().runner;
   await assert.rejects(rollbackPsk(ctx, 'alpha'), /rollback copy not found/);
 });
 
 void test('rollback refuses a corrupt backup copy', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
-  ctx.deps.runner = wgRunner().runner;
+  ctx.dependencies.runner = wgRunner().runner;
   const dir = join(ctx.wireguardDir, 'psk-backups', `${NOW}-10.233.34.2`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'alpha_psk'), 'not-a-key\nsecond line\n');
@@ -468,7 +473,7 @@ void test('rollback refuses a corrupt backup copy', async () => {
 void test('rollback refuses a backup copy with the wrong file name', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
-  ctx.deps.runner = wgRunner().runner;
+  ctx.dependencies.runner = wgRunner().runner;
   const dir = join(ctx.wireguardDir, 'psk-backups', `${NOW}-10.233.34.2`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'other_psk'), `${PSK_A}\n`);
@@ -480,7 +485,7 @@ void test('verify passes on a post-change fresh handshake', async () => {
   seedWg(ctx);
   mkdirSync(join(ctx.wireguardDir, 'psk-state'), { recursive: true });
   writeFileSync(stateFile(ctx, 'alpha'), `${NOW - 10000}\n`);
-  ctx.deps.runner = wgRunner({
+  ctx.dependencies.runner = wgRunner({
     handshakes: { 'pub-alpha': NOW_SEC - 5 },
   }).runner;
   const r = await verifyPsk(ctx, '10.233.34.2');
@@ -492,7 +497,7 @@ void test('verify passes on a post-change fresh handshake', async () => {
 void test('verify fails without a recorded rotation time', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
-  ctx.deps.runner = wgRunner({
+  ctx.dependencies.runner = wgRunner({
     handshakes: { 'pub-alpha': NOW_SEC - 5 },
   }).runner;
   await assert.rejects(verifyPsk(ctx, 'alpha'), /no rotation time recorded/);
@@ -503,7 +508,7 @@ void test('verify fails on a pre-change handshake', async () => {
   seedWg(ctx);
   mkdirSync(join(ctx.wireguardDir, 'psk-state'), { recursive: true });
   writeFileSync(stateFile(ctx, 'alpha'), `${NOW - 1000}\n`);
-  ctx.deps.runner = wgRunner({
+  ctx.dependencies.runner = wgRunner({
     handshakes: { 'pub-alpha': NOW_SEC - 30 },
   }).runner;
   await assert.rejects(verifyPsk(ctx, 'alpha'), /no post-change handshake/);
@@ -514,7 +519,7 @@ void test('verify fails on a stale handshake', async () => {
   seedWg(ctx);
   mkdirSync(join(ctx.wireguardDir, 'psk-state'), { recursive: true });
   writeFileSync(stateFile(ctx, 'alpha'), `${NOW - 500000}\n`);
-  ctx.deps.runner = wgRunner({
+  ctx.dependencies.runner = wgRunner({
     handshakes: { 'pub-alpha': NOW_SEC - 400 },
   }).runner;
   await assert.rejects(verifyPsk(ctx, 'alpha'), /no post-change handshake/);
@@ -525,7 +530,7 @@ void test('verify fails on a runtime key mismatch', async () => {
   seedWg(ctx);
   mkdirSync(join(ctx.wireguardDir, 'psk-state'), { recursive: true });
   writeFileSync(stateFile(ctx, 'alpha'), `${NOW - 10000}\n`);
-  ctx.deps.runner = wgRunner({
+  ctx.dependencies.runner = wgRunner({
     handshakes: { 'pub-alpha': NOW_SEC - 5 },
     preshared: { 'pub-alpha': PSK_OTHER, 'pub-beta': PSK_B },
   }).runner;
@@ -536,7 +541,7 @@ void test('rotate and rollback run under the wireguard file lock', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
   writeFileSync(join(ctx.wireguardDir, '.wg-psk.lock'), `${process.pid}\n`);
-  ctx.deps.runner = wgRunner().runner;
+  ctx.dependencies.runner = wgRunner().runner;
   await assert.rejects(
     rotatePsk(ctx, 'alpha'),
     /another wg-psk command is running/,
@@ -550,7 +555,7 @@ void test('rotate and rollback run under the wireguard file lock', async () => {
 void test('unknown peer references are not-found', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
-  ctx.deps.runner = wgRunner().runner;
+  ctx.dependencies.runner = wgRunner().runner;
   await assert.rejects(verifyPsk(ctx, '10.233.34.9'), /not found/);
   await assert.rejects(verifyPsk(ctx, 'nosuchname'), /not found/);
 });

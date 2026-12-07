@@ -16,10 +16,10 @@ import { processScanQueue } from '../../../core/scamwatch/worker.ts';
 import { upsertScanEntryRow } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
 import {
-  bin,
   makeCtx,
   makeIo,
   makeRunner,
+  programPaths,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
@@ -34,12 +34,12 @@ const queueCtx = () => {
     { devinApiEnv: `DEVIN_API_KEY=${TOKEN}\nDEVIN_ORG_ID=${ORG}\n` },
     NOW,
   );
-  ctx.deps.runner = makeRunner({
-    [bin.dig]: () => ({
+  ctx.dependencies.runner = makeRunner({
+    [programPaths.dig]: () => ({
       stdout: ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n',
     }),
   }).runner;
-  ctx.deps.sleep = () => Promise.resolve();
+  ctx.dependencies.sleep = () => Promise.resolve();
   return { ctx, dir };
 };
 
@@ -67,7 +67,7 @@ void test('scan-queue shows an empty queue and default budgets', async () => {
 
 void test('scan-queue shows scan cost rows without secrets or full session URLs', async () => {
   const { ctx } = queueCtx();
-  ctx.deps.devinFetch = (_url: string, init?: { method?: string }) => {
+  ctx.dependencies.devinFetch = (_url: string, init?: { method?: string }) => {
     const body =
       init?.method === 'POST'
         ? {
@@ -124,7 +124,7 @@ void test('scan-queue shows scan cost rows without secrets or full session URLs'
 
 void test('scan-queue shows an error row with its message indented', async () => {
   const { ctx } = queueCtx();
-  ctx.deps.devinFetch = () =>
+  ctx.dependencies.devinFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ error: 'failed' }),
       ok: false,
@@ -141,8 +141,8 @@ void test('scan-queue shows an error row with its message indented', async () =>
 
 // --- roadmap 6b: source rows, discovery block, review subcommand ------
 
-const scamDevin = (ctx: { deps: { devinFetch?: unknown } }) => {
-  ctx.deps.devinFetch = (_url: string, init?: { method?: string }) => {
+const scamDevin = (ctx: { dependencies: { devinFetch?: unknown } }) => {
+  ctx.dependencies.devinFetch = (_url: string, init?: { method?: string }) => {
     const body =
       init?.method === 'POST'
         ? {
@@ -293,7 +293,7 @@ void test('scan-queue review refuses non-candidate and non-done rows', async () 
     'not an unreviewed scan: queued.example.net\n',
   );
   // a done legitimate row (verdict rejected) is not reviewable either
-  ctx.deps.devinFetch = (_url: string, init?: { method?: string }) => {
+  ctx.dependencies.devinFetch = (_url: string, init?: { method?: string }) => {
     const body =
       init?.method === 'POST'
         ? {

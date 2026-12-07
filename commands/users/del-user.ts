@@ -2,7 +2,7 @@
 // del-user.ts — confirm, then delete every profile of a user plus its
 // rate limit and user-level own-domain rows (core/users/lifecycle.ts
 // deleteUser). The first failed profile stops the loop.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { userKey } from '../../core/pure/format.ts';
@@ -20,7 +20,7 @@ const USAGE = 'usage: del-user <account> <user>';
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   const acct = args[0] ?? '';
   const user = args[1] ?? '';
@@ -38,7 +38,7 @@ export const main = async (
   if (profs.length === 0) {
     throw new NxdError('not-found', `user not found: ${usr}`);
   }
-  io.out.write(`profiles in ${usr}: ${profs.join(' ')}\n`);
+  io.stdout.write(`profiles in ${usr}: ${profs.join(' ')}\n`);
 
   if (!(await confirmOrCancel(io, `delete the whole user ${usr}? (y/n) `))) {
     return 1;
@@ -49,17 +49,17 @@ export const main = async (
   // delete prints 'stopped' on stderr after the error the delete itself
   // reported.
   const res = await deleteUser(ctx, acct, user, {
-    onDeleted: (prof) => io.out.write(`deleted ${usr}/${prof}.\n`),
+    onDeleted: (prof) => io.stdout.write(`deleted ${usr}/${prof}.\n`),
     profs,
   });
   if (res.stopped) {
-    io.err.write(`${res.stopped.cause}\n`);
+    io.stderr.write(`${res.stopped.cause}\n`);
     throw new NxdError(
       'failed',
       `stopped: could not delete ${res.stopped.profile}`,
     );
   }
-  io.out.write(`user ${usr} deleted.\n`);
+  io.stdout.write(`user ${usr} deleted.\n`);
   return 0;
 };
 

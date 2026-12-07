@@ -27,12 +27,12 @@ import type { SpawnCall, SpawnHandler } from '../helpers.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { main } from '../../server/deploy.ts';
 import {
-  bin,
   cpHandler,
   inText,
   makeCtx,
   makeIo,
   makeRunner,
+  programPaths,
   stderrText,
   stdoutText,
 } from '../helpers.ts';
@@ -183,11 +183,20 @@ const fixture = (): Fixture => {
     statOwner: 'root:root',
   };
   const handlers: Partial<Record<string, SpawnHandler>> = {
-    [bin.aptGet]: () => ({}),
-    [bin.caddy]: () => ({}),
-    [bin.cp]: cpHandler,
-    [bin.dnsdist]: () => ({}),
-    [bin.git]: (argv) => {
+    [process.execPath]: (argv) => {
+      if (argv[1] === '--check') {
+        return sim.nodeCheckFail
+          ? { code: 1, stderr: 'SyntaxError: Unexpected token\n' }
+          : {};
+      }
+      // deploy.ts re-exec child
+      return { code: sim.reexecCode };
+    },
+    [programPaths.aptGet]: () => ({}),
+    [programPaths.caddy]: () => ({}),
+    [programPaths.cp]: cpHandler,
+    [programPaths.dnsdist]: () => ({}),
+    [programPaths.git]: (argv) => {
       const cmd = argv[1];
       if (cmd === 'fetch') {
         return sim.git.fetchFail
@@ -219,7 +228,7 @@ const fixture = (): Fixture => {
       }
       return {};
     },
-    [bin.install]: (argv) => {
+    [programPaths.install]: (argv) => {
       const mi = argv.indexOf('-m');
       const mode = mi >= 0 ? Number.parseInt(argv[mi + 1] ?? '', 8) : 0o644;
       const src = argv.at(-2) ?? '';
@@ -241,7 +250,7 @@ const fixture = (): Fixture => {
         };
       }
     },
-    [bin.rsync]: (argv) => {
+    [programPaths.rsync]: (argv) => {
       if (argv.includes('--dry-run')) {
         return { stdout: sim.dryOut[argv.at(-1) ?? ''] ?? '' };
       }
@@ -250,8 +259,8 @@ const fixture = (): Fixture => {
       }
       return fakeSync(argv);
     },
-    [bin.sshd]: () => ({}),
-    [bin.stat]: (argv) => {
+    [programPaths.sshd]: () => ({}),
+    [programPaths.stat]: (argv) => {
       const p = argv.at(-1) ?? '';
       try {
         const mode = (statSync(p).mode & 0o7777).toString(8);
@@ -263,22 +272,13 @@ const fixture = (): Fixture => {
         };
       }
     },
-    [bin.systemctl]: () => ({}),
-    [bin.ufw]: () => ({}),
-    [bin.unboundCheckconf]: () => ({}),
-    [bin.visudo]: () => ({}),
-    [process.execPath]: (argv) => {
-      if (argv[1] === '--check') {
-        return sim.nodeCheckFail
-          ? { code: 1, stderr: 'SyntaxError: Unexpected token\n' }
-          : {};
-      }
-      // deploy.ts re-exec child
-      return { code: sim.reexecCode };
-    },
+    [programPaths.systemctl]: () => ({}),
+    [programPaths.ufw]: () => ({}),
+    [programPaths.unboundCheckconf]: () => ({}),
+    [programPaths.visudo]: () => ({}),
   };
   const { calls, runner } = makeRunner(handlers);
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   return {
     binDir,
     calls,
@@ -300,7 +300,7 @@ const runDeploy = async (
   opts: { reexec?: boolean } = {},
 ): Promise<{ code: number; err: string; out: string }> => {
   const { err, io, out } = makeIo();
-  io.in = inText(input);
+  io.stdin = inText(input);
   const prev = process.env.NXD_DEPLOY_REEXEC;
   if (opts.reexec === true) {
     delete process.env.NXD_DEPLOY_REEXEC;
@@ -415,7 +415,7 @@ void test('file diff prints and prompt n cancels', async () => {
   assert.equal(readFileSync(join(f.srv, 'config.env'), 'utf8'), 'DIFF\n');
   assert.equal(existsSync(lastPath(f)), false);
   assert.equal(
-    f.calls.some((c) => c.argv[0] === bin.install),
+    f.calls.some((c) => c.argv[0] === programPaths.install),
     false,
   );
 });
@@ -473,7 +473,10 @@ void test('file row: missing server file detected', async () => {
 
 void test('file row: stat failure still marks the row changed', async () => {
   const f = fixture();
-  f.handlers[bin.stat] = () => ({ code: 1, stderr: 'stat: cannot statx\n' });
+  f.handlers[programPaths.stat] = () => ({
+    code: 1,
+    stderr: 'stat: cannot statx\n',
+  });
   const r = await runDeploy(f, ['status']);
   assert.equal(r.code, 0);
   // stat ... 2>/dev/null: empty output differs
@@ -510,13 +513,13 @@ void test('dir row: itemize diff, deletions listed, apply rsync argv', async () 
   // plus S11's --delete (both calls) and
   // --itemize-changes (the scan; the mode-only-diff fix, backlog item 7)
   const scan = f.calls.find(
-    (c) => c.argv[0] === bin.rsync && c.argv.includes('--dry-run'),
+    (c) => c.argv[0] === programPaths.rsync && c.argv.includes('--dry-run'),
   );
   // stderr inherit: a failed scan aborts, so rsync's own error must print
   assert.ok(scan);
   assert.deepEqual(scan.options.stdio, ['ignore', 'pipe', 'inherit']);
   assert.deepEqual(scan.argv, [
-    bin.rsync,
+    programPaths.rsync,
     '-rlpc',
     '--delete',
     '--dry-run',
@@ -525,10 +528,10 @@ void test('dir row: itemize diff, deletions listed, apply rsync argv', async () 
     rowS,
   ]);
   const apply = f.calls.find(
-    (c) => c.argv[0] === bin.rsync && c.argv.includes('--backup'),
+    (c) => c.argv[0] === programPaths.rsync && c.argv.includes('--backup'),
   );
   assert.deepEqual(apply?.argv, [
-    bin.rsync,
+    programPaths.rsync,
     '-rlpc',
     '--delete',
     '--backup',
@@ -561,7 +564,9 @@ void test('deletion-only dir row still applies --delete', async () => {
   assert.equal(existsSync(join(f.srv, 'core', 'stale.ts')), false);
   assert.equal(readFileSync(prevFile(f, `${rowS}stale.ts`), 'utf8'), 'stale\n');
   assert.equal(
-    f.calls.some((c) => c.argv[0] === bin.rsync && c.argv.includes('--backup')),
+    f.calls.some(
+      (c) => c.argv[0] === programPaths.rsync && c.argv.includes('--backup'),
+    ),
     true,
   );
 });
@@ -575,9 +580,9 @@ void test('file row apply: cp -p backup then install -D', async () => {
   assert.equal(readFileSync(dst, 'utf8'), 'K=V\n');
   assert.equal(readFileSync(prevFile(f, dst), 'utf8'), 'OLD\n');
   // cp -p into prev, then install -D
-  const inst = f.calls.find((c) => c.argv[0] === bin.install);
+  const inst = f.calls.find((c) => c.argv[0] === programPaths.install);
   assert.deepEqual(inst?.argv, [
-    bin.install,
+    programPaths.install,
     '-D',
     '-o',
     'root',
@@ -588,8 +593,10 @@ void test('file row apply: cp -p backup then install -D', async () => {
     `${f.repo}/server/config.env`,
     dst,
   ]);
-  const cp = f.calls.find((c) => c.argv[0] === bin.cp && c.argv.includes('-p'));
-  assert.deepEqual(cp?.argv, [bin.cp, '-p', dst, prevFile(f, dst)]);
+  const cp = f.calls.find(
+    (c) => c.argv[0] === programPaths.cp && c.argv.includes('-p'),
+  );
+  assert.deepEqual(cp?.argv, [programPaths.cp, '-p', dst, prevFile(f, dst)]);
 });
 
 void test('systemd drop-in detects daemon-reload + restart actions', async () => {
@@ -604,13 +611,13 @@ void test('systemd drop-in detects daemon-reload + restart actions', async () =>
     ].join('\n'),
   );
   // the real install would write /etc — record-only for this test
-  f.handlers[bin.install] = () => ({});
+  f.handlers[programPaths.install] = () => ({});
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 0);
   // drop-in > timer > other
   // unit, actions deduped and sorted before systemctl runs
   const ctl = f.calls
-    .filter((c) => c.argv[0] === bin.systemctl)
+    .filter((c) => c.argv[0] === programPaths.systemctl)
     .map((c) => c.argv.slice(1));
   assert.deepEqual(ctl, [
     ['daemon-reload'],
@@ -630,7 +637,10 @@ void test('linter failure restores prev files and skips last', async () => {
     join(f.repo, 'server', 'manifest'),
     `${manifestText(f.srv)}server/caddy.conf|/etc/caddy/Caddyfile|root:root|644|none\n`,
   );
-  f.handlers[bin.caddy] = () => ({ code: 1, stderr: 'adapt failed\n' });
+  f.handlers[programPaths.caddy] = () => ({
+    code: 1,
+    stderr: 'adapt failed\n',
+  });
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 1);
   assert.ok(
@@ -640,7 +650,7 @@ void test('linter failure restores prev files and skips last', async () => {
   assert.equal(existsSync(lastPath(f)), false);
   assert.deepEqual(
     f.calls
-      .filter((c) => c.argv[0] === bin.systemctl)
+      .filter((c) => c.argv[0] === programPaths.systemctl)
       .map((c) => c.argv.slice(1)),
     [['daemon-reload']],
   );
@@ -658,7 +668,7 @@ void test('linter restore recreates parents for --delete-removed trees', async (
     join(f.repo, 'server', 'manifest'),
     `${manifestText(f.srv)}server/caddy.conf|/etc/caddy/Caddyfile|root:root|644|none\n`,
   );
-  f.handlers[bin.caddy] = () => ({ code: 1 });
+  f.handlers[programPaths.caddy] = () => ({ code: 1 });
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 1);
   // rsync --delete moved the whole srv/core/sub tree into prev; the
@@ -679,7 +689,7 @@ void test('rollback removes a file the copy added', async () => {
     join(f.repo, 'server', 'manifest'),
     `${manifestText(f.srv)}server/caddy.conf|/etc/caddy/Caddyfile|root:root|644|none\n`,
   );
-  f.handlers[bin.caddy] = () => ({ code: 1 });
+  f.handlers[programPaths.caddy] = () => ({ code: 1 });
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 1);
   assert.ok(
@@ -701,7 +711,7 @@ void test('rollback removes entries a dir row added', async () => {
     join(f.repo, 'server', 'manifest'),
     `${manifestText(f.srv)}server/caddy.conf|/etc/caddy/Caddyfile|root:root|644|none\n`,
   );
-  f.handlers[bin.caddy] = () => ({ code: 1 });
+  f.handlers[programPaths.caddy] = () => ({ code: 1 });
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 1);
   // the file and the directory rsync added are gone after restore
@@ -711,7 +721,7 @@ void test('rollback removes entries a dir row added', async () => {
 });
 
 // W23 — caddy adapt must see the same env the unit loads:
-// config.env + ovh.env merged, ovh values winning (caddyEnv)
+// config.env + ovh.env merged, ovh values winning (caddyEnvironment)
 void test('linter caddy adapt gets config.env + ovh.env', async () => {
   const f = fixture();
   // the gate keys off the changed row's server path — the /etc/caddy/
@@ -729,7 +739,7 @@ void test('linter caddy adapt gets config.env + ovh.env', async () => {
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 0);
   const adapt = f.calls.find(
-    (c) => c.argv[0] === bin.caddy && c.argv[1] === 'adapt',
+    (c) => c.argv[0] === programPaths.caddy && c.argv[1] === 'adapt',
   );
   assert.ok(adapt);
   const env = adapt.options.env as Record<string, string>;
@@ -779,7 +789,7 @@ void test('visudo failure rejects sudoers rows', async () => {
       '',
     ].join('\n'),
   );
-  f.handlers[bin.visudo] = () => ({
+  f.handlers[programPaths.visudo] = () => ({
     code: 1,
     stderr: '>>> /etc/sudoers.d/nxd: syntax error\n',
   });
@@ -827,7 +837,10 @@ void test('a manifest post-action outside the vocabulary fails before copying', 
   // the failure lands before the scan and any copy — no rsync, no
   // install, no pending write
   assert.equal(
-    f.calls.some((c) => c.argv[0] === bin.install || c.argv[0] === bin.rsync),
+    f.calls.some(
+      (c) =>
+        c.argv[0] === programPaths.install || c.argv[0] === programPaths.rsync,
+    ),
     false,
   );
   assert.equal(existsSync(pendingPath(f)), false);
@@ -855,7 +868,11 @@ void test('option-shaped manifest payloads fail before copying', async () => {
     );
     // the failure lands before the scan and any copy
     assert.equal(
-      f.calls.some((c) => c.argv[0] === bin.install || c.argv[0] === bin.rsync),
+      f.calls.some(
+        (c) =>
+          c.argv[0] === programPaths.install ||
+          c.argv[0] === programPaths.rsync,
+      ),
       false,
     );
     assert.equal(existsSync(pendingPath(f)), false);
@@ -883,7 +900,9 @@ void test('an option-shaped pending line fails loudly', async () => {
   );
   assert.equal(
     f.calls.some(
-      (c) => c.argv[0] === bin.systemctl || c.argv[0] === bin.aptGet,
+      (c) =>
+        c.argv[0] === programPaths.systemctl ||
+        c.argv[0] === programPaths.aptGet,
     ),
     false,
   );
@@ -900,7 +919,9 @@ void test('the linter gate fires on a changed /etc/ssh row with after: none', as
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 0, r.out);
   assert.deepEqual(
-    f.calls.filter((c) => c.argv[0] === bin.sshd).map((c) => c.argv.slice(1)),
+    f.calls
+      .filter((c) => c.argv[0] === programPaths.sshd)
+      .map((c) => c.argv.slice(1)),
     [['-t']],
   );
 });
@@ -914,7 +935,7 @@ void test('the linter gate fires on a changed /etc/unbound row with after: none'
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 0, r.out);
   assert.equal(
-    f.calls.some((c) => c.argv[0] === bin.unboundCheckconf),
+    f.calls.some((c) => c.argv[0] === programPaths.unboundCheckconf),
     true,
   );
 });
@@ -924,7 +945,12 @@ void test('the linter gate stays quiet for unrelated changes', async () => {
   writeFileSync(join(f.srv, 'config.env'), 'DIFF\n');
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 0, r.out);
-  for (const b of [bin.caddy, bin.dnsdist, bin.sshd, bin.unboundCheckconf]) {
+  for (const b of [
+    programPaths.caddy,
+    programPaths.dnsdist,
+    programPaths.sshd,
+    programPaths.unboundCheckconf,
+  ]) {
     assert.equal(
       f.calls.some((c) => c.argv[0] === b),
       false,
@@ -951,7 +977,11 @@ void test('a manifest path outside the allowed shapes fails before copying', asy
     assert.equal(rs.code, 1);
     assert.ok(rs.out.includes('invalid path in server/manifest:'));
     assert.equal(
-      f.calls.some((c) => c.argv[0] === bin.install || c.argv[0] === bin.rsync),
+      f.calls.some(
+        (c) =>
+          c.argv[0] === programPaths.install ||
+          c.argv[0] === programPaths.rsync,
+      ),
       false,
     );
     assert.equal(existsSync(pendingPath(f)), false);
@@ -969,7 +999,9 @@ void test('apt-install action runs update then install', async () => {
   assert.equal(r.code, 0);
   // update before install, in one action
   assert.deepEqual(
-    f.calls.filter((c) => c.argv[0] === bin.aptGet).map((c) => c.argv.slice(1)),
+    f.calls
+      .filter((c) => c.argv[0] === programPaths.aptGet)
+      .map((c) => c.argv.slice(1)),
     [['update'], ['install', '-y', 'hello']],
   );
 });
@@ -981,7 +1013,7 @@ void test('apt failure records pending and aborts', async () => {
     join(f.repo, 'server', 'manifest'),
     manifestText(f.srv, 'apt-install:hello'),
   );
-  f.handlers[bin.aptGet] = () => ({ code: 1 });
+  f.handlers[programPaths.aptGet] = () => ({ code: 1 });
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 1);
   // 4d D4 — the manual rerun hint is gone; the next deploy retries it
@@ -1003,7 +1035,7 @@ void test('npm-ci action runs npm ci --omit=dev in the deploy root', async () =>
   );
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 0);
-  const calls = f.calls.filter((c) => c.argv[0] === bin.npm);
+  const calls = f.calls.filter((c) => c.argv[0] === programPaths.npm);
   assert.deepEqual(
     calls.map((c) => c.argv.slice(1)),
     [['ci', '--omit=dev']],
@@ -1045,13 +1077,13 @@ void test('ufw-reload failure restores prev, retries, keeps pending', async () =
   mkdirSync(f.state, { recursive: true });
   writeFileSync(pendingPath(f), 'restart:cron\n');
   let n = 0;
-  f.handlers[bin.ufw] = () => (++n === 1 ? { code: 1 } : {});
+  f.handlers[programPaths.ufw] = () => (++n === 1 ? { code: 1 } : {});
   const r = await runDeploy(f, ['apply']);
   assert.equal(r.code, 1);
   // restore, retry, then abort
   assert.ok(r.out.includes('ufw reload failed, previous rules restored\n'));
   assert.equal(readFileSync(dst, 'utf8'), 'OLD\n');
-  assert.equal(f.calls.filter((c) => c.argv[0] === bin.ufw).length, 2);
+  assert.equal(f.calls.filter((c) => c.argv[0] === programPaths.ufw).length, 2);
   assert.equal(existsSync(lastPath(f)), false);
   // 4d D4 — the file was rewritten with the merged, sorted actions and
   // stays for the next deploy
@@ -1073,7 +1105,7 @@ void test('failed restart leaves pending; next deploy reruns it and links', asyn
   writeFileSync(join(f.repo, 'server', 'links'), `${linkPath}|${linkTarget}\n`);
   // first deploy: the restart fails after the copy — the links step and
   // the `last` write are never reached
-  f.handlers[bin.systemctl] = (argv) =>
+  f.handlers[programPaths.systemctl] = (argv) =>
     argv[1] === 'restart' ? { code: 3, stderr: 'job failed\n' } : {};
   const r1 = await runDeploy(f, ['apply']);
   assert.equal(r1.code, 3); // ExecError → the child's own code
@@ -1089,7 +1121,7 @@ void test('failed restart leaves pending; next deploy reruns it and links', asyn
   // in-sync exit — the action and the links step rerun, then the file
   // is deleted
   const callsBefore = f.calls.length;
-  f.handlers[bin.systemctl] = () => ({});
+  f.handlers[programPaths.systemctl] = () => ({});
   const r2 = await runDeploy(f, ['apply']);
   assert.equal(r2.code, 0, r2.out);
   assert.ok(!r2.out.includes('server is in sync with the repo'));
@@ -1101,7 +1133,7 @@ void test('failed restart leaves pending; next deploy reruns it and links', asyn
   assert.deepEqual(
     f.calls
       .slice(callsBefore)
-      .filter((c) => c.argv[0] === bin.systemctl)
+      .filter((c) => c.argv[0] === programPaths.systemctl)
       .map((c) => c.argv.slice(1)),
     [['restart', 'cron']],
   );
@@ -1134,14 +1166,14 @@ void test('pending merges and dedupes into a fresh deploy', async () => {
   // the linter gate keys off changed file paths now, so the pending
   // restart:dnsdist does not run the dnsdist check (4e scan)
   const ctl = f.calls
-    .filter((c) => c.argv[0] === bin.systemctl)
+    .filter((c) => c.argv[0] === programPaths.systemctl)
     .map((c) => c.argv.slice(1));
   assert.deepEqual(ctl, [
     ['restart', 'cron'],
     ['restart', 'dnsdist'],
   ]);
   assert.equal(
-    f.calls.some((c) => c.argv[0] === bin.dnsdist),
+    f.calls.some((c) => c.argv[0] === programPaths.dnsdist),
     false,
   );
   assert.equal(existsSync(pendingPath(f)), false);
@@ -1161,7 +1193,7 @@ void test('status lists pending actions without running them', async () => {
     ),
   );
   assert.equal(
-    f.calls.some((c) => c.argv[0] === bin.systemctl),
+    f.calls.some((c) => c.argv[0] === programPaths.systemctl),
     false,
   );
   // status touches nothing
@@ -1328,7 +1360,10 @@ void test('a link name outside bin/sbin fails before copying', async () => {
   // the failure lands before any copy — no rsync, no install, no
   // pending write
   assert.equal(
-    f.calls.some((c) => c.argv[0] === bin.install || c.argv[0] === bin.rsync),
+    f.calls.some(
+      (c) =>
+        c.argv[0] === programPaths.install || c.argv[0] === programPaths.rsync,
+    ),
     false,
   );
   assert.equal(existsSync(pendingPath(f)), false);
@@ -1447,7 +1482,7 @@ void test('re-exec child killed by a signal exits 128+n', async () => {
   f.handlers[process.execPath] = (argv) =>
     argv[1] === '--check' ? {} : { signal: 'SIGTERM' };
   const r = await runDeploy(f, ['apply'], 'y\n', { reexec: true });
-  // execCode parity — SIGTERM → 128 + 15
+  // exitCodeForChildResult parity — SIGTERM → 128 + 15
   assert.equal(r.code, 143);
 });
 

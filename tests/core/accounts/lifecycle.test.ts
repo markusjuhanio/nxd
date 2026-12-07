@@ -24,7 +24,6 @@ import {
 } from '../../../core/store/entities.ts';
 import {
   ACCTS_C3Z,
-  bin,
   cpHandler,
   fixtureCtx,
   fixtureRows,
@@ -32,6 +31,7 @@ import {
   makeCtx,
   makeRunner,
   ownRows,
+  programPaths,
   seedStore,
 } from '../../helpers.ts';
 
@@ -94,10 +94,10 @@ void test('addAccount writes the row and fires onCreated', async () => {
 void test('addAccount creates the store on first write', async () => {
   const { ctx } = makeCtx({ configEnv: 'DOMAIN=example.com\n' });
   const { runner } = makeRunner({
-    [bin.cp]: cpHandler,
-    [bin.install]: installHandler,
+    [programPaths.cp]: cpHandler,
+    [programPaths.install]: installHandler,
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const res = await addAccount(ctx, 'first@example.com', { id: 'f5t01' });
   assert.equal(res.id, 'f5t01');
   const st = statSync(ctx.dataDb);
@@ -110,10 +110,10 @@ void test('addAccount publish failure leaves the committed row and audit', async
   // install denied → the bundle publish fails after the commit and the
   // audit append already ran
   const { runner } = makeRunner({
-    [bin.install]: () => ({ code: 1, stderr: 'install: denied\n' }),
-    [bin.systemctl]: () => ({}),
+    [programPaths.install]: () => ({ code: 1, stderr: 'install: denied\n' }),
+    [programPaths.systemctl]: () => ({}),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const seen: string[] = [];
   await assert.rejects(
     addAccount(ctx, 'fail@example.com', {

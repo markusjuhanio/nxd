@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { decodeUserRecord } from '../../../core/cdb/records.ts';
-import { errText, NxdError } from '../../../core/runtime/errors.ts';
+import { errorText, NxdError } from '../../../core/runtime/errors.ts';
 import { openStore, readStore } from '../../../core/store/db.ts';
 import {
   listOwnDomainRows,
@@ -42,7 +42,7 @@ const kind = async (
   } catch (err) {
     assert.ok(
       err instanceof NxdError,
-      `expected NxdError, got ${errText(err)}`,
+      `expected NxdError, got ${errorText(err)}`,
     );
     return { kind: err.kind, message: err.message };
   }
@@ -58,9 +58,9 @@ void test('setUserStats audit line', async () => {
 
 void test('addUser returns {added, limit, user}', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.deps.dohProbe = doh200;
-  ctx.deps.runner = lifeRunner().runner;
-  ctx.deps.sleep = noSleep;
+  ctx.dependencies.dohProbe = doh200;
+  ctx.dependencies.runner = lifeRunner().runner;
+  ctx.dependencies.sleep = noSleep;
   const res = await addUser(ctx, 'a1x', 'newbie', '75');
   assert.equal(res.user, 'a1x/newbie');
   assert.equal(res.limit, '75');
@@ -98,7 +98,7 @@ void test('addUser returns {added, limit, user}', async () => {
 
 void test('addUser NxdError kinds', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.deps.runner = lifeRunner().runner;
+  ctx.dependencies.runner = lifeRunner().runner;
   assert.deepEqual(await kind(() => addUser(ctx, 'a1x', 'Bad_Name', '')), {
     kind: 'invalid',
     message: 'name: a-z and 0-9, start with a letter, max 16 chars',
@@ -122,7 +122,7 @@ void test('addUser NxdError kinds', async () => {
   });
   const { ctx: ctx2 } = fixtureCtx();
   seedStore(ctx2, tight);
-  ctx2.deps.runner = lifeRunner().runner;
+  ctx2.dependencies.runner = lifeRunner().runner;
   assert.deepEqual(await kind(() => addUser(ctx2, 'b2y', 'new', '')), {
     kind: 'limit',
     message: 'user limit reached for b2y (1/1)',
@@ -138,7 +138,7 @@ void test('addUser NxdError kinds', async () => {
   });
   const { ctx: ctx3 } = fixtureCtx();
   seedStore(ctx3, tightP);
-  ctx3.deps.runner = lifeRunner().runner;
+  ctx3.dependencies.runner = lifeRunner().runner;
   assert.deepEqual(await kind(() => addUser(ctx3, 'a1x', 'new', '')), {
     kind: 'limit',
     message: 'profile limit reached for a1x (3/4)',
@@ -147,9 +147,9 @@ void test('addUser NxdError kinds', async () => {
 
 void test('addUser accepts "service" as a plain name', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.deps.dohProbe = doh200;
-  ctx.deps.runner = lifeRunner().runner;
-  ctx.deps.sleep = noSleep;
+  ctx.dependencies.dohProbe = doh200;
+  ctx.dependencies.runner = lifeRunner().runner;
+  ctx.dependencies.sleep = noSleep;
   // the service own-domain level is gone — 'service' is a valid name
   const res = await addUser(ctx, 'a1x', 'service', '');
   assert.equal(res.user, 'a1x/service');
@@ -162,7 +162,7 @@ void test('addUser accepts "service" as a plain name', async () => {
 
 void test('deleteUser returns deleted/stopped and kinds', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.deps.runner = lifeRunner().runner;
+  ctx.dependencies.runner = lifeRunner().runner;
   // the last profile's delete transaction drops the user-level own
   // rows with the users row; a surviving user's rows stay
   ownRows(ctx, [
@@ -197,7 +197,7 @@ void test('deleteUser returns deleted/stopped and kinds', async () => {
   // the command passes the pre-confirm (frozen) list — an explicit list
   // deletes exactly those profiles
   const { ctx: ctx3 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx3.deps.runner = lifeRunner().runner;
+  ctx3.dependencies.runner = lifeRunner().runner;
   const res3 = await deleteUser(ctx3, 'a1x', 'liisa', { profs: ['kids'] });
   assert.deepEqual(res3.deleted, ['kids']);
   const db3 = openStore(ctx3.dataDb);
@@ -216,7 +216,7 @@ void test('deleteUser returns deleted/stopped and kinds', async () => {
   // the surviving profile keeps the users row, so the user-level own
   // rows stay too
   const { ctx: ctx2 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx2.deps.runner = lifeRunner().runner;
+  ctx2.dependencies.runner = lifeRunner().runner;
   ownRows(ctx2, [
     {
       acct: 'a1x',
@@ -247,7 +247,7 @@ void test('deleteUser returns deleted/stopped and kinds', async () => {
 
 void test('deleteUser refuses when any profile is conf-bound', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.deps.runner = lifeRunner().runner;
+  ctx.dependencies.runner = lifeRunner().runner;
   // stage C1 — the BINDS guard runs before the first delete: one bound
   // profile anywhere refuses the whole user delete atomically
   writeFileSync(

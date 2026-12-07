@@ -2,7 +2,7 @@
 // set-quota.ts — user/profile limits of an account
 // (core/accounts/lifecycle.ts setAccountQuota). The usage check and
 // the printing live here.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { setAccountQuota } from '../../core/accounts/lifecycle.ts';
@@ -14,7 +14,7 @@ const USAGE = 'usage: set-quota <account> <max-users> <max-profiles>';
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   const acct = args[0] ?? '';
   const mu = args[1] ?? '';
@@ -26,7 +26,7 @@ export const main = async (
   await setAccountQuota(ctx, acct, mu, mp);
 
   // print the quota as typed — '08' stays '08'
-  io.out.write(`quota for ${acct}: ${mu} users, ${mp} profiles\n`);
+  io.stdout.write(`quota for ${acct}: ${mu} users, ${mp} profiles\n`);
   return 0;
 };
 

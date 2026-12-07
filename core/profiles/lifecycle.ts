@@ -26,7 +26,7 @@ import {
   validName,
   validUserName,
 } from '../pure/validate.ts';
-import { parseEnvFile } from '../runtime/config.ts';
+import { parseEnvironmentFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { ExecError } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
@@ -133,11 +133,12 @@ export const addProfile = async (
   prof: string,
   opts?: { checks?: (db: DatabaseSync) => void },
 ): Promise<AddedProfile> => {
-  const probe = ctx.deps.dohProbe ?? dohProbeHttps;
-  const nap = ctx.deps.sleep ?? delay;
+  const probe = ctx.dependencies.dohProbe ?? dohProbeHttps;
+  const nap = ctx.dependencies.sleep ?? delay;
 
   // DOMAIN from config.env, used for sni + URLs
-  const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
+  const domain =
+    parseEnvironmentFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
 
   // charset checks; the duplicate check runs inside the transaction
   // where it cannot race
@@ -242,7 +243,7 @@ export const addProfile = async (
   try {
     dot =
       (
-        await (ctx.deps.dotQuery ?? dotQuery)({
+        await (ctx.dependencies.dotQuery ?? dotQuery)({
           name: 'example.com',
           servername: sniHost,
           timeoutMs: 5000,
@@ -363,8 +364,20 @@ export const deleteProfile = async (
   }
 
   // stats drop for user/profile (past days' files only)
-  statsDrop(ctx, acct, user, ctx.deps.nowMs ?? Date.now(), prof);
-  threatDrop(ctx, acct, user, ctx.deps.nowMs ?? Date.now(), prof);
+  statsDrop(
+    ctx,
+    acct,
+    user,
+    ctx.dependencies.nowMilliseconds ?? Date.now(),
+    prof,
+  );
+  threatDrop(
+    ctx,
+    acct,
+    user,
+    ctx.dependencies.nowMilliseconds ?? Date.now(),
+    prof,
+  );
 };
 
 // The shared rotate shape (rotate-*): one transaction updates the
@@ -426,7 +439,8 @@ export const rotateSni = async (
   prof: string,
   onRendered?: (enddate: string) => void,
 ): Promise<{ enddate: string }> => {
-  const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
+  const domain =
+    parseEnvironmentFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
   requireStoreUser(ctx, acct, user);
 
   // the row's sni; an empty value counts as not-found

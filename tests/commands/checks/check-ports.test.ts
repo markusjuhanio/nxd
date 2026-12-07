@@ -9,11 +9,11 @@ import { main } from '../../../commands/checks/check-ports.ts';
 import { formatLocalDateTime } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  bin,
   FIXTURE_NOW,
   fixtureCtx,
   makeIo,
   makeRunner,
+  programPaths,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
@@ -36,9 +36,9 @@ void test('check-ports prints dropped lines, exit 0', async () => {
     'kernel: [UFW ALLOW] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1 DPT=22 LEN=60',
   ].join('\n');
   const { calls, runner } = makeRunner({
-    [bin.journalctl]: () => ({ stdout: `${journal}\n` }),
+    [programPaths.journalctl]: () => ({ stdout: `${journal}\n` }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   // only the first line and the DPT=4430 line survive every filter
@@ -50,7 +50,10 @@ void test('check-ports prints dropped lines, exit 0', async () => {
   );
   // journalctl got the kernel match + the reset-derived --since
   const jargv = calls[0]?.argv ?? [];
-  assert.deepEqual(jargv.slice(0, 2), [bin.journalctl, '_TRANSPORT=kernel']);
+  assert.deepEqual(jargv.slice(0, 2), [
+    programPaths.journalctl,
+    '_TRANSPORT=kernel',
+  ]);
   assert.equal(jargv[2], '--since');
   assert.equal(
     jargv[3],
@@ -61,9 +64,9 @@ void test('check-ports prints dropped lines, exit 0', async () => {
 void test('check-ports empty → exit 0 (Q7)', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
-    [bin.journalctl]: () => ({ stdout: '' }),
+    [programPaths.journalctl]: () => ({ stdout: '' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(stdoutText(out), '');
@@ -72,9 +75,9 @@ void test('check-ports empty → exit 0 (Q7)', async () => {
 void test('check-ports journalctl failure → the child code + stderr', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
-    [bin.journalctl]: () => ({ code: 3, stderr: 'no journal\n' }),
+    [programPaths.journalctl]: () => ({ code: 3, stderr: 'no journal\n' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io } = makeIo();
   // ExecError propagates through runMain: exit = journalctl's own code
   assert.equal(await runMain(main, ctx, [], io), 3);

@@ -2,7 +2,7 @@
 // del-profile.ts — confirm, then delete one profile: the store row,
 // mobileconfig dir + uuid state, stats rows, own-domain rows
 // (core/profiles/lifecycle.ts deleteProfile).
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { deleteProfile } from '../../core/profiles/lifecycle.ts';
@@ -21,7 +21,7 @@ const USAGE = 'usage: del-profile <account> <user> <profile>';
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   // account, user and profile are separate args; the profile name is
   // validated
@@ -48,7 +48,7 @@ export const main = async (
   }
 
   await deleteProfile(ctx, acct, user, prof);
-  io.out.write(`deleted ${key}.\n`);
+  io.stdout.write(`deleted ${key}.\n`);
   return 0;
 };
 

@@ -6,7 +6,7 @@
 // block automatically.
 import { join } from 'node:path';
 
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 import type { ScanPrecheck } from '../../core/scamwatch/intake.ts';
 import type { ScanQueueRow } from '../../core/scamwatch/queue.ts';
@@ -18,7 +18,11 @@ import {
   numberOrDash,
   stringOrDash,
 } from '../../core/pure/format.ts';
-import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
+import {
+  createRowWriter,
+  isMainModule,
+  runEntry,
+} from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { submitScan } from '../../core/scamwatch/submit.ts';
 import { processScanQueue } from '../../core/scamwatch/worker.ts';
@@ -36,14 +40,14 @@ const PRECHECK_TEXT: Record<Exclude<ScanPrecheck, 'none'>, string> = {
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   if (args.length !== 1 || args[0] === '') {
     throw new NxdError('usage', USAGE);
   }
 
   const submission = await submitScan(ctx, args[0]);
-  const row = rowWriter(io, 12);
+  const row = createRowWriter(io, 12);
   const precheck = (kind: ScanPrecheck) => {
     if (kind !== 'none') {
       row('answer', PRECHECK_TEXT[kind]);
@@ -67,15 +71,15 @@ export const main = async (
     row('review', result.reviewPath);
 
     if (result.evaluation.verdict === 'review') {
-      io.out.write('review verdict: joins the scan-queue review list\n');
+      io.stdout.write('review verdict: joins the scan-queue review list\n');
     }
 
     if (result.evaluation.proposedLines.length > 0) {
-      io.out.write('proposed entry:\n');
+      io.stdout.write('proposed entry:\n');
       for (const line of result.evaluation.proposedLines) {
-        io.out.write(`${line}\n`);
+        io.stdout.write(`${line}\n`);
       }
-      io.out.write(
+      io.stdout.write(
         'candidate verdicts publish a 7-day scan_entries block ' +
           'automatically; make it permanent with a ||domain^ line in ' +
           'core/lists/custom/nxd-threat.txt\n',
@@ -94,7 +98,7 @@ export const main = async (
     }
   };
 
-  io.out.write(`scan-domain ${submission.host}\n`);
+  io.stdout.write(`scan-domain ${submission.host}\n`);
 
   switch (submission.kind) {
     case 'blocked':
@@ -191,7 +195,7 @@ export const main = async (
   } else {
     closing = 'nothing was blocked\n';
   }
-  io.out.write(closing);
+  io.stdout.write(closing);
   return 0;
 };
 

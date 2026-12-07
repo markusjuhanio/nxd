@@ -27,13 +27,13 @@ import {
 } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
 import {
-  bin,
   blkEntry,
   dropStore,
   FIXTURE_NOW,
   fixtureCtx,
   makeIo,
   makeRunner,
+  programPaths,
   seedBundle,
   stderrText,
   stdoutText,
@@ -72,13 +72,13 @@ void test('check-all degraded run + updates refresh', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: digHandler,
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: (argv) =>
+    [programPaths.dig]: digHandler,
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: (argv) =>
       argv.includes('rsyslog') ? { stdout: 'active\n' } : { stdout: '' },
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = okFetch;
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = okFetch;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   const text = stdoutText(out);
@@ -104,13 +104,13 @@ void test('check-all updates ERR snapshot display', async () => {
   // shows 'could not check'
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: () => ({ stdout: '' }),
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: (argv) =>
+    [programPaths.dig]: () => ({ stdout: '' }),
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: (argv) =>
       argv.includes('rsyslog') ? { stdout: 'active\n' } : { stdout: '' },
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = () => Promise.reject(new Error('net down'));
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = () => Promise.reject(new Error('net down'));
   const { io, out } = makeIo();
   await runMain(main, ctx, [], io);
   const text = stdoutText(out);
@@ -125,21 +125,21 @@ void test('check-all admin-log row follows rsyslog is-active', async () => {
   const runnerFor = (state: string) => {
     const { runner } = makeRunner({
       '*': () => ({ stdout: '' }),
-      [bin.dig]: () => ({ stdout: '' }),
-      [bin.journalctl]: () => ({ stdout: '' }),
-      [bin.systemctl]: (argv) =>
+      [programPaths.dig]: () => ({ stdout: '' }),
+      [programPaths.journalctl]: () => ({ stdout: '' }),
+      [programPaths.systemctl]: (argv) =>
         argv.includes('rsyslog') ? { stdout: `${state}\n` } : { stdout: '' },
     });
     return runner;
   };
-  ctx.deps.updateFetch = okFetch;
-  ctx.deps.runner = runnerFor('active');
+  ctx.dependencies.updateFetch = okFetch;
+  ctx.dependencies.runner = runnerFor('active');
   const first = makeIo();
   await runMain(main, ctx, [], first.io);
   const text = stdoutText(first.out);
   assert.match(text, /Admin log {3}· OK/);
   assert.ok(!text.includes('admin-log'));
-  ctx.deps.runner = runnerFor('failed');
+  ctx.dependencies.runner = runnerFor('failed');
   const second = makeIo();
   await runMain(main, ctx, [], second.io);
   const text2 = stdoutText(second.out);
@@ -153,13 +153,13 @@ void test('check-all ss probe failure → unknown rows + listening warn', async 
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: digHandler,
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.dig]: digHandler,
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = okFetch;
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = okFetch;
   const { io, out } = makeIo();
   await runMain(main, ctx, [], io);
   const text = stdoutText(out);
@@ -175,12 +175,12 @@ void test('check-all Bundle row match, drift and none', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: digHandler,
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.dig]: digHandler,
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = okFetch;
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = okFetch;
   // no bundle at all → 'none', no warn
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
@@ -213,12 +213,12 @@ void test('check-all Lists row from the lists table', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: digHandler,
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.dig]: digHandler,
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = okFetch;
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = okFetch;
   const { io, out } = makeIo();
   await runMain(main, ctx, [], io);
   const text = stdoutText(out);
@@ -289,12 +289,12 @@ void test('check-all Resolver row + fallback warns', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: digHandler,
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.dig]: digHandler,
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = okFetch;
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = okFetch;
   // header tokens: warn names are space-separated words, so a plain
   // split keeps 'fallback' and 'fallback-down' distinct
   const headTokens = (text: string): string[] =>
@@ -346,12 +346,12 @@ void test('check-all DoH row from the dnsdist dump', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: digHandler,
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.dig]: digHandler,
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = okFetch;
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = okFetch;
   // no file → never
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
@@ -375,12 +375,12 @@ void test('check-all Jobs row + jobs warn', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: digHandler,
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.dig]: digHandler,
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = okFetch;
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = okFetch;
   const headTokens = (text: string): string[] =>
     (text.split('\n')[0] ?? '').split(/\s+/);
   // no files → the five 'never' entries (bundle is 'ok': both null)
@@ -433,12 +433,12 @@ void test('check-all Review row: unknown / none / N to review', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: digHandler,
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.dig]: digHandler,
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = okFetch;
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = okFetch;
   // no queue DB → unknown
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
@@ -475,12 +475,12 @@ void test('check-all Discovery row: unknown / - / per-source ages', async () => 
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: digHandler,
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.dig]: digHandler,
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = okFetch;
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = okFetch;
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
   assert.match(stdoutText(none.out), /^ {2}Discovery {3}· unknown$/m);
@@ -516,12 +516,12 @@ void test('check-all Entries row: none / N active with next expiry', async () =>
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: digHandler,
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.dig]: digHandler,
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = okFetch;
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = okFetch;
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
   assert.match(stdoutText(none.out), /^ {2}Entries {5}· none$/m);
@@ -563,12 +563,12 @@ void test('check-all Cert, Backup and Listening row variants', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: digHandler,
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.dig]: digHandler,
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = okFetch;
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = okFetch;
   const nowSec = Math.floor(FIXTURE_NOW / 1000);
   const negDays = Math.trunc(-nowSec / 86400);
   const certDaysLeft = Math.trunc(
@@ -642,14 +642,14 @@ void test('check-all Cert, Backup and Listening row variants', async () => {
   );
 
   // an unexpected listening port → NEW <proto>/<port> (trailing space)
-  ctx.deps.runner = makeRunner({
+  ctx.dependencies.runner = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.dig]: digHandler,
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.ss]: () => ({
+    [programPaths.dig]: digHandler,
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.ss]: () => ({
       stdout: 'tcp   LISTEN 0      128          0.0.0.0:12345      0.0.0.0:*\n',
     }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   }).runner;
   const seventh = makeIo();
   await runMain(main, ctx, [], seventh.io);

@@ -13,10 +13,10 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { compareStrings, formatLocalIsoDateTime } from '../pure/format.ts';
-import { bin } from '../runtime/bin.ts';
+import { programPaths } from '../runtime/bin.ts';
 import { pipe } from '../runtime/exec-pipe.ts';
 import { ExecError, run } from '../runtime/exec.ts';
-import { isFile, readIfExists, rmForce } from '../runtime/fsx.ts';
+import { forceRemoveFile, isFile, readIfExists } from '../runtime/fsx.ts';
 
 // awk '{h=$1; $1=""; sub(/^ /,""); print $0 "\t" h}'
 // (the \t inside the awk string literal is what awk turns into a tab).
@@ -37,18 +37,26 @@ const snapshot = async (ctx: ServerContext): Promise<Snapshot> => {
 
   const files = await pipe(
     [
-      [bin.find, ...paths, '-xdev', '-type', 'f', '-print0'],
-      [bin.xargs, '-0', '-r', bin.sha256sum],
-      [bin.awk, HASH_AWK],
+      [programPaths.find, ...paths, '-xdev', '-type', 'f', '-print0'],
+      [programPaths.xargs, '-0', '-r', programPaths.sha256sum],
+      [programPaths.awk, HASH_AWK],
     ],
-    { runner: ctx.deps.runner, stderr: 'capture' },
+    { runner: ctx.dependencies.runner, stderr: 'capture' },
   );
 
   const links = await run(
-    [bin.find, ...paths, '-xdev', '-type', 'l', '-printf', '%p\\tlink:%l\\n'],
+    [
+      programPaths.find,
+      ...paths,
+      '-xdev',
+      '-type',
+      'l',
+      '-printf',
+      '%p\\tlink:%l\\n',
+    ],
     // allowFail: a missing or unreadable root makes find exit 1 while
     // still printing the rest — the partial output is kept
-    { allowFail: true, runner: ctx.deps.runner, stderr: 'ignore' },
+    { allowFail: true, runner: ctx.dependencies.runner, stderr: 'ignore' },
   );
 
   const lines = `${files.last.stdout}${links.stdout}`.split('\n');
@@ -186,13 +194,13 @@ const checkFilesInto = async (
   const now = join(dir, 'files.now');
   const reported = join(dir, 'files.reported');
   const log = join(dir, 'files.log');
-  const nowMs = ctx.deps.nowMs ?? Date.now();
+  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
 
   if (opts.accept) {
     const snap = await snapshot(ctx);
     r.diagnostics += snap.diagnostics;
     writeFileSync(base, snap.text);
-    rmForce(reported);
+    forceRemoveFile(reported);
     // newline count of the snapshot text
     const n = (snap.text.match(/\n/g) ?? []).length;
     r.text = `baseline saved: ${n} entries\n`;
@@ -214,7 +222,7 @@ const checkFilesInto = async (
   } catch (e) {
     // a dead find stays silent — its stderr never surfaces; failures
     // in the other pipe stages keep their stderr noise
-    if (!(e instanceof ExecError) || e.argv[0] !== bin.find) {
+    if (!(e instanceof ExecError) || e.argv[0] !== programPaths.find) {
       noise(e);
     }
   }
@@ -237,7 +245,7 @@ const checkFilesInto = async (
       : diffSnapshots(readIfExists(base) ?? '', readIfExists(now) ?? '');
 
   if (ch.length === 0) {
-    rmForce(reported);
+    forceRemoveFile(reported);
     r.text = 'Files · OK\n';
     return;
   }

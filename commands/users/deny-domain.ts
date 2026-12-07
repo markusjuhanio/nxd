@@ -3,7 +3,7 @@
 // profile of the level, kids/threat included — no confirm. Arg
 // parsing and output live here; the store write is
 // core/users/own-domains.ts addOwnDomain.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
 
@@ -21,7 +21,7 @@ const USAGE =
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   // arg order: usage on the missing target args first, then target
   // resolution, then the domain count/parse
@@ -52,7 +52,7 @@ export const main = async (
   // a duplicate row reads 'already present', not 'denied'
   const added = await addOwnDomain(ctx, t, 'deny', dom);
 
-  io.out.write(
+  io.stdout.write(
     `${!added ? 'already present' : 'denied'}: ${domainArg} for ${t.label}\n`,
   );
   return 0;

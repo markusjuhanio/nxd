@@ -13,7 +13,7 @@ import type { ScanPrecheck } from './intake.ts';
 import type { ScanAttemptSuccess } from './scanner.ts';
 import type { ScanEvaluation, ScanOutput } from './verdicts.ts';
 
-import { parseEnvFile } from '../runtime/config.ts';
+import { parseEnvironmentFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 
@@ -351,7 +351,7 @@ const budgetValue = (
 };
 
 export const readScanBudgets = (ctx: ServerContext): ScanBudgets => {
-  const env = parseEnvFile(readIfExists(ctx.devinApiEnv) ?? '');
+  const env = parseEnvironmentFile(readIfExists(ctx.devinApiEnv) ?? '');
   return {
     maxAcuPerMonth: budgetValue(
       env,
@@ -578,7 +578,7 @@ export const discoveryMark = (
       key,
       detail,
       source,
-      ctx.deps.nowMs ?? Date.now(),
+      ctx.dependencies.nowMilliseconds ?? Date.now(),
     );
   } finally {
     db.close();
@@ -607,7 +607,7 @@ export const discoveryPrune = (ctx: ServerContext): void => {
   const db = openScanQueue(ctx);
   try {
     db.prepare('DELETE FROM scan_discovery WHERE seen_ms < ?').run(
-      (ctx.deps.nowMs ?? Date.now()) - DISCOVERY_PRUNE_MS,
+      (ctx.dependencies.nowMilliseconds ?? Date.now()) - DISCOVERY_PRUNE_MS,
     );
   } finally {
     db.close();
@@ -620,7 +620,7 @@ export const discoveryPrune = (ctx: ServerContext): void => {
 export const markScanReviewed = (ctx: ServerContext, host: string): boolean => {
   const db = openScanQueue(ctx);
   try {
-    const nowMs = ctx.deps.nowMs ?? Date.now();
+    const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
     const result = db
       .prepare(
         'UPDATE scan_queue SET reviewed_ms = ?, updated_ms = ? WHERE host = ? ' +

@@ -3,7 +3,7 @@
 // data dnsdist will enforce. getInspect collects, this
 // renders the blocks; secrets (DoH paths, DoT names) are never shown.
 import type { OwnRule, UserRecord } from '../../core/cdb/records.ts';
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { maskCategories } from '../../core/cdb/records.ts';
@@ -15,7 +15,11 @@ import {
   joinOrDash,
 } from '../../core/pure/format.ts';
 import { ownDomainShown } from '../../core/pure/validate.ts';
-import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
+import {
+  createRowWriter,
+  isMainModule,
+  runEntry,
+} from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
 const USAGE = 'usage: inspect <account> <user> [profile]';
@@ -31,7 +35,7 @@ const ruleKey = (r: OwnRule): string =>
   `${r.below ? 'regex' : 'exact'}:${r.name}`;
 
 const profileBlock = (
-  io: Io,
+  io: CommandStreams,
   rec: UserRecord,
   row: (l: string, v: string) => void,
   whitelistKeys: ReadonlySet<string>,
@@ -44,7 +48,7 @@ const profileBlock = (
   );
   row('own rules', String(own.length));
   for (const r of own) {
-    io.out.write(
+    io.stdout.write(
       `    ${r.action} ${ownDomainShown(r.below ? 'regex' : 'exact', r.name)}\n`,
     );
   }
@@ -64,7 +68,11 @@ const profileBlock = (
   row('threats', rec.threatlogOff ? 'off' : 'on');
 };
 
-export const main = (ctx: ServerContext, args: string[], io: Io): number => {
+export const main = (
+  ctx: ServerContext,
+  args: string[],
+  io: CommandStreams,
+): number => {
   // account and user required, profile optional but non-empty when given
   if (
     args.length < 2 ||
@@ -84,10 +92,10 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   const wl = whitelistRules(ctx);
   const wlKeys = new Set(wl.map(ruleKey));
 
-  const row = rowWriter(io, 10);
-  io.out.write(`inspect ${d.user}\n`);
+  const row = createRowWriter(io, 10);
+  io.stdout.write(`inspect ${d.user}\n`);
   for (const p of d.profiles) {
-    io.out.write(`\n${p.profile}\n`);
+    io.stdout.write(`\n${p.profile}\n`);
     if (p.record === null) {
       row('record', 'missing');
       continue;
@@ -95,7 +103,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     profileBlock(io, p.record, row, wlKeys);
   }
 
-  io.out.write(`\nwhitelist · ${wl.length} domains\n`);
+  io.stdout.write(`\nwhitelist · ${wl.length} domains\n`);
   return 0;
 };
 

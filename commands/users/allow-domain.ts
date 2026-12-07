@@ -3,7 +3,7 @@
 // kids/threat profile bypasses that protection, so the user must
 // confirm first. Arg parsing, the confirm and the output live here;
 // the store write is core/users/own-domains.ts addOwnDomain.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
 
@@ -25,7 +25,7 @@ const USAGE =
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   // parse target first, then the domain: a bad target fails before
   // a bad domain, extra args are usage
@@ -72,7 +72,7 @@ export const main = async (
   const where =
     t.level === 'account' ? `${t.label} (default and ads profiles)` : t.label;
 
-  io.out.write(
+  io.stdout.write(
     `${!added ? 'already present' : 'allowed'}: ${domainArg} for ${where}\n`,
   );
   return 0;

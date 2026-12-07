@@ -2,7 +2,7 @@
 // debug-user.ts — log one user's DNS queries to RAM for a limited time.
 // dnsdist writes /run/nxd-debug/<account>-<user>.log and deletes it
 // when the time is up; off ends it now.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { setDebug } from '../../core/dnsdist/debug.ts';
@@ -15,7 +15,7 @@ const USAGE = 'usage: debug-user <account> <user> [minutes|off]';
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   const acct = args[0] ?? '';
   const user = args[1] ?? '';
@@ -26,9 +26,9 @@ export const main = async (
   }
   const r = await setDebug(ctx, acct, user, minutes);
   if (r.expiresAt === null) {
-    io.out.write(`debug off: ${r.user}, log deleted\n`);
+    io.stdout.write(`debug off: ${r.user}, log deleted\n`);
   } else {
-    io.out.write(
+    io.stdout.write(
       `debug on: ${r.user} until ${formatLocalTime(r.expiresAt * 1000)} (view: debug-log ${acct} ${user})\n`,
     );
   }

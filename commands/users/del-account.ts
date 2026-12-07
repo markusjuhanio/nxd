@@ -3,7 +3,7 @@
 // rate limit and the account-level own-domain rows
 // (core/accounts/lifecycle.ts deleteAccount). The checks run before
 // the prompt; the core re-checks.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { accountRow } from '../../core/accounts/accounts.ts';
@@ -22,7 +22,7 @@ const USAGE = 'usage: del-account <account>';
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   // the usage, name, existence and has-users checks run before the
   // confirm prompt; deleteAccount re-runs them in the core
@@ -53,7 +53,7 @@ export const main = async (
 
   // the row, the shared limit and the own-domain rows are deleted in the core
   await deleteAccount(ctx, acct);
-  io.out.write(`account ${acct} deleted.\n`);
+  io.stdout.write(`account ${acct} deleted.\n`);
   return 0;
 };
 

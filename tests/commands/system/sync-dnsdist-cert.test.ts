@@ -8,10 +8,10 @@ import { test } from 'node:test';
 import { main } from '../../../commands/system/sync-dnsdist-cert.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  bin,
   fixtureCtx,
   makeIo,
   makeRunner,
+  programPaths,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
@@ -19,11 +19,11 @@ import {
 void test('sync-dnsdist-cert prints the synced line, exit 0', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
-    [bin.chown]: () => ({}),
-    [bin.install]: () => ({}),
-    [bin.systemctl]: () => ({}),
+    [programPaths.chown]: () => ({}),
+    [programPaths.install]: () => ({}),
+    [programPaths.systemctl]: () => ({}),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(
@@ -38,16 +38,16 @@ void test('sync-dnsdist-cert child failure exits with the child code', async () 
   const { runner } = makeRunner({
     // chown fails → ExecError → runMain prints
     // its line and exits the child's code (3)
-    [bin.chown]: () => ({ code: 3 }),
-    [bin.install]: () => ({}),
-    [bin.systemctl]: () => ({}),
+    [programPaths.chown]: () => ({ code: 3 }),
+    [programPaths.install]: () => ({}),
+    [programPaths.systemctl]: () => ({}),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 3);
   assert.equal(
     stderrText(err),
-    `${bin.chown} root:_dnsdist ${ctx.dnsdistTlsDir} exited with code 3\n`,
+    `${programPaths.chown} root:_dnsdist ${ctx.dnsdistTlsDir} exited with code 3\n`,
   );
   assert.equal(stdoutText(out), '');
 });

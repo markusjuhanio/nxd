@@ -20,10 +20,10 @@ import { scanQueueDbPath } from '../../../core/scamwatch/queue.ts';
 import { scanQueueStatus } from '../../../core/scamwatch/status.ts';
 import { submitScan } from '../../../core/scamwatch/submit.ts';
 import {
-  bin,
   makeCtx,
   makeIo,
   makeRunner,
+  programPaths,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
@@ -55,21 +55,21 @@ const scanCtx = (extraEnv = '') => {
     NOW,
   );
   const dig = makeRunner({
-    [bin.dig]: () => ({
+    [programPaths.dig]: () => ({
       stdout: ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n',
     }),
   });
-  ctx.deps.runner = dig.runner;
-  ctx.deps.sleep = () => Promise.resolve();
+  ctx.dependencies.runner = dig.runner;
+  ctx.dependencies.sleep = () => Promise.resolve();
   return { ctx, dig, dir };
 };
 
 const fakeScan = (
-  ctx: { deps: { devinFetch?: unknown } },
+  ctx: { dependencies: { devinFetch?: unknown } },
   over: Partial<ScanOutput> = {},
 ) => {
   let posts = 0;
-  ctx.deps.devinFetch = (_url: string, init?: { method?: string }) => {
+  ctx.dependencies.devinFetch = (_url: string, init?: { method?: string }) => {
     const body =
       init?.method === 'POST'
         ? (() => {
@@ -120,11 +120,11 @@ void test('scan-domain usage and invalid input errors', async () => {
 void test('scan-domain missing API config prints a scan error without secrets', async () => {
   const { ctx } = makeCtx({ devinApiEnv: `DEVIN_API_KEY=${TOKEN}\n` }, NOW);
   const dig = makeRunner({
-    [bin.dig]: () => ({
+    [programPaths.dig]: () => ({
       stdout: ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n',
     }),
   });
-  ctx.deps.runner = dig.runner;
+  ctx.dependencies.runner = dig.runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['example.net'], io), 0);
   assert.equal(stderrText(err), '');
@@ -393,11 +393,11 @@ void test('scan-domain reports a full queue without storing the host', async () 
 void test('scan-domain answers nonexistent on NXDOMAIN', async () => {
   const { ctx } = scanCtx();
   const nx = makeRunner({
-    [bin.dig]: () => ({
+    [programPaths.dig]: () => ({
       stdout: ';; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 1\n',
     }),
   });
-  ctx.deps.runner = nx.runner;
+  ctx.dependencies.runner = nx.runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['ghost.example'], io), 0);
   const text = stdoutText(out);
@@ -435,7 +435,7 @@ void test('scan-domain reports an older queued scan error processed first', asyn
   } finally {
     db.close();
   }
-  ctx.deps.devinFetch = () =>
+  ctx.dependencies.devinFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ error: 'boom' }),
       ok: false,

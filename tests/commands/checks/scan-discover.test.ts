@@ -9,10 +9,10 @@ import { test } from 'node:test';
 import { main } from '../../../commands/checks/scan-discover.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  bin,
   makeCtx,
   makeIo,
   makeRunner,
+  programPaths,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
@@ -25,12 +25,12 @@ const PHISH_CSV = 'phish_id,url\n';
 
 const discoverCtx = () => {
   const { ctx, dir } = makeCtx({}, NOW);
-  ctx.deps.runner = makeRunner({
-    [bin.dig]: () => ({
+  ctx.dependencies.runner = makeRunner({
+    [programPaths.dig]: () => ({
       stdout: ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n',
     }),
   }).runner;
-  ctx.deps.sleep = () => Promise.resolve();
+  ctx.dependencies.sleep = () => Promise.resolve();
   return { ctx, dir };
 };
 
@@ -63,7 +63,7 @@ void test('scan-discover usage error on an unknown source', async () => {
 
 void test('scan-discover prints per-source summaries and records job success', async () => {
   const { ctx, dir } = discoverCtx();
-  ctx.deps.discoverFetch = (url) => {
+  ctx.dependencies.discoverFetch = (url) => {
     if (url === RSS_URL) {
       return Promise.resolve(
         textRes('<?xml version="1.0"?><rss><channel></channel></rss>'),
@@ -92,7 +92,7 @@ void test('scan-discover prints per-source summaries and records job success', a
 void test('scan-discover one-source selection', async () => {
   const { ctx } = discoverCtx();
   const calls: string[] = [];
-  ctx.deps.discoverFetch = (url) => {
+  ctx.dependencies.discoverFetch = (url) => {
     calls.push(url);
     if (url === RSS_URL) {
       return Promise.resolve(
@@ -111,7 +111,8 @@ void test('scan-discover one-source selection', async () => {
 
 void test('scan-discover exits non-zero when every selected source fails', async () => {
   const { ctx, dir } = discoverCtx();
-  ctx.deps.discoverFetch = () => Promise.reject(new Error('network down'));
+  ctx.dependencies.discoverFetch = () =>
+    Promise.reject(new Error('network down'));
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   const text = stdoutText(out);
@@ -127,7 +128,7 @@ void test('scan-discover exits non-zero when every selected source fails', async
 
 void test('scan-discover one failing source still exits zero', async () => {
   const { ctx } = discoverCtx();
-  ctx.deps.discoverFetch = (url) => {
+  ctx.dependencies.discoverFetch = (url) => {
     if (url === RSS_URL) {
       return Promise.resolve(
         textRes('<?xml version="1.0"?><rss><channel></channel></rss>'),

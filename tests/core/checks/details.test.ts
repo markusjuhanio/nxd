@@ -8,7 +8,12 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { getDetails } from '../../../core/checks/details.ts';
-import { bin, FIXTURE_NOW, fixtureCtx, makeRunner } from '../../helpers.ts';
+import {
+  FIXTURE_NOW,
+  fixtureCtx,
+  makeRunner,
+  programPaths,
+} from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
 const NOW_SEC = Math.floor(NOW / 1000);
@@ -28,12 +33,12 @@ void test('getDetails log window → typed rows', async () => {
   );
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.journalctl]: () => ({
+    [programPaths.journalctl]: () => ({
       stdout:
         'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1 DPT=853 LEN=60\n',
     }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const d = await getDetails(ctx);
   // the whole window is `other`: 5 reqs, highest count first with
   // reverse whole-line order for ties (statuses 500 before 404, the

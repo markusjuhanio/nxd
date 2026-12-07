@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // sync-dnsdist-cert.ts — weekly dnsdist cert sync; command logic lives in
 // core/dnsdist/dnsdist.ts
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { syncDnsdistCert } from '../../core/dnsdist/dnsdist.ts';
@@ -10,10 +10,10 @@ import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 export const main = async (
   ctx: ServerContext,
   _args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   await syncDnsdistCert(ctx);
-  io.out.write('dnsdist certificate synced and dnsdist restarted\n');
+  io.stdout.write('dnsdist certificate synced and dnsdist restarted\n');
   return 0;
 };
 

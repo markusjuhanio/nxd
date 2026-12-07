@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // usage.ts — prints queries and block percentage per account and profile
 // from core/dnsdist/usage.ts getUsage ([days] defaults to 1 = today).
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { getUsage } from '../../core/dnsdist/usage.ts';
@@ -36,7 +36,11 @@ const sortRows = (rows: SortRow[]): SortRow[] => {
   return rows.sort((a, b) => b.n - a.n || compareStrings(a.line, b.line));
 };
 
-export const main = (ctx: ServerContext, args: string[], io: Io): number => {
+export const main = (
+  ctx: ServerContext,
+  args: string[],
+  io: CommandStreams,
+): number => {
   const raw = args[0] || '1'; // unset or empty means 1
   const days = /^[0-9]+$/.test(raw) ? Number(raw) : null;
   // 3660 is generous; per-profile rows older than 90 days are trimmed,
@@ -106,7 +110,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
       out += `  ${padLeft(e.value, 6)} · ${e.key === 'ip' ? 'per-IP limit' : e.key}\n`;
     }
   }
-  io.out.write(out);
+  io.stdout.write(out);
   return 0;
 };
 

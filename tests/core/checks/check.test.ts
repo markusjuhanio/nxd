@@ -26,11 +26,11 @@ import {
 } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
 import {
-  bin,
   dropStore,
   FIXTURE_NOW,
   fixtureCtx,
   makeRunner,
+  programPaths,
 } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
@@ -39,12 +39,12 @@ void test('getCheck degraded run → typed data', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: (argv) =>
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: (argv) =>
       argv.includes('rsyslog') ? { stdout: 'active\n' } : { stdout: '' },
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = () =>
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ tag_name: 'v9.9.9' }),
       ok: true,
@@ -61,7 +61,7 @@ void test('getCheck degraded run → typed data', async () => {
   // no baseline → no-baseline result, 'files' warn
   assert.equal(d.files.kind, 'no-baseline');
   assert.ok(d.warn.includes('files'));
-  // the missing update snapshot was refreshed through ctx.deps.updateFetch
+  // the missing update snapshot was refreshed through ctx.dependencies.updateFetch
   const statusFile = join(ctx.nxdUpdatesDir, 'status');
   assert.ok(existsSync(statusFile));
   const text = readFileSync(statusFile, 'utf8');
@@ -84,12 +84,12 @@ void test('getCheck warns listening when the ss probe fails', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = () =>
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ tag_name: 'v9.9.9' }),
       ok: true,
@@ -107,10 +107,10 @@ void test('getCheck missing store → degraded counts', async () => {
   dropStore(ctx);
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const d = await getCheck(ctx);
   assert.deepEqual(d.counts, { accounts: 0, profiles: 0, users: 0 });
   // a missing store reads unknown for the Entries row too
@@ -124,10 +124,10 @@ void test('getCheck lists fetch status → CheckData.lists + lists warn', async 
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const nowSec = Math.floor(NOW / 1000);
   // fixtureCtx's seeded store has an empty lists table → warn
   const d = await getCheck(ctx);
@@ -190,16 +190,16 @@ void test('getCheck CADDY-OUT kernel line → caddy-out warn', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.journalctl]: (argv) =>
+    [programPaths.journalctl]: (argv) =>
       argv.includes('_TRANSPORT=kernel')
         ? {
             stdout:
               'Nov 16 12:34:59 mini kernel: [CADDY-OUT] SRC=10.0.0.1 DST=198.51.100.9 DPT=80\n',
           }
         : { stdout: '' },
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const d = await getCheck(ctx);
   assert.ok(d.warn.includes('caddy-out'));
 });
@@ -211,11 +211,11 @@ void test('getCheck upstream states → upstream data + fallback warns', async (
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = () =>
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ tag_name: 'v9.9.9' }),
       ok: true,
@@ -270,10 +270,10 @@ void test('getCheck DoH dump → doh reqs + lastTs', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   // no file → 0/never
   let d = await getCheck(ctx);
   assert.deepEqual(d.doh, { lastTs: null, reqs: 0 });
@@ -300,11 +300,11 @@ void test('getCheck jobs record → CheckData.jobs + jobs warn', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   });
-  ctx.deps.runner = runner;
-  ctx.deps.updateFetch = () =>
+  ctx.dependencies.runner = runner;
+  ctx.dependencies.updateFetch = () =>
     Promise.resolve({
       json: () => Promise.resolve({ tag_name: 'v9.9.9' }),
       ok: true,
@@ -358,8 +358,8 @@ void test('getCheck jobs record → CheckData.jobs + jobs warn', async () => {
 const checkRunner = () =>
   makeRunner({
     '*': () => ({ stdout: '' }),
-    [bin.journalctl]: () => ({ stdout: '' }),
-    [bin.systemctl]: () => ({ stdout: 'active\n' }),
+    [programPaths.journalctl]: () => ({ stdout: '' }),
+    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   }).runner;
 
 const insertCandidate = (
@@ -384,7 +384,7 @@ const insertCandidate = (
 
 void test('getCheck scan-review warn follows unreviewed candidates', async () => {
   const { ctx } = fixtureCtx();
-  ctx.deps.runner = checkRunner();
+  ctx.dependencies.runner = checkRunner();
   // no queue DB at all → null scanReview, no warn, and the check must
   // not create queue.sqlite as a side effect
   let d = await getCheck(ctx);
@@ -407,7 +407,7 @@ void test('getCheck scan-review warn follows unreviewed candidates', async () =>
 
 void test('getCheck unreadable queue DB → null scanReview, no warn', async () => {
   const { ctx } = fixtureCtx();
-  ctx.deps.runner = checkRunner();
+  ctx.dependencies.runner = checkRunner();
   mkdirSync(ctx.scanDir, { recursive: true });
   writeFileSync(scanQueueDbPath(ctx), 'not a sqlite database\n');
   const d = await getCheck(ctx);
@@ -418,7 +418,7 @@ void test('getCheck unreadable queue DB → null scanReview, no warn', async () 
 
 void test('getCheck scanDiscovery lists per-source last runs', async () => {
   const { ctx } = fixtureCtx();
-  ctx.deps.runner = checkRunner();
+  ctx.dependencies.runner = checkRunner();
   // no queue DB → null, like scanReview, and no db is created
   let d = await getCheck(ctx);
   assert.equal(d.scanDiscovery, null);
@@ -441,7 +441,7 @@ void test('getCheck scanDiscovery lists per-source last runs', async () => {
 // soonest expiry behind the DOMAIN SCAN section's Entries row
 void test('getCheck scanEntries counts active rows and the soonest expiry', async () => {
   const { ctx } = fixtureCtx();
-  ctx.deps.runner = checkRunner();
+  ctx.dependencies.runner = checkRunner();
   let d = await getCheck(ctx);
   assert.deepEqual(d.scanEntries, { active: 0, soonestMs: null });
   const db = openStore(ctx.dataDb);
@@ -492,7 +492,7 @@ void test('getCheck scanEntries counts active rows and the soonest expiry', asyn
 // the old bare-response format both pass
 void test('getCheck ovh-dyn log → ovh-dyn warn', async () => {
   const { ctx } = fixtureCtx();
-  ctx.deps.runner = checkRunner();
+  ctx.dependencies.runner = checkRunner();
   // two labeled lines → no warn (the file's real mtime is after
   // FIXTURE_NOW, so the freshness check passes)
   writeFileSync(
@@ -511,12 +511,12 @@ void test('getCheck ovh-dyn log → ovh-dyn warn', async () => {
   assert.ok(d.warn.includes('ovh-dyn'));
   // a missing/empty log warns too
   const { ctx: ctx3 } = fixtureCtx();
-  ctx3.deps.runner = checkRunner();
+  ctx3.dependencies.runner = checkRunner();
   d = await getCheck(ctx3);
   assert.ok(d.warn.includes('ovh-dyn'));
   // good lines but a stale mtime → warn
   const { ctx: ctx2 } = fixtureCtx();
-  ctx2.deps.runner = checkRunner();
+  ctx2.dependencies.runner = checkRunner();
   writeFileSync(
     ctx2.ovhDynLog,
     'dns.nxd.fi nochg 192.0.2.1\nnxd.fi nochg 192.0.2.1\n',

@@ -12,7 +12,7 @@ import { parseRatelimitEntries } from '../dnsdist/ratelimit.ts';
 import { dohDelta, dohDump } from '../dnsdist/stats.ts';
 import { formatLocalDateTime } from '../pure/format.ts';
 import { parseWgShowRows } from '../pure/wireguard.ts';
-import { bin } from '../runtime/bin.ts';
+import { programPaths } from '../runtime/bin.ts';
 import { stream } from '../runtime/exec-stream.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
@@ -91,9 +91,9 @@ export const liveEvents = async (
   const tagger = await makeIpTagger(ctx);
 
   // clear the screen, then the header
-  await run([bin.clear], {
+  await run([programPaths.clear], {
     allowFail: true,
-    runner: ctx.deps.runner,
+    runner: ctx.dependencies.runner,
     stdout: 'inherit',
   });
   emit(
@@ -101,11 +101,11 @@ export const liveEvents = async (
   );
 
   const handles: StreamHandle[] = [];
-  const opts = { runner: ctx.deps.runner, stderr: 'ignore' as const }; // silent probes
+  const opts = { runner: ctx.dependencies.runner, stderr: 'ignore' as const }; // silent probes
 
   // access.log: every line is WEB (DoH no longer logs there)
   handles.push(
-    stream([bin.tail, '-n0', '-F', `${ctx.caddyLogDir}/access.log`], {
+    stream([programPaths.tail, '-n0', '-F', `${ctx.caddyLogDir}/access.log`], {
       ...opts,
       onLine: serialized(async (line) => {
         const e = caddyEntry(line);
@@ -219,21 +219,24 @@ export const liveEvents = async (
     );
   };
   handles.push(
-    stream([bin.journalctl, '-k', '-f', '-n0', '--no-pager', '-o', 'short'], {
-      ...opts,
-      onLine: (line) => {
-        fwLine(line);
-        dotLine(line);
-        outLine(line);
+    stream(
+      [programPaths.journalctl, '-k', '-f', '-n0', '--no-pager', '-o', 'short'],
+      {
+        ...opts,
+        onLine: (line) => {
+          fwLine(line);
+          dotLine(line);
+          outLine(line);
+        },
       },
-    }),
+    ),
   );
 
   // SSH logins and sudo commands
   handles.push(
     stream(
       [
-        bin.journalctl,
+        programPaths.journalctl,
         '-f',
         '-n0',
         '--no-pager',
@@ -319,7 +322,7 @@ export const liveEvents = async (
 
   // file changes from the admin-audit log
   handles.push(
-    stream([bin.tail, '-n0', '-F', `${ctx.adminAuditDir}/files.log`], {
+    stream([programPaths.tail, '-n0', '-F', `${ctx.adminAuditDir}/files.log`], {
       ...opts,
       onLine: (line) => {
         // the time chars of the first field, and the rest of the line
@@ -386,9 +389,9 @@ export const liveEvents = async (
   const wgShow = async (what: string): Promise<string> => {
     try {
       return (
-        await run([bin.wg, 'show', 'wg0', what], {
+        await run([programPaths.wg, 'show', 'wg0', what], {
           allowFail: true,
-          runner: ctx.deps.runner,
+          runner: ctx.dependencies.runner,
           stderr: 'ignore', // silent probe
         })
       ).stdout;

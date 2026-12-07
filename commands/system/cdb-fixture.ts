@@ -19,7 +19,7 @@ import {
 import { basename, dirname, join } from 'node:path';
 
 import type { CdbEntry } from '../../core/cdb/write.ts';
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { wireName } from '../../core/cdb/names.ts';
@@ -60,7 +60,11 @@ const V2: CdbEntry[] = [
   { key: wireName('ads.example.com'), value: Buffer.from('192.0.2.21') },
 ];
 
-export const main = (ctx: ServerContext, args: string[], io: Io): number => {
+export const main = (
+  ctx: ServerContext,
+  args: string[],
+  io: CommandStreams,
+): number => {
   if (args.length !== 2) {
     throw new NxdError('usage', USAGE);
   }
@@ -101,7 +105,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
       throw new NxdError('invalid', `unknown variant: ${variant}`);
   }
   writeFileSync(join(dir, 'VERSION'), `${variant}\n`);
-  io.out.write(
+  io.stdout.write(
     `blocklist.cdb: ${variant === 'missing' ? 'removed' : variant}\nVERSION: ${variant}\n`,
   );
   return 0;

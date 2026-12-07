@@ -11,7 +11,11 @@ import {
   validName,
   validUserName,
 } from '../../core/pure/validate.ts';
-import { type Io, isMainModule, runEntry } from '../../core/runtime/cli.ts';
+import {
+  type CommandStreams,
+  isMainModule,
+  runEntry,
+} from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import {
   getProfile,
@@ -79,7 +83,7 @@ export const allowedActions: {
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   const inputAction = args[0] as ActionKey;
   const inputArgs: string[] = args.slice(1);
@@ -97,12 +101,12 @@ export const main = async (
   const fn = entry.action;
 
   try {
-    io.out.write(`${JSON.stringify(await fn(ctx, inputArgs))}\n`);
+    io.stdout.write(`${JSON.stringify(await fn(ctx, inputArgs))}\n`);
     return 0;
   } catch (err) {
     // if error happens in the called function, propagate it to ctl.ts
     if (err instanceof NxdError) {
-      io.out.write(
+      io.stdout.write(
         `${JSON.stringify({ error: { kind: err.kind, message: err.message } })}\n`,
       );
     }

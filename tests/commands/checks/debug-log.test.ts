@@ -8,11 +8,11 @@ import { main } from '../../../commands/checks/debug-log.ts';
 import { formatLocalTime } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  bin,
   FIXTURE_NOW,
   fixtureCtx,
   makeIo,
   makeRunner,
+  programPaths,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
@@ -28,8 +28,10 @@ void test('debug-log', async () => {
   const { ctx } = fixtureCtx({
     rows: { debug: [{ acct: 'a1x', epoch: String(exp), user: 'liisa' }] },
   });
-  const { runner } = makeRunner({ [bin.tail]: () => ({ stdout: TAIL_LINES }) });
-  ctx.deps.runner = runner;
+  const { runner } = makeRunner({
+    [programPaths.tail]: () => ({ stdout: TAIL_LINES }),
+  });
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa'], io), 0);
   assert.equal(stderrText(err), '');
@@ -45,8 +47,10 @@ void test('debug-log tty colors results', async () => {
   const { ctx } = fixtureCtx({
     rows: { debug: [{ acct: 'a1x', epoch: String(exp), user: 'liisa' }] },
   });
-  const { runner } = makeRunner({ [bin.tail]: () => ({ stdout: TAIL_LINES }) });
-  ctx.deps.runner = runner;
+  const { runner } = makeRunner({
+    [programPaths.tail]: () => ({ stdout: TAIL_LINES }),
+  });
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo(true);
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa'], io), 0);
   assert.equal(stderrText(err), '');
@@ -65,7 +69,7 @@ void test('debug-log tty colors every result', async () => {
     rows: { debug: [{ acct: 'a1x', epoch: String(exp), user: 'liisa' }] },
   });
   const { runner } = makeRunner({
-    [bin.tail]: () => ({
+    [programPaths.tail]: () => ({
       stdout:
         '12:00:01 default A a.example.com ok\n' +
         '12:00:02 default A b.example.com blocked (ads)\n' +
@@ -75,7 +79,7 @@ void test('debug-log tty colors every result', async () => {
         'garbage line\n',
     }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo(true);
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa'], io), 0);
   assert.equal(stderrText(err), '');

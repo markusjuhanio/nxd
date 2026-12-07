@@ -11,8 +11,8 @@ import { gunzipSync } from 'node:zlib';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { compareStrings } from '../pure/format.ts';
-import { bin } from '../runtime/bin.ts';
-import { caddyEnv } from '../runtime/config.ts';
+import { programPaths } from '../runtime/bin.ts';
+import { caddyEnvironment } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
@@ -27,7 +27,7 @@ const versionProbe = async (
   try {
     const r = await run([path, 'version'], {
       allowFail: true,
-      runner: ctx.deps.runner,
+      runner: ctx.dependencies.runner,
     });
     return r.stdout.replace(/\n+$/, '');
   } catch {
@@ -52,14 +52,14 @@ export const updateCaddy = async (
   try {
     const built = join(work, 'caddy');
 
-    emit(`old version: ${await versionProbe(ctx, bin.caddy)}`, 'out');
+    emit(`old version: ${await versionProbe(ctx, programPaths.caddy)}`, 'out');
 
     // GOMAXPROCS=2 xcaddy build; the PATH addition is scoped to this
     // child — xcaddy's `go` lookup is the only PATH consumer, every
     // other argv[0] is absolute
     await run(
       [
-        bin.xcaddy,
+        programPaths.xcaddy,
         'build',
         '--with',
         'github.com/caddy-dns/ovh',
@@ -73,7 +73,7 @@ export const updateCaddy = async (
           GOMAXPROCS: '2',
           PATH: `${process.env.PATH ?? ''}:/usr/local/go/bin:/home/markus/go/bin`,
         },
-        runner: ctx.deps.runner,
+        runner: ctx.dependencies.runner,
         stdout: 'inherit',
       },
     );
@@ -81,7 +81,7 @@ export const updateCaddy = async (
     // a failing list-modules is fatal (no allowFail); the module
     // check is a substring match
     const mods = (
-      await run([built, 'list-modules'], { runner: ctx.deps.runner })
+      await run([built, 'list-modules'], { runner: ctx.dependencies.runner })
     ).stdout;
     if (!mods.includes('ovh')) {
       throw new NxdError('failed', 'ovh module missing');
@@ -96,25 +96,32 @@ export const updateCaddy = async (
       return 'built';
     }
 
-    // validate with the shared service env (caddyEnv)
+    // validate with the shared service env (caddyEnvironment)
     await run([built, 'validate', '--config', ctx.caddyfile], {
-      env: caddyEnv(ctx),
-      runner: ctx.deps.runner,
+      env: caddyEnvironment(ctx),
+      runner: ctx.dependencies.runner,
       stdout: 'inherit',
     });
 
     // chown logs, back up the binary, stop, install, start
-    await run([bin.chown, '-R', 'caddy:caddy', ctx.caddyLogDir], {
-      runner: ctx.deps.runner,
+    await run([programPaths.chown, '-R', 'caddy:caddy', ctx.caddyLogDir], {
+      runner: ctx.dependencies.runner,
     });
-    await run([bin.cp, bin.caddy, `${bin.caddy}.prev`], {
-      runner: ctx.deps.runner,
+    await run(
+      [programPaths.cp, programPaths.caddy, `${programPaths.caddy}.prev`],
+      {
+        runner: ctx.dependencies.runner,
+      },
+    );
+    await run([programPaths.systemctl, 'stop', 'caddy'], {
+      runner: ctx.dependencies.runner,
     });
-    await run([bin.systemctl, 'stop', 'caddy'], { runner: ctx.deps.runner });
-    await run([bin.install, '-m', '755', built, bin.caddy], {
-      runner: ctx.deps.runner,
+    await run([programPaths.install, '-m', '755', built, programPaths.caddy], {
+      runner: ctx.dependencies.runner,
     });
-    await run([bin.systemctl, 'start', 'caddy'], { runner: ctx.deps.runner });
+    await run([programPaths.systemctl, 'start', 'caddy'], {
+      runner: ctx.dependencies.runner,
+    });
 
     // the new binary gets 3 s to come up
     await setTimeout(3000);
@@ -122,17 +129,20 @@ export const updateCaddy = async (
     // a spawn failure counts as inactive → the restore path below
     let active = false;
     try {
-      const r = await run([bin.systemctl, 'is-active', '--quiet', 'caddy'], {
-        allowFail: true,
-        runner: ctx.deps.runner,
-      });
+      const r = await run(
+        [programPaths.systemctl, 'is-active', '--quiet', 'caddy'],
+        {
+          allowFail: true,
+          runner: ctx.dependencies.runner,
+        },
+      );
       active = r.code === 0;
     } catch {
       active = false;
     }
     if (active) {
       emit(
-        `ok: Caddy running, version ${await versionProbe(ctx, bin.caddy)}`,
+        `ok: Caddy running, version ${await versionProbe(ctx, programPaths.caddy)}`,
         'out',
       );
       return 'installed';
@@ -141,10 +151,21 @@ export const updateCaddy = async (
     // restore caddy.prev; a failing restore command throws ExecError
     // → its own exit code via runMain
     emit('Caddy failed to start, restoring previous binary', 'err');
-    await run([bin.install, '-m', '755', `${bin.caddy}.prev`, bin.caddy], {
-      runner: ctx.deps.runner,
+    await run(
+      [
+        programPaths.install,
+        '-m',
+        '755',
+        `${programPaths.caddy}.prev`,
+        programPaths.caddy,
+      ],
+      {
+        runner: ctx.dependencies.runner,
+      },
+    );
+    await run([programPaths.systemctl, 'start', 'caddy'], {
+      runner: ctx.dependencies.runner,
     });
-    await run([bin.systemctl, 'start', 'caddy'], { runner: ctx.deps.runner });
     return 'failed';
   } finally {
     rmSync(work, { force: true, recursive: true });

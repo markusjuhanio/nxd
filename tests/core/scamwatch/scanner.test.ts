@@ -1,7 +1,7 @@
 // Tests for core/scamwatch/scanner.ts and core/scamwatch/verdicts.ts —
 // validation, the fixed candidate rule, Devin request shape, failure
 // handling, timeout and artifact writes.
-// ctx.deps.devinFetch is faked; no network call or child program runs.
+// ctx.dependencies.devinFetch is faked; no network call or child program runs.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -91,7 +91,7 @@ const scanCtx = () => {
     { devinApiEnv: `DEVIN_API_KEY=${TOKEN}\nDEVIN_ORG_ID=${ORG}\n` },
     NOW,
   );
-  ctx.deps.sleep = () => Promise.resolve();
+  ctx.dependencies.sleep = () => Promise.resolve();
   return { ctx, dir };
 };
 
@@ -205,7 +205,7 @@ void test('scanDomain rejects an invalid mode before any API request', async () 
     `DEVIN_API_KEY=${TOKEN}\nDEVIN_ORG_ID=${ORG}\nDEVIN_MODE=bogus\n`,
   );
   const { calls, fetchFn } = fakeDevin(() => session('running'));
-  ctx.deps.devinFetch = fetchFn;
+  ctx.dependencies.devinFetch = fetchFn;
 
   await assert.rejects(scanDomain(ctx, 'example.com'), (error) => {
     const message = (error as Error).message;
@@ -232,7 +232,7 @@ void test('scanDomain uses a configured mode and an empty mode keeps lite', asyn
     const { calls, fetchFn } = fakeDevin((_url, init) =>
       init.method === 'POST' ? session('running') : session('exit', output()),
     );
-    ctx.deps.devinFetch = fetchFn;
+    ctx.dependencies.devinFetch = fetchFn;
 
     await scanDomain(ctx, 'example.com');
     const body = JSON.parse(calls[0]?.init.body ?? '{}') as Record<
@@ -253,7 +253,7 @@ void test('scanDomain rejects invalid domains before reading config', async () =
 
 void test('scanDomain reports API failure and request failure without the token', async () => {
   const { ctx } = scanCtx();
-  ctx.deps.devinFetch = () =>
+  ctx.dependencies.devinFetch = () =>
     Promise.resolve(jsonRes({ error: 'broken' }, 500));
   try {
     await scanDomain(ctx, 'example.com');
@@ -264,7 +264,7 @@ void test('scanDomain reports API failure and request failure without the token'
     assert.equal(message.includes(TOKEN), false);
   }
 
-  ctx.deps.devinFetch = () => Promise.reject(new Error('network down'));
+  ctx.dependencies.devinFetch = () => Promise.reject(new Error('network down'));
   try {
     await scanDomain(ctx, 'example.com');
     assert.fail('expected request failure');
@@ -285,7 +285,7 @@ void test('scanDomain times out after 90 incomplete polls', async () => {
     gets++;
     return session('running');
   });
-  ctx.deps.devinFetch = fetchFn;
+  ctx.dependencies.devinFetch = fetchFn;
   await assert.rejects(scanDomain(ctx, 'example.com'), /devin scan timed out/);
   assert.equal(gets, 90);
 });
@@ -295,7 +295,7 @@ void test('scanDomain rejects terminal sessions and malformed structured output'
   const terminal = fakeDevin((_url, init) =>
     init.method === 'POST' ? session('running') : session('error'),
   );
-  ctx.deps.devinFetch = terminal.fetchFn;
+  ctx.dependencies.devinFetch = terminal.fetchFn;
   await assert.rejects(
     scanDomain(ctx, 'example.com'),
     /devin scan ended without complete output: error/,
@@ -306,7 +306,7 @@ void test('scanDomain rejects terminal sessions and malformed structured output'
       ? session('running')
       : session('exit', { scan_complete: true }),
   );
-  ctx.deps.devinFetch = malformed.fetchFn;
+  ctx.dependencies.devinFetch = malformed.fetchFn;
   await assert.rejects(
     scanDomain(ctx, 'example.com'),
     /devin structured output invalid:/,
@@ -317,7 +317,7 @@ void test('scanDomain rejects terminal sessions and malformed structured output'
       ? session('running')
       : session('exit', output(), { acus_consumed: '3' }),
   );
-  ctx.deps.devinFetch = badUsage.fetchFn;
+  ctx.dependencies.devinFetch = badUsage.fetchFn;
   await assert.rejects(
     scanDomain(ctx, 'example.com'),
     /devin api response invalid: acus_consumed/,
@@ -332,7 +332,7 @@ void test('scanDomain rejects terminal sessions and malformed structured output'
           status_detail: 'usage_limit_exceeded',
         }),
   );
-  ctx.deps.devinFetch = capped.fetchFn;
+  ctx.dependencies.devinFetch = capped.fetchFn;
   try {
     await scanDomain(ctx, 'example.com');
     assert.fail('expected capped scan failure');
@@ -377,7 +377,7 @@ void test('scanDomain creates a lite capped disposable session and writes root-o
           on_demand_usage: 0.12,
         }),
   );
-  ctx.deps.devinFetch = fetchFn;
+  ctx.dependencies.devinFetch = fetchFn;
 
   const result = await scanDomain(ctx, 'POSTI-EXAMPLE.COM.');
   assert.equal(result.domain, 'posti-example.com');
@@ -492,7 +492,7 @@ void test('scanDomainAttempt returns structured poll failure data and evidence',
           on_demand_usage: 0.04,
         }),
   );
-  ctx.deps.devinFetch = fetchFn;
+  ctx.dependencies.devinFetch = fetchFn;
 
   const attempt = await scanDomainAttempt(ctx, 'failure-example.com');
   assert.equal(attempt.ok, false);

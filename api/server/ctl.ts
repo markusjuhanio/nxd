@@ -1,6 +1,6 @@
 import type { ApiCtlResult } from '../../commands/api/api-ctl.ts';
 
-import { bin } from '../../core/runtime/bin.ts';
+import { programPaths } from '../../core/runtime/bin.ts';
 import { NxdError, type NxdErrorKind } from '../../core/runtime/errors.ts';
 import { run, type Runner } from '../../core/runtime/exec.ts';
 
@@ -14,7 +14,7 @@ export const ctl = async <T extends keyof ApiCtlResult>(
 ): Promise<ApiCtlResult[T]> => {
   const r = await run(
     [
-      bin.sudo,
+      programPaths.sudo,
       '-n',
       '/usr/bin/node',
       '/opt/nxd/commands/api/api-ctl.ts',

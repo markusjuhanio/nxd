@@ -1,30 +1,26 @@
-## [2026-12-07 16:06] [nxd] [main] readability R9a format helpers
+## [2026-12-07 17:31] [nxd] [main] readability R9b runtime
 
-**Objective & Rationale**: make the shared formatting helpers read like the owner's API code — clear full-word names and plain-English comments — without changing command behavior or output.
+**Objective & Rationale**: make the shared runtime code read like the owner's API code — clear full-word names and plain-English comments — without changing command behavior or output.
 
 **Implementation Plan Summary**:
-- Plan: [readability-r9a-format-helpers.md](file:///Users/markus/nxd/.agents/plans/readability-r9a-format-helpers.md) — approved by owner 2026-12-07.
-- Rename 18 unclear helpers in `core/pure/format.ts`, update every caller/test in the same commit, and update current comments that name them.
-- Add the project naming rule to `docs/ki/conventions.md` and record the wider R9 readability series in `docs/plans/roadmap.md`.
+- Plan: [readability-r9b-runtime.md](file:///Users/markus/nxd/.agents/plans/readability-r9b-runtime.md) — approved by owner 2026-12-07.
+- Rename unclear runtime API names in one atomic pass, update every caller and test, and keep `ServerContext` path fields unchanged.
+- Rewrite cryptic runtime comments and local names in plain English; no file moves or behavior changes.
 
 **Walkthrough Summary**:
-- Plan review ran 3 rounds; round 1 found a wrong `check` expectation and missed comment references, round 2 found one missed test-name reference, round 3 was clean.
-- Renamed 359 identifiers in 51 TypeScript files with an identifier-aware script, then rewrote `core/pure/format.ts` comments and unclear local names in plain English.
-- Updated current comment/test/doc references, the project readability rule, the shared-core KI and the R9 roadmap entry.
-- The old scratch probe `.agents/report-probe.cjs` blocked repo-wide ESLint; owner chose to delete it, then the full check passed.
-- Change review round 1 was clean; round 2 checked the roadmap done-mark delta and was clean.
-- Committed and pushed `848003c`; the owner deployed it and all server checks passed.
+- Plan review round 1 found two missing KI files, inaccurate line references and a fragile syntax-check command; round 2 was clean.
+- Renamed 1,938 identifiers in 185 TypeScript files with an identifier-aware script, then clarified runtime-local names and comments.
+- Updated current test, comment and KI references; dated history in `docs/ki/core/README.md` and the roadmap stayed unchanged.
+- The first full check found only import/object ordering fallout from longer names; ESLint auto-fix and Prettier corrected it.
+- Change review round 1 found six stale comment references; they were fixed, and round 2 was clean.
 
 **Evidence**:
 - Verified: owner approved the plan — owner answer this session.
 - Verified: `npm run check` passed typecheck, ESLint, Prettier and 913/913 tests — command output this session.
 - Verified: `node --check` passed every changed TypeScript file — command output this session.
-- Verified: TypeScript string literals were unchanged except intended test names — AST comparison command this session.
+- Verified: TypeScript string literals were unchanged after normalizing the intended helper renames — AST comparison command this session.
 - Verified: change review round 2 had no findings — `.agents/reports/verification-findings.md` read this session.
-- Verified: `deploy` reported commit `848003c` deployed — owner-pasted output this session.
-- Verified: `file-check` reported `Files · OK` — owner-pasted output this session.
-- Verified: `file-check accept` reported `baseline saved:` — owner-pasted output this session.
-- Verified: `check` reported `WORKS` — owner-pasted output this session.
+- Unverified: deploy and server health on mini — owner runs `deploy`, `file-check`, `file-check accept` and `check` after push.
 
 **Execution Rules**:
 - No behavior or output change; no file moves; deploy verification by the owner after commit and push.
@@ -34,19 +30,19 @@
 - [x] implement the approved readability changes
 - [x] run local checks and fix failures
 - [x] independent change review
-- [x] commit and push
-- [x] owner deploy verification: `deploy`, `file-check`, `file-check accept`, `check`
+- [ ] commit and push
+- [ ] owner deploy verification: `deploy`, `file-check`, `file-check accept`, `check`
 
 **Blockers**: None
 
-**Files Modified**: `core/pure/format.ts` + 53 caller/test TypeScript files; `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
-**Plan**: /Users/markus/nxd/.agents/plans/readability-r9a-format-helpers.md
-**Git Context**: `848003c clarify core formatting helper names`
-**Cycle**: Started 2026-12-07 14:59; Finished 2026-12-07 16:06; Plan rounds 3; Change rounds 2; Owner steps 4/4
+**Files Modified**: 185 TypeScript files across `core/runtime`, callers and tests; `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/{02-profiles-and-filtering,04-operations-and-deploy,05-monitoring-and-cli,06-conventions}.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
+**Plan**: /Users/markus/nxd/.agents/plans/readability-r9b-runtime.md
+**Git Context**: None if no commits
+**Cycle**: Started 2026-12-07 15:05; Finished -; Plan rounds 2; Change rounds 2; Owner steps 0/4
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (848003c)
-**Deployed**: Yes (848003c)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 

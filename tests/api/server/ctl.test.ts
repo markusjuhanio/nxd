@@ -7,16 +7,16 @@ import test from 'node:test';
 
 import { ctl } from '../../../api/server/ctl.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { bin, makeRunner } from '../../helpers.ts';
+import { makeRunner, programPaths } from '../../helpers.ts';
 
 void test('ctl returns parsed stdout on exit 0', async () => {
   const { calls, runner } = makeRunner({
-    [bin.sudo]: () => ({ stdout: '{"account":"a1x"}\n' }),
+    [programPaths.sudo]: () => ({ stdout: '{"account":"a1x"}\n' }),
   });
   const result = await ctl('getAccount', ['a1x'], runner);
   assert.deepEqual(result, { account: 'a1x' });
   assert.deepEqual(calls[0]?.argv, [
-    bin.sudo,
+    programPaths.sudo,
     '-n',
     '/usr/bin/node',
     '/opt/nxd/commands/api/api-ctl.ts',
@@ -27,7 +27,7 @@ void test('ctl returns parsed stdout on exit 0', async () => {
 
 void test('ctl propagates the api-ctl error payload as NxdError', async () => {
   const { runner } = makeRunner({
-    [bin.sudo]: () => ({
+    [programPaths.sudo]: () => ({
       code: 1,
       stdout:
         '{"error":{"kind":"not-found","message":"unknown account: a1x"}}\n',
@@ -43,7 +43,7 @@ void test('ctl propagates the api-ctl error payload as NxdError', async () => {
 
 void test('ctl throws generic error on plain failure', async () => {
   const { runner } = makeRunner({
-    [bin.sudo]: () => ({ code: 1, stderr: 'boom' }),
+    [programPaths.sudo]: () => ({ code: 1, stderr: 'boom' }),
   });
   await assert.rejects(ctl('getAccount', ['a1x'], runner), (err) => {
     assert.ok(err instanceof NxdError);
@@ -55,7 +55,7 @@ void test('ctl throws generic error on plain failure', async () => {
 
 void test('ctl throws generic error on garbage stdout', async () => {
   const { runner } = makeRunner({
-    [bin.sudo]: () => ({ code: 1, stdout: 'not json' }),
+    [programPaths.sudo]: () => ({ code: 1, stdout: 'not json' }),
   });
   await assert.rejects(ctl('getAccount', ['a1x'], runner), (err) => {
     assert.ok(err instanceof NxdError);

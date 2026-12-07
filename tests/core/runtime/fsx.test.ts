@@ -1,6 +1,6 @@
 // Tests for core/runtime/fsx.ts — the bash [ -f ] / [ -r ] / tolerant-read
 // helpers, atomicWrite (mktemp+chmod+mv parity — public-stats,
-// update-check) and rmForce (rm -f parity — trim-caddy-log,
+// update-check) and forceRemoveFile (rm -f parity — trim-caddy-log,
 // public-stats).
 import assert from 'node:assert/strict';
 import {
@@ -19,11 +19,11 @@ import { test } from 'node:test';
 
 import {
   atomicWrite,
+  forceRemoveFile,
   isFile,
   isReadableFile,
-  mtimeSec,
+  modificationTimeSeconds,
   readIfExists,
-  rmForce,
 } from '../../../core/runtime/fsx.ts';
 import { makeCtx } from '../../helpers.ts';
 
@@ -50,32 +50,32 @@ void test('atomicWrite: missing parent → throws, nothing created', () => {
   assert.equal(existsSync(join(dir, 'nope')), false);
 });
 
-void test('rmForce: missing path is silent', () => {
+void test('forceRemoveFile: missing path is silent', () => {
   const dir = mkdtempSync(join(tmpdir(), 'nxd-fsx-'));
-  assert.equal(rmForce(join(dir, 'absent')), null);
+  assert.equal(forceRemoveFile(join(dir, 'absent')), null);
 });
 
-void test('rmForce: file and symlink are unlinked', () => {
+void test('forceRemoveFile: file and symlink are unlinked', () => {
   const dir = mkdtempSync(join(tmpdir(), 'nxd-fsx-'));
   const f = join(dir, 'f.log');
   writeFileSync(f, 'x');
-  assert.equal(rmForce(f), null);
+  assert.equal(forceRemoveFile(f), null);
   assert.equal(existsSync(f), false);
   // symlink → dir must be removed as a link, not reported "Is a directory"
   const sub = join(dir, 'sub');
   mkdirSync(sub);
   const link = join(dir, 'link');
   symlinkSync(sub, link);
-  assert.equal(rmForce(link), null);
+  assert.equal(forceRemoveFile(link), null);
   assert.equal(existsSync(link), false);
   assert.equal(existsSync(sub), true);
 });
 
-void test('rmForce: directory fails like rm without -r', () => {
+void test('forceRemoveFile: directory fails like rm without -r', () => {
   const dir = mkdtempSync(join(tmpdir(), 'nxd-fsx-'));
   const sub = join(dir, 'd');
   mkdirSync(sub);
-  assert.equal(rmForce(sub), 'Is a directory');
+  assert.equal(forceRemoveFile(sub), 'Is a directory');
   assert.equal(existsSync(sub), true);
 });
 
@@ -94,11 +94,11 @@ void test('fsx helpers', () => {
   assert.equal(isFile(dir), false);
 });
 
-void test('mtimeSec seconds and 0 on missing', () => {
+void test('modificationTimeSeconds seconds and 0 on missing', () => {
   const { dir } = makeCtx({});
   const f = join(dir, 'f');
   writeFileSync(f, 'x');
-  const mt = mtimeSec(f);
+  const mt = modificationTimeSeconds(f);
   assert.ok(mt > 0 && mt <= Math.floor(Date.now() / 1000));
-  assert.equal(mtimeSec(join(dir, 'missing')), 0);
+  assert.equal(modificationTimeSeconds(join(dir, 'missing')), 0);
 });

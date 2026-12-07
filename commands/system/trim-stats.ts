@@ -9,7 +9,7 @@ import { runJob } from '../../core/system/jobs.ts';
 
 export const main = async (ctx: ServerContext): Promise<number> => {
   return runJob(ctx, 'trim-stats', () => {
-    trimStats(ctx, ctx.deps.nowMs ?? Date.now());
+    trimStats(ctx, ctx.dependencies.nowMilliseconds ?? Date.now());
     return 0;
   });
 };

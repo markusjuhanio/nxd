@@ -7,7 +7,7 @@
 // non-empty run ends with the blocklist.cdb rebuild — the
 // `blocklist.cdb: … names` and `bundle: v<n>`/`unchanged` lines
 // follow the summary.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { listsUpdate } from '../../core/lists/fetch.ts';
@@ -19,7 +19,7 @@ import { runJob } from '../../core/system/jobs.ts';
 export const main = async (
   ctx: ServerContext,
   _args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   return runJob(ctx, 'lists-update', async () => {
     const { bundle, rows } = await listsUpdate(ctx);
@@ -30,16 +30,16 @@ export const main = async (
     for (const r of rows) {
       if (r.error === null) {
         ok++;
-        io.out.write(`ok ${r.names} ${r.url}\n`);
+        io.stdout.write(`ok ${r.names} ${r.url}\n`);
       } else {
-        io.out.write(`fail ${r.error} ${r.url}\n`);
+        io.stdout.write(`fail ${r.error} ${r.url}\n`);
       }
     }
 
-    io.out.write(`lists: ${ok}/${rows.length} ok\n`);
+    io.stdout.write(`lists: ${ok}/${rows.length} ok\n`);
     if (bundle !== null) {
-      io.out.write(`${blocklistSummary(bundle)}\n`);
-      io.out.write(
+      io.stdout.write(`${blocklistSummary(bundle)}\n`);
+      io.stdout.write(
         `bundle: ${bundle.status === 'unchanged' ? 'unchanged' : `v${bundle.version}`}\n`,
       );
     }

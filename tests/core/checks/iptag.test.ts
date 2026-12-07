@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { makeIpTagger } from '../../../core/checks/iptag.ts';
-import { bin } from '../../../core/runtime/bin.ts';
+import { programPaths } from '../../../core/runtime/bin.ts';
 import { makeCtx, makeRunner, type SpawnHandler } from '../../helpers.ts';
 
 // config.env DOMAIN=example.com; domain dig → home ip; -x digs → PTR names.
@@ -20,8 +20,8 @@ const tagger = async (
     }
     return { stdout: domainAnswer };
   };
-  const { runner } = makeRunner({ [bin.dig]: dig });
-  ctx.deps.runner = runner;
+  const { runner } = makeRunner({ [programPaths.dig]: dig });
+  ctx.dependencies.runner = runner;
   return makeIpTagger(ctx);
 };
 
@@ -69,7 +69,7 @@ void test('single-label host prints whole (cut 10), cache dedups digs', async ()
   let digs = 0;
   const { ctx } = makeCtx({ configEnv: 'DOMAIN=example.com\n' });
   const { runner } = makeRunner({
-    [bin.dig]: (argv) => {
+    [programPaths.dig]: (argv) => {
       digs++;
       if (argv.includes('-x')) {
         return { stdout: 'singlelabel.\n' };
@@ -77,7 +77,7 @@ void test('single-label host prints whole (cut 10), cache dedups digs', async ()
       return { stdout: '93.184.216.34\n' };
     },
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const t = await makeIpTagger(ctx);
   assert.equal(await t.tag('2.2.2.2'), 'singlelabe'); // 'singlelabel' cut to 10
   assert.equal(await t.tag('2.2.2.2'), 'singlelabe');

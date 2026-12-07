@@ -17,12 +17,12 @@ import { formatLocalIsoDateTime } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   awkHandler,
-  bin,
   findHandler,
   FIXTURE_NOW,
   makeCtx,
   makeIo,
   makeRunner,
+  programPaths,
   stderrText,
   stdoutText,
   xargsHandler,
@@ -33,11 +33,11 @@ const NOW = FIXTURE_NOW;
 void test('file-check no baseline', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { runner } = makeRunner({
-    [bin.awk]: awkHandler,
-    [bin.find]: findHandler,
-    [bin.xargs]: xargsHandler,
+    [programPaths.awk]: awkHandler,
+    [programPaths.find]: findHandler,
+    [programPaths.xargs]: xargsHandler,
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(fileCheckMain, ctx, [], io), 1);
   assert.equal(stdoutText(out), '');
@@ -52,11 +52,11 @@ void test('file-check accept/check/diff cycle', async () => {
   writeFileSync(join(fc, 'sub', 'b.txt'), 'world\n');
   symlinkSync('a.txt', join(fc, 'link'));
   const { runner } = makeRunner({
-    [bin.awk]: awkHandler,
-    [bin.find]: findHandler,
-    [bin.xargs]: xargsHandler,
+    [programPaths.awk]: awkHandler,
+    [programPaths.find]: findHandler,
+    [programPaths.xargs]: xargsHandler,
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
 
   // accept → files.base with sorted "path\thash" + "path\tlink:target"
   const io1 = makeIo();

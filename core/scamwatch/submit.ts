@@ -38,7 +38,7 @@ const submitCore = async (
     return { host, kind: precheck };
   }
 
-  const nowMs = ctx.deps.nowMs ?? Date.now();
+  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
   const budgetHost = scanBudgetHost(host);
   const db = openScanQueue(ctx);
   try {
@@ -163,7 +163,7 @@ export const submitBackgroundScan = async (
   source: string,
 ): Promise<ScanSubmitResult> => {
   const host = canonicalScanHost(input);
-  const nowMs = ctx.deps.nowMs ?? Date.now();
+  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
   const db = openScanQueue(ctx);
   try {
     const seen = db
@@ -210,7 +210,7 @@ export const requestScanRevalidation = (
   host: string,
   expiresMs: number,
 ): boolean => {
-  const nowMs = ctx.deps.nowMs ?? Date.now();
+  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
   const db = openScanQueue(ctx);
   try {
     const existing = getRow(db, host);
@@ -263,7 +263,7 @@ export const requestScanRevalidation = (
 // entry sweep and the scan): scan-published entries inside their last
 // REVALIDATE_AHEAD_MS get one background rescan per expiry.
 export const queueScanRevalidations = (ctx: ServerContext): number => {
-  const nowMs = ctx.deps.nowMs ?? Date.now();
+  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
   const due =
     readStore(ctx.dataDb, (db) =>
       listActiveScanEntryRows(db, nowMs).filter(

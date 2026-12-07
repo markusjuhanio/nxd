@@ -18,10 +18,10 @@ import { listSafesearchRows } from '../../../core/store/catalog.ts';
 import { readStore } from '../../../core/store/db.ts';
 import { safesearchUpdate } from '../../../core/system/safesearch.ts';
 import {
-  bin,
   digHandler,
   makeCtx,
   makeRunner,
+  programPaths,
   seedSafesearchRows,
   seedStore,
 } from '../../helpers.ts';
@@ -54,13 +54,13 @@ void test('safesearch-update writes on change', async () => {
   const { ctx } = makeCtx();
   seedStore(ctx); // the store exists; the safesearch table is empty
   const { calls, runner } = makeRunner({
-    [bin.dig]: digHandler(SAFE_ANSWERS),
+    [programPaths.dig]: digHandler(SAFE_ANSWERS),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   assert.deepEqual(await safesearchUpdate(ctx), { changed: true });
   assert.deepEqual(readStore(ctx.dataDb, listSafesearchRows), SAFE_ROWS);
   // 4 targets × A+AAAA (the bundle publish's install/cp calls ride along)
-  assert.equal(calls.filter((c) => c.argv[0] === bin.dig).length, 8);
+  assert.equal(calls.filter((c) => c.argv[0] === programPaths.dig).length, 8);
   // writeStore republished the bundle — the safe/<target> keys are in
   // the new config.cdb, values verbatim from the table
   const version = currentBundleVersion(ctx);
@@ -77,9 +77,9 @@ void test('safesearch-update no change', async () => {
   seedStore(ctx);
   seedSafesearchRows(ctx, SAFE_ROWS);
   const { runner } = makeRunner({
-    [bin.dig]: digHandler(SAFE_ANSWERS),
+    [programPaths.dig]: digHandler(SAFE_ANSWERS),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   assert.deepEqual(await safesearchUpdate(ctx), { changed: false });
   assert.deepEqual(readStore(ctx.dataDb, listSafesearchRows), SAFE_ROWS);
   // identical addresses → no write, no new bundle version
@@ -94,9 +94,9 @@ void test('safesearch-update resolve failure keeps the stored rows', async () =>
   delete answers['strict.bing.com A'];
   delete answers['strict.bing.com AAAA'];
   const { calls, runner } = makeRunner({
-    [bin.dig]: digHandler(answers),
+    [programPaths.dig]: digHandler(answers),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   // first empty target stops the run
   await assert.rejects(safesearchUpdate(ctx), (e: unknown) => {
     assert.ok(e instanceof NxdError);
@@ -114,9 +114,9 @@ void test('safesearch-update resolve failure keeps the stored rows', async () =>
 void test('safesearch-update refuses a missing store without creating it', async () => {
   const { ctx } = makeCtx(); // dataDb path does not exist
   const { runner } = makeRunner({
-    [bin.dig]: digHandler(SAFE_ANSWERS),
+    [programPaths.dig]: digHandler(SAFE_ANSWERS),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   await assert.rejects(safesearchUpdate(ctx), (e: unknown) => {
     assert.ok(e instanceof NxdError);
     assert.equal(e.kind, 'not-found');

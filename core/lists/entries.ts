@@ -83,7 +83,7 @@ export const scanEntryAdd = async (
   days: number,
 ): Promise<ScanEntryAddResult> => {
   const checked = scanEntryChecked(ctx, input, brandKey, days);
-  const nowMs = ctx.deps.nowMs ?? Date.now();
+  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
 
   const result = await writeStore(
     ctx,
@@ -140,7 +140,7 @@ export const scanEntryRemove = async (
 export const sweepScanEntries = async (
   ctx: ServerContext,
 ): Promise<{ expired: number }> => {
-  const nowMs = ctx.deps.nowMs ?? Date.now();
+  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
   const pending =
     readStore(ctx.dataDb, (db) => countExpiredScanEntries(db, nowMs)) ?? 0;
   if (pending === 0) {
@@ -197,7 +197,7 @@ export const scanEntryPublish = async (
     return { published: false, row: prior as ScanEntryRow };
   }
 
-  const nowMs = ctx.deps.nowMs ?? Date.now();
+  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
   const result = await writeStore(
     ctx,
     (db) => {

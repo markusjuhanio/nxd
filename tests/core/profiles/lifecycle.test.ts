@@ -16,7 +16,7 @@ import {
   rotateDownloadPath,
   rotateSni,
 } from '../../../core/profiles/lifecycle.ts';
-import { errText, NxdError } from '../../../core/runtime/errors.ts';
+import { errorText, NxdError } from '../../../core/runtime/errors.ts';
 import { readStore } from '../../../core/store/db.ts';
 import { listOwnDomainRows } from '../../../core/store/entities.ts';
 import { storeProfiles } from '../../../core/users/users.ts';
@@ -43,7 +43,7 @@ const kind = async (
   } catch (err) {
     assert.ok(
       err instanceof NxdError,
-      `expected NxdError, got ${errText(err)}`,
+      `expected NxdError, got ${errorText(err)}`,
     );
     return { kind: err.kind, message: err.message };
   }
@@ -51,10 +51,10 @@ const kind = async (
 };
 
 const lifeCtx = (ctx: ServerContext) => {
-  ctx.deps.dohProbe = doh200;
-  ctx.deps.dotQuery = dotIps(['192.0.2.1']);
-  ctx.deps.runner = lifeRunner().runner;
-  ctx.deps.sleep = noSleep;
+  ctx.dependencies.dohProbe = doh200;
+  ctx.dependencies.dotQuery = dotIps(['192.0.2.1']);
+  ctx.dependencies.runner = lifeRunner().runner;
+  ctx.dependencies.sleep = noSleep;
   seedAcmeCert(ctx); // certEnddate reads a real PEM now
 };
 

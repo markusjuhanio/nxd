@@ -5,7 +5,7 @@
 import type { ServerContext } from '../runtime/context.ts';
 
 import { compareStrings } from '../pure/format.ts';
-import { bin } from '../runtime/bin.ts';
+import { programPaths } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 
 // the spoof targets, kept in file order (not sorted).
@@ -32,7 +32,7 @@ export const resolveSafeSearchIps = async (
     try {
       const r = await run(
         [
-          bin.dig,
+          programPaths.dig,
           '+short',
           '+time=3',
           '+tries=2',
@@ -42,7 +42,7 @@ export const resolveSafeSearchIps = async (
           target,
           type,
         ],
-        { allowFail: true, runner: ctx.deps.runner },
+        { allowFail: true, runner: ctx.dependencies.runner },
       );
       lines.push(...r.stdout.split('\n'));
     } catch {

@@ -10,7 +10,7 @@ import {
   droppedPorts,
 } from '../../../core/checks/ports.ts';
 import { formatLocalDateTime } from '../../../core/pure/format.ts';
-import { bin } from '../../../core/runtime/bin.ts';
+import { programPaths } from '../../../core/runtime/bin.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
 import { makeCtx, makeRunner } from '../../helpers.ts';
 
@@ -72,14 +72,17 @@ void test('droppedPorts returns filtered lines; --since from reset', async () =>
     'kernel: [UFW BLOCK] IN=eth0 SRC=192.168.1.5 DST=1.2.3.4 PROTO=TCP SPT=1 DPT=22 LEN=60',
   ].join('\n');
   const { calls, runner } = makeRunner({
-    [bin.journalctl]: () => ({ stdout: `${journal}\n` }),
+    [programPaths.journalctl]: () => ({ stdout: `${journal}\n` }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   assert.deepEqual(await droppedPorts(ctx), [
     'kernel: [UFW BLOCK] IN=eth0 SRC=8.8.8.8 DST=1.2.3.4 PROTO=TCP SPT=1111 DPT=53 LEN=60',
   ]);
   const jargv = calls[0]?.argv ?? [];
-  assert.deepEqual(jargv.slice(0, 2), [bin.journalctl, '_TRANSPORT=kernel']);
+  assert.deepEqual(jargv.slice(0, 2), [
+    programPaths.journalctl,
+    '_TRANSPORT=kernel',
+  ]);
   assert.equal(jargv[2], '--since');
   assert.equal(
     jargv[3],
@@ -90,17 +93,17 @@ void test('droppedPorts returns filtered lines; --since from reset', async () =>
 void test('droppedPorts empty journal → empty list', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { runner } = makeRunner({
-    [bin.journalctl]: () => ({ stdout: '' }),
+    [programPaths.journalctl]: () => ({ stdout: '' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   assert.deepEqual(await droppedPorts(ctx), []);
 });
 
 void test('droppedPorts journalctl failure → ExecError propagates', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { runner } = makeRunner({
-    [bin.journalctl]: () => ({ code: 3, stderr: 'no journal\n' }),
+    [programPaths.journalctl]: () => ({ code: 3, stderr: 'no journal\n' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   await assert.rejects(droppedPorts(ctx), ExecError);
 });

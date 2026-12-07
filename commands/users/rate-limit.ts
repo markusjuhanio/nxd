@@ -5,7 +5,7 @@
 // Grammar: no args lists; 'ip' is the per-IP target; '@<account>' the
 // account target; '<account> <user>' the user target — one bare
 // non-'@' arg is a usage error.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import {
@@ -37,7 +37,7 @@ const ipDisplay = (k: string): string => {
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   // parse the target first: 'ip' is reserved and checked before the
   // '@account' and '<account> <user>' forms; a single bare arg that is
@@ -82,16 +82,16 @@ export const main = async (
   if (qps === '') {
     if (target === null) {
       if (limits.size === 0) {
-        io.out.write('no limits set\n');
+        io.stdout.write('no limits set\n');
         return 0;
       }
       for (const k of [...limits.keys()].sort(compareStrings)) {
-        io.out.write(`${ipDisplay(k)} ${limits.get(k)} qps\n`);
+        io.stdout.write(`${ipDisplay(k)} ${limits.get(k)} qps\n`);
       }
       return 0;
     }
     const k = limitTargetKey(target);
-    io.out.write(`${ipDisplay(k)} ${limitValue(limits, k) ?? 'no limit'}\n`);
+    io.stdout.write(`${ipDisplay(k)} ${limitValue(limits, k) ?? 'no limit'}\n`);
     return 0;
   }
 
@@ -100,15 +100,15 @@ export const main = async (
   const qn = parseInt64(qps);
   const k = target === null ? '' : limitTargetKey(target);
   if (target?.kind === 'ip') {
-    io.out.write(`per-IP limit: ${qps} qps (0 = off)\n`);
+    io.stdout.write(`per-IP limit: ${qps} qps (0 = off)\n`);
   } else if (qn === 0n) {
-    io.out.write(`limit removed from ${k}\n`);
+    io.stdout.write(`limit removed from ${k}\n`);
   } else if (target?.kind === 'account') {
-    io.out.write(
+    io.stdout.write(
       `limit for account ${target.acct}: ${qps} qps shared by all its profiles\n`,
     );
   } else {
-    io.out.write(`${limitLine(k, qps)}\n`);
+    io.stdout.write(`${limitLine(k, qps)}\n`);
   }
   return 0;
 };

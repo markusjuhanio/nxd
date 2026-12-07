@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { sedValues } from '../runtime/config.ts';
+import { extractValuesForKey } from '../runtime/config.ts';
 import { isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
 const readStatus = (ctx: ServerContext, name: string): string | null => {
@@ -30,10 +30,10 @@ export const backupStatus = (
   if (text === null) {
     return null;
   }
-  const ts = sedValues(text, 'TS');
+  const ts = extractValuesForKey(text, 'TS');
   return {
-    count: sedValues(text, 'COUNT'),
-    free: sedValues(text, 'FREE'),
+    count: extractValuesForKey(text, 'COUNT'),
+    free: extractValuesForKey(text, 'FREE'),
     ts: /^[0-9]+$/.test(ts) ? Number(ts) : 0, // non-decimal or missing → 0
   };
 };

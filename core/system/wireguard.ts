@@ -15,8 +15,8 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { formatAge, parseLeadingNumber } from '../pure/format.ts';
 import { parseWgShowRows, WG_ACTIVE_SEC } from '../pure/wireguard.ts';
-import { bin } from '../runtime/bin.ts';
-import { errText, NxdError } from '../runtime/errors.ts';
+import { programPaths } from '../runtime/bin.ts';
+import { errorText, NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { atomicWrite, readIfExists, withFileLock } from '../runtime/fsx.ts';
 
@@ -295,9 +295,9 @@ const resolvePeer = (peers: PeerBlock[], ref: string): PeerBlock => {
 };
 
 const wgShow = async (ctx: ServerContext, what: string): Promise<string> => {
-  const result = await run([bin.wg, 'show', 'wg0', what], {
+  const result = await run([programPaths.wg, 'show', 'wg0', what], {
     allowFail: true,
-    runner: ctx.deps.runner,
+    runner: ctx.dependencies.runner,
     stderr: 'ignore',
   });
   return result.stdout;
@@ -525,9 +525,9 @@ const writePeerPskFiles = (
 };
 
 const genPsk = async (ctx: ServerContext): Promise<string> => {
-  const result = await run([bin.wg, 'genpsk'], {
+  const result = await run([programPaths.wg, 'genpsk'], {
     allowFail: true,
-    runner: ctx.deps.runner,
+    runner: ctx.dependencies.runner,
     stderr: 'ignore',
   });
   if (result.code !== 0 || result.signal !== null) {
@@ -547,7 +547,7 @@ const applyRuntime = async (
 ): Promise<void> => {
   const result = await run(
     [
-      bin.wg,
+      programPaths.wg,
       'set',
       'wg0',
       'peer',
@@ -557,7 +557,7 @@ const applyRuntime = async (
     ],
     {
       allowFail: true,
-      runner: ctx.deps.runner,
+      runner: ctx.dependencies.runner,
       stderr: 'ignore',
     },
   );
@@ -570,7 +570,11 @@ const writeCompletion = (ctx: ServerContext, name: string): void => {
   const dir = join(ctx.wireguardDir, 'psk-state');
   mkdirSync(dir, { mode: 0o700, recursive: true });
   chmodSync(dir, 0o700);
-  atomicWrite(statePath(ctx, name), `${ctx.deps.nowMs ?? Date.now()}\n`, 0o600);
+  atomicWrite(
+    statePath(ctx, name),
+    `${ctx.dependencies.nowMilliseconds ?? Date.now()}\n`,
+    0o600,
+  );
 };
 
 const rollbackFilesAndRuntime = async (
@@ -582,12 +586,12 @@ const rollbackFilesAndRuntime = async (
   try {
     writePeerPskFiles(ctx, peer.name, psk);
   } catch (err) {
-    problems.push(errText(err));
+    problems.push(errorText(err));
   }
   try {
     await applyRuntime(ctx, peer, peer.name);
   } catch (err) {
-    problems.push(errText(err));
+    problems.push(errorText(err));
   }
   return problems.length === 0 ? null : problems.join('; ');
 };
@@ -614,7 +618,7 @@ const applyWithRollback = async (
         `operation failed and rollback failed: ${rollbackProblem}`,
       );
     }
-    throw new NxdError('failed', errText(err));
+    throw new NxdError('failed', errorText(err));
   }
 };
 
@@ -623,7 +627,7 @@ const createBackup = (
   peer: PeerBlock,
   psk: string,
 ): string => {
-  const stamp = String(ctx.deps.nowMs ?? Date.now());
+  const stamp = String(ctx.dependencies.nowMilliseconds ?? Date.now());
   const dir = join(backupDirPath(ctx), `${stamp}-${peer.ip}`);
   mkdirSync(backupDirPath(ctx), { mode: 0o700, recursive: true });
   chmodSync(backupDirPath(ctx), 0o700);
@@ -765,7 +769,9 @@ export const verifyPsk = async (
     fail(`verify ${peer.ip}: no rotation time recorded`);
   }
   const handshakeSec = runtime.handshakes.get(peer.publicKey) ?? 0;
-  const nowSec = Math.floor((ctx.deps.nowMs ?? Date.now()) / 1000);
+  const nowSec = Math.floor(
+    (ctx.dependencies.nowMilliseconds ?? Date.now()) / 1000,
+  );
   if (
     handshakeSec === 0 ||
     nowSec - handshakeSec >= WG_ACTIVE_SEC ||

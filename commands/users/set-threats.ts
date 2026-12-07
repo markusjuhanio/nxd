@@ -2,7 +2,7 @@
 // set-threats.ts — turn threat-hit logging on/off for one user's rows
 // (core/users/lifecycle.ts setUserThreatlog); 'off' also drops the user's
 // past threat-log lines.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { userKey } from '../../core/pure/format.ts';
@@ -15,7 +15,7 @@ const USAGE = 'usage: set-threats <account> <user> on|off';
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   const acct = args[0] ?? '';
   const user = args[1] ?? '';
@@ -28,7 +28,7 @@ export const main = async (
 
   await setUserThreatlog(ctx, acct, user, mode);
 
-  io.out.write(`threats for ${usr}: ${mode}\n`);
+  io.stdout.write(`threats for ${usr}: ${mode}\n`);
   return 0;
 };
 

@@ -14,7 +14,11 @@ import type { Runner, SpawnedChild } from '../../../core/runtime/exec.ts';
 
 import { pipe } from '../../../core/runtime/exec-pipe.ts';
 import { stream } from '../../../core/runtime/exec-stream.ts';
-import { execCode, ExecError, run } from '../../../core/runtime/exec.ts';
+import {
+  ExecError,
+  exitCodeForChildResult,
+  run,
+} from '../../../core/runtime/exec.ts';
 
 class FakeChild extends EventEmitter {
   exit(code: number | null, signal: NodeJS.Signals | null = null): void {
@@ -662,15 +666,18 @@ void test('stream closed rejects ExecError on a failed spawn', async () => {
   });
 });
 
-void test('execCode maps an ExecError to the shell exit status', () => {
+void test('exitCodeForChildResult maps an ExecError to the shell exit status', () => {
   const mk = (code: number | null, signal: NodeJS.Signals | null) =>
     new ExecError({ argv: ['prog'], code, signal });
-  assert.equal(execCode(mk(3, null)), 3);
-  assert.equal(execCode(mk(0, null)), 0);
+  assert.equal(exitCodeForChildResult(mk(3, null)), 3);
+  assert.equal(exitCodeForChildResult(mk(0, null)), 0);
   // no code and no signal -> bash's generic failure status
-  assert.equal(execCode(mk(null, null)), 1);
+  assert.equal(exitCodeForChildResult(mk(null, null)), 1);
   // a signal death maps to 128 + signo like bash's $? does
-  assert.equal(execCode(mk(null, 'SIGTERM')), 128 + constants.signals.SIGTERM);
+  assert.equal(
+    exitCodeForChildResult(mk(null, 'SIGTERM')),
+    128 + constants.signals.SIGTERM,
+  );
   // an exit code wins over a signal
-  assert.equal(execCode(mk(2, 'SIGTERM')), 2);
+  assert.equal(exitCodeForChildResult(mk(2, 'SIGTERM')), 2);
 });

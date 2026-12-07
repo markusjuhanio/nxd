@@ -7,8 +7,8 @@ import { writeFileSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { bin } from '../runtime/bin.ts';
-import { parseEnvFile } from '../runtime/config.ts';
+import { programPaths } from '../runtime/bin.ts';
+import { parseEnvironmentFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
@@ -46,9 +46,9 @@ const fetchTag = (err: unknown): string => {
 // empty argument
 const defaultGateway = async (ctx: ServerContext): Promise<string> => {
   try {
-    const r = await run([bin.ip, 'route'], {
+    const r = await run([programPaths.ip, 'route'], {
       allowFail: true,
-      runner: ctx.deps.runner,
+      runner: ctx.dependencies.runner,
     });
     for (const line of r.stdout.split('\n')) {
       if (line.startsWith('default')) {
@@ -67,7 +67,7 @@ const probe = async (ctx: ServerContext, argv: string[]): Promise<string> => {
   try {
     const r = await run(argv, {
       allowFail: true,
-      runner: ctx.deps.runner,
+      runner: ctx.dependencies.runner,
       stderr: 'ignore',
       stdout: 'ignore',
     });
@@ -80,9 +80,9 @@ const probe = async (ctx: ServerContext, argv: string[]): Promise<string> => {
 // logger -t ovh-dyn <msg>: unchecked, any failure is ignored.
 const journal = async (ctx: ServerContext, msg: string): Promise<void> => {
   try {
-    await run([bin.logger, '-t', 'ovh-dyn', msg], {
+    await run([programPaths.logger, '-t', 'ovh-dyn', msg], {
       allowFail: true,
-      runner: ctx.deps.runner,
+      runner: ctx.dependencies.runner,
     });
   } catch {
     /* unchecked command */
@@ -97,7 +97,7 @@ export const updateDynHost = async (ctx: ServerContext): Promise<string> => {
   // /etc/ovh-dynhost.env; a missing file leaves the credentials
   // empty (the OVH call then fails). One DynHost login covers both
   // names.
-  const env = parseEnvFile(readIfExists(ctx.ovhDynhostEnv) ?? '');
+  const env = parseEnvironmentFile(readIfExists(ctx.ovhDynhostEnv) ?? '');
   const login = env.DYNHOST_LOGIN ?? '';
   const password = env.DYNHOST_PASSWORD ?? '';
   const targets = ['dns.nxd.fi', 'nxd.fi'];
@@ -105,7 +105,7 @@ export const updateDynHost = async (ctx: ServerContext): Promise<string> => {
   // the credentials go in an in-process Authorization header: they
   // never reach argv or env (there is no child at all). 20 s timeout,
   // redirects are not followed, any HTTP status still yields the body.
-  const fetchFn = ctx.deps.dynFetch ?? fetch;
+  const fetchFn = ctx.dependencies.dynamicDnsFetch ?? fetch;
   const results: { hostname: string; response: string; tag: string }[] = [];
   for (const hostname of targets) {
     const url = `https://www.ovh.com/nic/update?system=dyndns&hostname=${hostname}`;
@@ -152,9 +152,14 @@ export const updateDynHost = async (ctx: ServerContext): Promise<string> => {
   }
   if (failed.length > 0) {
     const gw = await defaultGateway(ctx);
-    const router = await probe(ctx, [bin.ping, '-c1', '-W3', gw]);
-    const internet = await probe(ctx, [bin.ping, '-c1', '-W3', '1.1.1.1']);
-    const dns = await probe(ctx, [bin.getent, 'hosts', 'www.ovh.com']);
+    const router = await probe(ctx, [programPaths.ping, '-c1', '-W3', gw]);
+    const internet = await probe(ctx, [
+      programPaths.ping,
+      '-c1',
+      '-W3',
+      '1.1.1.1',
+    ]);
+    const dns = await probe(ctx, [programPaths.getent, 'hosts', 'www.ovh.com']);
     for (const r of failed) {
       await journal(
         ctx,

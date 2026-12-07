@@ -10,7 +10,6 @@ import { runMain } from '../../../core/runtime/cli.ts';
 import { openStore } from '../../../core/store/db.ts';
 import { getProfileRow } from '../../../core/store/entities.ts';
 import {
-  bin,
   cpHandler,
   fixtureCtx,
   installHandler,
@@ -18,6 +17,7 @@ import {
   makeIo,
   makeRunner,
   opensslSeq,
+  programPaths,
   seedAcmeCert,
   stdoutText,
   X509_DATE,
@@ -27,11 +27,11 @@ void test('rotate-sni swaps sni and re-renders the profile', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   seedAcmeCert(ctx); // certEnddate reads a real PEM now
   const { calls, runner } = makeRunner({
-    [bin.cp]: cpHandler,
-    [bin.install]: installHandler,
-    [bin.openssl]: opensslSeq(),
+    [programPaths.cp]: cpHandler,
+    [programPaths.install]: installHandler,
+    [programPaths.openssl]: opensslSeq(),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], io), 0);
   const db = openStore(ctx.dataDb);
@@ -56,9 +56,11 @@ void test('rotate-sni swaps sni and re-renders the profile', async () => {
   // smime sign + the profile-dir installs ran (the bundle publish's own
   // installs stay under ctx.bundleDir)
   assert.ok(
-    calls.some((c) => c.argv[0] === bin.openssl && c.argv[1] === 'smime'),
+    calls.some(
+      (c) => c.argv[0] === programPaths.openssl && c.argv[1] === 'smime',
+    ),
   );
-  assert.ok(calls.some((c) => c.argv[0] === bin.install));
+  assert.ok(calls.some((c) => c.argv[0] === programPaths.install));
   assert.equal(
     stdoutText(out),
     'profile updated for kids\n' +

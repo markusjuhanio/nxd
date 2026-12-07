@@ -3,8 +3,8 @@
 // Results are cached per IP in-process.
 import type { ServerContext } from '../runtime/context.ts';
 
-import { bin } from '../runtime/bin.ts';
-import { parseEnvFile } from '../runtime/config.ts';
+import { programPaths } from '../runtime/bin.ts';
+import { parseEnvironmentFile } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 
@@ -53,7 +53,7 @@ export interface IpTagger {
 // The DOMAIN→homeip dig runs once (reads config.env); each tag() is
 // cached per IP.
 export const makeIpTagger = async (ctx: ServerContext): Promise<IpTagger> => {
-  const env = parseEnvFile(readIfExists(ctx.configEnv) ?? '');
+  const env = parseEnvironmentFile(readIfExists(ctx.configEnv) ?? '');
   const domain = env.DOMAIN ?? '';
 
   let homeIp = '';
@@ -61,7 +61,7 @@ export const makeIpTagger = async (ctx: ServerContext): Promise<IpTagger> => {
     try {
       const r = await run(
         [
-          bin.dig,
+          programPaths.dig,
           '+short',
           domain,
           '@127.0.0.1',
@@ -70,7 +70,7 @@ export const makeIpTagger = async (ctx: ServerContext): Promise<IpTagger> => {
           '+time=1',
           '+tries=1',
         ],
-        { allowFail: true, runner: ctx.deps.runner, stderr: 'ignore' },
+        { allowFail: true, runner: ctx.dependencies.runner, stderr: 'ignore' },
       );
       // the literal first line, empty included
       homeIp = r.stdout.split('\n')[0] ?? '';
@@ -92,10 +92,10 @@ export const makeIpTagger = async (ctx: ServerContext): Promise<IpTagger> => {
     let host: string;
     try {
       const r = await run(
-        [bin.dig, '-x', ip, '+short', '+time=1', '+tries=1'],
+        [programPaths.dig, '-x', ip, '+short', '+time=1', '+tries=1'],
         {
           allowFail: true,
-          runner: ctx.deps.runner,
+          runner: ctx.dependencies.runner,
           stderr: 'ignore',
           timeoutMs: 2000,
         },

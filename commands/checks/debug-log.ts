@@ -2,12 +2,12 @@
 // debug-log.ts — a user's debug log live; ctrl+c stops. The header
 // is rendered here; the tail itself is output plumbing and stays in
 // the command.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { getDebugState } from '../../core/dnsdist/debug.ts';
 import { formatLocalTime, splitFields } from '../../core/pure/format.ts';
-import { bin } from '../../core/runtime/bin.ts';
+import { programPaths } from '../../core/runtime/bin.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { stream } from '../../core/runtime/exec-stream.ts';
@@ -37,7 +37,7 @@ const colorDebugLine = (line: string): string => {
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   const acct = args[0] ?? '';
   const user = args[1] ?? '';
@@ -45,15 +45,17 @@ export const main = async (
     throw new NxdError('usage', USAGE);
   }
   const st = getDebugState(ctx, acct, user);
-  io.out.write(
+  io.stdout.write(
     `debug log · ${st.user} · until ${formatLocalTime(st.expiresAt * 1000)} · ctrl+c to stop\n`,
   );
   // tail the log; lines are colored by result on a tty
   // only — pipes stay plain
-  const h = stream([bin.tail, '-n', '50', '-F', st.logPath], {
+  const h = stream([programPaths.tail, '-n', '50', '-F', st.logPath], {
     onLine: (line) =>
-      io.out.write(`${io.tty === true ? colorDebugLine(line) : line}\n`),
-    runner: ctx.deps.runner,
+      io.stdout.write(
+        `${io.stdoutIsTerminal === true ? colorDebugLine(line) : line}\n`,
+      ),
+    runner: ctx.dependencies.runner,
     stderr: 'ignore',
   });
   const { code } = await h.closed;

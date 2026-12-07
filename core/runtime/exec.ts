@@ -2,7 +2,7 @@
 // Contract: "exec.ts API" — docs/ki/core/01-shared-core.md.
 // argv arrays only, shell never involved; secrets reach a child via `input`
 // (stdin, then EOF) or a fetch body — never argv or env. Config values are
-// never written into process.env: each call merges opts.env into a copy
+// never written into process.env: each call merges options.env into a copy
 // that only exists for that one child.
 // run() and the shared child-launch internals live here; pipe() lives in
 // exec-pipe.ts and stream() in exec-stream.ts.
@@ -14,8 +14,8 @@ import { spawn } from 'node:child_process';
 import { constants } from 'node:os';
 import { basename } from 'node:path';
 
-export type StdioOpt = 'capture' | 'inherit' | 'ignore';
-export type StderrOpt = StdioOpt | 'merge'; // 'merge' = stderr joins stdout (2>&1)
+export type StandardStreamOption = 'capture' | 'inherit' | 'ignore';
+export type StandardErrorOption = StandardStreamOption | 'merge'; // 'merge' = stderr joins stdout (2>&1)
 
 export interface RunResult {
   code: number | null; // exit code; null on signal/timeout/spawn failure
@@ -36,7 +36,7 @@ export class ExecError extends Error {
     stdout?: string;
     timedOut?: boolean;
   }) {
-    super(execMessage(init));
+    super(childFailureMessage(init));
     this.name = 'ExecError';
     this.argv = init.argv;
     this.code = init.code;
@@ -57,7 +57,7 @@ export class ExecError extends Error {
   readonly timedOut: boolean;
 }
 
-const execMessage = (i: {
+const childFailureMessage = (i: {
   argv: string[];
   code: number | null;
   outputLimit?: boolean;
@@ -65,32 +65,35 @@ const execMessage = (i: {
   spawnMessage?: string;
   timedOut?: boolean;
 }): string => {
-  const cmd = i.argv.join(' ');
+  const command = i.argv.join(' ');
 
   if (i.spawnMessage !== undefined) {
-    return `${cmd}: ${i.spawnMessage}`;
+    return `${command}: ${i.spawnMessage}`;
   }
   if (i.timedOut) {
-    return `${cmd} timed out`;
+    return `${command} timed out`;
   }
   if (i.outputLimit) {
-    return `${cmd} output exceeded the buffer limit`;
+    return `${command} output exceeded the buffer limit`;
   }
   if (i.signal !== null) {
-    return `${cmd} killed by ${i.signal}`;
+    return `${command} killed by ${i.signal}`;
   }
-  return `${cmd} exited with code ${i.code}`;
+  return `${command} exited with code ${i.code}`;
 };
 
-// The exit status for a failed child: the child's code, else 128+signo for
+// The exit status for a failed child: the child's code, else 128 plus the signal number for
 // a signal death, else 1. The parameter is the minimal spawn-result shape —
 // ExecError and RunResult both satisfy it.
-export const execCode = (err: {
+export const exitCodeForChildResult = (childResult: {
   code: number | null;
   signal: NodeJS.Signals | null;
 }): number => {
   return (
-    err.code ?? (err.signal === null ? 1 : 128 + constants.signals[err.signal])
+    childResult.code ??
+    (childResult.signal === null
+      ? 1
+      : 128 + constants.signals[childResult.signal])
   );
 };
 
@@ -113,7 +116,7 @@ export interface Runner {
   spawn(argv: string[], options: SpawnOptions): SpawnedChild;
 }
 
-export const nodeRunner: Runner = {
+export const nodeProcessRunner: Runner = {
   spawn(argv, options) {
     const [file, ...args] = argv;
     return spawn(file, args, options);
@@ -143,7 +146,7 @@ const isShellArgv0 = (argv: readonly string[]): boolean => {
   return argv.length > 0 && SHELLS.has(basename(argv[0]).toLowerCase());
 };
 
-export const assertArgv = (
+export const assertProgramArguments = (
   argv: readonly string[],
   allowShell: boolean,
 ): void => {
@@ -157,31 +160,34 @@ export const assertArgv = (
   }
 };
 
-export const noop = (): void => {};
+export const doNothing = (): void => {};
 
-interface CollectBuf {
+interface CollectedBuffer {
   bytes: number;
   chunks: Buffer[];
   exceeded: boolean;
   limit: number; // 0 = no cap
 }
 
-const newBuf = (limit: number | undefined): CollectBuf => {
+const createCollectedBuffer = (limit: number | undefined): CollectedBuffer => {
   return { bytes: 0, chunks: [], exceeded: false, limit: limit ?? 0 };
 };
 
-export const push = (buf: CollectBuf, chunk: Buffer): void => {
-  buf.chunks.push(chunk);
-  buf.bytes += chunk.length;
-  if (buf.limit > 0 && buf.bytes > buf.limit) {
-    buf.exceeded = true;
+export const appendBufferChunk = (
+  buffer: CollectedBuffer,
+  chunk: Buffer,
+): void => {
+  buffer.chunks.push(chunk);
+  buffer.bytes += chunk.length;
+  if (buffer.limit > 0 && buffer.bytes > buffer.limit) {
+    buffer.exceeded = true;
   }
 };
 
-export const text = (buf: CollectBuf): string => {
-  return buf.chunks.length === 0
+export const collectedBufferText = (buffer: CollectedBuffer): string => {
+  return buffer.chunks.length === 0
     ? ''
-    : Buffer.concat(buf.chunks).toString('utf8');
+    : Buffer.concat(buffer.chunks).toString('utf8');
 };
 
 interface LaunchConfig {
@@ -200,90 +206,94 @@ interface LaunchConfig {
   timeoutMs: number;
 }
 
-export interface Launched {
+export interface LaunchedChild {
   child: SpawnedChild;
   done: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
   kill(): void;
   outputLimit: boolean;
   spawnError: Error | null;
-  stderrBuf: CollectBuf;
-  stdoutBuf: CollectBuf;
+  stderrBuf: CollectedBuffer;
+  stdoutBuf: CollectedBuffer;
   timedOut: boolean;
 }
 
-export const launch = (cfg: LaunchConfig): Launched => {
-  const l = {} as Launched;
-  l.timedOut = false;
-  l.outputLimit = false;
-  l.spawnError = null;
-  l.stdoutBuf = newBuf(cfg.collectStdout ? cfg.maxBufferBytes : undefined);
-  l.stderrBuf = newBuf(cfg.collectStderr ? cfg.maxBufferBytes : undefined);
+export const launchChild = (config: LaunchConfig): LaunchedChild => {
+  const launchedChild = {} as LaunchedChild;
+  launchedChild.timedOut = false;
+  launchedChild.outputLimit = false;
+  launchedChild.spawnError = null;
+  launchedChild.stdoutBuf = createCollectedBuffer(
+    config.collectStdout ? config.maxBufferBytes : undefined,
+  );
+  launchedChild.stderrBuf = createCollectedBuffer(
+    config.collectStderr ? config.maxBufferBytes : undefined,
+  );
 
-  const child = cfg.runner.spawn(cfg.argv, {
-    cwd: cfg.cwd,
-    env: cfg.env,
-    stdio: [cfg.stdin, cfg.stdout, cfg.stderr],
+  const child = config.runner.spawn(config.argv, {
+    cwd: config.cwd,
+    env: config.env,
+    stdio: [config.stdin, config.stdout, config.stderr],
   });
-  l.child = child;
+  launchedChild.child = child;
 
-  const signal = (sig: NodeJS.Signals) => {
+  const signal = (signalName: NodeJS.Signals) => {
     try {
-      child.kill(sig);
+      child.kill(signalName);
     } catch {
       /* already gone */
     }
   };
 
   let killTimer: NodeJS.Timeout | undefined;
-  l.kill = () => {
+  launchedChild.kill = () => {
     signal('SIGTERM');
     killTimer = setTimeout(() => {
       signal('SIGKILL');
-    }, cfg.killAfterMs);
+    }, config.killAfterMs);
     killTimer.unref();
   };
 
-  if (cfg.stdin === 'pipe') {
-    child.stdin?.on('error', noop); // EPIPE when the child exits before reading
-    if (cfg.input !== undefined) {
+  if (config.stdin === 'pipe') {
+    child.stdin?.on('error', doNothing); // EPIPE when the child exits before reading
+    if (config.input !== undefined) {
       // exec.ts owns this stdin: write the data, then EOF. A 'pipe' stdin with
       // no input is left open — pipe() stream wiring feeds it.
-      child.stdin?.write(cfg.input);
+      child.stdin?.write(config.input);
       child.stdin?.end();
     }
   }
 
-  if (cfg.collectStdout && child.stdout) {
+  if (config.collectStdout && child.stdout) {
     child.stdout.on('data', (chunk: Buffer) => {
-      push(l.stdoutBuf, chunk);
-      if (l.stdoutBuf.exceeded) {
-        overflow(l);
+      appendBufferChunk(launchedChild.stdoutBuf, chunk);
+      if (launchedChild.stdoutBuf.exceeded) {
+        killForOutputOverflow(launchedChild);
       }
     });
-    child.stdout.on('error', noop);
+    child.stdout.on('error', doNothing);
   }
-  if (cfg.collectStderr && child.stderr) {
+  if (config.collectStderr && child.stderr) {
     child.stderr.on('data', (chunk: Buffer) => {
-      push(l.stderrBuf, chunk);
-      if (l.stderrBuf.exceeded) {
-        overflow(l);
+      appendBufferChunk(launchedChild.stderrBuf, chunk);
+      if (launchedChild.stderrBuf.exceeded) {
+        killForOutputOverflow(launchedChild);
       }
     });
-    child.stderr.on('error', noop);
+    child.stderr.on('error', doNothing);
   }
 
   let timeoutTimer: NodeJS.Timeout | undefined;
-  if (cfg.timeoutMs > 0) {
+  if (config.timeoutMs > 0) {
     timeoutTimer = setTimeout(() => {
-      l.timedOut = true;
-      l.kill();
-    }, cfg.timeoutMs);
+      launchedChild.timedOut = true;
+      launchedChild.kill();
+    }, config.timeoutMs);
     timeoutTimer.unref();
   }
 
-  l.done = new Promise((resolve) => {
+  launchedChild.done = new Promise((resolve) => {
     let settled = false;
-    const finish = (code: number | null, sig: NodeJS.Signals | null) => {
+    const finish = (code: number | null, signalName: NodeJS.Signals | null) => {
       if (settled) {
         return;
       }
@@ -296,21 +306,24 @@ export const launch = (cfg: LaunchConfig): Launched => {
         clearTimeout(killTimer);
       }
 
-      if (l.stdoutBuf.exceeded || l.stderrBuf.exceeded) {
-        l.outputLimit = true;
+      if (
+        launchedChild.stdoutBuf.exceeded ||
+        launchedChild.stderrBuf.exceeded
+      ) {
+        launchedChild.outputLimit = true;
       }
 
-      resolve({ code, signal: sig });
+      resolve({ code, signal: signalName });
     };
 
     child.on('close', finish);
-    child.on('error', (err) => {
-      l.spawnError = err;
+    child.on('error', (error) => {
+      launchedChild.spawnError = error;
       finish(null, null);
     });
   });
 
-  return l;
+  return launchedChild;
 };
 
 export interface RunOptions {
@@ -322,15 +335,15 @@ export interface RunOptions {
   killAfterMs?: number; // TERM→KILL grace after a timeout, default 5000
   maxBufferBytes?: number; // per captured stream; unset = no cap
   runner?: Runner; // test injection; entry points never pass it
-  stderr?: StderrOpt; // default 'inherit'
+  stderr?: StandardErrorOption; // default 'inherit'
   stdin?: 'ignore' | 'inherit'; // default 'ignore'
-  stdout?: StdioOpt; // default 'capture'
+  stdout?: StandardStreamOption; // default 'capture'
   timeoutMs?: number; // per child; default 0 = no timeout
 }
 
 // 'capture' and 'merge' both need the stream piped so exec.ts can route it
-export const stderrStdio = (
-  mode: StderrOpt | undefined,
+export const standardErrorStreamMode = (
+  mode: StandardErrorOption | undefined,
 ): 'pipe' | 'inherit' | 'ignore' => {
   if (mode === 'capture' || mode === 'merge') {
     return 'pipe';
@@ -338,7 +351,7 @@ export const stderrStdio = (
   return mode ?? 'inherit';
 };
 
-export const mergedEnv = (
+export const mergedEnvironment = (
   extra: Record<string, string> | undefined,
 ): NodeJS.ProcessEnv => {
   return extra === undefined
@@ -348,38 +361,38 @@ export const mergedEnv = (
 
 export const run = async (
   argv: string[],
-  opts: RunOptions = {},
+  options: RunOptions = {},
 ): Promise<RunResult> => {
-  assertArgv(argv, opts.allowShell === true);
-  const stdoutMode = opts.stdout ?? 'capture';
-  const stderrMode = opts.stderr ?? 'inherit';
+  assertProgramArguments(argv, options.allowShell === true);
+  const stdoutMode = options.stdout ?? 'capture';
+  const stderrMode = options.stderr ?? 'inherit';
   const collectStdout = stdoutMode === 'capture';
 
-  const l = launch({
+  const launchedChild = launchChild({
     argv,
     collectStderr: stderrMode === 'capture',
     collectStdout,
-    cwd: opts.cwd,
-    env: mergedEnv(opts.env),
-    input: opts.input,
-    killAfterMs: opts.killAfterMs ?? 5000,
-    maxBufferBytes: opts.maxBufferBytes,
-    runner: opts.runner ?? nodeRunner,
-    stderr: stderrStdio(stderrMode),
-    stdin: opts.input !== undefined ? 'pipe' : (opts.stdin ?? 'ignore'),
+    cwd: options.cwd,
+    env: mergedEnvironment(options.env),
+    input: options.input,
+    killAfterMs: options.killAfterMs ?? 5000,
+    maxBufferBytes: options.maxBufferBytes,
+    runner: options.runner ?? nodeProcessRunner,
+    stderr: standardErrorStreamMode(stderrMode),
+    stdin: options.input !== undefined ? 'pipe' : (options.stdin ?? 'ignore'),
     stdout: collectStdout ? 'pipe' : stdoutMode,
-    timeoutMs: opts.timeoutMs ?? 0,
+    timeoutMs: options.timeoutMs ?? 0,
   });
 
-  if (stderrMode === 'merge' && l.child.stderr) {
+  if (stderrMode === 'merge' && launchedChild.child.stderr) {
     // stderr 'merge': route the child's stderr into its stdout destination,
     // in arrival order (best-effort interleave)
-    l.child.stderr.on('error', noop);
-    l.child.stderr.on('data', (chunk: Buffer) => {
+    launchedChild.child.stderr.on('error', doNothing);
+    launchedChild.child.stderr.on('data', (chunk: Buffer) => {
       if (collectStdout) {
-        push(l.stdoutBuf, chunk);
-        if (l.stdoutBuf.exceeded) {
-          overflow(l);
+        appendBufferChunk(launchedChild.stdoutBuf, chunk);
+        if (launchedChild.stdoutBuf.exceeded) {
+          killForOutputOverflow(launchedChild);
         }
       } else if (stdoutMode === 'inherit') {
         process.stdout.write(chunk);
@@ -388,39 +401,45 @@ export const run = async (
     });
   }
 
-  const { code, signal } = await l.done;
+  const { code, signal } = await launchedChild.done;
 
   const result: RunResult = {
     code,
     signal,
-    stderr: stderrMode === 'capture' ? text(l.stderrBuf) : '',
-    stdout: collectStdout ? text(l.stdoutBuf) : '',
+    stderr:
+      stderrMode === 'capture'
+        ? collectedBufferText(launchedChild.stderrBuf)
+        : '',
+    stdout: collectStdout ? collectedBufferText(launchedChild.stdoutBuf) : '',
   };
 
   // allowFail covers non-zero exit and signals only. Spawn errors, timeouts
   // and output-limit kills always reject.
-  const operational = l.spawnError !== null || l.timedOut || l.outputLimit;
-  const exitFailed = signal !== null || code !== 0;
+  const operationalFailure =
+    launchedChild.spawnError !== null ||
+    launchedChild.timedOut ||
+    launchedChild.outputLimit;
+  const exitStatusFailed = signal !== null || code !== 0;
 
-  if (operational || (exitFailed && !opts.allowFail)) {
+  if (operationalFailure || (exitStatusFailed && !options.allowFail)) {
     throw new ExecError({
       argv,
       code,
-      outputLimit: l.outputLimit,
+      outputLimit: launchedChild.outputLimit,
       signal,
-      spawnMessage: l.spawnError?.message,
+      spawnMessage: launchedChild.spawnError?.message,
       stderr: result.stderr,
       stdout: result.stdout,
-      timedOut: l.timedOut,
+      timedOut: launchedChild.timedOut,
     });
   }
 
   return result;
 };
 
-export const overflow = (l: Launched): void => {
-  if (!l.outputLimit) {
-    l.outputLimit = true;
-    l.kill();
+export const killForOutputOverflow = (launchedChild: LaunchedChild): void => {
+  if (!launchedChild.outputLimit) {
+    launchedChild.outputLimit = true;
+    launchedChild.kill();
   }
 };

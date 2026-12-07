@@ -10,7 +10,7 @@ import { test } from 'node:test';
 
 import { cdbLookup, openCdb } from '../../../core/cdb/read.ts';
 import { decodeUserRecord } from '../../../core/cdb/records.ts';
-import { bin } from '../../../core/runtime/bin.ts';
+import { programPaths } from '../../../core/runtime/bin.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { replaceSafesearchRows } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
@@ -92,9 +92,9 @@ void test('writeStore keeps the audit line when publish fails', async () => {
   // install denied → the bundle publish throws after the commit and the
   // audit append already ran
   const { runner } = makeRunner({
-    [bin.install]: () => ({ code: 1, stderr: 'install: denied\n' }),
+    [programPaths.install]: () => ({ code: 1, stderr: 'install: denied\n' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   await assert.rejects(
     writeStore(
       ctx,

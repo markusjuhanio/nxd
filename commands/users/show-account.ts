@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // show-account.ts — prints one account: contact, usage, limits, users and
 // profiles from core/accounts/accounts.ts getAccount.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { getAccount } from '../../core/accounts/accounts.ts';
@@ -9,7 +9,11 @@ import { compareStrings, formatQpsLimit } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
-export const main = (ctx: ServerContext, args: string[], io: Io): number => {
+export const main = (
+  ctx: ServerContext,
+  args: string[],
+  io: CommandStreams,
+): number => {
   const acct = args[0];
   if (!acct) {
     throw new NxdError('usage', 'usage: show-account <account>');
@@ -20,7 +24,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   out += `users ${d.userCount}/${d.maxUsers} · profiles ${d.profileCount}/${d.maxProfiles} · shared limit: ${formatQpsLimit(d.limit)}\n`;
   if (d.rows.length === 0) {
     out += '\nno users\n';
-    io.out.write(out);
+    io.stdout.write(out);
     return 0;
   }
 
@@ -43,7 +47,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     out += `  ${r.profile}\n`;
   }
 
-  io.out.write(out);
+  io.stdout.write(out);
   return 0;
 };
 

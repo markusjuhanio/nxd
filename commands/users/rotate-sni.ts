@@ -3,7 +3,7 @@
 // name and re-render its mobileconfig: the SNI is the credential for
 // both, so the profile must be installed again
 // (core/profiles/lifecycle.ts rotateSni).
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { rotateSni } from '../../core/profiles/lifecycle.ts';
@@ -16,7 +16,7 @@ const USAGE = 'usage: rotate-sni <account> <user> <profile>';
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   // account, user and profile are separate args; the profile name is
   // not validated here
@@ -33,11 +33,11 @@ export const main = async (
   // before the rotated line below
   await rotateSni(ctx, acct, user, prof, (enddate) => {
     for (const line of updatedProfileLines(prof, enddate)) {
-      io.out.write(`${line}\n`);
+      io.stdout.write(`${line}\n`);
     }
   });
 
-  io.out.write(`SNI rotated for ${key}. install the profile again.\n`);
+  io.stdout.write(`SNI rotated for ${key}. install the profile again.\n`);
   return 0;
 };
 

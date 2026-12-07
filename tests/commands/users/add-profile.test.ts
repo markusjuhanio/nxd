@@ -16,7 +16,6 @@ import { ExecError } from '../../../core/runtime/exec.ts';
 import { openStore } from '../../../core/store/db.ts';
 import { getProfileRow, getUserRow } from '../../../core/store/entities.ts';
 import {
-  bin,
   cpHandler,
   doh200,
   dotIps,
@@ -30,24 +29,25 @@ import {
   makeRunner,
   noSleep,
   opensslSeq,
+  programPaths,
   seedStore,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
 
-// lifecycle deps on the ctx hooks (production defaults are fetch /
+// lifecycle dependencies on the ctx hooks (production defaults are fetch /
 // node:http2 / node:tls dotQuery / timers setTimeout — tests never
 // reach them)
 const lifeCtx = (ctx: ServerContext) => {
-  ctx.deps.dohProbe = doh200;
-  ctx.deps.dotQuery = dotIps(['192.0.2.1']);
-  ctx.deps.sleep = noSleep;
+  ctx.dependencies.dohProbe = doh200;
+  ctx.dependencies.dotQuery = dotIps(['192.0.2.1']);
+  ctx.dependencies.sleep = noSleep;
 };
 
 void test('add-profile new user happy path', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   const { runner } = lifeRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   lifeCtx(ctx);
   const { err, io, out } = makeIo();
   // newbie has no rows → the users row is created under a1x
@@ -81,7 +81,7 @@ void test('add-profile new user happy path', async () => {
 
 void test('add-profile existing user', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.deps.runner = lifeRunner().runner;
+  ctx.dependencies.runner = lifeRunner().runner;
   lifeCtx(ctx);
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'ads'], io), 0);
@@ -96,7 +96,7 @@ void test('add-profile existing user', async () => {
 
 void test('add-profile validation errors', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.deps.runner = lifeRunner().runner;
+  ctx.dependencies.runner = lifeRunner().runner;
   lifeCtx(ctx);
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
@@ -123,7 +123,7 @@ void test('add-profile validation errors', async () => {
 
 void test('add-profile accepts a service-shadowing user name', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.deps.runner = lifeRunner().runner;
+  ctx.dependencies.runner = lifeRunner().runner;
   lifeCtx(ctx);
   const { err, io, out } = makeIo();
   // 'service' is a plain user name — the service own-domain level is
@@ -146,7 +146,7 @@ void test('add-profile quota errors', async () => {
   });
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   seedStore(ctx, tight);
-  ctx.deps.runner = lifeRunner().runner;
+  ctx.dependencies.runner = lifeRunner().runner;
   lifeCtx(ctx);
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'vpn'], io), 1);
@@ -157,16 +157,16 @@ void test('add-profile post-commit failure rolls back the row', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   // updateProfile failure → compensating delete + 'failed, restoring
   // old files' + 1 (the old ERR trap's restore, now a second txn)
-  ctx.deps.runner = makeRunner({
-    [bin.cp]: cpHandler,
-    [bin.dnsdist]: () => ({}),
+  ctx.dependencies.runner = makeRunner({
+    [programPaths.cp]: cpHandler,
+    [programPaths.dnsdist]: () => ({}),
     // updateProfile's -d mkdir fails; the bundle's own -d steps under
     // bundleDir must still work or writeStore dies before updateProfile
-    [bin.install]: (argv) =>
+    [programPaths.install]: (argv) =>
       argv.includes('-d') && !(argv.at(-1) ?? '').startsWith(ctx.bundleDir)
         ? { code: 1 }
         : installHandler(argv),
-    [bin.openssl]: opensslSeq(),
+    [programPaths.openssl]: opensslSeq(),
   }).runner;
   lifeCtx(ctx);
   const { err, io, out } = makeIo();
@@ -187,10 +187,10 @@ void test('add-profile post-commit failure rolls back the row', async () => {
   // dohProbe transport failure → the secret-bearing ExecError argv is
   // wrapped too: 'failed, restoring old files' + exit 1 (was curl's 7)
   const { ctx: ctx3 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx3.deps.runner = lifeRunner().runner;
-  ctx3.deps.dohProbe = () =>
+  ctx3.dependencies.runner = lifeRunner().runner;
+  ctx3.dependencies.dohProbe = () =>
     Promise.reject(new ExecError({ argv: ['curl'], code: 7, signal: null }));
-  ctx3.deps.sleep = noSleep;
+  ctx3.dependencies.sleep = noSleep;
   const { err: e3, io: i3 } = makeIo();
   assert.equal(await runMain(main, ctx3, ['a1x', 'newbie', 'vpn'], i3), 1);
   assert.equal(stderrText(e3), 'failed, restoring old files\n');

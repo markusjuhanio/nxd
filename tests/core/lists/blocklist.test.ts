@@ -62,7 +62,7 @@ const entries = (ctx: ServerContext) => {
         db,
         ctx.listsDir,
         stats,
-        ctx.deps.nowMs ?? Date.now(),
+        ctx.dependencies.nowMilliseconds ?? Date.now(),
       ),
     ].map((e) => ({
       name: unwireName(e.key),
@@ -242,7 +242,7 @@ void test('an unknown category is a loud error, not a silent skip', () => {
           db2,
           ctx.listsDir,
           stats,
-          ctx.deps.nowMs ?? Date.now(),
+          ctx.dependencies.nowMilliseconds ?? Date.now(),
         ),
       ],
       /unknown category bogus/,
@@ -252,7 +252,7 @@ void test('an unknown category is a loud error, not a silent skip', () => {
   }
 });
 
-// fixtureCtx pins ctx.deps.nowMs at FIXTURE_NOW — row times hang off it
+// fixtureCtx pins ctx.dependencies.nowMilliseconds at FIXTURE_NOW — row times hang off it
 const NOW = FIXTURE_NOW;
 
 // insert a scan_entries row straight into the fixture store
@@ -318,7 +318,7 @@ void test('expired and closed scan_entries rows contribute nothing', () => {
   const { ctx } = fixtureCtx();
   seedBlock(ctx, { host: 'gone.example.com', state: 'closed' });
   seedBlock(ctx, {
-    expiresMs: NOW - 1000, // already past at ctx.deps.nowMs
+    expiresMs: NOW - 1000, // already past at ctx.dependencies.nowMilliseconds
     host: 'old.example.com',
   });
   seedBlock(ctx, { host: 'dead.example.com', state: 'expired' });

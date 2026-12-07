@@ -6,7 +6,7 @@
 // spawn/file reads. The helpers used outside checks live elsewhere:
 // the cert readers in core/dnsdist/certs.ts, the DoH transport in
 // core/dnsdist/doh.ts, the caddy log window in core/system/caddy.ts,
-// the updates-status reader in core/system/updates.ts, mtimeSec in
+// the updates-status reader in core/system/updates.ts, modificationTimeSeconds in
 // core/runtime/fsx.ts.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,9 +19,9 @@ import { dohHttpStatus } from '../dnsdist/doh.ts';
 import { DOH_PATH, MOBILECONFIG_FILE } from '../pure/doh.ts';
 import { compareStrings, parseLeadingNumber } from '../pure/format.ts';
 import { parseWgShowRows, WG_ACTIVE_SEC } from '../pure/wireguard.ts';
-import { bin } from '../runtime/bin.ts';
+import { programPaths } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
-import { mtimeSec } from '../runtime/fsx.ts';
+import { modificationTimeSeconds } from '../runtime/fsx.ts';
 import { caddyEntry, caddyLogSince } from '../system/caddy.ts';
 
 // DoH probe
@@ -152,9 +152,9 @@ export const digOut = async (
   args: string[],
 ): Promise<string> => {
   try {
-    const r = await run([bin.dig, ...args], {
+    const r = await run([programPaths.dig, ...args], {
       allowFail: true,
-      runner: ctx.deps.runner,
+      runner: ctx.dependencies.runner,
     });
     return r.stdout;
   } catch {
@@ -224,11 +224,13 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
 export const wgPeers = async (
   ctx: ServerContext,
 ): Promise<{ active: number; lastHandshakeSec: number; peers: number }> => {
-  const nowSec = Math.floor((ctx.deps.nowMs ?? Date.now()) / 1000);
+  const nowSec = Math.floor(
+    (ctx.dependencies.nowMilliseconds ?? Date.now()) / 1000,
+  );
   const out = (
-    await run([bin.wg, 'show', 'wg0', 'latest-handshakes'], {
+    await run([programPaths.wg, 'show', 'wg0', 'latest-handshakes'], {
       allowFail: true,
-      runner: ctx.deps.runner,
+      runner: ctx.dependencies.runner,
       stderr: 'ignore',
     })
   ).stdout;
@@ -268,7 +270,9 @@ export const profileAgeDays = (
   let oldest = Number.POSITIVE_INFINITY;
   for (const name of names.sort(compareStrings)) {
     // a missing target is skipped — the rest still count
-    const mt = mtimeSec(join(ctx.profileRoot, name, MOBILECONFIG_FILE));
+    const mt = modificationTimeSeconds(
+      join(ctx.profileRoot, name, MOBILECONFIG_FILE),
+    );
     if (mt > 0) {
       oldest = Math.min(oldest, mt);
     }
@@ -288,8 +292,8 @@ export const profileAgeDays = (
 export const dotOpen = async (ctx: ServerContext): Promise<number | null> => {
   try {
     const r = await run(
-      [bin.ss, '-tnH', 'state', 'established', '( sport = :853 )'],
-      { allowFail: true, runner: ctx.deps.runner },
+      [programPaths.ss, '-tnH', 'state', 'established', '( sport = :853 )'],
+      { allowFail: true, runner: ctx.dependencies.runner },
     );
     // drop only the phantom element after a trailing newline;
     // a genuinely empty line still counts.
@@ -331,9 +335,9 @@ export const listeningPorts = async (
   let out: string;
   try {
     out = (
-      await run([bin.ss, '-tulnH'], {
+      await run([programPaths.ss, '-tulnH'], {
         allowFail: true,
-        runner: ctx.deps.runner,
+        runner: ctx.dependencies.runner,
       })
     ).stdout;
   } catch {

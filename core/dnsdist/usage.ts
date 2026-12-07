@@ -46,7 +46,7 @@ export const getUsage = (ctx: ServerContext, days: number): UsageData => {
     throw new NxdError('invalid', 'days must be a number, at least 1');
   }
 
-  const nowMs = ctx.deps.nowMs ?? Date.now();
+  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
 
   // the window's oldest existing day (null = no data)
   const files = statsDayFiles(ctx, days, nowMs);

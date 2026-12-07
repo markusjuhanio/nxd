@@ -14,17 +14,17 @@ import {
   formatLocalTime,
 } from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { atomicWrite, isFile, rmForce } from '../runtime/fsx.ts';
+import { atomicWrite, forceRemoveFile, isFile } from '../runtime/fsx.ts';
 
 export const publicStats = (ctx: ServerContext): void => {
-  const nowMs = ctx.deps.nowMs ?? Date.now();
+  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
   const outDir = ctx.nxdPublicDir;
   const target = join(outDir, 'stats.json');
 
   // page off → remove stats.json, done; an rm failure exits non-zero
   // (NxdError → runMain)
   if (!isFile(ctx.publicIndex)) {
-    const reason = rmForce(target);
+    const reason = forceRemoveFile(target);
     if (reason !== null) {
       throw new NxdError('failed', `rm: cannot remove '${target}': ${reason}`);
     }

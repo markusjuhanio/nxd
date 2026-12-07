@@ -9,8 +9,8 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { sedValues } from '../runtime/config.ts';
-import { errText } from '../runtime/errors.ts';
+import { extractValuesForKey } from '../runtime/config.ts';
+import { errorText } from '../runtime/errors.ts';
 import { atomicWrite, isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
 // The jobs the check watches, and how long a run may go missing
@@ -36,7 +36,7 @@ const jobPath = (ctx: ServerContext, name: string): string =>
 
 // a KEY= value that must be an epoch — '' when missing or not digits
 const epochOf = (text: string, key: string): string => {
-  const v = sedValues(text, key);
+  const v = extractValuesForKey(text, key);
   return /^[0-9]+$/.test(v) ? v : '';
 };
 
@@ -49,13 +49,15 @@ const writeJob = (
 ): void => {
   const path = jobPath(ctx, name);
   const prev = readIfExists(path) ?? '';
-  const now = String(Math.floor((ctx.deps.nowMs ?? Date.now()) / 1000));
+  const now = String(
+    Math.floor((ctx.dependencies.nowMilliseconds ?? Date.now()) / 1000),
+  );
   mkdirSync(join(ctx.adminAuditDir, 'jobs'), { recursive: true });
   atomicWrite(
     path,
     `OK=${ok ? now : epochOf(prev, 'OK')}\n` +
       `ERR=${ok ? epochOf(prev, 'ERR') : now}\n` +
-      `MSG=${ok ? sedValues(prev, 'MSG') : msg}\n`,
+      `MSG=${ok ? extractValuesForKey(prev, 'MSG') : msg}\n`,
     0o644,
   );
 };
@@ -75,7 +77,7 @@ export const runJob = async (
     writeJob(ctx, name, code === 0, `exit ${code}`);
     return code;
   } catch (err) {
-    writeJob(ctx, name, false, errText(err).split('\n', 1)[0].slice(0, 100));
+    writeJob(ctx, name, false, errorText(err).split('\n', 1)[0].slice(0, 100));
     throw err;
   }
 };
@@ -103,7 +105,11 @@ export const jobsStatus = (
     if (nowSec - Math.max(okTs, errTs) > job.staleSec) {
       out.push({ msg: '', name: job.name, state: 'stale' });
     } else if (errTs > okTs) {
-      out.push({ msg: sedValues(text, 'MSG'), name: job.name, state: 'fail' });
+      out.push({
+        msg: extractValuesForKey(text, 'MSG'),
+        name: job.name,
+        state: 'fail',
+      });
     } else {
       out.push({ msg: '', name: job.name, state: 'ok' });
     }

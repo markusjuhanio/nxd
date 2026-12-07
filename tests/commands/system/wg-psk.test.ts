@@ -12,12 +12,12 @@ import type { ServerContext } from '../../../core/runtime/context.ts';
 import { main } from '../../../commands/system/wg-psk.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  bin,
   FIXTURE_NOW,
   inText,
   makeCtx,
   makeIo,
   makeRunner,
+  programPaths,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
@@ -72,7 +72,7 @@ const wgRunner = (
 ) => {
   const calls: string[][] = [];
   const { runner } = makeRunner({
-    [bin.wg]: (argv) => {
+    [programPaths.wg]: (argv) => {
       calls.push([...argv]);
       const sub = argv[1];
       if (sub === 'genpsk') {
@@ -118,7 +118,7 @@ void test('wg-psk without a valid action prints usage, exit 1', async () => {
 void test('wg-psk inventory prints state rows, exit 0', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
-  ctx.deps.runner = wgRunner({
+  ctx.dependencies.runner = wgRunner({
     handshakes: { 'pub-alpha': NOW_SEC - 10, 'pub-beta': NOW_SEC - 20 },
   }).runner;
   const { err, io, out } = makeIo();
@@ -134,7 +134,7 @@ void test('wg-psk inventory prints state rows, exit 0', async () => {
 void test('wg-psk inventory exits 1 when a peer is unprotected', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
-  ctx.deps.runner = wgRunner({
+  ctx.dependencies.runner = wgRunner({
     preshared: { 'pub-alpha': PSK_NEW, 'pub-beta': PSK_B },
   }).runner;
   const { io, out } = makeIo();
@@ -150,7 +150,7 @@ void test('wg-psk verify prints the ok line, exit 0', async () => {
     join(ctx.wireguardDir, 'psk-state', 'alpha'),
     `${NOW - 10000}\n`,
   );
-  ctx.deps.runner = wgRunner({
+  ctx.dependencies.runner = wgRunner({
     handshakes: { 'pub-alpha': NOW_SEC - 5 },
   }).runner;
   const { err, io, out } = makeIo();
@@ -163,9 +163,9 @@ void test('wg-psk rotate declined prints cancelled, exit 1, no wg calls', async 
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
   const { calls, runner } = wgRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
-  io.in = inText('n\n');
+  io.stdin = inText('n\n');
   assert.equal(await runMain(main, ctx, ['rotate', '10.233.34.2'], io), 1);
   assert.equal(stdoutText(out), 'cancelled\n');
   assert.equal(stderrText(err), '');
@@ -175,9 +175,9 @@ void test('wg-psk rotate declined prints cancelled, exit 1, no wg calls', async 
 void test('wg-psk rotate on EOF input exits 1 silently', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
-  ctx.deps.runner = wgRunner().runner;
+  ctx.dependencies.runner = wgRunner().runner;
   const { io, out } = makeIo();
-  io.in = inText('y'); // partial line, no newline → eof
+  io.stdin = inText('y'); // partial line, no newline → eof
   assert.equal(await runMain(main, ctx, ['rotate', '10.233.34.2'], io), 1);
   assert.equal(stdoutText(out), '');
 });
@@ -186,9 +186,9 @@ void test('wg-psk rotate confirmed prints paths, never key material', async () =
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
   const { runner } = wgRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
-  io.in = inText('y\n');
+  io.stdin = inText('y\n');
   assert.equal(await runMain(main, ctx, ['rotate', '10.233.34.2'], io), 0);
   const text = stdoutText(out);
   assert.ok(text.startsWith('PSK rotated for alpha\n'));
@@ -208,9 +208,9 @@ void test('wg-psk rotate with an unknown peer fails before the prompt', async ()
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
   const { calls, runner } = wgRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
-  io.in = inText('y\n');
+  io.stdin = inText('y\n');
   assert.equal(await runMain(main, ctx, ['rotate', 'nosuch'], io), 1);
   assert.equal(stdoutText(out), '');
   assert.ok(stderrText(err).includes('wireguard peer not found'));
@@ -221,9 +221,9 @@ void test('wg-psk rollback declined prints cancelled, exit 1', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
   const { calls, runner } = wgRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { io, out } = makeIo();
-  io.in = inText('n\n');
+  io.stdin = inText('n\n');
   assert.equal(await runMain(main, ctx, ['rollback', 'alpha'], io), 1);
   assert.equal(stdoutText(out), 'cancelled\n');
   assert.equal(calls.length, 0);

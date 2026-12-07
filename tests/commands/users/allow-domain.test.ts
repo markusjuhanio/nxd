@@ -128,7 +128,7 @@ void test('allow-domain kids/threat confirm', async () => {
   });
   // 'n' → cancelled, no store write
   const { err, io, out } = makeIo();
-  io.in = inText('n\n', true);
+  io.stdin = inText('n\n', true);
   assert.equal(
     await runMain(main, ctx, ['a1x', 'liisa', 'kids', 'example.com'], io),
     1,
@@ -138,7 +138,7 @@ void test('allow-domain kids/threat confirm', async () => {
   assert.equal((readStore(ctx.dataDb, listOwnDomainRows) ?? []).length, 0);
   // 'y' → proceeds
   const { io: io2, out: out2 } = makeIo();
-  io2.in = inText('y\n', true);
+  io2.stdin = inText('y\n', true);
   assert.equal(
     await runMain(main, ctx, ['a1x', 'liisa', 'kids', 'example.com'], io2),
     0,
@@ -146,7 +146,7 @@ void test('allow-domain kids/threat confirm', async () => {
   assert.equal(stdoutText(out2), 'allowed: example.com for a1x/liisa/kids\n');
   // the renamed threat profile asks the same confirm
   const { err: errT, io: ioT, out: outT } = makeIo();
-  ioT.in = inText('n\n', true);
+  ioT.stdin = inText('n\n', true);
   assert.equal(
     await runMain(main, ctx, ['a1x', 'liisa', 'threat', 'example.com'], ioT),
     1,
@@ -155,14 +155,14 @@ void test('allow-domain kids/threat confirm', async () => {
   assert.ok(stderrText(errT).includes('bypasses threat protection'));
   // IFS trim: '  yes  ' still matches ^[yY]([eE][sS])?$
   const { io: io3 } = makeIo();
-  io3.in = inText('  yes  \n');
+  io3.stdin = inText('  yes  \n');
   assert.equal(
     await runMain(main, ctx, ['a1x', 'liisa', 'kids', 'x.example'], io3),
     0,
   );
   // EOF → silent exit 1 like the bash read failure under set -e
   const { err: err4, io: io4, out: out4 } = makeIo();
-  io4.in = inText('');
+  io4.stdin = inText('');
   assert.equal(
     await runMain(main, ctx, ['a1x', 'liisa', 'kids', 'example.com'], io4),
     1,

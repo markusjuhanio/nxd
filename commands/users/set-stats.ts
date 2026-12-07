@@ -2,7 +2,7 @@
 // set-stats.ts — turn the stats=false flag on/off for one user's rows
 // (core/users/lifecycle.ts setUserStats); 'off' also drops the user's
 // past stats rows.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { userKey } from '../../core/pure/format.ts';
@@ -15,7 +15,7 @@ const USAGE = 'usage: set-stats <account> <user> on|off';
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   // all three args are required before anything else runs
   const acct = args[0] ?? '';
@@ -29,7 +29,7 @@ export const main = async (
 
   // the mode and existence checks, and their order, live in setUserStats
   await setUserStats(ctx, acct, user, mode);
-  io.out.write(`stats for ${usr}: ${mode}\n`);
+  io.stdout.write(`stats for ${usr}: ${mode}\n`);
   return 0;
 };
 

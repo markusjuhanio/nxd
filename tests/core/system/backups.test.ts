@@ -24,11 +24,11 @@ import {
   snapshotDataDb,
 } from '../../../core/system/backups.ts';
 import {
-  bin,
   findHandler,
   FIXTURE_NOW,
   makeCtx,
   makeRunner,
+  programPaths,
 } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
@@ -52,14 +52,14 @@ void test('backup', async () => {
   const t9 = new Date(Date.now() - 9 * 86400000);
   utimesSync(oldAge, t9, t9);
   const { calls, runner } = makeRunner({
-    [bin.df]: (argv) =>
+    [programPaths.df]: (argv) =>
       argv.includes('--output=avail')
         ? { stdout: ' Avail\n 9G\n' }
         : { stdout: DF_TABLE },
-    [bin.find]: findHandler,
-    [bin.mountpoint]: () => ({ code: 1 }),
+    [programPaths.find]: findHandler,
+    [programPaths.mountpoint]: () => ({ code: 1 }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const out = join(infra, 'infra-backup-2026-11-14.tgz.age');
   const r = await backup(ctx);
   assert.equal(r.kind, 'ok');
@@ -71,41 +71,50 @@ void test('backup', async () => {
   assert.deepEqual(
     calls.map((c) => c.argv[0]),
     [
-      bin.mountpoint,
-      bin.mount,
-      bin.ufw,
-      bin.crontab,
-      bin.crontab,
-      bin.dpkg,
-      bin.aptMark,
-      bin.ip,
-      bin.nmcli,
-      bin.systemctl,
-      bin.uname,
-      bin.caddy,
-      bin.dnsdist,
-      bin.unbound,
-      bin.tar,
-      bin.tar,
-      bin.age,
-      bin.rsync,
-      bin.find,
-      bin.df,
-      bin.df,
-      bin.umount,
+      programPaths.mountpoint,
+      programPaths.mount,
+      programPaths.ufw,
+      programPaths.crontab,
+      programPaths.crontab,
+      programPaths.dpkg,
+      programPaths.aptMark,
+      programPaths.ip,
+      programPaths.nmcli,
+      programPaths.systemctl,
+      programPaths.uname,
+      programPaths.caddy,
+      programPaths.dnsdist,
+      programPaths.unbound,
+      programPaths.tar,
+      programPaths.tar,
+      programPaths.age,
+      programPaths.rsync,
+      programPaths.find,
+      programPaths.df,
+      programPaths.df,
+      programPaths.umount,
     ],
   );
   // mountpoint said not-mounted → mount ran
-  assert.deepEqual(calls[0]?.argv, [bin.mountpoint, '-q', ctx.backupMountDir]);
-  assert.deepEqual(calls[1]?.argv, [bin.mount, ctx.backupMountDir]);
+  assert.deepEqual(calls[0]?.argv, [
+    programPaths.mountpoint,
+    '-q',
+    ctx.backupMountDir,
+  ]);
+  assert.deepEqual(calls[1]?.argv, [programPaths.mount, ctx.backupMountDir]);
   // the state commands in order
-  assert.deepEqual(calls[2]?.argv, [bin.ufw, 'status', 'numbered']);
-  assert.deepEqual(calls[3]?.argv, [bin.crontab, '-l', '-u', 'root']);
-  assert.deepEqual(calls[4]?.argv, [bin.crontab, '-l', '-u', 'markus']);
+  assert.deepEqual(calls[2]?.argv, [programPaths.ufw, 'status', 'numbered']);
+  assert.deepEqual(calls[3]?.argv, [programPaths.crontab, '-l', '-u', 'root']);
+  assert.deepEqual(calls[4]?.argv, [
+    programPaths.crontab,
+    '-l',
+    '-u',
+    'markus',
+  ]);
   // tar czf files.tgz -C <root> with
   // only the existing LIST paths, in table order
   const tarArgv = calls[14]?.argv ?? [];
-  assert.equal(tarArgv[0], bin.tar);
+  assert.equal(tarArgv[0], programPaths.tar);
   assert.equal(tarArgv[1], 'czf');
   assert.match(tarArgv[2] ?? '', /files\.tgz$/);
   assert.deepEqual(tarArgv.slice(3), [
@@ -115,11 +124,11 @@ void test('backup', async () => {
     'opt/nxd/dns',
   ]);
   // tar | age pipe in the workdir, last stdout off
-  assert.deepEqual(calls[15]?.argv, [bin.tar, 'czf', '-', '.']);
+  assert.deepEqual(calls[15]?.argv, [programPaths.tar, 'czf', '-', '.']);
   assert.equal(typeof calls[15]?.options.cwd, 'string');
   assert.deepEqual(calls[15]?.options.stdio, ['ignore', 'pipe', 'inherit']);
   assert.deepEqual(calls[16]?.argv, [
-    bin.age,
+    programPaths.age,
     '-R',
     ctx.backupRecipient,
     '-o',
@@ -128,14 +137,14 @@ void test('backup', async () => {
   assert.deepEqual(calls[16]?.options.stdio, ['pipe', 'ignore', 'inherit']);
   // the admin-audit mirror
   assert.deepEqual(calls[17]?.argv, [
-    bin.rsync,
+    programPaths.rsync,
     '-a',
     '--delete',
     `${ctx.adminAuditDir}/`,
     `${join(ctx.backupMountDir, 'admin-audit')}/`,
   ]);
   assert.deepEqual(calls[18]?.argv, [
-    bin.find,
+    programPaths.find,
     join(ctx.backupMountDir, 'infra'),
     '-name',
     'infra-backup-*.tgz.age',
@@ -143,9 +152,13 @@ void test('backup', async () => {
     '+7',
     '-delete',
   ]);
-  assert.deepEqual(calls[19]?.argv, [bin.df, '-h', ctx.backupMountDir]);
+  assert.deepEqual(calls[19]?.argv, [
+    programPaths.df,
+    '-h',
+    ctx.backupMountDir,
+  ]);
   assert.deepEqual(calls[20]?.argv, [
-    bin.df,
+    programPaths.df,
     '-h',
     '--output=avail',
     ctx.backupMountDir,
@@ -159,7 +172,10 @@ void test('backup', async () => {
     `TS=${Math.floor(NOW / 1000)}\nSIZE=7\nCOUNT=1\nFREE=9G\n`,
   );
   // the disk is unmounted again on the success path too
-  assert.deepEqual(calls.at(-1)?.argv, [bin.umount, ctx.backupMountDir]);
+  assert.deepEqual(calls.at(-1)?.argv, [
+    programPaths.umount,
+    ctx.backupMountDir,
+  ]);
   // the mktemp workdir is removed on the normal exit path too
   assert.equal(existsSync(dirname(tarArgv[2] ?? '')), false);
 });
@@ -172,18 +188,21 @@ void test('backup already mounted', async () => {
   mkdirSync(ctx.adminAuditDir, { recursive: true });
   writeFileSync(join(infra, 'infra-backup-2026-11-13.tgz.age'), 'x');
   const { calls, runner } = makeRunner({
-    [bin.find]: findHandler,
-    [bin.mountpoint]: () => ({ code: 0 }),
+    [programPaths.find]: findHandler,
+    [programPaths.mountpoint]: () => ({ code: 0 }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const r = await backup(ctx);
   assert.equal(r.kind, 'ok');
   assert.equal(
-    calls.some((c) => c.argv[0] === bin.mount),
+    calls.some((c) => c.argv[0] === programPaths.mount),
     false,
   );
   // the quirk is kept: an already-mounted disk is still unmounted
-  assert.deepEqual(calls.at(-1)?.argv, [bin.umount, ctx.backupMountDir]);
+  assert.deepEqual(calls.at(-1)?.argv, [
+    programPaths.umount,
+    ctx.backupMountDir,
+  ]);
 });
 
 void test('backup empty infra dir', async () => {
@@ -192,11 +211,11 @@ void test('backup empty infra dir', async () => {
   mkdirSync(join(ctx.backupMountDir, 'infra'), { recursive: true });
   mkdirSync(ctx.adminAuditDir, { recursive: true });
   const { calls, runner } = makeRunner({
-    [bin.df]: () => ({ stdout: DF_TABLE }),
-    [bin.find]: findHandler,
-    [bin.mountpoint]: () => ({ code: 0 }),
+    [programPaths.df]: () => ({ stdout: DF_TABLE }),
+    [programPaths.find]: findHandler,
+    [programPaths.mountpoint]: () => ({ code: 0 }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const r = await backup(ctx);
   // the ls glob finds nothing → diagnostic + pipefail
   assert.equal(r.kind, 'empty');
@@ -205,28 +224,31 @@ void test('backup empty infra dir', async () => {
     `ls: cannot access '${join(ctx.backupMountDir, 'infra')}/infra-backup-*.tgz.age': No such file or directory`,
   );
   assert.equal(r.dfLine, DF_LAST);
-  assert.deepEqual(calls.at(-1)?.argv, [bin.umount, ctx.backupMountDir]);
+  assert.deepEqual(calls.at(-1)?.argv, [
+    programPaths.umount,
+    ctx.backupMountDir,
+  ]);
   assert.equal(existsSync(join(ctx.adminAuditDir, 'backup.status')), false);
 });
 
 void test('backup mount failure throws before the trap', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { calls, runner } = makeRunner({
-    [bin.mount]: () => ({ code: 1 }),
-    [bin.mountpoint]: () => ({ code: 1 }),
+    [programPaths.mount]: () => ({ code: 1 }),
+    [programPaths.mountpoint]: () => ({ code: 1 }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   await assert.rejects(backup(ctx), (err: unknown) => {
     assert.ok(err instanceof ExecError);
-    assert.deepEqual(err.argv, [bin.mount, ctx.backupMountDir]);
+    assert.deepEqual(err.argv, [programPaths.mount, ctx.backupMountDir]);
     return true;
   });
   // the trap is not hooked yet: no state commands, no umount
   assert.deepEqual(
     calls.map((c) => c.argv),
     [
-      [bin.mountpoint, '-q', ctx.backupMountDir],
-      [bin.mount, ctx.backupMountDir],
+      [programPaths.mountpoint, '-q', ctx.backupMountDir],
+      [programPaths.mount, ctx.backupMountDir],
     ],
   );
 });
@@ -239,23 +261,26 @@ void test('backup encrypt failure still umounts', async () => {
   mkdirSync(ctx.adminAuditDir, { recursive: true });
   writeFileSync(join(infra, 'infra-backup-2026-11-13.tgz.age'), 'x');
   const { calls, runner } = makeRunner({
-    [bin.age]: () => ({ code: 1 }),
-    [bin.find]: findHandler,
-    [bin.mountpoint]: () => ({ code: 0 }),
+    [programPaths.age]: () => ({ code: 1 }),
+    [programPaths.find]: findHandler,
+    [programPaths.mountpoint]: () => ({ code: 0 }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   await assert.rejects(backup(ctx), (err: unknown) => {
     assert.ok(err instanceof ExecError);
-    assert.equal(err.argv[0], bin.age);
+    assert.equal(err.argv[0], programPaths.age);
     return true;
   });
   // the run stops at the failed pipe — no mirror/prune/status — and the
   // finally still unmounts
   assert.equal(
-    calls.some((c) => c.argv[0] === bin.rsync),
+    calls.some((c) => c.argv[0] === programPaths.rsync),
     false,
   );
-  assert.deepEqual(calls.at(-1)?.argv, [bin.umount, ctx.backupMountDir]);
+  assert.deepEqual(calls.at(-1)?.argv, [
+    programPaths.umount,
+    ctx.backupMountDir,
+  ]);
   assert.equal(existsSync(join(ctx.adminAuditDir, 'backup.status')), false);
 });
 
@@ -265,17 +290,20 @@ void test('backup signalled encrypt still umounts', async () => {
   mkdirSync(join(ctx.backupMountDir, 'infra'), { recursive: true });
   mkdirSync(ctx.adminAuditDir, { recursive: true });
   const { calls, runner } = makeRunner({
-    [bin.age]: () => ({ signal: 'SIGTERM' }),
-    [bin.find]: findHandler,
-    [bin.mountpoint]: () => ({ code: 0 }),
+    [programPaths.age]: () => ({ signal: 'SIGTERM' }),
+    [programPaths.find]: findHandler,
+    [programPaths.mountpoint]: () => ({ code: 0 }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   await assert.rejects(backup(ctx), (err: unknown) => {
     assert.ok(err instanceof ExecError);
     assert.equal(err.signal, 'SIGTERM');
     return true;
   });
-  assert.deepEqual(calls.at(-1)?.argv, [bin.umount, ctx.backupMountDir]);
+  assert.deepEqual(calls.at(-1)?.argv, [
+    programPaths.umount,
+    ctx.backupMountDir,
+  ]);
 });
 
 void test('backup umount failure still removes the workdir', async () => {
@@ -286,14 +314,14 @@ void test('backup umount failure still removes the workdir', async () => {
   mkdirSync(ctx.adminAuditDir, { recursive: true });
   writeFileSync(join(infra, 'infra-backup-2026-11-13.tgz.age'), 'x');
   const { calls, runner } = makeRunner({
-    [bin.find]: findHandler,
-    [bin.mountpoint]: () => ({ code: 0 }),
-    [bin.umount]: () => ({ code: 1 }),
+    [programPaths.find]: findHandler,
+    [programPaths.mountpoint]: () => ({ code: 0 }),
+    [programPaths.umount]: () => ({ code: 1 }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   await assert.rejects(backup(ctx), (err: unknown) => {
     assert.ok(err instanceof ExecError);
-    assert.deepEqual(err.argv, [bin.umount, ctx.backupMountDir]);
+    assert.deepEqual(err.argv, [programPaths.umount, ctx.backupMountDir]);
     return true;
   });
   // the mktemp workdir is removed even though umount failed — it holds
@@ -308,12 +336,12 @@ void test('backup collectState writes the state files', async () => {
   const { ctx } = makeCtx({}, NOW);
   const work = mkdtempSync(join(tmpdir(), 'collect-state-'));
   const { runner } = makeRunner({
-    [bin.crontab]: () => ({ code: 1, stdout: 'partial\n' }),
-    [bin.dnsdist]: () => ({ stdout: 'dnsdist 1.9\nsecond line\n' }),
-    [bin.ufw]: () => ({ stdout: 'Status: active\n' }),
-    [bin.unbound]: () => ({ stdout: 'Version 1.2\nmore\n' }),
+    [programPaths.crontab]: () => ({ code: 1, stdout: 'partial\n' }),
+    [programPaths.dnsdist]: () => ({ stdout: 'dnsdist 1.9\nsecond line\n' }),
+    [programPaths.ufw]: () => ({ stdout: 'Status: active\n' }),
+    [programPaths.unbound]: () => ({ stdout: 'Version 1.2\nmore\n' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   await collectState(ctx, work);
   const s = join(work, 'state');
   assert.equal(readFileSync(join(s, 'ufw.txt'), 'utf8'), 'Status: active\n');

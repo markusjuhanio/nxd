@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { validDomain } from '../pure/validate.ts';
-import { parseEnvFile } from '../runtime/config.ts';
+import { parseEnvironmentFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
 import {
@@ -27,7 +27,7 @@ import {
 } from './verdicts.ts';
 
 // minimal fetch surface — tests inject a fake; global fetch satisfies it
-// (same pattern as dynFetch/listFetch). JSON only: error bodies are not
+// (same pattern as dynamicDnsFetch/listFetch). JSON only: error bodies are not
 // printed because response text is external input.
 export interface DevinFetch {
   (
@@ -260,7 +260,7 @@ const pollScan = async (
   created: DevinSession,
 ): Promise<PollScanResult> => {
   const sleep =
-    ctx.deps.sleep ??
+    ctx.dependencies.sleep ??
     ((ms: number) =>
       new Promise<void>((resolve) => {
         setTimeout(resolve, ms);
@@ -346,7 +346,7 @@ export const scanDomainAttempt = async (
   }
 
   const envText = readIfExists(ctx.devinApiEnv);
-  const env = parseEnvFile(envText ?? '');
+  const env = parseEnvironmentFile(envText ?? '');
   const token = env.DEVIN_API_KEY ?? '';
   const org = env.DEVIN_ORG_ID ?? '';
   if (envText === null || token === '' || org === '') {
@@ -371,7 +371,7 @@ export const scanDomainAttempt = async (
     );
   }
 
-  const fetchFn = ctx.deps.devinFetch ?? fetch;
+  const fetchFn = ctx.dependencies.devinFetch ?? fetch;
   const createBody = {
     devin_mode: devinMode,
     max_acu_limit: MAX_ACU_LIMIT,
@@ -386,7 +386,7 @@ export const scanDomainAttempt = async (
   );
 
   const poll = await pollScan(ctx, fetchFn, org, token, created);
-  const nowMs = ctx.deps.nowMs ?? Date.now();
+  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
   const session = poll.session;
 
   mkdirSync(ctx.scanDir, { recursive: true });

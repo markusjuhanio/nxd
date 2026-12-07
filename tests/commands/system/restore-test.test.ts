@@ -129,7 +129,7 @@ void test('restore-test happy path prints the full report', async () => {
       return {};
     },
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [bak, '--key', key], io), 0);
   assert.equal(stdoutText(out), FULL_PASS);
@@ -142,7 +142,7 @@ void test('restore-test failing checks exit 1 after the summary', async () => {
   writeFileSync(bak, 'x');
   // gpg ok, outer tar ok, but the root stays empty → every check fails
   const { runner } = makeRunner({});
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [bak], io), 1);
   assert.match(stdoutText(out), /\nresult: 0 passed, 20 failed\n$/);

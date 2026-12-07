@@ -12,11 +12,11 @@ import type { SafesearchRow } from '../../../core/store/db.ts';
 import { main } from '../../../commands/system/safesearch-update.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  bin,
   digHandler,
   makeCtx,
   makeIo,
   makeRunner,
+  programPaths,
   seedSafesearchRows,
   seedStore,
   stderrText,
@@ -50,9 +50,9 @@ void test('safesearch-update writes on change, exit 0', async () => {
   const { ctx } = makeCtx();
   seedStore(ctx); // the store exists; the safesearch table is empty
   const { runner } = makeRunner({
-    [bin.dig]: digHandler(SAFE_ANSWERS),
+    [programPaths.dig]: digHandler(SAFE_ANSWERS),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(stdoutText(out), 'updated\n');
@@ -69,9 +69,9 @@ void test('safesearch-update no change, exit 0', async () => {
   seedStore(ctx);
   seedSafesearchRows(ctx, SAFE_ROWS);
   const { runner } = makeRunner({
-    [bin.dig]: digHandler(SAFE_ANSWERS),
+    [programPaths.dig]: digHandler(SAFE_ANSWERS),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(stdoutText(out), 'no change\n');
@@ -86,9 +86,9 @@ void test('safesearch-update resolve failure prints to stderr, exit 1', async ()
   delete answers['strict.bing.com A'];
   delete answers['strict.bing.com AAAA'];
   const { runner } = makeRunner({
-    [bin.dig]: digHandler(answers),
+    [programPaths.dig]: digHandler(answers),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   // the failure line moved stdout → stderr with the core/commands split
   assert.equal(await runMain(main, ctx, [], io), 1);

@@ -430,7 +430,7 @@ export const testRestore = async (
     if (backup.endsWith('.gpg')) {
       const r = await run(['gpg', '-d', '-o', outer, backup], {
         allowFail: true,
-        runner: ctx.deps.runner,
+        runner: ctx.dependencies.runner,
         stderr: 'capture',
         stdin: 'inherit',
       });
@@ -454,7 +454,7 @@ export const testRestore = async (
       }
       const r = await run(['age', '-d', '-i', key, '-o', outer, backup], {
         allowFail: true,
-        runner: ctx.deps.runner,
+        runner: ctx.dependencies.runner,
         stderr: 'capture',
         stdin: 'ignore',
       });
@@ -478,7 +478,7 @@ export const testRestore = async (
     // would refuse it, the check does not rely on them
     const list = await run(['tar', 'tf', outer], {
       allowFail: true,
-      runner: ctx.deps.runner,
+      runner: ctx.dependencies.runner,
       stderr: 'ignore',
       stdin: 'ignore',
     });
@@ -497,7 +497,7 @@ export const testRestore = async (
 
     const ext = await run(['tar', 'xf', outer, '-C', root], {
       allowFail: true,
-      runner: ctx.deps.runner,
+      runner: ctx.dependencies.runner,
       stderr: 'ignore',
       stdin: 'ignore',
     });
@@ -508,7 +508,7 @@ export const testRestore = async (
       };
     }
 
-    const t = await checkRestoreTree(root, rootfs, ctx.deps.runner);
+    const t = await checkRestoreTree(root, rootfs, ctx.dependencies.runner);
     return { fail: t.fail, items: t.items, kind: 'report', pass: t.pass };
   } finally {
     unhook();

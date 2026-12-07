@@ -105,7 +105,7 @@ export const getWhy = async (
   const sni = row.sni;
   let live: string;
   try {
-    const answers = await (ctx.deps.dotQuery ?? dotQuery)({
+    const answers = await (ctx.dependencies.dotQuery ?? dotQuery)({
       name: dom,
       servername: sni,
       timeoutMs: 3000,

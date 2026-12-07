@@ -12,7 +12,7 @@ import {
   liveEvents,
   serialized,
 } from '../../../core/system/events.ts';
-import { bin, fixtureCtx, makeRunner } from '../../helpers.ts';
+import { fixtureCtx, makeRunner, programPaths } from '../../helpers.ts';
 
 const ESC = '\u001b';
 const hms = (ms: number): string => formatLocalDateTime(ms).slice(11);
@@ -57,19 +57,19 @@ const digHandler: SpawnHandler = (argv) => {
 void test('liveEvents emits the stream lines', async () => {
   const { ctx } = fixtureCtx();
   const { calls, runner } = makeRunner({
-    [bin.clear]: () => ({}),
-    [bin.dig]: digHandler,
-    [bin.journalctl]: (argv) =>
+    [programPaths.clear]: () => ({}),
+    [programPaths.dig]: digHandler,
+    [programPaths.journalctl]: (argv) =>
       argv.includes('-k')
         ? { stdout: `${KERNEL_LINES}\n` }
         : { stdout: `${SSH_LINES}\n` },
-    [bin.tail]: (argv) =>
+    [programPaths.tail]: (argv) =>
       argv.at(-1)?.endsWith('access.log')
         ? { stdout: `${ACCESS_LINES}\n` }
         : { stdout: FILES_LINE },
-    [bin.wg]: () => ({ stdout: '' }),
+    [programPaths.wg]: () => ({ stdout: '' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
 
   const lines: string[] = [];
   await liveEvents(ctx, (line) => lines.push(line));
@@ -127,14 +127,14 @@ void test('liveEvents strips control bytes smuggled inside log fields', async ()
   const SSH_EVIL =
     'Nov 16 12:35:00 mini sshd-session[123]: Accepted publickey for ma\x1b[31mrkus from 198.51.100.2 port 22 ssh2';
   const { runner } = makeRunner({
-    [bin.clear]: () => ({}),
-    [bin.dig]: digHandler,
-    [bin.journalctl]: (argv) =>
+    [programPaths.clear]: () => ({}),
+    [programPaths.dig]: digHandler,
+    [programPaths.journalctl]: (argv) =>
       argv.includes('-k') ? { stdout: '' } : { stdout: `${SSH_EVIL}\n` },
-    [bin.tail]: () => ({ stdout: '' }),
-    [bin.wg]: () => ({ stdout: '' }),
+    [programPaths.tail]: () => ({ stdout: '' }),
+    [programPaths.wg]: () => ({ stdout: '' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const lines: string[] = [];
   await liveEvents(ctx, (line) => lines.push(line));
   for (let i = 0; i < 10; i++) {

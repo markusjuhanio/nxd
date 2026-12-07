@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // check-all.ts — the fast health overview; getCheck collects, this
 // renders the report verbatim.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import {
@@ -20,21 +20,25 @@ import {
   pluralForm,
   windowLabel,
 } from '../../core/pure/format.ts';
-import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
+import {
+  createRowWriter,
+  isMainModule,
+  runEntry,
+} from '../../core/runtime/cli.ts';
 
 export const main = async (
   ctx: ServerContext,
   _args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   const d = await getCheck(ctx);
   const nowSec = Math.floor(d.nowMs / 1000);
   // 11 chars — wider than the longest labels ('Listening', 'Admin
   // log', 'Discovery', 9)
-  const row = rowWriter(io, 11);
+  const row = createRowWriter(io, 11);
 
   // file-check's diagnostics and a mid-run crash go to our stderr
-  io.err.write(
+  io.stderr.write(
     d.files.diagnostics + (d.files.crash === null ? '' : `${d.files.crash}\n`),
   );
 
@@ -166,8 +170,10 @@ export const main = async (
   }
 
   // the report verbatim
-  io.out.write(`== ${d.hostname} ${formatLocalTime(d.nowMs)} == ${stLine}\n\n`);
-  io.out.write('WORKS\n');
+  io.stdout.write(
+    `== ${d.hostname} ${formatLocalTime(d.nowMs)} == ${stLine}\n\n`,
+  );
+  io.stdout.write('WORKS\n');
   row('Services', svc);
   row('DoH test', d.dohCode === '200' ? 'OK' : `FAIL (HTTP ${d.dohCode})`);
   row('DoT test', d.dotOk ? 'OK' : 'FAIL');
@@ -176,8 +182,8 @@ export const main = async (
     `${d.dns.dnsok !== '' ? 'OK' : 'FAIL'} · ads ${d.dns.adblock} · DNSSEC ${d.dns.dnssec}`,
   );
   row('Resolver', resolver);
-  io.out.write('\n');
-  io.out.write(`USAGE · ${wl}\n`);
+  io.stdout.write('\n');
+  io.stdout.write(`USAGE · ${wl}\n`);
   row(
     'Users',
     `${d.counts.accounts} ${pluralForm(d.counts.accounts, 'account', 'accounts')} · ${d.counts.users} ${pluralForm(d.counts.users, 'user', 'users')} · ${d.counts.profiles} ${pluralForm(d.counts.profiles, 'profile', 'profiles')}`,
@@ -189,8 +195,8 @@ export const main = async (
     `${d.dot.conns} ${pluralForm(d.dot.conns, 'conn', 'conns')} · ${d.dot.ips} ${pluralForm(d.dot.ips, 'IP', 'IPs')} · ${d.dot.open === null ? 'unknown' : `${d.dot.open} active`}`,
   );
   row('Queries', qtoday);
-  io.out.write('\n');
-  io.out.write(`SECURITY · ${wl}\n`);
+  io.stdout.write('\n');
+  io.stdout.write(`SECURITY · ${wl}\n`);
   row(
     'Web',
     `${d.other.reqs} req · ${d.other.ips} ${pluralForm(d.other.ips, 'IP', 'IPs')}`,
@@ -199,13 +205,13 @@ export const main = async (
   row('Listening', listening);
   row('Files', files);
   row('Admin log', d.rsyslog === 'active' ? 'OK' : `rsyslog ${d.rsyslog}`);
-  io.out.write('\n');
-  io.out.write(`DOMAIN SCAN\n`);
+  io.stdout.write('\n');
+  io.stdout.write(`DOMAIN SCAN\n`);
   row('Entries', entries);
   row('Review', review);
   row('Discovery', discovery);
-  io.out.write('\n');
-  io.out.write('UPKEEP\n');
+  io.stdout.write('\n');
+  io.stdout.write('UPKEEP\n');
   row('Cert', cert);
   row('Profiles', `oldest signed ${d.profAgeDays ?? ''}d ago`);
   row('Backup', backup);
@@ -215,8 +221,8 @@ export const main = async (
   row('Updates', updates);
   row('Limits', limits);
   row('Jobs', jobs);
-  io.out.write('\n');
-  io.out.write('MACHINE\n');
+  io.stdout.write('\n');
+  io.stdout.write('MACHINE\n');
   row('Uptime', `${d.uptime}${d.reboot ? ' · REBOOT needed' : ''}`);
   row(
     'Memory',

@@ -12,7 +12,7 @@ import type { DynFetch } from '../../../core/system/dyndns.ts';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { updateDynHost } from '../../../core/system/dyndns.ts';
-import { bin, makeCtx, makeRunner } from '../../helpers.ts';
+import { makeCtx, makeRunner, programPaths } from '../../helpers.ts';
 
 // fixture; the Basic auth value is base64("login:password") — one
 // DynHost login covers both hostnames
@@ -62,9 +62,9 @@ const isDynFail = (message: string) => {
 void test('ovh-dyn good: both targets, labeled log + journal', async () => {
   const { ctx } = makeCtx({ ovhDynhostEnv: OVH_ENV });
   const { calls: fetchCalls, fetchFn } = ovhFetch('good 192.0.2.1\n');
-  ctx.deps.dynFetch = fetchFn;
-  const { calls, runner } = makeRunner({ [bin.logger]: () => ({}) });
-  ctx.deps.runner = runner;
+  ctx.dependencies.dynamicDnsFetch = fetchFn;
+  const { calls, runner } = makeRunner({ [programPaths.logger]: () => ({}) });
+  ctx.dependencies.runner = runner;
   assert.equal(
     await updateDynHost(ctx),
     'dns.nxd.fi good 192.0.2.1 · nxd.fi good 192.0.2.1',
@@ -76,8 +76,8 @@ void test('ovh-dyn good: both targets, labeled log + journal', async () => {
   assert.deepEqual(
     calls.map((c) => c.argv),
     [
-      [bin.logger, '-t', 'ovh-dyn', 'dns.nxd.fi good 192.0.2.1'],
-      [bin.logger, '-t', 'ovh-dyn', 'nxd.fi good 192.0.2.1'],
+      [programPaths.logger, '-t', 'ovh-dyn', 'dns.nxd.fi good 192.0.2.1'],
+      [programPaths.logger, '-t', 'ovh-dyn', 'nxd.fi good 192.0.2.1'],
     ],
   );
   assert.equal(fetchCalls.length, 2);
@@ -92,9 +92,9 @@ void test('ovh-dyn good: both targets, labeled log + journal', async () => {
 void test('ovh-dyn nochg: labeled lines, no journal', async () => {
   const { ctx } = makeCtx({ ovhDynhostEnv: OVH_ENV });
   const { fetchFn } = ovhFetch('nochg 192.0.2.1\n');
-  ctx.deps.dynFetch = fetchFn;
+  ctx.dependencies.dynamicDnsFetch = fetchFn;
   const { calls, runner } = makeRunner({});
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   // nochg* → nothing journaled
   assert.equal(
     await updateDynHost(ctx),
@@ -112,16 +112,16 @@ void test('ovh-dyn one target fails → probes once, NxdError', async () => {
   const { fetchFn } = ovhFetch((url) =>
     url === OVH_URL_ROOT ? 'badauth\n' : 'good 192.0.2.1\n',
   );
-  ctx.deps.dynFetch = fetchFn;
+  ctx.dependencies.dynamicDnsFetch = fetchFn;
   const { calls, runner } = makeRunner({
-    [bin.getent]: () => ({ stdout: '' }),
-    [bin.ip]: () => ({
+    [programPaths.getent]: () => ({ stdout: '' }),
+    [programPaths.ip]: () => ({
       stdout: 'default via 192.0.2.1 dev eth0\n192.0.2.0/24 dev eth0\n',
     }),
-    [bin.logger]: () => ({}),
-    [bin.ping]: () => ({}),
+    [programPaths.logger]: () => ({}),
+    [programPaths.ping]: () => ({}),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   // GW from ip route, three probes once, one journal line per outcome
   await assert.rejects(
     updateDynHost(ctx),
@@ -134,13 +134,13 @@ void test('ovh-dyn one target fails → probes once, NxdError', async () => {
   assert.deepEqual(
     calls.map((c) => c.argv),
     [
-      [bin.logger, '-t', 'ovh-dyn', 'dns.nxd.fi good 192.0.2.1'],
-      [bin.ip, 'route'],
-      [bin.ping, '-c1', '-W3', '192.0.2.1'],
-      [bin.ping, '-c1', '-W3', '1.1.1.1'],
-      [bin.getent, 'hosts', 'www.ovh.com'],
+      [programPaths.logger, '-t', 'ovh-dyn', 'dns.nxd.fi good 192.0.2.1'],
+      [programPaths.ip, 'route'],
+      [programPaths.ping, '-c1', '-W3', '192.0.2.1'],
+      [programPaths.ping, '-c1', '-W3', '1.1.1.1'],
+      [programPaths.getent, 'hosts', 'www.ovh.com'],
       [
-        bin.logger,
+        programPaths.logger,
         '-t',
         'ovh-dyn',
         'nxd.fi badauth · fetch ok · router ok · internet ok · dns ok',
@@ -152,16 +152,16 @@ void test('ovh-dyn one target fails → probes once, NxdError', async () => {
 void test('ovh-dyn both targets fail → probes once, two journal lines', async () => {
   const { ctx } = makeCtx({ ovhDynhostEnv: OVH_ENV });
   const { fetchFn } = ovhFetch('badauth\n');
-  ctx.deps.dynFetch = fetchFn;
+  ctx.dependencies.dynamicDnsFetch = fetchFn;
   const { calls, runner } = makeRunner({
-    [bin.getent]: () => ({ stdout: '' }),
-    [bin.ip]: () => ({
+    [programPaths.getent]: () => ({ stdout: '' }),
+    [programPaths.ip]: () => ({
       stdout: 'default via 192.0.2.1 dev eth0\n192.0.2.0/24 dev eth0\n',
     }),
-    [bin.logger]: () => ({}),
-    [bin.ping]: () => ({}),
+    [programPaths.logger]: () => ({}),
+    [programPaths.ping]: () => ({}),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   await assert.rejects(
     updateDynHost(ctx),
     isDynFail('ovh dynhost failed: dns.nxd.fi badauth · nxd.fi badauth'),
@@ -174,12 +174,12 @@ void test('ovh-dyn both targets fail → probes once, two journal lines', async 
   assert.deepEqual(
     calls.map((c) => c.argv.slice(0, 2)),
     [
-      [bin.ip, 'route'],
-      [bin.ping, '-c1'],
-      [bin.ping, '-c1'],
-      [bin.getent, 'hosts'],
-      [bin.logger, '-t'],
-      [bin.logger, '-t'],
+      [programPaths.ip, 'route'],
+      [programPaths.ping, '-c1'],
+      [programPaths.ping, '-c1'],
+      [programPaths.getent, 'hosts'],
+      [programPaths.logger, '-t'],
+      [programPaths.logger, '-t'],
     ],
   );
   assert.equal(
@@ -195,14 +195,14 @@ void test('ovh-dyn both targets fail → probes once, two journal lines', async 
 void test('ovh-dyn probe failures and empty GW', async () => {
   const { ctx } = makeCtx({ ovhDynhostEnv: OVH_ENV });
   const { fetchFn } = ovhFetch('');
-  ctx.deps.dynFetch = fetchFn;
+  ctx.dependencies.dynamicDnsFetch = fetchFn;
   const { calls, runner } = makeRunner({
-    [bin.getent]: () => ({ code: 2 }),
-    [bin.ip]: () => ({ stdout: '' }), // no default route → GW ''
-    [bin.logger]: () => ({}),
-    [bin.ping]: () => ({ code: 1 }),
+    [programPaths.getent]: () => ({ code: 2 }),
+    [programPaths.ip]: () => ({ stdout: '' }), // no default route → GW ''
+    [programPaths.logger]: () => ({}),
+    [programPaths.ping]: () => ({ code: 1 }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   await assert.rejects(
     updateDynHost(ctx),
     isDynFail(
@@ -215,7 +215,7 @@ void test('ovh-dyn probe failures and empty GW', async () => {
     'dns.nxd.fi no response\nnxd.fi no response\n',
   );
   // GW '' → ping gets an empty argument like bash's `ping ... ""`
-  assert.deepEqual(calls[1]?.argv, [bin.ping, '-c1', '-W3', '']);
+  assert.deepEqual(calls[1]?.argv, [programPaths.ping, '-c1', '-W3', '']);
   assert.equal(
     calls.at(-1)?.argv[3],
     'nxd.fi no response · fetch ok · router fail · internet fail · dns fail',
@@ -225,15 +225,15 @@ void test('ovh-dyn probe failures and empty GW', async () => {
 void test('ovh-dyn fetch throw → fetch tag in journal', async () => {
   const { ctx } = makeCtx({ ovhDynhostEnv: OVH_ENV });
   const { calls, runner } = makeRunner({
-    [bin.getent]: () => ({}),
-    [bin.ip]: () => ({ stdout: 'default via 192.0.2.1 dev eth0\n' }),
-    [bin.logger]: () => ({}),
-    [bin.ping]: () => ({}),
+    [programPaths.getent]: () => ({}),
+    [programPaths.ip]: () => ({ stdout: 'default via 192.0.2.1 dev eth0\n' }),
+    [programPaths.logger]: () => ({}),
+    [programPaths.ping]: () => ({}),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const timeout = new Error('The operation timed out');
   timeout.name = 'TimeoutError';
-  ctx.deps.dynFetch = ovhFetch(timeout).fetchFn;
+  ctx.dependencies.dynamicDnsFetch = ovhFetch(timeout).fetchFn;
   await assert.rejects(
     updateDynHost(ctx),
     isDynFail(
@@ -246,7 +246,7 @@ void test('ovh-dyn fetch throw → fetch tag in journal', async () => {
   );
   const refused = new Error('fetch failed');
   refused.cause = { code: 'ECONNREFUSED' };
-  ctx.deps.dynFetch = ovhFetch(refused).fetchFn;
+  ctx.dependencies.dynamicDnsFetch = ovhFetch(refused).fetchFn;
   await assert.rejects(
     updateDynHost(ctx),
     isDynFail(
@@ -262,9 +262,9 @@ void test('ovh-dyn fetch throw → fetch tag in journal', async () => {
 void test('ovh-dyn strips trailing newlines like $( )', async () => {
   const { ctx } = makeCtx({ ovhDynhostEnv: OVH_ENV });
   const { fetchFn } = ovhFetch('good 1.2.3.4\n\n');
-  ctx.deps.dynFetch = fetchFn;
-  const { runner } = makeRunner({ [bin.logger]: () => ({}) });
-  ctx.deps.runner = runner;
+  ctx.dependencies.dynamicDnsFetch = fetchFn;
+  const { runner } = makeRunner({ [programPaths.logger]: () => ({}) });
+  ctx.dependencies.runner = runner;
   assert.equal(
     await updateDynHost(ctx),
     'dns.nxd.fi good 1.2.3.4 · nxd.fi good 1.2.3.4',
@@ -278,9 +278,9 @@ void test('ovh-dyn strips trailing newlines like $( )', async () => {
 void test('ovh-dyn missing env file → empty credentials', async () => {
   const { ctx } = makeCtx(); // no ovhDynhostEnv preset → file absent
   const { calls, fetchFn } = ovhFetch('nochg 192.0.2.1\n');
-  ctx.deps.dynFetch = fetchFn;
+  ctx.dependencies.dynamicDnsFetch = fetchFn;
   const { runner } = makeRunner({});
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   // bash's failed `.` leaves the vars unset → ':' creds on both targets
   assert.equal(
     await updateDynHost(ctx),
@@ -300,13 +300,13 @@ void test('ovh-dyn missing env file → empty credentials', async () => {
 void test('ovh-dyn logger spawn failure is ignored', async () => {
   const { ctx } = makeCtx({ ovhDynhostEnv: OVH_ENV });
   const { fetchFn } = ovhFetch('good 192.0.2.1\n');
-  ctx.deps.dynFetch = fetchFn;
+  ctx.dependencies.dynamicDnsFetch = fetchFn;
   const spawnFail: Runner = {
     spawn: () => {
       throw new Error('spawn failed');
     },
   };
-  ctx.deps.runner = spawnFail;
+  ctx.dependencies.runner = spawnFail;
   // the logger call is unchecked; its failure changes nothing
   assert.equal(
     await updateDynHost(ctx),

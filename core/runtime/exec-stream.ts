@@ -8,7 +8,12 @@ import { StringDecoder } from 'node:string_decoder';
 import type { Runner } from './exec.ts';
 
 import { ExecError } from './exec.ts';
-import { assertArgv, mergedEnv, nodeRunner, noop } from './exec.ts';
+import {
+  assertProgramArguments,
+  doNothing,
+  mergedEnvironment,
+  nodeProcessRunner,
+} from './exec.ts';
 
 export interface StreamOptions {
   allowShell?: boolean; // default false = reject a shell argv[0]
@@ -51,23 +56,26 @@ const installStreamHooks = (): void => {
 
   process.on('exit', killAllStreams);
 
-  const onSignal = (sig: NodeJS.Signals) => {
-    process.removeListener(sig, onSignal);
+  const onSignal = (signalName: NodeJS.Signals) => {
+    process.removeListener(signalName, onSignal);
     killAllStreams();
-    process.kill(process.pid, sig); // re-raise with no listener → default action
+    process.kill(process.pid, signalName); // re-raise with no listener → default action
   };
 
   process.on('SIGINT', onSignal);
   process.on('SIGTERM', onSignal);
 };
 
-export const stream = (argv: string[], opts: StreamOptions): StreamHandle => {
-  assertArgv(argv, opts.allowShell === true);
-  const runner = opts.runner ?? nodeRunner;
-  const stderrMode = opts.onStderr ? 'pipe' : (opts.stderr ?? 'inherit');
+export const stream = (
+  argv: string[],
+  options: StreamOptions,
+): StreamHandle => {
+  assertProgramArguments(argv, options.allowShell === true);
+  const runner = options.runner ?? nodeProcessRunner;
+  const stderrMode = options.onStderr ? 'pipe' : (options.stderr ?? 'inherit');
   const child = runner.spawn(argv, {
-    cwd: opts.cwd,
-    env: mergedEnv(opts.env),
+    cwd: options.cwd,
+    env: mergedEnvironment(options.env),
     stdio: ['ignore', 'pipe', stderrMode],
   });
 
@@ -79,7 +87,7 @@ export const stream = (argv: string[], opts: StreamOptions): StreamHandle => {
     }
   };
 
-  if (opts.killOnExit !== false) {
+  if (options.killOnExit !== false) {
     streamKillers.add(kill);
     installStreamHooks();
   }
@@ -106,7 +114,7 @@ export const stream = (argv: string[], opts: StreamOptions): StreamHandle => {
 
     // a child 'error' (spawn or kill failure) reports like run()'s
     // spawnMessage instead of an empty {null, null}
-    child.on('error', (err: Error) => {
+    child.on('error', (error: Error) => {
       if (settled) {
         return;
       }
@@ -117,7 +125,7 @@ export const stream = (argv: string[], opts: StreamOptions): StreamHandle => {
           argv,
           code: null,
           signal: null,
-          spawnMessage: err.message,
+          spawnMessage: error.message,
         }),
       );
     });
@@ -126,21 +134,24 @@ export const stream = (argv: string[], opts: StreamOptions): StreamHandle => {
   // marks the promise handled — a caller that awaits `closed` later
   // cannot trip Node's unhandled-rejection crash first; the awaiting
   // caller still gets the rejection
-  void closed.catch(noop);
+  void closed.catch(doNothing);
 
   if (child.stdout) {
-    const rl = createInterface({ crlfDelay: Infinity, input: child.stdout });
-    rl.on('line', opts.onLine);
-    child.stdout.on('error', noop);
+    const lineReader = createInterface({
+      crlfDelay: Infinity,
+      input: child.stdout,
+    });
+    lineReader.on('line', options.onLine);
+    child.stdout.on('error', doNothing);
   }
 
-  if (opts.onStderr && child.stderr) {
-    const dec = new StringDecoder('utf8');
+  if (options.onStderr && child.stderr) {
+    const decoder = new StringDecoder('utf8');
     child.stderr.on('data', (chunk: Buffer) =>
-      opts.onStderr?.(dec.write(chunk)),
+      options.onStderr?.(decoder.write(chunk)),
     );
-    child.stderr.on('end', () => opts.onStderr?.(dec.end()));
-    child.stderr.on('error', noop);
+    child.stderr.on('end', () => options.onStderr?.(decoder.end()));
+    child.stderr.on('error', doNothing);
   }
 
   return { closed, kill, pid: child.pid };

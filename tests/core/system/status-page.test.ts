@@ -21,11 +21,11 @@ import {
   setPublicPage,
 } from '../../../core/system/status-page.ts';
 import {
-  bin,
   fixtureCtx,
   fixtureRows,
   installHandler,
   makeRunner,
+  programPaths,
   pubCtx,
   seedStore,
 } from '../../helpers.ts';
@@ -72,15 +72,18 @@ void test('buildPublicPage builds cards and tabs → {domain, live}', async () =
   assert.equal(statSync(ctx.publicBuiltDir).mode & 0o777, 0o755);
   assert.equal(statSync(dirname(ctx.publicIndex)).mode & 0o777, 0o755);
   // live update: publish, then rebuild → live:true, the page reinstalled
-  const { calls, runner } = makeRunner({ [bin.install]: installHandler });
-  ctx.deps.runner = runner;
+  const { calls, runner } = makeRunner({
+    [programPaths.install]: installHandler,
+  });
+  ctx.dependencies.runner = runner;
   await setPublicPage(ctx, true);
   const r2 = await buildPublicPage(ctx, 'nxd', 'public');
   assert.deepEqual(r2, { domain: 'example.org', live: true });
   assert.equal(readFileSync(ctx.publicIndex, 'utf8'), html);
   assert.ok(
     calls.some(
-      (c) => c.argv[0] === bin.install && c.argv.at(-1) === ctx.publicIndex,
+      (c) =>
+        c.argv[0] === programPaths.install && c.argv.at(-1) === ctx.publicIndex,
     ),
   );
 });
@@ -143,8 +146,10 @@ void test('buildPublicPage rejects', async () => {
   const { ctx: ctx5 } = pubCtx();
   mkdirSync(dirname(ctx5.publicIndex), { recursive: true });
   writeFileSync(ctx5.publicIndex, 'x');
-  const { runner } = makeRunner({ [bin.install]: () => ({ code: 1 }) });
-  ctx5.deps.runner = runner;
+  const { runner } = makeRunner({
+    [programPaths.install]: () => ({ code: 1 }),
+  });
+  ctx5.dependencies.runner = runner;
   await assert.rejects(buildPublicPage(ctx5, 'nxd', 'public'), ExecError);
 });
 
@@ -188,8 +193,8 @@ void test('setPublicPage on installs the page, off removes it', async () => {
   const { ctx } = fixtureCtx();
   mkdirSync(ctx.publicBuiltDir, { recursive: true });
   writeFileSync(join(ctx.publicBuiltDir, 'index.html'), '<html>built</html>\n');
-  const { runner } = makeRunner({ [bin.install]: installHandler });
-  ctx.deps.runner = runner;
+  const { runner } = makeRunner({ [programPaths.install]: installHandler });
+  ctx.dependencies.runner = runner;
   // 'on' without a built page fails first
   const { ctx: ctx2 } = fixtureCtx();
   await assert.rejects(setPublicPage(ctx2, true), (e: unknown) => {

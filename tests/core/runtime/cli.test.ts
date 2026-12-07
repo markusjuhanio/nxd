@@ -7,8 +7,8 @@ import { test } from 'node:test';
 import {
   confirm,
   confirmOrCancel,
+  createRowWriter,
   isMainModule,
-  rowWriter,
   runMain,
 } from '../../../core/runtime/cli.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
@@ -47,7 +47,7 @@ void test('isMainModule', () => {
 // The one mapping every command goes through: returned codes pass
 // through, NxdError and other throws → message on stderr + 1, a failed
 // child (ExecError) → its own code. (A thrown non-Error reaches the same
-// branch via errText's String(err) — pinned in errors.test.ts.)
+// branch via errorText's String(err) — pinned in errors.test.ts.)
 void test('runMain error mapping', async () => {
   const { ctx } = makeCtx();
   const ok = makeIo();
@@ -119,24 +119,24 @@ void test('runMain error mapping', async () => {
 // 'cancelled', eof (empty input or a line without a newline) exits silently
 void test('confirmOrCancel outcomes', async () => {
   const yes = makeIo();
-  yes.io.in = inText('y\n');
+  yes.io.stdin = inText('y\n');
   assert.equal(await confirmOrCancel(yes.io, 'proceed? '), true);
   assert.equal(stdoutText(yes.out), '');
 
   const no = makeIo();
-  no.io.in = inText('n\n');
+  no.io.stdin = inText('n\n');
   assert.equal(await confirmOrCancel(no.io, 'proceed? '), false);
   assert.equal(stdoutText(no.out), 'cancelled\n');
 
   // empty stdin → eof → false, silent
   const eof = makeIo();
-  eof.io.in = inText('');
+  eof.io.stdin = inText('');
   assert.equal(await confirmOrCancel(eof.io, 'proceed? '), false);
   assert.equal(stdoutText(eof.out), '');
 
   // a bare 'y' without newline is still eof → false, silent
   const partial = makeIo();
-  partial.io.in = inText('y');
+  partial.io.stdin = inText('y');
   assert.equal(await confirmOrCancel(partial.io, 'proceed? '), false);
   assert.equal(stdoutText(partial.out), '');
 });
@@ -145,32 +145,32 @@ void test('confirmOrCancel outcomes', async () => {
 // partial line and the yes regex still runs, so 'eof' never returns
 void test('confirm eofPartial outcomes', async () => {
   const yes = makeIo();
-  yes.io.in = inText('y');
+  yes.io.stdin = inText('y');
   assert.equal(await confirm(yes.io, 'apply? ', { eofPartial: true }), 'yes');
 
   const empty = makeIo();
-  empty.io.in = inText('');
+  empty.io.stdin = inText('');
   assert.equal(await confirm(empty.io, 'apply? ', { eofPartial: true }), 'no');
 
   const near = makeIo();
-  near.io.in = inText('ye');
+  near.io.stdin = inText('ye');
   assert.equal(await confirm(near.io, 'apply? ', { eofPartial: true }), 'no');
 
   // without the option the same unterminated 'y' stays 'eof'
   const plain = makeIo();
-  plain.io.in = inText('y');
+  plain.io.stdin = inText('y');
   assert.equal(await confirm(plain.io, 'apply? '), 'eof');
 });
 
-// rowWriter — the shared '  label · value' row: padRight to the width,
+// createRowWriter — the shared '  label · value' row: padRight to the width,
 // a longer label passes through untruncated
-void test('rowWriter padding and overflow', () => {
+void test('createRowWriter padding and overflow', () => {
   const { io, out } = makeIo();
-  const row = rowWriter(io, 10);
+  const row = createRowWriter(io, 10);
   row('Top', 'x');
   assert.equal(stdoutText(out), '  Top        · x\n');
   const wide = makeIo();
-  const row2 = rowWriter(wide.io, 4);
+  const row2 = createRowWriter(wide.io, 4);
   row2('Pressure', 'y');
   assert.equal(stdoutText(wide.out), '  Pressure · y\n');
 });

@@ -1,9 +1,13 @@
 #!/usr/bin/env node
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { formatLocalDateTime, numberOrDash } from '../../core/pure/format.ts';
-import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
+import {
+  createRowWriter,
+  isMainModule,
+  runEntry,
+} from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import {
   listScanReports,
@@ -39,7 +43,11 @@ const splitReviewSummary = (text: string) => {
   };
 };
 
-export const main = (ctx: ServerContext, args: string[], io: Io): number => {
+export const main = (
+  ctx: ServerContext,
+  args: string[],
+  io: CommandStreams,
+): number => {
   if (
     args.length > 1 ||
     (args.length === 1 && !validScanReportSelector(args[0]))
@@ -51,7 +59,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   if (args.length === 0) {
     const reports = listScanReports(ctx);
     if (reports.length === 0) {
-      io.out.write('scan-reports · none\n');
+      io.stdout.write('scan-reports · none\n');
       return 0;
     }
 
@@ -61,9 +69,9 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
         ? `scan-reports · newest ${shown.length} of ${reports.length}`
         : `scan-reports · ${reports.length}`;
 
-    io.out.write(`${header}\n`);
+    io.stdout.write(`${header}\n`);
     for (const report of shown) {
-      io.out.write(
+      io.stdout.write(
         `  ${formatLocalDateTime(report.scannedAtMs)} · ${report.domain} · ${report.verdict} · ${report.outcome} · ${report.id.slice(0, 8)}\n`,
       );
     }
@@ -77,14 +85,14 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   if (detail.reviewText !== null) {
     const split = splitReviewSummary(detail.reviewText);
     const body = split.body.endsWith('\n') ? split.body : `${split.body}\n`;
-    io.out.write(body);
-    io.out.write(`json: ${report.jsonPath}\n\n`);
-    io.out.write(split.summary ?? `summary: ${report.summary}\n`);
+    io.stdout.write(body);
+    io.stdout.write(`json: ${report.jsonPath}\n\n`);
+    io.stdout.write(split.summary ?? `summary: ${report.summary}\n`);
     return 0;
   }
 
-  const row = rowWriter(io, 10);
-  io.out.write(`scan-reports ${report.id}\n`);
+  const row = createRowWriter(io, 10);
+  io.stdout.write(`scan-reports ${report.id}\n`);
   row('error', report.error ?? '-');
   row('domain', report.domain);
   row('time', formatLocalDateTime(report.scannedAtMs));

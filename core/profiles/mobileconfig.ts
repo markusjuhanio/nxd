@@ -20,8 +20,8 @@ import { certEnddate } from '../dnsdist/certs.ts';
 import { dohUrl, MOBILECONFIG_FILE } from '../pure/doh.ts';
 import { profileKey } from '../pure/format.ts';
 import { validDlPath, validProfileSni } from '../pure/validate.ts';
-import { bin } from '../runtime/bin.ts';
-import { parseEnvFile } from '../runtime/config.ts';
+import { programPaths } from '../runtime/bin.ts';
+import { parseEnvironmentFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
@@ -140,7 +140,8 @@ export const updateProfile = async (
   prof: string,
 ): Promise<{ enddate: string }> => {
   // DOMAIN from config.env
-  const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
+  const domain =
+    parseEnvironmentFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
 
   // the store's profile row; 'profile not found' covers both a
   // missing profile and an unknown user like the other commands
@@ -201,7 +202,7 @@ export const updateProfile = async (
     // openssl smime -sign … der
     await run(
       [
-        bin.openssl,
+        programPaths.openssl,
         'smime',
         '-sign',
         '-nodetach',
@@ -218,18 +219,28 @@ export const updateProfile = async (
         '-out',
         outFile,
       ],
-      { runner: ctx.deps.runner },
+      { runner: ctx.dependencies.runner },
     );
 
     // install -d 755 + install -m 644
     const outdir = join(ctx.profileRoot, dl);
     await run(
-      [bin.install, '-d', '-m', '755', '-o', 'root', '-g', 'root', outdir],
-      { runner: ctx.deps.runner },
+      [
+        programPaths.install,
+        '-d',
+        '-m',
+        '755',
+        '-o',
+        'root',
+        '-g',
+        'root',
+        outdir,
+      ],
+      { runner: ctx.dependencies.runner },
     );
     await run(
       [
-        bin.install,
+        programPaths.install,
         '-m',
         '644',
         '-o',
@@ -239,7 +250,7 @@ export const updateProfile = async (
         outFile,
         join(outdir, MOBILECONFIG_FILE),
       ],
-      { runner: ctx.deps.runner },
+      { runner: ctx.dependencies.runner },
     );
   } finally {
     rmSync(tmp, { force: true, recursive: true });

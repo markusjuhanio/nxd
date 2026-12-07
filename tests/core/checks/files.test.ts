@@ -10,11 +10,11 @@ import { test } from 'node:test';
 import { checkFiles, diffSnapshots } from '../../../core/checks/files.ts';
 import {
   awkHandler,
-  bin,
   findHandler,
   FIXTURE_NOW,
   makeCtx,
   makeRunner,
+  programPaths,
   xargsHandler,
 } from '../../helpers.ts';
 
@@ -49,11 +49,11 @@ void test('checkFiles typed result', async () => {
   mkdirSync(fc, { recursive: true });
   writeFileSync(join(fc, 'a.txt'), 'hello\n');
   const { runner } = makeRunner({
-    [bin.awk]: awkHandler,
-    [bin.find]: findHandler,
-    [bin.xargs]: xargsHandler,
+    [programPaths.awk]: awkHandler,
+    [programPaths.find]: findHandler,
+    [programPaths.xargs]: xargsHandler,
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   // no baseline → the only nonzero-exit kind
   const none = await checkFiles(ctx, { accept: false });
   assert.equal(none.kind, 'no-baseline');
@@ -92,11 +92,11 @@ void test('snapshot watches every file under the roots', async () => {
   ctx.fileCheckPaths = [dir];
   writeFileSync(join(dir, 'watched.txt'), 'keep\n');
   const { runner } = makeRunner({
-    [bin.awk]: awkHandler,
-    [bin.find]: findHandler,
-    [bin.xargs]: xargsHandler,
+    [programPaths.awk]: awkHandler,
+    [programPaths.find]: findHandler,
+    [programPaths.xargs]: xargsHandler,
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const acc = await checkFiles(ctx, { accept: true });
   assert.equal(acc.kind, 'accept');
   assert.equal(acc.text, 'baseline saved: 1 entries\n');

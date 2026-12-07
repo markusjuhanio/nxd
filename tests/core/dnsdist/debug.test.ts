@@ -12,12 +12,12 @@ import { NxdError } from '../../../core/runtime/errors.ts';
 import { openStore } from '../../../core/store/db.ts';
 import { loadStoreRows } from '../../../core/store/entities.ts';
 import {
-  bin,
   FIXTURE_NOW,
   fixtureCtx,
   installHandler,
   makeRunner,
   nonBundleInstalls,
+  programPaths,
 } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
@@ -50,8 +50,10 @@ void test('setDebug on → store row + audit', async () => {
       ],
     },
   });
-  const { calls, runner } = makeRunner({ [bin.install]: installHandler });
-  ctx.deps.runner = runner;
+  const { calls, runner } = makeRunner({
+    [programPaths.install]: installHandler,
+  });
+  ctx.dependencies.runner = runner;
   const r = await setDebug(ctx, 'a1x', 'liisa', '10');
   const exp = Math.floor(NOW / 1000) + 600;
   assert.deepEqual(r, { expiresAt: exp, user: 'a1x/liisa' });
@@ -70,8 +72,8 @@ void test('setDebug off → rows gone + RAM log removed', async () => {
   const { ctx, dir } = fixtureCtx({
     rows: { debug: [{ acct: 'a1x', epoch: String(exp), user: 'liisa' }] },
   });
-  const { runner } = makeRunner({ [bin.install]: installHandler });
-  ctx.deps.runner = runner;
+  const { runner } = makeRunner({ [programPaths.install]: installHandler });
+  ctx.dependencies.runner = runner;
   const log = join(dir, 'debug', 'a1x-liisa.log');
   writeFileSync(log, 'query log\n');
   const r = await setDebug(ctx, 'a1x', 'liisa', 'off');
@@ -83,8 +85,10 @@ void test('setDebug off → rows gone + RAM log removed', async () => {
 
 void test('setDebug publish failure: error surfaces, audit+DB committed', async () => {
   const { ctx } = fixtureCtx();
-  const { runner } = makeRunner({ [bin.install]: () => ({ code: 1 }) });
-  ctx.deps.runner = runner;
+  const { runner } = makeRunner({
+    [programPaths.install]: () => ({ code: 1 }),
+  });
+  ctx.dependencies.runner = runner;
   await assert.rejects(
     () => setDebug(ctx, 'a1x', 'liisa', '10'),
     /exited with code 1/,
@@ -100,8 +104,8 @@ void test('setDebug publish failure: error surfaces, audit+DB committed', async 
 
 void test('setDebug validation errors', async () => {
   const { ctx } = fixtureCtx();
-  const { runner } = makeRunner({ [bin.install]: installHandler });
-  ctx.deps.runner = runner;
+  const { runner } = makeRunner({ [programPaths.install]: installHandler });
+  ctx.dependencies.runner = runner;
   await assert.rejects(setDebug(ctx, 'a1x', 'ghost', '5'), (e: unknown) => {
     assert.ok(e instanceof NxdError);
     assert.equal(e.message, 'user not found: a1x/ghost');

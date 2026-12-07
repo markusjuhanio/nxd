@@ -11,12 +11,12 @@ import { test } from 'node:test';
 import { main } from '../../../commands/users/update-all-profiles.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  bin,
   fixtureCtx,
   makeCtx,
   makeIo,
   makeRunner,
   profileRunner,
+  programPaths,
   seedAcmeCert,
   stderrText,
   stdoutText,
@@ -27,7 +27,7 @@ void test('update-all-profiles re-signs every row in order', async () => {
   const { ctx } = fixtureCtx();
   seedAcmeCert(ctx); // certEnddate reads a real PEM now
   const { calls, runner } = profileRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(stderrText(err), '');
@@ -50,10 +50,13 @@ void test('update-all-profiles re-signs every row in order', async () => {
   // 4 profiles × (smime + install -d + install file); the enddate read
   // is in-process now — no x509 spawn
   assert.equal(calls.length, 12);
-  assert.equal(calls.filter((c) => c.argv[0] === bin.install).length, 8);
+  assert.equal(
+    calls.filter((c) => c.argv[0] === programPaths.install).length,
+    8,
+  );
   assert.deepEqual(
     calls
-      .filter((c) => c.argv[0] === bin.install && c.argv[1] === '-d')
+      .filter((c) => c.argv[0] === programPaths.install && c.argv[1] === '-d')
       .map((c) => c.argv.at(-1)),
     [
       'p-aaaaaaaaaaaaaaaa',
@@ -80,13 +83,13 @@ void test('update-all-profiles continues past a failure but exits 1', async () =
     // continue to anna — but the exit code is 1 now even though the
     // last row succeeded (was: the LAST profile's status — hidden
     // error #6)
-    [bin.install]: (argv) =>
+    [programPaths.install]: (argv) =>
       argv.at(-1) === join(ctx.profileRoot, 'p-cccccccccccccccc')
         ? { code: 1 }
         : {},
-    [bin.openssl]: () => ({}),
+    [programPaths.openssl]: () => ({}),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   const text = stdoutText(out);
@@ -103,7 +106,7 @@ void test('update-all-profiles continues past a failure but exits 1', async () =
 void test('update-all-profiles missing store → 0, no spawns', async () => {
   const { ctx } = makeCtx();
   const { calls, runner } = profileRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(stdoutText(out), '');

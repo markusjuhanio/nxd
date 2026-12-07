@@ -9,7 +9,7 @@ import {
   resolveSafeSearchIps,
   SAFE_TARGETS,
 } from '../../../core/dnsdist/safesearch.ts';
-import { bin } from '../../../core/runtime/bin.ts';
+import { programPaths } from '../../../core/runtime/bin.ts';
 import { digHandler, FakeChild, makeCtx, makeRunner } from '../../helpers.ts';
 
 void test('SAFE_TARGETS file order', () => {
@@ -28,7 +28,7 @@ void test('SAFE_TARGETS file order', () => {
 void test('resolveSafeSearchIps argv, filter, sort, dedupe', async () => {
   const { ctx } = makeCtx();
   const { calls, runner } = makeRunner({
-    [bin.dig]: digHandler({
+    [programPaths.dig]: digHandler({
       // CNAME-looking names and non-IP lines are filtered (IPRE)
       // '2001:db8::9' in both types dedupes (sort -u)
       'forcesafesearch.google.com A':
@@ -36,14 +36,14 @@ void test('resolveSafeSearchIps argv, filter, sort, dedupe', async () => {
       'forcesafesearch.google.com AAAA': '2001:db8::9\n2001:db8::1\n',
     }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   assert.deepEqual(
     await resolveSafeSearchIps(ctx, 'forcesafesearch.google.com'),
     ['192.0.2.9', '2001:db8::1', '2001:db8::9'],
   );
   // one dig per type, bash argv order
   assert.deepEqual(calls[0]?.argv, [
-    bin.dig,
+    programPaths.dig,
     '+short',
     '+time=3',
     '+tries=2',
@@ -61,12 +61,12 @@ void test('resolveSafeSearchIps non-zero exit keeps stdout', async () => {
   const { ctx } = makeCtx();
   const { runner } = makeRunner({
     // allowFail mirrors the bash `|| true`: exit status masked, stdout used
-    [bin.dig]: (argv) => ({
+    [programPaths.dig]: (argv) => ({
       code: 9,
       stdout: argv.at(-1) === 'A' ? '192.0.2.5\n' : '2001:db8::5\n',
     }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   assert.deepEqual(await resolveSafeSearchIps(ctx, 'x'), [
     '192.0.2.5',
     '2001:db8::5',
@@ -75,7 +75,7 @@ void test('resolveSafeSearchIps non-zero exit keeps stdout', async () => {
 
 void test('resolveSafeSearchIps spawn error → empty', async () => {
   const { ctx } = makeCtx();
-  ctx.deps.runner = {
+  ctx.dependencies.runner = {
     spawn: () => {
       const child = new FakeChild();
       setImmediate(() => child.emit('error', new Error('spawn ENOENT')));

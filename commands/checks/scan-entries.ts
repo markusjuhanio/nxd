@@ -5,7 +5,7 @@
 // dates only.
 import { existsSync } from 'node:fs';
 
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import {
@@ -28,17 +28,17 @@ const USAGE =
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   if (args.length === 0) {
     const rows = scanEntryList(ctx);
-    io.out.write('scan-entries\n');
+    io.stdout.write('scan-entries\n');
     if (rows.length === 0) {
-      io.out.write('  -\n');
+      io.stdout.write('  -\n');
       return 0;
     }
     for (const row of rows) {
-      io.out.write(
+      io.stdout.write(
         `  ${row.host} · ${stringOrDash(row.brandKey)} · ` +
           `${row.state} · expires ${formatLocalDate(row.expiresMs)} · ` +
           `${row.source}\n`,
@@ -56,7 +56,7 @@ export const main = async (
     if (existsSync(scanQueueDbPath(ctx))) {
       markScanReviewed(ctx, result.row.host);
     }
-    io.out.write(
+    io.stdout.write(
       `${result.existed ? 'updated' : 'added'} ${result.row.host} · ` +
         `expires ${formatLocalDate(result.row.expiresMs)}\n`,
     );
@@ -65,7 +65,7 @@ export const main = async (
 
   if (args[0] === 'remove' && args.length === 2) {
     const host = await scanEntryRemove(ctx, args[1]);
-    io.out.write(`removed ${host}\n`);
+    io.stdout.write(`removed ${host}\n`);
     return 0;
   }
   throw new NxdError('usage', USAGE);

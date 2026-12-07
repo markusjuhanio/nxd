@@ -5,12 +5,12 @@
 import { existsSync, readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-import type { Io } from '../core/runtime/cli.ts';
+import type { CommandStreams } from '../core/runtime/cli.ts';
 import type { ServerContext } from '../core/runtime/context.ts';
 
-import { bin } from '../core/runtime/bin.ts';
+import { programPaths } from '../core/runtime/bin.ts';
 import { confirm } from '../core/runtime/cli.ts';
-import { execCode, run } from '../core/runtime/exec.ts';
+import { exitCodeForChildResult, run } from '../core/runtime/exec.ts';
 import { atomicWrite, readIfExists } from '../core/runtime/fsx.ts';
 
 export interface LinkRow {
@@ -179,7 +179,7 @@ const scanDirRow = async (
 ): Promise<{ changed: boolean; removals: string[] }> => {
   const r = await run(
     [
-      bin.rsync,
+      programPaths.rsync,
       '-rlpc',
       '--delete',
       '--dry-run',
@@ -189,7 +189,7 @@ const scanDirRow = async (
     ],
     // show rsync's stderr: its own error reaches the user instead of
     // a silent exit
-    { runner: ctx.deps.runner, stderr: 'inherit' },
+    { runner: ctx.dependencies.runner, stderr: 'inherit' },
   );
   const removals: string[] = [];
   let changed = false;
@@ -227,9 +227,9 @@ const scanFileRow = async (
     return true;
   }
 
-  const st = await run([bin.stat, '-c', '%a|%U:%G', row.s], {
+  const st = await run([programPaths.stat, '-c', '%a|%U:%G', row.s], {
     allowFail: true, // a failed stat leaves '' → the row differs
-    runner: ctx.deps.runner,
+    runner: ctx.dependencies.runner,
     stderr: 'ignore',
   });
   return st.stdout.trim() !== `${row.m}|${row.o}`;
@@ -286,34 +286,34 @@ export const badLines = (text: string, re: RegExp): string[] => {
 // fetch + checkout; status skips both.
 export const fetchAndCheckout = async (
   ctx: ServerContext,
-  io: Io,
+  io: CommandStreams,
   mode: string,
 ): Promise<number | null> => {
   if (mode === 'status') {
     return null;
   }
   try {
-    await run([bin.git, 'fetch', '-q'], {
-      runner: ctx.deps.runner,
+    await run([programPaths.git, 'fetch', '-q'], {
+      runner: ctx.dependencies.runner,
       stdout: 'inherit',
     });
   } catch {
-    io.out.write('git fetch failed\n');
+    io.stdout.write('git fetch failed\n');
     return 1;
   }
   if (mode === 'apply' || mode === 'dry-run') {
     try {
-      await run([bin.git, 'checkout', '-q', 'main'], {
-        runner: ctx.deps.runner,
+      await run([programPaths.git, 'checkout', '-q', 'main'], {
+        runner: ctx.dependencies.runner,
         stdout: 'inherit',
       });
 
-      await run([bin.git, 'merge', '-q', '--ff-only', 'origin/main'], {
-        runner: ctx.deps.runner,
+      await run([programPaths.git, 'merge', '-q', '--ff-only', 'origin/main'], {
+        runner: ctx.dependencies.runner,
         stdout: 'inherit',
       });
     } catch {
-      io.out.write('cannot fast-forward main\n');
+      io.stdout.write('cannot fast-forward main\n');
       return 1;
     }
     return null;
@@ -322,16 +322,16 @@ export const fetchAndCheckout = async (
   // a leading '-' would be parsed as a git option, so reject it here
   // with the same `unknown commit` message a failed checkout prints
   if (mode.startsWith('-')) {
-    io.out.write(`unknown commit: ${mode}\n`);
+    io.stdout.write(`unknown commit: ${mode}\n`);
     return 1;
   }
   try {
-    await run([bin.git, 'checkout', '-q', mode], {
-      runner: ctx.deps.runner,
+    await run([programPaths.git, 'checkout', '-q', mode], {
+      runner: ctx.dependencies.runner,
       stdout: 'inherit',
     });
   } catch {
-    io.out.write(`unknown commit: ${mode}\n`);
+    io.stdout.write(`unknown commit: ${mode}\n`);
     return 1;
   }
   return null;
@@ -344,7 +344,7 @@ export const fetchAndCheckout = async (
 // is no deploy script to run.
 export const reexecCheckout = async (
   ctx: ServerContext,
-  io: Io,
+  io: CommandStreams,
   args: string[],
   mode: string,
 ): Promise<number | null> => {
@@ -360,26 +360,26 @@ export const reexecCheckout = async (
     argv = [process.execPath, dnsTsPath, ...args];
   }
   if (argv === null) {
-    io.err.write('no deploy script in checkout\n');
+    io.stderr.write('no deploy script in checkout\n');
     return 1;
   }
   const r = await run(argv, {
     allowFail: true,
     env: { NXD_DEPLOY_REEXEC: '1' },
-    runner: ctx.deps.runner,
+    runner: ctx.dependencies.runner,
     stderr: 'inherit',
     stdin: 'inherit',
     stdout: 'inherit',
   });
-  return execCode(r);
+  return exitCodeForChildResult(r);
 };
 
 // tags pointing at a commit, joined for display; no tags or an
 // unresolvable rev yields '' — the lookup never fails the header.
 const tagsAt = async (ctx: ServerContext, rev: string): Promise<string> => {
-  const t = await run([bin.git, 'tag', '--points-at', rev], {
+  const t = await run([programPaths.git, 'tag', '--points-at', rev], {
     allowFail: true,
-    runner: ctx.deps.runner,
+    runner: ctx.dependencies.runner,
     stderr: 'ignore',
   });
   return t.stdout
@@ -393,11 +393,11 @@ const tagSuffix = (tags: string): string => (tags === '' ? '' : ` (${tags})`);
 // status header + pending-commit list.
 export const printStatusHeader = async (
   ctx: ServerContext,
-  io: Io,
+  io: CommandStreams,
   lastPath: string,
 ): Promise<string> => {
-  const head = await run([bin.git, 'rev-parse', '--short', 'HEAD'], {
-    runner: ctx.deps.runner,
+  const head = await run([programPaths.git, 'rev-parse', '--short', 'HEAD'], {
+    runner: ctx.dependencies.runner,
   });
   const headId = head.stdout.trim();
   const last = (readIfExists(lastPath) ?? '').replace(/\n+$/, '');
@@ -406,21 +406,24 @@ export const printStatusHeader = async (
   const lastTags =
     last === '' || last === headId ? headTags : await tagsAt(ctx, last);
   const deployed = last === '' ? 'none' : `${last}${tagSuffix(lastTags)}`;
-  io.out.write(
+  io.stdout.write(
     `repo: ${headId}${tagSuffix(headTags)} · deployed: ${deployed}\n`,
   );
   if (last !== '' && last !== headId) {
-    const log = await run([bin.git, 'log', '--oneline', `${last}..${headId}`], {
-      allowFail: true,
-      runner: ctx.deps.runner,
-      stderr: 'ignore',
-    });
+    const log = await run(
+      [programPaths.git, 'log', '--oneline', `${last}..${headId}`],
+      {
+        allowFail: true,
+        runner: ctx.dependencies.runner,
+        stderr: 'ignore',
+      },
+    );
     const lines = log.stdout.split('\n');
     if (lines.at(-1) === '') {
       lines.pop();
     }
     for (const l of lines.slice(0, 10)) {
-      io.out.write(`${l}\n`);
+      io.stdout.write(`${l}\n`);
     }
   }
   return headId;
@@ -431,20 +434,20 @@ export const printStatusHeader = async (
 // the allowed shapes fails the same way
 export const loadManifestLinks = (
   ctx: ServerContext,
-  io: Io,
+  io: CommandStreams,
 ): number | ManifestLinks => {
   const manifestRows = parseManifest(
     readIfExists(`${ctx.repoDir}/server/manifest`) ?? '',
   );
   for (const row of manifestRows) {
     if (!validManifestRow(row.r, row.s)) {
-      io.out.write(
+      io.stdout.write(
         `invalid path in server/manifest:\n${row.r}|${row.s}|${row.o}|${row.m}|${row.a}\n`,
       );
       return 1;
     }
     if (row.a !== '' && !VALID_ACTION.test(row.a)) {
-      io.out.write(
+      io.stdout.write(
         `invalid post-action in server/manifest:\n${row.r}|${row.s}|${row.o}|${row.m}|${row.a}\n`,
       );
       return 1;
@@ -455,7 +458,7 @@ export const loadManifestLinks = (
   );
   for (const r of linkRows) {
     if (!validLinkRow(ctx, r.l, r.t)) {
-      io.out.write(`invalid link row in server/links:\n${r.l}|${r.t}\n`);
+      io.stdout.write(`invalid link row in server/links:\n${r.l}|${r.t}\n`);
       return 1;
     }
   }
@@ -500,7 +503,7 @@ export const readPending = (pendingPath: string): PendingState => ({
 
 // in-sync exit; apply/<commit> still records `last`.
 export const inSyncExit = (
-  io: Io,
+  io: CommandStreams,
   scan: ScanResult,
   pending: PendingState,
   mode: string,
@@ -513,7 +516,7 @@ export const inSyncExit = (
     scan.linkChanges.length === 0 &&
     !pending.exists
   ) {
-    io.out.write('server is in sync with the repo\n');
+    io.stdout.write('server is in sync with the repo\n');
     if (mode !== 'status' && mode !== 'dry-run') {
       atomicWrite(lastPath, `${headId}\n`, 0o644);
     }
@@ -525,45 +528,45 @@ export const inSyncExit = (
 // print what will change, including every pending removal, before the
 // (y/n) prompt
 export const printDiff = (
-  io: Io,
+  io: CommandStreams,
   scan: ScanResult,
   pending: PendingState,
 ): void => {
   if (scan.ch.length > 0) {
-    io.out.write('files that differ:\n');
+    io.stdout.write('files that differ:\n');
     for (const row of scan.ch) {
-      io.out.write(`  ${row.r}\n`);
+      io.stdout.write(`  ${row.r}\n`);
     }
   }
   if (scan.removals.length > 0 || scan.stale.length > 0) {
-    io.out.write('will be removed:\n');
+    io.stdout.write('will be removed:\n');
     for (const p of scan.removals) {
-      io.out.write(`  ${p}\n`);
+      io.stdout.write(`  ${p}\n`);
     }
     for (const p of scan.stale) {
-      io.out.write(`  link ${p}\n`);
+      io.stdout.write(`  link ${p}\n`);
     }
   }
   if (scan.linkChanges.length > 0) {
-    io.out.write('links to create or repoint:\n');
+    io.stdout.write('links to create or repoint:\n');
     for (const c of scan.linkChanges) {
-      io.out.write(
+      io.stdout.write(
         `  ${c.l} -> ${c.t}${c.replacesFile ? ' (replaces an existing file)' : ''}\n`,
       );
     }
   }
   if (pending.exists) {
-    io.out.write('pending actions from the last failed deploy:\n');
+    io.stdout.write('pending actions from the last failed deploy:\n');
     for (const p of pending.lines) {
-      io.out.write(`  ${p}\n`);
+      io.stdout.write(`  ${p}\n`);
     }
-    io.out.write('  links\n');
+    io.stdout.write('  links\n');
   }
 };
 
 // the (y/n) gate; eofPartial counts an unterminated 'y' at EOF as a
 // yes, and confirm accepts yes/YES like every other command
-export const confirmApply = async (io: Io): Promise<boolean> =>
+export const confirmApply = async (io: CommandStreams): Promise<boolean> =>
   (await confirm(io, 'apply these changes? (y/n) ', {
     eofPartial: true,
   })) === 'yes';

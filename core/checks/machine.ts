@@ -12,7 +12,7 @@ import {
   parseLeadingNumber,
   sortByNumberDescending,
 } from '../pure/format.ts';
-import { bin } from '../runtime/bin.ts';
+import { programPaths } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 
@@ -213,9 +213,9 @@ export const parseSmartctl = (
 export const smartctlText = async (ctx: ServerContext): Promise<string> => {
   try {
     return (
-      await run([bin.smartctl, '-H', '-A', '/dev/sda'], {
+      await run([programPaths.smartctl, '-H', '-A', '/dev/sda'], {
         allowFail: true,
-        runner: ctx.deps.runner,
+        runner: ctx.dependencies.runner,
         stderr: 'ignore',
       })
     ).stdout;
@@ -235,9 +235,9 @@ export const parseSensorsCore0 = (text: string): number | null => {
 export const sensorsText = async (ctx: ServerContext): Promise<string> => {
   try {
     return (
-      await run([bin.sensors], {
+      await run([programPaths.sensors], {
         allowFail: true,
-        runner: ctx.deps.runner,
+        runner: ctx.dependencies.runner,
         stderr: 'ignore',
       })
     ).stdout;
@@ -272,9 +272,9 @@ export const dfText = async (
 ): Promise<string> => {
   try {
     return (
-      await run([bin.df, ...args], {
+      await run([programPaths.df, ...args], {
         allowFail: true,
-        runner: ctx.deps.runner,
+        runner: ctx.dependencies.runner,
       })
     ).stdout;
   } catch {
@@ -322,9 +322,9 @@ export const topProcess = (
 export const topText = async (ctx: ServerContext): Promise<string> => {
   try {
     return (
-      await run([bin.top, '-bn2', '-d1'], {
+      await run([programPaths.top, '-bn2', '-d1'], {
         allowFail: true,
-        runner: ctx.deps.runner,
+        runner: ctx.dependencies.runner,
       })
     ).stdout;
   } catch {
@@ -379,9 +379,9 @@ export const psTop = (
 export const psText = async (ctx: ServerContext): Promise<string> => {
   try {
     return (
-      await run([bin.ps, '-eo', 'pid,comm,rss,args'], {
+      await run([programPaths.ps, '-eo', 'pid,comm,rss,args'], {
         allowFail: true,
-        runner: ctx.deps.runner,
+        runner: ctx.dependencies.runner,
       })
     ).stdout;
   } catch {
@@ -412,11 +412,14 @@ export const parseDu = (text: string): { path: string; size: number }[] => {
 export const duText = async (ctx: ServerContext): Promise<string> => {
   try {
     return (
-      await run([bin.du, '-xsm', '/var/log', '/var/lib', '/opt', '/home'], {
-        allowFail: true,
-        runner: ctx.deps.runner,
-        stderr: 'ignore',
-      })
+      await run(
+        [programPaths.du, '-xsm', '/var/log', '/var/lib', '/opt', '/home'],
+        {
+          allowFail: true,
+          runner: ctx.dependencies.runner,
+          stderr: 'ignore',
+        },
+      )
     ).stdout;
   } catch {
     return '';

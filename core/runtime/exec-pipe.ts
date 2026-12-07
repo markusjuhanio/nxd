@@ -5,30 +5,30 @@
 import type { Readable, Writable } from 'node:stream';
 
 import type {
-  Launched,
+  LaunchedChild,
   Runner,
   RunResult,
-  StderrOpt,
-  StdioOpt,
+  StandardErrorOption,
+  StandardStreamOption,
 } from './exec.ts';
 
 import { ExecError } from './exec.ts';
 import {
-  assertArgv,
-  launch,
-  mergedEnv,
-  nodeRunner,
-  noop,
-  overflow,
-  push,
-  stderrStdio,
-  text,
+  appendBufferChunk,
+  assertProgramArguments,
+  collectedBufferText,
+  doNothing,
+  killForOutputOverflow,
+  launchChild,
+  mergedEnvironment,
+  nodeProcessRunner,
+  standardErrorStreamMode,
 } from './exec.ts';
 
 export interface PipeStageResult {
   code: number | null;
   signal: NodeJS.Signals | null;
-  stderr: string; // that stage's stderr when opts.stderr === 'capture', else ''
+  stderr: string; // that stage's stderr when options.stderr === 'capture', else ''
 }
 
 export interface PipeResult {
@@ -44,62 +44,62 @@ export interface PipeOptions {
   first?: { stdin?: 'ignore' | 'inherit' };
   input?: string | Uint8Array; // → FIRST stage's stdin
   killAfterMs?: number;
-  last?: { stdout?: StdioOpt }; // default 'capture'
+  last?: { stdout?: StandardStreamOption }; // default 'capture'
   maxBufferBytes?: number; // per captured stream (last stdout, captured stderrs)
   pipefail?: boolean; // default false: only the last stage's exit status decides
   runner?: Runner;
-  stderr?: StderrOpt; // applies to EVERY stage; default 'inherit'
+  stderr?: StandardErrorOption; // applies to EVERY stage; default 'inherit'
   timeoutMs?: number; // per stage; default 0
 }
 
 // stage[i].stdout feeds stage[i+1].stdin; middle stages are pipe-in/pipe-out only.
 export const pipe = async (
   stages: readonly string[][],
-  opts: PipeOptions = {},
+  options: PipeOptions = {},
 ): Promise<PipeResult> => {
   if (stages.length < 2) {
     throw new Error('pipe needs at least 2 stages (use run for one)');
   }
-  const allowShell = opts.allowShell === true;
-  for (const s of stages) {
-    assertArgv(s, allowShell);
+  const allowShell = options.allowShell === true;
+  for (const stageArguments of stages) {
+    assertProgramArguments(stageArguments, allowShell);
   }
 
-  const env = mergedEnv(opts.env);
-  const timeoutMs = opts.timeoutMs ?? 0;
-  const killAfterMs = opts.killAfterMs ?? 5000;
-  const stderrMode = opts.stderr ?? 'inherit';
-  const lastStdoutMode = opts.last?.stdout ?? 'capture';
-  const lastIdx = stages.length - 1;
+  const env = mergedEnvironment(options.env);
+  const timeoutMs = options.timeoutMs ?? 0;
+  const killAfterMs = options.killAfterMs ?? 5000;
+  const stderrMode = options.stderr ?? 'inherit';
+  const lastStdoutMode = options.last?.stdout ?? 'capture';
+  const lastIndex = stages.length - 1;
   const collectLastStdout = lastStdoutMode === 'capture';
 
   interface Entry {
     argv: string[];
-    l: Launched;
+    launchedChild: LaunchedChild;
   }
   const all: Entry[] = [];
 
   for (let i = 0; i < stages.length; i++) {
     const isFirst = i === 0;
-    const isLast = i === lastIdx;
+    const isLast = i === lastIndex;
     const stdinKind: 'ignore' | 'inherit' | 'pipe' = isFirst
-      ? opts.input !== undefined
+      ? options.input !== undefined
         ? 'pipe'
-        : (opts.first?.stdin ?? 'ignore')
+        : (options.first?.stdin ?? 'ignore')
       : 'pipe'; // fed by the previous stage
     all.push({
       argv: stages[i],
-      l: launch({
+      launchedChild: launchChild({
         argv: stages[i],
         collectStderr: stderrMode === 'capture',
         collectStdout: isLast && collectLastStdout,
-        cwd: opts.cwd,
+        cwd: options.cwd,
         env,
-        input: isFirst ? opts.input : undefined,
+        input: isFirst ? options.input : undefined,
         killAfterMs,
-        maxBufferBytes: opts.maxBufferBytes,
-        runner: opts.runner ?? nodeRunner,
-        stderr: stderrStdio(stderrMode),
+        maxBufferBytes: options.maxBufferBytes,
+        runner: options.runner ?? nodeProcessRunner,
+        stderr: standardErrorStreamMode(stderrMode),
         stdin: stdinKind,
         stdout: isLast ? (collectLastStdout ? 'pipe' : lastStdoutMode) : 'pipe',
         timeoutMs,
@@ -108,49 +108,49 @@ export const pipe = async (
   }
 
   // wire stage[i] stdout → stage[i+1] stdin
-  for (let i = 0; i < lastIdx; i++) {
-    const src = all[i].l.child.stdout;
-    const dst = all[i + 1].l.child.stdin;
-    if (!src || !dst) {
+  for (let i = 0; i < lastIndex; i++) {
+    const source = all[i].launchedChild.child.stdout;
+    const destination = all[i + 1].launchedChild.child.stdin;
+    if (!source || !destination) {
       // a spawn-failed stage: close the next stdin so the pipeline unwinds,
       // and cut a started writer's reader so it dies of SIGPIPE, not blocks
       try {
-        src?.destroy();
-        dst?.end();
+        source?.destroy();
+        destination?.end();
       } catch {
         /* gone */
       }
       continue;
     }
 
-    src.on('error', noop);
-    dst.on('error', noop);
+    source.on('error', doNothing);
+    destination.on('error', doNothing);
 
-    const stageErr = all[i].l.child.stderr;
-    if (stderrMode === 'merge' && stageErr) {
+    const stageStderr = all[i].launchedChild.child.stderr;
+    if (stderrMode === 'merge' && stageStderr) {
       // stderr 'merge': this stage's stderr joins the stream going downstream
-      pipeTwoTo(src, stageErr, dst);
+      pipeTwoTo(source, stageStderr, destination);
     } else {
-      all[i].l.child.stderr?.on('error', noop);
-      src.pipe(dst);
+      all[i].launchedChild.child.stderr?.on('error', doNothing);
+      source.pipe(destination);
     }
 
     // if the destination dies or its stdin fails, cut the feed: the writer
     // then dies of SIGPIPE instead of blocking on a dead pipe
-    const mergedErr = stderrMode === 'merge' ? stageErr : null;
-    const dstGone = () => {
-      src.destroy();
-      mergedErr?.destroy();
+    const mergedStderr = stderrMode === 'merge' ? stageStderr : null;
+    const destinationClosed = () => {
+      source.destroy();
+      mergedStderr?.destroy();
     };
-    const next = all[i + 1].l.child;
-    next.on('close', dstGone);
-    next.on('error', dstGone);
-    dst.on('error', dstGone);
+    const next = all[i + 1].launchedChild.child;
+    next.on('close', destinationClosed);
+    next.on('error', destinationClosed);
+    destination.on('error', destinationClosed);
 
     // if the source dies before 'end', don't leave the destination hanging
-    all[i].l.child.on('error', () => {
+    all[i].launchedChild.child.on('error', () => {
       try {
-        dst.end();
+        destination.end();
       } catch {
         /* gone */
       }
@@ -158,14 +158,14 @@ export const pipe = async (
   }
 
   // last stage 'merge': its stderr joins its own stdout destination
-  const last = all[lastIdx].l;
+  const last = all[lastIndex].launchedChild;
   if (stderrMode === 'merge' && last.child.stderr) {
-    last.child.stderr.on('error', noop);
+    last.child.stderr.on('error', doNothing);
     last.child.stderr.on('data', (chunk: Buffer) => {
       if (collectLastStdout) {
-        push(last.stdoutBuf, chunk);
+        appendBufferChunk(last.stdoutBuf, chunk);
         if (last.stdoutBuf.exceeded) {
-          overflow(last);
+          killForOutputOverflow(last);
         }
       } else if (lastStdoutMode === 'inherit') {
         process.stdout.write(chunk);
@@ -173,18 +173,23 @@ export const pipe = async (
     });
   }
 
-  const settled = await Promise.all(all.map((e) => e.l.done));
+  const settled = await Promise.all(
+    all.map((entry) => entry.launchedChild.done),
+  );
 
-  const stageResults: PipeStageResult[] = all.map((e, i) => ({
+  const stageResults: PipeStageResult[] = all.map((entry, i) => ({
     code: settled[i].code,
     signal: settled[i].signal,
-    stderr: stderrMode === 'capture' ? text(e.l.stderrBuf) : '',
+    stderr:
+      stderrMode === 'capture'
+        ? collectedBufferText(entry.launchedChild.stderrBuf)
+        : '',
   }));
   const lastResult: RunResult = {
-    code: settled[lastIdx].code,
-    signal: settled[lastIdx].signal,
-    stderr: stderrMode === 'capture' ? text(last.stderrBuf) : '',
-    stdout: collectLastStdout ? text(last.stdoutBuf) : '',
+    code: settled[lastIndex].code,
+    signal: settled[lastIndex].signal,
+    stderr: stderrMode === 'capture' ? collectedBufferText(last.stderrBuf) : '',
+    stdout: collectLastStdout ? collectedBufferText(last.stdoutBuf) : '',
   };
 
   // Exit statuses: without pipefail only the LAST stage's status decides;
@@ -194,36 +199,41 @@ export const pipe = async (
   // truncated input (e.g. tar|gpg writing an empty archive), so they
   // reject wherever they happen. allowFail covers exit codes/signals only.
   const stageOperational = (i: number): boolean => {
-    const e = all[i].l;
-    return e.spawnError !== null || e.timedOut || e.outputLimit;
+    const entry = all[i].launchedChild;
+    return entry.spawnError !== null || entry.timedOut || entry.outputLimit;
   };
   const stageExitFailed = (i: number): boolean => {
     return settled[i].signal !== null || settled[i].code !== 0;
   };
 
-  const opIdx = all.findIndex((_, i) => stageOperational(i));
-  let failIdx = opIdx;
-  if (failIdx < 0) {
-    if (opts.pipefail) {
-      failIdx = all.findLastIndex((_, i) => stageExitFailed(i));
-    } else if (stageExitFailed(lastIdx)) {
-      failIdx = lastIdx;
+  const operationalFailureIndex = all.findIndex((_, i) => stageOperational(i));
+  let failureIndex = operationalFailureIndex;
+  if (failureIndex < 0) {
+    if (options.pipefail) {
+      failureIndex = all.findLastIndex((_, i) => stageExitFailed(i));
+    } else if (stageExitFailed(lastIndex)) {
+      failureIndex = lastIndex;
     }
   }
 
-  if (failIdx >= 0 && (stageOperational(failIdx) || !opts.allowFail)) {
-    const e = all[failIdx];
+  if (
+    failureIndex >= 0 &&
+    (stageOperational(failureIndex) || !options.allowFail)
+  ) {
+    const entry = all[failureIndex];
     throw new ExecError({
-      argv: e.argv,
-      code: settled[failIdx].code,
-      outputLimit: e.l.outputLimit,
-      signal: settled[failIdx].signal,
-      spawnMessage: e.l.spawnError?.message,
-      stage: failIdx,
+      argv: entry.argv,
+      code: settled[failureIndex].code,
+      outputLimit: entry.launchedChild.outputLimit,
+      signal: settled[failureIndex].signal,
+      spawnMessage: entry.launchedChild.spawnError?.message,
+      stage: failureIndex,
       stderr:
-        failIdx === lastIdx ? lastResult.stderr : stageResults[failIdx].stderr,
-      stdout: failIdx === lastIdx ? lastResult.stdout : '',
-      timedOut: e.l.timedOut,
+        failureIndex === lastIndex
+          ? lastResult.stderr
+          : stageResults[failureIndex].stderr,
+      stdout: failureIndex === lastIndex ? lastResult.stdout : '',
+      timedOut: entry.launchedChild.timedOut,
     });
   }
 
@@ -232,11 +242,15 @@ export const pipe = async (
 
 // Two readable streams into one writable; the destination ends only when BOTH
 // sources ended (used for stderr:'merge' feeding the next pipe stage).
-const pipeTwoTo = (a: Readable, b: Readable, dest: Writable): void => {
+const pipeTwoTo = (
+  firstSource: Readable,
+  secondSource: Readable,
+  destination: Writable,
+): void => {
   let pending = 2;
-  const markEnded = (s: Readable) => {
+  const markEnded = (source: Readable) => {
     let done = false;
-    const fin = () => {
+    const finish = () => {
       if (done) {
         return;
       }
@@ -244,22 +258,22 @@ const pipeTwoTo = (a: Readable, b: Readable, dest: Writable): void => {
 
       if (--pending === 0) {
         try {
-          dest.end();
+          destination.end();
         } catch {
           /* gone */
         }
       }
     };
-    s.on('end', fin);
-    s.on('close', fin);
-    s.on('error', fin);
+    source.on('end', finish);
+    source.on('close', finish);
+    source.on('error', finish);
   };
 
-  markEnded(a);
-  markEnded(b);
+  markEnded(firstSource);
+  markEnded(secondSource);
 
-  a.on('error', noop);
-  b.on('error', noop);
-  a.pipe(dest, { end: false });
-  b.pipe(dest, { end: false });
+  firstSource.on('error', doNothing);
+  secondSource.on('error', doNothing);
+  firstSource.pipe(destination, { end: false });
+  secondSource.pipe(destination, { end: false });
 };

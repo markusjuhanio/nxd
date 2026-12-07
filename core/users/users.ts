@@ -7,7 +7,7 @@ import { limitValue, storeLimits } from '../dnsdist/limits.ts';
 import { dohUrl } from '../pure/doh.ts';
 import { userKey } from '../pure/format.ts';
 import { validAccountId } from '../pure/validate.ts';
-import { parseEnvFile } from '../runtime/config.ts';
+import { parseEnvironmentFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { type ProfileRow, readStore } from '../store/db.ts';
@@ -216,7 +216,8 @@ export const getProfile = (
   user: string,
   profArg: string,
 ): ProfileInstall => {
-  const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
+  const domain =
+    parseEnvironmentFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
 
   const row = storeProfileRow(ctx, acct, user, profArg);
   if (row === null) {

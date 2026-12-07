@@ -10,12 +10,12 @@ import { test } from 'node:test';
 import { main } from '../../../commands/system/backup.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  bin,
   findHandler,
   FIXTURE_NOW,
   makeCtx,
   makeIo,
   makeRunner,
+  programPaths,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
@@ -42,14 +42,14 @@ const seedCtx = (withArchive: boolean) => {
 void test('backup prints backup: + df line, exits 0', async () => {
   const ctx = seedCtx(true);
   const { runner } = makeRunner({
-    [bin.df]: (argv) =>
+    [programPaths.df]: (argv) =>
       argv.includes('--output=avail')
         ? { stdout: ' Avail\n 9G\n' }
         : { stdout: DF_TABLE },
-    [bin.find]: findHandler,
-    [bin.mountpoint]: () => ({ code: 0 }),
+    [programPaths.find]: findHandler,
+    [programPaths.mountpoint]: () => ({ code: 0 }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 0);
   assert.equal(
@@ -62,11 +62,11 @@ void test('backup prints backup: + df line, exits 0', async () => {
 void test('backup empty infra dir → diagnostic on stderr, exits 1', async () => {
   const ctx = seedCtx(false);
   const { runner } = makeRunner({
-    [bin.df]: () => ({ stdout: DF_TABLE }),
-    [bin.find]: findHandler,
-    [bin.mountpoint]: () => ({ code: 0 }),
+    [programPaths.df]: () => ({ stdout: DF_TABLE }),
+    [programPaths.find]: findHandler,
+    [programPaths.mountpoint]: () => ({ code: 0 }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(
@@ -82,15 +82,15 @@ void test('backup empty infra dir → diagnostic on stderr, exits 1', async () =
 void test('backup mount failure → ExecError through runMain', async () => {
   const ctx = seedCtx(true);
   const { runner } = makeRunner({
-    [bin.mount]: () => ({ code: 1 }),
-    [bin.mountpoint]: () => ({ code: 1 }),
+    [programPaths.mount]: () => ({ code: 1 }),
+    [programPaths.mountpoint]: () => ({ code: 1 }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(
     stderrText(err),
-    `${bin.mount} ${ctx.backupMountDir} exited with code 1\n`,
+    `${programPaths.mount} ${ctx.backupMountDir} exited with code 1\n`,
   );
   assert.equal(stdoutText(out), '');
 });
@@ -103,16 +103,16 @@ void test('backup encrypt failure → ExecError through runMain', async () => {
     'infra-backup-2026-11-14.tgz.age',
   );
   const { runner } = makeRunner({
-    [bin.age]: () => ({ code: 1 }),
-    [bin.find]: findHandler,
-    [bin.mountpoint]: () => ({ code: 0 }),
+    [programPaths.age]: () => ({ code: 1 }),
+    [programPaths.find]: findHandler,
+    [programPaths.mountpoint]: () => ({ code: 0 }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out: outIo } = makeIo();
   assert.equal(await runMain(main, ctx, [], io), 1);
   assert.equal(
     stderrText(err),
-    `${bin.age} -R ${ctx.backupRecipient} -o ${out} exited with code 1\n`,
+    `${programPaths.age} -R ${ctx.backupRecipient} -o ${out} exited with code 1\n`,
   );
   assert.equal(stdoutText(outIo), '');
 });

@@ -2,7 +2,7 @@
 // check-details.ts — the deep diagnostic view; getDetails collects,
 // this renders the report verbatim.
 import type { IpRow } from '../../core/checks/details.ts';
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { getDetails } from '../../core/checks/details.ts';
@@ -21,12 +21,16 @@ import {
   pluralForm,
   windowLabel,
 } from '../../core/pure/format.ts';
-import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
+import {
+  createRowWriter,
+  isMainModule,
+  runEntry,
+} from '../../core/runtime/cli.ts';
 
 export const main = async (
   ctx: ServerContext,
   _args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   const d = await getDetails(ctx);
   const nowSec = Math.floor(d.nowMs / 1000);
@@ -34,12 +38,12 @@ export const main = async (
 
   // helpers: the row writers fix each section's label width; ipl
   // prints the tag-resolved IP rows.
-  const webRow = rowWriter(io, 6);
-  const upkeepRow = rowWriter(io, 4);
-  const machineRow = rowWriter(io, 10);
+  const webRow = createRowWriter(io, 6);
+  const upkeepRow = createRowWriter(io, 4);
+  const machineRow = createRowWriter(io, 10);
   const ipl = (items: IpRow[]): void => {
     for (const { n, tag, v } of items) {
-      io.out.write(
+      io.stdout.write(
         `  ${padLeft(formatThousands(n), 6)} · ${v.slice(0, 19)} · ${tag}\n`,
       );
     }
@@ -47,7 +51,7 @@ export const main = async (
 
   // file-check's diagnostics and a mid-run crash go to our stderr,
   // like check-all
-  io.err.write(
+  io.stderr.write(
     d.files.diagnostics + (d.files.crash === null ? '' : `${d.files.crash}\n`),
   );
 
@@ -76,21 +80,23 @@ export const main = async (
   );
 
   // the report verbatim
-  io.out.write(`== ${d.hostname} ${formatLocalTime(d.nowMs)} · ${wl} ==\n\n`);
-  io.out.write(
+  io.stdout.write(
+    `== ${d.hostname} ${formatLocalTime(d.nowMs)} · ${wl} ==\n\n`,
+  );
+  io.stdout.write(
     `DOT · ${d.dot.conns} ${pluralForm(d.dot.conns, 'conn', 'conns')} · ${d.dot.open === null ? 'unknown' : `${d.dot.open} active`}${d.dot.blocked > 0 ? ` · ${d.dot.blocked} blocked` : ''}\n`,
   );
   if (d.dot.accepted.length > 0) {
     ipl(d.dot.accepted);
   }
-  io.out.write('\n');
-  io.out.write(
+  io.stdout.write('\n');
+  io.stdout.write(
     `DNS · today · ${formatShortNumber(d.dnsToday.queries)} q · blocked ${d.dnsToday.queries > 0 ? `${formatFixedDecimals((d.dnsToday.blocked / d.dnsToday.queries) * 100, 0)}%` : '-'}\n`,
   );
-  io.out.write(
+  io.stdout.write(
     `VPN · ${d.vpn.peers} ${pluralForm(d.vpn.peers, 'peer', 'peers')} · ${d.vpn.active} active · ${d.vpn.lastHandshakeSec > 0 ? `last ${formatAge(nowSec - d.vpn.lastHandshakeSec)} ago` : 'never'}\n\n`,
   );
-  io.out.write(
+  io.stdout.write(
     `WEB · ${d.other.reqs} req · ${d.other.ipCount} ${pluralForm(d.other.ipCount, 'IP', 'IPs')}\n`,
   );
   if (d.other.statuses.length > 0) {
@@ -98,24 +104,24 @@ export const main = async (
   }
   for (const { n, v } of d.other.paths) {
     // right-aligned count, then the uri's first field
-    io.out.write(
+    io.stdout.write(
       `  ${padLeft(String(n), 6)} · ${v.trim().split(/\s+/)[0] ?? ''}\n`,
     );
   }
   if (d.other.ips.length > 0) {
     ipl(d.other.ips);
   }
-  io.out.write('\n');
-  io.out.write(`SECURITY · limits ${lim} · dropped ${drp} · files ${fs}\n`);
+  io.stdout.write('\n');
+  io.stdout.write(`SECURITY · limits ${lim} · dropped ${drp} · files ${fs}\n`);
   if (d.limits.ip + d.limits.user > 0) {
     for (const e of d.limits.entries) {
-      io.out.write(
+      io.stdout.write(
         `  ${padLeft(e.value, 6)} · ${e.key === 'ip' ? 'per-IP limit' : e.key}\n`,
       );
     }
   }
   for (const { fields, n } of d.dropped) {
-    io.out.write(
+    io.stdout.write(
       `  ${padLeft(String(n), 6)} · ${fields[0] ?? ''} ${fields[1] ?? ''} ${fields[2] ?? ''}\n`,
     );
   }
@@ -129,23 +135,23 @@ export const main = async (
       if (p.length > 35) {
         p = `..${p.slice(p.length - 35)}`;
       }
-      io.out.write(`  ${padRight(s, 7)} · ${p}\n`);
+      io.stdout.write(`  ${padRight(s, 7)} · ${p}\n`);
     }
     const m = rest.length;
     if (m > 3) {
-      io.out.write(`  + ${m - 3} more\n`);
+      io.stdout.write(`  + ${m - 3} more\n`);
     }
   }
-  io.out.write('\n');
-  io.out.write(`UPKEEP · ${bkText}\n`);
+  io.stdout.write('\n');
+  io.stdout.write(`UPKEEP · ${bkText}\n`);
   upkeepRow(
     'Cert',
     `${d.cert.main === null ? '-' : `${d.cert.main}d`} left · DoT ${d.cert.dot === null ? '-' : `${d.cert.dot}d`}`,
   );
   // the same lists-table row check shows
   upkeepRow('Lists', listsRowText(d.lists));
-  io.out.write('\n');
-  io.out.write('MACHINE\n');
+  io.stdout.write('\n');
+  io.stdout.write('MACHINE\n');
   machineRow(
     'Memory',
     `${d.mem.usedMb}/${d.mem.totalMb}MB · swap ${d.mem.swapMb ?? 0}MB`,

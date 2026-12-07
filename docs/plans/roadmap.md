@@ -318,7 +318,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 **R9 clear names + API-style shape** — owner-approved split 2026-12-07: make core TypeScript read like the owner's API code — full-word names, clear action verbs, the same shape for the same kind of work, no hidden behavior. One logical area per task, zero behavior change; file moves need explicit approval; real technical names (DoH/DoT/SNI/CDB/WireGuard) stay. The global `~/agent-setup` style rule is the final follow-up because it lives outside this repo.
 
 - **R9a** `core/pure/format.ts` + callers — **done** 2026-12-07, commit `clarify core formatting helper names`
-- **R9b** `core/runtime`
+- **R9b** `core/runtime` — **done** 2026-12-07, commit `clarify core runtime helper names`
 - **R9c** remaining `core/pure`
 - **R9d** `core/cdb` + `core/store`
 - **R9e** `core/accounts` + `core/users` + `core/profiles`

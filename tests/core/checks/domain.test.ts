@@ -2,7 +2,7 @@
 // on the cdb bundle fixtures (output rows live in
 // tests/commands/checks/why.test.ts). No Pi-hole handlers: the bundle
 // decision comes from seeded current/*.cdb, the live answer from the
-// ctx.deps.dotQuery fake (the in-process DoT probe since S3).
+// ctx.dependencies.dotQuery fake (the in-process DoT probe since S3).
 
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -70,7 +70,8 @@ const ownRow = (
 // the DoT answers keyed by query name; a missing key resolves [] like
 // an empty/failed probe (live reads '').
 const dotOnly = (ctx: ServerContext, answers: Record<string, string[]>) => {
-  ctx.deps.dotQuery = ({ name }) => Promise.resolve(answers[name] ?? []);
+  ctx.dependencies.dotQuery = ({ name }) =>
+    Promise.resolve(answers[name] ?? []);
 };
 
 void test('getWhy typed rows — blocklist decision', async () => {

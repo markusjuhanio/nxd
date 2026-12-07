@@ -17,11 +17,11 @@ import {
   updateCaddy,
 } from '../../../core/system/caddy.ts';
 import {
-  bin,
   FIXTURE_NOW,
   fixtureCtx,
   makeCtx,
   makeRunner,
+  programPaths,
 } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
@@ -49,7 +49,7 @@ const collectEmit = () => {
 };
 
 // The built binary's argv[0] is a random mkdtemp path → the '*' fallback
-// dispatches on argv[1]; bin.caddy version answers OLD until the swap
+// dispatches on argv[1]; programPaths.caddy version answers OLD until the swap
 // install lands, then NEW (same path — the
 // install replaced its content)
 const caddyRunner = (
@@ -75,26 +75,26 @@ const caddyRunner = (
       }
       return {};
     },
-    [bin.caddy]: () =>
+    [programPaths.caddy]: () =>
       o.versionCode !== undefined
         ? { code: o.versionCode }
         : { stdout: installed ? CADDY_V_NEW : CADDY_V_OLD },
-    [bin.chown]: () => ({}),
-    [bin.cp]: () => ({}),
-    [bin.install]: () => {
+    [programPaths.chown]: () => ({}),
+    [programPaths.cp]: () => ({}),
+    [programPaths.install]: () => {
       installed = true;
       return {};
     },
-    [bin.systemctl]: (argv) =>
+    [programPaths.systemctl]: (argv) =>
       argv[1] === 'is-active' ? { code: o.isActiveCode ?? 0 } : {},
-    [bin.xcaddy]: () => ({ code: o.buildCode ?? 0 }),
+    [programPaths.xcaddy]: () => ({ code: o.buildCode ?? 0 }),
   });
 };
 
 void test('update-caddy --build-only stops before the swap', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { calls, runner } = caddyRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { emit, err, out } = collectEmit();
   // version, build, module checks, version
   // --build-only exit; the swap never runs
@@ -109,9 +109,9 @@ void test('update-caddy --build-only stops before the swap', async () => {
   const built = calls[2].argv[0] ?? '';
   assert.ok(built.includes('nxd-caddy-'));
   assert.ok(built.endsWith('/caddy'));
-  assert.deepEqual(calls[0].argv, [bin.caddy, 'version']);
+  assert.deepEqual(calls[0].argv, [programPaths.caddy, 'version']);
   assert.deepEqual(calls[1].argv.slice(0, 7), [
-    bin.xcaddy,
+    programPaths.xcaddy,
     'build',
     '--with',
     'github.com/caddy-dns/ovh',
@@ -131,7 +131,7 @@ void test('update-caddy --build-only stops before the swap', async () => {
 void test('update-caddy swaps the binary and reports the new version', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { calls, runner } = caddyRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { emit, err, out } = collectEmit();
   // validate(env) → chown → cp prev → stop →
   // install → start → is-active → final version
@@ -146,9 +146,9 @@ void test('update-caddy swaps the binary and reports the new version', async () 
   assert.deepEqual(
     calls.map((c) => c.argv),
     [
-      [bin.caddy, 'version'],
+      [programPaths.caddy, 'version'],
       [
-        bin.xcaddy,
+        programPaths.xcaddy,
         'build',
         '--with',
         'github.com/caddy-dns/ovh',
@@ -160,13 +160,13 @@ void test('update-caddy swaps the binary and reports the new version', async () 
       [built, 'list-modules'],
       [built, 'version'],
       [built, 'validate', '--config', ctx.caddyfile],
-      [bin.chown, '-R', 'caddy:caddy', ctx.caddyLogDir],
-      [bin.cp, bin.caddy, `${bin.caddy}.prev`],
-      [bin.systemctl, 'stop', 'caddy'],
-      [bin.install, '-m', '755', built, bin.caddy],
-      [bin.systemctl, 'start', 'caddy'],
-      [bin.systemctl, 'is-active', '--quiet', 'caddy'],
-      [bin.caddy, 'version'],
+      [programPaths.chown, '-R', 'caddy:caddy', ctx.caddyLogDir],
+      [programPaths.cp, programPaths.caddy, `${programPaths.caddy}.prev`],
+      [programPaths.systemctl, 'stop', 'caddy'],
+      [programPaths.install, '-m', '755', built, programPaths.caddy],
+      [programPaths.systemctl, 'start', 'caddy'],
+      [programPaths.systemctl, 'is-active', '--quiet', 'caddy'],
+      [programPaths.caddy, 'version'],
     ],
   );
   // validate gets config.env + ovh.env merged
@@ -183,7 +183,7 @@ void test('update-caddy missing ovh module stops before new version', async () =
   const { calls, runner } = caddyRunner({
     listModules: 'http.handlers.layer4\n',
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { emit, err, out } = collectEmit();
   // grep -q ovh fails → NxdError before 'new version'
   await assert.rejects(
@@ -205,7 +205,7 @@ void test('update-caddy missing layer4 module stops before new version', async (
   const { calls, runner } = caddyRunner({
     listModules: 'http.handlers.ovh\nhttp.handlers.foo\n',
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { emit, err, out } = collectEmit();
   // ovh passed, layer4 fails
   await assert.rejects(
@@ -225,7 +225,7 @@ void test('update-caddy missing layer4 module stops before new version', async (
 void test('update-caddy xcaddy build failure propagates ExecError', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { calls, runner } = caddyRunner({ buildCode: 1 });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { emit, out } = collectEmit();
   // set -e: build failure exits with its code
   await assert.rejects(updateCaddy(ctx, { buildOnly: false, emit }), ExecError);
@@ -236,7 +236,7 @@ void test('update-caddy xcaddy build failure propagates ExecError', async () => 
 void test('update-caddy validate failure stops before the swap', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { calls, runner } = caddyRunner({ validateCode: 1 });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { emit, out } = collectEmit();
   // the inner bash -c's last-command status feeds
   // set -e → ExecError, the swap never runs
@@ -249,10 +249,10 @@ void test('update-caddy validate failure stops before the swap', async () => {
   assert.ok(
     calls.every(
       (c) =>
-        c.argv[0] !== bin.chown &&
-        c.argv[0] !== bin.cp &&
-        c.argv[0] !== bin.install &&
-        c.argv[0] !== bin.systemctl,
+        c.argv[0] !== programPaths.chown &&
+        c.argv[0] !== programPaths.cp &&
+        c.argv[0] !== programPaths.install &&
+        c.argv[0] !== programPaths.systemctl,
     ),
   );
 });
@@ -263,7 +263,7 @@ void test('update-caddy inactive caddy restores caddy.prev', async () => {
   // interleaved event log: the restore notice must emit before the
   // restore argv, in order
   const events: string[] = [];
-  ctx.deps.runner = {
+  ctx.dependencies.runner = {
     spawn(argv, options) {
       events.push(`spawn ${argv.join(' ')}`);
       return runner.spawn(argv, options);
@@ -285,18 +285,24 @@ void test('update-caddy inactive caddy restores caddy.prev', async () => {
   ]);
   assert.deepEqual(err, ['Caddy failed to start, restoring previous binary']);
   assert.deepEqual(calls.at(-2)?.argv, [
-    bin.install,
+    programPaths.install,
     '-m',
     '755',
-    `${bin.caddy}.prev`,
-    bin.caddy,
+    `${programPaths.caddy}.prev`,
+    programPaths.caddy,
   ]);
-  assert.deepEqual(calls.at(-1)?.argv, [bin.systemctl, 'start', 'caddy']);
+  assert.deepEqual(calls.at(-1)?.argv, [
+    programPaths.systemctl,
+    'start',
+    'caddy',
+  ]);
   const notice = events.indexOf(
     'emit err Caddy failed to start, restoring previous binary',
   );
   const restore = events.findIndex((e) =>
-    e.startsWith(`spawn ${bin.install} -m 755 ${bin.caddy}.prev`),
+    e.startsWith(
+      `spawn ${programPaths.install} -m 755 ${programPaths.caddy}.prev`,
+    ),
   );
   assert.ok(notice >= 0 && restore > notice);
 });
@@ -304,7 +310,7 @@ void test('update-caddy inactive caddy restores caddy.prev', async () => {
 void test('update-caddy masked version failures print empty versions', async () => {
   const { ctx } = fixtureCtx({ caddyOvhEnv: CADDY_OVH_ENV });
   const { runner } = caddyRunner({ versionCode: 1 });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { emit, out } = collectEmit();
   // $(caddy version) failure is masked by echo
   // the built binary's version probe still answers
@@ -319,7 +325,7 @@ void test('update-caddy masked version failures print empty versions', async () 
 void test('update-caddy missing env files → validate env lacks the keys', async () => {
   const { ctx } = makeCtx(); // no configEnv/caddyOvhEnv presets
   const { calls, runner } = caddyRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { emit } = collectEmit();
   // the inner bash -c has no set -e: validate runs
   // anyway with whatever the files provided (nothing here)

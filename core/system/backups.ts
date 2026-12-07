@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { compareStrings, formatLocalDate } from '../pure/format.ts';
-import { bin } from '../runtime/bin.ts';
+import { programPaths } from '../runtime/bin.ts';
 import { pipe } from '../runtime/exec-pipe.ts';
 import { run } from '../runtime/exec.ts';
 import { atomicWrite } from '../runtime/fsx.ts';
@@ -108,25 +108,38 @@ export const collectState = async (
   ): Promise<void> => {
     const r = await run(argv, {
       allowFail,
-      runner: ctx.deps.runner,
+      runner: ctx.dependencies.runner,
       stderr: allowFail ? 'ignore' : 'inherit',
     });
     writeFileSync(join(stateDir, name), r.stdout);
   };
-  await put('ufw.txt', [bin.ufw, 'status', 'numbered'], false);
-  await put('root-crontab.txt', [bin.crontab, '-l', '-u', 'root'], true);
-  await put('markus-crontab.txt', [bin.crontab, '-l', '-u', 'markus'], true);
-  await put('packages.txt', [bin.dpkg, '--get-selections'], false);
-  await put('hold.txt', [bin.aptMark, 'showhold'], true);
-  await put('network.txt', [bin.ip, '-br', 'addr'], true);
+  await put('ufw.txt', [programPaths.ufw, 'status', 'numbered'], false);
+  await put(
+    'root-crontab.txt',
+    [programPaths.crontab, '-l', '-u', 'root'],
+    true,
+  );
+  await put(
+    'markus-crontab.txt',
+    [programPaths.crontab, '-l', '-u', 'markus'],
+    true,
+  );
+  await put('packages.txt', [programPaths.dpkg, '--get-selections'], false);
+  await put('hold.txt', [programPaths.aptMark, 'showhold'], true);
+  await put('network.txt', [programPaths.ip, '-br', 'addr'], true);
   await put(
     'connections.txt',
-    [bin.nmcli, '-f', 'NAME,TYPE,DEVICE', 'connection', 'show'],
+    [programPaths.nmcli, '-f', 'NAME,TYPE,DEVICE', 'connection', 'show'],
     true,
   );
   await put(
     'services.txt',
-    [bin.systemctl, 'list-unit-files', '--state=enabled,masked', '--no-legend'],
+    [
+      programPaths.systemctl,
+      'list-unit-files',
+      '--state=enabled,masked',
+      '--no-legend',
+    ],
     true,
   );
 
@@ -137,7 +150,7 @@ export const collectState = async (
   const v = async (argv: string[]): Promise<string> => {
     const r = await run(argv, {
       allowFail: true,
-      runner: ctx.deps.runner,
+      runner: ctx.dependencies.runner,
       stderr: 'merge',
     });
     return r.stdout;
@@ -145,18 +158,18 @@ export const collectState = async (
   // unbound: first stdout line, but its stderr lands in the file
   // unfiltered
   const ub = async (): Promise<string> => {
-    const r = await run([bin.unbound, '-V'], {
+    const r = await run([programPaths.unbound, '-V'], {
       allowFail: true,
-      runner: ctx.deps.runner,
+      runner: ctx.dependencies.runner,
       stderr: 'capture',
     });
     return head1(r.stdout) + r.stderr;
   };
 
   const versions =
-    (await v([bin.uname, '-a'])) +
-    (await v([bin.caddy, 'version'])) +
-    head1(await v([bin.dnsdist, '--version'])) +
+    (await v([programPaths.uname, '-a'])) +
+    (await v([programPaths.caddy, 'version'])) +
+    head1(await v([programPaths.dnsdist, '--version'])) +
     (await ub());
   writeFileSync(join(stateDir, 'versions.txt'), versions);
 };
@@ -195,15 +208,15 @@ export interface BackupResult {
 export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
   const mnt = ctx.backupMountDir;
   // a mount failure exits before the trap exists
-  const mp = await run([bin.mountpoint, '-q', mnt], {
+  const mp = await run([programPaths.mountpoint, '-q', mnt], {
     allowFail: true,
-    runner: ctx.deps.runner,
+    runner: ctx.dependencies.runner,
   });
   if (mp.code !== 0) {
-    await run([bin.mount, mnt], { runner: ctx.deps.runner });
+    await run([programPaths.mount, mnt], { runner: ctx.dependencies.runner });
   }
 
-  const nowMs = ctx.deps.nowMs ?? Date.now();
+  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
   const d = formatLocalDate(nowMs);
   const w = mkdtempSync(join(tmpdir(), 'backup-'));
 
@@ -218,7 +231,7 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
     // a failing umount becomes the run's failure (exit 1);
     // trapSignals still swallows it on the signal path where 128+n
     // must win
-    await run([bin.umount, mnt], { runner: ctx.deps.runner });
+    await run([programPaths.umount, mnt], { runner: ctx.dependencies.runner });
   };
   const cleanup = async () => {
     // the workdir goes even when umount fails — it holds state/* +
@@ -237,8 +250,15 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
     await snapshotDataDb(ctx, join(w, 'state'));
     const list = infraList(ctx.backupRoot);
     await run(
-      [bin.tar, 'czf', join(w, 'files.tgz'), '-C', ctx.backupRoot, ...list],
-      { runner: ctx.deps.runner },
+      [
+        programPaths.tar,
+        'czf',
+        join(w, 'files.tgz'),
+        '-C',
+        ctx.backupRoot,
+        ...list,
+      ],
+      { runner: ctx.dependencies.runner },
     );
 
     // mkdir -p + tar | age -R into <mnt>/infra
@@ -246,14 +266,14 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
     const out = join(mnt, 'infra', `infra-backup-${d}.tgz.age`);
     await pipe(
       [
-        [bin.tar, 'czf', '-', '.'],
-        [bin.age, '-R', ctx.backupRecipient, '-o', out],
+        [programPaths.tar, 'czf', '-', '.'],
+        [programPaths.age, '-R', ctx.backupRecipient, '-o', out],
       ],
       {
         cwd: w,
         last: { stdout: 'ignore' },
         pipefail: true,
-        runner: ctx.deps.runner,
+        runner: ctx.dependencies.runner,
         timeoutMs: 600_000,
       },
     );
@@ -262,19 +282,19 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
     mkdirSync(join(mnt, 'admin-audit'), { recursive: true });
     await run(
       [
-        bin.rsync,
+        programPaths.rsync,
         '-a',
         '--delete',
         `${ctx.adminAuditDir}/`,
         `${join(mnt, 'admin-audit')}/`,
       ],
-      { runner: ctx.deps.runner },
+      { runner: ctx.dependencies.runner },
     );
 
     // prune archives older than 7 days
     await run(
       [
-        bin.find,
+        programPaths.find,
         join(mnt, 'infra'),
         '-name',
         'infra-backup-*.tgz.age',
@@ -282,10 +302,12 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
         '+7',
         '-delete',
       ],
-      { runner: ctx.deps.runner },
+      { runner: ctx.dependencies.runner },
     );
 
-    const df = await run([bin.df, '-h', mnt], { runner: ctx.deps.runner });
+    const df = await run([programPaths.df, '-h', mnt], {
+      runner: ctx.dependencies.runner,
+    });
     const dfLine =
       df.stdout
         .split('\n')
@@ -308,8 +330,8 @@ export const backup = async (ctx: ServerContext): Promise<BackupResult> => {
     // df --output=avail last line with spaces stripped
     const last = names.at(-1) ?? '';
     const size = statSync(join(mnt, 'infra', last)).size;
-    const dfFree = await run([bin.df, '-h', '--output=avail', mnt], {
-      runner: ctx.deps.runner,
+    const dfFree = await run([programPaths.df, '-h', '--output=avail', mnt], {
+      runner: ctx.dependencies.runner,
     });
     const free = (
       dfFree.stdout

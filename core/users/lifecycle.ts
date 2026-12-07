@@ -20,7 +20,7 @@ import {
 } from '../profiles/lifecycle.ts';
 import { userKey } from '../pure/format.ts';
 import { parseInt64, validQps, validUserName } from '../pure/validate.ts';
-import { errText, NxdError } from '../runtime/errors.ts';
+import { errorText, NxdError } from '../runtime/errors.ts';
 import {
   getAccountRow,
   getUserRow,
@@ -170,7 +170,7 @@ export const deleteUser = async (
     try {
       await deleteProfile(ctx, acct, user, prof);
     } catch (err) {
-      return { deleted, stopped: { cause: errText(err), profile: prof } };
+      return { deleted, stopped: { cause: errorText(err), profile: prof } };
     }
     deleted.push(prof);
     opts?.onDeleted?.(prof);
@@ -215,7 +215,7 @@ export const setUserStats = async (
   );
 
   if (mode === 'off') {
-    statsDrop(ctx, acct, user, ctx.deps.nowMs ?? Date.now());
+    statsDrop(ctx, acct, user, ctx.dependencies.nowMilliseconds ?? Date.now());
   }
 };
 
@@ -246,6 +246,6 @@ export const setUserThreatlog = async (
   );
 
   if (mode === 'off') {
-    threatDrop(ctx, acct, user, ctx.deps.nowMs ?? Date.now());
+    threatDrop(ctx, acct, user, ctx.dependencies.nowMilliseconds ?? Date.now());
   }
 };

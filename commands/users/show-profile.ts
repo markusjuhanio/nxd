@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // show-profile.ts — prints one profile's install links and names from
 // core/users/users.ts getProfile (secrets — keep local).
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { mobileconfigUrl } from '../../core/pure/doh.ts';
@@ -12,7 +12,11 @@ import { getProfile } from '../../core/users/users.ts';
 
 const USAGE = 'usage: show-profile <account> <user> <profile>';
 
-export const main = (ctx: ServerContext, args: string[], io: Io): number => {
+export const main = (
+  ctx: ServerContext,
+  args: string[],
+  io: CommandStreams,
+): number => {
   const acct = args[0] ?? '';
   const user = args[1] ?? '';
   const prof = args[2] ?? '';
@@ -22,10 +26,10 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
 
   const d = getProfile(ctx, acct, user, prof);
 
-  io.out.write(`name:      ${profileKey(d.account, d.user, d.profile)}\n`);
-  io.out.write(`DoH URL:   ${d.dohUrl}\n`);
-  io.out.write(`DoT name:  ${d.dotName}\n`);
-  io.out.write(`profile:   ${mobileconfigUrl(d.domain, d.dlPath)}\n`);
+  io.stdout.write(`name:      ${profileKey(d.account, d.user, d.profile)}\n`);
+  io.stdout.write(`DoH URL:   ${d.dohUrl}\n`);
+  io.stdout.write(`DoT name:  ${d.dotName}\n`);
+  io.stdout.write(`profile:   ${mobileconfigUrl(d.domain, d.dlPath)}\n`);
   return 0;
 };
 

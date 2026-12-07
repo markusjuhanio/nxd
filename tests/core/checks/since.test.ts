@@ -10,7 +10,7 @@ import {
   resetCheckWindow,
 } from '../../../core/checks/since.ts';
 import { formatLocalDateTime } from '../../../core/pure/format.ts';
-import { bin } from '../../../core/runtime/bin.ts';
+import { programPaths } from '../../../core/runtime/bin.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
 import { makeCtx, makeRunner } from '../../helpers.ts';
 
@@ -37,14 +37,14 @@ void test('checkSince', () => {
 void test('kernelJournal — argv, line split, ExecError on failure', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { calls, runner } = makeRunner({
-    [bin.journalctl]: () => ({ stdout: 'l1\nl2\n' }),
+    [programPaths.journalctl]: () => ({ stdout: 'l1\nl2\n' }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const since = checkSince(ctx, Math.floor(NOW / 1000));
   assert.deepEqual(await kernelJournal(ctx, since), ['l1', 'l2']);
   // argv: journalctl _TRANSPORT=kernel --since '<local Y-m-d H:M:S>'
   assert.deepEqual(calls[0]?.argv.slice(0, 2), [
-    bin.journalctl,
+    programPaths.journalctl,
     '_TRANSPORT=kernel',
   ]);
   assert.equal(calls[0]?.argv[2], '--since');
@@ -52,9 +52,9 @@ void test('kernelJournal — argv, line split, ExecError on failure', async () =
   // a journalctl failure throws — callers decide their own tolerance
   const { ctx: ctx2 } = makeCtx({}, NOW);
   const { runner: r2 } = makeRunner({
-    [bin.journalctl]: () => ({ code: 1, stderr: 'boom\n' }),
+    [programPaths.journalctl]: () => ({ code: 1, stderr: 'boom\n' }),
   });
-  ctx2.deps.runner = r2;
+  ctx2.dependencies.runner = r2;
   await assert.rejects(kernelJournal(ctx2, since), ExecError);
 });
 

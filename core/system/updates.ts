@@ -7,8 +7,8 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { bin } from '../runtime/bin.ts';
-import { sedValues } from '../runtime/config.ts';
+import { programPaths } from '../runtime/bin.ts';
+import { extractValuesForKey } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
 
@@ -52,9 +52,9 @@ const caddyLatest = async (fetchFn: UpdateFetch): Promise<string> => {
 // a spawn failure yields ''
 const caddyCur = async (ctx: ServerContext): Promise<string> => {
   try {
-    const r = await run([bin.caddy, 'version'], {
+    const r = await run([programPaths.caddy, 'version'], {
       allowFail: true,
-      runner: ctx.deps.runner,
+      runner: ctx.dependencies.runner,
       stderr: 'ignore',
     });
     return r.stdout
@@ -68,13 +68,13 @@ const caddyCur = async (ctx: ServerContext): Promise<string> => {
 };
 
 export const checkUpdates = async (ctx: ServerContext): Promise<void> => {
-  const fetchFn = ctx.deps.updateFetch ?? fetch;
+  const fetchFn = ctx.dependencies.updateFetch ?? fetch;
   const outDir = ctx.nxdUpdatesDir;
   mkdirSync(outDir, { recursive: true });
   chmodSync(outDir, 0o755);
   const upd: string[] = [];
   const errs: string[] = [];
-  const nowMs = ctx.deps.nowMs ?? Date.now();
+  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
 
   const cur = await caddyCur(ctx);
   const latest = await caddyLatest(fetchFn);
@@ -116,8 +116,8 @@ export const updatesStatus = (ctx: ServerContext): UpdatesStatus | null => {
     return null;
   }
   return {
-    err: sedValues(text, 'ERR'),
-    ts: epochOrNull(sedValues(text, 'TS')),
-    upd: sedValues(text, 'UPD'),
+    err: extractValuesForKey(text, 'ERR'),
+    ts: epochOrNull(extractValuesForKey(text, 'TS')),
+    upd: extractValuesForKey(text, 'UPD'),
   };
 };

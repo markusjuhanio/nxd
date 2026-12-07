@@ -28,7 +28,7 @@ void test('a live holder makes the waiter busy', async () => {
   const lock = join(dir, 'x.lock');
   writeFileSync(lock, `${process.pid}\n`); // a live pid — this process
   const naps: number[] = [];
-  ctx.deps.sleep = (ms) => {
+  ctx.dependencies.sleep = (ms) => {
     naps.push(ms);
     return Promise.resolve();
   };

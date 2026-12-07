@@ -10,7 +10,6 @@ import { runMain } from '../../../core/runtime/cli.ts';
 import { openStore } from '../../../core/store/db.ts';
 import { listLimitRows } from '../../../core/store/entities.ts';
 import {
-  bin,
   cpHandler,
   FIXTURE_NOW,
   fixtureCtx,
@@ -20,6 +19,7 @@ import {
   makeIo,
   makeRunner,
   nonBundleInstalls,
+  programPaths,
   seedStore,
   stderrText,
   stdoutText,
@@ -76,9 +76,9 @@ void test('rate-limit read modes', async () => {
 void test('rate-limit write modes', async () => {
   const { ctx } = fixtureCtx();
   const { calls, runner } = makeRunner({
-    [bin.systemctl]: () => ({}),
+    [programPaths.systemctl]: () => ({}),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', '75'], io), 0);
   assert.equal(stdoutText(out), 'limit for a1x/liisa: 75 qps per profile\n');
@@ -96,7 +96,7 @@ void test('rate-limit write modes', async () => {
   const { io: io2, out: out2 } = makeIo();
   assert.equal(await runMain(main, ctx, ['ip', '25'], io2), 0);
   assert.equal(stdoutText(out2), 'per-IP limit: 25 qps (0 = off)\n');
-  assert.ok(calls.some((c) => c.argv[0] === bin.systemctl));
+  assert.ok(calls.some((c) => c.argv[0] === programPaths.systemctl));
   // account limit
   const { io: io3, out: out3 } = makeIo();
   assert.equal(await runMain(main, ctx, ['@a1x', '200'], io3), 0);
@@ -119,9 +119,9 @@ void test('rate-limit write modes', async () => {
 void test('rate-limit parseInt64 decimal semantics', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
-    [bin.systemctl]: () => ({}),
+    [programPaths.systemctl]: () => ({}),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   // '08'/'010' are DECIMAL in [ ] compares: 8 and 10, stored verbatim
   const { io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', '08'], io), 0);
@@ -140,9 +140,9 @@ void test('rate-limit parseInt64 decimal semantics', async () => {
 void test('rate-limit errors and publish failure', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
-    [bin.systemctl]: () => ({}),
+    [programPaths.systemctl]: () => ({}),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'abc'], io), 1);
   assert.equal(stderrText(err), 'limit must be a number\n');
@@ -166,14 +166,14 @@ void test('rate-limit errors and publish failure', async () => {
   // publish failure (the cdb install denied) surfaces the ExecError —
   // the store commit and the audit line already landed
   const { runner: runner2 } = makeRunner({
-    [bin.cp]: cpHandler,
-    [bin.install]: (argv) =>
+    [programPaths.cp]: cpHandler,
+    [programPaths.install]: (argv) =>
       argv.some((a) => a.endsWith('.cdb'))
         ? { code: 1, stderr: 'install: denied\n' }
         : installHandler(argv),
-    [bin.systemctl]: () => ({}),
+    [programPaths.systemctl]: () => ({}),
   });
-  ctx.deps.runner = runner2;
+  ctx.dependencies.runner = runner2;
   const { err: err4, io: io4, out: out4 } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', '9'], io4), 1);
   assert.equal(stdoutText(out4), '');

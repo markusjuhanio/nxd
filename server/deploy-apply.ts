@@ -14,13 +14,13 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 
-import type { Io } from '../core/runtime/cli.ts';
+import type { CommandStreams } from '../core/runtime/cli.ts';
 import type { ServerContext } from '../core/runtime/context.ts';
 import type { ManifestRow, PendingLink } from './deploy-scan.ts';
 
 import { formatLocalDateTime } from '../core/pure/format.ts';
-import { bin } from '../core/runtime/bin.ts';
-import { caddyEnv } from '../core/runtime/config.ts';
+import { programPaths } from '../core/runtime/bin.ts';
+import { caddyEnvironment } from '../core/runtime/config.ts';
 import { NxdError } from '../core/runtime/errors.ts';
 import { run } from '../core/runtime/exec.ts';
 import { atomicWrite } from '../core/runtime/fsx.ts';
@@ -64,9 +64,9 @@ const restorePrev = async (
     const target = `/${relative(prevDir, f)}`;
     try {
       mkdirSync(dirname(target), { recursive: true });
-      await run([bin.cp, '-p', f, target], {
+      await run([programPaths.cp, '-p', f, target], {
         allowFail: true,
-        runner: ctx.deps.runner,
+        runner: ctx.dependencies.runner,
         stdout: 'inherit',
       });
     } catch {
@@ -83,16 +83,16 @@ const restorePrev = async (
 // a failed check reports it, restores prev, reloads systemd, exits 1
 const failValidation = async (
   ctx: ServerContext,
-  io: Io,
+  io: CommandStreams,
   prevDir: string,
   added: string[],
   name: string,
 ): Promise<number> => {
-  io.out.write(`validation failed: ${name} - restoring previous files\n`);
+  io.stdout.write(`validation failed: ${name} - restoring previous files\n`);
   await restorePrev(ctx, prevDir, added);
-  await run([bin.systemctl, 'daemon-reload'], {
+  await run([programPaths.systemctl, 'daemon-reload'], {
     allowFail: true,
-    runner: ctx.deps.runner,
+    runner: ctx.dependencies.runner,
     stdout: 'inherit',
   });
   return 1;
@@ -101,7 +101,7 @@ const failValidation = async (
 // checks that must pass before anything is copied
 export const preflight = async (
   ctx: ServerContext,
-  io: Io,
+  io: CommandStreams,
   ch: ManifestRow[],
 ): Promise<number | null> => {
   for (const f of [
@@ -111,11 +111,11 @@ export const preflight = async (
   ]) {
     try {
       await run([process.execPath, '--check', f], {
-        runner: ctx.deps.runner,
+        runner: ctx.dependencies.runner,
         stdout: 'inherit',
       });
     } catch {
-      io.out.write(`syntax error: ${f}\n`);
+      io.stdout.write(`syntax error: ${f}\n`);
       return 1;
     }
   }
@@ -123,12 +123,12 @@ export const preflight = async (
   for (const row of ch) {
     if (row.s.startsWith('/etc/sudoers.d/')) {
       try {
-        await run([bin.visudo, '-cf', `${ctx.repoDir}/${row.r}`], {
-          runner: ctx.deps.runner,
+        await run([programPaths.visudo, '-cf', `${ctx.repoDir}/${row.r}`], {
+          runner: ctx.dependencies.runner,
           stdout: 'ignore',
         });
       } catch {
-        io.out.write(`sudoers invalid: ${row.r}\n`);
+        io.stdout.write(`sudoers invalid: ${row.r}\n`);
         return 1;
       }
     }
@@ -144,9 +144,9 @@ export const preflight = async (
       }
       const bad = badLines(readFileSync(join(listsDir, name), 'utf8'), LIST_RE);
       if (bad.length > 0) {
-        io.out.write(`invalid list line in core/lists/custom/${name}:\n`);
+        io.stdout.write(`invalid list line in core/lists/custom/${name}:\n`);
         for (const b of bad) {
-          io.out.write(`${b}\n`);
+          io.stdout.write(`${b}\n`);
         }
         return 1;
       }
@@ -214,7 +214,7 @@ export const recordPendingActions = (
 // ufw-reload rollback removes it again.
 export const copyChanges = async (
   ctx: ServerContext,
-  io: Io,
+  io: CommandStreams,
   ch: ManifestRow[],
   prevDir: string,
 ): Promise<number | { added: string[] }> => {
@@ -236,7 +236,7 @@ export const copyChanges = async (
         mkdirSync(row.s, { recursive: true });
         await run(
           [
-            bin.rsync,
+            programPaths.rsync,
             '-rlpc',
             '--delete',
             '--backup',
@@ -244,10 +244,10 @@ export const copyChanges = async (
             src,
             row.s,
           ],
-          { runner: ctx.deps.runner, stdout: 'inherit' },
+          { runner: ctx.dependencies.runner, stdout: 'inherit' },
         );
       } catch {
-        io.out.write(
+        io.stdout.write(
           `copy failed: ${row.r}, deploy stopped (not marked as deployed)\n`,
         );
         return 1;
@@ -266,8 +266,8 @@ export const copyChanges = async (
       if (existsSync(row.s)) {
         const prevFile = `${prevDir}${row.s}`;
         mkdirSync(dirname(prevFile), { recursive: true });
-        await run([bin.cp, '-p', row.s, prevFile], {
-          runner: ctx.deps.runner,
+        await run([programPaths.cp, '-p', row.s, prevFile], {
+          runner: ctx.dependencies.runner,
           stdout: 'inherit',
         });
       } else {
@@ -283,8 +283,19 @@ export const copyChanges = async (
 
       const [owner, group] = row.o.split(':');
       await run(
-        [bin.install, '-D', '-o', owner, '-g', group, '-m', row.m, src, row.s],
-        { runner: ctx.deps.runner, stdout: 'inherit' },
+        [
+          programPaths.install,
+          '-D',
+          '-o',
+          owner,
+          '-g',
+          group,
+          '-m',
+          row.m,
+          src,
+          row.s,
+        ],
+        { runner: ctx.dependencies.runner, stdout: 'inherit' },
       );
     }
   }
@@ -294,19 +305,19 @@ export const copyChanges = async (
 // linter gate; any failure restores prev first.
 export const linterGate = async (
   ctx: ServerContext,
-  io: Io,
+  io: CommandStreams,
   prevDir: string,
   added: string[],
   touched: (prefix: string) => boolean,
 ): Promise<number | null> => {
   if (touched('/etc/caddy/')) {
-    // the service env (config.env + ovh.env, later wins — caddyEnv):
+    // the service env (config.env + ovh.env, later wins — caddyEnvironment):
     // adapt must see the files the unit's EnvironmentFile lines load
-    const env = caddyEnv(ctx);
+    const env = caddyEnvironment(ctx);
     try {
-      await run([bin.caddy, 'adapt', '--config', ctx.caddyfile], {
+      await run([programPaths.caddy, 'adapt', '--config', ctx.caddyfile], {
         env,
-        runner: ctx.deps.runner,
+        runner: ctx.dependencies.runner,
         stderr: 'ignore',
         stdout: 'ignore',
       });
@@ -317,11 +328,14 @@ export const linterGate = async (
 
   if (touched('/etc/dnsdist/')) {
     try {
-      await run([bin.dnsdist, '--check-config', '-C', ctx.dnsdistConf], {
-        runner: ctx.deps.runner,
-        stderr: 'ignore',
-        stdout: 'ignore',
-      });
+      await run(
+        [programPaths.dnsdist, '--check-config', '-C', ctx.dnsdistConf],
+        {
+          runner: ctx.dependencies.runner,
+          stderr: 'ignore',
+          stdout: 'ignore',
+        },
+      );
     } catch {
       return failValidation(ctx, io, prevDir, added, 'dnsdist');
     }
@@ -329,8 +343,8 @@ export const linterGate = async (
 
   if (touched('/etc/unbound/')) {
     try {
-      await run([bin.unboundCheckconf], {
-        runner: ctx.deps.runner,
+      await run([programPaths.unboundCheckconf], {
+        runner: ctx.dependencies.runner,
         stderr: 'ignore',
         stdout: 'ignore',
       });
@@ -341,8 +355,8 @@ export const linterGate = async (
 
   if (touched('/etc/ssh/')) {
     try {
-      await run([bin.sshd, '-t'], {
-        runner: ctx.deps.runner,
+      await run([programPaths.sshd, '-t'], {
+        runner: ctx.dependencies.runner,
         stderr: 'ignore',
         stdout: 'inherit',
       });
@@ -356,7 +370,7 @@ export const linterGate = async (
 // post-actions in sorted order.
 export const runPostActions = async (
   ctx: ServerContext,
-  io: Io,
+  io: CommandStreams,
   acts: string[],
   prevDir: string,
   added: string[],
@@ -373,56 +387,62 @@ export const runPostActions = async (
       if (x.startsWith('apt-install:')) {
         const pkg = x.slice('apt-install:'.length);
         try {
-          await run([bin.aptGet, 'update'], {
-            runner: ctx.deps.runner,
+          await run([programPaths.aptGet, 'update'], {
+            runner: ctx.dependencies.runner,
             stdout: 'inherit',
           });
 
-          await run([bin.aptGet, 'install', '-y', pkg], {
-            runner: ctx.deps.runner,
+          await run([programPaths.aptGet, 'install', '-y', pkg], {
+            runner: ctx.dependencies.runner,
             stdout: 'inherit',
           });
         } catch {
-          io.out.write(
+          io.stdout.write(
             `apt update/install failed: ${pkg}; recorded pending — the next deploy retries it\n`,
           );
           return 1;
         }
       } else if (x === 'daemon-reload') {
-        await run([bin.systemctl, 'daemon-reload'], {
-          runner: ctx.deps.runner,
+        await run([programPaths.systemctl, 'daemon-reload'], {
+          runner: ctx.dependencies.runner,
           stdout: 'inherit',
         });
       } else if (x === 'ufw-reload') {
-        const r = await run([bin.ufw, 'reload'], {
+        const r = await run([programPaths.ufw, 'reload'], {
           allowFail: true,
-          runner: ctx.deps.runner,
+          runner: ctx.dependencies.runner,
           stdout: 'ignore',
         });
         if (r.code !== 0) {
           await restorePrev(ctx, prevDir, added);
-          await run([bin.ufw, 'reload'], {
+          await run([programPaths.ufw, 'reload'], {
             allowFail: true,
-            runner: ctx.deps.runner,
+            runner: ctx.dependencies.runner,
             stdout: 'ignore',
           });
-          io.out.write('ufw reload failed, previous rules restored\n');
+          io.stdout.write('ufw reload failed, previous rules restored\n');
           return 1;
         }
       } else if (x.startsWith('reload:')) {
-        await run([bin.systemctl, 'reload', x.slice('reload:'.length)], {
-          runner: ctx.deps.runner,
-          stdout: 'inherit',
-        });
+        await run(
+          [programPaths.systemctl, 'reload', x.slice('reload:'.length)],
+          {
+            runner: ctx.dependencies.runner,
+            stdout: 'inherit',
+          },
+        );
       } else if (x.startsWith('restart:')) {
-        await run([bin.systemctl, 'restart', x.slice('restart:'.length)], {
-          runner: ctx.deps.runner,
-          stdout: 'inherit',
-        });
+        await run(
+          [programPaths.systemctl, 'restart', x.slice('restart:'.length)],
+          {
+            runner: ctx.dependencies.runner,
+            stdout: 'inherit',
+          },
+        );
       } else if (x === 'npm-ci') {
-        await run([bin.npm, 'ci', '--omit=dev'], {
+        await run([programPaths.npm, 'ci', '--omit=dev'], {
           cwd: dirname(ctx.repoDir),
-          runner: ctx.deps.runner,
+          runner: ctx.dependencies.runner,
           stdout: 'inherit',
         });
       } else {
@@ -432,7 +452,9 @@ export const runPostActions = async (
       }
     }
   } catch (err) {
-    io.out.write('pending actions recorded — the next deploy retries them\n');
+    io.stdout.write(
+      'pending actions recorded — the next deploy retries them\n',
+    );
     throw err;
   }
   return null;
@@ -440,20 +462,20 @@ export const runPostActions = async (
 
 // create or repoint command links.
 export const applyLinks = (
-  io: Io,
+  io: CommandStreams,
   linkChanges: PendingLink[],
   stale: string[],
 ): void => {
   for (const { l, t } of linkChanges) {
     rmSync(l, { force: true });
     symlinkSync(t, l);
-    io.out.write(`link: ${l}\n`);
+    io.stdout.write(`link: ${l}\n`);
   }
 
   // remove stale /opt/nxd/ links not in server/links
   for (const p of stale) {
     rmSync(p, { force: true });
-    io.out.write(`remove link: ${p}\n`);
+    io.stdout.write(`remove link: ${p}\n`);
   }
 };
 
@@ -465,7 +487,7 @@ export const dropPendingRecord = (pendingPath: string): void => {
 // record the deploy and report.
 export const recordDeploy = (
   ctx: ServerContext,
-  io: Io,
+  io: CommandStreams,
   lastPath: string,
   headId: string,
   changed: number,
@@ -473,7 +495,7 @@ export const recordDeploy = (
   atomicWrite(lastPath, `${headId}\n`, 0o644);
   appendFileSync(
     ctx.deployLog,
-    `${formatLocalDateTime(ctx.deps.nowMs ?? Date.now())} deployed ${headId}: ${changed} changed\n`,
+    `${formatLocalDateTime(ctx.dependencies.nowMilliseconds ?? Date.now())} deployed ${headId}: ${changed} changed\n`,
   );
-  io.out.write(`deployed ${headId}. run file-check accept, then check\n`);
+  io.stdout.write(`deployed ${headId}. run file-check accept, then check\n`);
 };

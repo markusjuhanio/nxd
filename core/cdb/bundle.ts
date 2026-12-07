@@ -27,7 +27,7 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { CdbImage } from './read.ts';
 import type { CdbEntry } from './write.ts';
 
-import { bin } from '../runtime/bin.ts';
+import { programPaths } from '../runtime/bin.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { withFileLock } from '../runtime/fsx.ts';
@@ -95,7 +95,9 @@ const readManifest = (
 };
 
 const install = async (ctx: ServerContext, argv: string[]): Promise<void> => {
-  await run([bin.install, ...argv], { runner: ctx.deps.runner });
+  await run([programPaths.install, ...argv], {
+    runner: ctx.dependencies.runner,
+  });
 };
 
 export const publishBundle = async (

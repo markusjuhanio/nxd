@@ -23,10 +23,10 @@ import { readRatelimit } from '../dnsdist/ratelimit.ts';
 import { dohDump, todayTotals } from '../dnsdist/stats.ts';
 import { scanEntryList } from '../lists/entries.ts';
 import { parseLeadingNumber } from '../pure/format.ts';
-import { bin } from '../runtime/bin.ts';
-import { parseEnvFile } from '../runtime/config.ts';
+import { programPaths } from '../runtime/bin.ts';
+import { parseEnvironmentFile } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
-import { mtimeSec, readIfExists } from '../runtime/fsx.ts';
+import { modificationTimeSeconds, readIfExists } from '../runtime/fsx.ts';
 import { type ScanDiscoveryRun, scanQueueDbPath } from '../scamwatch/queue.ts';
 import { scanQueueStatus } from '../scamwatch/status.ts';
 import { jobsStatus } from '../system/jobs.ts';
@@ -136,12 +136,13 @@ export interface CheckData {
 }
 
 export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
-  const domain = parseEnvFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
+  const domain =
+    parseEnvironmentFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
   const crt = wildcardCrt(ctx);
   // the store's profile rows feed every scan below
   // (a missing store reads as empty)
   const profRows = storeProfiles(ctx);
-  const nowMs = ctx.deps.nowMs ?? Date.now();
+  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
   const nowSec = Math.floor(nowMs / 1000);
   const selfPids = ownPidChain();
   const warn: string[] = [];
@@ -149,9 +150,9 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   // the services
   const servicesDown: string[] = [];
   for (const s of CHECK_SERVICES) {
-    const r = await run([bin.systemctl, 'is-active', s], {
+    const r = await run([programPaths.systemctl, 'is-active', s], {
       allowFail: true,
-      runner: ctx.deps.runner,
+      runner: ctx.dependencies.runner,
     });
     if (r.stdout.trim() !== 'active') {
       servicesDown.push(s);
@@ -217,7 +218,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   const ovhLines = (readIfExists(ctx.ovhDynLog) ?? '')
     .split('\n')
     .filter((l) => l.trim() !== '');
-  const ovhAge = nowSec - mtimeSec(ctx.ovhDynLog);
+  const ovhAge = nowSec - modificationTimeSeconds(ctx.ovhDynLog);
   if (
     ovhLines.length === 0 ||
     !ovhLines.every((l) => /(^| )(good|nochg)( |$)/.test(l)) ||
@@ -343,7 +344,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   // the update snapshot: refreshed when the caddy binary is newer than
   // its TS= (or the file is missing), then read back fresh
   let st = updatesStatus(ctx);
-  const newestInput = mtimeSec(bin.caddy);
+  const newestInput = modificationTimeSeconds(programPaths.caddy);
   if (st === null || st.ts === null || newestInput > st.ts) {
     try {
       await checkUpdates(ctx);
@@ -409,9 +410,9 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   // the Admin log row probes the rsyslog daemon — the same is-active
   // probe as the CHECK_SERVICES probes above
   const rsyslog = (
-    await run([bin.systemctl, 'is-active', 'rsyslog'], {
+    await run([programPaths.systemctl, 'is-active', 'rsyslog'], {
       allowFail: true,
-      runner: ctx.deps.runner,
+      runner: ctx.dependencies.runner,
     })
   ).stdout.trim();
   if (rsyslog !== 'active') {

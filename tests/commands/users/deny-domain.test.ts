@@ -24,7 +24,7 @@ void test('deny-domain all levels, no confirm', async () => {
   const { ctx } = fixtureCtx();
   // profile level — kids included, NO prompt for deny
   const { err, io, out } = makeIo();
-  io.in = inText('n\n', true); // even a 'n' is never read
+  io.stdin = inText('n\n', true); // even a 'n' is never read
   assert.equal(
     await runMain(main, ctx, ['a1x', 'liisa', 'kids', 'blocked.example'], io),
     0,

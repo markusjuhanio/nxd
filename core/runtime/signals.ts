@@ -1,8 +1,8 @@
 // Cleanup on the exits a try/finally cannot reach: SIGINT/SIGTERM/SIGHUP
-// run the cleanup once, then exit 128+signo. Normal and error exits stay
-// in the caller's try/finally — call unhook() there first so a late signal
-// cannot run the cleanup a second time. A second signal during the cleanup
-// exits immediately with 128+its signo.
+// run the cleanup once, then exit with 128 plus the signal number. Normal
+// and error exits stay in the caller's try/finally — call unhook() there
+// first so a late signal cannot run the cleanup a second time. A second
+// signal during the cleanup exits immediately with 128 plus its signal number.
 export interface SignalSource {
   on(signal: NodeJS.Signals, listener: () => void): unknown;
   removeListener(signal: NodeJS.Signals, listener: () => void): unknown;
@@ -14,8 +14,8 @@ export const trapSignals = (
   source: SignalSource = process,
 ): (() => void) => {
   let ran = false;
-  const on = (signo: number) => {
-    const code = 128 + signo;
+  const handleSignal = (signalNumber: number) => {
+    const code = 128 + signalNumber;
     if (ran) {
       exit(code);
       return;
@@ -30,9 +30,9 @@ export const trapSignals = (
     };
 
     try {
-      const r = cleanup();
-      if (r instanceof Promise) {
-        void r.then(done, done);
+      const cleanupResult = cleanup();
+      if (cleanupResult instanceof Promise) {
+        void cleanupResult.then(done, done);
       } else {
         done();
       }
@@ -45,30 +45,30 @@ export const trapSignals = (
     [
       'SIGHUP',
       () => {
-        on(1);
+        handleSignal(1);
       },
     ],
     [
       'SIGINT',
       () => {
-        on(2);
+        handleSignal(2);
       },
     ],
     [
       'SIGTERM',
       () => {
-        on(15);
+        handleSignal(15);
       },
     ],
   ];
 
-  for (const [sig, h] of handlers) {
-    source.on(sig, h);
+  for (const [signalName, handler] of handlers) {
+    source.on(signalName, handler);
   }
 
   return () => {
-    for (const [sig, h] of handlers) {
-      source.removeListener(sig, h);
+    for (const [signalName, handler] of handlers) {
+      source.removeListener(signalName, handler);
     }
   };
 };

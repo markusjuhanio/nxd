@@ -2,7 +2,7 @@
 // scan-queue.ts — root-only budget, queue and cost status for the private
 // scanner. It never prints API credentials, full session URLs or submitted
 // link text; the queue stores canonical hosts only.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { scanEntryList } from '../../core/lists/entries.ts';
@@ -13,7 +13,11 @@ import {
   formatLocalDateTime,
   stringOrDash,
 } from '../../core/pure/format.ts';
-import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
+import {
+  createRowWriter,
+  isMainModule,
+  runEntry,
+} from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { markScanReviewed } from '../../core/scamwatch/queue.ts';
 import { scanQueueStatus } from '../../core/scamwatch/status.ts';
@@ -23,11 +27,15 @@ const USAGE = 'usage: scan-queue [review <host>]';
 const timeOrDash = (ms: number): string =>
   ms === 0 ? '-' : formatLocalDateTime(ms);
 
-export const main = (ctx: ServerContext, args: string[], io: Io): number => {
+export const main = (
+  ctx: ServerContext,
+  args: string[],
+  io: CommandStreams,
+): number => {
   if (args.length === 2 && args[0] === 'review') {
     const host = canonicalScanHost(args[1]);
     if (markScanReviewed(ctx, host)) {
-      io.out.write(`reviewed ${host}\n`);
+      io.stdout.write(`reviewed ${host}\n`);
       return 0;
     }
     throw new NxdError('not-found', `not an unreviewed scan: ${host}`);
@@ -37,8 +45,8 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   }
 
   const status = scanQueueStatus(ctx);
-  const row = rowWriter(io, 12);
-  io.out.write('scan-queue\n');
+  const row = createRowWriter(io, 12);
+  io.stdout.write('scan-queue\n');
   row('scans 24h', `${status.dayScans}/${status.budgets.maxScansPerDay}`);
   row('scans 30d', `${status.monthScans}/${status.budgets.maxScansPerMonth}`);
   row(
@@ -59,21 +67,21 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     (entry) => entry.state === 'active',
   );
   if (entries.length > 0) {
-    io.out.write('entries:\n');
+    io.stdout.write('entries:\n');
     for (const entry of entries) {
-      io.out.write(
+      io.stdout.write(
         `  ${entry.host} · ${stringOrDash(entry.brandKey)} · ` +
           `${entry.source} · expires ${formatLocalDate(entry.expiresMs)}\n`,
       );
     }
   }
 
-  io.out.write('newest rows:\n');
+  io.stdout.write('newest rows:\n');
   if (status.rows.length === 0) {
-    io.out.write('  -\n');
+    io.stdout.write('  -\n');
   }
   for (const scan of status.rows) {
-    io.out.write(
+    io.stdout.write(
       `  ${scan.host} · ${scan.state} · ` +
         `${stringOrDash(scan.outcome)} · ` +
         `${stringOrDash(scan.verdict)} · ` +
@@ -85,20 +93,20 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
         `\n`,
     );
     if (scan.state === 'error' && scan.error !== '') {
-      io.out.write(`    ${scan.error}\n`);
+      io.stdout.write(`    ${scan.error}\n`);
     }
   }
 
   if (status.sources.length > 0 || status.flags.length > 0) {
-    io.out.write('discovery:\n');
+    io.stdout.write('discovery:\n');
     for (const src of status.sources) {
-      io.out.write(
+      io.stdout.write(
         `  ${src.source} · ${src.seen} seen · ${src.queued} queued · ` +
           `${src.proposals} proposals\n`,
       );
     }
     for (const flag of status.flags.slice(0, 5)) {
-      io.out.write(
+      io.stdout.write(
         flag.detail === ''
           ? `  flag · ${flag.key}\n`
           : `  flag · ${flag.detail} — ${flag.key}\n`,
@@ -107,9 +115,9 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
   }
 
   if (status.reviewCandidates.length > 0) {
-    io.out.write('review:\n');
+    io.stdout.write('review:\n');
     for (const scan of status.reviewCandidates) {
-      io.out.write(
+      io.stdout.write(
         `  ${scan.host} · ${scan.source === '' ? 'manual' : scan.source} · ` +
           `${timeOrDash(scan.scanFinishedMs)}\n`,
       );

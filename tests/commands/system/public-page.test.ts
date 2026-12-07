@@ -10,11 +10,11 @@ import { test } from 'node:test';
 import { main } from '../../../commands/system/public-page.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  bin,
   fixtureCtx,
   installHandler,
   makeIo,
   makeRunner,
+  programPaths,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
@@ -39,8 +39,8 @@ void test('public-page on → public page on line, exit 0', async () => {
   const { ctx } = fixtureCtx();
   mkdirSync(ctx.publicBuiltDir, { recursive: true });
   writeFileSync(join(ctx.publicBuiltDir, 'index.html'), '<html>built</html>\n');
-  const { runner } = makeRunner({ [bin.install]: installHandler });
-  ctx.deps.runner = runner;
+  const { runner } = makeRunner({ [programPaths.install]: installHandler });
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['on'], io), 0);
   assert.equal(stdoutText(out), 'public page on: https://example.org/\n');

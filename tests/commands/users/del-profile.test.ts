@@ -16,7 +16,6 @@ import {
   listOwnDomainRows,
 } from '../../../core/store/entities.ts';
 import {
-  bin,
   fixtureCtx,
   inText,
   LIFE_PROFILES,
@@ -24,18 +23,19 @@ import {
   makeIo,
   makeRunner,
   ownRows,
+  programPaths,
   stderrText,
   stdoutText,
 } from '../../helpers.ts';
 
 void test('del-profile happy path cleans everything', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.deps.runner = lifeRunner().runner;
+  ctx.dependencies.runner = lifeRunner().runner;
   // profile dir + uuid state exist before deletion
   mkdirSync(join(ctx.profileRoot, 'p-2222222222222222'), { recursive: true });
   writeFileSync(join(ctx.profileStateDir, 'a1x-liisa-kids.uuid'), 'u1\nu2\n');
   const { err, io, out } = makeIo();
-  io.in = inText('y\n');
+  io.stdin = inText('y\n');
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], io), 0);
   assert.equal(stderrText(err), '');
   assert.equal(stdoutText(out), 'deleted a1x/liisa/kids.\n');
@@ -56,15 +56,15 @@ void test('del-profile happy path cleans everything', async () => {
 
 void test('del-profile confirm outcomes and errors', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  ctx.deps.runner = lifeRunner().runner;
+  ctx.dependencies.runner = lifeRunner().runner;
   // 'n' → cancelled, row kept
   const { io: i1, out: o1 } = makeIo();
-  i1.in = inText('n\n', true);
+  i1.stdin = inText('n\n', true);
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], i1), 1);
   assert.equal(stdoutText(o1), 'cancelled\n');
   // EOF without newline → silent exit 1 (bash read under set -e)
   const { err: e2, io: i2, out: o2 } = makeIo();
-  i2.in = inText('y');
+  i2.stdin = inText('y');
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], i2), 1);
   assert.equal(stdoutText(o2), '');
   assert.equal(stderrText(e2), '');
@@ -90,11 +90,11 @@ void test('del-profile post-commit failure keeps the deletion', async () => {
   // the bundle publish fails after the store txn committed — the row
   // stays deleted (no .bak restore exists anymore)
   const { runner } = makeRunner({
-    [bin.install]: () => ({ code: 9 }),
+    [programPaths.install]: () => ({ code: 9 }),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
-  io.in = inText('y\n');
+  io.stdin = inText('y\n');
   // an ExecError propagates the child's own exit code (runMain's
   // mapping) — the install died with 9
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], io), 9);
@@ -135,9 +135,9 @@ void test('del-profile drops the profile own-domain rows', async () => {
       user: 'liisa',
     },
   ]);
-  ctx.deps.runner = lifeRunner().runner;
+  ctx.dependencies.runner = lifeRunner().runner;
   const { io } = makeIo();
-  io.in = inText('yes\n');
+  io.stdin = inText('yes\n');
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], io), 0);
   assert.deepEqual(readStore(ctx.dataDb, listOwnDomainRows) ?? [], [
     {

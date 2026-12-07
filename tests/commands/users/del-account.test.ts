@@ -18,7 +18,6 @@ import {
 } from '../../../core/store/entities.ts';
 import {
   ACCTS_C3Z,
-  bin,
   cpHandler,
   fixtureCtx,
   fixtureRows,
@@ -27,6 +26,7 @@ import {
   makeIo,
   makeRunner,
   ownRows,
+  programPaths,
   seedStore,
   stderrText,
   stdoutText,
@@ -64,13 +64,13 @@ void test('del-account confirm outcomes', async () => {
   const { ctx } = c3zCtx();
   // 'n' → cancelled, account kept
   const { io: i1, out: o1 } = makeIo();
-  i1.in = inText('n\n', true);
+  i1.stdin = inText('n\n', true);
   assert.equal(await runMain(main, ctx, ['c3z'], i1), 1);
   assert.equal(stdoutText(o1), 'cancelled\n');
   assert.notEqual(accountRow(ctx, 'c3z'), null);
   // EOF → silent exit 1 (bash read failure under set -e)
   const { err: e2, io: i2, out: o2 } = makeIo();
-  i2.in = inText('y'); // partial line, no newline → EOF
+  i2.stdin = inText('y'); // partial line, no newline → EOF
   assert.equal(await runMain(main, ctx, ['c3z'], i2), 1);
   assert.equal(stdoutText(o2), '');
   assert.equal(stderrText(e2), '');
@@ -93,7 +93,7 @@ void test('del-account happy path', async () => {
     },
   ]);
   const { err, io, out } = makeIo();
-  io.in = inText('y\n', true);
+  io.stdin = inText('y\n', true);
   assert.equal(await runMain(main, ctx, ['c3z'], io), 0);
   assert.ok(stderrText(err).includes('delete account c3z? (y/n) '));
   assert.equal(stdoutText(out), 'account c3z deleted.\n');
@@ -121,13 +121,13 @@ void test('del-account publish failure prints the stderrText line', async () => 
   const { ctx } = c3zCtx();
   // the cdb install fails → the committed account delete stays in
   // place while the publish error propagates
-  ctx.deps.runner = makeRunner({
-    [bin.cp]: cpHandler,
-    [bin.install]: (argv) =>
+  ctx.dependencies.runner = makeRunner({
+    [programPaths.cp]: cpHandler,
+    [programPaths.install]: (argv) =>
       argv.some((a) => a.endsWith('.cdb')) ? { code: 9 } : installHandler(argv),
   }).runner;
   const { err, io, out } = makeIo();
-  io.in = inText('y\n');
+  io.stdin = inText('y\n');
   assert.equal(await runMain(main, ctx, ['c3z'], io), 9);
   assert.ok(stderrText(err).includes('exited with code 9'));
   assert.equal(stdoutText(out), '');

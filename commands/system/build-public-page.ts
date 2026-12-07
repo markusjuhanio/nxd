@@ -4,7 +4,7 @@
 // exactly '<account> <user>'; the (nxd, public) pair is the only
 // non-confirmed target. Prints the publish hint, or the live-update
 // line when the page is on.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import {
@@ -20,7 +20,7 @@ const USAGE = 'usage: build-public-page [<account> <user>]';
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   let acct = 'nxd';
   let user = 'public';
@@ -44,7 +44,7 @@ export const main = async (
     return 1;
   }
   const r = await buildPublicPage(ctx, acct, user);
-  io.out.write(
+  io.stdout.write(
     r.live
       ? `built and updated the live page: https://${r.domain}/\n`
       : 'built. publish with: public-page on\n',

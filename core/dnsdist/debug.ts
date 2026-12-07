@@ -10,7 +10,7 @@ import type { ServerContext } from '../runtime/context.ts';
 import { userKey } from '../pure/format.ts';
 import { parseDebugMinutes } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { rmForce } from '../runtime/fsx.ts';
+import { forceRemoveFile } from '../runtime/fsx.ts';
 import { readStore } from '../store/db.ts';
 import {
   deleteDebugRows,
@@ -44,7 +44,9 @@ export const setDebug = async (
   }
 
   // off → no expiry, else 1-60 minutes → now + minutes*60
-  const nowSec = Math.floor((ctx.deps.nowMs ?? Date.now()) / 1000);
+  const nowSec = Math.floor(
+    (ctx.dependencies.nowMilliseconds ?? Date.now()) / 1000,
+  );
   const parsed = parseDebugMinutes(minutesArg);
   if (parsed === null) {
     throw new NxdError('invalid', 'minutes must be 1-60, or off');
@@ -68,7 +70,7 @@ export const setDebug = async (
   // is the pair joined with '-' — dnsdist's gsub writes the same.
   if (exp === null) {
     const logPath = join(ctx.debugDir, `${pair.acct}-${pair.user}.log`);
-    const reason = rmForce(logPath);
+    const reason = forceRemoveFile(logPath);
     if (reason !== null) {
       throw new NxdError('failed', `rm: cannot remove '${logPath}': ${reason}`);
     }
@@ -85,7 +87,9 @@ export const getDebugState = (
 ): { expiresAt: number; logPath: string; user: string } => {
   const pair = requireStoreUser(ctx, acct, user);
   const usr = userKey(pair.acct, pair.user);
-  const nowSec = Math.floor((ctx.deps.nowMs ?? Date.now()) / 1000);
+  const nowSec = Math.floor(
+    (ctx.dependencies.nowMilliseconds ?? Date.now()) / 1000,
+  );
 
   // last-in-seq-wins
   const expiries = new Map<string, number>();

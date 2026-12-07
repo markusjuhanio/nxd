@@ -3,7 +3,7 @@
 // none profiles and optional rate limit (core/users/lifecycle.ts
 // addUser). Only the first three add-profile lines of each profile
 // print — the URLs stay hidden; a failed add stops the command.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { addedProfileLines, limitLine } from '../../core/pure/format.ts';
@@ -16,7 +16,7 @@ const USAGE = 'usage: add-user <account> <name> [qps]';
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   // account and name are separate args; an unset or empty qps means 50
   const acct = args[0] ?? '';
@@ -30,14 +30,14 @@ export const main = async (
 
   for (const p of res.added) {
     for (const line of addedProfileLines(p).slice(0, 3)) {
-      io.out.write(`${line}\n`);
+      io.stdout.write(`${line}\n`);
     }
   }
   // a rate-limit line prints when a limit was applied
   if (res.limit !== null) {
-    io.out.write(`${limitLine(res.user, res.limit)}\n`);
+    io.stdout.write(`${limitLine(res.user, res.limit)}\n`);
   }
-  io.out.write(`show links: show-profile ${acct} ${name} default\n`);
+  io.stdout.write(`show links: show-profile ${acct} ${name} default\n`);
   return 0;
 };
 

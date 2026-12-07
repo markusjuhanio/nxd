@@ -3,11 +3,15 @@
 // this prints the rows. `categories`/`lists` are the bundle's
 // blocklist categories, `sources` their downloaded list URLs,
 // `reason` its decision.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { getWhy } from '../../core/checks/domain.ts';
-import { isMainModule, rowWriter, runEntry } from '../../core/runtime/cli.ts';
+import {
+  createRowWriter,
+  isMainModule,
+  runEntry,
+} from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
 const USAGE = 'usage: why <account> <user> <profile> <domain>';
@@ -15,7 +19,7 @@ const USAGE = 'usage: why <account> <user> <profile> <domain>';
 export const main = async (
   ctx: ServerContext,
   args: string[],
-  io: Io,
+  io: CommandStreams,
 ): Promise<number> => {
   // each arg must be present and non-empty
   if (
@@ -61,15 +65,15 @@ export const main = async (
     }
   }
 
-  const row = rowWriter(io, 10);
-  io.out.write(`why ${d.usr}/${d.prof} ${d.dom}\n`);
+  const row = createRowWriter(io, 10);
+  io.stdout.write(`why ${d.usr}/${d.prof} ${d.dom}\n`);
   row('categories', d.categories);
   row('own allow', d.ownAllow);
   row('own deny', d.ownDeny);
   row('lists', d.lists);
   row('list urls', d.sources.length === 0 ? '-' : String(d.sources.length));
   for (const source of d.sources) {
-    io.out.write(`    ${source.category} · ${source.url}\n`);
+    io.stdout.write(`    ${source.category} · ${source.url}\n`);
   }
   row('safesearch', d.safeSearch ? 'yes (answered by dnsdist)' : '-');
   row('answer', answer);

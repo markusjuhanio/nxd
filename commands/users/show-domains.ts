@@ -2,7 +2,7 @@
 // show-domains.ts — own allow/deny domains of a profile, a user (all
 // levels) or an account. Arg parsing and the section printing live
 // here; the listing is core/users/own-domains.ts listOwnDomains.
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 import type { OwnKey } from '../../core/store/entities.ts';
 import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
@@ -22,17 +22,26 @@ const USAGE =
   'usage: show-domains <account> <user> [profile|all]  or  @<account>';
 
 // print one section: title with count, then the domain lines indented
-const show = (ctx: ServerContext, io: Io, title: string, key: OwnKey): void => {
+const show = (
+  ctx: ServerContext,
+  io: CommandStreams,
+  title: string,
+  key: OwnKey,
+): void => {
   const lines = listOwnDomains(ctx, key);
-  io.out.write(`${title} · ${lines.length}\n`);
+  io.stdout.write(`${title} · ${lines.length}\n`);
   if (lines.length > 0) {
-    io.out.write(`${lines.map((l) => `  ${l}`).join('\n')}\n`);
+    io.stdout.write(`${lines.map((l) => `  ${l}`).join('\n')}\n`);
   } else {
-    io.out.write('  none\n');
+    io.stdout.write('  none\n');
   }
 };
 
-export const main = (ctx: ServerContext, args: string[], io: Io): number => {
+export const main = (
+  ctx: ServerContext,
+  args: string[],
+  io: CommandStreams,
+): number => {
   // '<account> <user>' with no third arg shows every level
   if (
     args.length === 2 &&
@@ -42,7 +51,7 @@ export const main = (ctx: ServerContext, args: string[], io: Io): number => {
     const { acct, user } = requireStoreUser(ctx, args[0], args[1]);
     const rows = storeProfiles(ctx, acct, user);
     const usr = userKey(acct, user);
-    io.out.write(`own domains · ${usr}\n`);
+    io.stdout.write(`own domains · ${usr}\n`);
 
     show(ctx, io, 'user (all profiles)', {
       acct,

@@ -12,11 +12,11 @@ import { main } from '../../../commands/users/update-profile.ts';
 import { certEnddate } from '../../../core/dnsdist/certs.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  bin,
   fixtureCtx,
   makeIo,
   makeRunner,
   profileRunner,
+  programPaths,
   seedAcmeCert,
   stderrText,
   stdoutText,
@@ -30,7 +30,7 @@ void test('update-profile kids happy path', async () => {
   const { ctx } = fixtureCtx();
   seedAcmeCert(ctx); // certEnddate reads a real PEM now
   const { calls, runner } = profileRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   // arg order, row+fields, uuids
   // kids failover, sign+install, echoes
@@ -51,7 +51,7 @@ void test('update-profile kids happy path', async () => {
   const crt = join(cert, 'example.com.crt');
   const smime = calls[0].argv;
   assert.deepEqual(smime.slice(0, 6), [
-    bin.openssl,
+    programPaths.openssl,
     'smime',
     '-sign',
     '-nodetach',
@@ -65,7 +65,7 @@ void test('update-profile kids happy path', async () => {
   assert.ok(argValue(smime, '-out')?.endsWith('/signed.mobileconfig'));
   // install -d 755 then install -m 644 root:root
   assert.deepEqual(calls[1].argv, [
-    bin.install,
+    programPaths.install,
     '-d',
     '-m',
     '755',
@@ -76,7 +76,7 @@ void test('update-profile kids happy path', async () => {
     join(ctx.profileRoot, 'p-bbbbbbbbbbbbbbbb'),
   ]);
   assert.deepEqual(calls[2].argv.slice(0, 7), [
-    bin.install,
+    programPaths.install,
     '-m',
     '644',
     '-o',
@@ -96,7 +96,7 @@ void test('update-profile kids happy path', async () => {
 
 void test('update-profile usage and name errors', async () => {
   const { ctx } = fixtureCtx();
-  ctx.deps.runner = profileRunner().runner;
+  ctx.dependencies.runner = profileRunner().runner;
   const { err, io, out } = makeIo();
   // missing user → usage before anything else
   assert.equal(await runMain(main, ctx, [], io), 1);
@@ -152,7 +152,7 @@ void test('update-profile missing sni/dl reports the resurrected diagnostic', as
     },
   });
   const { calls, runner } = profileRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   // the $(grep) assignment failed silently in bash; the typed
   // core reports 'sni or dl missing' instead (resurrected text)
@@ -186,7 +186,7 @@ void test('update-profile bad dl → invalid', async () => {
     },
   });
   const { calls, runner } = profileRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'default'], io), 1);
   assert.equal(stderrText(err), 'bad dl for a1x/liisa/default\n');
@@ -213,7 +213,7 @@ void test('update-profile bad sni → invalid', async () => {
     },
   });
   const { calls, runner } = profileRunner();
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'default'], io), 1);
   assert.equal(stderrText(err), 'bad sni for a1x/liisa/default\n');
@@ -224,10 +224,10 @@ void test('update-profile bad sni → invalid', async () => {
 void test('update-profile openssl sign failure returns its code', async () => {
   const { ctx } = fixtureCtx();
   const { calls, runner } = makeRunner({
-    [bin.install]: () => ({}),
-    [bin.openssl]: () => ({ code: 1 }), // smime fails; x509 never reached
+    [programPaths.install]: () => ({}),
+    [programPaths.openssl]: () => ({ code: 1 }), // smime fails; x509 never reached
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], io), 1);
   assert.equal(stdoutText(out), '');
@@ -240,10 +240,10 @@ void test('update-profile openssl sign failure returns its code', async () => {
 void test('update-profile install -d failure stops before file install', async () => {
   const { ctx } = fixtureCtx();
   const { calls, runner } = makeRunner({
-    [bin.install]: (argv) => (argv.includes('-d') ? { code: 1 } : {}),
-    [bin.openssl]: () => ({}),
+    [programPaths.install]: (argv) => (argv.includes('-d') ? { code: 1 } : {}),
+    [programPaths.openssl]: () => ({}),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { io, out } = makeIo();
   // install -d fails → set -e exit before the file install and the echoes
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], io), 1);
@@ -254,10 +254,10 @@ void test('update-profile install -d failure stops before file install', async (
 void test('update-profile missing cert file prints empty date', async () => {
   const { ctx } = fixtureCtx(); // no seedAcmeCert → the crt read fails
   const { runner } = makeRunner({
-    [bin.install]: () => ({}),
-    [bin.openssl]: () => ({}),
+    [programPaths.install]: () => ({}),
+    [programPaths.openssl]: () => ({}),
   });
-  ctx.deps.runner = runner;
+  ctx.dependencies.runner = runner;
   const { io, out } = makeIo();
   // the $(openssl x509 …) failure was masked by echo; certEnddate
   // returns '' the same way for an unreadable file

@@ -2,7 +2,7 @@
 // show-users.ts — prints the account/user/profile rows that
 // core/users/users.ts listUsers returns, sorted and grouped (no
 // secrets shown).
-import type { Io } from '../../core/runtime/cli.ts';
+import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { userKey } from '../../core/pure/format.ts';
@@ -10,7 +10,11 @@ import { compareStrings, formatQpsLimit } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { listUsers } from '../../core/users/users.ts';
 
-export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
+export const main = (
+  ctx: ServerContext,
+  _args: string[],
+  io: CommandStreams,
+): number => {
   const rows = listUsers(ctx).map((r) => ({
     ...r,
     line: `${r.account} ${r.user} ${r.profile}`,
@@ -42,7 +46,7 @@ export const main = (ctx: ServerContext, _args: string[], io: Io): number => {
     }
     out += `    ${r.profile}\n`;
   }
-  io.out.write(out);
+  io.stdout.write(out);
   return 0;
 };
 

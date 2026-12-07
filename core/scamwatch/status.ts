@@ -29,7 +29,7 @@ import {
 // command stays readable; budget values come from the same reader the worker
 // uses, so invalid budget config fails both paths alike.
 export const scanQueueStatus = (ctx: ServerContext): ScanQueueStatus => {
-  const nowMs = ctx.deps.nowMs ?? Date.now();
+  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
   const db = openScanQueue(ctx);
   try {
     const counts: Record<ScanQueueState, number> = {

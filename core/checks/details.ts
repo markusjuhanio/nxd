@@ -104,7 +104,7 @@ export interface DetailsData {
 }
 
 export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
-  const nowMs = ctx.deps.nowMs ?? Date.now();
+  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
   const nowSec = Math.floor(nowMs / 1000);
   const tagger = await makeIpTagger(ctx);
   const { kernel, since } = await checkWindow(ctx, nowMs);

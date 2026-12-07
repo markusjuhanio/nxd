@@ -6,14 +6,16 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { bin } from '../runtime/bin.ts';
+import { programPaths } from '../runtime/bin.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { wildcardCrt } from './certs.ts';
 
 // `systemctl restart dnsdist` — a non-zero exit throws ExecError.
 export const restartDnsdist = async (ctx: ServerContext): Promise<void> => {
-  await run([bin.systemctl, 'restart', 'dnsdist'], { runner: ctx.deps.runner });
+  await run([programPaths.systemctl, 'restart', 'dnsdist'], {
+    runner: ctx.dependencies.runner,
+  });
 };
 
 // The `install -m 640 -o root -g _dnsdist SRC DST` run the dnsdist-owned
@@ -25,8 +27,18 @@ export const installOwned = async (
   dst: string,
 ): Promise<void> => {
   await run(
-    [bin.install, '-m', '640', '-o', 'root', '-g', '_dnsdist', src, dst],
-    { runner: ctx.deps.runner },
+    [
+      programPaths.install,
+      '-m',
+      '640',
+      '-o',
+      'root',
+      '-g',
+      '_dnsdist',
+      src,
+      dst,
+    ],
+    { runner: ctx.dependencies.runner },
   );
 };
 
@@ -48,23 +60,23 @@ export const syncDnsdistCert = async (ctx: ServerContext): Promise<void> => {
   // verify failure is NxdError like the other checks.
   const quiet = {
     allowFail: true,
-    runner: ctx.deps.runner,
+    runner: ctx.dependencies.runner,
     stderr: 'ignore',
   } as const;
   const crtOk = await run(
-    [bin.openssl, 'x509', '-in', `${base}.crt`, '-noout'],
+    [programPaths.openssl, 'x509', '-in', `${base}.crt`, '-noout'],
     quiet,
   );
   const keyOk = await run(
-    [bin.openssl, 'pkey', '-in', `${base}.key`, '-noout'],
+    [programPaths.openssl, 'pkey', '-in', `${base}.key`, '-noout'],
     quiet,
   );
   const crtPub = await run(
-    [bin.openssl, 'x509', '-in', `${base}.crt`, '-pubkey', '-noout'],
+    [programPaths.openssl, 'x509', '-in', `${base}.crt`, '-pubkey', '-noout'],
     quiet,
   );
   const keyPub = await run(
-    [bin.openssl, 'pkey', '-in', `${base}.key`, '-pubout'],
+    [programPaths.openssl, 'pkey', '-in', `${base}.key`, '-pubout'],
     quiet,
   );
 
@@ -83,7 +95,9 @@ export const syncDnsdistCert = async (ctx: ServerContext): Promise<void> => {
 
   // mkdir -p, then chown + chmod 750
   mkdirSync(dst, { recursive: true });
-  await run([bin.chown, 'root:_dnsdist', dst], { runner: ctx.deps.runner });
+  await run([programPaths.chown, 'root:_dnsdist', dst], {
+    runner: ctx.dependencies.runner,
+  });
   chmodSync(dst, 0o750);
 
   // sequential installs: a .key failure leaves .crt copied, no restart

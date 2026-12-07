@@ -75,7 +75,7 @@ void test('why usage and validation errors', async () => {
 
 void test('why missing bundle and missing record', async () => {
   const { ctx } = fixtureCtx();
-  ctx.deps.dotQuery = dotIps([]);
+  ctx.dependencies.dotQuery = dotIps([]);
   // no bundle seeded → the users.cdb read reports not-found
   const r1 = makeIo();
   assert.equal(
@@ -111,7 +111,7 @@ void test('why blocked answer with own deny + lists', async () => {
     },
   ]);
   seedBundle(ctx, { blocklist: [blkEntry('doubleclick.net', ADS)] });
-  ctx.deps.dotQuery = dotIps(['0.0.0.0']);
+  ctx.dependencies.dotQuery = dotIps(['0.0.0.0']);
   const { err, io, out } = makeIo();
   assert.equal(
     await runMain(
@@ -151,7 +151,7 @@ void test('why list-hit shows the count and the indented url line', async () => 
   }
   writeFileSync(join(ctx.listsDir, listFileName(url)), 'doubleclick.net\n');
   seedBundle(ctx, { blocklist: [blkEntry('doubleclick.net', ADS)] });
-  ctx.deps.dotQuery = dotIps(['0.0.0.0']);
+  ctx.dependencies.dotQuery = dotIps(['0.0.0.0']);
   const { err, io, out } = makeIo();
   assert.equal(
     await runMain(
@@ -185,7 +185,7 @@ void test('why scan-entry-shaped block has no list urls', async () => {
   seedBundle(ctx, {
     blocklist: [blkEntry('evil.example.com', 0, categoryMask(['threat']))],
   });
-  ctx.deps.dotQuery = dotIps(['0.0.0.0']);
+  ctx.dependencies.dotQuery = dotIps(['0.0.0.0']);
   const { err, io, out } = makeIo();
   assert.equal(
     await runMain(
@@ -213,7 +213,7 @@ void test('why kids SafeSearch answer', async () => {
     },
   ]);
   seedBundle(ctx);
-  ctx.deps.dotQuery = dotIps(['146.75.32.157']);
+  ctx.dependencies.dotQuery = dotIps(['146.75.32.157']);
   const { io, out } = makeIo();
   assert.equal(
     await runMain(main, ctx, ['a1x', 'liisa', 'kids', 'www.google.com'], io),
@@ -228,7 +228,7 @@ void test('why kids SafeSearch answer', async () => {
 void test('why no answer', async () => {
   const { ctx } = fixtureCtx();
   seedBundle(ctx);
-  ctx.deps.dotQuery = dotIps([]);
+  ctx.dependencies.dotQuery = dotIps([]);
   const { io, out } = makeIo();
   assert.equal(
     await runMain(main, ctx, ['a1x', 'liisa', 'default', 'example.com'], io),

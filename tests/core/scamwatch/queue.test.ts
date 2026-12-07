@@ -41,10 +41,10 @@ import { processScanQueue } from '../../../core/scamwatch/worker.ts';
 import { upsertScanEntryRow } from '../../../core/store/catalog.ts';
 import { openStore, type ScanEntryRow } from '../../../core/store/db.ts';
 import {
-  bin,
   blkEntry,
   makeCtx,
   makeRunner,
+  programPaths,
   seedBundle,
 } from '../../helpers.ts';
 
@@ -86,18 +86,20 @@ const scanCtx = (extraEnv = '') => {
     NOW,
   );
   const dig = makeRunner({
-    [bin.dig]: () => ({
+    [programPaths.dig]: () => ({
       stdout: ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n',
     }),
   });
-  ctx.deps.runner = dig.runner;
-  ctx.deps.sleep = () => Promise.resolve();
+  ctx.dependencies.runner = dig.runner;
+  ctx.dependencies.sleep = () => Promise.resolve();
   return { ctx, dig, dir };
 };
 
-const successfulDevin = (ctx: { deps: { devinFetch?: DevinFetch } }) => {
+const successfulDevin = (ctx: {
+  dependencies: { devinFetch?: DevinFetch };
+}) => {
   const calls: { init: FetchInit; url: string }[] = [];
-  ctx.deps.devinFetch = (url, init) => {
+  ctx.dependencies.devinFetch = (url, init) => {
     const fixedInit = init ?? { headers: {} };
     calls.push({ init: fixedInit, url });
     const body =
@@ -176,19 +178,19 @@ void test('prechecks answer blocked, official and clear NXDOMAIN only', async ()
   assert.equal(await scanPrecheck(ctx, 'www.posti.fi'), 'official');
 
   const nx = makeRunner({
-    [bin.dig]: () => ({
+    [programPaths.dig]: () => ({
       stdout: ';; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 1\n',
     }),
   });
-  ctx.deps.runner = nx.runner;
+  ctx.dependencies.runner = nx.runner;
   assert.equal(await scanPrecheck(ctx, 'missing.example'), 'nonexistent');
 
   const servfail = makeRunner({
-    [bin.dig]: () => ({
+    [programPaths.dig]: () => ({
       stdout: ';; ->>HEADER<<- opcode: QUERY, status: SERVFAIL, id: 1\n',
     }),
   });
-  ctx.deps.runner = servfail.runner;
+  ctx.dependencies.runner = servfail.runner;
   assert.equal(await scanPrecheck(ctx, 'unclear.example'), 'none');
 });
 
@@ -332,7 +334,7 @@ void test('invalid budget config fails before a scan starts', async () => {
 
 void test('scan errors are recorded without secrets and backoff repeats', async () => {
   const { ctx } = scanCtx();
-  ctx.deps.devinFetch = () =>
+  ctx.dependencies.devinFetch = () =>
     Promise.resolve(jsonRes({ error: 'failed' }, 500));
   await submitScan(ctx, 'failure.example');
   const worker = await processScanQueue(ctx);
@@ -376,8 +378,8 @@ void test('a per-domain budget row does not block a different eligible domain', 
 void test('a completed error outcome gets the scan-error backoff', async () => {
   const { ctx } = scanCtx();
   const calls = successfulDevin(ctx);
-  const baseFetch = ctx.deps.devinFetch as DevinFetch;
-  ctx.deps.devinFetch = (url, init) => {
+  const baseFetch = ctx.dependencies.devinFetch as DevinFetch;
+  ctx.dependencies.devinFetch = (url, init) => {
     if (init?.method !== 'POST') {
       return Promise.resolve(
         jsonRes({
@@ -491,7 +493,7 @@ void test('the background lane cap leaves user capacity free', async () => {
 
 void test('backoff is not terminal for background seen-marking', async () => {
   const { ctx } = scanCtx();
-  ctx.deps.devinFetch = () =>
+  ctx.dependencies.devinFetch = () =>
     Promise.resolve(jsonRes({ error: 'failed' }, 500));
   await submitScan(ctx, 'flaky.example.com');
   await processScanQueue(ctx);
@@ -719,8 +721,8 @@ const seedScanEntry = (
 
 // a finished scan whose output reads legitimate → verdict 'rejected',
 // never a publish
-const legitDevin = (ctx: { deps: { devinFetch?: DevinFetch } }) => {
-  ctx.deps.devinFetch = (url, init) => {
+const legitDevin = (ctx: { dependencies: { devinFetch?: DevinFetch } }) => {
+  ctx.dependencies.devinFetch = (url, init) => {
     const body =
       init?.method === 'POST'
         ? {
@@ -902,7 +904,7 @@ void test('a user resubmit clears revalidate_ms with the other scan fields', asy
 
 void test('a review verdict joins the review queue like a candidate', async () => {
   const { ctx } = scanCtx();
-  ctx.deps.devinFetch = (url, init) => {
+  ctx.dependencies.devinFetch = (url, init) => {
     if (init?.method !== 'POST') {
       return Promise.resolve(
         jsonRes({
@@ -976,8 +978,8 @@ void test('a revalidation scan bypasses the blocked precheck and a reject closes
   assert.equal(await scanPrecheck(ctx, 'reval.example.com'), 'blocked');
   const calls = (() => {
     let n = 0;
-    const wrap = ctx.deps.devinFetch as DevinFetch;
-    ctx.deps.devinFetch = (url, init) => {
+    const wrap = ctx.dependencies.devinFetch as DevinFetch;
+    ctx.dependencies.devinFetch = (url, init) => {
       n += 1;
       return wrap(url, init);
     };
@@ -1007,11 +1009,11 @@ void test('a revalidation row hitting a nonexistent precheck is dropped and clos
     host: 'gone.example.com',
   });
   const nx = makeRunner({
-    [bin.dig]: () => ({
+    [programPaths.dig]: () => ({
       stdout: ';; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 1\n',
     }),
   });
-  ctx.deps.runner = nx.runner;
+  ctx.dependencies.runner = nx.runner;
   assert.equal(
     requestScanRevalidation(ctx, 'gone.example.com', NOW + 20 * 3600 * 1000),
     true,
