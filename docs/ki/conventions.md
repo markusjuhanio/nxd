@@ -97,7 +97,7 @@ This file and the rest of `docs/` (`ki/`, `plans/`, `work-log*.md`) are tracked 
 
 ## Repo checklist
 
-Mistakes that have happened in this repo. `verify-changes` checks each line. Add a line when a new kind of mistake is found.
+Mistakes that have happened in this repo. The change review (`code-reviewer`) checks each line. Add a line when a new kind of mistake is found.
 
 - New or moved file that must reach the server → a line in `server/manifest` (`repo|server|owner:group|mode|after`), and the manifest ends with a newline.
 - New command → `server/links` and the `commands` list (`core/system/command-list.ts`); behavior change → `commands` text updated.
