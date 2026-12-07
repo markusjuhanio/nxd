@@ -1,4 +1,4 @@
-## [2026-12-07 21:23] [nxd] [main] readability R9d cdb store
+## [2026-12-07 21:27] [nxd] [main] readability R9d cdb store
 
 **Objective & Rationale**: continue roadmap item 9 with R9d only: make `core/cdb` and `core/store` read like the API style with clear full-word helper names and plainer comments, without behavior, output or file-location changes.
 
@@ -18,7 +18,10 @@
 - Verified: `npm run check` passed typecheck, ESLint, Prettier and 913/913 tests — command output this session.
 - Verified: change review round 1 had no findings — `.agents/reports/verification-findings.md` read this session.
 - Verified: literal-fingerprint comparison showed only `server/dnsdist/dnsdist.conf` changed at whole-file level (comments only) — earlier session.
-- Unverified: live behavior on mini — owner runs the deploy verification after push.
+- Verified: `deploy` reported commit `26e86ac` deployed — owner confirmation this session.
+- Verified: `file-check` listed only files changed by this deploy — owner confirmation this session.
+- Verified: `file-check accept` reported `baseline saved:` — owner confirmation this session.
+- Verified: `check` reported `network OK · machine OK` with no failing rows — owner confirmation this session.
 
 **Execution Rules**:
 - No behavior or output change; no file moves; update callers, tests and current docs in the same commit.
@@ -30,67 +33,17 @@
 - [x] run local checks
 - [x] independent change review
 - [x] commit and push
-- [ ] owner deploy verification
+- [x] owner deploy verification
 
 **Blockers**: None
 
 **Files Modified**: 63 files — the ten `core/cdb`/`core/store` targets, callers in `commands/` and `core/`, `server/dnsdist/dnsdist.conf` (comments only), tests, `docs/ki/{conventions,core/01-shared-core,server/02-profiles-and-filtering,server/05-monitoring-and-cli}.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
 **Plan**: /Users/markus/nxd/.agents/plans/readability-r9d-cdb-store.md
-**Git Context**: `59e2e25` finalize work log for pure helper rename
-**Cycle**: Started 2026-12-07 19:43; Finished -; Plan rounds 2; Change rounds 1; Owner steps 0/4
+**Git Context**: `26e86ac` clarify cdb and store helper names
+**Cycle**: Started 2026-12-07 19:43; Finished 2026-12-07 21:27; Plan rounds 2; Change rounds 1; Owner steps 4/4
 **Verification Status**: Verified - No Issues
-**Pushed**: With this commit
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-07 18:56] [nxd] [main] readability R9c pure
-
-**Objective & Rationale**: finish roadmap item 9 R9c by making the remaining shared pure helpers read like the API style — clear full-word names and plain-English comments — without changing behavior, output or file locations.
-
-**Implementation Plan Summary**:
-- Plan: [readability-r9c-pure.md](file:///Users/markus/nxd/.agents/plans/readability-r9c-pure.md) — pre-approved by owner 2026-12-07; independent plan review round 1 found one weak server-check expectation, round 2 was clean.
-- Rename validation, DoH and WireGuard helper exports in one atomic pass, then update every caller, test and current document.
-- Keep output data fields such as `dohUrl`, validation behavior, URL strings and the mobileconfig file name unchanged.
-
-**Walkthrough Summary**:
-- Renamed 277 identifiers in 41 TypeScript files with a TypeScript-aware script, then clarified target-file local names and comments.
-- Updated test names, source comments and current KI/owner-doc references; dated history stayed unchanged.
-- The unrelated local `DOMAIN_RE` in `core/scamwatch/discovery.ts` and the output data field `dohUrl` stayed unchanged.
-- Change review round 1 found one broken test comment; it was fixed, and round 2 was clean.
-
-**Evidence**:
-- Verified: plan review round 2 had no findings — `.agents/reports/plan-review-readability-r9c-pure-round2.md` read this session.
-- Verified: focused pure tests passed 14/14 — command output this session.
-- Verified: `npm run check` passed typecheck, ESLint, Prettier and 913/913 tests — command output this session.
-- Verified: `node --check` passed every changed TypeScript file — command output this session.
-- Verified: production TypeScript string, regex and template literals were unchanged in 39/39 changed files — AST comparison command this session.
-- Verified: change review round 2 had no findings — `.agents/reports/verification-findings.md` read this session.
-- Verified: `deploy` reported commit `0831f84` deployed — owner confirmation this session.
-- Verified: `file-check` listed only files changed by this deploy — owner confirmation this session.
-- Verified: `file-check accept` reported `baseline saved:` — owner confirmation this session.
-- Verified: `check` reported `network OK · machine OK` with no failing rows — owner confirmation this session.
-
-**Execution Rules**:
-- No behavior or output change; no file moves; update callers, tests and current docs in the same commit.
-
-**Current Status / TODOs**:
-- [x] write the R9c plan
-- [x] run plan checks and independent plan review
-- [x] implement the approved renames and comment cleanup
-- [x] run local checks
-- [x] independent change review
-- [x] commit and push
-- [x] owner deploy verification: `deploy`, `file-check`, `file-check accept`, `check`
-
-**Blockers**: None
-
-**Files Modified**: 39 production TypeScript files across `api/`, `commands/` and `core/`; 6 test files; `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/{02-profiles-and-filtering,03-security-and-networking}.md`, `docs/manual/06-technologies.md`, `docs/plans/roadmap.md`, `docs/work-log.md`, `docs/work-log-archive/2026-12.md`
-**Plan**: /Users/markus/nxd/.agents/plans/readability-r9c-pure.md
-**Git Context**: `0831f84 clarify core pure helper names`
-**Cycle**: Started 2026-12-07 18:15; Finished 2026-12-07 18:56; Plan rounds 2; Change rounds 2; Owner steps 4/4
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (0831f84)
-**Deployed**: Yes (0831f84)
+**Pushed**: Yes (26e86ac)
+**Deployed**: Yes (26e86ac)
 **Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
