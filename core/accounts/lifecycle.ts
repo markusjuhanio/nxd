@@ -8,7 +8,11 @@ import { randomBytes } from 'node:crypto';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { parseInt64, validAccountId, validQps } from '../pure/validate.ts';
+import {
+  isValidAccountId,
+  isValidQpsLimit,
+  parseInt64,
+} from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import {
   deleteAccountRow,
@@ -56,7 +60,7 @@ export const addAccount = async (
     } while (ids.has(id));
   }
 
-  if (!validAccountId(id)) {
+  if (!isValidAccountId(id)) {
     throw new NxdError('invalid', 'invalid id: use a-z and 0-9, 2-16 chars');
   }
 
@@ -95,11 +99,11 @@ export const setAccountQuota = async (
   maxUsers: string,
   maxProfiles: string,
 ): Promise<void> => {
-  if (!validAccountId(accountId)) {
+  if (!isValidAccountId(accountId)) {
     throw new NxdError('invalid', `invalid account ID: ${accountId}`);
   }
 
-  if (!validQps(maxUsers) || !validQps(maxProfiles)) {
+  if (!isValidQpsLimit(maxUsers) || !isValidQpsLimit(maxProfiles)) {
     throw new NxdError('invalid', 'limits must be numbers');
   }
 
@@ -150,7 +154,7 @@ export const deleteAccount = async (
   ctx: ServerContext,
   accountId: string,
 ): Promise<void> => {
-  if (!validAccountId(accountId)) {
+  if (!isValidAccountId(accountId)) {
     throw new NxdError('invalid', `invalid account ID: ${accountId}`);
   }
 

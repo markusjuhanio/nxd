@@ -7,7 +7,7 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { updateProfile } from '../../core/profiles/mobileconfig.ts';
 import { updatedProfileLines } from '../../core/pure/format.ts';
-import { validName } from '../../core/pure/validate.ts';
+import { isValidName } from '../../core/pure/validate.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { errorText, NxdError } from '../../core/runtime/errors.ts';
 import { profileRefsOf, storeProfiles } from '../../core/users/users.ts';
@@ -26,7 +26,7 @@ export const main = async (
     try {
       // each row's profile goes through the same check
       // update-profile applies
-      if (!validName(ref.profile)) {
+      if (!isValidName(ref.profile)) {
         throw new Error(`invalid name: ${ref.profile}`);
       }
       const { enddate } = await updateProfile(

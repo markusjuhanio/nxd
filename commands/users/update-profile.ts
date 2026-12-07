@@ -6,7 +6,7 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { updateProfile } from '../../core/profiles/mobileconfig.ts';
 import { updatedProfileLines } from '../../core/pure/format.ts';
-import { validName } from '../../core/pure/validate.ts';
+import { isValidName } from '../../core/pure/validate.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
@@ -26,7 +26,7 @@ export const main = async (
 
   // add-profile already enforces [a-z0-9]+ for every profile it
   // creates, so only a hand-typed name hits this check
-  if (!validName(prof)) {
+  if (!isValidName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
   }
 

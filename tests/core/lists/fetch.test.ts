@@ -437,7 +437,7 @@ void test('countListNames counts adblock, hosts and bare names', () => {
     '127.0.0.1 host2.example.com',
     'bare.example.org',
     'not a domain line at all',
-    '*.wild.example.com', // wildcard — not a validDomain
+    '*.wild.example.com', // wildcard — not a valid domain name
   ].join('\n');
   assert.equal(countListNames(text), 4);
 });

@@ -14,7 +14,11 @@ import { maskCategories } from '../cdb/records.ts';
 import { dotQuery } from '../dnsdist/dot.ts';
 import { listSourceHits } from '../lists/provenance.ts';
 import { profileKey, userKey } from '../pure/format.ts';
-import { ownDomainShown, validDomain, validName } from '../pure/validate.ts';
+import {
+  formatOwnDomain,
+  isValidDomainName,
+  isValidName,
+} from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { listSafesearchRows } from '../store/catalog.ts';
 import { readStore } from '../store/db.ts';
@@ -55,13 +59,13 @@ export const getWhy = async (
   const acct = spec.account;
   const usr = spec.user;
   const prof = spec.profile;
-  if (!validName(prof)) {
+  if (!isValidName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
   }
 
   // lowercase, one trailing dot stripped, then the domain regex
   const dom = spec.domain.toLowerCase().replace(/\.$/, '');
-  if (!validDomain(dom)) {
+  if (!isValidDomainName(dom)) {
     throw new NxdError('invalid', `invalid domain: ${dom}`);
   }
 
@@ -90,7 +94,7 @@ export const getWhy = async (
   const categories = catsText(maskCategories(rec.categories));
   const lists = catsText(decision.matchedCategories);
   const shown = (r: { below: boolean; name: string }): string =>
-    ownDomainShown(r.below ? 'regex' : 'exact', r.name);
+    formatOwnDomain(r.below ? 'regex' : 'exact', r.name);
   const ownAllow = pick(decision.ownAllow.map(shown));
   const ownDeny = pick(decision.ownDeny.map(shown));
   const sources =

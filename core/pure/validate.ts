@@ -1,130 +1,138 @@
-// Name and value validation shared by commands/, the API and the clients.
-// Pure: no node: imports — safe for the browser clients and the API.
+// Validation helpers shared by commands, the API and browser-safe code.
+// This file must not import node: modules.
 
-// profile and account-name style.
-export const NAME_RE = /^[a-z0-9]+$/;
-// account id: starts with a letter, 2–16 chars.
-export const ACCOUNT_ID_RE = /^[a-z][a-z0-9]{1,15}$/;
-// user name part (before the "_"): starts with a letter, max 16 chars.
-export const USER_NAME_RE = /^[a-z][a-z0-9]{0,15}$/;
-// qps limit.
-export const QPS_RE = /^[0-9]+$/;
-// domain labels; the TLD is a full label too — 2–63 chars, no edge hyphen.
-export const DOMAIN_RE =
+// A short internal name: lowercase letters and digits only.
+export const NAME_PATTERN = /^[a-z0-9]+$/;
+// An account id starts with a letter and is 2–16 characters long.
+export const ACCOUNT_ID_PATTERN = /^[a-z][a-z0-9]{1,15}$/;
+// A user name starts with a letter and is at most 16 characters long.
+export const USER_NAME_PATTERN = /^[a-z][a-z0-9]{0,15}$/;
+// Decimal digits only.
+export const DIGITS_PATTERN = /^[0-9]+$/;
+// Domain labels before the final dot are 1–63 characters. The final label
+// is 2–63 characters. No label starts or ends with a hyphen.
+export const DOMAIN_NAME_PATTERN =
   /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])$/;
-// the generated profile download-path shape (profiles/lifecycle.ts)
-// — 16 or 32 hex
-export const DL_PATH_RE = /^p-(?:[0-9a-f]{16}|[0-9a-f]{32})$/;
-// the store's profile SNI shape: <16-or-32 hex> + '.' + a domain
-export const PROFILE_SNI_PREFIX_RE = /^(?:[0-9a-f]{16}|[0-9a-f]{32})\./;
+// A generated profile download path is `p-` plus 16 or 32 hex characters.
+export const DOWNLOAD_PATH_PATTERN = /^p-(?:[0-9a-f]{16}|[0-9a-f]{32})$/;
+// A profile SNI starts with 16 or 32 hex characters before the domain part.
+export const PROFILE_SNI_PREFIX_PATTERN = /^(?:[0-9a-f]{16}|[0-9a-f]{32})\./;
 
-export const validName = (s: string): boolean => {
-  return NAME_RE.test(s);
+export const isValidName = (name: string): boolean => {
+  return NAME_PATTERN.test(name);
 };
 
-// the domain argument — same pattern as DOMAIN_RE above, plus the
-// 253-char wire/text name limit.
-export const validDomain = (s: string): boolean => {
-  return s.length <= 253 && DOMAIN_RE.test(s);
+// A domain name must match the label rules and fit the 253-character DNS
+// name limit.
+export const isValidDomainName = (domainName: string): boolean => {
+  return domainName.length <= 253 && DOMAIN_NAME_PATTERN.test(domainName);
 };
 
-// host equals the domain or sits below it (`a.b.example.com` is below
-// `example.com`) — the match rule for "and below" list entries.
-export const sameOrBelow = (domain: string, parent: string): boolean =>
-  domain === parent || domain.endsWith(`.${parent}`);
+// True when the host is the parent domain itself or one of its subdomains.
+export const isSameOrSubdomain = (
+  hostName: string,
+  parentDomainName: string,
+): boolean =>
+  hostName === parentDomainName || hostName.endsWith(`.${parentDomainName}`);
 
-// exact name rule or "and below" name rule, shared by own rules,
-// whitelist hits and list-file provenance.
-export const nameRuleMatches = (
-  host: string,
+// Match a host against one exact-name rule or one include-subdomains rule.
+export const hostMatchesNameRule = (
+  hostName: string,
   ruleName: string,
-  below: boolean,
-): boolean => (below ? sameOrBelow(host, ruleName) : host === ruleName);
+  includeSubdomains: boolean,
+): boolean =>
+  includeSubdomains
+    ? isSameOrSubdomain(hostName, ruleName)
+    : hostName === ruleName;
 
-export const validAccountId = (s: string): boolean => {
-  return ACCOUNT_ID_RE.test(s);
+export const isValidAccountId = (accountId: string): boolean => {
+  return ACCOUNT_ID_PATTERN.test(accountId);
 };
 
-export const validUserName = (s: string): boolean => {
-  return USER_NAME_RE.test(s);
+export const isValidUserName = (userName: string): boolean => {
+  return USER_NAME_PATTERN.test(userName);
 };
 
-export const validQps = (s: string): boolean => {
-  // the qps value is stored in a 32-bit unsigned field in the cdb database
-  // — reject numbers too large to fit, because they would wrap around
-  return QPS_RE.test(s) && Number(s) <= 0xffffffff;
+export const isValidQpsLimit = (limit: string): boolean => {
+  // The queries-per-second value is stored in an unsigned 32-bit field in
+  // the cdb database. Larger values would wrap around, so reject them.
+  return DIGITS_PATTERN.test(limit) && Number(limit) <= 0xffffffff;
 };
 
-export const validDlPath = (s: string): boolean => {
-  return DL_PATH_RE.test(s);
+export const isValidDownloadPath = (downloadPath: string): boolean => {
+  return DOWNLOAD_PATH_PATTERN.test(downloadPath);
 };
 
-export const validProfileSni = (s: string): boolean => {
-  return PROFILE_SNI_PREFIX_RE.test(s) && validDomain(s);
+export const isValidProfileSni = (hostName: string): boolean => {
+  return (
+    PROFILE_SNI_PREFIX_PATTERN.test(hostName) && isValidDomainName(hostName)
+  );
 };
 
-// Decimal integer parse for integer compares: digits only, leading zeros
-// are decimal — '010' is 10 and '08' is 8. A value past int64 returns null.
-// Returns the value as bigint so compares stay exact.
+// Parse a decimal integer for exact comparisons. Leading zeros are decimal:
+// '010' is 10 and '08' is 8. Return null for non-digits and values above
+// signed int64. Return bigint so large values stay exact.
 const INT64_MAX = 9223372036854775807n;
-export const parseInt64 = (s: string): bigint | null => {
-  if (!/^[0-9]+$/.test(s)) {
+export const parseInt64 = (text: string): bigint | null => {
+  if (!/^[0-9]+$/.test(text)) {
     return null;
   }
-  const v = BigInt(s);
-  return v > INT64_MAX ? null : v;
+  const parsedValue = BigInt(text);
+  return parsedValue > INT64_MAX ? null : parsedValue;
 };
 
-// "off" or a minute count 1–60, decimal: a leading-zero value is decimal —
-// '010' is 10 minutes, '08'/'09' are plain 8/9.
-export const parseDebugMinutes = (s: string): number | 'off' | null => {
-  if (s === 'off') {
+// Parse `off` or a decimal minute count from 1 to 60. Leading zeros are
+// decimal: '010' is 10 minutes and '08' is 8 minutes.
+export const parseDebugMinutes = (text: string): number | 'off' | null => {
+  if (text === 'off') {
     return 'off';
   }
-  if (!QPS_RE.test(s)) {
+  if (!DIGITS_PATTERN.test(text)) {
     return null;
   }
-  const n = Number(s);
-  return n < 1 || n > 60 ? null : n;
+  const minutes = Number(text);
+  return minutes < 1 || minutes > 60 ? null : minutes;
 };
 
-// lowercases, strips one trailing dot;
-// "*." prefix means the regex kind stored in own_domains.
-export interface OwnDomain {
+export interface ParsedOwnDomain {
   kind: 'exact' | 'regex';
-  // the domain as validated: lowercased, no trailing dot, no "*." prefix
+  // The normalized domain name: lowercase, no trailing dot, no `*.` prefix.
   name: string;
-  // what goes into the domainlist.domain column
+  // Regex text produced for a regex rule; exact rules use the bare domain.
   pattern: string;
 }
 
-export const parseOwnDomain = (input: string): OwnDomain | null => {
-  let d = input.toLowerCase();
-  if (d.endsWith('.')) {
-    d = d.slice(0, -1);
+// Lowercase the input and remove one trailing dot. A leading `*.` means a
+// regex rule.
+export const parseOwnDomain = (input: string): ParsedOwnDomain | null => {
+  let domainName = input.toLowerCase();
+  if (domainName.endsWith('.')) {
+    domainName = domainName.slice(0, -1);
   }
 
-  let kind: OwnDomain['kind'] = 'exact';
-  if (d.startsWith('*.')) {
+  let kind: ParsedOwnDomain['kind'] = 'exact';
+  if (domainName.startsWith('*.')) {
     kind = 'regex';
-    d = d.slice(2);
+    domainName = domainName.slice(2);
   }
 
-  if (!validDomain(d)) {
+  if (!isValidDomainName(domainName)) {
     return null;
   }
 
   return {
     kind,
-    name: d,
-    pattern: kind === 'regex' ? `(\\.|^)${d.replace(/\./g, '\\.')}$` : d,
+    name: domainName,
+    pattern:
+      kind === 'regex'
+        ? `(\\.|^)${domainName.replace(/\./g, '\\.')}$`
+        : domainName,
   };
 };
 
-// The (kind, name) → display form the own-domain audit lines and
-// show-domains share: regex-kind rows print as "*.name",
-// exact rows as the bare name.
-export const ownDomainShown = (
-  kind: OwnDomain['kind'],
+// Format a rule for display: regex rules print as `*.name`, exact rules as
+// the bare name.
+export const formatOwnDomain = (
+  kind: ParsedOwnDomain['kind'],
   name: string,
 ): string => (kind === 'regex' ? `*.${name}` : name);

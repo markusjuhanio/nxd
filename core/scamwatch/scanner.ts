@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { validDomain } from '../pure/validate.ts';
+import { isValidDomainName } from '../pure/validate.ts';
 import { parseEnvironmentFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
@@ -341,7 +341,7 @@ export const scanDomainAttempt = async (
   input: string,
 ): Promise<ScanAttemptResult> => {
   const domain = input.toLowerCase().replace(/\.$/, '');
-  if (!validDomain(domain)) {
+  if (!isValidDomainName(domain)) {
     throw new NxdError('invalid', `invalid domain: ${input}`);
   }
 

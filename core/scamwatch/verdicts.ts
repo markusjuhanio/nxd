@@ -2,7 +2,7 @@
 // table, the Devin structured-output contract, the fixed local candidate
 // rule and the one-line summary. Pure data and rules; no I/O.
 import { formatLocalDate } from '../pure/format.ts';
-import { sameOrBelow, validDomain } from '../pure/validate.ts';
+import { isSameOrSubdomain, isValidDomainName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 
 export interface ScanBrand {
@@ -719,7 +719,7 @@ export const SCAM_BRANDS: readonly ScanBrand[] = [
 // the scan-entries add guard.
 export const officialScanHost = (host: string): boolean =>
   SCAM_BRANDS.some((brand) =>
-    brand.officialDomains.some((official) => sameOrBelow(host, official)),
+    brand.officialDomains.some((official) => isSameOrSubdomain(host, official)),
   );
 
 export const asRecord = (value: unknown): null | Record<string, unknown> => {
@@ -821,9 +821,9 @@ export const evaluateScanOutput = (
     .trim()
     .toLowerCase()
     .replace(/\.$/, '');
-  const finalValid = validDomain(finalDomain);
+  const finalValid = isValidDomainName(finalDomain);
 
-  if (finalValid && !sameOrBelow(finalDomain, domain)) {
+  if (finalValid && !isSameOrSubdomain(finalDomain, domain)) {
     return {
       brandKey: brand?.key ?? null,
       proposedLines: [],
@@ -835,7 +835,9 @@ export const evaluateScanOutput = (
   if (
     brand !== null &&
     finalValid &&
-    brand.officialDomains.some((official) => sameOrBelow(finalDomain, official))
+    brand.officialDomains.some((official) =>
+      isSameOrSubdomain(finalDomain, official),
+    )
   ) {
     return {
       brandKey: brand.key,

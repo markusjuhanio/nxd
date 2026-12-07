@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 import type { ListCategory } from '../store/db.ts';
 
-import { nameRuleMatches } from '../pure/validate.ts';
+import { hostMatchesNameRule } from '../pure/validate.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { listListRows } from '../store/catalog.ts';
 import { readStore } from '../store/db.ts';
@@ -46,7 +46,9 @@ export const listSourceHits = (
       if (parsed === null || parsed === undefined) {
         continue;
       }
-      if (!nameRuleMatches(domain, parsed.name, parsed.kind === KIND_BELOW)) {
+      if (
+        !hostMatchesNameRule(domain, parsed.name, parsed.kind === KIND_BELOW)
+      ) {
         continue;
       }
       hits.push({ category: row.category, url: row.url });

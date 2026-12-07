@@ -24,7 +24,7 @@ import type { CdbEntry } from '../cdb/write.ts';
 
 import { revName, wireName } from '../cdb/names.ts';
 import { CATEGORY_BITS, encodeBlockValue } from '../cdb/records.ts';
-import { validDomain } from '../pure/validate.ts';
+import { isValidDomainName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { listActiveScanEntryRows, listListRows } from '../store/catalog.ts';
 import { listFileName } from './sources.ts';
@@ -41,7 +41,7 @@ const KIND_EXACT = 0;
 
 const normName = (s: string): string | null => {
   const name = s.toLowerCase().replace(/\.$/, '');
-  return validDomain(name) ? name : null;
+  return isValidDomainName(name) ? name : null;
 };
 
 // Parses one list line into a (name, kind) pair or a skip: an adblock

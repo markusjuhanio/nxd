@@ -4,9 +4,9 @@
 import type { ServerContext } from '../runtime/context.ts';
 
 import { limitValue, storeLimits } from '../dnsdist/limits.ts';
-import { dohUrl } from '../pure/doh.ts';
+import { buildDohUrl } from '../pure/doh.ts';
 import { userKey } from '../pure/format.ts';
-import { validAccountId } from '../pure/validate.ts';
+import { isValidAccountId } from '../pure/validate.ts';
 import { parseEnvironmentFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readIfExists } from '../runtime/fsx.ts';
@@ -171,7 +171,7 @@ export const listAccountUsers = (
   ctx: ServerContext,
   acct: string,
 ): UserDetails[] => {
-  if (!validAccountId(acct)) {
+  if (!isValidAccountId(acct)) {
     throw new NxdError('invalid', `invalid account ID: ${acct}`);
   }
   const account =
@@ -230,7 +230,7 @@ export const getProfile = (
   return {
     account: row.acct,
     dlPath: row.dl,
-    dohUrl: dohUrl(row.sni),
+    dohUrl: buildDohUrl(row.sni),
     domain,
     dotName: row.sni,
     profile: profArg,

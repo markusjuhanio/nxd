@@ -10,7 +10,7 @@ import type { ListCategory, ProfileRow } from '../store/db.ts';
 import type { CdbImage } from './read.ts';
 import type { OwnRule, UserRecord } from './records.ts';
 
-import { nameRuleMatches } from '../pure/validate.ts';
+import { hostMatchesNameRule } from '../pure/validate.ts';
 import { wireName } from './names.ts';
 import { cdbLookup } from './read.ts';
 import {
@@ -54,7 +54,7 @@ export const ownRuleMatches = (
   rules: readonly OwnRule[],
   name: string,
 ): OwnRule[] => {
-  return rules.filter((r) => nameRuleMatches(name, r.name, r.below));
+  return rules.filter((r) => hostMatchesNameRule(name, r.name, r.below));
 };
 
 export interface DomainDecision {

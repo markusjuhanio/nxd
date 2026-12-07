@@ -16,9 +16,12 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { CaddyEntry } from '../system/caddy.ts';
 
 import { dohHttpStatus } from '../dnsdist/doh.ts';
-import { DOH_PATH, MOBILECONFIG_FILE } from '../pure/doh.ts';
+import { DOH_PATH, MOBILECONFIG_FILE_NAME } from '../pure/doh.ts';
 import { compareStrings, parseLeadingNumber } from '../pure/format.ts';
-import { parseWgShowRows, WG_ACTIVE_SEC } from '../pure/wireguard.ts';
+import {
+  parseWireGuardShowRows,
+  WIREGUARD_ACTIVE_SECONDS,
+} from '../pure/wireguard.ts';
 import { programPaths } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 import { modificationTimeSeconds } from '../runtime/fsx.ts';
@@ -219,7 +222,7 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
 // WireGuard peers
 
 // `wg show wg0 latest-handshakes`: peer count, peers whose handshake is
-// under WG_ACTIVE_SEC old, and the newest handshake epoch (0 = none). nowSec
+// under WIREGUARD_ACTIVE_SECONDS old, and the newest handshake epoch (0 = none). nowSec
 // defaults off ctx so every caller compares against the same clock.
 export const wgPeers = async (
   ctx: ServerContext,
@@ -237,10 +240,10 @@ export const wgPeers = async (
   let active = 0;
   let lastHandshakeSec = 0;
   let peers = 0;
-  for (const row of parseWgShowRows(out)) {
+  for (const row of parseWireGuardShowRows(out)) {
     peers++;
     const t = parseLeadingNumber(row.value);
-    if (t > 0 && nowSec - t < WG_ACTIVE_SEC) {
+    if (t > 0 && nowSec - t < WIREGUARD_ACTIVE_SECONDS) {
       active++;
     }
     if (t > lastHandshakeSec) {
@@ -271,7 +274,7 @@ export const profileAgeDays = (
   for (const name of names.sort(compareStrings)) {
     // a missing target is skipped — the rest still count
     const mt = modificationTimeSeconds(
-      join(ctx.profileRoot, name, MOBILECONFIG_FILE),
+      join(ctx.profileRoot, name, MOBILECONFIG_FILE_NAME),
     );
     if (mt > 0) {
       oldest = Math.min(oldest, mt);

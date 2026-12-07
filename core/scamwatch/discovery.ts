@@ -10,7 +10,7 @@
 import type { ServerContext } from '../runtime/context.ts';
 
 import { canonicalScanHost } from '../lists/host.ts';
-import { validDomain } from '../pure/validate.ts';
+import { isValidDomainName } from '../pure/validate.ts';
 import { errorText, NxdError } from '../runtime/errors.ts';
 import { discoveryGet, discoveryMark, discoveryPrune } from './queue.ts';
 import { submitBackgroundScan } from './submit.ts';
@@ -264,7 +264,7 @@ const ctSource = async (ctx: ServerContext): Promise<DiscoveryAdapterOut> => {
       for (const cert of fresh) {
         for (const name of cert.names.split(/\s+/)) {
           const host = name.trim().toLowerCase().replace(/^\*\./, '');
-          if (validDomain(host) && host.includes(kw)) {
+          if (isValidDomainName(host) && host.includes(kw)) {
             raws.push(host);
           }
         }

@@ -1,7 +1,7 @@
 // Output formatting helpers shared by the commands. This file must not
 // import node: modules. Tests pin the exact output strings.
 
-import { dohUrl, mobileconfigUrl } from './doh.ts';
+import { buildDohUrl, buildMobileconfigUrl } from './doh.ts';
 
 // Add comma separators to digit groups. The rule works on the digits only,
 // even when they appear inside other text.
@@ -256,9 +256,9 @@ export const addedProfileLines = (profileInfo: {
     `profile ${profileInfo.profile} added to user ${userKey(profileInfo.acct, profileInfo.user)}`,
     `DoH test: HTTP ${profileInfo.httpCode} (expected 200)`,
     `DoT test: ${profileInfo.dotResult === '' ? 'FAIL' : profileInfo.dotResult}`,
-    `DoH:     ${dohUrl(profileInfo.sniHost)}`,
+    `DoH:     ${buildDohUrl(profileInfo.sniHost)}`,
     `DoT:     ${profileInfo.sniHost}`,
-    `profile: ${mobileconfigUrl(profileInfo.domain, profileInfo.dlPath)}`,
+    `profile: ${buildMobileconfigUrl(profileInfo.domain, profileInfo.dlPath)}`,
   ];
 };
 

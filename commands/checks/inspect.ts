@@ -14,7 +14,7 @@ import {
   formatQpsLimit,
   joinOrDash,
 } from '../../core/pure/format.ts';
-import { ownDomainShown } from '../../core/pure/validate.ts';
+import { formatOwnDomain } from '../../core/pure/validate.ts';
 import {
   createRowWriter,
   isMainModule,
@@ -49,7 +49,7 @@ const profileBlock = (
   row('own rules', String(own.length));
   for (const r of own) {
     io.stdout.write(
-      `    ${r.action} ${ownDomainShown(r.below ? 'regex' : 'exact', r.name)}\n`,
+      `    ${r.action} ${formatOwnDomain(r.below ? 'regex' : 'exact', r.name)}\n`,
     );
   }
 

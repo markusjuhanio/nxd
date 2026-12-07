@@ -6,12 +6,16 @@
 // second after each write. Typed: resolveOwnTarget takes an
 // OwnTargetSpec and throws NxdError, the write functions take the
 // parsed domain.
-import type { OwnDomain } from '../pure/validate.ts';
+import type { ParsedOwnDomain } from '../pure/validate.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { accountRow } from '../accounts/accounts.ts';
 import { profileKey, userKey } from '../pure/format.ts';
-import { ownDomainShown, parseOwnDomain, validName } from '../pure/validate.ts';
+import {
+  formatOwnDomain,
+  isValidName,
+  parseOwnDomain,
+} from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readStore } from '../store/db.ts';
 import {
@@ -57,7 +61,7 @@ export const resolveOwnTarget = (
 
   if ('acct' in spec) {
     const acct = spec.acct;
-    if (!validName(acct)) {
+    if (!isValidName(acct)) {
       throw new NxdError('invalid', `invalid name: ${acct}`);
     }
 
@@ -79,7 +83,7 @@ export const resolveOwnTarget = (
     target.level = 'user';
     target.label = `${userKey(acctName, user)} (all profiles)`;
   } else {
-    if (!validName(prof)) {
+    if (!isValidName(prof)) {
       throw new NxdError('invalid', `invalid name: ${prof}`);
     }
 
@@ -102,7 +106,7 @@ export const resolveOwnTarget = (
 
 // requireOwnDomain parses the domain argument every write command
 // takes and throws 'invalid' when it does not parse.
-export const requireOwnDomain = (raw: string): OwnDomain => {
+export const requireOwnDomain = (raw: string): ParsedOwnDomain => {
   const d = parseOwnDomain(raw);
   if (d === null) {
     throw new NxdError('invalid', `invalid domain: ${raw}`);
@@ -151,7 +155,7 @@ export const listOwnDomains = (ctx: ServerContext, key: OwnKey): string[] => {
       a.name.localeCompare(b.name),
   );
 
-  return rows.map((r) => `${r.action} ${ownDomainShown(r.kind, r.name)}`);
+  return rows.map((r) => `${r.action} ${formatOwnDomain(r.kind, r.name)}`);
 };
 
 // ---------- write side ----------
@@ -171,10 +175,10 @@ export const addOwnDomain = async (
   ctx: ServerContext,
   t: OwnTarget,
   action: OwnAction,
-  dom: OwnDomain,
+  dom: ParsedOwnDomain,
 ): Promise<boolean> => {
   const key = ownStoreKey(t);
-  const shown = ownDomainShown(dom.kind, dom.name);
+  const shown = formatOwnDomain(dom.kind, dom.name);
 
   return writeStore(
     ctx,
@@ -220,7 +224,7 @@ export const addOwnDomain = async (
 export const deleteOwnDomain = async (
   ctx: ServerContext,
   t: OwnTarget,
-  dom: OwnDomain,
+  dom: ParsedOwnDomain,
 ): Promise<boolean> => {
   const key = ownStoreKey(t);
 
@@ -231,7 +235,7 @@ export const deleteOwnDomain = async (
     return false;
   }
 
-  const shown = ownDomainShown(dom.kind, dom.name);
+  const shown = formatOwnDomain(dom.kind, dom.name);
   const removed = await writeStore(
     ctx,
     (db) => deleteOwnDomainRows(db, key, dom.name, dom.kind) > 0,

@@ -328,7 +328,7 @@ void test('expired and closed scan_entries rows contribute nothing', () => {
 
 void test('an invalid stored block host counts as skipped', () => {
   const { ctx } = fixtureCtx();
-  // upsert writes the row verbatim — a host that fails validDomain
+  // upsert writes the row verbatim — a host that fails isValidDomainName
   // (e.g. a hand-edited or pre-validation row) must not reach the cdb
   seedBlock(ctx, { host: 'bad_host.example' });
   const { out, stats } = entries(ctx);

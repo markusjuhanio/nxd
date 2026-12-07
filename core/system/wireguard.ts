@@ -14,7 +14,10 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { formatAge, parseLeadingNumber } from '../pure/format.ts';
-import { parseWgShowRows, WG_ACTIVE_SEC } from '../pure/wireguard.ts';
+import {
+  parseWireGuardShowRows,
+  WIREGUARD_ACTIVE_SECONDS,
+} from '../pure/wireguard.ts';
 import { programPaths } from '../runtime/bin.ts';
 import { errorText, NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
@@ -310,13 +313,17 @@ const runtimeMaps = async (
   pskByPublicKey: Map<string, string>;
 }> => {
   const pskByPublicKey = new Map<string, string>();
-  for (const row of parseWgShowRows(await wgShow(ctx, 'preshared-keys'))) {
+  for (const row of parseWireGuardShowRows(
+    await wgShow(ctx, 'preshared-keys'),
+  )) {
     if (row.value !== '') {
       pskByPublicKey.set(row.key, row.value);
     }
   }
   const handshakes = new Map<string, number>();
-  for (const row of parseWgShowRows(await wgShow(ctx, 'latest-handshakes'))) {
+  for (const row of parseWireGuardShowRows(
+    await wgShow(ctx, 'latest-handshakes'),
+  )) {
     const t = parseLeadingNumber(row.value);
     if (t > 0) {
       handshakes.set(row.key, t);
@@ -774,7 +781,7 @@ export const verifyPsk = async (
   );
   if (
     handshakeSec === 0 ||
-    nowSec - handshakeSec >= WG_ACTIVE_SEC ||
+    nowSec - handshakeSec >= WIREGUARD_ACTIVE_SECONDS ||
     handshakeSec * 1000 <= completionMs
   ) {
     fail(`verify ${peer.ip}: no post-change handshake`);

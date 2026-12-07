@@ -1,51 +1,49 @@
-## [2026-12-07 17:31] [nxd] [main] readability R9b runtime
+## [2026-12-07 18:51] [nxd] [main] readability R9c pure
 
-**Objective & Rationale**: make the shared runtime code read like the owner's API code — clear full-word names and plain-English comments — without changing command behavior or output.
+**Objective & Rationale**: finish roadmap item 9 R9c by making the remaining shared pure helpers read like the API style — clear full-word names and plain-English comments — without changing behavior, output or file locations.
 
 **Implementation Plan Summary**:
-- Plan: [readability-r9b-runtime.md](file:///Users/markus/nxd/.agents/plans/readability-r9b-runtime.md) — approved by owner 2026-12-07.
-- Rename unclear runtime API names in one atomic pass, update every caller and test, and keep `ServerContext` path fields unchanged.
-- Rewrite cryptic runtime comments and local names in plain English; no file moves or behavior changes.
+- Plan: [readability-r9c-pure.md](file:///Users/markus/nxd/.agents/plans/readability-r9c-pure.md) — pre-approved by owner 2026-12-07; independent plan review round 1 found one weak server-check expectation, round 2 was clean.
+- Rename validation, DoH and WireGuard helper exports in one atomic pass, then update every caller, test and current document.
+- Keep output data fields such as `dohUrl`, validation behavior, URL strings and the mobileconfig file name unchanged.
 
 **Walkthrough Summary**:
-- Plan review round 1 found two missing KI files, inaccurate line references and a fragile syntax-check command; round 2 was clean.
-- Renamed 1,938 identifiers in 185 TypeScript files with an identifier-aware script, then clarified runtime-local names and comments.
-- Updated current test, comment and KI references; dated history in `docs/ki/core/README.md` and the roadmap stayed unchanged.
-- The first full check found only import/object ordering fallout from longer names; ESLint auto-fix and Prettier corrected it.
-- Change review round 1 found six stale comment references; they were fixed, and round 2 was clean.
+- Renamed 277 identifiers in 41 TypeScript files with a TypeScript-aware script, then clarified target-file local names and comments.
+- Updated test names, source comments and current KI/owner-doc references; dated history stayed unchanged.
+- The unrelated local `DOMAIN_RE` in `core/scamwatch/discovery.ts` and the output data field `dohUrl` stayed unchanged.
+- Change review round 1 found one broken test comment; it was fixed, and round 2 was clean.
 
 **Evidence**:
-- Verified: owner approved the plan — owner answer this session.
+- Verified: plan review round 2 had no findings — `.agents/reports/plan-review-readability-r9c-pure-round2.md` read this session.
+- Verified: focused pure tests passed 14/14 — command output this session.
 - Verified: `npm run check` passed typecheck, ESLint, Prettier and 913/913 tests — command output this session.
 - Verified: `node --check` passed every changed TypeScript file — command output this session.
-- Verified: TypeScript string literals were unchanged after normalizing the intended helper renames — AST comparison command this session.
+- Verified: production TypeScript string, regex and template literals were unchanged in 39/39 changed files — AST comparison command this session.
 - Verified: change review round 2 had no findings — `.agents/reports/verification-findings.md` read this session.
-- Verified: `deploy` reported commit `aa29328` deployed — owner-pasted output this session.
-- Verified: `file-check` reported only the files changed by this deploy — owner-pasted output this session.
-- Verified: `file-check accept` reported `baseline saved:` — owner-pasted output this session.
-- Verified: `check` reported `WORKS` — owner-pasted output this session.
+- Unverified: deployed server behavior — owner runs the four after-push steps.
 
 **Execution Rules**:
-- No behavior or output change; no file moves; deploy verification by the owner after commit and push.
+- No behavior or output change; no file moves; update callers, tests and current docs in the same commit.
 
 **Current Status / TODOs**:
-- [x] plan written, reviewed and approved
-- [x] implement the approved readability changes
-- [x] run local checks and fix failures
+- [x] write the R9c plan
+- [x] run plan checks and independent plan review
+- [x] implement the approved renames and comment cleanup
+- [x] run local checks
 - [x] independent change review
-- [x] commit and push
-- [x] owner deploy verification: `deploy`, `file-check`, `file-check accept`, `check`
+- [ ] commit and push
+- [ ] owner deploy verification: `deploy`, `file-check`, `file-check accept`, `check`
 
 **Blockers**: None
 
-**Files Modified**: 185 TypeScript files across `core/runtime`, callers and tests; `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/{02-profiles-and-filtering,04-operations-and-deploy,05-monitoring-and-cli,06-conventions}.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
-**Plan**: /Users/markus/nxd/.agents/plans/readability-r9b-runtime.md
-**Git Context**: `aa29328 clarify core runtime helper names`
-**Cycle**: Started 2026-12-07 15:05; Finished 2026-12-07 17:36; Plan rounds 2; Change rounds 2; Owner steps 4/4
+**Files Modified**: 39 production TypeScript files across `api/`, `commands/` and `core/`; 6 test files; `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/{02-profiles-and-filtering,03-security-and-networking}.md`, `docs/manual/06-technologies.md`, `docs/work-log.md`, `docs/work-log-archive/2026-12.md`
+**Plan**: /Users/markus/nxd/.agents/plans/readability-r9c-pure.md
+**Git Context**: None
+**Cycle**: Started 2026-12-07 18:15; Finished -; Plan rounds 2; Change rounds 2; Owner steps 0/4
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (aa29328)
-**Deployed**: Yes (aa29328)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 

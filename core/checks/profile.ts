@@ -10,7 +10,7 @@ import type { ServerContext } from '../runtime/context.ts';
 import { currentCdb } from '../cdb/bundle.ts';
 import { userRecordFor } from '../cdb/decide.ts';
 import { profileKey, userKey } from '../pure/format.ts';
-import { validName } from '../pure/validate.ts';
+import { isValidName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { requireStoreUser, storeProfiles } from '../users/users.ts';
 
@@ -29,7 +29,7 @@ export const getInspect = (
   spec: { account: string; profile?: string; user: string },
 ): InspectData => {
   const pair = requireStoreUser(ctx, spec.account, spec.user);
-  if (spec.profile !== undefined && !validName(spec.profile)) {
+  if (spec.profile !== undefined && !isValidName(spec.profile)) {
     throw new NxdError('invalid', `invalid name: ${spec.profile}`);
   }
 

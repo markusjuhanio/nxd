@@ -15,9 +15,9 @@ import { dirname, join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { dohUrl, mobileconfigUrl } from '../pure/doh.ts';
+import { buildDohUrl, buildMobileconfigUrl } from '../pure/doh.ts';
 import { profileKey, userKey } from '../pure/format.ts';
-import { validDlPath, validProfileSni } from '../pure/validate.ts';
+import { isValidDownloadPath, isValidProfileSni } from '../pure/validate.ts';
 import { programPaths } from '../runtime/bin.ts';
 import { parseEnvironmentFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
@@ -79,9 +79,9 @@ const cardHtml = (
   dlBase: string,
 ): string => {
   return `<section class="card${rec}" id="p-${p}"><h2><span class="en">${t.tEn}</span><span class="fi">${t.tFi}</span></h2><p class="desc"><span class="en">${t.dEn}</span><span class="fi">${t.dFi}</span></p>
-<div class="row"><span class="label">iPhone, iPad, Mac</span><a class="btn" href="${mobileconfigUrl(dlBase, dl)}"><span class="en">Download profile</span><span class="fi">Lataa profiili</span></a><p class="hint"><span class="en">Download the profile, then open Settings › Profile Downloaded › Install</span><span class="fi">Lataa profiili ja avaa Asetukset › Profiili ladattu › Asenna</span></p></div>
+<div class="row"><span class="label">iPhone, iPad, Mac</span><a class="btn" href="${buildMobileconfigUrl(dlBase, dl)}"><span class="en">Download profile</span><span class="fi">Lataa profiili</span></a><p class="hint"><span class="en">Download the profile, then open Settings › Profile Downloaded › Install</span><span class="fi">Lataa profiili ja avaa Asetukset › Profiili ladattu › Asenna</span></p></div>
 <div class="row"><span class="label"><span class="en">Android 9+ (Private DNS)</span><span class="fi">Android 9+ (Yksityinen DNS)</span></span><code>${sni}</code><button data-copy="${sni}"><span class="en">Copy</span><span class="fi">Kopioi</span></button><p class="hint"><span class="en">Copy the name, then open Settings › search for Private DNS › Private DNS provider hostname › paste.</span><span class="fi">Kopioi nimi ja avaa Asetukset › hae Yksityinen DNS › Yksityisen DNS:n palveluntarjoajan isäntänimi › liitä.</span></p></div>
-<div class="row"><span class="label"><span class="en">Browsers and others</span><span class="fi">Selaimet ja muut</span></span><code>${dohUrl(sni)}</code><button data-copy="${dohUrl(sni)}"><span class="en">Copy</span><span class="fi">Kopioi</span></button><p class="hint"><span class="en">Copy the address, then in the browser settings › search for secure DNS › custom provider › paste.</span><span class="fi">Kopioi osoite ja avaa selaimen asetukset › hae Suojattu DNS › oma palveluntarjoaja › liitä.</span></p></div>
+<div class="row"><span class="label"><span class="en">Browsers and others</span><span class="fi">Selaimet ja muut</span></span><code>${buildDohUrl(sni)}</code><button data-copy="${buildDohUrl(sni)}"><span class="en">Copy</span><span class="fi">Kopioi</span></button><p class="hint"><span class="en">Copy the address, then in the browser settings › search for secure DNS › custom provider › paste.</span><span class="fi">Kopioi osoite ja avaa selaimen asetukset › hae Suojattu DNS › oma palveluntarjoaja › liitä.</span></p></div>
 </section>`;
 };
 
@@ -129,7 +129,7 @@ export const buildPublicPage = async (
     const sni = row.sni;
     // both land in index.html unescaped — a corrupt store row fails the
     // build loudly instead of writing a bad path or host into the page
-    if (!validDlPath(dl) || !validProfileSni(sni)) {
+    if (!isValidDownloadPath(dl) || !isValidProfileSni(sni)) {
       throw new NxdError(
         'invalid',
         `bad dl or sni for ${profileKey(pair.acct, pair.user, p)}`,

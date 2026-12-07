@@ -11,7 +11,7 @@ import { makeIpTagger } from '../checks/iptag.ts';
 import { parseRatelimitEntries } from '../dnsdist/ratelimit.ts';
 import { dohDelta, dohDump } from '../dnsdist/stats.ts';
 import { formatLocalDateTime } from '../pure/format.ts';
-import { parseWgShowRows } from '../pure/wireguard.ts';
+import { parseWireGuardShowRows } from '../pure/wireguard.ts';
 import { programPaths } from '../runtime/bin.ts';
 import { stream } from '../runtime/exec-stream.ts';
 import { run } from '../runtime/exec.ts';
@@ -403,7 +403,7 @@ export const liveEvents = async (
   // the seed map: a changed timestamp string later prints as a new
   // handshake, except '0' (no handshake yet)
   const hs = new Map<string, string>();
-  for (const row of parseWgShowRows(await wgShow('latest-handshakes'))) {
+  for (const row of parseWireGuardShowRows(await wgShow('latest-handshakes'))) {
     if (row.value !== '') {
       hs.set(row.key, row.value);
     }
@@ -411,7 +411,9 @@ export const liveEvents = async (
 
   const vpnTimer = setInterval(() => {
     void (async () => {
-      for (const row of parseWgShowRows(await wgShow('latest-handshakes'))) {
+      for (const row of parseWireGuardShowRows(
+        await wgShow('latest-handshakes'),
+      )) {
         if (row.value === '') {
           continue;
         }
@@ -420,7 +422,7 @@ export const liveEvents = async (
         if (t !== '0' && (hs.get(k) ?? '0') !== t) {
           // every matching line prints; the part before / is the ip
           const vip = stripCtl(
-            parseWgShowRows(await wgShow('allowed-ips'))
+            parseWireGuardShowRows(await wgShow('allowed-ips'))
               .filter((r) => r.key === k)
               .map((r) => r.value.split('/')[0])
               .join('\n'),

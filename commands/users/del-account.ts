@@ -8,7 +8,7 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { accountRow } from '../../core/accounts/accounts.ts';
 import { deleteAccount } from '../../core/accounts/lifecycle.ts';
-import { validName } from '../../core/pure/validate.ts';
+import { isValidName } from '../../core/pure/validate.ts';
 import {
   confirmOrCancel,
   isMainModule,
@@ -30,7 +30,7 @@ export const main = async (
   if (acct === '') {
     throw new NxdError('usage', USAGE);
   }
-  if (!validName(acct)) {
+  if (!isValidName(acct)) {
     throw new NxdError('invalid', `invalid name: ${acct}`);
   }
   // the account must exist in the store; a missing store file counts

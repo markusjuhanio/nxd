@@ -13,7 +13,11 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
 
-import { validAccountId, validName, validUserName } from '../pure/validate.ts';
+import {
+  isValidAccountId,
+  isValidName,
+  isValidUserName,
+} from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 
 // The store's row types. StoreRows is the set
@@ -224,7 +228,7 @@ const splitLegacyUser = (
   }
   const acct = oldId.slice(0, i);
   const user = oldId.slice(i + 1);
-  if (!validAccountId(acct) || !validUserName(user)) {
+  if (!isValidAccountId(acct) || !isValidUserName(user)) {
     return null;
   }
   return users.has(`${acct}/${user}`) ? { acct, user } : null;
@@ -340,21 +344,21 @@ const migrateLegacyStore = (db: DatabaseSync): void => {
       const statsOff = num(r.stats_off) === 1;
       const threatlogOff = num(r.threatlog_off) === 1;
 
-      if (!validAccountId(acct)) {
+      if (!isValidAccountId(acct)) {
         fail(`bad account id in profiles: ${acct}`);
       }
-      if (!validName(profile)) {
+      if (!isValidName(profile)) {
         fail(`bad profile name in profiles: ${profile}`);
       }
       // Canonical composite: "<acct>_<name>" where the prefix IS the
-      // row's own acct column and the name passes validUserName (no
+      // row's own acct column and the name passes isValidUserName (no
       // underscores, so the split is unambiguous).
       const prefix = `${acct}_`;
       if (!oldUser.startsWith(prefix)) {
         fail(`non-canonical user id in profiles: ${oldUser}`);
       }
       const name = oldUser.slice(prefix.length);
-      if (!validUserName(name)) {
+      if (!isValidUserName(name)) {
         fail(`bad user name in profiles: ${oldUser}`);
       }
 
@@ -403,7 +407,7 @@ const migrateLegacyStore = (db: DatabaseSync): void => {
         scope = 'ip';
       } else if (key.startsWith('@')) {
         acct = key.slice(1);
-        if (!validAccountId(acct)) {
+        if (!isValidAccountId(acct)) {
           fail(`bad account limit key: ${key}`);
         }
         scope = 'account';

@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import type { OwnRule } from '../cdb/records.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
-import { nameRuleMatches } from '../pure/validate.ts';
+import { hostMatchesNameRule } from '../pure/validate.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { KIND_BELOW, parseListLine } from './blocklist.ts';
 
@@ -47,4 +47,4 @@ export const whitelistRules = (ctx: ServerContext): OwnRule[] => {
 // scanEntryAdd: a 'below' rule covers the name and everything under
 // it, an exact rule only the name itself.
 export const whitelistHit = (rules: OwnRule[], host: string): boolean =>
-  rules.some((rule) => nameRuleMatches(host, rule.name, rule.below));
+  rules.some((rule) => hostMatchesNameRule(host, rule.name, rule.below));

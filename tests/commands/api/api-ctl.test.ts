@@ -365,7 +365,7 @@ void test('api-ctl getUserProfile propagates not-found as error JSON', async () 
   });
   assert.equal(stderrText(err), 'profile not found: a1x/liisa/none\n');
 
-  // a profile name may start with a digit (NAME_RE) — the shape passes
+  // a profile name may start with a digit (NAME_PATTERN) — the shape passes
   // validation and the lookup reports not-found
   const digit = makeIo();
   assert.equal(

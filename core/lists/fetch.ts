@@ -27,7 +27,7 @@ import type { BundleResult } from '../cdb/bundle.ts';
 import type { ServerContext } from '../runtime/context.ts';
 import type { BlocklistStats } from './blocklist.ts';
 
-import { validDomain } from '../pure/validate.ts';
+import { isValidDomainName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
 import { listListRows, setListStatus, syncListRows } from '../store/catalog.ts';
@@ -104,7 +104,7 @@ export const countListNames = (text: string): number => {
           : (f[0] ?? '');
     }
 
-    if (validDomain(name)) {
+    if (isValidDomainName(name)) {
       n++;
     }
   }

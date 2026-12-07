@@ -112,7 +112,7 @@ void test('update-profile usage and name errors', async () => {
     stderrText(err),
     'usage: update-profile <account> <user> <profile>\n',
   );
-  // validName check (added vs bash, kept)
+  // isValidName check (added vs bash, kept)
   err.length = 0;
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'NOPE'], io), 1);
   assert.equal(stderrText(err), 'invalid name: NOPE\n');

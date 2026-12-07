@@ -17,10 +17,10 @@ import {
 } from '../../core/dnsdist/limits.ts';
 import { compareStrings, limitLine } from '../../core/pure/format.ts';
 import {
+  isValidAccountId,
+  isValidQpsLimit,
+  isValidUserName,
   parseInt64,
-  validAccountId,
-  validQps,
-  validUserName,
 } from '../../core/pure/validate.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
@@ -52,7 +52,7 @@ export const main = async (
     qps = args[1] ?? '';
   } else if (a0.startsWith('@')) {
     const acct = a0.slice(1);
-    if (!validAccountId(acct)) {
+    if (!isValidAccountId(acct)) {
       throw new NxdError('invalid', 'name must be a-z0-9 (account: @name)');
     }
     target = { acct, kind: 'account' };
@@ -63,13 +63,13 @@ export const main = async (
     if (user === '') {
       throw new NxdError('usage', USAGE);
     }
-    if (!validAccountId(acct) || !validUserName(user)) {
+    if (!isValidAccountId(acct) || !isValidUserName(user)) {
       throw new NxdError('invalid', 'use a-z and 0-9 in names');
     }
     target = { acct, kind: 'user', user };
     qps = args[2] ?? '';
   }
-  if (qps !== '' && !validQps(qps)) {
+  if (qps !== '' && !isValidQpsLimit(qps)) {
     throw new NxdError('invalid', 'limit must be a number');
   }
   if (args.length > 3) {

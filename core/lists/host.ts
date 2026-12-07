@@ -3,7 +3,7 @@
 // its hostname; bare input must already be a plain host.
 import { isIP } from 'node:net';
 
-import { validDomain } from '../pure/validate.ts';
+import { isValidDomainName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 
 // The reduction to a canonical host happens before every other step.
@@ -29,7 +29,7 @@ export const canonicalScanHost = (input: string): string => {
   host = host.toLowerCase().replace(/\.$/, '');
   const ipText =
     host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
-  if (isIP(ipText) !== 0 || !validDomain(host)) {
+  if (isIP(ipText) !== 0 || !isValidDomainName(host)) {
     throw new NxdError('invalid', 'invalid domain or url');
   }
   return host;

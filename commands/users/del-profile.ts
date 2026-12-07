@@ -7,7 +7,7 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { deleteProfile } from '../../core/profiles/lifecycle.ts';
 import { profileKey } from '../../core/pure/format.ts';
-import { validName } from '../../core/pure/validate.ts';
+import { isValidName } from '../../core/pure/validate.ts';
 import {
   confirmOrCancel,
   isMainModule,
@@ -31,7 +31,7 @@ export const main = async (
   if (acct === '' || user === '' || prof === '') {
     throw new NxdError('usage', USAGE);
   }
-  if (!validName(prof)) {
+  if (!isValidName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
   }
 

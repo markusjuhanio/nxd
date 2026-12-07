@@ -19,7 +19,11 @@ import {
   deleteProfile,
 } from '../profiles/lifecycle.ts';
 import { userKey } from '../pure/format.ts';
-import { parseInt64, validQps, validUserName } from '../pure/validate.ts';
+import {
+  isValidQpsLimit,
+  isValidUserName,
+  parseInt64,
+} from '../pure/validate.ts';
 import { errorText, NxdError } from '../runtime/errors.ts';
 import {
   getAccountRow,
@@ -54,14 +58,14 @@ export const addUser = async (
   name: string,
   qps: string,
 ): Promise<AddUserResult> => {
-  if (!validUserName(name)) {
+  if (!isValidUserName(name)) {
     throw new NxdError(
       'invalid',
       'name: a-z and 0-9, start with a letter, max 16 chars',
     );
   }
 
-  if (qps !== '' && !validQps(qps)) {
+  if (qps !== '' && !isValidQpsLimit(qps)) {
     throw new NxdError('invalid', 'limit must be a number');
   }
 

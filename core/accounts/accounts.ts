@@ -6,7 +6,7 @@ import type { AccountRow, ProfileRow } from '../store/db.ts';
 
 import { limitValue, storeLimits } from '../dnsdist/limits.ts';
 import { userKey } from '../pure/format.ts';
-import { validAccountId } from '../pure/validate.ts';
+import { isValidAccountId } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readStore } from '../store/db.ts';
 import { getAccountRow, listAccountRows } from '../store/entities.ts';
@@ -93,7 +93,7 @@ export const getAccount = (
   ctx: ServerContext,
   accountId: string,
 ): AccountDetails => {
-  if (!validAccountId(accountId)) {
+  if (!isValidAccountId(accountId)) {
     throw new NxdError('invalid', `invalid account ID: ${accountId}`);
   }
 

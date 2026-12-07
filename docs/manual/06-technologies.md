@@ -823,6 +823,6 @@ Jos `argv[0]` on shell (`sh`, `bash`, `dash`, `zsh`, `ksh`, `fish`, `ash`, `csh`
 **`validate.ts`.** Samat tarkistukset kuin alkuperäisissä bash-skripteissä, yhdestä paikasta:
 
 ```ts
-validUserName('liisa')   // true
-validUserName('1liisa')  // false — nimen pitää alkaa pienellä kirjaimella
+isValidUserName('liisa')   // true
+isValidUserName('1liisa')  // false — nimen pitää alkaa pienellä kirjaimella
 ```

@@ -4,70 +4,70 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  nameRuleMatches,
+  hostMatchesNameRule,
+  isValidAccountId,
+  isValidDomainName,
+  isValidDownloadPath,
+  isValidName,
+  isValidProfileSni,
+  isValidQpsLimit,
+  isValidUserName,
   parseDebugMinutes,
   parseInt64,
   parseOwnDomain,
-  validAccountId,
-  validDlPath,
-  validDomain,
-  validName,
-  validProfileSni,
-  validQps,
-  validUserName,
 } from '../../../core/pure/validate.ts';
 
 // valid_name: lowercase a-z and 0-9 only.
-void test('validName', () => {
-  assert.equal(validName('liisa'), true);
-  assert.equal(validName('liisa1'), true);
-  assert.equal(validName(''), false);
-  assert.equal(validName('Liisa'), false);
-  assert.equal(validName('liisa_matti'), false); // underscore not allowed here
-  assert.equal(validName('a-b'), false);
+void test('isValidName', () => {
+  assert.equal(isValidName('liisa'), true);
+  assert.equal(isValidName('liisa1'), true);
+  assert.equal(isValidName(''), false);
+  assert.equal(isValidName('Liisa'), false);
+  assert.equal(isValidName('liisa_matti'), false); // underscore not allowed here
+  assert.equal(isValidName('a-b'), false);
 });
 
 // ^[a-z][a-z0-9]{1,15}$: letter start, 2–16 chars.
-void test('validAccountId', () => {
-  assert.equal(validAccountId('a3f9c1'), true);
-  assert.equal(validAccountId('abc'), true);
-  assert.equal(validAccountId('a1'), true);
-  assert.equal(validAccountId('a'), false);
-  assert.equal(validAccountId('1abc'), false);
-  assert.equal(validAccountId('a_b'), false);
-  assert.equal(validAccountId('abcdefghijklmnop'), true); // 16 chars
-  assert.equal(validAccountId('abcdefghijklmnopq'), false); // 17 chars
+void test('isValidAccountId', () => {
+  assert.equal(isValidAccountId('a3f9c1'), true);
+  assert.equal(isValidAccountId('abc'), true);
+  assert.equal(isValidAccountId('a1'), true);
+  assert.equal(isValidAccountId('a'), false);
+  assert.equal(isValidAccountId('1abc'), false);
+  assert.equal(isValidAccountId('a_b'), false);
+  assert.equal(isValidAccountId('abcdefghijklmnop'), true); // 16 chars
+  assert.equal(isValidAccountId('abcdefghijklmnopq'), false); // 17 chars
 });
 
 // ^[a-z][a-z0-9]{0,15}$: letter start, max 16 chars.
-void test('validUserName', () => {
-  assert.equal(validUserName('liisa'), true);
-  assert.equal(validUserName('l'), true);
-  assert.equal(validUserName('abcdefghijklmnop'), true); // 16 chars
-  assert.equal(validUserName('abcdefghijklmnopq'), false); // 17 chars
-  assert.equal(validUserName('1liisa'), false);
-  assert.equal(validUserName('_liisa'), false);
+void test('isValidUserName', () => {
+  assert.equal(isValidUserName('liisa'), true);
+  assert.equal(isValidUserName('l'), true);
+  assert.equal(isValidUserName('abcdefghijklmnop'), true); // 16 chars
+  assert.equal(isValidUserName('abcdefghijklmnopq'), false); // 17 chars
+  assert.equal(isValidUserName('1liisa'), false);
+  assert.equal(isValidUserName('_liisa'), false);
 });
 
 // domain labels; the TLD is a full label too — 2–63 chars, no edge
 // hyphen; the whole name ≤ 253 chars.
-void test('validDomain', () => {
-  assert.equal(validDomain('example.com'), true);
-  assert.equal(validDomain('a.bc'), true);
-  assert.equal(validDomain('a-b.example.com'), true);
-  assert.equal(validDomain('example'), false); // no dot → TLD group missing
-  assert.equal(validDomain('a.b'), false); // TLD shorter than 2 chars
-  assert.equal(validDomain('-bad.com'), false);
-  assert.equal(validDomain('bad-.com'), false);
-  assert.equal(validDomain('a.-com'), false); // TLD edge hyphen
-  assert.equal(validDomain('a.c-'), false);
+void test('isValidDomainName', () => {
+  assert.equal(isValidDomainName('example.com'), true);
+  assert.equal(isValidDomainName('a.bc'), true);
+  assert.equal(isValidDomainName('a-b.example.com'), true);
+  assert.equal(isValidDomainName('example'), false); // no dot → TLD group missing
+  assert.equal(isValidDomainName('a.b'), false); // TLD shorter than 2 chars
+  assert.equal(isValidDomainName('-bad.com'), false);
+  assert.equal(isValidDomainName('bad-.com'), false);
+  assert.equal(isValidDomainName('a.-com'), false); // TLD edge hyphen
+  assert.equal(isValidDomainName('a.c-'), false);
   assert.equal(
-    validDomain(`${'a'.repeat(63)}.${'b'.repeat(63)}.example.com`),
+    isValidDomainName(`${'a'.repeat(63)}.${'b'.repeat(63)}.example.com`),
     true,
   );
   // >253 chars with every label valid — the length cap is what rejects
   assert.equal(
-    validDomain(
+    isValidDomainName(
       `${'a'.repeat(63)}.${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(63)}.example.com`,
     ),
     false,
@@ -76,67 +76,88 @@ void test('validDomain', () => {
 
 // p-<16-or-32 hex>: the generated download path — 16 hex for new
 // credentials, 32-hex F4-era store rows keep passing.
-void test('validDlPath', () => {
-  assert.equal(validDlPath('p-11111111111111111111111111111111'), true);
-  assert.equal(validDlPath('p-2222222222222222'), true);
-  assert.equal(validDlPath('p-222222222222222'), false); // 15 hex
-  assert.equal(validDlPath('p-22222222222222222'), false); // 17 hex
-  assert.equal(validDlPath('p-1111111111111111111111111111111'), false); // 31
-  assert.equal(validDlPath('p-111111111111111111111111111111111'), false); // 33
-  assert.equal(validDlPath('p-gggggggggggggggggggggggggggggggg'), false);
-  assert.equal(validDlPath('2222222222222222'), false); // no p- prefix
-  assert.equal(validDlPath(''), false);
+void test('isValidDownloadPath', () => {
+  assert.equal(isValidDownloadPath('p-11111111111111111111111111111111'), true);
+  assert.equal(isValidDownloadPath('p-2222222222222222'), true);
+  assert.equal(isValidDownloadPath('p-222222222222222'), false); // 15 hex
+  assert.equal(isValidDownloadPath('p-22222222222222222'), false); // 17 hex
+  assert.equal(isValidDownloadPath('p-1111111111111111111111111111111'), false); // 31
+  assert.equal(
+    isValidDownloadPath('p-111111111111111111111111111111111'),
+    false,
+  ); // 33
+  assert.equal(
+    isValidDownloadPath('p-gggggggggggggggggggggggggggggggg'),
+    false,
+  );
+  assert.equal(isValidDownloadPath('2222222222222222'), false); // no p- prefix
+  assert.equal(isValidDownloadPath(''), false);
 });
 
 // <16-or-32 hex>.<domain>: the generated profile SNI — same two
-// credential lengths as validDlPath.
-void test('validProfileSni', () => {
+// credential lengths as isValidDownloadPath.
+void test('isValidProfileSni', () => {
   assert.equal(
-    validProfileSni('11111111111111111111111111111111.example.com'),
+    isValidProfileSni('11111111111111111111111111111111.example.com'),
     true,
   );
-  assert.equal(validProfileSni('1111111111111111.example.com'), true);
-  assert.equal(validProfileSni('111111111111111.example.com'), false); // 15
-  assert.equal(validProfileSni('11111111111111111.example.com'), false); // 17
+  assert.equal(isValidProfileSni('1111111111111111.example.com'), true);
+  assert.equal(isValidProfileSni('111111111111111.example.com'), false); // 15
+  assert.equal(isValidProfileSni('11111111111111111.example.com'), false); // 17
   assert.equal(
-    validProfileSni('111111111111111111111111111111111.example.com'),
+    isValidProfileSni('111111111111111111111111111111111.example.com'),
     false,
   ); // 33 hex
   assert.equal(
-    validProfileSni('11111111111111111111111111111111.bad-.com'),
+    isValidProfileSni('11111111111111111111111111111111.bad-.com'),
     false,
   ); // prefix ok, bad domain
-  assert.equal(validProfileSni('example.com'), false); // no hex prefix
-  assert.equal(validProfileSni(''), false);
+  assert.equal(isValidProfileSni('example.com'), false); // no hex prefix
+  assert.equal(isValidProfileSni(''), false);
 });
 
 // the shared exact/and-below host rule: exact matches the name only,
 // below matches the name and every descendant.
-void test('nameRuleMatches', () => {
-  assert.equal(nameRuleMatches('example.com', 'example.com', false), true);
-  assert.equal(nameRuleMatches('example.com', 'other.com', false), false);
+void test('hostMatchesNameRule', () => {
+  assert.equal(hostMatchesNameRule('example.com', 'example.com', false), true);
+  assert.equal(hostMatchesNameRule('example.com', 'other.com', false), false);
   // an exact rule does not match descendants
-  assert.equal(nameRuleMatches('www.example.com', 'example.com', false), false);
+  assert.equal(
+    hostMatchesNameRule('www.example.com', 'example.com', false),
+    false,
+  );
   // a below rule matches the name itself and descendants at any depth
-  assert.equal(nameRuleMatches('example.com', 'example.com', true), true);
-  assert.equal(nameRuleMatches('www.example.com', 'example.com', true), true);
-  assert.equal(nameRuleMatches('a.b.example.com', 'example.com', true), true);
-  assert.equal(nameRuleMatches('other.com', 'example.com', true), false);
+  assert.equal(hostMatchesNameRule('example.com', 'example.com', true), true);
+  assert.equal(
+    hostMatchesNameRule('www.example.com', 'example.com', true),
+    true,
+  );
+  assert.equal(
+    hostMatchesNameRule('a.b.example.com', 'example.com', true),
+    true,
+  );
+  assert.equal(hostMatchesNameRule('other.com', 'example.com', true), false);
   // a suffix lookalike is not below the rule name
-  assert.equal(nameRuleMatches('badexample.com', 'example.com', true), false);
-  assert.equal(nameRuleMatches('badexample.com', 'example.com', false), false);
+  assert.equal(
+    hostMatchesNameRule('badexample.com', 'example.com', true),
+    false,
+  );
+  assert.equal(
+    hostMatchesNameRule('badexample.com', 'example.com', false),
+    false,
+  );
 });
 
 // digits only, ≤ u32 max — the value lands in a '>>> 0' cdb field.
-void test('validQps', () => {
-  assert.equal(validQps('0'), true);
-  assert.equal(validQps('150'), true);
-  assert.equal(validQps('4294967295'), true); // u32 max
-  assert.equal(validQps('4294967296'), false); // would wrap
-  assert.equal(validQps(''), false);
-  assert.equal(validQps('12a'), false);
-  assert.equal(validQps('-1'), false);
-  assert.equal(validQps('1.5'), false);
+void test('isValidQpsLimit', () => {
+  assert.equal(isValidQpsLimit('0'), true);
+  assert.equal(isValidQpsLimit('150'), true);
+  assert.equal(isValidQpsLimit('4294967295'), true); // u32 max
+  assert.equal(isValidQpsLimit('4294967296'), false); // would wrap
+  assert.equal(isValidQpsLimit(''), false);
+  assert.equal(isValidQpsLimit('12a'), false);
+  assert.equal(isValidQpsLimit('-1'), false);
+  assert.equal(isValidQpsLimit('1.5'), false);
 });
 
 // bash [ ] integer

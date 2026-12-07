@@ -17,14 +17,14 @@ import type { ServerContext } from '../runtime/context.ts';
 import { dohHttpStatus } from '../dnsdist/doh.ts';
 import { dotQuery } from '../dnsdist/dot.ts';
 import { statsDrop, threatDrop } from '../dnsdist/stats.ts';
-import { DOH_PATH, dohUrl } from '../pure/doh.ts';
+import { buildDohUrl, DOH_PATH } from '../pure/doh.ts';
 import { profileKey, userKey } from '../pure/format.ts';
 import {
+  isValidAccountId,
+  isValidDownloadPath,
+  isValidName,
+  isValidUserName,
   parseInt64,
-  validAccountId,
-  validDlPath,
-  validName,
-  validUserName,
 } from '../pure/validate.ts';
 import { parseEnvironmentFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
@@ -100,7 +100,7 @@ const dohProbeHttps = async (sni: string): Promise<number> => {
         '%{http_code}',
         '--resolve',
         `${sni}:443:127.0.0.1`,
-        `${dohUrl(sni)}?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE`,
+        `${buildDohUrl(sni)}?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE`,
       ],
       code: curlCode(err as NodeJS.ErrnoException),
       signal: null,
@@ -142,7 +142,7 @@ export const addProfile = async (
 
   // charset checks; the duplicate check runs inside the transaction
   // where it cannot race
-  if (!(validAccountId(acct) && validUserName(user) && validName(prof))) {
+  if (!(isValidAccountId(acct) && isValidUserName(user) && isValidName(prof))) {
     throw new NxdError('invalid', 'use only a-z and 0-9 in names');
   }
   if (prof === 'all') {
@@ -304,7 +304,7 @@ export const deleteProfile = async (
   prof: string,
 ): Promise<void> => {
   requireStoreUser(ctx, acct, user);
-  if (!validName(prof)) {
+  if (!isValidName(prof)) {
     throw new NxdError('invalid', `invalid name: ${prof}`);
   }
 
@@ -350,7 +350,7 @@ export const deleteProfile = async (
   // the download dir and the uuid state file. The dl value is
   // guarded: an empty or crafted dl in a hand-edited row would delete
   // the profile root itself.
-  if (validDlPath(dl)) {
+  if (isValidDownloadPath(dl)) {
     rmSync(join(ctx.profileRoot, dl), { force: true, recursive: true });
   }
   // the uuid state file in both name forms: the pre-split
@@ -514,7 +514,7 @@ export const rotateDownloadPath = async (
   onRendered?.(enddate);
 
   // remove the old download dir — same dl guard as del-profile
-  if (validDlPath(oldDl)) {
+  if (isValidDownloadPath(oldDl)) {
     rmSync(join(ctx.profileRoot, oldDl), { force: true, recursive: true });
   }
 

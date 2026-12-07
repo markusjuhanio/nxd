@@ -17,9 +17,9 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { certEnddate } from '../dnsdist/certs.ts';
-import { dohUrl, MOBILECONFIG_FILE } from '../pure/doh.ts';
+import { buildDohUrl, MOBILECONFIG_FILE_NAME } from '../pure/doh.ts';
 import { profileKey } from '../pure/format.ts';
-import { validDlPath, validProfileSni } from '../pure/validate.ts';
+import { isValidDownloadPath, isValidProfileSni } from '../pure/validate.ts';
 import { programPaths } from '../runtime/bin.ts';
 import { parseEnvironmentFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
@@ -165,10 +165,10 @@ export const updateProfile = async (
 
   // dl joins the install path below and sni lands unescaped in the
   // signed XML — a corrupt store row must fail here, not later
-  if (!validDlPath(dl)) {
+  if (!isValidDownloadPath(dl)) {
     throw new NxdError('invalid', `bad dl for ${profileKey(acct, usr, prof)}`);
   }
-  if (!validProfileSni(row.sni)) {
+  if (!isValidProfileSni(row.sni)) {
     throw new NxdError('invalid', `bad sni for ${profileKey(acct, usr, prof)}`);
   }
 
@@ -178,7 +178,7 @@ export const updateProfile = async (
   const title = profileTitle(usr, prof);
   const [uuid1, uuid2] = profileUuids(ctx, acctName, usr, prof);
   const xml = renderMobileconfig({
-    dohUrl: dohUrl(row.sni),
+    dohUrl: buildDohUrl(row.sni),
     id,
     prof,
     title,
@@ -248,7 +248,7 @@ export const updateProfile = async (
         '-g',
         'root',
         outFile,
-        join(outdir, MOBILECONFIG_FILE),
+        join(outdir, MOBILECONFIG_FILE_NAME),
       ],
       { runner: ctx.dependencies.runner },
     );

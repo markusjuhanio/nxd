@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { validDomain } from '../pure/validate.ts';
+import { isValidDomainName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { type DevinSession, parseSession, SESSION_ID_RE } from './scanner.ts';
@@ -80,7 +80,7 @@ const parseReportArtifact = (name: string, text: string, scanDir: string) => {
     return fieldValue as string;
   };
   const domain = str('input_domain');
-  if (!validDomain(domain)) {
+  if (!isValidDomainName(domain)) {
     invalidReport(name, 'input_domain');
   }
   const scannedAtMs = Date.parse(str('scanned_at'));
