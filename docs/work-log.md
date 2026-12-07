@@ -1,4 +1,4 @@
-## [2026-12-07 18:51] [nxd] [main] readability R9c pure
+## [2026-12-07 18:56] [nxd] [main] readability R9c pure
 
 **Objective & Rationale**: finish roadmap item 9 R9c by making the remaining shared pure helpers read like the API style — clear full-word names and plain-English comments — without changing behavior, output or file locations.
 
@@ -20,7 +20,10 @@
 - Verified: `node --check` passed every changed TypeScript file — command output this session.
 - Verified: production TypeScript string, regex and template literals were unchanged in 39/39 changed files — AST comparison command this session.
 - Verified: change review round 2 had no findings — `.agents/reports/verification-findings.md` read this session.
-- Unverified: deployed server behavior — owner runs the four after-push steps.
+- Verified: `deploy` reported commit `0831f84` deployed — owner confirmation this session.
+- Verified: `file-check` listed only files changed by this deploy — owner confirmation this session.
+- Verified: `file-check accept` reported `baseline saved:` — owner confirmation this session.
+- Verified: `check` reported `network OK · machine OK` with no failing rows — owner confirmation this session.
 
 **Execution Rules**:
 - No behavior or output change; no file moves; update callers, tests and current docs in the same commit.
@@ -31,19 +34,19 @@
 - [x] implement the approved renames and comment cleanup
 - [x] run local checks
 - [x] independent change review
-- [ ] commit and push
-- [ ] owner deploy verification: `deploy`, `file-check`, `file-check accept`, `check`
+- [x] commit and push
+- [x] owner deploy verification: `deploy`, `file-check`, `file-check accept`, `check`
 
 **Blockers**: None
 
-**Files Modified**: 39 production TypeScript files across `api/`, `commands/` and `core/`; 6 test files; `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/{02-profiles-and-filtering,03-security-and-networking}.md`, `docs/manual/06-technologies.md`, `docs/work-log.md`, `docs/work-log-archive/2026-12.md`
+**Files Modified**: 39 production TypeScript files across `api/`, `commands/` and `core/`; 6 test files; `docs/ki/conventions.md`, `docs/ki/core/01-shared-core.md`, `docs/ki/server/{02-profiles-and-filtering,03-security-and-networking}.md`, `docs/manual/06-technologies.md`, `docs/plans/roadmap.md`, `docs/work-log.md`, `docs/work-log-archive/2026-12.md`
 **Plan**: /Users/markus/nxd/.agents/plans/readability-r9c-pure.md
-**Git Context**: None
-**Cycle**: Started 2026-12-07 18:15; Finished -; Plan rounds 2; Change rounds 2; Owner steps 0/4
+**Git Context**: `0831f84 clarify core pure helper names`
+**Cycle**: Started 2026-12-07 18:15; Finished 2026-12-07 18:56; Plan rounds 2; Change rounds 2; Owner steps 4/4
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (0831f84)
+**Deployed**: Yes (0831f84)
+**Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 

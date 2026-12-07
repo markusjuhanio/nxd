@@ -319,7 +319,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 
 - **R9a** `core/pure/format.ts` + callers — **done** 2026-12-07, commit `clarify core formatting helper names`
 - **R9b** `core/runtime` — **done** 2026-12-07, commit `clarify core runtime helper names`
-- **R9c** remaining `core/pure`
+- **R9c** remaining `core/pure` — **done** 2026-12-07, commit `clarify core pure helper names`
 - **R9d** `core/cdb` + `core/store`
 - **R9e** `core/accounts` + `core/users` + `core/profiles`
 - **R9f** `core/lists` + `core/dnsdist`
