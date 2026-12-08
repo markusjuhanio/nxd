@@ -46,20 +46,20 @@ void test('getDetails log window → typed rows', async () => {
   assert.equal(d.other.requests, 5);
   assert.equal(d.other.ipCount, 4);
   assert.deepEqual(d.other.statuses, [
-    { n: 3, v: '200' },
-    { n: 1, v: '500' },
-    { n: 1, v: '404' },
+    { count: 3, value: '200' },
+    { count: 1, value: '500' },
+    { count: 1, value: '404' },
   ]);
   // clients count-desc, tag '-' under the empty dig answer
   assert.deepEqual(d.other.ips, [
-    { n: 2, tag: '-', v: '203.0.113.9' },
-    { n: 1, tag: '-', v: '198.51.100.7' },
-    { n: 1, tag: '-', v: '192.0.2.44' },
+    { count: 2, tag: '-', value: '203.0.113.9' },
+    { count: 1, tag: '-', value: '198.51.100.7' },
+    { count: 1, tag: '-', value: '192.0.2.44' },
   ]);
   assert.deepEqual(d.other.paths, [
-    { n: 1, v: '/wp-login.php' },
-    { n: 1, v: '/dns-abc123?dns=z' },
-    { n: 1, v: '/dns-abc123?dns=y' },
+    { count: 1, value: '/wp-login.php' },
+    { count: 1, value: '/dns-abc123?dns=z' },
+    { count: 1, value: '/dns-abc123?dns=y' },
   ]);
   assert.equal(d.dot.blocked, 1);
   assert.equal(d.dot.connections, 0);

@@ -27,7 +27,7 @@ import { atomicWrite } from '../core/runtime/fsx.ts';
 import { badLines, VALID_ACTION, walkSuffix } from './deploy-scan.ts';
 
 export interface MergedActions {
-  acts: string[];
+  actions: string[];
   touched: (prefix: string) => boolean;
 }
 
@@ -102,7 +102,7 @@ const failValidation = async (
 export const preflight = async (
   ctx: ServerContext,
   io: CommandStreams,
-  ch: ManifestRow[],
+  changedRows: ManifestRow[],
 ): Promise<number | null> => {
   for (const f of [
     ...walkSuffix(`${ctx.repoDir}/server`, '.ts'),
@@ -120,15 +120,18 @@ export const preflight = async (
     }
   }
 
-  for (const row of ch) {
-    if (row.s.startsWith('/etc/sudoers.d/')) {
+  for (const row of changedRows) {
+    if (row.serverPath.startsWith('/etc/sudoers.d/')) {
       try {
-        await run([programPaths.visudo, '-cf', `${ctx.repoDir}/${row.r}`], {
-          runner: ctx.dependencies.runner,
-          stdout: 'ignore',
-        });
+        await run(
+          [programPaths.visudo, '-cf', `${ctx.repoDir}/${row.repoPath}`],
+          {
+            runner: ctx.dependencies.runner,
+            stdout: 'ignore',
+          },
+        );
       } catch {
-        io.stdout.write(`sudoers invalid: ${row.r}\n`);
+        io.stdout.write(`sudoers invalid: ${row.repoPath}\n`);
         return 1;
       }
     }
@@ -167,45 +170,48 @@ export const snapshotPrev = (prevDir: string): void => {
 // for the next deploy.
 export const recordPendingActions = (
   pendingPath: string,
-  ch: ManifestRow[],
+  changedRows: ManifestRow[],
   pending: string[],
 ): MergedActions => {
-  const act: string[] = [];
-  for (const row of ch) {
+  const actionList: string[] = [];
+  for (const row of changedRows) {
     // systemd unit rows imply daemon-reload; drop-in dirs and timers
     // also restart the affected unit
-    if (row.s.startsWith('/etc/systemd/system/')) {
-      if (row.s.includes('.service.d/')) {
-        act.push('daemon-reload', `restart:${basename(dirname(row.s), '.d')}`);
-      } else if (row.s.endsWith('.timer')) {
-        act.push('daemon-reload', `restart:${basename(row.s)}`);
+    if (row.serverPath.startsWith('/etc/systemd/system/')) {
+      if (row.serverPath.includes('.service.d/')) {
+        actionList.push(
+          'daemon-reload',
+          `restart:${basename(dirname(row.serverPath), '.d')}`,
+        );
+      } else if (row.serverPath.endsWith('.timer')) {
+        actionList.push('daemon-reload', `restart:${basename(row.serverPath)}`);
       } else {
-        act.push('daemon-reload');
+        actionList.push('daemon-reload');
       }
     }
-    if (row.a !== 'none' && row.a !== '') {
-      act.push(row.a);
+    if (row.postAction !== 'none' && row.postAction !== '') {
+      actionList.push(row.postAction);
     }
   }
 
-  act.push(...pending);
-  const acts = [...new Set(act)].sort();
+  actionList.push(...pending);
+  const actions = [...new Set(actionList)].sort();
 
   // the linter gate keys off the changed files' server paths, not the
   // action text — a config row with `after: none` still gets its
   // syntax check
   const touched = (prefix: string): boolean =>
-    ch.some((row) => row.s.startsWith(prefix));
+    changedRows.some((row) => row.serverPath.startsWith(prefix));
 
   // save the merged post-actions before copying: any stop — a copy
   // error, an action failure, a kill — leaves the file for the next
   // deploy. An empty file still marks links-step work.
   atomicWrite(
     pendingPath,
-    acts.length === 0 ? '' : `${acts.join('\n')}\n`,
+    actions.length === 0 ? '' : `${actions.join('\n')}\n`,
     0o644,
   );
-  return { acts, touched };
+  return { actions, touched };
 };
 
 // copy loop; --backup moves overwritten AND deleted
@@ -215,65 +221,65 @@ export const recordPendingActions = (
 export const copyChanges = async (
   ctx: ServerContext,
   io: CommandStreams,
-  ch: ManifestRow[],
+  changedRows: ManifestRow[],
   prevDir: string,
 ): Promise<number | { added: string[] }> => {
   const added: string[] = [];
-  for (const row of ch) {
-    const src = `${ctx.repoDir}/${row.r}`;
-    if (row.m === 'dir') {
+  for (const row of changedRows) {
+    const src = `${ctx.repoDir}/${row.repoPath}`;
+    if (row.mode === 'dir') {
       const before = new Set(
-        existsSync(row.s)
-          ? readdirSync(row.s, { encoding: 'utf8', recursive: true })
+        existsSync(row.serverPath)
+          ? readdirSync(row.serverPath, { encoding: 'utf8', recursive: true })
           : [],
       );
-      const target = row.s.replace(/\/+$/, '');
+      const target = row.serverPath.replace(/\/+$/, '');
       const missing: string[] = [];
       for (let p = target; p !== dirname(p) && !existsSync(p); p = dirname(p)) {
         missing.push(p);
       }
       try {
-        mkdirSync(row.s, { recursive: true });
+        mkdirSync(row.serverPath, { recursive: true });
         await run(
           [
             programPaths.rsync,
             '-rlpc',
             '--delete',
             '--backup',
-            `--backup-dir=${prevDir}${row.s}`,
+            `--backup-dir=${prevDir}${row.serverPath}`,
             src,
-            row.s,
+            row.serverPath,
           ],
           { runner: ctx.dependencies.runner, stdout: 'inherit' },
         );
       } catch {
         io.stdout.write(
-          `copy failed: ${row.r}, deploy stopped (not marked as deployed)\n`,
+          `copy failed: ${row.repoPath}, deploy stopped (not marked as deployed)\n`,
         );
         return 1;
       }
 
-      for (const p of readdirSync(row.s, {
+      for (const p of readdirSync(row.serverPath, {
         encoding: 'utf8',
         recursive: true,
       })) {
         if (!before.has(p)) {
-          added.push(join(row.s, p));
+          added.push(join(row.serverPath, p));
         }
       }
       added.push(...missing);
     } else {
-      if (existsSync(row.s)) {
-        const prevFile = `${prevDir}${row.s}`;
+      if (existsSync(row.serverPath)) {
+        const prevFile = `${prevDir}${row.serverPath}`;
         mkdirSync(dirname(prevFile), { recursive: true });
-        await run([programPaths.cp, '-p', row.s, prevFile], {
+        await run([programPaths.cp, '-p', row.serverPath, prevFile], {
           runner: ctx.dependencies.runner,
           stdout: 'inherit',
         });
       } else {
-        added.push(row.s);
+        added.push(row.serverPath);
         for (
-          let p = dirname(row.s);
+          let p = dirname(row.serverPath);
           p !== dirname(p) && !existsSync(p);
           p = dirname(p)
         ) {
@@ -281,7 +287,7 @@ export const copyChanges = async (
         }
       }
 
-      const [owner, group] = row.o.split(':');
+      const [owner, group] = row.owner.split(':');
       await run(
         [
           programPaths.install,
@@ -291,9 +297,9 @@ export const copyChanges = async (
           '-g',
           group,
           '-m',
-          row.m,
+          row.mode,
           src,
-          row.s,
+          row.serverPath,
         ],
         { runner: ctx.dependencies.runner, stdout: 'inherit' },
       );
@@ -371,21 +377,21 @@ export const linterGate = async (
 export const runPostActions = async (
   ctx: ServerContext,
   io: CommandStreams,
-  acts: string[],
+  actions: string[],
   prevDir: string,
   added: string[],
 ): Promise<number | null> => {
   try {
-    for (const x of acts) {
+    for (const action of actions) {
       // a hand-made pending line is not manifest-checked — re-check
       // the merged action so an option-shaped payload (restart:--force)
       // lands on the unknown-action throw instead of systemctl/apt-get
-      if (!VALID_ACTION.test(x)) {
-        throw new NxdError('invalid', `unknown post-action: ${x}`);
+      if (!VALID_ACTION.test(action)) {
+        throw new NxdError('invalid', `unknown post-action: ${action}`);
       }
 
-      if (x.startsWith('apt-install:')) {
-        const pkg = x.slice('apt-install:'.length);
+      if (action.startsWith('apt-install:')) {
+        const pkg = action.slice('apt-install:'.length);
         try {
           await run([programPaths.aptGet, 'update'], {
             runner: ctx.dependencies.runner,
@@ -402,12 +408,12 @@ export const runPostActions = async (
           );
           return 1;
         }
-      } else if (x === 'daemon-reload') {
+      } else if (action === 'daemon-reload') {
         await run([programPaths.systemctl, 'daemon-reload'], {
           runner: ctx.dependencies.runner,
           stdout: 'inherit',
         });
-      } else if (x === 'ufw-reload') {
+      } else if (action === 'ufw-reload') {
         const r = await run([programPaths.ufw, 'reload'], {
           allowFail: true,
           runner: ctx.dependencies.runner,
@@ -423,23 +429,23 @@ export const runPostActions = async (
           io.stdout.write('ufw reload failed, previous rules restored\n');
           return 1;
         }
-      } else if (x.startsWith('reload:')) {
+      } else if (action.startsWith('reload:')) {
         await run(
-          [programPaths.systemctl, 'reload', x.slice('reload:'.length)],
+          [programPaths.systemctl, 'reload', action.slice('reload:'.length)],
           {
             runner: ctx.dependencies.runner,
             stdout: 'inherit',
           },
         );
-      } else if (x.startsWith('restart:')) {
+      } else if (action.startsWith('restart:')) {
         await run(
-          [programPaths.systemctl, 'restart', x.slice('restart:'.length)],
+          [programPaths.systemctl, 'restart', action.slice('restart:'.length)],
           {
             runner: ctx.dependencies.runner,
             stdout: 'inherit',
           },
         );
-      } else if (x === 'npm-ci') {
+      } else if (action === 'npm-ci') {
         await run([programPaths.npm, 'ci', '--omit=dev'], {
           cwd: dirname(ctx.repoDir),
           runner: ctx.dependencies.runner,
@@ -448,7 +454,7 @@ export const runPostActions = async (
       } else {
         // a pending line outside the vocabulary (hand-made or from an
         // older deploy) fails loudly — the pending file survives
-        throw new NxdError('invalid', `unknown post-action: ${x}`);
+        throw new NxdError('invalid', `unknown post-action: ${action}`);
       }
     }
   } catch (err) {
@@ -466,10 +472,10 @@ export const applyLinks = (
   linkChanges: PendingLink[],
   stale: string[],
 ): void => {
-  for (const { l, t } of linkChanges) {
-    rmSync(l, { force: true });
-    symlinkSync(t, l);
-    io.stdout.write(`link: ${l}\n`);
+  for (const { linkPath, targetPath } of linkChanges) {
+    rmSync(linkPath, { force: true });
+    symlinkSync(targetPath, linkPath);
+    io.stdout.write(`link: ${linkPath}\n`);
   }
 
   // remove stale /opt/nxd/ links not in server/links

@@ -39,10 +39,35 @@ export interface OwnTarget {
 }
 
 // The argument pair the domain commands resolve: an account id, or an
-// account + user + profile/'all' triple. Commands build it from argv;
+// account + user + profile/'all' triple. parseOwnTargetArgs builds it
+// from argv;
 // resolveOwnTarget checks the names and the existence.
 export type OwnTargetSpec =
   { acct: string } | { account: string; profile: string; user: string };
+
+// parseOwnTargetArgs reads the leading target arguments every
+// own-domain command takes: '@<account>' consumes one argument, the
+// '<account> <user> <profile|all>' shape consumes three. It throws
+// 'usage' when the target arguments are missing; the command passes
+// its usage text and checks the arguments that follow the target.
+export const parseOwnTargetArgs = (
+  args: string[],
+  usage: string,
+): { remainingArgs: string[]; targetSpec: OwnTargetSpec } => {
+  if (args.length > 0 && args[0].startsWith('@')) {
+    return {
+      remainingArgs: args.slice(1),
+      targetSpec: { acct: args[0].slice(1) },
+    };
+  }
+  if (args.length < 3) {
+    throw new NxdError('usage', usage);
+  }
+  return {
+    remainingArgs: args.slice(3),
+    targetSpec: { account: args[0], profile: args[2], user: args[1] },
+  };
+};
 
 // resolveOwnTarget throws NxdError — 'invalid' for a bad or ambiguous
 // name, 'not-found' for an unknown account, user or profile. The

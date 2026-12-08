@@ -22,6 +22,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { ServerContext } from '../runtime/context.ts';
 import type { Runner } from '../runtime/exec.ts';
 
+import { splitOutputLines } from '../pure/format.ts';
 import { run } from '../runtime/exec.ts';
 import { isFile } from '../runtime/fsx.ts';
 import { trapSignals } from '../runtime/signals.ts';
@@ -83,14 +84,6 @@ const isUnsafeArchiveMemberName = (name: string): boolean => {
 // member names come one per line from `tar tf`/`tar tzf` stdout.
 const hasUnsafeArchiveMemberNames = (list: string): boolean => {
   return splitOutputLines(list).some(isUnsafeArchiveMemberName);
-};
-
-const splitOutputLines = (text: string): string[] => {
-  const lines = text.split('\n');
-  if (lines.at(-1) === '') {
-    lines.pop();
-  }
-  return lines;
 };
 
 // One PASS/FAIL/INFO check row — the command renders it:

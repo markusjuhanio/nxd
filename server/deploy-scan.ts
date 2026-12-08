@@ -8,14 +8,15 @@ import { basename, dirname, join } from 'node:path';
 import type { CommandStreams } from '../core/runtime/cli.ts';
 import type { ServerContext } from '../core/runtime/context.ts';
 
+import { splitOutputLines } from '../core/pure/format.ts';
 import { programPaths } from '../core/runtime/bin.ts';
 import { confirm } from '../core/runtime/cli.ts';
 import { exitCodeForChildResult, run } from '../core/runtime/exec.ts';
 import { atomicWrite, readIfExists } from '../core/runtime/fsx.ts';
 
 export interface LinkRow {
-  l: string;
-  t: string;
+  linkPath: string;
+  targetPath: string;
 }
 
 export interface ManifestLinks {
@@ -24,11 +25,11 @@ export interface ManifestLinks {
 }
 
 export interface ManifestRow {
-  a: string;
-  m: string;
-  o: string;
-  r: string;
-  s: string;
+  mode: string;
+  owner: string;
+  postAction: string;
+  repoPath: string;
+  serverPath: string;
 }
 
 export interface PendingLink extends LinkRow {
@@ -41,7 +42,7 @@ export interface PendingState {
 }
 
 export interface ScanResult {
-  ch: ManifestRow[];
+  changedRows: ManifestRow[];
   linkChanges: PendingLink[];
   removals: string[];
   stale: string[];
@@ -52,11 +53,18 @@ export interface ScanResult {
 const parseManifest = (text: string): ManifestRow[] => {
   const rows: ManifestRow[] = [];
   for (const line of text.split('\n')) {
-    const [r = '', s = '', o = '', m = '', ...rest] = line.split('|');
-    if (r === '' || r.startsWith('#')) {
+    const [repoPath = '', serverPath = '', owner = '', mode = '', ...rest] =
+      line.split('|');
+    if (repoPath === '' || repoPath.startsWith('#')) {
       continue;
     }
-    rows.push({ a: rest.join('|'), m, o, r, s });
+    rows.push({
+      mode,
+      owner,
+      postAction: rest.join('|'),
+      repoPath,
+      serverPath,
+    });
   }
   return rows;
 };
@@ -83,8 +91,8 @@ const parseLinks = (text: string): LinkRow[] => {
 
     rows.push(
       i < 0
-        ? { l: line, t: '' }
-        : { l: line.slice(0, i), t: line.slice(i + 1) },
+        ? { linkPath: line, targetPath: '' }
+        : { linkPath: line.slice(0, i), targetPath: line.slice(i + 1) },
     );
   }
   return rows;
@@ -95,9 +103,13 @@ const parseLinks = (text: string): LinkRow[] => {
 // the target under the deploy root dirname(repoDir) (/opt/nxd/);
 // dot-names and `..` target segments are rejected too. A bad row fails
 // the deploy like a bad manifest post-action.
-const validLinkRow = (ctx: ServerContext, l: string, t: string): boolean => {
-  const dir = dirname(l);
-  const name = basename(l);
+const validLinkRow = (
+  ctx: ServerContext,
+  linkPath: string,
+  targetPath: string,
+): boolean => {
+  const dir = dirname(linkPath);
+  const name = basename(linkPath);
   const nameOk =
     (dir === ctx.binDir || dir === ctx.sbinDir) &&
     name !== '' &&
@@ -105,37 +117,37 @@ const validLinkRow = (ctx: ServerContext, l: string, t: string): boolean => {
     name !== '..';
   return (
     nameOk &&
-    t.startsWith(`${dirname(ctx.repoDir)}/`) &&
-    !t.split('/').includes('..')
+    targetPath.startsWith(`${dirname(ctx.repoDir)}/`) &&
+    !targetPath.split('/').includes('..')
   );
 };
 
-// server/manifest rows feed root-run rsync + install: r is the repo
-// source (must stay inside the checkout — relative, no `..` segment)
-// and s the server target (absolute, no `..` segment — a
+// server/manifest rows feed root-run rsync + install: repoPath is the
+// repo source (must stay inside the checkout — relative, no `..`
+// segment) and serverPath the server target (absolute, no `..` segment — a
 // `/etc/../etc/sudoers.d/x` would slip past the visudo prefix check).
 // A bad row fails the deploy like a bad post-action.
-const validManifestRow = (r: string, s: string): boolean =>
-  !r.startsWith('/') &&
-  !r.split('/').includes('..') &&
-  s.startsWith('/') &&
-  !s.split('/').includes('..');
+const validManifestRow = (repoPath: string, serverPath: string): boolean =>
+  !repoPath.startsWith('/') &&
+  !repoPath.split('/').includes('..') &&
+  serverPath.startsWith('/') &&
+  !serverPath.split('/').includes('..');
 
 // rows whose live link differs — a missing path or a non-symlink file
 // at the link path counts (the apply replaces it); replacesFile marks
 // the destructive case for the pre-prompt list.
 const pendingLinks = (rows: LinkRow[]): PendingLink[] => {
   const out: PendingLink[] = [];
-  for (const { l, t } of rows) {
+  for (const { linkPath, targetPath } of rows) {
     let cur = '';
     let replacesFile = false;
     try {
-      cur = readlinkSync(l);
+      cur = readlinkSync(linkPath);
     } catch {
-      replacesFile = existsSync(l);
+      replacesFile = existsSync(linkPath);
     }
-    if (cur !== t) {
-      out.push({ l, replacesFile, t });
+    if (cur !== targetPath) {
+      out.push({ linkPath, replacesFile, targetPath });
     }
   }
   return out;
@@ -184,8 +196,8 @@ const scanDirRow = async (
       '--delete',
       '--dry-run',
       '--itemize-changes',
-      `${ctx.repoDir}/${row.r}`,
-      row.s,
+      `${ctx.repoDir}/${row.repoPath}`,
+      row.serverPath,
     ],
     // show rsync's stderr: its own error reaches the user instead of
     // a silent exit
@@ -201,7 +213,7 @@ const scanDirRow = async (
     if (line.startsWith('*deleting')) {
       const p = deletionPath(line);
       if (p !== '') {
-        removals.push(`${row.s}${p}`);
+        removals.push(`${row.serverPath}${p}`);
       }
     }
   }
@@ -214,12 +226,14 @@ const scanFileRow = async (
   ctx: ServerContext,
   row: ManifestRow,
 ): Promise<boolean> => {
-  if (!existsSync(row.s)) {
+  if (!existsSync(row.serverPath)) {
     return true;
   }
   let same = false;
   try {
-    same = readFileSync(`${ctx.repoDir}/${row.r}`).equals(readFileSync(row.s));
+    same = readFileSync(`${ctx.repoDir}/${row.repoPath}`).equals(
+      readFileSync(row.serverPath),
+    );
   } catch {
     /* a missing/unreadable side counts as differ — same stays false */
   }
@@ -227,12 +241,12 @@ const scanFileRow = async (
     return true;
   }
 
-  const st = await run([programPaths.stat, '-c', '%a|%U:%G', row.s], {
+  const st = await run([programPaths.stat, '-c', '%a|%U:%G', row.serverPath], {
     allowFail: true, // a failed stat leaves '' → the row differs
     runner: ctx.dependencies.runner,
     stderr: 'ignore',
   });
-  return st.stdout.trim() !== `${row.m}|${row.o}`;
+  return st.stdout.trim() !== `${row.mode}|${row.owner}`;
 };
 
 // stale links: symlinks in binDir/sbinDir whose target starts with the
@@ -267,10 +281,7 @@ const staleLinkList = (
 
 // lines that fail the regex, first 3 only, emitted as '<lineno>:<line>'.
 export const badLines = (text: string, re: RegExp): string[] => {
-  const lines = text.split('\n');
-  if (lines.at(-1) === '') {
-    lines.pop();
-  }
+  const lines = splitOutputLines(text);
   const bad: string[] = [];
   for (const [i, line] of lines.entries()) {
     if (!re.test(line)) {
@@ -418,10 +429,7 @@ export const printStatusHeader = async (
         stderr: 'ignore',
       },
     );
-    const lines = log.stdout.split('\n');
-    if (lines.at(-1) === '') {
-      lines.pop();
-    }
+    const lines = splitOutputLines(log.stdout);
     for (const l of lines.slice(0, 10)) {
       io.stdout.write(`${l}\n`);
     }
@@ -440,25 +448,24 @@ export const loadManifestLinks = (
     readIfExists(`${ctx.repoDir}/server/manifest`) ?? '',
   );
   for (const row of manifestRows) {
-    if (!validManifestRow(row.r, row.s)) {
-      io.stdout.write(
-        `invalid path in server/manifest:\n${row.r}|${row.s}|${row.o}|${row.m}|${row.a}\n`,
-      );
+    const line = `${row.repoPath}|${row.serverPath}|${row.owner}|${row.mode}|${row.postAction}`;
+    if (!validManifestRow(row.repoPath, row.serverPath)) {
+      io.stdout.write(`invalid path in server/manifest:\n${line}\n`);
       return 1;
     }
-    if (row.a !== '' && !VALID_ACTION.test(row.a)) {
-      io.stdout.write(
-        `invalid post-action in server/manifest:\n${row.r}|${row.s}|${row.o}|${row.m}|${row.a}\n`,
-      );
+    if (row.postAction !== '' && !VALID_ACTION.test(row.postAction)) {
+      io.stdout.write(`invalid post-action in server/manifest:\n${line}\n`);
       return 1;
     }
   }
   const linkRows = parseLinks(
     readIfExists(`${ctx.repoDir}/server/links`) ?? '',
   );
-  for (const r of linkRows) {
-    if (!validLinkRow(ctx, r.l, r.t)) {
-      io.stdout.write(`invalid link row in server/links:\n${r.l}|${r.t}\n`);
+  for (const row of linkRows) {
+    if (!validLinkRow(ctx, row.linkPath, row.targetPath)) {
+      io.stdout.write(
+        `invalid link row in server/links:\n${row.linkPath}|${row.targetPath}\n`,
+      );
       return 1;
     }
   }
@@ -472,25 +479,28 @@ export const scanChanges = async (
   manifestRows: ManifestRow[],
   linkRows: LinkRow[],
 ): Promise<ScanResult> => {
-  const ch: ManifestRow[] = [];
+  const changedRows: ManifestRow[] = [];
   const removals: string[] = [];
   for (const row of manifestRows) {
-    if (row.m === 'dir') {
+    if (row.mode === 'dir') {
       const d = await scanDirRow(ctx, row);
       if (d.changed) {
-        ch.push(row);
+        changedRows.push(row);
         removals.push(...d.removals);
       }
     } else if (await scanFileRow(ctx, row)) {
-      ch.push(row);
+      changedRows.push(row);
     }
   }
 
-  const stale = staleLinkList(ctx, new Set(linkRows.map((r) => r.l)));
+  const stale = staleLinkList(
+    ctx,
+    new Set(linkRows.map((row) => row.linkPath)),
+  );
   // links needing work feed the in-sync check, the pre-prompt list
   // and the apply loop alike — a links-only commit is real work.
   const linkChanges = pendingLinks(linkRows);
-  return { ch, linkChanges, removals, stale };
+  return { changedRows, linkChanges, removals, stale };
 };
 
 // post-copy work a failed deploy left behind: the file's lines plus
@@ -511,7 +521,7 @@ export const inSyncExit = (
   headId: string,
 ): number | null => {
   if (
-    scan.ch.length === 0 &&
+    scan.changedRows.length === 0 &&
     scan.stale.length === 0 &&
     scan.linkChanges.length === 0 &&
     !pending.exists
@@ -532,10 +542,10 @@ export const printDiff = (
   scan: ScanResult,
   pending: PendingState,
 ): void => {
-  if (scan.ch.length > 0) {
+  if (scan.changedRows.length > 0) {
     io.stdout.write('files that differ:\n');
-    for (const row of scan.ch) {
-      io.stdout.write(`  ${row.r}\n`);
+    for (const row of scan.changedRows) {
+      io.stdout.write(`  ${row.repoPath}\n`);
     }
   }
   if (scan.removals.length > 0 || scan.stale.length > 0) {
@@ -551,7 +561,7 @@ export const printDiff = (
     io.stdout.write('links to create or repoint:\n');
     for (const c of scan.linkChanges) {
       io.stdout.write(
-        `  ${c.l} -> ${c.t}${c.replacesFile ? ' (replaces an existing file)' : ''}\n`,
+        `  ${c.linkPath} -> ${c.targetPath}${c.replacesFile ? ' (replaces an existing file)' : ''}\n`,
       );
     }
   }

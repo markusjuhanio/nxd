@@ -114,20 +114,20 @@ export const main = async (
       return 0;
     }
 
-    const preflightCode = await preflight(ctx, io, scan.ch);
+    const preflightCode = await preflight(ctx, io, scan.changedRows);
     if (preflightCode !== null) {
       return preflightCode;
     }
 
     snapshotPrev(prevDir);
 
-    const { acts, touched } = recordPendingActions(
+    const { actions, touched } = recordPendingActions(
       pendingPath,
-      scan.ch,
+      scan.changedRows,
       pending.lines,
     );
 
-    const copied = await copyChanges(ctx, io, scan.ch, prevDir);
+    const copied = await copyChanges(ctx, io, scan.changedRows, prevDir);
     if (typeof copied === 'number') {
       return copied;
     }
@@ -140,7 +140,7 @@ export const main = async (
     const actionsCode = await runPostActions(
       ctx,
       io,
-      acts,
+      actions,
       prevDir,
       copied.added,
     );
@@ -150,7 +150,7 @@ export const main = async (
 
     applyLinks(io, scan.linkChanges, scan.stale);
     dropPendingRecord(pendingPath);
-    recordDeploy(ctx, io, lastPath, headId, scan.ch.length);
+    recordDeploy(ctx, io, lastPath, headId, scan.changedRows.length);
     return 0;
   } catch (err) {
     if (err instanceof ExecError) {

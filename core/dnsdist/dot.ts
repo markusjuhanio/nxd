@@ -1,8 +1,9 @@
 // core/dnsdist/dot.ts — an in-process DoT A query against dnsdist's
 // loopback :853 listener. It runs in-process so the profile's DoT name
-// never reaches a child's argv. The wire shape mirrors DOT_PROBE_QUERY in
-// core/checks/probes.ts: id 0x1234, RD, one A question, and an EDNS OPT
-// trailer because the DNS4EU fallback drops EDNS-less TCP queries.
+// never reaches a child's argv. The wire shape is shared with the DoT
+// probe in core/checks/probes.ts: id 0x1234, RD, one A question, and an
+// EDNS OPT trailer because the DNS4EU fallback drops EDNS-less TCP
+// queries.
 import { connect as tlsConnect } from 'node:tls';
 
 import { encodeDnsWireName } from '../cdb/names.ts';
@@ -21,7 +22,7 @@ export type DotQuery = (options: {
 export const buildDotQueryFrame = (name: string): Buffer => {
   const encodedName = encodeDnsWireName(name);
   const message = Buffer.alloc(12 + encodedName.length + 4 + 11);
-  message.writeUInt16BE(0x1234, 0); // Query id, the same probe marker as DOT_PROBE_QUERY.
+  message.writeUInt16BE(0x1234, 0); // Query id, the probe marker.
   message.writeUInt16BE(0x0100, 2); // Flags: recursion desired.
   message.writeUInt16BE(1, 4); // Question count.
   message.writeUInt16BE(0, 6); // Answer count.

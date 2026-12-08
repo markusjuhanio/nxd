@@ -7,6 +7,7 @@ import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import {
+  fileCheckStderr,
   formatFileCheckStatus,
   runFileCheck,
 } from '../../core/checks/files.ts';
@@ -19,7 +20,7 @@ export const main = async (
   io: CommandStreams,
 ): Promise<number> => {
   const r = await runFileCheck(ctx, { accept: args[0] === 'accept' });
-  io.stderr.write(r.diagnostics + (r.crash === null ? '' : `${r.crash}\n`));
+  io.stderr.write(fileCheckStderr(r));
   // the only nonzero exit is a missing baseline; a
   // mid-run crash is reported through `crash`
   if (r.kind === 'no-baseline') {

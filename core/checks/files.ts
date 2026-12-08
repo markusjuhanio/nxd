@@ -9,7 +9,11 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { compareStrings, formatLocalIsoDateTime } from '../pure/format.ts';
+import {
+  compareStrings,
+  formatLocalIsoDateTime,
+  splitOutputLines,
+} from '../pure/format.ts';
 import { programPaths } from '../runtime/bin.ts';
 import { pipe } from '../runtime/exec-pipe.ts';
 import { ExecError, run } from '../runtime/exec.ts';
@@ -58,10 +62,7 @@ const createFileSnapshot = async (
     { allowFail: true, runner: context.dependencies.runner, stderr: 'ignore' },
   );
 
-  const lines = `${files.last.stdout}${links.stdout}`.split('\n');
-  if (lines.at(-1) === '') {
-    lines.pop();
-  }
+  const lines = splitOutputLines(`${files.last.stdout}${links.stdout}`);
   lines.sort(compareStrings);
 
   return {
@@ -83,12 +84,8 @@ export const diffFileSnapshots = (
 ): string[] => {
   const parseSnapshotText = (text: string): Map<string, string> => {
     const map = new Map<string, string>();
-    const lines = text.split('\n');
-    if (lines.at(-1) === '') {
-      lines.pop();
-    }
 
-    for (const line of lines) {
+    for (const line of splitOutputLines(text)) {
       const firstTabIndex = line.indexOf('\t');
       const key = firstTabIndex < 0 ? line : line.slice(0, firstTabIndex);
       let value = '';
@@ -152,6 +149,14 @@ export const formatFileCheckStatus = (result: FileCheckResult): string => {
     case 'no-baseline':
       return 'no baseline yet. run: file-check accept';
   }
+};
+
+// The stderr text the report readers forward: the collected
+// diagnostics plus one crash line when the run died mid-way.
+export const fileCheckStderr = (result: FileCheckResult): string => {
+  return (
+    result.diagnostics + (result.crash === null ? '' : `${result.crash}\n`)
+  );
 };
 
 export const runFileCheck = async (

@@ -8,7 +8,10 @@
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { blocklistSummary } from '../../core/pure/format.ts';
+import {
+  blocklistSummary,
+  formatBundleStatus,
+} from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { publishFullCdbBundle } from '../../core/store/publish.ts';
 
@@ -23,7 +26,7 @@ export const main = async (
   io.stdout.write(`users.cdb: ${r.users.keys} keys\n`);
   io.stdout.write(`config.cdb: ${r.config.keys} keys\n`);
   io.stdout.write(
-    `bundle: ${r.result.status === 'unchanged' ? 'unchanged' : `v${r.result.version}`}\n`,
+    `bundle: ${formatBundleStatus(r.result.status, r.result.version)}\n`,
   );
   return 0;
 };

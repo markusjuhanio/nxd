@@ -11,7 +11,10 @@ import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { updateLists } from '../../core/lists/fetch.ts';
-import { blocklistSummary } from '../../core/pure/format.ts';
+import {
+  blocklistSummary,
+  formatBundleStatus,
+} from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { runJob } from '../../core/system/jobs.ts';
@@ -40,7 +43,7 @@ export const main = async (
     if (bundle !== null) {
       io.stdout.write(`${blocklistSummary(bundle)}\n`);
       io.stdout.write(
-        `bundle: ${bundle.status === 'unchanged' ? 'unchanged' : `v${bundle.version}`}\n`,
+        `bundle: ${formatBundleStatus(bundle.status, bundle.version)}\n`,
       );
     }
 

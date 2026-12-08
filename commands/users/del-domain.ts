@@ -4,12 +4,12 @@
 // core/users/own-domains.ts deleteOwnDomain.
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
-import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import {
   deleteOwnDomain,
+  parseOwnTargetArgs,
   requireOwnDomain,
   resolveOwnTarget,
 } from '../../core/users/own-domains.ts';
@@ -24,42 +24,26 @@ export const main = async (
 ): Promise<number> => {
   // arg order: usage on the missing target args first, then target
   // resolution, then the domain count/parse
-  if (args.length === 0) {
+  const { remainingArgs, targetSpec } = parseOwnTargetArgs(args, USAGE);
+  const target = resolveOwnTarget(ctx, targetSpec);
+  if (remainingArgs.length !== 1) {
     throw new NxdError('usage', USAGE);
   }
-  const first = args[0];
-  let spec: OwnTargetSpec;
-  let rest: string[];
-  if (first.startsWith('@')) {
-    spec = { acct: first.slice(1) };
-    rest = args.slice(1);
-  } else {
-    if (args.length < 3) {
-      throw new NxdError('usage', USAGE);
-    }
-    spec = { account: args[0], profile: args[2], user: args[1] };
-    rest = args.slice(3);
-  }
-
-  const t = resolveOwnTarget(ctx, spec);
-  if (rest.length !== 1) {
-    throw new NxdError('usage', USAGE);
-  }
-  const domainArg = rest[0];
-  const dom = requireOwnDomain(domainArg);
+  const domainArg = remainingArgs[0];
+  const domain = requireOwnDomain(domainArg);
 
   // deleteOwnDomain returns false when no row was removed, which
   // means there was no rule for this domain
-  const removed = await deleteOwnDomain(ctx, t, dom);
+  const removed = await deleteOwnDomain(ctx, target, domain);
 
   if (!removed) {
     throw new NxdError(
       'not-found',
-      `no own rule for ${domainArg} at ${t.label} (see show-domains)`,
+      `no own rule for ${domainArg} at ${target.label} (see show-domains)`,
     );
   }
 
-  io.stdout.write(`removed: ${domainArg} from ${t.label}\n`);
+  io.stdout.write(`removed: ${domainArg} from ${target.label}\n`);
   return 0;
 };
 

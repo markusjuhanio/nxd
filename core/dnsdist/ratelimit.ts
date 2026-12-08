@@ -4,7 +4,11 @@
 // the profile key too.
 import type { ServerContext } from '../runtime/context.ts';
 
-import { parseLeadingNumber, sortByNumberDescending } from '../pure/format.ts';
+import {
+  parseLeadingNumber,
+  sortByNumberDescending,
+  splitOutputLines,
+} from '../pure/format.ts';
 import { isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
 export interface RateLimitEntry {
@@ -23,10 +27,7 @@ export interface RateLimitStats {
 // without '=' gets an empty value. A trailing newline does not create an
 // empty record, but empty lines in the middle do produce ''/'' rows.
 export const parseRateLimitEntries = (text: string): RateLimitEntry[] => {
-  const lines = text.split('\n');
-  if (lines.at(-1) === '') {
-    lines.pop();
-  }
+  const lines = splitOutputLines(text);
   return lines.map((line) => {
     const firstEqualsIndex = line.indexOf('=');
     const key = firstEqualsIndex < 0 ? line : line.slice(0, firstEqualsIndex);

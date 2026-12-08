@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { buildDohUrl, buildMobileconfigUrl } from '../pure/doh.ts';
-import { profileKey, userKey } from '../pure/format.ts';
+import { profileKey, splitOutputLines, userKey } from '../pure/format.ts';
 import { isValidDownloadPath, isValidProfileSni } from '../pure/validate.ts';
 import { programPaths } from '../runtime/bin.ts';
 import { parseEnvironmentFile } from '../runtime/config.ts';
@@ -217,10 +217,7 @@ export const buildPublicPage = async (
   if (templateText === null) {
     throw new NxdError('failed', `cannot read ${context.publicPageTemplate}`);
   }
-  const templateLines = templateText.split('\n');
-  if (templateLines.at(-1) === '') {
-    templateLines.pop(); // a trailing newline is not a line
-  }
+  const templateLines = splitOutputLines(templateText);
 
   const tabsHtml = tabLines.join('');
   const outputLines: string[] = [];

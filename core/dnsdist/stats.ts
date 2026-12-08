@@ -12,6 +12,7 @@ import {
   formatLocalDate,
   legacyUserKey,
   parseLeadingNumber,
+  splitOutputLines,
   userKey,
 } from '../pure/format.ts';
 import { atomicWrite, isReadableFile, readIfExists } from '../runtime/fsx.ts';
@@ -139,10 +140,7 @@ export const readAllTimeStatsTotals = (context: ServerContext): StatsTotals => {
     statsText += readIfExists(`${context.statsDir}/${fileName}`) ?? '';
   }
 
-  const lines = statsText.split('\n');
-  if (lines.at(-1) === '') {
-    lines.pop();
-  }
+  const lines = splitOutputLines(statsText);
   for (const line of lines) {
     const fields = line.split(/\s+/).filter((field) => field !== '');
     if (fields[0] === '_all') {
@@ -182,10 +180,7 @@ export const trimStatsAndThreatLogs = (
       continue; // An unreadable entry is skipped.
     }
 
-    const lines = text.split('\n');
-    if (lines.at(-1) === '') {
-      lines.pop();
-    }
+    const lines = splitOutputLines(text);
 
     // A file whose rows are all "_all" is already fully trimmed.
     if (!lines.some((line) => !line.startsWith('_all '))) {
@@ -233,33 +228,28 @@ const userKeyPattern = (account: string, user: string): string => {
   return `(?:${userKey(account, user)}|${legacyUserKey(account, user)})`;
 };
 
-// Remove one user's rows from past days' stats files; today's file is left
-// for dnsdist to update itself. Only *.stats names without a leading dot are
-// read, in sorted order. A file with no matching row is untouched. The
-// rewrite keeps rows newline-terminated and writes an empty file when no
-// rows remain. Both the current slash-separated key and the legacy
-// underscore key match.
-export const deleteUserStatsRows = (
-  context: ServerContext,
-  account: string,
-  user: string,
-  nowMilliseconds: number,
-  profilePattern = '[a-z0-9]+',
+// Remove the rows matching rowPattern from every past day file in
+// dirPath; today's file is left alone. Only names with the given
+// extension and no leading dot are read, in sorted order. A file with
+// no matching row is untouched; the rewrite keeps rows
+// newline-terminated and writes an empty file when no rows remain.
+const deleteMatchingRowsFromPastDayFiles = (
+  dirPath: string,
+  fileExtension: string,
+  todayFileName: string,
+  rowPattern: RegExp,
 ): void => {
   let fileNames: string[];
   try {
-    fileNames = readdirSync(context.statsDir);
+    fileNames = readdirSync(dirPath);
   } catch {
     return; // An unreadable directory has nothing to do.
   }
 
-  const todayFileName = `${formatLocalDate(nowMilliseconds)}.stats`;
-  const rowPattern = new RegExp(
-    `^${userKeyPattern(account, user)}/${profilePattern} `,
-  );
   const matchingFileNames = fileNames
     .filter(
-      (fileName) => fileName.endsWith('.stats') && !fileName.startsWith('.'),
+      (fileName) =>
+        fileName.endsWith(fileExtension) && !fileName.startsWith('.'),
     )
     .sort(compareStrings);
 
@@ -268,22 +258,21 @@ export const deleteUserStatsRows = (
       continue; // Today's file is never rewritten.
     }
 
-    const path = `${context.statsDir}/${fileName}`;
+    const path = `${dirPath}/${fileName}`;
     const text = readIfExists(path);
     if (text === null) {
       continue; // Missing or unreadable files are skipped.
     }
 
-    const lines = text.split('\n');
-    if (lines.at(-1) === '') {
-      lines.pop(); // A trailing newline is not an empty record.
-    }
-
+    const lines = splitOutputLines(text);
     if (!lines.some((line) => rowPattern.test(line))) {
       continue; // No matching row means the file stays untouched.
     }
 
     const keptLines = lines.filter((line) => !rowPattern.test(line));
+    // Kept lines each get a newline; an empty result leaves an empty
+    // file. The write is atomic so a crash never leaves a truncated
+    // day file.
     atomicWrite(
       path,
       keptLines.length === 0 ? '' : `${keptLines.join('\n')}\n`,
@@ -292,9 +281,26 @@ export const deleteUserStatsRows = (
   }
 };
 
+// Remove one user's rows from past days' stats files; today's file is left
+// for dnsdist to update itself. Both the current slash-separated key and
+// the legacy underscore key match.
+export const deleteUserStatsRows = (
+  context: ServerContext,
+  account: string,
+  user: string,
+  nowMilliseconds: number,
+  profilePattern = '[a-z0-9]+',
+): void => {
+  deleteMatchingRowsFromPastDayFiles(
+    context.statsDir,
+    '.stats',
+    `${formatLocalDate(nowMilliseconds)}.stats`,
+    new RegExp(`^${userKeyPattern(account, user)}/${profilePattern} `),
+  );
+};
+
 // Remove one user's rows from past days' threat log files; today's file is
-// left alone. Only *.log names without a leading dot are read, in sorted
-// order. A file with no matching row is untouched.
+// left alone.
 export const deleteUserThreatLogLines = (
   context: ServerContext,
   account: string,
@@ -302,49 +308,14 @@ export const deleteUserThreatLogLines = (
   nowMilliseconds: number,
   profilePattern = '[a-z0-9]+',
 ): void => {
-  let fileNames: string[];
-  try {
-    fileNames = readdirSync(context.threatsDir);
-  } catch {
-    return;
-  }
-  const todayFileName = `${formatLocalDate(nowMilliseconds)}.log`;
-  const rowPattern = new RegExp(
-    `^\\d\\d:\\d\\d:\\d\\d ${userKeyPattern(account, user)} ${profilePattern} `,
+  deleteMatchingRowsFromPastDayFiles(
+    context.threatsDir,
+    '.log',
+    `${formatLocalDate(nowMilliseconds)}.log`,
+    new RegExp(
+      `^\\d\\d:\\d\\d:\\d\\d ${userKeyPattern(account, user)} ${profilePattern} `,
+    ),
   );
-  const matchingFileNames = fileNames
-    .filter(
-      (fileName) => fileName.endsWith('.log') && !fileName.startsWith('.'),
-    )
-    .sort(compareStrings);
-
-  for (const fileName of matchingFileNames) {
-    if (fileName === todayFileName) {
-      continue;
-    }
-
-    const path = `${context.threatsDir}/${fileName}`;
-    const text = readIfExists(path);
-    if (text === null) {
-      continue;
-    }
-
-    const lines = text.split('\n');
-    if (lines.at(-1) === '') {
-      lines.pop();
-    }
-
-    if (!lines.some((line) => rowPattern.test(line))) {
-      continue;
-    }
-
-    const keptLines = lines.filter((line) => !rowPattern.test(line));
-    atomicWrite(
-      path,
-      keptLines.length === 0 ? '' : `${keptLines.join('\n')}\n`,
-      0o644,
-    );
-  }
 };
 
 // Parse `/run/dnsdist/doh`: dnsdist's per-minute DoH request buckets plus the

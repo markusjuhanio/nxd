@@ -14,8 +14,13 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { CaddyLogEntry } from '../system/caddy.ts';
 
 import { probeDohHttpStatus } from '../dnsdist/doh.ts';
+import { buildDotQueryFrame } from '../dnsdist/dot.ts';
 import { DOH_PATH, MOBILECONFIG_FILE_NAME } from '../pure/doh.ts';
-import { compareStrings, parseLeadingNumber } from '../pure/format.ts';
+import {
+  compareStrings,
+  parseLeadingNumber,
+  splitOutputLines,
+} from '../pure/format.ts';
 import {
   parseWireGuardShowRows,
   WIREGUARD_ACTIVE_SECONDS,
@@ -76,11 +81,7 @@ export const probeDohStatusCode = async (options: {
 // The wire query: id 0x1234 / example.com A with an EDNS OPT record
 // like a real client. The DNS4EU fallback drops EDNS-less TCP
 // queries, so a bare query would false-fail while unbound is down.
-const DOT_PROBE_QUERY = Buffer.from(
-  '0028123401000001000000000001076578616d706c6503636f6d0000010001' +
-    '00002904d0000000000000',
-  'hex',
-);
+const DOT_PROBE_QUERY = buildDotQueryFrame('example.com');
 
 // Returns the first reply bytes (only the first 6 are read)
 // or null when nothing arrives inside the 2 s window.
@@ -312,13 +313,8 @@ export const countOpenDotSockets = async (
       [programPaths.ss, '-tnH', 'state', 'established', '( sport = :853 )'],
       { allowFail: true, runner: context.dependencies.runner },
     );
-    // drop only the phantom element after a trailing newline;
-    // a genuinely empty line still counts.
-    const lines = result.stdout.split('\n');
-    if (lines.at(-1) === '') {
-      lines.pop();
-    }
-    return lines.filter(
+    // a genuinely empty line still counts as an open socket
+    return splitOutputLines(result.stdout).filter(
       (line) => !/^\s*\S+\s+\S+\s+\S+\s+127\.0\.0\.1:/.test(line),
     ).length;
   } catch {

@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { formatLocalDateTime } from '../pure/format.ts';
+import { formatLocalDateTime, splitOutputLines } from '../pure/format.ts';
 import { programPaths } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 import { isReadableFile, readIfExists } from '../runtime/fsx.ts';
@@ -60,12 +60,7 @@ export const readKernelJournalLines = async (
     )
   ).stdout;
 
-  const lines = journalOutput.split('\n');
-  if (lines.at(-1) === '') {
-    lines.pop();
-  }
-
-  return lines;
+  return splitOutputLines(journalOutput);
 };
 
 // the window both reports share: the start plus the kernel journal

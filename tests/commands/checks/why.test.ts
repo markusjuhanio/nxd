@@ -137,6 +137,54 @@ void test('why blocked answer with own deny + lists', async () => {
   );
 });
 
+void test('why own allow wins over own deny and the blocklist', async () => {
+  const { ctx } = fixtureCtx();
+  // an exact allow and a regex deny on the same name (a same-kind
+  // deny would never reach the record — the allow wins at merge
+  // time), plus a blocklist hit — the reason follows precedence:
+  // allow > deny > blocklist > default allowed
+  ownRows(ctx, [
+    {
+      acct: 'a1x',
+      action: 'allow',
+      comment: '',
+      kind: 'exact',
+      level: 'profile',
+      name: 'doubleclick.net',
+      profile: 'default',
+      user: 'liisa',
+    },
+    {
+      acct: 'a1x',
+      action: 'deny',
+      comment: '',
+      kind: 'regex',
+      level: 'profile',
+      name: 'doubleclick.net',
+      profile: 'default',
+      user: 'liisa',
+    },
+  ]);
+  seedBundle(ctx, { blocklist: [blkEntry('doubleclick.net', ADS)] });
+  ctx.dependencies.dotQuery = dotIps(['203.0.113.5']);
+  const { err, io, out } = makeIo();
+  assert.equal(
+    await runMain(
+      main,
+      ctx,
+      ['a1x', 'liisa', 'default', 'doubleclick.net'],
+      io,
+    ),
+    0,
+  );
+  assert.equal(stderrText(err), '');
+  const text = stdoutText(out);
+  assert.ok(text.includes(wrow('own allow', 'doubleclick.net')));
+  assert.ok(text.includes(wrow('own deny', '*.doubleclick.net')));
+  assert.ok(text.includes(wrow('lists', 'ads')));
+  assert.ok(text.includes(wrow('reason', 'own allow rule')));
+});
+
 void test('why list-hit shows the count and the indented url line', async () => {
   const { ctx } = fixtureCtx();
   const url = 'https://lists.example.com/ads.txt';

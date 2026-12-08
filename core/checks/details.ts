@@ -55,8 +55,8 @@ import { readCheckWindow } from './since.ts';
 import { readBackupStatus } from './status.ts';
 
 export interface CountRow {
-  n: number;
-  v: string;
+  count: number;
+  value: string;
 }
 export interface IpRow extends CountRow {
   tag: string;
@@ -127,11 +127,11 @@ export const getDetails = async (
 
   const addTagsToCountRows = async (rows: CountRow[]): Promise<IpRow[]> => {
     const taggedRows: IpRow[] = [];
-    for (const { n, v } of rows) {
-      if (v === '') {
+    for (const { count, value } of rows) {
+      if (value === '') {
         continue;
       }
-      taggedRows.push({ n, tag: await tagger.tagIp(v), v });
+      taggedRows.push({ count, tag: await tagger.tagIp(value), value });
     }
     return taggedRows;
   };
@@ -269,9 +269,9 @@ export const getDetails = async (
       connections: acceptedDotLines.length,
       open: openDotSocketCount,
     },
-    dropped: droppedGroups.map(({ n, v }) => ({
-      count: n,
-      fields: v.split(/\s+/),
+    dropped: droppedGroups.map(({ count, value }) => ({
+      count,
+      fields: value.split(/\s+/),
     })),
     files,
     hostname: hostname(),

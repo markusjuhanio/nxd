@@ -5,7 +5,6 @@
 // the store write is core/users/own-domains.ts addOwnDomain.
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
-import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
 
 import {
   confirmOrCancel,
@@ -15,6 +14,7 @@ import {
 import { NxdError } from '../../core/runtime/errors.ts';
 import {
   addOwnDomain,
+  parseOwnTargetArgs,
   requireOwnDomain,
   resolveOwnTarget,
 } from '../../core/users/own-domains.ts';
@@ -29,38 +29,22 @@ export const main = async (
 ): Promise<number> => {
   // parse target first, then the domain: a bad target fails before
   // a bad domain, extra args are usage
-  if (args.length === 0) {
+  const { remainingArgs, targetSpec } = parseOwnTargetArgs(args, USAGE);
+  const target = resolveOwnTarget(ctx, targetSpec);
+  if (remainingArgs.length !== 1) {
     throw new NxdError('usage', USAGE);
   }
-  const first = args[0];
-  let spec: OwnTargetSpec;
-  let rest: string[];
-  if (first.startsWith('@')) {
-    spec = { acct: first.slice(1) };
-    rest = args.slice(1);
-  } else {
-    if (args.length < 3) {
-      throw new NxdError('usage', USAGE);
-    }
-    spec = { account: args[0], profile: args[2], user: args[1] };
-    rest = args.slice(3);
-  }
-
-  const t = resolveOwnTarget(ctx, spec);
-  if (rest.length !== 1) {
-    throw new NxdError('usage', USAGE);
-  }
-  const domainArg = rest[0];
-  const dom = requireOwnDomain(domainArg);
+  const domainArg = remainingArgs[0];
+  const domain = requireOwnDomain(domainArg);
 
   if (
-    t.level === 'profile' &&
-    (t.profile === 'kids' || t.profile === 'threat')
+    target.level === 'profile' &&
+    (target.profile === 'kids' || target.profile === 'threat')
   ) {
     if (
       !(await confirmOrCancel(
         io,
-        `allowing ${domainArg} bypasses ${t.profile} protection for this name on ${t.label}. continue? (y/n) `,
+        `allowing ${domainArg} bypasses ${target.profile} protection for this name on ${target.label}. continue? (y/n) `,
       ))
     ) {
       return 1;
@@ -68,9 +52,11 @@ export const main = async (
   }
 
   // a duplicate row reads 'already present', not 'allowed'
-  const added = await addOwnDomain(ctx, t, 'allow', dom);
+  const added = await addOwnDomain(ctx, target, 'allow', domain);
   const where =
-    t.level === 'account' ? `${t.label} (default and ads profiles)` : t.label;
+    target.level === 'account'
+      ? `${target.label} (default and ads profiles)`
+      : target.label;
 
   io.stdout.write(
     `${!added ? 'already present' : 'allowed'}: ${domainArg} for ${where}\n`,

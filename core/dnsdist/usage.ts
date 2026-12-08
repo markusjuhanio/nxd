@@ -9,7 +9,11 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { RateLimitStats } from './ratelimit.ts';
 import type { StatsTotals } from './stats.ts';
 
-import { formatDateDaysAgo, legacyProfileKey } from '../pure/format.ts';
+import {
+  formatDateDaysAgo,
+  legacyProfileKey,
+  profileKey,
+} from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readProfiles } from '../users/users.ts';
 import { readRateLimit } from './ratelimit.ts';
@@ -58,35 +62,37 @@ export const getUsage = (context: ServerContext, days: number): UsageData => {
   for (const profileRow of readProfiles(context)) {
     if (profileRow.statsOff) {
       statsOffKeys.add(
-        `${profileRow.acct}/${profileRow.user}/${profileRow.profile}`,
+        profileKey(profileRow.acct, profileRow.user, profileRow.profile),
       );
     }
   }
 
   const totalsByKey = sumStatsByKey(context, days, nowMilliseconds);
 
-  const sumForKey = (
-    profileKey: string,
-  ): { blocked: number; queries: number } =>
-    totalsByKey.get(profileKey) ?? { blocked: 0, queries: 0 };
+  const sumForKey = (key: string): { blocked: number; queries: number } =>
+    totalsByKey.get(key) ?? { blocked: 0, queries: 0 };
 
   // Per-account totals plus one row per user/profile key. The row's totals
   // merge the current and legacy stats keys.
   const accountsByName = new Map<string, UsageAccount>();
   const seenRows = new Set<string>();
   for (const profileRow of readProfiles(context)) {
-    const profileKey = `${profileRow.acct}/${profileRow.user}/${profileRow.profile}`;
-    if (seenRows.has(profileKey)) {
+    const rowKey = profileKey(
+      profileRow.acct,
+      profileRow.user,
+      profileRow.profile,
+    );
+    if (seenRows.has(rowKey)) {
       continue;
     }
-    seenRows.add(profileKey);
+    seenRows.add(rowKey);
 
     const legacyKey = legacyProfileKey(
       profileRow.acct,
       profileRow.user,
       profileRow.profile,
     );
-    const currentTotals = sumForKey(profileKey);
+    const currentTotals = sumForKey(rowKey);
     const legacyTotals = sumForKey(legacyKey);
     const mergedTotals = {
       blocked: currentTotals.blocked + legacyTotals.blocked,
@@ -108,9 +114,9 @@ export const getUsage = (context: ServerContext, days: number): UsageData => {
     accountBucket.blocked += mergedTotals.blocked;
     accountBucket.rows.push({
       blocked: mergedTotals.blocked,
-      key: profileKey,
+      key: rowKey,
       queries: mergedTotals.queries,
-      statsOff: statsOffKeys.has(profileKey),
+      statsOff: statsOffKeys.has(rowKey),
     });
   }
 

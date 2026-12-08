@@ -5,7 +5,6 @@
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 import type { OwnDomainKey } from '../../core/store/tables/own-domains.ts';
-import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
 
 import { userKey } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
@@ -13,6 +12,7 @@ import { NxdError } from '../../core/runtime/errors.ts';
 import {
   listOwnDomains,
   ownDomainKey,
+  parseOwnTargetArgs,
   requireOwnDomain,
   resolveOwnTarget,
 } from '../../core/users/own-domains.ts';
@@ -22,7 +22,7 @@ const USAGE =
   'usage: show-domains <account> <user> [profile|all]  or  @<account>';
 
 // print one section: title with count, then the domain lines indented
-const show = (
+const printSection = (
   ctx: ServerContext,
   io: CommandStreams,
   title: string,
@@ -31,7 +31,7 @@ const show = (
   const lines = listOwnDomains(ctx, key);
   io.stdout.write(`${title} · ${lines.length}\n`);
   if (lines.length > 0) {
-    io.stdout.write(`${lines.map((l) => `  ${l}`).join('\n')}\n`);
+    io.stdout.write(`${lines.map((line) => `  ${line}`).join('\n')}\n`);
   } else {
     io.stdout.write('  none\n');
   }
@@ -50,28 +50,28 @@ export const main = (
   ) {
     const { acct, user } = requireUser(ctx, args[0], args[1]);
     const rows = readProfiles(ctx, acct, user);
-    const usr = userKey(acct, user);
-    io.stdout.write(`own domains · ${usr}\n`);
+    const userLabel = userKey(acct, user);
+    io.stdout.write(`own domains · ${userLabel}\n`);
 
-    show(ctx, io, 'user (all profiles)', {
+    printSection(ctx, io, 'user (all profiles)', {
       acct,
       level: 'user',
       profile: '',
       user,
     });
     // profile names in the order they appear in the file
-    const profs = rows.map((r) => r.profile);
+    const profileNames = rows.map((row) => row.profile);
 
-    for (const prof of profs) {
-      show(ctx, io, `profile ${prof}`, {
+    for (const profileName of profileNames) {
+      printSection(ctx, io, `profile ${profileName}`, {
         acct,
         level: 'profile',
-        profile: prof,
+        profile: profileName,
         user,
       });
     }
 
-    show(ctx, io, `account @${acct}`, {
+    printSection(ctx, io, `account @${acct}`, {
       acct,
       level: 'account',
       profile: '',
@@ -79,27 +79,16 @@ export const main = (
     });
     return 0;
   }
-  const first = args[0];
-  let spec: OwnTargetSpec;
-  let rest: string[];
-  if (args.length > 0 && first.startsWith('@')) {
-    spec = { acct: first.slice(1) };
-    rest = args.slice(1);
-  } else {
-    if (args.length < 3) {
-      throw new NxdError('usage', USAGE);
-    }
-    spec = { account: args[0], profile: args[2], user: args[1] };
-    rest = args.slice(3);
-  }
 
-  const t = resolveOwnTarget(ctx, spec);
+  const { remainingArgs, targetSpec } = parseOwnTargetArgs(args, USAGE);
+  const target = resolveOwnTarget(ctx, targetSpec);
   // an extra arg must be a valid domain; either way, extra args are usage
-  const domain = rest.length === 1 ? requireOwnDomain(rest[0]) : null;
-  if (rest.length > 1 || domain !== null) {
+  const extraDomain =
+    remainingArgs.length === 1 ? requireOwnDomain(remainingArgs[0]) : null;
+  if (remainingArgs.length > 1 || extraDomain !== null) {
     throw new NxdError('usage', USAGE);
   }
-  show(ctx, io, `own domains · ${t.label}`, ownDomainKey(t));
+  printSection(ctx, io, `own domains · ${target.label}`, ownDomainKey(target));
   return 0;
 };
 

@@ -9,7 +9,10 @@ import {
   getCheck,
   MACHINE_WARNING_NAMES,
 } from '../../core/checks/check.ts';
-import { formatFileCheckStatus } from '../../core/checks/files.ts';
+import {
+  fileCheckStderr,
+  formatFileCheckStatus,
+} from '../../core/checks/files.ts';
 import {
   formatFixedDecimals,
   formatLocalTime,
@@ -35,9 +38,7 @@ export const main = async (
   const row = createRowWriter(io, 11);
 
   // file-check's diagnostics and a mid-run crash go to our stderr
-  io.stderr.write(
-    d.files.diagnostics + (d.files.crash === null ? '' : `${d.files.crash}\n`),
-  );
+  io.stderr.write(fileCheckStderr(d.files));
 
   // warn split → status line
   const nw = d.warn.filter((w) => !MACHINE_WARNING_NAMES.has(w));

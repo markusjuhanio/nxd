@@ -100,10 +100,8 @@ export const main = async (
     throw new NxdError('invalid', 'bad arguments');
   }
 
-  const fn = entry.action;
-
   try {
-    io.stdout.write(`${JSON.stringify(await fn(ctx, inputArgs))}\n`);
+    io.stdout.write(`${JSON.stringify(await entry.action(ctx, inputArgs))}\n`);
     return 0;
   } catch (err) {
     // if error happens in the called function, propagate it to ctl.ts

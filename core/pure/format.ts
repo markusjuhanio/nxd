@@ -203,22 +203,32 @@ export const sortByNumberDescending = (
 // Count repeated values, highest count first. Ties use reverse text order.
 export const countAndSortValues = (
   values: string[],
-): { n: number; v: string }[] => {
+): { count: number; value: string }[] => {
   const counts = new Map<string, number>();
   for (const value of values) {
     counts.set(value, (counts.get(value) ?? 0) + 1);
   }
 
   const rows = [...counts.entries()].map(([value, count]) => ({
+    count,
     line: `${count} ${value}`,
-    n: count,
     num: count,
-    v: value,
+    value,
   }));
 
   sortByNumberDescending(rows);
 
-  return rows.map((row) => ({ n: row.n, v: row.v }));
+  return rows.map((row) => ({ count: row.count, value: row.value }));
+};
+
+// Split newline-terminated command output into lines. One trailing
+// newline ends the last line instead of adding an empty one.
+export const splitOutputLines = (text: string): string[] => {
+  const lines = text.split('\n');
+  if (lines.at(-1) === '') {
+    lines.pop();
+  }
+  return lines;
 };
 
 // Split a whitespace-separated line. The last requested field keeps the
@@ -319,6 +329,12 @@ export const listsRowText = (
     (lists.failed > 0 ? ` · ${lists.failed} failed` : '') +
     (lists.stale > 0 ? ` · ${lists.stale} stale` : '')
   );
+};
+
+// Format a bundle-publish result for the `bundle: …` line: the new
+// version, or 'unchanged' when the inputs moved nothing.
+export const formatBundleStatus = (status: string, version: number): string => {
+  return status === 'unchanged' ? 'unchanged' : `v${version}`;
 };
 
 // Build the blocklist summary line. The counters make damaged list input

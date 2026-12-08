@@ -7,6 +7,7 @@ import {
   compareStrings,
   countAndSortValues,
   formatAge,
+  formatBundleStatus,
   formatDateDaysAgo,
   formatLocalDate,
   formatLocalDateTime,
@@ -24,6 +25,7 @@ import {
   pluralForm,
   sortByNumberDescending,
   splitFields,
+  splitOutputLines,
   stringOrDash,
   windowLabel,
 } from '../../../core/pure/format.ts';
@@ -137,15 +139,24 @@ void test('sortByNumberDescending / countAndSortValues', () => {
   );
   // highest count first, with the same tie order
   assert.deepEqual(countAndSortValues(['a', 'b', 'b', 'a', 'c', 'b']), [
-    { n: 3, v: 'b' },
-    { n: 2, v: 'a' },
-    { n: 1, v: 'c' },
+    { count: 3, value: 'b' },
+    { count: 2, value: 'a' },
+    { count: 1, value: 'c' },
   ]);
   assert.deepEqual(countAndSortValues(['b', 'a', 'a', 'b']), [
-    { n: 2, v: 'b' },
-    { n: 2, v: 'a' },
+    { count: 2, value: 'b' },
+    { count: 2, value: 'a' },
   ]);
   assert.deepEqual(countAndSortValues([]), []);
+});
+
+void test('splitOutputLines', () => {
+  assert.deepEqual(splitOutputLines('a\nb\n'), ['a', 'b']);
+  // one trailing newline ends the last line; it adds no empty line
+  assert.deepEqual(splitOutputLines('a\nb'), ['a', 'b']);
+  // inner empty lines are kept
+  assert.deepEqual(splitOutputLines('a\n\nb\n'), ['a', '', 'b']);
+  assert.deepEqual(splitOutputLines(''), []);
 });
 
 void test('splitFields', () => {
@@ -202,6 +213,11 @@ void test('listsRowText', () => {
     listsRowText({ ...base, domains: 2 }),
     '5h ago · 0.0M domains · fetch 1/3 · 1 failed · 1 stale',
   );
+});
+
+void test('formatBundleStatus', () => {
+  assert.equal(formatBundleStatus('unchanged', 4), 'unchanged');
+  assert.equal(formatBundleStatus('published', 4), 'v4');
 });
 
 void test('blocklistSummary', () => {

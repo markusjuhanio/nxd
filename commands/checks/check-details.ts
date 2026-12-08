@@ -6,7 +6,10 @@ import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { getDetails } from '../../core/checks/details.ts';
-import { formatFileCheckStatus } from '../../core/checks/files.ts';
+import {
+  fileCheckStderr,
+  formatFileCheckStatus,
+} from '../../core/checks/files.ts';
 import {
   formatAge,
   formatFixedDecimals,
@@ -42,18 +45,16 @@ export const main = async (
   const upkeepRow = createRowWriter(io, 4);
   const machineRow = createRowWriter(io, 10);
   const ipl = (items: IpRow[]): void => {
-    for (const { n, tag, v } of items) {
+    for (const { count, tag, value } of items) {
       io.stdout.write(
-        `  ${padLeft(formatThousands(n), 6)} · ${v.slice(0, 19)} · ${tag}\n`,
+        `  ${padLeft(formatThousands(count), 6)} · ${value.slice(0, 19)} · ${tag}\n`,
       );
     }
   };
 
   // file-check's diagnostics and a mid-run crash go to our stderr,
   // like check-all
-  io.stderr.write(
-    d.files.diagnostics + (d.files.crash === null ? '' : `${d.files.crash}\n`),
-  );
+  io.stderr.write(fileCheckStderr(d.files));
 
   const fs = formatFileCheckStatus(d.files);
 
@@ -100,12 +101,15 @@ export const main = async (
     `WEB · ${d.other.requests} req · ${d.other.ipCount} ${pluralForm(d.other.ipCount, 'IP', 'IPs')}\n`,
   );
   if (d.other.statuses.length > 0) {
-    webRow('Status', d.other.statuses.map((s) => `${s.v}×${s.n}`).join(' · '));
+    webRow(
+      'Status',
+      d.other.statuses.map((s) => `${s.value}×${s.count}`).join(' · '),
+    );
   }
-  for (const { n, v } of d.other.paths) {
+  for (const { count, value } of d.other.paths) {
     // right-aligned count, then the uri's first field
     io.stdout.write(
-      `  ${padLeft(String(n), 6)} · ${v.trim().split(/\s+/)[0] ?? ''}\n`,
+      `  ${padLeft(String(count), 6)} · ${value.trim().split(/\s+/)[0] ?? ''}\n`,
     );
   }
   if (d.other.ips.length > 0) {

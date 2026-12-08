@@ -31,6 +31,22 @@ const stripControlCharacters = (text: string): string => {
   return text.replace(/[^\x20-\x7e\u0080-\uffff]/g, '');
 };
 
+// The emitted rows are single lines; an over-long field ends with '~'
+// instead of wrapping. The WEB uri and the SUDO/FILE texts clip at
+// different lengths.
+const WEB_URI_MAX_LENGTH = 28;
+const TEXT_MAX_LENGTH = 36;
+const clipToMaxLength = (text: string, maxLength: number): string => {
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1)}~` : text;
+};
+
+// The poll intervals: ratelimit.stats deltas, WireGuard handshakes, and
+// Node's setInterval ceiling (2^31 ms, ~24.8 days) that the DoH window
+// clamps to.
+const LIMIT_POLL_MILLISECONDS = 2000;
+const VPN_POLL_MILLISECONDS = 5000;
+const MAX_TIMER_MILLISECONDS = 2147483647;
+
 // Per-stream line ordering: a slow PTR lookup must not let later lines
 // print first. The .catch keeps the queue alive when a handler ever
 // rejects — without it tail stays rejected and every later line is
@@ -127,9 +143,7 @@ export const streamLiveEvents = async (
           const method = stripControlCharacters(entry.method ?? '');
           let uri = stripControlCharacters(entry.uri ?? '');
           uri = uri.replace(/\/p-[A-Za-z0-9_-]+/g, '/p-***');
-          if (uri.length > 28) {
-            uri = `${uri.slice(0, 27)}~`;
-          }
+          uri = clipToMaxLength(uri, WEB_URI_MAX_LENGTH);
 
           const color = /^[45]/.test(code)
             ? `${ANSI_ESCAPE}[33m`
@@ -148,7 +162,7 @@ export const streamLiveEvents = async (
   // one journalctl -k -f stream feeds the three kernel-log matchers;
   // each keeps its own serialized queue so per-matcher line order is
   // unchanged
-  let dotLast = '';
+  let lastAllowedDotSourceIp = '';
   const firewallLine = createSerializedLineHandler(async (line: string) => {
     if (!line.includes('UFW BLOCK')) {
       return;
@@ -205,11 +219,11 @@ export const streamLiveEvents = async (
           sourceIp = stripControlCharacters(field.slice(4));
         }
       }
-      dotLast = sourceIp;
+      lastAllowedDotSourceIp = sourceIp;
       return;
     }
-    const ip = dotLast === '' ? 'local' : dotLast;
-    dotLast = '';
+    const ip = lastAllowedDotSourceIp === '' ? 'local' : lastAllowedDotSourceIp;
+    lastAllowedDotSourceIp = '';
     const peerTag = /^[0-9.]+$/.test(ip)
       ? stripControlCharacters(await tagger.tagIp(ip))
       : '-';
@@ -296,9 +310,7 @@ export const streamLiveEvents = async (
               return;
             }
             commandText = commandText.replace(/^\/[^ ]*\//, '');
-            if (commandText.length > 36) {
-              commandText = `${commandText.slice(0, 35)}~`;
-            }
+            commandText = clipToMaxLength(commandText, TEXT_MAX_LENGTH);
             emit(
               `${extractSyslogTime(line)}  ${ANSI_ESCAPE}[33mSUDO  ${user} · ${commandText}${ANSI_ESCAPE}[0m`,
             );
@@ -363,12 +375,12 @@ export const streamLiveEvents = async (
             (line.trim().split(/\s+/)[0] ?? '').slice(11, 19),
           );
           const spaceIndex = line.indexOf(' ');
-          let changeText = stripControlCharacters(
-            spaceIndex < 0 ? line : line.slice(spaceIndex + 1),
+          const changeText = clipToMaxLength(
+            stripControlCharacters(
+              spaceIndex < 0 ? line : line.slice(spaceIndex + 1),
+            ),
+            TEXT_MAX_LENGTH,
           );
-          if (changeText.length > 36) {
-            changeText = `${changeText.slice(0, 35)}~`;
-          }
           emit(
             `${timestamp}  ${ANSI_ESCAPE}[31mFILE  changed · ${changeText}${ANSI_ESCAPE}[0m`,
           );
@@ -403,7 +415,7 @@ export const streamLiveEvents = async (
       }
       lastLimitValues.set(key, Number(value));
     }
-  }, 2000);
+  }, LIMIT_POLL_MILLISECONDS);
   limitTimer.unref();
 
   // DoH ticks: the per-minute buckets dnsdist dumps to /run/dnsdist/doh
@@ -428,7 +440,7 @@ export const streamLiveEvents = async (
         );
       }
     },
-    Math.min(dohMilliseconds, 2147483647),
+    Math.min(dohMilliseconds, MAX_TIMER_MILLISECONDS),
   );
   dohTimer.unref();
 
@@ -486,7 +498,7 @@ export const streamLiveEvents = async (
         handshakeByPublicKey.set(publicKey, handshakeText);
       }
     })();
-  }, 5000);
+  }, VPN_POLL_MILLISECONDS);
   vpnTimer.unref();
 
   // stay alive until the streams die
