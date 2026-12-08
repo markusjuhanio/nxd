@@ -20,6 +20,9 @@
 - Verified: `npm run check` passed typecheck, ESLint, Prettier and 914/914 tests — command output this session.
 - Verified: stale-name sweep over code, tests and docs found only allowed history/substr coincidences — command output this session.
 - Verified: change review round 1 one low finding fixed, round 2 no findings — `.agents/reports/verification-findings.md` this session.
+- Verified: `deploy` applied `aa1611e`; `deploy status` shows `repo: aa1611e · deployed: aa1611e` — owner output this session.
+- Verified: `file-check` listed only the nine changed `core/scamwatch` files; `file-check accept` saved `baseline saved: 357 entries` — owner output this session.
+- Verified: `check` reported `network OK · machine OK` with no failing rows — owner output this session.
 
 **Execution Rules**:
 - Zero behavior change: no output text, file paths, status-file keys, SQL names, CDB keys, cron names, log prefixes or API JSON keys may change; no files moved.
@@ -29,71 +32,19 @@
 - [x] implement the approved renames and propagation
 - [x] run local checks
 - [x] independent change review
-- [ ] owner deploy verification on mini
-- [ ] commit and push
+- [x] commit and push (`aa1611e`)
+- [x] owner deploy verification on mini
 
 **Blockers**: None
 
-**Files Modified**: 17 files — the nine `core/scamwatch` targets, six test files, `docs/ki/core/01-shared-core.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
+**Files Modified**: 18 files — the nine `core/scamwatch` targets, six test files, `docs/ki/core/01-shared-core.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
 **Plan**: /Users/markus/nxd/.agents/plans/readability-r9h-scamwatch.md
-**Git Context**: uncommitted on `main` (HEAD `89cc48e`)
-**Cycle**: Started 2026-12-08 13:30; Finished -; Plan rounds 3; Change rounds 2; Owner steps 0/4
+**Git Context**: `aa1611e` clarify scamwatch helper names
+**Cycle**: Started 2026-12-08 13:30; Finished 2026-12-08 14:30; Plan rounds 3; Change rounds 2; Owner steps 4/4
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-08 11:52] [nxd] [main] readability R9g checks system
-
-**Objective & Rationale**: continue roadmap item 9 with R9g only: make `core/checks` and `core/system` read like the API style with clear full-word names and plainer comments, without behavior, output or file-location changes.
-
-**Implementation Plan Summary**:
-- Plan: [readability-r9g-checks-system.md](file:///Users/markus/nxd/.agents/plans/readability-r9g-checks-system.md) — pre-approved by owner 2026-12-08 when the plan is ready; independent plan review round 2 clean.
-- Rename the check and system helpers, constants, types, parameters and locals across the twenty-five target files, then update every caller, test, comment and current doc; SQL, CDB, audit, output text, API JSON keys and runtime names stay unchanged. The `getCheck` backup assembly is built explicitly so the serialized `count`/`free`/`ts` keys survive the internal `ts` → `timestampSeconds` rename.
-
-**Walkthrough Summary**:
-- Plan drafted from the R9g scope and the `api/` style model; `check-plan.sh` printed `plan ok`.
-- Plan review round 1 found five issues: a backup-key passthrough risk, missed doc references, one unrenamed WireGuard helper, an imprecise `check` expected line and an over-broad test-coverage claim; all were fixed.
-- Plan review round 2 reported no findings.
-- Renamed the check and system helpers, constants, types, parameters and locals across the twenty-five target files and propagated every caller, test, comment and current doc; `CheckData.backup` gained `free` and `getCheck` assembles the serialized `count`/`free`/`ts` keys explicitly.
-- `npm run check` green in a temp copy: typecheck, ESLint, Prettier and 914/914 tests; a final stale-name sweep found only allowed history hits.
-- Independent change review round 1 found one low finding (the planned `caddy.ts` comment simplifications were not applied), fixed; the comment-only delta was re-checked clean.
-
-**Evidence**:
-- Verified: plan review round 2 no findings — `.agents/reports/plan-review-readability-r9g-checks-system-r2.md` read this session.
-- Verified: `check-plan.sh` printed `plan ok` after the review fixes — command output this session.
-- Verified: owner pre-approved implementation once the plan is ready — owner message this session.
-- Verified: `npm run check` passed typecheck, ESLint, Prettier and 914/914 tests — command output this session.
-- Verified: final stale-name sweep over code, tests, KI and owner docs found no renamed-helper references — command output this session.
-- Verified: change review round 1 one low finding, fixed and re-checked — `.agents/reports/verification-findings.md` this session.
-- Verified: `git push` reported `e9c188a` on `main` — command output this session.
-- Verified: `deploy` reported commit `e9c188a` deployed — owner confirmation this session.
-- Verified: `file-check` listed only files changed by this deploy — owner confirmation this session.
-- Verified: `file-check accept` reported `baseline saved: 357 entries` — owner confirmation this session.
-- Verified: `check` reported `network OK · machine OK` with no failing rows — owner confirmation this session.
-
-**Execution Rules**:
-- No behavior or output change; no file moves; update callers, tests and current docs in the same commit.
-
-**Current Status / TODOs**:
-- [x] write and review the R9g plan
-- [x] implement the approved renames and comment cleanup
-- [x] run local checks
-- [x] independent change review
-- [x] commit and push
-- [x] owner deploy verification
-
-**Blockers**: None
-
-**Files Modified**: 76 files — the twenty-five `core/checks`/`core/system` targets, propagation callers in `commands/` and `core/`, tests, current KI docs, `docs/work-log.md`
-**Plan**: /Users/markus/nxd/.agents/plans/readability-r9g-checks-system.md
-**Git Context**: `e9c188a` clarify check and system helper names
-**Cycle**: Started 2026-12-08 11:52; Finished 2026-12-08 13:15; Plan rounds 2; Change rounds 1; Owner steps 4/4
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (e9c188a)
-**Deployed**: Yes (e9c188a)
+**Pushed**: Yes (aa1611e)
+**Deployed**: Yes (aa1611e)
 **Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
