@@ -35,29 +35,26 @@ import type { DotQuery } from '../core/dnsdist/dot.ts';
 import type { CommandStreams } from '../core/runtime/cli.ts';
 import type { ServerContext } from '../core/runtime/context.ts';
 import type { Runner, SpawnedChild } from '../core/runtime/exec.ts';
-import type {
-  AccountRow,
-  DebugRow,
-  LimitRow,
-  OwnDomainRow,
-  ProfileRow,
-  SafesearchRow,
-  StoreRows,
-} from '../core/store/db.ts';
+import type { StoreRows } from '../core/store/rows.ts';
+import type { AccountRow } from '../core/store/tables/accounts.ts';
+import type { DebugRow } from '../core/store/tables/debug.ts';
+import type { LimitRow } from '../core/store/tables/limits.ts';
+import type { OwnDomainRow } from '../core/store/tables/own-domains.ts';
+import type { SafesearchRow } from '../core/store/tables/safesearch.ts';
+import type { ProfileRow } from '../core/store/tables/users.ts';
 
 import { encodeDnsWireName } from '../core/cdb/names.ts';
 import { encodeBlocklistValue } from '../core/cdb/records.ts';
 import { writeCdbImage } from '../core/cdb/write.ts';
 import { readWhitelistRules } from '../core/lists/whitelist.ts';
 import { programPaths } from '../core/runtime/bin.ts';
-import { replaceSafesearchRows } from '../core/store/catalog.ts';
-import { openStore, readStore, STORE_SCHEMA } from '../core/store/db.ts';
-import {
-  insertOwnDomainRow,
-  listDebugRows,
-  replaceStoreRows,
-} from '../core/store/entities.ts';
+import { openStore, readStore } from '../core/store/db.ts';
 import { buildConfigCdbEntries } from '../core/store/publish.ts';
+import { replaceStoreRows } from '../core/store/rows.ts';
+import { STORE_SCHEMA } from '../core/store/schema.ts';
+import { listDebugRows } from '../core/store/tables/debug.ts';
+import { insertOwnDomainRow } from '../core/store/tables/own-domains.ts';
+import { replaceSafesearchRows } from '../core/store/tables/safesearch.ts';
 import { buildUsersCdbEntries } from '../core/users/users-cdb.ts';
 
 export class FakeChild extends EventEmitter {

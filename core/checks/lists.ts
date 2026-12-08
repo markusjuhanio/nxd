@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import type { ServerContext } from '../runtime/context.ts';
 
 import { readCdbRecordCount } from '../cdb/read.ts';
-import { listListSourceRows } from '../store/catalog.ts';
 import { readStore } from '../store/db.ts';
+import { listListSourceRows } from '../store/tables/lists.ts';
 
 export interface ListSourcesStatus {
   ageSec: number | null; // nowSeconds − oldest positive last_ok; null when never fetched

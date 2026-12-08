@@ -22,7 +22,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { ServerContext } from '../../../core/runtime/context.ts';
-import type { ListSourceRow } from '../../../core/store/db.ts';
+import type { ListSourceRow } from '../../../core/store/tables/lists.ts';
 
 import {
   countListNames,
@@ -30,12 +30,12 @@ import {
   updateLists,
 } from '../../../core/lists/fetch.ts';
 import { buildListFileName } from '../../../core/lists/sources.ts';
+import { openStore } from '../../../core/store/db.ts';
 import {
   listListSourceRows,
   replaceListSourceRows,
   updateListSourceStatus,
-} from '../../../core/store/catalog.ts';
-import { openStore } from '../../../core/store/db.ts';
+} from '../../../core/store/tables/lists.ts';
 import {
   fixtureCtx,
   installHandler,

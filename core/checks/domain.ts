@@ -19,8 +19,8 @@ import {
   isValidName,
 } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { listSafesearchRows } from '../store/catalog.ts';
 import { readStore } from '../store/db.ts';
+import { listSafesearchRows } from '../store/tables/safesearch.ts';
 import { readProfileRow } from '../users/users.ts';
 
 // the first 2 items joined with ", ", " (+N-2)" past that, "-" when

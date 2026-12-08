@@ -2,14 +2,15 @@
 // user/profile counts and the per-account rows come from the profiles
 // table, the shared limit from the limits table.
 import type { ServerContext } from '../runtime/context.ts';
-import type { AccountRow, ProfileRow } from '../store/db.ts';
+import type { AccountRow } from '../store/tables/accounts.ts';
+import type { ProfileRow } from '../store/tables/users.ts';
 
 import { readLimitMap, readLimitValue } from '../dnsdist/limits.ts';
 import { userKey } from '../pure/format.ts';
 import { isValidAccountId } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readStore } from '../store/db.ts';
-import { getAccountRow, listAccountRows } from '../store/entities.ts';
+import { getAccountRow, listAccountRows } from '../store/tables/accounts.ts';
 import { readProfiles } from '../users/users.ts';
 
 // ctx-level readers so callers do not each wire readStore: a missing

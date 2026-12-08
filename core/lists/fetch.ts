@@ -27,13 +27,13 @@ import type { BlocklistStats } from './blocklist.ts';
 import { isValidDomainName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
+import { openStore, readStore } from '../store/db.ts';
+import { publishBlocklistCdb, writeStore } from '../store/publish.ts';
 import {
   listListSourceRows,
   syncListSourceRows,
   updateListSourceStatus,
-} from '../store/catalog.ts';
-import { openStore, readStore } from '../store/db.ts';
-import { publishBlocklistCdb, writeStore } from '../store/publish.ts';
+} from '../store/tables/lists.ts';
 import { buildListFileName, LIST_SOURCES } from './sources.ts';
 
 // The minimal fetch surface this module needs — tests inject a fake and the

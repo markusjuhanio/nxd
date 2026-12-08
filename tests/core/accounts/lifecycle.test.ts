@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { ServerContext } from '../../../core/runtime/context.ts';
-import type { StoreRows } from '../../../core/store/db.ts';
+import type { StoreRows } from '../../../core/store/rows.ts';
 
 import {
   addAccount,
@@ -18,10 +18,8 @@ import {
 } from '../../../core/accounts/lifecycle.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { openStore, readStore } from '../../../core/store/db.ts';
-import {
-  listOwnDomainRows,
-  loadStoreRows,
-} from '../../../core/store/entities.ts';
+import { loadStoreRows } from '../../../core/store/rows.ts';
+import { listOwnDomainRows } from '../../../core/store/tables/own-domains.ts';
 import {
   ACCTS_C3Z,
   cpHandler,

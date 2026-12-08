@@ -9,7 +9,8 @@ import { test } from 'node:test';
 import { main } from '../../../commands/users/del-user.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { openStore } from '../../../core/store/db.ts';
-import { getUserRow, listLimitRows } from '../../../core/store/entities.ts';
+import { listLimitRows } from '../../../core/store/tables/limits.ts';
+import { getUserRow } from '../../../core/store/tables/users.ts';
 import {
   fixtureCtx,
   installHandler,

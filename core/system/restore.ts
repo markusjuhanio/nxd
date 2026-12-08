@@ -25,8 +25,9 @@ import type { Runner } from '../runtime/exec.ts';
 import { run } from '../runtime/exec.ts';
 import { isFile } from '../runtime/fsx.ts';
 import { trapSignals } from '../runtime/signals.ts';
+import { isPreSplitStoreShape } from '../store/db.ts';
 
-// The table set STORE_SCHEMA (core/store/db.ts) creates — the
+// The table set STORE_SCHEMA (core/store/schema.ts) creates — the
 // state/data.sqlite check below verifies all of them (Repo checklist
 // coupling: schema change → update this list).
 const STORE_TABLES = [
@@ -277,9 +278,11 @@ export const verifyRestoreTree = async (
   } else {
     const tables = new Set<string>();
     let readable = true;
+    let preSplit = false;
     try {
       const db = new DatabaseSync(dataDb, { readOnly: true });
       try {
+        preSplit = isPreSplitStoreShape(db);
         for (const row of db
           .prepare("SELECT name FROM sqlite_master WHERE type='table'")
           .all()) {
@@ -292,10 +295,17 @@ export const verifyRestoreTree = async (
       readable = false;
     }
 
-    if (readable && STORE_TABLES.every((tableName) => tables.has(tableName))) {
+    // a pre-split snapshot carries all eight table names but the old
+    // columns — the service would refuse it, so the check fails it here
+    if (readable && preSplit) {
+      addFailItem('state/data.sqlite', 'pre-split store layout');
+    } else if (
+      readable &&
+      STORE_TABLES.every((tableName) => tables.has(tableName))
+    ) {
       addPassItem('state/data.sqlite');
     } else {
-      addFailItem('state/data.sqlite', 'core/store/db.ts STORE_SCHEMA');
+      addFailItem('state/data.sqlite', 'core/store/schema.ts STORE_SCHEMA');
     }
   }
   requireArchiveFile(

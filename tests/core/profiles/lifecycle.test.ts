@@ -18,7 +18,7 @@ import {
 } from '../../../core/profiles/lifecycle.ts';
 import { errorText, NxdError } from '../../../core/runtime/errors.ts';
 import { readStore } from '../../../core/store/db.ts';
-import { listOwnDomainRows } from '../../../core/store/entities.ts';
+import { listOwnDomainRows } from '../../../core/store/tables/own-domains.ts';
 import { readProfiles } from '../../../core/users/users.ts';
 import {
   doh200,

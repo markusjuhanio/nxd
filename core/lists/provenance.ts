@@ -5,12 +5,12 @@
 import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
-import type { ListCategory } from '../store/db.ts';
+import type { ListCategory } from '../store/tables/lists.ts';
 
 import { hostMatchesNameRule } from '../pure/validate.ts';
 import { readIfExists } from '../runtime/fsx.ts';
-import { listListSourceRows } from '../store/catalog.ts';
 import { readStore } from '../store/db.ts';
+import { listListSourceRows } from '../store/tables/lists.ts';
 import { LIST_RULE_KIND_BELOW, parseListLine } from './blocklist.ts';
 import { buildListFileName } from './sources.ts';
 

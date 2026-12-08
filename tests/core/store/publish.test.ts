@@ -12,9 +12,7 @@ import { lookupCdbValue, parseCdbImage } from '../../../core/cdb/read.ts';
 import { decodeUserRecord } from '../../../core/cdb/records.ts';
 import { programPaths } from '../../../core/runtime/bin.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { replaceSafesearchRows } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
-import { loadStoreRows, setLimitRow } from '../../../core/store/entities.ts';
 import {
   appendDataAudit,
   buildConfigCdbEntries,
@@ -22,6 +20,9 @@ import {
   publishUsersAndConfigCdb,
   writeStore,
 } from '../../../core/store/publish.ts';
+import { loadStoreRows } from '../../../core/store/rows.ts';
+import { setLimitRow } from '../../../core/store/tables/limits.ts';
+import { replaceSafesearchRows } from '../../../core/store/tables/safesearch.ts';
 import { fixtureCtx, makeRunner } from '../../helpers.ts';
 
 void test('writeStore commits, audits once, then republishes the bundle', async () => {

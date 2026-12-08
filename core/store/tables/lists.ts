@@ -1,16 +1,41 @@
-// core/store/catalog.ts — the catalog table helpers: lists,
-// safesearch. The row types and the store engine
-// (openStore/runStoreTransaction/readStore/snapshotStore) live in db.ts; the
-// entity tables' helpers in entities.ts.
+// core/store/tables/lists.ts — the lists table: the blocklist catalog
+// the fetcher maintains — its CREATE text, the row types and every
+// helper that reads or writes it. url + category synced from
+// LIST_SOURCES by lists-update, last_ok (epoch seconds as text, '0' =
+// never fetched), name_count and last_error from the same run.
+// check's readListSourcesStatus reads the same status columns, so
+// writer and reader must change together.
 import type { DatabaseSync } from 'node:sqlite';
 
-import {
-  type ListCategory,
-  type ListSourceRow,
-  requireNumber,
-  requireText,
-  type SafesearchRow,
-} from './db.ts';
+import { requireNumber, requireText } from '../guards.ts';
+
+export const LISTS_SCHEMA = `
+CREATE TABLE IF NOT EXISTS lists (
+  url TEXT PRIMARY KEY,
+  category TEXT NOT NULL,
+  last_ok TEXT NOT NULL,
+  name_count INTEGER NOT NULL,
+  last_error TEXT NOT NULL
+);
+`;
+
+export type ListCategory =
+  | 'ads'
+  | 'adult'
+  | 'bypass'
+  | 'dyndns'
+  | 'gambling'
+  | 'nosafesearch'
+  | 'piracy'
+  | 'threat';
+
+export interface ListSourceRow {
+  category: ListCategory;
+  lastError: string;
+  lastOk: string; // epoch seconds as text; '0' = never fetched ok
+  nameCount: number;
+  url: string;
+}
 
 const parseListSourceRow = (rawRow: Record<string, unknown>): ListSourceRow => {
   return {
@@ -96,35 +121,4 @@ export const updateListSourceStatus = (
   db.prepare(
     'UPDATE lists SET last_ok = ?, name_count = ?, last_error = ? WHERE url = ?',
   ).run(status.lastOk, status.nameCount, status.lastError, url);
-};
-
-const parseSafesearchRow = (rawRow: Record<string, unknown>): SafesearchRow => {
-  return { ips: requireText(rawRow.ips), target: requireText(rawRow.target) };
-};
-
-// safesearch table helpers: the resolved SafeSearch
-// addresses safesearch-update writes and buildConfigCdbEntries/getWhy read.
-// The ips column is the comma-joined sorted address list exactly as
-// written — the same string the `safe/<target>` cdb value carries.
-export const listSafesearchRows = (db: DatabaseSync): SafesearchRow[] => {
-  return db
-    .prepare('SELECT target, ips FROM safesearch ORDER BY target')
-    .all()
-    .map(parseSafesearchRow);
-};
-
-// Replace the whole table: the hourly refresh rewrites the resolved
-// address set in one transaction, like replaceListSourceRows.
-export const replaceSafesearchRows = (
-  db: DatabaseSync,
-  rows: SafesearchRow[],
-): void => {
-  db.exec('DELETE FROM safesearch;');
-
-  const insertSafesearchStatement = db.prepare(
-    'INSERT INTO safesearch (target, ips) VALUES (?, ?)',
-  );
-  for (const row of rows) {
-    insertSafesearchStatement.run(row.target, row.ips);
-  }
 };

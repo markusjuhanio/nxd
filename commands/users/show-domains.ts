@@ -4,7 +4,7 @@
 // here; the listing is core/users/own-domains.ts listOwnDomains.
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
-import type { OwnDomainKey } from '../../core/store/entities.ts';
+import type { OwnDomainKey } from '../../core/store/tables/own-domains.ts';
 import type { OwnTargetSpec } from '../../core/users/own-domains.ts';
 
 import { userKey } from '../../core/pure/format.ts';

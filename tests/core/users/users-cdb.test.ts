@@ -18,11 +18,12 @@ import {
   decodeUserRecord,
   type OwnDomainRule,
 } from '../../../core/cdb/records.ts';
-import { openStore, type OwnDomainRow } from '../../../core/store/db.ts';
+import { openStore } from '../../../core/store/db.ts';
 import {
   insertOwnDomainRow,
   listOwnDomainRows,
-} from '../../../core/store/entities.ts';
+  type OwnDomainRow,
+} from '../../../core/store/tables/own-domains.ts';
 import { buildUsersCdbEntries } from '../../../core/users/users-cdb.ts';
 import { fixtureCtx } from '../../helpers.ts';
 

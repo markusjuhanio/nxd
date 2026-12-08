@@ -27,7 +27,7 @@ import {
 } from '../cdb/records.ts';
 import { isValidDomainName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { listListSourceRows } from '../store/catalog.ts';
+import { listListSourceRows } from '../store/tables/lists.ts';
 import { buildListFileName } from './sources.ts';
 
 export interface BlocklistStats {

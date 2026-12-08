@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import type { SafesearchRow } from '../../../core/store/db.ts';
+import type { SafesearchRow } from '../../../core/store/tables/safesearch.ts';
 
 import { main } from '../../../commands/system/safesearch-update.ts';
 import { runMain } from '../../../core/runtime/cli.ts';

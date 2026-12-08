@@ -22,9 +22,7 @@ related_files:
   - commands/users/del-domain.ts
   - commands/users/del-account.ts
   - commands/users/show-domains.ts
-  - core/store/db.ts
-  - core/store/entities.ts
-  - core/store/catalog.ts
+  - core/store/
 ---
 
 # Data Model, Profiles & Filtering Mechanics

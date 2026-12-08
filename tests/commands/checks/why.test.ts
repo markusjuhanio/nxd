@@ -11,8 +11,8 @@ import { main } from '../../../commands/checks/why.ts';
 import { buildCategoryMask } from '../../../core/cdb/records.ts';
 import { buildListFileName } from '../../../core/lists/sources.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { replaceListSourceRows } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
+import { replaceListSourceRows } from '../../../core/store/tables/lists.ts';
 import {
   blkEntry,
   dotIps,

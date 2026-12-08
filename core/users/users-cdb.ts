@@ -19,18 +19,16 @@ import type { DatabaseSync } from 'node:sqlite';
 
 import type { OwnDomainRule, UserRecord } from '../cdb/records.ts';
 import type { CdbEntry } from '../cdb/write.ts';
-import type { OwnDomainRow, ProfileRow } from '../store/db.ts';
+import type { OwnDomainRow } from '../store/tables/own-domains.ts';
+import type { ProfileRow } from '../store/tables/users.ts';
 
 import { buildCategoryMask, encodeUserRecord } from '../cdb/records.ts';
 import { getProfileCategories } from '../lists/sources.ts';
 import { userKey } from '../pure/format.ts';
-import {
-  formatLimitRowKey,
-  listDebugRows,
-  listLimitRows,
-  listOwnDomainRows,
-  listProfileRows,
-} from '../store/entities.ts';
+import { listDebugRows } from '../store/tables/debug.ts';
+import { formatLimitRowKey, listLimitRows } from '../store/tables/limits.ts';
+import { listOwnDomainRows } from '../store/tables/own-domains.ts';
+import { listProfileRows } from '../store/tables/users.ts';
 
 // Allows inherited from the user or account level only reach these
 // profiles.

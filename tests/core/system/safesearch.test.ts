@@ -8,14 +8,14 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import type { SafesearchRow } from '../../../core/store/db.ts';
+import type { SafesearchRow } from '../../../core/store/tables/safesearch.ts';
 
 import { readCurrentBundleVersion } from '../../../core/cdb/bundle.ts';
 import { lookupCdbValue, parseCdbImage } from '../../../core/cdb/read.ts';
 import { SAFE_SEARCH_TARGETS } from '../../../core/dnsdist/safesearch.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { listSafesearchRows } from '../../../core/store/catalog.ts';
 import { readStore } from '../../../core/store/db.ts';
+import { listSafesearchRows } from '../../../core/store/tables/safesearch.ts';
 import { updateSafeSearchAddresses } from '../../../core/system/safesearch.ts';
 import {
   digHandler,

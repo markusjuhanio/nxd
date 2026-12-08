@@ -14,7 +14,7 @@ import { main } from '../../../commands/users/add-profile.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
 import { openStore } from '../../../core/store/db.ts';
-import { getProfileRow, getUserRow } from '../../../core/store/entities.ts';
+import { getProfileRow, getUserRow } from '../../../core/store/tables/users.ts';
 import {
   cpHandler,
   doh200,

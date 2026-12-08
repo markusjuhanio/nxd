@@ -3,7 +3,7 @@ import type { ListFetch } from '../lists/fetch.ts';
 // Every server path in one object. Commands take a ServerContext so tests
 // run against a temp-dir copy; entry points never construct one, they get
 // serverContext from runEntry (core/runtime/cli.ts).
-import type { ListCategory } from '../store/db.ts';
+import type { ListCategory } from '../store/tables/lists.ts';
 import type { DynamicDnsFetch } from '../system/dyndns.ts';
 import type { UpdateCheckFetch } from '../system/updates.ts';
 import type { Runner } from './exec.ts';

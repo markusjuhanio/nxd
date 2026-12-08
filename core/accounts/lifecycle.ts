@@ -14,17 +14,16 @@ import {
   parseInt64,
 } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
+import { writeStore } from '../store/publish.ts';
 import {
   deleteAccountRow,
-  deleteLimitRow,
-  deleteOwnDomainRows,
   getAccountRow,
   insertAccountRow,
   listAccountRows,
   setAccountQuotaRow,
-  setLimitRow,
-} from '../store/entities.ts';
-import { writeStore } from '../store/publish.ts';
+} from '../store/tables/accounts.ts';
+import { deleteLimitRow, setLimitRow } from '../store/tables/limits.ts';
+import { deleteOwnDomainRows } from '../store/tables/own-domains.ts';
 import { readAccountUserNames, readProfiles } from '../users/users.ts';
 import {
   countProfilesAndUsers,

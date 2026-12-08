@@ -8,12 +8,12 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { ServerContext } from '../../../core/runtime/context.ts';
-import type { ListCategory } from '../../../core/store/db.ts';
+import type { ListCategory } from '../../../core/store/tables/lists.ts';
 
 import { findListSourceHits } from '../../../core/lists/provenance.ts';
 import { buildListFileName } from '../../../core/lists/sources.ts';
-import { replaceListSourceRows } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
+import { replaceListSourceRows } from '../../../core/store/tables/lists.ts';
 import { dropStore, fixtureCtx } from '../../helpers.ts';
 
 interface Seed {

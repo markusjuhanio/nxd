@@ -8,51 +8,56 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
-import type { StoreRows } from '../../../core/store/db.ts';
+import type { StoreRows } from '../../../core/store/rows.ts';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
-import {
-  listListSourceRows,
-  listSafesearchRows,
-  replaceListSourceRows,
-  replaceSafesearchRows,
-  syncListSourceRows,
-  updateListSourceStatus,
-} from '../../../core/store/catalog.ts';
 import {
   openStore,
   readStore,
   runStoreTransaction,
   snapshotStore,
 } from '../../../core/store/db.ts';
+import { loadStoreRows, replaceStoreRows } from '../../../core/store/rows.ts';
+import {
+  deleteAccountRow,
+  getAccountRow,
+  insertAccountRow,
+  listAccountRows,
+  setAccountQuotaRow,
+} from '../../../core/store/tables/accounts.ts';
+import {
+  deleteDebugRows,
+  insertDebugRow,
+} from '../../../core/store/tables/debug.ts';
+import {
+  listListSourceRows,
+  replaceListSourceRows,
+  syncListSourceRows,
+  updateListSourceStatus,
+} from '../../../core/store/tables/lists.ts';
 import {
   countOwnDomainRows,
-  deleteAccountRow,
-  deleteDebugRows,
   deleteOwnDomainRows,
+  insertOwnDomainRow,
+  listOwnDomainRows,
+} from '../../../core/store/tables/own-domains.ts';
+import {
+  listSafesearchRows,
+  replaceSafesearchRows,
+} from '../../../core/store/tables/safesearch.ts';
+import {
   deleteProfilelessUserRow,
   deleteProfileRows,
-  getAccountRow,
   getProfileRow,
   getUserRow,
-  insertAccountRow,
-  insertDebugRow,
-  insertOwnDomainRow,
   insertProfileRow,
   insertUserRow,
-  listAccountRows,
-  listDebugRows,
-  listLimitRows,
-  listOwnDomainRows,
   listProfileRows,
   listUserRows,
-  loadStoreRows,
-  replaceStoreRows,
-  setAccountQuotaRow,
   setProfileStatsOff,
   setProfileThreatlogOff,
   updateProfileCredentialField,
-} from '../../../core/store/entities.ts';
+} from '../../../core/store/tables/users.ts';
 import { fixtureRows } from '../../helpers.ts';
 
 const ROWS: StoreRows = fixtureRows();

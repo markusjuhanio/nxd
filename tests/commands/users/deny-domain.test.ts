@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { main } from '../../../commands/users/deny-domain.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { readStore } from '../../../core/store/db.ts';
-import { listOwnDomainRows } from '../../../core/store/entities.ts';
+import { listOwnDomainRows } from '../../../core/store/tables/own-domains.ts';
 import {
   fixtureCtx,
   inText,

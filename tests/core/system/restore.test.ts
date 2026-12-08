@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
 import {
@@ -277,7 +278,32 @@ void test('verifyRestoreTree state/data.sqlite garbage → FAIL', async () => {
     {
       kind: 'fail',
       label: 'state/data.sqlite',
-      note: 'core/store/db.ts STORE_SCHEMA',
+      note: 'core/store/schema.ts STORE_SCHEMA',
+    },
+  );
+});
+
+void test('verifyRestoreTree state/data.sqlite pre-split → FAIL', async () => {
+  const { dir } = makeCtx({}, NOW);
+  const root = join(dir, 'rt-root5b');
+  const rootfs = join(dir, 'rt-rootfs5b');
+  makeBackupFixture(root, rootfs);
+  // a store written before the account/user split: users keyed on the
+  // bare user name, acct a plain column — openStore refuses it, so
+  // restore-test fails it too
+  const db = new DatabaseSync(join(root, 'state', 'data.sqlite'));
+  db.exec(
+    'DROP TABLE users; CREATE TABLE users (user TEXT PRIMARY KEY, acct TEXT NOT NULL)',
+  );
+  db.close();
+  const { runner } = makeRunner({});
+  const t = await verifyRestoreTree(root, rootfs, runner);
+  assert.deepEqual(
+    t.items.find((i) => i.label === 'state/data.sqlite'),
+    {
+      kind: 'fail',
+      label: 'state/data.sqlite',
+      note: 'pre-split store layout',
     },
   );
 });

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { ProfileRow } from '../../../core/store/db.ts';
+import type { ProfileRow } from '../../../core/store/tables/users.ts';
 
 import { getUsage } from '../../../core/dnsdist/usage.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';

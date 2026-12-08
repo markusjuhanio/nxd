@@ -10,14 +10,15 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { ServerContext } from '../../../core/runtime/context.ts';
-import type { ListCategory, OwnDomainRow } from '../../../core/store/db.ts';
+import type { ListCategory } from '../../../core/store/tables/lists.ts';
+import type { OwnDomainRow } from '../../../core/store/tables/own-domains.ts';
 
 import { buildCategoryMask } from '../../../core/cdb/records.ts';
 import { getWhy } from '../../../core/checks/domain.ts';
 import { buildListFileName } from '../../../core/lists/sources.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { replaceListSourceRows } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
+import { replaceListSourceRows } from '../../../core/store/tables/lists.ts';
 import {
   blkEntry,
   fixtureCtx,

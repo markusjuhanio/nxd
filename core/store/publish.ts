@@ -34,9 +34,11 @@ import { readWhitelistRules } from '../lists/whitelist.ts';
 import { formatLocalIsoDateTime } from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { buildUsersCdbEntries } from '../users/users-cdb.ts';
-import { listSafesearchRows } from './catalog.ts';
 import { openStore, runStoreTransaction } from './db.ts';
-import { listDebugRows, listLimitRows, listProfileRows } from './entities.ts';
+import { listDebugRows } from './tables/debug.ts';
+import { listLimitRows } from './tables/limits.ts';
+import { listSafesearchRows } from './tables/safesearch.ts';
+import { listProfileRows } from './tables/users.ts';
 
 // how many key-value round-trips a newly installed .cdb must pass
 const SAMPLES = 8;

@@ -12,11 +12,8 @@ import { main } from '../../../commands/users/add-user.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
 import { openStore } from '../../../core/store/db.ts';
-import {
-  getProfileRow,
-  getUserRow,
-  listLimitRows,
-} from '../../../core/store/entities.ts';
+import { listLimitRows } from '../../../core/store/tables/limits.ts';
+import { getProfileRow, getUserRow } from '../../../core/store/tables/users.ts';
 import {
   cpHandler,
   doh200,

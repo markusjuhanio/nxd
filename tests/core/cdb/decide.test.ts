@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 import type { CdbImage } from '../../../core/cdb/read.ts';
 import type { UserRecord } from '../../../core/cdb/records.ts';
-import type { ProfileRow } from '../../../core/store/db.ts';
+import type { ProfileRow } from '../../../core/store/tables/users.ts';
 
 import {
   decideDomainAccess,

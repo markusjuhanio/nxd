@@ -8,7 +8,7 @@
 // core/lists/custom/).
 import { createHash } from 'node:crypto';
 
-import type { ListCategory } from '../store/db.ts';
+import type { ListCategory } from '../store/tables/lists.ts';
 
 export const LIST_CATEGORIES: readonly ListCategory[] = [
   'ads',

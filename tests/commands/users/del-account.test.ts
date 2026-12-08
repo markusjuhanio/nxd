@@ -12,10 +12,8 @@ import { main } from '../../../commands/users/del-account.ts';
 import { readAccountRow } from '../../../core/accounts/accounts.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { openStore } from '../../../core/store/db.ts';
-import {
-  listLimitRows,
-  listOwnDomainRows,
-} from '../../../core/store/entities.ts';
+import { listLimitRows } from '../../../core/store/tables/limits.ts';
+import { listOwnDomainRows } from '../../../core/store/tables/own-domains.ts';
 import {
   ACCTS_C3Z,
   cpHandler,

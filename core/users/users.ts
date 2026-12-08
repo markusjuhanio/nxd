@@ -10,14 +10,15 @@ import { isValidAccountId } from '../pure/validate.ts';
 import { parseEnvironmentFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readIfExists } from '../runtime/fsx.ts';
-import { type ProfileRow, readStore } from '../store/db.ts';
+import { readStore } from '../store/db.ts';
+import { getAccountRow } from '../store/tables/accounts.ts';
 import {
-  getAccountRow,
   getProfileRow,
   getUserRow,
   listProfileRows,
   listUserRows,
-} from '../store/entities.ts';
+  type ProfileRow,
+} from '../store/tables/users.ts';
 
 // ---------- store readers ----------
 // The users/profiles read side queries the store's profiles and users

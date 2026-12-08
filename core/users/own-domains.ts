@@ -18,14 +18,14 @@ import {
 } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readStore } from '../store/db.ts';
+import { writeStore } from '../store/publish.ts';
 import {
   countOwnDomainRows,
   deleteOwnDomainRows,
   insertOwnDomainRow,
   listOwnDomainRows,
   type OwnDomainKey,
-} from '../store/entities.ts';
-import { writeStore } from '../store/publish.ts';
+} from '../store/tables/own-domains.ts';
 import { readProfileRow, requireUser } from './users.ts';
 
 export type OwnLevel = 'account' | 'profile' | 'user';

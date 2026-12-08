@@ -13,11 +13,11 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { getCheck } from '../../../core/checks/check.ts';
+import { openStore } from '../../../core/store/db.ts';
 import {
   replaceListSourceRows,
   updateListSourceStatus,
-} from '../../../core/store/catalog.ts';
-import { openStore } from '../../../core/store/db.ts';
+} from '../../../core/store/tables/lists.ts';
 import {
   dropStore,
   FIXTURE_NOW,

@@ -11,10 +11,8 @@ import { test } from 'node:test';
 import { main } from '../../../commands/users/del-profile.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { openStore, readStore } from '../../../core/store/db.ts';
-import {
-  getProfileRow,
-  listOwnDomainRows,
-} from '../../../core/store/entities.ts';
+import { listOwnDomainRows } from '../../../core/store/tables/own-domains.ts';
+import { getProfileRow } from '../../../core/store/tables/users.ts';
 import {
   fixtureCtx,
   inText,

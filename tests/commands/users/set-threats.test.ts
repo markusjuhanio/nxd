@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { main } from '../../../commands/users/set-threats.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { openStore } from '../../../core/store/db.ts';
-import { getProfileRow } from '../../../core/store/entities.ts';
+import { getProfileRow } from '../../../core/store/tables/users.ts';
 import { fixtureCtx, makeIo, stderrText, stdoutText } from '../../helpers.ts';
 
 void test('set-threats on/off with deleteUserThreatLogLines', async () => {

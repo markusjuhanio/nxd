@@ -28,15 +28,15 @@ import {
   parseInt64,
 } from '../pure/validate.ts';
 import { errorText, NxdError } from '../runtime/errors.ts';
+import { writeStore } from '../store/publish.ts';
+import { getAccountRow } from '../store/tables/accounts.ts';
 import {
-  getAccountRow,
   getUserRow,
   listProfileRows,
   listUserRows,
   setProfileStatsOff,
   setProfileThreatlogOff,
-} from '../store/entities.ts';
-import { writeStore } from '../store/publish.ts';
+} from '../store/tables/users.ts';
 import { readProfileRefs } from './users.ts';
 
 export interface AddUserResult {

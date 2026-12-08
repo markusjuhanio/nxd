@@ -7,15 +7,15 @@ import type { ServerContext } from '../runtime/context.ts';
 import { parseInt64 } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readStore } from '../store/db.ts';
+import { writeStore } from '../store/publish.ts';
+import { getAccountRow } from '../store/tables/accounts.ts';
 import {
   deleteLimitRow,
   formatLimitRowKey,
-  getAccountRow,
-  getUserRow,
   listLimitRows,
   setLimitRow,
-} from '../store/entities.ts';
-import { writeStore } from '../store/publish.ts';
+} from '../store/tables/limits.ts';
+import { getUserRow } from '../store/tables/users.ts';
 import { restartDnsdist } from './dnsdist.ts';
 
 // An absent or empty value means no limit.

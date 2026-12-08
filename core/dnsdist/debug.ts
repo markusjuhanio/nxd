@@ -12,12 +12,12 @@ import { parseDebugMinutes } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { forceRemoveFile } from '../runtime/fsx.ts';
 import { readStore } from '../store/db.ts';
+import { writeStore } from '../store/publish.ts';
 import {
   deleteDebugRows,
   insertDebugRow,
   listDebugRows,
-} from '../store/entities.ts';
-import { writeStore } from '../store/publish.ts';
+} from '../store/tables/debug.ts';
 import { requireUser } from '../users/users.ts';
 
 // Set or clear debug mode. The order is: resolve the user, refuse the

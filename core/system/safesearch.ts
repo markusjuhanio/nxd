@@ -14,9 +14,12 @@ import {
   SAFE_SEARCH_TARGETS,
 } from '../dnsdist/safesearch.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { listSafesearchRows, replaceSafesearchRows } from '../store/catalog.ts';
 import { readStore } from '../store/db.ts';
 import { writeStore } from '../store/publish.ts';
+import {
+  listSafesearchRows,
+  replaceSafesearchRows,
+} from '../store/tables/safesearch.ts';
 
 // { changed } tells the command which line to print; a failed resolve
 // throws NxdError — runMain prints the text to stderr and exits 1.

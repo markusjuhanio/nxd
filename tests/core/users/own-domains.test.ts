@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import type { OwnDomainRow } from '../../../core/store/db.ts';
+import type { OwnDomainRow } from '../../../core/store/tables/own-domains.ts';
 import type { OwnTarget } from '../../../core/users/own-domains.ts';
 
 import { errorText, NxdError } from '../../../core/runtime/errors.ts';
@@ -16,7 +16,7 @@ import { openStore, readStore } from '../../../core/store/db.ts';
 import {
   insertOwnDomainRow,
   listOwnDomainRows,
-} from '../../../core/store/entities.ts';
+} from '../../../core/store/tables/own-domains.ts';
 import {
   addOwnDomain,
   deleteOwnDomain,

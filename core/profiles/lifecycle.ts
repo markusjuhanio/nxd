@@ -34,20 +34,22 @@ import { NxdError } from '../runtime/errors.ts';
 import { ExecError } from '../runtime/exec.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { readStore } from '../store/db.ts';
+import { writeStore } from '../store/publish.ts';
+import { getAccountRow } from '../store/tables/accounts.ts';
 import {
   deleteOwnDomainRows,
+  type OwnDomainKey,
+} from '../store/tables/own-domains.ts';
+import {
   deleteProfilelessUserRow,
   deleteProfileRows,
-  getAccountRow,
   getProfileRow,
   getUserRow,
   insertProfileRow,
   insertUserRow,
   listProfileRows,
-  type OwnDomainKey,
   updateProfileCredentialField,
-} from '../store/entities.ts';
-import { writeStore } from '../store/publish.ts';
+} from '../store/tables/users.ts';
 import { requireUser } from '../users/users.ts';
 import { updateProfile } from './mobileconfig.ts';
 

@@ -31,10 +31,7 @@ related_files:
   - core/system/command-list.ts
   - commands/api/api-ctl.ts
   - api/server/ctl.ts
-  - core/store/db.ts
-  - core/store/entities.ts
-  - core/store/catalog.ts
-  - core/store/publish.ts
+  - core/store/
   - commands/users/usage.ts
   - core/dnsdist/usage.ts
   - commands/users/set-stats.ts

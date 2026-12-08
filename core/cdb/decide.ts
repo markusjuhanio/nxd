@@ -6,7 +6,8 @@
 // ancestor's "and below" byte decides; own rules match exactly as stored
 // (the writers store canonical lowercase names). Allow wins over deny,
 // and deny wins over the blocklist.
-import type { ListCategory, ProfileRow } from '../store/db.ts';
+import type { ListCategory } from '../store/tables/lists.ts';
+import type { ProfileRow } from '../store/tables/users.ts';
 import type { CdbImage } from './read.ts';
 import type { OwnDomainRule, UserRecord } from './records.ts';
 

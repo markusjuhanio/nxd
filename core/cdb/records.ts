@@ -1,4 +1,4 @@
-import type { ListCategory } from '../store/db.ts';
+import type { ListCategory } from '../store/tables/lists.ts';
 
 import { LIST_CATEGORIES } from '../lists/sources.ts';
 // The bundle's key/value layouts, both directions. blocklist.cdb keys
