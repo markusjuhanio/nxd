@@ -6,7 +6,7 @@
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { droppedPorts } from '../../core/checks/ports.ts';
+import { listDroppedFirewallLines } from '../../core/checks/ports.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 
 export const main = async (
@@ -14,7 +14,7 @@ export const main = async (
   _args: string[],
   io: CommandStreams,
 ): Promise<number> => {
-  for (const line of await droppedPorts(ctx)) {
+  for (const line of await listDroppedFirewallLines(ctx)) {
     io.stdout.write(`${line}\n`);
   }
   return 0;

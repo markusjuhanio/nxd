@@ -7,9 +7,9 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 import {
   CHECK_SERVICES,
   getCheck,
-  machineWarns,
+  MACHINE_WARNING_NAMES,
 } from '../../core/checks/check.ts';
-import { filesStatusText } from '../../core/checks/files.ts';
+import { formatFileCheckStatus } from '../../core/checks/files.ts';
 import {
   formatAge,
   formatFixedDecimals,
@@ -43,8 +43,8 @@ export const main = async (
   );
 
   // warn split → status line
-  const nw = d.warn.filter((w) => !machineWarns.has(w));
-  const mw = d.warn.filter((w) => machineWarns.has(w));
+  const nw = d.warn.filter((w) => !MACHINE_WARNING_NAMES.has(w));
+  const mw = d.warn.filter((w) => MACHINE_WARNING_NAMES.has(w));
   const stLine = `network ${nw.length === 0 ? 'OK' : `CHECK ${nw.join(' ')}`} · machine ${mw.length === 0 ? 'OK' : `CHECK ${mw.join(' ')}`}`;
 
   const wl = windowLabel(d.sinceSec, nowSec);
@@ -86,7 +86,7 @@ export const main = async (
 
   const qtoday = `${Math.trunc(d.queriesToday.queries)} today · ${d.queriesToday.queries > 0 ? `${formatFixedDecimals((d.queriesToday.blocked / d.queriesToday.queries) * 100, 0)}% blocked` : '- blocked'}`;
 
-  const files = filesStatusText(d.files);
+  const files = formatFileCheckStatus(d.files);
 
   let updates: string;
   if (d.updates === null) {
@@ -116,7 +116,7 @@ export const main = async (
       : `ip ${d.limits.ip} · users ${d.limits.user}`;
 
   // OK or the non-ok jobs as `<state> <name>` in the
-  // jobsStatus table order
+  // readJobStates table order
   const jobs = d.jobs.every((j) => j.state === 'ok')
     ? 'OK'
     : d.jobs

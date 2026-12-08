@@ -1,4 +1,4 @@
-// Tests for core/system/events.ts — liveEvents drives fake tail/journalctl/
+// Tests for core/system/events.ts — streamLiveEvents drives fake tail/journalctl/
 // dig/wg/clear children through makeRunner and asserts the emitted lines.
 
 import assert from 'node:assert/strict';
@@ -8,9 +8,9 @@ import type { SpawnHandler } from '../../helpers.ts';
 
 import { formatLocalDateTime } from '../../../core/pure/format.ts';
 import {
-  dohWindow,
-  liveEvents,
-  serialized,
+  createDohRequestWindow,
+  createSerializedLineHandler,
+  streamLiveEvents,
 } from '../../../core/system/events.ts';
 import { fixtureCtx, makeRunner, programPaths } from '../../helpers.ts';
 
@@ -54,7 +54,7 @@ const digHandler: SpawnHandler = (argv) => {
   return { stdout: '' };
 };
 
-void test('liveEvents emits the stream lines', async () => {
+void test('streamLiveEvents emits the stream lines', async () => {
   const { ctx } = fixtureCtx();
   const { calls, runner } = makeRunner({
     [programPaths.clear]: () => ({}),
@@ -72,8 +72,8 @@ void test('liveEvents emits the stream lines', async () => {
   ctx.dependencies.runner = runner;
 
   const lines: string[] = [];
-  await liveEvents(ctx, (line) => lines.push(line));
-  // the serialized matchers' async tails (tagger → dig) drain on
+  await streamLiveEvents(ctx, (line) => lines.push(line));
+  // the createSerializedLineHandler matchers' async tails (tagger → dig) drain on
   // macrotasks — a microtask drain is not enough
   for (let i = 0; i < 10; i++) {
     await new Promise((r) => setImmediate(r));
@@ -120,7 +120,7 @@ void test('liveEvents emits the stream lines', async () => {
   assert.ok(!lines.some((l) => l.includes('8.8.4.4')));
 });
 
-void test('liveEvents strips control bytes smuggled inside log fields', async () => {
+void test('streamLiveEvents strips control bytes smuggled inside log fields', async () => {
   const { ctx } = fixtureCtx();
   // an ESC byte inside the sshd 'for <user>' field would inject its own
   // color escape into the emitted line if it survived extraction
@@ -136,7 +136,7 @@ void test('liveEvents strips control bytes smuggled inside log fields', async ()
   });
   ctx.dependencies.runner = runner;
   const lines: string[] = [];
-  await liveEvents(ctx, (line) => lines.push(line));
+  await streamLiveEvents(ctx, (line) => lines.push(line));
   for (let i = 0; i < 10; i++) {
     await new Promise((r) => setImmediate(r));
   }
@@ -150,9 +150,9 @@ void test('liveEvents strips control bytes smuggled inside log fields', async ()
   );
 });
 
-void test('serialized keeps the queue after a rejecting handler', async () => {
+void test('createSerializedLineHandler keeps the queue after a rejecting handler', async () => {
   const seen: string[] = [];
-  const s = serialized((l) => {
+  const s = createSerializedLineHandler((l) => {
     if (l === 'bad') {
       return Promise.reject(new Error('x'));
     }
@@ -162,15 +162,15 @@ void test('serialized keeps the queue after a rejecting handler', async () => {
   s('a');
   s('bad');
   s('b');
-  // same macrotask drain as the liveEvents tests above
+  // same macrotask drain as the streamLiveEvents tests above
   for (let i = 0; i < 10; i++) {
     await new Promise((r) => setImmediate(r));
   }
   assert.deepEqual(seen, ['a', 'b']);
 });
 
-void test('dohWindow sums dump growth per ivSec window', () => {
-  const w = dohWindow(5, 'last=1\n100=2\n', 0);
+void test('createDohRequestWindow sums dump growth per intervalSeconds window', () => {
+  const w = createDohRequestWindow(5, 'last=1\n100=2\n', 0);
   // +2 inside the window, +5 more before it closes → 7 at the boundary
   assert.equal(w('last=1\n100=4\n', 1000), null);
   assert.equal(w('last=1\n100=9\n', 6000), 7);
@@ -179,8 +179,8 @@ void test('dohWindow sums dump growth per ivSec window', () => {
   assert.equal(w('last=1\n100=12\n', 16000), 3);
 });
 
-void test('dohWindow restarts on a missing dump', () => {
-  const w = dohWindow(5, 'last=1\n100=2\n', 0);
+void test('createDohRequestWindow restarts on a missing dump', () => {
+  const w = createDohRequestWindow(5, 'last=1\n100=2\n', 0);
   assert.equal(w('last=1\n100=5\n', 1000), null); // acc = 3
   assert.equal(w(null, 2000), null); // gap: acc and window reset
   assert.equal(w('last=1\n100=5\n', 6000), null); // 4 s into the new window

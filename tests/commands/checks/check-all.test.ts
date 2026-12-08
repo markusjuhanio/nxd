@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
-import type { UpdateFetch } from '../../../core/system/updates.ts';
+import type { UpdateCheckFetch } from '../../../core/system/updates.ts';
 
 import { main } from '../../../commands/checks/check-all.ts';
 import { formatLocalDate } from '../../../core/pure/format.ts';
@@ -60,7 +60,7 @@ const digHandler = (argv: string[]) => {
   return { stdout: '' };
 };
 
-const okFetch = (): ReturnType<UpdateFetch> =>
+const okFetch = (): ReturnType<UpdateCheckFetch> =>
   Promise.resolve({
     json: () => Promise.resolve({ tag_name: 'v9.9.9' }),
     ok: true,

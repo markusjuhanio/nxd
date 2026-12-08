@@ -44,14 +44,14 @@ export const main = async (
   // any blocking.
   let answer: string;
   let reason: string;
-  if (d.live === '') {
+  if (d.liveAnswer === '') {
     answer = 'no answer';
     reason = 'no address (name does not exist, or the query failed)';
   } else if (d.safeSearch) {
-    answer = d.live;
+    answer = d.liveAnswer;
     reason = 'SafeSearch';
   } else {
-    answer = d.live === '0.0.0.0' ? '0.0.0.0 (blocked)' : d.live;
+    answer = d.liveAnswer === '0.0.0.0' ? '0.0.0.0 (blocked)' : d.liveAnswer;
     // first matching rule wins; each if overrides the last
     reason = 'allowed (no rule matches)';
     if (d.lists !== '-') {
@@ -66,7 +66,7 @@ export const main = async (
   }
 
   const row = createRowWriter(io, 10);
-  io.stdout.write(`why ${d.usr}/${d.prof} ${d.dom}\n`);
+  io.stdout.write(`why ${d.user}/${d.profile} ${d.domain}\n`);
   row('categories', d.categories);
   row('own allow', d.ownAllow);
   row('own deny', d.ownDeny);

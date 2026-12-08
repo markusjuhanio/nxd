@@ -7,7 +7,7 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { openCurrentCdb } from '../cdb/bundle.ts';
 import { lookupBlocklistMask } from '../cdb/decide.ts';
-import { digOut } from '../checks/probes.ts';
+import { readDigOutput } from '../checks/probes.ts';
 import { isWhitelistedHost, readWhitelistRules } from '../lists/whitelist.ts';
 import { officialScanHost } from './verdicts.ts';
 
@@ -61,7 +61,12 @@ export const scanPrecheck = async (
     return 'official';
   }
 
-  const out = await digOut(ctx, ['+time=3', '+tries=1', '@127.0.0.1', host]);
+  const out = await readDigOutput(ctx, [
+    '+time=3',
+    '+tries=1',
+    '@127.0.0.1',
+    host,
+  ]);
   if (/status: NXDOMAIN\b/.test(out)) {
     return 'nonexistent';
   }

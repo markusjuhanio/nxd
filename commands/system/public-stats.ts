@@ -5,11 +5,11 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { runJob } from '../../core/system/jobs.ts';
-import { publicStats } from '../../core/system/status-stats.ts';
+import { writePublicStats } from '../../core/system/status-stats.ts';
 
 export const main = async (ctx: ServerContext): Promise<number> => {
   return runJob(ctx, 'public-stats', () => {
-    publicStats(ctx);
+    writePublicStats(ctx);
     return 0;
   });
 };

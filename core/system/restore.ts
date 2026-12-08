@@ -4,9 +4,8 @@
 // backup decrypts via gpg's own passphrase prompt, a .age backup
 // needs --key. The check items never carry file contents or secrets,
 // and the temp copy is deleted. gpg/age/tar are bare names resolved
-// via PATH (Homebrew prefixes) — the deliberate exception to the
-// bin.ts absolute-path convention; the deployed copy on mini is
-// inert.
+// via PATH — the deliberate exception to the bin.ts absolute-path
+// convention; the deployed copy on mini is inert.
 import {
   existsSync,
   lstatSync,
@@ -42,7 +41,7 @@ const STORE_TABLES = [
   'users',
 ];
 
-const isDir = (path: string): boolean => {
+const isDirectory = (path: string): boolean => {
   try {
     return statSync(path).isDirectory();
   } catch {
@@ -50,17 +49,16 @@ const isDir = (path: string): boolean => {
   }
 };
 
-// an extracted member that is a symlink — or sits under one — escapes
-// the archive root (`etc -> /etc`), so statSync/existsSync would check
-// the host's files instead of the backup's. Walked component
-// by component; a missing part reads as not-linked and the caller's own
-// exists check reports it.
-const isLinked = (base: string, rel: string): boolean => {
-  let cur = base;
-  for (const part of rel.split('/')) {
-    cur = join(cur, part);
+// a symlink anywhere in the path escapes the archive root
+// (`etc -> /etc`), so statSync/existsSync would check the host's
+// files instead of the backup's. A missing part reads as not-linked
+// and the caller's own exists check reports it.
+const hasSymlinkInPath = (base: string, relativePath: string): boolean => {
+  let currentPath = base;
+  for (const part of relativePath.split('/')) {
+    currentPath = join(currentPath, part);
     try {
-      if (lstatSync(cur).isSymbolicLink()) {
+      if (lstatSync(currentPath).isSymbolicLink()) {
         return true;
       }
     } catch {
@@ -74,7 +72,7 @@ const isLinked = (base: string, rel: string): boolean => {
 // ('/', a leading '//' or a Windows drive) or holding a '..' path
 // segment. tar's own defaults already refuse these — the pre-scan
 // flags the archive instead of relying on the extractor.
-const unsafeMember = (name: string): boolean => {
+const isUnsafeArchiveMemberName = (name: string): boolean => {
   return (
     name.startsWith('/') ||
     /^[a-zA-Z]:[\\/]/.test(name) ||
@@ -83,11 +81,11 @@ const unsafeMember = (name: string): boolean => {
 };
 
 // member names come one per line from `tar tf`/`tar tzf` stdout.
-const unsafeMembers = (list: string): boolean => {
-  return splitLines(list).some(unsafeMember);
+const hasUnsafeArchiveMemberNames = (list: string): boolean => {
+  return splitOutputLines(list).some(isUnsafeArchiveMemberName);
 };
 
-const splitLines = (text: string): string[] => {
+const splitOutputLines = (text: string): string[] => {
   const lines = text.split('\n');
   if (lines.at(-1) === '') {
     lines.pop();
@@ -117,7 +115,7 @@ export type RestoreOutcome =
 
 // every PASS/FAIL/INFO check the §4 runbook
 // and manual/05-recovery.md consume.
-export const checkRestoreTree = async (
+export const verifyRestoreTree = async (
   root: string,
   rootfs: string,
   runner?: Runner,
@@ -125,49 +123,73 @@ export const checkRestoreTree = async (
   const items: RestoreItem[] = [];
   let pass = 0;
   let fail = 0;
-  const ok = (label: string) => {
+  const addPassItem = (label: string) => {
     items.push({ kind: 'pass', label });
     pass++;
   };
-  const bad = (label: string, consumer: string) => {
+  const addFailItem = (label: string, consumer: string) => {
     items.push({ kind: 'fail', label, note: consumer });
     fail++;
   };
-  const inf = (label: string, note: string) => {
+  const addInfoItem = (label: string, note: string) => {
     items.push({ kind: 'info', label, note });
   };
-  const need = (
+  const requireArchivePath = (
     probe: (path: string) => boolean,
     label: string,
-    p: string,
+    relativePath: string,
     consumer: string,
   ) => {
-    if (isLinked(rootfs, p)) {
-      bad(label, 'symlinked path in archive');
-    } else if (probe(join(rootfs, p))) {
-      ok(label);
+    if (hasSymlinkInPath(rootfs, relativePath)) {
+      addFailItem(label, 'symlinked path in archive');
+    } else if (probe(join(rootfs, relativePath))) {
+      addPassItem(label);
     } else {
-      bad(label, consumer);
+      addFailItem(label, consumer);
     }
   };
-  const needDir = (label: string, p: string, consumer: string) => {
-    need(isDir, label, p, consumer);
+  const requireArchiveDirectory = (
+    label: string,
+    relativePath: string,
+    consumer: string,
+  ) => {
+    requireArchivePath(isDirectory, label, relativePath, consumer);
   };
-  const needFile = (label: string, p: string, consumer: string) => {
-    need(isFile, label, p, consumer);
+  const requireArchiveFile = (
+    label: string,
+    relativePath: string,
+    consumer: string,
+  ) => {
+    requireArchivePath(isFile, label, relativePath, consumer);
   };
-  const infoAt = (base: string, label: string, p: string, note: string) => {
-    if (isLinked(base, p)) {
-      inf(label, 'symlinked (not followed)');
+  const reportInfoAt = (
+    base: string,
+    label: string,
+    relativePath: string,
+    note: string,
+  ) => {
+    if (hasSymlinkInPath(base, relativePath)) {
+      addInfoItem(label, 'symlinked (not followed)');
       return;
     }
-    inf(label, existsSync(join(base, p)) ? 'present' : `absent (${note})`);
+    addInfoItem(
+      label,
+      existsSync(join(base, relativePath)) ? 'present' : `absent (${note})`,
+    );
   };
-  const infoOuter = (label: string, p: string, note: string) => {
-    infoAt(root, label, p, note);
+  const reportOuterArchiveInfo = (
+    label: string,
+    relativePath: string,
+    note: string,
+  ) => {
+    reportInfoAt(root, label, relativePath, note);
   };
-  const infoPath = (label: string, p: string, note: string) => {
-    infoAt(rootfs, label, p, note);
+  const reportExtractedPathInfo = (
+    label: string,
+    relativePath: string,
+    note: string,
+  ) => {
+    reportInfoAt(rootfs, label, relativePath, note);
   };
 
   const silent = {
@@ -182,27 +204,28 @@ export const checkRestoreTree = async (
   // (consumer: docs/manual/05-recovery.md:42); a linked member is not
   // probed or extracted — its target could be a host file
   const filesTgz = join(root, 'files.tgz');
-  const tgzLinked = isLinked(root, 'files.tgz');
-  let tgzOk = false;
-  let tgzUnsafe = false;
-  if (!tgzLinked && isFile(filesTgz)) {
+  const filesArchiveLinked = hasSymlinkInPath(root, 'files.tgz');
+  let filesArchiveReadable = false;
+  let filesArchiveUnsafe = false;
+  if (!filesArchiveLinked && isFile(filesTgz)) {
     // the tzf listing doubles as the member pre-scan — stdout is the
     // member names, one per line
-    const r = await run(['tar', 'tzf', filesTgz], {
+    const result = await run(['tar', 'tzf', filesTgz], {
       ...silent,
       stdout: 'capture',
     });
-    tgzOk = r.code === 0;
-    tgzUnsafe = tgzOk && unsafeMembers(r.stdout);
+    filesArchiveReadable = result.code === 0;
+    filesArchiveUnsafe =
+      filesArchiveReadable && hasUnsafeArchiveMemberNames(result.stdout);
   }
-  if (tgzOk && !tgzUnsafe) {
-    ok('files.tgz');
+  if (filesArchiveReadable && !filesArchiveUnsafe) {
+    addPassItem('files.tgz');
   } else {
-    bad(
+    addFailItem(
       'files.tgz',
-      tgzLinked
+      filesArchiveLinked
         ? 'symlinked path in archive'
-        : tgzUnsafe
+        : filesArchiveUnsafe
           ? 'unsafe member name in archive'
           : 'manual/05-recovery.md:42',
     );
@@ -210,12 +233,12 @@ export const checkRestoreTree = async (
 
   // extract files.tgz for the path checks — never one with unsafe
   // member names
-  if (!tgzLinked && !tgzUnsafe && isFile(filesTgz)) {
+  if (!filesArchiveLinked && !filesArchiveUnsafe && isFile(filesTgz)) {
     await run(['tar', 'xzf', filesTgz, '-C', rootfs], silent);
   }
 
   // restore runbook wholesale copies: docs/manual/05-recovery.md:59
-  for (const p of [
+  for (const relativePath of [
     'etc',
     'opt',
     'srv',
@@ -224,12 +247,20 @@ export const checkRestoreTree = async (
     'var/lib/admin-audit',
     'home/markus',
   ]) {
-    needDir(`${p}/`, p, 'manual/05-recovery.md:59');
+    requireArchiveDirectory(
+      `${relativePath}/`,
+      relativePath,
+      'manual/05-recovery.md:59',
+    );
   }
 
   // items named by restore steps
-  needDir('opt/nxd/dns/', 'opt/nxd/dns', 'manual/05-recovery.md:69');
-  needDir(
+  requireArchiveDirectory(
+    'opt/nxd/dns/',
+    'opt/nxd/dns',
+    'manual/05-recovery.md:69',
+  );
+  requireArchiveDirectory(
     'opt/nxd/dns/data/',
     'opt/nxd/dns/data',
     '04-operations-and-deploy.md:149-153',
@@ -237,20 +268,23 @@ export const checkRestoreTree = async (
   // backup's consistent snapshot of the store; a backup without it
   // simply lacks the file → INFO, not FAIL
   const dataDb = join(root, 'state', 'data.sqlite');
-  if (isLinked(root, 'state/data.sqlite')) {
-    bad('state/data.sqlite', 'symlinked path in archive');
+  if (hasSymlinkInPath(root, 'state/data.sqlite')) {
+    addFailItem('state/data.sqlite', 'symlinked path in archive');
   } else if (!isFile(dataDb)) {
-    inf('state/data.sqlite', 'absent (backup predates the store snapshot)');
+    addInfoItem(
+      'state/data.sqlite',
+      'absent (backup predates the store snapshot)',
+    );
   } else {
     const tables = new Set<string>();
     let readable = true;
     try {
       const db = new DatabaseSync(dataDb, { readOnly: true });
       try {
-        for (const r of db
+        for (const row of db
           .prepare("SELECT name FROM sqlite_master WHERE type='table'")
           .all()) {
-          tables.add(String(r.name));
+          tables.add(String(row.name));
         }
       } finally {
         db.close();
@@ -259,57 +293,74 @@ export const checkRestoreTree = async (
       readable = false;
     }
 
-    if (readable && STORE_TABLES.every((t) => tables.has(t))) {
-      ok('state/data.sqlite');
+    if (readable && STORE_TABLES.every((tableName) => tables.has(tableName))) {
+      addPassItem('state/data.sqlite');
     } else {
-      bad('state/data.sqlite', 'core/store/db.ts STORE_SCHEMA');
+      addFailItem('state/data.sqlite', 'core/store/db.ts STORE_SCHEMA');
     }
   }
-  needFile(
+  requireArchiveFile(
     'opt/nxd/dns/backup-recipient.txt',
     'opt/nxd/dns/backup-recipient.txt',
     'core/system/backups.ts:256',
   );
-  needFile('etc/caddy/Caddyfile', 'etc/caddy/Caddyfile', 'deploy.ts:625');
-  needFile(
+  requireArchiveFile(
+    'etc/caddy/Caddyfile',
+    'etc/caddy/Caddyfile',
+    'deploy.ts:625',
+  );
+  requireArchiveFile(
     'etc/dnsdist/dnsdist.conf',
     'etc/dnsdist/dnsdist.conf',
     'deploy.ts:637',
   );
-  needDir('etc/unbound/', 'etc/unbound', 'deploy.ts:648');
-  needDir(
+  requireArchiveDirectory('etc/unbound/', 'etc/unbound', 'deploy.ts:648');
+  requireArchiveDirectory(
     'etc/systemd/system/',
     'etc/systemd/system',
     '04-operations-and-deploy.md:130-131',
   );
-  needDir('etc/ufw/', 'etc/ufw', 'manual/05-recovery.md:71');
-  needFile(
+  requireArchiveDirectory('etc/ufw/', 'etc/ufw', 'manual/05-recovery.md:71');
+  requireArchiveFile(
     'etc/ufw/before.rules',
     'etc/ufw/before.rules',
     'manual/05-recovery.md:71',
   );
-  needFile('etc/cron.d/nxd', 'etc/cron.d/nxd', 'manual/05-recovery.md:71');
-  needFile('etc/resolv.conf', 'etc/resolv.conf', 'manual/05-recovery.md:71');
+  requireArchiveFile(
+    'etc/cron.d/nxd',
+    'etc/cron.d/nxd',
+    'manual/05-recovery.md:71',
+  );
+  requireArchiveFile(
+    'etc/resolv.conf',
+    'etc/resolv.conf',
+    'manual/05-recovery.md:71',
+  );
 
   // caddy-side wildcard certs consumed by core/dnsdist/dnsdist.ts:51 —
   // count only, never print names. The walk root is guarded too:
   // dirent.isDirectory() below only keeps entries from being followed.
-  const certRel = 'var/lib/caddy/.local/share/caddy/certificates';
-  if (isLinked(rootfs, certRel)) {
-    bad('caddy wildcard certs', 'symlinked path in archive');
+  const certificateRelativePath =
+    'var/lib/caddy/.local/share/caddy/certificates';
+  if (hasSymlinkInPath(rootfs, certificateRelativePath)) {
+    addFailItem('caddy wildcard certs', 'symlinked path in archive');
   } else {
     let certs = 0;
     try {
-      const certRoot = join(rootfs, certRel);
+      const certRoot = join(rootfs, certificateRelativePath);
       // dirent.isDirectory() is false for a symlink — a linked dir
       // counts as absent instead of being followed out of the tree
-      for (const l1 of readdirSync(certRoot, { withFileTypes: true })) {
-        if (!l1.isDirectory()) {
+      for (const issuerEntry of readdirSync(certRoot, {
+        withFileTypes: true,
+      })) {
+        if (!issuerEntry.isDirectory()) {
           continue;
         }
-        const d1 = join(certRoot, l1.name);
-        for (const l2 of readdirSync(d1, { withFileTypes: true })) {
-          if (l2.isDirectory()) {
+        const issuerPath = join(certRoot, issuerEntry.name);
+        for (const certificateEntry of readdirSync(issuerPath, {
+          withFileTypes: true,
+        })) {
+          if (certificateEntry.isDirectory()) {
             certs++;
           }
         }
@@ -318,130 +369,138 @@ export const checkRestoreTree = async (
       /* missing certificates dir counts as 0 */
     }
     if (certs > 0) {
-      ok(`caddy wildcard certs (${certs})`);
+      addPassItem(`caddy wildcard certs (${certs})`);
     } else {
-      bad('caddy wildcard certs', 'core/dnsdist/dnsdist.ts:51');
+      addFailItem('caddy wildcard certs', 'core/dnsdist/dnsdist.ts:51');
     }
   }
 
   // produced but no restore-step consumer: reported, not failed
   // (state/ is in the outer archive)
-  infoOuter(
+  reportOuterArchiveInfo(
     'state/packages.txt',
     'state/packages.txt',
     'rebuild reference, core/system/backups.ts:124',
   );
-  infoOuter(
+  reportOuterArchiveInfo(
     'state/versions.txt',
     'state/versions.txt',
     'rebuild reference, core/system/backups.ts:164',
   );
-  infoOuter(
+  reportOuterArchiveInfo(
     'state/hostname.txt',
     'state/hostname.txt',
     'rebuild reference, core/system/backups.ts:137',
   );
-  infoOuter(
+  reportOuterArchiveInfo(
     'state/ufw.txt',
     'state/ufw.txt',
     'rebuild reference, core/system/backups.ts:121',
   );
-  infoPath(
+  reportExtractedPathInfo(
     'etc/ssh/',
     'etc/ssh',
     'sshd_config.d via manifest:14, not in restore docs',
   );
-  infoPath(
+  reportExtractedPathInfo(
     'etc/NetworkManager/system-connections/',
     'etc/NetworkManager/system-connections',
     'not in restore docs',
   );
-  infoPath(
+  reportExtractedPathInfo(
     'home/markus/configs/',
     'home/markus/configs',
     'not in restore docs',
   );
-  infoPath('home/markus/.ssh/', 'home/markus/.ssh', 'not in restore docs');
-  infoPath(
+  reportExtractedPathInfo(
+    'home/markus/.ssh/',
+    'home/markus/.ssh',
+    'not in restore docs',
+  );
+  reportExtractedPathInfo(
     'var/spool/cron/crontabs/root',
     'var/spool/cron/crontabs/root',
     'not in restore docs',
   );
-  infoPath(
+  reportExtractedPathInfo(
     'etc/apt/apt.conf.d/20auto-upgrades',
     'etc/apt/apt.conf.d/20auto-upgrades',
     'not in restore docs',
   );
-  infoPath(
+  reportExtractedPathInfo(
     'etc/apt/sources.list.d/',
     'etc/apt/sources.list.d',
     'apt repo lists, server/manifest:37,40; older backups lack it',
   );
-  infoPath(
+  reportExtractedPathInfo(
     'etc/apt/preferences.d/',
     'etc/apt/preferences.d',
     'apt repo pinning, server/manifest:38,41; older backups lack it',
   );
-  infoPath(
+  reportExtractedPathInfo(
     'etc/apt/keyrings/',
     'etc/apt/keyrings',
     'apt repo keys, server/apt/dnsdist-21.list:1 + server/apt/nodejs.list:1; older backups lack them, fetch per manual/05-recovery.md:63,65',
   );
-  infoPath(
+  reportExtractedPathInfo(
     'etc/dnsdist/tls/',
     'etc/dnsdist/tls',
     'recreated by core/dnsdist/dnsdist.ts:54',
   );
-  infoPath(
+  reportExtractedPathInfo(
     'usr/local/bin/',
     'usr/local/bin',
     'links recreated by deploy.ts:687-701',
   );
-  infoPath(
+  reportExtractedPathInfo(
     'usr/local/sbin/',
     'usr/local/sbin',
     'deploy creates no links here since S12 — kept for foreign content',
   );
-  infoPath('srv/profile/', 'srv/profile', 'covered by srv/ check');
+  reportExtractedPathInfo(
+    'srv/profile/',
+    'srv/profile',
+    'covered by srv/ check',
+  );
 
   return { fail, items, pass };
 };
 
-export const testRestore = async (
-  ctx: ServerContext,
-  opts: { backup: string; key?: string },
+export const testBackupRestore = async (
+  context: ServerContext,
+  options: { backup: string; key?: string },
 ): Promise<RestoreOutcome> => {
-  const { backup, key } = opts;
-  const w = mkdtempSync(join(tmpdir(), 'restore-test-'));
+  const { backup, key } = options;
+  const workDirectory = mkdtempSync(join(tmpdir(), 'restore-test-'));
   const cleanup = () => {
-    rmSync(w, { force: true, recursive: true });
+    rmSync(workDirectory, { force: true, recursive: true });
   };
   const unhook = trapSignals(cleanup);
   try {
-    const root = join(w, 'root');
-    const rootfs = join(w, 'rootfs');
+    const root = join(workDirectory, 'root');
+    const rootfs = join(workDirectory, 'rootfs');
     mkdirSync(root, { recursive: true });
     mkdirSync(rootfs, { recursive: true });
-    const outer = join(w, 'outer.tar');
+    const outer = join(workDirectory, 'outer.tar');
 
     // decrypt the outer tar (the tool writes the plaintext tar
     // itself: binary output cannot pass through a utf8 capture, so
     // the output goes to a file with `-o`)
     if (backup.endsWith('.gpg')) {
-      const r = await run(['gpg', '-d', '-o', outer, backup], {
+      const result = await run(['gpg', '-d', '-o', outer, backup], {
         allowFail: true,
-        runner: ctx.dependencies.runner,
+        runner: context.dependencies.runner,
         stderr: 'capture',
         stdin: 'inherit',
       });
-      if (r.code !== 0) {
+      if (result.code !== 0) {
         // gpg stderr indented two spaces, passphrase/Pinentry lines
         // dropped, at most 5 lines
         const lines = [`FAIL decrypt: gpg could not decrypt ${backup}`];
-        for (const l of splitLines(r.stderr)
-          .filter((l) => !/passphrase|Pinentry/.test(l))
+        for (const line of splitOutputLines(result.stderr)
+          .filter((line) => !/passphrase|Pinentry/.test(line))
           .slice(0, 5)) {
-          lines.push(`  ${l}`);
+          lines.push(`  ${line}`);
         }
         return { kind: 'early', lines };
       }
@@ -452,17 +511,17 @@ export const testRestore = async (
           lines: ['FAIL decrypt: .age backup needs --key <identity-file>'],
         };
       }
-      const r = await run(['age', '-d', '-i', key, '-o', outer, backup], {
+      const result = await run(['age', '-d', '-i', key, '-o', outer, backup], {
         allowFail: true,
-        runner: ctx.dependencies.runner,
+        runner: context.dependencies.runner,
         stderr: 'capture',
         stdin: 'ignore',
       });
-      if (r.code !== 0) {
+      if (result.code !== 0) {
         // the first 3 age stderr lines, raw and unfiltered
         const lines = [`FAIL decrypt: age could not decrypt ${backup}`];
-        for (const l of splitLines(r.stderr).slice(0, 3)) {
-          lines.push(l);
+        for (const line of splitOutputLines(result.stderr).slice(0, 3)) {
+          lines.push(line);
         }
         return { kind: 'early', lines };
       }
@@ -478,7 +537,7 @@ export const testRestore = async (
     // would refuse it, the check does not rely on them
     const list = await run(['tar', 'tf', outer], {
       allowFail: true,
-      runner: ctx.dependencies.runner,
+      runner: context.dependencies.runner,
       stderr: 'ignore',
       stdin: 'ignore',
     });
@@ -488,28 +547,37 @@ export const testRestore = async (
         lines: ['FAIL extract: outer archive is not a readable tar'],
       };
     }
-    if (unsafeMembers(list.stdout)) {
+    if (hasUnsafeArchiveMemberNames(list.stdout)) {
       return {
         kind: 'early',
         lines: ['FAIL extract: outer archive has unsafe member names'],
       };
     }
 
-    const ext = await run(['tar', 'xf', outer, '-C', root], {
+    const extractResult = await run(['tar', 'xf', outer, '-C', root], {
       allowFail: true,
-      runner: ctx.dependencies.runner,
+      runner: context.dependencies.runner,
       stderr: 'ignore',
       stdin: 'ignore',
     });
-    if (ext.code !== 0) {
+    if (extractResult.code !== 0) {
       return {
         kind: 'early',
         lines: ['FAIL extract: outer archive is not a readable tar'],
       };
     }
 
-    const t = await checkRestoreTree(root, rootfs, ctx.dependencies.runner);
-    return { fail: t.fail, items: t.items, kind: 'report', pass: t.pass };
+    const treeResult = await verifyRestoreTree(
+      root,
+      rootfs,
+      context.dependencies.runner,
+    );
+    return {
+      fail: treeResult.fail,
+      items: treeResult.items,
+      kind: 'report',
+      pass: treeResult.pass,
+    };
   } finally {
     unhook();
     cleanup();

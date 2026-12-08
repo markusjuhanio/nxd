@@ -184,8 +184,9 @@ void test('getCheck lists fetch status → CheckData.lists + lists warn', async 
 
 // roadmap 4b — a [CADDY-OUT] line in the kernel window trips 'caddy-out'
 // like 'dnsdist-out'; the journalctl fixture answers only the
-// _TRANSPORT=kernel argv kernelJournal sends (core/checks/since.ts:51),
-// and the line matches no droppedLines/dotAcceptedLines filter
+// _TRANSPORT=kernel argv readKernelJournalLines sends
+// (core/checks/since.ts), and the line matches no
+// filterDroppedFirewallLines/filterAcceptedDotLines filter
 void test('getCheck CADDY-OUT kernel line → caddy-out warn', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
@@ -525,4 +526,22 @@ void test('getCheck ovh-dyn log → ovh-dyn warn', async () => {
   utimesSync(ctx2.ovhDynLog, stale, stale);
   d = await getCheck(ctx2);
   assert.ok(d.warn.includes('ovh-dyn'));
+});
+
+// pin the serialized backup shape: the reader's internal timestampSeconds
+// must map back to the API key `ts`, alongside count and free
+void test('getCheck backup keeps the serialized count/free/ts keys', async () => {
+  const { ctx } = fixtureCtx();
+  ctx.dependencies.runner = checkRunner();
+  mkdirSync(ctx.adminAuditDir, { recursive: true });
+  writeFileSync(
+    join(ctx.adminAuditDir, 'backup.status'),
+    'TS=1700000000\nCOUNT=42\nFREE=87\n',
+  );
+  const d = await getCheck(ctx);
+  assert.deepEqual(d.backup, {
+    count: '42',
+    free: '87',
+    ts: 1700000000,
+  });
 });

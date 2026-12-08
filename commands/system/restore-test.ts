@@ -10,7 +10,7 @@ import type { RestoreItem } from '../../core/system/restore.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { isFile } from '../../core/runtime/fsx.ts';
-import { testRestore } from '../../core/system/restore.ts';
+import { testBackupRestore } from '../../core/system/restore.ts';
 
 const USAGE =
   'usage: restore-test.ts [--key <age-identity-file>] <backup-file>';
@@ -54,7 +54,7 @@ export const main = async (
     throw new NxdError('usage', USAGE);
   }
 
-  const r = await testRestore(ctx, { backup: bak, key });
+  const r = await testBackupRestore(ctx, { backup: bak, key });
   if (r.kind === 'early') {
     for (const l of r.lines) {
       io.stdout.write(`${l}\n`);

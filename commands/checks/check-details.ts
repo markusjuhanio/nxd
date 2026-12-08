@@ -6,7 +6,7 @@ import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { getDetails } from '../../core/checks/details.ts';
-import { filesStatusText } from '../../core/checks/files.ts';
+import { formatFileCheckStatus } from '../../core/checks/files.ts';
 import {
   formatAge,
   formatFixedDecimals,
@@ -33,8 +33,8 @@ export const main = async (
   io: CommandStreams,
 ): Promise<number> => {
   const d = await getDetails(ctx);
-  const nowSec = Math.floor(d.nowMs / 1000);
-  const wl = windowLabel(d.sinceSec, nowSec);
+  const nowSec = Math.floor(d.nowMilliseconds / 1000);
+  const wl = windowLabel(d.sinceSeconds, nowSec);
 
   // helpers: the row writers fix each section's label width; ipl
   // prints the tag-resolved IP rows.
@@ -55,20 +55,20 @@ export const main = async (
     d.files.diagnostics + (d.files.crash === null ? '' : `${d.files.crash}\n`),
   );
 
-  const fs = filesStatusText(d.files);
+  const fs = formatFileCheckStatus(d.files);
 
   const lim =
     d.limits.ip + d.limits.user === 0
       ? '0'
       : `${d.limits.ip + d.limits.user} refused`;
 
-  const drp = d.dropped.reduce((s, x) => s + x.n, 0);
+  const drp = d.dropped.reduce((s, x) => s + x.count, 0);
 
   let bkText = 'backup none';
   if (d.backup !== null) {
     const count = d.backup.count === '' ? '0' : d.backup.count;
     const free = d.backup.free === '' ? '?' : d.backup.free;
-    bkText = `backup ${Math.trunc((nowSec - d.backup.ts) / 3600)}h ago · ${count} ${count === '1' ? 'copy' : 'copies'} · ${free} free`;
+    bkText = `backup ${Math.trunc((nowSec - d.backup.timestampSeconds) / 3600)}h ago · ${count} ${count === '1' ? 'copy' : 'copies'} · ${free} free`;
   }
 
   const largest = joinOrDash(
@@ -81,10 +81,10 @@ export const main = async (
 
   // the report verbatim
   io.stdout.write(
-    `== ${d.hostname} ${formatLocalTime(d.nowMs)} · ${wl} ==\n\n`,
+    `== ${d.hostname} ${formatLocalTime(d.nowMilliseconds)} · ${wl} ==\n\n`,
   );
   io.stdout.write(
-    `DOT · ${d.dot.conns} ${pluralForm(d.dot.conns, 'conn', 'conns')} · ${d.dot.open === null ? 'unknown' : `${d.dot.open} active`}${d.dot.blocked > 0 ? ` · ${d.dot.blocked} blocked` : ''}\n`,
+    `DOT · ${d.dot.connections} ${pluralForm(d.dot.connections, 'conn', 'conns')} · ${d.dot.open === null ? 'unknown' : `${d.dot.open} active`}${d.dot.blocked > 0 ? ` · ${d.dot.blocked} blocked` : ''}\n`,
   );
   if (d.dot.accepted.length > 0) {
     ipl(d.dot.accepted);
@@ -94,10 +94,10 @@ export const main = async (
     `DNS · today · ${formatShortNumber(d.dnsToday.queries)} q · blocked ${d.dnsToday.queries > 0 ? `${formatFixedDecimals((d.dnsToday.blocked / d.dnsToday.queries) * 100, 0)}%` : '-'}\n`,
   );
   io.stdout.write(
-    `VPN · ${d.vpn.peers} ${pluralForm(d.vpn.peers, 'peer', 'peers')} · ${d.vpn.active} active · ${d.vpn.lastHandshakeSec > 0 ? `last ${formatAge(nowSec - d.vpn.lastHandshakeSec)} ago` : 'never'}\n\n`,
+    `VPN · ${d.vpn.peers} ${pluralForm(d.vpn.peers, 'peer', 'peers')} · ${d.vpn.active} active · ${d.vpn.lastHandshakeSeconds > 0 ? `last ${formatAge(nowSec - d.vpn.lastHandshakeSeconds)} ago` : 'never'}\n\n`,
   );
   io.stdout.write(
-    `WEB · ${d.other.reqs} req · ${d.other.ipCount} ${pluralForm(d.other.ipCount, 'IP', 'IPs')}\n`,
+    `WEB · ${d.other.requests} req · ${d.other.ipCount} ${pluralForm(d.other.ipCount, 'IP', 'IPs')}\n`,
   );
   if (d.other.statuses.length > 0) {
     webRow('Status', d.other.statuses.map((s) => `${s.v}×${s.n}`).join(' · '));
@@ -120,9 +120,9 @@ export const main = async (
       );
     }
   }
-  for (const { fields, n } of d.dropped) {
+  for (const { count, fields } of d.dropped) {
     io.stdout.write(
-      `  ${padLeft(String(n), 6)} · ${fields[0] ?? ''} ${fields[1] ?? ''} ${fields[2] ?? ''}\n`,
+      `  ${padLeft(String(count), 6)} · ${fields[0] ?? ''} ${fields[1] ?? ''} ${fields[2] ?? ''}\n`,
     );
   }
   if (fs !== 'OK') {
@@ -146,7 +146,7 @@ export const main = async (
   io.stdout.write(`UPKEEP · ${bkText}\n`);
   upkeepRow(
     'Cert',
-    `${d.cert.main === null ? '-' : `${d.cert.main}d`} left · DoT ${d.cert.dot === null ? '-' : `${d.cert.dot}d`}`,
+    `${d.cert.mainDays === null ? '-' : `${d.cert.mainDays}d`} left · DoT ${d.cert.dotDays === null ? '-' : `${d.cert.dotDays}d`}`,
   );
   // the same lists-table row check shows
   upkeepRow('Lists', listsRowText(d.lists));
@@ -154,7 +154,7 @@ export const main = async (
   io.stdout.write('MACHINE\n');
   machineRow(
     'Memory',
-    `${d.mem.usedMb}/${d.mem.totalMb}MB · swap ${d.mem.swapMb ?? 0}MB`,
+    `${d.mem.usedMegabytes}/${d.mem.totalMegabytes}MB · swap ${d.mem.swapMegabytes ?? 0}MB`,
   );
   machineRow('Top', joinOrDash(d.top, ' · '));
   machineRow(
@@ -162,19 +162,25 @@ export const main = async (
     `cpu ${d.psi.cpu} · mem ${d.psi.memory} · io ${d.psi.io}%`,
   );
   if (d.ssd !== null) {
-    machineRow('SSD', `${d.ssd.life ?? '-'}% life · ${d.ssd.tempC ?? '-'}°C`);
+    machineRow(
+      'SSD',
+      `${d.ssd.life ?? '-'}% life · ${d.ssd.temperatureCelsius ?? '-'}°C`,
+    );
     machineRow(
       'SSD wear',
-      `${d.ssd.writes32MiB === undefined ? '-' : formatFixedDecimals((parseLeadingNumber(d.ssd.writes32MiB) * 32) / 1024, 0)}GiB written · ${d.ssd.erases ?? '-'} erases`,
+      `${d.ssd.hostWrites32MiB === undefined ? '-' : formatFixedDecimals((parseLeadingNumber(d.ssd.hostWrites32MiB) * 32) / 1024, 0)}GiB written · ${d.ssd.erases ?? '-'} erases`,
     );
     machineRow(
       'SSD errors',
-      `bad ${d.ssd.bad} · fails ${d.ssd.fails} · realloc ${d.ssd.realloc}`,
+      `bad ${d.ssd.badBlockCount} · fails ${d.ssd.failureCount} · realloc ${d.ssd.reallocatedEventCount}`,
     );
   }
   machineRow('Disk', `${d.disk.used}/${d.disk.size}GB`);
   machineRow('Largest', largest);
-  machineRow('Temp', `${d.tempC ?? '?'}°C · throttled ${d.throttled}`);
+  machineRow(
+    'Temp',
+    `${d.temperatureCelsius ?? '?'}°C · throttled ${d.throttled}`,
+  );
   return 0;
 };
 

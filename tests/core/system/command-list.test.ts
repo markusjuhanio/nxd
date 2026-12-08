@@ -1,13 +1,13 @@
-// Tests for core/system/command-list.ts — the golden literal pins LIST
+// Tests for core/system/command-list.ts — the golden literal pins COMMAND_LIST_TEXT
 // (conventions.md → Repo checklist: the commands list text and this
 // literal change together).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { LIST } from '../../../core/system/command-list.ts';
+import { COMMAND_LIST_TEXT } from '../../../core/system/command-list.ts';
 
-void test('commands LIST golden text', () => {
+void test('commands COMMAND_LIST_TEXT golden text', () => {
   const expected = `ACCOUNTS
   add-account <email> [id] · new account, id generated, 150 qps
   del-account <account> · delete account without users
@@ -78,5 +78,5 @@ SYSTEM
 API
   api-ctl check · system check as JSON
 `;
-  assert.equal(LIST, expected);
+  assert.equal(COMMAND_LIST_TEXT, expected);
 });

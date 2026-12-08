@@ -1,3 +1,44 @@
+## [2026-12-08 11:52] [nxd] [main] readability R9g checks system
+
+**Objective & Rationale**: continue roadmap item 9 with R9g only: make `core/checks` and `core/system` read like the API style with clear full-word names and plainer comments, without behavior, output or file-location changes.
+
+**Implementation Plan Summary**:
+- Plan: [readability-r9g-checks-system.md](file:///Users/markus/nxd/.agents/plans/readability-r9g-checks-system.md) — pre-approved by owner 2026-12-08 when the plan is ready; independent plan review round 2 clean.
+- Rename the check and system helpers, constants, types, parameters and locals across the twenty-five target files, then update every caller, test, comment and current doc; SQL, CDB, audit, output text, API JSON keys and runtime names stay unchanged. The `getCheck` backup assembly is built explicitly so the serialized `count`/`free`/`ts` keys survive the internal `ts` → `timestampSeconds` rename.
+
+**Walkthrough Summary**:
+- Plan drafted from the R9g scope and the `api/` style model; `check-plan.sh` printed `plan ok`.
+- Plan review round 1 found five issues: a backup-key passthrough risk, missed doc references, one unrenamed WireGuard helper, an imprecise `check` expected line and an over-broad test-coverage claim; all were fixed.
+- Plan review round 2 reported no findings.
+
+**Evidence**:
+- Verified: plan review round 2 no findings — `.agents/reports/plan-review-readability-r9g-checks-system-r2.md` read this session.
+- Verified: `check-plan.sh` printed `plan ok` after the review fixes — command output this session.
+- Verified: owner pre-approved implementation once the plan is ready — owner message this session.
+
+**Execution Rules**:
+- No behavior or output change; no file moves; update callers, tests and current docs in the same commit.
+
+**Current Status / TODOs**:
+- [x] write and review the R9g plan
+- [ ] implement the approved renames and comment cleanup
+- [ ] run local checks
+- [ ] independent change review
+- [ ] commit and push
+- [ ] owner deploy verification
+
+**Blockers**: None
+
+**Files Modified**: docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/readability-r9g-checks-system.md
+**Git Context**: `bf155d5` finalize work log for list and dnsdist helper rename (head)
+**Cycle**: Started 2026-12-08 11:52; Finished -; Plan rounds 2; Change rounds -; Owner steps -/-
+
+**Verification Status**: Not Verified
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-08 06:59] [nxd] [main] readability R9f lists dnsdist
 
 **Objective & Rationale**: continue roadmap item 9 with R9f only: make `core/lists` and `core/dnsdist` read like the API style with clear full-word names and plainer comments, without behavior, output or file-location changes.

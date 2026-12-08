@@ -12,11 +12,11 @@ import { extractValuesForKey } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
 
-const GITHUB_LATEST =
+const GITHUB_LATEST_RELEASE_URL =
   'https://api.github.com/repos/caddyserver/caddy/releases/latest';
 
 // minimal fetch surface — tests inject a fake; global fetch satisfies it
-export interface UpdateFetch {
+export interface UpdateCheckFetch {
   (
     url: string,
     init?: { redirect?: 'manual'; signal?: AbortSignal },
@@ -25,18 +25,20 @@ export interface UpdateFetch {
 
 // the latest release tag — any failure (network, HTTP error,
 // timeout, missing tag_name) yields '' → ERR.
-const caddyLatest = async (fetchFn: UpdateFetch): Promise<string> => {
+const fetchLatestCaddyVersion = async (
+  fetcher: UpdateCheckFetch,
+): Promise<string> => {
   try {
-    const res = await fetchFn(GITHUB_LATEST, {
+    const response = await fetcher(GITHUB_LATEST_RELEASE_URL, {
       // redirects are not followed: a redirect body carries no
       // tag_name → ERR
       redirect: 'manual',
       signal: AbortSignal.timeout(20000),
     });
-    if (!res.ok) {
+    if (!response.ok) {
       return '';
     }
-    const json = (await res.json()) as { tag_name?: unknown };
+    const json = (await response.json()) as { tag_name?: unknown };
     // the value lands verbatim in the status file check reads — accept
     // only a release-tag shape, not arbitrary response text
     return typeof json.tag_name === 'string' &&
@@ -50,16 +52,18 @@ const caddyLatest = async (fetchFn: UpdateFetch): Promise<string> => {
 
 // the first field of the `caddy version` output line;
 // a spawn failure yields ''
-const caddyCur = async (ctx: ServerContext): Promise<string> => {
+const readInstalledCaddyVersion = async (
+  context: ServerContext,
+): Promise<string> => {
   try {
-    const r = await run([programPaths.caddy, 'version'], {
+    const result = await run([programPaths.caddy, 'version'], {
       allowFail: true,
-      runner: ctx.dependencies.runner,
+      runner: context.dependencies.runner,
       stderr: 'ignore',
     });
-    return r.stdout
+    return result.stdout
       .split('\n')
-      .map((l) => l.trim().split(/\s+/)[0])
+      .map((line) => line.trim().split(/\s+/)[0])
       .join('\n')
       .replace(/\n+$/, '');
   } catch {
@@ -67,34 +71,34 @@ const caddyCur = async (ctx: ServerContext): Promise<string> => {
   }
 };
 
-export const checkUpdates = async (ctx: ServerContext): Promise<void> => {
-  const fetchFn = ctx.dependencies.updateFetch ?? fetch;
-  const outDir = ctx.nxdUpdatesDir;
+export const refreshUpdateStatus = async (
+  context: ServerContext,
+): Promise<void> => {
+  const fetcher = context.dependencies.updateFetch ?? fetch;
+  const outDir = context.nxdUpdatesDir;
   mkdirSync(outDir, { recursive: true });
   chmodSync(outDir, 0o755);
-  const upd: string[] = [];
-  const errs: string[] = [];
-  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
+  const updateNames: string[] = [];
+  const errorNames: string[] = [];
+  const nowMilliseconds = context.dependencies.nowMilliseconds ?? Date.now();
 
-  const cur = await caddyCur(ctx);
-  const latest = await caddyLatest(fetchFn);
-  if (cur !== '' && latest !== '') {
-    if (cur !== latest) {
-      upd.push(`caddy ${cur}->${latest}`);
+  const currentVersion = await readInstalledCaddyVersion(context);
+  const latest = await fetchLatestCaddyVersion(fetcher);
+  if (currentVersion !== '' && latest !== '') {
+    if (currentVersion !== latest) {
+      updateNames.push(`caddy ${currentVersion}->${latest}`);
     }
   } else {
-    errs.push('caddy');
+    errorNames.push('caddy');
   }
 
   // write to a temp file, chmod 644, rename into place
   atomicWrite(
     join(outDir, 'status'),
-    `TS=${Math.floor(nowMs / 1000)}\nUPD=${upd.join(' ')}\nERR=${errs.join(' ')}\n`,
+    `TS=${Math.floor(nowMilliseconds / 1000)}\nUPD=${updateNames.join(' ')}\nERR=${errorNames.join(' ')}\n`,
     0o644,
   );
 };
-
-// status snapshot reader
 
 export interface UpdatesStatus {
   err: string;
@@ -104,20 +108,22 @@ export interface UpdatesStatus {
 
 // an empty TS= counts as 0; a signed decimal epoch parses; anything
 // else is null → the staleness test fails and the stored UPD shows.
-const epochOrNull = (w: string): number | null => {
-  const s = (w === '' ? '0' : w).trim();
-  return /^[+-]?[0-9]+$/.test(s) ? Number(s) : null;
+const parseEpochSecondsOrNull = (rawValue: string): number | null => {
+  const normalizedText = (rawValue === '' ? '0' : rawValue).trim();
+  return /^[+-]?[0-9]+$/.test(normalizedText) ? Number(normalizedText) : null;
 };
 
-export const updatesStatus = (ctx: ServerContext): UpdatesStatus | null => {
+export const readUpdateCheckStatus = (
+  context: ServerContext,
+): UpdatesStatus | null => {
   // an unreadable status file counts as no snapshot
-  const text = readIfExists(join(ctx.nxdUpdatesDir, 'status'));
+  const text = readIfExists(join(context.nxdUpdatesDir, 'status'));
   if (text === null) {
     return null;
   }
   return {
     err: extractValuesForKey(text, 'ERR'),
-    ts: epochOrNull(extractValuesForKey(text, 'TS')),
+    ts: parseEpochSecondsOrNull(extractValuesForKey(text, 'TS')),
     upd: extractValuesForKey(text, 'UPD'),
   };
 };

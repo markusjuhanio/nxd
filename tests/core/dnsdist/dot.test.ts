@@ -3,7 +3,8 @@
 // is privileged), so the exported buildDotQueryFrame/parseARecords carry the
 // coverage; the reply fixtures follow the real DNS answer format
 // (header + question + RRs, 0xC0 compression pointers — the shape
-// DOT_QUERY/nodeDotWire already exchange in core/checks/probes.ts).
+// DOT_PROBE_QUERY/queryDotWireWithNode already exchange in
+// core/checks/probes.ts).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

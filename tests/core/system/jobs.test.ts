@@ -1,5 +1,5 @@
 // Tests for core/system/jobs.ts — the jobs/<name> record writes
-// (exit 0 / nonzero / throw + the read-merge keep) and jobsStatus'
+// (exit 0 / nonzero / throw + the read-merge keep) and readJobStates'
 // never/stale/fail/ok classification incl. the derived bundle entry.
 
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { test } from 'node:test';
 
 import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { jobsStatus, runJob } from '../../../core/system/jobs.ts';
+import { readJobStates, runJob } from '../../../core/system/jobs.ts';
 import { FIXTURE_NOW, makeCtx } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
@@ -68,7 +68,7 @@ void test('runJob merges: success keeps ERR/MSG, failure keeps OK', async () => 
 
 // fixture text follows the writer's real output (pinned by the runJob
 // tests above): OK=/ERR=/MSG= one key per line
-void test('jobsStatus never/stale/fail/ok + the derived bundle entry', () => {
+void test('readJobStates never/stale/fail/ok + the derived bundle entry', () => {
   const { ctx } = makeCtx({}, NOW);
   const dir = join(ctx.adminAuditDir, 'jobs');
   mkdirSync(dir, { recursive: true });
@@ -82,7 +82,7 @@ void test('jobsStatus never/stale/fail/ok + the derived bundle entry', () => {
     `OK=${NOW_SEC - 100}\nERR=${NOW_SEC}\nMSG=exit 1\n`,
   );
   // trim-stats file absent → 'never'
-  assert.deepEqual(jobsStatus(ctx, NOW_SEC, { current: 3, loaded: 3 }), [
+  assert.deepEqual(readJobStates(ctx, NOW_SEC, { current: 3, loaded: 3 }), [
     { msg: '', name: 'public-stats', state: 'stale' },
     { msg: '', name: 'scan-worker', state: 'never' },
     { msg: '', name: 'scan-discover', state: 'never' },
@@ -96,7 +96,7 @@ void test('jobsStatus never/stale/fail/ok + the derived bundle entry', () => {
     join(dir, 'trim-stats'),
     `OK=${NOW_SEC - 40 * 3600}\nERR=${NOW_SEC - 3600}\nMSG=exit 1\n`,
   );
-  const t = jobsStatus(ctx, NOW_SEC, { current: 3, loaded: 2 });
+  const t = readJobStates(ctx, NOW_SEC, { current: 3, loaded: 2 });
   assert.deepEqual(t.at(-2), {
     msg: 'exit 1',
     name: 'trim-stats',
@@ -105,6 +105,6 @@ void test('jobsStatus never/stale/fail/ok + the derived bundle entry', () => {
   // the bundle entry follows the drift pair only
   assert.equal(t.at(-1)?.state, 'fail');
   writeFileSync(join(dir, 'public-stats'), 'garbage\n');
-  const g = jobsStatus(ctx, NOW_SEC, { current: 3, loaded: 3 });
+  const g = readJobStates(ctx, NOW_SEC, { current: 3, loaded: 3 });
   assert.deepEqual(g[0], { msg: '', name: 'public-stats', state: 'stale' });
 });

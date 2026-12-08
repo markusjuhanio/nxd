@@ -43,7 +43,7 @@ void test('getDetails log window → typed rows', async () => {
   // the whole window is `other`: 5 reqs, highest count first with
   // reverse whole-line order for ties (statuses 500 before 404, the
   // /wp-login.php path sorts ahead of /dns-*)
-  assert.equal(d.other.reqs, 5);
+  assert.equal(d.other.requests, 5);
   assert.equal(d.other.ipCount, 4);
   assert.deepEqual(d.other.statuses, [
     { n: 3, v: '200' },
@@ -62,11 +62,11 @@ void test('getDetails log window → typed rows', async () => {
     { n: 1, v: '/dns-abc123?dns=y' },
   ]);
   assert.equal(d.dot.blocked, 1);
-  assert.equal(d.dot.conns, 0);
+  assert.equal(d.dot.connections, 0);
   // no baseline → no-baseline; shape fields present
   assert.equal(d.files.kind, 'no-baseline');
-  assert.equal(d.nowMs, NOW);
-  assert.equal(d.sinceSec, NOW_SEC - 86400);
+  assert.equal(d.nowMilliseconds, NOW);
+  assert.equal(d.sinceSeconds, NOW_SEC - 86400);
   // empty meminfo path on the dev box → zeros/nulls, no crash
-  assert.equal(typeof d.mem.totalMb, 'number');
+  assert.equal(typeof d.mem.totalMegabytes, 'number');
 });

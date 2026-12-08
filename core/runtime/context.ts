@@ -6,8 +6,8 @@ import type { DevinFetch } from '../scamwatch/scanner.ts';
 // run against a temp-dir copy; entry points never construct one, they get
 // serverContext from runEntry (core/runtime/cli.ts).
 import type { ListCategory } from '../store/db.ts';
-import type { DynFetch } from '../system/dyndns.ts';
-import type { UpdateFetch } from '../system/updates.ts';
+import type { DynamicDnsFetch } from '../system/dyndns.ts';
+import type { UpdateCheckFetch } from '../system/updates.ts';
 import type { Runner } from './exec.ts';
 
 // Test-only overrides — production (serverContext) sets none; each use
@@ -28,7 +28,7 @@ export interface ServerDependencies {
   dotQuery?: DotQuery;
   // test hook: updateDynHost's OVH fetcher (production default fetch —
   // same pattern as updateFetch)
-  dynamicDnsFetch?: DynFetch;
+  dynamicDnsFetch?: DynamicDnsFetch;
   // test hook: the updateLists fetcher (production default fetch —
   // same pattern as dynamicDnsFetch/updateFetch)
   listFetch?: ListFetch;
@@ -41,9 +41,9 @@ export interface ServerDependencies {
   nowMilliseconds?: number; // test hook: fixes "now" for date-dependent commands
   runner?: Runner; // test hook: fake child_process for exec.run/pipe/stream
   sleep?: (ms: number) => Promise<void>;
-  // test hook: checkUpdates' GitHub/versions fetcher (production default
+  // test hook: refreshUpdateStatus' GitHub/versions fetcher (production default
   // fetch — same pattern as dynamicDnsFetch/dohProbe)
-  updateFetch?: UpdateFetch;
+  updateFetch?: UpdateCheckFetch;
 }
 
 export interface ServerContext {

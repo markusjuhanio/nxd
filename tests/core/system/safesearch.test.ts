@@ -1,4 +1,4 @@
-// Tests for core/system/safesearch.ts — safesearchUpdate returns
+// Tests for core/system/safesearch.ts — updateSafeSearchAddresses returns
 // { changed }, writes the resolved addresses to the store's safesearch
 // table (republishing the bundle via writeStore), and throws NxdError
 // on a missing store or a failed resolve; the updated/no change lines
@@ -16,7 +16,7 @@ import { SAFE_SEARCH_TARGETS } from '../../../core/dnsdist/safesearch.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { listSafesearchRows } from '../../../core/store/catalog.ts';
 import { readStore } from '../../../core/store/db.ts';
-import { safesearchUpdate } from '../../../core/system/safesearch.ts';
+import { updateSafeSearchAddresses } from '../../../core/system/safesearch.ts';
 import {
   digHandler,
   makeCtx,
@@ -39,7 +39,7 @@ const SAFE_ANSWERS: Record<string, string> = {
 };
 
 // SAFE_ANSWERS resolved and sorted per target — the rows
-// safesearchUpdate writes (listed in the table's ORDER BY target)
+// updateSafeSearchAddresses writes (listed in the table's ORDER BY target)
 const SAFE_ROWS: SafesearchRow[] = [
   {
     ips: '192.0.2.9,2001:db8::1,2001:db8::9',
@@ -57,7 +57,7 @@ void test('safesearch-update writes on change', async () => {
     [programPaths.dig]: digHandler(SAFE_ANSWERS),
   });
   ctx.dependencies.runner = runner;
-  assert.deepEqual(await safesearchUpdate(ctx), { changed: true });
+  assert.deepEqual(await updateSafeSearchAddresses(ctx), { changed: true });
   assert.deepEqual(readStore(ctx.dataDb, listSafesearchRows), SAFE_ROWS);
   // 4 targets × A+AAAA (the bundle publish's install/cp calls ride along)
   assert.equal(calls.filter((c) => c.argv[0] === programPaths.dig).length, 8);
@@ -85,7 +85,7 @@ void test('safesearch-update no change', async () => {
     [programPaths.dig]: digHandler(SAFE_ANSWERS),
   });
   ctx.dependencies.runner = runner;
-  assert.deepEqual(await safesearchUpdate(ctx), { changed: false });
+  assert.deepEqual(await updateSafeSearchAddresses(ctx), { changed: false });
   assert.deepEqual(readStore(ctx.dataDb, listSafesearchRows), SAFE_ROWS);
   // identical addresses → no write, no new bundle version
   assert.equal(readCurrentBundleVersion(ctx), null);
@@ -103,7 +103,7 @@ void test('safesearch-update resolve failure keeps the stored rows', async () =>
   });
   ctx.dependencies.runner = runner;
   // first empty target stops the run
-  await assert.rejects(safesearchUpdate(ctx), (e: unknown) => {
+  await assert.rejects(updateSafeSearchAddresses(ctx), (e: unknown) => {
     assert.ok(e instanceof NxdError);
     assert.equal(e.kind, 'failed');
     assert.equal(
@@ -122,7 +122,7 @@ void test('safesearch-update refuses a missing store without creating it', async
     [programPaths.dig]: digHandler(SAFE_ANSWERS),
   });
   ctx.dependencies.runner = runner;
-  await assert.rejects(safesearchUpdate(ctx), (e: unknown) => {
+  await assert.rejects(updateSafeSearchAddresses(ctx), (e: unknown) => {
     assert.ok(e instanceof NxdError);
     assert.equal(e.kind, 'not-found');
     assert.equal(e.message, `data store missing: ${ctx.dataDb}`);

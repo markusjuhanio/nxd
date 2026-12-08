@@ -1,7 +1,6 @@
 // core/system/caddy.ts — rebuild Caddy with the ovh and layer4
-// plugins via xcaddy, and swap the binary safely. --build-only stops
-// after the module check; the swap backs up to caddy.prev and
-// restores it when the new binary fails to stay active.
+// plugins via xcaddy and swap the binary safely: caddy.prev backup,
+// restored when the new binary fails to stay active.
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,17 +18,17 @@ import { readIfExists } from '../runtime/fsx.ts';
 
 // a version probe masks failure entirely (non-zero AND spawn error):
 // try/catch → '' plus allowFail; trailing newlines stripped, interior
-// kept. Same pattern as caddyCur in updates.ts.
-const versionProbe = async (
-  ctx: ServerContext,
+// kept. Same pattern as readInstalledCaddyVersion in updates.ts.
+const readVersionOutput = async (
+  context: ServerContext,
   path: string,
 ): Promise<string> => {
   try {
-    const r = await run([path, 'version'], {
+    const result = await run([path, 'version'], {
       allowFail: true,
-      runner: ctx.dependencies.runner,
+      runner: context.dependencies.runner,
     });
-    return r.stdout.replace(/\n+$/, '');
+    return result.stdout.replace(/\n+$/, '');
   } catch {
     return '';
   }
@@ -40,19 +39,22 @@ const versionProbe = async (
 // them once. A failed child propagates ExecError — runMain exits the
 // child's own code and prints its line.
 export const updateCaddy = async (
-  ctx: ServerContext,
-  opts: {
+  context: ServerContext,
+  options: {
     buildOnly: boolean;
     emit: (line: string, stream: 'out' | 'err') => void;
   },
 ): Promise<'built' | 'installed' | 'failed'> => {
-  const { buildOnly, emit } = opts;
+  const { buildOnly, emit } = options;
   // temp workdir, removed on every exit path
-  const work = mkdtempSync(join(tmpdir(), 'nxd-caddy-'));
+  const workDirectory = mkdtempSync(join(tmpdir(), 'nxd-caddy-'));
   try {
-    const built = join(work, 'caddy');
+    const built = join(workDirectory, 'caddy');
 
-    emit(`old version: ${await versionProbe(ctx, programPaths.caddy)}`, 'out');
+    emit(
+      `old version: ${await readVersionOutput(context, programPaths.caddy)}`,
+      'out',
+    );
 
     // GOMAXPROCS=2 xcaddy build; the PATH addition is scoped to this
     // child — xcaddy's `go` lookup is the only PATH consumer, every
@@ -73,54 +75,56 @@ export const updateCaddy = async (
           GOMAXPROCS: '2',
           PATH: `${process.env.PATH ?? ''}:/usr/local/go/bin:/home/markus/go/bin`,
         },
-        runner: ctx.dependencies.runner,
+        runner: context.dependencies.runner,
         stdout: 'inherit',
       },
     );
 
     // a failing list-modules is fatal (no allowFail); the module
     // check is a substring match
-    const mods = (
-      await run([built, 'list-modules'], { runner: ctx.dependencies.runner })
+    const moduleList = (
+      await run([built, 'list-modules'], {
+        runner: context.dependencies.runner,
+      })
     ).stdout;
-    if (!mods.includes('ovh')) {
+    if (!moduleList.includes('ovh')) {
       throw new NxdError('failed', 'ovh module missing');
     }
-    if (!mods.includes('layer4')) {
+    if (!moduleList.includes('layer4')) {
       throw new NxdError('failed', 'layer4 module missing');
     }
 
-    emit(`new version: ${await versionProbe(ctx, built)}`, 'out');
+    emit(`new version: ${await readVersionOutput(context, built)}`, 'out');
     if (buildOnly) {
       emit('build ok, not installed', 'out');
       return 'built';
     }
 
     // validate with the shared service env (caddyEnvironment)
-    await run([built, 'validate', '--config', ctx.caddyfile], {
-      env: caddyEnvironment(ctx),
-      runner: ctx.dependencies.runner,
+    await run([built, 'validate', '--config', context.caddyfile], {
+      env: caddyEnvironment(context),
+      runner: context.dependencies.runner,
       stdout: 'inherit',
     });
 
     // chown logs, back up the binary, stop, install, start
-    await run([programPaths.chown, '-R', 'caddy:caddy', ctx.caddyLogDir], {
-      runner: ctx.dependencies.runner,
+    await run([programPaths.chown, '-R', 'caddy:caddy', context.caddyLogDir], {
+      runner: context.dependencies.runner,
     });
     await run(
       [programPaths.cp, programPaths.caddy, `${programPaths.caddy}.prev`],
       {
-        runner: ctx.dependencies.runner,
+        runner: context.dependencies.runner,
       },
     );
     await run([programPaths.systemctl, 'stop', 'caddy'], {
-      runner: ctx.dependencies.runner,
+      runner: context.dependencies.runner,
     });
     await run([programPaths.install, '-m', '755', built, programPaths.caddy], {
-      runner: ctx.dependencies.runner,
+      runner: context.dependencies.runner,
     });
     await run([programPaths.systemctl, 'start', 'caddy'], {
-      runner: ctx.dependencies.runner,
+      runner: context.dependencies.runner,
     });
 
     // the new binary gets 3 s to come up
@@ -129,27 +133,27 @@ export const updateCaddy = async (
     // a spawn failure counts as inactive → the restore path below
     let active = false;
     try {
-      const r = await run(
+      const result = await run(
         [programPaths.systemctl, 'is-active', '--quiet', 'caddy'],
         {
           allowFail: true,
-          runner: ctx.dependencies.runner,
+          runner: context.dependencies.runner,
         },
       );
-      active = r.code === 0;
+      active = result.code === 0;
     } catch {
       active = false;
     }
     if (active) {
       emit(
-        `ok: Caddy running, version ${await versionProbe(ctx, programPaths.caddy)}`,
+        `ok: Caddy running, version ${await readVersionOutput(context, programPaths.caddy)}`,
         'out',
       );
       return 'installed';
     }
 
-    // restore caddy.prev; a failing restore command throws ExecError
-    // → its own exit code via runMain
+    // restore caddy.prev; a failing restore throws ExecError →
+    // runMain exits the child's own code
     emit('Caddy failed to start, restoring previous binary', 'err');
     await run(
       [
@@ -160,31 +164,30 @@ export const updateCaddy = async (
         programPaths.caddy,
       ],
       {
-        runner: ctx.dependencies.runner,
+        runner: context.dependencies.runner,
       },
     );
     await run([programPaths.systemctl, 'start', 'caddy'], {
-      runner: ctx.dependencies.runner,
+      runner: context.dependencies.runner,
     });
     return 'failed';
   } finally {
-    rmSync(work, { force: true, recursive: true });
+    rmSync(workDirectory, { force: true, recursive: true });
   }
 };
 
-// The caddy log window: rotated files gunzip'd in glob order first,
-// then the live log; only lines with "ts":N >= sinceSec survive. The
-// lines stay raw — consumers apply their own greps and field
-// extraction.
-export const caddyLogSince = (
-  ctx: ServerContext,
-  sinceSec: number,
+// The caddy log window: rotated files gunzip'd in glob order, then
+// the live log; only lines with "ts":N >= sinceSeconds survive. Lines
+// stay raw — consumers do their own field extraction.
+export const readCaddyLogLinesSince = (
+  context: ServerContext,
+  sinceSeconds: number,
 ): string[] => {
   const lines: string[] = [];
   const pushText = (text: string) => {
     for (const line of text.split('\n')) {
-      const m = /"ts":([0-9]+)/.exec(line);
-      if (m !== null && Number(m[1]) >= sinceSec) {
+      const match = /"ts":([0-9]+)/.exec(line);
+      if (match !== null && Number(match[1]) >= sinceSeconds) {
         lines.push(line);
       }
     }
@@ -192,31 +195,31 @@ export const caddyLogSince = (
 
   let names: string[];
   try {
-    names = readdirSync(ctx.caddyLogDir);
+    names = readdirSync(context.caddyLogDir);
   } catch {
     names = [];
   }
 
   for (const name of names
-    .filter((n) => /^access-.*\.log\.gz$/.test(n))
+    .filter((name) => /^access-.*\.log\.gz$/.test(name))
     .sort(compareStrings)) {
-    let buf: Buffer;
+    let fileBuffer: Buffer;
     try {
-      buf = readFileSync(join(ctx.caddyLogDir, name));
+      fileBuffer = readFileSync(join(context.caddyLogDir, name));
     } catch {
       continue; // a vanishing file is skipped silently
     }
     try {
-      buf = gunzipSync(buf);
+      fileBuffer = gunzipSync(fileBuffer);
     } catch {
       // non-gzip content passes through unchanged
     }
-    pushText(buf.toString('utf8'));
+    pushText(fileBuffer.toString('utf8'));
   }
 
-  const cur = readIfExists(join(ctx.caddyLogDir, 'access.log'));
-  if (cur !== null) {
-    pushText(cur);
+  const currentLogText = readIfExists(join(context.caddyLogDir, 'access.log'));
+  if (currentLogText !== null) {
+    pushText(currentLogText);
   }
   return lines;
 };
@@ -224,7 +227,7 @@ export const caddyLogSince = (
 // One JSON.parse per caddy access-log line — the fields the reports extract
 // (server/caddy/Caddyfile `format json`). A field is null when absent or
 // mistyped. Malformed JSON yields all-null fields.
-export interface CaddyEntry {
+export interface CaddyLogEntry {
   duration: number | null;
   method: string | null;
   remoteIp: string | null;
@@ -233,27 +236,29 @@ export interface CaddyEntry {
   uri: string | null;
 }
 
-export const caddyEntry = (line: string): CaddyEntry => {
-  let o: unknown;
+export const parseCaddyLogEntry = (line: string): CaddyLogEntry => {
+  let parsed: unknown;
   try {
-    o = JSON.parse(line);
+    parsed = JSON.parse(line);
   } catch {
-    o = null;
+    parsed = null;
   }
-  const obj = (v: unknown): Record<string, unknown> =>
-    v !== null && typeof v === 'object' && !Array.isArray(v)
-      ? (v as Record<string, unknown>)
+  const asObject = (value: unknown): Record<string, unknown> =>
+    value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
       : {};
-  const e = obj(o);
-  const request = obj(e['request']);
-  const num = (v: unknown): number | null => (typeof v === 'number' ? v : null);
-  const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
+  const entryObject = asObject(parsed);
+  const request = asObject(entryObject['request']);
+  const numberOrNull = (value: unknown): number | null =>
+    typeof value === 'number' ? value : null;
+  const stringOrNull = (value: unknown): string | null =>
+    typeof value === 'string' ? value : null;
   return {
-    duration: num(e['duration']),
-    method: str(request['method']),
-    remoteIp: str(request['remote_ip']),
-    status: num(e['status']),
-    ts: num(e['ts']),
-    uri: str(request['uri']),
+    duration: numberOrNull(entryObject['duration']),
+    method: stringOrNull(request['method']),
+    remoteIp: stringOrNull(request['remote_ip']),
+    status: numberOrNull(entryObject['status']),
+    ts: numberOrNull(entryObject['ts']),
+    uri: stringOrNull(request['uri']),
   };
 };

@@ -2,7 +2,7 @@
 // commands/system/commands.ts prints it. The layout follows the
 // check/details row style: two-space indent, `name · description`,
 // uppercase section headers, alphabetical inside.
-export const LIST = `ACCOUNTS
+export const COMMAND_LIST_TEXT = `ACCOUNTS
   add-account <email> [id] · new account, id generated, 150 qps
   del-account <account> · delete account without users
   set-quota <account> <users> <profiles> · change user and profile limits

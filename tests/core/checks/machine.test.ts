@@ -7,22 +7,22 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
-  cpuIdlePct,
-  dfTailNumber,
-  dfUsedSize,
-  loadAvg,
-  parseDu,
-  parseMeminfo,
-  parseSensorsCore0,
-  parseSmartctl,
-  psiAvg300,
-  psTop,
-  throttleCount,
-  topProcess,
-  uptimeText,
+  findTopProcess,
+  parseDfLastLineNumber,
+  parseDfUsedAndSize,
+  parseDiskUsageOutput,
+  parseMemoryInfo,
+  parseSensorsCore0Temperature,
+  parseSmartctlOutput,
+  parseTopMemoryProcesses,
+  readCpuIdlePercent,
+  readLoadAverages,
+  readPressureStallAverage300,
+  readThrottleCount,
+  readUptimeText,
 } from '../../../core/checks/machine.ts';
 
-void test('parseMeminfo', () => {
+void test('parseMemoryInfo', () => {
   const text = [
     'MemTotal:       16384000 kB',
     'MemFree:         1024000 kB',
@@ -36,71 +36,71 @@ void test('parseMeminfo', () => {
   ].join('\n');
   // (16384000-1024000-512000-4096000-1024000)/1024 = 9500, total 16000;
   // available 8000, swap used (2097152-1994752)/1024 = 100
-  assert.deepEqual(parseMeminfo(text), {
-    memAvailMb: 8000,
-    swapUsedMb: 100,
-    totalMb: 16000,
-    usedMb: 9500,
+  assert.deepEqual(parseMemoryInfo(text), {
+    memoryAvailableMegabytes: 8000,
+    swapUsedMegabytes: 100,
+    totalMegabytes: 16000,
+    usedMegabytes: 9500,
   });
   // missing used-fields read as 0 like unset awk vars; missing
   // MemAvailable/SwapTotal → null (the free-row-missing case)
-  assert.deepEqual(parseMeminfo('MemTotal: 102400 kB\n'), {
-    memAvailMb: null,
-    swapUsedMb: null,
-    totalMb: 100,
-    usedMb: 100,
+  assert.deepEqual(parseMemoryInfo('MemTotal: 102400 kB\n'), {
+    memoryAvailableMegabytes: null,
+    swapUsedMegabytes: null,
+    totalMegabytes: 100,
+    usedMegabytes: 100,
   });
   // empty file → zeros + nulls
-  assert.deepEqual(parseMeminfo(''), {
-    memAvailMb: null,
-    swapUsedMb: null,
-    totalMb: 0,
-    usedMb: 0,
+  assert.deepEqual(parseMemoryInfo(''), {
+    memoryAvailableMegabytes: null,
+    swapUsedMegabytes: null,
+    totalMegabytes: 0,
+    usedMegabytes: 0,
   });
 });
 
-void test('dfTailNumber / dfUsedSize', () => {
+void test('parseDfLastLineNumber / parseDfUsedAndSize', () => {
   // --output=pcent: header + one ' NN%' row → all digits of the last line
-  assert.equal(dfTailNumber('Use%\n  42%\n'), 42);
-  assert.equal(dfTailNumber('Use%\n100%\n'), 100);
-  assert.ok(Number.isNaN(dfTailNumber('no digits here\n')));
-  assert.ok(Number.isNaN(dfTailNumber('')));
+  assert.equal(parseDfLastLineNumber('Use%\n  42%\n'), 42);
+  assert.equal(parseDfLastLineNumber('Use%\n100%\n'), 100);
+  assert.ok(Number.isNaN(parseDfLastLineNumber('no digits here\n')));
+  assert.ok(Number.isNaN(parseDfLastLineNumber('')));
   // NR==2 row, G/M suffix stripped, %d truncates
-  assert.deepEqual(dfUsedSize('     Used Size\n 50G 100G\n'), {
+  assert.deepEqual(parseDfUsedAndSize('     Used Size\n 50G 100G\n'), {
     size: 100,
     used: 50,
   });
-  assert.deepEqual(dfUsedSize('   Used     Size\n512M 1024M\n'), {
+  assert.deepEqual(parseDfUsedAndSize('   Used     Size\n512M 1024M\n'), {
     size: 1024,
     used: 512,
   });
-  assert.deepEqual(dfUsedSize(''), { size: 0, used: 0 });
+  assert.deepEqual(parseDfUsedAndSize(''), { size: 0, used: 0 });
 });
 
-void test('loadAvg / psiAvg300 / uptimeText', () => {
+void test('readLoadAverages / readPressureStallAverage300 / readUptimeText', () => {
   const dir = mkdtempSync(join(tmpdir(), 'nxd-m-'));
   writeFileSync(join(dir, 'loadavg'), '0.52 0.61 1.02 2/345 6789\n');
-  assert.deepEqual(loadAvg(join(dir, 'loadavg')), {
-    l1: '0.52',
-    l15: '1.02',
-    l5: '0.61',
+  assert.deepEqual(readLoadAverages(join(dir, 'loadavg')), {
+    fifteenMinutes: '1.02',
+    fiveMinutes: '0.61',
+    oneMinute: '0.52',
   });
   writeFileSync(
     join(dir, 'cpu'),
     'some avg10=0.10 avg60=0.20 avg300=12.34 total=999\nfull avg10=0.00 avg60=0.00 avg300=0.50 total=1\n',
   );
-  assert.equal(psiAvg300(join(dir, 'cpu')), '12.34');
-  assert.equal(psiAvg300(join(dir, 'missing')), null);
+  assert.equal(readPressureStallAverage300(join(dir, 'cpu')), '12.34');
+  assert.equal(readPressureStallAverage300(join(dir, 'missing')), null);
   writeFileSync(join(dir, 'uptime'), '12345.67 98765.43\n');
   // 12345.67 s → 0d 3h 25min
-  assert.equal(uptimeText(join(dir, 'uptime')), '3h 25min');
+  assert.equal(readUptimeText(join(dir, 'uptime')), '3h 25min');
   writeFileSync(join(dir, 'uptime2'), '90061.00 1 2\n');
-  assert.equal(uptimeText(join(dir, 'uptime2')), '1d 1h');
+  assert.equal(readUptimeText(join(dir, 'uptime2')), '1d 1h');
   writeFileSync(join(dir, 'uptime3'), '300.9 1 2\n');
-  assert.equal(uptimeText(join(dir, 'uptime3')), '5min');
+  assert.equal(readUptimeText(join(dir, 'uptime3')), '5min');
 });
 
-void test('cpuIdlePct / throttleCount', () => {
+void test('readCpuIdlePercent / readThrottleCount', () => {
   const dir = mkdtempSync(join(tmpdir(), 'nxd-m-'));
   const cpuidle = join(dir, 'cpuidle');
   mkdirSync(join(cpuidle, 'state0'), { recursive: true });
@@ -108,17 +108,17 @@ void test('cpuIdlePct / throttleCount', () => {
   writeFileSync(join(cpuidle, 'state0', 'time'), '1000000\n');
   writeFileSync(join(cpuidle, 'state10', 'time'), '2500000\n');
   // sort -V picks state10 (deepest); 2.5e6/(100*1e6)*100 = 2.5 → %.0f → 2 (ties-even n/a here)
-  assert.equal(cpuIdlePct(100, cpuidle), '2%');
-  assert.equal(cpuIdlePct(100, join(dir, 'nope')), 'n/a');
+  assert.equal(readCpuIdlePercent(100, cpuidle), '2%');
+  assert.equal(readCpuIdlePercent(100, join(dir, 'nope')), 'n/a');
   const thr = join(dir, 'thr');
   writeFileSync(thr, '7\n');
-  assert.equal(throttleCount(thr), '7');
-  assert.equal(throttleCount(join(dir, 'missing')), 'n/a');
+  assert.equal(readThrottleCount(thr), '7');
+  assert.equal(readThrottleCount(join(dir, 'missing')), 'n/a');
   writeFileSync(thr, '');
-  assert.equal(throttleCount(thr), 'n/a'); // empty → ${THR:-n/a}
+  assert.equal(readThrottleCount(thr), 'n/a'); // empty → ${THR:-n/a}
 });
 
-void test('parseSmartctl keeps raw $10 strings', () => {
+void test('parseSmartctlOutput keeps raw $10 strings', () => {
   const text = [
     'SMART overall-health self-assessment test result: PASSED',
     'ID# ATTRIBUTE_NAME          FLAG     VALUE WORST THRESH TYPE      UPDATED  WHEN_FAILED RAW_VALUE',
@@ -130,22 +130,22 @@ void test('parseSmartctl keeps raw $10 strings', () => {
     '245 Program_Fail_Cnt_Total  0x0032   100   100   000    Old_age   Always       -       0',
     '246 Erase_Fail_Count_Total  0x0032   100   100   000    Old_age   Always       -       0',
   ].join('\n');
-  const sm = parseSmartctl(text);
-  assert.equal(sm.passed, 1);
-  assert.equal(sm.attrs.get('Remaining_Lifetime_Perc'), '85');
-  assert.equal(sm.attrs.get('Temperature_Celsius'), '45');
-  assert.equal(sm.attrs.get('Reallocated_Sector_Ct'), '0');
-  assert.equal(parseSmartctl('').passed, 0);
+  const smartctlStatus = parseSmartctlOutput(text);
+  assert.equal(smartctlStatus.passedCount, 1);
+  assert.equal(smartctlStatus.attributes.get('Remaining_Lifetime_Perc'), '85');
+  assert.equal(smartctlStatus.attributes.get('Temperature_Celsius'), '45');
+  assert.equal(smartctlStatus.attributes.get('Reallocated_Sector_Ct'), '0');
+  assert.equal(parseSmartctlOutput('').passedCount, 0);
 });
 
-void test('parseSensorsCore0 / parseDu / psTop / topProcess', () => {
+void test('parseSensorsCore0Temperature / parseDiskUsageOutput / parseTopMemoryProcesses / findTopProcess', () => {
   assert.equal(
-    parseSensorsCore0('Core 0:        +42.0°C  (high = +85.0°C)\n'),
+    parseSensorsCore0Temperature('Core 0:        +42.0°C  (high = +85.0°C)\n'),
     42,
   );
-  assert.equal(parseSensorsCore0('no match\n'), null);
+  assert.equal(parseSensorsCore0Temperature('no match\n'), null);
   const du = '500\t/var/log\n1500\t/opt\n900\t/var/lib\n';
-  assert.deepEqual(parseDu(du), [
+  assert.deepEqual(parseDiskUsageOutput(du), [
     { path: '/opt', size: 1500 },
     { path: '/var/lib', size: 900 },
   ]);
@@ -162,7 +162,10 @@ void test('parseSensorsCore0 / parseDu / psTop / topProcess', () => {
   const self = new Set([10]);
   // sums: check-details.t excluded (check- prefix AND self pid), bash/awk
   // excluded by name, live.ts + dnsdist remain → dnsdist 68M, live.ts 7M
-  assert.deepEqual(psTop(ps, self), ['dnsdist 68M', 'live.ts 7M']);
+  assert.deepEqual(parseTopMemoryProcesses(ps, self), [
+    'dnsdist 68M',
+    'live.ts 7M',
+  ]);
   const top = [
     'top - 12:00:01 up 1 day',
     '  PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND',
@@ -172,6 +175,6 @@ void test('parseSensorsCore0 / parseDu / psTop / topProcess', () => {
     '  100 root      20   0  200000 900000  10000 R  12.5   2.0   0:05.00 nginx',
     '  101 root      20   0  200000 800000  10000 S   3.0   2.0   0:05.00 kworker/0:1',
   ].join('\n');
-  assert.equal(topProcess(top, new Set()), 'nginx 12.5%');
-  assert.equal(topProcess('garbage\n', new Set()), null);
+  assert.equal(findTopProcess(top, new Set()), 'nginx 12.5%');
+  assert.equal(findTopProcess('garbage\n', new Set()), null);
 });

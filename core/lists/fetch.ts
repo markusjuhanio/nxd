@@ -37,7 +37,7 @@ import { publishBlocklistCdb, writeStore } from '../store/publish.ts';
 import { buildListFileName, LIST_SOURCES } from './sources.ts';
 
 // The minimal fetch surface this module needs — tests inject a fake and the
-// global fetch satisfies it (the same pattern as update-check's UpdateFetch).
+// global fetch satisfies it (the same pattern as update-check's UpdateCheckFetch).
 // `url` (the final URL after redirects), `body` (the byte stream) and
 // `headers` (read to walk redirect hops) are optional; a fake without them
 // uses the text() fallback.

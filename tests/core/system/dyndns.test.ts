@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import type { Runner } from '../../../core/runtime/exec.ts';
-import type { DynFetch } from '../../../core/system/dyndns.ts';
+import type { DynamicDnsFetch } from '../../../core/system/dyndns.ts';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { updateDynHost } from '../../../core/system/dyndns.ts';
@@ -23,23 +23,23 @@ const OVH_URL_DNS =
 const OVH_URL_ROOT =
   'https://www.ovh.com/nic/update?system=dyndns&hostname=nxd.fi';
 
-type OvhnInit = NonNullable<Parameters<DynFetch>[1]>;
+type OvhnInit = NonNullable<Parameters<DynamicDnsFetch>[1]>;
 interface OvhnCall {
   init: OvhnInit;
   url: string;
 }
 
-// fake DynFetch: records (url, init) calls, returns `result` as the
+// fake DynamicDnsFetch: records (url, init) calls, returns `result` as the
 // response text — a function picks per URL — or throws it when it is
 // an Error
 const ovhFetch = (
   result: string | Error | ((url: string) => string | Error),
 ): {
   calls: OvhnCall[];
-  fetchFn: DynFetch;
+  fetchFn: DynamicDnsFetch;
 } => {
   const calls: OvhnCall[] = [];
-  const fetchFn: DynFetch = (url, init) => {
+  const fetchFn: DynamicDnsFetch = (url, init) => {
     calls.push({ init: init ?? {}, url });
     const r = typeof result === 'function' ? result(url) : result;
     if (r instanceof Error) {

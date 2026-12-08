@@ -5,7 +5,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { checkUpdates, updatesStatus } from '../../../core/system/updates.ts';
+import {
+  readUpdateCheckStatus,
+  refreshUpdateStatus,
+} from '../../../core/system/updates.ts';
 import {
   FIXTURE_NOW,
   makeCtx,
@@ -26,7 +29,7 @@ void test('update-check', async () => {
       json: () => Promise.resolve({ tag_name: 'v2.11.10' }),
       ok: true,
     });
-  await checkUpdates(ctx);
+  await refreshUpdateStatus(ctx);
   assert.deepEqual(calls[0]?.argv, [programPaths.caddy, 'version']);
   // TS/UPD/ERR lines, space-joined lists
   assert.equal(
@@ -47,7 +50,7 @@ void test('update-check failures → ERR', async () => {
       json: () => Promise.resolve({}),
       ok: false,
     });
-  await checkUpdates(ctx);
+  await refreshUpdateStatus(ctx);
   assert.equal(
     readFileSync(join(ctx.nxdUpdatesDir, 'status'), 'utf8'),
     `TS=${Math.floor(NOW / 1000)}\nUPD=\nERR=caddy\n`,
@@ -68,7 +71,7 @@ void test('update-check bad tag_name → ERR', async () => {
         json: () => Promise.resolve({ tag_name: tag }),
         ok: true,
       });
-    await checkUpdates(ctx);
+    await refreshUpdateStatus(ctx);
     assert.equal(
       readFileSync(join(ctx.nxdUpdatesDir, 'status'), 'utf8'),
       `TS=${Math.floor(NOW / 1000)}\nUPD=\nERR=caddy\n`,
@@ -80,24 +83,24 @@ void test('update-check bad tag_name → ERR', async () => {
       json: () => Promise.resolve({ tag_name: 'v2.11.10' }),
       ok: true,
     });
-  await checkUpdates(ctx);
+  await refreshUpdateStatus(ctx);
   assert.equal(
     readFileSync(join(ctx.nxdUpdatesDir, 'status'), 'utf8'),
     `TS=${Math.floor(NOW / 1000)}\nUPD=caddy v2.11.9->v2.11.10\nERR=\n`,
   );
 });
 
-void test('updatesStatus reads the status snapshot', () => {
+void test('readUpdateCheckStatus reads the status snapshot', () => {
   const { ctx } = makeCtx({}, NOW);
-  assert.equal(updatesStatus(ctx), null); // missing file
+  assert.equal(readUpdateCheckStatus(ctx), null); // missing file
   mkdirSync(ctx.nxdUpdatesDir, { recursive: true });
   writeFileSync(
     join(ctx.nxdUpdatesDir, 'status'),
     'TS=123\nUPD=none\nERR=\nTS=ignored?\n',
   );
-  const us = updatesStatus(ctx);
+  const us = readUpdateCheckStatus(ctx);
   // multi TS → '123\nignored?' is a bash arithmetic syntax error → ts null
   assert.deepEqual(us, { err: '', ts: null, upd: 'none' });
   writeFileSync(join(ctx.nxdUpdatesDir, 'status'), 'TS=999\nUPD=a\nERR=b\n');
-  assert.deepEqual(updatesStatus(ctx), { err: 'b', ts: 999, upd: 'a' });
+  assert.deepEqual(readUpdateCheckStatus(ctx), { err: 'b', ts: 999, upd: 'a' });
 });

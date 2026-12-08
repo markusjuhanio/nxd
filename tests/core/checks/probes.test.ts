@@ -6,51 +6,57 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
-  dnsProbes,
-  dohProbe,
-  dotOpen,
-  dotProbe,
-  listeningPorts,
-  profileAgeDays,
+  countOpenDotSockets,
+  findUnexpectedListeningPorts,
+  probeDohStatusCode,
+  probeDotWireReply,
+  readOldestProfileAgeDays,
+  runDnsProbes,
 } from '../../../core/checks/probes.ts';
 import { programPaths } from '../../../core/runtime/bin.ts';
 import { makeCtx, makeRunner } from '../../helpers.ts';
 
 const NOW = new Date(2026, 10, 14, 12, 0, 0).getTime();
 const NOW_SEC = Math.floor(NOW / 1000);
-void test('dohProbe status text and 000 on failure', async () => {
-  const seen: { path: string; sni: string; timeoutMs: number }[] = [];
-  const get = (o: {
+void test('probeDohStatusCode status text and 000 on failure', async () => {
+  const seen: { path: string; sni: string; timeoutMilliseconds: number }[] = [];
+  const request = (o: {
     path: string;
     sni: string;
-    timeoutMs: number;
+    timeoutMilliseconds: number;
   }): Promise<{ statusCode: number }> => {
     seen.push(o);
     return Promise.resolve({ statusCode: 200 });
   };
   // the profile's DoT SNI is the credential; the path is fixed
-  assert.equal(await dohProbe({ get, sni: 's1.example.com' }), '200');
+  assert.equal(
+    await probeDohStatusCode({ request, sni: 's1.example.com' }),
+    '200',
+  );
   assert.equal(
     seen[0]?.path,
     '/dns-query?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE',
   );
   assert.equal(seen[0]?.sni, 's1.example.com');
-  assert.equal(seen[0]?.timeoutMs, 5000);
+  assert.equal(seen[0]?.timeoutMilliseconds, 5000);
   const boom = (): Promise<{ statusCode: number }> =>
     Promise.reject(new Error('refused'));
-  assert.equal(await dohProbe({ get: boom, sni: 'x' }), '000');
+  assert.equal(await probeDohStatusCode({ request: boom, sni: 'x' }), '000');
 });
 
-void test('dotProbe hex prefix rule', async () => {
+void test('probeDotWireReply hex prefix rule', async () => {
   const good = () => Promise.resolve(Buffer.from('001d1234810001', 'hex'));
-  assert.equal(await dotProbe({ sni: 'test.example.com', wire: good }), true);
+  assert.equal(
+    await probeDotWireReply({ sni: 'test.example.com', wire: good }),
+    true,
+  );
   const bad = () => Promise.resolve(Buffer.from('001d1234820001', 'hex'));
-  assert.equal(await dotProbe({ sni: 'x', wire: bad }), false);
+  assert.equal(await probeDotWireReply({ sni: 'x', wire: bad }), false);
   const none = () => Promise.resolve<Buffer | null>(null);
-  assert.equal(await dotProbe({ sni: 'x', wire: none }), false);
+  assert.equal(await probeDotWireReply({ sni: 'x', wire: none }), false);
 });
 
-void test('dnsProbes blocked/dnsok/dnssec', async () => {
+void test('runDnsProbes blocked/dnsok/dnssec', async () => {
   const { ctx } = makeCtx({}, NOW);
   const dig = (argv: string[]) => {
     const a = argv.join(' ');
@@ -73,14 +79,14 @@ void test('dnsProbes blocked/dnsok/dnssec', async () => {
   };
   const { runner } = makeRunner({ [programPaths.dig]: dig });
   ctx.dependencies.runner = runner;
-  assert.deepEqual(await dnsProbes(ctx), {
+  assert.deepEqual(await runDnsProbes(ctx), {
     adblock: 'blocked',
     dnsok: '192.0.2.1',
     dnssec: 'OK',
   });
 });
 
-void test('dnsProbes NOT blocked / FAIL paths', async () => {
+void test('runDnsProbes NOT blocked / FAIL paths', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { runner } = makeRunner({
     [programPaths.dig]: (argv) => {
@@ -95,13 +101,13 @@ void test('dnsProbes NOT blocked / FAIL paths', async () => {
     },
   });
   ctx.dependencies.runner = runner;
-  const r = await dnsProbes(ctx);
+  const r = await runDnsProbes(ctx);
   assert.equal(r.adblock, 'NOT blocked');
   assert.equal(r.dnssec, 'FAIL');
   assert.equal(r.dnsok, '');
 });
 
-void test('profileAgeDays oldest mtime in days', () => {
+void test('readOldestProfileAgeDays oldest mtime in days', () => {
   const { ctx } = makeCtx({}, NOW);
   // profile age: oldest of two mobileconfigs, days truncated
   const p1 = join(ctx.profileRoot, 'u1');
@@ -114,12 +120,12 @@ void test('profileAgeDays oldest mtime in days', () => {
   const recent = new Date((NOW_SEC - 86400) * 1000);
   utimesSync(join(p1, 'nxd_doh.mobileconfig'), old, old);
   utimesSync(join(p2, 'nxd_doh.mobileconfig'), recent, recent);
-  assert.equal(profileAgeDays(ctx, NOW_SEC), 10);
+  assert.equal(readOldestProfileAgeDays(ctx, NOW_SEC), 10);
   // no profiles → null (PROFAGE unset in bash)
   const { ctx: ctx2 } = makeCtx({}, NOW);
-  assert.equal(profileAgeDays(ctx2, NOW_SEC), null);
+  assert.equal(readOldestProfileAgeDays(ctx2, NOW_SEC), null);
 });
-void test('dotOpen counts non-loopback :853 conns', async () => {
+void test('countOpenDotSockets counts non-loopback :853 conns', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { runner } = makeRunner({
     [programPaths.ss]: () => ({
@@ -129,10 +135,10 @@ void test('dotOpen counts non-loopback :853 conns', async () => {
     }),
   });
   ctx.dependencies.runner = runner;
-  assert.equal(await dotOpen(ctx), 1);
+  assert.equal(await countOpenDotSockets(ctx), 1);
 });
 
-void test('listeningPorts EXPECTED allowlist', async () => {
+void test('findUnexpectedListeningPorts EXPECTED_LISTENING_PORTS allowlist', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { runner } = makeRunner({
     [programPaths.ss]: () => ({
@@ -147,25 +153,25 @@ void test('listeningPorts EXPECTED allowlist', async () => {
     }),
   });
   ctx.dependencies.runner = runner;
-  assert.equal(await listeningPorts(ctx), 'tcp/8443 tcp/9999 ');
+  assert.equal(await findUnexpectedListeningPorts(ctx), 'tcp/8443 tcp/9999 ');
 });
 
 // a failed `ss` (spawn error, timeout) is "no data", not "0 conns"
-void test('dotOpen is null when ss fails', async () => {
+void test('countOpenDotSockets is null when ss fails', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { runner } = makeRunner({
     [programPaths.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
   });
   ctx.dependencies.runner = runner;
-  assert.equal(await dotOpen(ctx), null);
+  assert.equal(await countOpenDotSockets(ctx), null);
 });
 
 // a failed `ss` must not read as "no unexpected ports"
-void test('listeningPorts is null when ss fails', async () => {
+void test('findUnexpectedListeningPorts is null when ss fails', async () => {
   const { ctx } = makeCtx({}, NOW);
   const { runner } = makeRunner({
     [programPaths.ss]: () => ({ spawnError: 'spawn ss ENOENT' }),
   });
   ctx.dependencies.runner = runner;
-  assert.equal(await listeningPorts(ctx), null);
+  assert.equal(await findUnexpectedListeningPorts(ctx), null);
 });

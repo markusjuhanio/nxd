@@ -3,10 +3,10 @@
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
-import { checkUpdates } from '../../core/system/updates.ts';
+import { refreshUpdateStatus } from '../../core/system/updates.ts';
 
 export const main = async (ctx: ServerContext): Promise<number> => {
-  await checkUpdates(ctx);
+  await refreshUpdateStatus(ctx);
   return 0;
 };
 

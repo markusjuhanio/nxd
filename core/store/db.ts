@@ -50,7 +50,7 @@ export interface LimitRow {
 // lists table: the blocklist catalog the fetcher
 // maintains — url + category synced from LIST_SOURCES by lists-update,
 // last_ok (epoch seconds as text, '0' = never fetched), name_count and
-// last_error from the same run. check's listsStatus reads the same
+// last_error from the same run. check's readListSourcesStatus reads the same
 // status columns, so writer and reader must change together.
 export type ListCategory =
   | 'ads'

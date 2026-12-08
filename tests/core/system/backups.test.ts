@@ -18,10 +18,10 @@ import { test } from 'node:test';
 import { ExecError } from '../../../core/runtime/exec.ts';
 import { openStore } from '../../../core/store/db.ts';
 import {
-  backup,
-  collectState,
-  infraList,
-  snapshotDataDb,
+  collectBackupState,
+  listExistingBackupPaths,
+  runBackup,
+  snapshotDatabaseIntoBackup,
 } from '../../../core/system/backups.ts';
 import {
   findHandler,
@@ -61,11 +61,11 @@ void test('backup', async () => {
   });
   ctx.dependencies.runner = runner;
   const out = join(infra, 'infra-backup-2026-11-14.tgz.age');
-  const r = await backup(ctx);
+  const r = await runBackup(ctx);
   assert.equal(r.kind, 'ok');
-  assert.equal(r.out, out);
-  assert.equal(r.dfLine, DF_LAST);
-  assert.equal(r.errLine, null);
+  assert.equal(r.outputPath, out);
+  assert.equal(r.diskFreeLine, DF_LAST);
+  assert.equal(r.errorLine, null);
   // the full spawn order: mount guard → state cmds → files.tgz →
   // tar | age pipe → admin-audit mirror → prune → df ×2 → umount
   assert.deepEqual(
@@ -192,7 +192,7 @@ void test('backup already mounted', async () => {
     [programPaths.mountpoint]: () => ({ code: 0 }),
   });
   ctx.dependencies.runner = runner;
-  const r = await backup(ctx);
+  const r = await runBackup(ctx);
   assert.equal(r.kind, 'ok');
   assert.equal(
     calls.some((c) => c.argv[0] === programPaths.mount),
@@ -216,14 +216,14 @@ void test('backup empty infra dir', async () => {
     [programPaths.mountpoint]: () => ({ code: 0 }),
   });
   ctx.dependencies.runner = runner;
-  const r = await backup(ctx);
+  const r = await runBackup(ctx);
   // the ls glob finds nothing → diagnostic + pipefail
   assert.equal(r.kind, 'empty');
   assert.equal(
-    r.errLine,
+    r.errorLine,
     `ls: cannot access '${join(ctx.backupMountDir, 'infra')}/infra-backup-*.tgz.age': No such file or directory`,
   );
-  assert.equal(r.dfLine, DF_LAST);
+  assert.equal(r.diskFreeLine, DF_LAST);
   assert.deepEqual(calls.at(-1)?.argv, [
     programPaths.umount,
     ctx.backupMountDir,
@@ -238,7 +238,7 @@ void test('backup mount failure throws before the trap', async () => {
     [programPaths.mountpoint]: () => ({ code: 1 }),
   });
   ctx.dependencies.runner = runner;
-  await assert.rejects(backup(ctx), (err: unknown) => {
+  await assert.rejects(runBackup(ctx), (err: unknown) => {
     assert.ok(err instanceof ExecError);
     assert.deepEqual(err.argv, [programPaths.mount, ctx.backupMountDir]);
     return true;
@@ -266,7 +266,7 @@ void test('backup encrypt failure still umounts', async () => {
     [programPaths.mountpoint]: () => ({ code: 0 }),
   });
   ctx.dependencies.runner = runner;
-  await assert.rejects(backup(ctx), (err: unknown) => {
+  await assert.rejects(runBackup(ctx), (err: unknown) => {
     assert.ok(err instanceof ExecError);
     assert.equal(err.argv[0], programPaths.age);
     return true;
@@ -295,7 +295,7 @@ void test('backup signalled encrypt still umounts', async () => {
     [programPaths.mountpoint]: () => ({ code: 0 }),
   });
   ctx.dependencies.runner = runner;
-  await assert.rejects(backup(ctx), (err: unknown) => {
+  await assert.rejects(runBackup(ctx), (err: unknown) => {
     assert.ok(err instanceof ExecError);
     assert.equal(err.signal, 'SIGTERM');
     return true;
@@ -319,7 +319,7 @@ void test('backup umount failure still removes the workdir', async () => {
     [programPaths.umount]: () => ({ code: 1 }),
   });
   ctx.dependencies.runner = runner;
-  await assert.rejects(backup(ctx), (err: unknown) => {
+  await assert.rejects(runBackup(ctx), (err: unknown) => {
     assert.ok(err instanceof ExecError);
     assert.deepEqual(err.argv, [programPaths.umount, ctx.backupMountDir]);
     return true;
@@ -332,7 +332,7 @@ void test('backup umount failure still removes the workdir', async () => {
   assert.equal(existsSync(dirname(tarCall?.argv[2] ?? '')), false);
 });
 
-void test('backup collectState writes the state files', async () => {
+void test('backup collectBackupState writes the state files', async () => {
   const { ctx } = makeCtx({}, NOW);
   const work = mkdtempSync(join(tmpdir(), 'collect-state-'));
   const { runner } = makeRunner({
@@ -342,7 +342,7 @@ void test('backup collectState writes the state files', async () => {
     [programPaths.unbound]: () => ({ stdout: 'Version 1.2\nmore\n' }),
   });
   ctx.dependencies.runner = runner;
-  await collectState(ctx, work);
+  await collectBackupState(ctx, work);
   const s = join(work, 'state');
   assert.equal(readFileSync(join(s, 'ufw.txt'), 'utf8'), 'Status: active\n');
   // a `|| true` command still writes the stdout that arrived
@@ -359,17 +359,17 @@ void test('backup collectState writes the state files', async () => {
   assert.ok(!v.includes('more'));
 });
 
-void test('backup snapshotDataDb records absent/snapshot/failed', async () => {
+void test('backup snapshotDatabaseIntoBackup records absent/snapshot/failed', async () => {
   const { ctx, dir } = makeCtx({}, NOW);
   const stateDir = join(dir, 'state-out');
   // no store → absent note, no data.sqlite, no throw
-  await snapshotDataDb(ctx, stateDir);
+  await snapshotDatabaseIntoBackup(ctx, stateDir);
   assert.equal(readFileSync(join(stateDir, 'data-db.txt'), 'utf8'), 'absent\n');
   assert.equal(existsSync(join(stateDir, 'data.sqlite')), false);
   // a real store → snapshot note + a valid readOnly-openable copy
   const db = openStore(ctx.dataDb);
   db.close();
-  await snapshotDataDb(ctx, stateDir);
+  await snapshotDatabaseIntoBackup(ctx, stateDir);
   assert.equal(
     readFileSync(join(stateDir, 'data-db.txt'), 'utf8'),
     'snapshot\n',
@@ -388,14 +388,14 @@ void test('backup snapshotDataDb records absent/snapshot/failed', async () => {
     snap.close();
   }
   // garbage at the store path → failed note, no throw, and the partial
-  // dest backup() created is removed so it cannot ship in the archive
+  // dest runBackup() created is removed so it cannot ship in the archive
   writeFileSync(ctx.dataDb, 'not a sqlite file');
-  await snapshotDataDb(ctx, stateDir);
+  await snapshotDatabaseIntoBackup(ctx, stateDir);
   assert.equal(readFileSync(join(stateDir, 'data-db.txt'), 'utf8'), 'failed\n');
   assert.equal(existsSync(join(stateDir, 'data.sqlite')), false);
 });
 
-void test('backup infraList filters to existing paths', () => {
+void test('backup listExistingBackupPaths filters to existing paths', () => {
   const { ctx } = makeCtx({}, NOW);
   mkdirSync(join(ctx.backupRoot, 'etc', 'caddy'), { recursive: true });
   mkdirSync(join(ctx.backupRoot, 'usr', 'local', 'bin'), {
@@ -403,7 +403,7 @@ void test('backup infraList filters to existing paths', () => {
   });
   writeFileSync(join(ctx.backupRoot, 'etc', 'motd'), 'x');
   // table order, missing entries dropped
-  assert.deepEqual(infraList(ctx.backupRoot), [
+  assert.deepEqual(listExistingBackupPaths(ctx.backupRoot), [
     'etc/caddy',
     'etc/motd',
     'usr/local/bin',

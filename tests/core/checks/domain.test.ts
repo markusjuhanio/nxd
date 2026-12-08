@@ -84,15 +84,15 @@ void test('getWhy typed rows — blocklist decision', async () => {
     profile: 'default',
     user: 'liisa',
   });
-  assert.equal(d.usr, 'a1x/liisa');
-  assert.equal(d.prof, 'default');
-  assert.equal(d.dom, 'doubleclick.net'); // lowercased, dot stripped
+  assert.equal(d.user, 'a1x/liisa');
+  assert.equal(d.profile, 'default');
+  assert.equal(d.domain, 'doubleclick.net'); // lowercased, dot stripped
   assert.equal(d.categories, 'ads, threat'); // the profile's set
   assert.equal(d.lists, 'ads'); // categories containing the name
   assert.equal(d.ownAllow, '-');
   assert.equal(d.ownDeny, '-');
   assert.equal(d.safeSearch, false);
-  assert.equal(d.live, '0.0.0.0');
+  assert.equal(d.liveAnswer, '0.0.0.0');
   // no list rows seeded — a blocklist hit without a list file has no sources
   assert.deepEqual(d.sources, []);
 });
@@ -156,7 +156,7 @@ void test('getWhy — own deny beats the blocklist', async () => {
   });
   assert.equal(d.ownDeny, 'doubleclick.net');
   assert.equal(d.lists, 'ads'); // the name is still listed
-  assert.equal(d.live, '0.0.0.0');
+  assert.equal(d.liveAnswer, '0.0.0.0');
 });
 
 void test('getWhy — own allow beats deny and blocklist', async () => {
@@ -184,7 +184,7 @@ void test('getWhy — own allow beats deny and blocklist', async () => {
   assert.equal(d.ownAllow, 'allow.example.com');
   assert.equal(d.ownDeny, '*.allow.example.com'); // both rules exist…
   assert.equal(d.lists, 'ads'); // …and the name is listed…
-  assert.equal(d.live, '192.0.2.1'); // …allow still wins in the command's reason
+  assert.equal(d.liveAnswer, '192.0.2.1'); // …allow still wins in the command's reason
 });
 
 void test('getWhy — allowed name', async () => {
@@ -198,7 +198,7 @@ void test('getWhy — allowed name', async () => {
     user: 'liisa',
   });
   assert.equal(d.lists, '-');
-  assert.equal(d.live, '192.0.2.1');
+  assert.equal(d.liveAnswer, '192.0.2.1');
   assert.equal(d.safeSearch, false);
   // no blocklist match at all — the provenance scan never runs
   assert.deepEqual(d.sources, []);
@@ -219,7 +219,7 @@ void test('getWhy — kids SafeSearch answer', async () => {
     user: 'liisa',
   });
   assert.equal(d.safeSearch, true);
-  assert.equal(d.live, '146.75.32.157');
+  assert.equal(d.liveAnswer, '146.75.32.157');
 });
 
 void test('getWhy — no answer', async () => {
@@ -232,7 +232,7 @@ void test('getWhy — no answer', async () => {
     profile: 'default',
     user: 'liisa',
   });
-  assert.equal(d.live, '');
+  assert.equal(d.liveAnswer, '');
   assert.equal(d.safeSearch, false);
 });
 

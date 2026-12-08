@@ -6,7 +6,7 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { runJob } from '../../core/system/jobs.ts';
-import { safesearchUpdate } from '../../core/system/safesearch.ts';
+import { updateSafeSearchAddresses } from '../../core/system/safesearch.ts';
 
 export const main = async (
   ctx: ServerContext,
@@ -14,7 +14,7 @@ export const main = async (
   io: CommandStreams,
 ): Promise<number> => {
   return runJob(ctx, 'safesearch-update', async () => {
-    const r = await safesearchUpdate(ctx);
+    const r = await updateSafeSearchAddresses(ctx);
     io.stdout.write(r.changed ? 'updated\n' : 'no change\n');
     return 0;
   });

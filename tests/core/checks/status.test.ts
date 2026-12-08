@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { backupStatus } from '../../../core/checks/status.ts';
+import { readBackupStatus } from '../../../core/checks/status.ts';
 import { makeCtx } from '../../helpers.ts';
 
 const auditDir = (ctx: { adminAuditDir: string }) => {
@@ -13,17 +13,17 @@ const auditDir = (ctx: { adminAuditDir: string }) => {
   return ctx.adminAuditDir;
 };
 
-void test('backupStatus parses TS/COUNT/FREE', () => {
+void test('readBackupStatus parses TS/COUNT/FREE', () => {
   const { ctx } = makeCtx();
   const dir = auditDir(ctx);
   writeFileSync(
     join(dir, 'backup.status'),
     'TS=1700000000\nCOUNT=42\nFREE=87\n',
   );
-  assert.deepEqual(backupStatus(ctx), {
+  assert.deepEqual(readBackupStatus(ctx), {
     count: '42',
     free: '87',
-    ts: 1700000000,
+    timestampSeconds: 1700000000,
   });
 });
 
@@ -34,17 +34,17 @@ void test('a TELEPORTER= line in an old status file is ignored', () => {
     join(dir, 'backup.status'),
     'TS=1700000000\nSIZE=7\nCOUNT=1\nFREE=9G\nTELEPORTER=missing\n',
   );
-  assert.deepEqual(backupStatus(ctx), {
+  assert.deepEqual(readBackupStatus(ctx), {
     count: '1',
     free: '9G',
-    ts: 1700000000,
+    timestampSeconds: 1700000000,
   });
 });
 
 void test('missing/unreadable status files → null', () => {
   const { ctx } = makeCtx();
   auditDir(ctx);
-  assert.equal(backupStatus(ctx), null);
+  assert.equal(readBackupStatus(ctx), null);
 });
 
 void test('keys outside ^KEY= are ignored', () => {
@@ -52,9 +52,9 @@ void test('keys outside ^KEY= are ignored', () => {
   const dir = auditDir(ctx);
   writeFileSync(join(dir, 'backup.status'), 'XTS=5\nTS=9 extra\nCOUNT=3\n');
   // 'TS=9 extra' is not ^[0-9]+$ → 0; COUNT keeps raw remainder
-  assert.deepEqual(backupStatus(ctx), {
+  assert.deepEqual(readBackupStatus(ctx), {
     count: '3',
     free: '',
-    ts: 0,
+    timestampSeconds: 0,
   });
 });

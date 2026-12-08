@@ -1,9 +1,8 @@
-// core/checks/check.ts — the fast health overview: services, cert,
-// DoH/DoT/DNS/DNSSEC probes, the 24 h network numbers, machine gauges,
-// admin status files, update snapshot and the warn list. getCheck
-// returns all of it typed; the command renders the report verbatim. A
-// stale or missing Updates snapshot is refreshed through checkUpdates
-// before the display logic runs.
+// core/checks/check.ts — getCheck collects the data for the health
+// overview: services, certs, DoH/DoT/DNS/DNSSEC probes, the 24 h
+// network numbers, machine gauges, status files and the warn list.
+// The command renders the report verbatim. A stale or missing
+// updates snapshot is refreshed before the display logic runs.
 import { existsSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
@@ -13,8 +12,8 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { JobState } from '../system/jobs.ts';
 import type { UpdatesStatus } from '../system/updates.ts';
 import type { FileCheckResult } from './files.ts';
-import type { ListsStatus } from './lists.ts';
-import type { DnsProbes } from './probes.ts';
+import type { ListSourcesStatus } from './lists.ts';
+import type { DnsProbeResults } from './probes.ts';
 
 import { readAccountRows } from '../accounts/accounts.ts';
 import { readCurrentBundleVersion } from '../cdb/bundle.ts';
@@ -33,46 +32,53 @@ import { run } from '../runtime/exec.ts';
 import { modificationTimeSeconds, readIfExists } from '../runtime/fsx.ts';
 import { type ScanDiscoveryRun, scanQueueDbPath } from '../scamwatch/queue.ts';
 import { scanQueueStatus } from '../scamwatch/status.ts';
-import { jobsStatus } from '../system/jobs.ts';
-import { checkUpdates, updatesStatus } from '../system/updates.ts';
+import { readJobStates } from '../system/jobs.ts';
+import {
+  readUpdateCheckStatus,
+  refreshUpdateStatus,
+} from '../system/updates.ts';
 import { readProfiles } from '../users/users.ts';
-import { checkFiles } from './files.ts';
-import { listsStatus } from './lists.ts';
+import { runFileCheck } from './files.ts';
+import { readListSourcesStatus } from './lists.ts';
 import {
-  cpuIdlePct,
-  dfTailNumber,
-  dfText,
-  dfUsedSize,
-  loadAvg,
-  memInfo,
-  ownPidChain,
-  parseSensorsCore0,
-  parseSmartctl,
-  psiAvg300,
-  sensorsText,
-  smartctlText,
-  topProcess,
-  topText,
-  uptimeSeconds,
-  uptimeText,
+  collectOwnProcessIds,
+  findTopProcess,
+  parseDfLastLineNumber,
+  parseDfUsedAndSize,
+  parseSensorsCore0Temperature,
+  parseSmartctlOutput,
+  readCpuIdlePercent,
+  readDfOutput,
+  readLoadAverages,
+  readMemoryInfo,
+  readPressureStallAverage300,
+  readSensorsOutput,
+  readSmartctlOutput,
+  readTopOutput,
+  readUptimeSeconds,
+  readUptimeText,
 } from './machine.ts';
-import { dotAcceptedLines, dotSrcIps, droppedLines } from './ports.ts';
 import {
-  caddyEntries,
-  dnsProbes,
-  dohProbe,
-  dotOpen,
-  dotProbe,
-  listeningPorts,
-  profileAgeDays,
-  wgPeers,
+  extractDotSourceIps,
+  filterAcceptedDotLines,
+  filterDroppedFirewallLines,
+} from './ports.ts';
+import {
+  collectCaddyLogEntries,
+  countOpenDotSockets,
+  findUnexpectedListeningPorts,
+  probeDohStatusCode,
+  probeDotWireReply,
+  readOldestProfileAgeDays,
+  readWireGuardPeerCounts,
+  runDnsProbes,
 } from './probes.ts';
-import { checkWindow } from './since.ts';
-import { backupStatus } from './status.ts';
+import { readCheckWindow } from './since.ts';
+import { readBackupStatus } from './status.ts';
 
 // the warn names that go to the `machine` half of
 // the status line; everything else is `network`.
-export const machineWarns = new Set([
+export const MACHINE_WARNING_NAMES = new Set([
   'memory',
   'swap',
   'disk',
@@ -87,13 +93,13 @@ export const machineWarns = new Set([
 export const CHECK_SERVICES = ['caddy', 'dnsdist', 'unbound', 'api'] as const;
 
 export interface CheckData {
-  backup: { count: string; ts: number } | null;
+  backup: { count: string; free: string; ts: number } | null;
   // dnsdist's loaded bundle version vs the on-disk `current`
   bundle: { current: number | null; loaded: number | null };
   cert: { dotDays: number | null; dotSame: boolean; mainDays: number };
   counts: { accounts: number; profiles: number; users: number };
   disk: { size: number; used: number };
-  dns: DnsProbes;
+  dns: DnsProbeResults;
   doh: { lastTimestamp: number | null; reqs: number };
   dohCode: string;
   dot: { conns: number; ips: number; open: number | null };
@@ -105,7 +111,7 @@ export interface CheckData {
   jobs: JobState[];
   limits: RateLimitStats;
   listening: string | null; // null = the `ss` probe failed
-  lists: ListsStatus | null;
+  lists: ListSourcesStatus | null;
   load: { l1: string; l15: string; l5: string };
   mem: {
     swapMb: number | null;
@@ -139,277 +145,316 @@ export interface CheckData {
   warn: string[]; // push order, exactly as check-all built it
 }
 
-export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
+export const getCheck = async (context: ServerContext): Promise<CheckData> => {
   const domain =
-    parseEnvironmentFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
-  const crt = buildWildcardCertificatePath(ctx);
+    parseEnvironmentFile(readIfExists(context.configEnv) ?? '').DOMAIN ?? '';
+  const mainCertificatePath = buildWildcardCertificatePath(context);
   // the store's profile rows feed every scan below
   // (a missing store reads as empty)
-  const profRows = readProfiles(ctx);
-  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
-  const nowSec = Math.floor(nowMs / 1000);
-  const selfPids = ownPidChain();
-  const warn: string[] = [];
+  const profileRows = readProfiles(context);
+  const nowMilliseconds = context.dependencies.nowMilliseconds ?? Date.now();
+  const nowSeconds = Math.floor(nowMilliseconds / 1000);
+  const selfPids = collectOwnProcessIds();
+  const warnings: string[] = [];
 
   // the services
   const servicesDown: string[] = [];
-  for (const s of CHECK_SERVICES) {
-    const r = await run([programPaths.systemctl, 'is-active', s], {
+  for (const service of CHECK_SERVICES) {
+    const result = await run([programPaths.systemctl, 'is-active', service], {
       allowFail: true,
-      runner: ctx.dependencies.runner,
+      runner: context.dependencies.runner,
     });
-    if (r.stdout.trim() !== 'active') {
-      servicesDown.push(s);
+    if (result.stdout.trim() !== 'active') {
+      servicesDown.push(service);
     }
   }
   if (servicesDown.length > 0) {
-    warn.push('services');
+    warnings.push('services');
   }
 
-  // the days left on the main cert, and on the DoT cert alongside it.
-  // A missing or unparsable enddate reads as epoch 0 — readCertificateDaysLeft' null
-  // falls back to that (a huge negative), so mainDays stays a number.
-  const end = readCertificateEndDate(crt);
+  // days left on the main cert and the DoT cert next to it. A missing
+  // or unparsable end date reads as epoch 0, so mainDays stays a
+  // number (a huge negative) instead of null.
+  const mainCertificateEnd = readCertificateEndDate(mainCertificatePath);
   const mainDays =
-    readCertificateDaysLeft(crt, nowSec) ?? Math.trunc(-nowSec / 86400);
+    readCertificateDaysLeft(mainCertificatePath, nowSeconds) ??
+    Math.trunc(-nowSeconds / 86400);
   if (mainDays < 30) {
-    warn.push('cert');
+    warnings.push('cert');
   }
 
-  const dcrt = join(ctx.dnsdistTlsDir, 'wildcard.crt');
-  const dend = readCertificateEndDate(dcrt);
+  const dotCertificatePath = join(context.dnsdistTlsDir, 'wildcard.crt');
+  const dotCertificateEnd = readCertificateEndDate(dotCertificatePath);
   let dotDays: number | null = null;
   let dotSame = false;
-  if (dend === '') {
-    warn.push('dot-cert');
-  } else if (dend !== end) {
-    dotDays = readCertificateDaysLeft(dcrt, nowSec);
+  if (dotCertificateEnd === '') {
+    warnings.push('dot-cert');
+  } else if (dotCertificateEnd !== mainCertificateEnd) {
+    dotDays = readCertificateDaysLeft(dotCertificatePath, nowSeconds);
     if (dotDays !== null && dotDays < 21) {
-      warn.push('dot-cert');
+      warnings.push('dot-cert');
     }
   } else {
     dotSame = true;
   }
 
-  // the WireGuard peers and the active-in-300s count (the shared
-  // collector also yields lastHandshakeSec; CheckData.vpn keeps only
+  // the WireGuard peers and the active-in-300s count (the collector
+  // also yields lastHandshakeSeconds; CheckData.vpn keeps only
   // {active, peers})
-  const { active, peers } = await wgPeers(ctx);
+  const { active, peers } = await readWireGuardPeerCounts(context);
 
   // the kernel window once: dropped connections, DoT accepts, the
   // services' outbound blocks. A dead journalctl tolerates to zeros.
-  const { kernel, since } = await checkWindow(ctx, nowMs);
+  const { kernel, start } = await readCheckWindow(context, nowMilliseconds);
 
-  const dropped = droppedLines(kernel).length;
+  const dropped = filterDroppedFirewallLines(kernel).length;
   if (dropped > 50) {
-    warn.push('dropped');
+    warnings.push('dropped');
   }
 
-  const dotLines = dotAcceptedLines(kernel);
+  const dotLines = filterAcceptedDotLines(kernel);
 
-  const dout = kernel.filter((l) => l.includes('DNSDIST-OUT')).length;
-  if (dout > 0) {
-    warn.push('dnsdist-out');
+  const dnsdistOutboundBlockCount = kernel.filter((line) =>
+    line.includes('DNSDIST-OUT'),
+  ).length;
+  if (dnsdistOutboundBlockCount > 0) {
+    warnings.push('dnsdist-out');
   }
 
-  const cout = kernel.filter((l) => l.includes('CADDY-OUT')).length;
-  if (cout > 0) {
-    warn.push('caddy-out');
+  const caddyOutboundBlockCount = kernel.filter((line) =>
+    line.includes('CADDY-OUT'),
+  ).length;
+  if (caddyOutboundBlockCount > 0) {
+    warnings.push('caddy-out');
   }
 
   // every non-empty log line must be good/nochg — accepts both the
   // old bare-response format and the new labeled `<host> <response>`
   // lines, so a mixed/transition log still reads correctly.
-  const ovhLines = (readIfExists(ctx.ovhDynLog) ?? '')
+  const ovhLines = (readIfExists(context.ovhDynLog) ?? '')
     .split('\n')
-    .filter((l) => l.trim() !== '');
-  const ovhAge = nowSec - modificationTimeSeconds(ctx.ovhDynLog);
+    .filter((line) => line.trim() !== '');
+  const ovhAge = nowSeconds - modificationTimeSeconds(context.ovhDynLog);
   if (
     ovhLines.length === 0 ||
-    !ovhLines.every((l) => /(^| )(good|nochg)( |$)/.test(l)) ||
+    !ovhLines.every((line) => /(^| )(good|nochg)( |$)/.test(line)) ||
     ovhAge >= 900
   ) {
-    warn.push('ovh-dyn');
+    warnings.push('ovh-dyn');
   }
 
   const dotConns = dotLines.length;
-  const dotIps = new Set(dotSrcIps(dotLines)).size;
+  const dotIps = new Set(extractDotSourceIps(dotLines)).size;
 
   // memory: MemAvailable plus the meminfo used/total. A missing
   // MemAvailable reads as null — `null < 200` would be true, so the
   // guard is explicit.
-  const mi = memInfo();
-  if (mi.memAvailMb !== null && mi.memAvailMb < 200) {
-    warn.push('memory');
+  const memoryInfo = readMemoryInfo();
+  if (
+    memoryInfo.memoryAvailableMegabytes !== null &&
+    memoryInfo.memoryAvailableMegabytes < 200
+  ) {
+    warnings.push('memory');
   }
 
   // the root filesystem's free space (the warn) and used/size (the
   // Disk row)
-  const availGb = dfTailNumber(
-    await dfText(ctx, ['-BG', '--output=avail', '/']),
+  const availGb = parseDfLastLineNumber(
+    await readDfOutput(context, ['-BG', '--output=avail', '/']),
   );
   if (availGb < 3) {
-    warn.push('disk');
+    warnings.push('disk');
   }
 
-  const dfs = dfUsedSize(await dfText(ctx, ['-BG', '--output=used,size', '/']));
+  const diskUsage = parseDfUsedAndSize(
+    await readDfOutput(context, ['-BG', '--output=used,size', '/']),
+  );
 
   // CPU temperature
-  const tempC = parseSensorsCore0(await sensorsText(ctx));
+  const tempC = parseSensorsCore0Temperature(await readSensorsOutput(context));
   if (tempC !== null && tempC > 80) {
-    warn.push('temp');
+    warnings.push('temp');
   }
 
   // SSD health. The attributes stay raw strings: a numeric compare
   // treats a non-integer as no-match instead of coercing it, and empty
-  // does not default to 0 — so the compares use intAttr.
-  const sm = parseSmartctl(await smartctlText(ctx));
-  const ssdl = sm.attrs.get('Remaining_Lifetime_Perc');
-  const ssdt = sm.attrs.get('Temperature_Celsius');
+  // does not default to 0 — so the compares use parseIntegerAttribute.
+  const smartctlStatus = parseSmartctlOutput(await readSmartctlOutput(context));
+  const ssdLifeText = smartctlStatus.attributes.get('Remaining_Lifetime_Perc');
+  const ssdTemperatureText = smartctlStatus.attributes.get(
+    'Temperature_Celsius',
+  );
 
-  const intAttr = (s: string | undefined): number | null =>
-    s !== undefined && /^[+-]?\d+$/.test(s) ? Number(s) : null;
-  const ssdlN = intAttr(ssdl);
-  const ssdtN = intAttr(ssdt);
+  const parseIntegerAttribute = (
+    attributeText: string | undefined,
+  ): number | null =>
+    attributeText !== undefined && /^[+-]?\d+$/.test(attributeText)
+      ? Number(attributeText)
+      : null;
+  const ssdLife = parseIntegerAttribute(ssdLifeText);
+  const ssdTemperature = parseIntegerAttribute(ssdTemperatureText);
 
-  const ssdbad = [
+  const ssdFailureCount = [
     'Reallocated_Event_Count',
     'Program_Fail_Cnt_Total',
     'Erase_Fail_Count_Total',
   ].reduce(
-    (s, k) =>
-      s + (sm.attrs.has(k) ? parseLeadingNumber(sm.attrs.get(k) ?? '') : 0),
+    (total, name) =>
+      total +
+      (smartctlStatus.attributes.has(name)
+        ? parseLeadingNumber(smartctlStatus.attributes.get(name) ?? '')
+        : 0),
     0,
   );
 
   const ssdOk =
-    sm.passed === 1 &&
-    ssdbad <= 0 &&
-    (ssdl === undefined || ssdlN === null || ssdlN >= 80) &&
-    (ssdt === undefined || ssdtN === null || ssdtN <= 60);
+    smartctlStatus.passedCount === 1 &&
+    ssdFailureCount <= 0 &&
+    (ssdLifeText === undefined || ssdLife === null || ssdLife >= 80) &&
+    (ssdTemperatureText === undefined ||
+      ssdTemperature === null ||
+      ssdTemperature <= 60);
   if (!ssdOk) {
-    warn.push('ssd');
+    warnings.push('ssd');
   }
 
   // load
-  const { l1, l15, l5 } = loadAvg();
-  const l15int = l15.split('.')[0];
-  if (/^[0-9]+$/.test(l15int) && Number(l15int) >= 1) {
-    warn.push('load');
+  const { fifteenMinutes, fiveMinutes, oneMinute } = readLoadAverages();
+  const fifteenMinuteLoadInteger = fifteenMinutes.split('.')[0];
+  if (
+    /^[0-9]+$/.test(fifteenMinuteLoadInteger) &&
+    Number(fifteenMinuteLoadInteger) >= 1
+  ) {
+    warnings.push('load');
   }
 
   // CPU pressure (some avg300)
-  const psi = psiAvg300('/proc/pressure/cpu') ?? '0';
-  const psiInt = psi.split('.')[0];
-  if (/^[0-9]+$/.test(psiInt) && Number(psiInt) >= 10) {
-    warn.push('cpu-wait');
+  const psi = readPressureStallAverage300('/proc/pressure/cpu') ?? '0';
+  const cpuPressureInteger = psi.split('.')[0];
+  if (/^[0-9]+$/.test(cpuPressureInteger) && Number(cpuPressureInteger) >= 10) {
+    warnings.push('cpu-wait');
   }
 
   // swap (a missing meminfo value never warns)
-  if (mi.swapUsedMb !== null && mi.swapUsedMb > 100) {
-    warn.push('swap');
+  if (
+    memoryInfo.swapUsedMegabytes !== null &&
+    memoryInfo.swapUsedMegabytes > 100
+  ) {
+    warnings.push('swap');
   }
 
   // the cpuidle share (read but not shown)
-  const idle = cpuIdlePct(uptimeSeconds());
+  const cpuIdle = readCpuIdlePercent(readUptimeSeconds());
 
   // the top process of the second snapshot
-  const top = topProcess(await topText(ctx), selfPids) ?? 'n/a';
+  const topProcess =
+    findTopProcess(await readTopOutput(context), selfPids) ?? 'n/a';
 
   // the DoH self-check through the client path (Caddy's :443 wildcard
   // route → dnsdist); the first profile's sni is the credential,
   // falling back to test.<domain> like the DoT probe below
-  const dohCode = await dohProbe({
-    sni: profRows[0]?.sni || `test.${domain}`,
+  const dohCode = await probeDohStatusCode({
+    sni: profileRows[0]?.sni || `test.${domain}`,
   });
   if (dohCode !== '200') {
-    warn.push('doh-test');
+    warnings.push('doh-test');
   }
 
   // the DoT wire probe with the first sni name (empty falls back to
   // test.<domain> here too)
-  const sni = profRows[0]?.sni || `test.${domain}`;
-  const dotOk = await dotProbe({ sni });
+  const sni = profileRows[0]?.sni || `test.${domain}`;
+  const dotOk = await probeDotWireReply({ sni });
   if (!dotOk) {
-    warn.push('dot-test');
+    warnings.push('dot-test');
   }
 
   // DNS resolves, ads are blocked, DNSSEC validates
-  const dns = await dnsProbes(ctx);
-  if (dns.dnsok === '') {
-    warn.push('dns-test');
+  const dnsProbeResults = await runDnsProbes(context);
+  if (dnsProbeResults.dnsok === '') {
+    warnings.push('dns-test');
   }
-  if (dns.adblock === 'NOT blocked') {
-    warn.push('adblock');
+  if (dnsProbeResults.adblock === 'NOT blocked') {
+    warnings.push('adblock');
   }
-  if (dns.dnssec === 'FAIL') {
-    warn.push('dnssec');
+  if (dnsProbeResults.dnssec === 'FAIL') {
+    warnings.push('dnssec');
   }
 
   // the update snapshot: refreshed when the caddy binary is newer than
   // its TS= (or the file is missing), then read back fresh
-  let st = updatesStatus(ctx);
+  let updateStatus = readUpdateCheckStatus(context);
   const newestInput = modificationTimeSeconds(programPaths.caddy);
-  if (st === null || st.ts === null || newestInput > st.ts) {
+  if (
+    updateStatus === null ||
+    updateStatus.ts === null ||
+    newestInput > updateStatus.ts
+  ) {
     try {
-      await checkUpdates(ctx);
+      await refreshUpdateStatus(context);
     } catch {
       // a failed refresh keeps the old file — display what is there
     }
-    st = updatesStatus(ctx);
+    updateStatus = readUpdateCheckStatus(context);
   }
 
-  if (st === null) {
-    warn.push('update-check');
-  } else if (st.ts !== null && nowSec - st.ts > 172800) {
-    warn.push('update-check');
-  } else if (st.upd !== '') {
-    warn.push('update');
+  if (updateStatus === null) {
+    warnings.push('update-check');
+  } else if (
+    updateStatus.ts !== null &&
+    nowSeconds - updateStatus.ts > 172800
+  ) {
+    warnings.push('update-check');
+  } else if (updateStatus.upd !== '') {
+    warnings.push('update');
   }
-  if (st !== null && st.err !== '') {
-    warn.push('update-check');
+  if (updateStatus !== null && updateStatus.err !== '') {
+    warnings.push('update-check');
   }
 
   // the oldest signed profile (an empty glob gives an empty age)
-  const profAge = profileAgeDays(ctx, nowSec);
-  if (profAge !== null && profAge > 9) {
-    warn.push('profile-old');
+  const profileAge = readOldestProfileAgeDays(context, nowSeconds);
+  if (profileAge !== null && profileAge > 9) {
+    warnings.push('profile-old');
   }
 
   // the DoT sockets held open
-  const dotOpenN = await dotOpen(ctx);
+  const openDotSocketCount = await countOpenDotSockets(context);
 
   // the caddy log window — every line is web traffic (DoH does not
   // log here)
-  const entries = caddyEntries(ctx, since.sinceSec);
+  const entries = collectCaddyLogEntries(context, start.startSeconds);
   const otherIps = new Set(
-    entries.map((e) => e.remoteIp).filter((ip): ip is string => ip !== null),
+    entries
+      .map((entry) => entry.remoteIp)
+      .filter((ip): ip is string => ip !== null),
   ).size;
 
   // unexpected listening ports; a failed `ss` probe (null) warns too —
   // it must not show as "Listening · OK"
-  const unexpected = await listeningPorts(ctx);
-  if (unexpected === null || unexpected !== '') {
-    warn.push('listening');
+  const unexpectedListeningPorts = await findUnexpectedListeningPorts(context);
+  if (unexpectedListeningPorts === null || unexpectedListeningPorts !== '') {
+    warnings.push('listening');
   }
 
   // the request count cap and the file drift
   if (entries.length > 500) {
-    warn.push('caddy-requests');
+    warnings.push('caddy-requests');
   }
 
-  const files = await checkFiles(ctx, { accept: false });
+  const files = await runFileCheck(context, { accept: false });
   // a crash mid-run warns too — the text it truncated may still read OK
   if (files.kind !== 'ok' || files.crash !== null) {
-    warn.push('files');
+    warnings.push('files');
   }
 
   // the admin status files
-  const bk = backupStatus(ctx);
-  if (bk === null) {
-    warn.push('backup');
-  } else if (Math.trunc((nowSec - bk.ts) / 3600) > 36) {
-    warn.push('backup');
+  const backupStatus = readBackupStatus(context);
+  if (backupStatus === null) {
+    warnings.push('backup');
+  } else if (
+    Math.trunc((nowSeconds - backupStatus.timestampSeconds) / 3600) > 36
+  ) {
+    warnings.push('backup');
   }
 
   // the Admin log row probes the rsyslog daemon — the same is-active
@@ -417,40 +462,38 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   const rsyslog = (
     await run([programPaths.systemctl, 'is-active', 'rsyslog'], {
       allowFail: true,
-      runner: ctx.dependencies.runner,
+      runner: context.dependencies.runner,
     })
   ).stdout.trim();
   if (rsyslog !== 'active') {
-    warn.push('admin-log');
+    warnings.push('admin-log');
   }
 
   // the lists fetcher status: a failed download, a stale list or an
   // empty table trips the 'lists' warn (a missing store reads null —
   // the row renders 'unknown')
-  const lists = listsStatus(ctx, nowSec);
+  const lists = readListSourcesStatus(context, nowSeconds);
   if (lists === null || lists.bad > 0 || lists.total === 0) {
-    warn.push('lists');
+    warnings.push('lists');
   }
 
-  // the Bundle row's data: the version dnsdist reports it
-  // loaded (/run/dnsdist/bundle.version, written by maintenance()) vs
+  // the Bundle row's data: the version dnsdist reports it loaded vs
   // the on-disk `current` MANIFEST. Any drift — missing, behind or
   // ahead — means dnsdist is not running the bundle on disk.
-  const loadedText = (readIfExists(ctx.dnsdistBundleVersion) ?? '').trim();
+  const loadedText = (readIfExists(context.dnsdistBundleVersion) ?? '').trim();
   const bundle = {
-    current: readCurrentBundleVersion(ctx),
+    current: readCurrentBundleVersion(context),
     loaded: /^\d+$/.test(loadedText) ? Number(loadedText) : null,
   };
   if (bundle.loaded !== bundle.current) {
-    warn.push('bundle');
+    warnings.push('bundle');
   }
 
-  // the job-status record: one file per cron job under
-  // adminAuditDir/jobs, plus the bundle pair above as a derived entry;
-  // any non-ok state warns on the network half like 'backup'/'lists'
-  const jobs = jobsStatus(ctx, nowSec, bundle);
-  if (jobs.some((j) => j.state !== 'ok')) {
-    warn.push('jobs');
+  // one status file per cron job under adminAuditDir/jobs, plus the
+  // bundle pair above as a derived entry; any non-ok state warns
+  const jobs = readJobStates(context, nowSeconds, bundle);
+  if (jobs.some((job) => job.state !== 'ok')) {
+    warnings.push('jobs');
   }
 
   // the Resolver row's data: dnsdist's maintenance() dumps
@@ -458,30 +501,30 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   // any unrecognized line, reads as null (the row shows 'unknown', no
   // warn). unbound down means traffic sits on the fallback path, and
   // dns4eu down means failover would fail — both warn.
-  const upstreamLines = readIfExists(ctx.dnsdistUpstream);
-  const upStates = new Map<string, string>();
-  let upUsable = upstreamLines !== null;
+  const upstreamLines = readIfExists(context.dnsdistUpstream);
+  const upstreamStates = new Map<string, string>();
+  let upstreamUsable = upstreamLines !== null;
 
   if (upstreamLines !== null) {
     for (const line of upstreamLines.split('\n')) {
-      const t = line.trim();
-      if (t === '') {
+      const trimmedLine = line.trim();
+      if (trimmedLine === '') {
         continue;
       }
-      const m = /^([a-z0-9-]+)=(up|down)$/.exec(t);
-      if (m === null || (m[1] !== 'unbound' && m[1] !== 'dns4eu')) {
-        upUsable = false;
+      const match = /^([a-z0-9-]+)=(up|down)$/.exec(trimmedLine);
+      if (match === null || (match[1] !== 'unbound' && match[1] !== 'dns4eu')) {
+        upstreamUsable = false;
         break;
       }
-      upStates.set(m[1], m[2]);
+      upstreamStates.set(match[1], match[2]);
     }
-    upUsable = upUsable && upStates.size > 0;
+    upstreamUsable = upstreamUsable && upstreamStates.size > 0;
   }
 
-  const unboundState = upStates.get('unbound');
-  const dns4euState = upStates.get('dns4eu');
+  const unboundState = upstreamStates.get('unbound');
+  const dns4euState = upstreamStates.get('dns4eu');
   const upstream: CheckData['upstream'] =
-    upUsable && unboundState !== undefined
+    upstreamUsable && unboundState !== undefined
       ? {
           active:
             unboundState === 'up'
@@ -497,53 +540,51 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
       : null;
   if (upstream !== null) {
     if (upstream.active !== 'unbound') {
-      warn.push('fallback');
+      warnings.push('fallback');
     }
     if (upstream.fallback === 'down') {
-      warn.push('fallback-down');
+      warnings.push('fallback-down');
     }
   }
 
-  // the DoH USAGE row's data: dnsdist's maintenance() dumps per-minute
-  // query buckets and the last hit (`last=`, then one
-  // <minute-epoch>=<count> line each). A bucket counts when its minute
-  // overlaps the window start; a missing file reads as 0/never.
-  const { buckets: dohBuckets, lastTimestamp: dohLastTs } = parseDohDump(
-    readIfExists(ctx.dnsdistDoh) ?? '',
+  // the DoH USAGE row's data: dnsdist dumps per-minute query buckets
+  // and the last hit. A bucket counts when its minute overlaps the
+  // window start; a missing file reads as 0/never.
+  const { buckets: dohBuckets, lastTimestamp: dohLastTimestamp } = parseDohDump(
+    readIfExists(context.dnsdistDoh) ?? '',
   );
-  const dohFloor = Math.floor(since.sinceSec / 60) * 60;
+  const dohWindowStartMinute = Math.floor(start.startSeconds / 60) * 60;
 
   let dohReqs = 0;
-  for (const [m, n] of dohBuckets) {
-    if (m >= dohFloor) {
-      dohReqs += n;
+  for (const [minuteEpoch, requestCount] of dohBuckets) {
+    if (minuteEpoch >= dohWindowStartMinute) {
+      dohReqs += requestCount;
     }
   }
 
   // today's dnsdist totals
-  const today = readTodayStatsTotals(ctx, nowMs);
+  const today = readTodayStatsTotals(context, nowMilliseconds);
 
   // the reboot-required marker
-  const reboot = existsSync(ctx.rebootRequired);
+  const reboot = existsSync(context.rebootRequired);
   if (reboot) {
-    warn.push('reboot');
+    warnings.push('reboot');
   }
 
   // users and profiles from the store's profile rows, accounts from
   // the store (a missing store counts 0)
-  const users = new Set(profRows.map((p) => p.user)).size;
-  const profiles = profRows.length;
-  const accounts = readAccountRows(ctx).length;
+  const users = new Set(profileRows.map((profileRow) => profileRow.user)).size;
+  const profiles = profileRows.length;
+  const accounts = readAccountRows(context).length;
 
-  // scam candidates awaiting review and per-source discovery last runs;
-  // null when the queue DB is absent — scanQueueStatus's openScanQueue
-  // would create it — or unreadable. The check must never break on the
-  // scan queue.
+  // scam candidates awaiting review and per-source discovery last
+  // runs; null when the queue DB is absent — reading it would create
+  // it — or unreadable. The check must never break on the scan queue.
   let scanReview: CheckData['scanReview'] = null;
   let scanDiscovery: CheckData['scanDiscovery'] = null;
-  if (existsSync(scanQueueDbPath(ctx))) {
+  if (existsSync(scanQueueDbPath(context))) {
     try {
-      const status = scanQueueStatus(ctx);
+      const status = scanQueueStatus(context);
       scanReview = { candidates: status.candidates };
       scanDiscovery = status.discoveryRuns;
     } catch {
@@ -553,16 +594,16 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   }
 
   if (scanReview !== null && scanReview.candidates > 0) {
-    warn.push('scan-review');
+    warnings.push('scan-review');
   }
 
   // the DOMAIN SCAN Entries row: active scan_entries
   // (manual and scan-published) with the soonest expiry. Null when the
   // store cannot be read, like the scan queue fields above.
   let scanEntries: CheckData['scanEntries'] = null;
-  if (existsSync(ctx.dataDb)) {
+  if (existsSync(context.dataDb)) {
     try {
-      const scanEntryRows = listScanEntries(ctx).filter(
+      const scanEntryRows = listScanEntries(context).filter(
         (row) => row.state === 'active',
       );
       scanEntries = {
@@ -578,33 +619,40 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   }
 
   return {
-    backup: bk,
+    backup:
+      backupStatus === null
+        ? null
+        : {
+            count: backupStatus.count,
+            free: backupStatus.free,
+            ts: backupStatus.timestampSeconds,
+          },
     bundle,
     cert: { dotDays, dotSame, mainDays },
     counts: { accounts, profiles, users },
-    disk: { size: dfs.size, used: dfs.used },
-    dns,
-    doh: { lastTimestamp: dohLastTs, reqs: dohReqs },
+    disk: { size: diskUsage.size, used: diskUsage.used },
+    dns: dnsProbeResults,
+    doh: { lastTimestamp: dohLastTimestamp, reqs: dohReqs },
     dohCode,
-    dot: { conns: dotConns, ips: dotIps, open: dotOpenN },
+    dot: { conns: dotConns, ips: dotIps, open: openDotSocketCount },
     dotOk,
     dropped,
     files,
     hostname: hostname(),
-    idle,
+    idle: cpuIdle,
     jobs,
-    limits: readRateLimit(ctx),
-    listening: unexpected,
+    limits: readRateLimit(context),
+    listening: unexpectedListeningPorts,
     lists,
-    load: { l1, l15, l5 },
+    load: { l1: oneMinute, l15: fifteenMinutes, l5: fiveMinutes },
     mem: {
-      swapMb: mi.swapUsedMb,
-      totalMb: mi.totalMb,
-      usedMb: mi.usedMb,
+      swapMb: memoryInfo.swapUsedMegabytes,
+      totalMb: memoryInfo.totalMegabytes,
+      usedMb: memoryInfo.usedMegabytes,
     },
-    nowMs,
+    nowMs: nowMilliseconds,
     other: { ips: otherIps, reqs: entries.length },
-    profAgeDays: profAge,
+    profAgeDays: profileAge,
     psi,
     queriesToday: { blocked: today.blocked, queries: today.queries },
     reboot,
@@ -613,14 +661,14 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     scanEntries,
     scanReview,
     servicesDown,
-    sinceSec: since.sinceSec,
-    ssd: { life: ssdl, ok: ssdOk, tempC: ssdt },
+    sinceSec: start.startSeconds,
+    ssd: { life: ssdLifeText, ok: ssdOk, tempC: ssdTemperatureText },
     tempC,
-    top,
-    updates: st,
+    top: topProcess,
+    updates: updateStatus,
     upstream,
-    uptime: uptimeText(),
+    uptime: readUptimeText(),
     vpn: { active, peers },
-    warn,
+    warn: warnings,
   };
 };

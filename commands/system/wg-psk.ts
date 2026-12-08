@@ -12,13 +12,13 @@ import {
 } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import {
-  inventoryLine,
-  inventoryPsk,
-  resolvePskPeer,
-  rollbackPsk,
-  rotatePsk,
-  verifyPsk,
-  wgPskUsage,
+  formatInventoryLine,
+  inventoryPreSharedKeys,
+  resolvePreSharedKeyPeer,
+  rollbackPreSharedKey,
+  rotatePreSharedKey,
+  verifyPreSharedKey,
+  wireGuardPreSharedKeyUsage,
 } from '../../core/system/wireguard.ts';
 
 export const main = async (
@@ -30,12 +30,12 @@ export const main = async (
   const ref = args[1] ?? '';
 
   if (action === 'inventory' && args.length === 1) {
-    const result = await inventoryPsk(ctx);
+    const result = await inventoryPreSharedKeys(ctx);
     const nowSec = Math.floor(
       (ctx.dependencies.nowMilliseconds ?? Date.now()) / 1000,
     );
     for (const row of result.rows) {
-      io.stdout.write(`${inventoryLine(row, nowSec)}\n`);
+      io.stdout.write(`${formatInventoryLine(row, nowSec)}\n`);
     }
     return result.ok ? 0 : 1;
   }
@@ -46,14 +46,14 @@ export const main = async (
     ref !== ''
   ) {
     if (action === 'verify') {
-      const result = await verifyPsk(ctx, ref);
+      const result = await verifyPreSharedKey(ctx, ref);
       io.stdout.write(
-        `verify ${result.ip}: ok · handshake ${formatAge(result.ageSec)}\n`,
+        `verify ${result.ipAddress}: ok · handshake ${formatAge(result.ageSeconds)}\n`,
       );
       return 0;
     }
 
-    const peer = resolvePskPeer(ctx, ref);
+    const peer = resolvePreSharedKeyPeer(ctx, ref);
     const prompt =
       action === 'rotate'
         ? `rotate PSK for ${peer.name}? this breaks the VPN tunnel until the device gets the new config (y/n) `
@@ -63,20 +63,20 @@ export const main = async (
     }
 
     if (action === 'rotate') {
-      const result = await rotatePsk(ctx, peer.name);
+      const result = await rotatePreSharedKey(ctx, peer.name);
       io.stdout.write(`PSK rotated for ${peer.name}\n`);
       io.stdout.write(`client config: ${result.clientPath}\n`);
       io.stdout.write(`rollback copy: ${result.backupDir}\n`);
       return 0;
     }
 
-    const result = await rollbackPsk(ctx, peer.name);
+    const result = await rollbackPreSharedKey(ctx, peer.name);
     io.stdout.write(`PSK rolled back for ${peer.name}\n`);
     io.stdout.write(`client config: ${result.clientPath}\n`);
     return 0;
   }
 
-  throw new NxdError('usage', wgPskUsage);
+  throw new NxdError('usage', wireGuardPreSharedKeyUsage);
 };
 
 if (isMainModule(import.meta.url)) {

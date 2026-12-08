@@ -2,11 +2,14 @@
 // file-check.ts — monitored-file drift check:
 // `file-check accept` saves the sha256/symlink baseline, plain
 // `file-check` diffs the live tree against it and reports changes.
-// check/details call the same checkFiles for their Files/security rows.
+// check/details call the same runFileCheck for their Files/security rows.
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { checkFiles, filesStatusText } from '../../core/checks/files.ts';
+import {
+  formatFileCheckStatus,
+  runFileCheck,
+} from '../../core/checks/files.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
@@ -15,12 +18,12 @@ export const main = async (
   args: string[],
   io: CommandStreams,
 ): Promise<number> => {
-  const r = await checkFiles(ctx, { accept: args[0] === 'accept' });
+  const r = await runFileCheck(ctx, { accept: args[0] === 'accept' });
   io.stderr.write(r.diagnostics + (r.crash === null ? '' : `${r.crash}\n`));
   // the only nonzero exit is a missing baseline; a
   // mid-run crash is reported through `crash`
   if (r.kind === 'no-baseline') {
-    throw new NxdError('failed', filesStatusText(r));
+    throw new NxdError('failed', formatFileCheckStatus(r));
   }
   io.stdout.write(r.text);
   return 0;

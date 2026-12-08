@@ -18,11 +18,11 @@ import { test } from 'node:test';
 import type { ServerContext } from '../../../core/runtime/context.ts';
 
 import {
-  inventoryPsk,
-  resolvePskPeer,
-  rollbackPsk,
-  rotatePsk,
-  verifyPsk,
+  inventoryPreSharedKeys,
+  resolvePreSharedKeyPeer,
+  rollbackPreSharedKey,
+  rotatePreSharedKey,
+  verifyPreSharedKey,
 } from '../../../core/system/wireguard.ts';
 import {
   FIXTURE_NOW,
@@ -211,10 +211,10 @@ void test('inventory reports ok rows without exposing key material', async () =>
   ctx.dependencies.runner = wgRunner({
     handshakes: { 'pub-alpha': NOW_SEC - 10, 'pub-beta': NOW_SEC - 20 },
   }).runner;
-  const r = await inventoryPsk(ctx);
+  const r = await inventoryPreSharedKeys(ctx);
   assert.equal(r.ok, true);
   assert.deepEqual(
-    r.rows.map((row) => [row.name, row.psk, row.copy]),
+    r.rows.map((row) => [row.name, row.preSharedKeyState, row.clientCopyState]),
     [
       ['alpha', 'ok', 'ok'],
       ['beta', 'ok', 'ok'],
@@ -233,10 +233,10 @@ void test('inventory flags a runtime key mismatch and exits not-ok', async () =>
     handshakes: { 'pub-alpha': NOW_SEC - 10 },
     preshared: { 'pub-alpha': PSK_OTHER, 'pub-beta': PSK_B },
   }).runner;
-  const r = await inventoryPsk(ctx);
+  const r = await inventoryPreSharedKeys(ctx);
   assert.equal(r.ok, false);
-  assert.equal(r.rows[0]?.psk, 'different');
-  assert.equal(r.rows[1]?.psk, 'ok');
+  assert.equal(r.rows[0]?.preSharedKeyState, 'different');
+  assert.equal(r.rows[1]?.preSharedKeyState, 'ok');
 });
 
 void test('inventory fails when two peers share a PresharedKey', async () => {
@@ -251,7 +251,7 @@ void test('inventory fails when two peers share a PresharedKey', async () => {
     ),
   );
   ctx.dependencies.runner = wgRunner().runner;
-  await assert.rejects(inventoryPsk(ctx), /share a PresharedKey/);
+  await assert.rejects(inventoryPreSharedKeys(ctx), /share a PresharedKey/);
 });
 
 void test('inventory accepts PiVPN names with dots and at-signs', async () => {
@@ -264,7 +264,7 @@ void test('inventory accepts PiVPN names with dots and at-signs', async () => {
   };
   seedCustomPeers(ctx, [p]);
   ctx.dependencies.runner = wgRunner({ preshared: { 'pub-x': PSK_A } }).runner;
-  const r = await inventoryPsk(ctx);
+  const r = await inventoryPreSharedKeys(ctx);
   assert.equal(r.ok, true);
   assert.equal(r.rows[0]?.name, 'user@phone.home');
 });
@@ -279,7 +279,7 @@ void test('inventory accepts PiVPN names starting with _ or @', async () => {
   ctx.dependencies.runner = wgRunner({
     preshared: { 'pub-a': PSK_A, 'pub-b': PSK_B },
   }).runner;
-  const r = await inventoryPsk(ctx);
+  const r = await inventoryPreSharedKeys(ctx);
   assert.equal(r.ok, true);
   assert.deepEqual(r.rows.map((row) => row.name).sort(), ['@tablet', '_phone']);
 });
@@ -292,19 +292,19 @@ void test('an IP-shaped peer name cannot shadow the address owner', () => {
   ];
   seedCustomPeers(ctx, peers);
   ctx.dependencies.runner = wgRunner().runner;
-  assert.throws(() => resolvePskPeer(ctx, '10.233.34.2'), /ambiguous/);
-  assert.equal(resolvePskPeer(ctx, 'alpha').name, 'alpha');
-  assert.equal(resolvePskPeer(ctx, '10.233.34.9').name, '10.233.34.2');
+  assert.throws(() => resolvePreSharedKeyPeer(ctx, '10.233.34.2'), /ambiguous/);
+  assert.equal(resolvePreSharedKeyPeer(ctx, 'alpha').name, 'alpha');
+  assert.equal(resolvePreSharedKeyPeer(ctx, '10.233.34.9').name, '10.233.34.2');
 });
 
 void test('inventory reports a missing transfer copy without failing', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx, false);
   ctx.dependencies.runner = wgRunner({}).runner;
-  const r = await inventoryPsk(ctx);
+  const r = await inventoryPreSharedKeys(ctx);
   assert.equal(r.ok, true);
   assert.deepEqual(
-    r.rows.map((row) => row.copy),
+    r.rows.map((row) => row.clientCopyState),
     ['missing', 'missing'],
   );
 });
@@ -315,7 +315,7 @@ void test('rotate rewrites every copy, records completion, calls wg set', async 
   const { calls, runner } = wgRunner();
   ctx.dependencies.runner = runner;
 
-  const r = await rotatePsk(ctx, '10.233.34.2');
+  const r = await rotatePreSharedKey(ctx, '10.233.34.2');
   assert.equal(r.clientPath, transferFile(ctx, 'alpha'));
   assert.ok(basename(r.backupDir).endsWith('-10.233.34.2'));
 
@@ -366,7 +366,7 @@ void test('rotate accepts a peer name and creates a missing transfer copy', asyn
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx, false);
   ctx.dependencies.runner = wgRunner().runner;
-  const r = await rotatePsk(ctx, 'alpha');
+  const r = await rotatePreSharedKey(ctx, 'alpha');
   assert.ok(existsSync(transferFile(ctx, 'alpha')));
   assert.equal(statSync(transferFile(ctx, 'alpha')).mode & 0o777, 0o640);
   assert.equal(
@@ -381,7 +381,10 @@ void test('rotate runtime failure restores the old key everywhere', async () => 
   seedWg(ctx);
   // first wg set fails, the rollback wg set succeeds
   ctx.dependencies.runner = wgRunner({ setCodes: [1, 0] }).runner;
-  await assert.rejects(rotatePsk(ctx, 'alpha'), /runtime update failed/);
+  await assert.rejects(
+    rotatePreSharedKey(ctx, 'alpha'),
+    /runtime update failed/,
+  );
 
   const conf = readFileSync(join(ctx.wireguardDir, 'wg0.conf'), 'utf8');
   assert.equal(peerPskIn(conf, 'alpha'), PSK_A);
@@ -403,7 +406,7 @@ void test('rotate refuses when stored copies disagree with the config', async ()
   writeFileSync(keyFile(ctx, 'alpha'), `${PSK_OTHER}\n`);
   const { calls, runner } = wgRunner();
   ctx.dependencies.runner = runner;
-  await assert.rejects(rotatePsk(ctx, 'alpha'), /do not match/);
+  await assert.rejects(rotatePreSharedKey(ctx, 'alpha'), /do not match/);
   assert.equal(
     calls.some((argv) => argv[1] === 'genpsk'),
     false,
@@ -419,7 +422,10 @@ void test('rotate refuses a peer without a PresharedKey', async () => {
     conf.replace(`PresharedKey = ${PSK_A}\n`, ''),
   );
   ctx.dependencies.runner = wgRunner().runner;
-  await assert.rejects(rotatePsk(ctx, 'alpha'), /no valid PresharedKey/);
+  await assert.rejects(
+    rotatePreSharedKey(ctx, 'alpha'),
+    /no valid PresharedKey/,
+  );
 });
 
 void test('rollback restores the newest backup and applies it', async () => {
@@ -428,13 +434,13 @@ void test('rollback restores the newest backup and applies it', async () => {
   const { calls, runner } = wgRunner();
   ctx.dependencies.runner = runner;
 
-  await rotatePsk(ctx, 'alpha');
+  await rotatePreSharedKey(ctx, 'alpha');
   assert.equal(
     clientPskIn(readFileSync(transferFile(ctx, 'alpha'), 'utf8')),
     PSK_NEW,
   );
 
-  const r = await rollbackPsk(ctx, 'alpha');
+  const r = await rollbackPreSharedKey(ctx, 'alpha');
   assert.equal(r.clientPath, transferFile(ctx, 'alpha'));
   const conf = readFileSync(join(ctx.wireguardDir, 'wg0.conf'), 'utf8');
   assert.equal(peerPskIn(conf, 'alpha'), PSK_A);
@@ -455,7 +461,10 @@ void test('rollback without a backup copy is not-found', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
   ctx.dependencies.runner = wgRunner().runner;
-  await assert.rejects(rollbackPsk(ctx, 'alpha'), /rollback copy not found/);
+  await assert.rejects(
+    rollbackPreSharedKey(ctx, 'alpha'),
+    /rollback copy not found/,
+  );
 });
 
 void test('rollback refuses a corrupt backup copy', async () => {
@@ -465,7 +474,7 @@ void test('rollback refuses a corrupt backup copy', async () => {
   const dir = join(ctx.wireguardDir, 'psk-backups', `${NOW}-10.233.34.2`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'alpha_psk'), 'not-a-key\nsecond line\n');
-  await assert.rejects(rollbackPsk(ctx, 'alpha'), /invalid key/);
+  await assert.rejects(rollbackPreSharedKey(ctx, 'alpha'), /invalid key/);
   const conf = readFileSync(join(ctx.wireguardDir, 'wg0.conf'), 'utf8');
   assert.equal(peerPskIn(conf, 'alpha'), PSK_A);
 });
@@ -477,7 +486,7 @@ void test('rollback refuses a backup copy with the wrong file name', async () =>
   const dir = join(ctx.wireguardDir, 'psk-backups', `${NOW}-10.233.34.2`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'other_psk'), `${PSK_A}\n`);
-  await assert.rejects(rollbackPsk(ctx, 'alpha'), /not clean/);
+  await assert.rejects(rollbackPreSharedKey(ctx, 'alpha'), /not clean/);
 });
 
 void test('verify passes on a post-change fresh handshake', async () => {
@@ -488,10 +497,10 @@ void test('verify passes on a post-change fresh handshake', async () => {
   ctx.dependencies.runner = wgRunner({
     handshakes: { 'pub-alpha': NOW_SEC - 5 },
   }).runner;
-  const r = await verifyPsk(ctx, '10.233.34.2');
-  assert.equal(r.ip, '10.233.34.2');
-  assert.equal(r.handshakeSec, NOW_SEC - 5);
-  assert.equal(r.ageSec, 5);
+  const r = await verifyPreSharedKey(ctx, '10.233.34.2');
+  assert.equal(r.ipAddress, '10.233.34.2');
+  assert.equal(r.handshakeSeconds, NOW_SEC - 5);
+  assert.equal(r.ageSeconds, 5);
 });
 
 void test('verify fails without a recorded rotation time', async () => {
@@ -500,7 +509,10 @@ void test('verify fails without a recorded rotation time', async () => {
   ctx.dependencies.runner = wgRunner({
     handshakes: { 'pub-alpha': NOW_SEC - 5 },
   }).runner;
-  await assert.rejects(verifyPsk(ctx, 'alpha'), /no rotation time recorded/);
+  await assert.rejects(
+    verifyPreSharedKey(ctx, 'alpha'),
+    /no rotation time recorded/,
+  );
 });
 
 void test('verify fails on a pre-change handshake', async () => {
@@ -511,7 +523,10 @@ void test('verify fails on a pre-change handshake', async () => {
   ctx.dependencies.runner = wgRunner({
     handshakes: { 'pub-alpha': NOW_SEC - 30 },
   }).runner;
-  await assert.rejects(verifyPsk(ctx, 'alpha'), /no post-change handshake/);
+  await assert.rejects(
+    verifyPreSharedKey(ctx, 'alpha'),
+    /no post-change handshake/,
+  );
 });
 
 void test('verify fails on a stale handshake', async () => {
@@ -522,7 +537,10 @@ void test('verify fails on a stale handshake', async () => {
   ctx.dependencies.runner = wgRunner({
     handshakes: { 'pub-alpha': NOW_SEC - 400 },
   }).runner;
-  await assert.rejects(verifyPsk(ctx, 'alpha'), /no post-change handshake/);
+  await assert.rejects(
+    verifyPreSharedKey(ctx, 'alpha'),
+    /no post-change handshake/,
+  );
 });
 
 void test('verify fails on a runtime key mismatch', async () => {
@@ -534,7 +552,7 @@ void test('verify fails on a runtime key mismatch', async () => {
     handshakes: { 'pub-alpha': NOW_SEC - 5 },
     preshared: { 'pub-alpha': PSK_OTHER, 'pub-beta': PSK_B },
   }).runner;
-  await assert.rejects(verifyPsk(ctx, 'alpha'), /key mismatch/);
+  await assert.rejects(verifyPreSharedKey(ctx, 'alpha'), /key mismatch/);
 });
 
 void test('rotate and rollback run under the wireguard file lock', async () => {
@@ -543,11 +561,11 @@ void test('rotate and rollback run under the wireguard file lock', async () => {
   writeFileSync(join(ctx.wireguardDir, '.wg-psk.lock'), `${process.pid}\n`);
   ctx.dependencies.runner = wgRunner().runner;
   await assert.rejects(
-    rotatePsk(ctx, 'alpha'),
+    rotatePreSharedKey(ctx, 'alpha'),
     /another wg-psk command is running/,
   );
   await assert.rejects(
-    rollbackPsk(ctx, 'alpha'),
+    rollbackPreSharedKey(ctx, 'alpha'),
     /another wg-psk command is running/,
   );
 });
@@ -556,6 +574,6 @@ void test('unknown peer references are not-found', async () => {
   const { ctx } = makeCtx({}, NOW);
   seedWg(ctx);
   ctx.dependencies.runner = wgRunner().runner;
-  await assert.rejects(verifyPsk(ctx, '10.233.34.9'), /not found/);
-  await assert.rejects(verifyPsk(ctx, 'nosuchname'), /not found/);
+  await assert.rejects(verifyPreSharedKey(ctx, '10.233.34.9'), /not found/);
+  await assert.rejects(verifyPreSharedKey(ctx, 'nosuchname'), /not found/);
 });

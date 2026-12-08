@@ -14,20 +14,20 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
 import { NxdError } from '../../../core/runtime/errors.ts';
-import { publicStats } from '../../../core/system/status-stats.ts';
+import { writePublicStats } from '../../../core/system/status-stats.ts';
 import { FIXTURE_NOW, makeCtx } from '../../helpers.ts';
 
 const NOW = FIXTURE_NOW;
 
-void test('publicStats page off removes stats.json', () => {
+void test('writePublicStats page off removes stats.json', () => {
   const { ctx } = makeCtx({ stats: { '2026-11-14': '_all 1 1\n' } }, NOW);
   mkdirSync(ctx.nxdPublicDir, { recursive: true });
   writeFileSync(join(ctx.nxdPublicDir, 'stats.json'), 'old');
-  publicStats(ctx);
+  writePublicStats(ctx);
   assert.equal(existsSync(join(ctx.nxdPublicDir, 'stats.json')), false);
 });
 
-void test('publicStats page on writes the totals JSON', () => {
+void test('writePublicStats page on writes the totals JSON', () => {
   const { ctx } = makeCtx(
     {
       stats: {
@@ -39,7 +39,7 @@ void test('publicStats page on writes the totals JSON', () => {
   );
   mkdirSync(dirname(ctx.publicIndex), { recursive: true });
   writeFileSync(ctx.publicIndex, 'x');
-  publicStats(ctx);
+  writePublicStats(ctx);
   const target = join(ctx.nxdPublicDir, 'stats.json');
   // {"updated":"HH:MM","from":"FIRST","p":[…]}\n
   assert.equal(
@@ -52,14 +52,14 @@ void test('publicStats page on writes the totals JSON', () => {
   assert.equal(statSync(ctx.nxdPublicDir).mode & 0o777, 0o755);
 });
 
-void test('publicStats prints full counts above six digits', () => {
+void test('writePublicStats prints full counts above six digits', () => {
   const { ctx } = makeCtx(
     { stats: { '2026-11-14': '_all 1234567 42\n' } },
     NOW,
   );
   mkdirSync(dirname(ctx.publicIndex), { recursive: true });
   writeFileSync(ctx.publicIndex, 'x');
-  publicStats(ctx);
+  writePublicStats(ctx);
   const target = join(ctx.nxdPublicDir, 'stats.json');
   // roadmap 4a #9 — String(n), not awk %.6g: 1234567 keeps every digit
   assert.equal(
@@ -70,13 +70,13 @@ void test('publicStats prints full counts above six digits', () => {
   );
 });
 
-void test('publicStats page off rejects on a real rm failure', () => {
+void test('writePublicStats page off rejects on a real rm failure', () => {
   const { ctx } = makeCtx({}, NOW);
   const target = join(ctx.nxdPublicDir, 'stats.json');
   mkdirSync(target, { recursive: true }); // stats.json a directory → rm fails
   assert.throws(
     () => {
-      publicStats(ctx);
+      writePublicStats(ctx);
     },
     (e: unknown) => {
       assert.ok(e instanceof NxdError);

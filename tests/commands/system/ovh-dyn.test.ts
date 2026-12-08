@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { DynFetch } from '../../../core/system/dyndns.ts';
+import type { DynamicDnsFetch } from '../../../core/system/dyndns.ts';
 
 import { main } from '../../../commands/system/ovh-dyn.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
@@ -21,8 +21,8 @@ import {
 // fixture — one DynHost login covers both hostnames
 const OVH_ENV = 'DYNHOST_LOGIN=testlogin\nDYNHOST_PASSWORD=testpass\n';
 
-// fake DynFetch answering `body` as the response text (see the core test)
-const ovhFetch = (result: string): DynFetch => {
+// fake DynamicDnsFetch answering `body` as the response text (see the core test)
+const ovhFetch = (result: string): DynamicDnsFetch => {
   return () => Promise.resolve({ text: () => Promise.resolve(result) });
 };
 

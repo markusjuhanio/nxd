@@ -1,9 +1,8 @@
 // core/checks/profile.ts — one user's users.cdb records: the
 // per-profile data dnsdist will enforce. getInspect resolves the
-// (acct, user) pair, takes its profile rows (one when a profile is
-// given) and looks each up in the bundle; a profile missing from
-// users.cdb reports `record: null` — drift is data here, not an
-// error (unlike why, which needs the record to answer).
+// account/user pair, takes its profile rows and looks each up in the
+// bundle; a profile missing from users.cdb reports `record: null` —
+// a missing record is data here, not an error.
 import type { UserRecord } from '../cdb/records.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
@@ -14,44 +13,49 @@ import { isValidName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readProfiles, requireUser } from '../users/users.ts';
 
-export interface InspectProfile {
+export interface InspectedProfile {
   profile: string;
   record: UserRecord | null;
 }
 
 export interface InspectData {
-  profiles: InspectProfile[];
+  profiles: InspectedProfile[];
   user: string; // "acct/user"
 }
 
 export const getInspect = (
-  ctx: ServerContext,
+  context: ServerContext,
   spec: { account: string; profile?: string; user: string },
 ): InspectData => {
-  const pair = requireUser(ctx, spec.account, spec.user);
+  const userPair = requireUser(context, spec.account, spec.user);
   if (spec.profile !== undefined && !isValidName(spec.profile)) {
     throw new NxdError('invalid', `invalid name: ${spec.profile}`);
   }
 
-  const rows = readProfiles(ctx, pair.acct, pair.user).filter(
-    (r) => spec.profile === undefined || r.profile === spec.profile,
+  const profileRows = readProfiles(
+    context,
+    userPair.acct,
+    userPair.user,
+  ).filter(
+    (profileRow) =>
+      spec.profile === undefined || profileRow.profile === spec.profile,
   );
-  if (spec.profile !== undefined && rows.length === 0) {
+  if (spec.profile !== undefined && profileRows.length === 0) {
     throw new NxdError(
       'not-found',
-      `profile not found: ${profileKey(pair.acct, pair.user, spec.profile)}`,
+      `profile not found: ${profileKey(userPair.acct, userPair.user, spec.profile)}`,
     );
   }
 
-  const users = openCurrentCdb(ctx, 'users.cdb');
+  const usersCdb = openCurrentCdb(context, 'users.cdb');
   return {
-    profiles: rows.map((row) => {
-      const record = lookupUserRecord(users, row);
+    profiles: profileRows.map((row) => {
+      const record = lookupUserRecord(usersCdb, row);
       return {
         profile: row.profile,
         record,
       };
     }),
-    user: userKey(pair.acct, pair.user),
+    user: userKey(userPair.acct, userPair.user),
   };
 };

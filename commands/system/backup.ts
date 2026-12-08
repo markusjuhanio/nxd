@@ -8,18 +8,18 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { backup } from '../../core/system/backups.ts';
+import { runBackup } from '../../core/system/backups.ts';
 
 export const main = async (
   ctx: ServerContext,
   _args: string[],
   io: CommandStreams,
 ): Promise<number> => {
-  const r = await backup(ctx);
-  io.stdout.write(`backup: ${r.out}\n`);
-  io.stdout.write(`${r.dfLine}\n`);
-  if (r.errLine !== null) {
-    throw new NxdError('failed', r.errLine);
+  const r = await runBackup(ctx);
+  io.stdout.write(`backup: ${r.outputPath}\n`);
+  io.stdout.write(`${r.diskFreeLine}\n`);
+  if (r.errorLine !== null) {
+    throw new NxdError('failed', r.errorLine);
   }
   return 0;
 };

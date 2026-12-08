@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs';
-
 // core/system/safesearch.ts — hourly SafeSearch address refresh:
 // resolves the kids engines' safe addresses via local unbound and
 // rewrites the store's safesearch table only when the sorted
@@ -7,6 +5,8 @@ import { existsSync } from 'node:fs';
 // the old rows. The write rides writeStore, so the new addresses
 // reach config.cdb's `safe/<target>` keys in the same commit's bundle
 // republish.
+import { existsSync } from 'node:fs';
+
 import type { ServerContext } from '../runtime/context.ts';
 
 import {
@@ -20,20 +20,19 @@ import { writeStore } from '../store/publish.ts';
 
 // { changed } tells the command which line to print; a failed resolve
 // throws NxdError — runMain prints the text to stderr and exits 1.
-export const safesearchUpdate = async (
-  ctx: ServerContext,
+export const updateSafeSearchAddresses = async (
+  context: ServerContext,
 ): Promise<{ changed: boolean }> => {
-  // publishFullCdbBundle's guard shape: without it writeStore's openStore would
-  // create an empty database and publish a bundle with a zero-key
-  // users.cdb.
-  if (!existsSync(ctx.dataDb)) {
-    throw new NxdError('not-found', `data store missing: ${ctx.dataDb}`);
+  // same guard as publishFullCdbBundle: a missing store would make
+  // writeStore publish a bundle with a zero-key users.cdb
+  if (!existsSync(context.dataDb)) {
+    throw new NxdError('not-found', `data store missing: ${context.dataDb}`);
   }
 
   // resolve every target first — a failed lookup keeps the old rows
   const entries: [string, string[]][] = [];
   for (const target of SAFE_SEARCH_TARGETS) {
-    const ips = await resolveSafeSearchAddresses(ctx, target);
+    const ips = await resolveSafeSearchAddresses(context, target);
     if (ips.length === 0) {
       throw new NxdError(
         'failed',
@@ -49,21 +48,21 @@ export const safesearchUpdate = async (
   }));
 
   // identical addresses → keep the rows (no write, no audit line)
-  const stored = new Map(
-    (readStore(ctx.dataDb, listSafesearchRows) ?? []).map((r) => [
-      r.target,
-      r.ips,
+  const storedAddressByTarget = new Map(
+    (readStore(context.dataDb, listSafesearchRows) ?? []).map((row) => [
+      row.target,
+      row.ips,
     ]),
   );
-  const same =
-    stored.size === rows.length &&
-    rows.every((r) => stored.get(r.target) === r.ips);
-  if (same) {
+  const addressesUnchanged =
+    storedAddressByTarget.size === rows.length &&
+    rows.every((row) => storedAddressByTarget.get(row.target) === row.ips);
+  if (addressesUnchanged) {
     return { changed: false };
   }
 
   await writeStore(
-    ctx,
+    context,
     (db) => {
       replaceSafesearchRows(db, rows);
     },

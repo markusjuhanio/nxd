@@ -13,7 +13,10 @@ import {
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { checkRestoreTree, testRestore } from '../../../core/system/restore.ts';
+import {
+  testBackupRestore,
+  verifyRestoreTree,
+} from '../../../core/system/restore.ts';
 import {
   FIXTURE_NOW,
   makeBackupFixture,
@@ -23,11 +26,11 @@ import {
 
 const NOW = FIXTURE_NOW;
 
-void test('testRestore decrypt failures → early lines', async () => {
+void test('testBackupRestore decrypt failures → early lines', async () => {
   const { ctx, dir } = makeCtx({}, NOW);
   const zip = join(dir, 'b.zip');
   writeFileSync(zip, 'x');
-  assert.deepEqual(await testRestore(ctx, { backup: zip }), {
+  assert.deepEqual(await testBackupRestore(ctx, { backup: zip }), {
     kind: 'early',
     lines: ['FAIL decrypt: unknown backup type (expected .gpg or .age)'],
   });
@@ -38,14 +41,14 @@ void test('testRestore decrypt failures → early lines', async () => {
     { backup: age },
     { backup: age, key: join(dir, 'nokey') },
   ]) {
-    assert.deepEqual(await testRestore(ctx, opts), {
+    assert.deepEqual(await testBackupRestore(ctx, opts), {
       kind: 'early',
       lines: ['FAIL decrypt: .age backup needs --key <identity-file>'],
     });
   }
 });
 
-void test('testRestore gpg failure filters stderr', async () => {
+void test('testBackupRestore gpg failure filters stderr', async () => {
   const { ctx, dir } = makeCtx({}, NOW);
   const bak = join(dir, 'b.tgz.gpg');
   writeFileSync(bak, 'x');
@@ -60,7 +63,7 @@ void test('testRestore gpg failure filters stderr', async () => {
     }),
   });
   ctx.dependencies.runner = runner;
-  const r = await testRestore(ctx, { backup: bak });
+  const r = await testBackupRestore(ctx, { backup: bak });
   // `gpg -d -o <outer> <bak>`; the err filter is
   // sed 's/^/  /' | grep -v 'passphrase\|Pinentry' | head -5
   assert.deepEqual(calls[0]?.argv.slice(0, 2), ['gpg', '-d']);
@@ -78,7 +81,7 @@ void test('testRestore gpg failure filters stderr', async () => {
   });
 });
 
-void test('testRestore age failure shows raw head -3 stderr', async () => {
+void test('testBackupRestore age failure shows raw head -3 stderr', async () => {
   const { ctx, dir } = makeCtx({}, NOW);
   const bak = join(dir, 'b.tgz.age');
   const key = join(dir, 'key.txt');
@@ -88,7 +91,7 @@ void test('testRestore age failure shows raw head -3 stderr', async () => {
     age: () => ({ code: 1, stderr: 'err1\nerr2\nerr3\nerr4\n' }),
   });
   ctx.dependencies.runner = runner;
-  const r = await testRestore(ctx, { backup: bak, key });
+  const r = await testBackupRestore(ctx, { backup: bak, key });
   // `age -d -i <key> -o <outer> <bak>`, head -3 raw
   assert.deepEqual(calls[0]?.argv.slice(0, 3), ['age', '-d', '-i']);
   assert.equal(calls[0]?.argv.at(-1), bak);
@@ -103,7 +106,7 @@ void test('testRestore age failure shows raw head -3 stderr', async () => {
   });
 });
 
-void test('testRestore unsafe outer member names → early, no extract', async () => {
+void test('testBackupRestore unsafe outer member names → early, no extract', async () => {
   for (const stdout of [
     'state/\n../escape\nfiles.tgz\n',
     'state/\n/etc/passwd\nfiles.tgz\n',
@@ -119,7 +122,7 @@ void test('testRestore unsafe outer member names → early, no extract', async (
       tar: (argv) => (argv[1] === 'tf' ? { stdout } : {}),
     });
     ctx.dependencies.runner = runner;
-    assert.deepEqual(await testRestore(ctx, { backup: bak, key }), {
+    assert.deepEqual(await testBackupRestore(ctx, { backup: bak, key }), {
       kind: 'early',
       lines: ['FAIL extract: outer archive has unsafe member names'],
     });
@@ -127,7 +130,7 @@ void test('testRestore unsafe outer member names → early, no extract', async (
   }
 });
 
-void test('testRestore outer extract failure', async () => {
+void test('testBackupRestore outer extract failure', async () => {
   const { ctx, dir } = makeCtx({}, NOW);
   const bak = join(dir, 'b.tgz.age');
   const key = join(dir, 'key.txt');
@@ -137,19 +140,19 @@ void test('testRestore outer extract failure', async () => {
     tar: () => ({ code: 1 }),
   });
   ctx.dependencies.runner = runner;
-  assert.deepEqual(await testRestore(ctx, { backup: bak, key }), {
+  assert.deepEqual(await testBackupRestore(ctx, { backup: bak, key }), {
     kind: 'early',
     lines: ['FAIL extract: outer archive is not a readable tar'],
   });
 });
 
-void test('checkRestoreTree full pass', async () => {
+void test('verifyRestoreTree full pass', async () => {
   const { dir } = makeCtx({}, NOW);
   const root = join(dir, 'rt-root');
   const rootfs = join(dir, 'rt-rootfs');
   makeBackupFixture(root, rootfs);
   const { runner } = makeRunner({});
-  const t = await checkRestoreTree(root, rootfs, runner);
+  const t = await verifyRestoreTree(root, rootfs, runner);
   assert.equal(t.pass, 21);
   assert.equal(t.fail, 0);
   assert.equal(t.items.length, 38);
@@ -166,14 +169,14 @@ void test('checkRestoreTree full pass', async () => {
   });
 });
 
-void test('checkRestoreTree missing consumer item', async () => {
+void test('verifyRestoreTree missing consumer item', async () => {
   const { dir } = makeCtx({}, NOW);
   const root = join(dir, 'rt-root2');
   const rootfs = join(dir, 'rt-rootfs2');
   makeBackupFixture(root, rootfs);
   unlinkSync(join(rootfs, 'etc/resolv.conf'));
   const { runner } = makeRunner({});
-  const t = await checkRestoreTree(root, rootfs, runner);
+  const t = await verifyRestoreTree(root, rootfs, runner);
   assert.equal(t.fail, 1);
   assert.equal(t.pass, 20);
   assert.deepEqual(
@@ -186,14 +189,14 @@ void test('checkRestoreTree missing consumer item', async () => {
   );
 });
 
-void test('checkRestoreTree empty dirs', async () => {
+void test('verifyRestoreTree empty dirs', async () => {
   const { dir } = makeCtx({}, NOW);
   const root = join(dir, 'rt-root3');
   const rootfs = join(dir, 'rt-rootfs3');
   mkdirSync(root, { recursive: true });
   mkdirSync(rootfs, { recursive: true });
   const { runner } = makeRunner({});
-  const t = await checkRestoreTree(root, rootfs, runner);
+  const t = await verifyRestoreTree(root, rootfs, runner);
   assert.equal(t.pass, 0);
   assert.equal(t.fail, 20);
   // the files.tgz check FAILs on an empty root
@@ -217,7 +220,7 @@ void test('checkRestoreTree empty dirs', async () => {
   });
 });
 
-void test('checkRestoreTree unsafe files.tgz member → FAIL, no extract', async () => {
+void test('verifyRestoreTree unsafe files.tgz member → FAIL, no extract', async () => {
   const { dir } = makeCtx({}, NOW);
   const root = join(dir, 'rt-unsafe-root');
   const rootfs = join(dir, 'rt-unsafe-rootfs');
@@ -231,7 +234,7 @@ void test('checkRestoreTree unsafe files.tgz member → FAIL, no extract', async
     tar: (argv) =>
       argv[1] === 'tzf' ? { stdout: 'etc/\n../../escape\n' } : {},
   });
-  const t = await checkRestoreTree(root, rootfs, runner);
+  const t = await verifyRestoreTree(root, rootfs, runner);
   assert.deepEqual(
     t.items.find((i) => i.label === 'files.tgz'),
     {
@@ -243,14 +246,14 @@ void test('checkRestoreTree unsafe files.tgz member → FAIL, no extract', async
   assert.ok(calls.every((c) => !(c.argv[0] === 'tar' && c.argv[1] === 'xzf')));
 });
 
-void test('checkRestoreTree state/data.sqlite absent → INFO', async () => {
+void test('verifyRestoreTree state/data.sqlite absent → INFO', async () => {
   const { dir } = makeCtx({}, NOW);
   const root = join(dir, 'rt-root4');
   const rootfs = join(dir, 'rt-rootfs4');
   makeBackupFixture(root, rootfs);
   unlinkSync(join(root, 'state', 'data.sqlite'));
   const { runner } = makeRunner({});
-  const t = await checkRestoreTree(root, rootfs, runner);
+  const t = await verifyRestoreTree(root, rootfs, runner);
   assert.deepEqual(
     t.items.find((i) => i.label === 'state/data.sqlite'),
     {
@@ -261,14 +264,14 @@ void test('checkRestoreTree state/data.sqlite absent → INFO', async () => {
   );
 });
 
-void test('checkRestoreTree state/data.sqlite garbage → FAIL', async () => {
+void test('verifyRestoreTree state/data.sqlite garbage → FAIL', async () => {
   const { dir } = makeCtx({}, NOW);
   const root = join(dir, 'rt-root5');
   const rootfs = join(dir, 'rt-rootfs5');
   makeBackupFixture(root, rootfs);
   writeFileSync(join(root, 'state', 'data.sqlite'), 'not a sqlite file');
   const { runner } = makeRunner({});
-  const t = await checkRestoreTree(root, rootfs, runner);
+  const t = await verifyRestoreTree(root, rootfs, runner);
   assert.deepEqual(
     t.items.find((i) => i.label === 'state/data.sqlite'),
     {
@@ -279,7 +282,7 @@ void test('checkRestoreTree state/data.sqlite garbage → FAIL', async () => {
   );
 });
 
-void test('checkRestoreTree symlinked paths are not followed', async () => {
+void test('verifyRestoreTree symlinked paths are not followed', async () => {
   const { dir } = makeCtx({}, NOW);
   const { runner } = makeRunner({});
 
@@ -290,7 +293,7 @@ void test('checkRestoreTree symlinked paths are not followed', async () => {
   makeBackupFixture(root1, rootfs1);
   rmSync(join(rootfs1, 'etc'), { recursive: true });
   symlinkSync('opt', join(rootfs1, 'etc'));
-  const t1 = await checkRestoreTree(root1, rootfs1, runner);
+  const t1 = await verifyRestoreTree(root1, rootfs1, runner);
   assert.deepEqual(
     t1.items.find((i) => i.label === 'etc/'),
     {
@@ -313,7 +316,7 @@ void test('checkRestoreTree symlinked paths are not followed', async () => {
   makeBackupFixture(root2, rootfs2);
   rmSync(join(root2, 'state'), { recursive: true });
   symlinkSync('rootfs', join(root2, 'state'));
-  const t2 = await checkRestoreTree(root2, rootfs2, runner);
+  const t2 = await verifyRestoreTree(root2, rootfs2, runner);
   assert.deepEqual(
     t2.items.find((i) => i.label === 'state/data.sqlite'),
     {
@@ -330,7 +333,7 @@ void test('checkRestoreTree symlinked paths are not followed', async () => {
   makeBackupFixture(root3, rootfs3);
   rmSync(join(rootfs3, 'etc', 'ssh'), { recursive: true });
   symlinkSync(join(rootfs3, 'opt'), join(rootfs3, 'etc', 'ssh'));
-  const t3 = await checkRestoreTree(root3, rootfs3, runner);
+  const t3 = await verifyRestoreTree(root3, rootfs3, runner);
   assert.deepEqual(
     t3.items.find((i) => i.label === 'etc/ssh/'),
     {
@@ -353,7 +356,7 @@ void test('checkRestoreTree symlinked paths are not followed', async () => {
     join(rootfs4, 'elsewhere'),
     join(rootfs4, 'var/lib/caddy/.local/share/caddy/certificates'),
   );
-  const t4 = await checkRestoreTree(root4, rootfs4, runner);
+  const t4 = await verifyRestoreTree(root4, rootfs4, runner);
   assert.deepEqual(
     t4.items.find((i) => i.label === 'caddy wildcard certs'),
     {
@@ -364,7 +367,7 @@ void test('checkRestoreTree symlinked paths are not followed', async () => {
   );
 });
 
-void test('testRestore happy path → report', async () => {
+void test('testBackupRestore happy path → report', async () => {
   const { ctx, dir } = makeCtx({}, NOW);
   const bak = join(dir, 'b.tgz.age');
   const key = join(dir, 'key.txt');
@@ -385,7 +388,7 @@ void test('testRestore happy path → report', async () => {
     },
   });
   ctx.dependencies.runner = runner;
-  const r = await testRestore(ctx, { backup: bak, key });
+  const r = await testBackupRestore(ctx, { backup: bak, key });
   assert.equal(r.kind, 'report');
   // assert.equal narrowed r to the report variant
   assert.equal(r.fail, 0);

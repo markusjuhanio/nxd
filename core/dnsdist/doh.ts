@@ -4,7 +4,7 @@
 // wildcard DoH route forwards h2c to dnsdist :8053). The profile SNI stays
 // the servername and authority because it is the credential; Caddy copies
 // it into the x-nxd-sni header for dnsdist. timeoutMs <= 0 means no timer.
-// Shared by `check` (dohProbe in core/checks/probes.ts) and add-profile
+// Shared by `check` (probeDohStatusCode in core/checks/probes.ts) and add-profile
 // (core/profiles/lifecycle.ts).
 import { connect as http2Connect } from 'node:http2';
 import { connect as tlsConnect } from 'node:tls';

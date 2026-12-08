@@ -1,15 +1,14 @@
 // core/checks/details.ts — the deep diagnostic view: DoH/DoT/DNS/VPN/
 // other-traffic stats for the window, rate limits and dropped packets,
-// file drift, upkeep and the machine block. getDetails returns all of
-// it typed — client/IP rows arrive already tag-resolved — and the
-// command renders the report verbatim.
+// file drift, upkeep and the machine block. getDetails returns it
+// typed — client/IP rows arrive already tag-resolved.
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 
 import type { RateLimitStats } from '../dnsdist/ratelimit.ts';
 import type { ServerContext } from '../runtime/context.ts';
 import type { FileCheckResult } from './files.ts';
-import type { ListsStatus } from './lists.ts';
+import type { ListSourcesStatus } from './lists.ts';
 
 import {
   buildWildcardCertificatePath,
@@ -22,34 +21,38 @@ import {
   formatFixedDecimals,
   parseLeadingNumber,
 } from '../pure/format.ts';
-import { checkFiles } from './files.ts';
-import { makeIpTagger } from './iptag.ts';
-import { listsStatus } from './lists.ts';
+import { runFileCheck } from './files.ts';
+import { createIpTagger } from './iptag.ts';
+import { readListSourcesStatus } from './lists.ts';
 import {
-  dfText,
-  dfUsedSize,
-  duText,
-  memInfo,
-  ownPidChain,
-  parseDu,
-  parseSensorsCore0,
-  parseSmartctl,
-  psiAvg300,
-  psText,
-  psTop,
-  sensorsText,
-  smartctlText,
-  throttleCount,
+  collectOwnProcessIds,
+  parseDfUsedAndSize,
+  parseDiskUsageOutput,
+  parseSensorsCore0Temperature,
+  parseSmartctlOutput,
+  parseTopMemoryProcesses,
+  readDfOutput,
+  readDiskUsageOutput,
+  readMemoryInfo,
+  readPressureStallAverage300,
+  readPsOutput,
+  readSensorsOutput,
+  readSmartctlOutput,
+  readThrottleCount,
 } from './machine.ts';
 import {
-  dotAcceptedLines,
-  dotBlockedLines,
-  dotSrcIps,
-  droppedLines,
+  extractDotSourceIps,
+  filterAcceptedDotLines,
+  filterBlockedDotLines,
+  filterDroppedFirewallLines,
 } from './ports.ts';
-import { caddyEntries, dotOpen, wgPeers } from './probes.ts';
-import { checkWindow } from './since.ts';
-import { backupStatus } from './status.ts';
+import {
+  collectCaddyLogEntries,
+  countOpenDotSockets,
+  readWireGuardPeerCounts,
+} from './probes.ts';
+import { readCheckWindow } from './since.ts';
+import { readBackupStatus } from './status.ts';
 
 export interface CountRow {
   n: number;
@@ -63,194 +66,236 @@ export interface DetailsData {
   backup: {
     count: string;
     free: string;
-    ts: number;
+    timestampSeconds: number;
   } | null;
-  cert: { dot: number | null; main: number | null };
+  cert: { dotDays: number | null; mainDays: number | null };
   dirs: { path: string; size: number }[];
   disk: { size: number; used: number };
   dnsToday: { blocked: number; queries: number };
   dot: {
     accepted: IpRow[];
     blocked: number;
-    conns: number;
+    connections: number;
     open: number | null;
   };
-  dropped: { fields: string[]; n: number }[]; // top3 SRC/PROTO/DPT tuples
+  dropped: { count: number; fields: string[] }[]; // top3 SRC/PROTO/DPT tuples
   files: FileCheckResult;
   hostname: string;
   limits: RateLimitStats;
-  lists: ListsStatus | null;
-  mem: { swapMb: number | null; totalMb: number; usedMb: number };
-  nowMs: number;
+  lists: ListSourcesStatus | null;
+  mem: {
+    swapMegabytes: number | null;
+    totalMegabytes: number;
+    usedMegabytes: number;
+  };
+  nowMilliseconds: number;
   other: {
     ipCount: number;
     ips: IpRow[]; // top3
     paths: CountRow[]; // top3, uri's first 24 chars
-    reqs: number;
+    requests: number;
     statuses: CountRow[];
   };
   psi: { cpu: string; io: string; memory: string }; // '' or the fixed-decimal value
-  sinceSec: number;
+  sinceSeconds: number;
   ssd: {
-    bad: string;
+    badBlockCount: string;
     erases: string | undefined;
-    fails: number;
+    failureCount: number;
+    hostWrites32MiB: string | undefined;
     life: string | undefined;
-    realloc: string;
-    tempC: string | undefined;
-    writes32MiB: string | undefined;
+    reallocatedEventCount: string;
+    temperatureCelsius: string | undefined;
   } | null; // null ⇔ no smartctl output → rows skipped
-  tempC: number | null;
+  temperatureCelsius: number | null;
   throttled: string;
-  top: string[]; // psTop 'comm NM' rows — '-' in command when empty
-  vpn: { active: number; lastHandshakeSec: number; peers: number };
+  top: string[]; // parseTopMemoryProcesses 'comm NM' rows — '-' in command when empty
+  vpn: { active: number; lastHandshakeSeconds: number; peers: number };
 }
 
-export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
-  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
-  const nowSec = Math.floor(nowMs / 1000);
-  const tagger = await makeIpTagger(ctx);
-  const { kernel, since } = await checkWindow(ctx, nowMs);
+export const getDetails = async (
+  context: ServerContext,
+): Promise<DetailsData> => {
+  const nowMilliseconds = context.dependencies.nowMilliseconds ?? Date.now();
+  const nowSeconds = Math.floor(nowMilliseconds / 1000);
+  const tagger = await createIpTagger(context);
+  const { kernel, start } = await readCheckWindow(context, nowMilliseconds);
 
   // the log window — every access-log line is web traffic (DoH does
   // not log here)
-  const other = caddyEntries(ctx, since.sinceSec);
+  const webEntries = collectCaddyLogEntries(context, start.startSeconds);
 
-  const tagRows = async (rows: CountRow[]): Promise<IpRow[]> => {
-    const out: IpRow[] = [];
+  const addTagsToCountRows = async (rows: CountRow[]): Promise<IpRow[]> => {
+    const taggedRows: IpRow[] = [];
     for (const { n, v } of rows) {
       if (v === '') {
         continue;
       }
-      out.push({ n, tag: await tagger.tag(v), v });
+      taggedRows.push({ n, tag: await tagger.tagIp(v), v });
     }
-    return out;
+    return taggedRows;
   };
 
   // the kernel window once: DoT accepts, DoT outbound blocks, dropped
   // lines (a spawn failure tolerates to zeros)
-  const dotl = dotAcceptedLines(kernel);
-  const dotips = await tagRows(countAndSortValues(dotSrcIps(dotl)).slice(0, 2));
-  const dotOpenN = await dotOpen(ctx);
-  const dotblk = dotBlockedLines(kernel).length;
+  const acceptedDotLines = filterAcceptedDotLines(kernel);
+  const acceptedDotIpRows = await addTagsToCountRows(
+    countAndSortValues(extractDotSourceIps(acceptedDotLines)).slice(0, 2),
+  );
+  const openDotSocketCount = await countOpenDotSockets(context);
+  const blockedDotCount = filterBlockedDotLines(kernel).length;
 
   // today's dnsdist totals
-  const today = readTodayStatsTotals(ctx, nowMs);
+  const today = readTodayStatsTotals(context, nowMilliseconds);
 
   // the WireGuard peers
-  const { active: wgact, lastHandshakeSec, peers } = await wgPeers(ctx);
+  const {
+    active: activeWireGuardPeerCount,
+    lastHandshakeSeconds,
+    peers,
+  } = await readWireGuardPeerCounts(context);
 
   // the other traffic: request count, client IPs, statuses, paths
-  const oreq = other.length;
-  const oips = countAndSortValues(
-    other.map((e) => e.remoteIp).filter((ip): ip is string => ip !== null),
+  const webRequestCount = webEntries.length;
+  const webIpCounts = countAndSortValues(
+    webEntries
+      .map((entry) => entry.remoteIp)
+      .filter((ip): ip is string => ip !== null),
   );
-  const ost = countAndSortValues(
-    other
-      .map((e) => e.status)
-      .filter((s): s is number => s !== null)
+  const webStatusCounts = countAndSortValues(
+    webEntries
+      .map((entry) => entry.status)
+      .filter((status): status is number => status !== null)
       .map(String),
   );
-  const opl = countAndSortValues(
-    other.map((e) => e.uri?.slice(0, 24) ?? '').filter((s) => s !== ''),
+  const webPathCounts = countAndSortValues(
+    webEntries
+      .map((entry) => entry.uri?.slice(0, 24) ?? '')
+      .filter((text) => text !== ''),
   ).slice(0, 3);
-  const otl = await tagRows(oips.slice(0, 3));
+  const taggedWebIpRows = await addTagsToCountRows(webIpCounts.slice(0, 3));
 
   // security: limits, drops, files
-  const rl = readRateLimit(ctx);
+  const rateLimitStats = readRateLimit(context);
 
-  const drop = countAndSortValues(
-    droppedLines(kernel).map((l) =>
-      l
+  const droppedGroups = countAndSortValues(
+    filterDroppedFirewallLines(kernel).map((line) =>
+      line
         .trim()
         .split(/\s+/)
-        .filter((f) => /^(SRC|PROTO|DPT)=/.test(f))
-        .map((f) => f.replace(/^[A-Z]+=/, ''))
+        .filter((field) => /^(SRC|PROTO|DPT)=/.test(field))
+        .map((field) => field.replace(/^[A-Z]+=/, ''))
         .join(' '),
     ),
   ).slice(0, 3);
-  const files = await checkFiles(ctx, { accept: false });
+  const files = await runFileCheck(context, { accept: false });
 
   // upkeep rows
-  const bk = backupStatus(ctx);
-  const wcrt = buildWildcardCertificatePath(ctx);
+  const backupStatus = readBackupStatus(context);
+  const wildcardCertificatePath = buildWildcardCertificatePath(context);
   // the same fetcher status the check's `Lists` row shows
-  const lists = listsStatus(ctx, nowSec);
+  const lists = readListSourcesStatus(context, nowSeconds);
 
   // the machine values
-  const mi = memInfo();
-  const topm = psTop(await psText(ctx), ownPidChain());
+  const memoryInfo = readMemoryInfo();
+  const topMemoryRows = parseTopMemoryProcesses(
+    await readPsOutput(context),
+    collectOwnProcessIds(),
+  );
 
   const psi = (name: string): string => {
-    const v = psiAvg300(`/proc/pressure/${name}`);
+    const pressureValue = readPressureStallAverage300(`/proc/pressure/${name}`);
     // one decimal of the avg300 value, '' when absent
-    return v === null ? '' : formatFixedDecimals(Number(v), 1);
+    return pressureValue === null
+      ? ''
+      : formatFixedDecimals(Number(pressureValue), 1);
   };
 
-  const smText = await smartctlText(ctx);
-  const sm = parseSmartctl(smText);
+  const smartctlOutput = await readSmartctlOutput(context);
+  const smartctlStatus = parseSmartctlOutput(smartctlOutput);
   // the smartctl fields stay raw strings: missing values default at
   // use time and numeric fields coerce there
   const ssd =
-    smText === ''
+    smartctlOutput === ''
       ? null
       : {
-          bad: sm.attrs.get('Initial_Bad_Block_Count') ?? '0',
-          erases: sm.attrs.get('Total_Erase_Count'),
-          fails:
-            (sm.attrs.has('Program_Fail_Cnt_Total')
-              ? parseLeadingNumber(sm.attrs.get('Program_Fail_Cnt_Total') ?? '')
+          badBlockCount:
+            smartctlStatus.attributes.get('Initial_Bad_Block_Count') ?? '0',
+          erases: smartctlStatus.attributes.get('Total_Erase_Count'),
+          failureCount:
+            (smartctlStatus.attributes.has('Program_Fail_Cnt_Total')
+              ? parseLeadingNumber(
+                  smartctlStatus.attributes.get('Program_Fail_Cnt_Total') ?? '',
+                )
               : 0) +
-            (sm.attrs.has('Erase_Fail_Count_Total')
-              ? parseLeadingNumber(sm.attrs.get('Erase_Fail_Count_Total') ?? '')
+            (smartctlStatus.attributes.has('Erase_Fail_Count_Total')
+              ? parseLeadingNumber(
+                  smartctlStatus.attributes.get('Erase_Fail_Count_Total') ?? '',
+                )
               : 0),
-          life: sm.attrs.get('Remaining_Lifetime_Perc'),
-          realloc: sm.attrs.get('Reallocated_Event_Count') ?? '0',
-          tempC: sm.attrs.get('Temperature_Celsius'),
-          writes32MiB: sm.attrs.get('Host_Writes_32MiB'),
+          hostWrites32MiB: smartctlStatus.attributes.get('Host_Writes_32MiB'),
+          life: smartctlStatus.attributes.get('Remaining_Lifetime_Perc'),
+          reallocatedEventCount:
+            smartctlStatus.attributes.get('Reallocated_Event_Count') ?? '0',
+          temperatureCelsius: smartctlStatus.attributes.get(
+            'Temperature_Celsius',
+          ),
         };
-  const du = parseDu(await duText(ctx));
-  const tempC = parseSensorsCore0(await sensorsText(ctx));
-  const dfs = dfUsedSize(await dfText(ctx, ['-BG', '--output=used,size', '/']));
+  const diskUsageRows = parseDiskUsageOutput(
+    await readDiskUsageOutput(context),
+  );
+  const temperatureCelsius = parseSensorsCore0Temperature(
+    await readSensorsOutput(context),
+  );
+  const diskUsage = parseDfUsedAndSize(
+    await readDfOutput(context, ['-BG', '--output=used,size', '/']),
+  );
 
   return {
-    backup: bk,
+    backup: backupStatus,
     cert: {
-      dot: readCertificateDaysLeft(
-        join(ctx.dnsdistTlsDir, 'wildcard.crt'),
-        nowSec,
+      dotDays: readCertificateDaysLeft(
+        join(context.dnsdistTlsDir, 'wildcard.crt'),
+        nowSeconds,
       ),
-      main: readCertificateDaysLeft(wcrt, nowSec),
+      mainDays: readCertificateDaysLeft(wildcardCertificatePath, nowSeconds),
     },
-    dirs: du,
-    disk: dfs,
+    dirs: diskUsageRows,
+    disk: diskUsage,
     dnsToday: { blocked: today.blocked, queries: today.queries },
     dot: {
-      accepted: dotips,
-      blocked: dotblk,
-      conns: dotl.length,
-      open: dotOpenN,
+      accepted: acceptedDotIpRows,
+      blocked: blockedDotCount,
+      connections: acceptedDotLines.length,
+      open: openDotSocketCount,
     },
-    dropped: drop.map(({ n, v }) => ({ fields: v.split(/\s+/), n })),
+    dropped: droppedGroups.map(({ n, v }) => ({
+      count: n,
+      fields: v.split(/\s+/),
+    })),
     files,
     hostname: hostname(),
-    limits: rl,
+    limits: rateLimitStats,
     lists,
-    mem: { swapMb: mi.swapUsedMb, totalMb: mi.totalMb, usedMb: mi.usedMb },
-    nowMs,
+    mem: {
+      swapMegabytes: memoryInfo.swapUsedMegabytes,
+      totalMegabytes: memoryInfo.totalMegabytes,
+      usedMegabytes: memoryInfo.usedMegabytes,
+    },
+    nowMilliseconds,
     other: {
-      ipCount: oips.length,
-      ips: otl,
-      paths: opl,
-      reqs: oreq,
-      statuses: ost,
+      ipCount: webIpCounts.length,
+      ips: taggedWebIpRows,
+      paths: webPathCounts,
+      requests: webRequestCount,
+      statuses: webStatusCounts,
     },
     psi: { cpu: psi('cpu'), io: psi('io'), memory: psi('memory') },
-    sinceSec: since.sinceSec,
+    sinceSeconds: start.startSeconds,
     ssd,
-    tempC,
-    throttled: throttleCount(),
-    top: topm,
-    vpn: { active: wgact, lastHandshakeSec, peers },
+    temperatureCelsius,
+    throttled: readThrottleCount(),
+    top: topMemoryRows,
+    vpn: { active: activeWireGuardPeerCount, lastHandshakeSeconds, peers },
   };
 };

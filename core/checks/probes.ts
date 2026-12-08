@@ -1,19 +1,17 @@
-// core/checks/probes.ts — the network probes and small file probes
-// the health report runs, shared by check-all.ts (all of them) and
-// check-details.ts (the caddy log window). The DoH probe runs over
-// node:http2 (dnsdist's DoH is h2-only) and the DoT wire probe over
-// node:tls; both are injectable for tests. Everything else stays
-// spawn/file reads. The helpers used outside checks live elsewhere:
-// the cert readers in core/dnsdist/certs.ts, the DoH transport in
-// core/dnsdist/doh.ts, the caddy log window in core/system/caddy.ts,
-// the updates-status reader in core/system/updates.ts, modificationTimeSeconds in
+// core/checks/probes.ts — the network and file probes the health
+// report runs. The DoH probe runs over node:http2 (dnsdist's DoH is
+// h2-only), the DoT wire probe over node:tls; both are injectable for
+// tests. Related helpers live elsewhere: the cert readers in
+// core/dnsdist/certs.ts, the DoH transport in core/dnsdist/doh.ts,
+// the caddy log window in core/system/caddy.ts, the updates-status
+// reader in core/system/updates.ts, modificationTimeSeconds in
 // core/runtime/fsx.ts.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';
 
 import type { ServerContext } from '../runtime/context.ts';
-import type { CaddyEntry } from '../system/caddy.ts';
+import type { CaddyLogEntry } from '../system/caddy.ts';
 
 import { probeDohHttpStatus } from '../dnsdist/doh.ts';
 import { DOH_PATH, MOBILECONFIG_FILE_NAME } from '../pure/doh.ts';
@@ -25,7 +23,7 @@ import {
 import { programPaths } from '../runtime/bin.ts';
 import { run } from '../runtime/exec.ts';
 import { modificationTimeSeconds } from '../runtime/fsx.ts';
-import { caddyEntry, caddyLogSince } from '../system/caddy.ts';
+import { parseCaddyLogEntry, readCaddyLogLinesSince } from '../system/caddy.ts';
 
 // DoH probe
 
@@ -37,31 +35,37 @@ const DOH_QUERY = 'AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE';
 // node:http2: TCP to loopback :443 — Caddy's DoH route, the path
 // clients actually use — SNI and :authority for the profile's DoT
 // name, the credential.
-export interface DohRequest {
-  (opts: {
+export interface DohStatusRequest {
+  (options: {
     path: string;
     sni: string;
-    timeoutMs: number;
+    timeoutMilliseconds: number;
   }): Promise<{ statusCode: number }>;
 }
 
-const nodeDohRequest: DohRequest = async (opts) => {
-  return { statusCode: await probeDohHttpStatus(opts) };
+const requestDohStatusWithNode: DohStatusRequest = async (options) => {
+  return {
+    statusCode: await probeDohHttpStatus({
+      path: options.path,
+      sni: options.sni,
+      timeoutMs: options.timeoutMilliseconds,
+    }),
+  };
 };
 
 // the HTTP status code as a string; any failure is '000'.
-export const dohProbe = async (opts: {
-  get?: DohRequest;
+export const probeDohStatusCode = async (options: {
+  request?: DohStatusRequest;
   sni: string; // the profile's DoT name — the DoH credential
 }): Promise<string> => {
-  const get = opts.get ?? nodeDohRequest;
+  const request = options.request ?? requestDohStatusWithNode;
   try {
-    const res = await get({
+    const response = await request({
       path: `${DOH_PATH}?dns=${DOH_QUERY}`,
-      sni: opts.sni,
-      timeoutMs: 5000,
+      sni: options.sni,
+      timeoutMilliseconds: 5000,
     });
-    return String(res.statusCode);
+    return String(response.statusCode);
   } catch {
     return '000';
   }
@@ -69,10 +73,10 @@ export const dohProbe = async (opts: {
 
 // DoT wire probe
 
-// the wire query: id 0x1234 / example.com A with an EDNS OPT like a
-// real client (AR=1) — the DNS4EU fallback drops EDNS-less TCP
-// queries, so a bare query would false-fail while unbound is down
-const DOT_QUERY = Buffer.from(
+// The wire query: id 0x1234 / example.com A with an EDNS OPT record
+// like a real client. The DNS4EU fallback drops EDNS-less TCP
+// queries, so a bare query would false-fail while unbound is down.
+const DOT_PROBE_QUERY = Buffer.from(
   '0028123401000001000000000001076578616d706c6503636f6d0000010001' +
     '00002904d0000000000000',
   'hex',
@@ -80,12 +84,12 @@ const DOT_QUERY = Buffer.from(
 
 // Returns the first reply bytes (only the first 6 are read)
 // or null when nothing arrives inside the 2 s window.
-export type DotWire = (servername: string) => Promise<Buffer | null>;
+export type DotWireProbe = (servername: string) => Promise<Buffer | null>;
 
-const nodeDotWire: DotWire = (servername) => {
+const queryDotWireWithNode: DotWireProbe = (servername) => {
   return new Promise((resolve) => {
     let done = false;
-    const sock = tlsConnect({
+    const socket = tlsConnect({
       host: '127.0.0.1',
       port: 853,
       rejectUnauthorized: false, // the probe does not verify the server cert
@@ -98,7 +102,7 @@ const nodeDotWire: DotWire = (servername) => {
       }
       done = true;
       clearTimeout(timer);
-      sock.destroy();
+      socket.destroy();
       resolve(reply);
     };
 
@@ -106,16 +110,16 @@ const nodeDotWire: DotWire = (servername) => {
       finish(null);
     }, 2000); // the socket stays open for a 2 s reply window
 
-    sock.once('secureConnect', () => {
-      sock.write(DOT_QUERY);
+    socket.once('secureConnect', () => {
+      socket.write(DOT_PROBE_QUERY);
     });
-    sock.once('data', (chunk: Buffer) => {
+    socket.once('data', (chunk: Buffer) => {
       finish(chunk.subarray(0, 6));
     });
-    sock.once('error', () => {
+    socket.once('error', () => {
       finish(null);
     });
-    sock.once('close', () => {
+    socket.once('close', () => {
       finish(null);
     });
   });
@@ -123,15 +127,15 @@ const nodeDotWire: DotWire = (servername) => {
 
 // OK when the first 6 reply bytes match ^[0-9a-f]{4}123481 (length,
 // id 0x1234, flags 0x81..)
-export const dotProbe = async (opts: {
+export const probeDotWireReply = async (options: {
   sni: string;
-  wire?: DotWire;
+  wire?: DotWireProbe;
 }): Promise<boolean> => {
-  const wire = opts.wire ?? nodeDotWire;
+  const wire = options.wire ?? queryDotWireWithNode;
 
   let reply: Buffer | null;
   try {
-    reply = await wire(opts.sni);
+    reply = await wire(options.sni);
   } catch {
     reply = null;
   }
@@ -142,7 +146,7 @@ export const dotProbe = async (opts: {
 
 // DNS probes
 
-export interface DnsProbes {
+export interface DnsProbeResults {
   adblock: string; // 'blocked' | 'NOT blocked'
   dnsok: string; // first answer of the example.com lookup
   dnssec: string; // 'OK' | 'FAIL'
@@ -150,26 +154,28 @@ export interface DnsProbes {
 
 // stdout is used whatever the exit code; a spawn failure reads as
 // empty output (stderr passes through)
-export const digOut = async (
-  ctx: ServerContext,
+export const readDigOutput = async (
+  context: ServerContext,
   args: string[],
 ): Promise<string> => {
   try {
-    const r = await run([programPaths.dig, ...args], {
+    const result = await run([programPaths.dig, ...args], {
       allowFail: true,
-      runner: ctx.dependencies.runner,
+      runner: context.dependencies.runner,
     });
-    return r.stdout;
+    return result.stdout;
   } catch {
     return '';
   }
 };
 
-export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
+export const runDnsProbes = async (
+  context: ServerContext,
+): Promise<DnsProbeResults> => {
   // the literal first line, empty first line included
-  const dnsok =
+  const dnsAnswer =
     (
-      await digOut(ctx, [
+      await readDigOutput(context, [
         '+short',
         '+time=3',
         '+tries=1',
@@ -179,7 +185,7 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
     ).split('\n')[0] ?? '';
   const ads =
     (
-      await digOut(ctx, [
+      await readDigOutput(context, [
         '+short',
         '+time=3',
         '+tries=1',
@@ -192,7 +198,7 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
 
   // DNSSEC: the first `status:` word of the broken-name lookup, and
   // the count of ' ad'-flagged lines on the signed one
-  const badsigOut = await digOut(ctx, [
+  const badSignatureOutput = await readDigOutput(context, [
     '+time=3',
     '+tries=1',
     '@127.0.0.1',
@@ -200,9 +206,10 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
     '5335',
     'dnssec-failed.org',
   ]);
-  const badsig = /status: ([A-Z]+)/.exec(badsigOut)?.[1] ?? '';
+  const badSignatureStatus =
+    /status: ([A-Z]+)/.exec(badSignatureOutput)?.[1] ?? '';
 
-  const goodsigOut = await digOut(ctx, [
+  const goodSignatureOutput = await readDigOutput(context, [
     '+dnssec',
     '+time=3',
     '+tries=1',
@@ -211,47 +218,52 @@ export const dnsProbes = async (ctx: ServerContext): Promise<DnsProbes> => {
     '5335',
     'isc.org',
   ]);
-  const goodsig = goodsigOut
+  const goodSignatureCount = goodSignatureOutput
     .split('\n')
-    .filter((l) => /flags:.* ad[ ;]/.test(l)).length;
+    .filter((line) => /flags:.* ad[ ;]/.test(line)).length;
 
-  const dnssec = badsig === 'SERVFAIL' && goodsig > 0 ? 'OK' : 'FAIL';
-  return { adblock, dnsok, dnssec };
+  const dnssec =
+    badSignatureStatus === 'SERVFAIL' && goodSignatureCount > 0 ? 'OK' : 'FAIL';
+  return { adblock, dnsok: dnsAnswer, dnssec };
 };
 
 // WireGuard peers
 
 // `wg show wg0 latest-handshakes`: peer count, peers whose handshake is
-// under WIREGUARD_ACTIVE_SECONDS old, and the newest handshake epoch (0 = none). nowSec
-// defaults off ctx so every caller compares against the same clock.
-export const wgPeers = async (
-  ctx: ServerContext,
-): Promise<{ active: number; lastHandshakeSec: number; peers: number }> => {
-  const nowSec = Math.floor(
-    (ctx.dependencies.nowMilliseconds ?? Date.now()) / 1000,
+// under WIREGUARD_ACTIVE_SECONDS old, and the newest handshake epoch
+// (0 = none). nowSeconds defaults off context so every caller
+// compares against the same clock.
+export const readWireGuardPeerCounts = async (
+  context: ServerContext,
+): Promise<{ active: number; lastHandshakeSeconds: number; peers: number }> => {
+  const nowSeconds = Math.floor(
+    (context.dependencies.nowMilliseconds ?? Date.now()) / 1000,
   );
   const out = (
     await run([programPaths.wg, 'show', 'wg0', 'latest-handshakes'], {
       allowFail: true,
-      runner: ctx.dependencies.runner,
+      runner: context.dependencies.runner,
       stderr: 'ignore',
     })
   ).stdout;
   let active = 0;
-  let lastHandshakeSec = 0;
+  let lastHandshakeSeconds = 0;
   let peers = 0;
   for (const row of parseWireGuardShowRows(out)) {
     peers++;
-    const t = parseLeadingNumber(row.value);
-    if (t > 0 && nowSec - t < WIREGUARD_ACTIVE_SECONDS) {
+    const handshakeSeconds = parseLeadingNumber(row.value);
+    if (
+      handshakeSeconds > 0 &&
+      nowSeconds - handshakeSeconds < WIREGUARD_ACTIVE_SECONDS
+    ) {
       active++;
     }
-    if (t > lastHandshakeSec) {
-      lastHandshakeSec = t;
+    if (handshakeSeconds > lastHandshakeSeconds) {
+      lastHandshakeSeconds = handshakeSeconds;
     }
   }
 
-  return { active, lastHandshakeSec, peers };
+  return { active, lastHandshakeSeconds, peers };
 };
 
 // profile signing age
@@ -259,13 +271,13 @@ export const wgPeers = async (
 // Oldest /srv/profile/*/nxd_doh.mobileconfig mtime in days, or null when
 // the glob is empty — null means no profile-old warn, and the row
 // prints `oldest signed d ago` with an empty age.
-export const profileAgeDays = (
-  ctx: ServerContext,
-  nowSec: number,
+export const readOldestProfileAgeDays = (
+  context: ServerContext,
+  nowSeconds: number,
 ): number | null => {
   let names: string[];
   try {
-    names = readdirSync(ctx.profileRoot);
+    names = readdirSync(context.profileRoot);
   } catch {
     return null;
   }
@@ -273,11 +285,11 @@ export const profileAgeDays = (
   let oldest = Number.POSITIVE_INFINITY;
   for (const name of names.sort(compareStrings)) {
     // a missing target is skipped — the rest still count
-    const mt = modificationTimeSeconds(
-      join(ctx.profileRoot, name, MOBILECONFIG_FILE_NAME),
+    const modificationSeconds = modificationTimeSeconds(
+      join(context.profileRoot, name, MOBILECONFIG_FILE_NAME),
     );
-    if (mt > 0) {
-      oldest = Math.min(oldest, mt);
+    if (modificationSeconds > 0) {
+      oldest = Math.min(oldest, modificationSeconds);
     }
   }
 
@@ -285,62 +297,66 @@ export const profileAgeDays = (
     return null; // empty glob / all stat failures
   }
 
-  return Math.trunc((nowSec - oldest) / 86400);
+  return Math.trunc((nowSeconds - oldest) / 86400);
 };
 
 // DoT open sockets
 
 // the count of the established sport-853 sockets whose local address
 // is not loopback. $4 is the local address column.
-export const dotOpen = async (ctx: ServerContext): Promise<number | null> => {
+export const countOpenDotSockets = async (
+  context: ServerContext,
+): Promise<number | null> => {
   try {
-    const r = await run(
+    const result = await run(
       [programPaths.ss, '-tnH', 'state', 'established', '( sport = :853 )'],
-      { allowFail: true, runner: ctx.dependencies.runner },
+      { allowFail: true, runner: context.dependencies.runner },
     );
     // drop only the phantom element after a trailing newline;
     // a genuinely empty line still counts.
-    const lines = r.stdout.split('\n');
+    const lines = result.stdout.split('\n');
     if (lines.at(-1) === '') {
       lines.pop();
     }
-    return lines.filter((l) => !/^\s*\S+\s+\S+\s+\S+\s+127\.0\.0\.1:/.test(l))
-      .length;
+    return lines.filter(
+      (line) => !/^\s*\S+\s+\S+\s+\S+\s+127\.0\.0\.1:/.test(line),
+    ).length;
   } catch {
     // a failed `ss` (spawn error, timeout) must not read as "0 active"
     return null;
   }
 };
 
-// the window's caddy log lines already parsed: caddyLogSince +
-// caddyEntry per line, in file order
-export const caddyEntries = (
-  ctx: ServerContext,
-  sinceSec: number,
-): CaddyEntry[] => {
-  return caddyLogSince(ctx, sinceSec).map((l) => caddyEntry(l));
+// the window's caddy log lines already parsed, in file order
+export const collectCaddyLogEntries = (
+  context: ServerContext,
+  sinceSeconds: number,
+): CaddyLogEntry[] => {
+  return readCaddyLogLinesSince(context, sinceSeconds).map((line) =>
+    parseCaddyLogEntry(line),
+  );
 };
 
 // listening ports
 
 // The allowlist names the sockets expected to listen on the server.
-const EXPECTED =
+const EXPECTED_LISTENING_PORTS =
   ' tcp/22 tcp/53 tcp/80 tcp/443 tcp/853 tcp/5335 tcp/8053 tcp/8080 tcp/8853 udp/53 udp/443 udp/5335 udp/51820 ';
 
-// the listening sockets below port 32768 outside EXPECTED, sorted
-// unique — the UNEXPECTED value verbatim ("k " per hit, trailing
-// space included); check-all prints "NEW $UNEXPECTED". null when `ss`
-// itself failed (spawn error, timeout) — "no data" is not "no
-// unexpected ports"
-export const listeningPorts = async (
-  ctx: ServerContext,
+// Listening sockets below port 32768 outside
+// EXPECTED_LISTENING_PORTS, sorted unique — the UNEXPECTED value
+// verbatim ("k " per hit, trailing space included); check-all prints
+// "NEW $UNEXPECTED". null when `ss` itself failed (spawn error,
+// timeout) — "no data" is not "no unexpected ports".
+export const findUnexpectedListeningPorts = async (
+  context: ServerContext,
 ): Promise<string | null> => {
   let out: string;
   try {
     out = (
       await run([programPaths.ss, '-tulnH'], {
         allowFail: true,
-        runner: ctx.dependencies.runner,
+        runner: context.dependencies.runner,
       })
     ).stdout;
   } catch {
@@ -353,20 +369,22 @@ export const listeningPorts = async (
       continue;
     }
 
-    const f = line.trim().split(/\s+/);
-    const local = f[4] ?? '';
+    const fields = line.trim().split(/\s+/);
+    const local = fields[4] ?? '';
     // the port is the last :-field, kept raw for output; only the
     // compare coerces to a number
-    const p = local.split(':').at(-1) ?? '';
-    if (parseLeadingNumber(p) >= 32768) {
+    const portText = local.split(':').at(-1) ?? '';
+    if (parseLeadingNumber(portText) >= 32768) {
       continue;
     }
 
-    const k = `${f[0] ?? ''}/${p}`;
-    if (!EXPECTED.includes(` ${k} `)) {
-      seen.add(k);
+    const portKey = `${fields[0] ?? ''}/${portText}`;
+    if (!EXPECTED_LISTENING_PORTS.includes(` ${portKey} `)) {
+      seen.add(portKey);
     }
   }
 
-  return [...seen].sort(compareStrings).reduce((s, k) => `${s}${k} `, '');
+  return [...seen]
+    .sort(compareStrings)
+    .reduce((text, portKey) => `${text}${portKey} `, '');
 };

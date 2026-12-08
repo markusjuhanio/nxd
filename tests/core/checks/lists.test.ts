@@ -9,7 +9,7 @@ import { test } from 'node:test';
 
 import type { ServerContext } from '../../../core/runtime/context.ts';
 
-import { listsStatus } from '../../../core/checks/lists.ts';
+import { readListSourcesStatus } from '../../../core/checks/lists.ts';
 import {
   replaceListSourceRows,
   updateListSourceStatus,
@@ -49,12 +49,12 @@ const seed = (
 void test('missing store → null (no suffix)', () => {
   const { ctx } = fixtureCtx();
   dropStore(ctx);
-  assert.equal(listsStatus(ctx, NOW), null);
+  assert.equal(readListSourcesStatus(ctx, NOW), null);
 });
 
 void test('empty table → total 0, nothing bad', () => {
   const { ctx } = fixtureCtx();
-  assert.deepEqual(listsStatus(ctx, NOW), {
+  assert.deepEqual(readListSourcesStatus(ctx, NOW), {
     ageSec: null,
     bad: 0,
     domains: null,
@@ -71,7 +71,7 @@ void test('fresh ok rows → all ok; ageSec is the oldest fetch', () => {
     { lastOk: String(NOW - 3600), url: 'https://a.example/x' },
     { lastOk: String(NOW), url: 'https://b.example/x' },
   ]);
-  assert.deepEqual(listsStatus(ctx, NOW), {
+  assert.deepEqual(readListSourcesStatus(ctx, NOW), {
     ageSec: 3600,
     bad: 0,
     domains: null,
@@ -96,7 +96,7 @@ void test('failed and stale mixes classify per row', () => {
       url: 'https://both.example/x',
     },
   ]);
-  assert.deepEqual(listsStatus(ctx, NOW), {
+  assert.deepEqual(readListSourcesStatus(ctx, NOW), {
     ageSec: 20 * 3600, // the 'both' row's last_ok is the oldest fetch
     bad: 4,
     domains: null,
@@ -110,7 +110,7 @@ void test('failed and stale mixes classify per row', () => {
 void test('a non-numeric last_ok reads as stale and never sets the age', () => {
   const { ctx } = fixtureCtx();
   seed(ctx, [{ lastOk: 'never', url: 'https://a.example/x' }]);
-  const s = listsStatus(ctx, NOW);
+  const s = readListSourcesStatus(ctx, NOW);
   assert.ok(s !== null);
   assert.equal(s.stale, 1);
   assert.equal(s.ageSec, null);
@@ -122,7 +122,7 @@ void test('domains counts the live blocklist.cdb, not name_count', () => {
     { lastOk: '0', nameCount: 50, url: 'https://a.example/x' },
     { nameCount: 1500, url: 'https://b.example/x' },
   ]);
-  let s = listsStatus(ctx, NOW);
+  let s = readListSourcesStatus(ctx, NOW);
   assert.ok(s !== null);
   assert.equal(s.domains, null); // no bundle published yet
   assert.equal(s.ageSec, 0); // only b fetched — NOW - NOW
@@ -132,7 +132,7 @@ void test('domains counts the live blocklist.cdb, not name_count', () => {
       blkEntry('track.example.net', 1),
     ],
   });
-  s = listsStatus(ctx, NOW);
+  s = readListSourcesStatus(ctx, NOW);
   assert.ok(s !== null);
   assert.equal(s.domains, 2); // unique records, not the 1550 raw sum
 });

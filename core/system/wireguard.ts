@@ -23,42 +23,42 @@ import { errorText, NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { atomicWrite, readIfExists, withFileLock } from '../runtime/fsx.ts';
 
-const PSK_RE = /^[A-Za-z0-9+/]{43}=$/;
-const CLIENT_NAME_RE = /^[A-Za-z0-9_@][A-Za-z0-9._@-]*$/;
-const IPV4_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
-const FIELD_RE = /^\s*([A-Za-z]+)\s*=\s*(.*?)\s*$/;
-const BEGIN_RE = /^### begin ([^ ]+) ###\s*$/;
-const END_RE = /^### end ([^ ]+) ###\s*$/;
+const PRESHARED_KEY_PATTERN = /^[A-Za-z0-9+/]{43}=$/;
+const CLIENT_NAME_PATTERN = /^[A-Za-z0-9_@][A-Za-z0-9._@-]*$/;
+const IPV4_PATTERN = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+const FIELD_PATTERN = /^\s*([A-Za-z]+)\s*=\s*(.*?)\s*$/;
+const PEER_BEGIN_PATTERN = /^### begin ([^ ]+) ###\s*$/;
+const PEER_END_PATTERN = /^### end ([^ ]+) ###\s*$/;
 
-export interface WgPeer {
-  allowedIps: string[];
-  ip: string;
+export interface WireGuardPeer {
+  allowedIpAddresses: string[];
+  ipAddress: string;
   name: string;
-  psk: string | null;
+  preSharedKey: string | null;
   publicKey: string;
 }
 
-interface PeerBlock extends WgPeer {
+interface PeerBlock extends WireGuardPeer {
   end: number;
-  pskLine: number;
+  preSharedKeyLine: number;
   publicKeyLine: number;
   start: number;
 }
 
 interface ClientConfig {
-  psk: string | null;
-  pskLine: number;
+  preSharedKey: string | null;
+  preSharedKeyLine: number;
 }
 
-export interface WgInventoryRow {
-  copy: 'different' | 'missing' | 'ok';
-  handshakeSec: number;
-  ip: string;
+export interface WireGuardInventoryRow {
+  clientCopyState: 'different' | 'missing' | 'ok';
+  handshakeSeconds: number;
+  ipAddress: string;
   name: string;
-  psk: 'different' | 'missing' | 'ok';
+  preSharedKeyState: 'different' | 'missing' | 'ok';
 }
 
-const fail = (message: string): never => {
+const throwFailure = (message: string): never => {
   throw new NxdError('failed', message);
 };
 
@@ -69,48 +69,48 @@ const required = <T>(value: T | null | undefined, message: string): T => {
   return value;
 };
 
-const notFound = (message: string): never => {
+const throwNotFound = (message: string): never => {
   throw new NxdError('not-found', message);
 };
 
-const usage = (message: string): never => {
+const throwUsage = (message: string): never => {
   throw new NxdError('usage', message);
 };
 
-const wgConfPath = (ctx: ServerContext): string => {
-  return join(ctx.wireguardDir, 'wg0.conf');
+const serverConfigPath = (context: ServerContext): string => {
+  return join(context.wireguardDir, 'wg0.conf');
 };
 
-const keyPath = (ctx: ServerContext, name: string): string => {
-  return join(ctx.wireguardDir, 'keys', `${name}_psk`);
+const keyPath = (context: ServerContext, name: string): string => {
+  return join(context.wireguardDir, 'keys', `${name}_psk`);
 };
 
-const clientPath = (ctx: ServerContext, name: string): string => {
-  return join(ctx.wireguardDir, 'configs', `${name}.conf`);
+const clientPath = (context: ServerContext, name: string): string => {
+  return join(context.wireguardDir, 'configs', `${name}.conf`);
 };
 
-const transferPath = (ctx: ServerContext, name: string): string => {
-  return join(ctx.wireguardTransferDir, `${name}.conf`);
+const transferPath = (context: ServerContext, name: string): string => {
+  return join(context.wireguardTransferDir, `${name}.conf`);
 };
 
-const statePath = (ctx: ServerContext, name: string): string => {
-  return join(ctx.wireguardDir, 'psk-state', name);
+const statePath = (context: ServerContext, name: string): string => {
+  return join(context.wireguardDir, 'psk-state', name);
 };
 
-const backupDirPath = (ctx: ServerContext): string => {
-  return join(ctx.wireguardDir, 'psk-backups');
+const backupDirPath = (context: ServerContext): string => {
+  return join(context.wireguardDir, 'psk-backups');
 };
 
-const lockPath = (ctx: ServerContext): string => {
-  return join(ctx.wireguardDir, '.wg-psk.lock');
+const lockPath = (context: ServerContext): string => {
+  return join(context.wireguardDir, '.wg-psk.lock');
 };
 
-const validIpv4 = (value: string): boolean => {
-  const m = IPV4_RE.exec(value);
-  if (m === null) {
+const isValidIpv4Address = (value: string): boolean => {
+  const match = IPV4_PATTERN.exec(value);
+  if (match === null) {
     return false;
   }
-  return m.slice(1).every((part) => Number(part) <= 255);
+  return match.slice(1).every((part) => Number(part) <= 255);
 };
 
 const parseAllowedIps = (value: string): string[] => {
@@ -120,14 +120,14 @@ const parseAllowedIps = (value: string): string[] => {
     .filter((part) => part !== '');
 };
 
-const firstPeerIp = (allowedIps: string[]): string => {
-  for (const allowed of allowedIps) {
-    const m = /^(\d{1,3}(?:\.\d{1,3}){3})\/32$/.exec(allowed);
-    if (m !== null && validIpv4(m[1])) {
-      return m[1];
+const firstPeerIpAddress = (allowedIpAddresses: string[]): string => {
+  for (const allowed of allowedIpAddresses) {
+    const match = /^(\d{1,3}(?:\.\d{1,3}){3})\/32$/.exec(allowed);
+    if (match !== null && isValidIpv4Address(match[1])) {
+      return match[1];
     }
   }
-  return fail('wireguard peer has no IPv4 /32 address');
+  return throwFailure('wireguard peer has no IPv4 /32 address');
 };
 
 const parsePeerBlock = (
@@ -138,12 +138,12 @@ const parsePeerBlock = (
 ): PeerBlock => {
   let publicKey: string | null = null;
   let publicKeyLine = -1;
-  let psk: string | null = null;
-  let pskLine = -1;
+  let preSharedKey: string | null = null;
+  let preSharedKeyLine = -1;
   let allowedValue: string | null = null;
-  for (let i = start + 1; i < end; i++) {
-    const line = lines[i] ?? '';
-    const field = FIELD_RE.exec(line);
+  for (let lineIndex = start + 1; lineIndex < end; lineIndex++) {
+    const line = lines[lineIndex] ?? '';
+    const field = FIELD_PATTERN.exec(line);
     if (field === null) {
       continue;
     }
@@ -151,19 +151,19 @@ const parsePeerBlock = (
     const value = field[2];
     if (key === 'PublicKey') {
       if (publicKey !== null) {
-        fail('wireguard peer has duplicate PublicKey');
+        throwFailure('wireguard peer has duplicate PublicKey');
       }
       publicKey = value;
-      publicKeyLine = i;
+      publicKeyLine = lineIndex;
     } else if (key === 'PresharedKey') {
-      if (psk !== null) {
-        fail('wireguard peer has duplicate PresharedKey');
+      if (preSharedKey !== null) {
+        throwFailure('wireguard peer has duplicate PresharedKey');
       }
-      psk = value;
-      pskLine = i;
+      preSharedKey = value;
+      preSharedKeyLine = lineIndex;
     } else if (key === 'AllowedIPs') {
       if (allowedValue !== null) {
-        fail('wireguard peer has duplicate AllowedIPs');
+        throwFailure('wireguard peer has duplicate AllowedIPs');
       }
       allowedValue = value;
     }
@@ -173,14 +173,14 @@ const parsePeerBlock = (
     allowedValue,
     'wireguard peer has no AllowedIPs',
   );
-  const allowedIps = parseAllowedIps(allowedValueText);
+  const allowedIpAddresses = parseAllowedIps(allowedValueText);
   return {
-    allowedIps,
+    allowedIpAddresses,
     end,
-    ip: firstPeerIp(allowedIps),
+    ipAddress: firstPeerIpAddress(allowedIpAddresses),
     name,
-    psk,
-    pskLine,
+    preSharedKey,
+    preSharedKeyLine,
     publicKey: publicKeyValue,
     publicKeyLine,
     start,
@@ -190,60 +190,60 @@ const parsePeerBlock = (
 const parseServerConfig = (text: string): PeerBlock[] => {
   const lines = text.split('\n');
   const peers: PeerBlock[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const begin = BEGIN_RE.exec(lines[i] ?? '');
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+    const begin = PEER_BEGIN_PATTERN.exec(lines[lineIndex] ?? '');
     if (begin === null) {
       continue;
     }
     const name = begin[1];
-    if (!CLIENT_NAME_RE.test(name)) {
-      fail('wireguard peer name is invalid');
+    if (!CLIENT_NAME_PATTERN.test(name)) {
+      throwFailure('wireguard peer name is invalid');
     }
     if (peers.some((peer) => peer.name === name)) {
-      fail('wireguard peer name is not unique');
+      throwFailure('wireguard peer name is not unique');
     }
     let end = -1;
-    for (let j = i + 1; j < lines.length; j++) {
-      const marker = END_RE.exec(lines[j] ?? '');
+    for (let endIndex = lineIndex + 1; endIndex < lines.length; endIndex++) {
+      const marker = PEER_END_PATTERN.exec(lines[endIndex] ?? '');
       if (marker !== null) {
         if (marker[1] !== name) {
-          fail('wireguard peer block ends with a different name');
+          throwFailure('wireguard peer block ends with a different name');
         }
-        end = j;
+        end = endIndex;
         break;
       }
-      if (BEGIN_RE.test(lines[j] ?? '')) {
-        fail('wireguard peer block is not closed');
+      if (PEER_BEGIN_PATTERN.test(lines[endIndex] ?? '')) {
+        throwFailure('wireguard peer block is not closed');
       }
     }
     if (end < 0) {
-      fail('wireguard peer block is not closed');
+      throwFailure('wireguard peer block is not closed');
     }
-    peers.push(parsePeerBlock(lines, i, end, name));
-    i = end;
+    peers.push(parsePeerBlock(lines, lineIndex, end, name));
+    lineIndex = end;
   }
   return peers;
 };
 
-const readServerConfig = (ctx: ServerContext): string => {
+const readServerConfig = (context: ServerContext): string => {
   return required(
-    readIfExists(wgConfPath(ctx)),
+    readIfExists(serverConfigPath(context)),
     'wireguard server config is missing',
   );
 };
 
-const loadPeers = (ctx: ServerContext): PeerBlock[] => {
-  return parseServerConfig(readServerConfig(ctx));
+const readPeerBlocks = (context: ServerContext): PeerBlock[] => {
+  return parseServerConfig(readServerConfig(context));
 };
 
 const parseClientConfig = (text: string): ClientConfig => {
   const lines = text.split('\n');
   let inPeer = false;
   let peerSections = 0;
-  let psk: string | null = null;
-  let pskLine = -1;
-  for (let i = 0; i < lines.length; i++) {
-    const trimmed = (lines[i] ?? '').trim();
+  let preSharedKey: string | null = null;
+  let preSharedKeyLine = -1;
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+    const trimmed = (lines[lineIndex] ?? '').trim();
     if (trimmed === '[Peer]') {
       peerSections++;
       inPeer = true;
@@ -256,65 +256,73 @@ const parseClientConfig = (text: string): ClientConfig => {
     if (!inPeer) {
       continue;
     }
-    const field = FIELD_RE.exec(lines[i] ?? '');
+    const field = FIELD_PATTERN.exec(lines[lineIndex] ?? '');
     if (field === null || field[1] !== 'PresharedKey') {
       continue;
     }
-    if (psk !== null) {
-      fail('wireguard client config has duplicate PresharedKey');
+    if (preSharedKey !== null) {
+      throwFailure('wireguard client config has duplicate PresharedKey');
     }
-    psk = field[2];
-    pskLine = i;
+    preSharedKey = field[2];
+    preSharedKeyLine = lineIndex;
   }
   if (peerSections !== 1) {
-    fail('wireguard client config has no single [Peer] section');
+    throwFailure('wireguard client config has no single [Peer] section');
   }
-  return { psk, pskLine };
+  return { preSharedKey, preSharedKeyLine };
 };
 
-const resolvePeer = (peers: PeerBlock[], ref: string): PeerBlock => {
-  if (ref === '') {
-    usage('usage: wg-psk <inventory|rotate|verify|rollback> [peer]');
+const resolvePeer = (peers: PeerBlock[], peerReference: string): PeerBlock => {
+  if (peerReference === '') {
+    throwUsage('usage: wg-psk <inventory|rotate|verify|rollback> [peer]');
   }
-  const named = peers.find((peer) => peer.name === ref);
+  const named = peers.find((peer) => peer.name === peerReference);
   if (named !== undefined) {
-    if (validIpv4(ref) && named.ip !== ref) {
-      fail(`wireguard peer reference is ambiguous: ${ref}`);
+    if (
+      isValidIpv4Address(peerReference) &&
+      named.ipAddress !== peerReference
+    ) {
+      throwFailure(`wireguard peer reference is ambiguous: ${peerReference}`);
     }
     return named;
   }
-  if (validIpv4(ref)) {
+  if (isValidIpv4Address(peerReference)) {
     const matches = peers.filter((peer) =>
-      peer.allowedIps.some((allowed) => allowed === `${ref}/32`),
+      peer.allowedIpAddresses.some(
+        (allowed) => allowed === `${peerReference}/32`,
+      ),
     );
     if (matches.length === 1) {
-      return matches[0] ?? notFound('wireguard peer not found');
+      return matches[0] ?? throwNotFound('wireguard peer not found');
     }
     if (matches.length > 1) {
-      fail('wireguard peer address is not unique');
+      throwFailure('wireguard peer address is not unique');
     }
   }
-  return notFound(`wireguard peer not found: ${ref}`);
+  return throwNotFound(`wireguard peer not found: ${peerReference}`);
 };
 
-const wgShow = async (ctx: ServerContext, what: string): Promise<string> => {
+const readWireGuardShowOutput = async (
+  context: ServerContext,
+  what: string,
+): Promise<string> => {
   const result = await run([programPaths.wg, 'show', 'wg0', what], {
     allowFail: true,
-    runner: ctx.dependencies.runner,
+    runner: context.dependencies.runner,
     stderr: 'ignore',
   });
   return result.stdout;
 };
 
-const runtimeMaps = async (
-  ctx: ServerContext,
+const readRuntimeKeyStates = async (
+  context: ServerContext,
 ): Promise<{
   handshakes: Map<string, number>;
   pskByPublicKey: Map<string, string>;
 }> => {
   const pskByPublicKey = new Map<string, string>();
   for (const row of parseWireGuardShowRows(
-    await wgShow(ctx, 'preshared-keys'),
+    await readWireGuardShowOutput(context, 'preshared-keys'),
   )) {
     if (row.value !== '') {
       pskByPublicKey.set(row.key, row.value);
@@ -322,17 +330,17 @@ const runtimeMaps = async (
   }
   const handshakes = new Map<string, number>();
   for (const row of parseWireGuardShowRows(
-    await wgShow(ctx, 'latest-handshakes'),
+    await readWireGuardShowOutput(context, 'latest-handshakes'),
   )) {
-    const t = parseLeadingNumber(row.value);
-    if (t > 0) {
-      handshakes.set(row.key, t);
+    const handshakeSeconds = parseLeadingNumber(row.value);
+    if (handshakeSeconds > 0) {
+      handshakes.set(row.key, handshakeSeconds);
     }
   }
   return { handshakes, pskByPublicKey };
 };
 
-const filePsk = (path: string): string | null => {
+const readKeyFilePreSharedKey = (path: string): string | null => {
   const text = readIfExists(path);
   if (text === null) {
     return null;
@@ -341,61 +349,66 @@ const filePsk = (path: string): string | null => {
   return value === '' ? null : value;
 };
 
-const clientPsk = (path: string): string | null => {
+const readClientPreSharedKey = (path: string): string | null => {
   const text = readIfExists(path);
   if (text === null) {
     return null;
   }
   try {
-    return parseClientConfig(text).psk;
+    return parseClientConfig(text).preSharedKey;
   } catch {
     return null;
   }
 };
 
-type PskState = 'different' | 'missing' | 'ok';
+type PreSharedKeyState = 'different' | 'missing' | 'ok';
 
-const keyState = (
-  ctx: ServerContext,
+const keyFileState = (
+  context: ServerContext,
   name: string,
   expected: string,
-): PskState => {
-  const text = readIfExists(keyPath(ctx, name));
+): PreSharedKeyState => {
+  const text = readIfExists(keyPath(context, name));
   if (text === null) {
     return 'missing';
   }
   return text.trim() === expected ? 'ok' : 'different';
 };
 
-const clientState = (path: string, expected: string): PskState => {
+const clientConfigState = (
+  path: string,
+  expected: string,
+): PreSharedKeyState => {
   const text = readIfExists(path);
   if (text === null) {
     return 'missing';
   }
   try {
-    const psk = parseClientConfig(text).psk;
-    if (psk === null) {
+    const preSharedKey = parseClientConfig(text).preSharedKey;
+    if (preSharedKey === null) {
       return 'missing';
     }
-    return psk === expected ? 'ok' : 'different';
+    return preSharedKey === expected ? 'ok' : 'different';
   } catch {
     return 'different';
   }
 };
 
-const transferState = (
-  ctx: ServerContext,
+const transferConfigState = (
+  context: ServerContext,
   name: string,
   expected: string,
-): WgInventoryRow['copy'] => {
-  const path = transferPath(ctx, name);
+): WireGuardInventoryRow['clientCopyState'] => {
+  const path = transferPath(context, name);
   if (!existsSync(path)) {
     return 'missing';
   }
-  return clientState(path, expected);
+  return clientConfigState(path, expected);
 };
 
-const worstState = (states: PskState[]): PskState => {
+const worstPreSharedKeyState = (
+  states: PreSharedKeyState[],
+): PreSharedKeyState => {
   if (states.includes('different')) {
     return 'different';
   }
@@ -405,150 +418,178 @@ const worstState = (states: PskState[]): PskState => {
   return 'ok';
 };
 
-export const inventoryPsk = async (
-  ctx: ServerContext,
-): Promise<{ ok: boolean; rows: WgInventoryRow[] }> => {
-  const peers = loadPeers(ctx).sort((a, b) => {
-    return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+export const inventoryPreSharedKeys = async (
+  context: ServerContext,
+): Promise<{ ok: boolean; rows: WireGuardInventoryRow[] }> => {
+  const peers = readPeerBlocks(context).sort((first, second) => {
+    return first.name < second.name ? -1 : first.name > second.name ? 1 : 0;
   });
-  const runtime = await runtimeMaps(ctx);
-  const rows: WgInventoryRow[] = [];
+  const runtime = await readRuntimeKeyStates(context);
+  const rows: WireGuardInventoryRow[] = [];
   let ok = true;
-  const seenPsks = new Map<string, string>();
+  const seenPreSharedKeys = new Map<string, string>();
   for (const peer of peers) {
-    if (peer.psk !== null) {
-      const other = seenPsks.get(peer.psk);
+    if (peer.preSharedKey !== null) {
+      const other = seenPreSharedKeys.get(peer.preSharedKey);
       if (other !== undefined && other !== peer.name) {
-        fail(`wireguard peers share a PresharedKey: ${peer.name}, ${other}`);
+        throwFailure(
+          `wireguard peers share a PresharedKey: ${peer.name}, ${other}`,
+        );
       }
-      seenPsks.set(peer.psk, peer.name);
+      seenPreSharedKeys.set(peer.preSharedKey, peer.name);
     }
   }
 
   for (const peer of peers) {
-    const expected = peer.psk;
-    let psk: WgInventoryRow['psk'] = 'missing';
-    let copy: WgInventoryRow['copy'] = 'missing';
+    const expected = peer.preSharedKey;
+    let preSharedKeyState: WireGuardInventoryRow['preSharedKeyState'] =
+      'missing';
+    let clientCopyState: WireGuardInventoryRow['clientCopyState'] = 'missing';
     if (expected !== null) {
       const runtimeValue = runtime.pskByPublicKey.get(peer.publicKey) ?? null;
-      psk = worstState([
-        keyState(ctx, peer.name, expected),
-        clientState(clientPath(ctx, peer.name), expected),
+      preSharedKeyState = worstPreSharedKeyState([
+        keyFileState(context, peer.name, expected),
+        clientConfigState(clientPath(context, peer.name), expected),
         runtimeValue === null
           ? 'missing'
           : runtimeValue === expected
             ? 'ok'
             : 'different',
       ]);
-      copy = transferState(ctx, peer.name, expected);
+      clientCopyState = transferConfigState(context, peer.name, expected);
     }
-    const handshakeSec = runtime.handshakes.get(peer.publicKey) ?? 0;
-    if (psk !== 'ok' || copy === 'different') {
+    const handshakeSeconds = runtime.handshakes.get(peer.publicKey) ?? 0;
+    if (preSharedKeyState !== 'ok' || clientCopyState === 'different') {
       ok = false;
     }
-    rows.push({ copy, handshakeSec, ip: peer.ip, name: peer.name, psk });
+    rows.push({
+      clientCopyState,
+      handshakeSeconds,
+      ipAddress: peer.ipAddress,
+      name: peer.name,
+      preSharedKeyState,
+    });
   }
 
   return { ok, rows };
 };
 
-export const inventoryLine = (row: WgInventoryRow, nowSec: number): string => {
+export const formatInventoryLine = (
+  row: WireGuardInventoryRow,
+  nowSeconds: number,
+): string => {
   const age =
-    row.handshakeSec === 0 ? 'never' : formatAge(nowSec - row.handshakeSec);
-  return `peer ip=${row.ip} psk ${row.psk} copy ${row.copy} handshake ${age}`;
+    row.handshakeSeconds === 0
+      ? 'never'
+      : formatAge(nowSeconds - row.handshakeSeconds);
+  return `peer ip=${row.ipAddress} psk ${row.preSharedKeyState} copy ${row.clientCopyState} handshake ${age}`;
 };
 
-const replacePskLine = (line: string, psk: string): string => {
-  return line.replace(/(\bPresharedKey\s*=\s*)\S+/, `$1${psk}`);
+const replacePreSharedKeyLine = (
+  line: string,
+  preSharedKey: string,
+): string => {
+  return line.replace(/(\bPresharedKey\s*=\s*)\S+/, `$1${preSharedKey}`);
 };
 
 const updateServerConfig = (
   text: string,
   name: string,
-  psk: string,
+  preSharedKey: string,
 ): string => {
   const peers = parseServerConfig(text);
   const peer = required(
     peers.find((candidate) => candidate.name === name),
     `wireguard peer not found: ${name}`,
   );
-  if (peer.pskLine < 0) {
-    fail(`wireguard peer has no PresharedKey: ${name}`);
+  if (peer.preSharedKeyLine < 0) {
+    throwFailure(`wireguard peer has no PresharedKey: ${name}`);
   }
   const lines = text.split('\n');
-  lines[peer.pskLine] = replacePskLine(lines[peer.pskLine] ?? '', psk);
+  lines[peer.preSharedKeyLine] = replacePreSharedKeyLine(
+    lines[peer.preSharedKeyLine] ?? '',
+    preSharedKey,
+  );
   return lines.join('\n');
 };
 
-const updateClientConfig = (text: string, psk: string): string => {
+const updateClientConfig = (text: string, preSharedKey: string): string => {
   const parsed = parseClientConfig(text);
-  if (parsed.pskLine < 0) {
-    fail('wireguard client config has no PresharedKey');
+  if (parsed.preSharedKeyLine < 0) {
+    throwFailure('wireguard client config has no PresharedKey');
   }
   const lines = text.split('\n');
-  lines[parsed.pskLine] = replacePskLine(lines[parsed.pskLine] ?? '', psk);
+  lines[parsed.preSharedKeyLine] = replacePreSharedKeyLine(
+    lines[parsed.preSharedKeyLine] ?? '',
+    preSharedKey,
+  );
   return lines.join('\n');
 };
 
-const writePreserving = (path: string, content: string): void => {
-  const st = statSync(path);
-  atomicWrite(path, content, st.mode & 0o777);
-  chownSync(path, st.uid, st.gid);
+const writeFilePreservingMetadata = (path: string, content: string): void => {
+  const fileMetadata = statSync(path);
+  atomicWrite(path, content, fileMetadata.mode & 0o777);
+  chownSync(path, fileMetadata.uid, fileMetadata.gid);
 };
 
-const writeTransfer = (
-  ctx: ServerContext,
+const writeTransferConfig = (
+  context: ServerContext,
   name: string,
   content: string,
 ): void => {
-  const path = transferPath(ctx, name);
+  const path = transferPath(context, name);
   if (!existsSync(path)) {
-    const dir = statSync(ctx.wireguardTransferDir);
+    const dir = statSync(context.wireguardTransferDir);
     atomicWrite(path, content, 0o640);
     chownSync(path, dir.uid, dir.gid);
     return;
   }
-  writePreserving(path, content);
+  writeFilePreservingMetadata(path, content);
 };
 
-const writePeerPskFiles = (
-  ctx: ServerContext,
+const writePeerPreSharedKeyFiles = (
+  context: ServerContext,
   name: string,
-  psk: string,
+  preSharedKey: string,
 ): void => {
-  const serverText = readServerConfig(ctx);
-  writePreserving(wgConfPath(ctx), updateServerConfig(serverText, name, psk));
-  const keyFile = keyPath(ctx, name);
-  writePreserving(keyFile, `${psk}\n`);
+  const serverText = readServerConfig(context);
+  writeFilePreservingMetadata(
+    serverConfigPath(context),
+    updateServerConfig(serverText, name, preSharedKey),
+  );
+  const keyFile = keyPath(context, name);
+  writeFilePreservingMetadata(keyFile, `${preSharedKey}\n`);
 
-  const clientFile = clientPath(ctx, name);
+  const clientFile = clientPath(context, name);
   const clientText = required(
     readIfExists(clientFile),
     `wireguard client config is missing: ${clientFile}`,
   );
-  const updatedClient = updateClientConfig(clientText, psk);
-  writePreserving(clientFile, updatedClient);
-  writeTransfer(ctx, name, updatedClient);
+  const updatedClient = updateClientConfig(clientText, preSharedKey);
+  writeFilePreservingMetadata(clientFile, updatedClient);
+  writeTransferConfig(context, name, updatedClient);
 };
 
-const genPsk = async (ctx: ServerContext): Promise<string> => {
+const generatePreSharedKey = async (
+  context: ServerContext,
+): Promise<string> => {
   const result = await run([programPaths.wg, 'genpsk'], {
     allowFail: true,
-    runner: ctx.dependencies.runner,
+    runner: context.dependencies.runner,
     stderr: 'ignore',
   });
   if (result.code !== 0 || result.signal !== null) {
-    fail('wireguard key generation failed');
+    throwFailure('wireguard key generation failed');
   }
-  const psk = result.stdout.trim();
-  if (!PSK_RE.test(psk)) {
-    fail('wireguard key generation returned an invalid key');
+  const preSharedKey = result.stdout.trim();
+  if (!PRESHARED_KEY_PATTERN.test(preSharedKey)) {
+    throwFailure('wireguard key generation returned an invalid key');
   }
-  return psk;
+  return preSharedKey;
 };
 
-const applyRuntime = async (
-  ctx: ServerContext,
+const applyRuntimePreSharedKey = async (
+  context: ServerContext,
   peer: PeerBlock,
   name: string,
 ): Promise<void> => {
@@ -560,64 +601,69 @@ const applyRuntime = async (
       'peer',
       peer.publicKey,
       'preshared-key',
-      keyPath(ctx, name),
+      keyPath(context, name),
     ],
     {
       allowFail: true,
-      runner: ctx.dependencies.runner,
+      runner: context.dependencies.runner,
       stderr: 'ignore',
     },
   );
   if (result.code !== 0 || result.signal !== null) {
-    fail('wireguard runtime update failed');
+    throwFailure('wireguard runtime update failed');
   }
 };
 
-const writeCompletion = (ctx: ServerContext, name: string): void => {
-  const dir = join(ctx.wireguardDir, 'psk-state');
+const writeCompletion = (context: ServerContext, name: string): void => {
+  const dir = join(context.wireguardDir, 'psk-state');
   mkdirSync(dir, { mode: 0o700, recursive: true });
   chmodSync(dir, 0o700);
   atomicWrite(
-    statePath(ctx, name),
-    `${ctx.dependencies.nowMilliseconds ?? Date.now()}\n`,
+    statePath(context, name),
+    `${context.dependencies.nowMilliseconds ?? Date.now()}\n`,
     0o600,
   );
 };
 
-const rollbackFilesAndRuntime = async (
-  ctx: ServerContext,
+// restore the previous key to files and runtime; returns a joined list of
+// problems, or null when the rollback is clean
+const rollbackPreSharedKeyFilesAndRuntime = async (
+  context: ServerContext,
   peer: PeerBlock,
-  psk: string,
+  preSharedKey: string,
 ): Promise<string | null> => {
   const problems: string[] = [];
   try {
-    writePeerPskFiles(ctx, peer.name, psk);
+    writePeerPreSharedKeyFiles(context, peer.name, preSharedKey);
   } catch (err) {
     problems.push(errorText(err));
   }
   try {
-    await applyRuntime(ctx, peer, peer.name);
+    await applyRuntimePreSharedKey(context, peer, peer.name);
   } catch (err) {
     problems.push(errorText(err));
   }
   return problems.length === 0 ? null : problems.join('; ');
 };
 
-const applyWithRollback = async (
-  ctx: ServerContext,
+// write the new key everywhere, then roll back to the previous key when
+// any step fails — a half-rotated peer would leave the client unable to
+// connect
+const applyPreSharedKeyWithRollback = async (
+  context: ServerContext,
   peer: PeerBlock,
-  psk: string,
-  previousPsk: string,
+  preSharedKey: string,
+  previousPreSharedKey: string,
 ): Promise<void> => {
   try {
-    writePeerPskFiles(ctx, peer.name, psk);
-    await applyRuntime(ctx, peer, peer.name);
-    writeCompletion(ctx, peer.name);
+    writePeerPreSharedKeyFiles(context, peer.name, preSharedKey);
+    await applyRuntimePreSharedKey(context, peer, peer.name);
+    writeCompletion(context, peer.name);
   } catch (err) {
-    const rollbackProblem = await rollbackFilesAndRuntime(
-      ctx,
+    const rollbackProblem = await rollbackPreSharedKeyFilesAndRuntime(
+      context,
       peer,
-      previousPsk,
+      previousPreSharedKey,
     );
     if (rollbackProblem !== null) {
       throw new NxdError(
@@ -629,165 +675,197 @@ const applyWithRollback = async (
   }
 };
 
-const createBackup = (
-  ctx: ServerContext,
+const createPreSharedKeyBackup = (
+  context: ServerContext,
   peer: PeerBlock,
-  psk: string,
+  preSharedKey: string,
 ): string => {
-  const stamp = String(ctx.dependencies.nowMilliseconds ?? Date.now());
-  const dir = join(backupDirPath(ctx), `${stamp}-${peer.ip}`);
-  mkdirSync(backupDirPath(ctx), { mode: 0o700, recursive: true });
-  chmodSync(backupDirPath(ctx), 0o700);
+  const stamp = String(context.dependencies.nowMilliseconds ?? Date.now());
+  const dir = join(backupDirPath(context), `${stamp}-${peer.ipAddress}`);
+  mkdirSync(backupDirPath(context), { mode: 0o700, recursive: true });
+  chmodSync(backupDirPath(context), 0o700);
   mkdirSync(dir, { mode: 0o700 });
   const backupFile = join(dir, `${peer.name}_psk`);
-  atomicWrite(backupFile, `${psk}\n`, 0o600);
+  atomicWrite(backupFile, `${preSharedKey}\n`, 0o600);
   return dir;
 };
 
-export const rotatePsk = async (
-  ctx: ServerContext,
-  ref: string,
+export const rotatePreSharedKey = async (
+  context: ServerContext,
+  peerReference: string,
 ): Promise<{ backupDir: string; clientPath: string }> => {
   return withFileLock(
-    ctx,
-    lockPath(ctx),
+    context,
+    lockPath(context),
     { busy: 'another wg-psk command is running', waitMs: 1000 },
     async () => {
-      const peer = resolvePeer(loadPeers(ctx), ref);
-      const previousPsk = required(
-        peer.psk,
+      const peer = resolvePeer(readPeerBlocks(context), peerReference);
+      const previousPreSharedKey = required(
+        peer.preSharedKey,
         `wireguard peer has no valid PresharedKey: ${peer.name}`,
       );
-      if (!PSK_RE.test(previousPsk)) {
-        fail(`wireguard peer has no valid PresharedKey: ${peer.name}`);
+      if (!PRESHARED_KEY_PATTERN.test(previousPreSharedKey)) {
+        throwFailure(`wireguard peer has no valid PresharedKey: ${peer.name}`);
       }
       const paths = {
-        client: clientPath(ctx, peer.name),
-        key: keyPath(ctx, peer.name),
-        transfer: transferPath(ctx, peer.name),
+        client: clientPath(context, peer.name),
+        key: keyPath(context, peer.name),
+        transfer: transferPath(context, peer.name),
       };
-      const keyValue = filePsk(paths.key);
-      const clientValue = clientPsk(paths.client);
+      const keyValue = readKeyFilePreSharedKey(paths.key);
+      const clientValue = readClientPreSharedKey(paths.client);
       const transferText = readIfExists(paths.transfer);
       const transferValue =
-        transferText === null ? null : clientPsk(paths.transfer);
+        transferText === null ? null : readClientPreSharedKey(paths.transfer);
       if (
-        keyValue !== peer.psk ||
-        clientValue !== peer.psk ||
-        (transferText !== null && transferValue !== peer.psk)
+        keyValue !== peer.preSharedKey ||
+        clientValue !== peer.preSharedKey ||
+        (transferText !== null && transferValue !== peer.preSharedKey)
       ) {
-        fail('wireguard peer files do not match the server config');
+        throwFailure('wireguard peer files do not match the server config');
       }
-      const psk = await genPsk(ctx);
-      const backupDir = createBackup(ctx, peer, previousPsk);
-      await applyWithRollback(ctx, peer, psk, previousPsk);
+      const preSharedKey = await generatePreSharedKey(context);
+      const backupDir = createPreSharedKeyBackup(
+        context,
+        peer,
+        previousPreSharedKey,
+      );
+      await applyPreSharedKeyWithRollback(
+        context,
+        peer,
+        preSharedKey,
+        previousPreSharedKey,
+      );
       return { backupDir, clientPath: paths.transfer };
     },
   );
 };
 
-const latestBackup = (ctx: ServerContext, peer: PeerBlock): string => {
-  const root = backupDirPath(ctx);
+const findLatestPreSharedKeyBackup = (
+  context: ServerContext,
+  peer: PeerBlock,
+): string => {
+  const root = backupDirPath(context);
   let names: string[] = [];
   try {
     names = readdirSync(root);
   } catch {
-    notFound('wireguard rollback copy not found');
+    throwNotFound('wireguard rollback copy not found');
   }
-  const suffix = `-${peer.ip}`;
+  const suffix = `-${peer.ipAddress}`;
   const candidates = names
     .filter((name) => /^\d+-.+$/.test(name) && name.endsWith(suffix))
-    .sort((a, b) => {
-      const at = Number(a.split('-')[0] ?? 0);
-      const bt = Number(b.split('-')[0] ?? 0);
-      return bt - at;
+    .sort((first, second) => {
+      const firstTimestamp = Number(first.split('-')[0] ?? 0);
+      const secondTimestamp = Number(second.split('-')[0] ?? 0);
+      return secondTimestamp - firstTimestamp;
     });
   return join(
     root,
-    candidates.at(0) ?? notFound('wireguard rollback copy not found'),
+    candidates.at(0) ?? throwNotFound('wireguard rollback copy not found'),
   );
 };
 
-const rollbackPskValue = (ctx: ServerContext, peer: PeerBlock): string => {
-  const dir = latestBackup(ctx, peer);
+const readRollbackPreSharedKey = (
+  context: ServerContext,
+  peer: PeerBlock,
+): string => {
+  const dir = findLatestPreSharedKeyBackup(context, peer);
   const entries = readdirSync(dir);
   const expected = `${peer.name}_psk`;
   if (entries.length !== 1 || entries[0] !== expected) {
-    fail('wireguard rollback copy is not clean');
+    throwFailure('wireguard rollback copy is not clean');
   }
-  const psk = required(
-    filePsk(join(dir, expected)),
+  const preSharedKey = required(
+    readKeyFilePreSharedKey(join(dir, expected)),
     'wireguard rollback copy has an invalid key',
   );
-  if (!PSK_RE.test(psk)) {
-    fail('wireguard rollback copy has an invalid key');
+  if (!PRESHARED_KEY_PATTERN.test(preSharedKey)) {
+    throwFailure('wireguard rollback copy has an invalid key');
   }
-  return psk;
+  return preSharedKey;
 };
 
-export const rollbackPsk = async (
-  ctx: ServerContext,
-  ref: string,
+export const rollbackPreSharedKey = async (
+  context: ServerContext,
+  peerReference: string,
 ): Promise<{ clientPath: string }> => {
   return withFileLock(
-    ctx,
-    lockPath(ctx),
+    context,
+    lockPath(context),
     { busy: 'another wg-psk command is running', waitMs: 1000 },
     async () => {
-      const peer = resolvePeer(loadPeers(ctx), ref);
-      const previousPsk = required(
-        peer.psk,
+      const peer = resolvePeer(readPeerBlocks(context), peerReference);
+      const previousPreSharedKey = required(
+        peer.preSharedKey,
         `wireguard peer has no valid PresharedKey: ${peer.name}`,
       );
-      if (!PSK_RE.test(previousPsk)) {
-        fail(`wireguard peer has no valid PresharedKey: ${peer.name}`);
+      if (!PRESHARED_KEY_PATTERN.test(previousPreSharedKey)) {
+        throwFailure(`wireguard peer has no valid PresharedKey: ${peer.name}`);
       }
-      const psk = rollbackPskValue(ctx, peer);
-      await applyWithRollback(ctx, peer, psk, previousPsk);
-      return { clientPath: transferPath(ctx, peer.name) };
+      const preSharedKey = readRollbackPreSharedKey(context, peer);
+      await applyPreSharedKeyWithRollback(
+        context,
+        peer,
+        preSharedKey,
+        previousPreSharedKey,
+      );
+      return { clientPath: transferPath(context, peer.name) };
     },
   );
 };
 
-export const resolvePskPeer = (
-  ctx: ServerContext,
-  ref: string,
-): { ip: string; name: string } => {
-  const peer = resolvePeer(loadPeers(ctx), ref);
-  return { ip: peer.ip, name: peer.name };
+export const resolvePreSharedKeyPeer = (
+  context: ServerContext,
+  peerReference: string,
+): { ipAddress: string; name: string } => {
+  const peer = resolvePeer(readPeerBlocks(context), peerReference);
+  return { ipAddress: peer.ipAddress, name: peer.name };
 };
 
-export const verifyPsk = async (
-  ctx: ServerContext,
-  ref: string,
-): Promise<{ ageSec: number; handshakeSec: number; ip: string }> => {
-  const peer = resolvePeer(loadPeers(ctx), ref);
-  if (peer.psk === null) {
-    fail(`wireguard peer has no PresharedKey: ${peer.name}`);
+export const verifyPreSharedKey = async (
+  context: ServerContext,
+  peerReference: string,
+): Promise<{
+  ageSeconds: number;
+  handshakeSeconds: number;
+  ipAddress: string;
+}> => {
+  const peer = resolvePeer(readPeerBlocks(context), peerReference);
+  if (peer.preSharedKey === null) {
+    throwFailure(`wireguard peer has no PresharedKey: ${peer.name}`);
   }
-  const runtime = await runtimeMaps(ctx);
-  const runtimePsk = runtime.pskByPublicKey.get(peer.publicKey) ?? null;
-  if (runtimePsk !== peer.psk) {
-    fail(`verify ${peer.ip}: key mismatch`);
+  const runtime = await readRuntimeKeyStates(context);
+  const runtimePreSharedKey =
+    runtime.pskByPublicKey.get(peer.publicKey) ?? null;
+  if (runtimePreSharedKey !== peer.preSharedKey) {
+    throwFailure(`verify ${peer.ipAddress}: key mismatch`);
   }
-  const completionText = readIfExists(statePath(ctx, peer.name));
-  const completionMs = Number((completionText ?? '').trim());
-  if (!Number.isSafeInteger(completionMs) || completionMs <= 0) {
-    fail(`verify ${peer.ip}: no rotation time recorded`);
+  const completionText = readIfExists(statePath(context, peer.name));
+  const completionMilliseconds = Number((completionText ?? '').trim());
+  if (
+    !Number.isSafeInteger(completionMilliseconds) ||
+    completionMilliseconds <= 0
+  ) {
+    throwFailure(`verify ${peer.ipAddress}: no rotation time recorded`);
   }
-  const handshakeSec = runtime.handshakes.get(peer.publicKey) ?? 0;
-  const nowSec = Math.floor(
-    (ctx.dependencies.nowMilliseconds ?? Date.now()) / 1000,
+  const handshakeSeconds = runtime.handshakes.get(peer.publicKey) ?? 0;
+  const nowSeconds = Math.floor(
+    (context.dependencies.nowMilliseconds ?? Date.now()) / 1000,
   );
   if (
-    handshakeSec === 0 ||
-    nowSec - handshakeSec >= WIREGUARD_ACTIVE_SECONDS ||
-    handshakeSec * 1000 <= completionMs
+    handshakeSeconds === 0 ||
+    nowSeconds - handshakeSeconds >= WIREGUARD_ACTIVE_SECONDS ||
+    handshakeSeconds * 1000 <= completionMilliseconds
   ) {
-    fail(`verify ${peer.ip}: no post-change handshake`);
+    throwFailure(`verify ${peer.ipAddress}: no post-change handshake`);
   }
-  return { ageSec: nowSec - handshakeSec, handshakeSec, ip: peer.ip };
+  return {
+    ageSeconds: nowSeconds - handshakeSeconds,
+    handshakeSeconds,
+    ipAddress: peer.ipAddress,
+  };
 };
 
-export const wgPskUsage =
+export const wireGuardPreSharedKeyUsage =
   'usage: wg-psk inventory | rotate <peer> | verify <peer> | rollback <peer>';

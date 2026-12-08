@@ -5,7 +5,7 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { liveEvents } from '../../core/system/events.ts';
+import { streamLiveEvents } from '../../core/system/events.ts';
 
 const USAGE = 'usage: live [seconds, min 5]';
 
@@ -19,7 +19,7 @@ export const main = async (
   if (!/^[0-9]+$/.test(raw) || !Number.isFinite(iv) || iv < 5) {
     throw new NxdError('usage', USAGE);
   }
-  await liveEvents(ctx, (line) => io.stdout.write(`${line}\n`), iv);
+  await streamLiveEvents(ctx, (line) => io.stdout.write(`${line}\n`), iv);
   return 0;
 };
 

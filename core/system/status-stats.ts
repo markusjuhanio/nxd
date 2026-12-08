@@ -1,6 +1,6 @@
-// core/system/status-stats.ts — service totals (_all) for the public page, every
-// minute: today, 7 days, 30 days and all time,
-// plus the first day with stats. Kept in RAM (/run), served by Caddy at
+// core/system/status-stats.ts — service totals (_all) for the public
+// page, every minute: today, 7 days, 30 days and all time, plus the
+// first day with stats. Kept in RAM (/run), served by Caddy at
 // /stats.json only while the public page is on.
 import { chmodSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,14 +20,13 @@ import {
 import { NxdError } from '../runtime/errors.ts';
 import { atomicWrite, forceRemoveFile, isFile } from '../runtime/fsx.ts';
 
-export const publicStats = (ctx: ServerContext): void => {
-  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
-  const outDir = ctx.nxdPublicDir;
-  const target = join(outDir, 'stats.json');
+export const writePublicStats = (context: ServerContext): void => {
+  const nowMilliseconds = context.dependencies.nowMilliseconds ?? Date.now();
+  const outputDirectory = context.nxdPublicDir;
+  const target = join(outputDirectory, 'stats.json');
 
   // page off → remove stats.json, done; an rm failure exits non-zero
-  // (NxdError → runMain)
-  if (!isFile(ctx.publicIndex)) {
+  if (!isFile(context.publicIndex)) {
     const reason = forceRemoveFile(target);
     if (reason !== null) {
       throw new NxdError('failed', `rm: cannot remove '${target}': ${reason}`);
@@ -35,36 +34,38 @@ export const publicStats = (ctx: ServerContext): void => {
     return;
   }
 
-  mkdirSync(outDir, { recursive: true });
-  chmodSync(outDir, 0o755);
+  mkdirSync(outputDirectory, { recursive: true });
+  chmodSync(outputDirectory, 0o755);
 
   // earliest stats day name (else today)
-  let first = '';
+  let firstStatsDate = '';
   try {
-    first =
-      readdirSync(ctx.statsDir)
+    firstStatsDate =
+      readdirSync(context.statsDir)
         .filter(isStatsDayFileName)
         .sort(compareStrings)[0]
         ?.slice(0, 10) ?? '';
   } catch {
     /* unreadable dir → empty */
   }
-  if (first === '') {
-    first = formatLocalDate(nowMs);
+  if (firstStatsDate === '') {
+    firstStatsDate = formatLocalDate(nowMilliseconds);
   }
 
   // _all rows for 1/7/30 days
   const parts: string[] = [];
-  for (const n of [1, 7, 30]) {
-    const all = sumStatsByKey(ctx, n, nowMs).get('_all');
-    parts.push(`{"q":${all?.queries ?? 0},"b":${all?.blocked ?? 0}}`);
+  for (const dayCount of [1, 7, 30]) {
+    const totals = sumStatsByKey(context, dayCount, nowMilliseconds).get(
+      '_all',
+    );
+    parts.push(`{"q":${totals?.queries ?? 0},"b":${totals?.blocked ?? 0}}`);
   }
 
   // all time: every glob-matched daily file's _all
-  const allTime = readAllTimeStatsTotals(ctx);
+  const allTime = readAllTimeStatsTotals(context);
   parts.push(`{"q":${allTime.queries},"b":${allTime.blocked}}`);
 
   // one JSON line, trailing newline, written atomically
-  const body = `{"updated":"${formatLocalTime(nowMs)}","from":"${first}","p":[${parts.join(',')}]}\n`;
-  atomicWrite(target, body, 0o644);
+  const outputText = `{"updated":"${formatLocalTime(nowMilliseconds)}","from":"${firstStatsDate}","p":[${parts.join(',')}]}\n`;
+  atomicWrite(target, outputText, 0o644);
 };
