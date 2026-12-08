@@ -74,9 +74,6 @@ SYSTEM
   sync-dnsdist-cert · copy cert, restart dnsdist (verifies the pair first)
   update-caddy · rebuild Caddy
   wg-psk inventory|rotate|verify|rollback · inspect or rotate WireGuard shared keys
-
-API
-  api-ctl check · system check as JSON
 `;
   assert.equal(COMMAND_LIST_TEXT, expected);
 });
