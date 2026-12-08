@@ -1,45 +1,45 @@
-## [2026-12-08 15:45] [nxd] [main] store per-table split + drop legacy migration
+## [2026-12-08 19:20] [nxd] [main] readability deep-scan repairs
 
-**Objective & Rationale**: owner request — `core/store/db.ts` is hard to navigate; remove the legacy account/user-split migration and regroup the store so each table's shape and read/write functions live in one file.
+**Objective & Rationale**: owner request — after the readability series, scan the codebase against the API style and fix remaining clever or unclear shapes without changing behavior.
 
 **Implementation Plan Summary**:
-- Plan: [store-per-table-split.md](file:///Users/markus/nxd/.agents/plans/store-per-table-split.md) — owner pre-approved implementation once plan checked; plan review 3 rounds clean (5+2 findings fixed).
-- Commit 1: delete `migrateLegacyStore`/`splitLegacyUser`/fixups from `db.ts`; small `isPreSplitStoreShape` guard refuses pre-split stores (shared with `restore-test`).
-- Commit 2: new `core/store/{guards,schema,rows}.ts` + `core/store/tables/*.ts` (one file per table); `entities.ts`/`catalog.ts` deleted; ~55 importers path-only; KI docs updated.
+- Plan: [readability-deep-scan-repairs.md](file:///Users/markus/nxd/.agents/plans/readability-deep-scan-repairs.md) — owner pre-approved implementation, commit and push; plan review round 2 clean except one low wording leftover, fixed.
+- One zero-behavior pass: full-word internal names, shared line/output helpers, clearer own-domain parsing, clearer live-event constants, and exact dnsdist local renames.
+- API JSON keys, command output, store formats, wire tags, deploy action vocabulary, and deployment layout stayed unchanged.
 
 **Walkthrough Summary**:
-- Surveyed db.ts/entities.ts/catalog.ts, all importers, tests, restore.ts, backups retention, manifest deploy coverage, and every doc reference (scout).
-- Plan review round 1: 5 findings (email-leaking verify command, missing guard test, restore-test false-PASS, stale references, owner-part wording) — all fixed; round 2: 2 low (verify count semantics, WAL-pragma ordering) — fixed; round 3 clean.
-- Implemented: migration removed from db.ts, `isPreSplitStoreShape` guard refuses pre-split stores before the WAL pragma; store split into `core/store/{guards,schema,rows}.ts` + `core/store/tables/*.ts` (one file per table); `entities.ts`/`catalog.ts` deleted; 56 files' imports repointed (worker); `restore-test` shares the detector and FAILs pre-split snapshots; KI docs + Finnish owner-doc clause updated.
+- Four scan chunks covered core, commands, server, and tests; findings were manually verified before planning.
+- Implemented through five disjoint worker chunks; fixed one lint issue in the shared own-target parser.
+- Change review round 1 found four low leftovers; all fixed. Round 2 found one low constant-placement issue; fixed. Round 3 clean.
 
 **Evidence**:
-- Verified: plan review rounds clean — `.agents/reports/plan-review-store-split.md` this session.
-- Verified: `check-plan.sh` prints `plan ok` — command output this session.
-- Verified: split commit `e6b20ad` ancestor of deployed `aa1611e`; backups prune at 7 days (`core/system/backups.ts:324`); `server/manifest` copies `core/` whole — file reads + git log this session.
-- Verified: `npm run check` green — typecheck, eslint, prettier, 764/764 tests (`node --test tests/`) this session.
-- Verified: change review #2 no findings — `.agents/reports/verification-findings.md` this session (#1 had 1 low Finnish-grammar finding, fixed).
+- Verified: `npm run check` green — typecheck, eslint, prettier, 767/767 tests this session.
+- Verified: DoT query frame bytes identical — direct comparison this session.
+- Verified: no old exact dnsdist local names remain and `maintenance`/`PORTS`/`BINDS` remain — word scan this session.
+- Verified: change review #3 no findings — `.agents/reports/verification-findings.md` this session.
+- Verified: deploy `5838985`, `file-check accept` saved 342 entries, and `check` printed `network OK · machine OK` — owner output this session.
 
 **Execution Rules**:
-- Two commits as planned; SQL moved verbatim, import paths only elsewhere; Finnish for the owner-docs clause.
+- No behavior or externally visible output change; no API/store/wire/deploy format rename; dnsdist validation happens in the server deploy gate.
 
 **Current Status / TODOs**:
-- [x] survey + plan + plan review
-- [x] commit 1 content: legacy migration removed + guard + guard test
-- [x] commit 2 content: per-table module split + import sweep + docs
-- [x] `npm run check` green
-- [x] change review + handoff
-- [x] owner: commit messages approved, deployed `eab7126`, `show-accounts | grep -c '^  '` → 1, `file-check accept` + `check` all green — owner output this session
+- [x] deep scan + verify findings
+- [x] plan + plan review
+- [x] implementation + local checks
+- [x] change review
+- [x] commit `5838985` and push
+- [x] owner deploy verification on mini
 
 **Blockers**: None
 
-**Files Modified**: core/store/{db,schema,guards,rows,publish}.ts, core/store/tables/*.ts (new), core/store/{entities,catalog}.ts (deleted), core/system/restore.ts, ~50 import-path-only files under core/commands/tests, tests/helpers.ts, docs/ki/{conventions.md,core/01-shared-core.md,server/02,server/05}, docs/manual/05-recovery.md, docs/work-log.md
-**Plan**: /Users/markus/nxd/.agents/plans/store-per-table-split.md
-**Git Context**: `eab7126` split store into per-table modules (head)
-**Cycle**: Started 2026-12-08 15:00; Finished 2026-12-08 17:57; Plan rounds 3; Change rounds 2; Owner steps 1/1
+**Files Modified**: 34 files under commands, core, server, docs/ki, and tests; see commit `5838985`
+**Plan**: /Users/markus/nxd/.agents/plans/readability-deep-scan-repairs.md
+**Git Context**: `5838985` clarify internal names and shared helpers (head)
+**Cycle**: Started 2026-12-08 17:58; Finished 2026-12-08 19:20; Plan rounds 2; Change rounds 3; Owner steps 1/1
 
-**Verification Status**: Verified
-**Pushed**: Yes
-**Deployed**: Yes — `eab7126` on mini, `check` all green (owner output this session)
+**Verification Status**: Verified - No Issues
+**Pushed**: Yes (`5838985`)
+**Deployed**: Yes (`5838985` on mini, `network OK · machine OK` — owner output this session)
 **Status**: Done
 
 ## [2026-12-08 14:43] [nxd] [main] remove scam scanner
