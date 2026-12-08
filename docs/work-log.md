@@ -18,6 +18,10 @@
 - Verified: `npm run check` passed typecheck, ESLint, Prettier and 913/913 tests — command output this session.
 - Verified: change review round 1 had one low finding (comment said "id order" for name-sorted rows), fixed — `.agents/reports/verification-findings.md` read this session.
 - Verified: final stale-reference sweep reported `no stale references` — scout result this session.
+- Verified: `deploy` reported commit `8b4df65` deployed — owner confirmation this session.
+- Verified: `file-check` listed only files changed by this deploy — owner confirmation this session.
+- Verified: `file-check accept` reported `baseline saved:` — owner confirmation this session.
+- Verified: `check` reported `network OK · machine OK` with no failing rows — owner confirmation this session.
 
 **Execution Rules**:
 - No behavior or output change; no file moves; update callers, tests and current docs in the same commit.
@@ -27,67 +31,19 @@
 - [x] implement the approved renames and comment cleanup
 - [x] run local checks
 - [x] independent change review
-- [ ] commit and push
-- [ ] owner deploy verification
-
-**Blockers**: None
-
-**Files Modified**: 43 files — the eight `core/accounts`/`core/users`/`core/profiles` targets, propagation callers in `commands/` and `core/`, tests, current KI and manual docs, `docs/plans/roadmap.md`, `docs/work-log.md`
-**Plan**: /Users/markus/nxd/.agents/plans/readability-r9e-accounts-users-profiles.md
-**Git Context**: `edd6968` (head)
-**Cycle**: Started 2026-12-07 22:35; Finished -; Plan rounds 1; Change rounds 1; Owner steps -/-
-
-**Verification Status**: Not Verified
-**Pushed**: N/A
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-07 21:27] [nxd] [main] readability R9d cdb store
-
-**Objective & Rationale**: continue roadmap item 9 with R9d only: make `core/cdb` and `core/store` read like the API style with clear full-word helper names and plainer comments, without behavior, output or file-location changes.
-
-**Implementation Plan Summary**:
-- Plan: [readability-r9d-cdb-store.md](file:///Users/markus/nxd/.agents/plans/readability-r9d-cdb-store.md) — pre-approved by owner 2026-12-07; plan review round 1 found a missing dnsdist-restart disclosure and a loose API citation, round 2 was clean.
-- Rename cdb/store helper exports in one atomic pass, update every caller, test, comment and current document.
-- Keep SQL text, cdb key strings, binary layouts, audit lines, error messages and command output unchanged.
-
-**Walkthrough Summary**:
-- Renamed the cdb/store helper exports (image build/write/parse, wire-name and record codecs, decide/publish/bundle readers, store transaction and entity helpers) across the ten target files and updated every caller, test and current KI doc.
-- Clarified local names and comments inside the target files; `server/dnsdist/dnsdist.conf` got comment-only updates (3 Lua comment lines), so it needs a dnsdist restart at deploy.
-- Current docs updated to the new names; dated history (roadmap done entries, work-log archive, `docs/ki/core/README.md`, decision docs) left unchanged.
-- `npm run check` green; independent change review round 1 clean.
-
-**Evidence**:
-- Verified: plan review round 2 clean — `.agents/reports/plan-review-readability-r9d-cdb-store-round2.md` (earlier session).
-- Verified: `npm run check` passed typecheck, ESLint, Prettier and 913/913 tests — command output this session.
-- Verified: change review round 1 had no findings — `.agents/reports/verification-findings.md` read this session.
-- Verified: literal-fingerprint comparison showed only `server/dnsdist/dnsdist.conf` changed at whole-file level (comments only) — earlier session.
-- Verified: `deploy` reported commit `26e86ac` deployed — owner confirmation this session.
-- Verified: `file-check` listed only files changed by this deploy — owner confirmation this session.
-- Verified: `file-check accept` reported `baseline saved:` — owner confirmation this session.
-- Verified: `check` reported `network OK · machine OK` with no failing rows — owner confirmation this session.
-
-**Execution Rules**:
-- No behavior or output change; no file moves; update callers, tests and current docs in the same commit.
-
-**Current Status / TODOs**:
-- [x] write the R9d plan
-- [x] run plan checks and independent plan review
-- [x] implement the approved renames and comment cleanup
-- [x] run local checks
-- [x] independent change review
 - [x] commit and push
 - [x] owner deploy verification
 
 **Blockers**: None
 
-**Files Modified**: 63 files — the ten `core/cdb`/`core/store` targets, callers in `commands/` and `core/`, `server/dnsdist/dnsdist.conf` (comments only), tests, `docs/ki/{conventions,core/01-shared-core,server/02-profiles-and-filtering,server/05-monitoring-and-cli}.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
-**Plan**: /Users/markus/nxd/.agents/plans/readability-r9d-cdb-store.md
-**Git Context**: `26e86ac` clarify cdb and store helper names
-**Cycle**: Started 2026-12-07 19:43; Finished 2026-12-07 21:27; Plan rounds 2; Change rounds 1; Owner steps 4/4
+**Files Modified**: 43 files — the eight `core/accounts`/`core/users`/`core/profiles` targets, propagation callers in `commands/` and `core/`, tests, current KI and manual docs, `docs/plans/roadmap.md`, `docs/work-log.md`
+**Plan**: /Users/markus/nxd/.agents/plans/readability-r9e-accounts-users-profiles.md
+**Git Context**: `8b4df65` clarify account user and profile helper names
+**Cycle**: Started 2026-12-07 22:35; Finished 2026-12-08 06:01; Plan rounds 1; Change rounds 1; Owner steps 4/4
+
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (26e86ac)
-**Deployed**: Yes (26e86ac)
+**Pushed**: Yes (8b4df65)
+**Deployed**: Yes (8b4df65)
 **Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
