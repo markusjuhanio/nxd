@@ -322,7 +322,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **R9c** remaining `core/pure` — **done** 2026-12-07, commit `clarify core pure helper names`
 - **R9d** `core/cdb` + `core/store` — **done** 2026-12-07, commit `clarify cdb and store helper names`
 - **R9e** `core/accounts` + `core/users` + `core/profiles` — **done** 2026-12-07, commit `clarify account user and profile helper names`
-- **R9f** `core/lists` + `core/dnsdist`
+- **R9f** `core/lists` + `core/dnsdist` — **done** 2026-12-08, commit `clarify list and dnsdist helper names`
 - **R9g** `core/checks` + `core/system`
 - **R9h** `core/scamwatch`
 

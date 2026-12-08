@@ -2,7 +2,7 @@
 // background discovery hand-off, and scan-entry revalidation requests.
 import type { ServerContext } from '../runtime/context.ts';
 
-import { canonicalScanHost } from '../lists/host.ts';
+import { canonicalizeScanHost } from '../lists/host.ts';
 import { listActiveScanEntryRows } from '../store/catalog.ts';
 import { readStore } from '../store/db.ts';
 import { scanBudgetHost, scanPrecheck } from './intake.ts';
@@ -139,7 +139,7 @@ export const submitScan = async (
   ctx: ServerContext,
   input: string,
 ): Promise<ScanSubmitResult> => {
-  const host = canonicalScanHost(input);
+  const host = canonicalizeScanHost(input);
   return submitCore(ctx, host, 'user', '');
 };
 
@@ -162,7 +162,7 @@ export const submitBackgroundScan = async (
   input: string,
   source: string,
 ): Promise<ScanSubmitResult> => {
-  const host = canonicalScanHost(input);
+  const host = canonicalizeScanHost(input);
   const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
   const db = openScanQueue(ctx);
   try {

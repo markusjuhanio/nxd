@@ -291,7 +291,7 @@ export const listLimitRows = (db: DatabaseSync): LimitRow[] => {
     .map(parseLimitRow);
 };
 
-// Single-key limit writes for applyLimit: the value is stored exactly
+// Single-key limit writes for applyRateLimit: the value is stored exactly
 // as given, so '08' keeps its leading zero.
 export const setLimitRow = (
   db: DatabaseSync,
@@ -329,7 +329,7 @@ export const listDebugRows = (db: DatabaseSync): DebugRow[] => {
     .map(parseDebugRow);
 };
 
-// debug_expiries table helpers: setDebug's row access inside BEGIN
+// debug_expiries table helpers: setDebugMode's row access inside BEGIN
 // IMMEDIATE. epoch stays exact text, so the CAST is what makes the
 // expiry comparison numeric. One call drops the target user's rows
 // (duplicates collapse) and every expired row.

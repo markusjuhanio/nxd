@@ -8,7 +8,7 @@ import type { ServerContext } from '../../core/runtime/context.ts';
 
 import { decodeCategoryMask } from '../../core/cdb/records.ts';
 import { getInspect } from '../../core/checks/profile.ts';
-import { whitelistRules } from '../../core/lists/whitelist.ts';
+import { readWhitelistRules } from '../../core/lists/whitelist.ts';
 import {
   formatLocalTime,
   formatQpsLimit,
@@ -89,7 +89,7 @@ export const main = (
     profile: args[2],
     user: args[1],
   });
-  const wl = whitelistRules(ctx);
+  const wl = readWhitelistRules(ctx);
   const wlKeys = new Set(wl.map(ruleKey));
 
   const row = createRowWriter(io, 10);

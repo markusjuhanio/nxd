@@ -13,11 +13,11 @@ import type { DevinFetch } from '../../../core/scamwatch/scanner.ts';
 import type { ScanOutput } from '../../../core/scamwatch/verdicts.ts';
 
 import {
-  scanEntryList,
-  scanEntryPublish,
-  scanEntryRemove,
+  listScanEntries,
+  publishScanEntry,
+  removeScanEntry,
 } from '../../../core/lists/entries.ts';
-import { canonicalScanHost } from '../../../core/lists/host.ts';
+import { canonicalizeScanHost } from '../../../core/lists/host.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import {
   scanBudgetHost,
@@ -144,22 +144,22 @@ const attemptRows = (ctx: Parameters<typeof scanQueueDbPath>[0]) => {
   }
 };
 
-void test('canonicalScanHost reduces URLs to lowercase hosts and rejects IPs', () => {
+void test('canonicalizeScanHost reduces URLs to lowercase hosts and rejects IPs', () => {
   assert.equal(
-    canonicalScanHost(
+    canonicalizeScanHost(
       '  HTTPS://User:Pass@WWW.Example.COM./a/b?token=x#frag  ',
     ),
     'www.example.com',
   );
-  assert.equal(canonicalScanHost('Example.NET.'), 'example.net');
-  assert.throws(() => canonicalScanHost(''), /invalid domain or url/);
-  assert.throws(() => canonicalScanHost('1.2.3.4'), /invalid domain or url/);
+  assert.equal(canonicalizeScanHost('Example.NET.'), 'example.net');
+  assert.throws(() => canonicalizeScanHost(''), /invalid domain or url/);
+  assert.throws(() => canonicalizeScanHost('1.2.3.4'), /invalid domain or url/);
   assert.throws(
-    () => canonicalScanHost('https://[2001:db8::1]/x'),
+    () => canonicalizeScanHost('https://[2001:db8::1]/x'),
     /invalid domain or url/,
   );
   assert.throws(
-    () => canonicalScanHost('not a domain'),
+    () => canonicalizeScanHost('not a domain'),
     /invalid domain or url/,
   );
 });
@@ -292,7 +292,7 @@ void test('worker records one scan, cache reuse, cost and artifact usage', async
   const blockedAgain = await submitScan(ctx, 'posti-example.com');
   assert.equal(blockedAgain.kind, 'blocked');
   // remove the entry and the exact-host cache answers instead
-  await scanEntryRemove(ctx, 'posti-example.com');
+  await removeScanEntry(ctx, 'posti-example.com');
   const again = await submitScan(ctx, 'https://posti-example.com/reused?x=1');
   assert.equal(again.kind, 'cached');
   assert.equal(calls.length, 2);
@@ -658,7 +658,7 @@ void test('a fresh rescan resets reviewed_ms to zero', async () => {
   // the candidate verdict published a scan_entries block; remove it so
   // the resubmit passes the blocked precheck, and expire the cache so
   // the next submit re-queues the host
-  await scanEntryRemove(ctx, 'posti-example.com');
+  await removeScanEntry(ctx, 'posti-example.com');
   const db = new DatabaseSync(scanQueueDbPath(ctx));
   db.prepare('UPDATE scan_queue SET cache_until_ms = 1 WHERE host = ?').run(
     'posti-example.com',
@@ -933,7 +933,7 @@ void test('a review verdict joins the review queue like a candidate', async () =
   assert.equal(worker.kind, 'scanned');
   assert.equal(worker.row.verdict, 'review');
   // no scan entry published — only candidates auto-publish
-  assert.deepEqual(scanEntryList(ctx), []);
+  assert.deepEqual(listScanEntries(ctx), []);
   // the review row shows in the status review list and counts
   const status = scanQueueStatus(ctx);
   assert.deepEqual(
@@ -952,7 +952,7 @@ void test('a candidate verdict publishes a 7-day scan entry from the worker', as
   const worker = await processScanQueue(ctx);
   assert.equal(worker.kind, 'scanned');
   assert.equal(worker.row.verdict, 'candidate');
-  const entries = scanEntryList(ctx);
+  const entries = listScanEntries(ctx);
   assert.equal(entries.length, 1);
   assert.equal(entries[0]?.host, 'posti-example.com');
   assert.equal(entries[0]?.source, 'scan');
@@ -965,10 +965,10 @@ void test('a candidate verdict publishes a 7-day scan entry from the worker', as
 void test('a revalidation scan bypasses the blocked precheck and a reject closes the entry', async () => {
   const { ctx } = scanCtx();
   legitDevin(ctx);
-  // scanEntryPublish republishes blocklist.cdb, so the host is genuinely
+  // publishScanEntry republishes blocklist.cdb, so the host is genuinely
   // blocked — the rescan must still run: the block is the entry being
   // revalidated
-  const published = await scanEntryPublish(ctx, {
+  const published = await publishScanEntry(ctx, {
     brandKey: 'posti',
     firstSeenMs: NOW,
     host: 'reval.example.com',
@@ -996,7 +996,7 @@ void test('a revalidation scan bypasses the blocked precheck and a reject closes
   assert.equal(calls() > 0, true);
   // the reject closed the entry early instead of waiting for expiry
   assert.equal(
-    scanEntryList(ctx).find((e) => e.host === 'reval.example.com')?.state,
+    listScanEntries(ctx).find((e) => e.host === 'reval.example.com')?.state,
     'closed',
   );
 });
@@ -1025,7 +1025,7 @@ void test('a revalidation row hitting a nonexistent precheck is dropped and clos
   // the queue row is gone, the entry closed, and no scan ran
   assert.equal(queueRow(ctx, 'gone.example.com'), undefined);
   assert.equal(
-    scanEntryList(ctx).find((e) => e.host === 'gone.example.com')?.state,
+    listScanEntries(ctx).find((e) => e.host === 'gone.example.com')?.state,
     'closed',
   );
   assert.equal(calls.length, 0);

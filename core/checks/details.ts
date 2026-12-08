@@ -6,14 +6,17 @@
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 
-import type { RatelimitStats } from '../dnsdist/ratelimit.ts';
+import type { RateLimitStats } from '../dnsdist/ratelimit.ts';
 import type { ServerContext } from '../runtime/context.ts';
 import type { FileCheckResult } from './files.ts';
 import type { ListsStatus } from './lists.ts';
 
-import { certDays, wildcardCrt } from '../dnsdist/certs.ts';
-import { readRatelimit } from '../dnsdist/ratelimit.ts';
-import { todayTotals } from '../dnsdist/stats.ts';
+import {
+  buildWildcardCertificatePath,
+  readCertificateDaysLeft,
+} from '../dnsdist/certs.ts';
+import { readRateLimit } from '../dnsdist/ratelimit.ts';
+import { readTodayStatsTotals } from '../dnsdist/stats.ts';
 import {
   countAndSortValues,
   formatFixedDecimals,
@@ -75,7 +78,7 @@ export interface DetailsData {
   dropped: { fields: string[]; n: number }[]; // top3 SRC/PROTO/DPT tuples
   files: FileCheckResult;
   hostname: string;
-  limits: RatelimitStats;
+  limits: RateLimitStats;
   lists: ListsStatus | null;
   mem: { swapMb: number | null; totalMb: number; usedMb: number };
   nowMs: number;
@@ -132,7 +135,7 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   const dotblk = dotBlockedLines(kernel).length;
 
   // today's dnsdist totals
-  const today = todayTotals(ctx, nowMs);
+  const today = readTodayStatsTotals(ctx, nowMs);
 
   // the WireGuard peers
   const { active: wgact, lastHandshakeSec, peers } = await wgPeers(ctx);
@@ -154,7 +157,7 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   const otl = await tagRows(oips.slice(0, 3));
 
   // security: limits, drops, files
-  const rl = readRatelimit(ctx);
+  const rl = readRateLimit(ctx);
 
   const drop = countAndSortValues(
     droppedLines(kernel).map((l) =>
@@ -170,7 +173,7 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
 
   // upkeep rows
   const bk = backupStatus(ctx);
-  const wcrt = wildcardCrt(ctx);
+  const wcrt = buildWildcardCertificatePath(ctx);
   // the same fetcher status the check's `Lists` row shows
   const lists = listsStatus(ctx, nowSec);
 
@@ -213,8 +216,11 @@ export const getDetails = async (ctx: ServerContext): Promise<DetailsData> => {
   return {
     backup: bk,
     cert: {
-      dot: certDays(join(ctx.dnsdistTlsDir, 'wildcard.crt'), nowSec),
-      main: certDays(wcrt, nowSec),
+      dot: readCertificateDaysLeft(
+        join(ctx.dnsdistTlsDir, 'wildcard.crt'),
+        nowSec,
+      ),
+      main: readCertificateDaysLeft(wcrt, nowSec),
     },
     dirs: du,
     disk: dfs,

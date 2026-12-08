@@ -12,8 +12,8 @@ import type { ScanPrecheck } from './intake.ts';
 import type { ScanAttemptSuccess } from './scanner.ts';
 
 import {
-  scanEntryPublish,
-  scanEntryRevalidationClose,
+  closeScanEntryAfterRevalidation,
+  publishScanEntry,
 } from '../lists/entries.ts';
 import { parseEnvironmentFile } from '../runtime/config.ts';
 import { errorText, NxdError } from '../runtime/errors.ts';
@@ -168,7 +168,7 @@ export const processScanQueue = async (
                   row.host,
                 );
                 try {
-                  await scanEntryRevalidationClose(ctx, row.host);
+                  await closeScanEntryAfterRevalidation(ctx, row.host);
                 } catch {
                   // close failure → the entry expires on schedule
                 }
@@ -235,7 +235,7 @@ export const processScanQueue = async (
                 // entry just expires on schedule.
                 if (attempt.evaluation.verdict === 'candidate') {
                   try {
-                    await scanEntryPublish(ctx, {
+                    await publishScanEntry(ctx, {
                       brandKey: attempt.evaluation.brandKey ?? '',
                       firstSeenMs: row.createdMs,
                       host: row.host,
@@ -249,7 +249,7 @@ export const processScanQueue = async (
                   attempt.evaluation.verdict === 'rejected'
                 ) {
                   try {
-                    await scanEntryRevalidationClose(ctx, row.host);
+                    await closeScanEntryAfterRevalidation(ctx, row.host);
                   } catch {
                     // close failure → the entry expires on schedule
                   }

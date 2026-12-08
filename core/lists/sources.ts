@@ -1,11 +1,10 @@
-// core/lists/sources.ts — the blocklist catalog: the URL → category
-// map that lists-update syncs the lists table from at the start of
-// every run, and listFileName, the url → downloaded-file name rule
-// that lists-update writes and the CDB generator reads back. A new
-// blocklist goes into this catalog and the next `lists-update` run
-// picks it up; removing a line deletes the row and its downloaded
-// file on the next run. The file:// paths must stay the
-// core/lists/custom/ deploy targets (manifest row
+// core/lists/sources.ts — the blocklist catalog: the URL → category map that
+// lists-update syncs the lists table from at the start of every run, and
+// buildListFileName, the URL → downloaded-file name rule that lists-update
+// writes and the CDB generator reads back. A new blocklist goes into this
+// catalog and the next `lists-update` run picks it up; removing a line deletes
+// the row and its downloaded file on the next run. The file:// paths must
+// stay the core/lists/custom/ deploy targets (manifest row
 // core/lists/custom/).
 import { createHash } from 'node:crypto';
 
@@ -81,11 +80,11 @@ export const LIST_SOURCES: ReadonlyMap<string, ListCategory> = new Map<
   ['file:///opt/nxd/dns/lists/nxd-threat.txt', 'threat'],
 ]);
 
-// The downloaded file's name inside ctx.listsDir: sha256(url) hex
-// truncated to 16 chars + .txt — stable, url-derived, no path
-// characters. lists-update writes it, the blocklist generator reads
+// The downloaded file's name inside the lists directory: the first 16 hex characters
+// of sha256(url) plus .txt. The name is stable, derived from the URL, and has
+// no path characters. lists-update writes it and the blocklist generator reads
 // it back; the rule changes in this one place.
-export const listFileName = (url: string): string => {
+export const buildListFileName = (url: string): string => {
   return `${createHash('sha256').update(url, 'utf8').digest('hex').slice(0, 16)}.txt`;
 };
 
@@ -94,7 +93,7 @@ export const listFileName = (url: string): string => {
 // kids gets every category; 'none' and unknown profiles filter
 // nothing. Changing a profile's mix is a repo change + a users.cdb
 // rebuild.
-const NO_CATEGORIES: ReadonlySet<ListCategory> = new Set();
+const EMPTY_CATEGORY_SET: ReadonlySet<ListCategory> = new Set();
 
 export const PROFILE_CATEGORY_SETS: ReadonlyMap<
   string,
@@ -106,5 +105,7 @@ export const PROFILE_CATEGORY_SETS: ReadonlyMap<
   ['kids', new Set<ListCategory>(LIST_CATEGORIES)],
 ]);
 
-export const profileCategories = (profile: string): ReadonlySet<ListCategory> =>
-  PROFILE_CATEGORY_SETS.get(profile) ?? NO_CATEGORIES;
+export const getProfileCategories = (
+  profile: string,
+): ReadonlySet<ListCategory> =>
+  PROFILE_CATEGORY_SETS.get(profile) ?? EMPTY_CATEGORY_SET;

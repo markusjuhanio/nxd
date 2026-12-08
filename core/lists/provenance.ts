@@ -1,7 +1,7 @@
-// core/lists/provenance.ts — finds which downloaded list files contain
-// a domain, for `why`. The CDB keeps only category masks, so this reads
-// the same files lists-update writes and applies the shared line parse
-// plus the shared exact/and-below match rule.
+// core/lists/provenance.ts — find which downloaded list files contain a
+// domain for `why`. The CDB keeps only category masks, so this reads the same
+// files lists-update writes and applies the shared line parse plus the shared
+// exact/and-below match rule.
 import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
@@ -11,43 +11,49 @@ import { hostMatchesNameRule } from '../pure/validate.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { listListSourceRows } from '../store/catalog.ts';
 import { readStore } from '../store/db.ts';
-import { KIND_BELOW, parseListLine } from './blocklist.ts';
-import { listFileName } from './sources.ts';
+import { LIST_RULE_KIND_BELOW, parseListLine } from './blocklist.ts';
+import { buildListFileName } from './sources.ts';
 
 export interface ListSourceHit {
   category: ListCategory;
   url: string;
 }
 
-export const listSourceHits = (
-  ctx: ServerContext,
+export const findListSourceHits = (
+  context: ServerContext,
   domain: string,
   categories: readonly ListCategory[],
 ): ListSourceHit[] => {
-  const wanted = new Set(categories);
+  const wantedCategories = new Set(categories);
   const hits: ListSourceHit[] = [];
-  if (wanted.size === 0) {
+  if (wantedCategories.size === 0) {
     return hits;
   }
 
-  const rows = readStore(ctx.dataDb, listListSourceRows) ?? [];
+  const rows = readStore(context.dataDb, listListSourceRows) ?? [];
   for (const row of rows) {
-    if (!wanted.has(row.category)) {
+    if (!wantedCategories.has(row.category)) {
       continue;
     }
 
-    const text = readIfExists(join(ctx.listsDir, listFileName(row.url)));
+    const text = readIfExists(
+      join(context.listsDir, buildListFileName(row.url)),
+    );
     if (text === null) {
       continue;
     }
 
-    for (const raw of text.split('\n')) {
-      const parsed = parseListLine(raw);
+    for (const rawLine of text.split('\n')) {
+      const parsed = parseListLine(rawLine);
       if (parsed === null || parsed === undefined) {
         continue;
       }
       if (
-        !hostMatchesNameRule(domain, parsed.name, parsed.kind === KIND_BELOW)
+        !hostMatchesNameRule(
+          domain,
+          parsed.name,
+          parsed.kind === LIST_RULE_KIND_BELOW,
+        )
       ) {
         continue;
       }

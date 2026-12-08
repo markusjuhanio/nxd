@@ -9,7 +9,10 @@ import { existsSync } from 'node:fs';
 // republish.
 import type { ServerContext } from '../runtime/context.ts';
 
-import { resolveSafeSearchIps, SAFE_TARGETS } from '../dnsdist/safesearch.ts';
+import {
+  resolveSafeSearchAddresses,
+  SAFE_SEARCH_TARGETS,
+} from '../dnsdist/safesearch.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { listSafesearchRows, replaceSafesearchRows } from '../store/catalog.ts';
 import { readStore } from '../store/db.ts';
@@ -29,8 +32,8 @@ export const safesearchUpdate = async (
 
   // resolve every target first — a failed lookup keeps the old rows
   const entries: [string, string[]][] = [];
-  for (const target of SAFE_TARGETS) {
-    const ips = await resolveSafeSearchIps(ctx, target);
+  for (const target of SAFE_SEARCH_TARGETS) {
+    const ips = await resolveSafeSearchAddresses(ctx, target);
     if (ips.length === 0) {
       throw new NxdError(
         'failed',

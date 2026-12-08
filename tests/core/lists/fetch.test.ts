@@ -27,9 +27,9 @@ import type { ListSourceRow } from '../../../core/store/db.ts';
 import {
   countListNames,
   type ListFetch,
-  listsUpdate,
+  updateLists,
 } from '../../../core/lists/fetch.ts';
-import { listFileName } from '../../../core/lists/sources.ts';
+import { buildListFileName } from '../../../core/lists/sources.ts';
 import {
   listListSourceRows,
   replaceListSourceRows,
@@ -137,7 +137,7 @@ void test('ok fetch writes the file and stamps the row', async () => {
     { category: 'ads', url: URL_B },
   ]);
   ctx.dependencies.listFetch = okFetch({ [URL_A]: BODY, [URL_B]: BODY });
-  const { bundle, rows } = await listsUpdate(ctx);
+  const { bundle, rows } = await updateLists(ctx);
   assert.deepEqual(rows, [
     { error: null, names: NAMES, url: URL_A },
     { error: null, names: NAMES, url: URL_B },
@@ -147,7 +147,7 @@ void test('ok fetch writes the file and stamps the row', async () => {
   assert.ok(bundle !== null);
   assert.equal(bundle.status, 'published');
   assert.equal(bundle.names, NAMES);
-  const file = join(ctx.listsDir, listFileName(URL_A));
+  const file = join(ctx.listsDir, buildListFileName(URL_A));
   assert.equal(readFileSync(file, 'utf8'), BODY);
   const row = rowOf(ctx, URL_A);
   assert.equal(row.lastError, '');
@@ -160,11 +160,11 @@ void test('http error keeps the old file and sets last_error', async () => {
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
   setStatus(ctx, URL_A, { lastError: '', lastOk: '100', nameCount: NAMES });
-  const file = join(ctx.listsDir, listFileName(URL_A));
+  const file = join(ctx.listsDir, buildListFileName(URL_A));
   mkdirSync(ctx.listsDir, { recursive: true });
   writeFileSync(file, BODY);
   ctx.dependencies.listFetch = okFetch({ [URL_A]: { status: 503 } });
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   assert.deepEqual(rows, [{ error: 'http 503', names: 0, url: URL_A }]);
   assert.equal(readFileSync(file, 'utf8'), BODY);
   const row = rowOf(ctx, URL_A);
@@ -177,11 +177,11 @@ void test('a fetched list under a third keeps the last good file', async () => {
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
   setStatus(ctx, URL_A, { lastError: '', lastOk: '100', nameCount: 30 });
-  const file = join(ctx.listsDir, listFileName(URL_A));
+  const file = join(ctx.listsDir, buildListFileName(URL_A));
   mkdirSync(ctx.listsDir, { recursive: true });
   writeFileSync(file, BODY);
   ctx.dependencies.listFetch = okFetch({ [URL_A]: '||one.example.com^\n' });
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   assert.equal(rows[0]?.names, 0);
   assert.match(rows[0]?.error ?? '', /^list shrunk 30 → 1$/);
   assert.equal(readFileSync(file, 'utf8'), BODY);
@@ -198,7 +198,7 @@ void test('a fetched list keeping a third is ok', async () => {
     (_, i) => `||n${i}.example.com^`,
   ).join('\n');
   ctx.dependencies.listFetch = okFetch({ [URL_A]: `${body}\n` });
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   assert.deepEqual(rows, [{ error: null, names: 10, url: URL_A }]);
   const row = rowOf(ctx, URL_A);
   assert.equal(row.nameCount, 10);
@@ -210,7 +210,7 @@ void test('an oversized body errors and keeps the previous file', async () => {
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
   setStatus(ctx, URL_A, { lastError: '', lastOk: '100', nameCount: NAMES });
-  const file = join(ctx.listsDir, listFileName(URL_A));
+  const file = join(ctx.listsDir, buildListFileName(URL_A));
   mkdirSync(ctx.listsDir, { recursive: true });
   writeFileSync(file, BODY);
   // a streamed body (res.body) is byte-counted as chunks arrive — past
@@ -230,7 +230,7 @@ void test('an oversized body errors and keeps the previous file', async () => {
       status: 200,
       text: () => Promise.resolve(''),
     });
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   assert.deepEqual(rows, [{ error: 'list too large', names: 0, url: URL_A }]);
   assert.equal(readFileSync(file, 'utf8'), BODY);
   assert.equal(rowOf(ctx, URL_A).lastError, 'list too large');
@@ -240,7 +240,7 @@ void test('a res.url downgrade off https is an insecure redirect', async () => {
   const { ctx } = fixtureCtx();
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
-  const file = join(ctx.listsDir, listFileName(URL_A));
+  const file = join(ctx.listsDir, buildListFileName(URL_A));
   mkdirSync(ctx.listsDir, { recursive: true });
   writeFileSync(file, BODY);
   // undici reports the final URL after redirects — a fake without url
@@ -252,7 +252,7 @@ void test('a res.url downgrade off https is an insecure redirect', async () => {
       text: () => Promise.resolve(BODY),
       url: 'http://lists.example.org/a.txt',
     });
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   assert.deepEqual(rows, [
     { error: 'insecure redirect', names: 0, url: URL_A },
   ]);
@@ -267,9 +267,9 @@ void test('an empty body fails like a fetch error', async () => {
   ctx.dependencies.listFetch = okFetch({
     [URL_A]: '# only comments\n! header\n',
   });
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   assert.equal(rows[0]?.error, 'no names in list');
-  assert.equal(existsSync(join(ctx.listsDir, listFileName(URL_A))), false);
+  assert.equal(existsSync(join(ctx.listsDir, buildListFileName(URL_A))), false);
 });
 
 void test('file:// reads inside listsSrcDir; outside paths refused', async () => {
@@ -285,7 +285,7 @@ void test('file:// reads inside listsSrcDir; outside paths refused', async () =>
     { category: 'ads', url: outside },
     { category: 'ads', url: deep },
   ]);
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   const byUrl = new Map(rows.map((r) => [r.url, r.error]));
   assert.deepEqual(
     byUrl,
@@ -296,7 +296,7 @@ void test('file:// reads inside listsSrcDir; outside paths refused', async () =>
     ]),
   );
   assert.equal(
-    readFileSync(join(ctx.listsDir, listFileName(inside)), 'utf8'),
+    readFileSync(join(ctx.listsDir, buildListFileName(inside)), 'utf8'),
     BODY,
   );
 });
@@ -308,7 +308,7 @@ void test('an empty file:// list is ok — the repo owns it', async () => {
   writeFileSync(join(ctx.listsSrcDir, 'empty.txt'), '! header only\n');
   const url = `file://${ctx.listsSrcDir}/empty.txt`;
   seedLists(ctx, [{ category: 'ads', url }]);
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   assert.deepEqual(rows, [{ error: null, names: 0, url }]);
   const row = rowOf(ctx, url);
   assert.equal(row.lastError, '');
@@ -324,7 +324,7 @@ void test('a file:// list emptied after names is ok', async () => {
   const url = `file://${ctx.listsSrcDir}/emptied.txt`;
   seedLists(ctx, [{ category: 'ads', url }]);
   setStatus(ctx, url, { lastError: '', lastOk: '100', nameCount: NAMES });
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   assert.deepEqual(rows, [{ error: null, names: 0, url }]);
   const row = rowOf(ctx, url);
   assert.equal(row.lastError, '');
@@ -340,7 +340,7 @@ void test('a file:// list shrunk at all is ok', async () => {
   const url = `file://${ctx.listsSrcDir}/shrunk.txt`;
   seedLists(ctx, [{ category: 'ads', url }]);
   setStatus(ctx, url, { lastError: '', lastOk: '100', nameCount: NAMES });
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   assert.deepEqual(rows, [{ error: null, names: 1, url }]);
   assert.equal(rowOf(ctx, url).nameCount, 1);
 });
@@ -353,9 +353,9 @@ void test('orphan *.txt files are swept', async () => {
   writeFileSync(join(ctx.listsDir, 'deadbeefdeadbeef.txt'), 'old');
   writeFileSync(join(ctx.listsDir, 'keep.md'), 'not a list');
   ctx.dependencies.listFetch = okFetch({ [URL_A]: BODY });
-  await listsUpdate(ctx);
+  await updateLists(ctx);
   const files = readdirSync(ctx.listsDir).sort();
-  assert.deepEqual(files, [listFileName(URL_A), 'keep.md'].sort());
+  assert.deepEqual(files, [buildListFileName(URL_A), 'keep.md'].sort());
 });
 
 void test('unchanged content is not rewritten; status still stamps', async () => {
@@ -363,16 +363,19 @@ void test('unchanged content is not rewritten; status still stamps', async () =>
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
   ctx.dependencies.listFetch = okFetch({ [URL_A]: BODY });
-  await listsUpdate(ctx);
-  const first = readFileSync(join(ctx.listsDir, listFileName(URL_A)), 'utf8');
+  await updateLists(ctx);
+  const first = readFileSync(
+    join(ctx.listsDir, buildListFileName(URL_A)),
+    'utf8',
+  );
   assert.equal(first, BODY);
   // second run — same body: file byte-identical, last_ok re-stamped,
   // and the A4 blocklist rebuild comes back unchanged
-  const { bundle, rows } = await listsUpdate(ctx);
+  const { bundle, rows } = await updateLists(ctx);
   assert.equal(rows[0]?.error, null);
   assert.equal(bundle?.status, 'unchanged');
   assert.equal(
-    readFileSync(join(ctx.listsDir, listFileName(URL_A)), 'utf8'),
+    readFileSync(join(ctx.listsDir, buildListFileName(URL_A)), 'utf8'),
     BODY,
   );
 });
@@ -396,7 +399,7 @@ void test('the store syncs to the catalog before fetching', async () => {
     [URL_A]: { status: 503 },
     [URL_B]: BODY,
   });
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   assert.deepEqual(rows, [
     { error: 'http 503', names: 0, url: URL_A },
     { error: null, names: NAMES, url: URL_B },
@@ -421,7 +424,7 @@ void test('an unchanged catalog writes no sync audit', async () => {
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
   ctx.dependencies.listFetch = okFetch({ [URL_A]: BODY });
-  await listsUpdate(ctx);
+  await updateLists(ctx);
   const log = readFileSync(join(ctx.adminAuditDir, 'data.log'), 'utf8');
   assert.equal(log.includes('lists-update catalog'), false);
 });
@@ -456,7 +459,7 @@ void test('a fetched list of || lines without ^ fails as empty', async () => {
   ctx.dependencies.listFetch = okFetch({
     [URL_A]: '||one.example.com\n||two.example.net\n',
   });
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   assert.deepEqual(rows, [{ error: 'no names in list', names: 0, url: URL_A }]);
 });
 
@@ -470,7 +473,7 @@ void test('a file:// symlink inside listsSrcDir is refused', async () => {
   symlinkSync(join(dir, 'outside.txt'), join(ctx.listsSrcDir, 'link.txt'));
   const url = `file://${ctx.listsSrcDir}/link.txt`;
   seedLists(ctx, [{ category: 'ads', url }]);
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   assert.deepEqual(rows, [{ error: 'local file unreadable', names: 0, url }]);
 });
 
@@ -500,7 +503,7 @@ void test('an https redirect chain is followed hop by hop', async () => {
     }
     return Promise.reject(new Error('connection refused'));
   };
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   assert.deepEqual(rows, [{ error: null, names: NAMES, url: URL_A }]);
   assert.deepEqual(seen, [
     URL_A,
@@ -513,7 +516,7 @@ void test('a plaintext middle hop is refused', async () => {
   const { ctx } = fixtureCtx();
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
-  const file = join(ctx.listsDir, listFileName(URL_A));
+  const file = join(ctx.listsDir, buildListFileName(URL_A));
   mkdirSync(ctx.listsDir, { recursive: true });
   writeFileSync(file, BODY);
   // https → http → https: the final res.url would look safe — the hop
@@ -522,7 +525,7 @@ void test('a plaintext middle hop is refused', async () => {
     url === URL_A
       ? Promise.resolve(redirectTo(302, 'http://mid.example/x.txt'))
       : Promise.reject(new Error('connection refused'));
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   assert.deepEqual(rows, [
     { error: 'insecure redirect', names: 0, url: URL_A },
   ]);
@@ -534,7 +537,7 @@ void test('a redirect loop past the hop cap errors', async () => {
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
   ctx.dependencies.listFetch = () => Promise.resolve(redirectTo(301, URL_A));
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   assert.deepEqual(rows, [
     { error: 'too many redirects', names: 0, url: URL_A },
   ]);
@@ -545,6 +548,6 @@ void test('a redirect without Location falls into http <status>', async () => {
   useRunner(ctx);
   seedLists(ctx, [{ category: 'ads', url: URL_A }]);
   ctx.dependencies.listFetch = okFetch({ [URL_A]: { status: 301 } });
-  const { rows } = await listsUpdate(ctx);
+  const { rows } = await updateLists(ctx);
   assert.deepEqual(rows, [{ error: 'http 301', names: 0, url: URL_A }]);
 });

@@ -1,113 +1,126 @@
-// usage.ts — query/block usage data: the typed read behind the usage
-// command, later consumed by the API. Aggregation is
-// stats's per-day sums over the store's acct/user/profile → acct map
-// plus the ratelimit refusal counters; stats-off rows keep their
-// totals and flag so the printer can dash them. During the 90-day
-// retention window a stats row may still carry the legacy
-// 'acct_user/profile' key — getUsage merges it into the same
-// profile's totals.
+// usage.ts — query and block usage data: the typed read behind the usage
+// command, later consumed by the API. Aggregation sums the per-day stats
+// files over the store's account/user/profile → account map plus the
+// rate-limit refusal counters. Stats-off rows keep their totals and flag so
+// the printer can dash them. During the 90-day retention window a stats row
+// may still carry the legacy underscore account/user key; getUsage merges it
+// into the same profile's totals.
 import type { ServerContext } from '../runtime/context.ts';
-import type { RatelimitStats } from './ratelimit.ts';
-import type { StatTotals } from './stats.ts';
+import type { RateLimitStats } from './ratelimit.ts';
+import type { StatsTotals } from './stats.ts';
 
 import { formatDateDaysAgo, legacyProfileKey } from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readProfiles } from '../users/users.ts';
-import { readRatelimit } from './ratelimit.ts';
-import { statsDayFiles, statsSum } from './stats.ts';
+import { readRateLimit } from './ratelimit.ts';
+import { listStatsDayFiles, sumStatsByKey } from './stats.ts';
 
 export interface UsageRow {
   blocked: number;
-  key: string; // "<acct>/<user>/<profile>"
+  key: string; // "<account>/<user>/<profile>"
   queries: number;
   statsOff: boolean;
 }
 
 export interface UsageAccount {
-  account: string; // acctOf mapping: missing/empty acct → 'unknown'
+  account: string; // Missing or empty account maps to 'unknown'.
   blocked: number;
   queries: number;
   rows: UsageRow[];
 }
 
 export interface UsageData {
-  accounts: UsageAccount[]; // first-seen store-row order — callers sort
+  accounts: UsageAccount[]; // First-seen store-row order; callers sort.
   days: number;
-  firstDay: string | null; // oldest existing stats ymd; null = no data
-  limits: RatelimitStats;
-  total: StatTotals;
-  windowStart: string; // ymd a full window would start at (days-1 ago)
+  firstDay: string | null; // Oldest existing stats date; null means no data.
+  limits: RateLimitStats;
+  total: StatsTotals;
+  windowStart: string; // Date a full window would start at (days - 1 ago).
 }
 
-// The usage report's data: per-account query/block sums
-// with per-key rows, the _all total and the refusal counters.
-export const getUsage = (ctx: ServerContext, days: number): UsageData => {
+// Return the usage report's data: per-account query/block sums with
+// per-key rows, the _all total and the refusal counters.
+export const getUsage = (context: ServerContext, days: number): UsageData => {
   if (!Number.isInteger(days) || days < 1) {
     throw new NxdError('invalid', 'days must be a number, at least 1');
   }
 
-  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
+  const nowMilliseconds = context.dependencies.nowMilliseconds ?? Date.now();
 
-  // the window's oldest existing day (null = no data)
-  const files = statsDayFiles(ctx, days, nowMs);
-  const firstDay = files.length === 0 ? null : files[files.length - 1].ymd;
+  // The oldest existing day in the window; null means no data.
+  const statsFiles = listStatsDayFiles(context, days, nowMilliseconds);
+  const firstDay =
+    statsFiles.length === 0 ? null : statsFiles[statsFiles.length - 1].date;
 
-  // the stats-off set over the store's profile rows in seq order,
-  // keyed by the current 'acct/user/profile' form
-  const off = new Set<string>();
-  for (const r of readProfiles(ctx)) {
-    if (r.statsOff) {
-      off.add(`${r.acct}/${r.user}/${r.profile}`);
+  // The stats-off set over the store's profile rows in sequence order,
+  // keyed by the current slash-separated account/user/profile form.
+  const statsOffKeys = new Set<string>();
+  for (const profileRow of readProfiles(context)) {
+    if (profileRow.statsOff) {
+      statsOffKeys.add(
+        `${profileRow.acct}/${profileRow.user}/${profileRow.profile}`,
+      );
     }
   }
 
-  const sums = statsSum(ctx, days, nowMs);
+  const totalsByKey = sumStatsByKey(context, days, nowMilliseconds);
 
-  const sumOf = (k: string): { blocked: number; queries: number } =>
-    sums.get(k) ?? { blocked: 0, queries: 0 };
+  const sumForKey = (
+    profileKey: string,
+  ): { blocked: number; queries: number } =>
+    totalsByKey.get(profileKey) ?? { blocked: 0, queries: 0 };
 
-  // per-account totals plus one row per user/profile key; the row's
-  // totals merge the current and the legacy stats key.
-  const byAcct = new Map<string, UsageAccount>();
+  // Per-account totals plus one row per user/profile key. The row's totals
+  // merge the current and legacy stats keys.
+  const accountsByName = new Map<string, UsageAccount>();
   const seenRows = new Set<string>();
-  for (const r of readProfiles(ctx)) {
-    const k = `${r.acct}/${r.user}/${r.profile}`;
-    if (seenRows.has(k)) {
+  for (const profileRow of readProfiles(context)) {
+    const profileKey = `${profileRow.acct}/${profileRow.user}/${profileRow.profile}`;
+    if (seenRows.has(profileKey)) {
       continue;
     }
-    seenRows.add(k);
+    seenRows.add(profileKey);
 
-    const legacy = legacyProfileKey(r.acct, r.user, r.profile);
-    const s = sumOf(k);
-    const l = sumOf(legacy);
-    const merged = {
-      blocked: s.blocked + l.blocked,
-      queries: s.queries + l.queries,
+    const legacyKey = legacyProfileKey(
+      profileRow.acct,
+      profileRow.user,
+      profileRow.profile,
+    );
+    const currentTotals = sumForKey(profileKey);
+    const legacyTotals = sumForKey(legacyKey);
+    const mergedTotals = {
+      blocked: currentTotals.blocked + legacyTotals.blocked,
+      queries: currentTotals.queries + legacyTotals.queries,
     };
 
-    const a = r.acct === '' ? 'unknown' : r.acct;
-    let bucket = byAcct.get(a);
-    if (bucket === undefined) {
-      bucket = { account: a, blocked: 0, queries: 0, rows: [] };
-      byAcct.set(a, bucket);
+    const accountName = profileRow.acct === '' ? 'unknown' : profileRow.acct;
+    let accountBucket = accountsByName.get(accountName);
+    if (accountBucket === undefined) {
+      accountBucket = {
+        account: accountName,
+        blocked: 0,
+        queries: 0,
+        rows: [],
+      };
+      accountsByName.set(accountName, accountBucket);
     }
-    bucket.queries += merged.queries;
-    bucket.blocked += merged.blocked;
-    bucket.rows.push({
-      blocked: merged.blocked,
-      key: k,
-      queries: merged.queries,
-      statsOff: off.has(k),
+    accountBucket.queries += mergedTotals.queries;
+    accountBucket.blocked += mergedTotals.blocked;
+    accountBucket.rows.push({
+      blocked: mergedTotals.blocked,
+      key: profileKey,
+      queries: mergedTotals.queries,
+      statsOff: statsOffKeys.has(profileKey),
     });
   }
 
-  // ratelimit refusal counters
+  // The rate-limit refusal counters.
   return {
-    accounts: [...byAcct.values()],
+    accounts: [...accountsByName.values()],
     days,
     firstDay,
-    limits: readRatelimit(ctx),
-    total: sumOf('_all'),
-    windowStart: formatDateDaysAgo(days - 1, nowMs),
+    limits: readRateLimit(context),
+    total: sumForKey('_all'),
+    windowStart: formatDateDaysAgo(days - 1, nowMilliseconds),
   };
 };

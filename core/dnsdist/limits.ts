@@ -1,8 +1,7 @@
-// core/dnsdist/limits.ts — the limits table's read helpers and the
-// apply path shared by rate-limit, add-user, del-user and add-account.
-// The limits table in /var/lib/nxd/data.sqlite is authoritative:
-// applyLimit writes the row through writeStore (BEGIN IMMEDIATE →
-// audit → bundle republish).
+// core/dnsdist/limits.ts — the limits table's read helpers and the apply
+// path shared by rate-limit, add-user, del-user and add-account. The limits
+// table in /var/lib/nxd/data.sqlite is authoritative: applyRateLimit writes
+// the row through writeStore (BEGIN IMMEDIATE → audit → bundle republish).
 import type { ServerContext } from '../runtime/context.ts';
 
 import { parseInt64 } from '../pure/validate.ts';
@@ -19,111 +18,114 @@ import {
 import { writeStore } from '../store/publish.ts';
 import { restartDnsdist } from './dnsdist.ts';
 
-// absent or empty value = no limit.
-export const limitValue = (
+// An absent or empty value means no limit.
+export const readLimitValue = (
   limits: ReadonlyMap<string, string>,
   key: string,
 ): string | undefined => {
-  const v = limits.get(key);
-  return v === undefined || v === '' ? undefined : v;
+  const value = limits.get(key);
+  return value === undefined || value === '' ? undefined : value;
 };
 
-// Context reader over the limits table: values stay verbatim strings
-// ('0' included); a missing store degrades to an empty set. The map
-// keys are the flat readers' shapes: '_ip', '@<acct>', 'acct/user'.
-export const storeLimits = (ctx: ServerContext): Map<string, string> => {
-  const rows = readStore(ctx.dataDb, listLimitRows) ?? [];
-  return new Map(rows.map((r) => [formatLimitRowKey(r), r.value]));
+// Read the limits table into the flat map shape the readers use. Values stay
+// verbatim strings, including '0'; a missing store degrades to an empty map.
+// The keys are '_ip', '@<account>' and 'account/user'.
+export const readLimitMap = (context: ServerContext): Map<string, string> => {
+  const rows = readStore(context.dataDb, listLimitRows) ?? [];
+  return new Map(
+    rows.map((limitRow) => [formatLimitRowKey(limitRow), limitRow.value]),
+  );
 };
 
-// The limit target the writers address: the per-IP limit, one
-// account's shared limit, or one (acct, user) pair's limit.
+// The limit target the writers address: the per-IP limit, one account's
+// shared limit, or one account/user pair's limit.
 export type LimitTarget =
-  | { acct: string; kind: 'account' }
+  | { account: string; kind: 'account' }
   | { kind: 'ip' }
-  | { acct: string; kind: 'user'; user: string };
+  | { account: string; kind: 'user'; user: string };
 
-// limitTargetKey — the flat key the readers and the audit line use.
-export const limitTargetKey = (t: LimitTarget): string => {
-  switch (t.kind) {
+// The flat key the readers and the audit line use.
+export const formatLimitTargetKey = (target: LimitTarget): string => {
+  switch (target.kind) {
     case 'ip':
       return '_ip';
     case 'account':
-      return `@${t.acct}`;
+      return `@${target.account}`;
     case 'user':
-      return `${t.acct}/${t.user}`;
+      return `${target.account}/${target.user}`;
   }
 };
 
-// targetRow — the limits table's (scope, acct, user) tuple.
-const targetRow = (
-  t: LimitTarget,
+// Build the limits table's (scope, acct, user) tuple. The store row keeps
+// the `acct` column name even though the public target field is `account`.
+const buildLimitTargetRow = (
+  target: LimitTarget,
 ): {
   acct: string;
   scope: 'account' | 'ip' | 'user';
   user: string;
 } => {
-  switch (t.kind) {
+  switch (target.kind) {
     case 'ip':
       return { acct: '', scope: 'ip', user: '' };
     case 'account':
-      return { acct: t.acct, scope: 'account', user: '' };
+      return { acct: target.account, scope: 'account', user: '' };
     case 'user':
-      return { acct: t.acct, scope: 'user', user: t.user };
+      return { acct: target.account, scope: 'user', user: target.user };
   }
 };
 
-// the write path: existence check (@account and user both look the id
-// up in the store), store row set/delete, bundle republish, _ip
-// restart.
-// Throws NxdError for the reported failures and lets ExecError
-// propagate — a publish failure leaves the DB committed and the audit
-// line written (the generated file stays stale until the next write).
-export const applyLimit = async (
-  ctx: ServerContext,
+// Write path: check that account and user targets exist, set or delete the
+// store row, republish the bundle, and restart dnsdist only for `_ip`.
+// Throws NxdError for the reported failures and lets ExecError propagate —
+// a publish failure leaves the database committed and the audit line written;
+// the generated file stays stale until the next write.
+export const applyRateLimit = async (
+  context: ServerContext,
   target: LimitTarget,
-  qps: string,
+  qpsText: string,
 ): Promise<void> => {
-  const qn = parseInt64(qps);
-  const key = limitTargetKey(target);
-  const row = targetRow(target);
+  const parsedQps = parseInt64(qpsText);
+  const targetKey = formatLimitTargetKey(target);
+  const limitRow = buildLimitTargetRow(target);
 
-  // existence check only for positive limits on real targets (never
-  // _ip): the account and the user pair both look the id up in the
-  // store (a missing/corrupt store reads as absent), else the check
-  // exits before any write
-  if (qn !== null && qn > 0n && target.kind !== 'ip') {
-    const exists =
-      readStore(ctx.dataDb, (db) =>
+  // Existence check only for positive limits on real targets, never `_ip`:
+  // the account and the user pair both look the id up in the store. A
+  // missing or corrupt store reads as absent, and the check exits before
+  // any write.
+  if (parsedQps !== null && parsedQps > 0n && target.kind !== 'ip') {
+    const targetExists =
+      readStore(context.dataDb, (db) =>
         target.kind === 'account'
-          ? getAccountRow(db, target.acct) !== null
-          : getUserRow(db, target.acct, target.user) !== null,
+          ? getAccountRow(db, target.account) !== null
+          : getUserRow(db, target.account, target.user) !== null,
       ) ?? false;
-    if (!exists) {
+    if (!targetExists) {
       throw new NxdError(
         'not-found',
         target.kind === 'account'
-          ? `no such account: ${target.acct}`
-          : `no such user: ${key}`,
+          ? `no such account: ${target.account}`
+          : `no such user: ${targetKey}`,
       );
     }
   }
-  // a 0 limit on a real target deletes the key; _ip keeps an explicit
-  // 0 — it disables the per-IP limit
+
+  // A 0 limit on a real target deletes the key; `_ip` keeps an explicit 0
+  // because it disables the per-IP limit.
   await writeStore(
-    ctx,
+    context,
     (db) => {
-      if (qn === 0n && target.kind !== 'ip') {
-        deleteLimitRow(db, row);
+      if (parsedQps === 0n && target.kind !== 'ip') {
+        deleteLimitRow(db, limitRow);
       } else {
-        setLimitRow(db, row, qps);
+        setLimitRow(db, limitRow, qpsText);
       }
     },
-    { audit: `rate-limit ${key} ${qps}` },
+    { audit: `rate-limit ${targetKey} ${qpsText}` },
   );
 
-  // only _ip restarts dnsdist — the limit is read at startup only
+  // Only `_ip` restarts dnsdist because the limit is read at startup only.
   if (target.kind === 'ip') {
-    await restartDnsdist(ctx);
+    await restartDnsdist(context);
   }
 };

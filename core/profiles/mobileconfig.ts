@@ -16,7 +16,7 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { certEnddate } from '../dnsdist/certs.ts';
+import { readCertificateEndDate } from '../dnsdist/certs.ts';
 import { buildDohUrl, MOBILECONFIG_FILE_NAME } from '../pure/doh.ts';
 import { profileKey } from '../pure/format.ts';
 import { isValidDownloadPath, isValidProfileSni } from '../pure/validate.ts';
@@ -286,7 +286,7 @@ export const updateProfile = async (
   }
 
   // the certificate end date probe (fully failure-tolerant)
-  const certificateEndDate = certEnddate(certPath);
+  const certificateEndDate = readCertificateEndDate(certPath);
 
   return { certificateEndDate };
 };

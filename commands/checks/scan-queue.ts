@@ -5,8 +5,8 @@
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { scanEntryList } from '../../core/lists/entries.ts';
-import { canonicalScanHost } from '../../core/lists/host.ts';
+import { listScanEntries } from '../../core/lists/entries.ts';
+import { canonicalizeScanHost } from '../../core/lists/host.ts';
 import {
   formatFixedDecimals,
   formatLocalDate,
@@ -33,7 +33,7 @@ export const main = (
   io: CommandStreams,
 ): number => {
   if (args.length === 2 && args[0] === 'review') {
-    const host = canonicalScanHost(args[1]);
+    const host = canonicalizeScanHost(args[1]);
     if (markScanReviewed(ctx, host)) {
       io.stdout.write(`reviewed ${host}\n`);
       return 0;
@@ -63,7 +63,7 @@ export const main = (
   row('done', String(status.counts.done));
   row('errors', String(status.counts.error));
 
-  const entries = scanEntryList(ctx).filter(
+  const entries = listScanEntries(ctx).filter(
     (entry) => entry.state === 'active',
   );
   if (entries.length > 0) {

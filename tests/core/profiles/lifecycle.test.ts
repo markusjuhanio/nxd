@@ -55,7 +55,7 @@ const lifeCtx = (ctx: ServerContext) => {
   ctx.dependencies.dotQuery = dotIps(['192.0.2.1']);
   ctx.dependencies.runner = lifeRunner().runner;
   ctx.dependencies.sleep = noSleep;
-  seedAcmeCert(ctx); // certEnddate reads a real PEM now
+  seedAcmeCert(ctx); // readCertificateEndDate reads a real PEM now
 };
 
 void test('addProfile returns the typed AddedProfile fields', async () => {

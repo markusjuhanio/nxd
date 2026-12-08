@@ -9,10 +9,10 @@ import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import {
+  addScanEntry,
+  listScanEntries,
+  removeScanEntry,
   SCAN_ENTRY_DEFAULT_DAYS,
-  scanEntryAdd,
-  scanEntryList,
-  scanEntryRemove,
 } from '../../core/lists/entries.ts';
 import { formatLocalDate, stringOrDash } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
@@ -31,7 +31,7 @@ export const main = async (
   io: CommandStreams,
 ): Promise<number> => {
   if (args.length === 0) {
-    const rows = scanEntryList(ctx);
+    const rows = listScanEntries(ctx);
     io.stdout.write('scan-entries\n');
     if (rows.length === 0) {
       io.stdout.write('  -\n');
@@ -50,7 +50,7 @@ export const main = async (
   if (args[0] === 'add' && args.length >= 2 && args.length <= 4) {
     const brandKey = args[2] ?? '';
     const days = args.length > 3 ? Number(args[3]) : SCAN_ENTRY_DEFAULT_DAYS;
-    const result = await scanEntryAdd(ctx, args[1], brandKey, days);
+    const result = await addScanEntry(ctx, args[1], brandKey, days);
     // a manual block is the owner's own verdict — clear the scan's
     // review mark; existsSync keeps `add` from creating queue.sqlite
     if (existsSync(scanQueueDbPath(ctx))) {
@@ -64,7 +64,7 @@ export const main = async (
   }
 
   if (args[0] === 'remove' && args.length === 2) {
-    const host = await scanEntryRemove(ctx, args[1]);
+    const host = await removeScanEntry(ctx, args[1]);
     io.stdout.write(`removed ${host}\n`);
     return 0;
   }

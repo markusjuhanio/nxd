@@ -25,7 +25,7 @@ import {
 
 void test('update-all-profiles re-signs every row in order', async () => {
   const { ctx } = fixtureCtx();
-  seedAcmeCert(ctx); // certEnddate reads a real PEM now
+  seedAcmeCert(ctx); // readCertificateEndDate reads a real PEM now
   const { calls, runner } = profileRunner();
   ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();

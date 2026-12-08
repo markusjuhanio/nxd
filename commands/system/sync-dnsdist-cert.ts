@@ -4,7 +4,7 @@
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { syncDnsdistCert } from '../../core/dnsdist/dnsdist.ts';
+import { syncDnsdistCertificate } from '../../core/dnsdist/dnsdist.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 
 export const main = async (
@@ -12,7 +12,7 @@ export const main = async (
   _args: string[],
   io: CommandStreams,
 ): Promise<number> => {
-  await syncDnsdistCert(ctx);
+  await syncDnsdistCertificate(ctx);
   io.stdout.write('dnsdist certificate synced and dnsdist restarted\n');
   return 0;
 };

@@ -25,7 +25,7 @@ import {
 
 void test('rotate-sni swaps sni and re-renders the profile', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  seedAcmeCert(ctx); // certEnddate reads a real PEM now
+  seedAcmeCert(ctx); // readCertificateEndDate reads a real PEM now
   const { calls, runner } = makeRunner({
     [programPaths.cp]: cpHandler,
     [programPaths.install]: installHandler,

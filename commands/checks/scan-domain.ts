@@ -12,7 +12,7 @@ import type { ScanPrecheck } from '../../core/scamwatch/intake.ts';
 import type { ScanQueueRow } from '../../core/scamwatch/queue.ts';
 import type { ScanAttemptSuccess } from '../../core/scamwatch/scanner.ts';
 
-import { scanEntryList } from '../../core/lists/entries.ts';
+import { listScanEntries } from '../../core/lists/entries.ts';
 import {
   formatLocalDateTime,
   numberOrDash,
@@ -148,7 +148,7 @@ export const main = async (
             scanRows(worker.result);
             // the publish ran inside the worker; read the entry back so the
             // closing line tells the truth even when it was skipped or failed
-            published = scanEntryList(ctx).some(
+            published = listScanEntries(ctx).some(
               (entry) =>
                 entry.host === submission.host &&
                 entry.state === 'active' &&

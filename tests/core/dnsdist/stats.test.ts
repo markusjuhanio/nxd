@@ -5,22 +5,22 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
-  dohDelta,
-  dohDump,
-  isStatsDayName,
-  isStatsGlobName,
-  statsAllTime,
-  statsDayFiles,
-  statsDrop,
-  statsSum,
-  trimStats,
+  deleteUserStatsRows,
+  isLooseStatsDayFileName,
+  isStatsDayFileName,
+  listStatsDayFiles,
+  parseDohDump,
+  readAllTimeStatsTotals,
+  sumStatsByKey,
+  trimStatsAndThreatLogs,
+  updateDohBucketsAndCountNewRequests,
 } from '../../../core/dnsdist/stats.ts';
 import { makeCtx } from '../../helpers.ts';
 
 // Local noon 2026-11-14 — safely inside every realistic timezone's day.
 const NOW = new Date(2026, 10, 14, 12, 0, 0).getTime();
 
-void test('statsDayFiles / statsSum', () => {
+void test('listStatsDayFiles / sumStatsByKey', () => {
   const { ctx } = makeCtx(
     {
       stats: {
@@ -31,12 +31,12 @@ void test('statsDayFiles / statsSum', () => {
     },
     NOW,
   );
-  const files = statsDayFiles(ctx, 3, NOW);
+  const files = listStatsDayFiles(ctx, 3, NOW);
   assert.deepEqual(
-    files.map((f) => f.ymd),
+    files.map((f) => f.date),
     ['2026-11-14', '2026-11-13', '2026-11-12'],
   );
-  const sums = statsSum(ctx, 3, NOW);
+  const sums = sumStatsByKey(ctx, 3, NOW);
   assert.deepEqual(sums.get('a1x/liisa/default'), {
     blocked: 6,
     queries: 60,
@@ -51,35 +51,35 @@ void test('statsDayFiles / statsSum', () => {
     { stats: { '2026-11-14': 'k 1 2 3\nk2 4\n\n_all 7 1\n' } },
     NOW,
   );
-  const s2 = statsSum(ctx2, 1, NOW);
+  const s2 = sumStatsByKey(ctx2, 1, NOW);
   assert.deepEqual(s2.get('_all'), { blocked: 1, queries: 7 });
   assert.equal(s2.has('k'), false);
   assert.equal(s2.has('k2'), false);
 });
 
-void test('statsSum leading-number parsing', () => {
+void test('sumStatsByKey leading-number parsing', () => {
   const { ctx } = makeCtx(
     { stats: { '2026-11-14': 'k 12abc 2.5\nk 1e2 3\n' } },
     NOW,
   );
-  const s = statsSum(ctx, 1, NOW);
+  const s = sumStatsByKey(ctx, 1, NOW);
   // leading numbers are parsed: "12abc" → 12, "2.5" → 2.5, "1e2" → 100
   assert.deepEqual(s.get('k'), { blocked: 5.5, queries: 112 });
 });
 
 void test('stats name matchers', () => {
   // grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.stats$'
-  assert.equal(isStatsDayName('2026-11-14.stats'), true);
-  assert.equal(isStatsDayName('wxyz-ab-cd.stats'), false);
-  assert.equal(isStatsDayName('2026-11-14.stats.bak'), false);
+  assert.equal(isStatsDayFileName('2026-11-14.stats'), true);
+  assert.equal(isStatsDayFileName('wxyz-ab-cd.stats'), false);
+  assert.equal(isStatsDayFileName('2026-11-14.stats.bak'), false);
   // the ????-??-??.stats glob: 16 chars, '-' at 4 and 7, .stats tail
-  assert.equal(isStatsGlobName('2026-11-14.stats'), true);
-  assert.equal(isStatsGlobName('wxyz-ab-cd.stats'), true); // '?' = any char
-  assert.equal(isStatsGlobName('backup.stats'), false);
-  assert.equal(isStatsGlobName('2026-11-14.stats.bak'), false);
+  assert.equal(isLooseStatsDayFileName('2026-11-14.stats'), true);
+  assert.equal(isLooseStatsDayFileName('wxyz-ab-cd.stats'), true); // '?' = any char
+  assert.equal(isLooseStatsDayFileName('backup.stats'), false);
+  assert.equal(isLooseStatsDayFileName('2026-11-14.stats.bak'), false);
 });
 
-void test('statsAllTime', () => {
+void test('readAllTimeStatsTotals', () => {
   const { ctx } = makeCtx(
     {
       stats: {
@@ -95,10 +95,10 @@ void test('statsAllTime', () => {
   );
   // merged first record '_all 100 5x 1 2' adds 100 queries and 5 blocked;
   // '_all 7 2' adds 7/2; '_all onlywords' adds 0/0
-  assert.deepEqual(statsAllTime(ctx), { blocked: 7, queries: 110 });
+  assert.deepEqual(readAllTimeStatsTotals(ctx), { blocked: 7, queries: 110 });
 });
 
-void test('trimStats', () => {
+void test('trimStatsAndThreatLogs', () => {
   const { ctx } = makeCtx(
     {
       stats: {
@@ -111,7 +111,7 @@ void test('trimStats', () => {
     },
     NOW,
   );
-  trimStats(ctx, NOW);
+  trimStatsAndThreatLogs(ctx, NOW);
   const read = (ymd: string) =>
     readFileSync(join(ctx.statsDir, `${ymd}.stats`), 'utf8');
   assert.equal(read('0000-00-00'), '_all 5 1\n');
@@ -121,10 +121,10 @@ void test('trimStats', () => {
   assert.equal(read('2026-11-14'), 'x/y 1 1\n_all 9 9\n');
 });
 
-// statsDrop removes acct/user/<profile> rows — plus the legacy
+// deleteUserStatsRows removes acct/user/<profile> rows — plus the legacy
 // acct_user/<profile> rows the retention window can still hold — from
 // past days' files; today's file and non-matching files stay untouched.
-void test('statsDrop', () => {
+void test('deleteUserStatsRows', () => {
   const { ctx } = makeCtx(
     {
       stats: {
@@ -135,7 +135,7 @@ void test('statsDrop', () => {
     },
     NOW,
   );
-  statsDrop(ctx, 'a1x', 'liisa', NOW);
+  deleteUserStatsRows(ctx, 'a1x', 'liisa', NOW);
   const read = (ymd: string) =>
     readFileSync(join(ctx.statsDir, `${ymd}.stats`), 'utf8');
   assert.equal(read('2026-11-12'), '_all 5 1\n');
@@ -143,7 +143,7 @@ void test('statsDrop', () => {
   assert.equal(read('2026-11-14'), 'a1x/liisa/default 30 3\n');
 });
 
-void test('statsDrop edges', () => {
+void test('deleteUserStatsRows edges', () => {
   const { ctx } = makeCtx(
     {
       stats: {
@@ -155,14 +155,14 @@ void test('statsDrop edges', () => {
   );
   // a file with no matching rows is skipped entirely (grep -qE guard)
   writeFileSync(join(ctx.statsDir, '2026-11-13.stats'), 'x/y 1 1\n');
-  statsDrop(ctx, 'a1x', 'liisa', NOW);
+  deleteUserStatsRows(ctx, 'a1x', 'liisa', NOW);
   assert.equal(
     readFileSync(join(ctx.statsDir, '2026-11-13.stats'), 'utf8'),
     'x/y 1 1\n',
   );
   // dotfiles are never globbed (*.stats does not match .foo.stats)
   writeFileSync(join(ctx.statsDir, '.hidden.stats'), 'a1x/liisa/d 1 1\n');
-  statsDrop(ctx, 'a1x', 'liisa', NOW);
+  deleteUserStatsRows(ctx, 'a1x', 'liisa', NOW);
   assert.equal(
     readFileSync(join(ctx.statsDir, '.hidden.stats'), 'utf8'),
     'a1x/liisa/d 1 1\n',
@@ -170,42 +170,54 @@ void test('statsDrop edges', () => {
   // missing stats dir → empty glob → no-op, no throw
   const { ctx: ctx2 } = makeCtx({}, NOW);
   rmSync(ctx2.statsDir, { recursive: true });
-  statsDrop(ctx2, 'a1x', 'liisa', NOW);
+  deleteUserStatsRows(ctx2, 'a1x', 'liisa', NOW);
 });
 
 // /run/dnsdist/doh: `last=` + per-minute `<epoch>=<count>` buckets
-void test('dohDump parses last= and buckets', () => {
-  const { buckets, lastTs } = dohDump(
+void test('parseDohDump parses last= and buckets', () => {
+  const { buckets, lastTimestamp } = parseDohDump(
     'last=1763128807\n1763128740=3\n1763128800=7\n',
   );
-  assert.equal(lastTs, 1763128807);
+  assert.equal(lastTimestamp, 1763128807);
   assert.deepEqual(Object.fromEntries(buckets), {
     '1763128740': 3,
     '1763128800': 7,
   });
   // last=0 reads as never; non-bucket lines are ignored
-  const empty = dohDump('last=0\njunk line\n');
-  assert.equal(empty.lastTs, null);
+  const empty = parseDohDump('last=0\njunk line\n');
+  assert.equal(empty.lastTimestamp, null);
   assert.equal(empty.buckets.size, 0);
-  assert.equal(dohDump('').lastTs, null);
+  assert.equal(parseDohDump('').lastTimestamp, null);
 });
 
 // live's 2 s tick: delta = buckets' growth since the previous snapshot;
 // a bucket only grows, dropped keys are forgotten (24 h rotation)
-void test('dohDelta counts only new requests', () => {
+void test('updateDohBucketsAndCountNewRequests counts only new requests', () => {
   const prev = new Map([[1763128740, 3]]);
   // same minute grew +2, a new minute arrived with 5 → +7
-  assert.equal(dohDelta(prev, 'last=1\n1763128740=5\n1763128800=5\n'), 7);
+  assert.equal(
+    updateDohBucketsAndCountNewRequests(
+      prev,
+      'last=1\n1763128740=5\n1763128800=5\n',
+    ),
+    7,
+  );
   // next poll with no new requests → 0
-  assert.equal(dohDelta(prev, 'last=1\n1763128740=5\n1763128800=5\n'), 0);
+  assert.equal(
+    updateDohBucketsAndCountNewRequests(
+      prev,
+      'last=1\n1763128740=5\n1763128800=5\n',
+    ),
+    0,
+  );
   // rotation dropped 1763128740 — forgotten, never a negative delta
   prev.set(1763128740, 9);
-  assert.equal(dohDelta(prev, '1763128800=5\n'), 0);
+  assert.equal(updateDohBucketsAndCountNewRequests(prev, '1763128800=5\n'), 0);
   assert.deepEqual([...prev.keys()], [1763128800]);
   // a same-minute decrease is a dnsdist restart (in-memory buckets):
   // the lower count is all new requests, never a miss
   prev.clear();
   prev.set(1763128800, 9);
-  assert.equal(dohDelta(prev, '1763128800=2\n'), 2);
-  assert.equal(dohDelta(prev, '1763128800=5\n'), 3);
+  assert.equal(updateDohBucketsAndCountNewRequests(prev, '1763128800=2\n'), 2);
+  assert.equal(updateDohBucketsAndCountNewRequests(prev, '1763128800=5\n'), 3);
 });

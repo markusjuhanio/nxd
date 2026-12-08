@@ -1,50 +1,49 @@
-## [2026-12-07 22:35] [nxd] [main] readability R9e accounts users profiles
+## [2026-12-08 06:59] [nxd] [main] readability R9f lists dnsdist
 
-**Objective & Rationale**: continue roadmap item 9 with R9e only: make `core/accounts`, `core/users` and `core/profiles` read like the API style with clear full-word names and plainer comments, without behavior, output or file-location changes.
+**Objective & Rationale**: continue roadmap item 9 with R9f only: make `core/lists` and `core/dnsdist` read like the API style with clear full-word names and plainer comments, without behavior, output or file-location changes.
 
 **Implementation Plan Summary**:
-- Plan: [readability-r9e-accounts-users-profiles.md](file:///Users/markus/nxd/.agents/plans/readability-r9e-accounts-users-profiles.md) — pre-approved by owner 2026-12-07; independent plan review round 1 clean.
-- Rename the account/user/profile helpers and local names across the eight target files, then update every caller, test, comment and current doc; SQL, CDB, audit and output text stay unchanged.
+- Plan: [readability-r9f-lists-dnsdist.md](file:///Users/markus/nxd/.agents/plans/readability-r9f-lists-dnsdist.md) — pre-approved by owner 2026-12-08 when the plan is ready; independent plan review round 2 clean.
+- Rename the list and dnsdist helpers, constants, types, parameters and locals across the seventeen target files, then update every caller, test, comment and current doc; SQL, CDB, audit, output text and runtime names stay unchanged.
 
 **Walkthrough Summary**:
-- Plan drafted from the R9e scope and the `api/` style model; `check-plan.sh` printed `plan ok`.
-- Independent plan review found no findings; the plan is approved for implementation.
-- Renamed the account/user/profile helpers, constants and locals across the eight target files and propagated every caller, test, comment and current doc.
-- `npm run check` green; independent change review round 1 found one low comment wording issue, fixed; a final stale-name sweep found no old references.
+- Plan drafted from the R9f scope and the `api/` style model; `check-plan.sh` printed `plan ok`.
+- Plan review round 1 found four issues: an incorrect `core/cdb/decide.ts` caller, README history handling, sweep scope and one near-duplicate rename; all were fixed.
+- Plan review round 2 reported no findings.
+- Renamed the list and dnsdist helpers, constants, types, parameters and locals across the seventeen target files and propagated every caller, test, comment and current doc.
+- `npm run check` green; a final stale-name sweep found only allowed history hits.
+- Independent change review round 1 found one low finding (caught-error `err` names renamed against the plan's keep-list), fixed; round 2 reported no findings.
 
 **Evidence**:
-- Verified: plan review round 1 no findings — `.agents/reports/plan-review-readability-r9e-accounts-users-profiles.md` read this session.
-- Verified: `check-plan.sh` printed `plan ok` — command output this session.
+- Verified: plan review round 2 no findings — `.agents/reports/plan-review-readability-r9f-lists-dnsdist.md` read this session.
+- Verified: `check-plan.sh` printed `plan ok` after the review fixes — command output this session.
+- Verified: owner pre-approved implementation once the plan is ready — owner message this session.
 - Verified: `npm run check` passed typecheck, ESLint, Prettier and 913/913 tests — command output this session.
-- Verified: change review round 1 had one low finding (comment said "id order" for name-sorted rows), fixed — `.agents/reports/verification-findings.md` read this session.
-- Verified: final stale-reference sweep reported `no stale references` — scout result this session.
-- Verified: `deploy` reported commit `8b4df65` deployed — owner confirmation this session.
-- Verified: `file-check` listed only files changed by this deploy — owner confirmation this session.
-- Verified: `file-check accept` reported `baseline saved:` — owner confirmation this session.
-- Verified: `check` reported `network OK · machine OK` with no failing rows — owner confirmation this session.
+- Verified: final stale-name sweep over code, tests, KI and owner docs found no renamed-helper references — only dated history lines and the documented `core/cdb/decide.ts` local — command output this session.
+- Verified: change review round 2 no findings after the round-1 `err` fix — `.agents/reports/verification-findings.md` read this session.
 
 **Execution Rules**:
 - No behavior or output change; no file moves; update callers, tests and current docs in the same commit.
 
 **Current Status / TODOs**:
-- [x] write and review the R9e plan
+- [x] write and review the R9f plan
 - [x] implement the approved renames and comment cleanup
 - [x] run local checks
 - [x] independent change review
-- [x] commit and push
-- [x] owner deploy verification
+- [ ] commit and push
+- [ ] owner deploy verification
 
 **Blockers**: None
 
-**Files Modified**: 43 files — the eight `core/accounts`/`core/users`/`core/profiles` targets, propagation callers in `commands/` and `core/`, tests, current KI and manual docs, `docs/plans/roadmap.md`, `docs/work-log.md`
-**Plan**: /Users/markus/nxd/.agents/plans/readability-r9e-accounts-users-profiles.md
-**Git Context**: `8b4df65` clarify account user and profile helper names
-**Cycle**: Started 2026-12-07 22:35; Finished 2026-12-08 06:01; Plan rounds 1; Change rounds 1; Owner steps 4/4
+**Files Modified**: 87 files — the seventeen `core/lists`/`core/dnsdist` targets, propagation callers in `commands/` and `core/`, tests, current KI docs, `docs/plans/roadmap.md`, `docs/work-log.md`, `docs/work-log-archive/2026-12.md`
+**Plan**: /Users/markus/nxd/.agents/plans/readability-r9f-lists-dnsdist.md
+**Git Context**: `119ae39` finalize work log for account user and profile helper rename
+**Cycle**: Started 2026-12-08 06:59; Finished -; Plan rounds 2; Change rounds 2; Owner steps 0/0
 
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (8b4df65)
-**Deployed**: Yes (8b4df65)
-**Status**: Done
+**Verification Status**: Not Verified
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 

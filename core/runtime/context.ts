@@ -29,13 +29,13 @@ export interface ServerDependencies {
   // test hook: updateDynHost's OVH fetcher (production default fetch —
   // same pattern as updateFetch)
   dynamicDnsFetch?: DynFetch;
-  // test hook: listsUpdate's fetcher (production default fetch —
+  // test hook: the updateLists fetcher (production default fetch —
   // same pattern as dynamicDnsFetch/updateFetch)
   listFetch?: ListFetch;
-  // test hook: listsUpdate's per-list download cap (production default
+  // test hook: the updateLists per-list download cap (production default
   // MAX_LIST_BYTES in core/lists/fetch.ts)
   listMaxBytes?: number;
-  // test hook: listsUpdate's source catalog (production default
+  // test hook: the updateLists source catalog (production default
   // LIST_SOURCES in core/lists/sources.ts)
   listSources?: ReadonlyMap<string, ListCategory>;
   nowMilliseconds?: number; // test hook: fixes "now" for date-dependent commands

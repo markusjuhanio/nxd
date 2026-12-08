@@ -17,10 +17,10 @@ import {
   decodeBlocklistValue,
 } from '../../../core/cdb/records.ts';
 import {
-  blocklistEntries,
   type BlocklistStats,
+  buildBlocklistEntries,
 } from '../../../core/lists/blocklist.ts';
-import { listFileName } from '../../../core/lists/sources.ts';
+import { buildListFileName } from '../../../core/lists/sources.ts';
 import {
   insertOrUpdateScanEntryRow,
   replaceListSourceRows,
@@ -47,7 +47,7 @@ const seedLists = (ctx: ServerContext, lists: Seed[]): void => {
     db.close();
   }
   for (const l of lists) {
-    writeFileSync(join(ctx.listsDir, listFileName(l.url)), l.text);
+    writeFileSync(join(ctx.listsDir, buildListFileName(l.url)), l.text);
   }
 };
 
@@ -61,7 +61,7 @@ const entries = (ctx: ServerContext) => {
   const db = openStore(ctx.dataDb);
   try {
     const out = [
-      ...blocklistEntries(
+      ...buildBlocklistEntries(
         db,
         ctx.listsDir,
         stats,
@@ -210,7 +210,7 @@ void test('a missing list file counts in stats and contributes nothing', () => {
   }
   mkdirSync(ctx.listsDir, { recursive: true });
   writeFileSync(
-    join(ctx.listsDir, listFileName('https://lists.example.org/here.txt')),
+    join(ctx.listsDir, buildListFileName('https://lists.example.org/here.txt')),
     'one.example.com\n',
   );
   const { out, stats } = entries(ctx);
@@ -242,7 +242,7 @@ void test('an unknown category is a loud error, not a silent skip', () => {
   try {
     assert.throws(
       () => [
-        ...blocklistEntries(
+        ...buildBlocklistEntries(
           db2,
           ctx.listsDir,
           stats,

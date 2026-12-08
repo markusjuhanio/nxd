@@ -1,5 +1,5 @@
 // core/scamwatch/intake.ts — scan intake: the free local prechecks
-// that answer without a paid Devin scan (canonicalScanHost lives in
+// that answer without a paid Devin scan (canonicalizeScanHost lives in
 // core/lists/host.ts — shared with the scan entries). Only a clear
 // answer returns early; every resolver failure or parse miss is
 // inconclusive ('none').
@@ -8,7 +8,7 @@ import type { ServerContext } from '../runtime/context.ts';
 import { openCurrentCdb } from '../cdb/bundle.ts';
 import { lookupBlocklistMask } from '../cdb/decide.ts';
 import { digOut } from '../checks/probes.ts';
-import { whitelistHit, whitelistRules } from '../lists/whitelist.ts';
+import { isWhitelistedHost, readWhitelistRules } from '../lists/whitelist.ts';
 import { officialScanHost } from './verdicts.ts';
 
 export type ScanPrecheck =
@@ -44,7 +44,7 @@ export const scanPrecheck = async (
   ctx: ServerContext,
   host: string,
 ): Promise<ScanPrecheck> => {
-  if (whitelistHit(whitelistRules(ctx), host)) {
+  if (isWhitelistedHost(readWhitelistRules(ctx), host)) {
     return 'whitelisted';
   }
 

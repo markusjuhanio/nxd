@@ -1,4 +1,4 @@
-// Tests for core/dnsdist/debug.ts — setDebug's store write + bundle
+// Tests for core/dnsdist/debug.ts — setDebugMode's store write + bundle
 // republish and getDebugState's debug_expiries store read. C2-2 deleted
 // debug.lua and its render — the store is the only data source.
 
@@ -7,7 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { getDebugState, setDebug } from '../../../core/dnsdist/debug.ts';
+import { getDebugState, setDebugMode } from '../../../core/dnsdist/debug.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { openStore } from '../../../core/store/db.ts';
 import { loadStoreRows } from '../../../core/store/entities.ts';
@@ -41,7 +41,7 @@ const auditLog = (ctx: { adminAuditDir: string }): string => {
   }
 };
 
-void test('setDebug on → store row + audit', async () => {
+void test('setDebugMode on → store row + audit', async () => {
   const { ctx } = fixtureCtx({
     rows: {
       debug: [
@@ -54,7 +54,7 @@ void test('setDebug on → store row + audit', async () => {
     [programPaths.install]: installHandler,
   });
   ctx.dependencies.runner = runner;
-  const r = await setDebug(ctx, 'a1x', 'liisa', '10');
+  const r = await setDebugMode(ctx, 'a1x', 'liisa', '10');
   const exp = Math.floor(NOW / 1000) + 600;
   assert.deepEqual(r, { expiresAt: exp, user: 'a1x/liisa' });
   // liisa's expiry replaced, anna's expired row dropped — committed rows
@@ -67,7 +67,7 @@ void test('setDebug on → store row + audit', async () => {
   assert.equal(nonBundleInstalls(calls, ctx).length, 0);
 });
 
-void test('setDebug off → rows gone + RAM log removed', async () => {
+void test('setDebugMode off → rows gone + RAM log removed', async () => {
   const exp = Math.floor(NOW / 1000) + 3600;
   const { ctx, dir } = fixtureCtx({
     rows: { debug: [{ acct: 'a1x', epoch: String(exp), user: 'liisa' }] },
@@ -76,21 +76,21 @@ void test('setDebug off → rows gone + RAM log removed', async () => {
   ctx.dependencies.runner = runner;
   const log = join(dir, 'debug', 'a1x-liisa.log');
   writeFileSync(log, 'query log\n');
-  const r = await setDebug(ctx, 'a1x', 'liisa', 'off');
+  const r = await setDebugMode(ctx, 'a1x', 'liisa', 'off');
   assert.deepEqual(r, { expiresAt: null, user: 'a1x/liisa' });
   assert.deepEqual(storeDebug(ctx), []);
   assert.equal(existsSync(log), false);
   assert.match(auditLog(ctx), / debug-user a1x\/liisa off\n$/);
 });
 
-void test('setDebug publish failure: error surfaces, audit+DB committed', async () => {
+void test('setDebugMode publish failure: error surfaces, audit+DB committed', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     [programPaths.install]: () => ({ code: 1 }),
   });
   ctx.dependencies.runner = runner;
   await assert.rejects(
-    () => setDebug(ctx, 'a1x', 'liisa', '10'),
+    () => setDebugMode(ctx, 'a1x', 'liisa', '10'),
     /exited with code 1/,
   );
   // commit → audit → publish order: the publish failed but the row and
@@ -102,22 +102,25 @@ void test('setDebug publish failure: error surfaces, audit+DB committed', async 
   assert.match(auditLog(ctx), / debug-user a1x\/liisa 10\n$/);
 });
 
-void test('setDebug validation errors', async () => {
+void test('setDebugMode validation errors', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({ [programPaths.install]: installHandler });
   ctx.dependencies.runner = runner;
-  await assert.rejects(setDebug(ctx, 'a1x', 'ghost', '5'), (e: unknown) => {
+  await assert.rejects(setDebugMode(ctx, 'a1x', 'ghost', '5'), (e: unknown) => {
     assert.ok(e instanceof NxdError);
     assert.equal(e.message, 'user not found: a1x/ghost');
     return true;
   });
-  await assert.rejects(setDebug(ctx, 'a1x', 'liisa', '61'), (e: unknown) => {
-    assert.ok(e instanceof NxdError);
-    assert.equal(e.message, 'minutes must be 1-60, or off');
-    return true;
-  });
+  await assert.rejects(
+    setDebugMode(ctx, 'a1x', 'liisa', '61'),
+    (e: unknown) => {
+      assert.ok(e instanceof NxdError);
+      assert.equal(e.message, 'minutes must be 1-60, or off');
+      return true;
+    },
+  );
   // '010' decimal: 10 minutes (Q3 — no more octal)
-  const r = await setDebug(ctx, 'a1x', 'liisa', '010');
+  const r = await setDebugMode(ctx, 'a1x', 'liisa', '010');
   assert.equal(r.expiresAt, Math.floor(NOW / 1000) + 600);
   // the failed calls wrote nothing: the only audit line is the success
   assert.equal(auditLog(ctx).trimEnd().split('\n').length, 1);

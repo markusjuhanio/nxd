@@ -5,22 +5,22 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  buildListFileName,
   LIST_CATEGORIES,
   LIST_SOURCES,
-  listFileName,
 } from '../../../core/lists/sources.ts';
 
-void test('listFileName is the first 16 sha256-hex chars + .txt', () => {
+void test('buildListFileName is the first 16 sha256-hex chars + .txt', () => {
   assert.equal(
-    listFileName('https://example.com/list.txt'),
+    buildListFileName('https://example.com/list.txt'),
     '2903a3aa42833ffa.txt',
   );
   assert.equal(
-    listFileName('file:///opt/nxd/dns/lists/nxd-ads.txt'),
+    buildListFileName('file:///opt/nxd/dns/lists/nxd-ads.txt'),
     '3958d9ce11faab9c.txt',
   );
   for (const url of LIST_SOURCES.keys()) {
-    assert.match(listFileName(url), /^[0-9a-f]{16}\.txt$/);
+    assert.match(buildListFileName(url), /^[0-9a-f]{16}\.txt$/);
   }
 });
 

@@ -48,7 +48,7 @@ import type {
 import { encodeDnsWireName } from '../core/cdb/names.ts';
 import { encodeBlocklistValue } from '../core/cdb/records.ts';
 import { writeCdbImage } from '../core/cdb/write.ts';
-import { whitelistRules } from '../core/lists/whitelist.ts';
+import { readWhitelistRules } from '../core/lists/whitelist.ts';
 import { programPaths } from '../core/runtime/bin.ts';
 import { replaceSafesearchRows } from '../core/store/catalog.ts';
 import { openStore, readStore, STORE_SCHEMA } from '../core/store/db.ts';
@@ -817,7 +817,7 @@ export const seedBundle = (
   if (users === undefined || config === undefined) {
     const db = openStore(ctx.dataDb);
     try {
-      users ??= buildUsersCdbEntries(db, whitelistRules(ctx)).entries;
+      users ??= buildUsersCdbEntries(db, readWhitelistRules(ctx)).entries;
       config ??= buildConfigCdbEntries(db).entries;
     } finally {
       db.close();
@@ -890,7 +890,7 @@ export const fixtureCtx = (
   return t;
 };
 
-// A real PEM for the in-process certEnddate (X509Certificate) — the
+// A real PEM for the in-process readCertificateEndDate (X509Certificate) — the
 // openssl x509 spawn is gone (S5a). Generated with
 // `openssl req -x509 -newkey ec -days 365 -subj /CN=test.example.com`;
 // its notAfter is X509_DATE.
@@ -911,7 +911,7 @@ jAZN2JBvsH/L37GSXA==
 `;
 export const X509_DATE = 'Nov 18 20:31:05 2027 GMT';
 
-// Writes TEST_CRT_PEM where mobileconfig.ts's certEnddate reads it:
+// Writes TEST_CRT_PEM where mobileconfig.ts's readCertificateEndDate reads it:
 // <caddyAcmeDir>/<domain>/<domain>.crt (the Caddy ACME pair path).
 export const seedAcmeCert = (ctx: ServerContext, domain = 'example.com') => {
   const dir = join(ctx.caddyAcmeDir, domain);
@@ -973,7 +973,7 @@ export const LIFE_PROFILES: ProfileRow[] = [
 ];
 
 // smime silent (the x509 enddate read is in-process now — seedAcmeCert
-// writes the PEM certEnddate parses). Random hexes are node:crypto
+// writes the PEM readCertificateEndDate parses). Random hexes are node:crypto
 // randomBytes in the lifecycle code — no `openssl rand` to stub.
 export const opensslSeq = (): SpawnHandler => {
   return () => ({});

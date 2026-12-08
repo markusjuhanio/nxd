@@ -1,4 +1,4 @@
-// Tests for core/dnsdist/safesearch.ts — SAFE_TARGETS and the IPRE
+// Tests for core/dnsdist/safesearch.ts — SAFE_SEARCH_TARGETS and the IPRE
 // filter + sort -u resolution, ported from safesearch-update.
 // The render/parse pair is gone since roadmap 4d D2 — the resolved
 // addresses live in the store's safesearch table.
@@ -6,16 +6,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  resolveSafeSearchIps,
-  SAFE_TARGETS,
+  resolveSafeSearchAddresses,
+  SAFE_SEARCH_TARGETS,
 } from '../../../core/dnsdist/safesearch.ts';
 import { programPaths } from '../../../core/runtime/bin.ts';
 import { digHandler, FakeChild, makeCtx, makeRunner } from '../../helpers.ts';
 
-void test('SAFE_TARGETS file order', () => {
+void test('SAFE_SEARCH_TARGETS file order', () => {
   // TARGETS order is the file row order
   assert.deepEqual(
-    [...SAFE_TARGETS],
+    [...SAFE_SEARCH_TARGETS],
     [
       'forcesafesearch.google.com',
       'strict.bing.com',
@@ -25,7 +25,7 @@ void test('SAFE_TARGETS file order', () => {
   );
 });
 
-void test('resolveSafeSearchIps argv, filter, sort, dedupe', async () => {
+void test('resolveSafeSearchAddresses argv, filter, sort, dedupe', async () => {
   const { ctx } = makeCtx();
   const { calls, runner } = makeRunner({
     [programPaths.dig]: digHandler({
@@ -38,7 +38,7 @@ void test('resolveSafeSearchIps argv, filter, sort, dedupe', async () => {
   });
   ctx.dependencies.runner = runner;
   assert.deepEqual(
-    await resolveSafeSearchIps(ctx, 'forcesafesearch.google.com'),
+    await resolveSafeSearchAddresses(ctx, 'forcesafesearch.google.com'),
     ['192.0.2.9', '2001:db8::1', '2001:db8::9'],
   );
   // one dig per type, bash argv order
@@ -57,7 +57,7 @@ void test('resolveSafeSearchIps argv, filter, sort, dedupe', async () => {
   assert.equal(calls.length, 2);
 });
 
-void test('resolveSafeSearchIps non-zero exit keeps stdout', async () => {
+void test('resolveSafeSearchAddresses non-zero exit keeps stdout', async () => {
   const { ctx } = makeCtx();
   const { runner } = makeRunner({
     // allowFail mirrors the bash `|| true`: exit status masked, stdout used
@@ -67,13 +67,13 @@ void test('resolveSafeSearchIps non-zero exit keeps stdout', async () => {
     }),
   });
   ctx.dependencies.runner = runner;
-  assert.deepEqual(await resolveSafeSearchIps(ctx, 'x'), [
+  assert.deepEqual(await resolveSafeSearchAddresses(ctx, 'x'), [
     '192.0.2.5',
     '2001:db8::5',
   ]);
 });
 
-void test('resolveSafeSearchIps spawn error → empty', async () => {
+void test('resolveSafeSearchAddresses spawn error → empty', async () => {
   const { ctx } = makeCtx();
   ctx.dependencies.runner = {
     spawn: () => {
@@ -84,5 +84,5 @@ void test('resolveSafeSearchIps spawn error → empty', async () => {
   };
   // a rejected run (spawn error) contributes no lines, like bash's masked
   // "command not found" inside the pipeline
-  assert.deepEqual(await resolveSafeSearchIps(ctx, 'x'), []);
+  assert.deepEqual(await resolveSafeSearchAddresses(ctx, 'x'), []);
 });

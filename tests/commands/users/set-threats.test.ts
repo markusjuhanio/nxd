@@ -12,7 +12,7 @@ import { openStore } from '../../../core/store/db.ts';
 import { getProfileRow } from '../../../core/store/entities.ts';
 import { fixtureCtx, makeIo, stderrText, stdoutText } from '../../helpers.ts';
 
-void test('set-threats on/off with threatDrop', async () => {
+void test('set-threats on/off with deleteUserThreatLogLines', async () => {
   const { ctx } = fixtureCtx({
     threats: {
       '2026-11-13':

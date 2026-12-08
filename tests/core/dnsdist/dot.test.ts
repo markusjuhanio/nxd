@@ -1,6 +1,6 @@
 // Tests for core/dnsdist/dot.ts — the wire query layout and the
 // A-record reply parser. The socket side cannot run in-process (853
-// is privileged), so the exported dotFrame/parseARecords carry the
+// is privileged), so the exported buildDotQueryFrame/parseARecords carry the
 // coverage; the reply fixtures follow the real DNS answer format
 // (header + question + RRs, 0xC0 compression pointers — the shape
 // DOT_QUERY/nodeDotWire already exchange in core/checks/probes.ts).
@@ -9,7 +9,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { encodeDnsWireName } from '../../../core/cdb/names.ts';
-import { dotFrame, parseARecords } from '../../../core/dnsdist/dot.ts';
+import {
+  buildDotQueryFrame,
+  parseARecords,
+} from '../../../core/dnsdist/dot.ts';
 
 // a reply: 12-byte header (id 0x1234, qr+rd+ra, qd=1, an=answers.length)
 // + the example.com question + the answer RRs
@@ -50,7 +53,7 @@ const cnameRec = (target: string): Buffer => {
   return Buffer.concat([rr, t]);
 };
 
-void test('dotFrame is len-prefixed header + question + OPT trailer', () => {
+void test('buildDotQueryFrame is len-prefixed header + question + OPT trailer', () => {
   const name = 'example.com';
   const qname = encodeDnsWireName(name);
   // the message: 12-byte header + qname + qtype/qclass + 11-byte OPT rr
@@ -71,7 +74,7 @@ void test('dotFrame is len-prefixed header + question + OPT trailer', () => {
   msg.writeUInt32BE(0, optOff + 5); // ttl
   msg.writeUInt16BE(0, optOff + 9); // rdlen
   assert.deepEqual(
-    dotFrame(name),
+    buildDotQueryFrame(name),
     Buffer.concat([Buffer.from([0, msg.length]), msg]),
   );
 });

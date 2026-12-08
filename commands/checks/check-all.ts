@@ -78,9 +78,9 @@ export const main = async (
   }
 
   const dohAge =
-    d.doh.lastTs === null
+    d.doh.lastTimestamp === null
       ? 'never'
-      : `${Math.trunc((nowSec - d.doh.lastTs) / 60)}min ago`;
+      : `${Math.trunc((nowSec - d.doh.lastTimestamp) / 60)}min ago`;
 
   const vpn = `${d.vpn.peers} ${d.vpn.peers === 1 ? 'peer' : 'peers'} · ${d.vpn.active} active`;
 

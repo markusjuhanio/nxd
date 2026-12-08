@@ -15,7 +15,7 @@ import { connect as tlsConnect } from 'node:tls';
 import type { ServerContext } from '../runtime/context.ts';
 import type { CaddyEntry } from '../system/caddy.ts';
 
-import { dohHttpStatus } from '../dnsdist/doh.ts';
+import { probeDohHttpStatus } from '../dnsdist/doh.ts';
 import { DOH_PATH, MOBILECONFIG_FILE_NAME } from '../pure/doh.ts';
 import { compareStrings, parseLeadingNumber } from '../pure/format.ts';
 import {
@@ -46,7 +46,7 @@ export interface DohRequest {
 }
 
 const nodeDohRequest: DohRequest = async (opts) => {
-  return { statusCode: await dohHttpStatus(opts) };
+  return { statusCode: await probeDohHttpStatus(opts) };
 };
 
 // the HTTP status code as a string; any failure is '000'.

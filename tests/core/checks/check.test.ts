@@ -266,7 +266,7 @@ void test('getCheck upstream states → upstream data + fallback warns', async (
 // the DoH USAGE row's data: dnsdist's maintenance() dumps per-minute
 // buckets + a `last=` line to ctx.dnsdistDoh; getCheck sums the buckets
 // inside the report window and nulls a `last=0`/missing file
-void test('getCheck DoH dump → doh reqs + lastTs', async () => {
+void test('getCheck DoH dump → doh reqs + lastTimestamp', async () => {
   const { ctx } = fixtureCtx();
   const { runner } = makeRunner({
     '*': () => ({ stdout: '' }),
@@ -276,7 +276,7 @@ void test('getCheck DoH dump → doh reqs + lastTs', async () => {
   ctx.dependencies.runner = runner;
   // no file → 0/never
   let d = await getCheck(ctx);
-  assert.deepEqual(d.doh, { lastTs: null, reqs: 0 });
+  assert.deepEqual(d.doh, { lastTimestamp: null, reqs: 0 });
   // three in-window requests over two buckets, one pre-window bucket
   const nowSec = Math.floor(NOW / 1000);
   const floor = Math.floor((nowSec - 86400) / 60) * 60;
@@ -286,11 +286,11 @@ void test('getCheck DoH dump → doh reqs + lastTs', async () => {
   );
   d = await getCheck(ctx);
   assert.equal(d.doh.reqs, 3);
-  assert.equal(d.doh.lastTs, nowSec - 120);
+  assert.equal(d.doh.lastTimestamp, nowSec - 120);
   // `last=0` (never hit) → null again
   writeFileSync(ctx.dnsdistDoh, 'last=0\n');
   d = await getCheck(ctx);
-  assert.deepEqual(d.doh, { lastTs: null, reqs: 0 });
+  assert.deepEqual(d.doh, { lastTimestamp: null, reqs: 0 });
 });
 
 // roadmap 4d D1 — the job-status record: the five cron jobs' files

@@ -1,20 +1,18 @@
-// core/lists/blocklist.ts — builds the blocklist.cdb records from the
-// downloaded lists. Every row of the lists table contributes its file
-// ctx.listsDir/listFileName(url). A missing file only counts in the
-// stats: a persistently failing list contributes its last good file
-// (or none), and the `lists` check row already flags it.
+// core/lists/blocklist.ts — build the blocklist.cdb records from the
+// downloaded lists. Every row of the lists table contributes its file at
+// listsDir/buildListFileName(url). A missing file only counts in the stats:
+// a persistently failing list contributes its last good file (or none), and
+// the `lists` check row already flags it.
 //
-// Lines are normalized (lowercase, no trailing dot) and classified:
-// an adblock `||name^` covers the name and everything below it; a
-// bare name and a hosts `ip name` pair cover the exact name only.
-// Names are validated like the fetcher's countListNames, then sorted
-// on disk in a temporary SQLite table and merged: rows for the same
-// name OR together into one record's two category masks. A listed
-// child's "and below" mask carries every listed ancestor's mask too,
-// because dnsdist's first match is the most specific listed name —
-// the child must answer for the ancestors above it. Records stream
-// out as they merge; the temporary database lives only for the
-// iteration.
+// Lines are normalized (lowercase, no trailing dot) and classified: an
+// adblock `||name^` covers the name and everything below it; a bare name and
+// a hosts `ip name` pair cover the exact name only. Names are validated like
+// the fetcher's countListNames, then sorted on disk in a temporary SQLite
+// table and merged. Rows for the same name OR together into one record's two
+// category masks. A listed child's "and below" mask also carries every listed
+// ancestor's mask because dnsdist's first match is the most specific listed
+// name, so the child must answer for the ancestors above it. Records stream
+// out as they merge; the temporary database lives only for the iteration.
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -33,42 +31,44 @@ import {
   listActiveScanEntryRows,
   listListSourceRows,
 } from '../store/catalog.ts';
-import { listFileName } from './sources.ts';
+import { buildListFileName } from './sources.ts';
 
 export interface BlocklistStats {
-  files: number; // list files read
-  missing: number; // list rows without a downloaded file
-  names: number; // emitted records (unique merged names)
-  skipped: number; // non-empty lines that were not names
+  files: number; // List files read.
+  missing: number; // List rows without a downloaded file.
+  names: number; // Emitted records (unique merged names).
+  skipped: number; // Non-empty lines that were not names.
 }
 
-export const KIND_BELOW = 1;
-const KIND_EXACT = 0;
+export const LIST_RULE_KIND_BELOW = 1;
+const LIST_RULE_KIND_EXACT = 0;
 
-const normName = (s: string): string | null => {
-  const name = s.toLowerCase().replace(/\.$/, '');
+const normalizeListName = (text: string): string | null => {
+  const name = text.toLowerCase().replace(/\.$/, '');
   return isValidDomainName(name) ? name : null;
 };
 
-// Parses one list line into a (name, kind) pair or a skip: an adblock
-// `||name^` is "name and below", a bare `name` and a hosts `ip name`
-// pair are exact, and `@@` exceptions, comment/header lines and junk
-// that is not a name are skipped. Returns undefined for blank lines
-// (not counted). This is the single list-line parse rule
-// (conventions Repo checklist) — core/lists/whitelist.ts reuses it
-// for nxd-whitelist.
+// Parse one list line into a (name, kind) pair, null for a skipped non-name
+// line, or undefined for a blank line. An adblock `||name^` is "name and
+// below"; a bare `name` and a hosts `ip name` pair are exact. `@@` exceptions,
+// comment/header lines and text that is not a name are skipped. This is the
+// single list-line parse rule (conventions Repo checklist); whitelist.ts
+// reuses it for nxd-whitelist.
 export const parseListLine = (
-  raw: string,
+  rawLine: string,
 ): { kind: number; name: string } | null | undefined => {
-  const line = raw.trim();
+  const line = rawLine.trim();
   if (line === '') {
     return undefined;
   }
 
   if (line.startsWith('||')) {
-    const end = line.indexOf('^', 2);
-    const name = end === -1 ? null : normName(line.slice(2, end));
-    return name === null ? null : { kind: KIND_BELOW, name };
+    const terminatorIndex = line.indexOf('^', 2);
+    const name =
+      terminatorIndex === -1
+        ? null
+        : normalizeListName(line.slice(2, terminatorIndex));
+    return name === null ? null : { kind: LIST_RULE_KIND_BELOW, name };
   }
 
   if (
@@ -81,66 +81,73 @@ export const parseListLine = (
     return null;
   }
 
-  const f = line.split(/\s+/);
-  const cand =
-    /^[0-9a-fA-F.:]+$/.test(f[0] ?? '') && f.length > 1
-      ? (f[1] ?? '')
-      : (f[0] ?? '');
-  const name = normName(cand);
-  return name === null ? null : { kind: KIND_EXACT, name };
+  const fields = line.split(/\s+/);
+  const candidate =
+    /^[0-9a-fA-F.:]+$/.test(fields[0] ?? '') && fields.length > 1
+      ? (fields[1] ?? '')
+      : (fields[0] ?? '');
+  const name = normalizeListName(candidate);
+  return name === null ? null : { kind: LIST_RULE_KIND_EXACT, name };
 };
 
-// In reverseDomainLabels order every ancestor of a name is a prefix of the name's
-// own rev ('com.example' < 'com.example.x'), so the sort keeps a
-// name's listed ancestors right before it.
-const isAncestor = (ancRev: string, rev: string): boolean =>
-  rev === ancRev || rev.startsWith(`${ancRev}.`);
+// In reverseDomainLabels order, every ancestor of a name is a prefix of the
+// name's own reverse name ('com.example' < 'com.example.x'), so sorting keeps
+// a name's listed ancestors immediately before it.
+const isDomainAncestor = (
+  ancestorReverseName: string,
+  reverseName: string,
+): boolean =>
+  reverseName === ancestorReverseName ||
+  reverseName.startsWith(`${ancestorReverseName}.`);
 
-// The streaming generator: parses every list into the temporary sort
-// table, then emits one record per unique name in parent-first order.
-// The ancestor stack carries the effective "and below" masks, so a
-// listed child inherits them transitively. Active unexpired
-// scan_entries rows join the same table as threat-category "and
-// below" records — the merge, dedup and ancestor logic treats them
-// like a list line.
-export const blocklistEntries = (
+// The streaming generator: parse every list into the temporary sort table,
+// then emit one record per unique name in parent-first order. The ancestor
+// stack carries the effective "and below" masks so a listed child inherits
+// them transitively. Active unexpired scan_entries rows join the same table
+// as threat-category "and below" records; the merge, dedup and ancestor logic
+// treats them like a list line.
+export const buildBlocklistEntries = (
   db: DatabaseSync,
   listsDir: string,
   stats: BlocklistStats,
-  nowMs: number,
+  nowMilliseconds: number,
 ): Iterable<CdbEntry> => {
-  const gen = function* (): Generator<CdbEntry> {
-    const tmp = mkdtempSync(join(tmpdir(), 'nxd-blocklist-'));
-    const sdb = new DatabaseSync(join(tmp, 'sort.sqlite'));
+  const createEntryGenerator = function* (): Generator<CdbEntry> {
+    const temporaryDirectory = mkdtempSync(join(tmpdir(), 'nxd-blocklist-'));
+    const sortDatabase = new DatabaseSync(
+      join(temporaryDirectory, 'sort.sqlite'),
+    );
     try {
-      sdb.exec(
+      sortDatabase.exec(
         'CREATE TABLE names (' +
           'name TEXT NOT NULL, rev TEXT NOT NULL, ' +
           'cat INTEGER NOT NULL, kind INTEGER NOT NULL)',
       );
-      const ins = sdb.prepare(
+      const insertName = sortDatabase.prepare(
         'INSERT INTO names (name, rev, cat, kind) VALUES (?, ?, ?, ?)',
       );
-      sdb.exec('BEGIN');
+      sortDatabase.exec('BEGIN');
       try {
         for (const row of listListSourceRows(db)) {
-          const bit = CATEGORY_BIT_POSITIONS.get(row.category);
-          if (bit === undefined) {
+          const categoryBit = CATEGORY_BIT_POSITIONS.get(row.category);
+          if (categoryBit === undefined) {
             throw new NxdError(
               'invalid',
               `blocklist: unknown category ${row.category}`,
             );
           }
 
-          const file = join(listsDir, listFileName(row.url));
-          if (!existsSync(file)) {
+          const listFilePath = join(listsDir, buildListFileName(row.url));
+          if (!existsSync(listFilePath)) {
             stats.missing++;
             continue;
           }
 
           stats.files++;
-          for (const raw of readFileSync(file, 'utf8').split('\n')) {
-            const parsed = parseListLine(raw);
+          for (const rawLine of readFileSync(listFilePath, 'utf8').split(
+            '\n',
+          )) {
+            const parsed = parseListLine(rawLine);
             if (parsed === undefined) {
               continue;
             }
@@ -148,10 +155,10 @@ export const blocklistEntries = (
               stats.skipped++;
               continue;
             }
-            ins.run(
+            insertName.run(
               parsed.name,
               reverseDomainLabels(parsed.name),
-              bit,
+              categoryBit,
               parsed.kind,
             );
           }
@@ -162,32 +169,41 @@ export const blocklistEntries = (
           throw new NxdError('invalid', 'blocklist: unknown category threat');
         }
 
-        for (const row of listActiveScanEntryRows(db, nowMs)) {
-          const name = normName(row.host);
+        for (const row of listActiveScanEntryRows(db, nowMilliseconds)) {
+          const name = normalizeListName(row.host);
           if (name === null) {
             stats.skipped++;
             continue;
           }
-          ins.run(name, reverseDomainLabels(name), threatBit, KIND_BELOW);
+          insertName.run(
+            name,
+            reverseDomainLabels(name),
+            threatBit,
+            LIST_RULE_KIND_BELOW,
+          );
         }
 
-        sdb.exec('COMMIT');
+        sortDatabase.exec('COMMIT');
       } catch (err) {
-        sdb.exec('ROLLBACK');
+        sortDatabase.exec('ROLLBACK');
         throw err;
       }
-      // merge same-name rows per kind: SUM(DISTINCT 1 << cat) works
-      // as a bitwise OR — each category bit lands exactly once
-      const sel = sdb.prepare(
+
+      // Merge same-name rows per kind: SUM(DISTINCT 1 << cat) works as a
+      // bitwise OR because each category bit lands exactly once.
+      const selectMergedNames = sortDatabase.prepare(
         'SELECT name, rev, ' +
           'COALESCE(SUM(DISTINCT CASE WHEN kind = 0 THEN 1 << cat END), 0) AS exact, ' +
           'COALESCE(SUM(DISTINCT CASE WHEN kind = 1 THEN 1 << cat END), 0) AS below ' +
           'FROM names GROUP BY name ORDER BY rev',
       );
 
-      const stack: { below: number; rev: string }[] = [];
-      for (const row of sel.iterate()) {
-        const r = row as {
+      const ancestorStack: {
+        effectiveBelowMask: number;
+        reverseName: string;
+      }[] = [];
+      for (const mergedRow of selectMergedNames.iterate()) {
+        const row = mergedRow as {
           below: number;
           exact: number;
           name: string;
@@ -195,25 +211,26 @@ export const blocklistEntries = (
         };
 
         while (
-          stack.length > 0 &&
-          !isAncestor(stack.at(-1)?.rev ?? '', r.rev)
+          ancestorStack.length > 0 &&
+          !isDomainAncestor(ancestorStack.at(-1)?.reverseName ?? '', row.rev)
         ) {
-          stack.pop();
+          ancestorStack.pop();
         }
 
-        const below = r.below | (stack.at(-1)?.below ?? 0);
-        stack.push({ below, rev: r.rev });
+        const effectiveBelowMask =
+          row.below | (ancestorStack.at(-1)?.effectiveBelowMask ?? 0);
+        ancestorStack.push({ effectiveBelowMask, reverseName: row.rev });
 
         stats.names++;
         yield {
-          key: encodeDnsWireName(r.name),
-          value: encodeBlocklistValue(r.exact, below),
+          key: encodeDnsWireName(row.name),
+          value: encodeBlocklistValue(row.exact, effectiveBelowMask),
         };
       }
     } finally {
-      sdb.close();
-      rmSync(tmp, { force: true, recursive: true });
+      sortDatabase.close();
+      rmSync(temporaryDirectory, { force: true, recursive: true });
     }
   };
-  return gen();
+  return createEntryGenerator();
 };

@@ -1,164 +1,175 @@
 // core/dnsdist/dot.ts — an in-process DoT A query against dnsdist's
-// loopback :853 listener. In-process so the profile's DoT name never
-// reaches a child's argv. Wire shape mirrors DOT_QUERY in
-// core/checks/probes.ts: id 0x1234, RD, one A question, an EDNS OPT
-// trailer (the DNS4EU fallback drops EDNS-less TCP queries).
+// loopback :853 listener. It runs in-process so the profile's DoT name
+// never reaches a child's argv. The wire shape mirrors DOT_QUERY in
+// core/checks/probes.ts: id 0x1234, RD, one A question, and an EDNS OPT
+// trailer because the DNS4EU fallback drops EDNS-less TCP queries.
 import { connect as tlsConnect } from 'node:tls';
 
 import { encodeDnsWireName } from '../cdb/names.ts';
 
-export type DotQuery = (opts: {
+export type DotQuery = (options: {
   name: string;
   servername: string;
   timeoutMs: number;
 }) => Promise<string[]>;
 
-// <2-byte length><12-byte header><qname><qtype><qclass><OPT rr>
-// exported for tests — the socket side cannot run in-process (853 is
-// privileged), so tests exercise the wire layout and parser directly.
-export const dotFrame = (name: string): Buffer => {
-  const qname = encodeDnsWireName(name);
-  const msg = Buffer.alloc(12 + qname.length + 4 + 11);
-  msg.writeUInt16BE(0x1234, 0); // id — same probe marker as DOT_QUERY
-  msg.writeUInt16BE(0x0100, 2); // flags: RD
-  msg.writeUInt16BE(1, 4); // qd
-  msg.writeUInt16BE(0, 6); // an
-  msg.writeUInt16BE(0, 8); // ns
-  msg.writeUInt16BE(1, 10); // ar — the EDNS OPT pseudo-RR counts
-  qname.copy(msg, 12);
-  let off = 12 + qname.length;
-  msg.writeUInt16BE(1, off); // qtype A
-  msg.writeUInt16BE(1, off + 2); // qclass IN
-  off += 4;
+// Builds the DNS message: 12-byte header, encoded name, one A question,
+// and one OPT pseudo-record. The two-byte length prefix is the TCP DNS
+// frame length. Exported for tests because the socket side cannot run
+// in-process on the privileged port 853; tests exercise the wire layout
+// and parser directly.
+export const buildDotQueryFrame = (name: string): Buffer => {
+  const encodedName = encodeDnsWireName(name);
+  const message = Buffer.alloc(12 + encodedName.length + 4 + 11);
+  message.writeUInt16BE(0x1234, 0); // Query id, the same probe marker as DOT_QUERY.
+  message.writeUInt16BE(0x0100, 2); // Flags: recursion desired.
+  message.writeUInt16BE(1, 4); // Question count.
+  message.writeUInt16BE(0, 6); // Answer count.
+  message.writeUInt16BE(0, 8); // Authority count.
+  message.writeUInt16BE(1, 10); // Additional count: the EDNS OPT record.
+  encodedName.copy(message, 12);
+  let offset = 12 + encodedName.length;
+  message.writeUInt16BE(1, offset); // Question type A.
+  message.writeUInt16BE(1, offset + 2); // Question class IN.
+  offset += 4;
 
-  // OPT rr: root name, type 41, udp size 1232, ttl 0, rdlen 0
-  msg.writeUInt8(0, off);
-  msg.writeUInt16BE(41, off + 1);
-  msg.writeUInt16BE(1232, off + 3);
-  msg.writeUInt32BE(0, off + 5);
-  msg.writeUInt16BE(0, off + 9);
+  // OPT record: root name, type 41, UDP size 1232, TTL 0, data length 0.
+  message.writeUInt8(0, offset);
+  message.writeUInt16BE(41, offset + 1);
+  message.writeUInt16BE(1232, offset + 3);
+  message.writeUInt32BE(0, offset + 5);
+  message.writeUInt16BE(0, offset + 9);
 
-  // the two-byte length prefix TCP DNS framing needs
-  const framed = Buffer.alloc(2 + msg.length);
-  framed.writeUInt16BE(msg.length, 0);
-  msg.copy(framed, 2);
-  return framed;
+  // The two-byte length prefix that TCP DNS framing needs.
+  const framedQuery = Buffer.alloc(2 + message.length);
+  framedQuery.writeUInt16BE(message.length, 0);
+  message.copy(framedQuery, 2);
+  return framedQuery;
 };
 
-// Walk one wire name; returns the offset just past it or -1 on any
-// truncation/compression oddity. Pointers count as 2 bytes.
-const skipWireName = (msg: Buffer, off: number): number => {
+// Walk one DNS wire name and return the offset just after it, or -1 on a
+// truncated or malformed name. Compression pointers count as two bytes.
+const skipDnsWireName = (message: Buffer, offset: number): number => {
   for (;;) {
-    if (off >= msg.length) {
+    if (offset >= message.length) {
       return -1;
     }
-    const len = msg[off++];
-    if (len === 0) {
-      return off;
+    const labelLength = message[offset++];
+    if (labelLength === 0) {
+      return offset;
     }
-    if ((len & 0xc0) === 0xc0) {
-      return off + 1 <= msg.length ? off + 1 : -1;
+    if ((labelLength & 0xc0) === 0xc0) {
+      return offset + 1 <= message.length ? offset + 1 : -1;
     }
-    if (len & 0xc0) {
-      return -1; // 0x40/0x80 label flags never appear in a name
+    if (labelLength & 0xc0) {
+      return -1; // The 0x40 and 0x80 label flags never appear in a name.
     }
-    off += len;
-    if (off > msg.length) {
+    offset += labelLength;
+    if (offset > message.length) {
       return -1;
     }
   }
 };
 
-// The A records in a DNS reply: header → questions → answers, each
-// answer's name skipped (usually one compression pointer), the RR
-// header read, type 1 with rdlen 4 → a dotted IPv4. Anything that does
-// not parse cleanly returns [] — a malformed answer is no answer.
-// Exported for tests (same reason as dotFrame).
-export const parseARecords = (msg: Buffer): string[] => {
-  if (msg.length < 12) {
+// Return the A records in a DNS reply: read the header, skip the questions,
+// then read each answer's name and record header. A type-1 record with four
+// data bytes becomes a dotted IPv4 address. Anything that does not parse
+// cleanly returns [] because a malformed answer is no answer. Exported for
+// tests for the same reason as buildDotQueryFrame.
+export const parseARecords = (message: Buffer): string[] => {
+  if (message.length < 12) {
     return [];
   }
-  const qd = msg.readUInt16BE(4);
-  const an = msg.readUInt16BE(6);
-  let off = 12;
+  const questionCount = message.readUInt16BE(4);
+  const answerCount = message.readUInt16BE(6);
+  let offset = 12;
 
-  for (let i = 0; i < qd; i++) {
-    off = skipWireName(msg, off);
-    if (off < 0 || off + 4 > msg.length) {
+  for (let questionIndex = 0; questionIndex < questionCount; questionIndex++) {
+    offset = skipDnsWireName(message, offset);
+    if (offset < 0 || offset + 4 > message.length) {
       return [];
     }
-    off += 4;
+    offset += 4;
   }
 
-  const ips: string[] = [];
-  for (let i = 0; i < an; i++) {
-    off = skipWireName(msg, off);
-    if (off < 0 || off + 10 > msg.length) {
+  const addresses: string[] = [];
+  for (let answerIndex = 0; answerIndex < answerCount; answerIndex++) {
+    offset = skipDnsWireName(message, offset);
+    if (offset < 0 || offset + 10 > message.length) {
       return [];
     }
-    const type = msg.readUInt16BE(off);
-    const rdlen = msg.readUInt16BE(off + 8);
-    off += 10;
-    if (off + rdlen > msg.length) {
+    const recordType = message.readUInt16BE(offset);
+    const recordDataLength = message.readUInt16BE(offset + 8);
+    offset += 10;
+    if (offset + recordDataLength > message.length) {
       return [];
     }
-    if (type === 1 && rdlen === 4) {
-      ips.push(`${msg[off]}.${msg[off + 1]}.${msg[off + 2]}.${msg[off + 3]}`);
+    if (recordType === 1 && recordDataLength === 4) {
+      addresses.push(
+        `${message[offset]}.${message[offset + 1]}.${message[offset + 2]}.${message[offset + 3]}`,
+      );
     }
-    off += rdlen;
+    offset += recordDataLength;
   }
-  return ips;
+  return addresses;
 };
 
-// One A query for `name` over TLS to 127.0.0.1:853 with `servername`
-// as SNI; resolves the answer's A records ([] on any failure — connect
-// error, timeout, short or malformed reply). The cert is not verified —
-// the check is the DNS answer, not the chain.
+// Send one A query for `name` over TLS to 127.0.0.1:853 with `servername`
+// as SNI. Resolve the answer's A records, or [] on any failure: connect
+// error, timeout, short reply or malformed reply. The certificate is not
+// verified because the check is the DNS answer, not the chain.
 export const dotQuery: DotQuery = ({ name, servername, timeoutMs }) => {
   return new Promise((resolve) => {
-    // built up front: if encodeDnsWireName rejects the name, the promise rejects
-    // here (callers resolve '') instead of the throw landing inside a
-    // listener
-    const frame = dotFrame(name);
-    let done = false;
-    let buf = Buffer.alloc(0);
+    // Build the frame first: if encodeDnsWireName rejects the name, the
+    // promise rejects here and callers resolve '' instead of throwing inside
+    // a listener.
+    const queryFrame = buildDotQueryFrame(name);
+    let finished = false;
+    let receivedBytes = Buffer.alloc(0);
 
-    const sock = tlsConnect({
+    const socket = tlsConnect({
       host: '127.0.0.1',
       port: 853,
       rejectUnauthorized: false,
       servername,
     });
-    const finish = (ips: string[]) => {
-      if (done) {
+    const finish = (addresses: string[]) => {
+      if (finished) {
         return;
       }
-      done = true;
+      finished = true;
       clearTimeout(timer);
-      sock.destroy();
-      resolve(ips);
+      socket.destroy();
+      resolve(addresses);
     };
 
     const timer = setTimeout(() => {
       finish([]);
     }, timeoutMs);
 
-    sock.once('secureConnect', () => {
-      sock.write(frame);
+    socket.once('secureConnect', () => {
+      socket.write(queryFrame);
     });
 
-    sock.on('data', (chunk: Buffer) => {
-      buf = Buffer.concat([buf, chunk]);
-      if (buf.length >= 2 && buf.length >= 2 + buf.readUInt16BE(0)) {
-        finish(parseARecords(buf.subarray(2, 2 + buf.readUInt16BE(0))));
+    socket.on('data', (chunk: Buffer) => {
+      receivedBytes = Buffer.concat([receivedBytes, chunk]);
+      if (
+        receivedBytes.length >= 2 &&
+        receivedBytes.length >= 2 + receivedBytes.readUInt16BE(0)
+      ) {
+        finish(
+          parseARecords(
+            receivedBytes.subarray(2, 2 + receivedBytes.readUInt16BE(0)),
+          ),
+        );
       }
     });
 
-    sock.once('error', () => {
+    socket.once('error', () => {
       finish([]);
     });
 
-    sock.once('close', () => {
+    socket.once('close', () => {
       finish([]);
     });
   });

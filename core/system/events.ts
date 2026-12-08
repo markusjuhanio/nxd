@@ -8,8 +8,11 @@ import type { ServerContext } from '../runtime/context.ts';
 import type { StreamHandle } from '../runtime/exec-stream.ts';
 
 import { makeIpTagger } from '../checks/iptag.ts';
-import { parseRatelimitEntries } from '../dnsdist/ratelimit.ts';
-import { dohDelta, dohDump } from '../dnsdist/stats.ts';
+import { parseRateLimitEntries } from '../dnsdist/ratelimit.ts';
+import {
+  parseDohDump,
+  updateDohBucketsAndCountNewRequests,
+} from '../dnsdist/stats.ts';
 import { formatLocalDateTime } from '../pure/format.ts';
 import { parseWireGuardShowRows } from '../pure/wireguard.ts';
 import { programPaths } from '../runtime/bin.ts';
@@ -62,7 +65,7 @@ export const dohWindow = (
   seedText: string | null,
   startNow = Date.now(),
 ): ((text: string | null, now: number) => number | null) => {
-  const prev = dohDump(seedText ?? '').buckets;
+  const prev = parseDohDump(seedText ?? '').buckets;
   const windowMs = ivSec * 1000;
   let acc = 0;
   let since = startNow;
@@ -72,7 +75,7 @@ export const dohWindow = (
       since = now;
       return null;
     }
-    acc += dohDelta(prev, text);
+    acc += updateDohBucketsAndCountNewRequests(prev, text);
     if (now - since < windowMs) {
       return null;
     }
@@ -340,7 +343,7 @@ export const liveEvents = async (
 
   // LIMIT: ratelimit.stats deltas every 2 s
   const lp = new Map<string, number>();
-  for (const { key: k, value: v } of parseRatelimitEntries(
+  for (const { key: k, value: v } of parseRateLimitEntries(
     readIfExists(ctx.ratelimitStats) ?? '',
   )) {
     if (/^[0-9]+$/.test(v)) {
@@ -352,7 +355,7 @@ export const liveEvents = async (
     if (text === null) {
       return; // unreadable stats file → skip this tick
     }
-    for (const { key: k, value: v } of parseRatelimitEntries(text)) {
+    for (const { key: k, value: v } of parseRateLimitEntries(text)) {
       if (!/^[0-9]+$/.test(v)) {
         continue;
       }

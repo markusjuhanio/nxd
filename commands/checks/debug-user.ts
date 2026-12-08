@@ -5,7 +5,7 @@
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { setDebug } from '../../core/dnsdist/debug.ts';
+import { setDebugMode } from '../../core/dnsdist/debug.ts';
 import { formatLocalTime } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
@@ -24,7 +24,7 @@ export const main = async (
   if (acct === '' || user === '') {
     throw new NxdError('usage', USAGE);
   }
-  const r = await setDebug(ctx, acct, user, minutes);
+  const r = await setDebugMode(ctx, acct, user, minutes);
   if (r.expiresAt === null) {
     io.stdout.write(`debug off: ${r.user}, log deleted\n`);
   } else {

@@ -1,6 +1,5 @@
 // core/dnsdist/dnsdist.ts — dnsdist service control and the owned-file
-// install shared by the commands: cert sync
-// and the `_ip` limit change.
+// install shared by the certificate sync and `_ip` limit commands.
 import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -9,22 +8,22 @@ import type { ServerContext } from '../runtime/context.ts';
 import { programPaths } from '../runtime/bin.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
-import { wildcardCrt } from './certs.ts';
+import { buildWildcardCertificatePath } from './certs.ts';
 
 // `systemctl restart dnsdist` — a non-zero exit throws ExecError.
-export const restartDnsdist = async (ctx: ServerContext): Promise<void> => {
+export const restartDnsdist = async (context: ServerContext): Promise<void> => {
   await run([programPaths.systemctl, 'restart', 'dnsdist'], {
-    runner: ctx.dependencies.runner,
+    runner: context.dependencies.runner,
   });
 };
 
-// The `install -m 640 -o root -g _dnsdist SRC DST` run the dnsdist-owned
-// files share — no src cleanup (the cert sync installs from
-// the ACME dir, which must stay).
-export const installOwned = async (
-  ctx: ServerContext,
-  src: string,
-  dst: string,
+// The `install -m 640 -o root -g _dnsdist SRC DST` command shared by
+// dnsdist-owned files. There is no source cleanup because the certificate
+// sync installs from the ACME directory, which must stay.
+export const installDnsdistOwnedFile = async (
+  context: ServerContext,
+  sourcePath: string,
+  destinationPath: string,
 ): Promise<void> => {
   await run(
     [
@@ -35,57 +34,87 @@ export const installOwned = async (
       'root',
       '-g',
       '_dnsdist',
-      src,
-      dst,
+      sourcePath,
+      destinationPath,
     ],
-    { runner: ctx.dependencies.runner },
+    { runner: context.dependencies.runner },
   );
 };
 
-// Weekly copy of the Caddy wildcard certificate into dnsdist's TLS dir
-// plus a dnsdist restart: dnsdist reads its
-// DoT cert only at startup, so the renewed pair must land in
-// /etc/dnsdist/tls root:_dnsdist first. A failed child propagates
-// ExecError — runMain exits the child's own code and prints its line.
-export const syncDnsdistCert = async (ctx: ServerContext): Promise<void> => {
-  // the shared wildcardCrt path minus the .crt extension gives the
-  // .crt/.key basename pair
-  const base = wildcardCrt(ctx).slice(0, -'.crt'.length);
-  const dst = ctx.dnsdistTlsDir;
+// Weekly copy of the Caddy wildcard certificate into dnsdist's TLS directory
+// plus a dnsdist restart. dnsdist reads its DoT certificate only at startup,
+// so the renewed pair must land in /etc/dnsdist/tls as root:_dnsdist first.
+// A failed child propagates ExecError — runMain exits the child's own code
+// and prints its line.
+export const syncDnsdistCertificate = async (
+  context: ServerContext,
+): Promise<void> => {
+  // The shared certificate path minus the .crt extension gives the
+  // .crt/.key basename pair.
+  const certificateBasePath = buildWildcardCertificatePath(context).slice(
+    0,
+    -'.crt'.length,
+  );
+  const destinationPath = context.dnsdistTlsDir;
 
-  // verify the source pair before anything lands in /etc/dnsdist/tls:
-  // both files must parse and the cert's public key must be the key's
-  // (a bad pair plus the restart takes all of DNS down, not just DoT).
-  // allowFail keeps a corrupt file from surfacing as ExecError; the
-  // verify failure is NxdError like the other checks.
-  const quiet = {
+  // Verify the source pair before anything lands in /etc/dnsdist/tls:
+  // both files must parse and the certificate's public key must match the
+  // key's public key. A bad pair plus the restart would take all DNS down,
+  // not just DoT. allowFail keeps a corrupt file from surfacing as ExecError;
+  // the verify failure is NxdError like the other checks.
+  const quietRunOptions = {
     allowFail: true,
-    runner: ctx.dependencies.runner,
+    runner: context.dependencies.runner,
     stderr: 'ignore',
   } as const;
-  const crtOk = await run(
-    [programPaths.openssl, 'x509', '-in', `${base}.crt`, '-noout'],
-    quiet,
+  const certificateParseResult = await run(
+    [
+      programPaths.openssl,
+      'x509',
+      '-in',
+      `${certificateBasePath}.crt`,
+      '-noout',
+    ],
+    quietRunOptions,
   );
-  const keyOk = await run(
-    [programPaths.openssl, 'pkey', '-in', `${base}.key`, '-noout'],
-    quiet,
+  const keyParseResult = await run(
+    [
+      programPaths.openssl,
+      'pkey',
+      '-in',
+      `${certificateBasePath}.key`,
+      '-noout',
+    ],
+    quietRunOptions,
   );
-  const crtPub = await run(
-    [programPaths.openssl, 'x509', '-in', `${base}.crt`, '-pubkey', '-noout'],
-    quiet,
+  const certificatePublicKeyResult = await run(
+    [
+      programPaths.openssl,
+      'x509',
+      '-in',
+      `${certificateBasePath}.crt`,
+      '-pubkey',
+      '-noout',
+    ],
+    quietRunOptions,
   );
-  const keyPub = await run(
-    [programPaths.openssl, 'pkey', '-in', `${base}.key`, '-pubout'],
-    quiet,
+  const keyPublicKeyResult = await run(
+    [
+      programPaths.openssl,
+      'pkey',
+      '-in',
+      `${certificateBasePath}.key`,
+      '-pubout',
+    ],
+    quietRunOptions,
   );
 
   if (
-    crtOk.code !== 0 ||
-    keyOk.code !== 0 ||
-    crtPub.code !== 0 ||
-    keyPub.code !== 0 ||
-    crtPub.stdout !== keyPub.stdout
+    certificateParseResult.code !== 0 ||
+    keyParseResult.code !== 0 ||
+    certificatePublicKeyResult.code !== 0 ||
+    keyPublicKeyResult.code !== 0 ||
+    certificatePublicKeyResult.stdout !== keyPublicKeyResult.stdout
   ) {
     throw new NxdError(
       'failed',
@@ -93,18 +122,22 @@ export const syncDnsdistCert = async (ctx: ServerContext): Promise<void> => {
     );
   }
 
-  // mkdir -p, then chown + chmod 750
-  mkdirSync(dst, { recursive: true });
-  await run([programPaths.chown, 'root:_dnsdist', dst], {
-    runner: ctx.dependencies.runner,
+  // mkdir -p, then chown + chmod 750.
+  mkdirSync(destinationPath, { recursive: true });
+  await run([programPaths.chown, 'root:_dnsdist', destinationPath], {
+    runner: context.dependencies.runner,
   });
-  chmodSync(dst, 0o750);
+  chmodSync(destinationPath, 0o750);
 
-  // sequential installs: a .key failure leaves .crt copied, no restart
-  for (const ext of ['crt', 'key'] as const) {
-    await installOwned(ctx, `${base}.${ext}`, join(dst, `wildcard.${ext}`));
+  // Install sequentially: a .key failure leaves .crt copied and skips the restart.
+  for (const extension of ['crt', 'key'] as const) {
+    await installDnsdistOwnedFile(
+      context,
+      `${certificateBasePath}.${extension}`,
+      join(destinationPath, `wildcard.${extension}`),
+    );
   }
 
-  // dnsdist re-reads certs only at startup
-  await restartDnsdist(ctx);
+  // dnsdist reads certificates again only at startup.
+  await restartDnsdist(context);
 };

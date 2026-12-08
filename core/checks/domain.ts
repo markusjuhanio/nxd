@@ -12,7 +12,7 @@ import { openCurrentCdb } from '../cdb/bundle.ts';
 import { decideDomainAccess, lookupUserRecord } from '../cdb/decide.ts';
 import { decodeCategoryMask } from '../cdb/records.ts';
 import { dotQuery } from '../dnsdist/dot.ts';
-import { listSourceHits } from '../lists/provenance.ts';
+import { findListSourceHits } from '../lists/provenance.ts';
 import { profileKey, userKey } from '../pure/format.ts';
 import {
   formatOwnDomain,
@@ -104,7 +104,7 @@ export const getWhy = async (
   const sources =
     decision.matchedCategories.length === 0
       ? []
-      : listSourceHits(ctx, dom, decision.matchedCategories);
+      : findListSourceHits(ctx, dom, decision.matchedCategories);
 
   // the live DoT answer with the profile's sni (counts as one query in
   // the profile's stats) — in-process, so the sni never sits in a

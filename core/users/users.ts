@@ -3,7 +3,7 @@
 // (acct, user) pair — the bare name can exist under several accounts.
 import type { ServerContext } from '../runtime/context.ts';
 
-import { limitValue, storeLimits } from '../dnsdist/limits.ts';
+import { readLimitMap, readLimitValue } from '../dnsdist/limits.ts';
 import { buildDohUrl } from '../pure/doh.ts';
 import { userKey } from '../pure/format.ts';
 import { isValidAccountId } from '../pure/validate.ts';
@@ -129,13 +129,16 @@ export interface ListedRow {
 // shared limit and the per-user limit resolved from the limits table,
 // in seq order.
 export const listUsers = (ctx: ServerContext): ListedRow[] => {
-  const limits = storeLimits(ctx);
+  const limits = readLimitMap(ctx);
   return readProfiles(ctx).map((profileRow) => ({
     account: profileRow.acct,
-    accountLimit: limitValue(limits, `@${profileRow.acct}`),
+    accountLimit: readLimitValue(limits, `@${profileRow.acct}`),
     profile: profileRow.profile,
     user: profileRow.user,
-    userLimit: limitValue(limits, userKey(profileRow.acct, profileRow.user)),
+    userLimit: readLimitValue(
+      limits,
+      userKey(profileRow.acct, profileRow.user),
+    ),
   }));
 };
 
@@ -159,7 +162,7 @@ export const getUser = (
   requireUser(ctx, account, user);
 
   const rows = readProfiles(ctx, account, user);
-  const limits = storeLimits(ctx);
+  const limits = readLimitMap(ctx);
 
   const profiles: UserDetails['profiles'] = [];
   for (const profileRow of rows) {
@@ -168,10 +171,10 @@ export const getUser = (
 
   return {
     account,
-    accountLimit: limitValue(limits, `@${account}`),
+    accountLimit: readLimitValue(limits, `@${account}`),
     profiles,
     user,
-    userLimit: limitValue(limits, userKey(account, user)),
+    userLimit: readLimitValue(limits, userKey(account, user)),
   };
 };
 
@@ -191,7 +194,7 @@ export const listAccountUsers = (
     throw new NxdError('not-found', `unknown account: ${account}`);
   }
 
-  const limits = storeLimits(ctx);
+  const limits = readLimitMap(ctx);
   const profilesByUser = new Map<string, string[]>();
   for (const profileRow of readProfiles(ctx, account)) {
     const profiles = profilesByUser.get(profileRow.user) ?? [];
@@ -201,10 +204,10 @@ export const listAccountUsers = (
 
   return [...profilesByUser.entries()].map(([user, profiles]) => ({
     account,
-    accountLimit: limitValue(limits, `@${account}`),
+    accountLimit: readLimitValue(limits, `@${account}`),
     profiles: profiles.map((profile) => ({ profile })),
     user,
-    userLimit: limitValue(limits, userKey(account, user)),
+    userLimit: readLimitValue(limits, userKey(account, user)),
   }));
 };
 

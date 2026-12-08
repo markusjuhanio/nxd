@@ -12,7 +12,7 @@ import { openStore } from '../../../core/store/db.ts';
 import { getProfileRow } from '../../../core/store/entities.ts';
 import { fixtureCtx, makeIo, stderrText, stdoutText } from '../../helpers.ts';
 
-void test('set-stats on/off with statsDrop', async () => {
+void test('set-stats on/off with deleteUserStatsRows', async () => {
   const { ctx } = fixtureCtx({
     stats: {
       '2026-11-13': 'a1x/liisa/default 20 2\na1x/matti/default 7 1\n_all 9 3\n',

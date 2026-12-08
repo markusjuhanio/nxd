@@ -10,7 +10,7 @@
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { listsUpdate } from '../../core/lists/fetch.ts';
+import { updateLists } from '../../core/lists/fetch.ts';
 import { blocklistSummary } from '../../core/pure/format.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
@@ -22,7 +22,7 @@ export const main = async (
   io: CommandStreams,
 ): Promise<number> => {
   return runJob(ctx, 'lists-update', async () => {
-    const { bundle, rows } = await listsUpdate(ctx);
+    const { bundle, rows } = await updateLists(ctx);
     if (rows.length === 0) {
       throw new NxdError('failed', 'no lists configured');
     }

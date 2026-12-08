@@ -14,7 +14,7 @@ import type { ListCategory, OwnDomainRow } from '../../../core/store/db.ts';
 
 import { buildCategoryMask } from '../../../core/cdb/records.ts';
 import { getWhy } from '../../../core/checks/domain.ts';
-import { listFileName } from '../../../core/lists/sources.ts';
+import { buildListFileName } from '../../../core/lists/sources.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { replaceListSourceRows } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
@@ -46,7 +46,7 @@ const seedLists = (
     db.close();
   }
   for (const l of lists) {
-    writeFileSync(join(ctx.listsDir, listFileName(l.url)), l.text);
+    writeFileSync(join(ctx.listsDir, buildListFileName(l.url)), l.text);
   }
 };
 

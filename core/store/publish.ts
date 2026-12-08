@@ -29,8 +29,8 @@ import type { ServerContext } from '../runtime/context.ts';
 
 import { publishBundle } from '../cdb/bundle.ts';
 import { writeCdbImageStream } from '../cdb/write.ts';
-import { blocklistEntries } from '../lists/blocklist.ts';
-import { whitelistRules } from '../lists/whitelist.ts';
+import { buildBlocklistEntries } from '../lists/blocklist.ts';
+import { readWhitelistRules } from '../lists/whitelist.ts';
 import { formatLocalIsoDateTime } from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { buildUsersCdbEntries } from '../users/users-cdb.ts';
@@ -114,7 +114,7 @@ export const publishUsersAndConfigCdb = async (
 ): Promise<BundleResult & { config: number; users: number }> => {
   const { entries: userEntries, keys: userKeys } = buildUsersCdbEntries(
     db,
-    whitelistRules(context),
+    readWhitelistRules(context),
   );
   const { entries: configEntries, keys: configKeys } =
     buildConfigCdbEntries(db);
@@ -172,7 +172,7 @@ export const publishBlocklistCdb = async (
     writeCdbImageStream(
       blocklistPath,
       collectSampledEntries(
-        blocklistEntries(
+        buildBlocklistEntries(
           db,
           context.listsDir,
           stats,
@@ -221,7 +221,7 @@ export const publishFullCdbBundle = async (
 
     const { entries: userEntries, keys: userKeys } = buildUsersCdbEntries(
       db,
-      whitelistRules(context),
+      readWhitelistRules(context),
     );
     const { entries: configEntries, keys: configKeys } =
       buildConfigCdbEntries(db);
@@ -232,7 +232,7 @@ export const publishFullCdbBundle = async (
       writeCdbImageStream(
         blockPath,
         collectSampledEntries(
-          blocklistEntries(
+          buildBlocklistEntries(
             db,
             context.listsDir,
             blocklist,

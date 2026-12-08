@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/users/update-profile.ts';
-import { certEnddate } from '../../../core/dnsdist/certs.ts';
+import { readCertificateEndDate } from '../../../core/dnsdist/certs.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
   fixtureCtx,
@@ -28,7 +28,7 @@ const argValue = (argv: string[], name: string): string | undefined =>
 
 void test('update-profile kids happy path', async () => {
   const { ctx } = fixtureCtx();
-  seedAcmeCert(ctx); // certEnddate reads a real PEM now
+  seedAcmeCert(ctx); // readCertificateEndDate reads a real PEM now
   const { calls, runner } = profileRunner();
   ctx.dependencies.runner = runner;
   const { err, io, out } = makeIo();
@@ -89,9 +89,9 @@ void test('update-profile kids happy path', async () => {
     calls[2].argv[8],
     join(ctx.profileRoot, 'p-bbbbbbbbbbbbbbbb', 'nxd_doh.mobileconfig'),
   );
-  // the cert date comes from certEnddate(crt) in-process: the
+  // the cert date comes from readCertificateEndDate(crt) in-process: the
   // seeded PEM's validTo printed like `openssl x509 -enddate` did
-  assert.equal(certEnddate(crt), X509_DATE);
+  assert.equal(readCertificateEndDate(crt), X509_DATE);
 });
 
 void test('update-profile usage and name errors', async () => {
@@ -259,7 +259,7 @@ void test('update-profile missing cert file prints empty date', async () => {
   });
   ctx.dependencies.runner = runner;
   const { io, out } = makeIo();
-  // the $(openssl x509 …) failure was masked by echo; certEnddate
+  // the $(openssl x509 …) failure was masked by echo; readCertificateEndDate
   // returns '' the same way for an unreadable file
   assert.equal(await runMain(main, ctx, ['a1x', 'liisa', 'kids'], io), 0);
   assert.equal(

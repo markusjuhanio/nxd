@@ -12,7 +12,7 @@ import type { SafesearchRow } from '../../../core/store/db.ts';
 
 import { readCurrentBundleVersion } from '../../../core/cdb/bundle.ts';
 import { lookupCdbValue, parseCdbImage } from '../../../core/cdb/read.ts';
-import { SAFE_TARGETS } from '../../../core/dnsdist/safesearch.ts';
+import { SAFE_SEARCH_TARGETS } from '../../../core/dnsdist/safesearch.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { listSafesearchRows } from '../../../core/store/catalog.ts';
 import { readStore } from '../../../core/store/db.ts';
@@ -69,9 +69,10 @@ void test('safesearch-update writes on change', async () => {
     readFileSync(`${ctx.bundleDir}/v${version}/config.cdb`),
   );
   assert.equal(
-    lookupCdbValue(cdb, Buffer.from(`safe/${SAFE_TARGETS[0]}`))?.toString(
-      'utf8',
-    ),
+    lookupCdbValue(
+      cdb,
+      Buffer.from(`safe/${SAFE_SEARCH_TARGETS[0]}`),
+    )?.toString('utf8'),
     '192.0.2.9,2001:db8::1,2001:db8::9',
   );
 });

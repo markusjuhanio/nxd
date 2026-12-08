@@ -1,4 +1,4 @@
-// Tests for core/dnsdist/dnsdist.ts — syncDnsdistCert returns
+// Tests for core/dnsdist/dnsdist.ts — syncDnsdistCertificate returns
 // void and propagates ExecError; the success line and the child's exit
 // code are pinned in tests/commands/system/sync-dnsdist-cert.test.ts.
 
@@ -7,7 +7,7 @@ import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { syncDnsdistCert } from '../../../core/dnsdist/dnsdist.ts';
+import { syncDnsdistCertificate } from '../../../core/dnsdist/dnsdist.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { ExecError } from '../../../core/runtime/exec.ts';
 import {
@@ -34,7 +34,7 @@ void test('sync-dnsdist-cert copies cert and restarts dnsdist', async () => {
   ctx.dependencies.runner = runner;
   // pair verified first, then dir 750 root:_dnsdist, two installs
   // 640 root:_dnsdist, restart
-  await syncDnsdistCert(ctx);
+  await syncDnsdistCertificate(ctx);
   assert.equal(statSync(ctx.dnsdistTlsDir).mode & 0o777, 0o750);
   const src = join(
     ctx.caddyAcmeDir,
@@ -90,7 +90,7 @@ void test('sync-dnsdist-cert install .key failure stops before restart', async (
     [programPaths.systemctl]: () => ({}),
   });
   ctx.dependencies.runner = runner;
-  await assert.rejects(syncDnsdistCert(ctx), ExecError);
+  await assert.rejects(syncDnsdistCertificate(ctx), ExecError);
   assert.equal(calls.length, 7); // 4 openssl + chown + install crt + install key
   assert.ok(calls.every((c) => c.argv[0] !== programPaths.systemctl));
 });
@@ -105,7 +105,7 @@ void test('sync-dnsdist-cert chown failure stops everything', async () => {
     [programPaths.systemctl]: () => ({}),
   });
   ctx.dependencies.runner = runner;
-  await assert.rejects(syncDnsdistCert(ctx), ExecError);
+  await assert.rejects(syncDnsdistCertificate(ctx), ExecError);
   assert.deepEqual(calls.map((c) => c.argv).slice(4), [
     [programPaths.chown, 'root:_dnsdist', ctx.dnsdistTlsDir],
   ]);
@@ -121,7 +121,7 @@ void test('sync-dnsdist-cert restart failure propagates ExecError', async () => 
     [programPaths.systemctl]: () => ({ code: 1 }),
   });
   ctx.dependencies.runner = runner;
-  await assert.rejects(syncDnsdistCert(ctx), ExecError);
+  await assert.rejects(syncDnsdistCertificate(ctx), ExecError);
   assert.equal(calls.length, 8); // 4 openssl + chown + 2 installs + restart
 });
 
@@ -136,7 +136,7 @@ void test('sync-dnsdist-cert missing config.env → wildcard_. paths', async () 
   ctx.dependencies.runner = runner;
   // bash's failed `.` leaves DOMAIN unset →
   // the literal `wildcard_.` prefix keeps its trailing dot
-  await syncDnsdistCert(ctx);
+  await syncDnsdistCertificate(ctx);
   const src = join(ctx.caddyAcmeDir, 'wildcard_.', 'wildcard_.');
   assert.equal(calls[5]?.argv[7], `${src}.crt`);
   assert.equal(calls[6]?.argv[7], `${src}.key`);
@@ -159,7 +159,7 @@ void test('sync-dnsdist-cert corrupt source pair → NxdError, no install, no re
       [programPaths.systemctl]: () => ({}),
     });
     ctx.dependencies.runner = runner;
-    await assert.rejects(syncDnsdistCert(ctx), NxdError);
+    await assert.rejects(syncDnsdistCertificate(ctx), NxdError);
     assert.ok(
       calls.every(
         (c) =>
@@ -185,7 +185,7 @@ void test('sync-dnsdist-cert mismatched pair → NxdError, no install, no restar
     [programPaths.systemctl]: () => ({}),
   });
   ctx.dependencies.runner = runner;
-  await assert.rejects(syncDnsdistCert(ctx), NxdError);
+  await assert.rejects(syncDnsdistCertificate(ctx), NxdError);
   assert.ok(
     calls.every(
       (c) =>

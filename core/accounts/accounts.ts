@@ -4,7 +4,7 @@
 import type { ServerContext } from '../runtime/context.ts';
 import type { AccountRow, ProfileRow } from '../store/db.ts';
 
-import { limitValue, storeLimits } from '../dnsdist/limits.ts';
+import { readLimitMap, readLimitValue } from '../dnsdist/limits.ts';
 import { userKey } from '../pure/format.ts';
 import { isValidAccountId } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
@@ -60,7 +60,7 @@ export const countProfilesAndUsers = (
 // Data for show-accounts: one summary per account row, in store order.
 // Quota and contact fields pass through unchanged.
 export const listAccounts = (ctx: ServerContext): AccountSummary[] => {
-  const limits = storeLimits(ctx);
+  const limits = readLimitMap(ctx);
   const profiles = readProfiles(ctx);
 
   return readAccountRows(ctx).map((accountRow) => {
@@ -69,7 +69,7 @@ export const listAccounts = (ctx: ServerContext): AccountSummary[] => {
     return {
       account: accountRow.id,
       contact: accountRow.contact,
-      limit: limitValue(limits, `@${accountRow.id}`),
+      limit: readLimitValue(limits, `@${accountRow.id}`),
       maxProfiles: accountRow.maxProfiles,
       maxUsers: accountRow.maxUsers,
       profileCount: stats.profiles,
@@ -102,14 +102,14 @@ export const getAccount = (
     throw new NxdError('not-found', `unknown account: ${accountId}`);
   }
 
-  const limits = storeLimits(ctx);
+  const limits = readLimitMap(ctx);
   const profiles = readProfiles(ctx);
   const stats = countProfilesAndUsers(profiles, accountId);
 
   return {
     account: accountId,
     contact: row.contact,
-    limit: limitValue(limits, `@${accountId}`),
+    limit: readLimitValue(limits, `@${accountId}`),
     maxProfiles: row.maxProfiles,
     maxUsers: row.maxUsers,
     profileCount: stats.profiles,
@@ -118,7 +118,7 @@ export const getAccount = (
       .map((profileRow) => ({
         profile: profileRow.profile,
         user: profileRow.user,
-        userLimit: limitValue(
+        userLimit: readLimitValue(
           limits,
           userKey(profileRow.acct, profileRow.user),
         ),

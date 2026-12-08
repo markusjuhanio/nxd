@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 
-import type { RatelimitStats } from '../dnsdist/ratelimit.ts';
+import type { RateLimitStats } from '../dnsdist/ratelimit.ts';
 import type { ServerContext } from '../runtime/context.ts';
 import type { JobState } from '../system/jobs.ts';
 import type { UpdatesStatus } from '../system/updates.ts';
@@ -18,10 +18,14 @@ import type { DnsProbes } from './probes.ts';
 
 import { readAccountRows } from '../accounts/accounts.ts';
 import { readCurrentBundleVersion } from '../cdb/bundle.ts';
-import { certDays, certEnddate, wildcardCrt } from '../dnsdist/certs.ts';
-import { readRatelimit } from '../dnsdist/ratelimit.ts';
-import { dohDump, todayTotals } from '../dnsdist/stats.ts';
-import { scanEntryList } from '../lists/entries.ts';
+import {
+  buildWildcardCertificatePath,
+  readCertificateDaysLeft,
+  readCertificateEndDate,
+} from '../dnsdist/certs.ts';
+import { readRateLimit } from '../dnsdist/ratelimit.ts';
+import { parseDohDump, readTodayStatsTotals } from '../dnsdist/stats.ts';
+import { listScanEntries } from '../lists/entries.ts';
 import { parseLeadingNumber } from '../pure/format.ts';
 import { programPaths } from '../runtime/bin.ts';
 import { parseEnvironmentFile } from '../runtime/config.ts';
@@ -90,7 +94,7 @@ export interface CheckData {
   counts: { accounts: number; profiles: number; users: number };
   disk: { size: number; used: number };
   dns: DnsProbes;
-  doh: { lastTs: number | null; reqs: number };
+  doh: { lastTimestamp: number | null; reqs: number };
   dohCode: string;
   dot: { conns: number; ips: number; open: number | null };
   dotOk: boolean;
@@ -99,7 +103,7 @@ export interface CheckData {
   hostname: string;
   idle: string;
   jobs: JobState[];
-  limits: RatelimitStats;
+  limits: RateLimitStats;
   listening: string | null; // null = the `ss` probe failed
   lists: ListsStatus | null;
   load: { l1: string; l15: string; l5: string };
@@ -138,7 +142,7 @@ export interface CheckData {
 export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   const domain =
     parseEnvironmentFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
-  const crt = wildcardCrt(ctx);
+  const crt = buildWildcardCertificatePath(ctx);
   // the store's profile rows feed every scan below
   // (a missing store reads as empty)
   const profRows = readProfiles(ctx);
@@ -163,22 +167,23 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   }
 
   // the days left on the main cert, and on the DoT cert alongside it.
-  // A missing or unparsable enddate reads as epoch 0 — certDays' null
+  // A missing or unparsable enddate reads as epoch 0 — readCertificateDaysLeft' null
   // falls back to that (a huge negative), so mainDays stays a number.
-  const end = certEnddate(crt);
-  const mainDays = certDays(crt, nowSec) ?? Math.trunc(-nowSec / 86400);
+  const end = readCertificateEndDate(crt);
+  const mainDays =
+    readCertificateDaysLeft(crt, nowSec) ?? Math.trunc(-nowSec / 86400);
   if (mainDays < 30) {
     warn.push('cert');
   }
 
   const dcrt = join(ctx.dnsdistTlsDir, 'wildcard.crt');
-  const dend = certEnddate(dcrt);
+  const dend = readCertificateEndDate(dcrt);
   let dotDays: number | null = null;
   let dotSame = false;
   if (dend === '') {
     warn.push('dot-cert');
   } else if (dend !== end) {
-    dotDays = certDays(dcrt, nowSec);
+    dotDays = readCertificateDaysLeft(dcrt, nowSec);
     if (dotDays !== null && dotDays < 21) {
       warn.push('dot-cert');
     }
@@ -503,7 +508,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   // query buckets and the last hit (`last=`, then one
   // <minute-epoch>=<count> line each). A bucket counts when its minute
   // overlaps the window start; a missing file reads as 0/never.
-  const { buckets: dohBuckets, lastTs: dohLastTs } = dohDump(
+  const { buckets: dohBuckets, lastTimestamp: dohLastTs } = parseDohDump(
     readIfExists(ctx.dnsdistDoh) ?? '',
   );
   const dohFloor = Math.floor(since.sinceSec / 60) * 60;
@@ -516,7 +521,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   }
 
   // today's dnsdist totals
-  const today = todayTotals(ctx, nowMs);
+  const today = readTodayStatsTotals(ctx, nowMs);
 
   // the reboot-required marker
   const reboot = existsSync(ctx.rebootRequired);
@@ -557,7 +562,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   let scanEntries: CheckData['scanEntries'] = null;
   if (existsSync(ctx.dataDb)) {
     try {
-      const scanEntryRows = scanEntryList(ctx).filter(
+      const scanEntryRows = listScanEntries(ctx).filter(
         (row) => row.state === 'active',
       );
       scanEntries = {
@@ -579,7 +584,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     counts: { accounts, profiles, users },
     disk: { size: dfs.size, used: dfs.used },
     dns,
-    doh: { lastTs: dohLastTs, reqs: dohReqs },
+    doh: { lastTimestamp: dohLastTs, reqs: dohReqs },
     dohCode,
     dot: { conns: dotConns, ips: dotIps, open: dotOpenN },
     dotOk,
@@ -588,7 +593,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
     hostname: hostname(),
     idle,
     jobs,
-    limits: readRatelimit(ctx),
+    limits: readRateLimit(ctx),
     listening: unexpected,
     lists,
     load: { l1, l15, l5 },

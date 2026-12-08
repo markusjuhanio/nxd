@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import type { ScanOutput } from '../../../core/scamwatch/verdicts.ts';
 
 import { main } from '../../../commands/checks/scan-domain.ts';
-import { scanEntryRemove } from '../../../core/lists/entries.ts';
+import { removeScanEntry } from '../../../core/lists/entries.ts';
 import {
   formatLocalDate,
   formatLocalDateTime,
@@ -310,7 +310,7 @@ void test('scan-domain reuses the cached result once the block is lifted', async
   assert.equal(await runMain(main, ctx, ['posti-example.com'], first.io), 0);
   // the candidate verdict auto-published a scan_entries block; lifting
   // it lets the resubmit reach the cache instead of the blocked precheck
-  await scanEntryRemove(ctx, 'posti-example.com');
+  await removeScanEntry(ctx, 'posti-example.com');
   const second = makeIo();
   assert.equal(await runMain(main, ctx, ['posti-example.com'], second.io), 0);
   const text = stdoutText(second.out);

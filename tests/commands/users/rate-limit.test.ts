@@ -1,5 +1,5 @@
 // Tests for commands/users/rate-limit.ts — exact stdout/stderr/exit code
-// via runMain. applyLimit throws now: the write-mode failures exit
+// via runMain. applyRateLimit throws now: the write-mode failures exit
 // non-zero with the message on stderr.
 
 import assert from 'node:assert/strict';
@@ -72,7 +72,7 @@ void test('rate-limit read modes', async () => {
   assert.equal(stdoutText(out6), 'no limits set\n');
 });
 
-// write mode through applyLimit.
+// write mode through applyRateLimit.
 void test('rate-limit write modes', async () => {
   const { ctx } = fixtureCtx();
   const { calls, runner } = makeRunner({

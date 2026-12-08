@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // rate-limit.ts — per-user / per-account / per-IP query rate limits in
 // the `limits` table: read mode prints, write mode goes through
-// core/dnsdist/limits.ts applyLimit (throws; failures exit non-zero).
+// core/dnsdist/limits.ts applyRateLimit (throws; failures exit non-zero).
 // Grammar: no args lists; 'ip' is the per-IP target; '@<account>' the
 // account target; '<account> <user>' the user target — one bare
 // non-'@' arg is a usage error.
@@ -9,11 +9,11 @@ import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
 import {
-  applyLimit,
+  applyRateLimit,
+  formatLimitTargetKey,
   type LimitTarget,
-  limitTargetKey,
-  limitValue,
-  storeLimits,
+  readLimitMap,
+  readLimitValue,
 } from '../../core/dnsdist/limits.ts';
 import { compareStrings, limitLine } from '../../core/pure/format.ts';
 import {
@@ -55,7 +55,7 @@ export const main = async (
     if (!isValidAccountId(acct)) {
       throw new NxdError('invalid', 'name must be a-z0-9 (account: @name)');
     }
-    target = { acct, kind: 'account' };
+    target = { account: acct, kind: 'account' };
     qps = args[1] ?? '';
   } else {
     const acct = a0;
@@ -66,7 +66,7 @@ export const main = async (
     if (!isValidAccountId(acct) || !isValidUserName(user)) {
       throw new NxdError('invalid', 'use a-z and 0-9 in names');
     }
-    target = { acct, kind: 'user', user };
+    target = { account: acct, kind: 'user', user };
     qps = args[2] ?? '';
   }
   if (qps !== '' && !isValidQpsLimit(qps)) {
@@ -76,7 +76,7 @@ export const main = async (
     throw new NxdError('usage', USAGE);
   }
 
-  const limits = storeLimits(ctx);
+  const limits = readLimitMap(ctx);
 
   // read mode
   if (qps === '') {
@@ -90,22 +90,24 @@ export const main = async (
       }
       return 0;
     }
-    const k = limitTargetKey(target);
-    io.stdout.write(`${ipDisplay(k)} ${limitValue(limits, k) ?? 'no limit'}\n`);
+    const k = formatLimitTargetKey(target);
+    io.stdout.write(
+      `${ipDisplay(k)} ${readLimitValue(limits, k) ?? 'no limit'}\n`,
+    );
     return 0;
   }
 
-  // write mode — applyLimit owns the store write and throws on failure
-  await applyLimit(ctx, target as LimitTarget, qps);
+  // write mode — applyRateLimit owns the store write and throws on failure
+  await applyRateLimit(ctx, target as LimitTarget, qps);
   const qn = parseInt64(qps);
-  const k = target === null ? '' : limitTargetKey(target);
+  const k = target === null ? '' : formatLimitTargetKey(target);
   if (target?.kind === 'ip') {
     io.stdout.write(`per-IP limit: ${qps} qps (0 = off)\n`);
   } else if (qn === 0n) {
     io.stdout.write(`limit removed from ${k}\n`);
   } else if (target?.kind === 'account') {
     io.stdout.write(
-      `limit for account ${target.acct}: ${qps} qps shared by all its profiles\n`,
+      `limit for account ${target.account}: ${qps} qps shared by all its profiles\n`,
     );
   } else {
     io.stdout.write(`${limitLine(k, qps)}\n`);

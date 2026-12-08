@@ -28,7 +28,7 @@ import {
 
 void test('rotate-download-path swaps dl and removes old dir', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
-  seedAcmeCert(ctx); // certEnddate reads a real PEM now
+  seedAcmeCert(ctx); // readCertificateEndDate reads a real PEM now
   const { calls, runner } = makeRunner({
     [programPaths.cp]: cpHandler,
     [programPaths.install]: installHandler,

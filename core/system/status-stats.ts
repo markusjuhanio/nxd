@@ -7,7 +7,11 @@ import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { isStatsDayName, statsAllTime, statsSum } from '../dnsdist/stats.ts';
+import {
+  isStatsDayFileName,
+  readAllTimeStatsTotals,
+  sumStatsByKey,
+} from '../dnsdist/stats.ts';
 import {
   compareStrings,
   formatLocalDate,
@@ -39,7 +43,7 @@ export const publicStats = (ctx: ServerContext): void => {
   try {
     first =
       readdirSync(ctx.statsDir)
-        .filter(isStatsDayName)
+        .filter(isStatsDayFileName)
         .sort(compareStrings)[0]
         ?.slice(0, 10) ?? '';
   } catch {
@@ -52,12 +56,12 @@ export const publicStats = (ctx: ServerContext): void => {
   // _all rows for 1/7/30 days
   const parts: string[] = [];
   for (const n of [1, 7, 30]) {
-    const all = statsSum(ctx, n, nowMs).get('_all');
+    const all = sumStatsByKey(ctx, n, nowMs).get('_all');
     parts.push(`{"q":${all?.queries ?? 0},"b":${all?.blocked ?? 0}}`);
   }
 
   // all time: every glob-matched daily file's _all
-  const allTime = statsAllTime(ctx);
+  const allTime = readAllTimeStatsTotals(ctx);
   parts.push(`{"q":${allTime.queries},"b":${allTime.blocked}}`);
 
   // one JSON line, trailing newline, written atomically

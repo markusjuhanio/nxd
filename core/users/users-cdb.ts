@@ -22,7 +22,7 @@ import type { CdbEntry } from '../cdb/write.ts';
 import type { OwnDomainRow, ProfileRow } from '../store/db.ts';
 
 import { buildCategoryMask, encodeUserRecord } from '../cdb/records.ts';
-import { profileCategories } from '../lists/sources.ts';
+import { getProfileCategories } from '../lists/sources.ts';
 import { userKey } from '../pure/format.ts';
 import {
   formatLimitRowKey,
@@ -140,7 +140,7 @@ export const buildUsersCdbEntries = (
     const record: UserRecord = {
       accountLimit: parseQpsLimit(limits.get(`@${profile.acct}`)),
       acct: profile.acct,
-      categories: buildCategoryMask(profileCategories(profile.profile)),
+      categories: buildCategoryMask(getProfileCategories(profile.profile)),
       debugUntil: debug.get(userKey(profile.acct, profile.user)) ?? 0,
       ownRules: mergeOwnRules(profile, ownDomainRows, globalAllow),
       profile: profile.profile,

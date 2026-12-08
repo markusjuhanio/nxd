@@ -693,7 +693,7 @@ void test('debug_expiries helpers: per-user delete, expired vs future, seq order
     insertDebugRow(db, 'y', 'u_a', '200');
     insertDebugRow(db, 'x', 'u_b', '300'); // a second row for the pair — duplicates kept like the file
     insertDebugRow(db, 'x', 'u_c', '50'); // already expired at now=150
-    // the setDebug sweep: the target pair's rows AND every expired row go
+    // the setDebugMode sweep: the target pair's rows AND every expired row go
     deleteDebugRows(db, 'x', 'u_b', 150);
     assert.deepEqual(loadStoreRows(db).debug, [
       { acct: 'y', epoch: '200', user: 'u_a' },

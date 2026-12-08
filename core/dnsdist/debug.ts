@@ -1,8 +1,8 @@
-// core/dnsdist/debug.ts — the debug_expiries write path (debug-user)
-// and the expiry read behind debug-log. setDebug commits one
-// writeStore transaction — the target user's rows and every expired
+// core/dnsdist/debug.ts — the debug_expiries write path used by
+// debug-user and the expiry read behind debug-log. setDebugMode commits
+// one writeStore transaction — the target user's rows and every expired
 // row deleted, the new expiry inserted — and republishes the bundle.
-// getDebugState reads the store's debug_expiries (last-in-seq-wins).
+// getDebugState reads the store's debug_expiries (last row in sequence wins).
 import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
@@ -20,93 +20,101 @@ import {
 import { writeStore } from '../store/publish.ts';
 import { requireUser } from '../users/users.ts';
 
-// the on/off write path, order preserved: resolve +
-// user= check on the store's users table → nxd_public refusal → minutes
-// parse → one writeStore transaction → off removes the RAM log. Throws
-// NxdError for the reported failures; a publish failure leaves the DB
-// committed and the audit line written like the other store writers.
-export const setDebug = async (
-  ctx: ServerContext,
-  acct: string,
+// Set or clear debug mode. The order is: resolve the user, refuse the
+// shared public profiles, parse the minutes, write one store transaction,
+// then remove the RAM log when debug mode turns off. NxdError carries the
+// reported failures; a publish failure leaves the database committed and
+// the audit line written like the other store writers.
+export const setDebugMode = async (
+  context: ServerContext,
+  account: string,
   user: string,
-  minutesArg: string,
+  minutesText: string,
 ): Promise<{ expiresAt: number | null; user: string }> => {
-  const pair = requireUser(ctx, acct, user);
-  const usr = userKey(pair.acct, pair.user);
+  const userPair = requireUser(context, account, user);
+  const userKeyText = userKey(userPair.acct, userPair.user);
 
-  // the public profiles are shared, and the public page promises
-  // looked-up names are not stored
-  if (pair.acct === 'nxd' && pair.user === 'public') {
+  // The public profiles are shared, and the public page promises
+  // looked-up names are not stored.
+  if (userPair.acct === 'nxd' && userPair.user === 'public') {
     throw new NxdError(
       'invalid',
       'debug mode is not allowed for nxd/public (shared public profiles)',
     );
   }
 
-  // off → no expiry, else 1-60 minutes → now + minutes*60
-  const nowSec = Math.floor(
-    (ctx.dependencies.nowMilliseconds ?? Date.now()) / 1000,
+  // off means no expiry; otherwise 1-60 minutes means now + minutes * 60.
+  const nowSeconds = Math.floor(
+    (context.dependencies.nowMilliseconds ?? Date.now()) / 1000,
   );
-  const parsed = parseDebugMinutes(minutesArg);
-  if (parsed === null) {
+  const parsedMinutes = parseDebugMinutes(minutesText);
+  if (parsedMinutes === null) {
     throw new NxdError('invalid', 'minutes must be 1-60, or off');
   }
-  const exp = parsed === 'off' ? null : nowSec + parsed * 60;
+  const expiresAt =
+    parsedMinutes === 'off' ? null : nowSeconds + parsedMinutes * 60;
 
-  // one transaction: the target user's rows and every expired row go,
-  // the new expiry appends in seq order
+  // One transaction removes the target user's rows and every expired row,
+  // then appends the new expiry in sequence order.
   await writeStore(
-    ctx,
+    context,
     (db) => {
-      deleteDebugRows(db, pair.acct, pair.user, nowSec);
-      if (exp !== null) {
-        insertDebugRow(db, pair.acct, pair.user, String(exp));
+      deleteDebugRows(db, userPair.acct, userPair.user, nowSeconds);
+      if (expiresAt !== null) {
+        insertDebugRow(db, userPair.acct, userPair.user, String(expiresAt));
       }
     },
-    { audit: `debug-user ${usr} ${minutesArg}` },
+    { audit: `debug-user ${userKeyText} ${minutesText}` },
   );
 
-  // off deletes the RAM log; an rm failure throws. The log file name
-  // is the pair joined with '-' — dnsdist's gsub writes the same.
-  if (exp === null) {
-    const logPath = join(ctx.debugDir, `${pair.acct}-${pair.user}.log`);
+  // Turning debug mode off deletes the RAM log. An rm failure throws.
+  // The log file name joins the pair with '-', the same name dnsdist writes.
+  if (expiresAt === null) {
+    const logPath = join(
+      context.debugDir,
+      `${userPair.acct}-${userPair.user}.log`,
+    );
     const reason = forceRemoveFile(logPath);
     if (reason !== null) {
       throw new NxdError('failed', `rm: cannot remove '${logPath}': ${reason}`);
     }
   }
-  return { expiresAt: exp, user: usr };
+  return { expiresAt, user: userKeyText };
 };
 
-// resolve (no existence check), then the expiry out of debug_expiries.
-// Returns the expiry + the log path; off/expired throws not-found.
+// Resolve the user without an existence check, then read the expiry from
+// debug_expiries. Returns the expiry and log path; off or expired throws
+// not-found.
 export const getDebugState = (
-  ctx: ServerContext,
-  acct: string,
+  context: ServerContext,
+  account: string,
   user: string,
 ): { expiresAt: number; logPath: string; user: string } => {
-  const pair = requireUser(ctx, acct, user);
-  const usr = userKey(pair.acct, pair.user);
-  const nowSec = Math.floor(
-    (ctx.dependencies.nowMilliseconds ?? Date.now()) / 1000,
+  const userPair = requireUser(context, account, user);
+  const userKeyText = userKey(userPair.acct, userPair.user);
+  const nowSeconds = Math.floor(
+    (context.dependencies.nowMilliseconds ?? Date.now()) / 1000,
   );
 
-  // last-in-seq-wins
-  const expiries = new Map<string, number>();
-  for (const d of readStore(ctx.dataDb, listDebugRows) ?? []) {
-    expiries.set(userKey(d.acct, d.user), Number(d.epoch));
+  // When several rows exist for one user, the row with the highest sequence wins.
+  const expiryByUserKey = new Map<string, number>();
+  for (const debugRow of readStore(context.dataDb, listDebugRows) ?? []) {
+    expiryByUserKey.set(
+      userKey(debugRow.acct, debugRow.user),
+      Number(debugRow.epoch),
+    );
   }
 
-  const exp = expiries.get(usr);
-  if (exp === undefined || exp <= nowSec) {
+  const expiresAt = expiryByUserKey.get(userKeyText);
+  if (expiresAt === undefined || expiresAt <= nowSeconds) {
     throw new NxdError(
       'not-found',
-      `debug is not on for ${usr} (start: debug-user ${pair.acct} ${pair.user} [minutes])`,
+      `debug is not on for ${userKeyText} (start: debug-user ${userPair.acct} ${userPair.user} [minutes])`,
     );
   }
   return {
-    expiresAt: exp,
-    logPath: join(ctx.debugDir, `${pair.acct}-${pair.user}.log`),
-    user: usr,
+    expiresAt,
+    logPath: join(context.debugDir, `${userPair.acct}-${userPair.user}.log`),
+    user: userKeyText,
   };
 };

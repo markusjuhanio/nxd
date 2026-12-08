@@ -105,7 +105,7 @@ export interface SafesearchRow {
   target: string;
 }
 
-// scan_entries table: validated temporary blocks the blocklistEntries
+// scan_entries table: validated temporary blocks the buildBlocklistEntries
 // generator emits as threat-category records. Rows in state 'active'
 // whose expires_ms is in the future block; 'expired' is the sweep's mark
 // after expiry, and 'closed' is the state set by removal or a rejected

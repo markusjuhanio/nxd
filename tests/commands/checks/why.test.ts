@@ -9,7 +9,7 @@ import { test } from 'node:test';
 
 import { main } from '../../../commands/checks/why.ts';
 import { buildCategoryMask } from '../../../core/cdb/records.ts';
-import { listFileName } from '../../../core/lists/sources.ts';
+import { buildListFileName } from '../../../core/lists/sources.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { replaceListSourceRows } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
@@ -140,7 +140,7 @@ void test('why blocked answer with own deny + lists', async () => {
 void test('why list-hit shows the count and the indented url line', async () => {
   const { ctx } = fixtureCtx();
   const url = 'https://lists.example.com/ads.txt';
-  // the replaceListSourceRows + listFileName fixture pattern: one ads row and
+  // the replaceListSourceRows + buildListFileName fixture pattern: one ads row and
   // its downloaded file holding the exact host line
   mkdirSync(ctx.listsDir, { recursive: true });
   const db = openStore(ctx.dataDb);
@@ -149,7 +149,10 @@ void test('why list-hit shows the count and the indented url line', async () => 
   } finally {
     db.close();
   }
-  writeFileSync(join(ctx.listsDir, listFileName(url)), 'doubleclick.net\n');
+  writeFileSync(
+    join(ctx.listsDir, buildListFileName(url)),
+    'doubleclick.net\n',
+  );
   seedBundle(ctx, { blocklist: [blkEntry('doubleclick.net', ADS)] });
   ctx.dependencies.dotQuery = dotIps(['0.0.0.0']);
   const { err, io, out } = makeIo();

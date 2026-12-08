@@ -14,9 +14,12 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import type { ServerContext } from '../runtime/context.ts';
 
-import { dohHttpStatus } from '../dnsdist/doh.ts';
+import { probeDohHttpStatus } from '../dnsdist/doh.ts';
 import { dotQuery } from '../dnsdist/dot.ts';
-import { statsDrop, threatDrop } from '../dnsdist/stats.ts';
+import {
+  deleteUserStatsRows,
+  deleteUserThreatLogLines,
+} from '../dnsdist/stats.ts';
 import { buildDohUrl, DOH_PATH } from '../pure/doh.ts';
 import { profileKey, userKey } from '../pure/format.ts';
 import {
@@ -83,7 +86,7 @@ const curlExitCode = (err: NodeJS.ErrnoException): number => {
 // secret SNI — callers inside the restore region wrap it.
 const dohProbeHttps = async (sni: string): Promise<number> => {
   try {
-    return await dohHttpStatus({
+    return await probeDohHttpStatus({
       path: `${DOH_PATH}?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE`,
       sni,
       timeoutMs: 10000,
@@ -377,14 +380,14 @@ export const deleteProfile = async (
   }
 
   // stats drop for user/profile (past days' files only)
-  statsDrop(
+  deleteUserStatsRows(
     ctx,
     account,
     user,
     ctx.dependencies.nowMilliseconds ?? Date.now(),
     profile,
   );
-  threatDrop(
+  deleteUserThreatLogLines(
     ctx,
     account,
     user,

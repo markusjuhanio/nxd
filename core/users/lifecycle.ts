@@ -10,8 +10,11 @@
 import type { ServerContext } from '../runtime/context.ts';
 
 import { readAccountRow } from '../accounts/accounts.ts';
-import { applyLimit, storeLimits } from '../dnsdist/limits.ts';
-import { statsDrop, threatDrop } from '../dnsdist/stats.ts';
+import { applyRateLimit, readLimitMap } from '../dnsdist/limits.ts';
+import {
+  deleteUserStatsRows,
+  deleteUserThreatLogLines,
+} from '../dnsdist/stats.ts';
 import {
   type AddedProfile,
   addProfile,
@@ -126,11 +129,7 @@ export const addUser = async (
   // An empty or zero qps writes no limit.
   const parsedQps = parseInt64(qpsLimit);
   if (parsedQps !== null && parsedQps > 0n) {
-    await applyLimit(
-      ctx,
-      { acct: account, kind: 'user', user: name },
-      qpsLimit,
-    );
+    await applyRateLimit(ctx, { account, kind: 'user', user: name }, qpsLimit);
   }
 
   return {
@@ -197,8 +196,8 @@ export const deleteUser = async (
     opts?.onDeleted?.(profile);
   }
 
-  if (storeLimits(ctx).has(userKey(account, user))) {
-    await applyLimit(ctx, { acct: account, kind: 'user', user }, '0'); // a failure propagates
+  if (readLimitMap(ctx).has(userKey(account, user))) {
+    await applyRateLimit(ctx, { account, kind: 'user', user }, '0'); // a failure propagates
   }
 
   return { deleted };
@@ -236,7 +235,7 @@ export const setUserStats = async (
   );
 
   if (mode === 'off') {
-    statsDrop(
+    deleteUserStatsRows(
       ctx,
       account,
       user,
@@ -272,7 +271,7 @@ export const setUserThreatlog = async (
   );
 
   if (mode === 'off') {
-    threatDrop(
+    deleteUserThreatLogLines(
       ctx,
       account,
       user,

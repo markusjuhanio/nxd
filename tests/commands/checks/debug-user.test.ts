@@ -1,5 +1,5 @@
 // Tests for commands/checks/debug-user.ts — output/exit through runMain;
-// setDebug's own contract is in tests/core/dnsdist/debug.test.ts.
+// setDebugMode's own contract is in tests/core/dnsdist/debug.test.ts.
 
 import assert from 'node:assert/strict';
 import { existsSync, writeFileSync } from 'node:fs';

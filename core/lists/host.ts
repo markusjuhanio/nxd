@@ -1,15 +1,14 @@
-// core/lists/host.ts — canonical host reduction shared by the scan
-// entries add path and the scam-scan intake. A URL contributes only
-// its hostname; bare input must already be a plain host.
+// core/lists/host.ts — canonical host reduction shared by the scan-entry
+// add path and the scam-scan intake. A URL contributes only its hostname;
+// bare input must already be a plain host.
 import { isIP } from 'node:net';
 
 import { isValidDomainName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 
-// The reduction to a canonical host happens before every other step.
-// The fixed error text deliberately does not echo the submitted
-// string.
-export const canonicalScanHost = (input: string): string => {
+// Reduce the input to a canonical host before every other step. The fixed
+// error text deliberately does not echo the submitted string.
+export const canonicalizeScanHost = (input: string): string => {
   const trimmed = input.trim();
   let host: string;
   if (trimmed === '') {
@@ -27,9 +26,9 @@ export const canonicalScanHost = (input: string): string => {
   }
 
   host = host.toLowerCase().replace(/\.$/, '');
-  const ipText =
+  const ipAddressText =
     host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
-  if (isIP(ipText) !== 0 || !isValidDomainName(host)) {
+  if (isIP(ipAddressText) !== 0 || !isValidDomainName(host)) {
     throw new NxdError('invalid', 'invalid domain or url');
   }
   return host;

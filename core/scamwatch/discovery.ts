@@ -9,7 +9,7 @@
 // can never steer the job to an arbitrary host.
 import type { ServerContext } from '../runtime/context.ts';
 
-import { canonicalScanHost } from '../lists/host.ts';
+import { canonicalizeScanHost } from '../lists/host.ts';
 import { isValidDomainName } from '../pure/validate.ts';
 import { errorText, NxdError } from '../runtime/errors.ts';
 import { discoveryGet, discoveryMark, discoveryPrune } from './queue.ts';
@@ -481,7 +481,7 @@ const collectCandidates = async (
   for (const raw of raws.slice(0, MAX_RAW_PER_SOURCE)) {
     let host: string;
     try {
-      host = canonicalScanHost(raw);
+      host = canonicalizeScanHost(raw);
     } catch {
       invalid++;
       continue;
