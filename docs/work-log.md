@@ -10,69 +10,28 @@
 - Plan drafted from the R9g scope and the `api/` style model; `check-plan.sh` printed `plan ok`.
 - Plan review round 1 found five issues: a backup-key passthrough risk, missed doc references, one unrenamed WireGuard helper, an imprecise `check` expected line and an over-broad test-coverage claim; all were fixed.
 - Plan review round 2 reported no findings.
+- Renamed the check and system helpers, constants, types, parameters and locals across the twenty-five target files and propagated every caller, test, comment and current doc; `CheckData.backup` gained `free` and `getCheck` assembles the serialized `count`/`free`/`ts` keys explicitly.
+- `npm run check` green in a temp copy: typecheck, ESLint, Prettier and 914/914 tests; a final stale-name sweep found only allowed history hits.
+- Independent change review round 1 found one low finding (the planned `caddy.ts` comment simplifications were not applied), fixed; the comment-only delta was re-checked clean.
 
 **Evidence**:
 - Verified: plan review round 2 no findings — `.agents/reports/plan-review-readability-r9g-checks-system-r2.md` read this session.
 - Verified: `check-plan.sh` printed `plan ok` after the review fixes — command output this session.
 - Verified: owner pre-approved implementation once the plan is ready — owner message this session.
-
-**Execution Rules**:
-- No behavior or output change; no file moves; update callers, tests and current docs in the same commit.
-
-**Current Status / TODOs**:
-- [x] write and review the R9g plan
-- [ ] implement the approved renames and comment cleanup
-- [ ] run local checks
-- [ ] independent change review
-- [ ] commit and push
-- [ ] owner deploy verification
-
-**Blockers**: None
-
-**Files Modified**: docs/work-log.md
-**Plan**: /Users/markus/nxd/.agents/plans/readability-r9g-checks-system.md
-**Git Context**: `bf155d5` finalize work log for list and dnsdist helper rename (head)
-**Cycle**: Started 2026-12-08 11:52; Finished -; Plan rounds 2; Change rounds -; Owner steps -/-
-
-**Verification Status**: Not Verified
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-08 06:59] [nxd] [main] readability R9f lists dnsdist
-
-**Objective & Rationale**: continue roadmap item 9 with R9f only: make `core/lists` and `core/dnsdist` read like the API style with clear full-word names and plainer comments, without behavior, output or file-location changes.
-
-**Implementation Plan Summary**:
-- Plan: [readability-r9f-lists-dnsdist.md](file:///Users/markus/nxd/.agents/plans/readability-r9f-lists-dnsdist.md) — pre-approved by owner 2026-12-08 when the plan is ready; independent plan review round 2 clean.
-- Rename the list and dnsdist helpers, constants, types, parameters and locals across the seventeen target files, then update every caller, test, comment and current doc; SQL, CDB, audit, output text and runtime names stay unchanged.
-
-**Walkthrough Summary**:
-- Plan drafted from the R9f scope and the `api/` style model; `check-plan.sh` printed `plan ok`.
-- Plan review round 1 found four issues: an incorrect `core/cdb/decide.ts` caller, README history handling, sweep scope and one near-duplicate rename; all were fixed.
-- Plan review round 2 reported no findings.
-- Renamed the list and dnsdist helpers, constants, types, parameters and locals across the seventeen target files and propagated every caller, test, comment and current doc.
-- `npm run check` green; a final stale-name sweep found only allowed history hits.
-- Independent change review round 1 found one low finding (caught-error `err` names renamed against the plan's keep-list), fixed; round 2 reported no findings.
-
-**Evidence**:
-- Verified: plan review round 2 no findings — `.agents/reports/plan-review-readability-r9f-lists-dnsdist.md` read this session.
-- Verified: `check-plan.sh` printed `plan ok` after the review fixes — command output this session.
-- Verified: owner pre-approved implementation once the plan is ready — owner message this session.
-- Verified: `npm run check` passed typecheck, ESLint, Prettier and 913/913 tests — command output this session.
-- Verified: final stale-name sweep over code, tests, KI and owner docs found no renamed-helper references — only dated history lines and the documented `core/cdb/decide.ts` local — command output this session.
-- Verified: change review round 2 no findings after the round-1 `err` fix — `.agents/reports/verification-findings.md` read this session.
-- Verified: `git push` reported `6de7839` on `main` — command output this session.
-- Verified: `deploy` reported commit `6de7839` deployed — owner confirmation this session.
+- Verified: `npm run check` passed typecheck, ESLint, Prettier and 914/914 tests — command output this session.
+- Verified: final stale-name sweep over code, tests, KI and owner docs found no renamed-helper references — command output this session.
+- Verified: change review round 1 one low finding, fixed and re-checked — `.agents/reports/verification-findings.md` this session.
+- Verified: `git push` reported `e9c188a` on `main` — command output this session.
+- Verified: `deploy` reported commit `e9c188a` deployed — owner confirmation this session.
 - Verified: `file-check` listed only files changed by this deploy — owner confirmation this session.
-- Verified: `file-check accept` reported `baseline saved:` — owner confirmation this session.
+- Verified: `file-check accept` reported `baseline saved: 357 entries` — owner confirmation this session.
 - Verified: `check` reported `network OK · machine OK` with no failing rows — owner confirmation this session.
 
 **Execution Rules**:
 - No behavior or output change; no file moves; update callers, tests and current docs in the same commit.
 
 **Current Status / TODOs**:
-- [x] write and review the R9f plan
+- [x] write and review the R9g plan
 - [x] implement the approved renames and comment cleanup
 - [x] run local checks
 - [x] independent change review
@@ -81,14 +40,14 @@
 
 **Blockers**: None
 
-**Files Modified**: 87 files — the seventeen `core/lists`/`core/dnsdist` targets, propagation callers in `commands/` and `core/`, tests, current KI docs, `docs/plans/roadmap.md`, `docs/work-log.md`, `docs/work-log-archive/2026-12.md`
-**Plan**: /Users/markus/nxd/.agents/plans/readability-r9f-lists-dnsdist.md
-**Git Context**: `6de7839` clarify list and dnsdist helper names
-**Cycle**: Started 2026-12-08 06:59; Finished 2026-12-08 10:41; Plan rounds 2; Change rounds 2; Owner steps 4/4
+**Files Modified**: 76 files — the twenty-five `core/checks`/`core/system` targets, propagation callers in `commands/` and `core/`, tests, current KI docs, `docs/work-log.md`
+**Plan**: /Users/markus/nxd/.agents/plans/readability-r9g-checks-system.md
+**Git Context**: `e9c188a` clarify check and system helper names
+**Cycle**: Started 2026-12-08 11:52; Finished 2026-12-08 13:15; Plan rounds 2; Change rounds 1; Owner steps 4/4
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (6de7839)
-**Deployed**: Yes (6de7839)
+**Pushed**: Yes (e9c188a)
+**Deployed**: Yes (e9c188a)
 **Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
