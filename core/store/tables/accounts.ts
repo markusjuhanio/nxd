@@ -17,7 +17,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS accounts_id ON accounts (id);
 `;
 
 export interface AccountRow {
-  contact: string;
+  contact: string; // email address
   id: string;
   maxProfiles: string;
   maxUsers: string;
