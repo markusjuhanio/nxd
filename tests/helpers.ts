@@ -467,7 +467,6 @@ export interface CtxFiles {
   caddyOvhEnv?: string;
   checkReset?: string;
   configEnv?: string;
-  devinApiEnv?: string;
   dnsdistDoh?: string;
   ovhDynhostEnv?: string;
   ratelimitStats?: string;
@@ -512,7 +511,6 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     dependencies: {},
     deployLog: join(dir, 'nxd-deploy.log'),
     deployStateDir: join(dir, 'deploy-state'),
-    devinApiEnv: join(dir, 'devin-api.env'),
     dnsdistBundleVersion: join(dir, 'bundle.version'),
     dnsdistConf: join(dir, 'dnsdist.conf'),
     dnsdistDoh: join(dir, 'doh'),
@@ -535,7 +533,6 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
     rebootRequired: join(dir, 'reboot-required'),
     repoDir: join(dir, 'repo'),
     sbinDir: join(dir, 'sbin'),
-    scanDir: join(dir, 'scan'),
     statsDir,
     threatsDir,
     wireguardDir: join(dir, 'wireguard'),
@@ -554,7 +551,6 @@ export const makeCtx = (files: CtxFiles = {}, nowMs?: number): TestCtx => {
   write(paths.caddyOvhEnv, files.caddyOvhEnv);
   write(paths.checkReset, files.checkReset);
   write(paths.configEnv, files.configEnv);
-  write(paths.devinApiEnv, files.devinApiEnv);
   write(paths.dnsdistDoh, files.dnsdistDoh);
   write(paths.ovhDynhostEnv, files.ovhDynhostEnv);
   write(paths.ratelimitStats, files.ratelimitStats);

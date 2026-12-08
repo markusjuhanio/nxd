@@ -19,8 +19,6 @@ import { atomicWrite, isReadableFile, readIfExists } from '../runtime/fsx.ts';
 // server/cron/nxd — a cron change lands in both.
 const EXPECTED_JOB_SCHEDULES: { name: string; staleSeconds: number }[] = [
   { name: 'public-stats', staleSeconds: 600 },
-  { name: 'scan-worker', staleSeconds: 600 },
-  { name: 'scan-discover', staleSeconds: 3 * 3600 },
   { name: 'safesearch-update', staleSeconds: 3 * 3600 },
   { name: 'lists-update', staleSeconds: 9 * 3600 },
   { name: 'trim-stats', staleSeconds: 36 * 3600 },

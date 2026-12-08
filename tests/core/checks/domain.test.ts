@@ -125,10 +125,10 @@ void test('getWhy — a matching list file maps back to its url', async () => {
   ]);
 });
 
-void test('getWhy — the scan-entry shape has no list-file sources', async () => {
+void test('getWhy — a threat block with no list-file source has no sources', async () => {
   const { ctx } = fixtureCtx();
-  // a scan-entry block enters the cdb as a threat below-record straight
-  // from scan_entries — no lists row/file ever names the host
+  // a threat below-record can sit in the cdb while no downloaded list
+  // names the host (e.g. the list changed since the bundle was built)
   seedBundle(ctx, {
     blocklist: [blkEntry('scam.example.com', 0, THREAT)],
   });

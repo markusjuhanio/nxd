@@ -1,3 +1,43 @@
+## [2026-12-08 14:43] [nxd] [main] remove scam scanner
+
+**Objective & Rationale**: owner request — remove the private scam scanner totally; it costs Devin API money per scan and is not needed now.
+
+**Implementation Plan Summary**:
+- Plan: [remove-scam-scanner.md](file:///Users/markus/nxd/.agents/plans/remove-scam-scanner.md) — owner said start when checks pass; plan review round 1 fixed 2 low findings, round 2 clean.
+- Deletes `core/scamwatch/` (9 modules), `core/lists/{entries,host}.ts`, six `commands/checks/scan-*` files, ten scan test files; edits check/check-all output, store schema (`scan_entries` table + legacy migration), blocklist merge, jobs/command-list/restore, context fields, `server/links` + `server/cron/nxd`, KI docs, README, roadmap item 6, features.md, Finnish manual.
+- `scan_entries` table stays as dead data in existing `data.sqlite` (no DROP migration); `/var/lib/nxd-scan/` + `/etc/devin-api.env` stay on the server (optional owner delete).
+
+**Walkthrough Summary**:
+- Surveyed via three scouts (docs inventory, test inventory, runtime survey) + parent reads of every coupling point.
+- Finnish owner docs already updated by a worker chunk; code/test/KI edits in progress.
+
+**Evidence**:
+- Verified: plan approved to proceed — owner message "start implementation when all is checked and ok" this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: plan review round 2 no findings — `.agents/reports/plan-review-remove-scam-scanner.md`.
+
+**Execution Rules**:
+- Follow the plan file; Finnish owner docs per conventions.md + finnish-style.
+
+**Current Status / TODOs**:
+- [x] survey + plan + plan review
+- [ ] implement removal (code, tests, server config, KI docs)
+- [ ] `npm run check` green
+- [ ] change review + handoff
+- [ ] owner deploy verification on mini
+
+**Blockers**: None
+
+**Files Modified**: docs/manual/{01-manual,02-reference,03-troubleshooting,05-recovery}.md (worker chunk), docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/remove-scam-scanner.md
+**Git Context**: `aa1611e` clarify scamwatch helper names (head)
+**Cycle**: Started 2026-12-08 14:30; Finished -; Plan rounds 2; Change rounds -; Owner steps -/-
+
+**Verification Status**: Not Verified
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-08 14:20] [nxd] [main] readability R9h scamwatch
 
 **Objective & Rationale**: finish roadmap item 9 with R9h: make `core/scamwatch` read like the API style with clear full-word names and plainer comments, without behavior, output or file-location changes.

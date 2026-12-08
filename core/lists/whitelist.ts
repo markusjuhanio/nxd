@@ -15,7 +15,6 @@ import { join } from 'node:path';
 import type { OwnDomainRule } from '../cdb/records.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
-import { hostMatchesNameRule } from '../pure/validate.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { LIST_RULE_KIND_BELOW, parseListLine } from './blocklist.ts';
 
@@ -41,12 +40,3 @@ export const readWhitelistRules = (context: ServerContext): OwnDomainRule[] => {
   }
   return rules;
 };
-
-// The whitelist-hit predicate shared by scanPrecheck and addScanEntry: a
-// 'below' rule covers the name and everything under it; an exact rule covers
-// only the name itself.
-export const isWhitelistedHost = (
-  rules: OwnDomainRule[],
-  host: string,
-): boolean =>
-  rules.some((rule) => hostMatchesNameRule(host, rule.name, rule.below));

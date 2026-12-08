@@ -10,25 +10,19 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
 import type { UpdateCheckFetch } from '../../../core/system/updates.ts';
 
 import { main } from '../../../commands/checks/check-all.ts';
-import { formatLocalDate } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { scanQueueDbPath } from '../../../core/scamwatch/queue.ts';
-import { scanQueueStatus } from '../../../core/scamwatch/status.ts';
 import {
-  insertOrUpdateScanEntryRow,
   replaceListSourceRows,
   updateListSourceStatus,
 } from '../../../core/store/catalog.ts';
 import { openStore } from '../../../core/store/db.ts';
 import {
   blkEntry,
-  dropStore,
   FIXTURE_NOW,
   fixtureCtx,
   makeIo,
@@ -383,13 +377,13 @@ void test('check-all Jobs row + jobs warn', async () => {
   ctx.dependencies.updateFetch = okFetch;
   const headTokens = (text: string): string[] =>
     (text.split('\n')[0] ?? '').split(/\s+/);
-  // no files → the five 'never' entries (bundle is 'ok': both null)
+  // no files → the four 'never' entries (bundle is 'ok': both null)
   const none = makeIo();
   await runMain(main, ctx, [], none.io);
   const noneText = stdoutText(none.out);
   assert.match(
     noneText,
-    /^ {2}Jobs {8}· never public-stats · never scan-worker · never scan-discover · never safesearch-update · never lists-update · never trim-stats$/m,
+    /^ {2}Jobs {8}· never public-stats · never safesearch-update · never lists-update · never trim-stats$/m,
   );
   assert.ok(headTokens(noneText).includes('jobs'));
   // fresh OK files → the bare OK, warn gone
@@ -398,8 +392,6 @@ void test('check-all Jobs row + jobs warn', async () => {
   const nowSec = Math.floor(NOW / 1000);
   for (const n of [
     'public-stats',
-    'scan-worker',
-    'scan-discover',
     'safesearch-update',
     'lists-update',
     'trim-stats',
@@ -423,136 +415,6 @@ void test('check-all Jobs row + jobs warn', async () => {
   assert.match(
     mixedText,
     /^ {2}Jobs {8}· fail lists-update · never trim-stats$/m,
-  );
-});
-
-// roadmap 6b — the SECURITY section's `Review` row: unknown when the
-// queue DB is missing, none with no unreviewed candidates, `N to review`
-// when they exist
-void test('check-all Review row: unknown / none / N to review', async () => {
-  const { ctx } = fixtureCtx();
-  const { runner } = makeRunner({
-    '*': () => ({ stdout: '' }),
-    [programPaths.dig]: digHandler,
-    [programPaths.journalctl]: () => ({ stdout: '' }),
-    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
-  });
-  ctx.dependencies.runner = runner;
-  ctx.dependencies.updateFetch = okFetch;
-  // no queue DB → unknown
-  const none = makeIo();
-  await runMain(main, ctx, [], none.io);
-  assert.match(stdoutText(none.out), /^ {2}Review {6}· unknown$/m);
-  // empty queue → none
-  scanQueueStatus(ctx);
-  const empty = makeIo();
-  await runMain(main, ctx, [], empty.io);
-  assert.match(stdoutText(empty.out), /^ {2}Review {6}· none$/m);
-  // two unreviewed candidates → the count row + the scan-review warn
-  const db = new DatabaseSync(scanQueueDbPath(ctx));
-  try {
-    for (const host of ['posti-scam.example', 'vero-scam.example']) {
-      db.prepare(
-        'INSERT INTO scan_queue (host, budget_host, lane, state, outcome, verdict, ' +
-          'report_count, scan_started_ms, scan_finished_ms, cache_until_ms, session_id, ' +
-          'acus, cost, error, source, reviewed_ms, created_ms, updated_ms) ' +
-          "VALUES (?, ?, 'user', 'done', 'scam', 'candidate', 1, 0, ?, 0, '', NULL, NULL, '', 'ct', 0, ?, ?)",
-      ).run(host, host, NOW, NOW, NOW);
-    }
-  } finally {
-    db.close();
-  }
-  const found = makeIo();
-  await runMain(main, ctx, [], found.io);
-  const foundText = stdoutText(found.out);
-  assert.match(foundText, /^ {2}Review {6}· 2 to review · scan-queue$/m);
-  assert.match(foundText.split('\n')[0], /scan-review/);
-});
-
-// roadmap 6b — the SECURITY section's `Discovery` row: unknown when the
-// queue DB is missing, `-` before the first run, then per-source ages
-void test('check-all Discovery row: unknown / - / per-source ages', async () => {
-  const { ctx } = fixtureCtx();
-  const { runner } = makeRunner({
-    '*': () => ({ stdout: '' }),
-    [programPaths.dig]: digHandler,
-    [programPaths.journalctl]: () => ({ stdout: '' }),
-    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
-  });
-  ctx.dependencies.runner = runner;
-  ctx.dependencies.updateFetch = okFetch;
-  const none = makeIo();
-  await runMain(main, ctx, [], none.io);
-  assert.match(stdoutText(none.out), /^ {2}Discovery {3}· unknown$/m);
-  scanQueueStatus(ctx);
-  const empty = makeIo();
-  await runMain(main, ctx, [], empty.io);
-  assert.match(stdoutText(empty.out), /^ {2}Discovery {3}· -$/m);
-  const db = new DatabaseSync(scanQueueDbPath(ctx));
-  try {
-    for (const [key, ageMs] of [
-      ['ct', 3600_000],
-      ['traficom', 3600_000],
-    ] as const) {
-      db.prepare(
-        'INSERT INTO scan_discovery (kind, key, detail, source, seen_ms) ' +
-          "VALUES ('source', ?, '', ?, ?)",
-      ).run(key, key, NOW - ageMs);
-    }
-  } finally {
-    db.close();
-  }
-  const found = makeIo();
-  await runMain(main, ctx, [], found.io);
-  assert.match(
-    stdoutText(found.out),
-    /^ {2}Discovery {3}· ct 1h ago · traficom 1h ago$/m,
-  );
-});
-
-// roadmap 6d-2 — the DOMAIN SCAN section's `Entries` row: `none` with no
-// active scan entries, otherwise the count and the soonest expiry date
-void test('check-all Entries row: none / N active with next expiry', async () => {
-  const { ctx } = fixtureCtx();
-  const { runner } = makeRunner({
-    '*': () => ({ stdout: '' }),
-    [programPaths.dig]: digHandler,
-    [programPaths.journalctl]: () => ({ stdout: '' }),
-    [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
-  });
-  ctx.dependencies.runner = runner;
-  ctx.dependencies.updateFetch = okFetch;
-  const none = makeIo();
-  await runMain(main, ctx, [], none.io);
-  assert.match(stdoutText(none.out), /^ {2}Entries {5}· none$/m);
-  // a missing store renders unknown — the row never breaks the report
-  dropStore(ctx);
-  const unknown = makeIo();
-  await runMain(main, ctx, [], unknown.io);
-  assert.match(stdoutText(unknown.out), /^ {2}Entries {5}· unknown$/m);
-  const db = openStore(ctx.dataDb);
-  try {
-    insertOrUpdateScanEntryRow(db, {
-      brandKey: 'posti',
-      expiresMs: NOW + 2 * 24 * 3600 * 1000,
-      firstSeenMs: NOW,
-      host: 'scan-scam.example.com',
-      sessionId: '',
-      source: 'scan',
-      state: 'active',
-      validatedMs: NOW,
-    });
-  } finally {
-    db.close();
-  }
-  const found = makeIo();
-  await runMain(main, ctx, [], found.io);
-  assert.match(
-    stdoutText(found.out),
-    new RegExp(
-      `^  Entries     · 1 active · next expiry ${formatLocalDate(NOW + 2 * 24 * 3600 * 1000)}$`,
-      'm',
-    ),
   );
 });
 

@@ -172,12 +172,7 @@ export const publishBlocklistCdb = async (
     writeCdbImageStream(
       blocklistPath,
       collectSampledEntries(
-        buildBlocklistEntries(
-          db,
-          context.listsDir,
-          stats,
-          context.dependencies.nowMilliseconds ?? Date.now(),
-        ),
+        buildBlocklistEntries(db, context.listsDir, stats),
         samples,
       ),
       0o644,
@@ -232,12 +227,7 @@ export const publishFullCdbBundle = async (
       writeCdbImageStream(
         blockPath,
         collectSampledEntries(
-          buildBlocklistEntries(
-            db,
-            context.listsDir,
-            blocklist,
-            context.dependencies.nowMilliseconds ?? Date.now(),
-          ),
+          buildBlocklistEntries(db, context.listsDir, blocklist),
           blockSamples,
         ),
         0o644,

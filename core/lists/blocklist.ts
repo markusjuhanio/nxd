@@ -27,10 +27,7 @@ import {
 } from '../cdb/records.ts';
 import { isValidDomainName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
-import {
-  listActiveScanEntryRows,
-  listListSourceRows,
-} from '../store/catalog.ts';
+import { listListSourceRows } from '../store/catalog.ts';
 import { buildListFileName } from './sources.ts';
 
 export interface BlocklistStats {
@@ -103,14 +100,11 @@ const isDomainAncestor = (
 // The streaming generator: parse every list into the temporary sort table,
 // then emit one record per unique name in parent-first order. The ancestor
 // stack carries the effective "and below" masks so a listed child inherits
-// them transitively. Active unexpired scan_entries rows join the same table
-// as threat-category "and below" records; the merge, dedup and ancestor logic
-// treats them like a list line.
+// them transitively.
 export const buildBlocklistEntries = (
   db: DatabaseSync,
   listsDir: string,
   stats: BlocklistStats,
-  nowMilliseconds: number,
 ): Iterable<CdbEntry> => {
   const createEntryGenerator = function* (): Generator<CdbEntry> {
     const temporaryDirectory = mkdtempSync(join(tmpdir(), 'nxd-blocklist-'));
@@ -162,25 +156,6 @@ export const buildBlocklistEntries = (
               parsed.kind,
             );
           }
-        }
-
-        const threatBit = CATEGORY_BIT_POSITIONS.get('threat');
-        if (threatBit === undefined) {
-          throw new NxdError('invalid', 'blocklist: unknown category threat');
-        }
-
-        for (const row of listActiveScanEntryRows(db, nowMilliseconds)) {
-          const name = normalizeListName(row.host);
-          if (name === null) {
-            stats.skipped++;
-            continue;
-          }
-          insertName.run(
-            name,
-            reverseDomainLabels(name),
-            threatBit,
-            LIST_RULE_KIND_BELOW,
-          );
         }
 
         sortDatabase.exec('COMMIT');

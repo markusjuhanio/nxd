@@ -11,11 +11,8 @@ import {
 } from '../../core/checks/check.ts';
 import { formatFileCheckStatus } from '../../core/checks/files.ts';
 import {
-  formatAge,
   formatFixedDecimals,
-  formatLocalDate,
   formatLocalTime,
-  joinOrDash,
   listsRowText,
   pluralForm,
   windowLabel,
@@ -34,7 +31,7 @@ export const main = async (
   const d = await getCheck(ctx);
   const nowSec = Math.floor(d.nowMs / 1000);
   // 11 chars — wider than the longest labels ('Listening', 'Admin
-  // log', 'Discovery', 9)
+  // log', 9)
   const row = createRowWriter(io, 11);
 
   // file-check's diagnostics and a mid-run crash go to our stderr
@@ -131,33 +128,6 @@ export const main = async (
     listening = `NEW ${d.listening}`;
   }
 
-  let entries = 'unknown';
-  if (d.scanEntries !== null) {
-    entries =
-      d.scanEntries.active === 0
-        ? 'none'
-        : `${d.scanEntries.active} active · next expiry ` +
-          formatLocalDate(d.scanEntries.soonestMs ?? d.nowMs);
-  }
-
-  let review = 'unknown';
-  if (d.scanReview !== null) {
-    review =
-      d.scanReview.candidates > 0
-        ? `${d.scanReview.candidates} to review · scan-queue`
-        : 'none';
-  }
-
-  let discovery = 'unknown';
-  if (d.scanDiscovery !== null) {
-    discovery = joinOrDash(
-      d.scanDiscovery.map(
-        (r) => `${r.source} ${formatAge((d.nowMs - r.lastMs) / 1000)} ago`,
-      ),
-      ' · ',
-    );
-  }
-
   // the bundle version dnsdist loaded vs the disk's
   // `current`; drift also fires the `bundle` warn
   let bundle: string;
@@ -205,11 +175,6 @@ export const main = async (
   row('Listening', listening);
   row('Files', files);
   row('Admin log', d.rsyslog === 'active' ? 'OK' : `rsyslog ${d.rsyslog}`);
-  io.stdout.write('\n');
-  io.stdout.write(`DOMAIN SCAN\n`);
-  row('Entries', entries);
-  row('Review', review);
-  row('Discovery', discovery);
   io.stdout.write('\n');
   io.stdout.write('UPKEEP\n');
   row('Cert', cert);

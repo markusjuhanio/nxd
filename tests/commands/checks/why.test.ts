@@ -181,10 +181,10 @@ void test('why list-hit shows the count and the indented url line', async () => 
   );
 });
 
-void test('why scan-entry-shaped block has no list urls', async () => {
+void test('why threat block without a list source has no list urls', async () => {
   const { ctx } = fixtureCtx();
-  // a threat below-record straight in the cdb — the scan-entry shape;
-  // no list row matches, so the row is exactly `list urls · -`
+  // a threat below-record straight in the cdb that no list row matches —
+  // the row is exactly `list urls · -`
   seedBundle(ctx, {
     blocklist: [blkEntry('evil.example.com', 0, buildCategoryMask(['threat']))],
   });

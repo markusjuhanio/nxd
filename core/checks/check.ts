@@ -24,14 +24,11 @@ import {
 } from '../dnsdist/certs.ts';
 import { readRateLimit } from '../dnsdist/ratelimit.ts';
 import { parseDohDump, readTodayStatsTotals } from '../dnsdist/stats.ts';
-import { listScanEntries } from '../lists/entries.ts';
 import { parseLeadingNumber } from '../pure/format.ts';
 import { programPaths } from '../runtime/bin.ts';
 import { parseEnvironmentFile } from '../runtime/config.ts';
 import { run } from '../runtime/exec.ts';
 import { modificationTimeSeconds, readIfExists } from '../runtime/fsx.ts';
-import { type ScanDiscoveryRun, scanQueueDbPath } from '../scamwatch/queue.ts';
-import { scanQueueStatus } from '../scamwatch/status.ts';
 import { readJobStates } from '../system/jobs.ts';
 import {
   readUpdateCheckStatus,
@@ -125,9 +122,6 @@ export interface CheckData {
   queriesToday: { blocked: number; queries: number };
   reboot: boolean;
   rsyslog: string;
-  scanDiscovery: ScanDiscoveryRun[] | null;
-  scanEntries: { active: number; soonestMs: null | number } | null;
-  scanReview: { candidates: number } | null;
   servicesDown: string[];
   sinceSec: number;
   ssd: { life: string | undefined; ok: boolean; tempC: string | undefined };
@@ -577,47 +571,6 @@ export const getCheck = async (context: ServerContext): Promise<CheckData> => {
   const profiles = profileRows.length;
   const accounts = readAccountRows(context).length;
 
-  // scam candidates awaiting review and per-source discovery last
-  // runs; null when the queue DB is absent — reading it would create
-  // it — or unreadable. The check must never break on the scan queue.
-  let scanReview: CheckData['scanReview'] = null;
-  let scanDiscovery: CheckData['scanDiscovery'] = null;
-  if (existsSync(scanQueueDbPath(context))) {
-    try {
-      const status = scanQueueStatus(context);
-      scanReview = { candidates: status.candidates };
-      scanDiscovery = status.discoveryRuns;
-    } catch {
-      scanReview = null;
-      scanDiscovery = null;
-    }
-  }
-
-  if (scanReview !== null && scanReview.candidates > 0) {
-    warnings.push('scan-review');
-  }
-
-  // the DOMAIN SCAN Entries row: active scan_entries
-  // (manual and scan-published) with the soonest expiry. Null when the
-  // store cannot be read, like the scan queue fields above.
-  let scanEntries: CheckData['scanEntries'] = null;
-  if (existsSync(context.dataDb)) {
-    try {
-      const scanEntryRows = listScanEntries(context).filter(
-        (row) => row.state === 'active',
-      );
-      scanEntries = {
-        active: scanEntryRows.length,
-        soonestMs:
-          scanEntryRows.length === 0
-            ? null
-            : Math.min(...scanEntryRows.map((row) => row.expiresMs)),
-      };
-    } catch {
-      scanEntries = null;
-    }
-  }
-
   return {
     backup:
       backupStatus === null
@@ -657,9 +610,6 @@ export const getCheck = async (context: ServerContext): Promise<CheckData> => {
     queriesToday: { blocked: today.blocked, queries: today.queries },
     reboot,
     rsyslog,
-    scanDiscovery,
-    scanEntries,
-    scanReview,
     servicesDown,
     sinceSec: start.startSeconds,
     ssd: { life: ssdLifeText, ok: ssdOk, tempC: ssdTemperatureText },

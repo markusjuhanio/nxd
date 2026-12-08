@@ -245,11 +245,6 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (`A`) tai `::` (`AAAA`)
 | `debug-log <tili> <käyttäjä>` | näyttää virheenkorjauslokin reaaliajassa | 
 | `live [sekuntia]` | reaaliaikainen liikenne ja tietoturvatapahtumat (oletusarvo `30 s`, vähintään `5 s`) | 
 | `check-ports` | pudotetut yhteydet | 
-| `scan-discover [ct|traficom|phishtank]` | hakee huijausnimiehdokkaita taustalla `crt.sh`-varmennetietokannasta, Traficomin RSS-syötteestä ja PhishTankin CSV-syötteestä ja lisää brändinimeä sisältävät nimet skannausjonoon (`background`-ryhmä); `cron` ajaa sitä tunneittain. Ei estä mitään automaattisesti | 
-| `scan-domain <domain-tai-url>` | yksityinen, vain `root`-käyttäjän käyttämä huijausskannaus: hyväksyy pelkän isäntänimen tai koko URL-osoitteen, mutta tallentaa ja skannaa vain kanonisen isäntänimen pienillä kirjaimilla; URL-osoitteen käyttäjätieto (*userinfo*), polku, kyselymerkkijono ja fragmentti jätetään pois. Vahva `candidate`-arvio julkaisee automaattisesti `7` päivän pituisen eston `scan_entries`-tauluun; heikompi `review`-arvio merkitään vain tarkistettavaksi `scan-queue`-komennossa. Pysyvän eston saat `||nimi^`-rivillä tiedostossa `core/lists/custom/nxd-threat.txt` | 
-| `scan-entries [add <domain> [brändiavain] [päivää] | remove <domain>]` | skannauksen määräaikaisten estojen hallinta, vain `root`-käyttäjälle: ilman argumentteja listaus, `add` lisää tai pidentää eston (oletusarvo `7 vrk`, sallittu `1–365`; virallisen brändidomainin tai sallitun listan nimen lisäys kielletään), `remove` poistaa — jokainen muutos rakentaa estolistan heti. Skannausputken automaattisesti lisäämät rivit (lähde `scan`) skannataan uudelleen ennen vanhenemista; käsin lisätyt (lähde `manual`) eivät. `add` merkitsee saman isäntänimen skannauksen käsitellyksi, joten se poistuu `scan-queue`-tarkistuslistalta | 
-| `scan-queue [review <nimi>]` | näyttää yksityisen skannerin budjetin käytön, jonon tilan, mitatun ACU- ja dollarikulutuksen, tapausten määrän, joiden kulutus on tuntematon, aktiiviset `scan_entries`-estot sekä lähteistä löytyneet ehdokkaat ja arvioimattomat `candidate`- ja `review`-arviot — ei tulosta API-tunnisteita tai istuntojen täysiä URL-osoitteita; `review <nimi>` merkitsee arvion käsitellyksi | 
-| `scan-reports [tunniste|latest]` | listaa skannaukset tai näyttää yhden raportin — lukee vain `/var/lib/nxd-scan/`-kansion tiedostoja eikä muuta mitään | 
 | `reset-logs` | nollaa `check`-komennon laskurit | 
 
 ## 4. Vikatilanteet
@@ -386,8 +381,6 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main`-haara k
 
 * Ladatut estolistat: `/var/lib/nxd/lists/`
 
-* Huijausskannausten jono, todisteet ja ehdotukset: `/var/lib/nxd-scan/` (vain `root`; operatiivista näyttöä, ei osa tilitilaa; ei kuulu varmuuskopiointiin tai palautukseen; jonossa odottavat rivit poistetaan `7 vrk` kuluttua, mutta skannaustuotoksilla ei ole automaattista siivousta tässä vaiheessa)
-
 * `deploy`-komennon tila (viimeisin *commit*, edelliset tiedostot, kesken jääneet jälkitoimet `pending`): `/var/lib/nxd-deploy/`
 
 * Ylläpitäjän loki: `/var/lib/admin-audit/`
@@ -401,8 +394,6 @@ Palautus vanhaan versioon: `deploy <commit>`. Korjaa sen jälkeen `main`-haara k
 * `dnsdist`: `/etc/dnsdist/`, `/run/dnsdist/`
 
 * `unbound`: `/etc/unbound/`
-
-* Devin API -tunnus ja yksityisen skannerin valinnaiset `SCAN_MAX_*`-budjettiavaimet: `/etc/devin-api.env` (`root`, oikeudet `600`, ei repossa eikä varmuuskopiossa)
 
 ### Lokit
 

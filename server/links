@@ -36,12 +36,6 @@
 /usr/local/bin/rotate-sni|/opt/nxd/commands/users/rotate-sni.ts
 /usr/local/bin/rotate-download-path|/opt/nxd/commands/users/rotate-download-path.ts
 
-/usr/local/bin/scan-discover|/opt/nxd/commands/checks/scan-discover.ts
-/usr/local/bin/scan-domain|/opt/nxd/commands/checks/scan-domain.ts
-/usr/local/bin/scan-entries|/opt/nxd/commands/checks/scan-entries.ts
-/usr/local/bin/scan-queue|/opt/nxd/commands/checks/scan-queue.ts
-/usr/local/bin/scan-reports|/opt/nxd/commands/checks/scan-reports.ts
-/usr/local/bin/scan-worker|/opt/nxd/commands/checks/scan-worker.ts
 
 /usr/local/bin/set-quota|/opt/nxd/commands/users/set-quota.ts
 /usr/local/bin/set-stats|/opt/nxd/commands/users/set-stats.ts

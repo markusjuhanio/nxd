@@ -50,7 +50,7 @@ Kun profiilin käyttäjä kertoo, että sivu tai sovellus ei toimi, `why <accoun
 
 * **lists:** estolistojen kategoriat, jotka sisältävät nimen tai sen ylemmän domainin ja kuuluvat profiilin kategorioihin.
 
-* **list urls:** niiden estolistojen määrä, joiden lähdeosoitteesta ladattu tiedosto osuu nimeen: tarkka listarivi osuu vain itse nimeen, ja `||nimi^`-rivi osuu nimeen ja sen alidomaineihin. Jokaisen osuman alla on sisennetty rivi muodossa `<kategoria> · <URL>`, ja mukana ovat vain profiilin käyttämien kategorioiden listat. Poikkeuksena muista riveistä tämä rivi ei tule paketista vaan luetaan parhaan ymmärryksen mukaan sillä hetkellä ladatuista listatiedostoista: kesken olevan tai epäonnistuneen listapäivityksen aikana ne voivat poiketa datasta, johon palvelimen estopäätös perustuu. Skannauksen määräaikaisella estolla — myös käsin lisätyllä — ei ole lähdelistaa, joten rivi on silloin `list urls · -`, ellei jokin varsinainen listakin täsmää.
+* **list urls:** niiden estolistojen määrä, joiden lähdeosoitteesta ladattu tiedosto osuu nimeen: tarkka listarivi osuu vain itse nimeen, ja `||nimi^`-rivi osuu nimeen ja sen alidomaineihin. Jokaisen osuman alla on sisennetty rivi muodossa `<kategoria> · <URL>`, ja mukana ovat vain profiilin käyttämien kategorioiden listat. Poikkeuksena muista riveistä tämä rivi ei tule paketista vaan luetaan parhaan ymmärryksen mukaan sillä hetkellä ladatuista listatiedostoista: kesken olevan tai epäonnistuneen listapäivityksen aikana ne voivat poiketa datasta, johon palvelimen estopäätös perustuu.
 
 * **safesearch:** `kids`-profiilissa, vastasiko dnsdist hakukoneen SafeSearch-osoitteella.
 
@@ -121,7 +121,6 @@ Loki on muistissa (`/run/nxd-debug/<tili>-<käyttäjä>.log`, `tmpfs`), ei levyl
 | `backup` | onnistuneesta kopiosta yli `36 h` tai `backup.status` puuttuu | 
 | `lists` | estolistojen lataus (`SQLite` `lists`-taulu) on yli `12 h` vanha tai epäonnistunut, `lists`-taulu on tyhjä tai tietokanta puuttuu (`unknown`); `check` ja `details` näyttävät rivin `Lists` (ikä, käytössä olevan `blocklist.cdb`-tiedoston yksilöity nimimäärä ja `fetch onnistuneet/yhteensä`, poikkeustilanteessa ` · N failed` tai ` · N stale`) — latausongelma korjaantuu `sudo lists-update`-ajolla (tuloste kertoo epäonnistuneen listan ja syyn) | 
 | `jobs` | jokin seurattu ajastettu työ ei ole ajanut, on vanhentunut tai epäonnistui (tilatiedostot `/var/lib/admin-audit/jobs/`; `bundle`-kohdalla kyse on levyn ja dnsdistin pakettiversioiden erosta) — aja tehtävä käsin (`sudo <nimi>`); `trim-stats`-ajon tulos kirjautuu tiedostoon `/var/log/trim-stats.log` | 
-| `scan-review` | valmiissa huijausskannauksissa on arvioimattomia `candidate`- tai `review`-arvioita; `Review`-rivi näyttää määrän — aja `scan-queue`, käy läpi `REVIEW`-lohkon nimet ja merkitse jokainen käsitellyksi komennolla `scan-queue review <nimi>` tai `scan-entries add` | 
 | `reboot` | päivitys (yleensä ydin) odottaa uudelleenkäynnistystä (`/var/run/reboot-required`); `Uptime`-rivillä `REBOOT needed`. Kone ei käynnisty itse (`Automatic-Reboot` ei käytössä), joten aja `sudo reboot` sopivana hetkenä ja sen jälkeen `check` | 
 | `files` | valvottu tiedosto muuttui tai `file-check`-ajo kaatui kesken (`file-check accept` hyväksyy muutokset) | 
 | `admin-log` | `rsyslog` ei ole käynnissä; `Admin log`-rivi näyttää tilan. Korjaus: `sudo systemctl restart rsyslog`; toistuessa `journalctl -u rsyslog` | 
@@ -131,10 +130,6 @@ Loki on muistissa (`/run/nxd-debug/<tili>-<käyttäjä>.log`, `tmpfs`), ei levyl
 | `caddy-requests`, `dropped` | yli `500` WEB-pyyntöä / yli `50` pudotettua yhteyttä | 
 | `listening` | odottamaton portti auki tai porttianturi (`ss`) epäonnistui (`Listening`-rivi näyttää `unknown`) | 
 | `memory`, `disk`, `temp`, `load`, `ssd`, `cpu-wait`, `swap` | alle `200 MB` muistia, alle `3 GB` levyä, yli `80 °C`, kuorma `≥ 1`, SSD-levyn kunto (elinikä tai SMART-virheet), CPU odottaa vähintään `10 %` (`5 min`), *swap*-tilaa yli `100 MB` | 
-
-Jos `jobs` koskee `scan-worker`-komentoa, aja ensin `scan-queue` ja tarkista tiedosto `/var/lib/admin-audit/jobs/scan-worker` (`MSG` näyttää viimeisimmän epäonnistumisen). Jos `scan-queue` tulostaa jonon tilan, `error`-tilassa olevien nimirivien alla näkyvä sisennetty teksti on yksittäisten skannausten virhetietoa — se ei itsessään kaada `cron`-työtä, ja uusi yritys on mahdollinen `15` minuutin kuluttua. Jos `scan-queue` ei saa `/var/lib/nxd-scan/queue.sqlite`-tietokantaa auki tai ilmoittaa virheellisestä budjettiavaimesta, kyse on infrastruktuurista tai asetuksista: tarkista jonotietokannan tiedostot ja `/etc/devin-api.env`-tiedoston numeeriset `SCAN_MAX_*`-arvot. Tällaisesta virheestä `scan-worker`-ajo voi epäonnistua.
-
-Jos `jobs` koskee `scan-discover`-komentoa, aja se käsin (`sudo scan-discover`) ja lue tuloste: jokaiselle lähteelle (`ct`, `traficom`, `phishtank`) tulostuu oma rivinsä. Yksittäisen lähteen epäonnistuminen ei kaada työtä — `crt.sh` on joskus alhaalla tai hidas, ja lähde yrittää uudelleen seuraavalla tuntiajolla. Työ epäonnistuu vasta, kun kaikki lähteet epäonnistuvat: tällöin kyse on todennäköisesti koneen verkkoyhteydestä tai lähteiden yhteisestä katkosta.
 
 `doh-test` varmistaa vain, että DoH-vastaus (HTTP `200`) saadaan dnsdistiltä Caddyn `:443` `/dns-query`-reitin kautta (`https://127.0.0.1:443`, SNI = profiilin tunniste): virheellinen SNI-tunniste voi silti tuottaa HTTP `200`-vastauksen, jonka sisällä on DNS `REFUSED`. Testi todistaa siis kuljetuksen ja TLS-päätöksen Caddyssä, ei tunnisteen kelpoisuutta.
 

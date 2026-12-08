@@ -210,6 +210,8 @@ After item 4e: explain project features (regenerate the feature list), onboard m
 
 ## 6. Deepen malicious site detection — automatic zero-day scam detection
 
+**Removed 2026-12-08** — the owner dropped the scanner: it cost Devin API money per scan. `core/scamwatch/`, the six `scan-*` commands, the `scan_entries` store table helpers, the `scan-worker`/`scan-discover` cron jobs and the `check` DOMAIN SCAN section are gone; the dead `scan_entries` table stays inside `data.sqlite` (no DROP migration) and `/var/lib/nxd-scan/` + `/etc/devin-api.env` remain on the server until the owner deletes them. The decision docs below stay as history.
+
 Decision: `docs/plans/decisions/2026-11-27-zero-day-scam-detection.md` (first-version direction decided 2026-11-27; final automation questions open). Cost-safe public intake decision report: `docs/plans/decisions/2026-11-28-cost-safe-public-scanner.md` (written 2026-11-28; owner budget and launch-order questions open).
 
 **Model: SWE-2 Flash Max.** — after item 5 (first onboard tour); the decision report settles what it needs from the later items.

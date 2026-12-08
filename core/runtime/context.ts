@@ -1,7 +1,5 @@
 import type { DotQuery } from '../dnsdist/dot.ts';
 import type { ListFetch } from '../lists/fetch.ts';
-import type { DiscoverFetch } from '../scamwatch/discovery.ts';
-import type { DevinFetch } from '../scamwatch/scanner.ts';
 // Every server path in one object. Commands take a ServerContext so tests
 // run against a temp-dir copy; entry points never construct one, they get
 // serverContext from runEntry (core/runtime/cli.ts).
@@ -14,12 +12,6 @@ import type { Runner } from './exec.ts';
 // site falls back to its real default with `??`, so the fallback stays
 // next to the code that owns it.
 export interface ServerDependencies {
-  // test hook: scanDomain's Devin API fetcher (production default fetch —
-  // same pattern as dynamicDnsFetch/listFetch)
-  devinFetch?: DevinFetch;
-  // test hook: scan-discover's source fetcher (production default fetch —
-  // same pattern as listFetch/devinFetch)
-  discoverFetch?: DiscoverFetch;
   // test hooks for the lifecycle commands' injected dependencies (production
   // defaults: fetch / the node:http2 DoH probe / timers setTimeout)
   dohProbe?: (sni: string) => Promise<number>;
@@ -67,7 +59,6 @@ export interface ServerContext {
   dependencies: ServerDependencies;
   deployLog: string;
   deployStateDir: string;
-  devinApiEnv: string;
   // the bundle version dnsdist's maintenance() reports it loaded
   // (check's Bundle row compares it with readCurrentBundleVersion)
   dnsdistBundleVersion: string;
@@ -94,7 +85,6 @@ export interface ServerContext {
   rebootRequired: string;
   repoDir: string;
   sbinDir: string;
-  scanDir: string;
   statsDir: string;
   threatsDir: string;
   wireguardDir: string;
@@ -120,7 +110,6 @@ export const serverContext: ServerContext = {
   dependencies: {},
   deployLog: '/var/log/nxd-deploy.log',
   deployStateDir: '/var/lib/nxd-deploy',
-  devinApiEnv: '/etc/devin-api.env',
   dnsdistBundleVersion: '/run/dnsdist/bundle.version',
   dnsdistConf: '/etc/dnsdist/dnsdist.conf',
   dnsdistDoh: '/run/dnsdist/doh',
@@ -165,7 +154,6 @@ export const serverContext: ServerContext = {
   rebootRequired: '/var/run/reboot-required',
   repoDir: '/opt/nxd/repo',
   sbinDir: '/usr/local/sbin',
-  scanDir: '/var/lib/nxd-scan',
   statsDir: '/var/lib/nxd-stats',
   threatsDir: '/var/lib/nxd-threats',
   wireguardDir: '/etc/wireguard',

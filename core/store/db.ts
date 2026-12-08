@@ -8,7 +8,7 @@
 // Busy errors surface as a clean NxdError. entities.ts holds the
 // accounts/users/profiles/limits/debug_expiries/own_domains table
 // helpers and the bulk row swap; catalog.ts the
-// lists/safesearch/scan_entries helpers.
+// lists/safesearch helpers.
 import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
@@ -105,27 +105,6 @@ export interface SafesearchRow {
   target: string;
 }
 
-// scan_entries table: validated temporary blocks the buildBlocklistEntries
-// generator emits as threat-category records. Rows in state 'active'
-// whose expires_ms is in the future block; 'expired' is the sweep's mark
-// after expiry, and 'closed' is the state set by removal or a rejected
-// revalidation, which scan publishing does not revive.
-// Times are epoch milliseconds as INTEGER — the scamwatch queue's
-// _ms convention, not debug_expiries' epoch-seconds text.
-export type ScanEntrySource = 'manual' | 'scan';
-export type ScanEntryState = 'active' | 'closed' | 'expired';
-
-export interface ScanEntryRow {
-  brandKey: string;
-  expiresMs: number;
-  firstSeenMs: number;
-  host: string;
-  sessionId: string;
-  source: ScanEntrySource;
-  state: ScanEntryState;
-  validatedMs: number;
-}
-
 export interface StoreRows {
   accounts: AccountRow[];
   debug: DebugRow[];
@@ -200,16 +179,6 @@ CREATE TABLE IF NOT EXISTS lists (
 CREATE TABLE IF NOT EXISTS safesearch (
   target TEXT PRIMARY KEY,
   ips TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS scan_entries (
-  host TEXT PRIMARY KEY,
-  brand_key TEXT NOT NULL,
-  state TEXT NOT NULL,
-  source TEXT NOT NULL,
-  first_seen_ms INTEGER NOT NULL,
-  validated_ms INTEGER NOT NULL,
-  expires_ms INTEGER NOT NULL,
-  session_id TEXT NOT NULL
 );
 `;
 
@@ -670,23 +639,6 @@ export const openStore = (
     db.exec(
       'ALTER TABLE profiles ADD COLUMN threatlog_off INTEGER NOT NULL DEFAULT 0',
     );
-  }
-
-  // Copy the rows of the old block_entries and scam_entries tables
-  // into scan_entries, then drop the old table. INSERT OR IGNORE keeps
-  // the scan_entries row when a row for the same host already exists.
-  for (const legacyTableName of ['block_entries', 'scam_entries']) {
-    const existingTable = db
-      .prepare(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
-      )
-      .get(legacyTableName);
-    if (existingTable !== undefined) {
-      db.exec(
-        `INSERT OR IGNORE INTO scan_entries SELECT * FROM ${legacyTableName}; ` +
-          `DROP TABLE ${legacyTableName};`,
-      );
-    }
   }
 
   // Delete own_domains rows whose target no longer has an entity row;

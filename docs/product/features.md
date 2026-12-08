@@ -16,7 +16,7 @@ Generated from the work order; do not edit by hand, regenerate after work-order 
 - The kids profile also blocks adult content, gambling, piracy and proxy bypasses — Done
 - The kids profile forces safe search on search engines — Done
 - Own allow and block rules per account, user or profile — Done
-- Automatic detection of brand-new scam sites — Planned
+- Automatic detection of brand-new scam sites — Removed (was Planned; the Devin-API scanner was dropped 2026-12-08 for cost)
 - Blocking of newly registered domains — Idea to validate
 - Watching for lookalike domains that mimic a customer's own domain — Idea to validate
 

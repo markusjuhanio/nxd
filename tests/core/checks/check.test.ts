@@ -10,17 +10,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
 import { getCheck } from '../../../core/checks/check.ts';
 import {
-  markDiscoverySeen,
-  scanQueueDbPath,
-} from '../../../core/scamwatch/queue.ts';
-import { scanQueueStatus } from '../../../core/scamwatch/status.ts';
-import {
-  insertOrUpdateScanEntryRow,
   replaceListSourceRows,
   updateListSourceStatus,
 } from '../../../core/store/catalog.ts';
@@ -113,8 +106,6 @@ void test('getCheck missing store → degraded counts', async () => {
   ctx.dependencies.runner = runner;
   const d = await getCheck(ctx);
   assert.deepEqual(d.counts, { accounts: 0, profiles: 0, users: 0 });
-  // a missing store reads unknown for the Entries row too
-  assert.equal(d.scanEntries, null);
 });
 
 // roadmap 2b — the lists table alone drives the 'lists' warn since
@@ -294,7 +285,7 @@ void test('getCheck DoH dump → doh reqs + lastTimestamp', async () => {
   assert.deepEqual(d.doh, { lastTimestamp: null, reqs: 0 });
 });
 
-// roadmap 4d D1 — the job-status record: the five cron jobs' files
+// roadmap 4d D1 — the job-status record: the four cron jobs' files
 // under adminAuditDir/jobs classify never/stale/fail/ok, the bundle
 // drift pair joins as a derived entry, and any non-ok state warns 'jobs'
 void test('getCheck jobs record → CheckData.jobs + jobs warn', async () => {
@@ -311,12 +302,10 @@ void test('getCheck jobs record → CheckData.jobs + jobs warn', async () => {
       ok: true,
     });
   const nowSec = Math.floor(NOW / 1000);
-  // no files → all five 'never', the warn fires
+  // no files → all four 'never', the warn fires
   let d = await getCheck(ctx);
   assert.deepEqual(d.jobs, [
     { msg: '', name: 'public-stats', state: 'never' },
-    { msg: '', name: 'scan-worker', state: 'never' },
-    { msg: '', name: 'scan-discover', state: 'never' },
     { msg: '', name: 'safesearch-update', state: 'never' },
     { msg: '', name: 'lists-update', state: 'never' },
     { msg: '', name: 'trim-stats', state: 'never' },
@@ -328,8 +317,6 @@ void test('getCheck jobs record → CheckData.jobs + jobs warn', async () => {
   mkdirSync(dir, { recursive: true });
   for (const n of [
     'public-stats',
-    'scan-worker',
-    'scan-discover',
     'safesearch-update',
     'lists-update',
     'trim-stats',
@@ -345,7 +332,7 @@ void test('getCheck jobs record → CheckData.jobs + jobs warn', async () => {
     `OK=${nowSec - 100}\nERR=${nowSec}\nMSG=exit 1\n`,
   );
   d = await getCheck(ctx);
-  assert.deepEqual(d.jobs.at(4), {
+  assert.deepEqual(d.jobs.at(2), {
     msg: 'exit 1',
     name: 'lists-update',
     state: 'fail',
@@ -353,140 +340,12 @@ void test('getCheck jobs record → CheckData.jobs + jobs warn', async () => {
   assert.ok(d.warn.includes('jobs'));
 });
 
-// roadmap 6b — the scan-review warn: done scan rows with verdict
-// 'candidate' and reviewed_ms = 0 are the count; a missing queue DB
-// reads null (no warn) and getCheck must not create it
 const checkRunner = () =>
   makeRunner({
     '*': () => ({ stdout: '' }),
     [programPaths.journalctl]: () => ({ stdout: '' }),
     [programPaths.systemctl]: () => ({ stdout: 'active\n' }),
   }).runner;
-
-const insertCandidate = (
-  ctx: Parameters<typeof scanQueueDbPath>[0],
-  host: string,
-  reviewedMs = 0,
-) => {
-  // scanQueueStatus opens (and so creates) the queue DB with the full schema
-  scanQueueStatus(ctx);
-  const db = new DatabaseSync(scanQueueDbPath(ctx));
-  try {
-    db.prepare(
-      'INSERT INTO scan_queue (host, budget_host, lane, state, outcome, verdict, ' +
-        'report_count, scan_started_ms, scan_finished_ms, cache_until_ms, session_id, ' +
-        'acus, cost, error, source, reviewed_ms, created_ms, updated_ms) ' +
-        "VALUES (?, ?, 'user', 'done', 'scam', 'candidate', 1, 0, ?, 0, '', NULL, NULL, '', ?, ?, ?, ?)",
-    ).run(host, host, NOW, reviewedMs === 0 ? 'ct' : '', reviewedMs, NOW, NOW);
-  } finally {
-    db.close();
-  }
-};
-
-void test('getCheck scan-review warn follows unreviewed candidates', async () => {
-  const { ctx } = fixtureCtx();
-  ctx.dependencies.runner = checkRunner();
-  // no queue DB at all → null scanReview, no warn, and the check must
-  // not create queue.sqlite as a side effect
-  let d = await getCheck(ctx);
-  assert.equal(d.scanReview, null);
-  assert.ok(!d.warn.includes('scan-review'));
-  assert.equal(existsSync(scanQueueDbPath(ctx)), false);
-  // an empty queue → 0 candidates, still no warn
-  scanQueueStatus(ctx);
-  assert.equal(existsSync(scanQueueDbPath(ctx)), true);
-  d = await getCheck(ctx);
-  assert.deepEqual(d.scanReview, { candidates: 0 });
-  assert.ok(!d.warn.includes('scan-review'));
-  // one unreviewed candidate → the count + the warn; a reviewed row is excluded
-  insertCandidate(ctx, 'posti-scam.example');
-  insertCandidate(ctx, 'reviewed.example', NOW - 3600 * 1000);
-  d = await getCheck(ctx);
-  assert.deepEqual(d.scanReview, { candidates: 1 });
-  assert.ok(d.warn.includes('scan-review'));
-});
-
-void test('getCheck unreadable queue DB → null scanReview, no warn', async () => {
-  const { ctx } = fixtureCtx();
-  ctx.dependencies.runner = checkRunner();
-  mkdirSync(ctx.scanDir, { recursive: true });
-  writeFileSync(scanQueueDbPath(ctx), 'not a sqlite database\n');
-  const d = await getCheck(ctx);
-  assert.equal(d.scanReview, null);
-  assert.equal(d.scanDiscovery, null);
-  assert.ok(!d.warn.includes('scan-review'));
-});
-
-void test('getCheck scanDiscovery lists per-source last runs', async () => {
-  const { ctx } = fixtureCtx();
-  ctx.dependencies.runner = checkRunner();
-  // no queue DB → null, like scanReview, and no db is created
-  let d = await getCheck(ctx);
-  assert.equal(d.scanDiscovery, null);
-  assert.equal(existsSync(scanQueueDbPath(ctx)), false);
-  // db exists but discovery never ran → empty list
-  scanQueueStatus(ctx);
-  d = await getCheck(ctx);
-  assert.deepEqual(d.scanDiscovery, []);
-  // kind='source' rows become {source, lastMs} entries
-  markDiscoverySeen(ctx, 'source', 'ct', '', 'ct');
-  markDiscoverySeen(ctx, 'source', 'traficom', '', 'traficom');
-  d = await getCheck(ctx);
-  assert.deepEqual(d.scanDiscovery, [
-    { lastMs: NOW, source: 'ct' },
-    { lastMs: NOW, source: 'traficom' },
-  ]);
-});
-
-// roadmap 6d-2 — CheckData.scanEntries: active scan_entries count and the
-// soonest expiry behind the DOMAIN SCAN section's Entries row
-void test('getCheck scanEntries counts active rows and the soonest expiry', async () => {
-  const { ctx } = fixtureCtx();
-  ctx.dependencies.runner = checkRunner();
-  let d = await getCheck(ctx);
-  assert.deepEqual(d.scanEntries, { active: 0, soonestMs: null });
-  const db = openStore(ctx.dataDb);
-  try {
-    insertOrUpdateScanEntryRow(db, {
-      brandKey: 'posti',
-      expiresMs: NOW + 3 * 24 * 3600 * 1000,
-      firstSeenMs: NOW,
-      host: 'later.example.com',
-      sessionId: '',
-      source: 'scan',
-      state: 'active',
-      validatedMs: NOW,
-    });
-    insertOrUpdateScanEntryRow(db, {
-      brandKey: 'posti',
-      expiresMs: NOW + 24 * 3600 * 1000,
-      firstSeenMs: NOW,
-      host: 'sooner.example.com',
-      sessionId: '',
-      source: 'scan',
-      state: 'active',
-      validatedMs: NOW,
-    });
-    // closed and expired rows never count
-    insertOrUpdateScanEntryRow(db, {
-      brandKey: '',
-      expiresMs: NOW + 3600 * 1000,
-      firstSeenMs: NOW,
-      host: 'closed.example.com',
-      sessionId: '',
-      source: 'manual',
-      state: 'closed',
-      validatedMs: NOW,
-    });
-  } finally {
-    db.close();
-  }
-  d = await getCheck(ctx);
-  assert.deepEqual(d.scanEntries, {
-    active: 2,
-    soonestMs: NOW + 24 * 3600 * 1000,
-  });
-});
 
 // the ovh-dyn warn reads ctx.ovhDynLog: fresh (<15 min) and every
 // non-empty line good/nochg — labeled `<host> <response>` lines and

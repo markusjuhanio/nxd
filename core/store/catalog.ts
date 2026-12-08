@@ -1,5 +1,5 @@
 // core/store/catalog.ts — the catalog table helpers: lists,
-// safesearch, scan_entries. The row types and the store engine
+// safesearch. The row types and the store engine
 // (openStore/runStoreTransaction/readStore/snapshotStore) live in db.ts; the
 // entity tables' helpers in entities.ts.
 import type { DatabaseSync } from 'node:sqlite';
@@ -10,9 +10,6 @@ import {
   requireNumber,
   requireText,
   type SafesearchRow,
-  type ScanEntryRow,
-  type ScanEntrySource,
-  type ScanEntryState,
 } from './db.ts';
 
 const parseListSourceRow = (rawRow: Record<string, unknown>): ListSourceRow => {
@@ -130,109 +127,4 @@ export const replaceSafesearchRows = (
   for (const row of rows) {
     insertSafesearchStatement.run(row.target, row.ips);
   }
-};
-
-const parseScanEntryRow = (rawRow: Record<string, unknown>): ScanEntryRow => {
-  return {
-    brandKey: requireText(rawRow.brand_key),
-    expiresMs: requireNumber(rawRow.expires_ms),
-    firstSeenMs: requireNumber(rawRow.first_seen_ms),
-    host: requireText(rawRow.host),
-    sessionId: requireText(rawRow.session_id),
-    source: requireText(rawRow.source) as ScanEntrySource,
-    state: requireText(rawRow.state) as ScanEntryState,
-    validatedMs: requireNumber(rawRow.validated_ms),
-  };
-};
-
-const SCAN_ENTRY_SELECT =
-  'SELECT host, brand_key, state, source, first_seen_ms, validated_ms, ' +
-  'expires_ms, session_id FROM scan_entries';
-
-export const listScanEntryRows = (db: DatabaseSync): ScanEntryRow[] => {
-  return db
-    .prepare(`${SCAN_ENTRY_SELECT} ORDER BY host`)
-    .all()
-    .map(parseScanEntryRow);
-};
-
-// Read for the bundle generator: only rows that may block right now.
-export const listActiveScanEntryRows = (
-  db: DatabaseSync,
-  nowMs: number,
-): ScanEntryRow[] => {
-  return db
-    .prepare(
-      `${SCAN_ENTRY_SELECT} WHERE state = 'active' AND expires_ms > ? ` +
-        'ORDER BY host',
-    )
-    .all(nowMs)
-    .map(parseScanEntryRow);
-};
-
-// Add or extend: a fresh validation always sets state='active' with
-// the new expiry; first_seen_ms survives a re-add (ON CONFLICT keeps
-// the original sighting, like a first report).
-export const insertOrUpdateScanEntryRow = (
-  db: DatabaseSync,
-  row: ScanEntryRow,
-): void => {
-  db.prepare(
-    'INSERT INTO scan_entries (host, brand_key, state, source, ' +
-      'first_seen_ms, validated_ms, expires_ms, session_id) ' +
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?) ' +
-      'ON CONFLICT(host) DO UPDATE SET brand_key = excluded.brand_key, ' +
-      "state = 'active', source = excluded.source, " +
-      'validated_ms = excluded.validated_ms, expires_ms = excluded.expires_ms, ' +
-      'session_id = excluded.session_id',
-  ).run(
-    row.host,
-    row.brandKey,
-    row.state,
-    row.source,
-    row.firstSeenMs,
-    row.validatedMs,
-    row.expiresMs,
-    row.sessionId,
-  );
-};
-
-// Returns the affected row count (0 = no live entry to close).
-export const closeScanEntryRow = (db: DatabaseSync, host: string): number => {
-  const result = db
-    .prepare(
-      "UPDATE scan_entries SET state = 'closed' WHERE host = ? " +
-        "AND state != 'closed'",
-    )
-    .run(host);
-  return Number(result.changes);
-};
-
-// The sweep's write: active rows past expiry become 'expired'.
-// Returns how many rows changed.
-export const markScanEntryRowsExpired = (
-  db: DatabaseSync,
-  nowMs: number,
-): number => {
-  const result = db
-    .prepare(
-      "UPDATE scan_entries SET state = 'expired' WHERE state = 'active' " +
-        'AND expires_ms <= ?',
-    )
-    .run(nowMs);
-  return Number(result.changes);
-};
-
-// The sweep's quick check: how many active rows are already past expiry.
-export const countScanEntriesPastExpiry = (
-  db: DatabaseSync,
-  nowMs: number,
-): number => {
-  const result = db
-    .prepare(
-      "SELECT count(*) AS n FROM scan_entries WHERE state = 'active' " +
-        'AND expires_ms <= ?',
-    )
-    .get(nowMs);
-  return requireNumber((result as Record<string, unknown> | undefined)?.n);
 };

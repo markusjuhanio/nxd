@@ -21,12 +21,9 @@ import {
   buildBlocklistEntries,
 } from '../../../core/lists/blocklist.ts';
 import { buildListFileName } from '../../../core/lists/sources.ts';
-import {
-  insertOrUpdateScanEntryRow,
-  replaceListSourceRows,
-} from '../../../core/store/catalog.ts';
-import { openStore, type ScanEntryRow } from '../../../core/store/db.ts';
-import { FIXTURE_NOW, fixtureCtx } from '../../helpers.ts';
+import { replaceListSourceRows } from '../../../core/store/catalog.ts';
+import { openStore } from '../../../core/store/db.ts';
+import { fixtureCtx } from '../../helpers.ts';
 
 interface Seed {
   category: ListCategory;
@@ -60,17 +57,12 @@ const entries = (ctx: ServerContext) => {
   };
   const db = openStore(ctx.dataDb);
   try {
-    const out = [
-      ...buildBlocklistEntries(
-        db,
-        ctx.listsDir,
-        stats,
-        ctx.dependencies.nowMilliseconds ?? Date.now(),
-      ),
-    ].map((e) => ({
-      name: decodeDnsWireName(e.key),
-      ...decodeBlocklistValue(e.value),
-    }));
+    const out = [...buildBlocklistEntries(db, ctx.listsDir, stats)].map(
+      (e) => ({
+        name: decodeDnsWireName(e.key),
+        ...decodeBlocklistValue(e.value),
+      }),
+    );
     return { out, stats };
   } finally {
     db.close();
@@ -241,101 +233,10 @@ void test('an unknown category is a loud error, not a silent skip', () => {
   const db2 = openStore(ctx.dataDb);
   try {
     assert.throws(
-      () => [
-        ...buildBlocklistEntries(
-          db2,
-          ctx.listsDir,
-          stats,
-          ctx.dependencies.nowMilliseconds ?? Date.now(),
-        ),
-      ],
+      () => [...buildBlocklistEntries(db2, ctx.listsDir, stats)],
       /unknown category bogus/,
     );
   } finally {
     db2.close();
   }
-});
-
-// fixtureCtx pins ctx.dependencies.nowMilliseconds at FIXTURE_NOW — row times hang off it
-const NOW = FIXTURE_NOW;
-
-// insert a scan_entries row straight into the fixture store
-const seedBlock = (
-  ctx: ServerContext,
-  row: Partial<ScanEntryRow> & { host: string },
-): void => {
-  const db = openStore(ctx.dataDb);
-  try {
-    insertOrUpdateScanEntryRow(db, {
-      brandKey: '',
-      expiresMs: NOW + 7 * 24 * 3600 * 1000,
-      firstSeenMs: NOW,
-      sessionId: '',
-      source: 'manual',
-      state: 'active',
-      validatedMs: NOW,
-      ...row,
-    });
-  } finally {
-    db.close();
-  }
-};
-
-void test('an active unexpired scan_entries row is a threat below-record', () => {
-  const { ctx } = fixtureCtx();
-  seedLists(ctx, [
-    {
-      category: 'ads',
-      text: '||ads.example.com^\n',
-      url: 'https://lists.example.org/a.txt',
-    },
-  ]);
-  seedBlock(ctx, { host: 'scam.example.com' });
-  const { out, stats } = entries(ctx);
-  const byName = new Map(out.map((r) => [r.name, r]));
-  assert.deepEqual(byName.get('scam.example.com'), {
-    below: bit('threat'),
-    exact: 0,
-    name: 'scam.example.com',
-  });
-  // merged with the file entries, not replacing them
-  assert.deepEqual(byName.get('ads.example.com'), {
-    below: bit('ads'),
-    exact: 0,
-    name: 'ads.example.com',
-  });
-  assert.equal(stats.skipped, 0);
-  // a scam host already listed in a file ORs the threat bit in
-  seedBlock(ctx, { host: 'ads.example.com' });
-  const again = entries(ctx);
-  assert.deepEqual(
-    new Map(again.out.map((r) => [r.name, r])).get('ads.example.com'),
-    {
-      below: bit('ads') | bit('threat'),
-      exact: 0,
-      name: 'ads.example.com',
-    },
-  );
-});
-
-void test('expired and closed scan_entries rows contribute nothing', () => {
-  const { ctx } = fixtureCtx();
-  seedBlock(ctx, { host: 'gone.example.com', state: 'closed' });
-  seedBlock(ctx, {
-    expiresMs: NOW - 1000, // already past at ctx.dependencies.nowMilliseconds
-    host: 'old.example.com',
-  });
-  seedBlock(ctx, { host: 'dead.example.com', state: 'expired' });
-  const { out } = entries(ctx);
-  assert.deepEqual(out, []);
-});
-
-void test('an invalid stored block host counts as skipped', () => {
-  const { ctx } = fixtureCtx();
-  // upsert writes the row verbatim — a host that fails isValidDomainName
-  // (e.g. a hand-edited or pre-validation row) must not reach the cdb
-  seedBlock(ctx, { host: 'bad_host.example' });
-  const { out, stats } = entries(ctx);
-  assert.deepEqual(out, []);
-  assert.equal(stats.skipped, 1);
 });
