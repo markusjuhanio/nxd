@@ -21,6 +21,11 @@
 - Verified: `npm run check` passed typecheck, ESLint, Prettier and 913/913 tests — command output this session.
 - Verified: final stale-name sweep over code, tests, KI and owner docs found no renamed-helper references — only dated history lines and the documented `core/cdb/decide.ts` local — command output this session.
 - Verified: change review round 2 no findings after the round-1 `err` fix — `.agents/reports/verification-findings.md` read this session.
+- Verified: `git push` reported `6de7839` on `main` — command output this session.
+- Verified: `deploy` reported commit `6de7839` deployed — owner confirmation this session.
+- Verified: `file-check` listed only files changed by this deploy — owner confirmation this session.
+- Verified: `file-check accept` reported `baseline saved:` — owner confirmation this session.
+- Verified: `check` reported `network OK · machine OK` with no failing rows — owner confirmation this session.
 
 **Execution Rules**:
 - No behavior or output change; no file moves; update callers, tests and current docs in the same commit.
@@ -30,20 +35,20 @@
 - [x] implement the approved renames and comment cleanup
 - [x] run local checks
 - [x] independent change review
-- [ ] commit and push
-- [ ] owner deploy verification
+- [x] commit and push
+- [x] owner deploy verification
 
 **Blockers**: None
 
 **Files Modified**: 87 files — the seventeen `core/lists`/`core/dnsdist` targets, propagation callers in `commands/` and `core/`, tests, current KI docs, `docs/plans/roadmap.md`, `docs/work-log.md`, `docs/work-log-archive/2026-12.md`
 **Plan**: /Users/markus/nxd/.agents/plans/readability-r9f-lists-dnsdist.md
-**Git Context**: `119ae39` finalize work log for account user and profile helper rename
-**Cycle**: Started 2026-12-08 06:59; Finished -; Plan rounds 2; Change rounds 2; Owner steps 0/0
+**Git Context**: `6de7839` clarify list and dnsdist helper names
+**Cycle**: Started 2026-12-08 06:59; Finished 2026-12-08 10:41; Plan rounds 2; Change rounds 2; Owner steps 4/4
 
-**Verification Status**: Not Verified
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Verification Status**: Verified - No Issues
+**Pushed**: Yes (6de7839)
+**Deployed**: Yes (6de7839)
+**Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 
