@@ -1,3 +1,47 @@
+## [2026-12-08 15:45] [nxd] [main] store per-table split + drop legacy migration
+
+**Objective & Rationale**: owner request — `core/store/db.ts` is hard to navigate; remove the legacy account/user-split migration and regroup the store so each table's shape and read/write functions live in one file.
+
+**Implementation Plan Summary**:
+- Plan: [store-per-table-split.md](file:///Users/markus/nxd/.agents/plans/store-per-table-split.md) — owner pre-approved implementation once plan checked; plan review 3 rounds clean (5+2 findings fixed).
+- Commit 1: delete `migrateLegacyStore`/`splitLegacyUser`/fixups from `db.ts`; small `isPreSplitStoreShape` guard refuses pre-split stores (shared with `restore-test`).
+- Commit 2: new `core/store/{guards,schema,rows}.ts` + `core/store/tables/*.ts` (one file per table); `entities.ts`/`catalog.ts` deleted; ~55 importers path-only; KI docs updated.
+
+**Walkthrough Summary**:
+- Surveyed db.ts/entities.ts/catalog.ts, all importers, tests, restore.ts, backups retention, manifest deploy coverage, and every doc reference (scout).
+- Plan review round 1: 5 findings (email-leaking verify command, missing guard test, restore-test false-PASS, stale references, owner-part wording) — all fixed; round 2: 2 low (verify count semantics, WAL-pragma ordering) — fixed; round 3 clean.
+- Implemented: migration removed from db.ts, `isPreSplitStoreShape` guard refuses pre-split stores before the WAL pragma; store split into `core/store/{guards,schema,rows}.ts` + `core/store/tables/*.ts` (one file per table); `entities.ts`/`catalog.ts` deleted; 56 files' imports repointed (worker); `restore-test` shares the detector and FAILs pre-split snapshots; KI docs + Finnish owner-doc clause updated.
+
+**Evidence**:
+- Verified: plan review rounds clean — `.agents/reports/plan-review-store-split.md` this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: split commit `e6b20ad` ancestor of deployed `aa1611e`; backups prune at 7 days (`core/system/backups.ts:324`); `server/manifest` copies `core/` whole — file reads + git log this session.
+- Verified: `npm run check` green — typecheck, eslint, prettier, 764/764 tests (`node --test tests/`) this session.
+- Verified: change review #2 no findings — `.agents/reports/verification-findings.md` this session (#1 had 1 low Finnish-grammar finding, fixed).
+
+**Execution Rules**:
+- Two commits as planned; SQL moved verbatim, import paths only elsewhere; Finnish for the owner-docs clause.
+
+**Current Status / TODOs**:
+- [x] survey + plan + plan review
+- [x] commit 1 content: legacy migration removed + guard + guard test
+- [x] commit 2 content: per-table module split + import sweep + docs
+- [x] `npm run check` green
+- [x] change review + handoff
+- [x] owner: commit messages approved, deployed `eab7126`, `show-accounts | grep -c '^  '` → 1, `file-check accept` + `check` all green — owner output this session
+
+**Blockers**: None
+
+**Files Modified**: core/store/{db,schema,guards,rows,publish}.ts, core/store/tables/*.ts (new), core/store/{entities,catalog}.ts (deleted), core/system/restore.ts, ~50 import-path-only files under core/commands/tests, tests/helpers.ts, docs/ki/{conventions.md,core/01-shared-core.md,server/02,server/05}, docs/manual/05-recovery.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/store-per-table-split.md
+**Git Context**: `eab7126` split store into per-table modules (head)
+**Cycle**: Started 2026-12-08 15:00; Finished 2026-12-08 17:57; Plan rounds 3; Change rounds 2; Owner steps 1/1
+
+**Verification Status**: Verified
+**Pushed**: Yes
+**Deployed**: Yes — `eab7126` on mini, `check` all green (owner output this session)
+**Status**: Done
+
 ## [2026-12-08 14:43] [nxd] [main] remove scam scanner
 
 **Objective & Rationale**: owner request — remove the private scam scanner totally; it costs Devin API money per scan and is not needed now.
@@ -37,55 +81,6 @@
 **Pushed**: No
 **Deployed**: No
 **Status**: In progress
-
-## [2026-12-08 14:20] [nxd] [main] readability R9h scamwatch
-
-**Objective & Rationale**: finish roadmap item 9 with R9h: make `core/scamwatch` read like the API style with clear full-word names and plainer comments, without behavior, output or file-location changes.
-
-**Implementation Plan Summary**:
-- Plan: [readability-r9h-scamwatch.md](file:///Users/markus/nxd/.agents/plans/readability-r9h-scamwatch.md) — owner-approved; independent plan review 3 rounds clean (5+1 findings fixed).
-- Rename cryptic helpers across the nine scamwatch modules — queue row codecs (`txt`/`num`/`oneOf`/`rowOf`/`getRow`/`discoveryGet` family → `stringField`/`numberField`/`enumField`/`parseScanQueueRow`/`getScanQueueRow`/`getDiscoveryRow` family, reshaped to `(record, field)`), scanner helpers (`apiJson`/`pollScan`/`storedResult`/`failedResult` → `devinApiJson`/`pollDevinSession`/`buildStoredResult`/`buildFailedResult`), discovery adapters and verdict helpers — then propagate to tests, comments, the KI module rows and the roadmap (R9g done-mark backfill + R9h mark).
-
-**Walkthrough Summary**:
-- All nine `core/scamwatch` files renamed per the approved table; `ctx` parameters became `context`, one-letter locals and lambda params became real names; queue field helpers reshaped to `(record, field)` with unchanged `scan queue invalid: <field>` errors.
-- TypeScript does not narrow through `never`-returning helper calls, so the object guards use `return invalidX(...)` — the casts the old code needed are gone and behavior is identical.
-- Propagated to six test files (imports, call sites, one test name, one stale `markDone` comment), the `01-shared-core.md` scamwatch rows and `docs/plans/roadmap.md`.
-- A stray `QUEUED_EXPIRY_MS` import added mid-edit was caught by ESLint and removed; two import-order errors auto-fixed.
-- `npm run check` green: typecheck, ESLint, Prettier and 914/914 tests.
-- Independent change review round 1 found one low finding (a leftover `ctx` in the queue KI row), fixed; round 2 reported no findings.
-
-**Evidence**:
-- Verified: plan approved by owner — owner message "y" this task's earlier session.
-- Verified: plan review rounds clean — `.agents/reports/plan-review-readability-r9h-scamwatch.md`.
-- Verified: `npm run check` passed typecheck, ESLint, Prettier and 914/914 tests — command output this session.
-- Verified: stale-name sweep over code, tests and docs found only allowed history/substr coincidences — command output this session.
-- Verified: change review round 1 one low finding fixed, round 2 no findings — `.agents/reports/verification-findings.md` this session.
-- Verified: `deploy` applied `aa1611e`; `deploy status` shows `repo: aa1611e · deployed: aa1611e` — owner output this session.
-- Verified: `file-check` listed only the nine changed `core/scamwatch` files; `file-check accept` saved `baseline saved: 357 entries` — owner output this session.
-- Verified: `check` reported `network OK · machine OK` with no failing rows — owner output this session.
-
-**Execution Rules**:
-- Zero behavior change: no output text, file paths, status-file keys, SQL names, CDB keys, cron names, log prefixes or API JSON keys may change; no files moved.
-
-**Current Status / TODOs**:
-- [x] write and review the R9h plan
-- [x] implement the approved renames and propagation
-- [x] run local checks
-- [x] independent change review
-- [x] commit and push (`aa1611e`)
-- [x] owner deploy verification on mini
-
-**Blockers**: None
-
-**Files Modified**: 18 files — the nine `core/scamwatch` targets, six test files, `docs/ki/core/01-shared-core.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
-**Plan**: /Users/markus/nxd/.agents/plans/readability-r9h-scamwatch.md
-**Git Context**: `aa1611e` clarify scamwatch helper names
-**Cycle**: Started 2026-12-08 13:30; Finished 2026-12-08 14:30; Plan rounds 3; Change rounds 2; Owner steps 4/4
-
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (aa1611e)
-**Deployed**: Yes (aa1611e)
-**Status**: Done
 
 ## [2026-12-03 10:01] [nxd] [main] api account-route tests
 
