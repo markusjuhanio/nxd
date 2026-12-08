@@ -31,8 +31,8 @@ export const main = async (
 
   // the re-render's two lines print through the onRendered hook,
   // before the rotated line below
-  await rotateSni(ctx, acct, user, prof, (enddate) => {
-    for (const line of updatedProfileLines(prof, enddate)) {
+  await rotateSni(ctx, acct, user, prof, (certificateEndDate) => {
+    for (const line of updatedProfileLines(prof, certificateEndDate)) {
       io.stdout.write(`${line}\n`);
     }
   });

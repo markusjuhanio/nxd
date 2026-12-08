@@ -19,7 +19,7 @@ import {
 import { errorText, NxdError } from '../../../core/runtime/errors.ts';
 import { readStore } from '../../../core/store/db.ts';
 import { listOwnDomainRows } from '../../../core/store/entities.ts';
-import { storeProfiles } from '../../../core/users/users.ts';
+import { readProfiles } from '../../../core/users/users.ts';
 import {
   doh200,
   dotIps,
@@ -183,7 +183,7 @@ void test('deleteProfile kinds and happy path', async () => {
     '10:00:00 a1x/liisa default default.example.com\n' +
       '10:00:02 a1x/matti default matti.example.com\n',
   );
-  const profiles = storeProfiles(ctx).map(
+  const profiles = readProfiles(ctx).map(
     (p) => `${p.acct}/${p.user}/${p.profile}`,
   );
   assert.ok(!profiles.includes('a1x/liisa/kids'));
@@ -228,7 +228,7 @@ void test('deleteProfile refuses a profile the conf binds', async () => {
   await deleteProfile(ctx2, 'a1x', 'liisa', 'kids');
 });
 
-void test('rotates: kinds and returned enddate', async () => {
+void test('rotates: kinds and returned certificateEndDate', async () => {
   const { ctx } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   lifeCtx(ctx);
   assert.deepEqual(await kind(() => rotateSni(ctx, 'a1x', 'liisa', 'nope')), {
@@ -243,9 +243,9 @@ void test('rotates: kinds and returned enddate', async () => {
     },
   );
   // both rotates re-render the mobileconfig (the SNI is inside the DoH
-  // URL since roadmap 4f) and return the cert enddate
+  // URL since roadmap 4f) and return the certificate end date
   const r1 = await rotateSni(ctx, 'a1x', 'liisa', 'kids');
-  assert.equal(r1.enddate, X509_DATE);
+  assert.equal(r1.certificateEndDate, X509_DATE);
   const r2 = await rotateDownloadPath(ctx, 'a1x', 'liisa', 'kids');
-  assert.equal(r2.enddate, X509_DATE);
+  assert.equal(r2.certificateEndDate, X509_DATE);
 });

@@ -6,7 +6,7 @@
 import type { CommandStreams } from '../../core/runtime/cli.ts';
 import type { ServerContext } from '../../core/runtime/context.ts';
 
-import { accountRow } from '../../core/accounts/accounts.ts';
+import { readAccountRow } from '../../core/accounts/accounts.ts';
 import { deleteAccount } from '../../core/accounts/lifecycle.ts';
 import { isValidName } from '../../core/pure/validate.ts';
 import {
@@ -15,7 +15,7 @@ import {
   runEntry,
 } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { storeAccountUsers } from '../../core/users/users.ts';
+import { readAccountUserNames } from '../../core/users/users.ts';
 
 const USAGE = 'usage: del-account <account>';
 
@@ -35,10 +35,10 @@ export const main = async (
   }
   // the account must exist in the store; a missing store file counts
   // as no accounts
-  if (accountRow(ctx, acct) === null) {
+  if (readAccountRow(ctx, acct) === null) {
     throw new NxdError('not-found', `unknown account: ${acct}`);
   }
-  const users = storeAccountUsers(ctx, acct);
+  const users = readAccountUserNames(ctx, acct);
   if (users.length > 0) {
     throw new NxdError(
       'conflict',

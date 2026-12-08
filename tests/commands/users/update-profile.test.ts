@@ -1,5 +1,5 @@
 // Tests for commands/users/update-profile.ts — exact stdout/stderr/exit
-// code via runMain. updateProfile is typed now (returns the enddate);
+// code via runMain. updateProfile is typed now (returns the certificate end date);
 // child failures propagate through runMain as the ExecError argv line +
 // the child's exit code.
 

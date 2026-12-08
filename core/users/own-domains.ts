@@ -9,7 +9,7 @@
 import type { ParsedOwnDomain } from '../pure/validate.ts';
 import type { ServerContext } from '../runtime/context.ts';
 
-import { accountRow } from '../accounts/accounts.ts';
+import { readAccountRow } from '../accounts/accounts.ts';
 import { profileKey, userKey } from '../pure/format.ts';
 import {
   formatOwnDomain,
@@ -26,7 +26,7 @@ import {
   type OwnDomainKey,
 } from '../store/entities.ts';
 import { writeStore } from '../store/publish.ts';
-import { requireStoreUser, storeProfileRow } from './users.ts';
+import { readProfileRow, requireUser } from './users.ts';
 
 export type OwnLevel = 'account' | 'profile' | 'user';
 
@@ -60,46 +60,46 @@ export const resolveOwnTarget = (
   };
 
   if ('acct' in spec) {
-    const acct = spec.acct;
-    if (!isValidName(acct)) {
-      throw new NxdError('invalid', `invalid name: ${acct}`);
+    const account = spec.acct;
+    if (!isValidName(account)) {
+      throw new NxdError('invalid', `invalid name: ${account}`);
     }
 
-    if (accountRow(ctx, acct) === null) {
-      throw new NxdError('not-found', `unknown account: ${acct}`);
+    if (readAccountRow(ctx, account) === null) {
+      throw new NxdError('not-found', `unknown account: ${account}`);
     }
 
     target.level = 'account';
-    target.acct = acct;
-    target.label = `@${acct}`;
+    target.acct = account;
+    target.label = `@${account}`;
     return target;
   }
 
-  const acct = spec.account;
-  const { acct: acctName, user } = requireStoreUser(ctx, acct, spec.user);
-  const prof = spec.profile;
+  const account = spec.account;
+  const { user } = requireUser(ctx, account, spec.user);
+  const profile = spec.profile;
 
-  if (prof === 'all') {
+  if (profile === 'all') {
     target.level = 'user';
-    target.label = `${userKey(acctName, user)} (all profiles)`;
+    target.label = `${userKey(account, user)} (all profiles)`;
   } else {
-    if (!isValidName(prof)) {
-      throw new NxdError('invalid', `invalid name: ${prof}`);
+    if (!isValidName(profile)) {
+      throw new NxdError('invalid', `invalid name: ${profile}`);
     }
 
-    if (storeProfileRow(ctx, acctName, user, prof) === null) {
+    if (readProfileRow(ctx, account, user, profile) === null) {
       throw new NxdError(
         'not-found',
-        `profile not found: ${profileKey(acctName, user, prof)}`,
+        `profile not found: ${profileKey(account, user, profile)}`,
       );
     }
 
     target.level = 'profile';
-    target.profile = prof;
-    target.label = profileKey(acctName, user, prof);
+    target.profile = profile;
+    target.label = profileKey(account, user, profile);
   }
 
-  target.acct = acctName;
+  target.acct = account;
   target.user = user;
   return target;
 };
@@ -107,28 +107,38 @@ export const resolveOwnTarget = (
 // requireOwnDomain parses the domain argument every write command
 // takes and throws 'invalid' when it does not parse.
 export const requireOwnDomain = (raw: string): ParsedOwnDomain => {
-  const d = parseOwnDomain(raw);
-  if (d === null) {
+  const domain = parseOwnDomain(raw);
+  if (domain === null) {
     throw new NxdError('invalid', `invalid domain: ${raw}`);
   }
-  return d;
+  return domain;
 };
 
-// ownStoreKey — the own_domains (level, acct, user, profile) tuple an
+// ownDomainKey — the own_domains (level, acct, user, profile) tuple an
 // OwnTarget maps to; unused components are ''.
-export const ownStoreKey = (t: OwnTarget): OwnDomainKey => {
-  switch (t.level) {
+export const ownDomainKey = (target: OwnTarget): OwnDomainKey => {
+  switch (target.level) {
     case 'account':
-      return { acct: t.acct, level: 'account', profile: '', user: '' };
+      return {
+        acct: target.acct,
+        level: 'account',
+        profile: '',
+        user: '',
+      };
     case 'profile':
       return {
-        acct: t.acct,
+        acct: target.acct,
         level: 'profile',
-        profile: t.profile,
-        user: t.user,
+        profile: target.profile,
+        user: target.user,
       };
     case 'user':
-      return { acct: t.acct, level: 'user', profile: '', user: t.user };
+      return {
+        acct: target.acct,
+        level: 'user',
+        profile: '',
+        user: target.user,
+      };
   }
 };
 
@@ -144,21 +154,23 @@ export const listOwnDomains = (
   const rows = (
     readStore(ctx.dataDb, (db) => listOwnDomainRows(db)) ?? []
   ).filter(
-    (r) =>
-      r.level === key.level &&
-      r.acct === key.acct &&
-      r.user === key.user &&
-      r.profile === key.profile,
+    (rule) =>
+      rule.level === key.level &&
+      rule.acct === key.acct &&
+      rule.user === key.user &&
+      rule.profile === key.profile,
   );
 
   rows.sort(
-    (a, b) =>
-      a.action.localeCompare(b.action) ||
-      (a.kind === 'regex' ? 0 : 1) - (b.kind === 'regex' ? 0 : 1) ||
-      a.name.localeCompare(b.name),
+    (first, second) =>
+      first.action.localeCompare(second.action) ||
+      (first.kind === 'regex' ? 0 : 1) - (second.kind === 'regex' ? 0 : 1) ||
+      first.name.localeCompare(second.name),
   );
 
-  return rows.map((r) => `${r.action} ${formatOwnDomain(r.kind, r.name)}`);
+  return rows.map(
+    (rule) => `${rule.action} ${formatOwnDomain(rule.kind, rule.name)}`,
+  );
 };
 
 // ---------- write side ----------
@@ -167,8 +179,8 @@ export type OwnAction = 'allow' | 'deny';
 
 // How the cap counts: profile rules count both actions together, user
 // and account rules count per action.
-const OWN_MAX = 200;
-const PER_ACTION: ReadonlySet<OwnLevel> = new Set(['account', 'user']);
+const MAX_OWN_RULES = 200;
+const PER_ACTION_LEVELS: ReadonlySet<OwnLevel> = new Set(['account', 'user']);
 
 // addOwnDomain runs the cap check and the insert in the same
 // writeStore transaction — hitting the limit rolls back before audit
@@ -176,28 +188,28 @@ const PER_ACTION: ReadonlySet<OwnLevel> = new Set(['account', 'user']);
 // rules keep their own reason text.
 export const addOwnDomain = async (
   ctx: ServerContext,
-  t: OwnTarget,
+  target: OwnTarget,
   action: OwnAction,
-  dom: ParsedOwnDomain,
+  domain: ParsedOwnDomain,
 ): Promise<boolean> => {
-  const key = ownStoreKey(t);
-  const shown = formatOwnDomain(dom.kind, dom.name);
+  const key = ownDomainKey(target);
+  const shown = formatOwnDomain(domain.kind, domain.name);
 
   return writeStore(
     ctx,
     (db) => {
-      const n = countOwnDomainRows(
+      const ruleCount = countOwnDomainRows(
         db,
         key,
         undefined,
         undefined,
-        PER_ACTION.has(key.level) ? action : undefined,
+        PER_ACTION_LEVELS.has(key.level) ? action : undefined,
       );
 
-      if (!(n < OWN_MAX)) {
+      if (!(ruleCount < MAX_OWN_RULES)) {
         throw new NxdError(
           'limit',
-          `rule limit reached (${OWN_MAX}) for ${t.label}`,
+          `rule limit reached (${MAX_OWN_RULES}) for ${target.label}`,
         );
       }
 
@@ -206,9 +218,9 @@ export const addOwnDomain = async (
           acct: key.acct,
           action,
           comment: 'own',
-          kind: dom.kind,
+          kind: domain.kind,
           level: key.level,
-          name: dom.name,
+          name: domain.name,
           profile: key.profile,
           user: key.user,
         }) > 0
@@ -226,22 +238,22 @@ export const addOwnDomain = async (
 // went.
 export const deleteOwnDomain = async (
   ctx: ServerContext,
-  t: OwnTarget,
-  dom: ParsedOwnDomain,
+  target: OwnTarget,
+  domain: ParsedOwnDomain,
 ): Promise<boolean> => {
-  const key = ownStoreKey(t);
+  const key = ownDomainKey(target);
 
-  const n = readStore(ctx.dataDb, (db) =>
-    countOwnDomainRows(db, key, dom.name, dom.kind),
+  const ruleCount = readStore(ctx.dataDb, (db) =>
+    countOwnDomainRows(db, key, domain.name, domain.kind),
   );
-  if (n === null || n === 0) {
+  if (ruleCount === null || ruleCount === 0) {
     return false;
   }
 
-  const shown = formatOwnDomain(dom.kind, dom.name);
+  const shown = formatOwnDomain(domain.kind, domain.name);
   const removed = await writeStore(
     ctx,
-    (db) => deleteOwnDomainRows(db, key, dom.name, dom.kind) > 0,
+    (db) => deleteOwnDomainRows(db, key, domain.name, domain.kind) > 0,
     {
       audit: `own-domain del ${key.level} ${key.acct} ${key.user} ${key.profile} ${shown}`,
     },

@@ -13,7 +13,7 @@ import {
 } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import { deleteUser } from '../../core/users/lifecycle.ts';
-import { storeProfileRefs } from '../../core/users/users.ts';
+import { readProfileRefs } from '../../core/users/users.ts';
 
 const USAGE = 'usage: del-user <account> <user>';
 
@@ -32,7 +32,7 @@ export const main = async (
 
   // the user's profiles in file order; 'user not found' fails on
   // stderr like every other error
-  const profs = storeProfileRefs(ctx)
+  const profs = readProfileRefs(ctx)
     .filter((r) => r.acct === acct && r.user === user)
     .map((r) => r.profile);
   if (profs.length === 0) {
@@ -50,7 +50,7 @@ export const main = async (
   // reported.
   const res = await deleteUser(ctx, acct, user, {
     onDeleted: (prof) => io.stdout.write(`deleted ${usr}/${prof}.\n`),
-    profs,
+    profiles: profs,
   });
   if (res.stopped) {
     io.stderr.write(`${res.stopped.cause}\n`);

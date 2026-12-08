@@ -1,5 +1,5 @@
 // Tests for core/lists/whitelist.ts — nxd-whitelist.txt → the global
-// allow rules usersCdbEntries merges into every profile's record:
+// allow rules buildUsersCdbEntries merges into every profile's record:
 // `||name^` lines become below-rules, bare names exact rules, comment
 // and junk lines are skipped, and a missing file or dir yields no
 // rules at all.

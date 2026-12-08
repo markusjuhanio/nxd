@@ -23,7 +23,7 @@ import {
   insertOwnDomainRow,
   listOwnDomainRows,
 } from '../../../core/store/entities.ts';
-import { usersCdbEntries } from '../../../core/users/users-cdb.ts';
+import { buildUsersCdbEntries } from '../../../core/users/users-cdb.ts';
 import { fixtureCtx } from '../../helpers.ts';
 
 const ownRow = (
@@ -65,7 +65,7 @@ const collect = (
 ) => {
   const db = openStore(ctx.dataDb);
   try {
-    const { entries } = usersCdbEntries(db, globalAllow);
+    const { entries } = buildUsersCdbEntries(db, globalAllow);
     return new Map(
       entries.map((e) => [
         Buffer.from(e.key).toString('utf8'),

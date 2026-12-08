@@ -10,15 +10,15 @@ import { isValidAccountId } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readStore } from '../store/db.ts';
 import { getAccountRow, listAccountRows } from '../store/entities.ts';
-import { storeProfiles } from '../users/users.ts';
+import { readProfiles } from '../users/users.ts';
 
 // ctx-level readers so callers do not each wire readStore: a missing
 // store degrades to an empty set.
-export const accountRows = (ctx: ServerContext): AccountRow[] => {
+export const readAccountRows = (ctx: ServerContext): AccountRow[] => {
   return readStore(ctx.dataDb, listAccountRows) ?? [];
 };
 
-export const accountRow = (
+export const readAccountRow = (
   ctx: ServerContext,
   id: string,
 ): AccountRow | null => {
@@ -39,19 +39,19 @@ export interface AccountSummary {
 
 // Counts one account's profile rows: every row counts as a profile
 // (even a row without a user), users counts the distinct user names.
-export const accountRowStats = (
+export const countProfilesAndUsers = (
   rows: readonly ProfileRow[],
-  acct: string,
+  account: string,
 ): { profiles: number; users: number } => {
   const users = new Set<string>();
   let profiles = 0;
-  for (const p of rows) {
-    if (p.acct !== acct) {
+  for (const profileRow of rows) {
+    if (profileRow.acct !== account) {
       continue;
     }
     profiles += 1;
-    if (p.user !== '') {
-      users.add(p.user);
+    if (profileRow.user !== '') {
+      users.add(profileRow.user);
     }
   }
   return { profiles, users: users.size };
@@ -61,17 +61,17 @@ export const accountRowStats = (
 // Quota and contact fields pass through unchanged.
 export const listAccounts = (ctx: ServerContext): AccountSummary[] => {
   const limits = storeLimits(ctx);
-  const profiles = storeProfiles(ctx);
+  const profiles = readProfiles(ctx);
 
-  return accountRows(ctx).map((r) => {
-    const stats = accountRowStats(profiles, r.id);
+  return readAccountRows(ctx).map((accountRow) => {
+    const stats = countProfilesAndUsers(profiles, accountRow.id);
 
     return {
-      account: r.id,
-      contact: r.contact,
-      limit: limitValue(limits, `@${r.id}`),
-      maxProfiles: r.maxProfiles,
-      maxUsers: r.maxUsers,
+      account: accountRow.id,
+      contact: accountRow.contact,
+      limit: limitValue(limits, `@${accountRow.id}`),
+      maxProfiles: accountRow.maxProfiles,
+      maxUsers: accountRow.maxUsers,
       profileCount: stats.profiles,
       userCount: stats.users,
     };
@@ -97,14 +97,14 @@ export const getAccount = (
     throw new NxdError('invalid', `invalid account ID: ${accountId}`);
   }
 
-  const row = accountRow(ctx, accountId);
+  const row = readAccountRow(ctx, accountId);
   if (row === null) {
     throw new NxdError('not-found', `unknown account: ${accountId}`);
   }
 
   const limits = storeLimits(ctx);
-  const profiles = storeProfiles(ctx);
-  const stats = accountRowStats(profiles, accountId);
+  const profiles = readProfiles(ctx);
+  const stats = countProfilesAndUsers(profiles, accountId);
 
   return {
     account: accountId,
@@ -114,11 +114,14 @@ export const getAccount = (
     maxUsers: row.maxUsers,
     profileCount: stats.profiles,
     rows: profiles
-      .filter((p) => p.acct === accountId)
-      .map((p) => ({
-        profile: p.profile,
-        user: p.user,
-        userLimit: limitValue(limits, userKey(p.acct, p.user)),
+      .filter((profileRow) => profileRow.acct === accountId)
+      .map((profileRow) => ({
+        profile: profileRow.profile,
+        user: profileRow.user,
+        userLimit: limitValue(
+          limits,
+          userKey(profileRow.acct, profileRow.user),
+        ),
       })),
     userCount: stats.users,
   };

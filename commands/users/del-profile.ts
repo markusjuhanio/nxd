@@ -14,7 +14,7 @@ import {
   runEntry,
 } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
-import { storeProfileRow } from '../../core/users/users.ts';
+import { readProfileRow } from '../../core/users/users.ts';
 
 const USAGE = 'usage: del-profile <account> <user> <profile>';
 
@@ -37,7 +37,7 @@ export const main = async (
 
   // the row check happens here so a missing profile fails before the
   // prompt; deleteProfile checks again for callers that skip this step
-  const row = storeProfileRow(ctx, acct, user, prof);
+  const row = readProfileRow(ctx, acct, user, prof);
   const key = profileKey(acct, user, prof);
   if (row === null) {
     throw new NxdError('not-found', `profile not found: ${key}`);

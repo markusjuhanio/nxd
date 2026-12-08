@@ -58,7 +58,7 @@ import {
   replaceStoreRows,
 } from '../core/store/entities.ts';
 import { buildConfigCdbEntries } from '../core/store/publish.ts';
-import { usersCdbEntries } from '../core/users/users-cdb.ts';
+import { buildUsersCdbEntries } from '../core/users/users-cdb.ts';
 
 export class FakeChild extends EventEmitter {
   exit(code: number | null, signal: NodeJS.Signals | null = null): void {
@@ -817,7 +817,7 @@ export const seedBundle = (
   if (users === undefined || config === undefined) {
     const db = openStore(ctx.dataDb);
     try {
-      users ??= usersCdbEntries(db, whitelistRules(ctx)).entries;
+      users ??= buildUsersCdbEntries(db, whitelistRules(ctx)).entries;
       config ??= buildConfigCdbEntries(db).entries;
     } finally {
       db.close();

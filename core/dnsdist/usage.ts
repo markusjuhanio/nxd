@@ -12,7 +12,7 @@ import type { StatTotals } from './stats.ts';
 
 import { formatDateDaysAgo, legacyProfileKey } from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { storeProfiles } from '../users/users.ts';
+import { readProfiles } from '../users/users.ts';
 import { readRatelimit } from './ratelimit.ts';
 import { statsDayFiles, statsSum } from './stats.ts';
 
@@ -55,7 +55,7 @@ export const getUsage = (ctx: ServerContext, days: number): UsageData => {
   // the stats-off set over the store's profile rows in seq order,
   // keyed by the current 'acct/user/profile' form
   const off = new Set<string>();
-  for (const r of storeProfiles(ctx)) {
+  for (const r of readProfiles(ctx)) {
     if (r.statsOff) {
       off.add(`${r.acct}/${r.user}/${r.profile}`);
     }
@@ -70,7 +70,7 @@ export const getUsage = (ctx: ServerContext, days: number): UsageData => {
   // totals merge the current and the legacy stats key.
   const byAcct = new Map<string, UsageAccount>();
   const seenRows = new Set<string>();
-  for (const r of storeProfiles(ctx)) {
+  for (const r of readProfiles(ctx)) {
     const k = `${r.acct}/${r.user}/${r.profile}`;
     if (seenRows.has(k)) {
       continue;

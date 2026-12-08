@@ -6,7 +6,7 @@
 //
 // The file is not a `lists` row: it is never fetched and never
 // counted in check's fetch ok/total. An edit takes effect on the
-// next bundle-build or any store write (usersCdbEntries reads it at
+// next bundle-build or any store write (buildUsersCdbEntries reads it at
 // build time). The lines parse with the blocklist rule
 // (parseListLine — a `||name^` covers the name and everything below
 // it, a bare name is exact) and carry the same allow-beats-deny,

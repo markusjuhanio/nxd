@@ -22,7 +22,7 @@ import {
 import { NxdError } from '../runtime/errors.ts';
 import { listSafesearchRows } from '../store/catalog.ts';
 import { readStore } from '../store/db.ts';
-import { storeProfileRow } from '../users/users.ts';
+import { readProfileRow } from '../users/users.ts';
 
 // the first 2 items joined with ", ", " (+N-2)" past that, "-" when
 // empty. Blank and whitespace-only items are skipped.
@@ -71,7 +71,7 @@ export const getWhy = async (
 
   // the store's profiles row for this acct/user/profile triple —
   // 'profile not found' covers an unknown pair too
-  const row = storeProfileRow(ctx, acct, usr, prof);
+  const row = readProfileRow(ctx, acct, usr, prof);
   if (row === null) {
     throw new NxdError(
       'not-found',

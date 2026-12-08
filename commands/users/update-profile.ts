@@ -30,8 +30,8 @@ export const main = async (
     throw new NxdError('invalid', `invalid name: ${prof}`);
   }
 
-  const { enddate } = await updateProfile(ctx, acct, user, prof);
-  for (const line of updatedProfileLines(prof, enddate)) {
+  const { certificateEndDate } = await updateProfile(ctx, acct, user, prof);
+  for (const line of updatedProfileLines(prof, certificateEndDate)) {
     io.stdout.write(`${line}\n`);
   }
   return 0;

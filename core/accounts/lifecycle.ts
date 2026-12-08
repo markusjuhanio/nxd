@@ -25,15 +25,19 @@ import {
   setLimitRow,
 } from '../store/entities.ts';
 import { writeStore } from '../store/publish.ts';
-import { storeAccountUsers, storeProfiles } from '../users/users.ts';
-import { accountRow, accountRows, accountRowStats } from './accounts.ts';
+import { readAccountUserNames, readProfiles } from '../users/users.ts';
+import {
+  countProfilesAndUsers,
+  readAccountRow,
+  readAccountRows,
+} from './accounts.ts';
 
 // contact shape: simple email — no spaces, quotes or backslashes on
 // either side of the @.
-const CONTACT_RE = /^[^\s"\\]+@[^\s"\\]+$/;
+const CONTACT_PATTERN = /^[^\s"\\]+@[^\s"\\]+$/;
 // control characters (C0 controls and DEL). \s alone misses bytes
 // like ESC.
-const CTL_RE = /[^\x20-\x7e\u0080-\uffff]/;
+const CONTROL_CHARACTERS_PATTERN = /[^\x20-\x7e\u0080-\uffff]/;
 
 export interface AddAccountResult {
   id: string;
@@ -47,12 +51,15 @@ export const addAccount = async (
   contact: string,
   opts?: { id?: string; onCreated?: (id: string) => void },
 ): Promise<AddAccountResult> => {
-  if (!CONTACT_RE.test(contact) || CTL_RE.test(contact)) {
+  if (
+    !CONTACT_PATTERN.test(contact) ||
+    CONTROL_CHARACTERS_PATTERN.test(contact)
+  ) {
     throw new NxdError('invalid', 'contact must be an email address');
   }
 
   // no id given: generate a random one until it is unused
-  const ids = new Set(accountRows(ctx).map((r) => r.id));
+  const ids = new Set(readAccountRows(ctx).map((accountRow) => accountRow.id));
   let id = opts?.id ?? '';
   if (id === '') {
     do {
@@ -72,7 +79,9 @@ export const addAccount = async (
       if (getAccountRow(db, id) !== null) {
         throw new NxdError('conflict', `account already exists: ${id}`);
       }
-      if (listAccountRows(db).some((r) => r.contact === contact)) {
+      if (
+        listAccountRows(db).some((accountRow) => accountRow.contact === contact)
+      ) {
         throw new NxdError('conflict', 'contact already has an account');
       }
 
@@ -109,27 +118,38 @@ export const setAccountQuota = async (
 
   // parseInt64 is null when the number does not fit int64; it fails
   // the same check
-  const muN = parseInt64(maxUsers);
-  const mpN = parseInt64(maxProfiles);
-  if (muN === null || muN < 1n || mpN === null || mpN < 1n) {
+  const parsedMaxUsers = parseInt64(maxUsers);
+  const parsedMaxProfiles = parseInt64(maxProfiles);
+  if (
+    parsedMaxUsers === null ||
+    parsedMaxUsers < 1n ||
+    parsedMaxProfiles === null ||
+    parsedMaxProfiles < 1n
+  ) {
     throw new NxdError('invalid', 'limits must be at least 1');
   }
 
   // a missing store reads as no row, so it fails here as unknown too
-  if (accountRow(ctx, accountId) === null) {
+  if (readAccountRow(ctx, accountId) === null) {
     throw new NxdError('not-found', `unknown account: ${accountId}`);
   }
 
   // current usage; a missing store already failed at the check above
-  const stats = accountRowStats(storeProfiles(ctx), accountId);
-  const nu = stats.users;
-  if (muN < BigInt(nu)) {
-    throw new NxdError('limit', `account uses ${nu} users, limit too low`);
+  const stats = countProfilesAndUsers(readProfiles(ctx), accountId);
+  const userCount = stats.users;
+  if (parsedMaxUsers < BigInt(userCount)) {
+    throw new NxdError(
+      'limit',
+      `account uses ${userCount} users, limit too low`,
+    );
   }
 
-  const np = stats.profiles;
-  if (mpN < BigInt(np)) {
-    throw new NxdError('limit', `account uses ${np} profiles, limit too low`);
+  const profileCount = stats.profiles;
+  if (parsedMaxProfiles < BigInt(profileCount)) {
+    throw new NxdError(
+      'limit',
+      `account uses ${profileCount} profiles, limit too low`,
+    );
   }
 
   // if the update matches 0 rows, the account was deleted after the
@@ -159,17 +179,17 @@ export const deleteAccount = async (
   }
 
   // a missing store reads as no row, so it fails here as unknown too
-  if (accountRow(ctx, accountId) === null) {
+  if (readAccountRow(ctx, accountId) === null) {
     throw new NxdError('not-found', `unknown account: ${accountId}`);
   }
 
-  const users = storeAccountUsers(ctx, accountId);
+  const users = readAccountUserNames(ctx, accountId);
   if (users.length > 0) {
     // message format: a space after every user name, then a line
     // break before "delete them first"
     throw new NxdError(
       'conflict',
-      `account ${accountId} still has users: ${users.map((u) => `${u} `).join('')}\n` +
+      `account ${accountId} still has users: ${users.map((userName) => `${userName} `).join('')}\n` +
         'delete them first with del-user.',
     );
   }

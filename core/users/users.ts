@@ -24,25 +24,27 @@ import {
 // tables. A missing store reads as an empty set; seq order keeps the
 // row order.
 
-// storeProfiles returns all profile rows in seq order, one user's
-// rows when the pair is given, or one account's when only acct is.
-export const storeProfiles = (
+// readProfiles returns all profile rows in seq order, one user's
+// rows when the pair is given, or one account's when only account is.
+export const readProfiles = (
   ctx: ServerContext,
-  acct?: string,
+  account?: string,
   user?: string,
 ): ProfileRow[] => {
-  return readStore(ctx.dataDb, (db) => listProfileRows(db, acct, user)) ?? [];
+  return (
+    readStore(ctx.dataDb, (db) => listProfileRows(db, account, user)) ?? []
+  );
 };
 
-// storeProfileRow returns null when the store or the row is missing.
-export const storeProfileRow = (
+// readProfileRow returns null when the store or the row is missing.
+export const readProfileRow = (
   ctx: ServerContext,
-  acct: string,
+  account: string,
   user: string,
   profile: string,
 ): ProfileRow | null => {
   return (
-    readStore(ctx.dataDb, (db) => getProfileRow(db, acct, user, profile)) ??
+    readStore(ctx.dataDb, (db) => getProfileRow(db, account, user, profile)) ??
     null
   );
 };
@@ -60,45 +62,54 @@ export interface ProfileRef {
 // an empty one.
 export const profileRefsOf = (rows: readonly ProfileRow[]): ProfileRef[] => {
   return rows
-    .filter((p) => p.acct !== '' && p.user !== '' && p.profile !== '')
-    .map((p): ProfileRef => ({
-      acct: p.acct,
-      profile: p.profile,
-      user: p.user,
+    .filter(
+      (profileRow) =>
+        profileRow.acct !== '' &&
+        profileRow.user !== '' &&
+        profileRow.profile !== '',
+    )
+    .map((profileRow): ProfileRef => ({
+      acct: profileRow.acct,
+      profile: profileRow.profile,
+      user: profileRow.user,
     }));
 };
 
 // profileRefsOf over ctx.dataDb.
-export const storeProfileRefs = (ctx: ServerContext): ProfileRef[] => {
-  return profileRefsOf(storeProfiles(ctx));
+export const readProfileRefs = (ctx: ServerContext): ProfileRef[] => {
+  return profileRefsOf(readProfiles(ctx));
 };
 
-// storeAccountUsers returns the account's user names in id order;
+// readAccountUserNames returns the account's user names sorted by user name;
 // a user="" row drops out — such rows only appear in imported stores.
-export const storeAccountUsers = (
+export const readAccountUserNames = (
   ctx: ServerContext,
-  acct: string,
+  account: string,
 ): string[] => {
   return (readStore(ctx.dataDb, listUserRows) ?? [])
-    .filter((r) => r.acct === acct && r.user !== '')
-    .map((r) => r.user);
+    .filter((userRow) => userRow.acct === account && userRow.user !== '')
+    .map((userRow) => userRow.user);
 };
 
-// requireStoreUser checks the pair exists in the store's users table:
+// requireUser checks the pair exists in the store's users table:
 // a missing pair throws 'not-found'. Argument shapes are not validated
 // here — a bad shape simply misses the lookup and reads as not-found;
 // commands that want 'invalid' check the shapes themselves.
-export const requireStoreUser = (
+export const requireUser = (
   ctx: ServerContext,
-  acct: string,
+  account: string,
   user: string,
 ): { acct: string; user: string } => {
   const exists =
-    readStore(ctx.dataDb, (db) => getUserRow(db, acct, user) !== null) ?? false;
+    readStore(ctx.dataDb, (db) => getUserRow(db, account, user) !== null) ??
+    false;
   if (!exists) {
-    throw new NxdError('not-found', `user not found: ${userKey(acct, user)}`);
+    throw new NxdError(
+      'not-found',
+      `user not found: ${userKey(account, user)}`,
+    );
   }
-  return { acct, user };
+  return { acct: account, user };
 };
 
 // ---------- typed read functions ----------
@@ -119,12 +130,12 @@ export interface ListedRow {
 // in seq order.
 export const listUsers = (ctx: ServerContext): ListedRow[] => {
   const limits = storeLimits(ctx);
-  return storeProfiles(ctx).map((p) => ({
-    account: p.acct,
-    accountLimit: limitValue(limits, `@${p.acct}`),
-    profile: p.profile,
-    user: p.user,
-    userLimit: limitValue(limits, userKey(p.acct, p.user)),
+  return readProfiles(ctx).map((profileRow) => ({
+    account: profileRow.acct,
+    accountLimit: limitValue(limits, `@${profileRow.acct}`),
+    profile: profileRow.profile,
+    user: profileRow.user,
+    userLimit: limitValue(limits, userKey(profileRow.acct, profileRow.user)),
   }));
 };
 
@@ -142,25 +153,25 @@ export interface UserDetails {
 // one row per profile.
 export const getUser = (
   ctx: ServerContext,
-  acct: string,
+  account: string,
   user: string,
 ): UserDetails => {
-  requireStoreUser(ctx, acct, user);
+  requireUser(ctx, account, user);
 
-  const rows = storeProfiles(ctx, acct, user);
+  const rows = readProfiles(ctx, account, user);
   const limits = storeLimits(ctx);
 
   const profiles: UserDetails['profiles'] = [];
-  for (const p of rows) {
-    profiles.push({ profile: p.profile });
+  for (const profileRow of rows) {
+    profiles.push({ profile: profileRow.profile });
   }
 
   return {
-    account: acct,
-    accountLimit: limitValue(limits, `@${acct}`),
+    account,
+    accountLimit: limitValue(limits, `@${account}`),
     profiles,
     user,
-    userLimit: limitValue(limits, userKey(acct, user)),
+    userLimit: limitValue(limits, userKey(account, user)),
   };
 };
 
@@ -169,31 +180,31 @@ export const getUser = (
 // 'invalid' for a bad id shape and 'not-found' for an unknown account.
 export const listAccountUsers = (
   ctx: ServerContext,
-  acct: string,
+  account: string,
 ): UserDetails[] => {
-  if (!isValidAccountId(acct)) {
-    throw new NxdError('invalid', `invalid account ID: ${acct}`);
+  if (!isValidAccountId(account)) {
+    throw new NxdError('invalid', `invalid account ID: ${account}`);
   }
-  const account =
-    readStore(ctx.dataDb, (db) => getAccountRow(db, acct)) ?? null;
-  if (account === null) {
-    throw new NxdError('not-found', `unknown account: ${acct}`);
+  const accountRow =
+    readStore(ctx.dataDb, (db) => getAccountRow(db, account)) ?? null;
+  if (accountRow === null) {
+    throw new NxdError('not-found', `unknown account: ${account}`);
   }
 
   const limits = storeLimits(ctx);
   const profilesByUser = new Map<string, string[]>();
-  for (const p of storeProfiles(ctx, acct)) {
-    const profiles = profilesByUser.get(p.user) ?? [];
-    profiles.push(p.profile);
-    profilesByUser.set(p.user, profiles);
+  for (const profileRow of readProfiles(ctx, account)) {
+    const profiles = profilesByUser.get(profileRow.user) ?? [];
+    profiles.push(profileRow.profile);
+    profilesByUser.set(profileRow.user, profiles);
   }
 
   return [...profilesByUser.entries()].map(([user, profiles]) => ({
-    account: acct,
-    accountLimit: limitValue(limits, `@${acct}`),
+    account,
+    accountLimit: limitValue(limits, `@${account}`),
     profiles: profiles.map((profile) => ({ profile })),
     user,
-    userLimit: limitValue(limits, userKey(acct, user)),
+    userLimit: limitValue(limits, userKey(account, user)),
   }));
 };
 
@@ -212,18 +223,18 @@ export interface ProfileInstall {
 // user.
 export const getProfile = (
   ctx: ServerContext,
-  acct: string,
+  account: string,
   user: string,
-  profArg: string,
+  profile: string,
 ): ProfileInstall => {
   const domain =
     parseEnvironmentFile(readIfExists(ctx.configEnv) ?? '').DOMAIN ?? '';
 
-  const row = storeProfileRow(ctx, acct, user, profArg);
+  const row = readProfileRow(ctx, account, user, profile);
   if (row === null) {
     throw new NxdError(
       'not-found',
-      `profile not found: ${userKey(acct, user)}/${profArg}`,
+      `profile not found: ${userKey(account, user)}/${profile}`,
     );
   }
 
@@ -233,7 +244,7 @@ export const getProfile = (
     dohUrl: buildDohUrl(row.sni),
     domain,
     dotName: row.sni,
-    profile: profArg,
+    profile,
     user,
   };
 };

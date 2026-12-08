@@ -10,7 +10,7 @@ import { updatedProfileLines } from '../../core/pure/format.ts';
 import { isValidName } from '../../core/pure/validate.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { errorText, NxdError } from '../../core/runtime/errors.ts';
-import { profileRefsOf, storeProfiles } from '../../core/users/users.ts';
+import { profileRefsOf, readProfiles } from '../../core/users/users.ts';
 
 export const main = async (
   ctx: ServerContext,
@@ -19,7 +19,7 @@ export const main = async (
 ): Promise<number> => {
   // one store read, in file order; the refs are each row's
   // acct/user/profile triple
-  const refs = profileRefsOf(storeProfiles(ctx));
+  const refs = profileRefsOf(readProfiles(ctx));
 
   let failed = 0;
   for (const ref of refs) {
@@ -29,13 +29,13 @@ export const main = async (
       if (!isValidName(ref.profile)) {
         throw new Error(`invalid name: ${ref.profile}`);
       }
-      const { enddate } = await updateProfile(
+      const { certificateEndDate } = await updateProfile(
         ctx,
         ref.acct,
         ref.user,
         ref.profile,
       );
-      for (const line of updatedProfileLines(ref.profile, enddate)) {
+      for (const line of updatedProfileLines(ref.profile, certificateEndDate)) {
         io.stdout.write(`${line}\n`);
       }
     } catch (err) {

@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
-  profileId,
-  profileTitle,
-  profileUuids,
+  buildProfileIdentifier,
+  formatProfileTitle,
+  readOrCreateProfileUuids,
   renderMobileconfig,
 } from '../../../core/profiles/mobileconfig.ts';
 import { makeCtx } from '../../helpers.ts';
@@ -17,12 +17,12 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const OPTS = {
+  configurationUuid: '66666666-7777-8888-9999-000000000000',
   dohUrl: 'https://s1.example.com/dns-query',
   id: 'fi.nxd.dns.a1x.liisa.default',
-  prof: 'default',
+  payloadUuid: '11111111-2222-3333-4444-555555555555',
+  profile: 'default',
   title: 'nxd.fi – Liisa (Recommended)',
-  uuid1: '11111111-2222-3333-4444-555555555555',
-  uuid2: '66666666-7777-8888-9999-000000000000',
 } as const;
 
 void test('renderMobileconfig default profile', () => {
@@ -63,7 +63,7 @@ void test('renderMobileconfig kids leaves the failover line blank', () => {
     ...OPTS,
     dohUrl: 'https://s2.example.com/dns-query',
     id: 'fi.nxd.dns.a1x.liisa.kids',
-    prof: 'kids',
+    profile: 'kids',
     title: 'nxd.fi – Liisa (Kids)',
   });
   assert.ok(xml.includes('<string>https://s2.example.com/dns-query</string>'));
@@ -74,33 +74,36 @@ void test('renderMobileconfig kids leaves the failover line blank', () => {
   assert.ok(xml.endsWith('</dict></plist>\n'));
 });
 
-void test('profileId', () => {
+void test('buildProfileIdentifier', () => {
   assert.equal(
-    profileId('a1x', 'liisa', 'default'),
+    buildProfileIdentifier('a1x', 'liisa', 'default'),
     'fi.nxd.dns.a1x.liisa.default',
   );
   assert.equal(
-    profileId('unknown', 'ghost', 'kids'),
+    buildProfileIdentifier('unknown', 'ghost', 'kids'),
     'fi.nxd.dns.unknown.ghost.kids',
   );
 });
 
-void test('profileTitle', () => {
+void test('formatProfileTitle', () => {
   // first-char upper; default → Recommended
   assert.equal(
-    profileTitle('liisa', 'default'),
+    formatProfileTitle('liisa', 'default'),
     'nxd.fi – Liisa (Recommended)',
   );
-  assert.equal(profileTitle('liisa', 'kids'), 'nxd.fi – Liisa (Kids)');
-  assert.equal(profileTitle('anna', 'default'), 'nxd.fi – Anna (Recommended)');
-  assert.equal(profileTitle('solo', 'work'), 'nxd.fi – Solo (Work)');
+  assert.equal(formatProfileTitle('liisa', 'kids'), 'nxd.fi – Liisa (Kids)');
+  assert.equal(
+    formatProfileTitle('anna', 'default'),
+    'nxd.fi – Anna (Recommended)',
+  );
+  assert.equal(formatProfileTitle('solo', 'work'), 'nxd.fi – Solo (Work)');
 });
 
-void test('profileUuids creates and reuses state', () => {
+void test('readOrCreateProfileUuids creates and reuses state', () => {
   const { ctx } = makeCtx();
   // point at a not-yet-created dir so the mkdir -p mode is observable
   ctx.profileStateDir = join(ctx.profileStateDir, 'state');
-  const [u1, u2] = profileUuids(ctx, 'a1x', 'liisa', 'kids');
+  const [u1, u2] = readOrCreateProfileUuids(ctx, 'a1x', 'liisa', 'kids');
   assert.match(u1, UUID_RE);
   assert.match(u2, UUID_RE);
   assert.notEqual(u1, u2);
@@ -109,30 +112,36 @@ void test('profileUuids creates and reuses state', () => {
   assert.equal(statSync(state).mode & 0o777, 0o600);
   assert.equal(statSync(ctx.profileStateDir).mode & 0o777, 0o700);
   // second call reuses the same uuids
-  assert.deepEqual(profileUuids(ctx, 'a1x', 'liisa', 'kids'), [u1, u2]);
+  assert.deepEqual(readOrCreateProfileUuids(ctx, 'a1x', 'liisa', 'kids'), [
+    u1,
+    u2,
+  ]);
 });
 
-void test('profileUuids rewrites an empty state file', () => {
+void test('readOrCreateProfileUuids rewrites an empty state file', () => {
   const { ctx } = makeCtx();
   const state = join(ctx.profileStateDir, 'a1x-liisa-kids.uuid');
   writeFileSync(state, '');
-  const [u1] = profileUuids(ctx, 'a1x', 'liisa', 'kids');
+  const [u1] = readOrCreateProfileUuids(ctx, 'a1x', 'liisa', 'kids');
   assert.match(u1, UUID_RE);
   assert.equal(readFileSync(state, 'utf8').split('\n').length, 3);
 });
 
-void test('profileUuids regenerates a malformed state file', () => {
+void test('readOrCreateProfileUuids regenerates a malformed state file', () => {
   const { ctx } = makeCtx();
   const state = join(ctx.profileStateDir, 'a1x-liisa-kids.uuid');
   // two valid uuid lines are reused verbatim
   const u1 = '11111111-2222-3333-4444-555555555555';
   const u2 = '66666666-7777-8888-9999-000000000000';
   writeFileSync(state, `${u1}\n${u2}\n`);
-  assert.deepEqual(profileUuids(ctx, 'a1x', 'liisa', 'kids'), [u1, u2]);
+  assert.deepEqual(readOrCreateProfileUuids(ctx, 'a1x', 'liisa', 'kids'), [
+    u1,
+    u2,
+  ]);
   // anything else regenerates a fresh pair and rewrites the file
   for (const bad of ['aaa\nbbb\nccc\n', 'onlyone\n']) {
     writeFileSync(state, bad);
-    const [v1, v2] = profileUuids(ctx, 'a1x', 'liisa', 'kids');
+    const [v1, v2] = readOrCreateProfileUuids(ctx, 'a1x', 'liisa', 'kids');
     assert.match(v1, UUID_RE);
     assert.match(v2, UUID_RE);
     assert.equal(readFileSync(state, 'utf8'), `${v1}\n${v2}\n`);

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { main } from '../../../commands/users/del-account.ts';
-import { accountRow } from '../../../core/accounts/accounts.ts';
+import { readAccountRow } from '../../../core/accounts/accounts.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import { openStore } from '../../../core/store/db.ts';
 import {
@@ -67,14 +67,14 @@ void test('del-account confirm outcomes', async () => {
   i1.stdin = inText('n\n', true);
   assert.equal(await runMain(main, ctx, ['c3z'], i1), 1);
   assert.equal(stdoutText(o1), 'cancelled\n');
-  assert.notEqual(accountRow(ctx, 'c3z'), null);
+  assert.notEqual(readAccountRow(ctx, 'c3z'), null);
   // EOF → silent exit 1 (bash read failure under set -e)
   const { err: e2, io: i2, out: o2 } = makeIo();
   i2.stdin = inText('y'); // partial line, no newline → EOF
   assert.equal(await runMain(main, ctx, ['c3z'], i2), 1);
   assert.equal(stdoutText(o2), '');
   assert.equal(stderrText(e2), '');
-  assert.notEqual(accountRow(ctx, 'c3z'), null);
+  assert.notEqual(readAccountRow(ctx, 'c3z'), null);
 });
 
 void test('del-account happy path', async () => {
@@ -97,8 +97,8 @@ void test('del-account happy path', async () => {
   assert.equal(await runMain(main, ctx, ['c3z'], io), 0);
   assert.ok(stderrText(err).includes('delete account c3z? (y/n) '));
   assert.equal(stdoutText(out), 'account c3z deleted.\n');
-  assert.equal(accountRow(ctx, 'c3z'), null);
-  assert.notEqual(accountRow(ctx, 'a1x'), null);
+  assert.equal(readAccountRow(ctx, 'c3z'), null);
+  assert.notEqual(readAccountRow(ctx, 'a1x'), null);
   const db = openStore(ctx.dataDb);
   try {
     assert.ok(
@@ -131,5 +131,5 @@ void test('del-account publish failure prints the stderrText line', async () => 
   assert.equal(await runMain(main, ctx, ['c3z'], io), 9);
   assert.ok(stderrText(err).includes('exited with code 9'));
   assert.equal(stdoutText(out), '');
-  assert.equal(accountRow(ctx, 'c3z'), null);
+  assert.equal(readAccountRow(ctx, 'c3z'), null);
 });

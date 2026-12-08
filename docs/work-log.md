@@ -1,3 +1,47 @@
+## [2026-12-07 22:35] [nxd] [main] readability R9e accounts users profiles
+
+**Objective & Rationale**: continue roadmap item 9 with R9e only: make `core/accounts`, `core/users` and `core/profiles` read like the API style with clear full-word names and plainer comments, without behavior, output or file-location changes.
+
+**Implementation Plan Summary**:
+- Plan: [readability-r9e-accounts-users-profiles.md](file:///Users/markus/nxd/.agents/plans/readability-r9e-accounts-users-profiles.md) — pre-approved by owner 2026-12-07; independent plan review round 1 clean.
+- Rename the account/user/profile helpers and local names across the eight target files, then update every caller, test, comment and current doc; SQL, CDB, audit and output text stay unchanged.
+
+**Walkthrough Summary**:
+- Plan drafted from the R9e scope and the `api/` style model; `check-plan.sh` printed `plan ok`.
+- Independent plan review found no findings; the plan is approved for implementation.
+- Renamed the account/user/profile helpers, constants and locals across the eight target files and propagated every caller, test, comment and current doc.
+- `npm run check` green; independent change review round 1 found one low comment wording issue, fixed; a final stale-name sweep found no old references.
+
+**Evidence**:
+- Verified: plan review round 1 no findings — `.agents/reports/plan-review-readability-r9e-accounts-users-profiles.md` read this session.
+- Verified: `check-plan.sh` printed `plan ok` — command output this session.
+- Verified: `npm run check` passed typecheck, ESLint, Prettier and 913/913 tests — command output this session.
+- Verified: change review round 1 had one low finding (comment said "id order" for name-sorted rows), fixed — `.agents/reports/verification-findings.md` read this session.
+- Verified: final stale-reference sweep reported `no stale references` — scout result this session.
+
+**Execution Rules**:
+- No behavior or output change; no file moves; update callers, tests and current docs in the same commit.
+
+**Current Status / TODOs**:
+- [x] write and review the R9e plan
+- [x] implement the approved renames and comment cleanup
+- [x] run local checks
+- [x] independent change review
+- [ ] commit and push
+- [ ] owner deploy verification
+
+**Blockers**: None
+
+**Files Modified**: 43 files — the eight `core/accounts`/`core/users`/`core/profiles` targets, propagation callers in `commands/` and `core/`, tests, current KI and manual docs, `docs/plans/roadmap.md`, `docs/work-log.md`
+**Plan**: /Users/markus/nxd/.agents/plans/readability-r9e-accounts-users-profiles.md
+**Git Context**: `edd6968` (head)
+**Cycle**: Started 2026-12-07 22:35; Finished -; Plan rounds 1; Change rounds 1; Owner steps -/-
+
+**Verification Status**: Not Verified
+**Pushed**: N/A
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-07 21:27] [nxd] [main] readability R9d cdb store
 
 **Objective & Rationale**: continue roadmap item 9 with R9d only: make `core/cdb` and `core/store` read like the API style with clear full-word helper names and plainer comments, without behavior, output or file-location changes.

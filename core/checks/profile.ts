@@ -12,7 +12,7 @@ import { lookupUserRecord } from '../cdb/decide.ts';
 import { profileKey, userKey } from '../pure/format.ts';
 import { isValidName } from '../pure/validate.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { requireStoreUser, storeProfiles } from '../users/users.ts';
+import { readProfiles, requireUser } from '../users/users.ts';
 
 export interface InspectProfile {
   profile: string;
@@ -28,12 +28,12 @@ export const getInspect = (
   ctx: ServerContext,
   spec: { account: string; profile?: string; user: string },
 ): InspectData => {
-  const pair = requireStoreUser(ctx, spec.account, spec.user);
+  const pair = requireUser(ctx, spec.account, spec.user);
   if (spec.profile !== undefined && !isValidName(spec.profile)) {
     throw new NxdError('invalid', `invalid name: ${spec.profile}`);
   }
 
-  const rows = storeProfiles(ctx, pair.acct, pair.user).filter(
+  const rows = readProfiles(ctx, pair.acct, pair.user).filter(
     (r) => spec.profile === undefined || r.profile === spec.profile,
   );
   if (spec.profile !== undefined && rows.length === 0) {

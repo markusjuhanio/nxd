@@ -23,7 +23,7 @@ import { parseEnvironmentFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { run } from '../runtime/exec.ts';
 import { forceRemoveFile, isFile, readIfExists } from '../runtime/fsx.ts';
-import { requireStoreUser, storeProfileRow } from '../users/users.ts';
+import { readProfileRow, requireUser } from '../users/users.ts';
 
 // the per-profile text table, verbatim.
 interface ProfileText {
@@ -109,7 +109,7 @@ export const buildPublicPage = async (
   const dlBase = env.DOMAIN ?? '';
   // resolve the pair + the existence check; a missing store resolves
   // to no users → user not found
-  const pair = requireStoreUser(ctx, acct, user);
+  const pair = requireUser(ctx, acct, user);
   const usr = userKey(pair.acct, pair.user);
   const outDir = ctx.publicBuiltDir;
   const liveDir = dirname(ctx.publicIndex);
@@ -119,7 +119,7 @@ export const buildPublicPage = async (
   const cardLines: string[] = [];
   const tabLines: string[] = [];
   for (const p of ['default', 'ads', 'threat', 'kids']) {
-    const row = storeProfileRow(ctx, pair.acct, pair.user, p);
+    const row = readProfileRow(ctx, pair.acct, pair.user, p);
     if (row === null) {
       continue; // no row → skip the profile
     }

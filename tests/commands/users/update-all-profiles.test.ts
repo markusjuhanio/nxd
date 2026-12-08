@@ -47,8 +47,8 @@ void test('update-all-profiles re-signs every row in order', async () => {
       '',
     ].join('\n'),
   );
-  // 4 profiles × (smime + install -d + install file); the enddate read
-  // is in-process now — no x509 spawn
+  // 4 profiles × (smime + install -d + install file); the certificate
+  // end date read is in-process now — no x509 spawn
   assert.equal(calls.length, 12);
   assert.equal(
     calls.filter((c) => c.argv[0] === programPaths.install).length,

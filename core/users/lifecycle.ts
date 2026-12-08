@@ -9,13 +9,13 @@
 // through writeStore.
 import type { ServerContext } from '../runtime/context.ts';
 
-import { accountRow } from '../accounts/accounts.ts';
+import { readAccountRow } from '../accounts/accounts.ts';
 import { applyLimit, storeLimits } from '../dnsdist/limits.ts';
 import { statsDrop, threatDrop } from '../dnsdist/stats.ts';
 import {
   type AddedProfile,
   addProfile,
-  checkProfileBind,
+  assertProfileUnbound,
   deleteProfile,
 } from '../profiles/lifecycle.ts';
 import { userKey } from '../pure/format.ts';
@@ -34,7 +34,7 @@ import {
   setProfileThreatlogOff,
 } from '../store/entities.ts';
 import { writeStore } from '../store/publish.ts';
-import { storeProfileRefs } from './users.ts';
+import { readProfileRefs } from './users.ts';
 
 export interface AddUserResult {
   added: AddedProfile[];
@@ -54,9 +54,9 @@ export interface AddUserResult {
 // is not rolled back.
 export const addUser = async (
   ctx: ServerContext,
-  acct: string,
+  account: string,
   name: string,
-  qps: string,
+  qpsLimit: string,
 ): Promise<AddUserResult> => {
   if (!isValidUserName(name)) {
     throw new NxdError(
@@ -65,49 +65,54 @@ export const addUser = async (
     );
   }
 
-  if (qps !== '' && !isValidQpsLimit(qps)) {
+  if (qpsLimit !== '' && !isValidQpsLimit(qpsLimit)) {
     throw new NxdError('invalid', 'limit must be a number');
   }
 
   // Only the account existence is checked here; the quota and
   // duplicate checks run inside addProfile's transaction through the
   // checks hook below.
-  const acctRow = accountRow(ctx, acct);
-  if (acctRow === null) {
-    throw new NxdError('not-found', `unknown account: ${acct}`);
+  const accountRow = readAccountRow(ctx, account);
+  if (accountRow === null) {
+    throw new NxdError('not-found', `unknown account: ${account}`);
   }
 
   // An addProfile failure propagates and addUser stops before the
   // limit write.
-  const first = await addProfile(ctx, acct, name, 'default', {
+  const first = await addProfile(ctx, account, name, 'default', {
     checks: (db) => {
-      const row = getAccountRow(db, acct);
+      const row = getAccountRow(db, account);
       if (row === null) {
-        throw new NxdError('not-found', `unknown account: ${acct}`);
+        throw new NxdError('not-found', `unknown account: ${account}`);
       }
 
-      const users = listUserRows(db).filter((r) => r.acct === acct).length;
-      const muN = parseInt64(row.maxUsers);
-      if (muN === null || BigInt(users) >= muN) {
+      const userCount = listUserRows(db).filter(
+        (userRow) => userRow.acct === account,
+      ).length;
+      const parsedMaxUsers = parseInt64(row.maxUsers);
+      if (parsedMaxUsers === null || BigInt(userCount) >= parsedMaxUsers) {
         throw new NxdError(
           'limit',
-          `user limit reached for ${acct} (${users}/${row.maxUsers})`,
+          `user limit reached for ${account} (${userCount}/${row.maxUsers})`,
         );
       }
 
-      const profs = listProfileRows(db, acct).length;
-      const mpN = parseInt64(row.maxProfiles);
-      if (mpN === null || BigInt(profs) + 2n > mpN) {
+      const profileCount = listProfileRows(db, account).length;
+      const parsedMaxProfiles = parseInt64(row.maxProfiles);
+      if (
+        parsedMaxProfiles === null ||
+        BigInt(profileCount) + 2n > parsedMaxProfiles
+      ) {
         throw new NxdError(
           'limit',
-          `profile limit reached for ${acct} (${profs}/${row.maxProfiles})`,
+          `profile limit reached for ${account} (${profileCount}/${row.maxProfiles})`,
         );
       }
 
-      if (getUserRow(db, acct, name) !== null) {
+      if (getUserRow(db, account, name) !== null) {
         throw new NxdError(
           'conflict',
-          `user already exists: ${userKey(acct, name)}`,
+          `user already exists: ${userKey(account, name)}`,
         );
       }
     },
@@ -116,18 +121,22 @@ export const addUser = async (
   // No checks hook here — the user exists now and addProfile's own
   // duplicate and account-quota checks still run inside its
   // transaction.
-  const none = await addProfile(ctx, acct, name, 'none');
+  const none = await addProfile(ctx, account, name, 'none');
 
   // An empty or zero qps writes no limit.
-  const qn = parseInt64(qps);
-  if (qn !== null && qn > 0n) {
-    await applyLimit(ctx, { acct, kind: 'user', user: name }, qps);
+  const parsedQps = parseInt64(qpsLimit);
+  if (parsedQps !== null && parsedQps > 0n) {
+    await applyLimit(
+      ctx,
+      { acct: account, kind: 'user', user: name },
+      qpsLimit,
+    );
   }
 
   return {
     added: [first, none],
-    limit: qn !== null && qn > 0n ? qps : null,
-    user: userKey(acct, name),
+    limit: parsedQps !== null && parsedQps > 0n ? qpsLimit : null,
+    user: userKey(account, name),
   };
 };
 
@@ -144,44 +153,52 @@ export interface DeleteUserResult {
 // user-level own-domain rows with it.
 export const deleteUser = async (
   ctx: ServerContext,
-  acct: string,
+  account: string,
   user: string,
-  opts?: { onDeleted?: (prof: string) => void; profs?: string[] },
+  opts?: {
+    onDeleted?: (profile: string) => void;
+    profiles?: string[];
+  },
 ): Promise<DeleteUserResult> => {
   // A command passes the list it printed in its prompt; API callers
   // omit it and the list comes from the store's profile rows in seq
   // order.
-  const list =
-    opts?.profs ??
-    storeProfileRefs(ctx)
-      .filter((r) => r.acct === acct && r.user === user)
-      .map((r) => r.profile);
-  if (list.length === 0) {
-    throw new NxdError('not-found', `user not found: ${userKey(acct, user)}`);
+  const profileNames =
+    opts?.profiles ??
+    readProfileRefs(ctx)
+      .filter(
+        (profileRef) => profileRef.acct === account && profileRef.user === user,
+      )
+      .map((profileRef) => profileRef.profile);
+  if (profileNames.length === 0) {
+    throw new NxdError(
+      'not-found',
+      `user not found: ${userKey(account, user)}`,
+    );
   }
 
   // The dnsdist BINDS guard runs up front: a bound profile anywhere
   // in the list refuses the whole delete before the first row is
   // touched.
-  for (const prof of list) {
-    checkProfileBind(ctx, acct, user, prof);
+  for (const profile of profileNames) {
+    assertProfileUnbound(ctx, account, user, profile);
   }
 
   // Each deleted profile is reported through onDeleted right away, so
   // a later failure cannot hide the progress already reported.
   const deleted: string[] = [];
-  for (const prof of list) {
+  for (const profile of profileNames) {
     try {
-      await deleteProfile(ctx, acct, user, prof);
+      await deleteProfile(ctx, account, user, profile);
     } catch (err) {
-      return { deleted, stopped: { cause: errorText(err), profile: prof } };
+      return { deleted, stopped: { cause: errorText(err), profile } };
     }
-    deleted.push(prof);
-    opts?.onDeleted?.(prof);
+    deleted.push(profile);
+    opts?.onDeleted?.(profile);
   }
 
-  if (storeLimits(ctx).has(userKey(acct, user))) {
-    await applyLimit(ctx, { acct, kind: 'user', user }, '0'); // a failure propagates
+  if (storeLimits(ctx).has(userKey(account, user))) {
+    await applyLimit(ctx, { acct: account, kind: 'user', user }, '0'); // a failure propagates
   }
 
   return { deleted };
@@ -193,7 +210,7 @@ export const deleteUser = async (
 // over profiles.stats_off.
 export const setUserStats = async (
   ctx: ServerContext,
-  acct: string,
+  account: string,
   user: string,
   mode: string,
 ): Promise<void> => {
@@ -205,27 +222,32 @@ export const setUserStats = async (
   await writeStore(
     ctx,
     (db) => {
-      if (getUserRow(db, acct, user) === null) {
+      if (getUserRow(db, account, user) === null) {
         throw new NxdError(
           'not-found',
-          `user not found: ${userKey(acct, user)}`,
+          `user not found: ${userKey(account, user)}`,
         );
       }
 
-      setProfileStatsOff(db, acct, user, mode === 'off');
-      return userKey(acct, user);
+      setProfileStatsOff(db, account, user, mode === 'off');
+      return userKey(account, user);
     },
-    { audit: `set-stats ${userKey(acct, user)} ${mode}` },
+    { audit: `set-stats ${userKey(account, user)} ${mode}` },
   );
 
   if (mode === 'off') {
-    statsDrop(ctx, acct, user, ctx.dependencies.nowMilliseconds ?? Date.now());
+    statsDrop(
+      ctx,
+      account,
+      user,
+      ctx.dependencies.nowMilliseconds ?? Date.now(),
+    );
   }
 };
 
 export const setUserThreatlog = async (
   ctx: ServerContext,
-  acct: string,
+  account: string,
   user: string,
   mode: string,
 ): Promise<void> => {
@@ -236,20 +258,25 @@ export const setUserThreatlog = async (
   await writeStore(
     ctx,
     (db) => {
-      if (getUserRow(db, acct, user) === null) {
+      if (getUserRow(db, account, user) === null) {
         throw new NxdError(
           'not-found',
-          `user not found: ${userKey(acct, user)}`,
+          `user not found: ${userKey(account, user)}`,
         );
       }
 
-      setProfileThreatlogOff(db, acct, user, mode === 'off');
-      return userKey(acct, user);
+      setProfileThreatlogOff(db, account, user, mode === 'off');
+      return userKey(account, user);
     },
-    { audit: `set-threats ${userKey(acct, user)} ${mode}` },
+    { audit: `set-threats ${userKey(account, user)} ${mode}` },
   );
 
   if (mode === 'off') {
-    threatDrop(ctx, acct, user, ctx.dependencies.nowMilliseconds ?? Date.now());
+    threatDrop(
+      ctx,
+      account,
+      user,
+      ctx.dependencies.nowMilliseconds ?? Date.now(),
+    );
   }
 };

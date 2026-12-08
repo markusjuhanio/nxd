@@ -33,7 +33,7 @@ import { blocklistEntries } from '../lists/blocklist.ts';
 import { whitelistRules } from '../lists/whitelist.ts';
 import { formatLocalIsoDateTime } from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
-import { usersCdbEntries } from '../users/users-cdb.ts';
+import { buildUsersCdbEntries } from '../users/users-cdb.ts';
 import { listSafesearchRows } from './catalog.ts';
 import { openStore, runStoreTransaction } from './db.ts';
 import { listDebugRows, listLimitRows, listProfileRows } from './entities.ts';
@@ -62,7 +62,7 @@ const collectSampledEntries = (
 // once at config load, so rate-limit's restart semantics keep working);
 // `safe/<target>` = the safesearch table's comma-joined addresses;
 // `dbg/<acct>/<user>` = the debug expiry the maintenance sweep watches
-// (last-in-seq-wins like usersCdbEntries); `statkeys` = the
+// (last-in-seq-wins like buildUsersCdbEntries); `statkeys` = the
 // comma-separated set of stats keys the sweep keeps (`_all` plus every
 // stats-on profile key, each in `acct/user/profile` form).
 export const buildConfigCdbEntries = (
@@ -112,7 +112,7 @@ export const publishUsersAndConfigCdb = async (
   context: ServerContext,
   db: DatabaseSync,
 ): Promise<BundleResult & { config: number; users: number }> => {
-  const { entries: userEntries, keys: userKeys } = usersCdbEntries(
+  const { entries: userEntries, keys: userKeys } = buildUsersCdbEntries(
     db,
     whitelistRules(context),
   );
@@ -219,7 +219,7 @@ export const publishFullCdbBundle = async (
     };
     const blockSamples: CdbEntry[] = [];
 
-    const { entries: userEntries, keys: userKeys } = usersCdbEntries(
+    const { entries: userEntries, keys: userKeys } = buildUsersCdbEntries(
       db,
       whitelistRules(context),
     );

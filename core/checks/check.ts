@@ -16,7 +16,7 @@ import type { FileCheckResult } from './files.ts';
 import type { ListsStatus } from './lists.ts';
 import type { DnsProbes } from './probes.ts';
 
-import { accountRows } from '../accounts/accounts.ts';
+import { readAccountRows } from '../accounts/accounts.ts';
 import { readCurrentBundleVersion } from '../cdb/bundle.ts';
 import { certDays, certEnddate, wildcardCrt } from '../dnsdist/certs.ts';
 import { readRatelimit } from '../dnsdist/ratelimit.ts';
@@ -31,7 +31,7 @@ import { type ScanDiscoveryRun, scanQueueDbPath } from '../scamwatch/queue.ts';
 import { scanQueueStatus } from '../scamwatch/status.ts';
 import { jobsStatus } from '../system/jobs.ts';
 import { checkUpdates, updatesStatus } from '../system/updates.ts';
-import { storeProfiles } from '../users/users.ts';
+import { readProfiles } from '../users/users.ts';
 import { checkFiles } from './files.ts';
 import { listsStatus } from './lists.ts';
 import {
@@ -141,7 +141,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   const crt = wildcardCrt(ctx);
   // the store's profile rows feed every scan below
   // (a missing store reads as empty)
-  const profRows = storeProfiles(ctx);
+  const profRows = readProfiles(ctx);
   const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
   const nowSec = Math.floor(nowMs / 1000);
   const selfPids = ownPidChain();
@@ -528,7 +528,7 @@ export const getCheck = async (ctx: ServerContext): Promise<CheckData> => {
   // the store (a missing store counts 0)
   const users = new Set(profRows.map((p) => p.user)).size;
   const profiles = profRows.length;
-  const accounts = accountRows(ctx).length;
+  const accounts = readAccountRows(ctx).length;
 
   // scam candidates awaiting review and per-source discovery last runs;
   // null when the queue DB is absent — scanQueueStatus's openScanQueue

@@ -18,7 +18,7 @@ import {
   listDebugRows,
 } from '../store/entities.ts';
 import { writeStore } from '../store/publish.ts';
-import { requireStoreUser } from '../users/users.ts';
+import { requireUser } from '../users/users.ts';
 
 // the on/off write path, order preserved: resolve +
 // user= check on the store's users table → nxd_public refusal → minutes
@@ -31,7 +31,7 @@ export const setDebug = async (
   user: string,
   minutesArg: string,
 ): Promise<{ expiresAt: number | null; user: string }> => {
-  const pair = requireStoreUser(ctx, acct, user);
+  const pair = requireUser(ctx, acct, user);
   const usr = userKey(pair.acct, pair.user);
 
   // the public profiles are shared, and the public page promises
@@ -85,7 +85,7 @@ export const getDebugState = (
   acct: string,
   user: string,
 ): { expiresAt: number; logPath: string; user: string } => {
-  const pair = requireStoreUser(ctx, acct, user);
+  const pair = requireUser(ctx, acct, user);
   const usr = userKey(pair.acct, pair.user);
   const nowSec = Math.floor(
     (ctx.dependencies.nowMilliseconds ?? Date.now()) / 1000,

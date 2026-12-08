@@ -13,11 +13,11 @@ import {
   listAccountUsers,
   listUsers,
   profileRefsOf,
-  requireStoreUser,
-  storeAccountUsers,
-  storeProfileRefs,
-  storeProfileRow,
-  storeProfiles,
+  readAccountUserNames,
+  readProfileRefs,
+  readProfileRow,
+  readProfiles,
+  requireUser,
 } from '../../../core/users/users.ts';
 import {
   ACCTS_C3Z,
@@ -231,10 +231,10 @@ const profRow = (user: string, acct: string) => ({
   user,
 });
 
-void test('storeProfiles returns profile rows in seq order', () => {
+void test('readProfiles returns profile rows in seq order', () => {
   const { ctx } = fixtureCtx();
   assert.deepEqual(
-    storeProfiles(ctx).map((p) => `${p.acct}/${p.user}/${p.profile}`),
+    readProfiles(ctx).map((p) => `${p.acct}/${p.user}/${p.profile}`),
     [
       'a1x/liisa/default',
       'a1x/liisa/kids',
@@ -243,7 +243,7 @@ void test('storeProfiles returns profile rows in seq order', () => {
     ],
   );
   assert.deepEqual(
-    storeProfiles(ctx, 'a1x', 'liisa').map((p) => p.profile),
+    readProfiles(ctx, 'a1x', 'liisa').map((p) => p.profile),
     ['default', 'kids'],
   );
   // seq order, not id order: b2y seeds before a1x here
@@ -255,18 +255,18 @@ void test('storeProfiles returns profile rows in seq order', () => {
     }),
   );
   assert.deepEqual(
-    storeProfiles(ctx2).map((p) => `${p.acct}/${p.user}`),
+    readProfiles(ctx2).map((p) => `${p.acct}/${p.user}`),
     ['b2y/anna', 'a1x/liisa'],
   );
   // a missing store degrades to an empty set
   const { ctx: ctx3 } = makeCtx({});
-  assert.deepEqual(storeProfiles(ctx3), []);
-  assert.deepEqual(storeProfiles(ctx3, 'a1x', 'liisa'), []);
+  assert.deepEqual(readProfiles(ctx3), []);
+  assert.deepEqual(readProfiles(ctx3, 'a1x', 'liisa'), []);
 });
 
-void test('storeProfileRow returns the row or null', () => {
+void test('readProfileRow returns the row or null', () => {
   const { ctx } = fixtureCtx();
-  assert.deepEqual(storeProfileRow(ctx, 'a1x', 'liisa', 'kids'), {
+  assert.deepEqual(readProfileRow(ctx, 'a1x', 'liisa', 'kids'), {
     acct: 'a1x',
     dl: 'p-bbbbbbbbbbbbbbbb',
     profile: 'kids',
@@ -275,19 +275,19 @@ void test('storeProfileRow returns the row or null', () => {
     threatlogOff: false,
     user: 'liisa',
   });
-  assert.equal(storeProfileRow(ctx, 'a1x', 'liisa', 'nope'), null);
-  assert.equal(storeProfileRow(ctx, 'a1x', 'ghost', 'default'), null);
+  assert.equal(readProfileRow(ctx, 'a1x', 'liisa', 'nope'), null);
+  assert.equal(readProfileRow(ctx, 'a1x', 'ghost', 'default'), null);
   const { ctx: ctx2 } = makeCtx({});
-  assert.equal(storeProfileRow(ctx2, 'a1x', 'liisa', 'kids'), null);
+  assert.equal(readProfileRow(ctx2, 'a1x', 'liisa', 'kids'), null);
 });
 
-void test("storeAccountUsers lists an account's users sorted", () => {
+void test("readAccountUserNames lists an account's users sorted", () => {
   const { ctx } = fixtureCtx();
-  assert.deepEqual(storeAccountUsers(ctx, 'a1x'), ['liisa', 'matti']);
-  assert.deepEqual(storeAccountUsers(ctx, 'b2y'), ['anna']);
-  assert.deepEqual(storeAccountUsers(ctx, 'none'), []);
+  assert.deepEqual(readAccountUserNames(ctx, 'a1x'), ['liisa', 'matti']);
+  assert.deepEqual(readAccountUserNames(ctx, 'b2y'), ['anna']);
+  assert.deepEqual(readAccountUserNames(ctx, 'none'), []);
   const { ctx: ctx2 } = makeCtx({});
-  assert.deepEqual(storeAccountUsers(ctx2, 'a1x'), []);
+  assert.deepEqual(readAccountUserNames(ctx2, 'a1x'), []);
   // a user="" row drops like accountUsers' [^"]+
   const { ctx: ctx3 } = makeCtx({});
   seedStore(
@@ -296,10 +296,10 @@ void test("storeAccountUsers lists an account's users sorted", () => {
       profiles: [{ ...profRow('', 'a1x'), profile: 'default' }],
     }),
   );
-  assert.deepEqual(storeAccountUsers(ctx3, 'a1x'), []);
+  assert.deepEqual(readAccountUserNames(ctx3, 'a1x'), []);
 });
 
-void test('profileRefsOf/storeProfileRefs drop empty fields', () => {
+void test('profileRefsOf/readProfileRefs drop empty fields', () => {
   // the old userProfilePairs/luaFields greps needed [^"]+ — a row with
   // user="" or profile="" produced no pair; the store rows themselves still list
   const { ctx } = makeCtx({});
@@ -318,19 +318,19 @@ void test('profileRefsOf/storeProfileRefs drop empty fields', () => {
     { acct: 'a1x', profile: 'default', user: 'liisa' },
     { acct: 'a1x', profile: 'kids', user: 'liisa' },
   ];
-  assert.deepEqual(profileRefsOf(storeProfiles(ctx)), want);
-  assert.deepEqual(storeProfileRefs(ctx), want);
-  assert.equal(storeProfiles(ctx).length, 4);
+  assert.deepEqual(profileRefsOf(readProfiles(ctx)), want);
+  assert.deepEqual(readProfileRefs(ctx), want);
+  assert.equal(readProfiles(ctx).length, 4);
 });
 
-void test('requireStoreUser returns the pair or reports missing', () => {
+void test('requireUser returns the pair or reports missing', () => {
   const { ctx } = fixtureCtx();
-  assert.deepEqual(requireStoreUser(ctx, 'a1x', 'liisa'), {
+  assert.deepEqual(requireUser(ctx, 'a1x', 'liisa'), {
     acct: 'a1x',
     user: 'liisa',
   });
   assert.throws(
-    () => requireStoreUser(ctx, 'a1x', 'ghost'),
+    () => requireUser(ctx, 'a1x', 'ghost'),
     (err) => {
       assert.ok(err instanceof NxdError);
       assert.equal(err.kind, 'not-found');
@@ -340,7 +340,7 @@ void test('requireStoreUser returns the pair or reports missing', () => {
   );
   // the pair is exact: liisa under b2y does not exist
   assert.throws(
-    () => requireStoreUser(ctx, 'b2y', 'liisa'),
+    () => requireUser(ctx, 'b2y', 'liisa'),
     (err) => {
       assert.ok(err instanceof NxdError);
       assert.equal(err.kind, 'not-found');
@@ -352,7 +352,7 @@ void test('requireStoreUser returns the pair or reports missing', () => {
   // not-found like the empty file did
   const { ctx: ctx3 } = makeCtx({});
   assert.throws(
-    () => requireStoreUser(ctx3, 'a1x', 'ghost'),
+    () => requireUser(ctx3, 'a1x', 'ghost'),
     (err) => {
       assert.ok(err instanceof NxdError);
       assert.equal(err.kind, 'not-found');

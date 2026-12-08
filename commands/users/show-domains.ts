@@ -12,11 +12,11 @@ import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 import {
   listOwnDomains,
-  ownStoreKey,
+  ownDomainKey,
   requireOwnDomain,
   resolveOwnTarget,
 } from '../../core/users/own-domains.ts';
-import { requireStoreUser, storeProfiles } from '../../core/users/users.ts';
+import { readProfiles, requireUser } from '../../core/users/users.ts';
 
 const USAGE =
   'usage: show-domains <account> <user> [profile|all]  or  @<account>';
@@ -48,8 +48,8 @@ export const main = (
     !args[0].startsWith('@') &&
     !args[1].startsWith('@')
   ) {
-    const { acct, user } = requireStoreUser(ctx, args[0], args[1]);
-    const rows = storeProfiles(ctx, acct, user);
+    const { acct, user } = requireUser(ctx, args[0], args[1]);
+    const rows = readProfiles(ctx, acct, user);
     const usr = userKey(acct, user);
     io.stdout.write(`own domains · ${usr}\n`);
 
@@ -99,7 +99,7 @@ export const main = (
   if (rest.length > 1 || domain !== null) {
     throw new NxdError('usage', USAGE);
   }
-  show(ctx, io, `own domains · ${t.label}`, ownStoreKey(t));
+  show(ctx, io, `own domains · ${t.label}`, ownDomainKey(t));
   return 0;
 };
 

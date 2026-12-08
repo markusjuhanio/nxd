@@ -36,20 +36,24 @@ import {
 // profiles.
 const INHERIT_ALLOW_PROFILES = new Set(['ads', 'default']);
 
-const ruleApplies = (p: ProfileRow, r: OwnDomainRow): boolean => {
-  switch (r.level) {
+const ruleApplies = (profile: ProfileRow, rule: OwnDomainRow): boolean => {
+  switch (rule.level) {
     case 'account':
-      if (r.acct !== p.acct) {
+      if (rule.acct !== profile.acct) {
         return false;
       }
       break;
     case 'user':
-      if (r.acct !== p.acct || r.user !== p.user) {
+      if (rule.acct !== profile.acct || rule.user !== profile.user) {
         return false;
       }
       break;
     case 'profile':
-      return r.acct === p.acct && r.user === p.user && r.profile === p.profile;
+      return (
+        rule.acct === profile.acct &&
+        rule.user === profile.user &&
+        rule.profile === profile.profile
+      );
     default:
       // A level the code does not know (a stale row) never applies.
       return false;
@@ -57,11 +61,11 @@ const ruleApplies = (p: ProfileRow, r: OwnDomainRow): boolean => {
 
   // At the account and user level, denies hit every profile of the
   // target while allows hit only default and ads.
-  return r.action === 'deny' || INHERIT_ALLOW_PROFILES.has(p.profile);
+  return rule.action === 'deny' || INHERIT_ALLOW_PROFILES.has(profile.profile);
 };
 
-const ownRules = (
-  p: ProfileRow,
+const mergeOwnRules = (
+  profile: ProfileRow,
   rows: OwnDomainRow[],
   globalAllow: readonly OwnDomainRule[],
 ): OwnDomainRule[] => {
@@ -70,51 +74,57 @@ const ownRules = (
   // The global allows (nxd-whitelist) seed the merge first: they
   // reach every profile, and an allow already in the map is never
   // overwritten below.
-  for (const r of globalAllow) {
-    merged.set(`${r.below ? 'regex' : 'exact'}:${r.name}`, r);
+  for (const rule of globalAllow) {
+    merged.set(`${rule.below ? 'regex' : 'exact'}:${rule.name}`, rule);
   }
 
-  for (const r of rows) {
-    if (!ruleApplies(p, r)) {
+  for (const rule of rows) {
+    if (!ruleApplies(profile, rule)) {
       continue;
     }
 
-    const key = `${r.kind}:${r.name}`;
+    const key = `${rule.kind}:${rule.name}`;
     const existing = merged.get(key);
     if (existing?.action === 'allow') {
       continue; // an allow already won this name+kind
     }
 
     merged.set(key, {
-      action: r.action,
-      below: r.kind === 'regex',
-      name: r.name,
+      action: rule.action,
+      below: rule.kind === 'regex',
+      name: rule.name,
     });
   }
 
   return [...merged.values()];
 };
 
-const qps = (v: string | undefined): number => {
-  const n = v === undefined ? 0 : Number(v);
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+const parseQpsLimit = (value: string | undefined): number => {
+  const parsed = value === undefined ? 0 : Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
 };
 
-export const usersCdbEntries = (
+export const buildUsersCdbEntries = (
   db: DatabaseSync,
   globalAllow: readonly OwnDomainRule[] = [],
 ): { entries: CdbEntry[]; keys: number } => {
   const limits = new Map(
-    listLimitRows(db).map((r) => [formatLimitRowKey(r), r.value]),
+    listLimitRows(db).map((limitRow) => [
+      formatLimitRowKey(limitRow),
+      limitRow.value,
+    ]),
   );
 
   const debug = new Map<string, number>();
-  for (const r of listDebugRows(db)) {
+  for (const debugRow of listDebugRows(db)) {
     // Rows come in seq order, so the last row for a user wins.
-    debug.set(userKey(r.acct, r.user), Number(r.epoch) || 0);
+    debug.set(
+      userKey(debugRow.acct, debugRow.user),
+      Number(debugRow.epoch) || 0,
+    );
   }
 
-  const own = listOwnDomainRows(db);
+  const ownDomainRows = listOwnDomainRows(db);
   const entries: CdbEntry[] = [];
   const seen = new Set<string>(); // hex keys — a collision between a sni and a u-alias keeps the first
   const push = (key: Buffer, value: Buffer): void => {
@@ -126,23 +136,29 @@ export const usersCdbEntries = (
     entries.push({ key, value });
   };
 
-  for (const p of listProfileRows(db)) {
-    const rec: UserRecord = {
-      accountLimit: qps(limits.get(`@${p.acct}`)),
-      acct: p.acct,
-      categories: buildCategoryMask(profileCategories(p.profile)),
-      debugUntil: debug.get(userKey(p.acct, p.user)) ?? 0,
-      ownRules: ownRules(p, own, globalAllow),
-      profile: p.profile,
-      statsOff: p.statsOff,
-      threatlogOff: p.threatlogOff,
-      user: p.user,
-      userLimit: qps(limits.get(userKey(p.acct, p.user))),
+  for (const profile of listProfileRows(db)) {
+    const record: UserRecord = {
+      accountLimit: parseQpsLimit(limits.get(`@${profile.acct}`)),
+      acct: profile.acct,
+      categories: buildCategoryMask(profileCategories(profile.profile)),
+      debugUntil: debug.get(userKey(profile.acct, profile.user)) ?? 0,
+      ownRules: mergeOwnRules(profile, ownDomainRows, globalAllow),
+      profile: profile.profile,
+      statsOff: profile.statsOff,
+      threatlogOff: profile.threatlogOff,
+      user: profile.user,
+      userLimit: parseQpsLimit(limits.get(userKey(profile.acct, profile.user))),
     };
 
-    const value = encodeUserRecord(rec);
-    push(Buffer.from(p.sni.toLowerCase(), 'utf8'), value);
-    push(Buffer.from(`u/${p.acct}/${p.user}/${p.profile}`, 'utf8'), value);
+    const value = encodeUserRecord(record);
+    push(Buffer.from(profile.sni.toLowerCase(), 'utf8'), value);
+    push(
+      Buffer.from(
+        `u/${profile.acct}/${profile.user}/${profile.profile}`,
+        'utf8',
+      ),
+      value,
+    );
   }
 
   return { entries, keys: entries.length };

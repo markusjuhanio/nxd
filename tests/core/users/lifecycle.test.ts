@@ -21,7 +21,7 @@ import {
   setUserStats,
   setUserThreatlog,
 } from '../../../core/users/lifecycle.ts';
-import { usersCdbEntries } from '../../../core/users/users-cdb.ts';
+import { buildUsersCdbEntries } from '../../../core/users/users-cdb.ts';
 import {
   doh200,
   FIXTURE,
@@ -80,7 +80,7 @@ void test('addUser returns {added, limit, user}', async () => {
     assert.ok(rows.every((p) => !p.statsOff && p.threatlogOff));
     // the none record carries an empty category mask — it filters
     // no blocklist categories (PROFILE_CATEGORY_SETS has no 'none')
-    const { entries } = usersCdbEntries(db);
+    const { entries } = buildUsersCdbEntries(db);
     const noneRec = entries
       .map((e) => decodeUserRecord(e.value))
       .find(
@@ -198,7 +198,7 @@ void test('deleteUser returns deleted/stopped and kinds', async () => {
   // deletes exactly those profiles
   const { ctx: ctx3 } = fixtureCtx({ rows: { profiles: LIFE_PROFILES } });
   ctx3.dependencies.runner = lifeRunner().runner;
-  const res3 = await deleteUser(ctx3, 'a1x', 'liisa', { profs: ['kids'] });
+  const res3 = await deleteUser(ctx3, 'a1x', 'liisa', { profiles: ['kids'] });
   assert.deepEqual(res3.deleted, ['kids']);
   const db3 = openStore(ctx3.dataDb);
   try {
@@ -230,7 +230,7 @@ void test('deleteUser returns deleted/stopped and kinds', async () => {
     },
   ]);
   const res2 = await deleteUser(ctx2, 'a1x', 'liisa', {
-    profs: ['default', 'gone'],
+    profiles: ['default', 'gone'],
   });
   assert.deepEqual(res2.deleted, ['default']);
   assert.deepEqual(res2.stopped, {
