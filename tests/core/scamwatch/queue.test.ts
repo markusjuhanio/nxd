@@ -19,14 +19,11 @@ import {
 } from '../../../core/lists/entries.ts';
 import { canonicalizeScanHost } from '../../../core/lists/host.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
+import { budgetHostOf, scanPrecheck } from '../../../core/scamwatch/intake.ts';
 import {
-  scanBudgetHost,
-  scanPrecheck,
-} from '../../../core/scamwatch/intake.ts';
-import {
-  discoveryGet,
-  discoveryList,
-  discoveryMark,
+  getDiscoveryRow,
+  listDiscoveryRows,
+  markDiscoverySeen,
   markScanReviewed,
   scanQueueDbPath,
 } from '../../../core/scamwatch/queue.ts';
@@ -164,11 +161,11 @@ void test('canonicalizeScanHost reduces URLs to lowercase hosts and rejects IPs'
   );
 });
 
-void test('scanBudgetHost groups approximate registrable domains', () => {
-  assert.equal(scanBudgetHost('www.example.fi'), 'example.fi');
-  assert.equal(scanBudgetHost('example.fi'), 'example.fi');
-  assert.equal(scanBudgetHost('x.example.co.uk'), 'example.co.uk');
-  assert.equal(scanBudgetHost('deep.x.example.com'), 'example.com');
+void test('budgetHostOf groups approximate registrable domains', () => {
+  assert.equal(budgetHostOf('www.example.fi'), 'example.fi');
+  assert.equal(budgetHostOf('example.fi'), 'example.fi');
+  assert.equal(budgetHostOf('x.example.co.uk'), 'example.co.uk');
+  assert.equal(budgetHostOf('deep.x.example.com'), 'example.com');
 });
 
 void test('prechecks answer blocked, official and clear NXDOMAIN only', async () => {
@@ -469,7 +466,7 @@ void test('submitBackgroundScan persists the background lane and source, then su
   assert.equal(row.lane, 'background');
   assert.equal(row.source, 'ct');
   // the host seen-row carries the source and the test clock
-  const seen = discoveryGet(ctx, 'host', 'found.example.net');
+  const seen = getDiscoveryRow(ctx, 'host', 'found.example.net');
   assert.equal(seen?.source, 'ct');
   assert.equal(seen.seenMs, NOW);
   // a repeat inside the 30-day window never reaches the queue
@@ -484,7 +481,7 @@ void test('the background lane cap leaves user capacity free', async () => {
   const blocked = await submitBackgroundScan(ctx, 'extra.example.com', 'ct');
   assert.equal(blocked.kind, 'queue-full');
   // queue-full is not terminal: the host is not seen-suppressed
-  assert.equal(discoveryGet(ctx, 'host', 'extra.example.com'), undefined);
+  assert.equal(getDiscoveryRow(ctx, 'host', 'extra.example.com'), undefined);
   // a user submission still queues — the cap counts lanes separately
   const user = await submitScan(ctx, 'manual.example.com');
   assert.equal(user.kind, 'queued');
@@ -504,7 +501,7 @@ void test('backoff is not terminal for background seen-marking', async () => {
     'traficom',
   );
   assert.equal(again.kind, 'backoff');
-  assert.equal(discoveryGet(ctx, 'host', 'flaky.example.com'), undefined);
+  assert.equal(getDiscoveryRow(ctx, 'host', 'flaky.example.com'), undefined);
 });
 
 void test('a user re-submit promotes a queued background row to the user lane', async () => {
@@ -627,8 +624,8 @@ void test('scanQueueStatus aggregates sources, candidates and reviewCandidates',
     1,
   );
   // kind='source' rows surface as per-source last-run times
-  discoveryMark(ctx, 'source', 'ct', '', 'ct');
-  discoveryMark(ctx, 'source', 'traficom', '', 'traficom');
+  markDiscoverySeen(ctx, 'source', 'ct', '', 'ct');
+  markDiscoverySeen(ctx, 'source', 'traficom', '', 'traficom');
   assert.deepEqual(scanQueueStatus(ctx).discoveryRuns, [
     { lastMs: NOW, source: 'ct' },
     { lastMs: NOW, source: 'traficom' },
@@ -671,14 +668,14 @@ void test('a fresh rescan resets reviewed_ms to zero', async () => {
 
 void test("kind='flag' discovery rows store and retrieve the detail text", () => {
   const { ctx } = scanCtx();
-  discoveryMark(
+  markDiscoverySeen(
     ctx,
     'flag',
     'https://www.kyberturvallisuuskeskus.fi/a/1',
     'Uusi huijaus liikkeellä',
     'traficom',
   );
-  const got = discoveryGet(
+  const got = getDiscoveryRow(
     ctx,
     'flag',
     'https://www.kyberturvallisuuskeskus.fi/a/1',
@@ -686,12 +683,12 @@ void test("kind='flag' discovery rows store and retrieve the detail text", () =>
   assert.equal(got?.detail, 'Uusi huijaus liikkeellä');
   assert.equal(got.source, 'traficom');
   assert.equal(got.seenMs, NOW);
-  const list = discoveryList(ctx, 'flag');
+  const list = listDiscoveryRows(ctx, 'flag');
   assert.equal(list.length, 1);
   assert.equal(list[0].detail, 'Uusi huijaus liikkeellä');
   // non-flag kinds keep an empty detail
-  discoveryMark(ctx, 'host', 'plain.example.com', '', 'ct');
-  assert.equal(discoveryGet(ctx, 'host', 'plain.example.com')?.detail, '');
+  markDiscoverySeen(ctx, 'host', 'plain.example.com', '', 'ct');
+  assert.equal(getDiscoveryRow(ctx, 'host', 'plain.example.com')?.detail, '');
 });
 
 // --- roadmap 6d-2: revalidation, auto-publish, review verdicts ---------

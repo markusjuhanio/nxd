@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { main } from '../../../commands/checks/scan-queue.ts';
 import { formatLocalDate } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
-import { discoveryMark } from '../../../core/scamwatch/queue.ts';
+import { markDiscoverySeen } from '../../../core/scamwatch/queue.ts';
 import {
   requestScanRevalidation,
   submitBackgroundScan,
@@ -195,7 +195,7 @@ void test('scan-queue shows the source row per queue row', async () => {
 void test('scan-queue discovery block shows per-source counts and flag links', async () => {
   const { ctx } = queueCtx();
   await submitBackgroundScan(ctx, 'ct-host.example.net', 'ct');
-  discoveryMark(
+  markDiscoverySeen(
     ctx,
     'flag',
     'https://www.kyberturvallisuuskeskus.fi/a/1',

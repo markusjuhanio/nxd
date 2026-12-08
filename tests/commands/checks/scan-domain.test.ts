@@ -317,7 +317,7 @@ void test('scan-domain reuses the cached result once the block is lifted', async
   assert.ok(text.includes('  answer       · reused cached scan result\n'));
   assert.ok(text.includes('  outcome      · scam\n'));
   assert.ok(text.includes('  verdict      · candidate\n'));
-  // scam outcomes cache for 6h (markDone, core/scamwatch/queue.ts)
+  // scam outcomes cache for 6h (markScanDone, core/scamwatch/worker.ts)
   assert.ok(
     text.includes(
       `  cache until  · ${formatLocalDateTime(NOW + 6 * 3600 * 1000)}\n`,

@@ -20,32 +20,32 @@ import { errorText, NxdError } from '../runtime/errors.ts';
 import { readIfExists, withFileLock } from '../runtime/fsx.ts';
 import { scanPrecheck } from './intake.ts';
 import {
-  budgetAllows,
-  getRow,
-  LOCK_BUSY,
+  budgetAllowsScan,
+  getScanQueueRow,
   openScanQueue,
+  parseScanQueueRow,
   QUEUED_EXPIRY_MS,
   readScanBudgets,
   recordScanStart,
   recordScanUsage,
-  rowOf,
-  SCAN_ROW_FIELDS,
+  SCAN_QUEUE_COLUMNS,
   type ScanQueueRow,
   type ScanWorkerResult,
   STALE_SCANNING_MS,
+  WORKER_BUSY_MESSAGE,
 } from './queue.ts';
 import { scanDomainAttempt } from './scanner.ts';
 
-const shortError = (ctx: ServerContext, err: unknown): string => {
-  let text = Array.from(errorText(err).split('\n', 1)[0], (ch) => {
-    const code = ch.codePointAt(0) ?? 0;
-    return code < 32 || code === 127 ? ' ' : ch;
+const scanErrorText = (context: ServerContext, err: unknown): string => {
+  let text = Array.from(errorText(err).split('\n', 1)[0], (character) => {
+    const codePoint = character.codePointAt(0) ?? 0;
+    return codePoint < 32 || codePoint === 127 ? ' ' : character;
   })
     .join('')
     .trim()
     .slice(0, 160);
 
-  const env = parseEnvironmentFile(readIfExists(ctx.devinApiEnv) ?? '');
+  const env = parseEnvironmentFile(readIfExists(context.devinApiEnv) ?? '');
   for (const secret of [env.DEVIN_API_KEY, env.DEVIN_ORG_ID]) {
     if (secret !== undefined && secret !== '') {
       text = text.split(secret).join('[redacted]');
@@ -55,7 +55,7 @@ const shortError = (ctx: ServerContext, err: unknown): string => {
   return text === '' ? 'scan failed' : text;
 };
 
-const markError = (
+const markScanError = (
   db: DatabaseSync,
   host: string,
   nowMs: number,
@@ -80,16 +80,16 @@ const markError = (
     host,
   );
 
-  return getRow(db, host) as ScanQueueRow;
+  return getScanQueueRow(db, host) as ScanQueueRow;
 };
 
-const markDone = (
+const markScanDone = (
   db: DatabaseSync,
   host: string,
   nowMs: number,
   result: ScanAttemptSuccess,
 ): ScanQueueRow => {
-  const cacheHours =
+  const cacheTtlHours =
     result.output.outcome === 'legitimate'
       ? 72
       : result.output.outcome === 'scam' || result.output.outcome === 'unclear'
@@ -104,7 +104,7 @@ const markDone = (
     result.output.outcome,
     result.evaluation.verdict,
     nowMs,
-    cacheHours === 0 ? 0 : nowMs + cacheHours * 3600 * 1000,
+    cacheTtlHours === 0 ? 0 : nowMs + cacheTtlHours * 3600 * 1000,
     result.sessionId,
     result.acusConsumed,
     result.onDemandUsage,
@@ -112,26 +112,26 @@ const markDone = (
     host,
   );
 
-  return getRow(db, host) as ScanQueueRow;
+  return getScanQueueRow(db, host) as ScanQueueRow;
 };
 
 // Process at most one queued row under the scanDir pid lock. The lock is
 // non-blocking: an overlapping cron or inline caller gets 'busy' instead of
 // piling up behind the active worker.
 export const processScanQueue = async (
-  ctx: ServerContext,
+  context: ServerContext,
 ): Promise<ScanWorkerResult> => {
-  mkdirSync(ctx.scanDir, { recursive: true });
-  chmodSync(ctx.scanDir, 0o700);
+  mkdirSync(context.scanDir, { recursive: true });
+  chmodSync(context.scanDir, 0o700);
   try {
     return await withFileLock(
-      ctx,
-      join(ctx.scanDir, '.worker.lock'),
-      { busy: LOCK_BUSY, waitMs: 0 },
+      context,
+      join(context.scanDir, '.worker.lock'),
+      { busy: WORKER_BUSY_MESSAGE, waitMs: 0 },
       async () => {
-        const db = openScanQueue(ctx);
+        const db = openScanQueue(context);
         try {
-          const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
+          const nowMs = context.dependencies.nowMilliseconds ?? Date.now();
           db.prepare(
             "UPDATE scan_queue SET state = 'error', scan_finished_ms = ?, " +
               "cache_until_ms = 0, error = 'scan worker timed out', updated_ms = ? " +
@@ -141,22 +141,23 @@ export const processScanQueue = async (
             "DELETE FROM scan_queue WHERE state = 'queued' AND created_ms < ?",
           ).run(nowMs - QUEUED_EXPIRY_MS);
 
-          const rows = db
+          const queuedRows = db
             .prepare(
-              `SELECT ${SCAN_ROW_FIELDS} FROM scan_queue WHERE state = 'queued' ` +
+              `SELECT ${SCAN_QUEUE_COLUMNS} FROM scan_queue WHERE state = 'queued' ` +
                 "ORDER BY CASE lane WHEN 'user' THEN 0 ELSE 1 END, created_ms ASC",
             )
             .all()
-            .map(rowOf);
-          if (rows.length === 0) {
+            .map(parseScanQueueRow);
+          if (queuedRows.length === 0) {
             return { kind: 'none' };
           }
 
-          const budgets = readScanBudgets(ctx);
-          let budgetRow: ScanQueueRow | undefined;
-          let precheckHit: { host: string; precheck: ScanPrecheck } | undefined;
-          for (const row of rows) {
-            let precheck = await scanPrecheck(ctx, row.host);
+          const budgets = readScanBudgets(context);
+          let skippedByBudget: ScanQueueRow | undefined;
+          let skippedByPrecheck:
+            { host: string; precheck: ScanPrecheck } | undefined;
+          for (const row of queuedRows) {
+            let precheck = await scanPrecheck(context, row.host);
             if (row.revalidateMs > 0) {
               if (precheck === 'blocked') {
                 // the block is the scan entry being revalidated — scan anyway
@@ -168,23 +169,23 @@ export const processScanQueue = async (
                   row.host,
                 );
                 try {
-                  await closeScanEntryAfterRevalidation(ctx, row.host);
+                  await closeScanEntryAfterRevalidation(context, row.host);
                 } catch {
                   // close failure → the entry expires on schedule
                 }
-                precheckHit ??= { host: row.host, precheck };
+                skippedByPrecheck ??= { host: row.host, precheck };
                 continue;
               }
             }
 
             if (precheck !== 'none') {
               db.prepare('DELETE FROM scan_queue WHERE host = ?').run(row.host);
-              precheckHit ??= { host: row.host, precheck };
+              skippedByPrecheck ??= { host: row.host, precheck };
               continue;
             }
 
-            if (!budgetAllows(db, row, budgets, nowMs)) {
-              budgetRow ??= row;
+            if (!budgetAllowsScan(db, row, budgets, nowMs)) {
+              skippedByBudget ??= row;
               continue;
             }
 
@@ -196,60 +197,66 @@ export const processScanQueue = async (
             ).run(nowMs, '', nowMs, row.host);
 
             try {
-              const attempt = await scanDomainAttempt(ctx, row.host);
-              const finishMs = ctx.dependencies.nowMilliseconds ?? Date.now();
+              const scanAttempt = await scanDomainAttempt(context, row.host);
+              const finishMs =
+                context.dependencies.nowMilliseconds ?? Date.now();
 
               recordScanUsage(
                 db,
                 attemptId,
-                attempt.acusConsumed,
-                attempt.onDemandUsage,
+                scanAttempt.acusConsumed,
+                scanAttempt.onDemandUsage,
               );
 
-              if (attempt.ok) {
-                if (attempt.output.outcome === 'error') {
-                  markError(db, row.host, finishMs, 'scan outcome error', {
-                    acus: attempt.acusConsumed,
-                    cost: attempt.onDemandUsage,
-                    sessionId: attempt.sessionId,
+              if (scanAttempt.ok) {
+                if (scanAttempt.output.outcome === 'error') {
+                  markScanError(db, row.host, finishMs, 'scan outcome error', {
+                    acus: scanAttempt.acusConsumed,
+                    cost: scanAttempt.onDemandUsage,
+                    sessionId: scanAttempt.sessionId,
                   });
                   db.prepare(
                     'UPDATE scan_queue SET outcome = ?, verdict = ? WHERE host = ?',
                   ).run(
-                    attempt.output.outcome,
-                    attempt.evaluation.verdict,
+                    scanAttempt.output.outcome,
+                    scanAttempt.evaluation.verdict,
                     row.host,
                   );
                   return {
                     host: row.host,
                     kind: 'scan-error',
-                    row: getRow(db, row.host) as ScanQueueRow,
+                    row: getScanQueueRow(db, row.host) as ScanQueueRow,
                   };
                 }
 
-                const done = markDone(db, row.host, finishMs, attempt);
+                const doneRow = markScanDone(
+                  db,
+                  row.host,
+                  finishMs,
+                  scanAttempt,
+                );
 
                 // a candidate verdict publishes itself; a revalidation
                 // reject closes the entry early. Both are best-effort:
                 // a missed publish shows up in scan-review, an unclosed
                 // entry just expires on schedule.
-                if (attempt.evaluation.verdict === 'candidate') {
+                if (scanAttempt.evaluation.verdict === 'candidate') {
                   try {
-                    await publishScanEntry(ctx, {
-                      brandKey: attempt.evaluation.brandKey ?? '',
+                    await publishScanEntry(context, {
+                      brandKey: scanAttempt.evaluation.brandKey ?? '',
                       firstSeenMs: row.createdMs,
                       host: row.host,
-                      sessionId: attempt.sessionId,
+                      sessionId: scanAttempt.sessionId,
                     });
                   } catch {
                     // publish failure → the row stays an unreviewed candidate
                   }
                 } else if (
-                  done.revalidateMs > 0 &&
-                  attempt.evaluation.verdict === 'rejected'
+                  doneRow.revalidateMs > 0 &&
+                  scanAttempt.evaluation.verdict === 'rejected'
                 ) {
                   try {
-                    await closeScanEntryAfterRevalidation(ctx, row.host);
+                    await closeScanEntryAfterRevalidation(context, row.host);
                   } catch {
                     // close failure → the entry expires on schedule
                   }
@@ -257,38 +264,53 @@ export const processScanQueue = async (
                 return {
                   host: row.host,
                   kind: 'scanned',
-                  result: attempt,
-                  row: done,
+                  result: scanAttempt,
+                  row: doneRow,
                 };
               }
 
-              const failed = markError(db, row.host, finishMs, attempt.error, {
-                acus: attempt.acusConsumed,
-                cost: attempt.onDemandUsage,
-                sessionId: attempt.sessionId,
-              });
-              return { host: row.host, kind: 'scan-error', row: failed };
-            } catch (err) {
-              const finishMs = ctx.dependencies.nowMilliseconds ?? Date.now();
-              const failed = markError(
+              const failedRow = markScanError(
                 db,
                 row.host,
                 finishMs,
-                shortError(ctx, err),
+                scanAttempt.error,
+                {
+                  acus: scanAttempt.acusConsumed,
+                  cost: scanAttempt.onDemandUsage,
+                  sessionId: scanAttempt.sessionId,
+                },
               );
-              return { host: row.host, kind: 'scan-error', row: failed };
+              return {
+                host: row.host,
+                kind: 'scan-error',
+                row: failedRow,
+              };
+            } catch (err) {
+              const finishMs =
+                context.dependencies.nowMilliseconds ?? Date.now();
+              const failedRow = markScanError(
+                db,
+                row.host,
+                finishMs,
+                scanErrorText(context, err),
+              );
+              return {
+                host: row.host,
+                kind: 'scan-error',
+                row: failedRow,
+              };
             }
           }
 
-          if (budgetRow !== undefined) {
-            return { host: budgetRow.host, kind: 'budget' };
+          if (skippedByBudget !== undefined) {
+            return { host: skippedByBudget.host, kind: 'budget' };
           }
 
-          if (precheckHit !== undefined) {
+          if (skippedByPrecheck !== undefined) {
             return {
-              host: precheckHit.host,
+              host: skippedByPrecheck.host,
               kind: 'precheck',
-              precheck: precheckHit.precheck,
+              precheck: skippedByPrecheck.precheck,
             };
           }
 
@@ -299,7 +321,7 @@ export const processScanQueue = async (
       },
     );
   } catch (err) {
-    if (err instanceof NxdError && err.message === LOCK_BUSY) {
+    if (err instanceof NxdError && err.message === WORKER_BUSY_MESSAGE) {
       return { kind: 'busy' };
     }
     throw err;

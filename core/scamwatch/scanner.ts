@@ -1,7 +1,7 @@
 // core/scamwatch/scanner.ts — one Devin cloud-browser scam scan: config
 // from /etc/devin-api.env, session create/poll capped at 3 ACU and
 // 15 minutes, strict structured-output validation, fixed local verdict,
-// and root-only JSON/review artifacts under ctx.scanDir. The Devin token
+// and root-only JSON/review artifacts under context.scanDir. The Devin token
 // is only an in-process Authorization header; it is never written to the
 // artifacts or passed to a child process. Nothing here changes DNS or the
 // blocklist.
@@ -15,7 +15,8 @@ import { parseEnvironmentFile } from '../runtime/config.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { atomicWrite, readIfExists } from '../runtime/fsx.ts';
 import {
-  asRecord,
+  asObject,
+  cleanScanText,
   evaluateScanOutput,
   parseScanOutput,
   SCAM_BRANDS,
@@ -23,7 +24,6 @@ import {
   type ScanOutput,
   scanReviewSummary,
   type ScanStoredResult,
-  scanText,
 } from './verdicts.ts';
 
 // minimal fetch surface — tests inject a fake; global fetch satisfies it
@@ -64,8 +64,8 @@ export interface DevinSession {
   url: string;
 }
 
-const API_BASE = 'https://api.devin.ai/v3/organizations';
-const API_TIMEOUT_MS = 30_000;
+const DEVIN_API_BASE = 'https://api.devin.ai/v3/organizations';
+const DEVIN_API_TIMEOUT_MS = 30_000;
 const DEVIN_MODE_VALUES = [
   'fast',
   'fast-ultra',
@@ -120,61 +120,64 @@ const SCAN_OUTPUT_SCHEMA = {
 
 const validSessionUrl = (value: string): boolean =>
   value.startsWith('https://') &&
-  Array.from(value).every((ch) => {
-    const code = ch.codePointAt(0) ?? 0;
-    return code > 32 && code !== 127;
+  Array.from(value).every((character) => {
+    const codePoint = character.codePointAt(0) ?? 0;
+    return codePoint > 32 && codePoint !== 127;
   });
 
 export const parseSession = (value: unknown): DevinSession => {
-  const obj = asRecord(value);
-  const bad = (field: string): never => {
+  const record = asObject(value);
+  const invalidApiResponse = (field: string): never => {
     throw new NxdError('failed', `devin api response invalid: ${field}`);
   };
-  if (obj === null) {
-    bad('object');
+  if (record === null) {
+    return invalidApiResponse('object');
   }
 
-  const rec = obj as Record<string, unknown>;
   if (
-    typeof rec.session_id !== 'string' ||
-    !SESSION_ID_RE.test(rec.session_id)
+    typeof record.session_id !== 'string' ||
+    !SESSION_ID_RE.test(record.session_id)
   ) {
-    bad('session_id');
+    invalidApiResponse('session_id');
   }
-  if (typeof rec.url !== 'string' || !validSessionUrl(rec.url)) {
-    bad('url');
+  if (typeof record.url !== 'string' || !validSessionUrl(record.url)) {
+    invalidApiResponse('url');
   }
-  if (typeof rec.status !== 'string' || !/^[a-z_]+$/.test(rec.status)) {
-    bad('status');
+  if (typeof record.status !== 'string' || !/^[a-z_]+$/.test(record.status)) {
+    invalidApiResponse('status');
   }
 
   const usageNumber = (field: string): null | number => {
-    const value = rec[field];
-    if (value === undefined || value === null) {
+    const fieldValue = record[field];
+    if (fieldValue === undefined || fieldValue === null) {
       return null;
     }
-    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
-      bad(field);
+    if (
+      typeof fieldValue !== 'number' ||
+      !Number.isFinite(fieldValue) ||
+      fieldValue < 0
+    ) {
+      invalidApiResponse(field);
     }
-    return value as number;
+    return fieldValue as number;
   };
   return {
     acus_consumed: usageNumber('acus_consumed'),
     on_demand_usage: usageNumber('on_demand_usage'),
-    session_id: rec.session_id as string,
-    status: rec.status as string,
+    session_id: record.session_id as string,
+    status: record.status as string,
     status_detail:
-      typeof rec.status_detail === 'string' &&
-      /^[a-z_]+$/.test(rec.status_detail)
-        ? rec.status_detail
+      typeof record.status_detail === 'string' &&
+      /^[a-z_]+$/.test(record.status_detail)
+        ? record.status_detail
         : '',
-    structured_output: rec.structured_output,
-    url: rec.url as string,
+    structured_output: record.structured_output,
+    url: record.url as string,
   };
 };
 
-const apiJson = async (
-  fetchFn: DevinFetch,
+const devinApiJson = async (
+  fetcher: DevinFetch,
   method: 'GET' | 'POST',
   token: string,
   url: string,
@@ -188,31 +191,31 @@ const apiJson = async (
   } = {
     headers: { authorization: `Bearer ${token}` },
     method,
-    signal: AbortSignal.timeout(API_TIMEOUT_MS),
+    signal: AbortSignal.timeout(DEVIN_API_TIMEOUT_MS),
   };
   if (body !== undefined) {
     init.body = JSON.stringify(body);
     init.headers['content-type'] = 'application/json';
   }
 
-  let res: { json(): Promise<unknown>; ok: boolean; status: number };
+  let response: { json(): Promise<unknown>; ok: boolean; status: number };
   try {
-    res = await fetchFn(url, init);
+    response = await fetcher(url, init);
   } catch {
     throw new NxdError('failed', 'devin api request failed');
   }
-  if (!res.ok) {
-    throw new NxdError('failed', `devin api error: http ${res.status}`);
+  if (!response.ok) {
+    throw new NxdError('failed', `devin api error: http ${response.status}`);
   }
 
   try {
-    return await res.json();
+    return await response.json();
   } catch {
     throw new NxdError('failed', 'devin api response invalid: json');
   }
 };
 
-const scanPrompt = (domain: string): string => {
+const buildScanPrompt = (domain: string): string => {
   const brands = SCAM_BRANDS.map(
     (brand) =>
       `${brand.key}: ${brand.label} (${brand.officialDomains.join(', ')})`,
@@ -230,11 +233,11 @@ Return only the required structured output. Set scan_complete true only when the
 const devinApiId = (sessionId: string): string =>
   sessionId.startsWith('devin-') ? sessionId : `devin-${sessionId}`;
 
-const apiUrls = (
-  org: string,
+const devinApiUrls = (
+  orgId: string,
   sessionId?: string,
 ): { session?: string; sessions: string } => {
-  const sessions = `${API_BASE}/${encodeURIComponent(org)}/sessions`;
+  const sessions = `${DEVIN_API_BASE}/${encodeURIComponent(orgId)}/sessions`;
   return {
     session:
       sessionId === undefined
@@ -244,7 +247,7 @@ const apiUrls = (
   };
 };
 
-type PollScanResult =
+type ScanPollResult =
   | { failure: null; output: ScanOutput; session: DevinSession }
   | { failure: string; output: null; session: DevinSession };
 
@@ -252,26 +255,26 @@ type PollScanResult =
 // Incomplete structured output is ignored while the session is nonterminal;
 // a terminal session without it or 90 polls is a scan failure, and the
 // caller still gets the last session for evidence.
-const pollScan = async (
-  ctx: ServerContext,
-  fetchFn: DevinFetch,
-  org: string,
+const pollDevinSession = async (
+  context: ServerContext,
+  fetcher: DevinFetch,
+  orgId: string,
   token: string,
-  created: DevinSession,
-): Promise<PollScanResult> => {
+  createdSession: DevinSession,
+): Promise<ScanPollResult> => {
   const sleep =
-    ctx.dependencies.sleep ??
+    context.dependencies.sleep ??
     ((ms: number) =>
       new Promise<void>((resolve) => {
         setTimeout(resolve, ms);
       }));
 
-  const urls = apiUrls(org, created.session_id);
+  const sessionUrls = devinApiUrls(orgId, createdSession.session_id);
   let lastSession: DevinSession | null = null;
-  for (let attempt = 0; attempt < MAX_POLLS; attempt++) {
+  for (let pollAttempt = 0; pollAttempt < MAX_POLLS; pollAttempt++) {
     await sleep(POLL_MS);
     const session = parseSession(
-      await apiJson(fetchFn, 'GET', token, urls.session as string),
+      await devinApiJson(fetcher, 'GET', token, sessionUrls.session as string),
     );
     lastSession = session;
     if (
@@ -296,7 +299,7 @@ const pollScan = async (
   return {
     failure: 'devin scan timed out',
     output: null,
-    session: lastSession ?? created,
+    session: lastSession ?? createdSession,
   };
 };
 
@@ -319,7 +322,7 @@ export interface ScanAttemptFailure {
 
 export type ScanAttemptResult = ScanAttemptFailure | ScanAttemptSuccess;
 
-const storedResult = (
+const buildStoredResult = (
   output: ScanOutput,
   evaluation: ScanEvaluation,
 ): ScanStoredResult => ({
@@ -329,7 +332,7 @@ const storedResult = (
   verdict: evaluation.verdict,
 });
 
-const failedResult = (error: string): ScanStoredResult => ({
+const buildFailedResult = (error: string): ScanStoredResult => ({
   outcome: 'error',
   reason: error,
   summary: 'scan failed; nothing was blocked',
@@ -337,7 +340,7 @@ const failedResult = (error: string): ScanStoredResult => ({
 });
 
 export const scanDomainAttempt = async (
-  ctx: ServerContext,
+  context: ServerContext,
   input: string,
 ): Promise<ScanAttemptResult> => {
   const domain = input.toLowerCase().replace(/\.$/, '');
@@ -345,20 +348,20 @@ export const scanDomainAttempt = async (
     throw new NxdError('invalid', `invalid domain: ${input}`);
   }
 
-  const envText = readIfExists(ctx.devinApiEnv);
+  const envText = readIfExists(context.devinApiEnv);
   const env = parseEnvironmentFile(envText ?? '');
   const token = env.DEVIN_API_KEY ?? '';
-  const org = env.DEVIN_ORG_ID ?? '';
-  if (envText === null || token === '' || org === '') {
+  const orgId = env.DEVIN_ORG_ID ?? '';
+  if (envText === null || token === '' || orgId === '') {
     throw new NxdError(
       'failed',
-      `devin api config missing or incomplete: ${ctx.devinApiEnv}`,
+      `devin api config missing or incomplete: ${context.devinApiEnv}`,
     );
   }
-  if (!/^org-[A-Za-z0-9-]+$/.test(org)) {
+  if (!/^org-[A-Za-z0-9-]+$/.test(orgId)) {
     throw new NxdError(
       'invalid',
-      `invalid devin organization id in ${ctx.devinApiEnv}`,
+      `invalid devin organization id in ${context.devinApiEnv}`,
     );
   }
 
@@ -367,40 +370,52 @@ export const scanDomainAttempt = async (
   if (!DEVIN_MODES.has(devinMode)) {
     throw new NxdError(
       'invalid',
-      `invalid devin mode in ${ctx.devinApiEnv}; use one of: ${DEVIN_MODE_VALUES.join(', ')}`,
+      `invalid devin mode in ${context.devinApiEnv}; use one of: ${DEVIN_MODE_VALUES.join(', ')}`,
     );
   }
 
-  const fetchFn = ctx.dependencies.devinFetch ?? fetch;
+  const fetcher = context.dependencies.devinFetch ?? fetch;
   const createBody = {
     devin_mode: devinMode,
     max_acu_limit: MAX_ACU_LIMIT,
     memory_enabled: false,
-    prompt: scanPrompt(domain),
+    prompt: buildScanPrompt(domain),
     resumable: false,
     structured_output_required: true,
     structured_output_schema: SCAN_OUTPUT_SCHEMA,
   };
-  const created = parseSession(
-    await apiJson(fetchFn, 'POST', token, apiUrls(org).sessions, createBody),
+  const createdSession = parseSession(
+    await devinApiJson(
+      fetcher,
+      'POST',
+      token,
+      devinApiUrls(orgId).sessions,
+      createBody,
+    ),
   );
 
-  const poll = await pollScan(ctx, fetchFn, org, token, created);
-  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
-  const session = poll.session;
+  const pollResult = await pollDevinSession(
+    context,
+    fetcher,
+    orgId,
+    token,
+    createdSession,
+  );
+  const nowMs = context.dependencies.nowMilliseconds ?? Date.now();
+  const session = pollResult.session;
 
-  mkdirSync(ctx.scanDir, { recursive: true });
-  chmodSync(ctx.scanDir, 0o700);
-  const jsonPath = join(ctx.scanDir, `${session.session_id}.json`);
-  const reviewPath = join(ctx.scanDir, `${session.session_id}.review.txt`);
+  mkdirSync(context.scanDir, { recursive: true });
+  chmodSync(context.scanDir, 0o700);
+  const jsonPath = join(context.scanDir, `${session.session_id}.json`);
+  const reviewPath = join(context.scanDir, `${session.session_id}.review.txt`);
 
-  if (poll.failure !== null) {
+  if (pollResult.failure !== null) {
     const artifact = {
       acus_consumed: session.acus_consumed,
-      error: poll.failure,
+      error: pollResult.failure,
       input_domain: domain,
       on_demand_usage: session.on_demand_usage,
-      result: failedResult(poll.failure),
+      result: buildFailedResult(pollResult.failure),
       scanned_at: new Date(nowMs).toISOString(),
       session_id: session.session_id,
       session_url: session.url,
@@ -412,7 +427,7 @@ export const scanDomainAttempt = async (
     return {
       acusConsumed: session.acus_consumed,
       domain,
-      error: poll.failure,
+      error: pollResult.failure,
       jsonPath,
       ok: false,
       onDemandUsage: session.on_demand_usage,
@@ -421,15 +436,15 @@ export const scanDomainAttempt = async (
     };
   }
 
-  const output = poll.output;
+  const output = pollResult.output;
   const evaluation = evaluateScanOutput(domain, output, nowMs);
-  const evidenceText = scanText(output.evidence_summary);
+  const evidenceText = cleanScanText(output.evidence_summary);
 
   const artifact = {
     acus_consumed: session.acus_consumed,
     input_domain: domain,
     on_demand_usage: session.on_demand_usage,
-    result: storedResult(output, evaluation),
+    result: buildStoredResult(output, evaluation),
     scanned_at: new Date(nowMs).toISOString(),
     session_id: session.session_id,
     session_url: session.url,
@@ -443,7 +458,7 @@ export const scanDomainAttempt = async (
     'scan-domain review',
     '',
     `input: ${domain}`,
-    `final domain: ${scanText(output.final_domain) || '-'}`,
+    `final domain: ${cleanScanText(output.final_domain) || '-'}`,
     '',
     `outcome: ${output.outcome}`,
     `confidence: ${output.confidence}`,
@@ -499,19 +514,19 @@ export const scanDomainAttempt = async (
 // throws on failure; the queue worker uses scanDomainAttempt so a completed
 // failed attempt can be recorded as data.
 export const scanDomain = async (
-  ctx: ServerContext,
+  context: ServerContext,
   input: string,
 ): Promise<ScanDomainResult> => {
-  const attempt = await scanDomainAttempt(ctx, input);
-  if (attempt.ok) {
-    return attempt;
+  const scanAttempt = await scanDomainAttempt(context, input);
+  if (scanAttempt.ok) {
+    return scanAttempt;
   }
-  const acus =
-    attempt.acusConsumed === null ? '-' : String(attempt.acusConsumed);
-  const cost =
-    attempt.onDemandUsage === null ? '-' : `$${attempt.onDemandUsage}`;
+  const acusText =
+    scanAttempt.acusConsumed === null ? '-' : String(scanAttempt.acusConsumed);
+  const costText =
+    scanAttempt.onDemandUsage === null ? '-' : `$${scanAttempt.onDemandUsage}`;
   throw new NxdError(
     'failed',
-    `${attempt.error}; acus: ${acus}; cost: ${cost}; evidence: ${attempt.jsonPath}`,
+    `${scanAttempt.error}; acus: ${acusText}; cost: ${costText}; evidence: ${scanAttempt.jsonPath}`,
   );
 };

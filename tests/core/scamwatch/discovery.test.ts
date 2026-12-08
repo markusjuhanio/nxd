@@ -14,7 +14,7 @@ import {
   runDiscovery,
 } from '../../../core/scamwatch/discovery.ts';
 import {
-  discoveryGet,
+  getDiscoveryRow,
   scanQueueDbPath,
 } from '../../../core/scamwatch/queue.ts';
 import { scanQueueStatus } from '../../../core/scamwatch/status.ts';
@@ -249,7 +249,7 @@ void test('traficom discovery extracts article candidates into the queue', async
   // non-brand hosts from the same text are counted, never queued
   assert.ok((traf.results['noBrand'] ?? 0) > 0);
   // the item is marked seen after the successful parse
-  assert.ok(discoveryGet(ctx, 'item', link) !== undefined);
+  assert.ok(getDiscoveryRow(ctx, 'item', link) !== undefined);
 });
 
 void test('traficom items off-host or non-https are never fetched', async () => {
@@ -293,7 +293,7 @@ void test('traficom article redirects off the host are refused', async () => {
   const result = await runDiscovery(ctx, ['traficom']);
   assert.equal(result.sources[0].error, '');
   // the failed fetch leaves the item unseen — retried on a later run
-  assert.equal(discoveryGet(ctx, 'item', link), undefined);
+  assert.equal(getDiscoveryRow(ctx, 'item', link), undefined);
 });
 
 void test('an oversized response is a per-source error', async () => {
@@ -423,10 +423,10 @@ void test('unknown-brand phishing articles become flag rows, brand articles do n
   ctx.dependencies.discoverFetch = fake.fetch;
   const result = await runDiscovery(ctx, ['traficom']);
   assert.equal(result.sources[0].flagged, 1);
-  const flag = discoveryGet(ctx, 'flag', unknownLink);
+  const flag = getDiscoveryRow(ctx, 'flag', unknownLink);
   assert.equal(flag?.detail, 'Uusi huijaus leviää verkossa');
   assert.equal(flag.source, 'traficom');
-  assert.equal(discoveryGet(ctx, 'flag', knownLink), undefined);
+  assert.equal(getDiscoveryRow(ctx, 'flag', knownLink), undefined);
 });
 
 void test('the unknown-brand flag cap stops at five per run', async () => {
@@ -470,7 +470,7 @@ void test('multi-word brand names in article text are not flagged', async () => 
   ctx.dependencies.discoverFetch = fake.fetch;
   const result = await runDiscovery(ctx, ['traficom']);
   assert.equal(result.sources[0].flagged, 0);
-  assert.equal(discoveryGet(ctx, 'flag', link), undefined);
+  assert.equal(getDiscoveryRow(ctx, 'flag', link), undefined);
 });
 
 void test('failed article fetches count toward the 10-fetch cap', async () => {
@@ -505,7 +505,7 @@ void test('flag titles are stripped of control characters', async () => {
   });
   ctx.dependencies.discoverFetch = fake.fetch;
   await runDiscovery(ctx, ['traficom']);
-  const flag = discoveryGet(ctx, 'flag', link);
+  const flag = getDiscoveryRow(ctx, 'flag', link);
   assert.equal(flag?.detail, 'Huijaus [2J .fake');
 });
 
@@ -640,7 +640,7 @@ void test('a successful run marks the source row with the test clock', async () 
   );
   ctx.dependencies.discoverFetch = fake.fetch;
   await runDiscovery(ctx, ['traficom']);
-  const mark = discoveryGet(ctx, 'source', 'traficom');
+  const mark = getDiscoveryRow(ctx, 'source', 'traficom');
   assert.equal(mark?.seenMs, NOW);
 });
 
@@ -702,7 +702,10 @@ void test('the background lane cap shows as queue-full results without seen-mark
   assert.equal(result.sources[0].results['queue-full'], 1);
   assert.equal(result.sources[0].submitted, 0);
   // queue-full is not terminal: no host seen-row, the feed retries next run
-  assert.equal(discoveryGet(ctx, 'host', 'posti-flood.example.com'), undefined);
+  assert.equal(
+    getDiscoveryRow(ctx, 'host', 'posti-flood.example.com'),
+    undefined,
+  );
   assert.equal(queueRow(ctx, 'posti-flood.example.com'), undefined);
 });
 

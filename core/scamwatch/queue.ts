@@ -19,7 +19,7 @@ import { readIfExists } from '../runtime/fsx.ts';
 
 export const DAY_MS = 24 * 3600 * 1000;
 export const ERROR_BACKOFF_MS = 15 * 60 * 1000;
-export const LOCK_BUSY = 'scan worker is busy';
+export const WORKER_BUSY_MESSAGE = 'scan worker is busy';
 export const MAX_BACKGROUND_QUEUED = 50;
 export const MAX_QUEUED_ROWS = 100;
 const MAX_SCAN_ACU = 3;
@@ -176,87 +176,102 @@ CREATE INDEX IF NOT EXISTS scan_attempts_budget_started
   ON scan_attempts (budget_host, started_ms);
 `;
 
-export const SCAN_ROW_FIELDS =
+export const SCAN_QUEUE_COLUMNS =
   'host, budget_host, lane, state, outcome, verdict, report_count, ' +
   'scan_started_ms, scan_finished_ms, cache_until_ms, session_id, acus, ' +
   'cost, error, source, reviewed_ms, revalidate_ms, created_ms, updated_ms';
 
-const scanErr = (message: string): never => {
+const invalidQueue = (message: string): never => {
   throw new NxdError('failed', `scan queue invalid: ${message}`);
 };
 
-export const txt = (value: unknown, field: string): string => {
+export const stringField = (
+  record: Record<string, unknown>,
+  field: string,
+): string => {
+  const value = record[field];
   if (typeof value !== 'string') {
-    scanErr(field);
+    invalidQueue(field);
   }
   return value as string;
 };
 
-export const num = (value: unknown, field: string): number => {
+export const numberField = (
+  record: Record<string, unknown>,
+  field: string,
+): number => {
+  const value = record[field];
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    scanErr(field);
+    invalidQueue(field);
   }
   return value as number;
 };
 
-const numOrNull = (value: unknown, field: string): null | number => {
+const nullableNumberField = (
+  record: Record<string, unknown>,
+  field: string,
+): null | number => {
+  const value = record[field];
   if (value === null) {
     return null;
   }
-  return num(value, field);
+  return numberField(record, field);
 };
 
-export const oneOf = <T extends string>(
-  value: unknown,
+export const enumField = <T extends string>(
+  record: Record<string, unknown>,
   field: string,
   allowed: readonly T[],
 ): T => {
-  const text = txt(value, field);
-  if (!allowed.includes(text as T)) {
-    scanErr(field);
+  const value = record[field];
+  if (typeof value !== 'string' || !allowed.includes(value as T)) {
+    invalidQueue(field);
   }
-  return text as T;
+  return value as T;
 };
 
-const emptyOrOneOf = <T extends string>(
-  value: unknown,
+const optionalEnumField = <T extends string>(
+  record: Record<string, unknown>,
   field: string,
   allowed: readonly T[],
 ): '' | T => {
-  const text = txt(value, field);
-  if (text !== '' && !allowed.includes(text as T)) {
-    scanErr(field);
+  const value = record[field];
+  if (
+    typeof value !== 'string' ||
+    (value !== '' && !allowed.includes(value as T))
+  ) {
+    invalidQueue(field);
   }
-  return text as '' | T;
+  return value as '' | T;
 };
 
-export const rowOf = (value: unknown): ScanQueueRow => {
-  const r = value as Record<string, unknown>;
+export const parseScanQueueRow = (value: unknown): ScanQueueRow => {
+  const record = value as Record<string, unknown>;
   return {
-    acus: numOrNull(r.acus, 'acus'),
-    budgetHost: txt(r.budget_host, 'budget_host'),
-    cacheUntilMs: num(r.cache_until_ms, 'cache_until_ms'),
-    cost: numOrNull(r.cost, 'cost'),
-    createdMs: num(r.created_ms, 'created_ms'),
-    error: txt(r.error, 'error'),
-    host: txt(r.host, 'host'),
-    lane: oneOf(r.lane, 'lane', ['background', 'user']),
-    outcome: emptyOrOneOf(r.outcome, 'outcome', [
+    acus: nullableNumberField(record, 'acus'),
+    budgetHost: stringField(record, 'budget_host'),
+    cacheUntilMs: numberField(record, 'cache_until_ms'),
+    cost: nullableNumberField(record, 'cost'),
+    createdMs: numberField(record, 'created_ms'),
+    error: stringField(record, 'error'),
+    host: stringField(record, 'host'),
+    lane: enumField(record, 'lane', ['background', 'user']),
+    outcome: optionalEnumField(record, 'outcome', [
       'error',
       'legitimate',
       'scam',
       'unclear',
     ]),
-    reportCount: num(r.report_count, 'report_count'),
-    revalidateMs: num(r.revalidate_ms, 'revalidate_ms'),
-    reviewedMs: num(r.reviewed_ms, 'reviewed_ms'),
-    scanFinishedMs: num(r.scan_finished_ms, 'scan_finished_ms'),
-    scanStartedMs: num(r.scan_started_ms, 'scan_started_ms'),
-    sessionId: txt(r.session_id, 'session_id'),
-    source: txt(r.source, 'source'),
-    state: oneOf(r.state, 'state', ['done', 'error', 'queued', 'scanning']),
-    updatedMs: num(r.updated_ms, 'updated_ms'),
-    verdict: emptyOrOneOf(r.verdict, 'verdict', [
+    reportCount: numberField(record, 'report_count'),
+    revalidateMs: numberField(record, 'revalidate_ms'),
+    reviewedMs: numberField(record, 'reviewed_ms'),
+    scanFinishedMs: numberField(record, 'scan_finished_ms'),
+    scanStartedMs: numberField(record, 'scan_started_ms'),
+    sessionId: stringField(record, 'session_id'),
+    source: stringField(record, 'source'),
+    state: enumField(record, 'state', ['done', 'error', 'queued', 'scanning']),
+    updatedMs: numberField(record, 'updated_ms'),
+    verdict: optionalEnumField(record, 'verdict', [
       'candidate',
       'rejected',
       'review',
@@ -264,14 +279,14 @@ export const rowOf = (value: unknown): ScanQueueRow => {
   };
 };
 
-export const scanQueueDbPath = (ctx: ServerContext): string =>
-  join(ctx.scanDir, 'queue.sqlite');
+export const scanQueueDbPath = (context: ServerContext): string =>
+  join(context.scanDir, 'queue.sqlite');
 
-export const openScanQueue = (ctx: ServerContext): DatabaseSync => {
-  mkdirSync(ctx.scanDir, { recursive: true });
-  chmodSync(ctx.scanDir, 0o700);
+export const openScanQueue = (context: ServerContext): DatabaseSync => {
+  mkdirSync(context.scanDir, { recursive: true });
+  chmodSync(context.scanDir, 0o700);
 
-  const path = scanQueueDbPath(ctx);
+  const path = scanQueueDbPath(context);
   const db = new DatabaseSync(path, { timeout: 5000 });
   db.exec('PRAGMA journal_mode=WAL');
   db.exec(SCAN_QUEUE_SCHEMA);
@@ -283,7 +298,7 @@ export const openScanQueue = (ctx: ServerContext): DatabaseSync => {
       db.prepare('PRAGMA table_info(scan_queue)').all() as {
         name: string;
       }[]
-    ).map((c) => c.name),
+    ).map((column) => column.name),
   );
   if (!columns.has('source')) {
     db.exec(
@@ -311,26 +326,29 @@ export const openScanQueue = (ctx: ServerContext): DatabaseSync => {
   return db;
 };
 
-export const getRow = (
+export const getScanQueueRow = (
   db: DatabaseSync,
   host: string,
 ): ScanQueueRow | undefined => {
-  const row = db
-    .prepare(`SELECT ${SCAN_ROW_FIELDS} FROM scan_queue WHERE host = ?`)
+  const record = db
+    .prepare(`SELECT ${SCAN_QUEUE_COLUMNS} FROM scan_queue WHERE host = ?`)
     .get(host);
-  return row === undefined ? undefined : rowOf(row);
+  return record === undefined ? undefined : parseScanQueueRow(record);
 };
 
-export const listRows = (db: DatabaseSync, limit: number): ScanQueueRow[] => {
+export const listScanQueueRows = (
+  db: DatabaseSync,
+  limit: number,
+): ScanQueueRow[] => {
   return db
     .prepare(
-      `SELECT ${SCAN_ROW_FIELDS} FROM scan_queue ORDER BY updated_ms DESC, host ASC LIMIT ?`,
+      `SELECT ${SCAN_QUEUE_COLUMNS} FROM scan_queue ORDER BY updated_ms DESC, host ASC LIMIT ?`,
     )
     .all(limit)
-    .map(rowOf);
+    .map(parseScanQueueRow);
 };
 
-const budgetValue = (
+const readBudgetValue = (
   env: Record<string, string | undefined>,
   key: string,
   fallback: number,
@@ -350,37 +368,37 @@ const budgetValue = (
   return value;
 };
 
-export const readScanBudgets = (ctx: ServerContext): ScanBudgets => {
-  const env = parseEnvironmentFile(readIfExists(ctx.devinApiEnv) ?? '');
+export const readScanBudgets = (context: ServerContext): ScanBudgets => {
+  const env = parseEnvironmentFile(readIfExists(context.devinApiEnv) ?? '');
   return {
-    maxAcuPerMonth: budgetValue(
+    maxAcuPerMonth: readBudgetValue(
       env,
       'SCAN_MAX_ACU_PER_MONTH',
       30,
-      ctx.devinApiEnv,
+      context.devinApiEnv,
     ),
-    maxDomainScansPerDay: budgetValue(
+    maxDomainScansPerDay: readBudgetValue(
       env,
       'SCAN_MAX_DOMAIN_SCANS_PER_DAY',
       1,
-      ctx.devinApiEnv,
+      context.devinApiEnv,
     ),
-    maxScansPerDay: budgetValue(
+    maxScansPerDay: readBudgetValue(
       env,
       'SCAN_MAX_SCANS_PER_DAY',
       4,
-      ctx.devinApiEnv,
+      context.devinApiEnv,
     ),
-    maxScansPerMonth: budgetValue(
+    maxScansPerMonth: readBudgetValue(
       env,
       'SCAN_MAX_SCANS_PER_MONTH',
       120,
-      ctx.devinApiEnv,
+      context.devinApiEnv,
     ),
   };
 };
 
-export const scanCountSince = (
+export const countScansSince = (
   db: DatabaseSync,
   sinceMs: number,
   lane?: ScanLane,
@@ -388,33 +406,33 @@ export const scanCountSince = (
   const sql =
     'SELECT COUNT(*) AS count FROM scan_attempts WHERE started_ms >= ?' +
     (lane === undefined ? '' : ' AND lane = ?');
-  const row = (
+  const record = (
     lane === undefined
       ? db.prepare(sql).get(sinceMs)
       : db.prepare(sql).get(sinceMs, lane)
   ) as Record<string, unknown>;
-  return num(row.count, 'count');
+  return numberField(record, 'count');
 };
 
-const domainScanCountSince = (
+const countDomainScansSince = (
   db: DatabaseSync,
   budgetHost: string,
   sinceMs: number,
 ): number => {
-  const row = db
+  const record = db
     .prepare(
       'SELECT COUNT(*) AS count FROM scan_attempts ' +
         'WHERE started_ms >= ? AND budget_host = ?',
     )
     .get(sinceMs, budgetHost) as Record<string, unknown>;
-  return num(row.count, 'count');
+  return numberField(record, 'count');
 };
 
-export const usageSince = (
+export const scanUsageSince = (
   db: DatabaseSync,
   sinceMs: number,
 ): { acu: number; cost: number; unknown: number } => {
-  const row = db
+  const record = db
     .prepare(
       'SELECT COALESCE(SUM(acus), 0) AS acu, ' +
         'COALESCE(SUM(cost), 0) AS cost, ' +
@@ -423,9 +441,9 @@ export const usageSince = (
     )
     .get(sinceMs) as Record<string, unknown>;
   return {
-    acu: num(row.acu, 'acu'),
-    cost: num(row.cost, 'cost'),
-    unknown: num(row.unknown, 'unknown'),
+    acu: numberField(record, 'acu'),
+    cost: numberField(record, 'cost'),
+    unknown: numberField(record, 'unknown'),
   };
 };
 
@@ -456,7 +474,7 @@ export const recordScanUsage = (
   );
 };
 
-export const budgetAllows = (
+export const budgetAllowsScan = (
   db: DatabaseSync,
   row: ScanQueueRow,
   budgets: ScanBudgets,
@@ -465,32 +483,32 @@ export const budgetAllows = (
   const dayStart = nowMs - DAY_MS;
   const monthStart = nowMs - MONTH_MS;
 
-  if (scanCountSince(db, dayStart) >= budgets.maxScansPerDay) {
+  if (countScansSince(db, dayStart) >= budgets.maxScansPerDay) {
     return false;
   }
-  if (scanCountSince(db, monthStart) >= budgets.maxScansPerMonth) {
+  if (countScansSince(db, monthStart) >= budgets.maxScansPerMonth) {
     return false;
   }
   if (
     row.lane === 'background' &&
-    scanCountSince(db, dayStart, 'background') >=
+    countScansSince(db, dayStart, 'background') >=
       Math.floor(budgets.maxScansPerDay / 2)
   ) {
     return false;
   }
   if (
-    domainScanCountSince(db, row.budgetHost, dayStart) >=
+    countDomainScansSince(db, row.budgetHost, dayStart) >=
     budgets.maxDomainScansPerDay
   ) {
     return false;
   }
   return (
-    usageSince(db, monthStart).acu + MAX_SCAN_ACU <= budgets.maxAcuPerMonth
+    scanUsageSince(db, monthStart).acu + MAX_SCAN_ACU <= budgets.maxAcuPerMonth
   );
 };
 
-export const queuedCount = (db: DatabaseSync, lane?: ScanLane): number => {
-  const row = (
+export const countQueuedRows = (db: DatabaseSync, lane?: ScanLane): number => {
+  const record = (
     lane === undefined
       ? db
           .prepare(
@@ -503,7 +521,7 @@ export const queuedCount = (db: DatabaseSync, lane?: ScanLane): number => {
           )
           .get(lane)
   ) as Record<string, unknown>;
-  return num(row.count, 'count');
+  return numberField(record, 'count');
 };
 
 // --- background discovery bookkeeping ---
@@ -511,24 +529,24 @@ export const queuedCount = (db: DatabaseSync, lane?: ScanLane): number => {
 // kind 'item' = seen RSS article, kind 'source' = per-source last run,
 // kind 'flag' = unknown-brand Traficom article for the owner.
 
-export interface DiscoveryRow {
+export interface ScanDiscoveryRow {
   detail: string;
   key: string;
   seenMs: number;
   source: string;
 }
 
-export const discoveryRowOf = (value: unknown): DiscoveryRow => {
-  const r = value as Record<string, unknown>;
+export const parseScanDiscoveryRow = (value: unknown): ScanDiscoveryRow => {
+  const record = value as Record<string, unknown>;
   return {
-    detail: txt(r.detail, 'detail'),
-    key: txt(r.key, 'key'),
-    seenMs: num(r.seen_ms, 'seen_ms'),
-    source: txt(r.source, 'source'),
+    detail: stringField(record, 'detail'),
+    key: stringField(record, 'key'),
+    seenMs: numberField(record, 'seen_ms'),
+    source: stringField(record, 'source'),
   };
 };
 
-export const markDiscoveryRow = (
+export const upsertDiscoveryRow = (
   db: DatabaseSync,
   kind: string,
   key: string,
@@ -544,52 +562,52 @@ export const markDiscoveryRow = (
   ).run(kind, key, detail, source, seenMs);
 };
 
-export const discoveryGet = (
-  ctx: ServerContext,
+export const getDiscoveryRow = (
+  context: ServerContext,
   kind: string,
   key: string,
-): DiscoveryRow | undefined => {
-  const db = openScanQueue(ctx);
+): ScanDiscoveryRow | undefined => {
+  const db = openScanQueue(context);
   try {
-    const row = db
+    const record = db
       .prepare(
         'SELECT key, detail, source, seen_ms FROM scan_discovery ' +
           'WHERE kind = ? AND key = ?',
       )
       .get(kind, key);
-    return row === undefined ? undefined : discoveryRowOf(row);
+    return record === undefined ? undefined : parseScanDiscoveryRow(record);
   } finally {
     db.close();
   }
 };
 
-export const discoveryMark = (
-  ctx: ServerContext,
+export const markDiscoverySeen = (
+  context: ServerContext,
   kind: string,
   key: string,
   detail: string,
   source: string,
 ): void => {
-  const db = openScanQueue(ctx);
+  const db = openScanQueue(context);
   try {
-    markDiscoveryRow(
+    upsertDiscoveryRow(
       db,
       kind,
       key,
       detail,
       source,
-      ctx.dependencies.nowMilliseconds ?? Date.now(),
+      context.dependencies.nowMilliseconds ?? Date.now(),
     );
   } finally {
     db.close();
   }
 };
 
-export const discoveryList = (
-  ctx: ServerContext,
+export const listDiscoveryRows = (
+  context: ServerContext,
   kind: string,
-): DiscoveryRow[] => {
-  const db = openScanQueue(ctx);
+): ScanDiscoveryRow[] => {
+  const db = openScanQueue(context);
   try {
     return db
       .prepare(
@@ -597,17 +615,17 @@ export const discoveryList = (
           'WHERE kind = ? ORDER BY seen_ms DESC',
       )
       .all(kind)
-      .map(discoveryRowOf);
+      .map(parseScanDiscoveryRow);
   } finally {
     db.close();
   }
 };
 
-export const discoveryPrune = (ctx: ServerContext): void => {
-  const db = openScanQueue(ctx);
+export const pruneDiscoveryRows = (context: ServerContext): void => {
+  const db = openScanQueue(context);
   try {
     db.prepare('DELETE FROM scan_discovery WHERE seen_ms < ?').run(
-      (ctx.dependencies.nowMilliseconds ?? Date.now()) - DISCOVERY_PRUNE_MS,
+      (context.dependencies.nowMilliseconds ?? Date.now()) - DISCOVERY_PRUNE_MS,
     );
   } finally {
     db.close();
@@ -617,10 +635,13 @@ export const discoveryPrune = (ctx: ServerContext): void => {
 // Owner review action behind `scan-queue review <host>`: stamps
 // reviewed_ms on a done candidate/review row so the check warning
 // clears. Returns false when no unreviewed row matched.
-export const markScanReviewed = (ctx: ServerContext, host: string): boolean => {
-  const db = openScanQueue(ctx);
+export const markScanReviewed = (
+  context: ServerContext,
+  host: string,
+): boolean => {
+  const db = openScanQueue(context);
   try {
-    const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
+    const nowMs = context.dependencies.nowMilliseconds ?? Date.now();
     const result = db
       .prepare(
         'UPDATE scan_queue SET reviewed_ms = ?, updated_ms = ? WHERE host = ? ' +

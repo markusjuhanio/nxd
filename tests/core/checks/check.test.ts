@@ -15,7 +15,7 @@ import { test } from 'node:test';
 
 import { getCheck } from '../../../core/checks/check.ts';
 import {
-  discoveryMark,
+  markDiscoverySeen,
   scanQueueDbPath,
 } from '../../../core/scamwatch/queue.ts';
 import { scanQueueStatus } from '../../../core/scamwatch/status.ts';
@@ -429,8 +429,8 @@ void test('getCheck scanDiscovery lists per-source last runs', async () => {
   d = await getCheck(ctx);
   assert.deepEqual(d.scanDiscovery, []);
   // kind='source' rows become {source, lastMs} entries
-  discoveryMark(ctx, 'source', 'ct', '', 'ct');
-  discoveryMark(ctx, 'source', 'traficom', '', 'traficom');
+  markDiscoverySeen(ctx, 'source', 'ct', '', 'ct');
+  markDiscoverySeen(ctx, 'source', 'traficom', '', 'traficom');
   d = await getCheck(ctx);
   assert.deepEqual(d.scanDiscovery, [
     { lastMs: NOW, source: 'ct' },

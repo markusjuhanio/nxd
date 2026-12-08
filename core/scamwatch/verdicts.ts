@@ -719,59 +719,64 @@ export const SCAM_BRANDS: readonly ScanBrand[] = [
 // the scan-entries add guard.
 export const officialScanHost = (host: string): boolean =>
   SCAM_BRANDS.some((brand) =>
-    brand.officialDomains.some((official) => isSameOrSubdomain(host, official)),
+    brand.officialDomains.some((officialDomain) =>
+      isSameOrSubdomain(host, officialDomain),
+    ),
   );
 
-export const asRecord = (value: unknown): null | Record<string, unknown> => {
+export const asObject = (value: unknown): null | Record<string, unknown> => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return null;
   }
   return value as Record<string, unknown>;
 };
 
-export const scanText = (value: string): string =>
-  Array.from(value, (ch) => {
-    const code = ch.codePointAt(0) ?? 0;
-    return code < 32 || code === 127 ? ' ' : ch;
+export const cleanScanText = (value: string): string =>
+  Array.from(value, (character) => {
+    const codePoint = character.codePointAt(0) ?? 0;
+    return codePoint < 32 || codePoint === 127 ? ' ' : character;
   })
     .join('')
     .trim();
 
-export const canonBrand = (value: string): string =>
+export const canonicalBrand = (value: string): string =>
   value
     .normalize('NFD')
     .toLowerCase()
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]/g, '');
 
-const invalidOutput = (field: string): never => {
+const invalidScanOutput = (field: string): never => {
   throw new NxdError('invalid', `devin structured output invalid: ${field}`);
 };
 
-const stringField = (obj: Record<string, unknown>, field: string): string => {
-  const value = obj[field];
+const stringField = (
+  record: Record<string, unknown>,
+  field: string,
+): string => {
+  const value = record[field];
   if (typeof value !== 'string') {
-    invalidOutput(field);
+    invalidScanOutput(field);
   }
   return value as string;
 };
 
-const boolField = (obj: Record<string, unknown>, field: string): boolean => {
-  const value = obj[field];
+const boolField = (record: Record<string, unknown>, field: string): boolean => {
+  const value = record[field];
   if (typeof value !== 'boolean') {
-    invalidOutput(field);
+    invalidScanOutput(field);
   }
   return value as boolean;
 };
 
 const enumField = <T extends string>(
-  obj: Record<string, unknown>,
+  record: Record<string, unknown>,
   field: string,
   allowed: readonly T[],
 ): T => {
-  const value = obj[field];
+  const value = record[field];
   if (typeof value !== 'string' || !allowed.includes(value as T)) {
-    invalidOutput(field);
+    invalidScanOutput(field);
   }
   return value as T;
 };
@@ -779,27 +784,26 @@ const enumField = <T extends string>(
 // Validate the whole structured object before any local rule consumes it.
 // Wrong types are rejected; the scanner never guesses a missing value.
 export const parseScanOutput = (value: unknown): ScanOutput => {
-  const obj = asRecord(value);
-  if (obj === null) {
-    invalidOutput('object');
+  const record = asObject(value);
+  if (record === null) {
+    return invalidScanOutput('object');
   }
-  const rec = obj as Record<string, unknown>;
   return {
-    asks_credentials: boolField(rec, 'asks_credentials'),
-    asks_payment: boolField(rec, 'asks_payment'),
-    confidence: enumField(rec, 'confidence', ['high', 'medium', 'low']),
-    copied_brand: stringField(rec, 'copied_brand'),
-    evidence_summary: stringField(rec, 'evidence_summary'),
-    final_domain: stringField(rec, 'final_domain'),
-    official_domain: stringField(rec, 'official_domain'),
-    outcome: enumField(rec, 'outcome', [
+    asks_credentials: boolField(record, 'asks_credentials'),
+    asks_payment: boolField(record, 'asks_payment'),
+    confidence: enumField(record, 'confidence', ['high', 'medium', 'low']),
+    copied_brand: stringField(record, 'copied_brand'),
+    evidence_summary: stringField(record, 'evidence_summary'),
+    final_domain: stringField(record, 'final_domain'),
+    official_domain: stringField(record, 'official_domain'),
+    outcome: enumField(record, 'outcome', [
       'scam',
       'legitimate',
       'unclear',
       'error',
     ]),
-    scan_complete: boolField(rec, 'scan_complete'),
-    uses_brand_identity: boolField(rec, 'uses_brand_identity'),
+    scan_complete: boolField(record, 'scan_complete'),
+    uses_brand_identity: boolField(record, 'uses_brand_identity'),
   };
 };
 
@@ -812,18 +816,20 @@ export const evaluateScanOutput = (
   output: ScanOutput,
   nowMs: number,
 ): ScanEvaluation => {
-  const copied = canonBrand(output.copied_brand);
+  const copiedBrand = canonicalBrand(output.copied_brand);
   const brand =
     SCAM_BRANDS.find(
-      (b) => canonBrand(b.key) === copied || canonBrand(b.label) === copied,
+      (seed) =>
+        canonicalBrand(seed.key) === copiedBrand ||
+        canonicalBrand(seed.label) === copiedBrand,
     ) ?? null;
   const finalDomain = output.final_domain
     .trim()
     .toLowerCase()
     .replace(/\.$/, '');
-  const finalValid = isValidDomainName(finalDomain);
+  const finalDomainValid = isValidDomainName(finalDomain);
 
-  if (finalValid && !isSameOrSubdomain(finalDomain, domain)) {
+  if (finalDomainValid && !isSameOrSubdomain(finalDomain, domain)) {
     return {
       brandKey: brand?.key ?? null,
       proposedLines: [],
@@ -834,9 +840,9 @@ export const evaluateScanOutput = (
 
   if (
     brand !== null &&
-    finalValid &&
-    brand.officialDomains.some((official) =>
-      isSameOrSubdomain(finalDomain, official),
+    finalDomainValid &&
+    brand.officialDomains.some((officialDomain) =>
+      isSameOrSubdomain(finalDomain, officialDomain),
     )
   ) {
     return {
@@ -856,7 +862,7 @@ export const evaluateScanOutput = (
     };
   }
 
-  const review = (reason: string): ScanEvaluation => ({
+  const reviewResult = (reason: string): ScanEvaluation => ({
     brandKey: brand?.key ?? null,
     proposedLines: [],
     reason,
@@ -864,22 +870,22 @@ export const evaluateScanOutput = (
   });
 
   if (output.outcome !== 'scam') {
-    return review('scan did not confirm scam');
+    return reviewResult('scan did not confirm scam');
   }
   if (output.confidence !== 'high') {
-    return review('confidence is not high');
+    return reviewResult('confidence is not high');
   }
   if (brand === null) {
-    return review('copied brand is not in the seed table');
+    return reviewResult('copied brand is not in the seed table');
   }
   if (!output.uses_brand_identity) {
-    return review('brand identity is not used');
+    return reviewResult('brand identity is not used');
   }
   if (!output.asks_credentials && !output.asks_payment) {
-    return review('no credential or payment ask');
+    return reviewResult('no credential or payment ask');
   }
-  if (!finalValid) {
-    return review('final domain is missing or invalid');
+  if (!finalDomainValid) {
+    return reviewResult('final domain is missing or invalid');
   }
 
   return {

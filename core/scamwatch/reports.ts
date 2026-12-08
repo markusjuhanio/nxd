@@ -1,5 +1,5 @@
 // core/scamwatch/reports.ts — read-only scan evidence views: list and
-// inspect the JSON/review artifacts under ctx.scanDir. Each artifact
+// inspect the JSON/review artifacts under context.scanDir. Each artifact
 // stores its verdict once in a `result` block; artifacts without that
 // block are recalculated on every read.
 import { readdirSync } from 'node:fs';
@@ -12,13 +12,13 @@ import { NxdError } from '../runtime/errors.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 import { type DevinSession, parseSession, SESSION_ID_RE } from './scanner.ts';
 import {
-  asRecord,
+  asObject,
+  cleanScanText,
   evaluateScanOutput,
   parseScanOutput,
   type ScanOutput,
   scanReviewSummary,
   type ScanStoredResult,
-  scanText,
 } from './verdicts.ts';
 
 const invalidReport = (name: string, field: string): never => {
@@ -32,30 +32,29 @@ const parseStoredResult = (
   if (value === undefined || value === null) {
     return null;
   }
-  const obj = asRecord(value);
-  if (obj === null) {
-    invalidReport(name, 'result');
+  const record = asObject(value);
+  if (record === null) {
+    return invalidReport(name, 'result');
   }
-  const rec = obj as Record<string, unknown>;
-  const str = (field: string): string => {
-    const fieldValue = rec[field];
+  const stringField = (field: string): string => {
+    const fieldValue = record[field];
     if (typeof fieldValue !== 'string') {
       invalidReport(name, `result.${field}`);
     }
     return fieldValue as string;
   };
-  const outcome = str('outcome');
+  const outcome = stringField('outcome');
   if (!['error', 'legitimate', 'scam', 'unclear'].includes(outcome)) {
     invalidReport(name, 'result.outcome');
   }
-  const verdict = str('verdict');
+  const verdict = stringField('verdict');
   if (!['candidate', 'failed', 'rejected', 'review'].includes(verdict)) {
     invalidReport(name, 'result.verdict');
   }
   return {
     outcome: outcome as ScanOutput['outcome'],
-    reason: str('reason'),
-    summary: str('summary'),
+    reason: stringField('reason'),
+    summary: stringField('summary'),
     verdict: verdict as ScanStoredResult['verdict'],
   };
 };
@@ -67,30 +66,29 @@ const parseReportArtifact = (name: string, text: string, scanDir: string) => {
   } catch {
     invalidReport(name, 'json');
   }
-  const obj = asRecord(value);
-  if (obj === null) {
-    invalidReport(name, 'object');
+  const record = asObject(value);
+  if (record === null) {
+    return invalidReport(name, 'object');
   }
-  const rec = obj as Record<string, unknown>;
-  const str = (field: string): string => {
-    const fieldValue = rec[field];
+  const stringField = (field: string): string => {
+    const fieldValue = record[field];
     if (typeof fieldValue !== 'string') {
       invalidReport(name, field);
     }
     return fieldValue as string;
   };
-  const domain = str('input_domain');
+  const domain = stringField('input_domain');
   if (!isValidDomainName(domain)) {
     invalidReport(name, 'input_domain');
   }
-  const scannedAtMs = Date.parse(str('scanned_at'));
+  const scannedAtMs = Date.parse(stringField('scanned_at'));
   if (!Number.isFinite(scannedAtMs)) {
     invalidReport(name, 'scanned_at');
   }
 
   let session: DevinSession;
   try {
-    session = parseSession({ ...rec, url: rec.session_url });
+    session = parseSession({ ...record, url: record.session_url });
   } catch {
     throw new NxdError('invalid', `scan report invalid: ${name}: session`);
   }
@@ -98,7 +96,7 @@ const parseReportArtifact = (name: string, text: string, scanDir: string) => {
     invalidReport(name, 'session_id');
   }
 
-  const base = {
+  const reportBase = {
     acusConsumed: session.acus_consumed,
     domain,
     id: session.session_id,
@@ -111,15 +109,15 @@ const parseReportArtifact = (name: string, text: string, scanDir: string) => {
         ? session.status
         : `${session.status} ${session.status_detail}`,
   };
-  const stored = parseStoredResult(name, rec.result);
+  const stored = parseStoredResult(name, record.result);
 
-  if (rec.structured_output === null) {
-    const error = scanText(str('error'));
+  if (record.structured_output === null) {
+    const error = cleanScanText(stringField('error'));
     if (error === '') {
       invalidReport(name, 'error');
     }
     return {
-      ...base,
+      ...reportBase,
       error,
       outcome: stored?.outcome ?? 'error',
       reason: stored?.reason ?? error,
@@ -130,7 +128,7 @@ const parseReportArtifact = (name: string, text: string, scanDir: string) => {
 
   let output: ScanOutput;
   try {
-    output = parseScanOutput(rec.structured_output);
+    output = parseScanOutput(record.structured_output);
   } catch {
     throw new NxdError(
       'invalid',
@@ -143,7 +141,7 @@ const parseReportArtifact = (name: string, text: string, scanDir: string) => {
 
   if (stored !== null) {
     return {
-      ...base,
+      ...reportBase,
       error: null,
       outcome: stored.outcome,
       reason: stored.reason,
@@ -153,7 +151,7 @@ const parseReportArtifact = (name: string, text: string, scanDir: string) => {
   }
   const evaluation = evaluateScanOutput(domain, output, scannedAtMs);
   return {
-    ...base,
+    ...reportBase,
     error: null,
     outcome: output.outcome,
     reason: evaluation.reason,
@@ -162,10 +160,10 @@ const parseReportArtifact = (name: string, text: string, scanDir: string) => {
   };
 };
 
-export const listScanReports = (ctx: ServerContext) => {
+export const listScanReports = (context: ServerContext) => {
   let names: string[];
   try {
-    names = readdirSync(ctx.scanDir);
+    names = readdirSync(context.scanDir);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
       return [];
@@ -178,15 +176,17 @@ export const listScanReports = (ctx: ServerContext) => {
       (name) => name.endsWith('.json') && SESSION_ID_RE.test(name.slice(0, -5)),
     )
     .map((name) => {
-      const text = readIfExists(join(ctx.scanDir, name));
+      const text = readIfExists(join(context.scanDir, name));
       if (text === null) {
         throw new NxdError('invalid', `scan report invalid: ${name}: json`);
       }
-      return parseReportArtifact(name, text, ctx.scanDir);
+      return parseReportArtifact(name, text, context.scanDir);
     });
 
   reports.sort(
-    (a, b) => b.scannedAtMs - a.scannedAtMs || b.id.localeCompare(a.id),
+    (first, second) =>
+      second.scannedAtMs - first.scannedAtMs ||
+      second.id.localeCompare(first.id),
   );
   return reports;
 };
@@ -194,8 +194,8 @@ export const listScanReports = (ctx: ServerContext) => {
 export const validScanReportSelector = (selector: string): boolean =>
   selector === 'latest' || SESSION_ID_RE.test(selector);
 
-export const readScanReport = (ctx: ServerContext, selector: string) => {
-  const reports = listScanReports(ctx);
+export const readScanReport = (context: ServerContext, selector: string) => {
+  const reports = listScanReports(context);
   if (selector === 'latest' && reports.length === 0) {
     throw new NxdError('not-found', 'no scan reports');
   }

@@ -30,7 +30,7 @@ const TWO_PART_SUFFIXES = new Set([
 
 // Approximation of a registrable domain: the last two labels, or the
 // last three for a small explicit list of common two-part public suffixes.
-export const scanBudgetHost = (host: string): string => {
+export const budgetHostOf = (host: string): string => {
   const labels = host.split('.');
   const lastTwo = labels.slice(-2).join('.');
   const count = TWO_PART_SUFFIXES.has(lastTwo) ? 3 : 2;
@@ -41,15 +41,15 @@ export const scanBudgetHost = (host: string): string => {
 // every deny and scan. Only a clear NXDOMAIN is conclusive; every resolver
 // failure or parse miss is inconclusive.
 export const scanPrecheck = async (
-  ctx: ServerContext,
+  context: ServerContext,
   host: string,
 ): Promise<ScanPrecheck> => {
-  if (isWhitelistedHost(readWhitelistRules(ctx), host)) {
+  if (isWhitelistedHost(readWhitelistRules(context), host)) {
     return 'whitelisted';
   }
 
   try {
-    const cdb = openCurrentCdb(ctx, 'blocklist.cdb');
+    const cdb = openCurrentCdb(context, 'blocklist.cdb');
     if (lookupBlocklistMask(cdb, host) !== 0) {
       return 'blocked';
     }
@@ -61,13 +61,13 @@ export const scanPrecheck = async (
     return 'official';
   }
 
-  const out = await readDigOutput(ctx, [
+  const digOutput = await readDigOutput(context, [
     '+time=3',
     '+tries=1',
     '@127.0.0.1',
     host,
   ]);
-  if (/status: NXDOMAIN\b/.test(out)) {
+  if (/status: NXDOMAIN\b/.test(digOutput)) {
     return 'nonexistent';
   }
   return 'none';

@@ -5,21 +5,21 @@ import type { ServerContext } from '../runtime/context.ts';
 import { canonicalizeScanHost } from '../lists/host.ts';
 import { listActiveScanEntryRows } from '../store/catalog.ts';
 import { readStore } from '../store/db.ts';
-import { scanBudgetHost, scanPrecheck } from './intake.ts';
+import { budgetHostOf, scanPrecheck } from './intake.ts';
 import {
+  countQueuedRows,
   DISCOVERY_HOST_SEEN_MS,
   ERROR_BACKOFF_MS,
-  getRow,
-  markDiscoveryRow,
+  getScanQueueRow,
   MAX_BACKGROUND_QUEUED,
   MAX_QUEUED_ROWS,
-  num,
+  numberField,
   openScanQueue,
-  queuedCount,
   REVALIDATE_AHEAD_MS,
   type ScanLane,
   type ScanQueueRow,
   type ScanSubmitResult,
+  upsertDiscoveryRow,
 } from './queue.ts';
 
 // Submit one canonical host: free precheck answers, exact-host cache
@@ -27,22 +27,22 @@ import {
 // full queue is reported without storing the host. `lane` picks the
 // budget lane and `source` the discovery source tag ('user' submits
 // pass '').
-const submitCore = async (
-  ctx: ServerContext,
+const submitScanHost = async (
+  context: ServerContext,
   host: string,
   lane: ScanLane,
   source: string,
 ): Promise<ScanSubmitResult> => {
-  const precheck = await scanPrecheck(ctx, host);
+  const precheck = await scanPrecheck(context, host);
   if (precheck !== 'none') {
     return { host, kind: precheck };
   }
 
-  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
-  const budgetHost = scanBudgetHost(host);
-  const db = openScanQueue(ctx);
+  const nowMs = context.dependencies.nowMilliseconds ?? Date.now();
+  const budgetHost = budgetHostOf(host);
+  const db = openScanQueue(context);
   try {
-    const existing = getRow(db, host);
+    const existing = getScanQueueRow(db, host);
     if (
       existing !== undefined &&
       existing.state === 'done' &&
@@ -71,7 +71,11 @@ const submitCore = async (
           'UPDATE scan_queue SET report_count = report_count + 1, updated_ms = ? WHERE host = ?',
         ).run(nowMs, host);
       }
-      return { host, kind: 'active', row: getRow(db, host) as ScanQueueRow };
+      return {
+        host,
+        kind: 'active',
+        row: getScanQueueRow(db, host) as ScanQueueRow,
+      };
     }
 
     if (existing !== undefined && existing.state === 'error') {
@@ -82,12 +86,12 @@ const submitCore = async (
     }
 
     if (existing === undefined || existing.state !== 'queued') {
-      if (queuedCount(db) >= MAX_QUEUED_ROWS) {
+      if (countQueuedRows(db) >= MAX_QUEUED_ROWS) {
         return { host, kind: 'queue-full' };
       }
       if (
         lane === 'background' &&
-        queuedCount(db, 'background') >= MAX_BACKGROUND_QUEUED
+        countQueuedRows(db, 'background') >= MAX_BACKGROUND_QUEUED
       ) {
         return { host, kind: 'queue-full' };
       }
@@ -127,7 +131,7 @@ const submitCore = async (
       host,
       inserted: true,
       kind: 'queued',
-      row: getRow(db, host) as ScanQueueRow,
+      row: getScanQueueRow(db, host) as ScanQueueRow,
     };
   } finally {
     db.close();
@@ -136,11 +140,11 @@ const submitCore = async (
 
 // Manual/CLI submission — always the user lane with no discovery source.
 export const submitScan = async (
-  ctx: ServerContext,
+  context: ServerContext,
   input: string,
 ): Promise<ScanSubmitResult> => {
   const host = canonicalizeScanHost(input);
-  return submitCore(ctx, host, 'user', '');
+  return submitScanHost(context, host, 'user', '');
 };
 
 // Background discovery submission. The seen check and the
@@ -158,40 +162,40 @@ const BACKGROUND_SEEN_KINDS = new Set([
 ]);
 
 export const submitBackgroundScan = async (
-  ctx: ServerContext,
+  context: ServerContext,
   input: string,
   source: string,
 ): Promise<ScanSubmitResult> => {
   const host = canonicalizeScanHost(input);
-  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
-  const db = openScanQueue(ctx);
+  const nowMs = context.dependencies.nowMilliseconds ?? Date.now();
+  const db = openScanQueue(context);
   try {
-    const seen = db
+    const seenRecord = db
       .prepare(
         "SELECT seen_ms FROM scan_discovery WHERE kind = 'host' AND key = ?",
       )
       .get(host) as Record<string, unknown> | undefined;
     if (
-      seen !== undefined &&
-      num(seen.seen_ms, 'seen_ms') > nowMs - DISCOVERY_HOST_SEEN_MS
+      seenRecord !== undefined &&
+      numberField(seenRecord, 'seen_ms') > nowMs - DISCOVERY_HOST_SEEN_MS
     ) {
       return { host, kind: 'seen' };
     }
 
-    if (queuedCount(db, 'background') >= MAX_BACKGROUND_QUEUED) {
+    if (countQueuedRows(db, 'background') >= MAX_BACKGROUND_QUEUED) {
       return { host, kind: 'queue-full' };
     }
   } finally {
     db.close();
   }
 
-  const result = await submitCore(ctx, host, 'background', source);
+  const result = await submitScanHost(context, host, 'background', source);
   if (BACKGROUND_SEEN_KINDS.has(result.kind)) {
-    const mark = openScanQueue(ctx);
+    const markDb = openScanQueue(context);
     try {
-      markDiscoveryRow(mark, 'host', host, '', source, nowMs);
+      upsertDiscoveryRow(markDb, 'host', host, '', source, nowMs);
     } finally {
-      mark.close();
+      markDb.close();
     }
   }
 
@@ -203,17 +207,17 @@ export const submitBackgroundScan = async (
 // revalidate_ms stores the expires_ms it serves, so a failed attempt is
 // not retried until the entry extends. Manual entries keep their
 // owner-set expiry and are never requeued. The bypass of
-// submitCore's cache/seen/backoff rules is the point: the host is
+// submitScanHost's cache/seen/backoff rules is the point: the host is
 // probably still blocked, and a fresh scan is what revalidation is.
 export const requestScanRevalidation = (
-  ctx: ServerContext,
+  context: ServerContext,
   host: string,
   expiresMs: number,
 ): boolean => {
-  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
-  const db = openScanQueue(ctx);
+  const nowMs = context.dependencies.nowMilliseconds ?? Date.now();
+  const db = openScanQueue(context);
   try {
-    const existing = getRow(db, host);
+    const existing = getScanQueueRow(db, host);
     if (existing !== undefined) {
       if (
         existing.state === 'queued' ||
@@ -224,11 +228,11 @@ export const requestScanRevalidation = (
       }
     }
 
-    // Same caps as submitCore: a full queue retries next minute via
+    // Same caps as submitScanHost: a full queue retries next minute via
     // queueScanRevalidations, so a false here is not an error.
     if (
-      queuedCount(db) >= MAX_QUEUED_ROWS ||
-      queuedCount(db, 'background') >= MAX_BACKGROUND_QUEUED
+      countQueuedRows(db) >= MAX_QUEUED_ROWS ||
+      countQueuedRows(db, 'background') >= MAX_BACKGROUND_QUEUED
     ) {
       return false;
     }
@@ -241,7 +245,7 @@ export const requestScanRevalidation = (
           "outcome = '', verdict = '', scan_started_ms = 0, scan_finished_ms = 0, " +
           'cache_until_ms = 0, session_id = ?, acus = NULL, cost = NULL, error = ?, ' +
           'revalidate_ms = ?, reviewed_ms = 0, created_ms = ?, updated_ms = ? WHERE host = ?',
-      ).run(scanBudgetHost(host), '', '', expiresMs, nowMs, nowMs, host);
+      ).run(budgetHostOf(host), '', '', expiresMs, nowMs, nowMs, host);
       return true;
     }
 
@@ -251,7 +255,7 @@ export const requestScanRevalidation = (
         'scan_started_ms, scan_finished_ms, cache_until_ms, session_id, acus, ' +
         'cost, error, source, reviewed_ms, revalidate_ms, created_ms, updated_ms' +
         ") VALUES (?, ?, 'background', 'queued', '', '', 1, 0, 0, 0, '', NULL, NULL, '', '', 0, ?, ?, ?)",
-    ).run(host, scanBudgetHost(host), expiresMs, nowMs, nowMs);
+    ).run(host, budgetHostOf(host), expiresMs, nowMs, nowMs);
 
     return true;
   } finally {
@@ -262,10 +266,10 @@ export const requestScanRevalidation = (
 // The every-minute revalidation pass (scan-worker runs it between the
 // entry sweep and the scan): scan-published entries inside their last
 // REVALIDATE_AHEAD_MS get one background rescan per expiry.
-export const queueScanRevalidations = (ctx: ServerContext): number => {
-  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
+export const queueScanRevalidations = (context: ServerContext): number => {
+  const nowMs = context.dependencies.nowMilliseconds ?? Date.now();
   const due =
-    readStore(ctx.dataDb, (db) =>
+    readStore(context.dataDb, (db) =>
       listActiveScanEntryRows(db, nowMs).filter(
         (row) =>
           row.source === 'scan' && row.expiresMs <= nowMs + REVALIDATE_AHEAD_MS,
@@ -274,7 +278,7 @@ export const queueScanRevalidations = (ctx: ServerContext): number => {
 
   let queued = 0;
   for (const row of due) {
-    if (requestScanRevalidation(ctx, row.host, row.expiresMs)) {
+    if (requestScanRevalidation(context, row.host, row.expiresMs)) {
       queued++;
     }
   }

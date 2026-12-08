@@ -12,13 +12,17 @@ import type { ServerContext } from '../runtime/context.ts';
 import { canonicalizeScanHost } from '../lists/host.ts';
 import { isValidDomainName } from '../pure/validate.ts';
 import { errorText, NxdError } from '../runtime/errors.ts';
-import { discoveryGet, discoveryMark, discoveryPrune } from './queue.ts';
+import {
+  getDiscoveryRow,
+  markDiscoverySeen,
+  pruneDiscoveryRows,
+} from './queue.ts';
 import { submitBackgroundScan } from './submit.ts';
 import {
-  canonBrand,
+  canonicalBrand,
+  cleanScanText,
   officialScanHost,
   SCAM_BRANDS,
-  scanText,
 } from './verdicts.ts';
 
 // minimal fetch surface — tests inject a fake; global fetch satisfies
@@ -62,10 +66,10 @@ const PHISH_WORDS = ['huijaus', 'phishing', 'tietojenkalastelu'];
 // match keywords and as extra crt.sh queries
 const GENERIC_KEYWORDS = ['vipps', 'pankki'] as const;
 
-// crt.sh keyword queries — canonBrand of every SCAM_BRANDS key, min
+// crt.sh keyword queries — canonicalBrand of every SCAM_BRANDS key, min
 // length 4 (op/dna/yle stay out: crt.sh would return floods of
 // unrelated certs), plus the hyphenated spellings of official domains
-// (canonBrand strips '-', so 'f-secure.com' certs need 'f-secure' as a
+// (canonicalBrand strips '-', so 'f-secure.com' certs need 'f-secure' as a
 // query), plus GENERIC terms. Each entry costs one crt.sh
 // request per run, so the list stays derived, not hand-copied —
 // adding a brand to SCAM_BRANDS is the only edit needed. A key that
@@ -73,22 +77,29 @@ const GENERIC_KEYWORDS = ['vipps', 'pankki'] as const;
 // 'pankki' already covers poppankki/spankki and 'kanta' covers
 // omakanta — separate queries would only add requests.
 const CT_QUERY_KEYWORDS = (() => {
-  const spellings = SCAM_BRANDS.flatMap((b) => [
-    canonBrand(b.key),
-    ...b.officialDomains
-      .map((d) => d.split('.').at(-2) ?? '')
-      .filter((s) => s.includes('-')),
+  const spellings = SCAM_BRANDS.flatMap((brand) => [
+    canonicalBrand(brand.key),
+    ...brand.officialDomains
+      .map((official) => official.split('.').at(-2) ?? '')
+      .filter((label) => label.includes('-')),
   ]);
   const all = [
-    ...new Set(spellings.filter((k) => k.length >= 4).concat(GENERIC_KEYWORDS)),
+    ...new Set(
+      spellings
+        .filter((keyword) => keyword.length >= 4)
+        .concat(GENERIC_KEYWORDS),
+    ),
   ];
-  return all.filter((k) => !all.some((o) => o !== k && k.includes(o)));
+  return all.filter(
+    (keyword) =>
+      !all.some((other) => other !== keyword && keyword.includes(other)),
+  );
 })();
 
-// brand keywords: canonBrand of every SCAM_BRANDS key + label, plus the
+// brand keywords: canonicalBrand of every SCAM_BRANDS key + label, plus the
 // generic extras. Keywords >= 4 chars substring-match the squashed host;
 // shorter ones (op, dna, yle) need a token boundary on the dotted host.
-const fold = (value: string): string =>
+const foldText = (value: string): string =>
   value
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -96,36 +107,37 @@ const fold = (value: string): string =>
 
 const BRAND_KEYWORDS = [
   ...new Set(
-    SCAM_BRANDS.flatMap((b) => [canonBrand(b.key), canonBrand(b.label)]).concat(
-      GENERIC_KEYWORDS,
-    ),
+    SCAM_BRANDS.flatMap((brand) => [
+      canonicalBrand(brand.key),
+      canonicalBrand(brand.label),
+    ]).concat(GENERIC_KEYWORDS),
   ),
-].filter((k) => k !== '');
+].filter((keyword) => keyword !== '');
 
-const LONG_KEYWORDS = BRAND_KEYWORDS.filter((k) => k.length >= 4);
-const SHORT_KEYWORDS = BRAND_KEYWORDS.filter((k) => k.length < 4).map(
-  (k) => new RegExp(`(^|[^a-z0-9])${k}([^a-z0-9]|$)`),
-);
+const LONG_KEYWORDS = BRAND_KEYWORDS.filter((keyword) => keyword.length >= 4);
+const SHORT_KEYWORDS = BRAND_KEYWORDS.filter(
+  (keyword) => keyword.length < 4,
+).map((keyword) => new RegExp(`(^|[^a-z0-9])${keyword}([^a-z0-9]|$)`));
 
 export const hostMatchesBrand = (host: string): boolean => {
-  const folded = fold(host);
-  const squashed = folded.replace(/[^a-z0-9]/g, '');
-  if (LONG_KEYWORDS.some((k) => squashed.includes(k))) {
+  const foldedText = foldText(host);
+  const squashedHost = foldedText.replace(/[^a-z0-9]/g, '');
+  if (LONG_KEYWORDS.some((keyword) => squashedHost.includes(keyword))) {
     return true;
   }
-  return SHORT_KEYWORDS.some((re) => re.test(folded));
+  return SHORT_KEYWORDS.some((pattern) => pattern.test(foldedText));
 };
 
 // same squash rule as hostMatchesBrand: article text keeps its spaces
 // and punctuation, so 'Danske Bank' must fold to 'danskebank' before
 // the long keywords can match; short keywords keep token boundaries
 const textMentionsBrand = (text: string): boolean => {
-  const folded = fold(text);
-  const squashed = folded.replace(/[^a-z0-9]/g, '');
-  if (LONG_KEYWORDS.some((k) => squashed.includes(k))) {
+  const foldedText = foldText(text);
+  const squashedText = foldedText.replace(/[^a-z0-9]/g, '');
+  if (LONG_KEYWORDS.some((keyword) => squashedText.includes(keyword))) {
     return true;
   }
-  return SHORT_KEYWORDS.some((re) => re.test(folded));
+  return SHORT_KEYWORDS.some((pattern) => pattern.test(foldedText));
 };
 
 // --- fetch helper -------------------------------------------------
@@ -143,31 +155,34 @@ const MAX_BYTES_FEED = 32 * 1024 * 1024;
 // buffering an unbounded body; a fake without `body` keeps the text()
 // path, counted after download (same rule as lists/fetch.ts).
 const readBody = async (
-  res: { body?: null | ReadableStream<Uint8Array>; text(): Promise<string> },
+  response: {
+    body?: null | ReadableStream<Uint8Array>;
+    text(): Promise<string>;
+  },
   maxBytes: number,
 ): Promise<string> => {
-  if (res.body === undefined || res.body === null) {
-    const text = await res.text();
+  if (response.body === undefined || response.body === null) {
+    const text = await response.text();
     if (Buffer.byteLength(text) > maxBytes) {
       throw new NxdError('failed', 'response too large');
     }
     return text;
   }
 
-  const reader = res.body.getReader();
+  const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
-    const { done, value } = await reader.read();
+    const { done, value: chunk } = await reader.read();
     if (done) {
       break;
     }
-    total += value.byteLength;
+    total += chunk.byteLength;
     if (total > maxBytes) {
       await reader.cancel();
       throw new NxdError('failed', 'response too large');
     }
-    chunks.push(value);
+    chunks.push(chunk);
   }
   return Buffer.concat(chunks).toString('utf8');
 };
@@ -176,16 +191,16 @@ const readBody = async (
 // https; when allowedHost is set every hop — first URL and every
 // redirect target — must also stay on that host). Non-2xx is an error.
 const fetchText = async (
-  ctx: ServerContext,
+  context: ServerContext,
   url: string,
   opts: { allowedHost?: string; maxBytes?: number; timeoutMs?: number },
 ): Promise<string> => {
-  const fetchFn: DiscoverFetch = ctx.dependencies.discoverFetch ?? fetch;
+  const fetcher: DiscoverFetch = context.dependencies.discoverFetch ?? fetch;
   const signal = AbortSignal.timeout(opts.timeoutMs ?? FETCH_TIMEOUT_MS);
   const maxBytes = opts.maxBytes ?? MAX_BYTES_DEFAULT;
-  let u = url;
+  let currentUrl = url;
   for (let hops = 0; ; hops++) {
-    const parsed = new URL(u);
+    const parsed = new URL(currentUrl);
     if (parsed.protocol !== 'https:') {
       throw new NxdError('failed', 'insecure url');
     }
@@ -196,34 +211,40 @@ const fetchText = async (
       throw new NxdError('failed', 'off-host url');
     }
 
-    const res = await fetchFn(u, { redirect: 'manual', signal });
-    if (REDIRECT_STATUSES.has(res.status) && res.headers !== undefined) {
-      const loc = res.headers.get('location');
-      if (typeof loc === 'string' && loc !== '') {
+    const response = await fetcher(currentUrl, {
+      redirect: 'manual',
+      signal,
+    });
+    if (
+      REDIRECT_STATUSES.has(response.status) &&
+      response.headers !== undefined
+    ) {
+      const location = response.headers.get('location');
+      if (typeof location === 'string' && location !== '') {
         if (hops >= MAX_REDIRECT_HOPS) {
           throw new NxdError('failed', 'too many redirects');
         }
-        await res.body?.cancel();
-        u = new URL(loc, u).toString();
+        await response.body?.cancel();
+        currentUrl = new URL(location, currentUrl).toString();
         continue;
       }
     }
 
-    if (!res.ok) {
-      throw new NxdError('failed', `http ${res.status}`);
+    if (!response.ok) {
+      throw new NxdError('failed', `http ${response.status}`);
     }
-    if (res.url !== undefined && !res.url.startsWith('https:')) {
+    if (response.url !== undefined && !response.url.startsWith('https:')) {
       // a fake can still report a url the hop loop never fetched —
       // same refusal as a plaintext hop
       throw new NxdError('failed', 'insecure redirect');
     }
-    return readBody(res, maxBytes);
+    return readBody(response, maxBytes);
   }
 };
 
 // --- source adapters ----------------------------------------------
 
-export interface DiscoveryAdapterOut {
+export interface DiscoverySourceOutput {
   error?: string;
   flags: { detail: string; key: string }[];
   raws: string[];
@@ -232,39 +253,44 @@ export interface DiscoveryAdapterOut {
 // crt.sh: one JSON query per brand keyword. Only certificates issued
 // in the last 30 days produce candidates — crt.sh returns oldest first,
 // so without the recency filter historical noise would eat the cap.
-const ctSource = async (ctx: ServerContext): Promise<DiscoveryAdapterOut> => {
-  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
+const runCtSource = async (
+  context: ServerContext,
+): Promise<DiscoverySourceOutput> => {
+  const nowMs = context.dependencies.nowMilliseconds ?? Date.now();
   const raws: string[] = [];
   let failures = 0;
-  for (const kw of CT_QUERY_KEYWORDS) {
+  for (const keyword of CT_QUERY_KEYWORDS) {
     try {
       const text = await fetchText(
-        ctx,
-        `https://crt.sh/?q=${encodeURIComponent(kw)}&output=json`,
+        context,
+        `https://crt.sh/?q=${encodeURIComponent(keyword)}&output=json`,
         { maxBytes: MAX_BYTES_FEED, timeoutMs: CT_TIMEOUT_MS },
       );
-      const certs: unknown = JSON.parse(text);
-      if (!Array.isArray(certs)) {
+      const certificates: unknown = JSON.parse(text);
+      if (!Array.isArray(certificates)) {
         failures++;
         continue;
       }
 
-      const str = (v: unknown): string => (typeof v === 'string' ? v : '');
-      const fresh = certs
-        .map((c) => {
-          const rec = c as Record<string, unknown>;
-          const issued = Date.parse(str(rec.not_before));
-          return { issued, names: str(rec.name_value) };
+      const textOrEmpty = (value: unknown): string =>
+        typeof value === 'string' ? value : '';
+      const freshCertificates = certificates
+        .map((raw) => {
+          const record = raw as Record<string, unknown>;
+          const issued = Date.parse(textOrEmpty(record.not_before));
+          return { issued, names: textOrEmpty(record.name_value) };
         })
         .filter(
-          (c) => Number.isFinite(c.issued) && c.issued > nowMs - CT_MAX_AGE_MS,
+          (entry) =>
+            Number.isFinite(entry.issued) &&
+            entry.issued > nowMs - CT_MAX_AGE_MS,
         )
-        .sort((a, b) => b.issued - a.issued);
+        .sort((first, second) => second.issued - first.issued);
 
-      for (const cert of fresh) {
+      for (const cert of freshCertificates) {
         for (const name of cert.names.split(/\s+/)) {
           const host = name.trim().toLowerCase().replace(/^\*\./, '');
-          if (isValidDomainName(host) && host.includes(kw)) {
+          if (isValidDomainName(host) && host.includes(keyword)) {
             raws.push(host);
           }
         }
@@ -288,30 +314,30 @@ interface RssItem {
   title: string;
 }
 
-const cdata = (value: string): string =>
+const unwrapCdata = (value: string): string =>
   value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').trim();
 
-const rssTag = (block: string, name: string): string => {
-  const m = block.match(
+const rssTagText = (block: string, name: string): string => {
+  const match = block.match(
     new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`, 'i'),
   );
-  return m === null ? '' : cdata(m[1]).trim();
+  return match === null ? '' : unwrapCdata(match[1]).trim();
 };
 
 const parseRssItems = (xml: string): RssItem[] => {
   const items: RssItem[] = [];
-  for (const m of xml.matchAll(/<item[\s>][\s\S]*?<\/item>/gi)) {
-    const block = m[0];
-    const link = rssTag(block, 'link') || rssTag(block, 'guid');
-    const pubDateMs = Date.parse(rssTag(block, 'pubDate'));
+  for (const match of xml.matchAll(/<item[\s>][\s\S]*?<\/item>/gi)) {
+    const block = match[0];
+    const link = rssTagText(block, 'link') || rssTagText(block, 'guid');
+    const pubDateMs = Date.parse(rssTagText(block, 'pubDate'));
     if (link !== '' && Number.isFinite(pubDateMs)) {
-      items.push({ link, pubDateMs, title: rssTag(block, 'title') });
+      items.push({ link, pubDateMs, title: rssTagText(block, 'title') });
     }
   }
   return items;
 };
 
-const stripTags = (html: string): string =>
+const stripHtmlTags = (html: string): string =>
   html
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -323,28 +349,28 @@ const DOMAIN_RE =
 const TRAILING_PUNCT = /[.,;:!?)"'»]+$/;
 
 const extractCandidates = (text: string): string[] => {
-  const out = new Set<string>();
-  for (const m of text.matchAll(URL_RE)) {
-    out.add(m[0].replace(TRAILING_PUNCT, ''));
+  const candidates = new Set<string>();
+  for (const match of text.matchAll(URL_RE)) {
+    candidates.add(match[0].replace(TRAILING_PUNCT, ''));
   }
-  for (const m of text.matchAll(DOMAIN_RE)) {
-    out.add(m[0]);
+  for (const match of text.matchAll(DOMAIN_RE)) {
+    candidates.add(match[0]);
   }
-  return [...out];
+  return [...candidates];
 };
 
-const traficomSource = async (
-  ctx: ServerContext,
-): Promise<DiscoveryAdapterOut> => {
-  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
-  const xml = await fetchText(ctx, TRAFICOM_RSS_URL, {});
+const runTraficomSource = async (
+  context: ServerContext,
+): Promise<DiscoverySourceOutput> => {
+  const nowMs = context.dependencies.nowMilliseconds ?? Date.now();
+  const xml = await fetchText(context, TRAFICOM_RSS_URL, {});
   const items = parseRssItems(xml)
     .filter(
       (item) =>
         nowMs - item.pubDateMs <= TRAFICOM_ITEM_MAX_AGE_MS &&
         nowMs - item.pubDateMs >= 0,
     )
-    .sort((a, b) => b.pubDateMs - a.pubDateMs);
+    .sort((first, second) => second.pubDateMs - first.pubDateMs);
 
   const raws: string[] = [];
   const flags: { detail: string; key: string }[] = [];
@@ -354,8 +380,11 @@ const traficomSource = async (
       break;
     }
 
-    const seen = discoveryGet(ctx, 'item', item.link);
-    if (seen !== undefined && nowMs - seen.seenMs < TRAFICOM_ITEM_RECHECK_MS) {
+    const seenRow = getDiscoveryRow(context, 'item', item.link);
+    if (
+      seenRow !== undefined &&
+      nowMs - seenRow.seenMs < TRAFICOM_ITEM_RECHECK_MS
+    ) {
       continue;
     }
 
@@ -372,28 +401,28 @@ const traficomSource = async (
     fetched++;
     let html: string;
     try {
-      html = await fetchText(ctx, item.link, {
+      html = await fetchText(context, item.link, {
         allowedHost: TRAFICOM_HOST,
       });
     } catch {
       continue; // not marked seen — retried on a later run
     }
 
-    const title = scanText(item.title).slice(0, 200);
-    const text = stripTags(html);
+    const title = cleanScanText(item.title).slice(0, 200);
+    const text = stripHtmlTags(html);
     raws.push(...extractCandidates(`${title}\n${text}`));
 
-    const folded = fold(`${title}\n${text}`);
+    const foldedText = foldText(`${title}\n${text}`);
     if (
-      PHISH_WORDS.some((w) => folded.includes(w)) &&
-      !textMentionsBrand(folded) &&
+      PHISH_WORDS.some((word) => foldedText.includes(word)) &&
+      !textMentionsBrand(foldedText) &&
       flags.length < MAX_FLAGS_PER_RUN
     ) {
       flags.push({ detail: title, key: item.link });
     }
 
     // marked seen only after a successful fetch+parse
-    discoveryMark(ctx, 'item', item.link, title, 'traficom');
+    markDiscoverySeen(context, 'item', item.link, title, 'traficom');
   }
   return { flags, raws: [...new Set(raws)] };
 };
@@ -412,20 +441,20 @@ const PHISHTANK_CSV_URL = 'https://data.phishtank.com/data/online-valid.csv';
 // today, but the parse does not rely on that
 const CSV_URL_RE = /^[^,]*,("(?:[^"]|"")*"|[^,]*),/;
 
-const csvUrl = (line: string): string => {
+const csvUrlField = (line: string): string => {
   const field = line.match(CSV_URL_RE)?.[1] ?? '';
   return field.startsWith('"') ? field.slice(1, -1).replace(/""/g, '"') : field;
 };
 
-const phishtankSource = async (
-  ctx: ServerContext,
-): Promise<DiscoveryAdapterOut> => {
-  const text = await fetchText(ctx, PHISHTANK_CSV_URL, {
+const runPhishtankSource = async (
+  context: ServerContext,
+): Promise<DiscoverySourceOutput> => {
+  const text = await fetchText(context, PHISHTANK_CSV_URL, {
     maxBytes: MAX_BYTES_FEED,
   });
   const raws: string[] = [];
   for (const line of text.split('\n')) {
-    const url = csvUrl(line);
+    const url = csvUrlField(line);
     if (url.includes('://')) {
       raws.push(url);
     }
@@ -433,13 +462,13 @@ const phishtankSource = async (
   return { flags: [], raws: [...new Set(raws)] };
 };
 
-const ADAPTERS: Record<
+const SOURCE_ADAPTERS: Record<
   DiscoverySource,
-  (ctx: ServerContext) => Promise<DiscoveryAdapterOut>
+  (context: ServerContext) => Promise<DiscoverySourceOutput>
 > = {
-  ct: ctSource,
-  phishtank: phishtankSource,
-  traficom: traficomSource,
+  ct: runCtSource,
+  phishtank: runPhishtankSource,
+  traficom: runTraficomSource,
 };
 
 // --- orchestration -------------------------------------------------
@@ -460,8 +489,8 @@ export interface DiscoveryResult {
   sources: DiscoverySourceSummary[];
 }
 
-const collectCandidates = async (
-  ctx: ServerContext,
+const collectSourceCandidates = async (
+  context: ServerContext,
   source: DiscoverySource,
   raws: string[],
 ): Promise<{
@@ -471,34 +500,34 @@ const collectCandidates = async (
   submitted: number;
 }> => {
   const results: Record<string, number> = {};
-  const bump = (kind: string): void => {
+  const countResult = (kind: string): void => {
     results[kind] = (results[kind] ?? 0) + 1;
   };
   let invalid = 0;
   let matched = 0;
   let submitted = 0;
 
-  for (const raw of raws.slice(0, MAX_RAW_PER_SOURCE)) {
+  for (const rawUrl of raws.slice(0, MAX_RAW_PER_SOURCE)) {
     let host: string;
     try {
-      host = canonicalizeScanHost(raw);
+      host = canonicalizeScanHost(rawUrl);
     } catch {
       invalid++;
       continue;
     }
 
     if (officialScanHost(host)) {
-      bump('official');
+      countResult('official');
       continue;
     }
     if (!hostMatchesBrand(host)) {
-      bump('noBrand');
+      countResult('noBrand');
       continue;
     }
 
     matched++;
-    const result = await submitBackgroundScan(ctx, host, source);
-    bump(result.kind);
+    const result = await submitBackgroundScan(context, host, source);
+    countResult(result.kind);
     if (result.kind === 'queued') {
       submitted++;
     }
@@ -510,13 +539,13 @@ const collectCandidates = async (
 // per-source try/catch — one failed source never stops the others.
 // The source run is marked only on success so failures retry next run.
 export const runDiscovery = async (
-  ctx: ServerContext,
+  context: ServerContext,
   sources: readonly DiscoverySource[] = DISCOVERY_SOURCES,
 ): Promise<DiscoveryResult> => {
-  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
+  const nowMs = context.dependencies.nowMilliseconds ?? Date.now();
   const summaries: DiscoverySourceSummary[] = [];
   for (const source of sources) {
-    const empty: DiscoverySourceSummary = {
+    const emptySummary: DiscoverySourceSummary = {
       error: '',
       flagged: 0,
       invalid: 0,
@@ -530,40 +559,44 @@ export const runDiscovery = async (
 
     const minInterval = SOURCE_MIN_INTERVAL_MS[source];
     if (minInterval > 0) {
-      const last = discoveryGet(ctx, 'source', source);
+      const last = getDiscoveryRow(context, 'source', source);
       if (last !== undefined && nowMs - last.seenMs < minInterval) {
-        summaries.push({ ...empty, skipped: true });
+        summaries.push({ ...emptySummary, skipped: true });
         continue;
       }
     }
 
     try {
-      const out = await ADAPTERS[source](ctx);
-      if (out.error !== undefined) {
-        summaries.push({ ...empty, error: out.error });
+      const sourceOutput = await SOURCE_ADAPTERS[source](context);
+      if (sourceOutput.error !== undefined) {
+        summaries.push({ ...emptySummary, error: sourceOutput.error });
         continue;
       }
 
-      for (const flag of out.flags) {
-        discoveryMark(ctx, 'flag', flag.key, flag.detail, source);
+      for (const flag of sourceOutput.flags) {
+        markDiscoverySeen(context, 'flag', flag.key, flag.detail, source);
       }
 
-      const collected = await collectCandidates(ctx, source, out.raws);
-      discoveryMark(ctx, 'source', source, '', source);
-      discoveryPrune(ctx);
+      const collected = await collectSourceCandidates(
+        context,
+        source,
+        sourceOutput.raws,
+      );
+      markDiscoverySeen(context, 'source', source, '', source);
+      pruneDiscoveryRows(context);
       summaries.push({
-        ...empty,
+        ...emptySummary,
         error: '',
-        flagged: out.flags.length,
+        flagged: sourceOutput.flags.length,
         invalid: collected.invalid,
         matched: collected.matched,
-        raw: out.raws.length,
+        raw: sourceOutput.raws.length,
         results: collected.results,
         submitted: collected.submitted,
       });
     } catch (err) {
       summaries.push({
-        ...empty,
+        ...emptySummary,
         error: errorText(err).split('\n', 1)[0] ?? 'failed',
       });
     }

@@ -1,3 +1,49 @@
+## [2026-12-08 14:20] [nxd] [main] readability R9h scamwatch
+
+**Objective & Rationale**: finish roadmap item 9 with R9h: make `core/scamwatch` read like the API style with clear full-word names and plainer comments, without behavior, output or file-location changes.
+
+**Implementation Plan Summary**:
+- Plan: [readability-r9h-scamwatch.md](file:///Users/markus/nxd/.agents/plans/readability-r9h-scamwatch.md) — owner-approved; independent plan review 3 rounds clean (5+1 findings fixed).
+- Rename cryptic helpers across the nine scamwatch modules — queue row codecs (`txt`/`num`/`oneOf`/`rowOf`/`getRow`/`discoveryGet` family → `stringField`/`numberField`/`enumField`/`parseScanQueueRow`/`getScanQueueRow`/`getDiscoveryRow` family, reshaped to `(record, field)`), scanner helpers (`apiJson`/`pollScan`/`storedResult`/`failedResult` → `devinApiJson`/`pollDevinSession`/`buildStoredResult`/`buildFailedResult`), discovery adapters and verdict helpers — then propagate to tests, comments, the KI module rows and the roadmap (R9g done-mark backfill + R9h mark).
+
+**Walkthrough Summary**:
+- All nine `core/scamwatch` files renamed per the approved table; `ctx` parameters became `context`, one-letter locals and lambda params became real names; queue field helpers reshaped to `(record, field)` with unchanged `scan queue invalid: <field>` errors.
+- TypeScript does not narrow through `never`-returning helper calls, so the object guards use `return invalidX(...)` — the casts the old code needed are gone and behavior is identical.
+- Propagated to six test files (imports, call sites, one test name, one stale `markDone` comment), the `01-shared-core.md` scamwatch rows and `docs/plans/roadmap.md`.
+- A stray `QUEUED_EXPIRY_MS` import added mid-edit was caught by ESLint and removed; two import-order errors auto-fixed.
+- `npm run check` green: typecheck, ESLint, Prettier and 914/914 tests.
+- Independent change review round 1 found one low finding (a leftover `ctx` in the queue KI row), fixed; round 2 reported no findings.
+
+**Evidence**:
+- Verified: plan approved by owner — owner message "y" this task's earlier session.
+- Verified: plan review rounds clean — `.agents/reports/plan-review-readability-r9h-scamwatch.md`.
+- Verified: `npm run check` passed typecheck, ESLint, Prettier and 914/914 tests — command output this session.
+- Verified: stale-name sweep over code, tests and docs found only allowed history/substr coincidences — command output this session.
+- Verified: change review round 1 one low finding fixed, round 2 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**:
+- Zero behavior change: no output text, file paths, status-file keys, SQL names, CDB keys, cron names, log prefixes or API JSON keys may change; no files moved.
+
+**Current Status / TODOs**:
+- [x] write and review the R9h plan
+- [x] implement the approved renames and propagation
+- [x] run local checks
+- [x] independent change review
+- [ ] owner deploy verification on mini
+- [ ] commit and push
+
+**Blockers**: None
+
+**Files Modified**: 17 files — the nine `core/scamwatch` targets, six test files, `docs/ki/core/01-shared-core.md`, `docs/plans/roadmap.md`, `docs/work-log.md`
+**Plan**: /Users/markus/nxd/.agents/plans/readability-r9h-scamwatch.md
+**Git Context**: uncommitted on `main` (HEAD `89cc48e`)
+**Cycle**: Started 2026-12-08 13:30; Finished -; Plan rounds 3; Change rounds 2; Owner steps 0/4
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-08 11:52] [nxd] [main] readability R9g checks system
 
 **Objective & Rationale**: continue roadmap item 9 with R9g only: make `core/checks` and `core/system` read like the API style with clear full-word names and plainer comments, without behavior, output or file-location changes.

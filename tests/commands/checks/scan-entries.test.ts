@@ -9,7 +9,7 @@ import { main } from '../../../commands/checks/scan-entries.ts';
 import { formatLocalDate } from '../../../core/pure/format.ts';
 import { runMain } from '../../../core/runtime/cli.ts';
 import {
-  getRow,
+  getScanQueueRow,
   openScanQueue,
   scanQueueDbPath,
 } from '../../../core/scamwatch/queue.ts';
@@ -129,7 +129,7 @@ void test('add marks the matching unreviewed scan row as reviewed', async () => 
 
   const check = openScanQueue(ctx);
   try {
-    const row = getRow(check, 'scam.example.com');
+    const row = getScanQueueRow(check, 'scam.example.com');
     assert.ok(row !== undefined);
     assert.notEqual(row.reviewedMs, 0);
   } finally {

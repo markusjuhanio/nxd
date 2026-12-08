@@ -6,31 +6,31 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { ServerContext } from '../runtime/context.ts';
 
 import {
+  countScansSince,
   DAY_MS,
   DISCOVERY_HOST_SEEN_MS,
-  discoveryRowOf,
-  listRows,
+  enumField,
+  listScanQueueRows,
   MONTH_MS,
-  num,
-  oneOf,
+  numberField,
   openScanQueue,
+  parseScanDiscoveryRow,
+  parseScanQueueRow,
   readScanBudgets,
-  rowOf,
-  SCAN_ROW_FIELDS,
-  scanCountSince,
+  SCAN_QUEUE_COLUMNS,
   type ScanQueueState,
   type ScanQueueStatus,
   type ScanSourceStat,
-  txt,
-  usageSince,
+  scanUsageSince,
+  stringField,
 } from './queue.ts';
 
 // Status for the root-only scan-queue command. Newest rows are capped so the
 // command stays readable; budget values come from the same reader the worker
 // uses, so invalid budget config fails both paths alike.
-export const scanQueueStatus = (ctx: ServerContext): ScanQueueStatus => {
-  const nowMs = ctx.dependencies.nowMilliseconds ?? Date.now();
-  const db = openScanQueue(ctx);
+export const scanQueueStatus = (context: ServerContext): ScanQueueStatus => {
+  const nowMs = context.dependencies.nowMilliseconds ?? Date.now();
+  const db = openScanQueue(context);
   try {
     const counts: Record<ScanQueueState, number> = {
       done: 0,
@@ -38,22 +38,21 @@ export const scanQueueStatus = (ctx: ServerContext): ScanQueueStatus => {
       queued: 0,
       scanning: 0,
     };
-    for (const row of db
+    for (const record of db
       .prepare('SELECT state, COUNT(*) AS count FROM scan_queue GROUP BY state')
-      .all()) {
-      const r = row as Record<string, unknown>;
-      const state = oneOf(r.state, 'state', [
+      .all() as Record<string, unknown>[]) {
+      const state = enumField(record, 'state', [
         'done',
         'error',
         'queued',
         'scanning',
       ]);
-      counts[state] = num(r.count, 'count');
+      counts[state] = numberField(record, 'count');
     }
 
-    const month = usageSince(db, nowMs - MONTH_MS);
+    const monthUsage = scanUsageSince(db, nowMs - MONTH_MS);
 
-    const countRow = db
+    const candidateCountRow = db
       .prepare(
         "SELECT COUNT(*) AS count FROM scan_queue WHERE state = 'done' " +
           "AND verdict IN ('candidate', 'review') AND reviewed_ms = 0",
@@ -62,12 +61,12 @@ export const scanQueueStatus = (ctx: ServerContext): ScanQueueStatus => {
 
     const reviewCandidates = db
       .prepare(
-        `SELECT ${SCAN_ROW_FIELDS} FROM scan_queue WHERE state = 'done' ` +
+        `SELECT ${SCAN_QUEUE_COLUMNS} FROM scan_queue WHERE state = 'done' ` +
           "AND verdict IN ('candidate', 'review') AND reviewed_ms = 0 " +
           'ORDER BY scan_finished_ms DESC LIMIT 50',
       )
       .all()
-      .map(rowOf);
+      .map(parseScanQueueRow);
 
     const flags = db
       .prepare(
@@ -75,9 +74,9 @@ export const scanQueueStatus = (ctx: ServerContext): ScanQueueStatus => {
           "WHERE kind = 'flag' ORDER BY seen_ms DESC LIMIT 20",
       )
       .all()
-      .map(discoveryRowOf);
+      .map(parseScanDiscoveryRow);
 
-    const runs = db
+    const sourceRunRows = db
       .prepare(
         "SELECT key, seen_ms FROM scan_discovery WHERE kind = 'source' " +
           'ORDER BY key',
@@ -85,22 +84,22 @@ export const scanQueueStatus = (ctx: ServerContext): ScanQueueStatus => {
       .all() as Record<string, unknown>[];
 
     return {
-      budgets: readScanBudgets(ctx),
-      candidates: num(countRow.count, 'count'),
+      budgets: readScanBudgets(context),
+      candidates: numberField(candidateCountRow, 'count'),
       counts,
-      dayScans: scanCountSince(db, nowMs - DAY_MS),
-      discoveryRuns: runs.map((r) => ({
-        lastMs: num(r.seen_ms, 'seen_ms'),
-        source: txt(r.key, 'key'),
+      dayScans: countScansSince(db, nowMs - DAY_MS),
+      discoveryRuns: sourceRunRows.map((record) => ({
+        lastMs: numberField(record, 'seen_ms'),
+        source: stringField(record, 'key'),
       })),
       flags,
-      monthAcu: month.acu,
-      monthCost: month.cost,
-      monthScans: scanCountSince(db, nowMs - MONTH_MS),
+      monthAcu: monthUsage.acu,
+      monthCost: monthUsage.cost,
+      monthScans: countScansSince(db, nowMs - MONTH_MS),
       reviewCandidates,
-      rows: listRows(db, 10),
-      sources: sourceStats(db, nowMs),
-      unknownUsage: month.unknown,
+      rows: listScanQueueRows(db, 10),
+      sources: scanSourceStats(db, nowMs),
+      unknownUsage: monthUsage.unknown,
     };
   } finally {
     db.close();
@@ -109,18 +108,18 @@ export const scanQueueStatus = (ctx: ServerContext): ScanQueueStatus => {
 
 // Per-source discovery stats: hosts seen in the last 30 days, currently
 // queued rows and done rows whose verdict is 'candidate'.
-const sourceStats = (db: DatabaseSync, nowMs: number): ScanSourceStat[] => {
-  const map = new Map<string, ScanSourceStat>();
-  const stat = (source: string): ScanSourceStat => {
-    let s = map.get(source);
-    if (s === undefined) {
-      s = { proposals: 0, queued: 0, seen: 0, source };
-      map.set(source, s);
+const scanSourceStats = (db: DatabaseSync, nowMs: number): ScanSourceStat[] => {
+  const statsBySource = new Map<string, ScanSourceStat>();
+  const statFor = (source: string): ScanSourceStat => {
+    let entry = statsBySource.get(source);
+    if (entry === undefined) {
+      entry = { proposals: 0, queued: 0, seen: 0, source };
+      statsBySource.set(source, entry);
     }
-    return s;
+    return entry;
   };
 
-  for (const r of db
+  for (const record of db
     .prepare(
       'SELECT source, ' +
         "SUM(CASE WHEN state = 'queued' THEN 1 ELSE 0 END) AS queued, " +
@@ -128,19 +127,21 @@ const sourceStats = (db: DatabaseSync, nowMs: number): ScanSourceStat[] => {
         "FROM scan_queue WHERE source != '' GROUP BY source",
     )
     .all() as Record<string, unknown>[]) {
-    const s = stat(txt(r.source, 'source'));
-    s.queued = num(r.queued, 'queued');
-    s.proposals = num(r.proposals, 'proposals');
+    const entry = statFor(stringField(record, 'source'));
+    entry.queued = numberField(record, 'queued');
+    entry.proposals = numberField(record, 'proposals');
   }
 
-  for (const r of db
+  for (const record of db
     .prepare(
       'SELECT source, COUNT(*) AS seen FROM scan_discovery ' +
         "WHERE kind = 'host' AND seen_ms >= ? GROUP BY source",
     )
     .all(nowMs - DISCOVERY_HOST_SEEN_MS) as Record<string, unknown>[]) {
-    stat(txt(r.source, 'source')).seen = num(r.seen, 'seen');
+    statFor(stringField(record, 'source')).seen = numberField(record, 'seen');
   }
 
-  return [...map.values()].sort((a, b) => a.source.localeCompare(b.source));
+  return [...statsBySource.values()].sort((first, second) =>
+    first.source.localeCompare(second.source),
+  );
 };
