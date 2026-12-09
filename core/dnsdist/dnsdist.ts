@@ -18,8 +18,8 @@ export const restartDnsdist = async (context: ServerContext): Promise<void> => {
 };
 
 // The `install -m 640 -o root -g _dnsdist SRC DST` command shared by
-// dnsdist-owned files. There is no source cleanup because the certificate
-// sync installs from the ACME directory, which must stay.
+// dnsdist-owned files; no source cleanup — the certificate sync installs
+// from the ACME directory, which must stay.
 export const installDnsdistOwnedFile = async (
   context: ServerContext,
   sourcePath: string,
@@ -42,26 +42,24 @@ export const installDnsdistOwnedFile = async (
 };
 
 // Weekly copy of the Caddy wildcard certificate into dnsdist's TLS directory
-// plus a dnsdist restart. dnsdist reads its DoT certificate only at startup,
+// plus a dnsdist restart: dnsdist reads its DoT certificate only at startup,
 // so the renewed pair must land in /etc/dnsdist/tls as root:_dnsdist first.
-// A failed child propagates ExecError — runMain exits the child's own code
-// and prints its line.
+// A failed child propagates ExecError.
 export const syncDnsdistCertificate = async (
   context: ServerContext,
 ): Promise<void> => {
-  // The shared certificate path minus the .crt extension gives the
-  // .crt/.key basename pair.
+  // The certificate path minus .crt gives the .crt/.key basename pair.
   const certificateBasePath = buildWildcardCertificatePath(context).slice(
     0,
     -'.crt'.length,
   );
   const destinationPath = context.dnsdistTlsDir;
 
-  // Verify the source pair before anything lands in /etc/dnsdist/tls:
-  // both files must parse and the certificate's public key must match the
-  // key's public key. A bad pair plus the restart would take all DNS down,
-  // not just DoT. allowFail keeps a corrupt file from surfacing as ExecError;
-  // the verify failure is NxdError like the other checks.
+  // Verify the source pair before anything lands in /etc/dnsdist/tls: both
+  // files must parse and the certificate's public key must match the key's.
+  // A bad pair plus the restart would take all DNS down, not just DoT.
+  // allowFail keeps a corrupt file from surfacing as ExecError; the verify
+  // failure is NxdError like the other checks.
   const quietRunOptions = {
     allowFail: true,
     runner: context.dependencies.runner,

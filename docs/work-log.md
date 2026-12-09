@@ -1,3 +1,47 @@
+## [2026-12-09 20:34] [nxd] [main] core style batch 16 — dnsdist service operations
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 16 covers the dnsdist service files `core/dnsdist/dnsdist.ts`, `core/dnsdist/certs.ts`, `core/dnsdist/debug.ts` and `core/dnsdist/limits.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-16-dnsdist-service-operations.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-16-dnsdist-service-operations.md) — owner pre-approved implementation; `check-plan.sh` prints `plan ok`.
+- Tightens the file headers and contract comments in the four files keeping every fact; command argv, certificate verification order, transactions and audit lines, the RAM-log delete, the `_ip`-only restart, error kinds and messages, return shapes and exported names stay unchanged.
+- Marks Batch 16 as in progress in `docs/plans/roadmap.md`.
+
+**Walkthrough Summary**:
+- Implemented the cleanup with no exported-name, command-argv, certificate-verification, transaction, audit, rate-limit, debug, error or output change.
+- Tightened headers and comments in `dnsdist.ts`, `certs.ts` and `debug.ts` keeping every fact; `limits.ts` header and comments were already tight — the only code reshape there is the `targetExists` ternary flattened into `if`/`else` with the same lookups and `?? false` fallback.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — owner message this session.
+- Verified: `node --check` clean on all four files — command output this session.
+- Verified: focused tests pass 32/32 — command output this session.
+- Verified: `npm run check` green — 803/803 tests — command output this session.
+- Verified: change review round 1 found 1 low work-log status mismatch — `.agents/reports/verification-findings.md` this session.
+- Verified: change review round 2 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; owner waived Finnish walkthroughs for the remaining batches — use short plain-English summaries; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 16
+- [x] `npm run check` green
+- [x] change review
+- [x] handoff with walkthrough
+- [ ] commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/dnsdist/{dnsdist,certs,debug,limits}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-16-dnsdist-service-operations.md
+**Git Context**: `66dac15` refactor profile access (head)
+**Cycle**: Started 2026-12-09 20:34; Finished -; Plan rounds 0 (Complexity 3, self-check); Change rounds 2; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 20:26] [nxd] [main] core style batch 15 — profiles and profile access
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 15 covers the profile files `core/profiles/lifecycle.ts`, `core/profiles/mobileconfig.ts`, `core/dnsdist/doh.ts` and `core/dnsdist/dot.ts`.

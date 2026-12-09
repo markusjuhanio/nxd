@@ -95,11 +95,12 @@ export const applyRateLimit = async (
   // any write.
   if (parsedQps !== null && parsedQps > 0n && target.kind !== 'ip') {
     const targetExists =
-      readStore(context.dataDb, (db) =>
-        target.kind === 'account'
-          ? getAccountRow(db, target.account) !== null
-          : getUserRow(db, target.account, target.user) !== null,
-      ) ?? false;
+      readStore(context.dataDb, (db) => {
+        if (target.kind === 'account') {
+          return getAccountRow(db, target.account) !== null;
+        }
+        return getUserRow(db, target.account, target.user) !== null;
+      }) ?? false;
     if (!targetExists) {
       throw new NxdError(
         'not-found',

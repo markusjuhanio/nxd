@@ -1,6 +1,6 @@
-// core/dnsdist/certs.ts — the wildcard-certificate helpers used by
-// check-all, check-details and sync-dnsdist-cert: read the end date,
-// count the days left, and build the Caddy ACME path.
+// core/dnsdist/certs.ts — wildcard-certificate helpers behind check-all,
+// check-details and sync-dnsdist-cert: end date read, days-left count,
+// Caddy ACME path.
 import { X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,9 +10,8 @@ import type { ServerContext } from '../runtime/context.ts';
 import { parseEnvironmentFile } from '../runtime/config.ts';
 import { readIfExists } from '../runtime/fsx.ts';
 
-// The certificate end date as text — '' on failure. X509Certificate.validTo
-// prints the same "Nov  5 12:34:56 2026 GMT" text openssl does; a missing
-// or unparsable file is ''.
+// The certificate end date as text; '' on a missing or unparsable file.
+// X509Certificate.validTo prints the same text openssl does.
 export const readCertificateEndDate = (certificatePath: string): string => {
   try {
     return new X509Certificate(readFileSync(certificatePath)).validTo;
@@ -41,8 +40,8 @@ export const buildWildcardCertificatePath = (
   );
 };
 
-// Days left on a certificate. A '' end date (missing or unparsable file)
-// is null; otherwise the truncated day count.
+// Days left on a certificate: '' end date → null, else the truncated
+// day count.
 export const readCertificateDaysLeft = (
   certificatePath: string,
   nowSeconds: number,

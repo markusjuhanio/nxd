@@ -1,8 +1,8 @@
-// core/dnsdist/debug.ts — the debug_expiries write path used by
-// debug-user and the expiry read behind debug-log. setDebugMode commits
-// one writeStore transaction — the target user's rows and every expired
-// row deleted, the new expiry inserted — and republishes the bundle.
-// getDebugState reads the store's debug_expiries (last row in sequence wins).
+// core/dnsdist/debug.ts — the debug_expiries write path used by debug-user
+// and the expiry read behind debug-log. setDebugMode commits one writeStore
+// transaction (target user's rows and every expired row deleted, new expiry
+// inserted) and republishes the bundle; getDebugState reads debug_expiries,
+// last row in sequence wins.
 import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';
@@ -20,11 +20,10 @@ import {
 } from '../store/tables/debug.ts';
 import { requireUser } from '../users/users.ts';
 
-// Set or clear debug mode. The order is: resolve the user, refuse the
-// shared public profiles, parse the minutes, write one store transaction,
-// then remove the RAM log when debug mode turns off. NxdError carries the
-// reported failures; a publish failure leaves the database committed and
-// the audit line written like the other store writers.
+// Set or clear debug mode. Order: resolve the user, refuse the shared
+// public profiles, parse the minutes, write one store transaction, then
+// remove the RAM log on off. NxdError carries the reported failures; a
+// publish failure leaves the database committed and the audit line written.
 export const setDebugMode = async (
   context: ServerContext,
   account: string,
