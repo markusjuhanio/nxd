@@ -1,3 +1,45 @@
+## [2026-12-09 22:07] [nxd] [main] core style batch 22 — system services and public output
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 22 covers the three files `core/system/caddy.ts`, `core/system/command-list.ts` and `core/system/status-page.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-22-system-services-and-public-output.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-22-system-services-and-public-output.md) — owner pre-approved implementation.
+- Tightens the three file headers keeping every fact, and hoists the `asObject`/`numberOrNull`/`stringOrNull` helpers out of `parseCaddyLogEntry` to module level.
+- Marks Batch 22 as in progress in `docs/plans/roadmap.md`.
+
+**Walkthrough Summary**:
+- Implemented the cleanup with no exported-name, emit-line, argv/env, mode, path, HTML, error, output, or `COMMAND_LIST_TEXT` change.
+- Tightened the three file headers keeping every fact; all useful spec comments kept; the log-entry field picks read as module-level helpers.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `node --check` clean on all three files — command output this session.
+- Verified: focused tests pass 33/33 — command output this session.
+- Verified: `npm run check` green — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; owner waived Finnish walkthroughs for the remaining batches — use short plain-English summaries; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 22
+- [x] `npm run check` green
+- [x] change review
+- [x] handoff with walkthrough
+- [ ] commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/system/{caddy,command-list,status-page}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-22-system-services-and-public-output.md
+**Git Context**: `cae7950` refactor backup operations (head)
+**Cycle**: Started 2026-12-09 22:07; Finished -; Plan rounds 0 (Complexity 3, plan review skipped); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 21:57] [nxd] [main] core style batch 21 — backup and recovery operations
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 21 covers the four backup and recovery files `core/system/backups.ts`, `core/system/restore.ts`, `core/system/jobs.ts` and `core/system/updates.ts`.

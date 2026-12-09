@@ -1,7 +1,7 @@
 // core/system/status-page.ts — the public info page: buildPublicPage
-// generates it for a user and setPublicPage publishes/removes it at
-// the domain root. File errors throw instead of reaching the final
-// message. The built page is served only after `public-page on`.
+// generates it for a user, setPublicPage publishes/removes it at the
+// domain root. File errors throw instead of reaching the final message;
+// the built page is served only after `public-page on`.
 import {
   chmodSync,
   cpSync,

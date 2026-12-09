@@ -1,6 +1,6 @@
-// core/system/caddy.ts — rebuild Caddy with the ovh and layer4
-// plugins via xcaddy and swap the binary safely: caddy.prev backup,
-// restored when the new binary fails to stay active.
+// core/system/caddy.ts — rebuild Caddy with the ovh and layer4 plugins
+// via xcaddy and swap the binary safely: caddy.prev backup, restored
+// when the new binary does not stay active.
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -236,6 +236,17 @@ export interface CaddyLogEntry {
   uri: string | null;
 }
 
+const asObject = (value: unknown): Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+const numberOrNull = (value: unknown): number | null =>
+  typeof value === 'number' ? value : null;
+
+const stringOrNull = (value: unknown): string | null =>
+  typeof value === 'string' ? value : null;
+
 export const parseCaddyLogEntry = (line: string): CaddyLogEntry => {
   let parsed: unknown;
   try {
@@ -243,16 +254,8 @@ export const parseCaddyLogEntry = (line: string): CaddyLogEntry => {
   } catch {
     parsed = null;
   }
-  const asObject = (value: unknown): Record<string, unknown> =>
-    value !== null && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {};
   const entryObject = asObject(parsed);
   const request = asObject(entryObject['request']);
-  const numberOrNull = (value: unknown): number | null =>
-    typeof value === 'number' ? value : null;
-  const stringOrNull = (value: unknown): string | null =>
-    typeof value === 'string' ? value : null;
   return {
     duration: numberOrNull(entryObject['duration']),
     method: stringOrNull(request['method']),
