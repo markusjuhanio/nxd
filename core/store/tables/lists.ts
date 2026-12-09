@@ -1,10 +1,3 @@
-// core/store/tables/lists.ts — the lists table: the blocklist catalog
-// the fetcher maintains — its CREATE text, the row types and every
-// helper that reads or writes it. url + category synced from
-// LIST_SOURCES by lists-update, last_ok (epoch seconds as text, '0' =
-// never fetched), name_count and last_error from the same run.
-// check's readListSourcesStatus reads the same status columns, so
-// writer and reader must change together.
 import type { DatabaseSync } from 'node:sqlite';
 
 import { requireNumber, requireText } from '../guards.ts';
@@ -47,8 +40,8 @@ const parseListSourceRow = (rawRow: Record<string, unknown>): ListSourceRow => {
   };
 };
 
-export const listListSourceRows = (db: DatabaseSync): ListSourceRow[] => {
-  return db
+export const listListSourceRows = (database: DatabaseSync): ListSourceRow[] => {
+  return database
     .prepare(
       'SELECT url, category, last_ok, name_count, last_error FROM lists ' +
         'ORDER BY url',
@@ -57,16 +50,15 @@ export const listListSourceRows = (db: DatabaseSync): ListSourceRow[] => {
     .map(parseListSourceRow);
 };
 
-// Replace the whole table: lists is rebuilt in one transaction and the
-// status columns reset ('0', 0, '') until the next lists-update run.
-// Test seeding uses it; production rows come from syncListSourceRows.
+// Replaces the whole table and resets status columns. Test seeding uses
+// this; production rows come from syncListSourceRows.
 export const replaceListSourceRows = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   rows: { category: ListCategory; url: string }[],
 ): void => {
-  db.exec('DELETE FROM lists;');
+  database.exec('DELETE FROM lists;');
 
-  const insertListStatement = db.prepare(
+  const insertListStatement = database.prepare(
     'INSERT INTO lists (url, category, last_ok, name_count, last_error) ' +
       "VALUES (?, ?, '0', 0, '')",
   );
@@ -75,50 +67,51 @@ export const replaceListSourceRows = (
   }
 };
 
-// lists-update's catalog sync: after this call the table holds exactly
-// the source catalog's url-to-category pairs. Missing urls are inserted
-// with a fresh status, urls that left the catalog are deleted, a changed
-// category is updated. Rows that stay keep last_ok/name_count/last_error.
+// Syncs the table to the source catalog. Rows that stay keep their status.
 export const syncListSourceRows = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   sources: ReadonlyMap<string, ListCategory>,
 ): void => {
-  const deleteListStatement = db.prepare('DELETE FROM lists WHERE url = ?');
-  const updateListStatement = db.prepare(
+  const deleteListStatement = database.prepare(
+    'DELETE FROM lists WHERE url = ?',
+  );
+  const updateListStatement = database.prepare(
     'UPDATE lists SET category = ? WHERE url = ?',
   );
-  const have = new Set<string>();
+  const presentUrls = new Set<string>();
 
-  for (const row of listListSourceRows(db)) {
+  for (const row of listListSourceRows(database)) {
     const sourceCategory = sources.get(row.url);
     if (sourceCategory === undefined) {
       deleteListStatement.run(row.url);
     } else {
-      have.add(row.url);
+      presentUrls.add(row.url);
       if (sourceCategory !== row.category) {
         updateListStatement.run(sourceCategory, row.url);
       }
     }
   }
 
-  const insertListStatement = db.prepare(
+  const insertListStatement = database.prepare(
     'INSERT INTO lists (url, category, last_ok, name_count, last_error) ' +
       "VALUES (?, ?, '0', 0, '')",
   );
   for (const [url, category] of sources) {
-    if (!have.has(url)) {
+    if (!presentUrls.has(url)) {
       insertListStatement.run(url, category);
     }
   }
 };
 
-// One list's fetch outcome after a lists-update run.
+// Updates one list's fetch outcome after a lists-update run.
 export const updateListSourceStatus = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   url: string,
   status: { lastError: string; lastOk: string; nameCount: number },
 ): void => {
-  db.prepare(
-    'UPDATE lists SET last_ok = ?, name_count = ?, last_error = ? WHERE url = ?',
-  ).run(status.lastOk, status.nameCount, status.lastError, url);
+  database
+    .prepare(
+      'UPDATE lists SET last_ok = ?, name_count = ?, last_error = ? WHERE url = ?',
+    )
+    .run(status.lastOk, status.nameCount, status.lastError, url);
 };

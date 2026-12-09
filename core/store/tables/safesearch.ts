@@ -1,9 +1,3 @@
-// core/store/tables/safesearch.ts — the safesearch table: its CREATE
-// text, the SafesearchRow type and every helper that reads or writes
-// it. The resolved SafeSearch addresses safesearch-update writes and
-// buildConfigCdbEntries/getWhy read. The ips column is the
-// comma-joined sorted address list exactly as written — the same
-// string the `safe/<target>` cdb value carries.
 import type { DatabaseSync } from 'node:sqlite';
 
 import { requireText } from '../guards.ts';
@@ -24,22 +18,21 @@ const parseSafesearchRow = (rawRow: Record<string, unknown>): SafesearchRow => {
   return { ips: requireText(rawRow.ips), target: requireText(rawRow.target) };
 };
 
-export const listSafesearchRows = (db: DatabaseSync): SafesearchRow[] => {
-  return db
+export const listSafesearchRows = (database: DatabaseSync): SafesearchRow[] => {
+  return database
     .prepare('SELECT target, ips FROM safesearch ORDER BY target')
     .all()
     .map(parseSafesearchRow);
 };
 
-// Replace the whole table: the hourly refresh rewrites the resolved
-// address set in one transaction, like replaceListSourceRows.
+// Replaces the whole table when the hourly refresh rewrites the address set.
 export const replaceSafesearchRows = (
-  db: DatabaseSync,
+  database: DatabaseSync,
   rows: SafesearchRow[],
 ): void => {
-  db.exec('DELETE FROM safesearch;');
+  database.exec('DELETE FROM safesearch;');
 
-  const insertSafesearchStatement = db.prepare(
+  const insertSafesearchStatement = database.prepare(
     'INSERT INTO safesearch (target, ips) VALUES (?, ?)',
   );
   for (const row of rows) {
