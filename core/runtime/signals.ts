@@ -1,4 +1,4 @@
-// Run cleanup once when SIGHUP, SIGINT or SIGTERM arrives, then exit with
+// run cleanup once when SIGHUP, SIGINT or SIGTERM arrives, then exit with
 // the shell signal status (128 + signal number). A second signal during
 // cleanup exits immediately. The returned function removes the listeners.
 export interface SignalSource {
@@ -31,7 +31,7 @@ export const trapSignals = (
       exit(code);
     };
 
-    // A cleanup failure must not hide the signal exit.
+    // a cleanup failure must not hide the signal exit.
     try {
       const cleanupResult = cleanup();
       if (cleanupResult instanceof Promise) {

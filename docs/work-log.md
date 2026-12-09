@@ -1,3 +1,50 @@
+## [2026-12-09 23:03] [nxd] [main] core boring batch 1 — runtime base
+
+**Objective & Rationale**: owner request — continue the zero-behavior core readability cleanup with stricter attention to lowercase comments, plain structure, dead code, and unnecessary abstraction; Batch 1 covers `core/runtime/node.ts`, `core/runtime/errors.ts`, `core/runtime/bin.ts` and `core/runtime/signals.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-1-runtime-base.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-1-runtime-base.md) — owner pre-approved implementation; `check-plan.sh` prints `plan ok`.
+- Lowercase the remaining plain-English comments in the runtime base files and record the follow-up series in `docs/plans/roadmap.md`.
+- Strict TypeScript typing stays; no `any` drift and no behavior, output, path, export, or format change.
+
+**Walkthrough Summary**:
+- Lowercased two plain-English comment starts in `core/runtime/signals.ts`; `node.ts`, `errors.ts` and `bin.ts` already had no comment cleanup left.
+- Recorded the boring-code completion pass in the roadmap with the full target: straight, linear, explicit code, guard clauses, full-word names, small focused modules, no nested ternaries, dense chains, hidden behavior or clever shortcuts.
+- No exported-name, signal, exit-code, cleanup, path, error, output, or type change.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: owner clarified that `nxd` keeps strict TypeScript types — owner message this session.
+- Verified: owner confirmed the main target is straight, linear, explicit boring code — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: baseline `npm run check` passed before editing — typecheck + lint + prettier + 803/803 tests, command output this session.
+- Verified: `node --check` clean on all four batch files — command output this session.
+- Verified: focused tests pass 8/8 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 2 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 1
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/runtime/signals.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-1-runtime-base.md
+**Git Context**: `9d90f42` finalize legacy key cleanup (head before this batch)
+**Cycle**: Started 2026-12-09 23:03; Finished -; Plan rounds 0 (Complexity 1, plan review skipped); Change rounds 2; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 22:11] [nxd] [main] core style batch 23 — network events and WireGuard
 
 **Objective & Rationale**: owner request — last of the 23-batch zero-behavior cleanup of `core/`; Batch 23 covers the three files `core/system/events.ts`, `core/system/wireguard.ts` and `core/pure/wireguard.ts`.
