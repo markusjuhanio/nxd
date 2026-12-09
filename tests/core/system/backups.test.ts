@@ -363,13 +363,13 @@ void test('backup snapshotDatabaseIntoBackup records absent/snapshot/failed', as
   const { ctx, dir } = makeCtx({}, NOW);
   const stateDir = join(dir, 'state-out');
   // no store → absent note, no data.sqlite, no throw
-  await snapshotDatabaseIntoBackup(ctx, stateDir);
+  assert.equal(await snapshotDatabaseIntoBackup(ctx, stateDir), 'absent');
   assert.equal(readFileSync(join(stateDir, 'data-db.txt'), 'utf8'), 'absent\n');
   assert.equal(existsSync(join(stateDir, 'data.sqlite')), false);
   // a real store → snapshot note + a valid readOnly-openable copy
   const db = openStore(ctx.dataDb);
   db.close();
-  await snapshotDatabaseIntoBackup(ctx, stateDir);
+  assert.equal(await snapshotDatabaseIntoBackup(ctx, stateDir), 'snapshot');
   assert.equal(
     readFileSync(join(stateDir, 'data-db.txt'), 'utf8'),
     'snapshot\n',
@@ -390,7 +390,7 @@ void test('backup snapshotDatabaseIntoBackup records absent/snapshot/failed', as
   // garbage at the store path → failed note, no throw, and the partial
   // dest runBackup() created is removed so it cannot ship in the archive
   writeFileSync(ctx.dataDb, 'not a sqlite file');
-  await snapshotDatabaseIntoBackup(ctx, stateDir);
+  assert.equal(await snapshotDatabaseIntoBackup(ctx, stateDir), 'failed');
   assert.equal(readFileSync(join(stateDir, 'data-db.txt'), 'utf8'), 'failed\n');
   assert.equal(existsSync(join(stateDir, 'data.sqlite')), false);
 });

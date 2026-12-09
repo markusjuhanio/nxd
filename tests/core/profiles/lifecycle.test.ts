@@ -99,6 +99,10 @@ void test('addProfile NxdError kinds', async () => {
     kind: 'invalid',
     message: '"all" is reserved (user-level own domains)',
   });
+  assert.deepEqual(await kind(() => addProfile(ctx, 'a1x', 'liisa', 'none')), {
+    kind: 'invalid',
+    message: '"none" is reserved',
+  });
   assert.deepEqual(await kind(() => addProfile(ctx, 'a1x', 'liisa', 'kids')), {
     kind: 'conflict',
     message: 'profile kids already exists',

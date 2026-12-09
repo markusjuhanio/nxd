@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// add-user.ts — create a user (account + name) with its default and
-// none profiles and optional rate limit (core/users/lifecycle.ts
+// add-user.ts — create a user (account + name) with its default
+// profile and optional rate limit (core/users/lifecycle.ts
 // addUser). Only the first three add-profile lines of each profile
 // print — the URLs stay hidden; a failed add stops the command.
 import type { CommandStreams } from '../../core/runtime/cli.ts';

@@ -157,6 +157,9 @@ export const addProfile = async (
   if (profile === 'all') {
     throw new NxdError('invalid', '"all" is reserved (user-level own domains)');
   }
+  if (profile === 'none') {
+    throw new NxdError('invalid', '"none" is reserved');
+  }
 
   // two random hexes, generated before anything is written
   const sniHost = `${randomBytes(8).toString('hex')}.${domain}`;

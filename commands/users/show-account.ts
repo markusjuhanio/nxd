@@ -21,6 +21,7 @@ export const main = (
   const d = getAccount(ctx, acct);
   let out = `account: ${d.account}\n`;
   out += `  ${d.contact}\n`;
+  out += `  partner: ${d.partner ?? 'direct'}\n`;
   out += `users ${d.userCount}/${d.maxUsers} · profiles ${d.profileCount}/${d.maxProfiles} · shared limit: ${formatQpsLimit(d.limit)}\n`;
   if (d.rows.length === 0) {
     out += '\nno users\n';

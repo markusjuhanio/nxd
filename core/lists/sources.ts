@@ -90,9 +90,10 @@ export const buildListFileName = (url: string): string => {
 
 // profile → the blocklist categories it filters by: default
 // gets ads+threat, ads gets ads only, threat gets threat+dyndns,
-// kids gets every category; 'none' and unknown profiles filter
-// nothing. Changing a profile's mix is a repo change + a users.cdb
-// rebuild.
+// kids gets every category; 'none' is a reserved name (the
+// unfiltered profile was removed) and unknown profile names still
+// filter nothing. Changing a profile's mix is a repo change + a
+// users.cdb rebuild.
 const EMPTY_CATEGORY_SET: ReadonlySet<ListCategory> = new Set();
 
 export const PROFILE_CATEGORY_SETS: ReadonlyMap<

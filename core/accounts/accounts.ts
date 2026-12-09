@@ -34,6 +34,7 @@ export interface AccountSummary {
   limit: string | undefined; // the @account shared limit
   maxProfiles: string;
   maxUsers: string;
+  partner: string | null; // partners.id, null = a direct account
   profileCount: number;
   userCount: number;
 }
@@ -73,6 +74,7 @@ export const listAccounts = (ctx: ServerContext): AccountSummary[] => {
       limit: readLimitValue(limits, `@${accountRow.id}`),
       maxProfiles: accountRow.maxProfiles,
       maxUsers: accountRow.maxUsers,
+      partner: accountRow.partnerId,
       profileCount: stats.profiles,
       userCount: stats.users,
     };
@@ -113,6 +115,7 @@ export const getAccount = (
     limit: readLimitValue(limits, `@${accountId}`),
     maxProfiles: row.maxProfiles,
     maxUsers: row.maxUsers,
+    partner: row.partnerId,
     profileCount: stats.profiles,
     rows: profiles
       .filter((profileRow) => profileRow.acct === accountId)

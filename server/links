@@ -3,6 +3,7 @@
 /usr/local/bin/del-domain|/opt/nxd/commands/users/del-domain.ts
 /usr/local/bin/show-domains|/opt/nxd/commands/users/show-domains.ts
 /usr/local/bin/add-account|/opt/nxd/commands/users/add-account.ts
+/usr/local/bin/add-partner|/opt/nxd/commands/users/add-partner.ts
 /usr/local/bin/add-profile|/opt/nxd/commands/users/add-profile.ts
 /usr/local/bin/add-user|/opt/nxd/commands/users/add-user.ts
 
@@ -16,6 +17,7 @@
 /usr/local/bin/commands|/opt/nxd/commands/system/commands.ts
 
 /usr/local/bin/del-account|/opt/nxd/commands/users/del-account.ts
+/usr/local/bin/del-partner|/opt/nxd/commands/users/del-partner.ts
 /usr/local/bin/del-profile|/opt/nxd/commands/users/del-profile.ts
 /usr/local/bin/del-user|/opt/nxd/commands/users/del-user.ts
 
@@ -37,11 +39,13 @@
 /usr/local/bin/rotate-download-path|/opt/nxd/commands/users/rotate-download-path.ts
 
 
+/usr/local/bin/set-partner|/opt/nxd/commands/users/set-partner.ts
 /usr/local/bin/set-quota|/opt/nxd/commands/users/set-quota.ts
 /usr/local/bin/set-stats|/opt/nxd/commands/users/set-stats.ts
 /usr/local/bin/set-threats|/opt/nxd/commands/users/set-threats.ts
 /usr/local/bin/show-account|/opt/nxd/commands/users/show-account.ts
 /usr/local/bin/show-accounts|/opt/nxd/commands/users/show-accounts.ts
+/usr/local/bin/show-partners|/opt/nxd/commands/users/show-partners.ts
 /usr/local/bin/show-profile|/opt/nxd/commands/users/show-profile.ts
 /usr/local/bin/show-user|/opt/nxd/commands/users/show-user.ts
 /usr/local/bin/show-users|/opt/nxd/commands/users/show-users.ts

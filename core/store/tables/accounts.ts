@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   id TEXT NOT NULL,
   contact TEXT NOT NULL,
   max_users TEXT NOT NULL,
-  max_profiles TEXT NOT NULL
+  max_profiles TEXT NOT NULL,
+  partner_id TEXT REFERENCES partners (id)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS accounts_id ON accounts (id);
 `;
@@ -21,6 +22,7 @@ export interface AccountRow {
   id: string;
   maxProfiles: string;
   maxUsers: string;
+  partnerId: string | null; // partners.id, null = a direct account
 }
 
 const parseAccountRow = (rawRow: Record<string, unknown>): AccountRow => {
@@ -29,13 +31,16 @@ const parseAccountRow = (rawRow: Record<string, unknown>): AccountRow => {
     id: requireText(rawRow.id),
     maxProfiles: requireText(rawRow.max_profiles),
     maxUsers: requireText(rawRow.max_users),
+    partnerId:
+      rawRow.partner_id === null ? null : requireText(rawRow.partner_id),
   };
 };
 
 export const listAccountRows = (db: DatabaseSync): AccountRow[] => {
   return db
     .prepare(
-      'SELECT id, contact, max_users, max_profiles FROM accounts ORDER BY seq',
+      'SELECT id, contact, max_users, max_profiles, partner_id ' +
+        'FROM accounts ORDER BY seq',
     )
     .all()
     .map(parseAccountRow);
@@ -47,7 +52,8 @@ export const getAccountRow = (
 ): AccountRow | null => {
   const result = db
     .prepare(
-      'SELECT id, contact, max_users, max_profiles FROM accounts WHERE id = ?',
+      'SELECT id, contact, max_users, max_profiles, partner_id ' +
+        'FROM accounts WHERE id = ?',
     )
     .get(id);
   return result === undefined ? null : parseAccountRow(result);
@@ -55,9 +61,9 @@ export const getAccountRow = (
 
 export const insertAccountRow = (db: DatabaseSync, row: AccountRow): void => {
   db.prepare(
-    'INSERT INTO accounts (id, contact, max_users, max_profiles) ' +
-      'VALUES (?, ?, ?, ?)',
-  ).run(row.id, row.contact, row.maxUsers, row.maxProfiles);
+    'INSERT INTO accounts (id, contact, max_users, max_profiles, partner_id) ' +
+      'VALUES (?, ?, ?, ?, ?)',
+  ).run(row.id, row.contact, row.maxUsers, row.maxProfiles, row.partnerId);
 };
 
 // Returns the affected row count so the caller can detect an account
@@ -71,6 +77,19 @@ export const setAccountQuotaRow = (
   const result = db
     .prepare('UPDATE accounts SET max_users = ?, max_profiles = ? WHERE id = ?')
     .run(maxUsers, maxProfiles, id);
+  return Number(result.changes);
+};
+
+// Returns the affected row count so the caller can detect an account
+// deleted between its pre-check and BEGIN IMMEDIATE.
+export const setAccountPartnerRow = (
+  db: DatabaseSync,
+  id: string,
+  partnerId: string | null,
+): number => {
+  const result = db
+    .prepare('UPDATE accounts SET partner_id = ? WHERE id = ?')
+    .run(partnerId, id);
   return Number(result.changes);
 };
 

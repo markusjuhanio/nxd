@@ -1,5 +1,5 @@
 // core/users/lifecycle.ts — the user write side: add user (account
-// and name plus the 'default' and 'none' profiles plus an optional
+// and name plus the 'default' profile plus an optional
 // rate limit), delete user (all profiles, the limit and the
 // user-level own-domain rows), set the stats and threat-log flags.
 // Typed: data out, NxdError / ExecError on failure, no io, no
@@ -46,15 +46,11 @@ export interface AddUserResult {
 }
 
 // addUser — the quota and duplicate checks, then addProfile for the
-// 'default' profile and the 'none' profile ('none' filters no
-// categories — PROFILE_CATEGORY_SETS has no entry for it), then the
-// optional rate limit. The user/profile quota and duplicate-user
-// checks run inside addProfile's transaction so the user, the
-// profiles and the checks commit together; the account existence
-// check runs outside it. The quota check counts both profiles (+2).
-// If the 'none' add fails after 'default' committed, the error
-// propagates and the user keeps 'default' only — the first profile
-// is not rolled back.
+// 'default' profile, then the optional rate limit. The user/profile
+// quota and duplicate-user checks run inside addProfile's
+// transaction so the user, the profile and the checks commit
+// together; the account existence check runs outside it. The quota
+// check counts the one new profile (+1).
 export const addUser = async (
   ctx: ServerContext,
   account: string,
@@ -104,7 +100,7 @@ export const addUser = async (
       const parsedMaxProfiles = parseInt64(row.maxProfiles);
       if (
         parsedMaxProfiles === null ||
-        BigInt(profileCount) + 2n > parsedMaxProfiles
+        BigInt(profileCount) + 1n > parsedMaxProfiles
       ) {
         throw new NxdError(
           'limit',
@@ -121,11 +117,6 @@ export const addUser = async (
     },
   });
 
-  // No checks hook here — the user exists now and addProfile's own
-  // duplicate and account-quota checks still run inside its
-  // transaction.
-  const none = await addProfile(ctx, account, name, 'none');
-
   // An empty or zero qps writes no limit.
   const parsedQps = parseInt64(qpsLimit);
   if (parsedQps !== null && parsedQps > 0n) {
@@ -133,7 +124,7 @@ export const addUser = async (
   }
 
   return {
-    added: [first, none],
+    added: [first],
     limit: parsedQps !== null && parsedQps > 0n ? qpsLimit : null,
     user: userKey(account, name),
   };

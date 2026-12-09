@@ -14,6 +14,7 @@ import type { StoreRows } from '../../../core/store/rows.ts';
 import {
   addAccount,
   deleteAccount,
+  setAccountPartner,
   setAccountQuota,
 } from '../../../core/accounts/lifecycle.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
@@ -75,6 +76,7 @@ void test('addAccount writes the row and fires onCreated', async () => {
     id: 's5t01',
     maxProfiles: '20',
     maxUsers: '5',
+    partnerId: null,
   });
   assert.equal(
     storeRows(ctx).limits.find(
@@ -156,6 +158,124 @@ void test('addAccount errors keep their kind', async () => {
   await assert.rejects(
     addAccount(ctx, 'a1x@example.com', { id: 'zz9' }),
     nxd('conflict', 'contact already has an account'),
+  );
+});
+
+// Partner fixtures: two partners, accounts sharing one contact inside
+// msp1, a direct account and an msp2 account for the cross-partner
+// cases.
+const PARTNER_ROWS: StoreRows = fixtureRows({
+  accounts: [
+    {
+      contact: 'shared@example.com',
+      id: 'c1',
+      maxProfiles: '20',
+      maxUsers: '5',
+      partnerId: 'msp1',
+    },
+    {
+      contact: 'shared@example.com',
+      id: 'c2',
+      maxProfiles: '20',
+      maxUsers: '5',
+      partnerId: 'msp1',
+    },
+    {
+      contact: 'other@example.com',
+      id: 'c3',
+      maxProfiles: '20',
+      maxUsers: '5',
+      partnerId: 'msp2',
+    },
+    {
+      contact: 'solo@example.com',
+      id: 'd1',
+      maxProfiles: '20',
+      maxUsers: '5',
+      partnerId: null,
+    },
+  ],
+  partners: [
+    { contact: 'm1@example.com', id: 'msp1', name: 'MSP One' },
+    { contact: 'm2@example.com', id: 'msp2', name: 'MSP Two' },
+  ],
+});
+
+void test('addAccount contact rule is partner-scoped', async () => {
+  const { ctx } = fixtureCtx({ rows: PARTNER_ROWS });
+  // same contact inside the same partner → allowed
+  const res = await addAccount(ctx, 'shared@example.com', {
+    id: 'c4',
+    partnerId: 'msp1',
+  });
+  assert.equal(res.id, 'c4');
+  assert.equal(acctRow(ctx, 'c4')?.partnerId, 'msp1');
+  // same contact under a different partner → conflict
+  await assert.rejects(
+    addAccount(ctx, 'shared@example.com', { id: 'c5', partnerId: 'msp2' }),
+    nxd('conflict', 'contact already has an account'),
+  );
+  // same contact on a direct account → conflict (direct shares with nobody)
+  await assert.rejects(
+    addAccount(ctx, 'shared@example.com', { id: 'c6' }),
+    nxd('conflict', 'contact already has an account'),
+  );
+  // a fresh contact on a direct account still works
+  const res2 = await addAccount(ctx, 'fresh@example.com', { id: 'd2' });
+  assert.equal(res2.id, 'd2');
+  // unknown partner → not-found
+  await assert.rejects(
+    addAccount(ctx, 'x@example.com', { id: 'c7', partnerId: 'ghost' }),
+    nxd('not-found', 'unknown partner: ghost'),
+  );
+  // bad partner id shape → invalid
+  await assert.rejects(
+    addAccount(ctx, 'x@example.com', { id: 'c8', partnerId: 'BAD' }),
+    nxd('invalid', 'invalid partner: use a-z and 0-9, 2-16 chars'),
+  );
+});
+
+void test('setAccountPartner assigns, unassigns and guards the contact', async () => {
+  const { ctx } = fixtureCtx({ rows: PARTNER_ROWS });
+  // d1 (direct, own contact) → msp1
+  await setAccountPartner(ctx, 'd1', 'msp1');
+  assert.equal(acctRow(ctx, 'd1')?.partnerId, 'msp1');
+  assert.match(auditLog(ctx), / set-partner d1 msp1\n$/);
+  // back to direct
+  await setAccountPartner(ctx, 'd1', null);
+  assert.equal(acctRow(ctx, 'd1')?.partnerId, null);
+  assert.match(auditLog(ctx), / set-partner d1 direct\n$/);
+  // c3 (msp2, own contact) → msp1 is fine — its contact is unique
+  await setAccountPartner(ctx, 'c3', 'msp1');
+  assert.equal(acctRow(ctx, 'c3')?.partnerId, 'msp1');
+  // c1 → msp2 would leave 'shared@' split across msp1 and msp2 → conflict
+  await assert.rejects(
+    setAccountPartner(ctx, 'c1', 'msp2'),
+    nxd(
+      'conflict',
+      'contact is shared with accounts under a different partner',
+    ),
+  );
+  // unassigning one of the shared-contact pair to direct → conflict too
+  await assert.rejects(
+    setAccountPartner(ctx, 'c1', null),
+    nxd(
+      'conflict',
+      'contact is shared with accounts under a different partner',
+    ),
+  );
+  // errors keep their kind
+  await assert.rejects(
+    setAccountPartner(ctx, 'ghost', 'msp1'),
+    nxd('not-found', 'unknown account: ghost'),
+  );
+  await assert.rejects(
+    setAccountPartner(ctx, 'd1', 'ghost'),
+    nxd('not-found', 'unknown partner: ghost'),
+  );
+  await assert.rejects(
+    setAccountPartner(ctx, 'd1', 'BAD'),
+    nxd('invalid', 'invalid partner: use a-z and 0-9, 2-16 chars'),
   );
 });
 

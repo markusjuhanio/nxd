@@ -57,10 +57,10 @@ void test('add-user happy path and qps', async () => {
   assert.equal(await runMain(main, ctx, ['a1x', 'newbie', '75'], io), 0);
   assert.equal(stderrText(err), '');
   const text = stdoutText(out);
-  // first 3 add-profile lines of EACH profile, then rate-limit, then
-  // hint — add-user creates default + none
+  // first 3 add-profile lines of the one profile, then rate-limit,
+  // then hint — add-user creates default only
   assert.ok(text.includes('profile default added to user a1x/newbie'));
-  assert.ok(text.includes('profile none added to user a1x/newbie'));
+  assert.ok(!text.includes('profile none added'));
   assert.ok(text.includes('DoT test: 192.0.2.1\n'));
   assert.ok(!text.includes('DoH:     '));
   assert.ok(text.includes('limit for a1x/newbie: 75 qps per profile\n'));
@@ -69,7 +69,7 @@ void test('add-user happy path and qps', async () => {
   try {
     assert.ok(getUserRow(db, 'a1x', 'newbie') !== null);
     assert.ok(getProfileRow(db, 'a1x', 'newbie', 'default') !== null);
-    assert.ok(getProfileRow(db, 'a1x', 'newbie', 'none') !== null);
+    assert.equal(getProfileRow(db, 'a1x', 'newbie', 'none'), null);
     assert.equal(
       listLimitRows(db).find(
         (l) => l.scope === 'user' && l.acct === 'a1x' && l.user === 'newbie',
@@ -87,7 +87,7 @@ void test('add-user happy path and qps', async () => {
   assert.equal(await runMain(main, ctx2, ['a1x', 'quiet', '0'], i2), 0);
   const text2 = stdoutText(o2);
   assert.ok(!text2.includes('limit for'));
-  assert.ok(text2.includes('profile none added to user a1x/quiet\n'));
+  assert.ok(text2.includes('profile default added to user a1x/quiet\n'));
   assert.ok(text2.includes('show links: show-profile a1x quiet default\n'));
 });
 
@@ -102,9 +102,6 @@ void test('add-user accepts "service" as a plain name', async () => {
   assert.equal(
     stdoutText(out),
     'profile default added to user a1x/service\n' +
-      'DoH test: HTTP 200 (expected 200)\n' +
-      'DoT test: 192.0.2.1\n' +
-      'profile none added to user a1x/service\n' +
       'DoH test: HTTP 200 (expected 200)\n' +
       'DoT test: 192.0.2.1\n' +
       'limit for a1x/service: 50 qps per profile\n' +

@@ -8,11 +8,13 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { AccountRow } from './tables/accounts.ts';
 import type { DebugRow } from './tables/debug.ts';
 import type { LimitRow } from './tables/limits.ts';
+import type { PartnerRow } from './tables/partners.ts';
 import type { ProfileRow, UserRow } from './tables/users.ts';
 
 import { listAccountRows } from './tables/accounts.ts';
 import { listDebugRows } from './tables/debug.ts';
 import { listLimitRows } from './tables/limits.ts';
+import { listPartnerRows } from './tables/partners.ts';
 import { listProfileRows } from './tables/users.ts';
 
 // StoreRows is the set replaceStoreRows/loadStoreRows replace as a
@@ -21,6 +23,7 @@ export interface StoreRows {
   accounts: AccountRow[];
   debug: DebugRow[];
   limits: LimitRow[];
+  partners: PartnerRow[];
   profiles: ProfileRow[];
 }
 
@@ -36,13 +39,27 @@ export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
     });
   }
 
+  // partners goes after accounts on DELETE (accounts.partner_id
+  // references it) and before accounts on INSERT — the FK order.
   db.exec(
     'DELETE FROM profiles; DELETE FROM users; DELETE FROM accounts; ' +
-      'DELETE FROM limits; DELETE FROM debug_expiries;',
+      'DELETE FROM partners; DELETE FROM limits; DELETE FROM debug_expiries;',
   );
 
+  const insertPartnerStatement = db.prepare(
+    'INSERT INTO partners (id, name, contact) VALUES (?, ?, ?)',
+  );
+  for (const partnerRow of rows.partners) {
+    insertPartnerStatement.run(
+      partnerRow.id,
+      partnerRow.name,
+      partnerRow.contact,
+    );
+  }
+
   const insertAccountStatement = db.prepare(
-    'INSERT INTO accounts (id, contact, max_users, max_profiles) VALUES (?, ?, ?, ?)',
+    'INSERT INTO accounts (id, contact, max_users, max_profiles, partner_id) ' +
+      'VALUES (?, ?, ?, ?, ?)',
   );
   for (const accountRow of rows.accounts) {
     insertAccountStatement.run(
@@ -50,6 +67,7 @@ export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
       accountRow.contact,
       accountRow.maxUsers,
       accountRow.maxProfiles,
+      accountRow.partnerId,
     );
   }
 
@@ -103,6 +121,7 @@ export const loadStoreRows = (db: DatabaseSync): StoreRows => {
     accounts: listAccountRows(db),
     debug: listDebugRows(db),
     limits: listLimitRows(db),
+    partners: listPartnerRows(db),
     profiles: listProfileRows(db),
   };
 };

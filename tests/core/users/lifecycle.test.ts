@@ -8,7 +8,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { decodeUserRecord } from '../../../core/cdb/records.ts';
 import { errorText, NxdError } from '../../../core/runtime/errors.ts';
 import { openStore, readStore } from '../../../core/store/db.ts';
 import { listOwnDomainRows } from '../../../core/store/tables/own-domains.ts';
@@ -19,7 +18,6 @@ import {
   setUserStats,
   setUserThreatlog,
 } from '../../../core/users/lifecycle.ts';
-import { buildUsersCdbEntries } from '../../../core/users/users-cdb.ts';
 import {
   doh200,
   FIXTURE,
@@ -62,10 +60,10 @@ void test('addUser returns {added, limit, user}', async () => {
   const res = await addUser(ctx, 'a1x', 'newbie', '75');
   assert.equal(res.user, 'a1x/newbie');
   assert.equal(res.limit, '75');
-  // default first, then none — one AddedProfile each
+  // the default profile is the only one addUser creates
   assert.deepEqual(
     res.added.map((p) => p.profile),
-    ['default', 'none'],
+    ['default'],
   );
   const def = res.added[0];
   assert.equal(def.user, 'newbie');
@@ -74,18 +72,8 @@ void test('addUser returns {added, limit, user}', async () => {
   const db = openStore(ctx.dataDb);
   try {
     const rows = listProfileRows(db, 'a1x', 'newbie');
-    assert.deepEqual(rows.map((p) => p.profile).sort(), ['default', 'none']);
+    assert.deepEqual(rows.map((p) => p.profile).sort(), ['default']);
     assert.ok(rows.every((p) => !p.statsOff && p.threatlogOff));
-    // the none record carries an empty category mask — it filters
-    // no blocklist categories (PROFILE_CATEGORY_SETS has no 'none')
-    const { entries } = buildUsersCdbEntries(db);
-    const noneRec = entries
-      .map((e) => decodeUserRecord(e.value))
-      .find(
-        (r) => r.acct === 'a1x' && r.user === 'newbie' && r.profile === 'none',
-      );
-    assert.ok(noneRec);
-    assert.equal(noneRec.categories, 0);
   } finally {
     db.close();
   }
@@ -125,12 +113,12 @@ void test('addUser NxdError kinds', async () => {
     kind: 'limit',
     message: 'user limit reached for b2y (1/1)',
   });
-  // profile quota counts BOTH new profiles: a1x has 3 (liisa
-  // default+kids, matti default), cap 4 leaves room for one only →
-  // the +2 pre-check fails before any row is written
+  // profile quota counts the one new profile: a1x has 3 (liisa
+  // default+kids, matti default), cap 3 leaves no room → the +1
+  // pre-check fails before any row is written
   const tightP = fixtureRows({
     accounts: [
-      { ...FIXTURE.accounts[0], maxProfiles: '4' },
+      { ...FIXTURE.accounts[0], maxProfiles: '3' },
       FIXTURE.accounts[1],
     ],
   });
@@ -139,7 +127,7 @@ void test('addUser NxdError kinds', async () => {
   ctx3.dependencies.runner = lifeRunner().runner;
   assert.deepEqual(await kind(() => addUser(ctx3, 'a1x', 'new', '')), {
     kind: 'limit',
-    message: 'profile limit reached for a1x (3/4)',
+    message: 'profile limit reached for a1x (3/3)',
   });
 });
 
@@ -153,7 +141,7 @@ void test('addUser accepts "service" as a plain name', async () => {
   assert.equal(res.user, 'a1x/service');
   assert.deepEqual(
     res.added.map((p) => p.profile),
-    ['default', 'none'],
+    ['default'],
   );
   assert.equal(res.limit, null);
 });

@@ -72,6 +72,22 @@ export const openStore = (
   db.exec('PRAGMA journal_mode=WAL');
   db.exec(STORE_SCHEMA);
 
+  // The partner level added accounts.partner_id after the store already
+  // existed — the project's first column migration. CREATE TABLE IF NOT
+  // EXISTS cannot add it to an old file, so probe pragma_table_info (the
+  // same read-only check isPreSplitStoreShape uses) and ALTER TABLE once.
+  // The column is nullable with no default, which ALTER TABLE accepts,
+  // and old rows read back as partnerId null. Runs before
+  // PRAGMA foreign_keys=ON; a re-run finds the column and does nothing.
+  const accountColumns = db
+    .prepare("SELECT name FROM pragma_table_info('accounts')")
+    .all() as { name: string }[];
+  if (!accountColumns.some((column) => column.name === 'partner_id')) {
+    db.exec(
+      'ALTER TABLE accounts ADD COLUMN partner_id TEXT REFERENCES partners (id)',
+    );
+  }
+
   // Delete own_domains rows whose target no longer has an entity row;
   // they are dead data. The target of level 'account' is an accounts.id,
   // of level 'user' a users (acct,user) pair, of level 'profile' a

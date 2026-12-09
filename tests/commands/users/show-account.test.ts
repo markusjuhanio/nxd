@@ -19,6 +19,50 @@ void test('show-account', async () => {
     [
       'account: a1x',
       '  a1x@example.com',
+      '  partner: direct',
+      'users 2/5 · profiles 3/20 · shared limit: 500 qps',
+      '',
+      'liisa · per-profile limit: 100 qps',
+      '  default',
+      '  kids',
+      '',
+      'matti · per-profile limit: none',
+      '  default',
+    ].join('\n') + '\n',
+  );
+});
+
+void test('show-account shows the partner', async () => {
+  const { ctx } = fixtureCtx({
+    rows: {
+      accounts: [
+        {
+          contact: 'a1x@example.com',
+          id: 'a1x',
+          maxProfiles: '20',
+          maxUsers: '5',
+          partnerId: 'msp1',
+        },
+        {
+          contact: 'b2y@example.com',
+          id: 'b2y',
+          maxProfiles: '10',
+          maxUsers: '3',
+          partnerId: null,
+        },
+      ],
+      partners: [{ contact: 'm@example.com', id: 'msp1', name: 'MSP One' }],
+    },
+  });
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, ['a1x'], io), 0);
+  assert.equal(stderrText(err), '');
+  assert.equal(
+    stdoutText(out),
+    [
+      'account: a1x',
+      '  a1x@example.com',
+      '  partner: msp1',
       'users 2/5 · profiles 3/20 · shared limit: 500 qps',
       '',
       'liisa · per-profile limit: 100 qps',

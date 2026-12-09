@@ -1,7 +1,7 @@
 // core/accounts/lifecycle.ts — the account write side on the SQLite
 // store: add account (row + shared 150 qps limit in one transaction),
-// set user/profile quotas, delete account (row + limit + own-domain
-// rows). Every write goes through writeStore: BEGIN IMMEDIATE → audit
+// set user/profile quotas, assign the partner, delete account (row +
+// limit + own-domain rows). Every write goes through writeStore: BEGIN IMMEDIATE → audit
 // → scoped publish. Typed: data out, NxdError / ExecError on failure,
 // no io, no prompts, no exit codes.
 import { randomBytes } from 'node:crypto';
@@ -9,7 +9,10 @@ import { randomBytes } from 'node:crypto';
 import type { ServerContext } from '../runtime/context.ts';
 
 import {
+  CONTACT_PATTERN,
+  CONTROL_CHARACTERS_PATTERN,
   isValidAccountId,
+  isValidPartnerId,
   isValidQpsLimit,
   parseInt64,
 } from '../pure/validate.ts';
@@ -20,10 +23,12 @@ import {
   getAccountRow,
   insertAccountRow,
   listAccountRows,
+  setAccountPartnerRow,
   setAccountQuotaRow,
 } from '../store/tables/accounts.ts';
 import { deleteLimitRow, setLimitRow } from '../store/tables/limits.ts';
 import { deleteOwnDomainRows } from '../store/tables/own-domains.ts';
+import { getPartnerRow } from '../store/tables/partners.ts';
 import { readAccountUserNames, readProfiles } from '../users/users.ts';
 import {
   countProfilesAndUsers,
@@ -31,30 +36,37 @@ import {
   readAccountRows,
 } from './accounts.ts';
 
-// contact shape: simple email — no spaces, quotes or backslashes on
-// either side of the @.
-const CONTACT_PATTERN = /^[^\s"\\]+@[^\s"\\]+$/;
-// control characters (C0 controls and DEL). \s alone misses bytes
-// like ESC.
-const CONTROL_CHARACTERS_PATTERN = /[^\x20-\x7e\u0080-\uffff]/;
-
 export interface AddAccountResult {
   id: string;
 }
 
 // Adds an account: the row and the shared 150 qps limit commit in one
 // transaction. onCreated fires after the commit, when the account
-// exists.
+// exists. The contact email may repeat only between accounts of the
+// same partner — a direct account (partnerId null) shares with
+// nobody.
 export const addAccount = async (
   ctx: ServerContext,
   contact: string,
-  opts?: { id?: string; onCreated?: (id: string) => void },
+  opts?: {
+    id?: string;
+    onCreated?: (id: string) => void;
+    partnerId?: string | null;
+  },
 ): Promise<AddAccountResult> => {
   if (
     !CONTACT_PATTERN.test(contact) ||
     CONTROL_CHARACTERS_PATTERN.test(contact)
   ) {
     throw new NxdError('invalid', 'contact must be an email address');
+  }
+
+  const partnerId = opts?.partnerId ?? null;
+  if (partnerId !== null && !isValidPartnerId(partnerId)) {
+    throw new NxdError(
+      'invalid',
+      'invalid partner: use a-z and 0-9, 2-16 chars',
+    );
   }
 
   // no id given: generate a random one until it is unused
@@ -78,9 +90,19 @@ export const addAccount = async (
       if (getAccountRow(db, id) !== null) {
         throw new NxdError('conflict', `account already exists: ${id}`);
       }
-      if (
-        listAccountRows(db).some((accountRow) => accountRow.contact === contact)
-      ) {
+      if (partnerId !== null && getPartnerRow(db, partnerId) === null) {
+        throw new NxdError('not-found', `unknown partner: ${partnerId}`);
+      }
+      const sameContact = listAccountRows(db).filter(
+        (accountRow) => accountRow.contact === contact,
+      );
+      const contactTaken =
+        partnerId === null
+          ? sameContact.length > 0
+          : sameContact.some(
+              (accountRow) => accountRow.partnerId !== partnerId,
+            );
+      if (contactTaken) {
         throw new NxdError('conflict', 'contact already has an account');
       }
 
@@ -89,6 +111,7 @@ export const addAccount = async (
         id,
         maxProfiles: '20',
         maxUsers: '5',
+        partnerId,
       });
       setLimitRow(db, { acct: id, scope: 'account', user: '' }, '150');
     },
@@ -97,6 +120,63 @@ export const addAccount = async (
 
   opts?.onCreated?.(id);
   return { id };
+};
+
+// Assigns an account to a partner, or back to direct with null. The
+// contact invariant holds on both sides: every other account sharing
+// this contact must end with the same partner_id, so a partner's
+// shared email cannot leak onto a direct account and two partners
+// cannot end up sharing one email.
+export const setAccountPartner = async (
+  ctx: ServerContext,
+  accountId: string,
+  partnerId: string | null,
+): Promise<void> => {
+  if (!isValidAccountId(accountId)) {
+    throw new NxdError('invalid', `invalid account ID: ${accountId}`);
+  }
+  if (partnerId !== null && !isValidPartnerId(partnerId)) {
+    throw new NxdError(
+      'invalid',
+      'invalid partner: use a-z and 0-9, 2-16 chars',
+    );
+  }
+
+  // a missing store reads as no row, so it fails here as unknown too
+  if (readAccountRow(ctx, accountId) === null) {
+    throw new NxdError('not-found', `unknown account: ${accountId}`);
+  }
+
+  await writeStore(
+    ctx,
+    (db) => {
+      const row = getAccountRow(db, accountId);
+      if (row === null) {
+        throw new NxdError('not-found', `unknown account: ${accountId}`);
+      }
+      if (partnerId !== null && getPartnerRow(db, partnerId) === null) {
+        throw new NxdError('not-found', `unknown partner: ${partnerId}`);
+      }
+
+      const sharedElsewhere = listAccountRows(db).some(
+        (accountRow) =>
+          accountRow.id !== accountId &&
+          accountRow.contact === row.contact &&
+          accountRow.partnerId !== partnerId,
+      );
+      if (sharedElsewhere) {
+        throw new NxdError(
+          'conflict',
+          'contact is shared with accounts under a different partner',
+        );
+      }
+
+      if (setAccountPartnerRow(db, accountId, partnerId) === 0) {
+        throw new NxdError('not-found', `unknown account: ${accountId}`);
+      }
+    },
+    { audit: `set-partner ${accountId} ${partnerId ?? 'direct'}` },
+  );
 };
 
 // Sets an account's user/profile limits. Refuses limits below current

@@ -17,6 +17,12 @@ export const DOMAIN_NAME_PATTERN =
 export const DOWNLOAD_PATH_PATTERN = /^p-(?:[0-9a-f]{16}|[0-9a-f]{32})$/;
 // A profile SNI starts with 16 or 32 hex characters before the domain part.
 export const PROFILE_SNI_PREFIX_PATTERN = /^(?:[0-9a-f]{16}|[0-9a-f]{32})\./;
+// contact shape: simple email — no spaces, quotes or backslashes on
+// either side of the @.
+export const CONTACT_PATTERN = /^[^\s"\\]+@[^\s"\\]+$/;
+// control characters (C0 controls and DEL). \s alone misses bytes
+// like ESC.
+export const CONTROL_CHARACTERS_PATTERN = /[^\x20-\x7e\u0080-\uffff]/;
 
 export const isValidName = (name: string): boolean => {
   return NAME_PATTERN.test(name);
@@ -47,6 +53,11 @@ export const hostMatchesNameRule = (
 
 export const isValidAccountId = (accountId: string): boolean => {
   return ACCOUNT_ID_PATTERN.test(accountId);
+};
+
+// A partner id uses the account-id shape.
+export const isValidPartnerId = (partnerId: string): boolean => {
+  return ACCOUNT_ID_PATTERN.test(partnerId);
 };
 
 export const isValidUserName = (userName: string): boolean => {

@@ -232,6 +232,8 @@ Data-source notes (decision `docs/plans/decisions/2026-11-19-data-source.md`, op
 
 Data model from day one: an optional partner level above accounts (partner → account/company → user → profile), e.g. a nullable partner reference on accounts; home use and direct customers are unchanged. Login roles follow the same levels (partner admin sees its accounts, company admin its own account) and every API request is scoped by role. The partner panel in the UI comes later, when a partner needs it.
 
+**Partner layer — implemented** (2026-12): the `partners` table + nullable `accounts.partner_id` exist in the store; `add-partner` / `del-partner` / `set-partner` / `show-partners` commands and the optional `add-account` partner arg; contact email is unique per partner scope (same partner may share, different partners and direct accounts may not). The office-NAT/TLS sizing for shared customer IPs landed too: dnsdist `DEFAULT_IP_QPS` 300 per IP, ufw connlimit 500 + hashlimit 300/min burst 500 (v4+v6), and Caddy `:443` accepts classical TLS 1.3 groups again (`x25519mlkem768 x25519 secp256r1`, PQ first; DoT `:853` unchanged). What remains is the API/panel work: the roles, scoping and UI below are still planned.
+
 After API v1 (parked, recorded so nothing is lost — work-log 2026-11-09):
 
 - Public page, test-a-domain: answer blocked/allowed per public profile + list name (like `why`), never the IP — strict input validation, rate limits, no logging, caching; Pi-hole v6 API search could be the base (not checked).
@@ -251,7 +253,7 @@ After API v1 (parked, recorded so nothing is lost — work-log 2026-11-09):
   - Client failover: the first candidate is the provider's managed load balancer in TCP passthrough; the alternative is DNS failover with health checks. Test each platform when a server is down (Apple profile, Android Private DNS, Windows, browsers).
   - Load balancer: TLS ends on our servers (the DoH/DoT credential name never reaches it), PROXY protocol so dnsdist sees client IPs, the balancer itself is redundant.
   - Provider choice: built-in DDoS protection is a requirement (the host firewall cannot stop volumetric floods). Both nodes in the EU, in different datacenters (ideally different providers).
-  - Per-source connection limits (now 200 per IP) must be sized for offices with many devices behind one NAT address, or customer IPs allowed separately.
+  - Per-source connection limits (now 500 per IP) must be sized for offices with many devices behind one NAT address, or customer IPs allowed separately.
   - Certificates: each node gets its own, or the control plane distributes them; decide where the DNS API token lives.
   - Rate limits are per node; accept or adjust.
   - Capacity: load test per node before selling.

@@ -67,11 +67,13 @@ void test('api-ctl getAccount prints the account JSON', async () => {
   const data = JSON.parse(stdoutText(out)) as {
     account?: string;
     contact?: string;
+    partner?: string | null;
     profileCount?: number;
     userCount?: number;
   };
   assert.equal(data.account, 'a1x');
   assert.equal(data.contact, 'a1x@example.com');
+  assert.equal(data.partner, null);
   assert.equal(data.profileCount, 3);
   assert.equal(data.userCount, 2);
   assert.equal(stderrText(err), '');

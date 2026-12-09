@@ -42,6 +42,11 @@ related_files:
   - commands/users/set-quota.ts
   - commands/users/add-account.ts
   - core/accounts/lifecycle.ts
+  - commands/users/add-partner.ts
+  - commands/users/del-partner.ts
+  - commands/users/set-partner.ts
+  - commands/users/show-partners.ts
+  - core/partners/
   - commands/users/add-profile.ts
   - core/profiles/lifecycle.ts
   - commands/users/add-user.ts
@@ -176,22 +181,28 @@ dig dnssec-failed.org @127.0.0.1 -p 5335                      # Expects SERVFAIL
 All scripts elevate via `sudo` automatically when privileged access is required.
 
 ### Account Commands
-- `add-account <email> [id]`: Provision account (generates random alphanumeric ID if omitted).
-- `show-accounts`: Display all accounts, active quotas, profile counts, and limits.
-- `show-account <account>`: Detailed summary of specific account and associated users.
+- `add-account <email> [id] [partner]`: Provision account (generates random alphanumeric ID if omitted); the optional partner links it to a partner — the contact email may repeat only between accounts of the same partner.
+- `show-accounts`: Display all accounts, active quotas, profile counts, limits, and the partner mark on the contact line.
+- `show-account <account>`: Detailed summary of specific account (incl. `partner:` line) and associated users.
 - `set-quota <account> <users> <profiles>`: Update maximum allowable user and profile quotas.
+- `set-partner <account> <partner|direct>`: Link the account to a partner, or back to direct with `direct`; refuses when the move would split a shared contact across partners.
 - `del-account <account>`: Delete account (strictly blocked if member users still exist).
 
-Account commands read and write the `accounts` table in `/var/lib/nxd/data.sqlite` since roadmap 2(b2-2) (`accounts.lua` is retired): each write is one `writeStore` transaction with a single audit line — `add-account <id>` (the shared 150 qps `@id` limit commits in the same transaction), `set-quota <acct> <mu> <mp>`, `del-account <acct>` (row + `@acct` limit + the account-level own-domain rows in one transaction); every commit republishes `users.cdb`+`config.cdb`.
+### Partner Commands
+- `add-partner <id> <name> <contact-email>`: Provision a partner (an IT company that can own customer accounts); `direct` is a reserved id.
+- `show-partners [partner]`: List partners with their member accounts, or one partner.
+- `del-partner <partner>`: Delete a partner (asks `(y/n)`; refused while accounts are still linked — reassign with `set-partner` or delete the accounts first).
+
+Account commands read and write the `accounts` table in `/var/lib/nxd/data.sqlite` since roadmap 2(b2-2) (`accounts.lua` is retired): each write is one `writeStore` transaction with a single audit line — `add-account <id>` (the shared 150 qps `@id` limit commits in the same transaction), `set-quota <acct> <mu> <mp>`, `set-partner <acct> <partner|direct>`, `del-account <acct>` (row + `@acct` limit + the account-level own-domain rows in one transaction); every commit republishes `users.cdb`+`config.cdb`. Partners live in the `partners` table (added 2026-12 with the `accounts.partner_id` column migration in `openStore`): `add-partner <id>` / `del-partner <id>` audit lines; `del-partner` refuses while `accounts.partner_id` rows still point at it.
 
 ### User Commands
-- `add-user <account> <name> [qps]`: Provision user under account (auto-creates `default` and `none` profiles — `none` filters nothing; `add-profile` adds the rest).
+- `add-user <account> <name> [qps]`: Provision user under account (auto-creates the `default` profile only — `add-profile` adds the rest; the `none` profile was removed 2026-12 and the name is now reserved).
 - `show-users`: List all users — account groups, per-user limits, profile names (`acct/user` keys).
 - `show-user <account> <user>`: Inspect specific user, member profiles, and active QPS caps.
 - `del-user <account> <user>`: Delete user, purging profiles, limits, its user-level own-domain rows, and each deleted profile's past-day threat-hit lines.
 
 ### Profile Commands
-- `add-profile <account> <user> [profile_name]`: Provision profile (`default`, `ads`, `threat`, `kids`, `none`); a missing user is created under that account.
+- `add-profile <account> <user> [profile_name]`: Provision profile (`default`, `ads`, `threat`, `kids`, or any free-form name — unfiltered; `none` and `all` are reserved); a missing user is created under that account.
 - `del-profile <account> <user> <profile_name>`: Remove profile and its past-day threat-hit lines (no last-profile guard — the users row goes with the last profile via `deleteProfilelessUserRow`, so `del-user` then reports `user not found`). Refuses when the deployed `dnsdist.conf` binds the profile's `u/<acct>/<user>/<profile>` alias — `profile <acct>/<user>/<profile> is bound in dnsdist.conf` (stage C1, the MAC-client guard's replacement; unbind in the conf first).
 - `show-profile <account> <user> <profile_name>`: Print endpoints (iOS mobileconfig URL, Android DoT FQDN, DoH URL).
 - `rotate-sni <account> <user> <profile_name>`: Generate new random DoT/DoH credential — the SNI (re-renders the mobileconfig since the DoH URL embeds it; reinstall the profile).
@@ -226,7 +237,7 @@ Read mode reads the `limits` table since roadmap 2(b3-1); write mode goes to the
 - `update-caddy [--build-only]`: Rebuild Caddy with `ovh` and `layer4` plugins via `xcaddy`.
 - `build-public-page [account user]`: Compile static landing page HTML from template (cards and tabs in the script, layout in `public-page.template.html`); updates the live page when it is on; building for a user other than `(nxd, public)` asks `(y/n)` first (no arguments = `nxd public`); file errors exit non-zero (tolerated before — a failed write could still print the `built` line).
 - `public-page on | off`: Publish or disable public landing page at `/srv/public-root`; file errors exit non-zero (tolerated before — a failed copy or `rm` could still print the success line).
-- `backup`: Execute the asymmetric `age` encrypted backup to the USB drive (post-quantum `age1pq1…` recipient in `backup-recipient.txt`) — the whole flow in one run (mount → archive → encrypt → audit-log mirror → 7-day prune → status → unmount); cron (`/etc/cron.d/nxd`) runs it nightly, `sudo backup` on demand. The archive's `state/` also carries `data.sqlite`, a consistent snapshot of `/var/lib/nxd/data.sqlite` (mode 600; `data-db.txt` records `snapshot`/`absent`/`failed` — a failed snapshot never fails the backup).
+- `backup`: Execute the asymmetric `age` encrypted backup to the USB drive (post-quantum `age1pq1…` recipient in `backup-recipient.txt`) — the whole flow in one run (mount → archive → encrypt → audit-log mirror → 7-day prune → status → unmount); cron (`/etc/cron.d/nxd`) runs it nightly, `sudo backup` on demand. The archive's `state/` also carries `data.sqlite`, a consistent snapshot of `/var/lib/nxd/data.sqlite` (mode 600; `data-db.txt` records `snapshot`/`absent`/`failed` — a failed snapshot never fails the backup, but the command prints `warning: data.sqlite snapshot failed — this backup has no data recovery path` to stderr).
 - `reset-logs`: Reset the `check`/`details` reporting-window counters (writes the epoch to `/etc/check-reset`); logs are not deleted.
 - `commands`: List all available administrative CLI commands.
 - `api-ctl <action>`: Root-only JSON action runner for the API service (`commands/api/api-ctl.ts`); `check` returns the `getCheck` data, `getAccount <accountId>` returns one account's details, `getAccountUsers <accountId>` the account's users, `getUser <accountId> <userName>` one user, `getUserProfile <accountId> <userName> <profile>` one profile's install fields and `getUsers` every profile row — all as JSON. The API calls it through `api/server/ctl.ts` via the narrow `nxd-api` sudoers rule.

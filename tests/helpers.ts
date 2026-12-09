@@ -612,12 +612,14 @@ export const FIXTURE = {
       id: 'a1x',
       maxProfiles: '20',
       maxUsers: '5',
+      partnerId: null,
     },
     {
       contact: 'b2y@example.com',
       id: 'b2y',
       maxProfiles: '10',
       maxUsers: '3',
+      partnerId: null,
     },
   ] satisfies AccountRow[],
   configEnv: 'DOMAIN=example.com\nROOT_DOMAIN=example.org\n',
@@ -764,6 +766,7 @@ export const fixtureRows = (over: Partial<StoreRows> = {}): StoreRows => {
     accounts: [...FIXTURE.accounts],
     debug: [...FIXTURE.debug],
     limits: [...FIXTURE.limits],
+    partners: [],
     profiles: [...FIXTURE.profiles],
     ...over,
   };
@@ -930,6 +933,7 @@ export const ACCTS_C3Z: AccountRow[] = [
     id: 'c3z',
     maxProfiles: '5',
     maxUsers: '1',
+    partnerId: null,
   },
 ];
 

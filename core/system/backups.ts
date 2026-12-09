@@ -193,25 +193,30 @@ export const collectBackupState = async (
 
 // a consistent node:sqlite snapshot of the store lands in state/.
 // A failure only marks the note (absent/failed); the backup
-// continues either way.
+// continues either way, but the returned state lets the command
+// warn — a 'failed' archive has no data recovery path.
+export type SnapshotState = 'absent' | 'failed' | 'snapshot';
+
 export const snapshotDatabaseIntoBackup = async (
   context: ServerContext,
   stateDir: string,
-): Promise<void> => {
+): Promise<SnapshotState> => {
   mkdirSync(stateDir, { recursive: true });
   const note = join(stateDir, 'data-db.txt');
   if (!existsSync(context.dataDb)) {
     writeFileSync(note, 'absent\n');
-    return;
+    return 'absent';
   }
   try {
     await snapshotStore(context.dataDb, join(stateDir, 'data.sqlite'));
     writeFileSync(note, 'snapshot\n');
+    return 'snapshot';
   } catch {
     // a partial snapshot file must not ship in the archive —
     // restore-test reads presence as a snapshot
     rmSync(join(stateDir, 'data.sqlite'), { force: true });
     writeFileSync(note, 'failed\n');
+    return 'failed';
   }
 };
 
@@ -220,6 +225,7 @@ export interface BackupResult {
   errorLine: string | null; // the empty-glob diagnostic — null when none
   kind: 'empty' | 'ok';
   outputPath: string; // <mount>/infra/infra-backup-<date>.tgz.age
+  snapshotState: SnapshotState; // the data.sqlite snapshot note
 }
 
 export const runBackup = async (
@@ -273,7 +279,10 @@ export const runBackup = async (
   try {
     // state/* + files.tgz in the workdir
     await collectBackupState(context, workDirectory);
-    await snapshotDatabaseIntoBackup(context, join(workDirectory, 'state'));
+    const snapshotState = await snapshotDatabaseIntoBackup(
+      context,
+      join(workDirectory, 'state'),
+    );
     const backupPaths = listExistingBackupPaths(context.backupRoot);
     await run(
       [
@@ -353,6 +362,7 @@ export const runBackup = async (
         errorLine: `ls: cannot access '${join(mountDirectory, 'infra')}/infra-backup-*.tgz.age': No such file or directory`,
         kind: 'empty',
         outputPath,
+        snapshotState,
       };
     }
 
@@ -379,7 +389,13 @@ export const runBackup = async (
       `TS=${Math.floor(nowMilliseconds / 1000)}\nSIZE=${size}\nCOUNT=${archiveNames.length}\nFREE=${freeSpaceText}\n`,
       0o644,
     );
-    return { diskFreeLine, errorLine: null, kind: 'ok', outputPath };
+    return {
+      diskFreeLine,
+      errorLine: null,
+      kind: 'ok',
+      outputPath,
+      snapshotState,
+    };
   } finally {
     unhook();
     await cleanup();

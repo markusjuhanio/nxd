@@ -9,14 +9,20 @@ import { COMMAND_LIST_TEXT } from '../../../core/system/command-list.ts';
 
 void test('commands COMMAND_LIST_TEXT golden text', () => {
   const expected = `ACCOUNTS
-  add-account <email> [id] · new account, id generated, 150 qps
+  add-account <email> [id] [partner] · new account, id generated, 150 qps
   del-account <account> · delete account without users
+  set-partner <account> <partner|direct> · link the account to a partner or back to direct
   set-quota <account> <users> <profiles> · change user and profile limits
-  show-account <account> · one account: users, profiles, limits
-  show-accounts · accounts: use, limits, contact
+  show-account <account> · one account: users, profiles, limits, partner
+  show-accounts · accounts: use, limits, contact, partner
+
+PARTNERS
+  add-partner <id> <name> <email> · new partner (IT company)
+  del-partner <partner> · delete partner without accounts
+  show-partners [partner] · partners and their accounts
 
 USERS
-  add-user <account> <name> [qps] · new user: default+none profiles, 50 qps
+  add-user <account> <name> [qps] · new user: default profile, 50 qps
   del-user <account> <user> · delete the user, its profiles and limits
   rate-limit [ip|@account|account user] [qps] · limit per IP, account or user (0 = none)
   set-stats <account> <user> on|off · daily usage counts (off deletes them)

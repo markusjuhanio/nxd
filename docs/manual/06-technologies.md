@@ -336,7 +336,7 @@ Tämä Mac tarvitsi tämän rivin: sen OpenSSH-oletusjärjestys asetti `ecdh-sha
 
 | Järjestelmä | Mitä se suojaa | Nykyinen algoritmi | Kvanttiriski | Suunniteltu parannus | Operatiivinen vaikutus |
 |---|---|---|---|---|---|
-| DoH/DoT TLS:n avaimenvaihto | istunnon salattu sisältö | DoH `:443`: vain X25519MLKEM768 (tehty); DoT `:853`: X25519 tai X25519MLKEM768 | DoT-kättely voi yhä avautua myöhemmin klassisella vaihdolla | DoT `:853` hybridiksi, kun `dnsdist` ≥ `2.2` (`ecdheCurves`) | hybridiä tukematon DoT-asiakas ei enää yhdistä |
+| DoH/DoT TLS:n avaimenvaihto | istunnon salattu sisältö | DoH `:443`: X25519MLKEM768 tai klassiset ryhmät (`x25519`, `secp256r1`); DoT `:853`: X25519 tai X25519MLKEM768 | DoH- ja DoT-kättely voivat avautua myöhemmin klassisella vaihdolla | `:443` pelkäksi hybridiksi ja DoT `:853` hybridiksi myöhemmin (`dnsdist` ≥ `2.2`: `ecdheCurves`) | hybridiä tukematon asiakas ei enää yhdistä |
 | TLS-varmenteet | palvelimen aitous | ECDSA P-384 | tuleva väärentäminen, ei vanhojen tallenteiden purku | tehty — P-384 välivaiheena; varsinainen kvanttivarmenne vasta kun ekosysteemi on valmis | uusiminen, dnsdist-synkronointi ja testaus |
 | WireGuard | VPN-liikenteen salaus | Curve25519-perustainen kättely | tallennettu VPN-liikenne voi avautua myöhemmin | laitekohtainen `PresharedKey`; myöhemmin mahdollinen Rosenpass-automaatio | avain pitää jakaa ja vaihtaa molemmissa päissä |
 | SSH | ylläpitoistunnon salaus | hybridi `mlkem768x25519-sha256` (varmistettu 2026-12-05) | pienempi, koska SSH ei näy internetiin | tehty — hybridi varmistettu käytössä | yksi rivi asiakkaan `~/.ssh/config`-tiedostoon, jos sen oletusjärjestys valitsee klassisen |
@@ -356,7 +356,7 @@ Tämä Mac tarvitsi tämän rivin: sen OpenSSH-oletusjärjestys asetti `ecdh-sha
 
 5. TLS 1.3 vaaditaan vähimmäistasoksi (asetus tehty — Caddy `protocols tls1.3`, dnsdist `minTLSVersion="tls1.3"`).
 
-6. Pakota pelkkä hybridiavaimenvaihto — `:443` tehty (`curves x25519mlkem768`); `:853` odottaa `dnsdist` ≥ `2.2` -versiota (`ecdheCurves`).
+6. Hybridiavaimenvaihto käytössä `:443`-portilla (`curves x25519mlkem768 x25519 secp256r1` — hybridi ensin, klassiset ryhmät sallittu vanhempia asiakkaita varten); pelkkä hybridi otetaan käyttöön myöhemmin. `:853` odottaa `dnsdist` ≥ `2.2` -versiota (`ecdheCurves`).
 
 7. SSH käyttää hybridimenetelmää sekä palvelimella että ylläpitäjän asiakkaalla (varmistettu 2026-12-05).
 
@@ -364,7 +364,7 @@ Tämä Mac tarvitsi tämän rivin: sen OpenSSH-oletusjärjestys asetti `ecdh-sha
 
 ### Asiakasvaatimukset ja epäonnistunut yhteys
 
-Portti `443` vaatii asiakkaalta TLS 1.3:n ja hybridiryhmän `X25519MLKEM768`. Rajoitus koskee DoH:ta, profiilien latausta ja julkista sivua. Jos asiakas tarjoaa vain klassisia ryhmiä, kättely epäonnistuu: yhteys ei muodostu lainkaan eikä kättely neuvottele heikompaa vaihtoehtoa. Laite näyttää tavallista yhteysvirhettä — kyseessä ei ole estetty DNS-vastaus vaan aukeamaton yhteys.
+Portti `443` vaatii asiakkaalta TLS 1.3:n ja hyväksyy sekä hybridiryhmän `X25519MLKEM768` että klassiset ryhmät (`x25519`, `secp256r1`) — hybridi on tarjolla ensimmäisenä, joten sitä tukeva asiakas käyttää sitä ja vanhempi asiakas neuvottelee klassisen. Rajoitus koskee DoH:ta, profiilien latausta ja julkista sivua. Jos asiakas ei tue TLS 1.3:a lainkaan, kättely epäonnistuu: yhteys ei muodostu eikä kättely neuvottele TLS 1.2:ta. Laite näyttää tavallista yhteysvirhettä — kyseessä ei ole estetty DNS-vastaus vaan aukeamaton yhteys.
 
 Portti `853` (DoT) vaatii TLS 1.3:n mutta sallii edelleen klassiset ryhmät, koska `dnsdist` saa ryhmärajoituksen (`ecdheCurves`) vasta versiossa `2.2`.
 
@@ -430,7 +430,7 @@ Avainten sopiminen tapahtuu kättelyn kahdessa ensimmäisessä vaiheessa: `Clien
 
 Nykyaikainen asiakas voi käyttää hybridiryhmää `X25519MLKEM768`. Nimi tarkoittaa, että klassinen X25519 ja kvanttikestävä ML-KEM-768 tehdään rinnakkain ja niiden tulokset sekoitetaan yhdeksi istuntoavaimeksi. Palvelu hyväksyy hybridiryhmän molemmilla reiteillä: DoH:n `:443`-yhteydessä, jonka TLS:n päättää Caddy, ja DoT:n `:853`-yhteydessä, jonka TLS:n päättää dnsdist. Modernit asiakkaat voivat siis neuvotella hybridin, kun asiakas itse tukee sitä. Tämä on palvelimen valmius, ei tae siitä, mitä jokainen yhteys käyttää.
 
-Tämä ei tarkoita, että jokainen yhteys olisi jo kvanttiturvallinen. Jos asiakas ei tarjoa hybridiryhmää, DoT:n `:853`-kättely voi valita tavallisen X25519:n tai muun klassisen ryhmän — `:443`-portilla sama kättely epäonnistuu. TLS 1.2 ei tue hybridiryhmää lainkaan, ja se on jo kielletty kaikilla julkisilla päätöksillä. Kaikki TLS 1.3 -asiakkaat eivät myöskään tue ML-KEM:iä, joten DoT:n kättely on edelleen asiakaskohtainen.
+Tämä ei tarkoita, että jokainen yhteys olisi jo kvanttiturvallinen. Jos asiakas ei tarjoa hybridiryhmää, sekä `:443`- että `:853`-kättely voi valita tavallisen X25519:n tai muun sallitun klassisen ryhmän. TLS 1.2 ei tue hybridiryhmää lainkaan, ja se on jo kielletty kaikilla julkisilla päätöksillä. Kaikki TLS 1.3 -asiakkaat eivät myöskään tue ML-KEM:iä, joten kättely on edelleen asiakaskohtainen.
 
 Käytetyn ryhmän voi tarkistaa OpenSSL 3.5:llä tai uudemmalla:
 
@@ -629,9 +629,9 @@ Palomuuri on **tilallinen** (*conntrack*): se seuraa avattuja yhteyksiä. Esimer
 
 Palvelussa käytetään kolmea tarkempaa sääntötyyppiä:
 
-- **Rinnakkaisraja:** yhdeltä lähde-IP:ltä enintään 200 samanaikaista yhteyttä porttiin `80`, `443` ja `853` sekä UDP `443`:een.
+- **Rinnakkaisraja:** yhdeltä lähde-IP:ltä enintään 500 samanaikaista yhteyttä porttiin `80`, `443` ja `853` sekä UDP `443`:een.
 
-- **Tahtiraja:** yhdeltä lähde-IP:ltä enintään 120 uutta yhteyttä minuutissa. Tavallinen laite pitää muutaman yhteyden auki, joten raja koskee lähinnä skannereita.
+- **Tahtiraja:** yhdeltä lähde-IP:ltä enintään 300 uutta yhteyttä minuutissa. Tavallinen laite pitää muutaman yhteyden auki, joten raja koskee lähinnä skannereita.
 
 - **Omistajasääntö (*owner-match*):** lähtevä liikenne rajataan prosessin käyttäjän mukaan. `_dnsdist` saa puhua vain koneen sisällä — yksi poikkeus: vararesolveri DNS4EU `86.54.11.1` (UDP ja TCP portti `53`), koska dnsdist tarvitsee sen, kun unbound ei vastaa. Muu ulospäin yritys (esim. murron jälkeen) pudotetaan ja kirjataan merkinnällä `[DNSDIST-OUT]`. `caddy` saa ulospäin TCP `443`:n, TCP `80`:n ja UDP/TCP `53`:n (ACME, OVH DNS-01, OCSP-kyselyt ja DNS-01-levitystarkistus); palveluporttien vastauspaketit hyväksytään, joten `[CADDY-OUT]`-merkintä tarkoittaa nyt aitoa uutta ulospäin yritystä.
 

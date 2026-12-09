@@ -33,7 +33,7 @@ Activity (`usage 30`): markus 342,645 · minna 84,523 · tv 21,270 · public/kid
 
 ## Cannot be inventoried
 
-`nxd/public/*` profiles are public demo endpoints — arbitrary internet clients, unknowable. Stage 6 decision 2026-12-05: the owner accepted the demo-client risk (the service is home-use only) — `:443` key exchange is hybrid-only since stage 6a; the DoT `:853` half still waits for dnsdist ≥2.2.0 (`ecdheCurves` — stable repo maxes at 2.1.4).
+`nxd/public/*` profiles are public demo endpoints — arbitrary internet clients, unknowable. Stage 6 decision 2026-12-05: the owner accepted the demo-client risk (the service is home-use only). Updated 2026-12: `:443` key exchange is no longer hybrid-only — Caddy now offers `x25519mlkem768 x25519 secp256r1`, so older TLS 1.3 clients connect on a classical group while PQ stays first for clients that support it. TLS 1.3 is still required on `:443`; the DoT `:853` half still waits for dnsdist ≥2.2.0 (`ecdheCurves` — stable repo maxes at 2.1.4).
 
 ## Plain-DNS clients — no TLS involved
 

@@ -82,6 +82,7 @@ void test('openStore creates schema, WAL and 600 files under a traverse-only dir
       'limits',
       'lists',
       'own_domains',
+      'partners',
       'profiles',
       'safesearch',
       'users',
@@ -95,6 +96,42 @@ void test('openStore creates schema, WAL and 600 files under a traverse-only dir
   }
   assert.equal(statSync(dirname(path)).mode & 0o777, 0o711);
   assert.equal(statSync(path).mode & 0o777, 0o600);
+});
+
+void test('openStore adds accounts.partner_id to a pre-partner store', () => {
+  const path = tmpDb();
+  // an old-shape store: the accounts table without partner_id and no
+  // partners table — openStore must migrate it, not refuse it
+  const old = new DatabaseSync(path);
+  old.exec(
+    'CREATE TABLE accounts (' +
+      'seq INTEGER PRIMARY KEY, id TEXT NOT NULL, contact TEXT NOT NULL, ' +
+      'max_users TEXT NOT NULL, max_profiles TEXT NOT NULL);' +
+      'CREATE UNIQUE INDEX accounts_id ON accounts (id);' +
+      'INSERT INTO accounts (id, contact, max_users, max_profiles) ' +
+      "VALUES ('old1', 'o@e.com', '5', '20');",
+  );
+  old.close();
+
+  const db = openStore(path);
+  try {
+    const columns = db
+      .prepare("SELECT name FROM pragma_table_info('accounts')")
+      .all()
+      .map((r) => r.name);
+    assert.ok(columns.includes('partner_id'));
+    // the pre-existing row reads back with a null partner
+    assert.equal(getAccountRow(db, 'old1')?.partnerId, null);
+  } finally {
+    db.close();
+  }
+  // a second open finds the column and does nothing
+  const db2 = openStore(path);
+  try {
+    assert.equal(getAccountRow(db2, 'old1')?.partnerId, null);
+  } finally {
+    db2.close();
+  }
 });
 
 void test("openStore(':memory:') touches no filesystem", () => {
@@ -151,6 +188,7 @@ void test('runStoreTransaction commits on success and rolls back on throw', asyn
           accounts: [],
           debug: [],
           limits: [{ acct: '', scope: 'ip', user: '', value: '1' }],
+          partners: [],
           profiles: [],
         });
         throw new Error('boom');
@@ -195,6 +233,7 @@ void test('replaceStoreRows derives users from the profile pairs', () => {
       accounts: [],
       debug: [],
       limits: [],
+      partners: [],
       profiles: [
         {
           acct: 'a1',
@@ -281,6 +320,7 @@ void test('snapshotStore copies a consistent readOnly-openable snapshot', async 
       'limits',
       'lists',
       'own_domains',
+      'partners',
       'profiles',
       'safesearch',
       'users',
@@ -327,6 +367,7 @@ void test('loadStoreRows preserves file order and debug duplicates', () => {
         { acct: 'a', scope: 'account', user: '', value: '007' }, // leading zeros survive
         { acct: '', scope: 'ip', user: '', value: '50' },
       ],
+      partners: [],
       profiles: [
         {
           acct: 'a',
@@ -393,12 +434,14 @@ void test('account row helpers round-trip through the accounts table', () => {
       id: 'solo1',
       maxProfiles: '9',
       maxUsers: '4',
+      partnerId: null,
     });
     insertAccountRow(db, {
       contact: 'two@example.com',
       id: 'solo2',
       maxProfiles: '1',
       maxUsers: '1',
+      partnerId: null,
     });
     // seq order = insertion order, like the file order it replaces
     assert.deepEqual(
@@ -410,6 +453,7 @@ void test('account row helpers round-trip through the accounts table', () => {
       id: 'solo1',
       maxProfiles: '9',
       maxUsers: '4',
+      partnerId: null,
     });
     // '08' survives verbatim like the Lua field did; the UPDATE reports
     // its row count so callers can detect a vanished account
@@ -425,6 +469,7 @@ void test('account row helpers round-trip through the accounts table', () => {
         id: 'solo2',
         maxProfiles: '1',
         maxUsers: '1',
+        partnerId: null,
       });
     });
   } finally {

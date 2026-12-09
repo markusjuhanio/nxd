@@ -29,7 +29,7 @@ browser ─https─> Caddy ─┬─ app.nxd.fi  → static Angular build (/srv/
 ```
 
 - **Privilege boundary**: the API never runs as root. A single root entry point `api-ctl.ts` (sudoers: `nxd-api ALL=(root) NOPASSWD: /usr/bin/node /opt/nxd/commands/api/api-ctl.ts *` — the `*` is required: sudoers matches listed args exactly, and api-ctl validates them itself) accepts a whitelisted action and validated arguments, refuses anything else, runs non-interactively and prints JSON. Arguments are validated twice: Fastify schema and again in the shared core (`core/pure/validate.ts`).
-- **Ownership check in the API and in api-ctl**: every action takes the signed-in account id; api-ctl refuses users/profiles that do not belong to that account.
+- **Ownership check in the API and in api-ctl**: every action takes the signed-in account id; api-ctl refuses users/profiles that do not belong to that account. The partner level exists in the store since 2026-12 (see roadmap item 7) — partner-scoped login roles (a partner admin sees its accounts) are a later extension of this check, not part of v1.
 - **Existing scripts**: reused through api-ctl. Interactive prompts `(y/n)` get a non-interactive path; human output stays for the CLI.
 - **Secrets**: DoH paths, DoT names and download paths are shown to the owner of the profile only on request (install view), never logged.
 
@@ -43,7 +43,9 @@ User (customer):
 5. Own domains: allow / deny / delete at profile, user and account level (as `allow-domain` etc., same 200-rule limit and kids/threat rules).
 6. Usage: queries and block % per profile (as `usage`), stats on/off (`set-stats`).
 
-Owner (CLI only in v1): create account and its login, quotas (`set-quota`). Admin app later.
+Owner (CLI only in v1): create partner and account and its login, quotas (`set-quota`). Admin app later.
+
+Partner level — **data layer implemented** (2026-12): the store has a `partners` table and a nullable `accounts.partner_id` (null = a direct account); CLI commands `add-partner`, `del-partner` (refuses while accounts are linked), `set-partner`, `show-partners`; `add-account` takes an optional partner. Contact email is unique per partner scope: two accounts under the same partner may share a contact, different partners and direct accounts may not. **Still planned**: the API roles `partner_admin` (a partner admin sees its own accounts) and `account_admin` (a company admin sees its own account) and the partner panel in the UI — every API request stays scoped by role.
 
 ## Security
 
@@ -65,7 +67,7 @@ Owner (CLI only in v1): create account and its login, quotas (`set-quota`). Admi
 | Phase | Content | Done when |
 |---|---|---|
 | 0 | Node install, `nxd-api` user, systemd service, Caddy routes (closed), `/health`, deploy integration | `curl` over WireGuard returns `{"ok":true}`; `check` shows API OK. One-time owner steps on mini before the first deploy: `sudo useradd --system --no-create-home --shell /usr/sbin/nologin nxd-api` and after it `sudo systemctl enable api` (deploy's `restart:api.service` starts it; enable makes it survive reboot) |
-| 1 | `api-ctl.ts` with read actions (account, users, profiles, usage) + ownership checks | CLI test: api-ctl prints JSON, refuses other accounts' ids |
+| 1 | `api-ctl.ts` with read actions (account, users, profiles, usage) + ownership checks (account-scoped in v1; the `partner_admin`/`account_admin` scoping is a later phase) | CLI test: api-ctl prints JSON, refuses other accounts' ids |
 | 2 | Login and sessions | sign in/out works, wrong password limited, session cookie flags verified |
 | 3 | Read views in the app (overview, install view, usage) | owner sees own account in the app over WireGuard |
 | 4 | Write actions (users, profiles, domains, rotate, stats on/off) through api-ctl | each action verified against the CLI result (`show-*`, `why`) |

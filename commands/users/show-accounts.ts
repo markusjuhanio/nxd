@@ -24,7 +24,7 @@ export const main = (
   let out = `${padRight('ACCOUNT', 9)} ${padRight('USERS', 6)} ${padRight('PROFILES', 9)} QPS\n`;
   for (const a of listAccounts(ctx)) {
     out += `${padRight(a.account, 9)} ${padRight(`${a.userCount}/${a.maxUsers}`, 6)} ${padRight(`${a.profileCount}/${a.maxProfiles}`, 9)} ${a.limit ?? '-'}\n`;
-    out += `  ${a.contact}\n`;
+    out += `  ${a.contact}${a.partner === null ? '' : ` · partner ${a.partner}`}\n`;
   }
   io.stdout.write(out);
   return 0;

@@ -1,46 +1,44 @@
-## [2026-12-08 19:20] [nxd] [main] readability deep-scan repairs
+## [2026-12-09 00:33] [nxd] [main] msp office partner layer + none removal + nat/tls sizing
 
-**Objective & Rationale**: owner request — after the readability series, scan the codebase against the API style and fix remaining clever or unclear shapes without changing behavior.
+**Objective & Rationale**: implement the approved MSP reseller-hierarchy decision (`docs/plans/decisions/2026-12-08-msp-hierarchy-and-scalability.md`, option 2 plus office adjustments): a Partner level above Account, `none` profile removed, and NAT/firewall/TLS sizing for an office behind one IP.
 
 **Implementation Plan Summary**:
-- Plan: [readability-deep-scan-repairs.md](file:///Users/markus/nxd/.agents/plans/readability-deep-scan-repairs.md) — owner pre-approved implementation, commit and push; plan review round 2 clean except one low wording leftover, fixed.
-- One zero-behavior pass: full-word internal names, shared line/output helpers, clearer own-domain parsing, clearer live-event constants, and exact dnsdist local renames.
-- API JSON keys, command output, store formats, wire tags, deploy action vocabulary, and deployment layout stayed unchanged.
+- Plan: [msp-office-partner.md](file:///Users/markus/nxd/.agents/plans/msp-office-partner.md) — owner approved "y"; one commit covering code, config, tests and docs.
+- Partner layer: `partners` table + nullable `accounts.partner_id` via `openStore`'s first guarded `ALTER TABLE` migration; contact email unique per partner scope; commands `add-partner`/`del-partner`/`set-partner`/`show-partners`; `add-account` takes `[partner]`.
+- `none` removed: `add-user` creates only `default`, `none` is a reserved profile name; existing `none` profiles are deleted by the owner after a fresh backup.
+- Office sizing: dnsdist per-IP 300 qps, ufw connlimit 500 + hashlimit 300/min burst 500 (v4+v6), Caddy `:443` curves `x25519mlkem768 x25519 secp256r1`; `backup` warns on stderr when the `data.sqlite` snapshot fails.
 
 **Walkthrough Summary**:
-- Four scan chunks covered core, commands, server, and tests; findings were manually verified before planning.
-- Implemented through five disjoint worker chunks; fixed one lint issue in the shared own-target parser.
-- Change review round 1 found four low leftovers; all fixed. Round 2 found one low constant-placement issue; fixed. Round 3 clean.
+- Store migration, partner core/commands, partner-scoped contact rule, `none` removal, config changes and the backup warning implemented (~60 files incl. tests).
+- Fixed 5 fixture/golden failures, then 8 lint errors; `npm run check` green — 791/791 tests.
+- Docs updated: `docs/plans` (api-v1, roadmap, client-inventory), 7 KI files, 5 Finnish manual files.
+- Change review round 1: 5 low findings (stale manual limits, missing backup-warning/partner notes in KI, unpinned API role names, missing partner-path command tests) — all fixed; round 2 clean.
 
 **Evidence**:
-- Verified: `npm run check` green — typecheck, eslint, prettier, 767/767 tests this session.
-- Verified: DoT query frame bytes identical — direct comparison this session.
-- Verified: no old exact dnsdist local names remain and `maintenance`/`PORTS`/`BINDS` remain — word scan this session.
-- Verified: change review #3 no findings — `.agents/reports/verification-findings.md` this session.
-- Verified: deploy `5838985`, `file-check accept` saved 342 entries, and `check` printed `network OK · machine OK` — owner output this session.
+- Verified: `npm run check` green — typecheck, eslint, prettier, 791/791 tests — command output this session.
+- Verified: change review #2 no findings — `.agents/reports/verification-findings.md` this session.
+- Unverified: live-server behavior (migration on the real DB, TLS curves, rate limits, partner CRUD) — pending owner deploy and the plan's `after push` steps.
 
 **Execution Rules**:
-- No behavior or externally visible output change; no API/store/wire/deploy format rename; dnsdist validation happens in the server deploy gate.
+- Contact email unique per partner scope only; partner id `direct` reserved; `del-partner` refuses while accounts are linked; owner deletes legacy `none` profiles only after a fresh backup.
 
 **Current Status / TODOs**:
-- [x] deep scan + verify findings
-- [x] plan + plan review
-- [x] implementation + local checks
-- [x] change review
-- [x] commit `5838985` and push
-- [x] owner deploy verification on mini
+- [x] implementation + tests + docs
+- [x] change review (round 2 clean)
+- [ ] commit (message pending owner approval)
+- [ ] push, then the plan's `after push` owner steps on mini: deploy, checks, TLS probes, conditional `rate-limit ip 300` write with rollback, partner CRUD smoke test, fresh backup, `none` profile cleanup
 
 **Blockers**: None
 
-**Files Modified**: 34 files under commands, core, server, docs/ki, and tests; see commit `5838985`
-**Plan**: /Users/markus/nxd/.agents/plans/readability-deep-scan-repairs.md
-**Git Context**: `5838985` clarify internal names and shared helpers (head)
-**Cycle**: Started 2026-12-08 17:58; Finished 2026-12-08 19:20; Plan rounds 2; Change rounds 3; Owner steps 1/1
+**Files Modified**: ~60 files under commands, core, server, tests, docs/ki, docs/manual, docs/plans; see the pending commit
+**Plan**: /Users/markus/nxd/.agents/plans/msp-office-partner.md
+**Git Context**: uncommitted changes on `main`
+**Cycle**: Started 2026-12-08 20:27; Finished -; Plan rounds 4; Change rounds 2; Owner steps 0/12
 
 **Verification Status**: Verified - No Issues
-**Pushed**: Yes (`5838985`)
-**Deployed**: Yes (`5838985` on mini, `network OK · machine OK` — owner output this session)
-**Status**: Done
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
 
 ## [2026-12-08 14:43] [nxd] [main] remove scam scanner
 

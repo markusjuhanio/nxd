@@ -17,11 +17,11 @@
 # Public ports: limit connections per source network /64 — no LAN
 # exemption here (unlike before.rules:24-28): the LAN has no public
 # IPv6, so there is no trusted source range to skip
--A ufw6-before-input -p tcp -m multiport --dports 80,443,853 -m connlimit --connlimit-above 200 --connlimit-mask 64 -j DROP
--A ufw6-before-input -p tcp --syn -m multiport --dports 443,853 -m hashlimit --hashlimit-name newconn6 --hashlimit-mode srcip --hashlimit-srcmask 64 --hashlimit-above 120/minute --hashlimit-burst 200 -j DROP
+-A ufw6-before-input -p tcp -m multiport --dports 80,443,853 -m connlimit --connlimit-above 500 --connlimit-mask 64 -j DROP
+-A ufw6-before-input -p tcp --syn -m multiport --dports 443,853 -m hashlimit --hashlimit-name newconn6 --hashlimit-mode srcip --hashlimit-srcmask 64 --hashlimit-above 300/minute --hashlimit-burst 500 -j DROP
 # HTTP/3 (QUIC, UDP 443): the same limits, a new connection = new conntrack flow
--A ufw6-before-input -p udp --dport 443 -m connlimit --connlimit-above 200 --connlimit-mask 64 -j DROP
--A ufw6-before-input -p udp --dport 443 -m conntrack --ctstate NEW -m hashlimit --hashlimit-name newquic6 --hashlimit-mode srcip --hashlimit-srcmask 64 --hashlimit-above 120/minute --hashlimit-burst 200 -j DROP
+-A ufw6-before-input -p udp --dport 443 -m connlimit --connlimit-above 500 --connlimit-mask 64 -j DROP
+-A ufw6-before-input -p udp --dport 443 -m conntrack --ctstate NEW -m hashlimit --hashlimit-name newquic6 --hashlimit-mode srcip --hashlimit-srcmask 64 --hashlimit-above 300/minute --hashlimit-burst 500 -j DROP
 
 
 # allow all on loopback

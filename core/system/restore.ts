@@ -37,6 +37,7 @@ const STORE_TABLES = [
   'limits',
   'lists',
   'own_domains',
+  'partners',
   'profiles',
   'safesearch',
   'users',

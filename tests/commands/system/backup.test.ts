@@ -79,6 +79,31 @@ void test('backup empty infra dir → diagnostic on stderr, exits 1', async () =
   );
 });
 
+void test('backup failed data.sqlite snapshot warns on stderr, exits 0', async () => {
+  const ctx = seedCtx(true);
+  // a corrupt store path → snapshotState 'failed', the archive still ships
+  writeFileSync(ctx.dataDb, 'not a sqlite file');
+  const { runner } = makeRunner({
+    [programPaths.df]: (argv) =>
+      argv.includes('--output=avail')
+        ? { stdout: ' Avail\n 9G\n' }
+        : { stdout: DF_TABLE },
+    [programPaths.find]: findHandler,
+    [programPaths.mountpoint]: () => ({ code: 0 }),
+  });
+  ctx.dependencies.runner = runner;
+  const { err, io, out } = makeIo();
+  assert.equal(await runMain(main, ctx, [], io), 0);
+  assert.equal(
+    stdoutText(out),
+    `backup: ${join(ctx.backupMountDir, 'infra', 'infra-backup-2026-11-14.tgz.age')}\n${DF_LAST}\n`,
+  );
+  assert.equal(
+    stderrText(err),
+    'warning: data.sqlite snapshot failed — this backup has no data recovery path\n',
+  );
+});
+
 void test('backup mount failure → ExecError through runMain', async () => {
   const ctx = seedCtx(true);
   const { runner } = makeRunner({

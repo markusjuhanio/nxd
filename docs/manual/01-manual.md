@@ -28,7 +28,7 @@ lopullisesti C2-vaiheessa.
 
 **Rajoitukset kerroksittain:**
 
-1. `ufw`, IP-osoitetta kohden (IPv6-protokollassa `/64`-lähdeverkkoa kohden): enintään `200` samanaikaista yhteyttä ja `120` uutta yhteyttä minuutissa (ei koske kotiverkkoa).
+1. `ufw`, IP-osoitetta kohden (IPv6-protokollassa `/64`-lähdeverkkoa kohden): enintään `500` samanaikaista yhteyttä ja `300` uutta yhteyttä minuutissa (ei koske kotiverkkoa).
 
 2. Caddy, yhteyttä kohden (web ja DoH:n `:443` `/dns-query`-polku): aikarajat (otsakkeet `10 s`, käyttämätön yhteys `2 min`).
 
@@ -88,7 +88,7 @@ lopullisesti C2-vaiheessa.
 
   4. Lasten profiili: vastaa hakukoneiden kyselyihin itse SafeSearch-osoitteella (`config.cdb` `safe/`).
 
-  5. Tarkistaa rajat (*token bucket*): IP-osoite (koodin oletusarvo `50`, palvelimella `200`), profiili (oletusarvo `50`) ja tili (oletusarvo `150`).
+  5. Tarkistaa rajat (*token bucket*): IP-osoite (koodin oletusarvo `300`, nykyinen arvo näkyy komennolla `rate-limit ip`), profiili (oletusarvo `50`) ja tili (oletusarvo `150`).
 
   6. Tuntematon profiili tai ylitetty raja: vastaus on `REFUSED`.
 
@@ -144,7 +144,7 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (`A`) tai `::` (`AAAA`)
 
 * Tarkemmat säännöt: `/etc/ufw/before.rules` ja `before6.rules`.
 
-* Yhteysrajat: enintään `200` samanaikaista yhteyttä IP-osoitetta kohden (TCP `80`, `443`, `853` ja UDP `443`; IPv6-protokollassa lasketaan `/64`-lähdeverkkoa kohden) ja `120` uutta yhteyttä minuutissa (TCP `443` ja `853` sekä UDP `443`).
+* Yhteysrajat: enintään `500` samanaikaista yhteyttä IP-osoitetta kohden (TCP `80`, `443`, `853` ja UDP `443`; IPv6-protokollassa lasketaan `/64`-lähdeverkkoa kohden) ja `300` uutta yhteyttä minuutissa (TCP `443` ja `853` sekä UDP `443`).
 
 * `dnsdist`- ja Caddy-palvelimien eristys: *owner*-säännöt estävät `_dnsdist`-käyttäjän ulospäin suuntautuvan liikenteen kokonaan lukuun ottamatta DNS4EU-vararesolveria (`86.54.11.1`, UDP ja TCP portti `53`) ja sallivat `caddy`-käyttäjälle TCP `443`- ja TCP `80`-yhteydet (ACME, OVH DNS-01 ja OCSP-kyselyt) sekä UDP- ja TCP-`53`-yhteydet nimipalvelimille (DNS-01-levitystarkistus); palveluporttien vastauspaketit hyväksytään, joten `[CADDY-OUT]`-merkintä tarkoittaa nyt aitoa uutta ulospäin suuntautuvaa yritystä. Estetyt yritykset kirjataan `[DNSDIST-OUT]`- ja `[CADDY-OUT]`-merkinnöillä.
 
@@ -174,16 +174,20 @@ Estetty vastaus näyttää samalta kuin ennen: `0.0.0.0` (`A`) tai `::` (`AAAA`)
 
 | Komento | Kuvaus | 
 | ----- | ----- | 
-| `add-account <sähköposti> [tunniste]` | luo tilin (tunniste luodaan, jos sitä ei anneta); oletusarvoisesti `5` käyttäjää, `20` profiilia ja yhteinen raja `150` kyselyä/s | 
+| `add-account <sähköposti> [tunniste] [kumppani]` | luo tilin (tunniste luodaan, jos sitä ei anneta); oletusarvoisesti `5` käyttäjää, `20` profiilia ja yhteinen raja `150` kyselyä/s | 
 | `show-accounts` | listaa tilit | 
-| `show-account <tili>` | tilin tiedot | 
+| `show-account <tili>` | tilin tiedot (kumppani mukana) | 
+| `add-partner <tunniste> <nimi> <sähköposti>` | luo kumppanin (IT-yritys, joka omistaa asiakastilejä) | 
+| `set-partner <tili> <kumppani\|direct>` | sitoo tilin kumppaniin tai irrottaa sen takaisin suoraksi tiliksi (`direct`) | 
+| `show-partners [kumppani]` | listaa kumppanit ja niiden tilit | 
+| `del-partner <kumppani>` | poistaa kumppanin (vain kun siihen ei ole sidottu tilejä) | 
 | `set-quota <tili> <käyttäjiä> <profiileja>` | muuttaa tilin käyttäjä- ja profiilimäärän ylärajat | 
 | `del-account <tili>` | poistaa tilin (vain jos tilillä ei ole käyttäjiä) | 
-| `add-user <tili> <nimi> [qps]` | luo käyttäjän ja sille `default`- ja `none`-profiilit (`none` ei suodata mitään) | 
+| `add-user <tili> <nimi> [qps]` | luo käyttäjän ja sille `default`-profiilin | 
 | `show-users` | listaa käyttäjät | 
 | `show-user <tili> <käyttäjä>` | käyttäjän tiedot | 
 | `del-user <tili> <käyttäjä>` | poistaa käyttäjän; profiilien aiempien päivien uhkaestorivit poistuvat samalla | 
-| `add-profile <tili> <käyttäjä> [profiili]` | lisää profiilin: `default`, `ads`, `threat`, `kids` tai `none` (ei suodatusta) | 
+| `add-profile <tili> <käyttäjä> [profiili]` | lisää profiilin: `default`, `ads`, `threat`, `kids` tai oma nimi (omat nimet eivät suodata mitään; `none` on varattu) | 
 | `del-profile <tili> <käyttäjä> <profiili>` | poistaa profiilin (kysyy vahvistuksen); profiilin aiempien päivien uhkaestorivit poistuvat samalla; kieltäytyy, jos profiilin `u/<tili>/<käyttäjä>/<profiili>`-tunniste on sidottuna `dnsdist`-palvelimen asetuksissa (esim. TV-boksi) — poista ensin sidos `dnsdist.conf`-tiedostosta | 
 | `show-profile <tili> <käyttäjä> <profiili>` | näyttää profiilin osoitteet (DoH, DoT, iOS-latauslinkki) | 
 | `rotate-sni <tili> <käyttäjä> <profiili>` | vaihtaa jaetun DoT- ja DoH-tunnisteen (SNI) ja luo iOS-profiilin uudelleen — asenna se laitteelle uudelleen | 
