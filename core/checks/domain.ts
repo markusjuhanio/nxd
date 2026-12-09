@@ -1,9 +1,7 @@
 // core/checks/domain.ts — explains a profile's answer for a domain:
-// the profile's users.cdb record and the blocklist.cdb decision (the
-// same files dnsdist reads), SafeSearch, and the live answer through
-// Caddy and dnsdist (DoT). dnsdist enforces the bundle, so a
-// disagreement between `answer` (live) and `reason` (the bundle's
-// decision) is a bug, not drift.
+// the users.cdb record and the blocklist.cdb decision (the same files
+// dnsdist reads), SafeSearch, and the live answer through Caddy/dnsdist
+// (DoT). An `answer` vs `reason` disagreement is a bug, not drift.
 import type { ListSourceHit } from '../lists/provenance.ts';
 import type { ServerContext } from '../runtime/context.ts';
 

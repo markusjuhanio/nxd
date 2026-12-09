@@ -1,3 +1,46 @@
+## [2026-12-09 20:50] [nxd] [main] core style batch 18 — check collectors
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 18 covers the four check-collector files `core/checks/check.ts`, `core/checks/details.ts`, `core/checks/domain.ts` and `core/checks/profile.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-18-check-collectors.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-18-check-collectors.md) — owner pre-approved implementation; `check-plan.sh` prints `plan ok`.
+- Tightens the four file headers keeping every fact; flattens the `upstream` value pick inside `getCheck` into `if`/`else` style. Collected fields, warn names and order, probe sequence, thresholds, output shapes, `NxdError` kinds/messages and exported names stay unchanged.
+- Marks Batch 18 as in progress in `docs/plans/roadmap.md`.
+
+**Walkthrough Summary**:
+- Implemented the cleanup with no exported-name, collected-field, warn-name/order, probe-sequence, threshold, output-shape, file-format or error change.
+- Tightened the four file headers keeping every fact; rewrote the `upstream` pick as `if`/`else` on the same conditions with the same `unbound`/`fallback`/`none`/`unknown` outcomes and `null` fallbacks.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — owner message this session.
+- Verified: `node --check` clean on all four files — command output this session.
+- Verified: focused tests pass 80/80 — command output this session.
+- Verified: `npm run check` green — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; owner waived Finnish walkthroughs for the remaining batches — use short plain-English summaries; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 18
+- [x] `npm run check` green
+- [x] change review
+- [x] handoff with walkthrough
+- [ ] commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/checks/{check,details,domain,profile}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-18-check-collectors.md
+**Git Context**: `765cf7f` refactor rate and usage data (head)
+**Cycle**: Started 2026-12-09 20:50; Finished -; Plan rounds 0 (Complexity 3, self-check); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 20:43] [nxd] [main] core style batch 17 — dnsdist rate and usage data
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 17 covers the rate-limit and usage files `core/dnsdist/ratelimit.ts`, `core/dnsdist/stats.ts`, `core/dnsdist/usage.ts` and `core/system/status-stats.ts`.

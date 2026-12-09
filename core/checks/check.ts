@@ -1,8 +1,7 @@
-// core/checks/check.ts — getCheck collects the data for the health
-// overview: services, certs, DoH/DoT/DNS/DNSSEC probes, the 24 h
-// network numbers, machine gauges, status files and the warn list.
-// The command renders the report verbatim. A stale or missing
-// updates snapshot is refreshed before the display logic runs.
+// core/checks/check.ts — getCheck collects the health-overview data:
+// services, certs, DoH/DoT/DNS/DNSSEC probes, the 24 h network numbers,
+// machine gauges, status files and the warn list. The command renders
+// the report verbatim; a stale/missing updates snapshot is refreshed first.
 import { existsSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
@@ -517,21 +516,24 @@ export const getCheck = async (context: ServerContext): Promise<CheckData> => {
 
   const unboundState = upstreamStates.get('unbound');
   const dns4euState = upstreamStates.get('dns4eu');
-  const upstream: CheckData['upstream'] =
-    upstreamUsable && unboundState !== undefined
-      ? {
-          active:
-            unboundState === 'up'
-              ? 'unbound'
-              : dns4euState === 'down'
-                ? 'none'
-                : 'fallback',
-          fallback:
-            dns4euState === 'up' || dns4euState === 'down'
-              ? dns4euState
-              : 'unknown',
-        }
-      : null;
+  let upstream: CheckData['upstream'] = null;
+  if (upstreamUsable && unboundState !== undefined) {
+    let active: 'unbound' | 'fallback' | 'none';
+    if (unboundState === 'up') {
+      active = 'unbound';
+    } else if (dns4euState === 'down') {
+      active = 'none';
+    } else {
+      active = 'fallback';
+    }
+    let fallback: 'up' | 'down' | 'unknown';
+    if (dns4euState === 'up' || dns4euState === 'down') {
+      fallback = dns4euState;
+    } else {
+      fallback = 'unknown';
+    }
+    upstream = { active, fallback };
+  }
   if (upstream !== null) {
     if (upstream.active !== 'unbound') {
       warnings.push('fallback');

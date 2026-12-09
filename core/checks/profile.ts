@@ -1,8 +1,7 @@
-// core/checks/profile.ts — one user's users.cdb records: the
-// per-profile data dnsdist will enforce. getInspect resolves the
-// account/user pair, takes its profile rows and looks each up in the
-// bundle; a profile missing from users.cdb reports `record: null` —
-// a missing record is data here, not an error.
+// core/checks/profile.ts — one user's users.cdb records per profile.
+// getInspect resolves the account/user pair and looks each row up in
+// the bundle; a missing record reports `record: null` — data, not an
+// error.
 import type { UserRecord } from '../cdb/records.ts';
 import type { ServerContext } from '../runtime/context.ts';
 

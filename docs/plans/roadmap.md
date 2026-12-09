@@ -349,7 +349,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **B15 profiles and profile access** — **in progress** — `core/profiles/lifecycle.ts`, `core/profiles/mobileconfig.ts`, `core/dnsdist/doh.ts`, `core/dnsdist/dot.ts`
 - **B16 dnsdist service operations** — **in progress** — `core/dnsdist/dnsdist.ts`, `core/dnsdist/certs.ts`, `core/dnsdist/debug.ts`, `core/dnsdist/limits.ts`
 - **B17 dnsdist rate and usage data** — **in progress** — `core/dnsdist/ratelimit.ts`, `core/dnsdist/stats.ts`, `core/dnsdist/usage.ts`, `core/system/status-stats.ts`
-- **B18 check collectors** — open — `core/checks/check.ts`, `core/checks/details.ts`, `core/checks/domain.ts`, `core/checks/profile.ts`
+- **B18 check collectors** — **in progress** — `core/checks/check.ts`, `core/checks/details.ts`, `core/checks/domain.ts`, `core/checks/profile.ts`
 - **B19 check probes and machine data** — open — `core/checks/machine.ts`, `core/checks/probes.ts`, `core/checks/ports.ts`, `core/checks/iptag.ts`
 - **B20 check files and status** — open — `core/checks/files.ts`, `core/checks/lists.ts`, `core/checks/since.ts`, `core/checks/status.ts`
 - **B21 backup and recovery operations** — open — `core/system/backups.ts`, `core/system/restore.ts`, `core/system/jobs.ts`, `core/system/updates.ts`

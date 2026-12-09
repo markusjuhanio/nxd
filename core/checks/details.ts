@@ -1,7 +1,7 @@
 // core/checks/details.ts — the deep diagnostic view: DoH/DoT/DNS/VPN/
-// other-traffic stats for the window, rate limits and dropped packets,
-// file drift, upkeep and the machine block. getDetails returns it
-// typed — client/IP rows arrive already tag-resolved.
+// other-traffic stats for the window, rate limits, drops, file drift,
+// upkeep and the machine block. getDetails returns it typed — client/IP
+// rows arrive already tag-resolved.
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 
