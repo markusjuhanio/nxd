@@ -335,7 +335,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **B1 runtime base** — **in progress** — `core/runtime/node.ts`, `core/runtime/errors.ts`, `core/runtime/bin.ts`, `core/runtime/signals.ts`
 - **B2 command runtime** — **in progress** — `core/runtime/cli.ts`, `core/runtime/context.ts`, `core/runtime/config.ts`
 - **B3 process and file primitives** — **in progress** — `core/runtime/exec.ts`, `core/runtime/exec-pipe.ts`, `core/runtime/exec-stream.ts`, `core/runtime/fsx.ts`
-- **B4 pure shared helpers** — open — `core/pure/validate.ts`, `core/pure/format.ts`, `core/pure/doh.ts`
+- **B4 pure shared helpers** — **in progress** — `core/pure/validate.ts`, `core/pure/format.ts`, `core/pure/doh.ts`
 - **B5 store engine** — open — `core/store/db.ts`, `core/store/schema.ts`, `core/store/guards.ts`, `core/store/rows.ts`
 - **B6 store publish path** — open — `core/store/publish.ts`, `core/store/tables/lists.ts`, `core/store/tables/safesearch.ts`
 - **B7 store identity tables** — open — `core/store/tables/accounts.ts`, `core/store/tables/users.ts`, `core/store/tables/partners.ts`

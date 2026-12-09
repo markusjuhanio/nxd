@@ -1,16 +1,15 @@
-// Output formatting helpers shared by the commands. This file must not
-// import node: modules. Tests pin the exact output strings.
+// Shared output formatting helpers.
+// This file must not import node: modules.
 
 import { buildDohUrl, buildMobileconfigUrl } from './doh.ts';
 
-// Add comma separators to digit groups. The rule works on the digits only,
-// even when they appear inside other text.
+// Adds comma separators to digit groups, even when they appear inside other text.
 export const formatThousands = (value: number | string): string => {
   return String(value).replace(/(?<=\d)(?=(\d{3})+(?!\d))/g, ',');
 };
 
-// Format large numbers in thousands with one decimal and a k suffix.
-// Values below 1000 are whole numbers. Non-finite input becomes 0.
+// Formats large numbers in thousands with one decimal and a k suffix.
+// Values below 1000 are whole numbers, and non-finite input becomes 0.
 export const formatShortNumber = (value: number): string => {
   if (!Number.isFinite(value)) {
     return '0';
@@ -21,8 +20,7 @@ export const formatShortNumber = (value: number): string => {
   return String(Math.trunc(value));
 };
 
-// Round to a fixed number of decimals. Exact half values round to the
-// nearest even digit: 12.5 becomes 12 and 13.5 becomes 14 at zero digits.
+// Rounds to fixed decimals. Exact half values round to the nearest even digit.
 export const formatFixedDecimals = (value: number, digits: number): string => {
   const scale = 10 ** digits;
   const scaled = Math.abs(value) * scale;
@@ -43,14 +41,12 @@ export const pluralForm = (
   return count === 1 ? singular : plural;
 };
 
-// Format a query-rate limit. No stored limit is "none"; a stored zero is
-// still a real limit and prints "0 qps".
+// Formats a query-rate limit. A missing limit is "none"; zero is a real limit.
 export const formatQpsLimit = (limit: string | undefined): string => {
   return limit === undefined ? 'none' : `${limit} qps`;
 };
 
-// Format a duration compactly: seconds under one minute, minutes under one
-// hour, hours under one day, then days.
+// Formats a duration compactly as seconds, minutes, hours or days.
 export const formatAge = (seconds: number): string => {
   const wholeSeconds = Math.trunc(seconds);
   if (wholeSeconds < 60) {
@@ -65,7 +61,7 @@ export const formatAge = (seconds: number): string => {
   return `${Math.trunc(wholeSeconds / 86400)}d`;
 };
 
-// Pad to a minimum width. Longer values are not cut.
+// Pads to a minimum width without cutting longer values.
 export const padLeft = (value: string | number, width: number): string => {
   return String(value).padStart(width, ' ');
 };
@@ -74,9 +70,8 @@ export const padRight = (value: string | number, width: number): string => {
   return String(value).padEnd(width, ' ');
 };
 
-// Shared empty-value rendering for check and scan output. stringOrDash also
-// treats an empty string as missing; callers that need to keep empty strings
-// use `?? '-'` directly.
+// Shared empty-value rendering for check and scan output. `stringOrDash` also
+// treats an empty string as missing.
 export const numberOrDash = (value: null | number, prefix = ''): string => {
   return value === null ? '-' : `${prefix}${value}`;
 };
@@ -92,8 +87,7 @@ export const joinOrDash = (items: string[], separator: string): string => {
   return items.length === 0 ? '-' : items.join(separator);
 };
 
-// Date and time helpers use the system's local time zone. Years are padded
-// to four digits.
+// Date and time helpers use the system's local time zone.
 const padTwoDigits = (value: number): string => {
   return String(value).padStart(2, '0');
 };
@@ -113,8 +107,7 @@ export const formatLocalDateTime = (milliseconds: number): string => {
   return `${formatLocalDate(milliseconds)} ${formatLocalTime(milliseconds)}:${padTwoDigits(date.getSeconds())}`;
 };
 
-// Return the local date exactly N days before the given instant. The shift
-// uses 24-hour periods, not calendar boundaries.
+// Returns the local date exactly N 24-hour periods before the given instant.
 export const formatDateDaysAgo = (
   days: number,
   nowMilliseconds: number,
@@ -122,7 +115,7 @@ export const formatDateDaysAgo = (
   return formatLocalDate(nowMilliseconds - days * 86400000);
 };
 
-// Format local time in ISO 8601 form with seconds and numeric zone offset.
+// Formats local time in ISO 8601 form with seconds and numeric zone offset.
 export const formatLocalIsoDateTime = (milliseconds: number): string => {
   const date = new Date(milliseconds);
   const offsetMinutes = -date.getTimezoneOffset();
@@ -133,16 +126,14 @@ export const formatLocalIsoDateTime = (milliseconds: number): string => {
   return `${formatLocalDate(milliseconds)}T${formatLocalTime(milliseconds)}:${padTwoDigits(date.getSeconds())}${sign}${offsetHours}:${offsetMinutesPart}`;
 };
 
-// Parse the number at the start of a text field. Return 0 when the field
-// does not start with a number.
+// Parses the number at the start of a text field, or 0 when none starts it.
 export const parseLeadingNumber = (text: string): number => {
   const match =
     /^[ \t]*([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)/.exec(text);
   return match ? Number(match[1]) : 0;
 };
 
-// Compare key strings in plain character order for the lowercase key
-// characters this project uses.
+// Compares key strings in plain character order.
 export const compareStrings = (left: string, right: string): number => {
   if (left < right) {
     return -1;
@@ -153,9 +144,8 @@ export const compareStrings = (left: string, right: string): number => {
   return 0;
 };
 
-// These key shapes are shared by generated CDB records, dnsdist counters,
-// statistics files and command output. The underscore forms are needed only
-// for older statistics and threat-log keys still inside their retention window.
+// These key shapes are shared by CDB records, dnsdist counters, statistics
+// files and command output. Underscore forms serve old keys in retention.
 export const userKey = (account: string, user: string): string => {
   return `${account}/${user}`;
 };
@@ -180,8 +170,7 @@ export const legacyProfileKey = (
   return `${account}_${user}/${profile}`;
 };
 
-// Sort rows by number, largest first. Rows with equal numbers are ordered
-// by their whole text in reverse order.
+// Sorts rows by number, largest first; ties use reverse text order.
 export const sortByNumberDescending = (
   rows: { line: string; num: number }[],
 ): void => {
@@ -200,7 +189,7 @@ export const sortByNumberDescending = (
   });
 };
 
-// Count repeated values, highest count first. Ties use reverse text order.
+// Counts repeated values, highest count first; ties use reverse text order.
 export const countAndSortValues = (
   values: string[],
 ): { count: number; value: string }[] => {
@@ -221,8 +210,7 @@ export const countAndSortValues = (
   return rows.map((row) => ({ count: row.count, value: row.value }));
 };
 
-// Split newline-terminated command output into lines. One trailing
-// newline ends the last line instead of adding an empty one.
+// Splits command output into lines; one trailing newline does not add an empty line.
 export const splitOutputLines = (text: string): string[] => {
   const lines = text.split('\n');
   if (lines.at(-1) === '') {
@@ -231,8 +219,7 @@ export const splitOutputLines = (text: string): string[] => {
   return lines;
 };
 
-// Split a whitespace-separated line. The last requested field keeps the
-// rest of the line, including its internal spaces.
+// Splits a whitespace-separated line. The last field keeps the rest of the line.
 export const splitFields = (line: string, fieldCount: number): string[] => {
   const trimmed = line.trim();
   const parts = trimmed === '' ? [] : trimmed.split(/\s+/);
@@ -249,9 +236,8 @@ export const splitFields = (line: string, fieldCount: number): string[] => {
   return fields;
 };
 
-// Output lines after a profile is added. add-profile prints all lines;
-// add-user prints only the first three so the DoH, DoT and download URLs
-// stay hidden. The DoH URL uses the profile's SNI host.
+// Output lines after a profile is added. `add-user` prints only the first
+// three so the DoH, DoT and download URLs stay hidden.
 export const addedProfileLines = (profileInfo: {
   acct: string;
   dlPath: string;
@@ -272,8 +258,7 @@ export const addedProfileLines = (profileInfo: {
   ];
 };
 
-// Output lines after a profile is rendered again. Shared by update-profile,
-// update-all-profiles and the rotate commands that render inline.
+// Output lines after a profile is rendered again.
 export const updatedProfileLines = (
   profileName: string,
   certificateEndDate: string,
@@ -284,13 +269,12 @@ export const updatedProfileLines = (
   ];
 };
 
-// Output line for setting a user's per-profile query-rate limit.
+// Output line for a user's per-profile query-rate limit.
 export const limitLine = (userName: string, qpsLimit: string): string => {
   return `limit for ${userName}: ${qpsLimit} qps per profile`;
 };
 
-// Format the start of a 24-hour reporting window. Inside the window it is
-// "since HH:MM"; at or beyond 24 hours it is "24h".
+// Formats the start of a 24-hour reporting window.
 export const windowLabel = (
   sinceSeconds: number,
   nowSeconds: number,
@@ -300,7 +284,7 @@ export const windowLabel = (
     : '24h';
 };
 
-// Build the whole Lists row shared by check-all and check-details.
+// Builds the Lists row shared by check-all and check-details.
 export const listsRowText = (
   lists: {
     ageSec: number | null;
@@ -331,14 +315,12 @@ export const listsRowText = (
   );
 };
 
-// Format a bundle-publish result for the `bundle: …` line: the new
-// version, or 'unchanged' when the inputs moved nothing.
+// Formats a bundle-publish result for the `bundle: …` line.
 export const formatBundleStatus = (status: string, version: number): string => {
   return status === 'unchanged' ? 'unchanged' : `v${version}`;
 };
 
-// Build the blocklist summary line. The counters make damaged list input
-// visible instead of hiding skipped lines.
+// Builds the blocklist summary line, including counters for damaged input.
 export const blocklistSummary = (stats: {
   files: number;
   missing: number;

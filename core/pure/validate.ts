@@ -1,4 +1,4 @@
-// Validation helpers shared by commands, the API and browser-safe code.
+// Shared validation helpers.
 // This file must not import node: modules.
 
 // A short internal name: lowercase letters and digits only.
@@ -17,11 +17,9 @@ export const DOMAIN_NAME_PATTERN =
 export const DOWNLOAD_PATH_PATTERN = /^p-(?:[0-9a-f]{16}|[0-9a-f]{32})$/;
 // A profile SNI starts with 16 or 32 hex characters before the domain part.
 export const PROFILE_SNI_PREFIX_PATTERN = /^(?:[0-9a-f]{16}|[0-9a-f]{32})\./;
-// contact shape: simple email — no spaces, quotes or backslashes on
-// either side of the @.
+// A simple email shape: no spaces, quotes or backslashes on either side of @.
 export const CONTACT_PATTERN = /^[^\s"\\]+@[^\s"\\]+$/;
-// control characters (C0 controls and DEL). \s alone misses bytes
-// like ESC.
+// Control characters, including C0 controls and DEL, which \s alone misses.
 export const CONTROL_CHARACTERS_PATTERN = /[^\x20-\x7e\u0080-\uffff]/;
 
 export const isValidName = (name: string): boolean => {
@@ -80,9 +78,8 @@ export const isValidProfileSni = (hostName: string): boolean => {
   );
 };
 
-// Parse a decimal integer for exact comparisons. Leading zeros are decimal:
-// '010' is 10 and '08' is 8. Return null for non-digits and values above
-// signed int64. Return bigint so large values stay exact.
+// Parses a decimal integer for exact comparisons. Leading zeros are decimal.
+// Returns null for non-digits and values above signed int64.
 const INT64_MAX = 9223372036854775807n;
 export const parseInt64 = (text: string): bigint | null => {
   if (!/^[0-9]+$/.test(text)) {
@@ -92,8 +89,7 @@ export const parseInt64 = (text: string): bigint | null => {
   return parsedValue > INT64_MAX ? null : parsedValue;
 };
 
-// Parse `off` or a decimal minute count from 1 to 60. Leading zeros are
-// decimal: '010' is 10 minutes and '08' is 8 minutes.
+// Parses `off` or a decimal minute count from 1 to 60. Leading zeros are decimal.
 export const parseDebugMinutes = (text: string): number | 'off' | null => {
   if (text === 'off') {
     return 'off';
@@ -113,8 +109,7 @@ export interface ParsedOwnDomain {
   pattern: string;
 }
 
-// Lowercase the input and remove one trailing dot. A leading `*.` means a
-// regex rule.
+// Lowercases the input and removes one trailing dot. A leading `*.` means a regex rule.
 export const parseOwnDomain = (input: string): ParsedOwnDomain | null => {
   let domainName = input.toLowerCase();
   if (domainName.endsWith('.')) {
@@ -141,8 +136,7 @@ export const parseOwnDomain = (input: string): ParsedOwnDomain | null => {
   };
 };
 
-// Format a rule for display: regex rules print as `*.name`, exact rules as
-// the bare name.
+// Formats regex rules as `*.name` and exact rules as the bare name.
 export const formatOwnDomain = (
   kind: ParsedOwnDomain['kind'],
   name: string,

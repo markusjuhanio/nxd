@@ -1,3 +1,46 @@
+## [2026-12-09 17:02] [nxd] [main] core style batch 4 — pure shared helpers
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 4 covers shared validation, formatting and DoH helpers.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-4-pure-shared-helpers.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-4-pure-shared-helpers.md) — owner pre-approved; `check-plan.sh` prints `plan ok`.
+- Cleans comments only in `validate.ts`, `format.ts` and `doh.ts`; exported behavior, exact output, URLs, types and browser-safe boundaries stay unchanged.
+
+**Walkthrough Summary**:
+- Implemented the comment cleanup with no executable-line, export, regex, output, URL or type change.
+- Focused validation/format/profile/probe/status-page tests pass 60/60.
+- Full `npm run check` passed: typecheck, eslint, prettier and 803/803 tests.
+- Change review round 1 was clean.
+
+**Evidence**:
+- Verified: owner pre-approved implementation, commit, push and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: focused tests pass 60/60 — command output this session.
+- Verified: `npm run check` green — typecheck, eslint, prettier, 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; every batch ends with a concise practical Finnish walkthrough keeping identifiers, paths and technical terms in English.
+
+**Current Status / TODOs**:
+- [x] survey + plan approval
+- [x] implement Batch 4
+- [x] `npm run check` green
+- [x] change review
+- [ ] handoff with Finnish walkthrough
+- [ ] commit + push, then start Batch 5
+
+**Blockers**: None
+
+**Files Modified**: core/pure/{validate,format,doh}.ts, docs/plans/roadmap.md, docs/work-log.md, .agents/plans/core-style-batch-4-pure-shared-helpers.md, .agents/reports/verification-findings.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-4-pure-shared-helpers.md
+**Git Context**: `f1a0051` refactor process and file primitives (head)
+**Cycle**: Started 2026-12-09 17:02; Finished -; Plan rounds 0 (Complexity 2, self-check); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 16:22] [nxd] [main] core style batch 3 — process and file primitives
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 3 covers the process runners and small file helpers.
