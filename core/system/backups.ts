@@ -1,9 +1,8 @@
-// core/system/backups.ts — the encrypted USB backup, run by cron.
-// A run mounts the backup disk when needed, collects system state
-// and files.tgz in a temp workdir, age-encrypts them to
-// <mount>/infra/infra-backup-<date>.tgz.age, mirrors admin-audit,
-// prunes archives older than 7 days and refreshes backup.status
-// (TS/SIZE/COUNT/FREE). The disk is unmounted on every exit path.
+// core/system/backups.ts — the cron-run encrypted USB backup.
+// Mount → state/* + files.tgz in a temp workdir → `age -R` to
+// <mount>/infra/infra-backup-<date>.tgz.age → admin-audit mirror →
+// prune older than 7 days → backup.status (TS/SIZE/COUNT/FREE).
+// The disk is unmounted on every exit path.
 import {
   existsSync,
   mkdirSync,

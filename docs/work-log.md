@@ -1,3 +1,46 @@
+## [2026-12-09 21:57] [nxd] [main] core style batch 21 — backup and recovery operations
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 21 covers the four backup and recovery files `core/system/backups.ts`, `core/system/restore.ts`, `core/system/jobs.ts` and `core/system/updates.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-21-backup-and-recovery-operations.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-21-backup-and-recovery-operations.md) — owner pre-approved implementation; `check-plan.sh` prints `plan ok`.
+- Tightens the four file headers keeping every fact, and flattens two conditional picks — the `files.tgz` fail-note pick into `if`/`else if`/`else` and the tag-name accept into `if` guards.
+- Marks Batch 21 as in progress in `docs/plans/roadmap.md`.
+
+**Walkthrough Summary**:
+- Implemented the cleanup with no exported-name, path-list, archive/member, job-status KEY=, update-status, output-line, error, or test change.
+- Tightened the four file headers keeping every fact; all useful spec comments kept; the `files.tgz` fail-note pick and the tag-name accept read as `if`/`else if`/`else` on the same conditions.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — owner message this session.
+- Verified: `node --check` clean on all four files — command output this session.
+- Verified: focused tests pass 84/84 — command output this session.
+- Verified: `npm run check` green — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; owner waived Finnish walkthroughs for the remaining batches — use short plain-English summaries; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 21
+- [x] `npm run check` green
+- [x] change review
+- [x] handoff with walkthrough
+- [ ] commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/system/{backups,restore,jobs,updates}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-21-backup-and-recovery-operations.md
+**Git Context**: `e2b4e1a` refactor check files (head)
+**Cycle**: Started 2026-12-09 21:57; Finished -; Plan rounds 2 (Complexity 4, independent plan review); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 21:15] [nxd] [main] core style batch 20 — check files and status
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 20 covers the four check files `core/checks/files.ts`, `core/checks/lists.ts`, `core/checks/since.ts` and `core/checks/status.ts`.

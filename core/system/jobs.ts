@@ -1,9 +1,7 @@
-// core/system/jobs.ts — the shared job-status record. Each cron-job
-// command wraps its body in runJob, which records the run in
-// /var/lib/admin-audit/jobs/<name> (the backup.status KEY= shape:
-// OK=<epoch> / ERR=<epoch> / MSG=<first failure line>). A success
-// write keeps the previous ERR/MSG so the last error stays visible
-// after recovery; check's Jobs row reads the files through
+// core/system/jobs.ts — the shared job-status record each cron-job
+// command wraps in runJob: /var/lib/admin-audit/jobs/<name> files in
+// the backup.status KEY= shape (OK=/ERR=/MSG=). A success write
+// keeps the previous ERR/MSG; check's Jobs row reads through
 // readJobStates.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';

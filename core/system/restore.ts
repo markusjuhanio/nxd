@@ -1,11 +1,9 @@
 // core/system/restore.ts — decrypt a backup into a temp dir and check
-// that a restore has everything it needs. The command owns the usage
-// and arg parsing and renders the outcome. Mac-side only: a .gpg
-// backup decrypts via gpg's own passphrase prompt, a .age backup
-// needs --key. The check items never carry file contents or secrets,
-// and the temp copy is deleted. gpg/age/tar are bare names resolved
-// via PATH — the deliberate exception to the bin.ts absolute-path
-// convention; the deployed copy on mini is inert.
+// that a restore has everything it needs; the command owns arg
+// parsing and renders the outcome. Mac-side only: .gpg decrypts via
+// gpg's passphrase prompt, .age needs --key. Check items never carry
+// file contents or secrets; the temp copy is deleted. Bare gpg/age/tar
+// names via PATH — the deliberate exception to the bin.ts convention.
 import {
   existsSync,
   lstatSync,
@@ -214,15 +212,12 @@ export const verifyRestoreTree = async (
   }
   if (filesArchiveReadable && !filesArchiveUnsafe) {
     addPassItem('files.tgz');
+  } else if (filesArchiveLinked) {
+    addFailItem('files.tgz', 'symlinked path in archive');
+  } else if (filesArchiveUnsafe) {
+    addFailItem('files.tgz', 'unsafe member name in archive');
   } else {
-    addFailItem(
-      'files.tgz',
-      filesArchiveLinked
-        ? 'symlinked path in archive'
-        : filesArchiveUnsafe
-          ? 'unsafe member name in archive'
-          : 'manual/05-recovery.md:42',
-    );
+    addFailItem('files.tgz', 'manual/05-recovery.md:42');
   }
 
   // extract files.tgz for the path checks — never one with unsafe

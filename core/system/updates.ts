@@ -1,7 +1,6 @@
-// core/system/updates.ts — daily Caddy version check: compares the
-// installed version with the latest release and writes
-// /var/lib/nxd-updates/status for check:
-// TS=<epoch>  UPD=<what has a newer version>  ERR=<what could not be checked>
+// core/system/updates.ts — the daily Caddy version check: compares
+// installed with latest release and writes /var/lib/nxd-updates/status
+// (TS=/UPD=/ERR=) for check.
 import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -41,10 +40,13 @@ const fetchLatestCaddyVersion = async (
     const json = (await response.json()) as { tag_name?: unknown };
     // the value lands verbatim in the status file check reads — accept
     // only a release-tag shape, not arbitrary response text
-    return typeof json.tag_name === 'string' &&
-      /^v?[0-9][0-9A-Za-z.+-]*$/.test(json.tag_name)
-      ? json.tag_name
-      : '';
+    if (typeof json.tag_name !== 'string') {
+      return '';
+    }
+    if (!/^v?[0-9][0-9A-Za-z.+-]*$/.test(json.tag_name)) {
+      return '';
+    }
+    return json.tag_name;
   } catch {
     return '';
   }
