@@ -371,18 +371,11 @@ export const deleteProfile = async (
       recursive: true,
     });
   }
-  // the uuid state file in both name forms: the pre-split
-  // '<account>_<user>-<profile>.uuid' can still sit there when the profile
-  // was never re-rendered after the split
-  for (const fileName of [
-    `${account}-${user}-${profile}.uuid`,
-    `${account}_${user}-${profile}.uuid`,
-  ]) {
-    rmSync(join(ctx.profileStateDir, fileName), {
-      force: true,
-      recursive: true,
-    });
-  }
+  // the uuid state file
+  rmSync(join(ctx.profileStateDir, `${account}-${user}-${profile}.uuid`), {
+    force: true,
+    recursive: true,
+  });
 
   // stats drop for user/profile (past days' files only)
   deleteUserStatsRows(

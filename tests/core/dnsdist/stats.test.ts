@@ -121,14 +121,15 @@ void test('trimStatsAndThreatLogs', () => {
   assert.equal(read('2026-11-14'), 'x/y 1 1\n_all 9 9\n');
 });
 
-// deleteUserStatsRows removes acct/user/<profile> rows — plus the legacy
-// acct_user/<profile> rows the retention window can still hold — from
-// past days' files; today's file and non-matching files stay untouched.
+// deleteUserStatsRows removes acct/user/<profile> rows from past days'
+// files; today's file, non-matching files and legacy acct_user/<profile>
+// rows stay untouched.
 void test('deleteUserStatsRows', () => {
   const { ctx } = makeCtx(
     {
       stats: {
-        '2026-11-12': 'a1x/liisa/default 10 1\na1x_liisa/kids 2 0\n_all 5 1\n', // slash + legacy keys
+        // slash + legacy keys — only the slash row is deleted
+        '2026-11-12': 'a1x/liisa/default 10 1\na1x_liisa/kids 2 0\n_all 5 1\n',
         '2026-11-13': 'a1x/liisa/default 20 2\nb2y/anna/default 5 0\n',
         '2026-11-14': 'a1x/liisa/default 30 3\n', // today → untouched
       },
@@ -138,7 +139,7 @@ void test('deleteUserStatsRows', () => {
   deleteUserStatsRows(ctx, 'a1x', 'liisa', NOW);
   const read = (ymd: string) =>
     readFileSync(join(ctx.statsDir, `${ymd}.stats`), 'utf8');
-  assert.equal(read('2026-11-12'), '_all 5 1\n');
+  assert.equal(read('2026-11-12'), 'a1x_liisa/kids 2 0\n_all 5 1\n');
   assert.equal(read('2026-11-13'), 'b2y/anna/default 5 0\n');
   assert.equal(read('2026-11-14'), 'a1x/liisa/default 30 3\n');
 });

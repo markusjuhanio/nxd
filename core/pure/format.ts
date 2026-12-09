@@ -145,7 +145,7 @@ export const compareStrings = (left: string, right: string): number => {
 };
 
 // These key shapes are shared by CDB records, dnsdist counters, statistics
-// files and command output. Underscore forms serve old keys in retention.
+// files and command output.
 export const userKey = (account: string, user: string): string => {
   return `${account}/${user}`;
 };
@@ -156,18 +156,6 @@ export const profileKey = (
   profile: string,
 ): string => {
   return `${account}/${user}/${profile}`;
-};
-
-export const legacyUserKey = (account: string, user: string): string => {
-  return `${account}_${user}`;
-};
-
-export const legacyProfileKey = (
-  account: string,
-  user: string,
-  profile: string,
-): string => {
-  return `${account}_${user}/${profile}`;
 };
 
 // Sorts rows by number, largest first; ties use reverse text order.

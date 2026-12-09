@@ -18,7 +18,7 @@ void test('set-threats on/off with deleteUserThreatLogLines', async () => {
       '2026-11-13':
         '10:00:00 a1x/liisa default liisa.example.com\n' +
         '10:00:01 a1x/matti default matti.example.com\n' +
-        // legacy 'acct_user' key — the retention window still holds it
+        // legacy 'acct_user' key — no longer matched, stays in the file
         '10:00:04 a1x_matti default legacy.example.com\n' +
         '10:00:02 _all default all.example.com\n',
       '2026-11-14': '10:00:03 a1x/matti default today.example.com\n',
@@ -40,6 +40,7 @@ void test('set-threats on/off with deleteUserThreatLogLines', async () => {
   assert.equal(
     readFileSync(join(ctx.threatsDir, '2026-11-13.log'), 'utf8'),
     '10:00:00 a1x/liisa default liisa.example.com\n' +
+      '10:00:04 a1x_matti default legacy.example.com\n' +
       '10:00:02 _all default all.example.com\n',
   );
   assert.equal(

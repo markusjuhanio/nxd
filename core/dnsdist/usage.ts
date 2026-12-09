@@ -1,17 +1,12 @@
 // core/dnsdist/usage.ts — the typed read behind the `usage` command, later
 // consumed by the API. Aggregation sums the per-day stats files over the
 // store's profile rows plus the rate-limit refusal counters. Stats-off rows
-// keep their totals and flag for the printer; the legacy underscore key
-// merges into the same profile's totals inside the 90-day window.
+// keep their totals and flag for the printer.
 import type { ServerContext } from '../runtime/context.ts';
 import type { RateLimitStats } from './ratelimit.ts';
 import type { StatsTotals } from './stats.ts';
 
-import {
-  formatDateDaysAgo,
-  legacyProfileKey,
-  profileKey,
-} from '../pure/format.ts';
+import { formatDateDaysAgo, profileKey } from '../pure/format.ts';
 import { NxdError } from '../runtime/errors.ts';
 import { readProfiles } from '../users/users.ts';
 import { readRateLimit } from './ratelimit.ts';
@@ -78,8 +73,7 @@ export const getUsage = (
   const sumForKey = (key: string): { blocked: number; queries: number } =>
     totalsByKey.get(key) ?? { blocked: 0, queries: 0 };
 
-  // Per-account totals plus one row per user/profile key. The row's totals
-  // merge the current and legacy stats keys.
+  // Per-account totals plus one row per user/profile key.
   const accountsByName = new Map<string, UsageAccount>();
   const seenRows = new Set<string>();
   for (const profileRow of readProfiles(context, accountId)) {
@@ -93,17 +87,7 @@ export const getUsage = (
     }
     seenRows.add(rowKey);
 
-    const legacyKey = legacyProfileKey(
-      profileRow.acct,
-      profileRow.user,
-      profileRow.profile,
-    );
-    const currentTotals = sumForKey(rowKey);
-    const legacyTotals = sumForKey(legacyKey);
-    const mergedTotals = {
-      blocked: currentTotals.blocked + legacyTotals.blocked,
-      queries: currentTotals.queries + legacyTotals.queries,
-    };
+    const rowTotals = sumForKey(rowKey);
 
     const accountName = profileRow.acct === '' ? 'unknown' : profileRow.acct;
     let accountBucket = accountsByName.get(accountName);
@@ -116,12 +100,12 @@ export const getUsage = (
       };
       accountsByName.set(accountName, accountBucket);
     }
-    accountBucket.queries += mergedTotals.queries;
-    accountBucket.blocked += mergedTotals.blocked;
+    accountBucket.queries += rowTotals.queries;
+    accountBucket.blocked += rowTotals.blocked;
     accountBucket.rows.push({
-      blocked: mergedTotals.blocked,
+      blocked: rowTotals.blocked,
       key: rowKey,
-      queries: mergedTotals.queries,
+      queries: rowTotals.queries,
       statsOff: statsOffKeys.has(rowKey),
     });
   }
@@ -132,14 +116,14 @@ export const getUsage = (
   let scopedLimits = { ...readRateLimit(context) };
 
   if (accountId) {
-    // The scoped total sums every stats key under the account's prefix —
-    // current `acct/` and legacy `acct_` forms — so deleted profiles still
-    // count. Stats-off queries live only in _all and cannot be split per
-    // account, so they stay out of the scoped total.
+    // The scoped total sums every stats key under the account's `acct/`
+    // prefix — deleted profiles still count. Stats-off queries live only
+    // in _all and cannot be split per account, so they stay out of the
+    // scoped total.
     let queries = 0;
     let blocked = 0;
     for (const [key, totals] of totalsByKey) {
-      if (key.startsWith(`${accountId}/`) || key.startsWith(`${accountId}_`)) {
+      if (key.startsWith(`${accountId}/`)) {
         queries += totals.queries;
         blocked += totals.blocked;
       }

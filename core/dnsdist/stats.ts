@@ -10,7 +10,6 @@ import {
   compareStrings,
   formatDateDaysAgo,
   formatLocalDate,
-  legacyUserKey,
   parseLeadingNumber,
   splitOutputLines,
   userKey,
@@ -222,14 +221,6 @@ export const trimStatsAndThreatLogs = (
   }
 };
 
-// Build the account-key alternation the row-drop matchers need: the current
-// slash-separated account/user form plus the legacy underscore form that the
-// 90-day retention window can still hold. Account and user names are
-// [a-z0-9] by validation, so neither needs regex escaping.
-const userKeyPattern = (account: string, user: string): string => {
-  return `(?:${userKey(account, user)}|${legacyUserKey(account, user)})`;
-};
-
 // Remove the rows matching rowPattern from every past day file in
 // dirPath; today's file is left alone. Only names with the given
 // extension and no leading dot are read, in sorted order. A file with
@@ -284,8 +275,8 @@ const deleteMatchingRowsFromPastDayFiles = (
 };
 
 // Remove one user's rows from past days' stats files; today's file is left
-// for dnsdist to update itself. Both the current slash-separated key and
-// the legacy underscore key match.
+// for dnsdist to update itself. Account and user names are [a-z0-9] by
+// validation, so the key needs no regex escaping.
 export const deleteUserStatsRows = (
   context: ServerContext,
   account: string,
@@ -297,7 +288,7 @@ export const deleteUserStatsRows = (
     context.statsDir,
     '.stats',
     `${formatLocalDate(nowMilliseconds)}.stats`,
-    new RegExp(`^${userKeyPattern(account, user)}/${profilePattern} `),
+    new RegExp(`^${userKey(account, user)}/${profilePattern} `),
   );
 };
 
@@ -315,7 +306,7 @@ export const deleteUserThreatLogLines = (
     '.log',
     `${formatLocalDate(nowMilliseconds)}.log`,
     new RegExp(
-      `^\\d\\d:\\d\\d:\\d\\d ${userKeyPattern(account, user)} ${profilePattern} `,
+      `^\\d\\d:\\d\\d:\\d\\d ${userKey(account, user)} ${profilePattern} `,
     ),
   );
 };

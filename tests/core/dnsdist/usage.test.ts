@@ -11,14 +11,12 @@ import { getUsage } from '../../../core/dnsdist/usage.ts';
 import { NxdError } from '../../../core/runtime/errors.ts';
 import { fixtureCtx, fixtureRows, seedStore } from '../../helpers.ts';
 
-// legacy 'acct_user/profile' keys on purpose — the retention window
-// merges them into the current 'acct/user/profile' rows
 const STATS = {
   '2026-11-14':
-    'a1x_liisa/default 1000 100\n' +
-    'a1x_liisa/kids 500 50\n' +
-    'a1x_matti/default 999 99\n' +
-    'b2y_anna/default 250 25\n' +
+    'a1x/liisa/default 1000 100\n' +
+    'a1x/liisa/kids 500 50\n' +
+    'a1x/matti/default 999 99\n' +
+    'b2y/anna/default 250 25\n' +
     '_all 2000 300\n',
 };
 

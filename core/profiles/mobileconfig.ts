@@ -2,11 +2,9 @@
 // S/MIME sign + install.
 import { randomUUID } from 'node:crypto';
 import {
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -95,8 +93,6 @@ ${failover}
 // empty or malformed → (re)generate, else reuse lines 1-2. The lines
 // land inside the signed profile verbatim, so a shape mismatch
 // regenerates like an empty file rather than signing corrupt text.
-// The pre-split name was <account>_<user>-<profile>.uuid — it is renamed on
-// first read so an existing install keeps its uuids.
 const UUID_LINE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -108,20 +104,6 @@ export const readOrCreateProfileUuids = (
 ): [string, string] => {
   mkdirSync(ctx.profileStateDir, { mode: 0o700, recursive: true });
   const state = join(ctx.profileStateDir, `${account}-${user}-${profile}.uuid`);
-
-  // one-time rename of the legacy '<account>_<user>-<profile>.uuid' name —
-  // only the canonical composite maps, anything else is ignored
-  const legacy = join(
-    ctx.profileStateDir,
-    `${account}_${user}-${profile}.uuid`,
-  );
-  if (!existsSync(state) && existsSync(legacy)) {
-    try {
-      renameSync(legacy, state);
-    } catch {
-      /* a failed rename falls through to regenerate */
-    }
-  }
 
   let size = 0;
   try {
