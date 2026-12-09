@@ -1,9 +1,8 @@
-// Build a constant cdb database image
-// (https://cdb.cr.yp.to/format.html): a 2048-byte header of 256
-// position/length pairs, sequential records, then 256 linear-probed
-// hash tables. dnsdist reads these via newCDBKVStore (its cdb.cc wraps
-// tinycdb). commands/system/cdb-fixture.ts and the bundle generator
-// share this writer so their bytes can never disagree.
+// Build a constant cdb image (https://cdb.cr.yp.to/format.html):
+// 2048-byte header of 256 position/length pairs, sequential records,
+// then 256 linear-probed hash tables. dnsdist reads these via
+// newCDBKVStore (tinycdb); commands/system/cdb-fixture.ts and the
+// bundle generator share this writer so their bytes never disagree.
 import { randomBytes } from 'node:crypto';
 import {
   chmodSync,
@@ -56,7 +55,8 @@ export const hashCdbKey = (key: Uint8Array): number => {
 export const buildCdbImage = (entries: readonly CdbEntry[]): Buffer => {
   const seen = new Set<string>();
   let recordPosition = HEADER_SIZE;
-  const records: CdbRecordLayout[] = entries.map((entry) => {
+  const records: CdbRecordLayout[] = [];
+  for (const entry of entries) {
     if (entry.key.length === 0) {
       throw new NxdError('invalid', 'cdb: empty key');
     }
@@ -65,15 +65,14 @@ export const buildCdbImage = (entries: readonly CdbEntry[]): Buffer => {
       throw new NxdError('invalid', `cdb: duplicate key ${hex}`);
     }
     seen.add(hex);
-    const record: CdbRecordLayout = {
+    records.push({
       hash: hashCdbKey(entry.key),
       key: entry.key,
       position: recordPosition,
       value: entry.value,
-    };
+    });
     recordPosition += 8 + entry.key.length + entry.value.length;
-    return record;
-  });
+  }
   if (recordPosition > 0xffffffff) {
     throw new NxdError('limit', 'cdb: records exceed 4 GiB');
   }
@@ -145,18 +144,16 @@ export const buildCdbImage = (entries: readonly CdbEntry[]): Buffer => {
   return image;
 };
 
-// Streaming version of writeCdbImage for the bundle generator.
-// blocklist.cdb holds about 3 million records, so building the whole
-// image in one Buffer plus the entry copies would use far too much
-// memory. Records stream to the file in chunks while (key hash, record
-// position) pairs collect in typed arrays (~24 MB at 3 M records); the 256
-// tables follow, then the header is written back over the reserved
-// 2048 bytes. The image is byte-identical to buildCdbImage's for the same
-// entries — same record order, same table sizes, same probing — with
-// two contract differences: keys are NOT deduplicated (the sorted
-// merge input is already unique; an exact duplicate check would need
-// every key held in memory) and the iterable is consumed lazily so
-// the generator's temp storage is released as soon as the loop ends.
+// Streaming version for the bundle generator: blocklist.cdb holds
+// ~3 million records — too many for one Buffer plus the entry copies.
+// Records stream to the file in chunks while (key hash, record
+// position) pairs collect in typed arrays (~24 MB at 3 M records);
+// the 256 tables follow, then the header is written back over the
+// reserved 2048 bytes. The image is byte-identical to buildCdbImage's,
+// but keys are NOT deduplicated (the sorted merge input is already
+// unique; a duplicate check would need every key held in memory) and
+// the iterable is consumed lazily so the generator's temp storage is
+// released as soon as the loop ends.
 export const writeCdbImageStream = (
   path: string,
   entries: Iterable<CdbEntry>,

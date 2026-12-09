@@ -1,11 +1,10 @@
 // The bundle's domain decision, defined once for every consumer: the
-// why command and the dnsdist lookup step both answer "would the bundle
-// block this name for this profile" with the same logic, so they cannot
-// disagree. The lookups mirror what dnsdist does: an exact-name
-// blocklist hit unions both mask bytes, else the nearest listed
-// ancestor's "and below" byte decides; own rules match exactly as stored
-// (the writers store canonical lowercase names). Allow wins over deny,
-// and deny wins over the blocklist.
+// why command and the dnsdist lookup step answer "would the bundle
+// block this name for this profile" with the same logic. The lookups
+// mirror dnsdist: an exact-name blocklist hit unions both mask bytes,
+// else the nearest listed ancestor's "and below" byte decides; own
+// rules match as stored (canonical lowercase names). Allow wins over
+// deny, and deny wins over the blocklist.
 import type { ListCategory } from '../store/tables/lists.ts';
 import type { ProfileRow } from '../store/tables/users.ts';
 import type { CdbImage } from './read.ts';

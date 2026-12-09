@@ -1,3 +1,46 @@
+## [2026-12-09 18:32] [nxd] [main] core style batch 10 — cdb build and decisions
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 10 covers the cdb build and decision files `write.ts`, `bundle.ts` and `decide.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-10-cdb-build-and-decisions.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-10-cdb-build-and-decisions.md) — owner pre-approved implementation, commit and push; `check-plan.sh` prints `plan ok`.
+- Tightens the file headers and the stream-contract comment in `write.ts`, `bundle.ts` and `decide.ts`, converts the record-layout `entries.map` into a for-of accumulation, and computes the sorted member list once in `publishBundleLocked`; exported names, byte/key formats, bundle layout, ordering and errors stay unchanged.
+- Marks Batch 10 as in progress in `docs/plans/roadmap.md`.
+
+**Walkthrough Summary**:
+- Implemented the cleanup with no exported-name, byte/key-format, bundle-layout, ordering, error or output change.
+- Tightened the `write.ts`, `bundle.ts` and `decide.ts` file headers and the `writeCdbImageStream` contract comment; converted the `buildCdbImage` record-layout `entries.map` into a for-of accumulation with identical record order, error points and position arithmetic; computed the sorted member list once (`memberNames`) in `publishBundleLocked` for the install loop and `manifestFiles`.
+
+**Evidence**:
+- Verified: owner pre-approved implementation, commit, push and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on all three files — command output this session.
+- Verified: focused tests pass 138/138 — command output this session.
+- Verified: `npm run check` green — 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; every batch ends with a concise practical Finnish walkthrough keeping identifiers, paths and technical terms in English.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 10
+- [x] `npm run check` green
+- [x] change review
+- [x] handoff with Finnish walkthrough
+- [ ] commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/cdb/{write,bundle,decide}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-10-cdb-build-and-decisions.md
+**Git Context**: `6426722` refactor cdb format files (head)
+**Cycle**: Started 2026-12-09 18:32; Finished -; Plan rounds 0 (Complexity 3, self-check); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Not Verified
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 18:27] [nxd] [main] core style batch 9 — cdb format
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 9 covers the cdb format files `names.ts`, `records.ts` and `read.ts`.

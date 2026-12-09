@@ -1,14 +1,13 @@
 // Versioned bundle publishing: every store write rebuilds users.cdb,
-// every non-empty lists-update rebuilds blocklist.cdb, and the
-// bundle-build command rebuilds both — all three funnel through
-// publishBundle, which lands a new <bundleDir>/v<n>/ atomically: files
-// install into a staging dir, each .cdb is verified by reading it back
-// (structure, record count, sampled keys), MANIFEST lists the sha256s,
-// the staging dir renames to v<n>, and `current` flips via a temp
-// symlink rename. Unchanged inputs produce no version; a changed file
-// takes the unchanged siblings with it as hard links; only the newest
-// three versions are kept. Readers open the live files through
-// openCurrentCdb.
+// every non-empty lists-update rebuilds blocklist.cdb, and
+// bundle-build rebuilds both — all three funnel through publishBundle,
+// which lands a new <bundleDir>/v<n>/ atomically: files install into a
+// staging dir, each .cdb is verified by reading it back (structure,
+// record count, sampled keys), MANIFEST lists the sha256s, the staging
+// dir renames to v<n>, and `current` flips via a temp symlink rename.
+// Unchanged inputs produce no version; unchanged siblings ride along
+// as hard links; only the newest three versions are kept. Readers open
+// the live files through openCurrentCdb.
 import { createHash, randomBytes } from 'node:crypto';
 import {
   existsSync,
@@ -190,6 +189,7 @@ const publishBundleLocked = async (
     ...(current?.files.map((file) => file.name) ?? []),
     ...supplied.map((file) => file.name),
   ]);
+  const memberNames = [...names].sort();
 
   const randomSuffix = randomBytes(6).toString('hex');
   const staging = join(context.bundleDir, `.build-${randomSuffix}`);
@@ -216,7 +216,7 @@ const publishBundleLocked = async (
     ]);
 
     // install each file: copy supplied files and hard-link the rest
-    for (const name of [...names].sort()) {
+    for (const name of memberNames) {
       const destinationPath = join(staging, name);
       const suppliedFile = byName.get(name);
       if (suppliedFile !== undefined) {
@@ -237,9 +237,10 @@ const publishBundleLocked = async (
     }
     // Read every member's sha from the staged copy. Even a carried-over
     // file is hashed again; the old MANIFEST's checksum is not trusted.
-    const manifestFiles: ManifestFile[] = [...names]
-      .sort()
-      .map((name) => ({ name, sha: computeFileSha256(join(staging, name)) }));
+    const manifestFiles: ManifestFile[] = memberNames.map((name) => ({
+      name,
+      sha: computeFileSha256(join(staging, name)),
+    }));
     // Verify before writing MANIFEST: read every .cdb back. A probed file
     // must also match its record count and the sampled keys. A carried-over
     // file was verified when it was installed, so only its structure is
