@@ -21,6 +21,8 @@
 - Verified: `npm run check` green — typecheck, eslint, prettier, 803/803 tests — command output this session.
 - Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
 
+- Verified: owner deploy output shows `repo: 0598721 · deployed: 6c77e0e`, then `deployed 0598721`, `baseline saved`, and `check` output `WORKS` — owner output this session.
+
 **Execution Rules**: zero behavior change; every batch ends with a concise practical Finnish walkthrough keeping identifiers, paths and technical terms in English.
 
 **Current Status / TODOs**:
@@ -28,152 +30,20 @@
 - [x] implement Batch 6
 - [x] `npm run check` green
 - [x] change review
-- [ ] handoff with Finnish walkthrough
-- [ ] commit + push
+- [x] handoff with Finnish walkthrough
+- [x] commit + push
 
 **Blockers**: None
 
 **Files Modified**: core/store/publish.ts, core/store/tables/{lists,safesearch}.ts, docs/plans/roadmap.md, docs/work-log.md, .agents/plans/core-style-batch-6-store-publish-path.md, .agents/reports/verification-findings.md
 **Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-6-store-publish-path.md
-**Git Context**: `caf8620` refactor store engine files (head)
-**Cycle**: Started 2026-12-09 17:27; Finished -; Plan rounds 2; Change rounds 1; Owner steps -/-
+**Git Context**: `0598721` refactor store publish files
+**Cycle**: Started 2026-12-09 17:27; Finished 2026-12-09 18:07; Plan rounds 2; Change rounds 1; Owner steps -/-
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-09 17:13] [nxd] [main] core style batch 5 — store engine
-
-**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 5 covers the store engine helpers.
-
-**Implementation Plan Summary**:
-- Plan: [core-style-batch-5-store-engine.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-5-store-engine.md) — owner pre-approved; `check-plan.sh` prints `plan ok`.
-- Cleans comments and internal-only names in `db.ts`, `schema.ts`, `guards.ts` and `rows.ts`; exported behavior, schema, SQL, file modes and data formats stay unchanged.
-
-**Walkthrough Summary**:
-- Implemented the cleanup with no exported-name, SQL, schema, migration, file-mode, transaction, snapshot or row-order change.
-- Focused store/restore/backup/publish/lifecycle tests pass 79/79.
-- Full `npm run check` passed: typecheck, eslint, prettier and 803/803 tests.
-- Change review round 1 was clean.
-
-**Evidence**:
-- Verified: owner pre-approved implementation, commit, push and the batch series — owner message this session.
-- Verified: `check-plan.sh` prints `plan ok` — command output this session.
-- Verified: focused tests pass 79/79 — command output this session.
-- Verified: `npm run check` green — typecheck, eslint, prettier, 803/803 tests — command output this session.
-- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
-
-**Execution Rules**: zero behavior change; every batch ends with a concise practical Finnish walkthrough keeping identifiers, paths and technical terms in English.
-
-**Current Status / TODOs**:
-- [x] survey + plan approval
-- [x] implement Batch 5
-- [x] `npm run check` green
-- [x] change review
-- [ ] handoff with Finnish walkthrough
-- [ ] commit + push, then start Batch 6
-
-**Blockers**: None
-
-**Files Modified**: core/store/{db,schema,guards,rows}.ts, docs/plans/roadmap.md, docs/work-log.md, .agents/plans/core-style-batch-5-store-engine.md, .agents/reports/verification-findings.md
-**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-5-store-engine.md
-**Git Context**: `9b7d067` clean pure helper comments (head)
-**Cycle**: Started 2026-12-09 17:13; Finished -; Plan rounds 0 (Complexity 3, self-check); Change rounds 1; Owner steps -/-
-
-**Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-09 17:02] [nxd] [main] core style batch 4 — pure shared helpers
-
-**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 4 covers shared validation, formatting and DoH helpers.
-
-**Implementation Plan Summary**:
-- Plan: [core-style-batch-4-pure-shared-helpers.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-4-pure-shared-helpers.md) — owner pre-approved; `check-plan.sh` prints `plan ok`.
-- Cleans comments only in `validate.ts`, `format.ts` and `doh.ts`; exported behavior, exact output, URLs, types and browser-safe boundaries stay unchanged.
-
-**Walkthrough Summary**:
-- Implemented the comment cleanup with no executable-line, export, regex, output, URL or type change.
-- Focused validation/format/profile/probe/status-page tests pass 60/60.
-- Full `npm run check` passed: typecheck, eslint, prettier and 803/803 tests.
-- Change review round 1 was clean.
-
-**Evidence**:
-- Verified: owner pre-approved implementation, commit, push and the batch series — owner message this session.
-- Verified: `check-plan.sh` prints `plan ok` — command output this session.
-- Verified: focused tests pass 60/60 — command output this session.
-- Verified: `npm run check` green — typecheck, eslint, prettier, 803/803 tests — command output this session.
-- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
-
-**Execution Rules**: zero behavior change; every batch ends with a concise practical Finnish walkthrough keeping identifiers, paths and technical terms in English.
-
-**Current Status / TODOs**:
-- [x] survey + plan approval
-- [x] implement Batch 4
-- [x] `npm run check` green
-- [x] change review
-- [ ] handoff with Finnish walkthrough
-- [ ] commit + push, then start Batch 5
-
-**Blockers**: None
-
-**Files Modified**: core/pure/{validate,format,doh}.ts, docs/plans/roadmap.md, docs/work-log.md, .agents/plans/core-style-batch-4-pure-shared-helpers.md, .agents/reports/verification-findings.md
-**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-4-pure-shared-helpers.md
-**Git Context**: `f1a0051` refactor process and file primitives (head)
-**Cycle**: Started 2026-12-09 17:02; Finished -; Plan rounds 0 (Complexity 2, self-check); Change rounds 1; Owner steps -/-
-
-**Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
-
-## [2026-12-09 16:22] [nxd] [main] core style batch 3 — process and file primitives
-
-**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 3 covers the process runners and small file helpers.
-
-**Implementation Plan Summary**:
-- Plan: [core-style-batch-3-process-file-primitives.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-3-process-file-primitives.md) — owner pre-approved after plan review; `check-plan.sh` prints `plan ok`.
-- Cleans comments and internal-only names in `exec.ts`, `exec-pipe.ts`, `exec-stream.ts` and `fsx.ts`; exported behavior, paths, types, errors and file formats stay unchanged.
-- Marks Batch 3 as in progress in `docs/plans/roadmap.md` and updates two stale references.
-
-**Walkthrough Summary**:
-- Three read-only surveys mapped consumers, tests and docs; the parent read the target files, focused tests, KI sections and representative consumers.
-- Plan review round 1 found 2 low findings; both were fixed in the plan, and round 2 was clean.
-- Implemented the cleanup with no exported-name, path, output, wire, store or deploy-format change.
-- `while (true)` failed lint, so the lock loop kept the original `for (;;)` form; no behavior changed.
-- Change review round 1 found one stale renamed-helper comment; it was fixed, and round 2 was clean.
-
-**Evidence**:
-- Verified: owner pre-approved implementation, commit, push and the next batches — owner message this session.
-- Verified: `check-plan.sh` prints `plan ok` — command output this session.
-- Verified: plan review round 2 no findings — `.agents/reports/plan-review-core-style-batch-3-process-file-primitives-round2.md` this session.
-- Verified: focused exec/fsx/backup/events tests pass 53/53 — command output this session.
-- Verified: `npm run check` green — typecheck, eslint, prettier, 803/803 tests — command output this session.
-- Verified: change review round 2 no findings — `.agents/reports/verification-findings.md` this session.
-
-**Execution Rules**: zero behavior change; every batch ends with a concise practical Finnish walkthrough keeping identifiers, paths and technical terms in English.
-
-**Current Status / TODOs**:
-- [x] survey + plan approval
-- [x] implement Batch 3
-- [x] `npm run check` green
-- [x] change review
-- [ ] handoff with Finnish walkthrough
-- [ ] commit + push, then start Batch 4
-
-**Blockers**: None
-
-**Files Modified**: core/runtime/{exec,exec-pipe,exec-stream,fsx}.ts, docs/plans/{api-v1,roadmap}.md, docs/work-log.md, .agents/plans/core-style-batch-3-process-file-primitives.md, .agents/reports/verification-findings.md
-**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-3-process-file-primitives.md
-**Git Context**: `475ca3e` cleanup owner docs 06-technologies (head)
-**Cycle**: Started 2026-12-09 16:22; Finished -; Plan rounds 2; Change rounds 2; Owner steps -/-
-
-**Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: Not needed
-**Status**: In progress
+**Pushed**: Yes (0598721)
+**Deployed**: Yes (0598721)
+**Status**: Done
 
 ## [2026-12-09 15:52] [nxd] [main] core style batch 2 — command runtime
 
