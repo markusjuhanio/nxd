@@ -1,8 +1,3 @@
-// core/store/rows.ts — StoreRows and the bulk row swap the tests use
-// to seed and read back the store. It covers only the entity tables
-// (accounts, users+profiles, limits, debug_expiries); users is derived
-// from the profile rows. The catalog tables (lists, safesearch) and
-// own_domains are not swapped.
 import type { DatabaseSync } from 'node:sqlite';
 
 import type { AccountRow } from './tables/accounts.ts';
@@ -17,8 +12,7 @@ import { listLimitRows } from './tables/limits.ts';
 import { listPartnerRows } from './tables/partners.ts';
 import { listProfileRows } from './tables/users.ts';
 
-// StoreRows is the set replaceStoreRows/loadStoreRows replace as a
-// whole (test seeding).
+// The row set replaceStoreRows and loadStoreRows swap as a whole in tests.
 export interface StoreRows {
   accounts: AccountRow[];
   debug: DebugRow[];
@@ -27,10 +21,12 @@ export interface StoreRows {
   profiles: ProfileRow[];
 }
 
-// Replace the whole store content with the given row sets. Tests use
-// this to seed the store. users is derived from the profile rows:
-// every (acct, user) pair the profiles carry gets a users row.
-export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
+// Replaces the whole store content with the given row sets. users rows are
+// derived from the (acct, user) pairs in the profile rows.
+export const replaceStoreRows = (
+  database: DatabaseSync,
+  rows: StoreRows,
+): void => {
   const userPairs = new Map<string, UserRow>();
   for (const profileRow of rows.profiles) {
     userPairs.set(`${profileRow.acct}/${profileRow.user}`, {
@@ -39,14 +35,13 @@ export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
     });
   }
 
-  // partners goes after accounts on DELETE (accounts.partner_id
-  // references it) and before accounts on INSERT — the FK order.
-  db.exec(
+  // partners deletes after accounts and inserts before them because of the FK.
+  database.exec(
     'DELETE FROM profiles; DELETE FROM users; DELETE FROM accounts; ' +
       'DELETE FROM partners; DELETE FROM limits; DELETE FROM debug_expiries;',
   );
 
-  const insertPartnerStatement = db.prepare(
+  const insertPartnerStatement = database.prepare(
     'INSERT INTO partners (id, name, contact) VALUES (?, ?, ?)',
   );
   for (const partnerRow of rows.partners) {
@@ -57,7 +52,7 @@ export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
     );
   }
 
-  const insertAccountStatement = db.prepare(
+  const insertAccountStatement = database.prepare(
     'INSERT INTO accounts (id, contact, max_users, max_profiles, partner_id) ' +
       'VALUES (?, ?, ?, ?, ?)',
   );
@@ -71,14 +66,14 @@ export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
     );
   }
 
-  const insertUserStatement = db.prepare(
+  const insertUserStatement = database.prepare(
     'INSERT INTO users (acct, user) VALUES (?, ?)',
   );
   for (const userRow of userPairs.values()) {
     insertUserStatement.run(userRow.acct, userRow.user);
   }
 
-  const insertProfileStatement = db.prepare(
+  const insertProfileStatement = database.prepare(
     'INSERT INTO profiles (acct, user, profile, dl, sni, stats_off, threatlog_off) ' +
       'VALUES (?, ?, ?, ?, ?, ?, ?)',
   );
@@ -94,7 +89,7 @@ export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
     );
   }
 
-  const insertLimitStatement = db.prepare(
+  const insertLimitStatement = database.prepare(
     'INSERT INTO limits (scope, acct, user, value) VALUES (?, ?, ?, ?)',
   );
   for (const limitRow of rows.limits) {
@@ -106,7 +101,7 @@ export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
     );
   }
 
-  const insertDebugStatement = db.prepare(
+  const insertDebugStatement = database.prepare(
     'INSERT INTO debug_expiries (acct, user, epoch) VALUES (?, ?, ?)',
   );
   for (const debugRow of rows.debug) {
@@ -114,14 +109,13 @@ export const replaceStoreRows = (db: DatabaseSync, rows: StoreRows): void => {
   }
 };
 
-// Read the store back in deterministic row order — seq order for the
-// insertion-ordered tables, key order for limits.
-export const loadStoreRows = (db: DatabaseSync): StoreRows => {
+// Reads the store back in deterministic row order.
+export const loadStoreRows = (database: DatabaseSync): StoreRows => {
   return {
-    accounts: listAccountRows(db),
-    debug: listDebugRows(db),
-    limits: listLimitRows(db),
-    partners: listPartnerRows(db),
-    profiles: listProfileRows(db),
+    accounts: listAccountRows(database),
+    debug: listDebugRows(database),
+    limits: listLimitRows(database),
+    partners: listPartnerRows(database),
+    profiles: listProfileRows(database),
   };
 };

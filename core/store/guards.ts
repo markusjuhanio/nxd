@@ -1,6 +1,3 @@
-// core/store/guards.ts — the row-codec guards every tables/ module
-// shares: a sqlite value comes back as unknown, these narrow it to
-// the string/number the row type promises.
 import { NxdError } from '../runtime/errors.ts';
 
 export const requireText = (value: unknown): string => {

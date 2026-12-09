@@ -1,6 +1,5 @@
-// core/store/schema.ts — STORE_SCHEMA assembled from the per-table
-// DDL each core/store/tables/ module exports. The create order matters:
-// users before profiles (the FK); the rest any order.
+// Assembles STORE_SCHEMA from per-table DDL. users must precede profiles
+// because profiles references users.
 import { ACCOUNTS_SCHEMA } from './tables/accounts.ts';
 import { DEBUG_EXPIRIES_SCHEMA } from './tables/debug.ts';
 import { LIMITS_SCHEMA } from './tables/limits.ts';

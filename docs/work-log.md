@@ -1,3 +1,46 @@
+## [2026-12-09 17:13] [nxd] [main] core style batch 5 — store engine
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 5 covers the store engine helpers.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-5-store-engine.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-5-store-engine.md) — owner pre-approved; `check-plan.sh` prints `plan ok`.
+- Cleans comments and internal-only names in `db.ts`, `schema.ts`, `guards.ts` and `rows.ts`; exported behavior, schema, SQL, file modes and data formats stay unchanged.
+
+**Walkthrough Summary**:
+- Implemented the cleanup with no exported-name, SQL, schema, migration, file-mode, transaction, snapshot or row-order change.
+- Focused store/restore/backup/publish/lifecycle tests pass 79/79.
+- Full `npm run check` passed: typecheck, eslint, prettier and 803/803 tests.
+- Change review round 1 was clean.
+
+**Evidence**:
+- Verified: owner pre-approved implementation, commit, push and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: focused tests pass 79/79 — command output this session.
+- Verified: `npm run check` green — typecheck, eslint, prettier, 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; every batch ends with a concise practical Finnish walkthrough keeping identifiers, paths and technical terms in English.
+
+**Current Status / TODOs**:
+- [x] survey + plan approval
+- [x] implement Batch 5
+- [x] `npm run check` green
+- [x] change review
+- [ ] handoff with Finnish walkthrough
+- [ ] commit + push, then start Batch 6
+
+**Blockers**: None
+
+**Files Modified**: core/store/{db,schema,guards,rows}.ts, docs/plans/roadmap.md, docs/work-log.md, .agents/plans/core-style-batch-5-store-engine.md, .agents/reports/verification-findings.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-5-store-engine.md
+**Git Context**: `9b7d067` clean pure helper comments (head)
+**Cycle**: Started 2026-12-09 17:13; Finished -; Plan rounds 0 (Complexity 3, self-check); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 17:02] [nxd] [main] core style batch 4 — pure shared helpers
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 4 covers shared validation, formatting and DoH helpers.
