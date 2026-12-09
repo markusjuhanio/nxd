@@ -330,6 +330,32 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **R9g** `core/checks` + `core/system` — **done** 2026-12-08, commit `clarify check and system helper names`
 - **R9h** `core/scamwatch` — **done** 2026-12-08, commit `clarify scamwatch helper names`
 
+**Core style batch series** — owner-approved split 2026-12-09: 23 small zero-behavior batches cover all 83 `core/**/*.ts` files exactly once. Each batch is its own Planned task, change review and commit. Series rule: every batch completion must end with a concise, practical walkthrough in Finnish; keep code identifiers, file paths and technical terms in English; explain the inputs, step-by-step flow and outputs of the refactored files. Batch order:
+
+- **B1 runtime base** — **in progress** — `core/runtime/node.ts`, `core/runtime/errors.ts`, `core/runtime/bin.ts`, `core/runtime/signals.ts`
+- **B2 command runtime** — open — `core/runtime/cli.ts`, `core/runtime/context.ts`, `core/runtime/config.ts`
+- **B3 process and file primitives** — open — `core/runtime/exec.ts`, `core/runtime/exec-pipe.ts`, `core/runtime/exec-stream.ts`, `core/runtime/fsx.ts`
+- **B4 pure shared helpers** — open — `core/pure/validate.ts`, `core/pure/format.ts`, `core/pure/doh.ts`
+- **B5 store engine** — open — `core/store/db.ts`, `core/store/schema.ts`, `core/store/guards.ts`, `core/store/rows.ts`
+- **B6 store publish path** — open — `core/store/publish.ts`, `core/store/tables/lists.ts`, `core/store/tables/safesearch.ts`
+- **B7 store identity tables** — open — `core/store/tables/accounts.ts`, `core/store/tables/users.ts`, `core/store/tables/partners.ts`
+- **B8 store policy tables** — open — `core/store/tables/debug.ts`, `core/store/tables/limits.ts`, `core/store/tables/own-domains.ts`
+- **B9 cdb format** — open — `core/cdb/names.ts`, `core/cdb/records.ts`, `core/cdb/read.ts`
+- **B10 cdb build and decisions** — open — `core/cdb/write.ts`, `core/cdb/bundle.ts`, `core/cdb/decide.ts`
+- **B11 list rules and catalogs** — open — `core/lists/blocklist.ts`, `core/lists/sources.ts`, `core/lists/whitelist.ts`, `core/lists/provenance.ts`
+- **B12 network update jobs** — open — `core/lists/fetch.ts`, `core/dnsdist/safesearch.ts`, `core/system/safesearch.ts`, `core/system/dyndns.ts`
+- **B13 accounts and partners** — open — `core/accounts/accounts.ts`, `core/accounts/lifecycle.ts`, `core/partners/partners.ts`, `core/partners/lifecycle.ts`
+- **B14 user records and lifecycle** — open — `core/users/users.ts`, `core/users/lifecycle.ts`, `core/users/own-domains.ts`, `core/users/users-cdb.ts`
+- **B15 profiles and profile access** — open — `core/profiles/lifecycle.ts`, `core/profiles/mobileconfig.ts`, `core/dnsdist/doh.ts`, `core/dnsdist/dot.ts`
+- **B16 dnsdist service operations** — open — `core/dnsdist/dnsdist.ts`, `core/dnsdist/certs.ts`, `core/dnsdist/debug.ts`, `core/dnsdist/limits.ts`
+- **B17 dnsdist rate and usage data** — open — `core/dnsdist/ratelimit.ts`, `core/dnsdist/stats.ts`, `core/dnsdist/usage.ts`, `core/system/status-stats.ts`
+- **B18 check collectors** — open — `core/checks/check.ts`, `core/checks/details.ts`, `core/checks/domain.ts`, `core/checks/profile.ts`
+- **B19 check probes and machine data** — open — `core/checks/machine.ts`, `core/checks/probes.ts`, `core/checks/ports.ts`, `core/checks/iptag.ts`
+- **B20 check files and status** — open — `core/checks/files.ts`, `core/checks/lists.ts`, `core/checks/since.ts`, `core/checks/status.ts`
+- **B21 backup and recovery operations** — open — `core/system/backups.ts`, `core/system/restore.ts`, `core/system/jobs.ts`, `core/system/updates.ts`
+- **B22 system services and public output** — open — `core/system/caddy.ts`, `core/system/command-list.ts`, `core/system/status-page.ts`
+- **B23 network events and WireGuard** — open — `core/system/events.ts`, `core/system/wireguard.ts`, `core/pure/wireguard.ts`
+
 ## 10. `why`: show the source list behind a blocked domain
 
 **Model: SWE-2 Flash Max.**

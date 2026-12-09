@@ -1,3 +1,45 @@
+## [2026-12-09 15:07] [nxd] [main] core style batch 1 — runtime base
+
+**Objective & Rationale**: owner request — start a 23-batch zero-behavior cleanup of `core/`; Batch 1 covers the four runtime base files.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-1-runtime-basics.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-1-runtime-basics.md) — owner approved; `check-plan.sh` prints `plan ok`.
+- Removes noisy comments from `node.ts`, `errors.ts` and `bin.ts`; shortens the `signals.ts` spec and makes its signal table explicit.
+- Records the 23-batch order and the Finnish-walkthrough series rule in `docs/plans/roadmap.md`.
+
+**Walkthrough Summary**:
+- Batch map verified: 23 batches cover all 83 `core/**/*.ts` files exactly once.
+- Implemented Batch 1 with no exported-name, path, output, wire, store or deploy-format change.
+- `trapSignals` keeps the same signal set, registration order, exit codes, async cleanup handling, second-signal behavior and unhook behavior.
+
+**Evidence**:
+- Verified: owner approved the plan this session.
+- Verified: focused runtime tests pass 8/8 — command output this session.
+- Verified: `npm run check` green — typecheck, eslint, prettier, 803/803 tests — command output this session.
+- Verified: change review #1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; every batch ends with a concise practical Finnish walkthrough keeping identifiers, paths and technical terms in English.
+
+**Current Status / TODOs**:
+- [x] survey + batch map + plan approval
+- [x] implement Batch 1
+- [x] `npm run check` green
+- [x] change review
+- [ ] handoff with Finnish walkthrough
+- [ ] owner approves commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/runtime/{bin,errors,node,signals}.ts, docs/plans/roadmap.md, docs/work-log.md, .agents/plans/core-style-batch-1-runtime-basics.md, .agents/reports/verification-findings.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-1-runtime-basics.md
+**Git Context**: `cd3d9a2` fix api-ctl validation errors returning 500 (head)
+**Cycle**: Started 2026-12-09 14:56; Finished -; Plan rounds 0 (Complexity 3, self-check); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 00:33] [nxd] [main] msp office partner layer + none removal + nat/tls sizing
 
 **Objective & Rationale**: implement the approved MSP reseller-hierarchy decision (`docs/plans/decisions/2026-12-08-msp-hierarchy-and-scalability.md`, option 2 plus office adjustments): a Partner level above Account, `none` profile removed, and NAT/firewall/TLS sizing for an office behind one IP.

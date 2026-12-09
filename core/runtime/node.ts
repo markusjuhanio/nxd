@@ -1,8 +1,3 @@
-// core/runtime/node.ts — Node major-version guard. Every entry point calls
-// assertRequiredNodeMajor() first. The major version is pinned in the repo
-// (package.json engines, .node-version, this file, docs) — pinned together
-// per the project conventions → Repo checklist.
-
 export const REQUIRED_NODE_MAJOR = 26;
 
 export const isRequiredNodeMajor = (

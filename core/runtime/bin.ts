@@ -1,5 +1,3 @@
-// absolute paths of external programs: no PATH lookups, argv arrays only.
-
 export const programPaths = {
   age: '/usr/local/bin/age',
   aptGet: '/usr/bin/apt-get',

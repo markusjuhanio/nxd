@@ -1,66 +1,56 @@
-// Cleanup on the exits a try/finally cannot reach: SIGINT/SIGTERM/SIGHUP
-// run the cleanup once, then exit with 128 plus the signal number. Normal
-// and error exits stay in the caller's try/finally — call unhook() there
-// first so a late signal cannot run the cleanup a second time. A second
-// signal during the cleanup exits immediately with 128 plus its signal number.
+// Run cleanup once when SIGHUP, SIGINT or SIGTERM arrives, then exit with
+// the shell signal status (128 + signal number). A second signal during
+// cleanup exits immediately. The returned function removes the listeners.
 export interface SignalSource {
   on(signal: NodeJS.Signals, listener: () => void): unknown;
   removeListener(signal: NodeJS.Signals, listener: () => void): unknown;
 }
+
+const SIGNAL_NUMBERS: [NodeJS.Signals, number][] = [
+  ['SIGHUP', 1],
+  ['SIGINT', 2],
+  ['SIGTERM', 15],
+];
 
 export const trapSignals = (
   cleanup: () => Promise<void> | void,
   exit: (code: number) => void = (code) => process.exit(code),
   source: SignalSource = process,
 ): (() => void) => {
-  let ran = false;
+  let cleanupStarted = false;
   const handleSignal = (signalNumber: number) => {
     const code = 128 + signalNumber;
-    if (ran) {
+    if (cleanupStarted) {
       exit(code);
       return;
     }
 
-    ran = true;
+    cleanupStarted = true;
 
-    // cleanup may be async (umount); if it fails, that failure must not
-    // hide the signal exit, so both outcomes of the promise end in exit
-    const done = () => {
+    const exitAfterCleanup = () => {
       exit(code);
     };
 
+    // A cleanup failure must not hide the signal exit.
     try {
       const cleanupResult = cleanup();
       if (cleanupResult instanceof Promise) {
-        void cleanupResult.then(done, done);
+        void cleanupResult.then(exitAfterCleanup, exitAfterCleanup);
       } else {
-        done();
+        exitAfterCleanup();
       }
     } catch {
-      done();
+      exitAfterCleanup();
     }
   };
 
-  const handlers: [NodeJS.Signals, () => void][] = [
-    [
-      'SIGHUP',
-      () => {
-        handleSignal(1);
-      },
-    ],
-    [
-      'SIGINT',
-      () => {
-        handleSignal(2);
-      },
-    ],
-    [
-      'SIGTERM',
-      () => {
-        handleSignal(15);
-      },
-    ],
-  ];
+  const handlers: [NodeJS.Signals, () => void][] = [];
+  for (const [signalName, signalNumber] of SIGNAL_NUMBERS) {
+    const handler = () => {
+      handleSignal(signalNumber);
+    };
+    handlers.push([signalName, handler]);
+  }
 
   for (const [signalName, handler] of handlers) {
     source.on(signalName, handler);
