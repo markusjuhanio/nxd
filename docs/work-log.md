@@ -82,47 +82,48 @@
 **Deployed**: No
 **Status**: In progress
 
-## [2026-12-09 00:33] [nxd] [main] msp office partner layer + none removal + nat/tls sizing
+## [2026-12-09 14:27] [nxd] [main] legacy key cleanup — plan ready
 
-**Objective & Rationale**: implement the approved MSP reseller-hierarchy decision (`docs/plans/decisions/2026-12-08-msp-hierarchy-and-scalability.md`, option 2 plus office adjustments): a Partner level above Account, `none` profile removed, and NAT/firewall/TLS sizing for an office behind one IP.
+**Objective & Rationale**: owner request — remove legacy profile functionality (the old `acct_user` underscore key style from before the account/user split; owner confirms no data needs it). Scope narrowed by owner to legacy dead-code cleanup only: the threat-hit log and `set-threats` stay fully intact.
 
 **Implementation Plan Summary**:
-- Plan: [msp-office-partner.md](file:///Users/markus/nxd/.agents/plans/msp-office-partner.md) — owner approved "y"; one commit covering code, config, tests and docs.
-- Partner layer: `partners` table + nullable `accounts.partner_id` via `openStore`'s first guarded `ALTER TABLE` migration; contact email unique per partner scope; commands `add-partner`/`del-partner`/`set-partner`/`show-partners`; `add-account` takes `[partner]`.
-- `none` removed: `add-user` creates only `default`, `none` is a reserved profile name; existing `none` profiles are deleted by the owner after a fresh backup.
-- Office sizing: dnsdist per-IP 300 qps, ufw connlimit 500 + hashlimit 300/min burst 500 (v4+v6), Caddy `:443` curves `x25519mlkem768 x25519 secp256r1`; `backup` warns on stderr when the `data.sqlite` snapshot fails.
+- Plan: [remove-legacy-keys.md](file:///Users/markus/nxd/.agents/plans/remove-legacy-keys.md) — Medium mode, `check-plan.sh` prints `plan ok`, PLAN-REVIEW checklist self-run; awaiting owner approval.
+- Removes `legacyUserKey`/`legacyProfileKey` (`core/pure/format.ts`), the slash-or-underscore `userKeyPattern` in `core/dnsdist/stats.ts` (both row deleters become slash-only), the legacy merge in `getUsage` (`core/dnsdist/usage.ts`), the legacy `.uuid` rename (`core/profiles/mobileconfig.ts`) and the underscore uuid name in `deleteProfile` cleanup (`core/profiles/lifecycle.ts`).
+- Untouched: store schema, cdb record layout, `dnsdist.conf`, `set-threats`, `threatlog_off`, `/var/lib/nxd-threats`, `trimStatsAndThreatLogs` threat sweep, `isPreSplitStoreShape` guard.
 
 **Walkthrough Summary**:
-- Store migration, partner core/commands, partner-scoped contact rule, `none` removal, config changes and the backup warning implemented (~60 files incl. tests).
-- Fixed 5 fixture/golden failures, then 8 lint errors; `npm run check` green — 791/791 tests.
-- Docs updated: `docs/plans` (api-v1, roadmap, client-inventory), 7 KI files, 5 Finnish manual files.
-- Change review round 1: 5 low findings (stale manual limits, missing backup-warning/partner notes in KI, unpinned API role names, missing partner-path command tests) — all fixed; round 2 clean.
+- First planned the wider removal (threat log + legacy keys, Planned/Complexity 7); full-review plan review ran 2 rounds — round 1 fixed 1 low finding (internal names in owner part), round 2 clean; that plan file was then dropped when the owner narrowed scope.
+- Re-surveyed and rewrote as a Medium plan: 5 core files, 3 test files (`stats.test.ts`, `usage.test.ts`, `set-threats.test.ts`), 4 KI doc files; no manual/owner-docs hits for the legacy format.
+- One scout mapped the whole removal surface; parent read every cited source file.
 
 **Evidence**:
-- Verified: `npm run check` green — typecheck, eslint, prettier, 791/791 tests — command output this session.
-- Verified: change review #2 no findings — `.agents/reports/verification-findings.md` this session.
-- Verified: deploy `b44ca46` on mini, `check` `network OK · machine OK`, TLS probes pass for `X25519` and `X25519MLKEM768`, `rate-limit ip` reads `ip 300`, partner CRUD smoke test passed, second backup clean, `none` profile count `0` — owner output this session.
+- Verified: `check-plan.sh` prints `plan ok` for remove-legacy-keys.md — command output this session.
+- Verified: every plan claim read at source this session (format.ts, stats.ts, usage.ts, mobileconfig.ts, profiles/lifecycle.ts, the three test files, the four KI files).
+- Verified: superseded plan's review round 2 `no findings` — `.agents/reports/plan-review-remove-threat-log-and-legacy-keys.md`.
+- Unverified: owner approval of the Medium plan — pending; implementation starts after it.
 
 **Execution Rules**:
-- Contact email unique per partner scope only; partner id `direct` reserved; `del-partner` refuses while accounts are linked; owner deletes legacy `none` profiles only after a fresh backup.
+- Follow the plan file; threat logging stays exactly as-is; owner docs untouched (no legacy-format mentions there).
 
 **Current Status / TODOs**:
-- [x] implementation + tests + docs
-- [x] change review (round 2 clean)
-- [x] commit `b44ca46` and push
-- [x] owner deploy verification on mini — all 13 `after push` steps passed (`none` count was `0`, cleanup loop skipped)
+- [x] survey + Medium plan + check-plan + self PLAN-REVIEW
+- [ ] owner approves plan
+- [ ] implement 5 core files
+- [ ] update 3 test files + 4 KI docs
+- [ ] `npm run check` green
+- [ ] change review + handoff
 
-**Blockers**: None
+**Blockers**: plan approval pending
 
-**Files Modified**: 67 files under commands, core, server, tests, docs/ki, docs/manual, docs/plans, docs/work-log; see commit `b44ca46`
-**Plan**: /Users/markus/nxd/.agents/plans/msp-office-partner.md
-**Git Context**: `b44ca46` add msp partner level above accounts (head)
-**Cycle**: Started 2026-12-08 20:27; Finished 2026-12-09 09:37; Plan rounds 4; Change rounds 2; Owner steps 13/13
+**Files Modified**: .agents/plans/remove-legacy-keys.md (new), .agents/reports/plan-review-remove-threat-log-and-legacy-keys.md, docs/work-log.md — no tracked code/docs changes
+**Plan**: /Users/markus/nxd/.agents/plans/remove-legacy-keys.md
+**Git Context**: `cd3d9a2` fix api-ctl validation errors returning 500 (head)
+**Cycle**: Started 2026-12-09 13:34; Finished -; Plan rounds 0 (Medium, self-check; earlier wider scope had 2); Change rounds -; Owner steps -/-
 
-**Verification Status**: Verified - No Issues
-**Pushed**: Yes (`b44ca46`)
-**Deployed**: Yes (`b44ca46` on mini — owner output this session)
-**Status**: Done
+**Verification Status**: N/A
+**Pushed**: No
+**Deployed**: Not needed
+**Status**: In progress
 
 ## [2026-12-08 14:43] [nxd] [main] remove scam scanner
 
