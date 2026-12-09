@@ -1,8 +1,7 @@
-// core/checks/files.ts — sha256 drift detection over the watched
-// paths (context.fileCheckPaths): a path→hash snapshot pipeline, a
-// baseline diff, and the accept/check/report driver. check-all and
-// check-details read the status and change rows; diagnostics and a
-// mid-run crash go to their stderr.
+// core/checks/files.ts — sha256 drift detection over
+// context.fileCheckPaths: snapshot → baseline diff →
+// accept/check/report. check-all/check-details read `kind`/`changes`;
+// diagnostics and a mid-run crash go to stderr.
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -247,13 +246,15 @@ const writeFileCheckResult = async (
   // empty diff → Files · OK. That only when the file is truly absent (a
   // non-regular files.now reads as empty → all-removed; a stale regular
   // file diffs with its old content).
-  const changes =
-    nowWriteFailed && !existsSync(currentPath)
-      ? []
-      : diffFileSnapshots(
-          readIfExists(baselinePath) ?? '',
-          readIfExists(currentPath) ?? '',
-        );
+  let changes: string[];
+  if (nowWriteFailed && !existsSync(currentPath)) {
+    changes = [];
+  } else {
+    changes = diffFileSnapshots(
+      readIfExists(baselinePath) ?? '',
+      readIfExists(currentPath) ?? '',
+    );
+  }
 
   if (changes.length === 0) {
     forceRemoveFile(reportedPath);

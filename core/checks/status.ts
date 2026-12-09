@@ -1,5 +1,5 @@
-// core/checks/status.ts — readers for the /var/lib/admin-audit/*.status
-// files: a readable-file guard plus KEY=value extraction.
+// core/checks/status.ts — /var/lib/admin-audit/*.status readers:
+// a readable-file guard plus KEY=value extraction.
 import { join } from 'node:path';
 
 import type { ServerContext } from '../runtime/context.ts';

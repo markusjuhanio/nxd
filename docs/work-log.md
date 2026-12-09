@@ -1,3 +1,47 @@
+## [2026-12-09 21:15] [nxd] [main] core style batch 20 — check files and status
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 20 covers the four check files `core/checks/files.ts`, `core/checks/lists.ts`, `core/checks/since.ts` and `core/checks/status.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-20-check-files-and-status.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-20-check-files-and-status.md) — owner pre-approved implementation; `check-plan.sh` prints `plan ok`.
+- Tightens the four file headers keeping every fact, and flattens the one conditional-ternary spot — the `changes` pick in `writeFileCheckResult` — into `if`/`else` style.
+- Marks Batch 20 as in progress in `docs/plans/roadmap.md`.
+
+**Walkthrough Summary**:
+- Implemented the cleanup with no exported-name, snapshot/diff/file-name/status/window/list-classification/KEY=-parse, path, credential, file-format, error, output, or test change.
+- Tightened the four file headers keeping every fact; all useful spec comments kept; the `changes` pick reads as `if`/`else` on the same condition.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — owner message this session.
+- Verified: `node --check` clean on all four files — command output this session.
+- Verified: focused tests pass 35/35 — command output this session.
+- Verified: `npm run check` green — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 found 1 style header-length issue — `.agents/reports/verification-findings.md` this session.
+- Verified: change review round 2 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; owner waived Finnish walkthroughs for the remaining batches — use short plain-English summaries; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 20
+- [x] `npm run check` green
+- [x] change review
+- [x] handoff with walkthrough
+- [ ] commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/checks/{files,lists,since,status}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-20-check-files-and-status.md
+**Git Context**: `5c92442` refactor check probes (head)
+**Cycle**: Started 2026-12-09 21:15; Finished -; Plan rounds 0 (Complexity 2, self-check); Change rounds 2; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 21:07] [nxd] [main] core style batch 19 — check probes and machine data
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 19 covers the four check helper files `core/checks/machine.ts`, `core/checks/probes.ts`, `core/checks/ports.ts` and `core/checks/iptag.ts`.
