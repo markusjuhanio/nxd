@@ -811,57 +811,6 @@
 **Deployed**: No
 **Status**: In progress
 
-## [2026-12-09 23:05] [nxd] [main] legacy key cleanup — implemented, server tests pending
-
-**Objective & Rationale**: owner request — remove legacy profile functionality (the old `acct_user` underscore key style from before the account/user split; owner confirms no data needs it). Scope narrowed by owner to legacy dead-code cleanup only: the threat-hit log and `set-threats` stay fully intact.
-
-**Implementation Plan Summary**:
-- Plan: [remove-legacy-keys.md](file:///Users/markus/nxd/.agents/plans/remove-legacy-keys.md) — Medium mode, `check-plan.sh` prints `plan ok`, PLAN-REVIEW checklist self-run; owner pre-approved implementation, commit and push.
-- Removes `legacyUserKey`/`legacyProfileKey` (`core/pure/format.ts`), the slash-or-underscore `userKeyPattern` in `core/dnsdist/stats.ts` (both row deleters become slash-only), the legacy merge in `getUsage` (`core/dnsdist/usage.ts` — incl. the scoped total's `acct_` prefix), the legacy `.uuid` rename (`core/profiles/mobileconfig.ts`) and the underscore uuid name in `deleteProfile` cleanup (`core/profiles/lifecycle.ts`).
-- Untouched: store schema, cdb record layout, `dnsdist.conf`, `set-threats`, `threatlog_off`, `/var/lib/nxd-threats`, `trimStatsAndThreatLogs` threat sweep, `isPreSplitStoreShape` guard.
-
-**Walkthrough Summary**:
-- First planned the wider removal (threat log + legacy keys, Planned/Complexity 7); full-review plan review ran 2 rounds — round 1 fixed 1 low finding (internal names in owner part), round 2 clean; that plan file was then dropped when the owner narrowed scope.
-- Re-surveyed and rewrote as a Medium plan: 5 core files, 3 test files (`stats.test.ts`, `usage.test.ts`, `set-threats.test.ts`), 4 KI doc files; no manual/owner-docs hits for the legacy format.
-- One scout mapped the whole removal surface; parent read every cited source file.
-- Implemented per plan; KI doc updates done by a worker chunk. One addition beyond the plan's step text: the account-scoped `usage` total also dropped its legacy `acct_` prefix match (same "current form only" rule; noted in the plan's Proposed Changes).
-
-**Evidence**:
-- Verified: `check-plan.sh` prints `plan ok` for remove-legacy-keys.md — command output this session.
-- Verified: every plan claim read at source this session (format.ts, stats.ts, usage.ts, mobileconfig.ts, profiles/lifecycle.ts, the three test files, the four KI files).
-- Verified: superseded plan's review round 2 `no findings` — `.agents/reports/plan-review-remove-threat-log-and-legacy-keys.md`.
-- Verified: owner pre-approved implementation, commit and push — owner message this session.
-- Verified: `node --check` clean on all 8 edited code/test files — command output this session.
-- Verified: focused tests pass 30/30 — command output this session.
-- Verified: `npm run check` green — typecheck + lint + prettier + 803/803 tests — command output this session.
-- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
-- Unverified: owner deploy + `file-check accept` + `check` + `usage 1` on mini — pending after push.
-
-**Execution Rules**:
-- Follow the plan file; threat logging stays exactly as-is; owner docs untouched (no legacy-format mentions there).
-
-**Current Status / TODOs**:
-- [x] survey + Medium plan + check-plan + self PLAN-REVIEW
-- [x] owner approves plan
-- [x] implement 5 core files
-- [x] update 3 test files + 4 KI docs
-- [x] `npm run check` green
-- [x] change review + handoff
-- [x] commit + push
-- [ ] owner deploy verification on mini (plan Manual Verification, after push)
-
-**Blockers**: None
-
-**Files Modified**: core/{pure/format,dnsdist/stats,dnsdist/usage,profiles/mobileconfig,profiles/lifecycle}.ts, tests/{core/dnsdist/stats.test.ts,core/dnsdist/usage.test.ts,commands/users/set-threats.test.ts}, docs/ki/{conventions.md,core/01-shared-core.md,server/02-profiles-and-filtering.md,server/05-monitoring-and-cli.md}, docs/work-log.md
-**Plan**: /Users/markus/nxd/.agents/plans/remove-legacy-keys.md
-**Git Context**: `<head>` (head)
-**Cycle**: Started 2026-12-09 13:34; Finished -; Plan rounds 0 (Medium, self-check; earlier wider scope had 2); Change rounds 1; Owner steps 0/4
-
-**Verification Status**: Verified - No Issues
-**Pushed**: With this commit
-**Deployed**: No
-**Status**: In progress
-
 ## [2026-12-08 14:43] [nxd] [main] remove scam scanner
 
 **Objective & Rationale**: owner request — remove the private scam scanner totally; it costs Devin API money per scan and is not needed now.
