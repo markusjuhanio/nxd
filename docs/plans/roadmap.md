@@ -344,7 +344,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **B10 cdb build and decisions** — **in progress** — `core/cdb/write.ts`, `core/cdb/bundle.ts`, `core/cdb/decide.ts`
 - **B11 list rules and catalogs** — **in progress** — `core/lists/blocklist.ts`, `core/lists/sources.ts`, `core/lists/whitelist.ts`, `core/lists/provenance.ts`
 - **B12 network update jobs** — **in progress** — `core/lists/fetch.ts`, `core/dnsdist/safesearch.ts`, `core/system/safesearch.ts`, `core/system/dyndns.ts`
-- **B13 accounts and partners** — open — `core/accounts/accounts.ts`, `core/accounts/lifecycle.ts`, `core/partners/partners.ts`, `core/partners/lifecycle.ts`
+- **B13 accounts and partners** — **in progress** — `core/accounts/accounts.ts`, `core/accounts/lifecycle.ts`, `core/partners/partners.ts`, `core/partners/lifecycle.ts`
 - **B14 user records and lifecycle** — open — `core/users/users.ts`, `core/users/lifecycle.ts`, `core/users/own-domains.ts`, `core/users/users-cdb.ts`
 - **B15 profiles and profile access** — open — `core/profiles/lifecycle.ts`, `core/profiles/mobileconfig.ts`, `core/dnsdist/doh.ts`, `core/dnsdist/dot.ts`
 - **B16 dnsdist service operations** — open — `core/dnsdist/dnsdist.ts`, `core/dnsdist/certs.ts`, `core/dnsdist/debug.ts`, `core/dnsdist/limits.ts`

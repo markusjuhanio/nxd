@@ -1,9 +1,9 @@
 // core/accounts/lifecycle.ts — the account write side on the SQLite
 // store: add account (row + shared 150 qps limit in one transaction),
-// set user/profile quotas, assign the partner, delete account (row +
-// limit + own-domain rows). Every write goes through writeStore: BEGIN IMMEDIATE → audit
-// → scoped publish. Typed: data out, NxdError / ExecError on failure,
-// no io, no prompts, no exit codes.
+// set user/profile quotas, assign the partner, delete account (row + limit +
+// own-domain rows). Every write goes through writeStore: BEGIN
+// IMMEDIATE → audit → scoped publish. Typed: data out, NxdError /
+// ExecError on failure, no io, no prompts, no exit codes.
 import { randomBytes } from 'node:crypto';
 
 import type { ServerContext } from '../runtime/context.ts';
@@ -96,12 +96,14 @@ export const addAccount = async (
       const sameContact = listAccountRows(db).filter(
         (accountRow) => accountRow.contact === contact,
       );
-      const contactTaken =
-        partnerId === null
-          ? sameContact.length > 0
-          : sameContact.some(
-              (accountRow) => accountRow.partnerId !== partnerId,
-            );
+      let contactTaken: boolean;
+      if (partnerId === null) {
+        contactTaken = sameContact.length > 0;
+      } else {
+        contactTaken = sameContact.some(
+          (accountRow) => accountRow.partnerId !== partnerId,
+        );
+      }
       if (contactTaken) {
         throw new NxdError('conflict', 'contact already has an account');
       }

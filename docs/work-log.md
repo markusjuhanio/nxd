@@ -1,3 +1,46 @@
+## [2026-12-09 18:50] [nxd] [main] core style batch 13 — accounts and partners
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 13 covers the account and partner files `core/accounts/accounts.ts`, `core/accounts/lifecycle.ts`, `core/partners/partners.ts` and `core/partners/lifecycle.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-13-accounts-and-partners.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-13-accounts-and-partners.md) — owner pre-approved implementation, commit and push; `check-plan.sh` prints `plan ok`.
+- Tightens the file headers in the four files and flattens the one nested ternary inside `addAccount` (`contactTaken`) into `if`/`else` style; exported names, stored rows, transactions, audit lines, quotas, the contact invariant, validation, errors and output stay unchanged.
+- Marks Batch 13 as in progress in `docs/plans/roadmap.md`.
+
+**Walkthrough Summary**:
+- Implemented the cleanup with no exported-name, store, lifecycle, validation, quota, contact-invariant, partner-semantics, error or output change.
+- Tightened the `core/accounts/accounts.ts`, `core/accounts/lifecycle.ts` and `core/partners/lifecycle.ts` file headers keeping every fact; flattened the nested ternary inside `addAccount` (`contactTaken`) into `if`/`else` with identical results. The `core/partners/partners.ts` header was already short and stayed.
+
+**Evidence**:
+- Verified: owner pre-approved implementation, commit, push and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on all four files — command output this session.
+- Verified: focused tests pass 46/46 — command output this session.
+- Verified: `npm run check` green — 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; every batch ends with a concise practical Finnish walkthrough keeping identifiers, paths and technical terms in English.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 13
+- [x] `npm run check` green
+- [x] change review
+- [x] handoff with Finnish walkthrough
+- [ ] commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/accounts/{accounts,lifecycle}.ts, core/partners/lifecycle.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-13-accounts-and-partners.md
+**Git Context**: `bed45ed` refactor network update jobs (head)
+**Cycle**: Started 2026-12-09 18:50; Finished -; Plan rounds 0 (Complexity 3, self-check); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Not Verified
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 18:45] [nxd] [main] core style batch 12 — network update jobs
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 12 covers the network update files `core/lists/fetch.ts`, `core/dnsdist/safesearch.ts`, `core/system/safesearch.ts` and `core/system/dyndns.ts`.
