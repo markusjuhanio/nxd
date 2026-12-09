@@ -1,18 +1,15 @@
 // core/lists/blocklist.ts — build the blocklist.cdb records from the
-// downloaded lists. Every row of the lists table contributes its file at
-// listsDir/buildListFileName(url). A missing file only counts in the stats:
-// a persistently failing list contributes its last good file (or none), and
-// the `lists` check row already flags it.
-//
-// Lines are normalized (lowercase, no trailing dot) and classified: an
-// adblock `||name^` covers the name and everything below it; a bare name and
-// a hosts `ip name` pair cover the exact name only. Names are validated like
-// the fetcher's countListNames, then sorted on disk in a temporary SQLite
-// table and merged. Rows for the same name OR together into one record's two
-// category masks. A listed child's "and below" mask also carries every listed
-// ancestor's mask because dnsdist's first match is the most specific listed
-// name, so the child must answer for the ancestors above it. Records stream
-// out as they merge; the temporary database lives only for the iteration.
+// downloaded lists. Every lists-table row contributes its file at
+// listsDir/buildListFileName(url); a missing file only counts in the stats
+// (a persistently failing list contributes its last good file or none, and
+// the `lists` check row already flags it). Lines are normalized (lowercase,
+// no trailing dot) and classified: `||name^` covers the name and below, a
+// bare name or hosts `ip name` pair the exact name. Names are validated
+// like the fetcher's countListNames, then sort on disk in a temporary
+// SQLite table and merge: same-name rows OR into two category masks, and a
+// listed child's below-mask carries every listed ancestor's mask because
+// dnsdist's first match is the most specific listed name. Records stream
+// out as they merge; the database lives only for the pass.
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -61,10 +58,10 @@ export const parseListLine = (
 
   if (line.startsWith('||')) {
     const terminatorIndex = line.indexOf('^', 2);
-    const name =
-      terminatorIndex === -1
-        ? null
-        : normalizeListName(line.slice(2, terminatorIndex));
+    if (terminatorIndex === -1) {
+      return null;
+    }
+    const name = normalizeListName(line.slice(2, terminatorIndex));
     return name === null ? null : { kind: LIST_RULE_KIND_BELOW, name };
   }
 
@@ -79,10 +76,12 @@ export const parseListLine = (
   }
 
   const fields = line.split(/\s+/);
-  const candidate =
-    /^[0-9a-fA-F.:]+$/.test(fields[0] ?? '') && fields.length > 1
-      ? (fields[1] ?? '')
-      : (fields[0] ?? '');
+  let candidate: string;
+  if (/^[0-9a-fA-F.:]+$/.test(fields[0] ?? '') && fields.length > 1) {
+    candidate = fields[1] ?? '';
+  } else {
+    candidate = fields[0] ?? '';
+  }
   const name = normalizeListName(candidate);
   return name === null ? null : { kind: LIST_RULE_KIND_EXACT, name };
 };

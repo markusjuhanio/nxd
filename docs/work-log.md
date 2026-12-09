@@ -1,3 +1,46 @@
+## [2026-12-09 18:38] [nxd] [main] core style batch 11 — list rules and catalogs
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 11 covers the list rule and catalog files `blocklist.ts`, `sources.ts`, `whitelist.ts` and `provenance.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-11-list-rules-and-catalogs.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-11-list-rules-and-catalogs.md) — owner pre-approved implementation, commit and push; `check-plan.sh` prints `plan ok`.
+- Tightens the file headers in `blocklist.ts`, `sources.ts`, `whitelist.ts` and `provenance.ts`, and flattens the two nested ternaries inside `parseListLine` into guard-clause style; exported names, catalog content and order, parse semantics, emitted records, stats, hit order and errors stay unchanged.
+- Marks Batch 11 as in progress in `docs/plans/roadmap.md`.
+
+**Walkthrough Summary**:
+- Implemented the cleanup with no exported-name, catalog, ordering, parse, mask, stats, provenance, error or output change.
+- Tightened the `blocklist.ts`, `sources.ts`, `whitelist.ts` file headers and the `buildListFileName` comment; flattened the two nested ternaries inside `parseListLine` into guard-clause/`if`-`else` shape with identical results; hoisted the empty-categories guard in `findListSourceHits` above the `hits` array. The `provenance.ts` header was already short and stayed.
+
+**Evidence**:
+- Verified: owner pre-approved implementation, commit, push and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on all four files — command output this session.
+- Verified: focused tests pass 82/82 — command output this session.
+- Verified: `npm run check` green — 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; every batch ends with a concise practical Finnish walkthrough keeping identifiers, paths and technical terms in English.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 11
+- [x] `npm run check` green
+- [x] change review
+- [x] handoff with Finnish walkthrough
+- [ ] commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/lists/{blocklist,sources,whitelist,provenance}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-11-list-rules-and-catalogs.md
+**Git Context**: `b8d7240` refactor cdb build and decisions (head)
+**Cycle**: Started 2026-12-09 18:38; Finished -; Plan rounds 0 (Complexity 3, self-check); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Not Verified
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 18:32] [nxd] [main] core style batch 10 — cdb build and decisions
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 10 covers the cdb build and decision files `write.ts`, `bundle.ts` and `decide.ts`.

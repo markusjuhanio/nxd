@@ -25,10 +25,10 @@ export const findListSourceHits = (
   categories: readonly ListCategory[],
 ): ListSourceHit[] => {
   const wantedCategories = new Set(categories);
-  const hits: ListSourceHit[] = [];
   if (wantedCategories.size === 0) {
-    return hits;
+    return [];
   }
+  const hits: ListSourceHit[] = [];
 
   const rows = readStore(context.dataDb, listListSourceRows) ?? [];
   for (const row of rows) {
