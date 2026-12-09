@@ -63,7 +63,13 @@ export const getUsage = (
   const nowMilliseconds = context.dependencies.nowMilliseconds ?? Date.now();
 
   // The oldest existing day in the window; null means no data.
-  const statsFiles = listStatsDayFiles(context, days, nowMilliseconds);
+  // if accountId is provided, only include stats files for that account
+  const statsFiles = listStatsDayFiles(
+    context,
+    days,
+    nowMilliseconds,
+    accountId,
+  );
   const firstDay =
     statsFiles.length === 0 ? null : statsFiles[statsFiles.length - 1].date;
 

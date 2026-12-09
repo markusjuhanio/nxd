@@ -18,6 +18,7 @@ import {
 import { atomicWrite, isReadableFile, readIfExists } from '../runtime/fsx.ts';
 
 export interface StatsDayFile {
+  accountId?: string;
   date: string;
   daysAgo: number; // Days before today; 0 is today.
   path: string;
@@ -29,16 +30,17 @@ export const listStatsDayFiles = (
   context: ServerContext,
   days: number,
   nowMilliseconds: number,
+  accountId?: string,
 ): StatsDayFile[] => {
   const dayFiles: StatsDayFile[] = [];
   for (let daysAgo = 0; daysAgo < days; daysAgo++) {
     const date = formatDateDaysAgo(daysAgo, nowMilliseconds);
     const path = `${context.statsDir}/${date}.stats`;
     if (isReadableFile(path)) {
-      dayFiles.push({ date, daysAgo, path });
+      dayFiles.push({ accountId, date, daysAgo, path });
     }
   }
-  return dayFiles;
+  return dayFiles.filter((file) => file.accountId === accountId);
 };
 
 // Read today's dnsdist totals from today's stats file `_all` row. Fields 2
