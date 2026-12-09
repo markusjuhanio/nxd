@@ -1,12 +1,12 @@
-import type { ListCategory } from '../store/tables/lists.ts';
-
-import { LIST_CATEGORIES } from '../lists/sources.ts';
 // The bundle's key/value layouts, both directions. blocklist.cdb keys
 // are DNS wire names (core/cdb/names.ts) and 2-byte category-mask
 // values; users.cdb keys are profile SNI strings and
 // `u/<user>/<profile>` aliases, and values are v1 binary user
 // records. The dnsdist Lua readers parse the same layouts — encode
 // and decode change together.
+import type { ListCategory } from '../store/tables/lists.ts';
+
+import { LIST_CATEGORIES } from '../lists/sources.ts';
 import { NxdError } from '../runtime/errors.ts';
 
 // Category to bit position, fixed by LIST_CATEGORIES order. Eight
@@ -92,17 +92,15 @@ const RULE_ALLOW = 1;
 const RULE_BELOW = 2;
 
 export const encodeUserRecord = (record: UserRecord): Buffer => {
-  const rules = [...record.ownRules].sort((leftRule, rightRule) =>
-    leftRule.name < rightRule.name
-      ? -1
-      : leftRule.name > rightRule.name
-        ? 1
-        : leftRule.action < rightRule.action
-          ? -1
-          : leftRule.action > rightRule.action
-            ? 1
-            : Number(leftRule.below) - Number(rightRule.below),
-  );
+  const rules = [...record.ownRules].sort((leftRule, rightRule) => {
+    if (leftRule.name !== rightRule.name) {
+      return leftRule.name < rightRule.name ? -1 : 1;
+    }
+    if (leftRule.action !== rightRule.action) {
+      return leftRule.action < rightRule.action ? -1 : 1;
+    }
+    return Number(leftRule.below) - Number(rightRule.below);
+  });
   if (rules.length > 0xffff) {
     throw new NxdError('limit', `cdb: too many own rules ${rules.length}`);
   }

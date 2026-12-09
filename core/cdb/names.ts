@@ -1,8 +1,6 @@
 // The DNS wire-name encoding shared by the cdb generator,
-// commands/system/cdb-fixture.ts and the dnsdist lookups: one format so
-// the three can never drift.
-// Keys are lowercase — dnsdist lowercases the query name before
-// lookup, so the stored form must match.
+// commands/system/cdb-fixture.ts and the dnsdist lookups — one format so
+// the three never drift. Keys are lowercase: dnsdist lowercases the query name.
 import { NxdError } from '../runtime/errors.ts';
 
 // 'www.example.com' → <3>www<7>example<3>com<0> (one length byte per
@@ -36,9 +34,8 @@ export const encodeDnsWireName = (name: string): Buffer => {
   return encodedName;
 };
 
-// The encodeDnsWireName inverse — decodes a stored key back to dotted text.
-// Only tests call it today (why/inspect work on the qname, not the
-// stored key).
+// The encodeDnsWireName inverse — only tests call it today; why/inspect
+// work on the qname, not the stored key.
 export const decodeDnsWireName = (wireBytes: Uint8Array): string => {
   const labels: string[] = [];
   let offset = 0;

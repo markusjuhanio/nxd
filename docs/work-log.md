@@ -1,3 +1,46 @@
+## [2026-12-09 18:27] [nxd] [main] core style batch 9 — cdb format
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 9 covers the cdb format files `names.ts`, `records.ts` and `read.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-9-cdb-format.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-9-cdb-format.md) — owner pre-approved implementation, commit and push; `check-plan.sh` prints `plan ok`.
+- Tightens comments in `names.ts`, `records.ts` and `read.ts`, moves the layout comment in `records.ts` above the imports, and flattens the rule-sort comparator; exported names, byte/key formats, ordering and errors stay unchanged.
+- Marks Batch 9 as in progress in `docs/plans/roadmap.md`.
+
+**Walkthrough Summary**:
+- Implemented the cleanup with no exported-name, byte/key-format, ordering, error or output change.
+- Tightened the `names.ts` and `read.ts` file headers, the `decodeDnsWireName` note and the `readCdbRecordCount` comment; moved the layout comment in `records.ts` above the imports; flattened the rule-sort comparator into flat if-returns with identical ordering.
+
+**Evidence**:
+- Verified: owner pre-approved implementation, commit, push and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on all three files — command output this session.
+- Verified: focused tests pass 104/104 — command output this session.
+- Verified: `npm run check` green — 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; every batch ends with a concise practical Finnish walkthrough keeping identifiers, paths and technical terms in English.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 9
+- [x] `npm run check` green
+- [x] change review
+- [x] handoff with Finnish walkthrough
+- [ ] commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/cdb/{names,records,read}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-9-cdb-format.md
+**Git Context**: `986c2cf` refactor store policy tables (head)
+**Cycle**: Started 2026-12-09 18:27; Finished -; Plan rounds 0 (Complexity 3, self-check); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Not Verified
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 18:20] [nxd] [main] core style batch 8 — store policy tables
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 8 covers the debug_expiries, limits and own_domains store table files.

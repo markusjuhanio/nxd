@@ -1,8 +1,7 @@
-// Read and verify cdb images: parseCdbImage validates the header's 256 table
-// pointers, lookupCdbValue probes one key like tinycdb does, iterateCdbRecords walks
-// the record area. Used to verify a bundle version before it goes live
-// and by the tests; the dnsdist reader stays tinycdb — this side never
-// needs to be fast.
+// Read and verify cdb images: parseCdbImage validates the header's 256
+// table pointers, lookupCdbValue probes one key like tinycdb does and
+// iterateCdbRecords walks the record area — used to verify a bundle
+// version before it goes live; the dnsdist reader stays tinycdb.
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
 
 import { NxdError } from '../runtime/errors.ts';
@@ -127,15 +126,15 @@ export const iterateCdbRecords = function* iterateCdbRecords(
   return recordCount;
 };
 
-// Count records from the 2048-byte header alone. Our writer sizes
-// every table to slotCount = max(1, records*2) (write.ts
-// SLOTS_PER_RECORD/MIN_TABLE_SLOTS), so the count is the sum of each
-// table's slotCount divided by two and rounded down. A slotCount-1 table is empty
-// and contributes 0. Reading only the header avoids opening a ~150 MB
-// blocklist.cdb for the check `Lists` row's domains figure. Table
-// pointers get parseCdbImage's bounds checks against the file size. Return
-// null on a missing, unreadable, short, or invalid file, in the same
-// tolerant way as readIfExists.
+// Count records from the 2048-byte header alone — reading only the
+// header avoids opening a ~150 MB blocklist.cdb for the check `Lists`
+// row's domains figure. Our writer sizes every table to
+// slotCount = max(1, records*2) (write.ts
+// SLOTS_PER_RECORD/MIN_TABLE_SLOTS), so the count is each table's
+// slotCount halved and summed; a slotCount-1 table contributes 0. Table
+// pointers get parseCdbImage's bounds checks. Returns null on a missing,
+// unreadable, short, or invalid file, in the same tolerant way as
+// readIfExists.
 export const readCdbRecordCount = (path: string): number | null => {
   let fileDescriptor: number;
   try {
