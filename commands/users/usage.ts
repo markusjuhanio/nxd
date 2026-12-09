@@ -10,6 +10,7 @@ import {
   formatThousands,
   padLeft,
 } from '../../core/pure/format.ts';
+import { isValidAccountId } from '../../core/pure/validate.ts';
 import { isMainModule, runEntry } from '../../core/runtime/cli.ts';
 import { NxdError } from '../../core/runtime/errors.ts';
 
@@ -45,13 +46,18 @@ export const main = (
 ): number => {
   const raw = args[0] || '1'; // unset or empty means 1
   const days = /^[0-9]+$/.test(raw) ? Number(raw) : null;
+  const accountId = args[1] || undefined;
   // 3660 is generous; per-profile rows older than 90 days are trimmed,
   // while the service total stays longer
   if (days === null || days < 1 || days > 3660) {
     throw new NxdError('invalid', 'days must be a number, 1-3660');
   }
 
-  const d = getUsage(ctx, days);
+  if (accountId !== undefined && !isValidAccountId(accountId)) {
+    throw new NxdError('invalid', `invalid account ID: ${accountId}`);
+  }
+
+  const d = getUsage(ctx, days, accountId);
 
   // build the window label; the raw arg prints as typed, so '007'
   // prints "last 007 days"
