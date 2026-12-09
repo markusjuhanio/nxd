@@ -1,3 +1,45 @@
+## [2026-12-09 15:52] [nxd] [main] core style batch 2 — command runtime
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 2 covers the command runtime files.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-2-command-runtime.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-2-command-runtime.md) — owner approved; `check-plan.sh` prints `plan ok`.
+- Cleans comments and internal-only names in `cli.ts`, `context.ts` and `config.ts`; exported behavior, paths, types and file formats stay unchanged.
+- Marks Batch 2 as in progress in `docs/plans/roadmap.md`.
+
+**Walkthrough Summary**:
+- Three read-only surveys mapped consumers, tests and docs; the parent read the target files, focused tests, KI sections and representative consumers.
+- Implemented the cleanup with no exported-name, path, output, wire, store or deploy-format change.
+- `confirm`, `confirmOrCancel`, `isMainModule`, `runMain`, `runEntry`, `caddyEnvironment` and `serverContext` keep the same contracts.
+
+**Evidence**:
+- Verified: owner approved the plan this session.
+- Verified: focused runtime/deploy tests pass 78/78 — command output this session.
+- Verified: `npm run check` green — typecheck, eslint, prettier, 803/803 tests — command output this session.
+- Verified: change review #1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; every batch ends with a concise practical Finnish walkthrough keeping identifiers, paths and technical terms in English; do not overwrite the older unrelated work-log edits.
+
+**Current Status / TODOs**:
+- [x] survey + plan approval
+- [x] implement Batch 2
+- [x] `npm run check` green
+- [x] change review
+- [ ] handoff with Finnish walkthrough
+- [ ] owner approves commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/runtime/{cli,context,config}.ts, docs/plans/roadmap.md, docs/work-log.md, .agents/plans/core-style-batch-2-command-runtime.md, .agents/reports/verification-findings.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-2-command-runtime.md
+**Git Context**: `4e59d60` start core style batch series (head)
+**Cycle**: Started 2026-12-09 15:12; Finished -; Plan rounds 0 (Complexity 3, self-check); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 15:07] [nxd] [main] core style batch 1 — runtime base
 
 **Objective & Rationale**: owner request — start a 23-batch zero-behavior cleanup of `core/`; Batch 1 covers the four runtime base files.

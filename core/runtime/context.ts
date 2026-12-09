@@ -1,40 +1,20 @@
 import type { DotQuery } from '../dnsdist/dot.ts';
 import type { ListFetch } from '../lists/fetch.ts';
-// Every server path in one object. Commands take a ServerContext so tests
-// run against a temp-dir copy; entry points never construct one, they get
-// serverContext from runEntry (core/runtime/cli.ts).
 import type { ListCategory } from '../store/tables/lists.ts';
 import type { DynamicDnsFetch } from '../system/dyndns.ts';
 import type { UpdateCheckFetch } from '../system/updates.ts';
 import type { Runner } from './exec.ts';
 
-// Test-only overrides — production (serverContext) sets none; each use
-// site falls back to its real default with `??`, so the fallback stays
-// next to the code that owns it.
 export interface ServerDependencies {
-  // test hooks for the lifecycle commands' injected dependencies (production
-  // defaults: fetch / the node:http2 DoH probe / timers setTimeout)
   dohProbe?: (sni: string) => Promise<number>;
-  // test hook: the in-process DoT probe (production default dotQuery in
-  // core/dnsdist/dot.ts — the profile SNI stays out of child argv)
   dotQuery?: DotQuery;
-  // test hook: updateDynHost's OVH fetcher (production default fetch —
-  // same pattern as updateFetch)
   dynamicDnsFetch?: DynamicDnsFetch;
-  // test hook: the updateLists fetcher (production default fetch —
-  // same pattern as dynamicDnsFetch/updateFetch)
   listFetch?: ListFetch;
-  // test hook: the updateLists per-list download cap (production default
-  // MAX_LIST_BYTES in core/lists/fetch.ts)
   listMaxBytes?: number;
-  // test hook: the updateLists source catalog (production default
-  // LIST_SOURCES in core/lists/sources.ts)
   listSources?: ReadonlyMap<string, ListCategory>;
-  nowMilliseconds?: number; // test hook: fixes "now" for date-dependent commands
-  runner?: Runner; // test hook: fake child_process for exec.run/pipe/stream
+  nowMilliseconds?: number;
+  runner?: Runner;
   sleep?: (ms: number) => Promise<void>;
-  // test hook: refreshUpdateStatus' GitHub/versions fetcher (production default
-  // fetch — same pattern as dynamicDnsFetch/dohProbe)
   updateFetch?: UpdateCheckFetch;
 }
 
@@ -42,11 +22,8 @@ export interface ServerContext {
   adminAuditDir: string;
   backupMountDir: string;
   backupRecipient: string;
-  // the backup-path existence filter and the tar extraction share one
-  // root; tests point it at a temp-dir fixture tree
   backupRoot: string;
   binDir: string;
-  // the versioned cdb bundle (v<n>/ dirs + `current`)
   bundleDir: string;
   caddyAcmeDir: string;
   caddyfile: string;
@@ -59,12 +36,8 @@ export interface ServerContext {
   dependencies: ServerDependencies;
   deployLog: string;
   deployStateDir: string;
-  // the bundle version dnsdist's maintenance() reports it loaded
-  // (check's Bundle row compares it with readCurrentBundleVersion)
   dnsdistBundleVersion: string;
   dnsdistConf: string;
-  // dnsdist's DoH usage dump (`last=` + per-minute req buckets),
-  // maintenance()-written like bundle.version/upstream — check's USAGE row
   dnsdistDoh: string;
   dnsdistTlsDir: string;
   dnsdistUpstream: string;
@@ -115,8 +88,8 @@ export const serverContext: ServerContext = {
   dnsdistDoh: '/run/dnsdist/doh',
   dnsdistTlsDir: '/etc/dnsdist/tls',
   dnsdistUpstream: '/run/dnsdist/upstream',
-  // fixed list — no env override (the root tool must not be steered by
-  // env); tests set context.fileCheckPaths.
+  // Fixed list: the root file check must not be steered by environment
+  // variables.
   fileCheckPaths: [
     '/etc/ssh',
     '/etc/caddy',

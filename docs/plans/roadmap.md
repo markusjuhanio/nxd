@@ -333,7 +333,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 **Core style batch series** — owner-approved split 2026-12-09: 23 small zero-behavior batches cover all 83 `core/**/*.ts` files exactly once. Each batch is its own Planned task, change review and commit. Series rule: every batch completion must end with a concise, practical walkthrough in Finnish; keep code identifiers, file paths and technical terms in English; explain the inputs, step-by-step flow and outputs of the refactored files. Batch order:
 
 - **B1 runtime base** — **in progress** — `core/runtime/node.ts`, `core/runtime/errors.ts`, `core/runtime/bin.ts`, `core/runtime/signals.ts`
-- **B2 command runtime** — open — `core/runtime/cli.ts`, `core/runtime/context.ts`, `core/runtime/config.ts`
+- **B2 command runtime** — **in progress** — `core/runtime/cli.ts`, `core/runtime/context.ts`, `core/runtime/config.ts`
 - **B3 process and file primitives** — open — `core/runtime/exec.ts`, `core/runtime/exec-pipe.ts`, `core/runtime/exec-stream.ts`, `core/runtime/fsx.ts`
 - **B4 pure shared helpers** — open — `core/pure/validate.ts`, `core/pure/format.ts`, `core/pure/doh.ts`
 - **B5 store engine** — open — `core/store/db.ts`, `core/store/schema.ts`, `core/store/guards.ts`, `core/store/rows.ts`

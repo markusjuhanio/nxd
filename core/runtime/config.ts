@@ -1,13 +1,9 @@
-// Parse KEY=VALUE environment files. Consumers: server/config.env (DOMAIN=...),
-// /etc/ovh-dynhost.env and /etc/caddy/ovh.env; the subset below covers
-// what those files use.
 import type { ServerContext } from './context.ts';
 
 import { readIfExists } from './fsx.ts';
 
-// Every KEY= line's remainder, newline-joined with no trailing newline.
-// Shared by the KEY= status-file readers (checks/probes.ts,
-// checks/status.ts, system/updates.ts).
+// Returns every KEY= remainder joined by newlines, with trailing newlines
+// removed.
 export const extractValuesForKey = (text: string, key: string): string => {
   const keyPattern = new RegExp(`^${key}=(.*)$`, 'gm');
   return [...text.matchAll(keyPattern)]
@@ -16,9 +12,9 @@ export const extractValuesForKey = (text: string, key: string): string => {
     .replace(/\n+$/, '');
 };
 
-// "KEY=value" / "export KEY=value" lines; non-matching lines are
-// skipped. The value is trimmed, extra `=` stay in it, a matched
-// quote pair strips, else a trailing ` #` comment is cut.
+// Parses KEY=value and export KEY=value lines; skips all other lines.
+// Values are trimmed; a matching quote pair strips, otherwise a trailing
+// ` #` comment is cut.
 export const parseEnvironmentFile = (
   text: string,
 ): Record<string, string | undefined> => {
@@ -48,10 +44,8 @@ export const parseEnvironmentFile = (
   return values;
 };
 
-// The environment Caddy runs with — its two systemd EnvironmentFiles merged
-// later-wins; a missing file only loses its vars. Shared by deploy's
-// `caddy adapt` gate and update-caddy's `caddy validate` so both check
-// what the service loads.
+// Merges configEnv then caddyOvhEnv; later values win and missing files
+// contribute nothing.
 export const caddyEnvironment = (
   context: ServerContext,
 ): Record<string, string> => {

@@ -1,14 +1,5 @@
 import type { Readable } from 'node:stream';
 
-// The entry-point convention every commands/**/*.ts file copies:
-//
-//   if (isMainModule(import.meta.url)) {
-//     await runEntry({ needsRoot: true, main });
-//   }
-//
-// runEntry does the shared preamble: Node major check, sudo re-exec for
-// root-only commands, then main(context, commandArguments, streams) and process.exit(code).
-// isMainModule keeps `main` importable by tests without running the command.
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -23,7 +14,7 @@ import { assertRequiredNodeMajor } from './node.ts';
 
 export interface CommandStreams {
   stderr: { write(chunk: string): unknown };
-  stdin?: Readable; // input for the confirm prompts
+  stdin?: Readable;
   stdout: { write(chunk: string): unknown };
   stdoutIsTerminal?: boolean;
 }
@@ -35,9 +26,8 @@ export const processStreams: CommandStreams = {
   stdoutIsTerminal: process.stdout.isTTY,
 };
 
-// The `  <label> · <value>` row the check/scan commands print. The
-// factory fixes each command's column width once; a label longer than
-// width is never truncated (padRight only pads).
+// Builds the shared `  <label> · <value>` row writer.
+// Long labels are not truncated.
 export const createRowWriter = (
   streams: CommandStreams,
   width: number,
@@ -55,13 +45,9 @@ export type CommandMain = (
 
 export type ConfirmResult = 'eof' | 'no' | 'yes';
 
-// Shared prompt input reader. It reads raw bytes up to the first newline
-// or the end of the stream, then returns the first line and whether a
-// newline was seen. Only spaces and tabs are trimmed. A carriage return
-// stays in the answer, so 'y\r' is not a yes answer.
-// This does not use node:readline because readline also reports trailing
-// input without a newline as a line. That would change piped-input behavior.
-// The prompt is written only when input is a terminal.
+// Reads raw input through the first newline; an unterminated line stays
+// distinguishable. Only spaces and tabs are trimmed, so a carriage return
+// stays in the answer. The prompt is written only for terminal input.
 const readAnswer = async (
   streams: CommandStreams,
   prompt: string,
@@ -86,7 +72,7 @@ const readAnswer = async (
       }
     }
   } catch {
-    /* a broken input stream is treated as end of input */
+    // Treat broken input as end of input.
   }
 
   const line = Buffer.concat(chunks)
@@ -96,15 +82,10 @@ const readAnswer = async (
   return { line, sawNewline };
 };
 
-const YES_RE = /^[yY]([eE][sS])?$/;
+const YES_PATTERN = /^[yY]([eE][sS])?$/;
 
-// Answers a yes/no prompt. Three outcomes because a stream that ends
-// before a newline — even after partial data — returns 'eof', so callers
-// can exit silently with no 'cancelled' line; otherwise the trimmed line
-// is 'yes' when it matches /^[yY]([eE][sS])?$/ and 'no' when it does not.
-// { eofPartial: true } keeps the partial line on EOF instead: the yes
-// regex still runs (empty → 'no', bare 'y' → 'yes') and 'eof' is never
-// returned — deploy's apply prompt is the only caller that passes it.
+// Returns 'eof' when input ends before a newline, unless eofPartial keeps
+// the partial answer. Otherwise the trimmed line is tested as yes or no.
 export const confirm = async (
   streams: CommandStreams,
   prompt: string,
@@ -114,13 +95,10 @@ export const confirm = async (
   if (!sawNewline && options?.eofPartial !== true) {
     return 'eof';
   }
-  return YES_RE.test(line) ? 'yes' : 'no';
+  return YES_PATTERN.test(line) ? 'yes' : 'no';
 };
 
-// The shared tail of the yes/no command prompts: 'yes' → true, 'no'
-// prints 'cancelled' and returns false, 'eof' (input ended before a
-// newline, even after partial data) returns false silently — piped or
-// closed input prints no 'cancelled' line.
+// Prints 'cancelled' only for an explicit no; eof stays silent.
 export const confirmOrCancel = async (
   streams: CommandStreams,
   prompt: string,
@@ -132,8 +110,7 @@ export const confirmOrCancel = async (
   return answer === 'yes';
 };
 
-// argv[1] may be a symlink (/usr/local/bin/x → /opt/nxd/commands/…/x.ts);
-// compare realpaths so both invocation forms count as "the main module".
+// Compare realpaths so a symlinked command path still matches.
 export const isMainModule = (moduleUrl: string): boolean => {
   const entry = process.argv.at(1);
   if (entry === undefined) {
@@ -146,10 +123,8 @@ export const isMainModule = (moduleUrl: string): boolean => {
   }
 };
 
-// The one error → exit-code + stderr mapping every command goes through:
-// a thrown NxdError or any other value prints errorText and exits 1; a
-// failed child program (ExecError) exits with the child's own exit code.
-// runEntry uses it, and command tests call it directly.
+// Returns the command result; a thrown error prints to stderr and becomes
+// an exit code.
 export const runMain = async (
   main: CommandMain,
   context: ServerContext,
@@ -164,14 +139,12 @@ export const runMain = async (
   }
 };
 
-// Re-exec this entry point under sudo when not root. sudo gets the
-// resolved .ts path + node binary explicitly so PATH and the symlinked
-// /usr/local/bin name do not matter.
-// Never returns: exits with the elevated child's status.
+// Re-exec the resolved entry under sudo and exit with the elevated child's
+// status.
 const rerunWithSudo = async (): Promise<never> => {
-  const script = realpathSync(process.argv[1] ?? '');
+  const entryPath = realpathSync(process.argv[1] ?? '');
   const result = await run(
-    [programPaths.sudo, process.execPath, script, ...process.argv.slice(2)],
+    [programPaths.sudo, process.execPath, entryPath, ...process.argv.slice(2)],
     { allowFail: true, stderr: 'inherit', stdin: 'inherit', stdout: 'inherit' },
   );
   process.exit(exitCodeForChildResult(result));
@@ -182,9 +155,8 @@ export const runEntry = async (options: {
   needsRoot: boolean;
 }): Promise<void> => {
   assertRequiredNodeMajor();
-  // a closed pipe (`file-check | head -n1` in check-all) kills the writer
-  // silently; Node reports it as an async 'error' on stdout → exit quietly
-  // instead of an uncaught stack trace
+  // A closed pipe reports EPIPE asynchronously; exit quietly like a normal
+  // command-line writer instead of printing a stack trace.
   process.stdout.on('error', (error: NodeJS.ErrnoException) => {
     if (error.code === 'EPIPE') {
       process.exit(0);
@@ -205,11 +177,11 @@ export const runEntry = async (options: {
     process.exit(1);
   }
 
-  const code = await runMain(
+  const exitCode = await runMain(
     options.main,
     serverContext,
     process.argv.slice(2),
     processStreams,
   );
-  process.exit(code);
+  process.exit(exitCode);
 };
