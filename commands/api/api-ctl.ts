@@ -103,17 +103,17 @@ export const main = async (
   const inputAction = args[0] as ActionKey;
   const inputArgs: string[] = args.slice(1);
 
-  if (!Object.hasOwn(allowedActions, inputAction)) {
-    throw new NxdError('forbidden', 'action not allowed');
-  }
-
-  const entry = allowedActions[inputAction];
-
-  if (!entry.isValidArgs(inputArgs)) {
-    throw new NxdError('invalid', 'bad arguments');
-  }
-
   try {
+    if (!Object.hasOwn(allowedActions, inputAction)) {
+      throw new NxdError('forbidden', 'action not allowed');
+    }
+
+    const entry = allowedActions[inputAction];
+
+    if (!entry.isValidArgs(inputArgs)) {
+      throw new NxdError('invalid', 'bad arguments');
+    }
+
     io.stdout.write(`${JSON.stringify(await entry.action(ctx, inputArgs))}\n`);
     return 0;
   } catch (err) {

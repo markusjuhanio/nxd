@@ -48,14 +48,24 @@ void test('api-ctl rejects bad arguments', async () => {
   const noArgs = makeIo();
   assert.equal(await runMain(main, ctx, [], noArgs.io), 1);
   assert.equal(stderrText(noArgs.err), 'action not allowed\n');
+  // the JSON error line lets ctl() propagate the kind to the API
+  assert.deepEqual(JSON.parse(stdoutText(noArgs.out)), {
+    error: { kind: 'forbidden', message: 'action not allowed' },
+  });
 
   const extra = makeIo();
   assert.equal(await runMain(main, ctx, ['check', 'extra'], extra.io), 1);
   assert.equal(stderrText(extra.err), 'bad arguments\n');
+  assert.deepEqual(JSON.parse(stdoutText(extra.out)), {
+    error: { kind: 'invalid', message: 'bad arguments' },
+  });
 
   const unknown = makeIo();
   assert.equal(await runMain(main, ctx, ['bogus'], unknown.io), 1);
   assert.equal(stderrText(unknown.err), 'action not allowed\n');
+  assert.deepEqual(JSON.parse(stdoutText(unknown.out)), {
+    error: { kind: 'forbidden', message: 'action not allowed' },
+  });
 });
 
 void test('api-ctl getAccount prints the account JSON', async () => {
