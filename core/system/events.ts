@@ -1,9 +1,8 @@
-// core/system/events.ts — real-time view of DoT, VPN, web, firewall
-// and rate-limit events. Streams run as stream() children with line
-// parsers in JS; the polls run as intervals. stream()'s killOnExit
-// hooks kill everything on process exit/signals. One journalctl -k
-// stream feeds the kernel-log matchers; access-log lines parse through
-// parseCaddyLogEntry (JSON.parse).
+// core/system/events.ts — real-time view of DoT, VPN, web, firewall and
+// rate-limit events. Streams run as stream() children with JS line
+// parsers, polls run as intervals; stream()'s killOnExit kills all on
+// exit/signals. One journalctl -k stream feeds the kernel-log matchers;
+// access-log lines parse through parseCaddyLogEntry.
 import type { ServerContext } from '../runtime/context.ts';
 import type { StreamHandle } from '../runtime/exec-stream.ts';
 
@@ -145,11 +144,14 @@ export const streamLiveEvents = async (
           uri = uri.replace(/\/p-[A-Za-z0-9_-]+/g, '/p-***');
           uri = clipToMaxLength(uri, WEB_URI_MAX_LENGTH);
 
-          const color = /^[45]/.test(code)
-            ? `${ANSI_ESCAPE}[33m`
-            : Number(code) === 0
-              ? `${ANSI_ESCAPE}[2m`
-              : `${ANSI_ESCAPE}[32m`;
+          let color: string;
+          if (/^[45]/.test(code)) {
+            color = `${ANSI_ESCAPE}[33m`;
+          } else if (Number(code) === 0) {
+            color = `${ANSI_ESCAPE}[2m`;
+          } else {
+            color = `${ANSI_ESCAPE}[32m`;
+          }
           const tag = stripControlCharacters(await tagger.tagIp(ip)); // PTR-derived — remote-controlled text
           emit(
             `${formatTimeOfDay(timestamp * 1000)}  ${color}WEB   ${code} ${method} ${uri} · ${ip} · ${tag}${ANSI_ESCAPE}[0m`,

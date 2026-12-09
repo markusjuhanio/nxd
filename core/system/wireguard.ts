@@ -1,6 +1,6 @@
 // core/system/wireguard.ts — PiVPN WireGuard shared-key inventory,
-// rotation, verification and rollback. Secret values stay inside process
-// memory and root-only files; command output carries states and paths only.
+// rotation, verification and rollback. Secrets stay in process memory and
+// root-only files; output carries states and paths only.
 import {
   chmodSync,
   chownSync,
@@ -447,14 +447,18 @@ export const inventoryPreSharedKeys = async (
     let clientCopyState: WireGuardInventoryRow['clientCopyState'] = 'missing';
     if (expected !== null) {
       const runtimeValue = runtime.pskByPublicKey.get(peer.publicKey) ?? null;
+      let runtimeState: WireGuardInventoryRow['preSharedKeyState'];
+      if (runtimeValue === null) {
+        runtimeState = 'missing';
+      } else if (runtimeValue === expected) {
+        runtimeState = 'ok';
+      } else {
+        runtimeState = 'different';
+      }
       preSharedKeyState = worstPreSharedKeyState([
         keyFileState(context, peer.name, expected),
         clientConfigState(clientPath(context, peer.name), expected),
-        runtimeValue === null
-          ? 'missing'
-          : runtimeValue === expected
-            ? 'ok'
-            : 'different',
+        runtimeState,
       ]);
       clientCopyState = transferConfigState(context, peer.name, expected);
     }

@@ -1,3 +1,45 @@
+## [2026-12-09 22:11] [nxd] [main] core style batch 23 — network events and WireGuard
+
+**Objective & Rationale**: owner request — last of the 23-batch zero-behavior cleanup of `core/`; Batch 23 covers the three files `core/system/events.ts`, `core/system/wireguard.ts` and `core/pure/wireguard.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-23-network-events-and-wireguard.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-23-network-events-and-wireguard.md) — owner pre-approved implementation.
+- Tightens the file headers keeping every fact, and flattens the two nested-ternary picks — the WEB `color` pick in `streamLiveEvents` and the runtime `preSharedKeyState` pick in `inventoryPreSharedKeys` — into `if`/`else` on the same conditions.
+- Marks Batch 23 as in progress in `docs/plans/roadmap.md`.
+
+**Walkthrough Summary**:
+- Implemented the cleanup with no exported-name, emit-line, color, clip, stream-argv, poll-interval, parse-rule, state, mode, error, or output change.
+- Tightened the `events.ts` and `wireguard.ts` headers keeping every fact; the `core/pure/wireguard.ts` header already fit; all useful spec comments kept; both value picks now read as `if`/`else` on the same conditions.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `node --check` clean on all three files — command output this session.
+- Verified: focused tests pass 42/42 — command output this session.
+- Verified: `npm run check` green — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; owner waived Finnish walkthroughs for the remaining batches — use short plain-English summaries; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 23
+- [x] `npm run check` green
+- [x] change review
+- [x] handoff with walkthrough
+- [ ] commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/system/{events,wireguard}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-23-network-events-and-wireguard.md
+**Git Context**: `74aef8c` refactor system services (head)
+**Cycle**: Started 2026-12-09 22:11; Finished -; Plan rounds 0 (Complexity 3, plan review skipped); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 22:07] [nxd] [main] core style batch 22 — system services and public output
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 22 covers the three files `core/system/caddy.ts`, `core/system/command-list.ts` and `core/system/status-page.ts`.

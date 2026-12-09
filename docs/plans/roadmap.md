@@ -354,7 +354,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **B20 check files and status** — **in progress** — `core/checks/files.ts`, `core/checks/lists.ts`, `core/checks/since.ts`, `core/checks/status.ts`
 - **B21 backup and recovery operations** — **in progress** — `core/system/backups.ts`, `core/system/restore.ts`, `core/system/jobs.ts`, `core/system/updates.ts`
 - **B22 system services and public output** — **in progress** — `core/system/caddy.ts`, `core/system/command-list.ts`, `core/system/status-page.ts`
-- **B23 network events and WireGuard** — open — `core/system/events.ts`, `core/system/wireguard.ts`, `core/pure/wireguard.ts`
+- **B23 network events and WireGuard** — **in progress** — `core/system/events.ts`, `core/system/wireguard.ts`, `core/pure/wireguard.ts`
 
 ## 10. `why`: show the source list behind a blocked domain
 
