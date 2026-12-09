@@ -78,7 +78,7 @@ export const getUserProfile = (fastify: FastifyInstance) => {
 
 export const getUsage = (fastify: FastifyInstance) => {
   fastify.get<{ Params: AccountUsageParams }>(
-    '/accounts/:accountId/usage',
+    '/accounts/:accountId/usage/:days',
     { schema: accountUsageSchema },
     async (request, reply) => {
       const { accountId, days } = request.params;
@@ -97,4 +97,5 @@ export const userRoutes = [
   getAccountUsers,
   getAccountUser,
   getUserProfile,
+  getUsage,
 ];
