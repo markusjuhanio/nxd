@@ -1,3 +1,46 @@
+## [2026-12-09 18:45] [nxd] [main] core style batch 12 — network update jobs
+
+**Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 12 covers the network update files `core/lists/fetch.ts`, `core/dnsdist/safesearch.ts`, `core/system/safesearch.ts` and `core/system/dyndns.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-style-batch-12-network-update-jobs.md](file:///Users/markus/nxd/.agents/plans/core-style-batch-12-network-update-jobs.md) — owner pre-approved implementation, commit and push; `check-plan.sh` prints `plan ok`.
+- Tightens the file headers in the four files and flattens the one nested ternary inside `countListNames` into `if`/`else` style; exported names, URLs, redirects, timeouts, caps, guards, commands, SafeSearch targets, DynHost hostnames, log format, errors and output stay unchanged.
+- Marks Batch 12 as in progress in `docs/plans/roadmap.md`.
+
+**Walkthrough Summary**:
+- Implemented the cleanup with no exported-name, URL, redirect, timeout, cap, guard, command, SafeSearch-target, DynHost-hostname, log-format, error or output change.
+- Tightened the `fetch.ts` file header and flattened the nested ternary inside `countListNames` into `if`/`else` with identical results; tightened the `dnsdist/safesearch.ts` and `system/safesearch.ts` headers; tightened the `dyndns.ts` header and normalized its lowercase helper comments keeping every fact.
+
+**Evidence**:
+- Verified: owner pre-approved implementation, commit, push and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: `node --check` clean on all four files — command output this session.
+- Verified: focused tests pass 74/74 — command output this session.
+- Verified: `npm run check` green — 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; every batch ends with a concise practical Finnish walkthrough keeping identifiers, paths and technical terms in English.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 12
+- [x] `npm run check` green
+- [x] change review
+- [x] handoff with Finnish walkthrough
+- [ ] commit + push
+
+**Blockers**: None
+
+**Files Modified**: core/lists/fetch.ts, core/dnsdist/safesearch.ts, core/system/{safesearch,dyndns}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-style-batch-12-network-update-jobs.md
+**Git Context**: `fd85631` refactor list rules and catalogs (head)
+**Cycle**: Started 2026-12-09 18:45; Finished -; Plan rounds 0 (Complexity 3, self-check); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Not Verified
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 18:38] [nxd] [main] core style batch 11 — list rules and catalogs
 
 **Objective & Rationale**: owner request — continue the 23-batch zero-behavior cleanup of `core/`; Batch 11 covers the list rule and catalog files `blocklist.ts`, `sources.ts`, `whitelist.ts` and `provenance.ts`.

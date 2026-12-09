@@ -1,22 +1,18 @@
-// core/lists/fetch.ts — the blocklist fetcher. A run starts by syncing the
-// lists table from the source catalog (LIST_SOURCES), then every lists row is
-// downloaded to listsDir/buildListFileName(url). A file:// URL reads the
-// deployed file under the lists source directory only, and only a regular
-// file, not a link. Other URLs go through fetch with a 120-second timeout and
-// redirects followed one hop at a time; every hop must stay on https.
+// core/lists/fetch.ts — the blocklist fetcher. A run syncs the lists table
+// from the source catalog (LIST_SOURCES), then downloads every lists row to
+// listsDir/buildListFileName(url). A file:// URL reads a regular file under
+// the lists source directory only; other URLs go through fetch with a
+// 120-second timeout, redirects followed one hop at a time on https only.
 //
-// A fetched file replaces the previous one atomically, and only when the
-// content changed. A fetch or read error, a fetched list with zero name-shaped
-// lines (an empty file:// list is legitimate because the repository owns it),
-// or a fetched list under a third of the stored name_count keeps the last good
-// file and records last_error. file:// lists skip the shrink guard because the
-// repository owns their size. Success stamps last_ok and name_count and clears
-// last_error. The status updates land in one writeStore transaction, and
-// orphan *.txt files whose URL is gone from the table are removed.
-//
-// The run ends with a blocklist.cdb rebuild because the fetch just changed the
-// input files, so the bundle refresh is part of the same command. A failed
-// rebuild exits non-zero, but the fetched data stays committed.
+// A fetched file replaces the previous one atomically and only on change. A
+// fetch or read error, a fetched list with zero name-shaped lines, or a
+// fetched list under a third of the stored name_count keeps the last good
+// file and records last_error; file:// lists skip both guards because the
+// repository owns them. Success stamps last_ok and name_count and clears
+// last_error. All status updates land in one writeStore transaction, orphan
+// *.txt files are swept, and a non-empty run ends with a blocklist.cdb
+// rebuild — a failed rebuild exits non-zero but the fetched data stays
+// committed.
 import { lstatSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -102,10 +98,11 @@ export const countListNames = (text: string): number => {
       name = line.slice(2, terminatorIndex);
     } else {
       const fields = line.split(/\s+/);
-      name =
-        /^[0-9a-fA-F.:]+$/.test(fields[0] ?? '') && fields.length > 1
-          ? (fields[1] ?? '')
-          : (fields[0] ?? '');
+      if (/^[0-9a-fA-F.:]+$/.test(fields[0] ?? '') && fields.length > 1) {
+        name = fields[1] ?? '';
+      } else {
+        name = fields[0] ?? '';
+      }
     }
 
     if (isValidDomainName(name)) {
