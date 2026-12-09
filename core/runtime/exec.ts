@@ -73,7 +73,7 @@ const childFailureMessage = (init: {
   return `${command} exited with code ${init.code}`;
 };
 
-// Returns the shell exit status for a child result: the child's code,
+// returns the shell exit status for a child result: the child's code,
 // 128 plus the signal number for a signal death, or 1 when neither exists.
 export const exitCodeForChildResult = (childResult: {
   code: number | null;
@@ -88,7 +88,7 @@ export const exitCodeForChildResult = (childResult: {
   return 128 + constants.signals[childResult.signal];
 };
 
-// Minimal spawn-shaped surface so tests can inject fakes; the default wraps
+// minimal spawn-shaped surface so tests can inject fakes; the default wraps
 // node:child_process. argv[0] is the program, the rest are its arguments.
 export interface SpawnedChild {
   kill(signal?: NodeJS.Signals | number): boolean;
@@ -126,7 +126,7 @@ const SHELLS = new Set([
   'tcsh',
 ]);
 
-// Checks only argv[0]; launcher-wrapped forms such as `env sh` stay outside
+// checks only argv[0]; launcher-wrapped forms such as `env sh` stay outside
 // this guard by design.
 const isShellProgram = (argv: readonly string[]): boolean => {
   return argv.length > 0 && SHELLS.has(basename(argv[0]).toLowerCase());
@@ -207,23 +207,17 @@ export interface LaunchedChild {
 }
 
 export const launchChild = (config: LaunchConfig): LaunchedChild => {
-  const launchedChild = {} as LaunchedChild;
-  launchedChild.timedOut = false;
-  launchedChild.outputLimit = false;
-  launchedChild.spawnError = null;
-  launchedChild.stdoutBuf = createCollectedBuffer(
-    config.collectStdout ? config.maxBufferBytes : undefined,
-  );
-  launchedChild.stderrBuf = createCollectedBuffer(
-    config.collectStderr ? config.maxBufferBytes : undefined,
-  );
-
   const child = config.runner.spawn(config.argv, {
     cwd: config.cwd,
     env: config.env,
     stdio: [config.stdin, config.stdout, config.stderr],
   });
-  launchedChild.child = child;
+  const stdoutBuf = createCollectedBuffer(
+    config.collectStdout ? config.maxBufferBytes : undefined,
+  );
+  const stderrBuf = createCollectedBuffer(
+    config.collectStderr ? config.maxBufferBytes : undefined,
+  );
 
   const sendSignal = (signalName: NodeJS.Signals) => {
     try {
@@ -234,7 +228,7 @@ export const launchChild = (config: LaunchConfig): LaunchedChild => {
   };
 
   let killTimer: NodeJS.Timeout | undefined;
-  launchedChild.kill = () => {
+  const kill = () => {
     sendSignal('SIGTERM');
     killTimer = setTimeout(() => {
       sendSignal('SIGKILL');
@@ -242,10 +236,25 @@ export const launchChild = (config: LaunchConfig): LaunchedChild => {
     killTimer.unref();
   };
 
+  const done = Promise.withResolvers<{
+    code: number | null;
+    signal: NodeJS.Signals | null;
+  }>();
+  const launchedChild: LaunchedChild = {
+    child,
+    done: done.promise,
+    kill,
+    outputLimit: false,
+    spawnError: null,
+    stderrBuf,
+    stdoutBuf,
+    timedOut: false,
+  };
+
   if (config.stdin === 'pipe') {
     child.stdin?.on('error', doNothing); // EPIPE when the child exits before reading
     if (config.input !== undefined) {
-      // exec.ts owns input stdin: write the data, then EOF. With no input,
+      // exec.ts owns input stdin: write the data, then EOF. with no input,
       // pipe() owns the stream and feeds it.
       child.stdin?.write(config.input);
       child.stdin?.end();
@@ -280,36 +289,31 @@ export const launchChild = (config: LaunchConfig): LaunchedChild => {
     timeoutTimer.unref();
   }
 
-  launchedChild.done = new Promise((resolve) => {
-    let settled = false;
-    const finish = (code: number | null, signalName: NodeJS.Signals | null) => {
-      if (settled) {
-        return;
-      }
-      settled = true;
+  let settled = false;
+  const finish = (code: number | null, signalName: NodeJS.Signals | null) => {
+    if (settled) {
+      return;
+    }
+    settled = true;
 
-      if (timeoutTimer) {
-        clearTimeout(timeoutTimer);
-      }
-      if (killTimer) {
-        clearTimeout(killTimer);
-      }
+    if (timeoutTimer) {
+      clearTimeout(timeoutTimer);
+    }
+    if (killTimer) {
+      clearTimeout(killTimer);
+    }
 
-      if (
-        launchedChild.stdoutBuf.exceeded ||
-        launchedChild.stderrBuf.exceeded
-      ) {
-        launchedChild.outputLimit = true;
-      }
+    if (launchedChild.stdoutBuf.exceeded || launchedChild.stderrBuf.exceeded) {
+      launchedChild.outputLimit = true;
+    }
 
-      resolve({ code, signal: signalName });
-    };
+    done.resolve({ code, signal: signalName });
+  };
 
-    child.on('close', finish);
-    child.on('error', (error) => {
-      launchedChild.spawnError = error;
-      finish(null, null);
-    });
+  child.on('close', finish);
+  child.on('error', (error) => {
+    launchedChild.spawnError = error;
+    finish(null, null);
   });
 
   return launchedChild;
@@ -374,7 +378,7 @@ export const run = async (
   });
 
   if (stderrMode === 'merge' && launchedChild.child.stderr) {
-    // Route stderr into the stdout destination in arrival order.
+    // route stderr into the stdout destination in arrival order.
     launchedChild.child.stderr.on('error', doNothing);
     launchedChild.child.stderr.on('data', (chunk: Buffer) => {
       if (collectStdout) {
@@ -400,7 +404,7 @@ export const run = async (
     stdout: collectStdout ? collectedBufferText(launchedChild.stdoutBuf) : '',
   };
 
-  // Spawn errors, timeouts and output-limit kills reject even with allowFail.
+  // spawn errors, timeouts and output-limit kills reject even with allowFail.
   const operationalFailure =
     launchedChild.spawnError !== null ||
     launchedChild.timedOut ||

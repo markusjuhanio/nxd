@@ -1,3 +1,52 @@
+## [2026-12-09 23:30] [nxd] [main] core boring batch 3 — process and file primitives
+
+**Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 3 covers `core/runtime/exec.ts`, `core/runtime/exec-pipe.ts`, `core/runtime/exec-stream.ts` and `core/runtime/fsx.ts`.
+
+**Implementation Plan Summary**:
+- Plan: [core-boring-batch-3-process-file-primitives.md](file:///Users/markus/nxd/.agents/plans/core-boring-batch-3-process-file-primitives.md) — owner pre-approved implementation; independent plan review round 2 had no findings; `check-plan.sh` prints `plan ok`.
+- Remove a partial-object type cast, flatten nested stream-mode choices, make stale lock removal explicit, and lowercase plain-English comments.
+- Strict TypeScript typing stays; no `any` drift and no process, pipe, stream, lock, error, timeout, output, export, or format change.
+
+**Walkthrough Summary**:
+- `launchChild` now builds one complete typed object literal; `Promise.withResolvers` supplies the `done` promise before the literal exists.
+- Pipe stdin/stdout mode selection now uses defaults plus explicit `if` statements instead of nested ternaries; the truth table is unchanged.
+- Middle-stage merged stderr is selected once and reused for piping and teardown.
+- Lock reclaim now computes the read-only `lockCanBeReclaimed` precondition separately, then calls `forceRemoveFile` as a visible mutation step.
+- 31 plain-English comments were lowercased across the four files; identifiers, output labels, and technical names keep their real casing.
+- `exec-stream.ts` needed only the comment casing edit; its control flow was already flat.
+
+**Evidence**:
+- Verified: owner pre-approved implementation and the batch series — owner message this session.
+- Verified: `check-plan.sh` prints `plan ok` — command output this session.
+- Verified: plan review round 2 no findings — `.agents/reports/plan-review-core-boring-batch-3.md` this session.
+- Verified: the pinned Node runtime exposes `Promise.withResolvers` — command output this session.
+- Verified: `node --check` clean on all four batch files — command output this session.
+- Verified: focused tests pass 38/38 — command output this session.
+- Verified: `npm run check` green after editing — typecheck + lint + prettier + 803/803 tests — command output this session.
+- Verified: change review round 1 no findings — `.agents/reports/verification-findings.md` this session.
+
+**Execution Rules**: zero behavior change; straight, linear, explicit code; lowercase plain-English comments while identifiers and technical names keep their real casing; owner pre-approved commit and push.
+
+**Current Status / TODOs**:
+- [x] plan approval
+- [x] implement Batch 3
+- [x] `npm run check` green
+- [x] change review
+- [ ] commit + push
+- [ ] owner deploy after the series or when convenient
+
+**Blockers**: None
+
+**Files Modified**: core/runtime/{exec,exec-pipe,exec-stream,fsx}.ts, docs/plans/roadmap.md, docs/work-log.md
+**Plan**: /Users/markus/nxd/.agents/plans/core-boring-batch-3-process-file-primitives.md
+**Git Context**: `097d2a8` refactor command runtime comments (head before this batch)
+**Cycle**: Started 2026-12-09 23:30; Finished -; Plan rounds 2 (Complexity 4, plan review run); Change rounds 1; Owner steps -/-
+
+**Verification Status**: Verified - No Issues
+**Pushed**: No
+**Deployed**: No
+**Status**: In progress
+
 ## [2026-12-09 23:19] [nxd] [main] core boring batch 2 — command runtime
 
 **Objective & Rationale**: owner request — continue the zero-behavior core boring-code cleanup; Batch 2 covers `core/runtime/cli.ts`, `core/runtime/context.ts` and `core/runtime/config.ts`.

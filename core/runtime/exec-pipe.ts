@@ -78,11 +78,14 @@ export const pipe = async (
   for (let index = 0; index < stages.length; index++) {
     const isFirst = index === 0;
     const isLast = index === lastIndex;
-    const stdinKind: 'ignore' | 'inherit' | 'pipe' = isFirst
-      ? options.input !== undefined
-        ? 'pipe'
-        : (options.first?.stdin ?? 'ignore')
-      : 'pipe';
+    let stdinKind: 'ignore' | 'inherit' | 'pipe' = 'pipe';
+    if (isFirst && options.input === undefined) {
+      stdinKind = options.first?.stdin ?? 'ignore';
+    }
+    let stdoutKind: 'pipe' | 'inherit' | 'ignore' = 'pipe';
+    if (isLast && lastStdoutMode !== 'capture') {
+      stdoutKind = lastStdoutMode;
+    }
     launchedStages.push({
       argv: stages[index],
       launchedChild: launchChild({
@@ -97,18 +100,18 @@ export const pipe = async (
         runner: options.runner ?? nodeProcessRunner,
         stderr: standardErrorStreamMode(stderrMode),
         stdin: stdinKind,
-        stdout: isLast ? (collectLastStdout ? 'pipe' : lastStdoutMode) : 'pipe',
+        stdout: stdoutKind,
         timeoutMs,
       }),
     });
   }
 
-  // Connect each stage's stdout to the next stage's stdin.
+  // connect each stage's stdout to the next stage's stdin.
   for (let index = 0; index < lastIndex; index++) {
     const source = launchedStages[index].launchedChild.child.stdout;
     const destination = launchedStages[index + 1].launchedChild.child.stdin;
     if (!source || !destination) {
-      // Close the next stdin and cut a started writer after a spawn failure.
+      // close the next stdin and cut a started writer after a spawn failure.
       try {
         source?.destroy();
         destination?.end();
@@ -122,16 +125,16 @@ export const pipe = async (
     destination.on('error', doNothing);
 
     const stageStderr = launchedStages[index].launchedChild.child.stderr;
-    if (stderrMode === 'merge' && stageStderr) {
-      pipeTwoSourcesTo(source, stageStderr, destination);
+    const mergedStderr = stderrMode === 'merge' ? stageStderr : null;
+    if (mergedStderr) {
+      pipeTwoSourcesTo(source, mergedStderr, destination);
     } else {
-      launchedStages[index].launchedChild.child.stderr?.on('error', doNothing);
+      stageStderr?.on('error', doNothing);
       source.pipe(destination);
     }
 
-    // Cut the feed when the destination dies, so the writer exits instead
+    // cut the feed when the destination dies, so the writer exits instead
     // of blocking on a dead pipe.
-    const mergedStderr = stderrMode === 'merge' ? stageStderr : null;
     const destinationClosed = () => {
       source.destroy();
       mergedStderr?.destroy();
@@ -141,7 +144,7 @@ export const pipe = async (
     next.on('error', destinationClosed);
     destination.on('error', destinationClosed);
 
-    // End the destination when the source dies before stream end.
+    // end the destination when the source dies before stream end.
     launchedStages[index].launchedChild.child.on('error', () => {
       try {
         destination.end();
@@ -151,7 +154,7 @@ export const pipe = async (
     });
   }
 
-  // The last stage's merged stderr joins its own stdout destination.
+  // the last stage's merged stderr joins its own stdout destination.
   const last = launchedStages[lastIndex].launchedChild;
   if (stderrMode === 'merge' && last.child.stderr) {
     last.child.stderr.on('error', doNothing);
@@ -188,7 +191,7 @@ export const pipe = async (
     stdout: collectLastStdout ? collectedBufferText(last.stdoutBuf) : '',
   };
 
-  // Operational failures reject on any stage. Exit-status failures follow
+  // operational failures reject on any stage. exit-status failures follow
   // pipefail: the last stage decides by default, or the rightmost failure.
   const hasOperationalFailure = (index: number): boolean => {
     const stage = launchedStages[index].launchedChild;
@@ -236,7 +239,7 @@ export const pipe = async (
   return { last: lastResult, stages: stageResults };
 };
 
-// Pipes two readable streams into one writable stream. The destination ends
+// pipes two readable streams into one writable stream. the destination ends
 // only after both sources end.
 const pipeTwoSourcesTo = (
   firstSource: Readable,

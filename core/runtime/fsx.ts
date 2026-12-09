@@ -17,7 +17,7 @@ import type { ServerContext } from './context.ts';
 
 import { errorText, NxdError } from './errors.ts';
 
-// Returns true when the path exists and is a regular file. Symlinks are followed.
+// returns true when the path exists and is a regular file. symlinks are followed.
 export const isFile = (path: string): boolean => {
   try {
     return statSync(path).isFile();
@@ -26,7 +26,7 @@ export const isFile = (path: string): boolean => {
   }
 };
 
-// Returns true when the file is readable. As root, any existing file is readable.
+// returns true when the file is readable. as root, any existing file is readable.
 export const isReadableFile = (path: string): boolean => {
   try {
     accessSync(path, constants.R_OK);
@@ -36,7 +36,7 @@ export const isReadableFile = (path: string): boolean => {
   }
 };
 
-// Reads a file as UTF-8; missing or unreadable files return null.
+// reads a file as UTF-8; missing or unreadable files return null.
 export const readIfExists = (path: string): string | null => {
   try {
     return readFileSync(path, 'utf8');
@@ -45,7 +45,7 @@ export const readIfExists = (path: string): string | null => {
   }
 };
 
-// Writes through a hidden temporary file in the same directory, then renames
+// writes through a hidden temporary file in the same directory, then renames
 // it so readers never see a partial file.
 export const atomicWrite = (path: string, data: string, mode: number): void => {
   const temporaryPath = join(
@@ -67,8 +67,8 @@ export const atomicWrite = (path: string, data: string, mode: number): void => {
   }
 };
 
-// Removes a file like `rm -f` and returns the failure reason, or null on
-// success. A missing path is silent, and a symlink is removed as a link.
+// removes a file like `rm -f` and returns the failure reason, or null on
+// success. a missing path is silent, and a symlink is removed as a link.
 export const forceRemoveFile = (path: string): string | null => {
   let fileStatus;
   try {
@@ -105,7 +105,7 @@ const removeFailureReason = (error: unknown): string => {
   }
 };
 
-// Returns the modification time in integer seconds, or 0 when unavailable.
+// returns the modification time in integer seconds, or 0 when unavailable.
 export const modificationTimeSeconds = (path: string): number => {
   try {
     return Math.floor(statSync(path).mtimeMs / 1000);
@@ -114,20 +114,20 @@ export const modificationTimeSeconds = (path: string): number => {
   }
 };
 
-// A pid file acts as a cross-process lock: the exclusive `wx` create is the
+// a pid file acts as a cross-process lock: the exclusive `wx` create is the
 // atomic test-and-set, and the pid shows whether the holder is still live.
 export interface FileLockOptions {
-  // The NxdError('failed') message a timed-out waiter throws.
+  // the NxdError('failed') message a timed-out waiter throws.
   busy: string;
-  // How long a live holder is waited on before the waiter gives up.
+  // how long a live holder is waited on before the waiter gives up.
   waitMs: number;
 }
 
 const LOCK_POLL_MILLISECONDS = 100;
-// A file that never got a pid is reclaimed once it is this old.
+// a file that never got a pid is reclaimed once it is this old.
 const LOCK_STALE_MILLISECONDS = 5000;
 
-// Returns true when the file is gone, its pid is dead, or a pid-less file
+// returns true when the file is gone, its pid is dead, or a pid-less file
 // is old enough to reclaim. `content` is the content the caller just read.
 const lockHolderDead = (path: string, content: string | null): boolean => {
   if (content === null) {
@@ -153,7 +153,7 @@ const lockHolderDead = (path: string, content: string | null): boolean => {
   }
 };
 
-// Unlinks only while the file still carries our own pid. After a takeover,
+// unlinks only while the file still carries our own pid. after a takeover,
 // the file belongs to another holder and stays.
 const releaseFileLock = (path: string): void => {
   const content = readIfExists(path);
@@ -162,7 +162,7 @@ const releaseFileLock = (path: string): void => {
   }
 };
 
-// Takes the lock, waits for a live holder up to options.waitMs, reclaims a
+// takes the lock, waits for a live holder up to options.waitMs, reclaims a
 // dead holder's file, and returns the release function.
 export const acquireFileLock = async (
   context: ServerContext,
@@ -183,16 +183,17 @@ export const acquireFileLock = async (
       }
     }
 
-    // Re-check the content before unlinking, so a concurrent reclaimer's
-    // fresh lock is not removed. A lost remove race retries through EEXIST.
+    // re-check the content before unlinking, so a concurrent reclaimer's
+    // fresh lock is not removed. a lost remove race retries through EEXIST.
     const seenContent = readIfExists(path);
-    if (
+    const lockCanBeReclaimed =
       lockHolderDead(path, seenContent) &&
       seenContent !== null &&
-      readIfExists(path) === seenContent &&
-      forceRemoveFile(path) === null
-    ) {
-      continue;
+      readIfExists(path) === seenContent;
+    if (lockCanBeReclaimed) {
+      if (forceRemoveFile(path) === null) {
+        continue;
+      }
     }
 
     if (Date.now() >= deadline) {
@@ -202,7 +203,7 @@ export const acquireFileLock = async (
   }
 };
 
-// Runs the action under the lock and releases it on return and on throw.
+// runs the action under the lock and releases it on return and on throw.
 export const withFileLock = async <T>(
   context: ServerContext,
   path: string,

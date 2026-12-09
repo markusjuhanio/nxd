@@ -33,7 +33,7 @@ export interface StreamHandle {
   readonly pid: number | undefined;
 }
 
-// Registry so many stream() children share one set of process hooks; installed
+// registry so many stream() children share one set of process hooks; installed
 // once and left in place (killAllStreams over an empty set is a no-op).
 const streamKillers = new Set<() => void>();
 let streamHooksInstalled = false;
