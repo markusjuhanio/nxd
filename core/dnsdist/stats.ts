@@ -1,7 +1,7 @@
-// core/dnsdist/stats.ts — the daily query counts dnsdist writes to
-// /var/lib/nxd-stats/YYYY-MM-DD.stats. Each line is "<account>/<user>/<profile> <queries> <blocked>",
-// plus the "_all" total. This module reads those files, matches their names,
-// sums the all-time _all rows, drops one user's rows, and trims old files.
+// core/dnsdist/stats.ts — the daily /var/lib/nxd-stats/YYYY-MM-DD.stats
+// files dnsdist writes: "<account>/<user>/<profile> <queries> <blocked>"
+// rows plus the "_all" total. Reads, name-matches, sums, drops one user's
+// rows, and trims old files.
 import { readdirSync, unlinkSync } from 'node:fs';
 
 import type { ServerContext } from '../runtime/context.ts';
@@ -50,9 +50,11 @@ export const readTodayStatsTotals = (
   const dayFiles = listStatsDayFiles(context, 1, nowMilliseconds);
   const todayFile = dayFiles.length === 0 ? undefined : dayFiles[0];
 
-  const allStatsLine = (
-    todayFile !== undefined ? (readIfExists(todayFile.path) ?? '') : ''
-  )
+  let todayText = '';
+  if (todayFile !== undefined) {
+    todayText = readIfExists(todayFile.path) ?? '';
+  }
+  const allStatsLine = todayText
     .split('\n')
     .find((line) => line.trim().split(/\s+/)[0] === '_all');
 

@@ -1,10 +1,8 @@
-// usage.ts — query and block usage data: the typed read behind the usage
-// command, later consumed by the API. Aggregation sums the per-day stats
-// files over the store's account/user/profile → account map plus the
-// rate-limit refusal counters. Stats-off rows keep their totals and flag so
-// the printer can dash them. During the 90-day retention window a stats row
-// may still carry the legacy underscore account/user key; getUsage merges it
-// into the same profile's totals.
+// core/dnsdist/usage.ts — the typed read behind the `usage` command, later
+// consumed by the API. Aggregation sums the per-day stats files over the
+// store's profile rows plus the rate-limit refusal counters. Stats-off rows
+// keep their totals and flag for the printer; the legacy underscore key
+// merges into the same profile's totals inside the 90-day window.
 import type { ServerContext } from '../runtime/context.ts';
 import type { RateLimitStats } from './ratelimit.ts';
 import type { StatsTotals } from './stats.ts';
@@ -128,7 +126,8 @@ export const getUsage = (
     });
   }
 
-  // handle scoping if accountId is present, otherwise default to totals
+  // Scope to one account when accountId is present; unscoped, the total is
+  // `_all` and the limits are the full readRateLimit result.
   const scopedTotal = { ...sumForKey('_all') };
   let scopedLimits = { ...readRateLimit(context) };
 
@@ -148,15 +147,18 @@ export const getUsage = (
     scopedTotal.queries = queries;
     scopedTotal.blocked = blocked;
 
-    const entriesPerAccount = scopedLimits.entries.filter((v) =>
-      v.key.startsWith(`${accountId}/`),
+    const entriesPerAccount = scopedLimits.entries.filter((entry) =>
+      entry.key.startsWith(`${accountId}/`),
     );
 
     scopedLimits = {
       ...scopedLimits,
       entries: entriesPerAccount,
       ip: 0,
-      user: entriesPerAccount.reduce((acc, val) => acc + Number(val.value), 0),
+      user: entriesPerAccount.reduce(
+        (sum, entry) => sum + Number(entry.value),
+        0,
+      ),
     };
   }
 

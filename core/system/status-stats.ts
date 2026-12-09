@@ -1,7 +1,6 @@
-// core/system/status-stats.ts — service totals (_all) for the public
-// page, every minute: today, 7 days, 30 days and all time, plus the
-// first day with stats. Kept in RAM (/run), served by Caddy at
-// /stats.json only while the public page is on.
+// core/system/status-stats.ts — _all service totals for the public page,
+// every minute: today/7/30/all-time plus the first stats day. Kept in
+// /run, served by Caddy at /stats.json only while the page is on.
 import { chmodSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 

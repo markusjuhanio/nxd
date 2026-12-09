@@ -348,7 +348,7 @@ Approved 2026-11-30 — definition, evidence base and target style: `.agents/pla
 - **B14 user records and lifecycle** — **in progress** — `core/users/users.ts`, `core/users/lifecycle.ts`, `core/users/own-domains.ts`, `core/users/users-cdb.ts`
 - **B15 profiles and profile access** — **in progress** — `core/profiles/lifecycle.ts`, `core/profiles/mobileconfig.ts`, `core/dnsdist/doh.ts`, `core/dnsdist/dot.ts`
 - **B16 dnsdist service operations** — **in progress** — `core/dnsdist/dnsdist.ts`, `core/dnsdist/certs.ts`, `core/dnsdist/debug.ts`, `core/dnsdist/limits.ts`
-- **B17 dnsdist rate and usage data** — open — `core/dnsdist/ratelimit.ts`, `core/dnsdist/stats.ts`, `core/dnsdist/usage.ts`, `core/system/status-stats.ts`
+- **B17 dnsdist rate and usage data** — **in progress** — `core/dnsdist/ratelimit.ts`, `core/dnsdist/stats.ts`, `core/dnsdist/usage.ts`, `core/system/status-stats.ts`
 - **B18 check collectors** — open — `core/checks/check.ts`, `core/checks/details.ts`, `core/checks/domain.ts`, `core/checks/profile.ts`
 - **B19 check probes and machine data** — open — `core/checks/machine.ts`, `core/checks/probes.ts`, `core/checks/ports.ts`, `core/checks/iptag.ts`
 - **B20 check files and status** — open — `core/checks/files.ts`, `core/checks/lists.ts`, `core/checks/since.ts`, `core/checks/status.ts`

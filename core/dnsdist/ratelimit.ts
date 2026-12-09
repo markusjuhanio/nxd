@@ -1,7 +1,6 @@
-// core/dnsdist/ratelimit.ts — read side of the dnsdist refusal counters in
-// /run/dnsdist/ratelimit.stats. The file has "key=value" lines; the key is
-// "ip" or the "account/user/profile" stats key. Account-limit refusals bump
-// the profile key too.
+// core/dnsdist/ratelimit.ts — read side of /run/dnsdist/ratelimit.stats:
+// "key=value" lines; the key is "ip" or the "account/user/profile" stats
+// key. Account-limit refusals bump the profile key too.
 import type { ServerContext } from '../runtime/context.ts';
 
 import {
@@ -35,10 +34,11 @@ export const parseRateLimitEntries = (text: string): RateLimitEntry[] => {
     if (firstEqualsIndex >= 0) {
       const remainder = line.slice(firstEqualsIndex + 1);
       const secondEqualsIndex = remainder.indexOf('=');
-      value =
-        secondEqualsIndex < 0
-          ? remainder
-          : remainder.slice(0, secondEqualsIndex);
+      if (secondEqualsIndex < 0) {
+        value = remainder;
+      } else {
+        value = remainder.slice(0, secondEqualsIndex);
+      }
     }
     return { key, value };
   });
