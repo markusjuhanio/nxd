@@ -17,7 +17,7 @@
 **Evidence**:
 - Verified: `npm run check` green — typecheck, eslint, prettier, 791/791 tests — command output this session.
 - Verified: change review #2 no findings — `.agents/reports/verification-findings.md` this session.
-- Unverified: live-server behavior (migration on the real DB, TLS curves, rate limits, partner CRUD) — pending owner deploy and the plan's `after push` steps.
+- Verified: deploy `b44ca46` on mini, `check` `network OK · machine OK`, TLS probes pass for `X25519` and `X25519MLKEM768`, `rate-limit ip` reads `ip 300`, partner CRUD smoke test passed, second backup clean, `none` profile count `0` — owner output this session.
 
 **Execution Rules**:
 - Contact email unique per partner scope only; partner id `direct` reserved; `del-partner` refuses while accounts are linked; owner deletes legacy `none` profiles only after a fresh backup.
@@ -25,20 +25,20 @@
 **Current Status / TODOs**:
 - [x] implementation + tests + docs
 - [x] change review (round 2 clean)
-- [ ] commit (message pending owner approval)
-- [ ] push, then the plan's `after push` owner steps on mini: deploy, checks, TLS probes, conditional `rate-limit ip 300` write with rollback, partner CRUD smoke test, fresh backup, `none` profile cleanup
+- [x] commit `b44ca46` and push
+- [x] owner deploy verification on mini — all 13 `after push` steps passed (`none` count was `0`, cleanup loop skipped)
 
 **Blockers**: None
 
-**Files Modified**: ~60 files under commands, core, server, tests, docs/ki, docs/manual, docs/plans; see the pending commit
+**Files Modified**: 67 files under commands, core, server, tests, docs/ki, docs/manual, docs/plans, docs/work-log; see commit `b44ca46`
 **Plan**: /Users/markus/nxd/.agents/plans/msp-office-partner.md
-**Git Context**: uncommitted changes on `main`
-**Cycle**: Started 2026-12-08 20:27; Finished -; Plan rounds 4; Change rounds 2; Owner steps 0/12
+**Git Context**: `b44ca46` add msp partner level above accounts (head)
+**Cycle**: Started 2026-12-08 20:27; Finished 2026-12-09 09:37; Plan rounds 4; Change rounds 2; Owner steps 13/13
 
 **Verification Status**: Verified - No Issues
-**Pushed**: No
-**Deployed**: No
-**Status**: In progress
+**Pushed**: Yes (`b44ca46`)
+**Deployed**: Yes (`b44ca46` on mini — owner output this session)
+**Status**: Done
 
 ## [2026-12-08 14:43] [nxd] [main] remove scam scanner
 
