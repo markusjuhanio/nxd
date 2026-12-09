@@ -12,7 +12,6 @@ Esimerkeissä julkiset IP-osoitteet ovat dokumentaatioon varattuja (`203.0.113.x
 |---|---|
 | IP, portit, TCP/UDP | kaikki liikenne; palomuuri ja porttiohjaus |
 | DNS | koko palvelun tarkoitus; dnsdist ja unbound |
-| EDNS ja ECS | profiilin tunnistus (historiaa — C1 ja C2-2 poistivat) |
 | DNSSEC | unbound tarkistaa vastausten aitouden |
 | Välimuistit | laite ja unbound |
 | Julkisen avaimen salaus ja tiivisteet | TLS, DNSSEC, WireGuard, SSH, varmuuskopiot, file-check |
@@ -121,27 +120,6 @@ Vastauksella on myös tilakoodi:
 Estetty nimi saa dnsdistiltä vastauksen `0.0.0.0` (tila `NOERROR`). Laite yrittää yhteyttä olemattomaan osoitteeseen ja epäonnistuu heti, joten mainospaikka jää tyhjäksi eikä sivu jää odottamaan.
 
 Tavallinen DNS kulkee UDP:n portissa `53` salaamattomana. Kuka tahansa verkon varrella (vieras wifi, operaattori) näkee jokaisen kysytyn nimen ja voi jopa vaihtaa vastauksen. Tämän takia palvelu käyttää DoH:ta ja DoT:ta, ja portti `53` on auki vain kotiverkkoon ja VPN:ään.
-
-## EDNS ja ECS (historiaa)
-
-Alkuperäinen DNS-viesti on pieni ja kiinteämuotoinen: UDP-vastaus sai olla enintään 512 tavua, eikä viestiin mahtunut lisätietoja. **EDNS** (*Extension Mechanisms for DNS*) lisää viestiin laajennusosion, jossa kysyjä kertoo, kuinka suuren vastauksen se ottaa vastaan (nykyään yleensä 1232 tavua), ja jossa voi kulkea numeroituja lisätietoja (optioita). DNSSEC-allekirjoitukset tarvitsevat isomman koon.
-
-Yksi optioista on **ECS** (*EDNS Client Subnet*, optio 8). Sen alkuperäinen tarkoitus on, että suuri julkinen resolveri kertoo nimipalvelimelle, mistä verkosta kysyjä tulee, jotta sisällönjakeluverkko voi antaa lähimmän palvelimen osoitteen.
-
-Tässä palvelussa ECS:ää käytettiin sisäisenä tunnisteena ennen C1:tä (profiili tunnistetaan nyt dnsdistin sisällä CDB-paketista ja osoitteisto poistui C2-2:ssa). Pi-hole näki muuten kaikkien kyselyjen tulevan osoitteesta `127.0.0.1` (dnsdist), eikä se osannut erottaa profiileja. Esimerkki:
-
-```
-puhelin ──DoH /dns-a1b2…──> Caddy ──> dnsdist
-  dnsdist: polku a1b2… = a3f9c1_liisa, profiili kids
-  dnsdist lisää kyselyyn: ECS 10.200.7.3/32
-                          ──> Pi-hole
-  Pi-hole: asiakas 10.200.7.3 kuuluu ryhmään kids → kids-listat
-                          ──> unbound (ilman ECS:ää) ──> internet
-```
-
-Pi-hole käsitteli ECS-osoitetta asiakkaan osoitteena ja valitsi ryhmän sen mukaan. Pi-hole ei lähettänyt ECS:ää eteenpäin unboundille, joten keksitty osoite ei vuotanut internetiin.
-
-Saman voi tehdä käsin, mikä oli kätevä testi: `dig @127.0.0.1 +subnet=10.200.7.3/32 example.com` kysyi Pi-holelta kuin kyseinen profiili. Esimerkiksi `kids`-profiilin estojen testaus tehtiin näin.
 
 ## DNSSEC
 
