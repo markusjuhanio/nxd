@@ -1,12 +1,10 @@
-// core/users/lifecycle.ts — the user write side: add user (account
-// and name plus the 'default' profile plus an optional
-// rate limit), delete user (all profiles, the limit and the
-// user-level own-domain rows), set the stats and threat-log flags.
-// Typed: data out, NxdError / ExecError on failure, no io, no
-// prompts, no exit codes. addUser's quota and duplicate checks run
-// inside addProfile's transaction through its checks hook;
-// setUserStats and setUserThreatlog write the profiles flag columns
-// through writeStore.
+// core/users/lifecycle.ts — the user write side: add user (name,
+// the 'default' profile, an optional rate limit), delete user
+// (all profiles, the limit, the user-level own-domain rows), set
+// the stats and threat-log flags. addUser's quota and duplicate
+// checks run inside addProfile's transaction through its checks
+// hook; the flag writes go through writeStore. Typed: data out,
+// NxdError / ExecError on failure, no io/prompts/exit codes.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { readAccountRow } from '../accounts/accounts.ts';
@@ -119,13 +117,14 @@ export const addUser = async (
 
   // An empty or zero qps writes no limit.
   const parsedQps = parseInt64(qpsLimit);
-  if (parsedQps !== null && parsedQps > 0n) {
+  const effectiveLimit = parsedQps !== null && parsedQps > 0n ? qpsLimit : null;
+  if (effectiveLimit !== null) {
     await applyRateLimit(ctx, { account, kind: 'user', user: name }, qpsLimit);
   }
 
   return {
     added: [first],
-    limit: parsedQps !== null && parsedQps > 0n ? qpsLimit : null,
+    limit: effectiveLimit,
     user: userKey(account, name),
   };
 };

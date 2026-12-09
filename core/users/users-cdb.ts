@@ -1,20 +1,15 @@
 // core/users/users-cdb.ts — build users.cdb entries from the store:
-// one v1 user record per profile, keyed by the SNI name — the
-// credential for both DoH and DoT — and by the `u/<acct>/<user>/<profile>`
-// alias dnsdist.conf's BINDS table uses for plain-DNS subnet binds,
-// so any endpoint resolves to it. The record carries what dnsdist's
-// lookups need: the profile's blocklist category set
-// (PROFILE_CATEGORY_SETS), the per-user and per-account qps limits,
-// the debug expiry, the stats and threat-log flags and the own-domain
-// rules.
-//
-// Own-domain rules merge like this: user and account rows hit every
-// profile of that user or account, except that their allows only
-// reach the default and ads profiles (kids and threat never inherit a
-// parent's allow); profile rows hit their own profile. An allow beats
-// a deny on the same name+kind. The optional globalAllow list
-// (nxd-whitelist, core/lists/whitelist.ts) seeds every record's merge
-// — it reaches kids and threat too.
+// one v1 user record per profile, keyed by the SNI credential (DoH
+// and DoT) and by the `u/<acct>/<user>/<profile>` alias dnsdist.conf's
+// BINDS table uses for subnet binds. The record carries the profile's
+// blocklist categories, the per-user and per-account qps limits, the
+// debug expiry, the stats and threat-log flags and the own-domain
+// rules. Own-domain merge: user and account rows hit every profile
+// of the target, but their allows reach only default and ads (kids
+// and threat never inherit a parent's allow); profile rows hit their
+// own profile; an allow beats a deny on name+kind. The optional
+// globalAllow list (nxd-whitelist, core/lists/whitelist.ts) seeds
+// every record's merge — it reaches kids and threat too.
 import type { DatabaseSync } from 'node:sqlite';
 
 import type { OwnDomainRule, UserRecord } from '../cdb/records.ts';

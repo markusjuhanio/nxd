@@ -1,6 +1,6 @@
-// core/users/users.ts — the store's users/profiles readers. The read
-// side queries the store, the only data source. A user is always the
-// (acct, user) pair — the bare name can exist under several accounts.
+// core/users/users.ts — the store's users/profiles readers; the
+// store is the only data source. A user is always the (acct, user)
+// pair — the bare name can exist under several accounts.
 import type { ServerContext } from '../runtime/context.ts';
 
 import { readLimitMap, readLimitValue } from '../dnsdist/limits.ts';
